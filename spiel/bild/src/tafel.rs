@@ -114,6 +114,7 @@ pub enum Wunsch {
     Musik(f32),
     Vollbild,
     Blut,
+    Beben,
     Schein,
     /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
     Schrift(usize),
@@ -184,7 +185,7 @@ fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://bilder/vogt_{name}.webp"))
 }
 fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
-    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| lade(p)).clone())
+    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| crate::formen::hole(p)).clone())
 }
 /// The tool behind a button of the build bar.
 pub fn werkzeug(a: Art) -> Modus {
@@ -195,12 +196,13 @@ pub fn werkzeug(a: Art) -> Modus {
     }
 }
 /// Reads all signs at the start, so that no click has to wait for them.
-fn vorrat_an_bildern() {
+pub fn vorrat_an_bildern() {
     vogtbild("froh");
     vogtbild("still");
     for ordner in ["ware", "knopf", "bau", "grund", "lage", "gesicht", "rahmen", "rang", "zeit"] {
         for n in ResourceLoader::singleton().list_directory(&format!("res://tafel/{ordner}")).as_slice() {
             if let Some(n) = n.to_string().strip_suffix(".png") {
+                landschaft::atem::atme();
                 bild(ordner, n);
             }
         }
@@ -950,6 +952,7 @@ pub struct Stand2 {
     pub ton: f32,
     pub musik: f32,
     pub blut: bool,
+    pub beben: bool,
     pub schein: bool,
     pub vogt: bool,
     pub zeichenfaden: bool,
@@ -1097,7 +1100,6 @@ pub struct Tafel {
 }
 impl Tafel {
     pub fn neu(eltern: &mut Gd<Node3D>, post: Post) -> Self {
-        vorrat_an_bildern();
         let mut schicht = CanvasLayer::new_alloc();
         eltern.add_child(&schicht);
         let mut wurzel = Control::new_alloc();
@@ -2512,7 +2514,7 @@ impl Tafel {
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.zeichenfaden, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
+                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.beben, s.schein, s.vogt, s.zeichenfaden, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
@@ -3397,6 +3399,9 @@ impl Werk {
             z.add_child(&self.knopf(bild("knopf", "ja"), 46., false, "Versprochen! Wer sein Wort bricht, hat morgen jemanden vor der Burg, der schimpft statt arbeitet.", Wunsch::Tu(Befehl::Versprich(x.id))));
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Nein. Das gibt lange Gesichter", Wunsch::Tu(Befehl::Ablehnen(x.id))));
         } else {
+            if x.besorgt {
+                z.add_child(&self.bild(bild("knopf", "ja"), 30., "Liegt bereit. Dein Wort ist so gut wie gehalten"));
+            }
             if let Some(r) = rat::fuer_anliegen(welt, x.was, x.haushalt) {
                 z.add_child(&self.hilfe(&r, 46.));
             }
@@ -4961,6 +4966,7 @@ impl Werk {
         g.add_child(&self.schalter("Lichtschein", halb, s.schein, "Feuer und Laternen leuchten weicher", Wunsch::Schein));
         g.add_child(&self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt));
         g.add_child(&self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut));
+        g.add_child(&self.schalter("Beben", halb, s.beben, "Ramme und fallende Bäume gehen durchs Bild", Wunsch::Beben));
         if crate::zeichenfaden::moeglich() {
             g.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
         }
@@ -5374,6 +5380,10 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         x.2.clone()
     })
 }
+/// The map of a village that is about to be built, for the curtain before it.
+pub fn karte_von(welt: &Welt) -> Vec<u8> {
+    im_jahr(male_karte(&welt.land, &welt.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>()), welt.jahreszeit())
+}
 /// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
 fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
     for p in d.as_chunks_mut::<4>().0 {
@@ -5406,7 +5416,7 @@ fn einfarbig() -> Gd<Texture2D> {
     b.fill(Color::from_rgba8(146, 157, 97, 255));
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
-fn als_bild(d: &[u8]) -> Gd<Texture2D> {
+pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }

@@ -121,7 +121,7 @@ fn wer_im_grab_liegt_zieht_nicht_weg() {
     w.haushalte.iter_mut().find(|h| h.id == ids[0]).unwrap().koffer = true;
     let familie: Vec<u32> = w.leute.iter().filter(|m| m.haushalt == ids[0]).map(|m| m.id).collect();
     let m = w.leute.iter().find(|m| m.id == familie[0]).unwrap().clone();
-    let bitte = |id, stand| Bitte { id, mensch: m.id, haushalt: m.haushalt, name: m.name.clone(), was: Anliegen::Fest, stand, bis: w.zeit + 9e3, lohn: 0, dank: false, trotz: 0., mal: 0 };
+    let bitte = |id, stand| Bitte { id, mensch: m.id, haushalt: m.haushalt, name: m.name.clone(), was: Anliegen::Fest, stand, bis: w.zeit + 9e3, lohn: 0, dank: false, trotz: 0., mal: 0, besorgt: false };
     let bitten = [bitte(1, Stand::Offen), bitte(2, Stand::Versprochen)];
     w.bitten.extend(bitten);
     for id in familie {

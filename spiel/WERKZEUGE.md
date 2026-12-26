@@ -22,6 +22,9 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
 | `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
 | `wappen.py` | Malt die drei Wappen der Herren für die Tafel, dieselben Formen wie `zimmerei/src/wappen.rs` |
+| `freigabe` | Baut die Bibliothek so, wie Spieler sie bekommen, neben das Projekt. `ladezeit` misst mit ihr |
+| `ladezeit [neu\|klein\|gross\|titel]` | Startet wie ein Doppelklick, klickt sich ins Dorf und sagt je Abschnitt Wanduhr, Prozessorzeit und längstes Bild, mit leerem und vollem Shadervorrat |
+| `titelbild` | Malt das Bild, das beim Start steht, bis die Stadt dahinter fertig ist. Neu rufen, wenn die Titelstadt anders aussieht, sonst springt es beim Überblenden |
 | `dran wer` | Wer baut, prüft und spielt gerade, wer wartet |
 | `dran bau\|probe\|figur\|spiel BEFEHL …` | Stellt irgendeinen schweren Befehl hinten an |
 
@@ -42,17 +45,24 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
 
+## Laden
+
+- Alles, was ein Dorf braucht, entsteht in einer Arbeit mit Atempausen (`landschaft/src/atem.rs`, `bild/src/umzug.rs`). Wer dort etwas Langes einbaut, ruft dazwischen `atme()` oder `genug()`, sonst ruckt der Vorhang.
+- Mit `AUENWACHT_LADEZEIT=1` schreibt das Spiel, was wie lange dauert. `LANG 80 ms von a.rs:10 bis b.rs:20` heißt: zwischen diesen zwei Stellen fehlt eine Atempause.
+- Eine Spur mit `eilig` als erster Zeile drückt Knöpfe und lädt Stände schon, während die Titelstadt noch entsteht. Spuren ohne `--titel` bauen weiter alles auf einmal und zählen dieselben Bilder wie früher.
+- `godot/vorrat.sh` rechnet einmal aus, was man von den üblichen Häusern sieht (`haeuser.sicht`, 1,5 MB). `packen.sh` ruft es selbst.
+
 ## Was der Grafikchip braucht
 
-`passe SPUR.txt STAND [BREITExHÖHE]` zeigt je Zeichenschritt die Millisekunden, je Abschnitt zählt das schnellste Bild. Es belegt einen Spielplatz und sagt am Ende, wie viele andere Spiele liefen. Dann sind die Zahlen verrauscht: alt und neu abwechselnd messen. `ALLES=1` zählt auf, was im Rest steckt.
+`passe SPUR.txt STAND [BREITExHÖHE]` zeigt je Zeichenschritt die Millisekunden, je Abschnitt zählt das schnellste Bild. Es belegt einen Spielplatz und sagt am Ende, wie viele andere Spiele liefen. Dann sind die Zeiten der Schritte verrauscht. Die Spalte »Chip« zählt nur, was der Chip für dieses eine Spiel gearbeitet hat: Sie schwankt auch neben acht anderen Spielen kaum um mehr als 2 ms, damit vergleicht man. Am besten beide Fassungen in einem Lauf, jede mit eigenem `fort NAME`, dazwischen `fort pause`. `ALLES=1` zählt auf, was im Rest steckt. Maß ist seit dem 26.12. 2560x1664, so zeigt es der Mac des Auftraggebers.
 
 - `fort WORT` beginnt einen Abschnitt und blendet aus, dessen Shader so heißt, `zurueck WORT` holt es wieder. Ein Wort ohne Shader ist nur ein Name (`fort mittag`), `fort pause` zählt nicht.
 - `ecken` listet, welche Shader gerade wie viele Dreiecke zeichnen (feinste Stufe), `ecken ding` die einzelnen Stücke dazu. `lampen -1` löscht alle Lampen.
-- `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
+- `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete linse 1` nimmt Godots Tiefenschärfe statt der eigenen. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
-- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, `x_himmel`, schalten Teile des Lichts. `wert gf 0 x_gegen 1` zeigt das Gegenlicht als eigene Lampe.
+- `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten`, `x_himmel`, schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` malt den Himmel auch, wo ihn Hügel ganz verdecken. `wert gf 0 x_gegen 1` zeigt das Gegenlicht als eigene Lampe.
 - Die Karte taktet herunter, wenn wenig zu tun ist: Zahlen aus kleinen Fenstern sind zu hoch.
 
 ## Fotorunde

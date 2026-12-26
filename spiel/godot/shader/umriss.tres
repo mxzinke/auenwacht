@@ -1,13 +1,32 @@
-[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+[gd_resource type="ShaderMaterial" load_steps=7 format=3]
 
 [ext_resource type="Shader" path="res://shader/umriss.gdshader" id="1"]
 [ext_resource type="Shader" path="res://shader/umriss_linie.gdshader" id="2"]
 
-[sub_resource type="ShaderMaterial" id="linie"]
+[sub_resource type="ShaderMaterial" id="linie3"]
 render_priority = 21
 shader = ExtResource("2")
+shader_parameter/ecke = Vector2(-1, -1)
+
+[sub_resource type="ShaderMaterial" id="linie2"]
+render_priority = 21
+shader = ExtResource("2")
+shader_parameter/ecke = Vector2(1, -1)
+next_pass = SubResource("linie3")
+
+[sub_resource type="ShaderMaterial" id="linie1"]
+render_priority = 21
+shader = ExtResource("2")
+shader_parameter/ecke = Vector2(-1, 1)
+next_pass = SubResource("linie2")
+
+[sub_resource type="ShaderMaterial" id="linie0"]
+render_priority = 21
+shader = ExtResource("2")
+shader_parameter/ecke = Vector2(1, 1)
+next_pass = SubResource("linie1")
 
 [resource]
 render_priority = 20
 shader = ExtResource("1")
-next_pass = SubResource("linie")
+next_pass = SubResource("linie0")

@@ -38,6 +38,10 @@ pub struct Kamera {
     pub fuesse: Option<f32>,
     /// One's own tilt, and the steeper one a jump to somebody has borrowed.
     gekippt: Option<(f32, f32)>,
+    /// Heavy things that happen close by go through the picture once: nod and roll, each with its speed.
+    beben: [[f32; 2]; 2],
+    /// Not everybody bears that.
+    pub bebt: bool,
 }
 impl Kamera {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
@@ -45,15 +49,36 @@ impl Kamera {
         k.set_fov(36.);
         k.set_near(0.3);
         k.set_far(560.);
-        // Far things soften, as in a model village.
-        let mut linse = godot::classes::CameraAttributesPractical::new_gd();
-        linse.set_dof_blur_far_enabled(true);
-        linse.set_dof_blur_amount(0.055);
-        k.set_attributes(&linse);
         eltern.add_child(&k);
         k.make_current();
         let b = Blick { x: 0., z: -17., weit: 60., dreh: 0.35, neig: 0.6 };
-        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None }
+        Self { knoten: k, ist: b, soll: b, gezogen: 0., zieht: false, hebt: 0., steigt: 0., vorher: Vector3::ZERO, eilt: Vector3::ZERO, lichtung: 0., flug: 0., unterdach: false, oben: 0., fuesse: None, gekippt: None, beben: [[0.; 2]; 2], bebt: true }
+    }
+    /// Something heavy lands at this place, 1 is a ram against the gate. From afar one only sees it.
+    pub fn trifft(&mut self, ort: Vector3, kraft: f32) {
+        let zu = ort - self.knoten.get_position();
+        let nah = (10. / zu.length().max(6.)).powf(1.4);
+        if !self.bebt || nah < 0.06 {
+            return;
+        }
+        // It rolls away from the side it came from.
+        let quer = zu.dot(self.knoten.get_global_basis().col_a()) / zu.length().max(1.);
+        self.beben[0][1] -= 0.27 * kraft * nah;
+        self.beben[1][1] += 0.16 * kraft * nah * if quer < 0. { -1. } else { 1. };
+    }
+    /// Two springs that ring out within half a second.
+    fn schwinge(&mut self, dt: f32) {
+        let n = (dt.min(0.1) * 240.).ceil().max(1.);
+        for (k, [x, v]) in self.beben.iter_mut().enumerate() {
+            let w = [33., 25.][k];
+            for _ in 0..n as u32 {
+                *v += (-w * w * *x - 0.56 * w * *v) * dt.min(0.1) / n;
+                *x += *v * dt.min(0.1) / n;
+            }
+            if x.abs() < 2e-5 && v.abs() < 1e-3 {
+                (*x, *v) = (0., 0.);
+            }
+        }
     }
     /// A village begins: from above the valley down to the people.
     pub fn fliege_ein(&mut self) {
@@ -165,6 +190,7 @@ impl Kamera {
         }
     }
     pub fn zeige(&mut self, welt: &Welt, dt: f32, maus: Option<Vector2>, dach: impl Fn(Ort) -> f32, hindernis: impl Fn(Ort) -> f32) {
+        self.schwinge(dt);
         // The edge of the picture pushes.
         if let Some(m) = maus {
             let g = self.knoten.get_viewport().unwrap().get_visible_rect().size;
@@ -271,19 +297,28 @@ impl Kamera {
         ort.y = ort.y.max(welt.land.y([ort.x, ort.z]).max(0.) + 1.2) + self.hebt;
         let ziel = self.ziel(welt);
         self.knoten.look_at_from_position(ort, ziel);
-        if let Some(mut l) = self.knoten.get_attributes().and_then(|l| l.try_cast::<godot::classes::CameraAttributesPractical>().ok()) {
-            let weit = ort.distance_to(ziel);
-            let (ab, lang) = (weit * 1.75 + 5., weit * 3.4 + 12.);
-            // Looked at from above, even the upper rim of the picture lies too near to soften by half a pixel: then nobody has to work it out.
-            let rand = (self.knoten.get_fov() * 0.5).to_radians().tan();
-            let r = self.knoten.get_global_basis().col_c();
-            let sinkt = r.y - rand * r.x.hypot(r.z);
-            let an = sinkt <= 0. || ort.y / sinkt > ab + 0.14 * lang;
-            if l.is_dof_blur_far_enabled() != an {
-                l.set_dof_blur_far_enabled(an);
+        if self.beben != [[0.; 2]; 2] {
+            self.knoten.rotate_object_local(Vector3::RIGHT, self.beben[0][0]);
+            self.knoten.rotate_object_local(Vector3::BACK, self.beben[1][0]);
+        }
+        // Far things soften, as in a model village.
+        let weit = ort.distance_to(ziel);
+        let (ab, lang) = (weit * 1.75 + 5., weit * 3.4 + 12.);
+        // Looked at from above, even the upper rim of the picture lies too near to soften by half a pixel: then nobody has to work it out.
+        let rand = (self.knoten.get_fov() * 0.5).to_radians().tan();
+        let r = self.knoten.get_global_basis().col_c();
+        let (sinkt, quer) = (r.y, r.x.hypot(r.z));
+        let an = sinkt <= rand * quer || ort.y / (sinkt - rand * quer) > ab + 0.14 * lang;
+        // The lowest row in which the ground may lie that far off, even where it falls away.
+        let hoch = (sinkt - (ort.y + 6.) / ab) / (rand * quer).max(0.01);
+        let weite = an.then(|| landschaft::linse::Weite { ab, bis: ab + lang, anteil: (0.5 - 0.5 * hoch).clamp(0., 1.), nah: self.knoten.get_near(), fern: self.knoten.get_far() });
+        if landschaft::vorab::nebenher() {
+            // Ours cannot work there.
+            if landschaft::linse::stelle(weite) {
+                self.knoten.set_attributes(landschaft::linse::godots().as_ref());
             }
-            l.set_dof_blur_far_distance(ab);
-            l.set_dof_blur_far_transition(lang);
+        } else {
+            landschaft::linse::stelle(weite.filter(|_| self.knoten.get_attributes().is_none()));
         }
         RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
     }

@@ -142,8 +142,7 @@ impl Spiel {
         l.gelesen = jetzt;
     }
     fn live_ruht(&self) -> bool {
-        let Some(t) = &self.teile else { return true };
-        t.natur.ruht() && t.haeuser.ruht(t.natur.wetter().schnee > 0.)
+        self.laderuhe()
     }
     /// The camera settles without anybody watching.
     fn live_kamera(&mut self) {
@@ -208,7 +207,9 @@ impl Spiel {
             }
             "neu" => {
                 let blick = self.teile.as_ref().map(|t| t.kamera.soll);
-                formen::FERTIG.with(|f| f.borrow_mut().take());
+                formen::FERTIG.take();
+                leute::vergiss();
+                tiere::vergiss();
                 self.buehne();
                 if let (Some(t), Some(b)) = (&mut self.teile, blick) {
                     t.kamera.soll = b;
@@ -218,7 +219,7 @@ impl Spiel {
             // The way it looks when somebody starts it for the first time.
             "titel" => {
                 if let Ok(w) = Welt::laden(&FileAccess::get_file_as_string("res://titel.json").to_string()) {
-                    self.beginne(w);
+                    self.beginne(w, |_| ());
                     (self.blatt, self.schaustadt) = (Some(tafel::Blatt::Titel), true);
                 }
             }

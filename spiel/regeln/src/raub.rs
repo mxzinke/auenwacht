@@ -28,6 +28,13 @@ pub const JE_BRETT: f32 = 0.25;
 /// More than this never burns: the walls stand.
 pub const VERBRANNT: f32 = 0.9;
 
+/// So near a fight nobody of the band looks away.
+const BEISTAND: f32 = 12.;
+/// So long nobody takes the place of the fallen.
+const SCHRECK: f32 = 6.;
+/// So far from the enemy he keeps. Nearer, and the wounded could not get away any more (`verwundet`).
+const BEISEITE: f32 = 3.2;
+
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
 }
@@ -95,6 +102,12 @@ impl Welt {
                 }
                 let dicht = wald.iter().filter(|&&b| abstand(b, o) < 10.).count().min(14) as f32;
                 let wert = dicht * 2. - (d - fern) * 0.6 + streu(k) * 16.;
+                if best.is_some_and(|b| wert <= b.0) {
+                    continue;
+                }
+                // Nobody lights a fire in a bush, or sits down in one, if there is another place.
+                let eng = self.land.buesche.iter().map(|b| abstand(b.0, o) - b.1).fold(f32::MAX, f32::min);
+                let wert = wert - if eng < 0.9 { 14. } else if eng < 2.4 { 5. } else { 0. };
                 if best.is_none_or(|b| wert > b.0) {
                     best = Some((wert, o));
                 }
@@ -438,7 +451,71 @@ impl Welt {
                 }
             }
         }
+        self.beistand();
         self.braende();
+    }
+    /// The comrade close by who needs somebody at his side, and the one he fights with.
+    fn bedraengt(&self, m: &Mensch) -> Option<(Ort, Ort)> {
+        if m.gegner.is_some() || m.traegt.is_some() || m.drin.is_some() || m.hoch > 0. || m.loest > 0. || matches!(m.haltung, Haltung::Ramme | Haltung::Heben) {
+            return None;
+        }
+        self.leute
+            .iter()
+            .filter(|x| x.id != m.id && x.rolle == m.rolle && x.tot.is_none() && x.hoch <= 0. && abstand(x.ort, m.ort) < BEISTAND)
+            .filter_map(|x| Some((abstand(x.ort, m.ort), x.ort, self.wer(x.gegner?)?.ort)))
+            // Two at his side are enough, the others look after the loot.
+            .filter(|(_, x, _)| self.leute.iter().filter(|y| y.id != m.id && y.rolle == m.rolle && y.tot.is_none() && y.gegner.is_none() && (abstand(y.ort, *x) < 3.4 || matches!(y.plan.front(), Some(Tun::Renn(o)) if abstand(*o, *x) < 3.4))).count() < 2)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, x, f)| (x, f))
+    }
+    /// Beside the comrade with the weapon up: he covers him and takes his place when he falls.
+    pub(crate) fn beistehen(&self, m: &Mensch, p: &mut Plan) -> bool {
+        let Some((er, feind)) = self.bedraengt(m) else { return false };
+        let w = (er[0] - feind[0]).atan2(er[1] - feind[1]);
+        // On the side he comes from: nobody runs through between two blades.
+        let quer = (m.ort[0] - feind[0]) * w.cos() - (m.ort[1] - feind[1]) * w.sin();
+        let seite = if quer >= 0. { 1. } else { -1. };
+        let da = |q: Ort| abstand(m.ort, q) < 0.6;
+        // He is never still for long: he threatens, waits, and looks for a better place.
+        let zug = (self.zeit / 1.3) as u32 + m.id * 7;
+        let weiter = |k: f32| (k == 0.75) == (zug / 4 % 2 == 0);
+        let mut platz = [0.75, 1.2, 0.4, -0.75, -1.2, -0.4].map(|k: f32| (k.abs() != 0.4 && !weiter(k.abs()), w + k * seite));
+        platz.sort_by_key(|x| x.0);
+        let platz = platz.map(|(_, w)| [feind[0] + BEISEITE * w.sin(), feind[1] + BEISEITE * w.cos()]);
+        let Some(q) = platz.into_iter().find(|&q| da(q) || self.karte.frei(q) && self.frei_fuer(m.id, q) && self.schlagbahn(q, feind)) else { return false };
+        if !da(q) {
+            p.extend([Tun::Renn(q), Tun::Schau(feind), tu(if zug % 3 == 0 { Haltung::Rufen } else { Haltung::Stehen }, 0.9)]);
+        } else if zug % 2 == 0 {
+            // Too far off to hit, and near enough to be minded.
+            p.extend([Tun::Schau(feind), tu(Haltung::Schlag, HIEB)]);
+        } else {
+            p.extend([Tun::Schau(feind), tu(Haltung::Stehen, 0.7 + (zug % 3) as f32 * 0.3)]);
+        }
+        true
+    }
+    /// One of them falls: those at his side start back instead of stepping over him, and he who struck gets his breath.
+    pub(crate) fn erschrecken(&mut self, gefallen: &Mensch) {
+        for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            let frei = m.id != gefallen.id && m.rolle == gefallen.rolle && m.tot.is_none() && m.gegner.is_none() && m.traegt.is_none() && m.drin.is_none() && m.hoch <= 0.;
+            if !frei || abstand(m.ort, gefallen.ort) > 6. || !matches!(m.haltung, Haltung::Stehen | Haltung::Rufen | Haltung::Schlag | Haltung::Gehen | Haltung::Rennen) || !self.banden.iter().any(|b| m.rolle == Rolle::Raeuber(b.id) && b.stuermt()) {
+                continue;
+            }
+            self.neu_planen(i);
+            let m = &mut self.leute[i];
+            m.loest = SCHRECK;
+            m.plan.extend([Tun::Schau(gefallen.ort), tu(Haltung::Erwischt, 0.9)]);
+        }
+    }
+    /// Nobody walks past while a comrade fights.
+    fn beistand(&mut self) {
+        for i in 0..self.leute.len() {
+            let m = &self.leute[i];
+            let Rolle::Raeuber(b) = m.rolle else { continue };
+            if m.tot.is_none() && matches!(m.plan.front(), Some(Tun::Geh(_))) && self.banden.iter().any(|x| x.id == b && x.stuermt() && x.atem <= 0.) && self.bedraengt(m).is_some() {
+                self.neu_planen(i);
+            }
+        }
     }
     /// Tears one out of the fight; he thinks again.
     pub(crate) fn losreissen(&mut self, i: usize) {
