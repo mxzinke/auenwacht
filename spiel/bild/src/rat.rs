@@ -1228,6 +1228,19 @@ mod proben {
         w.taler = 500;
         assert!(vorhaben(&w).is_none(), "eins nach dem anderen");
     }
+    /// In this valley wood grows right up to the rock. A place for the hut is shown all the same, and a quarry fits beside it.
+    #[test]
+    fn auch_im_dichten_wald_kommt_man_an_den_fels() {
+        let mut w = Welt::neu(61);
+        w.offen = regeln::wunsch::REIHE.iter().position(|a| *a == Art::Steinbruch).unwrap();
+        // Young trees all over the valley, one every five metres.
+        let baum = w.land.baeume[0].clone();
+        w.land.baeume.extend((0..1600).map(|k| regeln::Baum { ort: [5. * (k % 40) as f32 - 100., 5. * (k / 40) as f32 - 100.], ..baum.clone() }));
+        let gut = crate::empfohlen(&w, Art::Berghuette);
+        let &(ort, dreh) = gut.first().expect("kein Platz am Fels");
+        w.stelle_hin(Art::Berghuette, ort, dreh);
+        assert!(!w.anbauplaetze(Art::Steinbruch).is_empty());
+    }
     /// A village without a square has built all it can: before the thalers grow mouldy there is a fair.
     #[test]
     fn wer_alles_hat_der_feiert() {

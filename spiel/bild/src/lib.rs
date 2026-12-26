@@ -395,11 +395,17 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
     let fels = folgt == Art::Steinbruch;
-    for k in 0..if fels || a == Art::Bauernhof { 9000 } else { 3600 } {
+    let bis = if fels || a == Art::Bauernhof { 9000 } else { 3600 };
+    // Where wood grows right up to the rock a tree has to go: better that than no stone for ever.
+    for k in 0..if fels { 2 * bis } else { bis } {
+        let (k, roden) = (k % bis, k >= bis);
+        if roden && !gut.is_empty() {
+            break;
+        }
         let (w, l) = (k as f32 * 2.399, (k as f32).sqrt() * 1.15);
         let p = [um[0] + l * w.sin(), um[1] + l * w.cos()];
         let nah = |r: f32| welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, p) < r).count();
-        if gut.iter().any(|g| abstand(g.0, p) < 11.) || nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
+        if gut.iter().any(|g| abstand(g.0, p) < 11.) || !roden && nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
             continue;
         }
         let d = blickrichtung(welt, p);
