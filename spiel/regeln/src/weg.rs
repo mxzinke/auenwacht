@@ -443,7 +443,7 @@ impl Karte {
     }
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
-        let q = [p[0].clamp(-126., 126.), p[1].clamp(-126., 126.)];
+        let q = [p[0].clamp(-127.5, 127.5), p[1].clamp(-127.5, 127.5)];
         // The middle of the field may lie on the other side of a fence.
         if let Some(f) = Land::feld(q).filter(|&f| self.kosten[f] > 0 && !self.zaeune.quer(q, Land::ort(f))) {
             return Some(f);
@@ -887,4 +887,16 @@ fn am_zaun_beginnt_der_weg_nicht_hinter_der_mauer() {
         let f = Land::ort(k.nah([x, z]).unwrap());
         assert!(f[0] < 56., "von {:?} nach {f:?}", [x, z]);
     }
+}
+
+/// At the rim of the valley the nearest field is the one somebody stands on, or the way begins with a step back, again and again.
+#[test]
+fn am_rand_des_tals_beginnt_der_weg_wo_man_steht() {
+    let k = crate::Welt::neu(1).karte;
+    let mut zahl = 0;
+    for f in (0..N * N).filter(|&f| k.kosten[f] > 0 && (f % N < 2 || f % N > N - 3 || f / N < 2 || f / N > N - 3)) {
+        assert_eq!(k.nah(Land::ort(f)), Some(f), "{:?}", Land::ort(f));
+        zahl += 1;
+    }
+    assert!(zahl > 100, "{zahl}");
 }
