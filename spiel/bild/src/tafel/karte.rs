@@ -3,11 +3,7 @@ use super::*;
 
 /// The valley from above, painted from the rules.
 pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
-    let st = stempel(|h| {
-        (welt.stunde() as i32 / 3, welt.tag()).hash(h);
-        welt.bauten.iter().for_each(|b| b.id.hash(h));
-        welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
-    });
+    let st = kartenstempel(welt);
     let haeuser = |w: &Welt| w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>();
     // A new sheet is painted beside the game, the old one hangs until it is dry.
     let mut maler = MALER.lock().unwrap_or_else(|e| e.into_inner());
@@ -16,10 +12,13 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         if let Some((saat, st, d)) = neu {
             *k = Some((saat, st, als_bild(&d)));
         }
-        // The very first one is bare green for a few pictures.
+        // The very first one was painted for the curtain, or is painted now: never a bare green sheet.
         let x = match k {
             Some(x) if x.0 == welt.saat => x,
-            _ => k.insert((welt.saat, !st, einfarbig())),
+            _ => {
+                let d = BEREIT.take().filter(|b| b.0 == welt.saat && b.1 == st).map_or_else(|| karte_von(welt), |b| b.2);
+                k.insert((welt.saat, st, als_bild(&d)))
+            }
         };
         if x.1 != st && !maler.1 {
             maler.1 = true;
@@ -32,6 +31,20 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         }
         x.2.clone()
     })
+}
+fn kartenstempel(welt: &Welt) -> u64 {
+    stempel(|h| {
+        (welt.stunde() as i32 / 3, welt.tag()).hash(h);
+        welt.bauten.iter().for_each(|b| b.id.hash(h));
+        welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
+    })
+}
+thread_local! {
+    /// The map from the curtain, for the first picture of the little one.
+    static BEREIT: RefCell<Option<(u64, u64, Vec<u8>)>> = const { RefCell::new(None) };
+}
+pub fn halte_bereit(welt: &Welt, d: &[u8]) {
+    BEREIT.set(Some((welt.saat, kartenstempel(welt), d.to_vec())));
 }
 /// The map of a village that is about to be built, for the curtain before it.
 pub fn karte_von(welt: &Welt) -> Vec<u8> {
@@ -64,11 +77,6 @@ pub(super) fn kartenstand() -> u32 {
 }
 /// Side of the painted map in points, three for each field.
 const KARTENSEITE: i32 = regeln::land::N as i32 * 3;
-fn einfarbig() -> Gd<Texture2D> {
-    let mut b = Image::create_empty(4, 4, false, image::Format::RGBA8).unwrap();
-    b.fill(Color::from_rgba8(146, 157, 97, 255));
-    ImageTexture::create_from_image(&b).unwrap().upcast()
-}
 pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()

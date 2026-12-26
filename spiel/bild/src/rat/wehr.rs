@@ -1,6 +1,10 @@
 //! Feuds, pay, spears and walls.
 use super::*;
 
+/// Spears that are ours and on no tower yet: in a store, beside the dealer's wagon, in somebody's hands.
+pub fn auf_dem_weg(welt: &Welt) -> u16 {
+    welt.waffen_unterwegs() - welt.bestellt[Ware::Waffen as usize]
+}
 /// Pay day comes, and the purse is not up to it. Said two days before, not on the day itself.
 pub(super) fn sold(welt: &Welt) -> Option<Rat> {
     let fehlt = welt.sold_fehlt();

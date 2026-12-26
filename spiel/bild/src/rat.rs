@@ -10,6 +10,7 @@ mod reihe;
 mod vorhaben;
 mod waren;
 mod wehr;
+pub use self::wehr::auf_dem_weg;
 use self::{reihe::*, wehr::*};
 pub use self::{vorhaben::*, waren::*};
 

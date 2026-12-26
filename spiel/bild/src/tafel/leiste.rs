@@ -61,6 +61,7 @@ impl Tafel {
         // All ticks are green, and still nothing happens: the feast is in the evening.
         let aufstieg = welt.rang_steht_an().map(|h| ((welt.stunde() + h) / 24.) as u32);
         let st = stempel(|h| {
+            (welt.geschichte.frei > 0).hash(h);
             (koepfe, welt.rang as u8, (laune * 12.) as i32, welt.ortsname(), warum::zuzugstempel(welt)).hash(h);
             bed.iter().for_each(|b| ((b.ist / b.soll * 40.) as i32).hash(h));
             aufstieg.hash(h);
@@ -76,7 +77,7 @@ impl Tafel {
             n.set_h_size_flags(SizeFlags::EXPAND_FILL);
             k.add_child(&n);
             // Heads are counted once, with what the next rank asks for.
-            let ziel = if welt.rang == regeln::wunsch::Rang::Stadt && welt.geschichte.frei == 0 { "Freie Stadt" } else { welt.naechster_rang().map_or("", |r| r.name()) };
+            let ziel = welt.naechster_rang().map_or("", |r| r.name());
             let soll = bed.iter().find(|b| b.was == "leute").map(|b| b.soll);
             let (zahl, wort) = match soll {
                 Some(s) => (format!("{koepfe}/{s:.0}"), format!("So viele wohnen hier. Für „{ziel}“ braucht es {s:.0}.")),
@@ -89,11 +90,12 @@ impl Tafel {
             k.add_child(&w.balken((laune + 1.) / 2., 150., 13., launenfarbe(laune)));
             w.sag(&k.clone().upcast(), "Stimmung im Dorf. Wer satt, warm und trocken ist, brummt weniger.");
             s.add_child(&k);
-            if bed.iter().any(|b| b.was != "leute") {
+            if aufstieg.is_some() || bed.iter().any(|b| b.was != "leute") {
                 let mut k = w.zeile(8);
                 let mut alle = vec![];
                 for b in bed.iter().filter(|b| b.was != "leute") {
                     let (ordner, name, wort) = bedingung(b.was);
+                    let wort = if b.was == "vorhaben" && b.soll > 1. { "Große Vorhaben, egal welche" } else { wort };
                     let mut sp = w.stapel(2);
                     let zahl = if b.soll > 1. {
                         format!(" {}/{}", b.ist, b.soll)
@@ -129,7 +131,23 @@ impl Tafel {
                     stumm(&sp.clone().upcast());
                     k.add_child(&sp);
                 }
-                let (ich, titel) = (w.clone(), format!("Für „{ziel}“"));
+                // Everything done, and the feast is in the evening.
+                if let Some(tage) = aufstieg {
+                    let wort = format!("Alles beisammen. Bleibt es so, wird {} um 17 Uhr gefeiert.", texte::in_tagen(tage));
+                    let mut u = w.zeile(3);
+                    u.add_child(&w.bild(bild("lage", "wartet"), 30., ""));
+                    u.add_child(&w.text("17 Uhr", 16, true));
+                    stumm(&u.clone().upcast());
+                    k.add_child(&u);
+                    alle.push(Zusatz::neu("lage", "wartet", wort));
+                }
+                // The last one comes in two steps.
+                let schritt = match (welt.rang == regeln::wunsch::Rang::Stadt, welt.geschichte.frei > 0) {
+                    (true, false) => ", Schritt 1 von 2",
+                    (true, true) => ", Schritt 2 von 2",
+                    _ => "",
+                };
+                let (ich, titel) = (w.clone(), format!("Für „{ziel}“{schritt}"));
                 k.set_mouse_filter(MouseFilter::STOP);
                 let name = titel.clone();
                 k.zettel(
@@ -141,13 +159,6 @@ impl Tafel {
                         s.upcast()
                     }),
                 );
-                s.add_child(&k);
-            }
-            if let Some(tage) = aufstieg {
-                let mut k = w.zeile(8);
-                k.add_child(&w.bild(bild("knopf", "fest"), 26., ""));
-                k.add_child(&w.text(&format!("{} um {:.0} Uhr", texte::in_tagen(tage), regeln::fest::BEGINN), 17, true));
-                w.sag(&k.clone().upcast(), &format!("Alles beisammen für „{ziel}“. Bleibt es so, wird {} gefeiert.", texte::in_tagen(tage)));
                 s.add_child(&k);
             }
             z.add_child(&s);
@@ -174,10 +185,8 @@ impl Tafel {
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
         let ohne: u16 = welt.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| welt.unbewaffnet(b)).sum();
-        // Spears count as on their way until they stand in the rack.
-        let bestellt = |w: Ware| welt.bestellt[w as usize];
-        let spiesse = if welt.spiesse_fehlen() == 0 { welt.waffen_unterwegs() } else { bestellt(Ware::Waffen) };
-        let not = [(Ware::Werkzeug, stumpf, bestellt(Ware::Werkzeug)), (Ware::Waffen, ohne, spiesse)];
+        let weg = if ohne > 0 { rat::auf_dem_weg(welt) } else { 0 };
+        let not = [(Ware::Werkzeug, stumpf, 0), (Ware::Waffen, ohne, weg)].map(|(w, n, weg)| (w, n, welt.bestellt[w as usize] + weg));
         // Only what comes due soon is worth a red number.
         let sold = if welt.zahltag_in() <= 2 { welt.sold_fehlt() } else { 0 };
         let st = stempel(|h| {
@@ -195,7 +204,13 @@ impl Tafel {
                 let wo = if x == Ware::Brennholz {
                     {
                         let [lager, haus] = welt.gezaehlt(x);
-                        format!("\n{lager} im Lager, {haus} in den Häusern.")
+                        // From the height of summer on it is the winter that counts.
+                        let winter = match welt.holz_fehlt() {
+                            _ if welt.jahresgang() < 0.375 => String::new(),
+                            n if n > 0 => format!("\nBis zum Frühling fehlen noch {n}."),
+                            _ => "\nReicht bis zum Frühling.".into(),
+                        };
+                        format!("{winter}\n{lager} im Lager, {haus} in den Häusern.")
                     }
                 } else {
                     String::new()
@@ -263,11 +278,21 @@ impl Tafel {
                     (_, 1) => "Ein Betrieb hat stumpfes Werkzeug".into(),
                     _ => format!("{n} Betriebe haben stumpfes Werkzeug"),
                 };
+                // Some on their way do not arm all of them.
+                let versorgt = x != Ware::Waffen || welt.spiesse_fehlen() == 0;
                 let hilfe = rat::abhilfe(welt, x, if x == Ware::Waffen { welt.spiesse_fehlen() } else { n.min(6) }, 2);
                 let (wort, tu) = match (hilfe, welt.bringt_wann(x)) {
-                    _ if kommt > 0 && welt.bestellt[x as usize] == 0 => (format!("{wer}. {kommt} sind auf dem Weg zum Turm."), Wunsch::Blatt(Some(Blatt::Regal))),
-                    (_, Some((tag, _))) if kommt > 0 => (format!("{wer}. Bestellt, kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal))),
-                    (Some(r), _) => (format!("{wer}. Klick: {}", r.text), r.tu),
+                    _ if x == Ware::Waffen && weg > 0 && versorgt => (format!("{weg} sind auf dem Weg zum Turm"), Wunsch::Blatt(Some(Blatt::Regal))),
+                    (_, Some((tag, _))) if kommt > 0 && versorgt => {
+                        (format!("{wer}. Bestellt, kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal)))
+                    }
+                    (Some(r), _) => {
+                        let klick = match &r.tu {
+                            Wunsch::Tu(Befehl::Bestelle(w, n)) => format!("{n} bestellen, {} Taler", welt.bestellpreis(*w) * *n as i32),
+                            _ => "Abhilfe".into(),
+                        };
+                        (format!("{wer}.\nKlick: {klick}"), r.tu)
+                    }
                     _ => (format!("{wer}. Es ist schon etwas in Arbeit."), Wunsch::Blatt(Some(Blatt::Regal))),
                 };
                 let mut b = w.knopf(ware(x), 44., false, &wort, tu);
