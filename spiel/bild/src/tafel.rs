@@ -99,6 +99,8 @@ pub enum Blatt {
     /// Wendelin's house book.
     Hausbuch,
     Titel,
+    /// The village could not be saved: stay, once more, or go without.
+    Ungesichert,
     /// Nobody lives here any more.
     Ende,
     /// On the first morning of spring: what the last year was like.
@@ -107,7 +109,7 @@ pub enum Blatt {
 impl Blatt {
     /// Sheets that open from the title as well.
     pub fn vorn(self) -> bool {
-        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal | Blatt::Messung | Blatt::Einstellungen)
+        matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal | Blatt::Messung | Blatt::Einstellungen | Blatt::Ungesichert)
     }
 }
 #[derive(Clone, Debug)]
@@ -179,6 +181,10 @@ pub enum Wunsch {
     /// Opens the folder with its numbers.
     Messdatei,
     Ende,
+    /// Tries again to save, and then does what was asked for.
+    Nochmal,
+    /// Does it without saving.
+    Ohne,
     Bodenschau,
     /// The older news.
     Nachlese,
@@ -394,6 +400,7 @@ pub struct Stand2 {
     pub fortgeschritten: bool,
     /// The place where another village lies that one more click would write over.
     pub sicher: Option<u32>,
+    pub ungesichert: Option<crate::ablage::Fehler>,
     /// The open page of the house book, and whether there is one before it.
     pub buch: (crate::hausbuchtexte::Seite, bool),
 }
@@ -922,7 +929,7 @@ impl Tafel {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), welt.stunde() as i32).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
-                Some(Blatt::Laden) => crate::staende_stempel().hash(h),
+                Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
                     (s.blut, s.wischt_nah),
                     s.beben,
@@ -932,12 +939,12 @@ impl Tafel {
                     (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.),
                     s.schrift,
                     s.grafik,
-                    crate::staende_stempel(),
+                    crate::ablage().stempel(),
                 )
                     .hash(h),
                 Some(Blatt::Tal) => (s.saat, s.kenner, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
-                Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
+                Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::ablage().stempel()).hash(h),
                 _ => {}
             }
         });
@@ -972,6 +979,7 @@ impl Tafel {
                     l.upcast()
                 }
                 Blatt::Titel => return Some(w.titelblatt(gross).upcast()),
+                Blatt::Ungesichert => w.ungesichert(welt, s.ungesichert?).upcast(),
                 Blatt::Ende => w.ende(welt).upcast(),
             };
             let (kopf, beutel) = w.blattkopf(blatt, !welt.geschichte.abgeholt.is_empty());
@@ -999,6 +1007,7 @@ impl Werk {
             Blatt::Messung => "Leistung",
             Blatt::Namen => "Mitwirkende",
             Blatt::Titel => "",
+            Blatt::Ungesichert => "Nicht gesichert",
             Blatt::Ende if !geborgen => "Still ist es geworden",
             Blatt::Ende => "Gut aufgehoben",
             Blatt::Jahr => "Das alte Jahr",

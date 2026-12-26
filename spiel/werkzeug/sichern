@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""Geht ein Dorf verloren?  sichern [FALL …]
+Spielt im echten Spiel nach, was beim Sichern schiefgehen kann, jeder Fall mit eigenem leerem Datenordner, und vergleicht danach die Fächer.
+  messung-esc, messung-rechts   Leistung messen, mittendrin abbrechen, Fenster zu: Fach 0 bleibt das eigene Dorf
+  schluss                       das Dorf stirbt aus, Fenster zu auf dem Schlussblatt: Fach 0 bleibt der letzte lebende Stand
+  gesperrt                      der Ordner lässt sich nicht beschreiben: Zum Anfang und Fenster zu bleiben im Dorf und fragen, danach geht beides
+  verzicht                      dasselbe, dann „Ohne Sicherung weiter“: Es endet, der alte Stand ist unberührt
+  kaputt                        Fach 0 ist zerrissen: Weiterspielen nimmt das nächste, das zerrissene bleibt Byte für Byte da
+BAU=DATEI.so prüft einen anderen Bau. Bilder und Protokolle liegen in ~/.cache/auenwacht-ablage/sichern/NAME/."""
+import concurrent.futures, ctypes, hashlib, json, os, re, shutil, signal, subprocess, sys, time
+from pathlib import Path
+
+SPIEL = Path(__file__).resolve().parent.parent
+CACHE = Path.home() / ".cache"
+STAENDE = CACHE / "auenwacht-ablage/briefe/staende"
+AUS = CACHE / "auenwacht-ablage/sichern"
+GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
+BAU = os.environ.get("BAU")
+# Nur übersetzte Shader und Häuserformen, kein Dorf und keine Einstellung: Ohne sie lädt jeder Fall minutenlang.
+VORRAT = CACHE / "auenwacht-werk/sichern" / (SPIEL.parent.name + ("-vorher" if BAU else ""))
+if "spiel" not in os.environ.get("SCHON_DRAN", "").split():
+    os.execv(SPIEL / "werkzeug/dran", ["dran", "spiel", sys.executable, *sys.argv])
+KINDER = []
+
+
+def ende(*_):
+    """Wer das Werkzeug abbricht, lässt kein Spiel und keinen Bildschirm zurück."""
+    for p in KINDER:
+        p.poll() is None and p.kill()
+    os._exit(1)
+
+
+signal.signal(signal.SIGTERM, ende)
+signal.signal(signal.SIGINT, ende)
+
+
+class Spiel:
+    def __init__(self, name, spur, staende):
+        self.aus = AUS / (name + ("-vorher" if BAU else ""))
+        shutil.rmtree(self.aus, ignore_errors=True)
+        self.nutzer = self.aus / "daten/Auenwacht"
+        self.nutzer.mkdir(parents=True)
+        for v in ("shader_cache", "vulkan", "sicht"):
+            if (VORRAT / v).exists():
+                shutil.copytree(VORRAT / v, self.nutzer / v)
+        for i, s in staende.items():
+            (self.nutzer / f"dorf-{i}.json").write_bytes(s)
+        projekt = SPIEL / "godot"
+        if BAU:
+            # Dasselbe Projekt, nur eine andere Bibliothek.
+            projekt = self.aus / "godot"
+            projekt.mkdir()
+            for p in (SPIEL / "godot").iterdir():
+                if p.name != "bin":
+                    (projekt / p.name).symlink_to(p)
+            (projekt / "bin").mkdir()
+            for p in (SPIEL / "godot/bin").iterdir():
+                if p.suffix != ".so":
+                    (projekt / "bin" / p.name).symlink_to(p)
+            shutil.copy(BAU, projekt / "bin/libauenwacht.so")
+        (self.aus / "spur.txt").write_text("\n".join(["eilig", "warte 4", "klick 720 860", "warte 60", *spur, "warte 1000000"]).replace("AUS", str(self.aus)) + "\n")
+        lesen, schreiben = os.pipe()
+        self.x = subprocess.Popen(["Xvfb", "-displayfd", str(schreiben), "-noreset", "-screen", "0", "1440x900x24"], pass_fds=[schreiben], stderr=subprocess.DEVNULL)
+        KINDER.append(self.x)
+        os.close(schreiben)
+        self.anzeige = ":" + os.fdopen(lesen).readline().strip()
+        self.klar = dict(os.environ, DISPLAY=self.anzeige)
+        self.kreuz(None)
+        env = dict(self.klar, MESA_VK_WSI_DEBUG="sw", AUENWACHT_LADEZEIT="1", XDG_DATA_HOME=str(self.aus / "daten"))
+        if (haken := SPIEL.parent / ".local/gpu/node.so").exists():
+            env["LD_PRELOAD"] = str(haken)
+        self.log = self.aus / "log"
+        self.p = subprocess.Popen([GODOT, "--path", str(projekt), "--audio-driver", "Dummy", "--disable-vsync", "--resolution", "1440x900", "--", "--titel", "--spur", str(self.aus / "spur.txt")],
+                                  env=env, stdout=self.log.open("w"), stderr=subprocess.STDOUT)
+        KINDER.append(self.p)
+
+    def text(self):
+        return self.log.read_text(errors="replace")
+
+    def bis(self, marke, frist=400):
+        """Wartet, bis die Spur so weit ist."""
+        ab = time.time()
+        while not re.search(f"SPUR.*{marke}", self.text()):
+            if self.p.poll() is not None or time.time() - ab > frist:
+                raise RuntimeError(f"„{marke}“ kam nie")
+            time.sleep(0.05)
+
+    def fenster(self):
+        return subprocess.run(["xdotool", "search", "--name", "Auenwacht"], env=self.klar, capture_output=True, text=True).stdout.split()
+
+    def taste(self, was):
+        f = self.fenster()[0]
+        subprocess.run(["xdotool", "windowfocus", f, "mousemove", "700", "450", "key", was], env=self.klar, check=True)
+
+    def kreuz(self, fenster):
+        """Was der Fensterverwalter schickt, wenn jemand auf das Kreuz drückt. Ohne Fenster nur das Zeichen dafür: Godot kennt es sonst nicht."""
+        class Meldung(ctypes.Structure):
+            _fields_ = [("type", ctypes.c_int), ("serial", ctypes.c_ulong), ("send_event", ctypes.c_int), ("display", ctypes.c_void_p), ("window", ctypes.c_ulong), ("message_type", ctypes.c_ulong), ("format", ctypes.c_int), ("data", ctypes.c_long * 5), ("rand", ctypes.c_char * 96)]
+        x = ctypes.CDLL("libX11.so.6")
+        x.XOpenDisplay.restype = ctypes.c_void_p
+        x.XInternAtom.argtypes, x.XInternAtom.restype = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int], ctypes.c_ulong
+        x.XSendEvent.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_long, ctypes.c_void_p]
+        x.XSync.argtypes, x.XCloseDisplay.argtypes = [ctypes.c_void_p, ctypes.c_int], [ctypes.c_void_p]
+        d = x.XOpenDisplay(self.anzeige.encode())
+        x.XInternAtom(d, b"WM_DELETE_WINDOW", 0)
+        if fenster:
+            m = Meldung(type=33, send_event=1, window=int(fenster), message_type=x.XInternAtom(d, b"WM_PROTOCOLS", 0), format=32)
+            m.data[0] = x.XInternAtom(d, b"WM_DELETE_WINDOW", 0)
+            x.XSendEvent(d, int(fenster), 0, 0, ctypes.byref(m))
+        x.XSync(d, 0)
+        x.XCloseDisplay(d)
+
+    def schliesse(self):
+        for f in self.fenster():
+            self.kreuz(f)
+
+    def endet(self, frist=60):
+        try:
+            return self.p.wait(frist) == 0
+        except subprocess.TimeoutExpired:
+            return False
+
+    def fach(self, i):
+        try:
+            w = json.loads((self.nutzer / f"dorf-{i}.json").read_text())
+            return w.get("kennung", 0), round(w["zeit"], 1), sum(m["rolle"] == "Dorf" and m.get("tot") is None for m in w["leute"])
+        except (OSError, ValueError):
+            return None
+
+    def summe(self, i):
+        p = self.nutzer / f"dorf-{i}.json"
+        return hashlib.sha256(p.read_bytes()).hexdigest()[:12] if p.exists() else None
+
+    def weg(self):
+        self.nutzer.chmod(0o755)
+        if self.p.poll() is None:
+            self.p.kill()
+            self.p.wait()
+        self.x.terminate()
+        self.x.wait()
+        if not VORRAT.exists() and "MENÜ" in self.text():
+            neu = VORRAT.with_name(f"{VORRAT.name}.{os.getpid()}.{self.aus.name}")
+            for v in ("shader_cache", "vulkan", "sicht"):
+                if (self.nutzer / v).exists():
+                    shutil.copytree(self.nutzer / v, neu / v)
+            try:
+                neu.rename(VORRAT)
+            except OSError:
+                shutil.rmtree(neu)
+
+
+def stand(name, kennung):
+    w = json.loads((STAENDE / f"{name}.json").read_text())
+    w["kennung"] = kennung
+    return json.dumps(w).encode()
+
+
+EIGEN = 4711
+
+
+def messung(taste):
+    def tu(name):
+        # Vom Titel aus: das eigene Dorf liegt nur noch auf dem Brett, so wie nach einem Abend.
+        s = Spiel(name, ["knopf Einstellungen", "warte 6", "knopf Fortgeschritten", "warte 6", "knopf Leistung messen", "warte 60", "marke 1", "warte 40", *(["rechts 700 450"] if taste == "rechts" else []), "warte 60", "bild AUS/danach.png", "marke 2"], {0: stand("b1-tag6", EIGEN)})
+        try:
+            vorher = s.fach(0)
+            s.bis("marke 1")
+            if taste == "esc":
+                s.taste("Escape")
+            s.bis("marke 2")
+            time.sleep(1)
+            s.schliesse()
+            endet = s.endet()
+            return endet and s.fach(0) == vorher, f"Fach 0: {vorher} → {s.fach(0)}, endet sauber: {endet}"
+        finally:
+            s.weg()
+    return tu
+
+
+def schluss(name):
+    s = Spiel(name, ["knopf Weiterspielen", "warte 60", "aussterben", "warte 30", "bild AUS/schluss.png", "marke 1"], {0: stand("b1-tag6", EIGEN)})
+    try:
+        vorher = s.fach(0)
+        s.bis("marke 1")
+        time.sleep(1)
+        s.schliesse()
+        endet = s.endet()
+        return endet and s.fach(0) == vorher and vorher[2] > 0, f"Fach 0: {vorher} → {s.fach(0)}, endet sauber: {endet}"
+    finally:
+        s.weg()
+
+
+def gesperrt(ohne):
+    def tu(name):
+        s = Spiel(name, ["knopf Weiterspielen", "warte 90", "marke 1", "warte 60", "klick 20 450", "warte 6", "knopf Menü", "warte 12", "knopf Zum Anfang", "warte 20", "bild AUS/blatt.png", "marke 2",
+                         "warte 90", *(["knopf Ohne Sicherung weiter"] if ohne else ["knopf Hierbleiben", "warte 12", "bild AUS/im-dorf.png", "marke 3", "warte 60", "knopf Menü", "warte 12", "knopf Beenden"])], {0: stand("b1-tag6", EIGEN)})
+        try:
+            s.bis("marke 1")
+            vorher, alt = s.fach(0), s.summe(0)
+            s.nutzer.chmod(0o555)
+            s.bis("marke 2")
+            lebt = [s.p.poll() is None]
+            s.schliesse()
+            lebt.append(not s.endet(3) or None)
+            fragt = "Fenster zu, gesichert: false" in s.text()
+            if ohne:
+                # Zuletzt war das Fensterkreuz gewünscht: „Ohne Sicherung weiter“ beendet dann das Spiel.
+                endet = s.endet(150)
+                return all(lebt) and fragt and endet and s.summe(0) == alt, f"fragt und bleibt: {all(lebt) and fragt}, endet danach: {endet}, Fach 0 unberührt: {s.summe(0) == alt}"
+            s.bis("marke 3")
+            s.nutzer.chmod(0o755)
+            endet = s.endet(150)
+            nun = s.fach(0)
+            return all(lebt) and fragt and endet and nun[0] == EIGEN and nun[1] > vorher[1], f"fragt und bleibt: {all(lebt) and fragt}, endet danach: {endet}, Fach 0: {vorher} → {nun}"
+        finally:
+            s.weg()
+    return tu
+
+
+def kaputt(name):
+    s = Spiel(name, ["knopf Laden", "warte 12", "bild AUS/liste.png", "knopf Zu", "warte 12", "knopf Weiterspielen", "warte 90", "marke 1"], {4: stand("b1-tag6", EIGEN), 0: b'{"von": "morgen"}'})
+    try:
+        s.bis("marke 1")
+        s.schliesse()
+        endet = s.endet()
+        da = [p.name for p in s.nutzer.glob("dorf-*.json") if p.read_bytes() == b'{"von": "morgen"}']
+        return endet and s.fach(0) and s.fach(0)[0] == EIGEN and len(da) == 1, f"Fach 0: {s.fach(0)}, das zerrissene liegt in {da}, endet sauber: {endet}"
+    finally:
+        s.weg()
+
+
+FAELLE = {"messung-esc": messung("esc"), "messung-rechts": messung("rechts"), "schluss": schluss, "gesperrt": gesperrt(False), "verzicht": gesperrt(True), "kaputt": kaputt}
+
+
+def lauf(name):
+    ab = time.time()
+    try:
+        gut, wie = FAELLE[name](name)
+    except Exception as e:
+        gut, wie = False, f"{type(e).__name__}: {e}"
+    boese = [z[:160] for z in (AUS / (name + ("-vorher" if BAU else "")) / "log").read_text(errors="replace").splitlines() if re.search(r"panick|SCRIPT ERROR|SPUR nicht gefunden|SPUR findet", z)]
+    print(f"{'gut   ' if gut else 'FALSCH'} {name:<15} {wie}   ({time.time() - ab:.0f} s)" + "".join(f"\n         {b}" for b in boese[:4]), flush=True)
+    return gut
+
+
+wer = [a for a in sys.argv[1:] if a in FAELLE] or list(FAELLE)
+with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("ZUGLEICH", 2))) as t:
+    sys.exit(not all(list(t.map(lauf, wer))))

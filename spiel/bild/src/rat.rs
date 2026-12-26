@@ -435,7 +435,7 @@ mod proben {
         w.leute.iter_mut().for_each(|m| m.krank = true);
         let r = rat(&w);
         println!("{}", r.text);
-        assert!(w.brueder_kommen() && r.text.contains("Kloster") && !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))), "{}", r.text);
+        assert!(w.brueder_kommen().is_some() && r.text.contains("Kloster") && !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))), "{}", r.text);
     }
     /// Spears for the whole tower are on order: he does not ask for the same ones again, not even while somebody carries them to the tower.
     #[test]

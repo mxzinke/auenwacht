@@ -317,3 +317,45 @@ pub(super) fn schnitt(alt: &[zimmerei::Netz], neu: Vec<zimmerei::Netz>, gemeinsa
         })
         .collect()
 }
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    /// The rules send the roofer up without having seen the house. Where they think the ladder stands it has to be drawn.
+    #[test]
+    fn das_dach_steht_wie_gezeichnet() {
+        let mut b = Welt::neu(1).bauten[0].clone();
+        (b.ort, b.dreh) = ([0.; 2], 0.);
+        let weit = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum::<f32>().sqrt();
+        let (mut tafel, mut schief) = (String::new(), vec![]);
+        for art in Art::ALLE.into_iter().filter(|a| zart(*a).is_some() && !a.wehr() && *a != Art::Burg) {
+            (b.art, tafel) = (art, tafel + &format!("    ({art:?}, [\n"));
+            for saat in 0..8 {
+                b.saat = saat;
+                let da = b.dachplan();
+                let Some(d) = zimmerei::baue(zart(art).unwrap(), saat * 7919 + art as u64).dachdecker else {
+                    assert!(da.is_none(), "{art:?} hat kein Dach zu decken");
+                    continue;
+                };
+                let (u, k) = (d.leiter_fuss, d.leiter_kopf);
+                let l = weit(u, k);
+                let o = [0, 1, 2].map(|i| k[i] - (k[i] - u[i]) / l * 0.63);
+                let mut soll = vec![u[0], u[2], o[0], o[2], weit(u, o)];
+                let (mut summe, mut von) = (0., o);
+                for p in &d.plaetze {
+                    summe += weit(von, p.ort);
+                    von = p.ort;
+                    soll.push(summe);
+                }
+                soll.extend([d.von, d.bis]);
+                tafel += &format!("        {soll:.4?},\n");
+                let ist: Vec<f32> = da.map_or(vec![], |d| d.fuss.into_iter().chain(d.blick).chain([d.hoch]).chain(d.wege).chain([d.von, d.bis]).collect());
+                if ist.len() != soll.len() || ist.iter().zip(&soll).any(|(a, b)| (a - b).abs() > 0.01) {
+                    schief.push((art, saat));
+                }
+            }
+            tafel += "    ]),\n";
+        }
+        assert!(schief.is_empty(), "{schief:?} stehen anders. So wären sie richtig:\n{tafel}");
+    }
+}

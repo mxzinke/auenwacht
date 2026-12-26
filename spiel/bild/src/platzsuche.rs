@@ -43,6 +43,8 @@ struct Suche {
     welt: Option<(u64, Arc<Welt>)>,
     weiss: HashMap<Frage, (u64, Rc<Orte>)>,
     offen: HashMap<Frage, u64>,
+    /// So many answers still come for the village before. They come in the order of the questions, so they are the next ones.
+    verwaist: usize,
     hin: Sender<(Frage, u64, Arc<Welt>)>,
     her: Receiver<(Frage, u64, Orte)>,
 }
@@ -50,6 +52,8 @@ thread_local! {
     // Never dropped: the searcher must not wake up while the game is being unloaded.
     static SUCHE: std::mem::ManuallyDrop<RefCell<Suche>> = std::mem::ManuallyDrop::new(RefCell::new(Suche::neu()));
     static SOFORT: Cell<bool> = const { Cell::new(false) };
+    /// Counts the villages on the table.
+    static PARTIE: Cell<u64> = const { Cell::new(0) };
 }
 impl Suche {
     fn neu() -> Self {
@@ -63,12 +67,27 @@ impl Suche {
                 }
             }
         });
-        Self { welt: None, weiss: HashMap::new(), offen: HashMap::new(), hin, her }
+        Self { welt: None, weiss: HashMap::new(), offen: HashMap::new(), verwaist: 0, hin, her }
     }
     fn nimm(&mut self, (f, stand, l): (Frage, u64, Orte)) {
+        if self.verwaist > 0 {
+            self.verwaist -= 1;
+            return;
+        }
         self.offen.remove(&f);
         self.weiss.insert(f, (stand, Rc::new(l)));
     }
+}
+/// Another village is on the table: nothing found for the last one holds, nor what is still being looked for.
+pub fn neues_dorf() {
+    PARTIE.set(PARTIE.get() + 1);
+    SUCHE.with(|s| {
+        let s = &mut *s.borrow_mut();
+        s.verwaist += s.offen.len();
+        s.offen.clear();
+        s.weiss.clear();
+        s.welt = None;
+    });
 }
 /// In tests and in the searcher itself the answer is worked out on the spot.
 pub fn sofort(ja: bool) {
@@ -77,8 +96,9 @@ pub fn sofort(ja: bool) {
 pub(crate) fn stempel(welt: &Welt) -> u64 {
     crate::tafel::stempel(|h| {
         use std::hash::Hash;
-        (welt.saat, welt.offen, welt.kenner, welt.rang).hash(h);
-        welt.bauten.iter().for_each(|b| (b.id, b.fertig(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
+        (PARTIE.get(), welt.saat, welt.offen, welt.kenner, welt.rang).hash(h);
+        let lage = |b: &regeln::Bau| (b.art as u32, [b.ort[0], b.ort[1], b.dreh].map(f32::to_bits));
+        welt.bauten.iter().for_each(|b| (b.id, lage(b), b.fertig(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
         crate::rat::ueberlauf(welt).map(|b| b.id).hash(h);
     })
@@ -137,13 +157,30 @@ pub fn frisch(welt: &Welt, f: Frage) -> Option<(Rc<Orte>, u64)> {
 pub fn ruhe() {
     SUCHE.with(|s| {
         let s = &mut *s.borrow_mut();
-        while !s.offen.is_empty() {
+        while !s.offen.is_empty() || s.verwaist > 0 {
             match s.her.recv_timeout(Duration::from_secs(3)) {
                 Ok(fund) => s.nimm(fund),
                 Err(_) => break,
             }
         }
     });
+}
+/// 14: a place found for one village lit up in the next, and building there failed.
+#[test]
+fn plaetze_wandern_nicht_ins_naechste_dorf() {
+    sofort(false);
+    let (w, f) = (Welt::neu(1), Frage::Passt(Art::Lager));
+    assert!(orte(&w, f).is_none());
+    neues_dorf();
+    SUCHE.with(|s| assert_eq!((s.borrow().verwaist, s.borrow().offen.len()), (1, 0)));
+    let ab = std::time::Instant::now();
+    while frisch(&w, f).is_none() {
+        assert!(ab.elapsed() < Duration::from_secs(60), "keine Antwort");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    SUCHE.with(|s| assert_eq!(s.borrow().verwaist, 0));
+    neues_dorf();
+    SUCHE.with(|s| assert!(s.borrow().weiss.is_empty()));
 }
 /// Whatever house one takes in hand, some place lights up for it, and it can stand there.
 #[test]

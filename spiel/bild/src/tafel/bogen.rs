@@ -116,8 +116,8 @@ impl Werk {
         weniger.set_disabled(n == 0);
         k.add_child(&weniger);
         k.add_child(&self.zahl(&n.to_string(), 21, false, if n > 0 { "Klick auf den Haken, dann bestellen wir." } else { "Dafür reicht der Beutel nicht." }));
-        let mut mehr = self.klein("+", Wunsch::Vorschlag(w, n + 1));
-        mehr.set_disabled(reicht(welt, w, n + 1) <= n);
+        let mut mehr = self.klein("+", Wunsch::Vorschlag(w, n.saturating_add(1)));
+        mehr.set_disabled(reicht(welt, w, n.saturating_add(1)) <= n);
         k.add_child(&mehr);
         let mut ja = self.knopf(bild("knopf", "ja"), 34., false, &texte::bestellt_wird(w, n, welt.bestellpreis(w) * n as i32), Wunsch::Tu(Befehl::Bestelle(w, n)));
         ja.set_disabled(n == 0);

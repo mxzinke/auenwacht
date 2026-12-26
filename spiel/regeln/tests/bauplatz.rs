@@ -1,6 +1,7 @@
 //! What stands beside what: roofs and walks, roads and walls, doorsteps and brooks, fences and beds.
 use regeln::bauen::{Nein, fluegel_tief};
 use regeln::hof::Zeug;
+use regeln::leute::{Tun, Wirkung};
 use regeln::strasse::Decke;
 use regeln::*;
 
@@ -423,4 +424,33 @@ fn auf_dem_geplanten_steg_liegt_noch_nichts() {
     w.nach_dem_laden();
     let o = lege(&mut w);
     assert!(w.bau(id).unwrap().drin(o, 1.), "{o:?}");
+}
+/// Nobody has drawn this house, and still one lays the roof from the ladder: a village runs the same with a picture and without.
+#[test]
+fn ohne_bild_wird_das_dach_auch_gedeckt() {
+    let mut w = Welt::neu(3);
+    (w.ohne_vorfaelle, w.taler, w.offen) = (true, 500, 10);
+    let o = (0..4000).map(|k| (k as f32 * 2.4, 14. + k as f32 * 0.02)).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort: o, dreh: 0. }).unwrap();
+    let id = w.bauten.last().unwrap().id;
+    let (mut oben, mut boden) = (0, 0);
+    for _ in 0..TAG as usize * 40 {
+        w.schritt();
+        let b = w.bauten.iter_mut().find(|b| b.id == id).unwrap();
+        if b.fertig() {
+            break;
+        }
+        for (x, n) in b.preis().paare().collect::<Vec<_>>() {
+            let da = b.lager[x] + b.verbaut[x];
+            b.lager[x] += n.saturating_sub(da);
+            w.buch.rein[x as usize] += n.saturating_sub(da) as i64;
+        }
+        let f = w.bau(id).unwrap().fortschritt;
+        for m in w.dorf().filter(|m| (0.75..0.9).contains(&f) && abstand(m.ort, o) < 12.) {
+            oben += (m.haltung == Haltung::Decken) as u32;
+            boden += matches!(m.plan.front(), Some(Tun::Tu(Haltung::Haemmern, _, Wirkung::Bauen(i))) if *i == id) as u32;
+        }
+    }
+    assert!(w.bau(id).unwrap().fertig(), "es steht bei {}", w.bau(id).unwrap().fortschritt);
+    assert!(oben > 100 && boden < oben / 10, "auf dem Dach {oben}, am Boden {boden} Zehntelsekunden");
 }

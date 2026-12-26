@@ -189,6 +189,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         }
         Was::Mangel(_, n) => schlecht("grund", "hunger", if *n == 1 { "In einem Haus blieb der Topf leer".into() } else { format!("In {n} Häusern blieb der Topf leer") }),
         Was::Bleibt(n) => gut("grund", "dach", format!("Familie {n} packt wieder aus")),
+        Was::BruederLeer => gut("grund", "trauer", "Zwei Brüder vom Kloster kommen helfen. Brot haben sie selbst keins mehr".into()),
         Was::Brueder => gut("grund", "trauer", "Zwei Brüder vom Kloster kommen helfen, mit Brot und Holz".into()),
         Was::Muhme(n, 1) => gut("knopf", "leute", format!("{n} kommt das Kind holen")),
         Was::Muhme(n, k) => gut("knopf", "leute", format!("{n} kommt die {k} Kinder holen")),

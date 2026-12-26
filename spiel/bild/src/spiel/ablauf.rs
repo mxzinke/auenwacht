@@ -9,6 +9,7 @@ impl Spiel {
         #[cfg(werkzeug)]
         self.live_weiter();
         profil::bild();
+        einstellungen_sichern(false);
         profil::ladebild(|| self.laderuhe());
         let ganz = profil::teil("Eigenes");
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
@@ -104,13 +105,21 @@ impl Spiel {
             n += 1;
             if n <= 4 {
                 if !std::mem::take(&mut voraus) {
-                    heil::teil("Regeln", || self.welt.schritt());
+                    self.welt.weiter();
                 }
                 heil::teil("Leute Schritt", || {
                     t.leute.schritt(&self.welt, &t.haeuser);
                     t.requisiten.schritt(&self.welt);
                 });
                 self.leute_zeit = self.welt.zeit;
+            }
+        }
+        // Half a step is no village to go on with. It stands still, and the words come again for whoever lets the time run.
+        if self.welt.zerbrochen() {
+            self.rest = 0.;
+            if tempo > 0. && self.partie != ablage::Partie::Schaustadt && self.uhr - self.bruch_gesagt > 20. {
+                self.bruch_gesagt = self.uhr;
+                t.tafel.rufe("Mir ist der Faden gerissen, die Zeit steht still. Ladet bitte einen Spielstand.", self.maus);
             }
         }
         // The clock was put forward by hand: the figures follow at once.
@@ -140,7 +149,6 @@ impl Spiel {
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
-            t.haeuser.daecher(&mut self.welt);
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
         zeichenfaden::anlauf(self.zeichenfaden);
@@ -274,7 +282,7 @@ impl Spiel {
     fn fuehre_kamera(&mut self, t: &mut Teile, titel: bool, dt: f32) {
         self.neuigkeiten(t);
         if titel {
-            if self.schaustadt {
+            if self.partie == ablage::Partie::Schaustadt {
                 // Before the finest view the eye only sways a little.
                 let u = (self.uhr - self.titel_seit) * 0.06;
                 t.kamera.soll =
@@ -380,7 +388,7 @@ impl Spiel {
     }
     /// The last page, the page of the year, and the save of every morning.
     fn umblaettern(&mut self, titel: bool) {
-        if !titel && !self.vorbei && self.welt.zeit > 60. && self.welt.einwohner() == 0 {
+        if !titel && !self.vorbei && ablage::ausgestorben(&self.welt) {
             self.vorbei = true;
             (self.blatt, self.wahl, self.modus) = (Some(Blatt::Ende), Wahl::Nichts, Modus::Schau);
             self.klick("bell");
@@ -393,11 +401,11 @@ impl Spiel {
                 self.klick("jahresblatt");
             }
         }
-        // The last page stays, whatever was opened from it. And nobody keeps an empty village over a living one.
+        // The last page stays, whatever was opened from it.
         if self.vorbei && !titel && self.blatt.is_none() && self.bilder.is_none() {
             self.blatt = Some(Blatt::Ende);
         }
-        if !titel && !self.vorbei && self.welt.tag() != self.sicherung && self.bilder.is_none() && self.messung.is_none() {
+        if self.welt.tag() != self.sicherung {
             self.sicherung = self.welt.tag();
             self.sichere_nebenbei();
         }

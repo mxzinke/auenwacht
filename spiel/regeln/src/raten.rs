@@ -39,7 +39,7 @@ impl Welt {
     /// So many more of them the purse pays for, beside what is ordered from the same dealer already.
     pub fn bezahlbar(&self, w: Ware) -> u16 {
         let schon = self.bringt_wann(w).map_or(0, |x| self.bestellsumme(x.1));
-        ((self.taler - schon).max(0) / self.bestellpreis(w).max(1)) as u16
+        ((self.taler - schon).max(0) / self.bestellpreis(w).max(1)).min(u16::MAX as i32) as u16
     }
     /// Ordered, unloaded on the square, in somebody's arms, or in a rack that is not a tower's.
     pub fn waffen_unterwegs(&self) -> u16 {

@@ -1,7 +1,7 @@
 //! Who comes when a house cannot help itself: neighbours with wood and soup, two brothers for the dead, an aunt for children left alone.
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Haushalt, Was};
-use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
+use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -15,7 +15,7 @@ pub struct Muhme {
 }
 const MUHMEN: [&str; 3] = ["Muhme Grete", "Muhme Lene", "Muhme Walburg"];
 const BRUEDER: [&str; 2] = ["Bruder Anselm", "Bruder Beda"];
-/// What each of them has on his back.
+/// What each of them has on his back, the first time in a winter. The monastery has to get through it as well.
 const GABEN: [(Ware, u16); 2] = [(Brot, 6), (Brennholz, 6)];
 /// The faces of pilgrims, and of women from the valley next door.
 const KUTTE: u8 = 61;
@@ -206,27 +206,48 @@ impl Welt {
         let mut da = self.dorf().filter(|m| m.id != 0 && m.tot.is_none() && !m.fort).peekable();
         da.peek().is_some() && da.all(|m| m.wer == Wer::Kind)
     }
-    /// Nobody left to carry: tomorrow at seven the monastery sends two. Not only for the dead: where everybody lies in bed
-    /// nobody fetches anything, and the loaf must come while it still helps.
-    pub fn brueder_kommen(&self) -> bool {
-        let liegt = || self.dorf().any(|m| m.tot.is_some_and(|t| t > TAG / 6.));
-        let elend = || self.haushalte.iter().any(|h| h.hunger.max(h.kalt) >= crate::not::FOLGEN[0] && self.liegt_danieder(h.id));
-        self.beistand.is_empty() && self.dorf().filter(|m| m.tauglich() && m.wer != Wer::Kind).count() < 2 && (liegt() || elend())
+    /// The monastery has still something to give this winter.
+    fn kloster_gibt(&self) -> bool {
+        self.geschichte.gaben == 0 || self.tag() + 1 >= self.geschichte.gaben + 3 * JAHRESZEIT
+    }
+    /// Everybody lies in bed and in one house it is getting serious: somebody has to be sent for.
+    fn elend(&self) -> bool {
+        self.kloster_gibt() && self.haushalte.iter().any(|h| h.hunger.max(h.kalt) >= crate::not::FOLGEN[0] && self.liegt_danieder(h.id))
+    }
+    /// Nobody left to carry: the day on which two come from the monastery, at seven in the morning. For the dead they come at once.
+    /// For the living the word needs a day to get there: whoever was looked after so badly that it takes longer dies before.
+    pub fn brueder_kommen(&self) -> Option<u32> {
+        let frueh = |t: f64| (t / TAG as f64 - 7. / 24. - 0.01).ceil().max(0.) as u32;
+        if !self.beistand.is_empty() || self.dorf().filter(|m| m.tauglich() && m.wer != Wer::Kind).count() >= 2 {
+            return None;
+        }
+        if self.dorf().any(|m| m.tot.is_some_and(|t| t > TAG / 6.)) {
+            return Some(frueh(self.zeit));
+        }
+        self.elend().then(|| frueh(self.geschichte.bote.unwrap_or(self.zeit) + TAG as f64))
     }
     /// In the morning, along the road.
     pub(crate) fn beistand_stunde(&mut self, h: u32) {
+        let kommen = self.brueder_kommen();
+        self.geschichte.bote = kommen.and(self.geschichte.bote.or(Some(self.zeit)));
         if h != 7 || self.einwohner() == 0 {
             return;
         }
         let von = self.eingang();
-        if self.brueder_kommen() {
+        if kommen.is_some_and(|t| t <= self.tag()) {
+            let gibt = self.kloster_gibt();
             for (n, (w, menge)) in BRUEDER.into_iter().zip(GABEN) {
                 let id = self.mensch(n, Wer::Mann, 0, Rolle::Fremder, von, KUTTE);
                 self.beistand.push(id);
-                self.leute.last_mut().unwrap().traegt = Some((w, menge));
-                self.buch.rein[w as usize] += menge as i64;
+                if gibt {
+                    self.leute.last_mut().unwrap().traegt = Some((w, menge));
+                    self.buch.rein[w as usize] += menge as i64;
+                }
             }
-            self.melde(Was::Brueder, von);
+            if gibt {
+                self.geschichte.gaben = self.tag() + 1;
+            }
+            self.melde(if gibt { Was::Brueder } else { Was::BruederLeer }, von);
         }
         if self.muhme.is_none() && self.nur_kinder_da() {
             let name = MUHMEN[self.saat as usize % MUHMEN.len()];

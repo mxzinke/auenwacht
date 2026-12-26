@@ -19,7 +19,6 @@ PHASEN = {
     "anfang": ([], "Vulkan", 0.4, 0), "bereit": ([], "Spiel bereit", 0, 0), "menue": ([], "MENÜ", 0, 0), "titelbau": ([], "MENÜ", 6, 0), "titelsteht": ([], "STEHT", 0, 0), "titel": ([], "VORHANG AUF", 1, 0),
     "laden": (LADEN, "KLICK", 0, 0), "ladenbau": (LADEN, "KLICK.*Altes abbauen", 0.5, 2), "ladensteht": (LADEN, "KLICK.*STEHT", 0, 2), "geladen": (LADEN, "KLICK.*VORHANG AUF", 1, 2),
     "neu": (NEU, "KLICK Neu", 0, 0), "neubau": (NEU, "KLICK Neu.*Altes abbauen", 0.5, "neu"), "neusteht": (NEU, "KLICK Neu.*STEHT", 0, "neu"),
-    "messenesc": (MESSEN, "KLICK Messen.*VORHANG AUF", 5, 0), "messenrechts": (MESSEN, "KLICK Messen.*VORHANG AUF", 5, 0),
     "messen": (MESSEN, "KLICK Messen", 0, 0), "messenbau": (MESSEN, "KLICK Messen.*Altes abbauen", 0.5, 0), "messensteht": (MESSEN, "KLICK Messen.*STEHT", 0, 0), "messung": (MESSEN, "KLICK Messen.*VORHANG AUF", 3, 0),
     "weiter": (WEITER, "KLICK Weiter", 3, 0), "weitersteht": (WEITER, "KLICK Weiter.*VORHANG AUF", 1, 0),
 }
@@ -72,6 +71,8 @@ def phase(name):
     nutzer.mkdir(exist_ok=True)
     for i, n in ((0, "b1-tag6"), (2, "b4-tag60")):
         shutil.copy(STAENDE / f"{n}.json", nutzer / f"dorf-{i}.json")
+    # „Weiterspielen“ nimmt das zuletzt gespielte Dorf: Das laufende muss das jüngere sein.
+    os.utime(nutzer / "dorf-2.json", (time.time() - 3600,) * 2)
     vorher = {i: kern(nutzer / f"dorf-{i}.json") for i in (0, 2)}
     # Der erste Klick überspringt den Auftritt, danach fallen die Bretter erst an ihren Platz.
     (daten / "spur.txt").write_text("\n".join(["eilig", *(["warte 4", "klick 720 860", "warte 40"] if knoepfe else ["warte 12"]), *knoepfe, "warte 100000"]) + "\n")
@@ -96,14 +97,6 @@ def phase(name):
     while not fenster and p.poll() is None and time.time() < bis:
         fenster = subprocess.run(["xdotool", "search", "--name", "Auenwacht"], env=klar, capture_output=True, text=True).stdout.split()
         time.sleep(0.05)
-    # Erst abbrechen, dann schließen, sobald der Titel wieder steht.
-    if abbruch := {"messenesc": ["key", "Escape"], "messenrechts": ["mousemove", "900", "450", "click", "3"]}.get(name):
-        vorhaenge = log.read_text(errors="replace").count("VORHANG AUF")
-        subprocess.run(["xdotool", *abbruch], env=klar)
-        bis = time.time() + 90
-        while p.poll() is None and time.time() < bis and log.read_text(errors="replace").count("VORHANG AUF") == vorhaenge:
-            time.sleep(0.1)
-        da = da and time.time() < bis
     zu = time.time()
     for f in fenster:
         schliesse(anzeige, int(f))

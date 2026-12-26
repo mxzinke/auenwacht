@@ -2,6 +2,7 @@
 //!
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
+mod ablage;
 mod aufbau;
 mod auftritt;
 mod beobachten;
@@ -42,6 +43,7 @@ mod leerlauf;
 mod leute;
 #[cfg(werkzeug)]
 mod live;
+mod merkblatt;
 mod messung;
 mod naht;
 mod nebenan;
@@ -244,11 +246,13 @@ struct Spiel {
     sicherung: u32,
     /// The last page has been shown.
     vorbei: bool,
+    /// When it was last said that the rules broke off and the village stands still.
+    bruch_gesagt: f32,
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
     /// The save that is being written right now.
-    schreibt: Option<std::thread::JoinHandle<bool>>,
+    schreibt: Option<std::thread::JoinHandle<Result<(), ablage::Fehler>>>,
     bilder: Option<Bild>,
     uhr: f32,
     bildzahl: u32,
@@ -281,8 +285,6 @@ struct Spiel {
     fortgeschritten: bool,
     /// The house the axe pointed at last, and when: a double click is one click.
     axt: (u32, f32),
-    /// The village as it came from a save of its own: how old it was and how much stood there.
-    geladen: Option<(f64, usize)>,
     schrift: usize,
     grafik: usize,
     mahnuhr: f32,
@@ -293,8 +295,12 @@ struct Spiel {
     /// The pages turned in the house book, the open one last, and what lay there before it was opened.
     buch: Vec<Seite>,
     vor_dem_buch: Option<(Option<Blatt>, Wahl)>,
-    /// The town behind the title is not the player's.
-    schaustadt: bool,
+    /// Whose village is on the table. Whether and where it is saved hangs on this alone, see `ablage`.
+    partie: ablage::Partie,
+    /// What was asked for when the village could not be saved, as long as the sheet about it is open.
+    ungesichert: Option<Ungesichert>,
+    /// The answer to it: go on without saving.
+    verzichtet: bool,
     /// When the last click of a recorded game came in, to tell how long the answer took.
     klick_um: Option<(std::time::Instant, f64)>,
     /// The last touch of two fingers, and whether the swipe belongs to the valley.
@@ -396,6 +402,7 @@ impl INode3D for Spiel {
             gemeldet: 0,
             sicherung: 0,
             vorbei: false,
+            bruch_gesagt: -99.,
             vermesser: None,
             handmerk: Default::default(),
             schreibt: None,
@@ -419,7 +426,6 @@ impl INode3D for Spiel {
             abschied: None,
             fortgeschritten: false,
             axt: (0, -9.),
-            geladen: None,
             schrift: einstellung("bild", "schrift").unwrap_or(0.) as usize,
             grafik: einstellung("bild", "grafik").unwrap_or(2.) as usize,
             mahnuhr: 0.,
@@ -427,7 +433,9 @@ impl INode3D for Spiel {
             blatt_seit: -9.,
             buch: vec![],
             vor_dem_buch: None,
-            schaustadt: false,
+            partie: Default::default(),
+            ungesichert: None,
+            verzichtet: false,
             klick_um: None,
             wischt: None,
             probe: None,
@@ -449,6 +457,8 @@ impl INode3D for Spiel {
         profil::lademarke("Spiel bereit");
         let _p = profil::lade("Start");
         heil::melder();
+        // Whether the window may close is for us to say: the village has to be saved first.
+        self.base().get_tree().set_auto_accept_quit(false);
         zeichenfaden::auf_probe(self.zeichenfaden);
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let nach = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
@@ -459,13 +469,17 @@ impl INode3D for Spiel {
             let gut = std::fs::write(format!("{o}/haeuser.sicht"), zimmerei::vorrat::packe(o.as_ref()));
             return self.base().get_tree().quit_ex().exit_code(gut.is_err() as i32).done();
         }
+        // Whatever a crash left half done is finished before anybody looks at the shelf.
+        if let Err(f) = ablage().raeume_auf() {
+            godot_warn!("Ablage: {}", f.wort());
+        }
         let ordner = ProjectSettings::singleton().globalize_path("user://sicht").to_string();
         zimmerei::vorrat::oeffne(FileAccess::get_file_as_bytes("res://haeuser.sicht").as_slice(), Some(ordner.into()));
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
-        if let Some(s) = zahl("--saat") {
-            *self.welt = Welt::neu(s as u64);
+        if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
+            *self.welt = Welt::neu(s);
             // The three valleys to choose from are then the same every time as well.
-            self.saat = if (s as u64) < regeln::tal::GRUNDTAELER { s as u64 / 3 * 3 } else { s as u64 / ARTEN * ARTEN };
+            self.saat = if s < regeln::tal::GRUNDTAELER { s / 3 * 3 } else { s / ARTEN * ARTEN };
         }
         if let Some(p) = nach("--stand") {
             if let Ok(w) = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
@@ -497,6 +511,8 @@ impl INode3D for Spiel {
             self.kalt = formen::neue_farben();
             self.titelstadt();
         } else {
+            // Any village at all may stand behind the title then, and none of them is saved.
+            self.partie = ablage::Partie::Abgelegt;
             self.buehne();
         }
         if self.blatt == Some(Blatt::Titel) && !self.sanft {
@@ -507,7 +523,7 @@ impl INode3D for Spiel {
         self.los_ms = Time::singleton().get_ticks_msec();
         self.spur = nach("--spur").and_then(|p| spur::Spur::neu(&p));
         if self.spur.is_some() && nach("--stand").is_some() {
-            self.blatt = None;
+            (self.blatt, self.partie) = (None, ablage::Partie::Eigene);
         }
         #[cfg(werkzeug)]
         if let Some(wo) = nach("--live") {
@@ -563,19 +579,19 @@ impl INode3D for Spiel {
         if was == Node3DNotification::WM_MOUSE_EXIT {
             self.maus = Vector2::new(-1., -1.);
         }
-        // Closing the window is no reason to lose an evening.
         if was == Node3DNotification::WM_CLOSE_REQUEST {
-            if self.spielt() {
-                let gut = self.speichern(0);
-                godot_print!("Fenster zu, gesichert: {gut}");
+            // Already on the way out, or free to go.
+            if self.feierabend || self.abschied.is_some() || self.auftritt.as_ref().is_some_and(|a| a.verabschiedet()) || self.fenster_zu() {
+                self.mach_feierabend();
+                self.base().get_tree().quit();
             }
-            self.mach_feierabend();
         }
     }
     fn exit_tree(&mut self) {
         self.mach_feierabend();
         zeichenfaden::abschied(self.zeichenfaden);
         self.warte_auf_sicherung();
+        einstellungen_sichern(true);
         platzsuche::ruhe();
         self.fundbuero.heim(&mut self.teile);
         (self.umzug, self.beiwagen, self.vorhang, self.dunkel, self.teile) = (None, None, None, None, None);
@@ -609,6 +625,18 @@ impl Spiel {
 }
 /// Who has brought a village to its eighth day may build ahead in the next one.
 const KENNERTAG: u32 = 8;
+
+/// The number of a valley, to the last digit: it goes into the thousands of millions, and the next one is another valley.
+fn saatzahl(s: &str) -> Option<u64> {
+    s.parse().ok()
+}
+#[test]
+fn eine_grosse_saat_bleibt_dieselbe() {
+    use regeln::tal::Talart;
+    let saat = saatzahl("1800000003").unwrap();
+    assert_eq!((saat, Talart::aus_saat(saat)), (1_800_000_003, Talart::Flusstal));
+    assert_ne!(Talart::aus_saat(1_800_000_003_f32 as u64), Talart::Flusstal, "so las es sich vorher");
+}
 
 /// How far it is into the evening, 1 at night.
 fn abend(welt: &Welt) -> f32 {
