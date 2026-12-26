@@ -168,7 +168,8 @@ impl Waechter {
         }
         for m in w.leute.iter().filter(|m| m.tot.is_none()) {
             let g = self.leute.get_mut(&m.id).unwrap();
-            if m.rolle != Rolle::Dorf && !matches!(m.rolle, Rolle::Raeuber(_)) && w.zeit - g.da > 3. * TAG as f64 {
+            // The master builder stays as long as the church takes.
+            if m.rolle != Rolle::Dorf && !matches!(m.rolle, Rolle::Raeuber(_)) && m.name != kirche::BAUMEISTER && w.zeit - g.da > 3. * TAG as f64 {
                 aus.push(("Gast bleibt für immer".into(), wer(m)));
             }
             let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
