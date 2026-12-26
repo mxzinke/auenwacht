@@ -1438,7 +1438,12 @@ impl Spiel {
             match w {
                 Wunsch::Tu(b) => {
                     let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
+                    // At the market the order stands beside the button. Anywhere else it needs a word.
+                    let bestellt = if let Befehl::Bestelle(x, n @ 1..) = b { self.welt.bringt_wann(x).filter(|_| self.blatt != Some(Blatt::Markt)).map(|(tag, _)| texte::bestellt(x, n, tag.saturating_sub(self.welt.tag()))) } else { None };
                     let geht = self.welt.befehl(b);
+                    if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {
+                        t.tafel.rufe(&s, self.maus);
+                    }
                     if let (Err(n), Some(t)) = (geht, &mut self.teile) {
                         t.tafel.rufe(texte::nein(n), self.maus);
                     }
@@ -1792,7 +1797,11 @@ impl Spiel {
                         t.tafel.aushang.nachlesen();
                     }
                 }
-                Wunsch::Bodenschau => self.bodenschau = !self.bodenschau,
+                Wunsch::Bodenschau => {
+                    // The ground lies behind the open sheet.
+                    self.bodenschau = !self.bodenschau || self.blatt.is_some();
+                    self.blatt = None;
+                }
                 Wunsch::Rat => self.raten(),
                 Wunsch::Sag(t) if t.is_empty() => {}
                 Wunsch::Sag(t) => self.rufe(&t),
@@ -2552,6 +2561,8 @@ impl Spiel {
                 }
                 self.klick("logs");
                 self.modus = Modus::Schau;
+                // The open row would lie over the new site. Fields one lays out several of.
+                self.gruppe = self.gruppe.filter(|_| art == Art::Acker);
             }
             Modus::Reihe(art) => {
                 let Some(o) = ort else { return };

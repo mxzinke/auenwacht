@@ -104,9 +104,9 @@ pub fn vogt(a: Art) -> &'static str {
             "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, einen Wald und ein Loch im Dach. Klick unten auf die Forsthütte!"
         }
         Holzfaeller => "Die Hütte steht. Fehlt noch jemand mit Axt. Klick auf die Hütte, dann auf den Holzfäller.",
-        Saege => "Bretter bräuchten wir. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
-        Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft. Am Wasser gäbe es Fisch.",
-        Fischer => "Ein Steg fehlt noch. Der Fischer sagt, vom Ufer aus lachen die Fische ihn aus.",
+        Saege => "Bretter bräuchten wir, also eine Säge. Auf Stämmen schläft es sich krumm, ich hab einen Abdruck.",
+        Uferhaus => "Schon wieder Kohl. Bitte, Herrschaft, ein Uferhaus! Am Wasser gäbe es Fisch.",
+        Fischer => "Am Uferhaus fehlt noch der Fischer. Vom Ufer aus lachen ihn die Fische aus, sagt er.",
         Wohnhaus => "Meine Base will herziehen, mit Mann und Kindern. In meine Kammer kommen sie nicht. Bau ihnen ein Haus!",
         Berghuette => "Am Waldrand steht Fels. Mit einer Berghütte kämen wir an Steine. Sie laufen immerhin nicht weg.",
         Steinbruch => "Jetzt der Steinbruch, direkt an den Fels. Bitte nicht unter meine Füße.",
@@ -250,6 +250,13 @@ pub fn kein_anbau(a: Art, an: Art) -> String {
 pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
     let wann = in_tagen(tage);
     format!("{} kommt {wann} und bringt {}, wenn wir bestellen. Angeschrieben wird nicht. Ich hab gefragt.", g.name(), w.name())
+}
+/// Before and after the click that orders.
+pub fn bestellt_wird(w: Ware, n: u16, preis: i32) -> String {
+    format!("{n} {} bestellen, rund {preis} Taler. Bezahlt wird, wenn der Wagen da ist.", w.name())
+}
+pub fn bestellt(w: Ware, n: u16, tage: u32) -> String {
+    format!("{n} {} bestellt, kommt {}", w.name(), in_tagen(tage))
 }
 /// The dealer stands there and has it on the wagon.
 pub fn am_stand(w: Ware, g: regeln::markt::Gast, tag: u32) -> String {

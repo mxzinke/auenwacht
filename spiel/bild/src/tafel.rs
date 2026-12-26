@@ -362,6 +362,8 @@ pub struct Werk {
     schrift: Gd<FontVariation>,
     fett: Gd<FontVariation>,
 }
+/// So many seconds an idle mouse keeps what lies under it.
+const RUHT: f32 = 6.;
 const KARTE: f32 = 226.;
 const TINTE: Color = Color::from_rgb(0.2, 0.12, 0.07);
 const CREME: Color = Color::from_rgb(1., 0.93, 0.78);
@@ -1063,6 +1065,8 @@ pub struct Tafel {
     pub vogt_sagt: Option<(String, f32)>,
     /// A click just now: the steward may move even under the mouse.
     geruehrt: bool,
+    /// Where the mouse lay last, and for how long it has not stirred.
+    ruht: (Vector2, f32),
     /// How much height he takes as he hangs there.
     rede: f32,
     /// The common upper edge of the sheets and the steward, right below the bars at the top.
@@ -1222,6 +1226,7 @@ impl Tafel {
             warnung: vec![],
             vogt_sagt: None,
             geruehrt: true,
+            ruht: (Vector2::ZERO, 0.),
             rede: 80.,
             oben: 146.,
             neu: None,
@@ -1561,6 +1566,7 @@ impl Tafel {
         self.takt -= dt;
         self.gruppe_offen = s.gruppe.is_some();
         self.aushang.takt(dt, self.maus, s.blatt.is_some());
+        self.ruht = if self.maus.distance_to(self.ruht.0) > 1. { (self.maus, 0.) } else { (self.maus, self.ruht.1 + dt) };
         let liest = self.aushang.liest();
         if let Some(v) = self.vogt_sagt.as_mut().filter(|_| s.blatt.is_none() && !liest) {
             v.1 -= dt;
@@ -2133,13 +2139,15 @@ impl Tafel {
         // Behind the open news too: they grow up to where he speaks.
         let sagt = self.vogt_sagt.as_ref().filter(|_| !blatt && !self.aushang.liest()).map(|v| v.0.clone());
         let w = self.werk.clone();
-        // Nothing slips away under the mouse, unless the click itself asked for it.
-        if std::mem::take(&mut self.geruehrt) || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
+        // Nothing slips away under the mouse, unless the click itself asked for it. A mouse left lying there does not silence him.
+        // Beside an open sheet there is no room for the price.
+        let kosten = if let (false, Wunsch::Tu(Befehl::Bestelle(x, n))) = (blatt, &faden.tu) { Some((*x, *n, welt.bestellpreis(*x) * *n as i32, welt.taler)) } else { None };
+        if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
             self.rede = sagt.as_ref().map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
-            let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was).hash(h));
+            let st = stempel(|h| (&sagt, &faden.text, &faden.warum, &faden.was, kosten).hash(h));
             // Beside other words the next step would pass for the answer to them.
             let mit = sagt.as_ref().is_none_or(|t| *t == faden.text);
-            self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), Some(&faden).filter(|_| mit)).upcast()));
+            self.vogt.setze(st | 1, || Some(w.vogt(sagt.as_deref(), Some(&faden).filter(|_| mit), kosten).upcast()));
         }
         let g = self.wurzel.get_size();
         self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 254. - self.rede);
@@ -2730,7 +2738,7 @@ impl Werk {
         r
     }
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    fn vogt(&self, sagt: Option<&str>, faden: Option<&rat::Rat>) -> Gd<HBoxContainer> {
+    fn vogt(&self, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -2752,7 +2760,22 @@ impl Werk {
                     if faden.eilt {
                         k.set_modulate(Color::from_rgb(1.25, 0.85, 0.72));
                     }
-                    weg.add_child(&k);
+                    // This click orders at once: how much, and what it will cost.
+                    if let Some((x, n, preis, taler)) = kosten {
+                        k.hinweis(&texte::bestellt_wird(x, n, preis));
+                        weg.add_child(&k);
+                        weg.add_child(&self.posten_still(x, n, 30., false));
+                        let mut p = self.zeile(3);
+                        p.add_child(&self.bild(bild("ware", "taler"), 26., ""));
+                        let mut l = self.text(&format!("−{preis}"), 18, false);
+                        if preis > taler {
+                            l.add_theme_color_override("font_color", SCHLECHT);
+                        }
+                        p.add_child(&l);
+                        weg.add_child(&p);
+                    } else {
+                        weg.add_child(&k);
+                    }
                 } else {
                     weg.add_child(&self.bild(bild(faden.was.0, &faden.was.1), px, &faden.text));
                 }
@@ -4513,6 +4536,7 @@ impl Werk {
         let hier = welt.gezaehlt(w)[0];
         let preis = welt.bestellpreis(w);
         let mut o = self.angebot(w, hier as u16, preis, &[], true);
+        self.im_lager(&mut o);
         o.zettel(w.name(), self.warenzettel(welt, w, vec![Zusatz::neu("ware", "taler", format!("ungefähr {preis} je Stück"))]));
         let mut k = self.zeile(4);
         let setze = |n: u16| Wunsch::Tu(Befehl::Bestelle(w, n));
@@ -4528,6 +4552,12 @@ impl Werk {
         k.add_child(&l);
         k.add_child(&self.klein("+", setze(da + 1)));
         self.handelskachel(5, &o, &mut k, true)
+    }
+    /// The bar above counts the homes as well, the market does not.
+    fn im_lager(&self, o: &mut Gd<HBoxContainer>) {
+        let b = self.bild(bild("grund", "vollesregal"), 20., "In unseren Lagern, ohne das in den Häusern");
+        o.add_child(&b);
+        o.move_child(&b, 1);
     }
     /// How much there is of a good and what one load costs. The rest stands on the slip.
     fn angebot(&self, w: Ware, n: u16, preis: i32, gruende: &[(regeln::markt::Preisgrund, i32)], kauf: bool) -> Gd<HBoxContainer> {

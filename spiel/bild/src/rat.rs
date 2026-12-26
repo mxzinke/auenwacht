@@ -1283,6 +1283,13 @@ mod proben {
         w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
         assert!(matches!(rat(&w).tu, Wunsch::Nachttempo), "{}", rat(&w).text);
     }
+    /// What he asks for in the first days stands under the same name on the button.
+    #[test]
+    fn was_der_vogt_will_heisst_wie_der_knopf() {
+        for a in [Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Uferhaus, Art::Fischer, Art::Berghuette, Art::Steinbruch, Art::Acker, Art::Muehle] {
+            assert!(texte::vogt(a).contains(a.name()), "{}: {}", a.name(), texte::vogt(a));
+        }
+    }
     /// Two logs in the store are not three, whatever he would like to say.
     #[test]
     fn zu_wenig_im_lager_heisst_nicht_vorrat() {
