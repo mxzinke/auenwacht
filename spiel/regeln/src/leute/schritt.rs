@@ -191,7 +191,10 @@ impl Welt {
                                     m.plan[0] = Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts);
                                     Self::haltung(m, Haltung::Stehen);
                                 }
-                                (m.stau, m.rest) = if m.rest < 0. { (27, abstand(m.ort, m.pfad[m.pfad.len() - 1])) } else { (0, f32::MAX) };
+                                (m.stau, m.rest) = match m.pfad.last() {
+                                    Some(n) if m.rest < 0. => (27, abstand(m.ort, *n)),
+                                    _ => (0, f32::MAX),
+                                };
                             }
                             None => {
                                 self.verwerfen(m);
