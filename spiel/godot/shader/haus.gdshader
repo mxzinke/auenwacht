@@ -24,7 +24,7 @@ varying vec3 ort;
 global uniform float nass;
 global uniform vec2 wind;
 global uniform vec3 sonnenlicht;
-global uniform float tageslicht;
+#include "res://natur/schnee.gdshaderinc"
 varying float oben;
 // Which way it faces: 1 into the weather, that is north west, 0 in its lee.
 varying float luv;
@@ -183,7 +183,7 @@ void fragment() {
 	// Wet clay goes deeper and redder, never pink.
 	farbe *= mix(vec3(1.0), (uv.z==4. || uv.z==5.) && COLOR.r>COLOR.b ? vec3(.80,.60,.50) : vec3(.72), feucht * (1.0 - weiss));
 	vec3 decke=farbe;
-	if (schnee>0.) decke=mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.76,.77,.81),vec3(.64,.68,.76),smoothstep(.42,.76,schnee)),tageslicht), weiss);
+	if (schnee>0.) decke=mix(farbe, schneeton()*mix(vec3(1.48,1.38,1.22),vec3(1.),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r), weiss);
 	ALBEDO = mix(decke, tonung.rgb, tonung.a);
 	vec3 flach=NORMAL;
 	if (fels) NORMAL=mat3(VIEW_MATRIX)*normalize(mix(rau,glatt,.8*weiss));
@@ -223,7 +223,7 @@ void fragment() {
 	KANTEN(NORMAL,flach)
 	AO = min(FUGE, schatten * mix(.57,1.,sockel));
 	AO_LIGHT_AFFECT = 0.35;
-	IRRADIANCE = himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
-	RADIANCE = himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
+	HIMMELSLICHT
+	SPIEGELLICHT
 	FOG = dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
 }

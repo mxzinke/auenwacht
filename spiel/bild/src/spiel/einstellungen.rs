@@ -1,0 +1,91 @@
+//! What the player has set, on the disk and on the running picture.
+use crate::*;
+
+const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
+/// A switch about the picture. All of them are on until somebody turns them off.
+pub(crate) fn will(was: &str) -> bool {
+    einstellung("bild", was).unwrap_or(1.) > 0.5
+}
+/// Two fingers zoom like a wheel instead of moving the map.
+pub(crate) fn wischt_nah() -> bool {
+    einstellung("bild", "wischt_nah").unwrap_or(0.) > 0.5
+}
+pub(crate) fn einstellung(teil: &str, name: &str) -> Option<f32> {
+    let mut c = ConfigFile::new_gd();
+    if c.load(EINSTELLUNGEN) != godot::global::Error::OK || !c.has_section_key(teil, name) {
+        return None;
+    }
+    c.get_value(teil, name).try_to::<f32>().ok()
+}
+pub(crate) fn merke(teil: &str, name: &str, wert: f32) {
+    // A played trace leaves the player's own settings alone.
+    if std::env::args().any(|a| a == "--spur") {
+        return;
+    }
+    let mut c = ConfigFile::new_gd();
+    c.load(EINSTELLUNGEN);
+    c.set_value(teil, name, &wert.to_variant());
+    c.save(EINSTELLUNGEN);
+}
+impl Spiel {
+    /// What the player has set, for the village that is there. The menu works before there is one.
+    pub(crate) fn einrichten(&mut self) {
+        let Some(t) = &mut self.teile else { return };
+        [t.ton.laut, t.ton.musik_laut, t.ton.stimmen_laut] = ton::lautstaerken();
+        t.ton.regeln();
+        t.wirkung.blut = will("blut");
+        t.kamera.bebt = will("beben");
+        t.kamera.wischt_nah = wischt_nah();
+        t.natur.gluehen(self.schein);
+    }
+    /// How many points of the screen a coarser shape may be off. Below the best step it is as much of the picture as in a small window:
+    /// on a sharp screen the roofs further off then lose the shade under their tiles.
+    pub(crate) fn feinheit(&self) {
+        if let (Some(f), Some(mut v)) = (self.base().get_window(), self.base().get_viewport()) {
+            v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) });
+        }
+    }
+    /// How richly the picture is painted. Every step keeps the full number of points.
+    pub(crate) fn malweise(&mut self) {
+        use godot::classes::rendering_server::ShadowQuality as Q;
+        let g = self.grafik.min(2);
+        let mut r = RenderingServer::singleton();
+        r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
+        r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
+        self.feinheit();
+        let Some(mut v) = self.base().get_viewport() else { return };
+        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
+        // From here Godot takes what it prepares ahead of time.
+        ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(g as i64).to_variant());
+        v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
+        landschaft::fugen::schalte(g == 2);
+    }
+    /// Everything back in its place, wherever it was broken off.
+    /// 0 the full screen, 1 the largest window, 2 four fifths of the screen, 3 three fifths.
+    pub(crate) fn stelle_fenster(&mut self, i: usize) {
+        let Some(mut f) = self.base().get_window() else { return };
+        f.set_mode([Mode::FULLSCREEN, Mode::MAXIMIZED][i.min(1)]);
+        if i < 2 {
+            return;
+        }
+        f.set_mode(Mode::WINDOWED);
+        let ds = DisplayServer::singleton();
+        let platz = ds.screen_get_usable_rect_ex().screen(f.get_current_screen()).done();
+        let teil = if i == 2 { 0.8 } else { 0.6 };
+        let g = |n: i32, min: i32| ((n as f32 * teil) as i32).max(min).min(n);
+        let g = Vector2i::new(g(platz.size.x, 1024), g(platz.size.y, 640));
+        f.set_size(g);
+        f.set_position(platz.position + (platz.size - g) / 2);
+    }
+    pub(crate) fn fenster(&self) -> usize {
+        let Some(f) = self.base().get_window() else { return 0 };
+        match f.get_mode() {
+            Mode::FULLSCREEN | Mode::EXCLUSIVE_FULLSCREEN => 0,
+            Mode::MAXIMIZED => 1,
+            _ => {
+                let platz = DisplayServer::singleton().screen_get_usable_rect_ex().screen(f.get_current_screen()).done().size;
+                2 + (f.get_size().x as f32 <= platz.x as f32 * 0.7) as usize
+            }
+        }
+    }
+}

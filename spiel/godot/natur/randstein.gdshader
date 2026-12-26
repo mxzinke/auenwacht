@@ -25,6 +25,6 @@ void fragment(){
     ALBEDO=mond(mix(stein*(1.-nass*.30),schneeton(),schnee*smoothstep(.40,.80,n.y+.2*rauh(ort))));
     AO=FUGE;
     ROUGHNESS=.97;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    HIMMELSLICHT
     KANTEN(NORMAL,NORMAL)
 }

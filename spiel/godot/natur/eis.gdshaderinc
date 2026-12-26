@@ -101,8 +101,7 @@ vec3 eisfarbe(Eis e,vec2 p,vec3 wasser,vec3 spiegel,float fresnel,float abend) {
     float blank=(1.-.72*milch)*(.62+.38*smoothstep(.0,.4,e.nass));
     c=mix(c,spiegel,blank*min(1.,.10+.90*fresnel+.22*abend*tageslicht));
     // The same snow as on the land around, only ribbed by the wind.
-    vec3 pulver=mix(vec3(.40,.47,.61),vec3(.54,.60,.71),smoothstep(.2,.95,e.schnee))*(.92+.20*e.wolke.g);
-    pulver*=mix(vec3(1.),vec3(.605,.65,.73),tageslicht)*(1.+.24*e.wehe*tageslicht);
+    vec3 pulver=schneeton()*mix(vec3(.65,.69,.76),vec3(.88,.89,.91),smoothstep(.2,.95,e.schnee))*(.92+.20*e.wolke.g)*(1.+.24*e.wehe*tageslicht);
     c=mix(c,pulver,e.schnee*.95);
     // Thaw: the white goes first. What is left is dark and full of water, one looks through it into the depth,
     // and only the thickest plates keep a grey crust.

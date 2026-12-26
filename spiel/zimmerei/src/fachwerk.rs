@@ -550,7 +550,7 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<
             w.kasten(0.956, Brett, ton, p, Y * dy, -X * (dx * 0.48), Z * 0.034);
             for j in [-1., 1.] {
                 let scharnier = p + Y * ((dy - 0.135) * j) - X * (r * dx * 0.37);
-                w.block(0.962, Eisen, METALL, scharnier + Z * 0.085, V(0.168, 0.038, 0.022));
+                w.block(0.962, Eisen, METALL * 2.6, scharnier + Z * 0.085, V(0.168, 0.038, 0.022));
                 w.block(0.961, Balken, ton * 1.36, p + Y * ((dy - 0.135) * j) + Z * 0.056, V(dx, 0.093, 0.044));
             }
         }

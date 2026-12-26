@@ -1,13 +1,16 @@
 //! Fruit trees and birches beside the houses, the lime tree on the market square. They belong to the picture alone: nobody fells them, and they give way when something is built.
 use crate::form::OBST;
-use regeln::{Art, Bau, Baum, Ort, TAG, Welt, Zufall, abstand};
-use std::f32::consts::TAU;
+use regeln::{Art, Bau, Baum, Ort, TAG, Welt, Zufall, abstand, hof::Stueck};
+use std::{cell::OnceCell, f32::consts::TAU};
 
 /// Days until a freshly planted tree is grown.
 const WACHSEN: f32 = 6.;
 /// The broad crown, and where it stands on the square within its round seat.
 const LINDE: u8 = 1;
 const BANK: Ort = [-7.8, 6.05];
+/// At most so far from the wall, and so far from any tree of the wood.
+const AUS: f32 = 10.;
+const NAH: f32 = 3.2;
 struct Hausbaum {
     haus: u32,
     baum: Baum,
@@ -29,28 +32,44 @@ fn zahl(b: &Bau) -> usize {
         _ => 0,
     }
 }
-fn frei(welt: &Welt, haus: &Bau, o: Ort) -> bool {
-    let land = &welt.land;
-    let (tuer, d) = (haus.tuer(), [o[0] - haus.ort[0], o[1] - haus.ort[1]]);
-    let vorn = [tuer[0] - haus.ort[0], tuer[1] - haus.ort[1]];
-    // Not before the door, and never on the way to it.
-    let weit = vorn[0].hypot(vorn[1]).max(0.1);
-    let (vor, quer) = ((d[0] * vorn[0] + d[1] * vorn[1]) / weit, (d[0] * vorn[1] - d[1] * vorn[0]) / weit);
-    let pfad = |x: f32, z: f32| regeln::Land::feld([o[0] + x, o[1] + z]).is_none_or(|f| land.pfad[f] > 0.22 || land.belag[f] > 0);
-    !(vor > 0. && quer.abs() < 3.2)
-        && land.y(o) > 1.1
-        && land.steil(o) < 0.4
-        && !land.ist_fels(o)
-        && ![(0., 0.), (1.2, 0.), (-1.2, 0.), (0., 1.2), (0., -1.2)].into_iter().any(|(x, z)| pfad(x, z))
-        && !verbaut(welt, o)
-        && land.baeume.iter().all(|b| b.gefaellt.is_some() || abstand(b.ort, o) > 3.2)
+/// What stands around while planting. A yard is worked out once, not for every tree and every try.
+struct Umfeld<'a> {
+    welt: &'a Welt,
+    hoefe: Vec<OnceCell<Vec<Stueck>>>,
 }
-fn verbaut(welt: &Welt, o: Ort) -> bool {
-    welt.bauten.iter().any(|b| {
-        // Nor in the cabbage, through the hen house or over a bench.
-        let hof = |b: &Bau| abstand(b.ort, o) < 20. && welt.hof(b).iter().any(|s| s.drin(o, 1.1));
-        b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || b.im_garten(o, 1.) || hof(b)
-    })
+impl<'a> Umfeld<'a> {
+    fn neu(welt: &'a Welt) -> Self {
+        Self { welt, hoefe: vec![OnceCell::new(); welt.bauten.len()] }
+    }
+    /// The trees of the wood that anything planted at this house could come too close to.
+    fn nachbarn(&self, haus: &Bau) -> Vec<Ort> {
+        let m = haus.art.plan().mass;
+        let weit = (m[0] * 0.62 + AUS).hypot(m[1] * 0.62 + AUS) + NAH;
+        self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, haus.ort) <= weit).map(|b| b.ort).collect()
+    }
+    fn frei(&self, haus: &Bau, nachbarn: &[Ort], o: Ort) -> bool {
+        let land = &self.welt.land;
+        let (tuer, d) = (haus.tuer(), [o[0] - haus.ort[0], o[1] - haus.ort[1]]);
+        let vorn = [tuer[0] - haus.ort[0], tuer[1] - haus.ort[1]];
+        // Not before the door, and never on the way to it.
+        let weit = vorn[0].hypot(vorn[1]).max(0.1);
+        let (vor, quer) = ((d[0] * vorn[0] + d[1] * vorn[1]) / weit, (d[0] * vorn[1] - d[1] * vorn[0]) / weit);
+        let pfad = |x: f32, z: f32| regeln::Land::feld([o[0] + x, o[1] + z]).is_none_or(|f| land.pfad[f] > 0.22 || land.belag[f] > 0);
+        !(vor > 0. && quer.abs() < 3.2)
+            && land.y(o) > 1.1
+            && land.steil(o) < 0.4
+            && !land.ist_fels(o)
+            && ![(0., 0.), (1.2, 0.), (-1.2, 0.), (0., 1.2), (0., -1.2)].into_iter().any(|(x, z)| pfad(x, z))
+            && nachbarn.iter().all(|&b| abstand(b, o) > NAH)
+            && !self.verbaut(o)
+    }
+    fn verbaut(&self, o: Ort) -> bool {
+        self.welt.bauten.iter().zip(&self.hoefe).any(|(b, hof)| {
+            // Nor in the cabbage, through the hen house or over a bench.
+            let im_hof = || abstand(b.ort, o) < 20. && hof.get_or_init(|| self.welt.hof(b)).iter().any(|s| s.drin(o, 1.1));
+            b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || b.im_garten(o, 1.) || im_hof()
+        })
+    }
 }
 
 impl Obst {
@@ -82,9 +101,10 @@ impl Obst {
         self.baeume.retain(|b| b.baum.gefaellt.is_none_or(|t| t < 48.));
     }
     fn pflanze(&mut self, welt: &Welt, gross: bool) {
+        let um = Umfeld::neu(welt);
         for b in &mut self.baeume {
             let haus = welt.bauten.iter().any(|h| h.id == b.haus && !h.abriss);
-            if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE && verbaut(welt, b.baum.ort)) {
+            if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE && um.verbaut(b.baum.ort)) {
                 (b.baum.gefaellt, b.baum.sturz) = (Some(0.), b.baum.dreh);
             }
         }
@@ -104,6 +124,10 @@ impl Obst {
             let hat = self.baeume.iter().filter(|b| b.haus == h.id && b.baum.gefaellt.is_none()).count();
             let m = h.art.plan().mass;
             let mut fehlt = soll.saturating_sub(hat);
+            if fehlt == 0 {
+                continue;
+            }
+            let nachbarn = um.nachbarn(h);
             // An orchard keeps to one side of the farm.
             let seite = z.zahl() * TAU;
             for i in 0..60 {
@@ -111,10 +135,10 @@ impl Obst {
                     break;
                 }
                 let a = if soll > 2 { seite + z.zwischen(-1.1, 1.1) + (i / 15) as f32 * 1.6 } else { z.zahl() * TAU };
-                let aus = z.zwischen(2.2, if soll > 2 { 10. } else { 4.6 });
+                let aus = z.zwischen(2.2, if soll > 2 { AUS } else { 4.6 });
                 let p = h.welt([a.sin() * (m[0] * 0.62 + aus), a.cos() * (m[1] * 0.62 + aus)]);
                 let (birke, k, dreh) = (soll <= 2 && z.zahl() < 0.4, z.zwischen(0.82, 1.08), z.zahl() * TAU);
-                if self.baeume.iter().any(|b| abstand(b.baum.ort, p) < 3.9) || !frei(welt, h, p) {
+                if self.baeume.iter().any(|b| abstand(b.baum.ort, p) < 3.9) || !um.frei(h, &nachbarn, p) {
                     continue;
                 }
                 let reif = if birke { 0.66 * k } else { k };
@@ -139,7 +163,7 @@ mod tests {
         let mut w = Welt::neu(3);
         let mut o = Obst::default();
         o.zeige(&w, 0.);
-        assert!(!o.baeume.is_empty() && o.baeume.iter().all(|b| b.baum.wuchs == b.reif && !verbaut(&w, b.baum.ort)));
+        assert!(!o.baeume.is_empty() && o.baeume.iter().all(|b| b.baum.wuchs == b.reif && !Umfeld::neu(&w).verbaut(b.baum.ort)));
         // A new house gets saplings, and they need their days.
         let alt = o.baeume.len();
         let weide = |p: &Ort| {

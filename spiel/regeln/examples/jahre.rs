@@ -191,6 +191,8 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
             break;
         }
     }
+    // The whole save, to the last letter.
+    w.speichern().bytes().for_each(|b| misch(&mut l.summe, b as u64));
     l.leute = w.dorf().count();
     l.bestand = w.alles();
     l.sekunden = uhr.elapsed();

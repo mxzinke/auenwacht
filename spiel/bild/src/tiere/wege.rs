@@ -97,26 +97,31 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
         return vec![ziel];
     }
     let (Some(start), Some(ende)) = (regeln::Land::feld(von), regeln::Land::feld(ziel)) else { return vec![] };
-    let mut her = HashMap::from([(start, start)]);
+    // Where each spot was reached from. Several beasts get hungry in the same picture, and a table with hashing took milliseconds each.
+    const LEER: u32 = u32::MAX;
+    let mut her = vec![LEER; regeln::land::N * regeln::land::N];
+    her[start] = start as u32;
+    let mut zahl = 1;
     let mut offen = std::collections::VecDeque::from([start]);
     while let Some(i) = offen.pop_front() {
         if i == ende {
             let mut weg = vec![ziel];
-            let mut j = her[&i];
+            let mut j = her[i] as usize;
             while j != start {
                 weg.push(regeln::Land::ort(j));
-                j = her[&j];
+                j = her[j] as usize;
             }
             return weg;
         }
-        if her.len() > 4096 {
+        if zahl > 4096 {
             break;
         }
         let [x, z] = regeln::Land::ort(i);
         for p in [[x + 1., z], [x - 1., z], [x, z + 1.], [x, z - 1.]] {
             let Some(j) = regeln::Land::feld(p) else { continue };
-            if !her.contains_key(&j) && frei(p) {
-                her.insert(j, i);
+            if her[j] == LEER && frei(p) {
+                her[j] = i as u32;
+                zahl += 1;
                 offen.push_back(j);
             }
         }

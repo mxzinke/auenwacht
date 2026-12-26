@@ -35,6 +35,6 @@ void fragment() {
     SPECULAR=.31+.44*eis;
     float saum=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
     EMISSION=eis*vec3(.044,.094,.17)*saum*saum;
-    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
-    RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
+    HIMMELSLICHT
+    SPIEGELLICHT
 }
