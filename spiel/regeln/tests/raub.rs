@@ -253,5 +253,12 @@ fn keiner_kommt_unbemerkt() {
         let v = neu(&w);
         assert!(v.iter().any(|x| matches!(x, Was::Umgekehrt(..) | Was::Sieg(_) | Was::Geraubt(..) | Was::Zurueck(..) | Was::Verloren(..))), "Tal {saat}: niemand weiß, wie es ausging: {v:?}");
         assert_eq!(v.iter().filter(|x| matches!(x, Was::Raeuber(_))).count(), 1, "Tal {saat}: zweimal ins Horn geblasen");
+        // Told once is enough: no word in the morning about those everybody has seen turn round.
+        bis(&mut w, 1.1, |_| false);
+        bis(&mut w, 11., |w| (6.2..19.).contains(&w.stunde()));
+        let v = neu(&w);
+        let schon = v.iter().any(|x| matches!(x, Was::Umgekehrt(..))) && !v.iter().any(|x| matches!(x, Was::Sieg(_)));
+        let bilanz = v.iter().filter(|x| matches!(x, Was::Bilanz { .. })).count();
+        assert!(bilanz <= !schon as usize, "Tal {saat}: zweimal dasselbe gemeldet: {v:?}");
     }
 }
