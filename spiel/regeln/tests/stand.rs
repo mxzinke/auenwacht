@@ -34,6 +34,7 @@ fn unsinn_im_stand_wird_abgewiesen() {
         ("ohne Burg", mit(&[("/bauten/0/art", json!("Lager"))]), "Burg"),
         ("zweimal dasselbe Haus", mit(&[("/bauten/1/id", gut["bauten"][0]["id"].clone())]), "Bauten"),
         ("zweimal derselbe Mensch", mit(&[("/leute/1/id", gut["leute"][0]["id"].clone())]), "Leute"),
+        ("Dach ohne Wege", mit(&[("/bauten/2/dach", json!({"fuss": [0., 0.], "blick": [0., 1.], "hoch": 4., "wege": [], "von": 0.7, "bis": 0.9}))]), "Dach"),
         ("im Nirgendwo", mit(&[("/leute/0/ort", json!([1e30, 0.]))]), "Leute"),
         ("ohne Land", mit(&[("/land/gebiete", json!([]))]), "Land"),
         ("Gewerk", mit(&[("/offen", json!(999))]), "Gewerk"),

@@ -116,6 +116,7 @@ impl Welt {
         if art == Wohnhaus && !self.garten_passt(&b) {
             b.saat ^= 1;
         }
+        b.dach = b.dachplan();
         self.bauten.push(b);
         if eben {
             self.ebne(id, 1.);

@@ -248,7 +248,7 @@ impl Welt {
                         Tun::Tu(Haltung::Decken, 75., werk),
                         tu(Haltung::Absteigen, d.hoch / KLETTERT),
                     ]),
-                    // Nobody has drawn this house yet, so nobody knows where the ladder stands.
+                    // No ladder fits here.
                     None => p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort), Tun::Tu(Haltung::Haemmern, 30., werk)]),
                 }
             }
