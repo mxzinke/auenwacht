@@ -194,6 +194,8 @@ pub enum Wirkung {
     Abendbrot,
     /// The travelling master: puts his cart down and so on, see `meister_wirkt`; at work on a roof.
     Meister(u8),
+    /// An armful from the neighbours' wagon.
+    Abladen,
     /// The bull and the rope, see `vieh_wirkt`.
     Vieh(u8),
     Schmuck(u32),
@@ -1643,6 +1645,7 @@ impl Welt {
             Wirkung::Standgeld(id) => self.standgeld_zahlen(id, m.ort),
             Wirkung::Meister(was) => self.meister_wirkt(m, was),
             Wirkung::Vieh(was) => self.vieh_wirkt(m, was),
+            Wirkung::Abladen => self.fuhre_abladen(m),
             Wirkung::Karre(f) => m.fuhre = f,
             Wirkung::Fort => m.fort = true,
             Wirkung::Stoss(z) => self.stoss(m, z),
@@ -2249,7 +2252,12 @@ impl Welt {
                     p.push_back(Tun::Eis(platz([x, 3.151]), Haltung::Gehen));
                 }
                 p.push_back(Tun::Schau(platz([x, 12.])));
-                let geduld = if eis { WINTERGEDULD } else { 1. };
+                let geduld = match eis {
+                    false => 1.,
+                    true if self.eisfeuer().is_empty() => WINTERGEDULD,
+                    // They come to see what is burning up there.
+                    true => crate::winterfrage::LICHT,
+                };
                 p.push_back(Tun::Tu(Haltung::Angeln, (ANGELN[0] + ANGELN[1] * self.zufall.zahl()) * zaeh * geduld / crate::werk::KORBVOLL as f32 - 2.5, Wirkung::Nichts));
                 p.push_back(Tun::Tu(Haltung::Fang, 2.5, Wirkung::Fang(id)));
             }
@@ -2975,7 +2983,7 @@ impl Welt {
         if self.matt(m, p) {
             return;
         }
-        if self.bahn.is_some() && self.zufall.zahl() < 0.6 && self.schlittern(m, p) {
+        if self.bahn.is_some() && (self.rutschtag() || self.zufall.zahl() < 0.6) && self.schlittern(m, p) {
             return;
         }
         if self.zufall.zahl() < 0.16 {

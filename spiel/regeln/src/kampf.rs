@@ -400,7 +400,7 @@ impl Welt {
             return p;
         }
         // Nobody is gone again before anybody has seen him.
-        if !b.verkuendet {
+        if !b.verkuendet && b.stuermt() {
             p.push_back(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
             return p;
         }
@@ -1083,6 +1083,7 @@ impl Welt {
                     let alt = self.geschichte.nachtwerk.unwrap_or_default();
                     let n = gefallen.len() as u16;
                     self.geschichte.nachtwerk = Some((alt.0 + n, alt.1 + b.koepfe.saturating_sub(n)));
+                    self.geschichte.tagwerk = (8. ..20.).contains(&self.stunde());
                 }
             }
             if let Some(g) = b.lager {

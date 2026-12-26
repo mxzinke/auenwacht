@@ -227,3 +227,32 @@ fn keiner_kommt_unbemerkt() {
         assert_eq!(v.iter().filter(|x| matches!(x, Was::Raeuber(_))).count(), 1, "Tal {saat}: zweimal ins Horn geblasen");
     }
 }
+
+/// What lies at their fire is missing, even if another band went home with nothing; and by day it was no night.
+#[test]
+fn die_bilanz_zaehlt_was_im_wald_liegt() {
+    let bilanz = |w: &Welt| w.meldungen.iter().rev().find_map(|m| if let Was::Bilanz { am_tag, im_wald, .. } = m.was { Some((am_tag, im_wald)) } else { None });
+    let (mut w, id) = nacht(1, 0, 6);
+    assert!(bis(&mut w, 9., |w| bande(w, id).is_some_and(|b| b.rast)), "sie holen nichts");
+    let b = bande(&w, id).unwrap();
+    let liegt = (b.hort.summe(), b.truhe.max(0));
+    assert!(liegt.0 > 0 && liegt.1 > 0);
+    w.geschichte.nachtwerk = Some((4, 6));
+    assert!(bis(&mut w, 12., |w| bilanz(w).is_some()));
+    assert_eq!(bilanz(&w), Some((false, liegt)));
+    assert!((6. ..6.2).contains(&w.stunde()), "um {}", w.stunde());
+
+    // In the morning somebody comes, sees the forks and turns round.
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    while w.stunde() < 10. {
+        w.schritt();
+    }
+    let start = w.versteck();
+    w.ueberfall(start, 2);
+    let id = w.banden.last().unwrap().id;
+    w.banden.last_mut().unwrap().flieht = true;
+    assert!(bis(&mut w, 8., |w| bande(w, id).is_none()), "sie gehen nicht");
+    assert!(bis(&mut w, 1.1, |w| bilanz(w).is_some()), "erst am nächsten Morgen");
+    assert_eq!(bilanz(&w), Some((true, (0, 0))));
+}

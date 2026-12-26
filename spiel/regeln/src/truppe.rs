@@ -16,6 +16,10 @@ pub const GEUEBT: u8 = 4;
 /// Robbers who are left in peace come so often each.
 const GAENGE: u16 = 3;
 
+/// What part of the thalers a robber gets hold of at the chest: a castle that has grown hides it better.
+pub fn truhengriff(stufe: u8) -> f32 {
+    0.25 - 0.03 * stufe as f32
+}
 /// A purse in the grass, until somebody finds it by daylight.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Beutel {
@@ -253,7 +257,7 @@ impl Welt {
     pub(crate) fn truhe_auf(&mut self, m: &Mensch) {
         let Rolle::Raeuber(b) = m.rolle else { return };
         // The richer, the more; a castle that has grown hides it better.
-        let n = (self.taler as f32 * (0.25 - 0.03 * self.bauten[0].stufe as f32)) as i32;
+        let n = (self.taler as f32 * truhengriff(self.bauten[0].stufe)) as i32;
         let Some(b) = self.banden.iter_mut().find(|x| x.id == b && x.truhe == 0) else { return };
         if n > 0 {
             (b.truhe, b.traeger) = (n, m.id);

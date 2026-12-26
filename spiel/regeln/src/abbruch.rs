@@ -91,6 +91,11 @@ impl Welt {
                 _ => {}
             }
         }
+        // A yard where nothing is built yet is cleared at once, and what was carried there lies beside it.
+        if b.art.burgteil() && b.unberuehrt() {
+            self.bauten_fort(&[id]);
+            return Ok(());
+        }
         let (fertig, weg) = (b.fertig(), b.abriss);
         if let Some(i) = self.abbrueche.iter().position(|a| a.bau == id) {
             let a = self.abbrueche.remove(i);

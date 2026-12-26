@@ -142,7 +142,7 @@ impl Werk {
         // How long one has for it after the yes, said before the yes.
         if offen {
             z.add_child(&self.bild(bild("grund", "wort"), 26., ""));
-            z.add_child(&self.text(&dauerwort(x.was.frist(welt.erlaubt(Art::Wohnhaus)) as f32 * 24.), 17, false));
+            z.add_child(&self.text(&dauerwort(x.was.frist(welt.eingefuehrt(Art::Wohnhaus)) as f32 * 24.), 17, false));
         }
         stumm(&z.clone().upcast());
         let w = self.clone();
@@ -188,7 +188,7 @@ impl Werk {
 /// Hours that are left, and hours there were.
 pub(super) fn fristen(welt: &Welt, x: &Bitte) -> (f32, f32) {
     let tag = regeln::TAG as f64;
-    let (bis, ganz) = if x.stand == Stand::Offen { (x.bis + 0.95 * tag, 0.95) } else { (x.bis, x.was.frist(welt.erlaubt(Art::Wohnhaus))) };
+    let (bis, ganz) = if x.stand == Stand::Offen { (x.bis + 0.95 * tag, 0.95) } else { (x.bis, x.was.frist(welt.eingefuehrt(Art::Wohnhaus))) };
     (((bis - welt.zeit) / tag * 24.).max(0.) as f32, (ganz * 24.) as f32)
 }
 #[test]

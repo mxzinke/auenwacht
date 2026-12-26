@@ -1,0 +1,164 @@
+//! The winter asks: one question every other day, each answer is felt, and nobody freezes or starves of one.
+#[path = "hilfe/spieler.rs"]
+#[allow(dead_code)]
+mod spieler;
+use regeln::dank::Zug;
+use regeln::klein::{Frage, KLEIN};
+use regeln::vorfall::{Sache, Stand};
+use regeln::*;
+
+fn nummer(f: Frage) -> u8 {
+    KLEIN.iter().position(|k| k.frage == Some(f)).unwrap() as u8
+}
+/// A village in its first winter, played by the simple player.
+fn winterdorf() -> &'static Welt {
+    static DORF: std::sync::OnceLock<Welt> = std::sync::OnceLock::new();
+    DORF.get_or_init(|| {
+        let mut w = Welt::neu(4);
+        let mut s = spieler::Suche::default();
+        spielen(&mut w, &mut s, 12.3, |_| ());
+        w
+    })
+}
+fn spielen(w: &mut Welt, s: &mut spieler::Suche, bis: f64, mut sieh: impl FnMut(&Welt)) {
+    while w.zeit < bis * TAG as f64 {
+        w.schritt();
+        if (w.zeit * 10.) as u64 % 100 == 0 {
+            spieler::regiere(w, s);
+        }
+        sieh(w);
+    }
+}
+fn versorgt() -> Welt {
+    let mut w = winterdorf().clone();
+    for (x, n) in [(Ware::Brennholz, 60), (Ware::Kohl, 60)] {
+        let b = w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap();
+        b.lager[x] += n;
+        w.buch.rein[x as usize] += n as i64;
+    }
+    (w.vorfall, w.szene) = (None, None);
+    w
+}
+/// Lets this one be asked and answers it. How far the world has got before that is up to the walk.
+fn frage(w: &mut Welt, f: Frage, k: u8) {
+    w.ohne_vorfaelle = true;
+    assert!((0..200).any(|_| {
+        (0..20).for_each(|_| w.schritt());
+        w.vorfall.is_none() && w.beginne(Sache::Klein(nummer(f)))
+    }), "{f:?} hat niemanden");
+    while w.vorfall_offen().is_none() && w.vorfall.is_some() {
+        w.schritt();
+    }
+    assert!(w.vorfall.as_ref().is_some_and(|v| v.stand == Stand::Offen), "{f:?} wird nie gefragt");
+    w.befehl(Befehl::Entscheide(k)).unwrap_or_else(|e| panic!("{f:?}/{k}: {e:?}"));
+}
+
+/// Even who has everything gets something to decide, but never two within two days, and only in winter.
+#[test]
+fn der_winter_fragt_hoechstens_jeden_zweiten_tag() {
+    let mut w = versorgt();
+    w.ohne_vorfaelle = false;
+    let mut s = spieler::Suche::default();
+    let mut tage = vec![];
+    let mut zuletzt = 0;
+    spielen(&mut w, &mut s, 18., |w| {
+        if let Some(v) = w.vorfall_offen().filter(|v| v.id != zuletzt) {
+            zuletzt = v.id;
+            if matches!(v.was, Sache::Klein(k) if KLEIN[k as usize].frage.is_some()) {
+                tage.push((w.tag(), v.was));
+            }
+        }
+    });
+    println!("{tage:?}");
+    assert!(!tage.is_empty() && tage.len() <= 2, "{tage:?}");
+    assert!(tage.windows(2).all(|t| t[1].0 >= t[0].0 + winterfrage::TAGE && t[0].1 != t[1].1), "{tage:?}");
+    assert!(tage.iter().all(|t| (12..16).contains(&t.0)), "{tage:?}");
+}
+/// Stuffed ovens eat more, counted logs less, and both as much as was said before.
+#[test]
+fn holz_einteilen_wirkt_und_laesst_keinen_frieren() {
+    let mut raus = vec![];
+    for k in [0, 1] {
+        let mut w = versorgt();
+        let vorher = w.heizbedarf();
+        frage(&mut w, Frage::Holz, k);
+        assert!((w.heizbedarf() / vorher - winterfrage::STUBEN[k as usize]).abs() < 0.12, "{} statt {vorher}", w.heizbedarf());
+        let (ab, tag) = (w.buch.raus[Ware::Brennholz as usize], w.zeit);
+        let mut kalt = 0f32;
+        while w.zeit < tag + winterfrage::TAGE as f64 * TAG as f64 {
+            w.schritt();
+            kalt = w.haushalte.iter().filter(|h| h.haus.is_some()).map(|h| h.kalt).fold(kalt, f32::max);
+        }
+        raus.push(w.buch.raus[Ware::Brennholz as usize] - ab);
+        assert_eq!(w.stuben(), 1., "nach zwei Tagen heizt jeder wieder wie immer");
+        assert!(kalt < 1., "{kalt}");
+        w.bilanz().unwrap();
+    }
+    assert!(raus[0] > raus[1] + winterdorf().haushalte.len() as i64 / 2, "{raus:?}");
+}
+/// With a thin pile nobody may stuff the ovens, and stuffed ones go back to normal before the store is bare.
+#[test]
+fn eingeheizt_wird_nur_mit_vorrat() {
+    let mut w = versorgt();
+    frage(&mut w, Frage::Holz, 0);
+    assert!(w.stuben() > 1.);
+    for b in &mut w.bauten {
+        for x in [Ware::Brennholz, Ware::Kohle] {
+            w.buch.raus[x as usize] += b.lager[x] as i64;
+            b.lager[x] = 0;
+        }
+    }
+    assert_eq!(w.stuben(), 1.);
+}
+/// Who may stay sleeps in a house and lends a hand; who gets a soup is gone after the night.
+#[test]
+fn der_wanderer_bleibt_oder_geht() {
+    for (k, bleibt) in [(0, true), (1, false)] {
+        let mut w = versorgt();
+        // As if one bed were left.
+        let h = w.haushalte.iter().find(|h| h.haus.is_some()).unwrap().id;
+        while w.leute.iter().filter(|m| m.haushalt == h).count() > 3 {
+            let i = w.leute.iter().rposition(|m| m.haushalt == h).unwrap();
+            w.leute.remove(i);
+        }
+        frage(&mut w, Frage::Quartier, k);
+        let id = w.chronik().last().unwrap().mensch;
+        let ab = w.zeit;
+        while w.zeit < ab + 1.6 * TAG as f64 {
+            w.schritt();
+        }
+        let da = w.leute.iter().find(|m| m.id == id);
+        assert_eq!(da.is_some_and(|m| m.rolle == leute::Rolle::Dorf), bleibt, "{da:?}", da = da.map(|m| (&m.name, m.rolle)));
+        assert_eq!(da.is_some(), bleibt);
+        w.bilanz().unwrap();
+    }
+}
+/// The fire costs logs and says so; with it more fish comes out of the hole.
+#[test]
+fn feuer_am_eis_bringt_fisch() {
+    let mut w = versorgt();
+    let v = |w: &mut Welt| {
+        frage(w, Frage::Eis, 0);
+        w.eisfeuer().len()
+    };
+    let vorher = w.buch.raus[Ware::Brennholz as usize];
+    assert_eq!(v(&mut w), w.bauten.iter().filter(|b| b.art == Art::Fischer && b.fertig()).count());
+    assert!(w.buch.raus[Ware::Brennholz as usize] >= vorher + winterfrage::EISFEUER as i64);
+    let z = versorgt();
+    let vorfall = regeln::vorfall::Vorfall { was: Sache::Klein(nummer(Frage::Eis)), ..w.vorfall.clone().unwrap() };
+    assert!(z.zuege(&vorfall, 0).contains(&(Zug::Ware(Ware::Brennholz, -(winterfrage::EISFEUER as i32)), true)));
+    // The same two days with cold fingers.
+    let mut kalt = versorgt();
+    frage(&mut kalt, Frage::Eis, 1);
+    let fang = [&mut w, &mut kalt].map(|w| {
+        let (ab, da) = (w.zeit, w.buch.rein[Ware::Fisch as usize]);
+        while w.zeit < ab + 2.1 * TAG as f64 {
+            w.schritt();
+        }
+        w.bilanz().unwrap();
+        w.buch.rein[Ware::Fisch as usize] - da
+    });
+    println!("Fisch mit und ohne Feuer: {fang:?}");
+    assert!(fang[0] >= fang[1] + 3, "{fang:?}");
+    assert!(w.eisfeuer().is_empty(), "irgendwann ist es ausgebrannt");
+}

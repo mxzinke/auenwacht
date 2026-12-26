@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 pub const RUHE: u32 = 2 * JAHRESZEIT;
 /// So many of the great works may begin in a village, the others wait for a market town.
 pub const IM_DORF: usize = 2;
+/// With so many thalers in the chest two of them may be under way at once.
+pub const VOLLE_TRUHE: i32 = 500;
 /// What a fair costs before anybody has come to it.
 pub const KIRCHWEIH: i32 = 40;
 
@@ -61,7 +63,7 @@ impl Welt {
     pub fn vorhaben_fertig(&self) -> usize {
         Art::VORHABEN.into_iter().filter(|a| self.hat(*a)).count()
     }
-    /// What is on offer, never more than two at once and none before the village has got over its first worries.
+    /// What is on offer, two at once, three with a full chest, and none before the village has got over its first worries.
     pub fn vorhaben(&self) -> Vec<Vorhaben> {
         if self.rang < Rang::Dorf {
             return vec![];
@@ -70,15 +72,17 @@ impl Welt {
         // One thing after the other: the next comes up when the one before is being built.
         // The cross needs cloth, and only dealers on a real square bring any.
         let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { IM_DORF } else { Art::VORHABEN.len() };
-        let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
+        let voll = self.taler >= VOLLE_TRUHE;
+        let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1 + voll as usize).map(|a| Vorhaben::Bau(*a)).collect();
         // The big one, for a town that can afford to begin what it will not finish this year.
         if self.rang >= Rang::Stadt && !da(Stadtkirche) {
             v.push(Vorhaben::Bau(Stadtkirche));
         }
-        if v.len() < 2 && self.bulle_geht() {
+        let platz = 2 + voll as usize;
+        if v.len() < platz && self.bulle_geht() {
             v.push(Vorhaben::Zuchtbulle);
         }
-        if v.len() < 2 && da(Art::VORHABEN[0]) && self.kirchweih_geht() {
+        if v.len() < platz && da(Art::VORHABEN[0]) && self.kirchweih_geht() {
             v.push(Vorhaben::Kirchweih);
         }
         v
@@ -166,12 +170,13 @@ impl Welt {
             if neu && (reicht || a != Stadtkirche && self.taler >= preis / 2) {
                 self.plaene.gesagt.push(a);
                 if !reicht {
-                    self.melde(Was::Vorhaben(a), ort);
+                    return self.melde(Was::Vorhaben(a), ort);
                 }
             }
             if reicht {
                 self.plaene.bezahlbar.push(a);
-                self.melde(Was::Bezahlbar(a), ort);
+                // One idea an hour, also when the chest is full.
+                return self.melde(Was::Bezahlbar(a), ort);
             }
         }
     }

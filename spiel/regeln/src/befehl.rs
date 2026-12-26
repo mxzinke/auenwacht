@@ -30,6 +30,8 @@ pub enum Befehl {
     },
     /// The next stage for the whole wall.
     Ausbau,
+    /// Not after all, as long as none of it is built.
+    AusbauHalt,
     /// Takes back what is staked out; if all of the wall stands, all of it goes.
     MauerWeg,
     /// The castle gets its next part.
@@ -65,6 +67,8 @@ pub enum Befehl {
     },
     /// So many loads shall the next dealer leave here; 0 takes the order back.
     Bestelle(Ware, u16),
+    /// A whole wagon of it from the neighbours, paid at once.
+    Fuhre(Ware),
     /// What the place is called.
     Name(String),
     /// Corn from the dealer against a promise for the great market.
@@ -139,6 +143,7 @@ impl Welt {
             Befehl::Bau { art: Art::Tor, ort, .. } if self.tor_moeglich(ort).is_some() => return self.tor_setzen(ort),
             Befehl::Zug { punkte, zu } => return self.zug_bauen(&punkte, zu),
             Befehl::Ausbau => return self.ausbauen(),
+            Befehl::AusbauHalt => return self.ausbau_halten(),
             Befehl::MauerWeg => return self.mauer_weg(),
             Befehl::Bau { art, ort, dreh } => {
                 if self.erlaubt(art) && art.taler() > self.taler {
@@ -231,6 +236,7 @@ impl Welt {
                 }
                 self.bestellt[w as usize] = n;
             }
+            Befehl::Fuhre(w) => return self.fuhre_bestellen(w),
             Befehl::Name(n) => self.name = n.trim().chars().take(24).collect(),
             Befehl::Leihen(id) => {
                 if !self.leihen(id) {
