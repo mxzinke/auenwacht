@@ -56,7 +56,7 @@ const ARTEN: usize = 14;
 /// The same blades from further off, a corner less on either side.
 const HALM_FERN: usize = ARTEN;
 /// Up to here the middle of a square shows the whole blades.
-const NAH: f32 = 33.;
+const NAH: f32 = 36.;
 
 fn form(art: usize) -> Netz {
     let mut n = Netz::default();
@@ -348,19 +348,14 @@ impl Kraut {
                         BUSCH => 150.,
                         SCHILF | SEEROSE => 120.,
                         STEIN => 85.,
-                        HALM => 55.,
+                        HALM => 62.,
                         GRAS | RISPEN => 90.,
                         _ => 78.,
                     };
                     let vorher = gruppen.len();
                     if a == HALM {
-                        // In quarters: at the edge of their reach most of a square would be worked out for nothing.
-                        for (u, w) in [(-4., -4.), (4., -4.), (-4., 4.), (4., 4.)] {
-                            let hier: Vec<_> = liste.iter().filter(|t| (t.origin.x >= mitte.x) == (u > 0.) && (t.origin.z >= mitte.z) == (w > 0.)).copied().collect();
-                            let mitte = ort(land, [mitte.x + u, mitte.z + w]);
-                            pflanze(&mut gruppen, eltern, &buendel[a], mitte, &hier, 0., NAH);
-                            pflanze(&mut gruppen, eltern, &buendel[HALM_FERN], mitte, &hier, NAH, bis);
-                        }
+                        pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., NAH);
+                        pflanze(&mut gruppen, eltern, &buendel[HALM_FERN], mitte, liste, NAH, bis);
                     } else {
                         pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., bis);
                     }
