@@ -114,7 +114,7 @@ impl Werk {
             }
             Some(Haelt::Vorrat) => {
                 let (da, soll) = a.essen;
-                let was = if a.winter { "Essen je Familie. Vor dem Winter schauen Fremde erst ins Regal." } else { "Essen je Familie. Bis zum Strich fragt keiner nach einem Haus." };
+                let was = if a.winter { "Essen je Familie. Vor dem Winter schauen Fremde erst ins Regal." } else { "Essen je Familie. Ab dem Strich kann wieder jemand zuziehen." };
                 halt(&mut z, "hunger", was);
                 z.add_child(&self.latte(da / soll * 0.75, 0.75, 96., 13., TRAEGE, was));
                 let mut l = self.zahl(&format!("{}/{}", komma((da * 10.).floor() / 10.), komma(soll)), 18, false, was);
@@ -185,7 +185,7 @@ impl Werk {
             z.add_child(&self.spalt(6.));
         }
         let (frei, soll) = (traegt + baut + daheim + rest, regeln::leute::bleibt_frei(welt.haushalte.len()));
-        let was = format!("Am Strich hört das Einstellen auf: {soll} bleiben immer übrig. Sonst trägt keiner, und keiner baut.");
+        let was = format!("Am Strich ist Schluss mit Einstellen. {soll} brauchen wir zum Bauen und Tragen.");
         z.add_child(&self.latte(frei as f32 / (2 * soll).max(frei) as f32, soll as f32 / (2 * soll).max(frei) as f32, 110., 13., if frei < soll { TRAEGE } else { GELB }, &was));
         z
     }
@@ -271,7 +271,7 @@ impl Werk {
             let ganz = heute.max(3.);
             let b = self.latte(heute / ganz, dann / ganz, 36., 10., TRAEGE, "");
             stumm(&b.clone().upcast());
-            (b, Zusatz { gut: Some((dann as i32) < jetzt), ..Zusatz::neu("knopf", "markt", if dann < 1. { format!("satt: −{jetzt}, nächstes Mal vergessen") } else { format!("satt: −{jetzt}, nächstes Mal −{}", dann as i32) }) })
+            (b, Zusatz { gut: Some((dann as i32) < jetzt), ..Zusatz::neu("knopf", "markt", if dann < 1. { format!("Heute −{jetzt}, nächstes Mal normal") } else { format!("Heute −{jetzt}, nächstes Mal −{}", dann as i32) }) })
         })
     }
 }
