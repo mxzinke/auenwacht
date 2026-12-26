@@ -1073,9 +1073,20 @@ fn uebrig(welt: &Welt) -> i32 {
 }
 /// Thalers in the chest warm nobody: as soon as they are there, he knows what for. One big site at a time.
 fn vorhaben(welt: &Welt) -> Option<Rat> {
-    let a = grosses(welt).filter(|a| uebrig(welt) >= a.taler())?;
+    let Some(a) = grosses(welt) else { return kirchweih(welt) };
     let baut = welt.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig() && b.kirche.is_none());
-    (!baut).then(|| neubau(a, false))
+    (!baut && uebrig(welt) >= a.taler()).then(|| neubau(a, false))
+}
+/// Nothing left to build with it, and the church has had its share: then they shall dance for it.
+fn kirchweih(welt: &Welt) -> Option<Rat> {
+    use regeln::vorhaben::Vorhaben::Kirchweih;
+    let preis = welt.vorhaben_preis(Kirchweih);
+    let kirche = welt.kirchenangebot().iter().map(|a| a.1).min().unwrap_or(0);
+    if !welt.vorhaben().contains(&Kirchweih) || uebrig(welt) - kirche < 2 * preis {
+        return None;
+    }
+    let text = heute(welt, &["Die Truhe geht nicht mehr zu. Ich hab mich draufgesetzt. Feiern wir Kirchweih, für {n} Taler, dann passt der Deckel wieder.", "Von Talern in der Truhe tanzt keiner. Von Kirchweih schon, und die kostet nur {n}. Ich kann einen Tanz!"]).replace("{n}", &preis.to_string());
+    Some(Rat { text, warum: ("ware", "taler".into()), was: ("grund", "fest".into()), art: None, tu: Wunsch::Tu(Befehl::Kirchweih), eilt: false })
 }
 /// The church: an answer for the master when we can pay it, and what his lodge waits for.
 fn kirche(welt: &Welt) -> Option<Rat> {
@@ -1216,6 +1227,22 @@ mod proben {
         w.befehl(Befehl::Bau { art: Art::Brunnenhaus, ort, dreh }).unwrap();
         w.taler = 500;
         assert!(vorhaben(&w).is_none(), "eins nach dem anderen");
+    }
+    /// A village without a square has built all it can: before the thalers grow mouldy there is a fair.
+    #[test]
+    fn wer_alles_hat_der_feiert() {
+        let mut w = Welt::neu(3);
+        w.rang = regeln::wunsch::Rang::Dorf;
+        w.stelle_hin(Art::Brunnenhaus, [22., 24.], 0.);
+        w.stelle_hin(Art::Glockenturm, [-22., 24.], 0.);
+        w.taler = 2 * w.vorhaben_preis(regeln::vorhaben::Vorhaben::Kirchweih) - 1;
+        assert!(vorhaben(&w).is_none(), "ein Notgroschen bleibt");
+        w.taler += 1;
+        let r = vorhaben(&w).expect("wohin mit dem Geld?");
+        assert!(matches!(r.tu, Wunsch::Tu(Befehl::Kirchweih)));
+        w.befehl(Befehl::Kirchweih).unwrap();
+        w.taler = 900;
+        assert!(vorhaben(&w).is_none(), "nicht jede Woche");
     }
     /// An oven that finds no wall at the mill leans on the house of the craftsmen. Nobody builds a second mill for it.
     #[test]
