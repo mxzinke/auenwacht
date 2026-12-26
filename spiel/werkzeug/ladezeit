@@ -56,7 +56,7 @@ def zeige(aus):
             name, (um, uhr, faden, alle) = m[2].strip(), (int(m[i]) for i in (1, 3, 4, 5))
             if re.match(r"Bild \d+$", name):
                 bilder.append((uhr, faden))
-            if re.match(r"Spiel bereit|VORHANG|MENÜ|KLICK|STEHT", name):
+            if re.match(r"Spiel bereit|VORHANG|MENÜ|KLICK|STEHT|FARBEN DA", name):
                 if marke:
                     lang = lambda i: max((b[i] for b in bilder), default=0)
                     print(f"{marke[0]:>30} → {name:<30} Uhr {um - marke[1]:>6}  Faden {faden - marke[2]:>6}  alle {alle - marke[3]:>6}   längstes Bild: Uhr {lang(0)}, Faden {lang(1)}")
