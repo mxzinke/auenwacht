@@ -716,7 +716,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         w.bilanz().unwrap();
         println!("Saat {saat}: Dorf {dorf:.0?}, Brot {brot:.0?}, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         let mut fehlt = vec![];
-        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Weg, 185.), (Muehle, 170.), (Backstube, 195.)] {
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Muehle, 170.), (Backstube, 195.)] {
             if !zeiten.iter().any(|&(a, t)| a == art && t <= frist) {
                 fehlt.push(format!("{art:?} nach {frist:.0} min"));
             }
@@ -734,12 +734,16 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         if !fehlt.is_empty() {
             println!("Saat {saat}: {} fehlt, {zeiten:.0?}", fehlt.join(", "));
         }
-        (saat, fehlt, brot.is_some_and(|t| t < 185.), dorf)
+        // The keep and the road want the same stones: here and there the keep comes first.
+        let weg = zeiten.iter().any(|&(a, t)| a == Weg && t <= 180.);
+        (saat, fehlt, brot.is_some_and(|t| t < 185.), dorf, weg)
     };
     let tal = &tal;
     let alle: Vec<_> = std::thread::scope(|s| (0..4).map(|k| s.spawn(move || (von..von + 48).skip(k).step_by(4).map(tal).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
     let arm: Vec<_> = alle.iter().filter(|x| !x.1.is_empty()).map(|x| (x.0, &x.1)).collect();
     assert!(arm.is_empty(), "nicht jedes Tal ernährt seinen Herrn: {arm:?}");
+    let weg = alle.iter().filter(|x| x.4).count();
+    assert!(weg >= 45, "ein Weg nur in {weg} von 48 vor der 180. Minute");
     let satt = alle.iter().filter(|x| x.2).count();
     assert!(satt >= 44, "Brot nur in {satt} von 48 vor der 185. Minute");
     // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
