@@ -42,7 +42,7 @@ pub(super) struct Umstand<'a> {
     pub(super) beladen: bool,
 }
 impl<'a> Umstand<'a> {
-    pub(super) fn neu(m: &Mensch, welt: &'a Welt, oben: Oben, nacht: f32, sitzen: &[(u32, Ort)], stockt: &mut f32, dt: f32) -> Self {
+    pub(super) fn neu(m: &Mensch, welt: &'a Welt, oben: Oben, nacht: f32, sitzen: &[(u32, Ort)], (stockt, laterne): (&mut f32, &mut Option<bool>), dt: f32) -> Self {
         let art = sorte(m);
         // Whoever lends a hand on the land or feeds the hens has left spear and bow at the tower.
         let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln, ..));
@@ -66,7 +66,13 @@ impl<'a> Umstand<'a> {
             v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
         });
         let sucht = sucht || welt.szene.as_ref().is_some_and(|s| s.nr == regeln::szene::LATERNE && s.mensch == m.id);
-        let licht = nacht > 0.02 && (wacht != Wacht::Keine || sucht);
+        let dunkel = nacht > 0.02;
+        // Nobody turns a bow into spear and lantern while walking: the watch changes them at the next halt, or when it is really dark.
+        let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
+        if wacht == Wacht::Keine || !laeuft || laterne.is_some_and(|l| if l { nacht <= 0. } else { nacht > 0.5 }) {
+            *laterne = None;
+        }
+        let licht = if wacht == Wacht::Keine { dunkel && sucht } else { *laterne.get_or_insert(dunkel) };
         let paar = m.haltung == Haltung::Umarmen
             && m.wer != Wer::Kind
             && !welt.leute.iter().any(|x| x.wer == Wer::Kind && x.haltung == Haltung::Umarmen && regeln::abstand(x.ort, m.ort) < 0.8)
@@ -77,7 +83,6 @@ impl<'a> Umstand<'a> {
             _ => None,
         };
         // Held up on the way or turning on the spot one stands, and does not march.
-        let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
         // In the wheel he walks and stays where he is.
         let tritt = im_rad(m, welt);
         *stockt = if tritt.is_some_and(|t| t > 0.) {

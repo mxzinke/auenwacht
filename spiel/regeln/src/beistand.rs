@@ -284,8 +284,9 @@ impl Welt {
             return Some(weit.then_some(Tun::Geh(platz)).into_iter().chain([Tun::Schau(o), tu(Haltung::Trauern, 4.5)]).collect());
         }
         let a = self.muhme.clone().filter(|a| a.mensch == m.id)?;
-        let kinder: Vec<(u32, Ort)> = self.dorf().filter(|k| k.id != 0 && k.tot.is_none() && !k.fort).map(|k| (k.id, k.ort)).collect();
-        if kinder.is_empty() || !self.nur_kinder_da() {
+        // Who leaves in this very step still counts: without her the last child would not be told as fetched.
+        let kinder: Vec<(u32, Ort)> = self.dorf().filter(|k| k.id != 0 && k.tot.is_none()).map(|k| (k.id, k.ort)).collect();
+        if kinder.is_empty() || self.dorf().any(|m| m.id != 0 && m.tot.is_none() && !m.fort && m.wer != Wer::Kind) {
             self.muhme = None;
             return None;
         }

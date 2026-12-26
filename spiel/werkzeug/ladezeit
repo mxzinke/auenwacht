@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Was das Laden kostet:  ladezeit [neu|klein|gross|titel …] [KERNE=n] [ALLES=ms]
 Startet das Spiel wie ein Doppelklick mit Titelbild, klickt sich ins Dorf und sagt, was wie lange dauert, erst mit leerem, dann mit vollem Shadervorrat.
+  Bilder = so lange ruhte der Bau, damit ein Bild gemalt wird, gewartet = so lange auf andere Fäden, beides Teil der Uhr.
   Uhr = Wanduhr, Faden = Prozessorzeit des Hauptfadens, alle = Prozessorzeit aller Fäden, in ms. Auf einem belegten Rechner zählt nur die Prozessorzeit.
-  KERNE=n lässt dem Spiel nur n Kerne, ALLES=20 zeigt dazu alles, was den Hauptfaden 20 ms oder überhaupt eine Sekunde kostet, NUR=voll oder leer lässt den anderen Lauf weg, WARM=1 behält den Vorrat vom letzten Mal, BAU=ORDNER misst einen anderen Bau zum Vergleich.
+  KERNE=n lässt dem Spiel nur n Kerne, ALLES=20 zeigt dazu alles, was den Hauptfaden 20 ms oder überhaupt eine Sekunde kostet, und je Name die Summe seit der letzten Marke (Teile liegen ineinander), NUR=voll oder leer lässt den anderen Lauf weg, WARM=1 behält den Vorrat vom letzten Mal, BAU=ORDNER misst einen anderen Bau zum Vergleich.
   Gemessen wird der Bau aus  werkzeug/freigabe,  denn der Werkzeug-Bau rechnet langsamer und merkt sich mehr."""
 import os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -51,7 +52,7 @@ def lauf(weg, daten):
 
 def zeige(aus):
     alles = os.environ.get("ALLES")
-    marke, bilder = None, []
+    marke, bilder, stand = None, [], (0, 0)
     for z in aus.splitlines():
         if m := re.match(r"LADE +(\d+) (.+?) +Uhr +(\d+)  Faden +(\d+)  alle +(\d+)", z):
             name, (um, uhr, faden, alle) = m[2].strip(), (int(m[i]) for i in (1, 3, 4, 5))
@@ -60,12 +61,16 @@ def zeige(aus):
             if re.match(r"Spiel bereit|VORHANG|MENÜ|KLICK|STEHT|FARBEN DA|AUFTRITT", name):
                 if marke:
                     lang = lambda i: max((b[i] for b in bilder), default=0)
-                    print(f"{marke[0]:>30} → {name:<30} Uhr {um - marke[1]:>6}  Faden {faden - marke[2]:>6}  alle {alle - marke[3]:>6}   längstes Bild: Uhr {lang(0)}, Faden {lang(1)}")
+                    print(f"{marke[0]:>30} → {name:<30} Uhr {um - marke[1]:>6}  Faden {faden - marke[2]:>6}  alle {alle - marke[3]:>6}   längstes Bild: Uhr {lang(0)}, Faden {lang(1)}   Bilder {stand[0]}, gewartet {stand[1]}")
                 else:
                     print(f"{'Programmstart':>30} → {name:<30} Uhr {um:>6}  Faden {faden:>6}  alle {alle:>6}")
                 marke, bilder = (name, um, faden, alle), []
             elif alles and (faden >= float(alles) or uhr >= 1000):
                 print(z)
+        elif alles and z.startswith("SUMME") and int(z.split("Faden")[1].split()[0]) >= float(alles):
+            print("      " + z)
+        elif m := re.match(r"STAND Bilder (\d+) gewartet (\d+)", z):
+            stand = m[1], m[2]
         elif re.search(r"panic|SCRIPT ERROR|SHADER ERROR|ZU LANGE", z):
             print(z[:300])
 

@@ -19,6 +19,9 @@ window/size/viewport_width=1440
 window/size/viewport_height=900
 window/dpi/allow_hidpi=true
 
+[editor_plugins]
+enabled=PackedStringArray("res://addons/farben/plugin.cfg")
+
 [input]
 
 [rendering]
@@ -90,6 +93,10 @@ lampenzahl={
 "value": 0.0
 }
 kantenlicht={
+"type": "float",
+"value": 1.0
+}
+wiesenlicht={
 "type": "float",
 "value": 1.0
 }

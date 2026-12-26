@@ -239,7 +239,9 @@ impl Welt {
         if let Some((fuss, _)) = self.festleiter(ort) {
             return fuss;
         }
-        let nah = self.bauten.iter().filter(|b| b.wehr.is_some() && b.art != Eckturm).min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort)));
+        // Where the wall is gone it is straight down, not across the fields to the next piece.
+        let nah =
+            self.bauten.iter().filter(|b| b.wehr.is_some() && b.art != Eckturm && abstand(b.ort, ort) < 6.).min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort)));
         let ziel = nah.map_or(ort, |b| {
             let (s, c) = b.dreh.sin_cos();
             let x = ((ort[0] - b.ort[0]) * c - (ort[1] - b.ort[1]) * s).clamp(-1.8, 1.8);

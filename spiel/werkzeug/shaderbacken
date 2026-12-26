@@ -1,0 +1,58 @@
+#!/bin/bash
+# Has the Godot editor translate every shader of the game, for one kind of machine:  shaderbacken Mac|Linux DATEI.zip
+# For Mac this needs a Mac with Xcode and its Metal toolchain, for Linux any screen (xvfb-run will do). No templates, no
+# library of the game, no pictures: only the shaders go into the little project that is packed here.
+# GODOT: the editor. It has to be the version the templates say they are, see GODOT_VERSION_HASH in the engine.
+# The archive holds .godot/shader_cache as it goes into the game (packen.sh, addons/farben) and stand.txt: what it was made from.
+set -e
+wie=$1; ziel=$2
+[ -n "$ziel" ] && { [ "$wie" = Mac ] || [ "$wie" = Linux ]; } || { echo "shaderbacken Mac|Linux DATEI.zip" >&2; exit 2; }
+cd "$(dirname "$0")/.."
+mkdir -p "$(dirname "$ziel")"; ziel=$(cd "$(dirname "$ziel")" && pwd)/$(basename "$ziel")
+G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
+[ -x "$G" ] || { echo "Kein Editor: $G (GODOT=... setzen)" >&2; exit 1; }
+schirm=(); treiber=vulkan
+if [ "$wie" = Mac ]; then
+  [ "$(uname -sm)" = "Darwin arm64" ] || { echo "Für den Mac backt nur ein Mac mit Apple Silicon." >&2; exit 1; }
+  treiber=metal
+  xcrun -sdk macosx metal --version || { echo "Apples Metal-Übersetzer fehlt: Xcode, dann xcodebuild -downloadComponent MetalToolchain" >&2; exit 1; }
+elif [ -z "$DISPLAY" ] || [ -n "$XVFB" ]; then
+  schirm=(xvfb-run -a -s "-screen 0 1280x800x24")
+fi
+o=$(mktemp -d); [ -n "$BEHALTEN" ] && echo "$o" || trap 'rm -rf "$o"' EXIT
+p=$o/spiel; mkdir -p "$p"
+for d in natur shader; do
+  mkdir "$p/$d"
+  cp godot/$d/*.gdshader godot/$d/*.gdshaderinc godot/$d/*.uid "$p/$d/" 2>/dev/null || true
+done
+mkdir -p "$o/bild/src"; cp bild/src/formen.rs "$o/bild/src/"
+python3 werkzeug/shadertraeger "$p"
+# The same settings, but nothing to start and nothing to load.
+grep -v '^enabled=PackedStringArray("res://addons\|^run/main_scene\|^boot_splash\|^config/icon' godot/project.godot > "$p/project.godot"
+awk -v wie="$wie" '
+  /^\[preset\.[0-9]+\]$/ { block = $0; next }
+  block != "" && /^name=/ { da = ($0 == "name=\"" wie "\""); if (da) print "[preset.0]"; block = "" }
+  /^\[preset\.[0-9]+\.options\]$/ { if (da) print "[preset.0.options]\nshader_baker/enabled=true"; next }
+  da && !/^shader_baker\/enabled/' godot/export_presets.cfg > "$p/export_presets.cfg"
+# The editor keeps its own things to itself.
+export XDG_DATA_HOME=$o/heim XDG_CONFIG_HOME=$o/heim XDG_CACHE_HOME=$o/heim
+"$G" --headless --path "$p" --import > "$o/lesen.log" 2>&1 || true
+"${schirm[@]+"${schirm[@]}"}" "$G" --audio-driver Dummy --rendering-driver $treiber --path "$p" --export-pack "$wie" "$o/farben.zip" > "$o/backen.log" 2>&1 || true
+# Without a chip the editor draws with OpenGL, and then it bakes nothing.
+grep -m1 "Using Device" "$o/backen.log" || true
+grep -iE "error|warning|limited to SPIR-V|compiled at runtime" "$o/backen.log" | sort | uniq -c | sort -rn | head -30 || true
+mkdir "$o/aus"; [ -s "$o/farben.zip" ] && (cd "$o/aus" && unzip -q "$o/farben.zip" ".godot/shader_cache/*") || { tail -40 "$o/backen.log" >&2; exit 1; }
+# Each comes twice, the larger one for lights the game does not have (soft shadows, light maps, reflection probes).
+schwer=$(cd "$o/aus/.godot/shader_cache/SceneForwardClusteredShaderRD" && du -sk -- * | sort -n | tail -n +2 | cut -f2)
+for g in $schwer; do rm -rf "$o/aus/.godot/shader_cache/SceneForwardClusteredShaderRD/$g"; done
+n=$(find "$o/aus" -name "*.$treiber.cache" | wc -l | tr -d ' ')
+eigen=$(find "$o/aus" -path "*SceneForwardClustered*" -name "*.$treiber.cache" | wc -l | tr -d ' ')
+[ "$eigen" -ge 40 ] || { echo "Nur $eigen eigene Shader gebacken." >&2; tail -40 "$o/backen.log" >&2; exit 1; }
+{
+  echo "editor $("$G" --version 2>/dev/null | tail -1)"
+  echo "fuer $wie $treiber"
+  if [ "$wie" = Mac ]; then xcrun -sdk macosx metal --version 2>/dev/null | head -1; fi
+  werkzeug/shaderstand
+} > "$o/aus/stand.txt"
+rm -f "$ziel"; (cd "$o/aus" && zip -qr "$ziel" .)
+echo "$n Shader gebacken, davon $eigen für Flächen im Spiel: $ziel ($(du -h "$ziel" | cut -f1))"

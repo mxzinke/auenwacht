@@ -358,13 +358,6 @@ impl Boden {
         }
         Some(a)
     }
-    pub fn rinne(&self, p: [f32; 2]) -> bool {
-        rinne(&self.daten, p)
-    }
-    /// How dark it is under the trees, 0 to 1.
-    pub fn wald(&self, p: [f32; 2]) -> f32 {
-        Land::feld(p).map_or(0., |i| f32::from(self.daten[i * 4 + 2]) / 255.)
-    }
     pub fn licht(&mut self, licht: &crate::licht::Licht) {
         for m in [&mut self.see, &mut self.eis] {
             m.set_shader_parameter("strahl", &licht.strahl.to_variant());
@@ -596,19 +589,12 @@ impl Boden {
         crate::atem::atme();
         self.garten.update(&bild(N, &k.garten));
     }
-    // The alpha channel holds contact shade outside the cultivated beds.
-    pub fn abdunkeln(&mut self, ort: Vector3, radius: f32, kraft: f32) {
-        let x = (ort.x + 128.) * R as f32 - 0.5;
-        let z = (ort.z + 128.) * R as f32 - 0.5;
-        let r = radius * R as f32;
-        let schatten = Arc::make_mut(&mut self.schatten);
-        for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
-            for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
-                let t = 1. - ((x - i as f32).powi(2) + (z - j as f32).powi(2)) / (r * r);
-                let a = &mut schatten[(j * B + i) * 4 + 3];
-                *a = (*a).max((t * kraft * 255.) as u8);
-            }
-        }
+    /// What the meadow asks of the ground: under trees and in gullies grows something else, and what stands there darkens it.
+    pub(crate) fn fuer_die_saat(&self) -> (Vec<u8>, Arc<Vec<u8>>) {
+        (self.daten.clone(), self.schatten.clone())
+    }
+    pub(crate) fn beschatten(&mut self, schatten: Arc<Vec<u8>>) {
+        self.schatten = schatten;
     }
     /// Painting takes long: only before the first picture one waits for it.
     pub fn flaechen(&mut self, liste: &[Flaeche], stege: &[Flaeche]) {
@@ -748,7 +734,25 @@ fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
         }
     }
 }
-fn rinne(daten: &[u8], p: [f32; 2]) -> bool {
+/// The alpha channel holds contact shade outside the cultivated beds.
+pub(crate) fn abdunkeln(schatten: &mut Arc<Vec<u8>>, ort: Vector3, radius: f32, kraft: f32) {
+    let x = (ort.x + 128.) * R as f32 - 0.5;
+    let z = (ort.z + 128.) * R as f32 - 0.5;
+    let r = radius * R as f32;
+    let schatten = Arc::make_mut(schatten);
+    for j in (z - r) as usize..=((z + r) as usize).min(B - 1) {
+        for i in (x - r) as usize..=((x + r) as usize).min(B - 1) {
+            let t = 1. - ((x - i as f32).powi(2) + (z - j as f32).powi(2)) / (r * r);
+            let a = &mut schatten[(j * B + i) * 4 + 3];
+            *a = (*a).max((t * kraft * 255.) as u8);
+        }
+    }
+}
+/// How dark it is under the trees, 0 to 1.
+pub(crate) fn wald(daten: &[u8], p: [f32; 2]) -> f32 {
+    Land::feld(p).map_or(0., |i| f32::from(daten[i * 4 + 2]) / 255.)
+}
+pub(crate) fn rinne(daten: &[u8], p: [f32; 2]) -> bool {
     Land::feld(p).is_some_and(|i| (90..190).contains(&daten[i * 4 + 3]))
 }
 fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> Vec<u8> {

@@ -3,13 +3,13 @@
 //! At the end the eye falls through the map and the clouds into the valley.
 use crate::auftritt::Morgen;
 use crate::buch::Buch;
-use crate::formen::lade;
+use crate::formen::{hole, lade};
 use godot::classes::control::{LayoutPreset, MouseFilter};
+use godot::classes::sub_viewport::UpdateMode;
 use godot::classes::texture_rect::ExpandMode;
 use godot::classes::*;
 use godot::prelude::*;
 
-pub const TITELBILD: &str = "res://bilder/titel.webp";
 /// Seconds until the curtain is gone. Over the title people come out of the picture, that may take its time.
 const HEBEN: f32 = 1.35;
 const HEBEN_TITEL: f32 = 1.8;
@@ -21,10 +21,19 @@ const RUNDEN: f32 = 0.9;
 /// Whoever waits longer than this the first time is told why.
 const ERKLAERT: f32 = 5.;
 
+/// The town behind the title and the hours of its morning. Large as they are, each takes a core a tenth of a second and more.
+const GEMAELDE: [&str; 7] = ["titel", "titel_nacht", "titel_licht", "titel_karte", "rauschen", "titel_blau", "titel_gold"];
+/// Has them read on the other cores. Whoever orders has to fetch, see `Vorhang::male`.
+pub fn bestelle() {
+    GEMAELDE.iter().for_each(|n| crate::formen::bestelle_still(&format!("res://bilder/{n}.webp")));
+}
+
 pub struct Vorhang {
     schicht: Gd<CanvasLayer>,
     flaeche: Gd<Control>,
     stoff: Gd<ShaderMaterial>,
+    /// The table, the bare sheet and its numbers, painted once: reckoning them in every picture took a weak chip as long as half a village.
+    vorlage: Option<Vorlage>,
     karre: Option<Gd<TextureRect>>,
     morgen: Option<Morgen>,
     buch: Option<Buch>,
@@ -51,6 +60,43 @@ fn stoff(name: &str) -> Gd<ShaderMaterial> {
     }
     m
 }
+/// For a window of this size.
+struct Vorlage {
+    mass: Vector2i,
+    fenster: [Gd<SubViewport>; 2],
+}
+impl Vorlage {
+    fn neu(schicht: &mut Gd<CanvasLayer>, stoff: &mut Gd<ShaderMaterial>, mass: Vector2i) -> Self {
+        let fenster = [(1, "tisch"), (2, "zahlen")].map(|(nr, wohin)| {
+            let mut f = SubViewport::new_alloc();
+            f.set_size(mass);
+            f.set_disable_3d(true);
+            // Plain numbers, not rounded to the steps of a screen.
+            f.set_use_hdr_2d(true);
+            f.set_update_mode(UpdateMode::ONCE);
+            let mut b = ColorRect::new_alloc();
+            let mut s = ShaderMaterial::new_gd();
+            s.set_shader(&stoff.get_shader().expect("the curtain has its shader"));
+            for n in ["mass", "seite", "mitte"] {
+                s.set_shader_parameter(n, &stoff.get_shader_parameter(n));
+            }
+            s.set_shader_parameter("vorlage", &nr.to_variant());
+            b.set_material(&s);
+            b.set_size(mass.to_vector2());
+            f.add_child(&b);
+            schicht.add_child(&f);
+            stoff.set_shader_parameter(wohin, &f.get_texture().to_variant());
+            f
+        });
+        stoff.set_shader_parameter("vorlage", &3.to_variant());
+        Self { mass, fenster }
+    }
+}
+impl Drop for Vorlage {
+    fn drop(&mut self) {
+        self.fenster.iter_mut().filter(|f| f.is_instance_valid()).for_each(|f| f.queue_free());
+    }
+}
 impl Vorhang {
     fn neu(titel: bool, lage: i32, mut flaeche: Gd<Control>, stoff: Gd<ShaderMaterial>) -> Self {
         let mut schicht = CanvasLayer::new_alloc();
@@ -62,6 +108,7 @@ impl Vorhang {
             schicht,
             flaeche,
             stoff,
+            vorlage: None,
             karre: None,
             zettel: None,
             morgen: None,
@@ -78,18 +125,31 @@ impl Vorhang {
         }
     }
     /// Beneath the sheets, so that the menu can already be used.
-    pub fn titel() -> Self {
+    ///
+    /// `verdeckt`: it is dark in front of it, and the pictures are still being read. `male` puts them up.
+    pub fn titel(verdeckt: bool) -> Self {
         let mut b = TextureRect::new_alloc();
-        if let Some(t) = lade::<Texture2D>(TITELBILD) {
-            b.set_texture(&t);
-        }
         b.set_expand_mode(ExpandMode::IGNORE_SIZE);
         b.set_mouse_filter(MouseFilter::IGNORE);
-        let mut f = b.upcast();
-        let (morgen, stoff) = Morgen::neu(&mut f).map_or_else(|| (None, stoff("titelbild")), |(m, s)| (Some(m), s));
-        let mut s = Self::neu(true, 0, f, stoff);
-        s.morgen = morgen;
+        let mut s = Self::neu(true, 0, b.upcast(), stoff("titelbild"));
+        if !verdeckt {
+            s.male();
+        }
         s
+    }
+    pub fn male(&mut self) {
+        if !self.titel || self.morgen.is_some() {
+            return;
+        }
+        let gelesen: Vec<_> = GEMAELDE.iter().filter_map(|n| hole::<Texture2D>(&format!("res://bilder/{n}.webp"))).collect();
+        if let (Ok(mut b), Some(t)) = (self.flaeche.clone().try_cast::<TextureRect>(), gelesen.first()) {
+            b.set_texture(t);
+        }
+        if let Some((m, s)) = Morgen::neu(&mut self.flaeche) {
+            self.flaeche.set_material(&s);
+            (self.morgen, self.stoff) = (Some(m), s);
+        }
+        self.stelle();
     }
     /// Over everything, and no click gets through.
     pub fn karte(buch: bool) -> Self {
@@ -197,6 +257,11 @@ impl Vorhang {
         s.set_shader_parameter("mitte", &mitte.to_variant());
         s.set_shader_parameter("da", &self.da.to_variant());
         s.set_shader_parameter("weit", &self.weit.to_variant());
+        if let Some(mass) =
+            self.flaeche.get_window().map(|f| f.get_size()).filter(|m| self.hebt.is_none() && m.x > 0 && m.y > 0 && self.vorlage.as_ref().is_none_or(|v| v.mass != *m))
+        {
+            self.vorlage = Some(Vorlage::neu(&mut self.schicht, s, mass));
+        }
         // The same way as in the shader.
         let (a, b, c) = (Vector2::new(0.05, 0.86), Vector2::new(0.52, 0.98), Vector2::new(0.5, 0.5));
         let weg = |t: f32| a.lerp(b, t).lerp(b.lerp(c, t), t);
@@ -215,6 +280,10 @@ impl Vorhang {
     /// Down through the paper: 0 still lies the map there, 1 the valley is seen.
     fn stuerze(&mut self, u: f32) {
         self.stoff.set_shader_parameter("sturz", &u.to_variant());
+        if self.vorlage.take().is_some() {
+            self.stoff.set_shader_parameter("vorlage", &0.to_variant());
+            ["tisch", "zahlen"].iter().for_each(|n| self.stoff.set_shader_parameter(*n, &Variant::nil()));
+        }
         self.stoff.set_shader_parameter("tag", &self.tag.to_variant());
         // Cart, lid and splinters fall towards the eye with the table they lie on.
         let g = self.flaeche.get_size();

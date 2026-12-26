@@ -44,8 +44,15 @@ pub(super) struct Rohform {
     pub(super) geruest: Option<Vec<Rohflaeche>>,
     pub(super) bau: zimmerei::Bau,
     pub(super) hoehen: (usize, Vec<f32>),
+    /// Near, far and shade already packed for Godot, by whoever worked beside the game.
+    pub(super) gepackt: Option<Hinueber<[Gd<ArrayMesh>; 3]>>,
 }
 impl Rohform {
+    /// Everything that takes time, for a thread beside the game.
+    fn packe(mut self) -> Self {
+        self.gepackt = Some(Hinueber([&self.nah, &self.fern, &self.schatten].map(|f| packen(f))));
+        self
+    }
     pub(super) fn neu(art: Art, saat: u64) -> Self {
         let mut weg = None;
         if art == Art::Stadtkirche {
@@ -141,6 +148,7 @@ impl Rohform {
             geruest: None,
             bau,
             hoehen: Default::default(),
+            gepackt: None,
         }
     }
 }
@@ -154,6 +162,19 @@ pub(super) struct Plan {
     pub(super) haenge: ((u32, usize), HashMap<u32, u64>),
 }
 impl Plan {
+    /// The key of a shape that no other house has.
+    fn allein(&self, b: &regeln::bauen::Bau) -> Option<u64> {
+        let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+        self.wehr.1.get(&b.id).map(|g| g.1).or_else(|| self.haenge.1.get(&b.id).map(|h| h ^ eng))
+    }
+    /// Such a shape.
+    pub(super) fn forme(&self, welt: &Welt, b: &regeln::bauen::Bau) -> Rohform {
+        if let Some((g, _)) = self.wehr.1.get(&b.id) {
+            let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
+            return Rohform::aus(g.baue(), pfloecke);
+        }
+        Rohform::am_hang(welt, b, self.eng.1.get(&b.id).copied().unwrap_or(0) as u32)
+    }
     pub(super) fn frisch(&mut self, welt: &Welt) {
         let stempel = crate::wehr::stempel(welt);
         if self.wehr.0 != stempel {
@@ -197,13 +218,22 @@ pub(super) fn verschieden(welt: &Welt, plan: &Plan) -> Vec<(Art, u64)> {
     wer
 }
 /// The houses of a village, worked out on the other cores while the ground is still being laid.
-pub struct Vorarbeit(pub(super) std::thread::JoinHandle<HashMap<(Art, u64), Rohform>>);
+pub struct Vorarbeit(pub(super) crate::vorgriff::Vorgriff<(HashMap<(Art, u64), Rohform>, Eigene)>);
+/// What stands only once: walls, gates and fences on uneven ground, by house and shape.
+pub(super) type Eigene = HashMap<(u32, u64), Rohform>;
 pub fn vorarbeit(welt: &Welt) -> Vorarbeit {
     let welt = welt.clone();
-    Vorarbeit(std::thread::spawn(move || {
+    Vorarbeit(crate::vorgriff::Vorgriff::neu(move |ab| {
+        let ab = || ab.load(std::sync::atomic::Ordering::Relaxed);
         let mut plan = Plan::default();
         plan.frisch(&welt);
-        landschaft::atem::viele(&verschieden(&welt, &plan), |&k| (k, Rohform::neu(k.0, k.1))).into_iter().collect()
+        let mut wer = verschieden(&welt, &plan);
+        let kirchen: std::collections::BTreeSet<_> = welt.bauten.iter().filter(|b| b.kirche.is_some()).map(|b| crate::kirche::schluessel(crate::kirche::modell(b))).collect();
+        wer.extend(kirchen.into_iter().map(|k| (Art::Stadtkirche, k)));
+        let allein: Vec<_> = welt.bauten.iter().filter(|b| b.kirche.is_none()).filter_map(|b| Some((b, plan.allein(b)?))).collect();
+        let gleiche = landschaft::atem::viele(&wer, |&k| (!ab()).then(|| (k, Rohform::neu(k.0, k.1).packe())));
+        let eigene = landschaft::atem::viele(&allein, |&(b, stufe)| (!ab()).then(|| ((b.id, stufe), plan.forme(&welt, b).packe())));
+        (gleiche.into_iter().flatten().collect(), eigene.into_iter().flatten().collect())
     }))
 }
 /// Has the usual houses worked out once, for the file that comes with the game: the town behind the title, the first valleys, and every kind in all its seeds.

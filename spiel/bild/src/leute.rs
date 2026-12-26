@@ -47,8 +47,8 @@ use serde::Deserialize;
 use standort::*;
 use std::collections::HashMap;
 use umriss::*;
-pub use vorlagen::vergiss;
 use vorlagen::*;
+pub use vorlagen::{vergiss, vorarbeit, vorarbeit_los};
 
 #[derive(Deserialize, Clone, Default)]
 struct Clip {
@@ -143,6 +143,8 @@ struct Figur {
     umziehen: f32,
     /// Seconds without getting anywhere while on the way.
     stockt: f32,
+    /// Whether the watch has set out with a lantern.
+    laterne_mit: Option<bool>,
     /// The next clothes, half put on.
     neu: Option<Umkleide>,
     clip: String,
@@ -236,10 +238,7 @@ impl Leute {
         }
         self.liegendes.leer();
     }
-    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
-        let mut wurzel = Node3D::new_alloc();
-        wurzel.set_name("Leute");
-        eltern.add_child(&wurzel);
+    fn buch() -> Buch {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let mut buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         for art in ["mann", "frau"] {
@@ -251,11 +250,13 @@ impl Leute {
                 buch.clips.insert(format!("{art}_{name}"), c);
             }
         }
-        let (vorlagen, schrank, naht, stoff) = VORLAGEN.with_borrow(Clone::clone).unwrap_or_else(|| {
-            let v = vorlagen(&buch);
-            VORLAGEN.set(Some(v.clone()));
-            v
-        });
+        buch
+    }
+    pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
+        let mut wurzel = Node3D::new_alloc();
+        wurzel.set_name("Leute");
+        eltern.add_child(&wurzel);
+        let (buch, (vorlagen, schrank, naht, stoff)) = VORLAGEN.with_borrow(Clone::clone).map_or_else(vorlagen::hole, |v| (Self::buch(), v));
         Self {
             wurzel,
             vorlagen,
@@ -282,11 +283,18 @@ impl Leute {
         }
     }
     fn figur(&mut self, m: &Mensch, tracht: &Tracht) -> Option<Figur> {
+        let _p = landschaft::profil::teil("Figur");
         let art = sorte(m);
-        let k = self.vorlagen.get(art)?.duplicate_node();
+        let k = {
+            let _p = landschaft::profil::teil("Figur Abbild");
+            self.vorlagen.get(art)?.duplicate_node()
+        };
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
         let mut gestell = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
-        let stufen = self.anziehen(m, tracht, &mut gestell);
+        let stufen = {
+            let _p = landschaft::profil::teil("Figur Kleider");
+            self.anziehen(m, tracht, &mut gestell)
+        };
         let mut hand = BoneAttachment3D::new_alloc();
         gestell.add_child(&hand);
         let ding = MeshInstance3D::new_alloc();
@@ -339,6 +347,7 @@ impl Leute {
             tracht: tracht.clone(),
             umziehen: 0.,
             stockt: 0.,
+            laterne_mit: None,
             neu: None,
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
@@ -542,7 +551,7 @@ impl Leute {
                 fackel: traegt_licht.is_some(),
                 last: lasten.get(&m.id),
                 beladen: beladen.is_some(),
-                ..Umstand::neu(m, welt, oben, nacht, &sitzen, &mut f.stockt, dt * tempo)
+                ..Umstand::neu(m, welt, oben, nacht, &sitzen, (&mut f.stockt, &mut f.laterne_mit), dt * tempo)
             };
             let zuletzt = f.haelt.clone();
             let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);

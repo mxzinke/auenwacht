@@ -370,12 +370,19 @@ fn jede_kleine_geschichte_laesst_sich_ansehen() {
             .collect();
         h.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
-    // What has nobody or no place for it in this village gets its chance in the next one.
-    let (fehlt, mut fehler): (Vec<_>, Vec<_>) = fehler.into_iter().partition(|f| f.contains("kommt nicht"));
-    if !fehlt.is_empty() {
-        let zweites = dorf(saat() + 1, 6.);
-        fehler.extend(nr.iter().filter(|&&k| fehlt.iter().any(|f| f.starts_with(&format!("{k} ")))).flat_map(|&k| probiere(&zweites, k)));
+    // What has nobody or no place for it in this village gets its chance in the next two.
+    let (mut fehlt, mut fehler): (Vec<_>, Vec<_>) = fehler.into_iter().partition(|f| f.contains("kommt nicht"));
+    for naechstes in 1..=2 {
+        if fehlt.is_empty() {
+            break;
+        }
+        let w = dorf(saat() + naechstes, 6.);
+        let nochmal: Vec<String> = nr.iter().filter(|&&k| fehlt.iter().any(|f| f.starts_with(&format!("{k} ")))).flat_map(|&k| probiere(&w, k)).collect();
+        let (nicht, falsch): (Vec<_>, Vec<_>) = nochmal.into_iter().partition(|f| f.contains("kommt nicht"));
+        fehlt = nicht;
+        fehler.extend(falsch);
     }
+    fehler.extend(fehlt);
     let ohne = fehler.iter().filter(|f| f.contains("kommt nicht")).count();
     println!("{}", fehler.join("\n"));
     // A trade this village does not have yet.

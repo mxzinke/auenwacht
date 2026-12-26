@@ -12,7 +12,7 @@ STAENDE = CACHE / "auenwacht-ablage/briefe/staende"
 HEIM = CACHE / "auenwacht-werk/ladezeit" / SPIEL.parent.name
 GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
 FREI = HEIM / "godot"
-PROJEKT = FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
+PROJEKT = Path(os.environ["BAU"]) if os.environ.get("BAU") else FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
 LADEN, NEU, MESSEN, WEITER = ["stand laden 2"], ["knopf Neues Dorf", "warte 6", "klick 380 420"], ["knopf Einstellungen", "warte 3", "knopf Fortgeschritten", "warte 3", "knopf Leistung messen"], ["knopf Weiterspielen"]
 # Name: Knöpfe, Marke, Sekunden danach, welcher Stand in Fach 0 liegen soll (0: der alte, 2: der geladene, neu: ein frisches Tal)
 PHASEN = {
