@@ -116,7 +116,7 @@ impl Werk {
         let mut weniger = self.klein("−", Wunsch::Vorschlag(w, n.saturating_sub(1)));
         weniger.set_disabled(n == 0);
         k.add_child(&weniger);
-        k.add_child(&self.zahl(&n.to_string(), 21, false, if n > 0 { "Noch nicht bestellt. Der Haken bestellt." } else { "Dafür reicht der Beutel nicht." }));
+        k.add_child(&self.zahl(&n.to_string(), 21, false, if n > 0 { "Klick auf den Haken, dann bestellen wir." } else { "Dafür reicht der Beutel nicht." }));
         let mut mehr = self.klein("+", Wunsch::Vorschlag(w, n + 1));
         mehr.set_disabled(reicht(welt, w, n + 1) <= n);
         k.add_child(&mehr);
