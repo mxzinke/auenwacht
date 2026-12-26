@@ -5,21 +5,30 @@ use std::collections::VecDeque;
 
 /// Passing the time, which can be done one step further just as well.
 fn weilt(t: &Tun) -> bool {
-    matches!(t, Tun::Tu(Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag))
+    matches!(t, Tun::Tu(Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen, _, Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..)))
+}
+/// Nothing in what follows ties somebody to the exact spot: any free ground beside it does.
+pub(crate) fn muessig<'a>(danach: impl Iterator<Item = &'a Tun>) -> bool {
+    let was = danach.into_iter().find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
+    was.is_none_or(|t| matches!(t, Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(Spielen | Tanzen | Jubeln | Musizieren, _, Wirkung::Nichts)))
 }
 pub(crate) fn nah(a: Ort, b: Ort, r: f32) -> bool {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) < r * r
 }
 
 impl Welt {
-    /// Every taken spot and how far to stay from it.
-    fn belegt_bei(&self, wer: u32, mut trifft: impl FnMut(Ort, f32) -> bool) -> bool {
+    fn belegt_bei(&self, wer: u32, trifft: impl FnMut(Ort, f32) -> bool) -> bool {
+        self.belegt_durch(wer, |_| true, trifft)
+    }
+    /// Every taken spot and how far to stay from it. `zaehlt`: whose spots.
+    fn belegt_durch(&self, wer: u32, zaehlt: impl Fn(&Mensch) -> bool, mut trifft: impl FnMut(Ort, f32) -> bool) -> bool {
         self.leute.iter().any(|x| {
             x.id != 0
                 && x.id != wer
                 && !x.fort
                 && x.hoch <= 0.
                 && x.tot.is_none()
+                && zaehlt(x)
                 && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && trifft(x.ort, 0.72)
                     || x.fuhre != Fuhre::Hand && x.tempo <= 0. && umriss(x).any(|(o, r)| trifft(o, 0.72f32.max(r + 0.25)))
                     || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z, 0.72))))
@@ -108,14 +117,21 @@ impl Welt {
                 continue;
             }
             // From a place in the last row nobody reaches the goods: better wait a moment.
-            let ware = match danach {
-                Some(Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, _) | Wirkung::Gib(Stelle::Bau(id), w, _))) => self.bau(*id).map(|b| (b, if *w == crate::Ware::Stamm { 4.5 } else { 2.8 })),
+            let weit = |w: Ware| if w == Ware::Stamm { 4.5 } else { 2.8 };
+            let q = match danach {
+                Some(&Tun::Tu(_, _, Wirkung::Nimm(Stelle::Bau(id), w, _) | Wirkung::Gib(Stelle::Bau(id), w, _))) => {
+                    self.bau(id).filter(|b| b.drin(o, weit(w))).map(|b| self.daneben_wo(m.id, o, |q| b.drin(q, weit(w))))
+                }
+                Some(&Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(id), w, _))) => {
+                    self.dinge.iter().find(|d| d.id == id && nah(d.ort, o, weit(w))).map(|d| self.daneben_wo(m.id, o, |q| nah(q, d.ort, weit(w))))
+                }
                 _ => None,
             };
-            let q = match ware {
-                Some((b, weit)) if b.drin(o, weit) => self.daneben_wo(m.id, o, |q| b.drin(q, weit)),
-                _ => self.daneben(m.id, o),
-            };
+            let q = q.unwrap_or_else(|| self.daneben(m.id, o));
+            // Whoever goes in needs no place before the door. Waiting for it, wives stood where they were until their husbands had got home.
+            if q.is_none() && matches!(danach, Some(Tun::Tu(_, _, Wirkung::Rein(_)))) {
+                continue;
+            }
             if fest || q.is_none() {
                 p.truncate(i);
                 if let Some(q) = q.or_else(|| self.daneben(m.id, o)) {
@@ -150,28 +166,28 @@ impl Welt {
             return;
         }
         let Some(b) = self.ladung_am_lager(m.plan.iter()) else { return };
-        if !nah(b.tuer(), m.ort, ANKUNFT) {
+        // Behind a wall or the store itself one is near and yet far: arrived is who sees the door.
+        if !nah(b.tuer(), m.ort, ANKUNFT) || !self.karte.sieht(m.ort, b.tuer()) {
             return;
         }
         let vorn = b.mass()[1] / 2.;
         let platz = |x: f32| [b.welt([x, vorn + 3.2]), b.welt([x, vorn + 1.2])];
-        let steht = |o: Ort| self.karte.frei(o);
-        // The way up to it has to lie on this side of the wall, or one walks round the whole town for a place four steps away.
-        let gerade = |x: f32| platz(x).into_iter().all(steht) && self.karte.sieht(platz(x)[0], platz(x)[1]);
-        let mut offen: Vec<f32> = RAMPE.into_iter().filter(|&x| gerade(x)).collect();
-        // With a house or a wall close in front there is no room to walk straight on. Then one comes along the front: a single place for all would hold up half the village.
-        if offen.len() < 3 {
-            offen = RAMPE.into_iter().filter(|&x| steht(platz(x)[1])).collect();
-        }
-        if offen.is_empty() {
+        // Seen from the door: a place in the nook behind a neighbour's corner is once round all the houses.
+        let gut = |o: Ort| self.karte.frei(o) && self.karte.sieht(b.tuer(), o);
+        let offen: Vec<f32> = RAMPE.into_iter().filter(|&x| gut(platz(x)[1])).collect();
+        // A house stands right opposite and only the door is left: the nearest one goes, or they shut each other out until the morning.
+        if offen.is_empty() && !self.jemand_naeher(m, b) {
             return;
         }
-        let weit = |x: &f32| abstand(platz(*x)[if gerade(*x) { 0 } else { 1 }], m.ort);
+        let weit = |x: &f32| abstand(platz(*x)[if gut(platz(*x)[0]) { 0 } else { 1 }], m.ort);
         // All who are still on their way have the door in mind, and that takes no place: they would wait for each other for days.
         let tuer = b.tuer();
         let an_der_tuer = self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && nah(x.ort, tuer, 0.02));
-        let leer = |o: Ort| !self.belegt_bei(m.id, |z, r| nah(z, o, r) && (an_der_tuer || !nah(z, tuer, 0.02)));
-        let frei = offen.into_iter().filter(|&x| leer(platz(x)[1])).min_by(|a, b| weit(a).total_cmp(&weit(b)));
+        // Nor does a cart that only gets here some time later keep a place empty.
+        let leer = |o: Ort| !self.belegt_durch(m.id, |x| nah(x.ort, tuer, 1.5 * ANKUNFT), |z, r| nah(z, o, r) && (an_der_tuer || !nah(z, tuer, 0.02)));
+        let frei: Vec<f32> = offen.into_iter().filter(|&x| leer(platz(x)[1])).collect();
+        // Those who wait nearer to the door come first, or whoever arrives just then goes in before them all day long.
+        let frei = if frei.len() > self.warten_naeher(m, b) { frei.into_iter().min_by(|a, b| weit(a).total_cmp(&weit(b))) } else { None };
         m.pfad.clear();
         let Some(x) = frei else {
             m.plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
@@ -187,10 +203,28 @@ impl Welt {
         if let Some(Tun::Schau(z)) = m.plan.get_mut(1) {
             *z = b.welt([x, 0.]);
         }
-        // Who is as near already does not step back first.
-        if abstand(m.ort, hier) > 1.9 && gerade(x) {
+        // Who is as near already does not step back first. Where a neighbour stands right opposite, one comes in from the side.
+        if abstand(m.ort, hier) > 1.9 && gut(vor) {
             m.plan.push_front(Tun::Geh(vor));
         }
+    }
+    /// How many stand nearer to this door than he does and wait for a place there.
+    fn warten_naeher(&self, m: &Mensch, b: &crate::bauen::Bau) -> usize {
+        let tuer = b.tuer();
+        let rang = |x: &Mensch| (abstand(x.ort, tuer), x.id);
+        let wartet = |x: &Mensch| matches!(x.plan.front(), Some(Tun::Tu(Stehen, _, Wirkung::Nichts))) && self.ladung_am_lager(x.plan.iter().skip(1)).is_some_and(|a| a.id == b.id);
+        self.leute.iter().filter(|x| x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && rang(x) < rang(m) && wartet(x) && self.karte.sieht(x.ort, tuer)).count()
+    }
+    /// Somebody else is nearer to this door, with something to do there or standing before it.
+    fn jemand_naeher(&self, m: &Mensch, b: &crate::bauen::Bau) -> bool {
+        let tuer = b.tuer();
+        let rang = |x: &Mensch| (abstand(x.ort, tuer), x.id);
+        self.leute.iter().any(|x| {
+            x.id != 0 && x.id != m.id && x.drin.is_none() && x.tot.is_none() && !x.fort && rang(x) < rang(m) && {
+                let will = (0..3).any(|k| self.ladung_am_lager(x.plan.iter().skip(k)).is_some_and(|a| a.id == b.id));
+                will && self.karte.sieht(x.ort, tuer) || !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && nah(x.ort, tuer, 0.72)
+            }
+        })
     }
     /// Whoever only stands about steps out of the way of a cart, a stretcher or somebody who is stuck, and then looks back to where they looked.
     pub(crate) fn platz_machen(&mut self) {
@@ -964,4 +998,87 @@ impl Weg<'_> {
         // Pushed towards a wall or the boards one stands rather than going through.
         if !self.karte.frei(p) && self.karte.frei(m.ort) && self.karte.frei(gerade) { (m.ort, nah_ist) } else { (p, nah_ist) }
     }
+}
+
+/// With somebody else beside the basket and little room round it, one took one's cabbage off the ground from five metres away.
+#[test]
+fn vom_boden_hebt_man_auf_was_vor_den_fuessen_liegt() {
+    let mut w = Welt::neu(1);
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).take(2).collect();
+    let hof = w.bauten[0].clone();
+    let o = (0..1600).map(|i| hof.welt([(i % 40) as f32 * 0.6 - 12., (i / 40) as f32 * 0.6 - 12.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_some_and(|q| !nah(q, o, 3.))).unwrap();
+    w.dinge.push(crate::Ding { id: 900_000, ort: o, dreh: 0., ware: Ware::Kohl, menge: 1, seit: 0., holz: 0, hoch: 0., verplant: 0 });
+    (w.leute[v[0]].ort, w.leute[v[0]].drin, w.leute[v[0]].plan) = (o, None, [Tun::Tu(Stehen, 9., Wirkung::Nichts)].into());
+    let mut p: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Heben, 1.2, Wirkung::Nimm(Stelle::Ding(900_000), Ware::Kohl, 1))].into();
+    w.reserviere(&w.leute[v[1]], &mut p);
+    let hebt = p.iter().any(|t| matches!(t, Tun::Tu(Heben, ..)));
+    assert!(!hebt || matches!(p[0], Tun::Geh(z) if abstand(z, o) < 2.9), "{p:?}");
+}
+/// The husband is on his way home, before the door there is no second place: she waited for it wherever she was, all night.
+#[test]
+fn nach_hause_geht_man_auch_zu_zweit() {
+    let mut w = Welt::neu(1);
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).take(2).collect();
+    let o = (0..64).flat_map(|x| (0..64).map(move |y| [x as f32 * 4. - 126., y as f32 * 4. - 126.])).find(|&o| w.daneben(w.leute[v[1]].id, o).is_none()).unwrap();
+    let heim: VecDeque<Tun> = [Tun::Geh(o), Tun::Tu(Stehen, 0.4, Wirkung::Rein(1))].into();
+    w.leute[v[0]].plan = heim.clone();
+    let mut p = heim;
+    (w.leute[v[1]].drin, w.leute[v[1]].plan) = (None, VecDeque::new());
+    w.reserviere(&w.leute[v[1]], &mut p);
+    assert!(p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(1)))), "{p:?}");
+}
+
+/// One place is left before the store. He has waited there for an hour, and whoever came along last took it.
+#[test]
+fn vor_dem_lager_gibt_es_eine_schlange() {
+    let mut w = Welt::neu(1);
+    let b = w.bauten.iter().find(|b| b.art == crate::Art::Lager).unwrap().clone();
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).collect();
+    let vorn = b.mass()[1] / 2.;
+    let last = [Tun::Geh(b.tuer()), Tun::Tu(Ablegen, 1.2, Wirkung::Gib(Stelle::Bau(b.id), Ware::Brot, 1))];
+    for &i in &v {
+        w.leute[i].drin = Some(1);
+    }
+    // All but one are taken.
+    for (k, x) in RAMPE.into_iter().skip(1).enumerate() {
+        (w.leute[v[k]].ort, w.leute[v[k]].drin, w.leute[v[k]].plan) = (b.welt([x, vorn + 1.2]), None, [Tun::Tu(Ablegen, 9., Wirkung::Nichts)].into());
+    }
+    let [alt, neu] = [v[6], v[7]];
+    for (i, weit) in [(alt, 4.5), (neu, 7.)] {
+        (w.leute[i].ort, w.leute[i].drin) = (b.welt([0., vorn + weit]), None);
+        w.leute[i].plan = last.clone().into();
+    }
+    w.leute[alt].plan.push_front(Tun::Tu(Stehen, 1., Wirkung::Nichts));
+    let wartet = |m: &Mensch| matches!(m.plan.front(), Some(Tun::Tu(Stehen, ..)));
+    let mut m = w.leute[neu].clone();
+    w.an_die_rampe(&mut m);
+    assert!(wartet(&m), "{:?}", m.plan);
+    let mut m = w.leute[alt].clone();
+    m.plan.pop_front();
+    w.an_die_rampe(&mut m);
+    assert!(!wartet(&m), "{:?}", m.plan);
+}
+
+/// A neighbour stands right opposite one half of the store: there one comes in from the side.
+#[test]
+fn vor_dem_lager_gilt_auch_der_platz_im_winkel() {
+    let mut w = Welt::neu(1);
+    let b = w.bauten.iter().find(|b| b.art == crate::Art::Lager).unwrap().clone();
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).collect();
+    let vorn = b.mass()[1] / 2.;
+    for k in 0..20 {
+        let f = crate::Land::feld(b.welt([-0.3 - 0.2 * k as f32, vorn + 3.2])).unwrap();
+        w.karte.kosten[f] = 0;
+    }
+    for &i in &v {
+        w.leute[i].drin = Some(1);
+    }
+    for (k, x) in RAMPE.into_iter().filter(|x| *x > 0.).enumerate() {
+        (w.leute[v[k]].ort, w.leute[v[k]].drin, w.leute[v[k]].plan) = (b.welt([x, vorn + 1.2]), None, [Tun::Tu(Ablegen, 9., Wirkung::Nichts)].into());
+    }
+    let mut m = w.leute[v[7]].clone();
+    (m.ort, m.drin) = (b.welt([1., vorn + 5.]), None);
+    m.plan = [Tun::Geh(b.tuer()), Tun::Tu(Ablegen, 1.2, Wirkung::Gib(Stelle::Bau(b.id), Ware::Brot, 1))].into();
+    w.an_die_rampe(&mut m);
+    assert!(matches!(m.plan[0], Tun::Geh(z) if w.karte.frei(z)) && m.plan.len() == 2, "{:?}", m.plan);
 }

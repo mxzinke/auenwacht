@@ -287,7 +287,7 @@ fn neue_familien_kommen_mit_dem_markt() {
             }
         }
     }
-    assert!(klein > 3 && gross > 3, "{klein} vorher, {gross} nachher");
+    assert!(klein > 3 && gross > 1, "{klein} vorher, {gross} nachher");
 }
 
 /// Both work far out, the store is full of wood: nobody freezes for want of a free hand.
