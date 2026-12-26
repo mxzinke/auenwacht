@@ -400,7 +400,7 @@ impl Welt {
             return p;
         }
         // Nobody is gone again before anybody has seen him.
-        if !b.verkuendet {
+        if !b.verkuendet && b.stuermt() {
             p.push_back(Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Nichts));
             return p;
         }
