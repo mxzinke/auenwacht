@@ -6,14 +6,15 @@ use regeln::*;
 pub fn kerne(w: &Welt) -> Vec<Ort> {
     std::iter::once(regeln::hof::PLATZ).chain(w.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| b.ort)).collect()
 }
-/// Height of a building as a box, between eaves and ridge. Held against a real picture: it hides whom the picture hides.
+/// Height of a building as a box: a dwelling to its ridge. Held against real pictures the count is right to a seventh.
 fn hoehe(b: &Bau) -> f32 {
     match b.art {
         Art::Wachturm | Art::Burg => 13.,
         Art::Stadtkirche => 14.,
         Art::Acker | Art::Weide | Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Marktkreuz => 0.,
         Art::Mauer | Art::Tor => 3.,
-        Art::Wohnhaus | Art::Bauernhof | Art::Handwerkerhaus | Art::Taverne | Art::Gaestehaus | Art::Lager => 8.5,
+        Art::Wohnhaus | Art::Handwerkerhaus => 9.5,
+        Art::Bauernhof | Art::Taverne | Art::Gaestehaus | Art::Lager => 8.5,
         _ => 4.5,
     }
 }
