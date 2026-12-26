@@ -382,9 +382,13 @@ impl Spiel {
                     DisplayServer::singleton().clipboard_set(&t);
                     godot_print!("{t}");
                     self.messung_aus();
-                    if self.spur.is_some() {
-                        self.base().get_tree().quit();
-                        return true;
+                    // A trace goes on with what stands after `warte`, or it is over.
+                    if let Some(s) = &mut self.spur {
+                        if s.zeilen.is_empty() {
+                            self.base().get_tree().quit();
+                            return true;
+                        }
+                        s.warte = 0;
                     }
                     self.gemessen = t;
                     (self.blatt, self.tempo) = (Some(Blatt::Messung), -1.);
