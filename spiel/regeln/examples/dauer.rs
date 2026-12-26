@@ -1,7 +1,7 @@
 //! cargo run --release --example dauer -- [years] [valleys] [first seed]
 //! Years played by the careful stand-in with an eye on what must never be: who gets stuck, what crashes, and what grows without end.
 //! One line a valley, below it every kind of find with its first case, and the save at the end of each year with its longest parts.
-//! FADEN=n threads (4)
+//! FADEN=n threads (4), STAND=folder: the save of the moment somebody is first seen not getting on
 #[path = "../tests/hilfe/griffe.rs"]
 #[allow(dead_code)]
 mod griffe;
@@ -43,8 +43,14 @@ fn lauf(l: &mut Lauf, jahre: u32) {
             w.schritt();
             l.schritte += 1;
             for (art, text) in wache.schritt(&w) {
-                let wer: String = text.split(' ').take(2).collect::<Vec<_>>().join(" ");
-                let f = l.funde.entry(art).or_insert_with(|| (vec![], format!("Schritt {} Tag {} {:.1} Uhr: {text}", l.schritte, w.tag(), w.stunde())));
+                // Not by the seconds some of them begin with.
+                let wer: String = text.split_once(" s: ").map_or(&*text, |t| t.1).split(' ').take(2).collect::<Vec<_>>().join(" ");
+                let f = l.funde.entry(art.clone()).or_insert_with(|| (vec![], format!("Schritt {} Tag {} {:.1} Uhr: {text}", l.schritte, w.tag(), w.stunde())));
+                if f.0.is_empty()
+                    && let Ok(d) = std::env::var("STAND")
+                {
+                    std::fs::write(format!("{d}/{}-{}.json", l.saat, art.replace(' ', "_")), w.speichern()).unwrap();
+                }
                 if !f.0.contains(&wer) {
                     f.0.push(wer);
                 }

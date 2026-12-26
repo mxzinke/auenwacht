@@ -52,6 +52,7 @@ mod reif;
 mod requisiten;
 mod schau;
 mod schein;
+mod schirm;
 mod spiel;
 mod spur;
 mod spuren;
@@ -96,7 +97,18 @@ use wendelin::Spruch;
 
 struct Erweiterung;
 #[gdextension]
-unsafe impl ExtensionLibrary for Erweiterung {}
+unsafe impl ExtensionLibrary for Erweiterung {
+    /// The first thing Godot asks, long before there is a window. The level itself is the usual one.
+    fn min_level() -> godot::init::InitLevel {
+        schirm::vor_dem_fenster();
+        godot::init::InitLevel::Scene
+    }
+    fn on_stage_init(stufe: godot::init::InitStage) {
+        if stufe == godot::init::InitStage::Scene {
+            schirm::nach_dem_fenster();
+        }
+    }
+}
 
 struct Teile {
     natur: Landschaft,
@@ -232,6 +244,8 @@ struct Spiel {
     sicherung: u32,
     /// The last page has been shown.
     vorbei: bool,
+    /// When it was last said that the rules broke off and the village stands still.
+    bruch_gesagt: f32,
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
@@ -384,6 +398,7 @@ impl INode3D for Spiel {
             gemeldet: 0,
             sicherung: 0,
             vorbei: false,
+            bruch_gesagt: -99.,
             vermesser: None,
             handmerk: Default::default(),
             schreibt: None,
@@ -437,6 +452,7 @@ impl INode3D for Spiel {
         profil::lademarke("Spiel bereit");
         let _p = profil::lade("Start");
         heil::melder();
+        zeichenfaden::auf_probe(self.zeichenfaden);
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let nach = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
         // See godot/vorrat.sh.

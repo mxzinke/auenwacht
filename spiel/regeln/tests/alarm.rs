@@ -51,13 +51,15 @@ fn die_wache_legt_ihre_last_ab_bevor_sie_kaempft() {
             assert!(!matches!(m.haltung, Haltung::Schlag | Haltung::Abwehr) || m.traegt.is_none());
         }
         assert!(legt >= 9, "Saat {saat}: man sieht nicht, wie die Last abgelegt wird ({legt})");
-        let brot = w.dinge.iter().find(|d| d.ware == Ware::Brot && d.menge == 2 && abstand(d.ort, ort) < 9.).unwrap_or_else(|| panic!("Saat {saat}: das Brot ist weg")).id;
+        // A quick fight, and he has already picked it up again.
+        let brot = w.dinge.iter().find(|d| d.ware == Ware::Brot && d.menge == 2 && abstand(d.ort, ort) < 9.).map(|d| d.id);
+        assert!(brot.is_some() || w.wer(id).unwrap().traegt == Some((Ware::Brot, 2)), "Saat {saat}: das Brot ist weg");
         w.bilanz().unwrap();
         w.leute.iter_mut().filter(|m| matches!(m.rolle, Rolle::Raeuber(_))).for_each(|m| m.fort = true);
         for _ in 0..(1.2 * TAG * 10.) as usize {
             w.schritt();
         }
-        assert!(!w.dinge.iter().any(|d| d.id == brot), "Saat {saat}: das Brot liegt noch da");
+        assert!(!w.dinge.iter().any(|d| Some(d.id) == brot), "Saat {saat}: das Brot liegt noch da");
         w.bilanz().unwrap();
     }
 }

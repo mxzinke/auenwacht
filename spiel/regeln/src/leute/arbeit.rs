@@ -436,7 +436,7 @@ impl Welt {
             }
         }
         // Finished goods and trunks in the wood.
-        let mut gut: Option<(f32, Stelle, Ort, Ware, u16)> = None;
+        let mut gut: Vec<(f32, Stelle, Ort, Ware, u16)> = vec![];
         for b in self.bauten.iter().filter(|b| b.fertig() && !b.art.lager()) {
             for (w, _) in b.lager.paare() {
                 if !self.abgabe(b, w) {
@@ -447,21 +447,27 @@ impl Welt {
                     continue;
                 }
                 let d = abstand(b.ort, m.ort) - n as f32 * 3.;
-                if gut.is_none_or(|g| d < g.0) {
-                    gut = Some((d, Stelle::Bau(b.id), b.tuer(), w, n));
-                }
+                gut.push((d, Stelle::Bau(b.id), b.tuer(), w, n));
             }
         }
         for d in self.dinge.iter().filter(|d| d.menge > d.verplant) {
-            // After some days it counts as nearer from day to day, else two logs at the rim of the valley lie there for ever. Not where no way leads, nor what no store takes.
+            // After some days it counts as nearer from day to day, and before long goes ahead of any full store: else two logs at the rim of the valley lie there for ever. Not where no way leads, nor what no store takes.
             let alt = if d.seit > 0. && d.ware != Stamm { ((self.zeit - d.seit) as f32 / TAG - VERGESSEN).max(0.) } else { 0. };
-            let l = abstand(d.ort, m.ort) / (1. + if alt > 0. && self.karte.nah(d.ort).is_some() && self.senke(d.ort, d.ware, 1).is_some() { 2. * alt } else { 0. });
-            if gut.is_none_or(|g| l < g.0) {
-                gut = Some((l, Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant));
-            }
+            let l = abstand(d.ort, m.ort) - if alt > 0. && self.karte.nah(d.ort).is_some() && self.senke(d.ort, d.ware, 1).is_some() { alt * 60. } else { 0. };
+            gut.push((l, Stelle::Ding(d.id), d.ort, d.ware, d.menge - d.verplant));
         }
-        if let Some((_, s, ort, w, n)) = gut {
-            return self.schaffe(m, s, ort, w, n, None, p);
+        // A trunk beside a full stack goes nowhere today. What lies behind it does not wait for that.
+        gut.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let (mut holz, mut mal) = (true, 0);
+        for (_, s, ort, w, n) in gut {
+            if w == Stamm && !holz || mal > 4 {
+                continue;
+            }
+            if self.schaffe(m, s, ort, w, n, None, p) {
+                return true;
+            }
+            holz &= w != Stamm;
+            mal += 1;
         }
         // Fences and the garden bed are for idle hands, one's own yard first.
         heim.is_some() && self.hof_plan(m, p, heim) || self.hof_plan(m, p, None)

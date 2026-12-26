@@ -182,7 +182,7 @@ impl Land {
     }
     /// As it was when the village was saved.
     pub(crate) fn dickicht_erinnern(&mut self, zertreten: Vec<u32>) {
-        if zertreten.last().is_some_and(|&i| i as usize >= self.dickicht.steht.len()) {
+        if zertreten.iter().any(|&i| i as usize >= self.dickicht.steht.len()) {
             return;
         }
         self.dickicht.steht.fill(true);

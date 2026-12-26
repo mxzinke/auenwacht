@@ -123,7 +123,7 @@ impl Vorhang {
     }
     /// The first time on this machine: whoever has to wait longer learns why.
     pub fn erstes_mal(&mut self) {
-        let mut z = crate::tafel::zettel("Beim ersten Mal mischen wir die Farben. Danach geht es schnell.");
+        let mut z = crate::tafel::zettel("Beim ersten Mal dauert’s. Danach kennt die Karre den Weg.");
         z.set_modulate(Color::from_rgba(1., 1., 1., 0.));
         self.flaeche.add_child(&z);
         self.zettel = Some(z);

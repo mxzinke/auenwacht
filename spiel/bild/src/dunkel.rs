@@ -76,7 +76,7 @@ impl Dunkel {
             scheiben.push(fenster);
         }
         let zettel = kalt.then(|| {
-            let mut z = crate::tafel::zettel("Beim ersten Mal mischen wir die Farben. Danach geht es schnell.");
+            let mut z = crate::tafel::zettel("Beim ersten Mal dauert’s. Danach sind alle schneller wach.");
             z.set_visible(false);
             flaeche.add_child(&z);
             z

@@ -27,13 +27,16 @@ impl Welt {
         let n = self.bauten.iter().filter(|b| self.stumpf(b)).count();
         n.saturating_sub(self.bestand(Werkzeug) as usize)
     }
-    /// All loads of a good that lie in stores and workshops.
+    /// All loads of a good that lie in stores and workshops, and in houses nobody lives in any more.
     pub fn bestand(&self, w: Ware) -> u32 {
-        self.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Wohnhaus | Marktplatz)).map(|b| b.lager[w] as u32).sum()
+        self.bauten.iter().filter(|b| b.lager[w] > 0 && b.fertig() && b.art != Marktplatz && (b.art != Wohnhaus || !self.bewohnt(b.id))).map(|b| b.lager[w] as u32).sum()
+    }
+    pub(crate) fn bewohnt(&self, haus: u32) -> bool {
+        self.haushalte.iter().any(|h| h.haus == Some(haus))
     }
     /// What the families have carried home already.
     pub fn daheim(&self, w: Ware) -> u32 {
-        self.bauten.iter().filter(|b| b.fertig() && b.art == Wohnhaus).map(|b| b.lager[w] as u32).sum()
+        self.bauten.iter().filter(|b| b.lager[w] > 0 && b.fertig() && b.art == Wohnhaus && self.bewohnt(b.id)).map(|b| b.lager[w] as u32).sum()
     }
     /// The same for whoever reads it: in our stores and in the homes, each with what is on its way there in somebody's hands.
     /// A board between saw and store lies nowhere, but it is not gone.
