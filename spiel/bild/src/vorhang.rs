@@ -16,6 +16,8 @@ const HEBEN_TITEL: f32 = 1.8;
 /// So many pictures of the finished valley come to nothing behind it, and it waits no longer than this for what is still missing.
 const VORLAUF: u32 = 4;
 const GEDULD: f32 = 2.5;
+/// Cart and book never hold up a finished valley longer than this.
+const RUNDEN: f32 = 0.9;
 
 pub struct Vorhang {
     schicht: Gd<CanvasLayer>,
@@ -186,7 +188,7 @@ impl Vorhang {
     pub fn hebe(&mut self, ruht: bool, dt: f32) -> bool {
         self.weiter(1., dt);
         self.wartet = (self.wartet.0 + dt, self.wartet.1 + 1);
-        if self.hebt.is_none() && self.wartet.1 >= VORLAUF && (ruht && (self.titel || self.weit > 0.97 && (self.buch.is_none() || self.uhr > 1.3)) || self.wartet.0 > GEDULD) {
+        if self.hebt.is_none() && self.wartet.1 >= VORLAUF && (ruht && (self.titel || self.wartet.0 > RUNDEN || self.weit > 0.97 && (self.buch.is_none() || self.uhr > 1.3)) || self.wartet.0 > GEDULD) {
             self.hebt = Some(0.);
             if let (Some([_, k]), Some(t)) = (&mut self.klang, lade::<AudioStream>("res://klang/sturz.mp3")) {
                 k.set_stream(&t);

@@ -1012,7 +1012,7 @@ impl INode3D for Spiel {
             t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
         });
         heil::teil("Gewitter", || {
-            if t.gewitter.zeige(&self.welt, &mut t.kamera, tempo, dt) {
+            if t.gewitter.zeige(t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
                 let b = t.kamera.ist;
                 t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
             }
@@ -1196,12 +1196,20 @@ impl INode3D for Spiel {
         if let Some(a) = self.auftritt.as_mut().filter(|a| !a.laeuft() && drueckt(&e)) {
             a.still();
         }
+        // The second half of a double click belongs to what was there before, not to the sheet that has just come.
+        if self.uhr - self.blatt_seit < 0.6 && e.clone().try_cast::<InputEventMouseButton>().is_ok_and(|b| b.is_pressed() && b.is_double_click()) {
+            if let Some(mut v) = self.base().get_viewport() {
+                v.set_input_as_handled();
+            }
+            return;
+        }
         // Any button of the mouse, any key: enough of the opening.
         if self.auftritt.as_ref().is_some_and(|a| a.laeuft()) {
             if drueckt(&e) {
                 if let Some(a) = &mut self.auftritt {
                     a.ueberspringe();
                 }
+                self.blatt_seit = self.uhr;
                 if let Some(mut v) = self.base().get_viewport() {
                     v.set_input_as_handled();
                 }
@@ -1841,6 +1849,10 @@ impl Spiel {
                     if b == Some(Blatt::Titel) && spielt {
                         self.speichern(0);
                         self.abend = self.sanft;
+                        // The evening comes down on the village as it is, and brings no weather of its own.
+                        if let Some(t) = self.teile.as_mut().filter(|_| self.abend) {
+                            t.natur.halte_wetter(Some(&self.welt));
+                        }
                     }
                     if self.blatt.is_none() && self.tempo < 0. {
                         self.blatt = Some(Blatt::Titel);

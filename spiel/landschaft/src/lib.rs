@@ -170,6 +170,13 @@ impl Landschaft {
     pub fn sonne(&self) -> Vector3 {
         self.licht.richtung
     }
+    /// Lets the weather stand still while the clock runs on, None lets it go again.
+    pub fn halte_wetter(&mut self, welt: Option<&Welt>) {
+        self.licht.halte(welt);
+    }
+    pub fn wetterzeit(&self, welt: &Welt) -> f64 {
+        self.licht.wetterzeit(welt)
+    }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter
     }

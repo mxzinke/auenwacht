@@ -2,7 +2,7 @@
 """Was das Laden kostet:  ladezeit [neu|klein|gross|titel …] [KERNE=n] [ALLES=ms]
 Startet das Spiel wie ein Doppelklick mit Titelbild, klickt sich ins Dorf und sagt, was wie lange dauert, erst mit leerem, dann mit vollem Shadervorrat.
   Uhr = Wanduhr, Faden = Prozessorzeit des Hauptfadens, alle = Prozessorzeit aller Fäden, in ms. Auf einem belegten Rechner zählt nur die Prozessorzeit.
-  KERNE=n lässt dem Spiel nur n Kerne, ALLES=20 zeigt dazu alles, was den Hauptfaden 20 ms oder überhaupt eine Sekunde kostet, NUR=voll oder leer lässt den anderen Lauf weg, WARM=1 behält den Vorrat vom letzten Mal.
+  KERNE=n lässt dem Spiel nur n Kerne, ALLES=20 zeigt dazu alles, was den Hauptfaden 20 ms oder überhaupt eine Sekunde kostet, NUR=voll oder leer lässt den anderen Lauf weg, WARM=1 behält den Vorrat vom letzten Mal, BAU=ORDNER misst einen anderen Bau zum Vergleich.
   Gemessen wird der Bau aus  werkzeug/freigabe,  denn der Werkzeug-Bau rechnet langsamer und merkt sich mehr."""
 import os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -13,7 +13,7 @@ STAENDE = CACHE / "auenwacht-ablage/briefe/staende"
 HEIM = CACHE / "auenwacht-werk/ladezeit" / SPIEL.parent.name
 GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
 FREI = HEIM / "godot"
-PROJEKT = FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
+PROJEKT = Path(os.environ["BAU"]) if os.environ.get("BAU") else FREI if os.environ.get("FREI") != "0" and (FREI / "bin/libauenwacht.so").exists() else SPIEL / "godot"
 WEGE = {
     # Der erste Klick überspringt den Auftritt.
     "titel": ["warte 60"],
