@@ -235,10 +235,16 @@ impl Werk {
             // Still being painted: an hourglass on the parchment.
             let (karte, name, gaben) = fernes_tal(saat)
                 .map_or((None, "…".into(), [Ware::Korn, Ware::Stamm, Ware::Eisen, Ware::Fisch].map(|w| (w, 0.))), |t| (Some(als_bild(&t.karte)), t.name, t.gaben));
-            let mut k = self.knopf(karte.or_else(|| bild("lage", "wartet")), 290., false, "Hier anfangen", Wunsch::Neu(saat));
+            let mut k = self.knopf(karte.or_else(|| bild("lage", "wartet")), 290., false, "", Wunsch::Neu(saat));
             k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
             s.add_child(&k);
             s.add_child(&self.wortknopf(&name, 290., Wunsch::Neu(saat)));
+            let mut o = self.zeile(8);
+            o.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+            o.add_child(&self.bild(bild("bau", "burg"), 30., ""));
+            o.add_child(&self.titel(texte::ortsname(saat), 21, false));
+            self.sag(&o.clone().upcast(), "So heißt dein Dorf. Im Menü kannst du es umtaufen.");
+            s.add_child(&o);
             let mut g = self.raster(2, 14);
             for (w, n) in gaben {
                 let mut p = self.zeile(8);

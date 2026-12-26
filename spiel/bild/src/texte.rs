@@ -122,6 +122,10 @@ pub fn rangwort(r: regeln::wunsch::Rang) -> &'static str {
         Weiler => "ein Weiler",
     }
 }
+/// Every valley brings a name of its own.
+pub fn ortsname(saat: u64) -> &'static str {
+    ORTE[((saat / 3 * 7 + saat % 3 * 5) % ORTE.len() as u64) as usize]
+}
 /// Names for whoever cannot decide.
 pub const ORTE: [&str; 24] = [
     "Hinterpfütz",

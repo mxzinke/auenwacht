@@ -7,6 +7,7 @@ pub(crate) mod kamerafahrt;
 pub(crate) mod messbefehle;
 pub(crate) mod plaetze;
 pub(crate) mod pruefbefehle;
+pub(crate) mod rueckweg;
 pub(crate) mod speichern;
 pub(crate) mod wuensche;
 pub(crate) mod zeichnen;

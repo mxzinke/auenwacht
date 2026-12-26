@@ -530,6 +530,24 @@ impl Werk {
             knapp(&p);
         }
         z.add_child(&p);
+        // No more than are missing here.
+        let fehlt = welt.unbewaffnet(b);
+        let bestellt = welt.bestellt[Ware::Waffen as usize];
+        let weg = rat::auf_dem_weg(welt).min(fehlt);
+        let kommt = (weg + bestellt).min(fehlt);
+        if kommt > 0 {
+            let wort = match welt.bringt_wann(Ware::Waffen) {
+                _ if weg > 0 => format!("{weg} sind auf dem Weg zum Turm"),
+                Some((tag, _)) => format!("{kommt} bestellt, kommen {}", texte::in_tagen(tag.saturating_sub(welt.tag()))),
+                None => format!("{kommt} bestellt"),
+            };
+            let mut k = self.zeile(3);
+            let mut l = self.zahl(&format!("+{kommt}"), 20, false, &wort);
+            l.add_theme_color_override("font_color", GUT);
+            k.add_child(&l);
+            k.add_child(&self.bild(bild("knopf", if weg > 0 { "schuh" } else { "markt" }), 28., &wort));
+            z.add_child(&k);
+        }
         z.add_child(&self.luft());
         let ids: Vec<u32> = welt.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(|m| m.id).collect();
         let alle = ids.clone();
@@ -538,7 +556,13 @@ impl Werk {
         }
         // Twice the weapons: a spear and a shirt of mail each.
         let ruestung = (b.lager[Ware::Waffen] as usize).saturating_sub(alle.len()).min(alle.len());
-        if welt.bauten.iter().any(|x| x.art == Art::Schmiede && x.fertig()) || b.waffen {
+        let geht = b.waffen || welt.bauten.iter().any(|x| x.art == Art::Schmiede && x.fertig());
+        if !geht {
+            let mut k = self.knopf(bild("knopf", "helm"), 46., false, "Rüstung: erst mit einer Schmiede", Wunsch::Rat);
+            k.set_disabled(true);
+            k.set_modulate(Color::from_rgba(1., 1., 1., 0.45));
+            z.add_child(&k);
+        } else {
             let text = format!("Helm und Kettenhemd für jeden. Der Schmied braucht dafür noch einmal so viel Eisen. {ruestung} von {} haben es an.", alle.len());
             if b.waffen || ruestung > 0 {
                 let mut l = self.text(&format!("{ruestung}/{}", alle.len()), 18, false);
@@ -550,9 +574,9 @@ impl Werk {
         let an = modus == Modus::Posten(b.id);
         z.add_child(&self.knopf(bild("knopf", "wache"), 46., an, "Posten aufstellen: klick auf die Stelle", Wunsch::Modus(if an { Modus::Schau } else { Modus::Posten(b.id) })));
         s.add_child(&z);
-        let n = rat::spiesse(welt).max(1);
-        if bar || welt.bestellt[Ware::Waffen as usize] > 0 {
-            if let Some(o) = self.bestellung(welt, Ware::Waffen, n) {
+        let n = rat::spiesse(welt);
+        if bar && n > 0 || bestellt > 0 {
+            if let Some(o) = self.bestellung(welt, Ware::Waffen, n.max(1)) {
                 s.add_child(&self.streifen(&o, bar));
             }
             if let Some(x) = welt.bauten.iter().find(|x| x.art == Art::Schmiede && x.fertig()) {

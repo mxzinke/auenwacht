@@ -69,7 +69,7 @@ impl Werk {
             v.add_child(&z);
         }
         let viertel = (breit - 24.) / 4.;
-        let mut z = self.zeile(8);
+        let mut z = vec![];
         for (i, (t, was)) in [
             ("Vollbild", "Das Dorf und sonst nichts"),
             ("Groß", "Ein Fenster, so groß es geht"),
@@ -82,24 +82,25 @@ impl Werk {
             let mut b = self.schalter(t, viertel, s.fenster == i, was, Wunsch::Fenster(i));
             b.add_theme_font_size_override("font_size", gross(17).min(20));
             self.schmal(&mut b, s.fenster == i);
-            z.add_child(&b);
+            z.push(b);
         }
-        v.add_child(&z);
-        let mut g = self.raster(2, 8);
-        g.add_child(&self.schalter("Lichtschein", halb, s.schein, "Feuer und Laternen leuchten weicher", Wunsch::Schein));
-        g.add_child(&self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt));
-        g.add_child(&self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut));
-        g.add_child(&self.schalter("Fortgeschritten", halb, s.fortgeschritten, "Was die wenigsten brauchen", Wunsch::Fortgeschritten));
-        v.add_child(&g);
+        v.add_child(&self.gleich(4, z));
+        let g = vec![
+            self.schalter("Lichtschein", halb, s.schein, "Feuer und Laternen leuchten weicher", Wunsch::Schein),
+            self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt),
+            self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut),
+            self.schalter("Fortgeschritten", halb, s.fortgeschritten, "Was die wenigsten brauchen", Wunsch::Fortgeschritten),
+        ];
+        v.add_child(&self.gleich(2, g));
         let drittel = (breit - 16.) / 3.;
-        let mut z = self.zeile(8);
+        let mut z = vec![];
         for (i, px) in [18, 23, 29].into_iter().enumerate() {
             let mut b = self.schalter("Aa", drittel, s.schrift == i, "Schrift", Wunsch::Schrift(i));
             b.add_theme_font_size_override("font_size", px);
-            z.add_child(&b);
+            z.push(b);
         }
-        v.add_child(&z);
-        let mut z = self.zeile(8);
+        v.add_child(&self.gleich(3, z));
+        let mut z = vec![];
         for (i, (t, was)) in [
             ("Schlicht", "Harte Schatten, rauere Kanten. Für kleine Rechner"),
             ("Schön", "Weiche Schatten, glatte Kanten"),
@@ -108,50 +109,46 @@ impl Werk {
         .into_iter()
         .enumerate()
         {
-            z.add_child(&self.schalter(t, drittel, s.grafik == i, was, Wunsch::Grafik(i)));
+            z.push(self.schalter(t, drittel, s.grafik == i, was, Wunsch::Grafik(i)));
         }
-        v.add_child(&z);
+        v.add_child(&self.gleich(3, z));
         if s.fortgeschritten {
-            let mut z = self.zeile(8);
             let sichert = if s.tempo < 0. { "" } else { " Dein Dorf wird vorher gesichert." };
-            let faden = crate::zeichenfaden::moeglich();
-            let breit = if faden { drittel } else { halb };
-            let mut b = self.wortknopf("Leistung messen", breit, Wunsch::Messen(false));
-            b.hinweis(&umbrich(&format!(
+            let mut m = self.wortknopf("Leistung messen", halb, Wunsch::Messen(false));
+            m.hinweis(&umbrich(&format!(
                 "Dauert {}. Eine große Stadt bei Tag, Nacht und Regen, dreißig gegen dreißig, dann verschwinden kurz einzelne Teile vom Bild: So zeigt sich, was sie kosten.{sichert} Version {}.",
                 crate::messung::dauert(false),
                 env!("CARGO_PKG_VERSION")
             )));
-            z.add_child(&b);
-            let mut b = self.wortknopf("Dauerlauf", breit, Wunsch::Messen(true));
-            b.hinweis(&umbrich(&format!("Dauert {}. Fliegt immer dieselbe Runde und achtet darauf, ob etwas langsamer wird.{sichert}", crate::messung::dauert(true))));
-            z.add_child(&b);
-            if faden {
-                z.add_child(&self.schalter(
-                    "Mehr Kerne",
-                    breit,
-                    s.zeichenfaden,
-                    "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung",
-                    Wunsch::Zeichenfaden,
-                ));
+            let mut d = self.wortknopf("Dauerlauf", halb, Wunsch::Messen(true));
+            d.hinweis(&umbrich(&format!("Dauert {}. Fliegt immer dieselbe Runde und achtet darauf, ob etwas langsamer wird.{sichert}", crate::messung::dauert(true))));
+            let mut alle = vec![m, d];
+            if crate::zeichenfaden::moeglich() {
+                let was = "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung";
+                alle.push(self.schalter("Mehr Kerne", halb, s.zeichenfaden, was, Wunsch::Zeichenfaden));
             }
-            v.add_child(&z);
+            alle.push(self.schalter("Kamera bebt", halb, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
             // Only there do two fingers arrive as two fingers, elsewhere they are a wheel already.
-            let wischt = Os::singleton().has_feature("macos") || DisplayServer::singleton().get_name() == "Wayland" || Os::singleton().has_environment("WISCHT");
-            let mut z = self.zeile(8);
-            z.add_child(&self.schalter("Kamera bebt mit", if wischt { halb } else { breit }, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
-            if wischt {
-                z.add_child(&self.schalter(
-                    "Wischen zoomt",
-                    halb,
-                    s.wischt_nah,
-                    "Aus: Wischen schiebt das Tal. An: Es holt heran, wie ein Mausrad. Gut für die Magic Mouse",
-                    Wunsch::Wischen,
-                ));
+            if Os::singleton().has_feature("macos") || DisplayServer::singleton().get_name() == "Wayland" || Os::singleton().has_environment("WISCHT") {
+                let was = "Aus: Wischen schiebt das Tal. An: Es holt heran, wie ein Mausrad. Gut für die Magic Mouse";
+                alle.push(self.schalter("Wischen zoomt", halb, s.wischt_nah, was, Wunsch::Wischen));
             }
-            v.add_child(&z);
+            // With an odd number the measuring takes a whole row, so that no switch is left alone.
+            if alle.len() % 2 == 1 {
+                v.add_child(&alle.remove(0));
+            }
+            v.add_child(&self.gleich(2, alle));
         }
         v
+    }
+    /// Buttons side by side, all of one width, from edge to edge.
+    fn gleich(&self, spalten: i32, alle: Vec<Gd<Button>>) -> Gd<GridContainer> {
+        let mut g = self.raster(spalten, 8);
+        for mut b in alle {
+            b.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            g.add_child(&b);
+        }
+        g
     }
     /// The first line large, then the flight, and beside each other what the single parts of a picture cost.
     pub(super) fn messblatt(&self, t: &str) -> Gd<VBoxContainer> {

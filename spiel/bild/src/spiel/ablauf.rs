@@ -218,6 +218,7 @@ impl Spiel {
         if self.modus == Modus::Schau && matches!(self.wahl, Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Ader(_) | Wahl::Gebiet(_)) {
             self.gruppe = None;
         }
+        self.rueckweg_gilt(t);
         let stand = self.stand2(Some(t));
         heil::teil("Tafel", || {
             let anfang = std::time::Instant::now();
