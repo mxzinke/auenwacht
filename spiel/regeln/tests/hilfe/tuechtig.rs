@@ -28,8 +28,9 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
         return lager(w);
     }
     // The next rank asks for one of the big things, and the coat of arms says so. Who lives by trade orders less for once.
+    // Pay day comes first, but one of them is enough: Wendelin says no different.
     if w.vorhaben_fertig() == 0
-        && let Some(b) = vorhaben(w, 5 + ruecklage(w))
+        && let Some(b) = vorhaben(w, ruecklage(w) * 4 / 5)
     {
         return Some(b);
     }

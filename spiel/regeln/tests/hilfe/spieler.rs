@@ -79,10 +79,14 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         }
     }
     // The game shows a place for another hut when the first has none left for its quarry. So he builds one.
-    let ohne_bruch = zahl(Steinbruch) == 0;
+    let (ohne_bruch, ohne_muehle) = (zahl(Steinbruch) == 0, zahl(Muehle) == 0);
     let kein_bruch = ohne_bruch && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
     if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
         wunsch.insert(0, Berghuette);
+    }
+    // The same with a farm that has no room for a single field.
+    if zahl(Acker) == 0 && zahl(Bauernhof) == 1 && w.erlaubt(Acker) && w.anbauplaetze(Acker).is_empty() && w.bauten.iter().all(|b| b.art != Bauernhof || b.fertig()) {
+        wunsch.insert(0, Bauernhof);
     }
     // What Wendelin calls urgent comes first.
     if dringend {
@@ -113,8 +117,9 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         let vorne = zahl(Acker) > 0 && zahl(Muehle) > 0 && zahl(Wohnhaus) < 10 && zahl(Backstube) == 0 && !w.erlaubt(Backstube);
         wunsch.insert(if vorne { 0 } else { wunsch.len().min(1) }, Wohnhaus);
     }
-    // What the bread still lacks comes before one more house: Wendelin says so all day.
-    if let Some(i) = [Acker, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).and_then(|a| wunsch.iter().position(|&x| x == a)) {
+    // What the bread still lacks comes before one more house: Wendelin says so all day. An oven without a wall to lean on wants the craftsmen first.
+    let ohne_wand = w.erlaubt(Backstube) && zahl(Handwerkerhaus) == 0 && w.anbauplaetze(Backstube).is_empty();
+    if let Some(i) = [Acker, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).map(|a| if a == Backstube && ohne_wand { Handwerkerhaus } else { a }).and_then(|a| wunsch.iter().position(|&x| x == a)) {
         wunsch[..=i].rotate_right(1);
     }
     // The church comes next: nothing else takes the ground that is being cleared for it.
@@ -168,15 +173,16 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         if art == Berghuette {
             mitte = land::TAELER[w.land.tal as usize].klippen[0];
         }
-        // He looks where the game lights up a place that has room for the quarry too, else wherever the hut stands.
-        let bruch = art == Berghuette && ohne_bruch;
+        // He looks where the game lights up a place that has room for the quarry too, or for the oven, else wherever the house stands.
+        let dazu = if art == Berghuette { Steinbruch } else { Backstube };
+        let bruch = art == Berghuette && ohne_bruch || art == Muehle && ohne_muehle || art == Handwerkerhaus && ohne_wand;
         let weit = if suche.tuechtig { 5500 } else { 1500 };
         for r in if bruch { 0..2 * weit } else { runde % 4..weit }.step_by(4) {
             let (streng, r) = (bruch && r < weit, if bruch { r % weit + runde % 4 } else { r });
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
             let dreh = if art == Fischer { continue } else { (-ort[0]).atan2(-6. - ort[1]) };
-            if bruch && (streng || kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, Steinbruch)) {
+            if bruch && (streng || art == Berghuette && kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, dazu) && (art == Berghuette || w.traegt_alle(art, ort, dreh, &[dazu]))) {
                 continue;
             }
             // The square is large: whoever turns it in the hand finds room for it.
