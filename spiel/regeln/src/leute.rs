@@ -2990,7 +2990,12 @@ impl Welt {
             .dorf()
             .filter(|x| x.wer == Wer::Kind && x.id != 0 && x.id != m.id && x.drin.is_none() && (1.8..12.).contains(&abstand(x.ort, m.ort)))
             .filter(|x| matches!(x.plan.front(), Some(Tun::Tu(Haltung::Spielen, d, Wirkung::Nichts)) if d - x.seit > abstand(x.ort, m.ort) / 2.5 + 0.8))
-            .map(|x| (x.id, x.ort))
+            // Close to a wall the nearest free ground may lie behind it.
+            .map(|x| {
+                let t = 0.7 / abstand(x.ort, m.ort);
+                (x.id, x.ort, [0, 1].map(|k| x.ort[k] + (m.ort[k] - x.ort[k]) * t))
+            })
+            .filter(|x| self.karte.frei(x.2))
             .min_by(|a, b| abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort)));
         let baustelle = self.bauten.iter().find(|b| !b.fertig()).map(|b| b.welt([b.art.plan().mass[0] / 2. + 3.5, 2.]));
         let mitte = match (self.zufall.unter(4), anderes, baustelle) {
@@ -3018,10 +3023,9 @@ impl Welt {
             0 => self.umsehen(m, ziel, mitte, t, p),
             // Hopping on the spot is for company. Alone one runs a round or two.
             1 | 2 if faengt.is_some() => {
-                let (id, o) = faengt.unwrap();
-                let d = abstand(m.ort, o).max(0.1);
+                let (id, o, neben) = faengt.unwrap();
                 p.clear();
-                p.push_back(Tun::Renn([o[0] + (m.ort[0] - o[0]) / d * 0.7, o[1] + (m.ort[1] - o[1]) / d * 0.7]));
+                p.push_back(Tun::Renn(neben));
                 p.push_back(Tun::Schau(o));
                 p.push_back(Tun::Tu(Haltung::Abschlagen, 0.5, Wirkung::Gefangen(id)));
                 p.push_back(Tun::Tu(Haltung::Abschlagen, 0.5, Wirkung::Nichts));
@@ -3318,6 +3322,36 @@ impl Welt {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Right beside a wall the place next to somebody lies on closed ground, and the way there led round to the other side and through it.
+    #[test]
+    fn gefangen_wird_nur_wo_man_stehen_kann() {
+        let mut w = Welt::neu(1);
+        let m = [21., 21.];
+        w.stelle_hin(crate::Art::Mauer, m, 0.785);
+        w.nach_dem_laden();
+        let kinder: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].wer == Wer::Kind && w.leute[i].id != 0).take(2).collect();
+        let [a, b] = kinder[..] else { panic!("no two children") };
+        w.leute.iter_mut().filter(|x| x.wer == Wer::Kind).for_each(|x| x.drin = Some(0));
+        w.zeit = 10. * 45.;
+        let mut faengt = 0;
+        for k in 0..400 {
+            let o = [m[0] + (k % 20) as f32 * 0.25 - 2.5, m[1] + (k / 20) as f32 * 0.25 - 2.5];
+            for (i, ort) in [(a, o), (b, [o[0] + 3., o[1] - 3.])] {
+                let x = &mut w.leute[i];
+                (x.ort, x.drin) = (ort, None);
+                x.plan = [Tun::Tu(Haltung::Spielen, 99., Wirkung::Nichts)].into();
+            }
+            let mut ich = w.leute[b].clone();
+            let mut p = Plan::default();
+            w.kinderplan(&mut ich, &mut p);
+            if p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gefangen(_)))) {
+                let Some(Tun::Renn(z)) = p.front() else { panic!("{p:?}") };
+                assert!(w.karte.frei(*z), "{z:?} neben {o:?}");
+                faengt += 1;
+            }
+        }
+        assert!(faengt > 20, "{faengt}");
+    }
     #[test]
     fn zu_zweit_ins_grab() {
         let mut w = Welt::neu(1);
