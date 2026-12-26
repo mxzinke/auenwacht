@@ -16,11 +16,6 @@ const float schnitt=0.;
 #else
 instance uniform float schnitt = 0.;
 #endif
-global uniform float blickweite;
-// One when the focus lies under trees: then the whole wood in front of it opens.
-global uniform float lichtung;
-// One while something is being planned: the wood thins out, so that the ground shows what is marked there.
-global uniform float planung;
 uniform vec3 streulicht;
 uniform vec3 strahl;
 varying vec3 einfall;
@@ -49,30 +44,12 @@ vec4 trieb(vec2 uv,vec3 farbe) {
     // Far off a card is mostly air. It thins out instead of closing to a solid fan.
     return vec4(mix(g*farbe,vec3(.86,.92,1.),reif*.92),daten.r*mix(1.55,2.29,smoothstep(.25,.7,daten.r)));
 }
-// How far a tree stands in the way: 0 not at all, 1 it steps aside.
-float weicht(vec3 fuss,vec3 oben,mat4 blick,float m){
-    float f=0.;
-    if (blickweite<=0.) return f;
-    vec3 a=(blick*vec4(fuss,1.)).xyz;
-    vec3 b=(blick*vec4(fuss+oben*11.,1.)).xyz;
-    float tiefe=-.5*(a.z+b.z)/blickweite;
-    vec2 p=a.xy*m/max(.6,-a.z);
-    vec2 q=b.xy*m/max(.6,-b.z);
-    float breit=2.4*length(oben)*m/max(.6,-.5*(a.z+b.z));
-    // Distance of its silhouette from the middle of the picture.
-    vec2 d=vec2(max(0.,abs(mix(p.x,q.x,.5))-breit),max(0.,max(min(p.y,q.y),-max(p.y,q.y))));
-    float vorn=1.-smoothstep(.94,1.03,-a.z/blickweite);
-    float r=.10+.38*lichtung;
-    f=max(f,vorn*(1.-smoothstep(r,r+.24,length(d*vec2(.75,1.)))));
-    // Whatever would hang right before the lens.
-    return max(f,1.-smoothstep(.20,.62,tiefe));
-}
 void vertex() {
     vec3 fuss = MODEL_MATRIX[3].xyz;
     vec3 oben = MODEL_MATRIX[1].xyz;
     float gross=length(oben);
     float art = COLOR.a;
-    // A cut one, dressed or on a shoulder: stiff, never out of the way, and of one colour wherever it is carried.
+    // A cut one, dressed or on a shoulder: stiff, and of one colour wherever it is carried.
     bool steif=art>.93 && art<.97;
     float t = steif ? .5 : fract(dot(fuss.xz,vec2(.361,.713)));
     float jahr = jahresgang + .023*t;
@@ -80,16 +57,6 @@ void vertex() {
     float los=fract(sin(dot(VERTEX-fuss,vec3(12.99,78.23,37.72)))*4375.85);
     if (UV2.x>9.) los=fract(UV2.x);
     float offen=1.;
-    // A tree in the way ducks down to a sapling and keeps its leaves: no bare poles.
-    float duckt=1.-.60*planung;
-#ifndef SCHATTEN
-    float f=smoothstep(.12,.80,weicht(fuss,oben,VIEW_MATRIX,abs(PROJECTION_MATRIX[1][1])));
-    duckt=min(duckt,1.-.82*f);
-#endif
-    if (holzlang!=0. || steif) duckt=1.;
-    oben*=duckt;
-    gross*=duckt;
-    VERTEX=fuss+(VERTEX-fuss)*duckt;
     // First the new leaves unfold, then the old ones close.
     if (schnitt>0.) offen*=smoothstep(0.,.3,(2.-2.*schnitt)*1.3-los);
     if (schnitt<0.) offen*=smoothstep(0.,.3,-2.*schnitt*1.3-los);
