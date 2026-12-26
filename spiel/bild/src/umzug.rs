@@ -1,0 +1,386 @@
+//! From one village to the next. Everything that stands in it is built in short breaths, see landschaft::atem:
+//! the picture goes on meanwhile, a curtain moves before it, and the menu answers.
+//! Traces and pictures from the command line get it all at once, so that they count the same pictures as ever.
+use super::*;
+use landschaft::atem::{Arbeit, atme, warte, weit};
+use std::cell::RefCell;
+use std::rc::Rc;
+use vorhang::Vorhang;
+
+/// What a picture may spend on the village behind the curtain, in milliseconds.
+const HAPPEN: f64 = 26.;
+type Danach = Box<dyn FnOnce(&mut Spiel)>;
+
+pub struct Umzug {
+    arbeit: Arbeit<(Welt, Teile)>,
+    /// The sheets come first: over the picture of the town the menu is already there.
+    tafel: Rc<RefCell<Option<Tafel>>>,
+    danach: Option<Danach>,
+}
+/// Read or thrown beside the game, before anything of the old village is touched.
+#[derive(Default)]
+pub struct Vorgelesen {
+    /// Which place on the shelf, and what lay there.
+    pub stand: Option<(u32, Option<Welt>)>,
+    /// Seed, day and houses of the running village on the shelf.
+    lief: Option<(u64, u32, usize)>,
+    neu: Option<(u64, Welt)>,
+    karte: Vec<u8>,
+}
+fn kern(w: &Welt) -> (u64, u32, usize) {
+    (w.saat, w.tag(), w.bauten.len())
+}
+fn lade<T>(name: &'static str, tu: impl FnOnce() -> T) -> T {
+    let _p = profil::lade(name);
+    tu()
+}
+/// Takes down leaf after leaf. The whole at once would stand still for a while.
+fn raeume(k: Gd<Node>, tief: usize) {
+    let mut k = k;
+    if tief > 0 {
+        for x in k.get_children().iter_shared() {
+            k.remove_child(&x);
+            raeume(x, tief - 1);
+            atme();
+        }
+    }
+    k.free();
+}
+
+impl Spiel {
+    /// Builds the whole picture anew, for a new or loaded village, at once.
+    pub(crate) fn buehne(&mut self) {
+        let (mut arbeit, _) = self.baustelle(self.welt.clone(), None, false);
+        let fertig = loop {
+            if let Some(f) = arbeit.weiter(1e9) {
+                break f;
+            }
+        };
+        self.zieh_ein(fertig.1);
+    }
+    /// The same behind the curtain if somebody is watching. `danach` comes when the village stands.
+    pub(crate) fn ziehe_um(&mut self, danach: impl FnOnce(&mut Self) + 'static) {
+        if !self.sanft {
+            self.buehne();
+            return danach(self);
+        }
+        self.vorhang_zu();
+        let (arbeit, tafel) = self.baustelle(self.welt.clone(), None, true);
+        self.umzug = Some(Umzug { arbeit, tafel, danach: Some(Box::new(danach)) });
+    }
+    /// The town behind the title, right after the start: its picture first.
+    pub(crate) fn titelstadt(&mut self) {
+        self.haenge(Vorhang::titel());
+        let text = FileAccess::get_file_as_bytes("res://titel.json").to_vec();
+        let kommt = std::thread::spawn(move || std::str::from_utf8(&text).map_err(|e| e.to_string()).and_then(|t| Welt::laden(t)));
+        self.schaustadt = true;
+        let (arbeit, tafel) = self.baustelle(self.welt.clone(), Some(kommt), true);
+        self.umzug = Some(Umzug { arbeit, tafel, danach: None });
+    }
+    fn haenge(&mut self, v: Vorhang) {
+        self.base_mut().add_child(&v.schicht());
+        self.vorhang = Some(v);
+    }
+    pub(crate) fn vorhang_zu(&mut self) {
+        if self.vorhang.as_ref().is_none_or(|v| v.titel || !v.zu()) {
+            self.haenge(Vorhang::karte());
+        }
+    }
+    /// Whether the player sees nothing of the village yet, and it nothing of him.
+    pub(crate) fn hinter_vorhang(&self) -> bool {
+        self.vorhang.as_ref().is_some_and(|v| v.zu())
+    }
+    fn baustelle(&mut self, welt: Welt, kommt: Option<std::thread::JoinHandle<Result<Welt, String>>>, sanft: bool) -> (Arbeit<(Welt, Teile)>, Rc<RefCell<Option<Tafel>>>) {
+        self.fundbuero.heim(&mut self.teile);
+        // Half a village goes the same way as a whole one.
+        self.umzug = None;
+        let alt = self.teile.take();
+        self.bildzahl = 0;
+        #[cfg(werkzeug)]
+        haeuser::vergiss();
+        let schicht = self.vorhang.as_ref().map(|v| v.schicht());
+        let kinder: Vec<_> = self.base().get_children().iter_shared().filter(|k| schicht.as_ref() != Some(k)).collect();
+        for k in &kinder {
+            self.base_mut().remove_child(k);
+        }
+        let mut b: Gd<Node3D> = Node3D::new_alloc();
+        self.base_mut().add_child(&b);
+        self.malweise();
+        if sanft && let Some(mut v) = self.base().get_viewport() {
+            v.set_disable_3d(true);
+        }
+        let tafeln = Rc::new(RefCell::new(None));
+        let (post, schrift, schein, titel, tisch) = (self.post.clone(), self.schrift, self.schein, self.blatt == Some(Blatt::Titel), tafeln.clone());
+        let arbeit = Arbeit::neu(move || {
+            let ganz = profil::lade("Bühne");
+            // At once, not at the end of the frame: two villages at a time are more than the card has room for, and the second one lost its well.
+            lade("Altes abbauen", || {
+                drop(alt);
+                kinder.into_iter().for_each(|k| raeume(k, 3));
+            });
+            tafel::schriftgroesse(schrift);
+            let mut tafel = lade("Tafel", || Tafel::neu(&mut b, post));
+            let welt = match kommt {
+                Some(k) => {
+                    // The menu does not need the town.
+                    tisch.replace(Some(tafel));
+                    profil::lademarke("MENÜ");
+                    warte(|| k.is_finished());
+                    let w = k.join().unwrap_or_else(|_| Err("abgebrochen".into())).unwrap_or_else(|e| {
+                        godot_warn!("{e}");
+                        welt
+                    });
+                    tafel = tisch.take().expect("the sheets lie on the table");
+                    w
+                }
+                None => welt,
+            };
+            tafel.vergiss(&welt);
+            tisch.replace(Some(tafel));
+            // Beside the ground the other cores already work on the houses.
+            let zimmerleute = sanft.then(|| haeuser::vorarbeit(&welt));
+            weit(0.04);
+            let mut natur = lade("Landschaft", || Landschaft::neu(&mut b, &welt));
+            weit(0.34);
+            lade("Bilder", tafel::vorrat_an_bildern);
+            let mut kamera = kamera::Kamera::neu(&mut b);
+            if titel {
+                (kamera.soll, kamera.ist) = (TITELBLICK, TITELBLICK);
+            }
+            kamera.stelle(&welt);
+            atme();
+            let mut ton = lade("Ton", || ton::Ton::neu(&mut b));
+            ton.laut = einstellung("ton", "klang").unwrap_or(ton.laut);
+            ton.musik_laut = einstellung("ton", "musik").unwrap_or(ton.musik_laut);
+            ton.regeln();
+            atme();
+            let mut wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
+            wirkung.blut = einstellung("bild", "blut").unwrap_or(1.) > 0.5;
+            natur.gluehen(schein);
+            atme();
+            let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
+            weit(0.42);
+            let mut leute = lade("Leute", || leute::Leute::neu(&mut b));
+            weit(0.52);
+            let mut tiere = lade("Tiere", || tiere::Tiere::neu(&mut b));
+            weit(0.56);
+            let requisiten = lade("Requisiten", || requisiten::Requisiten::neu(&mut b));
+            let mut hoefe = lade("Höfe", || hof::Hoefe::neu(&mut b));
+            atme();
+            let eisloecher = lade("Eislöcher", || eisloch::Eisloecher::neu(&mut b));
+            let geraetschaft = lade("Gerätschaft", || geraetschaft::Geraetschaft::neu(&mut b));
+            let gewerke = lade("Gewerke", || gewerk::Gewerke::neu(&mut b));
+            atme();
+            let mut aufbau = lade("Aufbauten", || aufbau::Aufbauten::neu(&mut b));
+            let fest = lade("Festplatz", || festplatz::Festplatz::neu(&mut b));
+            let winter = lade("Winterzeichen", || winterzeichen::Winterzeichen::neu(&mut b));
+            atme();
+            let belagerung = lade("Belagerung", || wehr::Belagerung::neu(&mut b));
+            let truppe = lade("Truppe", || truppe::Truppe::neu(&mut b));
+            let zeichen = lade("Zeichen", || zeichen::Zeichen::neu(&mut b));
+            // Everybody takes their places. In the first picture all of it would come at once.
+            if let Some(z) = zimmerleute {
+                atme();
+                natur.flaechen(&flaechen(&welt));
+                lade("Erster Boden", || natur.zeige(&welt, &kamera.knoten, 0.001));
+                weit(0.60);
+                atme();
+                let abend = abend(&welt);
+                haeuser.bringe(z);
+                lade("Erste Häuser", || haeuser.zeige(&welt, abend, 0., 0.001));
+                weit(0.80);
+                let feld = blickfeld::Blickfeld::neu(&kamera.knoten, natur.sonne(), 0, 0.001);
+                lade("Erste Leute", || leute.zeige(&welt, &haeuser, 0., abend, 0., 0.001, wirkung.blut, &feld));
+                weit(0.88);
+                atme();
+                lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute.schlaege));
+                weit(0.92);
+                atme();
+                lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, abend, natur.wetter().regen, 0.001));
+                weit(0.97);
+                atme();
+                lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, 0., 0.001));
+                atme();
+                lade("Speicher holen", formen::speicher_holen);
+                lade("Farben mischen", formen::farben_mischen);
+                weit(1.);
+                atme();
+            }
+            let tafel = tisch.take().expect("the sheets lie on the table");
+            let t = Teile { natur, haeuser, leute, tiere, requisiten, hoefe, eisloecher, geraetschaft, gewerke, aufbau, braende: brand::Braende::neu(), fest, winter, wirkung, belagerung, truppe, kamera, tafel, ton, zeichen, schau: schau::Schau::neu(), hinweise: Default::default() };
+            drop(ganz);
+            (welt, t)
+        });
+        (arbeit, tafeln)
+    }
+    fn zieh_ein(&mut self, teile: Teile) {
+        self.teile = Some(teile);
+        self.gemeldet = self.welt.gemeldet;
+        self.sicherung = self.welt.tag();
+        self.vorbei = false;
+        (self.wahl, self.modus, self.rest) = (Wahl::Nichts, Modus::Schau, 0.);
+        self.malweise();
+    }
+
+    /// Once a picture. True: this one belongs to the move, the village has no part in it.
+    pub(crate) fn unterwegs(&mut self, dt: f32) -> bool {
+        if self.umzug.is_none() {
+            // Whoever waits for a village on its way out of a file sees the curtain already.
+            if self.vorgelesen.is_none() && self.gleich.is_none() {
+                self.vorhang_auf(dt);
+            } else if let Some(v) = &mut self.vorhang {
+                v.weiter(0., dt);
+            }
+            return false;
+        }
+        self.uhr += dt;
+        let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| u.arbeit.weiter(HAPPEN)));
+        let Some(fertig) = fertig else {
+            // Nothing but this village is lost. Another one can still be asked for.
+            self.umzug = None;
+            self.dreidimensional();
+            self.vorhang = None;
+            self.blatt = Some(Blatt::Titel);
+            self.titelstadt();
+            return true;
+        };
+        if let (Some(v), Some(u)) = (&mut self.vorhang, &self.umzug) {
+            v.weiter(u.arbeit.anteil(), dt);
+        }
+        if let Some((welt, teile)) = fertig {
+            let danach = self.umzug.take().and_then(|u| u.danach);
+            self.welt = welt;
+            self.zieh_ein(teile);
+            self.dreidimensional();
+            self.titel_seit = self.uhr;
+            profil::lademarke("STEHT");
+            if let Some(d) = danach {
+                d(self);
+            }
+            return true;
+        }
+        // Over the picture of the town the menu works like any other time.
+        if self.vorhang.as_ref().is_some_and(|v| v.titel) {
+            heil::teil("Wünsche", || self.wuensche());
+            let stand = self.stand2(None);
+            let (maus, tafel) = (self.maus, self.umzug.as_ref().map(|u| u.tafel.clone()));
+            if let Some(tafel) = tafel
+                && let Some(t) = tafel.borrow_mut().as_mut()
+            {
+                t.maus = maus;
+                t.zeige(&self.welt, stand, "", dt);
+            }
+            self.spiele_vor();
+        }
+        true
+    }
+    /// A trace in a hurry: of all its orders only buttons mean anything before the town stands.
+    fn spiele_vor(&mut self) {
+        let mass = self.base().get_window().map_or(1., |f| f.get_content_scale_factor());
+        let Some(s) = self.spur.as_mut().filter(|s| s.eilig) else { return };
+        s.mass = mass;
+        let Some(z) = s.naechste().filter(|z| z[0] == "knopf") else { return };
+        let wort = z[1..].join(" ");
+        let mut wo = None;
+        self.auf_dem_tisch(|t| wo = spur::finde(&t.wurzel, &wort));
+        match (wo, &mut self.spur) {
+            (Some(p), Some(s)) => s.klick(p, MouseButton::LEFT),
+            _ => godot_print!("SPUR findet nicht: {wort}"),
+        }
+    }
+    fn dreidimensional(&mut self) {
+        if let Some(mut v) = self.base().get_viewport() {
+            v.set_disable_3d(false);
+        }
+    }
+    fn vorhang_auf(&mut self, dt: f32) {
+        let Some(mut v) = self.vorhang.take() else { return };
+        let (zu, ruht) = (v.zu(), self.laderuhe());
+        if v.hebe(ruht, dt) {
+            if zu && !v.zu() {
+                profil::lademarke("VORHANG AUF");
+                self.titel_seit = self.uhr;
+                // The flight over the valley begins when somebody sees it.
+                if let Some(t) = self.teile.as_mut().filter(|t| !v.titel && t.kamera.flug > 0.) {
+                    t.kamera.fliege_ein();
+                }
+            }
+            self.vorhang = Some(v);
+        }
+    }
+    /// The sheets, also while there is no village yet.
+    pub(crate) fn auf_dem_tisch(&mut self, tu: impl FnOnce(&mut Tafel)) {
+        if let Some(t) = &mut self.teile {
+            tu(&mut t.tafel);
+        } else if let Some(t) = self.umzug.as_ref().map(|u| u.tafel.clone())
+            && let Some(t) = t.borrow_mut().as_mut()
+        {
+            tu(t);
+        }
+    }
+    /// Has everything that takes long read beside the game. Then the wish comes back, see `wuensche`.
+    pub(crate) fn lies_vor(&mut self, w: &Wunsch) {
+        if !self.sanft {
+            return;
+        }
+        self.warte_auf_sicherung();
+        let echt = |i: u32| ProjectSettings::singleton().globalize_path(&stand_pfad(i)).to_string();
+        let lies = |p: String| profil::nebenher("Stand lesen", || std::fs::read_to_string(p).ok().and_then(|t| Welt::laden(&t).ok()));
+        let lief = echt(0);
+        let lief = move || lies(lief).map(|w| kern(&w));
+        self.vorgelesen = match *w {
+            Wunsch::Laden(_) | Wunsch::Weiter => {
+                let da: Vec<_> = match *w {
+                    Wunsch::Laden(i) => vec![(i, echt(i))],
+                    _ => self.zuletzt_gespielt().into_iter().map(|i| (i, echt(i))).collect(),
+                };
+                Some(std::thread::spawn(move || {
+                    let erster = da.first().map(|d| d.0);
+                    let stand = da.into_iter().find_map(|(i, p)| Some((i, lies(p)?)));
+                    let karte = stand.as_ref().map_or(vec![], |s| profil::nebenher("Karte malen", || tafel::karte_von(&s.1)));
+                    let lief = match &stand {
+                        Some((0, w)) => Some(kern(w)),
+                        _ => lief(),
+                    };
+                    Vorgelesen { stand: stand.map(|(i, w)| (i, Some(w))).or(erster.map(|i| (i, None))), lief, neu: None, karte }
+                }))
+            }
+            Wunsch::Neu(saat) => Some(std::thread::spawn(move || {
+                let welt = profil::nebenher("Tal würfeln", || Welt::neu(saat));
+                let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
+                Vorgelesen { stand: None, lief: lief(), neu: Some((saat, welt)), karte }
+            })),
+            _ => None,
+        };
+    }
+    /// The village in this place, read already or read now.
+    pub(crate) fn hole_stand(&mut self, i: u32) -> Option<Welt> {
+        match self.gelesen.stand.take() {
+            Some((k, w)) if k == i => w,
+            _ => lies_stand(i),
+        }
+    }
+    pub(crate) fn hole_neues(&mut self, saat: u64) -> Welt {
+        match self.gelesen.neu.take() {
+            Some((s, w)) if s == saat => w,
+            _ => Welt::neu(saat),
+        }
+    }
+    /// Seed, day and houses of what lies in the first place.
+    pub(crate) fn laufender(&self) -> Option<(u64, u32, usize)> {
+        self.gelesen.lief.or_else(|| lies_stand(0).map(|w| kern(&w)))
+    }
+    /// Whether the thread that reads is through; then what it found is at hand, and the map on the table.
+    pub(crate) fn ist_vorgelesen(&mut self) -> bool {
+        if self.vorgelesen.as_ref().is_some_and(|v| !v.is_finished()) {
+            return false;
+        }
+        if let Some(v) = self.vorgelesen.take() {
+            self.gelesen = v.join().unwrap_or_default();
+            if let Some(v) = self.vorhang.as_mut().filter(|_| !self.gelesen.karte.is_empty()) {
+                v.zeichne(&tafel::als_bild(&std::mem::take(&mut self.gelesen.karte)));
+            }
+        }
+        true
+    }
+}

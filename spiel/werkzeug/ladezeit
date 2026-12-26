@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Was das Laden kostet:  ladezeit [neu|klein|gross|titel …] [KERNE=n] [ALLES=1]
+"""Was das Laden kostet:  ladezeit [neu|klein|gross|titel …] [KERNE=n] [ALLES=ms]
 Startet das Spiel wie ein Doppelklick mit Titelbild, klickt sich ins Dorf und sagt, was wie lange dauert, erst mit leerem, dann mit vollem Shadervorrat.
   Uhr = Wanduhr, Faden = Prozessorzeit des Hauptfadens, alle = Prozessorzeit aller Fäden, in ms. Auf einem belegten Rechner zählt nur die Prozessorzeit.
-  KERNE=n lässt dem Spiel nur n Kerne, ALLES=1 zeigt jede Zeile, NUR=voll oder leer lässt den anderen Lauf weg, WARM=1 behält den Vorrat vom letzten Mal.
+  KERNE=n lässt dem Spiel nur n Kerne, ALLES=20 zeigt dazu alles, was den Hauptfaden 20 ms oder überhaupt eine Sekunde kostet, NUR=voll oder leer lässt den anderen Lauf weg, WARM=1 behält den Vorrat vom letzten Mal.
   Gemessen wird der Bau aus  werkzeug/freigabe,  denn der Werkzeug-Bau rechnet langsamer und merkt sich mehr."""
 import os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
@@ -50,16 +50,23 @@ def lauf(weg, daten):
 
 def zeige(aus):
     alles = os.environ.get("ALLES")
-    laengste = 0
+    marke, bilder = None, []
     for z in aus.splitlines():
         if m := re.match(r"LADE +(\d+) (.+?) +Uhr +(\d+)  Faden +(\d+)  alle +(\d+)", z):
-            if re.match(r"Bild \d+$", m[2]):
-                laengste = max(laengste, int(m[3]))
-            if alles or int(m[3]) >= 100 or int(m[3]) == 0:
+            name, (um, uhr, faden, alle) = m[2].strip(), (int(m[i]) for i in (1, 3, 4, 5))
+            if re.match(r"Bild \d+$", name):
+                bilder.append((uhr, faden))
+            if re.match(r"Spiel bereit|VORHANG|MENÜ|KLICK|STEHT", name):
+                if marke:
+                    lang = lambda i: max((b[i] for b in bilder), default=0)
+                    print(f"{marke[0]:>30} → {name:<30} Uhr {um - marke[1]:>6}  Faden {faden - marke[2]:>6}  alle {alle - marke[3]:>6}   längstes Bild: Uhr {lang(0)}, Faden {lang(1)}")
+                else:
+                    print(f"{'Programmstart':>30} → {name:<30} Uhr {um:>6}  Faden {faden:>6}  alle {alle:>6}")
+                marke, bilder = (name, um, faden, alle), []
+            elif alles and (faden >= float(alles) or uhr >= 1000):
                 print(z)
-        elif re.search(r"panick|SCRIPT ERROR|SHADER ERROR|ZU LANGE", z):
+        elif re.search(r"panic|SCRIPT ERROR|SHADER ERROR|ZU LANGE", z):
             print(z[:300])
-    print(f"längstes Bild {laengste} ms")
 
 
 HEIM.mkdir(parents=True, exist_ok=True)

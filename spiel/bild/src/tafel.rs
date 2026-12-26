@@ -178,7 +178,7 @@ fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://bilder/vogt_{name}.webp"))
 }
 fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
-    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| lade(p)).clone())
+    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| crate::formen::hole(p)).clone())
 }
 /// The tool behind a button of the build bar.
 pub fn werkzeug(a: Art) -> Modus {
@@ -189,12 +189,13 @@ pub fn werkzeug(a: Art) -> Modus {
     }
 }
 /// Reads all signs at the start, so that no click has to wait for them.
-fn vorrat_an_bildern() {
+pub fn vorrat_an_bildern() {
     vogtbild("froh");
     vogtbild("still");
     for ordner in ["ware", "knopf", "bau", "grund", "lage", "gesicht", "rahmen", "rang", "zeit"] {
         for n in ResourceLoader::singleton().list_directory(&format!("res://tafel/{ordner}")).as_slice() {
             if let Some(n) = n.to_string().strip_suffix(".png") {
+                landschaft::atem::atme();
                 bild(ordner, n);
             }
         }
@@ -1083,7 +1084,6 @@ pub struct Tafel {
 }
 impl Tafel {
     pub fn neu(eltern: &mut Gd<Node3D>, post: Post) -> Self {
-        vorrat_an_bildern();
         let mut schicht = CanvasLayer::new_alloc();
         eltern.add_child(&schicht);
         let mut wurzel = Control::new_alloc();
@@ -5308,6 +5308,10 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         x.2.clone()
     })
 }
+/// The map of a village that is about to be built, for the curtain before it.
+pub fn karte_von(welt: &Welt) -> Vec<u8> {
+    im_jahr(male_karte(&welt.land, &welt.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>()), welt.jahreszeit())
+}
 /// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
 fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
     for p in d.as_chunks_mut::<4>().0 {
@@ -5340,7 +5344,7 @@ fn einfarbig() -> Gd<Texture2D> {
     b.fill(Color::from_rgba8(146, 157, 97, 255));
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
-fn als_bild(d: &[u8]) -> Gd<Texture2D> {
+pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }

@@ -36,6 +36,11 @@ const GENUG: f64 = 7.;
 /// Has this picture worked enough? Whatever could as well come in the next one asks here first. It never waits for long,
 /// but when the wait is over only the first that asks may go on, or everything that has piled up would come in one picture.
 pub fn genug() -> bool {
+    // While a village is being built everything has its turn, only not all in one picture.
+    if crate::atem::arbeitet() {
+        crate::atem::atme();
+        return false;
+    }
     let (seit, reihe, _) = BILD.get();
     if faden() - seit < GENUG {
         return false;
@@ -78,7 +83,7 @@ thread_local!(static LAUF: RefCell<Option<Lauf>> = const { RefCell::new(None) })
 /// Measures until it is dropped, if anybody asked.
 pub struct Teil(&'static str, f64, Option<Lade>);
 pub fn teil(name: &'static str) -> Option<Teil> {
-    (*LADEZEIT || LAUF.with_borrow(|l| l.is_some())).then(|| Teil(name, faden(), LADEZEIT.then(|| Lade::neu(name, 8.))))
+    (misst_laden() || LAUF.with_borrow(|l| l.is_some())).then(|| Teil(name, faden(), misst_laden().then(|| Lade::neu(name, 8.))))
 }
 impl Drop for Teil {
     fn drop(&mut self) {
@@ -89,6 +94,15 @@ impl Drop for Teil {
 /// With AUENWACHT_LADEZEIT=1 every long piece of work tells what it took, for werkzeug/ladezeit.
 static LADEZEIT: std::sync::LazyLock<bool> = std::sync::LazyLock::new(|| std::env::var_os("AUENWACHT_LADEZEIT").is_some());
 thread_local!(static TIEFE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) });
+/// Only the thread that draws may write into the log.
+fn misst_laden() -> bool {
+    static HAUPT: std::sync::OnceLock<std::thread::ThreadId> = std::sync::OnceLock::new();
+    *LADEZEIT && *HAUPT.get_or_init(|| std::thread::current().id()) == std::thread::current().id()
+}
+/// How deep the pieces lie in each other. Work in short breaths takes its own depth along.
+pub fn tiefe(neu: usize) -> usize {
+    TIEFE.replace(neu)
+}
 /// One piece of loading: on the wall clock, of this thread, of all threads. Told only from so many milliseconds on.
 pub struct Lade(&'static str, std::time::Instant, [f64; 2], f64);
 impl Lade {
@@ -107,18 +121,33 @@ impl Drop for Lade {
         }
     }
 }
+/// What the threads beside the game have to tell, until the one that may write comes by.
+static NEBENHER: std::sync::Mutex<Vec<(&'static str, f64, f64)>> = std::sync::Mutex::new(Vec::new());
+/// A long piece of work on a thread of its own.
+pub fn nebenher<T>(name: &'static str, tu: impl FnOnce() -> T) -> T {
+    if !*LADEZEIT {
+        return tu();
+    }
+    let (seit, vor) = (std::time::Instant::now(), uhr(0));
+    let t = tu();
+    NEBENHER.lock().unwrap().push((name, seit.elapsed().as_secs_f64() * 1e3, uhr(0) - vor));
+    t
+}
 fn sage(was: &str, ms: f64, seit: [f64; 2]) {
     let jetzt = Time::singleton().get_ticks_msec();
     godot_print!("LADE {jetzt:>6} {was:<44} Uhr {ms:>7.0}  Faden {:>7.0}  alle {:>7.0}", uhr(0) - seit[0], uhr(1) - seit[1]);
 }
 pub fn lade(name: &'static str) -> Option<Lade> {
-    LADEZEIT.then(|| Lade::neu(name, 1.))
+    misst_laden().then(|| Lade::neu(name, 1.))
 }
 /// Once a picture: tells those that took long, and when the valley around has come to rest.
 pub fn ladebild(ruht: impl FnOnce() -> bool) {
     thread_local!(static VOR: std::cell::Cell<Option<(std::time::Instant, [f64; 2], u32, bool)>> = const { std::cell::Cell::new(None) });
     if !*LADEZEIT {
         return;
+    }
+    for (name, ms, faden) in NEBENHER.lock().unwrap().drain(..) {
+        godot_print!("NEBENHER {name:<44} Uhr {ms:>7.0}  Faden {faden:>7.0}");
     }
     let jetzt = [uhr(0), uhr(1)];
     let (nr, war) = VOR.get().map_or((0, false), |v| (v.2 + 1, v.3));
@@ -136,8 +165,9 @@ pub fn ladebild(ruht: impl FnOnce() -> bool) {
 }
 /// Marks a moment.
 pub fn lademarke(was: &str) {
-    if *LADEZEIT {
-        sage(was, 0., [uhr(0), uhr(1)]);
+    if misst_laden() {
+        // From here to the next mark is the difference between the two.
+        sage(was, 0., [0.; 2]);
     }
 }
 pub fn beginne(name: &str, bilder: usize) {

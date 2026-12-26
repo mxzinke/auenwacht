@@ -164,9 +164,14 @@ impl Kraut {
         boden.binde(&mut gras);
         let mut holz = stoff("bruchholz", &["borke"]);
         boden.binde(&mut holz);
+        static FORMEN: std::sync::OnceLock<Vec<Netz>> = std::sync::OnceLock::new();
+        if FORMEN.get().is_none() {
+            let _ = FORMEN.set(crate::atem::viele(&(0..=HALM_FERN).collect::<Vec<_>>(), |a| form(*a)));
+        }
         let buendel: Vec<_> = (0..=HALM_FERN)
             .map(|a| {
-                form(a).fertig(match a {
+                crate::atem::atme();
+                FORMEN.get().unwrap()[a].fertig(match a {
                     STEIN | FELS | BLOCK => &fels,
                     HALM | HALM_FERN => &gras,
                     HOLZ => &holz,
@@ -195,6 +200,7 @@ impl Kraut {
                 let v = j as f32 * 16.;
                 let mitte = ort(land, [x + 8., v + 8.]);
                 let mut orte: [Vec<Transform3D>; ARTEN] = Default::default();
+                crate::atem::atme();
                 for _ in 0..1500 {
                     let p = [x + z.zahl() * 16., v + z.zahl() * 16.];
                     // Tussocks stand together, between them the grass is short.
@@ -467,6 +473,7 @@ impl Kraut {
         let mut frei = if self.beete.is_empty() { usize::MAX } else { 700 };
         while frei > 0 && !self.offen.is_empty() {
             let f = self.offen.remove(0);
+            crate::atem::atme();
             let mut knoten = Node3D::new_alloc();
             self.feld.add_child(&knoten);
             let mut gruppen = vec![];

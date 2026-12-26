@@ -440,11 +440,11 @@ impl Tier {
         }
     }
 }
-impl Drop for Tiere {
-    fn drop(&mut self) {
-        for (_, k) in self.vorlagen.drain() {
-            k.free();
-        }
+// One of each kind, for every village the same.
+thread_local!(static VORLAGEN: std::cell::RefCell<Option<HashMap<(Sorte, Wuchs), Gd<Node3D>>>> = const { std::cell::RefCell::new(None) });
+pub fn vergiss() {
+    for (_, k) in VORLAGEN.take().into_iter().flatten() {
+        k.free();
     }
 }
 fn gaenge() -> HashMap<(Sorte, &'static str), f32> {
@@ -455,9 +455,10 @@ fn gaenge() -> HashMap<(Sorte, &'static str), f32> {
 fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
     let mut aus = HashMap::new();
     let mut stoffe: HashMap<String, Gd<ShaderMaterial>> = HashMap::new();
-    let Some(szene) = lade::<PackedScene>("res://leute/tiere.glb") else { return aus };
+    let Some(szene) = crate::formen::szene("tiere") else { return aus };
     for s in Sorte::ALLE {
         let k = szene.instantiate_as::<Node3D>();
+        landschaft::atem::atme();
         for x in Sorte::ALLE {
             if x != s {
                 if let Some(n) = k.try_get_node_as::<Node>(x.name()) {
@@ -525,6 +526,7 @@ fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
         let mut k = k;
         k.set_scene_file_path("");
         for w in Wuchs::ALLE.into_iter().filter(|w| *w == Wuchs::Gross || !w.name(s).is_empty()) {
+            landschaft::atem::atme();
             let v = k.duplicate_node();
             for x in v.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
                 // KIND_[VARIANT_]STEP
@@ -586,7 +588,11 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { gaenge: gaenge(), gaeste: HashMap::new(), rinder: HashMap::new(), kaelber: HashMap::new(), am_strick: None, heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { gaenge: gaenge(), gaeste: HashMap::new(), rinder: HashMap::new(), kaelber: HashMap::new(), am_strick: None, heimkehr: None, wolle: vec![], wurzel, vorlagen: VORLAGEN.with_borrow(Clone::clone).unwrap_or_else(|| {
+            let v = vorlagen();
+            VORLAGEN.set(Some(v.clone()));
+            v
+        }), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -720,6 +726,7 @@ impl Tiere {
             if self.herde.iter().any(|t| t.heim == heim && t.sorte == s && t.nr == n) {
                 continue;
             }
+            landschaft::atem::atme();
             let Some(b) = welt.bau(heim) else { continue };
             let p = if s == Sorte::Schaf {
                 // Each on its own spot of the pasture.

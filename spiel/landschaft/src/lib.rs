@@ -3,6 +3,7 @@ use godot::classes::{Camera3D, Shader, ShaderMaterial, Texture2D};
 use godot::prelude::*;
 use regeln::Welt;
 
+pub mod atem;
 mod beet;
 mod boden;
 mod form;

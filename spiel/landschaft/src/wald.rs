@@ -179,6 +179,7 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
         for (i, t) in orte.iter().enumerate() {
             m.set_instance_transform(i as i32, Transform3D::new(t.basis, t.origin - mitte));
         }
+        crate::atem::atme();
         alle.push((form, m));
     }
     alle
@@ -195,12 +196,18 @@ impl Wald {
         let schatten = ShaderMaterial::new_gd();
         let laubschatten = stoff("schatten", &bilder);
         // Conifers have no bare forms.
+        static FORMEN: std::sync::OnceLock<Vec<crate::netz::Netz>> = std::sync::OnceLock::new();
+        let stufe = |i: usize, s: usize| if !laub(i) && ((4..8).contains(&s) || s >= HERBST) { FERNE } else { s };
+        if FORMEN.get().is_none() {
+            let alle: Vec<_> = (0..18).flat_map(|i| (0..HERBST + 3).map(move |s| (i, stufe(i, s)))).collect();
+            let _ = FORMEN.set(crate::atem::viele(&alle, |&(i, s)| baum(i / 3, i % 3, s)));
+        }
         let holz: Vec<Vec<_>> = (0..18)
             .map(|i| {
                 (0..HERBST + 3)
                     .map(|s| {
-                        let s = if !laub(i) && ((4..8).contains(&s) || s >= HERBST) { FERNE } else { s };
-                        baum(i / 3, i % 3, s).fertig(match s {
+                        crate::atem::atme();
+                        FORMEN.get().unwrap()[i * (HERBST + 3) + s].fertig(match stufe(i, s) {
                             3 => &laubschatten,
                             4 => &schatten,
                             6 | 7 => &reisig,
@@ -287,6 +294,7 @@ impl Wald {
                 satz_baum.set_instance_transform(j as i32, t);
                 schatten.set_instance_transform(j as i32, t);
             }
+            crate::atem::atme();
             self.gruppen.push(Gruppe { knoten, wurf, zweite: None, anteil: 0., satz: satz_baum, schatten, kachel: (x, z), mitte, form, stufe: 2, nummern });
         }
         self.stand = stand;

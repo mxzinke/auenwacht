@@ -231,11 +231,64 @@ pub struct Haeuser {
     takt: f32,
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
+    plan: Plan,
+}
+/// What decides about the shapes of houses besides their kind.
+#[derive(Default)]
+struct Plan {
     wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
     /// Where everything stands, whose roof has to be narrower for a neighbour and which field shares a fence.
     eng: (u64, HashMap<u32, u64>),
     /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
     haenge: ((u32, usize), HashMap<u32, u64>),
+}
+impl Plan {
+    fn frisch(&mut self, welt: &Welt) {
+        let stempel = crate::wehr::stempel(welt);
+        if self.wehr.0 != stempel {
+            let _p = landschaft::profil::teil("Haus Gestalt");
+            let karte = welt.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| {
+                let g = crate::wehr::gestalt(welt, b, b.stufe);
+                (b.id, (g, crate::wehr::schluessel(&g, b.wehr.as_ref().and_then(|w| w.steht))))
+            });
+            self.wehr = (stempel, karte.collect());
+        }
+        // Whoever gets a close neighbour shortens the roof on that side.
+        let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64);
+        if self.eng.0 != orte {
+            let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
+            self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
+        }
+        let gelaende = (welt.land.gestalt, welt.bauten.len());
+        if self.haenge.0 != gelaende {
+            let zaeune = welt.bauten.iter().filter(|b| matches!(b.art, Art::Acker | Art::Weide));
+            self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
+        }
+    }
+}
+/// The shapes a village needs that are the same everywhere, each once.
+fn verschieden(welt: &Welt, plan: &Plan) -> Vec<(Art, u64)> {
+    let umbau = welt.bauten.iter().any(|b| b.art.burgteil());
+    let offen = welt.bauten.iter().filter(|b| b.kirche.is_none() && b.art != Art::Stadtkirche && zart(b.art).is_some() && !plan.wehr.1.contains_key(&b.id) && !plan.haenge.1.contains_key(&b.id));
+    let mut wer: Vec<_> = offen
+        .map(|b| {
+            let eng = plan.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+            schluessel(b.art, if b.art == Art::Burg { b.stufe as u64 + if umbau { UMBAU } else { eng } } else { b.saat % 8 + eng })
+        })
+        .collect();
+    let mut da = std::collections::HashSet::new();
+    wer.retain(|k| da.insert(*k));
+    wer
+}
+/// The houses of a village, worked out on the other cores while the ground is still being laid.
+pub struct Vorarbeit(std::thread::JoinHandle<HashMap<(Art, u64), Rohform>>);
+pub fn vorarbeit(welt: &Welt) -> Vorarbeit {
+    let welt = welt.clone();
+    Vorarbeit(std::thread::spawn(move || {
+        let mut plan = Plan::default();
+        plan.frisch(&welt);
+        landschaft::atem::viele(&verschieden(&welt, &plan), |&k| (k, Rohform::neu(k.0, k.1))).into_iter().collect()
+    }))
 }
 /// One key for all houses of the same shape.
 fn schluessel(art: Art, saat: u64) -> (Art, u64) {
@@ -455,10 +508,7 @@ impl Haeuser {
         r.set_shader_parameter("rausch", &rausch().to_variant());
         let mut saeulenstoff = r.duplicate_resource();
         saeulenstoff.set_shader_parameter("saeule", &1f32.to_variant());
-        #[cfg(werkzeug)]
         let stoffe = Stoffe::gemerkt();
-        #[cfg(not(werkzeug))]
-        let stoffe = Stoffe::neu();
         schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
         geraete_dazu(crate::festplatz::eigenes(&stoffe));
@@ -480,9 +530,7 @@ impl Haeuser {
             vorschau: None,
             takt: 0.,
             maler: (None, false),
-            wehr: Default::default(),
-            eng: Default::default(),
-            haenge: Default::default(),
+            plan: Default::default(),
         }
     }
     /// The shape of a house. The first of its kind is worked out beside the game: until then nothing, unless one waits.
@@ -542,7 +590,10 @@ impl Haeuser {
     }
     fn fertige(&self, r: Rohform) -> std::rc::Rc<Form> {
         let _p = landschaft::profil::teil("Haus Netze");
-        let netze = [&r.nah, &r.fern, &r.schatten].map(|f| einsetzen(f, &self.stoffe));
+        let netze = [&r.nah, &r.fern, &r.schatten].map(|f| {
+            landschaft::atem::atme();
+            einsetzen(f, &self.stoffe)
+        });
         self.zusammen(r, netze.to_vec())
     }
     fn zusammen(&self, r: Rohform, netze: Vec<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
@@ -568,26 +619,14 @@ impl Haeuser {
         })
     }
     /// Works out the houses of a whole village on all cores, before they are put up one after the other.
-    fn vorarbeiten(&mut self, welt: &Welt, umbau: bool) {
-        let offen = welt.bauten.iter().filter(|b| b.kirche.is_none() && b.art != Art::Stadtkirche && zart(b.art).is_some() && !self.wehr.1.contains_key(&b.id) && !self.haenge.1.contains_key(&b.id));
-        let mut wer: Vec<_> = offen
-            .map(|b| {
-                let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
-                schluessel(b.art, if b.art == Art::Burg { b.stufe as u64 + if umbau { UMBAU } else { eng } } else { b.saat % 8 + eng })
-            })
-            .filter(|k| !self.formen.contains_key(k))
-            .collect();
-        let mut da = std::collections::HashSet::new();
-        wer.retain(|k| da.insert(*k));
-        let (naechster, kerne) = (std::sync::atomic::AtomicUsize::new(0), std::thread::available_parallelism().map_or(2, |n| n.get()));
-        let arbeite = || {
-            let hole = || wer.get(naechster.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
-            std::iter::from_fn(hole).map(|&k| (k, Rohform::neu(k.0, k.1))).collect::<Vec<_>>()
-        };
-        self.vorrat = std::thread::scope(|s| {
-            let faeden: Vec<_> = (0..kerne.min(wer.len())).map(|_| s.spawn(arbeite)).collect();
-            faeden.into_iter().flat_map(|f| f.join().unwrap_or_default()).collect()
-        });
+    fn vorarbeiten(&mut self, welt: &Welt) {
+        let wer: Vec<_> = verschieden(welt, &self.plan).into_iter().filter(|k| !self.formen.contains_key(k) && !self.vorrat.contains_key(k)).collect();
+        self.vorrat.extend(landschaft::atem::viele(&wer, |&k| (k, Rohform::neu(k.0, k.1))));
+    }
+    /// What `vorarbeit` has done meanwhile.
+    pub fn bringe(&mut self, v: Vorarbeit) {
+        landschaft::atem::warte(|| v.0.is_finished());
+        self.vorrat = v.0.join().unwrap_or_default();
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
@@ -603,38 +642,19 @@ impl Haeuser {
             bleibt
         });
         let umbau = welt.bauten.iter().any(|b| b.art.burgteil());
-        let stempel = crate::wehr::stempel(welt);
-        if self.wehr.0 != stempel {
-            let _p = landschaft::profil::teil("Haus Gestalt");
-            let karte = welt.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| {
-                let g = crate::wehr::gestalt(welt, b, b.stufe);
-                (b.id, (g, crate::wehr::schluessel(&g, b.wehr.as_ref().and_then(|w| w.steht))))
-            });
-            self.wehr = (stempel, karte.collect());
-        }
-        // Whoever gets a close neighbour shortens the roof on that side.
-        let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64);
-        if self.eng.0 != orte {
-            let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
-            self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
-        }
-        let gelaende = (welt.land.gestalt, welt.bauten.len());
-        if self.haenge.0 != gelaende {
-            let zaeune = welt.bauten.iter().filter(|b| matches!(b.art, Art::Acker | Art::Weide));
-            self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
-        }
+        self.plan.frisch(welt);
         // A whole ring of sites comes one by one. What an old wall turns into is put up first, then the old one goes.
         let (alles, anfang) = (self.alle.is_empty(), landschaft::profil::faden());
         if alles {
-            self.vorarbeiten(welt, umbau);
+            self.vorarbeiten(welt);
         }
         let mut mauert = false;
         for b in &welt.bauten {
-            let gestalt = self.wehr.1.get(&b.id).copied();
-            let eng = self.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
+            let gestalt = self.plan.wehr.1.get(&b.id).copied();
+            let eng = self.plan.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
             let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { eng }, |g| g.1);
             let stufe = if b.kirche.is_some() { crate::kirche::schluessel(crate::kirche::modell(b)) } else { stufe };
-            let schraeg = self.haenge.1.get(&b.id).map(|h| h ^ eng);
+            let schraeg = self.plan.haenge.1.get(&b.id).map(|h| h ^ eng);
             let stufe = schraeg.unwrap_or(stufe);
             let passt = self.alle.get(&b.id).is_some_and(|h| h.stufe == stufe);
             if !passt && !alles && (mauert && gestalt.is_some() || landschaft::profil::faden() - anfang > 2.5 || landschaft::profil::genug()) {
@@ -669,6 +689,7 @@ impl Haeuser {
                     None => self.form(b.art, if matches!(b.art, Art::Burg | Art::Stadtkirche) { stufe } else { b.saat % 8 + eng }, alles),
                 };
                 let Some(f) = form else { continue };
+                landschaft::atem::atme();
                 let _p = landschaft::profil::teil("Haus aufstellen");
                 if let Some(mut h) = self.alle.remove(&b.id) {
                     h.knoten.queue_free();
@@ -1229,8 +1250,9 @@ pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
         if g.is_empty() {
             let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
             for datei in ["geraete", "waren"] {
-                if let Some(s) = lade::<PackedScene>(&format!("res://leute/{datei}.glb")) {
+                if let Some(s) = crate::formen::szene(datei) {
                     let k = s.instantiate_as::<Node>();
+                    landschaft::atem::atme();
                     for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
                         let m = m.cast::<MeshInstance3D>();
                         if let Some(mut x) = m.get_mesh() {
