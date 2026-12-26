@@ -435,6 +435,12 @@ impl Welt {
         }
         nah
     }
+    /// Every fence of field and garden.
+    pub(crate) fn zaeune(&self) -> Vec<(Ort, f32, Ort)> {
+        let feld = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Acker | Weide)).flat_map(|b| b.feldzaun());
+        let garten = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| matches!(s.was, Lattenzaun | Flechtzaun)).map(|s| (s.ort, s.dreh, s.was.mass()));
+        feld.chain(garten).collect()
+    }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
         for b in &self.bauten {

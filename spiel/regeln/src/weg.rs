@@ -20,6 +20,8 @@ pub struct Karte {
     wagen: Option<Box<Karte>>,
     /// Little doors in the wall: wide enough for somebody with a basket, not for a wagon.
     eng: Vec<Ort>,
+    /// Fences thinner than a field: whoever stands close to one does not set out from its other side.
+    zaeune: Vec<(Ort, f32, Ort)>,
     /// Share grid routes as long as no cost changes where the search looked. The exact endpoints still vary.
     spuren: HashMap<(usize, usize), (Spur, Kacheln)>,
 }
@@ -124,6 +126,27 @@ fn fluten(frei: &[bool], a: usize) -> Vec<bool> {
     }
     da
 }
+/// Does the straight line cross this box? Even a thin, rotated fence counts.
+pub(crate) fn kreuzt(a: Ort, z: Ort, &(o, w, mass): &(Ort, f32, Ort)) -> bool {
+    let (s, c) = w.sin_cos();
+    let lokal = |[x, y]: Ort| [(x - o[0]) * c - (y - o[1]) * s, (x - o[0]) * s + (y - o[1]) * c];
+    let (a, z) = (lokal(a), lokal(z));
+    let (mut von, mut bis) = (0f32, 1f32);
+    for k in 0..2 {
+        let r = mass[k] * 0.5;
+        let d = z[k] - a[k];
+        if d.abs() < 1e-6 {
+            if a[k].abs() > r {
+                return false;
+            }
+            continue;
+        }
+        let (l, h) = ((-r - a[k]) / d, (r - a[k]) / d);
+        von = von.max(l.min(h));
+        bis = bis.min(l.max(h));
+    }
+    von <= bis
+}
 /// From field to field over a corner: is the border to the side crossed first?
 fn quer_zuerst(a: Ort, b: Ort) -> bool {
     let bis = |k: usize| (a[k].max(b[k]).floor() - a[k]) / (b[k] - a[k]);
@@ -185,7 +208,7 @@ impl Karte {
                 kosten[f] = 0;
             }
         }
-        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None, eng: alt.eng };
+        let mut karte = Self { stand: alt.stand, offen: Self::richtungen(&kosten), kosten, fels: land.fels.clone(), beet: alt.beet, grund, spuren, wagen: None, eng: alt.eng, zaeune: alt.zaeune };
         karte.kosten_neu(land);
         karte.spuren_pruefen(&vorher);
         karte
@@ -230,13 +253,13 @@ impl Karte {
     }
     /// A copy without the known routes.
     pub(crate) fn nackt(&self) -> Self {
-        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new(), eng: self.eng.clone() }
+        Self { stand: self.stand, offen: self.offen.clone(), beet: self.beet.clone(), wagen: None, kosten: self.kosten.clone(), fels: self.fels.clone(), grund: self.grund.clone(), spuren: HashMap::new(), eng: self.eng.clone(), zaeune: self.zaeune.clone() }
     }
     /// The same map with these fields closed as well.
     pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
         let mut kosten = self.kosten.clone();
         kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
-        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None, eng: self.eng.clone() }
+        Self { stand: self.stand, offen: Self::richtungen(&kosten), kosten, fels: self.fels.clone(), beet: self.beet.clone(), grund: self.grund.clone(), spuren: HashMap::new(), wagen: None, eng: self.eng.clone(), zaeune: self.zaeune.clone() }
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
@@ -375,7 +398,14 @@ impl Karte {
     /// The nearest field one can stand on.
     pub fn nah(&self, p: Ort) -> Option<usize> {
         let q = [p[0].clamp(-126., 126.), p[1].clamp(-126., 126.)];
-        for r in 0..14i32 {
+        if let Some(f) = Land::feld(q).filter(|&f| self.kosten[f] > 0) {
+            return Some(f);
+        }
+        let zaeune: Vec<_> = self.zaeune.iter().filter(|k| abstand(k.0, q) < k.2[0] / 2. + 3.).collect();
+        self.nah_ohne(q, &zaeune).or_else(|| self.nah_ohne(q, &[]))
+    }
+    fn nah_ohne(&self, q: Ort, zaeune: &[&(Ort, f32, Ort)]) -> Option<usize> {
+        for r in 0..if zaeune.is_empty() { 14i32 } else { 4 } {
             let mut gut: Option<(f32, usize)> = None;
             for j in -r..=r {
                 for i in -r..=r {
@@ -384,7 +414,7 @@ impl Karte {
                     }
                     if let Some(f) = Land::feld([q[0] + i as f32, q[1] + j as f32]).filter(|&f| self.kosten[f] > 0) {
                         let d = abstand(Land::ort(f), q);
-                        if gut.is_none_or(|g| d < g.0) {
+                        if gut.is_none_or(|g| d < g.0) && !zaeune.iter().any(|k| kreuzt(q, Land::ort(f), k)) {
                             gut = Some((d, f));
                         }
                     }
@@ -440,13 +470,16 @@ impl Karte {
         let ende = if self.frei(nach) { nach } else { Land::ort(b) };
         Some(self.glaetten(&self.spuren.get(&(a, b))?.0, von, ende))
     }
+    pub(crate) fn umzaeunt(&mut self, zaeune: Vec<(Ort, f32, Ort)>) {
+        self.zaeune = zaeune;
+    }
     pub(crate) fn pforten(&mut self, eng: Vec<Ort>) {
         if self.eng != eng {
             (self.eng, self.wagen) = (eng, None);
         }
     }
     pub(crate) fn fuer_wagen(&mut self) -> &mut Self {
-        let Self { kosten, offen, grund, fels, beet, wagen, eng, .. } = self;
+        let Self { kosten, offen, grund, fels, beet, wagen, eng, zaeune, .. } = self;
         wagen.get_or_insert_with(|| {
             let mut teuer = vec![0u8; N * N];
             for f in 0..N * N {
@@ -478,7 +511,7 @@ impl Karte {
                 teuer[f] = u8::MAX;
             }
             let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
-            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), spuren: HashMap::new(), wagen: None, eng: vec![] })
+            Box::new(Self { stand: 0, kosten, offen: offen.clone(), grund: grund.clone(), fels: fels.clone(), beet: beet.clone(), spuren: HashMap::new(), wagen: None, eng: vec![], zaeune: zaeune.clone() })
         })
     }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {
