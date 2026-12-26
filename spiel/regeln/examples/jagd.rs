@@ -4,6 +4,7 @@
 //! … --example jagd -- wieder "SAAT VORLAUF REICH SPIELER SCHRITTE TATEN"   the same run again, every order in words
 //! … --example jagd -- sieh "…" STEP MENSCH…       these people step by step around it
 //!   Instead of the line in quotes also the bare number of the run, with the same VORLAUF and TAGE=days (2)
+//!   SPEICHER=file writes the save at STEP, to look at it with other tools
 //!   WEIT=n steps before and after (40)    JEDE=n only every nth    WO=x,y  also who is or wants to go within 3 m of it, and once what stands there
 #[path = "../tests/hilfe/jagd.rs"]
 #[allow(dead_code)]
@@ -28,6 +29,9 @@ fn main() {
             let wo: Vec<f32> = umgebung("WO").map_or(vec![], |t| t.split(',').filter_map(|x| x.parse().ok()).collect());
             let hier = |o: regeln::Ort| wo.len() == 2 && regeln::abstand(o, [wo[0], wo[1]]) < 3.;
             let will = |m: &regeln::leute::Mensch| m.plan.iter().any(|t| matches!(t, regeln::leute::Tun::Geh(z) if hier(*z)));
+            if let Some(p) = umgebung("SPEICHER").filter(|_| k == mitte) {
+                std::fs::write(p, w.speichern()).unwrap();
+            }
             if a[0] == "sieh" && k.abs_diff(mitte) <= weit && k % jede == 0 {
                 for m in w.leute.iter().filter(|m| wer.contains(&m.id) || m.drin.is_none() && hier(m.ort) || will(m)) {
                     println!("{k:>6} {:5.2} h {} {:?} {:.2?} blick {:.2} seit {:.1} hoch {:.1} drin {:?} arbeit {:?} trägt {:?} pfad {:.1?} stau {} plan {:.1?}", w.stunde(), m.name, m.haltung, m.ort, m.blick, m.seit, m.hoch, m.drin, m.arbeit, m.traegt, m.pfad.iter().rev().take(3).collect::<Vec<_>>(), m.stau, m.plan.iter().take(5).collect::<Vec<_>>());
