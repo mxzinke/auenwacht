@@ -430,7 +430,7 @@ impl Tafel {
             }
             b.schiebe(auf);
         }
-        if ruhig {
+        if ruhig && !crate::profil::genug() {
             let n = self.boegen.len();
             self.reihum = (self.reihum + 1) % n;
             self.boegen[self.reihum].richte(&self.werk, welt, 1);

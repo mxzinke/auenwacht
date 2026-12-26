@@ -114,6 +114,12 @@ struct Teile {
     schau: schau::Schau,
     hinweise: std::collections::HashMap<String, Option<Gd<Texture2D>>>,
 }
+impl Teile {
+    /// Nothing is being built or painted any more.
+    fn ruht(&self) -> bool {
+        self.natur.ruht() && self.haeuser.ruht(self.natur.wetter().schnee > 0.)
+    }
+}
 #[derive(GodotClass)]
 #[class(base=Node3D)]
 struct Spiel {
@@ -170,6 +176,8 @@ struct Spiel {
     zaehlt: Option<(String, Vec<f32>)>,
     /// Seconds since the mouse last did anything.
     still: f32,
+    /// Where the camera was in the last picture.
+    stand: Transform3D,
     hoechstens: i32,
     gruppe: Option<usize>,
     maus: Vector2,
@@ -586,6 +594,7 @@ impl INode3D for Spiel {
             zaehlt: None,
             saat: Time::singleton().get_unix_time_from_system() as u64 / ARTEN * ARTEN,
             still: 0.,
+            stand: Transform3D::IDENTITY,
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
@@ -815,6 +824,9 @@ impl INode3D for Spiel {
         let da = self.spur.as_ref().map_or(da, |s| s.rast < 2);
         let hoechstens = if self.spur.as_ref().is_some_and(|s| s.rast == 0) || self.bilder.is_some() || self.messung.is_some() {
             0
+        } else if tempo == 0. && self.still > 30. {
+            // Whoever has not touched the mouse for so long is not at the table.
+            12
         } else if !da || tempo == 0. && self.still > 1.5 {
             20
         } else {
@@ -913,6 +925,13 @@ impl INode3D for Spiel {
             }
             RenderingServer::singleton().global_shader_parameter_set("planung", &self.planung.to_variant());
         });
+        // While time stands still and nobody stirs, only wind, water and the sheets move. Everybody else is looked after now and then.
+        let lage = t.kamera.knoten.get_global_transform();
+        let gleich = std::mem::replace(&mut self.stand, lage) == lage;
+        let ruht = hoechstens > 0 && tempo == 0. && self.still > 1.5 && gleich && !self.bildzahl.is_multiple_of(5) && self.vermesser.is_none() && t.ruht();
+        if ruht {
+            t.leute.schlaege.clear();
+        }
         heil::teil("Landschaft Flächen", || {
             self.flaechen(t);
             t.schau.zeige(&self.welt, self.bodenschau, dt);
@@ -921,7 +940,7 @@ impl INode3D for Spiel {
             t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
         });
         let abend = abend(&self.welt);
-        heil::teil("Häuser", || {
+        heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
             t.haeuser.daecher(&mut self.welt);
@@ -936,7 +955,7 @@ impl INode3D for Spiel {
         let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
         #[cfg(werkzeug)]
         self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
-        heil::teil("Leute", || {
+        heil::regt(ruht, "Leute", || {
             t.leute.nass = t.natur.wetter().regen > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {
@@ -954,13 +973,13 @@ impl INode3D for Spiel {
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
             t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         });
-        heil::teil("Tiere", || {
+        heil::regt(ruht, "Tiere", || {
             t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
         });
-        heil::teil("Requisiten", || {
+        heil::regt(ruht, "Requisiten", || {
             t.requisiten.zeige(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &feld, self.rest.clamp(0., 1.), abend, tempo, dt);
         });
-        heil::teil("Wirkung", || {
+        heil::regt(ruht, "Wirkung", || {
             // A tree that has just hit the ground.
             for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
                 t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
@@ -1005,7 +1024,7 @@ impl INode3D for Spiel {
                 t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
             }
         });
-        heil::teil("Aufbau", || {
+        heil::regt(ruht, "Aufbau", || {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
@@ -1053,7 +1072,7 @@ impl INode3D for Spiel {
             self.vorschlag_noch(t, wo);
             t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
         });
-        heil::teil("Schweben", || {
+        heil::regt(ruht, "Schweben", || {
             self.schweben(t);
         });
         heil::teil("Mahnen", || {
@@ -1133,6 +1152,9 @@ impl INode3D for Spiel {
         if let Some(k) = self.klick_um.take() {
             let faden = profil::faden() - k.1;
             godot_print!("SPUR Klick {:.1} ms, Prozessor {faden:.1}, davon Tafel {:.1}", k.0.elapsed().as_secs_f32() * 1000., self.tafel_ms);
+            // On whichever thread draws.
+            let fertig = Callable::from_sync_fn("klick_zu_sehen", move |_| godot_print!("SPUR Klick gezeichnet nach {:.1} ms", k.0.elapsed().as_secs_f32() * 1000.));
+            RenderingServer::singleton().request_frame_drawn_callback(&fertig);
         }
         self.begleiten(dt * tempo);
         // A trace counts the pictures somebody sees.
@@ -1152,9 +1174,6 @@ impl INode3D for Spiel {
                 let gut = self.speichern(0);
                 godot_print!("Fenster zu, gesichert: {gut}");
             }
-            // On whichever thread draws.
-            let fertig = Callable::from_sync_fn("klick_zu_sehen", move |_| godot_print!("SPUR Klick gezeichnet nach {:.1} ms", k.0.elapsed().as_secs_f32() * 1000.));
-            RenderingServer::singleton().request_frame_drawn_callback(&fertig);
             self.feierabend = true;
         }
     }
@@ -1219,7 +1238,7 @@ impl INode3D for Spiel {
 impl Spiel {
     /// Nothing is being built beside the game any more.
     pub(crate) fn laderuhe(&self) -> bool {
-        self.teile.as_ref().is_none_or(|t| t.natur.ruht() && t.haeuser.ruht(t.natur.wetter().schnee > 0.))
+        self.teile.as_ref().is_none_or(Teile::ruht)
     }
     /// What the sheets need to know. Without a village the menu makes do with less.
     fn stand2(&self, t: Option<&Teile>) -> tafel::Stand2 {
@@ -1245,7 +1264,8 @@ impl Spiel {
             frage: self.frage.map(|f| f.0),
             will: self.will.map(|f| f.0),
             stimmen: t.map_or_else(|| ton::lautstaerken()[2], |t| t.ton.stimmen_laut),
-            fenster: self.fenster(),
+            // To ask the system for it takes a while, and only these two sheets show it.
+            fenster: if matches!(self.blatt, Some(Blatt::Menue | Blatt::Einstellungen)) { self.fenster() } else { 0 },
             fortgeschritten: self.fortgeschritten,
             sicher: self.sicher.filter(|s| self.uhr - s.1 < 7.).map(|s| s.0),
             schrift: self.schrift,
@@ -3966,6 +3986,11 @@ impl Spiel {
             self.zaehlt = Some((rest, vec![]));
             return;
         }
+        // rast 0|1|2: a trace lets the machine rest as in the game, with 2 as if another window were in front.
+        if l[0] == "rast" {
+            self.spur.iter_mut().for_each(|s| s.rast = z(1) as u8);
+            return;
+        }
         // profil NAME [PICTURES]: what they cost on the processor. klein SCALE: fewer points, only to measure faster.
         if l[0] == "profil" {
             profil::beginne(&l[1], z(2).max(30.) as usize);
@@ -3984,11 +4009,6 @@ impl Spiel {
         // knoten: which kinds of nodes there are, how many are seen, and who among them works in every picture.
         if l[0] == "knoten" {
             let mut arten: std::collections::BTreeMap<String, [usize; 4]> = Default::default();
-        // rast 0|1|2: a trace lets the machine rest as in the game, with 2 as if another window were in front.
-        if l[0] == "rast" {
-            self.spur.iter_mut().for_each(|s| s.rast = z(1) as u8);
-            return;
-        }
             let mut reihe = vec![self.base().get_tree().get_root().unwrap().upcast::<Node>()];
             while let Some(k) = reihe.pop() {
                 reihe.extend(k.get_children_ex().include_internal(true).done().iter_shared());
