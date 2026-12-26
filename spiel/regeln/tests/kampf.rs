@@ -95,7 +95,7 @@ fn der_verwundete_geht_heim_und_wird_gesund() {
     let (mut wund, mut heil) = (0, 0);
     for saat in 0..36 {
         let (mut w, turm) = dorf(saat, 4, 21.6);
-        w.ueberfall([24., 20.], 4);
+        w.ueberfall([24., 20.], 5);
         let mut wer = None;
         for _ in 0..2400 {
             w.schritt();

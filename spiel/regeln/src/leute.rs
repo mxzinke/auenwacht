@@ -1363,11 +1363,14 @@ impl Welt {
                 if let Rolle::Raeuber(b) = m.rolle
                     && self.banden.iter().any(|x| x.id == b && !x.flieht)
                 {
-                    self.hinterlassen(b);
-                    let b = self.banden.iter_mut().find(|x| x.id == b).unwrap();
-                    b.flieht = true;
-                    let n = b.koepfe;
-                    self.melde(crate::welt::Was::Abgezogen(n), m.ort);
+                    let k = self.banden.iter().position(|x| x.id == b).unwrap();
+                    if self.banden[k].dieb {
+                        self.hinterlassen(b);
+                        self.banden[k].flieht = true;
+                        self.melde(crate::welt::Was::Abgezogen(1), m.ort);
+                    } else {
+                        self.umkehren(k, crate::raub::Umkehr::Mauer, m.ort);
+                    }
                 }
             }
             Wirkung::Flicken(id) => self.geflickt(id),

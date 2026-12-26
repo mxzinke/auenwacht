@@ -133,6 +133,10 @@ impl Aushang {
     pub fn zu(&mut self) {
         self.nachlese = None;
     }
+    /// Where slips hang.
+    pub fn orte(&self) -> impl Iterator<Item = Rect2> {
+        self.plaetze.iter().enumerate().filter(|(k, e)| self.haengt[*k].0 != 0 && e.knoten.is_visible_in_tree()).map(|(_, e)| e.knoten.get_global_rect())
+    }
     pub fn liest(&self) -> bool {
         self.nachlese.is_some()
     }
@@ -180,8 +184,9 @@ impl Aushang {
         let geruecht = welt.getuschel().or(welt.gehoertes()).is_some_and(|g| matches!(g.was, regeln::nacht::Klatsch::Raeuber(..)));
         let da = [
             geruecht && welt.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0),
-            welt.alarm(),
-            welt.banden.iter().any(|b| b.rast && b.gemeldet && !b.verjagt && !b.entlassen),
+            welt.banden.iter().any(|b| b.stuermt() && b.herr.is_none()),
+            // As soon as they have it on their backs there is nothing lying there any more.
+            feuer(welt).any(|b| b.hort.summe() > 0 || b.truhe > 0),
             welt.banden.iter().any(|b| b.dieb && b.gehoert && !b.gefasst && !b.gemeldet) && welt.leute.iter().any(|m| welt.ist_dieb(m)),
             welt.bauten.iter().any(|b| b.brand > 0.),
         ];
@@ -192,7 +197,17 @@ impl Aushang {
             3 => matches!(w, Was::Schleicher),
             _ => matches!(w, Was::Brand(a) if welt.bauten.iter().any(|b| b.brand > 0. && b.art == *a)),
         };
-        v.extend((0..WACH.len()).filter(|&k| da[k]).filter_map(|k| Some((WACH[k], letzte(&|w| art(k, w))?))));
+        v.extend((0..WACH.len()).filter(|&k| da[k]).filter_map(|k| {
+            let mut m = letzte(&|w| art(k, w))?;
+            match &mut m.was {
+                // As many as are still on their feet: the same number as on the bar over the fight.
+                Was::Raeuber(n) => *n = welt.leute.iter().filter(|x| x.tot.is_none() && matches!(x.rolle, Rolle::Raeuber(b) if welt.banden.iter().any(|y| y.id == b && y.stuermt()))).count().max(1) as u16,
+                // Two fires in the wood are one slip, with all that lies there.
+                Was::Geraubt(n, t) => (*n, *t) = feuer(welt).fold((0, 0), |s, b| (s.0 + b.hort.summe(), s.1 + b.truhe.max(0))),
+                _ => {}
+            }
+            Some((WACH[k], m))
+        }));
         v
     }
     /// Takes in what is new, lets go of what is old and gives every slip its place.
@@ -249,14 +264,20 @@ impl Aushang {
             let leer = (0..da).find(|&k| self.offen.iter().all(|z| z.platz != Some(k)) && !self.haengt[k].1.contains_point(maus));
             let mut platz = leer;
             // Who gives way: the least important, and of these the one that has hung longest.
-            if platz.is_none() && !nah && self.offen[i].rang >= Rang::Frage {
-                let hier = (0..self.offen.len()).filter(|&j| self.offen[j].platz.is_some() && self.offen[j].rang < self.offen[i].rang);
+            // Robbers do not wait until the mouse has gone: only the slip right under it stays.
+            let jetzt = self.offen[i].rang >= Rang::Jetzt;
+            if platz.is_none() && (!nah || jetzt) && self.offen[i].rang >= Rang::Frage {
+                let ruht = |k: usize| nah && self.haengt[k].1.contains_point(maus);
+                let hier = (0..self.offen.len()).filter(|&j| self.offen[j].platz.is_some_and(|k| !ruht(k)) && self.offen[j].rang < self.offen[i].rang);
                 if let Some(j) = hier.min_by(|&a, &b| (self.offen[a].rang, self.offen[a].rest).partial_cmp(&(self.offen[b].rang, self.offen[b].rest)).unwrap()) {
                     if self.offen[j].rang < Rang::Frage {
                         fort.push(j);
                     }
                     platz = self.offen[j].platz.take();
                 }
+            }
+            if platz.is_none() && jetzt {
+                platz = (0..da).find(|&k| self.offen.iter().all(|z| z.platz != Some(k)));
             }
             self.offen[i].platz = platz;
         }
@@ -437,13 +458,25 @@ fn kurz(wort: &str) -> &str {
 fn tat<'a>(welt: &'a Welt, m: &regeln::welt::Meldung) -> Option<&'a regeln::welt::Tat> {
     welt.taten.iter().rev().find(|x| matches!(m.was, Was::Diebstahl(w, _) if w == x.ware) && welt.bau(x.bau).is_some_and(|b| regeln::abstand(b.tuer(), m.ort) < 1.))
 }
+/// The fires in the wood with our things beside them, those nobody has been sent to first.
+fn feuer(welt: &Welt) -> impl Iterator<Item = &regeln::kampf::Bande> {
+    let da = |b: &&regeln::kampf::Bande| b.rast && b.gemeldet && !b.verjagt && !b.entlassen;
+    welt.banden.iter().filter(move |b| da(b) && !b.verfolgt).chain(welt.banden.iter().filter(move |b| da(b) && b.verfolgt))
+}
 /// Where a click on this news leads.
 fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
     let da = Wunsch::Hin(m.ort);
     match &m.was {
         Was::Geraubt(..) => {
-            let rastet = |m: &&regeln::Mensch| m.tot.is_none() && matches!(m.rolle, Rolle::Raeuber(b) if welt.banden.iter().any(|x| x.id == b && x.rast));
-            welt.leute.iter().find(rastet).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id)))
+            let wer = feuer(welt).find_map(|b| welt.leute.iter().find(|m| m.tot.is_none() && m.rolle == Rolle::Raeuber(b.id)));
+            wer.map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id)))
+        }
+        // To them, wherever they are by now: the one in front, seen from the gate they want.
+        Was::Raeuber(_) => {
+            let b = welt.banden.iter().find(|b| b.stuermt() && b.herr.is_none());
+            let ziel = welt.brennpunkt().unwrap_or(m.ort);
+            let vorn = b.and_then(|b| welt.leute.iter().filter(|x| x.tot.is_none() && x.rolle == Rolle::Raeuber(b.id)).map(|x| x.ort).min_by(|p, q| regeln::abstand(*p, ziel).total_cmp(&regeln::abstand(*q, ziel))));
+            vorn.map_or(da, Wunsch::Hin)
         }
         Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
         Was::Feuerschein(_) => welt.getuschel().or(welt.gehoertes()).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),

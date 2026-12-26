@@ -229,3 +229,29 @@ fn die_bilanz_zaehlt_was_im_wald_liegt() {
     assert!(bis(&mut w, 1.1, |w| bilanz(w).is_some()), "erst am nächsten Morgen");
     assert_eq!(bilanz(&w), Some((true, (0, 0))));
 }
+
+/// Whoever comes is announced, by night and by day, and whoever goes home with nothing is seen off by somebody with a name.
+#[test]
+fn keiner_kommt_unbemerkt() {
+    for (saat, stunde, wachen, koepfe) in [(0, 10., 0, 6), (1, 15., 0, 3), (2, 22., 0, 6), (3, 22., 3, 5), (4, 6., 2, 4)] {
+        let (mut w, alt) = nacht(saat, wachen, 1);
+        w.banden.retain(|b| b.id != alt);
+        w.leute.retain(|m| m.rolle != Rolle::Raeuber(alt));
+        while (w.stunde() - stunde).abs() > 0.1 {
+            w.schritt();
+        }
+        let vorher = w.gemeldet;
+        let start = w.versteck();
+        w.ueberfall(start, koepfe);
+        let id = w.banden.last().unwrap().id;
+        let neu = |w: &Welt| w.meldungen.iter().skip(w.meldungen.len().saturating_sub((w.gemeldet - vorher) as usize)).map(|m| m.was.clone()).collect::<Vec<_>>();
+        assert!(bis(&mut w, 0.1, |w| neu(w).contains(&Was::Raeuber(koepfe))), "Tal {saat}: um {stunde} Uhr kommen {koepfe}, und keiner sagt etwas");
+        if stunde < 20. {
+            assert!(bis(&mut w, 1., |w| neu(w).iter().any(|x| matches!(x, Was::Umgekehrt(n, raub::Umkehr::Hell, wer) if *n == koepfe && !wer.is_empty()))), "Tal {saat}: am hellen Tag kehren sie nicht um: {:?}", neu(&w));
+        }
+        assert!(bis(&mut w, 34., |w| bande(w, id).is_none()), "Tal {saat}: sie gehen nicht: {:?} {:?} um {}", bande(&w, id).map(|b| (b.lager, b.flieht, b.beute, b.truhe, b.koepfe, b.gemeldet)), w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(id)).map(|m| (m.ort, m.traegt, m.tot, m.plan.clone())).collect::<Vec<_>>(), w.stunde());
+        let v = neu(&w);
+        assert!(v.iter().any(|x| matches!(x, Was::Umgekehrt(..) | Was::Sieg(_) | Was::Geraubt(..) | Was::Zurueck(..) | Was::Verloren(..))), "Tal {saat}: niemand weiß, wie es ausging: {v:?}");
+        assert_eq!(v.iter().filter(|x| matches!(x, Was::Raeuber(_))).count(), 1, "Tal {saat}: zweimal ins Horn geblasen");
+    }
+}

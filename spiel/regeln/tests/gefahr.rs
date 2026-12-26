@@ -21,6 +21,8 @@ fn drei_betriebe_und_dann_nur_ducken() {
             m.haltung = Haltung::Kneten;
         }
         w.ueberfall(z, 1);
+        // Without the horn: this is about the one who bursts in on them.
+        w.banden[0].verkuendet = true;
         w.leute[7].ort = z;
         w.leute[7].plan.push_back(Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts));
         for _ in 0..10 {
@@ -119,6 +121,7 @@ fn pfeil_und_schaden_im_selben_schritt() {
         w.leute.retain(|m| m.tauglich());
         w.leute.truncate(1);
         w.ueberfall([23., 20.], 1);
+        w.banden[0].verkuendet = true;
         let ziel = w.leute[1].id;
         w.leute[1].ort = [23., 20.];
         w.leute[1].plan = [Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into();

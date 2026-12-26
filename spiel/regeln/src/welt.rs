@@ -215,6 +215,8 @@ pub enum Was {
     Bruch(Art),
     /// So many stood before the wall and went home.
     Abgezogen(u16),
+    /// So many robbers turned round with nothing: why, and who tells it.
+    Umgekehrt(u16, crate::raub::Umkehr, String),
     Verdorben(Ware, u16),
     /// A dealer hands over what was ordered, and what it cost.
     Geliefert(Ware, u16, i32),
