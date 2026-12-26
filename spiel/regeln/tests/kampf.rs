@@ -366,10 +366,11 @@ fn ein_wort_im_kampf() {
     w.bilanz().unwrap();
 }
 /// A third of them down: once they fall back, count heads, shout, and come again.
+/// Over 120 nights it is two in three. In six nights alone it was now and then only one.
 #[test]
 fn sie_kommen_ein_zweites_mal() {
     let mut n = 0;
-    for saat in 0..6 {
+    for saat in 0..24 {
         let (mut w, _) = dorf(saat, 5, 21.6);
         let start = w.versteck();
         w.ueberfall(start, 7);
@@ -385,8 +386,8 @@ fn sie_kommen_ein_zweites_mal() {
         n += (weg && wieder) as u32;
         w.bilanz().unwrap();
     }
-    println!("zweite Welle in {n} von 6 Nächten");
-    assert!(n >= 2, "nur {n}");
+    println!("zweite Welle in {n} von 24 Nächten");
+    assert!(n >= 8, "nur {n} von 24");
 }
 
 /// Sent into the lake, the guards stand on its shore. In the middle of nowhere the order is refused, and an old post in the water moves.
