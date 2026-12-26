@@ -156,7 +156,7 @@ fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {
     let v = welt.vorschlag(welt.hauptstrasse(), welt.beste_decke());
     let stein = welt.bestand(Ware::Stein) as u16;
     let (reicht, text) = if fest < 0.9 {
-        (stein >= v.kosten[Ware::Stein].min(12), heute(welt, &["Der Kornhändler steckt im Matsch. Mit dem Ochsen. Da gehört eine richtige Straße hin!", "Vom Burgtor über den Markt bis zum Lager brauchen wir eine Straße, Herrschaft. Ich steck schon wieder fest.", "Ich bin heut vom Tor zum Markt gelaufen. Mein linker Schuh kommt morgen nach. Bau uns eine Hauptstraße!"]))
+        (stein >= v.kosten[Ware::Stein].min(12), heute(welt, &["Der Wagen hat ein Rad im Loch gelassen. Baut uns eine Straße, Herrschaft!", "Vom Burgtor über den Markt bis zum Lager brauchen wir eine Straße, Herrschaft. Ich will ein Pferd.", "Ich bin heut vom Tor zum Markt gelaufen. Mein linker Schuh kommt morgen nach. Bau uns eine Hauptstraße!"]))
     } else {
         (stein >= v.kosten[Ware::Stein] + 12, "Der Kies knirscht so gewöhnlich. Graf Kuno hat Pflaster, aber krummes. Wir könnten gerades!".to_string())
     };
@@ -429,9 +429,9 @@ fn mauer(welt: &Welt) -> Option<Rat> {
     }
     let (stufe, _, _) = welt.ausbau()?;
     let (was, soll, text) = if stufe == 1 {
-        (Ware::Stein, 20, heute(welt, &["Die Pfähle treiben aus. An einem hängt ein Apfel. Machen wir Stein draus?", "Der Specht sitzt in unserer Mauer und klopft. Mit Stein passiert das nur einmal."]))
+        (Ware::Stein, 20, heute(welt, &["Der Pfahl wackelt. Ich halt ihn. Baut Ihr so lang die Mauer aus Stein?", "Der Specht sitzt in unserer Mauer und klopft. Mit Stein passiert das nur einmal."]))
     } else {
-        (Ware::Bretter, 40, heute(welt, &["Der Wache regnet es oben in den Kragen. Ein Dach über den Wehrgang, und sie meckern leiser.", "Oben auf der Mauer zieht es. Die Wache trägt schon drei Hüte. Bretter drüber!"]))
+        (Ware::Bretter, 40, heute(welt, &["Ein Dach über den Wehrgang, bitte! Sonst läuft mir beim nächsten Regen der Helm voll.", "Oben auf der Mauer zieht es. Die Wache trägt schon drei Hüte. Bretter drüber!"]))
     };
     if welt.bestand(was) < soll {
         return None;
@@ -584,7 +584,7 @@ fn not_zuerst(welt: &Welt) -> Option<Rat> {
     let text = if welt.liegt_danieder(h.id) {
         heute(welt, &["Bei {n} liegen alle im Bett. Der Hund hat aufgemacht. Schick jemanden mit Holz und Suppe hin!", "Bei {n} niest das ganze Haus, und keiner kann zum Lager. Es sind nur ein paar Schritte. Schick jemanden!"])
     } else if h.kalt >= h.hunger {
-        heute(welt, &["Bei {n} hängt Eis am Kochlöffel, und wir haben Holz im Lager! Schick jemanden mit einem Bündel hin.", "Wir haben Holz, und bei {n} friert die Suppe. Da fehlt nur einer, der es rüberträgt."])
+        heute(welt, &["Bei {n} bleibt der Ofen kalt. Holz haben wir doch! Schick jemanden mit einem Bündel hin.", "Wir haben Holz, und bei {n} bleibt die Suppe kalt. Wer trägt ein Bündel hin?"])
     } else {
         heute(welt, &["Bei {n} ist der Topf leer, und bei uns im Lager stapelt es sich. Schick jemanden hinüber!"])
     };
@@ -615,7 +615,7 @@ fn gefahr(welt: &Welt) -> Option<Rat> {
         let text = if welt.vorhaben.as_ref().is_some_and(|v| welt.feige(v.koepfe)) {
             heute(welt, &["Räuber am Waldfeuer, Herrschaft. Vier Mistgabeln dürften reichen. Ich zähl von hier aus.", "Da draußen brät einer Wurst, und keiner von uns. Vier Mistgabeln an die Gasse, dann überlegen sie es sich!"])
         } else {
-            heute(welt, &["Feuer im Wald, und es singt. Heute Nacht kommen sie. Mistgabeln, Topfdeckel oder alles in die Burg?", "Die Räuber packen schon die leeren Säcke ein. Bis es dunkel ist, fällt uns noch was ein!"])
+            heute(welt, &["Feuer im Wald, und es singt. Heute Nacht kommen sie. Mistgabeln, Topfdeckel oder alles in die Burg?", "Die Räuber packen schon die leeren Säcke ein. Herrschaft, Eure Befehle?"])
         };
         return rat(text, raeuber(), ("knopf", "leute".into()), Wunsch::Wahl(Wahl::Mensch(g)));
     }
@@ -629,7 +629,7 @@ fn gefahr(welt: &Welt) -> Option<Rat> {
     let g = &welt.geschichte;
     let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm);
     if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.eingefuehrt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger <= 0.) {
-        let text = heute(welt, &["Die kommen wieder. Die haben sich den Weg gemerkt. Bau einen Wachturm!", "Heut Nacht war die ganze Wache ein Igel. Bau einen Wachturm, der Igel will auch mal schlafen!"]);
+        let text = heute(welt, &["Die kommen wieder. Die haben sich den Weg gemerkt. Bau einen Wachturm!", "Ich hab von drinnen Wache gehalten. Baut uns einen Wachturm, Herrschaft!"]);
         return Some(Rat { text, eilt: false, ..neubau(Art::Wachturm, false) });
     }
     None
@@ -670,7 +670,7 @@ pub fn nachts(welt: &Welt) -> bool {
 /// Nobody builds in the dark, but one can choose a place, and else let the night run.
 fn am_abend(welt: &Welt, r: Rat) -> Rat {
     if r.art.is_some() {
-        let text = heute(welt, &["Nachts baut keiner, aber zeigen kannst du es ihnen schon.", "Such im Dunkeln schon den Platz aus, morgen tun wir so, als wär es unsere Idee.", "Stell es jetzt hin, dann wachen sie auf und haben Arbeit."]);
+        let text = heute(welt, &["Sie schlafen, aber zeigen kannst du es ihnen schon.", "Such schon den Platz aus. Wenn sie aufstehen, war es unsere Idee.", "Stell es jetzt hin, dann wachen sie auf und haben Arbeit."]);
         // He has introduced himself in the morning.
         let r = Rat { text: r.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. ", ""), ..r };
         return Rat { text: dazu(&text, &r), ..r };
@@ -682,8 +682,8 @@ fn am_abend(welt: &Welt, r: Rat) -> Rat {
         welt,
         &[
             "Alles schläft, nur wir zwei nicht. Soll ich die Uhr ein bisschen schubsen? Bis zum Hahn, dann lass ich los.",
-            "Ich kann die Nacht nicht wegzaubern. Aber ich kenn einen, der die Turmuhr dreht. Ich bin es.",
-            "Eine Nacht ist lang, wenn man nicht schnarcht. Ich dreh die Uhr schneller, und morgen weiß ich von nichts.",
+            "Ich kenn einen, der die Turmuhr vordreht. Ich bin es. Soll ich?",
+            "Bis sie aufstehen, dreh ich die Uhr schneller. Wenn wer fragt, sie ging schon so.",
         ],
     );
     Rat { text, warum: ("lage", "feierabend".into()), was: ("knopf", "tempo2".into()), art: None, tu: Wunsch::Nachttempo, eilt: false }
@@ -755,7 +755,7 @@ fn naechster(welt: &Welt) -> Rat {
     if welt.haushalte.iter().any(|h| h.kalt > 0.3) && welt.bestand(Ware::Brennholz) < ganz {
         if let Some(r) = abhilfe(welt, Ware::Brennholz, 2 * ganz as u16, 0).or_else(|| winterholz(welt)) {
             {
-                let r = Rat { text: dazu(&heute(welt, &["Es friert, und zwar drinnen. ", "Mir ist heut Nacht der Bart ans Kissen gefroren. ", "Die Leute hauchen ihre Suppe an, damit sie warm bleibt. "]), &r), warum: ("grund", "kalt".into()), eilt: true, ..r };
+                let r = Rat { text: dazu(&heute(welt, &["Der Ofen ist kalt. ", "Ich trag jetzt die Mütze im Bett. ", "Die Leute hauchen ihre Suppe an, damit sie warm bleibt. "]), &r), warum: ("grund", "kalt".into()), eilt: true, ..r };
                 if !satt(&r) {
                     return r;
                 }
@@ -765,9 +765,9 @@ fn naechster(welt: &Welt) -> Rat {
     // The winter announces itself, unlike the robbers.
     if let Some(r) = winterholz(welt) {
         // The other knee knows nothing about wood.
-        let hart: &[&str] = &["Mein Knie sagt, das wird ein harter Winter. Das linke. Das rechte lügt. ", "Die Gänse sind schon weg. Die wissen was. ", "Die Zwiebel hat dieses Jahr sieben Häute. Ich hab eine, und die friert. "];
+        let hart: &[&str] = &["Harter Winter, sagt mein Knie. Das linke. Das rechte lügt. ", "Die Gänse sind schon weg. Die wissen was. ", "Die Zwiebel hat dieses Jahr sieben Häute. Ich hab eine, und die friert. "];
         let text = if welt.strenger_winter() { heute(welt, hart) } else { String::new() };
-        let text = if !text.is_empty() { text } else { heute(welt, &["Ich hab die Scheite gezählt und dann die Wintertage. Es gibt mehr Wintertage. ", "Herrschaft, das Holz wird knapp. Lasst mir den Stuhl. ", "Das Holz reicht bis Mittwinter. Danach verheizen wir meinen Stuhl. "]) };
+        let text = if !text.is_empty() { text } else { heute(welt, &["Ich hab die Scheite gezählt und dann die Wintertage. Es gibt mehr Wintertage. ", "Herrschaft, das Holz wird knapp. Lasst mir den Stuhl. ", "Das Holz reicht nicht. Ich sitz schon auf dem letzten Rest. "]) };
         {
             let r = Rat { text: dazu(&text, &r), warum: ("grund", "kalt".into()), eilt: welt.jahreszeit() >= 2, ..r };
             if !satt(&r) {
@@ -1116,7 +1116,7 @@ fn naechster(welt: &Welt) -> Rat {
             "warm" => (heute(welt, &["In einer Stube friert jemand, Herrschaft. Holen wir Brennholz. Ich geb den Stuhl her.", "Da friert einer in seinem eigenen Haus. Der Wald steht daneben und schaut zu. Hol Brennholz!"]), rang(r), warenbild(Ware::Brennholz), None, Wunsch::Blatt(Some(Blatt::Regal))),
             _ => (heute(welt, &["Fast geschafft. Ich hab schon mal gefegt.", "Es fehlt nicht mehr viel. Ich üb schon die Rede."]), rang(r), ("lage", "wartet".into()), None, leute),
         },
-        (Some(r), None) => (heute(welt, &["Heute Abend sind wir „{r}“. Ich hab mir ein frisches Hemd angezogen.", "Heute Abend heißt es „{r}“. Der Schreiber spitzt schon die Feder. Und den Mund, wegen dem Bier."]).replace("{r}", r.name()), rang(r), ("grund", "fest".into()), None, Wunsch::Rat),
+        (Some(r), None) => (heute(welt, &["Bald sind wir „{r}“. Ich hab schon mein gutes Hemd an.", "Bald heißt es „{r}“. Der Schreiber spitzt schon die Feder. Und den Mund, wegen dem Bier."]).replace("{r}", r.name()), rang(r), ("grund", "fest".into()), None, Wunsch::Rat),
         // A town looks further: up, out, and over the fence to the neighbours.
         (None, Some(b)) => {
             let stadt = ("rang", schluessel(welt.rang.name()));
