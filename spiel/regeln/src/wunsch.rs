@@ -210,6 +210,10 @@ impl Welt {
     pub(crate) fn wuensche_stunde(&mut self, h: u32) {
         self.heizen();
         self.fest = (self.fest - 1.).max(0.);
+        // A save from before anybody counted.
+        if self.geschichte.befohlen == 0 {
+            self.geschichte.befohlen = self.tag() + 1;
+        }
         // A winter from its first to its last day.
         if h == 0 && self.tag() % 16 == 12 {
             self.geschichte.not_im_winter = false;

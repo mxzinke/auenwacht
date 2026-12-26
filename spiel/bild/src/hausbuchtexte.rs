@@ -993,7 +993,7 @@ fn thema(x: Thema) -> Eintrag {
                 "Was gute und was schlechte Laune macht.",
                 vec![
                     reihe("Hebt", gruende(&[(Fest, 1.), (Stolz, 1.), (Wort, 1.), (Satt, 1.), (Abwechslung, 2.), (Bier, 1.), (Tuch, 1.), (Dach, 1.), (Sicher, 1.), (Warm, 1.), (Strasse, 1.), (Schoen, 1.)])),
-                    reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Matsch, 1.), (KeinSold, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
+                    reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Allein, 2.), (Matsch, 1.), (KeinSold, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
                     reihe("Schönes Dorf", vec![t(T::Vorhaben), b(Art::Stadtkirche), t(T::Meister)]),
                 ],
                 format!("Jede Familie zählt zusammen, was sie freut und ärgert. Ab {} von 1 gilt sie als froh. Frohe Leute arbeiten schneller, locken neue Familien an und zählen für den nächsten Rang.", komma(FROH)),

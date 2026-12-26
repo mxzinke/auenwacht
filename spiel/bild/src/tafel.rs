@@ -214,6 +214,7 @@ pub fn grund(g: regeln::welt::Grund) -> String {
     match g {
         G::Abgewiesen => "wortbruch".into(),
         G::Schoen => "schoen".into(),
+        G::Allein => "groll".into(),
         _ => schluessel(&format!("{g:?}")),
     }
 }
@@ -3006,6 +3007,7 @@ impl Werk {
                     use regeln::welt::Grund;
                     let (b, wort, was) = match welt.zuzug_scheut() {
                         Some(Grund::Hunger) => ("hunger", "Zu wenig Essen".to_string(), "Solange die Vorräte knapp sind, will hier keiner einziehen"),
+                        Some(Grund::Allein) => ("groll", "Kein Herr da".to_string(), "Seit Tagen kam kein Befehl von der Burg, das spricht sich herum"),
                         Some(Grund::Groll) => ("groll", "Zu viel Ärger".to_string(), "Wer vorbeikommt, sieht die Gesichter und geht weiter"),
                         Some(_) => ("dach", "Gleich".to_string(), "Die Familie aus der Halle packt schon"),
                         None => ("dach", texte::ankunft(welt), "Dann kommt eine Familie und sucht genau so ein Haus"),
