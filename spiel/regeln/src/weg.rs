@@ -832,3 +832,20 @@ fn geflutet_wird_wie_feld_fuer_feld() {
         assert!(fluten(&frei, a) == da, "{dichte}");
     }
 }
+
+/// The bank round a levelled square reaches furthest at its corners. There the map kept the old slope, and only a loaded save knew the new one.
+#[test]
+fn wo_umgegraben_ist_stimmt_die_neigung() {
+    let mut w = crate::Welt::neu(1);
+    let mut gegraben = 0;
+    for k in 0..60 {
+        let (r, v) = (30. + k as f32, k as f32 * 2.399);
+        let id = w.stelle_hin(crate::Art::Marktplatz, [r * v.sin(), r * v.cos()], k as f32 * 0.4);
+        w.karte_pruefen();
+        let soll = |w: &crate::Welt| (0..N * N).map(|f| Karte::boden(&w.land, f)).collect::<Vec<_>>();
+        let falsch: Vec<Ort> = soll(&w).iter().zip(&w.karte.grund).enumerate().filter(|(_, (a, b))| a != b).map(|(f, _)| Land::ort(f)).collect();
+        assert!(falsch.is_empty(), "{k}: {falsch:?} um {:?}", w.bau(id).unwrap().ort);
+        gegraben = w.land.gestalt;
+    }
+    assert!(gegraben > 20, "{gegraben}");
+}

@@ -1331,7 +1331,8 @@ impl Welt {
         if ufer {
             self.land.eis_neu();
         }
-        self.karte.umgegraben(&self.land, mitte, m[0].hypot(m[1]) / 2. + 8.);
+        // To the corner of the bank, and as far again as a field asks for its slope.
+        self.karte.umgegraben(&self.land, mitte, (m[0] / 2. + 4.6).hypot(m[1] / 2. + 4.6) + 3.);
         self.hof_geaendert();
     }
     /// The middle of the thickest wood nearby.
