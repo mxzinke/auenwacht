@@ -61,6 +61,9 @@ pub struct Standfuss {
     /// Lunging and giving way: longer steps, and quicker ones.
     pub ficht: bool,
     pub dt: f32,
+    /// What the body stands upright on: it may lean with the slope.
+    #[init(val = Vector3::UP)]
+    pub eben: Vector3,
     /// Where the body looked last, and how fast it turns.
     blick: Option<f32>,
     dreht: f32,
@@ -120,7 +123,8 @@ impl Standfuss {
         let hier = boden([o.x, o.z]);
         let frei = self.an && (hier - o.y).abs() < 0.04;
         for (h, z) in self.hang.iter_mut().zip(&self.zehen) {
-            *h = if frei && (z.x - o.x).hypot(z.z - o.z) < 1.5 { boden([z.x, z.z]) - hier } else { 0. };
+            let (x, t) = (z.x - o.x, z.z - o.z);
+            *h = if frei && x.hypot(t) < 1.5 { boden([z.x, z.z]) - hier + (self.eben.x * x + self.eben.z * t) / self.eben.y } else { 0. };
         }
     }
     pub fn da(&self) -> bool {
@@ -144,7 +148,6 @@ impl ISkeletonModifier3D for Standfuss {
         let welt = g.get_global_transform();
         let gross = welt.basis.col_b().length();
         let art = if self.ficht { 2 } else { self.geht as usize };
-        let grund = welt.origin.y;
         let hier = welt.basis.col_c().x.atan2(welt.basis.col_c().z);
         if dt > 0. {
             let d = self.blick.map_or(0., |b| bogen(hier - b));
@@ -175,7 +178,7 @@ impl ISkeletonModifier3D for Standfuss {
             let [_, _, fuss, zeh] = l.knochen;
             let (pf, pz) = (g.get_bone_global_pose(fuss), g.get_bone_global_pose(zeh));
             let clip = welt * pz.origin;
-            let hoch = clip.y - grund;
+            let hoch = pz.origin.y * gross;
             let richtung = welt.basis * pf.basis * l.vorn;
             let blick = richtung.x.atan2(richtung.z);
             if dt > 0. {

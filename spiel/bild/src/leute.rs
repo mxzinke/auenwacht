@@ -1830,7 +1830,7 @@ impl Leute {
                     b.auf(|o| welt.boden_hoehe(o), p);
                 }
             }
-            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch) {
+            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
                 crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }

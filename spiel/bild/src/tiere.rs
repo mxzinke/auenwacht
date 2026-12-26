@@ -359,6 +359,8 @@ struct Tier {
     groesse: f32,
     lage: Option<(Vector3, f32)>,
     steht: Option<(Vector3, f32)>,
+    /// Nose up on the way up, nose down on the way down.
+    neigt: f32,
     /// Where it last asked, the ground there, and the step of a house.
     grund: Option<(Ort, f32, Option<f32>)>,
     /// How far the movement is behind, and whether it must show now.
@@ -399,13 +401,28 @@ pub struct Tiere {
 impl Tier {
     fn bewege(&mut self, dt: f32, zeigt: bool) {
         self.offen += dt;
-        if zeigt && (self.offen != 0. || self.frisch) {
+        if zeigt && (self.offen != 0. || self.frisch || self.fuesse.is_active() && self.fuesse.bind().dt > 0.) {
             crate::formen::regen(&mut self.spieler, &mut self.gestell, self.offen);
             (self.offen, self.frisch) = (0., false);
         }
     }
 }
 impl Tier {
+    /// Four legs go with the slope: the back lies along the ground under it.
+    fn neige(&mut self, welt: &Welt, p: Vector3, eben: bool, feld: &Blickfeld, zeit: f32) -> Basis {
+        let soll = if eben || self.sorte.hoch() < 0.5 && self.sorte != Sorte::Katze || matches!(self.sorte, Sorte::Kraehe) || !feld.alle && p.distance_squared_to(feld.auge) > 90. * 90. {
+            0.
+        } else {
+            let l = 0.42 * self.sorte.hoch() * self.groesse;
+            let (s, c) = self.blick.sin_cos();
+            let y = |k: f32| welt.boden_hoehe([p.x + k * s, p.z + k * c]);
+            ((y(l) - y(-l)) / (2. * l)).atan().clamp(-0.5, 0.5)
+        };
+        self.neigt += (soll - self.neigt) * if self.frisch { 1. } else { 1. - (-7. * zeit).exp() };
+        let b = Basis::from_axis_angle(Vector3::UP, self.blick) * Basis::from_axis_angle(Vector3::RIGHT, -self.neigt);
+        self.fuesse.bind_mut().eben = b.col_b();
+        b
+    }
     /// Feet stay where they are set down, as far as an eye can follow them.
     fn tritt(&mut self, welt: &Welt, feld: &Blickfeld, dt: f32) {
         let nah = self.zeigt && (feld.alle || self.knoten.get_position().distance_squared_to(feld.auge) < 24. * 24.);
@@ -625,6 +642,7 @@ impl Tiere {
             groesse,
             lage: None,
             steht: None,
+            neigt: 0.,
             grund: None,
             offen: 0.,
             frisch: true,
@@ -863,7 +881,8 @@ impl Tiere {
             t.zeigt = zeigt;
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
-                t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * t.groesse), p));
+                let b = t.neige(welt, p, t.hoch > 0. || stufe.is_some(), feld, zeit);
+                t.knoten.set_transform(Transform3D::new(b * Basis::from_scale(Vector3::ONE * t.groesse), p));
             }
             // Match measured ground speed, including size and slowing into a turn.
             let schritt = self.gaenge.get(&(t.sorte, t.clip)).copied().unwrap_or(0.);
@@ -1419,7 +1438,8 @@ impl Tiere {
             t.zeigt = zeigt;
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
-                t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), p));
+                let b = t.neige(welt, p, false, feld, dt * tempo);
+                t.knoten.set_transform(Transform3D::new(b, p));
             }
             t.tritt(welt, feld, dt * tempo);
             t.bewege(if geht { weg / 0.93719 } else { tempo * dt }, zeigt && (t.frisch || feld.regt(m.id, p, 1.7)));

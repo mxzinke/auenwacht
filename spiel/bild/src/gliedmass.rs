@@ -240,7 +240,8 @@ impl Gliedmass {
         }
         for (k, &i) in p.fuesse.iter().enumerate() {
             let zeh = posen[i].origin;
-            let hoch = zeh.y - o.y;
+            // Who leans with the slope has it under him all the same.
+            let hoch = (zeh - o).dot(l.wurzel.basis.col_b().normalized());
             s.tief[k] = hoch.clamp(-0.05, s.tief[k] + 0.01 * dt);
             let mass = p.mass.get(k).copied().unwrap_or(1.) * l.wurzel.basis.col_b().length();
             let unten = hoch < s.tief[k] + 0.014 * mass.max(0.2);

@@ -158,7 +158,8 @@ impl Tiere {
             t.lage = Some((p, t.blick));
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
-                t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::new(if id == BULLE { 1.14 } else { 1. }, 1., 1.) * t.groesse), p));
+                let b = t.neige(welt, p, false, feld, zeit);
+                t.knoten.set_transform(Transform3D::new(b * Basis::from_scale(Vector3::new(if id == BULLE { 1.14 } else { 1. }, 1., 1.) * t.groesse), p));
             }
             let takt = if t.clip == "gehen" { (weg / (0.93719 * t.groesse)).max(dreh.abs().min(0.3) * zeit * 2.) } else { zeit / t.groesse.sqrt() };
             t.zeigt = zeigt;
