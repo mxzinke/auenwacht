@@ -1275,6 +1275,8 @@ mod proben {
         assert!(schritt(&w, Backstube).is_none(), "{}", schritt(&w, Backstube).unwrap().text);
         w.offen += 1;
         assert_eq!(schritt(&w, Backstube).unwrap().art, Some(Handwerkerhaus));
+        let gut = orte(&w, Frage::Gut(Handwerkerhaus)).unwrap();
+        assert!(!gut.is_empty() && gut.iter().all(|&(ort, dreh)| w.traegt_alle(Handwerkerhaus, ort, dreh, &[Backstube])), "dort passt der Ofen wieder nicht: {gut:?}");
     }
     /// Two days the same advice, then two days the next best, then the first again.
     #[test]
