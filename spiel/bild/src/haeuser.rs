@@ -227,6 +227,7 @@ pub struct Haeuser {
     /// Homes whose firewood stands in a rack beside the wall.
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
+    hausrat: crate::hausrat::Hausrat,
     rauchstoff: Gd<ShaderMaterial>,
     saeulenstoff: Gd<ShaderMaterial>,
     schneestoff: Gd<ShaderMaterial>,
@@ -536,6 +537,7 @@ impl Haeuser {
         Self { rammstoss: None,
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
+            hausrat: Default::default(),
             schein: crate::schein::Schein::neu(&mut wurzel, &stoffe),
             wurzel,
             stoffe,
@@ -1048,6 +1050,7 @@ impl Haeuser {
             self.takt = 0.2;
             let _p = landschaft::profil::teil("Haus Waren");
             self.waren.zeige(welt, &self.alle, &self.gestapelt);
+            self.hausrat.zeige(welt, &self.alle, &mut self.wurzel);
         }
     }
     /// Nothing is being built beside the game any more.

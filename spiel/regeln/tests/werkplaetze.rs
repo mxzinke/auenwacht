@@ -67,6 +67,32 @@ fn das_beiwerk_vor_den_haeusern_kennen_die_regeln() {
         }
     });
 }
+/// Baskets and barrels in the corners stand in nobody's way: not where one works, sets down or fetches, nor on the way in.
+#[test]
+fn der_hausrat_laesst_arbeit_und_weg_frei() {
+    for art in [Art::Salzerei, Art::Ochsenstall, Art::Saege, Art::Holzfaeller, Art::Steinbruch, Art::Stollen, Art::Karrenschuppen] {
+        let mut w = Welt::neu(1);
+        let id = w.stelle_hin(art, [25., 22.], 0.42);
+        let b = w.bau(id).unwrap();
+        // Only what stands inside: fences of the neighbours are not meant.
+        let dinge: Vec<_> = w.zaeune().into_iter().filter(|z| (z.0[0] - b.ort[0]).hypot(z.0[1] - b.ort[1]) < 6.).collect();
+        let luft = |p: Ort| {
+            dinge.iter().fold(9f32, |l, &(o, dreh, mass)| {
+                let (s, c) = dreh.sin_cos();
+                let (x, z) = (p[0] - o[0], p[1] - o[1]);
+                let (x, z) = ((x * c - z * s).abs() - mass[0] / 2., (x * s + z * c).abs() - mass[1] / 2.);
+                l.min(x.max(z).max(0.))
+            })
+        };
+        let mut orte = vec![b.welt([0., art.plan().mass[1] / 2. - 0.3]), b.welt([0., art.plan().mass[1] / 2. + 0.5])];
+        orte.extend(b.werk().map(|w| w.0));
+        orte.extend(Ware::ALLE.into_iter().filter_map(|x| b.ausgabe(x)).map(|a| a.0));
+        orte.extend(Ware::ALLE.into_iter().filter_map(|x| b.eingabe(x)).map(|a| a.0));
+        for p in orte {
+            assert!(luft(p) > 0.15, "{art:?}: {:.2?} hat nur {:.2} m Luft", [p[0] - b.ort[0], p[1] - b.ort[1]], luft(p));
+        }
+    }
+}
 /// The other way round: whoever comes out of the door one step further back stands in the wall, and the test sees it.
 #[test]
 fn ein_platz_in_der_wand_faellt_auf() {
