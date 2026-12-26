@@ -173,6 +173,18 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
     }
     let reihen = (lang / mass).round().max(3.) as usize;
     let d = lang / reihen as f32;
+    if ganz && !innen && fein[0].0 > 1.3 {
+        // Boards below: through the wedges between large tiles one would see the sky on the other side. Coarse, for only slivers of them show.
+        let ring = |t: f32| stelle(lang * t) - V(stelle(lang * t).0 * 0.03, 0.05, 0.);
+        for (von, bis) in [(0., 0.2), (0.2, 0.5), (0.5, 1.)] {
+            let (a, b) = (ring(von), ring(bis));
+            for j in 0..5 {
+                let (u, v) = (TAU * j as f32 / 5., TAU * (j + 1) as f32 / 5.);
+                let ecken = [ort(a, u), ort(a, v), ort(b, v), ort(b, u)];
+                w.flaeche(f.0 + (f.1 - f.0) * von, Brett, HOLZ * 0.3, &ecken[..if b.0 < 0.02 { 3 } else { 4 }]);
+            }
+        }
+    }
     for i in 0..reihen {
         let zeit = f.0 + (f.1 - f.0) * i as f32 / reihen as f32;
         let (unten, oben) = (stelle(d * i as f32), stelle((d * (i as f32 + 1.2)).min(lang)));
@@ -181,15 +193,6 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
         let aus = if innen { V(-(oben - unten).1, (oben - unten).0, 0.) } else { V((oben - unten).1, -(oben - unten).0, 0.) }.eins();
         let ton = c * w.los.zw(0.93, 1.06) * if i == 0 { 0.8 } else { 1. };
         let n = (((bis - von) * unten.0.max(0.2) / (mass * 0.98)).round() as usize).max(if ganz { 6 } else { 1 });
-        if !innen {
-            // Boards below: through the wedges between the tiles one would see the sky on the other side.
-            let (a, b) = (stelle(d * i as f32) - aus * 0.02, stelle(d * (i + 1) as f32) - aus * 0.02);
-            let m = if ganz { 12 } else { n.min(12) };
-            for j in 0..m {
-                let (u, v) = (von + (bis - von) * j as f32 / m as f32, von + (bis - von) * (j + 1) as f32 / m as f32);
-                w.flaeche(zeit, Brett, HOLZ * 0.3, &[ort(a, u), ort(a, v), ort(b, v), ort(b, u)]);
-            }
-        }
         let halb = (i % 2) as f32 * 0.5;
         for j in 0..n + if ganz { 0 } else { i % 2 } {
             let winkel = |x: f32| von + (bis - von) * if ganz { x } else { x.clamp(0., n as f32) } / n as f32;
@@ -242,8 +245,8 @@ fn sparren(w: &mut Werk, m: V, r: f32, h: f32, bis: f32) {
     if !w.nah || r < 1.2 {
         return;
     }
-    for i in 0..6 {
-        let d = kreis(TAU * (i as f32 + 0.5) / 6.);
+    for i in 0..5 {
+        let d = kreis(TAU * (i as f32 + 0.5) / 5.);
         let p = |k: i32| {
             let (a, y) = schwung(bis * [0., 0.36, 1.][k as usize]);
             m + d * (r * a - 0.16).max(0.03) + Y * (h * y - 0.02)
