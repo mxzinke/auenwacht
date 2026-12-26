@@ -3314,6 +3314,23 @@ impl Spiel {
             godot_print!("SPUR {rest} nach {:.0} s um {:.1}", self.welt.zeit - von, self.welt.stunde());
             return;
         }
+        // fenster WIDTH HEIGHT: as if somebody pulled at its corner.
+        if let ("fenster", Some(mut f)) = (l[0].as_str(), self.base().get_window()) {
+            f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));
+            return;
+        }
+        // stand sichern|laden|neu N: saves, loads or begins a village, as the menu does.
+        if l[0] == "stand" {
+            let i = z(2);
+            let w = match l.get(1).map(String::as_str) {
+                Some("sichern") => Wunsch::Speichern(i as u32),
+                Some("laden") => Wunsch::Laden(i as u32),
+                Some("neu") => Wunsch::Neu(i as u64),
+                _ => return godot_print!("SPUR kennt nicht: {}", l.join(" ")),
+            };
+            self.post.borrow_mut().push(w);
+            return;
+        }
         // stolpern PART PICTURES: this part of the picture breaks off that often, "Bild" the picture as a whole. The game has to go on.
         if l[0] == "stolpern" {
             heil::stolpern(&l[1..l.len() - 1].join(" "), z(l.len() - 1) as u32);
