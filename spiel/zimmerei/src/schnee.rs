@@ -43,7 +43,10 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
     let mut w = Werk { netze: vec![], nah: false, los: Los(361), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![] };
     let weiss = V(2.16, 2.30, 2.46);
     let eis = V(1.34, 2.09, 2.73);
+    // Where each corner goes when the snow there has melted: under the tiles. And which way that side of the roof looks.
+    let mut halt: Vec<(V, f32)> = vec![];
     for Kante { a, b, normal } in kanten(netze) {
+        let blick = normal.2.atan2(normal.0) / std::f32::consts::TAU + 0.5;
         let d = b - a;
         let aus = d.eins().kreuz(normal);
         let anzahl = (d.lang() / 0.39).ceil() as i32;
@@ -57,6 +60,7 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
             let (l, r) = (profil(i), profil(i + 1));
             for j in 0..3 {
                 w.flaeche(1., Putz, if j == 2 { weiss * 0.72 } else { weiss }, &[l[j], l[j + 1], r[j + 1], r[j]]);
+                halt.extend([l[0], l[0], r[0], r[0]].map(|p| (p, blick)));
             }
             if aus.1 < -0.21 && w.los.zw(0., 1.) < 0.36 {
                 let p = (l[3] + r[3]) * 0.5;
@@ -65,11 +69,17 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
                 let radius = tiefe * 0.11 + 0.012;
                 for (u, v) in [(X, Z), (Z, -X), (-X, -Z), (-Z, X)] {
                     w.flaeche(1., Putz, eis, &[p + u * radius, p + v * radius, spitze]);
+                    halt.extend([((l[0] + r[0]) * 0.5, blick); 3]);
                 }
             }
         }
     }
-    w.netze.pop()
+    let mut n = w.netze.pop()?;
+    assert_eq!(n.ort.len(), halt.len());
+    for (i, (p, blick)) in halt.into_iter().enumerate() {
+        (n.uv[i], n.folge[i], n.farbe[i][3]) = ([p.0, p.2], p.1, blick);
+    }
+    Some(n)
 }
 
 #[cfg(test)]

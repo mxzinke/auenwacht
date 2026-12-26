@@ -8,12 +8,22 @@ use regeln::*;
 
 #[test]
 fn keine_ware_springt() {
+    zaehle(1..=3, 10.);
+}
+/// A year and more with market, castle, war and church. Takes a while, runs by hand.
+#[test]
+#[ignore]
+fn keine_ware_springt_in_der_stadt() {
+    let ab = std::env::var("SAAT").ok().and_then(|s| s.parse().ok()).unwrap_or(4);
+    zaehle(ab..=ab, 26.);
+}
+fn zaehle(saaten: std::ops::RangeInclusive<u64>, tage: f32) {
     let mut alle: Vec<String> = vec![];
-    for saat in 1..=3 {
+    for saat in saaten {
         let mut w = Welt::neu(saat);
         let mut suche = spieler::Suche::default();
         let mut griffe = Griffe::neu(&w);
-        for k in 0..(10. * TAG / SCHRITT) as usize {
+        for k in 0..(tage * TAG / SCHRITT) as usize {
             w.schritt();
             alle.extend(griffe.schritt(&w).into_iter().map(|z| format!("Saat {saat} {z}")));
             if k % 200 == 0 {

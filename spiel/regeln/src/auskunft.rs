@@ -38,11 +38,11 @@ impl Art {
         if let Some(i) = Art::BURG.iter().position(|&a| a == self) {
             return Rang::ALLE[i + 1];
         }
-        match self {
-            Brunnenhaus | Glockenturm => return Rang::Dorf,
-            Marktkreuz => return Rang::Marktflecken,
-            Stadtkirche => return Rang::Stadt,
-            _ => {}
+        if let Some(i) = Art::VORHABEN.iter().position(|&a| a == self) {
+            return if i < crate::vorhaben::IM_DORF { Rang::Dorf } else { Rang::Marktflecken };
+        }
+        if self == Stadtkirche {
+            return Rang::Stadt;
         }
         let art = if self.wehr() { Mauer } else { self };
         let i = REIHE.iter().position(|&a| a == art).unwrap_or(0);

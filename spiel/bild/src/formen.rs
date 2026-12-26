@@ -358,6 +358,10 @@ impl Stoffe {
     pub fn gemerkt() -> Self {
         FERTIG.with(|f| f.borrow_mut().get_or_insert_with(Self::neu).clone())
     }
+    /// The layers of the houses, for others who paint what lies on them.
+    pub fn bild(&self) -> Variant {
+        self.haus.get_shader_parameter("bild")
+    }
     pub fn neu() -> Self {
         let mut haus = ShaderMaterial::new_gd();
         haus.set_shader(&load::<Shader>("res://shader/haus.gdshader"));

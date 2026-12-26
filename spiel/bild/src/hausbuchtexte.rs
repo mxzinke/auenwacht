@@ -667,7 +667,7 @@ fn bau(a: Art) -> Eintrag {
         Glockenturm | Marktkreuz => vec![t(T::Preise), t(T::Markttag)],
         Wachturm => vec![w(Ware::Waffen, ""), t(T::Wachen)],
         Taverne => vec![w(Ware::Bier, ""), t(T::Laune)],
-        Gaestehaus => vec![t(T::Markttag), t(T::Meister)],
+        Gaestehaus => vec![t(T::Markttag)],
         Marktplatz | Gaestekammer => vec![t(T::Markttag), t(T::Zuzug)],
         Vorposten => vec![t(T::Gebiete)],
         Mauer | Tor | Eckturm => vec![t(T::Ring), t(T::Raeuber), t(T::Diebe)],
@@ -717,7 +717,7 @@ fn bau(a: Art) -> Eintrag {
         Braukeller => format!("Braut Bier für die Taverne. Mit einem Brunnenhaus im Dorf geht es {} schneller. Behalt das Korn im Auge.", viertel(AM_BRUNNEN)),
         Taverne => "Der Wirt schenkt ab 17 Uhr aus, solange Bier da ist. Abends wird hier getuschelt: über Räuber, Diebe und Adern, die noch keiner kennt.".into(),
         Gaestekammer => "Händler schlafen hier und handeln am nächsten Tag noch bis Mittag. An Markttagen findet eine Familie mehr zu uns.".into(),
-        Gaestehaus => format!("{} Kammern für Händler, Pilger und Boten. Am Morgen zahlen sie, mit Abendbrot mehr, also halt Brot und Bier bereit. Händler handeln einen Tag länger, und auch der Baumeister auf Zeit schläft hier.", gasthaus::KAMMERN.len()),
+        Gaestehaus => "Reisende kommen am Nachmittag und zahlen am Morgen. Fürs Abendbrot holt der Wirt Brot, Fisch oder Bier, aber nur, wenn das Dorf genug davon hat. Auch der Baumeister auf Zeit schläft hier, und zwar umsonst.".into(),
         Marktplatz => format!("Ohne ihn steht nur Pfiffig am Burgtor. Mit ihm kommen jeden vierten Tag {} Händler, ab dem Marktflecken {}. Und erst mit ihm darfst du pflastern.", kommen(Rang::Dorf), kommen(Rang::Marktflecken)),
         Karrenschuppen => format!("Zwei Leute mit Karren. Jeder schafft {}-mal so viel wie einer zu Fuß, auf Pflaster dazu viel schneller.", fuhrlast(Ware::Bretter, false) / Ware::Bretter.last()),
         Keller => "Fisch und Brot verderben hier nie. Er steht am Lager oder an der Taverne.".into(),
@@ -1593,12 +1593,15 @@ mod proben {
     /// The rank in the book is the one at which the game lets us build it.
     #[test]
     fn rang_im_buch_ist_der_rang_im_spiel() {
+        assert!(Art::ALLE.into_iter().filter(|a| a.vorhaben()).all(|a| a.ab() >= Rang::Dorf), "ein Vorhaben ohne Rang");
         let mut welt = Welt::neu(1);
         for r in Rang::ALLE {
             (welt.rang, welt.offen) = (r, r.reicht() - 1);
             for a in Art::ALLE.into_iter().filter(|a| *a != Art::Burg && !a.burgteil() && !a.vorhaben()) {
                 assert_eq!(welt.erlaubt(a), r >= a.ab(), "{a:?} als {r:?}");
             }
+            // One after the other, so only the first of them can be asked for in an empty valley.
+            assert_eq!(welt.erlaubt(Art::VORHABEN[0]), r >= Art::VORHABEN[0].ab(), "{r:?}");
             for (i, a) in Art::BURG.into_iter().enumerate() {
                 welt.bauten[0].stufe = i as u8;
                 assert_eq!(welt.burg_naechstes() == Some(a), r >= a.ab(), "{a:?} als {r:?}");

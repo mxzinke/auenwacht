@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 
 /// Days between two parish fairs.
 pub const RUHE: u32 = 2 * JAHRESZEIT;
+/// So many of the great works may begin in a village, the others wait for a market town.
+pub const IM_DORF: usize = 2;
 /// What a fair costs before anybody has come to it.
 pub const KIRCHWEIH: i32 = 40;
 
@@ -64,7 +66,7 @@ impl Welt {
         let da = |a: Art| self.bauten.iter().any(|b| b.art == a);
         // One thing after the other: the next comes up when the one before is being built.
         // The cross needs cloth, and only dealers on a real square bring any.
-        let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { 2 } else { 4 };
+        let frei = if self.rang == Rang::Dorf || !self.hat(Marktplatz) { IM_DORF } else { Art::VORHABEN.len() };
         let mut v: Vec<Vorhaben> = Art::VORHABEN[..frei].iter().filter(|a| !da(**a) && !(self.plaene.eng && **a == Gaestehaus)).take(1).map(|a| Vorhaben::Bau(*a)).collect();
         // The big one, for a town that can afford to begin what it will not finish this year.
         if self.rang >= Rang::Stadt && !da(Stadtkirche) {

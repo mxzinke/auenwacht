@@ -626,7 +626,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Trauer => "Trauert",
         Grund::Angst => "Angst vor Räubern",
         Grund::Stolz => "Die Räuber gingen leer aus",
-        Grund::Sicher => "Der Dieb ist gelaufen",
+        Grund::Sicher => "Kein Dieb kommt durch",
         Grund::Zank => "Streit mit den Nachbarn",
         Grund::Dank => "Du hast geholfen",
         Grund::Groll => "Nimmt dir etwas übel",

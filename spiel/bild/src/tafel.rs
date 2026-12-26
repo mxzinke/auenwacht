@@ -718,7 +718,7 @@ impl Werk {
             s.add_child(&z);
             let mut alle = vec![];
             if let Some(t) = w.haltbar() {
-                alle.push(Zusatz::neu("lage", "wartet", format!("hält {t} Tage")));
+                alle.push(Zusatz::neu("lage", "wartet", format!("hält {t} Tage, dann verdirbt jede Nacht 1 von {}", regeln::not::VERDIRBT)));
             }
             if w.last() == 1 {
                 alle.push(Zusatz::neu("knopf", "karre", "schwer, eins je Gang"));
@@ -3026,6 +3026,22 @@ impl Werk {
             z.add_child(&self.zahl(&format!("{n}/{platz}"), 17, false, "So viel liegt hier, so viel passt hinein"));
             r.add_child(&z);
         }
+        // Whoever stacks more than the carters fetch puts the axe down.
+        if let Some(w) = match b.art {
+            Art::Holzfaeller => Some(Ware::Stamm),
+            Art::Steinbruch => Some(Ware::Stein),
+            _ => None,
+        }
+        .filter(|_| b.fertig())
+        {
+            let (n, platz) = (b.lager[w], regeln::auskunft::STAPEL);
+            let wort = "So viel liegt im Hof. Ist der Stapel voll, wartet die Arbeit, bis jemand abholt.";
+            let mut z = self.zeile(6);
+            z.add_child(&self.bild(ware(w), 28., wort));
+            z.add_child(&self.messer((n as f32 / platz as f32).min(1.), 100., 12., if n >= platz { Color::from_rgb(1.6, 0.6, 0.45) } else { Color::from_rgb(1.1, 0.95, 0.6) }, wort));
+            z.add_child(&self.zahl(&format!("{n}/{platz}"), 17, false, wort));
+            r.add_child(&z);
+        }
         if r.get_child_count() == 0 {
             match anbau.take() {
                 Some(a) => r.add_child(&a),
@@ -5271,15 +5287,34 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         };
         if x.1 != st && !maler.1 {
             maler.1 = true;
-            let (saat, land, haeuser) = (welt.saat, welt.land.clone(), haeuser(welt));
+            let (saat, land, haeuser, zeit) = (welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
             std::thread::spawn(move || {
-                let d = male_karte(&land, &haeuser);
+                let d = im_jahr(male_karte(&land, &haeuser), zeit);
                 *MALER.lock().unwrap() = (Some((saat, st, d)), false);
                 KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
         }
         x.2.clone()
     })
+}
+/// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
+fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
+    for p in d.as_chunks_mut::<4>().0 {
+        let [r, g, b, _] = p.map(|x| x as f32);
+        let hell = (r * 0.3 + g * 0.55 + b * 0.15) / 255.;
+        // How green it is: meadow and wood, not roofs, paths, rock or water.
+        let gruen = ((g - r.max(b)) / 14.).clamp(0., 1.);
+        let (ziel, wieviel) = match zeit {
+            2 => ([255. * (0.55 + 0.55 * hell), 255. * (0.18 + 0.78 * hell), 255. * (0.03 + 0.42 * hell)], gruen * (0.85 - 0.75 * hell).max(0.15)),
+            3 if b > r + 20. && b > g => ([190., 212., 226.], 0.6),
+            3 => ([255. * (0.30 + 0.72 * hell), 255. * (0.33 + 0.72 * hell), 255. * (0.40 + 0.70 * hell)], 0.3 + 0.62 * gruen),
+            _ => return d,
+        };
+        for (x, z) in p.iter_mut().zip(ziel) {
+            *x = (*x as f32 + (z - *x as f32) * wieviel).clamp(0., 255.) as u8;
+        }
+    }
+    d
 }
 /// The finished sheet with its valley and its state, and whether somebody is painting.
 static MALER: std::sync::Mutex<(Option<(u64, u64, Vec<u8>)>, bool)> = std::sync::Mutex::new((None, false));
