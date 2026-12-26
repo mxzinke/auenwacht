@@ -200,7 +200,8 @@ impl Spiel {
             // At once, not at the end of the frame: two villages at a time are more than the card has room for, and the second one lost its well.
             lade("Altes abbauen", || {
                 drop(alt);
-                kinder.into_iter().for_each(|k| raeume(k, 3));
+                // A curtain that was let go in the same picture is gone by now.
+                kinder.into_iter().filter(|k| k.is_instance_valid()).for_each(|k| raeume(k, 3));
             });
             let mut beiwagen = sanft.then(|| Beiwagen::neu(&mut b));
             if kommt.is_some() {
