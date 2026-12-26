@@ -3607,8 +3607,8 @@ impl Werk {
                 let (bild, n, satz) = match zug {
                     Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
                     Zug::Ware(w, n) => (ware(w), n, w.name()),
-                    Zug::Herz(gut) => {
-                        z.add_child(&self.bild(bild("grund", if gut { "dank" } else { "groll" }), 28., if gut { "Das merkt man sich gern" } else { "Das nimmt dir jemand übel" }));
+                    Zug::Herz(wen, gut) => {
+                        z.add_child(&self.bild(bild("grund", if gut { "dank" } else { "groll" }), 28., &texte::herz(welt, wen, gut, sicher)));
                         continue;
                     }
                 };

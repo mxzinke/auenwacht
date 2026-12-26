@@ -38,6 +38,7 @@ mod stille;
 mod taeler;
 mod strasse;
 mod vorfall;
+mod vorhersage;
 mod vorhaben;
 mod werkbank;
 mod werkplaetze;

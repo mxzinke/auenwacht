@@ -1167,6 +1167,25 @@ pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
     }
     t
 }
+/// Who will remember it, and how.
+pub fn herz(welt: &Welt, wen: regeln::dank::Wen, gut: bool, sicher: bool) -> String {
+    use regeln::dank::Wen;
+    let (wer, viele) = match wen {
+        Wen::Mensch(id) => (welt.wer(id).map_or("Jemand", |m| m.name.as_str()), false),
+        Wen::Helfer => ("Wer mithilft", false),
+        Wen::Nachbarn => ("Die Nachbarn", true),
+        Wen::Gaeste => ("Alle am Feuer", true),
+        Wen::Kollegen => ("Die Geweckten", true),
+        Wen::Dorf => ("Alle im Dorf", true),
+    };
+    let tut = match (gut, viele) {
+        (true, false) => "freut sich",
+        (true, true) => "freuen sich",
+        (false, false) => "nimmt es dir übel",
+        (false, true) => "nehmen es dir übel",
+    };
+    if sicher { format!("{wer} {tut}") } else { format!("Vielleicht: {wer} {tut}") }
+}
 /// The answers: the words, and what they cost or bring as picture and number.
 pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String)> {
     let wer = namen(welt, v);
