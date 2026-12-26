@@ -29,6 +29,7 @@ BILDER=10 GROESSE=2580x1080 "$hier/auftrittfilm" "$A/anfang.mp4" lang 1 > "$A/an
 import sys
 from PIL import Image
 b = Image.open(sys.argv[1]).convert('RGB').resize((2064, 864), Image.LANCZOS)
-b.quantize(256, method=Image.MEDIANCUT, dither=Image.FLOYDSTEINBERG).save('godot/bilder/anfang.png', optimize=True)
+# Volle Farben, sonst springt der Laternenschein. Auf jede vierte Stufe gerundet, das sieht man nicht und spart ein Drittel.
+b.point(lambda v: min(255, (v + 2) // 4 * 4)).save('godot/bilder/anfang.png', optimize=True)
 P
 ls -l godot/bilder/{anfang,titel*,auftritt}*[pn]

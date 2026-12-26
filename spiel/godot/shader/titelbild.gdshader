@@ -129,7 +129,7 @@ void fragment() {
 		float schein = clamp(1.0 - distance(l, traegt) * 0.95, 0.0, 1.0);
 		c = mix(c, vec3(0.010, 0.013, 0.022) + vec3(0.62, 0.27, 0.075) * schein * schein * f, er);
 		float zur = distance(l * vec2(1.25, 1.0), traegt * vec2(1.25, 1.0));
-		c += vec3(1.0, 0.56, 0.20) * f * davor * (2.6 * smoothstep(0.13, 0.05, zur) + 0.30 * exp(-zur * 2.6) + 0.05 * exp(-zur * 0.7));
+		c += vec3(1.0, 0.47, 0.13) * f * davor * (2.6 * smoothstep(0.13, 0.05, zur) + 0.30 * exp(-zur * 2.6) + 0.05 * exp(-zur * 0.7));
 	}
 	if (nebel > 0.0) {
 		vec2 zug = vec2(uhr * 0.016, uhr * 0.007);
