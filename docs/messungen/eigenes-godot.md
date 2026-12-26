@@ -1,65 +1,78 @@
-# Vorlage: ein eigenes Godot für die vierfache Glättung
+# Eigenes Godot: weniger Durchgänge
 
-Stand 26. Dezember 2026. Nur gelesen und gerechnet, nichts gebaut, auf dem Mac nichts gemessen. Zeilen beziehen sich auf Godot `4.8-stable`, Ordner `servers/rendering/`.
+Stand 26. Dezember 2026. Der Umbau steht im Fork <https://github.com/unclutter-pro/godot>, Zweig `auenwacht-4.8`. Was er tut und wie man ihn holt, steht in [spiel/eigenes-godot/LIESMICH.md](../../spiel/eigenes-godot/LIESMICH.md).
 
-**Empfehlung:** Erst die nächste Mac-Messung abwarten. Zeigt „Nichts im Bild“ dort mit Glättung mindestens 3 ms mehr als ohne, lohnt sich der Umbau. Dann zuerst Schritt A und B, beide zusammen in einem Bau, C nur bei Bedarf. Die Mac-Vorlage käme aus einer GitHub-Maschine.
+**Belegt unter Linux:** Das Bild bleibt gleich, und je Bild wandern 409 bis 682 MB weniger zwischen Chip und Hauptspeicher. **Offen:** ob das MacBook dadurch schneller wird. Bis eine Messung dort es zeigt, bleibt das unveränderte Godot der Normalfall.
 
-## Was heute je Bild passiert
+## Was je Bild wandert
 
 Der Chip im Mac malt in kleinen Kacheln und hält alle vier Proben eines Punkts in schnellem Speicher auf dem Chip. Teuer wird es, wenn ein Durchgang endet und der nächste weitermalt: Dann wandern alle Proben in den Hauptspeicher und wieder zurück.
 
-Bei 2560 × 1664 sind das je Umzug 136 MB Farbe (RGBA16F) und 68 MB Tiefe, unverdichtet gerechnet. Bei 2940 × 1846 sind es 174 und 87 MB.
+Gezählt mit `werkzeug/durchgaenge` bei 2560 × 1664, ohne Verdichtung gerechnet, nur geglättete Bilder:
 
-| Durchgang | Stelle in `render_forward_clustered.cpp` | lädt | speichert |
-|---|---|---:|---:|
-| Tiefe vorab | 2225 | – | 68 |
-| Kontaktschatten (unser Haken, liest nur Probe 0) | 2257 | – | – |
-| Festes und Himmel | 2316 | 68 | 204 |
-| Laub, Wasser, Rauch | 2518 | 204 | 136 |
-| Farbe auflösen | 2534 | 136 | – |
+| | vierfach, ohne Wasser | vierfach, mit Wasser | zweifach, ohne | zweifach, mit |
+|---|---:|---:|---:|---:|
+| unverändert | 818 MB | 954 MB | 409 MB | 477 MB |
+| eigenes Godot | 136 MB | 545 MB | 68 MB | 273 MB |
 
-Zusammen rund **820 MB je Bild**. Ist Wasser im Blick, kommt ein weiteres Auflösen dazu.
+Die einzelnen Durchgänge bei vierfacher Glättung, in MB:
 
-Der letzte Schritt ist auf dem Mac ein eigener Durchgang: `MDCommandBuffer::resolve_texture` (`metal3_objects.cpp`, 467) lädt die ganze vierfache Farbe neu, nur um sie aufzulösen. Dass gespeichert wird, entscheidet `rendering_device_graph.cpp` (346 und 2388): Beide Bilder gelten als wegwerfbar, aber jeder Folgeschritt, der sie braucht, erzwingt das Speichern.
+| | lädt | speichert |
+|---|---:|---:|
+| **unverändert, ohne Wasser** | | |
+| Tiefe vorab | – | 68 |
+| Festes und Himmel | 68 | 204 |
+| Laub, Rauch | 204 | 136 |
+| Farbe auflösen | 136 | – |
+| **eigenes, ohne Wasser** | | |
+| Tiefe vorab | – | 68 |
+| alles, samt Auflösen | 68 | – |
+| **eigenes, mit Wasser** | | |
+| Tiefe vorab | – | 68 |
+| Festes und Himmel, löst das Bild fürs Wasser auf | 68 | 204 |
+| Wasser, Laub, Rauch, samt Auflösen | 204 | – |
 
-## Was sich zusammenlegen lässt
+Gezählt ist unter Vulkan. Metal bekommt von Godot dieselben Angaben zu Laden, Speichern und Auflösen, das ist gelesen, nicht gemessen. Geteilt durch 100 GB/s, den Speicherdurchsatz des M2, wären 682 MB höchstens 6,8 ms und 409 MB höchstens 4,1 ms je Bild. Der Chip verdichtet, der echte Gewinn liegt eher darunter. Der Grafikchip hier malt nicht in Kacheln und sagt dazu nichts.
 
-Die Zeiten sind Obergrenzen: gesparte Menge geteilt durch 100 GB/s, den Speicherdurchsatz des M2. Der Chip verdichtet Bilder, der echte Gewinn liegt deshalb eher darunter. Auf der P530 lässt er sich nicht vorhersagen, sie malt nicht in Kacheln.
+## Wie oft Wasser im Blick ist
 
-| | Schritt | spart je Bild | höchstens | Aussehen |
-|---|---|---:|---:|---|
-| A | Farbe am Ende des Laub-Durchgangs auflösen statt danach | 272 MB | 2,7 ms | gleich |
-| B | Festes und Laub in einem Durchgang, wenn kein Wasser im Blick ist | 408 MB | 4,1 ms | gleich |
-| C | Tiefe im festen Durchgang neu malen statt speichern und laden | 136 MB | 1,4 ms | zu prüfen |
+Mit Wasser im Blick bleibt es bei zwei Durchgängen. Je Entfernung acht Richtungen, Kamera über der Dorfmitte:
 
-**A. Auflösen im selben Durchgang.** `get_color_pass_fb` (186) bekommt eine Fassung mit Auflöseziel, der Aufruf in 2534 entfällt. Der Rahmen dafür ist da: `FramebufferPass.resolve_attachments` in `rendering_device.cpp` (3364), auf dem Mac umgesetzt in `metal3_objects.cpp` (1306). Der Mobile-Weg von Godot macht es bereits so (`render_forward_mobile.cpp`, 299). Kleiner Eingriff, geringes Risiko.
+| Entfernung | Dorf am See | Dorf mit Bach |
+|---:|---:|---:|
+| 14 m | 2 von 8 | 5 von 8 |
+| 25 m | 2 | 6 |
+| 45 m | 4 | 8 |
+| 75 m | 6 | 8 |
+| 110 m | 8 | 8 |
 
-**B. Ein Durchgang für Festes und Laub.** Auch das kann der Mobile-Weg schon (`merge_transparent_pass`, 914 und 1332). In Forward+ ist es mehr Arbeit: Die Werte für den Laub-Durchgang (`_setup_environment`, 2507) müssen vor dem Beginn feststehen, und beide Listen müssen in dieselbe Zeichenliste. Bedingungen:
-- Niemand liest zwischendurch das Bild. Wasser tut das, dann bleibt es bei zwei Durchgängen und nur A wirkt.
-- Unser Haken vor dem Laub (`landschaft/src/vorab.rs`, `PRE_TRANSPARENT`) ist heute immer an. Er müsste ausgehen, solange kein Wasser zu sehen ist.
-- „Leistung messen“ kann dann „Laub, Wasser und Kanten“ nicht mehr einzeln stoppen.
+Der volle Gewinn kommt also vor allem nah am Geschehen und in Tälern ohne Bach im Dorf. Als „im Blick“ zählt auch Wasser, das hinter Häusern oder Hügeln liegt.
 
-**C. Tiefe nicht aufheben.** Zwischen Tiefe und Festem rechnet unser Kontaktschatten, deshalb lassen sich die beiden nicht zusammenlegen. Man könnte die Tiefe beim Auflösen als einfaches Bild ablegen (Metal kann Probe 0 nehmen, genau die liest unser Haken) und im festen Durchgang neu malen. Dagegen spricht: Verdecktes wird dann womöglich doppelt gerechnet, und die weichen Blattränder verlassen sich auf die vorab gemalte Tiefe. Nur als Versuch.
+**Ginge das Wasser ohne das Bild dahinter?** Nicht ohne sichtbaren Unterschied. Es liest daraus den verzerrten Grund und die Spiegelungen, beides von anderen Stellen des Bildes. Der eigene Punkt allein, den der Chip im selben Durchgang hergäbe, reicht dafür nicht, und im vorigen Bild ist das Wasser selbst schon drin.
 
-**Nicht empfohlen:** ein Farbformat mit halber Größe. Es spart viel, kostet aber Genauigkeit, und in Nebel und Nachthimmel drohen Stufen.
+## Ob das Bild gleich bleibt
 
-## Wie wir die Mac-Vorlage bekämen
+Geprüft mit einem Godot aus derselben Quelle, einmal ohne und einmal mit dem Patch gebaut, beides mit demselben Übersetzer.
 
-Eine Vorlage ist das leere Spielprogramm von Godot. Unser Paket setzt Bibliothek, Bilder und Signatur dazu. `packen.sh` signiert schon heute unter Linux, daran ändert sich nichts.
+- **Punkt für Punkt im angehaltenen Spiel** (`werkzeug/gleich`): 27 Ansichten mit Tag, Abend, Nacht, Regen, Winter, Eis, See, Bach, Fluss, Glättung aus, 2x und 4x und Godots eigenem Himmel, jeweils auf altem Weg, mit A, mit B und mit beidem. In den meisten ist jeder Punkt gleich, in den übrigen flimmern einzelne Punkte, genauso wie zwischen zwei Bildern desselben Wegs.
+- **Fotorunde** (`werkzeug/runde`): 16 Ansichten mit dem unveränderten und dem eigenen Godot, keine auffällig. Die Unterschiede sind so groß wie zwischen zwei Runden mit dem unveränderten.
+- **Titel, andere Fenstergröße, Glättung aus und wieder an, neu geladenes Dorf:** kein Fehler von Godot, Bilder angesehen. Im Titel flimmern rund 60 Punkte, auf beiden Wegen gleich viele.
 
-1. **GitHub-Maschine mit macOS (empfohlen).** Unser Repository ist öffentlich, die Maschinen sind dafür kostenlos. Ein von Hand gestarteter Ablauf holt `4.8-stable`, legt unsere Änderung als Patch darauf und baut nur, was wir brauchen: `scons platform=macos arch=arm64 target=template_release`. Godots eigener Ablauf (`.github/workflows/macos_builds.yml`) dient als Vorbild und nimmt `macos-26`. Ob Vulkan, ANGLE und AccessKit wegbleiben können, zeigt der erste Bau.
-2. **Auf dem MacBook des Nutzers.** Braucht Xcode und dort Zeit und Platz. Nur als Ausweg.
-3. **Von Linux aus (osxcross).** Godot unterstützt es (`platform/macos/detect.py`, 136), aber das Apple-SDK muss man sich selbst beschaffen, und dessen Lizenz erlaubt die Nutzung nur auf Apple-Rechnern. Rate ich ab.
+Zwei Starts lassen sich nicht Punkt für Punkt vergleichen: Halme und Wellen stehen jedes Mal anders, auch mit demselben Godot.
 
-Danach kommt das Programm als `godot_macos_release.universal` in eine Kopie von `macos.zip`, und `export_presets.cfg` nennt sie unter `custom_template/release`. Dieselbe Änderung gehört auch in eine Linux-Vorlage: Damit prüfen wir hier, ob das Bild gleich bleibt, bevor der Mac an der Reihe ist.
+## Was nur der Mac zeigen kann
+
+- Ob die Vorlage aus dem Fork dort läuft und unter Metal dasselbe malt.
+- Den Gewinn: „Leistung messen“ hat mit dem eigenen Godot zwei Zeilen mehr, „Festes und Laub getrennt“ und „wie von der Stange“. So vergleicht ein einziger Lauf alt und neu. Für die Aufteilung nach Schritten hält die Messung kurz Haken dazwischen, dort sind es wieder zwei Durchgänge.
 
 ## Was es dauerhaft kostet
 
-- Bei jeder neuen Godot-Fassung den Patch nachziehen und zwei Vorlagen bauen.
-- Fehler im Zeichnen können dann auch von uns stammen. Die unveränderte Vorlage muss zum Vergleich baubar bleiben.
-- A wäre auch für Godot selbst nützlich. Nähmen sie es an, fiele unser Patch dafür weg.
+- Bei jeder neuen Godot-Fassung den Fork nachziehen und die Bilder neu vergleichen.
+- Mit Wasser im Blick rund 34 MB mehr Speicher für das Bild des Festen.
+- Fehler im Zeichnen können dann auch von uns stammen. Die unveränderte Vorlage bleibt deshalb jederzeit wählbar (`STANGE=1`).
 
-## Was vor der Entscheidung fehlt
+## Nicht umgesetzt
 
-1. Auf dem Mac „Nichts im Bild“ mit und ohne Glättung. Das ist die beste Schätzung dafür, was der Speicherweg wirklich kostet. In Build 1 brachte „Glättung ganz“ mit vollem Bild 11,93 ms, darin stecken aber auch Kanten und Laub.
-2. Falls die Zahl dazwischen liegt: eine Aufnahme mit Xcode. Sie zeigt je Durchgang, was wirklich geladen und gespeichert wird und wie stark der Chip verdichtet.
+**Tiefe nicht aufheben** (spart noch einmal 136 MB): Zwischen Tiefe und Festem rechnet unser Kontaktschatten. Man müsste die Tiefe neu malen, dann wird Verdecktes womöglich doppelt gerechnet, und die weichen Blattränder verlassen sich auf die vorab gemalte Tiefe.
+
+**Farbformat mit halber Größe:** kostet Genauigkeit, in Nebel und Nachthimmel drohen Stufen.

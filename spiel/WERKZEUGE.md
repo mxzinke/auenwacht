@@ -11,7 +11,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `live bau` | Baut Rust, startet neu und macht bei gleichem Stand und gleicher Kamera weiter |
 | `live bilder` | Liest geänderte Bilder und glb ein und baut das Bild neu auf, ohne Neustart |
 | `runde [WORT …]`, `runde gut` | Feste Ansichten als Bogen, verglichen mit dem letzten guten Stand |
-| `gleich [WORT …]` | Prüft unser [eigenes Godot](eigenes-godot/LIESMICH.md): malt feste Ansichten im angehaltenen Spiel auf beide Arten und vergleicht Punkt für Punkt. `GODOT=…` mit dem Patch, `GEGEN=…` dazu ein zweites |
+| `gleich [WORT …]` | Prüft unser [eigenes Godot](eigenes-godot/LIESMICH.md): malt feste Ansichten im angehaltenen Spiel auf beide Arten und vergleicht Punkt für Punkt. Braucht `GODOT=…` mit dem Patch |
 | `durchgaenge 'BEFEHL; …'` | Zählt, was die Durchgänge eines Bildes zwischen Chip und Hauptspeicher bewegen. `GROESSE=2560x1664` wie auf dem MacBook |
 | `fehler [STAND] [SEKUNDEN]` | Sucht Durchdringung, Sprünge, Schwebendes, rutschende Füße, Ware ohne Ort |
 | `glieder NAME [STAND] [SEKUNDEN] [BEFEHLE]` | Misst Füße, Hände und Gelenke aller Leute und Tiere im Tal, Schritt für Schritt: rutschender Fuß, Knick im Gelenk, Sprung eines Gliedes. `TIEF=8` davor nennt die häufigsten Fälle |
