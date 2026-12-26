@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 const JAHR: u32 = 4 * JAHRESZEIT;
 /// How much more the ovens want in the middle of such a winter, and how much harder it freezes.
-const OFEN: f32 = 1.4;
+pub const OFEN: f32 = 1.4;
 const FROST: f32 = 1.9;
 /// Hours a skein of geese needs across the valley, and when the next one follows.
 const ZUG: f32 = 0.85;

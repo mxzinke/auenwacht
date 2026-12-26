@@ -5,7 +5,9 @@ use crate::{Art, Art::*, JAHRESZEIT, Ort, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
 /// Days between two parish fairs.
-const RUHE: u32 = 2 * JAHRESZEIT;
+pub const RUHE: u32 = 2 * JAHRESZEIT;
+/// What a fair costs before anybody has come to it.
+pub const KIRCHWEIH: i32 = 40;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Plaene {
@@ -81,7 +83,7 @@ impl Welt {
             Vorhaben::Bau(a) => a.taler(),
             Vorhaben::Zuchtbulle => crate::bulle::PREIS,
             // The more people, the more players, and the more that gets broken.
-            Vorhaben::Kirchweih => 40 + self.einwohner() as i32,
+            Vorhaben::Kirchweih => KIRCHWEIH + self.einwohner() as i32,
         }
     }
     fn kirchweih_geht(&self) -> bool {

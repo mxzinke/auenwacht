@@ -15,6 +15,7 @@ mod gewerk;
 mod geschichten;
 mod guss;
 mod haeuser;
+mod hausbuchtexte;
 mod hof;
 #[cfg(test)]
 mod jahreslauf;
@@ -60,6 +61,7 @@ use regeln::leute::Rolle;
 use regeln::welt::Was;
 use regeln::wunsch::Stand as Bittstand;
 use regeln::{Art, Befehl, Ort, SCHRITT, Ware, Welt, abstand};
+use hausbuchtexte::{Kapitel, Seite};
 use tafel::{Blatt, Modus, Post, Tafel, Wahl, Wunsch};
 
 struct Erweiterung;
@@ -199,6 +201,9 @@ struct Spiel {
     sicher: Option<(u32, f32)>,
     /// When the last sheet opened: the second half of a double click must not choose on it.
     blatt_seit: f32,
+    /// The pages turned in the house book, the open one last, and what lay there before it was opened.
+    buch: Vec<Seite>,
+    vor_dem_buch: Option<(Option<Blatt>, Wahl)>,
     /// The town behind the title is not the player's.
     schaustadt: bool,
     /// When the last click of a recorded game came in, to tell how long the answer took.
@@ -501,6 +506,8 @@ impl INode3D for Spiel {
             mahnuhr: 0.,
             sicher: None,
             blatt_seit: -9.,
+            buch: vec![],
+            vor_dem_buch: None,
             schaustadt: false,
             klick_um: None,
             tafel_ms: 0.,
@@ -603,6 +610,7 @@ impl INode3D for Spiel {
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,
+                    "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })
             });
@@ -630,7 +638,7 @@ impl INode3D for Spiel {
         drop(p);
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr) || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht {
@@ -824,6 +832,7 @@ impl INode3D for Spiel {
             wahl: self.wahl,
             modus: self.modus,
             blatt: self.blatt,
+            buch: (self.buch.last().copied().unwrap_or(Seite::Kapitel(Kapitel::Alles)), self.buch.len() > 1),
             tempo: self.tempo,
             bodenschau: self.bodenschau,
             gruppe: self.gruppe,
@@ -1385,10 +1394,35 @@ impl Spiel {
                         self.zeig_hin(x);
                     }
                 }
+                Wunsch::Buch(s) => {
+                    if self.blatt != Some(Blatt::Hausbuch) {
+                        self.vor_dem_buch = Some((self.blatt, self.wahl));
+                        self.buch.clear();
+                    }
+                    if self.buch.last() != Some(&s) {
+                        self.buch.push(s);
+                    }
+                    (self.blatt, self.wahl, self.modus, self.gruppe) = (Some(Blatt::Hausbuch), Wahl::Nichts, Modus::Schau, None);
+                    self.blatt_seit = self.uhr;
+                    laut = "leaf";
+                }
+                Wunsch::BuchZurueck => {
+                    if self.buch.len() > 1 {
+                        self.buch.pop();
+                    }
+                    laut = "leaf";
+                }
+                // Whoever looked something up goes on where they were.
+                Wunsch::Blatt(None) if self.blatt == Some(Blatt::Hausbuch) && self.vor_dem_buch.is_some() => {
+                    (self.blatt, self.wahl) = self.vor_dem_buch.take().unwrap_or_default();
+                    self.blatt_seit = self.uhr;
+                    laut = "leaf";
+                }
                 // The second click of a double click: the sheet is there already.
                 Wunsch::Blatt(Some(b)) if self.blatt == Some(b) && b.vorn() => continue,
                 Wunsch::Blatt(b) => {
                     self.blatt_seit = self.uhr;
+                    self.vor_dem_buch = None;
                     let spielt = self.spielt();
                     if let Some(t) = &mut self.teile {
                         t.tafel.ruf_weg();

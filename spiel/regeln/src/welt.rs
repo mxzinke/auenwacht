@@ -592,6 +592,11 @@ pub struct Geschichte {
     #[serde(default)]
     pub raubgut: Vec<(Ware, u16)>,
 }
+/// Hours of sunrise and sunset at this point of the year, from nought to one.
+pub fn sonne_am(gang: f32) -> (f32, f32) {
+    let s = ((gang - 0.125) * std::f32::consts::TAU).sin();
+    (5.9 - s, 18.6 + s)
+}
 pub const NAMEN_M: [&str; 40] = [
     "Konrad",
     "Heinrich",
@@ -1119,8 +1124,7 @@ impl Welt {
     }
     /// Hours of sunrise and sunset: six to ten minutes of night.
     pub fn sonne(&self) -> (f32, f32) {
-        let s = ((self.jahresgang() - 0.125) * std::f32::consts::TAU).sin();
-        (5.9 - s, 18.6 + s)
+        sonne_am(self.jahresgang())
     }
     pub fn nacht(&self) -> bool {
         let (auf, ab) = self.sonne();

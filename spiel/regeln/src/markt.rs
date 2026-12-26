@@ -6,7 +6,7 @@ use crate::{Ort, Vorrat, WAREN, Ware, Ware::*, Welt};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
 pub enum Gast {
     Kraemer,
     Salzfuhrmann,
@@ -111,19 +111,29 @@ fn stand_auf(p: &mut VecDeque<Tun>) {
 /// Where the road comes into the valley.
 pub(crate) const STRASSE: Ort = [-34., 74.];
 /// Loads of cabbage the corn dealer lends each family in winter, and at least so many.
-const LEIHE: (u16, u16) = (3, 10);
+pub const LEIHE: (u16, u16) = (3, 10);
 /// Loads ordered for which a dealer comes although it is not his turn.
-const LOHNT_DEN_WEG: u16 = 10;
+pub const LOHNT_DEN_WEG: u16 = 10;
 /// Hour at which dealers look how far they have to go, and metres a second behind the ox, with all the bends.
 const LOS: u64 = 3;
 const OCHSENGANG: f32 = 0.84;
 /// So near to his place everybody has noticed him.
 const IN_SICHT: f32 = 45.;
 /// From this hour the square is cleared.
-const SCHLUSS: f32 = 16.4;
+pub const SCHLUSS: f32 = 16.4;
+/// Loads before a price moves by a thaler, on a market day and at the annual fair, and how many more
+/// for the bell and for each step of a regular customer.
+pub const JE_TALER: [i32; 2] = [4, 8];
+pub const MEHR: i32 = 2;
+/// How many dealers come on an ordinary market day.
+pub fn kommen(rang: crate::wunsch::Rang) -> usize {
+    if rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 }
+}
 /// So many loads of one good the valleys around take before everybody has some at home, and what they have used up by the next market.
-const SATT: f32 = 28.;
-const VERBRAUCHT: f32 = 0.35;
+pub const SATT: f32 = 28.;
+/// So many more where the bell reaches people.
+pub const GELAEUT: f32 = 16.;
+pub const VERBRAUCHT: f32 = 0.35;
 impl crate::bauen::Bau {
     /// The one of the six places on the square that is left for the stage, farthest from the road.
     pub(crate) fn buehnenseite(&self) -> usize {
@@ -159,7 +169,7 @@ impl Welt {
     /// Loads before the price moves by a thaler: whoever trades much with him gets a steady one.
     pub fn stufe(&self, g: Gast) -> i32 {
         // The bell calls people from three valleys: he gets rid of more, so he takes more.
-        (if self.jahrmarkt() { 8 } else { 4 }) + 2 * self.hat(crate::Art::Glockenturm) as i32 + 2 * self.stammkunde(g) as i32
+        JE_TALER[self.jahrmarkt() as usize] + MEHR * self.hat(crate::Art::Glockenturm) as i32 + MEHR * self.stammkunde(g) as i32
     }
     /// How well he knows us, from 0 to 3. Two or three good markets make a regular customer, two without trade unmake him.
     pub fn stammkunde(&self, g: Gast) -> u8 {
@@ -226,7 +236,7 @@ impl Welt {
     }
     /// Thalers less for a load, because we have brought so much of it lately. The bell reaches people who have none yet.
     pub fn uebersaettigt(&self, w: Ware) -> i32 {
-        (self.absatz[w as usize] / (SATT + 16. * self.hat(crate::Art::Glockenturm) as i32 as f32)) as i32
+        (self.absatz[w as usize] / (SATT + GELAEUT * self.hat(crate::Art::Glockenturm) as i32 as f32)) as i32
     }
     fn aufschlag(&self, h: &Haendler, w: Ware, kauf: bool) -> i32 {
         self.preisgruende(h, w, kauf).iter().map(|x| x.1).sum()
@@ -293,7 +303,7 @@ impl Welt {
             return vec![Salzfuhrmann, Tuchhaendlerin, Kornhaendler];
         }
         let alle = [Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin];
-        let n = if self.rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 };
+        let n = kommen(self.rang);
         let mut v: Vec<Gast> = (0..n).map(|k| alle[((tag / 4) as usize + k) % 4]).collect();
         // In winter corn is what he does best business with.
         if tag / crate::JAHRESZEIT % 4 == 3 && !v.contains(&Kornhaendler) {
