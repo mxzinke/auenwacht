@@ -354,7 +354,7 @@ pub struct Werk {
     schrift: Gd<FontVariation>,
     fett: Gd<FontVariation>,
 }
-const KARTE: f32 = 214.;
+const KARTE: f32 = 226.;
 const TINTE: Color = Color::from_rgb(0.2, 0.12, 0.07);
 const CREME: Color = Color::from_rgb(1., 0.93, 0.78);
 const GUT: Color = Color::from_rgb(0.13, 0.42, 0.1);
@@ -833,7 +833,7 @@ fn kachelbreite(je_reihe: i32) -> f32 {
     ((BLATTBREITE - ROLLBALKEN - (KACHELLUFT * (je_reihe - 1)) as f32) / je_reihe as f32).floor()
 }
 /// The little map with its buttons at the right, and the build bar below: no sheet covers them.
-const ECKKARTE: f32 = 288.;
+const ECKKARTE: f32 = 297.;
 const LEISTE: f32 = 88.;
 /// How tall a sheet may be.
 fn blattraum(bild: Vector2, oben: f32) -> f32 {
@@ -2249,13 +2249,13 @@ impl Tafel {
             let mut z = w.zeile(5);
             let mut sp = w.stapel(1);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
-            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
-            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
-            sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
-            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
-            sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
-            sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
-            sp.add_child(&w.knopf(bild("knopf", "buch"), 38., s.blatt == Some(Blatt::Hausbuch), "Wendelins Hausbuch: nachschlagen, wie etwas geht", Wunsch::Blatt(Some(Blatt::Hausbuch))));
+            sp.add_child(&w.knopf(bild("knopf", "nachlese"), 34., liest, "Was war los?", Wunsch::Nachlese));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 34., false, "Zur Burg", Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("knopf", "karte"), 34., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
+            sp.add_child(&w.knopf(bild("knopf", "boden"), 34., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
+            sp.add_child(&w.knopf(bild("knopf", "markt"), 34., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
+            sp.add_child(&w.knopf(bild("knopf", "leute"), 34., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            sp.add_child(&w.knopf(bild("knopf", "buch"), 34., s.blatt == Some(Blatt::Hausbuch), "Wendelins Hausbuch: nachschlagen, wie etwas geht", Wunsch::Blatt(Some(Blatt::Hausbuch))));
             z.add_child(&sp);
             let mut r = w.rahmen("leiste", 10.);
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
