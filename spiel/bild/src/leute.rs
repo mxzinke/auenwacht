@@ -80,6 +80,8 @@ struct Ablegen {
     zeit: f32,
 }
 
+/// A band is thrown together from all corners.
+const RAEUBERKLEID: [&str; 5] = ["raeuber", "raufbold", "strolch", "fuchs", "blech"];
 /// Hats with a brim to take hold of, see LEUTE and BERUFE in bewegung/tracht.py.
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
@@ -109,6 +111,8 @@ struct Figur {
     versatz: duell::Versatz,
     /// Limping: 1 while all the weight is on the bad leg, -1 on the good one.
     hinkt: f32,
+    /// He has hit the ground.
+    liegt: bool,
     wechselzeit: f32,
     blende: f32,
     /// Height of the fallen above the ground, before and now.
@@ -117,6 +121,8 @@ struct Figur {
     laterne: Option<Laterne>,
     /// While the horn blows both hands are needed: the lantern hangs at the belt.
     gurtlampe: Option<Gd<MeshInstance3D>>,
+    /// The one light of a band.
+    fackel: Option<crate::raubzeug::Fackel>,
     /// The hoop of a child.
     reif: Option<crate::reif::Reif>,
     /// Where the flame is that others are to be lit by.
@@ -284,6 +290,31 @@ fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
         Some(maske)
     })
 }
+/// The red cloth of the robbers round the neck.
+fn halstuch(m: &Mensch, gestell: &mut Gd<Skeleton3D>) {
+    thread_local!(static TUCH: std::cell::RefCell<Option<Gd<ArrayMesh>>> = const { std::cell::RefCell::new(None) });
+    let brust = format!("{}_chest", sorte(m));
+    let (knochen, hals) = (gestell.find_bone(&brust), gestell.find_bone(&format!("{}_head", sorte(m))));
+    let mesh = TUCH.with(|t| {
+        let mut t = t.borrow_mut();
+        if t.as_ref().is_none_or(|m| !m.is_instance_valid()) {
+            *t = crate::raubzeug::halstuch();
+        }
+        t.clone()
+    });
+    let Some(mesh) = mesh.filter(|_| knochen >= 0 && hals >= 0) else { return };
+    let mut an = BoneAttachment3D::new_alloc();
+    gestell.add_child(&an);
+    an.add_to_group("kleid");
+    an.set_bone_name(&brust);
+    let (ruhe, kopf) = (gestell.get_bone_global_rest(knochen), gestell.get_bone_global_rest(hals));
+    let mut stueck = MeshInstance3D::new_alloc();
+    stueck.set_mesh(&mesh);
+    stueck.set_material_override(&crate::raubzeug::tuchstoff());
+    stueck.set_transform(ruhe.affine_inverse() * Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.3 * (m.id % 5) as f32 - 0.6), Vector3::new(0., kopf.origin.y - 0.045, kopf.origin.z - 0.012)));
+    sicht(&stueck, 0., 140.);
+    an.add_child(&stueck);
+}
 /// What somebody has tied to the back or the belt.
 fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
     if t.buendel > 0 {
@@ -327,6 +358,9 @@ fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
             an.add_child(&stueck);
         }
     }
+    if matches!(m.rolle, Rolle::Raeuber(_)) && RAEUBERKLEID.contains(&t.kleid) {
+        halstuch(m, gestell);
+    }
     let gurt = match t.kleid {
         "spielmann" => ("laute", "mann_chest"),
         "bader" => ("badertasche", "mann_pelvis"),
@@ -368,6 +402,8 @@ impl Stufen {
 /// Where in the run the legs stand farthest apart, for whoever slides on it over the ice.
 const GLEITEN: f32 = 0.93;
 /// Where the lantern hangs, seen from the pelvis.
+/// Where the left hand closes round a shaft, in the frame of its bone.
+const FAUST: Vector3 = Vector3::new(0.0047, -0.0728, 0.084);
 const GURTLAMPE: Vector3 = Vector3::new(0.235, 0.02, -0.06);
 const HUELLE: Aabb = Aabb { position: Vector3::new(-2., -0.9, -2.), size: Vector3::new(4., 3.6, 4.) };
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
@@ -397,10 +433,14 @@ pub struct Leute {
     kreise: HashMap<(u32, u32), duell::Kreis>,
     /// Those at the fire outside who are not in the rules yet.
     gestalten: Vec<Figur>,
+    fackeln: crate::raubzeug::Fackeln,
+    /// By band: where its torch burns, who has it, where he stands and how bright it is.
+    pub feuer: Vec<(u32, Vector3, Vector3, f32)>,
+    liegendes: crate::raubzeug::Liegendes,
 }
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
-const MIT_WAFFE: [(&str, &str, &str, &str); 16] = [
+const MIT_WAFFE: [(&str, &str, &str, &str); 31] = [
     ("spiesslauf", "rennen", "wachgang_tag", "schlag"),
     ("bogenlauf", "rennen", "bogen_stehen", "bogen_stehen"),
     ("bogengang", "gehen", "bogen_stehen", "bogen_stehen"),
@@ -417,6 +457,22 @@ const MIT_WAFFE: [(&str, &str, &str, &str); 16] = [
     ("bogen_staunen", "staunen", "", "bogen_stehen"),
     ("bogen_winken", "winken", "", "bogen_stehen"),
     ("bogen_zeigen", "zeigen", "", "bogen_stehen"),
+    // Robbers: club or axe before the chest, or the spear at the shoulder, and in the other hand a shield or the torch.
+    ("raub_gehen", "gehen", "kampf_stehen", "kampf_stehen"),
+    ("raub_rennen", "rennen", "kampf_stehen", "kampf_stehen"),
+    ("raub_rufen", "rufen", "kampf_stehen", ""),
+    ("raub_lachen", "lachen", "kampf_stehen", ""),
+    ("raub_zeigen", "zeigen", "kampf_stehen", "~"),
+    ("raub_reden", "reden", "kampf_stehen", ""),
+    ("raubspiess_gehen", "gehen", "wachgang_tag", "kampf_stehen"),
+    ("raubspiess_rennen", "rennen", "wachgang_tag", "kampf_stehen"),
+    ("fackel_gehen", "gehen", "kampf_stehen", "leuchten"),
+    ("fackel_rennen", "rennen", "kampf_stehen", "leuchten"),
+    ("fackel_stehen", "kampf_stehen", "", "leuchten"),
+    ("fackel_suchen", "suchen", "kampf_stehen", "leuchten"),
+    ("fackelspiess_gehen", "gehen", "wachgang_tag", "leuchten"),
+    ("fackelspiess_rennen", "rennen", "wachgang_tag", "leuchten"),
+    ("fackelspiess_stehen", "wache_stehen_tag", "", "leuchten"),
 ];
 fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
     let hol = |n: &str| alle.get_animation(&StringName::from(&format!("{art}_{n}")));
@@ -708,6 +764,7 @@ impl Leute {
         for (_, mut f) in self.figuren.drain() {
             f.knoten.queue_free();
         }
+        self.liegendes.leer();
     }
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
@@ -725,7 +782,7 @@ impl Leute {
             }
         }
         let (vorlagen, schrank, stoff) = vorlagen(&buch);
-        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, staemme: HashMap::new(), raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![] }
+        Self { wurzel, vorlagen, schrank, stoff, buch, betten: HashMap::new(), figuren: HashMap::new(), ruhe: vec![], schlaege: vec![], traegt: [None; 3], nass: false, staemme: HashMap::new(), raender: raender(), rammtakt: 0., alarm: 0., blicke: Default::default(), kreise: HashMap::new(), gestalten: vec![], fackeln: Default::default(), feuer: vec![], liegendes: Default::default() }
     }
     /// The parts for one person: body, head and, if the trade or the frost asks for it, hat and cape.
     fn stuecke(&self, m: &Mensch, t: &Tracht) -> Vec<String> {
@@ -896,6 +953,7 @@ impl Leute {
             tanz: Vector3::ZERO,
             versatz: Default::default(),
             hinkt: 0.,
+            liegt: false,
             dreh: 0.,
             schwenk: (Vector3::ZERO, 0.),
             karrenblick: f32::NAN,
@@ -905,6 +963,7 @@ impl Leute {
             dritte: None,
             laterne: None,
             gurtlampe: None,
+            fackel: None,
             reif: None,
             flamme: None,
             rand: None,
@@ -1080,7 +1139,12 @@ impl Leute {
             }
         }
         let auge = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d()).map_or(Vector3::ZERO, |k| k.get_global_position());
+        for ort in self.liegendes.zeige(dt * tempo) {
+            self.schlaege.push(Schlag { was: "klirrt", ort, blick: 0. });
+        }
         let paare = tanzpaare(welt);
+        self.fackeln.waehle(welt, nacht > 0.02, dt * tempo);
+        self.feuer.clear();
         self.duelle(welt, anteil, dt * tempo);
         let traeger = welt.lasttraeger();
         // What the stories put into hands and on heads.
@@ -1103,8 +1167,7 @@ impl Leute {
                 // Whoever is sent by a lord wears his colours.
                 _ if welt.herr_von(m).is_some() => herrenkleid(welt, m),
                 Rolle::Raeuber(_) if welt.ist_dieb(m) => "dieb",
-                // A band is thrown together from all corners.
-                Rolle::Raeuber(_) => ["raeuber", "raufbold", "strolch", "fuchs", "blech"][m.id as usize % 5],
+                Rolle::Raeuber(_) => RAEUBERKLEID[m.id as usize % 5],
                 Rolle::Haendler(_) => [("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0)).map_or("kraemer", |n| n.1),
                 Rolle::Fremder => match m.gesicht {
                     40..=46 => "spielmann",
@@ -1400,6 +1463,34 @@ impl Leute {
                     clip = mit;
                 }
             }
+            // Out to rob, nobody walks about with empty hands.
+            let traegt_licht = self.fackeln.hat(m.id);
+            if m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && laedt.is_none() && art != "kind" && crate::raubzeug::unterwegs(welt, m) {
+                let waffe = crate::raubzeug::traegt_waffe(m);
+                let spiess = waffe == "spiess";
+                let stamm = match clip[art.len() + 1..].trim_end_matches("_2") {
+                    "gehen" | "gehen_matt" => "gehen",
+                    "rennen" => "rennen",
+                    "stehen" | "stehen_matt" => "stehen",
+                    x @ ("rufen" | "lachen" | "zeigen" | "reden" | "suchen") => x,
+                    _ => "",
+                };
+                let name = match (stamm, spiess, traegt_licht.is_some()) {
+                    ("", ..) => None,
+                    ("suchen", _, true) => Some("fackel_suchen".to_string()),
+                    ("suchen", ..) => None,
+                    (x @ ("gehen" | "rennen" | "stehen"), true, true) => Some(format!("fackelspiess_{x}")),
+                    (x @ ("gehen" | "rennen" | "stehen"), false, true) => Some(format!("fackel_{x}")),
+                    ("stehen", ..) => Some("kampf_stehen".into()),
+                    (x @ ("gehen" | "rennen"), true, _) => Some(format!("raubspiess_{x}")),
+                    (x, true, _) => Some(format!("spiess_{x}")),
+                    (x, ..) => Some(format!("raub_{x}")),
+                };
+                if let Some(x) = name.map(|n| format!("{art}_{n}")).filter(|x| self.buch.clips.contains_key(x)) {
+                    clip = x;
+                    haelt = waffe;
+                }
+            }
             if let Some((was, art_)) = lasten.get(&m.id) {
                 let stamm = match (art_, m.haltung) {
                     (Trage::Hand, _) => None,
@@ -1480,6 +1571,12 @@ impl Leute {
                     haelt = &self.buch.clips[&clip].geraet;
                 }
             }
+            if m.haltung == Haltung::Abwehr && f.versatz.weise == duell::Weise::Weicht {
+                let name = format!("{art}_ausweichen");
+                if self.buch.clips.contains_key(&name) {
+                    clip = name;
+                }
+            }
             // The plan is one tick ahead of the hands: until the next action they finish this one.
             let zuletzt = f.haelt.clone();
             if matches!(m.haltung, Haltung::Ablegen | Haltung::Heben)
@@ -1490,6 +1587,14 @@ impl Leute {
             {
                 clip.clone_from(&f.clip);
                 haelt = &zuletzt;
+            }
+            if m.tot.is_some() && am_gurt(&f.haelt) && f.ding.is_visible() && !f.clip.is_empty() {
+                self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, blick);
+                f.ding.hide();
+                if f.ding2.is_visible() && self.buch.clips.get(&f.clip).and_then(|c| c.zusatz.as_ref()).is_some_and(|z| z.geraet == "schild" || z.geraet == "bogen") {
+                    self.liegendes.faellt(welt, &mut self.wurzel, &f.ding2, "schild", blick);
+                    f.ding2.hide();
+                }
             }
             let clip_neu = clip != f.clip;
             let c = self.buch.clips.get(&clip).unwrap_or(&leer);
@@ -1632,6 +1737,10 @@ impl Leute {
                 }
             }
             let alt = f.seit;
+            if m.tot.is_some() && m.leben <= 0. && !f.liegt && (0.84..2.).contains(&(m.seit + anteil * regeln::SCHRITT)) {
+                f.liegt = true;
+                self.schlaege.push(Schlag { was: "sturz", ort: p - Vector3::new(blick.sin(), 0., blick.cos()) * 0.7, blick });
+            }
             if let Some(t) = takt {
                 f.seit = t;
                 // The clock of the rules sets the place, but the blend from the last clip runs on its own:
@@ -1670,7 +1779,13 @@ impl Leute {
                         Haltung::Schmieden => ort += vor * 0.25 - Vector3::UP * 0.119,
                         _ => {}
                     }
-                    self.schlaege.push(Schlag { was: laut(m), ort, blick });
+                    let was = match laut(m) {
+                        "schild" if f.versatz.weise == duell::Weise::Weicht => "vorbei",
+                        "schild" if traegt_licht.is_some() => "schild_feuer",
+                        "schild" => m.gegner.and_then(|g| welt.wer(g)).map_or("schild_holz", |g| anprall(welt, g)),
+                        x => x,
+                    };
+                    self.schlaege.push(Schlag { was, ort, blick });
                 }
             }
             if clip_neu {
@@ -1732,7 +1847,28 @@ impl Leute {
                 }
             }
             // The watchman's lantern lights his way, by day it stays at home.
-            let laterne = c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
+            let laterne = traegt_licht.is_none() && c.zusatz.as_ref().is_some_and(|z| z.geraet == "laterne");
+            let verloren = match m.rolle {
+                Rolle::Raeuber(b) if m.tot.is_some() && m.bahre.is_none() && f.fackel.is_some() => Some(b),
+                _ => None,
+            };
+            if let Some(bande) = traegt_licht.or(verloren) {
+                // In a fight it takes the place of the shield.
+                f.ding2.hide();
+                if f.fackel.is_none() {
+                    f.fackel = Some(self.fackeln.neu(&mut f.knoten));
+                }
+                let i = f.gestell.find_bone(&format!("{art}_hand_l"));
+                if let (Some(x), true) = (&mut f.fackel, i >= 0) {
+                    let faust = f.gestell.get_bone_global_pose(i) * FAUST;
+                    if let Some((licht, hell)) = x.halte(m, faust, dt * tempo) {
+                        let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+                        self.feuer.push((bande, p + dreh * licht, p, hell));
+                    }
+                }
+            } else if let Some(x) = f.fackel.take() {
+                x.weg();
+            }
             let an = laterne && nacht > 0.02;
             if laterne && f.ding2.is_visible() != an {
                 f.ding2.set_visible(an);
@@ -1893,7 +2029,7 @@ impl Leute {
                     continue;
                 }
                 let m = Mensch { id: 4_000_000_000 + k as u32, wer: Wer::Mann, gesicht: 100 + (k as u8 * 5) % 16, rolle: Rolle::Raeuber(0), ort: p, ..Default::default() };
-                let kleid = ["raeuber", "raufbold", "strolch", "fuchs", "blech"][k % 5];
+                let kleid = RAEUBERKLEID[k % 5];
                 let Some(mut f) = self.figur(&m, &Tracht { kleid, ..Default::default() }) else { continue };
                 let clip = if sitzt { ["mann_sitzen", "mann_sitzen_trinken", "mann_sitzen_reden"][k % 3] } else { "mann_stehen" };
                 f.spieler.play_ex().name(clip).done();
@@ -2136,7 +2272,7 @@ fn am_gurt(name: &str) -> bool {
 }
 
 /// These stay on the back. The rest is too long for it, or belongs to a place.
-const BLEIBT: [&str; 7] = ["axt", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
+const BLEIBT: [&str; 8] = ["axt", "keule", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
 fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
     if !ding.is_visible() {
         return;
@@ -2418,6 +2554,15 @@ fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
 /// At the straw man the spear goes in point first, and the guard stands as in earnest.
 fn uebt(m: &Mensch) -> bool {
     m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung))) && !matches!(m.plan.front(), Some(Tun::Geh(_)))
+}
+/// What meets a shield: iron rings and strikes sparks, a shaft or a club only tears splinters out of the wood.
+fn anprall(welt: &Welt, wer: &Mensch) -> &'static str {
+    let eisen = match wer.rolle {
+        Rolle::Raeuber(_) => crate::raubzeug::traegt_waffe(wer) == "axt",
+        // A pitchfork has little iron to it.
+        _ => welt.schuetze(wer) || welt.bewaffnet(wer) && wer.id % 2 == 0,
+    };
+    if eisen { "schild_eisen" } else { "schild_holz" }
 }
 /// What a hit is, for the ear and for the splinters.
 fn laut(m: &Mensch) -> &'static str {

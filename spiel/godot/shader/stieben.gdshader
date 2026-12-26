@@ -15,13 +15,18 @@ void vertex(){
     float a=1.-smoothstep(.42,1.,t);
     los=vec3(fract(float(INSTANCE_ID)*vec2(.618,.382)),t);
     vec3 licht=mix(vec3(.12,.22,.46),vec3(1.),tageslicht);
-    if(art<4){
+    if(art<4 || art==9){
         // Road dust, flour, breath and snow dust.
         r*=.6+2.2*t;
         float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
         float gold=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
         vec3 c=art==0 ? vec3(.71,.49,.25) : (art==1 ? vec3(1.,.84,.53) : vec3(.78,.89,1.));
         ton=vec4(c*licht+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen),a*smoothstep(0.,.11,t)*(art==2 ? .19 : .46)); // Breath is a haze, not a ball of wool.
+        if(art==9){
+            // Kicked up in a fight: a low burst that hides the foot for a moment.
+            d.y*=.62;
+            ton=vec4(vec3(.50,.40,.29)*licht+vec3(.62,.36,.15)*gold*(.15+gegen*gegen),a*smoothstep(0.,.06,t)*.36);
+        }
         if(art==0){
             // What feet stir up stays low and thin; only step after step makes it a trail.
             r*=1.+.55*fract(float(INSTANCE_ID)*.618);
@@ -46,7 +51,7 @@ void vertex(){
 void fragment(){
     vec2 d=abs(UV-.5);
     float f=1.-smoothstep(.14,.49,length(d));
-    if(art<4){
+    if(art<4 || art==9){
         // No two puffs alike, and each one comes apart as it drifts.
         float grob=texture(rausch,UV*.45+los.xy).r;
         float fein=texture(rausch,UV*.95+los.yx+(grob-.5)*.4+los.z*.12).r;

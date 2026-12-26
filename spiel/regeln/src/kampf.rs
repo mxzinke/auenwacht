@@ -153,6 +153,8 @@ pub fn schlagzeit(seit: f32, anteil: f32, kontakt: f32) -> f32 {
     if t < TREFFER { t * kontakt / TREFFER } else { kontakt + (t - TREFFER) * (HIEB - kontakt) / (HIEB - TREFFER) }
 }
 pub const HIEB: f32 = 1.5;
+/// From here on the next blow of a quick exchange may follow.
+const RASCH: f32 = 10. * crate::SCHRITT;
 /// What a good blow costs somebody without mail.
 pub(crate) const SCHNEID: f32 = 0.27;
 /// Between the two of a pair: here the blades reach body and shield.
@@ -387,6 +389,9 @@ impl Welt {
         let hell = self.stunde() > if b.beute > 0 && abstand(m.ort, b.start) < 12. { 4.6 } else { 5. } && self.stunde() < 20.;
         if b.atem > 0. && !b.flieht && m.traegt.is_none() && !self.drinnen(m.ort) {
             self.luft_holen(m, &b, &mut p);
+            return p;
+        }
+        if !b.flieht && self.beistehen(m, &mut p) {
             return p;
         }
         if m.traegt.is_some() && self.ungestoert(id) {
@@ -956,9 +961,23 @@ impl Welt {
                     tote.push(z.id);
                 }
             }
-            if vorher < HIEB && jetzt >= HIEB {
-                let wechsel = self.zufall.zahl() < 0.62;
-                let pause = -self.zufall.zwischen(0.25, 1.1);
+            // Now and then one blow comes hard on the other: the answer after a parry, or straight after him. In between
+            // they get their breath back and circle, so that a fight lasts as long as with an even beat.
+            let rasch = if vorher < RASCH && jetzt >= RASCH && self.leute[j].leben > 0. {
+                let antwort = self.zufall.zahl() < 0.62;
+                ((!antwort || !self.leute[i].sitzt) && self.zufall.zahl() < if antwort { 0.7 } else { 0.315 }).then_some(antwort)
+            } else {
+                None
+            };
+            if rasch.is_some() || vorher < HIEB && jetzt >= HIEB {
+                let wechsel = rasch.unwrap_or_else(|| self.zufall.zahl() < 0.62);
+                let pause = -if rasch.is_some() {
+                    0.1
+                } else if self.zufall.zahl() < 0.75 {
+                    self.zufall.zwischen(0.25, 1.1)
+                } else {
+                    self.zufall.zwischen(1.9, 3.4)
+                };
                 let m = &mut self.leute[i];
                 (m.haltung, m.seit) = (Haltung::Stehen, 0.);
                 m.schlag = if wechsel { WARTET } else { pause };

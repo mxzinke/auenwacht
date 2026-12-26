@@ -208,6 +208,8 @@ impl Rohform {
     }
 }
 pub struct Haeuser {
+    /// The gate under the ram, and the seconds since the last blow.
+    pub rammstoss: Option<(u32, f32)>,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
@@ -462,7 +464,7 @@ impl Haeuser {
         schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
         geraete_dazu(crate::festplatz::eigenes(&stoffe));
-        Self {
+        Self { rammstoss: None,
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             wurzel,
@@ -891,7 +893,12 @@ impl Haeuser {
                 }
                 if b.art == Art::Tor {
                     let s = b.wehr.as_ref().map_or(0., |w| w.schaden);
-                    h.auf = if s > h.wunde + 0.001 { 1. } else { (h.auf - 1.7 * dt * tempo).max(0.) };
+                    // Under the ram it shakes with every blow and calms down in between.
+                    h.auf = match self.rammstoss {
+                        Some((tor, seit)) if tor == b.id => (-3. * seit).exp(),
+                        _ if s > h.wunde + 0.001 => 1.,
+                        _ => (h.auf - 1.7 * dt * tempo).max(0.),
+                    };
                     h.wunde = s;
                 }
                 let n = h.alt.len();
