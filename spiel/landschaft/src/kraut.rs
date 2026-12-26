@@ -225,13 +225,19 @@ impl Kraut {
         boden.binde(&mut gras);
         let mut holz = stoff("bruchholz", &["borke"]);
         boden.binde(&mut holz);
+        // The kinds of the meadow share one.
+        let einzeln = |a: usize| WIESENARTEN.iter().all(|w| w.0 != a);
+        static FORMEN: std::sync::OnceLock<Vec<Netz>> = std::sync::OnceLock::new();
+        if FORMEN.get().is_none() {
+            let _ = FORMEN.set(crate::atem::viele(&(0..=WIESE).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
+        }
         let buendel: Vec<_> = (0..=WIESE)
             .map(|a| {
-                // The kinds of the meadow share one.
-                if WIESENARTEN.iter().any(|w| w.0 == a) {
+                if !einzeln(a) {
                     return ArrayMesh::new_gd();
                 }
-                form(a).fertig(match a {
+                crate::atem::atme();
+                FORMEN.get().unwrap()[a].fertig(match a {
                     STEIN | FELS | BLOCK => &fels,
                     HALM | HALM_FERN => &gras,
                     HOLZ => &holz,
@@ -261,6 +267,7 @@ impl Kraut {
                 let v = j as f32 * 16.;
                 let mitte = ort(land, [x + 8., v + 8.]);
                 let mut orte: [Vec<Transform3D>; ARTEN] = Default::default();
+                crate::atem::atme();
                 for _ in 0..1500 {
                     let p = [x + z.zahl() * 16., v + z.zahl() * 16.];
                     // Tussocks stand together, between them the grass is short.
@@ -566,6 +573,7 @@ impl Kraut {
         let mut frei = if self.beete.is_empty() { usize::MAX } else { 700 };
         while frei > 0 && !self.offen.is_empty() {
             let f = self.offen.remove(0);
+            crate::atem::atme();
             let mut knoten = Node3D::new_alloc();
             self.feld.add_child(&knoten);
             let mut gruppen = vec![];

@@ -278,8 +278,14 @@ fn treppenturm(w: &mut Werk, m: V, r: f32, oben: f32, spitz: f32, (s, c): (Stoff
         // Slits follow the winding stair.
         for i in 0..2 {
             turm::rundum(w, m + Y * (1.05 + i as f32 * 0.8), 0.95 - i as f32 * 0.85, r - 0.02, |w| {
-                w.block(0.34, Bruchstein, STEIN * 1.45, Y * 0.2, V(0.36, 0.66, 0.11));
-                w.tafel(0.936, Glas, FENSTER, V(0., 0.2, 0.06), X * 0.08, Y * 0.22);
+                // Hewn stones of different length round it, in the tone of the wall.
+                for (y, breit, hoch, ton) in [(-0.09, 0.42, 0.12, 1.08), (0.49, 0.36, 0.14, 1.14)] {
+                    w.block(0.34, Bruchstein, STEIN * ton, Y * y, V(breit, hoch, 0.13));
+                }
+                for (x, y, hoch, breit) in [(-0.13, 0.1, 0.26, 0.13), (-0.115, 0.325, 0.19, 0.1), (0.115, 0.07, 0.2, 0.1), (0.13, 0.295, 0.25, 0.13)] {
+                    w.block(0.34, Bruchstein, STEIN * (1. + 0.5 * y), V(x, y, 0.), V(breit, hoch, 0.1));
+                }
+                w.tafel(0.936, Glas, FENSTER, V(0., 0.2, 0.03), X * 0.075, Y * 0.22);
             });
         }
     }
