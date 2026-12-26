@@ -238,7 +238,9 @@ impl Waechter {
                 let hand = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.tauglich() && m.fuhre == Fuhre::Hand);
                 let werkt = matches!(b.art.weise(), Weise::Werk(..) | Weise::Wald | Weise::Angeln | Weise::Bruch | Weise::Stollen);
                 let lage = if werkt && b.ruhe > 300. { w.lage(b.id) } else { Lage::Ruht };
-                r.still = if hand && lage == Lage::Arbeitet { r.still + 5. } else { 0. };
+                // Trunks lie scattered all over the valley: whoever brings one from far away is at work too.
+                let holt = w.leute.iter().any(|m| m.arbeit == Some(b.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..) | Wirkung::Gib(..)))));
+                r.still = if hand && !holt && lage == Lage::Arbeitet { r.still + 5. } else { 0. };
                 if r.still > 900. {
                     let l: Vec<_> = w.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(wer).collect();
                     aus.push(("Betrieb hat alles und ruht".into(), format!("{} | {}", was(b), l.join(" | "))));
