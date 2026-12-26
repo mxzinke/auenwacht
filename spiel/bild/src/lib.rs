@@ -137,6 +137,8 @@ struct Spiel {
     merkzettel: String,
     /// The window is closing. Godot still asks for one more picture, and in that nobody shall begin a new village and put the old one aside.
     feierabend: bool,
+    /// Since when every sound has been told to stop.
+    verstummt: Option<std::time::Instant>,
     /// The first time on this machine: most of the wait is for the driver of the chip, see `Umzug`.
     kalt: bool,
     /// Seconds since everything stands and only that is missing.
@@ -574,6 +576,7 @@ impl INode3D for Spiel {
             vorgelesen: None,
             merkzettel: String::new(),
             feierabend: false,
+            verstummt: None,
             kalt: false,
             farbzeit: 0.,
             gelesen: Default::default(),
@@ -804,7 +807,7 @@ impl INode3D for Spiel {
         if let Some(a) = &mut self.auftritt {
             if a.verabschiedet() {
                 if a.geht(g, dt) {
-                    self.feierabend = true;
+                    self.mach_feierabend();
                     self.base().get_tree().quit();
                 }
                 return;
@@ -1181,10 +1184,11 @@ impl INode3D for Spiel {
                 let gut = self.speichern(0);
                 godot_print!("Fenster zu, gesichert: {gut}");
             }
-            self.feierabend = true;
+            self.mach_feierabend();
         }
     }
     fn exit_tree(&mut self) {
+        self.mach_feierabend();
         zeichenfaden::abschied(self.zeichenfaden);
         self.warte_auf_sicherung();
         platzsuche::ruhe();
@@ -1197,6 +1201,9 @@ impl INode3D for Spiel {
         tiere::vergiss();
         tafel::vergiss();
         formen::FERTIG.take();
+        // The mixer lets go of a sound only in its next round, and Godot does not wait for it.
+        let rest = std::time::Duration::from_millis(60).saturating_sub(self.verstummt.map_or(Default::default(), |v| v.elapsed()));
+        std::thread::sleep(rest);
     }
     fn unhandled_input(&mut self, e: Gd<InputEvent>) {
         self.eingabe(e);
@@ -1621,6 +1628,19 @@ impl Spiel {
         self.dreh = None;
         if let Some(t) = &mut self.teile {
             t.tafel.sofort();
+        }
+    }
+    /// The last picture has been drawn: nothing moves any more, and nothing sounds.
+    fn mach_feierabend(&mut self) {
+        self.feierabend = true;
+        if self.verstummt.is_some() {
+            return;
+        }
+        self.verstummt = Some(std::time::Instant::now());
+        for art in ["AudioStreamPlayer", "AudioStreamPlayer3D"] {
+            for mut k in self.base().find_children_ex("*").type_(art).owned(false).done().iter_shared() {
+                k.call("stop", &[]);
+            }
         }
     }
     /// Wendelin has the last word, if somebody is there to hear it.
@@ -2081,7 +2101,7 @@ impl Spiel {
                     // From the title there is nothing left to save.
                     if !self.spielt() {
                         if !self.gute_nacht(false) {
-                            self.feierabend = true;
+                            self.mach_feierabend();
                             self.base().get_tree().quit();
                         }
                         return;
