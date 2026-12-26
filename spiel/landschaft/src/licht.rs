@@ -71,16 +71,16 @@ impl Licht {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabbild", "vorabschatten"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "kantenlicht", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild", "vorabschatten"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
-                        "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
+                        "gluehen" | "kantenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                         "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
                         "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                         "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                         "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                        "vorabtiefe" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
+                        "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" => (Typ::SAMPLER2D, Variant::nil()),
                         "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                         _ => (Typ::FLOAT, 0f32.to_variant()),
                     };
@@ -174,7 +174,7 @@ impl Licht {
             // As a light of its own, to compare: »wert gf 0 x_gegen 1«.
             "x_gegen" => self.gegen.set_visible(an),
             "x_kanten" => {
-                crate::fugen::KANTEN.set(an);
+                RenderingServer::singleton().global_shader_parameter_set("kantenlicht", &(an as u8 as f32).to_variant());
                 self.linien.set_visible(an && crate::vorab::nebenher());
             }
             "x_himmel" => {
