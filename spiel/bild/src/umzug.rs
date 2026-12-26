@@ -11,6 +11,11 @@ use vorhang::Vorhang;
 const HAPPEN: f64 = 26.;
 /// Where a picture takes long anyway, because chip or cores are busy, the village gets as much of the time again, up to here. Otherwise it would be all pictures and no village.
 const GROSSER_HAPPEN: f64 = 60.;
+/// Two pictures in a row slower than this: nothing moves smoothly here any more, and with small bites the village would take minutes. Then it gets half as much as a picture takes, up to that.
+const ZAEH: (f64, f64) = (200., 250.);
+fn happen(bild: f64, davor: f64) -> f64 {
+    (bild * 0.5).clamp(HAPPEN, if bild.min(davor) > ZAEH.0 { ZAEH.1 } else { GROSSER_HAPPEN })
+}
 /// How much of the way the cart has gone when everything stands, but this machine has yet to learn how to draw it.
 const BAUEN: f32 = 0.55;
 type Fertig = (Welt, Teile, Option<Beiwagen>);
@@ -22,6 +27,8 @@ pub struct Umzug {
     tafel: Rc<RefCell<Option<Tafel>>>,
     /// When the last share of work ended.
     zuletzt: std::time::Instant,
+    /// How long the picture before the last one took, in milliseconds.
+    davor: f64,
     danach: Option<Danach>,
     /// What somebody has to be told as soon as there is a sheet to write it on.
     ruft: Option<String>,
@@ -324,7 +331,7 @@ impl Spiel {
             drop(ganz);
             (welt, t, beiwagen)
         });
-        Umzug { arbeit, tafel: tafeln, zuletzt: std::time::Instant::now(), danach: None, ruft: None }
+        Umzug { arbeit, tafel: tafeln, zuletzt: std::time::Instant::now(), davor: 0., danach: None, ruft: None }
     }
     fn zieh_ein(&mut self, teile: Teile) {
         self.teile = Some(teile);
@@ -350,7 +357,7 @@ impl Spiel {
         self.uhr += dt;
         let fertig = heil::teil("Umzug", || self.umzug.as_mut().and_then(|u| {
             let bild = u.zuletzt.elapsed().as_secs_f64() * 1e3;
-            let fertig = u.arbeit.weiter((bild * 0.5).clamp(HAPPEN, GROSSER_HAPPEN));
+            let fertig = u.arbeit.weiter(happen(bild, std::mem::replace(&mut u.davor, bild)));
             u.zuletzt = std::time::Instant::now();
             fertig
         }));
@@ -545,5 +552,19 @@ impl Spiel {
             }
         }
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn grosse_happen_nur_wenn_es_ohnehin_stockt() {
+        assert_eq!(happen(16., 16.), HAPPEN);
+        assert_eq!(happen(100., 100.), 50.);
+        // One slow picture alone is no reason.
+        assert_eq!(happen(600., 16.), GROSSER_HAPPEN);
+        assert_eq!(happen(400., 600.), 200.);
+        assert_eq!(happen(3000., 3000.), ZAEH.1);
     }
 }
