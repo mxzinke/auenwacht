@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bie5vsie63po3"
+path="res://.godot/imported/linse.glsl-d4bfdb1318929d916c3833f014c344a9.res"
+
+[deps]
+
+source_file="res://natur/linse.glsl"
+dest_files=["res://.godot/imported/linse.glsl-d4bfdb1318929d916c3833f014c344a9.res"]
+
+[params]
+
