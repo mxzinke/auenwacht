@@ -12,8 +12,10 @@ use std::collections::VecDeque;
 pub const TEPPICH: u8 = 5;
 const BAHN: f32 = 35.2;
 /// Where the loom stands and where the weaver does, seen from the house.
-pub const WEBSTUHL: Ort = [0.7, 5.92];
-const WEBER: Ort = [0.15, 5.92];
+pub const WEBSTUHL: Ort = [0.55, 6.02];
+/// Where the cloth looks, so that one sees it from the street past the weaver's shoulder.
+pub const WEBBLICK: f32 = -50. * std::f32::consts::PI / 180.;
+const WEBER: Ort = [0.13, 6.37];
 /// As far as somebody walks from home to work here.
 const NACHBAR: f32 = 48.;
 
