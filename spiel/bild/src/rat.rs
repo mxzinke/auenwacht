@@ -1139,7 +1139,7 @@ fn kirche(welt: &Welt) -> Option<Rat> {
         } else {
             heute(welt, &["Lotrecht will {n} Taler, dann baut er weiter. Ich hab ihm Suppe gegeben. Die hat er auch genommen.", "Für den nächsten Teil der Kirche fehlen Taler. {n} braucht er. Verkauf den Händlern was, am besten viel."]).replace("{n}", &preis.to_string())
         };
-        return Some(Rat { text, warum: hausbild(Art::Stadtkirche), was: if reich { ("knopf", "anliegen".into()) } else { ("ware", "taler".into()) }, art: None, tu: if reich { tu } else { Wunsch::Blatt(Some(Blatt::Markt)) }, eilt: false });
+        return Some(Rat { text, warum: hausbild(Art::Stadtkirche), was: if reich { ("knopf", "frage".into()) } else { ("ware", "taler".into()) }, art: None, tu: if reich { tu } else { Wunsch::Blatt(Some(Blatt::Markt)) }, eilt: false });
     }
     let Lage::WartetBau(w) = welt.lage(b.id) else { return None };
     let r = abhilfe(welt, w, b.fehlt(w), 2).filter(|_| welt.baustoff_fehlt(b))?;

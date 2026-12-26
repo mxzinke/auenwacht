@@ -1024,7 +1024,8 @@ fn thema(x: Thema) -> Eintrag {
         ),
         T::Bitten => (
             "Wer am Burgtor wartet, will etwas.",
-            vec![reihe("Dank", lohn(&[Anliegen::Dach, Anliegen::Wache, Anliegen::Fest, Anliegen::Tuch, Anliegen::Werkzeug, Anliegen::Weg, Anliegen::Holz, Anliegen::Essen, Anliegen::Bier])),
+            vec![
+                reihe("Dank", lohn(&[Anliegen::Dach, Anliegen::Wache, Anliegen::Fest, Anliegen::Tuch, Anliegen::Werkzeug, Anliegen::Weg, Anliegen::Holz, Anliegen::Essen, Anliegen::Bier])),
                 reihe("Zeit", vec![
                     Bild(z("knopf", "frage"), "1 Tag".into(), "So lange wartet jemand auf Ja oder Nein"),
                     Bild(z("grund", "wort"), format!("{} bis {}", crate::tafel::antwort::dauerwort(Anliegen::Holz.frist(true) as f32 * 24.), crate::tafel::antwort::dauerwort(Anliegen::Fest.frist(true) as f32 * 24.)), "So lange gilt dein Wort"),
