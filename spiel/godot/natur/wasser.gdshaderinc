@@ -143,14 +143,15 @@ void fragment() {
     float fresnel=.085+.735*pow(1.-clamp(dot(n,auge),0.,1.),3.4);
     float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
     // In the evening the sky is gold only where the sun goes down, above and behind it is blue already.
-    float zur=smoothstep(-.35,.95,dot(normalize(spiegel.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
-    vec3 horizont=mix(vec3(.42,.58,.64),mix(vec3(.36,.33,.44),vec3(1.10,.54,.20),zur),abend*.9);
-    vec3 oben=mix(vec3(.20,.42,.62),mix(vec3(.10,.19,.37),vec3(.30,.25,.33),zur*.80),abend);
-    vec3 himmel=mix(horizont,oben,smoothstep(.05,.8,spiegel.y));
+    float zur=smoothstep(.30,1.02,dot(normalize(spiegel.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
+    // Warm is only what the wave turns to the low sky over the sun. Whoever looks down from above sees the cool one overhead.
+    vec3 horizont=mix(vec3(.42,.58,.64),mix(vec3(.13,.24,.32),vec3(.70,.47,.20),zur),abend*.9);
+    vec3 oben=mix(vec3(.20,.42,.62),vec3(.050,.165,.205),abend);
+    vec3 himmel=mix(horizont,oben,smoothstep(.05,mix(.8,.55,abend),spiegel.y));
     // Clouds drift over the mirror.
     himmel*=.86+.40*boe;
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
-    himmel=mix(himmel,vec3(.80,.82,.80),wolke*.28);
+    himmel=mix(himmel,mix(vec3(.80,.82,.80),mix(vec3(.16,.23,.31),vec3(.56,.42,.24),zur*smoothstep(.75,.25,spiegel.y)),abend),wolke*.28);
     // The mirror is lit once more like any other surface, so at noon it starts out darker.
     himmel*=mix(vec3(.46,.56,.64),vec3(1.05,1.,.95),abend);
     // Black water swallows half of it.
@@ -195,7 +196,9 @@ void fragment() {
         schritt*=1.24;
     }
     // A low sun lays the whole sky on the lake, seen from any height.
-    float spiegelt=min(1.,fresnel*(.80+.55*boe)+.52*rand*ruhe*(1.-.45*boe)+(.06+.11*zur)*abend*tageslicht*(1.-.5*talton.a)*(1.-fresnel));
+    float spiegelt=min(1.,fresnel*(.80+.55*boe)+.52*rand*ruhe*(1.-.45*boe)+(.03+.17*zur*smoothstep(.75,.30,spiegel.y))*abend*tageslicht*(1.-.5*talton.a)*(1.-fresnel));
+    // The low light would dye the water itself like skin: the depth keeps its petrol, and sinks with the sun.
+    c*=mix(vec3(1.),vec3(.36,.98,.98),abend*tageslicht);
     c=mix(c,bild,spiegelt);
     float echt=treffer.a*min(1.,fresnel*1.25+.20);
     vec3 dach=mix(vec3(.20,.055,.030),vec3(.48,.53,.58),schnee);
@@ -218,8 +221,6 @@ void fragment() {
     schaum=max(schaum,gischt);
     schaum=max(schaum,am_stein*smoothstep(.38,.56,spitze)*.75);
     schaum=max(schaum,.55*strich*smoothstep(.62,.12,tiefe)*smoothstep(.0,.06,tiefe));
-    // Low light would dye the water brown; it keeps its own blue.
-    c*=mix(vec3(1.),vec3(.80,1.,1.42),abend*tageslicht*(1.-fresnel)*(.8-.7*zur));
     c+=vec3(.42,.52,.52)*ring*.29*(.2+.8*tageslicht);
     float offen=1.;
 #ifdef EIS
