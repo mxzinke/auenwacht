@@ -1585,6 +1585,9 @@ impl Spiel {
                         None => self.weglegen(),
                     }
                     self.gruppe = g;
+                    if g.is_some() {
+                        self.wahl = Wahl::Nichts;
+                    }
                 }
                 Wunsch::Nachlese => {
                     // Under an open sheet nobody would see it.
