@@ -2410,8 +2410,14 @@ impl Spiel {
             _ => {}
         }
         if let Some(t) = &mut self.teile {
+                // Out of the pause it only goes back to the game: whoever closes it did not mean what stands behind.
+                let pause = self.blatt == Some(Blatt::Menue);
             t.tafel.sofort();
         }
+                if pause {
+                    (self.links, self.rechts) = (false, false);
+                    return;
+                }
     }
     /// Whether the mouse is on a panel. The slips above the houses belong to the world.
     fn ueber_tafel(&self) -> bool {
