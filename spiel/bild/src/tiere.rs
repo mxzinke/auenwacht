@@ -346,6 +346,8 @@ struct Tier {
     offen: f32,
     frisch: bool,
     nr: u32,
+    /// Drawn in this picture.
+    zeigt: bool,
 }
 pub struct Tiere {
     wolle: Vec<(u32, u32, Ort, Ort)>,
@@ -561,6 +563,7 @@ impl Tiere {
             offen: 0.,
             frisch: true,
             nr,
+            zeigt: false,
         })
     }
     /// Turns on its feet towards somebody; true as long as that takes.
@@ -585,6 +588,28 @@ impl Tiere {
     #[cfg(werkzeug)]
     pub fn lagen(&self) -> impl Iterator<Item = (&'static str, u32, Ort, f32, bool)> + '_ {
         self.herde.iter().chain(self.zug.values()).map(|t| (t.sorte.name(), t.heim, t.ort, t.knoten.get_position().y, t.sichtbar))
+    }
+    /// Those close to the eye, for gliedmass.rs.
+    #[cfg(werkzeug)]
+    pub fn leiber(&self, auge: Option<Vector3>) -> Vec<crate::gliedmass::Leib> {
+        let nah = |t: &&Tier| t.sichtbar && t.zeigt && !t.clip.is_empty() && t.hoch <= 0. && auge.is_none_or(|a| t.knoten.get_position().distance_to(a) < 26.);
+        self.herde
+            .iter()
+            .chain(self.zug.values())
+            .filter(nah)
+            .filter_map(|t| {
+                let gestell = t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
+                Some(crate::gliedmass::Leib {
+                    id: t.knoten.instance_id().to_i64() as u64,
+                    name: format!("{} {} von {}", t.sorte.name(), t.nr, t.heim),
+                    clip: format!("{}_{}", t.sorte.name(), t.clip),
+                    tut: format!("Ziel {:.1?}{}", t.ziel, if t.eilig { " eilig" } else { "" }),
+                    gestell,
+                    dinge: vec![],
+                    wurzel: t.knoten.get_global_transform(),
+                })
+            })
+            .collect()
     }
     pub fn finde(&self, sorte: &str, nach: Ort) -> Option<(Ort, f32)> {
         let frisst = |t: &Tier| matches!(t.clip, "fressen" | "picken" | "grasen");
@@ -696,7 +721,7 @@ impl Tiere {
             // Hens sleep in their house, pigs too, and hens do not care for wet feathers.
             let nacht = nacht || regen && t.sorte == Sorte::Huhn;
             let drin = nacht && matches!(t.sorte, Sorte::Huhn | Sorte::Schwein) && t.ziel.is_none() && t.noch > 100.;
-            let da = !drin && fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. };
+            let da = !drin && (feld.alle || fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. });
             if da != t.sichtbar {
                 t.sichtbar = da;
                 t.knoten.set_visible(da);
@@ -746,6 +771,7 @@ impl Tiere {
             let p = Vector3::new(t.ort[0], y, t.ort[1]);
             t.lage = Some((p, t.blick));
             let zeigt = t.frisch || feld.sieht(p, 1.6, 260.) || feld.reihum(t.heim * 5 + t.nr);
+            t.zeigt = zeigt;
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * t.groesse), p));
@@ -1235,6 +1261,7 @@ impl Tiere {
             let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.2, 260.) || feld.reihum(m.id);
             t.lage = Some((p, t.blick));
+            t.zeigt = zeigt;
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), p));

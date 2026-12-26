@@ -13,6 +13,8 @@ mod formen;
 mod geraetschaft;
 mod gewerk;
 mod geschichten;
+#[cfg(werkzeug)]
+mod gliedmass;
 mod guss;
 mod haeuser;
 mod hof;
@@ -757,7 +759,10 @@ impl INode3D for Spiel {
         if self.bildzahl == 5 {
             formen::speicher_holen();
         }
-        let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
+        #[allow(unused_mut)]
+        let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl);
+        #[cfg(werkzeug)]
+        self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         t.leute.nass = t.natur.wetter().regen > 0.3;
         t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
         t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);

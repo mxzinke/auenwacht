@@ -147,6 +147,8 @@ struct Figur {
     offen: f32,
     frisch: bool,
     fuesse: Gd<Standfuss>,
+    /// Drawn in this picture, and not one of those behind the eye that only follow now and then.
+    zeigt: bool,
     /// Where the rules last had this person indoors, and the way through the door.
     drin: Option<u32>,
     gang: Option<Gang>,
@@ -843,6 +845,7 @@ impl Leute {
             offen: 0.,
             frisch: true,
             fuesse,
+            zeigt: false,
             drin: m.drin,
             gang: None,
         })
@@ -1216,6 +1219,7 @@ impl Leute {
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
+            f.zeigt = zeigt;
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
             }
@@ -1705,7 +1709,7 @@ impl Leute {
                 }
             }
             // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
-            let nah = zeigt && p.distance_squared_to(auge) < 26. * 26. && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
+            let nah = zeigt && (feld.alle || p.distance_squared_to(auge) < 26. * 26.) && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
             if f.fuesse.is_active() != nah {
                 f.fuesse.set_active(nah);
             }
@@ -1790,6 +1794,25 @@ impl Leute {
             clip: f.clip.clone(),
             nah: f.fuesse.is_active(),
         })
+    }
+    /// Everybody close enough to be measured, for gliedmass.rs.
+    #[cfg(werkzeug)]
+    pub fn leiber(&self, welt: &Welt) -> Vec<crate::gliedmass::Leib> {
+        let nah = |m: &&Mensch| m.tot.is_none();
+        welt.leute
+            .iter()
+            .filter(nah)
+            .filter_map(|m| self.figuren.get(&m.id).filter(|f| f.sichtbar && f.zeigt && !f.clip.is_empty() && f.fuesse.is_active()).map(|f| (m, f)))
+            .map(|(m, f)| crate::gliedmass::Leib {
+                id: m.id as u64,
+                name: format!("{} {}", m.id, m.name),
+                clip: f.clip.clone(),
+                tut: format!("{:?} {:.2} m/s {:?} dann {:?}{}", m.haltung, m.tempo, m.traegt, m.plan.front(), if f.gang.is_some() { " in der Tür" } else { "" }),
+                gestell: f.gestell.clone(),
+                dinge: [&f.ding, &f.ding2].into_iter().chain(f.dritte.as_ref().map(|d| &d.1)).cloned().collect(),
+                wurzel: f.knoten.get_global_transform(),
+            })
+            .collect()
     }
     /// The sixteen nearest to the eye, for the bushes they push through.
     pub fn gaenger(&self, auge: Vector3) {
