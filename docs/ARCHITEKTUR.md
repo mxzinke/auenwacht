@@ -36,5 +36,6 @@ Was bisher half: Das Gelände und die feinen Formen werfen keinen Schatten mehr,
 - **Eigene Tiefenschärfe.** `linse.rs` rechnet nur die oberen Zeilen, in denen etwas weit genug weg ist. Godots Linse geht viermal über das ganze Bild und löst die Tiefe noch einmal auf.
 - **Fels hat eine eigene Fläche.** Derselbe Shader wie am Haus, mit `#define FELS` davor (`formen.rs`). Als Zweig im Haus-Shader bezahlte ihn jede Wand mit.
 - **Mit dem Zeichenfaden (»Mehr Kerne«) fallen die Haken weg:** Dann rechnet Godot Auflösung, Glühen und Linse selbst, das Bild ist dasselbe, der Chip braucht länger.
+- **Ein Netz für die ganze Wiese.** Gras, Rispen und Blumen teilen sich zwei Karten, `kraut.gdshader` schneidet sie je Pflanze zu. Alles außer den Halmen steht in Kacheln von 32 m. Eine neue Wiesenart kommt in `WIESENARTEN` in `kraut.rs` und braucht keinen eigenen Aufruf.
 - **Ferne Halme sind nur ein Dreieck.** Wer außer Reichweite ist, fragt im Shader keine einzige Karte ab.
 - **Stoffe sind BC7,** Normalen RGTC. Nicht verdichtet sind Bilder, deren Zahlen etwas bedeuten (`pflasterlage`, `streu`, `windbild`, `feld`).
