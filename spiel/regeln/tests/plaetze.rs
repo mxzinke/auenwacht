@@ -609,3 +609,57 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
     assert!(zu_zweit > 0, "nobody of one house swept together, the test saw nothing");
     assert_eq!(eng, 0, "{eng} of {zu_zweit} times two of one house swept closer than a metre");
 }
+
+/// Two anglers on one stage stand an arm's length apart, also while one pulls in the catch.
+#[test]
+fn zwei_angler_stehen_nebeneinander() {
+    for saat in 1..=4 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        let id = w.stelle_hin(Art::Fischer, [25., 22.], 0.42);
+        w.bau_mut(id).unwrap().betrieb = bauen::Betrieb::Immer;
+        w.leute.truncate(2);
+        let tuer = w.bau(id).unwrap().tuer();
+        for m in &mut w.leute {
+            (m.arbeit, m.ort) = (Some(id), tuer);
+        }
+        let (mut zu_zweit, mut nah) = (0, f32::MAX);
+        for _ in 0..3600 {
+            w.schritt();
+            let (a, b) = (&w.leute[0], &w.leute[1]);
+            if [a, b].iter().all(|m| matches!(m.haltung, Haltung::Angeln | Haltung::Fang)) {
+                zu_zweit += 1;
+                nah = nah.min(abstand(a.ort, b.ort));
+            }
+        }
+        assert!(zu_zweit > 100, "Saat {saat}: the two never fished together, the test saw nothing");
+        assert!(nah > 1.2, "Saat {saat}: two anglers {nah} m apart");
+    }
+}
+
+/// Where the tables of a tavern stand no bush stays: its guests sat in the leaves.
+#[test]
+fn am_wirtshaustisch_waechst_kein_busch() {
+    let mut gesehen = 0;
+    for saat in 1..=6 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        let burg = w.bauten[0].ort;
+        let buesche: Vec<Ort> = w.land.gebuesch().map(|b| b.0).filter(|o| (25. ..80.).contains(&abstand(*o, burg))).collect();
+        // The table to the right of the door comes to stand right on a bush.
+        for o in buesche.into_iter().step_by(7).take(5) {
+            let id = w.stelle_hin(Art::Taverne, [o[0] - 3.13, o[1] - 6.92], 0.);
+            for _ in 0..20 {
+                w.schritt();
+            }
+            let b = w.bau(id).unwrap().clone();
+            for x in [-3.13, 3.13] {
+                let tisch = b.welt([x, 6.92]);
+                let naechster = w.land.gebuesch().map(|g| abstand(g.0, tisch)).fold(f32::MAX, f32::min);
+                assert!(naechster > 1.2, "Saat {saat}: a bush {naechster} m from the table at {tisch:?}");
+            }
+            gesehen += 1;
+        }
+    }
+    assert!(gesehen >= 20);
+}

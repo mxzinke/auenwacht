@@ -75,7 +75,7 @@ impl Bau {
 impl crate::Art {
     /// What stands before the front: tables with their benches, the heap of hay, dressed stones, the first goods of the row.
     /// Middle and size, seen from the side of the goods.
-    fn vorbau(self) -> &'static [(f32, f32, [f32; 2])] {
+    pub(crate) fn vorbau(self) -> &'static [(f32, f32, [f32; 2])] {
         match self {
             Taverne => &[(-3.13, 6.92, [2.25, 1.9]), (3.13, 6.92, [2.25, 1.9])],
             // Their doors are on the right, so the goods lie on the left.
