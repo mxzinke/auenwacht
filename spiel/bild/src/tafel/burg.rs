@@ -1,0 +1,386 @@
+//! The castle: who lives there, who asks for something, what can be built on.
+use super::*;
+
+pub(super) const ABBLASEN: &str = "Doch nicht. Noch steht kein Stein, alles kommt zurück";
+/// One thing that changes with the next stage.
+pub(super) struct Folge {
+    pub(super) bild: (&'static str, &'static str),
+    pub(super) zahl: String,
+    pub(super) gut: bool,
+    pub(super) sagt: String,
+}
+pub(super) fn folge(ordner: &'static str, name: &'static str, zahl: String, gut: bool, sagt: String) -> Folge {
+    Folge { bild: (ordner, name), zahl, gut, sagt }
+}
+fn mehrkosten(welt: &Welt, n: i32) -> Folge {
+    let wann = if welt.zahlt_sold() { "an jedem Zahltag" } else { "am Zahltag, sobald es einen gibt" };
+    folge("ware", "taler", format!("−{n}"), false, format!("Will gepflegt sein: {n} Taler mehr {wann}"))
+}
+/// What a rank asks for: its picture and its name.
+pub(super) fn bedingung(was: &str) -> (&'static str, &'static str, &'static str) {
+    match was {
+        "leute" => ("knopf", "leute", "Einwohner"),
+        "satt" => ("grund", "satt", "Alle satt"),
+        "warm" => ("grund", "warm", "Alle warm"),
+        "dach" => ("grund", "dach", "Alle unter eigenem Dach"),
+        "winter" => ("zeit", "winter", "Ein Winter ohne Not"),
+        "strasse" => ("bau", "hauptstrasse", "Feste Hauptstraße vom Burgtor über den Markt"),
+        "burg" => ("bau", "burg", "Ausbau der Burg"),
+        "land" => ("knopf", "karte", "Gebiete im Tal"),
+        "ansehen" => ("grund", "wort", "Ansehen bei den Nachbarn"),
+        "gewerke" => ("knopf", "bauen", "Verschiedene Gewerke, die arbeiten"),
+        "vorhaben" => ("bau", "glockenturm", "Ein großes Vorhaben. In der Burg steht, welche es gibt"),
+        "ring" => ("knopf", "ring", "Eine Mauer rundum, mit Tor"),
+        "kirche" => ("bau", "stadtkirche", "Teile der Stadtkirche, die stehen"),
+        _ => ("grund", "dank", "Zufriedene Haushalte"),
+    }
+}
+pub(super) fn burgwirkung(welt: &Welt) -> Vec<Folge> {
+    use regeln::truppe::truhengriff;
+    let stufe = welt.bauten[0].stufe;
+    let [alt, neu] = [stufe, stufe + 1].map(|s| (truhengriff(s) * 100.).round() as i32);
+    let (n, alle) = (stufe + 1, Art::BURG.len());
+    vec![
+        folge("bau", "lager", format!("+{}", regeln::bauen::BURGKELLER), true, format!("Tiefere Keller: {} Ladungen mehr passen in die Burg", regeln::bauen::BURGKELLER)),
+        folge("knopf", "dieb", format!("{neu} %"), true, format!("Kommt ein Räuber an die Truhe, erwischt er {neu} von 100 Talern. Jetzt wären es {alt}.")),
+        folge("rang", "reichsstadt", format!("{n}/{alle}"), true, format!("Teil {n} von {alle}. Für die Reichsstadt müssen alle stehen.")),
+        mehrkosten(welt, welt.unterhalt_mehr(1, 0)),
+    ]
+}
+pub(super) fn mauerwirkung(welt: &Welt, stufe: u8) -> Vec<Folge> {
+    use regeln::streife::SCHRECKT;
+    let von = (stufe - 1).min(2) as usize;
+    let bis = stufe.min(2) as usize;
+    let prozent = |x: f32| (x * 100.).round() as i32;
+    let wenn = if welt.ring.zu { "" } else { " Aber erst, wenn der Ring zu ist." };
+    let rest = |dieb: usize| [von, bis].map(|s| prozent(SCHRECKT[dieb][s]));
+    let ([ra, rn], [da, dn]) = (rest(0), rest(1));
+    let mut v = vec![
+        folge("gesicht", "raeuber", format!("{rn} %"), true, format!("Von 100 Banden trauen sich noch {rn} her, vorher {ra}.{wenn}")),
+        folge("knopf", "dieb", format!("{dn} %"), true, format!("Von 100 Dieben versuchen es noch {dn}, vorher {da}.{wenn}")),
+    ];
+    if stufe == 1 {
+        let [alt, neu] = regeln::leute::TORHAELT;
+        let mehr = prozent(neu / alt - 1.);
+        v.push(folge("bau", "tor", format!("+{mehr} %"), true, format!("So viel länger hält das Tor den Baumstamm aus. Und durch Stein hackt sich keiner.")));
+    }
+    let stuecke = welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe < stufe.min(regeln::ring::hoechste(b.art))).count() as i32;
+    v.push(mehrkosten(welt, welt.unterhalt_mehr(0, stuecke)));
+    v
+}
+impl Werk {
+    /// What it will be good for, and what it costs from then on: a sign and a number each, the words under the mouse.
+    pub(super) fn wirkt(&self, was: &[Folge]) -> Gd<PanelContainer> {
+        let mut z = self.zeile(5);
+        z.add_child(&self.text("→", 22, false));
+        for (i, f) in was.iter().enumerate() {
+            if i > 0 {
+                z.add_child(&self.spalt(3.));
+            }
+            z.add_child(&self.bild(bild(f.bild.0, f.bild.1), 28., &f.sagt));
+            if !f.zahl.is_empty() {
+                let mut l = self.zahl(&f.zahl, 17, false, &f.sagt);
+                l.add_theme_color_override("font_color", if f.gut { GUT } else { SCHLECHT });
+                z.add_child(&l);
+            }
+        }
+        self.streifen(&z, false)
+    }
+    /// The way from the ring of poles to the castle of stone: a part for every rank, and what the next rank still asks for.
+    pub(super) fn burgweg(&self, welt: &Welt, stufe: usize) -> Gd<VBoxContainer> {
+        use regeln::wunsch::Rang;
+        let mut s = self.stapel(6);
+        s.add_child(&self.titel("Der Weg zur Steinburg", 20, false));
+        let mut z = self.zeile(6);
+        for (i, art) in Art::BURG.into_iter().enumerate() {
+            let rang = Rang::ALLE[i + 1];
+            if i > 0 {
+                z.add_child(&self.text("→", 18, false));
+            }
+            let wort = match i {
+                i if i < stufe => format!("{}: steht", art.name()),
+                _ if welt.rang >= rang => format!("{}: Die Steinmetze sind bereit", art.name()),
+                _ => format!("{}: Sobald {} {} ist, kommen die Steinmetze", art.name(), welt.ortsname(), texte::rangwort(rang)),
+            };
+            let mut b = self.bild(bild("rang", &schluessel(rang.name())), if i == stufe { 58. } else { 44. }, &wort);
+            b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+            if i < stufe {
+                let mut ja = self.bild(bild("knopf", "ja"), 22., "");
+                ja.set_position(Vector2::new(24., 24.));
+                b.add_child(&ja);
+            } else if i > stufe {
+                b.set_modulate(Color::from_rgba(1., 1., 1., 0.5));
+            }
+            z.add_child(&b);
+        }
+        s.add_child(&z);
+        if (welt.rang as usize) <= stufe {
+            let (art, rang) = (Art::BURG[stufe], Rang::ALLE[stufe + 1]);
+            let mut k = self.zeile(8);
+            k.add_child(&self.text(&format!("{} ab {}", art.name(), rang.name()), 18, false));
+            k.add_child(&self.luft());
+            s.add_child(&k);
+            let mut k = self.zeile(12);
+            for b in welt.bedingungen_fuer(rang, false).iter() {
+                let (ordner, name, wort) = bedingung(b.was);
+                let gut = b.ist >= b.soll;
+                let zahl = if b.soll > 1. { format!("{:.0}/{:.0}", b.ist, b.soll) } else { format!("{:.0}/{:.0} %", b.ist * 100., b.soll * 100.) };
+                let mut p = self.zeile(3);
+                p.add_child(&self.bild(bild(ordner, name), 32., ""));
+                if gut {
+                    p.add_child(&self.bild(bild("knopf", "ja"), 22., ""));
+                } else {
+                    p.add_child(&self.text(&zahl, 17, false));
+                }
+                stumm(&p.clone().upcast());
+                self.sag(&p.clone().upcast(), &if gut { format!("{wort}: geschafft") } else { format!("{wort}: {zahl}") });
+                k.add_child(&p);
+            }
+            s.add_child(&k);
+        }
+        s
+    }
+    /// Somebody at the gate: who, what, how long, and yes or no.
+    pub(super) fn bittsteller(&self, welt: &Welt, x: &regeln::wunsch::Bitte) -> Gd<PanelContainer> {
+        let mut v = self.stapel(6);
+        let mut z = self.zeile(9);
+        if let Some(m) = welt.wer(x.mensch) {
+            z.add_child(&self.kopfknopf(m, 50., false, &x.name));
+        }
+        // The name beside the face: whoever moves in later is the one who asked.
+        let mut wer = self.stapel(0);
+        wer.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        wer.add_child(&self.titel(&x.name, 20, false));
+        let mut satz = self.satz(&texte::bittet(welt, x), 17, 215.);
+        satz.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        wer.add_child(&satz);
+        z.add_child(&wer);
+        v.add_child(&z);
+        let offen = x.stand == Stand::Offen;
+        let mut z = self.zeile(8);
+        let (ordner, name) = anliegen(x.was);
+        z.add_child(&self.bild(bild(ordner, &name), 42., texte::bitte(x.was)));
+        // How much it is, and how far it has got.
+        let (da, soll) = welt.bitte_menge(x);
+        if soll > 1 {
+            z.add_child(&self.zahl(&if offen { format!("{soll}×") } else { format!("{da}/{soll}") }, 18, false, texte::bitte(x.was)));
+        }
+        z.add_child(&self.frist(welt, x));
+        if x.lohn > 0 {
+            z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel legt die Familie zusammen, wenn du Wort hältst"));
+            z.add_child(&self.zahl(&format!("+{}", x.lohn), 17, false, "So viel legt die Familie zusammen, wenn du Wort hältst"));
+        }
+        z.add_child(&self.luft());
+        // Nobody can build a house yet: said before the promise, not after it.
+        if let Some(a) = welt.fehlt_zum_haus().filter(|_| x.was == regeln::wunsch::Anliegen::Dach) {
+            z.add_child(&self.bild(baubild(a), 34., &format!("Zuerst „{}“, dann können wir Häuser bauen", a.name())));
+            z.add_child(&self.text("→", 20, false));
+            z.add_child(&self.bild(baubild(Art::Wohnhaus), 34., "Ein Haus zu versprechen lohnt sich trotzdem: Die Zeit reicht."));
+        }
+        if offen {
+            z.add_child(&self.knopf(
+                bild("knopf", "ja"),
+                46.,
+                false,
+                "Versprochen! Wer sein Wort bricht, hat morgen jemanden vor der Burg, der schimpft statt arbeitet.",
+                Wunsch::Tu(Befehl::Versprich(x.id)),
+            ));
+            z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Nein. Das gibt lange Gesichter", Wunsch::Tu(Befehl::Ablehnen(x.id))));
+        } else {
+            if x.besorgt {
+                z.add_child(&self.bild(bild("knopf", "ja"), 30., "Liegt bereit. Dein Wort ist so gut wie gehalten"));
+            }
+            if let Some(r) = rat::fuer_anliegen(welt, x.was, x.haushalt) {
+                z.add_child(&self.hilfe(&r, 46.));
+            }
+        }
+        v.add_child(&z);
+        let mut r = self.rahmen("sprechblase", 7.);
+        r.add_child(&v);
+        r
+    }
+    pub(super) fn haushalt(&self, welt: &Welt, h: &regeln::welt::Haushalt) -> Gd<VBoxContainer> {
+        let mut s = self.stapel(6);
+        s.add_child(&self.familienkopf(h));
+        let mut z = self.zeile(3);
+        for m in welt.leute.iter().filter(|m| m.haushalt == h.id && m.tot.is_none()) {
+            z.add_child(&self.kopfknopf(m, 43., false, &m.name));
+        }
+        if let Some(k) = &h.kind {
+            z.add_child(&self.bild(bild("grund", "wiege"), 40., &format!("{}. Kann noch nichts, das aber laut.", k.name)));
+        }
+        s.add_child(&z);
+        s.add_child(&self.gruende(h));
+        s
+    }
+    /// Name and mood, and what weighs on the whole house.
+    pub(super) fn familienkopf(&self, h: &regeln::welt::Haushalt) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(7);
+        z.add_child(&self.titel(&h.name, 21, false));
+        if h.trauer > 0.1 {
+            z.add_child(&self.bild(bild("grund", "trauer"), 32., "Hier wird getrauert"));
+        }
+        if h.koffer {
+            z.add_child(&self.bild(bild("grund", "koffer"), 30., "Packt die Koffer. Satt und warm hilft noch."));
+        }
+        z.add_child(&self.luft());
+        let mut b = self.balken((h.laune + 1.) / 2., 74., 12., launenfarbe(h.laune));
+        self.sag(&b.clone().upcast(), "Stimmung der Familie. Darunter steht, woher sie kommt.");
+        b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&b);
+        z
+    }
+    /// What lifts the mood and what presses it down, the strongest first.
+    pub(super) fn gruende(&self, h: &regeln::welt::Haushalt) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(8);
+        let mut g = h.gruende.clone();
+        g.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
+        for (was, wie) in g.into_iter().take(5) {
+            let mut p = self.stapel(0);
+            p.add_child(&self.bild(bild("grund", &grund(was)), 36., ""));
+            let n = (wie * 50.).round() as i32;
+            let mut l = self.text(&if n < 0 { format!("−{}", -n) } else { format!("+{n}") }, 16, false);
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            l.add_theme_color_override("font_color", if wie > 0. { GUT } else { SCHLECHT });
+            p.add_child(&l);
+            self.sag(&p.clone().upcast(), texte::grund(was));
+            z.add_child(&p);
+        }
+        z
+    }
+    /// Four chambers and who sleeps there, what the nights have brought, and what is in the pot.
+    pub(super) fn kammern(&self, welt: &Welt, t: &mut Gd<VBoxContainer>) {
+        let mut z = self.zeile(9);
+        for k in 0..4 {
+            let gast = welt.herberge.zimmer.iter().find(|x| x.kammer == k).and_then(|x| welt.wer(x.mensch));
+            match gast {
+                Some(m) => {
+                    let mut v = self.stapel(2);
+                    v.add_child(&self.medaillon(gesicht(m), 52., false, &m.name, Wunsch::Wahl(Wahl::Mensch(m.id))));
+                    let mut l = self.zeile(2);
+                    // A master has his bed for nothing, that was the bargain.
+                    if welt.ist_meister(m.id) {
+                        z.add_child(&v);
+                        l.free();
+                        continue;
+                    }
+                    l.add_child(&self.bild(bild("ware", "taler"), 18., "So viel zahlt der Gast in der Früh"));
+                    l.add_child(&self.zahl(&welt.zeche(m).to_string(), 16, false, "So viel zahlt der Gast in der Früh"));
+                    v.add_child(&l);
+                    z.add_child(&v);
+                }
+                None => {
+                    let mut p = self.bild(bild("bau", "gaestekammer"), 46., "Eine Kammer ist frei");
+                    p.set_modulate(Color::from_rgba(0.4, 0.38, 0.36, 0.4));
+                    z.add_child(&p);
+                }
+            }
+        }
+        t.add_child(&z);
+        let h = &welt.herberge;
+        let mut z = self.zeile(9);
+        z.add_child(&self.bild(bild("ware", "taler"), 28., "Das hat das Haus bisher eingebracht"));
+        z.add_child(&self.zahl(&format!("+{}", h.verdient), 21, false, "Das hat das Haus bisher eingebracht"));
+        z.add_child(&self.zahl(&format!("{} {}", h.naechte, if h.naechte == 1 { "Nacht" } else { "Nächte" }), 17, false, "So oft hat hier jemand geschlafen"));
+        t.add_child(&z);
+        if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Gaestehaus) {
+            t.add_child(&self.wirtstisch(welt, b));
+        }
+    }
+    /// Where the thalers can go: what is being built, and at most two offers with price and effect as signs.
+    pub(super) fn vorhaben(&self, welt: &Welt, t: &mut Gd<VBoxContainer>) {
+        use regeln::vorhaben::Vorhaben as V;
+        for b in welt.bauten.iter().filter(|b| b.art.vorhaben() && !b.fertig()) {
+            if b.kirche.is_some() && b.stufe > 0 {
+                // One line for all of it; the rest is asked at the church.
+                let mut z = self.zeile(9);
+                z.add_child(&self.knopf(baubild(b.art), 46., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
+                z.add_child(&self.kirchenteile(b, 26.));
+                t.add_child(&z);
+                continue;
+            }
+            let mut z = self.zeile(9);
+            z.add_child(&self.knopf(baubild(b.art), 46., false, b.art.name(), Wunsch::Wahl(Wahl::Bau(b.id))));
+            let fehlt = b.posten().iter().map(|p| p.0).find(|&w| b.fehlt(w) > 0).filter(|_| welt.baustoff_fehlt(b));
+            z.add_child(&self.balken(b.fortschritt, if fehlt.is_some() { 150. } else { 190. }, 14., WEISS));
+            z.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 16, false, "So viel steht schon"));
+            if let Some(w) = fehlt {
+                let p = self.posten_still(w, b.fehlt(w), 28., false);
+                knapp(&p);
+                z.add_child(&p);
+            }
+            t.add_child(&z);
+        }
+        if let Some(z) = self.meisterzeile(welt, None, true) {
+            t.add_child(&z);
+        }
+        for v in welt.vorhaben() {
+            let preis = welt.vorhaben_preis(v);
+            let reich = welt.taler >= preis;
+            let mut z = self.zeile(9);
+            let (mut b, wirkt): (_, &[(&str, &str, &str)]) = match v {
+                V::Bau(a) => (
+                    self.bauknopf(
+                        welt,
+                        a,
+                        58.,
+                        false,
+                        if reich { Wunsch::Modus(Modus::Bau(a)) } else { Wunsch::Sag(format!("{}: {} von {preis} Talern sind da.", a.name(), welt.taler)) },
+                    ),
+                    match a {
+                        Art::Brunnenhaus => &[("ware", "brot", "Brot schneller fertig"), ("ware", "bier", "Bier schneller fertig"), ("grund", "krank", "Seltener krank")],
+                        Art::Stadtkirche => &[
+                            ("grund", "dank", "Hebt die Laune im Dorf"),
+                            ("gesicht", "fremd_pilger", "Pilger kommen und lassen etwas da"),
+                            ("grund", "sicher", "Zuflucht für die Kinder"),
+                            ("rang", "reichsstadt", "Ohne Kirche keine Reichsstadt"),
+                        ],
+                        Art::Glockenturm => &[("knopf", "markt", "Händler nehmen 2 Fuhren mehr, ehe der Preis fällt"), ("ware", "taler", "Am Markttag bleibt mehr hängen")],
+                        Art::Gaestehaus => &[
+                            ("ware", "taler", "Jeder Gast zahlt sein Bett, mit Abendbrot mehr"),
+                            ("knopf", "markt", "Händler handeln einen zweiten Tag"),
+                            ("knopf", "klatsch", "Gäste bringen Neuigkeiten"),
+                        ],
+                        _ => &[("knopf", "markt", "Ein zweiter Jahrmarkt im Frühling"), ("grund", "fest", "Mit Fest am Abend")],
+                    },
+                ),
+                V::Kirchweih => {
+                    let kurz = "Kirchweih: Spielleute, Tanz und Gäste von überall. Wer uns am wenigsten mag, sitzt vorn.";
+                    let tu = if reich { Wunsch::Tu(Befehl::Kirchweih) } else { Wunsch::Sag(format!("Die Spielleute wollen {preis} Taler. Da sind {}.", welt.taler)) };
+                    let mut alle: &[(&str, &str, &str)] = &[("grund", "fest", "Drei Tage gute Laune"), ("grund", "wort", "Ein Nachbar denkt besser von uns")];
+                    if welt.rang < regeln::wunsch::Rang::Marktflecken {
+                        alle = &alle[..1];
+                    }
+                    (self.knopf(bild("knopf", "fest"), 58., false, kurz, tu), alle)
+                }
+                V::Zuchtbulle => {
+                    let kurz = "Zuchtbulle: steht auf der Weide, Launen inklusive. Ein Hirte hält ihn bei Laune.";
+                    let tu = if reich { Wunsch::Tu(Befehl::Zuchtbulle) } else { Wunsch::Sag(format!("Viehhändler Zupf will {preis} Taler. Da sind {}.", welt.taler)) };
+                    (
+                        self.medaillon(bild("gesicht", "bulle"), 58., false, kurz, tu),
+                        &[
+                            ("gesicht", "kalb", "Die Kühe der Bauernhöfe kalben. Am Markttag kauft ein Händler die großen Kälber."),
+                            ("ware", "taler", "20 Taler für jedes Kalb"),
+                            ("ware", "wolle", "Sein Mist macht das Gras fett: zwei Bündel Wolle mehr im Jahr"),
+                        ],
+                    )
+                }
+            };
+            if !reich {
+                self.matt(&mut b);
+            }
+            z.add_child(&b);
+            z.add_child(&self.bild(bild("ware", "taler"), 28., "Kostet Taler"));
+            let mut l = self.zahl(&if reich { preis.to_string() } else { format!("{}/{preis}", welt.taler.max(0)) }, 21, false, "So viele Taler will der Meister dafür");
+            if !reich {
+                l.add_theme_color_override("font_color", SCHLECHT);
+            }
+            z.add_child(&l);
+            z.add_child(&self.text("→", 24, false));
+            for (o, n, sagt) in wirkt {
+                z.add_child(&self.bild(bild(o, n), 34., sagt));
+            }
+            t.add_child(&self.streifen(&z, false));
+        }
+    }
+}

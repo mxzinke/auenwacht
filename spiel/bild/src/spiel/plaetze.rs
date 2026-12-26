@@ -1,0 +1,203 @@
+//! Where a house stands well: beside a road, against its neighbour, without a tree to fell.
+use crate::*;
+
+/// Turns the door of a new house towards the nearest trodden path, else to the castle.
+fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
+    zur_strasse(welt, ort).0
+}
+/// Which way the nearest road lies and how far, up to fifteen metres.
+fn zur_strasse(welt: &Welt, ort: Ort) -> (f32, f32) {
+    let mut gut = (0., f32::MAX);
+    for k in 0..24 {
+        let w = k as f32 * std::f32::consts::TAU / 24.;
+        for r in 0..6 {
+            let r = 5. + r as f32 * 2.;
+            let p = [ort[0] + r * w.sin(), ort[1] + r * w.cos()];
+            if regeln::Land::feld(p).is_some_and(|f| welt.land.pfad[f] > 0.35 || welt.land.belag[f] > 0) && r < gut.1 {
+                gut = (w, r);
+            }
+        }
+    }
+    if gut.1 < 90. {
+        return gut;
+    }
+    let z = welt.bauten.get(1).map_or([0.; 2], |b| b.ort);
+    ((z[0] - ort[0]).atan2(z[1] - ort[1]), f32::MAX)
+}
+/// The best place for a house near a point: a free slot of a house it leans on,
+/// else turned and shifted a little until it fits.
+pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort) -> (Ort, f32, bool) {
+    if art.anbau() {
+        let nah = platzsuche::orte(welt, Frage::An(art)).into_iter().flat_map(|l| l.to_vec()).min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
+        if let Some((p, d)) = nah.filter(|p| abstand(p.0, o) < 9.) {
+            return (p, d, true);
+        }
+    }
+    let d = blickrichtung(welt, o);
+    for v in [0., 1.4, 2.8] {
+        for k in 0..if v == 0. { 1 } else { 8 } {
+            let w = k as f32 * 0.785;
+            let p = [o[0] + v * w.sin(), o[1] + v * w.cos()];
+            for q in [0., 0.4, -0.4, 1.57, -1.57, 3.14] {
+                if welt.pruefe(art, p, d + q).is_ok() {
+                    return (p, d + q, true);
+                }
+            }
+        }
+    }
+    (o, d, false)
+}
+/// Neither at the edge nor behind a sheet or the steward's words.
+pub(crate) fn frei_im_bild(t: &Teile, welt: &Welt, o: Ort) -> bool {
+    let g = t.tafel.wurzel.get_size();
+    let p = Vector3::new(o[0], welt.land.y(o), o[1]);
+    let q = t.kamera.knoten.unproject_position(p);
+    !t.kamera.knoten.is_position_behind(p) && q.x > g.x * 0.14 && q.x < g.x * 0.8 && q.y > g.y * 0.2 && q.y < g.y * 0.78 && !(q.x > g.x - 450. && q.y < 400.)
+}
+/// The first hut of its kind gets shown where it would do well: near the castle, in reach of wood, water or rock, and without a tree to fell first.
+/// Another one too, if what is wanted next finds no place beside the old one.
+pub(crate) fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
+    gute_plaetze(welt, a, false)
+}
+/// Three places where this house stands well: by the road, without a tree to fell, and not in the way of a workshop that wants to lean on its neighbour.
+pub(crate) fn passend(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
+    // A second hut needs wood, water or rock as much as the first.
+    if matches!(a, Art::Forsthuette | Art::Uferhaus | Art::Berghuette) {
+        return gute_plaetze(welt, a, true);
+    }
+    let kreis = |m: Ort, n: usize| (0..n).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.3)).map(move |(w, l)| [m[0] + l * w.sin(), m[1] + l * w.cos()]);
+    let orte: Vec<Ort> = kreis(welt.bauten[0].tuer(), 3000).chain(welt.land.gebiete.iter().filter(|g| g.eigen).flat_map(|g| kreis(g.mitte, 900))).collect();
+    let anbau: Vec<Ort> = Art::ALLE.into_iter().filter(|x| x.anbau() && !matches!(x, Art::Acker | Art::Weide)).flat_map(|x| welt.anbauplaetze(x)).map(|x| x.0).collect();
+    let [breit, tief] = a.plan().mass;
+    let halb = breit.max(tief) / 2.;
+    let mut gut: Vec<(Ort, f32)> = vec![];
+    for streng in [2, 1, 0] {
+        for &p in &orte {
+            if gut.iter().any(|g| abstand(g.0, p) < 9. + halb) {
+                continue;
+            }
+            if streng > 0 && (anbau.iter().any(|&x| abstand(x, p) < 2.5 + halb) || welt.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 1.6 + halb)) {
+                continue;
+            }
+            let (d, weit) = zur_strasse(welt, p);
+            if (streng < 2 || weit < 6. + halb) && welt.pruefe(a, p, d).is_ok() {
+                gut.push((p, d));
+                if gut.len() == 3 {
+                    return gut;
+                }
+            }
+        }
+        if !gut.is_empty() {
+            break;
+        }
+    }
+    gut
+}
+/// `immer`: also where nothing asks for another one.
+fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
+    // A store belongs beside whoever drowns in goods.
+    if let (Art::Lager, Some(b)) = (a, rat::ueberlauf(welt)) {
+        let mut gut: Vec<(Ort, f32)> = vec![];
+        for k in 0..500 {
+            let (w, l) = (k as f32 * 2.399, 7. + (k as f32).sqrt() * 1.1);
+            let p = [b.ort[0] + l * w.sin(), b.ort[1] + l * w.cos()];
+            let d = blickrichtung(welt, p);
+            if gut.len() < 3 && gut.iter().all(|g| abstand(g.0, p) > 9.) && welt.pruefe(a, p, d).is_ok() {
+                gut.push((p, d));
+            }
+        }
+        return gut;
+    }
+    let da = |a: Art| welt.bauten.iter().any(|b| b.art == a);
+    // The quarry needs its face of rock, a seam of coal does not give it one.
+    let folgt = match a {
+        Art::Berghuette => Art::Steinbruch,
+        Art::Uferhaus => Art::Fischer,
+        Art::Forsthuette => Art::Saege,
+        Art::Muehle if !da(a) => Art::Backstube,
+        // Wanted for its wall, because the mill has none left.
+        Art::Handwerkerhaus if !da(Art::Backstube) && welt.anbauplaetze(Art::Backstube).is_empty() => Art::Backstube,
+        // The first farm feeds the village, a second one is only there for the sheep.
+        Art::Bauernhof if da(a) => Art::Weide,
+        Art::Bauernhof => Art::Acker,
+        _ => return vec![],
+    };
+    // A first hut has room for the axe, the saw and the forester. A second one need only take what the first could not.
+    let mut alle: Vec<Art> = match a {
+        Art::Forsthuette => vec![Art::Holzfaeller, Art::Saege, Art::Foerster],
+        // A second hut is as often wanted for the gallery as for the quarry.
+        Art::Berghuette => vec![Art::Steinbruch, Art::Stollen],
+        // One field does not feed anybody.
+        Art::Bauernhof if folgt == Art::Acker => vec![Art::Acker; 2],
+        _ => vec![folgt],
+    };
+    if da(a) {
+        let ganz = alle.clone();
+        alle.retain(|&x| !da(x) && welt.erlaubt(x) && welt.anbauplaetze(x).is_empty());
+        if alle.is_empty() {
+            if !immer {
+                return vec![];
+            }
+            alle = ganz;
+        }
+    }
+    let mut versuche = 0;
+    let um = welt.bauten[0].tuer();
+    let mut gut: Vec<(Ort, f32)> = vec![];
+    let fels = folgt == Art::Steinbruch;
+    let bis = if fels || a == Art::Bauernhof { 9000 } else { 3600 };
+    // Where wood grows right up to the rock a tree has to go: better that than no stone for ever.
+    for k in 0..if fels { 2 * bis } else { bis } {
+        let (k, roden) = (k % bis, k >= bis);
+        if roden && !gut.is_empty() {
+            break;
+        }
+        let (w, l) = (k as f32 * 2.399, (k as f32).sqrt() * 1.15);
+        let p = [um[0] + l * w.sin(), um[1] + l * w.cos()];
+        let nah = |r: f32| welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, p) < r).count();
+        if gut.iter().any(|g| abstand(g.0, p) < 11.) || !roden && nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
+            continue;
+        }
+        let d = blickrichtung(welt, p);
+        if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
+            // Rather a hut with room for two than none at all.
+            versuche += 1;
+            if (matches!(a, Art::Forsthuette | Art::Muehle | Art::Handwerkerhaus) && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
+                continue;
+            }
+            gut.push((p, d));
+            if gut.len() == if folgt == Art::Acker { 12 } else { 3 } {
+                break;
+            }
+        }
+    }
+    if folgt == Art::Acker {
+        // The good soil first, as long as the way there does not eat it up.
+        let wert = |p: Ort| (0..8).map(|k| k as f32 * 0.785).map(|w| welt.garben([p[0] + 17. * w.sin(), p[1] + 17. * w.cos()])).sum::<f32>() / 8. - abstand(p, um) * 0.08;
+        gut.sort_by(|a, b| wert(b.0).total_cmp(&wert(a.0)));
+        gut.truncate(3);
+    }
+    gut
+}
+/// The three fields around a farm where most would grow.
+pub(crate) fn felder(welt: &Welt) -> Vec<(Ort, f32)> {
+    let mut alle: Vec<(f32, Ort, f32)> = vec![];
+    for b in welt.bauten.iter().filter(|b| b.art == Art::Bauernhof && b.fertig()) {
+        for k in 0..240 {
+            let (r, w) = (8. + (k as f32 / 240.).sqrt() * 28., k as f32 * 2.399);
+            let o = [b.ort[0] + r * w.sin(), b.ort[1] + r * w.cos()];
+            if welt.pruefe(Art::Acker, o, b.dreh).is_ok() {
+                // A long way costs a few sheaves too.
+                alle.push((welt.garben(o) - r * 0.08, o, b.dreh));
+            }
+        }
+    }
+    alle.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut gut: Vec<(Ort, f32)> = vec![];
+    for (_, o, d) in alle {
+        if gut.len() < 3 && gut.iter().all(|g| abstand(g.0, o) > 17.) {
+            gut.push((o, d));
+        }
+    }
+    if gut.is_empty() { welt.anbauplaetze(Art::Acker) } else { gut }
+}

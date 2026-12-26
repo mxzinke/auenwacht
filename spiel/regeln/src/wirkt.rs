@@ -3,7 +3,7 @@ use crate::klein::KLEIN;
 use crate::nachtleben::NACHBARN;
 use crate::vorfall::{Sache, Vorfall};
 use crate::welt::Grund;
-use crate::{TAG, Welt, abstand};
+use crate::{Welt, abstand};
 
 #[derive(Clone, PartialEq, Debug)]
 pub enum Wen {
@@ -132,9 +132,5 @@ impl Welt {
         let mut nah: Vec<(f32, u32)> = self.haushalte.iter().filter_map(|h| Some((abstand(self.bau(h.haus?)?.ort, v.ort), h.id))).collect();
         nah.sort_by(|a, b| a.0.total_cmp(&b.0));
         nah.into_iter().take(NACHBARN).map(|x| x.1).collect()
-    }
-    /// Hours until nobody waits for this answer any more.
-    pub fn antwortfrist(&self, v: &Vorfall) -> f32 {
-        ((v.bis - self.zeit) / TAG as f64 * 24.).max(0.) as f32
     }
 }

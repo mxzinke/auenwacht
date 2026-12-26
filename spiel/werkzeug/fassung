@@ -1,0 +1,13 @@
+#!/bin/bash
+# Nummer der nächsten Fassung:  fassung 2   setzt überall 0.0.1-Build.2 (Alpha). Ohne Zahl sagt es die jetzige.
+set -e
+cd "$(dirname "$0")/.."
+[ -n "$1" ] || { sed -n 's/^config\/version="\(.*\)"/\1/p' godot/project.godot; exit; }
+v=0.0.1
+sed -i "s/^config\/version=.*/config\/version=\"$v-Build.$1\"/" godot/project.godot
+# Apple nimmt in beiden Feldern nur Zahlen.
+sed -i "s/^application\/short_version=.*/application\/short_version=\"$v\"/; s/^application\/version=.*/application\/version=\"$1\"/" godot/export_presets.cfg
+sed -i "0,/^version = .*/s//version = \"$v-Build.$1\"/" regeln/Cargo.toml bild/Cargo.toml
+PATH=$HOME/.cargo/bin:$PATH cargo update -q --offline -p regeln -p bild
+(cd landschaft && PATH=$HOME/.cargo/bin:$PATH cargo update -q --offline -p regeln)
+grep -h -A1 -E '^name = "(regeln|bild)"' Cargo.lock

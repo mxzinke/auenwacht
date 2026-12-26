@@ -1,0 +1,232 @@
+//! A site is marked out, the ground levelled.
+use super::Art::*;
+use super::{ALLES, Art, Bau, Betrieb, Nein, REVIER, wand};
+use crate::land::{Land, N};
+use crate::strasse::Decke;
+use crate::{Ort, Vorrat, Welt, abstand};
+
+impl Welt {
+    pub(crate) fn leer(&self, art: Art) -> Bau {
+        Bau {
+            id: 0,
+            art,
+            ort: [0.; 2],
+            dreh: 0.,
+            saat: 0,
+            an: None,
+            fortschritt: 0.,
+            lager: Vorrat::default(),
+            verbaut: Vorrat::default(),
+            betrieb: Betrieb::Bedarf,
+            revier: [0.; 2],
+            geschirr: 1.,
+            wuchs: 0.,
+            reif: 0,
+            garben: 0,
+            hof_steht: 0,
+            korb: 0,
+            gestern: [0; 2],
+            schatz: None,
+            waffen: false,
+            eilig: false,
+            abriss: false,
+            dach: None,
+            schmuck: None,
+            ruhe: 999.,
+            brand: 0.,
+            schaden: 0.,
+            bretter: 0,
+            kalt_bis: 0,
+            lehre: None,
+            stufe: 0,
+            zug: vec![],
+            decke: Decke::Kies,
+            bruecke: false,
+            wehr: None,
+            loch: [0; 2],
+            hoelzer: vec![],
+            tenne: Some(Default::default()),
+            stube: None,
+            waesche: false,
+            gespann: None,
+            pflege: 0,
+            kirche: None,
+        }
+    }
+    /// The next part of the castle, if the rank allows it and nobody builds one.
+    pub fn burg_naechstes(&self) -> Option<Art> {
+        let stufe = self.bauten[0].stufe as usize;
+        let art = *Art::BURG.get(stufe)?;
+        (self.rang as usize > stufe && !self.bauten.iter().any(|b| b.art.burgteil())).then_some(art)
+    }
+    /// Opens the masons' yard beside the gate.
+    pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {
+        let art = self.burg_naechstes().ok_or(Nein::Gesperrt)?;
+        let ort = self.burg_platz().ok_or(Nein::Belegt)?;
+        let (id, dreh) = (self.bauten[0].id, self.bauten[0].dreh);
+        self.setze(art, ort, dreh, Some(id), false);
+        Ok(())
+    }
+    /// Beside the gate, else wherever around the hill the village has left a corner.
+    pub(crate) fn burg_platz(&self) -> Option<Ort> {
+        let b = &self.bauten[0];
+        let nah = [[-9.5, 14.5], [10., 14.5], [-16.5, 6.], [16.5, 6.], [-16.5, -4.], [16.5, -4.], [0., 22.]].into_iter();
+        let weit = (0..96).map(|i| (17. + (i / 16) as f32 * 3., i as f32 * 0.3927)).map(|(r, w)| [r * w.sin(), r * w.cos()]);
+        let frei = |o: &Ort| self.land.y(*o) > 0.3 && !self.land.ist_fels(*o) && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(*o, 3.6) || h.im_garten(*o, 3.)));
+        nah.chain(weit).map(|p| b.welt(p)).find(frei)
+    }
+    /// A finished house at once, for tests only: nobody in the game can do this.
+    #[doc(hidden)]
+    pub fn stelle_hin(&mut self, art: Art, ort: Ort, dreh: f32) -> u32 {
+        let an = self.pruefe(art, ort, dreh).ok().flatten();
+        self.setze(art, ort, dreh, an, true)
+    }
+    /// A family in this house at once, for tests only as well.
+    #[doc(hidden)]
+    pub fn familie_hin(&mut self, koepfe: usize, haus: u32) {
+        self.familie(koepfe, Some(haus), None);
+    }
+    pub(crate) fn setze(&mut self, art: Art, ort: Ort, dreh: f32, an: Option<u32>, fertig: bool) -> u32 {
+        self.naechste += 1;
+        let id = self.naechste;
+        let saat = (self.zufall.zahl() * 1e6) as u64;
+        let schatz = (art == Stollen).then(|| self.ader_bei(ort).map(|a| self.adern[a].was)).flatten();
+        let mut b = Bau { id, ort, dreh, an, saat, schatz, revier: ort, ..self.leer(art) };
+        if art == Stadtkirche {
+            b.kirche = Some(crate::kirche::Kirchenbau::neu(self.tag() + 1, fertig));
+            b.stufe = if fertig { crate::kirche::TEILE } else { 0 };
+        }
+        if art == Weg {
+            // One piece by hand; whole roads bring their own line.
+            (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], self.beste_decke());
+        } else if art.wehr() {
+            let l = if art == Eckturm { 0. } else { art.plan().mass[0] / 2. };
+            b.wehr = Some(crate::ring::Wehr { a: b.welt([-l, 0.]), b: b.welt([l, 0.]), ..crate::ring::Wehr::neu() });
+        }
+        if fertig {
+            b.fortschritt = 1.;
+            b.verbaut = b.preis();
+            // Whoever lives here already has a fence.
+            b.hof_steht = ALLES;
+        }
+        let eben = fertig && matches!(art, Marktplatz | Stadtkirche);
+        if matches!(art, Holzfaeller | Foerster) {
+            b.revier = self.waldrand(ort).unwrap_or(ort);
+        }
+        if art == Wohnhaus && !self.garten_passt(&b) {
+            b.saat ^= 1;
+        }
+        self.bauten.push(b);
+        if eben {
+            self.ebne(id, 1.);
+        }
+        self.gelaende_neu = true;
+        self.hof_geaendert();
+        id
+    }
+    /// Spades level the ground of a square: what is too high goes where it is too low.
+    pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
+        use crate::land::N;
+        let Some(b) = self.bau(id) else { return };
+        let (mitte, m) = (b.ort, b.mass());
+        let halb = N as f32 / 2.;
+        let ecke = |k: usize| [(k % (N + 1)) as f32 - halb, (k / (N + 1)) as f32 - halb];
+        let platz: Vec<usize> = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).collect();
+        let h = platz.iter().map(|&k| self.land.hoehe[k]);
+        let (tief, hoch, summe) = h.fold((f32::MAX, f32::MIN, 0.), |(t, o, s), y| (t.min(y), o.max(y), s + y));
+        if platz.is_empty() || hoch - tief < 0.05 {
+            return;
+        }
+        let soll = (summe / platz.len() as f32).max(0.6);
+        // A bank of four metres around it, but never under a neighbour's house.
+        let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
+            .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))
+            // The brook beside it keeps its bed.
+            .filter(|&k| !self.land.am_bach(ecke(k), 1.2))
+            .filter(|&k| !self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), 0.8)))
+            .map(|k| {
+                let weg = (0..5).position(|i| b.drin(ecke(k), 0.6 + (i + 1) as f32 * 0.8)).unwrap_or(5) as f32;
+                (k, 1. - (weg + 0.5) / 5.5)
+            })
+            .collect();
+        let mut ufer = false;
+        for (k, g) in platz.into_iter().map(|k| (k, 1.)).chain(rand) {
+            let y = &mut self.land.hoehe[k];
+            // A corner on dry land has a say in the wet field beside it.
+            ufer |= *y < 0.6;
+            *y += (soll - *y) * g * teil;
+        }
+        self.land.gestalt += 1;
+        if ufer {
+            self.land.eis_neu();
+        }
+        // To the corner of the bank, and as far again as a field asks for its slope.
+        self.karte.umgegraben(&self.land, mitte, (m[0] / 2. + 4.6).hypot(m[1] / 2. + 4.6) + 3.);
+        self.hof_geaendert();
+    }
+    /// The middle of the thickest wood nearby.
+    pub(crate) fn waldrand(&self, ort: Ort) -> Option<Ort> {
+        let reif: Vec<Ort> = self.land.baeume.iter().filter(|b| b.reif() && self.land.gebiete[self.land.gebiet(b.ort)].eigen && self.faellbar(b.ort)).map(|b| b.ort).collect();
+        (0..120)
+            .map(|k| {
+                let (r, a) = (6. + (k / 12) as f32 * 8., k as f32 * 0.5236);
+                let o = [ort[0] + r * a.sin(), ort[1] + r * a.cos()];
+                (reif.iter().filter(|b| abstand(**b, o) < REVIER).count().min(60) as f32 - r * 0.55, o)
+            })
+            .filter(|x| reif.iter().any(|b| abstand(*b, x.1) < REVIER))
+            .max_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+    }
+    /// Fields that walls take away.
+    pub(crate) fn waende(&self) -> Vec<bool> {
+        let mut w = vec![false; N * N];
+        self.waende_haeuser(&mut w);
+        self.wehr_waende(&mut w);
+        w
+    }
+    pub(crate) fn waende_haeuser(&self, w: &mut [bool]) {
+        for b in self.bauten.iter().filter(|b| !b.art.offen() && !b.art.wehr()) {
+            for (ort, dreh, mass) in b.kaesten() {
+                wand(w, ort, dreh, mass, 0.15);
+            }
+        }
+        // On a slope the yard of an open workshop ends in a dry stone wall. The way in at the front stays level.
+        for b in self.bauten.iter().filter(|b| b.hofmauer()) {
+            let [x, z] = b.art.plan().mass.map(|l| l / 2.);
+            let ecken = [[-x, -z], [x, -z], [-x, z], [x, z], [0., 0.]].map(|p| self.land.y(b.welt(p)));
+            let (tief, hoch) = ecken.iter().fold((f32::MAX, f32::MIN), |(t, h), &y| (t.min(y), h.max(y)));
+            let hof = hoch.min(tief + 0.75).max((tief + hoch) / 2.);
+            let n = ((x + z) * 8.) as i32;
+            for k in 0..n {
+                let t = k as f32 / n as f32 * 4.;
+                let u = t.fract() * 2. - 1.;
+                let p = match t as u32 {
+                    0 => [u * x, -z - 0.1],
+                    1 => [u * x, z + 0.1],
+                    2 => [-x - 0.1, u * z],
+                    _ => [x + 0.1, u * z],
+                };
+                let o = b.welt(p);
+                if (p[1] < z || p[0].abs() > 1.6)
+                    && self.land.y(o) < hof - 0.32
+                    && let Some(f) = Land::feld(o)
+                {
+                    w[f] = true;
+                }
+            }
+        }
+        // The well in the middle of the square.
+        for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
+            for k in 0..25 {
+                let p = [b.ort[0].floor() + (k % 5) as f32 - 1.5, b.ort[1].floor() + (k / 5) as f32 - 1.5];
+                if let Some(f) = Land::feld(p).filter(|&f| abstand(Land::ort(f), b.ort) < 2.05) {
+                    w[f] = true;
+                }
+            }
+        }
+        for &(ort, dreh, mass) in &self.gestelle {
+            wand(w, ort, dreh, mass, 0.4);
+        }
+        self.hofwaende(w);
+    }
+}

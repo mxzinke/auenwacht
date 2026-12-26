@@ -1,0 +1,106 @@
+//! The kinds, their young, their coats and their pace.
+use super::*;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Sorte {
+    Huhn,
+    Hund,
+    Katze,
+    Schaf,
+    Schwein,
+    Ochse,
+    Reh,
+    Kraehe,
+    /// Only ever comes for a story.
+    Fuchs,
+}
+/// From the hand on the rope to the middle of the ox. Its nose is 1.7 m ahead of that.
+pub(super) const STRICK: f32 = regeln::STRICK;
+impl Sorte {
+    pub(super) const ALLE: [Sorte; 9] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe, Sorte::Fuchs];
+    pub(super) fn name(self) -> &'static str {
+        ["huhn", "hund", "katze", "schaf", "schwein", "ochse", "reh", "kraehe", "fuchs"][self as usize]
+    }
+    /// Metres from the ground to the back of the head, for a crow from wing to wing.
+    pub(super) fn hoch(self) -> f32 {
+        [0.45, 0.65, 0.4, 0.85, 0.8, 1.5, 1.1, 0.7, 0.5][self as usize]
+    }
+    /// Metres a second of the two ways to move, as the feet are drawn.
+    pub(super) fn tempo(self) -> (f32, f32) {
+        [(0.49452, 1.45), (0.75257, 3.26424), (0.37596, 1.6), (0.76192, 1.5), (0.63977, 1.4), (0.93719, 0.93719), (1.28578, 6.14), (0.72174, 4.42105), (0.60067, 2.53643)]
+            [self as usize]
+    }
+}
+/// What sets one apart from its kind: the cock among the hens, the young, the buck.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(super) enum Wuchs {
+    Gross,
+    Mann,
+    Jung,
+}
+impl Wuchs {
+    pub(super) const ALLE: [Wuchs; 3] = [Wuchs::Gross, Wuchs::Mann, Wuchs::Jung];
+    pub(super) fn von(sorte: Sorte, hof: Option<Art>, nr: u32) -> Self {
+        match (sorte, hof) {
+            (Sorte::Huhn, Some(Art::Bauernhof)) if nr == 0 => Wuchs::Mann,
+            (Sorte::Reh, _) if nr % 3 == 0 => Wuchs::Mann,
+            (Sorte::Huhn, _) if nr >= KUEKEN => Wuchs::Jung,
+            (Sorte::Schaf, _) if nr >= LAMM => Wuchs::Jung,
+            (Sorte::Schwein, _) if nr >= FERKEL => Wuchs::Jung,
+            _ => Wuchs::Gross,
+        }
+    }
+    /// Name of its meshes in tiere.glb; empty for the plain ones.
+    pub(super) fn name(self, sorte: Sorte) -> &'static str {
+        match (self, sorte) {
+            (Wuchs::Mann, Sorte::Huhn) => "hahn",
+            (Wuchs::Mann, Sorte::Reh) => "bock",
+            (Wuchs::Jung, Sorte::Huhn) => "kueken",
+            (Wuchs::Jung, Sorte::Schaf) => "lamm",
+            (Wuchs::Jung, Sorte::Schwein) => "ferkel",
+            _ => "",
+        }
+    }
+    pub(super) fn mass(self, sorte: Sorte) -> f32 {
+        match (self, sorte) {
+            (Wuchs::Jung, Sorte::Huhn) => 0.40,
+            (Wuchs::Jung, Sorte::Schwein) => 0.44,
+            (Wuchs::Jung, _) => 0.58,
+            (Wuchs::Mann, Sorte::Huhn) => 1.12,
+            _ => 1.,
+        }
+    }
+}
+// From this number on they are the young of the house.
+pub(super) const KUEKEN: u32 = 6;
+pub(super) const LAMM: u32 = 6;
+pub(super) const FERKEL: u32 = 2;
+/// Dye of the coat and of the markings, as factors on the paint. The first is the commonest.
+pub(super) fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
+    const HELL: [f32; 3] = [1., 0.95, 0.87];
+    let v: &[[[f32; 3]; 2]] = match (sorte, wuchs) {
+        (Sorte::Huhn, Wuchs::Jung) => &[[[1.; 3]; 2], [[1.; 3], [0.72, 0.58, 0.44]]],
+        (Sorte::Huhn, Wuchs::Mann) => &[[[0.55, 0.15, 0.05], [1.; 3]]],
+        (Sorte::Huhn, _) => {
+            &[[[0.62, 0.21, 0.06], [1.; 3]], [[1.05, 0.98, 0.84], [1.; 3]], [[0.34, 0.12, 0.045], [1.; 3]], [[0.085, 0.082, 0.085], [1.; 3]], [[0.78, 0.44, 0.15], [1.; 3]]]
+        }
+        (Sorte::Hund, _) => {
+            &[[[0.62, 0.33, 0.14], HELL], [[0.12, 0.10, 0.09], HELL], [[0.86, 0.62, 0.34], HELL], [[0.40, 0.36, 0.33], HELL], [[0.36, 0.15, 0.06], [0.95, 0.72, 0.46]]]
+        }
+        (Sorte::Katze, _) => &[[[0.46, 0.36, 0.27], HELL], [[0.86, 0.40, 0.12], HELL], [[0.40, 0.42, 0.45], [1.; 3]], [[0.10, 0.09, 0.09], [1.; 3]], [[0.95, 0.80, 0.60], HELL]],
+        (Sorte::Schaf, _) => &[
+            [[1.; 3], [1.; 3]],
+            [[1., 0.97, 0.90], [0.20, 0.155, 0.13]],
+            [[0.98, 0.93, 0.82], [0.92, 0.80, 0.66]],
+            [[1.; 3], [0.13, 0.11, 0.105]],
+            [[0.46, 0.33, 0.23], [0.26, 0.17, 0.12]],
+        ],
+        (Sorte::Schwein, Wuchs::Jung) => &[[[0.50, 0.27, 0.13], [1., 0.86, 0.66]], [[0.40, 0.21, 0.10], [1., 0.82, 0.60]], [[0.64, 0.38, 0.20], [1., 0.90, 0.74]]],
+        (Sorte::Schwein, _) => &[[[0.27, 0.14, 0.075], [1., 0.9, 0.82]], [[0.10, 0.088, 0.085], [1., 0.88, 0.80]], [[0.52, 0.26, 0.11], [1., 0.92, 0.82]]],
+        (Sorte::Ochse, _) => &[[[0.36, 0.115, 0.045], HELL], [[0.12, 0.075, 0.055], HELL], [[0.62, 0.36, 0.15], HELL]],
+        (Sorte::Reh, _) => &[[[0.44, 0.215, 0.098], HELL], [[0.36, 0.19, 0.10], HELL]],
+        (Sorte::Fuchs, _) => &[[[0.66, 0.225, 0.055], [1., 0.97, 0.92]]],
+        (Sorte::Kraehe, _) => &[[[0.055, 0.058, 0.075], [1.; 3]], [[0.055, 0.058, 0.075], [1.; 3]], [[0.40, 0.41, 0.44], [1.; 3]]],
+    };
+    v[los as usize % v.len()]
+}
