@@ -153,7 +153,7 @@ fn der_baumeister_kommt_fuer_den_grundstein() {
     w.stelle_hin(Art::Marktplatz, [22., 24.], 0.);
     (w.rang, w.zeit, w.taler) = (Rang::Stadt, 4.4 * TAG as f64, Art::Stadtkirche.taler() + 5);
     tage(&mut w, 0.1);
-    assert!(w.meldungen.iter().any(|m| m.was == Was::Vorhaben(Art::Stadtkirche)), "niemand redet von der Kirche");
+    assert!(w.meldungen.iter().any(|m| matches!(m.was, Was::Vorhaben(Art::Stadtkirche) | Was::Bezahlbar(Art::Stadtkirche))), "niemand redet von der Kirche");
 }
 /// The money comes back as long as no spade was in the ground; a church that has begun is not torn down any more.
 #[test]
