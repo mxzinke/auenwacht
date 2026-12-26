@@ -5274,7 +5274,7 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
     });
     let haeuser = |w: &Welt| w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>();
     // A new sheet is painted beside the game, the old one hangs until it is dry.
-    let mut maler = MALER.lock().unwrap();
+    let mut maler = MALER.lock().unwrap_or_else(|e| e.into_inner());
     let neu = maler.0.take().filter(|x| x.0 == welt.saat);
     KARTE_HIER.with_borrow_mut(|k| {
         if let Some((saat, st, d)) = neu {
@@ -5290,7 +5290,7 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
             let (saat, land, haeuser, zeit) = (welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
             std::thread::spawn(move || {
                 let d = im_jahr(male_karte(&land, &haeuser), zeit);
-                *MALER.lock().unwrap() = (Some((saat, st, d)), false);
+                *MALER.lock().unwrap_or_else(|e| e.into_inner()) = (Some((saat, st, d)), false);
                 KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
         }
@@ -5337,14 +5337,14 @@ fn als_bild(d: &[u8]) -> Gd<Texture2D> {
 static FERNE: std::sync::Mutex<Vec<(u64, Option<Vec<u8>>)>> = std::sync::Mutex::new(Vec::new());
 /// Has the three valleys painted; how many of them are ready.
 pub fn taeler_malen(saat: u64) -> usize {
-    let mut f = FERNE.lock().unwrap();
+    let mut f = FERNE.lock().unwrap_or_else(|e| e.into_inner());
     for s in saat..saat + 3 {
         if !f.iter().any(|x| x.0 == s) {
             f.push((s, None));
             std::thread::spawn(move || {
                 let w = Welt::neu(s);
                 let d = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
-                if let Some(x) = FERNE.lock().unwrap().iter_mut().find(|x| x.0 == s) {
+                if let Some(x) = FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().find(|x| x.0 == s) {
                     x.1 = Some(d);
                 }
             });
@@ -5356,7 +5356,7 @@ pub fn taeler_malen(saat: u64) -> usize {
     f.iter().filter(|x| (saat..saat + 3).contains(&x.0) && x.1.is_some()).count()
 }
 fn fernes_tal(saat: u64) -> Option<Gd<Texture2D>> {
-    FERNE.lock().unwrap().iter().find(|x| x.0 == saat).and_then(|x| x.1.as_deref()).map(als_bild)
+    FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == saat).and_then(|x| x.1.as_deref()).map(als_bild)
 }
 fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
     let n = regeln::land::N;

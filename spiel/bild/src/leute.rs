@@ -2421,7 +2421,7 @@ fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schri
     if da {
         (g.ort, g.platz) = (ziel, naechster);
     } else {
-        g.ort += weg.normalized() * schritt;
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
     }
     let leiter = g.platz.min(naechster) == -2;
     g.blick = if leiter { hin } else { zur };
@@ -2471,7 +2471,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if da {
         (g.ort, g.platz) = (ziel, naechster);
     } else {
-        g.ort += weg.normalized() * schritt;
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
     }
     let steht = da && naechster == soll;
     let leiter = g.platz.min(naechster) == -2;

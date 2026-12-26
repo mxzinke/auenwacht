@@ -29,7 +29,7 @@ fn v(p: [f32; 3]) -> Vector3 {
 fn spanne(von: Vector3, nach: Vector3) -> Transform3D {
     let l = (nach - von).length().max(0.01);
     let y = (nach - von) / l;
-    let x = if y.y.abs() > 0.99 { Vector3::RIGHT } else { Vector3::UP.cross(y).normalized() };
+    let x = if y.y.abs() > 0.99 { Vector3::RIGHT } else { crate::formen::richtung(Vector3::UP.cross(y), Vector3::RIGHT) };
     Transform3D::new(Basis::from_cols(x, y * l, x.cross(y)), von)
 }
 pub struct Kran {
@@ -126,9 +126,9 @@ impl Kran {
         self.leitern.drain(..).for_each(|(mut l, _)| l.queue_free());
         for (fuss, platz, _) in da {
             let (u, o) = leiter(fuss, platz, boden);
-            let hoch = (o - u).normalized();
-            let aussen = Vector3::new(fuss[0] - platz[0], 0., fuss[1] - platz[1]).normalized();
-            let quer = Vector3::UP.cross(aussen).normalized();
+            let hoch = crate::formen::richtung(o - u, Vector3::UP);
+            let aussen = crate::formen::richtung(Vector3::new(fuss[0] - platz[0], 0., fuss[1] - platz[1]), Vector3::BACK);
+            let quer = crate::formen::richtung(Vector3::UP.cross(aussen), Vector3::RIGHT);
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(&zimmerei::leiter((o - u).length() + 0.9).nah, stoffe));
             m.set_transform(Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u));
@@ -142,7 +142,7 @@ impl Kran {
 /// Foot and head of the ladder in the frame of the church: it leans at the edge of the boards.
 pub fn leiter(fuss: [f32; 2], platz: [f32; 2], boden: f32) -> (Vector3, Vector3) {
     let (u, p) = (Vector3::new(fuss[0], 0., fuss[1]), Vector3::new(platz[0], 0., platz[1]));
-    (u, p + (u - p).normalized() * 0.56 + Vector3::UP * boden)
+    (u, p + crate::formen::richtung(u - p, Vector3::BACK) * 0.56 + Vector3::UP * boden)
 }
 /// The two bells, each at its own pace. `schwung` is how far they have been rung up, `zeit` how long.
 pub fn glocke(nr: usize, schwung: f32, zeit: f32) -> f32 {

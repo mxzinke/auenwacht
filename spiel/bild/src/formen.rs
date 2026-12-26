@@ -10,11 +10,18 @@ pub fn lade<T: Inherits<Resource>>(pfad: &str) -> Option<Gd<T>> {
 pub fn lage(ort: [f32; 2], y: f32, dreh: f32) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, dreh), Vector3::new(ort[0], y, ort[1]))
 }
+/// Where something points. Godot's normalized() breaks off when two places are the same, here it is `sonst` then.
+pub fn richtung(v: Vector3, sonst: Vector3) -> Vector3 {
+    let l = v.length();
+    if l > 1e-12 && l.is_finite() { v / l } else { sonst }
+}
 /// The turn alone. The engine's own orthonormalized() panics as soon as something is drawn smaller than a fiftieth, and the game would stand still.
 pub fn drehung(b: &Basis) -> Basis {
-    let x = b.col_a().try_normalized();
-    let y = x.and_then(|x| (b.col_b() - x * x.dot(b.col_b())).try_normalized());
-    let (Some(x), Some(y)) = (x, y) else { return Basis::IDENTITY };
+    let x = richtung(b.col_a(), Vector3::ZERO);
+    let y = richtung(b.col_b() - x * x.dot(b.col_b()), Vector3::ZERO);
+    if x == Vector3::ZERO || y == Vector3::ZERO || !x.dot(y).is_finite() {
+        return Basis::IDENTITY;
+    }
     let z = x.cross(y);
     Basis::from_cols(x, y, if z.dot(b.col_c()) < 0. { -z } else { z })
 }
@@ -77,7 +84,7 @@ fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u
         if x.length_squared() < 1e-12 {
             x = if n.y.abs() < 0.9 { Vector3::UP.cross(n) } else { Vector3::RIGHT.cross(n) };
         }
-        let x = x.normalized();
+        let x = richtung(x, Vector3::RIGHT);
         let w = if n.cross(x).dot(b[i]) < 0. { 1. } else { -1. };
         z.copy_from_slice(&[x.x, x.y, x.z, w]);
     }
