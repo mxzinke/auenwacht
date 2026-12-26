@@ -394,17 +394,54 @@ pub struct Leute {
     /// Those at the fire outside who are not in the rules yet.
     gestalten: Vec<Figur>,
 }
-/// To run with a weapon: the legs run, the arms hold what they hold in these clips. Name, where the grip is written, right arm, left arm.
-const LAEUFE: [(&str, &str, &str, &str); 2] = [("spiesslauf", "wachgang_tag", "wachgang_tag", "schlag"), ("bogenlauf", "bogen_stehen", "bogen_stehen", "bogen_stehen")];
-fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
+/// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
+/// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
+const MIT_WAFFE: [(&str, &str, &str, &str); 16] = [
+    ("spiesslauf", "rennen", "wachgang_tag", "schlag"),
+    ("bogenlauf", "rennen", "bogen_stehen", "bogen_stehen"),
+    ("bogengang", "gehen", "bogen_stehen", "bogen_stehen"),
+    ("spiess_reden", "reden", "wache_stehen_tag", ""),
+    ("spiess_reden_2", "reden_2", "wache_stehen_tag", ""),
+    ("spiess_lachen", "lachen", "wache_stehen_tag", ""),
+    ("spiess_staunen", "staunen", "wache_stehen_tag", ""),
+    ("spiess_winken", "winken", "wache_stehen_tag", "~"),
+    ("spiess_zeigen", "zeigen", "wache_stehen_tag", "~"),
+    ("spiess_rufen", "rufen", "wache_stehen_tag", ""),
+    ("bogen_reden", "reden", "", "bogen_stehen"),
+    ("bogen_reden_2", "reden_2", "", "bogen_stehen"),
+    ("bogen_lachen", "lachen", "", "bogen_stehen"),
+    ("bogen_staunen", "staunen", "", "bogen_stehen"),
+    ("bogen_winken", "winken", "", "bogen_stehen"),
+    ("bogen_zeigen", "zeigen", "", "bogen_stehen"),
+];
+fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
     let hol = |n: &str| alle.get_animation(&StringName::from(&format!("{art}_{n}")));
-    let mut a = hol("rennen")?.duplicate_resource().try_cast::<Animation>().ok()?;
-    for (seite, von) in [("_r", hol(rechts)?), ("_l", hol(links)?)] {
+    let mut a = hol(leib)?.duplicate_resource().try_cast::<Animation>().ok()?;
+    let eigen = hol(leib)?;
+    for (seite, von) in [("_r", rechts), ("_l", links)] {
+        if von.is_empty() {
+            continue;
+        }
+        let spiegel = von == "~";
+        let von = if spiegel { eigen.clone() } else { hol(von)? };
         for t in (0..a.get_track_count()).rev() {
             let pfad = a.track_get_path(t);
             let knochen = pfad.to_string();
             let arm = ["clavicle", "upperarm", "forearm", "hand", "fingers", "tips", "thumb"].iter().any(|k| knochen.ends_with(&format!("{k}{seite}")));
             if !arm || a.track_get_type(t) != animation::TrackType::ROTATION_3D {
+                continue;
+            }
+            if spiegel {
+                // The rest of every bone is the world's: across the body only the signs change.
+                let q = von.find_track(&NodePath::from(&format!("{}_r", knochen.trim_end_matches("_l"))), animation::TrackType::ROTATION_3D);
+                if q >= 0 {
+                    (0..a.track_get_key_count(t)).rev().for_each(|k| a.track_remove_key(t, k));
+                    for k in 0..von.track_get_key_count(q) {
+                        let zeit = von.track_get_key_time(q, k);
+                        let r = von.rotation_track_interpolate(q, zeit);
+                        a.rotation_track_insert_key(t, zeit, Quaternion::new(r.x, -r.y, -r.z, r.w));
+                    }
+                }
                 continue;
             }
             let q = von.find_track(&pfad, animation::TrackType::ROTATION_3D);
@@ -457,8 +494,8 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
                 a.set_loop_mode(if kreis { LoopMode::LINEAR } else { LoopMode::NONE });
                 neu.add_animation(&n, &a);
             }
-            for (name, _, rechts, links) in LAEUFE.into_iter().filter(|_| art != "kind") {
-                if let Some(a) = mit_armen(&neu, art, rechts, links) {
+            for (name, leib, rechts, links) in MIT_WAFFE.into_iter().filter(|_| art != "kind") {
+                if let Some(a) = mit_armen(&neu, art, leib, rechts, links) {
                     neu.add_animation(&StringName::from(&format!("{art}_{name}")), &a);
                 }
             }
@@ -674,10 +711,11 @@ impl Leute {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let mut buch: Buch = serde_json::from_str(&text).unwrap_or_default();
         for art in ["mann", "frau"] {
-            for (name, griff, _, links) in LAEUFE {
+            for (name, leib, rechts, links) in MIT_WAFFE {
                 let hol = |n: &str| buch.clips.get(&format!("{art}_{n}")).cloned();
-                let (Some(lauf), Some(g), Some(l)) = (hol("rennen"), hol(griff), hol(links)) else { continue };
-                let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.zusatz, ..lauf };
+                let Some(lauf) = hol(leib) else { continue };
+                let (g, l) = (hol(rechts).unwrap_or(lauf.clone()), hol(links));
+                let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.and_then(|l| l.zusatz), ..lauf };
                 buch.clips.insert(format!("{art}_{name}"), c);
             }
         }
@@ -1336,6 +1374,14 @@ impl Leute {
             if bauernwehr && haelt == "spiess" {
                 haelt = "mistgabel";
             }
+            // What a guard has in hand stays there while he talks, waves and points.
+            if wacht != Wacht::Keine && m.gegner.is_none() && clip.starts_with(art) {
+                let mit = format!("{art}_{}{}", if wacht == Wacht::Spiess { "spiess" } else { "bogen" }, &clip[art.len()..]);
+                if let Some(c) = self.buch.clips.get(&mit) {
+                    haelt = if c.geraet != "spiess" { "" } else if bauernwehr { "mistgabel" } else { "spiess" };
+                    clip = mit;
+                }
+            }
             if let Some((was, art_)) = lasten.get(&m.id) {
                 let stamm = match (art_, m.haltung) {
                     (Trage::Hand, _) => None,
@@ -1917,6 +1963,16 @@ impl Leute {
         let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
         let i = f.gestell.find_bone(&format!("{}_head", f.clip.split('_').next()?));
         (i >= 0).then(|| f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i))
+    }
+    /// Where the two fists are that hold a cart: how high and how far ahead of the body.
+    pub fn faeuste(&self, id: u32) -> Option<Vector2> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && (f.clip.ends_with("_schieben") || f.clip.ends_with("_kippen")))?;
+        let art = f.clip.split('_').next()?;
+        let [l, r] = ["l", "r"].map(|s| f.gestell.find_bone(&format!("{art}_fingers_{s}")));
+        (l >= 0 && r >= 0).then(|| {
+            let o = (f.gestell.get_bone_global_pose(l).origin + f.gestell.get_bone_global_pose(r).origin) * 0.5;
+            Vector2::new(o.y + 0.012, o.z - 0.022)
+        })
     }
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
@@ -2616,6 +2672,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         // In earnest the spear and the bow come along.
         Rennen if wacht == Wacht::Spiess => "spiesslauf",
         Rennen if wacht == Wacht::Bogen => "bogenlauf",
+        Gehen if wacht == Wacht::Bogen && !licht => "bogengang",
         Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         // Between two thrusts the spear stays levelled.
@@ -2794,7 +2851,7 @@ fn bewegung<'a>(m: &Mensch, haltung: Haltung, art: &str, buch: &'a Buch, folge: 
         "fangen" => "rennen",
         "huepfen" | "abschlagen" | "tanzen" => "spielen",
         "spiesslauf" | "bogenlauf" => "rennen",
-        "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
+        "bogengang" | "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => "gehen",
         "schmieden" => "haemmern",
         "kippen" => "heben",
         "rammen" => "halten",
