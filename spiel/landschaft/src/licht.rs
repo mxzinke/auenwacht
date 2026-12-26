@@ -1,5 +1,5 @@
 use godot::classes::{
-    DirectionalLight3D, Environment, MeshInstance3D, QuadMesh, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
+    Camera3D, DirectionalLight3D, Environment, MeshInstance3D, QuadMesh, RenderingServer, ShaderMaterial, WorldEnvironment, directional_light_3d::{ShadowMode, SkyMode}, environment as env, light_3d::Param,
     rendering_server::GlobalShaderParameterType as Typ,
 };
 use godot::prelude::*;
@@ -15,6 +15,8 @@ pub struct Wetter {
     pub nass: f32,
 }
 pub struct Licht {
+    /// The sky is painted even where nobody sees it, to compare.
+    immer: bool,
     pub wetter: Wetter,
     pub niederschlag: f32,
     /// How far the shadows reach.
@@ -60,12 +62,16 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
     )
 }
 
+fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
+    (0..7).for_each(|i| luft.set_glow_level(i as i32, [0.8, 0.4, 0.1].get(usize::wrapping_sub(i, ab)).copied().unwrap_or(0.)));
+}
+
 impl Licht {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let mut rs = RenderingServer::singleton();
         static EINMAL: std::sync::Once = std::sync::Once::new();
         EINMAL.call_once(|| {
-            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabbild"] {
+            for name in ["regen", "schnee", "nebel", "nass", "wind", "jahresgang", "tageslicht", "sonnenlicht", "flocken", "gluehen", "talton", "himmel_r", "himmel_g", "himmel_b", "dunst", "dunstfarbe", "dunstsonne", "vorabtiefe", "vorabnormalen", "vorabbild"] {
                 if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                     let (typ, wert) = match name {
                         "gluehen" => (Typ::FLOAT, 1f32.to_variant()),
@@ -74,7 +80,7 @@ impl Licht {
                         "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                         "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                         "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                        "vorabtiefe" | "vorabbild" => (Typ::SAMPLER2D, Variant::nil()),
+                        "vorabtiefe" | "vorabnormalen" | "vorabbild" => (Typ::SAMPLER2D, Variant::nil()),
                         "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                         _ => (Typ::FLOAT, 0f32.to_variant()),
                     };
@@ -104,6 +110,8 @@ impl Licht {
         luft.set_glow_enabled(true);
         // Nobody sees the finer enlargement of something that blurred, and it costs a third of the last step.
         rs.environment_glow_set_use_bicubic_upscale(false);
+        // Godot's own strengths, one step up: vorab.rs lays the pictures out one step smaller.
+        scheinstufen(&mut luft, crate::vorab::nebenher() as usize);
         luft.set_glow_blend_mode(env::GlowBlendMode::SOFTLIGHT);
         luft.set_glow_intensity(0.42);
         luft.set_glow_bloom(0.16);
@@ -119,7 +127,11 @@ impl Licht {
         let mut himmel = WorldEnvironment::new_alloc();
         himmel.set_environment(&luft);
         let mut haken = godot::classes::Compositor::new_gd();
-        haken.set_compositor_effects(&crate::vorab::haken());
+        let mut alle = crate::vorab::haken();
+        if !crate::vorab::nebenher() {
+            alle.push(&crate::linse::haken());
+        }
+        haken.set_compositor_effects(&alle);
         himmel.set_compositor(&haken);
         eltern.add_child(&himmel);
         let mut licht = DirectionalLight3D::new_alloc();
@@ -145,7 +157,7 @@ impl Licht {
         bild.set_mesh(&flaeche);
         bild.set_extra_cull_margin(16384.);
         eltern.add_child(&bild);
-        let mut s = Self { ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, kanten, linien: bild, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
@@ -154,6 +166,12 @@ impl Licht {
         match name {
             "x_ssao" => self.luft.set_ssao_enabled(an),
             "x_glow" => self.luft.set_glow_enabled(an),
+            "x_kuppel" => self.immer = an,
+            // As Godot lays it out; seen as soon as the smoothing changes.
+            "x_gross" => {
+                crate::vorab::GROSS.set(an);
+                scheinstufen(&mut self.luft, (an || crate::vorab::nebenher()) as usize);
+            }
             "x_schatten" => self.licht.set_shadow(an),
             // As a light of its own, to compare: »wert gf 0 x_gegen 1«.
             "x_gegen" => self.gegen.set_visible(an),
@@ -167,6 +185,23 @@ impl Licht {
     }
     pub fn nochmal(&mut self) {
         self.zeit = None;
+    }
+    /// Godot paints the sky in a pass of its own, also when nobody sees it. From above the hills around the valley fill the whole
+    /// picture: as long as the two upper corners hit the ground on this side of their far rim there is no sky to paint.
+    pub fn kuppel(&mut self, kamera: &Gd<Camera3D>) {
+        let (o, b) = (kamera.get_global_position(), kamera.get_global_basis());
+        let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
+        let hoch = (kamera.get_fov() * 0.5).to_radians().tan();
+        let breit = hoch * groesse.x / groesse.y.max(1.);
+        let land = [-1., 1.].iter().all(|s| {
+            let v = b.col_b() * hoch + b.col_a() * (breit * s) - b.col_c();
+            let weit = (o.y + 5.) / -v.y;
+            v.y < -0.01 && weit < 540. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < 435.
+        });
+        let wie = if land && !self.immer { env::BgMode::COLOR } else { env::BgMode::SKY };
+        if self.luft.get_background() != wie {
+            self.luft.set_background(wie);
+        }
     }
     pub fn gluehen(&mut self, an: bool) {
         RenderingServer::singleton().global_shader_parameter_set("gluehen", &f32::from(an).to_variant());
@@ -286,7 +321,8 @@ impl Licht {
             tonung(&mut self.ton, tag);
         }
         let blau = v(0.034, 0.055, 0.130).lerp(v(0.50, 0.65, 0.78).lerp(v(0.98, 0.52, 0.27), warm * (0.77 - 0.35 * morgen)), tag);
-        luft.set_bg_color(farbe(blau));
+        // Only where the picture is not yet painted while it is mirrored: leaves come after the water. Black as under the sky, see `kuppel`.
+        luft.set_bg_color(Color::BLACK);
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         let dunstfarbe = blau.lerp(v(0.45, 0.511, 0.55), abend);
         let streut = 0.13 * tag + 0.11 * abend;

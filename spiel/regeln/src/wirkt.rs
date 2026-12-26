@@ -68,16 +68,17 @@ impl Welt {
             (Sache::Schlafwandler, _) => nur(-0.15),
             (Sache::Nachtsuche, _) => nur(-0.25),
             (Sache::Fund, k) => nur([-0.5, 0.4, 1.][k as usize % 3]),
-            (Sache::Hochzeit, 0) => (eins(0.4), eins(0.4), eins(0.)),
-            // Whoever wins is pleased, and nobody knows yet who that is.
-            (Sache::Wette, 0 | 1) => ([0., 0.4], [0., 0.4], eins(0.)),
+            // They marry either way, but not every couple has the whole village singing.
+            (Sache::Hochzeit, k) => (eins([1., 0.6][k as usize % 2]), eins([1., 0.6][k as usize % 2]), eins(0.)),
+            // The one the lord bets on is pleased if he wins, and nobody knows that yet.
+            (Sache::Wette, 0) => ([0., 0.4], eins(0.), eins(0.)),
+            (Sache::Wette, 1) => (eins(0.), [0., 0.4], eins(0.)),
             (Sache::Nickerchen, 2) => (eins(-0.45), eins(0.), eins(0.2)),
             (Sache::Nickerchen, k) => nur([-0.2, 0.4][k as usize % 2]),
             (Sache::Raschelt, 0) => nur(0.2),
             (Sache::Fruehauf, 1) => nur(0.15),
             (Sache::Hahn, k) => {
-                // The owner cooks it himself and holds it against nobody, see nachtleben_tat.
-                let (er, sie) = [(0.25, 0.), (-0.25, 0.2), (0.2, 0.2)][k as usize % 3];
+                let (er, sie) = [(0.25, -0.3), (-0.25, 0.2), (0.2, 0.2)][k as usize % 3];
                 (eins(er), eins(sie), eins(0.))
             }
             (Sache::Zecher, k) => nur([0.05, 0.4, -0.4][k as usize % 3]),
@@ -124,10 +125,9 @@ impl Welt {
         l.retain(|n| n.wie.iter().any(|w| w.abs() > 0.04) && n.wer != Wen::Familien(vec![]));
         l
     }
-    /// The families that hear it when somebody sings here.
+    /// The families that hear it when somebody sings here. He sways on, but it is here that he woke them.
     pub(crate) fn wohnen_nah(&self, v: &Vorfall) -> Vec<u32> {
-        let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
-        let mut nah: Vec<(f32, u32)> = self.haushalte.iter().filter_map(|h| Some((abstand(self.bau(h.haus?)?.ort, ort), h.id))).collect();
+        let mut nah: Vec<(f32, u32)> = self.haushalte.iter().filter_map(|h| Some((abstand(self.bau(h.haus?)?.ort, v.ort), h.id))).collect();
         nah.sort_by(|a, b| a.0.total_cmp(&b.0));
         nah.into_iter().take(NACHBARN).map(|x| x.1).collect()
     }

@@ -19,6 +19,7 @@ enum Staub {
     Tropfen,
     Falter,
     Saegemehl,
+    Kampf,
 }
 
 struct Stoss {
@@ -35,6 +36,8 @@ pub struct Wirkung {
     wurzel: Gd<Node3D>,
     pfeile: Vec<Gd<MeshInstance3D>>,
     pub blut: bool,
+    /// How wet the ground is, and how white.
+    boden: [f32; 2],
     los: u32,
     rest: f32,
     takt: u32,
@@ -59,7 +62,12 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 14] = [
+const ARTEN: [Art; 17] = [
+    // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
+    Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
+    art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
+    // Long slivers off the planks of a gate, thrown wide past the head of the ram.
+    art("spreissel", [0.86, 0.62, 0.36, 1.], 12, 1., 0.042, (2., 5.2), 78., -9.),
     art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
     Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
@@ -74,7 +82,7 @@ const ARTEN: [Art; 14] = [
     art("splitter", [0.62, 0.58, 0.52, 1.], 12, 0.7, 0.036, (0.9, 2.6), 48., -9.),
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
-    Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 34, 0.7, 0.015, (0.7, 2.9), 30., -9.) },
+    Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 14, 0.7, 0.024, (0.7, 3.1), 32., -9.) },
 ];
 /// A round drop with a soft rim and a bright side.
 fn tropfen() -> Gd<ImageTexture> {
@@ -164,6 +172,8 @@ impl Wirkung {
                             8.
                         } else if a.name == "halm" {
                             9.
+                        } else if a.name == "spreissel" {
+                            6.
                         } else if a.nass {
                             2.2
                         } else {
@@ -222,7 +232,7 @@ impl Wirkung {
         wurzel.add_child(&fuss);
         let fleck = fleckbild();
         let guesse = crate::guss::Guesse::neu(&mut wurzel, fleck.clone());
-        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck, wurzel, guesse, blut: true, los: 7 }
+        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck, wurzel, guesse, blut: true, boden: [0.; 2], los: 7 }
     }
     // Only the emitters live on the CPU. The GPU integrates and retires the particles.
     fn sende(&mut self, art: Staub, p: Vector3, v: Vector3, dauer: f32, breite: f32) {
@@ -239,6 +249,7 @@ impl Wirkung {
     pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
         use regeln::leute::{Fuhre, Haltung, Wer};
         self.boden(welt, leute, kamera);
+        self.boden = [wetter.nass, wetter.schnee];
         self.rest += dt;
         if self.rest < 0.10 {
             return;
@@ -383,6 +394,24 @@ impl Wirkung {
             }
         }
     }
+    /// What a hard step or a fall throws up: dust, or water and snow where it lies.
+    fn wirbel(&mut self, o: Vector3, blick: f32, zahl: u32, wucht: f32) {
+        let [nass, schnee] = self.boden;
+        for i in 0..zahl {
+            let w = blick + (i as f32 / zahl as f32 - 0.5) * if zahl > 6 { 6.28 } else { 2.4 } + 0.5 * (self.z() - 0.5);
+            let weg = Vector3::new(w.sin(), 0., w.cos()) * wucht * (0.6 + 0.8 * self.z());
+            let p = o + weg * 0.12 + Vector3::UP * 0.07;
+            if schnee > 0.15 {
+                self.sende(Staub::Schnee, p, weg * 0.5 + Vector3::UP * 0.5, 0.8, 0.22);
+            } else if nass > 0.25 {
+                let v = weg + Vector3::UP * (0.9 + 0.8 * self.z());
+                self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.035);
+            } else {
+                let (dauer, breit) = (0.7 + 0.6 * self.z(), 0.2 + 0.16 * self.z() * wucht);
+                self.sende(Staub::Kampf, p, weg * 1.5 + Vector3::UP * 0.35 * wucht, dauer, breit);
+            }
+        }
+    }
     fn falter(&mut self, p: Vector3) {
         let asc = Vector3::UP * (self.z() - 0.5) * 0.18;
         self.sende(Staub::Falter, p, asc, 2.4, 0.105);
@@ -432,7 +461,7 @@ impl Wirkung {
                 continue;
             };
             let t = ((p.seit + regeln::SCHRITT * anteil) / p.flug.max(0.05)).clamp(0., 1.);
-            let a = Vector3::new(p.von[0], welt.land.y(p.von) + 1.45, p.von[1]);
+            let a = Vector3::new(p.von[0], welt.land.y(p.von) + p.hoch + 1.45, p.von[1]);
             let b = Vector3::new(p.nach[0], welt.land.y(p.nach) + if p.sitzt { 1.15 } else { 0.05 }, p.nach[1]);
             let hoch = 0.05 * a.distance_to(b);
             let ort = |t: f32| a.lerp(b, t) + Vector3::UP * (4. * hoch * t * (1. - t));
@@ -485,7 +514,33 @@ impl Wirkung {
                 "guss" => self.guesse.wirf(welt, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
-                "schild" => self.wirf("funke", vor(0.55, 1.25), s.blick),
+                // Off the iron the sparks fly back past the one who strikes, the wood goes to both sides.
+                "schild_eisen" => {
+                    self.wirf("klirr", vor(0.55, 1.28), s.blick);
+                    self.wirf("fetzen", vor(0.52, 1.22), s.blick + 0.6);
+                }
+                "schild_holz" => self.wirf("fetzen", vor(0.52, 1.25), s.blick - 0.3),
+                "schild_feuer" => {
+                    self.wirf("klirr", vor(0.5, 1.45), s.blick);
+                    self.wirf("klirr", vor(0.45, 1.6), s.blick + PI / 2.);
+                }
+                // Splinters fly back at those who push, and dust comes out of every joint of the gate.
+                "torstoss" => {
+                    self.wirf("spreissel", s.ort + Vector3::UP * 0.1, s.blick + PI);
+                    for k in 0..6 {
+                        let quer = (k as f32 / 5. - 0.5) * 2.3;
+                        let p = s.ort + Vector3::new(quer * s.blick.cos(), 0.35 + 1.1 * self.z(), -quer * s.blick.sin());
+                        let v = Vector3::new(-s.blick.sin() * 0.7, -0.3, -s.blick.cos() * 0.7);
+                        self.sende(Staub::Kampf, p, v, 1.3, 0.5);
+                    }
+                }
+                "boden" => {
+                    self.wirf("erde", s.ort, s.blick);
+                    self.wirbel(s.ort, s.blick, 3, 0.6);
+                }
+                "ausfall" => self.wirbel(s.ort, s.blick, 5, 0.8),
+                "sturz" => self.wirbel(s.ort, s.blick, 12, 1.5),
+                "klirrt" => self.wirbel(s.ort, s.blick, 3, 0.4),
                 "baum" => {
                     for k in 0..4 {
                         let r = 1.5 + 1.6 * k as f32;

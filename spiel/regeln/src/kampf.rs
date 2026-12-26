@@ -153,6 +153,8 @@ pub fn schlagzeit(seit: f32, anteil: f32, kontakt: f32) -> f32 {
     if t < TREFFER { t * kontakt / TREFFER } else { kontakt + (t - TREFFER) * (HIEB - kontakt) / (HIEB - TREFFER) }
 }
 pub const HIEB: f32 = 1.5;
+/// From here on the next blow of a quick exchange may follow.
+const RASCH: f32 = 10. * crate::SCHRITT;
 /// What a good blow costs somebody without mail.
 pub(crate) const SCHNEID: f32 = 0.27;
 /// Between the two of a pair: here the blades reach body and shield.
@@ -294,9 +296,14 @@ impl Welt {
     pub fn pfahltor(&self, lager: Ort) -> (Ort, f32) {
         let hin = (-lager[0]).atan2(-lager[1]);
         let ort = |k: f32, r: f32| [lager[0] + r * (hin + k * PFAHLKREIS_SCHRITT).sin(), lager[1] + r * (hin + k * PFAHLKREIS_SCHRITT).cos()];
-        let o = [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 3., -3.].map(|k| ort(k, PFAHLKREIS - 1.2)).into_iter().find(|&o| {
-            self.pfahlgrund(o, 1.3) && ZELTE.iter().all(|w| abstand(o, [lager[0] + ZELTKREIS * w.sin(), lager[1] + ZELTKREIS * w.cos()]) > 3.4)
-        });
+        // Nobody lights a basket behind a bush: from outside there would only be a glow in the grass.
+        let offen = |o: Ort| self.land.buesche.iter().all(|b| abstand(b.0, o) > b.1 + 1.1);
+        let gut: Vec<Ort> = [1.3, -1.3, 1.8, -1.8, 2.4, -2.4, 3., -3.]
+            .into_iter()
+            .flat_map(|k| [1.2, 2.].map(|r| ort(k, PFAHLKREIS - r)))
+            .filter(|&o| self.pfahlgrund(o, 1.3) && ZELTE.iter().all(|w| abstand(o, [lager[0] + ZELTKREIS * w.sin(), lager[1] + ZELTKREIS * w.cos()]) > 3.4))
+            .collect();
+        let o = gut.iter().find(|&&o| offen(o)).or(gut.first()).copied();
         (o.unwrap_or(ort(1.3, PFAHLKREIS - 1.2)), hin)
     }
     /// Firm ground without a road, a house or a trunk this near.
@@ -330,7 +337,7 @@ impl Welt {
         let zeit = self.zufall.zwischen(20., 60.);
         let mut sitze = self.lagerstaemme(b.start).into_iter().flat_map(|w| {
             let (s, c) = w.sin_cos();
-            [-0.47f32, 0.47].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
+            [-0.56f32, 0.56].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
         });
         let sitz = sitze.find(|&o| self.frei_fuer(m.id, o)).map(|o| (o, b.start));
         if self.zufall.zahl() < 0.6 && self.setze_hin(sitz, zeit, p) {
@@ -387,6 +394,9 @@ impl Welt {
         let hell = self.stunde() > if b.beute > 0 && abstand(m.ort, b.start) < 12. { 4.6 } else { 5. } && self.stunde() < 20.;
         if b.atem > 0. && !b.flieht && m.traegt.is_none() && !self.drinnen(m.ort) {
             self.luft_holen(m, &b, &mut p);
+            return p;
+        }
+        if !b.flieht && self.beistehen(m, &mut p) {
             return p;
         }
         if m.traegt.is_some() && self.ungestoert(id) {
@@ -818,13 +828,15 @@ impl Welt {
                 _ => None,
             })
             .collect();
+        // On a ladder nobody fights: he would stay there, half way up in the air.
+        let steht = |i: usize| self.leute[i].hoch <= 0. || self.leute[i].hoch >= 1.;
         let mut paare = vec![];
-        for &(i, a, _) in frei.iter().filter(|x| !x.2) {
+        for &(i, a, _) in frei.iter().filter(|x| !x.2 && steht(x.0)) {
             let nur = self.leute[i].ziel;
             let g = frei
                 .iter()
                 .filter(|x| nur.is_none_or(|z| self.leute[x.0].id == z))
-                .filter(|x| x.2 && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
+                .filter(|x| x.2 && steht(x.0) && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
                 .map(|x| (abstand(a, x.1), x.0))
                 .filter(|x| x.0 < 2.2 && (self.leute[i].hoch - self.leute[x.1].hoch).abs() < 0.2 && (self.leute[i].hoch > 0.9 || self.schlagbahn(a, self.leute[x.1].ort)))
                 .min_by(|x, y| x.0.total_cmp(&y.0));
@@ -964,9 +976,23 @@ impl Welt {
                     tote.push(z.id);
                 }
             }
-            if vorher < HIEB && jetzt >= HIEB {
-                let wechsel = self.zufall.zahl() < 0.62;
-                let pause = -self.zufall.zwischen(0.25, 1.1);
+            // Now and then one blow comes hard on the other: the answer after a parry, or straight after him. In between
+            // they get their breath back and circle, so that a fight lasts as long as with an even beat.
+            let rasch = if vorher < RASCH && jetzt >= RASCH && self.leute[j].leben > 0. {
+                let antwort = self.zufall.zahl() < 0.62;
+                ((!antwort || !self.leute[i].sitzt) && self.zufall.zahl() < if antwort { 0.7 } else { 0.315 }).then_some(antwort)
+            } else {
+                None
+            };
+            if rasch.is_some() || vorher < HIEB && jetzt >= HIEB {
+                let wechsel = rasch.unwrap_or_else(|| self.zufall.zahl() < 0.62);
+                let pause = -if rasch.is_some() {
+                    0.1
+                } else if self.zufall.zahl() < 0.75 {
+                    self.zufall.zwischen(0.25, 1.1)
+                } else {
+                    self.zufall.zwischen(1.9, 3.4)
+                };
                 let m = &mut self.leute[i];
                 (m.haltung, m.seit) = (Haltung::Stehen, 0.);
                 m.schlag = if wechsel { WARTET } else { pause };

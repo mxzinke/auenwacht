@@ -2,7 +2,9 @@
 #[path = "hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
+use regeln::dank::Zug;
 use regeln::klein::KLEIN;
+use regeln::leute::Wer;
 use regeln::vorfall::{Sache, Stand};
 use regeln::wirkt::{Nachhall, Wen, laune, tage};
 use regeln::*;
@@ -62,6 +64,9 @@ fn probiere(basis: &Welt, was: Sache, stunde: f32) -> (Vec<String>, usize) {
         return (vec![], 0);
     }
     w.haushalte.iter_mut().for_each(|h| h.dank = 0.);
+    w.bitten.clear();
+    w.nichts_offen();
+    let bekam = |w: &Welt| w.woche()[kasse::Posten::Dank as usize];
     let (mut fehler, mut kam) = (vec![], 0);
     for k in 0..4 {
         let mut w = w.clone();
@@ -71,6 +76,7 @@ fn probiere(basis: &Welt, was: Sache, stunde: f32) -> (Vec<String>, usize) {
         }
         let l = w.nachhall(&v, k);
         let soll = haeuser(&w, &l);
+        let vorher = w.clone();
         w.befehl(Befehl::Entscheide(k)).unwrap();
         let ab = w.zeit;
         while w.vorfall.as_ref().is_some_and(|x| x.id == v.id) && w.zeit < ab + 0.3 * TAG as f64 {
@@ -84,20 +90,15 @@ fn probiere(basis: &Welt, was: Sache, stunde: f32) -> (Vec<String>, usize) {
         kam += 1;
         let helfer = l.iter().any(|n| n.wer == Wen::Helfer);
         let mut fremd = 0;
-        // Known, and to be mended in the rules: the singer sways on, and then it is three others who live nearest. As many as promised it still is.
-        if was == Sache::Zecher {
-            let (d, a) = (ist.values().sum::<f32>(), soll.values().map(|x| x[0]).sum::<f32>());
-            if d < a.min(a * 0.7) - 0.05 || d > a.max(a * 0.7) + 0.05 {
-                fehler.push(format!("{was:?}/{k}: zusammen {d:.2}, versprochen {a:.2}"));
-            }
-            continue;
+        // Thalers as well: what is certain comes, and never more than what may be. Somebody walking in his sleep may step on a coin.
+        let zahl = |fest: bool| w.zuege(&v, k).iter().filter(|x| x.1 == fest).filter_map(|x| if let Zug::Taler(n) = x.0 { Some(n) } else { None }).sum::<i32>();
+        let (fest, dazu, taler) = (zahl(true), zahl(false), bekam(&w) - bekam(&vorher));
+        // At midnight the oldest day drops out of the book.
+        if w.tag() == vorher.tag() && (taler < fest || taler > fest + dazu && was != Sache::Schlafwandler) {
+            fehler.push(format!("{was:?}/{k}: {taler:+} Taler, versprochen {fest:+} und vielleicht {dazu:+}"));
         }
         for (h, d) in ist {
             let [a, b] = soll.get(&h).copied().unwrap_or([0.; 2]);
-            // Known too: whoever has just seen to the cock is not in the village for that moment and gets neither thanks nor grudge.
-            if was == Sache::Hahn && d == 0. {
-                continue;
-            }
             // An evening may have passed over it.
             if d < a.min(a * 0.7) - 0.02 || d > b.max(b * 0.7) + 0.02 {
                 fremd += 1;
@@ -129,6 +130,48 @@ fn die_antwort_haelt_was_sie_verspricht() {
     println!("{} Geschichten, {} Antworten mit Folgen", alle.len(), kam.iter().sum::<usize>());
     assert!(fehler.is_empty(), "\n{}", fehler.join("\n"));
     assert!(kam.iter().sum::<usize>() > alle.len(), "kaum eine Geschichte kam zustande: {kam:?}");
+}
+/// With or without a feast the two are thankful, and as much as was said.
+#[test]
+fn ein_brautpaar_dankt_wie_versprochen() {
+    let mut w = dorf();
+    let bier = w.bauten.iter_mut().find(|b| b.art == Art::Burg).unwrap();
+    bier.lager[Ware::Bier] += 6;
+    w.buch.rein[Ware::Bier as usize] += 6;
+    let mut haus = vec![];
+    for m in w.leute.iter_mut().filter(|m| m.wer == Wer::Kind) {
+        if haus.len() < 2 && !haus.contains(&m.haushalt) {
+            haus.push(m.haushalt);
+            m.wer = if haus.len() == 1 { Wer::Mann } else { Wer::Frau };
+        }
+    }
+    while !(14. ..15.).contains(&w.stunde()) {
+        w.schritt();
+    }
+    for _ in 0..3000 {
+        if w.vorfall.is_none() {
+            w.beginne(Sache::Hochzeit);
+        }
+        if w.vorfall_offen().is_none() {
+            w.schritt();
+        }
+    }
+    let v = w.vorfall_offen().expect("keiner heiratet").clone();
+    for k in 0..2 {
+        let mut w = w.clone();
+        let l = w.nachhall(&v, k);
+        assert_eq!(l.iter().map(|n| n.wer.clone()).collect::<Vec<_>>(), [Wen::Mensch(v.mensch), Wen::Mensch(v.zweiter.unwrap())]);
+        w.befehl(Befehl::Entscheide(k)).unwrap();
+        let alt = w.haushalte.iter().map(|h| h.id).max().unwrap();
+        let paar = |w: &Welt| w.wer(v.mensch).unwrap().haushalt;
+        let ab = w.zeit;
+        while k == 0 && paar(&w) <= haus[0].max(haus[1]) && w.zeit < ab + 0.6 * TAG as f64 {
+            w.schritt();
+        }
+        assert!(paar(&w) >= alt, "Antwort {k}: kein neuer Haushalt");
+        let d = w.haushalt(paar(&w)).unwrap().dank;
+        assert!((d - l[0].wie[0]).abs() < 0.01, "Antwort {k}: {d:.2}, versprochen {:?}", l[0].wie);
+    }
 }
 #[test]
 fn die_zahl_ist_die_unter_den_gesichtern() {

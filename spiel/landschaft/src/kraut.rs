@@ -1,7 +1,7 @@
 use crate::{
     Belag, Flaeche,
     boden::{Boden, sohle, wild},
-    form::{brocken, bruchholz, feld, karte, krone, radial},
+    form::{BEMALT, brocken, bruchholz, feld, karte, krone, radial},
     netz::Netz,
     stoff,
     wald::{ort, pflanzung},
@@ -11,13 +11,15 @@ use godot::{
     prelude::*,
 };
 use regeln::{Land, Welt, Zufall, land::rauschen};
-use std::f32::consts::TAU;
+use std::f32::consts::{PI, TAU};
 
 struct Gruppe {
     kacheln: u64,
     mitte: Vector3,
     anzeigen: Gd<MultiMesh>,
     daten: PackedFloat32Array,
+    /// Numbers to a plant: its place, on the meadow also its kind.
+    zahlen: usize,
     seerosen: bool,
     halme: bool,
     im_wasser: bool,
@@ -59,16 +61,39 @@ const ARTEN: usize = 14;
 const HALM_FERN: usize = ARTEN;
 /// Up to here the middle of a square shows the whole blades.
 const NAH: f32 = 36.;
+/// One form for all that stands on the meadow: the shader cuts it to the kind of each plant.
+const WIESE: usize = ARTEN + 1;
+/// Kind, picture, width and height.
+const WIESENARTEN: [(usize, usize, f32, f32); 5] = [
+    (WEISS, feld::WEISS, 0.74, 0.66),
+    (GELB, feld::GELB, 0.70, 0.62),
+    (MOHN, feld::MOHN, 0.78, 0.70),
+    (GRAS, feld::GRAS, 1.05, 0.84),
+    (RISPEN, feld::RISPEN, 1.10, 1.08),
+];
+/// Metres to a square, and how many squares there are from the middle of the valley to its edge.
+/// The dense blades keep half of it, they change their form with the distance.
+const KACHEL: f32 = 32.;
+const WEIT: usize = 4;
+
+fn zufall(art: usize) -> Zufall {
+    Zufall(0x51f3 + art as u64)
+}
+/// How far the two cards of a plant stand off its root.
+fn versatz(art: usize) -> [f32; 2] {
+    let mut w = zufall(art);
+    [0; 2].map(|_| w.zwischen(-0.06, 0.06))
+}
 
 fn form(art: usize) -> Netz {
     let mut n = Netz::default();
     let (x, y, z) = (Vector3::RIGHT, Vector3::UP, Vector3::BACK);
     let hell = Color::from_rgba(1., 1., 1., 1.);
-    let mut w = Zufall(0x51f3 + art as u64);
+    let mut w = zufall(art);
     // Cards crossing at the root, leaning outwards.
     let mut kreuz = |n: &mut Netz, art: usize, zahl: usize, breit: f32, hoch: f32, ton: Color| {
         for i in 0..zahl {
-            let a = i as f32 * std::f32::consts::PI / zahl as f32 + 0.3;
+            let a = i as f32 * PI / zahl as f32 + 0.3;
             let d = radial(a);
             let quer = d.cross(y);
             let auf = y + d * 0.12 * if i % 2 == 0 { 1. } else { -1. };
@@ -86,7 +111,7 @@ fn form(art: usize) -> Netz {
         BLOCK => return brocken(4471, 2, 13),
         HOLZ => bruchholz(&mut n),
         HALM | HALM_FERN => {
-            let mut w = Zufall(0x51f3 + HALM as u64);
+            let mut w = zufall(HALM);
             // Seven tapered, arching blades with an independent curl.
             for i in 0..7 {
                 let d = radial(i as f32 * 2.4 + w.zwischen(-0.4, 0.4));
@@ -113,11 +138,18 @@ fn form(art: usize) -> Netz {
                 n.dreieck(a + 3, a + 2, a + 4);
             }
         }
-        WEISS => kreuz(&mut n, feld::WEISS, 2, 0.74, 0.66, hell),
-        GELB => kreuz(&mut n, feld::GELB, 2, 0.70, 0.62, hell),
-        MOHN => kreuz(&mut n, feld::MOHN, 2, 0.78, 0.70, hell),
-        GRAS => kreuz(&mut n, feld::GRAS, 2, 1.05, 0.84, hell),
-        RISPEN => kreuz(&mut n, feld::RISPEN, 2, 1.10, 1.08, hell),
+        WIESE => {
+            // Corners and direction are for the shader. It stands there as the biggest of them, so nothing is culled too early.
+            for i in 0..2 {
+                let d = radial(i as f32 * PI / 2. + 0.3);
+                let neigt = Color::from_rgba(1., 1., 1., 1. - i as f32);
+                let mut e = 0;
+                for (u, v) in [(0., 0.), (1., 0.), (1., 1.), (0., 1.)] {
+                    e = n.punkt(d.cross(y) * 1.1 * (u - 0.5) + y * 1.08 * v, d, neigt, Vector2::new(u, v));
+                }
+                n.viereck(e - 3, e - 2, e - 1, e);
+            }
+        }
         SCHILF => kreuz(&mut n, feld::SCHILF, 3, 1.15, 1.45, hell),
         FARN => {
             for i in 0..3 {
@@ -132,23 +164,43 @@ fn form(art: usize) -> Netz {
     n
 }
 
-fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, mitte: Vector3, orte: &[Transform3D], von: f32, bis: f32) {
-    if orte.is_empty() {
+/// Some places and what stands there: 0 for the form itself, else the picture its cards are cut to.
+type Sorte<'a> = (usize, &'a [Transform3D]);
+
+fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, mitte: Vector3, sorten: &[Sorte], von: f32, bis: f32) {
+    let zahl: usize = sorten.iter().map(|s| s.1.len()).sum();
+    if zahl == 0 {
         return;
     }
-    let (mut m, mut k) = pflanzung(eltern, netz, mitte, orte.len(), false, bis);
+    let bunt = sorten.iter().any(|s| s.0 != 0);
+    let (mut m, mut k) = pflanzung(eltern, netz, mitte, if bunt { 0 } else { zahl }, false, bis);
+    if bunt {
+        m.set_use_custom_data(true);
+        m.set_instance_count(zahl as i32);
+    }
     k.set_visibility_range_begin(von);
-    let mut daten = Vec::with_capacity(orte.len() * 12);
-    for o in orte {
-        for j in 0..3 {
-            daten.extend(o.basis.rows[j].to_array());
-            daten.push((o.origin - mitte).to_array()[j]);
+    let zahlen = if bunt { 16 } else { 12 };
+    let mut daten = Vec::with_capacity(zahl * zahlen);
+    let mut kacheln = 0;
+    for (bild, orte) in sorten {
+        for o in *orte {
+            for j in 0..3 {
+                daten.extend(o.basis.rows[j].to_array());
+                daten.push((o.origin - mitte).to_array()[j]);
+            }
+            if bunt {
+                daten.extend([*bild as f32, 0., 0., 0.]);
+            }
+            kacheln |= crate::boden::Aenderung::kachel([o.origin.x, o.origin.z]);
         }
     }
     let daten = PackedFloat32Array::from(daten.as_slice());
     m.set_buffer(&daten);
-    let kacheln = orte.iter().fold(0, |bits, t| bits | crate::boden::Aenderung::kachel([t.origin.x, t.origin.z]));
-    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, seerosen: false, halme: false, im_wasser: false, steine: false });
+    gruppen.push(Gruppe { kacheln, mitte, anzeigen: m, daten, zahlen, seerosen: false, halme: false, im_wasser: false, steine: false });
+}
+/// All kinds of the meadow in one stroke.
+fn wiese<'a>(orte: &'a [Vec<Transform3D>; ARTEN]) -> [Sorte<'a>; 5] {
+    WIESENARTEN.map(|(art, bild, ..)| (bild, orte[art].as_slice()))
 }
 
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
@@ -160,14 +212,25 @@ impl Kraut {
         let land = &welt.land;
         let mut m = stoff("kraut", &["blatt"]);
         boden.binde(&mut m);
+        let mut wuchs = [Vector4::ZERO; 16];
+        for (art, bild, breit, hoch) in WIESENARTEN {
+            let [a, b] = versatz(art);
+            wuchs[bild] = Vector4::new(breit, hoch, a, b);
+        }
+        m.set_shader_parameter("wuchs", &PackedVector4Array::from(wuchs.as_slice()).to_variant());
+        m.set_shader_parameter("zuschnitt", &PackedVector4Array::from(BEMALT.map(|[l, u, r, o]| Vector4::new(l, u, r, o)).as_slice()).to_variant());
         let mut fels = stoff("fels", &["gestein", "gesteinshang"]);
         boden.binde(&mut fels);
         let mut gras = stoff("halm", &[]);
         boden.binde(&mut gras);
         let mut holz = stoff("bruchholz", &["borke"]);
         boden.binde(&mut holz);
-        let buendel: Vec<_> = (0..=HALM_FERN)
+        let buendel: Vec<_> = (0..=WIESE)
             .map(|a| {
+                // The kinds of the meadow share one.
+                if WIESENARTEN.iter().any(|w| w.0 == a) {
+                    return ArrayMesh::new_gd();
+                }
                 form(a).fertig(match a {
                     STEIN | FELS | BLOCK => &fels,
                     HALM | HALM_FERN => &gras,
@@ -191,6 +254,7 @@ impl Kraut {
         let frei = |p: [f32; 2]| !land.furt(p) && land.laeufe.iter().filter_map(|l| l.last()).all(|q| regeln::abstand([q[0], q[1]], p) > 3.6);
         let mut gruppen = vec![];
         let mut z = Zufall(0x82e713fee14177);
+        let mut gross: [[Vec<Transform3D>; ARTEN]; 4 * WEIT * WEIT] = std::array::from_fn(|_| Default::default());
         for i in -8..8 {
             for j in -8..8 {
                 let x = i as f32 * 16.;
@@ -358,25 +422,26 @@ impl Kraut {
                 for a in [FELS, BLOCK, STEIN] {
                     orte[a].retain(|t| lager.iter().all(|&l| regeln::abstand(l, [t.origin.x, t.origin.z]) > 6.5 + t.basis.col_a().length()));
                 }
-                for (a, liste) in orte.iter().enumerate() {
-                    let bis = match a {
-                        FELS | BLOCK => 260.,
-                        BUSCH => 150.,
-                        SCHILF | SEEROSE => 190.,
-                        STEIN => 85.,
-                        HALM => 62.,
-                        GRAS | RISPEN => 90.,
-                        _ => 78.,
-                    };
-                    let vorher = gruppen.len();
-                    if a == HALM {
-                        pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., NAH);
-                        pflanze(&mut gruppen, eltern, &buendel[HALM_FERN], mitte, liste, NAH, bis);
-                    } else {
-                        pflanze(&mut gruppen, eltern, &buendel[a], mitte, liste, 0., bis);
-                    }
-                    gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.halme, g.im_wasser, g.steine) = (a == SEEROSE, a == HALM, matches!(a, SEEROSE | SCHILF), matches!(a, STEIN | FELS | BLOCK)));
+                let halme = [(0, orte[HALM].as_slice())];
+                let vorher = gruppen.len();
+                pflanze(&mut gruppen, eltern, &buendel[HALM], mitte, &halme, 0., NAH);
+                pflanze(&mut gruppen, eltern, &buendel[HALM_FERN], mitte, &halme, NAH, 62.);
+                gruppen[vorher..].iter_mut().for_each(|g| g.halme = true);
+                orte[HALM].clear();
+                let [a, b] = [x, v].map(|v| (v / KACHEL).floor() as i32 + WEIT as i32);
+                for (alle, neu) in gross[a as usize * 2 * WEIT + b as usize].iter_mut().zip(&mut orte) {
+                    alle.append(neu);
                 }
+            }
+        }
+        for (i, orte) in gross.iter().enumerate() {
+            let [x, v] = [i / (2 * WEIT), i % (2 * WEIT)].map(|k| (k as f32 - WEIT as f32 + 0.5) * KACHEL);
+            let mitte = ort(land, [x, v]);
+            pflanze(&mut gruppen, eltern, &buendel[WIESE], mitte, &wiese(orte), 0., 101.);
+            for (a, bis) in [(FELS, 271.), (BLOCK, 271.), (BUSCH, 161.), (SCHILF, 201.), (SEEROSE, 201.), (STEIN, 96.), (FARN, 89.), (HOLZ, 89.)] {
+                let vorher = gruppen.len();
+                pflanze(&mut gruppen, eltern, &buendel[a], mitte, &[(0, &orte[a])], 0., bis);
+                gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.im_wasser, g.steine) = (a == SEEROSE, matches!(a, SEEROSE | SCHILF), matches!(a, STEIN | FELS | BLOCK)));
             }
         }
         // Angular clumps of outcrop, clustered along short seams.
@@ -384,16 +449,16 @@ impl Kraut {
             let mitte = ort(land, ader.ort);
             let mut brocken = Vec::new();
             for j in 0..7 {
-                let a = z.zahl() * std::f32::consts::TAU;
+                let a = z.zahl() * TAU;
                 let p = mitte + radial(a) * z.zwischen(0.35, 4.9);
                 for i in 0..6 {
-                    let q = p + radial(a + 1.1) * (i as f32 - 2.) * 0.38 + radial(z.zahl() * std::f32::consts::TAU) * 0.46;
+                    let q = p + radial(a + 1.1) * (i as f32 - 2.) * 0.38 + radial(z.zahl() * TAU) * 0.46;
                     let k = z.zwischen(0.23, 0.87) * (1. - 0.08 * j as f32);
                     let pos = ort(land, [q.x, q.z]);
                     brocken.push(halm(pos, a, k, k * z.zwischen(0.65, 1.43)));
                 }
             }
-            pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &brocken, 0., 105.);
+            pflanze(&mut gruppen, eltern, &buendel[STEIN], mitte, &[(0, &brocken)], 0., 105.);
         }
         boden.flaechen(&[], &[]);
         Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false, weiss: false }
@@ -420,7 +485,7 @@ impl Kraut {
     fn raeume(&mut self, plaetze: &[Flaeche], welche: impl Fn(&Gruppe) -> bool, rand: impl Fn(f32) -> [f32; 2]) {
         for g in self.gruppen.iter_mut().filter(|g| welche(g)) {
             let mut neu = false;
-            for t in g.daten.as_mut_slice().chunks_exact_mut(12) {
+            for t in g.daten.as_mut_slice().chunks_exact_mut(g.zahlen) {
                 let (x, z) = (g.mitte.x + t[3], g.mitte.z + t[11]);
                 let steht = t[0] != 0. || t[2] != 0.;
                 let rand = rand(t[0].hypot(t[8]));
@@ -456,7 +521,7 @@ impl Kraut {
                 continue;
             }
             let mut neu = false;
-            for t in g.daten.as_mut_slice().chunks_exact_mut(12) {
+            for t in g.daten.as_mut_slice().chunks_exact_mut(g.zahlen) {
                 let p = [g.mitte.x + t[3], g.mitte.z + t[11]];
                 if a.hier(p) {
                     let h = sohle(p, land.y(p));
@@ -505,7 +570,7 @@ impl Kraut {
             self.feld.add_child(&knoten);
             let mut gruppen = vec![];
             self.bepflanze(land, &f, &mut knoten, &mut gruppen);
-            let zahl: usize = gruppen.iter().map(|g| g.daten.len() / 12).sum();
+            let zahl: usize = gruppen.iter().map(|g| g.daten.len() / g.zahlen).sum();
             if let Some(i) = self.beete.iter().position(|b| b.flaeche != f && b.flaeche.wo(&f)) {
                 self.beete.swap_remove(i).knoten.queue_free();
             }
@@ -513,7 +578,7 @@ impl Kraut {
             frei = frei.saturating_sub(zahl.max(1));
         }
     }
-    fn bepflanze(&self, land: &Land, f: &Flaeche, feld: &mut Gd<Node3D>, gruppen: &mut Vec<Gruppe>) {
+    fn bepflanze(&self, land: &Land, f: &Flaeche, knoten: &mut Gd<Node3D>, gruppen: &mut Vec<Gruppe>) {
         let (s, c) = f.dreh.sin_cos();
         if matches!(f.art, Belag::Hof | Belag::Weide | Belag::Markt | Belag::Beet | Belag::Acker) {
             let mut z = Zufall(0x43f81ef8 + f.ort[0].to_bits() as u64);
@@ -529,14 +594,13 @@ impl Kraut {
                         let p = ort(land, [f.ort[0] + i * c + j * s, f.ort[1] + j * c - i * s]);
                         let k = z.zwischen(0.34, 0.78);
                         let gruppe = if z.zahl() < 0.82 { 0 } else { 1 + z.unter(2) };
-                        rand[gruppe].push(halm(p, z.zahl() * std::f32::consts::TAU, k, k));
+                        rand[gruppe].push(halm(p, z.zahl() * TAU, k, k));
                         u += z.zwischen(0.23, 0.69);
                     }
                 }
             }
-            for (j, a) in [GRAS, WEISS, GELB].into_iter().enumerate() {
-                pflanze(gruppen, feld, &self.buendel[a], ort(land, f.ort), &rand[j], 0., if f.art == Belag::Beet { 130. } else { 80. });
-            }
+            let sorten = [(feld::GRAS, rand[0].as_slice()), (feld::WEISS, &rand[1]), (feld::GELB, &rand[2])];
+            pflanze(gruppen, knoten, &self.buendel[WIESE], ort(land, f.ort), &sorten, 0., if f.art == Belag::Beet { 130. } else { 80. });
         }
         if f.art != Belag::Weide {
             return;
@@ -550,6 +614,6 @@ impl Kraut {
             let k = z.zwischen(0.30, 0.62);
             orte.push(halm(p, z.zahl() * 6.28, k, k));
         }
-        pflanze(gruppen, feld, &self.buendel[GRAS], ort(land, f.ort), &orte, 0., 170.);
+        pflanze(gruppen, knoten, &self.buendel[WIESE], ort(land, f.ort), &[(feld::GRAS, &orte)], 0., 170.);
     }
 }

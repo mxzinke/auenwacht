@@ -423,21 +423,20 @@ impl Welt {
             _ => vec![],
         });
     }
-    /// `wer` has just done the last bit and is taken out of the village for that moment.
-    pub(crate) fn nachtleben_tat(&mut self, v: &Vorfall, wer: Option<&Mensch>) {
+    /// `m` has just done the last bit and is taken out of the village for that moment.
+    pub(crate) fn nachtleben_tat(&mut self, v: &Vorfall, m: Option<&Mensch>) {
         match v.was {
             Sache::Zecher => self.gesang_aus(v, if v.wahl == Some(2) { 2 } else { 0 }),
             Sache::Hahn => {
                 let k = v.wahl.unwrap_or(1) as usize % 3;
                 let (er, nachbar) = [(0.25, -0.3), (-0.25, 0.2), (0.2, 0.2)][k];
-                // Whoever has just cooked his own cock is not in the village for that moment and is spared the grudge.
-                self.danke_mensch(v.mensch, er);
-                self.danke_mensch(v.zweiter.unwrap_or(0), nachbar);
-                let name = self.namen(v, wer);
+                self.danke_auch(m, v.mensch, er);
+                self.danke_auch(m, v.zweiter.unwrap_or(0), nachbar);
+                let name = self.namen(v, m);
                 self.ausgang(v.was, name, k as i32, v.ort);
             }
             Sache::Raschelt => {
-                self.danke_mensch(v.mensch, 0.2);
+                self.danke_auch(m, v.mensch, 0.2);
                 self.ausgang(v.was, v.name.clone(), 1 + v.zahl as i32, v.ort);
             }
             _ => {}

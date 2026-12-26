@@ -118,6 +118,7 @@ def anschluss(f, name):
         "decken_2": 0.48,
         "abwehr": -1.39,
         "abwehr_stoss": -1.11,
+        "ausweichen": -1.39,
         "schoepfen": 0.53,
         "fang": -0.864,
         "scheren": -0.89,

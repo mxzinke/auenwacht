@@ -2,52 +2,110 @@
 //! settles the smoothed edges a second time and copies both, for something that already exists.
 use godot::classes::{
     CompositorEffect, ICompositorEffect, Image, ImageTexture, MeshInstance3D, ProjectSettings, RenderData, RenderSceneBuffersRd, RenderingServer, ResourceLoader, ShaderInclude, Texture2Drd, Viewport,
-    VisibleOnScreenNotifier3D, compositor_effect::EffectCallbackType, image::Format, rendering_server::ViewportMsaa, viewport::Msaa,
+    VisibleOnScreenNotifier3D, compositor_effect::EffectCallbackType, image::Format, rendering_device::{DataFormat, TextureSamples, TextureUsageBits}, rendering_server::ViewportMsaa, viewport::Msaa,
 };
 use godot::prelude::*;
 use std::cell::RefCell;
 
+/// One picture that is handed on, by the name the shaders know it by.
+struct Blatt {
+    name: &'static str,
+    bild: Option<Gd<Texture2Drd>>,
+    neu: Option<Rid>,
+}
+
 #[derive(GodotClass)]
 #[class(base=CompositorEffect, internal)]
 pub struct Vorab {
+    /// Only says how far the picture has come, while it is being measured.
+    stufe: &'static str,
     farbe: bool,
-    bild: Option<Gd<Texture2Drd>>,
-    neu: Option<Rid>,
+    blaetter: Vec<Blatt>,
     base: Base<CompositorEffect>,
 }
 
 #[godot_api]
 impl ICompositorEffect for Vorab {
     fn init(base: Base<CompositorEffect>) -> Self {
-        Self { farbe: false, bild: None, neu: None, base }
+        Self { stufe: "", farbe: false, blaetter: vec![], base }
     }
     fn render_callback(&mut self, _wann: i32, was: Option<Gd<RenderData>>) {
-        let Some(puffer) = was.and_then(|w| w.get_render_scene_buffers()).and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
+        if !self.stufe.is_empty() {
+            if let Some(mut chip) = RenderingServer::singleton().get_rendering_device() {
+                chip.capture_timestamp(self.stufe);
+            }
+            return;
+        }
+        let Some(mut puffer) = was.and_then(|w| w.get_render_scene_buffers()).and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
+        if !self.farbe {
+            schein(&mut puffer);
+        }
         if puffer.get_msaa_3d() == ViewportMsaa::DISABLED {
             return;
         }
-        let fertig = if self.farbe { puffer.get_color_texture() } else { puffer.get_depth_texture() };
-        if self.bild.as_ref().is_none_or(|b| b.get_texture_rd_rid() != fertig) {
-            self.neu = Some(fertig);
+        for b in &mut self.blaetter {
+            let fertig = match b.name {
+                BILD => puffer.get_color_texture(),
+                TIEFE => puffer.get_depth_texture(),
+                _ if puffer.has_texture("forward_clustered", "normal_roughness") => puffer.get_texture("forward_clustered", "normal_roughness"),
+                _ => continue,
+            };
+            if b.bild.as_ref().is_none_or(|b| b.get_texture_rd_rid() != fertig) {
+                b.neu = Some(fertig);
+            }
         }
         // Only water asks for the picture. The end of the frame settles it again with the water in it.
         if self.farbe && WASSER.with_borrow(|w| w.iter().any(|w| Gd::<VisibleOnScreenNotifier3D>::try_from_instance_id(*w).is_ok_and(|w| w.is_inside_tree() && w.is_on_screen()))) {
             if let Some(mut chip) = RenderingServer::singleton().get_rendering_device() {
-                chip.texture_resolve_multisample(puffer.get_color_texture_ex().msaa(true).done(), fertig);
+                chip.texture_resolve_multisample(puffer.get_color_texture_ex().msaa(true).done(), puffer.get_color_texture());
             }
         }
     }
 }
 
+/// Lays out the pictures for the bloom before Godot does, the first one a step smaller. Godot starts with half the picture although
+/// nothing of that step is ever shown, and that alone is two thirds of the whole bloom. The strengths in licht.rs are moved by one.
+fn schein(puffer: &mut Gd<RenderSceneBuffersRd>) {
+    let (ort, gross) = ("render_buffers", puffer.get_internal_size());
+    if GROSS.get() || puffer.has_texture(ort, "blur_0") || gross.x.min(gross.y) < 64 {
+        return;
+    }
+    let stufen = (gross.x.max(gross.y) as u32).ilog2() + 1;
+    let wozu = TextureUsageBits::SAMPLING_BIT | TextureUsageBits::STORAGE_BIT | TextureUsageBits::CAN_COPY_TO_BIT;
+    for (name, durch) in [("blur_0", 0), ("blur_1", 2)] {
+        puffer.create_texture(ort, name, DataFormat::R16G16B16A16_SFLOAT, wozu.ord() as u32, TextureSamples::SAMPLES_1, gross / (1 << durch), 1, stufen - durch, true, false);
+    }
+}
+
+// Only to compare: the bloom as Godot lays it out.
+thread_local!(pub(crate) static GROSS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+/// The steps of a picture in their order, each named by what has just been done when it is reached.
+pub const STUFEN: [&str; 5] = ["Schatten und Tiefe", "Kontaktschatten und Festes", "Himmel", "Auflösen", "Laub, Wasser und Kanten"];
+
+/// Lets the chip note the time after each step. That alone costs a little.
+pub fn stoppe(an: bool) {
+    alle(|v| {
+        if !v.stufe.is_empty() {
+            v.base_mut().set_enabled(an);
+        }
+    });
+}
+
+const TIEFE: &str = "vorabtiefe";
+const NORMALEN: &str = "vorabnormalen";
+const BILD: &str = "vorabbild";
+
 impl Vorab {
     /// Until there is something to hand on everything behind the water is dark and far away.
     fn zeigt(&self) {
-        let name = if self.farbe { "vorabbild" } else { "vorabtiefe" };
-        let bild = self.bild.as_ref().map(|b| b.to_variant()).unwrap_or_else(|| {
-            let leer = Image::create_empty(4, 4, false, Format::RGBA8);
-            leer.and_then(|b| ImageTexture::create_from_image(&b)).to_variant()
-        });
-        RenderingServer::singleton().global_shader_parameter_set(name, &bild);
+        for b in &self.blaetter {
+            let bild = b.bild.as_ref().map(|b| b.to_variant()).unwrap_or_else(|| {
+                let leer = Image::create_empty(4, 4, false, Format::RGBA8);
+                leer.and_then(|b| ImageTexture::create_from_image(&b)).to_variant()
+            });
+            RenderingServer::singleton().global_shader_parameter_set(b.name, &bild);
+        }
     }
 }
 
@@ -84,25 +142,36 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
     if nebenher() {
         return Array::new();
     }
-    let neu = [(false, EffectCallbackType::PRE_OPAQUE), (true, EffectCallbackType::PRE_TRANSPARENT)].map(|(farbe, wann)| {
-        let mut v = Vorab::new_gd();
-        v.set_effect_callback_type(wann);
-        v.bind_mut().farbe = farbe;
-        v.bind().zeigt();
-        v
-    });
+    use EffectCallbackType as W;
+    let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
+    let neu: Vec<_> = uhr
+        .chain([(&[TIEFE, NORMALEN][..], W::PRE_OPAQUE, ""), (&[BILD], W::PRE_TRANSPARENT, "")])
+        .map(|(namen, wann, stufe)| {
+            let mut v = Vorab::new_gd();
+            v.set_effect_callback_type(wann);
+            v.set_enabled(stufe.is_empty());
+            let mut h = v.bind_mut();
+            (h.farbe, h.stufe) = (namen == [BILD], stufe);
+            h.blaetter = namen.iter().map(|&name| Blatt { name, bild: None, neu: None }).collect();
+            h.zeigt();
+            drop(h);
+            v
+        })
+        .collect();
     HAKEN.set(neu.iter().map(|v| v.instance_id()).collect());
     static EINMAL: std::sync::Once = std::sync::Once::new();
     EINMAL.call_once(|| {
         // In the middle of a frame a change would take the picture from those who are about to draw with it.
         RenderingServer::singleton().signals().frame_post_draw().connect(|| {
             alle(|v| {
-                if let Some(neu) = v.neu.take() {
+                let neu = v.blaetter.iter_mut().filter_map(|b| {
                     let mut bild = Texture2Drd::new_gd();
-                    bild.set_texture_rd_rid(neu);
-                    let alt = v.bild.replace(bild);
+                    bild.set_texture_rd_rid(b.neu.take()?);
+                    Some(b.bild.replace(bild))
+                });
+                let alt: Vec<_> = neu.collect();
+                if !alt.is_empty() {
                     v.zeigt();
-                    drop(alt);
                 }
             })
         });
@@ -113,16 +182,15 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
 /// With another size or another smoothing the chip lays out new pictures and the old ones are gone. The next frame finds the new ones.
 fn vergiss() {
     alle(|v| {
-        let alt = v.bild.take();
-        v.neu = None;
+        let alt: Vec<_> = v.blaetter.iter_mut().map(|b| (b.neu.take(), b.bild.take())).collect();
         v.zeigt();
         drop(alt);
     });
 }
 
 /// Smooths the edges. Without it the depth is still being written to while the water is drawn: then the shaders need Godot's copy,
-/// with `kopie` they take it in any case.
-pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, kopie: bool) {
+/// with `kopie` they take it in any case. `normalen`: the contact shade is on, so Godot has settled the normals as well.
+pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, normalen: bool, kopie: bool) {
     static EINMAL: std::sync::Once = std::sync::Once::new();
     EINMAL.call_once(|| {
         fenster.signals().size_changed().connect(vergiss);
@@ -134,8 +202,12 @@ pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, kopie: bool) {
     // The shaders hold it, and are compiled anew when its text changes.
     let Some(mut teil) = ResourceLoader::singleton().load("res://natur/vorab.gdshaderinc").and_then(|r| r.try_cast::<ShaderInclude>().ok()) else { return };
     let alt = teil.get_code().to_string();
-    let neu = alt.trim_start_matches("#define VORAB\n");
-    let neu = if wie == Msaa::DISABLED || kopie || nebenher() { neu.to_string() } else { format!("#define VORAB\n{neu}") };
+    let kopf = match (wie == Msaa::DISABLED || kopie || nebenher(), normalen) {
+        (true, _) => "",
+        (_, false) => "#define VORAB\n",
+        _ => "#define VORAB\n#define NORMALEN\n",
+    };
+    let neu = format!("{kopf}{}", alt.trim_start_matches("#define VORAB\n").trim_start_matches("#define NORMALEN\n"));
     if neu != alt {
         teil.set_code(&neu);
     }

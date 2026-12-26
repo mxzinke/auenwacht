@@ -635,6 +635,10 @@ impl Welt {
                 m.plan.push_back(Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts));
             }
         }
+        // Interrupted between the rungs one climbs on, down to the grass.
+        if m.hoch > 0. && m.hoch < 1. && !matches!(m.plan[0], Tun::Steig(..) | Tun::Gang(_)) && self.laube(m.ort).is_none() {
+            m.plan.push_front(Tun::Steig(self.innenfuss(m.ort), false));
+        }
         // Whoever is up there comes down the ladder first.
         if m.hoch > 0. && matches!(m.plan[0], Tun::Geh(_) | Tun::Renn(_)) {
             match self.laubenweg(m.ort).or_else(|| self.hinab(m.ort).filter(|_| m.hoch >= 1.)) {
@@ -1948,6 +1952,13 @@ impl Welt {
         let leer = m.fuhre == Fuhre::Hand && (h >= 14. && self.regal_leer(m.haushalt) || self.ofen_leer(m.haushalt));
         // Before dawn the oven comes first, the errands have time until it is light.
         let ofen = baeckt && h < auf.max(5.6) && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| self.hindernis(b).is_none());
+        if !ofen && m.fuhre == Fuhre::Hand && self.wort_holen(m, &mut p) {
+            return p;
+        }
+        // Before the others have emptied the barrel, and before the last log is carried.
+        if h >= 17. && m.traegt.is_none() && m.fuhre == Fuhre::Hand && self.wort_bier(m) && self.schankplatz(m, &mut p) {
+            return p;
+        }
         if (frei || not || leer || !self.arbeitszeit()) && !ofen && self.besorgung(m, &mut p) {
             return p;
         }

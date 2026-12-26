@@ -172,6 +172,17 @@ impl Welt {
             self.danke(h, wie);
         }
     }
+    /// The same while `m`, who just does something, is taken out of the village.
+    pub(crate) fn danke_auch(&mut self, m: Option<&Mensch>, id: u32, wie: f32) {
+        match m.filter(|m| m.id == id).map(|m| m.haushalt) {
+            Some(h) => self.danke(h, wie),
+            None => self.danke_mensch(id, wie),
+        }
+    }
+    /// For probes: nobody owes anything any more.
+    pub fn nichts_offen(&mut self) {
+        self.gegengabe = None;
+    }
     /// Somebody drops what they do and does this. Not with a load, on a ladder or in a fight.
     pub(crate) fn rufe(&mut self, id: u32, plan: Vec<Tun>) -> bool {
         let Some(i) = self.leute.iter().position(|m| m.id == id && Self::rufbar(m)) else { return false };
@@ -1025,7 +1036,8 @@ impl Welt {
             _ => 0,
         };
         self.bucht(crate::kasse::Posten::Dank, gewinn);
-        if sieger.is_some() {
+        // The one the lord believed in does not forget it.
+        if sieger.is_some_and(|s| v.wahl == Some(s)) {
             self.danke_mensch(id, 0.4);
         }
         self.ausgang(v.was, if sieger.is_some() { name } else { String::new() }, gewinn, ort);
