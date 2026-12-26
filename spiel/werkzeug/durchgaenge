@@ -9,7 +9,7 @@ from pathlib import Path
 HIER = Path(__file__).resolve().parent
 QUELLE = HIER / "durchgaenge.c"
 WERK = Path.home() / ".cache/auenwacht-werk/durchgaenge" / HIER.parent.parent.name
-KOPF = Path(os.environ.get("VULKAN_KOPF", Path.home() / ".cache/auenwacht-godot/quelle/thirdparty/vulkan/include"))
+KOPF = Path(os.environ.get("VULKAN_KOPF", Path.home() / ".cache/auenwacht-godot/fork/thirdparty/vulkan/include"))
 
 
 def main(a):
