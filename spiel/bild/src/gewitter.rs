@@ -1,5 +1,5 @@
 //! Thunderstorms: the flash that lights the valley for a moment, the crooked line behind the hills, and the thunder that comes after it.
-use crate::formen::lade;
+use crate::formen::{lade, richtung};
 use crate::kamera::Kamera;
 use godot::classes::base_material_3d::{BlendMode, CullMode, Flags, ShadingMode, Transparency};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
@@ -123,7 +123,7 @@ impl Gewitter {
         let seite = (self.zufall() - 0.5) * if self.zufall() < 0.65 { 0.8 } else { 6. };
         let ab = vorn.x.atan2(vorn.z) + if self.haelt > 0. { 0.1 } else { seite };
         let hin = Vector3::new(ab.sin(), 0., ab.cos());
-        self.schein = ((hin * 10. + Vector3::UP * 12.).normalized(), Vector3::ZERO);
+        self.schein = (richtung(hin * 10. + Vector3::UP * 12., Vector3::UP), Vector3::ZERO);
         let zweiter = 0.09 + 0.07 * self.zufall();
         let dritter = zweiter + 0.12 + 0.1 * self.zufall();
         let kraft = 1. / (1. + (weit / 700.).powi(2)) + 0.12;
