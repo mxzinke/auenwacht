@@ -69,9 +69,7 @@ impl Welt {
             // In a town that has heard everything the goat gets out again. What follows from something happens once.
             Sache::Klein(k) if self.rang >= Rang::Marktflecken && KLEIN[k as usize].nach.is_none() => self.akte(nr).is_none_or(|a| a.tag + NOCHMAL <= tag),
             // The cock is soup, or lives with the steward: that quarrel is over for good.
-            Sache::Hahn => self.akte(nr).is_none(),
-            // After a year it happens to somebody else: by the second autumn all of them were told, and the same twenty big ones went round.
-            Sache::Klein(_) => self.akte(nr).is_none_or(|a| a.tag + WORTE <= tag),
+            Sache::Hahn | Sache::Klein(_) => self.akte(nr).is_none(),
             // Whoever lives here does not knock; whoever was sent away tries once more.
             Sache::Fremder(crate::vorfall::Fremd::Soldat) if *f > 0 && !abgewiesen => false,
             _ => !self.chronik.iter().any(|a| a.nr == nr && a.fassung == *f && a.tag + WORTE > tag),
