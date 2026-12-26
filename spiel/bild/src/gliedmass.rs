@@ -160,7 +160,7 @@ fn netz(m: &Gd<Mesh>) -> Vec<[Vector3; 3]> {
 }
 /// The turn from one picture to the next as an axis times degrees.
 fn drehung(a: &Basis, b: &Basis) -> Vector3 {
-    let q = (crate::formen::drehung(a).get_quaternion().inverse() * crate::formen::drehung(b).get_quaternion()).normalized();
+    let q = crate::formen::drehung(a).get_quaternion().inverse() * crate::formen::drehung(b).get_quaternion();
     let q = if q.w < 0. { -q } else { q };
     let v = Vector3::new(q.x, q.y, q.z);
     let s = v.length();
