@@ -41,6 +41,26 @@
         1
       ]
     },
+    "hund_traben": {
+      "dauer": 0.45,
+      "schleife": true,
+      "tempo": 1.85173,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "hund_rennen": {
       "dauer": 0.46,
       "schleife": true,
@@ -281,6 +301,46 @@
         1
       ]
     },
+    "katze_traben": {
+      "dauer": 0.43,
+      "schleife": true,
+      "tempo": 0.93433,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "katze_rennen": {
+      "dauer": 0.37,
+      "schleife": true,
+      "tempo": 1.95568,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "katze_liegen": {
       "dauer": 4.3,
       "schleife": true,
@@ -345,6 +405,26 @@
       "dauer": 1.08,
       "schleife": true,
       "tempo": 0.76185,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schaf_traben": {
+      "dauer": 0.57,
+      "schleife": true,
+      "tempo": 1.97421,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -485,6 +565,26 @@
       "dauer": 0.89,
       "schleife": true,
       "tempo": 0.64027,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "schwein_traben": {
+      "dauer": 0.47,
+      "schleife": true,
+      "tempo": 1.65817,
       "treffer": [],
       "geraet": "",
       "hand": "",

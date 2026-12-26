@@ -13,12 +13,12 @@ from tierbau import Haltung, Tier
 from voegel import Flug, Vogel
 
 ARTEN = {
-    "hund": dict(stehen=3.7, gehen=0.81, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2, fressen=3.41),
+    "hund": dict(stehen=3.7, gehen=0.81, traben=0.45, rennen=0.46, sitzen=3.5, bellen=1.86, liegen=4.2, fressen=3.41),
     "fuchs": dict(stehen=3.9, gehen=0.72, rennen=0.42, sitzen=3.6, lesen=5.2),
-    "katze": dict(sitzen=3.5, gehen=0.78, liegen=4.3, fressen=3.21),
-    "schaf": dict(grasen=4.5, gehen=1.08, stehen=4.1, geschoren_werden=3.47),
+    "katze": dict(sitzen=3.5, gehen=0.78, traben=0.43, rennen=0.37, liegen=4.3, fressen=3.21),
+    "schaf": dict(grasen=4.5, gehen=1.08, traben=0.57, stehen=4.1, geschoren_werden=3.47),
     "ochse": dict(stehen=5.1, gehen=1.45, grasen=4.85),
-    "schwein": dict(stehen=3.41, gehen=0.89, wuehlen=2.86, grasen=3.3, fressen=3.76),
+    "schwein": dict(stehen=3.41, gehen=0.89, traben=0.47, wuehlen=2.86, grasen=3.3, fressen=3.76),
     "reh": dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82),
     "huhn": dict(stehen=2.7, picken=1.71, gehen=0.73, flattern=1.42),
     "kraehe": dict(sitzen=3.14, picken=2.21, auffliegen=1.15, fliegen=0.57),
@@ -26,6 +26,15 @@ ARTEN = {
 
 # How steeply the muzzle points down while they eat.
 SCHNAUZE = dict(hund=0.98, fuchs=0.98, katze=0.80, schaf=1.15, ochse=1.10, schwein=0.72, reh=1.18)
+
+
+# When each foot comes down (front left and right, hind left and right), and what part of the time it stands.
+GANGARTEN = dict(
+    gehen=([0, 0.5, 0.269, 0.769], 0.612),
+    traben=([0.02, 0.52, 0.5, 0], 0.43),
+    rennen=([0.03, 0.168, 0.516, 0.657], 0.276),
+    fliehen=([0.03, 0.168, 0.516, 0.657], 0.276),
+)
 
 
 class Vierbeiner(Tier):
@@ -58,7 +67,7 @@ class Vierbeiner(Tier):
             self.hals = hi
             self.probe = False
         # The trunk sinks into a gait just as far as the legs need to stay in their joints.
-        for name in ("gehen", "rennen", "fliehen"):
+        for name in GANGARTEN:
             if name in ARTEN[art]:
                 lo, hi = 0.0, 0.3
                 for i in range(9):
@@ -70,7 +79,7 @@ class Vierbeiner(Tier):
                 self.duck[name] = hi
 
     def weg(self, name):
-        return self.h * {"gehen": 1.17 if self.art == "ochse" else 1.36, "rennen": 3.35, "fliehen": 2.85}.get(
+        return self.h * {"gehen": 1.17 if self.art == "ochse" else 1.36, "traben": 1.86, "rennen": 3.35, "fliehen": 2.85}.get(
             name, 0
         )
 
@@ -83,6 +92,7 @@ class Gang(Haltung):
         self.fehlt = 0.0
         weg = f.weg(name)
         schnell = name in ("rennen", "fliehen")
+        trab = name == "traben"
         liest = name == "lesen"
         sitzt = name == "sitzen" or liest
         liegt = name == "liegen"
@@ -108,7 +118,7 @@ class Gang(Haltung):
         senk = (0.601 if katze else 0.662) * h * liegt
         neig = -0.78 * sitzt - 0.07 * liegt - 0.057 * ruf
         if weg:
-            senk += h * (-0.065 * sin(a) if schnell else 0.019 * cos(2 * a - 0.52))
+            senk += h * (-0.065 * sin(a) if schnell else 0.034 * cos(2 * a - 0.9) if trab else 0.019 * cos(2 * a - 0.52))
             neig += 0.118 * sin(a + 1.02) if schnell else 0.018 * sin(2 * a)
         senk += h * f.duck.get(name, 0)
         if liegt or sitzt:
@@ -194,8 +204,8 @@ class Gang(Haltung):
         for k, i in enumerate((23, 28, 14, 18)):
             vorn = k < 2
             s = (-1) ** k
-            stand = 0.276 if schnell else 0.612
-            t = (u + ([0.03, 0.168, 0.516, 0.657] if schnell else [0, 0.5, 0.269, 0.769])[k]) % 1
+            phasen, stand = GANGARTEN.get(name, GANGARTEN["gehen"])
+            t = (u + phasen[k]) % 1
             q = max(0, (t - stand) / (1 - stand))
             hub = sin(pi * q) ** 1.39 * (1 + 0.149 * cos(pi * q)) if weg else 0
             dz = weg * (stand * 0.5 - t + weich(q))
@@ -206,7 +216,7 @@ class Gang(Haltung):
                     # The trunk hangs between the shoulder blades.
                     self.p[i - 1, 1] += 0.25 * f.sink * weide
             self.fk(i)
-            ziel = f.ort[i + 3] + dz * Z + (0.32 if schnell else 0.105 if f.art in ("ochse", "schwein") else 0.135) * hub * h * Y
+            ziel = f.ort[i + 3] + dz * Z + (0.32 if schnell else 0.19 if trab else 0.105 if f.art in ("ochse", "schwein") else 0.135) * hub * h * Y
             knick = (1.02 if vorn else -0.56) * hub * (0.72 if f.art in ("ochse", "schwein", "schaf") else 1) - 0.39 * dz / h
             if name == "fliehen" and vorn:
                 knick -= 0.37 * dz / h
@@ -252,14 +262,13 @@ class Gang(Haltung):
 def zeitpunkte(art, name, dauer):
     # Include the exact toe-off and touchdown keys.
     u = np.linspace(0, 1, round(dauer * 30) + 1)
-    if name not in ("rennen", "fliehen", "gehen"):
+    if name not in GANGARTEN:
         return u * dauer
     if art == "huhn":
         phasen, stand = [0, 0.5], 0.55
-    elif name == "gehen":
-        phasen, stand = [0, 0.5, 0.269, 0.769], 0.612
     else:
-        phasen, stand = [0.03, 0.168, 0.516, 0.657], 0.276
+        phasen, stand = GANGARTEN[name]
+    if name in ("rennen", "fliehen", "traben"):
         u = np.linspace(0, 1, round(dauer * 60) + 1)
     kontakt = [(q - p) % 1 for p in phasen for q in (0, stand)]
     return np.unique(np.round(np.r_[u, kontakt], 8)) * dauer

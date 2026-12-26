@@ -149,6 +149,10 @@ struct Figur {
     fuesse: Gd<Standfuss>,
     /// Drawn in this picture, and not one of those behind the eye that only follow now and then.
     zeigt: bool,
+    /// A body has weight: it follows the rules, but sets out, stops and turns within a few tenths of a second.
+    nach: Option<(Vector3, f32)>,
+    /// How fast it is seen to move.
+    fahrt: f32,
     /// Where the rules last had this person indoors, and the way through the door.
     drin: Option<u32>,
     gang: Option<Gang>,
@@ -456,6 +460,8 @@ fn vorlagen(buch: &Buch) -> (HashMap<&'static str, Gd<Node3D>>, Schrank, Option<
             sp.add_animation_library("", &neu);
             sp.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
         }
+        // The feet are in the hands of standfuss.rs.
+        k.find_children_ex("Standbein").owned(false).done().iter_shared().for_each(|x| x.free());
         // The clothes hang in one wardrobe. A figure takes out only what it wears.
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let x = x.cast::<MeshInstance3D>();
@@ -601,7 +607,27 @@ impl INode3D for Gesichter {
         }
     }
 }
+/// Seconds a body takes to follow, and to turn.
+const TRAEGE: f32 = 0.11;
+const WENDIG: f32 = 0.085;
 impl Figur {
+    /// From where the rules have somebody to where they are seen.
+    fn folge_nach(&mut self, p: &mut Vector3, blick: &mut f32, traege: f32, sofort: bool, dt: f32) {
+        let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        match &mut self.nach {
+            Some((o, b)) if !sofort && !self.frisch && o.distance_squared_to(*p) < 1.4 => {
+                let alt = *o;
+                *o += (*p - *o) * (1. - (-dt / traege).exp());
+                let wende = if traege < TRAEGE { traege } else { WENDIG };
+                *b = bogen(*b + (bogen(*blick - *b) * (1. - (-dt / wende).exp())).clamp(-9. * dt, 9. * dt));
+                if dt > 0. {
+                    self.fahrt = Vector2::new(o.x - alt.x, o.z - alt.z).length() / dt;
+                }
+                (*p, *blick) = (*o, *b);
+            }
+            n => *n = Some((*p, *blick)),
+        }
+    }
     /// Between street and hall somebody only walks, whatever the rules already have them do.
     fn schwelle(&mut self, m: &Mensch, haeuser: &Haeuser, anteil: f32, dt: f32, feld: &Blickfeld) -> Option<Mensch> {
         let jetzt = self.vorher.lerp(self.jetzt, anteil);
@@ -790,7 +816,7 @@ impl Leute {
         ding2.set_visible(false);
         hand2.add_child(&ding2);
         let mut fuesse = Standfuss::new_alloc();
-        fuesse.bind_mut().knochen = ["l", "r"].map(|s| ["thigh", "calf", "foot", "toes"].map(|n| gestell.find_bone(&format!("{art}_{n}_{s}"))));
+        fuesse.bind_mut().beine(&gestell);
         gestell.add_child(&fuesse);
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
@@ -846,6 +872,8 @@ impl Leute {
             frisch: true,
             fuesse,
             zeigt: false,
+            nach: None,
+            fahrt: 0.,
             drin: m.drin,
             gang: None,
         })
@@ -1194,6 +1222,8 @@ impl Leute {
             } else {
                 f.karrenblick = f32::NAN;
             }
+            let eigen = m.fuhre == Fuhre::Hand && m.gegner.is_none() && m.tot.is_none() && m.bahre.is_none() && m.hoch <= 0. && paarplatz.is_none() && f.versatz.ort == Vector3::ZERO && !Welt::oben(m) && !matches!(m.plan.front(), Some(Tun::Steig(..)));
+            f.folge_nach(&mut p, &mut blick, if !eigen { 0.025 } else if f.gang.is_some() { 0.06 } else { TRAEGE }, m.tot.is_some(), dt * tempo);
             let mut liegt = 0.;
             if m.tot.is_some() {
                 liegt = gefecht::lage(f, m, welt, haeuser, blut, anteil, &mut p, &mut blick);
@@ -1226,7 +1256,7 @@ impl Leute {
             // Over the bandaged leg the body sinks to that side, and the step is over quickly.
             let lahm = m.wund > 0 && m.haltung == Haltung::Gehen && m.fuhre == Fuhre::Hand;
             if lahm || f.hinkt != 0. {
-                let [links, rechts] = f.fuesse.bind().zehen;
+                let (links, rechts) = { let b = f.fuesse.bind(); (b.zehen[0], b.zehen[1]) };
                 let soll = if lahm { ((rechts.y - links.y) / 0.07).clamp(-1., 1.) } else { 0. };
                 f.hinkt += (soll - f.hinkt) * (1. - (-11. * dt * tempo).exp());
                 if !lahm && f.hinkt.abs() < 0.01 {
@@ -1484,7 +1514,7 @@ impl Leute {
             } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
                 t / c.tempo
             } else if c.tempo > 0. && m.tempo > 0. {
-                m.tempo / c.tempo
+                if eigen { f.fahrt / c.tempo } else { m.tempo / c.tempo }
             } else if m.gegner.is_some()
                 || f.clip.ends_with("_entasten")
                 || f.clip.ends_with("_formen")
@@ -1709,20 +1739,23 @@ impl Leute {
                 }
             }
             // Only where one can see it. Feet on a ladder, a roof, in a fight or on a bench follow the clip.
-            let nah = zeigt && (feld.alle || p.distance_squared_to(auge) < 26. * 26.) && f.fuesse.bind().knochen.iter().flatten().all(|&i| i >= 0);
+            let nah = zeigt && (feld.alle || p.distance_squared_to(auge) < 26. * 26.) && f.fuesse.bind().da();
             if f.fuesse.is_active() != nah {
                 f.fuesse.set_active(nah);
+                f.fuesse.bind_mut().vergiss();
             }
             if nah {
                 let geht = laeuft && !halt && m.tempo > 0.;
-                let steht = matches!(
+                // Lying, sitting high, climbing and dancing in pairs the feet do as the clip has them.
+                let steht = !matches!(
                     m.haltung,
-                    Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Reden | Haltung::Zeigen | Haltung::Lachen | Haltung::Winken | Haltung::Rufen | Haltung::Staunen | Haltung::Strecken | Haltung::Verkaufen | Haltung::Kaufen
-                );
+                    Haltung::Liegen | Haltung::Nickerchen | Haltung::Tot | Haltung::Hinfallen | Haltung::Aufrappeln | Haltung::Weinen | Haltung::Steigen | Haltung::Absteigen | Haltung::Decken | Haltung::Schlittern | Haltung::Aufschrecken
+                ) && f.hub <= 0.01
+                    && !f.clip.ends_with("_essen_boden");
                 // In a fight the body moves freely and the feet follow, with long quick steps.
                 let ficht = m.hoch <= 0. && matches!(m.haltung, Haltung::Stehen | Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen) && (m.gegner.is_some() || f.versatz.ort != Vector3::ZERO);
                 let mut b = f.fuesse.bind_mut();
-                b.an = (steht && f.seit > 0.1 && m.gegner.is_none() || ficht) && oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && paarplatz.is_none();
+                b.an = (steht && m.gegner.is_none() || ficht) && oben == Oben::Nein && !wand && neigt == 0. && m.tot.is_none() && paarplatz.is_none();
                 b.geht = geht;
                 b.ficht = ficht;
                 b.dt = dt * tempo;
@@ -1788,7 +1821,7 @@ impl Leute {
         };
         let welt = f.gestell.get_global_transform();
         Some(crate::beobachten::Glieder {
-            zehen: if f.fuesse.is_active() { f.fuesse.bind().zehen } else { ["toes_l", "toes_r"].map(|n| welt * ort(n)) },
+            zehen: if f.fuesse.is_active() { let b = f.fuesse.bind(); [b.zehen[0], b.zehen[1]] } else { ["toes_l", "toes_r"].map(|n| welt * ort(n)) },
             haende: ["hand_l", "hand_r"].map(ort),
             ort: f.knoten.get_position(),
             clip: f.clip.clone(),

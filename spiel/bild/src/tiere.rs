@@ -346,8 +346,13 @@ struct Tier {
     offen: f32,
     frisch: bool,
     nr: u32,
+    /// Metres a second just now: it sets out and slows down like a body with weight.
+    v: f32,
+    /// Shoved aside, metres a second.
+    stoss: Ort,
     /// Drawn in this picture.
     zeigt: bool,
+    fuesse: Gd<crate::standfuss::Standfuss>,
 }
 pub struct Tiere {
     wolle: Vec<(u32, u32, Ort, Ort)>,
@@ -363,6 +368,8 @@ pub struct Tiere {
     /// Those in a story, by their number there. The rules lead them.
     gaeste: HashMap<u32, Tier>,
     los: u64,
+    /// Metres a second for which each gait is drawn.
+    gaenge: HashMap<(Sorte, &'static str), f32>,
     gezaehlt: usize,
     takt: f32,
 }
@@ -375,12 +382,33 @@ impl Tier {
         }
     }
 }
+impl Tier {
+    /// Feet stay where they are set down, as far as an eye can follow them.
+    fn tritt(&mut self, feld: &Blickfeld, dt: f32) {
+        let nah = self.zeigt && (feld.alle || self.knoten.get_position().distance_squared_to(feld.auge) < 24. * 24.);
+        if self.fuesse.is_active() != nah {
+            self.fuesse.set_active(nah);
+            self.fuesse.bind_mut().vergiss();
+        }
+        if nah {
+            let mut b = self.fuesse.bind_mut();
+            b.an = self.hoch <= 0. && !matches!(self.clip, "liegen" | "fliegen" | "auffliegen" | "flattern" | "geschoren_werden" | "fliehen");
+            b.geht = matches!(self.clip, "gehen" | "traben" | "rennen") && self.v > 0.35 * self.sorte.tempo().0;
+            b.dt = dt;
+        }
+    }
+}
 impl Drop for Tiere {
     fn drop(&mut self) {
         for (_, k) in self.vorlagen.drain() {
             k.free();
         }
     }
+}
+fn gaenge() -> HashMap<(Sorte, &'static str), f32> {
+    let buch: serde_json::Value = serde_json::from_str(&FileAccess::get_file_as_string("res://leute/tiere.json").to_string()).unwrap_or_default();
+    let tempo = |s: Sorte, c: &str| buch["clips"][format!("{}_{c}", s.name())]["tempo"].as_f64().filter(|t| *t > 0.);
+    Sorte::ALLE.into_iter().flat_map(|s| ["gehen", "traben", "rennen", "fliehen"].map(|c| (s, c))).filter_map(|(s, c)| Some(((s, c), tempo(s, c)? as f32))).collect()
 }
 fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
     let mut aus = HashMap::new();
@@ -414,6 +442,7 @@ fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
             sp.add_animation_library("", &neu);
             sp.set_callback_mode_process(AnimationCallbackModeProcess::MANUAL);
         }
+        k.find_children_ex("Pfote").owned(false).done().iter_shared().for_each(|x| x.free());
         let mut netze = vec![];
         for x in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
             let mut x = x.cast::<MeshInstance3D>();
@@ -514,7 +543,7 @@ impl Tiere {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Tiere");
         eltern.add_child(&wurzel);
-        Self { gaeste: HashMap::new(), heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
+        Self { gaenge: gaenge(), gaeste: HashMap::new(), heimkehr: None, wolle: vec![], wurzel, vorlagen: vorlagen(), muetter: vec![], herde: vec![], zug: HashMap::new(), los: 0x9e37_79b9_7f4a_7c15, gezaehlt: 0, takt: 0. }
     }
     fn z(&mut self) -> f32 {
         self.los ^= self.los << 13;
@@ -539,6 +568,13 @@ impl Tiere {
         let g = 0.9 + 0.2 * self.z();
         let groesse = if sorte == Sorte::Ochse { 1. } else { g * wuchs.mass(sorte) };
         self.wurzel.add_child(&k);
+        let mut fuesse = crate::standfuss::Standfuss::new_alloc();
+        if let Some(g) = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next() {
+            let mut g = g.cast::<Skeleton3D>();
+            fuesse.bind_mut().beine(&g);
+            g.add_child(&fuesse);
+        }
+        fuesse.set_active(false);
         Some(Tier {
             hunger: Hunger::neu(sorte, heim, nr),
             napf: None,
@@ -563,7 +599,10 @@ impl Tiere {
             offen: 0.,
             frisch: true,
             nr,
+            v: 0.,
+            stoss: [0.; 2],
             zeigt: false,
+            fuesse,
         })
     }
     /// Turns on its feet towards somebody; true as long as that takes.
@@ -729,8 +768,10 @@ impl Tiere {
                 if da && !t.clip.is_empty() { t.spieler.play() } else { t.spieler.pause() }
             }
             let von = t.ort;
-            if let Some(s) = schub[i] {
-                let p = [t.ort[0] + s[0] * zeit.min(0.1), t.ort[1] + s[1] * zeit.min(0.1)];
+            let (soll, kurz) = (schub[i].unwrap_or([0.; 2]), zeit.min(0.1));
+            t.stoss = [0, 1].map(|k| t.stoss[k] + (soll[k] - t.stoss[k]) * (1. - (-7. * kurz).exp()));
+            if t.stoss[0].hypot(t.stoss[1]) > 0.02 {
+                let p = [t.ort[0] + t.stoss[0] * kurz, t.ort[1] + t.stoss[1] * kurz];
                 if tritt(welt, t, p) {
                     t.ort = p;
                 }
@@ -777,12 +818,7 @@ impl Tiere {
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::ONE * t.groesse), p));
             }
             // Match measured ground speed, including size and slowing into a turn.
-            let schritt = match t.clip {
-                "gehen" => t.sorte.tempo().0,
-                "rennen" => 3.26424,
-                "fliehen" => 4.55907,
-                _ => 0.,
-            };
+            let schritt = self.gaenge.get(&(t.sorte, t.clip)).copied().unwrap_or(0.);
             let takt = if schritt > 0. && dt > 0. {
                 abstand(von, t.ort) / (dt * t.groesse * schritt)
             } else if t.sorte == Sorte::Kraehe {
@@ -791,6 +827,7 @@ impl Tiere {
                 tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt()
             };
             t.bewege(takt * dt, zeigt);
+            t.tritt(feld, zeit);
         }
         self.herde = herde;
         self.gespanne(welt, feld, tempo, dt);
@@ -947,8 +984,7 @@ impl Tiere {
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 let flink = if t.eilig { 9. } else { 3.2 };
                 t.blick += dreh.clamp(-flink * dt, flink * dt);
-                let v = v * (1. - dreh.abs() * 0.45).max(0.1);
-                let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
+                    let n = [t.ort[0] + v * dt * t.blick.sin(), t.ort[1] + v * dt * t.blick.cos()];
                 let gast = matches!(t.sorte, Sorte::Schaf | Sorte::Kraehe | Sorte::Ochse);
                 if gast || tritt(welt, t, n) {
                     t.ort = n;
@@ -964,17 +1000,23 @@ impl Tiere {
                     return;
                 }
             }
+            // At which speed which gait: a walk, a trot, a run.
+            let schnell = |c: &'static str| self.gaenge.get(&(t.sorte, c)).map_or(f32::MAX, |g| g * t.groesse);
+            let trab = schnell("traben") * if t.clip == "traben" { 0.5 } else { 0.62 };
+            let lauf = if t.sorte == Sorte::Hund || t.sorte == Sorte::Katze { schnell("rennen") * if t.clip == "rennen" { 0.62 } else { 0.72 } } else { f32::MAX };
             let c = match t.sorte {
-                Sorte::Hund if t.eilig => "rennen",
                 Sorte::Huhn if t.eilig => "flattern",
                 Sorte::Reh if t.eilig => "fliehen",
                 Sorte::Kraehe if start => "auffliegen",
                 Sorte::Kraehe => "fliegen",
+                _ if t.v > lauf => "rennen",
+                _ if t.v > trab => "traben",
                 _ => "gehen",
             };
             self.stelle(t, c);
             return;
         }
+        t.v = 0.;
         if t.noch > 0. {
             return;
         }
@@ -1172,9 +1214,17 @@ impl Tiere {
             return;
         }
         if t.spieler.has_animation(clip) {
+            let takt = matches!(t.clip, "gehen" | "traben" | "rennen").then(|| t.spieler.get_current_animation_position() / t.spieler.get_current_animation_length().max(0.01));
             t.spieler.play_ex().name(clip).custom_blend(if t.clip.is_empty() { 0. } else { 0.3 }).done();
             (t.offen, t.frisch) = (0., true);
-            if !matches!(clip, "fliegen" | "auffliegen" | "fliehen" | "rennen" | "flattern") {
+            const GAENGE: [&str; 3] = ["gehen", "traben", "rennen"];
+            if GAENGE.contains(&clip) {
+                // From gait to gait the same foot goes on.
+                if let Some(takt) = takt {
+                    let l = t.spieler.get_current_animation_length();
+                    t.spieler.seek(takt * l);
+                }
+            } else if !matches!(clip, "fliegen" | "auffliegen" | "fliehen" | "flattern") {
                 let l = t.spieler.get_current_animation_length();
                 t.spieler.seek(self.z() as f64 * l * 0.9);
             }
@@ -1257,6 +1307,7 @@ impl Tiere {
             let vor = (t.ort[0] - vorher[0]) * t.blick.sin() + (t.ort[1] - vorher[1]) * t.blick.cos();
             let weg = abstand(vorher, t.ort).copysign(vor);
             let geht = weg.abs() > 0.00001;
+            t.v = weg.abs() / (dt * tempo).max(0.001);
             self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
             let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.2, 260.) || feld.reihum(m.id);
@@ -1267,6 +1318,7 @@ impl Tiere {
                 t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick), p));
             }
             t.bewege(if geht { weg / 0.93719 } else { tempo * dt }, zeigt);
+            t.tritt(feld, dt * tempo);
             self.zug.insert(m.id, t);
         }
     }
@@ -1325,6 +1377,9 @@ impl Tiere {
             _ => 0.,
         };
         t.bewege(if schritt > 0. { weg / (schritt * t.groesse) } else { zeit / t.groesse.sqrt() }, zeigt);
+        t.zeigt = zeigt;
+        t.v = weg / zeit.max(0.001);
+        t.tritt(feld, zeit);
         self.gaeste.insert(id, t);
     }
     /// The head of a guest, and where he looks.

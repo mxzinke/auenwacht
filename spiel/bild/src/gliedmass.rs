@@ -44,6 +44,8 @@ pub struct Leib {
 struct Plan {
     vater: Vec<i32>,
     fuesse: Vec<usize>,
+    /// Length of each leg against that of a man.
+    mass: Vec<f32>,
     /// Hand, and where the palm is from there.
     haende: Vec<(usize, Vector3)>,
     /// Bones of the body. Behind them come those for things.
@@ -104,7 +106,8 @@ fn plan(g: &Gd<Skeleton3D>) -> Plan {
     let n = g.get_bone_count();
     let namen: Vec<String> = (0..n).map(|i| g.get_bone_name(i).to_string()).collect();
     let such = |e: &str| namen.iter().position(|n| n.split_once('_').is_some_and(|x| x.1 == e));
-    let fuesse = ["toes_l", "toes_r", "hoof_l", "hoof_r", "toe_l", "toe_r", "zehen_l", "zehen_r"].iter().filter_map(|e| such(e)).collect();
+    let fuesse = ["toes_l", "toes_r", "hoof_l", "hoof_r", "toe_l", "toe_r", "zehen_l", "zehen_r"].iter().filter_map(|e| such(e)).collect::<Vec<_>>();
+    let mass = ["thigh_l", "thigh_r", "thigh_l", "thigh_r", "upper_l", "upper_r", "bein_l", "bein_r"].iter().zip(["toes", "toes", "hoof", "hoof", "toe", "toe", "zehen", "zehen"]).filter(|(_, e)| such(&format!("{e}_l")).is_some()).filter_map(|(o, _)| such(o)).map(|i| g.get_bone_global_rest(i as i32).origin.y / 0.93).collect();
     let haende = [("hand_l", "fingers_l", 1.), ("hand_r", "fingers_r", -1.)]
         .iter()
         .filter_map(|(h, f, s)| {
@@ -118,7 +121,7 @@ fn plan(g: &Gd<Skeleton3D>) -> Plan {
         })
         .collect();
     let leib = namen.iter().position(|n| n.ends_with("_ball_rot")).unwrap_or(n as usize);
-    Plan { vater: (0..n).map(|i| g.get_bone_parent(i)).collect(), fuesse, haende, leib, namen }
+    Plan { vater: (0..n).map(|i| g.get_bone_parent(i)).collect(), fuesse, mass, haende, leib, namen }
 }
 /// How far a point is from the skin of a thing.
 fn abstand(p: Vector3, netz: &[[Vector3; 3]]) -> f32 {
@@ -181,6 +184,10 @@ impl Gliedmass {
         }
         self.zeit += dt;
         self.bilder += 1;
+        // Those who were out of sight until now have to find their feet first.
+        if (self.zeit - dt) < 2. && self.zeit >= 2. {
+            (self.rutscht, self.griffe, self.gelenke, self.glieder, self.dinge) = Default::default();
+        }
         let da: std::collections::HashSet<u64> = leiber.iter().map(|l| l.id).collect();
         self.spuren.retain(|id, s| {
             let bleibt = da.contains(id);
@@ -232,7 +239,8 @@ impl Gliedmass {
             let zeh = posen[i].origin;
             let hoch = zeh.y - o.y;
             s.tief[k] = hoch.clamp(-0.05, s.tief[k] + 0.01 * dt);
-            let unten = hoch < s.tief[k] + 0.014;
+            let mass = p.mass.get(k).copied().unwrap_or(1.) * l.wurzel.basis.col_b().length();
+            let unten = hoch < s.tief[k] + 0.014 * mass.max(0.2);
             match (&mut s.tritt[k], unten) {
                 (None, true) => s.tritt[k] = Some(Tritt { orte: vec![zeh], blick: blick(&l.wurzel), clip: s.clip.clone(), wechsel: weich, leib: o }),
                 (Some(t), true) => {

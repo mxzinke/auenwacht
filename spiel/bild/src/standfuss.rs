@@ -1,35 +1,59 @@
-//! Feet that stay where they were set down. The clip says when a foot is on the ground, this holds it there while the
-//! body turns, stops or sets out, and takes a step of its own when the leg gets too far behind.
+//! Feet that stay where they were set down, for people and for beasts. The clip says when a foot is on the ground, this
+//! holds it there while the body turns, stops, sets out or changes over to another movement. When the leg gets too far
+//! behind it takes a step of its own, and the hips give way as far as the legs need it.
 use godot::classes::{ISkeletonModifier3D, Skeleton3D, SkeletonModifier3D};
 use godot::prelude::*;
+use std::f32::consts::{PI, TAU};
 
-/// Further away a foot gives up its place.
-const WEIT: f32 = 0.17;
-/// The same while walking: setting out at a run the body is far ahead of the clip.
-const LAUFWEIT: f32 = 0.24;
-const SCHRITT: f32 = 0.26;
-/// The same for whoever fights.
-const FECHTWEIT: f32 = 0.36;
-const FECHTSCHRITT: f32 = 0.19;
+/// All lengths are for the leg of a man, whoever has shorter ones gets shorter steps.
+const MANN: f32 = 0.86;
+/// So far a foot stays behind before it takes a step: standing, in a gait, in a fight.
+const STEP: [f32; 3] = [0.085, 0.23, 0.09];
+/// So far it can stay behind at all.
+const WEIT: [f32; 3] = [0.30, 0.38, 0.36];
+/// Seconds of such a step.
+const DAUER: [f32; 3] = [0.25, 0.17, 0.19];
+/// A foot turned further than this against the body is set down anew.
+const VERDREHT: f32 = 0.42;
+/// The hips never sink further than this.
+const SENKE: f32 = 0.10;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Fuss {
     /// In the air, or far from anybody's eye.
     Frei,
-    Steht(Vector3),
-    /// Set down anew: from where, and since when.
-    Setzt(Vector3, f32),
+    /// Where the toes are, and which way they point.
+    Steht(Vector3, f32),
+    /// Set down anew: from where, pointing where, and how much of the step is done.
+    Setzt(Vector3, f32, f32),
+}
+struct Glied {
+    /// Thigh, calf, foot and toes; hock and hoof, cannon and toe, or shank and claw.
+    knochen: [i32; 4],
+    fuss: Fuss,
+    /// What is still added to the clip, in the world, and the turn of the foot.
+    rest: Vector3,
+    gier: f32,
+    /// How low the toes get in what is being done now.
+    tief: f32,
+    /// Seconds on the ground so far.
+    unten: f32,
+    /// Where the clip had the toes last, seen from the body, and since when they are at rest there.
+    war: Vector3,
+    ruht: f32,
+    /// Which way the knee points, seen from the thigh. A straight leg does not tell.
+    pol: Vector3,
+    /// Ahead, seen from the bone of the foot.
+    vorn: Vector3,
+    lang: f32,
+    /// How much higher the ground is here than under the body, smoothed.
+    hang: f32,
 }
 #[derive(GodotClass)]
 #[class(base=SkeletonModifier3D, init, internal)]
 pub struct Standfuss {
     base: Base<SkeletonModifier3D>,
-    /// Thigh, calf, foot and toes, left and right.
-    pub knochen: [[i32; 4]; 2],
-    #[init(val = [Fuss::Frei; 2])]
-    fuss: [Fuss; 2],
-    /// What is still added to the clip.
-    rest: [Vector3; 2],
+    glieder: Vec<Glied>,
     /// Feet belong to the ground in this posture.
     pub an: bool,
     /// In a gait the clip lifts the feet by itself.
@@ -43,11 +67,65 @@ pub struct Standfuss {
     /// Seconds a foot stays down in this gait.
     #[init(val = 0.5)]
     stand: f32,
-    unten: [f32; 2],
-    /// How low the toes get in what is being done now.
-    #[init(val = [0.06; 2])]
-    tief: [f32; 2],
-    pub zehen: [Vector3; 2],
+    senke: f32,
+    pub zehen: Vec<Vector3>,
+    /// The ground under each foot, against that under the body.
+    pub hang: Vec<f32>,
+}
+fn bogen(a: f32) -> f32 {
+    (a + PI).rem_euclid(TAU) - PI
+}
+fn flach(v: Vector3) -> Vector3 {
+    Vector3::new(v.x, 0., v.z)
+}
+impl Standfuss {
+    /// Finds the legs. Their names say whose they are.
+    pub fn beine(&mut self, g: &Gd<Skeleton3D>) {
+        const BEINE: [[&str; 4]; 4] = [["thigh", "calf", "foot", "toes"], ["thigh", "shin", "hock", "hoof"], ["upper", "fore", "cannon", "toe"], ["bein", "lauf", "zehen", "zehen"]];
+        let art = g.get_bone_name(0).to_string();
+        let art = art.split('_').next().unwrap_or_default().to_string();
+        self.glieder.clear();
+        for namen in BEINE {
+            for s in ["l", "r"] {
+                let k = namen.map(|n| g.find_bone(&format!("{art}_{n}_{s}")));
+                if k.iter().any(|i| *i < 0) {
+                    continue;
+                }
+                let [o, u, f, z] = k.map(|i| g.get_bone_global_rest(i));
+                let v = (f.origin - o.origin).normalized();
+                let knie = u.origin - o.origin;
+                let knie = knie - v * knie.dot(v);
+                let pol = if knie.length() > 0.01 { knie.normalized() } else { Vector3::BACK };
+                self.glieder.push(Glied {
+                    knochen: k,
+                    fuss: Fuss::Frei,
+                    rest: Vector3::ZERO,
+                    gier: 0.,
+                    tief: z.origin.y,
+                    unten: 0.,
+                    war: Vector3::ZERO,
+                    ruht: 0.,
+                    pol: o.basis.inverse() * pol,
+                    vorn: f.basis.inverse() * Vector3::BACK,
+                    lang: (u.origin - o.origin).length() + (f.origin - u.origin).length(),
+                    hang: 0.,
+                });
+            }
+        }
+        self.zehen = vec![Vector3::ZERO; self.glieder.len()];
+        self.hang = vec![0.; self.glieder.len()];
+    }
+    pub fn da(&self) -> bool {
+        !self.glieder.is_empty()
+    }
+    /// After a leap in time, or when nobody looked for a while.
+    pub fn vergiss(&mut self) {
+        self.blick = None;
+        self.senke = 0.;
+        for g in &mut self.glieder {
+            (g.fuss, g.rest, g.gier) = (Fuss::Frei, Vector3::ZERO, 0.);
+        }
+    }
 }
 #[godot_api]
 impl ISkeletonModifier3D for Standfuss {
@@ -56,104 +134,170 @@ impl ISkeletonModifier3D for Standfuss {
         let Some(mut g) = self.base().get_skeleton() else { return };
         let dt = std::mem::take(&mut self.dt);
         let welt = g.get_global_transform();
-        let (weit, schritt) = if self.ficht { (FECHTWEIT, FECHTSCHRITT) } else if self.geht { (LAUFWEIT, 0.18) } else { (WEIT, SCHRITT) };
-        let grund = g.get_parent().and_then(|p| p.try_cast::<Node3D>().ok()).map_or(welt.origin.y, |p| p.get_global_position().y);
+        let gross = welt.basis.col_b().length();
+        let art = if self.ficht { 2 } else { self.geht as usize };
+        let grund = welt.origin.y;
+        let hier = welt.basis.col_c().x.atan2(welt.basis.col_c().z);
         if dt > 0. {
-            let blick = welt.basis.col_c().x.atan2(welt.basis.col_c().z);
-            let bogen = self.blick.map_or(0., |b| (blick - b + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI);
-            self.blick = Some(blick);
-            self.dreht += ((bogen / dt).clamp(-5., 5.) - self.dreht) * (12. * dt).min(1.);
+            let d = self.blick.map_or(0., |b| bogen(hier - b));
+            self.blick = Some(hier);
+            self.dreht += ((d / dt).clamp(-5., 5.) - self.dreht) * (12. * dt).min(1.);
         }
+        let (dreht, geht, an, ficht) = (self.dreht, self.geht, self.an, self.ficht);
         // Where the clip will have this foot so much later, seen from where it has it now: a foot is set down for the
         // middle of its stand, not for the beginning. In a gait the body has walked half of the arc by then.
-        let spaeter = |clip: Vector3, sek: f32, geht: bool| {
-            let vor = welt.basis.col_c().normalized();
-            let r = clip - welt.origin;
-            let r = Vector3::new(r.x, 0., r.z);
-            let r = if geht { r - vor * (r.dot(vor) * 0.5) } else { r };
-            (r.rotated(Vector3::UP, (self.dreht * sek).clamp(-0.9, 0.9)) - r).limit_length(Some(0.15))
+        let vorn = welt.basis.col_c().normalized();
+        let spaeter = |clip: Vector3, sek: f32, weit: f32| {
+            let r = flach(clip - welt.origin);
+            let r = if geht { r - vorn * (r.dot(vorn) * 0.5) } else { r };
+            (r.rotated(Vector3::UP, (dreht * sek).clamp(-0.9, 0.9)) - r).limit_length(Some(weit))
         };
-        for k in 0..2 {
-            let [.., zeh] = self.knochen[k];
-            let clip = welt * g.get_bone_global_pose(zeh).origin;
+        let n = self.glieder.len();
+        // Ankle, and its turn, for each leg.
+        let mut ziele: Vec<(Vector3, f32)> = Vec::with_capacity(n);
+        let mut senke = 0f32;
+        for k in 0..n {
+            let partner = matches!(self.glieder[k ^ 1].fuss, Fuss::Setzt(..));
+            let setzen = self.glieder.iter().filter(|g| matches!(g.fuss, Fuss::Setzt(..))).count();
+            let frei = !partner && setzen * 2 < n;
+            let hang = self.hang[k].clamp(-0.22, 0.22);
+            let l = &mut self.glieder[k];
+            let mass = (l.lang * gross / MANN).clamp(0.1, 1.6);
+            let zeit = mass.sqrt();
+            let [_, _, fuss, zeh] = l.knochen;
+            let (pf, pz) = (g.get_bone_global_pose(fuss), g.get_bone_global_pose(zeh));
+            let clip = welt * pz.origin;
             let hoch = clip.y - grund;
-            if self.an {
-                self.tief[k] = hoch.clamp(-0.05, self.tief[k] + 0.01 * dt);
+            let richtung = welt.basis * pf.basis * l.vorn;
+            let blick = richtung.x.atan2(richtung.z);
+            if dt > 0. {
+                // A foot that rests for a while, seen from the body, stands on something.
+                let r = pz.origin * gross;
+                l.ruht = if (r - l.war).length() < 0.07 * mass * dt { l.ruht + dt } else { 0. };
+                l.war = r;
+                if an {
+                    l.tief = if !geht && l.ruht > 0.12 && hoch < 0.28 * mass { hoch } else { hoch.clamp(-0.05, l.tief + 0.012 * dt) };
+                }
+                l.hang += (hang - l.hang) * (1. - (-16. * dt).exp());
             }
-            let unten = self.an && hoch < self.tief[k] + if self.geht { 0.014 } else { 0.03 };
-            let flach = |v: Vector3| Vector3::new(v.x, 0., v.z);
-            let anderer = matches!(self.fuss[1 - k], Fuss::Setzt(..));
-            let mut heben = 0.;
-            if self.geht && unten {
-                self.unten[k] += dt;
-            } else if self.unten[k] > 0. {
-                self.stand += (self.unten[k].clamp(0.15, 0.9) - self.stand) * 0.5;
-                self.unten[k] = 0.;
+            let unten = an && hoch < l.tief + mass * if geht { 0.014 } else { 0.03 };
+            if geht && unten {
+                l.unten += dt;
+            } else if l.unten > 0. {
+                self.stand += (l.unten.clamp(0.08, 0.9) - self.stand) * 0.5;
+                l.unten = 0.;
             }
-            let vorhalt = if self.ficht { Vector3::ZERO } else { spaeter(clip, if self.geht { self.stand * 0.5 } else { 0.2 }, self.geht) };
-            match self.fuss[k] {
-                Fuss::Frei if unten => self.fuss[k] = Fuss::Steht(clip + self.rest[k]),
-                Fuss::Steht(_) if !unten => self.fuss[k] = Fuss::Frei,
-                Fuss::Setzt(..) if !unten && !self.ficht => self.fuss[k] = Fuss::Frei,
-                Fuss::Steht(o) if flach(o - clip).length() > 1. => (self.fuss[k], self.rest[k]) = (Fuss::Frei, Vector3::ZERO),
-                Fuss::Steht(o) if !anderer && flach(o - clip).length() > if self.geht { LAUFWEIT - 0.01 } else { 0.09 } => self.fuss[k] = Fuss::Setzt(o, 0.),
+            let vorhalt = if ficht || !an { Vector3::ZERO } else { spaeter(clip, if geht { self.stand * 0.5 } else { DAUER[0] * zeit * 0.6 }, 0.15 * mass) };
+            let (step, weit) = (STEP[art] * mass, WEIT[art] * mass);
+            match l.fuss {
+                Fuss::Frei if unten => l.fuss = Fuss::Steht(clip + l.rest, blick + l.gier),
+                Fuss::Steht(..) | Fuss::Setzt(..) if !an => l.fuss = Fuss::Frei,
+                Fuss::Steht(..) if !unten => l.fuss = Fuss::Frei,
+                Fuss::Setzt(..) if !unten && !ficht => l.fuss = Fuss::Frei,
+                Fuss::Steht(o, _) if flach(o - clip).length() > 1.2 => (l.fuss, l.rest, l.gier) = (Fuss::Frei, Vector3::ZERO, 0.),
+                Fuss::Steht(o, b) if frei && (flach(o - clip).length() > step || !ficht && bogen(b - blick).abs() > VERDREHT) => l.fuss = Fuss::Setzt(o, b, 0.),
                 _ => {}
             }
-            self.rest[k] = match self.fuss[k] {
-                Fuss::Steht(o) => {
+            let mut heben = 0.;
+            match l.fuss {
+                Fuss::Steht(o, b) => {
                     let d = flach(o - clip);
+                    l.rest = d.limit_length(Some(weit));
+                    l.gier = bogen(b - blick).clamp(-1.1, 1.1);
                     if d.length() > weit {
-                        self.fuss[k] = Fuss::Steht(clip + d.normalized() * weit);
+                        l.fuss = Fuss::Steht(clip + l.rest, b);
                     }
-                    d.limit_length(Some(weit))
                 }
-                Fuss::Setzt(o, t) => {
-                    let t = t + dt / schritt;
-                    let s = t.min(1.);
-                    heben = 0.055 * (s * std::f32::consts::PI).sin();
-                    let s = s * s * (3. - 2. * s);
-                    self.fuss[k] = if t >= 1. { Fuss::Steht(clip + vorhalt) } else { Fuss::Setzt(o, t) };
-                    flach(o - clip).limit_length(Some(weit)) * (1. - s) + vorhalt * s
+                Fuss::Setzt(o, b, t) => {
+                    let t = (t + dt / (DAUER[art] * zeit)).min(1.);
+                    let s = t * t * (3. - 2. * t);
+                    let von = flach(o - clip).limit_length(Some(weit));
+                    l.rest = von * (1. - s) + vorhalt * s;
+                    l.gier = bogen(b - blick).clamp(-1.1, 1.1) * (1. - s);
+                    heben = (0.02 * mass + 0.16 * von.length()).min(0.055 * mass) * (t * PI).sin();
+                    l.fuss = if t >= 1. { Fuss::Steht(clip + vorhalt, blick) } else { Fuss::Setzt(o, b, t) };
                 }
                 Fuss::Frei => {
-                    let ziel = if self.an && self.geht { vorhalt } else { Vector3::ZERO };
-                    ziel + (self.rest[k] - ziel) * (-9. * dt).exp()
+                    let ziel = if an && geht { vorhalt } else { Vector3::ZERO };
+                    let q = (-9. * dt / zeit).exp();
+                    l.rest = ziel + (l.rest - ziel) * q;
+                    l.gier *= q;
                 }
-            };
-            let d = self.rest[k] + Vector3::UP * heben;
-            if d.length_squared() > 1e-6 {
-                beuge(&mut g, self.knochen[k], welt.basis.inverse() * d);
             }
+            // The foot turns about its toes, the ankle follows.
+            let ab = (welt.basis * (pf.origin - pz.origin)).rotated(Vector3::UP, l.gier);
+            let zehe = clip + l.rest + Vector3::UP * (heben + if an { l.hang } else { 0. });
+            ziele.push((zehe + ab, l.gier));
+            if an && !matches!(l.fuss, Fuss::Frei) {
+                let h = welt * g.get_bone_global_pose(l.knochen[0]).origin;
+                let v = h - (zehe + ab);
+                let ganz = l.lang * gross * 0.997;
+                senke = senke.max(v.y - (ganz * ganz - v.x * v.x - v.z * v.z).max(0.).sqrt());
+            }
+        }
+        let gang = self.glieder.first().map_or(1., |l| (l.lang * gross / MANN).clamp(0.1, 1.6));
+        let senke = senke.clamp(0., SENKE * gang);
+        self.senke += (senke - self.senke).clamp(-0.45 * dt, 1.1 * dt);
+        if self.senke > 1e-4 {
+            let mut p = g.get_bone_global_pose(1);
+            p.origin.y -= self.senke / gross;
+            g.set_bone_global_pose(1, p);
+        }
+        let um = welt.affine_inverse();
+        for k in 0..n {
+            let l = &mut self.glieder[k];
+            let (ziel, gier) = ziele[k];
+            beuge(&mut g, l, um * ziel, gier);
             // Where they really are: a leg may be too short for its place.
-            self.zehen[k] = welt * g.get_bone_global_pose(zeh).origin;
+            self.zehen[k] = welt * g.get_bone_global_pose(l.knochen[3]).origin;
         }
     }
 }
-/// Moves the ankle by d. Thigh and calf keep their length and the plane of the knee, the foot keeps its direction.
-fn beuge(g: &mut Gd<Skeleton3D>, [ober, unter, fuss, _]: [i32; 4], d: Vector3) {
+/// Puts the ankle to this place, seen from the skeleton. Thigh and calf keep their length, the knee its side.
+fn beuge(g: &mut Gd<Skeleton3D>, bein: &mut Glied, mut ziel: Vector3, gier: f32) {
+    let [ober, unter, fuss, _] = bein.knochen;
     let [mut o, mut u, mut f] = [ober, unter, fuss].map(|i| g.get_bone_global_pose(i));
     let (h, k, a) = (o.origin, u.origin, f.origin);
     let (l1, l2) = ((k - h).length(), (a - k).length());
-    let mut ziel = a + d;
-    let mut l = (ziel - h).length();
-    // A leg does not get longer.
-    let ganz = (l1 + l2) * 0.9995;
-    if l > ganz {
-        ziel = h + (ziel - h) * (ganz / l);
-        l = ganz;
-    }
-    if l < 0.05 || l1 < 0.01 || l2 < 0.01 {
+    if l1 < 1e-3 || l2 < 1e-3 {
         return;
     }
-    let v = (ziel - h) / l;
-    let x = ((l1 * l1 - l2 * l2 + l * l) / (2. * l)).clamp(-l1, l1);
-    let knie = (k - h) - v * (k - h).dot(v);
-    let knie = if knie.length() > 1e-4 { knie.normalized() } else { return };
-    let k2 = h + v * x + knie * (l1 * l1 - x * x).max(0.).sqrt();
+    let seite = |z: Vector3| {
+        let v = (z - h).normalized();
+        let x = (k - h) - v * (k - h).dot(v);
+        (v, x)
+    };
+    // Which way the knee points is only to be seen while it is bent.
+    let (alt, x) = seite(a);
+    let gebeugt = ((x.length() / (l1 + l2) - 0.02) / 0.05).clamp(0., 1.);
+    if gebeugt > 0.99 {
+        bein.pol = (o.basis.inverse() * x).normalized();
+    }
+    if (ziel - a).length_squared() < 1e-8 && gier.abs() < 1e-3 {
+        return;
+    }
+    let merk = o.basis * bein.pol;
+    let merk = (merk - alt * merk.dot(alt)).normalized();
+    let pol = if gebeugt > 0.99 { x.normalized() } else { (merk * (1. - gebeugt) + x.normalized() * gebeugt).normalized() };
+    let mut v = ziel - h;
+    // A leg does not get longer.
+    let l = v.length().clamp((l1 - l2).abs() + 1e-3, (l1 + l2) * 0.9995);
+    v = v.normalized();
+    ziel = h + v * l;
+    // The knee goes along with the leg, and half of the way with the foot.
+    let pol = Basis::from_quaternion(Quaternion::from_rotation_arc(alt, v)) * pol;
+    let pol = pol.rotated(Vector3::UP, gier * 0.5);
+    let pol = pol - v * pol.dot(v);
+    if pol.length() < 1e-4 || !pol.is_finite() {
+        return;
+    }
+    let c = ((l1 * l1 - l2 * l2 + l * l) / (2. * l)).clamp(-l1, l1);
+    let k2 = h + v * c + pol.normalized() * (l1 * l1 - c * c).max(0.).sqrt();
     let dreh = |a: Vector3, b: Vector3| Basis::from_quaternion(Quaternion::from_rotation_arc(a.normalized(), b.normalized()));
     o.basis = dreh(k - h, k2 - h) * o.basis;
     u.basis = dreh(a - k, ziel - k2) * u.basis;
     u.origin = k2;
+    f.basis = Basis::from_axis_angle(Vector3::UP, gier) * f.basis;
     f.origin = ziel;
     for (i, t) in [(ober, o), (unter, u), (fuss, f)] {
         g.set_bone_global_pose(i, t);
