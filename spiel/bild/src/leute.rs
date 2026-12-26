@@ -1861,12 +1861,14 @@ impl Leute {
                 let i = f.gestell.find_bone(&format!("{art}_hand_l"));
                 if let (Some(x), true) = (&mut f.fackel, i >= 0) {
                     let faust = f.gestell.get_bone_global_pose(i) * FAUST;
-                    let dreh = Basis::from_axis_angle(Vector3::UP, blick);
+                    // Whoever lies on a slope is tilted with it.
+                    let kippt = Basis::from_axis_angle(Vector3::RIGHT, neigt);
+                    let dreh = Basis::from_axis_angle(Vector3::UP, blick) * kippt;
                     let boden = |o: Vector3| {
                         let q = p + dreh * o;
-                        welt.boden_hoehe([q.x, q.z]) - p.y
+                        welt.boden_hoehe([q.x, q.z]) - q.y
                     };
-                    if let Some((licht, hell)) = x.halte(m, faust, boden, dt * tempo) {
+                    if let Some((licht, hell)) = x.halte(m, faust, kippt, boden, dt * tempo) {
                         self.feuer.push((bande, p + dreh * licht, p, hell));
                     }
                 }

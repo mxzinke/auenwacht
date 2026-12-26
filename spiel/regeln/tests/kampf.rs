@@ -483,3 +483,43 @@ fn die_bande_steht_einander_bei() {
     assert!(dabei >= 3, "nur in {dabei} von 8 Kämpfen steht jemand bei");
     assert_eq!(zu_viele, 0);
 }
+
+/// Over the wall they come by ladder. Whoever is struck on the rungs does not stay there in the air.
+#[test]
+fn niemand_haengt_an_der_mauer() {
+    let mut oben = 0;
+    for saat in 0..4 {
+        let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
+        w.wehr_frei = true;
+        let p = w.ring_vorschlag().unwrap();
+        w.zug_hin(&p, true, (saat % 2) as u8);
+        w.schritt();
+        let t = (0..900)
+            .map(|k| (6. + (k as f32).sqrt(), k as f32 * 2.399))
+            .map(|(r, a)| [r * a.sin(), -14. + r * a.cos()])
+            .find(|&o| w.land.y(o) > 0.5 && w.drinnen(o) && !w.bauten.iter().any(|b| b.drin(o, 4.)))
+            .unwrap();
+        let turm = w.stelle_hin(Art::Wachturm, t, 0.);
+        waffen(&mut w, turm, 5);
+        let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(5).collect();
+        w.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| (m.arbeit, m.fest) = (Some(turm), true));
+        while !(21.6..22.1).contains(&w.stunde()) {
+            w.schritt();
+        }
+        w.vorhaben = None;
+        w.geschichte.ueberfaelle = 3;
+        w.ueberfall(w.eingang(), 8);
+        let mut fest = std::collections::HashMap::new();
+        for _ in 0..3000 {
+            w.schritt();
+            for m in w.leute.iter().filter(|m| m.hoch > 0.02 && m.hoch < 0.98) {
+                oben += 1;
+                let x = fest.entry(m.id).or_insert((0f32, 0));
+                *x = if x.0 == m.hoch { (x.0, x.1 + 1) } else { (m.hoch, 0) };
+                assert!(x.1 < 25, "Saat {saat}: {} hängt bei {:.2}, {:?}, {:?}", m.name, m.hoch, m.haltung, m.plan.front());
+            }
+        }
+    }
+    assert!(oben > 0, "niemand war auf einer Leiter");
+}

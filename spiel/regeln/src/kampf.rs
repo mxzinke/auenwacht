@@ -820,13 +820,15 @@ impl Welt {
                 _ => None,
             })
             .collect();
+        // On a ladder nobody fights: he would stay there, half way up in the air.
+        let steht = |i: usize| self.leute[i].hoch <= 0. || self.leute[i].hoch >= 1.;
         let mut paare = vec![];
-        for &(i, a, _) in frei.iter().filter(|x| !x.2) {
+        for &(i, a, _) in frei.iter().filter(|x| !x.2 && steht(x.0)) {
             let nur = self.leute[i].ziel;
             let g = frei
                 .iter()
                 .filter(|x| nur.is_none_or(|z| self.leute[x.0].id == z))
-                .filter(|x| x.2 && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
+                .filter(|x| x.2 && steht(x.0) && !paare.iter().any(|p: &(usize, usize)| p.1 == x.0))
                 .map(|x| (abstand(a, x.1), x.0))
                 .filter(|x| x.0 < 2.2 && (self.leute[i].hoch - self.leute[x.1].hoch).abs() < 0.2 && (self.leute[i].hoch > 0.9 || self.schlagbahn(a, self.leute[x.1].ort)))
                 .min_by(|x, y| x.0.total_cmp(&y.0));

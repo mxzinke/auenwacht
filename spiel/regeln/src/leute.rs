@@ -635,6 +635,10 @@ impl Welt {
                 m.plan.push_back(Tun::Tu(Haltung::Stehen, 2., Wirkung::Nichts));
             }
         }
+        // Interrupted between the rungs one climbs on, down to the grass.
+        if m.hoch > 0. && m.hoch < 1. && !matches!(m.plan[0], Tun::Steig(..) | Tun::Gang(_)) && self.laube(m.ort).is_none() {
+            m.plan.push_front(Tun::Steig(self.innenfuss(m.ort), false));
+        }
         // Whoever is up there comes down the ladder first.
         if m.hoch > 0. && matches!(m.plan[0], Tun::Geh(_) | Tun::Renn(_)) {
             match self.laubenweg(m.ort).or_else(|| self.hinab(m.ort).filter(|_| m.hoch >= 1.)) {
