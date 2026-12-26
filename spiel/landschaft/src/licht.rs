@@ -150,7 +150,7 @@ impl Licht {
         gegen.set_sky_mode(SkyMode::LIGHT_ONLY);
         gegen.set_visible(false);
         eltern.add_child(&gegen);
-        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, zeit: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
+        let mut s = Self { immer: false, ton, getont: 1., himmel: himmelsstoff, zeit: None, haelt: None, streulicht: Vector3::ZERO, strahl: Vector3::ZERO, richtung: Vector3::UP, niederschlag: 0., weit: 78., hoehe: 0., wetter: Wetter::default(), licht, gegen, luft };
         s.zeige(welt, 0.);
         s
     }
