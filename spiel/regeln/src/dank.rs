@@ -157,6 +157,7 @@ impl Welt {
                 if let Some((w, n)) = a.aus.iter().find_map(|f| f.ware) {
                     z.push((Last(w, n), a.aus.iter().all(|f| f.ware == Some((w, n)))));
                 }
+                z.extend(crate::klein::KLEIN[n as usize].frage.map_or(vec![], |f| self.fragezuege(f, k)));
                 z
             }
             _ => vec![],

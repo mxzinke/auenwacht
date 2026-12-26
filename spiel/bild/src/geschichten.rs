@@ -392,6 +392,15 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     // 72 The crow misses its monument.
     ("Eine Krähe sucht ihr Denkmal", "Die Krähe ist wieder da. Sie glaubt, ich bin ein Baum.", "",
         "Dann steh ihr noch mal|Sag ihr die Wahrheit", "Die Krähe frisst, {n} steht. So geht Ehe.|Sie hat es längst gewusst. Sie wollte nichts sagen.", "Die Krähe hat ein neues Denkmal. Es ist der Vogt."),
+    // 73 How many logs tonight.
+    ("{n} zählt Scheite und Zehen", "Drei Scheite am Abend, dann zählt man Zehen. Fünf Scheite, dann zählt man Scheite. Was wollen wir zählen?", "Ich hab schon bei neun aufgehört. Bei den Zehen.",
+        "Heizt, bis es knackt!|Drei Scheite, Decke drauf", "Im Haus von {n} schwitzt die Butter. Zwei Tage lang.|Zwei Tage kuscheln. {a} hat kalte Füße und viele Freunde.", "Keiner hat was gesagt. {n} heizt wie immer und beschwert sich."),
+    // 74 Somebody has thawed at the gate.
+    ("{n} steht im Schnee", "Ich war auf dem Weg nach Süden. Vor drei Wochen. Habt ihr ein Bett? Ich esse wenig. Beim Reden.", "",
+        "Bleib, hier gibt es Arbeit|Suppe, Bett, morgen weiter", "{n} bleibt. Er fragt, ob das hier Süden ist.|{n} schläft schon. In der Suppe.", "{n} ist weitergezogen. Nach Norden. Keiner hat was gesagt."),
+    // 75 The ice holds.
+    ("{n} ist auf dem Eis gehüpft", "Das Eis hält! Mit einem Feuer am Ufer angeln wir wie im Sommer. Oder wir rutschen alle. Ich rutsch auch im Sitzen.", "",
+        "Feuer ans Ufer, angelt!|Alle aufs Eis!", "Das Feuer brennt, die Finger biegen sich wieder. Im See spricht es sich rum.|{n} ist losgerutscht. Zwei Tage lang rutscht jeder mal vorbei.", "{n} hüpft noch. Jetzt vor Kälte."),
 ];
 
 /// Scenes of the night, in the order of szene.rs: the slip, what is on the mind of the first, and of the second; and again.

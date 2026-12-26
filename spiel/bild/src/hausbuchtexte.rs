@@ -8,6 +8,7 @@ use regeln::kampf::ATEMPAUSE;
 use regeln::kasse::{SOLD, UNTERHALT};
 use regeln::leben::BETTEN;
 use regeln::leute::{AM_BRUNNEN, ELEND, SPALTEN, STUMPF, WINTERGEDULD, bleibt_frei, fuhrlast};
+use regeln::winterfrage::{EISFEUER, STUBEN, TAGE as FRAGETAGE};
 use regeln::markt::{GELAEUT, Gast, LEIHE, LOHNT_DEN_WEG, RUF, SATT as SATT_AB, SCHLUSS, STANDGELD, kommen};
 use regeln::nachtleben::BACKZEIT;
 use regeln::not::{ANKUNFT, BEET, BISS, ERHOLT, FOLGEN, FROH, GARBEN, HEIZT, JE_LAST, KARG, LUST, SATT, SCHUR, VERDIRBT, speisekammer};
@@ -75,6 +76,7 @@ pub enum Thema {
     Sold,
     Leben,
     Streng,
+    Winterfragen,
     Fehde,
     Haendler(Gast),
     Strassen,
@@ -224,7 +226,7 @@ impl Kapitel {
                 ("Vom Händler", ware(&[Ware::Salz, Ware::Tuch, Ware::Wein])),
             ],
             Kapitel::Leute => vec![("", thema(&[T::Essen, T::Waerme, T::Not, T::Laune, T::Zuzug, T::Leben, T::Arbeit, T::Bitten]))],
-            Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr, T::Streng]))],
+            Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr, T::Winterfragen, T::Streng]))],
             Kapitel::Land => vec![("", thema(&[T::Gebiete, T::Adern, T::Wald, T::Boden]))],
             Kapitel::Markt => vec![("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])), ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec())],
             Kapitel::Wege => vec![("", thema(&[T::Strassen, T::Ring]))],
@@ -321,6 +323,7 @@ impl Thema {
             T::Sold => "Sold und Beutel",
             T::Leben => "Wiege und Alter",
             T::Streng => "Strenger Winter",
+            T::Winterfragen => "Der Winter fragt",
             T::Fehde => "Fehde",
             T::Haendler(g) => g.name(),
             T::Strassen => "Straßen",
@@ -368,6 +371,7 @@ impl Thema {
             T::Sold => z("grund", "keinsold"),
             T::Leben => z("grund", "wiege"),
             T::Streng => z("zeit", "zapfen"),
+            T::Winterfragen => z("zeit", "winter"),
             T::Fehde => z("grund", "wappen0"),
             T::Haendler(g) => z("gesicht", texte::gastbild(g)),
             T::Strassen => z("bau", "pflaster"),
@@ -1192,6 +1196,16 @@ fn thema(x: Thema) -> Eintrag {
             ],
             format!("In ein Haus passen {BETTEN} Leute. Groß wird man am ersten Frühlingstag und sucht sich dann eine Lehre. Wer alt ist, sagt zwei Tage vorher Bescheid. Größer wird das Dorf vor allem durch neue Familien."),
             "Ich war auch mal ein Kind. Es gibt keine Zeugen mehr.",
+        ),
+        T::Winterfragen => (
+            "Alle zwei Tage höchstens eine Frage.",
+            vec![
+                reihe("Öfen", vec![w(Ware::Brennholz, format!("×{}", komma(STUBEN[0]))), wort("alle froh"), w(Ware::Brennholz, format!("×{}", komma(STUBEN[1]))), wort("alle brummen")]),
+                reihe("Wanderer", vec![Bild(z("grund", "koffer"), String::new(), "Will ein Bett"), wort("bleibt und packt mit an, oder nur eine Nacht")]),
+                reihe("Eis", vec![w(Ware::Brennholz, EISFEUER), Pfeil, w(Ware::Fisch, ""), wort("wie im Sommer, oder alle rutschen")]),
+            ],
+            format!("Jede Antwort gilt {FRAGETAGE} Tage, und man sieht sie: am Rauch, am Ufer, an den Gesichtern. Kräftig einheizen geht nur, wenn das Holz trotzdem bis zum Frühling reicht. Wer nichts sagt, bekommt den Winter wie immer."),
+            "Der Winter fragt mich auch immer was. Meistens, wo meine Handschuhe sind.",
         ),
         T::Streng => (
             "Etwa jeder dritte Winter.",

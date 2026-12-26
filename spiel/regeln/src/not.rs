@@ -94,7 +94,7 @@ impl Grund {
 impl Welt {
     /// Loads of firewood a household burns in a day right now.
     pub fn heizbedarf(&self) -> f32 {
-        self.heizbedarf_am(self.jahresgang())
+        self.heizbedarf_am(self.jahresgang()) * self.stuben()
     }
     fn heizbedarf_am(&self, gang: f32) -> f32 {
         let t = gang * 4.;
