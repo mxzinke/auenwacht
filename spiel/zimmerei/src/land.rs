@@ -124,7 +124,20 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
             schalung(w, -Z * 3.281, -X, 4.637, 2.979);
             for r in [-1., 1.] {
                 schalung(w, X * (r * 2.347), -Z * r, 6.413, 1.592);
-                w.lokal(V(r * 1.663, 0., 1.864), Z, |w| trog(w, Y * 0.013));
+                w.lokal(V(r * 1.663, 0., 1.864), Z, |w| if r > 0. { trog(w, Y * 0.013) } else { krippe(w, Y * 0.013) });
+            }
+            if w.nah {
+                // Straw to lie on, trodden thin where they go in and out.
+                platz::wehe(w, V(0., 0.013, 0.35), 0.98, 2.3, 0.05, STROH * 1.15, BODEN * 1.14);
+                let mut los = Los(78);
+                for _ in 0..90 {
+                    let (a, r) = (kreis(los.zw(0., 6.283)), los.zw(0.1, 1.08));
+                    let m = V(a.0 * r * 0.92, 0.062 - 0.045 * r * r, 0.35 + a.2 * r * 2.2);
+                    let d = kreis(los.zw(0., 6.283)) * los.zw(0.08, 0.19);
+                    let q = d.kreuz(Y).eins() * 0.008;
+                    let k = Y * los.zw(0., 0.03);
+                    w.flaeche(0.96, Erde, STROH * los.zw(1.1, 1.9), &[m - d - q, m - d + q, m + d + q + k, m + d - q + k]);
+                }
             }
             dorf::heuhaufen(w, V(-1.082, 0., -1.703), 0.962);
             bau.platz("ochse", V(0., 0., 1.36), 0.);
@@ -272,13 +285,32 @@ fn fisch(w: &mut Werk, p: V, l: f32, a: f32) {
         w.flaeche(0.966, Putz, V(0.5, 0.48, 0.43), &[o + s * r - u * 0.01, o + s * r + u * (0.1 * l * r), p + s * r + u * (0.13 * l * r) + Y * 0.02, p + s * r - Y * 0.012, p + s * r - u * (0.13 * l * r) + Y * 0.02, o + s * r - u * (0.1 * l * r)]);
     }
 }
+/// The crib: the trough of the water, but full of hay.
+fn krippe(w: &mut Werk, p: V) {
+    kasten(w, p);
+    let mut los = Los(79);
+    let n = if w.nah { 6 } else { 2 };
+    for j in 0..n {
+        let x = (j as f32 + 0.5) / n as f32 * 2. - 1.;
+        let r = if w.nah { 0.3 } else { 0.42 };
+        w.kranz(1., Stroh, reet::REET * los.zw(0.95, 1.2), p + V(x * 0.95, 0.42, los.zw(-0.03, 0.03)), &[(r, 0.05), (r * 1.05, 0.2), (r * 0.7, 0.34), (0., 0.4)], if w.nah { 9 } else { 5 });
+    }
+    for _ in 0..if w.nah { 40 } else { 0 } {
+        let m = p + V(los.zw(-1.05, 1.05), los.zw(0.6, 0.78), los.zw(-0.3, 0.3));
+        let d = V(los.zw(-0.14, 0.14), los.zw(-0.1, 0.12), los.zw(-0.2, 0.2));
+        w.brett(1., STROH * los.zw(1., 1.5), m - d, m + d, 0.012);
+    }
+}
 fn trog(w: &mut Werk, p: V) {
+    kasten(w, p);
+    w.block(1., Eisen, V(0.1, 0.21, 0.27), p + Y * 0.531, V(2.251, 0.044, 0.624));
+}
+fn kasten(w: &mut Werk, p: V) {
     for r in [-1., 1.] {
         w.block(0.36, Balken, EICHE, p + V(r * 0.863, 0.176, 0.), V(0.143, 0.352, 0.769));
         w.block(0.69, Brett, HOLZ, p + V(r * 1.17, 0.41, 0.), V(0.11, 0.446, 0.785));
         w.block(0.69, Brett, HOLZ, p + V(0., 0.414, r * 0.342), V(2.31, 0.438, 0.104));
     }
-    w.block(1., Eisen, BLAU, p + Y * 0.531, V(2.251, 0.044, 0.624));
 }
 pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
     for r in [-1., 1.] {
