@@ -302,6 +302,14 @@ impl Welt {
         }
         true
     }
+    /// What the innkeeper can put on the table: portions in the house or on the way, and if there are none, what there is most of
+    /// in the village with how much of it and how much would have to be there before he may take any.
+    pub fn kueche(&self, b: &Bau) -> (u16, Option<(Ware, u32, u32)>) {
+        let da: u16 = SPEISE.iter().map(|w| b.lager[*w] + self.kommt(b.id, *w)).sum();
+        let soll = self.haushalte.len() as u32 + 1;
+        let meist = SPEISE.into_iter().map(|w| (w, self.bestand(w), soll)).max_by_key(|x| x.1);
+        (da, meist.filter(|x| da == 0 && x.1 < soll))
+    }
     /// The house comes down: everybody out onto the street.
     pub(crate) fn herberge_raeumen(&mut self, id: u32) {
         let Some(b) = self.bau(id).filter(|b| b.art == Gaestehaus).cloned() else { return };

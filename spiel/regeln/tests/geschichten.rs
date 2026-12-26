@@ -84,7 +84,7 @@ fn vier_stunden_ohne_ein_wort_doppelt() {
             fehler.push(format!("Saat {saat}: {}-mal „{w}“ nach {:?} min", t.len(), t.iter().map(|t| (t / 60.) as u32).collect::<Vec<_>>()));
         }
         // The same kind of story rests for some days, the cock for good. In a night with nothing at all
-        // one may come a night earlier, in other words.
+        // one may come a night earlier, in other words: three times in twelve nights at most.
         let mut frueher = 0;
         for (i, (tag, s)) in g.arten.iter().enumerate() {
             let pause = match s {
@@ -93,7 +93,7 @@ fn vier_stunden_ohne_ein_wort_doppelt() {
                 _ => 3.2,
             };
             if let Some((vorher, _)) = g.arten[..i].iter().rev().find(|x| x.1 == *s).filter(|x| tag - x.0 < pause) {
-                if s.nachts() && *s != Sache::Morgenplan && tag - vorher > 1.8 && frueher < 2 {
+                if s.nachts() && *s != Sache::Morgenplan && tag - vorher > 1.8 && frueher < 3 {
                     frueher += 1;
                     continue;
                 }

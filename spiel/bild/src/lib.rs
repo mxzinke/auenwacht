@@ -13,6 +13,8 @@ mod formen;
 mod geraetschaft;
 mod gewerk;
 mod geschichten;
+#[cfg(werkzeug)]
+mod gliedmass;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
@@ -381,6 +383,9 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         Art::Berghuette => Art::Steinbruch,
         Art::Uferhaus => Art::Fischer,
         Art::Forsthuette => Art::Saege,
+        Art::Muehle if !da(a) => Art::Backstube,
+        // Wanted for its wall, because the mill has none left.
+        Art::Handwerkerhaus if !da(Art::Backstube) && welt.anbauplaetze(Art::Backstube).is_empty() => Art::Backstube,
         // The first farm stands where one likes, a second one is only there for the sheep.
         Art::Bauernhof if da(a) => Art::Weide,
         _ => return vec![],
@@ -402,18 +407,24 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
     let fels = folgt == Art::Steinbruch;
-    for k in 0..if fels || a == Art::Bauernhof { 9000 } else { 3600 } {
+    let bis = if fels || a == Art::Bauernhof { 9000 } else { 3600 };
+    // Where wood grows right up to the rock a tree has to go: better that than no stone for ever.
+    for k in 0..if fels { 2 * bis } else { bis } {
+        let (k, roden) = (k % bis, k >= bis);
+        if roden && !gut.is_empty() {
+            break;
+        }
         let (w, l) = (k as f32 * 2.399, (k as f32).sqrt() * 1.15);
         let p = [um[0] + l * w.sin(), um[1] + l * w.cos()];
         let nah = |r: f32| welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, p) < r).count();
-        if gut.iter().any(|g| abstand(g.0, p) < 11.) || nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
+        if gut.iter().any(|g| abstand(g.0, p) < 11.) || !roden && nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
             continue;
         }
         let d = blickrichtung(welt, p);
         if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
-            if (a == Art::Forsthuette && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
+            if (matches!(a, Art::Forsthuette | Art::Muehle | Art::Handwerkerhaus) && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
                 continue;
             }
             gut.push((p, d));
@@ -782,9 +793,21 @@ impl INode3D for Spiel {
         if self.bildzahl == 5 {
             formen::speicher_holen();
         }
-        let feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
+        #[allow(unused_mut)]
+        let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
+        #[cfg(werkzeug)]
+        self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         heil::teil("Leute", || {
             t.leute.nass = t.natur.wetter().regen > 0.3;
+            t.leute.staemme.clear();
+            for m in &self.welt.leute {
+                if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
+                    && m.haltung == regeln::Haltung::Faellen
+                    && let Some(b) = self.welt.land.baeume.get(*i as usize)
+                {
+                    t.leute.staemme.insert(m.id, t.natur.stamm(&self.welt.land, b, leute::HIEBHOCH));
+                }
+            }
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
@@ -1785,7 +1808,8 @@ impl Spiel {
         for m in self.welt.meldungen.iter().skip(self.welt.meldungen.len() - n) {
             let p = Vector3::new(m.ort[0], 3., m.ort[1]);
             match &m.was {
-                Was::Neu(a) => {
+                // What the thalers are enough for now he says once, like a new trade.
+                Was::Neu(a) | Was::Bezahlbar(a) => {
                     t.ton.klick("knock", 0.5);
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
@@ -1835,7 +1859,7 @@ impl Spiel {
                 Was::Jahr(_) => self.neues_jahr = true,
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
                 Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
-                Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
+                Was::Verkauf(..) | Was::Standgeld(_) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
                 Was::Bruch(_) => t.ton.bei("thud", p, 1.),
@@ -3056,6 +3080,18 @@ impl Spiel {
             if b.art == Art::Taverne && self.welt.getuschel().and_then(|g| self.welt.wer(g.mensch)).is_some_and(|m| m.drin == Some(b.id)) {
                 setze(p, "knopf", "klatsch", 44.);
             }
+            // Blunt axes: it goes on, but slowly.
+            if !zeigt && self.welt.bremst(b) > 1. {
+                let rechts = k.get_global_basis().col_a();
+                // Beside the sign for how it goes, if that is there.
+                let p = if self.ueber == Some(b.id) { p + rechts * 1.9 } else { p };
+                setze(p, "ware", "werkzeug", 32.);
+                setze(p + rechts * 0.55 + Vector3::new(0., 0.45, 0.), "grund", "fehlt", 17.);
+            }
+            // Guests upstairs, and nothing in the innkeeper's pots.
+            if !zeigt && b.art == Art::Gaestehaus && !self.welt.herberge.zimmer.is_empty() && self.welt.kueche(b).1.is_some() {
+                setze(p, "grund", "hunger", 36.);
+            }
             // What is wrong under this roof hangs there side by side, before anybody has to count it.
             let not = self.not_im_haus(b);
             let rechts = k.get_global_basis().col_a();
@@ -3077,6 +3113,14 @@ impl Spiel {
             } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && self.ueber != Some(b.id) {
                 setze(p, "grund", "lehrling", 30.);
             }
+        }
+        // Nobody looks after him, and he gets ideas.
+        if let Some(b) = self.welt.vieh.bulle.as_ref().filter(|b| b.lage != regeln::bulle::Lage::Los && self.welt.haende(b.weide) == 0) {
+            let o = b.gang.ort;
+            let p = Vector3::new(o[0], self.welt.land.y(o) + 2.4, o[1]);
+            let rechts = k.get_global_basis().col_a();
+            setze(p, "gesicht", "bulle", 40.);
+            setze(p + rechts * 0.8 + Vector3::new(0., 0.6, 0.), "lage", "keinehand", 24.);
         }
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();

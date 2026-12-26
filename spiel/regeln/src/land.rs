@@ -77,6 +77,15 @@ impl Baum {
     pub fn stueck(&self, i: u16) -> Ort {
         self.am_stamm(self.absprung() + LANG / 2. + (LANG + 0.05) * i as f32)
     }
+    /// Half the thickness where the axe goes in.
+    pub fn dicke(&self) -> f32 {
+        let jung = ((self.wuchs - 0.25) / 0.35).clamp(0., 1.);
+        [0.37, 0.5, 0.21, 0.265, 0.24][self.form.min(4) as usize] * (0.16 + 0.84 * self.wuchs) * (0.27 + 0.73 * jung)
+    }
+    /// How far from the middle of a trunk so thick one stands to strike its flank. The edge comes in from the right.
+    pub fn hiebweite(dicke: f32) -> f32 {
+        1.01 + ((dicke - 0.04).powi(2) - 0.011).max(0.).sqrt()
+    }
     pub fn reif(&self) -> bool {
         self.gefaellt.is_none() && self.wuchs > REIF
     }

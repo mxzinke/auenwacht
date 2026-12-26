@@ -38,7 +38,8 @@ struct Karren {
     /// Carries the load, which slides when the cart is tipped.
     bett: Gd<MultiMeshInstance3D>,
     /// How far the shafts are lifted.
-    hebt: f32,
+    /// Where the grips of the shafts are, against the one who holds them: up and ahead.
+    griff: Vector2,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3, f32)>,
     /// Lies on the shaft while the ox is in its stable.
     joch: Gd<MeshInstance3D>,
@@ -524,7 +525,7 @@ impl Hoefe {
         sicht(&joch, 0., 110.);
         k.add_child(&joch);
         self.wurzel.add_child(&k);
-        Karren { joch, knoten: k, ladung: mm, bett: mk, hebt: 0.02, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
+        Karren { joch, knoten: k, ladung: mm, bett: mk, griff: Vector2::ZERO, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
     }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
@@ -639,19 +640,28 @@ impl Hoefe {
                 _ => {
                     let p = leute.ort(m.id).unwrap_or(Vector3::new(m.ort[0], 0., m.ort[1]));
                     let b = leute.blick(m.id).unwrap_or(m.blick);
-                    // The grips are at the hands, the load in front.
+                    // The fists have the shafts, and the wheel finds the ground ahead of them, uphill and down. Left alone it stands on its legs.
                     let (s, c) = b.sin_cos();
-                    k.ort = [p.x + 1.19 * s, p.z + 1.19 * c];
+                    let soll = leute.faeuste(m.id).unwrap_or(Vector2::new(0.76, 0.4));
+                    k.griff = if k.griff == Vector2::ZERO { soll } else { k.griff.lerp(soll, (14. * dt).min(1.)) };
+                    const ACHSE: Vector3 = Vector3::new(0., 0.389, -0.725);
+                    // A hand's breadth before the end of the shafts.
+                    const HOLM: Vector3 = Vector3::new(0., 0.734, 0.8);
+                    let arm = Vector2::new(HOLM.y - ACHSE.y, HOLM.z - ACHSE.z);
+                    let hand = p.y + k.griff.x;
+                    let (mut vor, mut y) = (arm.y, 0.);
+                    for _ in 0..3 {
+                        let l = k.griff.y + vor;
+                        y = grund([p.x + l * s, p.z + l * c]) + ACHSE.y;
+                        vor = (arm.length_squared() - (hand - y).powi(2)).max(0.5).sqrt();
+                    }
+                    let l = k.griff.y + vor;
+                    let neigt = arm.x.atan2(arm.y) - (hand - y).atan2(vor);
                     k.blick = b;
-                    let (v, h) = (grund([k.ort[0] + 0.72 * s, k.ort[1] + 0.72 * c]), p.y);
-                    let mut t = lage(k.ort, 0., b + std::f32::consts::PI);
-                    // Standing, it rests on its legs; rolling, the grips are lifted.
-                    let ruht = if m.tempo > 0.05 { 0.07 } else { 0.02 };
-                    k.hebt = kippt.map_or(k.hebt + (ruht - k.hebt).clamp(-0.3 * dt, 0.3 * dt), |(u, _)| gekippt(u).0);
-                    let hebt = k.hebt;
-                    let hang = ((v - h) / 1.95).atan();
-                    t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, hang - hebt);
-                    t.origin.y = v - (t.basis * Vector3::new(0., 0., -0.725)).y;
+                    let mut t = lage([p.x, p.z], 0., b + std::f32::consts::PI);
+                    t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, neigt);
+                    t.origin = Vector3::new(p.x + l * s, y, p.z + l * c) - t.basis * ACHSE;
+                    k.ort = [t.origin.x, t.origin.z];
                     t
                 }
             };

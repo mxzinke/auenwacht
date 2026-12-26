@@ -158,9 +158,13 @@ impl Tiere {
             t.lage = Some((p, t.blick));
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
-                t.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, t.blick).scaled(Vector3::new(if id == BULLE { 1.14 } else { 1. }, 1., 1.) * t.groesse), p));
+                let b = t.neige(welt, p, false, feld, zeit);
+                t.knoten.set_transform(Transform3D::new(b * Basis::from_scale(Vector3::new(if id == BULLE { 1.14 } else { 1. }, 1., 1.) * t.groesse), p));
             }
             let takt = if t.clip == "gehen" { (weg / (0.93719 * t.groesse)).max(dreh.abs().min(0.3) * zeit * 2.) } else { zeit / t.groesse.sqrt() };
+            t.zeigt = zeigt;
+            t.v = if geht { weg / zeit.max(0.001) } else { 0. };
+            t.tritt(welt, feld, zeit);
             t.bewege(takt, zeigt);
             self.rinder.insert(id, t);
         }
@@ -176,9 +180,5 @@ impl Tiere {
         if let Some(id) = hand {
             crate::leute::seil(&mut halter, &format!("strick_{id}"));
         }
-    }
-    /// Where he is and where he looks, for the picture and for the ear.
-    pub fn bulle(&self) -> Option<(Ort, f32)> {
-        self.rinder.get(&BULLE).map(|t| (t.ort, t.blick))
     }
 }

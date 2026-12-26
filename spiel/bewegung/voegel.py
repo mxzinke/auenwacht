@@ -16,7 +16,7 @@ class Vogel(Tier):
         super().__init__(d, art, vorlage)
 
     def weg(self, name):
-        return {"gehen": 0.361, "fliegen": 2.52, "auffliegen": 0.83}.get(name, 0)
+        return {"gehen": 0.361, "rennen": 0.43, "fliegen": 2.52, "auffliegen": 0.83}.get(name, 0)
 
 
 class Flug(Haltung):
@@ -26,7 +26,9 @@ class Flug(Haltung):
         sprung = 0
         offen = 0
         schlag = 0
-        tritt = name == "gehen"
+        rennt = name == "rennen"
+        tritt = name == "gehen" or rennt
+        stand = 0.42 if rennt else 0.55
         schluck = 0
         if name == "picken":
             schluck = kurve(
@@ -43,12 +45,16 @@ class Flug(Haltung):
             offen = weich((u - 0.14) / 0.23)
             schlag = sin(4 * a)
             sprung = -0.058 * sin(pi * min(1, u / 0.286)) + 0.716 * weich((u - 0.238) / 0.762)
+        if rennt:
+            # Neck out, wings a hand off the flanks, and off it goes.
+            offen = 0.16 + 0.05 * sin(2 * a)
+            sprung = 0.008 * cos(2 * a)
         self.p[0] = (sprung - 0.023 * schluck + 0.006 * sin(2 * a) * (1 - schluck)) * Y
-        self.fk(1, rx(0.697 * schluck + 0.088 * sin(2 * a) * tritt + 0.195 * offen))
-        self.fk(2, rx(0.891 * schluck + 0.087 * sin(a) * (1 - schluck)) @ ry(0.197 * sin(a) * (1 - schluck)))
+        self.fk(1, rx(0.13 * rennt + 0.697 * schluck + 0.088 * sin(2 * a) * tritt + 0.195 * offen))
+        self.fk(2, rx(0.36 * rennt + 0.891 * schluck + 0.087 * sin(a) * (1 - schluck)) @ ry(0.197 * sin(a) * (1 - schluck)))
         if tritt:
             self.p[2, 2] += 0.022 * sin(2 * a - 0.22 * sin(2 * a))
-        self.fk(3, rx(-0.573 * schluck - 0.195 * offen) @ ry(0.211 * sin(2 * a + 0.13) * (1 - schluck)))
+        self.fk(3, rx(-0.42 * rennt - 0.573 * schluck - 0.195 * offen) @ ry(0.211 * sin(2 * a + 0.13) * (1 - schluck)))
         self.fk(4, rx(0.099 * sin(a) - 0.24 * schluck))
         if name == "flattern":
             schlag = sin(5 * a + 0.58 * sin(2 * a) + 0.33 * sin(a))
@@ -78,12 +84,12 @@ class Flug(Haltung):
             z = 0
             hub = 0
             if tritt:
-                if q < 0.55:
-                    z = f.weg(name) * (0.275 - q)
+                if q < stand:
+                    z = f.weg(name) * (0.5 * stand - q)
                 else:
-                    v = (q - 0.55) / 0.45
-                    z = f.weg(name) * (0.275 - q + weich(v))
-                    hub = 0.051 * sin(pi * v) ** 1.4
+                    v = (q - stand) / (1 - stand)
+                    z = f.weg(name) * (0.5 * stand - q + weich(v))
+                    hub = (0.062 if rennt else 0.051) * sin(pi * v) ** 1.4
             ziel = f.ort[i + 2] + hub * Y + z * Z
             if not f.huhn:
                 ziel += max(0, sprung) * Y + offen * (-0.135 * Z + 0.183 * Y)

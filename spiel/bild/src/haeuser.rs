@@ -1000,6 +1000,7 @@ impl Haeuser {
         self.werkstatt.is_empty() && self.halb.is_empty() && self.maler.0.is_none() && !self.maler.1 && (!schnee || self.alle.values().all(|h| matches!(&*h.plan.saum.borrow(), Saum::Da(_))))
     }
     /// What it still waits for, when a picture will not come.
+    #[cfg(werkzeug)]
     pub fn unruhe(&self) -> String {
         format!("Werkstatt {}, halb {}, Maler {} {}", self.werkstatt.len(), self.halb.len(), self.maler.0.is_some(), self.maler.1)
     }
@@ -1431,7 +1432,7 @@ impl Waren {
                     let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
                     let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
                     let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
-                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), true));
+                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), false));
                     continue;
                 }
                 if d.ware == Ware::Fisch && d.menge == 1 {

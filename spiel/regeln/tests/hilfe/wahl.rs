@@ -19,6 +19,8 @@ pub struct Wahl {
     pub ganz: Luecke,
     pub ohne_erkunden: Luecke,
     pub luecken: Vec<Luecke>,
+    /// Every wait of more than three minutes, however late in the game: from when, how long, seconds.
+    pub lang: Vec<(f64, f64)>,
     seit: Option<f64>,
     start: f64,
     ab: Option<f64>,
@@ -114,6 +116,12 @@ impl Wahl {
             self.ohne_erkunden.merke(ab, grenze, &self.warum);
         }
         if let Some(ab) = self.ab {
+            if w.zeit - ab > 180. {
+                match self.lang.last_mut() {
+                    Some(l) if l.0 == ab => l.1 = w.zeit - ab,
+                    _ => self.lang.push((ab, w.zeit - ab)),
+                }
+            }
             self.anfang.merke(ab, grenze, &self.warum);
             self.ganz.merke(ab, w.zeit, &self.warum);
         }

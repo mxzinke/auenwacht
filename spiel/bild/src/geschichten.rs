@@ -561,7 +561,8 @@ pub fn szene_denkt(nr: u8, fassung: u8, namen: &str, zweiter: bool) -> String {
     let t = SZENEN.get(nr as usize).and_then(|s| s.get(fassung as usize)).map_or("", |x| if zweiter { x.2 } else { x.1 });
     setze(t, namen, 0)
 }
-/// Every piece of text, for whoever checks them.
+/// Every piece of text. Only the rules' own test reads it, which takes this file in by its path.
+#[allow(dead_code)]
 pub fn alle() -> Vec<(String, &'static str)> {
     let mut v = vec![];
     let mut dazu = |wo: String, t: [&'static str; 6]| {

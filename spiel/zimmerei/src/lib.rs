@@ -187,6 +187,8 @@ pub struct Bau {
     pub stufen: Vec<(f32, &'static str)>,
     /// Stretches of fence left out, see `baue_ohne`.
     pub ohne: u32,
+    /// The painted board, near and far: which corners of which mesh. It keeps its shape whatever is sawn short.
+    schild: [Vec<(usize, std::ops::Range<usize>)>; 2],
 }
 
 /// Stages above four use the city castle.
@@ -259,7 +261,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),
             _ => dorf::baue(w, bau, art),
         }
-        zunft::anbringen(w,art);
+        bau.schild[0] = zunft::anbringen(w, art);
     })
 }
 /// Stakes and a line where the walls will stand. The earth under them is that of the valley, whatever its slope,
@@ -288,6 +290,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             treppe: None,
             plaetze: vec![],
             ohne: 0,
+            schild: Default::default(),
             lichter: vec![],
             rauch: vec![],
             stufen: vec![
@@ -310,7 +313,10 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
         bau
     };
     let mut bau = fertige(true);
-    bau.fern = fertige(false).nah;
+    let fern = fertige(false);
+    bau.fern = fern.nah;
+    let [schild, _] = fern.schild;
+    bau.schild[1] = schild;
     bau.hoehe = bau.nah.iter().flat_map(|n| &n.ort).map(|p| p[1]).fold(0., f32::max);
     for rad in &bau.dreht {
         for p in rad.netz.iter().flat_map(|n| &n.ort) {
@@ -407,11 +413,19 @@ impl Bau {
                 }
                 da
             };
-            for n in self.nah.iter_mut().chain(&mut self.fern) {
-                for (p, v) in n.ort.iter_mut().zip(&mut n.normale) {
-                    if rein(p) {
+            for (netze, schild) in [(&mut self.nah, &self.schild[0]), (&mut self.fern, &self.schild[1])] {
+                let aussen = schild.iter().flat_map(|(i, r)| &netze[*i].ort[r.clone()]).map(|p| p[a] * s).fold(von, f32::max);
+                let ruck = s * (von - aussen) * (1. - eng);
+                for (i, r) in schild {
+                    netze[*i].ort[r.clone()].iter_mut().for_each(|p| p[a] += ruck);
+                }
+                for (i, n) in netze.iter_mut().enumerate() {
+                    let fest = |k: usize| schild.iter().any(|(j, r)| *j == i && r.contains(&k));
+                    for (k, (p, v)) in n.ort.iter_mut().zip(&mut n.normale).enumerate() {
+                    if !fest(k) && rein(p) {
                         v[a] /= eng.max(0.25);
                         *v = V(v[0], v[1], v[2]).eins().ort();
+                    }
                     }
                 }
             }
@@ -519,6 +533,12 @@ mod tests {
                         assert!(p[0] > -m.mass[0] / 2. - 0.101 && p[2] > -m.mass[1] / 2. - 0.301 && p[2] < m.mass[1] / 2. + 0.001, "{art:?} {p:?}");
                     }
                     assert!(n.normale.iter().flatten().all(|x| x.is_finite()));
+                }
+                // The board of the guild stays flat: one layer of paint lies on the other everywhere.
+                let weit = |b: &Bau| b.schild[0].iter().flat_map(|(i, r)| b.nah[*i].ort[r.clone()].to_vec()).collect::<Vec<_>>();
+                let (vorher, jetzt) = (weit(&baue(art, saat * 7919 + 3)), weit(&m));
+                for (p, q) in vorher.iter().zip(&jetzt) {
+                    assert!((0..3).all(|k| (p[k] - q[k] - vorher[0][k] + jetzt[0][k]).abs() < 1e-4));
                 }
             }
         }

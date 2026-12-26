@@ -275,10 +275,6 @@ impl Belagerung {
             }
         }
     }
-    /// How far the trunk has swung, -1 drawn back, 1 at the gate.
-    pub fn schwung(&self) -> f32 {
-        self.schwung
-    }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 3], rammtakt: f32, dt: f32) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {

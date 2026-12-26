@@ -43,29 +43,32 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
     let mehr = (suche.tuechtig && leute > 40 && frei >= 6 && essen < h * 6) as usize;
     let gross = |ab: usize| (suche.tuechtig && leute > ab) as usize;
     let mut holz = 1 + (w.tag() > 1) as usize + (leute > 45) as usize + (leute > 90) as usize + gross(130) + if suche.tuechtig { leute.saturating_sub(130) / 40 } else { 0 };
+    // Once it is a village, idle hands are put to something that feeds or sells.
+    let muessig = if suche.tuechtig && !suche.handel && w.rang >= wunsch::Rang::Dorf { frei / 8 } else { 0 };
+    holz += muessig.min(3);
     if let Some((n, _)) = suche.hacker {
         holz = if dringend { zahl(Holzfaeller) + 1 } else { holz.min(n) };
     }
     for (art, soll) in [
         (Forsthuette, 1 + (leute > 70) as usize + gross(200) + gross(300)),
         (Holzfaeller, holz),
-        (Saege, 1 + (leute > 70) as usize),
+        (Saege, 1 + (leute > 70 || muessig > 1) as usize),
         (Uferhaus, 1 + (leute > 60) as usize + gross(110)),
-        (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize + mehr + gross(120)),
+        (Fischer, 1 + (leute > 36) as usize + (leute > 80) as usize + mehr + gross(120) + (muessig > 2) as usize),
         (Bauernhof, 1 + (leute > 60) as usize + gross(90) + gross(130)),
-        (Acker, (leute / 11 + mehr).min(if suche.tuechtig { 14 } else { 8 })),
+        (Acker, (leute / 11 + mehr + muessig).min(if suche.tuechtig { 14 } else { 8 })),
         (Berghuette, 1),
         (Steinbruch, 1 + gross(35) + gross(90) + w.kirche().is_some_and(|b| !b.fertig()) as usize),
         (Muehle, 1 + gross(110)),
         (Backstube, 1 + (leute > 70) as usize + gross(110)),
-        (Handwerkerhaus, (zahl(Muehle) > 0 && leute >= 40) as usize),
+        (Handwerkerhaus, (zahl(Muehle) > 0 && (leute >= 40 || zahl(Backstube) == 0 && w.erlaubt(Backstube) && w.anbauplaetze(Backstube).is_empty())) as usize),
         (Schmiede, 1 + gross(120)),
         (Foerster, 1),
         (Marktplatz, 1),
         (Lager, 1 + leute / 45),
         (Taverne, 1),
         (Karrenschuppen, 1),
-        (Braukeller, 1),
+        (Braukeller, 1 + (muessig > 2) as usize),
         (Wachturm, 1 + gross(75)),
         (Salzerei, 1),
         (Keller, 1 + gross(80)),
@@ -79,10 +82,14 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         }
     }
     // The game shows a place for another hut when the first has none left for its quarry. So he builds one.
-    let ohne_bruch = zahl(Steinbruch) == 0;
+    let (ohne_bruch, ohne_muehle) = (zahl(Steinbruch) == 0, zahl(Muehle) == 0);
     let kein_bruch = ohne_bruch && w.erlaubt(Steinbruch) && w.anbauplaetze(Steinbruch).is_empty();
     if zahl(Berghuette) == 1 && kein_bruch && w.bauten.iter().all(|b| b.art != Berghuette || b.fertig()) {
         wunsch.insert(0, Berghuette);
+    }
+    // The same with a farm that has no room for a single field.
+    if zahl(Acker) == 0 && zahl(Bauernhof) == 1 && w.erlaubt(Acker) && w.anbauplaetze(Acker).is_empty() && w.bauten.iter().all(|b| b.art != Bauernhof || b.fertig()) {
+        wunsch.insert(0, Bauernhof);
     }
     // What Wendelin calls urgent comes first.
     if dringend {
@@ -93,6 +100,11 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         wunsch.sort_by_key(|&a| zahl(a) > 0);
     } else {
         wunsch.sort_by_key(|&a| a != Marktplatz);
+    }
+    // Everything waits for trunks and half the village stands about: another hut before anything that needs wood.
+    let kahl = muessig > 0 && w.bestand(Ware::Stamm) < 12 && w.bauten.iter().all(|b| b.art != Holzfaeller || b.fertig());
+    if let Some(i) = wunsch.iter().position(|&a| kahl && a == Holzfaeller) {
+        wunsch[..=i].rotate_right(1);
     }
     // Bought corn is worth nothing without an oven.
     if let Some(i) = wunsch.iter().position(|&a| suche.handel && a == Backstube) {
@@ -113,12 +125,13 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         let vorne = zahl(Acker) > 0 && zahl(Muehle) > 0 && zahl(Wohnhaus) < 10 && zahl(Backstube) == 0 && !w.erlaubt(Backstube);
         wunsch.insert(if vorne { 0 } else { wunsch.len().min(1) }, Wohnhaus);
     }
-    if zahl(Acker) == 0 && wunsch.contains(&Acker) {
-        wunsch.retain(|&x| x != Acker);
-        wunsch.insert(0, Acker);
+    // What the bread still lacks comes before one more house: Wendelin says so all day. An oven without a wall to lean on wants the craftsmen first.
+    let ohne_wand = w.erlaubt(Backstube) && zahl(Handwerkerhaus) == 0 && w.anbauplaetze(Backstube).is_empty();
+    if let Some(i) = [Acker, Muehle, Backstube].into_iter().find(|&a| zahl(a) == 0).map(|a| if a == Backstube && ohne_wand { Handwerkerhaus } else { a }).and_then(|a| wunsch.iter().position(|&x| x == a)) {
+        wunsch[..=i].rotate_right(1);
     }
     // The church comes next: nothing else takes the ground that is being cleared for it.
-    if suche.tuechtig && w.taler >= 400 && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
+    if suche.tuechtig && w.taler >= Stadtkirche.taler() + tuechtig::ruecklage(w) && w.vorhaben().contains(&vorhaben::Vorhaben::Bau(Stadtkirche)) {
         wunsch.retain(|a| a.wehr());
     }
     // When the valley is full, new land.
@@ -168,15 +181,16 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
         if art == Berghuette {
             mitte = w.land.wesen.klippen[0];
         }
-        // He looks where the game lights up a place that has room for the quarry too, else wherever the hut stands.
-        let bruch = art == Berghuette && ohne_bruch;
+        // He looks where the game lights up a place that has room for the quarry too, or for the oven, else wherever the house stands.
+        let dazu = if art == Berghuette { Steinbruch } else { Backstube };
+        let bruch = art == Berghuette && ohne_bruch || art == Muehle && ohne_muehle || art == Handwerkerhaus && ohne_wand;
         let weit = if suche.tuechtig { 5500 } else { 1500 };
         for r in if bruch { 0..2 * weit } else { runde % 4..weit }.step_by(4) {
             let (streng, r) = (bruch && r < weit, if bruch { r % weit + runde % 4 } else { r });
             let (a, l) = (r as f32 * 2.399, 6. + (r as f32).sqrt() * 1.9);
             let ort = [mitte[0] + l * a.sin(), mitte[1] + l * a.cos()];
             let dreh = if art == Fischer { continue } else { (-ort[0]).atan2(-6. - ort[1]) };
-            if bruch && (streng || kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, Steinbruch)) {
+            if bruch && (streng || art == Berghuette && kein_bruch) && !(w.pruefe(art, ort, dreh).is_ok() && w.taugt(art, ort, dreh, dazu) && (art == Berghuette || w.traegt_alle(art, ort, dreh, &[dazu]))) {
                 continue;
             }
             // The square is large: whoever turns it in the hand finds room for it.
@@ -236,10 +250,20 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     let knapp = essen < w.haushalte.len() as u32 * if suche.handel { 1 } else { 3 };
     let mager = suche.handel && (handel::mager(w) || handel::spart(w));
     let spart = if suche.tuechtig { tuechtig::ruecklage(w) } else { 0 };
+    // Who keeps house well buys bread for the week, not for the shelf, and iron, salt and cloth in small lots while he saves for something.
+    let haelt_haus = suche.tuechtig && !suche.handel;
+    let (knapp, wenig) = if haelt_haus { (tuechtig::knapp(w), 4) } else { (knapp, u32::MAX) };
+    let tuch = if haelt_haus { tuechtig::spart_auf(w) } else { 0 };
+    // No iron without a smith, no salt without somebody to salt.
+    let wozu = |w: &Welt, x: Ware| !haelt_haus || match x {
+        Ware::Eisen => w.hat(Art::Schmiede),
+        Ware::Salz => w.hat(Art::Salzerei),
+        _ => true,
+    };
     for h in w.haendler.clone() {
         for x in [Ware::Kohl, Ware::Mehl, Ware::Korn, Ware::Werkzeug, Ware::Eisen, Ware::Salz, Ware::Tuch] {
             let not = matches!(x, Ware::Kohl | Ware::Mehl | Ware::Korn) && knapp || x == Ware::Werkzeug && w.bestand(x) == 0;
-            if not || w.taler > 25 + spart && !mager && w.bestand(x) < w.ziel(x) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
+            if not || w.taler > 25 + spart + if x == Ware::Tuch { tuch } else { 0 } && !mager && wozu(w, x) && w.bestand(x) < w.ziel(x).min(wenig) && !matches!(x, Ware::Kohl | Ware::Mehl | Ware::Werkzeug) {
                 let _ = w.befehl(Befehl::Kaufe { haendler: h.id, ware: x, menge: 1 });
             }
         }
@@ -250,8 +274,10 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
     }
     if suche.handel {
         handel::treibe(w);
+    } else if suche.tuechtig {
+        tuechtig::verkaufe(w);
     }
-    if w.bestand(Ware::Stamm) > 2 * w.ziel(Ware::Stamm) && w.kerben[Ware::Stamm as usize].is_none() {
+    if !haelt_haus && w.bestand(Ware::Stamm) > 2 * w.ziel(Ware::Stamm) && w.kerben[Ware::Stamm as usize].is_none() {
         w.befehl(Befehl::Kerbe(Ware::Stamm, Some(w.ziel(Ware::Stamm) as u16))).unwrap();
     }
     // A woodcutter without a tree is shown another wood.
@@ -276,7 +302,7 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
             let _ = w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) });
         }
     }
-    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.handel { 6 } else if suche.tuechtig { 12 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else { 20 })] {
+    for (x, n) in [(Ware::Bretter, 12), (Ware::Brennholz, if suche.handel { 6 } else if suche.tuechtig { 3 } else { 2 } * w.haushalte.len() as u16), (Ware::Wolle, 0), (Ware::Bier, if suche.handel { 6 } else if haelt_haus { 8 } else { 20 })] {
         if !(warnt && x == Ware::Brennholz) && w.kerben[x as usize] != Some(n) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }
