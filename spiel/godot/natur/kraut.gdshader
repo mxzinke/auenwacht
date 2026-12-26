@@ -81,7 +81,7 @@ void vertex(){
     VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
     ton=wiesenton(fuss.xz,g);
     // Reed stands dry and yellow from the late autumn until the new shoots come.
-    if (nr==14.) ton=mix(ton,vec3(.185,.130,.052),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
+    if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
     ton=geschaut(ton,fuss.xz);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
