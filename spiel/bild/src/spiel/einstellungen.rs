@@ -1,7 +1,18 @@
 //! What the player has set, on the disk and on the running picture.
+use crate::merkblatt::Merkblatt;
 use crate::*;
+use std::sync::Mutex;
+use std::time::Instant;
 
-const EINSTELLUNGEN: &str = "user://einstellungen.cfg";
+static BLATT: Mutex<Option<Merkblatt>> = Mutex::new(None);
+fn einstellungsdatei() -> std::path::PathBuf {
+    ProjectSettings::singleton().globalize_path("user://einstellungen.cfg").to_string().into()
+}
+/// Read once, for every picture asks for some of it.
+fn blatt<R>(tu: impl FnOnce(&mut Merkblatt) -> R) -> R {
+    let mut b = BLATT.lock().unwrap_or_else(|e| e.into_inner());
+    tu(b.get_or_insert_with(|| Merkblatt::lies(&std::fs::read_to_string(einstellungsdatei()).unwrap_or_default())))
+}
 /// A switch about the picture. All of them are on until somebody turns them off.
 pub(crate) fn will(was: &str) -> bool {
     einstellung("bild", was).unwrap_or(1.) > 0.5
@@ -11,21 +22,19 @@ pub(crate) fn wischt_nah() -> bool {
     einstellung("bild", "wischt_nah").unwrap_or(0.) > 0.5
 }
 pub(crate) fn einstellung(teil: &str, name: &str) -> Option<f32> {
-    let mut c = ConfigFile::new_gd();
-    if c.load(EINSTELLUNGEN) != godot::global::Error::OK || !c.has_section_key(teil, name) {
-        return None;
-    }
-    c.get_value(teil, name).try_to::<f32>().ok()
+    blatt(|b| b.wert(teil, name))
 }
 pub(crate) fn merke(teil: &str, name: &str, wert: f32) {
-    // A played trace leaves the player's own settings alone.
-    if std::env::args().any(|a| a == "--spur") {
-        return;
+    blatt(|b| b.setze(teil, name, wert, Instant::now()));
+}
+/// Writes down what has changed, once nobody pulls at it any more. A played trace leaves the player's own settings alone.
+pub(crate) fn einstellungen_sichern(eilt: bool) {
+    if let Some(text) = blatt(|b| b.faellig(Instant::now(), eilt))
+        && !nachgespielt(std::env::args())
+        && let Err(e) = ablage::schreibe(&einstellungsdatei(), text.as_bytes())
+    {
+        godot_warn!("Einstellungen: {e}");
     }
-    let mut c = ConfigFile::new_gd();
-    c.load(EINSTELLUNGEN);
-    c.set_value(teil, name, &wert.to_variant());
-    c.save(EINSTELLUNGEN);
 }
 impl Spiel {
     /// What the player has set, for the village that is there. The menu works before there is one.

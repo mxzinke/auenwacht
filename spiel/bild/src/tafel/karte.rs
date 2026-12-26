@@ -6,8 +6,8 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
     let st = kartenstempel(welt);
     let haeuser = |w: &Welt| w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>();
     // A new sheet is painted beside the game, the old one hangs until it is dry.
-    let mut maler = MALER.lock().unwrap_or_else(|e| e.into_inner());
-    let neu = maler.0.take().filter(|x| x.0 == welt.saat);
+    let mut maler = maler();
+    let neu = maler.fertig.take();
     KARTE_HIER.with_borrow_mut(|k| {
         if let Some((saat, st, d)) = neu {
             *k = Some((saat, st, als_bild(&d)));
@@ -20,12 +20,12 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
                 k.insert((welt.saat, st, als_bild(&d)))
             }
         };
-        if x.1 != st && !maler.1 {
-            maler.1 = true;
-            let (saat, land, haeuser, zeit) = (welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
+        if x.1 != st && !maler.malt {
+            maler.malt = true;
+            let (partie, saat, land, haeuser, zeit) = (maler.partie, welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
             std::thread::spawn(move || {
                 let d = im_jahr(male_karte(&land, &haeuser), zeit);
-                *MALER.lock().unwrap_or_else(|e| e.into_inner()) = (Some((saat, st, d)), false);
+                self::maler().bringt(partie, (saat, st, d));
                 KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
         }
@@ -35,7 +35,7 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
 fn kartenstempel(welt: &Welt) -> u64 {
     stempel(|h| {
         (welt.stunde() as i32 / 3, welt.tag()).hash(h);
-        welt.bauten.iter().for_each(|b| b.id.hash(h));
+        welt.bauten.iter().for_each(|b| (b.id, b.art as u32, b.ort.map(f32::to_bits)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
     })
 }
@@ -69,8 +69,35 @@ fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
     }
     d
 }
-/// The finished sheet with its valley and its state, and whether somebody is painting.
-static MALER: std::sync::Mutex<(Option<(u64, u64, Vec<u8>)>, bool)> = std::sync::Mutex::new((None, false));
+/// Paints beside the game.
+struct Maler {
+    /// The finished sheet with its valley and its state.
+    fertig: Option<(u64, u64, Vec<u8>)>,
+    malt: bool,
+    /// Counts the villages on the table. A sheet begun for the one before is of no use, however much both have in common.
+    partie: u64,
+}
+impl Maler {
+    fn bringt(&mut self, partie: u64, blatt: (u64, u64, Vec<u8>)) {
+        self.malt = false;
+        if partie == self.partie {
+            self.fertig = Some(blatt);
+        }
+    }
+    fn neues_dorf(&mut self) {
+        self.partie += 1;
+        self.fertig = None;
+    }
+}
+static MALER: std::sync::Mutex<Maler> = std::sync::Mutex::new(Maler { fertig: None, malt: false, partie: 0 });
+fn maler() -> std::sync::MutexGuard<'static, Maler> {
+    MALER.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// Another village: its own map hangs from the first picture on.
+pub fn neues_dorf() {
+    maler().neues_dorf();
+    KARTE_HIER.take();
+}
 static KARTENSTAND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 pub(super) fn kartenstand() -> u32 {
     KARTENSTAND.load(std::sync::atomic::Ordering::Relaxed)
@@ -81,8 +108,6 @@ pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
-/// Maps of valleys nobody lives in yet, painted beside the game.
-static FERNE: std::sync::Mutex<Vec<(u64, Option<FernesTal>)>> = std::sync::Mutex::new(Vec::new());
 #[derive(Clone)]
 pub(super) struct FernesTal {
     pub(super) karte: Vec<u8>,
@@ -90,30 +115,68 @@ pub(super) struct FernesTal {
     /// Bread, wood, ore and fish, as they really lie there.
     pub(super) gaben: [(Ware, f32); 4],
 }
-/// Has the three valleys painted; how many of them are ready.
-pub fn taeler_malen(saat: u64) -> usize {
-    let mut f = FERNE.lock().unwrap_or_else(|e| e.into_inner());
-    let drei = regeln::tal::Talart::angebot(saat);
-    for s in drei {
-        if !f.iter().any(|x| x.0 == s) {
-            f.push((s, None));
-            std::thread::spawn(move || {
-                let w = Welt::neu(s);
-                let karte = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
-                let d = FernesTal { karte, name: w.land.gebiete[0].name.clone(), gaben: w.gaben() };
-                if let Some(x) = FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().find(|x| x.0 == s) {
-                    x.1 = Some(d);
-                }
-            });
+/// Maps of valleys nobody lives in yet, painted beside the game. Only the three on the sheet count: who leafs on quickly does not pay for all he has passed.
+struct Ferne<T> {
+    will: Vec<u64>,
+    in_arbeit: Vec<u64>,
+    fertig: Vec<(u64, T)>,
+}
+impl<T> Ferne<T> {
+    const fn neu() -> Self {
+        Self { will: vec![], in_arbeit: vec![], fertig: vec![] }
+    }
+    /// How many more hands are needed for these.
+    fn bestelle(&mut self, drei: &[u64], haende: usize) -> usize {
+        self.will = drei.to_vec();
+        self.fertig.retain(|f| drei.contains(&f.0));
+        let offen = drei.iter().filter(|s| !self.in_arbeit.contains(s) && !self.fertig.iter().any(|f| f.0 == **s)).count();
+        offen.min(haende.saturating_sub(self.in_arbeit.len()))
+    }
+    fn naechstes(&mut self) -> Option<u64> {
+        let s = *self.will.iter().find(|s| !self.in_arbeit.contains(s) && !self.fertig.iter().any(|f| f.0 == **s))?;
+        self.in_arbeit.push(s);
+        Some(s)
+    }
+    /// None: it broke off. Then it is not tried again, or it would break off for ever.
+    fn bringt(&mut self, saat: u64, was: Option<T>) {
+        self.in_arbeit.retain(|s| *s != saat);
+        match was {
+            Some(t) if self.will.contains(&saat) => self.fertig.push((saat, t)),
+            None => self.will.retain(|s| *s != saat),
+            _ => {}
         }
     }
-    if f.len() > 12 {
-        f.retain(|x| drei.contains(&x.0) || x.1.is_none());
+}
+static FERNE: std::sync::Mutex<Ferne<FernesTal>> = std::sync::Mutex::new(Ferne::neu());
+fn ferne() -> std::sync::MutexGuard<'static, Ferne<FernesTal>> {
+    FERNE.lock().unwrap_or_else(|e| e.into_inner())
+}
+/// Has the three valleys painted; how many of them are ready.
+pub fn taeler_malen(saat: u64) -> usize {
+    static HAENDE: std::sync::LazyLock<usize> = std::sync::LazyLock::new(|| std::thread::available_parallelism().map_or(2, |n| n.get()).saturating_sub(1).clamp(1, 3));
+    let drei = regeln::tal::Talart::angebot(saat);
+    let mut f = ferne();
+    // Each begins with one of its own and goes on as long as there is something to do.
+    for _ in 0..f.bestelle(&drei, *HAENDE) {
+        let mut dran = f.naechstes();
+        std::thread::spawn(move || {
+            while let Some(s) = dran {
+                let t = std::panic::catch_unwind(|| male_fernes_tal(s)).ok();
+                let mut f = ferne();
+                f.bringt(s, t);
+                dran = f.naechstes();
+            }
+        });
     }
-    f.iter().filter(|x| drei.contains(&x.0) && x.1.is_some()).count()
+    f.fertig.len()
+}
+fn male_fernes_tal(saat: u64) -> FernesTal {
+    let w = Welt::neu(saat);
+    let karte = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
+    FernesTal { karte, name: w.land.gebiete[0].name.clone(), gaben: w.gaben() }
 }
 pub(super) fn fernes_tal(saat: u64) -> Option<FernesTal> {
-    FERNE.lock().unwrap_or_else(|e| e.into_inner()).iter().find(|x| x.0 == saat).and_then(|x| x.1.clone())
+    ferne().fertig.iter().find(|x| x.0 == saat).map(|x| x.1.clone())
 }
 fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
     let n = regeln::land::N;
@@ -233,4 +296,53 @@ fn mit_stufen(d: &[u8], seite: usize) -> Vec<u8> {
         (von, s) = (ende, klein);
     }
     aus
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// 18: leafing on twenty times began sixty valleys at once.
+    #[test]
+    fn wer_schnell_blaettert_laesst_nur_die_letzten_drei_malen() {
+        let mut f = Ferne::<()>::neu();
+        let mut haende = 0;
+        for k in 0..20 {
+            let neu = f.bestelle(&[k * 3, k * 3 + 1, k * 3 + 2], 3);
+            (0..neu).for_each(|_| assert!(f.naechstes().is_some()));
+            haende += neu;
+        }
+        assert_eq!((haende, f.in_arbeit.clone()), (3, vec![0, 1, 2]));
+        // What was begun is finished and thrown away, then only the last three have their turn.
+        let mut gemalt = vec![];
+        while let Some(s) = f.in_arbeit.first().copied() {
+            f.bringt(s, Some(()));
+            gemalt.extend(f.naechstes());
+        }
+        assert_eq!((gemalt, f.fertig.len()), (vec![57, 58, 59], 3));
+        // One that breaks off is not begun again and again.
+        assert_eq!(f.bestelle(&[1, 2, 3], 3), 3);
+        let s = f.naechstes().unwrap();
+        f.bringt(s, None);
+        assert_ne!(f.naechstes(), Some(s));
+    }
+    /// 14: the same valley, the same houses by number, the same hour, but another village.
+    #[test]
+    fn eine_karte_gehoert_zu_ihrem_dorf() {
+        let mut a = Welt::neu(1);
+        let mut b = a.clone();
+        let platz =
+            |w: &Welt, n: usize| (0..4000).map(|k| [(k % 63) as f32 * 2. - 62., (k / 63) as f32 * 2. - 62.]).filter(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).nth(n).unwrap();
+        let (hier, dort) = (platz(&a, 0), platz(&a, 1));
+        a.stelle_hin(Art::Wohnhaus, hier, 0.);
+        b.stelle_hin(Art::Wohnhaus, dort, 0.);
+        assert!(a.bauten.iter().map(|b| b.id).eq(b.bauten.iter().map(|b| b.id)));
+        assert_ne!(kartenstempel(&a), kartenstempel(&b));
+        assert_ne!(crate::platzsuche::stempel(&a), crate::platzsuche::stempel(&b));
+        let mut m = Maler { fertig: None, malt: true, partie: 4 };
+        m.neues_dorf();
+        m.bringt(4, (1, 1, vec![]));
+        assert!(m.fertig.is_none() && !m.malt);
+        m.bringt(5, (1, 1, vec![]));
+        assert!(m.fertig.is_some());
+    }
 }

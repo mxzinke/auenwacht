@@ -102,6 +102,7 @@ impl Spiel {
             fenster: if matches!(self.blatt, Some(Blatt::Menue | Blatt::Einstellungen)) { self.fenster() } else { 0 },
             fortgeschritten: self.fortgeschritten,
             sicher: self.sicher.filter(|s| self.uhr - s.1 < 7.).map(|s| s.0),
+            ungesichert: self.ungesichert.as_ref().map(|u| u.grund),
             schrift: self.schrift,
             grafik: self.grafik,
             rueckweg: self.rueckweg.as_ref().map(|r| r.zeichen()),

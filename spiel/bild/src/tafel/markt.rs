@@ -76,7 +76,7 @@ impl Werk {
                 l.set_custom_minimum_size(Vector2::new(30., 0.));
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 z.add_child(&l);
-                z.add_child(&self.klein("+", setze(Some(k + 5))));
+                z.add_child(&self.plus(k, 5, |n| setze(Some(n))));
             }
             None => {}
         }
@@ -87,6 +87,13 @@ impl Werk {
         r.set_h_size_flags(SizeFlags::EXPAND_FILL);
         r.set_custom_minimum_size(Vector2::new(215., 0.));
         r
+    }
+    /// More of it, up to where counting ends.
+    fn plus(&self, n: u16, um: u16, was: impl Fn(u16) -> Wunsch) -> Gd<Button> {
+        let neu = mehr(n, um);
+        let mut b = self.klein("+", was(neu));
+        b.set_disabled(neu <= n);
+        b
     }
     /// A dealer who is here: his face and his purse.
     pub(super) fn haendlerkopf(&self, welt: &Welt, h: &regeln::markt::Haendler) -> Gd<HBoxContainer> {
@@ -181,7 +188,7 @@ impl Werk {
             }
             self.sag(&z.clone().upcast(), &format!("Mindestens {n} bleiben hier. Nur was darüber liegt, geht zum Händler, auch an jedem weiteren Markttag."));
             k.add_child(&z);
-            k.add_child(&self.klein("+", setze(Some(if n < 10 { n + 1 } else { n + 5 }))));
+            k.add_child(&self.plus(n, if n < 10 { 1 } else { 5 }, |n| setze(Some(n))));
             if let Some((warum, menge)) = welt.bleibt_hier(w).filter(|b| b.1 > n as u32) {
                 use regeln::markt::Bleibt;
                 let (ordner, name, satz) = match warum {
@@ -295,7 +302,7 @@ impl Werk {
             l.add_theme_color_override("font_color", GUT);
         }
         k.add_child(&l);
-        k.add_child(&self.klein("+", setze(da + 1)));
+        k.add_child(&self.plus(da, 1, setze));
         self.handelskachel(5, &o, &mut k, true)
     }
     /// The bar above counts the homes as well, the market does not.
@@ -388,4 +395,19 @@ impl Werk {
         }
         t
     }
+}
+/// No store holds more. A number that has grown beyond it stays as it is, and only goes down.
+const HOECHSTENS: u16 = 999;
+fn mehr(n: u16, um: u16) -> u16 {
+    n.saturating_add(um).min(HOECHSTENS.max(n))
+}
+/// 25: at the end of its range the plus set the number to nought.
+#[test]
+fn ein_plus_macht_nie_weniger() {
+    for n in [0, 9, 10, 994, 995, 998, 999, 1000, 65_530, 65_531, 65_535] {
+        for um in [1, 5] {
+            assert!(mehr(n, um) >= n && mehr(n, um) <= HOECHSTENS.max(n), "{n} + {um} = {}", mehr(n, um));
+        }
+    }
+    assert_eq!((mehr(3, 1), mehr(10, 5), mehr(997, 5)), (4, 15, 999));
 }
