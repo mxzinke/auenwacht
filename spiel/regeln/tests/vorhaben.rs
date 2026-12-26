@@ -72,9 +72,9 @@ fn das_brunnenhaus_wird_getragen_und_gebaut() {
 fn glocke_und_kreuz_aendern_den_markt() {
     let mut w = dorf(Rang::Marktflecken, 0);
     let g = markt::Gast::Kraemer;
-    let vorher = w.stufe(g);
+    let vorher = w.stufe(g, Ware::Bier);
     w.stelle_hin(Art::Glockenturm, [40., 24.], 0.);
-    assert_eq!(w.stufe(g), vorher + 2, "zwei Fuhren mehr, ehe der Preis fällt");
+    assert_eq!(w.stufe(g, Ware::Bier), vorher + 2, "zwei Fuhren mehr, ehe der Preis fällt");
     let mut maerkte = |w: &mut Welt| (0..16).filter(|t| {
         w.zeit = (*t as f64 + 0.5) * TAG as f64;
         w.jahrmarkt()

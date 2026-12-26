@@ -152,9 +152,9 @@ fn der_kraemer_macht_am_ersten_markttag_auf() {
 fn stammkunden_werden_mehr_los() {
     let mut w = Welt::neu(3);
     let g = Gast::Salzfuhrmann;
-    let vorher = w.stufe(g);
+    let vorher = w.stufe(g, Ware::Bier);
     w.kundschaft[g as usize] = 130.;
-    assert_eq!((w.stammkunde(g), w.stufe(g)), (2, vorher + 4));
+    assert_eq!((w.stammkunde(g), w.stufe(g, Ware::Bier)), (2, vorher + 4));
     assert_eq!(w.stammkunde(Gast::Kraemer), 0, "die anderen kennen uns noch nicht");
 }
 /// Two years by trade: bought bread on the table and nobody hungry. A single valley says little: between every eighth and every

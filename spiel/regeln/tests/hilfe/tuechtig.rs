@@ -28,14 +28,15 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
         return lager(w);
     }
     // The next rank asks for one of the big things, and the coat of arms says so. Who lives by trade orders less for once.
+    // The next market brings the other half of the pay.
     if w.vorhaben_fertig() == 0
-        && let Some(b) = vorhaben(w, 5 + ruecklage(w))
+        && let Some(b) = vorhaben(w, 5 + ruecklage(w) / 2)
     {
         return Some(b);
     }
     // Land that is for sale, as soon as the purse allows it.
-    // The first of the big things comes before it, once there is a village to have one.
-    let zuerst = w.rang >= wunsch::Rang::Hofdorf && !w.bauten.iter().any(|b| b.art.vorhaben()) && w.tag() < 20;
+    // From the day the first of the big things is on offer he saves for that.
+    let zuerst = w.rang >= wunsch::Rang::Dorf && !w.bauten.iter().any(|b| b.art.vorhaben());
     let g = w.land.gebiete.iter().position(|g| !zuerst && !g.eigen && g.kauf.is_none() && g.lager.is_none() && g.preis > 0 && g.preis + 5 + rest <= w.taler);
     if let Some(g) = g {
         return Some(Befehl::Gebiet(g));
@@ -131,6 +132,13 @@ pub fn verkaufe(w: &mut Welt) {
             w.befehl(Befehl::Kerbe(x, Some(n))).unwrap();
         }
     }
+    // What lies there by the dozen goes for less than it is worth, before it goes nowhere.
+    for x in [Ware::Stamm, Ware::Bretter, Ware::Bier, Ware::Werkzeug, Ware::Kohle, Ware::Salzfisch] {
+        let viel = w.kerben[x as usize].is_some_and(|k| w.bestand(x) > k as u32 + 8);
+        if w.billig[x as usize] != viel {
+            w.befehl(Befehl::Billig(x, viel)).unwrap();
+        }
+    }
     let frei = w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
     let laeuft = |b: &Bau| frei >= 4 && match b.art {
         Art::Braukeller => w.bestand(Ware::Bier) < 40 && essenstage(w) > 3.,
@@ -156,4 +164,9 @@ pub fn spart_auf(w: &Welt) -> i32 {
         return 0;
     }
     w.vorhaben().iter().map(|&v| w.vorhaben_preis(v)).next().unwrap_or(0)
+}
+/// The village has roofs and wants something big it cannot pay yet: what the saw makes before the market is for the dealers.
+pub fn haelt_inne(w: &Welt) -> bool {
+    let ziel = spart_auf(w);
+    w.rang >= wunsch::Rang::Dorf && ziel > 0 && w.taler < ziel + ruecklage(w) && w.tag() % 4 >= 2 && w.stunde() < 20. && w.haushalte.iter().all(|h| h.haus.is_some())
 }

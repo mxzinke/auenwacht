@@ -1131,7 +1131,7 @@ fn thema(x: Thema) -> Eintrag {
             "Was den Preis bewegt.",
             vec![
                 reihe("Am Anfang", vec![taler("Wert + 1"), wort("beim Kaufen"), taler("Wert"), wort("beim Verkaufen")]),
-                reihe("Bewegt sich", vec![wort(format!("um 1 Taler nach {} Ladungen", regeln::markt::JE_TALER[0])), Zeile, wort(format!("Jahrmarkt: nach {}", regeln::markt::JE_TALER[1]))]),
+                reihe("Bewegt sich", vec![wort("um 1 Taler nach"), w(Ware::Stamm, regeln::markt::je_taler(Ware::Stamm, false)), w(Ware::Bretter, regeln::markt::je_taler(Ware::Bretter, false)), w(Ware::Bier, regeln::markt::je_taler(Ware::Bier, false)), wort("Ladungen"), Zeile, wort("Jahrmarkt: doppelt so viele")]),
                 reihe("Länger stabil", vec![b(Art::Glockenturm), wort(format!("+{}", regeln::markt::MEHR)), Bild(z("grund", "wort"), format!("bis +{}", 3 * regeln::markt::MEHR), "Guter Kunde: Wer viel mit einem Händler handelt, bekommt festere Preise")]),
                 reihe("Sinkt", vec![Bild(z("lage", "voll"), String::new(), "Die Täler sind satt"), wort("um 1 je"), Bild(z("rang", "marktflecken"), format!("{SATT_AB:.0}"), "Im Marktflecken"), Bild(z("rang", "stadt"), format!("{:.0}", SATT_AB + RUF), "In der Stadt"), wort("Ladungen einer Ware"), Zeile, b(Art::Glockenturm), wort(format!("+{GELAEUT:.0}"))]),
                 reihe("Billiger", vec![t(T::Strassen), wort("feste Hauptstraße: Waren von weit her −1")]),

@@ -228,10 +228,10 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 
 | Vorhaben | Taler | Wirkung |
 |---|---|---|
-| Brunnenhaus | 90 | Brot und Bier werden schneller fertig, seltener krank |
-| Glockenturm | 200 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
-| Marktkreuz, ab Marktflecken | 280 | ein zweiter Jahrmarkt im Frühling |
-| Gästehaus, ab Marktflecken | 240 | Pilger, Boten und Händler schlafen sichtbar dort, zahlen Bett und Abendbrot, bringen Neuigkeiten; Händler handeln einen zweiten Tag |
+| Brunnenhaus | 70 | Brot und Bier werden schneller fertig, seltener krank |
+| Glockenturm | 140 | Händler nehmen zwei Lasten mehr ab, ehe der Preis fällt |
+| Marktkreuz, ab Marktflecken | 240 | ein zweiter Jahrmarkt im Frühling |
+| Gästehaus, ab Marktflecken | 200 | Pilger, Boten und Händler schlafen sichtbar dort, zahlen Bett und Abendbrot, bringen Neuigkeiten; Händler handeln einen zweiten Tag |
 | Baumeister auf Zeit, mit Gästehaus und einer großen Baustelle | 40 und 12 je Tag | Schnörkel, Herzele oder Windschief: Wo er danebensteht, geht es doppelt so schnell, zum Abschied bleibt Zier auf dem Dach. Ohne Lohn geht er und das Dach bleibt kahl |
 | Zuchtbulle, ab Marktkreuz, mit einer Weide und Hirten | 160 | je Bauernhof alle vier Tage ein Kalb, höchstens drei; ein Händler zahlt 20 Taler je großes Kalb; zwei Bündel Wolle mehr im Jahr. Ohne Hirten geht er öfter spazieren |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
@@ -276,7 +276,7 @@ Tore stehen, wo der Weg durchgeht. Nachts sind sie zu, wer zu spät kommt, klopf
 Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalter: Laut dem [Historischen Lexikon der Schweiz](https://hls-dhs-dss.ch/de/articles/013739/) gab es Wochenmärkte an ein bis drei festen Tagen und dazu Jahrmärkte, die einen bis mehrere Tage dauerten. Gehandelt werden durfte nur auf dem Marktplatz und nur in der Zeit, die Glocke und Fähnchen anzeigten. Das übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
 
 1. **Kerbe:** Am Marktstand oder am Regal setzt man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand. Am Vorabend steht auf dem Marktblatt, was das morgen einbringt und was die Bestellung kostet. Unter Wert geht nichts weg, außer man erlaubt es für diese Ware. Was eine Baustelle braucht, bleibt hier, bei Hunger auch das Essen und bei Frost das Brennholz.
-2. **Preis:** Je vier Lasten sinkt der Verkaufspreis um einen Taler, der Kaufpreis steigt um einen. Beim nächsten Markt gilt wieder der Grundwert. Wer viel mit einem Händler umsetzt, wird **Stammkunde**: Dann ändert sich der Preis erst je sechs, acht oder zehn Lasten, und sein Beutel ist voller.
+2. **Preis:** Hat ein Händler für etwa 24 Taler von einer Ware genommen, sinkt sein Preis um einen Taler: nach zwölf Stämmen, acht Lasten Bretter oder vier Fass Bier. Beim Einkaufen steigt er genauso. Beim nächsten Markt gilt wieder der Grundwert. Wer viel mit einem Händler umsetzt, wird **Stammkunde**: Dann hält der Preis zwei, vier oder sechs Lasten länger, und sein Beutel ist voller.
 3. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
 4. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
 5. **Taler** liegen in einer Truhe, die man sieht. Es gibt keine Steuern und keine privaten Geldbeutel.
@@ -284,7 +284,7 @@ Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalte
 
 **Eigene Stände:** Hat das Dorf von etwas reichlich, baut am Markttag jemand ohne feste Arbeit selbst einen Stand auf. Verkauft wird, was viel da und nah ist: Brot, Fisch, Bier. Andere tragen nach, und jeder nimmt sich eine Weile frei und geht hin.
 
-Der Herbstmarkt ist der **Jahrmarkt zu Martini**: Alle Händler kommen, Preise ändern sich erst je acht Lasten, es gibt Gaukler, ein Fest und Laternenlicht bis in die Nacht. Es ist der letzte Einkauf vor dem Winter.
+Der Herbstmarkt ist der **Jahrmarkt zu Martini**: Alle Händler kommen, Preise halten doppelt so lange, es gibt Gaukler, ein Fest und Laternenlicht bis in die Nacht. Es ist der letzte Einkauf vor dem Winter.
 
 - **Salzfuhrmann:** bringt Salz und Eisen, will Bretter und Bier. Misstraut jedem, der lächelt.
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.
