@@ -133,6 +133,10 @@ impl Aushang {
     pub fn zu(&mut self) {
         self.nachlese = None;
     }
+    /// Where slips hang.
+    pub fn orte(&self) -> impl Iterator<Item = Rect2> {
+        self.plaetze.iter().enumerate().filter(|(k, e)| self.haengt[*k].0 != 0 && e.knoten.is_visible_in_tree()).map(|(_, e)| e.knoten.get_global_rect())
+    }
     pub fn liest(&self) -> bool {
         self.nachlese.is_some()
     }

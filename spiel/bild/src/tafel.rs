@@ -2490,6 +2490,11 @@ impl Tafel {
             r.set_position(*p - Vector2::new(px / 2., *px));
         }
     }
+    /// What hangs over the picture already: a shield that calls for help stands beside it, never behind it.
+    pub fn verstellt(&self) -> Vec<Rect2> {
+        let da = |k: &Gd<Control>| k.is_visible_in_tree().then(|| k.get_global_rect()).filter(|r| r.size.x > 1. && r.size.y > 1.);
+        [&self.kampf, &self.halt, &self.vogt, &self.seite].into_iter().filter_map(|e| da(&e.knoten.clone().upcast())).chain(self.aushang.orte()).collect()
+    }
     /// A shield on red that breathes, at this spot of the picture.
     pub fn warnen(&mut self, wo: &[(Vector2, usize)]) {
         for p in self.warnung.iter_mut().skip(wo.len()) {

@@ -3385,6 +3385,7 @@ impl Spiel {
         }
         // Where the wall is threatened stands a shield. Out of sight, it waits at the edge of the picture on that side.
         let mut alarm: Vec<(u32, Vector2, Ort, usize)> = vec![];
+        belegt.extend(t.tafel.verstellt());
         for (id, o, koepfe) in self.welt.brennpunkte() {
             // Over a gate it has to clear the roof, over people a good metre of air.
             let tor = self.welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1);
