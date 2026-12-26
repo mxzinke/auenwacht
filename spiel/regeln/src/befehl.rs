@@ -108,6 +108,7 @@ impl Welt {
         let r = self.ausfuehren(b);
         if r.is_ok() {
             self.anlass();
+            self.geschichte.befohlen = self.tag() + 1;
         }
         r
     }

@@ -40,6 +40,34 @@ pub fn banner(welt: &Welt, m: &regeln::leute::Mensch) -> &'static str {
     let brief = f.stand == Stand::Brief || f.stand == Stand::Friede && (f.gewonnen || f.antwort == Some(Antwort::Suehne)) && m.rolle == regeln::leute::Rolle::Dorf;
     [["herrenbanner0", "herrenbanner1", "herrenbanner2"], ["fehdebrief0", "fehdebrief1", "fehdebrief2"]][brief as usize][f.herr as usize]
 }
+/// What comes up from the ground just now. It is only entered once the lift is over.
+pub fn gehoben(welt: &Welt, m: &regeln::leute::Mensch) -> Option<Festlast> {
+    use regeln::fehde::Akt;
+    use regeln::leute::{Haltung, Tun, Wirkung};
+    use regeln::stube::Kunst;
+    use regeln::tenne::Griff;
+    let (Haltung::Heben, Some(Tun::Tu(Haltung::Heben, _, w))) = (m.haltung, m.plan.front()) else { return None };
+    Some(match w {
+        Wirkung::Festlast(l) => *l,
+        Wirkung::Hofwerk(_, Griff::Lies | Griff::Nimm) => Festlast::Garbe,
+        Wirkung::Hofwerk(_, Griff::Stroh) => Festlast::Stroh,
+        Wirkung::Hofwerk(_, Griff::Korn) => Festlast::Korn,
+        Wirkung::Wiege(_) => Festlast::Wiege,
+        Wirkung::Zahltruhe(false) | Wirkung::Fehde(Akt::TruheWeg) => Festlast::Truhe,
+        Wirkung::Fehde(Akt::PfahlWeg) => Festlast::Banner,
+        Wirkung::Stube(_, Kunst::Fertig) => Festlast::Teppich,
+        Wirkung::Festleiter(.., false) => Festlast::Leiter,
+        Wirkung::Abbauen(id, k) => {
+            let a = welt.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)?;
+            *a.was.lasten().get((a.geholt as usize).checked_sub(1)?)?
+        }
+        _ => return None,
+    })
+}
+/// The hands have closed around it, so on the ground it is gone.
+pub fn in_der_hand(m: &regeln::leute::Mensch) -> bool {
+    m.seit > 0.45
+}
 /// Carried on the shoulder like a log, like boards, or in both arms.
 pub fn trageweise(l: Festlast) -> &'static str {
     match l {
@@ -119,11 +147,11 @@ impl Festplatz {
             if let Some(nr) = a.leiter {
                 let [fuss, _, dort] = a.leiterplatz(nr);
                 // One stands before the rungs, not in them.
-                let vor = Vector3::new(dort[0] - fuss[0], 0., dort[1] - fuss[1]).normalized();
+                let vor = crate::formen::richtung(Vector3::new(dort[0] - fuss[0], 0., dort[1] - fuss[1]), Vector3::BACK);
                 let u = auf(fuss, 0.) + vor * 0.32;
                 let o = auf(dort, 0.) - vor * 0.1 + Vector3::UP * 3.55;
-                let hoch = (o - u).normalized();
-                let quer = Vector3::UP.cross(hoch).normalized();
+                let hoch = crate::formen::richtung(o - u, Vector3::UP);
+                let quer = crate::formen::richtung(Vector3::UP.cross(hoch), Vector3::RIGHT);
                 soll.insert((k, 100), ("leiter", Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u)));
             }
         }

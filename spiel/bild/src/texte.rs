@@ -633,6 +633,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Matsch => "Matsch vor der Tür",
         Grund::Strasse => "Trockene Füße",
         Grund::Schoen => "Unser Dorf kann sich sehen lassen",
+        Grund::Allein => "Vom Herrn hört man nichts",
     }
 }
 pub const KIES: &str = "Trockene Schuhe für wenig Stein. Knirscht, wenn der Dieb kommt.";

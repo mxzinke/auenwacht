@@ -158,7 +158,7 @@ fn ein_ring_um_das_strassenende_schliesst_sich() {
 /// One piece gone: the game knows where.
 #[test]
 fn das_loch_im_ring_wird_gefunden() {
-    let mut w = umringt(3, 1);
+    let w = umringt(3, 1);
     assert!(w.luecke().is_none());
     let weg: Vec<(u32, Ort)> = w.bauten.iter().filter(|b| b.art == Art::Mauer && !b.wehr.as_ref().unwrap().pforte).map(|b| (b.id, b.ort)).step_by(7).collect();
     for (id, ort) in weg {
@@ -598,4 +598,33 @@ fn neun_kommen_von_zwei_seiten() {
         oben += stieg as u32;
     }
     assert!(oben >= 2, "die Leiter kommt nur {oben} mal an die Mauer");
+}
+/// A ring is staked out, and beside it a house. The trunks go to the house and to the saw first: the points can wait.
+#[test]
+fn das_dach_kommt_vor_dem_pfahl() {
+    use Ware::*;
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.wehr_frei = true;
+    w.offen = wunsch::REIHE.len() - 1;
+    w.stelle_hin(Art::Saege, [18., 12.], 0.);
+    let p = w.ring_vorschlag().unwrap();
+    w.befehl(Befehl::Zug { punkte: p, zu: true }).unwrap();
+    let (ort, dreh) = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(|(a, l)| ([l * a.sin(), l * a.cos() - 6.], a)).find(|h| w.pruefe(Art::Handwerkerhaus, h.0, h.1).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Art::Handwerkerhaus, ort, dreh }).unwrap();
+    let haus = w.bauten.last().unwrap().id;
+    // Enough for the ovens, and just what the house and its boards need.
+    for (x, soll) in [(Brennholz, 200u32), (Stamm, 4), (Bretter, 0), (Stein, 12)] {
+        let da = w.bestand(x) as i64;
+        w.bauten.iter_mut().for_each(|b| b.lager[x] = 0);
+        w.bauten[0].lager[x] = soll as u16;
+        w.buch.rein[x as usize] += w.bestand(x) as i64 - da;
+    }
+    let am_ring = |w: &Welt| w.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| b.lager[Stamm] as u32).sum::<u32>();
+    while w.am_bau_fehlt(Stamm) > 0 || w.am_bau_fehlt(Bretter) as u32 > w.bestand(Bretter) {
+        w.schritt();
+        assert_eq!(am_ring(&w), 0, "ein Stamm für den Ring, und dem Haus fehlen {} Stämme und {} Bretter", w.am_bau_fehlt(Stamm), w.am_bau_fehlt(Bretter));
+        assert!(w.tag() < 2, "das Haus bekommt sein Holz nie: {:?}", w.lage(haus));
+    }
+    w.bilanz().unwrap();
 }

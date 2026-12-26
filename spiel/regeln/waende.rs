@@ -7,6 +7,7 @@ use std::collections::HashMap;
 const FEIN: f32 = 10.;
 /// Between these heights there is a body, and something on a shoulder.
 pub const LEIB: usize = 0;
+#[allow(dead_code)]
 pub const SCHULTER: usize = 1;
 const HOCH: [(f32, f32); 2] = [(0.45, 1.45), (1.32, 1.72)];
 
@@ -78,8 +79,10 @@ impl Grundriss {
         if (0..2).any(|i| f[i] < 0. || f[i] >= self.n[i] as f32) { 9. } else { self.frei[hoehe][f[1] as usize * self.n[0] + f[0] as usize] / FEIN }
     }
 }
+#[allow(dead_code)]
 #[derive(Default)]
 pub struct Waende(HashMap<(Art, u64), Option<Grundriss>>);
+#[allow(dead_code)]
 impl Waende {
     pub fn plan(&mut self, art: Art, saat: u64) -> Option<&Grundriss> {
         self.0.entry((art, saat)).or_insert_with(|| Grundriss::neu(art, saat)).as_ref()

@@ -236,6 +236,7 @@ impl Kapitel {
 }
 impl Seite {
     /// The whole book from front to back.
+    #[cfg(any(test, werkzeug))]
     pub fn alle() -> Vec<Seite> {
         let mut v: Vec<Seite> = Kapitel::ALLE.into_iter().flat_map(|k| std::iter::once(Seite::Kapitel(k)).chain(k.inhalt().into_iter().flat_map(|g| g.1))).collect();
         let mut da = std::collections::HashSet::new();
@@ -706,7 +707,7 @@ fn bau(a: Art) -> Eintrag {
         Foerster => format!("Setzt junge Bäume, zuerst wo gefällt wurde. Nach etwa {:.0} Tagen sind sie groß genug für die Axt.", ((regeln::land::REIF - regeln::land::SETZLING) / regeln::land::ZUWACHS).round()),
         Fischer => format!("Zwei Leute angeln vom Steg, ein Korb fasst drei Fische. Auf dem Eis hacken sie sich ein Loch. Dort dauert es {}-mal so lange.", komma(WINTERGEDULD)),
         Salzerei => "Macht aus Fisch etwas, das nie verdirbt. Salz gibt es nur vom Händler. Bestell es rechtzeitig vor dem Winter.".into(),
-        Acker => "Gesät wird im Frühling, bis zum zweiten Sommertag und wieder im Herbst. Herbstsaat ist schon am dritten Sommertag reif. Was im Winter noch steht, ist verloren. Wie viel wächst, hängt vom Boden ab.".into(),
+        Acker => "Gesät wird im Frühling, bis zum zweiten Sommertag und wieder im Herbst. Ein neuer Acker darf einen Tag länger. Herbstsaat ist schon am dritten Sommertag reif. Was im Winter noch steht, ist verloren. Wie viel wächst, hängt vom Boden ab.".into(),
         Weide => format!("Am ersten Frühlingstag geben die Schafe {SCHUR} Wolle. Den Rest des Jahres wächst sie nach."),
         Ochsenstall => "Ein Ochse mit Wagen schleppt vor allem Schweres: Stämme, Stein und Korn. Auf fester Straße geht es noch einmal deutlich schneller.".into(),
         Steinbruch => format!("Muss am Fels stehen. Der Fels geht nie aus. Liegen {STAPEL} Steine im Hof, wartet er, bis jemand abholt."),
@@ -993,7 +994,7 @@ fn thema(x: Thema) -> Eintrag {
                 "Was gute und was schlechte Laune macht.",
                 vec![
                     reihe("Hebt", gruende(&[(Fest, 1.), (Stolz, 1.), (Wort, 1.), (Satt, 1.), (Abwechslung, 2.), (Bier, 1.), (Tuch, 1.), (Dach, 1.), (Sicher, 1.), (Warm, 1.), (Strasse, 1.), (Schoen, 1.)])),
-                    reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Matsch, 1.), (KeinSold, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
+                    reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Allein, 2.), (Matsch, 1.), (KeinSold, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
                     reihe("Schönes Dorf", vec![t(T::Vorhaben), b(Art::Stadtkirche), t(T::Meister)]),
                 ],
                 format!("Jede Familie zählt zusammen, was sie freut und ärgert. Ab {} von 1 gilt sie als froh. Frohe Leute arbeiten schneller, locken neue Familien an und zählen für den nächsten Rang.", komma(FROH)),
@@ -1003,12 +1004,12 @@ fn thema(x: Thema) -> Eintrag {
         T::Zuzug => (
             "Wann neue Familien kommen.",
             vec![
-                reihe("Nötig", vec![b(Art::Wohnhaus), wort("ein leeres Haus"), Zeile, Bild(z("grund", "dach"), String::new(), "Alle haben ein Dach"), wort("niemand schläft in der Halle"), Zeile, t(T::Essen), wort("niemand hungert"), Zeile, t(T::Laune), wort("die Laune ist im Schnitt nicht schlecht")]),
+                reihe("Nötig", vec![b(Art::Wohnhaus), wort("ein leeres Haus"), Zeile, Bild(z("grund", "dach"), String::new(), "Alle haben ein Dach"), wort("niemand schläft in der Halle"), Zeile, t(T::Essen), wort("niemand hungert zwei Abende"), Zeile, t(T::Laune), wort("die Laune ist im Schnitt nicht schlecht")]),
                 reihe("Essen im Lager", vec![Bild(z("zeit", "sommer"), komma(speisekammer(false)), "Frühling und Sommer"), Bild(z("zeit", "winter"), komma(speisekammer(true)), "Herbst und Winter"), wort("Ladungen je Familie")]),
                 reihe("Uhrzeit", vec![Bild(z("zeit", "sonnenuhr"), format!("{} Uhr", ANKUNFT[0]), "Jeden Morgen"), Bild(z("rang", "hofdorf"), format!("auch {} Uhr", ANKUNFT[1]), "Bis zum Hofdorf")]),
                 reihe("Noch mehr", vec![t(T::Markttag), t(T::Laune), b(Art::Gaestekammer), t(T::Nachbarn)]),
             ],
-            "Alle Punkte müssen stimmen: Eine einzige hungrige Familie hält alle anderen ab. Sonst kommt eine Familie auf einmal, an Markttagen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
+            "Alle Punkte müssen stimmen. Ein verpasstes Abendessen verzeihen Fremde, zwei hintereinander nicht. Wer oder was gerade aufhält, siehst du am leeren Haus und oben auf dem Blatt „Leute“. Sonst kommt eine Familie auf einmal, an Markttagen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
             "Neue Leute! Bitte welche, die meine Witze noch nicht kennen.",
         ),
         T::Arbeit => (

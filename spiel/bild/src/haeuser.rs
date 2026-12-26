@@ -193,7 +193,7 @@ impl Rohform {
     /// `fest`: worked out beside the game, so there is time to find out what nobody sees of it.
     fn gebaut(bau: zimmerei::Bau, weg: Option<Vec<zimmerei::Netz>>, fest: bool) -> Self {
         let v = |a: [f32; 3]| Vector3::from_array(a);
-        let dreht = bau.dreht.iter().map(|d| (rohnetz(&d.netz), v(d.ort), v(d.achse).normalized())).collect();
+        let dreht = bau.dreht.iter().map(|d| (rohnetz(&d.netz), v(d.ort), crate::formen::richtung(v(d.achse), Vector3::UP))).collect();
         let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
         // Find the lowest exposed roof lip once per model.
         let dach = bau
@@ -365,15 +365,15 @@ impl Haus {
         let (u, o) = (v(d.leiter_fuss), v(d.leiter_kopf));
         let dreh = self.lage.basis.col_c();
         let dreh = dreh.x.atan2(dreh.z);
-        Some((u, o - (o - u).normalized() * 0.63, d.plaetze.iter().map(|p| (v(p.ort), p.blick + dreh, p.neigung)).collect()))
+        Some((u, o - crate::formen::richtung(o - u, Vector3::UP) * 0.63, d.plaetze.iter().map(|p| (v(p.ort), p.blick + dreh, p.neigung)).collect()))
     }
 }
 /// The roofer's ladder against the eaves, not to be seen yet.
 fn leiter(k: &mut Gd<Node3D>, d: &zimmerei::Dachdecker, stoffe: &Stoffe) -> Gd<MeshInstance3D> {
     let v = |p: [f32; 3]| Vector3::from_array(p);
     let (u, o) = (v(d.leiter_fuss), v(d.leiter_kopf));
-    let hoch = (o - u).normalized();
-    let quer = Vector3::UP.cross(hoch).normalized();
+    let hoch = crate::formen::richtung(o - u, Vector3::UP);
+    let quer = crate::formen::richtung(Vector3::UP.cross(hoch), Vector3::RIGHT);
     let mut m = MeshInstance3D::new_alloc();
     // Long enough to hold on to while the feet are at the eaves.
     m.set_mesh(&netz(&zimmerei::leiter((o - u).length() + 0.9).nah, stoffe));
@@ -993,6 +993,7 @@ impl Haeuser {
         self.werkstatt.is_empty() && self.halb.is_empty() && self.maler.0.is_none() && !self.maler.1 && (!schnee || self.alle.values().all(|h| matches!(&*h.plan.saum.borrow(), Saum::Da(_))))
     }
     /// What it still waits for, when a picture will not come.
+    #[cfg(werkzeug)]
     pub fn unruhe(&self) -> String {
         format!("Werkstatt {}, halb {}, Maler {} {}", self.werkstatt.len(), self.halb.len(), self.maler.0.is_some(), self.maler.1)
     }
@@ -1422,7 +1423,7 @@ impl Waren {
                     let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
                     let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
                     let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
-                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), true));
+                    orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), false));
                     continue;
                 }
                 if d.ware == Ware::Fisch && d.menge == 1 {

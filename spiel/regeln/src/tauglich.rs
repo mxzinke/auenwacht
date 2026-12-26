@@ -1,7 +1,7 @@
 //! Whether people can live in a freshly thrown valley, and what there is plenty of.
 use crate::bauen::{Nein, STEGE};
 use crate::hof::PLATZ;
-use crate::{Art, Art::*, Land, N, Ort, Ware, Welt, abstand};
+use crate::{Art, Art::*, Land, N, Ort, Ware, Welt, abstand, tal::Talart};
 
 /// What one finds within reach of the first houses.
 #[derive(Clone, Debug, Default)]
@@ -19,6 +19,12 @@ pub struct Befund {
     pub korn: [f32; 2],
     /// Metres of shore we get to.
     pub ufer: usize,
+}
+impl Befund {
+    /// Trees that end in a hearth: our own, and a share of those the neighbours keep.
+    fn brennholz(&self) -> f32 {
+        self.holz[1] as f32 + 0.25 * (self.holz[2] - self.holz[1]) as f32
+    }
 }
 impl Welt {
     fn stuende(&self, art: Art, o: Ort, dreh: f32) -> bool {
@@ -102,7 +108,9 @@ impl Welt {
         }
         let b = self.befund();
         let karg = |a: bool, wort: &'static str| a.then_some(wort);
-        karg(b.holz[0] < 70, "zu wenig Holz").or(karg(b.stollen == 0, "keine Ader")).or(karg(b.stege < 3, "kein Steg")).or(karg(b.brueche < 2, "kein Stein")).or(karg(b.aecker < 7, "kein Acker")).or(karg(b.haeuser < if l.wesen.boden < 0.8 { 20 } else { 24 }, "kein Baugrund"))
+        // Many mouths on good corn land, and every one of them wants a warm hearth: open country may be short of wood, not without.
+        let duenn = l.talart() == Talart::Weiherfeld && b.brennholz() < 440.;
+        karg(b.holz[0] < 70 || duenn, "zu wenig Holz").or(karg(b.stollen == 0, "keine Ader")).or(karg(b.stege < 3, "kein Steg")).or(karg(b.brueche < 2, "kein Stein")).or(karg(b.aecker < 7, "kein Acker")).or(karg(b.haeuser < if l.wesen.boden < 0.8 { 20 } else { 24 }, "kein Baugrund"))
     }
     pub fn befund(&self) -> Befund {
         let l = &self.land;
@@ -148,7 +156,7 @@ impl Welt {
         let voll = |x: f32, viel: f32| (x / viel).clamp(0.06, 1.);
         [
             (Ware::Korn, voll(b.korn[0] + 0.4 * b.korn[1] - 2400., 12000.)),
-            (Ware::Stamm, voll(b.holz[1] as f32 + 0.25 * (b.holz[2] - b.holz[1]) as f32 - 100., 900.)),
+            (Ware::Stamm, voll(b.brennholz() - 100., 900.)),
             (Ware::Eisen, voll(b.erz[0] as f32 + 0.3 * b.erz[1] as f32, 480.)),
             (Ware::Fisch, voll(b.ufer as f32 - 20., 330.)),
         ]

@@ -224,3 +224,40 @@ fn erst_das_essen_dann_das_holz() {
     assert!(w.buch.rein[Ware::Kohl as usize] >= kohl + 5, "no cabbage");
     assert_eq!(w.buch.rein[Ware::Brennholz as usize], holz, "the purse went into firewood");
 }
+/// A market town that has not had a word from the castle for a week loses one family a season, fed and warm as they are.
+/// A single order, even a no, and the suitcase is unpacked. Forty stay in any case.
+#[test]
+fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
+    let mut w = Welt::neu(7);
+    let mut k = 0;
+    while w.einwohner() <= not::BLEIBEN + 4 {
+        k += 1;
+        w.familie_kommt(4);
+        w.stelle_hin(Art::Wohnhaus, [40. + 9. * (k % 4) as f32, -20. + 11. * (k / 4) as f32], 0.);
+    }
+    let lager = w.stelle_hin(Art::Lager, [24., 14.], 0.3);
+    for x in [Ware::Brot, Ware::Brennholz] {
+        w.bau_mut(lager).unwrap().lager[x] += 400;
+        w.buch.rein[x as usize] += 400;
+    }
+    w.rang = wunsch::Rang::Marktflecken;
+    // Summer of the second year, a week after the last order.
+    w.zeit += 20. * TAG as f64;
+    w.geschichte.befohlen = w.tag() + 1 - (not::VERLASSEN - 1);
+    let n = w.einwohner();
+    let packt = |w: &Welt| w.haushalte.iter().filter(|h| h.koffer).count();
+    while packt(&w) == 0 {
+        assert!(w.tag() < 22, "nach {} Tagen packt keiner", w.allein());
+        w.schritt();
+    }
+    assert!(w.verlassen() && w.tag() == 21, "schon am Tag {}", w.tag());
+    let mut da = w.clone();
+    da.befehl(Befehl::Billig(Ware::Bier, true)).unwrap();
+    for _ in 0..(20. * TAG) as u32 {
+        w.schritt();
+        da.schritt();
+        assert!(packt(&w) <= 1);
+    }
+    assert!(w.einwohner() < n, "{} von {n}", w.einwohner());
+    assert!(da.einwohner() >= n && packt(&da) == 0, "{} von {n}", da.einwohner());
+}

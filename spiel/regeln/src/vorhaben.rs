@@ -146,7 +146,8 @@ impl Welt {
             self.bauten.iter().all(|b| abstand(b.ort, p) > 30. || !b.drin(p, 0.5))
         }))
     }
-    /// Once an hour by day: somebody has an idea, as soon as the purse is not laughing at it.
+    /// Once an hour by day: somebody has an idea, as soon as the purse is not laughing at it. The master of the church comes for the
+    /// first stone alone: once it lies there everybody puts something aside for the next part, and who waits for four times as much waits for ever.
     pub(crate) fn vorhaben_stunde(&mut self, h: u32) {
         if !(8..18).contains(&h) {
             return;

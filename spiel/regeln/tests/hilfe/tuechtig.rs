@@ -28,12 +28,20 @@ pub fn naechster(w: &Welt, rest: i32) -> Option<Befehl> {
         return lager(w);
     }
     // The next rank asks for one of the big things, and the coat of arms says so. Who lives by trade orders less for once.
-    // The next market brings the other half of the pay.
+    // Pay day comes first, but one of them is enough: Wendelin says no different.
     if w.vorhaben_fertig() == 0
-        && let Some(b) = vorhaben(w, 5 + ruecklage(w) / 2)
+        && let Some(b) = vorhaben(w, ruecklage(w) * 4 / 5)
     {
         return Some(b);
     }
+    // Two smaller things stand, then the first stone of the church before more land: everybody saves for the next part from then on, and so does he.
+    let offen = w.kirchenangebot().iter().map(|a| a.1).min();
+    if w.rang >= wunsch::Rang::Stadt && (w.vorhaben_fertig() > 1 || offen.is_some()) && (w.kirche().is_none() || offen.is_some())
+        && let Some(b) = vorhaben(w, rest).filter(|b| matches!(b, Befehl::Kirche(_) | Befehl::Abriss(_) | Befehl::Bau { art: Art::Stadtkirche, .. }))
+    {
+        return Some(b);
+    }
+    let rest = rest + offen.unwrap_or(0);
     // Land that is for sale, as soon as the purse allows it.
     // From the day the first of the big things is on offer he saves for that.
     let zuerst = w.rang >= wunsch::Rang::Dorf && !w.bauten.iter().any(|b| b.art.vorhaben());
@@ -75,8 +83,7 @@ fn vorhaben(w: &Welt, rest: i32) -> Option<Befehl> {
     }
     let baut = w.bauten.iter().any(|b| b.art.vorhaben() && !b.fertig() && b.kirche.is_none());
     w.vorhaben().into_iter().filter(|v| w.vorhaben_preis(*v) + rest <= w.taler).find_map(|v| match v {
-        // The first stone only when the next part can be paid soon.
-        V::Bau(Art::Stadtkirche) if w.taler < 350 + rest => None,
+        V::Bau(Art::Stadtkirche) if w.vorhaben_fertig() < 2 => None,
         // Looking through the whole valley takes long: once in the morning. If it is full, a field makes room.
         V::Bau(Art::Stadtkirche) if !(8. ..9.).contains(&w.stunde()) => None,
         V::Bau(Art::Stadtkirche) => match w.kirchenplaetze().first() {

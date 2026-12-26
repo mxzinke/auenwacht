@@ -6,7 +6,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 |---|---|
 | `live an [STAND]` | Öffnet ein Spiel ohne Bildschirm, das offen bleibt, je Zweig eines |
 | `live 'stand ring; sicht 0 -10 210 90 .6; foto a.png'` | Führt Spurbefehle sofort aus, Bild und Antworten kommen gleich |
-| `live 'tal 5003; ohne; sicht 0 0 25 195 1.05; foto a.png'` | Frisches Tal zu einer Saat. Unter 1000 die drei alten Täler (Saat % 3), darüber gewürfelt: Saat % 5 = Auental, Weiherfeld, Steingrund, Flusstal, Moor. Nennt Gebiete, Einfahrt, Furten, Felsen |
+| `live 'tal 5003; ohne; sicht 0 0 25 195 1.05; foto a.png'` | Frisches Tal zu einer Saat. Unter 1000 die drei alten Täler (Saat % 3), darüber gewürfelt: Saat % 5 = Auental, Weiherfeld, Steingrund, Flusstal, Moor. Nennt Gebiete, Einfahrt, Furten, Felsen, die tiefsten Stellen im Wasser und die Bachmündungen |
 | `live DATEI.txt [STAND]` | Spielt eine vorhandene Spur im offenen Spiel |
 | `live bau` | Baut Rust, startet neu und macht bei gleichem Stand und gleicher Kamera weiter |
 | `live bilder` | Liest geänderte Bilder und glb ein und baut das Bild neu auf, ohne Neustart |

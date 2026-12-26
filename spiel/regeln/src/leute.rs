@@ -1130,10 +1130,11 @@ impl Welt {
                 let l = abstand(o, m.ort).max(0.01);
                 [0, 1].map(|k| p[k] + (o[k] - m.ort[k]) / l * (0.6 * schritt).min(l))
             });
-            m.ort = weg.an_den_brettern(m.ort, p);
+            // Whoever finds no other way for all his pushing hops down in the end.
+            m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.
             let weiter = m.pfad.iter().rev().nth((m.pfad.len() > 1 && weg.karte.frei(z)) as usize);
-            if m.stau > 25 && weiter.is_some_and(|w| weg.ueber_den_rand(m.ort, *w)) {
+            if (26..crate::platz::DURCH).contains(&m.stau) && weiter.is_some_and(|w| weg.ueber_den_rand(m.ort, *w)) {
                 m.pfad.clear();
                 return false;
             }
@@ -1738,6 +1739,8 @@ impl Welt {
     /// Beside the door of the shed, handles outwards: the approach, the spot, the way one looks there.
     pub fn stellplatz(&self, b: &Bau) -> [Ort; 3] {
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
+        // Spare wheels lean at the cart shed, the cart stops short of them.
+        let z = if b.art == Karrenschuppen { z + 0.95 } else { z };
         let platz = |q: f32| [b.welt([q, z + 4.6]), b.welt([q, z + 2.2]), b.welt([q, 0.])];
         [x - 0.7, 0.7 - x].map(platz).into_iter().find(|p| self.karte.frei(p[0]) && self.karte.frei(p[1])).unwrap_or(platz(0.))
     }
@@ -2062,7 +2065,7 @@ impl Welt {
                 return true;
             }
         }
-        let zaeh = if stumpf && self.geschichte.gemacht[Werkzeug as usize] > 0 { STUMPF } else { 1. }
+        let zaeh = self.bremst(b)
             * if self.haushalt(m.haushalt).is_some_and(|h| h.hunger >= 1. || h.kalt >= 1.) { ELEND } else { 1. };
         let platz = |q: Ort| b.welt(q);
         if matches!(b.art.weise(), Weise::Fuhre) {
@@ -2123,7 +2126,7 @@ impl Welt {
                     if !self.frei_fuer(m.id, o) {
                         return false;
                     }
-                    if b.art != Braukeller {
+                    if !matches!(b.art, Braukeller | Saege) {
                         self.hinein(m, b, p);
                         p.push_back(Tun::Geh(o));
                         p.push_back(Tun::Schau(z));
@@ -2344,7 +2347,7 @@ impl Welt {
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
-                if fehlt == 0 || bereit && bauer == 0 || w == Stamm && self.ofen_vor_mauer(b) {
+                if fehlt == 0 || bereit && bauer == 0 || self.mauer_wartet(b, w) {
                     continue;
                 }
                 if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
@@ -2557,7 +2560,7 @@ impl Welt {
         for s in self.bauten.iter().filter(|s| !kirche(s)).chain(self.bauten.iter().filter(kirche)).filter(|s| !s.fertig() && !s.abriss && self.erreichbar(s)) {
             for &(w, _) in s.posten().iter() {
                 let fehlt = s.fehlt(w).saturating_sub(self.kommt(s.id, w));
-                if fehlt < 2 || w == Stamm && self.ofen_vor_mauer(s) {
+                if fehlt < 2 || self.mauer_wartet(s, w) {
                     continue;
                 }
                 if let Some((q, ort, da)) = self.quelle(s.ort, w, 2, Some(s.id)) {

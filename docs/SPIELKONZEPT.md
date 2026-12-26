@@ -135,7 +135,7 @@ Mehr kommen im fertigen Spiel dazu, siehe Warenketten.
 
 ### Geht die Rechnung auf?
 
-Annahmen: vier Köpfe je Haushalt, 60 % arbeiten. Ein Haushalt isst am Tag eine Last, halb Brot, je ein Viertel Kohl und Fisch. 1 Korn gibt 2 Brot oder 2 Fass Bier. 1 Stamm gibt 4 Brennholz oder 2 Bretter. 1 Eisen gibt 2 Werkzeuge. Ein gut gepflegter Acker bringt 28 Korn im Jahr, ein Garten bis zu 10 Kohl.
+Annahmen: vier Köpfe je Haushalt, 60 % arbeiten. Ein Haushalt isst am Tag eine Last, halb Brot, je ein Viertel Kohl und Fisch. 1 Korn gibt 2 Brot oder 2 Fass Bier. 1 Stamm gibt 4 Brennholz oder 3 Bretter (der Bedarf an Stämmen unten ist noch mit 2 gerechnet, es werden also eher weniger). 1 Eisen gibt 2 Werkzeuge. Ein gut gepflegter Acker bringt 28 Korn im Jahr, ein Garten bis zu 10 Kohl.
 
 | | Bedarf 30 Leute | Leistung | Bedarf 120 Leute | Leistung |
 |---|---|---|---|---|
@@ -224,6 +224,10 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 
 Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort geworden ist.
 
+**Das erste Brot liegt vor dem ersten Schnee.** Der Bäcker fragt gleich nach dem Müller, vor allen anderen. Der Ring wartet mit seinen Pfählen, solange einem Haus Stämme oder Bretter fehlen. Wer dem Vogt in Ruhe folgt, erntet in jedem Tal in der 145. Minute und isst um die 150. eigenes Brot, eine Stunde vor dem Winter. Bei der Brotprobe schuldet jedes von 48 Tälern Ernte und Brot.
+
+**Ein Marktflecken braucht einen Herrn.** Ein Dorf kommt allein zurecht. Ab Marktflecken murren die Leute nach vier Tagen ohne jeden Befehl, und ab dem achten packt je Jahreszeit eine satte Familie die Koffer, bis noch 40 Leute da sind. Ein einziges Wort genügt, auch ein Nein am Tor, dann packen sie wieder aus.
+
 **Vorhaben geben dem Geld ein Ziel.** Ab dem Rang Dorf bietet die Burg höchstens zwei zugleich an, mit Preis und Wirkung als Zeichen. Die Taler bekommt der Meister, die Steine trägt das Dorf selbst hin. Wer abbricht, bevor etwas steht, bekommt die Taler zurück.
 
 | Vorhaben | Taler | Wirkung |
@@ -236,7 +240,7 @@ Der Rang fragt also nicht nur nach Köpfen, sondern nach dem, was aus dem Ort ge
 | Zuchtbulle, ab Marktkreuz, mit einer Weide und Hirten | 160 | je Bauernhof alle vier Tage ein Kalb, höchstens drei; ein Händler zahlt 20 Taler je großes Kalb; zwei Bündel Wolle mehr im Jahr. Ohne Hirten geht er öfter spazieren |
 | Kirchweih, sobald das Brunnenhaus begonnen ist | 40 und einen je Kopf | Fest mit Spielleuten, der kühlste Nachbar denkt besser von uns; höchstens alle acht Tage, nie im Winter |
 
-**Die Stadtkirche ist das größte Vorhaben.** Ab dem Rang Stadt, für zusammen rund 2000 bis 2300 Taler in Raten. Reine Bauzeit etwa anderthalb Jahre, dazu kommt das Sparen auf die nächste Rate. Ist das Tal voll, nennt der Vogt den Acker oder das Haus, das weichen muss. Zufriedene Familien sammeln mit: höchstens 200 Taler, die von der nächsten Rate abgehen.
+**Die Stadtkirche ist das größte Vorhaben.** Ab dem Rang Stadt, für zusammen rund 2000 bis 2300 Taler in Raten. Reine Bauzeit etwa anderthalb Jahre, dazu kommt das Sparen auf die nächste Rate. Ist das Tal voll, nennt der Vogt den Acker oder das Haus, das weichen muss. Zufriedene Familien sammeln mit: höchstens 200 Taler, die von der nächsten Rate abgehen. Darum meldet sich der Baumeister, sobald der Grundstein bezahlbar ist, und nicht erst mit der Rate für den Chor.
 
 | Teil | Taler | Steht er, dann |
 |---|---|---|
@@ -306,9 +310,9 @@ Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit fest
 2. Ein Haushalt ist froh, geht so oder unzufrieden. Ein Klick zeigt höchstens drei Gründe als Symbole.
 3. Neue Wünsche kündigen sich einen Markt vorher an: ab 40 Leuten zweierlei Essen und Bier, ab 60 Tuch, ab 100 Wachschutz und ein Fest mit Wein.
 4. **Bitten haben eine Zahl.** Am Zettel stehen Menge, Frist und Lohn. Wer sein Wort hält, bekommt die Taler ans Tor gelegt, wer es bricht, hört das Geschrei vor der Burg und behält eine Weile schlechtere Laune im Haus. Antworten auf Geschichten zeigen am Knopf, was sie kosten oder bringen.
-5. **Zuzug** kommt am Markttag, wenn Betten frei sind und genug Essen da ist: je froher die Haushalte, desto mehr Familien. Bis zum Rang Dorf spricht es sich auch einmal zwischen zwei Markttagen herum.
+5. **Zuzug** kommt, wenn ein Haus leer steht: jeden Morgen höchstens eine Familie, bis zum Rang Dorf auch eine am Nachmittag, am Markttag mehr, je froher die Haushalte sind. Davor steht genau eines von vier Dingen, und das leere Haus, das Blatt „Leute“ und die Kopfleiste zeigen es mit Gesicht oder Balken: Jemand schläft noch in der Halle, eine Familie war zwei Abende hintereinander ohne Essen, die Kammer ist zu leer (1,5 Lasten je Familie, vor und im Winter 4), oder die Stimmung ist im Schnitt schlecht. Ein einzelnes verpasstes Abendessen schreckt keinen ab.
 6. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach fünf Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür, am vierten hilft es noch, danach zieht die Familie weg, auch krank. Hunger gibt es nur, wenn wirklich nichts mehr da ist: Wer ein leeres Regal hat, isst aus dem nächsten Lager. Ein Dorf kann untergehen.
-7. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter 10 Korn und will am Jahrmarkt 12 zurück.
+7. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter Kohl, 3 je Familie und mindestens 10, und will am Jahrmarkt ein Fünftel mehr zurück.
 8. **Laufende Kosten** gibt es erst ab dem Marktflecken, und sie sind angesagt: Alle vier Tage steht vor der Burg ein Tisch mit Truhe, jede Wache holt 7 Taler, der Maurer bekommt Geld für Ziegel und Mörtel. Das ist der Freundschaftspreis für das erste Jahr, danach kostet beides das Doppelte, und auch das wird vier Tage vorher gesagt. Schulden wachsen höchstens auf zwei Wochen. Reicht der Beutel nicht, murrt die Wache, beim zweiten Mal kündigt einer an, dass er geht, und legt am Tag darauf den Spieß vors Tor. Von der Burg fallen Ziegel. Ein Klick auf den Beutel zeigt, was am Tag kommt und geht. Ist die Woche rot und liegt eine Ware ungenutzt im Lager, rät Wendelin zum Verkauf.
 9. **Die Täler werden satt.** Ab dem Marktflecken sinkt der Preis für jede Ware, die jede Woche in Massen kommt, und erholt sich, wenn man sie eine Weile behält. Je größer der Ort, desto weiter spricht es sich herum und desto mehr nehmen die Täler ab. Mehrere Sorten, Gesuchtes und die Aufträge der Herren bringen mehr als ein Berg Bretter.
 10. **Leben.** Ab dem Marktflecken vergehen die Jahre auch an den Leuten. Ein zufriedenes Paar mit freiem Bett baut vor der Tür eine Wiege, am Morgen darauf ist das Kind da, ein Jahr lang hängt es im Tuch auf dem Rücken der Mutter, dann läuft es. Wer zwei Jahre im Dorf Kind war, wacht am Neujahrstag groß auf und sucht eine Lehre. Von den Alten mit weißem Haar geht höchstens einer im Jahr, friedlich im eigenen Bett und zwei Tage vorher angesagt. Zusammen hält das Dorf ungefähr, was es hat; größer wird es durch Zuzug.

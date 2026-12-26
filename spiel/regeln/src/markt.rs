@@ -246,7 +246,16 @@ impl Welt {
     }
     /// Thalers less for a load, because we have brought so much of it lately. The bell reaches people who have none yet.
     pub fn uebersaettigt(&self, w: Ware) -> i32 {
-        (self.absatz[w as usize] / self.satt_ab()) as i32
+        self.druck(w)[0] as i32
+    }
+    /// The same in parts of a thaler, today and on the next market day: by then they have eaten and worn a part of it.
+    pub fn druck(&self, w: Ware) -> [f32; 2] {
+        let d = self.absatz[w as usize] / self.satt_ab();
+        [d, d * (1. - VERBRAUCHT)]
+    }
+    /// What a load will probably bring on the next market day, as full as they are then.
+    pub fn marktpreis(&self, w: Ware) -> i32 {
+        (w.wert() + self.saison(w) - self.druck(w)[1] as i32).max(0)
     }
     /// Loads of one good until nobody around us wants to pay the full price for it.
     pub fn satt_ab(&self) -> f32 {
