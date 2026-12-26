@@ -291,7 +291,7 @@ impl Spiel {
                     }
                 });
                 let ernte = ort.filter(|_| a == Art::Acker && nein.is_none()).map(|o| self.welt.garben(self.hand(a, o).0).round() as u16);
-                tafel::Hand::Preis(self.preis(a, 1), nein, ernte)
+                tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)
             }
             _ if self.pinsel.len() > 1 => strecke::hand(&self.welt, &self.welt.freihand(&self.pinsel)),
             Modus::Reihe(Art::Weg) => match self.vorschau() {
@@ -316,7 +316,7 @@ impl Spiel {
                         }
                     }
                 }
-                tafel::Hand::Preis(self.preis(a, n), nein, None)
+                tafel::Hand::Preis(a.name(), self.preis(a, n), nein, None)
             }
             Modus::Zug if !self.entwurf.bereit || self.entwurf.greift.is_some() || self.entwurf.zug.as_ref().is_some_and(|z| z.nein.is_some()) => {
                 let s = self.entwurf.stand(&self.welt);

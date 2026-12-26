@@ -92,7 +92,8 @@ impl Werk {
         z.add_child(&self.text(wort, 18, false));
         // Mood works: whoever is content gets more done.
         let lust = ((welt.arbeitslust(m) - 1.) * 100.).round() as i32;
-        if arbeit.is_some() && m.rolle == Rolle::Dorf && lust != 0 {
+        // On a tower mood makes no difference.
+        if arbeit.is_some_and(|b| b.art != Art::Wachturm) && m.rolle == Rolle::Dorf && lust != 0 {
             let mut l = self.text(&if lust > 0 { format!("+{lust} %") } else { format!("−{} %", -lust) }, 16, false);
             l.add_theme_color_override("font_color", if lust > 0 { GUT } else { SCHLECHT });
             self.sag(
@@ -125,8 +126,7 @@ impl Werk {
         if arbeit.and_then(|b| b.lehre).is_some_and(|l| l.0 == id && welt.tag() < l.1 + 2) {
             z.add_child(&self.bild(bild("grund", "lehrling"), 34., LEHRLING));
         }
-        if let Some(b) = arbeit.filter(|b| b.art == Art::Wachturm) {
-            let _ = b;
+        if arbeit.is_some_and(|b| b.art == Art::Wachturm) {
             let hat = welt.bewaffnet(m);
             let mut p = self.bild(ware(Ware::Waffen), 34., if hat { "Hat einen Spieß und weiß, wo vorne ist" } else { "Hat keinen Spieß. Der Turm zeigt, woher einer kommt." });
             if !hat {
@@ -134,6 +134,15 @@ impl Werk {
                 fehlzeichen(&p.clone().upcast(), 34.);
             }
             z.add_child(&p);
+            let fest = welt.geruestet(m);
+            let mut p = self.bild(bild("knopf", "helm"), 34., if fest { "Trägt Helm und Kettenhemd" } else { "Keine Rüstung. Am Turm bestellst du sie." });
+            if !fest {
+                p.set_self_modulate(Color::from_rgba(1., 1., 1., 0.35));
+            }
+            z.add_child(&p);
+            let wort = "Geübt. Mit jedem Nachmittag am Turm trifft er besser.";
+            z.add_child(&self.bild(bild("knopf", "wache"), 34., wort));
+            z.add_child(&self.zahl(&format!("{}/{}", m.geuebt, regeln::truppe::GEUEBT), 18, false, wort));
         }
         if z.get_child_count() > 0 {
             r.add_child(&z);

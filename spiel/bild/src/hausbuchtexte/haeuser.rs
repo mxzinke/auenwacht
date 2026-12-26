@@ -305,9 +305,9 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
                 if r != Rang::Reichsstadt {
                     "Dafür nötig"
                 } else if frei {
-                    "Dann"
+                    "Schritt 2"
                 } else {
-                    "Erst: freie Stadt"
+                    "Schritt 1"
                 },
                 v,
             ));

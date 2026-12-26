@@ -49,7 +49,8 @@ impl Tafel {
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
                 klatschstempel(welt, h);
                 welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len(), x.trauer > 0.1, x.koffer, x.kind.is_some()).hash(h));
-                (b.lehre, welt.bestohlen(id).map(|x| (x.ware as u8, x.menge)), welt.unbewaffnet(b), welt.bestellt, welt.taler, welt.stunde() as i32).hash(h);
+                (b.lehre, welt.bestohlen(id).map(|x| (x.ware as u8, x.menge)), welt.unbewaffnet(b), rat::auf_dem_weg(welt), welt.bestellt, welt.taler, welt.stunde() as i32)
+                    .hash(h);
                 (
                     welt.leute.iter().filter(|m| m.arbeit == Some(id) && m.posten.is_some()).count(),
                     welt.offen,
@@ -206,9 +207,9 @@ impl Tafel {
         let f = welt.fehde().filter(|f| !blatt && (f.pfahl || f.stand != Stand::Brief));
         let st = stempel(|h| {
             let Some(f) = f else { return };
-            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen).hash(h);
+            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen, f.freunde.len()).hash(h);
             [A::Suehne, A::Hilfe, A::Standhalten].map(|a| welt.fehde_geht(a)).hash(h);
-            (f.stand == Stand::Lager).then(|| (welt.stunde() as i32, welt.banden.iter().find(|b| b.id == f.bande).map(|b| b.koepfe))).hash(h);
+            (f.stand == Stand::Lager).then(|| (wehrtafel::wachen(welt), welt.stunde() as i32, welt.banden.iter().find(|b| b.id == f.bande).map(|b| b.koepfe))).hash(h);
         });
         self.fehde.setze(st | 1, || {
             let f = f?;
@@ -235,8 +236,10 @@ impl Tafel {
                 }
                 Stand::Lager => {
                     let n = welt.banden.iter().find(|b| b.id == f.bande).map_or(0, |b| b.koepfe);
-                    k.add_child(&w.bild(bild("gesicht", "fremd_soldat"), 30., "So viele lagern auf der Wiese"));
-                    k.add_child(&w.zahl(&n.to_string(), 20, true, "So viele lagern auf der Wiese"));
+                    let da = !f.freunde.is_empty();
+                    let freund = f.freund.map(|h| (h, if da { f.freunde.len() } else { regeln::fehde::HELFER as usize }));
+                    let weg = (!da).then_some(", noch unterwegs");
+                    w.kraefte(&mut k, 30., (wehrtafel::wachen(welt), freund), weg, (n as usize, "fremd_soldat", "So viele lagern auf der Wiese"));
                     let bis = (regeln::fehde::STURM as f32 - welt.stunde()).ceil().max(0.);
                     k.add_child(&w.bild(bild("lage", "wartet"), 28., "Wenn es dunkel ist, kommen sie"));
                     k.add_child(&w.zahl(&format!("{bis:.0} h"), 19, true, "Wenn es dunkel ist, kommen sie"));

@@ -428,14 +428,17 @@ impl Aushang {
     fn male_liste(&mut self, w: &Werk, welt: &Welt, frei: f32) {
         let auf = self.nachlese.is_some();
         // It never grows up into the steward. Longer news take two lines.
-        let passt = ((frei - 86.) / (28. + 17. * SCHRIFT.get())).clamp(3., 8.) as usize;
+        let (zeile_hoch, mehr) = (28. + 17. * SCHRIFT.get(), 25. * SCHRIFT.get());
+        let passt = ((frei - 86.) / zeile_hoch).clamp(3., 8.) as usize;
         const ZEICHEN: usize = 34;
         let leute = self.leute;
         self.liste.setze(stempel(|h| (auf, leute, passt, if auf { welt.gemeldet } else { 0 }).hash(h)) | 1, || {
             auf.then_some(())?;
             let mut s = w.stapel(3);
-            let mut da: Vec<(&regeln::welt::Meldung, String)> = vec![];
-            let mut zeilen = 0;
+            let tag = |m: &regeln::welt::Meldung| (m.zeit / regeln::TAG as f64) as u32;
+            // The whole of it for the slip, the short of it for the line.
+            let mut da: Vec<(&regeln::welt::Meldung, String, String)> = vec![];
+            let mut hoch = 0.;
             // A run of the same from house to house is one line, up to the last quarter of a day.
             let mut bis: Option<(&regeln::welt::Meldung, usize)> = None;
             for (i, m) in welt.meldungen.iter().enumerate().rev().filter(|x| von_leuten(&x.1.was) == leute) {
@@ -452,14 +455,32 @@ impl Aushang {
                     bis = Some((m, welt.meldungen.iter().position(|x| art(&x)).unwrap_or(i)));
                 }
                 if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| viele.unwrap_or(x.2))
-                    && zeilen + kurz(&wort).chars().count().div_ceil(ZEICHEN) <= passt
                     && !da.iter().any(|x| x.1 == wort)
                 {
-                    zeilen += kurz(&wort).chars().count().div_ceil(ZEICHEN);
-                    da.push((m, wort));
+                    let mut zeile = kurz(&wort).to_string();
+                    if let Some(n) = wehrtafel::kampfkosten(welt, m) {
+                        zeile = format!("{}{} {}", zeile, if zeile.ends_with(['.', '!', '?']) { "" } else { "." }, wehrtafel::nachsatz(n));
+                    }
+                    let neuer_tag = da.last().is_none_or(|x| tag(x.0) != tag(m));
+                    // Another line and the name of a day are lower than a new row.
+                    hoch += zeile_hoch + mehr * (zeile.chars().count().div_ceil(ZEICHEN) - 1 + neuer_tag as usize) as f32;
+                    if hoch > passt as f32 * zeile_hoch {
+                        // Older ones do not slip in for a newer one that is too long.
+                        break;
+                    }
+                    da.push((m, wort, zeile));
                 }
             }
-            for (m, wort) in da.iter().rev() {
+            let mut zuletzt = None;
+            for (m, wort, zeile) in da.iter().rev() {
+                // Midnight is a line across the page.
+                if zuletzt.replace(tag(m)).is_none_or(|t| t != tag(m)) {
+                    s.add_child(&w.tagesstrich(match welt.tag().saturating_sub(tag(m)) {
+                        0 => "Heute".into(),
+                        1 => "Gestern".into(),
+                        n => format!("Vor {n} Tagen"),
+                    }));
+                }
                 let (ordner, name, _, schlimm) = texte::meldung(m, welt.ortsname())?;
                 // Many sales in one line show the coin, not the last ware.
                 let (ordner, name) = if wort.starts_with(texte::MARKT) { ("ware", "taler".to_string()) } else { (ordner, name) };
@@ -467,15 +488,15 @@ impl Aushang {
                 let uhr = (m.zeit / regeln::TAG as f64).fract() * 24.;
                 z.add_child(&w.text(&format!("{:02}:{:02}", uhr as u32, ((uhr % 1.) * 6.) as u32 * 10), 16, false));
                 z.add_child(&w.bild(bild(ordner, &name), 28., ""));
-                let mut l = w.satz(kurz(&wort), 17, 250.);
+                let mut l = w.satz(zeile, 17, 250.);
                 if schlimm {
                     l.add_theme_color_override("font_color", SCHLECHT);
                 }
                 z.add_child(&l);
                 stumm(&z.clone().upcast());
                 let mut b = w.zeilenknopf(&mut z, 0., hin(welt, m));
-                if kurz(&wort) != wort {
-                    b.hinweis(&umbrich(&wort));
+                if kurz(wort) != wort {
+                    b.hinweis(&umbrich(wort));
                 }
                 for (art, hell) in [("normal", 0.), ("hover", 0.5), ("pressed", 0.8)] {
                     let mut f = StyleBoxFlat::new_gd();
@@ -537,7 +558,7 @@ fn von_leuten(w: &Was) -> bool {
 }
 /// In the list the first sentence is enough; the rest stands under the mouse.
 fn kurz(wort: &str) -> &str {
-    wort.find(['.', '!', '?']).filter(|&i| wort[i + 1..].starts_with(' ') && i > 12).map_or(wort, |i| &wort[..=i])
+    wort.match_indices(['.', '!', '?']).map(|x| x.0).find(|&i| i > 12 && wort[i + 1..].starts_with(' ')).map_or(wort, |i| &wort[..=i])
 }
 fn tat<'a>(welt: &'a Welt, m: &regeln::welt::Meldung) -> Option<&'a regeln::welt::Tat> {
     welt.taten.iter().rev().find(|x| matches!(m.was, Was::Diebstahl(w, _) if w == x.ware) && welt.bau(x.bau).is_some_and(|b| regeln::abstand(b.tuer(), m.ort) < 1.))
@@ -610,6 +631,22 @@ fn offene(welt: &Welt) -> impl Iterator<Item = &regeln::wunsch::Bitte> {
     welt.bitten.iter().filter(|b| b.stand == Stand::Offen)
 }
 impl Werk {
+    /// The name of a day between two fine lines.
+    fn tagesstrich(&self, wort: String) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(8);
+        let strich = || {
+            let mut l = ColorRect::new_alloc();
+            l.set_color(Color::from_rgba(0.35, 0.2, 0.08, 0.45));
+            l.set_custom_minimum_size(Vector2::new(0., 2.));
+            l.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+            l
+        };
+        z.add_child(&strich());
+        z.add_child(&self.titel(&wort, 15, false));
+        z.add_child(&strich());
+        z
+    }
     /// What is asked for, how much, how long and for what: signs and numbers. With several only what they ask for.
     fn bittzeichen(&self, welt: &Welt, r: &mut Gd<HBoxContainer>, allein: bool) {
         for b in offene(welt).take(3) {
@@ -668,6 +705,10 @@ impl Werk {
             b.hinweis(&umbrich(&wort));
         } else {
             r.add_child(&self.text(&wort, if hell { 19 } else { 17 }, hell));
+        }
+        if let Some(n) = wehrtafel::kampfkosten(welt, m) {
+            self.kostenzeichen(&mut r, n);
+            b.hinweis(&wehrtafel::nachsatz(n));
         }
         if !packt_an.is_empty() {
             r.add_child(&self.bild(kopf, 38., ""));
