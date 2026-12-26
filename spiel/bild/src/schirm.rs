@@ -11,6 +11,12 @@ fn anteil(blatt: usize, echt: impl Iterator<Item = usize>) -> f64 {
     }
 }
 
+/// Godot cuts off what is behind the comma, and 1470 × 1.7415 is a hair less than 2560. A tenth of a point more, and the last column is there.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn punkte_je_punkt(eigen: f64, teil: f64) -> f64 {
+    if teil < 1. { eigen * teil + 5e-5 } else { eigen }
+}
+
 /// Before Godot opens its window.
 pub fn vor_dem_fenster() {
     #[cfg(target_os = "macos")]
@@ -95,7 +101,7 @@ mod mac {
         let vorher = VORHER.load(Relaxed);
         // SAFETY: only put in place together with the old answer.
         let eigen = unsafe { std::mem::transmute::<usize, unsafe extern "C" fn(Ding, Ding) -> f64>(vorher)(schirm, wort) };
-        eigen * anteil(schirm).unwrap_or(1.)
+        super::punkte_je_punkt(eigen, anteil(schirm).unwrap_or(1.))
     }
     pub fn tausche(an: bool) {
         let _ = tausche_doch(an);
@@ -133,7 +139,7 @@ mod mac {
 
 #[cfg(test)]
 mod probe {
-    use super::anteil;
+    use super::{anteil, punkte_je_punkt};
     /// MacBook Air at its usual setting, the same with larger letters, a screen without such modes, one that is painted twice as fine and more.
     #[test]
     fn das_bild_hat_so_viele_punkte_wie_der_schirm() {
@@ -144,5 +150,10 @@ mod probe {
         assert_eq!(anteil(2940, [].into_iter()), 1.);
         assert_eq!(anteil(5120, [2560].into_iter()), 0.5);
         assert_eq!(anteil(0, [2560].into_iter()), 1.);
+        // As Godot reckons it, with small numbers behind the comma: 2559 on the first Mac, one column short.
+        for (breit, blatt, echt) in [(1470, 2940, 2560), (1710, 3420, 2880), (1512, 3024, 3024), (1800, 3600, 3456), (1280, 2560, 2560)] {
+            let mal = punkte_je_punkt(2., anteil(blatt, [echt].into_iter())) as f32;
+            assert_eq!((breit as f32 * mal) as usize, echt, "{breit} breit");
+        }
     }
 }

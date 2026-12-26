@@ -1,0 +1,64 @@
+40 Bilder je Sekunde
+95 von 100 Bildern unter 28 ms, 99 unter 28 ms
+Grafikchip 25,3 ms, langsam 27,1 ms
+Prozessor 6,6 ms, langsam 8,5 ms, davon Regeln und Bildvorbereitung 3,0 und 4,5
+2559 × 1607 Punkte, Bildschirm 60 Hz
+Apple M2 (Apple8)
+Mac14,2, Apple M2, 8 Kerne, macOS 26.7.3
+Auenwacht 0.0.1-Build.3
+
+99 von 100 Bildern unter, ms:
+Mittag 27
+Nacht 29
+Regen 28
+30 gegen 30 25
+Winteranfang 48
+Festaufbau 28
+Häuser bauen 26
+Klicks 27
+Klick bis Bild 45
+
+Ohne das wäre es anders um, ms:
+Kontaktschatten −1,22
+Kantenlicht −1,69
+Glühen −1,12
+Sonnenschatten −2,96
+Glättung 2x statt 4x −2,32
+Glättung ganz −4,82
+Halme −0,64
+Kraut und Ranken −1,03
+Bäume −0,12
+Häuser −4,50
+Dinge −0,85
+Leute −0,39
+Tiere −0,08
+Fenster −0,15
+Boden −3,05
+Wasser −0,00
+Alles in einer Farbe −12,36
+Alles in einer Farbe ohne Glättung −13,97
+Nichts im Bild −17,93
+Godots Weg: Tiefe zweimal +1,16
+Godots Weg: Glühen groß +0,39
+Godots Weg: Dunst im eigenen Durchgang +1,74
+
+Im Stehen auf höchster Stufe 23,21 ms, davon:
+Schatten und Tiefe 1,76
+Kontaktschatten und Festes 16,25
+Himmel 0,01
+Auflösen 0,01
+Laub, Wasser und Kanten 2,65
+
+Strecke, ms     Bilder     95%     99%   längst  <20ms%  Faden~ Faden95  Eigen~ Eigen95   Chip~  Chip95   Aufrufe  Dreiecke
+Mittag            41,8    26,9    27,3    28,3    11,0     6,3     8,4     2,9     4,6    24,4    26,1      1162   1188877
+Nacht             36,9    28,2    28,6    29,1     0,0     7,3     9,0     3,4     4,8    26,6    27,4      1318   1128496
+Regen             37,1    28,0    28,2    28,4     0,0     6,4     8,3     2,9     4,2    26,5    27,3      1284   1126580
+30 gegen 30       40,6    25,0    25,4    25,6     0,0     5,9     8,1     3,1     4,9    24,0    24,2       702    775277
+Winteranfang      22,8    46,6    48,1    51,9     0,0    11,2    13,5     4,8     6,5    42,0    44,7      2105   2722628
+Festaufbau        38,8    27,7    28,4    28,9     0,0     7,6     9,9     3,4     5,0    24,8    26,3      1897   2770703
+Häuser bauen      40,7    25,5    26,3    30,8     0,0     7,2     9,5     3,2     4,6    24,0    24,2      1752   2601340
+Klicks            40,8    25,3    26,5    31,1     0,0     6,8    10,3     2,9     5,5    23,9    24,3      1639   2191818
+
+Laden, Sekunden seit dem Start:
+Spiel bereit 9,3
+KLICK Messen(false) 58,0
