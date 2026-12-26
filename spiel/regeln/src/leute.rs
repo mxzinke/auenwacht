@@ -3353,6 +3353,9 @@ mod tests {
         for x in [-5., 0., 5.] {
             w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
         }
+        // Children stay within call of their door.
+        let haus = w.stelle_hin(crate::Art::Wohnhaus, [m[0], m[1] + 16.], std::f32::consts::PI);
+        w.haushalte.iter_mut().for_each(|h| h.haus = Some(haus));
         w.nach_dem_laden();
         w.zeit = 10. * 45.;
         let i = w.leute.iter().position(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
