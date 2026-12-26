@@ -158,7 +158,7 @@ fn ein_ring_um_das_strassenende_schliesst_sich() {
 /// One piece gone: the game knows where.
 #[test]
 fn das_loch_im_ring_wird_gefunden() {
-    let mut w = umringt(3, 1);
+    let w = umringt(3, 1);
     assert!(w.luecke().is_none());
     let weg: Vec<(u32, Ort)> = w.bauten.iter().filter(|b| b.art == Art::Mauer && !b.wehr.as_ref().unwrap().pforte).map(|b| (b.id, b.ort)).step_by(7).collect();
     for (id, ort) in weg {

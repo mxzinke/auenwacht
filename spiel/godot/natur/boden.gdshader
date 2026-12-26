@@ -98,18 +98,17 @@ void fragment(){
     // Tufts lean over each other: light on the side of the sun, cool deep green in between.
     float tiefe=clamp(.5+1.5*bueschel+1.1*horst+.55*(halme.a-.64),0.,1.);
     gruen*=mix(vec3(.60,.70,.74),vec3(1.34,1.26,1.02),tiefe);
-    // Carpets of flowers, seen from afar as sprinkles.
+    // Carpets of flowers. Single blossoms melt into one flat colour from above, so there they stand in clumps
+    // and strips with green between, in the colour of the field.
     float bluehen=g.b*(1.-smoothstep(.62,.74,jahresgang))*smoothstep(.02,.10,jahresgang);
     if (bluehen>.02) {
-        float punkt=textureGrad(streu,UV*.139,du*.139,dv*.139).r;
+        float fern=smoothstep(28.,75.,-VERTEX.z);
         float art=texture(feld,UV*.011+.2).g;
-        vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.52,.022,.020) : vec3(.74,.72,.62);
-        gruen=mix(gruen,bluete,punkt*smoothstep(.45,.95,bluehen+rand*.22)*(art<.41 ? .42 : .62));
-    }
-    // From above the carpets are clouds of blossom that divide the green.
-    if (bluehen>.02) {
-        float fernblick=smoothstep(30.,75.,-VERTEX.z);
-        gruen=mix(gruen,mix(vec3(.74,.72,.60),vec3(.66,.47,.10),step(.5,texture(feld,UV*.011+.2).g)),fernblick*.24*smoothstep(.35,.85,g.b+rand*.14)*min(1.,bluehen*2.));
+        vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.50,.030,.022) : vec3(.70,.69,.56);
+        float dicht=smoothstep(.45,.95,bluehen+rand*.22);
+        float punkt=textureGrad(streu,UV*.139,du*.139,dv*.139).r*(1.-.75*fern);
+        float buschig=textureGrad(streu,quer*.62,du*.033,dv*.033).r*smoothstep(.36,.62,.6*gross.g/HALME.g+.4*fleck.g);
+        gruen=mix(gruen,bluete,dicht*max(punkt*(art<.41 ? .42 : .62),fern*smoothstep(.10,.45,buschig)*.62));
     }
     vec3 c=gruen;
     float trampel=0.;

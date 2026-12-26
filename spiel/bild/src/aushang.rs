@@ -31,7 +31,7 @@ fn rang(w: &Was) -> Rang {
         Was::Zurueck(..) => Rang::Jetzt,
         Was::Fehde(_, regeln::fehde::Kunde::Lager(_) | regeln::fehde::Kunde::Sturm | regeln::fehde::Kunde::Besiegt) => Rang::Gefahr,
         Was::Raeuber(_) | Was::Leiter(_) | Was::Schleicher | Was::Feuerschein(_) | Was::Verwundet(_) | Was::Truhe(_) | Was::Brand(_) | Was::Verloren(..) | Was::Bruch(_) | Was::Diebstahl(..) | Was::Tot(..) | Was::Abschied(_) => Rang::Gefahr,
-        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) => Rang::Kram,
+        Was::Fertig(_) | Was::Verkauf(..) | Was::Beute(_) | Was::Geliefert(..) | Was::Ernte(..) | Was::Verdorben(..) | Was::Gesund(_) | Was::Heil(_) | Was::Bleibt(_) | Was::Umzug(_) | Was::Gehalten(_) | Was::Standgeld(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
 }
@@ -39,6 +39,7 @@ fn rang(w: &Was) -> Rang {
 fn dazu(alt: &mut Was, neu: &Was) -> bool {
     match (alt, neu) {
         (Was::Verkauf(w, n, t), Was::Verkauf(w2, n2, t2)) | (Was::Geliefert(w, n, t), Was::Geliefert(w2, n2, t2)) if w == w2 => (*n, *t) = (*n + n2, *t + t2),
+        (Was::Standgeld(n), Was::Standgeld(n2)) => *n += n2,
         (Was::Ernte(w, n), Was::Ernte(w2, n2)) | (Was::Verdorben(w, n), Was::Verdorben(w2, n2)) if w == w2 => *n += n2,
         // Three with a limp are one slip of paper.
         (Was::Verwundet(n), Was::Verwundet(m)) => {
@@ -423,7 +424,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Fehde(..) => Wunsch::Nah(m.ort),
         Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
-        Was::Verkauf(..) | Was::Geliefert(..) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
+        Was::Verkauf(..) | Was::Geliefert(..) | Was::Standgeld(_) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
         Was::Kirche(_) | Was::Pilger(_) => welt.kirche().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),
         Was::Vieh(..) => welt.vieh.bulle.as_ref().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.weide))),
         Was::Meister(..) => welt.baumeister.da.as_ref().map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
@@ -554,7 +555,7 @@ impl Werk {
             let zahl = match &m.was {
                 Was::Verkauf(_, _, t) => format!("+{t}"),
                 Was::Geliefert(_, n, _) | Was::Ernte(_, n) => format!("+{n}"),
-                Was::Lohn(_, t) => format!("+{t}"),
+                Was::Lohn(_, t) | Was::Standgeld(t) => format!("+{t}"),
                 Was::Verdorben(_, n) => format!("−{n}"),
                 _ if *mal > 1 => format!("{mal}×"),
                 _ => String::new(),
@@ -563,7 +564,7 @@ impl Werk {
             s.add_child(&self.bild(bild(ordner, &name), 32., ""));
             match &m.was {
                 Was::Fertig(_) => s.add_child(&self.bild(bild("knopf", "ja"), 20., "")),
-                Was::Verkauf(..) => s.add_child(&self.bild(bild("ware", "taler"), 22., "")),
+                Was::Verkauf(..) | Was::Standgeld(_) => s.add_child(&self.bild(bild("ware", "taler"), 22., "")),
                 _ => {}
             }
             if !zahl.is_empty() {

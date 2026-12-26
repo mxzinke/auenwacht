@@ -4669,7 +4669,7 @@ impl Werk {
         let zeichen = |n: i32| if n < 0 { format!("−{}", -n) } else { format!("+{n}") };
         for p in P::ALLE {
             let (o, n, was) = match p {
-                P::Verkauf => ("knopf", "markt", "Verkauft"),
+                P::Verkauf => ("knopf", "markt", "Verkauft, dazu Standgeld und Zeche"),
                 P::Herren => ("rang", "burg", "Lohn der Nachbarn"),
                 P::Dank => ("grund", "dank", "Dank und Funde"),
                 P::Einkauf => ("knopf", "karre", "Eingekauft"),
@@ -4918,7 +4918,7 @@ impl Werk {
         g.add_child(&self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt));
         g.add_child(&self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut));
         if crate::zeichenfaden::moeglich() {
-            g.add_child(&self.schalter("Zeichnet nebenher", halb, s.zeichenfaden, "Entlastet den Rechner, ab dem nächsten Start. Noch in der Erprobung", Wunsch::Zeichenfaden));
+            g.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
         }
         v.add_child(&g);
         let drittel = (breit - 16.) / 3.;

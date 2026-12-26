@@ -8,7 +8,7 @@ use regeln::kampf::ATEMPAUSE;
 use regeln::kasse::{SOLD, UNTERHALT};
 use regeln::leben::BETTEN;
 use regeln::leute::{AM_BRUNNEN, ELEND, SPALTEN, STUMPF, WINTERGEDULD, bleibt_frei, fuhrlast};
-use regeln::markt::{Gast, LEIHE, LOHNT_DEN_WEG, SCHLUSS, kommen};
+use regeln::markt::{GELAEUT, Gast, LEIHE, LOHNT_DEN_WEG, RUF, SATT as SATT_AB, SCHLUSS, STANDGELD, kommen};
 use regeln::nachtleben::BACKZEIT;
 use regeln::not::{ANKUNFT, BEET, BISS, ERHOLT, FOLGEN, FROH, GARBEN, HEIZT, JE_LAST, KARG, LUST, SATT, SCHUR, VERDIRBT, speisekammer};
 use regeln::strasse::{Decke, JE_STEIN, schwung};
@@ -236,6 +236,7 @@ impl Kapitel {
 }
 impl Seite {
     /// The whole book from front to back.
+    #[cfg(any(test, werkzeug))]
     pub fn alle() -> Vec<Seite> {
         let mut v: Vec<Seite> = Kapitel::ALLE.into_iter().flat_map(|k| std::iter::once(Seite::Kapitel(k)).chain(k.inhalt().into_iter().flat_map(|g| g.1))).collect();
         let mut da = std::collections::HashSet::new();
@@ -1125,6 +1126,7 @@ fn thema(x: Thema) -> Eintrag {
             vec![
                 reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort("Händler")]),
                 reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er, am Burgtor")]),
+                reihe("Standgeld", vec![Bild(z("rang", "dorf"), (STANDGELD * Rang::Dorf as i32).to_string(), "Im Dorf"), Bild(z("rang", "marktflecken"), (STANDGELD * Rang::Marktflecken as i32).to_string(), "Im Marktflecken"), Bild(z("rang", "stadt"), (STANDGELD * Rang::Stadt as i32).to_string(), "In der Stadt"), wort("Taler von jedem Händler")]),
                 reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag"), Zeile, b(Art::Gaestehaus), wort("bis zum nächsten Abend")]),
                 reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort("und mit"), b(Art::Marktkreuz), wort("auch im Frühling")]),
             ],
@@ -1137,7 +1139,7 @@ fn thema(x: Thema) -> Eintrag {
                 reihe("Am Anfang", vec![taler("Wert + 1"), wort("beim Kaufen"), taler("Wert"), wort("beim Verkaufen")]),
                 reihe("Bewegt sich", vec![wort(format!("um 1 Taler nach {} Ladungen", regeln::markt::JE_TALER[0])), Zeile, wort(format!("Jahrmarkt: nach {}", regeln::markt::JE_TALER[1]))]),
                 reihe("Länger stabil", vec![b(Art::Glockenturm), wort(format!("+{}", regeln::markt::MEHR)), Bild(z("grund", "wort"), format!("bis +{}", 3 * regeln::markt::MEHR), "Guter Kunde: Wer viel mit einem Händler handelt, bekommt festere Preise")]),
-                reihe("Sinkt", vec![Bild(z("lage", "voll"), String::new(), "Die Täler sind satt"), wort(format!("um 1, wenn {:.0} Ladungen einer Ware verkauft sind", regeln::markt::SATT))]),
+                reihe("Sinkt", vec![Bild(z("lage", "voll"), String::new(), "Die Täler sind satt"), wort("um 1 je"), Bild(z("rang", "marktflecken"), format!("{SATT_AB:.0}"), "Im Marktflecken"), Bild(z("rang", "stadt"), format!("{:.0}", SATT_AB + RUF), "In der Stadt"), wort("Ladungen einer Ware"), Zeile, b(Art::Glockenturm), wort(format!("+{GELAEUT:.0}"))]),
                 reihe("Billiger", vec![t(T::Strassen), wort("feste Hauptstraße: Waren von weit her −1")]),
             ],
             "Verkauf jedem Händler ein bisschen statt einem alles. Nach der Ernte ist Korn billig, im Winter sind Korn, Kohl, Fisch und Brennholz teurer. Ab dem Marktflecken wird jede Ware billiger, die du dauernd in Massen verkaufst, und erholt sich, wenn du sie behältst.".into(),

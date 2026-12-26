@@ -147,6 +147,8 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
             }
             if abende {
                 lehrt.push(format!("{saat:>3} T{:>2} {:?} L{} frei {} W{} Kasse {} Zahltag in {} kostet {} | {:?} | {} | {}", w.tag(), w.rang, w.einwohner(), w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count(), w.dorf().filter(|m| w.ist_wache(m)).count(), w.taler, w.zahltag_in(), if w.zahlt_sold() { w.sold_gesamt() + w.unterhalt() } else { 0 }, w.woche(), Ware::ALLE.iter().filter(|&&x| w.bestand(x) > 0).map(|&x| format!("{} {}", x.name(), w.bestand(x))).collect::<Vec<_>>().join(", "), w.bauten.iter().filter(|b| !b.fertig() && !b.art.wehr()).map(|b| format!("{:?}", b.art)).collect::<Vec<_>>().join(",")));
+                let zahl: Vec<_> = Art::ALLE.into_iter().filter(|a| a.plan().haende > 0 && !a.wehr()).map(|a| (a, w.bauten.iter().filter(|b| b.art == a && b.fertig()).count(), w.leute.iter().filter(|m| m.arbeit.and_then(|i| w.bau(i)).is_some_and(|b| b.art == a)).count())).filter(|x| x.1 > 0).map(|x| format!("{:?} {}/{}", x.0, x.1, x.2)).collect();
+                lehrt.push(format!("      {}", zahl.join(", ")));
             }
         }
         if h == 23 && w.tag() % JAHRESZEIT == JAHRESZEIT - 1 {
