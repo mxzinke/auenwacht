@@ -45,6 +45,7 @@ mod winter;
 mod wochenmarkt;
 mod zahltag;
 mod zuchtbulle;
+mod zuzug;
 
 /// A file nobody names here would never be tried.
 #[test]

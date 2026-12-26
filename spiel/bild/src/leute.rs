@@ -2161,7 +2161,7 @@ fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3
 const ARMWEIT: f32 = 0.36;
 const IM_ARM: [&str; 17] = ["stein", "korn", "mehl", "korb_brot", "kohl", "salzfisch", "fass", "wolle", "eisen", "werkzeug", "waffen", "salz", "tuch", "wein", "kohle", "glaskiste", "erzkorb"];
 fn flach_ein(v: Vector3) -> Vector3 {
-    Vector3::new(v.x, 0., v.z).normalized()
+    crate::formen::richtung(Vector3::new(v.x, 0., v.z), Vector3::BACK)
 }
 // Project the split grain onto the bark, whatever the trunk radius.
 fn kerbe(knoten: &mut Gd<Node3D>) -> Gd<Decal> {
@@ -2636,7 +2636,7 @@ fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schri
     if da {
         (g.ort, g.platz) = (ziel, naechster);
     } else {
-        g.ort += weg.normalized() * schritt;
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
     }
     let leiter = g.platz.min(naechster) == -2;
     g.blick = if leiter { hin } else { zur };
@@ -2686,7 +2686,7 @@ fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) 
     if da {
         (g.ort, g.platz) = (ziel, naechster);
     } else {
-        g.ort += weg.normalized() * schritt;
+        g.ort += crate::formen::richtung(weg, Vector3::ZERO) * schritt;
     }
     let steht = da && naechster == soll;
     let leiter = g.platz.min(naechster) == -2;

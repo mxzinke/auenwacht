@@ -15,6 +15,7 @@ mod obst;
 mod pfade;
 pub mod profil;
 mod strasse;
+pub mod vorab;
 mod wald;
 pub use boden::draussen;
 pub use licht::Wetter;
@@ -111,6 +112,7 @@ impl Landschaft {
         let p = profil::teil("Land Felder");
         self.kraut.weiter(&welt.land);
         self.kraut.frost(welt.eis.dick);
+        self.kraut.verschneit(self.licht.wetter.schnee);
         self.korn.zeige(welt, ebnen.as_ref(), dt);
         self.beete.zeige(welt, ebnen.as_ref(), dt);
         drop(p);

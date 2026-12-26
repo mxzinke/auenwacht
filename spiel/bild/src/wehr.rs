@@ -275,15 +275,11 @@ impl Belagerung {
             }
         }
     }
-    /// How far the trunk has swung, -1 drawn back, 1 at the gate.
-    pub fn schwung(&self) -> f32 {
-        self.schwung
-    }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 3], rammtakt: f32, dt: f32) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {
-            let hoch = (o - u).normalized();
-            let quer = Vector3::UP.cross(hoch).normalized();
+            let hoch = crate::formen::richtung(o - u, Vector3::UP);
+            let quer = crate::formen::richtung(Vector3::UP.cross(hoch), Vector3::RIGHT);
             let lang = (o - u).length() + 0.5;
             soll.insert(id, (((lang * 10.).round() as u32).min(99), Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), u), 130.));
         };
@@ -355,8 +351,8 @@ impl Belagerung {
                 Vector3::new(p[0], welt.land.y(p) + hoch, p[1])
             };
             let (h, v) = (boden(-halb), boden(halb));
-            let vor = (v - h).normalized();
-            let quer = Vector3::UP.cross(vor).normalized();
+            let vor = crate::formen::richtung(v - h, Vector3::BACK);
+            let quer = crate::formen::richtung(Vector3::UP.cross(vor), Vector3::RIGHT);
             let ziel = Transform3D::new(Basis::from_cols(quer, vor.cross(quer), vor), (h + v) * 0.5);
             let Some(ist) = ist else { return ziel };
             // Let go it falls, then it rolls to where there is room.

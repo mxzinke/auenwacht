@@ -5,6 +5,7 @@ global uniform float tageslicht;
 instance uniform float licht : instance_index(2) = 0.0;
 varying flat float los;
 
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex() {
     if (UV2.x > fortschritt + 0.0005) VERTEX = vec3(0.);
     los = UV2.y < 0. ? -1. : fract(UV2.y + dot(MODEL_MATRIX[3].xz, vec2(.231,.413)));
@@ -58,4 +59,6 @@ void fragment() {
         float hell = (1.25-.35*clamp(UV.y,-1.4,1.4))*(.65+.7*fract(zufall*7.3));
         EMISSION = mix(EMISSION,(ton*ton*.80+ton*.16+vec3(.055,.020,.003))*hell*licht*(.985+.25*(flackern-1.))*(1.-.96*blei),bunt);
     }
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+    RADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
 }

@@ -789,13 +789,20 @@ impl Tiere {
         }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
-        let auge = feld.auge;
         self.takt -= dt;
         let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
         if n != self.gezaehlt || self.takt < 0. {
             (self.gezaehlt, self.takt) = (n, 4.);
             self.zaehle(welt);
         }
+        crate::heil::mit(self, |s| &mut s.herde, |s, herde| s.treibe(herde, welt, haeuser, feld, tempo, dt, schlaege));
+        self.gespanne(welt, feld, tempo, dt);
+        self.vieh(welt, feld, tempo, dt);
+    }
+    /// The herd is taken out meanwhile, for each of them also looks at the others.
+    #[allow(clippy::too_many_arguments)]
+    fn treibe(&mut self, herde: &mut Vec<Tier>, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+        let auge = feld.auge;
         let nacht = welt.nacht();
         let regen = welt.regnet();
         let mut leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
@@ -806,13 +813,12 @@ impl Tiere {
             .collect();
         Self::vieh_leute(welt, &mut leute);
         let zeit = dt * tempo;
-        let mut herde = std::mem::take(&mut self.herde);
         // Where the flock stands or is heading: wool needs room.
         self.wolle.clear();
         self.wolle.extend(herde.iter().filter(|t| t.sorte == Sorte::Schaf).map(|t| (t.heim, t.nr, t.ort, t.ziel.unwrap_or(t.ort))));
         self.muetter.clear();
         self.muetter.extend(herde.iter().filter(|t| t.nr == 1).map(|t| (t.heim, t.sorte, t.ort)));
-        let schub = schub(&herde, &leute);
+        let schub = schub(herde, &leute);
         for (i, t) in herde.iter_mut().enumerate() {
             let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
             // Hens sleep in their house, pigs too, and hens do not care for wet feathers.
@@ -896,9 +902,6 @@ impl Tiere {
             t.tritt(welt, feld, zeit);
             t.bewege(takt * dt, zeigt && (t.frisch || feld.regt(t.heim * 5 + t.nr, p, t.sorte.hoch() * t.groesse)));
         }
-        self.herde = herde;
-        self.gespanne(welt, feld, tempo, dt);
-        self.vieh(welt, feld, tempo, dt);
     }
     fn mahlzeit(&mut self, t: &mut Tier, welt: &Welt, dt: f32) -> bool {
         if t.hunger.platz.is_none() {

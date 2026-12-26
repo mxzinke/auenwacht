@@ -250,34 +250,39 @@ impl Boden {
         let (i, j) = (nr % BREITE * KACHEL, nr / BREITE * KACHEL);
         let mut boden = Netz::default();
         let mut wasser = Netz::default();
-        let mut ufer = false;
+        let mut nass = std::collections::HashMap::new();
         let fliesst = hat_bach(land);
         for z in j..=j + KACHEL {
             for x in i..=i + KACHEL {
                 let (u, v) = (x as f32 - 128., z as f32 - 128.);
                 let h = land.hoehe[z * (N + 1) + x];
-                let n = Vector3::new(land.y([u - 1., v]) - land.y([u + 1., v]), 2., land.y([u, v - 1.]) - land.y([u, v + 1.])).normalized();
+                let y = |u: f32, v: f32| sohle([u, v], land.y([u, v]));
+                let n = Vector3::new(y(u - 1., v) - y(u + 1., v), 2., y(u, v - 1.) - y(u, v + 1.)).normalized();
                 let uv = Vector2::new(u, v);
                 let bach = if fliesst { self.nass(x, z) } else { 0. };
-                let a = boden.punkt(Vector3::new(u, h, v), n, Color::from_rgb(bach, 0., 0.), uv);
-                wasser.punkt(Vector3::new(u, 0., v), Vector3::UP, stroemung(land, [u, v], h), Vector2::new(h, 0.));
+                let a = boden.punkt(Vector3::new(u, sohle([u, v], h), v), n, Color::from_rgb(bach, 0., 0.), uv);
                 if x > i && z > j {
                     let oben = a - (KACHEL + 1) as i32;
                     boden.viereck(oben - 1, oben, a, a - 1);
                     // The water plane can only show where a corner meets it.
-                    let k = z * (N + 1) + x;
-                    if [k, k - 1, k - N - 1, k - N - 2].iter().any(|&i| land.hoehe[i] <= 0.) {
-                        wasser.viereck(oben - 1, oben, a, a - 1);
-                        ufer = true;
+                    let ecken = [[x - 1, z - 1], [x, z - 1], [x, z], [x - 1, z]];
+                    if ecken.iter().any(|[x, z]| land.hoehe[z * (N + 1) + x] <= 0.) {
+                        // Only corners it needs: while water is in sight, or its box is, the chip copies the whole picture for it.
+                        let e = ecken.map(|[x, z]| {
+                            let (p, h) = ([x as f32 - 128., z as f32 - 128.], land.hoehe[z * (N + 1) + x]);
+                            *nass.entry([x, z]).or_insert_with(|| wasser.punkt(Vector3::new(p[0], 0., p[1]), Vector3::UP, stroemung(land, p, h), Vector2::new(h, sohle(p, h))))
+                        });
+                        wasser.viereck(e[0], e[1], e[2], e[3]);
                     }
                 }
             }
         }
         let k = &mut self.stuecke[nr];
         k.grund.set_mesh(&boden.fertig(&self.erde));
-        k.fluss.set_visible(ufer);
-        if ufer {
+        k.fluss.set_visible(!nass.is_empty());
+        if !nass.is_empty() {
             k.fluss.set_mesh(&wasser.fertig(if self.gefroren { &self.eis } else { &self.see }));
+            crate::vorab::wasser(&mut k.fluss);
         }
     }
     pub fn ebnen(&mut self, land: &Land) -> Option<Aenderung> {
@@ -598,6 +603,19 @@ impl Boden {
         std::thread::spawn(move || hin.send(grundriss(schatten.to_vec(), &daten, &liste, &stege)));
     }
 }
+/// The bed of the lake as one sees it: a shelf of gravel that is broad here and narrow there, and only then the deep.
+/// The rules know nothing of it, for them the water is as deep as it always was.
+pub fn sohle(p: [f32; 2], h: f32) -> f32 {
+    if h >= 0. {
+        return h;
+    }
+    let stufe = |a: f32, b: f32, x: f32| {
+        let t = ((x - a) / (b - a)).clamp(0., 1.);
+        t * t * (3. - 2. * t)
+    };
+    let flach = 0.75 - 0.53 * stufe(0.35, 0.62, rauschen(p[0] / 9., p[1] / 9., 8101));
+    h * (flach + (1. - flach) * stufe(0.35, 2., -h))
+}
 /// Water runs over the ground somewhere, not only in lakes.
 pub fn hat_bach(land: &Land) -> bool {
     land.wesen.baeche || !land.wesen.furten.is_empty()
@@ -653,6 +671,7 @@ fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
             let mut k = MeshInstance3D::new_alloc();
             k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
             k.set_mesh(&n.fertig(&stoff));
+            crate::vorab::wasser(&mut k);
             eltern.add_child(&k);
         }
     }
@@ -783,7 +802,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
                     let wald = wildnis(p.x + land.wesen.ferne, p.z) * (d / 5.).min(1.) * ((fluss - 6.) / 9.).clamp(0., 1.);
                     if !land.wesen.fluss.is_empty() {
                         let farbe = stroemung(land, [p.x, p.z], hier);
-                        let b = wasser.punkt(Vector3::new(p.x, 0., p.z), Vector3::UP, farbe, Vector2::new(hier, 0.));
+                        let b = wasser.punkt(Vector3::new(p.x, 0., p.z), Vector3::UP, farbe, Vector2::new(hier, sohle([p.x, p.z], hier)));
                         tiefen[j % 2][i as usize] = hier;
                         let i = i as usize;
                         if j > 0 && i > 0 && tiefen.iter().any(|t| t[i] <= 0. || t[i - 1] <= 0.) {
@@ -791,7 +810,7 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
                             nass = true;
                         }
                     }
-                    let a = n.punkt(Vector3::new(p.x, h(0., 0.), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
+                    let a = n.punkt(Vector3::new(p.x, sohle([p.x, p.z], hier), p.z), normale, Color::from_rgb(wald, 0., 0.), Vector2::new(p.x, p.z));
                     if j > 0 && i > 0 {
                         n.viereck(a - 1, a, a - 33, a - 34);
                     }
@@ -887,6 +906,27 @@ mod tests {
         let mut nachher = vorher.clone();
         nachher[z * (N + 1) + x] = 0.5;
         Aenderung::neu(&vorher, &nachher)
+    }
+    #[test]
+    fn die_kiesbank_bleibt_unter_wasser() {
+        let (mut breit, mut schmal) = (1f32, 0f32);
+        for k in 0..400 {
+            let p = [(k % 20) as f32 * 11.3 - 110., (k / 20) as f32 * 11.3 - 110.];
+            assert_eq!(sohle(p, 0.7), 0.7);
+            assert_eq!(sohle(p, 0.), 0.);
+            let mut vor = 0.;
+            for t in 1..=32 {
+                // Always deeper towards the middle, never deeper than the rules have it.
+                let h = -0.1 * t as f32;
+                let s = sohle(p, h);
+                assert!(s < vor && s >= h, "{p:?} {h} {s} {vor}");
+                vor = s;
+            }
+            assert!((vor + 3.2).abs() < 0.001);
+            let anteil = sohle(p, -0.5) / -0.5;
+            (breit, schmal) = (breit.min(anteil), schmal.max(anteil));
+        }
+        assert!(breit < 0.35 && schmal > 0.7, "Bank {breit} bis {schmal}");
     }
     #[test]
     fn kachelgrenze_teilt_die_neigung() {

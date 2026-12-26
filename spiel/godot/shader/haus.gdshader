@@ -29,6 +29,7 @@ varying float luv;
 varying float sockel;
 varying float hoehe;
 #include "res://natur/gestein.gdshaderinc"
+#include "res://natur/luftlicht.gdshaderinc"
 
 // Gold tower over a silver river, with an embroidered edge.
 vec3 wappen(vec2 uv) {
@@ -171,17 +172,19 @@ void fragment() {
 	}
 	// Wet clay goes deeper and redder, never pink.
 	farbe *= mix(vec3(1.0), (uv.z==4. || uv.z==5.) && COLOR.r>COLOR.b ? vec3(.80,.60,.50) : vec3(.72), feucht * (1.0 - weiss));
-	ALBEDO = mix(mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.76,.77,.81),vec3(.64,.68,.76),smoothstep(.42,.76,schnee)),tageslicht), weiss), tonung.rgb, tonung.a);
+	vec3 decke=farbe;
+	if (schnee>0.) decke=mix(farbe, mix(vec3(.80,.84,.89),vec3(.60,.665,.77),smoothstep(.42,.76,schnee))*(.90+.22*texture(bild,vec3(ort.xz*.07,2.)).r)*mix(vec3(1.),mix(vec3(.76,.77,.81),vec3(.64,.68,.76),smoothstep(.42,.76,schnee)),tageslicht), weiss);
+	ALBEDO = mix(decke, tonung.rgb, tonung.a);
+	vec3 flach=NORMAL;
 	if (fels) NORMAL=mat3(VIEW_MATRIX)*normalize(mix(rau,glatt,.8*weiss));
 	else {
-		NORMAL_MAP = texture(bild_n, uv).rgb;
-		NORMAL_MAP_DEPTH = tiefe * (1.0 - weiss * 0.7);
+		NORMAL = erhaben(NORMAL,TANGENT,BINORMAL,texture(bild_n,uv).rg,tiefe*(1.-weiss*.7));
 	}
-	ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));
-	if (fels) ROUGHNESS=.97;
 	float dach=(uv.z==4. || uv.z==5. || uv.z==8.) ? 1. : 0.;
-	// Dry clay does not gleam against the light.
-	ROUGHNESS=mix(ROUGHNESS,max(ROUGHNESS,.96),dach);
+	// Dry clay does not gleam against the light: rougher than any point of its picture, so nobody needs to look that up.
+	if (dach>0.) ROUGHNESS=.96;
+	else ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));
+	if (fels) ROUGHNESS=.97;
 	float film=feucht*(1.-weiss)*dach*smoothstep(.18,.78,oben);
 	// Rough enough that no single tile flashes like a mirror.
 	ROUGHNESS=mix(ROUGHNESS,.58,film);
@@ -200,13 +203,16 @@ void fragment() {
 		float lippe=smoothstep(.19,.254,UV2.y-uv.z);
 		float first=smoothstep(.922,.97,oben);
 		float saum=dach*(1.-weiss)*smoothstep(.18,.46,oben)*(.057*lippe+.48*first);
-		float seite=smoothstep(-.76,.45,dot(sonnenlicht,mat3(INV_VIEW_MATRIX)*NORMAL));
+		float seite=smoothstep(-.76,.45,dot(sonnenlicht,mat3(INV_VIEW_MATRIX)*flach));
 		EMISSION+=vec3(1.52,.62,.086)*tief*saum*(.17+.77*gegen*gegen)*(.24+.76*seite);
 	}
 	if (film>.01) {
-		float glanz=clamp(1.-abs(dot(NORMAL,VIEW)),0.,1.);
+		float glanz=clamp(1.-abs(dot(flach,VIEW)),0.,1.);
 		EMISSION+=(farbe*.6+vec3(.022,.028,.034))*film*glanz*glanz*(.13+.87*tageslicht);
 	}
 	AO = schatten * mix(.57,1.,sockel);
 	AO_LIGHT_AFFECT = 0.35;
+	IRRADIANCE = himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
+	RADIANCE = himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL));
+	FOG = dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
 }

@@ -25,3 +25,11 @@ Die Regeln kennen Godot nicht. Das Bild ändert den Zustand nie selbst, es schic
 - **Dagegen spricht:** Abends und nachts ist Godot langsamer, weil 90 Lampen einzeln gerechnet werden. Der Start dauert zu lang. Beides ist noch offen.
 
 Was bisher half: Das Gelände und die feinen Formen werfen keinen Schatten mehr, grobe Formen übernehmen das. Auf dem Entwicklungsrechner sank die Zeit je Bild im Dorf von 68 auf 59 ms, an der Burg von 131 auf 106 ms.
+
+## Woran das Bild spart
+
+- **Häuser haben Stufen.** `formen::rohnetz_haus` legt zu jeder Form drei kürzere Eckenlisten an, Godot wechselt, wenn der Unterschied unter einen Bildpunkt fällt. Die erste lässt weg, was von außen nie zu sehen ist: `zimmerei/src/blick.rs` schaut dafür aus 45 Richtungen auf das fertige Haus.
+- **Himmelslicht wird gerechnet.** `licht.rs` fasst Himmel und Gegenlicht in drei Matrizen zusammen, `natur/luftlicht.gdshaderinc` macht daraus Licht im Schatten und Dunst. Jeder beleuchtete Shader muss die Datei einbinden und `IRRADIANCE` setzen, sonst bekommt er nur eine einzige Farbe.
+- **Tiefe und Bild nur einmal.** Kantenlicht, Wasser und Regen lesen über `natur/vorab.gdshaderinc`, was der erste Durchgang schon hat (`vorab.rs`). `hint_depth_texture` und `hint_screen_texture` in einem sichtbaren Shader lösen eine zweite Auflösung und eine Kopie aus, das kostet auf dem Entwicklungsrechner 3 bis 5 ms.
+- **Ferne Halme sind nur ein Dreieck.** Wer außer Reichweite ist, fragt im Shader keine einzige Karte ab.
+- **Stoffe sind BC7,** Normalen RGTC. Nicht verdichtet sind Bilder, deren Zahlen etwas bedeuten (`pflasterlage`, `streu`, `windbild`, `feld`).

@@ -8,6 +8,7 @@ uniform float fels;
 varying vec3 ort;
 varying vec3 flanke;
 varying vec3 ton;
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
     ort=VERTEX;
     flanke=NORMAL;
@@ -33,4 +34,5 @@ void fragment(){
     c=mix(c,vec3(.63,.69,.79),eis*smoothstep(.55,.82,n.y+.1*(k.g-.5)));
     ALBEDO=mond(c*wolkenschatten(UV)*(.93+.14*k.r));
     ROUGHNESS=1.;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

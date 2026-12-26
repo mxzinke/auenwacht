@@ -664,25 +664,23 @@ fn ein_gepflasterter_weg_und_ein_fest_halten_das_wort() {
     w.bilanz().unwrap();
 }
 
-/// The same orders as in the beginner's diary. Allow a missed shift, but not a missed year.
+/// The same orders as in the beginner's diary, in forty-eight valleys. Each of them owes a quiet player all of it: roof, fish, field,
+/// a full harvest and his own bread before the first snow. Only the pace may differ, and that by little.
 #[test]
 fn vom_ersten_stamm_zum_ersten_brot() {
     use Art::*;
     use welt::Was;
     use wunsch::Rang;
-    // A step more or less shifts everything after it. Over 128 seeds every seventh village is a festival late:
-    // so each seed owes the early dates, and only most of them the late ones.
     let von: u64 = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
+    // Two days before winter. The bread is due then, and in nine of ten valleys half an hour before.
+    const ENDE: f64 = 205.;
     let tal = |saat: u64| {
-        let (mut voll, mut satt, mut dorf, mut frueh, mut spaet) = (0, 0, 0, 0, 0);
         let mut w = Welt::neu(saat);
         let start = w.zeit;
         let mut suche = spieler::Suche::default();
-        let mut zeiten = Vec::new();
-        let mut brot = None;
-        let mut saatzeit = None;
-        let mut ernte = Vec::new();
-        while w.zeit - start < 190. * 60. {
+        let (mut zeiten, mut ernte) = (vec![], vec![]);
+        let (mut brot, mut saatzeit, mut dorf) = (None, None, None);
+        while w.zeit - start < ENDE * 60. {
             let vorher = w.gemeldet;
             w.schritt();
             let takt = (w.zeit * 10.) as u64;
@@ -704,10 +702,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                         // A minstrel may have planned one for this very evening, that begins the second after.
                         assert!(w.feier.as_ref().is_some_and(|f| f.laeuft && w.fest > 0. || f.ab < w.zeit + 1.), "Saat {saat}: {:?}", w.feier);
                     }
-                    Was::Rang(Rang::Dorf) => {
-                        println!("Saat {saat}: Dorf nach {minute:.0} min");
-                        frueh += (minute < 75.) as u32
-                    }
+                    Was::Rang(Rang::Dorf) => dorf = dorf.or(Some(minute)),
                     Was::Ernte(Ware::Korn, _) if w.tag() == 8 => {
                         ernte = w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif).collect();
                     }
@@ -718,38 +713,69 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                 brot.get_or_insert(minute);
             }
         }
-        let bis = |art, frist: f64| zeiten.iter().any(|&(a, t)| a == art && t <= frist);
-        // The first twelve owe every early date. The other thirty-six are there for the counting: a missed date makes them one of the late ones.
-        let fristen = [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.)];
-        for (art, frist) in fristen {
-            assert!(bis(art, frist) || saat >= von + 12, "Saat {saat}: {art:?} fehlt nach {frist} min: {zeiten:?}");
-        }
-        spaet += fristen.iter().any(|&(art, frist)| !bis(art, frist)) as u32;
-        // Over 160 seeds each of these is late in three to four of a hundred.
-        spaet = spaet.max([(Steinbruch, 140.), (Weg, 155.), (Muehle, 170.)].iter().any(|&(art, frist)| !bis(art, frist)) as u32);
-        assert!(saatzeit.is_some_and(|tag| tag < 6) || saat >= von + 12, "Saat {saat}: erst an {saatzeit:?} gesät");
-        // A field sown late may still be thin, but one must stand full.
-        voll += ernte.iter().any(|&n| n >= 12) as u32;
-        satt += brot.is_some_and(|t| t < 185.) as u32;
-        println!("Saat {saat}: Brot nach {brot:.0?} min, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
-        dorf += (w.rang >= Rang::Dorf) as u32;
         w.bilanz().unwrap();
-        [voll, satt, dorf, frueh, spaet]
+        println!("Saat {saat}: Dorf {dorf:.0?}, Brot {brot:.0?}, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
+        let mut fehlt = vec![];
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Weg, 180.), (Muehle, 170.), (Backstube, 195.)] {
+            if !zeiten.iter().any(|&(a, t)| a == art && t <= frist) {
+                fehlt.push(format!("{art:?} nach {frist:.0} min"));
+            }
+        }
+        if saatzeit.is_none_or(|tag| tag >= 6) {
+            fehlt.push(format!("Saat, gesät am Tag {saatzeit:?}"));
+        }
+        // A field sown late may still be thin, but one must stand full.
+        if !ernte.iter().any(|&n| n >= 12) {
+            fehlt.push(format!("ein volles Feld: {ernte:?}"));
+        }
+        if brot.is_none() {
+            fehlt.push("Brot vor dem Winter".into());
+        }
+        if !fehlt.is_empty() {
+            println!("Saat {saat}: {} fehlt, {zeiten:.0?}", fehlt.join(", "));
+        }
+        (saat, fehlt, brot.is_some_and(|t| t < 185.), dorf)
     };
     let tal = &tal;
-    // Twelve seeds stood on the edge: 6 of 12 here, 3 to 5 in the next blocks. Forty-eight tell luck from a change.
-    let alle: Vec<[u32; 5]> = std::thread::scope(|s| (0..4).map(|k| s.spawn(move || (von..von + 48).skip(k).step_by(4).map(tal).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
-    let [voll, satt, dorf, frueh, spaet] = [0, 1, 2, 3, 4].map(|i| alle.iter().map(|x| x[i]).sum::<u32>());
-    assert!(voll >= 40, "volle Felder nur in {voll} von 48");
-    assert!(spaet <= 6, "Steinbruch, Weg oder Mühle in {spaet} von 48 zu spät");
-    // The keep takes the stone first, and the oven waits for it. Counted over seeds 0 to 47: bread in 19, once it was five of six.
-    // Fewer than fourteen is no bad luck any more.
-    assert!(satt >= 14, "Brot nur in {satt} von 48");
+    let alle: Vec<_> = std::thread::scope(|s| (0..4).map(|k| s.spawn(move || (von..von + 48).skip(k).step_by(4).map(tal).collect::<Vec<_>>())).collect::<Vec<_>>().into_iter().flat_map(|t| t.join().unwrap()).collect());
+    let arm: Vec<_> = alle.iter().filter(|x| !x.1.is_empty()).map(|x| (x.0, &x.1)).collect();
+    assert!(arm.is_empty(), "nicht jedes Tal ernährt seinen Herrn: {arm:?}");
+    let satt = alle.iter().filter(|x| x.2).count();
+    assert!(satt >= 44, "Brot nur in {satt} von 48 vor der 185. Minute");
     // Families come as soon as a house stands empty, so building sets the pace. An hour is still too soon.
+    let frueh = alle.iter().filter(|x| x.3.is_some_and(|t| t < 75.)).count();
     assert!(frueh <= 6, "{frueh} von 48 schon vor 75 min ein Dorf");
-    assert!(dorf >= 40, "Dorf nur in {dorf} von 48");
+    let dorf = alle.iter().filter(|x| x.3.is_some()).count();
+    assert!(dorf >= 44, "Dorf nur in {dorf} von 48");
 }
 
+/// The fence of the first field was finished an hour too late. It is sown the next morning all the same and bears, if thinly;
+/// one that has given its winter corn that day is not sown twice.
+#[test]
+fn der_neue_acker_darf_einen_tag_spaeter() {
+    let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
+    w.offen = wunsch::REIHE.iter().position(|a| *a == Art::Acker).unwrap();
+    w.stelle_hin(Art::Bauernhof, [26., 14.], 0.);
+    let felder: Vec<u32> = (0..2)
+        .map(|_| {
+            let (o, d) = w.anbauplaetze(Art::Acker)[0];
+            w.stelle_hin(Art::Acker, o, d)
+        })
+        .collect();
+    let (neu, alt) = (felder[0], felder[1]);
+    (w.bau_mut(alt).unwrap().garben, w.bau_mut(alt).unwrap().wuchs) = (9, 0.02);
+    w.zeit += 6. * TAG as f64;
+    assert_eq!((w.tag(), w.saat_in()), (6, 2));
+    while w.tag() < 8 || w.stunde() < 6. {
+        w.schritt();
+    }
+    let b = w.bau(neu).unwrap();
+    let voll = w.garben(b.ort);
+    assert!((6. ..0.95 * voll).contains(&(b.ernte() as f32)), "{} von {voll}", b.ernte());
+    assert_eq!(w.bau(alt).unwrap().reif, 0);
+    w.bilanz().unwrap();
+}
 #[test]
 fn das_gewand_bleibt_warm_auch_wenn_es_nicht_mehr_neu_ist() {
     use welt::Grund;

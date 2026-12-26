@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://70ceqedt0eaa"
-path="res://.godot/imported/balken.png-c96f477fa59310d4a9fe169be75cd778.ctex"
+path.bptc="res://.godot/imported/balken.png-c96f477fa59310d4a9fe169be75cd778.bptc.ctex"
+path.astc="res://.godot/imported/balken.png-c96f477fa59310d4a9fe169be75cd778.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://stoffe/balken.png"
-dest_files=["res://.godot/imported/balken.png-c96f477fa59310d4a9fe169be75cd778.ctex"]
+dest_files=["res://.godot/imported/balken.png-c96f477fa59310d4a9fe169be75cd778.bptc.ctex", "res://.godot/imported/balken.png-c96f477fa59310d4a9fe169be75cd778.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +42,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

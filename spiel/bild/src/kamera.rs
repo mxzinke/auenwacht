@@ -273,8 +273,17 @@ impl Kamera {
         self.knoten.look_at_from_position(ort, ziel);
         if let Some(mut l) = self.knoten.get_attributes().and_then(|l| l.try_cast::<godot::classes::CameraAttributesPractical>().ok()) {
             let weit = ort.distance_to(ziel);
-            l.set_dof_blur_far_distance(weit * 1.75 + 5.);
-            l.set_dof_blur_far_transition(weit * 3.4 + 12.);
+            let (ab, lang) = (weit * 1.75 + 5., weit * 3.4 + 12.);
+            // Looked at from above, even the upper rim of the picture lies too near to soften by half a pixel: then nobody has to work it out.
+            let rand = (self.knoten.get_fov() * 0.5).to_radians().tan();
+            let r = self.knoten.get_global_basis().col_c();
+            let sinkt = r.y - rand * r.x.hypot(r.z);
+            let an = sinkt <= 0. || ort.y / sinkt > ab + 0.14 * lang;
+            if l.is_dof_blur_far_enabled() != an {
+                l.set_dof_blur_far_enabled(an);
+            }
+            l.set_dof_blur_far_distance(ab);
+            l.set_dof_blur_far_transition(lang);
         }
         RenderingServer::singleton().global_shader_parameter_set("blickweite", &ort.distance_to(ziel).to_variant());
     }

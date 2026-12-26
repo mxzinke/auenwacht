@@ -1132,10 +1132,22 @@ impl Welt {
         let spaeter: u32 = self.bauten.iter().filter(|b| b.wehr.is_some() && b.fortschritt >= 1. && b.stufe < self.wehrziel.min(hoechste(b.art))).filter_map(|b| kosten(b.art, b.stufe + 1)).flat_map(|k| k.0).filter(|p| p.0 == w).map(|p| p.1 as u32).sum();
         (offen + spaeter).min(16)
     }
-    /// Ninety pieces of palisade swallow every trunk of a summer. As long as billets and trunks together
-    /// do not last a few days the next one is firewood, unless somebody has put this piece first.
-    pub(crate) fn ofen_vor_mauer(&self, b: &Bau) -> bool {
-        b.wehr.is_some() && self.zuerst != Some(b.id) && self.bestand(Brennholz) + 4 * self.bestand(Stamm) < self.holz_reicht()
+    /// Ninety pieces of palisade swallow every trunk of a summer. As long as billets and trunks together do not last
+    /// a few days the next one is firewood, and what roofs and saw wait for is theirs: else the bakehouse stands
+    /// without its two boards while thirty people look on. Unless somebody has put this piece first.
+    pub(crate) fn mauer_wartet(&self, b: &Bau, w: Ware) -> bool {
+        if b.wehr.is_none() || self.zuerst == Some(b.id) {
+            return false;
+        }
+        let bretter = self.am_bau_fehlt(Bretter) as u32;
+        match w {
+            Stamm => {
+                let da = self.bestand(Stamm);
+                self.bestand(Brennholz) + 4 * da < self.holz_reicht() || da <= self.am_bau_fehlt(Stamm) as u32 + bretter.saturating_sub(self.bestand(Bretter)).div_ceil(3)
+            }
+            Bretter => self.bestand(Bretter) <= bretter,
+            _ => false,
+        }
     }
     /// So many billets last a few days.
     pub(crate) fn holz_reicht(&self) -> u32 {

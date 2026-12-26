@@ -114,9 +114,9 @@ fn plan(g: &Gd<Skeleton3D>) -> Plan {
             // The same frame as griff() in bewegung/gelenke.py.
             let (h, f) = (such(h)?, such(f)?);
             let l = g.get_bone_rest(f as i32).origin;
-            let z = l.normalized();
+            let z = crate::formen::richtung(l, Vector3::BACK);
             let p = Vector3::new(0., 0.74, 0.66);
-            let y = (p - z * z.dot(p)).normalized();
+            let y = crate::formen::richtung(p - z * z.dot(p), Vector3::UP);
             Some((h, (y.cross(z) * (-0.019 * s) + z * 0.109) * (l.length() / 0.156)))
         })
         .collect();
@@ -160,7 +160,7 @@ fn netz(m: &Gd<Mesh>) -> Vec<[Vector3; 3]> {
 }
 /// The turn from one picture to the next as an axis times degrees.
 fn drehung(a: &Basis, b: &Basis) -> Vector3 {
-    let q = (a.orthonormalized().get_quaternion().inverse() * b.orthonormalized().get_quaternion()).normalized();
+    let q = crate::formen::drehung(a).get_quaternion().inverse() * crate::formen::drehung(b).get_quaternion();
     let q = if q.w < 0. { -q } else { q };
     let v = Vector3::new(q.x, q.y, q.z);
     let s = v.length();
@@ -241,7 +241,7 @@ impl Gliedmass {
         for (k, &i) in p.fuesse.iter().enumerate() {
             let zeh = posen[i].origin;
             // Who leans with the slope has it under him all the same.
-            let hoch = (zeh - o).dot(l.wurzel.basis.col_b().normalized());
+            let hoch = (zeh - o).dot(crate::formen::richtung(l.wurzel.basis.col_b(), Vector3::UP));
             s.tief[k] = hoch.clamp(-0.05, s.tief[k] + 0.01 * dt);
             let mass = p.mass.get(k).copied().unwrap_or(1.) * l.wurzel.basis.col_b().length();
             let unten = hoch < s.tief[k] + 0.014 * mass.max(0.2);
@@ -301,7 +301,7 @@ impl Gliedmass {
             let a = &s.alt;
             let mut arg = (0f32, 0usize);
             for i in 1..p.leib {
-                let lokal = |k: usize| a[k].0[p.vater[i].max(0) as usize].basis.orthonormalized().transposed() * a[k].0[i].basis.orthonormalized();
+                let lokal = |k: usize| crate::formen::drehung(&a[k].0[p.vater[i].max(0) as usize].basis).transposed() * crate::formen::drehung(&a[k].0[i].basis);
                 let b = [0, 1, 2, 3].map(lokal);
                 let z = zacke(drehung(&b[0], &b[1]), drehung(&b[1], &b[2]), drehung(&b[2], &b[3]));
                 if z > arg.0 {

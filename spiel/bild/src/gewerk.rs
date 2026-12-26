@@ -281,7 +281,7 @@ impl Sud {
     }
     fn zeige(&mut self, welt: &Welt, b: &Bau, s: Option<&Schritt>, abend: f32, zeit: f32, dt: f32) {
         let (mut stehen, mut soll, mut dreht) = (0, 0.28, 0.);
-        let mut geholt = 0;
+        let geholt;
         if let Some(s) = s {
             // Two empty ones are carried over first, one after the other.
             let kommt = noch(s.wer, Haltung::Ablegen);
@@ -339,7 +339,7 @@ impl Bruch {
             let s = alle.iter().find(|s| s.was == Haltung::Brechen && s.jetzt && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
             zeig(m, s.is_some());
             let Some(s) = s else { continue };
-            let v = Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]).normalized();
+            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
             let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             if self.1 {
                 m.set_position(fuss + v * 0.5);

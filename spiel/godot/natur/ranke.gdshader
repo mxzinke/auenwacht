@@ -10,6 +10,7 @@ instance uniform vec3 stand=vec3(1.,0.,1.);
 varying flat float busch;
 varying float fenster;
 
+#include "res://natur/luftlicht.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float wurf=INSTANCE_CUSTOM.y;
@@ -37,4 +38,5 @@ void fragment(){
     ALPHA_SCISSOR_THRESHOLD=.38;
     ALPHA_ANTIALIASING_EDGE=.3;
     ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(blatt,0));
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

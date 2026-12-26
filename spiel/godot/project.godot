@@ -3,6 +3,7 @@ config_version=5
 [application]
 config/name="Auenwacht"
 config/version="0.7.0"
+config/project_settings_override="user://zeichenfaden.cfg"
 run/main_scene="res://spiel.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/use_custom_user_dir=true

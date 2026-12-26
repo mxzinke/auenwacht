@@ -24,6 +24,27 @@ pub mod feld {
     pub const SCHILF: usize = 14;
     pub const SEEROSE: usize = 15;
 }
+/// The painted part of every field of `blatt.png`: left, bottom, right, top. A third to a half of a field is air,
+/// and the chip would work on every point of it. After a new picture: alpha above 12, with a margin for its small versions.
+#[rustfmt::skip]
+const BEMALT: [[f32; 4]; 16] = [
+    [-0.46, -0.44, 0.46, 0.38],
+    [-0.42, -0.46, 0.48, 0.39],
+    [-0.40, -0.46, 0.48, 0.43],
+    [-0.42, -0.37, 0.41, 0.41],
+    [-0.41, -0.50, 0.42, 0.47],
+    [-0.41, -0.47, 0.41, 0.49],
+    [-0.36, -0.28, 0.43, 0.34],
+    [-0.50, -0.50, 0.50, 0.30],
+    [-0.35, -0.50, 0.40, 0.22],
+    [-0.46, -0.50, 0.37, 0.31],
+    [-0.45, -0.50, 0.40, 0.23],
+    [-0.44, -0.50, 0.43, 0.21],
+    [-0.44, -0.50, 0.50, 0.19],
+    [-0.50, -0.50, 0.50, 0.44],
+    [-0.34, -0.50, 0.41, 0.32],
+    [-0.43, -0.42, 0.49, 0.39],
+];
 // x and y run from -0.5 to 0.5 with y upwards.
 fn uv(feld: usize, x: f32, y: f32) -> Vector2 {
     Vector2::new(((feld % 4) as f32 + 0.5 + x * 0.99) * 0.25, ((feld / 4) as f32 + 0.5 - y * 0.99) * 0.25)
@@ -32,7 +53,8 @@ fn uv(feld: usize, x: f32, y: f32) -> Vector2 {
 /// A flat card. The normal decides how it is lit, not where it faces.
 pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vector3, normal: Vector3, ton: Color) {
     let mut i = 0;
-    for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
+    let [l, u, r, o] = BEMALT[art];
+    for (x, y) in [(l, u), (r, u), (r, o), (l, o)] {
         let f = normal + quer.normalized() * x * 0.5;
         i = n.punkt(mitte + quer * x + hoch * y, f.normalized(), ton, uv(art, x, y));
     }
@@ -43,7 +65,8 @@ pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vect
 pub fn busch(n: &mut Netz, art: usize, mitte: Vector3, normal: Vector3, gross: f32, roll: f32, ton: Color) {
     let (s, c) = roll.sin_cos();
     let mut i = 0;
-    for (x, y) in [(-0.5, 0.5), (0.5, 0.5), (0.5, -0.5), (-0.5, -0.5)] {
+    let [l, u, r, o] = BEMALT[art];
+    for (x, y) in [(l, o), (r, o), (r, u), (l, u)] {
         let ecke = Vector2::new(x * c - y * s, x * s + y * c) * gross;
         i = n.ecke(mitte, normal, ton, uv(art, x, y), ecke);
     }

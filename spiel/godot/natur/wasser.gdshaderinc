@@ -9,12 +9,13 @@ uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ufer : repeat_disable, filter_linear;
 uniform vec3 strahl;
 // What stands behind and under the surface, and how far away it is.
-uniform sampler2D schirm : hint_screen_texture, repeat_disable, filter_linear;
-uniform sampler2D tiefen : hint_depth_texture, repeat_disable, filter_nearest;
+#define SCHIRM
+#include "res://natur/vorab.gdshaderinc"
 varying vec3 ort;
 #ifdef EIS
 #include "eis.gdshaderinc"
 #endif
+#include "luftlicht.gdshaderinc"
 void vertex(){ort=VERTEX;}
 vec3 dahinter(vec2 uv,mat4 zurueck) {
     vec4 q=zurueck*vec4(uv*2.-1.,textureLod(tiefen,uv,0.).r,1.);
@@ -35,15 +36,21 @@ void fragment() {
     vec2 p=ort.xz;
     float t=TIME;
     // Three trains of waves that never line up. Close to the shore they lie down.
-    float tiefe=-UV.x+.10*(texture(feld,p*.09).g-.5);
+    vec4 zug=texture(feld,p*.09);
+    float tiefe=-UV.y+.10*(zug.g-.5);
     float ruhe=smoothstep(-.05,.9,tiefe);
     vec4 a=texture(wellen,p*.043-wind*t*.007);
     vec4 b=texture(wellen,mat2(vec2(.74,.67),vec2(-.67,.74))*p*.101+t*vec2(.009,-.014));
     vec4 f=texture(wellen,mat2(vec2(.31,-.95),vec2(.95,.31))*p*.27+t*vec2(-.021,.017));
     vec2 hang=((a.rg-.5)*.85+(b.rg-.5)*.70+(f.rg-.5)*.45)*(.35+.65*ruhe)*(.8+.4*length(wind));
+    // Gusts wander over it: ruffled here, and next to it as smooth as glass.
+    vec4 fleck=texture(feld,p*.0135-wind*t*.0042);
+    float boe=smoothstep(.40,.62,.65*fleck.r+.35*zug.r);
+    hang*=.40+.95*boe;
     // A river draws its waves along, in two short runs that take turns.
     float stark=(1.-COLOR.a)*COLOR.b;
     float strich=0.;
+    float gischt=0.;
     if (stark>.02) {
         vec2 v=normalize(COLOR.rg-.5);
         vec2 s=vec2(dot(p,v),dot(p,vec2(-v.y,v.x)));
@@ -53,10 +60,12 @@ void fragment() {
         vec2 q=(r.rg-.5)*vec2(.7,1.3);
         hang=mix(hang,(v*q.x+vec2(-v.y,v.x)*q.y)*1.15,.62*min(stark*1.6,1.));
         strich=smoothstep(.60,.78,r.b)*stark;
+        // Over the gravel of a ford it breaks: long torn threads that run with it.
+        gischt=.85*smoothstep(.52,.72,.66*r.b+.30*b.b+.22*(fleck.g-.5))*smoothstep(.20,.55,stark)*(1.-smoothstep(.12,.42,tiefe));
     }
 #ifdef EIS
     // No wave runs and no ring opens on what is frozen; near its edge the water lies still.
-    Eis eis=eisdecke(p,-UV.x,tiefe,sonnenlicht);
+    Eis eis=eisdecke(p,-UV.x,zug,sonnenlicht);
     hang*=1.-.65*eis.nah;
     hang=mix(hang,eis.rau,eis.decke);
 #endif
@@ -94,19 +103,26 @@ void fragment() {
     if (-schief.z>weit) { unten=schief; dick=distance(unten,VERTEX); } else uv=SCREEN_UV;
     vec3 bett=(INV_VIEW_MATRIX*vec4(unten,1.)).xyz;
     float unter=max(0.,-bett.y);
-    vec3 klar=exp(-(dick*.55+unter*.9)*vec3(1.30,.40,.36));
+    vec3 klar=exp(-(dick*.42+unter*.75)*vec3(1.25,.42,.44));
     vec3 grund=textureLod(schirm,uv,0.).rgb*vec3(.80,.93,.90);
+    // Between snow and ice open water is a dark hole.
+    grund*=1.-.55*schnee;
     float fokus=exp(-unter*1.4)*smoothstep(.02,.22,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-regen);
     grund*=1.+fokus*(netz(bett.xz+hang*.3,t)*1.5-.16);
     // The water itself: turquoise over sand, then green, then a deep blue.
-    vec3 c=mix(vec3(.030,.175,.170),vec3(.008,.072,.125),smoothstep(.25,2.4,tiefe));
+    vec3 c=mix(vec3(.034,.150,.132),vec3(.007,.050,.080),smoothstep(.15,2.1,tiefe));
     c*=.90+.26*(b.b-.5)+.20*(a.b-.5);
     // Water that comes out of the peat is brown as tea.
     c=mix(c,vec3(.040,.030,.013),talton.a*.78);
+    klar*=mix(vec3(1.),vec3(.40,.68,.76),smoothstep(.15,.6,stark));
     klar*=mix(vec3(1.),exp(-(dick*.8+unter*.8)*vec3(.35,.75,1.5)),talton.a);
     c+=vec3(.045,.060,.058)*strich*tageslicht;
+    // Ruffled water shows the sky from every side, it is paler than the smooth.
+    c*=.86+.32*boe;
+    c+=vec3(.010,.019,.021)*boe*ruhe*(1.-.7*talton.a)*(.15+.85*tageslicht);
+    c*=1.-.35*schnee;
     // By moonlight it is dark, not blue as ink.
-    c*=mix(vec3(.95,.80,.58),vec3(1.),tageslicht);
+    c*=mix(mix(vec3(1.25,.66,.36),vec3(.55,.70,1.),talton.a),vec3(1.),tageslicht);
     float rand=0.;
     vec2 haus=vec2(0.);
     vec3 sicht=reflect(-auge,mix(vec3(0.,1.,0.),n,.30));
@@ -123,20 +139,23 @@ void fragment() {
         rand=max(rand,max(hit*.62,smoothstep(-2.6,4.2,decke-y)*(1.-.19*float(i))));
     }
     // From high above the shore no longer stands on its head.
-    rand*=(1.-smoothstep(.42,.80,sicht.y))*.85;
-    float fresnel=.06+.76*pow(1.-clamp(dot(n,auge),0.,1.),3.4);
+    rand*=(1.-smoothstep(.60,.97,sicht.y))*.85;
+    float fresnel=.085+.735*pow(1.-clamp(dot(n,auge),0.,1.),3.4);
     float abend=1.-smoothstep(.07,.50,sonnenlicht.y);
     // In the evening the sky is gold only where the sun goes down, above and behind it is blue already.
     float zur=smoothstep(-.35,.95,dot(normalize(spiegel.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
-    vec3 horizont=mix(vec3(.42,.58,.64),mix(vec3(.62,.44,.46),vec3(1.05,.56,.24),zur),abend*.9);
-    vec3 oben=mix(vec3(.20,.42,.62),mix(vec3(.23,.34,.52),vec3(.66,.42,.34),zur*.75),abend);
+    vec3 horizont=mix(vec3(.42,.58,.64),mix(vec3(.36,.33,.44),vec3(1.10,.54,.20),zur),abend*.9);
+    vec3 oben=mix(vec3(.20,.42,.62),mix(vec3(.13,.23,.40),vec3(.46,.34,.33),zur*.80),abend);
     vec3 himmel=mix(horizont,oben,smoothstep(.05,.8,spiegel.y));
     // Clouds drift over the mirror.
+    himmel*=.86+.40*boe;
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
     himmel=mix(himmel,vec3(.80,.82,.80),wolke*.28);
     // The mirror is lit once more like any other surface, so at noon it starts out darker.
     himmel*=mix(vec3(.46,.56,.64),vec3(1.05,1.,.95),abend);
-    himmel=mix(vec3(.040,.066,.116),himmel,tageslicht);
+    // Black water swallows half of it.
+    himmel*=1.-.45*talton.a*(1.-.6*abend);
+    himmel=mix(vec3(.048,.064,.092),himmel,tageslicht);
     vec3 bild=mix(himmel,vec3(.040,.085,.040)*(.35+.65*tageslicht),rand);
     // What the camera sees anyway stands in the mirror as it is: stage, boats, trunks, roofs.
     vec3 blick=normalize(VERTEX);
@@ -147,8 +166,12 @@ void fragment() {
     vec3 q=VERTEX;
     // Where next to nothing is mirrored nobody needs to search.
     int suche=fresnel*1.25+.20>.05 && weit<140. ? 18 : 0;
+    float steil=dot(lauf,VIEW_MATRIX[1].xyz), hinauf=0.;
     for (int i=0;i<suche;i++) {
         q+=lauf*schritt;
+        // Above the crowns on the highest hill nothing is left to be met.
+        hinauf+=steil*schritt;
+        if (hinauf>38.) break;
         vec4 h=PROJECTION_MATRIX*vec4(q,1.);
         vec2 u=h.xy/h.w*.5+.5;
         if (h.w<=0. || any(lessThan(u,vec2(0.))) || any(greaterThan(u,vec2(1.)))) break;
@@ -165,13 +188,14 @@ void fragment() {
             // Only what stands above the water has a mirror image.
             float hoch=(INV_VIEW_MATRIX*vec4(dahinter(u,INV_PROJECTION_MATRIX),1.)).y;
             vec2 saum=smoothstep(vec2(0.),vec2(.08),u)*smoothstep(vec2(0.),vec2(.08),1.-u);
-            treffer=vec4(textureLod(schirm,u,0.).rgb,saum.x*saum.y*smoothstep(.02,.10,hoch));
+            // Single dark leaves would lie on the water like pepper.
+            treffer=vec4(max(textureLod(schirm,u,0.).rgb,bild*.5),saum.x*saum.y*smoothstep(.02,.10,hoch));
             break;
         }
         schritt*=1.24;
     }
     // A low sun lays the whole sky on the lake, seen from any height.
-    float spiegelt=min(1.,fresnel+.14*rand*ruhe+.27*abend*tageslicht*(1.-fresnel));
+    float spiegelt=min(1.,fresnel*(.80+.55*boe)+.52*rand*ruhe*(1.-.45*boe)+(.07+.13*zur)*abend*tageslicht*(1.-fresnel));
     c=mix(c,bild,spiegelt);
     float echt=treffer.a*min(1.,fresnel*1.25+.20);
     vec3 dach=mix(vec3(.20,.055,.030),vec3(.48,.53,.58),schnee);
@@ -187,9 +211,15 @@ void fragment() {
         schaum=max(schaum,zug*smoothstep(0.,.35,takt)*smoothstep(1.,.80,takt)*smoothstep(.36,.58,spitze+.10*takt));
     }
     schaum=max(schaum,(1.-smoothstep(.0,.045,tiefe))*smoothstep(.40,.62,spitze)*.7);
+    // They break where the gusts drive them in, elsewhere the shore lies quiet. In a current there are none.
+    schaum*=smoothstep(.40,.60,zug.b+.35*(boe-.5))*(1.-smoothstep(.15,.5,stark));
+    // Whatever stands in the water wears a ring.
+    float am_stein=(1.-smoothstep(.03,.13+.10*spitze,dick))*smoothstep(.10,.22,tiefe);
+    schaum=max(schaum,gischt);
+    schaum=max(schaum,am_stein*smoothstep(.38,.56,spitze)*.75);
     schaum=max(schaum,.55*strich*smoothstep(.62,.12,tiefe)*smoothstep(.0,.06,tiefe));
     // Low light would dye the water brown; it keeps its own blue.
-    c*=mix(vec3(1.),vec3(.80,1.,1.42),abend*tageslicht*(1.-fresnel)*.8);
+    c*=mix(vec3(1.),vec3(.80,1.,1.42),abend*tageslicht*(1.-fresnel)*(.8-.7*zur));
     c+=vec3(.42,.52,.52)*ring*.29*(.2+.8*tageslicht);
     float offen=1.;
 #ifdef EIS
@@ -205,7 +235,7 @@ void fragment() {
     // Sparkle: sharp on the fine waves, wide under a low sun.
     // Lace, not paint: thin where the hem runs out, and grey at night.
     // On a tarn hardly a wave runs.
-    schaum*=(.42+.30*smoothstep(.45,.75,spitze))*(1.-.7*talton.a);
+    schaum*=(.42+.30*smoothstep(.45,.75,spitze))*(1.-.88*talton.a);
     float durch=1.-spiegelt;
 #ifdef EIS
     durch*=1.-eis.decke;
@@ -215,14 +245,20 @@ void fragment() {
     vec3 fein=normalize(vec3(-(hang.x+(f.r-.5)*.8)*.42,1.,-(hang.y+(f.g-.5)*.8)*.42));
     float licht=max(0.,dot(reflect(-auge,fein),sonnenlicht));
     float glanz=pow(licht,420.)*2.2+pow(licht,48.)*.10+abend*pow(licht,120.)*.55;
-    vec3 reflex=mix(vec3(.40,.50,.72),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-regen);
+    // The moon and a low sun lay a road of light on it, straight towards whoever looks.
+    vec3 hin=reflect(-auge,fein);
+    float strasse=max(0.,dot(normalize(hin.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
+    float hoeher=hin.y-sonnenlicht.y;
+    glanz+=max(abend,1.-tageslicht)*pow(strasse,110.)*exp(-9.*hoeher*hoeher)*smoothstep(.50,.72,.6*f.b+.4*b.b)*1.1;
+    vec3 reflex=mix(vec3(.62,.72,.86),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-regen);
     // Vertex lighting preserves local lamps. Correct the sun term for each wave.
     vec3 licht_grund=grund*klar*durch;
     c*=1.-klar*durch;
     // Next to the bank the surface thins out to nothing, no knife edge between sand and lake.
-    float haut=smoothstep(0.,.05,dick);
+    float haut=smoothstep(.09*spitze-.02,.05+.09*spitze,dick);
     vec3 weiss=vec3(.74,.82,.80);
     ALBEDO=mix(c,weiss,schaum)*(1.-echt);
     EMISSION=((licht_grund+reflex)*(1.-schaum)+c*strahl*(max(dot(n,sonnenlicht),0.)-sonnenlicht.y))*(1.-echt)+treffer.rgb*vec3(.86,.94,.96)*echt;
     ALPHA=haut;
+    IRRADIANCE=himmelslicht(mat3(INV_VIEW_MATRIX)*NORMAL);
 }

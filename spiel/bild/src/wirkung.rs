@@ -400,7 +400,7 @@ impl Wirkung {
                 continue;
             }
             let y = |x, z| welt.land.y([p.x + x, p.z + z]);
-            let oben = Vector3::new(y(-0.4, 0.) - y(0.4, 0.), 0.8, y(0., -0.4) - y(0., 0.4)).normalized();
+            let oben = crate::formen::richtung(Vector3::new(y(-0.4, 0.) - y(0.4, 0.), 0.8, y(0., -0.4) - y(0., 0.4)), Vector3::UP);
             let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, oben));
             let ort = Vector3::new(p.x, y(0., 0.) + welt.belaghoehe([p.x, p.z]) + 0.026, p.z);
             self.schatten.set_instance_transform(n, Transform3D::new(b, ort));
@@ -440,9 +440,9 @@ impl Wirkung {
             let b = Vector3::new(p.nach[0], welt.land.y(p.nach) + if p.sitzt { 1.15 } else { 0.05 }, p.nach[1]);
             let hoch = 0.05 * a.distance_to(b);
             let ort = |t: f32| a.lerp(b, t) + Vector3::UP * (4. * hoch * t * (1. - t));
-            let r = (ort(t + 0.02) - ort(t - 0.02)).normalized();
+            let r = crate::formen::richtung(ort(t + 0.02) - ort(t - 0.02), Vector3::BACK);
             let spitze = ort(t) + r * if t >= 1. { 0.12 } else { 0. };
-            let quer = Vector3::UP.cross(r).normalized();
+            let quer = crate::formen::richtung(Vector3::UP.cross(r), Vector3::RIGHT);
             k.set_transform(Transform3D::new(Basis::from_cols(quer, r.cross(quer), r), spitze - r * 0.73));
             k.set_visible(p.seit >= 0.);
         }

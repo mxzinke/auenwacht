@@ -18,6 +18,7 @@ mod gliedmass;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
+mod heil;
 mod hof;
 #[cfg(test)]
 mod jahreslauf;
@@ -46,6 +47,7 @@ mod wehr;
 mod winterzeichen;
 mod wirkung;
 mod zeichen;
+mod zeichenfaden;
 mod zettel;
 mod zug;
 
@@ -111,6 +113,7 @@ struct Spiel {
     base: Base<Node3D>,
     welt: Welt,
     teile: Option<Teile>,
+    fundbuero: heil::Fundbuero<Teile>,
     post: Post,
     tempo: f32,
     /// Up to when the figures know what happened.
@@ -126,6 +129,8 @@ struct Spiel {
     schein: bool,
     /// The steward speaks up by himself.
     vogt: bool,
+    /// Whether the next start is to draw beside the game.
+    zeichenfaden: bool,
     /// He reads out the year by himself, and there is one to read.
     jahresblatt: bool,
     neues_jahr: bool,
@@ -376,6 +381,9 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
         Art::Berghuette => Art::Steinbruch,
         Art::Uferhaus => Art::Fischer,
         Art::Forsthuette => Art::Saege,
+        Art::Muehle if !da(a) => Art::Backstube,
+        // Wanted for its wall, because the mill has none left.
+        Art::Handwerkerhaus if !da(Art::Backstube) && welt.anbauplaetze(Art::Backstube).is_empty() => Art::Backstube,
         // The first farm stands where one likes, a second one is only there for the sheep.
         Art::Bauernhof if da(a) => Art::Weide,
         _ => return vec![],
@@ -397,18 +405,24 @@ fn empfohlen(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     let um = welt.bauten[0].tuer();
     let mut gut: Vec<(Ort, f32)> = vec![];
     let fels = folgt == Art::Steinbruch;
-    for k in 0..if fels || a == Art::Bauernhof { 9000 } else { 3600 } {
+    let bis = if fels || a == Art::Bauernhof { 9000 } else { 3600 };
+    // Where wood grows right up to the rock a tree has to go: better that than no stone for ever.
+    for k in 0..if fels { 2 * bis } else { bis } {
+        let (k, roden) = (k % bis, k >= bis);
+        if roden && !gut.is_empty() {
+            break;
+        }
         let (w, l) = (k as f32 * 2.399, (k as f32).sqrt() * 1.15);
         let p = [um[0] + l * w.sin(), um[1] + l * w.cos()];
         let nah = |r: f32| welt.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, p) < r).count();
-        if gut.iter().any(|g| abstand(g.0, p) < 11.) || nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
+        if gut.iter().any(|g| abstand(g.0, p) < 11.) || !roden && nah(4.6) > 0 || a == Art::Forsthuette && nah(15.) < 9 {
             continue;
         }
         let d = blickrichtung(welt, p);
         if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
-            if (a == Art::Forsthuette && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
+            if (matches!(a, Art::Forsthuette | Art::Muehle | Art::Handwerkerhaus) && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
                 continue;
             }
             gut.push((p, d));
@@ -448,6 +462,7 @@ impl INode3D for Spiel {
             base,
             welt: Welt::neu(1),
             teile: None,
+            fundbuero: Default::default(),
             post: Post::default(),
             tempo: 1.,
             rest: 0.,
@@ -465,6 +480,7 @@ impl INode3D for Spiel {
             hoechstens: 0,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
+            zeichenfaden: zeichenfaden::gewaehlt(),
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
             neues_jahr: false,
             gruppe: None,
@@ -528,6 +544,7 @@ impl INode3D for Spiel {
         }
     }
     fn ready(&mut self) {
+        heil::melder();
         let args: Vec<String> = Os::singleton().get_cmdline_user_args().as_slice().iter().map(|a| a.to_string()).collect();
         let nach = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).cloned();
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
@@ -631,6 +648,7 @@ impl INode3D for Spiel {
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.uhr += dt;
+        self.fundbuero.heim(&mut self.teile);
         if let Some(mut f) = self.base().get_window() {
             let g = f.get_size();
             let k = (g.x as f32 / 1440.).min(g.y as f32 / 900.).clamp(0.7, 4.);
@@ -639,9 +657,7 @@ impl INode3D for Spiel {
             }
         }
         let anfang = std::time::Instant::now();
-        let p = profil::teil("Wünsche");
-        self.wuensche();
-        drop(p);
+        heil::teil("Wünsche", || self.wuensche());
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
         let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch) || b.vorn()) && !titel;
@@ -667,7 +683,10 @@ impl INode3D for Spiel {
             self.hoechstens = hoechstens;
             Engine::singleton().set_max_fps(hoechstens);
         }
-        let Some(mut t) = self.teile.take() else { return };
+        // Should this picture break off, the parts find their way back by themselves.
+        let Some(mut leihe) = self.leihe() else { return };
+        let t = &mut *leihe;
+        heil::stolpere("Bild");
         if let Some(b) = &mut self.beobachter {
             b.messen(&self.welt, &t.leute, dt * tempo);
         }
@@ -679,12 +698,11 @@ impl INode3D for Spiel {
             self.rest -= 1.;
             n += 1;
             if n <= 4 {
-                let p = profil::teil("Regeln");
-                self.welt.schritt();
-                drop(p);
-                let _p = profil::teil("Leute Schritt");
-                t.leute.schritt(&self.welt, &t.haeuser);
-                t.requisiten.schritt(&self.welt);
+                heil::teil("Regeln", || self.welt.schritt());
+                heil::teil("Leute Schritt", || {
+                    t.leute.schritt(&self.welt, &t.haeuser);
+                    t.requisiten.schritt(&self.welt);
+                });
                 self.leute_zeit = self.welt.zeit;
             }
         }
@@ -694,82 +712,82 @@ impl INode3D for Spiel {
             t.leute.nachholen(&self.welt, &t.haeuser);
             t.requisiten.schritt(&self.welt);
         }
-        let p = profil::teil("Kamera");
-        self.neuigkeiten(&mut t);
-        if titel {
-            if self.schaustadt {
-                // Before the finest view the eye only sways a little.
-                let u = self.uhr * 0.06;
-                t.kamera.soll = kamera::Blick { x: TITELBLICK.x + 4. * u.sin(), dreh: TITELBLICK.dreh + 0.10 * u.sin(), weit: TITELBLICK.weit - 5. * (u * 0.7).sin().powi(2), ..TITELBLICK };
-            } else {
-                t.kamera.soll.dreh += dt * 0.025;
-                t.kamera.soll.weit = 42.;
-            }
-        }
-        if let Some(f) = &mut self.fahrt {
-            t.kamera.soll = f.weiter(dt);
-            t.kamera.ist = t.kamera.soll;
-            if f.um >= 1. {
-                self.fahrt = None;
-            }
-        }
-        if let Some((id, da)) = &mut self.begleitet {
-            if let Some(p) = t.leute.ort(*id) {
-                let p = Vector2::new(p.x, p.z);
-                let o = da.map_or(p, |d| d.lerp(p, 1. - (-3. * dt).exp()));
-                *da = Some(o);
-                t.kamera.springe(o.x, o.y);
-                (t.kamera.ist.x, t.kamera.ist.z) = (o.x, o.y);
-            }
-        }
-        if let Some(s) = self.spur.as_ref().filter(|s| s.film) {
-            let bild = formen::lade::<Texture2D>(&format!("res://tafel/zeiger/{}_64.png", if self.zeiger.is_empty() { "hand" } else { self.zeiger }));
-            // A new village builds its sheets anew, and the hand goes with the old ones.
-            if !self.filmzeiger.as_ref().is_some_and(|z| z.is_instance_valid()) {
-                let mut schicht = CanvasLayer::new_alloc();
-                schicht.set_layer(100);
-                let mut z = Sprite2D::new_alloc();
-                z.set_centered(false);
-                z.set_scale(Vector2::splat(0.62));
-                schicht.add_child(&z);
-                t.tafel.wurzel.add_child(&schicht);
-                self.filmzeiger = Some(z);
-            }
-            if let Some(z) = &mut self.filmzeiger {
-                z.set_position(s.maus);
-                if let Some(b) = bild {
-                    z.set_texture(&b);
+        heil::teil("Kamera", || {
+            self.neuigkeiten(t);
+            if titel {
+                if self.schaustadt {
+                    // Before the finest view the eye only sways a little.
+                    let u = self.uhr * 0.06;
+                    t.kamera.soll = kamera::Blick { x: TITELBLICK.x + 4. * u.sin(), dreh: TITELBLICK.dreh + 0.10 * u.sin(), weit: TITELBLICK.weit - 5. * (u * 0.7).sin().powi(2), ..TITELBLICK };
+                } else {
+                    t.kamera.soll.dreh += dt * 0.025;
+                    t.kamera.soll.weit = 42.;
                 }
             }
-        }
-        let frei = self.bilder.is_none() && !titel && self.blatt.is_none();
-        let maus = frei.then_some(self.maus);
-        t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p), |p| t.haeuser.hindernis(&self.welt, p));
-        self.unter = t.kamera.boden(&self.welt, self.maus);
-        let plant = !matches!(self.modus, Modus::Schau | Modus::Abriss | Modus::Versetzen(_));
-        let soll = if plant || self.bodenschau { 1. } else { 0. };
-        self.planung += (soll - self.planung) * (1. - (-9. * dt).exp());
-        if (soll - self.planung).abs() < 0.01 {
-            self.planung = soll;
-        }
-        RenderingServer::singleton().global_shader_parameter_set("planung", &self.planung.to_variant());
-        drop(p);
-        let p = profil::teil("Landschaft Flächen");
-        self.flaechen(&mut t);
-        t.schau.zeige(&self.welt, self.bodenschau, dt);
-        drop(p);
-        let p = profil::teil("Landschaft");
-        t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
-        drop(p);
-        let p = profil::teil("Häuser");
+            if let Some(f) = &mut self.fahrt {
+                t.kamera.soll = f.weiter(dt);
+                t.kamera.ist = t.kamera.soll;
+                if f.um >= 1. {
+                    self.fahrt = None;
+                }
+            }
+            if let Some((id, da)) = &mut self.begleitet {
+                if let Some(p) = t.leute.ort(*id) {
+                    let p = Vector2::new(p.x, p.z);
+                    let o = da.map_or(p, |d| d.lerp(p, 1. - (-3. * dt).exp()));
+                    *da = Some(o);
+                    t.kamera.springe(o.x, o.y);
+                    (t.kamera.ist.x, t.kamera.ist.z) = (o.x, o.y);
+                }
+            }
+            if let Some(s) = self.spur.as_ref().filter(|s| s.film) {
+                let bild = formen::lade::<Texture2D>(&format!("res://tafel/zeiger/{}_64.png", if self.zeiger.is_empty() { "hand" } else { self.zeiger }));
+                // A new village builds its sheets anew, and the hand goes with the old ones.
+                if !self.filmzeiger.as_ref().is_some_and(|z| z.is_instance_valid()) {
+                    let mut schicht = CanvasLayer::new_alloc();
+                    schicht.set_layer(100);
+                    let mut z = Sprite2D::new_alloc();
+                    z.set_centered(false);
+                    z.set_scale(Vector2::splat(0.62));
+                    schicht.add_child(&z);
+                    t.tafel.wurzel.add_child(&schicht);
+                    self.filmzeiger = Some(z);
+                }
+                if let Some(z) = &mut self.filmzeiger {
+                    z.set_position(s.maus);
+                    if let Some(b) = bild {
+                        z.set_texture(&b);
+                    }
+                }
+            }
+            let frei = self.bilder.is_none() && !titel && self.blatt.is_none();
+            let maus = frei.then_some(self.maus);
+            t.kamera.zeige(&self.welt, dt, maus.filter(|_| self.base().get_window().is_some_and(|w| w.has_focus())), |p| t.haeuser.dach(&self.welt, p), |p| t.haeuser.hindernis(&self.welt, p));
+            self.unter = t.kamera.boden(&self.welt, self.maus);
+            let plant = !matches!(self.modus, Modus::Schau | Modus::Abriss | Modus::Versetzen(_));
+            let soll = if plant || self.bodenschau { 1. } else { 0. };
+            self.planung += (soll - self.planung) * (1. - (-9. * dt).exp());
+            if (soll - self.planung).abs() < 0.01 {
+                self.planung = soll;
+            }
+            RenderingServer::singleton().global_shader_parameter_set("planung", &self.planung.to_variant());
+        });
+        heil::teil("Landschaft Flächen", || {
+            self.flaechen(t);
+            t.schau.zeige(&self.welt, self.bodenschau, dt);
+        });
+        heil::teil("Landschaft", || {
+            t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
+        });
         let (auf, ab) = self.welt.sonne();
         let h = self.welt.stunde();
         let abend = ((auf + 0.6 - h).max(h - ab + 0.9) / 0.9).clamp(0., 1.);
-        t.haeuser.zeige(&self.welt, abend, tempo, dt);
-        t.haeuser.daecher(&mut self.welt);
-        drop(p);
-        let p = profil::teil("Leute");
+        heil::teil("Häuser", || {
+            t.haeuser.zeige(&self.welt, abend, tempo, dt);
+            t.haeuser.daecher(&mut self.welt);
+        });
         self.bildzahl = self.bildzahl.wrapping_add(1);
+        zeichenfaden::anlauf(self.zeichenfaden);
         if self.bildzahl == 5 {
             formen::speicher_holen();
         }
@@ -777,71 +795,73 @@ impl INode3D for Spiel {
         let mut feld = blickfeld::Blickfeld::neu(&t.kamera.knoten, t.natur.sonne(), self.bildzahl, dt);
         #[cfg(werkzeug)]
         self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
-        t.leute.nass = t.natur.wetter().regen > 0.3;
-        t.leute.staemme.clear();
-        for m in &self.welt.leute {
-            if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
-                && m.haltung == regeln::Haltung::Faellen
-                && let Some(b) = self.welt.land.baeume.get(*i as usize)
-            {
-                t.leute.staemme.insert(m.id, t.natur.stamm(&self.welt.land, b, leute::HIEBHOCH));
+        heil::teil("Leute", || {
+            t.leute.nass = t.natur.wetter().regen > 0.3;
+            t.leute.staemme.clear();
+            for m in &self.welt.leute {
+                if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
+                    && m.haltung == regeln::Haltung::Faellen
+                    && let Some(b) = self.welt.land.baeume.get(*i as usize)
+                {
+                    t.leute.staemme.insert(m.id, t.natur.stamm(&self.welt.land, b, leute::HIEBHOCH));
+                }
             }
-        }
-        t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
-        t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
-        t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
-        t.haeuser.tueren(&t.leute.tueren(&self.welt), dt * tempo);
-        t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
-        t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
-        drop(p);
-        let p = profil::teil("Tiere");
-        t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
-        drop(p);
-        let p = profil::teil("Requisiten");
-        t.requisiten.zeige(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &feld, self.rest.clamp(0., 1.), abend, tempo, dt);
-        drop(p);
-        let p = profil::teil("Wirkung");
-        // A tree that has just hit the ground.
-        for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
-            t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
-        }
-        for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
-            // Under the chest: one falls on his back.
-            let r = -1.05;
-            t.wirkung.klecks([m.ort[0] + r * m.blick.sin(), m.ort[1] + r * m.blick.cos()], 1.3, &self.welt);
-        }
-        t.leute.gaenger(t.kamera.knoten.get_position());
-        t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
-        t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
-        drop(p);
-        let p = profil::teil("Aufbau");
-        let bande = t.truppe.feuer(&self.welt);
-        t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
-        t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
-        t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
-        t.fest.zeige(&self.welt);
-        if let Some(ort) = t.winter.zeige(&self.welt, self.rest * SCHRITT, dt * tempo) {
-            t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
-        }
-        t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
-        t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
-        let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
-        let wahl = self.wahl;
-        t.truppe.faehnchen(&self.welt, |m| befiehlt || wahl == Wahl::Mensch(m.id) || m.arbeit.is_some_and(|b| wahl == Wahl::Bau(b)), dt);
-        drop(p);
-        let p = profil::teil("Höfe");
-        let regen = t.natur.wetter().regen;
-        t.eisloecher.zeige(&self.welt);
-        t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
-        drop(p);
-        let p = profil::teil("Zeichen");
-        if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
-            self.strecke = None;
-        }
-        if let Some(s) = &mut self.strecke {
-            s.frisch(&self.welt, self.uhr);
-        }
-        self.zeichne(&mut t);
+            t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+            t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
+            t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
+            t.haeuser.tueren(&t.leute.tueren(&self.welt), dt * tempo);
+            t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
+            t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
+        });
+        heil::teil("Tiere", || {
+            t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
+        });
+        heil::teil("Requisiten", || {
+            t.requisiten.zeige(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &feld, self.rest.clamp(0., 1.), abend, tempo, dt);
+        });
+        heil::teil("Wirkung", || {
+            // A tree that has just hit the ground.
+            for b in self.welt.land.baeume.iter().filter(|b| b.gefaellt.is_some_and(|g| (1.9..1.9 + SCHRITT * n as f32).contains(&g))) {
+                t.leute.schlaege.push(leute::Schlag { was: "baum", ort: Vector3::new(b.ort[0], self.welt.land.y(b.ort), b.ort[1]), blick: b.sturz });
+            }
+            for m in self.welt.leute.iter().filter(|m| m.tot.is_some_and(|x| (1.2..1.2 + SCHRITT * n as f32).contains(&x)) && m.leben <= 0.) {
+                // Under the chest: one falls on his back.
+                let r = -1.05;
+                t.wirkung.klecks([m.ort[0] + r * m.blick.sin(), m.ort[1] + r * m.blick.cos()], 1.3, &self.welt);
+            }
+            t.leute.gaenger(t.kamera.knoten.get_position());
+            t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
+            t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
+        });
+        heil::teil("Aufbau", || {
+            let bande = t.truppe.feuer(&self.welt);
+            t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
+            t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
+            t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
+            t.fest.zeige(&self.welt);
+            if let Some(ort) = t.winter.zeige(&self.welt, self.rest * SCHRITT, dt * tempo) {
+                t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
+            }
+            t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
+            t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
+            let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
+            let wahl = self.wahl;
+            t.truppe.faehnchen(&self.welt, |m| befiehlt || wahl == Wahl::Mensch(m.id) || m.arbeit.is_some_and(|b| wahl == Wahl::Bau(b)), dt);
+        });
+        heil::teil("Höfe", || {
+            let regen = t.natur.wetter().regen;
+            t.eisloecher.zeige(&self.welt);
+            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, regen, dt);
+        });
+        heil::teil("Zeichen", || {
+            if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {
+                self.strecke = None;
+            }
+            if let Some(s) = &mut self.strecke {
+                s.frisch(&self.welt, self.uhr);
+            }
+            self.zeichne(t);
+        });
         // A panel at the left and the open row would lie on top of each other.
         if self.modus == Modus::Schau && matches!(self.wahl, Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Ader(_) | Wahl::Gebiet(_)) {
             self.gruppe = None;
@@ -859,6 +879,7 @@ impl INode3D for Spiel {
             blut: t.wirkung.blut,
             schein: self.schein,
             vogt: self.vogt,
+            zeichenfaden: self.zeichenfaden,
             jahr: self.jahresblatt,
             vollbild: self.base().get_window().is_some_and(|f| f.get_mode() == Mode::FULLSCREEN),
             regen: t.natur.wetter().regen > 0.3,
@@ -867,38 +888,37 @@ impl INode3D for Spiel {
             schrift: self.schrift,
             grafik: self.grafik,
         };
-        drop(p);
-        let p = profil::teil("Tafel");
-        let anfang = std::time::Instant::now();
-        t.tafel.maus = self.maus;
-        t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
-        self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
-        t.tafel.blick(t.kamera.ist);
-        t.tafel.streiter(&self.welt);
-        let wo = match self.wahl {
-            Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
-            _ => None,
-        };
-        self.vorschlag_noch(&t, wo);
-        t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
-        drop(p);
-        let p = profil::teil("Schweben");
-        self.schweben(&mut t);
-        drop(p);
-        let p = profil::teil("Mahnen");
-        self.mahnen(&mut t, dt);
-        drop(p);
-        let p = profil::teil("Zeigen");
-        self.zeigen(&mut t);
-        drop(p);
-        let p = profil::teil("Ton");
-        if self.bilder.is_none() {
-            let w = t.natur.wetter();
-            t.ton.zeige(&self.welt, &t.haeuser, w, &t.kamera, &t.leute.schlaege, tempo, dt);
-        }
-        drop(p);
+        heil::teil("Tafel", || {
+            let anfang = std::time::Instant::now();
+            t.tafel.maus = self.maus;
+            t.tafel.zeige(&self.welt, stand, &self.gemessen, dt);
+            self.tafel_ms += anfang.elapsed().as_secs_f32() * 1000.;
+            t.tafel.blick(t.kamera.ist);
+            t.tafel.streiter(&self.welt);
+            let wo = match self.wahl {
+                Wahl::Platz(o) => Some(t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1]))),
+                _ => None,
+            };
+            self.vorschlag_noch(t, wo);
+            t.tafel.platzmenue(&self.welt, self.wahl, self.strecke.as_ref().map(|s| &s.angebot), wo);
+        });
+        heil::teil("Schweben", || {
+            self.schweben(t);
+        });
+        heil::teil("Mahnen", || {
+            self.mahnen(t, dt);
+        });
+        heil::teil("Zeigen", || {
+            self.zeigen(t);
+        });
+        heil::teil("Ton", || {
+            if self.bilder.is_none() {
+                let w = t.natur.wetter();
+                t.ton.zeige(&self.welt, &t.haeuser, w, &t.kamera, &t.leute.schlaege, tempo, dt);
+            }
+        });
         let p = profil::teil("Sichern");
-        self.teile = Some(t);
+        self.teile = leihe.zurueck();
         if !titel && !self.vorbei && self.welt.zeit > 60. && self.welt.einwohner() == 0 {
             self.vorbei = true;
             (self.blatt, self.wahl, self.modus) = (Some(Blatt::Ende), Wahl::Nichts, Modus::Schau);
@@ -969,8 +989,10 @@ impl INode3D for Spiel {
         }
     }
     fn exit_tree(&mut self) {
+        zeichenfaden::abschied(self.zeichenfaden);
         self.warte_auf_sicherung();
         platzsuche::ruhe();
+        self.fundbuero.heim(&mut self.teile);
         self.teile = None;
         formen::speicher_lassen();
         haeuser::vergiss();
@@ -1018,6 +1040,7 @@ impl INode3D for Spiel {
 impl Spiel {
     /// Builds the whole picture anew, for a new or loaded village.
     fn buehne(&mut self) {
+        self.fundbuero.heim(&mut self.teile);
         self.teile = None;
         self.bildzahl = 0;
         haeuser::vergiss();
@@ -1080,11 +1103,53 @@ impl Spiel {
         r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
         let Some(mut v) = self.base().get_viewport() else { return };
-        v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g]);
+        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
         v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
         if let Some(mut luft) = v.find_world_3d().and_then(|w| w.get_environment()) {
             luft.set_ssao_enabled(g == 2);
         }
+    }
+    /// With a word: each piece whose shader is called so.
+    fn ecken(&self, wort: &str) {
+        let Some(k) = self.base().get_viewport().and_then(|v| v.get_camera_3d()) else { return };
+        let (auge, rand) = (k.get_global_position(), k.get_frustum());
+        let mut summe: std::collections::BTreeMap<String, [i64; 3]> = Default::default();
+        for n in self.base().find_children_ex("*").type_("GeometryInstance3D").owned(false).done().iter_shared() {
+            let g = n.cast::<GeometryInstance3D>();
+            let kasten = g.get_global_transform() * g.get_aabb();
+            let weit = kasten.center().distance_to(auge);
+            let (von, bis) = (g.get_visibility_range_begin(), g.get_visibility_range_end());
+            if !g.is_visible_in_tree() || g.get_cast_shadows_setting() == geometry_instance_3d::ShadowCastingSetting::SHADOWS_ONLY || weit < von || bis > 0. && weit > bis {
+                continue;
+            }
+            if rand.iter_shared().any(|e| (0..8).all(|i| e.distance_to(kasten.get_corner(i)) > 0.)) {
+                continue;
+            }
+            let (netz, zahl) = if let Ok(m) = g.clone().try_cast::<MeshInstance3D>() {
+                (m.get_mesh(), 1)
+            } else if let Some(m) = g.clone().try_cast::<MultiMeshInstance3D>().ok().and_then(|m| m.get_multimesh()) {
+                (m.get_mesh(), if m.get_visible_instance_count() < 0 { m.get_instance_count() } else { m.get_visible_instance_count() })
+            } else {
+                continue;
+            };
+            let Some(netz) = netz.and_then(|n| n.try_cast::<ArrayMesh>().ok()) else { continue };
+            for i in 0..netz.get_surface_count() {
+                let stoff = g.get_material_override().or_else(|| netz.surface_get_material(i)).and_then(|m| m.try_cast::<ShaderMaterial>().ok()).and_then(|m| m.get_shader()).map(|s| s.get_path().get_file().to_string()).unwrap_or_default();
+                let laenge = match netz.surface_get_array_index_len(i) {
+                    0 => netz.surface_get_array_len(i),
+                    n => n,
+                };
+                if !stoff.contains(wort) {
+                    continue;
+                }
+                let name = if wort.is_empty() { String::new() } else { format!("{} {}x{zahl} {:.1} m, {weit:.0} m weg", g.get_path().to_string().chars().rev().take(40).collect::<Vec<_>>().into_iter().rev().collect::<String>(), laenge / 3, kasten.size.length()) };
+                let e = summe.entry(format!("{stoff:20} {}{name}", if von > 0. { "fern" } else { "" })).or_default();
+                *e = [e[0] + laenge as i64 / 3 * zahl as i64, e[1] + netz.surface_get_array_len(i) as i64 * zahl as i64, e[2] + 1];
+            }
+        }
+        let mut v: Vec<_> = summe.into_iter().collect();
+        v.sort_by_key(|e| -e.1[0]);
+        v.iter().for_each(|(n, [d, e, z])| godot_print!("SPUR ecken {n:26} {d:9} Dreiecke {e:9} Ecken {z:5} Aufrufe"));
     }
     /// A village of one's own is on the table, not the town behind the title.
     fn spielt(&self) -> bool {
@@ -1578,6 +1643,10 @@ impl Spiel {
                     self.jahresblatt = !self.jahresblatt;
                     merke("spiel", "jahresblatt", self.jahresblatt as u8 as f32);
                 }
+                Wunsch::Zeichenfaden => {
+                    self.zeichenfaden = !self.zeichenfaden;
+                    zeichenfaden::setze(self.zeichenfaden);
+                }
                 Wunsch::Vogt => {
                     self.vogt = !self.vogt;
                     merke("spiel", "vogt", self.vogt as u8 as f32);
@@ -1736,7 +1805,8 @@ impl Spiel {
         for m in self.welt.meldungen.iter().skip(self.welt.meldungen.len() - n) {
             let p = Vector3::new(m.ort[0], 3., m.ort[1]);
             match &m.was {
-                Was::Neu(a) => {
+                // What the thalers are enough for now he says once, like a new trade.
+                Was::Neu(a) | Was::Bezahlbar(a) => {
                     t.ton.klick("knock", 0.5);
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
@@ -1786,7 +1856,7 @@ impl Spiel {
                 Was::Jahr(_) => self.neues_jahr = true,
                 Was::Haendler(_) => t.ton.klick("rider", 0.5),
                 Was::Auftrag(_, 1) => t.ton.klick("cheer", 0.5),
-                Was::Verkauf(..) => t.ton.bei("coins", p, 0.6),
+                Was::Verkauf(..) | Was::Standgeld(_) => t.ton.bei("coins", p, 0.6),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
                 Was::Bruch(_) => t.ton.bei("thud", p, 1.),
@@ -1843,14 +1913,18 @@ impl Spiel {
         f.extend(self.welt.graeber.iter().filter(|g| !g.offen).map(|g| Flaeche { ort: [g.ort[0] + 0.8 * s, g.ort[1] + 0.8 * c], dreh: self.welt.bauten[0].dreh, mass: [1.5, 3.2], art: Belag::Grab }));
         t.natur.flaechen(&f);
     }
+    /// The parts for one piece of work. Give them back; if the work breaks off they come back by themselves.
+    fn leihe(&mut self) -> Option<heil::Leihe<Teile>> {
+        self.fundbuero.leihe(&mut self.teile)
+    }
     /// Over to somebody, so that nothing stands before them.
     fn suche(&mut self, o: Ort) {
-        let Some(mut t) = self.teile.take() else { return };
+        let Some(mut t) = self.leihe() else { return };
         let von = Vector3::new(o[0], self.welt.boden_hoehe(o).max(0.) + 1.1, o[1]);
         let weit = t.kamera.soll.weit;
         let neig = t.kamera.freier_blick(|r| self.durch(&t, von, r, false).0 > weit);
         t.kamera.hin_zu(o, neig);
-        self.teile = Some(t);
+        self.teile = t.zurueck();
     }
     /// The first house on a line. The block of each sorts out most, then the walls and roofs themselves count.
     fn durch(&self, t: &Teile, a: Vector3, r: Vector3, felder: bool) -> (f32, Option<u32>) {
@@ -1921,7 +1995,7 @@ impl Spiel {
                 // Whoever stands behind a roof is not what one points at.
                 let frei = || {
                     let r = p - auge;
-                    durch(auge, r.normalized(), false).0 > r.length()
+                    durch(auge, formen::richtung(r, Vector3::UP), false).0 > r.length()
                 };
                 // In the corn half of somebody is hidden, there a near miss counts too.
                 let feld = || self.welt.bauten.iter().any(|b| matches!(b.art, Art::Acker | Art::Weide) && b.drin(m.ort, 0.));
@@ -1943,7 +2017,7 @@ impl Spiel {
                 let halb = (k.unproject_position(p + Vector3::new(0., r, 0.)) - k.unproject_position(p)).length().max(12.);
                 let d = (k.unproject_position(p) - self.maus).length();
                 let s = p - auge;
-                (d < halb && durch(auge, s.normalized(), false).0 > s.length() - r).then_some((d, id))
+                (d < halb && durch(auge, formen::richtung(s, Vector3::UP), false).0 > s.length() - r).then_some((d, id))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, id)) = getroffen {
@@ -2187,9 +2261,9 @@ impl Spiel {
             self.schicke(vec![id], o);
             return true;
         }
-        let Some(t) = self.teile.take() else { return false };
+        let Some(t) = self.leihe() else { return false };
         let wahl = self.treffer(&t);
-        self.teile = Some(t);
+        self.teile = t.zurueck();
         let Wahl::Bau(b) = wahl else { return false };
         if self.welt.bau(b).is_none_or(|b| b.stellen() == 0) {
             return false;
@@ -2199,7 +2273,7 @@ impl Spiel {
     }
     /// The robber the mouse points at, or the one a step beside it: they do not stand still.
     fn feind_unter_maus(&mut self) -> Option<u32> {
-        let t = self.teile.take()?;
+        let t = self.leihe()?;
         let wahl = self.treffer(&t);
         let feind = |m: &&regeln::Mensch| matches!(m.rolle, Rolle::Raeuber(_)) && m.tot.is_none();
         let nah = || {
@@ -2215,7 +2289,7 @@ impl Spiel {
             Wahl::Mensch(id) if self.welt.wer(id).as_ref().is_some_and(feind) => Some(id),
             _ => nah(),
         };
-        self.teile = Some(t);
+        self.teile = t.zurueck();
         id
     }
     /// Those who are chosen go for him, otherwise everybody with a spear.
@@ -2391,9 +2465,9 @@ impl Spiel {
                 let gedreht = self.dreh.take().is_some();
                 if !gut || self.welt.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_err() {
                     // A click on somebody, or on a house, wants them and not the tool.
-                    let Some(t) = self.teile.take() else { return };
+                    let Some(t) = self.leihe() else { return };
                     let wen = self.treffer(&t);
-                    self.teile = Some(t);
+                    self.teile = t.zurueck();
                     if !gut && !gedreht && matches!(wen, Wahl::Mensch(_) | Wahl::Bau(_)) {
                         self.weglegen();
                         self.wahl = wen;
@@ -2457,9 +2531,9 @@ impl Spiel {
                 }
             }
             modus => {
-                let Some(t) = self.teile.take() else { return };
+                let Some(t) = self.leihe() else { return };
                 let wahl = self.treffer(&t);
-                self.teile = Some(t);
+                self.teile = t.zurueck();
                 // Whoever happens to walk along the glowing road does not catch the click meant for it.
                 if modus == Modus::Schau && matches!(wahl, Wahl::Platz(_) | Wahl::Mensch(_)) && self.auf_strecke() {
                     let laut = self.lege_strasse(None);
@@ -2632,9 +2706,9 @@ impl Spiel {
     }
     /// All of it comes into the picture, seen from where one stands.
     fn blick_auf_ring(&mut self) {
-        if let Some(mut t) = self.teile.take() {
+        if let Some(mut t) = self.leihe() {
             self.ring_ins_bild(&mut t.kamera);
-            self.teile = Some(t);
+            self.teile = t.zurueck();
         }
     }
     fn ring_ins_bild(&self, k: &mut kamera::Kamera) {
@@ -3003,6 +3077,18 @@ impl Spiel {
             if b.art == Art::Taverne && self.welt.getuschel().and_then(|g| self.welt.wer(g.mensch)).is_some_and(|m| m.drin == Some(b.id)) {
                 setze(p, "knopf", "klatsch", 44.);
             }
+            // Blunt axes: it goes on, but slowly.
+            if !zeigt && self.welt.bremst(b) > 1. {
+                let rechts = k.get_global_basis().col_a();
+                // Beside the sign for how it goes, if that is there.
+                let p = if self.ueber == Some(b.id) { p + rechts * 1.9 } else { p };
+                setze(p, "ware", "werkzeug", 32.);
+                setze(p + rechts * 0.55 + Vector3::new(0., 0.45, 0.), "grund", "fehlt", 17.);
+            }
+            // Guests upstairs, and nothing in the innkeeper's pots.
+            if !zeigt && b.art == Art::Gaestehaus && !self.welt.herberge.zimmer.is_empty() && self.welt.kueche(b).1.is_some() {
+                setze(p, "grund", "hunger", 36.);
+            }
             // What is wrong under this roof hangs there side by side, before anybody has to count it.
             let not = self.not_im_haus(b);
             let rechts = k.get_global_basis().col_a();
@@ -3024,6 +3110,14 @@ impl Spiel {
             } else if b.lehre.is_some_and(|l| self.welt.tag() < l.1 + 2) && !zeigt && self.ueber != Some(b.id) {
                 setze(p, "grund", "lehrling", 30.);
             }
+        }
+        // Nobody looks after him, and he gets ideas.
+        if let Some(b) = self.welt.vieh.bulle.as_ref().filter(|b| b.lage != regeln::bulle::Lage::Los && self.welt.haende(b.weide) == 0) {
+            let o = b.gang.ort;
+            let p = Vector3::new(o[0], self.welt.land.y(o) + 2.4, o[1]);
+            let rechts = k.get_global_basis().col_a();
+            setze(p, "gesicht", "bulle", 40.);
+            setze(p + rechts * 0.8 + Vector3::new(0., 0.6, 0.), "lage", "keinehand", 24.);
         }
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();
@@ -3264,6 +3358,28 @@ impl Spiel {
             godot_print!("SPUR {rest} nach {:.0} s um {:.1}", self.welt.zeit - von, self.welt.stunde());
             return;
         }
+        // fenster WIDTH HEIGHT: as if somebody pulled at its corner.
+        if let ("fenster", Some(mut f)) = (l[0].as_str(), self.base().get_window()) {
+            f.set_size(Vector2i::new(z(1) as i32, z(2) as i32));
+            return;
+        }
+        // stand sichern|laden|neu N: saves, loads or begins a village, as the menu does.
+        if l[0] == "stand" {
+            let i = z(2);
+            let w = match l.get(1).map(String::as_str) {
+                Some("sichern") => Wunsch::Speichern(i as u32),
+                Some("laden") => Wunsch::Laden(i as u32),
+                Some("neu") => Wunsch::Neu(i as u64),
+                _ => return godot_print!("SPUR kennt nicht: {}", l.join(" ")),
+            };
+            self.post.borrow_mut().push(w);
+            return;
+        }
+        // stolpern PART PICTURES: this part of the picture breaks off that often, "Bild" the picture as a whole. The game has to go on.
+        if l[0] == "stolpern" {
+            heil::stolpern(&l[1..l.len() - 1].join(" "), z(l.len() - 1) as u32);
+            return;
+        }
         // wo: where the camera is and what time it is there.
         if let ("wo", Some(t)) = (l[0].as_str(), &self.teile) {
             let b = t.kamera.ist;
@@ -3308,6 +3424,68 @@ impl Spiel {
                 t_kamera_ohne(&mut self.teile);
             }
             godot_print!("SPUR {} {wort}: {n}", l[0]);
+            return;
+        }
+        // guete schatten QUALITY | blende QUALITY SHAPE | gluehen BICUBIC [LEVEL STRENGTH …] | ssao QUALITY HALF BLUR: what a finer or coarser finish costs.
+        if l[0] == "guete" {
+            use rendering_server::*;
+            let mut r = RenderingServer::singleton();
+            let luft = self.base().get_viewport().and_then(|v| v.find_world_3d()).and_then(|w| w.get_environment());
+            match l.get(1).map_or("", |s| s) {
+                "blende" => {
+                    r.camera_attributes_set_dof_blur_quality(DofBlurQuality::from_ord(z(2) as i32), false);
+                    r.camera_attributes_set_dof_blur_bokeh_shape(DofBokehShape::from_ord(z(3) as i32));
+                }
+                "gluehen" => {
+                    r.environment_glow_set_use_bicubic_upscale(z(2) > 0.);
+                    if let Some(mut u) = luft {
+                        (3..l.len()).step_by(2).for_each(|i| u.set_glow_level(z(i) as i32, z(i + 1)));
+                        godot_print!("SPUR gluehen {:?} {}", (0..7).map(|i| u.get_glow_level(i)).collect::<Vec<_>>(), u.is_glow_normalized());
+                    }
+                }
+                "ssao" => r.environment_set_ssao_quality(EnvironmentSsaoQuality::from_ord(z(2) as i32), z(3) > 0., 0.5, z(4) as i32, 50., 300.),
+                "schatten" => r.directional_soft_shadow_filter_set_quality(ShadowQuality::from_ord(z(2) as i32)),
+                // How many points a coarser shape may be off. 0: always the finest.
+                "stufen" => drop(self.base().get_viewport().map(|mut v| v.set_mesh_lod_threshold(z(2)))),
+                _ => {}
+            }
+            return;
+        }
+        // lampen SPECULAR: how much the lamps gleam, below 0 they are out.
+        if l[0] == "lampen" {
+            for o in self.base().find_children_ex("*").type_("OmniLight3D").owned(false).done().iter_shared() {
+                let mut o = o.cast::<godot::classes::OmniLight3D>();
+                o.set_param(light_3d::Param::SPECULAR, z(1).max(0.));
+                if z(1) < 0. {
+                    o.set_cull_mask(0);
+                    o.set_layer_mask(0);
+                    o.set_param(light_3d::Param::RANGE, 0.001);
+                }
+            }
+            return;
+        }
+        // shader natur/boden FILE: paints with the text of this file from now on. Two versions in one run, from the same spot.
+        if l[0] == "shader" {
+            let gut = std::fs::read_to_string(l.get(2).map_or("", |s| s)).map(|t| load::<Shader>(&format!("res://{}.gdshader", l[1])).set_code(&t));
+            godot_print!("SPUR {rest} {}", gut.is_ok());
+            return;
+        }
+        // grenze 88 60: whatever changes its form 88 metres away does so at 60.
+        if l[0] == "grenze" {
+            for g in self.base().find_children_ex("*").type_("GeometryInstance3D").owned(false).done().iter_shared() {
+                let mut g = g.cast::<GeometryInstance3D>();
+                if g.get_visibility_range_begin() == z(1) && z(1) > 0. {
+                    g.set_visibility_range_begin(z(2));
+                }
+                if g.get_visibility_range_end() == z(1) {
+                    g.set_visibility_range_end(z(2));
+                }
+            }
+            return;
+        }
+        // ecken: how many triangles the camera sees, by shader and mesh. What costs most stands first.
+        if l[0] == "ecken" {
+            self.ecken(&rest);
             return;
         }
         // still: no music, a film gets its own.
@@ -3450,7 +3628,7 @@ impl Spiel {
             return;
         }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
-            v.set_msaa_3d([Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3]);
+            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
             return;
         }
         // ohne: the picture alone.

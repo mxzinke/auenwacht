@@ -2,6 +2,7 @@
 //! holds it there while the body turns, stops, sets out or changes over to another movement. When the leg gets too far
 //! behind it takes a step of its own, and the hips give way as far as the legs need it.
 use godot::classes::{ISkeletonModifier3D, Skeleton3D, SkeletonModifier3D};
+use crate::formen::richtung;
 use godot::prelude::*;
 use std::f32::consts::{PI, TAU};
 
@@ -95,10 +96,10 @@ impl Standfuss {
                     continue;
                 }
                 let [o, u, f, z] = k.map(|i| g.get_bone_global_rest(i));
-                let v = (f.origin - o.origin).normalized();
+                let v = richtung(f.origin - o.origin, Vector3::DOWN);
                 let knie = u.origin - o.origin;
                 let knie = knie - v * knie.dot(v);
-                let pol = if knie.length() > 0.01 { knie.normalized() } else { Vector3::BACK };
+                let pol = if knie.length() > 0.01 { richtung(knie, Vector3::BACK) } else { Vector3::BACK };
                 self.glieder.push(Glied {
                     knochen: k,
                     fuss: Fuss::Frei,
@@ -157,7 +158,7 @@ impl ISkeletonModifier3D for Standfuss {
         let (dreht, geht, an, ficht) = (self.dreht, self.geht, self.an, self.ficht);
         // Where the clip will have this foot so much later, seen from where it has it now: a foot is set down for the
         // middle of its stand, not for the beginning. In a gait the body has walked half of the arc by then.
-        let vorn = welt.basis.col_c().normalized();
+        let vorn = richtung(welt.basis.col_c(), Vector3::BACK);
         let spaeter = |clip: Vector3, sek: f32, weit: f32| {
             let r = flach(clip - welt.origin);
             let r = if geht { r - vorn * (r.dot(vorn) * 0.5) } else { r };
@@ -274,7 +275,7 @@ fn beuge(g: &mut Gd<Skeleton3D>, bein: &mut Glied, mut ziel: Vector3, gier: f32)
         return;
     }
     let seite = |z: Vector3| {
-        let v = (z - h).normalized();
+        let v = richtung(z - h, Vector3::DOWN);
         let x = (k - h) - v * (k - h).dot(v);
         (v, x)
     };
@@ -282,18 +283,19 @@ fn beuge(g: &mut Gd<Skeleton3D>, bein: &mut Glied, mut ziel: Vector3, gier: f32)
     let (alt, x) = seite(a);
     let gebeugt = ((x.length() / (l1 + l2) - 0.02) / 0.05).clamp(0., 1.);
     if gebeugt > 0.99 {
-        bein.pol = (o.basis.inverse() * x).normalized();
+        bein.pol = richtung(o.basis.inverse() * x, bein.pol);
     }
     if (ziel - a).length_squared() < 1e-8 && gier.abs() < 1e-3 {
         return;
     }
     let merk = o.basis * bein.pol;
-    let merk = (merk - alt * merk.dot(alt)).normalized();
-    let pol = if gebeugt > 0.99 { x.normalized() } else { (merk * (1. - gebeugt) + x.normalized() * gebeugt).normalized() };
+    let merk = richtung(merk - alt * merk.dot(alt), Vector3::BACK);
+    let x = richtung(x, merk);
+    let pol = if gebeugt > 0.99 { x } else { richtung(merk * (1. - gebeugt) + x * gebeugt, merk) };
     let mut v = ziel - h;
     // A leg does not get longer.
     let l = v.length().clamp((l1 - l2).abs() + 1e-3, (l1 + l2) * 0.9995);
-    v = v.normalized();
+    v = richtung(v, Vector3::DOWN);
     ziel = h + v * l;
     // The knee goes along with the leg, and half of the way with the foot.
     let pol = Basis::from_quaternion(Quaternion::from_rotation_arc(alt, v)) * pol;
@@ -303,8 +305,8 @@ fn beuge(g: &mut Gd<Skeleton3D>, bein: &mut Glied, mut ziel: Vector3, gier: f32)
         return;
     }
     let c = ((l1 * l1 - l2 * l2 + l * l) / (2. * l)).clamp(-l1, l1);
-    let k2 = h + v * c + pol.normalized() * (l1 * l1 - c * c).max(0.).sqrt();
-    let dreh = |a: Vector3, b: Vector3| Basis::from_quaternion(Quaternion::from_rotation_arc(a.normalized(), b.normalized()));
+    let k2 = h + v * c + richtung(pol, Vector3::BACK) * (l1 * l1 - c * c).max(0.).sqrt();
+    let dreh = |a: Vector3, b: Vector3| Basis::from_quaternion(Quaternion::from_rotation_arc(richtung(a, Vector3::DOWN), richtung(b, Vector3::DOWN)));
     o.basis = dreh(k - h, k2 - h) * o.basis;
     u.basis = dreh(a - k, ziel - k2) * u.basis;
     u.origin = k2;

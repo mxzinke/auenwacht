@@ -109,6 +109,8 @@ pub enum Grund {
     Strasse,
     /// The village has something to show.
     Schoen,
+    /// Nobody has heard a word from the lord for days.
+    Allein,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -144,6 +146,8 @@ pub enum Was {
     Rang(Rang),
     /// The first guest has paid for his bed.
     Zeche(String, i32),
+    /// A dealer has paid for his place on the square.
+    Standgeld(i32),
     /// Which travelling master, and: 0 here, 1 something is on a roof, 2 off again, 3 off without wages.
     Meister(u8, u8),
     /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
@@ -193,6 +197,8 @@ pub enum Was {
     Auszug(String),
     /// Somebody has an idea what the thalers could be good for.
     Vorhaben(Art),
+    /// The purse is up to it for the first time, the next pay day set aside.
+    Bezahlbar(Art),
     Schuerfer(String, bool),
     /// The last basket of this vein.
     Versiegt(Ware),
@@ -591,6 +597,9 @@ pub struct Geschichte {
     /// What the robbers have carried off and not eaten yet.
     #[serde(default)]
     pub raubgut: Vec<(Ware, u16)>,
+    /// The day of the last order from the castle, counted from one.
+    #[serde(default)]
+    pub befohlen: u32,
 }
 /// Hours of sunrise and sunset at this point of the year, from nought to one.
 pub fn sonne_am(gang: f32) -> (f32, f32) {
