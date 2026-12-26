@@ -449,6 +449,7 @@ impl Haeuser {
         let stoffe = Stoffe::gemerkt();
         #[cfg(not(werkzeug))]
         let stoffe = Stoffe::neu();
+        schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
         geraete_dazu(crate::festplatz::eigenes(&stoffe));
         Self {
