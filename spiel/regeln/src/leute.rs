@@ -2301,7 +2301,7 @@ impl Welt {
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
                 let fehlt = b.fehlt(w).saturating_sub(self.kommt(b.id, w) + if w == Stamm { steht } else { 0 });
-                if fehlt == 0 || bereit && bauer == 0 || w == Stamm && self.ofen_vor_mauer(b) {
+                if fehlt == 0 || bereit && bauer == 0 || self.mauer_wartet(b, w) {
                     continue;
                 }
                 if let Some((s, ort, da)) = self.quelle(b.ort, w, 1, Some(b.id)) {
@@ -2514,7 +2514,7 @@ impl Welt {
         for s in self.bauten.iter().filter(|s| !kirche(s)).chain(self.bauten.iter().filter(kirche)).filter(|s| !s.fertig() && !s.abriss && self.erreichbar(s)) {
             for &(w, _) in s.posten().iter() {
                 let fehlt = s.fehlt(w).saturating_sub(self.kommt(s.id, w));
-                if fehlt < 2 || w == Stamm && self.ofen_vor_mauer(s) {
+                if fehlt < 2 || self.mauer_wartet(s, w) {
                     continue;
                 }
                 if let Some((q, ort, da)) = self.quelle(s.ort, w, 2, Some(s.id)) {
