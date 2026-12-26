@@ -5,7 +5,7 @@ use crate::kampf::Bande;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::markt::Gast;
 use crate::welt::Was;
-use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
+use crate::{Ort, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -414,10 +414,6 @@ impl Welt {
         }
         self.launen();
         true
-    }
-    /// Real seconds until an hour of the day.
-    pub fn bis_stunde(&self, h: f32) -> f32 {
-        (h - self.stunde()).rem_euclid(24.) / 24. * TAG
     }
 }
 

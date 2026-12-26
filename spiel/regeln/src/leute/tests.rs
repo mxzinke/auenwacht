@@ -1,0 +1,437 @@
+use super::*;
+use crate::bauen::{Art::*, Betrieb};
+use crate::{Welt, abstand};
+
+/// Right beside a wall the place next to somebody lies on closed ground, and the way there led round to the other side and through it.
+#[test]
+fn gefangen_wird_nur_wo_man_stehen_kann() {
+    let mut w = Welt::neu(1);
+    let m = [21., 21.];
+    w.stelle_hin(crate::Art::Mauer, m, 0.785);
+    w.nach_dem_laden();
+    let kinder: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].wer == Wer::Kind && w.leute[i].id != 0).take(2).collect();
+    let [a, b] = kinder[..] else { panic!("no two children") };
+    w.leute.iter_mut().filter(|x| x.wer == Wer::Kind).for_each(|x| x.drin = Some(0));
+    w.zeit = 10. * 45.;
+    let mut faengt = 0;
+    for k in 0..400 {
+        let o = [m[0] + (k % 20) as f32 * 0.25 - 2.5, m[1] + (k / 20) as f32 * 0.25 - 2.5];
+        for (i, ort) in [(a, o), (b, [o[0] + 3., o[1] - 3.])] {
+            let x = &mut w.leute[i];
+            (x.ort, x.drin) = (ort, None);
+            x.plan = [Tun::Tu(Haltung::Spielen, 99., Wirkung::Nichts)].into();
+        }
+        let mut ich = w.leute[b].clone();
+        let mut p = Plan::default();
+        w.kinderplan(&mut ich, &mut p);
+        if p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Gefangen(_)))) {
+            let Some(Tun::Renn(z)) = p.front() else { panic!("{p:?}") };
+            assert!(w.karte.frei(*z), "{z:?} neben {o:?}");
+            faengt += 1;
+        }
+    }
+    assert!(faengt > 20, "{faengt}");
+}
+/// A round of running beside the town wall stays on one side of it.
+#[test]
+fn keine_runde_fuehrt_durch_die_mauer() {
+    let mut w = Welt::neu(1);
+    let m = [21., 21.];
+    for x in [-5., 0., 5.] {
+        w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
+    }
+    // Children stay within call of their door.
+    let haus = w.stelle_hin(crate::Art::Wohnhaus, [m[0], m[1] + 16.], std::f32::consts::PI);
+    w.haushalte.iter_mut().for_each(|h| h.haus = Some(haus));
+    w.nach_dem_laden();
+    w.zeit = 10. * 45.;
+    let i = w.leute.iter().position(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
+    w.leute.iter_mut().filter(|x| x.wer == Wer::Kind).for_each(|x| x.drin = Some(0));
+    let anderes = w.leute.iter().rposition(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
+    assert_ne!(i, anderes);
+    (w.leute[anderes].ort, w.leute[anderes].drin) = ([m[0], m[1] + 2.], None);
+    let mut runden = 0;
+    for _ in 0..2000 {
+        let mut ich = w.leute[i].clone();
+        (ich.ort, ich.drin) = ([m[0] + 8., m[1] + 6.], None);
+        let mut p = Plan::default();
+        w.kinderplan(&mut ich, &mut p);
+        let z: Vec<Ort> = p.iter().filter_map(|t| if let Tun::Renn(z) | Tun::Geh(z) = t { Some(*z) } else { None }).collect();
+        if !matches!(p.back(), Some(Tun::Tu(Haltung::Spielen, d, Wirkung::Nichts)) if *d == 2.6) || abstand(z[0], m) > 6. {
+            continue;
+        }
+        runden += 1;
+        for o in &z {
+            assert!(w.karte.frei(*o) && (o[1] > m[1]) == (z[0][1] > m[1]), "{o:?} in {z:?}");
+        }
+    }
+    assert!(runden > 20, "{runden}");
+}
+#[test]
+fn zu_zweit_ins_grab() {
+    let mut w = Welt::neu(1);
+    w.leute.retain(|m| m.tauglich());
+    w.leute.truncate(3);
+    let id = w.leute[0].id;
+    for (i, m) in w.leute.iter_mut().enumerate() {
+        m.ort = [22. + i as f32 * 2., 16.];
+        m.plan = [Tun::Tu(Haltung::Stehen, 1000., Wirkung::Nichts)].into();
+        m.krank = i > 0;
+    }
+    w.sterben(id, crate::welt::Tod::Kampf);
+    for _ in 0..910 {
+        w.schritt()
+    }
+    assert!(w.wer(id).is_some());
+    for m in &mut w.leute[1..] {
+        m.krank = false;
+    }
+    let (mut getragen, mut vorher) = (false, None);
+    for _ in 0..4500 {
+        w.schritt();
+        // It comes through a door, moves no faster than legs do, and goes home through a door.
+        let t = w.tragen.first().filter(|t| t.da).map(|t| (t.ort, t.haus));
+        match (vorher, t) {
+            (None, Some((o, haus))) | (Some((o, haus)), None) => assert!(abstand(o, w.bau(haus).unwrap().tuer()) < 1.4, "aus dem Nichts"),
+            (Some((a, _)), Some((o, _))) => assert!(abstand(a, o) < 0.15),
+            _ => {}
+        }
+        if getragen && t.is_none() {
+            break;
+        }
+        vorher = t;
+        let Some(t) = w.tragen.first().filter(|t| t.auf && t.hub >= 1.) else { continue };
+        let [a, z] = t.helfer.unwrap().map(|x| w.wer(x).unwrap());
+        assert!((abstand(a.ort, z.ort) - 2.3).abs() < 0.01);
+        assert!(abstand(w.wer(id).unwrap().ort, t.ort) < 0.01);
+        if !getragen {
+            getragen = true;
+            assert!(w.graeber[0].offen);
+            w = Welt::laden(&w.speichern()).unwrap();
+        }
+    }
+    assert!(getragen && w.wer(id).is_none() && w.tragen.is_empty());
+    assert!(w.graeber.len() == 1 && !w.graeber[0].offen);
+    w.bilanz().unwrap();
+}
+/// For a chat with somebody behind the town wall one stood in the middle of it.
+#[test]
+fn durch_die_mauer_plaudert_keiner() {
+    let mut w = Welt::neu(1);
+    w.zeit = 0.45 * crate::TAG as f64;
+    let m = [21., 21.];
+    for x in [-5., 0., 5.] {
+        w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.);
+    }
+    w.schritt();
+    let [a, b] = [0, 1].map(|k| w.dorf().filter(|m| m.id != 0 && m.wer != Wer::Kind).nth(k).unwrap().id);
+    for x in w.leute.iter_mut() {
+        (x.ort, x.drin, x.haltung) = if x.id == b { ([m[0], m[1] - 1.3], None, Haltung::Stehen) } else { ([-60., -60.], Some(0), Haltung::Stehen) };
+    }
+    let i = w.leute.iter().position(|m| m.id == a).unwrap();
+    for _ in 0..60 {
+        let (mut ich, mut p) = (std::mem::take(&mut w.leute[i]), Plan::default());
+        (ich.ort, ich.drin) = ([m[0] + 0.4, m[1] + 4.], None);
+        w.musse(&mut ich, &mut p);
+        w.leute[i] = ich;
+        let plaudert = p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Anrede(..))));
+        if let (true, Some(Tun::Geh(z))) = (plaudert, p.front()) {
+            assert!(w.karte.frei(*z) && w.karte.sieht(*z, w.wer(b).unwrap().ort), "{z:?}");
+        }
+    }
+}
+/// The crowd has pushed somebody over the corner of a house, and the straight way on leads through the parlour.
+#[test]
+fn um_die_hausecke_und_nicht_durch() {
+    let mut w = Welt::neu(1);
+    w.zeit = 0.4 * crate::TAG as f64;
+    let b = w.bauten.iter().find(|b| b.art == Wohnhaus).unwrap().clone();
+    let [x, z] = b.mass().map(|l| l / 2.);
+    let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+    for (k, ecke) in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]].into_iter().enumerate() {
+        let mut w = w.clone();
+        let ziel = b.welt([-ecke[0] * (x + 2.5), ecke[1] * (z - 2.5)]);
+        let ziel = w.karte.nah(ziel).map(crate::Land::ort).unwrap();
+        w.leute.retain(|m| m.id == 0 || m.id == id);
+        let m = w.leute.last_mut().unwrap();
+        (m.ort, m.drin, m.rest, m.arbeit) = (b.welt([ecke[0] * (x - 0.3), ecke[1] * (z - 0.6)]), None, 50., None);
+        m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        m.pfad = vec![ziel];
+        let mut tief = 0;
+        for _ in 0..120 {
+            w.schritt();
+            tief += b.drin(w.wer(id).unwrap().ort, -0.9) as u32;
+        }
+        let ort = w.wer(id).unwrap().ort;
+        assert!(tief == 0 && !b.drin(ort, 0.) && abstand(ort, b.ort) > 1., "{k}: {tief} Schritte im Haus, {ort:?} nach {ziel:?}");
+    }
+}
+/// From the closed ground at a corner the way found is the same straight line through the house, however often one looks.
+#[test]
+fn an_der_hausecke_haengt_keiner_fest() {
+    let mut w = Welt::neu(1);
+    w.zeit = 0.4 * crate::TAG as f64;
+    w.stelle_hin(Braukeller, [37.69728, -2.6552067], -1.9004909);
+    w.nach_dem_laden();
+    let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+    w.leute.retain(|m| m.id == 0 || m.id == id);
+    let ziel = [41.04229, -1.9147899];
+    let (mut fest, mut zahl) = (Vec::new(), 0);
+    for von in (0..8).flat_map(|i| (0..8).map(move |j| [39.3 + 0.1 * i as f32, -5. + 0.1 * j as f32])) {
+        if w.karte.frei(von) {
+            continue;
+        }
+        zahl += 1;
+        let mut w = w.clone();
+        let m = w.leute.last_mut().unwrap();
+        (m.ort, m.drin, m.rest, m.arbeit, m.pfad) = (von, None, 0., None, vec![ziel]);
+        m.plan = [Tun::Renn(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        let da = (0..100).any(|_| {
+            w.schritt();
+            abstand(w.wer(id).unwrap().ort, ziel) < 0.3
+        });
+        if !da {
+            fest.push((von, w.wer(id).unwrap().ort));
+        }
+    }
+    assert!(zahl > 20 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
+}
+/// The town wall runs close past the shed: whoever fetches the cart must not stand in the wall or beyond it.
+#[test]
+fn der_karren_steht_diesseits_der_mauer() {
+    for vor in [2., 2.6, 3.2, 3.8, 4.4, 5., 5.6, 6.2] {
+        let mut w = Welt::neu(1);
+        let id = w.stelle_hin(Karrenschuppen, [16., -15.], 0.);
+        let b = w.bau(id).unwrap().clone();
+        let tief = b.mass()[1] / 2.;
+        for x in [-10., -5., 0., 5., 10.] {
+            w.stelle_hin(crate::Art::Mauer, b.welt([x, tief + vor]), 0.);
+        }
+        w.nach_dem_laden();
+        let b = w.bau(id).unwrap();
+        for platz in &w.stellplatz(b)[..2] {
+            let lang = w.karte.suche(b.tuer(), *platz).map(|p| p.iter().fold((0., b.tuer()), |(l, a), &o| (l + abstand(a, o), o)).0);
+            assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
+        }
+    }
+}
+/// A house is marked out right on top of him: he picks one way out and takes it.
+#[test]
+fn aus_dem_neuen_haus_findet_jeder_hinaus() {
+    let mut w = Welt::neu(1);
+    w.zeit = 0.4 * crate::TAG as f64;
+    let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
+    w.leute.retain(|m| m.id == 0 || m.id == id);
+    let haus = [22., 24.];
+    let b = w.stelle_hin(Wohnhaus, haus, 2.01);
+    w.bau_mut(b).unwrap().fortschritt = 0.;
+    w.nach_dem_laden();
+    let (mut fest, mut zahl, mut lang) = (Vec::new(), 0, 0);
+    for von in (0..441).map(|i| [haus[0] + (i % 21) as f32 * 0.5 - 5., haus[1] + (i / 21) as f32 * 0.5 - 5.]).filter(|&o| !w.karte.frei(o)) {
+        for ziel in (0..4).map(|k| k as f32 * 1.57 + 0.3).map(|a| [haus[0] + 11. * a.sin(), haus[1] + 11. * a.cos()]).filter(|&o| w.karte.gut(o)) {
+            zahl += 1;
+            let mut w = w.clone();
+            let m = w.leute.last_mut().unwrap();
+            (m.ort, m.drin, m.rest, m.arbeit, m.pfad) = (von, None, 0., None, vec![ziel]);
+            m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+            let mut still = 0;
+            let frei = (0..200).any(|_| {
+                let vorher = w.wer(id).unwrap().ort;
+                w.schritt();
+                let m = w.wer(id).unwrap();
+                lang = lang.max(m.pfad.len());
+                still += (abstand(m.ort, vorher) < 0.003) as u32;
+                w.karte.frei(m.ort)
+            });
+            if !frei || still > 40 {
+                fest.push((von, ziel, w.wer(id).unwrap().ort, still));
+            }
+        }
+    }
+    assert!(zahl > 600 && fest.is_empty() && lang < 12, "{} von {zahl} hängen fest, längster Weg {lang}: {fest:?}", fest.len());
+}
+/// The sawyer stands at his trestle, and past him others go: made room for, one stood askew before the trestle and looked for the same way every second, for ever.
+#[test]
+fn am_saegebock_kommt_jeder_vorbei() {
+    let mut w = Welt::neu(1);
+    w.zeit = 0.4 * crate::TAG as f64;
+    w.leute.truncate(2);
+    // Where the trestle lies between the fields matters, so whole fields only.
+    let frei = |o: Ort| (-6..=6).all(|x| (-6..=11).all(|y| w.karte.gut([o[0] + x as f32, o[1] + y as f32])));
+    let o = (0..3600).map(|k| [(k % 60) as f32 - 30.5, (k / 60) as f32 - 30.5]).filter(|o| o[0].hypot(o[1]) > 18.).find(|&o| frei(o)).unwrap();
+    let bei = |x: f32, y: f32| [o[0] + x, o[1] + y];
+    w.stelle_hin(Saege, bei(0.044418, -0.268803), 1.6);
+    w.nach_dem_laden();
+    let (a, id) = (w.leute[0].id, w.leute[1].id);
+    (w.leute[0].ort, w.leute[0].drin, w.leute[0].arbeit) = (bei(0.24435, -0.274006), None, None);
+    w.leute[0].plan = [Tun::Tu(Haltung::Saegen, 999., Wirkung::Nichts)].into();
+    let (mut fest, mut zahl) = (Vec::new(), 0);
+    for (k, q) in (0..9).flat_map(|k| (0..9).map(move |q| (k, q))) {
+        let (von, ziel) = (bei(-0.4 + 0.05 * k as f32, -1.6 + 0.05 * q as f32), bei(0., 9.));
+        if !w.karte.frei(von) || !w.karte.gut(ziel) {
+            continue;
+        }
+        zahl += 1;
+        let mut w = w.clone();
+        let m = &mut w.leute[1];
+        (m.ort, m.drin, m.rest, m.arbeit, m.blick) = (von, None, 0., None, 0.);
+        m.pfad.clear();
+        m.plan = [Tun::Geh(ziel), Tun::Tu(Haltung::Stehen, 90., Wirkung::Nichts)].into();
+        let (mut still, mut lang) = (0, 0);
+        for _ in 0..250 {
+            let vorher = w.wer(id).unwrap().ort;
+            w.schritt();
+            let m = w.wer(id).unwrap();
+            if m.haltung != Haltung::Gehen {
+                break;
+            }
+            still = if abstand(m.ort, vorher) < 0.003 { still + 1 } else { 0 };
+            lang = lang.max(still);
+        }
+        if lang > 70 {
+            fest.push((von, ziel, w.wer(id).unwrap().ort, lang));
+        }
+    }
+    assert!(w.wer(a).is_some() && zahl > 40 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
+}
+/// One piece of a wall is still to be built, and more come to help than have room beside it.
+#[test]
+fn keiner_mauert_im_nachbarstueck() {
+    let mut w = Welt::neu(1);
+    let m = [21., 21.];
+    let ids = [-5., 0., 5.].map(|x| w.stelle_hin(crate::Art::Mauer, [m[0] + x, m[1]], 0.));
+    let b = w.bau_mut(ids[1]).unwrap();
+    (b.fortschritt, b.stufe) = (0.5, 1);
+    b.wehr.as_mut().unwrap().steht = None;
+    w.nach_dem_laden();
+    w.leute.iter_mut().for_each(|x| (x.ort, x.drin) = ([-60., -60.], Some(0)));
+    let b = w.bau(ids[1]).unwrap().clone();
+    let mut da = 0;
+    for i in 0..w.leute.len() {
+        let mut ich = w.leute[i].clone();
+        (ich.ort, ich.drin) = ([m[0] + 9., m[1] + 3.], None);
+        let mut p = Plan::default();
+        if !w.baue(&ich, &b, &mut p, Wirkung::Bauen(b.id)) {
+            break;
+        }
+        let Some(Tun::Geh(z)) = p.front().cloned() else { panic!() };
+        assert!(w.karte.frei(z), "{da}: {z:?}");
+        (w.leute[i].ort, w.leute[i].drin) = (z, None);
+        da += 1;
+    }
+    assert!(da >= 3, "{da}");
+}
+#[test]
+fn nach_dem_baecker() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Backstube, [24., 12.], 0.);
+    let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+    m.arbeit = Some(id);
+    let (wer, hh) = (m.id, m.haushalt);
+    w.sterben(wer, crate::welt::Tod::Kampf);
+    assert!(w.haushalt(hh).unwrap().trauer > 0.);
+    let nachfolger = w.dorf().find(|m| m.tauglich()).unwrap().id;
+    w.befehl(crate::Befehl::Umsetzen { mensch: nachfolger, bau: Some(id) }).unwrap();
+    w.bau_mut(id).unwrap().betrieb = Betrieb::Immer;
+    w.bau_mut(id).unwrap().lager[Mehl] = 12;
+    w.buch.rein[Mehl as usize] += 12;
+    let mut pausen = [0.; 4];
+    let mut teig = [0.; 4];
+    for i in 0..38300 {
+        w.schritt();
+        let tag = w.tag() as usize;
+        if tag > 3 {
+            break;
+        }
+        if i % 100 == 0 {
+            w.bilanz().unwrap()
+        }
+        if i == 29000 {
+            w.bau_mut(id).unwrap().lager[Mehl] += 4;
+            w.buch.rein[Mehl as usize] += 4;
+        }
+        if i == 4000 {
+            w = Welt::laden(&w.speichern()).unwrap();
+        }
+        if tag == 0 {
+            assert_eq!(w.geschichte.gemacht[Brot as usize], 0);
+        }
+        let m = w.wer(nachfolger).unwrap();
+        if m.haltung == Haltung::Suchen && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(_)))) {
+            pausen[tag] += crate::SCHRITT;
+        }
+        if m.haltung == Haltung::Kneten {
+            teig[tag] += crate::SCHRITT;
+        }
+    }
+    assert_eq!(teig[0], 0.);
+    assert!(pausen[1] > 10. && pausen[2] > 5. && pausen[3] == 0. && teig[3] > 0., "{pausen:?} {teig:?}");
+}
+/// The wheel of a barrow stops before the stones round the floor of a saw.
+#[test]
+fn die_karre_haelt_vor_dem_saegesockel() {
+    let mut w = Welt::neu(1);
+    w.land.baeume.clear();
+    let id = w.stelle_hin(Saege, [25., 26.], 0.4);
+    w.schritt();
+    let b = w.bau(id).unwrap().clone();
+    for x in [b.tuer(), b.welt([3.4, 1.]), b.welt([-3.4, -1.])] {
+        let o = w.karrenplatz(x, Some(b.ort));
+        let l = abstand(o, b.ort);
+        let rad = [0, 1].map(|k| o[k] + (b.ort[k] - o[k]) / l * 1.91);
+        let frei = crate::platz::abstand_kasten(rad, &(b.ort, b.dreh, b.mass())).1;
+        assert!(frei > 0.5, "das Rad steht {frei:.2} m vor dem Boden");
+        assert!(crate::platz::abstand_kasten(o, &(b.ort, b.dreh, b.mass())).1 < 2.8, "zu weit weg");
+    }
+}
+#[test]
+fn am_stand_nur_kaufen_was_da_ist() {
+    let mut w = Welt::neu(1);
+    let id = w.stelle_hin(Marktplatz, [24., 12.], 0.);
+    let mut m = w.leute.remove(0);
+    let heim = w.heim(m.haushalt);
+    w.staende.push(crate::markt::Stand { ware: Brot, platz: [24., 17.8], blick: [24., 12.], wer: None, da: true, ab: 0. });
+    w.leute.clear();
+    let mut p = Plan::new();
+    // Just to look one comes from this far on market day only.
+    assert!(!w.marktgang(&m, &mut p));
+    let jetzt = std::mem::replace(&mut w.zeit, 3.4 * crate::TAG as f64);
+    assert!(w.marktgang(&m, &mut p));
+    w.zeit = jetzt;
+    assert!(p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Reden, ..))));
+    assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
+    w.bau_mut(id).unwrap().lager[Brot] = 1;
+    w.bau_mut(heim).unwrap().lager[Kohl] = 2;
+    w.buch.rein[Brot as usize] += 1;
+    w.buch.rein[Kohl as usize] += 2;
+    // Nobody buys at a stall that is still being put up.
+    p.clear();
+    w.staende[0].ab = w.zeit + 5.;
+    w.marktgang(&m, &mut p);
+    assert!(!p.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kaufen, ..))));
+    w.staende[0].ab = 0.;
+    p.clear();
+    assert!(w.marktgang(&m, &mut p));
+    w.merke(&p, 1);
+    assert_eq!(w.uebrig(w.bau(id).unwrap(), Brot), 0);
+    m.plan = p;
+    w.leute.push(m);
+    let mut hand = false;
+    for _ in 0..1200 {
+        w.schritt();
+        w.bilanz().unwrap();
+        if w.leute[0].traegt == Some((Brot, 1)) {
+            hand = true;
+            assert_eq!(w.bau(id).unwrap().lager[Brot] + w.bau(heim).unwrap().lager[Brot], 0);
+        }
+        if w.bau(heim).unwrap().lager[Brot] > 0 {
+            break;
+        }
+    }
+    assert!(hand);
+    assert_eq!(w.bau(heim).unwrap().lager[Brot], 1);
+    let m = w.leute.remove(0);
+    let mut p = Plan::new();
+    w.besorgung(&m, &mut p);
+    assert!(!p.iter().any(|t| matches!(t,Tun::Tu(_,_,Wirkung::Nimm(_,w,_)) if w.essbar())));
+}
