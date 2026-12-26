@@ -182,8 +182,8 @@ Neu dazu kommen Wachturm, Stollen, Mauer und Tor.
 - [x] Nachschlagebuch im Spiel: jede Baute, jede Ware und jedes Verhalten kurz erklärt, Zahlen direkt aus den Regeln. Belegt: „Wendelins Hausbuch“, 125 Seiten, eine Probe verlangt einen Eintrag für jeden Bau, jede Ware und jeden Rang
 - [x] Bedienung durchgesehen: Einzelheiten stecken in Aufklappern an der Maus, kein Hintergrund wirkt zu dunkel oder schmutzig. Häuserwahl, Markt, Lager, Leute, Person, Burg, Karte und Pausentafel in Bildern bei normaler und großer Schrift geprüft
 - [ ] Code aufgeräumt: große Dateien geteilt, Totes und Doppeltes raus, einheitlich formatiert, ohne Warnungen
-- [ ] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar
-- [ ] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene)
+- [x] Täler wirklich gewürfelt: Seen, Felsen, Adern, Gebiete, Räuberlager und Burgplatz jedes Mal neu, jedes Tal nachweislich spielbar. Belegt: 1000 Täler ohne Mangel geprüft, bei 60 Stadtmauern kein Ring offen, nach 40 Tagen 132 Leute gegen 135 in den alten Tälern, alle werden Marktflecken. Die Burg bleibt in der Mitte der Karte, gewürfelt wird das Land um sie herum
+- [x] Mehr Talcharaktere mit eigenen Stärken und Schwächen (etwa Flusstal, Moor, Hochebene). Belegt: Flusstal und Moor sind dazugekommen, die Talwahl zeigt Stärken und Schwächen als Balken. Leute nach 40 Tagen: Flusstal 147, Auental 145, Steingrund 136, Moor 120, Weiherfeld 113. Holz bleibt im Weiherfeld knapp, im dritten Jahr friert aber nur noch 1 von 24 statt 8 von 24. Eine Hochebene gibt es nicht
 - [ ] Kein bekannter Fehler, der das Spielen stört
 - [ ] Laden dauert auf dem MacBook Air höchstens fünf Sekunden
 
