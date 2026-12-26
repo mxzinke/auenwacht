@@ -523,7 +523,7 @@ impl Welt {
             arten.rotate_left(i);
             let klein = self.zufall.zahl() < 0.5;
             let rang = |s: &Sache| match s {
-                Sache::Klein(k) if crate::klein::KLEIN[*k as usize].nach.is_some() => 0,
+                Sache::Klein(k) if crate::klein::KLEIN[*k as usize].nach.is_some() || Welt::winterfrage(*s).is_some() => 0,
                 // Rather something new than the goat again.
                 Sache::Klein(_) if self.akte(s.nummer()).is_some() => 3,
                 Sache::Klein(_) => 1 + !klein as u32,
@@ -736,7 +736,7 @@ impl Welt {
             // The child itself can be sent home as soon as it is found.
             (Sache::Verlaufen, 2) => v.stand != Stand::Heim,
             _ if v.stand != Stand::Offen => false,
-            (Sache::Klein(_), k) => self.klein_antwort(v, k).is_some_and(|a| self.taler >= a.taler && a.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32)),
+            (Sache::Klein(_), k) => self.klein_antwort(v, k).is_some_and(|a| self.taler >= a.taler && a.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32)) && Welt::winterfrage(v.was).is_none_or(|f| self.frage_geht(f, k)),
             (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 0) | (Sache::Zecher, 0 | 2) => !self.helfer(v.ort, &[v.mensch, v.zweiter.unwrap_or(0)]).is_empty(),
             (Sache::Fremder(_), 0) => Ware::ESSEN.iter().any(|&w| self.bestand(w) > 0),
             (Sache::Wette, 0 | 1) => self.taler >= EINSATZ,
@@ -1278,6 +1278,9 @@ impl Welt {
             return p;
         }
         if let Some(p) = self.viehhaendler_plan(m) {
+            return p;
+        }
+        if let Some(p) = self.fuhrmann_plan(m) {
             return p;
         }
         if let Some(p) = self.baumeister_plan(m) {

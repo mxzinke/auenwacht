@@ -13,6 +13,7 @@ use godot::prelude::*;
 use regeln::bauen::{Betrieb, Lage};
 use regeln::leute::Rolle;
 use regeln::welt::Was;
+use regeln::pegel::Fach;
 use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ort, Ware, Welt, strasse::Decke};
 use std::cell::RefCell;
@@ -44,6 +45,13 @@ pub enum Modus {
     Wache,
     /// Only the guards of this tower.
     Posten(u32),
+}
+/// Something large that asks once before it begins.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum Vorsatz {
+    Burg,
+    Mauer,
+    Kirche(regeln::kirche::Wahl),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Blatt {
@@ -109,11 +117,18 @@ pub enum Wunsch {
     Neu(u64),
     /// Shuffles the three valleys on offer.
     Wuerfeln,
+    Kenner,
     Weiter,
     Ton(f32),
     Musik(f32),
-    Vollbild,
+    /// Those who talk, shout and cheer.
+    Stimmen(f32),
+    /// 0 the full screen, 1 the largest window, 2 and 3 smaller ones.
+    Fenster(usize),
+    /// What only few need: measuring, and what is still being tried out.
+    Fortgeschritten,
     Blut,
+    Beben,
     Schein,
     /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
     Schrift(usize),
@@ -184,7 +199,7 @@ fn vogtbild(name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://bilder/vogt_{name}.webp"))
 }
 fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
-    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| lade(p)).clone())
+    BILDER.with(|b| b.borrow_mut().entry(pfad).or_insert_with_key(|p| crate::formen::hole(p)).clone())
 }
 /// The tool behind a button of the build bar.
 pub fn werkzeug(a: Art) -> Modus {
@@ -195,12 +210,13 @@ pub fn werkzeug(a: Art) -> Modus {
     }
 }
 /// Reads all signs at the start, so that no click has to wait for them.
-fn vorrat_an_bildern() {
+pub fn vorrat_an_bildern() {
     vogtbild("froh");
     vogtbild("still");
     for ordner in ["ware", "knopf", "bau", "grund", "lage", "gesicht", "rahmen", "rang", "zeit"] {
         for n in ResourceLoader::singleton().list_directory(&format!("res://tafel/{ordner}")).as_slice() {
             if let Some(n) = n.to_string().strip_suffix(".png") {
+                landschaft::atem::atme();
                 bild(ordner, n);
             }
         }
@@ -412,6 +428,38 @@ fn fehlzeichen(auf: &Gd<Control>, px: f32) {
     auf.clone().add_child(&z);
     z.set_size(Vector2::new(g, g));
     z.set_position(Vector2::new((px - g * 0.85).round(), -(g * 0.1).round()));
+}
+/// Whether it grows or shrinks, at the lower corner of its picture.
+fn pfeil(auf: &Gd<Control>, px: f32, richtung: i8) {
+    let Some(t) = pfeilname(richtung).and_then(|n| bild("grund", n)) else { return };
+    let g = (px * 0.5).max(16.).round();
+    let mut z = TextureRect::new_alloc();
+    z.set_texture(&t);
+    z.set_expand_mode(texture_rect::ExpandMode::IGNORE_SIZE);
+    z.set_mouse_filter(MouseFilter::IGNORE);
+    auf.clone().add_child(&z);
+    z.set_size(Vector2::new(g, g));
+    z.set_position(Vector2::new((px - g * 0.8).round(), (px - g * 0.85).round()));
+}
+fn pfeilname(richtung: i8) -> Option<&'static str> {
+    match richtung {
+        1 => Some("steigt"),
+        -1 => Some("faellt"),
+        _ => None,
+    }
+}
+/// The same in words, for the slip.
+fn pfeilwort(welt: &Welt, f: Fach) -> Option<String> {
+    match welt.richtung(f) {
+        1 => Some("wird mehr".into()),
+        -1 => Some(match welt.reicht_tage(f) {
+            Some(0) => "reicht keinen Tag mehr".into(),
+            Some(1) => "reicht noch 1 Tag".into(),
+            Some(n) => format!("reicht noch {n} Tage"),
+            None => "wird weniger, reicht aber lange".into(),
+        }),
+        _ => None,
+    }
 }
 /// The number turns red, dark on parchment and light on wood.
 fn rot(p: &Gd<HBoxContainer>) {
@@ -787,6 +835,10 @@ impl Werk {
         s
     }
 }
+fn gross_anfang(t: &str) -> String {
+    let mut z = t.chars();
+    z.next().map_or(String::new(), |c| c.to_uppercase().chain(z).collect())
+}
 /// Hints and calls break their lines themselves.
 fn umbrich(t: &str) -> String {
     let mut aus = String::new();
@@ -950,16 +1002,25 @@ pub struct Stand2 {
     pub ton: f32,
     pub musik: f32,
     pub blut: bool,
+    pub beben: bool,
     pub schein: bool,
     pub vogt: bool,
     pub zeichenfaden: bool,
     pub jahr: bool,
-    pub vollbild: bool,
+    pub kenner: bool,
     pub regen: bool,
     pub saat: u64,
     pub schrift: usize,
     pub grafik: usize,
     pub frage: Option<u32>,
+    /// What was asked for and waits for a second click.
+    pub will: Option<Vorsatz>,
+    pub stimmen: f32,
+    /// Fullscreen, or how large the window is, see `Wunsch::Fenster`.
+    pub fenster: usize,
+    pub fortgeschritten: bool,
+    /// The place where another village lies that one more click would write over.
+    pub sicher: Option<u32>,
     /// The open page of the house book, and whether there is one before it.
     pub buch: (crate::hausbuchtexte::Seite, bool),
 }
@@ -1097,7 +1158,6 @@ pub struct Tafel {
 }
 impl Tafel {
     pub fn neu(eltern: &mut Gd<Node3D>, post: Post) -> Self {
-        vorrat_an_bildern();
         let mut schicht = CanvasLayer::new_alloc();
         eltern.add_child(&schicht);
         let mut wurzel = Control::new_alloc();
@@ -1192,7 +1252,6 @@ impl Tafel {
         let kampf = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 84.);
         let bogenort = ganzflaeche(&mut wurzel);
         let mitte = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 0.);
-        // Danger hangs in front of an open sheet too.
         let aushang = aushang::Aushang::neu(&mut wurzel);
         let hand = Ecke::neu(&mut wurzel, L::TOP_LEFT, 0., 0.);
         let mut tafel = Self {
@@ -1316,17 +1375,15 @@ impl Tafel {
         r.set_position(Vector2::new(p.x.min(b.x - g.x - 8.).max(8.), p.y.min(b.y - g.y - 8.).max(8.)).round());
         self.hinweis.2 = Some(r.upcast());
     }
-    /// Says beside the mouse why something does not go.
     /// What was called out over the last sheet has no business on the next.
     pub fn ruf_weg(&mut self) {
         if let Some((mut k, _)) = self.ruf.take() {
             k.queue_free();
         }
     }
+    /// Says beside the mouse why something does not go.
     pub fn rufe(&mut self, was: &str, wo: Vector2) {
-        if let Some((mut k, _)) = self.ruf.take() {
-            k.queue_free();
-        }
+        self.ruf_weg();
         let w = self.werk.clone();
         let mut r = PanelContainer::new_alloc();
         r.add_theme_stylebox_override("panel", &schildchen());
@@ -1468,11 +1525,11 @@ impl Tafel {
         self.widerruf.knoten.set_visible(self.zug.knoten.get_child_count() == 0);
     }
     /// Whatever takes a moment says so before it begins.
-    pub fn moment(&mut self, was: &str) {
+    pub fn moment(&mut self, was: &str, (ordner, name): (&str, &str)) {
         let w = self.werk.clone();
         let mut r = w.rahmen("schild", 20.);
         let mut z = w.zeile(14);
-        z.add_child(&w.bild(bild("lage", "wartet"), 44., ""));
+        z.add_child(&w.bild(bild(ordner, name), 44., ""));
         z.add_child(&w.titel(was, 28, true));
         r.add_child(&z);
         self.schleier.set_visible(true);
@@ -1763,6 +1820,7 @@ impl Tafel {
         let st = stempel(|h| {
             zahlen.iter().for_each(|z| z.1.hash(h));
             (sold, welt.zahltag_in(), welt.rang as u8).hash(h);
+            zahlen.iter().map(|z| Fach::Ware(z.0)).chain([Fach::Essen]).for_each(|f| (welt.richtung(f), welt.reicht_tage(f)).hash(h));
             (essen, reicht, frost, welt.taler, markt, s.blatt == Some(Blatt::Regal), not, fehlt, welt.tag()).hash(h);
         });
         let w = self.werk.clone();
@@ -1785,7 +1843,11 @@ impl Tafel {
                         not += &if still == 1 { "\nEin Betrieb steht deshalb still.".to_string() } else { format!("\n{still} Betriebe stehen deshalb still.") };
                     }
                 }
-                p.hinweis(&umbrich(&format!("{}{wo}{not}\nKlick zeigt, wo es liegt.", texte::ware(x))));
+                if let Some(b) = p.get_child(0).and_then(|k| k.try_cast::<Control>().ok()) {
+                    pfeil(&b, 36., welt.richtung(Fach::Ware(x)));
+                }
+                let geht = pfeilwort(welt, Fach::Ware(x)).map_or(String::new(), |t| format!("\n{}.", gross_anfang(&t)));
+                p.hinweis(&umbrich(&format!("{}{geht}{wo}{not}\nKlick zeigt, wo es liegt.", texte::ware(x))));
                 w.fuehrt(&mut p, x);
                 if x == Ware::Brennholz && frost {
                     p.set_modulate(KNAPP);
@@ -1793,7 +1855,11 @@ impl Tafel {
                 z.add_child(&p);
             }
             let mut e = w.posten_still(Ware::Brot, essen, 36., true);
-            e.hinweis(&format!("Essen im Dorf, davon {} in den Häusern\n{}", Ware::ESSEN.iter().map(|&x| welt.gezaehlt(x)[1]).sum::<u32>(), Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")));
+            if let Some(b) = e.get_child(0).and_then(|k| k.try_cast::<Control>().ok()) {
+                pfeil(&b, 36., welt.richtung(Fach::Essen));
+            }
+            let geht = pfeilwort(welt, Fach::Essen).map_or(String::new(), |t| format!("\n{}.", gross_anfang(&t)));
+            e.hinweis(&format!("Essen im Dorf, davon {} in den Häusern{geht}\n{}", Ware::ESSEN.iter().map(|&x| welt.gezaehlt(x)[1]).sum::<u32>(), Ware::ESSEN.iter().map(|&x| format!("{} {}", da(x), x.name())).collect::<Vec<_>>().join("\n")));
             if let Some(x) = Ware::ESSEN.into_iter().max_by_key(|&x| welt.bestand(x)) {
                 w.fuehrt(&mut e, x);
             }
@@ -1944,7 +2010,7 @@ impl Tafel {
             let mut oben: Option<Gd<MarginContainer>> = None;
             let mut z = w.zeile(5);
             let da: Vec<Art> = REIHE.into_iter().filter(|&a| welt.erlaubt(a)).collect();
-            let neu = *da.last().unwrap_or(&Art::Lager);
+            let neu = if welt.kenner { REIHE[welt.offen.min(REIHE.len() - 1)] } else { *da.last().unwrap_or(&Art::Lager) };
             let frisch = welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET && !welt.bauten.iter().any(|b| b.art == neu);
             let an = |a: Art| s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a) || a == Art::Mauer && s.modus == Modus::Zug;
             let knopf = |a: Art| {
@@ -2069,7 +2135,15 @@ impl Tafel {
                 let Some(b) = welt.bau(id) else { return };
                 (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, (b.fortschritt * 40.) as i32, format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
                 (b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)), b.wehr.as_ref().and(welt.ausbau()).map(|a| (a.0, a.1.paare().map(|(w, n)| (n, welt.gezaehlt(w)[0].min(n as u32))).collect::<Vec<_>>())), b.wehr.is_some().then(|| (welt.ring.zu, welt.wehrfortschritt()))).hash(h);
-                (s.frage == Some(id), welt.wird_abgerissen(id)).hash(h);
+                (s.frage == Some(id), welt.wird_abgerissen(id), s.will).hash(h);
+                if b.art == Art::Burg {
+                    let preis = Art::BURG[(b.stufe as usize).min(3)].plan().preis;
+                    preis.iter().for_each(|&(w, n)| welt.gezaehlt(w)[0].min(n as u32).hash(h));
+                }
+                if b.wehr.is_some() {
+                    welt.ausbau_haltbar().hash(h);
+                }
+                welt.bauten.iter().filter(|x| x.art.burgteil()).for_each(|x| ((x.fortschritt * 40.) as i32, x.unberuehrt()).hash(h));
                 if let Some(k) = &b.kirche {
                     let angebot = welt.kirchenangebot();
                     let teuer = angebot.iter().map(|a| a.1).max().unwrap_or(0);
@@ -2512,8 +2586,8 @@ impl Tafel {
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::staende_stempel().hash(h),
-                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.schein, s.vogt, s.zeichenfaden, s.vollbild, s.schrift, s.grafik, crate::staende_stempel()).hash(h),
-                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
+                Some(Blatt::Menue | Blatt::Einstellungen) => (s.blut, s.beben, s.schein, s.vogt, s.zeichenfaden, (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.), s.schrift, s.grafik, crate::staende_stempel()).hash(h),
+                Some(Blatt::Tal) => (s.saat, s.kenner, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::staende_stempel()).hash(h),
                 _ => {}
@@ -2542,7 +2616,7 @@ impl Tafel {
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
                 Blatt::Hausbuch => w.hausbuch(welt, s.buch.0, s.buch.1, buchhoehe).upcast(),
                 Blatt::Laden => w.staende().upcast(),
-                Blatt::Tal => w.taeler(s.saat).upcast(),
+                Blatt::Tal => w.taeler(s.saat, s.kenner).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
                 Blatt::Namen => {
                     let (l, v) = w.namen();
@@ -2957,11 +3031,21 @@ impl Werk {
             z.add_child(&self.bild(bild("knopf", "ausbau"), 38., "Stück für Stück. Das Alte bleibt stehen, bis das Neue fertig ist."));
             z.add_child(&self.balken(steht as f32 / alle.max(1) as f32, 150., 13., WEISS));
             z.add_child(&self.zahl(&format!("{steht}/{alle}"), 17, false, "So viele Stücke sind schon fertig"));
+            if welt.ausbau_haltbar() {
+                z.add_child(&self.luft());
+                z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, ABBLASEN, Wunsch::Tu(Befehl::AusbauHalt)));
+            }
+            t.add_child(&z);
+        } else if steht < alle && welt.ausbau_haltbar() {
+            let mut z = self.zeile(9);
+            z.add_child(&self.bild(bild("knopf", "ausbau"), 38., "Bestellt. Noch steht kein Stein."));
+            z.add_child(&self.luft());
+            z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, ABBLASEN, Wunsch::Tu(Befehl::AusbauHalt)));
             t.add_child(&z);
         } else if let Some((stufe, preis, tage)) = welt.ausbau() {
             t.add_child(&self.titel(if stufe == 1 { "In Stein" } else { "Dach für die Wache" }, 20, false));
             let mut z = self.zeile(9);
-            z.add_child(&self.knopf(bild("knopf", "ausbau"), 56., false, if stufe == 1 { "Aus Pfählen wird Stein, Stück für Stück. Das Alte bleibt so lang stehen." } else { "Oben auf die Mauer ein Dach aus Brettern. Da regnet es keinem mehr in den Bogen." }, Wunsch::Tu(Befehl::Ausbau)));
+            z.add_child(&self.knopf(bild("knopf", "ausbau"), 56., s.will == Some(Vorsatz::Mauer), if stufe == 1 { "Aus Pfählen wird Stein, Stück für Stück. Das Alte bleibt so lang stehen." } else { "Oben auf die Mauer ein Dach aus Brettern. Da regnet es keinem mehr in den Bogen." }, Wunsch::Tu(Befehl::Ausbau)));
             for (w, n) in preis.paare() {
                 let p = self.posten(w, format!("{}/{n}", welt.gezaehlt(w)[0].min(n as u32)), 30., false);
                 if welt.gezaehlt(w)[0] < n as u32 {
@@ -2972,6 +3056,7 @@ impl Werk {
             z.add_child(&self.bild(bild("lage", "wartet"), 28., "Tage, bis alles fertig ist"));
             z.add_child(&self.zahl(&format!("{:.0}", tage.ceil()), 18, false, "Tage, bis alles fertig ist"));
             t.add_child(&z);
+            t.add_child(&self.wirkt(&mauerwirkung(welt, stufe)));
         }
         let mut z = self.zeile(6);
         if b.fortschritt < 1. {
@@ -3139,13 +3224,18 @@ impl Werk {
             if let Some(site) = welt.bauten.iter().find(|x| x.art.burgteil()) {
                 let mut z = self.zeile(9);
                 z.add_child(&self.knopf(bild("bau", "burg"), 46., false, site.art.name(), Wunsch::Wahl(Wahl::Bau(site.id))));
-                z.add_child(&self.balken(site.fortschritt, 190., 14., WEISS));
+                let neu = site.unberuehrt();
+                z.add_child(&self.balken(site.fortschritt, if neu { 140. } else { 190. }, 14., WEISS));
                 z.add_child(&self.zahl(&format!("{:.0} %", site.fortschritt * 100.), 16, false, "So viel steht schon"));
+                if neu {
+                    z.add_child(&self.luft());
+                    z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, ABBLASEN, Wunsch::Abriss(site.id)));
+                }
                 t.add_child(&z);
             } else if welt.burg_naechstes().is_some() {
                 t.add_child(&self.titel(&format!("Ausbau: {}", art.name()), 20, false));
                 let mut z = self.zeile(9);
-                z.add_child(&self.bauknopf(welt, art, 52., false, Wunsch::Tu(Befehl::Burg)));
+                z.add_child(&self.bauknopf(welt, art, 52., s.will == Some(Vorsatz::Burg), Wunsch::Tu(Befehl::Burg)));
                 for &(w, n) in art.plan().preis {
                     let p = self.posten(w, format!("{}/{n}", welt.gezaehlt(w)[0].min(n as u32)), 30., false);
                     if welt.gezaehlt(w)[0] < n as u32 {
@@ -3154,6 +3244,7 @@ impl Werk {
                     z.add_child(&p);
                 }
                 t.add_child(&z);
+                t.add_child(&self.wirkt(&burgwirkung(welt)));
             }
         }
         for h in familien {
@@ -3258,6 +3349,23 @@ impl Werk {
             z.free();
         }
         Some(t)
+    }
+    /// What it will be good for, and what it costs from then on: a sign and a number each, the words under the mouse.
+    fn wirkt(&self, was: &[Folge]) -> Gd<PanelContainer> {
+        let mut z = self.zeile(5);
+        z.add_child(&self.text("→", 22, false));
+        for (i, f) in was.iter().enumerate() {
+            if i > 0 {
+                z.add_child(&self.spalt(3.));
+            }
+            z.add_child(&self.bild(bild(f.bild.0, f.bild.1), 28., &f.sagt));
+            if !f.zahl.is_empty() {
+                let mut l = self.zahl(&f.zahl, 17, false, &f.sagt);
+                l.add_theme_color_override("font_color", if f.gut { GUT } else { SCHLECHT });
+                z.add_child(&l);
+            }
+        }
+        self.streifen(&z, false)
     }
     /// What tearing down costs and gives: heads that lose their roof, hands that lose their work, goods that come back.
     fn verlust(&self, welt: &Welt, id: u32, hell: bool) -> Gd<HBoxContainer> {
@@ -3665,6 +3773,7 @@ impl Werk {
                 let (bild, n, satz) = match zug {
                     regeln::dank::Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
                     regeln::dank::Zug::Ware(w, n) => (ware(w), n, w.name()),
+                    regeln::dank::Zug::Kopf(n) => (bild("knopf", "leute"), n, "Isst mit und packt mit an"),
                 };
                 z.add_child(&self.bild(bild, 28., satz));
                 let zahl = format!("{}{}{}", if n > 0 { "+" } else { "−" }, n.abs(), if sicher { "" } else { "?" });
@@ -3934,7 +4043,7 @@ impl Werk {
                 let reich = welt.taler >= preis;
                 let (wort, folgen) = texte::kirchenwahl(wahl);
                 let mut z = self.zeile(7);
-                let mut knopf = self.wortknopf(wort, 158., Wunsch::Tu(Befehl::Kirche(wahl)));
+                let mut knopf = self.schalter(wort, 158., s.will == Some(Vorsatz::Kirche(wahl)), "", Wunsch::Tu(Befehl::Kirche(wahl)));
                 knopf.set_disabled(!reich);
                 z.add_child(&knopf);
                 z.add_child(&self.bild(bild("ware", "taler"), 25., "Die Rate für diesen Teil"));
@@ -4307,8 +4416,15 @@ impl Werk {
         let mut z = self.zeile(5);
         let mut wo = self.zeile(8);
         let [n, haus] = welt.gezaehlt(w);
-        wo.zettel(w.name(), self.warenzettel(welt, w, vec![Zusatz::neu("knopf", "karte", "Klick zeigt, wo es liegt")]));
-        wo.add_child(&self.bild(ware(w), 46., ""));
+        let mut mehr = vec![];
+        if let (Some(n), Some(t)) = (pfeilname(welt.richtung(Fach::Ware(w))), pfeilwort(welt, Fach::Ware(w))) {
+            mehr.push(Zusatz::neu("grund", n, t));
+        }
+        mehr.push(Zusatz::neu("knopf", "karte", "Klick zeigt, wo es liegt"));
+        wo.zettel(w.name(), self.warenzettel(welt, w, mehr));
+        let b = self.bild(ware(w), 46., "");
+        pfeil(&b.clone().upcast(), 46., welt.richtung(Fach::Ware(w)));
+        wo.add_child(&b);
         let mut v = self.stapel(1);
         v.add_child(&self.text(&(n + haus).to_string(), 26, false));
         v.add_child(&self.balken((n + haus) as f32 / welt.ziel(w).max(1) as f32, if welt.bestellt[w as usize] > 0 { 40. } else { 60. }, 10., if (n + haus) * 4 < welt.ziel(w) { Color::from_rgb(1.6, 0.6, 0.45) } else { WEISS }));
@@ -4925,18 +5041,11 @@ impl Werk {
         });
         z.add_child(&w);
         v.add_child(&z);
-        let mut z = self.zeile(8);
+        let mut plaetze = self.stapel(5);
         for i in 1..=3 {
-            let wort = crate::kurz(i).map_or("Noch leer".to_string(), |k| format!("Hier liegt {}, Jahr {}.", k.name, k.jahr));
-            let mut b = self.wortknopf(&format!("Sichern {i}"), (breit - 16.) / 3., Wunsch::Speichern(i));
-            b.add_theme_font_size_override("font_size", gross(18));
-            for (art, r) in ["normal", "hover", "pressed", "disabled"].into_iter().zip(["knopf", "knopf_hell", "knopf_gedrueckt", "knopf_matt"]) {
-                b.add_theme_stylebox_override(art, &rahmenkasten(r, 8.));
-            }
-            b.hinweis(&wort);
-            z.add_child(&b);
+            plaetze.add_child(&self.speicherplatz(i, breit, s.sicher == Some(i)));
         }
-        v.add_child(&z);
+        v.add_child(&plaetze);
         v.add_child(&self.wortknopf("Laden", breit, Wunsch::Blatt(Some(Blatt::Laden))));
         v.add_child(&self.wortknopf("Mitwirkende", breit, Wunsch::Blatt(Some(Blatt::Namen))));
         v.add_child(&self.wortknopf("Zum Anfang", breit, Wunsch::Blatt(Some(Blatt::Titel))));
@@ -4947,26 +5056,38 @@ impl Werk {
         beide.add_child(&self.einstellungen(s));
         beide
     }
+    /// Less wood at both ends, for a word that has little room.
+    fn schmal(&self, b: &mut Gd<Button>, an: bool) {
+        for (art, r) in ["normal", "hover", "pressed"].into_iter().zip(if an { ["knopf_an", "knopf_an", "knopf_gedrueckt"] } else { ["knopf", "knopf_hell", "knopf_gedrueckt"] }) {
+            b.add_theme_stylebox_override(art, &rahmenkasten(r, 6.));
+        }
+    }
     fn einstellungen(&self, s: Stand2) -> Gd<VBoxContainer> {
         let breit = (BLATTBREITE - 28.) / 2.;
         let halb = (breit - 8.) / 2.;
         let mut v = self.stapel(12);
         v.set_custom_minimum_size(Vector2::new(breit, 0.));
-        for (n, wert, was) in [("ton", s.ton, Wunsch::Ton as fn(f32) -> Wunsch), ("musik", s.musik, Wunsch::Musik)] {
+        for (n, sinn, wert, was) in [("ton", "Klänge", s.ton, Wunsch::Ton as fn(f32) -> Wunsch), ("plausch", "Stimmen: wer redet, ruft und jubelt", s.stimmen, Wunsch::Stimmen), ("musik", "Musik", s.musik, Wunsch::Musik)] {
             let mut z = self.zeile(12);
-            z.set_custom_minimum_size(Vector2::new(0., 46.));
-            z.add_child(&self.bild(bild("knopf", n), 40., if n == "ton" { "Klänge" } else { "Musik" }));
+            z.set_custom_minimum_size(Vector2::new(0., 42.));
+            z.add_child(&self.bild(bild("knopf", n), 38., sinn));
             z.add_child(&self.regler(wert, was));
             v.add_child(&z);
         }
+        let viertel = (breit - 24.) / 4.;
+        let mut z = self.zeile(8);
+        for (i, (t, was)) in [("Vollbild", "Das Dorf und sonst nichts"), ("Groß", "Ein Fenster, so groß es geht"), ("Mittel", "Ein Fenster, vier Fünftel vom Schirm"), ("Klein", "Ein kleines Fenster. Daneben passt noch Arbeit")].into_iter().enumerate() {
+            let mut b = self.schalter(t, viertel, s.fenster == i, was, Wunsch::Fenster(i));
+            b.add_theme_font_size_override("font_size", gross(17).min(20));
+            self.schmal(&mut b, s.fenster == i);
+            z.add_child(&b);
+        }
+        v.add_child(&z);
         let mut g = self.raster(2, 8);
-        g.add_child(&self.schalter("Vollbild", halb, s.vollbild, "Das ganze Bild oder ein Fenster", Wunsch::Vollbild));
         g.add_child(&self.schalter("Lichtschein", halb, s.schein, "Feuer und Laternen leuchten weicher", Wunsch::Schein));
         g.add_child(&self.schalter("Wendelin redet", halb, s.vogt, "Von selbst, oder nur auf Zuruf", Wunsch::Vogt));
         g.add_child(&self.schalter("Blut", halb, s.blut, "Im Kampf", Wunsch::Blut));
-        if crate::zeichenfaden::moeglich() {
-            g.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
-        }
+        g.add_child(&self.schalter("Fortgeschritten", halb, s.fortgeschritten, "Was die wenigsten brauchen", Wunsch::Fortgeschritten));
         v.add_child(&g);
         let drittel = (breit - 16.) / 3.;
         let mut z = self.zeile(8);
@@ -4981,7 +5102,57 @@ impl Werk {
             z.add_child(&self.schalter(t, drittel, s.grafik == i, was, Wunsch::Grafik(i)));
         }
         v.add_child(&z);
+        if s.fortgeschritten {
+            let mut z = self.zeile(8);
+            let sichert = if s.tempo < 0. { "" } else { " Dein Dorf wird vorher gesichert." };
+            let mut b = self.wortknopf("Leistung messen", halb, Wunsch::Messen);
+            b.hinweis(&umbrich(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder.{sichert} Version {}.", env!("CARGO_PKG_VERSION"))));
+            z.add_child(&b);
+            if crate::zeichenfaden::moeglich() {
+                z.add_child(&self.schalter("Mehr Kerne", halb, s.zeichenfaden, "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung", Wunsch::Zeichenfaden));
+            }
+            v.add_child(&z);
+            v.add_child(&self.schalter("Stöße gehen durchs Bild", breit, s.beben, "Die Ramme am Tor, ein Baum, der fällt", Wunsch::Beben));
+        }
         v
+    }
+    /// A place to save to, written like the rows one loads from.
+    fn speicherplatz(&self, i: u32, breit: f32, gefragt: bool) -> Gd<Button> {
+        let k = crate::kurz(i);
+        let mut z = self.zeile(10);
+        z.add_child(&self.bild(bild("knopf", "speichern"), 28., ""));
+        let hinweis = match &k {
+            Some(k) => {
+                z.add_child(&self.bild(bild("rang", &k.rang), 38., ""));
+                // The sign of the question needs room, the sheet must not grow under the mouse.
+                let platz = breit * if gefragt { 0.31 } else { 0.4 };
+                let mut n = self.passend(self.titel(&k.name, 20, true), platz);
+                n.set_custom_minimum_size(Vector2::new(platz, 0.));
+                z.add_child(&n);
+                z.add_child(&self.text(&k.datum(), 17, true));
+                format!("Platz {i}: {} Leute, gesichert am {}. Ein Klick sichert dieses Dorf hier.", k.leute, k.wann)
+            }
+            None if crate::gibt_es(i) => {
+                z.add_child(&self.text("Diese Seite ist zerrissen", 18, true));
+                format!("Platz {i}. Ein Klick sichert dieses Dorf hier.")
+            }
+            None => {
+                let mut l = self.text(&format!("Platz {i} ist frei"), 18, true);
+                l.set_modulate(Color::from_rgba(1., 1., 1., 0.75));
+                l.set_custom_minimum_size(Vector2::new(0., 38.));
+                l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
+                z.add_child(&l);
+                "Ein Klick sichert dieses Dorf hier.".into()
+            }
+        };
+        if gefragt {
+            z.add_child(&self.luft());
+            z.add_child(&self.bild(bild("grund", "fehlt"), 28., ""));
+        }
+        stumm(&z.clone().upcast());
+        let mut b = self.zeilenknopf(&mut z, breit, Wunsch::Speichern(i));
+        b.hinweis(&umbrich(&hinweis));
+        b
     }
     /// Every saved village: its rank, its name, how many live there, and when it was left.
     fn staende(&self) -> Gd<VBoxContainer> {
@@ -5154,7 +5325,7 @@ impl Werk {
         v
     }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.
-    fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
+    fn taeler(&self, saat: u64, kenner: bool) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
         let mut z = self.zeile(18);
         for saat in regeln::tal::Talart::angebot(saat) {
@@ -5180,9 +5351,15 @@ impl Werk {
             z.add_child(&r);
         }
         v.add_child(&z);
-        let mut k = self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln);
-        k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-        v.add_child(&k);
+        let mut z = self.zeile(18);
+        z.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln));
+        let mut k = self.zeile(8);
+        let hinweis = if kenner { "An: Du baust vom ersten Tag an alles, was der Rang erlaubt. Wendelin rät nur." } else { "Aus: Eins nach dem anderen, Wendelin führt dich. An: gleich alles bauen, was der Rang erlaubt." };
+        k.add_child(&self.knopf(bild("knopf", "bauen"), 46., kenner, hinweis, Wunsch::Kenner));
+        k.add_child(&self.schalter("Ich kenne das", 220., kenner, hinweis, Wunsch::Kenner));
+        z.add_child(&k);
+        v.add_child(&z);
         v
     }
     /// Who made it, and under which licence.
@@ -5264,15 +5441,56 @@ impl Werk {
         let hoch = v.get_combined_minimum_size().y;
         v.set_position(Vector2::new((gross.x * 0.065).min(120.), (gross.y - hoch) * 0.46));
         alles.add_child(&v);
-        // What only few need stays small in the corner.
-        let mut messen = self.wortknopf("Leistung messen", 190., Wunsch::Messen);
-        messen.hinweis(&format!("Fliegt eine Minute durch eine große Stadt und zählt die Bilder. Version {}.", env!("CARGO_PKG_VERSION")));
-        messen.set_modulate(Color::from_rgba(1., 1., 1., 0.75));
-        let m = messen.get_combined_minimum_size();
-        messen.set_position(gross - Vector2::new(m.x.max(190.) + 22., m.y + 20.));
-        alles.add_child(&messen);
         alles
     }
+}
+const ABBLASEN: &str = "Doch nicht. Noch steht kein Stein, alles kommt zurück";
+/// One thing that changes with the next stage.
+struct Folge {
+    bild: (&'static str, &'static str),
+    zahl: String,
+    gut: bool,
+    sagt: String,
+}
+fn folge(ordner: &'static str, name: &'static str, zahl: String, gut: bool, sagt: String) -> Folge {
+    Folge { bild: (ordner, name), zahl, gut, sagt }
+}
+fn mehrkosten(welt: &Welt, n: i32) -> Folge {
+    let wann = if welt.zahlt_sold() { "an jedem Zahltag" } else { "am Zahltag, sobald es einen gibt" };
+    folge("ware", "taler", format!("−{n}"), false, format!("Will gepflegt sein: {n} Taler mehr {wann}"))
+}
+fn burgwirkung(welt: &Welt) -> Vec<Folge> {
+    use regeln::truppe::truhengriff;
+    let stufe = welt.bauten[0].stufe;
+    let [alt, neu] = [stufe, stufe + 1].map(|s| (truhengriff(s) * 100.).round() as i32);
+    let (n, alle) = (stufe + 1, Art::BURG.len());
+    vec![
+        folge("bau", "lager", format!("+{}", regeln::bauen::BURGKELLER), true, format!("Tiefere Keller: {} Ladungen mehr passen in die Burg", regeln::bauen::BURGKELLER)),
+        folge("knopf", "dieb", format!("{neu} %"), true, format!("Kommt ein Räuber an die Truhe, erwischt er {neu} von 100 Talern. Jetzt wären es {alt}.")),
+        folge("rang", "reichsstadt", format!("{n}/{alle}"), true, format!("Teil {n} von {alle}. Für die Reichsstadt müssen alle stehen.")),
+        mehrkosten(welt, welt.unterhalt_mehr(1, 0)),
+    ]
+}
+fn mauerwirkung(welt: &Welt, stufe: u8) -> Vec<Folge> {
+    use regeln::streife::SCHRECKT;
+    let von = (stufe - 1).min(2) as usize;
+    let bis = stufe.min(2) as usize;
+    let prozent = |x: f32| (x * 100.).round() as i32;
+    let wenn = if welt.ring.zu { "" } else { " Aber erst, wenn der Ring zu ist." };
+    let rest = |dieb: usize| [von, bis].map(|s| prozent(SCHRECKT[dieb][s]));
+    let ([ra, rn], [da, dn]) = (rest(0), rest(1));
+    let mut v = vec![
+        folge("gesicht", "raeuber", format!("{rn} %"), true, format!("Von 100 Banden trauen sich noch {rn} her, vorher {ra}.{wenn}")),
+        folge("knopf", "dieb", format!("{dn} %"), true, format!("Von 100 Dieben versuchen es noch {dn}, vorher {da}.{wenn}")),
+    ];
+    if stufe == 1 {
+        let [alt, neu] = regeln::leute::TORHAELT;
+        let mehr = prozent(neu / alt - 1.);
+        v.push(folge("bau", "tor", format!("+{mehr} %"), true, format!("So viel länger hält das Tor den Baumstamm aus. Und durch Stein hackt sich keiner.")));
+    }
+    let stuecke = welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe < stufe.min(regeln::ring::hoechste(b.art))).count() as i32;
+    v.push(mehrkosten(welt, welt.unterhalt_mehr(0, stuecke)));
+    v
 }
 /// Everything the sheets about territories show.
 fn landstempel(welt: &Welt) -> u64 {
@@ -5377,6 +5595,10 @@ fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         x.2.clone()
     })
 }
+/// The map of a village that is about to be built, for the curtain before it.
+pub fn karte_von(welt: &Welt) -> Vec<u8> {
+    im_jahr(male_karte(&welt.land, &welt.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>()), welt.jahreszeit())
+}
 /// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
 fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
     for p in d.as_chunks_mut::<4>().0 {
@@ -5409,7 +5631,7 @@ fn einfarbig() -> Gd<Texture2D> {
     b.fill(Color::from_rgba8(146, 157, 97, 255));
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
-fn als_bild(d: &[u8]) -> Gd<Texture2D> {
+pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }

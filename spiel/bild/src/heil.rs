@@ -60,6 +60,11 @@ impl<T> Fundbuero<T> {
             *wo = self.0.take();
         }
     }
+    /// For good, wherever it is right now: nobody brings this one back. Only for what is torn down.
+    pub fn abschied(&self, von: &mut Option<T>) -> Option<T> {
+        self.heim(von);
+        von.take()
+    }
 }
 pub struct Leihe<T>(Option<T>, Rc<Cell<Option<T>>>);
 impl<T> Leihe<T> {
@@ -134,6 +139,10 @@ mod proben {
         assert_eq!(teile, Some(vec![1, 0, 1, 2]), "nichts ging verloren, auch nichts von dem, was schon getan war");
         buero.heim(&mut teile);
         assert!(teile.is_some(), "wer schon daheim ist, bleibt es");
+        drop(buero.leihe(&mut teile));
+        assert_eq!(buero.abschied(&mut teile), Some(vec![1, 0, 1, 2]), "auch wer noch im Fundbüro liegt, geht mit");
+        buero.heim(&mut teile);
+        assert_eq!(teile, None, "und kommt nicht wieder");
     }
     #[test]
     fn ein_teil_bricht_ab_und_die_anderen_kommen_dran() {

@@ -67,6 +67,8 @@ impl Welt {
         let abgewiesen = self.akte(nr).is_some_and(|a| a.wahl != 0);
         let frei = |f: &u8| match was {
             // In a town that has heard everything the goat gets out again. What follows from something happens once.
+            // Every winter asks again.
+            Sache::Klein(k) if KLEIN[k as usize].frage.is_some() => true,
             Sache::Klein(k) if self.rang >= Rang::Marktflecken && KLEIN[k as usize].nach.is_none() => self.akte(nr).is_none_or(|a| a.tag + NOCHMAL <= tag),
             // The cock is soup, or lives with the steward: that quarrel is over for good.
             Sache::Hahn | Sache::Klein(_) => self.akte(nr).is_none(),
@@ -94,6 +96,7 @@ impl Welt {
             && (!x.regen || self.nass > 0.5)
             && (!x.stadt || self.rang >= Rang::Stadt)
             && x.nach.is_none_or(|n| self.akte(n.0).is_some_and(|a| n.1.contains(&a.wahl) && a.tag < self.tag()))
+            && x.frage.is_none_or(|f| self.frage_moeglich(f))
     }
     /// For looking at one: what this story follows from has happened yesterday.
     pub fn vorgeschichte(&mut self, k: u8) {
@@ -106,6 +109,9 @@ impl Welt {
     }
     pub(crate) fn klein_besetze(&mut self, k: u8, los: usize, leer: impl Fn(&Mensch, Ort) -> Vorfall) -> Option<Vorfall> {
         let x = KLEIN[k as usize];
+        if x.wer == Rolle::Wanderer {
+            return self.wanderer(leer);
+        }
         let (a, z) = self.rollen(x.wer, x.mit, x.nach.map(|n| n.0), los)?;
         let (ort, _) = self.wohin(a, z, self.wer(z.unwrap_or(a))?.ort, x.wo)?;
         // Nobody walks half an hour to say one sentence.
@@ -143,6 +149,7 @@ impl Welt {
                 Rolle::In(Wachturm) => kann(m) && self.ist_wache(m),
                 Rolle::In(a) => gross(m) && art(m) == Some(a),
                 Rolle::Wieder => kann(m) && akte.is_some_and(|a| a.mensch == m.id),
+                Rolle::Wanderer => false,
                 Rolle::Anderer => kann(m) && akte.is_some_and(|a| a.zweiter == Some(m.id)),
             })
             .collect();
@@ -430,6 +437,9 @@ impl Welt {
         if let Some((w, n)) = a.ware {
             self.nimm_irgendwo(w, n);
         }
+        if let Some(f) = Welt::winterfrage(v.was) {
+            self.frage_entschieden(v, f, k);
+        }
         let mut z = v.zweiter;
         if z.is_none() && !a.b.is_empty() {
             z = self.helfer(v.ort, &[v.mensch]).into_iter().find(|&id| self.wer(id).is_some_and(|m| abstand(m.ort, v.ort) < 70.));
@@ -506,7 +516,7 @@ impl Welt {
         self.danke_mensch(v.mensch, -0.06);
         let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
         let name = self.namen(v, None);
-        let fremd = matches!(v.was, Sache::Fremder(_) | Sache::Nachbar | Sache::Herold);
+        let fremd = matches!(v.was, Sache::Fremder(_) | Sache::Nachbar | Sache::Herold) || Welt::winterfrage(v.was) == Some(crate::klein::Frage::Quartier);
         self.ausgang(v.was, name, STUMM as i32, ort);
         let heim = self.wer(v.mensch).map(|m| self.vor_der_tuer(m.haushalt));
         let mut p = vec![tu(if fremd { Haltung::Verbeugen } else { Haltung::Strecken }, if fremd { 2.4 } else { 3.7 })];

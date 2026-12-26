@@ -336,13 +336,28 @@ impl Hoefe {
         let mut da = vec![];
         for (id, k) in &mut self.kommt {
             if k.da.is_none() {
-                k.da = if alles { k.her.recv().ok() } else { k.her.try_recv().ok() };
+                k.da = if alles {
+                    use std::sync::mpsc::TryRecvError::*;
+                    let mut da = None;
+                    landschaft::atem::warte(|| match k.her.try_recv() {
+                        Ok(roh) => {
+                            da = Some(roh);
+                            true
+                        }
+                        Err(Disconnected) => true,
+                        Err(Empty) => false,
+                    });
+                    da
+                } else {
+                    k.her.try_recv().ok()
+                };
             }
             let Some(roh) = &k.da else { continue };
             let _p = landschaft::profil::teil("Hof Netze");
             let formen: Vec<&[Rohflaeche]> = roh.iter().flat_map(|r| [&r.2[0][..], &r.2[1][..]]).collect();
             if alles {
                 k.einsatz.sofort(&formen, stoffe);
+                landschaft::atem::atme();
                 da.push(*id);
             } else if !landschaft::profil::genug() && k.einsatz.weiter(&formen, stoffe) {
                 da.push(*id);
@@ -383,6 +398,7 @@ impl Hoefe {
         self.raeume(welt);
         let anfang = self.alle.is_empty();
         for b in welt.bauten.iter().filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
+            landschaft::atem::atme();
             let p = landschaft::profil::teil("Hof Soll");
             let v: Vec<Stueck> = welt.hof_soll(b);
             drop(p);

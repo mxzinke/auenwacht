@@ -180,12 +180,21 @@ impl Haushalt {
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
+        let voraus = |a: Art| a != Burg && REIHE[..self.rang.reicht()].contains(&a);
+        self.eingefuehrt(art) || self.kenner && voraus(if art.wehr() { Mauer } else { art })
+    }
+    /// Whether somebody has asked for it by now. The steward and the people at the gate talk about nothing else, also to one who may build ahead.
+    pub fn eingefuehrt(&self, art: Art) -> bool {
         if art.vorhaben() {
             return self.vorhaben().contains(&crate::vorhaben::Vorhaben::Bau(art));
         }
         // Gates and towers come with the wall.
         let art = if art.wehr() { Mauer } else { art };
-        art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei)
+        art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei || self.vorgebaut(art))
+    }
+    /// Built before anybody asked. Houses and a store stand from the first day on.
+    fn vorgebaut(&self, art: Art) -> bool {
+        self.kenner && !matches!(art, Wohnhaus | Lager) && self.bauten.iter().any(|b| b.art == art)
     }
     pub fn naechster_rang(&self) -> Option<Rang> {
         Rang::ALLE.get(self.rang as usize + 1).copied()
@@ -332,7 +341,7 @@ impl Welt {
     fn wehr_einfuehren(&mut self) {
         let g = &self.geschichte;
         let nacht = g.letzter_dieb > 0 || g.letzter_ueberfall > 0;
-        if self.erlaubt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.zeit - g.gewerk_seit < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some() {
+        if self.eingefuehrt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.zeit - g.gewerk_seit < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some() {
             return;
         }
         self.wehr_frei = true;
@@ -353,6 +362,10 @@ impl Welt {
         self.offen += 1;
         // Whoever has a wall has its gate, and perhaps had both already.
         while self.offen + 1 < REIHE.len() && (REIHE[self.offen] == Tor || REIHE[self.offen] == Mauer && self.wehr_frei) {
+            self.offen += 1;
+        }
+        // Nobody asks for what the lord has long built ahead.
+        while self.offen + 1 < self.rang.reicht() && self.vorgebaut(REIHE[self.offen]) {
             self.offen += 1;
         }
         self.geschichte.gewerk_seit = self.zeit;
@@ -442,9 +455,9 @@ impl Welt {
         wenn(h.kalt > 0.2, 2.8, Anliegen::Holz);
         wenn(h.haus.is_none(), 2.5, Anliegen::Dach);
         let schreck = g.letzter_ueberfall > 0 && self.tag() - g.letzter_ueberfall < 4;
-        wenn(schreck && self.erlaubt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm), 2., Anliegen::Wache);
+        wenn(schreck && self.eingefuehrt(Wachturm) && !self.bauten.iter().any(|b| b.art == Wachturm), 2., Anliegen::Wache);
         wenn(kopf >= 60 && h.tuch <= 0. && self.rang >= Rang::Marktflecken, 1.5, Anliegen::Tuch);
-        wenn(kopf >= 40 && h.bier <= 0. && self.erlaubt(Taverne), 1.3, Anliegen::Bier);
+        wenn(kopf >= 40 && h.bier <= 0. && self.eingefuehrt(Taverne), 1.3, Anliegen::Bier);
         let stumpf = self.leute.iter().any(|m| m.haushalt == h.id && self.werkt_stumpf(m));
         wenn(stumpf && g.gemacht[Werkzeug as usize] > 0, 1.2, Anliegen::Werkzeug);
         for w in Ware::ESSEN {
@@ -454,7 +467,7 @@ impl Welt {
         let wein = self.bestand(Wein) > 0 || self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig());
         wenn(wein && self.tag().saturating_sub(g.letztes_fest) > 8, 0.9, Anliegen::Fest);
         // Whoever comes with mud up to the knees is heard first.
-        wenn(self.erlaubt(Weg) && self.im_matsch(h), if self.regentag() { 1.7 } else { 0.8 }, Anliegen::Weg);
+        wenn(self.eingefuehrt(Weg) && self.im_matsch(h), if self.regentag() { 1.7 } else { 0.8 }, Anliegen::Weg);
         k
     }
     fn werkt_stumpf(&self, m: &Mensch) -> bool {
@@ -531,7 +544,7 @@ impl Welt {
     /// The time runs from the moment the word is given.
     pub(crate) fn versprich(&mut self, id: u32, ja: bool) {
         let jetzt = self.zeit;
-        let zimmermann = self.erlaubt(Wohnhaus);
+        let zimmermann = self.eingefuehrt(Wohnhaus);
         if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
             let frist = x.was.frist(zimmermann);
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);

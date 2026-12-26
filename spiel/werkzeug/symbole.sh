@@ -44,3 +44,11 @@ blase() { # Zeichen, Grad, Farbe, Rand, Strich, Höhe, Ziel
 }
 blase '?' 190 '#2f7fa6' '#0f2a3a' 14 -14 frage
 blase '…' 210 '#8a5a2a' '#3a1d09' 6 -14 plausch
+# Vorrat steigt, Vorrat fällt: dicke Pfeile, die auch mit 16 Punkten noch zwei verschiedene Dinge sind.
+pfeil() { # Farbe, Glanz, Drehung, Ziel
+    convert -size 256x256 xc:none -fill '#2a1206' -stroke '#2a1206' -strokewidth 44 -draw 'stroke-linejoin round polygon 128,34 218,132 164,132 164,222 92,222 92,132 38,132' \
+        -fill "$1" -stroke "$1" -strokewidth 6 -draw 'stroke-linejoin round polygon 128,34 218,132 164,132 164,222 92,222 92,132 38,132' \
+        -fill none -stroke "$2" -strokewidth 12 -draw 'stroke-linecap round line 128,52 60,124' -rotate "$3" "$Z/grund/$4.png"
+}
+pfeil '#7fc23a' '#d8f59a' 0 steigt
+pfeil '#f0922c' '#ffd9a0' 180 faellt

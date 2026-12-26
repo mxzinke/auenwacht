@@ -34,6 +34,7 @@ if [ "$1" != linux ]; then
   cp "$CARGO_TARGET_DIR/aarch64-apple-darwin/release/libbild.dylib" godot/bin/libauenwacht.dylib
 fi
 godot/einlesen.sh
+godot/vorrat.sh
 if [ "$1" != linux ]; then
   rm -rf "$aus/mac" "$aus/Auenwacht-$v-Mac.zip"; mkdir -p "$aus/mac"
   "$G" --headless --path godot --export-release Mac "$aus/mac/spiel.zip" 2>&1 | grep -iE "^ERROR" | grep -v leaked || true

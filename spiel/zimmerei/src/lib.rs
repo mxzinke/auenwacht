@@ -27,6 +27,7 @@ pub mod schnee;
 mod spuren;
 mod turm;
 mod vorhaben;
+pub mod vorrat;
 mod wappen;
 mod wehr;
 mod werk;
