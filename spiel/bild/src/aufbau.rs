@@ -548,7 +548,14 @@ impl Aufbauten {
             sicht(&m, 0., weit);
             k.add_child(&m);
             waren.push(m);
+            let mut m = MeshInstance3D::new_alloc();
+            m.set_mesh(&festplatz::kerzen(&bau.plaetze));
+            m.set_cast_shadows_setting(Wurf::OFF);
+            sicht(&m, 0., weit);
+            k.add_child(&m);
+            teile.push(m);
         }
+        let tanne = s.was == Was::Zier(Zier::Festtanne);
         let korb = s.was == Was::Zier(Zier::Feuerkorb);
         let gross = s.was == Was::Zier(Zier::Grossfeuer);
         let brennt = korb || gross || s.was == Was::Zier(Zier::Lagerfeuer);
@@ -557,7 +564,7 @@ impl Aufbauten {
         let lampen = (0..n.min(2))
             .map(|i| {
                 let p = v(bau.lichter[(i * 2 + 1) * n / (2 * n.min(2))]);
-                crate::formen::lampe(&mut k, p, if gross { 16. } else if brennt { 10. } else { 7. }, brennt)
+                crate::formen::lampe(&mut k, p, if gross { 16. } else if tanne { 12. } else if brennt { 10. } else { 7. }, brennt)
             })
             .collect();
         let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();

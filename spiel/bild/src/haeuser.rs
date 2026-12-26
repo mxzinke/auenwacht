@@ -229,6 +229,7 @@ pub struct Haeuser {
     waren: Waren,
     rauchstoff: Gd<ShaderMaterial>,
     saeulenstoff: Gd<ShaderMaterial>,
+    dampfstoff: Gd<ShaderMaterial>,
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
     takt: f32,
@@ -529,6 +530,8 @@ impl Haeuser {
         r.set_shader_parameter("rausch", &rausch().to_variant());
         let mut saeulenstoff = r.duplicate_resource();
         saeulenstoff.set_shader_parameter("saeule", &1f32.to_variant());
+        let mut dampfstoff = r.duplicate_resource();
+        dampfstoff.set_shader_parameter("dampf", &1f32.to_variant());
         let stoffe = Stoffe::gemerkt();
         schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
@@ -547,6 +550,7 @@ impl Haeuser {
             alle: HashMap::new(),
             rauchstoff: r,
             saeulenstoff,
+            dampfstoff,
             schneestoff,
             gestapelt: Default::default(),
             vorschau: None,
@@ -1065,9 +1069,12 @@ impl Haeuser {
     /// What rises from a kettle in the cold: gone before it is above the roof.
     pub fn dampf(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         let mut r = self.rauch(k, p, false);
-        r.set_amount(16);
-        r.set_lifetime(2.2);
+        r.set_amount(26);
+        r.set_lifetime(2.4);
         r.set_scale(Vector3::new(0.42, 0.55, 0.42));
+        if let Some(mut q) = r.get_draw_pass_mesh(0) {
+            q.surface_set_material(0, &self.dampfstoff);
+        }
         sicht(&r, 0., 60.);
         r
     }

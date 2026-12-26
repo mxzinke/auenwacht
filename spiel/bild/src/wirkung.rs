@@ -275,6 +275,13 @@ impl Wirkung {
                     self.sende(Staub::Atem, k.origin + k.basis * Vector3::UP * 0.05 + hin * 0.2, hin * 0.5 + vor * (0.1 + m.tempo) + Vector3::UP * 0.12, 0.84, 0.24);
                 }
             }
+            // Hot wine, from the first evening of the market on.
+            if m.haltung == Haltung::Trinken && lauf % 4 == 0 && (winter || welt.feier.as_ref().is_some_and(|f| f.zeit == Some(regeln::festzeit::Festzeit::Weihnacht)))
+                && let Some(k) = leute.kopf(m.id)
+            {
+                let (r, hoch) = (0.1 + 0.05 * self.z(), 0.34 + 0.12 * self.z());
+                self.sende(Staub::Atem, k.origin + vor * 0.3 - Vector3::UP * 0.08, Vector3::new(0.04, hoch, 0.), 1.5, r);
+            }
             if trocken && m.tempo > 0.25 && lauf % 2 == 0 && welt.land.trampelpfad(m.ort) {
                 let zug = match m.fuhre {
                     Fuhre::Hand => -0.18,

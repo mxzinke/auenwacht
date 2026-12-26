@@ -209,7 +209,7 @@ impl Welt {
             }
         }
         match self.festmitte_ding(zeit, o) {
-            was @ Festding::Tanne => wohin(&mut v, was, 1.9, 6.4, 1.7),
+            was @ Festding::Tanne => wohin(&mut v, was, 1.9, 6.8, 2.1),
             was @ (Festding::Maibaum | Festding::Krone) => wohin(&mut v, was, 1.9, 6., 1.2),
             _ => {}
         }
@@ -484,7 +484,7 @@ impl Welt {
     fn vor_der_tanne(&mut self, m: &Mensch, f: &Feier, p: &mut VecDeque<Tun>) -> bool {
         let Some(a) = f.dinge.iter().find(|a| a.was == Festding::Tanne && a.fertig()) else { return false };
         let von = richtung(a.ort, f.ort) + self.zufall.zwischen(-0.9, 0.9);
-        let Some(o) = (0..8).map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, 2.7)).find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else { return false };
+        let Some(o) = (0..8).map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, 3.1)).find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else { return false };
         p.push_back(if m.wer == Wer::Kind { Tun::Renn(o) } else { Tun::Geh(o) });
         p.extend([Tun::Schau(a.ort), tu(Haltung::Staunen, 5.), tu([Haltung::Zeigen, Haltung::Lachen, Haltung::Winken][m.id as usize % 3], 2.4)]);
         true

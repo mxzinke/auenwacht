@@ -21,7 +21,7 @@ fn apfel(w: &mut Werk, f: f32, p: V, r: f32) {
 }
 /// How high the tree of the feast is, and how broad its boughs against those in the wood.
 pub const TANNENHOCH: f32 = 6.3;
-pub const TANNENBREIT: f32 = 0.72;
+pub const TANNENBREIT: f32 = 0.87;
 /// Fir bound along a line that sags a little, with apples in it.
 fn tannenseil(w: &mut Werk, f: f32, a: V, b: V, tief: f32) {
     let l = (b - a).lang();
@@ -107,7 +107,7 @@ pub fn tanne(w: &mut Werk, bau: &mut Bau, geschmueckt: bool) {
             match was {
                 0 => w.kranz(f, Tuch, STROH * 1.3, p - Y * 0.1, &[(0., -0.09), (0.09, 0.), (0., 0.09)], 3),
                 2 => w.kranz(f, Tuch, V(0.55, 0.05, 0.03), p - Y * 0.08, &[(0., -0.06), (0.065, 0.), (0., 0.06)], 3),
-                _ => w.kranz(f, Glas, STROH * 1.3, p, &[(0., -0.03), (0.05, 0.04), (0., 0.15)], 3),
+                _ => {}
             }
             continue;
         }
@@ -119,16 +119,16 @@ pub fn tanne(w: &mut Werk, bau: &mut Bau, geschmueckt: bool) {
             2 => apfel(w, f, p - Y * 0.07, 0.055),
             _ => {
                 w.kranz(f, Tuch, LEINEN * 1.3, p - Y * 0.015, &[(0.034, 0.), (0.03, 0.012), (0.014, 0.014), (0.013, 0.105), (0., 0.105)], 6);
-                w.kranz(f, Glas, STROH * 1.3, p + Y * 0.1, &[(0., -0.008), (0.018, 0.012), (0.015, 0.034), (0., 0.082)], 6);
+                // The flame is lit in the evening, see bild. What looks along is its step.
+                bau.platz("kerze", p + Y * 0.105, f);
             }
         }
     }
     let oben = Y * (TANNENHOCH + 0.14);
     strohstern(w, 1., oben, Z, 0.36);
     strohstern(w, 1., oben, X, 0.36);
-    for (a, y) in [(0.6, 1.9), (0.6 + PI, 2.9)] {
-        bau.lichter.push((kreis(a) * 1.75 + Y * y).ort());
-    }
+    // All its candles together are one light, on the snow and in the faces.
+    bau.lichter.push([0., 2.3, 0.]);
 }
 /// A booth of boards under a roof of shingles, dressed in fir: hot wine from the kettle, or gingerbread.
 pub fn bude(w: &mut Werk, bau: &mut Bau, saat: u64) {

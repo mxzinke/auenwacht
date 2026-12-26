@@ -56,7 +56,10 @@ void fragment() {
         float gegen=max(0.,dot(-VIEW,mat3(VIEW_MATRIX)*sonnenlicht));
         EMISSION=c*durch*(vec3(.62,.50,.12)*gegen*gegen+vec3(.045,.050,.035))*tageslicht*(1.-.5*schnee);
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c*(1.-.2*nass),schneeton(),schnee*smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95);
+        float weiss=smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95;
+        // On the broad boughs of the tree of the feast it lies in cushions, whichever side of the card one sees.
+        if (COLOR.a>.93 && COLOR.a<.97) weiss=max(weiss,smoothstep(.45,.62,texture(feld,UV*5.+COLOR.g*7.).r)*smoothstep(.35,.7,abs(oben)));
+        c=mix(c*(1.-.2*nass),schneeton(),schnee*weiss);
         ROUGHNESS=.55;
     } else if (UV.x < -3.) {
         float r=length(UV+vec2(4.,0.));
