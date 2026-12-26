@@ -592,11 +592,11 @@ mod tests {
     use super::*;
     #[test]
     fn grosse_happen_nur_wenn_es_ohnehin_stockt() {
-        assert_eq!(happen(16., 16.), HAPPEN);
-        assert_eq!(happen(100., 100.), 50.);
+        assert_eq!(happen(16., 16., HAPPEN), HAPPEN);
+        assert_eq!(happen(100., 100., HAPPEN), 50.);
         // One slow picture alone is no reason.
-        assert_eq!(happen(600., 16.), GROSSER_HAPPEN);
-        assert_eq!(happen(400., 600.), 200.);
-        assert_eq!(happen(3000., 3000.), ZAEH.1);
+        assert_eq!(happen(600., 16., HAPPEN), GROSSER_HAPPEN);
+        assert_eq!(happen(400., 600., HAPPEN), 200.);
+        assert_eq!(happen(3000., 3000., HAPPEN), ZAEH.1);
     }
 }
