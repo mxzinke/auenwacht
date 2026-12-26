@@ -10,6 +10,7 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::gespann::Schirr;
 use regeln::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use regeln::natur::Natur;
 use regeln::{Art, Ort, Ware, Welt, abstand};
 use std::collections::HashMap;
 
@@ -273,6 +274,13 @@ fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
     match t.sorte {
         Sorte::Schaf => {
             let b = welt.bau(t.heim)?;
+            // Nobody grazes on snow: round the hay, or wait until some is brought.
+            if !Natur::Weidegras.zeit_im_jahr(welt.zeit) {
+                let (s, c) = ((t.nr % 8) as f32 * 0.785 + 0.2).sin_cos();
+                let [x, z] = regeln::tenne::HEUPLATZ;
+                let (heu, stand) = (b.welt([x, z]), b.welt([x + 1.45 * s, z + 1.45 * c]));
+                return welt.heu_liegt(b).then(|| Futter { stand, blick: (heu[0] - stand[0]).atan2(heu[1] - stand[1]), ding: None });
+            }
             platz(if b.drin(ort, -0.45) { ort } else { b.welt([2., -2.]) })
         }
         Sorte::Huhn => {
@@ -374,6 +382,8 @@ struct Tier {
     /// Drawn in this picture.
     zeigt: bool,
     fuesse: Gd<crate::standfuss::Standfuss>,
+    /// How thick its coat was drawn last.
+    wolle: f32,
 }
 pub struct Tiere {
     wolle: Vec<(u32, u32, Ort, Ort)>,
@@ -399,6 +409,21 @@ pub struct Tiere {
     takt: f32,
 }
 impl Tier {
+    /// The coat of a sheep grows through the year and is off after the shears.
+    fn scheren(&mut self, welt: &Welt) {
+        if self.sorte != Sorte::Schaf || self.wuchs == Wuchs::Jung {
+            return;
+        }
+        let Some(b) = welt.bau(self.heim) else { return };
+        let dick = welt.wolle(b, self.nr);
+        if (dick - self.wolle).abs() < 0.02 {
+            return;
+        }
+        self.wolle = dick;
+        for x in self.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
+            x.cast::<MeshInstance3D>().set_instance_shader_parameter("wolle", &(0.08 * dick - 0.055).to_variant());
+        }
+    }
     fn bewege(&mut self, dt: f32, zeigt: bool) {
         self.offen += dt;
         if zeigt && (self.offen != 0. || self.frisch || self.fuesse.is_active() && self.fuesse.bind().dt > 0.) {
@@ -558,6 +583,8 @@ fn am_trog(b: &regeln::Bau, von: Ort, nach: Ort) -> bool {
 /// What lives at a house: the poorer the house, the fewer.
 fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     let mut v = vec![];
+    // Young ones are born in spring and grown by autumn.
+    let jung = |n: Natur, zahl: u32| if n.zeit_im_jahr(welt.zeit) { zahl } else { 0 };
     for b in welt.bauten.iter().filter(|b| b.fertig()) {
         let mut her = |s: Sorte, n: u32| (0..n).for_each(|i| v.push((b.id, s, i)));
         match b.art {
@@ -570,11 +597,11 @@ fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
                 }
             }
             Art::Bauernhof => {
-                her(Sorte::Huhn, KUEKEN + 3);
-                her(Sorte::Schwein, FERKEL + 3);
+                her(Sorte::Huhn, KUEKEN + jung(Natur::Kueken, 3));
+                her(Sorte::Schwein, FERKEL + jung(Natur::Ferkel, 3));
                 her(Sorte::Hund, 1);
             }
-            Art::Weide => her(Sorte::Schaf, LAMM + 2),
+            Art::Weide => her(Sorte::Schaf, LAMM + jung(Natur::Lamm, 2)),
             Art::Ochsenstall if welt.haende(b.id) == 0 || !welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre == Fuhre::Ochse) => {
                 her(Sorte::Huhn, 2);
                 her(Sorte::Ochse, 1)
@@ -659,6 +686,7 @@ impl Tiere {
             stoss: [0.; 2],
             zeigt: false,
             fuesse,
+            wolle: f32::NAN,
         })
     }
     /// Turns on its feet towards somebody; true as long as that takes.
@@ -715,7 +743,9 @@ impl Tiere {
     fn zaehle(&mut self, welt: &Welt) {
         let v = soll(welt);
         self.herde.retain(|t| {
-            let bleibt = t.heim == 0 || v.iter().any(|(h, s, n)| *h == t.heim && *s == t.sorte && *n == t.nr);
+            let bleibt = t.heim == 0 || v.iter().any(|(h, s, n)| *h == t.heim && *s == t.sorte && *n == t.nr)
+                // A lamb does not vanish while somebody looks at it.
+                || t.zeigt && t.sichtbar && Wuchs::von(t.sorte, welt.bau(t.heim).map(|b| b.art), t.nr) == Wuchs::Jung && welt.bau(t.heim).is_some();
             if !bleibt {
                 if let Some(mut ding) = t.napf.clone() {
                     ding.queue_free();
@@ -815,7 +845,7 @@ impl Tiere {
     fn treibe(&mut self, herde: &mut Vec<Tier>, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         let auge = feld.auge;
         let nacht = welt.nacht();
-        let regen = welt.regnet();
+        let nass = regeln::wetter::faellt(welt.zeit);
         let mut leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
             .leute
             .iter()
@@ -833,7 +863,7 @@ impl Tiere {
         for (i, t) in herde.iter_mut().enumerate() {
             let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
             // Hens sleep in their house, pigs too, and hens do not care for wet feathers.
-            let nacht = nacht || regen && t.sorte == Sorte::Huhn;
+            let nacht = nacht || nass && t.sorte == Sorte::Huhn;
             let drin = nacht && matches!(t.sorte, Sorte::Huhn | Sorte::Schwein) && t.ziel.is_none() && t.noch > 100.;
             let da = !drin && (feld.alle || fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. });
             if da != t.sichtbar {
@@ -855,6 +885,7 @@ impl Tiere {
             if !nacht && t.noch > 100. {
                 t.noch = 0.;
             }
+            t.scheren(welt);
             let schur = (t.sorte == Sorte::Schaf).then(|| welt.bau(t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
             if let Some(b) = schur {
                 t.hunger.platz = None;

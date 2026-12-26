@@ -248,3 +248,24 @@ fn im_schnee_bekommen_die_schafe_heu() {
         assert_eq!(da, liegt, "Tag {tag}, Hof {id}");
     }
 }
+/// Shearing is in May: until then the coats are thick, one sheep after the other loses its own, and by autumn it has grown again.
+#[test]
+fn geschoren_wird_im_mai() {
+    let (mut w, _, felder) = hof(0, 5.5, 0);
+    let id = felder[0];
+    w.bau_mut(id).unwrap().art = Art::Weide;
+    let mut wolle = [0.; 16];
+    let (mut dick, mut zuletzt) = ([0f32; 16], 0);
+    while w.tag() < 16 {
+        w.schritt();
+        let (t, b) = (w.tag().min(15) as usize, w.bau(id).unwrap());
+        dick[t] = (0..6).map(|i| w.wolle(b, i)).sum::<f32>() / 6.;
+        assert!(t == 3 || t == 4 || b.reif == 0, "Tag {t}: {} Schafe warten auf die Schere", b.reif);
+        let da = w.buch.rein[Ware::Wolle as usize];
+        wolle[t] += (da - zuletzt) as f32;
+        zuletzt = da;
+    }
+    assert_eq!(wolle[3] + wolle[4], regeln::not::SCHUR as f32, "{wolle:?}");
+    assert_eq!(wolle.iter().sum::<f32>(), regeln::not::SCHUR as f32, "{wolle:?}");
+    assert!(dick[2] > 0.9 && dick[5] < 0.3 && dick[13] > 0.75, "{dick:?}");
+}
