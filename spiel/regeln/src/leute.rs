@@ -271,6 +271,8 @@ pub enum Wirkung {
     Festbau(u32, u8),
     Festheben(u32, u8, u8),
     Festleiter(u32, u8, u8, bool),
+    /// Dances round the maypole with this ribbon.
+    Reigen(u32, u8, u8),
     Umarme(u32),
     /// Goes up to this one with open arms.
     Arme(u32),
@@ -350,6 +352,7 @@ impl Wirkung {
             | Entasten(..)
             | Festbau(..)
             | Festheben(..)
+            | Reigen(..)
             | Gespann(_, crate::gespann::Schirr::Zurueck)
             | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),

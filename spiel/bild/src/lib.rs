@@ -27,6 +27,7 @@ mod gewicht;
 mod gewitter;
 #[cfg(werkzeug)]
 mod gliedmass;
+mod greifen;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
@@ -46,6 +47,7 @@ mod leerlauf;
 mod leute;
 #[cfg(werkzeug)]
 mod live;
+mod maibaum;
 mod merkblatt;
 mod messung;
 mod naht;

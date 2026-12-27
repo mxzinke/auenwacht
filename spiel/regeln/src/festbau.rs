@@ -38,6 +38,8 @@ pub enum Festlast {
     Tanne,
     /// Stars, apples, candles; or what is laid at the foot of the crown.
     Korb,
+    /// One length of the maypole, peeled.
+    Mast,
 }
 use Festlast::*;
 /// So long before it begins the first ones start, in hours: on a meadow, and on a square with its stage.
@@ -57,7 +59,7 @@ impl Festding {
     pub fn lasten(self) -> &'static [Festlast] {
         match self {
             Festding::Buehne => &[Balken, Balken, Bretter, Bretter, Tuch],
-            Festding::Maibaum => &[Stange, Stange, Stange, Kranz],
+            Festding::Maibaum => &[Mast, Mast, Mast, Kranz],
             Festding::Kette => &[Stange, Stange, Kette],
             Festding::Feuer => &[Holz],
             Festding::Stamm | Festding::Laterne => &[Stange],
@@ -132,13 +134,15 @@ fn hebeplatz(a: &Aufbau, k: u8) -> Ort {
     // From below the boughs of a fir nobody gets closer.
     let nah = if a.was == Festding::Tanne { [1.75, 1.45] } else { [1.15, 0.62] };
     let r = ((if vorn { 3.7 } else { 2.5 }) * auf.cos()).min(1.42 / auf.tan().max(0.01)).max(nah[!vorn as usize]);
-    let quer = (if vorn { 0.27 } else { 0.27 + 0.33 * u }) * if k % 2 == 0 { 1. } else { -1. };
+    // Beside the peeled trunk, not under it: the head wants room.
+    let neben = if a.was == Festding::Tanne { 0.27 } else { 0.36 };
+    let quer = (if vorn { neben } else { neben + 0.27 * u }) * if k % 2 == 0 { 1. } else { -1. };
     let (s, c) = a.dreh.sin_cos();
     [a.ort[0] + r * s + quer * c, a.ort[1] + r * c - quer * s]
 }
 impl Aufbau {
     pub(crate) fn neu(was: Festding, ort: Ort, dreh: f32) -> Self {
-        Self { was, ort, dreh, da: false, geholt: 0, stand: 0., leiter: None }
+        Self { was, ort, dreh, da: false, geholt: 0, stand: 0., leiter: None, reigen: 0. }
     }
     pub fn fertig(&self) -> bool {
         self.stand >= 1. - EPS
@@ -154,6 +158,17 @@ impl Aufbau {
             Festding::Bude => [0., -0.85, 0.85].into_iter().flat_map(|x| [([x, 1.72], x), ([x * 1.4 + 0.4, 2.6], x)]).map(|(p, x)| (self.welt(p), self.welt([x, 0.6]))).collect(),
             _ => vec![],
         }
+    }
+    /// How far it is from here to where it will stand, whatever is there of it by now.
+    pub(crate) fn weit_weg(&self, p: Ort) -> f32 {
+        let (o, m) = match self.was {
+            Festding::Buehne => ([0., 0.45], [4.7, 5.]),
+            Festding::Kette => ([0., 0.], [7.9, 0.4]),
+            Festding::Stamm => ([0., 0.], [1.7, 0.6]),
+            Festding::Fahne | Festding::Laterne => ([0., 0.], [0.4, 0.4]),
+            _ => ([0., 0.], [1.5, 1.5]),
+        };
+        crate::platz::abstand_kasten(p, &(self.welt(o), self.dreh, m)).1
     }
     /// From its frame to the valley.
     pub(crate) fn welt(&self, p: Ort) -> Ort {
@@ -207,7 +222,10 @@ impl Welt {
         let (o, w) = self.buehnenplatz()?;
         let baum = m.neben_buehne(self.land.strasse(), 0.56, 7.2);
         let mitte = self.festmitte_ding(zeit, baum);
-        let mut v = vec![Aufbau::neu(Festding::Buehne, o, w), Aufbau::neu(mitte, baum, if mitte.baum() { self.baumlage(baum, o) } else { w })];
+        let mut v = vec![Aufbau::neu(Festding::Buehne, o, w)];
+        if mitte != Festding::Maibaum {
+            v.push(Aufbau::neu(mitte, baum, if mitte.baum() { self.baumlage(baum, o, &[]) } else { w }));
+        }
         if let Some(was) = zeit.beiwerk() {
             for (w2, r) in if was == Festding::Gaben { [(0.76, 7.2), (0.36, 7.4)] } else { [(-0.42, 6.3), (0.95, 7.)] } {
                 v.push(Aufbau::neu(was, m.neben_buehne(self.land.strasse(), w2, r), w));
@@ -220,6 +238,11 @@ impl Welt {
             let o = m.neben_buehne(self.land.strasse(), w, r);
             let zur_mitte = (m.ort[0] - o[0]).atan2(m.ort[1] - o[1]);
             v.push(Aufbau::neu(zeit.tisch(), o, if zeit.tisch() == Festding::Tisch { 0.3 * k } else { zur_mitte }));
+        }
+        if mitte == Festding::Maibaum {
+            // Last, so that nothing stands in the way of the dance.
+            let ort = self.maiplatz(|w, r| m.neben_buehne(self.land.strasse(), w, r), &v);
+            v.insert(1, Aufbau::neu(mitte, ort, self.baumlage(ort, o, &v)));
         }
         Some(v)
     }
@@ -263,12 +286,15 @@ impl Welt {
         true
     }
     /// Which way there is room for a tree of seven metres on the ground, away from this spot.
-    pub(crate) fn baumlage(&self, o: Ort, weg: Ort) -> f32 {
+    pub(crate) fn baumlage(&self, o: Ort, weg: Ort, dinge: &[Aufbau]) -> f32 {
         let wert = |w: f32| {
             let p = |r: f32, q: f32| [o[0] + r * w.sin() + q * w.cos(), o[1] + r * w.cos() - q * w.sin()];
-            let frei = [(1.5, 0.), (2.5, -0.8), (2.5, 0.8), (3.7, -0.8), (3.7, 0.8), (5.2, -1.4), (5.2, 0.), (5.2, 1.4), (6.8, 0.)]
+            // The maypole is longer than a fir and comes last, when the places of the others are taken.
+            let frei = [(1.5, 0.), (2.5, -0.8), (2.5, 0.8), (3.7, -0.8), (3.7, 0.8), (5.2, -1.4), (5.2, 0.), (5.2, 1.4), (6.8, 0.), (8.2, 0.)]
                 .iter()
-                .filter(|x| self.karte.frei(p(x.0, x.1)))
+                .take(if dinge.is_empty() { 9 } else { 10 })
+                .map(|x| p(x.0, x.1))
+                .filter(|&q| self.karte.frei(q) && dinge.iter().all(|a| a.weit_weg(q) > 0.3))
                 .count();
             frei as f32 + if abstand(p(3.5, 0.), weg) > 5. { 3. } else { 0. }
         };
@@ -465,7 +491,9 @@ impl Welt {
                 let h = match a.was {
                     Festding::Feuer | Festding::Stamm | Festding::Tisch => Haltung::Jaeten,
                     Festding::Tanne | Festding::Gaben | Festding::Grossfeuer => Haltung::Jaeten,
-                    Festding::Maibaum if a.stand > LIEGT * 0.7 => Haltung::Jaeten,
+                    // At the wreath one stands, at the trunk one kneels.
+                    Festding::Maibaum if a.verbaut_fast() => Haltung::Klopfen,
+                    Festding::Maibaum => Haltung::Pflastern,
                     _ => Haltung::Haemmern,
                 };
                 p.extend([Tun::Geh(hin), Tun::Schau(dort), tu(h, 9., Wirkung::Festbau(id, k8))]);
@@ -611,9 +639,13 @@ impl Welt {
     }
     /// How high the trunk is where this one stands under it, for the hands.
     pub fn stammhoehe(&self, m: &Mensch) -> Option<f32> {
-        let Some(Tun::Tu(_, _, Wirkung::Festheben(id, k, _))) = m.plan.front() else { return None };
-        let a = self.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)?;
+        let a = self.hebt(m)?;
         Some(abstand(m.ort, a.ort) * (FRAC_PI_2 - neigung(a.stand)).tan())
+    }
+    /// The tree this one has in hand just now.
+    pub fn hebt(&self, m: &Mensch) -> Option<&Aufbau> {
+        let Some(Tun::Tu(_, _, Wirkung::Festheben(id, k, _))) = m.plan.front() else { return None };
+        self.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)
     }
     /// A load has arrived. Barrels do not come up under somebody's feet.
     pub(crate) fn stell_hin(&mut self, m: &mut Mensch, id: u32, k: u8) -> bool {
