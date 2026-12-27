@@ -1,40 +1,57 @@
-//! Wells: a village one, and the well house in the middle of the market.
+//! Wells: the one of the village, the one under six posts on the market and that of the castle, each with a windlass, and the
+//! running water of the well house. What moves (drum, rope, bucket, water, ice) is set in by bild::brunnen.
 use super::*;
 use std::f32::consts::{PI, TAU};
 use turm::{BLAUHOLZ, DACHROT, SAND, WERKSTEIN, rundum, steinton};
 
-/// A round shaft of single stones with a rim of slabs. It darkens towards the water far down.
-pub fn becken(w: &mut Werk, r: f32, h: f32) {
+/// What makes one well differ from the next, in metres from the middle of its foot.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Masse {
+    /// How high the shaft stands above the ground.
+    pub fuss: f32,
+    /// The shaft: its radius, how high up to the slabs, and the water in it. These two count from the foot.
+    pub r: f32,
+    pub hoch: f32,
+    pub wasser: f32,
+    /// Half the way between the posts of the windlass, and how far out the crank is gripped. 0: the water runs by itself.
+    pub pfosten: f32,
+    pub kurbel: f32,
+    /// Radius and height of the eaves over it, for what the water mirrors.
+    pub traufe: [f32; 2],
+}
+pub const DORF: Masse = Masse { fuss: 0., r: 1.12, hoch: 0.84, wasser: 0.1, pfosten: 0.98, kurbel: 1.7, traufe: [1.6, 2.6] };
+pub const MARKT: Masse = Masse { fuss: 0., r: 1.36, hoch: 0.88, wasser: 0.1, pfosten: 1.16, kurbel: 1.93, traufe: [1.92, 2.95] };
+pub const BURG: Masse = Masse { fuss: 0., r: 0.93, hoch: 0.72, wasser: 0.1, pfosten: 0.8, kurbel: 1.1, traufe: [1.1, 2.2] };
+pub const HAUS: Masse = Masse { fuss: 0.3, r: 1.2, hoch: 0.72, wasser: 0.7, pfosten: 0., kurbel: 0., traufe: [2.7, 2.75] };
+impl Masse {
+    /// Where the slabs of the rim end inside.
+    pub fn innen(&self) -> f32 {
+        self.r - 0.42
+    }
+}
+/// The windlass is the same everywhere, or the hands would not find it: how high its axle lies, how long the arm of the crank is, and
+/// how far out the rope runs on the drum. Also in bewegung/arbeit.py (KURBEL).
+pub const ACHSE: f32 = 1.52;
+pub const ARM: f32 = 0.26;
+pub const TROMMEL: f32 = 0.13;
+
+/// A round shaft of single stones with a rim of slabs. It darkens towards the water.
+pub fn becken(w: &mut Werk, m: Masse) {
+    let Masse { r, hoch: h, wasser, .. } = m;
     let o = X * 0.;
     let n = if w.nah { 24 } else { 8 };
     w.kranz(0.137, Bruchstein, SAND * 0.6, o, &[(r - 0.03, -0.8), (r - 0.03, h), (r - 0.34, h)], n);
     // The ground of the valley closes it at the bottom, so the depth is in the light: every course gets less of it.
-    let ringe = [(h + 0.12, 0.42), (h - 0.1, 0.2), (h - 0.28, 0.085), (h - 0.46, 0.03), (0.1, 0.012)];
-    for (k, q) in ringe.windows(2).enumerate() {
+    let tief = h + 0.12 - wasser;
+    let zahl = (tief / 0.18).ceil() as i32;
+    for k in 0..zahl {
+        let y = |k: i32| h + 0.12 - tief * k as f32 / zahl as f32;
         let i = r - 0.36 - 0.012 * k as f32;
-        w.kranz(0.138, Bruchstein, SAND * q[1].1, o, &[(i, q[0].0), (i - 0.012, q[1].0)], n);
+        w.kranz(0.138, Bruchstein, SAND * (0.5 * (-2.3 * (h + 0.12 - y(k + 1))).exp()), o, &[(i, y(k)), (i - 0.012, y(k + 1) - 0.02)], n);
     }
+    // From afar this is all the water there is, near by the one that moves lies over it.
     let i = r - 0.4;
-    w.kranz(0.181, Erde, V(0.006, 0.013, 0.018), o, &[(i, 0.1), (0., 0.1)], n);
-    if w.nah {
-        // A sliver of sky lies on it.
-        for (a, s) in [(0.7f32, 0.62), (0.9, 0.36)] {
-            let p = |t: f32, q: f32| kreis(a + t) * (i * q) + Y * 0.106;
-            for j in -4..4 {
-                let (t, u) = (j as f32 * 0.17, (j + 1) as f32 * 0.17);
-                let b = |t: f32| 0.075 * (1. - (t / 0.7).powi(2)).max(0.);
-                let ecken = [p(t, s - b(t)), p(t, s + b(t)), p(u, s + b(u)), p(u, s - b(u))];
-                let ecken: Vec<V> = if j == -4 {
-                    vec![ecken[0], ecken[2], ecken[3]]
-                } else if j == 3 {
-                    ecken[..3].to_vec()
-                } else {
-                    ecken.to_vec()
-                };
-                w.flaeche(0.182, Erde, V(0.13, 0.21, 0.27), &ecken);
-            }
-        }
-    }
+    w.kranz(0.181, Erde, V(0.03, 0.075, 0.09), o, &[(i, wasser - 0.03), (0., wasser - 0.03)], n);
     if !w.nah {
         w.kranz(0.15, Erde, WERKSTEIN * 0.85, o, &[(r, -0.1), (r, h), (r + 0.07, h), (r + 0.07, h + 0.14), (r - 0.4, h + 0.14), (r - 0.4, h)], n);
         return;
@@ -68,7 +85,7 @@ pub fn becken(w: &mut Werk, r: f32, h: f32) {
     }
 }
 
-/// A coopered bucket with iron hoops.
+/// A coopered bucket with iron hoops. Its bail has fallen to one side.
 pub fn eimer(w: &mut Werk, f: f32, p: V, g: f32) {
     let n = if w.nah { 10 } else { 5 };
     w.kranz(f, Brett, HOLZ, p, &[(0., 0.), (0.13 * g, 0.), (0.16 * g, 0.3 * g), (0.13 * g, 0.3 * g), (0.11 * g, 0.05 * g), (0., 0.05 * g)], n);
@@ -77,58 +94,91 @@ pub fn eimer(w: &mut Werk, f: f32, p: V, g: f32) {
             let r = (0.135 + 0.1 * y) * g;
             w.kranz(f + 0.002, Eisen, METALL * 1.6, p, &[(r + 0.004, y * g), (r + 0.012, (y + 0.03) * g)], n);
         }
+        // To another side with every bucket.
+        let vorn = kreis((p.0 * 7. + p.2 * 11.).sin() * PI);
+        let quer = Y.kreuz(vorn);
+        let bogen = |i: i32| {
+            let (s, c) = (PI * i as f32 / 8.).sin_cos();
+            p + (quer * (0.17 * c) + vorn * (0.176 * s) + Y * (0.275 - 0.075 * s)) * g
+        };
+        for i in 0..8 {
+            w.brett(f + 0.003, METALL * 1.8, bogen(i), bogen(i + 1), 0.013);
+        }
     }
 }
+/// The same, full to three fingers below its rim.
+pub fn voller_eimer(w: &mut Werk, f: f32, p: V, g: f32) {
+    eimer(w, f, p, g);
+    w.wasser(|w| w.kranz(f + 0.001, Erde, V(0.1, 0.17, 0.2), p, &[(0.125 * g, 0.25 * g), (0., 0.25 * g)], if w.nah { 10 } else { 5 }));
+}
 
-/// Windlass between two posts at x = ±`r`, with rope and crank.
-pub fn haspel(w: &mut Werk, r: f32, y: f32) {
-    w.rund(0.401, Balken, HOLZ, V(-r - 0.11, y, 0.), V(r + 0.18, y, 0.), 0.1);
-    w.rund(0.45, Tuch, STROH, V(-0.24, y, 0.), V(0.24, y, 0.), 0.125);
-    if w.nah {
-        for j in -4..=4 {
-            let p = V(j as f32 * 0.05, y, 0.);
-            w.rund(0.452, Tuch, STROH * 1.1, p - X * 0.02, p + X * 0.02, 0.142);
+/// The four pipes of the well house: radius and height where one leaves the column, bends down and ends.
+pub const ROHR: [[f32; 2]; 3] = [[0.17, 1.66], [0.4, 1.68], [0.5, 1.6]];
+
+/// The drum on its axle with rope and crank, around the middle of its axle. It turns about X; the hook with its bucket hangs on -Z.
+pub fn winde(m: Masse) -> Bau {
+    modell([0.6, 0.6], Los(9), |w, _| {
+        let (a, b) = (-m.pfosten - 0.16, m.kurbel - 0.2);
+        w.rund(0.401, Balken, HOLZ, X * a, X * b, 0.066);
+        w.rund(0.42, Balken, HOLZ * 0.9, X * -0.27, X * 0.27, 0.105);
+        // The turns that are never let down.
+        w.rund(0.45, Tuch, STROH, X * -0.2, X * 0.2, 0.118);
+        if w.nah {
+            for j in -5..=5 {
+                let p = X * (j as f32 * 0.036);
+                w.rund(0.452, Tuch, STROH * if j % 2 == 0 { 1.1 } else { 0.98 }, p - X * 0.015, p + X * 0.015, TROMMEL);
+            }
+            for x in [-m.pfosten + 0.12, -m.pfosten - 0.12, m.pfosten - 0.12, m.pfosten + 0.12, b - 0.07] {
+                w.rund(0.46, Eisen, METALL * 1.6, X * (x - 0.012), X * (x + 0.012), 0.071);
+            }
         }
-        // The free end with its hook. Whoever draws water lets the bucket down on it; that one belongs to the figure.
-        w.brett(0.98, STROH, V(0.1, y - 0.05, 0.13), V(0.1, y - 0.42, 0.13), 0.03);
-        w.brett(0.985, METALL, V(0.1, y - 0.4, 0.13), V(0.1, y - 0.5, 0.13), 0.025);
-        w.brett(0.985, METALL, V(0.1, y - 0.5, 0.13), V(0.15, y - 0.46, 0.13), 0.022);
-    }
-    let k = V(r + 0.15, y, 0.);
-    w.brett(1., EICHE, k, k - Y * 0.36, 0.07);
-    w.brett(1., EICHE, k - Y * 0.36, k - Y * 0.36 + X * 0.24, 0.06);
+        // Down is where it comes to rest.
+        w.balken(0.47, Balken, EICHE, X * (b - 0.03) + Y * 0.09, X * (b - 0.03) - Y * (ARM + 0.05), 0.075, 0.05);
+        w.rund(0.48, Balken, HOLZ, X * (b - 0.05) - Y * ARM, X * (m.kurbel + 0.2) - Y * ARM, 0.021);
+        if w.nah {
+            w.rund(0.481, Eisen, METALL * 1.6, X * (m.kurbel + 0.19) - Y * ARM, X * (m.kurbel + 0.205) - Y * ARM, 0.028);
+        }
+    })
 }
 
 pub fn dorfbrunnen(w: &mut Werk) {
-    becken(w, 1.12, 0.84);
+    let m = DORF;
+    becken(w, m);
     let oben = 2.62;
     for r in [-1., 1.] {
-        w.pfahl(0.275, X * (r * 0.98) + Y * 0.9, oben - 0.9, 0.17);
-        w.brett(0.4, EICHE, V(r * 0.98, oben - 0.07, -0.72), V(r * 0.98, oben - 0.07, 0.72), 0.15);
+        let x = r * m.pfosten;
+        w.pfahl(0.275, X * x + Y * 0.9, oben - 0.9, 0.17);
+        w.brett(0.4, EICHE, V(x, oben - 0.07, -0.72), V(x, oben - 0.07, 0.72), 0.15);
         if w.nah {
+            schuh(w, V(x, m.hoch + 0.14, 0.), 0.17);
             for s in [-1., 1.] {
-                w.brett(0.405, EICHE, V(r * 0.98, oben - 0.62, 0.), V(r * 0.98, oben - 0.1, s * 0.5), 0.1);
+                w.brett(0.405, EICHE, V(x, oben - 0.62, 0.), V(x, oben - 0.1, s * 0.5), 0.1);
             }
             w.block(0.41, Balken, EICHE, V(0., oben - 0.04, r * 0.58), V(2.2, 0.13, 0.13));
         }
     }
     w.block(0.402, Balken, EICHE, Y * (oben - 0.03), V(2.1, 0.14, 0.15));
-    haspel(w, 0.98, 1.95);
     turm::kegel(w, Y * (oben + 0.1), 1.6, 1.55, Ziegel, DACHROT);
     if w.nah {
-        eimer(w, 0.97, V(-0.5, 0., 1.32), 1.15);
-        // The one of the well stands on the rim.
-        eimer(w, 0.99, kreis(3.6) * 0.92 + Y * 0.98, 1.);
+        voller_eimer(w, 0.97, V(-0.5, 0., 1.42), 1.15);
     }
+}
+/// The foot of a post in iron, bolted to the slab it stands on.
+fn schuh(w: &mut Werk, p: V, dick: f32) {
+    let d = dick + 0.022;
+    w.block(0.28, Eisen, METALL * 1.5, p + Y * 0.07, V(d, 0.14, d));
+    w.block(0.281, Eisen, METALL * 1.5, p + Y * 0.008, V(d + 0.09, 0.016, d + 0.02));
 }
 
 /// Six posts on a big basin, a bell-shaped roof, and a goose of gold that has seen it all.
 pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
-    // One step all round to put a bucket on.
-    w.kranz(0.12, Erde, WERKSTEIN * 0.8, o, &[(1.69, -0.3), (1.69, 0.13), (1.64, 0.16), (1., 0.16)], if w.nah { 26 } else { 8 });
-    becken(w, 1.36, 0.88);
-    let (r, oben) = (1.16, 2.94);
+    // Slabs all round, level with the pavement: there one stands and puts the buckets down.
+    w.kranz(0.12, Erde, WERKSTEIN * 0.8, o, &[(1.74, -0.3), (1.74, 0.036), (1.72, 0.046), (1., 0.046)], if w.nah { 26 } else { 8 });
+    let m = MARKT;
+    bau.platz("brunnen", o, 0.);
+    becken(w, m);
+    let (r, oben) = (m.pfosten, 2.94);
     for i in 0..6 {
         let a = TAU * (i as f32 + 1.5) / 6.;
         let d = kreis(a) * r;
@@ -136,7 +186,7 @@ pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
             w.block(0.275, Balken, EICHE, Y * (0.9 + (oben - 0.9) * 0.5), V(0.16, oben - 0.9, 0.16));
             if w.nah {
                 w.block(0.28, Erde, WERKSTEIN, Y * 1.07, V(0.27, 0.14, 0.27));
-                w.block(0.282, Balken, BLAUHOLZ, Y * 2.02, V(0.2, 0.09, 0.2));
+                w.block(0.282, Balken, BLAUHOLZ, Y * 1.96, V(0.2, 0.09, 0.2));
             }
         });
         let e = kreis(a + PI / 3.) * r;
@@ -151,15 +201,17 @@ pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
             }
         }
     }
-    haspel(w, r, 2.02);
+    // The axle reaches out as far as the crank: a strut from the post carries it there.
+    let lager = m.kurbel - 0.34;
+    w.brett(0.41, EICHE, V(r, 1.12, 0.), V(lager, ACHSE - 0.09, 0.), 0.085);
+    w.brett(0.411, EICHE, V(lager - 0.1, ACHSE - 0.11, 0.), V(lager + 0.07, ACHSE - 0.11, 0.), 0.1);
     turm::kegel(w, Y * (oben + 0.1), 1.92, 2., Ziegel, DACHROT);
     let p = Y * (oben + 2.1 + 0.72);
     w.brett(0.953, METALL, p - Y * 0.15, p + Y * 0.12, 0.035);
     wetterhahn::wetterhahn(w, p + Y * 0.12, 0.86);
     if w.nah {
-        eimer(w, 0.97, kreis(2.5) * 1.55 + Y * 0.16, 1.1);
-        eimer(w, 0.972, kreis(2.75) * 1.53 + Y * 0.16, 1.);
-        eimer(w, 0.99, kreis(3.6) * 1.14 + Y * 1.02, 1.);
+        voller_eimer(w, 0.97, kreis(-2.) * 1.7 + Y * 0.046, 1.1);
+        eimer(w, 0.972, kreis(-1.78) * 1.7 + Y * 0.046, 1.);
     }
     dorf::lampe(w, bau, V(1.16, 2.252, 0.52));
 }

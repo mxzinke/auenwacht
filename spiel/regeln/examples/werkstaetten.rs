@@ -23,6 +23,7 @@ fn main() {
         Saege,
         Holzfaeller,
         Foerster,
+        Brunnenhaus,
     ];
     let mut neu: Vec<(Art, u32)> = vec![];
     w.bauten.retain(|b| !alle.contains(&b.art));
