@@ -1,7 +1,6 @@
 use super::*;
 use dorf::{kamin, lampe, tisch};
-use fachwerk::GIEBEL as GIEBELTON;
-use land::{fass, unterstand};
+use land::unterstand;
 use platz::fleck;
 use std::f32::consts::{PI, TAU};
 

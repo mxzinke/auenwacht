@@ -158,7 +158,7 @@ fn dunsthaube(w: &mut Werk, bau: &mut Bau) {
     for i in 0..if w.nah { 5 } else { 0 } {
         for d in [X, -X, Z, -Z] {
             // Askew, so that the rain stays out.
-            w.kasten(0.93, Brett, HOLZ * 0.72, m + d * 0.36 + Y * (0.4 + 0.135 * i as f32), d.kreuz(Y) * -0.33, (Y * 0.055 - d * 0.045), d * 0.012);
+            w.kasten(0.93, Brett, HOLZ * 0.72, m + d * 0.36 + Y * (0.4 + 0.135 * i as f32), d.kreuz(Y) * -0.33, Y * 0.055 - d * 0.045, d * 0.012);
         }
     }
     w.block(0.935, Balken, EICHE, m + Y * 1.09, V(0.9, 0.1, 0.9));
