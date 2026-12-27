@@ -181,6 +181,9 @@ impl Landschaft {
     pub fn ruht(&self) -> bool {
         !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()
     }
+    pub fn hochbauten(&mut self, orte: Vec<([f32; 2], f32)>) {
+        self.boden.hochbauten(orte);
+    }
     pub fn gluehen(&mut self, an: bool) {
         self.licht.gluehen(an);
     }

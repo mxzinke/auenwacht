@@ -108,7 +108,7 @@ impl Wirkung {
         let puff = wolke();
         let tropfen = tropfen();
         let mut flug = GpuParticles3D::new_alloc();
-        flug.set_amount(512);
+        flug.set_amount(1024);
         flug.set_lifetime(2.6);
         flug.set_fixed_fps(30);
         flug.set_emitting(false);
@@ -400,13 +400,19 @@ impl Wirkung {
                     }
                 }
             }
-            if wetter.nass > 0.12 && self.z() < wetter.nass {
+            // Off every eave, in strings while it pours, and a drop now and then until all is dry.
+            let laeuft = h.plan.traufe.len() as f32 * (0.05 * wetter.regen + 0.004 * wetter.nass) * (wetter.nass > 0.12) as u8 as f32;
+            for _ in 0..(laeuft + self.z()).min(7.) as usize {
                 let i = (self.z() * h.plan.traufe.len() as f32) as usize;
                 if let Some(&ort) = h.plan.traufe.get(i) {
                     let p = h.lage * ort;
                     if sichtbar(p) {
-                        let hoch = p.y - welt.land.y([p.x, p.z]);
-                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, (hoch.max(0.1) / 4.91).sqrt(), 0.021);
+                        let unten = welt.land.y([p.x, p.z]);
+                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, ((p.y - unten).max(0.1) / 4.91).sqrt(), 0.021 + 0.012 * wetter.regen);
+                        if self.z() < 0.4 {
+                            let v = Vector3::new(self.z() - 0.5, 0.7 + 0.8 * self.z(), self.z() - 0.5);
+                            self.sende(Staub::Spritzer, Vector3::new(p.x, unten + 0.03, p.z), v, v.y * 0.209, 0.026);
+                        }
                     }
                 }
             }
