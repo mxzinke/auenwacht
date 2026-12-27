@@ -41,7 +41,7 @@ Reihen: Übung `stand uebt; ohne; warte 1; beobachte Schlag 6 .33 4.2 .12 PFAD 8
 ## Bewegung
 - Wache stehen: Gewicht von einem Bein aufs andere, Blick in die Runde, Daumen im Gurt. Der Schütze ebenso, mit freien Händen.
 - Droht Gefahr oder beginnt die Übung, schwingt der Schild außen am linken Arm vorbei in die Hand, danach zurück. Der Bogen ebenso.
-- Die Sehne folgt der Pfeilnocke, beim Schuss schnellt sie zurück.
+- Die Sehne folgt der Pfeilnocke, beim Schuss schnellt sie zurück. Auf dem Rücken liegt sie am Holz (`AM_HOLZ`), gespannt ginge sie durch Schulter und Hüfte.
 - Am Strohmann stoßen alle mit dem Spieß, sieben Mal, dazwischen federn sie in den Knien.
 - Auf dem Feld, im Bett und auf der Bahre hat niemand Schild oder Bogen an sich. Wer fällt, dem liegt er daneben.
 - Mit Absicht: Vor dem Tor und auf dem Wehrgang ist bei Alarm der Pfeil auf der Sehne, sonst nie.

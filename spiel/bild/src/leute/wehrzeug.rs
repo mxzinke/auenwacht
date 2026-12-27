@@ -34,7 +34,7 @@ impl Stueck {
         ding.set_mesh(&mesh);
         if was == "bogen" {
             let mut s = sehne(&mut ding);
-            spannen(&mut s, RUHT);
+            spannen(&mut s, AM_HOLZ);
         }
         let mut an = BoneAttachment3D::new_alloc();
         gestell.add_child(&an);
@@ -47,6 +47,8 @@ impl Stueck {
 }
 /// The middle of a string nobody draws, seen from the grip of the bow.
 const RUHT: Vector3 = Vector3::new(0., 0.05, -0.193);
+/// On the back it lies slack along the wood: taut it would go through shoulder and hip.
+const AM_HOLZ: Vector3 = Vector3::new(0., 0., -0.03);
 pub(super) type Sehne = [Gd<MeshInstance3D>; 2];
 fn sehne(bogen: &mut Gd<MeshInstance3D>) -> Sehne {
     let mut faden = CylinderMesh::new_gd();
