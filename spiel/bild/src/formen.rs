@@ -685,7 +685,8 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
             let hier = |d: &[u32; 3]| {
                 art == match n.stoff {
                     zimmerei::Stoff::Glas => Stoffart::Glas,
-                    zimmerei::Stoff::Erde if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
+                    // Where iron came first, earth lies in its mesh.
+                    zimmerei::Stoff::Erde | zimmerei::Stoff::Eisen if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
                     _ => Stoffart::Haus,
                 }
             };

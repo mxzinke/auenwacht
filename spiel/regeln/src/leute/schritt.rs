@@ -289,6 +289,7 @@ impl Welt {
                         | Haltung::Kneten
                         | Haltung::Schmieden
                         | Haltung::Brechen
+                        | Haltung::Haspeln
                         | Haltung::Dreschen
                         | Haltung::Gabeln
                         | Haltung::Weben
