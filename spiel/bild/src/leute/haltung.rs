@@ -1,5 +1,6 @@
 //! Which movement belongs to what somebody does, and what is in the hands with it.
 use super::*;
+use regeln::werk::saegt;
 
 /// What one does on a bench.
 #[derive(Clone, Copy, PartialEq)]
@@ -462,6 +463,7 @@ pub(super) fn bewegung<'a>(
         Hacken if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Entasten(..)))) => "entasten",
         Hacken => "hacken",
         Ramme => "rammen",
+        Saegen if saegt(m).is_some_and(|s| s.1 < 0.) => "saegen_zurueck",
         Saegen => "saegen",
         Haemmern => "haemmern",
         Pflastern => "pflastern",

@@ -39,6 +39,7 @@ pub(super) fn am_gurt(name: &str) -> bool {
             | "stemmeisen"
             | "maischholz"
             | "saege"
+            | "klobsaege"
             | "schmiedehammer"
             | "schere"
             | "sichel"
@@ -136,6 +137,7 @@ pub(super) fn geraetewechsel(
     uebernommen: bool,
     dt: f32,
     ruhe: &[Ruhe],
+    werk: Option<u32>,
     bock: Option<Transform3D>,
     hin: Option<Transform3D>,
 ) {
@@ -174,7 +176,8 @@ pub(super) fn geraetewechsel(
         }
         f.erscheint = !haelt.is_empty() && !uebernommen;
         let nah = |r: &&Ruhe| r.lage.origin.distance_squared_to(geruest.origin);
-        f.ruhe = ruhe.iter().filter(|r| r.geraet == haelt && nah(r) < 2.6).min_by(|a, b| nah(a).total_cmp(&nah(b))).cloned();
+        // First seen in the middle of the work it still is the one of this house.
+        f.ruhe = ruhe.iter().filter(|r| r.geraet == haelt && nah(r) < if werk == Some(r.bau) { 16. } else { 2.6 }).min_by(|a, b| nah(a).total_cmp(&nah(b))).cloned();
         f.wechselzeit = 0.;
         haelt.clone_into(&mut f.haelt);
         if let Some(mesh) = (!haelt.is_empty()).then(|| geraet(haelt)).flatten() {
@@ -188,7 +191,7 @@ pub(super) fn geraetewechsel(
         let bleibt = !wechsel && f.wechselzeit >= 0.28 && f.hand.get_bone_name() == GString::from(&c.knochen);
         f.umgriff = bleibt.then(|| f.ding.get_transform());
         if bleibt {
-            (f.wechselzeit, f.erscheint, f.ruhe) = (0., false, None);
+            (f.wechselzeit, f.erscheint) = (0., false);
         }
     }
     if clip_neu || wechsel {
@@ -408,6 +411,8 @@ impl Figur {
                 let alt = match z.geraet.as_str() {
                     "schild" if matches!(m.rolle, Rolle::Raeuber(_)) => geraet("schild_alt"),
                     "schild" if bauernwehr => geraet("fassdeckel"),
+                    // Not beer but coarse salt comes off this ladle.
+                    "bierstrahl" if m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.art == Art::Salzerei) => geraet("salzprise"),
                     _ if ernte => geraet("kohl_hand"),
                     _ => None,
                 };
@@ -445,14 +450,14 @@ impl Figur {
         };
         // Boards that still lie on the trestle go up from there.
         let bock = vom_bock(m, welt).map(|d| {
-            let ort = Vector3::new(d.ort[0], welt.land.y(d.ort) + d.hoch + 0.05, d.ort[1]);
+            let ort = Vector3::new(d.ort[0], crate::haeuser::unterm_bock(welt, &haeuser.alle, d.ort) + d.hoch + 0.05, d.ort[1]);
             let b = Basis::from_axis_angle(Vector3::UP, blick);
             Transform3D::new(b, ort + b * Vector3::new(0., 0., 0.22))
         });
         let gestell = am_gestell(m, welt, haeuser);
         let bock = bock.or(gestell.filter(|_| m.haltung == Haltung::Heben).map(|g| g.0));
         let hin = gestell.filter(|_| noch(m, Haltung::Ablegen) == 0).map(|g| g.1);
-        geraetewechsel(self, haelt, holz, c, clip_neu, uebernommen, dt, ruhe, bock, hin);
+        geraetewechsel(self, haelt, holz, c, clip_neu, uebernommen, dt, ruhe, m.arbeit, bock, hin);
     }
     /// The fleece grows beside whoever shears.
     pub(super) fn ballen(&mut self, m: &Mensch) {

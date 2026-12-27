@@ -287,11 +287,15 @@ pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
         };
         let (lv, rv) = (l + Z * 0.056, r + Z * 0.056);
         w.flaeche(0.817, Tuch, farbe, &[l, lv, rv, r]);
+        let fest = l.1.min(r.1);
         let vorn = [lv, zunge(0), zunge(1), zunge(2), zunge(3), zunge(4), rv];
         let mut hinten = vorn;
-        hinten.reverse();
-        w.flaeche(0.817, Tuch, farbe * 1.04, &vorn);
-        w.flaeche(0.817, Tuch, farbe * 0.7, &hinten);
+        // Both fans start at the same corner, or one shows through the other when they bend.
+        hinten[1..].reverse();
+        w.lose_vorn(fest, |w| {
+            w.flaeche(0.817, Tuch, farbe * 1.04, &vorn);
+            w.flaeche(0.817, Tuch, farbe * 0.7, &hinten);
+        });
     }
 }
 pub fn stand(w: &mut Werk, c: V) {

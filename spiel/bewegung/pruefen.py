@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from anliegen import ABSTAND
-from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SCHIEBER
+from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SAEGEGANG, SAEGEHOLM, SCHIEBER
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, ausruestung
@@ -189,6 +189,8 @@ def pruefen(pfad, infos, figuren, griff=None):
             "umarmen_paar",
             "giessen",
             "lachen_eimer",
+            "saegen",
+            "saegen_zurueck",
             "umbetten_l",
             "umbetten_r",
         ):
@@ -422,9 +424,12 @@ def pruefen(pfad, infos, figuren, griff=None):
             if tat in SCHIEBER:
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - 0.3 * rot[:, :, 1]).max())
-            if tat == "saegen":
-                druck = p[:, 10] + r[:, 10] @ griff(f, 10)[0]
-                hand = max(hand, laenge(druck - druck[0]).max())
+            if tat in SAEGEGANG:
+                delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
+                hand = max(hand, laenge(delta - SAEGEHOLM * rot[:, :, 1]).max())
+                # The blade stays in its cut, the bars of the frame above and below the trunk.
+                blatt = ort + rot @ [0.49, 0.17, 0.28]
+                assert np.abs(blatt[:, [0, 2]] - [0, 0.68]).max() < 0.03 and ort[:, 1].min() > 1.05 and ort[:, 1].max() < 1.45, name
             if tat == "haemmern":
                 # The mallet meets the head of the chisel, the chisel stays in its hole.
                 eisen = p[:, 10] + r[:, 10] @ griff(f, 10)[0]

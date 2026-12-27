@@ -98,8 +98,8 @@ impl crate::Art {
     /// Trestle, heap and boards under a roof on posts.
     pub(crate) fn gestelle(self) -> &'static [(Ort, [f32; 2])] {
         match self {
-            // The legs of the trestle stand wide: with less than a field between its rims one passed right through them.
-            Saege => &[([0., -0.48], [2.2, 0.9]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.6], [0.45, 1.2]), ([1.62, -0.55], [0.35, 1.3])],
+            // The trunk lies out over its trestles: with less than a field between its rims one passed right through it.
+            Saege => &[([0.22, -0.48], [2.45, 0.9]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.33], [0.45, 1.8]), ([1.62, -0.55], [0.35, 1.3])],
             Holzfaeller => &[([1.5, -0.75], [0.45, 1.8]), ([-1.5, 1.4], [0.4, 0.6]), ([-1.3, -1.4], [0.95, 0.65]), ([-1.3, 0.4], [0.5, 0.95])],
             // The bench at the back wall.
             Foerster => &[([-0.1, -1.5], [2., 0.5])],

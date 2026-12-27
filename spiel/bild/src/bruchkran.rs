@@ -83,8 +83,8 @@ impl Bruchkran {
         let rolle = platz("rolle");
         Self { seile, haken, last, trommel: platz("trommel"), rolle, stapel: platz("stein"), ort: Vector3::new(rolle.x - ROLLE, 1.4, rolle.z), pendel: 0. }
     }
-    /// `rad`: the wheel with its drum. `wind` in metres per second as the shaders have it.
-    pub fn zeige(&mut self, rad: Option<&mut Gd<MeshInstance3D>>, welt: &Welt, b: &Bau, wind: [f32; 2], dt: f32) {
+    /// `rad`: the wheel with its drum. `wind`: how hard it blows.
+    pub fn zeige(&mut self, rad: Option<&mut Gd<MeshInstance3D>>, welt: &Welt, b: &Bau, wind: f32, dt: f32) {
         let da = b.fertig();
         for s in self.seile.iter_mut().chain([&mut self.haken]).filter(|s| s.is_visible() != da) {
             s.set_visible(da);
@@ -104,7 +104,7 @@ impl Bruchkran {
         let oben = UNTEN + TAU * TROMMEL;
         // Free it swings about, the longer the rope the slower, and wider in the wind.
         let frei = (self.rolle.y - self.ort.y).max(0.5);
-        let (kraft, w) = (wind[0].hypot(wind[1]).min(3.), (9.81 / frei).sqrt() * self.pendel);
+        let (kraft, w) = (wind.min(3.), (9.81 / frei).sqrt() * self.pendel);
         let weht = |weit: f32| Vector3::new(weit * w.sin(), 0., 0.7 * weit * (0.93 * w).cos());
         let (soll, eilig) = match griff {
             Some(Griff::Legt) => (vorn + Vector3::UP * UNTEN, 3.),

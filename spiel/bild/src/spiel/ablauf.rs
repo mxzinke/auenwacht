@@ -152,7 +152,7 @@ impl Spiel {
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
-            t.haeuser.wind = t.natur.wetter().wind;
+            t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
@@ -205,7 +205,9 @@ impl Spiel {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
-            t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
+            for ort in t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo) {
+                t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });
+            }
             t.fest.zeige(&self.welt);
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
@@ -264,7 +266,7 @@ impl Spiel {
         heil::teil("Ton", || {
             if self.bilder.is_none() {
                 let w = t.natur.wetter();
-                t.ton.zeige(&self.welt, &t.haeuser, w, &t.kamera, &t.leute.schlaege, tempo, dt);
+                t.ton.zeige(&self.welt, &t.haeuser, (w, t.natur.brise([t.kamera.ist.x, t.kamera.ist.z])), &t.kamera, &t.leute.schlaege, tempo, dt);
             }
         });
         let p = profil::teil("Sichern");
@@ -386,6 +388,8 @@ impl Spiel {
         }
         t.leute.gaenger(t.kamera.knoten.get_position());
         t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
+        t.wirkung.guesse.feuer.clear();
+        t.wirkung.guesse.feuer.extend(t.braende.orte());
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
     }
     /// The last page, the page of the year, and the save of every morning.

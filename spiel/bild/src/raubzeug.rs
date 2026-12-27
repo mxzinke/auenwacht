@@ -10,6 +10,8 @@ use std::collections::HashMap;
 
 /// From the fist to the middle of the flame.
 const LANG: f32 = 0.46;
+/// Where on the stick the rags end.
+const KOPF: f32 = 0.4;
 /// So long a torch burns on beside whoever carried it.
 const BRENNT_NACH: f32 = 55.;
 /// How long arms lie about, and the last seconds of that in which they go.
@@ -37,7 +39,7 @@ fn gleich_beschaeftigt(m: &Mensch) -> bool {
 #[derive(Default)]
 pub struct Fackeln {
     traeger: HashMap<u32, (u32, f32)>,
-    stoff: Option<Gd<StandardMaterial3D>>,
+    vorrat: Option<crate::feuer::Vorrat>,
 }
 impl Fackeln {
     pub fn waehle(&mut self, welt: &Welt, dunkel: bool, dt: f32) {
@@ -75,13 +77,12 @@ impl Fackeln {
         self.traeger.iter().find(|t| t.1.0 == id).map(|t| *t.0)
     }
     pub fn neu(&mut self, eltern: &mut Gd<Node3D>) -> Fackel {
-        let stoff = self.stoff.get_or_insert_with(crate::aufbau::flammenstoff).clone();
-        Fackel::neu(eltern, &stoff)
+        Fackel::neu(eltern, self.vorrat.get_or_insert_with(crate::feuer::Vorrat::neu))
     }
 }
 pub struct Fackel {
     knoten: Gd<Node3D>,
-    feuer: Gd<GpuParticles3D>,
+    feuer: crate::feuer::Feuer,
     glut: Gd<MeshInstance3D>,
     /// Which way it points, a moment behind the hand, and how long it has been lying.
     achse: Vector3,
@@ -89,7 +90,7 @@ pub struct Fackel {
     an: bool,
 }
 impl Fackel {
-    fn neu(eltern: &mut Gd<Node3D>, stoff: &Gd<StandardMaterial3D>) -> Self {
+    fn neu(eltern: &mut Gd<Node3D>, vorrat: &mut crate::feuer::Vorrat) -> Self {
         let mut knoten = Node3D::new_alloc();
         let mut teil = |unten: f32, oben: f32, lang: f32, mitte: f32, s: Gd<StandardMaterial3D>| {
             let mut c = CylinderMesh::new_gd();
@@ -118,11 +119,7 @@ impl Fackel {
         heiss.set_emission_energy_multiplier(2.6);
         let mut glut = teil(0.042, 0.033, 0.075, 0.415, heiss);
         glut.set_cast_shadows_setting(Wurf::OFF);
-        let mut feuer = crate::aufbau::flammen(stoff, &mut knoten, 0.42);
-        feuer.set_amount(14);
-        feuer.set_lifetime(0.5);
-        feuer.set_scale(Vector3::ONE * 0.42);
-        sicht(&feuer, 0., 160.);
+        let feuer = vorrat.lege(&mut knoten, crate::feuer::Brennt::Fackel, Vector3::UP * KOPF, Vector3::ONE);
         eltern.add_child(&knoten);
         Self { knoten, feuer, glut, achse: Vector3::UP, liegt: 0., an: false }
     }
@@ -155,18 +152,21 @@ impl Fackel {
         self.achse = richtung(self.achse.lerp(soll, 1. - (-if m.tot.is_some() { 14f32 } else { 7. } * dt).exp()), Vector3::UP);
         let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, self.achse));
         self.knoten.set_transform(Transform3D::new(b, ort));
-        // Fire goes up, also from a torch that lies: along the ground nobody would see it for the grass.
+        // Fire goes up, whichever way the torch points, and stays behind when he runs. From one that lies it burns higher:
+        // along the ground nobody would see it for the grass.
         let t = (self.liegt / 0.55).min(1.);
-        let auf = if t > 0. { (kippt * b).inverse() } else { Basis::IDENTITY };
-        self.feuer.set_transform(Transform3D::new(auf.scaled(Vector3::ONE * (0.42 + 0.48 * t)), Vector3::UP * 0.42 + auf * Vector3::UP * 0.2 * t));
+        let weht = richtung(Vector3::new(0., 1., -(0.17 * m.tempo).min(0.7) * (1. - t)), Vector3::UP);
+        let auf = (kippt * b).inverse() * Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, weht));
+        self.feuer.lohe.set_transform(Transform3D::new(auf.scaled(Vector3::ONE * (1. + 0.9 * t)), Vector3::UP * KOPF));
         let kraft = (1. - (self.liegt - BRENNT_NACH + 8.) / 8.).clamp(0., 1.);
-        self.brennen(kraft > 0.05);
+        self.brennen(kraft);
         (kraft > 0.).then(|| (ort + self.achse * LANG + Vector3::UP * 0.2 * t, kraft * (1. - 0.4 * t)))
     }
-    fn brennen(&mut self, an: bool) {
+    fn brennen(&mut self, kraft: f32) {
+        self.feuer.zeige(kraft, 0.);
+        let an = kraft > 0.05;
         if self.an != an {
             self.an = an;
-            self.feuer.set_emitting(an);
             self.glut.set_visible(an);
         }
     }
