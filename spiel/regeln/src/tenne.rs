@@ -232,10 +232,10 @@ impl Welt {
         let id = b.id;
         let tu = |h, d, g| Tun::Tu(h, d, Wirkung::Hofwerk(id, g));
         let mitte = s.welt(MITTE);
-        if self.hofwerkt(id, &[Drisch]).is_some() {
-            // Two make the beat.
+        if let Some(x) = self.hofwerkt(id, &[Drisch]) {
+            // Two make the beat. While the first is still on the way there is nothing to wait for.
             let o = s.welt(DRESCHER[1]);
-            if self.hofwerkt(id, &[Dazu]).is_some() || !self.karte.frei(o) || !self.frei_fuer(m.id, o) {
+            if abstand(x.ort, mitte) > 6. || self.hofwerkt(id, &[Dazu]).is_some() || !self.karte.frei(o) || !self.frei_fuer(m.id, o) {
                 return false;
             }
             p.extend([Tun::Geh(o), Tun::Schau(mitte), tu(Haltung::Stehen, 1., Dazu)]);
