@@ -15,11 +15,11 @@ impl Werk {
         let mut z = self.zeile(9);
         let taler = |s: &Self| s.bild(bild("ware", "taler"), 28., "Kostet Taler");
         let wirkt = |s: &Self, z: &mut Gd<HBoxContainer>, wer: u8| {
-            z.add_child(&s.bild(bild("knopf", "tempo2"), 34., "Wo er danebensteht, geht es doppelt so schnell"));
+            z.add_child(&s.bild(bild("knopf", "tempo2"), 34., "Mit dem Baumeister geht die Arbeit an dieser Baustelle doppelt so schnell."));
             z.add_child(&s.bild(
                 bild("bau", &format!("zierde{wer}")),
                 38.,
-                &format!("Zum Abschied: {}. Hübsche Dächer locken Reisende und heben die Laune.", texte::schmuckname(wer)),
+                &format!("Der Meister hinterlässt diesen Dachschmuck: {}. Er lockt Reisende an und hebt die Stimmung.", texte::schmuckname(wer)),
             ));
         };
         if let Some(g) = da {
@@ -29,7 +29,7 @@ impl Werk {
             }
             if g.phase == Phase::Baut {
                 z.add_child(&taler(self));
-                let mut l = self.zahl(&format!("−{TAGELOHN}"), 19, false, "Jeden Morgen, solange der Bau dauert. Ohne Lohn geht er.");
+                let mut l = self.zahl(&format!("−{TAGELOHN}"), 19, false, "Der Meister bekommt jeden Morgen Lohn. Bleibt der Lohn aus, geht er.");
                 if welt.taler < TAGELOHN {
                     l.add_theme_color_override("font_color", SCHLECHT);
                 }
@@ -43,8 +43,8 @@ impl Werk {
         }
         let (wer, id) = angebot?;
         let (name, reich) = (MEISTER[wer as usize].0, welt.taler >= HANDGELD);
-        let tu = if reich { Wunsch::Tu(Befehl::Baumeister) } else { Wunsch::Sag(format!("{name} will {HANDGELD} Taler Handgeld. Da sind {}.", welt.taler)) };
-        let mut kopf = self.medaillon(bild("gesicht", &texte::meisterbild(wer)), 58., false, &format!("{name} kommt mit Karren und treibt den Bau an. Ein Bett ist frei."), tu);
+        let tu = if reich { Wunsch::Tu(Befehl::Baumeister) } else { Wunsch::Sag(format!("{name} verlangt {HANDGELD} Taler Handgeld. Du hast {}.", welt.taler)) };
+        let mut kopf = self.medaillon(bild("gesicht", &texte::meisterbild(wer)), 58., false, &format!("Für {name} ist ein Bett frei. Du kannst den Baumeister anwerben."), tu);
         if !reich {
             self.matt(&mut kopf);
         }
@@ -131,7 +131,7 @@ impl Werk {
             v.add_child(&z);
             if k.kasten > 0 {
                 let mut z = self.zeile(7);
-                let was = "Von den Leuten gesammelt. Ist schon abgezogen";
+                let was = "Die Spenden der Leute sind schon vom Preis abgezogen.";
                 z.add_child(&self.bild(bild("knopf", "leute"), 27., was));
                 z.add_child(&self.bild(bild("ware", "taler"), 25., was));
                 z.add_child(&self.zahl(&format!("−{}", k.kasten), 18, false, was));
@@ -176,12 +176,12 @@ impl Werk {
         }
         if b.nutzt() {
             let mut z = self.zeile(8);
-            z.add_child(&self.bild(bild("grund", "dank"), 30., "Wer hier vorbeigeht, geht gerader. Alle sind besser gelaunt"));
+            z.add_child(&self.bild(bild("grund", "dank"), 30., "Die Kirche hebt die Stimmung der Leute im Vorbeigehen."));
             if b.nutzbar() {
-                z.add_child(&self.bild(bild("grund", "sicher"), 30., "Dicke Mauern: Wenn Räuber kommen, laufen die Kinder hierher"));
+                z.add_child(&self.bild(bild("grund", "sicher"), 30., "Bei einem Überfall suchen Kinder hinter den dicken Kirchenmauern Schutz."));
             }
             if b.steht(A::Glocken) {
-                z.add_child(&self.bild(bild("bau", "glockenturm"), 30., "Läutet um sechs, um zwölf und um sechs. Und wenn Räuber kommen"));
+                z.add_child(&self.bild(bild("bau", "glockenturm"), 30., "Die Glocken läuten morgens und abends um sechs, mittags und bei einem Überfall."));
             }
             z.add_child(&self.luft());
             z.add_child(&self.bild(bild("gesicht", "fremd_pilger"), 30., "So viele Pilger waren schon da"));
@@ -199,7 +199,7 @@ impl Werk {
             z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel hat sie bisher gekostet"));
             z.add_child(&self.zahl(&k.gekostet.to_string(), 17, false, "So viel hat sie bisher gekostet"));
             if b.stufe == 0 {
-                z.add_child(&self.knopf(bild("knopf", "abriss"), 46., false, "Doch nicht. Taler und Holz kommen zurück", Wunsch::Abriss(b.id)));
+                z.add_child(&self.knopf(bild("knopf", "abriss"), 46., false, "Bei einer Absage bekommst du Taler und Holz zurück.", Wunsch::Abriss(b.id)));
             }
             t.add_child(&z);
         }

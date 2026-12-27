@@ -133,7 +133,10 @@ void fragment() {
     vec3 bild=mix(himmel,vec3(.040,.085,.040)*(.35+.65*tageslicht),rand);
     // What the camera sees anyway stands in the mirror as it is: stage, boats, trunks, roofs.
     vec3 blick=normalize(VERTEX);
-    vec3 flach=normalize(mix(vec3(0.,1.,0.),n,.42));
+    // Where the waves turn faster than the points of the picture lie, next to each other one finds a wall and the next one sky, and all of
+    // it sparkles as the eye moves. There only the calm of the water is left to the mirror.
+    float kraus=length(dFdx(n.xz))+length(dFdy(n.xz));
+    vec3 flach=normalize(mix(vec3(0.,1.,0.),n,.42/(1.+kraus*18.)));
     vec3 lauf=reflect(blick,normalize((VIEW_MATRIX*vec4(flach,0.)).xyz));
     vec4 treffer=vec4(0.);
     float schritt=.16+weit*.006;
@@ -218,7 +221,11 @@ void fragment() {
 #endif
     vec3 fein=normalize(vec3(-(hang.x+(f.r-.5)*.8)*.42,1.,-(hang.y+(f.g-.5)*.8)*.42));
     float licht=max(0.,dot(reflect(-auge,fein),sonnenlicht));
-    float glanz=pow(licht,420.)*2.2+pow(licht,48.)*.10+abend*pow(licht,120.)*.55;
+    // Waves smaller than a point of the picture spread the sparkle instead of throwing it at single points.
+    vec3 fx=dFdx(fein), fy=dFdy(fein);
+    vec3 scharf=1./(vec3(1./420.,1./48.,1./120.)+min(dot(fx,fx)+dot(fy,fy),.02));
+    vec3 funkelt=pow(vec3(licht),scharf)*sqrt(scharf*vec3(1./420.,1./48.,1./120.));
+    float glanz=funkelt.x*2.2+funkelt.y*.10+abend*funkelt.z*.55;
     // The moon and a low sun lay a road of light on it, straight towards whoever looks.
     vec3 hin=reflect(-auge,fein);
     float strasse=max(0.,dot(normalize(hin.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));

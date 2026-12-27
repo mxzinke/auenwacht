@@ -63,7 +63,7 @@ void vertex(){
         k=1.-smoothstep(grenze,grenze+.10,max(weg.r,hof.r*.55));
         k*=1.-smoothstep(.0,.2,max(ader.x,ader.y)-wurf*.7);
         if (hof.b>.02 || strasse>(art==3 ? -1.1 : -.1) || (art==3 && max(bau.a*.08,hof.b)>.008)) k=0.;
-        if (art==3) {
+        if (art==3 && k>0.) {
             // No bush grows into a wall or before a door.
             float eng=0.;
             for (int i=0;i<4;i++) {
@@ -80,7 +80,8 @@ void vertex(){
             if (nr>=10.) k*=smoothstep(.0,.10,jahresgang)*(1.-smoothstep(.60,.72,jahresgang));
         }
     }
-    if (art==3) {
+    float fern=art==3 ? smoothstep(70.,100.,distance(fuss,CAMERA_POSITION_WORLD)) : 0.;
+    if (art==3 && fern<1.) {
         vec2 weg2=vec2(0.);
         for (int i=0;i<4;i++) weg2+=weicht(VERTEX.xz,gaenger[i].xy)+weicht(VERTEX.xz,gaenger[i].zw)+weicht(VERTEX.xz,gaenger2[i].xy)+weicht(VERTEX.xz,gaenger2[i].zw);
         VERTEX.xz+=weg2;
@@ -89,15 +90,20 @@ void vertex(){
     vec3 hoch=vec3(0.,1.,0.);
     if (UV2!=vec2(0.)) {
         float gross=length(MODEL_MATRIX[0].xyz)*k;
+        // From afar a few tufts stand for all: most of them close, the others grow over their places. See BUSCH_FERN.
+        gross*=COLOR.a<.9 ? 1.-fern : 1.+.32*fern;
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross;
         h=max(0.,VERTEX.y-fuss.y);
     }
     VERTEX=mix(fuss,VERTEX,k);
     VERTEX.xz+=wiegt(fuss.xz,1.72,1.43)*(art==3 ? .035 : .12)*h*k;
-    ton=wiesenton(fuss.xz,g);
-    // Reed stands dry and yellow from the late autumn until the new shoots come.
-    if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
-    ton=geschaut(ton,fuss.xz);
+    // A bush has its own colours and needs none of the meadow.
+    if (art!=3) {
+        ton=wiesenton(fuss.xz,g);
+        // Reed stands dry and yellow from the late autumn until the new shoots come.
+        if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
+        ton=geschaut(ton,fuss.xz);
+    } else ton=vec3(0.);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
         float herbst=smoothstep(.48,.64,jahresgang);

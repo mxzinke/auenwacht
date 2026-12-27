@@ -46,7 +46,7 @@ impl Werk {
                 bild("knopf", "schuerfer"),
                 54.,
                 a.auftrag,
-                if a.auftrag { "Der Schürfer ist unterwegs. Noch ein Klick, und er bleibt zu Hause." } else { "Schürfer schicken. Der gräbt und weiß es dann." },
+                if a.auftrag { "Der Schürfer ist unterwegs. Klick noch einmal, um ihn zurückzurufen." } else { "Schick einen Schürfer, um das Vorkommen prüfen zu lassen." },
                 Wunsch::Tu(Befehl::Schuerfen(i as u32)),
             ));
         }
@@ -56,7 +56,7 @@ impl Werk {
                 bild("knopf", "karte"),
                 54.,
                 false,
-                &format!("Liegt im Gebiet {}. Das gehört noch nicht uns.", welt.land.gebiete[hier].name),
+                &format!("Die Stelle liegt im fremden Gebiet „{}“.", welt.land.gebiete[hier].name),
                 Wunsch::Wahl(Wahl::Gebiet(hier)),
             ));
         } else if welt.erlaubt(Art::Stollen) {
@@ -103,19 +103,23 @@ impl Werk {
         } else if welt.zieht_aus(i) {
             let steht = g.marken.iter().filter(|m| m.steht).count();
             let hin = g.marken.iter().find(|m| !m.steht).map_or(g.mitte, |m| m.ort);
-            z.add_child(&self.knopf(bild("knopf", "karte"), 44., true, "Bezahlt. Unsere Leute stecken das Land mit Fähnlein ab. Klick zeigt, wo.", Wunsch::Hin(hin)));
+            z.add_child(&self.knopf(bild("knopf", "karte"), 44., true, "Du hast das Gebiet bezahlt. Klick hier, um zu sehen, wo deine Leute es abstecken.", Wunsch::Hin(hin)));
             z.add_child(&self.balken(steht as f32 / g.marken.len().max(1) as f32, 110., 14., WEISS));
-            z.add_child(&self.zahl(&format!("{steht}/{}", g.marken.len()), 20, false, "So viele Fähnlein stehen. Beim letzten gehört das Land uns."));
+            z.add_child(&self.zahl(&format!("{steht}/{}", g.marken.len()), 20, false, "Sobald die letzte Fahne steht, gehört das Gebiet dir."));
         } else if g.lager.is_some() {
             let n = welt.banden.iter().find(|b| b.lager == Some(i)).map_or(5, |b| b.koepfe);
             let wir = welt.dorf().filter(|m| welt.ist_wache(m)).count();
             let ohne: u16 = welt.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| welt.unbewaffnet(b)).sum();
-            z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Räuber haben hier ihr Lager. Verkaufen wollen sie nicht."));
+            z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Hier lagern Räuber. Du kannst das Gebiet nicht kaufen, solange sie dort sind."));
             z.add_child(&self.zahl(&n.to_string(), 22, false, "So viele Räuber sitzen dort"));
             z.add_child(&self.text("gegen", 17, false));
             z.add_child(&self.bild(bild("gesicht", "wache"), 42., "Unsere Wachen"));
-            let mut l =
-                self.zahl(&wir.to_string(), 22, false, &if ohne > 0 { format!("So viele Wachen haben wir. {ohne} davon ohne Spieß.") } else { "So viele Wachen haben wir".into() });
+            let mut l = self.zahl(
+                &wir.to_string(),
+                22,
+                false,
+                &if ohne > 0 { format!("So viele Wachen stehen bereit. Davon fehlt bei {ohne} die Waffe.") } else { "So viele Wachen haben wir".into() },
+            );
             l.add_theme_color_override("font_color", if wir as u16 > n + ohne { GUT } else { SCHLECHT });
             z.add_child(&l);
             z.add_child(&self.luft());
@@ -123,8 +127,8 @@ impl Werk {
                 bild("knopf", "wache"),
                 48.,
                 false,
-                "Alle Wachen gegen das Lager",
-                if wir > 0 { Wunsch::Erobern(i) } else { Wunsch::Sag("Dafür brauchen wir erst Wachen. Ein Wachturm hilft.".into()) },
+                "Schick alle Wachen gegen das Räuberlager.",
+                if wir > 0 { Wunsch::Erobern(i) } else { Wunsch::Sag("Dafür brauchst du Wachen. Bau einen Wachturm und besetze ihn.".into()) },
             );
             if wir == 0 {
                 self.matt(&mut b);
@@ -143,9 +147,9 @@ impl Werk {
             // A purse is not opened by a slip of the hand: the price asks back in its own place.
             let mut b = self.zeilenknopf(&mut k, 96., Wunsch::Sag(String::new()));
             b.hinweis(&umbrich(&if reich {
-                format!("{} kaufen. Drei Leute ziehen dann hin und stecken es ab.", g.name)
+                format!("Du kaufst „{}“. Danach stecken drei Leute das Gebiet ab.", g.name)
             } else {
-                format!("Kaufen. Im Beutel sind {} von {} Talern.", welt.taler, g.preis)
+                format!("Für den Kauf hast du {} von {} Talern.", welt.taler, g.preis)
             }));
             z.add_child(&b);
             if reich {
@@ -154,7 +158,7 @@ impl Werk {
                 l.add_theme_color_override("font_color", SCHLECHT);
                 frage.add_child(&l);
                 frage.add_child(&self.bild(bild("ware", "taler"), 28., ""));
-                frage.add_child(&self.knopf(bild("knopf", "ja"), 46., false, &format!("Abgemacht. {} wird unser.", g.name), Wunsch::Tu(Befehl::Gebiet(i))));
+                frage.add_child(&self.knopf(bild("knopf", "ja"), 46., false, &format!("Klick hier, um „{}“ zu kaufen.", g.name), Wunsch::Tu(Befehl::Gebiet(i))));
                 let nein = self.knopf(bild("knopf", "nein"), 46., false, "Doch nicht", Wunsch::Sag(String::new()));
                 frage.add_child(&nein);
                 frage.hide();
@@ -174,11 +178,11 @@ impl Werk {
             }
             z.add_child(&self.text("oder", 17, false));
             if welt.bauten.iter().any(|b| b.art == Art::Vorposten && welt.land.gebiet(b.ort) == i) {
-                z.add_child(&self.bild(baubild(Art::Vorposten), 48., "Der Vorposten wird schon gebaut. Steht er, gehört das Land uns."));
+                z.add_child(&self.bild(baubild(Art::Vorposten), 48., "Der Vorposten ist im Bau. Wenn er fertig ist, gehört das Gebiet dir."));
             } else if welt.erlaubt(Art::Vorposten) {
                 z.add_child(&self.bauknopf(welt, Art::Vorposten, 50., false, Wunsch::Besiedeln(i)));
             } else {
-                let wort = "Besiedeln mit einem Vorposten. Den lernen wir erst noch.";
+                let wort = "Du kannst hier später einen Vorposten bauen, um das Land zu gewinnen.";
                 let mut b = self.knopf(baubild(Art::Vorposten), 50., false, wort, Wunsch::Sag(wort.into()));
                 self.matt(&mut b);
                 z.add_child(&b);
@@ -193,7 +197,7 @@ impl Werk {
         t.add_child(&self.kopf(bild("knopf", "karte"), &r));
         // As long as neither coins nor an outpost could win it, it is simply somebody else's.
         if welt.taler < welt.land.gebiete[i].preis && !welt.erlaubt(Art::Vorposten) && !welt.land.gebiete[i].eigen {
-            t.add_child(&self.satz("Gehört noch nicht uns. Daheim ist erst mal genug zu tun.", 17, 230.));
+            t.add_child(&self.satz("Dieses Gebiet gehört dir noch nicht.", 17, 230.));
         } else {
             t.add_child(&self.erwerb(welt, i));
         }
@@ -211,11 +215,11 @@ impl Werk {
             let wie = a.wissen as usize;
             let sicher = a.wissen == regeln::gebiet::Wissen::Sicher;
             let tut = if sicher {
-                "Klick führt hin."
+                "Klick hier, um das Gebiet zu sehen."
             } else if a.auftrag {
-                "Der Schürfer ist unterwegs. Noch ein Klick, und er bleibt zu Hause."
+                "Der Schürfer ist unterwegs. Klick noch einmal, um ihn zurückzurufen."
             } else {
-                "Klick schickt den Schürfer. Der gräbt und weiß es dann."
+                "Klick hier, damit ein Schürfer das Vorkommen prüft."
             };
             let tu = if sicher { Wunsch::Wahl(Wahl::Ader(i)) } else { Wunsch::Tu(Befehl::Schuerfen(i as u32)) };
             let mut b = if sicher { Self::medaillon } else { Self::knopf }(

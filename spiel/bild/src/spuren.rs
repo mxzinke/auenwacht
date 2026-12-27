@@ -21,16 +21,16 @@ pub struct Umstand {
 impl Umstand {
     pub fn neu(welt: &Welt) -> Self {
         let jahreszeit = welt.jahreszeit();
-        Self { jahreszeit, zwiebeln: welt.strenger_winter(), blueht: Natur::Blumen.zeit_im_jahr(welt.zeit) }
+        Self { jahreszeit, zwiebeln: welt.strenger_winter(), blueht: Natur::Blumen.zeit_im_jahr(welt.uhr()) }
     }
 }
 /// How many of the plants in the flower boxes are out, 0 to 1. Below zero: nobody looks after them, not even in winter.
 pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
     if b.art == Art::Foerster {
         // The young trees in the nursery, with those of the forest.
-        return kurve(&[0.15, 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 0.55, 0., 0., 0., 0.], welt.zeit);
+        return kurve(&[0.15, 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 0.55, 0., 0., 0., 0.], welt.uhr());
     }
-    let jahr = kurve(&[0., 0.3, 0.7, 0.9, 1., 1., 1., 1., 0.8, 0.6, 0.4, 0.05, 0., 0., 0., 0.], welt.zeit);
+    let jahr = kurve(&[0., 0.3, 0.7, 0.9, 1., 1., 1., 1., 0.8, 0.6, 0.4, 0.05, 0., 0., 0., 0.], welt.uhr());
     let laune = match b.art {
         Art::Wohnhaus => welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer || h.hunger >= 1. { 0. } else { (0.62 + h.laune * 0.6).clamp(0.12, 1.) }),
         _ => 0.8,

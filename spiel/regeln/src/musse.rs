@@ -51,7 +51,7 @@ impl Welt {
         if m.wer == Wer::Kind || m.fuhre != Fuhre::Hand {
             return false;
         }
-        let (h, winter, nass) = (self.stunde(), self.jahreszeit() == 3, crate::wetter::faellt(self.zeit));
+        let (h, winter, nass) = (self.stunde(), self.jahreszeit() == 3, crate::wetter::faellt(self.uhr()));
         if !nass && self.noch_ein_weilchen(m, p) {
             return true;
         }
@@ -354,7 +354,7 @@ impl Welt {
     /// Out to the line in the morning, and in again before the dew, or when the first drops fall.
     pub(crate) fn waesche(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, s)) = self.vom_haus(m, Zeug::Waescheleine) else { return false };
-        let (h, nass) = (self.stunde(), crate::wetter::faellt(self.zeit));
+        let (h, nass) = (self.stunde(), crate::wetter::faellt(self.uhr()));
         let haengt = self.bau(id).is_some_and(|b| b.waesche);
         let dran = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Waesche(i, _)) if *i == id)));
         let zeit = if haengt { nass || h > 15.5 } else { !nass && (7. ..12.).contains(&h) };

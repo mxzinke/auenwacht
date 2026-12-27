@@ -144,7 +144,7 @@ impl Werk {
         let mut v = self.stapel(10);
         let (o, n) = k.zeichen();
         let alles = k == Kapitel::Alles;
-        v.add_child(&self.buchkopf(bild(o, &n), k.name(), if alles { "Alles, was in diesem Buch steht. Such dir ein Bild aus." } else { "" }, None, zurueck));
+        v.add_child(&self.buchkopf(bild(o, &n), k.name(), if alles { "Wähle ein Bild, um das zugehörige Kapitel zu öffnen." } else { "" }, None, zurueck));
         for (titel, seiten) in k.inhalt() {
             let mut f = self.fluss(if alles { 4 } else { 8 });
             for s in seiten {

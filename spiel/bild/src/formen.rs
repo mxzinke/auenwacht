@@ -88,11 +88,19 @@ pub fn farben_bestellen(titel: bool) {
         landschaft::atem::atme();
     }
 }
-/// One of those that are still missing, for a picture in which nothing else is going on.
-pub fn farbe_nachholen() {
-    if let Some(p) = FEHLT.with_borrow_mut(|f| f.as_mut()?.pop()) {
-        farbe_holen(&p);
-    }
+/// One of those that are still missing, for a picture in which nothing else is going on. False: there was none left.
+pub fn farbe_nachholen() -> bool {
+    let p = FEHLT.with_borrow_mut(|f| f.as_mut()?.pop());
+    p.inspect(|p| farbe_holen(p)).is_some()
+}
+/// How many ways to draw something this machine has worked out so far. As long as it rises there will be a hitch somewhere.
+pub fn ausgerechnet() -> u64 {
+    use performance::Monitor as M;
+    let p = Performance::singleton();
+    [M::PIPELINE_COMPILATIONS_CANVAS, M::PIPELINE_COMPILATIONS_MESH, M::PIPELINE_COMPILATIONS_SURFACE, M::PIPELINE_COMPILATIONS_DRAW, M::PIPELINE_COMPILATIONS_SPECIALIZATION]
+        .into_iter()
+        .map(|m| p.get_monitor(m) as u64)
+        .sum()
 }
 /// Every pair of shader and mesh format in the tree: for each of them Godot works out three or four ways to draw.
 fn malweisen(k: &Gd<Node>, da: &mut std::collections::BTreeMap<(String, u64), (u32, String)>) {
@@ -820,6 +828,10 @@ impl Stoffe {
     /// The layers of the houses, for others who paint what lies on them.
     pub fn bild(&self) -> Variant {
         self.haus.get_shader_parameter("bild")
+    }
+    /// The same with the grain of their surfaces.
+    pub fn bilder(&self) -> [Variant; 2] {
+        ["bild", "bild_n"].map(|n| self.haus.get_shader_parameter(n))
     }
     pub fn neu() -> Self {
         let mut haus = ShaderMaterial::new_gd();

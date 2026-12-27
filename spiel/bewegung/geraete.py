@@ -476,7 +476,6 @@ ZUSATZ = {
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
     "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
     "laib_roh": "ein geformter Laib, längs Z, Mitte am Boden",
-    "brotglut": "Glutbett im Ofen, 1,1 m längs X, Mitte am Boden",
     "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
     "schieberbrot": "wie teiglinge, gebacken",
     "salzprise": "Streuung in X und Z",
@@ -803,12 +802,6 @@ def ausruestung(w):
             # Folds from the last turn.
             x = -0.11 + 0.055 * i
             w.rohr([np.array([x + 0.02 * sin(i), 0.088 - 0.35 * x * x, -0.07]), np.array([x, 0.118 - 1.4 * x * x, 0.0]), np.array([x + 0.015, 0.09 - 0.9 * x * x, 0.075])], [0.006, 0.016, 0.005], (246, 230, 196), "glatt", 6)
-    elif name == "brotglut":
-        for i in range(46):
-            a = i * 2.4
-            q = np.sqrt((i + 0.5) / 46)
-            ort = np.array([0.52 * q * cos(a), 0.02 + 0.055 * (1 - q * q) * (1 + sin(i * 5.1)), 0.17 * q * sin(a)])
-            w.brocken(ort, [0.075 + 0.02 * sin(i * 1.3), 0.05, 0.06], [(255, 120, 30), (255, 176, 66), (120, 40, 20), (52, 36, 32)][(i * 7) % 4], "kohle", 60 + i, 8)
     elif name == "salzprise":
         for i in range(26):
             ort = 0.05 * sin(i * 2.7) * X + 0.07 * cos(i * 3.4) * Y + 0.05 * sin(i * 1.3) * Z

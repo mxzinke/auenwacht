@@ -13,11 +13,12 @@ use godot::prelude::*;
 /// Seconds until the curtain is gone. Over the title people come out of the picture, that may take its time.
 const HEBEN: f32 = 1.35;
 const HEBEN_TITEL: f32 = 1.8;
-/// So many pictures of the finished valley come to nothing behind it, and it waits no longer than this for what is still missing.
+/// So many pictures of the finished valley come to nothing behind it. It opens only when all of it stands: nothing may turn up while somebody looks.
+/// If something should never be finished, nobody is locked in for longer than this.
 const VORLAUF: u32 = 4;
-const GEDULD: f32 = 2.5;
-/// Cart and book never hold up a finished valley longer than this.
-const RUNDEN: f32 = 0.9;
+const GEDULD: f32 = 20.;
+/// The map is drawn to its end and the cart arrives, however fast the machine: seconds for the map, and for the book, which is seen more often.
+const SCHAUZEIT: [f32; 2] = [3.6, 2.6];
 /// Half of the wheel in the picture of the cart, as part of the picture.
 const RAD: f32 = 0.23;
 /// Whoever waits longer than this the first time is told why.
@@ -56,6 +57,9 @@ pub struct Vorhang {
     /// Seconds and pictures since the village behind it is finished, and since it lifts.
     wartet: (f32, u32),
     hebt: Option<f32>,
+    /// Seconds it is shown at the least. A click says that somebody has seen enough, but not the one that has brought it here.
+    schauzeit: f32,
+    losgelassen: bool,
 }
 fn stoff(name: &str) -> Gd<ShaderMaterial> {
     let mut m = ShaderMaterial::new_gd();
@@ -127,6 +131,9 @@ impl Vorhang {
             karte: false,
             wartet: (0., 0),
             hebt: None,
+            // Whoever measures how long loading takes does not want to wait for a picture.
+            schauzeit: if titel || std::env::var_os("AUENWACHT_LADEZEIT").is_some() { 0. } else { SCHAUZEIT[0] },
+            losgelassen: false,
         }
     }
     /// Beneath the sheets, so that the menu can already be used.
@@ -174,7 +181,9 @@ impl Vorhang {
             let mut k = AudioStreamPlayer::new_alloc();
             k.set_bus("Klang");
             k.set_volume_db(crate::ton::db(laut));
-            if let Some(t) = lade::<AudioStream>(&format!("res://klang/{n}.mp3")) {
+            if let Some(mut t) = lade::<AudioStreamMp3>(&format!("res://klang/{n}.mp3")) {
+                // The quill writes for as long as it takes.
+                t.set_loop(n == "karte");
                 k.set_stream(&t);
             }
             k.set_autoplay((n == "buchauf") == buch);
@@ -184,6 +193,7 @@ impl Vorhang {
         s.klang = Some(klang);
         if buch {
             s.stoff.set_shader_parameter("buch", &1f32.to_variant());
+            s.schauzeit = s.schauzeit.min(SCHAUZEIT[1]);
             s.buch = Some(Buch::neu(&mut s.flaeche));
         }
         s
@@ -217,6 +227,11 @@ impl Vorhang {
     pub fn weiter(&mut self, anteil: f32, dt: f32) {
         let dt = dt.min(0.1);
         self.uhr += dt;
+        let drueckt = Input::singleton().is_mouse_button_pressed(godot::global::MouseButton::LEFT);
+        if drueckt && self.losgelassen {
+            self.schauzeit = 0.;
+        }
+        self.losgelassen |= !drueckt;
         // The cart sets off only once the lid has landed.
         if self.buch.is_some() && self.hebt.is_none() && self.uhr >= 1.4 && self.uhr - dt < 1.4 {
             if let Some([k, _]) = &mut self.klang {
@@ -240,7 +255,9 @@ impl Vorhang {
                 },
                 2.,
             );
-            self.weit = (self.weit + v * dt).min(1.);
+            // A fast machine draws no faster than one can follow.
+            let hoechstens = zug(self.uhr, self.schauzeit);
+            self.weit = (self.weit + v * dt).min(hoechstens.max(self.weit));
         }
         self.stelle();
     }
@@ -341,10 +358,7 @@ impl Vorhang {
     pub fn hebe(&mut self, ruht: bool, dt: f32) -> bool {
         self.weiter(1., dt);
         self.wartet = (self.wartet.0 + dt, self.wartet.1 + 1);
-        if self.hebt.is_none()
-            && self.wartet.1 >= VORLAUF
-            && (ruht && (self.titel || self.wartet.0 > RUNDEN || self.weit > 0.97 && (self.buch.is_none() || self.uhr > 1.3)) || self.wartet.0 > GEDULD)
-        {
+        if self.hebt.is_none() && self.wartet.1 >= VORLAUF && oeffnet(ruht, self.titel || self.uhr >= self.schauzeit && self.weit > 0.97, self.wartet.0) {
             self.hebt = Some(0.);
             if let (Some([_, k]), Some(t)) = (&mut self.klang, lade::<AudioStream>("res://klang/sturz.mp3")) {
                 k.set_stream(&t);
@@ -370,6 +384,25 @@ impl Vorhang {
         }
         true
     }
+}
+/// How far the map may be drawn after so many seconds, a quarter of a second before the end all of it.
+fn zug(uhr: f32, schauzeit: f32) -> f32 {
+    if schauzeit <= 0. { 1. } else { (uhr / (schauzeit - 0.25)).min(1.) }
+}
+/// Whether the curtain lifts: all of the village stands and the picture has had its time.
+fn oeffnet(ruht: bool, gesehen: bool, wartet: f32) -> bool {
+    ruht && gesehen || wartet > GEDULD
+}
+#[test]
+fn der_vorhang_hebt_sich_erst_wenn_alles_steht() {
+    assert!(!oeffnet(false, true, 5.), "es wird noch gebaut");
+    assert!(!oeffnet(true, false, 0.5), "die Karte ist noch nicht fertig gezeichnet");
+    assert!(oeffnet(true, true, 0.5));
+    assert!(oeffnet(false, false, GEDULD + 0.1), "niemand bleibt eingesperrt");
+    for z in SCHAUZEIT {
+        assert!(zug(z * 0.5, z) < 0.6 && zug(z, z) >= 1.);
+    }
+    assert_eq!(zug(0., 0.), 1., "nach einem Klick");
 }
 impl Drop for Vorhang {
     fn drop(&mut self) {

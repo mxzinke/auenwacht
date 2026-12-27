@@ -31,7 +31,7 @@ impl Werk {
         // The wagon is here: whoever wants some of it goes to the stall.
         if let Some(h) = welt.am_stand(w) {
             let mut z = self.zeile(8);
-            let wort = format!("{} steht am Markt. Klick, und wir schauen hin.", h.gast.name());
+            let wort = format!("{} steht auf dem Markt. Klick hier, um den Markt zu öffnen.", h.gast.name());
             z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(h.gast)), 48., true, &wort, Wunsch::Blatt(Some(Blatt::Markt))));
             z.add_child(&self.posten(w, h.wagen[w], 30., false));
             z.add_child(&self.bild(bild("ware", "taler"), 26., ""));
@@ -44,9 +44,9 @@ impl Werk {
         let wann = texte::in_tagen(tag.saturating_sub(welt.tag()));
         let mut z = self.zeile(8);
         let hinweis = if da > 0 {
-            format!("{} bringt {n} {}. Klick zum Abbestellen.", gast.name(), w.name())
+            format!("{} soll {} liefern. Klick hier, um die Bestellung zu stornieren.", gast.name(), texte::stueck(n as u32, w))
         } else {
-            format!("{n} {} bei {} bestellen. Bezahlt wird, was der Beutel hergibt.", w.name(), gast.name())
+            format!("Du bestellst {} bei {}. Du bekommst nur so viel, wie du bezahlen kannst.", texte::stueck(n as u32, w), gast.name())
         };
         z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(gast)), 48., da > 0, &hinweis, Wunsch::Tu(Befehl::Bestelle(w, if da > 0 { 0 } else { n }))));
         z.add_child(&self.posten(w, n, 30., false));
@@ -57,7 +57,7 @@ impl Werk {
             l.add_theme_color_override("font_color", SCHLECHT);
         }
         p.add_child(&l);
-        self.sag(&p.clone().upcast(), &format!("Kostet rund {preis} Taler. Im Beutel sind {}.", welt.taler));
+        self.sag(&p.clone().upcast(), &format!("Die Bestellung kostet etwa {preis} Taler. Du hast {}.", welt.taler));
         z.add_child(&p);
         z.add_child(&self.bild(bild("knopf", if da > 0 { "ja" } else { "markt" }), 24., if da > 0 { "Bestellt" } else { "Am Markttag" }));
         z.add_child(&self.text(&wann, 16, false));
@@ -72,7 +72,7 @@ impl Werk {
         }
         for _ in da.len()..voll {
             // An empty place: one click brings the nearest free pair of hands.
-            let mut b = self.knopf(bild("lage", "keinehand"), px, false, "Hier fehlt jemand. Klick, der Nächste kommt.", Wunsch::Einstellen(id));
+            let mut b = self.knopf(bild("lage", "keinehand"), px, false, "Hier ist ein Arbeitsplatz frei. Klick hier, um jemanden einzuteilen.", Wunsch::Einstellen(id));
             b.set_modulate(Color::from_rgba(1., 1., 1., 0.85));
             z.add_child(&b);
         }
@@ -110,13 +110,13 @@ impl Werk {
         let mut z = self.zeile(8);
         let (steht, alle) = welt.wehrfortschritt();
         if welt.ring.zu {
-            z.add_child(&self.bild(bild("knopf", "ring"), 38., "Rundum zu. Diebe und kleine Trupps geben meistens auf."));
+            z.add_child(&self.bild(bild("knopf", "ring"), 38., "Die Mauer ist geschlossen. Diebe und kleine Banden kehren oft um."));
             z.add_child(&self.text("Rundum zu", 18, false));
         } else if steht < alle {
             z.add_child(&self.bild(bild("lage", "bau"), 32., "Stück für Stück, vom Tor aus"));
             z.add_child(&self.text(&format!("{steht}/{alle}"), 18, false));
         } else {
-            z.add_child(&self.knopf(bild("grund", "unbewacht"), 42., false, "Zeig mir das Loch in der Mauer", Wunsch::Luecke));
+            z.add_child(&self.knopf(bild("grund", "unbewacht"), 42., false, "Zeig die Lücke in der Mauer.", Wunsch::Luecke));
             z.add_child(&self.text("Noch offen", 18, false));
         }
         r.add_child(&z);
@@ -127,7 +127,7 @@ impl Werk {
                 &format!("{:.0} %", b.fortschritt * 100.),
                 16,
                 false,
-                if w.steht.is_some() { "So weit ist der Umbau. Das Alte steht noch dahinter." } else { "So viel steht schon" },
+                if w.steht.is_some() { "Der Balken zeigt den Umbau. Die alte Mauer bleibt bis zur Fertigstellung stehen." } else { "So viel steht schon" },
             ));
             r.add_child(&k);
         } else if w.schaden > 0.02 || w.bruch {
@@ -135,7 +135,7 @@ impl Werk {
             k.add_child(&self.bild(
                 bild("grund", "angst"),
                 30.,
-                if w.bruch { "Hier kommt jeder durch, bis es geflickt ist" } else { "Angeschlagen. Die Leute flicken es von selbst." },
+                if w.bruch { "Bis zur Reparatur können Angreifer hier durch." } else { "Die Mauer ist beschädigt. Die Leute reparieren sie selbstständig." },
             ));
             k.add_child(&self.messer(
                 1. - w.schaden,
@@ -154,7 +154,7 @@ impl Werk {
         }
         if steht < alle && welt.ring.zu {
             let mut z = self.zeile(9);
-            z.add_child(&self.bild(bild("knopf", "ausbau"), 38., "Stück für Stück. Das Alte bleibt stehen, bis das Neue fertig ist."));
+            z.add_child(&self.bild(bild("knopf", "ausbau"), 38., "Die alte Mauer bleibt stehen, bis der jeweilige Abschnitt fertig ist."));
             z.add_child(&self.balken(steht as f32 / alle.max(1) as f32, 150., 13., WEISS));
             z.add_child(&self.zahl(&format!("{steht}/{alle}"), 17, false, "So viele Stücke sind schon fertig"));
             if welt.ausbau_haltbar() {
@@ -164,7 +164,7 @@ impl Werk {
             t.add_child(&z);
         } else if steht < alle && welt.ausbau_haltbar() {
             let mut z = self.zeile(9);
-            z.add_child(&self.bild(bild("knopf", "ausbau"), 38., "Bestellt. Noch steht kein Stein."));
+            z.add_child(&self.bild(bild("knopf", "ausbau"), 38., "Der Ausbau ist beauftragt und hat noch nicht begonnen."));
             z.add_child(&self.luft());
             z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, ABBLASEN, Wunsch::Tu(Befehl::AusbauHalt)));
             t.add_child(&z);
@@ -175,11 +175,7 @@ impl Werk {
                 bild("knopf", "ausbau"),
                 56.,
                 s.will == Some(Vorsatz::Mauer),
-                if stufe == 1 {
-                    "Aus Pfählen wird Stein, Stück für Stück. Das Alte bleibt so lang stehen."
-                } else {
-                    "Oben auf die Mauer ein Dach aus Brettern. Da regnet es keinem mehr in den Bogen."
-                },
+                if stufe == 1 { "Du ersetzt die Palisade abschnittsweise durch eine Steinmauer." } else { "Mit Brettern baust du die Steinmauer zum überdachten Wehrgang aus." },
                 Wunsch::Tu(Befehl::Ausbau),
             ));
             self.preisposten(&z, welt, preis.paare());
@@ -201,7 +197,7 @@ impl Werk {
             bild("knopf", "mauer_weg"),
             46.,
             s.frage == Some(b.id),
-            if baut { "Nur weg, was noch im Bau ist" } else { "Die ganze Mauer abreißen. Ein einzelnes Stück geht unten mit dem roten Kreuz." },
+            if baut { "Brich nur die unfertigen Abschnitte ab." } else { "Du reißt die ganze Mauer ab. Für einzelne Abschnitte nimm unten das rote Kreuz." },
             Wunsch::MauerWeg,
         ));
         t.add_child(&z);
@@ -220,7 +216,7 @@ impl Werk {
         let mut r = self.stapel(8);
         let mut z = self.zeile(7);
         if b.abriss {
-            z.add_child(&self.bild(bild("knopf", "abriss"), 30., "Was heil bleibt, tragen wir ins Lager"));
+            z.add_child(&self.bild(bild("knopf", "abriss"), 30., "Die Leute bringen das gerettete Material ins Lager."));
             z.add_child(&self.text("Wird abgetragen", 18, false));
         } else if let Lage::Fehlt(w) | Lage::WartetBau(w) = lage {
             z.add_child(&self.bild(bild("lage", "wartet"), 30., texte::lage(lage)));
@@ -293,7 +289,7 @@ impl Werk {
                 104.,
                 13.,
                 if n + 8 > platz { Color::from_rgb(1.6, 0.6, 0.45) } else { Color::from_rgb(1.1, 0.95, 0.6) },
-                "So voll ist es. Ein weiteres Lager oder ein Keller schafft Platz.",
+                "Der Balken zeigt, wie voll das Lager ist. Ein weiteres Lager oder ein Keller schafft Platz.",
             ));
             z.add_child(&self.zahl(&format!("{n}/{platz}"), 17, false, "So viel liegt hier, so viel passt hinein"));
             r.add_child(&z);
@@ -307,7 +303,7 @@ impl Werk {
         .filter(|_| b.fertig())
         {
             let (n, platz) = (b.lager[w], regeln::auskunft::STAPEL);
-            let wort = "So viel liegt im Hof. Ist der Stapel voll, wartet die Arbeit, bis jemand abholt.";
+            let wort = "Ist der Hof voll, ruht die Arbeit, bis die Waren abgeholt werden.";
             let mut z = self.zeile(6);
             z.add_child(&self.bild(ware(w), 28., wort));
             z.add_child(&self.messer(
@@ -338,7 +334,7 @@ impl Werk {
             }
             let n = welt.tag() - beginn;
             z.add_child(&self.balken((n as f32 + 0.5) / 2., 110., 12., Color::from_rgb(1.2, 1., 0.5)));
-            z.add_child(&self.zahl(&format!("{}/2", n + 1), 17, false, "Tag der Lehre. Danach geht es so schnell wie früher."));
+            z.add_child(&self.zahl(&format!("{}/2", n + 1), 17, false, "Nach der Einarbeitung läuft die Arbeit wieder im gewohnten Tempo."));
             t.add_child(&self.streifen(&z, false));
         }
         if b.art == Art::Burg {
@@ -441,13 +437,13 @@ impl Werk {
                 160.,
                 15.,
                 Color::from_rgb(1.2, 1., 0.5),
-                if b.art == Art::Acker { "So weit ist das Korn" } else { "So lang ist die Wolle. Voll heißt: Schere holen." },
+                if b.art == Art::Acker { "So weit ist das Korn" } else { "Der Balken zeigt das Wollwachstum. Ist er voll, können die Schafe geschoren werden." },
             ));
             if b.reif > 0 {
-                z.add_child(&self.zahl(&b.reif.to_string(), 20, false, "Reif und wartet auf die Ernte"));
+                z.add_child(&self.zahl(&b.reif.to_string(), 20, false, "Das Korn ist reif für die Ernte."));
             } else if b.art == Art::Acker {
                 let (wort, mehr) = match welt.saat_fuer(b) {
-                    n if b.wuchs < 0.05 && n > 0 => (format!("Saat {}", texte::in_tagen(n)), "Saat bis Frühsommer und im Herbst"),
+                    n if b.wuchs < 0.05 && n > 0 => (format!("Saat {}", texte::in_tagen(n)), "Die Leute säen bis zum Frühsommer und im Herbst."),
                     _ if b.wuchs >= 0.05 => {
                         (format!("{} {}", (welt.garben(b.ort)) as i32, texte::in_tagen(welt.ernte_in())), "Die nächste Ernte, wenn der Acker gut gepflegt wird")
                     }
@@ -465,8 +461,11 @@ impl Werk {
         }
         let mut z = self.zeile(6);
         if b.art.plan().haende > 0 && b.art != Art::Wachturm {
-            for (x, n, wort) in [(Betrieb::Steht, "steht", "Steht still"), (Betrieb::Bedarf, "genug", "Arbeitet, bis genug da ist"), (Betrieb::Immer, "arbeitet", "Arbeitet immer")]
-            {
+            for (x, n, wort) in [
+                (Betrieb::Steht, "steht", "Steht still"),
+                (Betrieb::Bedarf, "genug", "Der Betrieb arbeitet, bis der Vorrat reicht."),
+                (Betrieb::Immer, "arbeitet", "Arbeitet immer"),
+            ] {
                 z.add_child(&self.wahlknopf(bild("lage", n), 46., b.betrieb == x, wort, Wunsch::Tu(Befehl::Betrieb(id, x))));
             }
         }
@@ -502,8 +501,8 @@ impl Werk {
         let f = welt.abriss_folgen(id);
         let mut z = self.zeile(12);
         for (n, ordner, name, was) in [
-            (f.leute, "knopf", "leute", "So viele verlieren ihr Dach"),
-            (f.haende, "lage", "keinehand", "So viele verlieren ihre Arbeit"),
+            (f.leute, "knopf", "leute", "So viele Menschen verlieren ihr Zuhause."),
+            (f.haende, "lage", "keinehand", "So viele Menschen verlieren ihren Arbeitsplatz."),
             (f.anbauten, "knopf", "bauen", "Das fällt mit"),
         ] {
             if n > 0 {
@@ -524,7 +523,7 @@ impl Werk {
         let mut z = self.zeile(8);
         let (da, soll) = (b.lager[Ware::Waffen].min(b.art.plan().haende as u16), b.art.plan().haende);
         let p = self.posten_still(Ware::Waffen, format!("{da}/{soll}"), 38., false);
-        self.sag(&p.clone().upcast(), "Spieße für die Leute auf dem Turm. Wer keinen hat, kämpft mit dem Besen.");
+        self.sag(&p.clone().upcast(), "Die Wachen im Turm brauchen Spieße. Ohne Waffen müssen sie mit bloßen Händen kämpfen.");
         let bar = welt.unbewaffnet(b) > 0;
         if bar {
             knapp(&p);
@@ -537,8 +536,8 @@ impl Werk {
         let kommt = (weg + bestellt).min(fehlt);
         if kommt > 0 {
             let wort = match welt.bringt_wann(Ware::Waffen) {
-                _ if weg > 0 => format!("{weg} sind auf dem Weg zum Turm"),
-                Some((tag, _)) => format!("{kommt} bestellt, kommen {}", texte::in_tagen(tag.saturating_sub(welt.tag()))),
+                _ if weg > 0 => format!("Die Wache kann noch {weg} Stück aus dem Vorrat oder aus Lieferungen bekommen."),
+                Some((tag, _)) => format!("Waffen sind bestellt. Der Händler kann {} bis zu {kommt} Stück für den Turm liefern.", texte::in_tagen(tag.saturating_sub(welt.tag()))),
                 None => format!("{kommt} bestellt"),
             };
             let mut k = self.zeile(3);
@@ -558,12 +557,12 @@ impl Werk {
         let ruestung = (b.lager[Ware::Waffen] as usize).saturating_sub(alle.len()).min(alle.len());
         let geht = b.waffen || welt.bauten.iter().any(|x| x.art == Art::Schmiede && x.fertig());
         if !geht {
-            let mut k = self.knopf(bild("knopf", "helm"), 46., false, "Rüstung: erst mit einer Schmiede", Wunsch::Rat);
+            let mut k = self.knopf(bild("knopf", "helm"), 46., false, "Für Rüstungen brauchst du eine Schmiede.", Wunsch::Rat);
             k.set_disabled(true);
             k.set_modulate(Color::from_rgba(1., 1., 1., 0.45));
             z.add_child(&k);
         } else {
-            let text = format!("Helm und Kettenhemd für jeden. Der Schmied braucht dafür noch einmal so viel Eisen. {ruestung} von {} haben es an.", alle.len());
+            let text = format!("Die Rüstung braucht zusätzliches Eisen. Bisher tragen {ruestung} von {} Wachen eine Rüstung.", alle.len());
             if b.waffen || ruestung > 0 {
                 let mut l = self.text(&format!("{ruestung}/{}", alle.len()), 18, false);
                 l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
@@ -572,7 +571,13 @@ impl Werk {
             z.add_child(&self.knopf(bild("knopf", "helm"), 46., b.waffen, &text, Wunsch::Tu(Befehl::Waffen(b.id, !b.waffen))));
         }
         let an = modus == Modus::Posten(b.id);
-        z.add_child(&self.knopf(bild("knopf", "wache"), 46., an, "Posten aufstellen: klick auf die Stelle", Wunsch::Modus(if an { Modus::Schau } else { Modus::Posten(b.id) })));
+        z.add_child(&self.knopf(
+            bild("knopf", "wache"),
+            46.,
+            an,
+            "Klick auf die Stelle, an der die Wache stehen soll.",
+            Wunsch::Modus(if an { Modus::Schau } else { Modus::Posten(b.id) }),
+        ));
         s.add_child(&z);
         let n = welt.spiesse_fehlen();
         if bar && n > 0 || bestellt > 0 {
@@ -601,15 +606,15 @@ impl Werk {
         let mut z = self.zeile(9);
         let name = NAMEN[b.name as usize % NAMEN.len()];
         let [x, y] = b.gang.ort;
-        z.add_child(&self.medaillon(bild("gesicht", "bulle"), 56., false, &format!("{name}. Antippen: hinschauen"), Wunsch::Zeig([x, y])));
+        z.add_child(&self.medaillon(bild("gesicht", "bulle"), 56., false, &format!("Klick hier, um zu {name} zu springen."), Wunsch::Zeig([x, y])));
         let allein = welt.haende(id) == 0;
         let los = b.lage == Lage::Los;
         let sagt = if los {
-            "Unterwegs. Er kommt wieder, wenn er alles gesehen hat."
+            "Der Bulle ist ausgebrochen. Du kannst ihn einfangen lassen."
         } else if allein {
-            "Ohne Hirten wird ihm fünfmal so schnell langweilig"
+            "Ohne Hirten wird der Bulle fünfmal so schnell unruhig."
         } else {
-            "Ist der Balken leer, büxt er aus."
+            "Wenn der Balken leer ist, läuft der Bulle weg."
         };
         let laune = if los { 0. } else { 1. - b.unruhe.clamp(0., 1.) };
         z.add_child(&self.messer(laune.max(0.03), 96., 13., if laune < 0.3 { Color::from_rgb(1.7, 0.45, 0.4) } else { Color::from_rgb(1.2, 1., 0.5) }, sagt));
@@ -620,7 +625,7 @@ impl Werk {
             z.add_child(&l);
         }
         let gross = welt.vieh.kaelber.iter().filter(|k| welt.tag() >= k.tag + REIF).count();
-        z.add_child(&self.bild(bild("gesicht", "kalb"), 40., "Kälber, höchstens drei. Jeder Bauernhof hat Kühe für ihn."));
+        z.add_child(&self.bild(bild("gesicht", "kalb"), 40., "Die Kühe der Bauernhöfe können bis zu drei Kälber auf der Weide haben."));
         z.add_child(&self.zahl(&format!("{}/3", welt.vieh.kaelber.len()), 19, false, &format!("Groß genug für den Händler: {gross}")));
         z.add_child(&self.bild(bild("ware", "taler"), 26., "Für Kälber bekommen"));
         z.add_child(&self.zahl(&format!("+{}", welt.vieh.verdient), 19, false, "Für Kälber bekommen"));

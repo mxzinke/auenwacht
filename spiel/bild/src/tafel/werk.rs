@@ -530,13 +530,13 @@ impl Werk {
             }
             z.add_child(&p);
         }
-        z.add_child(&self.bild(bild("lage", "wartet"), 28., "So viele Tage, bis alles steht. Es wächst Stück für Stück, wie das Holz kommt."));
+        z.add_child(&self.bild(bild("lage", "wartet"), 28., "So lange dauert der Bau voraussichtlich. Die Leute bauen weiter, sobald Holz eintrifft."));
         z.add_child(&self.text(&format!("{} {}", s.tage, if s.tage == 1 { "Tag" } else { "Tage" }), 19, hell));
         // The line takes a farm its fields: so many are left.
         if let Some(n) = s.felder {
             let mut p = self.zeile(3);
             p.set_mouse_filter(MouseFilter::PASS);
-            p.hinweis("So viele Äcker hätte der Hof dann noch. Zwei will er.");
+            p.hinweis("So viele Äcker bleiben dem Hof. Plane nach Möglichkeit zwei ein.");
             p.add_child(&self.bild(baubild(Art::Acker), 34., ""));
             p.add_child(&self.text(&n.to_string(), 21, hell));
             knapp(&p);
