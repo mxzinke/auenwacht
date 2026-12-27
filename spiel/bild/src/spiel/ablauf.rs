@@ -377,7 +377,7 @@ impl Spiel {
             t.kamera.trifft(s.ort, kraft);
         }
         t.leute.gaenger(t.kamera.knoten.get_position());
-        t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
+        t.wirkung.umfeld(&self.welt, &t.leute, &t.tiere, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
     }
     /// The last page, the page of the year, and the save of every morning.

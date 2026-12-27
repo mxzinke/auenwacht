@@ -728,7 +728,16 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
         }
     }
     if !hand {
-        w.brett(0.427, EICHE, m + Z * (t - 0.183), V(0., 0.489, 1.474), 0.134);
+        // The pole ends behind the hoofs of the ox, with the bar the ropes of its yoke are tied to.
+        let kopf = V(0., 0.575, 0.985);
+        w.brett(0.427, EICHE, m + Z * (t - 0.183), kopf + Z * 0.03, 0.118);
+        w.rund(0.5, Balken, HOLZ, kopf + V(-0.45, 0.075, 0.), kopf + V(0.45, 0.075, 0.), 0.052);
+        if w.nah {
+            w.rund(0.3, Eisen, METALL, kopf - Y * 0.09, kopf + Y * 0.135, 0.038);
+            for s in [-1., 1.] {
+                w.rund(0.55, Eisen, METALL, kopf + V(0.385 * s, 0.075, 0.), kopf + V(0.425 * s, 0.075, 0.), 0.066);
+            }
+        }
     }
     if art != Haendlerwagen {
         return;

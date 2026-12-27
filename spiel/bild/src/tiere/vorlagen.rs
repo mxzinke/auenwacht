@@ -12,6 +12,15 @@ pub(super) fn gaenge() -> HashMap<(Sorte, &'static str), f32> {
     let tempo = |s: Sorte, c: &str| buch["clips"][format!("{}_{c}", s.name())]["tempo"].as_f64().filter(|t| *t > 0.);
     Sorte::ALLE.into_iter().flat_map(|s| ["gehen", "traben", "rennen", "fliehen"].map(|c| (s, c))).filter_map(|(s, c)| Some(((s, c), tempo(s, c)? as f32))).collect()
 }
+pub(super) fn nasen() -> HashMap<(Sorte, Wuchs), Vector3> {
+    let buch: serde_json::Value = serde_json::from_str(&FileAccess::get_file_as_string("res://leute/tiere.json").to_string()).unwrap_or_default();
+    let ort = |s: Sorte, w: Wuchs| {
+        let n = if w.name(s).is_empty() { s.name().to_string() } else { format!("{}_{}", s.name(), w.name(s)) };
+        let v: Vec<f32> = buch["nasen"][n].as_array()?.iter().filter_map(|x| Some(x.as_f64()? as f32)).collect();
+        (v.len() == 3).then(|| Vector3::new(v[0], v[1], v[2]))
+    };
+    Sorte::ALLE.into_iter().flat_map(|s| Wuchs::ALLE.map(|w| (s, w))).filter_map(|(s, w)| Some(((s, w), ort(s, w)?))).collect()
+}
 pub(super) fn vorlagen() -> HashMap<(Sorte, Wuchs), Gd<Node3D>> {
     let mut aus = HashMap::new();
     let mut stoffe: HashMap<String, Gd<ShaderMaterial>> = HashMap::new();

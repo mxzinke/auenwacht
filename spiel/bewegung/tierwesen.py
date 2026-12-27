@@ -491,7 +491,7 @@ class Ochse(Fell):
         blesse = stufe(0.075, 0.035, abs(k.x) + 0.3 * rand + 0.045 * abs(k.tz - 0.45)) * k.kopf * stufe(0.05, 0.16, k.tz) * stufe(-0.02, 0.01, k.hz)
         socken = stufe(0.12, -0.12, k.y - 0.36 - 3 * rand) * k.tag("bein", "fessel")
         bauch = stufe(0.12, -0.12, k.y - 0.66 - 1.4 * rand) * k.tag("rumpf", "hals")
-        weiss = np.maximum.reduce([0.97 * blesse, 0.78 * socken, 0.72 * bauch, 0.86 * k.tag("quaste"), 0.92 * np.clip((h - 0.36) / 0.34, 0, 1) * (1 - k.kopf)])
+        weiss = np.maximum.reduce([0.97 * blesse, 0.78 * socken, 0.72 * bauch, 0.86 * k.tag("quaste"), 0.84 * np.clip((h - 0.36) / 0.31, 0, 1) * (1 - k.kopf)])
         # Darker about the feet, the throat and round the eye.
         f = f * misch(c(1, 1, 1), c(0.68, 0.62, 0.58), np.maximum(stufe(0.40, 0.12, k.y) * 0.7, stufe(0.16, 0.05, np.linalg.norm(abs(p) - self.l.auge[0], axis=1)) * 0.6))
         return f, 1 - weiss
@@ -500,7 +500,7 @@ class Ochse(Fell):
         # A pale ring round the muzzle, and only the pad between nostrils and lip is bare and wet.
         vorn = k.tz + 0.16 * k.hz + 0.02 * (rauschen(k.p, 40, 9) - 0.5)
         ring = k.kopf * stufe(0.83, 0.92, vorn)
-        f, a = misch(f, c(236, 218, 196), 0.75 * ring), a * (1 - 0.9 * ring)
+        f, a = misch(f, c(236, 218, 196), 0.75 * ring), a * (1 - 0.98 * ring)
         f, a = self.nase(k, f, a, k.kopf * stufe(0.925, 0.965, vorn), c(132, 94, 86))
         return super().kleines(k, f, a)
 
@@ -1384,7 +1384,8 @@ def main():
         farbe, normal = (x.repeat(e, 0).repeat(e, 1) for x in (farbe, normal))
         aus = dict(ort=leib.ort, namen=np.array(leib.namen), vater=np.array(leib.vater), stuecke=np.array(list(netze)), farbe=np.round(farbe * 255).astype("u1"), normal=np.round(normal * 255).astype("u1"))
         if "tail3" in leib.namen:
-            aus["nase"] = leib.kopf(1.0)
+            for name, l, *_ in wesen:
+                aus["nase" + ("_" + name if name else "")] = l.kopf(1.0)
             aus["spitze"] = np.array(getattr(leib, "spitze", leib.o("tail3") + [0, -0.08, 0]))
         for name, m in netze.items():
             for k, typ in (("p", "f4"), ("n", "f4"), ("t", "f4"), ("uv", "f8"), ("j", "u1"), ("w", "f4"), ("c", "f4"), ("i", "u4")):

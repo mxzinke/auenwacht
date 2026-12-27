@@ -340,7 +340,7 @@ pub(super) fn geraetewechsel(
         f.ding.set_transparency(if f.erscheint { 1. - ((u - 0.15) / 0.7).clamp(0., 1.) } else { 0. }.max(f.blende));
     }
 }
-pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
+pub fn seil<T: Inherits<Node>>(halter: &mut Gd<T>, aufgabe: &str) {
     if let (Some(mesh), Some(script)) = (geraet("strick"), lade::<GDScript>("res://leute/seil.gd")) {
         let mut seil = MeshInstance3D::new_alloc();
         seil.set_mesh(&mesh);
@@ -348,7 +348,7 @@ pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
         seil.set_script(&script);
         seil.set("gruppe", &StringName::from(aufgabe).to_variant());
         sicht(&seil, 0., 45.);
-        halter.add_child(&seil);
+        halter.upcast_mut::<Node>().add_child(&seil);
     }
 }
 /// Size, middle and height above the log's axis of what lies on a shoulder.

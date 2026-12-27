@@ -251,7 +251,16 @@ impl Wirkung {
             self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.032);
         }
     }
-    pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
+    pub fn umfeld(
+        &mut self,
+        welt: &Welt,
+        leute: &crate::leute::Leute,
+        tiere: &crate::tiere::Tiere,
+        haeuser: &crate::haeuser::Haeuser,
+        kamera: &Gd<Camera3D>,
+        wetter: landschaft::Wetter,
+        dt: f32,
+    ) {
         use regeln::leute::{Fuhre, Haltung};
         use regeln::natur::Natur;
         self.boden(welt, leute, kamera);
@@ -268,6 +277,15 @@ impl Wirkung {
         // On cold mornings and evenings one sees it from October on.
         let winter = welt.jahreszeit() == 3 || welt.es_gibt(Natur::Frost) && !(9. ..18.).contains(&welt.stunde());
         let falter = welt.nacht() && welt.es_gibt(Natur::Muecke) && wetter.regen < 0.14;
+        if winter {
+            // The larger the beast, the slower it breathes and the bigger the cloud.
+            for (wer, ort, hin, hoch) in tiere.nasen(auge, 39.) {
+                let zug = 16 + (hoch * 14.) as u32;
+                if self.takt.wrapping_add(wer.wrapping_mul(13)) % zug < 2 + (hoch * 2.) as u32 && kamera.is_position_in_frustum(ort) {
+                    self.sende(Staub::Atem, ort + hin * 0.05 * hoch, hin * 0.65 * hoch.min(1.) + Vector3::UP * 0.1, 0.55 + 0.35 * hoch, 0.05 + 0.15 * hoch);
+                }
+            }
+        }
         for m in &welt.leute {
             let Some(p) = leute.ort(m.id).filter(|p| sichtbar(*p)) else { continue };
             let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));

@@ -234,7 +234,7 @@ class Gang(Haltung):
                     wackel = 0.05 * sin(a - 0.5 * (i - 11)) + 0.62 * (schlag(0.27) - 0.8 * schlag(0.335) + 0.35 * schlag(0.40) - schlag(0.72) + 0.5 * schlag(0.79))
                 self.fk(
                     i,
-                    rx(((-0.62 if f.art == "hund" else 0.36 if fuchs else 0.83) if i == 11 else -0.1 if f.art == "hund" else 0.12) * schnell + 0.07 * sin(a))
+                    rx(((-0.62 if f.art == "hund" else 0.36 if fuchs else 0.83) if i == 11 else -0.1 if f.art == "hund" else 0.12) * schnell + (0.02 if rind and not weg else 0.07) * sin(a))
                     @ ry(wackel)
                     @ rz(wackel * 0.38),
                 )
@@ -327,6 +327,7 @@ def tiere():
     d = Datei()
     clips = {}
     figuren = {}
+    nasen = {}
     with np.load(VORLAGE / "tiere.npz") as quelle:
         for art, namen in ARTEN.items():
             if art + "_ort" not in quelle:
@@ -334,6 +335,10 @@ def tiere():
             vogel = art in ("huhn", "kraehe")
             f = (Vogel if vogel else Vierbeiner)(d, art, quelle)
             figuren[art] = f
+            # Where the breath comes out, seen from the bone of the head: nase, or nase_VARIANT.
+            for k, ort in f.daten.items():
+                if k.startswith("nase"):
+                    nasen[art + k[4:]] = np.round(ort - f.ort[7], 4).tolist()
             if art == "kraehe":
                 for vorher, nachher in [("sitzen", "auffliegen"), ("auffliegen", "fliegen")]:
                     a, b = Flug(f, vorher, 1), Flug(f, nachher, 0)
@@ -359,7 +364,7 @@ def tiere():
     d.schreiben("tiere.glb", lambda pfad: pruefen(pfad, clips, figuren))
     (ZIEL / "tiere.json").write_text(
         json.dumps(
-            dict(achsen="Meter, +Y oben, +Z vorwärts, +X links.", clips=clips), indent=2, ensure_ascii=False
+            dict(achsen="Meter, +Y oben, +Z vorwärts, +X links.", nasen=nasen, clips=clips), indent=2, ensure_ascii=False
         )
         + "\n"
     )
