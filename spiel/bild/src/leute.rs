@@ -317,6 +317,7 @@ impl Leute {
         self.liegendes.leer();
     }
     /// The same village once more, and nobody has fallen yet.
+    #[cfg(werkzeug)]
     pub fn raeume_auf(&mut self) {
         self.liegendes.leer();
     }

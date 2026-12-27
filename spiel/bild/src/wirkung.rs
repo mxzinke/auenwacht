@@ -1,6 +1,5 @@
 //! Splinters, sparks, dust, water and blood: what flies when something is hit.
 use crate::haeuser::wolke;
-use crate::leute::Schlag;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::particle_process_material::Parameter as P;

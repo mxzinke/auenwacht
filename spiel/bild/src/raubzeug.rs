@@ -268,7 +268,7 @@ impl Liegendes {
         wurzel.add_child(&neu);
         neu.set_global_transform(von);
         // A bow keeps its string.
-        ding.get_children().iter_shared().filter_map(|k| k.duplicate()).for_each(|k| neu.add_child(&k));
+        ding.get_children().iter_shared().map(|k| k.duplicate_node()).for_each(|k| neu.add_child(&k));
         self.stuecke.push(Stueck { ding: neu, von, nach, seit: 0., schwer: schild });
     }
     /// Gives back what comes down in this picture.
