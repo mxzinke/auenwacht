@@ -1,5 +1,6 @@
 use super::*;
 use fachwerk::{TRAUFE, Wand};
+pub use fahne::{langbanner, wimpel};
 use std::f32::consts::{PI, TAU};
 use turm::{BLAUHOLZ, DACHROT, GOLD, HONIG, Kopf, SAND, Turm, WERKSTEIN, quader, ringwand, steinton};
 
@@ -119,7 +120,7 @@ fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         }
         let mast = Y * (t.spitze() + 0.35);
         w.brett(0.932, GOLD * 0.7, mast, mast + Y * 1.8, 0.085);
-        banner(w, mast + Y * 1.75);
+        fahne::banner(w, mast + Y * 1.75);
     });
 }
 
@@ -607,58 +608,6 @@ pub fn torstube(w: &mut Werk, m: V, b: f32, t: f32, lang: f32) {
     });
 }
 
-/// A long cloth with a swallowtail, hung from a pole on a wall. `p` is the middle of its upper edge.
-pub fn langbanner(w: &mut Werk, p: V, b: f32, h: f32, c: V) {
-    let n = if w.nah { 6 } else { 1 };
-    let q = |x: f32, i: i32| {
-        let t = i as f32 / n as f32;
-        p + V(x * (1. - 0.06 * t), -h * t, 0.07 + if w.nah { 0.05 * (t * 5. + x).sin() * t } else { 0. })
-    };
-    let q: Vec<[V; 5]> = (0..=n).map(|i| [-0.5, -0.4, 0., 0.4, 0.5].map(|x| q(x * b, i))).collect();
-    for i in 0..n as usize {
-        for j in 0..4 {
-            let c = if j == 0 || j == 3 { V(2.2, 1.24, 0.22) } else { c };
-            w.flaeche(0.97, Tuch, c, &[q[i + 1][j], q[i + 1][j + 1], q[i][j + 1], q[i][j]]);
-        }
-    }
-    let u = &q[n as usize];
-    for (l, m, r) in [(u[0], u[1], u[2]), (u[2], u[3], u[4])] {
-        w.flaeche(0.97, Tuch, c, &[l, m - Y * (b * 0.42), r]);
-    }
-    if w.nah {
-        // A charge on the cloth: a gold tower.
-        let m = p + V(0., -h * 0.45, 0.13);
-        let g = V(2.3, 1.35, 0.25);
-        w.tafel(0.975, Tuch, g, m, X * (b * 0.16), Y * (b * 0.24));
-        for x in [-0.16, 0., 0.16] {
-            w.tafel(0.975, Tuch, g, m + V(x * b, b * 0.31, 0.), X * (b * 0.05), Y * (b * 0.075));
-        }
-        w.rund(0.96, Balken, HOLZ, p + V(-b * 0.62, 0.02, 0.07), p + V(b * 0.62, 0.02, 0.07), 0.04);
-        for x in [-0.45, 0.45] {
-            w.block(0.955, Eisen, METALL, p + V(b * x, 0.02, 0.), V(0.05, 0.05, 0.2));
-        }
-    }
-}
-
-pub fn wimpel(w: &mut Werk, p: V, l: f32, c: V) {
-    let n = if w.nah { 9 } else { 2 };
-    let rand = |i: i32| {
-        let t = i as f32 / n as f32;
-        let q = p + V(t, -0.072 * (t * PI).sin(), 0.102 * (t * 7.).sin()) * l;
-        (q, q - Y * ((1. - 0.68 * t) * 0.502 * l))
-    };
-    for i in 0..n {
-        let (a, b) = rand(i);
-        let (d, e) = rand(i + 1);
-        for mut teil in [[a, b, d], [b, e, d]] {
-            let farbe = if i == 0 && w.nah { LEINEN } else { c };
-            w.flaeche(0.996, Tuch, farbe, &teil);
-            teil.reverse();
-            w.flaeche(0.996, Tuch, farbe, &teil);
-        }
-    }
-}
-
 /// Long and short dressed stones up the four corners of a building, centred on the origin.
 pub fn ecksteine(w: &mut Werk, f: f32, b: f32, t: f32, von: f32, bis: f32) {
     if !w.nah {
@@ -746,31 +695,6 @@ fn wirtschaftsbau(w: &mut Werk, m: V, r: f32) {
         }
         dach::dach(w, b, t, h + 1.58, 0.95, Ziegel, ROT);
     });
-}
-
-// A swallowtail with a fixed hoist. Reserve one repeating UV tile for the arms.
-fn banner(w: &mut Werk, mast: V) {
-    let (breite, hoehe) = if w.nah { (16, 6) } else { (8, 2) };
-    let punkt = |i: usize, j: usize| {
-        let u = i as f32 / breite as f32;
-        let v = j as f32 / hoehe as f32;
-        let saum = u.powi(5) * (1. - (v * 2. - 1.).abs());
-        let d = V(u * 2.19 - saum * 0.39, -1.13 * v - 0.13 * (PI * u).sin(), (9. * u + v * 0.71).sin() * 0.095 * u);
-        (mast + d, [64. + 2. * u, 2. * v])
-    };
-    for i in 0..breite {
-        for j in 0..hoehe {
-            let (a, b) = (punkt(i, j), punkt(i + 1, j + 1));
-            for e in [[a, punkt(i, j + 1), b], [a, b, punkt(i + 1, j)]] {
-                for dreieck in [e, [e[2], e[1], e[0]]] {
-                    w.flaeche(0.993, Tuch, OXID, &dreieck.map(|q| q.0));
-                    let netz = w.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)).unwrap();
-                    let ende = netz.uv.len();
-                    netz.uv[ende - 3..].copy_from_slice(&dreieck.map(|q| q.1));
-                }
-            }
-        }
-    }
 }
 
 /// The lord's hall: two floors of stone, timber above, a turret on its corner.

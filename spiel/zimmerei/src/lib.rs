@@ -8,6 +8,7 @@ mod dach;
 mod dachdecker;
 mod dorf;
 mod fachwerk;
+mod fahne;
 mod fest;
 mod festzeit;
 pub mod gasthof;
