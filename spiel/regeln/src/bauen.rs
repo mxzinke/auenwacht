@@ -457,7 +457,9 @@ impl Land {
             let y = self.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]);
             (tief, hoch) = (tief.min(y), hoch.max(y));
         }
-        hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
+        // An open workshop has no walls to hide the hill that would lie on its floor. It rather stands on a higher terrace.
+        let hinauf = if matches!(art, Holzfaeller | Saege | Foerster) { 1.2 } else { 0.75 };
+        hoch.min(tief + hinauf).max((tief + hoch) / 2.) + 0.04
     }
 }
 impl Welt {
