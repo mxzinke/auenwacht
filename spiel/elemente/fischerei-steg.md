@@ -36,6 +36,7 @@ uferhaus   | strasse | uhr 1 10 1; trocken; warte 12; am uferhaus -2.5 4.5 340 6
 - Netz am Steg: bauscht sich im Wind (`w.haengt`), oben und an den Seiten fest.
 - Schwimmer: folgt der Rutenspitze träge, wippt, ab und zu zupft etwas. Rund alle neun Sekunden ein kleiner Spritzer genau dort.
 - Eisloch: wächst mit jedem Hieb, Splitter fliegen an der Spitze der Hacke.
+- Bildrate: am Steg 169 in `stadt` gleich geblieben (`passe` in 2560x1664, Chip nah 132 ms vorher, 127 und 128 danach, aus der Höhe 166 vorher, 156 und 163 danach).
 - Absichtlich still: Reuse, Riemen, das Netz am Uferhaus unter der Traufe.
 
 ## Zusammenspiel
