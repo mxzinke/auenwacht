@@ -515,7 +515,7 @@ pub fn kirchentor(breit: f32) -> (Vec<Netz>, Vec<Vec<Netz>>) {
     let (r, zwei) = (breit * 0.5 - 0.09, breit > 1.5);
     let (weit, hoch) = if zwei { (r, TOR.1) } else { (2. * r, 1.8) };
     let mut schiff = neu();
-    fachwerk::flur(&mut schiff, &[X * -r, X * r, V(r, hoch, 0.), V(-r, hoch, 0.)]);
+    mittelgang(&mut schiff, r, hoch);
     let seiten: &[f32] = if zwei { &[1., -1.] } else { &[1.] };
     let blatt = |&s: &f32| {
         let mut w = neu();
@@ -523,6 +523,38 @@ pub fn kirchentor(breit: f32) -> (Vec<Netz>, Vec<Vec<Netz>>) {
         w.netze
     };
     (schiff.netze, seiten.iter().map(blatt).collect())
+}
+/// Piers to both sides, a red runner on the slabs and a window at the far end, in perspective: there is no room for a real nave,
+/// see `fachwerk::flur`.
+fn mittelgang(w: &mut Werk, r: f32, hoch: f32) {
+    let n = 6;
+    let p = |x: f32, y: f32, i: i32| {
+        let t = 1. / (1. + 0.24 * i as f32);
+        V(x * t, (y - 0.42) * t * hoch + 0.42 * hoch, 0.)
+    };
+    // `Tuer` in `bild` paints it in the light of a wooden hall. Here it is stone.
+    let mut male = |c: V, ecken: &[V]| w.flaeche(1., Erde, V(c.0 / 0.95, c.1 / 0.68, c.2 / 0.48), ecken);
+    let (stein, rot) = (V(0.36, 0.33, 0.28), V(0.42, 0.05, 0.04));
+    for i in 0..n {
+        let hell = 0.84f32.powi(i);
+        let wand = stein * (if i % 2 == 0 { 0.7 } else { 0.32 } * hell);
+        for (c, a, b) in [(stein, -r, -r * 0.36), (rot, -r * 0.36, r * 0.36), (stein, r * 0.36, r)] {
+            male(c * hell, &[p(a, 0., i), p(b, 0., i), p(b, 0., i + 1), p(a, 0., i + 1)]);
+        }
+        male(wand, &[p(r, 0., i), p(r, 1., i), p(r, 1., i + 1), p(r, 0., i + 1)]);
+        male(wand, &[p(-r, 1., i), p(-r, 0., i), p(-r, 0., i + 1), p(-r, 1., i + 1)]);
+        male(wand * 0.6, &[p(r, 1., i), p(-r, 1., i), p(-r, 1., i + 1), p(r, 1., i + 1)]);
+    }
+    male(stein * 0.2, &[p(-r, 0., n), p(r, 0., n), p(r, 1., n), p(-r, 1., n)]);
+    let (b, vor) = (r.min(0.8) * 0.36, Z * 0.004);
+    let bunt = [V(0.1, 0.2, 0.46), V(0.46, 0.09, 0.07), V(0.46, 0.32, 0.1), V(0.12, 0.32, 0.2)];
+    for i in 0..8 {
+        let (x, y) = ((i % 2) as f32 - 1., 0.3 + 0.13 * (i / 2) as f32);
+        // The uppermost panes end in the point of the arch.
+        let oben = |x: f32| y + if i < 6 || x == 0. { 0.12 } else { 0.02 };
+        let q = |x: f32, y: f32| p(x * b, y, n) + vor;
+        male(bunt[(i * 3 + i / 2) % 4], &[q(x + 0.04, y), q(x + 0.96, y), q(x + 0.96, oben(x + 1.)), q(x + 0.04, oben(x))]);
+    }
 }
 
 fn langhaus(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
@@ -752,10 +784,7 @@ fn turmgang(w: &mut Werk, y: f32) {
     for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
         w.lokal(u.kreuz(Y) * T, u, |w| {
             let l = aus;
-            // The eaves keep the inner boards dry, on the outer ones lies snow.
-            for (z, tief) in [(0.28, 0.51), (0.76, 0.43)] {
-                w.block(0.412, Brett, HOLZ * 0.85, V(0., y + 0.02, z), V(2. * l, 0.12, tief));
-            }
+            w.block(0.412, Brett, HOLZ * 0.85, V(0., y + 0.02, 0.5), V(2. * l, 0.12, 0.95));
             for (hoch, d) in [(0.95, 0.12), (0.5, 0.08)] {
                 w.block(0.428, Balken, BLAUHOLZ, V(0., y + hoch, 0.89), V(2. * l - 0.1, d, 0.1));
             }
@@ -847,6 +876,9 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
             }
             let b: Vec<_> = (0..=6).map(|i| bogenpunkt(o, 0.24, PI * i as f32 / 6.)).collect();
             rippe(w, 0.954, WERKSTEIN, &b, 0.07, 0.06);
+            // The frame closes the gap between glass and arch.
+            let b: Vec<_> = (0..=10).map(|i| bogenpunkt(o, 1.0, PI * i as f32 / 10.)).collect();
+            rippe(w, 0.954, WERKSTEIN * 0.92, &b, 0.2, 0.05);
             w.block(0.952, Erde, WERKSTEIN, o, V(1.94, 0.12, 0.12));
         }
         for j in 0..3 {

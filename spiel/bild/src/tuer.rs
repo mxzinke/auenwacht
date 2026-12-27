@@ -324,8 +324,8 @@ pub fn zeige(alle: &mut std::collections::HashMap<u32, Haus>, offen: &HashSet<(u
                 let haus = (0., [0.105, 0.075]);
                 let eine = |[loch, blatt]: [Vec<zimmerei::Netz>; 2]| (loch, vec![blatt]);
                 let neu = match k {
-                    // Blue leaves in the stones of the portal, or the small door in the boards.
-                    0 if h.plan.bau.mass == zimmerei::KIRCHENMASS => h.plan.bau.blatt.map(|b| ((b.0, b.1), (0., [0.17, 0.19]), zimmerei::kirchentor(b.1))),
+                    // Blue leaves in the stones of the portal, or the small door in the boards. In front of the knobs.
+                    0 if h.plan.bau.mass == zimmerei::KIRCHENMASS => h.plan.bau.blatt.map(|b| ((b.0, b.1), (0., [0.185, 0.205]), zimmerei::kirchentor(b.1))),
                     0 => h.plan.bau.blatt.map(|b| ((b.0, b.1), haus, if b.1 > ZWEI { zimmerei::kellertor() } else { eine(zimmerei::tuerfluegel(b.1, b.2)) })),
                     TURM.. => turmtueren(h).nth((k - TURM) as usize).map(|p| {
                         // The leaf keeps this much of a frame all round.
