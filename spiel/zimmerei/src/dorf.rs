@@ -115,15 +115,15 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         _ => {
             for r in [-1., 1.] {
-                w.lokal(Y * sockel, X, |w| haus::gaube(w, b, k, r, s, c));
+                w.lokal(Y * sockel, X, |w| haus::gaube(w, b, k, r, s, c, 1.03));
                 let p = V(3.128 * r, 0., z + 0.918);
                 tisch(w, p, 2.17);
                 for j in [-1., 1.] {
                     bank(w, p + Z * (j * 0.802), 2.245);
                 }
             }
-            haus::haengeturm(w, V(b / 2. - 0.52, 0., tiefe / 2. - 0.48), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
-            haus::haengeturm(w, V(0.52 - b / 2., 0., 0.48 - tiefe / 2.), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
+            ecke::haengeturm(w, V(b / 2. - 0.52, 0., tiefe / 2. - 0.48), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
+            ecke::haengeturm(w, V(0.52 - b / 2., 0., 0.48 - tiefe / 2.), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
             haus::vordach(w, 0., z, false);
             bau.platz("bier", V(3.135, 0.935, z + 0.993), 0.);
             bau.platz("wein", V(-3.135, 0.935, z + 0.993), 0.);
