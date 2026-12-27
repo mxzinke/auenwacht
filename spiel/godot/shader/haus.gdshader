@@ -19,6 +19,7 @@ instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
 global uniform float flocken;
+global uniform float jahresgang;
 varying vec3 ort;
 global uniform vec2 wind;
 #include "res://natur/stand.gdshaderinc"
@@ -57,6 +58,17 @@ void vertex() {
 		VERTEX.y+=dot(q,q)/max(2.*u,.05);
 		NORMAL.xz+=vec2(w.y,-w.x)*(.3*cos(a)+.2*cos(b));
 		NORMAL=normalize(NORMAL);
+	} else if(UV2.y==6. && UV.x>=1000. && UV.x<1800.) {
+		// A young tree in the nursery (Werk::jungholz), UV.y tells how high up. Its leaves turn, thin out and fall one by one.
+		float h=UV.y*2., nr=floor((UV.x-997.5)/5.), a=dot(VERTEX.xz,vec2(2.3,1.7));
+		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		w*=min(1.,1.6/max(length(w),.001));
+		VERTEX.xz+=h*h*(w*(.07+.05*sin(TIME*1.9+a))+vec2(w.y,-w.x)*.035*sin(TIME*3.1+a*1.7));
+		if(UV.x<1745.) {
+			float los=fract(nr*.618+.07);
+			if(los>=bluete) VERTEX=vec3(0.);
+			COLOR.rgb=mix(COLOR.rgb,COLOR.g*mix(vec3(1.75,.62,.09),vec3(1.7,1.12,.16),los),smoothstep(.45+.05*los,.54+.05*los,jahresgang));
+		}
 	} else if(UV2.y==6. && UV.x>=1900.) {
 		// What hangs on a rope (Werk::pendel). UV.y tells how far below its wheel, two metres and a half swing in three seconds.
 		float t=UV.y*2., ph=MODEL_MATRIX[3].x*.7+floor(UV.x-1900.)*1.7;
@@ -65,9 +77,16 @@ void vertex() {
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*t,.05);
+	} else if(UV2.y==6. && UV.x>=1800.) {
+		// Ivy on a wall: gusts run up it, and each leaf lifts on its own.
+		float boe=min(length(wind),1.6);
+		// It always grows on the front, so away from the wall is z.
+		VERTEX.z+=boe*(.018+.014*sin(VERTEX.y*2.3-TIME*2.1))*(.5+.5*sin(TIME*5.3+dot(floor(VERTEX*9.),vec3(1.7,2.3,.9))));
 	} else if(UV2.y==6. && UV.x>=300.) {
-		// One plant of a flower box.
-		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
+		// One plant of a flower box: it nods from its root, that stands .1 above the box.
+		float nr=floor((UV.x-497.5)/5.);
+		VERTEX.xz+=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz*(.012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
+		if(fract(nr*.618+.07)>=bluete) VERTEX=vec3(0.);
 	} else if(UV2.y==6. && weht(UV.x)) wehe(UV.x,UV.y,wind,MODEL_MATRIX,VERTEX,NORMAL);
 	else if(UV2.y==7. && UV.x<-900.) {
 		// A weathercock (Werk::windfahne): u and v say how far this corner is from the pin. He looks into the wind,
@@ -117,6 +136,23 @@ void fragment() {
 		float fuge=mix(.48,1.,smoothstep(0.,.05+breit,min(q.y,1.-q.y)))*mix(.52+.3*min(hoch,1.),1.,smoothstep(-.5*hoch,.30+.5*hoch,q.x));
 		ton=mix(vec3(.98),brand*(.80+.54*los.x)*fuge*(1.-.35*loch*(1.-smoothstep(.4,1.,rest))),fein);
 		uv.xy=vec2(q.x+reihe*.37,UV.x-500.)*.35;
+	}
+	if (uv.z==0. && UV.x>=700.) {
+		// Bark (wald::stammholz): ridges that part and meet again, in metres around the trunk and along it.
+		vec2 q=(UV-vec2(750.,0.))*2.;
+		float wirr=texture(bild,vec3(q*.9,2.)).r*1.6+.5*texture(bild,vec3(q.yx*vec2(.8,2.1),0.)).r;
+		float a=q.x*17.+wirr, b=.33*sin(q.y*23.+wirr*3.);
+		float furche=min(abs(fract(a+b)-.5),abs(fract(a-b+.5)-.5));
+		float weit=smoothstep(.2,.7,fwidth(q.x)*17.);
+		ton=vec3(mix(mix(.42,1.3,smoothstep(.02,.2,furche)),1.05,weit));
+		uv.xy=q.yx*vec2(.5,.8);
+	} else if (uv.z==0. && UV.x>=450.) {
+		// A sawn end (Werk::hirnholz): the grain runs around the heart, with a few cracks from there outwards.
+		vec2 q=(UV-vec2(500.,0.))*2.;
+		float r=length(q), w=atan(q.y,q.x);
+		uv.xy=vec2(abs(w)*.11,r*1.5);
+		float ring=sin(r*330.+2.2*sin(w*2.+r*9.)+1.3*sin(w*5.));
+		ton=vec3(1.)*(1.+.17*ring*(1.-smoothstep(.25,.9,fwidth(r)*105.)))*mix(.78,1.,smoothstep(.004,.03,r));
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
 	// Rain splashes earth against the foot of a rendered wall.

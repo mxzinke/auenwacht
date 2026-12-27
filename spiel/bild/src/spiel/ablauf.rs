@@ -35,6 +35,10 @@ impl Spiel {
             }
             if self.dunkel.as_ref().is_none_or(|d| d.hebt()) {
                 a.redselig = self.vogt;
+                a.luft = self.teile.as_ref().filter(|_| self.vorhang.is_none()).map_or(auftritt::MORGENLUFT, |t| {
+                    let w = t.natur.wetter();
+                    auftritt::Luft { tag: t.natur.tag() * (1. - 0.4 * w.regen), wind: w.wind[0].hypot(w.wind[1]), nass: w.nass, schnee: w.schnee }
+                });
                 a.weiter(g, titel, dt);
             }
         }
@@ -172,6 +176,8 @@ impl Spiel {
                 }
             }
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+            let junge = t.leute.setzlinge(&self.welt, dt * tempo);
+            t.natur.setzlinge(&self.welt, t.kamera.knoten.get_global_position(), &junge);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);

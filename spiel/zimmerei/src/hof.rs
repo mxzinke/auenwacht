@@ -87,7 +87,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
             w.block(0.66, Brett, HOLZ * 0.8, V(0., h + 0.03, e - breit * 0.5), V(2. * a - 0.2, 0.05, breit + 0.1));
         }
         Saege => saege(w, bau),
-        _ => holzfaeller(w, bau),
+        _ => wald::holzfaeller(w, bau),
     }
 }
 
@@ -169,30 +169,6 @@ fn lager(w: &mut Werk, bau: &mut Bau) {
     w.block(1., Bruchstein, STEIN, V(0., 0.049, 4.676), V(3.41, 0.098, 0.38));
 }
 
-fn holzfaeller(w: &mut Werk, bau: &mut Bau) {
-    let p = V(0.3, 0.04, -0.455);
-    w.rund(0.951, Balken, EICHE, p, p + Y * 0.57, 0.406);
-    w.rund(1., Balken, HOLZ, p + Y * 0.57, p + Y * 0.601, 0.383);
-    bau.platz("klotz", p + Y * 0.601, 0.);
-    // Sawn lengths within reach of the left hand.
-    if w.nah {
-        let m = V(-0.13, 0.04, -0.1);
-        for (x, y, z, d) in [(-0.11, 0.095, 0., 0.), (0.1, 0.09, 0.02, 0.2), (0., 0.255, 0., -0.1)] {
-            let l = V(d * 0.6, 0., 0.15);
-            let c = m + V(x, y, z);
-            w.rund(0.9, Balken, HOLZ, c - l, c + l, 0.19);
-        }
-    }
-    let m = V(0., 0.04, -1.23);
-    for r in [-1., 1.] {
-        w.brett(0.931, EICHE, m + V(-1.65, 0.082, r * 0.264), m + V(1.65, 0.082, r * 0.264), 0.164);
-        for s in [-1., 1.] {
-            let q = m + V(1.58 * s, 0., 0.264 * r);
-            w.brett(0.943, EICHE, q, q + Y * 1.76, 0.133);
-        }
-    }
-    bau.platz("stapel", m + Y * 0.164, 0.);
-}
 fn saege(w: &mut Werk, bau: &mut Bau) {
     let m = V(0., 0.04, -0.48);
     for r in [-1., 1.] {

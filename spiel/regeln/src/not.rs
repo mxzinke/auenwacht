@@ -367,7 +367,9 @@ impl Welt {
         }
         let von = b.tuer();
         let Some((w, (s, ort, liegt))) = Ware::ESSEN.iter().find_map(|&w| Some((w, self.quelle(von, w, 1, Some(heim))?))) else { return };
-        let wer: Vec<u32> = self.dorf().filter(|m| m.haushalt == h && m.tauglich() && !self.ist_wache(m)).map(|m| m.id).collect();
+        let mut wer: Vec<u32> = self.dorf().filter(|m| m.haushalt == h && m.tauglich() && !self.ist_wache(m)).map(|m| m.id).collect();
+        // Whoever is out on a story goes last: the one with the log for the fire was called to the stew halfway there.
+        wer.sort_by_key(|&id| self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)));
         let mut p = std::collections::VecDeque::new();
         self.hole(&mut p, s, ort, w, liegt.min(fehlt));
         self.bringe(&mut p, heim, w, liegt.min(fehlt));

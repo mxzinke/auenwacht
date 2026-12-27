@@ -82,7 +82,7 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
     w.lokal(V(0., TRAUFE - fachwerk::TRAUFE, mitte), -Z, |w| {
         haus::giebel(w, tiefe, k, -1., Ziegel, ton, haus::Giebel { halb: 1.36, hoch: 1.12, aussen: 0.33, laengs: KAMMERN[1] - FELD / 2., fenster: 0.46 });
     });
-    haus::haengeturm(w, V(b / 2. - 0.5, 0., WAND - 0.45), 0.92, boden + 0.5, TRAUFE + 1.75, 3., dach::dachton(Ziegel, ton));
+    ecke::haengeturm(w, V(b / 2. - 0.5, 0., WAND - 0.45), 0.92, boden + 0.5, TRAUFE + 1.75, 3., dach::dachton(Ziegel, ton));
     laube(w);
     treppe(w);
     for (x, y, z, b) in [(-2.4, 0.85, -0.9, 0.84), (2.6, 0.7, 0.8, 0.7)] {
@@ -163,13 +163,13 @@ pub fn herzlicht() -> Vec<Netz> {
     herz(&mut w, 1., Glas, V(1., 0.8, 0.5), 0.041);
     w.netze
 }
-fn lose() -> Werk {
+pub(super) fn lose() -> Werk {
     Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] }
 }
 /// The dark behind the open door of chamber `k`, its middle at the sill, and the leaf with its hinges at the origin.
 pub fn kammerfluegel(k: usize) -> [Vec<Netz>; 2] {
     let (mut loch, mut fluegel) = (lose(), lose());
-    loch.tafel(1., Brett, HOLZ, Y * (BLATT * 0.5), X * HALB, Y * (BLATT * 0.5));
+    fachwerk::flur(&mut loch, &[X * -HALB, X * HALB, V(HALB, BLATT, 0.), V(-HALB, BLATT, 0.)]);
     fluegel.lokal(V(HALB, 0., 0.035), X, |w| blatt(w, FARBEN[k]));
     [loch.netze, fluegel.netze]
 }
