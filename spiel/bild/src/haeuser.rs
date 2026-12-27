@@ -684,6 +684,7 @@ impl Haeuser {
             } else {
                 b.fortschritt
             };
+            let frisch = h.fortschritt < 0.;
             if h.fortschritt != steht {
                 h.fortschritt = steht;
                 // Only once the new stage closes in the old one is taken down.
@@ -850,6 +851,8 @@ impl Haeuser {
                     s.set_visible(zeigen);
                 }
             }
+            // Only a fire that was lit just now begins with its first puff. Whoever turns to a chimney finds the whole column.
+            let angezuendet = qualmt && !h.heizt && !frisch;
             if h.heizt != qualmt
                 && let Some(&[x, _, z]) = h.plan.bau.rauch.first()
             {
@@ -873,6 +876,7 @@ impl Haeuser {
                         p.distance_squared_to(k.get_global_position()) < 150. * 150. && (k.is_position_in_frustum(p) || k.is_position_in_frustum(p + Vector3::UP * 4.))
                     });
                 if r.is_emitting() != qualmt {
+                    r.set_pre_process_time(if angezuendet { 0. } else { rauch::RAUCH_LEBT });
                     r.set_emitting(qualmt);
                 }
                 if qualmt && r.get_amount_ratio() != dicht || r.get_scale().x != dick {
