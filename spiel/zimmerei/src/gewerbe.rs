@@ -1,7 +1,6 @@
 use super::*;
 use dorf::{kamin, lampe, tisch};
-use fachwerk::GIEBEL as GIEBELTON;
-use land::{fass, unterstand};
+use land::unterstand;
 use platz::fleck;
 use std::f32::consts::{PI, TAU};
 
@@ -10,49 +9,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         Stollen => stollen::stollen(w, bau),
         Backstube => backstube(w, bau),
         Schmiede => schmiede(w, bau),
-        Braukeller => {
-            unterstand(w, 4.832, 5.824, 2.894, Ziegel, V(ROT.0 * 0.8, ROT.1 * 0.7, ROT.2 * 0.8));
-            w.block(0.629, Bruchstein, STEIN, V(0., 1.414, -2.61), V(4.406, 2.782, 0.28));
-            for r in [-1., 1.] {
-                land::schalung(w, X * (r * 2.226), -Z * r, 5.298, 1.942);
-                if r > 0. {
-                    fass(w, V(1.107, 0.012, -1.161), 0.964, 1.93);
-                } else {
-                    fass(w, V(-1.738, 0.012, 1.782), 0.405, 0.892);
-                }
-            }
-            // The kettle stands walled in over its fire, the stokehole towards the yard.
-            let k = V(-1.107, 0., -1.161);
-            let n = if w.nah { 16 } else { 8 };
-            w.kranz(0.2, Bruchstein, STEIN, k, &[(0.98, -0.3), (0.96, 0.9), (0.9, 0.98), (0.86, 0.98)], n);
-            w.kranz(0.728, Eisen, V(0.826, 0.282, 0.059), k, &[(0.86, 0.96), (0.93, 1.3), (0.93, 1.75), (0.88, 1.94)], 14);
-            let f = k + Z * 0.98;
-            for r in [-1., 1.] {
-                w.block(0.21, Bruchstein, STEIN, f + V(0.37 * r, 0.28, 0.), V(0.22, 0.6, 0.36));
-            }
-            w.block(0.212, Bruchstein, STEIN * 1.08, f + V(0., 0.65, 0.), V(1.02, 0.17, 0.38));
-            w.block(0.214, Bruchstein, STEIN * 0.8, f + V(0., 0.05, 0.05), V(0.56, 0.1, 0.42));
-            w.block(0.1, Erde, METALL * 0.1, f + V(0., 0.33, -0.1), V(0.54, 0.5, 0.12));
-            bau.platz("feuer", f + V(0., 0.12, 0.06), 0.);
-            w.kranz(0.729, Eisen, V(0.826, 0.282, 0.059), V(-1.107, 1.934, -1.161), &[(0.869, 0.), (0.669, 0.387), (0.239, 0.673), (0.239, 4.4)], 14);
-            bau.rauch.push([-1.107, 6.4, -1.161]);
-            hopfen(w, 4.832, 5.824, 2.894);
-            // The mash tun, open and full.
-            let p = V(-0.25, 0.012, 1.27);
-            let n = if w.nah { 18 } else { 8 };
-            w.kranz(0.668, Brett, HOLZ, p, &[(0.36, 0.), (0.385, 0.3), (0.4, 0.64), (0.365, 0.64), (0.34, 0.1)], n);
-            w.kranz(0.8, Erde, V(0.42, 0.27, 0.12), p, &[(0.36, 0.13), (0., 0.14)], n);
-            if w.nah {
-                for h in [0.12, 0.5] {
-                    let r = 0.372 + 0.03 * h;
-                    w.kranz(0.963, Eisen, METALL, p, &[(r + 0.008, h), (r + 0.01, h + 0.05)], n);
-                }
-            }
-            bau.platz("bottich", p, 0.);
-            bau.platz("korn", V(1.57, 0., 1.55), 0.);
-            bau.platz("bier", V(1.57, 0., 0.35), 0.);
-            lampe(w, bau, V(2.218, 2.393, 2.886));
-        }
+        Braukeller => brauhaus::brauhaus(w, bau),
         Karrenschuppen => {
             unterstand(w, 5.88, 5.846, 3.188, Schindel, GRAUHOLZ);
             land::schalung(w, -Z * 2.732, -X, 5.623, 3.034);
@@ -103,41 +60,6 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         _ => unreachable!(),
     }
-}
-/// Hops climb the posts and hang along the beams, and steam leaves through a louvre on the ridge.
-fn hopfen(w: &mut Werk, b: f32, t: f32, h: f32) {
-    let first = h + 0.94 * b / 2.;
-    let m = V(0., first, 0.75);
-    for r in [-1., 1.] {
-        for z in [-1., 1.] {
-            w.pfahl(0.922, m + V(r * 0.42, -0.35, z * 0.42), 1.62, 0.13);
-        }
-    }
-    for i in 0..if w.nah { 4 } else { 1 } {
-        let hoch = if w.nah { 0.07 } else { 0.5 };
-        w.block(0.93, Brett, GIEBELTON, m + Y * (if w.nah { 0.52 + i as f32 * 0.19 } else { 0.8 }), V(0.92, hoch, 0.92));
-    }
-    w.block(0.935, Balken, EICHE, m + Y * 1.27, V(1.06, 0.12, 1.06));
-    w.kranz(0.94, Eisen, KUPFER, m + Y * 1.3, &[(0.78, 0.), (0.5, 0.26), (0.3, 0.66), (0.1, 1.1), (0.11, 1.2), (0., 1.42)], if w.nah { 16 } else { 7 });
-    let mut ranke = |a: V, e: V, n: i32| {
-        for i in 0..if w.nah { n } else { n / 4 } {
-            let t = (i as f32 + w.los.zw(0.2, 0.8)) / if w.nah { n } else { n / 4 } as f32;
-            let p = a + (e - a) * t + V(w.los.zw(-0.12, 0.12), w.los.zw(-0.24, 0.06), w.los.zw(0.05, 0.17));
-            let gruen = V(0.26, 0.46, 0.06) * w.los.zw(0.6, 1.4);
-            let r = if w.nah { 0.13 } else { 0.24 };
-            // Hops die back in autumn and climb up again in spring.
-            w.pflanze(i as usize, |w| {
-                w.laub(p - Y * r * 0.9, p + Y * r * 0.7, gruen, r);
-                if w.nah && i % 2 == 0 {
-                    w.laub(p + V(0.05, -0.26, 0.05), p + V(0.05, -0.08, 0.05), V(0.95, 1.15, 0.26), 0.055);
-                }
-            });
-        }
-    };
-    let (x, z) = (b / 2. - 0.14, t / 2. - 0.05);
-    ranke(V(-x, h - 0.1, z), V(x, h - 0.1, z), 34);
-    ranke(V(-x, 0.2, z), V(-x, h, z), 22);
-    ranke(V(x, 0.2, z), V(x, h, z), 22);
 }
 pub fn rad(w: &mut Werk, p: V, r: f32) {
     wagenrad(w, p, r, 0.963);

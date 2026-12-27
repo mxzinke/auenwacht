@@ -6,7 +6,7 @@ Umfasst: `Brennt::*`, `Qualm::*`, `Zier::{Lagerfeuer, Feuerkorb, Grossfeuer}`, `
 
 ## Wo im Code
 - Flammen, Funken, Glutbett (`glutbett()`), Brandfleck am Boden, Flackern der Lampen: `bild/src/feuer.rs` mit der Tabelle `ARTEN`. Alles, was sich daran bewegt, steht in `flamme.gdshader`.
-- Rauch und Dampf: `bild/src/haeuser/rauch.rs` mit der Tabelle `FAHNEN`, dazu `rauch.gdshader`. Wann ein Kamin raucht, entscheidet `qualmt` in `haeuser.rs`.
+- Rauch und Dampf: `bild/src/haeuser/rauch.rs` mit der Tabelle `FAHNEN`, dazu `rauch.gdshader`. Wann ein Kamin raucht, entscheidet `qualmt` in `haeuser.rs`. `Schwaden` ist der weiße Dampf über der Haube des Brauhauses, seine Stellen nennt die Form in `bau.dampf`.
 - Brennendes Dach: `bild/src/brand.rs`. `HERDE` nennt die acht Stellen, wie sie nacheinander Feuer fangen, und wie hoch es dort brennt. Schornsteine lässt es aus, und bei der Backstube brennt nur das Holzdach vorn, nie der Ofen. Ruß und Glutrand malt `haus.gdshader` (`russ`), also an jedem Haus.
 - Feuer im Freien: `bild/src/aufbau.rs`, `was_brennt()` sagt je Ding Art, Höhe und Brandfleck.
 - Herde der Werkstätten: `Herd` in `bild/src/gewerk.rs`. Fackel der Räuber: `Fackel` in `raubzeug.rs`.

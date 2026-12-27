@@ -252,6 +252,8 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+/// Mark in the u of polished metal, see `Werk::blank`. From 900 on it would be living rock (bild::formen).
+const BLANK: f32 = 680.;
 /// Marks sawn ends for the shader, which draws growth rings there.
 const HIRN: f32 = 1000.;
 /// And bark, with the picture running around the trunk and along it.
@@ -304,6 +306,28 @@ impl Werk {
         was(self);
         if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[1] += WISCH);
+        }
+    }
+    /// Polished metal: haus.gdshader leaves out the picture of iron and lets it mirror the sky.
+    pub fn blank(&mut self, was: impl FnOnce(&mut Werk)) {
+        let erde = |n: &Netz| matches!(n.stoff, Erde | Eisen);
+        let vorher = self.netze.iter().find(|n| erde(n)).map_or(0, |n| n.uv.len());
+        was(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] = BLANK + u[0].clamp(-50., 50.));
+        }
+    }
+    /// Lays down what is built upright inside: its foot at `p`, its top towards +Z.
+    pub fn gekippt(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
+        let vorher: Vec<_> = self.netze.iter().map(|n| n.ort.len()).collect();
+        bauen(self);
+        let (o, x) = (self.ursprung, self.achse);
+        let z = x.kreuz(Y);
+        let kipp = |v: V| x * v.punkt(x) - Y * v.punkt(z) + z * v.1;
+        for (i, n) in self.netze.iter_mut().enumerate() {
+            let ab = vorher.get(i).copied().unwrap_or(0);
+            n.ort[ab..].iter_mut().for_each(|q| *q = (o + x * p.0 + Y * p.1 + z * p.2 + kipp(V(q[0], q[1], q[2]) - o)).ort());
+            n.normale[ab..].iter_mut().for_each(|q| *q = kipp(V(q[0], q[1], q[2])).ort());
         }
     }
     /// What holds no snow on its sides: earth that is warm from within melts nearly all of it, loose hay carries it only on top

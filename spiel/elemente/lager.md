@@ -1,8 +1,8 @@
 # Lager und Lagerplätze
 
 ## Was es ist
-Eine offene Halle auf einem Steinboden, links und rechts Regale voller Ware, in der Mitte der Stapel Stämme, in beiden Giebeln eine blaue Luke, vorn mit Kranbalken und schwingendem Seil. Dazu alle Haufen im Freien: am Markt, vor Betrieben und an Baustellen, bei Regen und Schnee unter Planen. Der Keller ist das zweite Lager: ein Gewölbe unter Rasen.
-Umfasst: `Art::{Lager, Keller}`, alle Haufen aus `Ware::*`, planen.rs. Die Formen der einzelnen Waren gehören zu geraete-waren.
+Eine offene Halle auf einem Steinboden, links und rechts Regale voller Ware, in der Mitte der Stapel Stämme, in beiden Giebeln eine blaue Luke, vorn mit Kranbalken und schwingendem Seil. Dazu alle Haufen im Freien: am Markt, vor Betrieben und an Baustellen, bei Regen und Schnee unter Planen. Der Keller, das zweite Lager, steht im Blatt braukeller-keller.
+Umfasst: `Art::Lager`, alle Haufen aus `Ware::*`, planen.rs. Die Formen der einzelnen Waren gehören zu geraete-waren.
 
 ## Wo im Code
 | Datei | Was |
@@ -10,7 +10,6 @@ Umfasst: `Art::{Lager, Keller}`, alle Haufen aus `Ware::*`, planen.rs. Die Forme
 | `zimmerei/src/hof.rs` | `hof` (Halle), `lager` (Regale, Boden, Leiter), `luke` und `kran` in den Giebeln |
 | `zimmerei/src/fachwerk.rs` | `bretterwand` (nur Bretter), `brettergiebel` (dazu Fenster und Blumen) |
 | `zimmerei/src/werk.rs` | `Werk::pendel`: Was darin gebaut wird, hängt an einem Punkt und schwingt |
-| `zimmerei/src/wehr.rs` | Keller: `baue`, Rasen `boeschung` |
 | `bild/src/haeuser/waren.rs` | `Waren::zeige` legt jede Ware hin, `eingeraeumt`, `fachhoehe`, `im_fach` füllen die Regale, `in_reihe`, `haufenhoehe` die Haufen |
 | `bild/src/haeuser/planen.rs` | `empfindlich` (Tabelle), `tuch` (Form), `ueber` (Maß nach dem Haufen) |
 | `regeln/src/bauen/art.rs`, `setzen.rs` | `Art::planiert`, `Welt::ebne`: Boden unter Markt und Lager wird eben gegraben |
@@ -37,8 +36,6 @@ nacht     | b4-tag60   | uhr 1 22.5 1; trocken; warte 8; am 1773 0 2 25 14 .25 2
 trocken   | lager-voll | uhr 1 8 1; trocken; warte 5; am 471 10.5 6 60 5 .7
 regen     | lager-voll | uhr 1 8 1; regen; warte 8; am 471 10.5 6 60 5 .7
 schnee    | lager-voll | uhr 3 14 1; schneefall; warte 8; am 471 3 9.8 -160 4 .8
-keller    | b4-tag60   | uhr 1 14 1; trocken; warte 5; am 797 0 0 -40 10 .3 1
-bogen     | stand3     | uhr 1 14 1; trocken; warte 5; am 562 0 0 0 5 .3 1
 ```
 
 Der Stand `lager-voll` hat jede Ware im Lager 1773 und auf dem Markt 471. So entsteht er, im Ordner der Stände:
@@ -70,5 +67,3 @@ Kosten auf dem vollen Markt bei Regen: 8 160 Dreiecke und 2 Aufrufe mehr im Bild
 - Rampe des Lagers: Der Träger setzt seine Last 1,7 m vor der Halle ab, dort verschwindet sie und liegt im selben Augenblick im Regal. Vorschlag: ein Weg durch die Halle bis ans Fach. Dafür müssen die Regale in die Wegekarte.
 - Planen ziehen sich von selbst auf. Vorschlag: Wer gerade nichts trägt und nahe ist, greift nach dem Saum.
 - Verlorenes auf dem Weg, die Beute der Banden und die Ware für den Herrn vor der Burg bekommen keine Plane.
-- Keller im Schnee: Rund um den Luftschacht bleibt der Rasen in eckigen Zacken grün, weil »unter Dach« je Ecke der Form gilt (`vorrat::gedeckt`). Vorschlag: den Rasen davon ausnehmen.
-- Rasen des Kellers: aus drei Metern sieht man die Dreiecke im Gegenlicht.
