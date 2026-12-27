@@ -78,6 +78,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     lampe(w, bau, V(tuer - 0.92, 2.42 + if art == Berghuette { sockel } else { 0. }, z + 0.231));
     let schlot = V(-1.154, h + b * k * 0.5 + 0.9, -z * 0.5);
     kamin(w, bau, schlot, 0.84);
+    w.lokal(Y * sockel, X, |w| form.kragen(w, schlot, 0.84, s));
     match art {
         Bauernhof => {
             heuhaufen(w, V(-0.74, 0., z + 0.91), 0.971);
