@@ -55,7 +55,7 @@ Als Reihe: `stand duelle2; warte 190; sicht …; zeichne 1; zusehen 2.4 0.1 BILD
 | Uhrzeit | Nachts trägt ein Teil der Bande Fackeln, in ihrem Schein sieht man den Kampf. Blut leuchtet nicht | nacht |
 | Nachbarn | Kein Paar steht in einem Busch oder Baum, kein Kopf fällt in einen. Am Hang liegen Leib, Schild und Spieß schräg wie die Wiese | hang |
 
-Aufwand: @@
+Aufwand: im Rauschen. Fünf Paare aus 12 m in 2560x1664, angehalten, dreimal gemessen: Summe 110 bis 112 ms gegen 107 bis 112 davor, Chip im Mittel 125 gegen 123 bei 6 bis 9 ms Streuung. Aus 40 m 159 bis 161 gegen 159. Alle Pfeile sind ein Knoten statt 24, Sehnen gibt es nur bis 45 m, Flecken auf dem Tuch rechnet der Shader nur bei denen, die bluten. Keine Lampe, kein Schatten dazu.
 Mitbetroffen: `kleid.gdshader` schließt jetzt allen Liegenden die Augen, also auch Schläfern und Kranken (Körper und Gesichter). Der Spritzer im Wasser klingt auch, wenn ein Fisch springt.
 
 ## Offen
