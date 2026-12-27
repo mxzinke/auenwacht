@@ -39,6 +39,8 @@ pub struct Wald {
     stand: Vec<Baum>,
     obst: Obst,
     liegende: HashMap<[u32; 2], Liegender>,
+    /// Tree and shadow, and the form and detail they show.
+    setzlinge: Vec<([Gd<MeshInstance3D>; 2], (usize, usize))>,
     stumpf: Gd<MultiMesh>,
     adern: Vec<[f32; 2]>,
 }
@@ -83,6 +85,11 @@ fn mass(b: &Baum, adern: &[[f32; 2]]) -> (f32, f32) {
     let jung = ((b.wuchs - 0.25) / 0.35).clamp(0., 1.);
     let k = (0.16 + 0.84 * b.wuchs) * (0.27 + 0.73 * jung) * (0.58 + 0.42 * karg);
     (k * (0.54 + 0.46 * karg), k)
+}
+/// What still shows of the last tree there, and how far that has rotted away, 0 to 1.
+fn stumpf(b: &Baum) -> Option<(&Baum, f32)> {
+    let morsch = |s| (s, ((b.wuchs - 0.27) / (regeln::land::STUMPF_WEG - 0.27)).clamp(0., 1.));
+    if b.gefaellt.is_some() { Some((b, 0.)) } else { b.stumpf.as_deref().map(morsch) }
 }
 fn lage(b: &Baum, land: &Land, mitte: Vector3, adern: &[[f32; 2]]) -> Transform3D {
     // The felled ones are drawn one by one.
@@ -254,6 +261,7 @@ impl Wald {
             stand: vec![],
             obst: Obst::default(),
             liegende: HashMap::new(),
+            setzlinge: vec![],
         };
         s.obst.zeige(welt, 0.);
         let obst = std::mem::take(&mut s.obst);
@@ -277,6 +285,12 @@ impl Wald {
             });
             formen.insert(schluessel(b), (b.form, form));
             gruppen.entry((x, z, form)).or_insert_with(Vec::new).push(i);
+        }
+        // And the stumps the thickness of the trees that stood on them.
+        for alt in alle.iter().filter_map(|b| b.stumpf.as_deref()).map(schluessel) {
+            if let Some(f) = self.formen.get(&alt) {
+                formen.entry(alt).or_insert(*f);
+            }
         }
         self.formen = formen;
         let mut stand: Vec<Baum> = alle.iter().map(|&b| b.clone()).collect();
@@ -331,19 +345,47 @@ impl Wald {
     }
     fn stuempfe(&mut self, land: &Land) {
         let mut j = 0;
-        for b in &land.baeume {
-            if b.gefaellt.is_some() {
-                let t = self.stumpf_lage(land, b);
-                self.stumpf.set_instance_transform(j, t);
-                // The bark of the tree that stood there.
-                self.stumpf.set_instance_color(
-                    j,
-                    [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize],
-                );
-                j += 1;
-            }
+        for (b, morsch) in land.baeume.iter().filter_map(stumpf) {
+            let mut t = self.stumpf_lage(land, b);
+            // Rotten through it settles into the ground.
+            t.origin.y -= (SCHNITT + 0.1) * t.basis.col_b().y * morsch;
+            self.stumpf.set_instance_transform(j, t);
+            // The bark of the tree that stood there.
+            self.stumpf.set_instance_color(
+                j,
+                [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize],
+            );
+            j += 1;
         }
         self.stumpf.set_visible_instance_count(j);
+    }
+    /// Young trees that somebody has in hand: where each stands or is carried, by its foot, and what it will be.
+    pub fn setzlinge(&mut self, land: &Land, jahr: f32, auge: Vector3, junge: &[(Transform3D, Baum)]) {
+        while self.setzlinge.len() < junge.len() {
+            let [baum, wurf] = [Wurf::OFF, Wurf::SHADOWS_ONLY].map(|wurf| {
+                let mut n = MeshInstance3D::new_alloc();
+                n.set_cast_shadows_setting(wurf);
+                self.grund.add_child(&n);
+                n
+            });
+            self.setzlinge.push(([baum, wurf], (99, 99)));
+        }
+        for (i, (knoten, was)) in self.setzlinge.iter_mut().enumerate() {
+            let da = junge.get(i);
+            knoten.iter_mut().for_each(|k| k.set_visible(da.is_some()));
+            let Some((t, b)) = da else { continue };
+            // Planted it keeps the shape it was carried in.
+            let form = self.formen.entry(b.ort.map(f32::to_bits)).or_insert((b.form, b.form as usize * 3)).1;
+            let kahl = laub(form) && !(0.015..0.74).contains(&jahr);
+            let stufe = stufen(auge.distance_to(t.origin)).0 + if kahl { 5 } else { HERBST * usize::from(laub(form) && jahr > 0.60) };
+            if *was != (form, stufe) {
+                *was = (form, stufe);
+                knoten[0].set_mesh(&self.holz[form][stufe]);
+                knoten[1].set_mesh(&self.holz[form][if kahl { 4 } else { 3 }]);
+            }
+            let (r, k) = mass(b, &self.adern);
+            knoten.iter_mut().for_each(|n| n.set_transform(Transform3D::new(t.basis * Basis::from_scale(Vector3::new(r, k, r)), t.origin)));
+        }
     }
     fn liegende_zeigen(&mut self, land: &Land, alle: &[&Baum], jahr: f32, auge: Vector3, dt: f32) {
         let mut da = std::mem::take(&mut self.liegende);
@@ -485,15 +527,8 @@ impl Wald {
             }
         }
 
-        if fall {
+        if fall || wuchs || ebnen.is_some() {
             self.stuempfe(land);
-        } else if let Some(e) = ebnen {
-            for (j, b) in land.baeume.iter().filter(|b| b.gefaellt.is_some()).enumerate() {
-                if e.hier(b.ort) {
-                    let t = self.stumpf_lage(land, b);
-                    self.stumpf.set_instance_transform(j as i32, t);
-                }
-            }
         }
         self.obst = obst;
         neu || fall || wuchs

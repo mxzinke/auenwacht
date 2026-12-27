@@ -375,8 +375,8 @@ impl Figur {
     /// The other hand, the iron in the tongs and the loaves on the peel.
     pub(super) fn zweite_hand(&mut self, m: &Mensch, welt: &Welt, c: &Clip, clip_neu: bool, haelt: &str, bauernwehr: bool) {
         if clip_neu {
-            // No clod of earth on the lake.
-            self.ding2.set_visible(c.zusatz.is_some() && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen));
+            // No clod of earth on the lake, and what is planted is a tree of the wood, see setzling.rs.
+            self.ding2.set_visible(c.zusatz.is_some() && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen | Haltung::Setzen));
             if let Some((h, d)) = &mut self.dritte {
                 d.set_visible(c.dritter.is_some());
                 if let Some(z) = &c.dritter {

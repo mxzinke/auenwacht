@@ -26,6 +26,10 @@ impl Umstand {
 }
 /// How many of the plants in the flower boxes are out, 0 to 1.
 pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
+    if b.art == Art::Foerster {
+        // The young trees in the nursery, with those of the forest.
+        return kurve(&[0.15, 1., 1., 1., 1., 1., 1., 1., 1., 1., 1., 0.55, 0., 0., 0., 0.], welt.zeit);
+    }
     let jahr = kurve(&[0., 0.3, 0.7, 0.9, 1., 1., 1., 1., 0.8, 0.6, 0.4, 0.05, 0., 0., 0., 0.], welt.zeit);
     let laune = match b.art {
         Art::Wohnhaus => welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer || h.hunger >= 1. { 0. } else { (0.62 + h.laune * 0.6).clamp(0.12, 1.) }),
