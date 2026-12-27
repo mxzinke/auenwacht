@@ -1,5 +1,5 @@
 //! On top of the wall.
-use super::{Aufgang, BRUECKE, GANG, GANG_Z, zur_strecke};
+use super::{Aufgang, BRUECKE, GANG, GANG_Z, PFOSTEN, zur_strecke};
 use crate::bauen::{Art::*, Bau};
 use crate::leute::Mensch;
 use crate::{Ort, Welt, abstand};
@@ -21,10 +21,16 @@ impl Welt {
         if d > 3.2 {
             return boden;
         }
-        let grund = self.land.y(w.a) * (1. - t) + self.land.y(w.b) * t;
         let g = GANG[b.steht_als().min(2) as usize];
-        // Steps on both sides of a wooden gate.
-        let steigt = if b.art == Tor && b.steht_als() == 0 { ((abstand(w.a, w.b) / 2. - (t - 0.5).abs() * abstand(w.a, w.b)) / 0.95).clamp(0., 1.) * (BRUECKE - g) } else { 0. };
+        // A wooden gate stands level between its posts, with steps on both sides.
+        let (mut t, mut steigt) = (t, 0.);
+        if b.art == Tor && b.steht_als() == 0 {
+            let l = abstand(w.a, w.b);
+            let x = (t - 0.5) * l;
+            steigt = ((l / 2. - x.abs()) / 0.95).clamp(0., 1.) * (BRUECKE - g);
+            t = 0.5 + x.signum() * (x.abs() - PFOSTEN).max(0.) / (l - 2. * PFOSTEN).max(0.1);
+        }
+        let grund = self.land.y(w.a) * (1. - t) + self.land.y(w.b) * t;
         grund + g + steigt
     }
     /// Behind stone, in a tower or the room over a gate.

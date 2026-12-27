@@ -47,7 +47,7 @@ pub use festzeit::{TANNENBREIT, TANNENHOCH};
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
-pub use mauer::{Auslauf, TURMTUER, Wehrbau, hiebe, ramme, torbruch, truemmer};
+pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
 pub use platz::VORPLATZ;
 pub use spuren::{Spur, spur};
 pub use weberei::{webrolle, webstueck};
