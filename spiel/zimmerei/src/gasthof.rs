@@ -82,7 +82,7 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
     w.lokal(V(0., TRAUFE - fachwerk::TRAUFE, mitte), -Z, |w| {
         haus::giebel(w, tiefe, k, -1., Ziegel, ton, haus::Giebel { halb: 1.36, hoch: 1.12, aussen: 0.33, laengs: KAMMERN[1] - FELD / 2., fenster: 0.46 });
     });
-    haus::haengeturm(w, V(b / 2. - 0.5, 0., WAND - 0.45), 0.92, boden + 0.5, TRAUFE + 1.75, 3., dach::dachton(Ziegel, ton));
+    ecke::haengeturm(w, V(b / 2. - 0.5, 0., WAND - 0.45), 0.92, boden + 0.5, TRAUFE + 1.75, 3., dach::dachton(Ziegel, ton));
     laube(w);
     treppe(w);
     dorf::kamin(w, bau, V(-2.4, TRAUFE + tiefe * k * 0.5 + 0.85, mitte - 0.9), 0.84);

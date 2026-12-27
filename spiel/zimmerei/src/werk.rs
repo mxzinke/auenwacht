@@ -357,7 +357,13 @@ impl Werk {
                 } else if r == 0. {
                     self.gebogen(f, s, farbe, &[o, p + b * t, p + a * t], &[n(spitz, u), n(nb, q), n(na, q)], 0.);
                 } else {
-                    self.gebogen(f, s, farbe, &[o + b * r, p + b * t, p + a * t, o + a * r], &[n(nb, u), n(nb, q), n(na, q), n(na, u)], weg);
+                    let (mut p, mut n) = ([o + b * r, p + b * t, p + a * t, o + a * r], [n(nb, u), n(nb, q), n(na, q), n(na, u)]);
+                    // A ring of timber is bent, not turned: its grain runs round.
+                    if s == Balken && r.min(t) > 0.5 && (h - y).abs() < 0.5 {
+                        p.rotate_right(1);
+                        n.rotate_right(1);
+                    }
+                    self.gebogen(f, s, farbe, &p, &n, weg);
                 }
             }
         }

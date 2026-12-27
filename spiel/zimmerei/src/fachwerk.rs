@@ -37,6 +37,8 @@ pub struct Wand {
     /// Boards cover the gable, and it stands out this far over the wall.
     bretter: Option<f32>,
     balkon: bool,
+    /// At which end a turret stands, 0 for none: there is no room for a shutter beside it.
+    turm: f32,
 }
 impl Wand {
     pub fn neu(l: f32, seite: usize, variante: bool) -> Self {
@@ -61,7 +63,7 @@ impl Wand {
                 Fach { links: x + 0.09, rechts: x + d - 0.09, art }
             })
             .collect();
-        Self { rand, felder, sohle: SOHLE, traufe: TRAUFE, laden: BLAU, bretter: None, balkon: false }
+        Self { rand, felder, sohle: SOHLE, traufe: TRAUFE, laden: BLAU, bretter: None, balkon: false, turm: 0. }
     }
     /// An upper floor between two heights, without a door.
     pub fn stock(mut self, sohle: f32, traufe: f32) -> Self {
@@ -75,6 +77,10 @@ impl Wand {
     }
     pub fn laden(mut self, c: V) -> Self {
         self.laden = c;
+        self
+    }
+    pub fn turm(mut self, ende: f32) -> Self {
+        self.turm = ende;
         self
     }
     pub fn bretter(mut self, vor: f32, balkon: bool) -> Self {
@@ -122,7 +128,8 @@ impl Wand {
                     } else {
                         holz(w, 0.395, l, r, brust - 0.14, brust, false);
                         fuellung(w, unten, brust - 0.14);
-                        fenster(w, fach.mitte(), brust, sturz, r - l, (self.felder.len() > 4).then_some(self.laden), blumen && (j == 1 || self.tuer().is_some()));
+                        let eng = if j == 1 && self.turm < 0. || j + 2 == self.felder.len() && self.turm > 0. { self.turm } else { 0. };
+                        fenster(w, fach.mitte(), brust, sturz, r - l, (self.felder.len() > 4).then_some(self.laden), blumen && (j == 1 || self.tuer().is_some()), eng);
                     }
                 }
             }
@@ -248,7 +255,7 @@ fn giebelwand(w: &mut Werk, a: f32, k: f32, s: Stoff, c: V) {
     holz(w, 0.493, -0.076, 0.076, kehl + 0.14, spitze - 0.076 * k, true);
     holz(w, 0.484, -br, br, h + 0.21, h + 0.34, false);
     gefach(w, 0.645, s, c, -br, br, h, h + 0.21);
-    fenster(w, 0., h + 0.34, kehl, br * 2., None, false);
+    fenster(w, 0., h + 0.34, kehl, br * 2., None, false, 0.);
 }
 
 /// A round-headed leaf of upright boards in a carved frame. `p` is the middle of the sill.
@@ -523,7 +530,9 @@ pub fn blumenkasten(w: &mut Werk, p: V, breite: f32) {
         });
     }
 }
-pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<V>, blumen: bool) {
+/// `eng`: on this side stands a turret, so shutter, sill and box stay clear of it.
+#[allow(clippy::too_many_arguments)]
+pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<V>, blumen: bool, eng: f32) {
     let m = V(x, (b + h) / 2., 0.018);
     let dx = breite / 2.;
     let dy = (h - b) / 2.;
@@ -538,10 +547,10 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<
             w.block(0.944, Balken, HOLZ, m + X * ((dx - 0.033) * r) + Z * 0.036, V(d, h - b, 0.08));
             w.block(0.945, Balken, HOLZ, m + Y * ((dy - 0.033) * r) + Z * 0.024, V(breite - 0.13, d, 0.064));
         }
-        w.block(0.95, Brett, HOLZ, V(x, b - 0.022, 0.14), V(breite + 0.21, 0.075, 0.23));
+        w.block(0.95, Brett, HOLZ, V(x - eng * 0.05, b - 0.022, 0.14), V(breite + 0.21 - eng.abs() * 0.1, 0.075, 0.23));
     }
     if let Some(ton) = laden {
-        for r in [-1., 1.] {
+        for r in [-1., 1.].into_iter().filter(|r| r * eng <= 0.) {
             let p = m + X * ((dx * 1.5 + 0.055) * r) + Z * 0.121;
             if !w.nah {
                 w.tafel(0.96, Brett, ton, p, Y * dy, -X * (dx * 0.48));
@@ -556,7 +565,7 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<
         }
     }
     if blumen {
-        blumenkasten(w, V(x, b - 0.082, 0.286), breite + 0.17);
+        blumenkasten(w, V(x - eng * 0.11, b - 0.082, 0.286), breite + 0.17 - eng.abs() * 0.22);
     }
 }
 impl Werk {

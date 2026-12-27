@@ -4,8 +4,9 @@
 //!   stand FILE         another village, without a new start; the same one again is there at once
 //!   foto FILE          waits until nothing is built or drawn beside the game any more, then the picture
 //!   ruhe [PICTURES]    the same without the picture
-//!   sicht X Z TURN DISTANCE TILT   like blick, but the camera has come to rest at once
-//!   am HOUSE|KIND X Z TURN DISTANCE TILT   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
+//!   sicht X Z TURN DISTANCE TILT [HIGH]   like blick, but the camera has come to rest at once. With HIGH it looks at a point so
+//!                      many metres above the ground, from right there, and no house makes it climb: eaves, dormers, turrets
+//!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
@@ -284,6 +285,8 @@ impl Spiel {
                         weit: zahl(4),
                         neig: Some(zahl(5)).map_or(0.75, |n| if n > 1.6 { n.to_radians() } else { n }),
                     };
+                    // The eye looks 0.9 m above the ground anyway.
+                    t.kamera.auf_hoehe = z.get(6).map(|_| zahl(6) - 0.9);
                 }
                 self.live_kamera();
             }
@@ -339,7 +342,7 @@ impl Spiel {
                     return true;
                 };
                 let (o, dreh) = (b.welt([zahl(2), zahl(3)]), b.dreh.to_degrees() + zahl(4));
-                let sicht = format!("sicht {:.2} {:.2} {dreh:.0} {} {}", o[0], o[1], zahl(5), zahl(6));
+                let sicht = [format!("sicht {:.2} {:.2} {dreh:.0} {} {}", o[0], o[1], zahl(5), zahl(6)), z.get(7).cloned().unwrap_or_default()].join(" ").trim_end().to_string();
                 godot_print!("SPUR am {rest}: {sicht}");
                 return self.live_befehl(&sicht.split(' ').map(String::from).collect::<Vec<_>>());
             }
