@@ -219,6 +219,7 @@ impl Land {
             gestalt: 0,
             belegt: 0,
         };
+        land.burgplatz();
         if land.wesen.baeche {
             land.graben();
         }
@@ -281,6 +282,26 @@ impl Land {
         let feuer: Vec<Ort> = land.gebiete.iter().filter_map(|g| g.lager).collect();
         land.baeume.retain(|b| feuer.iter().all(|&f| abstand(b.ort, f) > LAGERPLATZ));
         land
+    }
+    /// The castle stands on level ground: what is too high goes where it is too low, and a bank runs out into the hillside.
+    /// Otherwise the hill would come up through the paving of its yard. Does nothing where that is done already.
+    pub(crate) fn burgplatz(&mut self) {
+        const RAND: f32 = 13.6;
+        const WEIT: f32 = 20.;
+        let ecke = |k: usize| [(k % (N + 1)) as f32 - H, (k / (N + 1)) as f32 - H];
+        let nah = (0..self.hoehe.len()).map(|k| (k, abstand(ecke(k), BURG))).filter(|k| k.1 < WEIT);
+        // A brook beside it keeps its bed.
+        let nah: Vec<(usize, f32)> = nah.filter(|&(k, weit)| weit < RAND || !self.am_bach(ecke(k), 1.2)).collect();
+        let platz = |weit: f32| nah.iter().filter(move |k| k.1 < weit).map(|k| self.hoehe[k.0]);
+        // Inside the wall alone it shows whether that is done: from outside the bank of a brook may reach its foot.
+        let (tief, hoch) = platz(RAND - 1.).fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+        if hoch - tief < 0.05 {
+            return;
+        }
+        let soll = (platz(RAND).sum::<f32>() / platz(RAND).count() as f32).max(0.9);
+        for (k, weit) in nah {
+            self.hoehe[k] += (soll - self.hoehe[k]) * (1. - stufe(RAND, WEIT, weit));
+        }
     }
     /// What each neighbour asks for his land, after what is really on it.
     fn schaetzen(&mut self, riss: &Riss) {

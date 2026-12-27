@@ -241,11 +241,21 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+/// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
+pub const FAHNE: f32 = -4000.;
+impl Netz {
+    /// Whether this corner belongs to trodden earth, see `Werk::zertreten`.
+    pub fn getreten(&self, i: usize) -> bool {
+        matches!(self.stoff, Erde | Eisen) && self.uv[i][1] >= WISCH * 0.9
+    }
+}
 pub const BLAU: V = V(0.18, 0.44, 0.77);
 pub const SCHIEFER: V = V(0.169, 0.239, 0.323);
 pub const HOLZ: V = V(0.98, 0.46, 0.185);
 pub const KUPFER: V = V(0.95, 0.42, 0.13);
 pub const METALL: V = V(0.067, 0.046, 0.039);
+/// Sheet lead, weathered.
+pub const BLEI: V = V(0.24, 0.226, 0.222);
 pub const FENSTER: V = V(0.036, 0.112, 0.198);
 impl Werk {
     pub fn brett(&mut self, f: f32, c: V, a: V, b: V, d: f32) {
@@ -268,6 +278,21 @@ impl Werk {
         was(self);
         if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[1] += WISCH);
+        }
+    }
+    /// Iron on a pin at `p` that turns into the wind, +X first, whatever stands below it. Each corner carries how far it is
+    /// from the pin instead of its place in the picture, haus.gdshader does the rest.
+    pub fn windfahne(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
+        let erde = |n: &Netz| matches!(n.stoff, Erde | Eisen);
+        let vorher = self.netze.iter().find(|n| erde(n)).map_or(0, |n| n.uv.len());
+        let u = self.achse;
+        let mut stift = X * 0.;
+        self.lokal(p, V(u.0, 0., -u.2), |w| {
+            stift = w.ursprung;
+            bauen(w);
+        });
+        if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [FAHNE + p[0] - stift.0, p[2] - stift.2]);
         }
     }
     pub fn tafel(&mut self, f: f32, s: Stoff, c: V, m: V, x: V, y: V) {
@@ -318,6 +343,14 @@ impl Werk {
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[0] += 1000. + 10. * nr as f32);
+        }
+    }
+    /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).
+    pub fn haengt<const N: usize>(&mut self, nr: usize, wo: [[f32; 2]; N], bauen: impl FnOnce(&mut Werk)) {
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            let ab = n.uv.len() - N;
+            n.uv[ab..].iter_mut().zip(wo).for_each(|(u, [a, tief])| *u = [10. * nr as f32 + a - 4000., tief]);
         }
     }
     pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {

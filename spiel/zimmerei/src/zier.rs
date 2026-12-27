@@ -659,12 +659,12 @@ pub fn waesche(w: &mut Werk, farbe: V) {
             let punkt = |i: i32| {
                 let a = i as f32 / n as f32;
                 let p = leine(x + 0.697 * (a - 0.5));
-                (p, p + V(0.087, -h, 0.155 + 0.057 * (a * 16.).cos()))
+                ([a, 0.], p, [a, h], p + V(0.087, -h, 0.155 + 0.057 * (a * 16.).cos()))
             };
-            let (a, b) = punkt(i);
-            let (d, e) = punkt(i + 1);
-            for q in [[a, b, e], [a, e, d], [a, e, b], [a, d, e]] {
-                w.flaeche(0.503 + j as f32 * 0.103, Tuch, c, &q);
+            let (oa, a, ob, b) = punkt(i);
+            let (od, d, oe, e) = punkt(i + 1);
+            for (q, wo) in [([a, b, e], [oa, ob, oe]), ([a, e, d], [oa, oe, od]), ([a, e, b], [oa, oe, ob]), ([a, d, e], [oa, od, oe])] {
+                w.haengt(j, wo, |w| w.flaeche(0.503 + j as f32 * 0.103, Tuch, c, &q));
             }
         }
         if w.nah {

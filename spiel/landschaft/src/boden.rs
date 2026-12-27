@@ -768,8 +768,8 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                 let [q0, q1] = [i, j].map(|k| (k as f32 + 0.5) / R as f32 - 128.);
                 let abstand = if nr >= liste.len() {
                     dx.max(dz) - 0.25
-                } else if matches!(f.art, Belag::Hof | Belag::Gasse | Belag::Saum) {
-                    let ecke = f.mass[0].min(f.mass[1]) * 0.37;
+                } else if matches!(f.art, Belag::Hof | Belag::Burghof | Belag::Gasse | Belag::Saum) {
+                    let ecke = f.mass[0].min(f.mass[1]) * if f.art == Belag::Burghof { 0.5 } else { 0.37 };
                     let (x, z) = (dx + ecke, dz + ecke);
                     let rand = regeln::land::rauschen(u * 1.17, v * 1.17, 19) - 0.5;
                     x.max(z).min(0.) + x.max(0.).hypot(z.max(0.)) - ecke + rand * 0.71
@@ -793,13 +793,13 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                     Belag::Bruch => (0, 255),
                     Belag::Weide | Belag::Grab => (0, 0),
                     Belag::Markt => (0, 75),
-                    Belag::Hof | Belag::Gasse | Belag::Saum => (0, 0),
+                    Belag::Hof | Belag::Burghof | Belag::Gasse | Belag::Saum => (0, 0),
                 };
                 let rille = if beet > 0 {
                     // Which part of the furrow, not how high it is: at less than three points a furrow the blend between
                     // them would draw waves across the field. The shader finds the furrow again from the points around.
                     ((a / 0.65).rem_euclid(1.) * 255.) as u8
-                } else if matches!(f.art, Belag::Hof | Belag::Gasse | Belag::Saum) {
+                } else if matches!(f.art, Belag::Hof | Belag::Burghof | Belag::Gasse | Belag::Saum) {
                     ((1. - abstand.abs() * 1.62) * 168.) as u8
                 } else {
                     0

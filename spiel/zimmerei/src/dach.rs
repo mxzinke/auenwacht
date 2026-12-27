@@ -23,8 +23,10 @@ pub fn zeitpunkt(i: i32, n: i32) -> f32 {
 pub fn dachton(s: Stoff, c: V) -> V {
     if s == Ziegel { V(c.0 * 2.1, c.1 * 1.8, c.2 * 2.) } else { c }
 }
-pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) {
-    Dach::neu(b, t, h, k).decke(w, s, c);
+pub fn dach(w: &mut Werk, b: f32, t: f32, h: f32, k: f32, s: Stoff, c: V) -> Dach {
+    let dach = Dach::neu(b, t, h, k);
+    dach.decke(w, s, c);
+    dach
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -129,6 +131,69 @@ impl Dach {
         let n = V(m, 1., 0.).eins();
         let t = (l / linie[8][2]).clamp(0., 1.);
         V(r * (x + n.0 * hub), y + n.1 * hub + self.auf * q * q * (1. - 0.6 * t), -r * q * self.tiefe(t))
+    }
+    /// How high the covering lies `hub` over the battens, `x` from the ridge and `z` along it.
+    fn hoch(&self, x: f32, z: f32, hub: f32) -> f32 {
+        let (x, m) = (x.abs(), self.steigung(x.abs()));
+        let t = (x / self.rand()).min(1.);
+        self.y(x) + (LATTE + hub) * (1. + m * m).sqrt() + self.auf * (z / self.tiefe(t)).powi(2) * (1. - 0.6 * t)
+    }
+    /// Lead dressed round a chimney where it comes through the tiles: up its sides and out over them. `p` is the middle of
+    /// the chimney and `b` its width, in the frame in which this roof was laid.
+    pub fn kragen(&self, w: &mut Werk, p: V, b: f32, s: Stoff) {
+        let bett = if s == Stroh { 0.2 } else { 0. };
+        // How far out, how high over the battens. Down the slope the apron is longer.
+        let ringe: &[(f32, f32)] = if w.nah { &[(0.025, 0.27), (0.045, 0.13), (0.15, 0.1), (0.155, 0.02)] } else { &[(0.025, 0.27), (0.15, 0.1)] };
+        let ecke = |(weit, hub): (f32, f32), i: usize| {
+            let (x, z) = [(1., 1.), (1., -1.), (-1., -1.), (-1., 1.)][i % 4];
+            let unten = if x * p.0 > 0. && weit > 0.1 { 0.1 } else { 0. };
+            let (x, z) = (p.0 + x * (b * 0.5 + weit + unten), p.2 + z * (b * 0.5 + weit));
+            V(x, self.hoch(x, z, bett + hub), z)
+        };
+        for (k, paar) in ringe.windows(2).enumerate() {
+            for i in 0..4 {
+                let e = [ecke(paar[0], i), ecke(paar[1], i), ecke(paar[1], i + 1), ecke(paar[0], i + 1)];
+                blech(w, [0.92, 1.08, 0.6][k], e, V(p.0, e[0].1 - 0.8, p.2));
+            }
+        }
+    }
+    /// Lead in the two valleys where the roof of a dormer runs into this one. `m` is the middle of the dormer's front on
+    /// the floor its roof is counted from, `u` where it looks (+X or -X), both in the frame of this roof.
+    pub fn kehlen(&self, w: &mut Werk, gaube: &Dach, m: V, u: f32) {
+        let n = if w.nah { 5 } else { 2 };
+        // From the front of the dormer (x across, z out) onto this roof.
+        let ort = |x: f32, z: f32, y: f32| V(m.0 + u * z, y, m.2 - u * x);
+        let drauf = |x: f32, z: f32| self.hoch(m.0 + u * z, m.2 - u * x, 0.);
+        let drueber = |x: f32| m.1 + gaube.hoch(x, 0., 0.);
+        let linie: Vec<_> = (0..=n)
+            .map(|i| {
+                let x = (gaube.rand() + 0.1) * i as f32 / n as f32;
+                // The tiles of the dormer end where the big roof comes up through them.
+                let (mut innen, mut aussen) = (-m.0.abs(), 0.4);
+                for _ in 0..18 {
+                    let z = (innen + aussen) * 0.5;
+                    if drauf(x, z) > drueber(x) { innen = z } else { aussen = z }
+                }
+                (x, (innen + aussen) * 0.5)
+            })
+            .collect();
+        const BREIT: f32 = 0.12;
+        for r in [-1., 1.] {
+            let ring = |&(x, z): &(f32, f32)| {
+                let hub = 0.095;
+                // Narrow where the two meet behind the ridge.
+                let breit = BREIT * (0.3 + x * 2.).min(1.);
+                let (o, h) = ((x - breit).max(0.), z - breit / self.k.max(0.8));
+                [ort(r * o, z, drueber(o) + hub), ort(r * x, z, drueber(x) + hub * 1.2), ort(r * x, h, drauf(x, h) + hub)]
+            };
+            for paar in linie.windows(2) {
+                let (a, b) = (ring(&paar[0]), ring(&paar[1]));
+                for k in 0..2 {
+                    let e = [a[k], b[k], b[k + 1], a[k + 1]];
+                    blech(w, 1., e, (e[0] + e[2]) * 0.5 - Y * 2.);
+                }
+            }
+        }
     }
     /// The same with its middle at `m`.
     pub fn decke_bei(&self, w: &mut Werk, m: V, s: Stoff, c: V) {
@@ -288,7 +353,21 @@ impl Dach {
             w.zug_offen(0.914, s, c * 1.05, &rohr);
             return;
         }
-        let n = (ganz / if s == Stroh { 1.1 } else { 0.4 }).round() as i32;
+        if s == Stroh {
+            let ringe = reet::borte(w, ganz, c, r * z < 0., &|l, d| halb(l, dick * d, true));
+            for (ring, unten) in [(&ringe[0], false), (&ringe[ringe.len() - 1], true)] {
+                let m = ring.iter().fold(X * 0., |a, &b| a + b) * (1. / ring.len() as f32);
+                for q in ring.windows(2) {
+                    let mut d = [m, q[0], q[1]];
+                    if (r * z > 0.) == unten {
+                        d.reverse();
+                    }
+                    w.flaeche(0.914, s, c * 0.55, &d);
+                }
+            }
+            return;
+        }
+        let n = (ganz / 0.4).round() as i32;
         for i in 0..n {
             let e = ganz / n as f32;
             let l = i as f32 * e;
@@ -312,7 +391,10 @@ impl Dach {
         let tiefe = self.tiefe(0.) + 0.07;
         let first = |t: f32| V(0., self.first() + self.auf * t * t + LATTE * (1. + self.k * self.k).sqrt(), t * tiefe);
         if s == Stroh {
-            return reet::first(w, &first, tiefe, self.k, c);
+            // The cap lies over the rolls of both verges.
+            let ueber = 0.24;
+            let weit = |t: f32| first(t) + Z * (t * ueber);
+            return reet::first(w, &weit, tiefe + ueber, self.k, c);
         }
         let g = if gross { 1. } else { 0.62 };
         let k = self.k;
@@ -402,7 +484,7 @@ pub struct Sorte {
 }
 pub fn sorte(s: Stoff) -> Sorte {
     match s {
-        Stroh => Sorte { reihe: 0.62, breit: 0.27, dick: 0.115, ecke: 0.05, wirr: 0.5 },
+        Stroh => Sorte { reihe: reet::LAGE, breit: 0.27, dick: 0.115, ecke: 0.05, wirr: 0.5 },
         Schindel => Sorte { reihe: 0.4, breit: 0.31, dick: 0.052, ecke: 0.035, wirr: 0.36 },
         _ => Sorte { reihe: 0.36, breit: 0.34, dick: 0.058, ecke: 0.085, wirr: 0.05 },
     }
@@ -430,6 +512,30 @@ pub fn tonwahl(s: Stoff, c: V, los: &mut Los) -> V {
         _ if z < 0.42 => V(c.0 * 0.86, c.1 * 1.08, c.2 * 1.25),
         _ => c,
     }
+}
+
+/// A sheet of lead beaten into place, so it bends over its diagonal.
+fn blech(w: &mut Werk, hell: f32, [a, b, c, d]: [V; 4], mitte: V) {
+    for mut e in [[a, b, c], [a, c, d]] {
+        if (e[1] - e[0]).kreuz(e[2] - e[0]).punkt(e[0] - mitte) < 0. {
+            e.reverse();
+        }
+        w.flaeche(0.9165, Eisen, BLEI * hell, &e);
+    }
+}
+
+/// The thick lower edge of a tile, top and bottom left, bottom and top right, or a corner of it. Fired clay has no sharp edges: the light runs
+/// round it from the face that looks towards `auf`. Flat and dark, the short ones at the corners turned into black holes.
+pub fn kante(w: &mut Werk, f: f32, s: Stoff, c: V, p: &[V], auf: V) {
+    let n = (p[1] - p[0]).kreuz(p[2] - p[0]).eins();
+    // What lies lower has more of its own shade.
+    let tief: Vec<bool> = (0..p.len()).map(|i| i == 1 || i == 2 && p.len() == 4).collect();
+    let weich: Vec<V> = tief.iter().map(|&t| (n + auf * if t { 0.3 } else { 0.9 }).eins()).collect();
+    w.gebogen(f, s, c, p, &weich, 0.);
+    // The sunlit tile below it throws some of its warmth back.
+    let c = V(c.0 * 1.12, c.1, c.2 * 0.92);
+    let toene: Vec<V> = tief.iter().map(|&t| c * if t { 0.62 } else { 0.92 }).collect();
+    w.toene(s, &toene);
 }
 
 /// A stretch of roof to be covered: `ort` takes the way down, the place across from -1 to 1 and the height.
@@ -473,8 +579,11 @@ impl Feld<'_> {
                 for q in quer.windows(2) {
                     let ecken = [p(a, q[0], -0.01), p(b, q[0], dick), p(b, q[1], dick), p(a, q[1], -0.01)];
                     w.flaeche(f, s, farbe * 1.03, &ecken);
-                    let u = |q: f32| 500. + (q + 1.) * 0.5 * m as f32;
-                    w.bild(s, &[[u(q[0]), i as f32], [u(q[0]), j as f32], [u(q[1]), j as f32], [u(q[1]), i as f32]]);
+                    // Thatch has no joints to draw.
+                    if s != Stroh {
+                        let u = |q: f32| 500. + (q + 1.) * 0.5 * m as f32;
+                        w.bild(s, &[[u(q[0]), i as f32], [u(q[0]), j as f32], [u(q[1]), j as f32], [u(q[1]), i as f32]]);
+                    }
                     w.flaeche(f, s, farbe * 0.42, &[p(b, q[0], dick), p(b + 0.02, q[0], -0.02), p(b + 0.02, q[1], -0.02), p(b, q[1], dick)]);
                 }
                 i = j;
@@ -500,16 +609,14 @@ impl Feld<'_> {
             for j in 0..ende {
                 let rechts = if j + 1 == ende { m as f32 } else { j as f32 + 1. - versatz + w.los.zw(-wirr, wirr) * 0.5 };
                 let x = |x: f32| 2. * x / m as f32 - 1.;
-                let luft = if s == Stroh { 0. } else { 0.02 };
-                let (a, b) = (x(links + luft), x(rechts - luft));
+                let (a, b) = (x(links + 0.02), x(rechts - 0.02));
                 let breite = rechts - links;
                 links = rechts;
                 let welle = (phase + j as f32 * 0.62 + i as f32 * 0.34).sin();
-                // Bundles end where they like.
-                let lang = if s == Stroh { w.los.zw(0.02, if i == n - 1 { 0.08 } else { 0.24 }) } else { w.los.zw(0.06, 0.16) };
+                let lang = w.los.zw(0.06, 0.16);
                 let unten = l + e * (1. + lang) + 0.018 * welle;
                 let hub = dick * w.los.zw(0.86, 1.28);
-                let kipp = w.los.zw(-0.013, 0.013) * breite.min(1.) * if s == Stroh { 0.5 } else { 1. };
+                let kipp = w.los.zw(-0.013, 0.013) * breite.min(1.);
                 let mut farbe = tonwahl(s, reihe, &mut w.los);
                 if geflickt {
                     let (dx, dy) = (j as f32 - flicken.0, i as f32 - flicken.1);
@@ -519,7 +626,7 @@ impl Feld<'_> {
                 }
                 let cut = ecke.min(e * 0.4);
                 let quer = (cut * 1.1 / breit / breite.max(0.3)).min(0.27) * (b - a);
-                let flach = if s == Stroh { 0.97 } else { 0.86 };
+                let flach = 0.86;
                 let platte = [
                     p(l, a, -0.017),
                     p(unten - cut, a, hub * flach + kipp),
@@ -531,8 +638,9 @@ impl Feld<'_> {
                 w.platte(f, s, farbe, platte);
                 // Rake the lip so the thickness also reads from directly above.
                 let tief = [p(unten - cut + 0.012, a, -0.02), p(unten + 0.018, a + quer, -0.02), p(unten + 0.018, b - quer, -0.02), p(unten - cut + 0.012, b, -0.02)];
+                let auf = (platte[2] - platte[0]).kreuz(platte[3] - platte[0]).eins();
                 for g in 0..3 {
-                    w.flaeche(f, s, farbe * if g == 1 { 0.44 } else { 0.36 }, &[platte[g + 1], tief[g], tief[g + 1], platte[g + 2]]);
+                    kante(w, f, s, farbe, &[platte[g + 1], tief[g], tief[g + 1], platte[g + 2]], auf);
                 }
             }
         }

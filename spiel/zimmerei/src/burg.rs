@@ -11,6 +11,14 @@ const OFFEN: f32 = 0.246;
 const MAUER: [f32; 5] = [1.57, 1.65, 2.202, 2.883, 3.697];
 /// Where the keep stands.
 const FRIED: V = V(-6.105, 0., -2.85);
+/// Where the lord's hall and its chapel stand from the second stage on.
+const PALAS: V = V(-0.57, 0., -3.63);
+const KAPELLE: V = V(5.576, 0., -2.393);
+/// The two storehouses of the city castle, along the wall and looking inwards: angles, and how far from the middle.
+const STADEL: [f32; 2] = [-0.97, 0.87];
+/// The wall walk passes behind them.
+const STADELWEIT: f32 = 8.35;
+const STADELMASS: [f32; 2] = [2.7, 3.];
 /// The wall walk starts with this stage. It lies so far below the top of the wall and is so wide.
 const GANG_AB: u8 = 2;
 const GANG: (f32, f32) = (0.593, 1.144);
@@ -79,6 +87,30 @@ fn verdeckt(stufe: u8, (von, bis): (f32, f32)) -> bool {
 pub fn tuerme(stufe: u8) -> Vec<([f32; 2], f32)> {
     wandtuerme(stufe.min(4)).into_iter().map(|(m, t, _)| ([m.0, m.2], t.r)).collect()
 }
+/// What the buildings take of the yard: name, middle, where they look, width and depth.
+#[cfg(test)]
+pub fn grundrisse(stufe: u8) -> Vec<(&'static str, V, f32, [f32; 2])> {
+    let mut alle = vec![("Fried", FRIED, 0., [4.6, 4.6])];
+    if stufe < 2 {
+        alle.push(("Halle", V(0.716, 0., -2.737), 0., [6.142, 8.166]));
+    } else {
+        // With the buttresses and the steps.
+        alle.extend([("Palas", PALAS, 0., [6.61, 8.35]), ("Kapelle", KAPELLE, 0., [5., 7.75]), ("Kapelle", V(5.576, 0., 2.2), 0., [2.61, 1.6])]);
+    }
+    if stufe == 4 {
+        alle.extend(STADEL.map(|a| ("Stadel", radial(a) * STADELWEIT, a + PI, STADELMASS)));
+    }
+    if stufe >= GANG_AB {
+        let rand = 12.1 - GANG.1;
+        let bis = treppe(MAUER[stufe as usize] - GANG.0, rand).2;
+        for i in 0..4 {
+            let t = (bis - 0.4) / 4.;
+            alle.extend([1., -1.].map(|s| ("Treppe", radial(s * (0.4 + t * (i as f32 + 0.5))) * (rand - 0.515), s * (0.4 + t * (i as f32 + 0.5)), [t * rand, 0.93])));
+        }
+    }
+    alle.extend(wandtuerme(stufe).into_iter().map(|(m, t, _)| ("Turm", m, 0., [t.r * 2.; 2])));
+    alle
+}
 pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     let saat = w.los.0;
     let k = w.los.zw(0.98, 1.09);
@@ -97,10 +129,11 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     if stufe < 2 {
         halle(w, bau, stufe);
     } else {
-        palas(w, bau, V(-0.57, 0., -3.63), k);
+        palas(w, bau, PALAS, k);
         teil(w, 5);
-        kapelle(w, V(5.576, 0., -2.393));
-        bau.lichter.extend([[-0.57, 3.31, 1.06], [5.576, 3.2, 1.72]]);
+        kapelle(w, bau, KAPELLE);
+        teil(w, 9);
+        zwickel(w);
     }
     for (i, (ort, t, fahne)) in wandtuerme(stufe).into_iter().enumerate() {
         teil(w, 10 + i as u64);
@@ -112,11 +145,10 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         }
     }
     if stufe == 4 {
-        for r in [-1., 1.] {
-            teil(w, if r < 0. { 6 } else { 7 });
-            let m = V(r * 6.32, 0., 5.17);
-            wirtschaftsbau(w, m, r);
-            bau.lichter.push((m + V(0., 2.4, 2.4)).ort());
+        // Along the wall, so that the steps of the chapel and the stores stay free.
+        for (i, (r, a)) in [-1., 1.].into_iter().zip(STADEL).enumerate() {
+            teil(w, 6 + i as u64);
+            w.lokal(radial(a) * STADELWEIT, V(-a.cos(), 0., a.sin()), |w| wirtschaftsbau(w, bau, r));
         }
     }
     bau.platz("tor", V(0., 0.043, 12.264), 0.);
@@ -233,24 +265,7 @@ fn ring(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     let n = if w.nah { 60 } else { 30 };
     let h = MAUER[stufe as usize];
     let spanne = TAU - 2. * OFFEN;
-    // In rings, so that snow and rain reach the yard and end where a roof does: one slice from the middle of the keep to
-    // the wall counts as covered, and the yard stayed brown all winter.
-    let ringe: &[f32] = if w.nah { &[0., 0.4, 0.6, 0.8, 1.] } else { &[0., 0.4, 0.7, 1.] };
-    w.zertreten(|w| {
-        for j in 0..=n {
-            let auf = |j: usize| radial(OFFEN + spanne * j as f32 / n as f32) * r;
-            // The last slice is the way in through the gate.
-            let (d, e) = (auf(j), if j == n { auf(0) } else { auf(j + 1) });
-            for u in ringe.windows(2) {
-                let p = |d: V, t: f32| d * t + Y * 0.043;
-                if u[0] == 0. {
-                    w.flaeche(0.02, Erde, BODEN * 1.62, &[p(d, 0.), p(d, u[1]), p(e, u[1])]);
-                } else {
-                    w.flaeche(0.02, Erde, BODEN * 1.62, &[p(d, u[0]), p(d, u[1]), p(e, u[1]), p(e, u[0])]);
-                }
-            }
-        }
-    });
+    innenhof::boden(w, r, stufe);
     if stufe == 0 {
         return palisade(w, h);
     }
@@ -416,6 +431,12 @@ fn palisade(w: &mut Werk, h: f32) {
     }
 }
 
+/// The stairs to a walk so high whose edge lies there: how many steps, how far apart as an angle, and where the last one arrives.
+fn treppe(y: f32, rand: f32) -> (f32, f32, f32) {
+    let stufen = (y / 0.205).ceil();
+    let schritt = 0.225 / (rand - 0.5);
+    (stufen, schritt, 0.4 + stufen * schritt)
+}
 /// The wooden walk along the inside of the wall, and the stairs up to it on both sides of the gate.
 fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32, frei: &dyn Fn(f32, f32) -> bool) {
     let y = h - GANG.0;
@@ -423,9 +444,7 @@ fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32, frei: &dyn 
     let band = |w: &mut Werk, f, s, c, profil: &[(f32, f32)]| ringwand(w, (f, f), s, c, X * 0., profil, OFFEN, TAU - OFFEN, n);
     band(w, 0.37, Balken, HOLZ * 0.8, &[(innen, y), (rand, y), (rand, y - 0.14), (innen, y - 0.14)]);
     // The bays of the railing in which a stair arrives.
-    let stufen = (y / 0.205).ceil();
-    let schritt = 0.225 / (rand - 0.5);
-    let oben = 0.4 + stufen * schritt;
+    let (stufen, schritt, oben) = treppe(y, rand);
     let feld = ((oben - OFFEN) / spanne * n as f32).ceil() as usize;
     for s in [1., -1.] {
         aufgang(w, y, rand, stufen as i32, |i| s * (oben - (stufen - i) * schritt));
@@ -806,14 +825,6 @@ fn halle(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         let (l, d) = if i % 2 == 0 { (b, t) } else { (t, b) };
         w.lokal(m + u.kreuz(Y) * (d * 0.5 - 0.14) + Y * hoch, u, |w| {
             let wand = Wand::neu(l, i, true);
-            if let Some(x) = wand.tuer() {
-                let n = if stufe == 0 { 3 } else { 6 };
-                let h = (fachwerk::UNTEN + hoch) / n as f32;
-                for j in 1..=n {
-                    let y = h * j as f32;
-                    w.block(0.161, Erde, WERKSTEIN * if j % 2 == 0 { 0.92 } else { 1. }, V(x, y * 0.5 - hoch, 0.27 + 0.245 * (n - j) as f32), V(1.42, y, 0.25));
-                }
-            }
             let (s, c) = if stufe == 0 { (Brett, HOLZ) } else { (Putz, HONIG) };
             wand.stelle(w, i % 2 == 0, k, s, c, stufe > 0);
             if stufe > 0 && i % 2 == 1 && w.nah {
@@ -823,15 +834,20 @@ fn halle(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             }
         });
     }
-    w.lokal(m + Y * hoch, X, |w| dach::dach(w, b, t, TRAUFE, k, if stufe == 0 { Stroh } else { Ziegel }, if stufe == 0 { reet::REET * 0.95 } else { ROT }));
-    dorf::kamin(w, bau, m + V(-0.879, hoch + TRAUFE + k * b * 0.5 + 0.625, -1.814), 0.6);
-    bau.lichter.push((m + V(1.142, hoch + 2.441, t / 2. + 0.222)).ort());
+    let (deckung, farbe) = if stufe == 0 { (Stroh, reet::REET * 0.95) } else { (Ziegel, ROT) };
+    let schlot = V(-0.879, TRAUFE + k * b * 0.5 + 0.625, -1.814);
+    w.lokal(m + Y * hoch, X, |w| dach::dach(w, b, t, TRAUFE, k, deckung, farbe).kragen(w, schlot, 0.6, deckung));
+    dorf::kamin(w, bau, m + Y * hoch + schlot, 0.6);
+    let x = m.0 + Wand::neu(b, 0, true).tuer().unwrap();
+    let stufen = stufen(w, x, m.2 + t / 2., if stufe == 0 { 3 } else { 7 }, fachwerk::UNTEN + hoch, 1.42);
+    eingang(bau, stufen);
+    laterne(w, bau, V(x - 0.98, hoch + 2.3, m.2 + t / 2. + 0.4));
 }
 
 /// Byre and armoury beside the gate, stone below, timber above.
-fn wirtschaftsbau(w: &mut Werk, m: V, r: f32) {
-    let (b, t, h) = (2.96, 4.1, 3.1);
-    w.lokal(m, X, |w| {
+fn wirtschaftsbau(w: &mut Werk, bau: &mut Bau, r: f32) {
+    let ([b, t], h) = (STADELMASS, 3.1);
+    {
         w.block(0.114, Bruchstein, SAND, Y * ((h - 0.8) * 0.5), V(b, h + 0.8, t));
         ecksteine(w, 0.12, b, t, 0.04, h);
         w.block(0.43, Balken, EICHE, Y * (h + 0.09), V(b + 0.16, 0.18, t + 0.16));
@@ -857,13 +873,25 @@ fn wirtschaftsbau(w: &mut Werk, m: V, r: f32) {
             });
         }
         dach::dach(w, b, t, h + 1.58, 0.95, Ziegel, ROT);
-    });
+        laterne(w, bau, V(0., 2.86, t * 0.5 + 0.43));
+    }
 }
 
+/// A lantern on a wall, also where the frame is turned.
+fn laterne(w: &mut Werk, bau: &mut Bau, p: V) {
+    dorf::lampe(w, bau, p);
+    if let Some(l) = bau.lichter.last_mut() {
+        *l = (w.ursprung + w.achse * l[0] + Y * l[1] + w.achse.kreuz(Y) * l[2]).ort();
+    }
+}
+
+/// The door of the lord's hall: half its width, how high it goes straight up, and its sill.
+const TUER: (f32, f32, f32) = (0.875, 1.6, 0.53);
 /// The lord's hall: two floors of stone, timber above, a turret on its corner.
 fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
     let (b, t) = (6.61, 8.35);
     let basis = 5.015;
+    let schlot = V(-1.28, TRAUFE + k * b * 0.5 + 0.5, -1.13);
     w.lokal(m, X, |w| {
         w.block(0.126, Bruchstein, SAND, Y * 0.974, V(b - 0.34, 3.548, t - 0.34));
         w.block(0.165, Bruchstein, SAND, Y * 4.116, V(b - 0.34, 2.736, t - 0.34));
@@ -871,13 +899,13 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
         w.block(0.17, Erde, WERKSTEIN * 0.94, Y * 3.02, V(b - 0.2, 0.16, t - 0.2));
         w.block(0.175, Erde, WERKSTEIN * 0.9, Y * 0.282, V(b - 0.12, 0.51, t - 0.12));
         ecksteine(w, 0.172, b - 0.34, t - 0.34, 0.54, 5.26);
-        treppe(w, t / 2., 3);
         for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
             let (l, d) = if i % 2 == 0 { (b, t) } else { (t, b) };
             w.lokal(u.kreuz(Y) * (d / 2. - 0.17), u, |w| {
-                for x in [-1.87, 0., 1.87] {
+                // The keep stands before the front half of the left wall.
+                for x in [-1.87, 0., 1.87].into_iter().filter(|&x| i != 3 || x < 0.) {
                     if i == 0 && x == 0. {
-                        bogen(w, X * x + Y * 0.527, 0.875, 1.6, true);
+                        bogen(w, X * x + Y * TUER.2, TUER.0, TUER.1, true);
                     } else {
                         bogen(w, X * x + Y * 1.162, 0.408, 0.98, false);
                     }
@@ -897,7 +925,7 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
             w.lokal(u.kreuz(Y) * (d / 2. - 0.14) + Y * basis, u, |w| Wand::neu(l, i + 4, false).stelle(w, i % 2 == 0, k, Putz, HONIG, true));
         }
         w.lokal(Y * basis, X, |w| {
-            dach::dach(w, b, t, TRAUFE, k, Ziegel, ROT);
+            dach::dach(w, b, t, TRAUFE, k, Ziegel, ROT).kragen(w, schlot, 0.74, Ziegel);
             if w.nah {
                 for r in [-1., 1.] {
                     for z in [-1.] {
@@ -916,8 +944,12 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
         });
         turm::erker(w, V(2.62, 0., 3.9), 0.86, 4.6, 10.6, 3.5, DACHROT);
     });
-    let schlot = m + V(-1.28, basis + TRAUFE + k * b * 0.5 + 0.5, -1.13);
-    dorf::kamin(w, bau, schlot, 0.74);
+    let wand = m.2 + t / 2. - 0.17;
+    w.blaetter.push(((m + V(0., TUER.2, wand - m.2 + 0.006)).ort(), 2. * TUER.0 + 0.18, TUER.1 + TUER.0 + 0.1));
+    let stufen = stufen(w, m.0, m.2 + t / 2., 3, TUER.2, 2.61);
+    eingang(bau, stufen);
+    laterne(w, bau, V(m.0 + 1.3, 2.86, wand + 0.44));
+    dorf::kamin(w, bau, m + Y * basis + schlot, 0.74);
 }
 
 /// The far shape of a dormer.
@@ -970,11 +1002,18 @@ fn balkon(w: &mut Werk, y: f32) {
 pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
     let p = p + Z * 0.016;
     let m = p + Y * h;
-    let (s, c) = if tuer { (Brett, HOLZ) } else { (Glas, FENSTER) };
+    let (s, c) = (Glas, FENSTER);
     w.loch(p + Z * 0.006, r, h);
     // The leaf hangs a little before the dark of the opening.
     let blatt = Z * 0.024;
-    w.tafel(0.946, s, c, p + Y * (h / 2.) + blatt, Y * (h / 2.), -X * r);
+    if tuer {
+        // The grain of the boards has dice of its own, the house around stays as it is.
+        let los = w.los;
+        fachwerk::fluegel(w, p - Z * 0.02, r, h);
+        w.los = los;
+    } else {
+        w.tafel(0.946, s, c, p + Y * (h / 2.) + blatt, Y * (h / 2.), -X * r);
+    }
     if !w.nah {
         return;
     }
@@ -992,7 +1031,9 @@ pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
     for i in 0..n {
         let a = richtung(i);
         let b = richtung(i + 1);
-        w.flaeche(0.946, s, c, &[m + blatt, m + a * r + blatt, m + b * r + blatt]);
+        if !tuer {
+            w.flaeche(0.946, s, c, &[m + blatt, m + a * r + blatt, m + b * r + blatt]);
+        }
         let farbe = steinton(w);
         let d = m + Z * 0.075;
         let breite = if i == n / 2 { 0.25 } else { 0.17 };
@@ -1014,11 +1055,6 @@ pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
         if r > 0.25 {
             w.block(0.956, Balken, HOLZ, m + Z * 0.02, V(2. * r, 0.06, 0.051));
         }
-    } else {
-        for y in [0.42, h * 0.75] {
-            w.seiten(0.971, Eisen, METALL, p + Y * y + Z * 0.028, V(2. * r, 0.097, 0.055), &[Z, Y, -Y]);
-        }
-        w.seiten(0.972, Eisen, METALL * 1.5, p + V(r * 0.6, h * 0.55, 0.045), V(0.11, 0.11, 0.09), &[Z, X, -X, Y, -Y]);
     }
 }
 
@@ -1059,11 +1095,12 @@ fn rose(w: &mut Werk, p: V, r: f32) {
     }
 }
 
-fn kapelle(w: &mut Werk, m: V) {
+fn kapelle(w: &mut Werk, bau: &mut Bau, m: V) {
     let (b, t, h, k) = (4.263, 7.751, 5.08, 1.24);
     w.lokal(m, X, |w| {
         w.block(0.119, Erde, WERKSTEIN * 0.9, Y * 0.082, V(b + 0.202, 1.764, t + 0.204));
-        treppe(w, t / 2. + 0.102, 5);
+        stufen(w, 0., t / 2. + 0.102, 5, 0.954, 2.61);
+        laterne(w, bau, V(1.36, 2.86, t / 2. + 0.44));
         w.block(0.225, Bruchstein, SAND * 1.12, Y * ((h + 0.95) * 0.5), V(b, h - 0.95, t));
         ecksteine(w, 0.23, b, t, 0.98, h);
         for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
@@ -1101,9 +1138,32 @@ fn kapelle(w: &mut Werk, m: V) {
     });
 }
 
-fn treppe(w: &mut Werk, z: f32, n: i32) {
-    for j in 1..=n {
-        let h = if n == 3 { 0.164 } else { 0.184 } * j as f32;
-        w.block(0.193, Erde, WERKSTEIN * if j % 2 == 0 { 0.9 } else { 1. }, Y * (0.04 + h * 0.5) + Z * (z + 0.29 * (n - j) as f32 + 0.144), V(2.61, h, 0.296));
+/// Where the hall and the chapel nearly touch, the masons have walled up the gap: only a slit is left.
+fn zwickel(w: &mut Werk) {
+    for (z, u) in [(0.12, 1.), (-5.98, -1.)] {
+        w.lokal(V(3.06, 0., z), X * u, |w| {
+            let (b, h, t) = (1.04, 4.3, 0.5);
+            w.block(0.224, Bruchstein, SAND * 0.97, Y * ((h - 0.8) * 0.5), V(b, h + 0.8, t));
+            // Sloping slabs throw the water off to the front.
+            w.balken(0.228, Erde, WERKSTEIN * 0.95, V(0., h - 0.02, t * 0.5 + 0.07), V(0., h + 0.34, -t * 0.5), 0.11, b);
+            bogen(w, V(0., 1.9, t * 0.5), 0.1, 0.62, false);
+        });
     }
+}
+
+/// Dressed steps before a wall at `z`, `hoch` altogether. As deep as those of the houses, so that the feet find them (`Bau::stufe`).
+fn stufen(w: &mut Werk, x: f32, z: f32, n: i32, hoch: f32, breit: f32) -> [f32; 4] {
+    for j in 1..=n {
+        let h = hoch * j as f32 / n as f32;
+        w.block(0.193, Erde, WERKSTEIN * if j % 2 == 0 { 0.9 } else { 1. }, V(x, h * 0.5 - 0.05, z + 0.277 * (n - j) as f32 + 0.138), V(breit, h + 0.1, 0.282));
+    }
+    [x, z, n as f32, hoch]
+}
+
+/// The door people go through, its steps, and the way from there across the yard and out of the gate.
+fn eingang(bau: &mut Bau, stufen: [f32; 4]) {
+    let [x, z, n, _] = stufen;
+    let fuss = z + n * 0.277;
+    (bau.tuer, bau.treppe) = ([x, fuss + 0.14], Some(stufen));
+    bau.hof = innenhof::gang(x, fuss);
 }

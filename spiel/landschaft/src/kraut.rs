@@ -373,6 +373,9 @@ impl Kraut {
     }
     fn bepflanze(&self, land: &Land, f: &Flaeche, knoten: &mut Gd<Node3D>, gruppen: &mut Vec<Gruppe>) {
         let (s, c) = f.dreh.sin_cos();
+        if f.art == Belag::Burghof {
+            return;
+        }
         if matches!(f.art, Belag::Hof | Belag::Weide | Belag::Markt | Belag::Beet | Belag::Acker) {
             let mut z = Zufall(0x43f81ef8 + f.ort[0].to_bits() as u64);
             let mut rand: [Vec<Transform3D>; 3] = Default::default();
