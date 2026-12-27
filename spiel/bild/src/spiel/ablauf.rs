@@ -251,6 +251,8 @@ impl Spiel {
         heil::regt(ruht, "Aufbau", || {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
+            t.lager.zeige(&self.welt, &mut t.haeuser, &t.leute, abend, dt * tempo);
+            (t.aufbau.lager, t.aufbau.lagerglut) = t.lager.stuecke(abend);
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, &t.natur.wetter(), tempo, dt);
             for ort in t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });

@@ -10,7 +10,8 @@ pub(crate) fn anfangsbauten() -> usize {
 /// What lies on the ground: yards, fields, gardens, lanes.
 pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     let mut f = vec![];
-    for b in &welt.bauten {
+    f.extend(crate::lagerplatz::hoefe(welt));
+    for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
         let mass = b.art.plan().mass;
         let art = match b.art {
             Art::Acker if b.fortschritt >= 1. => Belag::Acker,

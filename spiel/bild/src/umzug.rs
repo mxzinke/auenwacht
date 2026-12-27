@@ -379,6 +379,7 @@ impl Spiel {
             let gewerke = lade("Gewerke", || gewerk::Gewerke::neu(&mut b));
             atme();
             let mut aufbau = lade("Aufbauten", || aufbau::Aufbauten::neu(&mut b));
+            let lager = lade("Lagerplatz", || lagerplatz::Lagerplatz::neu(&mut b));
             let fest = lade("Festplatz", || festplatz::Festplatz::neu(&mut b));
             let winter = lade("Winterzeichen", || winterzeichen::Winterzeichen::neu(&mut b));
             atme();
@@ -427,6 +428,7 @@ impl Spiel {
                 geraetschaft,
                 gewerke,
                 aufbau,
+                lager,
                 braende: brand::Braende::neu(),
                 fest,
                 winter,
