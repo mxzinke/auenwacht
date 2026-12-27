@@ -59,6 +59,9 @@ Was hier geändert wurde und andere mit trifft:
 - `gedeckt()` in `zimmerei/src/lib.rs`: Einzelne Balken zählen für begangenen Boden nicht mehr als Dach.
 - `wehe()`: runde Haufen statt Stern, auch bei Mehl in der Mühle, Stroh im Stall und Mehl in der Backstube.
 - `geraetewechsel()`: Ein Gerät kehrt an seinen Platz zurück, auch wenn dazwischen die Bewegung wechselt. Trifft Schmiedehammer, Brotschieber, Angel.
+- `schritt.rs`: Zu einer Garbe in einem ringsum zugebauten Feld steigt man über den Zaun, statt sie aus 10 m Entfernung aufzuheben. Fiel beim Prüfen auf (`keine_ware_springt`, Saat 2).
+- `hole()` in `leute/plan.rs`: Was auf einem Bock liegt, nimmt man immer von vorn.
+- `pruefbefehle.rs`: `blick` nimmt wie `sicht` eine sechste Zahl für die Höhe, für Filme unter einem Dach.
 - `vorrat.rs`: `FASSUNG` 3, `godot/vorrat.sh` muss neu gerechnet werden.
 
 ## Offen
