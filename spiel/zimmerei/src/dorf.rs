@@ -67,15 +67,15 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         if let Some(x) = wand.tuer() {
             tuer = x;
         }
+        // The turrets hang on both ends of one diagonal.
+        let wand = if art == Taverne { wand.turm(if i % 2 == 0 { 1. } else { -1. }) } else { wand };
         w.lokal(Y * sockel + u.kreuz(Y) * (d / 2. - 0.14), u, |w| wand.stelle(w, i % 2 == 0, k, putz.0, putz.1, i == 0));
     }
     let first = tiefe + 2. * vor;
-    let form = dach::Dach::neu(b, first, TRAUFE, k).weit(0.66, 0.42);
-    w.lokal(Y * sockel, X, |w| form.decke(w, s, c));
+    let form = dach::Dach::neu(b, first, h, k).weit(0.66, 0.42);
+    let turm = |r: f32| (art == Taverne).then_some(ecke::Durchlass { m: V(b / 2. - 0.08, 0., tiefe / 2. - 0.08) * r, r: 0.89, n: 8 });
+    ecke::mit_durchlass(w, turm(1.), |w| ecke::mit_durchlass(w, turm(-1.), |w| form.decke(w, s, c)));
     dachdecker::plane(w, bau, X, first, &form);
-    if let Some(f) = &mut bau.form {
-        f.boden = sockel;
-    }
     if art != Handwerkerhaus && art != Bauernhof {
         fachwerk::balkon(w, V(0., h + 0.02, tiefe / 2. + vor - 0.05), 2.3, 0.84, vor + 0.02);
     }
@@ -88,7 +88,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     lampe(w, bau, V(tuer - neben, 2.42 + if art == Berghuette { sockel } else { 0. }, z + 0.231));
     let schlot = V(-1.154, h + b * k * 0.5 + 0.9, -z * 0.5);
     kamin(w, bau, schlot, 0.84);
-    w.lokal(Y * sockel, X, |w| form.kragen(w, schlot, 0.84, s));
+    form.kragen(w, schlot, 0.84, s);
     match art {
         Bauernhof => {
             heu::haufen(w, V(-0.74, 0., z + 0.93), 0.971, 0);
@@ -130,8 +130,10 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
                     bank(w, p + Z * (j * 0.802), 2.245);
                 }
             }
-            ecke::haengeturm(w, V(b / 2. - 0.52, 0., tiefe / 2. - 0.48), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
-            ecke::haengeturm(w, V(0.52 - b / 2., 0., 0.48 - tiefe / 2.), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
+            let decke = ecke::Decke { form: &form, achse: X, um: X * 0. };
+            for d in [1., -1.].into_iter().filter_map(turm) {
+                ecke::erker(w, d, decke, sockel + 0.47, h - 0.1, 2.8, dach::dachton(s, c));
+            }
             haus::vordach(w, 0., z, None);
             bau.platz("bier", V(3.135, 0.935, z + 0.993), 0.);
             bau.platz("wein", V(-3.135, 0.935, z + 0.993), 0.);

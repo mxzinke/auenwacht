@@ -345,7 +345,7 @@ impl Hoefe {
             self.wurzel.add_child(&m);
             self.graeber = Some((zu, m));
         }
-        self.wagen.zeige(welt, haeuser, tiere, leute, dt);
+        self.wagen.zeige(welt, haeuser, tiere, leute, abend, tempo * dt, dt);
     }
     /// The yards of houses that are gone go too.
     fn raeume(&mut self, welt: &Welt) {

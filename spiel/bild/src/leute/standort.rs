@@ -220,6 +220,28 @@ impl Figur {
             self.knoten.set_transform(Transform3D::new(dreh, p));
         }
     }
+    /// Both hands on the tree that is being raised, and off it again.
+    pub(super) fn packt_an(&mut self, m: &Mensch, welt: &Welt, dt: f32) {
+        let baum = welt.hebt(m).filter(|_| self.zeigt);
+        if baum.is_none() && self.greifer.is_none() {
+            return;
+        }
+        let mut g = self.greifer.take().unwrap_or_else(|| crate::greifen::Greifer::an(&mut self.gestell));
+        let fest = {
+            let mut b = g.bind_mut();
+            if let Some(a) = baum {
+                let ((s, c), (w, q)) = (regeln::festbau::neigung(a.stand).sin_cos(), a.dreh.sin_cos());
+                b.stamm = (Vector3::new(a.ort[0], welt.land.y(a.ort), a.ort[1]), Vector3::new(s * w, c, s * q), 0.12);
+            }
+            b.fest = (b.fest + if baum.is_some() { 2.5 } else { -3. } * dt).clamp(0., 1.);
+            b.fest
+        };
+        if fest > 0. || baum.is_some() {
+            self.greifer = Some(g);
+        } else {
+            g.queue_free();
+        }
+    }
     /// Tells the feet whether to stay where they are set down. True if they are near enough to be seen.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn setze_fuesse(&mut self, m: &Mensch, u: &Umstand, haeuser: &Haeuser, feld: &Blickfeld, p: Vector3, wand: bool, dt: f32) -> bool {

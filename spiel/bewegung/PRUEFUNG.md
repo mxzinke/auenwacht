@@ -122,7 +122,10 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `essen`, `essen_boden`, `essen_stehen` | Mittag, Fest | 25.12.2026 |
 | `trinken`, `sitzen_trinken`, `anstossen` | Schenke, Fest | 25.12.2026 |
 | `tanzen`, `tanzen_2`, `paartanz`, `paartanz_2` | Fest, Hochzeit | 25.12.2026 |
+| `reigen`, `reigen_steht` | um den Maibaum, das Band in der linken Hand | 27.12.2026 |
 | `musizieren`, `jonglieren` | Spielmann, Gaukler | 25.12.2026 |
+| `fiedeln` | Fiedel-Frieder | 27.12.2026 |
+| `gehen_stab` | Pilger | 27.12.2026 |
 | `jubeln`, `staunen`, `bestaunen`, `verbeugen`, `neigen`, `knicks` | Fest, Fund, Besuch | 25.12.2026 |
 | `umarmen`, `umarmen_paar`, `trauern`, `weinen` | Hochzeit, Wiedersehen, Grab | 25.12.2026 |
 | `suchen`, `rufen`, `klopfen` | kleine Geschichten | 25.12.2026 |

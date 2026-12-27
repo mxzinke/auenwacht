@@ -39,10 +39,13 @@ fn gleich_beschaeftigt(m: &Mensch) -> bool {
 #[derive(Default)]
 pub struct Fackeln {
     traeger: HashMap<u32, (u32, f32)>,
+    /// Whoever takes a torch to the great fire of midsummer.
+    fest: Option<u32>,
     vorrat: Option<crate::feuer::Vorrat>,
 }
 impl Fackeln {
     pub fn waehle(&mut self, welt: &Welt, dunkel: bool, dt: f32) {
+        self.fest = welt.feiert().filter(|f| f.feuer.is_none()).and_then(|_| welt.leute.iter().find(|m| regeln::johanni::traegt_feuer(m))).map(|m| m.id);
         self.traeger.retain(|b, _| dunkel && welt.banden.iter().any(|x| x.id == *b));
         for b in welt.banden.iter().filter(|b| dunkel && !b.dieb && b.lager.is_none() && !b.rast) {
             let da = |m: &&Mensch| m.rolle == Rolle::Raeuber(b.id) && !m.fort && !welt.ist_dieb(m);
@@ -74,7 +77,8 @@ impl Fackeln {
         }
     }
     pub fn hat(&self, id: u32) -> Option<u32> {
-        self.traeger.iter().find(|t| t.1.0 == id).map(|t| *t.0)
+        // No band has this number.
+        (self.fest == Some(id)).then_some(u32::MAX).or_else(|| self.traeger.iter().find(|t| t.1.0 == id).map(|t| *t.0))
     }
     pub fn neu(&mut self, eltern: &mut Gd<Node3D>) -> Fackel {
         Fackel::neu(eltern, self.vorrat.get_or_insert_with(crate::feuer::Vorrat::neu))
@@ -129,6 +133,8 @@ impl Fackel {
         let vor = match m.haltung {
             // At the thatch it is held out low.
             Haltung::Suchen => 1.05,
+            // Into the straw at the foot of the great fire.
+            Haltung::Zeigen => 3.,
             Haltung::Schlag | Haltung::Abwehr => 0.55,
             Haltung::Rennen => 0.5,
             _ => 0.28,

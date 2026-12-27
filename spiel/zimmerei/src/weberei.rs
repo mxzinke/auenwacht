@@ -113,7 +113,7 @@ fn schuh(w: &mut Werk) {
         w.block(0.992, Tuch, LEDER * 0.4, V(0.005, 0.006, 0.), V(0.25, 0.012, 0.088));
     }
 }
-fn krug(w: &mut Werk, p: V) {
+pub(super) fn krug(w: &mut Werk, p: V) {
     let ton = V(0.62, 0.26, 0.12);
     let n = if w.nah { 12 } else { 5 };
     w.kranz(0.988, Erde, ton, p, &[(0.05, 0.), (0.085, 0.06), (0.09, 0.12), (0.055, 0.2), (0.058, 0.25), (0.046, 0.25), (0.04, 0.2)], n);

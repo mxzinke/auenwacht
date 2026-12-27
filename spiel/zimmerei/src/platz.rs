@@ -195,8 +195,8 @@ fn spur(w: &mut Werk, p: V, x: V, z: V, c: V, boden: &Boden) {
         }
     }
 }
-/// A patch of trodden ground.
-pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
+/// A patch of trodden ground, or of what lies on a table or in an oven, there from the threshold `f` on.
+pub fn fleck(w: &mut Werk, f: f32, p: V, x: V, z: V, c: V) {
     let weit: [f32; 11] = std::array::from_fn(|_| w.los.zw(0.67, 1.05));
     // Between two corners once further out, once further in: nobody treads a polygon.
     let ring: [V; 22] = std::array::from_fn(|i| {
@@ -206,7 +206,7 @@ pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
     });
     w.zertreten(|w| {
         for i in 0..22 {
-            w.flaeche(0.088, Erde, c, &[p, ring[i], ring[(i + 1) % 22]]);
+            w.flaeche(f, Erde, c, &[p, ring[i], ring[(i + 1) % 22]]);
         }
     });
 }

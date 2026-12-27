@@ -275,6 +275,10 @@ pub enum Wirkung {
     Festbau(u32, u8),
     Festheben(u32, u8, u8),
     Festleiter(u32, u8, u8, bool),
+    /// Holds the torch to the great fire of this feast.
+    Zuenden(u32),
+    /// Dances round the maypole with this ribbon.
+    Reigen(u32, u8, u8),
     Umarme(u32),
     /// Goes up to this one with open arms.
     Arme(u32),
@@ -354,6 +358,7 @@ impl Wirkung {
             | Entasten(..)
             | Festbau(..)
             | Festheben(..)
+            | Reigen(..)
             | Gespann(_, crate::gespann::Schirr::Zurueck)
             | Zurueck(_)
             | Stube(..)

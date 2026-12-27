@@ -540,64 +540,179 @@ pub fn erntegaben(w: &mut Werk, saat: u64) {
         spuren::kuerbis(w, f, V(p.0 * s, p.1, p.2), r, c);
     }
 }
-/// A wreath of green and flowers on a pole, at midsummer.
+/// What blooms at midsummer: daisy, poppy, St John's wort, cornflower.
+const JOHANNIBLUMEN: [V; 4] = [LEINEN, V(1.05, 0.1, 0.06), V(1.25, 0.8, 0.07), V(0.24, 0.4, 1.05)];
+/// A wreath of green and flowers on a pole, at midsummer, with a garland wound up to it.
 pub fn kranzpfahl(w: &mut Werk) {
-    w.pfahl(0.15, -Y * 0.3, 3.2, 0.1);
-    let (o, r) = (V(0., 2.42, 0.09), 0.44);
+    let mut los = w.los;
+    w.rund(0.15, Balken, EICHE, -Y * 0.3, Y * 2.9, 0.055);
+    // It is tied to the pole behind it and looks both ways: people stand all round.
+    let (o, r) = (V(0., 2.4, 0.1), 0.44);
     let n = if w.nah { 22 } else { 8 };
     let punkt = |t: f32| o + X * (r * t.cos()) + Y * (r * t.sin());
     for i in 0..n {
         let [a, b] = [i, i + 1].map(|i| punkt(TAU * i as f32 / n as f32));
-        w.brett(0.5, GRUEN * 0.6, a, b, if w.nah { 0.07 } else { 0.17 });
+        w.brett(0.5, GRUEN * 0.6, a, b, if w.nah { 0.08 } else { 0.17 });
     }
+    let ranke = |t: f32, vor: f32| kreis(t * 2.6 * TAU) * (0.055 + vor) + Y * (0.35 + 1.62 * t);
     if w.nah {
-        for i in 0..90 {
+        for i in 0..34 {
+            let [a, b] = [i, i + 1].map(|i| ranke(i as f32 / 34., 0.012));
+            w.brett(0.6, GRUEN * 0.55, a, b, 0.026);
+            let aus = (kreis((i as f32 + 0.5) / 34. * 2.6 * TAU) + Y * los.zw(-0.5, 0.7)).eins();
+            w.laub(a, a + aus * 0.07, GRUEN * los.zw(0.6, 1.25), 0.046);
+            if i % 5 == 2 {
+                w.laub(b, b + aus * 0.045, JOHANNIBLUMEN[i / 5 % 4], 0.047);
+            }
+        }
+        for i in 0..110 {
             let t = i as f32 * 2.4;
             let q = i as f32 * 1.7;
             let weg = (X * t.cos() + Y * t.sin()) * q.cos() + Z * q.sin();
             let p = punkt(t) + weg * 0.04;
-            let c = GRUEN * w.los.zw(0.6, 1.2);
+            let c = GRUEN * los.zw(0.6, 1.2);
             w.laub(p, p + weg * 0.09 + X * (-0.05 * t.sin()) + Y * (0.05 * t.cos()), c, 0.05);
         }
-        for i in 0..16 {
-            let t = TAU * i as f32 / 16.;
-            let p = punkt(t) + Z * 0.075;
-            let c = [LEINEN, V(1.05, 0.1, 0.06), V(1.25, 0.8, 0.07), V(0.24, 0.4, 1.05)][i % 4];
-            w.laub(p, p + Z * 0.035, c, 0.075);
-            w.laub(p + Z * 0.012, p + Z * 0.05, c * 1.12, 0.05);
+        for i in 0..44 {
+            // In front, outside, behind, inside, never in rank and file.
+            let t = TAU * (i as f32 + los.zw(-0.3, 0.3)) / 44.;
+            let q = [1.35, 0.5, -1.4, 1.9][i % 4] + los.zw(-0.35, 0.35);
+            let weg = (X * t.cos() + Y * t.sin()) * q.cos() + Z * q.sin();
+            let p = punkt(t) + weg * 0.07;
+            w.laub(p, p + weg * 0.035, JOHANNIBLUMEN[(i / 4 + i) % 4] * los.zw(0.9, 1.1), los.zw(0.048, 0.066));
         }
         for i in 0..4 {
             band(w, i, punkt(-PI / 2. + 0.25 * (i as f32 - 1.5)) + Z * 0.03, Z, 0.9, [LEINEN, OXID, STROH, BLAU][i]);
         }
+    } else {
+        for i in 0..5 {
+            let [a, b] = [i, i + 1].map(|i| ranke(i as f32 / 5., 0.));
+            w.brett(0.6, GRUEN * 0.6, a, b, 0.09);
+        }
+        for i in 0..12 {
+            let p = punkt(TAU * i as f32 / 12.);
+            w.laub(p - Z * 0.11, p + Z * 0.11, JOHANNIBLUMEN[i % 4] * 0.8, 0.05);
+        }
     }
     w.kranz(1., Balken, STROH, Y * 2.88, &[(0.07, 0.), (0.1, 0.09), (0., 0.2)], 7);
 }
-/// The great fire of midsummer: logs set up taller than a man inside a ring of stones.
-pub fn grossfeuer(w: &mut Werk, bau: &mut Bau) {
-    bau.lichter.push([0., 1.2, 0.]);
-    bau.rauch.push([0., 2.4, 0.]);
-    let n = if w.nah { 20 } else { 9 };
-    w.kranz(0.05, Erde, METALL, X * 0., &[(1.0, -0.05), (0.9, 0.05), (0., 0.08)], n);
-    if w.nah {
-        for i in 0..22 {
-            let p = kreis(i as f32 * TAU / 22.) * 1.0;
-            let h = w.los.zw(0.15, 0.25);
-            let c = STEIN * w.los.zw(0.6, 1.2);
-            w.kranz(0.15, Bruchstein, c, p, &[(0.13, -0.04), (0.15, h * 0.5), (0.1, h), (0., h + 0.02)], 6);
+/// A stone as it was picked off the field: three uneven rings and a flat back, no two alike.
+fn feldstein(w: &mut Werk, f: f32, c: V, p: V, r: f32, h: f32, los: &mut Los) {
+    let n = 7;
+    let (lang, dreh) = (los.zw(0.85, 1.3), los.zw(0., TAU));
+    let schief = kreis(los.zw(0., TAU)) * los.zw(0.1, 0.35);
+    let ecken: Vec<f32> = (0..n).map(|_| los.zw(0.86, 1.12)).collect();
+    let ringe: Vec<Vec<V>> = [(0.88, -0.05), (1., 0.3), (0.86, 0.72), (0.5, 1.)]
+        .iter()
+        .map(|&(q, y)| {
+            (0..n)
+                .map(|k| {
+                    let d = kreis(k as f32 * TAU / n as f32 + dreh);
+                    let platt = kreis(dreh) * (d.punkt(kreis(dreh)) * (lang - 1.));
+                    let q = (d + platt) * (r * q * ecken[k]);
+                    p + q + Y * (h * y * (1. + 0.9 * q.punkt(schief) / r))
+                })
+                .collect()
+        })
+        .collect();
+    for (a, b) in ringe.iter().zip(&ringe[1..]) {
+        for k in 0..n {
+            let j = (k + 1) % n;
+            w.flaeche(f, Bruchstein, c, &[a[k], a[j], b[j], b[k]]);
         }
     }
-    let m = if w.nah { 15 } else { 5 };
+    w.flaeche(f, Bruchstein, c * 1.08, &ringe[3]);
+}
+/// How far the feet of its poles stand apart, and where they lean against each other.
+const STOSSFUSS: f32 = 0.8;
+const STOSSKREUZ: f32 = 1.95;
+/// The great fire of midsummer: poles leant together higher than a man, stuffed with brushwood and straw, in a ring of field
+/// stones. What it leaves behind is `grossasche`.
+pub fn grossfeuer(w: &mut Werk, bau: &mut Bau) {
+    let mut los = w.los;
+    bau.lichter.push([0., 1.2, 0.]);
+    bau.rauch.push([0., 2.4, 0.]);
+    if w.nah {
+        for i in 0..19 {
+            let r = los.zw(0.11, 0.17);
+            let h = r * los.zw(1.0, 1.35);
+            let p = kreis((i as f32 + los.zw(-0.22, 0.22)) * TAU / 19.) * los.zw(1.06, 1.16);
+            let c = STEIN * los.zw(0.6, 1.2);
+            feldstein(w, 0.15, c, p, r, h, &mut los);
+        }
+    } else {
+        w.kranz(0.15, Bruchstein, STEIN, X * 0., &[(1.24, 0.), (1.2, 0.15), (1.04, 0.16), (1., 0.)], 11);
+    }
+    // Crosswise at the bottom, so that air gets under it.
+    for i in 0..5 {
+        let d = kreis(i as f32 * 1.26) * los.zw(0.46, 0.6);
+        let h = Y * (0.07 + 0.1 * i as f32);
+        w.rund(0.17, Balken, EICHE * los.zw(0.7, 1.2), h - d, h + d, 0.065);
+    }
+    // Straw to catch the torch, brushwood over it.
+    let (halme, reiser) = if w.nah { (46, 64) } else { (6, 10) };
+    let dick = if w.nah { 1. } else { 3.2 };
+    for i in 0..halme {
+        let a = kreis(i as f32 * 2.399);
+        let p = a * los.zw(0.12, 0.5) + Y * los.zw(0.05, 0.5);
+        let q = p + (a * los.zw(0.1, 0.8) + Y * los.zw(-0.1, 0.9)).eins() * los.zw(0.22, 0.42);
+        w.brett(0.3, STROH * los.zw(0.55, 0.95), p, q, 0.02 * dick);
+    }
+    for i in 0..reiser {
+        let a = i as f32 * 2.399;
+        let t = i as f32 / reiser as f32;
+        let p = kreis(a) * los.zw(0.3, 0.62) * (1. - 0.4 * t) + Y * (0.1 + 0.55 * t);
+        let q = kreis(a + los.zw(0.6, 1.7)) * los.zw(0.06, 0.3) + Y * (p.1 + los.zw(0.55, 1.05));
+        w.brett(0.24 + 0.4 * t, V(0.36, 0.23, 0.15) * los.zw(0.6, 1.2), p, q, 0.024 * dick);
+    }
+    let m = if w.nah { 17 } else { 8 };
     for i in 0..m {
-        let a = i as f32 * TAU / m as f32;
+        // Each passes beside the middle, so they hold each other and none runs through another. In two layers.
         let t = i as f32 / m as f32;
-        let (fuss, kopf) = (kreis(a) * 0.74, kreis(a + 2.7) * 0.13 + Y * w.los.zw(1.9, 2.3));
-        let (c, r) = (EICHE * w.los.zw(0.7, 1.4), if w.nah { w.los.zw(0.055, 0.085) } else { 0.12 });
-        w.rund(0.25 + 0.7 * t, Balken, c, fuss, kopf, r);
+        let a = i as f32 * 5. * TAU / m as f32 + los.zw(-0.06, 0.06);
+        let d = if i % 2 == 0 { 0.12 } else { 0.21 };
+        let weit = STOSSFUSS * los.zw(0.93, 1.08);
+        let quer = (d / weit).asin();
+        let hin = (kreis(a + PI + quer), (weit * weit - d * d).sqrt());
+        let fuss = kreis(a) * weit;
+        let steil = (hin.0 * hin.1 + Y * (STOSSKREUZ + los.zw(-0.05, 0.12))) * (1. / hin.1);
+        let kopf = fuss + steil * (hin.1 + los.zw(0.03, 0.2));
+        let (c, r) = (EICHE * los.zw(0.65, 1.35), if w.nah { los.zw(0.045, 0.068) } else { 0.075 });
+        // Three hold each other: they are set up, and in the end fall, as one.
+        w.rund(0.25 + 0.72 * t.max(0.12), Balken, c, fuss - Y * 0.03, kopf, r);
     }
-    for i in 0..3 {
-        let d = kreis(i as f32 * PI / 3.) * 0.5;
-        w.rund(0.2, Balken, EICHE, Y * (0.2 + 0.08 * i as f32) - d, Y * (0.2 + 0.08 * i as f32) + d, 0.07);
+}
+/// Its ashes in the basket they are carried away in, measured from the handle like the basket itself.
+pub fn korbasche() -> Bau {
+    modell([0.4, 0.4], Los(5), |w, _| {
+        let mitte = X * 0.18;
+        w.kranz(1., Erde, crate::lager::KALT * 1.5, mitte, &[(0.158, 0.012), (0.1, 0.05), (0.04, 0.068), (0., 0.07)], 12);
+        for i in 0..9 {
+            let (d, r) = (i as f32 * 2.399, 0.014 * (i as f32 + 1.).sqrt());
+            let p = mitte + kreis(d) * (r * 3.) + Y * (0.068 - r * 1.1);
+            w.kranz(1., Erde, crate::lager::KOHLE * 1.5, p, &[(0.016, -0.01), (0.013, 0.012), (0., 0.016)], 5);
+        }
+    })
+}
+/// What is left of it in the morning: a pale heap, and in a star around it the black ends that stuck out of the flames.
+pub fn grossasche(w: &mut Werk) {
+    let mut los = w.los;
+    let n = if w.nah { 20 } else { 9 };
+    let null = X * 0.;
+    w.kranz(0.05, Erde, crate::lager::KOHLE * 1.6, null, &[(0.98, 0.), (0.86, 0.05), (0.5, 0.09), (0., 0.1)], n);
+    for i in 0..if w.nah { 15 } else { 6 } {
+        let (a, r) = (i as f32 * 2.399, los.zw(0.04, 0.062));
+        let aussen = kreis(a) * los.zw(0.68, 0.94) + Y * los.zw(0.05, 0.1);
+        let innen = kreis(a + los.zw(-0.35, 0.35)) * los.zw(0.2, 0.42) + Y * los.zw(0.1, 0.17);
+        w.rund(0.12 + 0.03 * i as f32, Erde, crate::lager::KOHLE * los.zw(1., 2.6), innen, aussen, r);
     }
-    // Lit once the last pole leans on it, by bild/src/feuer.rs. By the morning the poles have fallen in, last come first gone.
-    w.kranz(0.2, Erde, crate::lager::ASCHE, X * 0., &[(0.72, 0.06), (0.45, 0.12), (0., 0.15)], n);
+    let hell = crate::lager::KALT;
+    w.kranz(0.6, Erde, hell * 0.75, V(0.04, 0., -0.03), &[(0.7, 0.05), (0.52, 0.11), (0.26, 0.155), (0., 0.17)], n);
+    w.kranz(0.8, Erde, hell, V(-0.05, 0., 0.04), &[(0.44, 0.1), (0.3, 0.165), (0.12, 0.2), (0., 0.205)], n);
+    for i in 0..if w.nah { 26 } else { 0 } {
+        let p = kreis(i as f32 * 2.399) * los.zw(0.1, 0.85);
+        let r = los.zw(0.02, 0.05);
+        let tief = 0.16 * (1. - p.lang());
+        w.kranz(0.9, Erde, if i % 3 == 0 { hell * 1.4 } else { crate::lager::KOHLE }, p + Y * tief, &[(r, 0.), (r * 0.8, r * 1.2), (0., r * 1.6)], 5);
+    }
 }

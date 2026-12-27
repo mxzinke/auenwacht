@@ -14,12 +14,16 @@ pub enum Qualm {
     Schwelt,
     /// From a kettle in the cold: gone before it is above the roof.
     Dampf,
+    /// Out of the slats over a kettle that boils.
+    Schwaden,
+    /// Out of ashes that are nearly cold.
+    Faden,
     /// From the pot on the counter of a booth: a wisp that hides nobody who sells.
     Kessel,
     /// Off the dung in the cold, a breath of it.
     Mist,
 }
-struct Fahne {
+pub(super) struct Fahne {
     was: Qualm,
     zahl: i32,
     /// How long a puff lives, how fast it rises, and how far it is thrown to the side.
@@ -42,13 +46,15 @@ struct Fahne {
 }
 const HELL: [[f32; 4]; 2] = [[0.6, 0.59, 0.6, 0.42], [0.75, 0.76, 0.8, 0.22]];
 #[rustfmt::skip]
-const FAHNEN: [Fahne; 8] = [
+pub(super) const FAHNEN: [Fahne; 10] = [
     Fahne { was: Qualm::Kamin,   zahl: 52,  leben: 6.5, tempo: (0.82, 0.93), streu: 7.,  rund: 0.05, gross: 2.3, jung: 0.18, saeule: 0.,  dampf: 0., schwarz: 0.,  zug: 1.,   bis: 150., farben: HELL },
     Fahne { was: Qualm::Saeule,  zahl: 104, leben: 15., tempo: (1.64, 1.78), streu: 4.,  rund: 0.1, gross: 5.6, jung: 0.11, saeule: 1.,  dampf: 0., schwarz: 0.,  zug: 2.4,  bis: 320., farben: HELL },
     Fahne { was: Qualm::Feuer,   zahl: 64,  leben: 9.,  tempo: (1.3, 1.6),   streu: 7.,  rund: 0.25, gross: 3.8, jung: 0.16, saeule: 0.7,  dampf: 0., schwarz: 0.,  zug: 1.4,  bis: 220., farben: [[0.55, 0.52, 0.5, 0.32], [0.72, 0.72, 0.75, 0.2]] },
     Fahne { was: Qualm::Brand,   zahl: 90,  leben: 10., tempo: (1.7, 2.2),   streu: 8.,  rund: 0.9, gross: 5.,  jung: 0.24, saeule: 0.6, dampf: 0., schwarz: 1.,  zug: 1.8,  bis: 320., farben: [[0.10, 0.08, 0.07, 0.8], [0.20, 0.19, 0.19, 0.5]] },
     Fahne { was: Qualm::Schwelt, zahl: 38,  leben: 6.5, tempo: (0.6, 0.85),  streu: 14., rund: 1.5, gross: 2.5, jung: 0.2,  saeule: 0.3, dampf: 0., schwarz: 0.5, zug: 1.,   bis: 160., farben: [[0.42, 0.40, 0.40, 0.46], [0.60, 0.60, 0.62, 0.24]] },
     Fahne { was: Qualm::Dampf,   zahl: 26,  leben: 2.4, tempo: (0.45, 0.52), streu: 7.,  rund: 0.12, gross: 1.,  jung: 0.18, saeule: 0.,  dampf: 1., schwarz: 0.,  zug: 0.22, bis: 60.,  farben: HELL },
+    Fahne { was: Qualm::Schwaden, zahl: 34, leben: 3.4, tempo: (0.5, 0.62), streu: 12.,  rund: 0.42, gross: 1.5,  jung: 0.24, saeule: 0.,  dampf: 1., schwarz: 0.,  zug: 0.5, bis: 90.,  farben: [[0.66, 0.65, 0.66, 0.34], [0.78, 0.79, 0.82, 0.16]] },
+    Fahne { was: Qualm::Faden,   zahl: 26,  leben: 4.6, tempo: (0.42, 0.55), streu: 5.,  rund: 0.22, gross: 0.8, jung: 0.12, saeule: 0.,  dampf: 0., schwarz: 0.2, zug: 0.7,  bis: 70.,  farben: [[0.55, 0.54, 0.54, 0.2], [0.7, 0.7, 0.73, 0.07]] },
     Fahne { was: Qualm::Kessel,  zahl: 12,  leben: 1.7, tempo: (0.45, 0.52), streu: 7.,  rund: 0.12, gross: 0.42, jung: 0.18, saeule: 0.,  dampf: 1., schwarz: 0.,  zug: 0.22, bis: 60.,  farben: HELL },
     Fahne { was: Qualm::Mist,    zahl: 26,  leben: 2.4, tempo: (0.45, 0.52), streu: 7.,  rund: 0.12, gross: 1.,  jung: 0.18, saeule: 0.,  dampf: 1., schwarz: 0.,  zug: 0.22, bis: 60.,  farben: [[0.6, 0.59, 0.6, 0.13], [0.75, 0.76, 0.8, 0.07]] },
 ];

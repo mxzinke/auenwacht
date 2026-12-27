@@ -252,6 +252,8 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+/// Mark in the u of polished metal, see `Werk::blank`. From 900 on it would be living rock (bild::formen).
+const BLANK: f32 = 680.;
 /// Marks sawn ends for the shader, which draws growth rings there.
 const HIRN: f32 = 1000.;
 /// And bark, with the picture running around the trunk and along it.
@@ -300,6 +302,28 @@ impl Werk {
         was(self);
         if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[1] += WISCH);
+        }
+    }
+    /// Polished metal: haus.gdshader leaves out the picture of iron and lets it mirror the sky.
+    pub fn blank(&mut self, was: impl FnOnce(&mut Werk)) {
+        let erde = |n: &Netz| matches!(n.stoff, Erde | Eisen);
+        let vorher = self.netze.iter().find(|n| erde(n)).map_or(0, |n| n.uv.len());
+        was(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] = BLANK + u[0].clamp(-50., 50.));
+        }
+    }
+    /// Lays down what is built upright inside: its foot at `p`, its top towards +Z.
+    pub fn gekippt(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
+        let vorher: Vec<_> = self.netze.iter().map(|n| n.ort.len()).collect();
+        bauen(self);
+        let (o, x) = (self.ursprung, self.achse);
+        let z = x.kreuz(Y);
+        let kipp = |v: V| x * v.punkt(x) - Y * v.punkt(z) + z * v.1;
+        for (i, n) in self.netze.iter_mut().enumerate() {
+            let ab = vorher.get(i).copied().unwrap_or(0);
+            n.ort[ab..].iter_mut().for_each(|q| *q = (o + x * p.0 + Y * p.1 + z * p.2 + kipp(V(q[0], q[1], q[2]) - o)).ort());
+            n.normale[ab..].iter_mut().for_each(|q| *q = kipp(V(q[0], q[1], q[2])).ort());
         }
     }
     /// What holds no snow on its sides: earth that is warm from within melts nearly all of it, loose hay carries it only on top
@@ -413,18 +437,22 @@ impl Werk {
     }
     /// Cloth and straw that are fast at height `fest` and flap below it: the hem of an awning, the skirt of a coat (haus.gdshader).
     pub fn lose(&mut self, fest: f32, bauen: impl FnOnce(&mut Werk)) {
-        self.lose_ab(LOSE, fest, bauen);
+        self.lose_ab(LOSE, fest, 1., bauen);
     }
     /// The same with a post or a counter behind it: the wind does not press it through, only out to the front, +Z.
     pub fn lose_vorn(&mut self, fest: f32, bauen: impl FnOnce(&mut Werk)) {
-        self.lose_ab(LOSE + 10., fest, bauen);
+        self.lose_ab(LOSE + 10., fest, 1., bauen);
     }
-    fn lose_ab(&mut self, ab: f32, fest: f32, bauen: impl FnOnce(&mut Werk)) {
+    /// A curtain before posts, long and heavy: `weich` says how much of the flapping is left of it.
+    pub fn vorhang(&mut self, fest: f32, weich: f32, bauen: impl FnOnce(&mut Werk)) {
+        self.lose_ab(LOSE + 10., fest, weich, bauen);
+    }
+    fn lose_ab(&mut self, ab: f32, fest: f32, weich: f32, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let (vorher, oben) = (zahl(self), self.ursprung.1 + fest);
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
-            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [ab + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [ab + u[0].rem_euclid(1.), (oben - o[1]).max(0.) * weich]);
         }
     }
     /// Marks what is built inside as part of a young tree with its root at the height `fuss`: it sways in the wind,

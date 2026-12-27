@@ -116,6 +116,7 @@ impl Welt {
             }
             Wirkung::Festbau(id, k) => self.festbau(m, id, k, dt),
             Wirkung::Festheben(id, k, platz) => self.festheben(m, id, k, platz, dt),
+            Wirkung::Reigen(id, k, nr) => self.reigen(m, id, k, nr, dt),
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
@@ -218,7 +219,7 @@ impl Welt {
                 if let Some((w, n)) = m.traegt.take() {
                     // Where the hands put it, not under the own feet.
                     let vorn = [m.ort[0] + 0.5 * m.blick.sin(), m.ort[1] + 0.5 * m.blick.cos()];
-                    self.lege_hin(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
+                    self.lege_dazu(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
@@ -237,8 +238,9 @@ impl Welt {
             Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
             Wirkung::Waesche(id, auf) => self.waesche_wirkt(m, id, auf),
             Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
-            Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
+            Wirkung::Festbau(..) | Wirkung::Festheben(..) | Wirkung::Reigen(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
+            Wirkung::Zuenden(id) => self.entzuendet(id),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
             Wirkung::Arme(id) => self.arme(m, id),
@@ -396,7 +398,7 @@ impl Welt {
                         }
                     }
                     _ => {
-                        self.lege_hin(m.ort, w, n);
+                        self.lege_dazu(m.ort, w, n);
                         if w == Stamm {
                             self.dinge.last_mut().unwrap().holz = m.holz;
                         }

@@ -1,7 +1,7 @@
 //! Carts on their way and at rest: pushed by hand or drawn behind an ox. The forms are in zimmerei::zier, the ways in regeln::karren.
 //! Each wheel turns by the ground it covers, forwards and backwards, the load lies packed on the bed, and the fists have the shafts.
 use crate::formen::{Stoffe, lage, netz, richtung, sicht};
-use crate::haeuser::{Haeuser, geraet, warenbild};
+use crate::haeuser::{Bett, Haeuser, auf_dem_wagen, geraet, in_reihe, warenbild};
 use crate::hof::{FERN, Hoefe};
 use crate::tiere::Tiere;
 use godot::classes::multi_mesh::TransformFormat;
@@ -13,8 +13,6 @@ use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI};
 use zimmerei::{Zier, ziere};
 
-/// What lies on a cart: one kind, or a few of a trader's, each on its own part of the bed.
-type Fracht = [Option<(Ware, u16)>; 3];
 /// What the picture has to know of a cart besides its form. One more kind is one more line, and one more arm in `art_von`.
 #[derive(Clone, Copy)]
 struct Sorte {
@@ -24,18 +22,15 @@ struct Sorte {
     spur: f32,
     /// Where it touches the ground at rest besides the wheels.
     stuetze: Option<f32>,
-    /// The middle of the bed, with the height of its boards; half its width and length; the upper edge of the end boards.
-    bett: [f32; 2],
-    halb: [f32; 2],
-    bord: f32,
+    /// The middle of the floor between the boards as `zimmerei::zier::wagen` builds them, and what room there is above it.
+    boden: Vector3,
+    bett: Bett,
 }
 const SORTEN: [Sorte; 3] = [
-    Sorte { zier: Zier::Handkarren, achsen: &[-0.725], spur: 0.573, stuetze: Some(-0.32), bett: [0.62, -0.725], halb: [0.37, 0.5], bord: 1.235 },
-    Sorte { zier: Zier::Ochsenkarren, achsen: &[-0.266, -1.436], spur: 0.851, stuetze: None, bett: [0.79, -0.851], halb: [0.645, 1.03], bord: 1.41 },
-    Sorte { zier: Zier::Haendlerwagen, achsen: &[-0.266, -1.436], spur: 0.851, stuetze: None, bett: [0.79, -0.851], halb: [0.645, 1.03], bord: 1.41 },
+    Sorte { zier: Zier::Handkarren, achsen: &[-0.725], spur: 0.573, stuetze: Some(-0.32), boden: Vector3::new(0., 0.617, -0.725), bett: [0.74, 1.02, 1.05] },
+    Sorte { zier: Zier::Ochsenkarren, achsen: &[-0.266, -1.436], spur: 0.851, stuetze: None, boden: Vector3::new(0., 0.79, -0.851), bett: [1.3, 2.08, 1.25] },
+    Sorte { zier: Zier::Haendlerwagen, achsen: &[-0.266, -1.436], spur: 0.851, stuetze: None, boden: Vector3::new(0., 0.79, -0.851), bett: [1.3, 2.08, 1.25] },
 ];
-/// A load is no higher than this above the boards: the pusher has to look over it.
-const HOCH: f32 = 1.05;
 /// The hub of the hand cart, and the place on the shafts where the hands are.
 const ACHSE: Vector3 = Vector3::new(0., 0.389, -0.725);
 const HOLM: Vector3 = Vector3::new(0., 0.734, 0.8);
@@ -60,15 +55,6 @@ fn art_von(m: &Mensch) -> Zier {
     }
 }
 
-/// What a trader has under his canvas: of most kinds he has little, three of them fill the wagon.
-fn wagen_von(welt: &Welt, h: u32) -> Fracht {
-    let Some(h) = welt.haendler.iter().find(|x| x.id == h) else { return Fracht::default() };
-    let mut v: Vec<(Ware, u16)> = Ware::ALLE.iter().map(|&w| (w, h.wagen[w])).filter(|x| x.1 > 0).collect();
-    v.sort_by_key(|x| std::cmp::Reverse(x.1));
-    let mut v = v.into_iter();
-    std::array::from_fn(|_| v.next())
-}
-
 struct Rad {
     knoten: Gd<MeshInstance3D>,
     ort: Vector3,
@@ -81,9 +67,15 @@ struct Karren {
     zier: Zier,
     knoten: Gd<Node3D>,
     raeder: Vec<Rad>,
-    /// Carries the load, which slides when the cart is tipped: one child for each kind.
-    bett: Gd<Node3D>,
-    geladen: Fracht,
+    /// The load, which slides when the cart is tipped.
+    ladung: Gd<MultiMesh>,
+    bett: Gd<MultiMeshInstance3D>,
+    geladen: Option<(Ware, u16)>,
+    /// What a trader has on his wagon, heap by heap.
+    auslage: (Vec<(Ware, u16)>, Vec<Gd<MultiMeshInstance3D>>),
+    laterne: Option<Wagenlaterne>,
+    /// Before the ox while it stands, and how much of it is there.
+    heu: Option<Heu>,
     /// Lies on the shaft while the ox is in its stable.
     joch: Option<Gd<MeshInstance3D>>,
     /// Where the fists were in the last picture, and how far the shafts still are from them after the last change of grip.
@@ -104,9 +96,54 @@ struct Form {
     netze: [Gd<ArrayMesh>; 2],
     raeder: Vec<(Gd<ArrayMesh>, Vector3, Vector3)>,
 }
+/// Thrown down before the ox. It eats of it, and what is left when the wagon has gone lies a while longer.
+struct Heu {
+    knoten: Gd<Node3D>,
+    menge: f32,
+    liegt: bool,
+}
+/// On its arm beside the driver's end of the bed.
+struct Wagenlaterne {
+    knoten: Gd<MeshInstance3D>,
+    glas: Gd<MeshInstance3D>,
+    licht: Gd<OmniLight3D>,
+    schwung: f32,
+}
+impl Wagenlaterne {
+    fn neu(k: &mut Gd<Node3D>) -> Option<Self> {
+        let mut knoten = MeshInstance3D::new_alloc();
+        knoten.set_mesh(&geraet("laterne")?);
+        knoten.set_position(Vector3::from_array(zimmerei::LATERNENARM));
+        sicht(&knoten, 0., 90.);
+        let (mut glas, licht) = (crate::leute::nachtglas(), crate::leute::nachtlaterne());
+        glas.set_visible(false);
+        knoten.add_child(&glas);
+        knoten.add_child(&licht);
+        k.add_child(&knoten);
+        Some(Self { knoten, glas, licht, schwung: 0. })
+    }
+    /// It swings with the road below the wheels, and hangs still when they do.
+    fn zeige(&mut self, hell: f32, weg: f32, dt: f32) {
+        self.schwung += (weg / dt.max(0.001) - self.schwung) * (2. * dt).min(1.);
+        self.knoten.set_rotation(if self.schwung > 0.01 {
+            let t = godot::classes::Time::singleton().get_ticks_msec() as f32 * 0.001;
+            Vector3::new(0.11 * (t * 4.9).sin(), 0., 0.08 * (t * 3.7).sin()) * self.schwung.min(1.)
+        } else {
+            Vector3::ZERO
+        });
+        let an = hell > 0.03;
+        if an != self.glas.is_visible() {
+            self.glas.set_visible(an);
+            self.licht.set_visible(an);
+        }
+        if an {
+            self.licht.set_param(light_3d::Param::ENERGY, 2.2 * hell);
+        }
+    }
+}
 pub struct Wagen {
     wurzel: Gd<Node3D>,
-    formen: HashMap<(Zier, u32), Form>,
+    formen: HashMap<(Zier, u64), Form>,
     /// On their way, by whoever leads them.
     unterwegs: HashMap<u32, Karren>,
     /// At rest, by shed and place in it.
@@ -174,127 +211,7 @@ fn aufgestellt(s: &Sorte, o: Ort, w: f32, grund: &dyn Fn(Ort) -> f32) -> Transfo
     t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, -steil.atan()) * Basis::from_axis_angle(Vector3::BACK, (qa + qb) / 2.);
     t
 }
-/// A number from 0 to 1 that is always the same for the same piece.
-fn los(i: usize) -> f32 {
-    (i * 37 % 11) as f32 / 11.
-}
-/// Logs: side by side between the posts on the end boards, the next ones in the gaps, a little further out where nobody walks.
-fn gestapelt(s: &Sorte, k: Aabb, n: usize) -> Vec<Transform3D> {
-    let m = k.size;
-    let quer = m.x > m.z;
-    // The stubs of the branches do not count.
-    let dick = m.y.min(m.x).min(m.z) * 0.88;
-    let unten = ((2. * s.halb[0] + 0.08) / dick) as usize;
-    let mut v = vec![];
-    for lage in 0..2 {
-        let reihe = unten.saturating_sub(lage).min(n - v.len());
-        for i in 0..reihe {
-            let wo = Vector3::new(
-                (i as f32 - (unten - lage - 1) as f32 / 2.) * dick,
-                s.bord + m.y / 2. + 0.85 * dick * lage as f32,
-                s.bett[1] - 0.12 + (los(3 * v.len() + 1) - 0.5) * 0.16,
-            );
-            let dreh = Basis::from_axis_angle(Vector3::UP, if quer { FRAC_PI_2 } else { 0. } + if v.len() % 2 == 1 { PI } else { 0. } + (los(v.len()) - 0.5) * 0.03);
-            v.push(Transform3D::new(dreh, wo - dreh * k.center()));
-        }
-    }
-    v
-}
-/// Where up to `n` pieces lie that are as big as `k`: side by side and one behind the other, then the next layer.
-/// Wares that are added later find their places by themselves.
-fn gepackt(s: &Sorte, k: Aabb, lang: bool, ware: Ware, n: usize) -> Vec<Transform3D> {
-    let [hx, hz] = s.halb;
-    let m = k.size;
-    let gedreht = |d: bool| if d { (m.z, m.x) } else { (m.x, m.z) };
-    // A little into each other goes with sacks and baskets.
-    let raster = |d: bool| {
-        let (x, z) = gedreht(d);
-        let zahl = |platz: f32, dick: f32| ((2. * platz * 1.12 / dick) as usize).max(1);
-        let (nx, nz) = (zahl(hx, x), if lang { 1 } else { zahl(hz, z) });
-        let ort = move |i: usize, zahl: usize, platz: f32, dick: f32| {
-            let schritt = if zahl > 1 { (dick * 1.03).min((2. * platz - dick).max(0.) / (zahl - 1) as f32) } else { 0. };
-            (i as f32 - (zahl - 1) as f32 / 2.) * schritt
-        };
-        let mut v = vec![];
-        for j in 0..nz {
-            v.extend((0..nx).map(|i| [ort(i, nx, hx, x), ort(j, nz, hz, z)]));
-        }
-        v
-    };
-    // Round things that are too wide for two rows stand in a zigzag.
-    let zickzack = || {
-        let dick = (m.x + m.z) / 2. * 0.96;
-        let quer = (2. * hx - dick).clamp(0., dick);
-        // Clear of the last one and of the one before it on the same side.
-        let schritt = (dick * dick - quer * quer).sqrt().max(dick / 2.);
-        let zahl = 1 + ((2. * hz * 1.05 - dick) / schritt).max(0.) as usize;
-        (0..zahl).map(|i| [quer * (0.5 - (i % 2) as f32), (i as f32 - (zahl - 1) as f32 / 2.) * schritt]).collect::<Vec<_>>()
-    };
-    let laengs = if lang { m.x > m.z } else { raster(true).len() > raster(false).len() };
-    let mut flach = raster(laengs);
-    if !lang && m.y > 0.2 && (0.75..1.34).contains(&(m.x / m.z)) {
-        let z = zickzack();
-        if z.len() > flach.len() {
-            flach = z;
-        }
-    }
-    let lagen = ((HOCH - if lang { s.bord - s.bett[0] } else { 0. }) / m.y).max(1.) as usize;
-    let mitte = k.center();
-    let voll = flach.len();
-    let n = n.min(voll * lagen);
-    (0..n)
-        .map(|i| {
-            let (lage, dort) = (i / voll, i % voll);
-            // A layer that does not get full is heaped up in the middle.
-            let rest = (n - lage * voll).min(voll);
-            let mut v = flach.clone();
-            if rest < voll {
-                v.sort_by(|a, b| (a[1].abs() + a[0].abs() * 0.1).total_cmp(&(b[1].abs() + b[0].abs() * 0.1)));
-                // Whatever lies on a gap is held on both sides.
-                if rest == 1 {
-                    v[0] = [0., v[0][1]];
-                }
-            }
-            let [x, z] = v[dort];
-            let krumm = (los(i + ware as usize) - 0.5) * if lang { 0.05 } else { 0.16 };
-            // Every other one lies the other way round.
-            let um = if (i + lage) % 2 == 1 && !lang { PI } else { 0. };
-            let dreh = Basis::from_axis_angle(Vector3::UP, if laengs { FRAC_PI_2 } else { 0. } + um + krumm);
-            let boden = if lang { s.bord } else { s.bett[0] };
-            let soll = Vector3::new(x, boden + m.y * (0.5 + 0.97 * lage as f32), s.bett[1] + z + (los(i * 3 + 1) - 0.5) * if lang { 0.14 } else { 0.03 });
-            Transform3D::new(dreh, soll - dreh * mitte)
-        })
-        .collect()
-}
-
 impl Karren {
-    /// Puts on the bed what is carried.
-    fn laden(&mut self, fracht: Fracht) {
-        if self.geladen == fracht {
-            return;
-        }
-        self.geladen = fracht;
-        self.bett.get_children().iter_shared().for_each(|mut k| k.queue_free());
-        let s = sorte(self.zier);
-        let teile = fracht.iter().flatten().count() as f32;
-        for (i, &(w, n)) in fracht.iter().flatten().enumerate() {
-            let Some(mesh) = geraet(warenbild(w)) else { continue };
-            let teil = Sorte { halb: [s.halb[0], s.halb[1] / teile], bett: [s.bett[0], s.bett[1] + ((i as f32 + 0.5) / teile * 2. - 1.) * s.halb[1]], ..*s };
-            let k = mesh.get_aabb();
-            // Longer than the bed: it lies on the end boards and looks out behind and in front.
-            let lang = k.size.x.max(k.size.z) > 2. * s.halb[1] + 0.12;
-            let v = if lang && k.size.y > 0.2 { gestapelt(s, k, n as usize) } else { gepackt(if lang { s } else { &teil }, k, lang, w, n as usize) };
-            let mut mm = MultiMesh::new_gd();
-            mm.set_transform_format(TransformFormat::TRANSFORM_3D);
-            mm.set_mesh(&mesh);
-            mm.set_instance_count(v.len() as i32);
-            v.into_iter().enumerate().for_each(|(i, t)| mm.set_instance_transform(i as i32, t));
-            let mut m = MultiMeshInstance3D::new_alloc();
-            m.set_multimesh(&mm);
-            sicht(&m, 0., 110.);
-            self.bett.add_child(&m);
-        }
-    }
     /// Moves it there, and turns each wheel by as much ground as it has covered itself.
     fn stelle(&mut self, t: Transform3D) {
         let neigt = t.basis.col_c().y.clamp(-1., 1.).asin();
@@ -366,9 +283,11 @@ impl Wagen {
     pub fn neu(wurzel: &Gd<Node3D>) -> Self {
         Self { wurzel: wurzel.clone(), formen: HashMap::new(), unterwegs: HashMap::new(), steht: HashMap::new() }
     }
-    fn baue(&mut self, zier: Zier, saat: u32, stoffe: &Stoffe, (ort, blick): (Ort, f32)) -> Karren {
-        let form = self.formen.entry((zier, saat % 3)).or_insert_with(|| {
-            let bau = ziere(zier, saat as u64 % 3);
+    fn baue(&mut self, zier: Zier, saat: u64, stoffe: &Stoffe, (ort, blick): (Ort, f32)) -> Karren {
+        // The wagon of a trader is known by its cover, not by chance.
+        let saat = saat % if zier == Zier::Haendlerwagen { zimmerei::PLANENARTEN } else { 3 };
+        let form = self.formen.entry((zier, saat)).or_insert_with(|| {
+            let bau = ziere(zier, saat);
             let raeder = bau.dreht.iter().map(|d| (netz(&d.netz, stoffe), Vector3::from_array(d.ort), richtung(Vector3::from_array(d.achse), Vector3::RIGHT))).collect();
             Form { netze: [netz(&bau.nah, stoffe), netz(&bau.fern, stoffe)], raeder }
         });
@@ -387,7 +306,11 @@ impl Wagen {
                 Rad { knoten: r, ort: *ort, achse: *achse, winkel: (saat as f32 * 1.7 + i as f32 * 2.3) % 6., war: None }
             })
             .collect();
-        let bett = Node3D::new_alloc();
+        let mut ladung = MultiMesh::new_gd();
+        ladung.set_transform_format(TransformFormat::TRANSFORM_3D);
+        let mut bett = MultiMeshInstance3D::new_alloc();
+        bett.set_multimesh(&ladung);
+        sicht(&bett, 0., 110.);
         k.add_child(&bett);
         let joch = geraet("joch").filter(|_| zier == Zier::Ochsenkarren).map(|mesh| {
             let mut j = MeshInstance3D::new_alloc();
@@ -398,9 +321,29 @@ impl Wagen {
             k.add_child(&j);
             j
         });
+        let laterne = (zier != Zier::Handkarren).then(|| Wagenlaterne::neu(&mut k)).flatten();
         self.wurzel.add_child(&k);
         let rest = Vector2::ZERO;
-        Karren { zier, knoten: k, raeder, bett, geladen: Fracht::default(), joch, griff: rest, fehlt: rest, ort, blick, neigt: 0., weg: 0., rollt: false, sinkt: None }
+        Karren {
+            zier,
+            knoten: k,
+            raeder,
+            ladung,
+            bett,
+            geladen: None,
+            auslage: (vec![], vec![]),
+            laterne,
+            heu: None,
+            joch,
+            griff: rest,
+            fehlt: rest,
+            ort,
+            blick,
+            neigt: 0.,
+            weg: 0.,
+            rollt: false,
+            sinkt: None,
+        }
     }
     /// The wheels of every cart on its way, each where it touches the ground.
     pub fn raeder(&self, mut f: impl FnMut(crate::abdruck::Laeufer)) {
@@ -447,6 +390,12 @@ impl Wagen {
         let weg: Vec<u32> = self.unterwegs.iter().filter(|(id, k)| !faehrt(**id, k)).map(|(id, _)| *id).collect();
         for id in weg {
             let Some(mut k) = self.unterwegs.remove(&id) else { continue };
+            if let Some(mut h) = k.heu.take() {
+                h.knoten.queue_free();
+            }
+            if let Some(l) = &mut k.laterne {
+                l.zeige(0., 0., 1.);
+            }
             let schuppen = if k.zier == Zier::Handkarren { Art::Karrenschuppen } else { Art::Ochsenstall };
             let da = welt.bauten.iter().filter(|b| b.fertig() && b.art == schuppen && k.zier != Zier::Haendlerwagen && abstand(b.ort, k.ort) < 16.);
             let frei = da.flat_map(|b| (0..b.karrenzahl()).map(move |n| (b, n))).filter(|(b, n)| !self.steht.contains_key(&(b.id, *n)));
@@ -455,7 +404,7 @@ impl Wagen {
                 k.knoten.queue_free();
                 continue;
             };
-            k.laden(Fracht::default());
+            laden(&mut k, None);
             if let Some(mut seil) = k.knoten.try_get_node_as::<Node>("Seil") {
                 seil.queue_free();
             }
@@ -480,7 +429,7 @@ impl Wagen {
                 }
                 let art = if b.art == Art::Karrenschuppen { Zier::Handkarren } else { Zier::Ochsenkarren };
                 let (o, w) = Self::stand(welt, b, n);
-                let mut k = self.baue(art, b.id + n as u32, stoffe, (o, w));
+                let mut k = self.baue(art, b.id as u64 + n as u64, stoffe, (o, w));
                 k.stelle(aufgestellt(sorte(art), o, w, grund));
                 if let Some(j) = &mut k.joch {
                     j.set_visible(true);
@@ -494,7 +443,7 @@ impl Wagen {
             let vorn = [o[0] + VORAUS * w.sin(), o[1] + VORAUS * w.cos()];
             let mut k = self.baue(Zier::Handkarren, 0, stoffe, (vorn, w));
             k.stelle(aufgestellt(sorte(Zier::Handkarren), vorn, w, grund));
-            k.laden([Some(WERKZEUG), None, None]);
+            laden(&mut k, Some(WERKZEUG));
             self.steht.insert(WANDERER, k);
         }
         self.steht.retain(|(id, n), k| {
@@ -519,7 +468,7 @@ impl Wagen {
             Some(k) => Karren { rollt: true, sinkt: None, ..k },
             None => {
                 let (o, b) = ochse.unwrap_or((m.ort, m.blick));
-                self.baue(art, m.id, stoffe, ([o[0] - 2.3 * b.sin(), o[1] - 2.3 * b.cos()], b))
+                self.baue(art, if art == Zier::Haendlerwagen { gast(welt, m) as u64 } else { m.id as u64 }, stoffe, ([o[0] - 2.3 * b.sin(), o[1] - 2.3 * b.cos()], b))
             }
         };
         // The carter's own place stays empty as long as he is out, even if he has taken hold far away from it.
@@ -540,7 +489,7 @@ impl Wagen {
         Self::trocken(&mut k, false);
         k
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, spielt: f32, dt: f32) {
         let grund = |o: Ort| grund(welt, haeuser, o);
         self.abstellen(welt, &grund);
         for m in welt.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.lose) {
@@ -567,36 +516,132 @@ impl Wagen {
                 }
             };
             k.stelle(t);
-            k.weg = (k.weg + abstand(alt, k.ort)) % 1000.;
-            k.laden(match m.rolle {
-                Rolle::Haendler(h) => wagen_von(welt, h),
-                _ => [traegt, None, None],
-            });
+            let weg = abstand(alt, k.ort);
+            k.weg = (k.weg + weg) % 1000.;
+            laden(k, traegt);
+            if let Rolle::Haendler(id) = m.rolle {
+                match welt.haendler.iter().find(|h| h.id == id) {
+                    Some(h) => auslegen(k, &h.wagen),
+                    // On the road home it is still on there, and after loading half of what such a one brings.
+                    None if k.auslage.0.is_empty() => {
+                        let mut rest = regeln::Vorrat::default();
+                        regeln::markt::Gast::ALLE.into_iter().find(|g| *g as usize == gast(welt, m)).into_iter().flat_map(|g| g.bringt()).for_each(|&(w, n)| rest[w] = n / 2);
+                        auslegen(k, &rest);
+                    }
+                    None => {}
+                }
+            }
+            let rastet = ochse.filter(|_| crate::tiere::rastet(welt, m));
+            if k.heu.is_none()
+                && let Some((o, b)) = rastet
+            {
+                let ort = [o[0] + crate::tiere::HEUWEIT * b.sin(), o[1] + crate::tiere::HEUWEIT * b.cos()];
+                let (heu, mut h) = (ziere(Zier::Futterheu, 0), Node3D::new_alloc());
+                Hoefe::paar(&mut h, [&netz(&heu.nah, &haeuser.stoffe), &netz(&heu.fern, &haeuser.stoffe)], FERN);
+                h.set_transform(lage(ort, welt.land.y(ort) + welt.belaghoehe(ort), b));
+                self.wurzel.add_child(&h);
+                k.heu = Some(Heu { knoten: h, menge: 0.02, liegt: false });
+            }
+            if let Some(h) = &mut k.heu {
+                h.menge += spielt
+                    * match (rastet.is_some(), h.liegt) {
+                        (true, false) => 0.5,
+                        (true, true) if h.menge > 0.4 => -0.0012,
+                        (true, true) => 0.,
+                        _ => -0.03,
+                    };
+                h.liegt |= h.menge >= 1.;
+                if h.menge <= 0.01 {
+                    h.knoten.queue_free();
+                    k.heu = None;
+                } else {
+                    let v = Vector3::new(h.menge.sqrt(), h.menge, h.menge.sqrt()) * 0.9;
+                    if (h.knoten.get_scale() - v).length() > 0.004 {
+                        h.knoten.set_scale(v);
+                    }
+                }
+            }
+            if let Some(l) = &mut k.laterne {
+                // He puts it out before he goes to bed.
+                l.zeige(if m.drin.is_none() { abend } else { 0. }, weg, spielt);
+            }
         }
         self.parken(welt, &haeuser.stoffe, &grund, dt);
     }
 }
 
-#[test]
-fn die_ladung_liegt_auf_dem_wagen() {
-    // Footprints as they come out of the workshop: sack, basket, boulder, bale, spears, plank, log.
-    let kisten = [[0.36, 0.48, 0.38], [0.48, 0.39, 0.46], [0.46, 0.24, 0.32], [0.44, 0.3, 0.34], [0.52, 0.14, 0.28], [1.34, 0.06, 0.2], [0.27, 0.27, 2.4]];
-    for (s, m) in SORTEN.iter().flat_map(|s| kisten.map(|m| (s, m))) {
-        let k = Aabb::new(Vector3::new(0.1, -0.05, -0.3), Vector3::from_array(m));
-        let lang = m[0].max(m[2]) > 2. * s.halb[1] + 0.12;
-        for n in [1, 4, 8, 16] {
-            let v = if lang && m[1] > 0.2 { gestapelt(s, k, n) } else { gepackt(s, k, lang, Ware::Korn, n) };
-            assert!(!v.is_empty() && v.len() >= n.min(4), "{:?} {m:?} {n}: nur {}", s.zier, v.len());
-            for (i, t) in v.iter().enumerate() {
-                let b = *t * k;
-                assert!(b.position.x > -s.halb[0] - 0.1 && b.end().x < s.halb[0] + 0.1, "{:?} {m:?} steckt in der Bordwand: {b:?}", s.zier);
-                assert!(b.position.y > s.bett[0] - 0.01, "{:?} {m:?} steckt im Boden", s.zier);
-                for u in &v[..i] {
-                    let d = (*t * k.center() - *u * k.center()).abs();
-                    assert!(d.length() > 0.55 * m[1].min(m[0].min(m[2])), "{:?} {m:?}: zwei liegen ineinander", s.zier);
-                }
+/// Whose wagon it is, even when he has left the market and is on the road.
+fn gast(welt: &Welt, m: &regeln::leute::Mensch) -> usize {
+    match m.rolle {
+        Rolle::Haendler(id) => welt.haendler.iter().find(|h| h.id == id).map_or(m.gesicht.saturating_sub(200) as usize, |h| h.gast as usize),
+        _ => 0,
+    }
+}
+/// The goods below the cover: a heap for each kind, higher the more there is of it.
+fn auslegen(k: &mut Karren, wagen: &regeln::Vorrat) {
+    // Two sides and four lengths, and what is long goes on top.
+    const PLAETZE: usize = 8;
+    let lang = |w: Ware| matches!(w, Ware::Stamm | Ware::Bretter);
+    // One thing for three loads, two high at most, so that all of it finds its place.
+    let da: Vec<(Ware, u16)> = Ware::ALLE.into_iter().filter(|w| wagen[*w] > 0).map(|w| (w, wagen[w].div_ceil(3).min(if lang(w) { 4 } else { 6 }))).collect();
+    if k.auslage.0 == da {
+        return;
+    }
+    k.auslage.1.drain(..).for_each(|mut m| m.queue_free());
+    let oben = da.iter().any(|x| lang(x.0));
+    let (mut platz, hoch) = (0, if oben { 1 } else { 2 });
+    for &(w, n) in &da {
+        let Some(mesh) = geraet(warenbild(w)) else { continue };
+        let n = n as usize;
+        let hoehe = mesh.get_aabb().size.y;
+        let mut lagen = vec![];
+        for i in 0..n {
+            if lang(w) {
+                let mut q = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO) * in_reihe(w, i);
+                q.origin += Vector3::new(0., 1.24, -0.85);
+                lagen.push(q);
+                continue;
             }
+            let p = platz + i / hoch;
+            if p >= PLAETZE {
+                break;
+            }
+            // Only turned as in a pile: its height is counted here.
+            let y = 0.8 + in_reihe(w, 0).origin.y + (i % hoch) as f32 * hoehe * 0.86;
+            lagen.push(Transform3D::new(in_reihe(w, i).basis, Vector3::new([-0.33, 0.33][p % 2], y, -1.6 + 0.5 * (p / 2) as f32)));
         }
+        if !lang(w) {
+            platz += n.div_ceil(hoch);
+        }
+        let mut mm = MultiMesh::new_gd();
+        mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+        mm.set_mesh(&mesh);
+        mm.set_instance_count(lagen.len() as i32);
+        lagen.iter().enumerate().for_each(|(i, t)| mm.set_instance_transform(i as i32, *t));
+        let mut mk = MultiMeshInstance3D::new_alloc();
+        mk.set_multimesh(&mm);
+        sicht(&mk, 0., 60.);
+        k.knoten.add_child(&mk);
+        k.auslage.1.push(mk);
+    }
+    k.auslage.0 = da;
+}
+/// Puts on the bed of the cart what its driver carries.
+fn laden(k: &mut Karren, traegt: Option<(Ware, u16)>) {
+    if k.geladen == traegt {
+        return;
+    }
+    k.geladen = traegt;
+    k.ladung.set_instance_count(0);
+    let Some((ware, n)) = traegt else { return };
+    let Some(mesh) = geraet(warenbild(ware)) else { return };
+    k.ladung.set_mesh(&mesh);
+    let s = sorte(k.zier);
+    let plaetze = auf_dem_wagen(ware, mesh.get_aabb(), s.bett, n as usize);
+    k.ladung.set_instance_count(plaetze.len() as i32);
+    for (i, mut t) in plaetze.into_iter().enumerate() {
+        t.origin += s.boden;
+        k.ladung.set_instance_transform(i as i32, t);
     }
 }
 /// Left and right are the same in the rules, in the workshop and in the picture.

@@ -129,8 +129,8 @@ pub fn zelt(w: &mut Werk, art: usize) {
     }
 }
 
-const KALT: V = V(0.4, 0.385, 0.37);
-const KOHLE: V = V(0.034, 0.031, 0.03);
+pub const KALT: V = V(0.4, 0.385, 0.37);
+pub const KOHLE: V = V(0.034, 0.031, 0.03);
 /// `brennt`: or it has gone cold, and only ash and black ends are left between the stones.
 pub fn feuer(w: &mut Werk, bau: &mut Bau, brennt: bool) {
     if brennt {

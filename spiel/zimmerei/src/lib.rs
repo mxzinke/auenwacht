@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod brauhaus;
 mod bruch;
 mod bruecke;
 mod brunnen;
@@ -20,6 +21,7 @@ mod haus;
 mod heu;
 mod hof;
 mod innenhof;
+mod keller;
 mod kirche;
 mod lager;
 mod land;
@@ -32,28 +34,31 @@ mod scheuche;
 pub mod schmuck;
 pub mod schnee;
 mod spuren;
+pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
 pub mod wald;
 mod wappen;
 mod weberei;
-mod wehr;
 mod werk;
 mod wetterhahn;
 mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
+pub use brauhaus::schaum;
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
-pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH};
+pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
+pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH, korbasche};
 pub use gewerbe::{BUCHT, DIELE, EINGESTELLT, auffahrt};
 pub use heu::DAMPF as MISTDAMPF;
 pub use hof::{STEINBODEN, STUFE};
+pub use keller::kellertor;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
@@ -63,7 +68,7 @@ pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
 pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
 use werk::*;
-pub use zier::{Zier, grabhuegel, ziere};
+pub use zier::{LATERNENARM, PLANENARTEN, Zier, grabhuegel, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {
@@ -203,6 +208,8 @@ pub struct Bau {
     pub plaetze: Vec<Platz>,
     pub lichter: Vec<[f32; 3]>,
     pub rauch: Vec<[f32; 3]>,
+    /// Where steam leaves the roof.
+    pub dampf: Vec<[f32; 3]>,
     pub stufen: Vec<(f32, &'static str)>,
     /// Stretches of fence left out, see `baue_ohne`.
     pub ohne: u32,
@@ -274,7 +281,8 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             platz::sockel(w, art, b, t);
         } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen | Glockenturm | Brunnenhaus | Marktkreuz) {
             // Under the flags of the store too, that lie lower than the floor of a house.
-            schnur(w, b, t, if art == Lager { 0.13 } else { 0.27 });
+            let vorn = if art == Gaestehaus { gasthof::WAND - 0.12 } else { t / 2. };
+            schnur(w, b, [-t / 2., vorn], if art == Lager { 0.13 } else { 0.27 });
         }
         match art {
             Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
@@ -285,7 +293,8 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
             Gaestehaus => gasthof::gasthof(w, bau),
             Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
-            Keller | Vorposten => wehr::baue(w, bau, art),
+            Keller => keller::keller(w, bau),
+            Vorposten => land::turm(w, bau, false),
             Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),
             _ => dorf::baue(w, bau, art),
         }
@@ -294,9 +303,10 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
 }
 /// Stakes and a line where the walls will stand. The earth under them is that of the valley, whatever its slope,
 /// and the floor covers them later.
-fn schnur(w: &mut Werk, b: f32, t: f32, hoch: f32) {
-    let (b, t) = (b / 2. - 0.16, t / 2. - 0.16);
-    let rund = [V(-b, 0., -t), V(b, 0., -t), V(b, 0., 0.), V(b, 0., t), V(-b, 0., t), V(-b, 0., 0.)];
+fn schnur(w: &mut Werk, b: f32, [hinten, vorn]: [f32; 2], hoch: f32) {
+    let (b, h, v) = (b / 2. - 0.16, hinten + 0.16, vorn - 0.16);
+    let m = (h + v) / 2.;
+    let rund = [V(-b, 0., h), V(b, 0., h), V(b, 0., m), V(b, 0., v), V(-b, 0., v), V(-b, 0., m)];
     for (k, &p) in rund.iter().enumerate() {
         let q = rund[(k + 1) % 6];
         w.balken(0.02, Balken, HOLZ, p - Y * 0.7, p + Y * (hoch + if hoch > 0.2 { 0.06 } else { 0.03 }), 0.07, 0.07);
@@ -323,6 +333,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             steht: Default::default(),
             lichter: vec![],
             rauch: vec![],
+            dampf: vec![],
             stufen: vec![
                 (0.02, "Grube"),
                 (0.07, "Sockel"),
@@ -411,6 +422,10 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                 if f.iter().flatten().all(|&i| n.normale[i as usize][1] < 0.3) || n.stoff == Stroh && n.ort[f[0][0] as usize][1] > HEUHOCH {
                     continue;
                 }
+                // Turf that lies open, however near something stands on it: the snow would lie round it in jags.
+                if n.farbe[f[0][0] as usize][3] == keller::OFFEN {
+                    continue;
+                }
                 if n.getreten(f[0][0] as usize) {
                     // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
                     // A single timber above keeps nothing off it.
@@ -483,7 +498,7 @@ impl Bau {
                     }
                 }
             }
-            for p in &mut self.rauch {
+            for p in self.rauch.iter_mut().chain(&mut self.dampf) {
                 rein(p);
             }
         }
