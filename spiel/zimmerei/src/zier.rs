@@ -605,18 +605,31 @@ fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
             }
         }
         Laterne => {
-            if w.nah {
-                w.kranz(0.86, Eisen, METALL, p + Z * 0.521, &[(0.196, -0.221), (0.081, -0.1), (0., -0.099)], 8);
-                for i in 0..6 {
-                    let m = p + V(0., -0.604 + i as f32 * 0.066, 0.452);
-                    w.rund(0.967, Eisen, METALL, m, m + Y * 0.035, 0.057);
-                }
-            }
             w.block(0.41, Balken, EICHE, p - Y * 0.123 + Z * 0.19, V(0.119, 0.133, 0.913));
             if w.nah {
                 w.brett(0.437, EICHE, p - Y * 0.633, p - Y * 0.114 + Z * 0.417, 0.083);
             }
-            dorf::lampe(w, bau, p - Y * 0.431 + Z * 0.521);
+            // It hangs from a hook under the arm and swings in the wind.
+            let haken = p - Y * 0.19 + Z * 0.521;
+            let korb = |w: &mut Werk, p: V| {
+                dorf::laternenkorb(w, p);
+                w.kranz(0.985, Eisen, METALL, p, &[(0.196, 0.205), (0.081, 0.31), (0., 0.312)], if w.nah { 8 } else { 4 });
+            };
+            if w.nah {
+                w.rund(0.955, Eisen, METALL, haken + Y * 0.02, haken - Y * 0.045, 0.02);
+                w.dreh(bau, haken - Y * 0.04, X, |w| {
+                    for (y, quer) in [(-0.012, X), (-0.05, Z)] {
+                        for r in [-1., 1.] {
+                            w.brett(0.98, METALL, quer * (r * 0.024) + Y * (y - 0.026), quer * (r * 0.024) + Y * (y + 0.026), 0.011);
+                            w.brett(0.98, METALL, quer * -0.024 + Y * (y + r * 0.026), quer * 0.024 + Y * (y + r * 0.026), 0.011);
+                        }
+                    }
+                    korb(w, Y * -0.385);
+                });
+            } else {
+                korb(w, haken - Y * 0.425);
+            }
+            bau.lichter.push((haken - Y * 0.425).ort());
         }
         _ => {
             w.block(0.607, Putz, KALK, p + Y * 0.456, V(0.747, 0.956, 0.453));

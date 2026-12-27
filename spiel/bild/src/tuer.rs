@@ -118,6 +118,15 @@ impl Gang {
         weg.extend([rechts(h, fuss, true, 0.34), rechts(h, stufe, true, 0.24)]);
         (zu.distance_to(tor) < 4.).then(|| Self { haus: (id, nr), raus: true, weg, ort: innen, blick, tempo: SCHRITT, innen, fuss, hof, wartet: 0., spur: VecDeque::new() })
     }
+    /// In the street already, some way behind where the rules went.
+    pub fn hinterher(ort: Vector3, blick: f32, spur: VecDeque<Vector3>) -> Self {
+        Self { haus: (0, 0), raus: true, weg: vec![], ort, blick, tempo: 0., innen: ort, fuss: ort, hof: 0, wartet: 0., spur }
+    }
+    /// The rules have gone this way already.
+    pub fn nach(mut self, spur: Option<VecDeque<Vector3>>) -> Self {
+        self.spur = spur.unwrap_or_default();
+        self
+    }
     /// Turned round on the steps: out again from here, not from behind the door.
     pub fn von(mut self, ort: Vector3, blick: f32) -> Self {
         let weit = |a: Vector3| Vector2::new(a.x - self.innen.x, a.z - self.innen.z).length();

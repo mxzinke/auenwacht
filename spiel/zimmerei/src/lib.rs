@@ -461,7 +461,7 @@ impl Bau {
                     }
                 }
             }
-            for p in self.lichter.iter_mut().chain(&mut self.rauch) {
+            for p in &mut self.rauch {
                 rein(p);
             }
         }
@@ -561,7 +561,7 @@ mod tests {
     }
     #[test]
     fn schmale_traufe() {
-        for art in [Schmiede, Handwerkerhaus, Wohnhaus, Karrenschuppen] {
+        for art in [Schmiede, Taverne, Handwerkerhaus, Wohnhaus, Karrenschuppen] {
             for saat in 0..8 {
                 let mut m = baue(art, saat * 7919 + 3);
                 m.schmiege([Some(0.1), None, Some(0.3), Some(0.)]);
@@ -572,9 +572,9 @@ mod tests {
                     }
                     assert!(n.normale.iter().flatten().all(|x| x.is_finite()));
                 }
-                // Loom and awning stand where they stood.
+                // Loom, awning and the stone storey of the tavern stand where they stood.
                 let da = |b: &Bau| b.steht[0].iter().flat_map(|(i, r)| b.nah[*i].ort[r.clone()].to_vec()).collect::<Vec<_>>();
-                assert!(da(&baue(art, saat * 7919 + 3)) == da(&m) && (art != Handwerkerhaus || !da(&m).is_empty()));
+                assert!(da(&baue(art, saat * 7919 + 3)) == da(&m) && (!matches!(art, Handwerkerhaus | Taverne) || !da(&m).is_empty()));
                 // The board of the guild stays flat: one layer of paint lies on the other everywhere.
                 let weit = |b: &Bau| b.schild[0].iter().flat_map(|(i, r)| b.nah[*i].ort[r.clone()].to_vec()).collect::<Vec<_>>();
                 let (vorher, jetzt) = (weit(&baue(art, saat * 7919 + 3)), weit(&m));
@@ -683,6 +683,8 @@ mod tests {
                 let achsen = match art {
                     Zier::Handkarren => 1,
                     Zier::Ochsenkarren | Zier::Haendlerwagen => 2,
+                    // It hangs on its hook.
+                    Zier::Laterne => 1,
                     _ => 0,
                 };
                 assert_eq!(b.dreht.len(), achsen);
@@ -690,6 +692,10 @@ mod tests {
                     assert_eq!(d.achse, X.ort());
                     assert_eq!(d.ort[0], 0.);
                     pruefe_teile(&d.netz);
+                    if art == Zier::Laterne {
+                        assert!(d.netz.iter().flat_map(|n| &n.ort).all(|p| p[1] < 0.02 && d.ort[1] + p[1] > 1.5));
+                        continue;
+                    }
                     let radius = d.netz.iter().flat_map(|n| &n.ort).map(|p| p[1].hypot(p[2])).fold(0., f32::max);
                     assert!((radius - d.ort[1]).abs() < 0.02);
                 }
