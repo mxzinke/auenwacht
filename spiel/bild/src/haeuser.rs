@@ -498,9 +498,8 @@ impl Haeuser {
                         _ => brand(b.an.unwrap_or(b.id)),
                     };
                     m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
-                    if let Some(([x, y, z], tief, breit)) = f.bau.schild() {
-                        // Whole centimetres down, and behind the point metres to each side.
-                        m.set_instance_shader_parameter("schild", &Vector4::new(x, y, z, (tief * 100.).ceil() + (breit + 0.03).min(0.99)).to_variant());
+                    if let Some(s) = f.bau.schild() {
+                        m.set_instance_shader_parameter("schild", &Vector4::from_array(s).to_variant());
                     }
                     k.add_child(&m);
                     teile.push(m);

@@ -18,7 +18,7 @@ instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 // Where it has burnt, and how far.
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
-// The board on its bracket: where it hangs, centimetres down from there, and metres to each side behind the point.
+// The board on its bracket: where it hangs, centimetres down from there, and metres to each side behind the point (Bau::schild).
 instance uniform vec4 schild : instance_index(9) = vec4(0.);
 
 global uniform float flocken;
@@ -116,9 +116,11 @@ void vertex() {
 		NORMAL.xz=m*NORMAL.xz;
 		TANGENT.xz=m*TANGENT.xz;
 	}
-	if (schild.w>0.) {
+	if (schild.w!=0.) {
+		// Only the flat board, not the stones of the porch beside it.
 		vec3 d=VERTEX-schild.xyz;
-		if (d.y<.01 && d.y>-.01*floor(schild.w)-.02 && max(abs(d.x),abs(d.z))<fract(schild.w)) {
+		vec2 quer=vec2(.9563,-.2924*sign(schild.w));
+		if (d.y<.01 && d.y>-.01*floor(abs(schild.w))-.02 && abs(dot(d.xz,quer))<fract(abs(schild.w)) && abs(dot(d.xz,vec2(-quer.y,quer.x)))<.1) {
 			// Swings to and fro on its hook, broadside to the wind the furthest, and squeaks a little askew.
 			vec2 w=(vec4(brise(MODEL_MATRIX[3].xz),0.,0.).xzyw*MODEL_MATRIX).xz;
 			float ph=MODEL_MATRIX[3].x*1.7;

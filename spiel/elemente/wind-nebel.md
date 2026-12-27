@@ -8,12 +8,12 @@ Umfasst: `Natur::{Pollen, Laubfall}`, `wind.rs`, `wind.gdshaderinc`, `luft.rs`, 
 - Richtung und Stärke: `weht(t)` in `landschaft/src/wind.rs`. Kommt aus Nordwest wie die verwitterten Wände (`luv` im Hausshader), pendelt darum herum und frischt eine gute halbe Stunde vor dem Regen auf. `licht.rs` reicht es als `wind` an alle Shader.
 - Weg: `Weg` ebenda zählt zusammen, wie weit der Wind die Luft getragen hat, und reicht es als `windweg` weiter. **Alles, was treibt, nimmt `windweg`, nie `wind*TIME`.** Sonst fegt bei jeder Drehung das ganze Tal vorbei.
 - Böen: `stoss(p)`, `brise(p)` und `wiegt(p, takt, welle)` in `godot/natur/wind.gdshaderinc`, für Ton und Mühle dasselbe in `Weg::stoss` und `Landschaft::brise`. Beide zusammen ändern.
-- Wer mitgeht: Gras `wiese.gdshaderinc`, `halm`, Kraut und Beete `kraut`, `ranke`, `kohl`, Korn `korn.gdshaderinc`, Bäume `baum.gdshaderinc`, Wasser `wasser.gdshaderinc`, Fahnen und Wimpel `fahne.gdshaderinc`, `wimpel`, Planen `ding`, am Haus `haus.gdshader`: Wäsche, Wetterhahn, Maibaum, lose Säume, Ladenschild.
+- Wer mitgeht: Gras `wiese.gdshaderinc`, `halm`, Kraut und Beete `kraut`, `ranke`, `kohl`, Korn `korn.gdshaderinc`, Bäume `baum.gdshaderinc`, Wasser `wasser.gdshaderinc`, Fahnen und Wimpel `fahne.gdshaderinc`, `wimpel`, Planen `ding`, am Haus `haus.gdshader`: Wäsche, Wetterhahn, Maibaum, lose Säume, Ladenschild, junge Bäume beim Förster.
 - In der Luft: `luft.rs` und `luft.gdshader`, je Art ein Zweig: 0 Regen und Schnee, 1 Laub, 2 und 3 Staub und Splitter, 4 Pollen, 5 und 6 Glühwürmchen und Libellen, 7 Nebelschwaden.
 - Ton: `zeige` in `bild/src/ton.rs`, Wind, Sturm und Blätter werden laut, wenn die Bö dort ankommt, wohin man schaut.
 
 ## Weitere Art hinzufügen
-Ein Stück Stoff am Haus: in der Form `w.lose(hoehe, |w| …)`, ab da abwärts weht es. Hängt etwas Festes dahinter, `w.lose_vorn`. Ein ganzes Ding am Seil: `w.pendel`. Ein Schild findet der Shader über `Bau::schild()` von selbst (höchstens 0,99 m zu jeder Seite). Etwas mit eigenem Shader: `wind.gdshaderinc` einbinden, `brise(ort)` für Stoff, `wiegt(ort, …)` für Wurzeln. Danach `burg-sturm`, `burg-ruhig` und eine Reihe von drei Bildern ansehen, ein Standbild zeigt keine Bewegung.
+Ein Stück Stoff am Haus: in der Form `w.lose(hoehe, |w| …)`, ab da abwärts weht es. Hängt etwas Festes dahinter, `w.lose_vorn`. Ein ganzes Ding am Seil: `w.pendel`. Ein Schild findet der Shader über `Bau::schild()` von selbst (höchstens 0,99 m zu jeder Seite). Es schwingt nur das flache Brett: Was näher als 10 cm davor oder dahinter liegt, schwänge mit, der Test `nur_das_schild_schwingt` in `zimmerei` meldet es. Etwas mit eigenem Shader: `wind.gdshaderinc` einbinden, `brise(ort)` für Stoff, `wiegt(ort, …)` für Wurzeln. Danach `burg-sturm`, `burg-ruhig` und eine Reihe von drei Bildern ansehen, ein Standbild zeigt keine Bewegung.
 
 ## Ansichten
 ```

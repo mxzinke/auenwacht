@@ -159,7 +159,7 @@ impl Landschaft {
     }
     /// Young trees on their way into the ground, see `Wald::setzlinge`.
     pub fn setzlinge(&mut self, welt: &Welt, auge: Vector3, junge: &[(Transform3D, regeln::Baum)]) {
-        self.wald.setzlinge(&welt.land, welt.jahresgang(), auge, junge);
+        self.wald.setzlinge(welt.jahresgang(), auge, junge);
     }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {
