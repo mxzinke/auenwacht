@@ -30,11 +30,9 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
         return boden + (welt.gang_y(m.ort) - boden) * m.hoch;
     }
     // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
-    for b in welt
-        .bauten
-        .iter()
-        .filter(|b| b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch))
-    {
+    for b in welt.bauten.iter().filter(|b| {
+        b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch)
+    }) {
         let vorn = if b.art == Art::Backstube { zimmerei::VORPLATZ } else { 0. };
         if b.drin(m.ort, vorn)
             && let Some(h) = haeuser.alle.get(&b.id)
