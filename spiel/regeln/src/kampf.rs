@@ -281,6 +281,9 @@ impl Welt {
             vorher[w] = self.bestand(w).min(u16::MAX as u32) as u16;
         }
         self.banden.push(Bande { id, start, koepfe: n, lager, vorher, ..Bande::default() });
+        if lager.is_some() {
+            self.lagerboden(start);
+        }
         self.hof_geaendert();
         for k in 0..n {
             let w = k as f32 * 2.4;
@@ -424,7 +427,9 @@ impl Welt {
         let w = self.zufall.zwischen(0., 6.28);
         let da = |w: f32| [b.start[0] + 6.8 * w.sin(), b.start[1] + 6.8 * w.cos()];
         let frei = |o: Ort| !self.land.ist_fels(o) && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, o) < 1.1);
-        let w = (0..21).map(|k| w + k as f32 * 0.3).find(|&w| frei(da(w))).unwrap_or(w);
+        // Behind a tent he sees nothing of the camp, and would push into it from there.
+        let am_zelt = |w: f32| ZELTE.iter().take(b.zelte() as usize).any(|z| (w - z).cos() > 0.95);
+        let w = (0..21).map(|k| w + k as f32 * 0.3).find(|&w| frei(da(w)) && !am_zelt(w)).unwrap_or(w);
         let ort = da(w);
         p.push_back(Tun::Geh(ort));
         p.push_back(Tun::Schau([ort[0] + 5. * w.sin(), ort[1] + 5. * w.cos()]));

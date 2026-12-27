@@ -386,11 +386,14 @@ impl Welt {
             }
         }
     }
+    /// They have lived there for years: round the fire no grass is left.
+    pub(crate) fn lagerboden(&mut self, feuer: Ort) {
+        self.niedertreten(feuer, 7.8, 0.92);
+    }
     /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
     pub(super) fn lager_lichten(&mut self) {
         let lager: Vec<Ort> = self.land.gebiete.iter().filter_map(|g| g.lager).chain(self.banden.iter().filter_map(|b| b.lager.map(|_| b.start))).collect();
-        // They have lived there for years: round the fire no grass is left.
-        lager.iter().for_each(|&l| self.niedertreten(l, 7.8, 0.92));
+        lager.iter().for_each(|&l| self.lagerboden(l));
         if self.leute.iter().flat_map(|m| m.plan.iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_) | crate::leute::Wirkung::Festtanne(_)))) {
             // Somebody has a tree in mind, by its number. Next time.
             return;
