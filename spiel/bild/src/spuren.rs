@@ -173,6 +173,11 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
         Art::Muehle => her(Spur::Muehlstein, -2.05, -2.05, -0.75 * PI),
         Art::Bauernhof => her(Spur::Pflug, -w + 1.6, t + 0.15, 0.),
         Art::Salzerei => her(Spur::Salzkorb, w + 0.02, 0.6, FRAC_PI_2),
+        Art::Handwerkerhaus => {
+            // The rug before the one on the loom, on the pole of `zimmerei::weberei`.
+            let nr = b.teppich() as usize + zimmerei::MUSTER.len() - 1 - usize::from(welt.teppich_unterwegs(b));
+            v.push((Spur::Teppich((nr % zimmerei::MUSTER.len()) as u8), Transform3D::new(Basis::IDENTITY, Vector3::new(3.17, 2.3, t + 0.17))));
+        }
         _ => {}
     }
     v

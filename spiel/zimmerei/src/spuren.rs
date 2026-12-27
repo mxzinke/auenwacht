@@ -45,6 +45,8 @@ pub enum Spur {
     Schubkarre,
     /// Hollyhocks along the wall: the season (0 to 2), and which colour.
     Stockrosen(u8, u8),
+    /// A finished rug over the pole at the house of the craftsmen, by its pattern (weberei::MUSTER).
+    Teppich(u8),
 }
 use Spur::*;
 
@@ -263,6 +265,7 @@ fn baue(w: &mut Werk, was: Spur) {
                 w.brett(0.9, METALL * 1.5, q(i), q(i + 1), 0.045);
             }
         }
+        Teppich(muster) => weberei::teppich(w, muster as usize),
         Stockrosen(jahr, sorte) => {
             let bunt = [[V(2.3, 0.55, 0.95), V(2.6, 1.3, 1.5)], [V(1.25, 0.07, 0.16), V(2.4, 0.35, 0.42)], [V(2.7, 2.3, 1.5), V(2.6, 1.6, 0.35)]][sorte as usize % 3];
             let gruen = [V(0.36, 0.62, 0.14), GRUEN * 1.05, V(0.62, 0.56, 0.17)][jahr as usize % 3];
@@ -651,6 +654,7 @@ mod tests {
             Stockrosen(0, 0),
             Stockrosen(1, 1),
             Stockrosen(2, 2),
+            Teppich(0),
         ] {
             let b = spur(s, 3);
             let n = |v: &[Netz]| v.iter().map(|n| n.index.len() / 3).sum::<usize>();

@@ -23,6 +23,9 @@ const NACHBAR: f32 = 48.;
 pub struct Stube {
     /// How much of the rug is woven, in turns.
     pub bahnen: u8,
+    /// Rugs that have come off this loom. Each has a pattern of its own, and the last one airs beside the door.
+    #[serde(default)]
+    pub fertig: u32,
 }
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Kunst {
@@ -33,7 +36,19 @@ pub enum Kunst {
     Schustert,
 }
 
+impl Bau {
+    /// The number of the rug on the loom, by which it is striped. The one before it hangs beside the door.
+    pub fn teppich(&self) -> u32 {
+        self.id + self.stube.as_ref().map_or(0, |s| s.fertig)
+    }
+}
 impl Welt {
+    /// Somebody carries the rug just finished: until it is in the house the one before still hangs outside.
+    pub fn teppich_unterwegs(&self, b: &Bau) -> bool {
+        self.leute
+            .iter()
+            .any(|m| m.festlast == Some(Festlast::Teppich) && (m.drin == Some(b.id) || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(i)) if *i == b.id))))
+    }
     pub(crate) fn an_der_stube(&self, id: u32, was: &[Kunst]) -> Option<&Mensch> {
         self.leute.iter().find(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Stube(i, k)) if *i == id && was.contains(k))))
     }
@@ -81,6 +96,7 @@ impl Welt {
             Kunst::Webt => s.bahnen = (s.bahnen + 1).min(TEPPICH),
             Kunst::Fertig if s.bahnen >= TEPPICH => {
                 s.bahnen = 0;
+                s.fertig += 1;
                 m.festlast = Some(Festlast::Teppich);
             }
             _ => {}

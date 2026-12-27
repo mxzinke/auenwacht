@@ -107,11 +107,10 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         Handwerkerhaus => {
             w.eigen(|w| markise(w, V(-2.8, 3.124, z), 2.02, 1.612, BLAU, 0.52));
             // Only the goods lie under the awning. Bench and loom stand in the open, where one can see what is done there.
-            tisch(w, V(-2.8, 0., z + 0.971), 1.35);
+            let p = V(-2.8, 0., z + 0.971);
+            tisch(w, p, 1.35);
+            weberei::auslage(w, p);
             w.eigen(|w| weberei::weberei(w, z));
-            for (j, name) in ["werkzeug", "eisen", "tuch"].into_iter().enumerate() {
-                bau.platz(name, V(-3.22 + 0.42 * j as f32, 0.935, z + 0.977), 0.);
-            }
         }
         _ => {
             for r in [-1., 1.] {

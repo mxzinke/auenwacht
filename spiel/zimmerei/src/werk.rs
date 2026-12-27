@@ -384,11 +384,15 @@ impl Werk {
     }
     /// Hangs on a rope from `p` and swings in the wind (haus.gdshader). Only cloth moves, so rope and hook are made of it too.
     pub fn pendel(&mut self, nr: usize, p: V, bauen: impl FnOnce(&mut Werk)) {
+        self.haengend(nr, p, 1., bauen);
+    }
+    /// The same for what is heavy or has a wall behind it: `leicht` below 1 lets it swing less.
+    pub fn haengend(&mut self, nr: usize, p: V, leicht: f32, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let (vorher, oben) = (zahl(self), self.ursprung.1 + p.1);
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
-            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + 2. * nr as f32 + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + 2. * nr as f32 + u[0].rem_euclid(1.), (oben - o[1]).max(0.) * leicht]);
         }
     }
     /// Cloth and straw that are fast at height `fest` and flap below it: the hem of an awning, the skirt of a coat (haus.gdshader).
