@@ -6,15 +6,15 @@ global uniform float tageslicht;
 global uniform float regen;
 global uniform vec3 dunstfarbe;
 global uniform vec3 dunstsonne;
+#include "res://natur/wind.gdshaderinc"
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 uniform sampler2D feld : repeat_enable,filter_linear_mipmap_anisotropic;
 // Where they really are, the sun below the rim at night. `sonnenlicht` is only what the light comes from. All of this from licht.rs.
 uniform vec3 sonne=vec3(0.,1.,0.);
 uniform vec3 mond=vec3(0.,1.,0.);
 uniform mat3 sternzelt=mat3(1.);
-// How much of the sky is covered, how far that has drifted, and how much it is one grey lid, out of which it rains or snows.
+// How much of the sky is covered, and how much it is one grey lid, out of which it rains or snows.
 uniform float wolken=.4;
-uniform vec2 zug;
 uniform float truebe;
 uniform vec3 blitz=vec3(0.);
 uniform vec3 blitz_woher=vec3(0.,1.,0.);
@@ -75,10 +75,11 @@ void fragment(){
 
     vec2 q=blick.xz/(h+.17);
     vec2 hin=(tageslicht>.4 ? sonne.xz : mond.xz)*.26-q*.075/(1.+length(q)*.12);
-    float d=ballen(q+zug), schwelle=.5+(.5-wolken)*.40;
+    q-=windweg*HIMMELSZUG;
+    float d=ballen(q), schwelle=.5+(.5-wolken)*.40;
     float dicht=smoothstep(schwelle,schwelle+.075,d)*(1.-.45*smoothstep(.06,.0,h));
     // Round on top and grey below: in its own shade where there is more of it overhead or towards the light, and where it is thick.
-    float schatten=smoothstep(-.07,.24,ballen(q+zug+hin)-schwelle)*.62+.38*smoothstep(0.,.26,d-schwelle);
+    float schatten=smoothstep(-.07,.24,ballen(q+hin)-schwelle)*.62+.38*smoothstep(0.,.26,d-schwelle);
     vec3 licht=mix(vec3(1.62,1.56,1.44),mix(vec3(1.02,.66,.62),vec3(2.10,.92,.36),seite),abend);
     vec3 grund=mix(vec3(.30,.39,.57),mix(vec3(.33,.36,.55),vec3(.60,.33,.36),seite),abend);
     grund*=1.30-1.1*max(d-schwelle,0.);

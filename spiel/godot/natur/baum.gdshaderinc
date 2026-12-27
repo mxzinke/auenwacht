@@ -1,5 +1,5 @@
 #include "mond.gdshaderinc"
-global uniform vec2 wind;
+#include "res://natur/wind.gdshaderinc"
 #include "res://natur/stand.gdshaderinc"
 global uniform float jahresgang;
 uniform sampler2D blatt : source_color, filter_linear_mipmap;
@@ -148,12 +148,20 @@ void vertex() {
         bauch=length(UV2)/length(fract(UV*4.)-.5)*.49*gross;
     }
     float h = max(0.,VERTEX.y-fuss.y);
-    if (art < .72) {
-        float a = TIME*1.61+dot(VERTEX.xz,vec2(.42,.27));
-        VERTEX.xz += wind*(sin(a)+.32*sin(a*2.77))*(.02+h*.0075)*mix(1.,.36,step(.7,art));
-        if (UV2!=vec2(0.) && UV2.x<9.) VERTEX+=INV_VIEW_MATRIX[1].xyz*sin(a*2.3+los*6.)*.018*length(wind);
+    if (!steif && (art<.72 || liegt.y<=0.)) {
+        // Trunk and crown give way to the gust as one, the more the higher up. A storm bends what the breeze only stirs.
+        float kraft=length(wind);
+        vec2 zug=brise(fuss.xz);
+        float a=TIME*1.61-dot(fuss.xz,wind)/max(kraft,.05)*.35+t*4.;
+        VERTEX.xz+=(zug*(.42*kraft+.62*sin(a)+.22*sin(a*1.73+1.))+vec2(-zug.y,zug.x)*.25*sin(a*1.27+t*9.))*h*(.008+.0009*h);
+        if (art<.72) {
+            // Then each bough for itself, and the leaves turn.
+            float b=TIME*3.9+dot(VERTEX.xz,vec2(.9,.7))+h*.6;
+            VERTEX.xz+=zug*sin(b)*(.02+h*.0025);
+            if (UV2!=vec2(0.) && UV2.x<9.) VERTEX+=INV_VIEW_MATRIX[1].xyz*sin(b*1.4+los*6.)*.022*length(zug);
+        }
     }
-    COLOR.rgb *= (.84+.24*t)*(1.-.20*(1.-TRUEB)*smoothstep(.40,.68,textureLod(feld,fuss.xz*.0043-wind*TIME*.0021,2.).r));
+    COLOR.rgb *= (.84+.24*t)*(1.-.20*(1.-TRUEB)*smoothstep(.40,.68,textureLod(feld,(fuss.xz-windweg*WOLKENZUG)*.0043,2.).r));
     einfall=streulicht+strahl*.24;
 #ifdef FERNE
     // By the corner: a leaf is small against the haze.

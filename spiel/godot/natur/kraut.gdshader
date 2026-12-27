@@ -93,9 +93,7 @@ void vertex(){
         h=max(0.,VERTEX.y-fuss.y);
     }
     VERTEX=mix(fuss,VERTEX,k);
-    float a=TIME*1.72+dot(fuss.xz,vec2(1.17,.82));
-    float wogt=sin(a)+.21*sin(a*3.1);
-    VERTEX.xz+=wind*wogt*(art==3 ? .03 : .10)*h*k;
+    VERTEX.xz+=wiegt(fuss.xz,1.72,1.43)*(art==3 ? .035 : .12)*h*k;
     ton=wiesenton(fuss.xz,g);
     // Reed stands dry and yellow from the late autumn until the new shoots come.
     if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));

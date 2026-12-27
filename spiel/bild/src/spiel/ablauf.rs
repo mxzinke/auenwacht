@@ -152,6 +152,7 @@ impl Spiel {
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
+            t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
@@ -176,6 +177,8 @@ impl Spiel {
                 }
             }
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+            let junge = t.leute.setzlinge(&self.welt, dt * tempo);
+            t.natur.setzlinge(&self.welt, t.kamera.knoten.get_global_position(), &junge);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
@@ -215,6 +218,7 @@ impl Spiel {
         });
         heil::teil("Höfe", || {
             t.eisloecher.zeige(&self.welt);
+            t.boote.zeige(&self.welt, &t.haeuser, t.kamera.knoten.get_position(), &mut t.natur, dt * tempo.min(1.));
             t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, tempo, dt);
             t.haeuser.schein.zeige();
             t.lampen.zeige(t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));
@@ -260,7 +264,7 @@ impl Spiel {
         heil::teil("Ton", || {
             if self.bilder.is_none() {
                 let w = t.natur.wetter();
-                t.ton.zeige(&self.welt, &t.haeuser, w, &t.kamera, &t.leute.schlaege, tempo, dt);
+                t.ton.zeige(&self.welt, &t.haeuser, (w, t.natur.brise([t.kamera.ist.x, t.kamera.ist.z])), &t.kamera, &t.leute.schlaege, tempo, dt);
             }
         });
         let p = profil::teil("Sichern");

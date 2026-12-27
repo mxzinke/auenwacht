@@ -34,7 +34,7 @@ seenacht  | wind | uhr 1 22 1; trocken; warte 12; sicht 60 30 180 40 .25
 NEIG unter null blickt nach oben, so weit kippt die Kamera im Spiel nicht. Dort sieht man Himmel nur flach über dem Wald, wenn man tief unten nach außen schaut.
 
 ## Bewegung
-- Wolken ziehen mit dem Wind des Tages (`zug`), im Sturm dreimal so schnell, und gehen dabei langsam in andere über.
+- Wolken ziehen mit dem Wind des Tages (`HIMMELSZUG` in `wind.gdshaderinc`), im Sturm dreimal so schnell, und gehen dabei langsam in andere über.
 - Sterne drehen sich in einem Tag einmal um den Pol im Norden, die hellsten funkeln.
 - Der Mond wandert in der Nacht von Süden nach Westen, die Schatten mit ihm. In der Dämmerung tauschen Sonne und Mond die Lampe, während keiner von beiden scheint: Kein Schatten springt.
 - Ein Blitz erhellt die Wolken um ihn herum.
@@ -51,7 +51,6 @@ NEIG unter null blickt nach oben, so weit kippt die Kamera im Spiel nicht. Dort 
 Kosten, `passe` in 2560x1664 auf dem Entwicklungsrechner, Chip je Bild, mehr als die Hälfte des Bildes Himmel: vorher 197 ms am Tag und 213 ms in der Nacht, jetzt 199 und 213 ms. Das liegt in der Streuung.
 
 ## Offen
-- `zug` in `licht.rs`: Der Zweig `element/wind-nebel` summiert den Wind schon selbst (`windweg`). Nach dem Einfügen `zug` durch `-windweg*.025` im Shader ersetzen, dann ziehen Wolken und ihre Schatten nach derselben Zahl.
 - Wolkenschatten fallen auf Wiese, Weg, Fels und Wald, nicht auf Häuser, Leute und Waren. Bei höchstens 20 Prozent dunkler fällt es kaum auf. Vorschlag: einmal je Ecke in `SONNENWAERTS` nachschlagen.
 - Die Wolken am Himmel, ihre Schatten und die im See sind drei verschiedene Muster. Man sieht sie nie zugleich so, dass man vergleichen könnte.
 - Die Sonne geht auch im Hochsommer südlich von Osten auf, obwohl sie im Nordwesten untergeht. Das bleibt so: Von Nordosten lägen morgens alle Fronten im Schatten, auf die man blickt (angesehen und verworfen).

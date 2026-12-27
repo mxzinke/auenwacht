@@ -37,8 +37,9 @@ void vertex(){
         float h=VERTEX.y-fuss.y;
         VERTEX=mix(fuss,VERTEX,clamp(k*1.6,0.,1.));
         VERTEX.y=fuss.y+h*k;
-        float a=TIME*1.72+dot(fuss.xz,vec2(1.17,.82));
-        VERTEX.xz+=wind*(sin(a)+.21*sin(a*3.1))*.055*UV.x*UV.x*k;
+        vec2 biegt=wiegt(fuss.xz,1.72,1.43)*.075*UV.x*UV.x*k;
+        VERTEX.xz+=biegt;
+        VERTEX.y-=dot(biegt,biegt)*1.2;
         // Same tint as the ground, so that the last blades leave no edge.
         vec3 c=wiesenton(fuss.xz,g)*(.90+.2*wurf);
         c*=mix(vec3(.66,.70,.66),vec3(1.42,1.34,1.10),UV.x);
