@@ -270,13 +270,16 @@ impl Tuer {
         let fluegel = blaetter.iter().zip([-1., 1.]).map(|(b, s)| teil(b, s * (breit * 0.5 - 0.09), vor[1])).collect();
         Self { loch, fluegel, farbe, auf: 0. }
     }
+    pub fn zu(&self) -> bool {
+        self.auf <= 0.
+    }
     fn stelle(&mut self, offen: bool, licht: f32, dt: f32) {
         let ziel = offen as u8 as f32;
         if self.auf == ziel && !offen {
             return;
         }
         self.auf += (ziel - self.auf).clamp(-1.6 * dt, 3.2 * dt);
-        let zu = self.auf <= 0.;
+        let zu = self.zu();
         self.loch.set_visible(!zu);
         // The leaf turns inwards; seen from the street it only grows narrow.
         let w = self.auf * self.auf * (3. - 2. * self.auf) * 1.42;
@@ -285,46 +288,6 @@ impl Tuer {
             f.set_scale(Vector3::new(w.cos(), 1., 1.));
         }
         self.farbe.set_albedo(Color::from_rgb(0.95, 0.68, 0.48).lerp(Color::from_rgb(2.1, 1.2, 0.6), licht as f64));
-    }
-}
-/// Boots stand before every chamber somebody sleeps in, and a candle shines through the heart in its door.
-pub fn stiefel(welt: &regeln::Welt, h: &mut Haus, stoffe: &Stoffe) {
-    use zimmerei::gasthof::{HOCH, KAMMERN, WAND, herzlicht, kammertuer};
-    for k in 0..4 {
-        let da = welt.in_kammer(k as u8);
-        if h.stiefel.is_empty() && da {
-            let form = netz(&zimmerei::gasthof::stiefel(), stoffe);
-            let herz = netz(&herzlicht(), stoffe);
-            for (k, x) in KAMMERN.into_iter().enumerate() {
-                let mut m = MeshInstance3D::new_alloc();
-                m.set_mesh(&form);
-                m.set_position(Vector3::new(x + 0.42, HOCH + 0.01, WAND + 0.2));
-                m.set_rotation(Vector3::UP * (x * 7.).sin() * 0.5);
-                m.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
-                sicht(&m, 0., 70.);
-                h.knoten.add_child(&m);
-                let mut l = MeshInstance3D::new_alloc();
-                let [x, y, z] = kammertuer(k);
-                l.set_mesh(&herz);
-                l.set_position(Vector3::new(x, y, z + 0.07));
-                l.set_cast_shadows_setting(Wurf::OFF);
-                l.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
-                h.knoten.add_child(&l);
-                crate::schein::dazu(&l, 0.);
-                h.stiefel.push([m, l]);
-            }
-        }
-        let licht = h.licht.max(0.);
-        if let Some([m, l]) = h.stiefel.get_mut(k) {
-            m.set_visible(da);
-            // It closes again while somebody comes out.
-            let an = da && licht > 0.03 && h.tueren.get(&(k as u8 + 1)).is_none_or(|t| t.auf <= 0.);
-            if l.is_visible() != an {
-                l.set_visible(an);
-                crate::schein::neu(l);
-            }
-            l.set_instance_shader_parameter("licht", &(0.3 * licht).to_variant());
-        }
     }
 }
 /// The two doors from the walk into a tower come after those of the houses.

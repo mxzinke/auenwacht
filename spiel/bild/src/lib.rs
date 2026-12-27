@@ -35,6 +35,7 @@ mod haeuser;
 mod hausbuchtexte;
 mod hausrat;
 mod heil;
+mod herberge;
 mod hof;
 #[cfg(test)]
 mod jahreslauf;

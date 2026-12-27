@@ -119,7 +119,7 @@ impl Welt {
         let ort = [m.ort[0] + 1.8 * c + 0.4 * s, m.ort[1] - 1.8 * s + 0.4 * c];
         match self.dinge.iter_mut().find(|d| d.ware == w && abstand(d.ort, ort) < 1.) {
             Some(d) => d.menge += k,
-            None => self.lege_hin(ort, w, k),
+            None => self.lege_dazu(ort, w, k),
         }
     }
 }

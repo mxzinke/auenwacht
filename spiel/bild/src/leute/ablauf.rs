@@ -33,6 +33,9 @@ impl Figur {
                     0.
                 } else if boden(&clip) != boden(&self.clip) && m.haltung != Haltung::Aufschrecken {
                     0.85
+                } else if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Aufstehen) && welt.am_tisch(m.ort) {
+                    // Down behind the table and up again with a straight back.
+                    if m.haltung == Haltung::Hinsetzen { 1.2 } else { 0.9 }
                 } else {
                     0.28
                 };

@@ -924,7 +924,7 @@ impl Welt {
                 // Nobody fights with a trunk on the shoulder.
                 if let Some((w, n)) = self.leute[x].traegt.take() {
                     let ort = self.leute[x].ort;
-                    self.lege_hin(ort, w, n);
+                    self.lege_dazu(ort, w, n);
                 }
                 let (gid, z) = (self.leute[y].id, self.leute[y].ort);
                 let m = &mut self.leute[x];
