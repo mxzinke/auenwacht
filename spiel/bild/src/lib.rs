@@ -8,6 +8,7 @@ mod aufbau;
 mod auftritt;
 mod beobachten;
 mod blickfeld;
+mod boote;
 mod brand;
 mod buch;
 mod dunkel;
@@ -123,6 +124,7 @@ struct Teile {
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    boote: boote::Boote,
     geraetschaft: geraetschaft::Geraetschaft,
     gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,

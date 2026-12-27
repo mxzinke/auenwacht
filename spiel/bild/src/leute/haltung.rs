@@ -511,7 +511,7 @@ pub(super) fn bewegung<'a>(
         Hinfallen => "sturz_2",
         Aufrappeln if m.wer == Wer::Kind => "aufstehen",
         Aufrappeln => "aufrappeln",
-        Eishacken => "graben",
+        Eishacken => "eishacken",
         Einschiessen | Abschieben => "einschiessen",
         Ausbacken | Aufnehmen => "ausbacken",
         Gluehen => "gluehen",
@@ -546,6 +546,7 @@ pub(super) fn bewegung<'a>(
             "gehen"
         }
         "schmieden" => "haemmern",
+        "eishacken" => "brechen",
         "kippen" => "heben",
         "rammen" => "halten",
         "kneten" | "pflastern" => "jaeten",
@@ -573,8 +574,6 @@ pub(super) fn bewegung<'a>(
         "spiess"
     } else if wacht == Wacht::Bogen && name == "jubeln" {
         "bogen"
-    } else if haltung == Eishacken {
-        "hacke"
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
         ["keule", "axt", "spiess"][m.id as usize % 3]
     } else {
