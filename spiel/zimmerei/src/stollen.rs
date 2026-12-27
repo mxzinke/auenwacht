@@ -73,8 +73,6 @@ pub fn stollen(w: &mut Werk, bau: &mut Bau) {
     }
     gang(w);
     portal(w);
-    // A second light, further in.
-    dorf::lampe(w, bau, V(1.24, 2.2, -0.93));
     dorf::lampe(w, bau, V(-1.54, 2.314, 0.89));
     gleis(w);
     haspel(w);
