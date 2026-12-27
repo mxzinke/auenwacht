@@ -39,6 +39,11 @@ pub const TROG: Ort = [1.15, 0.2];
 /// From where the brewer fills and lifts his two casks and where they stand; and the same for the empty ones.
 pub const FASSPLATZ: (Ort, Ort) = ([-0.25, 0.52], [-0.83, 1.03]);
 pub const LEERFASS: (Ort, Ort) = ([-1.3, 0.28], [-1.95, 0.28]);
+/// Where the salter turns to the open tub, and where the small casks stand beside it that he fills out of it.
+pub const LAKE: (Ort, Ort) = ([-0.42, 0.4], [-1.28, 0.4]);
+pub const FAESSCHEN: Ort = [-0.93, -0.18];
+/// So long he bends down until the basket stands on the table.
+pub const AUF_DEN_TISCH: f32 = 0.2;
 /// The miller at the end of the slide, and the sack under it.
 pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
 /// Before the door of the tavern, where it gets swept.
@@ -114,6 +119,7 @@ impl Bau {
                 let (o, z) = FASSPLATZ;
                 Some((self.welt(o), self.welt(z), self.dreh + std::f32::consts::FRAC_PI_2))
             }
+            Salzerei => Some((self.welt(LAKE.0), self.welt(FAESSCHEN), self.dreh + std::f32::consts::PI)),
             Muehle => {
                 let (o, z) = SACKPLATZ;
                 let (s, c) = self.dreh.sin_cos();
@@ -205,6 +211,24 @@ impl Bau {
                     geh(o),
                     schau(z),
                     Tun::Tu(Haltung::Abfuellen, 10., fertig),
+                ]
+            }
+            Salzerei => {
+                // A basket of fish onto the table, salted one by one and thrown into the tub, and out of the tub into the casks.
+                let (o, z) = Salzerei.werkplatz().unwrap();
+                let (fisch, sieht) = self.eingabe(Fisch).unwrap();
+                vec![
+                    Tun::Geh(fisch),
+                    Tun::Schau(sieht),
+                    tu(Haltung::Heben, 1.2),
+                    geh(Salzerei.gang().0[1]),
+                    geh(o),
+                    schau(z),
+                    tu(Haltung::Ablegen, AUF_DEN_TISCH),
+                    tu(Haltung::Kneten, (dauer - 22.8) * zaeh),
+                    geh(LAKE.0),
+                    schau(LAKE.1),
+                    Tun::Tu(Haltung::Abfuellen, 15., fertig),
                 ]
             }
             Stollen => {

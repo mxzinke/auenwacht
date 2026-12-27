@@ -7,6 +7,8 @@ use godot::prelude::*;
 use regeln::Welt;
 use regeln::leute::Haltung;
 
+/// A burning roof is reached from this far, in metres.
+const WEIT: f32 = 13.;
 /// As long as anything of it is in the air.
 const FLUG: f32 = 1.05;
 const NASS: f32 = 0.4;
@@ -22,7 +24,10 @@ struct Fleck {
 pub struct Guesse {
     wurzel: Gd<Node3D>,
     netz: Gd<ArrayMesh>,
-    fliegt: Vec<(Gd<MeshInstance3D>, f32)>,
+    /// How long it is still in the air, and how long it has been.
+    fliegt: Vec<(Gd<MeshInstance3D>, f32, f32)>,
+    /// Where it burns right now.
+    pub feuer: Vec<Vector3>,
     flecken: Vec<Fleck>,
     bild: crate::fleck::Sorte,
 }
@@ -93,11 +98,17 @@ fn netz() -> Gd<ArrayMesh> {
 }
 impl Guesse {
     pub fn neu(eltern: &mut Gd<Node3D>, bild: &Gd<ImageTexture>) -> Self {
-        Self { wurzel: eltern.clone(), netz: netz(), fliegt: vec![], flecken: vec![], bild: crate::fleck::Sorte::neu(bild) }
+        Self { wurzel: eltern.clone(), netz: netz(), fliegt: vec![], feuer: vec![], flecken: vec![], bild: crate::fleck::Sorte::neu(bild) }
     }
     pub fn wirf(&mut self, welt: &Welt, ort: Vector3, blick: f32) {
         let (s, c) = blick.sin_cos();
         let da = |vor: f32, quer: f32| [ort.x + vor * s + quer * c, ort.z + vor * c - quer * s];
+        let vorn = |f: &Vector3| (f.x - ort.x) * s + (f.z - ort.z) * c;
+        let weg = |f: &Vector3| Vector2::new(f.x - ort.x, f.z - ort.z).length();
+        if let Some(f) = self.feuer.iter().filter(|f| vorn(f) > 0. && weg(f) < WEIT).min_by(|a, b| weg(a).total_cmp(&weg(b))) {
+            self.wirf_hoch(ort, *f, weg(f));
+            return;
+        }
         // Whoever stands in the way gets it.
         let ziel = welt
             .leute
@@ -125,7 +136,7 @@ impl Guesse {
         k.set_instance_shader_parameter("schwung", &schwung.to_variant());
         k.set_instance_shader_parameter("steigt", &steigt.to_variant());
         self.wurzel.add_child(&k);
-        self.fliegt.push((k, 0.));
+        self.fliegt.push((k, FLUG, 0.));
         for (o, gross, dicht, los) in [(nass, 1.75, 0.42, blick), (da(weit * 0.62, 0.02), 0.8, 0.27, blick + 2.)] {
             let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, los), Vector3::new(o[0], welt.land.y(o), o[1]));
             // On the ground, not up the legs.
@@ -137,14 +148,31 @@ impl Guesse {
             self.flecken.remove(0).bild.queue_free();
         }
     }
+    /// In a high arc onto the burning roof. The numbers are the means of `wurf` in the shader.
+    fn wirf_hoch(&mut self, ort: Vector3, feuer: Vector3, weit: f32) {
+        const UEBER: f32 = 0.7;
+        let steigt = (19.6 * (feuer.y - ort.y - 0.86 + UEBER).max(0.3)).sqrt();
+        let flug = steigt / 9.8 + (2. * UEBER / 9.8).sqrt();
+        let mut k = MeshInstance3D::new_alloc();
+        k.set_mesh(&self.netz);
+        let blick = (feuer.x - ort.x).atan2(feuer.z - ort.z) - (0.55 * flug - 0.25).atan2(weit);
+        k.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick), ort));
+        k.set_cast_shadows_setting(Wurf::OFF);
+        k.set_custom_aabb(Aabb::new(Vector3::new(-3., -1., 0.), Vector3::new(6., feuer.y - ort.y + 4., weit + 3.)));
+        k.set_instance_shader_parameter("wand", &(weit + 0.4).to_variant());
+        k.set_instance_shader_parameter("schwung", &((weit - 0.5) / flug / 2.65).to_variant());
+        k.set_instance_shader_parameter("hoch", &(steigt - 1.3).to_variant());
+        self.wurzel.add_child(&k);
+        self.fliegt.push((k, flug + 0.7, 0.));
+    }
     pub fn zeige(&mut self, dt: f32) {
-        self.fliegt.retain_mut(|(k, zeit)| {
+        self.fliegt.retain_mut(|(k, flug, zeit)| {
             *zeit += dt;
             k.set_instance_shader_parameter("zeit", &zeit.to_variant());
-            if *zeit > FLUG {
+            if zeit > flug {
                 k.queue_free();
             }
-            *zeit <= FLUG
+            zeit <= flug
         });
         self.flecken.retain_mut(|f| {
             f.alter += dt;

@@ -15,6 +15,7 @@ mod einfarbig;
 mod eisloch;
 mod fenster;
 mod festplatz;
+mod feuer;
 mod fleck;
 mod folgsam;
 mod formen;

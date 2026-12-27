@@ -10,6 +10,7 @@
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
 //!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
 //!                      tempo 0 before it, or the rules move it on
+//!   brand ID|KIND FIRE [DAMAGE]   sets a roof on fire (0-1), or puts it out; DAMAGE (0-1): what has burnt already
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wahl haus ID|KIND, wahl mensch WHO, wahl platz X Z, wahl ader N, wahl gebiet X Z, wahl nichts     chosen without a click
 //!   modus schau|wache|abriss|mauer|karte, modus bau|reihe KIND, modus revier HOUSE, modus versetzen WHO, modus ware NAME   what the
@@ -392,6 +393,13 @@ impl Spiel {
                 Some(w) => (w.offen, w.schaden, w.bruch) = (zahl(2), zahl(3), zahl(3) >= 1.),
                 None => godot_print!("SPUR ERROR tor: keines hat die Nummer {rest}"),
             },
+            "brand" => {
+                let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
+                match self.welt.bauten.iter_mut().find(gleich) {
+                    Some(b) => (b.brand, b.schaden) = (zahl(2), zahl(3)),
+                    None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
+                }
+            }
             "wind" | "nebel" | "schnee" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
