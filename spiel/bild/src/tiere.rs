@@ -24,6 +24,7 @@ mod vorlagen;
 mod wege;
 mod wesen;
 use futter::*;
+pub use gespann::{HEUWEIT, rastet};
 use sorte::*;
 pub use vorlagen::vergiss;
 use vorlagen::*;

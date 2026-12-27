@@ -199,6 +199,7 @@ def stuecke(art, basis):
     huete = {n: (b[4], b[5]) for n, b in BERUFE.items() if b[4]} if art != "kind" else {}
     if art == "frau":
         huete = {n: ("coif" if h == "coif" else "kerchief", f if h == "coif" else dict(straw="c9ab63").get(h, f)) for n, (h, f) in huete.items()}
+        huete["pilger"] = ("veil", "c9b48c")
     if art == "kind":
         huete = {}
     warm = "veil" if art == "frau" else "hood"
@@ -231,6 +232,8 @@ def stuecke(art, basis):
         # A tabard over the dress; from afar steel-blue cloth passes for the iron on the head.
         for name in ("wache", "ruestung"):
             yield stueck(f"frau_{name}", "leib", leib, 2, vorn + 2, schnitt=(4, "4f86b4", "e0ac48", "e8dcc4"), farbton="7f96ac", schulter=.05, rolle="wache", ganz=leib + ["kerchief"], kette=name == "ruestung")
+        # Brown wool like the brothers on the road. The face stays her own.
+        yield stueck("frau_pilger", "leib", leib, 2, vorn + 2, schnitt=(6, "8a6040", "5c3c28", "d8c4a0"), farbton="c9b48c", rolle="pilger", ganz=leib + ["veil"])
     if art == "mann":
         t = basis[4]
         teile = [x for x in t["teile"] if x not in ("helm", "hair", "beard")]

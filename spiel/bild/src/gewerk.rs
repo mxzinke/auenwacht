@@ -1,9 +1,10 @@
 //! What lies about at a workplace while somebody works there: dough, embers, loaves. It follows the hands and the plan of the worker, never a clock of its own.
 use crate::feuer::{Brennt, Vorrat, flackern};
-use crate::formen::{Stoffe, netz};
+use crate::formen::{Stoffe, netz, sicht};
 use crate::geraetschaft::stelle;
 use crate::haeuser::{Haeuser, geraet, in_reihe};
 use crate::leute::{FORMEN, HITZEN, LAIBE, Leute, UEBER, formt, griff_als_naechstes, noch};
+use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::leute::{Tun, Wirkung};
@@ -271,6 +272,8 @@ struct Sud {
     faesser: Vec<Gd<MeshInstance3D>>,
     trichter: Vec<Gd<MeshInstance3D>>,
     leer: Vec<Gd<MeshInstance3D>>,
+    schaum: Vec<Gd<MeshInstance3D>>,
+    kessel: Vector3,
 }
 impl Sud {
     fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, platz: impl Fn(&str) -> Vector3) -> Self {
@@ -290,7 +293,19 @@ impl Sud {
                 stelle(k, "fass", Transform3D::new(Basis::from_axis_angle(Vector3::UP, 1.3 * i as f32), Vector3::new(x + 0.03 * r, 0.012 + 0.45 * r, z + q)))
             })
             .collect();
-        Self { feuer, maische, bottich: platz("bottich"), spiegel: 0.28, faesser, trichter, leer }
+        let stoffe = Stoffe::gemerkt();
+        let mut halb = |n: &Vec<zimmerei::Netz>| {
+            let mut m = MeshInstance3D::new_alloc();
+            m.set_mesh(&netz(n, &stoffe));
+            m.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
+            m.set_cast_shadows_setting(Wurf::OFF);
+            m.set_visible(false);
+            sicht(&m, 0., 30.);
+            k.add_child(&m);
+            m
+        };
+        let schaum = zimmerei::schaum().iter().map(&mut halb).collect();
+        Self { feuer, maische, bottich: platz("bottich"), spiegel: 0.28, faesser, trichter, leer, schaum, kessel: platz("kessel") }
     }
     fn zeige(&mut self, welt: &Welt, b: &Bau, s: Option<&Schritt>, abend: f32, zeit: f32, dt: f32) {
         let (mut stehen, mut soll, mut dreht) = (0, 0.28, 0.);
@@ -325,6 +340,17 @@ impl Sud {
         }
         let soll = if s.is_some() { 1. } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
         self.feuer.zeige(soll, s.is_some() as u8 as f32, abend, zeit, dt);
+        // One half of the froth heaves while the other sinks. The bricks keep the wort simmering until the embers grey over.
+        let kocht = ((self.feuer.glut - 0.4) / 0.4).clamp(0., 1.);
+        for (i, m) in self.schaum.iter_mut().enumerate() {
+            zeig(m, kocht > 0.03);
+            if kocht > 0.03 {
+                let r = [1., -1.][i];
+                let hebt = 0.5 + 0.3 * r * (zeit * 2.3).sin() + 0.2 * (zeit * 5.1 + r).sin();
+                let form = Basis::from_axis_angle(Vector3::UP, r * zeit * 0.13) * Basis::from_scale(Vector3::new(1., 0.55 + 0.9 * hebt, 1.));
+                m.set_transform(Transform3D::new(form, self.kessel + Vector3::UP * (0.004 + 0.02 * hebt - 0.06 * (1. - kocht))));
+            }
+        }
     }
 }
 /// The sack under the slide, open as long as it fills.

@@ -10,7 +10,7 @@ Umfasst: `Sorte::Ochse`, `Fuhre::Ochse`, `Haltung::Schirren`, `Geraet::joch`, `S
 - Clips: `ochse_*` in `bewegung/tiere.py` (stehen, gehen, ziehen, grasen, fressen, liegen). Danach muss die Zeile in `bewegung/PRUEFUNG.md` stimmen.
 - Im Stall: `bild/src/tiere/wesen.rs`, Fressen `am_haus()` in `futter.rs`. Vor dem Wagen: `gespann.rs`. Bulle und Kälber: `vieh.rs`.
 - Regeln: `regeln/src/gespann.rs` (an- und ausspannen), `wendet()` und `zug()` in `platz.rs` (wo Ochse und Wagen fahren), `bulle.rs` (Weide, Ausflug, Kälber).
-- Joch: Gerät `joch`, Lage `JOCH` in `gespann.rs`, abgestellt `JOCH` in `bild/src/hof.rs`. Zugseile: Gruppe `joch_NUMMER` in `godot/leute/seil.gd`. Deichsel mit Waage: `wagen()` in `zimmerei/src/zier.rs`.
+- Joch: Gerät `joch`, Lage `JOCH` in `gespann.rs`, abgestellt `JOCH` in `bild/src/karren.rs`. Zugseile: Gruppe `joch_NUMMER` in `godot/leute/seil.gd`. Deichsel mit Waage: `wagen()` in `zimmerei/src/zier.rs`.
 - Pflug: `zimmerei/src/spuren.rs`, Platz in `bild/src/spuren.rs`.
 
 ## Weitere Art hinzufügen

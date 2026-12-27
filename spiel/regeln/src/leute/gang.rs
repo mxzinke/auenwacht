@@ -41,6 +41,10 @@ impl Welt {
             || self.vorfall.as_ref().is_some_and(|v| v.mensch == m.id || v.zweiter == Some(m.id))
             || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Tat(_))))
     }
+    /// Both places are in the same open workshop or right before it: one walks straight across its floor.
+    pub(crate) fn offen_dazwischen(&self, a: Ort, b: Ort) -> bool {
+        self.bauten.iter().any(|h| h.art.begehbar() && h.drin(a, 1.) && h.drin(b, 1.))
+    }
     /// Gives up the plan and everything promised with it.
     pub(crate) fn verwerfen(&mut self, m: &mut Mensch) {
         let plan = std::mem::take(&mut m.plan);
@@ -53,6 +57,7 @@ impl Welt {
         let dieb = self.ist_dieb(m);
         let (buehne, baenke) = (self.buehne(), self.fischbaenke());
         let uhr = self.uhr();
+        let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
         let weg = crate::platz::Weg {
             land: &mut self.land,
             karte: &self.karte,
@@ -64,6 +69,7 @@ impl Welt {
             regen: crate::wetter::schuettet(uhr),
             buehne,
             baenke: &baenke,
+            offen,
             nahe: ([0; crate::platz::UMSTEHENDE], 0),
         };
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
@@ -97,6 +103,7 @@ impl Welt {
             regen: crate::wetter::schuettet(uhr),
             buehne,
             baenke: &[],
+            offen: false,
             nahe: ([0; crate::platz::UMSTEHENDE], 0),
         };
         let d = crate::rest(ziel - m.blick + PI, TAU) - PI;
@@ -299,7 +306,7 @@ impl Welt {
                 return false;
             }
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
-            let drin = kind.is_none() && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
+            let drin = kind.is_none() && !weg.offen && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
             // Deep inside, every step makes another field the nearest: whoever chose anew each time added one way out to the other and stood there.
             let raus = if drin && m.ausgang == Some(z) { Some(z) } else { drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort) };
             // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.

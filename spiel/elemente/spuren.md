@@ -12,7 +12,7 @@ Umfasst: `abdruck.rs`, `abdruck.gdshader`, `spaene.rs`, `fleck.rs`, `fleck.gdsha
 | `bild/src/fleck.rs`, `fleck.gdshader` | Blut und Wasser, Tabelle `STOFFE`. `liegt()` legt etwas flach auf Hang, Brücke und Bühne. Auch Kerben und Torrisse benutzen `Sorte` |
 | `bild/src/spaene.rs` | Späne und Splitter, Tabelle `RESTE`, höchstens 1000 in einem Zeichenaufruf |
 | `standfuss.rs` | meldet nahe der Kamera jeden Tritt mit Ort und Richtung (`tritte`). Weiter weg zählt `Abdruecke::geht` die Meter |
-| `leute/auskunft.rs`, `tiere.rs`, `hof.rs` | sagen, wer mit welcher Sohle wo läuft (`laeufer`, `raeder`). Je Tierart eine Angabe in `tiere/sorte.rs`, `sohle()` |
+| `leute/auskunft.rs`, `tiere.rs`, `karren.rs` | sagen, wer mit welcher Sohle wo läuft (`laeufer`, `raeder`). Je Tierart eine Angabe in `tiere/sorte.rs`, `sohle()` |
 | `landschaft/src/boden.rs` | `WEIDE_KAHL`: wo Hufe das Gras weggetreten haben, am Trog, im Tor und unter dem Dach der Weide, siehe [bauernhof.md](bauernhof.md) |
 | `wirkung.rs` | `spuren()` ruft alles einmal je Bild, `klecks()` legt Blut |
 | `winterzeichen.rs` | Fährte der Wölfe aus `welt.winter.faehrte`, mit eigenem Ring |
@@ -63,7 +63,7 @@ Nichts davon bewegt sich. Ein Abdruck entsteht, wenn der Fuß aufsetzt. Eine Fur
 Kosten (27.12., `passe`, `hand` im Schnee, 2560x1664 auf der HD P530): 0,6 ms im durchsichtigen Durchgang, aus 40 m wie aus 9 m, von rund 120 ms je Bild. Ohne Schnee und Nässe liegt nichts da und kostet nichts.
 
 ## Offen
-- Handkarren drehen sich auf der Stelle, der Bogen fehlt in der Furche: Sie bricht ab und beginnt daneben neu. Vorschlag: Bogen im Weg des Karrens (`hof.rs`).
+- Handkarren drehen sich auf der Stelle, der Bogen fehlt in der Furche: Sie bricht ab und beginnt daneben neu. Vorschlag: Bogen im Weg des Karrens, siehe [karrenschuppen.md](karrenschuppen.md).
 - Ein Karren fährt im Wald über einen Baumstumpf, die Furche geht hindurch (`hand`, `waldweg`, neben -57). Der Weg des Karrens müsste Stümpfe kennen, das gehört zu den Regeln der Wege.
 - Wer auf Schnee über einem zugefrorenen Bach geht, hinterlässt nichts, weil `grund()` Wasser und Eis ausnimmt. Vorschlag: Eis mit Schnee darauf wie Schnee behandeln.
 - Von weit her, ab 28 m, sieht man einzelne Pfoten kaum noch, nur die Kette. Das ist die wahre Größe.

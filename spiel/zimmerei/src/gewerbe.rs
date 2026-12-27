@@ -1,7 +1,6 @@
 use super::*;
 use dorf::{kamin, lampe, tisch};
-use fachwerk::GIEBEL as GIEBELTON;
-use land::{fass, unterstand};
+use land::unterstand;
 use platz::fleck;
 use std::f32::consts::{PI, TAU};
 
@@ -10,73 +9,36 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         Stollen => stollen::stollen(w, bau),
         Backstube => backstube(w, bau),
         Schmiede => schmiede(w, bau),
-        Braukeller => {
-            unterstand(w, 4.832, 5.824, 2.894, Ziegel, V(ROT.0 * 0.8, ROT.1 * 0.7, ROT.2 * 0.8));
-            w.block(0.629, Bruchstein, STEIN, V(0., 1.414, -2.61), V(4.406, 2.782, 0.28));
-            for r in [-1., 1.] {
-                land::schalung(w, X * (r * 2.226), -Z * r, 5.298, 1.942);
-                if r > 0. {
-                    fass(w, V(1.107, 0.012, -1.161), 0.964, 1.93);
-                } else {
-                    fass(w, V(-1.738, 0.012, 1.782), 0.405, 0.892);
-                }
-            }
-            // The kettle stands walled in over its fire, the stokehole towards the yard.
-            let k = V(-1.107, 0., -1.161);
-            let n = if w.nah { 16 } else { 8 };
-            w.kranz(0.2, Bruchstein, STEIN, k, &[(0.98, -0.3), (0.96, 0.9), (0.9, 0.98), (0.86, 0.98)], n);
-            w.kranz(0.728, Eisen, V(0.826, 0.282, 0.059), k, &[(0.86, 0.96), (0.93, 1.3), (0.93, 1.75), (0.88, 1.94)], 14);
-            let f = k + Z * 0.98;
-            for r in [-1., 1.] {
-                w.block(0.21, Bruchstein, STEIN, f + V(0.37 * r, 0.28, 0.), V(0.22, 0.6, 0.36));
-            }
-            w.block(0.212, Bruchstein, STEIN * 1.08, f + V(0., 0.65, 0.), V(1.02, 0.17, 0.38));
-            w.block(0.214, Bruchstein, STEIN * 0.8, f + V(0., 0.05, 0.05), V(0.56, 0.1, 0.42));
-            w.block(0.1, Erde, METALL * 0.1, f + V(0., 0.33, -0.1), V(0.54, 0.5, 0.12));
-            bau.platz("feuer", f + V(0., 0.12, 0.06), 0.);
-            w.kranz(0.729, Eisen, V(0.826, 0.282, 0.059), V(-1.107, 1.934, -1.161), &[(0.869, 0.), (0.669, 0.387), (0.239, 0.673), (0.239, 4.4)], 14);
-            bau.rauch.push([-1.107, 6.4, -1.161]);
-            hopfen(w, 4.832, 5.824, 2.894);
-            // The mash tun, open and full.
-            let p = V(-0.25, 0.012, 1.27);
-            let n = if w.nah { 18 } else { 8 };
-            w.kranz(0.668, Brett, HOLZ, p, &[(0.36, 0.), (0.385, 0.3), (0.4, 0.64), (0.365, 0.64), (0.34, 0.1)], n);
-            w.kranz(0.8, Erde, V(0.42, 0.27, 0.12), p, &[(0.36, 0.13), (0., 0.14)], n);
-            if w.nah {
-                for h in [0.12, 0.5] {
-                    let r = 0.372 + 0.03 * h;
-                    w.kranz(0.963, Eisen, METALL, p, &[(r + 0.008, h), (r + 0.01, h + 0.05)], n);
-                }
-            }
-            bau.platz("bottich", p, 0.);
-            bau.platz("korn", V(1.57, 0., 1.55), 0.);
-            bau.platz("bier", V(1.57, 0., 0.35), 0.);
-            lampe(w, bau, V(2.218, 2.393, 2.886));
-        }
+        Braukeller => brauhaus::brauhaus(w, bau),
         Karrenschuppen => {
             unterstand(w, 5.88, 5.846, 3.188, Schindel, GRAUHOLZ);
+            rampe(w);
             land::schalung(w, -Z * 2.732, -X, 5.623, 3.034);
             for r in [-1., 1.] {
                 land::schalung(w, X * (r * 2.708), -Z * r, 5.367, 1.617);
-                rad(w, V(r * 2.103, 0.71, 2.941), 0.704);
-                w.lokal(X * (r * 1.374), X, |w| {
+                // Spare wheels lean at the corner posts, clear of the two carts that roll in between them.
+                lehnrad(w, V(r * 2.245, 0.735, 3.04), V(0., 0.994, -0.107), 0.68, 0.963);
+                w.lokal(X * (r * GESTELL), X, |w| {
                     for j in [-1., 1.] {
-                        w.brett(0.948, EICHE, V(j * 0.694, 0.488, -2.472), V(j * 0.694, 0.488, 1.882), 0.161);
+                        w.brett(0.948, EICHE, V(j * 0.39, 0.488, -2.472), V(j * 0.39, 0.488, 1.882), 0.161);
                     }
                     for z in [-1.987, 1.467] {
-                        w.block(0.941, Brett, HOLZ, V(0., 0.208, z), V(1.867, 0.415, 0.253));
+                        w.block(0.941, Brett, HOLZ, V(0., 0.208, z), V(1.04, 0.415, 0.253));
                     }
                 });
+                // Where the wheels would run into the boards a beam stops them.
+                w.brett(0.95, EICHE, V(r * BUCHT - 0.62, 0.05, -1.96), V(r * BUCHT + 0.62, 0.05, -1.96), 0.13);
+                bau.platz("karren", V(r * BUCHT, DIELE, EINGESTELLT - 1.19), 0.);
             }
             // On the left rack a new cart: bed and shafts are done, one wheel still lacks its rim.
-            let o = V(-1.374, 0.65, -0.62);
+            let o = V(-GESTELL, 0.65, -0.62);
             for z in [-1.55, 0.15] {
-                w.block(0.949, Balken, EICHE, V(o.0, 0.61, z), V(1.6, 0.08, 0.1));
+                w.block(0.949, Balken, EICHE, V(o.0, 0.61, z), V(0.98, 0.08, 0.1));
             }
             // Boards across the right one, so that things can be put down there.
             for i in 0..12 {
                 let c = HOLZ * [0.9, 1.06, 0.97, 0.84][i % 4];
-                w.block(0.949, Brett, c, V(1.374 + [0., 0.03, -0.02][i % 3], 0.588, -2.2 + 0.295 * i as f32), V(1.62, 0.036, 0.27));
+                w.block(0.949, Brett, c, V(GESTELL + [0., 0.03, -0.02][i % 3], 0.588, -2.2 + 0.295 * i as f32), V(0.98, 0.036, 0.27));
             }
             for r in [-1., 1.] {
                 w.balken(0.95, Balken, EICHE, o + V(r * 0.36, 0.05, -1.35), o + V(r * 0.36, 0.05, 1.15), 0.075, 0.085);
@@ -94,85 +56,112 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                     w.brett(0.955, HOLZ * 1.1, nabe + d * 0.09, nabe + d * 0.45, 0.042);
                 }
                 // Shavings where it was planed.
-                platz::wehe(w, V(0., 0.013, 0.2), 0.55, 0.85, 0.02, V(2., 1.35, 0.72), &platz::Boden::von(art));
+                platz::wehe(w, V(-1.35, 0.013, 1.6), 0.4, 0.55, 0.02, V(2., 1.35, 0.72), &platz::Boden::von(art));
             }
             // The wheelwright's old masterpiece hangs in the gable.
             wagenrad(w, V(0., 4.02, 2.98), 0.62, 0.95);
-            bau.platz("karren", V(0., 0., 1.886), 0.);
             lampe(w, bau, V(2.698, 2.536, 2.923));
         }
         _ => unreachable!(),
     }
 }
-/// Hops climb the posts and hang along the beams, and steam leaves through a louvre on the ridge.
-fn hopfen(w: &mut Werk, b: f32, t: f32, h: f32) {
-    let first = h + 0.94 * b / 2.;
-    let m = V(0., first, 0.75);
+/// The two bays of the cart shed, left and right of its middle, and the racks beyond them (regeln::karren has the same).
+pub const BUCHT: f32 = 0.8;
+/// The boards of an open workshop over the ground it stands on.
+pub const DIELE: f32 = 0.013;
+const GESTELL: f32 = 2.12;
+/// So far in stands whoever pushes a cart to its place, measured from the middle of the shed.
+pub const EINGESTELLT: f32 = 0.12;
+/// Half its width, where it leaves the floor, how long it is and how steep.
+const AUFFAHRT: (f32, f32, f32, f32) = (1.52, 3.02, 3.4, 0.3);
+/// How high the ramp of the cart shed is at a place, measured from its floor. On level ground it lies in the grass.
+pub fn auffahrt([x, z]: [f32; 2]) -> Option<f32> {
+    let (breit, vorn, lang, steil) = AUFFAHRT;
+    (x.abs() < breit && (0. ..lang).contains(&(z - vorn))).then(|| DIELE - steil * (z - vorn))
+}
+/// Beaten earth between two rows of stones, up to the floor where the shed stands above the street.
+fn rampe(w: &mut Werk) {
+    let (breit, vorn, lang, steil) = AUFFAHRT;
+    let boden = platz::Boden::von(Karrenschuppen);
+    let punkt = |x: f32, z: f32| V(x * breit, DIELE - steil * z, vorn + z);
+    let (nx, nz) = if w.nah { (6, 9) } else { (1, 1) };
+    let x = |i: usize| 2. * i as f32 / nx as f32 - 1.;
+    let z = |j: usize| lang * j as f32 / nz as f32;
+    for (i, j) in (0..nx).flat_map(|i| (0..nz).map(move |j| (i, j))) {
+        let q = [punkt(x(i), z(j)), punkt(x(i), z(j + 1)), punkt(x(i + 1), z(j + 1)), punkt(x(i + 1), z(j))];
+        w.zertreten(|w| w.flaeche(0.03, Erde, BODEN, &q));
+        // From the dark floor out to the bleached yard. The wheels run in the same two pairs of ruts every day.
+        let ton = |p: V| {
+            let rad = [-1., 1.].iter().flat_map(|r| [-1., 1.].map(|s| (p.0 - r * BUCHT - s * 0.573).abs())).fold(9f32, f32::min);
+            let c = boden.ton(V(0.6, 0., 3.6)) * (0.76 + 0.24 * (rad / 0.2).min(1.));
+            let hell = ((p.2 - vorn) / lang * 1.5).clamp(0., 1.);
+            V(c.0 * (1. + 1.7 * hell), c.1 * (1. + 1.45 * hell), c.2 * (1. + 0.7 * hell))
+        };
+        w.toene(Erde, &q.map(ton));
+    }
     for r in [-1., 1.] {
-        for z in [-1., 1.] {
-            w.pfahl(0.922, m + V(r * 0.42, -0.35, z * 0.42), 1.62, 0.13);
+        let q = [punkt(r, 0.) - Y * 1.6, punkt(r, lang) - Y * 0.6, punkt(r, lang), punkt(r, 0.)];
+        w.flaeche(0.03, Bruchstein, STEIN * 0.95, &if r > 0. { [q[1], q[0], q[3], q[2]] } else { q });
+        let n = if w.nah { 11 } else { 1 };
+        for j in 0..n {
+            let u = |k: f32| punkt(r, lang * k / n as f32);
+            let (hoch, c) = (w.los.zw(0.05, 0.11), STEIN * w.los.zw(0.7, 1.08));
+            w.balken(0.055, Bruchstein, c, u(j as f32 + 0.03) - Y * 0.1, u(j as f32 + 0.97) - Y * 0.1, 0.2 + hoch, 0.2);
         }
     }
-    for i in 0..if w.nah { 4 } else { 1 } {
-        let hoch = if w.nah { 0.07 } else { 0.5 };
-        w.block(0.93, Brett, GIEBELTON, m + Y * (if w.nah { 0.52 + i as f32 * 0.19 } else { 0.8 }), V(0.92, hoch, 0.92));
-    }
-    w.block(0.935, Balken, EICHE, m + Y * 1.27, V(1.06, 0.12, 1.06));
-    w.kranz(0.94, Eisen, KUPFER, m + Y * 1.3, &[(0.78, 0.), (0.5, 0.26), (0.3, 0.66), (0.1, 1.1), (0.11, 1.2), (0., 1.42)], if w.nah { 16 } else { 7 });
-    let mut ranke = |a: V, e: V, n: i32| {
-        for i in 0..if w.nah { n } else { n / 4 } {
-            let t = (i as f32 + w.los.zw(0.2, 0.8)) / if w.nah { n } else { n / 4 } as f32;
-            let p = a + (e - a) * t + V(w.los.zw(-0.12, 0.12), w.los.zw(-0.24, 0.06), w.los.zw(0.05, 0.17));
-            let gruen = V(0.26, 0.46, 0.06) * w.los.zw(0.6, 1.4);
-            let r = if w.nah { 0.13 } else { 0.24 };
-            // Hops die back in autumn and climb up again in spring.
-            w.pflanze(i as usize, |w| {
-                w.laub(p - Y * r * 0.9, p + Y * r * 0.7, gruen, r);
-                if w.nah && i % 2 == 0 {
-                    w.laub(p + V(0.05, -0.26, 0.05), p + V(0.05, -0.08, 0.05), V(0.95, 1.15, 0.26), 0.055);
-                }
-            });
-        }
-    };
-    let (x, z) = (b / 2. - 0.14, t / 2. - 0.05);
-    ranke(V(-x, h - 0.1, z), V(x, h - 0.1, z), 34);
-    ranke(V(-x, 0.2, z), V(-x, h, z), 22);
-    ranke(V(x, 0.2, z), V(x, h, z), 22);
 }
 pub fn rad(w: &mut Werk, p: V, r: f32) {
     wagenrad(w, p, r, 0.963);
 }
 
 pub fn wagenrad(w: &mut Werk, p: V, r: f32, zeit: f32) {
-    let n = if w.nah { 16 } else { 8 };
-    let punkt = |j| {
+    lehnrad(w, p, Y, r, zeit)
+}
+/// A cart wheel that leans: `auf` is the way up in its plane. Six felloes bent round, an iron tyre shrunk on, eight spokes and the nave.
+fn lehnrad(w: &mut Werk, p: V, auf: V, r: f32, zeit: f32) {
+    let n = if w.nah { 24 } else { 8 };
+    let q = X.kreuz(auf);
+    let punkt = |j: usize| {
         let a = j as f32 * TAU / n as f32;
-        X * a.cos() + Y * a.sin()
+        X * a.cos() + auf * a.sin()
     };
-    for i in 0..n {
-        let a = punkt(i);
-        let b = punkt(i + 1);
-        if !w.nah {
-            for f in [-1., 1.] {
-                let (a, b) = if f > 0. { (a, b) } else { (b, a) };
+    if !w.nah {
+        for i in 0..n {
+            let (a, b) = (punkt(i), punkt(i + 1));
+            for (a, b) in [(a, b), (b, a)] {
                 w.flaeche(zeit, Balken, EICHE, &[p + a * r * 0.784, p + a * r, p + b * r, p + b * r * 0.784]);
             }
-            continue;
         }
-        w.balken(zeit, Balken, HOLZ, p + a * (r * 0.92), p + b * (r * 0.92), 0.143 * r, 0.218 * r);
-        w.balken(zeit, Eisen, METALL, p + a * r, p + b * r, 0.037 * r, 0.231 * r);
-        if i % 2 == 0 {
-            w.brett(zeit, HOLZ, p, p + a * r * 0.913, r * 0.091);
-        }
-    }
-    if w.nah {
-        w.rund(zeit, Balken, EICHE, p - Z * r * 0.213, p + Z * r * 0.212, r * 0.158);
-    } else {
         for i in 0..3 {
             let d = punkt(i) * r;
-            w.tafel(zeit, Balken, HOLZ, p, d, Z.kreuz(d) * 0.064);
+            w.tafel(zeit, Balken, HOLZ, p, d, q.kreuz(d) * 0.064);
+        }
+        return;
+    }
+    let (innen, holz, aussen) = (r * 0.835, r * 0.965, r * 1.016);
+    let (dick, eisen) = (q * (0.105 * r), q * (0.115 * r));
+    for i in 0..n {
+        let (a, b) = (punkt(i), punkt(i + 1));
+        let ton = HOLZ * [1.04, 0.9, 1.1, 0.96, 1.06, 0.88][i / 4];
+        let mut rund = |stoff, c, o: V, d: V, r: f32, s: f32| {
+            let (a, b) = if s > 0. { (a, b) } else { (b, a) };
+            w.gebogen(zeit, stoff, c, &[o + a * r - d, o + b * r - d, o + b * r + d, o + a * r + d], &[a * s, b * s, b * s, a * s], 0.);
+        };
+        rund(Eisen, METALL, p, eisen, aussen, 1.);
+        rund(Balken, ton * 0.8, p, dick, innen, -1.);
+        for s in [-1., 1.] {
+            let (a, b) = if s > 0. { (a, b) } else { (b, a) };
+            let o = p + dick * s;
+            w.flaeche(zeit, Balken, ton, &[o + a * innen, o + a * holz, o + b * holz, o + b * innen]);
+            let o = p + eisen * s;
+            w.flaeche(zeit, Eisen, METALL, &[o + a * holz * 0.985, o + a * aussen, o + b * aussen, o + b * holz * 0.985]);
+        }
+        if i % 3 == 0 {
+            w.brett(zeit, HOLZ, p + a * r * 0.1, p + a * r * 0.86, r * 0.085);
         }
     }
+    w.rund(zeit, Balken, EICHE, p - q * (r * 0.2), p + q * (r * 0.2), r * 0.158);
+    w.rund(zeit, Eisen, METALL, p - q * (r * 0.213), p + q * (r * 0.213), r * 0.085);
 }
 type Reihen = Vec<Vec<(V, f32)>>;
 /// Two rows for each bed of a crag, its foot and its upper edge, and its top; how dark a corner is goes with it.
