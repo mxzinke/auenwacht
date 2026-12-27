@@ -283,7 +283,7 @@ pub fn tuerfluegel(breit: f32, hoch: f32) -> [Vec<Netz>; 2] {
     [loch.netze, blatt.netze]
 }
 /// Boards, hinges and ring of a leaf of half width `r`.
-fn fluegel(w: &mut Werk, p: V, r: f32, h: f32) {
+pub fn fluegel(w: &mut Werk, p: V, r: f32, h: f32) {
     let ton = V(0.86, 0.4, 0.17);
     let n = if w.nah { 6 } else { 2 };
     let kante = |x: f32| h + (r * r - x * x).max(0.).sqrt();

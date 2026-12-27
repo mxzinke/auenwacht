@@ -81,7 +81,7 @@ pub fn eimer(w: &mut Werk, f: f32, p: V, g: f32) {
 }
 
 /// Windlass between two posts at x = ±`r`, with rope and crank.
-fn haspel(w: &mut Werk, r: f32, y: f32) {
+pub fn haspel(w: &mut Werk, r: f32, y: f32) {
     w.rund(0.401, Balken, HOLZ, V(-r - 0.11, y, 0.), V(r + 0.18, y, 0.), 0.1);
     w.rund(0.45, Tuch, STROH, V(-0.24, y, 0.), V(0.24, y, 0.), 0.125);
     if w.nah {

@@ -126,6 +126,7 @@ pub(super) fn leer() -> Bau {
         tuer: [0.; 2],
         blatt: None,
         treppe: None,
+        hof: vec![],
         plaetze: vec![],
         lichter: vec![],
         rauch: vec![],

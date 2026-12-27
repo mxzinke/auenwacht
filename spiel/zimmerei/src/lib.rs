@@ -186,6 +186,8 @@ pub struct Bau {
     pub blatt: Option<([f32; 3], f32, f32)>,
     /// The steps before it: middle, front of the wall, how many, how high altogether.
     pub treppe: Option<[f32; 4]>,
+    /// From the foot of the steps to the gate, where a yard with a floor of its own lies between door and street.
+    pub hof: Vec<[f32; 3]>,
     pub plaetze: Vec<Platz>,
     pub lichter: Vec<[f32; 3]>,
     pub rauch: Vec<[f32; 3]>,
@@ -295,6 +297,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
             tuer: [0., t / 2. + 0.7],
             blatt: None,
             treppe: None,
+            hof: vec![],
             plaetze: vec![],
             ohne: 0,
             schild: Default::default(),
@@ -720,7 +723,9 @@ mod tests {
             let mut vorher = 0.;
             for stufe in 0..5 {
                 let b = burg_stufe(stufe, saat);
-                assert_eq!((b.mass, b.tuer, &b.plaetze), (alt.mass, alt.tuer, &alt.plaetze));
+                assert_eq!((b.mass, b.hof.last(), &b.plaetze), (alt.mass, alt.hof.last(), &alt.plaetze));
+                // From the gate to the steps nobody walks through a wall.
+                assert!(b.blatt.is_some() && b.hof.windows(2).all(|p| p[0][2] < p[1][2]));
                 assert!(b.hoehe > vorher);
                 for name in ["bretter", "stein", "brennholz", "stamm"] {
                     let stellen: Vec<_> = b.plaetze.iter().filter(|p| p.name == name).collect();
@@ -733,8 +738,8 @@ mod tests {
                 }
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
-                // The openings behind doors and windows cost about 1500 of them.
-                assert!(zahl(&b.nah) <= 114000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
+                // The openings behind doors and windows cost about 1500 of them, the paved and planted yard about 6000.
+                assert!(zahl(&b.nah) <= 120000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
                 for lod in [&b.nah, &b.fern] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
@@ -745,7 +750,7 @@ mod tests {
                                 p.iter().all(|v| v[0] > 1.45)
                                     || p.iter().all(|v| v[0] < -1.45)
                                     || p.iter().all(|v| v[2] < 4.5)
-                                    || p.iter().all(|v| v[1] <= 0.05)
+                                    || p.iter().all(|v| v[1] <= 0.07)
                                     || p.iter().all(|v| v[1] > 2.89),
                                 "{stufe}: {p:?}"
                             );
