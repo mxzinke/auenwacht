@@ -39,10 +39,10 @@ Die Tanne fällt, wird gebunden getragen (Zweige am Stamm), liegend geschmückt 
 | Uhrzeit | Kerzen und Laternen ab der Dämmerung, am Abend Tanz, nachts gelöscht | abend, spiel |
 | Nachbarn | Verkäufer hinter der Theke, Kunden davor, niemand läuft durch die Bude. Der Schmuck folgt der Höhe jedes Standes. Nach dem Fest kommt die Tanne zum Holzfäller | bude, stand |
 
-Kosten, `passe` am Abend in 2560x1664, Summe der Schritte: nah KOSTENNAH, Spielhöhe KOSTENFERN. Andere Spiele liefen nebenher.
+Kosten, `passe` am Abend in 2560x1664 mit Blick auf Tanne und Bude, »Chip« je Bild: alt 213,4 und 211,7 ms, neu 224,2, 214,0 und 206,6 ms, also im Rauschen. Aus Spielhöhe (nur Summe der Schritte, stark gestört): alt 135,6 und 141,0, neu 137,0, 146,8 und 144,1 ms.
 
 ## Offen
-- Eine Bude, hinter der zu wenig Platz bleibt (Stand `weih-tag`, die bei -46.6 | -43.5): Dort gibt die Seitenwand im Wegenetz nach, sonst käme der Verkäufer nicht hinein. Bretter und Weg stimmen dann nicht überein. Vorschlag: die Buden vor dem Aufbau so drehen, dass die offene Seite frei liegt.
+- Im Stand `weih-tag` ist die Bude bei -46.6 | -43.5 so eng umstellt, dass der Verkäufer nur hineinkommt, weil im Wegenetz Rückwand oder Seitenwand nachgeben. Dort kann also noch jemand durch Bretter laufen. Vorschlag: vor dem Aufbau eine Drehung suchen, bei der die offene Seite frei liegt.
 - Das Fällen selbst ist kaum zu sehen, der Holzfäller steht dabei unter den Zweigen der Nachbarbäume. Vorschlag: `festtanne` sucht einen Baum am Waldrand.
-- Ein Mann allein trägt die ganze Tanne. Vorschlag: ein zweiter an der Spitze, dafür braucht `Festlast` zwei Träger.
-- Beim Tragen verschwindet der Schnee von den Zweigen auf einen Schlag, weil `liegt` in der Hand fehlt. Er sollte beim Schultern herunterrieseln.
+- Ein Mann allein trägt die ganze Tanne. Vorschlag: ein zweiter an der Spitze.
+- Nach dem Abbau trägt der Mann eine grüne Tanne fort, eben am Boden lag noch Schnee darauf. Der Grund ist nicht gesucht.
