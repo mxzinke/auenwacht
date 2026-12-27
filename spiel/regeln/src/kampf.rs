@@ -137,7 +137,7 @@ impl Bande {
 const STAEMME: [f32; 2] = [0.6, 2.7];
 pub const STAMMKREIS: f32 = 2.1;
 /// Where one stands who stirs the pot over it.
-const TOPF: f32 = 1.12;
+const TOPF: f32 = 1.;
 /// The stakes stand outside of everything a camp walks to (6.8 m).
 const PFAHLKREIS: f32 = 9.;
 const PFAHLKREIS_SCHRITT: f32 = 0.225;
@@ -332,7 +332,15 @@ impl Welt {
             && !l.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < luft)
             && !self.bauten.iter().any(|b| b.drin(p, 1.))
     }
+    /// Where a band has its fire, now or tonight.
+    fn lagerfeuer(&self) -> impl Iterator<Item = &Bande> {
+        self.banden.iter().filter(|b| b.lager.is_some() || !b.dieb && self.rastbar(b.start))
+    }
     pub(crate) fn pfahl_waende(&self, wand: &mut [bool]) {
+        // Not even in a crowd is anybody pushed into the fire.
+        for f in self.lagerfeuer().filter_map(|b| crate::Land::feld(b.start)) {
+            wand[f] = true;
+        }
         for b in self.banden.iter().filter(|b| b.lager.is_some()) {
             for (o, w) in self.pfahlring(b.start) {
                 let (s, c) = w.sin_cos();
@@ -349,7 +357,7 @@ impl Welt {
     }
     /// Nobody walks through a fire, over the logs beside it or through a tent, neither they nor whoever comes by.
     pub(crate) fn lagerzaeune(&self) -> impl Iterator<Item = (Ort, f32, Ort)> + '_ {
-        self.banden.iter().filter(|b| b.lager.is_some() || !b.dieb && self.rastbar(b.start)).flat_map(|b| {
+        self.lagerfeuer().flat_map(|b| {
             let um = move |w: f32, r: f32, mass: Ort| ([b.start[0] + r * w.sin(), b.start[1] + r * w.cos()], w, mass);
             // Whoever sits has the log behind him.
             let staemme = self.lagerstaemme(b.start).map(|w| um(w, STAMMKREIS + 0.12, [2., 0.16]));

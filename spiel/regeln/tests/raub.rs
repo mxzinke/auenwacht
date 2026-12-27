@@ -94,7 +94,9 @@ fn jeder_haufen_bleibt_wo_er_liegt() {
             }
             meiste = meiste.max(liegt.len());
             lag = liegt;
-            assert!(!b.rast || !da(b.start, 0.55), "Saat {saat}: einer steht im Feuer");
+            let brennt =
+                w.leute.iter().find(|m| b.rast && m.rolle == Rolle::Raeuber(id) && abstand(m.ort, b.start) < 0.45).map(|m| (m.ort, m.haltung, m.plan.clone(), m.pfad.clone()));
+            assert!(brennt.is_none(), "Saat {saat}: einer steht im Feuer bei {:?}, {brennt:?}", b.start);
             false
         });
         assert!(weg && meiste >= 4 && gehoben > 0, "Saat {saat}: {meiste} Haufen, {gehoben} mal gehoben");

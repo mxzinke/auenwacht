@@ -20,13 +20,16 @@ pub fn zelt(w: &mut Werk, art: usize) {
             w.rund(0.39, Tuch, STROH, first + Z * (r * 1.485), first + Z * (r * 1.538), 0.068);
         }
     }
+    // The coarse one casts the shadow too. It sags all along, or the fine cloth would lie in its shade.
+    let nah = w.nah;
+    let zwischen = |v: f32| if nah { (v * 3. * PI).sin().abs() } else { 1. };
     // Between ridge and pegs a gust gets hold of it.
-    let spiel = |p: V| 0.24 * (((h - p.1) / h).clamp(0., 1.) * PI).sin() * (0.35 + 0.65 * ((p.2 / 2.946 + 0.5) * 3. * PI).sin().abs());
+    let spiel = |p: V| 0.24 * (((h - p.1) / h).clamp(0., 1.) * PI).sin() * (0.35 + 0.65 * zwischen(p.2 / 2.946 + 0.5));
     w.bauscht(spiel, |w| {
         // Three widths of cloth, sewn together, hang from the ridge and are drawn out by the stakes.
         for r in [-1., 1.] {
             let punkt = |u: f32, v: f32| {
-                let zwischen = (v * 3. * PI).sin().abs();
+                let zwischen = zwischen(v);
                 // Pulled at the pegs, slack between them: the folds run fanwise up from every peg.
                 let falte = 0.034 * (v * 21. + u * 1.7 * (v - 0.5)).sin() * u * (1. - 0.45 * zwischen);
                 let sack = 0.125 * (u * PI).sin().max(0.).powf(1.3) * (0.35 + 0.65 * zwischen);
@@ -244,7 +247,7 @@ pub fn beute(w: &mut Werk) {
         }
     }
     // Thrown over in a hurry: it lies on the crates, falls down between them and hangs over their front.
-    let schnitt = [(-1.12, 0.47), (-1.085, 0.7), (-0.65, 0.76), (-0.6, 1.32), (-0.56, 1.38), (-0.23, 1.363), (0.1, 1.378), (0.145, 1.31), (0.2, 0.78), (0.78, 0.7), (0.86, 0.71), (0.9, 0.5)];
+    let schnitt = [(-1.105, 0.47), (-1.08, 0.7), (-0.65, 0.76), (-0.6, 1.32), (-0.56, 1.38), (-0.23, 1.363), (0.1, 1.378), (0.145, 1.31), (0.2, 0.78), (0.78, 0.7), (0.86, 0.71), (0.9, 0.5)];
     let n = if w.nah { 8 } else { 2 };
     let punkt = |(x, y): (f32, f32), i: i32| {
         let t = i as f32 / n as f32;

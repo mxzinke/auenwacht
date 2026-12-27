@@ -413,7 +413,9 @@ pub(super) fn bewegung<'a>(
         // Whatever it is, it goes into the sack, and in it stays until he lets go.
         Heben if dieb => "einsacken",
         Rennen if dieb && m.traegt.is_some() => "rennen_last",
-        Erwischt if m.traegt.is_some() && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Fallen))) => "erschrecken_last",
+        // Even when he only stops for a moment.
+        Stehen if dieb && m.traegt.is_some() => "erschrecken_last",
+        Erwischt | Aufschrecken if (dieb || haltung == Erwischt) && m.traegt.is_some() && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Fallen))) => "erschrecken_last",
         Erwischt => "erwischt",
         Jaeten if dieb => "kauern",
         // Over his own feet, and so on his face.
@@ -614,7 +616,7 @@ pub(super) fn bewegung<'a>(
             _ if m.fuhre == Fuhre::Ochse && name == "fuehren" => eigen,
             _ => "",
         }
-    } else if dieb && matches!(haltung, Gehen | Rennen | Heben | Erwischt) {
+    } else if dieb && matches!(haltung, Gehen | Rennen | Heben | Erwischt | Aufschrecken | Stehen | Jaeten) {
         // Caught before he had anything, he lifts empty hands.
         if fahrt.is_some() { eigen } else { "" }
     } else if !last.is_empty() && matches!(haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {

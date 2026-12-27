@@ -12,6 +12,11 @@ fn laeuft(m: &Mensch) -> bool {
 fn vor_haus(w: &Welt, m: &Mensch, weit: f32) -> bool {
     w.bauten.iter().any(|b| !b.art.reihe() && b.fertig() && abstand(b.ort, m.ort) < weit)
 }
+/// No tree between these places and the camera.
+fn freie_sicht(mut w: Welt, orte: &[Ort], weit: f32) -> Welt {
+    w.land.baeume.retain(|t| orte.iter().all(|&o| abstand(t.ort, o) > weit));
+    Welt::laden(&w.speichern()).unwrap()
+}
 const DIEB: [Blick; 12] = [
     ("schleicht", |w, m| laeuft(m) && m.haltung == H::Gehen && m.traegt.is_none() && vor_haus(w, m, 12.)),
     ("duckt", |_, m| m.haltung == H::Jaeten),
@@ -58,17 +63,19 @@ fn main() {
         let mut w = Welt::laden(&text).unwrap();
         w.zufall = Zufall(0x9e37_79b9_7f4a_7c15u64.wrapping_mul(saat + 1) | 1);
         w.ohne_vorfaelle = true;
-        // Nothing between the camp and the camera. Its ground is trodden down at midnight.
+        let lager: Vec<Ort> = w.banden.iter().filter(|b| b.lager.is_some()).map(|b| b.start).collect();
         if daheim {
-            let lager: Vec<Ort> = w.banden.iter().filter(|b| b.lager.is_some()).map(|b| b.start).collect();
-            w.land.baeume.retain(|t| lager.iter().all(|&l| abstand(t.ort, l) > 24.));
-            w = Welt::laden(&w.speichern()).unwrap();
+            w = freie_sicht(w, &lager, 24.);
         }
+        // The ground of a camp is trodden down at midnight.
         let tag = w.tag();
         while if daheim { w.tag() == tag } else { !(22.5..22.9).contains(&w.stunde()) } {
             w.schritt();
         }
         let start = w.versteck();
+        if !allein && !daheim {
+            w = freie_sicht(w, &[start], 14.);
+        }
         w.geschichte.ueberfaelle = 3;
         if allein {
             w.vorhaben = Some(nacht::Vorhaben { start, koepfe: 0, frueh: false });

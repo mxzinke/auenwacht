@@ -465,7 +465,9 @@ fn sackform() -> Option<Gd<ArrayMesh>> {
         let falte = 1. + (0.05 + 0.05 * (i as f32 / 13.)) * (w * 7. + y * 9.).sin() + 0.025 * (w * 3. - y * 14.).cos();
         // Whoever cowers under it has his back behind his head.
         let hinten = 0.34 * ((0.05 - y) / 0.17).clamp(0., 1.);
-        Vector3::new(r * falte * w.sin(), y + 0.012 * (w * 5.).sin(), r * falte * w.cos() * (1. + 0.4 * hinten) - hinten)
+        // Bent like that, his back is higher than his neck.
+        let buckel = 0.2 * (-w.cos()).max(0.) * (1. - ((y + 0.05) / 0.25).powi(2)).max(0.);
+        Vector3::new((1. + 0.4 * hinten) * r * falte * w.sin(), y + buckel + 0.012 * (w * 5.).sin(), r * falte * w.cos() * (1. + 0.4 * hinten) - hinten)
     };
     let mut form = SurfaceTool::new_gd();
     form.begin(mesh::PrimitiveType::TRIANGLES);
