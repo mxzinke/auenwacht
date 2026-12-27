@@ -1,6 +1,6 @@
 """Buckets, lanterns, the stretcher and an embrace between equals."""
 
-from math import cos, pi, sin, tau
+from math import asin, atan2, cos, pi, sin, sqrt, tau
 
 import numpy as np
 
@@ -19,6 +19,7 @@ HELFEN = {
     "wachgang_tag": (1.24, 0.92, "spiess", "rechts"),
     "wache_stehen_tag": (5.28, 0, "spiess", "rechts"),
     "gehen_laterne": (1.14, 1.12),
+    "gehen_stab": (1.14, 1.12, "pilgerstab", "rechts"),
     "leuchten": (5.46, 0),
     "bahre_heben": (1.4, 0),
     "umbetten_l": (3.6, 0),
@@ -26,7 +27,7 @@ HELFEN = {
 }
 HELFEN_EINMAL = {"umarmen_paar", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "bahre_heben", "umbetten_l", "umbetten_r"}
 # One arm or both swing as in walking and hang as in standing.
-FREI = {"gehen_eimer", "gehen_laterne", "wachgang_tag", "ramme_tragen", "ramme_tragen_2"}
+FREI = {"gehen_eimer", "gehen_laterne", "gehen_stab", "wachgang_tag", "ramme_tragen", "ramme_tragen_2"}
 HAENGT = {"wache_stehen_tag"}
 EIMER = {"gehen_eimer", "gehen_eimer2", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "schoepfen"}
 LATERNE = {"gehen_laterne", "leuchten"}
@@ -140,6 +141,16 @@ def helfen(f, name, t, u, m, hand):
         nick = 0.07 + 0.026 * sin(2 * a)
         hand(-1, -0.314, 1.12 / m, 0.263, rx(0))
         hand(1, 0.25 - 0.048 * gurt + x * 0.7, 0.842 + 0.115 * gurt, 0.04 + 0.1 * gurt)
+    elif name == "gehen_stab":
+        # Set down beside the left heel, it stays there while he walks past, then swings on to the next place.
+        weg = HELFEN[name][0] * HELFEN[name][1] * (0.96 * 0.88 if m < 1 else 1) / m
+        frei = max(0.0, (u - 0.54) / 0.46)
+        fuss = np.array([-0.35, 0.075 * sin(pi * frei) ** 2, 0.42 - weg * (0.54 * (1 - weich(frei)) if frei else u)])
+        oben = np.array([-0.31, 0, 0.27 + 0.32 * (fuss[2] - 0.1)])
+        d = oben - fuss
+        oben[1] = fuss[1] + sqrt((1.12 / m) ** 2 - d[0] ** 2 - d[2] ** 2)
+        d = (oben - fuss) * m / 1.12
+        hand(-1, *oben, rx(atan2(d[2], d[1])) @ rz(-asin(d[0])))
     elif name == "gehen_laterne":
         hand(1, 0.29 + 0.02 * sin(a), 1.3 + 0.02 * cos(2 * a), 0.38 + 0.03 * cos(a), E)
     elif name == "leuchten":

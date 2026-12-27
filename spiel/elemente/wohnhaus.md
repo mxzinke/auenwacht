@@ -54,7 +54,6 @@ Kosten: mit `passe` bei 2560x1664 abwechselnd gegen den Stand davor gemessen, St
 Turmstuben, Turmringe und die Türen gehören auch anderen: Was hier in `turm.rs`, `werk.rs` (`kranz`) und `tuer.rs` geändert wird, sieht man an Burg, Mauer, Kirche, Mühle, Gasthaus und Herberge.
 
 ## Offen
-- Taverne und Herberge, `haengeturm` in `dorf.rs` und `gasthof.rs`: Dort läuft das Dach noch durch das Türmchen, wie es beim Wohnhaus war. Vorschlag: das Dach in `ecke::mit_durchlass` bauen und `haengend` statt `haengeturm` nehmen.
 - Balkon: Hinter ihm ist ein Fenster, keine Tür. Vorschlag: `rundfenster` bis zum Boden ziehen.
 - Zweistöckig mit Balkon: Dessen Knagge steht vor der Ecke des Fensters oder dem Laden darunter. Vorschlag: in `fachwerk::balkon` die Knaggen auf die Ständer der Wand setzen.
 - Der Flur hinter der Tür ist auf die Öffnung gemalt, denn gleich dahinter hängt noch das geschlossene Blatt. Für echte Tiefe müsste es aus dem Hausnetz heraus.

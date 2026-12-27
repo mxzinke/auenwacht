@@ -429,9 +429,12 @@ def requisit(w):
             for r in ((0.1, 0.09), (0.12, -0.02), (0.05, 0.13)):
                 w.rohr([b - 0.03 * v * X, b + [r[0] * v, r[1], 0.02]], [0.007, 0.003], RINDE, "rinde", 5)
         # The steward's own belly rope.
-        w.reif([0, 0.66, 0], 0.3, 0.018, (142, 44, 34), "woll", 24, 6)
-        for q in (0.03, 0.075):
-            w.rohr([[0.09, 0.66, 0.29], [0.1 + q, 0.58, 0.325], [0.09 + q, 0.47, 0.36]], [0.019, 0.022, 0.024], (142, 44, 34), "woll", 7)
+        rot = (142, 44, 34)
+        for y, r in ((0.652, 0.212), (0.682, 0.206)):
+            w.reif([0, y, 0], r, 0.026, rot, "woll", 24, 6, hoch=0.022)
+        w.rund([0.08, 0.662, 0.222], [0.036, 0.034, 0.028], rot, 9, "woll", beule=0.1)
+        for q in (0.0, 0.06):
+            w.rohr([[0.085, 0.65, 0.225], [0.1 + q, 0.6, 0.285], [0.105 + 1.3 * q, 0.52, 0.352], [0.105 + 1.4 * q, 0.43, 0.385]], [0.02, 0.026, 0.028, 0.03], rot, "woll", 8, flach=0.5)
     elif n == "schneekopf":
         w.rund([0, 0.19, 0], [0.205, 0.2, 0.2], SCHNEE, 18, "vlies", 0.04)
         for v in (-1, 1):
@@ -524,14 +527,19 @@ def requisit(w):
         w.haut(tuch(np.linspace(0, 0.62, 9), lambda t: 0.19 + 0.05 * t, 0.0), f, "leinen", rund=False)
         w.haut(np.array(tuch(np.linspace(0, 0.62, 9), lambda t: 0.19 + 0.05 * t, 0.0)) - 0.03 * Z, f, "leinen", rund=False)
         for v in (-1, 1):
-            w.rohr([[0.17 * v, -0.04, -0.012], [0.27 * v, -0.16, -0.01], [0.29 * v, -0.4, 0.0]], [0.062, 0.056, 0.05], f, "leinen", 9, enden=False, flach=0.55)
+            w.rohr([[0.12 * v, -0.052, -0.013], [0.2 * v, -0.082, -0.013], [0.268 * v, -0.19, -0.01], [0.29 * v, -0.4, 0.0]], [0.048, 0.057, 0.055, 0.05], f, "leinen", 9, enden=False, flach=0.55)
         w.reif([0, -0.008, -0.013], 0.062, 0.007, (200, 190, 168), "leinen", 14, 4)
         for x, y, r in ((0.06, -0.3, 0.035), (-0.09, -0.42, 0.024)):
             w.rund([x, y, 0.02], [r, r * 0.8, 0.012], (168, 146, 112), 9, "leinen")
     elif n == "kissen":
         w.kissen([0, 0.055, 0], [0.42, 0.13, 0.3], (206, 200, 184), "leinen", 6, 2.6, beule=0.05)
         for v in (-1, 1):
-            w.haut([[[0.19 * v + t * 0.012, 0.055 + 0.055 * cos(a) * 0.98 + 0.004, 0.13 * sin(a)] for a in np.linspace(-1.3, 1.3, 7)] for t in (-1, 1)], (150, 60, 48), "leinen", rund=False)
+            # A woven stripe that follows the pillow all around.
+            def rand(x, a):
+                k = 1.05 * ((1 - (x / 0.21) ** 2.6) / (abs(cos(a)) ** 2.6 + abs(sin(a)) ** 2.6)) ** (1 / 2.6)
+                return [x * v, 0.055 + 0.065 * k * cos(a), 0.15 * k * sin(a)]
+
+            w.haut([[rand(x, tau * i / 18) for i in range(18)] for x in (0.135, 0.15, 0.165)], (150, 60, 48), "leinen")
     elif n == "zaunstueck":
         los = np.random.default_rng(8)
         for i, x in enumerate(np.linspace(-0.62, 0.62, 6)):

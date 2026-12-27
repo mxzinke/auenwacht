@@ -115,21 +115,15 @@ impl Welt {
             return false;
         }
         let vorn = b.art.plan().mass[1] / 2.;
-        // Hub by hub: of the wagon that waits, else of the spare wheels that lean at the shed.
+        // Hub by hub: of the wagon that waits, or of the spare wheels that lean at the shed.
         let raeder: Vec<(Ort, Ort)> = if b.art == Art::Ochsenstall {
             let z = self.deichsel(&b);
             let (achse, o) = (vor([z[1], [2. * z[1][0] - z[0][0], 2. * z[1][1] - z[0][1]]], -0.27), z[0]);
             let l = abstand(o, achse).max(0.01);
             let quer = [(o[1] - achse[1]) / l, (achse[0] - o[0]) / l];
             [1., -1.].map(|s| [1.42, 0.85].map(|q| [achse[0] + quer[0] * q * s, achse[1] + quer[1] * q * s])).map(|[a, b]| (a, b)).to_vec()
-        } else if self.leute.iter().filter(andere).any(|x| x.fuhre != Fuhre::Hand) {
-            [-2.1, 2.1].map(|x| (b.welt([x, vorn + 0.6]), b.welt([x, vorn]))).to_vec()
         } else {
-            let [_, hier, blick] = self.stellplatz(&b);
-            let l = abstand(hier, blick).max(0.01);
-            let d = [(blick[0] - hier[0]) / l, (blick[1] - hier[1]) / l];
-            let achse = [hier[0] + 1.915 * d[0], hier[1] + 1.915 * d[1]];
-            [1., -1.].map(|s| [1.14, 0.57].map(|q| [achse[0] + d[1] * q * s, achse[1] - d[0] * q * s])).map(|[a, b]| (a, b)).to_vec()
+            [-2.245, 2.245].map(|x| (b.welt([x, vorn + 0.66]), b.welt([x, vorn]))).to_vec()
         };
         let frei: Vec<_> = raeder.into_iter().filter(|(o, _)| self.karte.frei(*o) && self.frei_fuer(m.id, *o)).collect();
         for (o, rad) in &frei {

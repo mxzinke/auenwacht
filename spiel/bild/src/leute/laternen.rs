@@ -6,7 +6,7 @@ pub(super) struct Laterne {
     pub(super) glas: Gd<MeshInstance3D>,
     pub(super) licht: Gd<OmniLight3D>,
 }
-pub(super) fn nachtlaterne() -> Gd<OmniLight3D> {
+pub(crate) fn nachtlaterne() -> Gd<OmniLight3D> {
     let mut o = OmniLight3D::new_alloc();
     o.set_color(Color::from_rgb(1., 0.75, 0.43));
     o.set_param(light_3d::Param::RANGE, 7.);
@@ -20,7 +20,7 @@ pub(super) fn nachtlaterne() -> Gd<OmniLight3D> {
     o
 }
 /// The glass glows from within, only as long as the light is on, and a little beyond itself.
-pub(super) fn nachtglas() -> Gd<MeshInstance3D> {
+pub(crate) fn nachtglas() -> Gd<MeshInstance3D> {
     let mut glas = CylinderMesh::new_gd();
     glas.set_top_radius(0.0905);
     glas.set_bottom_radius(0.0905);

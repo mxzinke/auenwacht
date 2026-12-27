@@ -5,9 +5,8 @@ use std::{cell::OnceCell, f32::consts::TAU};
 
 /// Days until a freshly planted tree is grown.
 const WACHSEN: f32 = 6.;
-/// The broad crown, and where it stands on the square within its round seat.
+/// The broad crown.
 const LINDE: u8 = 1;
-const BANK: Ort = [-7.8, 6.05];
 /// At most so far from the wall, and so far from any tree of the wood.
 const AUS: f32 = 10.;
 const NAH: f32 = 3.2;
@@ -32,13 +31,13 @@ fn zahl(b: &Bau) -> usize {
         _ => 0,
     }
 }
-/// Nobody weaves or sells in the leaves of an apple tree: the street before the workshops stays open, as wide as a crown.
-fn vor_der_werkstatt(b: &Bau, o: Ort) -> bool {
+/// Nobody weaves or drinks in the leaves of an apple tree: the street before workshop and tavern stays open, as wide as a crown.
+fn vor_der_front(b: &Bau, o: Ort) -> bool {
     let [w, t] = b.mass().map(|m| m / 2.);
     let (s, c) = b.dreh.sin_cos();
     let d = [o[0] - b.ort[0], o[1] - b.ort[1]];
     let (quer, vor) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
-    b.art == Art::Handwerkerhaus && quer.abs() < w + 2.5 && vor > 0. && vor < t + 6.5
+    matches!(b.art, Art::Handwerkerhaus | Art::Taverne | Art::Gaestehaus) && quer.abs() < w + 2.5 && vor > 0. && vor < t + 6.5
 }
 /// What stands around while planting. A yard is worked out once, not for every tree and every try.
 struct Umfeld<'a> {
@@ -79,7 +78,7 @@ impl<'a> Umfeld<'a> {
                 let im_hof = || abstand(b.ort, o) < 20. && hof.get_or_init(|| self.welt.hof(b)).iter().any(|s| s.drin(o, 1.1));
                 // The crown needs room beside a turret too.
                 let am_turm = b.eckturm() && abstand(b.welt([3., 4.]), o) < 4.2;
-                b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || am_turm || vor_der_werkstatt(b, o) || b.im_garten(o, 1.) || im_hof()
+                b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || am_turm || vor_der_front(b, o) || b.im_garten(o, 1.) || im_hof()
             })
     }
 }
@@ -126,7 +125,7 @@ impl Obst {
             if h.art == Art::Marktplatz && !self.baeume.iter().any(|b| b.haus == h.id) {
                 // Planted as a young tree, for the first market has to have its shade.
                 let wuchs = if gross { 0.8 } else { 0.4 };
-                self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(h.welt(BANK), LINDE, h.dreh, wuchs), reif: 0.8, wuchs });
+                self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(h.welt(regeln::markt::LINDE), LINDE, h.dreh, wuchs), reif: 0.8, wuchs });
             }
             let soll = zahl(h);
             let mut z = Zufall(h.saat ^ 0x0b57);

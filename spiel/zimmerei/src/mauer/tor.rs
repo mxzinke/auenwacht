@@ -179,7 +179,7 @@ pub(super) fn steintor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     // A bench for whoever has the watch, and flowers from somebody with taste.
     let steht = |x: f32, z: f32| V(x, b.boden(x) - b.hang(x, 0.), z);
     dorf::bank(w, steht(2.8, z0 - 0.42), 1.3);
-    w.lokal(steht(-2.55, z0 - 0.4), X, |w| platz::zuber(w, X * 0., true));
+    w.lokal(steht(-2.55, z0 - 0.4), X, |w| platz::zuber(w, X * 0., platz::Kuebel::Tulpen));
     if w.nah {
         let hoch = 2.6 + 0.4 * (b.saat % 3) as f32;
         w.lokal(V(-2.62 + 5.24 * (b.saat % 2) as f32, 0., 1.28), X, |w| bewuchs(w, 0., 0.9, hoch));

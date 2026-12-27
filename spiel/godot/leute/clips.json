@@ -25,7 +25,6 @@
     "schieber": "+Y Blatt bei 1,14 bis 1,5 m, -Z oben, zweiter Griff bei +0,30 m",
     "teig": "Teigklumpen auf dem Tisch, Mitte am Boden",
     "laib_roh": "ein geformter Laib, längs Z, Mitte am Boden",
-    "brotglut": "Glutbett im Ofen, 1,1 m längs X, Mitte am Boden",
     "teiglinge": "liegen auf dem Blatt des Schiebers, gleicher Ursprung",
     "schieberbrot": "wie teiglinge, gebacken",
     "salzprise": "Streuung in X und Z",
@@ -36,7 +35,10 @@
     "bahre": "Ursprung auf dem Tuch. +Z zu den Füßen. Holme X ±0,35, Y 0, Hände Z ±1,15.",
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
-    "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
+    "pilgerstab": "+Y oben, Griff und Fuß wie spiess",
+    "pilgertasche": "Am Becken, auf der linken Hüfte, mit Muschel und Flasche",
+    "fiedel": "+Y Wirbelkasten, Griff am Hals, -Y Korpus, +Z Saiten, Steg bei Y -0,30",
+    "fiedelbogen": "+Y Spitze, -X Stange, Haare bei X 0",
     "saegestamm": "+X quer auf den Böcken",
     "saegefuge": "Schnitt in saegestamm, +X ab dem Ende, 1 m, wird gestreckt",
     "klobsaege": "+Y Holm, zweiter Griff bei +0,34 m, +X unten, +Z Rahmen, Blatt bei Z 0,28, -Y Zähne",
@@ -774,6 +776,42 @@
         -0.05055869834868214,
         0.9664261407155869
       ]
+    },
+    "mann_fiedeln": {
+      "dauer": 3.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "fiedelbogen",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.25280251545818433,
+        -0.09550048844382099,
+        -0.048658547296316926,
+        0.9615627336060909
+      ],
+      "zusatz": {
+        "geraet": "fiedel",
+        "hand": "links",
+        "knochen": "mann_hand_l",
+        "ort": [
+          0.004692701128743045,
+          -0.07284850843010489,
+          0.08400726702769336
+        ],
+        "drehung": [
+          0.3475356488898158,
+          0.09988113281335045,
+          0.038881317183425586,
+          0.9315207862590821
+        ]
+      }
     },
     "mann_jonglieren": {
       "dauer": 1.8,
@@ -1678,6 +1716,26 @@
         ]
       }
     },
+    "mann_gehen_stab": {
+      "dauer": 1.14,
+      "schleife": true,
+      "tempo": 1.12,
+      "treffer": [],
+      "geraet": "pilgerstab",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        0.03461166984618464,
+        -0.29171650673436705,
+        -0.3526298428708479
+      ],
+      "drehung": [
+        0.5256726853130582,
+        -0.10561468529254861,
+        -0.018262961658838815,
+        0.8439077143845541
+      ]
+    },
     "mann_leuchten": {
       "dauer": 5.46,
       "schleife": true,
@@ -2428,6 +2486,46 @@
         -0.09988113281335045,
         -0.038881317183425586,
         0.9315207862590821
+      ]
+    },
+    "mann_reigen": {
+      "dauer": 1.04,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_reigen_steht": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
       ]
     },
     "mann_fang": {
@@ -6108,6 +6206,26 @@
         ]
       }
     },
+    "frau_gehen_stab": {
+      "dauer": 1.094,
+      "schleife": true,
+      "tempo": 0.9856,
+      "treffer": [],
+      "geraet": "pilgerstab",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        0.04064063571051566,
+        -0.24991629204913543,
+        -0.3877967443766636
+      ],
+      "drehung": [
+        0.556073197119865,
+        -0.09908389638953446,
+        -0.013487399140104012,
+        0.825095795035701
+      ]
+    },
     "frau_leuchten": {
       "dauer": 5.46,
       "schleife": true,
@@ -6632,6 +6750,46 @@
         -0.09442928269233686,
         -0.03290348050749664,
         0.9191235021767117
+      ]
+    },
+    "frau_reigen": {
+      "dauer": 0.998,
+      "schleife": true,
+      "tempo": 0.836,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_reigen_steht": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
       ]
     },
     "frau_fang": {
@@ -9247,6 +9405,46 @@
     },
     "kind_stehen_2": {
       "dauer": 6.7,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_reigen": {
+      "dauer": 0.863,
+      "schleife": true,
+      "tempo": 0.722,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_reigen_steht": {
+      "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
       "treffer": [],

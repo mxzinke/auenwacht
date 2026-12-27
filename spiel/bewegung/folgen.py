@@ -34,6 +34,8 @@ NEU = {
     "warten": (4.6, 0),
     "schieben": (1.25, 0.84),
     "fuehren": (1.18, 1.04, "knoten", "rechts"),
+    "reigen": (1.04, 0.95),
+    "reigen_steht": (2.6, 0),
     **ARBEIT,
     "trinken": (3.21, 0, "krug", "rechts", [1.34, 1.81]),
     "saeen": (2.07, 0, "saattuch", "links", [1.01]),
@@ -82,6 +84,8 @@ AUCH_KIND = {
     "winken",
     "tanzen",
     "tanzen_2",
+    "reigen",
+    "reigen_steht",
     "reden_2",
     "stehen_2",
     "huepfen",
@@ -250,6 +254,19 @@ class Folge:
         elif name == "schieben":
             for s in (-1, 1):
                 hand(s, s * 0.3 / m, 0.85 / m, 0.385 / m, rx(0.49))
+        elif name == "reigen":
+            # Round the maypole: the left holds the ribbon up, the right swings out with each step.
+            hand(1, 0.36 + 0.02 * sin(2 * a), 1.545 + 0.035 * cos(2 * a), 0.2 + 0.03 * sin(a), rx(-0.5))
+            hand(-1, -0.36 - 0.05 * cos(2 * a), 0.95 + 0.05 * cos(2 * a + 0.4), 0.02 + 0.13 * sin(a))
+        elif name == "reigen_steht":
+            # The ribbon in hand, looking whether the others have theirs, a foot already beats time.
+            lehne = np.tanh(2.4 * sin(a))
+            x, roll, huefte = 0.045 * lehne, 0.05 * lehne, -0.07 * lehne
+            y, beuge = 0.905, 0.03
+            blick, nick = 0.4 * sin(a - 0.7), -0.08 + 0.09 * cos(2 * a)
+            self.fuss[-1] = np.array([0, 0.035, 0.02]) * max(0.0, lehne) * max(0.0, sin(5 * a))
+            hand(1, 0.25 + 0.4 * x, 1.45 + 0.03 * sin(2 * a), 0.31, rx(-0.5))
+            hand(-1, -0.27 + 0.3 * x, 0.92 + 0.02 * cos(2 * a), 0.07)
         elif name == "kippen":
             # Up with the shafts: the cart turns about its wheels as in bild/src/hof.rs.
             w = 0.02 + 0.36 * kurve(u, (0.1, 0), (0.42, 1), (0.5, 0.86), (0.58, 1), (0.68, 0.97), (1, 0))

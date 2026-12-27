@@ -89,6 +89,11 @@ fn ein_gebrochenes_wort_schimpft_vor_der_burg() {
     let mut w = dorf();
     let (wer, _) = bittet(&mut w, Anliegen::Wache);
     w.bitten[0].bis = w.zeit;
+    while w.bitten[0].stand != Stand::Gebrochen {
+        w.schritt();
+    }
+    // Not the test's concern: an errand to the far end of the valley he may be on just now.
+    w.leute.iter_mut().filter(|m| m.id == wer).for_each(|m| m.plan.clear());
     let ab = w.zeit;
     let mut laut = 0.;
     while w.zeit < ab + 0.5 * TAG as f64 {

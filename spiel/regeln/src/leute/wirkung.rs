@@ -10,6 +10,7 @@ impl Welt {
     pub(super) fn waehrend(&mut self, m: &mut Mensch, w: Wirkung, dt: f32) -> bool {
         match w {
             Wirkung::Gespann(id, crate::gespann::Schirr::Zurueck) => self.rueckwaerts(m, id, dt),
+            Wirkung::Zurueck(z) => self.schiebt_zurueck(m, z, dt),
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Bauen(id) => {
                 let dt = dt * self.meister_treibt(id);
@@ -121,6 +122,7 @@ impl Welt {
                 false
             }
             Wirkung::Ramme(_) if m.haltung != Haltung::Ramme => false,
+            Wirkung::Reigen(id, k, nr) => self.reigen(m, id, k, nr, dt),
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
@@ -195,7 +197,8 @@ impl Welt {
             | Wirkung::Grab(_)
             | Wirkung::Zuschuetten(_)
             | Wirkung::Hauen(_)
-            | Wirkung::Schmuck(_) => {}
+            | Wirkung::Schmuck(_)
+            | Wirkung::Zurueck(_) => {}
             Wirkung::Opfer(id) => self.opfer(id, m.id),
             Wirkung::Leiter(id) => {
                 if let Rolle::Raeuber(b) = m.rolle
@@ -226,7 +229,7 @@ impl Welt {
                 if let Some((w, n)) = m.traegt.take() {
                     // Where the hands put it, not under the own feet.
                     let vorn = [m.ort[0] + 0.5 * m.blick.sin(), m.ort[1] + 0.5 * m.blick.cos()];
-                    self.lege_hin(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
+                    self.lege_dazu(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
@@ -245,8 +248,9 @@ impl Welt {
             Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
             Wirkung::Waesche(id, auf) => self.waesche_wirkt(m, id, auf),
             Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
-            Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
+            Wirkung::Festbau(..) | Wirkung::Festheben(..) | Wirkung::Reigen(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
+            Wirkung::Zuenden(id) => self.entzuendet(id),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
             Wirkung::Arme(id) => self.arme(m, id),
@@ -404,7 +408,7 @@ impl Welt {
                         }
                     }
                     _ => {
-                        self.lege_hin(m.ort, w, n);
+                        self.lege_dazu(m.ort, w, n);
                         if w == Stamm {
                             self.dinge.last_mut().unwrap().holz = m.holz;
                         }

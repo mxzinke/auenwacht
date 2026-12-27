@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
-pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 41] = [
+pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 44] = [
     ("spiesslauf", "rennen", "wachgang_tag", "schlag"),
     ("bogenlauf", "rennen", "bogen_stehen", "bogen_stehen"),
     ("bogengang", "gehen", "bogen_stehen", "bogen_stehen"),
@@ -48,6 +48,10 @@ pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 41] = [
     ("fackelspiess_gehen", "gehen", "wachgang_tag", "leuchten"),
     ("fackelspiess_rennen", "rennen", "wachgang_tag", "leuchten"),
     ("fackelspiess_stehen", "wache_stehen_tag", "", "leuchten"),
+    // To the great fire of midsummer, and held into the straw.
+    ("festfackel_gehen", "gehen", "", "leuchten"),
+    ("festfackel_stehen", "stehen", "", "leuchten"),
+    ("festfackel_zeigen", "zeigen", "stehen", "~"),
 ];
 pub(super) fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
     let hol = |n: &str| alle.get_animation(&StringName::from(&format!("{art}_{n}")));

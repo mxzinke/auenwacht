@@ -30,3 +30,23 @@ fn leerer_stollen_heisst_leer() {
     w.bau_mut(id).unwrap().betrieb = Betrieb::Immer;
     assert_eq!(w.lage(id), Lage::Leer);
 }
+/// Called away from deep in the mountain he comes out at its mouth, past car and heap, and not through post and shaft.
+#[test]
+fn aus_dem_berg_nur_durchs_mundloch() {
+    use regeln::leute::Tun;
+    let mut w = Welt::neu(3);
+    let id = w.stelle_hin(Art::Stollen, w.adern[0].ort, 0.);
+    let (b, ziel) = (w.bau(id).unwrap().clone(), w.bauten[0].tuer());
+    let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+    let wer = m.id;
+    (m.arbeit, m.drin, m.ort) = (Some(id), Some(id), b.welt([0., -3.9]));
+    m.pfad.clear();
+    m.plan = [Tun::Renn(ziel)].into();
+    let mut z = -4.;
+    while z < 4. {
+        w.schritt();
+        let [x, jetzt] = b.lokal(w.wer(wer).unwrap().ort);
+        assert!(x.abs() < 1.1 && jetzt > z - 0.01, "bei {x:.2} {jetzt:.2}, zuletzt {z:.2}");
+        z = jetzt;
+    }
+}
