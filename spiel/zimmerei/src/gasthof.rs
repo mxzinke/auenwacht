@@ -63,13 +63,14 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
     let kalk = haus::CREME;
     for (i, u) in [-Z, -X, Z].into_iter().enumerate() {
         let (l, d) = if i == 1 { (b, tiefe) } else { (tiefe, b) };
-        let wand = Wand::neu(l, i + 1, true).laden(haus::ROST).stock(boden, TRAUFE).bretter(0.09, false);
+        let wand = Wand::neu(l, i + 1, true).laden(haus::ROST).stock(boden, TRAUFE).bretter(0.09, false).turm(if i == 0 { -1. } else { 0. });
         w.lokal(Z * mitte + u.kreuz(Y) * (d / 2. - 0.14), u, |w| wand.stelle(w, i != 1, k, Putz, kalk, false));
     }
     let ecke = LINKS + 4. * FELD;
-    let rechts = b / 2. - ecke;
-    let wand = Wand::neu(rechts, 1, true).laden(haus::ROST).stock(boden, TRAUFE);
-    w.lokal(V(ecke + rechts / 2., 0., WAND - 0.14), X, |w| wand.stelle(w, false, k, Putz, kalk, true));
+    // It keeps clear of its own ends for a corner post: here it goes on into that of the last chamber.
+    let rechts = b / 2. - ecke + 0.14;
+    let wand = Wand::neu(rechts, 1, true).laden(haus::ROST).stock(boden, TRAUFE).turm(1.);
+    w.lokal(V((b - rechts) / 2., 0., WAND - 0.14), X, |w| wand.stelle(w, false, k, Putz, kalk, true));
     w.lokal(Z * (WAND - 0.14), X, |w| kammern(w, kalk));
     for x in KAMMERN {
         bau.platz("kammer", V(x, HOCH, WAND), 0.);
@@ -77,12 +78,14 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
     let first = b + 0.18;
     let form = dach::Dach::neu(tiefe, first, TRAUFE, k).weit(0.72, 0.4).mit(2);
     let ton = V(ROT.0 * 1.18, ROT.1 * 1.75, ROT.2 * 1.3);
-    w.lokal(Z * mitte, -Z, |w| form.decke(w, Ziegel, ton));
+    let turm = ecke::Durchlass { m: V(b / 2. - 0.08, 0., WAND - 0.08), r: 0.92, n: 8 };
+    ecke::mit_durchlass(w, Some(turm), |w| w.lokal(Z * mitte, -Z, |w| form.decke(w, Ziegel, ton)));
     dachdecker::plane(w, bau, -Z, first, &form);
     w.lokal(V(0., TRAUFE - fachwerk::TRAUFE, mitte), -Z, |w| {
-        haus::giebel(w, tiefe, k, -1., Ziegel, ton, haus::Giebel { halb: 1.36, hoch: 1.12, aussen: 0.33, laengs: KAMMERN[1] - FELD / 2., fenster: 0.46 });
+        haus::giebel(w, tiefe, k, -1., Ziegel, ton, haus::Giebel { halb: 1.1, hoch: 0.95, aussen: 0.37, laengs: KAMMERN[1] - FELD / 2., fenster: 0.42 });
     });
-    ecke::haengeturm(w, V(b / 2. - 0.5, 0., WAND - 0.45), 0.92, boden + 0.5, TRAUFE + 1.75, 3., dach::dachton(Ziegel, ton));
+    let decke = ecke::Decke { form: &form, achse: -Z, um: Z * mitte };
+    ecke::erker(w, turm, decke, boden + 0.5, TRAUFE - 0.1, 2.8, dach::dachton(Ziegel, ton));
     laube(w);
     treppe(w);
     for (x, y, z, b) in [(-2.4, 0.85, -0.9, 0.84), (2.6, 0.7, 0.8, 0.7)] {
@@ -96,8 +99,8 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
 fn kammern(w: &mut Werk, putz: V) {
     let (unten, oben) = (HOCH, TRAUFE - 0.18);
     let rechts = LINKS + 4. * FELD;
-    fachwerk::holz(w, 0.19, LINKS - 0.1, rechts, HOCH - 0.02, HOCH + 0.1, false);
-    fachwerk::holz(w, 0.37, LINKS - 0.1, rechts, oben, TRAUFE, false);
+    fachwerk::holz(w, 0.19, LINKS - 0.1, rechts + 0.09, HOCH - 0.02, HOCH + 0.1, false);
+    fachwerk::holz(w, 0.37, LINKS - 0.1, rechts + 0.09, oben, TRAUFE, false);
     fachwerk::holz(w, 0.32, rechts - 0.09, rechts + 0.12, unten, oben, true);
     for i in 0..4 {
         let l = LINKS + i as f32 * FELD;
@@ -195,7 +198,11 @@ pub fn stiefel() -> Vec<Netz> {
     }
     w.netze
 }
-/// Posts, boards and rail of the gallery, with the bedding out to air.
+/// Middle of a bay of the gallery, from the left.
+fn feld(i: i32) -> f32 {
+    LINKS + (i as f32 + 0.5) * FELD
+}
+/// Posts, boards and rail of the gallery.
 fn laube(w: &mut Werk) {
     let rechts = LINKS + 4. * FELD;
     let (lang, m) = (rechts - LINKS, (rechts + LINKS) / 2.);
@@ -211,10 +218,15 @@ fn laube(w: &mut Werk) {
                 if (i == 0 && s < 0.) || (i == 4 && s > 0.) {
                     continue;
                 }
-                let p = |t: f32| V(x + s * (0.08 + 0.74 * (1. - (t * PI / 2.).cos())), HOCH - 0.98 + 0.74 * (t * PI / 2.).sin(), VORN);
-                for j in 0..4 {
-                    w.brett(0.32, ton, p(j as f32 / 4.), p((j + 1) as f32 / 4.), 0.11);
-                }
+                let ringe: Vec<[V; 4]> = (0..=7)
+                    .map(|j| {
+                        let (sn, cs) = (j as f32 / 7. * PI / 2.).sin_cos();
+                        let aus = V(-s * cs, sn, 0.);
+                        let m = V(x + s * 0.82, HOCH - 0.98, VORN);
+                        [(0.685, -0.055), (0.795, -0.055), (0.795, 0.055), (0.685, 0.055)].map(|(r, z)| m + aus * r + Z * z)
+                    })
+                    .collect();
+                w.zug(0.32, Balken, ton, &ringe, false);
             }
         }
         // The rail posts, and a knob on each.
@@ -232,20 +244,25 @@ fn laube(w: &mut Werk) {
     }
     w.lokal(V(m, HOCH, VORN), X, |w| gelaender(w, lang));
     w.lokal(V(LINKS, HOCH, (WAND + VORN) / 2.), -Z, |w| gelaender(w, VORN - WAND - 0.1));
-    let bett = |i: i32| LINKS + (i as f32 + 0.5) * FELD;
-    decke(w, V(bett(0) - 0.12, HOCH + 0.97, VORN), 1.05, [V(1.05, 0.1, 0.05), haus::CREME]);
-    decke(w, V(bett(2) + 0.1, HOCH + 0.97, VORN), 1.2, [V(0.13, 0.36, 0.72), haus::CREME]);
-    decke(w, V(bett(3) - 0.2, HOCH + 0.97, VORN), 0.86, [V(1.9, 1.02, 0.16), V(0.62, 0.075, 0.035)]);
-    fachwerk::blumenkasten(w, V(bett(1), HOCH + 0.72, VORN + 0.2), 1.2);
+    fachwerk::blumenkasten(w, V(feld(2), HOCH + 0.72, VORN + 0.2), 1.2);
     // Somewhere to sit below, and what the innkeeper pours.
-    let p = V(bett(0) + 0.1, PFLASTER, MITTE + 0.05);
+    let p = V(feld(0) + 0.1, PFLASTER, MITTE + 0.05);
     dorf::tisch(w, p, 1.9);
+    weberei::krug(w, p + V(0.1, 0.935, -0.12));
+    for (x, z) in [(-0.32, 0.12), (0.46, 0.05), (-0.58, -0.2)] {
+        becher(w, p + V(x, 0.935, z));
+    }
     dorf::bank(w, p - Z * 0.5, 1.9);
     for (x, z) in [(2.35, 3.35), (1.75, 3.3)] {
         fass(w, V(x, PFLASTER, z));
     }
     // Where the stair comes up a tall post carries the sign.
     w.pfahl(0.9, V(rechts, HOCH, VORN), 2.3, 0.13);
+}
+/// A turned cup.
+fn becher(w: &mut Werk, p: V) {
+    let n = if w.nah { 10 } else { 4 };
+    w.kranz(0.989, Brett, HOLZ * 1.1, p, &[(0.03, 0.), (0.036, 0.05), (0.043, 0.1), (0.037, 0.1), (0.028, 0.03), (0., 0.03)], n);
 }
 fn fass(w: &mut Werk, p: V) {
     let n = if w.nah { 12 } else { 6 };
@@ -279,28 +296,49 @@ fn gelaender(w: &mut Werk, l: f32) {
         }
     }
 }
-/// A quilt over the rail, thick and striped.
-fn decke(w: &mut Werk, p: V, b: f32, farben: [V; 2]) {
-    let n = if w.nah { 7 } else { 1 };
+/// The bedding, in the order in which it is put out to air: where on the rail, how wide, and its stripes. The innkeeper
+/// hangs one over it at each place where she sweeps, see `regeln::gasthaus`.
+const BETTEN: [(i32, f32, f32, [V; 2]); 3] =
+    [(3, -0.2, 0.86, [V(1.9, 1.02, 0.16), V(0.62, 0.075, 0.035)]), (1, 0., 1.2, [V(0.13, 0.36, 0.72), haus::CREME]), (0, -0.12, 1.05, [V(1.05, 0.1, 0.05), haus::CREME])];
+/// How many there are.
+pub const DECKEN: usize = BETTEN.len();
+/// Where quilt `k` lies on the rail, and the quilt itself with that place at its origin.
+pub fn bettzeug(k: usize) -> ([f32; 3], Vec<Netz>) {
+    let (i, daneben, b, farben) = BETTEN[k];
+    let mut w = lose();
+    decke(&mut w, b, k as f32, farben);
+    ([feld(i) + daneben, HOCH + 0.97, VORN], w.netze)
+}
+/// A quilt over the rail, thick and striped. In front it lifts a little in the wind, behind it the rail holds it.
+fn decke(w: &mut Werk, b: f32, nr: f32, farben: [V; 2]) {
     // From the hem in front over the rail and down behind.
-    let zug: &[(f32, f32)] = if w.nah {
-        &[(0.13, -0.78), (0.15, -0.5), (0.13, -0.18), (0.11, 0.02), (0.05, 0.07), (-0.05, 0.07), (-0.11, 0.02), (-0.13, -0.42)]
-    } else {
-        &[(0.14, -0.78), (0.1, 0.05), (-0.1, 0.05), (-0.13, -0.42)]
+    const ZUG: [(f32, f32); 9] = [(0.13, -0.78), (0.15, -0.5), (0.14, -0.3), (0.12, -0.12), (0.11, 0.02), (0.05, 0.07), (-0.05, 0.07), (-0.11, 0.02), (-0.13, -0.42)];
+    const STREIFEN: usize = 7;
+    let d = b / STREIFEN as f32;
+    let ecke = |i: usize, j: usize| {
+        let (z, y) = ZUG[j];
+        let welle = 0.022 * (i as f32 * 2.4 + nr * 1.9).sin();
+        V(i as f32 * d - b / 2., y + welle * 0.84, z + welle * if j == 0 { 1.4 } else { 0.7 })
     };
-    for i in 0..n {
-        let d = b / n as f32;
-        let x = |k: f32| (i as f32 + k) * d - b / 2.;
-        let welle = |k: f32, j: usize| if w.nah { 0.022 * ((i as f32 + k) * 2.4 + p.0).sin() * if j == 0 { 1.4 } else { 0.7 } } else { 0. };
-        let c = if w.nah { farben[i % 2] } else { farben[0] * 0.8 + farben[1] * 0.2 };
-        let ecken: Vec<_> =
-            zug.iter().enumerate().map(|(j, &(z, y))| [p + V(x(0.), y + welle(0., 0) * 0.6, z + welle(0., j)), p + V(x(1.), y + welle(1., 0) * 0.6, z + welle(1., j))]).collect();
-        for q in ecken.windows(2) {
-            w.flaeche(0.985, Tuch, c, &[q[0][0], q[0][1], q[1][1], q[1][0]]);
-        }
-        // Its underside, where it stands off the rail.
-        let (a, e) = (ecken[0], ecken[1]);
-        w.flaeche(0.985, Tuch, c * 0.5, &[a[1], a[0], e[0], e[1]]);
+    for i in 0..STREIFEN {
+        let c = farben[i % 2];
+        let mut bahn = |w: &mut Werk, von: usize, bis: usize| {
+            for j in von..bis {
+                w.flaeche(1., Tuch, c, &[ecke(i, j), ecke(i + 1, j), ecke(i + 1, j + 1), ecke(i, j + 1)]);
+            }
+        };
+        let vorher = w.netze.iter().map(|n| n.uv.len()).sum::<usize>();
+        w.lose_vorn(0.02, |w| {
+            bahn(w, 0, 4);
+            // Its underside, where it stands off the rail.
+            for j in 0..4 {
+                let innen = |i: usize, j: usize| ecke(i, j) - Z * 0.02;
+                w.flaeche(1., Tuch, c * 0.5, &[innen(i, j), innen(i, j + 1), innen(i + 1, j + 1), innen(i + 1, j)]);
+            }
+        });
+        // Down is heavier than an awning.
+        w.netze.iter_mut().for_each(|n| n.uv.iter_mut().skip(vorher).for_each(|u| u[1] *= 0.4));
+        bahn(w, 4, 8);
     }
 }
 fn treppe(w: &mut Werk) {

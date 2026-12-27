@@ -4,7 +4,7 @@ use super::*;
 use dach::Dach;
 use std::f32::consts::TAU;
 
-/// Where a turret goes through a roof. The corner of the house lies towards +x and +z.
+/// Where a turret goes through a roof. The corner of the house lies on the same side of the middle as the turret itself.
 #[derive(Clone, Copy)]
 pub struct Durchlass {
     /// Its middle on the ground, the corner radius of its room and how many sides that has.
@@ -18,17 +18,20 @@ pub struct Decke<'a> {
     pub form: &'a Dach,
     /// Across the ridge.
     pub achse: V,
+    /// Its middle on the ground.
+    pub um: V,
 }
 impl Decke<'_> {
     /// Top of the tiles above this place, or where they would be beside the roof.
     fn oben(&self, p: V) -> f32 {
+        let p = p - self.um;
         self.form.haut(p.punkt(self.achse), p.punkt(self.achse.kreuz(Y)))
     }
     /// The four edges of the roof, for `teile`.
     fn kanten(&self) -> [[f32; 3]; 4] {
         let [quer, laengs] = self.form.reicht();
         let (a, b) = (self.achse, self.achse.kreuz(Y));
-        [(a, quer), (-a, quer), (b, laengs), (-b, laengs)].map(|(u, weit)| [u.0, u.2, weit])
+        [(a, quer), (-a, quer), (b, laengs), (-b, laengs)].map(|(u, weit)| [u.0, u.2, weit + u.punkt(self.um)])
     }
 }
 /// How far what remains of the roof reaches into the wall of the turret.
@@ -42,7 +45,8 @@ impl Durchlass {
     /// The corner beyond it, before each of its two outer sides.
     fn davor(&self) -> [Vec<[f32; 3]>; 2] {
         let h = self.r * (TAU / 2. / self.n as f32).sin();
-        [vec![[-1., 0., -self.m.0], [0., -1., h - self.m.2]], vec![[-1., 0., h - self.m.0], [0., -1., -self.m.2]]]
+        let (x, z) = (self.m.0.signum(), self.m.2.signum());
+        [(0., h), (h, 0.)].map(|(a, b)| vec![[-x, 0., a - self.m.0.abs()], [0., -z, b - self.m.2.abs()]])
     }
     /// The level of its eaves: with `weit` they just clear the slope of the roof behind it.
     pub fn traufe(&self, decke: Decke, weit: f32) -> f32 {
@@ -181,12 +185,15 @@ pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32, weg: &
     }
 }
 
-/// A turret that hangs on the corner of the upper floor, on a cup of dressed stone.
-pub fn haengeturm(w: &mut Werk, m: V, r: f32, y: f32, oben: f32, spitz: f32, c: V) {
-    haengend(w, Durchlass { m, r: r + 0.04, n: 7 }, y, y + 1.5, oben, 0.38, spitz, c);
+/// A turret that hangs on the corner of the upper floor, on a cup of dressed stone from `y` on. Its upper room begins at
+/// `mitte`, right under the eaves of the house. Only for a roof laid in `mit_durchlass`.
+pub fn erker(w: &mut Werk, d: Durchlass, decke: Decke, y: f32, mitte: f32, spitz: f32, c: V) {
+    const RAND: f32 = 0.22;
+    haengend(w, d, y, mitte, d.traufe(decke, d.r + RAND), RAND, spitz, c);
+    d.verwahre(w, decke);
 }
 #[allow(clippy::too_many_arguments)]
-pub fn haengend(w: &mut Werk, d: Durchlass, y: f32, mitte: f32, oben: f32, dachrand: f32, spitz: f32, c: V) {
+fn haengend(w: &mut Werk, d: Durchlass, y: f32, mitte: f32, oben: f32, dachrand: f32, spitz: f32, c: V) {
     let (m, r) = (d.m, d.r - 0.04);
     let n = if w.nah { 16 } else { 8 };
     w.kranz(

@@ -173,22 +173,21 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     if balkon {
         w.lokal(V(0., traufe + 0.02, tiefe / 2. + vor - 0.05), X, |w| fachwerk::balkon(w, X * 0., 1.9, 0.82, vor + 0.02));
     }
-    let decke = Decke { form: &form, achse };
+    let decke = Decke { form: &form, achse, um: X * 0. };
     if let Some(d) = durchlass {
-        let rand = 0.22;
-        let oben = d.traufe(decke, d.r + rand);
         if eck == Eck::Turm {
+            let rand = 0.22;
+            let oben = d.traufe(decke, d.r + rand);
             let hut = match s {
                 _ if zwerch => (Schindel, V(0.1, 0.25, 0.5)),
                 Ziegel => (s, dach::dachton(s, c)),
                 _ => (Ziegel, dach::dachton(Ziegel, ROT)),
             };
             ecke::treppenturm(w, d, traufe - 0.05, oben, rand, 2.9, hut, if typ == 4 { CREME } else { HIMMEL * 1.1 });
+            d.verwahre(w, decke);
         } else {
-            let boden = DECKE + sockel;
-            ecke::haengend(w, d, boden, traufe - 0.1, oben, rand, 2.6, dach::dachton(s, c));
+            ecke::erker(w, d, decke, DECKE + sockel, traufe - 0.1, 2.6, dach::dachton(s, c));
         }
-        d.verwahre(w, decke);
     }
     bau.treppe = Some(treppe(w, x, t, sockel));
     let schlot = achse * (if links { -1.15 } else { 1.15 }) + Y * (traufe + spannweite * k * 0.5 + 0.75) - achse.kreuz(Y) * (first * 0.24);
@@ -200,7 +199,13 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
         w.lokal(Y * sockel, X, |w| vordach(w, x, t / 2., art == Forsthuette));
     }
     if mit_gaube {
-        w.lokal(Y * (traufe - TRAUFE), achse, |w| gaube(w, spannweite, k, if quer { -1. } else { 1. }, s, c, if eck == Eck::Ohne { 1.03 } else { 0.2 }));
+        // A narrow house carries a small dormer far down, or that one's ridge would stand above its own.
+        if art == Gaestekammer {
+            let klein = Giebel { halb: 0.6, hoch: 0.95, aussen: 0.38, laengs: 1.03, fenster: 0.27 };
+            w.lokal(Y * (traufe - TRAUFE), achse, |w| giebel(w, spannweite, k, 1., s, c, klein));
+        } else {
+            w.lokal(Y * (traufe - TRAUFE), achse, |w| gaube(w, spannweite, k, if quer { -1. } else { 1. }, s, c, if eck == Eck::Ohne { 1.03 } else { 0.2 }));
+        }
     }
     if zwerch {
         // Behind the turret, on the side without a chimney.
@@ -467,6 +472,7 @@ pub fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { hal
         w.brett(0.551, EICHE, p + Y * h, Y * (h + a * kd), 0.122);
     }
     let spitze = h + a * kd;
+    debug_assert!(spitze + 0.1 < b * aussen * k, "a dormer above the ridge: {b} {k} {aussen} {spitze}");
     w.block(0.551, Balken, EICHE, Y * h, V(2. * a, 0.121, 0.165));
     let n = if w.nah { 4 } else { 1 };
     for i in 0..n {

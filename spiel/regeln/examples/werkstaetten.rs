@@ -6,7 +6,25 @@ use regeln::{Art::*, Ware::*, *};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
-    let alle = [Backstube, Schmiede, Braukeller, Muehle, Salzerei, Taverne, Handwerkerhaus, Steinbruch, Stollen, Weide, Ochsenstall, Karrenschuppen, Saege, Holzfaeller, Foerster];
+    let alle = [
+        Backstube,
+        Schmiede,
+        Braukeller,
+        Muehle,
+        Salzerei,
+        Taverne,
+        Handwerkerhaus,
+        Steinbruch,
+        Stollen,
+        Weide,
+        Ochsenstall,
+        Karrenschuppen,
+        Saege,
+        Holzfaeller,
+        Foerster,
+        Gaestehaus,
+        Gaestekammer,
+    ];
     let mut neu: Vec<(Art, u32)> = vec![];
     w.bauten.retain(|b| !alle.contains(&b.art));
     w.ohne_vorfaelle = true;
@@ -41,7 +59,7 @@ fn main() {
             println!("kein Platz für {art:?}");
             continue;
         };
-        w.land.baeume.retain(|b| abstand(b.ort, ort) > 13.);
+        w.land.baeume.retain(|b| abstand(b.ort, ort) > 13. + gross / 2.);
         let id = w.stelle_hin(art, ort, dreh);
         let b = w.bau_mut(id).unwrap();
         (b.betrieb, b.schatz) = (bauen::Betrieb::Immer, (art == Stollen).then_some(Eisen));
@@ -49,7 +67,7 @@ fn main() {
             (b.wuchs, b.reif) = (1., 6);
         }
         let ein: Vec<(Ware, u16)> = b.rezept().map_or(vec![], |r| r.1.iter().map(|&(x, n)| (x, if art == Salzerei { 1 } else { 3 } * n)).collect());
-        for (x, n) in ein.into_iter().chain((art == Holzfaeller).then_some((Stamm, 3))).chain((art == Taverne).then_some((Bier, 6))) {
+        for (x, n) in ein.into_iter().chain((art == Holzfaeller).then_some((Stamm, 3))).chain(matches!(art, Taverne | Gaestehaus).then_some((Bier, 6))) {
             w.bau_mut(id).unwrap().lager[x] += n;
             w.buch.rein[x as usize] += n as i64;
         }

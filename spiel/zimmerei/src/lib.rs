@@ -270,7 +270,8 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             platz::sockel(w, art, b, t);
         } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen | Glockenturm | Brunnenhaus | Marktkreuz) {
             // Under the flags of the store too, that lie lower than the floor of a house.
-            schnur(w, b, t, if art == Lager { 0.13 } else { 0.27 });
+            let vorn = if art == Gaestehaus { gasthof::WAND } else { t / 2. };
+            schnur(w, b, [-t / 2., vorn], if art == Lager { 0.13 } else { 0.27 });
         }
         match art {
             Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
@@ -289,9 +290,10 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
 }
 /// Stakes and a line where the walls will stand. The earth under them is that of the valley, whatever its slope,
 /// and the floor covers them later.
-fn schnur(w: &mut Werk, b: f32, t: f32, hoch: f32) {
-    let (b, t) = (b / 2. - 0.16, t / 2. - 0.16);
-    let rund = [V(-b, 0., -t), V(b, 0., -t), V(b, 0., 0.), V(b, 0., t), V(-b, 0., t), V(-b, 0., 0.)];
+fn schnur(w: &mut Werk, b: f32, [hinten, vorn]: [f32; 2], hoch: f32) {
+    let (b, h, v) = (b / 2. - 0.16, hinten + 0.16, vorn - 0.16);
+    let m = (h + v) / 2.;
+    let rund = [V(-b, 0., h), V(b, 0., h), V(b, 0., m), V(b, 0., v), V(-b, 0., v), V(-b, 0., m)];
     for (k, &p) in rund.iter().enumerate() {
         let q = rund[(k + 1) % 6];
         w.balken(0.02, Balken, HOLZ, p - Y * 0.7, p + Y * (hoch + if hoch > 0.2 { 0.06 } else { 0.03 }), 0.07, 0.07);
