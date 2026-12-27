@@ -234,7 +234,7 @@ fn reiter(w: &mut Werk, d: &Dach) {
     }
     w.kranz(0.64, Brett, HOLZ * 0.6, oben, &[(0., -0.05), (r + 0.3, -0.05)], n);
     w.brett(0.92, METALL, oben + Y * 2.1, oben + Y * 2.75, 0.05);
-    wetterhahn::wetterhahn(w, oben + Y * 2.7, X, 0.95);
+    wetterhahn::wetterhahn(w, oben + Y * 2.7, 0.95);
 }
 impl Form {
     pub(super) fn neu(dach: &Dach, achse: V, stroh: bool) -> Self {

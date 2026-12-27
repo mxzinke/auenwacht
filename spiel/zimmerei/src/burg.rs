@@ -834,11 +834,13 @@ fn halle(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             }
         });
     }
-    w.lokal(m + Y * hoch, X, |w| dach::dach(w, b, t, TRAUFE, k, if stufe == 0 { Stroh } else { Ziegel }, if stufe == 0 { reet::REET * 0.95 } else { ROT }));
+    let (deckung, farbe) = if stufe == 0 { (Stroh, reet::REET * 0.95) } else { (Ziegel, ROT) };
+    let schlot = V(-0.879, TRAUFE + k * b * 0.5 + 0.625, -1.814);
+    w.lokal(m + Y * hoch, X, |w| dach::dach(w, b, t, TRAUFE, k, deckung, farbe).kragen(w, schlot, 0.6, deckung));
+    dorf::kamin(w, bau, m + Y * hoch + schlot, 0.6);
     let x = m.0 + Wand::neu(b, 0, true).tuer().unwrap();
     let stufen = stufen(w, x, m.2 + t / 2., if stufe == 0 { 3 } else { 7 }, fachwerk::UNTEN + hoch, 1.42);
     eingang(bau, stufen);
-    dorf::kamin(w, bau, m + V(-0.879, hoch + TRAUFE + k * b * 0.5 + 0.625, -1.814), 0.6);
     laterne(w, bau, V(x - 0.98, hoch + 2.3, m.2 + t / 2. + 0.4));
 }
 
@@ -889,6 +891,7 @@ const TUER: (f32, f32, f32) = (0.875, 1.6, 0.53);
 fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
     let (b, t) = (6.61, 8.35);
     let basis = 5.015;
+    let schlot = V(-1.28, TRAUFE + k * b * 0.5 + 0.5, -1.13);
     w.lokal(m, X, |w| {
         w.block(0.126, Bruchstein, SAND, Y * 0.974, V(b - 0.34, 3.548, t - 0.34));
         w.block(0.165, Bruchstein, SAND, Y * 4.116, V(b - 0.34, 2.736, t - 0.34));
@@ -922,7 +925,7 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
             w.lokal(u.kreuz(Y) * (d / 2. - 0.14) + Y * basis, u, |w| Wand::neu(l, i + 4, false).stelle(w, i % 2 == 0, k, Putz, HONIG, true));
         }
         w.lokal(Y * basis, X, |w| {
-            dach::dach(w, b, t, TRAUFE, k, Ziegel, ROT);
+            dach::dach(w, b, t, TRAUFE, k, Ziegel, ROT).kragen(w, schlot, 0.74, Ziegel);
             if w.nah {
                 for r in [-1., 1.] {
                     for z in [-1.] {
@@ -946,8 +949,7 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
     let stufen = stufen(w, m.0, m.2 + t / 2., 3, TUER.2, 2.61);
     eingang(bau, stufen);
     laterne(w, bau, V(m.0 + 1.3, 2.86, wand + 0.44));
-    let schlot = m + V(-1.28, basis + TRAUFE + k * b * 0.5 + 0.5, -1.13);
-    dorf::kamin(w, bau, schlot, 0.74);
+    dorf::kamin(w, bau, m + Y * basis + schlot, 0.74);
 }
 
 /// The far shape of a dormer.
