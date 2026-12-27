@@ -67,11 +67,14 @@ impl Welt {
         let oben = nr + 1 < n && self.am_fuss(m, turm);
         let hoch = if (oben || wachen[..nr].iter().all(weg)) && !besetzt {
             Some(turm)
-        } else if nr > 0 && h < 14.8 && tags && !self.bauten.iter().any(|b| b.art == Wachturm && b.id < turm.id) && !self.leute.iter().any(|x| self.zum_vorposten(x)) {
-            // One outpost a day, and out there in the light.
+        } else if nr > 0 && h < 15.8 && tags && !self.bauten.iter().any(|b| b.art == Wachturm && b.id < turm.id) && !self.leute.iter().any(|x| self.zum_vorposten(x)) {
+            // One outpost a day, and there before it is dark: some fifty metres an hour.
             let posten: Vec<&Bau> =
                 self.bauten.iter().filter(|b| b.art == Vorposten && b.fertig() && !b.abriss && !self.banden.iter().any(|x| abstand(x.start, b.ort) < 45.)).collect();
-            posten.get(self.tag() as usize % posten.len().max(1)).copied().filter(|b| self.fuss_des_turms(b).is_some_and(|o| self.karte.suche(m.ort, o).is_some()))
+            posten
+                .get(self.tag() as usize % posten.len().max(1))
+                .copied()
+                .filter(|b| self.fuss_des_turms(b).and_then(|o| self.karte.suche(m.ort, o)).is_some_and(|weg| h + crate::strasse::laenge(&weg) / 50. < 17.3))
         } else {
             None
         };
