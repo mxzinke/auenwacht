@@ -161,8 +161,8 @@ pub enum Wunsch {
     Blut,
     Beben,
     Wischen,
-    /// Fewer pictures while the cable is out.
-    Akku,
+    /// When fewer pictures are painted: 0 never, 1 while the cable is out, 2 always.
+    Strom(usize),
     Schein,
     /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
     Schrift(usize),
@@ -383,8 +383,10 @@ pub struct Stand2 {
     pub blut: bool,
     pub beben: bool,
     pub wischt_nah: bool,
-    /// None: there is no battery in this machine.
-    pub akku: Option<bool>,
+    /// There is a battery in this machine.
+    pub akku: bool,
+    /// When it saves power, see `Wunsch::Strom`.
+    pub strom: usize,
     pub schein: bool,
     pub vogt: bool,
     pub zeichenfaden: bool,
@@ -936,7 +938,7 @@ impl Tafel {
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
-                    (s.blut, s.wischt_nah, s.akku),
+                    (s.blut, s.wischt_nah, s.akku, s.strom),
                     s.beben,
                     s.schein,
                     s.vogt,

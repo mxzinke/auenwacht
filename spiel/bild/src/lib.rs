@@ -225,6 +225,8 @@ struct Spiel {
     /// Where the camera was in the last picture.
     stand: Transform3D,
     hoechstens: i32,
+    /// Whether the chip works out every other picture right now.
+    zwischen: bool,
     gruppe: Option<usize>,
     maus: Vector2,
     /// Where it was when it last looked what lies under it.
@@ -388,6 +390,7 @@ impl INode3D for Spiel {
             still: 0.,
             stand: Transform3D::IDENTITY,
             hoechstens: 0,
+            zwischen: false,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
             zeichenfaden: zeichenfaden::gewaehlt(),

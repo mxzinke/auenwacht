@@ -26,8 +26,21 @@ fn vergroessert() -> bool {
     landschaft::vorab::raeumlich_moeglich() && !volle_kanten()
 }
 /// Without a cable half the pictures are enough, and the battery lasts nearly twice as long.
-pub(crate) fn akku_schonen() -> bool {
-    einstellung("bild", "akku").unwrap_or(1.) > 0.5
+/// When the game saves power: 0 never, 1 while the cable is out, 2 always.
+pub(crate) fn strom_sparen() -> usize {
+    einstellung("bild", "akku").map_or(1, |w| w.clamp(0., 2.) as usize)
+}
+/// Whether it does so right now.
+pub(crate) fn spart() -> bool {
+    match strom_sparen() {
+        0 => false,
+        1 => crate::akku::zehrt(),
+        _ => true,
+    }
+}
+/// Whether the chip works out every other picture. That belongs to saving power and has no switch of its own. ZWISCHEN=1 turns it on for a played trace as well.
+pub(crate) fn zwischenbilder() -> bool {
+    landschaft::vorab::zwischenbilder_moeglich() && (spart() || std::env::var_os("ZWISCHEN").is_some())
 }
 /// Two fingers zoom like a wheel instead of moving the map.
 pub(crate) fn wischt_nah() -> bool {

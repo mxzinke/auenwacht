@@ -112,7 +112,7 @@ impl Spiel {
                         | Blut
                         | Beben
                         | Wischen
-                        | Akku
+                        | Strom(_)
                         | Schrift(_)
                 )
             });
@@ -525,7 +525,7 @@ impl Spiel {
                     merke("bild", "beben", !will("beben") as u8 as f32);
                     self.einrichten();
                 }
-                Wunsch::Akku => merke("bild", "akku", !akku_schonen() as u8 as f32),
+                Wunsch::Strom(wann) => merke("bild", "akku", wann as f32),
                 Wunsch::Wischen => {
                     merke("bild", "wischt_nah", !wischt_nah() as u8 as f32);
                     self.einrichten();

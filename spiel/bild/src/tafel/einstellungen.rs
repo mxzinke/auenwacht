@@ -186,10 +186,18 @@ impl Werk {
                 knopf(&format!("Los, {}", crate::messung::dauert(true)), Wunsch::Messen(true)),
             ),
         ];
-        if let Some(an) = s.akku {
-            let was = "Ohne Kabel malt das Spiel halb so viele Bilder. Dafür hält der Akku fast doppelt so lang";
-            alle.insert(0, ("Akku schonen", was.into(), self.riegel(an, Wunsch::Akku).upcast()));
-        }
+        let was = if landschaft::vorab::zwischenbilder_moeglich() {
+            "Das Spiel malt nur jedes zweite Bild, das dazwischen errechnet der Mac"
+        } else {
+            "Das Spiel malt halb so viele Bilder"
+        };
+        let aus = ("Aus", "Immer alle Bilder");
+        let wahl = if s.akku {
+            self.wahl([aus, ("Auf Akku", "Sobald das Kabel ab ist"), ("Immer", "Auch am Kabel. Der Rechner bleibt kühler")], s.strom, Wunsch::Strom)
+        } else {
+            self.wahl([aus, ("An", "Der Rechner bleibt kühler und leiser")], (s.strom == 2) as usize, |i| Wunsch::Strom(2 * i))
+        };
+        alle.insert(0, ("Strom sparen", was.into(), wahl.upcast()));
         if crate::zeichenfaden::moeglich() {
             let was = "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung";
             alle.push(("Rechner ausreizen", was.into(), self.riegel(s.zeichenfaden, Wunsch::Zeichenfaden).upcast()));

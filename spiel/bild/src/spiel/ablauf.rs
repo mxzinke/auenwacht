@@ -84,14 +84,30 @@ impl Spiel {
             12
         } else if !da || tempo == 0. && self.still > 1.5 {
             20
-        } else if akku_schonen() && akku::zehrt() {
-            30
+        } else if spart() {
+            // With the chip working out every other one it is sixty to see and still thirty to paint. A screen of sixty needs no brake for that.
+            if !zwischenbilder() {
+                30
+            } else if DisplayServer::singleton().screen_get_refresh_rate() > 75. {
+                60
+            } else {
+                0
+            }
         } else {
             0
         };
         if hoechstens != self.hoechstens {
             self.hoechstens = hoechstens;
             Engine::singleton().set_max_fps(hoechstens);
+        }
+        // Not while it rests, is measured or filmed, and not behind the curtain: there every picture is one of its own.
+        let gezaehlt = self.bilder.is_some() || self.messung.is_some() || self.vermesser.is_some();
+        let gerechnet = matches!(hoechstens, 0 | 60) && !gezaehlt && self.dunkel.is_none() && !self.hinter_vorhang() && zwischenbilder();
+        if gerechnet != self.zwischen
+            && let Some(v) = self.base().get_viewport()
+        {
+            self.zwischen = gerechnet;
+            landschaft::vorab::zwischenbilder(&v, gerechnet);
         }
         // Should this picture break off, the parts find their way back by themselves.
         let Some(mut leihe) = self.leihe() else { return };
@@ -154,7 +170,15 @@ impl Spiel {
         });
         // While time stands still and nobody stirs, only wind, water and the sheets move. Everybody else is looked after now and then.
         let lage = t.kamera.knoten.get_global_transform();
-        let gleich = std::mem::replace(&mut self.stand, lage) == lage;
+        let vorher = std::mem::replace(&mut self.stand, lage);
+        let gleich = vorher == lage;
+        // No flight is that fast: the eye was put somewhere else.
+        if self.zwischen
+            && vorher.origin.distance_to(lage.origin) > t.kamera.ist.weit * 0.3
+            && let Some(v) = self.base().get_viewport()
+        {
+            landschaft::vorab::schnitt(&v);
+        }
         let ruht = hoechstens > 0 && tempo == 0. && self.still > 1.5 && gleich && !self.bildzahl.is_multiple_of(5) && self.vermesser.is_none() && t.ruht();
         if ruht {
             t.leute.schlaege.clear();

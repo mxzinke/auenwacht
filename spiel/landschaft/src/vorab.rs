@@ -307,6 +307,28 @@ pub fn raeumlich(fenster: &mut Gd<Viewport>, teil: f32) {
     }
 }
 
+/// Whether the chip can work out a picture between two painted ones. That takes our own Godot, and a Mac with macOS 26.
+/// With GODOT_FRAME_INTERPOLATION_PROBE set to "warp" every chip can, badly, to try out everything around it.
+pub fn zwischenbilder_moeglich() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(|| {
+        let mut r = RenderingServer::singleton();
+        r.has_method("is_frame_interpolation_supported") && r.call("is_frame_interpolation_supported", &[]).try_to().unwrap_or(false)
+    })
+}
+/// Every other picture is worked out by the chip. The game runs at half the pace then, the sheets and the mouse at the full one.
+pub fn zwischenbilder(fenster: &Gd<Viewport>, an: bool) {
+    if zwischenbilder_moeglich() {
+        RenderingServer::singleton().call("viewport_set_frame_interpolation", vslice![fenster.get_viewport_rid(), an]);
+    }
+}
+/// The next picture shows another place. Nothing lies between it and the last one.
+pub fn schnitt(fenster: &Gd<Viewport>) {
+    if zwischenbilder_moeglich() {
+        RenderingServer::singleton().call("viewport_reset_frame_interpolation", vslice![fenster.get_viewport_rid()]);
+    }
+}
+
 /// Smooths the edges. With `kopie` the shaders look at the depth and the picture the way Godot hands them out.
 pub fn glaette(fenster: &mut Gd<Viewport>, wie: Msaa, kopie: bool) {
     static EINMAL: std::sync::Once = std::sync::Once::new();
