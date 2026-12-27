@@ -37,7 +37,7 @@ Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 2
 - Flammen züngeln in eigenem Takt je Zunge und neigen sich mit dem Wind. Je schwächer das Feuer, desto weniger und kürzere Zungen. Jedes Feuer flackert für sich.
 - Ein Dach fängt an einer Stelle an und brennt an immer mehr der acht, je größer das Feuer in den Regeln wird. Ein Eimer drückt die Flammen, es zischt und dampft. Danach qualmt es 70 s, solange glimmt auch der Rand. Der Ruß bleibt, bis die Regeln das Dach geflickt haben.
 - Die Esse lodert auf, wenn der Balg zusammengeht. Ofen und Sudkessel glimmen vier Minuten nach.
-- Das Johannisfeuer brennt nach Mitternacht herunter, am Morgen liegt noch Glut. Der schwarze Fleck verwächst in einem halben Tag.
+- Das Johannisfeuer brennt nach Mitternacht herunter, am Morgen liegt noch Glut. Mit den Stangen sinken auch Flammen und Rauch. Der schwarze Fleck verwächst in einem halben Tag.
 - Rauch steigt, zieht nur mit dem Wind und wird im Sturm flachgedrückt. Wer zu einem Kamin schwenkt, findet die ganze Fahne schon vor. Was vor den Augen entzündet wird, beginnt mit dem ersten Wölkchen (`qualme` in `rauch.rs`).
 - Die Fackel bleibt aufrecht, ihre Flamme weht beim Rennen zurück. Fällt der Träger, brennt sie am Boden aus.
 
@@ -50,7 +50,7 @@ Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 2
 | Uhrzeit | Nachts leuchten Flammen und die Unterseite des Brandrauchs. Abends und morgens vergoldet die Sonne den Rauch, Ruß nicht | dach-nacht, kamine |
 | Nachbarn | Ein brennendes Dach beleuchtet Bäume, Boden und Häuser 30 m weit. Löschwasser fliegt bis zu 13 m auf das Feuer | dach-nacht |
 
-Aufwand, 26.12.-Maß 2560x1664 auf dem Entwicklungsrechner (`passe`): Das Johannisfeuer aus 10 m Nähe 1,8 ms, aus 45 m unter 0,5 ms. Aller Kaminrauch im Winterdorf 2,8 ms, die Zahl der Teilchen je Kamin ist gleich geblieben. Jedes Feuer ist ein Netz mit einem Aufruf statt bis zu 130 Teilchen.
+Aufwand, mit `passe` in 2560x1664 auf dem Entwicklungsrechner neben anderen Spielen gegen den Bau davor, Spalte »Chip«: Winterdorf aus 60 m 188,1 vorher, 184,9 ms jetzt, aus 25 m 193,7 und 192,6, Johanni aus 45 m 255,5 und 248,4. Aller Kaminrauch kostet im Winterdorf rund 20 ms (vorher 23), er ist das Teuerste hier: Zahl und Größe der Wölkchen in `FAHNEN` nicht erhöhen, ohne zu messen. Jedes Feuer ist ein Netz mit einem Aufruf statt bis zu 130 Teilchen.
 
 ## Offen
 - Brandflecken im Gras stehen nicht im Spielstand. Nach dem Laden sind Flecken verlassener Feuer weg, die unter Asche und brennenden Feuern nicht.
