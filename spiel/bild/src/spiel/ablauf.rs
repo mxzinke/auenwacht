@@ -174,7 +174,7 @@ impl Spiel {
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
-            t.haeuser.tueren(&t.leute.tueren(&self.welt), dt * tempo);
+            t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
             t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         });

@@ -88,7 +88,7 @@ pub(super) fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         w.block(0.32, Balken, EICHE, V(0., BRUECKE - 0.19, z), V(2. * innen + 0.9, 0.22, 0.24));
         w.block(0.43, Balken, EICHE, V(0., oben, z), V(2. * innen + 1.1, 0.2, 0.22));
     }
-    bohlen(w, 0.64, -halb + 0.94, halb - 0.94, BRUECKE, 0.1, false, None);
+    bohlen(w, 0.64, (-halb + 0.94, halb - 0.94), BRUECKE, 0.1, false, true, None);
     // A breastwork of short points, and a painted board on it.
     pfaehle(w, (0.62, 0.7), -innen, innen, BRUECKE + 0.86, -BRUECKE + 0.2);
     schild(w, V(0., BRUECKE + 0.55, 0.3), 0.42, OXID, LEINEN * 0.8);
