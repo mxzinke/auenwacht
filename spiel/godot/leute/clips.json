@@ -3491,6 +3491,26 @@
         1.0
       ]
     },
+    "mann_laeuten": {
+      "dauer": 2.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_dreschen": {
       "dauer": 1.8,
       "schleife": true,
@@ -7760,6 +7780,26 @@
         0.0,
         1.4
       ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_laeuten": {
+      "dauer": 2.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
       "geraet": "",
       "hand": "",
       "knochen": "",

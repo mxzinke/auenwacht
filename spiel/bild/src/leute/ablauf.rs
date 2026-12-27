@@ -62,7 +62,7 @@ impl Figur {
                     } else if m.haltung == Haltung::Dreschen {
                         // Two flails, one beat: the other one falls while this one rises.
                         ((welt.zeit % c.dauer as f64) as f32 + if welt.drischt_dagegen(m) { c.dauer / 2. } else { 0. }) % c.dauer
-                    } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme) || clip.ends_with("_entasten") {
+                    } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme | Haltung::Laeuten) || clip.ends_with("_entasten") {
                         m.seit % c.dauer
                     } else {
                         (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
@@ -84,8 +84,9 @@ impl Figur {
         }
         // Lips move only while there is something to say.
         let redet = ["_reden", "_reden_2", "_sitzen_reden", "_rufen", "_verkaufen", "_kaufen", "_lachen", "_jubeln", "_musizieren", "_singen"].iter().any(|x| clip.ends_with(x));
+        let zu = ["_sturz", "_sturz_2", "_bahre_liegen", "_liegen", "_nickerchen"].iter().any(|x| clip.ends_with(x));
         for mut x in self.gestell.get_children().iter_shared().filter(|x| x.is_in_group("kopf")).filter_map(|x| x.try_cast::<MeshInstance3D>().ok()) {
-            x.set_instance_shader_parameter("spricht", &(redet as u8 as f32).to_variant());
+            x.set_instance_shader_parameter("spricht", &(if zu { -1. } else { redet as u8 as f32 }).to_variant());
         }
         self.clip = clip;
     }

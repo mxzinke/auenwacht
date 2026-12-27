@@ -150,12 +150,12 @@ impl Truppe {
                 let mut knoten = Node3D::new_alloc();
                 knoten.set_position(Vector3::new(x.ort[0], welt.boden_hoehe(x.ort), x.ort[1]));
                 knoten.set_rotation(Vector3::new(0., x.id as f32 * 2.4, 0.));
-                // Tipped over, and the coins have rolled out of its mouth. Larger than life, or the grass would swallow it.
-                let mut dinge = vec![("beutel", Vector3::new(0., 0.15, 0.), Basis::from_axis_angle(Vector3::RIGHT, 1.22), 1.7)];
+                // Tipped over, and the coins have rolled out of its mouth. A little larger than life, or the grass would swallow it.
+                let mut dinge = vec![("beutel", Vector3::new(0., 0.06, 0.), Basis::from_axis_angle(Vector3::RIGHT, 1.22), 0.65)];
                 for k in 0..6 {
-                    let (w, r) = (k as f32 * 2.4, 0.04 + 0.038 * k as f32);
+                    let (w, r) = (k as f32 * 2.4, 0.03 + 0.026 * k as f32);
                     let liegt = Basis::from_axis_angle(Vector3::UP, w) * Basis::from_axis_angle(Vector3::RIGHT, 1.571 + 0.12 * (w * 3.).sin());
-                    dinge.push(("muenze", Vector3::new(r * w.sin(), 0.05 + 0.014 * (k % 3) as f32, 0.34 + r * w.cos()), liegt, 2.1));
+                    dinge.push(("muenze", Vector3::new(r * w.sin(), 0.05 + 0.014 * (k % 3) as f32, 0.17 + r * w.cos()), liegt, 1.25));
                 }
                 for (name, ort, dreh, mass) in dinge {
                     let Some(mesh) = crate::haeuser::geraet(name) else { continue };
@@ -172,8 +172,14 @@ impl Truppe {
                 glanz.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
                 knoten.add_child(&glanz);
                 self.wurzel.add_child(&knoten);
+                knoten.hide();
                 Beutel { knoten, glanz }
             });
+            // It slips out of the belt when he hits the ground.
+            let faellt = |m: &regeln::Mensch| m.tot.is_some_and(|t| t < 1.) && regeln::abstand(m.ort, x.ort) < 2.;
+            if !b.knoten.is_visible() && !welt.leute.iter().any(faellt) {
+                b.knoten.show();
+            }
             // Every two seconds and a bit the light catches a coin. From afar it has to be larger to be seen at all.
             let t = (zeit * 0.42).fract();
             let auf = (1. - (t - 0.22).abs() / 0.22).clamp(0., 1.);
@@ -181,7 +187,7 @@ impl Truppe {
             let weit = ort.distance_to(auge);
             b.glanz.set_visible(auf > 0. && weit < 120.);
             // Before the blades of grass, not between them.
-            let muenzen = b.knoten.get_basis() * Vector3::new(0., 0.16, 0.36);
+            let muenzen = b.knoten.get_basis() * Vector3::new(0., 0.1, 0.19);
             b.glanz.set_global_position(ort + muenzen + crate::formen::richtung(auge - ort, Vector3::UP) * 0.9f32.min(weit * 0.3));
             b.glanz.set_pixel_size(0.0006 * (2. + weit).min(60.) * (0.35 + 0.65 * auf));
             b.glanz.set_rotation(Vector3::new(0., 0., zeit));

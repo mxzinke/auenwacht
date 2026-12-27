@@ -11,9 +11,13 @@ const SPALTEN: i32 = 6;
 const ZEILEN: i32 = 5;
 const FELD: Vector2i = Vector2i::new(320, 300);
 
+/// Every picture is drawn, not only those that are kept: else sparks, dust and blood hang in the air, for the chip moves them only
+/// when it draws.
+pub static IMMER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Whether the valley is drawn. With the loop alone switched off Godot draws on as long as a picture or mesh waits for the chip, and
 /// without a graphics chip that takes twenty seconds each time.
 pub fn zeichnen(an: bool) {
+    let an = an || IMMER.load(std::sync::atomic::Ordering::Relaxed);
     use godot::classes::rendering_server::ViewportUpdateMode as Wann;
     let mut rs = RenderingServer::singleton();
     rs.set_render_loop_enabled(an);

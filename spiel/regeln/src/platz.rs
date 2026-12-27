@@ -163,6 +163,7 @@ impl Welt {
                             | Abfuellen
                             | Brechen
                             | Haspeln
+                            | Laeuten
                             | Dreschen
                             | Gabeln
                             | Schirren

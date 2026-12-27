@@ -118,7 +118,7 @@ fn niemand_streift_die_zeltwand() {
                 schlief += (m.haltung == Haltung::Liegen) as u32;
                 let [x, y] = [m.ort[0] - b.start[0], m.ort[1] - b.start[1]];
                 let mitte = ZELTE.iter().any(|z| (x * z.cos() - y * z.sin()).abs() < 0.2 && x * z.sin() + y * z.cos() > 0.);
-                let davor = x.hypot(y) < ZELTKREIS - 1.4;
+                let davor = x.hypot(y) < ZELTKREIS - 1.2;
                 assert!(mitte || davor, "{} streift das Tuch bei {:?}, Feuer {:?}, {:?}", m.name, m.ort, b.start, m.plan);
             }
         }

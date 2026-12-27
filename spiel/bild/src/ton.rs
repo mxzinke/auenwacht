@@ -434,6 +434,11 @@ impl Ton {
         self.schnee = wetter.schnee;
         self.hoere(welt, haeuser, kamera, dt);
         for s in schlaege {
+            if s.was == "glocke" {
+                // Cast bronze has one pitch.
+                self.ton_bei("bell", s.ort, 1., 1.);
+                continue;
+            }
             let (was, laut) = match s.was {
                 "axt" => ("chop", 0.9),
                 "spalten" => ("chop", 0.7),
@@ -463,6 +468,8 @@ impl Ton {
                 "stroh" => ("swipe", 0.3),
                 "bogen" => ("arrow", 0.7),
                 "boden" => ("boltHit", 0.3),
+                "pfeil" => ("boltHit", 0.7),
+                "wasser" => ("splash", 0.25),
                 "schild_holz" => ("shield", 0.85),
                 "schild_eisen" | "schild_feuer" => ("sword", 0.8),
                 // The blade finds nothing: only the air is heard.
@@ -590,14 +597,17 @@ impl Ton {
         // The bell of the castle at noon and in the evening.
         if h as i32 != self.stunde {
             self.stunde = h as i32;
-            // The market is opened and closed by its own bell.
-            if let Some(m) = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)) {
-                // From its tower it reaches much further.
-                let (o, y, laut) = welt.bauten.iter().find(|b| b.art == Art::Glockenturm && b.fertig()).map_or((m.welt([7.8, -7.6]), 3., 0.7), |b| (b.ort, 8., 1.));
-                let (o, y, laut) = welt.kirche().filter(|b| b.fertig()).map_or((o, y, laut), |b| (b.welt([0., 7.6]), 12., 1.));
-                self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
+            // The market is opened and closed by a bell: whoever is at the rope of the tower rings it, that one sounds as it swings.
+            // Else the church strikes, else the small one on the market, which stands there only as long as there is no bigger one.
+            let turm = welt.glockenlaeuter().is_some();
+            let markt = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)).filter(|_| !turm);
+            if let Some(m) = markt {
+                let kirche = welt.kirche().filter(|b| b.fertig()).map(|b| (b.welt([0., 7.6]), 12., 1.));
+                if let Some((o, y, laut)) = kirche.or_else(|| (!welt.hat(Art::Glockenturm)).then(|| (m.welt([7.8, -7.6]), 3., 0.7))) {
+                    self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
+                }
             }
-            if (self.stunde == 12 || self.stunde == 18) && !welt.laeutet() {
+            if (self.stunde == 12 || self.stunde == 18) && !welt.laeutet() && !turm {
                 if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Burg) {
                     self.bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 0.8);
                 }
