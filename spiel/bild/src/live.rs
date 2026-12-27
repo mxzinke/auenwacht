@@ -381,11 +381,16 @@ impl Spiel {
                     })
                 });
             }
-            "trocken" | "gewitter" | "schneefall" => {
+            "trocken" | "gewitter" | "schneefall" | "regenbogen" => {
                 use regeln::wetter::{feucht, front, winter};
                 let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.);
                 let gut = |t: &f64| match z[0].as_str() {
                     "trocken" => feucht((t / stunde) as f32) < 0.02,
+                    // Half an hour after a shower, with a low sun.
+                    "regenbogen" => {
+                        let (h, tag) = ((t / stunde) as f32, t / stunde % 24.);
+                        front(h) < 0.05 && front(h - 0.5) > 0.3 && winter((t / jahr).fract() as f32) == 0. && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
+                    }
                     _ if !(9. ..16.).contains(&(t / stunde % 24.)) => false,
                     "gewitter" => regeln::wetter::gewitter(*t) > 0.6,
                     _ => front((t / stunde) as f32) > 0.9 && winter((t / jahr).fract() as f32) == 1.,

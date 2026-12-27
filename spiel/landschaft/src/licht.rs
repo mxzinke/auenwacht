@@ -43,6 +43,7 @@ pub struct Licht {
     licht: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
     kuppel: Gd<MeshInstance3D>,
+    bogen: Gd<MeshInstance3D>,
     /// The curve every picture goes through, and the daylight it was drawn for.
     ton: Gd<godot::classes::Gradient>,
     getont: f32,
@@ -99,6 +100,29 @@ fn himmel_flaeche() -> Gd<MeshInstance3D> {
     k.set_custom_aabb(Aabb::new(Vector3::ONE * -5000., Vector3::ONE * 10000.));
     k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
     k
+}
+
+/// Two rims of a ring, regenbogen.gdshader puts it across from the sun.
+fn regenbogen() -> Gd<MeshInstance3D> {
+    const TEILE: i32 = 96;
+    let ecken: Vec<_> = (0..=TEILE).flat_map(|i| [0., 1.].map(|y| Vector3::new(i as f32 / TEILE as f32 * 2. * PI, y, 0.))).collect();
+    let mut felder = VarArray::new();
+    felder.resize(mesh::ArrayType::MAX.ord() as usize, &Variant::nil());
+    felder.set(mesh::ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(ecken).to_variant());
+    let mut netz = ArrayMesh::new_gd();
+    netz.add_surface_from_arrays(mesh::PrimitiveType::TRIANGLE_STRIP, &felder);
+    let mut k = MeshInstance3D::new_alloc();
+    k.set_mesh(&netz);
+    k.set_material_override(&crate::stoff("regenbogen", &[]));
+    k.set_custom_aabb(Aabb::new(Vector3::ONE * -5000., Vector3::ONE * 10000.));
+    k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    k.set_visible(false);
+    k
+}
+
+/// How clearly the bow stands: the shower has just moved on, everything drips, and the sun is out but not high.
+fn bogenkraft(w: &Wetter, tag: f32, sonne: f32) -> f32 {
+    stufe(0.5, 0.08, w.regen) * stufe(0.35, 0.7, w.nass - w.regen) * stufe(0.6, 1., tag) * stufe(0.03, 0.12, sonne) * stufe(0.64, 0.5, sonne)
 }
 
 /// What all shaders share has to be there before the first of them is read.
@@ -199,6 +223,8 @@ impl Licht {
         eltern.add_child(&himmel);
         let kuppel = himmel_flaeche();
         eltern.add_child(&kuppel);
+        let bogen = regenbogen();
+        eltern.add_child(&bogen);
         let mut licht = DirectionalLight3D::new_alloc();
         licht.set_shadow(true);
         licht.set_shadow_mode(ShadowMode::PARALLEL_2_SPLITS);
@@ -214,6 +240,7 @@ impl Licht {
             ton,
             getont: 1.,
             kuppel,
+            bogen,
             zeit: None,
             haelt: None,
             streulicht: Vector3::ZERO,
@@ -393,6 +420,11 @@ impl Licht {
         gerichtet(&mut self.himmel, gegenrichtung, gegenton * gegenkraft);
         gib(&self.himmel);
         self.streulicht = licht;
+        let bogen = bogenkraft(&w, tag, richtung.y);
+        self.bogen.set_visible(bogen > 0.01);
+        if bogen > 0.01 && let Some(mut m) = self.bogen.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
+            m.set_shader_parameter("kraft", &bogen.to_variant());
+        }
         luft.set_tonemap_exposure(1.05 + 0.06 * tag);
         if (self.getont - tag).abs() > 0.02 || (self.getont != tag && (tag == 0. || tag == 1.)) {
             self.getont = tag;
@@ -554,6 +586,17 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// Never in the rain itself, never on a dry day or at night, and not under a high sun; but some shower of each year leaves one.
+    #[test]
+    fn regenbogen_nach_dem_schauer() {
+        let w = |regen: f32, nass: f32| Wetter { regen, nass, ..Default::default() };
+        assert_eq!(bogenkraft(&w(1., 1.), 1., 0.3), 0.);
+        assert_eq!(bogenkraft(&w(0., 0.1), 1., 0.3), 0.);
+        assert_eq!(bogenkraft(&w(0., 0.9), 0., 0.3), 0.);
+        assert_eq!(bogenkraft(&w(0., 0.9), 1., 0.8), 0.);
+        assert!(bogenkraft(&w(0.05, 0.9), 1., 0.3) > 0.9);
     }
 
     #[test]

@@ -149,6 +149,9 @@ impl Spiel {
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
+            if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
+                t.natur.hochbauten(orte);
+            }
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
         zeichenfaden::anlauf(self.zeichenfaden);
@@ -161,7 +164,8 @@ impl Spiel {
         #[cfg(werkzeug)]
         self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         heil::regt(ruht, "Leute", || {
-            t.leute.nass = t.natur.wetter().regen > 0.3;
+            t.leute.regen = t.natur.wetter().regen;
+            t.leute.nass = t.leute.regen > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {
                 if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
