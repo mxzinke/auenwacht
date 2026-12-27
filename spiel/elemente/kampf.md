@@ -30,6 +30,7 @@ hang      | duelle-hang | trocken; leise 1; warte 465; sicht -34.5 85.3 0 5 .7; 
 verwundet | duelle-wund | trocken; leise 1; warte 290; zeichne 1; sicht -63.2 -11 20 6 .5; warte 45
 nacht     | duelle3 | uhr 2 23.5 0; leise 1; warte 200; sicht -75.2 -3.6 0 6 .4; warte 2
 schnee    | duelle3 | schneefall; leise 1; warte 200; sicht -75.2 -3.6 0 6 .5; warte 2
+regen     | duelle3 | regen; leise 1; warte 200; sicht -75.2 -3.6 0 6 .5; warte 2
 ```
 Die Stände macht `duelle` in `regeln/examples` aus `hand`, es nennt auch, was jedes Paar wann tut:
 ```
@@ -49,7 +50,7 @@ Als Reihe: `stand duelle2; warte 190; sicht …; zeichne 1; zusehen 2.4 0.1 BILD
 ## Zusammenspiel
 | | Antwort | Ansicht |
 |---|---|---|
-| Wetter | Regen wäscht Lachen und Kittel aus. Auf nassem Boden staubt es nicht. Ein Pfeil im Wasser geht mit einem Spritzer unter | schnee |
+| Wetter | Regen wäscht Lachen und Kittel aus. Auf nassem Boden staubt es nicht. Ein Pfeil im Wasser geht mit einem Spritzer unter | regen, schnee |
 | Wind | nichts. Pfeile treffen, wie die Regeln es sagen | |
 | Jahreszeit | Auf Schnee ist das Blut heller und wird zugeschneit, die Schritte der Kämpfer drücken sich ein | schnee |
 | Uhrzeit | Nachts trägt ein Teil der Bande Fackeln, in ihrem Schein sieht man den Kampf. Blut leuchtet nicht | nacht |
@@ -59,6 +60,8 @@ Aufwand: im Rauschen. Fünf Paare aus 12 m in 2560x1664, angehalten, dreimal gem
 Mitbetroffen: `kleid.gdshader` schließt jetzt allen Liegenden die Augen, also auch Schläfern und Kranken (Körper und Gesichter). Der Spritzer im Wasser klingt auch, wenn ein Fisch springt.
 
 ## Offen
+- Fällt der Gegner, tauscht ein Schütze Schwert und Schild in einem Zehntel gegen den Bogen und spannt schon, während der andere noch stürzt (`duelle2`, erstes Paar nach 11,6 s). Vorschlag: `welt.schuetze` erst eine halbe Sekunde nach dem Kampf gelten lassen und das Schwert einstecken.
+- Steckt der Pfeil vorn in der Brust, ragt er beim Decken durch den eigenen Schild. Vorschlag: im Kampf bricht er kurz über dem Leib ab.
 - Alle fallen nach hinten. Nach vorn hieße: neue Bewegung, und die Träger der Bahre müssten ihn umdrehen.
 - Die Wurfarme des Bogens biegen sich nicht. Vorschlag: zwei Formen oder ein Bogen im Shader wie bei der Sehne.
 - Verwundete rennen so schnell heim wie Gesunde, das Hinken sieht man kaum. Langsamer wäre eine Regel und damit Spielgewicht.
