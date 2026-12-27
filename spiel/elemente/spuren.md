@@ -45,6 +45,7 @@ faellen    | hand   | uhr 3 9 1; trocken; warte 5; bis jemand Faellen 600; warte
 wasser     | hand   | uhr 1 10 1; trocken; warte 5; sicht -6 -7 290 5 .9; warte 5; tu 31 Giessen 30 -6 -8 0; warte 80
 asche      | kirche-turm | uhr 1 10 1; trocken; warte 12; sicht 89.5 -96.5 200 5 .8
 ```
+Nur hier aufnehmen, nicht mit `FERN=1`: Auf dem Leihserver fehlen Blut und Abdrücke, siehe `fernlive` in `WERKZEUGE.md`.
 Der Stand `woelfe` ist `b4-tag60` mit `"winter": {"streng": 5, "markt": 1}`.
 
 ## Bewegung
