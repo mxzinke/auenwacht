@@ -215,6 +215,8 @@ impl Spiel {
                     }
                 }
                 "schatten" => r.directional_soft_shadow_filter_set_quality(ShadowQuality::from_ord(z(2) as i32)),
+                // ruhe PERCENT: how much of a point comes from its neighbours before a smaller picture is enlarged.
+                "ruhe" => landschaft::ruhe::ANTEIL.store(z(2) as u32, std::sync::atomic::Ordering::Relaxed),
                 // How many points a coarser shape may be off. 0: always the finest.
                 "stufen" => drop(self.base().get_viewport().map(|mut v| v.set_mesh_lod_threshold(z(2)))),
                 _ => {}

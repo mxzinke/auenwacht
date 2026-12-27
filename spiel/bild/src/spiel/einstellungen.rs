@@ -97,9 +97,11 @@ impl Spiel {
     }
     /// How many points of the screen a coarser shape may be off. Below the best step it is as much of the picture as in a small window:
     /// on a sharp screen the roofs further off then lose the shade under their tiles.
+    /// Godot counts the points of the screen. Where fewer are painted, a tile between two of them would flicker as the eye moves, so there it counts those.
     pub(crate) fn feinheit(&self) {
         if let (Some(f), Some(mut v)) = (self.base().get_window(), self.base().get_viewport()) {
-            v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) });
+            let gemalt = v.get_scaling_3d_scale().max(0.3);
+            v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) } / gemalt);
         }
     }
     /// How richly the picture is painted. No step takes points away, only `vergroessert` does, and that is for the player to say.
@@ -111,7 +113,6 @@ impl Spiel {
         r.directional_shadow_atlas_set_size(karte, true);
         landschaft::licht::KARTE.store(karte, std::sync::atomic::Ordering::Relaxed);
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
-        self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };
         let fein = match (volle_kanten(), vergroessert()) {
             (true, _) => 2,
@@ -125,6 +126,7 @@ impl Spiel {
         } else {
             landschaft::vorab::zeitlich(&mut v, false);
         }
+        self.feinheit();
         landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][fein], false);
         // From here Godot takes what it prepares ahead of time.
         ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(fein as i64).to_variant());
