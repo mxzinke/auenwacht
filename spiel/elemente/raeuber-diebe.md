@@ -53,3 +53,4 @@ Die Stände macht `cargo run --release --example raubstand -- lager hand.json ra
 - Am Rastplatz tritt gelegentlich einer dicht an einem Schläfer vorbei und ihm dabei über die Beine.
 - `rennen_last` und `erschrecken_last` gibt es nur für den Mann, der Dieb ist immer einer.
 - Schnee deckt die Zelte nur unten, wo das Tuch flacher liegt, die steile Hälfte am First bleibt kahl (`weiss` in `haus.gdshader`). Vorschlag: die Schwelle für `bauscht`-Tuch senken.
+- Dreht sich einer im Zelt in der Hocke um, rutschen seine Füße dabei auf der Matte. Man sieht es nur tief durch die Öffnung.
