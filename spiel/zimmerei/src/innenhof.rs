@@ -43,7 +43,7 @@ const fn ding(stufen: [u8; 2], ort: Ort, mass: [f32; 2], baue: fn(&mut Werk, u8)
 /// Everything that stands in the yard. The city castle has houses along its wall instead of sheds.
 const DINGE: &[Ding] = &[
     ding([0, 4], Bei(BRUNNEN.0, BRUNNEN.2, 0.), [2.1, 2.1], brunnen),
-    ding([0, 4], Bei(-7.85, 1.9, 0.), [1.5, 1.5], |w, _| dorf::heuhaufen(w, X * 0., 0.933)),
+    ding([0, 4], Bei(-7.85, 1.9, 0.), [1.5, 1.5], |w, _| heu::haufen(w, X * 0., 0.933, 1)),
     ding([0, 4], Bei(-9.633, -0.98, -0.19), [1.9, 1.2], |w, _| zier::wagen(w, None, Zier::Handkarren)),
     ding([0, 3], An(0.86, 9.3), [3., 1.7], waffen),
     ding([0, 3], An(-0.92, 10.2), [3.8, 1.3], |w, _| faesser(w)),
@@ -341,7 +341,7 @@ fn brennholz(w: &mut Werk) {
 }
 fn heu(w: &mut Werk) {
     land::unterstand(w, 3., 1.9, 2.1, Schindel, GRAUHOLZ * 0.92);
-    dorf::heuhaufen(w, V(-0.6, 0., -0.1), 0.88);
+    heu::haufen(w, V(-0.6, 0., -0.1), 0.88, 1);
     land::fass(w, V(1.05, 0., -0.45), 0.36, 0.86);
 }
 /// A straw man on a post for the guard to practise on.

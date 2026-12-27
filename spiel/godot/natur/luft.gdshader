@@ -1,11 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 #include "res://natur/wind.gdshaderinc"
-global uniform float tageslicht;
 global uniform float flocken;
-global uniform float regen;
 global uniform float jahresgang;
-global uniform vec3 sonnenlicht;
+#include "res://natur/luftlicht.gdshaderinc"
 uniform int art;
 uniform float tau;
 // Heights of the ground and of the roofs by the metre, as the lake mirrors them.
@@ -16,6 +14,12 @@ varying vec4 farbe;
 varying float seehoehe;
 varying float tief;
 varying flat float krone;
+varying flat float reif;
+// What lanterns and fires throw on a drop.
+varying vec3 schein;
+vec3 beschienen(vec3 p) {
+    return tageslicht>.7 ? vec3(0.) : (lampenlicht(p,vec3(0.,1.,0.))+lampenlicht(p,vec3(0.,-1.,0.)))*(.7-tageslicht);
+}
 void vertex() {
     vec3 p=MODEL_MATRIX[3].xyz;
     float boden=p.y;
@@ -24,10 +28,13 @@ void vertex() {
     vec3 hoch=INV_VIEW_MATRIX[1].xyz;
     vec2 uv=UV-.5;
     krone=0.;
+    schein=vec3(0.);
+    reif=0.;
     if (art==0) {
         float schneit=step(regen,flocken);
         if (INSTANCE_ID%7==1 && schneit<.5) {
-            // Where a drop bursts on the ground: a small crown around what the eye rests on. Roofs are known only by the metre.
+            // Where a drop bursts, on whatever stands in its way: a small crown on ground, roofs, walls, barrels and hats around what the
+            // eye rests on. The column it falls down is followed in the depth of the picture until something solid begins.
             vec3 hin=-INV_VIEW_MATRIX[2].xyz;
             float t=min((CAMERA_POSITION_WORLD.y-2.)/max(-hin.y,.05),60.), b=clamp(t*.95,12.,52.);
             vec2 m=CAMERA_POSITION_WORLD.xz+hin.xz*t;
@@ -35,11 +42,26 @@ void vertex() {
             vec2 wo=fract(sin(vec2(k*127.1,k*311.7)+floor(takt)*vec2(.618,.414))*4375.85)*b;
             p.xz=mod(wo-m,b)+m-b*.5;
             vec2 h=textureLod(ufer,p.xz/256.+.5,0.).rg*255.;
-            p.y=h.y>0. ? -999. : h.x/32.-1.;
-            float d=distance(CAMERA_POSITION_WORLD,p), r=(.05+.07*f)*max(.8,d*.055);
-            p+=rechts*uv.x*r*2.1+vec3(0.,(.5-uv.y)*r*.8,0.);
+            float grund=h.x/32.-1., unter=grund-.4, ueber=min(grund+(h.x>254. ? 34. : 16.),CAMERA_POSITION_WORLD.y-.3), spalt=9.;
+            vec2 stelle=vec2(0.);
+            for (int i=0;i<11;i++) {
+                p.y=.5*(unter+ueber);
+                vec4 q=VIEW_MATRIX*vec4(p,1.), s=PROJECTION_MATRIX*q;
+                stelle=s.xy/s.w*.5+.5;
+                spalt=q.z-dahinter(stelle,INV_PROJECTION_MATRIX).z;
+                if (spalt>0.) ueber=p.y; else unter=p.y;
+            }
+            float d=distance(CAMERA_POSITION_WORLD,p);
+            // Only where the column ends on something, not where it comes out behind an edge, and never under a roof.
+            bool da=abs(spalt)<.08+.012*d && stelle==clamp(stelle,vec2(0.),vec2(1.)) && !(h.y>0. && p.y<h.x/32.-2.2+h.y/16.);
+            p.y=max(p.y,.01);
+            float r=(.050+.055*f)*max(.6,d*.06);
+            p+=rechts*uv.x*r*2.1+hoch*(.5-uv.y)*r*1.3;
+            if (!da) p.y=-999.;
             krone=.6+.8*k;
-            farbe=vec4(.70,.80,.90,(1.-f)*(1.-f)*smoothstep(1.7,4.2,d)*.50);
+            reif=f;
+            schein=beschienen(p);
+            farbe=vec4(.74,.83,.92,(1.-f)*smoothstep(1.7,4.2,d)*.8);
         } else {
         float b=INSTANCE_ID%3==0 ? 14. : 45.;
         float zug=mix(REGENZUG,FLOCKENZUG,schneit), faellt=mix(13.,1.62,schneit);
@@ -51,6 +73,7 @@ void vertex() {
         float r=mix(.0098+.005*k,.026+.014*k,schneit)*max(.28,d*mix(.085,.048,schneit));
         p+=rechts*uv.x*r*mix(1.,3.,schneit)+uv.y*mix(flug*.055,hoch*r*3.,schneit);
         farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(mix(.20,.46,k),.80*mix(1.,.27,smoothstep(12.,60.,d)),schneit));
+        schein=beschienen(p);
         // Under a roof it is dry.
         vec4 dach=textureLod(ufer,p.xz/256.+.5,0.)*255.;
         if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
@@ -125,16 +148,23 @@ void vertex() {
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
 }
 void fragment(){
-    ALBEDO=farbe.rgb*mix(vec3(.079,.21,.4),vec3(1.),tageslicht);
+    ALBEDO=farbe.rgb*mix(vec3(.079,.21,.4),vec3(1.),tageslicht)+schein;
     vec2 d=abs(UV-.5);
     float r=length(d);
     ALPHA=farbe.a*(1.-smoothstep(.04,.5,r));
     if(art==0 && krone>.1){
-        // Spray thrown out low to both sides, never the same, and the drop that leaps up in the middle.
-        float s=UV.x-.5, x=abs(s)*2., y=1.-UV.y;
-        float bogen=x*(2.4-2.*x)*(s<0. ? krone : 2.-krone);
-        float gischt=(1.-smoothstep(.0,.26,abs(y-bogen)))*(1.-smoothstep(.45,1.,x))*.55;
-        ALPHA=farbe.a*max(gischt,1.-smoothstep(.06,.15,length(vec2(s*2.4,y-.62*krone))));
+        // A ring runs outwards on what was hit, and a few drops leap up from it, never the same way.
+        float s=UV.x-.5, y=1.-UV.y;
+        float e=length(vec2(s*2.,(y-.26)*3.6));
+        float gischt=(1.-smoothstep(.05,.20,abs(e-.12-.80*sqrt(reif))))*(1.-reif)*.5;
+        for (int i=0;i<4;i++) {
+            vec3 w=fract(krone*vec3(float(7*i+5),float(11*i+3),float(5*i+13))*3.7);
+            float auf=reif*(1.5-.8*w.z);
+            // Drawn out along their way up and down.
+            vec2 q=vec2(s-(w.x-.5)*.9*(.25+reif),(y-.26-4.*auf*(1.-auf)*(.12+.58*w.y))*(.45+.5*auf));
+            gischt=max(gischt,(1.-smoothstep(.015,.060,length(q)))*step(auf,1.));
+        }
+        ALPHA=farbe.a*gischt;
     }
     if(art==1 || art==3){
         float x=clamp((UV.x-.13)*1.15,0.,1.);
