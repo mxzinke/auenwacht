@@ -33,8 +33,7 @@ impl Stueck {
         let mut ding = MeshInstance3D::new_alloc();
         ding.set_mesh(&mesh);
         if was == "bogen" {
-            let mut s = sehne(&mut ding);
-            spannen(&mut s, AM_HOLZ);
+            crate::sehne::Sehne::an(&mut ding).am_holz();
         }
         let mut an = BoneAttachment3D::new_alloc();
         gestell.add_child(&an);
@@ -43,39 +42,6 @@ impl Stueck {
         sicht(&ding, 0., 60.);
         an.add_child(&ding);
         Some(Self { was, an, ding, lage, von: None, zeit: 0., da: 0. })
-    }
-}
-/// The middle of a string nobody draws, seen from the grip of the bow.
-const RUHT: Vector3 = Vector3::new(0., 0.05, -0.193);
-/// On the back it lies slack along the wood: taut it would go through shoulder and hip.
-const AM_HOLZ: Vector3 = Vector3::new(0., 0., -0.03);
-pub(super) type Sehne = [Gd<MeshInstance3D>; 2];
-fn sehne(bogen: &mut Gd<MeshInstance3D>) -> Sehne {
-    let mut faden = CylinderMesh::new_gd();
-    faden.set_top_radius(0.0034);
-    faden.set_bottom_radius(0.0034);
-    faden.set_height(1.);
-    faden.set_radial_segments(5);
-    faden.set_rings(0);
-    let mut hanf = StandardMaterial3D::new_gd();
-    hanf.set_albedo(Color::from_rgb(0.78, 0.7, 0.54));
-    faden.set_material(&hanf);
-    [(); 2].map(|_| {
-        let mut x = MeshInstance3D::new_alloc();
-        x.set_mesh(&faden);
-        x.set_cast_shadows_setting(Wurf::OFF);
-        sicht(&x, 0., 30.);
-        bogen.add_child(&x);
-        x
-    })
-}
-/// From both tips of the bow to the nock.
-fn spannen(sehne: &mut Sehne, nocke: Vector3) {
-    for (x, seite) in sehne.iter_mut().zip([1., -1.]) {
-        let ende = Vector3::new(0., 0.67 * seite, -0.193);
-        let weg = (nocke - ende) * seite;
-        let quer = crate::formen::richtung(Vector3::RIGHT.cross(weg), Vector3::BACK);
-        x.set_transform(Transform3D::new(Basis::from_cols(Vector3::RIGHT, weg, quer), (nocke + ende) * 0.5));
     }
 }
 /// Between back and hand it swings wide, past the left arm and not through it.
@@ -92,31 +58,6 @@ impl Figur {
     /// Where that piece hangs just now, if this one has it on him.
     pub(super) fn haengt(&self, was: &str) -> Option<Transform3D> {
         self.wehrzeug.iter().find(|s| heisst(s.was) == was).map(|s| s.an.get_global_transform() * s.lage)
-    }
-    /// The string goes with the arrow and springs back when it is gone.
-    pub(super) fn sehne_folgt(&mut self, c: &Clip) {
-        let da = self.ding2.is_visible() && c.zusatz.as_ref().is_some_and(|z| z.geraet == "bogen");
-        if da && self.sehne.is_none() {
-            self.sehne = Some(sehne(&mut self.ding2));
-        }
-        let Some(s) = &mut self.sehne else { return };
-        if s[0].is_visible() != da {
-            s.iter_mut().for_each(|x| x.set_visible(da));
-        }
-        if !da {
-            return;
-        }
-        let los = if self.haelt != "pfeil" {
-            1.
-        } else if self.clip.ends_with("_schuss") {
-            ((self.seit - LOSLASSEN) / 0.06).clamp(0., 1.)
-        } else {
-            0.
-        };
-        let hand = self.ding2.get_global_transform().affine_inverse() * self.ding.get_global_transform().origin;
-        // On its way to the string the hand does not pull at it yet.
-        let greift = hand.z < -0.15 && hand.x.abs() < 0.12 && (hand.y - RUHT.y).abs() < 0.2;
-        spannen(s, if greift { hand.lerp(RUHT, los) } else { RUHT });
     }
     /// Before the other hand takes what this movement needs.
     pub(super) fn wehrzeug(&mut self, m: &Mensch, u: &Umstand, c: &Clip, haelt: &str, dt: f32) {

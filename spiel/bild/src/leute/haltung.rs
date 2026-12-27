@@ -52,8 +52,10 @@ impl<'a> Umstand<'a> {
         // Whoever lends a hand on the land or feeds the hens has left spear and bow at the tower.
         let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln, ..));
         let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
-        let dienst = welt.ist_wache(m) && !auf_dem_feld;
-        let ernst = || m.gegner.is_some() || welt.alarm() || m.haltung == Haltung::Schuss || uebt(m);
+        // Hurt and running home, a guard still clutches what he fought with.
+        let heim = m.wund > 0 && m.haltung == Haltung::Rennen && (m.gekaempft || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm));
+        let dienst = (welt.ist_wache(m) || heim) && !auf_dem_feld;
+        let ernst = || heim || m.gegner.is_some() || welt.alarm() || m.haltung == Haltung::Schuss || uebt(m);
         let wacht = match dienst && m.fuhre == Fuhre::Hand && m.traegt.is_none() {
             false => Wacht::Keine,
             true if !welt.schuetze(m) => Wacht::Spiess,

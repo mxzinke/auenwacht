@@ -2,7 +2,7 @@
 
 ## Was es ist
 Wer am Wachturm arbeitet, trägt Blau mit dem Wappen auf Brust und Rücken und eine Eisenkappe. Mit Rüstung kommen Eisenhut, Kettenhaube, Kettenärmel und ein Kettensaum unter dem Rock dazu, nach der Übung zwei gelbe Streifen am Arm. Jeder Zweite eines Turms ist Schütze. Spießträger haben den Schild auf dem Rücken, ohne Waffen aus der Schmiede eine Mistgabel und einen Fassdeckel.
-Umfasst: `Haltung::{Schuss, Abwehr}`, `Wirkung::Uebung`, wehrzeug.rs, laternen.rs, truppe.rs, streife.rs.
+Umfasst: wehrzeug.rs, laternen.rs, truppe.rs, streife.rs.
 
 ## Wo im Code
 | Datei | Was |
@@ -11,7 +11,7 @@ Umfasst: `Haltung::{Schuss, Abwehr}`, `Wirkung::Uebung`, wehrzeug.rs, laternen.r
 | `bewegung/tracht.py`, `glb.py` | `frau_/mann_wache` und `_ruestung`, welche Teile Kette sind (`gruppe` 19 und 20), `KRAGEN` |
 | `bewegung/stoff.py` | `bahn(4)`: Steppstoff mit Wappen, schließt hinten nach 440 Punkten |
 | `bewegung/kampf.py`, `helfen.py`, `alltag.py` | Stoß, Schuss, Wachgang, Stehen, bei Tag und mit Laterne |
-| `bild/src/leute/wehrzeug.rs` | was auf dem Rücken hängt (`PLATZ`), sein Weg in die Hand und zurück, die Bogensehne |
+| `bild/src/leute/wehrzeug.rs` | was auf dem Rücken hängt (`PLATZ`), sein Weg in die Hand und zurück. Die Bogensehne steht in `sehne.rs`, siehe [kampf.md](kampf.md) |
 | `bild/src/leute/haltung.rs` | `Wacht`: Spieß, Bogen in der Hand oder umgehängt (`Locker`). `vorlagen.rs`: `MIT_WAFFE` |
 | `bild/src/leute/laternen.rs` | Laterne in der Hand, am Gurt, Fackeln der Räuber |
 | `bild/src/leute/kleidung.rs` | `stuecke`: welcher Kopf unter welchen Helm passt |
@@ -41,7 +41,7 @@ Reihen: Übung `stand uebt; ohne; warte 1; beobachte Schlag 6 .33 4.2 .12 PFAD 8
 ## Bewegung
 - Wache stehen: Gewicht von einem Bein aufs andere, Blick in die Runde, Daumen im Gurt. Der Schütze ebenso, mit freien Händen.
 - Droht Gefahr oder beginnt die Übung, schwingt der Schild außen am linken Arm vorbei in die Hand, danach zurück. Der Bogen ebenso.
-- Die Sehne folgt der Pfeilnocke, beim Schuss schnellt sie zurück. Auf dem Rücken liegt sie am Holz (`AM_HOLZ`), gespannt ginge sie durch Schulter und Hüfte.
+- Auf dem Rücken liegt die Bogensehne am Holz (`AM_HOLZ` in `sehne.rs`), gespannt ginge sie durch Schulter und Hüfte.
 - Am Strohmann stoßen alle mit dem Spieß, sieben Mal, dazwischen federn sie in den Knien.
 - Auf dem Feld, im Bett und auf der Bahre hat niemand Schild oder Bogen an sich. Wer fällt, dem liegt er daneben.
 - Mit Absicht: Vor dem Tor und auf dem Wehrgang ist bei Alarm der Pfeil auf der Sehne, sonst nie.
@@ -53,7 +53,7 @@ Reihen: Übung `stand uebt; ohne; warte 1; beobachte Schlag 6 .33 4.2 .12 PFAD 8
 | Wind | keiner, Rock und Fransen folgen nur dem Schritt | |
 | Jahreszeit | Im Winter liegt ein Umhang über der Rüstung, Schild und Bogen darüber. Er deckt die gelben Streifen zu | winter |
 | Uhrzeit | Nachts hat jeder seine Laterne in der Linken. Redet oder zeigt er, hängt sie am Gurt und leuchtet weiter | nacht |
-| Nachbarn | Turm, Glocke und Strohmann: [wachturm-vorposten.md](wachturm-vorposten.md). Bei einem Überfall hat jede Wache am Tor ihren eigenen Platz. Wachen der Herren tragen deren Farben auf demselben Rock | |
+| Nachbarn | Turm, Glocke und Strohmann: [wachturm-vorposten.md](wachturm-vorposten.md). Hiebe, Pfeile, Sehne und Blut: [kampf.md](kampf.md). Bei einem Überfall hat jede Wache am Tor ihren eigenen Platz. Wachen der Herren tragen deren Farben auf demselben Rock | |
 
 ## Offen
 - Schild, Bogen und Köcher haben keinen Riemen vor der Brust. Vorschlag: ein Band wie `streifen` schräg um den Rumpf, je einmal für Mann und Frau, in `ruestung.py`.

@@ -369,10 +369,15 @@ impl Spiel {
             let o = t.leute.ort(m.id).map_or(m.ort, |p| [p.x, p.z]);
             t.wirkung.klecks([o[0] + r * w.sin(), o[1] + r * w.cos()], 1.3, &self.welt);
         }
-        // Arrows that miss go into the turf.
-        for p in self.welt.pfeile.iter().filter(|p| !p.sitzt && (p.flug..p.flug + SCHRITT * n as f32).contains(&p.seit)) {
+        // Arrows go into the turf, into the water or into somebody.
+        for p in self.welt.pfeile.iter().filter(|p| (p.flug..p.flug + SCHRITT * n as f32).contains(&p.seit)) {
             let blick = (p.nach[0] - p.von[0]).atan2(p.nach[1] - p.von[1]);
-            t.leute.schlaege.push(leute::Schlag { was: "boden", ort: Vector3::new(p.nach[0], self.welt.land.y(p.nach), p.nach[1]), blick });
+            let (y, nass) = crate::pfeile::grund(&self.welt, p.nach);
+            let (was, ort) = match p.sitzt {
+                true => ("pfeil", t.leute.ort(p.ziel)),
+                false => (if nass { "wasser" } else { "boden" }, Some(Vector3::new(p.nach[0], y, p.nach[1]))),
+            };
+            t.leute.schlaege.extend(ort.map(|ort| leute::Schlag { was, ort, blick }));
         }
         let rammt = self.welt.ramme().filter(|r| r.1 > 1 && wehr::seit_stoss(t.leute.rammtakt) < dt * tempo && t.leute.rammtakt > 0.);
         if let Some((ort, blick)) = rammt.and_then(|r| wehr::trefferstelle(&self.welt, r.0)) {
@@ -398,7 +403,7 @@ impl Spiel {
         t.wirkung.umfeld(&self.welt, &t.leute, &t.tiere, &t.haeuser, &t.aufbau, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.guesse.feuer.clear();
         t.wirkung.guesse.feuer.extend(t.braende.orte());
-        t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
+        t.wirkung.zeige(&self.welt, &t.leute, self.rest.clamp(0., 1.), tempo, dt);
     }
     /// The last page, the page of the year, and the save of every morning.
     fn umblaettern(&mut self, titel: bool) {
