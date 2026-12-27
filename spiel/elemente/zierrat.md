@@ -28,18 +28,22 @@ Der Kranz hängt am Platz »kranz« aus `haus.rs`. Er liegt bei zwei Stockwerken
 - Ding am Haus: Wert in `Spur`, Zeile in `ALLE`, Zweig in `baue()`, Platz in `bild/src/spuren.rs`. Nah höchstens 2600 Dreiecke, fern 420.
 - Wappen: ein Zweig in `figur` in `wappen.rs`, gewölbte Stücke von hinten nach vorn.
 
-Einzeln ansehen: `leg Bank,Waescheleine:2,Kuebel(1),Stockrosen(1-0),Holz(6)! -70 -4 20 .3 .06` im Stand »zierrat«, dazu `sicht -70 -4 20 5.5 .3`. `:2` ist die Saat, `!` die Form für die Ferne.
+Einzeln ansehen: `leg Bank,Waescheleine:2,Kuebel(1),Stockrosen(1-1),Holz(6)! -70 -4 20 .3 .06` im Stand »zierrat«, dazu `sicht -70 -4 20 5.5 .3`. `:2` ist die Saat, `!` die Form für die Ferne.
 
 ## Ansichten
-Der Stand »zierrat« ist »wohnhaus« mit `"waesche": true` an jedem Wohnhaus und 1 bis 6 Brennholz in den Häusern 810 bis 845. »zierrat-streng« ist derselbe mit `"winter": {"streng": 4}`.
+Der Stand »zierrat« ist »wohnhaus« mit `"waesche": true` an jedem Wohnhaus und 1 bis 6 Brennholz in den Häusern 810 bis 845. »zierrat-streng« ist derselbe mit `"winter": {"streng": 4}`, »zierrat-leid« hat `"trauer": 5` in den Häusern 820, 830, 845 und `"hunger": 2` in 810 und 835. »zierrat-banner« hat `"fahne": ["Ambros", false]` unter `fehden`. Nach einem Sprung der Uhr hängt erst nach `warte 60` überall der richtige Kranz.
 ```
 fenster   | zierrat | uhr 1 10 1; trocken; warte 12; am 845 1 3.6 0 4.2 .25 1.4
-herbst    | zierrat | uhr 2 11 2; trocken; warte 12; am 820 0 3.5 20 6 .2 1.2
-winter    | zierrat | uhr 3 11 2; trocken; warte 12; am 835 0 3 15 11 .25 1.6
+herbst    | zierrat | uhr 2 11 2; trocken; warte 60; am 820 0 3.5 20 6 .2 1.2
+winter    | zierrat | uhr 3 11 2; trocken; warte 60; am 835 0 3 15 11 .25 1.6
 waesche   | zierrat | uhr 1 8 1; gewitter; wind 2.2 90; warte 60; am 845 0 -5.5 180 5.2 .15 1.2
 holz      | zierrat | uhr 1 10 1; trocken; warte 12; am 845 4 0 60 4.5 .3 .8
 banner    | zierrat | uhr 1 10 1; trocken; wind 2.2 90; warte 12; leg Herrenbanner:0,Herrenbanner:1,Beutebanner:2,Fehdebrief -70 -4 20 .3 .06; sicht -70 -4 20 7 .1 2.4
+beute     | zierrat-banner | uhr 1 10 1; trocken; wind 2.2 90; warte 60; sicht 0 -29 20 14 .5
 zwiebeln  | zierrat-streng | uhr 2 11 1; warte 12; lauf 3; warte 60; am 820 0 3.5 0 6 .25 1.6
+trauer    | zierrat-leid | uhr 1 10 1; trocken; warte 60; am 845 -1 3 0 5 .2 1.6
+not       | zierrat-leid | uhr 1 10 1; trocken; warte 60; am 810 0 3 0 8 .25 1.4
+tonne     | zierrat | uhr 1 10 1; regen; warte 12; leg Regentonne(0),Kuebel(1),Stockrosen(1-1),Kraeuter -70 -4 20 .4 .06; sicht -70 -4 20 5 .5
 hoch      | zierrat | uhr 1 11 1; trocken; warte 12; am 845 0 0 160 34 .6
 ```
 
@@ -57,9 +61,9 @@ Still stehen Kranz, Holz, Fässer, Bänke und alles Gerät.
 ## Zusammenspiel
 | | Antwort | Ansicht |
 |---|---|---|
-| Wetter | Fällt Regen, holt jemand die Wäsche herein. Holz, Bank und Tonne werden nass und tragen Schnee, was unter der Traufe hängt, bleibt frei. In der Regentonne macht Regen Ringe | winter |
+| Wetter | Fällt Regen, holt jemand die Wäsche herein. Holz, Bank und Tonne werden nass und tragen Schnee, was unter der Traufe hängt, bleibt frei. In der Regentonne macht Regen Ringe | winter, tonne |
 | Wind | siehe Bewegung | waesche, banner |
-| Jahreszeit | Kasten: im Frühling Primeln und Veilchen, im Sommer je nach Laden Geranien, Nelken, Kresse oder Veilchen, im Herbst Astern und Heide, danach Tanne mit Beeren bis zum Frühling. Bei Not bleibt er leer. Kranz: Blüten, Stroh, Tanne. Kübel und Stockrosen ebenso nach der Zeit, im Winter fort | fenster, herbst, winter |
+| Jahreszeit | Kasten: im Frühling Primeln und Veilchen, im Sommer je nach Laden Geranien, Nelken, Kresse oder Veilchen, im Herbst Astern und Heide, danach Tanne mit Beeren bis zum Frühling. Bei Not bleibt er leer, und Bretter sind vor dem Fenster (»not«). Kranz: Blüten, Stroh, Tanne. Kübel und Stockrosen ebenso nach der Zeit, im Winter fort | fenster, herbst, winter |
 | Uhrzeit | Wäsche hängt am Vormittag auf und ist ab halb vier wieder drin | |
 | Nachbarn | Kram steht nur, wo daneben Platz ist und kein Weg läuft | hoch |
 
@@ -70,6 +74,8 @@ Was hier geändert wurde und andere mit trifft:
 - `fahne.gdshaderinc`: `schlage` gilt auch für Markisen und Röcke der Vogelscheuchen. Ihre Bewegung ist dieselbe wie vorher, neu ist der Schatten.
 - `rohschatten` in `formen.rs`: Efeu und alles, was pendelt, wirft auch im Winter Schatten. Vorher zählte es als Blume.
 - `waesche.rs`: auch die Leinen im Burghof.
+- `blatt4` in `blumen.rs`: Blätter vor einer Wand (`Seite::Vorn`) haben weiche Normalen nach oben und vorn, sonst sind die abgewandten schwarz.
+- `hofplatz` in `regeln/src/fehde.rs`: Banner und Fehdebrief stehen nicht mehr unter dem Dach eines offenen Schuppens.
 - `godot/vorrat.sh` muss neu gerechnet werden, sonst rechnet das Spiel die Häuser beim Start selbst.
 
 ## Offen

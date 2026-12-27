@@ -407,20 +407,20 @@ fn baue(w: &mut Werk, was: Spur) {
             let (n, m) = if w.nah { (6, 7) } else { (3, 1) };
             for s in [-1., 1.] {
                 for i in 0..n {
-                    let punkt = |t: f32| V(s * t * 0.68, 0.12 * (t * PI).cos() - 0.12 * (1. - t), 0.05);
+                    let punkt = |t: f32| V(s * t * 0.5, 0.12 * (t * PI).cos() - 0.12 * (1. - t), 0.05);
                     let (a, b) = (punkt(i as f32 / n as f32), punkt((i + 1) as f32 / n as f32));
                     w.kasten(0.8, Tuch, schwarz * (1. + 0.4 * (i % 2) as f32), (a + b) * 0.5, (b - a) * 0.5, Y * 0.052, Z * 0.013);
                 }
                 // The ends are fast at the nail and stir in the wind.
                 w.vorhang(-0.1, 0.5, |w| {
                     for i in 0..m {
-                        let p = |i: usize| V(s * 0.69, -0.1 - 0.62 * i as f32 / m as f32, 0.056 + 0.012 * (i as f32 * 2.4).sin());
+                        let p = |i: usize| V(s * 0.51, -0.1 - 0.62 * i as f32 / m as f32, 0.056 + 0.012 * (i as f32 * 2.4).sin());
                         let (a, b, k) = (p(i), p(i + 1), X * (0.044 + 0.002 * i as f32));
                         w.flaeche(0.9, Tuch, schwarz, &[b - k, b + k, a + k, a - k]);
                         w.flaeche(0.9, Tuch, schwarz * 0.7, &[a - k, a + k, b + k, b - k]);
                     }
                 });
-                w.block(0.92, Tuch, schwarz * 1.5, V(s * 0.685, -0.115, 0.062), V(0.115, 0.11, 0.036));
+                w.block(0.92, Tuch, schwarz * 1.5, V(s * 0.505, -0.115, 0.062), V(0.115, 0.11, 0.036));
             }
         }
         Kuebel(zeit) => {

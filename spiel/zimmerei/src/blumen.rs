@@ -13,7 +13,7 @@ struct Blume {
     haengt: usize,
 }
 const GERANIE: Blume = Blume { blatt: V(0.15, 0.34, 0.035), bunt: [V(1.75, 0.07, 0.035), V(1.95, 0.24, 0.16)], dolde: true, haengt: 4 };
-const NELKE: Blume = Blume { blatt: V(0.17, 0.33, 0.09), bunt: [V(2.3, 2.1, 1.75), V(2.1, 0.5, 0.85)], dolde: false, haengt: 2 };
+const NELKE: Blume = Blume { blatt: V(0.17, 0.33, 0.09), bunt: [V(1.5, 1.36, 1.12), V(1.9, 0.45, 0.77)], dolde: false, haengt: 2 };
 const KRESSE: Blume = Blume { blatt: V(0.22, 0.42, 0.04), bunt: [V(2.2, 0.7, 0.04), V(2.3, 1.35, 0.1)], dolde: false, haengt: 2 };
 const VEILCHEN: Blume = Blume { blatt: V(0.13, 0.31, 0.05), bunt: [V(0.95, 0.3, 1.75), V(2.2, 1.9, 2.1)], dolde: false, haengt: 3 };
 /// Which flowers go with which shutters. A box without shutters beside it carries the first.
@@ -80,7 +80,7 @@ fn bepflanzt(w: &mut Werk, p: V, breite: f32, laden: Option<V>) {
         let kopf = b + if haengt { V(0., -0.01, 0.035) } else { V(0., 0.045, 0.03) };
         w.topf(j, Teil::Blatt, a, |w| {
             let d = (kopf - a).kreuz(Z).eins() * 0.006;
-            w.flaeche(0.985, Pflanze, blatt * 1.1, &[a - d, kopf - d, kopf + d, a + d]);
+            w.flaeche(0.985, Pflanze, blatt * 1.1, &[a + d, kopf + d, kopf - d, a - d]);
         });
         w.topf(j, Teil::Bluete, a, |w| if blume.dolde { w.dolde(kopf, hin, bunt, 0.052) } else { w.stern(kopf, hin, bunt, 0.056, Seite::Vorn) });
         if !blume.dolde {
@@ -129,8 +129,10 @@ impl Werk {
         if seite == Seite::Vorn {
             // Turned to where people look from: the street, and from above.
             let n = (q[1] - q[0]).kreuz(q[2] - q[0]);
-            let q = if n.1 * 0.5 + n.2 < 0. { [q[3], q[2], q[1], q[0]] } else { q };
-            self.flaeche(0.99, Pflanze, c, &q);
+            let (q, n) = if n.1 * 0.5 + n.2 < 0. { ([q[3], q[2], q[1], q[0]], n * -1.) } else { (q, n) };
+            // Light comes through a leaf: one that hangs away from the sun is dim, not black.
+            let weich = (n.eins() * 0.6 + V(0., 0.55, 0.5)).eins();
+            self.gebogen(0.99, Pflanze, c, &q, &[weich; 4], 0.);
         } else {
             self.flaeche(0.99, Pflanze, c, &q);
             self.flaeche(0.99, Pflanze, c * 0.8, &[q[3], q[2], q[1], q[0]]);
