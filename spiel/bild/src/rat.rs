@@ -37,19 +37,15 @@ pub fn hausbild(a: Art) -> Zeichen {
 fn heute(welt: &Welt, worte: &[&str]) -> String {
     texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.uhr())).to_string()
 }
-/// Reason and remedy in one bubble. Two punch lines are one too many: a long one loses the weaker.
+/// The first sentence of the remedy carries the action, even in a short bubble.
 fn dazu(grund: &str, r: &Rat) -> String {
     let grund = grund.trim();
     // Only a stop before a space ends a sentence: "Bau noch einen!" stays whole, a dot in a name does not split.
     let satz = |t: &str| t.char_indices().find(|&(i, c)| matches!(c, '.' | '!' | '?') && t[i + 1..].starts_with(' ')).map_or(t.len(), |(i, _)| i + 1);
-    let ganz = format!("{grund} {}", r.text);
-    if ganz.chars().count() <= 125 {
-        return ganz;
-    }
-    if matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..)) | Wunsch::Blatt(Some(Blatt::Markt))) {
-        return format!("{} {}", &grund[..satz(grund)], &r.text[..satz(&r.text)]);
-    }
-    format!("{} {}", &grund[..satz(grund)], r.text)
+    // The full first greeting ends with the actual building instruction.
+    let rat =
+        if r.art == Some(Art::Forsthuette) && r.text == texte::vogt(Art::Forsthuette) { r.text.rsplit_once(". ").map_or(r.text.as_str(), |(_, auftrag)| auftrag) } else { &r.text };
+    format!("{} {}", &grund[..satz(grund)], &rat[..satz(rat)])
 }
 /// The good a new house is wanted for.
 pub fn wofuer(a: Art) -> Zeichen {
@@ -100,20 +96,11 @@ fn im_weg(welt: &Welt) -> Option<Rat> {
     let geht = |b: &regeln::Bau| b.abriss || welt.wird_abgerissen(b.id);
     let b = da.iter().find(|b| !geht(b)).or(da.first())?;
     let text = if geht(b) {
-        heute(
-            welt,
-            &[
-                "Da wird schon Platz gemacht für die Kirche. Lotrecht misst jedes Loch nach.",
-                "{Der} kommt weg, dann passt die Kirche hin. Ich hab beim Tragen geholfen, mit den Augen.",
-            ],
-        )
+        heute(welt, &["Da machen die Leute schon Platz für die Kirche.", "{Der} wird abgerissen, damit die Kirche hier Platz hat."])
     } else {
         heute(
             welt,
-            &[
-                "Die Kirche passt nur hin, wenn {der} wegkommt. Ich hab mich schon verabschiedet.",
-                "Lotrecht hat gemessen: {Der} steht genau da, wo die Kirche hinsoll. Er sagt, die Kirche rückt nicht.",
-            ],
+            &["Wenn Ihr hier die Kirche bauen wollt, müsst Ihr erst {den} abreißen.", "{Der} steht der Kirche im Weg. Schaut Euch bitte an, was wir dafür abreißen müssten."],
         )
     };
     let was = if geht(b) { hausbild(Art::Stadtkirche) } else { ("knopf", "abriss".into()) };
@@ -174,7 +161,8 @@ pub fn rat(welt: &Welt) -> Rat {
             && !r.eilt
         {
             if let Some(g) = geld(welt) {
-                let text = heute(welt, &["Für {den} brauchen wir das Land nebenan, und das kostet {p} Taler.", "{Der} passt nur noch nebenan hin, und nebenan will {p} Taler."]);
+                let text =
+                    heute(welt, &["Für {den} brauchen wir mehr Land, das kostet mindestens {p} Taler.", "{Der} braucht mehr Platz, neues Land kostet uns mindestens {p} Taler."]);
                 let text = texte::haus(&text, a).replace("{p}", &preis.to_string());
                 return Rat { text: dazu(&text, &g), warum: ("knopf", "karte".into()), ..g };
             }
@@ -189,9 +177,9 @@ pub fn rat(welt: &Welt) -> Rat {
             heute(
                 welt,
                 &[
-                    "{n}: Ich bin mit dem Zollstock dreimal ums Dorf. Es geht sich nicht aus. Wir brauchen mehr Land!",
-                    "Für {den} ist kein Fleck frei. Einer stünde auf meinem Fuß. Schaut auf die Karte, nebenan liegt Land.",
-                    "{Der} passt nirgends mehr hin. Ich hab es mit Schuhlöffel versucht. Wir brauchen mehr Land!",
+                    "{n}: Zum Bauen brauchen wir mehr Platz. Schaut doch auf der Karte nach, was Land kostet.",
+                    "Für {den} haben wir keinen Platz mehr. Schaut doch mal auf der Karte, was neues Land kosten würde.",
+                    "{Der} passt hier nirgends mehr hin. Schaut auf der Karte nach, wo wir noch Land bekommen könnten.",
                 ],
             )
         } else {
@@ -199,7 +187,7 @@ pub fn rat(welt: &Welt) -> Rat {
                 welt,
                 &[
                     "{Der} passt nirgends mehr hin, und mehr Land gibt es nicht. Eins von den alten Häusern muss weg.",
-                    "Das ganze Tal ist voll. Für {den} reißen wir was ab, oder wir stapeln.",
+                    "Für {den} ist im ganzen Tal kein Platz mehr. Was könnten wir dafür abreißen?",
                 ],
             )
         };
@@ -216,16 +204,7 @@ pub fn nachts(welt: &Welt) -> bool {
 /// Nobody builds in the dark, but one can choose a place, and else let the night run.
 fn am_abend(welt: &Welt, r: Rat) -> Rat {
     if r.art.is_some() {
-        let text = heute(
-            welt,
-            &[
-                "Sie ruhen, aber zeigen könnt Ihr es ihnen schon.",
-                "Sucht den Platz aus. Wenn sie aufstehen, war es unsere Idee.",
-                "Stellt es hin, dann wachen sie auf und haben Arbeit.",
-            ],
-        );
-        // He has introduced himself in the morning.
-        let r = Rat { text: r.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. ", ""), ..r };
+        let text = heute(welt, &["Ihr könnt den Bauplatz schon nachts wählen.", "Auch nachts könnt Ihr den Bauplatz festlegen.", "Den Bauplatz könnt Ihr auch nachts aussuchen."]);
         return Rat { text: dazu(&text, &r), ..r };
     }
     if !matches!(r.tu, Wunsch::Wahl(_) | Wunsch::Rat) {
@@ -234,9 +213,9 @@ fn am_abend(welt: &Welt, r: Rat) -> Rat {
     let text = heute(
         welt,
         &[
-            "Alles schläft, nur wir zwei nicht. Soll ich die Uhr ein bisschen schubsen? Bis zum Hahn, dann lass ich los.",
-            "Ich kenn einen, der die Turmuhr vordreht. Ich bin es. Soll ich?",
-            "Bis sie aufstehen, dreh ich die Uhr schneller. Wenn wer fragt, sie ging schon so.",
+            "Es ist Nacht. Soll ich die Zeit bis zum Morgen schneller laufen lassen?",
+            "Die Leute haben Feierabend. Wollt Ihr die Nacht schneller vergehen lassen?",
+            "Bis zum Morgen kann die Zeit doppelt so schnell laufen. Soll ich das einstellen?",
         ],
     );
     Rat { text, warum: ("lage", "feierabend".into()), was: ("knopf", "tempo2".into()), art: None, tu: Wunsch::Nachttempo, eilt: false }
@@ -541,9 +520,13 @@ mod proben {
         assert_eq!(abend.art, tag.art, "das Nächste bleibt das Nächste");
         assert_ne!(abend.text, tag.text);
         // One sentence, or the half that matters is cut off.
-        assert!(abend.text.contains("aber zeigen") || abend.text.contains("Idee") || abend.text.contains("wachen sie auf"), "{}", abend.text);
+        assert!(abend.text.contains("Bauplatz") && abend.text.contains("nachts"), "{}", abend.text);
         assert!(!abend.text.contains("Guten Morgen"), "{}", abend.text);
         let a = tag.art.unwrap();
+        if a == Art::Forsthuette {
+            assert!(tag.text.contains("Wendelin"), "{}", tag.text);
+            assert!(abend.text.contains(a.name()), "{}", abend.text);
+        }
         let (ort, dreh) = crate::platzsuche::leuchtet(&w, a).unwrap().0[0];
         w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
         assert!(matches!(rat(&w).tu, Wunsch::Nachttempo), "{}", rat(&w).text);
@@ -601,10 +584,15 @@ mod proben {
         }
         w.bauten[0].lager[x] = k - 1;
         let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
-        assert!(t.contains(&(k - 1).to_string()) && !t.contains("Vorrat ist da") && !t.contains("Es liegt im Lager"), "{t}");
+        assert!(t.contains(&(k - 1).to_string()) && t.contains("nur") && !t.contains("reicht dafür"), "{t}");
         w.bauten[0].lager[x] = k;
         let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
-        assert!(!t.contains("nur"), "{t}");
+        assert!(!t.contains("nur") && t.contains("noch"), "{t}");
+        assert_eq!(w.kommt(w.bauten.last().unwrap().id, x), 0);
+        assert!(t.contains(&texte::stueck(k as u32, x)) && !t.contains("unterwegs"), "{t}");
+        w.bauten.last_mut().unwrap().lager[x] = k - 1;
+        let t = texte::baustelle(&w, Some(Art::Wohnhaus)).unwrap();
+        assert!(t.contains(&texte::stueck(1, x)) && !t.contains("fehlen 1"), "{t}");
     }
     /// In this valley wood grows right up to the rock. A place for the hut is shown all the same, and a quarry fits beside it.
     #[test]

@@ -361,7 +361,7 @@ impl Spiel {
         };
         // With robbers in the street nobody walks off to a camp in the hills because of one click.
         if wer.is_empty() && self.welt.alarm() && matches!(rolle, Rolle::Raeuber(b) if self.welt.banden.iter().any(|x| x.id == b && x.lager.is_some())) {
-            self.rufe("Erst die Räuber im Dorf!");
+            self.rufe("Wehre zuerst den Angriff im Dorf ab.");
             self.klick("fehler");
             return true;
         }
@@ -369,7 +369,7 @@ impl Spiel {
             wer = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
         }
         if wer.is_empty() {
-            self.rufe("Es ist keiner da, der einen Spieß hat.");
+            self.rufe("Für diesen Einsatz fehlt eine bewaffnete Wache.");
             self.klick("fehler");
             return true;
         }
@@ -398,7 +398,7 @@ impl Spiel {
         let Some(o) = self.schild.iter().find(|s| (s.1 - self.maus).length() < 40.).map(|s| s.2) else { return false };
         let ids: Vec<u32> = self.welt.dorf().filter(|m| self.welt.ist_wache(m)).map(|m| m.id).collect();
         if ids.is_empty() {
-            self.rufe("Es ist keiner da, der einen Spieß hat.");
+            self.rufe("Du brauchst dafür eine Wache mit einem Spieß.");
         } else {
             self.schicke(ids, o);
         }
@@ -432,7 +432,7 @@ impl Spiel {
         let Some(ort) = self.welt.bau(id).map(|b| b.ort) else { return self.klick("fehler") };
         let frei = self.welt.dorf().filter(|m| m.arbeit.is_none() && m.tauglich() && !m.krank);
         let Some(m) = frei.min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort))).map(|m| m.id) else {
-            self.rufe("Alle Hände sind vergeben. Nimm jemanden von woanders.");
+            self.rufe("Niemand ist frei. Zieh jemanden von einem anderen Arbeitsplatz ab.");
             self.post.borrow_mut().push(Wunsch::Blatt(Some(Blatt::Leute)));
             return;
         };
@@ -449,7 +449,7 @@ impl Spiel {
         let Some(b) = self.welt.bau(id) else { return false };
         let (steht, ort) = (b.fertig(), b.ort);
         if b.stellen() == 0 {
-            self.rufe("Hier gibt es nichts zu tun");
+            self.rufe("Hier kannst du niemanden zur Arbeit einteilen.");
             self.klick("fehler");
             return false;
         }
@@ -464,7 +464,7 @@ impl Spiel {
                 self.ziel = Some((ort, self.uhr));
                 self.rufe(&tausch.unwrap_or_default());
             }
-            Ok(()) if !steht => self.rufe("Fängt an, sobald es steht"),
+            Ok(()) if !steht => self.rufe("Die Arbeit beginnt, sobald der Bau fertig ist."),
             Ok(()) => self.ziel = Some((ort, self.uhr)),
         }
         self.klick(if gut.is_ok() { "knopf" } else { "fehler" });

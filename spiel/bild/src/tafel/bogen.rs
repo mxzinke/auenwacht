@@ -115,7 +115,7 @@ impl Werk {
         let mut weniger = self.klein("−", Wunsch::Vorschlag(w, n.saturating_sub(1)));
         weniger.set_disabled(n == 0);
         k.add_child(&weniger);
-        k.add_child(&self.zahl(&n.to_string(), 21, false, if n > 0 { "Klick auf den Haken, dann bestellen wir." } else { "Dafür reicht der Beutel nicht." }));
+        k.add_child(&self.zahl(&n.to_string(), 21, false, if n > 0 { "Klick auf den Haken, um zu bestellen." } else { "Deine Taler reichen für die Bestellung nicht." }));
         let mut mehr = self.klein("+", Wunsch::Vorschlag(w, n.saturating_add(1)));
         mehr.set_disabled(reicht(welt, w, n.saturating_add(1)) <= n);
         k.add_child(&mehr);
@@ -135,7 +135,7 @@ impl Werk {
     fn fuhrzeile(&self, welt: &Welt) -> Gd<VBoxContainer> {
         let mut v = self.stapel(8);
         let mut z = self.zeile(10);
-        z.add_child(&self.bild(bild("knopf", "karre"), 44., "Ein ganzer Wagen vom Nachbarn. Teuer, aber er kommt."));
+        z.add_child(&self.bild(bild("knopf", "karre"), 44., "Beim Nachbarn kannst du einen ganzen Wagen bestellen. Du zahlst sofort."));
         z.add_child(&self.titel("Fuhre vom Nachbarn", 24, false));
         v.add_child(&z);
         if let Some(f) = &welt.nachbarfuhre.da {
@@ -162,7 +162,7 @@ impl Werk {
                 bild("knopf", "ja"),
                 34.,
                 false,
-                &format!("{n} {} für {preis} Taler. Jede weitere Fuhre in dieser Jahreszeit wird teurer.", w.name()),
+                &format!("Du bestellst {} für {preis} Taler. Jede weitere Fuhre in dieser Jahreszeit wird teurer.", texte::stueck(n as u32, w)),
                 Wunsch::Tu(Befehl::Fuhre(w)),
             );
             ja.set_disabled(preis > welt.taler);

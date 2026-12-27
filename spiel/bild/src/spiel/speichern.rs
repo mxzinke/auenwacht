@@ -143,7 +143,7 @@ impl Spiel {
             Err(e) => {
                 godot_warn!("dorf-{i}.json: {e}");
                 self.doch_nicht();
-                return self.rufe("Den Spielstand kann ich nicht lesen. Nimm einen anderen.");
+                return self.rufe("Dieser Spielstand lässt sich nicht laden. Wähle einen anderen.");
             }
         };
         let blick = ablage().kopf(i).map_or(String::new(), |k| k.blick);

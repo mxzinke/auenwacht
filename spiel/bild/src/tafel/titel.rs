@@ -16,11 +16,11 @@ impl Werk {
                 n.set_custom_minimum_size(Vector2::new(platz, 0.));
                 z.add_child(&n);
                 z.add_child(&self.text(&texte::datum(k.tag, k.jahr), 17, true));
-                format!("Platz {i} überschreiben? Da wohnen schon {} Leute, gesichert am {}.", k.leute, crate::wann(i))
+                format!("Willst du Platz {i} überschreiben? Dort liegt ein Dorf mit {} Einwohnern vom {}.", k.leute, crate::wann(i))
             }
             None if crate::ablage().gibt_es(i) => {
                 z.add_child(&self.text("Diese Seite ist zerrissen", 18, true));
-                format!("Platz {i} überschreiben? Da liegt ein Dorf, das ich nicht lesen kann.")
+                format!("Willst du Platz {i} überschreiben? Der bisherige Spielstand lässt sich nicht lesen.")
             }
             None => {
                 let mut l = self.text(&format!("Platz {i} ist frei"), 18, true);
@@ -28,7 +28,7 @@ impl Werk {
                 l.set_custom_minimum_size(Vector2::new(0., 38.));
                 l.set_vertical_alignment(godot::global::VerticalAlignment::CENTER);
                 z.add_child(&l);
-                "Ein Klick sichert dieses Dorf hier.".into()
+                "Klick hier, um dein Dorf auf diesem Platz zu speichern.".into()
             }
         };
         if gefragt {
@@ -181,7 +181,7 @@ impl Werk {
             bild("knopf", "nachlese"),
             46.,
             an,
-            if an { "Wendelin liest zu Neujahr vor. Klick für Ruhe." } else { "Klick, dann liest Wendelin zu Neujahr wieder vor." },
+            if an { "Wendelin liest zu Neujahr vor. Klick hier, um das Vorlesen auszuschalten." } else { "Klick hier, damit Wendelin zu Neujahr wieder vorliest." },
             Wunsch::Jahresblatt,
         ));
         z.add_child(&self.luft());
@@ -206,7 +206,7 @@ impl Werk {
         for (wort, w, hinweis) in [
             ("Noch mal versuchen", Wunsch::Nochmal, "Mach erst Platz, dann klick hier"),
             ("Hierbleiben", Wunsch::Blatt(None), "Es ist noch alles da"),
-            ("Ohne Sicherung weiter", Wunsch::Ohne, "Was seit dem letzten Sichern geschah, ist dann weg"),
+            ("Ohne Sicherung weiter", Wunsch::Ohne, "Du verlierst den Fortschritt seit dem letzten Speichern."),
         ] {
             let mut b = self.wortknopf(wort, 480., w);
             b.hinweis(hinweis);

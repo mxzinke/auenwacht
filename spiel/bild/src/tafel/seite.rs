@@ -230,7 +230,7 @@ impl Tafel {
             match f.stand {
                 Stand::Brief => {
                     let n = f.bis.saturating_sub(welt.tag());
-                    let wort = if n == 0 { "Heute kommen seine Leute" } else { "So lange noch, dann stehen seine Leute vor dem Tor" };
+                    let wort = if n == 0 { "Heute kommen seine Leute" } else { "Dann treffen die Angreifer vor dem Tor ein." };
                     k.add_child(&w.bild(bild("lage", "wartet"), 28., wort));
                     k.add_child(&w.zahl(&if n == 0 { "heute".into() } else { texte::in_tagen(n) }, 19, true, wort));
                 }
@@ -239,27 +239,27 @@ impl Tafel {
                     let da = !f.freunde.is_empty();
                     let freund = f.freund.map(|h| (h, if da { f.freunde.len() } else { regeln::fehde::HELFER as usize }));
                     let weg = (!da).then_some(", noch unterwegs");
-                    w.kraefte(&mut k, 30., (wehrtafel::wachen(welt), freund), weg, (n as usize, "fremd_soldat", "So viele lagern auf der Wiese"));
+                    w.kraefte(&mut k, 30., (wehrtafel::wachen(welt), freund), weg, (n as usize, "fremd_soldat", "So viele Gegner lagern vor dem Dorf."));
                     let bis = (regeln::fehde::STURM as f32 - welt.stunde()).ceil().max(0.);
-                    k.add_child(&w.bild(bild("lage", "wartet"), 28., "Wenn es dunkel ist, kommen sie"));
-                    k.add_child(&w.zahl(&format!("{bis:.0} h"), 19, true, "Wenn es dunkel ist, kommen sie"));
+                    k.add_child(&w.bild(bild("lage", "wartet"), 28., "Die Gegner greifen bei Dunkelheit an."));
+                    k.add_child(&w.zahl(&format!("{bis:.0} h"), 19, true, "Die Gegner greifen bei Dunkelheit an."));
                 }
                 Stand::Truhe => {
-                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Die Truhe steht vor der Burg und wird geholt"));
-                    k.add_child(&w.bild(bild("knopf", "ja"), 24., "Die Truhe steht vor der Burg und wird geholt"));
+                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Die Truhe steht zur Abholung vor der Burg."));
+                    k.add_child(&w.bild(bild("knopf", "ja"), 24., "Die Truhe steht zur Abholung vor der Burg."));
                 }
                 Stand::Pfand => {
-                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Lösegeld für seinen Hauptmann. Bis dahin fegt er den Hof."));
-                    k.add_child(&w.zahl(&format!("+{LOESEGELD}"), 20, true, "Lösegeld für seinen Hauptmann. Bis dahin fegt er den Hof."));
+                    k.add_child(&w.bild(bild("ware", "taler"), 28., "Bis das Lösegeld eintrifft, fegt der Hauptmann den Burghof."));
+                    k.add_child(&w.zahl(&format!("+{LOESEGELD}"), 20, true, "Bis das Lösegeld eintrifft, fegt der Hauptmann den Burghof."));
                 }
                 Stand::Friede => {
-                    k.add_child(&w.bild(bild("knopf", "fest"), 32., "Friede. Heute sitzen alle an einem Tisch."));
+                    k.add_child(&w.bild(bild("knopf", "fest"), 32., "Die Fehde ist beigelegt. Heute wird gemeinsam gefeiert."));
                 }
                 Stand::Sturm => {
                     k.add_child(&w.bild(bild("knopf", "wache"), 30., "Sie kommen!"));
                 }
                 Stand::Besiegt => {
-                    k.add_child(&w.bild(bild("grund", "wortbruch"), 30., "Sein Banner steht vor unserer Burg. Zum Glück will er bald wieder heim."));
+                    k.add_child(&w.bild(bild("grund", "wortbruch"), 30., "Nach der Niederlage steht das feindliche Banner vor deiner Burg."));
                 }
             }
             s.add_child(&k);
@@ -276,20 +276,20 @@ impl Tafel {
                 let n = welt.suehne();
                 let hilfe = match freund {
                     Some(h) if f.freund.is_some() || welt.fehde_geht(A::Hilfe) => {
-                        format!("{} um Leute bitten. Fünf kommen zu Fuß, helfen und haben Hunger. Den Gefallen ist man dann los.", h.name())
+                        format!("Bitte {} um fünf Helfer. Sie brauchen Essen und du verbrauchst einen Gefallen.", h.name())
                     }
-                    Some(_) => "Dafür ist es zu spät. Die brauchen einen Tag her.".into(),
-                    None => "Leute schickt nur, wer uns mag. Zurzeit mag uns keiner genug.".into(),
+                    Some(_) => "Die Helfer brauchen einen Tag für die Anreise und kämen zu spät.".into(),
+                    None => "Keiner der Nachbarn ist dir wohlgesinnt genug, um Hilfe zu schicken.".into(),
                 };
                 for (a, b, zahl, wort) in [
                     (
                         A::Suehne,
                         bild("ware", "taler"),
                         format!("−{n}"),
-                        if welt.taler >= n { "Sühne zahlen. Dann ist es vergessen, und es gibt ein Fest." } else { "Sühne zahlen. So viel ist nicht im Beutel." }.to_string(),
+                        if welt.taler >= n { "Zahle die Sühne, um die Fehde mit einem Fest zu beenden." } else { "Du hast zu wenig Taler für die Sühne." }.to_string(),
                     ),
                     (A::Hilfe, freund.map_or(bild("knopf", "leute"), |h| bild("grund", WAPPEN[h as usize])), format!("+{}", regeln::fehde::HELFER), hilfe),
-                    (A::Standhalten, bild("knopf", "wache"), String::new(), "Standhalten. Dann zählen Spieße, Türme und Mauern.".into()),
+                    (A::Standhalten, bild("knopf", "wache"), String::new(), "Die Wachen verteidigen das Dorf gegen den Angriff.".into()),
                 ] {
                     if f.stand == Stand::Lager && a != A::Suehne {
                         continue;
@@ -309,7 +309,7 @@ impl Tafel {
                     }
                     s.add_child(&l);
                     if let (A::Hilfe, Some(h)) = (a, freund.filter(|_| f.freund.is_none())) {
-                        s.add_child(&w.ansehen(1, true, &format!("Kostet Ansehen: {} hat dann einen gut", h.name())));
+                        s.add_child(&w.ansehen(1, true, &format!("Wenn du Hilfe anforderst, schuldest du {} einen Gefallen.", h.name())));
                     }
                     z.add_child(&s);
                 }
@@ -335,14 +335,14 @@ impl Tafel {
             sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
             sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
             sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
-            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Bodenschau. Grün: Da wächst Korn gern. Dazu das Erz, soweit wir eins kennen.", Wunsch::Bodenschau));
+            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Die Bodenschau zeigt bekannte Vorkommen. Grün markiert guten Ackerboden.", Wunsch::Bodenschau));
             sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
             sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
             sp.add_child(&w.knopf(
                 bild("knopf", "buch"),
                 38.,
                 s.blatt == Some(Blatt::Hausbuch),
-                "Wendelins Hausbuch: nachschlagen, wie etwas geht",
+                "Schlag in Wendelins Hausbuch nach, wie etwas funktioniert.",
                 Wunsch::Blatt(Some(Blatt::Hausbuch)),
             ));
             z.add_child(&sp);

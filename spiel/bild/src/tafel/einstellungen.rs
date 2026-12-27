@@ -22,7 +22,7 @@ impl Werk {
         feld.set_text(welt.ortsname());
         feld.set_max_length(24);
         feld.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        feld.hinweis("So heißt unser Ort. Schreib etwas anderes hin, wenn du willst.");
+        feld.hinweis("Hier kannst du den Namen deines Dorfes ändern.");
         feld.add_theme_font_override("font", &self.fett);
         feld.add_theme_font_size_override("font_size", gross(23));
         for c in ["font_color", "caret_color"] {
@@ -112,7 +112,7 @@ impl Werk {
             ("Vollbild", "Das Dorf und sonst nichts"),
             ("Groß", "Ein Fenster, so groß es geht"),
             ("Mittel", "Ein Fenster, vier Fünftel vom Schirm"),
-            ("Klein", "Ein kleines Fenster. Daneben passt noch Arbeit"),
+            ("Klein", "Das Spiel läuft in einem kleinen Fenster."),
         ];
         let grafik = [("Schlicht", "Harte Schatten. Für kleine Rechner"), ("Schön", "Weiche Schatten"), ("Prächtig", "Feinste Schatten, dunkle Winkel")];
         let kanten = [("Glatt", "So läuft es am ruhigsten"), ("Sehr glatt", "Auch in schneller Fahrt. Dafür läuft es etwas langsamer")];
@@ -152,14 +152,16 @@ impl Werk {
     }
     fn spielseite(&self, s: Stand2) -> Vec<Einstellzeile> {
         let mut alle: Vec<Einstellzeile> = vec![
-            ("Wendelin redet", "An: Er meldet sich von selbst. Aus: nur auf Zuruf".into(), self.riegel(s.vogt, Wunsch::Vogt).upcast()),
+            ("Wendelin redet", "Wenn du das einschaltest, gibt Wendelin von sich aus Rat. Sonst musst du ihn anklicken.".into(), self.riegel(s.vogt, Wunsch::Vogt).upcast()),
             ("Blut", "Im Kampf".into(), self.riegel(s.blut, Wunsch::Blut).upcast()),
             ("Kamera bebt", "Wenn die Ramme ans Tor schlägt oder ein Baum fällt".into(), self.riegel(s.beben, Wunsch::Beben).upcast()),
         ];
         // Only there do two fingers arrive as two fingers, elsewhere they are a wheel already.
         if Os::singleton().has_feature("macos") || DisplayServer::singleton().get_name() == "Wayland" || Os::singleton().has_environment("WISCHT") {
             let was = "Mit zwei Fingern übers Land schieben oder heran und zurück. Heran ist gut für die Magic Mouse";
-            let w = self.wahl([("Schiebt", "Wischen schiebt das Tal"), ("Holt heran", "Wischen holt heran, wie ein Mausrad")], s.wischt_nah as usize, |_| Wunsch::Wischen);
+            let w = self.wahl([("Schiebt", "Wischen schiebt das Tal"), ("Holt heran", "Durch Wischen änderst du den Zoom wie mit dem Mausrad.")], s.wischt_nah as usize, |_| {
+                Wunsch::Wischen
+            });
             alle.push(("Wischen", was.into(), w.upcast()));
         }
         alle
@@ -174,10 +176,7 @@ impl Werk {
         let mut alle: Vec<Einstellzeile> = vec![
             (
                 "Leistung messen",
-                format!(
-                    "Eine große Stadt bei Tag, Nacht und Regen, dreißig gegen dreißig, dann verschwinden kurz einzelne Teile vom Bild: So zeigt sich, was sie kosten.{sichert} Fassung {}.",
-                    env!("CARGO_PKG_VERSION")
-                ),
+                format!("Der Test in Version {} misst, wie schnell die Stadt angezeigt wird.{sichert}", env!("CARGO_PKG_VERSION")),
                 knopf(&format!("Los, {}", crate::messung::dauert(false)), Wunsch::Messen(false)),
             ),
             (
@@ -187,19 +186,19 @@ impl Werk {
             ),
         ];
         let was = if landschaft::vorab::zwischenbilder_moeglich() {
-            "Das Spiel malt nur jedes zweite Bild, das dazwischen errechnet der Mac"
+            "Der Mac berechnet jedes zweite Bild aus den Bildern des Spiels."
         } else {
-            "Das Spiel malt halb so viele Bilder"
+            "Das Spiel zeichnet nur halb so viele Bilder."
         };
         let aus = ("Aus", "Immer alle Bilder");
         let wahl = if s.akku {
-            self.wahl([aus, ("Auf Akku", "Sobald das Kabel ab ist"), ("Immer", "Auch am Kabel. Der Rechner bleibt kühler")], s.strom, Wunsch::Strom)
+            self.wahl([aus, ("Auf Akku", "Sobald das Kabel ab ist"), ("Immer", "Der Energiesparmodus bleibt auch am Stromkabel aktiv.")], s.strom, Wunsch::Strom)
         } else {
             self.wahl([aus, ("An", "Der Rechner bleibt kühler und leiser")], (s.strom == 2) as usize, |i| Wunsch::Strom(2 * i))
         };
         alle.insert(0, ("Strom sparen", was.into(), wahl.upcast()));
         if crate::zeichenfaden::moeglich() {
-            let was = "Das Bild wird auf einem eigenen Kern vorbereitet. Gilt ab dem nächsten Start, noch in der Erprobung";
+            let was = "Ein eigener Prozessorkern bereitet das Bild vor. Diese Testfunktion gilt ab dem nächsten Start.";
             alle.push(("Rechner ausreizen", was.into(), self.riegel(s.zeichenfaden, Wunsch::Zeichenfaden).upcast()));
         }
         alle
@@ -289,7 +288,7 @@ impl Werk {
         v.add_child(&z);
         let mut z = self.zeile(14);
         z.add_child(&self.wortknopf("Datei zeigen", 200., Wunsch::Messdatei));
-        let mut l = self.satz("Zum Verschicken. Derselbe Text liegt auch in der Zwischenablage.", 17, 330.);
+        let mut l = self.satz("Du kannst diesen Text verschicken. Er liegt auch in der Zwischenablage.", 17, 330.);
         l.set_v_size_flags(SizeFlags::SHRINK_CENTER);
         z.add_child(&l);
         v.add_child(&z);

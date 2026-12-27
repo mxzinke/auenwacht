@@ -503,7 +503,7 @@ impl Werk {
         }
         if s.fest > 0 {
             let mut v = w.stapel(3);
-            v.add_child(&w.knopf(bild("knopf", "strasse_weg"), 52., false, "Aufreißen. Die meisten Steine kommen zurück.", Wunsch::Rueckbau));
+            v.add_child(&w.knopf(bild("knopf", "strasse_weg"), 52., false, "Entferne den Weg. Die meisten Steine bekommst du zurück.", Wunsch::Rueckbau));
             v.add_child(&meter(s.fest));
             z.add_child(&v);
         }

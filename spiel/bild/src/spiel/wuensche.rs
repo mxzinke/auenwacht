@@ -400,18 +400,20 @@ impl Spiel {
                         Some(fremd) => {
                             self.sicher = Some((i, self.uhr));
                             self.rufe(&match fremd {
-                                Fremd::Dorf(k) => format!("{}, {}, {} Leute. Noch ein Klick überschreibt das Dorf.", k.name, texte::datum(k.tag, k.jahr), k.leute),
-                                Fremd::Unlesbar => "Da liegt ein Dorf, das ich nicht lesen kann. Noch ein Klick überschreibt es.".into(),
+                                Fremd::Dorf(k) => {
+                                    format!("„{}“ ({}), Einwohnerzahl {}. Mit dem nächsten Klick überschreibst du diesen Spielstand.", k.name, texte::datum(k.tag, k.jahr), k.leute)
+                                }
+                                Fremd::Unlesbar => "Dieser Spielstand lässt sich nicht lesen. Mit dem nächsten Klick überschreibst du ihn.".into(),
                             });
                         }
                         None => match self.sichere(Anlass::VonHand(i)) {
                             Ok(true) => {
                                 self.blatt = None;
-                                self.rufe(&format!("{} liegt sicher auf Platz {i}.", self.welt.ortsname().to_string()));
+                                self.rufe(&format!("Du hast „{}“ auf Platz {i} gespeichert.", self.welt.ortsname().to_string()));
                                 laut = "seal";
                             }
                             Ok(false) => self.rufe("Hier gibt es nichts zu sichern."),
-                            Err(f) => self.rufe(&format!("Das ging nicht. {}", f.wort())),
+                            Err(f) => self.rufe(&format!("Das Speichern ist fehlgeschlagen. {}", f.wort())),
                         },
                     }
                 }
@@ -640,7 +642,7 @@ impl Spiel {
                     if let Some(o) = self.welt.land.gebiete[g].lager {
                         let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
                         (self.wahl, self.blatt, self.ziel) = (Wahl::Nichts, None, Some((o, self.uhr)));
-                        self.rufe("Die Wachen ziehen los. Zu Fuß, das dauert.");
+                        self.rufe("Die Wachen sind zu Fuß unterwegs.");
                         if let Some(t) = &mut self.teile {
                             t.kamera.springe(o[0], o[1]);
                         }
