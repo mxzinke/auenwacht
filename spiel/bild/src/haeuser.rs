@@ -268,7 +268,11 @@ impl Haeuser {
                     let p = [x as f32 + 0.5, z as f32 + 0.5];
                     let q = zurueck * Vector3::new(p[0], 0., p[1]);
                     let (i, j) = (q.x + b / 2. + 1., q.z + t / 2. + 1.);
-                    if i >= 0. && j >= 0. && (i as usize) < *n && let Some(y) = hoch.get(j as usize * n + i as usize).filter(|y| **y > 2.2) {
+                    if i >= 0.
+                        && j >= 0.
+                        && (i as usize) < *n
+                        && let Some(y) = hoch.get(j as usize * n + i as usize).filter(|y| **y > 2.2)
+                    {
                         orte.push((p, o.y + y));
                     }
                 }

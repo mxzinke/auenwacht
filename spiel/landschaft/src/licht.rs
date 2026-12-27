@@ -422,7 +422,9 @@ impl Licht {
         self.streulicht = licht;
         let bogen = bogenkraft(&w, tag, richtung.y);
         self.bogen.set_visible(bogen > 0.01);
-        if bogen > 0.01 && let Some(mut m) = self.bogen.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
+        if bogen > 0.01
+            && let Some(mut m) = self.bogen.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok())
+        {
             m.set_shader_parameter("kraft", &bogen.to_variant());
         }
         luft.set_tonemap_exposure(1.05 + 0.06 * tag);

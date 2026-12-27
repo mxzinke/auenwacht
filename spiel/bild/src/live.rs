@@ -20,7 +20,7 @@
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
 //!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
-//!   gewitter, schneefall   forward to the next one by day, as regen does
+//!   gewitter, schneefall, regenbogen   forward to the next one by day, as regen does
 //!   merke FILE         village, camera and speed, to go on after a new start
 //!   nachladen PATH     a changed picture or shape, takes effect with neu
 //!   frisch             changed shaders (happens before every batch as well)

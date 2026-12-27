@@ -191,6 +191,14 @@ struct Trieft {
     /// What the clothes show, and which ones: whoever changes puts on dry ones.
     gezeigt: (f32, Option<InstanceId>),
 }
+/// 25 seconds of heavy rain and they are soaked, 70 without and they are dry. Who is out when the game opens has been for a while.
+fn durchnaesst(vorher: Option<f32>, wird: bool, regen: f32, seit: f32) -> f32 {
+    match vorher {
+        Some(n) if wird => (n + seit * regen / 25.).min(1.),
+        Some(n) => (n - seit / 70.).max(0.),
+        None => wird as u8 as f32,
+    }
+}
 impl Trieft {
     fn zeige(&mut self, stufen: &mut kleidung::Stufen, regen: f32, dt: f32, draussen: impl FnOnce() -> bool) {
         self.seit += dt;
@@ -199,11 +207,7 @@ impl Trieft {
         }
         let seit = std::mem::take(&mut self.seit);
         let wird = regen > 0.1 && draussen();
-        let n = match self.nass {
-            Some(n) if wird => (n + seit * regen / 25.).min(1.),
-            Some(n) => (n - seit / 70.).max(0.),
-            None => wird as u8 as f32,
-        };
+        let n = durchnaesst(self.nass, wird, regen, seit);
         self.nass = Some(n);
         let wer = stufen.netze.iter().flatten().next().map(|x| x.instance_id());
         if (n - self.gezeigt.0).abs() > 0.04 || n == 0. && self.gezeigt.0 != 0. || wer != self.gezeigt.1 && n > 0. {
@@ -698,5 +702,17 @@ impl Leute {
                 f.ding.set_visible(f.seit <= LOSLASSEN);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::durchnaesst;
+    #[test]
+    fn kleider_werden_nass_und_trocknen() {
+        let lang = |n: f32, wird: bool, sekunden: usize| (0..sekunden).fold(n, |n, _| durchnaesst(Some(n), wird, 1., 1.));
+        assert!((0.3..0.5).contains(&lang(0., true, 10)));
+        assert!(lang(0., true, 26) == 1. && lang(1., false, 35) > 0.4 && lang(1., false, 72) == 0.);
+        assert!(durchnaesst(None, true, 1., 0.) == 1. && durchnaesst(None, false, 1., 0.) == 0.);
     }
 }

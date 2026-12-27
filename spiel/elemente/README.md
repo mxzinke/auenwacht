@@ -40,7 +40,7 @@ Uhr und Wetter:
 |---|---|
 | `uhr JAHRESZEIT STUNDE TAG` | Springt dorthin, alle Zahlen ab 0. Was wächst oder aufgebaut wird, erlebt den Sprung nicht mit |
 | `trocken` | Danach: gleicher Tag, gleiche Stunde, ein Jahr, in dem es dann trocken ist |
-| `regen`, `gewitter`, `schneefall` | Weiter zum nächsten bei Tag. Echt, auch die Leute ziehen die Kapuze auf |
+| `regen`, `gewitter`, `schneefall`, `regenbogen` | Weiter zum nächsten bei Tag, `regenbogen` eine halbe Stunde nach dem Schauer. Echt, auch die Leute ziehen die Kapuze auf |
 | `wind STÄRKE [WOHIN]` | 0,6 ist ein Lüftchen, 2,2 Sturm. WOHIN in Grad wie DREH: bläst auf eine Kamera zu, die dort steht. Ohne Zahl entscheidet wieder die Uhr |
 | `nebel 0–1`, `schnee LIEGT [FÄLLT]` | Ebenso. Im Spiel kommt höchstens 0,64 Nebel vor. Man sieht ihn erst in der Weite, dafür `sicht 0 0 0 100 .4`. Beides nur im Bild, die Regeln wissen nichts davon |
 | `blitz WEIT [SEK]` | Ein Blitz, der SEK lang steht |
