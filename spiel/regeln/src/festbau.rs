@@ -152,7 +152,8 @@ impl Aufbau {
         if self.was != Festding::Bude {
             return vec![];
         }
-        vec![(self.welt([0., -0.86]), self.dreh, [2.9, 0.06]), (self.welt([-1.43, 0.]), self.dreh + FRAC_PI_2, [1.75, 0.06])]
+        // Thicker to the outside than the boards are, for the shoulders of whoever runs along them.
+        vec![(self.welt([0., -1.05]), self.dreh, [3.1, 0.4]), (self.welt([-1.6, 0.]), self.dreh + FRAC_PI_2, [1.75, 0.4])]
     }
     /// Where one stands with a mug, and what one looks at.
     pub(crate) fn theke(&self) -> Vec<(Ort, Ort)> {

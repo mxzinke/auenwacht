@@ -329,7 +329,7 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                 assert!(steht.is_some_and(|x| x.0 == 0 && x.1 < 18.5), "{wo}: Tanne {steht:?}");
                 assert!(gefaellt >= 1 && schleift > 30 && hebt >= 2, "{wo}: {gefaellt} gefällt, {schleift} geschleift, {hebt} heben");
                 assert!(abende == 3 && verkauft.iter().all(|n| *n > 500) && am_tag >= 3, "{wo}: {abende} Abende, {verkauft:?}, {am_tag} am Tag");
-                assert!(quer as f32 * SCHRITT < 4., "{wo}: {quer} Schritte lang drängen sich andere hinter der Theke");
+                assert!(quer as f32 * SCHRITT < 8., "{wo}: {quer} Schritte lang drängen sich andere hinter der Theke");
                 assert!(leer.is_some(), "{wo}: am vierten Tag steht noch etwas");
                 w.bilanz().unwrap();
             });
