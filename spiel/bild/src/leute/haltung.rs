@@ -311,8 +311,23 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     if m.fuhre == Fuhre::Ochse && m.haltung == Haltung::Ablegen && m.seit < 0.3 {
         haelt = "";
     }
-    if m.haltung == Haltung::Ramme && welt.rammseite(m) {
-        clip = format!("{art}_rammen_2");
+    // Lifted, carried and swung: the trunk hangs at the right hand of two of them and at the left of the others.
+    if regeln::rammzug::an_der_ramme(m) {
+        let was = match m.haltung {
+            Haltung::Ramme => "rammen",
+            Haltung::Gehen => "ramme_tragen",
+            _ => "ramme_heben",
+        };
+        clip = format!("{art}_{was}{}", if welt.rammseite(m) { "_2" } else { "" });
+        haelt = "";
+    }
+    if m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_)))) {
+        clip = format!("{art}_leiter_stellen");
+        haelt = "";
+    }
+    if welt.ueber_die_krone(m).is_some() {
+        clip = format!("{art}_mauersprung");
+        haelt = "";
     }
     if let Some(t) = paarplatz {
         clip = format!("{art}_{}", t.clip);
@@ -420,9 +435,10 @@ pub(super) fn bewegung<'a>(
         Erwischt => "erwischt",
         Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
         Steigen if matches!(oben, Oben::Mauert) => "stehen",
+        Steigen if matches!(oben, Oben::Leiter) => "steigen",
         Steigen => "steigen_last",
         Absteigen => "absteigen",
-        Decken if oben == Oben::Klettert => "steigen",
+        Decken if matches!(oben, Oben::Klettert | Oben::Leiter) => "steigen",
         Decken if oben == Oben::Mauert => "haemmern",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
         Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",

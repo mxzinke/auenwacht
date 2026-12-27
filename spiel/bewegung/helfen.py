@@ -27,7 +27,7 @@ HELFEN = {
 }
 HELFEN_EINMAL = {"umarmen_paar", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "bahre_heben", "umbetten_l", "umbetten_r"}
 # One arm or both swing as in walking and hang as in standing.
-FREI = {"gehen_eimer", "gehen_laterne", "gehen_stab", "wachgang_tag"}
+FREI = {"gehen_eimer", "gehen_laterne", "gehen_stab", "wachgang_tag", "ramme_tragen", "ramme_tragen_2"}
 HAENGT = {"wache_stehen_tag"}
 EIMER = {"gehen_eimer", "gehen_eimer2", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "schoepfen", "kurbeln"}
 # They stand beside the feet meanwhile.

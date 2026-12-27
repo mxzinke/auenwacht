@@ -3,7 +3,7 @@ use crate::formen::{Stoffe, netz, sicht};
 use godot::classes::{MeshInstance3D, Node3D};
 use godot::prelude::*;
 use regeln::bauen::Bau;
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// How far above the ground the hook hangs when the load stands on it, for each kind of load.
 const HAKEN: [f32; 4] = [1.4, 1.36, 1.3, 1.78];
@@ -144,7 +144,24 @@ pub fn leiter(fuss: [f32; 2], platz: [f32; 2], boden: f32) -> (Vector3, Vector3)
     let (u, p) = (Vector3::new(fuss[0], 0., fuss[1]), Vector3::new(platz[0], 0., platz[1]));
     (u, p + crate::formen::richtung(u - p, Vector3::BACK) * 0.56 + Vector3::UP * boden)
 }
-/// The two bells, each at its own pace. `schwung` is how far they have been rung up, `zeit` how long.
-pub fn glocke(nr: usize, schwung: f32, zeit: f32) -> f32 {
-    0.62 * schwung * (zeit * [1.5, 1.96][nr % 2] + nr as f32).sin()
+/// The two big bells and the small one in the turret on the ridge: radians a second, the start of the swing, how far it goes.
+const LAEUTEN: [(f32, f32, f32); 3] = [(1.5, 0., 0.62), (1.96, 1., 0.62), (4.3, 0.4, 0.4)];
+/// For each of the big ones the first stroke and the time from one to the next, as one sees it swing.
+pub fn schlaege(nr: usize) -> (f32, f32) {
+    let (w, ab, _) = LAEUTEN[nr];
+    ((FRAC_PI_2 - ab) / w, PI / w)
+}
+/// How the bell at this place of the church hangs. `schwung` is how far they have been rung up, `zeit` how long.
+pub fn glocke(ort: Vector3, schwung: f32, zeit: f32) -> f32 {
+    let (w, ab, weit) = LAEUTEN[if ort.z < 0. { 2 } else { (ort.x > 0.) as usize }];
+    weit * schwung * (zeit * w + ab).sin()
+}
+/// The small one calls people to work, to table and home again, as soon as it hangs there. How far it is rung up just now.
+pub fn kleine_glocke(b: &Bau, stunde: f32) -> f32 {
+    if !b.steht(regeln::kirche::Abschnitt::Dach) {
+        return 0.;
+    }
+    // Seconds since the full hour, at a day of eighteen minutes.
+    let seit = |h: f32| (stunde - h) * regeln::TAG as f32 / 24.;
+    [6., 12., 18.].map(seit).into_iter().filter(|s| (0. ..20.).contains(s)).map(|s| s.min(1.) * (-0.5 * (s - 7.).max(0.)).exp()).fold(0., f32::max)
 }

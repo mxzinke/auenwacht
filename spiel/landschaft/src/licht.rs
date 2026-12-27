@@ -21,6 +21,8 @@ pub struct Zwang {
     pub nebel: Option<f32>,
     /// What lies, and what falls.
     pub schnee: Option<(f32, f32)>,
+    /// The hour the sky shows, while the village lives on in its own.
+    pub stunde: Option<f32>,
 }
 pub struct Licht {
     pub zwang: Zwang,
@@ -488,11 +490,16 @@ impl Licht {
     pub fn wetterzeit(&self, welt: &Welt) -> f64 {
         self.haelt.map_or(welt.uhr(), |h| h.0)
     }
+    /// The same day at the hour that is wanted, if one is.
+    fn himmelszeit(&self, zeit: f64) -> f64 {
+        const TAG: f64 = regeln::TAG as f64;
+        self.zwang.stunde.map_or(zeit, |h| ((zeit / TAG).floor() + h as f64 / 24.) * TAG)
+    }
     /// `zeit` is where this picture stands between two steps of the rules. Sun, moon and stars go by it in every picture: the grid of the
     /// shadows turns with them, and ten jumps a second can be seen along every edge. Colours and haze change too slowly for that.
     pub fn zeige(&mut self, welt: &Welt, zeit: f64, hoehe: f32) {
         self.wetter_und_farben(welt, hoehe);
-        let zeit = zeit + self.voraus;
+        let zeit = self.himmelszeit(zeit + self.voraus);
         if self.lauf == Some(zeit) {
             return;
         }
@@ -530,7 +537,8 @@ impl Licht {
         }
         self.hoehe = hoehe;
         self.zeit = Some(welt.uhr());
-        let g = Gestirne::um(welt.uhr(), self.wetter.schnee);
+        let uhr = self.himmelszeit(welt.uhr());
+        let g = Gestirne::um(uhr, self.wetter.schnee);
         let (h, hoch) = (g.h, g.hoch);
         let (_, t, jahr) = self.haelt.unwrap_or_else(|| stand(welt));
         let (mut w, mut flocken) = wetter(t, jahr, hoch, h < 12.);
@@ -539,7 +547,7 @@ impl Licht {
         (w.schnee, flocken) = self.zwang.schnee.unwrap_or((w.schnee, flocken));
         self.wetter = w;
         self.niederschlag = w.regen + flocken;
-        let g = Gestirne::um(welt.uhr(), w.schnee);
+        let g = Gestirne::um(uhr, w.schnee);
         let Gestirne { rand, warm, morgen, wechsel, richtung, .. } = g;
         let tag = stufe(-1.03, 0.76, rand);
         self.tag = tag;

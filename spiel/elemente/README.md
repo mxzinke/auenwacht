@@ -30,6 +30,7 @@ sturm   | hand | uhr 1 8 1; gewitter; wind 2.2 90; warte 12; am 616 3.35 2.47 20
 - Jede Zeile beginnt frisch mit ihrem Stand. `ohne` und `tempo 1` kommen von selbst davor, `raeder` und `foto` dahinter. Gleiche Stände beieinander gehen schneller.
 - `sicht X Z DREH WEIT NEIG` stellt die Kamera im Tal auf. `am HAUS X Z DREH WEIT NEIG` rechnet vom Haus aus: HAUS ist eine Nummer oder ein Name (`muehle`, dann die erste), X und Z sind die Meter aus dem Bauplan in `zimmerei`, DREH 0 blickt auf die Front. Es sagt auch, welche `sicht` das ist. Die Nummern nennt `live 'bau muehle'`. Eine siebte Zahl hinter NEIG ist die Höhe, auf die man blickt, für Türme und Dächer. Dann steht die Kamera genau dort und weicht nicht aus.
 - `burg STUFE [ANTEIL]` macht die Burg so groß (0 bis 4), mit ANTEIL (0 bis 1) sind die Steinmetze so weit mit dem nächsten Teil.
+- `kirche STUFE [ANTEIL] [hoch] [krumm] [vogt|meister] [geruest]` ebenso für die Stadtkirche (0 bis 6).
 - Steht ein Haus im Weg, steigt die Kamera darüber. Dann eine andere Seite nehmen oder ein Haus, das frei steht.
 - Drei bis acht Ansichten reichen: nah, Spielhöhe, und je eine für alles, worauf das Element antwortet.
 - Eigene Stände gehören nach `~/.cache/auenwacht-ablage/briefe/staende/`. Ins Blatt kommt der Befehl, der sie macht.
@@ -43,6 +44,7 @@ Uhr und Wetter:
 | `regen`, `gewitter`, `schneefall`, `regenbogen` | Weiter zum nächsten bei Tag, `regenbogen` eine halbe Stunde nach dem Schauer. Echt, auch die Leute ziehen die Kapuze auf |
 | `wind STÄRKE [WOHIN]` | 0,6 ist ein Lüftchen, 2,2 Sturm. WOHIN in Grad wie DREH: bläst auf eine Kamera zu, die dort steht. Ohne Zahl entscheidet wieder die Uhr |
 | `nebel 0–1`, `schnee LIEGT [FÄLLT]` | Ebenso. Im Spiel kommt höchstens 0,64 Nebel vor. Man sieht ihn erst in der Weite, dafür `sicht 0 0 0 100 .4`. Beides nur im Bild, die Regeln wissen nichts davon |
+| `licht STUNDE` | Der Himmel dieser Stunde, die Regeln bleiben bei ihrer: ein Überfall bei Tageslicht. Ohne Zahl entscheidet wieder die Uhr |
 | `blitz WEIT [SEK]` | Ein Blitz, der SEK lang steht |
 
 Tage ohne Fest: `uhr 0 … 1`, `uhr 1 … 1`, `uhr 3 … 2`. Am Tag `uhr 2 … 2` ist Erntedank, ein gesprungener Stand baut ihn aber nicht auf. Feste: Beispiel `festbild`, siehe `WERKZEUGE.md`.
