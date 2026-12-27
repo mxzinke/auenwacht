@@ -10,19 +10,25 @@ struct Kante {
 fn kanten(netze: &[Netz]) -> Vec<Kante> {
     let v = |[x, y, z]: [f32; 3]| V(x, y, z);
     let mut alle = vec![];
-    let mut haut = vec![];
+    let mut decken: Vec<[V; 3]> = vec![];
     for n in netze.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)) {
         for d in n.index.as_chunks::<3>().0 {
             let i = d[0] as usize;
-            let normal = v(n.normale[i]);
+            let [a, b, c] = d.map(|i| v(n.ort[i as usize]));
+            // From the corners, not from the shading: beside a close neighbour the verge is pushed together and its normals lean.
+            let normal = (b - a).kreuz(c - a).eins();
             // Finished parts of a building that still grows keep their order in small, see `kirche`.
             let folge = if n.folge[i] <= FERTIG { n.folge[i] / FERTIG } else { n.folge[i] };
             // Up to nearly level: the lowest course of a flat roof is the one with the eaves.
-            if !(0.28..0.995).contains(&normal.1) || !(0.7199..=0.9101).contains(&folge) || n.ort[i][1] < 1.65 {
+            // The cap over the ridge gets no roll, but it covers the topmost edges.
+            let haube = (folge - 0.918).abs() < 1e-4;
+            if !(0.28..0.995).contains(&normal.1) || !(haube || (0.7199..=0.9101).contains(&folge)) || n.ort[i][1] < 1.65 {
                 continue;
             }
-            let [a, b, c] = d.map(|i| v(n.ort[i as usize]));
-            haut.push([a, b, c]);
+            decken.push([a, b, c]);
+            if haube {
+                continue;
+            }
             for (a, b) in [(a, b), (b, c), (c, a)] {
                 if (b - a).lang() > 0.19 {
                     alle.push(Kante { a, b, normal });
@@ -41,39 +47,53 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
             (a + d * ((m - a).punkt(d) / d.punkt(d).max(1e-6)).clamp(0., 1.) - m).lang() < 0.25
         })
     };
-    let geht_weiter = |q: V| {
-        haut.iter().any(|[a, b, c]| {
-            let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
-            let (r, s, t) = (k(b, c), k(c, a), k(a, b));
-            let summe = r + s + t;
-            (r > 0. && s > 0. && t > 0. || r < 0. && s < 0. && t < 0.) && ((a.1 * r + b.1 * s + c.1 * t) / summe - q.1).abs() < 0.12
+    // The back end of a dormer sticks in the big roof: just outside of it there is roof again, as high or higher.
+    let steckt = |q: V| {
+        decken.iter().any(|&[a, b, c]| {
+            let s = |u: V, v: V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
+            let (r, s, t) = (s(b, c), s(c, a), s(a, b));
+            let ganz = r + s + t;
+            ganz.abs() > 1e-3 && [r, s, t].iter().all(|x| x / ganz >= 0.) && (-0.2..2.5).contains(&((a.1 * r + b.1 * s + c.1 * t) / ganz - q.1))
         })
     };
-    // Adjacent rows can overlap by a few centimetres. Their edges run in opposite directions.
+    // Adjacent rows can overlap by a few centimetres. Their edges run in opposite directions,
+    // like the two long sides of one narrow strip, but there the other one lies further in.
     let mut offen = vec![];
     for k in &alle {
         let aus = (k.b - k.a).eins().kreuz(k.normal);
-        if aus.1 > 0.15 || alle.iter().any(|q| (q.a - k.b).lang() < 0.15 && (q.b - k.a).lang() < 0.15) {
+        if aus.1 > 0.15 || alle.iter().any(|q| (q.a - k.b).lang() < 0.15 && (q.b - k.a).lang() < 0.15 && (q.a - k.b).punkt(aus) > -0.08) || steckt((k.a + k.b) * 0.5 + aus * 0.1) {
             continue;
         }
-        // A roof cut open for a turret is laid in pieces: where it goes on behind the edge there is none.
-        let m = (k.a + k.b) * 0.5;
-        if am_blei(m) || geht_weiter(m + aus * 0.06) {
+        if am_blei((k.a + k.b) * 0.5) {
             continue;
         }
         offen.push(Kante { ..*k });
     }
+    // Up the verge each course begins lower than the one above it ends: the snow on it lies in one piece.
+    let steigt = |k: &Kante| (k.b - k.a).eins().kreuz(k.normal).1 > -0.21;
+    for i in 0..offen.len() {
+        let k = &offen[i];
+        let gleich = |q: &Kante| steigt(q) && (q.b - q.a).eins().punkt((k.b - k.a).eins()) > 0.9 && (q.a - k.b).lang() < 0.25;
+        if let Some(j) = (0..offen.len()).find(|&j| j != i && steigt(k) && gleich(&offen[j])) {
+            let m = (offen[i].b + offen[j].a) * 0.5;
+            (offen[i].b, offen[j].a) = (m, m);
+        }
+    }
     offen
 }
 
-/// An icicle at `p`; it goes with the snow at `fuss`.
+/// An icicle at `p`; it goes with the snow at `fuss`. Thick at the top, it draws out into a needle.
 fn zapfen(w: &mut Werk, halt: &mut Vec<(V, f32)>, p: V, fuss: V, blick: f32, eis: V) {
     let tiefe = w.los.zw(0.13, 0.46);
-    let spitze = p - Y * tiefe;
-    let radius = tiefe * 0.11 + 0.012;
-    for (u, v) in [(X, Z), (Z, -X), (-X, -Z), (-Z, X)] {
-        w.flaeche(1., Putz, eis, &[p + u * radius, p + v * radius, spitze]);
-        halt.extend([(fuss, blick); 3]);
+    let dick = tiefe * 0.09 + 0.014;
+    let schief = V(w.los.zw(-0.03, 0.03), 0., w.los.zw(-0.03, 0.03));
+    for i in 0..4 {
+        let [v, u] = [i, i + 1].map(|i| werk::kreis(std::f32::consts::TAU * i as f32 / 4.));
+        let (mitte, spitze) = (p + (schief - Y) * (tiefe * 0.4), p + (schief - Y) * tiefe);
+        let k = dick * 0.45;
+        w.gebogen(1., Putz, eis, &[p + u * dick, p + v * dick, mitte + v * k, mitte + u * k], &[u, v, v, u], 0.);
+        w.gebogen(1., Putz, eis, &[mitte + u * k, mitte + v * k, spitze], &[u, v, (u + v).eins()], 0.);
+        halt.extend([(fuss, blick); 7]);
     }
 }
 /// From afar a round roof has eight or twelve corners, near it is round: along the straight edges its tiles would stick
@@ -161,21 +181,37 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
         let blick = normal.2.atan2(normal.0) / std::f32::consts::TAU + 0.5;
         let d = b - a;
         let aus = d.eins().kreuz(normal);
-        let anzahl = (d.lang() / 0.39).ceil() as i32;
+        let anzahl = (d.lang() / 0.45).ceil() as i32;
+        // Along the slope and out of it: a cushion with a soft crown that hangs over the edge.
+        const KISSEN: [(f32, f32); 6] = [(-0.33, -0.02), (-0.19, 0.07), (-0.05, 0.105), (0.07, 0.075), (0.115, 0.005), (0.06, -0.05)];
+        // Up the verge less of it lies on the fat roll of tiles or straw, and nothing of it on the roof inside.
+        let traufe = aus.1 < -0.21;
+        let (voll, lang, hub) = if traufe { (1., 1., 0.) } else { (0.62, 0.6, 0.12) };
         let profil = |i: i32| {
             let p = a + d * (i as f32 / anzahl as f32);
-            let f = (p.0 * 3.47 + p.1 * 2.7 + p.2 * 4.82).sin();
-            let lippe = p + aus * (0.105 + f * 0.026);
-            [p - aus * 0.31 - normal * 0.016, p - aus * 0.12 + normal * (0.092 + 0.026 * f), lippe + normal * 0.067, lippe + Y * (-0.047 + 0.038 * f)]
+            let welle = |k: V, o: f32| (p.punkt(k) + o).sin();
+            let dick = voll * (1. + 0.2 * welle(V(3.47, 2.7, 4.82), 0.) + 0.13 * welle(V(8.1, 6.3, 7.4), 1.));
+            // Up the slope it ends in bays and tongues.
+            let zunge = lang * (1. + 0.3 * welle(V(3.1, 2.4, 3.7), 2.) + 0.15 * welle(V(6.1, 4.3, 5.3), 0.));
+            let ort = |j: usize| {
+                let (x, y) = KISSEN[j];
+                p + aus * (if j < 2 { x * zunge } else { x * voll }) + normal * (if j == 0 { y } else { y * dick + hub })
+            };
+            // It looks out of the slope, bent as the cushion is.
+            std::array::from_fn::<_, 6, _>(|j| {
+                let (a, b) = (KISSEN[j.saturating_sub(1)], KISSEN[(j + 1).min(5)]);
+                (ort(j), (normal * (b.0 - a.0) - aus * (b.1 - a.1)).eins())
+            })
         };
         for i in 0..anzahl {
             let (l, r) = (profil(i), profil(i + 1));
-            for j in 0..3 {
-                w.flaeche(1., Putz, if j == 2 { weiss * 0.72 } else { weiss }, &[l[j], l[j + 1], r[j + 1], r[j]]);
-                halt.extend([l[0], l[0], r[0], r[0]].map(|p| (p, blick)));
+            for j in 0..5 {
+                let c = if j >= 3 { weiss * 0.84 } else { weiss };
+                w.gebogen(1., Putz, c, &[l[j].0, l[j + 1].0, r[j + 1].0, r[j].0], &[l[j].1, l[j + 1].1, r[j + 1].1, r[j].1], 0.);
+                halt.extend([l[0].0, l[0].0, r[0].0, r[0].0].map(|p| (p, blick)));
             }
-            if aus.1 < -0.21 && w.los.zw(0., 1.) < 0.36 {
-                zapfen(&mut w, &mut halt, (l[3] + r[3]) * 0.5, (l[0] + r[0]) * 0.5, blick, eis);
+            if traufe && w.los.zw(0., 1.) < 0.4 {
+                zapfen(&mut w, &mut halt, (l[4].0 + r[4].0) * 0.5, (l[0].0 + r[0].0) * 0.5, blick, eis);
             }
         }
     }

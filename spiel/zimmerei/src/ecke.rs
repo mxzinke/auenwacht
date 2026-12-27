@@ -1,5 +1,5 @@
 //! Corner turrets, and how a roof makes room for one: it ends at the wall of the turret on all sides,
-//! and lead closes the joint. Whatever stands in a roof gets its lead here too.
+//! and lead closes the joint.
 use super::*;
 use dach::Dach;
 use std::f32::consts::TAU;
@@ -148,11 +148,9 @@ pub fn mit_durchlass(w: &mut Werk, d: Option<Durchlass>, bauen: impl FnOnce(&mut
     }
 }
 
-/// Lead, dressed down onto the tiles.
-const BLEI: V = V(0.2, 0.215, 0.24);
-/// It comes after the tiles. By this the snow knows it, see `schnee`.
+/// The lead comes after the tiles. By this the snow knows it, see `schnee`.
 pub const BLEIZEIT: f32 = 0.913;
-/// Closes the joint between a roof and what stands in it: up the wall and out over the tiles. `rand` is its plan, turning like
+/// Closes the joint between a roof and a turret: up the wall and out over the tiles. `rand` is its plan, turning like
 /// `kreis`, `m` its middle, `vor` how far posts stick out of the wall, and in `weg` there is no roof, see `ohne`.
 pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32, weg: &[Vec<[f32; 3]>]) {
     let teile_je = if w.nah { 2 } else { 1 };

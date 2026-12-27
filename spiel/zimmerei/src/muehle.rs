@@ -122,7 +122,7 @@ fn kappe(w: &mut Werk) {
     // A weather cock of sheet copper looks into the wind.
     let p = spitze + Y * 1.15;
     w.brett(0.953, METALL, spitze + Y * 0.5, p + Y * 0.12, 0.05);
-    wetterhahn::wetterhahn(w, p + Y * 0.12, Z, 1.15);
+    wetterhahn::wetterhahn(w, p + Y * 0.12, 1.15);
     // The shaft leaves the cap under a little gable.
     let (b, t, z) = (1.36, 0.98, 2.36);
     w.block(0.548, Balken, HOLZ * 0.7, V(0., KAPPE + 0.28, z), V(b, 0.52, t));
@@ -141,7 +141,9 @@ fn kappe(w: &mut Werk) {
             w.rund(0.61, Balken, EICHE, V(0., NABE, -0.02), V(0., NABE, 0.09), 0.36);
         });
     }
-    w.lokal(Z * z, X, |w| dach::dach(w, b, t, KAPPE + 1.4, 1., Ziegel, ROT));
+    w.lokal(Z * z, X, |w| {
+        dach::dach(w, b, t, KAPPE + 1.4, 1., Ziegel, ROT);
+    });
     // Tail pole and its struts, down to the winch on the gallery.
     let unten = V(0., GALERIE + 0.75, -3.62);
     w.brett(0.56, EICHE, V(0., KAPPE + 0.48, -2.2), unten + (unten - V(0., KAPPE + 0.48, -2.2)).eins() * 0.25, 0.2);

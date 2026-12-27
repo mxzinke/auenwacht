@@ -85,8 +85,10 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
     ecke::haengeturm(w, V(b / 2. - 0.5, 0., WAND - 0.45), 0.92, boden + 0.5, TRAUFE + 1.75, 3., dach::dachton(Ziegel, ton));
     laube(w);
     treppe(w);
-    dorf::kamin(w, bau, V(-2.4, TRAUFE + tiefe * k * 0.5 + 0.85, mitte - 0.9), 0.84);
-    dorf::kamin(w, bau, V(2.6, TRAUFE + tiefe * k * 0.5 + 0.7, mitte + 0.8), 0.7);
+    for (x, y, z, b) in [(-2.4, 0.85, -0.9, 0.84), (2.6, 0.7, 0.8, 0.7)] {
+        dorf::kamin(w, bau, V(x, TRAUFE + tiefe * k * 0.5 + y, mitte + z), b);
+        w.lokal(Z * mitte, -Z, |w| form.kragen(w, V(-z, 0., x), b, Ziegel));
+    }
     dorf::lampe(w, bau, V(tuer + 1.02, 2.12, WAND + 0.23));
     bau.tuer = [tuer, t / 2. + 0.6];
 }

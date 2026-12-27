@@ -155,7 +155,7 @@ pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
     turm::kegel(w, Y * (oben + 0.1), 1.92, 2., Ziegel, DACHROT);
     let p = Y * (oben + 2.1 + 0.72);
     w.brett(0.953, METALL, p - Y * 0.15, p + Y * 0.12, 0.035);
-    wetterhahn::wetterhahn(w, p + Y * 0.12, X, 0.86);
+    wetterhahn::wetterhahn(w, p + Y * 0.12, 0.86);
     if w.nah {
         eimer(w, 0.97, kreis(2.5) * 1.55 + Y * 0.16, 1.1);
         eimer(w, 0.972, kreis(2.75) * 1.53 + Y * 0.16, 1.);
