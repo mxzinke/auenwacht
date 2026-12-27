@@ -199,7 +199,8 @@ impl Leute {
         } else if t.verband && !kind {
             Some((format!("{art}_hut_verband"), false))
         } else if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
-            Some((beruf, t.kleid == "baecker"))
+            // Under the mail there is no room for a braid.
+            Some((beruf, t.kleid == "baecker" || t.kleid == "ruestung" && m.wer == Wer::Frau))
         } else if t.winter {
             Some((format!("{art}_hut_winter{}", (m.id / 3) % 3), true))
         } else {

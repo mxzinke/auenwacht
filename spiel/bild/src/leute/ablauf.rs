@@ -14,7 +14,8 @@ impl Figur {
         let c = buch.clips.get(&clip).unwrap_or(&leer);
         let alt = buch.clips.get(&self.clip).unwrap_or(&leer);
         if alt.zusatz.as_ref().map(|z| &z.geraet) != c.zusatz.as_ref().map(|z| &z.geraet) || alt.dritter.as_ref().map(|z| &z.geraet) != c.dritter.as_ref().map(|z| &z.geraet) {
-            if let Some(z) = &alt.zusatz {
+            // Shield and bow of a guard go to his back, see wehrzeug.rs.
+            if let Some(z) = alt.zusatz.as_ref().filter(|z| self.haengt(&z.geraet).is_none()) {
                 verstauen(&mut self.knoten, &mut self.ablegen, &self.ding2, am_gurt(&z.geraet));
             }
             if let Some((_, d)) = &self.dritte {

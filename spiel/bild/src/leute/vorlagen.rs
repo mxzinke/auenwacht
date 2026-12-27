@@ -4,7 +4,13 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
-pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 45] = [
+pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 49] = [
+    // The levelled spear between two thrusts at the straw, the knees at work.
+    ("uebung", "kampf_stehen", "stoss", "stoss"),
+    // Bow on the back, thumb in the belt; at night the lantern.
+    ("bogen_wacht", "wache_stehen", "stehen", "wache_stehen"),
+    ("bogen_wacht_tag", "wache_stehen_tag", "stehen", ""),
+    ("spiess_leuchten", "leuchten", "wache_stehen_tag", "leuchten"),
     ("spiesslauf", "rennen", "wachgang_tag", "schlag"),
     ("bogenlauf", "rennen", "bogen_stehen", "bogen_stehen"),
     ("bogengang", "gehen", "bogen_stehen", "bogen_stehen"),
@@ -59,7 +65,8 @@ pub(super) fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rech
     let mut a = hol(leib)?.duplicate_resource().try_cast::<Animation>().ok()?;
     let eigen = hol(leib)?;
     for (seite, von) in [("_r", rechts), ("_l", links)] {
-        if von.is_empty() {
+        // Named like the body the arm keeps its own movement, and what it holds.
+        if von.is_empty() || von == leib {
             continue;
         }
         let spiegel = von == "~";
