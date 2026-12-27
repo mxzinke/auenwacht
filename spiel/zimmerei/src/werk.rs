@@ -241,6 +241,7 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+const PENDEL: f32 = 3800.;
 pub const BLAU: V = V(0.18, 0.44, 0.77);
 pub const SCHIEFER: V = V(0.169, 0.239, 0.323);
 pub const HOLZ: V = V(0.98, 0.46, 0.185);
@@ -318,6 +319,15 @@ impl Werk {
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[0] += 1000. + 10. * nr as f32);
+        }
+    }
+    /// Hangs on a rope from `p` and swings in the wind (haus.gdshader). Only cloth moves, so rope and hook are made of it too.
+    pub fn pendel(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let (vorher, oben) = (zahl(self), self.ursprung.1 + p.1);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
         }
     }
     pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {

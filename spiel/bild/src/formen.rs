@@ -273,7 +273,7 @@ pub fn speicher_lassen() {
     }
 }
 /// Directions of the wood grain for the relief of the materials.
-fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
+pub(crate) fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
     let mut t = vec![Vector3::ZERO; ort.len()];
     let mut b = vec![Vector3::ZERO; ort.len()];
     let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
