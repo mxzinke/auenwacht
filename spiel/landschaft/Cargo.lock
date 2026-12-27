@@ -181,7 +181,7 @@ dependencies = [
 
 [[package]]
 name = "regeln"
-version = "0.0.1-Build.4"
+version = "0.0.1-Build.5"
 dependencies = [
  "serde",
  "serde_json",
