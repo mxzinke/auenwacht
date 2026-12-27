@@ -39,7 +39,7 @@ winter    | zierrat | uhr 3 11 2; trocken; warte 12; am 835 0 3 15 11 .25 1.6
 waesche   | zierrat | uhr 1 8 1; gewitter; wind 2.2 90; warte 60; am 845 0 -5.5 180 5.2 .15 1.2
 holz      | zierrat | uhr 1 10 1; trocken; warte 12; am 845 4 0 60 4.5 .3 .8
 banner    | zierrat | uhr 1 10 1; trocken; wind 2.2 90; warte 12; leg Herrenbanner:0,Herrenbanner:1,Beutebanner:2,Fehdebrief -70 -4 20 .3 .06; sicht -70 -4 20 7 .1 2.4
-zwiebeln  | zierrat-streng | uhr 2 11 1; warte 20; am 820 0 3.5 0 6 .25 1.6
+zwiebeln  | zierrat-streng | uhr 2 11 1; warte 12; lauf 3; warte 60; am 820 0 3.5 0 6 .25 1.6
 hoch      | zierrat | uhr 1 11 1; trocken; warte 12; am 845 0 0 160 34 .6
 ```
 

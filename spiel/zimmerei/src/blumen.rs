@@ -34,6 +34,9 @@ pub enum Teil {
 
 /// The box: painted like the shutters beside it, earth up to a hand below its rim. `p` is its middle, z looks away from the wall.
 pub fn blumenkasten(w: &mut Werk, p: V, breite: f32, laden: Option<V>) {
+    w.fuer_sich(if w.nah { 52 } else { 0 }, |w| bepflanzt(w, p, breite, laden));
+}
+fn bepflanzt(w: &mut Werk, p: V, breite: f32, laden: Option<V>) {
     let blume = wahl(laden);
     let holz = laden.map_or(EICHE * 1.42, |c| c * 0.82);
     if !w.nah {

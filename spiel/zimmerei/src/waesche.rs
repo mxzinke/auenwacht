@@ -71,6 +71,9 @@ pub fn leer(w: &mut Werk) {
     }
 }
 pub fn voll(w: &mut Werk, haushalt: usize) {
+    w.fuer_sich(5, |w| behaengt(w, haushalt));
+}
+fn behaengt(w: &mut Werk, haushalt: usize) {
     pfosten(w);
     let alles = LEINEN_VOLL[haushalt % LEINEN_VOLL.len()];
     let luecke = (2. * WEIT - 0.3 - alles.iter().map(|(s, _)| s.0).sum::<f32>()) / (alles.len() - 1) as f32;
