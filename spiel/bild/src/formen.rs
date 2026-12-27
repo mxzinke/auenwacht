@@ -445,10 +445,18 @@ const STUFEN: [f32; 3] = [0.008, 0.025, 0.045];
 pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     einsetzen(&rohnetz(netze), stoffe)
 }
+/// For what is moved all day: neither snow nor rain stays on it, as if it stood under a roof (see haus.gdshader).
+pub fn netz_trocken(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
+    let mut f = rohnetz(netze);
+    f.iter_mut().flat_map(|f| &mut f.farbe).filter(|c| c.a >= 0.5).for_each(|c| c.a = (c.a - 0.5) * 0.9);
+    einsetzen(&f, stoffe)
+}
 #[derive(Clone, Copy, PartialEq)]
 enum Stoffart {
     Haus,
     Fels,
+    /// Polished metal.
+    Blank,
     Glas,
     Schein,
     Schatten,
@@ -520,6 +528,7 @@ impl Rohflaeche {
             match self.art {
                 Stoffart::Haus => &stoffe.haus,
                 Stoffart::Fels => &stoffe.fels,
+                Stoffart::Blank => &stoffe.blank,
                 Stoffart::Glas => &stoffe.glas,
                 Stoffart::Schein => return,
                 Stoffart::Schatten => &stoffe.schatten,
@@ -677,7 +686,7 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
     let gedeckt = zimmerei::vorrat::gedeckt(netze);
     // Glass needs its own shader, and living rock is reckoned so dearly that no other wall should carry it along. Everything
     // else shares one texture array.
-    for art in [Stoffart::Haus, Stoffart::Fels, Stoffart::Glas] {
+    for art in [Stoffart::Haus, Stoffart::Fels, Stoffart::Blank, Stoffart::Glas] {
         let glas = art == Stoffart::Glas;
         let mut f = Rohflaeche::neu(art);
         for (nr, n) in netze.iter().enumerate() {
@@ -687,6 +696,7 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
                     zimmerei::Stoff::Glas => Stoffart::Glas,
                     // Where iron came first, earth lies in its mesh.
                     zimmerei::Stoff::Erde | zimmerei::Stoff::Eisen if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
+                    zimmerei::Stoff::Erde | zimmerei::Stoff::Eisen if n.uv[d[0] as usize][0] >= 600. => Stoffart::Blank,
                     _ => Stoffart::Haus,
                 }
             };
@@ -783,6 +793,7 @@ pub struct Stoffe {
     schatten: Gd<ShaderMaterial>,
     haus: Gd<ShaderMaterial>,
     fels: Gd<ShaderMaterial>,
+    blank: Gd<ShaderMaterial>,
     glas: Gd<ShaderMaterial>,
     pub schein: Gd<ShaderMaterial>,
 }
@@ -822,10 +833,13 @@ impl Stoffe {
         for bild in ["gestein", "gesteinshang"] {
             haus.set_shader_parameter(bild, &load::<Texture2D>(&format!("res://natur/{bild}.png")).to_variant());
         }
-        let mut stein = Shader::new_gd();
-        stein.set_code(&haus.get_shader().unwrap().get_code().to_string().replacen("render_mode", "#define FELS\nrender_mode", 1));
-        let mut fels = haus.duplicate_resource();
-        fels.set_shader(&stein);
+        let [fels, blank] = ["FELS", "BLANK"].map(|was| {
+            let mut shader = Shader::new_gd();
+            shader.set_code(&haus.get_shader().unwrap().get_code().to_string().replacen("render_mode", &format!("#define {was}\nrender_mode"), 1));
+            let mut stoff = haus.duplicate_resource();
+            stoff.set_shader(&shader);
+            stoff
+        });
         let mut glas = ShaderMaterial::new_gd();
         glas.set_shader(&load::<Shader>("res://shader/glas.gdshader"));
         let mut schein = ShaderMaterial::new_gd();
@@ -847,7 +861,7 @@ impl Stoffe {
         );
         let mut schatten = ShaderMaterial::new_gd();
         schatten.set_shader(&shader);
-        Self { haus, fels, glas, schein, schatten }
+        Self { haus, fels, blank, glas, schein, schatten }
     }
 }
 fn schicht(s: zimmerei::Stoff) -> (f32, f32) {

@@ -46,6 +46,7 @@ pub(super) fn am_gurt(name: &str) -> bool {
             | "schwert"
             | "keule"
             | "spiess"
+            | "pilgerstab"
             | "mistgabel"
             | "angel"
             | "spaten"
@@ -56,6 +57,8 @@ pub(super) fn am_gurt(name: &str) -> bool {
             | "besen"
             | "nudelholz"
             | "floete"
+            | "fiedel"
+            | "fiedelbogen"
             | "zange"
             | "schild"
             | "bogen"
@@ -377,7 +380,6 @@ pub(super) fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
     Transform3D::new(Basis::from_quaternion(Quaternion::new(q[0], q[1], q[2], q[3])), Vector3::new(o[0], o[1], o[2]))
 }
 impl Figur {
-    /// The other hand, the iron in the tongs and the loaves on the peel.
     /// Whoever has a bow in the hand has a string on it, and the arrow takes it along.
     pub(super) fn spanne(&mut self, bogen: bool, schiesst: bool) {
         if !bogen {
@@ -389,6 +391,7 @@ impl Figur {
         s.sichtbar(true);
         s.zeige(nocke, if schiesst { self.seit - LOSLASSEN } else { -1. });
     }
+    /// The other hand, the iron in the tongs and the loaves on the peel.
     pub(super) fn zweite_hand(&mut self, m: &Mensch, welt: &Welt, c: &Clip, clip_neu: bool, haelt: &str, bauernwehr: bool) {
         if clip_neu {
             let fest = crate::festplatz::zur_hand(welt, m);
@@ -439,11 +442,14 @@ impl Figur {
             }
         }
         // In the tongs the iron changes its shape under the hammer and its colour in the trough.
-        if let Some(x) = eisen(m).and_then(geraet)
+        if let Some((form, hitze)) = eisen(m)
+            && let Some(x) = geraet(form)
             && let Some((_, d)) = &mut self.dritte
-            && d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id())
         {
-            d.set_mesh(&x);
+            if d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id()) {
+                d.set_mesh(&x);
+            }
+            d.set_instance_shader_parameter("hitze", &hitze.to_variant());
         }
         // The dough stays in the oven, the loaves come out of it.
         if haelt == "schieber" && c.dauer > 0. {

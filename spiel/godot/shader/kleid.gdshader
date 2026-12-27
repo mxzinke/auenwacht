@@ -12,10 +12,10 @@ instance uniform vec3 kopf_alt=vec3(0.);
 #include "res://natur/stand.gdshaderinc"
 // Every pair of eyes blinks at its own time. While somebody talks, the mouth moves.
 instance uniform float person=0.;
+// Below zero the eyes are shut: asleep or dead. See Figur::beginne.
 instance uniform float spricht=0.;
 // Whoever has stood in a raid keeps a scar.
 instance uniform float narbe=0.;
-// Below zero the eyes are shut: asleep or dead. See Figur::beginne.
 // How wet the clothes are, 0 to 1.
 instance uniform float trieft=0.;
 // How much blood is on them, 0 to 1.

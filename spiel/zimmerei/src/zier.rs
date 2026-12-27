@@ -57,8 +57,12 @@ pub enum Zier {
     Sitzstamm,
     Beutehaufen,
     Blumenzuber,
-    /// The same in the cold months: fir twigs.
+    /// The same in autumn.
+    Asternzuber,
+    /// The same in the cold months: a little fir.
     Tannenzuber,
+    /// Hangs in a stall of the market when it gets dark.
+    Standlaterne,
     /// An armful of hay on the snow of the pasture.
     Futterheu,
     Prellstein,
@@ -94,9 +98,11 @@ pub enum Zier {
     Erntegaben,
     Kranzpfahl,
     Grossfeuer,
+    /// What the great fire leaves behind.
+    Grossasche,
 }
 impl Zier {
-    pub const ALLE: [Self; 78] = [
+    pub const ALLE: [Self; 81] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -106,6 +112,7 @@ impl Zier {
         Erntegaben,
         Kranzpfahl,
         Grossfeuer,
+        Grossasche,
         Tenne,
         Misthaufen,
         Herrenbanner,
@@ -170,7 +177,9 @@ impl Zier {
         Sitzstamm,
         Beutehaufen,
         Blumenzuber,
+        Asternzuber,
         Tannenzuber,
+        Standlaterne,
         Futterheu,
         Prellstein,
         Sandhaufen,
@@ -248,8 +257,10 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
-        Grossfeuer => [2.3, 2.3],
-        Blumenzuber | Tannenzuber => [0.82, 0.82],
+        Grossfeuer => [2.4, 2.4],
+        Grossasche => [2., 2.],
+        Blumenzuber | Asternzuber | Tannenzuber => [0.82, 0.82],
+        Standlaterne => [2.4, 1.8],
         Futterheu => [1.5, 1.3],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -323,8 +334,14 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Erntegaben => festzeit::erntegaben(w, saat),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
-            Blumenzuber => platz::zuber(w, o, true),
-            Tannenzuber => platz::zuber(w, o, false),
+            Grossasche => festzeit::grossasche(w),
+            Blumenzuber => platz::zuber(w, o, platz::Kuebel::Tulpen),
+            Asternzuber => platz::zuber(w, o, platz::Kuebel::Astern),
+            Tannenzuber => platz::zuber(w, o, platz::Kuebel::Tanne),
+            Standlaterne => {
+                let h = markt::masse(w).1;
+                dorf::lampe(w, bau, V(1., h - 0.5, -0.45));
+            }
             Futterheu => dorf::futterheu(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
@@ -416,7 +433,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 }
                 w.block(0.93, Eisen, METALL, V(0., 0.259, 0.411), V(0.188, 0.068, 0.027));
             }
-            Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, Some(bau), art),
+            Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, Some(bau), art, saat),
             Ruderboot => fischerei::boot(w, fischerei::ANSTRICH[saat as usize % fischerei::ANSTRICH.len()]),
             Grabkreuz | Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
             Kapellchen => kapelle(w, bau),
@@ -700,7 +717,114 @@ pub fn waesche(w: &mut Werk, farbe: V) {
         }
     }
 }
-pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
+/// The cover of a trader's wagon, in the order of `regeln::markt::Gast`: its cloth, the other one, and which of the four lengths from
+/// the back to the front are of the first. The colour is that of his stall. A new trader is one line.
+const PLANEN: [(V, V, [bool; 4]); 4] = [
+    (markt::TUCH[5], V(0.5, 0.36, 0.2), [true, false, true, true]),
+    (markt::TUCH[0], LEINEN, [true, false, false, true]),
+    (markt::TUCH[4], V(1.1, 0.62, 0.14), [true, false, true, false]),
+    (LEINEN, markt::TUCH[2], [true, true, false, true]),
+];
+pub const PLANENARTEN: u64 = PLANEN.len() as u64;
+/// The linen over the hoops: it sags between them, hangs over the rails, is drawn together in front and tied back behind.
+fn plane(w: &mut Werk, m: V, x: f32, t: f32, art: u64) {
+    let (a, b, wo) = PLANEN[(art % PLANENARTEN) as usize];
+    // Along one bay, and round the hoop.
+    let (k, n) = if w.nah { (4, 18) } else { (1, 6) };
+    const RAND: f32 = 0.717;
+    // `i` runs from the hem on the right over the top to the one on the left.
+    let punkt = |z: f32, i: usize| {
+        let q = (z / t + 1.) * 2.;
+        let sack = (q.fract() * PI).sin();
+        let falte = 0.012 * (i as f32 * 2.3 + q * 5.).sin() * sack;
+        if i == 0 || i == n + 2 {
+            let s = if i == 0 { 1. } else { -1. };
+            return m + V(s * (x * 1.15 + falte), RAND - 0.13 - 0.05 * sack, z);
+        }
+        let w = PI * (i - 1) as f32 / n as f32;
+        let r = 1. - 0.075 * sack * w.sin() + falte;
+        m + V(x * 1.12 * w.cos() * r, RAND + 0.93 * w.sin() * r, z)
+    };
+    let ringe = 4 * k + 1;
+    let ring = |j: usize| (0..n + 3).map(|i| punkt(t * (2. * j as f32 / (ringe - 1) as f32 - 1.), i)).collect::<Vec<_>>();
+    // The weave runs on without a seam: round the hoop, and along the wagon.
+    let bogen = ring(0).windows(2).scan(0., |s, p| Some(std::mem::replace(s, *s + (p[1] - p[0]).lang()))).chain([3.4]).collect::<Vec<_>>();
+    for j in 0..ringe - 1 {
+        let (p, q) = (ring(j), ring(j + 1));
+        let c = if wo[j / k] { a } else { b };
+        let mitte = m + Y * RAND;
+        for i in 0..n + 2 {
+            let normal = |r: &[V], i: usize| {
+                let v = r[i] - mitte;
+                V(v.0 / x, (v.1 / 0.93).max(0.), 0.).eins()
+            };
+            let ecken = [p[i], p[i + 1], q[i + 1], q[i]];
+            let aussen = [normal(&p, i), normal(&p, i + 1), normal(&q, i + 1), normal(&q, i)];
+            w.gebogen(0.784, Tuch, c, &ecken, &aussen, 0.);
+            let bild = [[bogen[i], p[0].2], [bogen[i + 1], p[0].2], [bogen[i + 1], q[0].2], [bogen[i], q[0].2]];
+            w.bild(Tuch, &bild);
+            // Seen from within it is darker, the light comes through the weave.
+            w.gebogen(0.784, Tuch, c * 0.62, &[ecken[3], ecken[2], ecken[1], ecken[0]], &[-aussen[3], -aussen[2], -aussen[1], -aussen[0]], 0.);
+            w.bild(Tuch, &[bild[3], bild[2], bild[1], bild[0]]);
+        }
+    }
+    let vorn = ring(ringe - 1);
+    let mitte = m + V(0., RAND + 0.4, t + 0.05);
+    let schnur = V(0.36, 0.27, 0.16);
+    if !w.nah {
+        for i in 1..=n {
+            w.flaeche(0.82, Tuch, a * 0.8, &[vorn[i], vorn[i + 1], mitte]);
+        }
+        return;
+    }
+    // In front a cord runs through the hem and draws it together to a hole as large as a head.
+    let loch = |i: usize, r: f32, z: f32| {
+        let w = PI * 2. * i as f32 / (2 * n) as f32;
+        mitte + V(r * w.cos(), r * 0.9 * w.sin(), z)
+    };
+    for i in 0..2 * n {
+        let rand = |i: usize| {
+            let i = i % (2 * n);
+            if i <= n { vorn[i + 1] } else { m + V(x * 1.12 * (2. * (i - n) as f32 / n as f32 - 1.), RAND, t) }
+        };
+        let zug = |i: usize| loch(i, if i % 2 == 0 { 0.2 } else { 0.155 }, if i % 2 == 0 { 0.035 } else { -0.02 });
+        for (p, c) in [([rand(i), rand(i + 1), zug(i + 1), zug(i)], a), ([zug(i), zug(i + 1), rand(i + 1), rand(i)], a * 0.5)] {
+            // The four corners of a fold do not lie in one plane.
+            for p in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
+                w.flaeche(0.82, Tuch, c * if i % 2 == 0 { 1. } else { 0.86 }, &p);
+            }
+        }
+        w.rund(0.84, Tuch, schnur, loch(i, 0.2, 0.03), loch(i + 1, 0.2, 0.03), 0.018);
+    }
+    // Behind it is open, for he takes his goods out there. The two halves are tied to the last hoop.
+    for s in [-1., 1.] {
+        let saum = |h: f32, j: usize| {
+            // Drawn in where it is tied, wide above and below.
+            let eng = 1. - 0.66 * (-((h - 0.42) / 0.26f32).powi(2)).exp();
+            let oben = (1. - (h / 0.93).powi(2)).max(0.).sqrt();
+            let aussen = x * 1.12 * if h > 0. { oben } else { 1. };
+            let breit = (0.34 * eng).min(aussen * 0.9);
+            m + V(s * (aussen - breit * j as f32 / 4.), RAND + h, -t - 0.03 - if j % 2 == 0 { 0. } else { 0.055 * eng + 0.01 })
+        };
+        // The hem ends above the tailboard, so the wind can take it either way.
+        w.lose(m.1 + RAND + 0.36, |w| {
+            for i in 0..7 {
+                let (u, o) = (0.02 + 0.11 * i as f32, 0.02 + 0.11 * (i + 1) as f32);
+                for j in 0..4 {
+                    let p = [saum(u, j), saum(u, j + 1), saum(o, j + 1), saum(o, j)];
+                    w.flaeche(0.8, Tuch, a, &p);
+                    w.flaeche(0.8, Tuch, a * 0.6, &[p[3], p[2], p[1], p[0]]);
+                }
+            }
+        });
+        let k = saum(0.42, 2);
+        w.rund(0.83, Tuch, schnur, k - Y * 0.016, k + Y * 0.016, 0.062);
+    }
+}
+/// Where the ring of the lantern hangs on a wagon behind an ox.
+pub const LATERNENARM: [f32; 3] = [0.77, 1.75, 0.46];
+/// `sorte` is the trader, for his cover.
+pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier, sorte: u64) {
     let hand = art == Handkarren;
     let r = if hand { 0.389 } else { 0.562 };
     let x = if hand { 0.411 } else { 0.689 };
@@ -709,16 +833,15 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
     let m = V(0., r + 0.156, z);
     for j in if hand { &[0.][..] } else { &[-0.585, 0.585] } {
         let p = V(0., r, z + j);
-        let achse = |w: &mut Werk| {
-            w.rund(0.18, Balken, EICHE, -X * (x + 0.234), X * (x + 0.234), 0.076);
-            for s in [-1., 1.] {
-                w.lokal(X * ((x + 0.162) * s), -Z, |w| gewerbe::wagenrad(w, X * 0., r, 0.18));
+        w.rund(0.18, Balken, EICHE, p - X * (x + 0.234), p + X * (x + 0.234), if hand { 0.05 } else { 0.07 });
+        // Each wheel turns for itself: in a bend the outer one has further to go.
+        for s in [-1., 1.] {
+            let (o, rad) = (p + X * ((x + 0.162) * s), |w: &mut Werk| w.lokal(X * 0., -Z, |w| gewerbe::wagenrad(w, X * 0., r, 0.18)));
+            if let Some(b) = bau.as_deref_mut() {
+                w.dreh(b, o, X, rad);
+            } else {
+                w.lokal(o, X, rad);
             }
-        };
-        if let Some(b) = bau.as_deref_mut() {
-            w.dreh(b, p, X, achse);
-        } else {
-            w.lokal(p, X, achse);
         }
         if w.nah {
             w.block(0.27, Balken, EICHE, p + Y * 0.082, V(2. * x, 0.117, 0.136));
@@ -749,7 +872,9 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
             w.block(0.58, Brett, HOLZ, m + Y * y + Z * (s * t), V(x * 2., h, 0.082));
             let n = 4;
             for j in 0..n {
-                w.block(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32), V(0.074, 0.62 / n as f32, 2. * t));
+                // Laid along the cart, or their grain stands upright.
+                let q = p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32);
+                w.balken(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), q - Z * t, q + Z * t, 0.62 / n as f32, 0.074);
             }
         }
         if hand {
@@ -765,6 +890,11 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
         w.rund(0.5, Balken, HOLZ, kopf + V(-0.45, 0.075, 0.), kopf + V(0.45, 0.075, 0.), 0.052);
         if w.nah {
             w.rund(0.3, Eisen, METALL, kopf - Y * 0.09, kopf + Y * 0.135, 0.038);
+            // An arm for the lantern, see LATERNENARM.
+            let arm = V(LATERNENARM[0], LATERNENARM[1], LATERNENARM[2]);
+            w.brett(0.72, EICHE, V(arm.0, m.1 + 0.3, z + t - 0.058), V(arm.0, arm.1 + 0.14, z + t - 0.058), 0.06);
+            w.brett(0.74, EICHE, V(arm.0, arm.1 + 0.07, z + t - 0.09), arm + Y * 0.07 + Z * 0.05, 0.045);
+            w.rund(0.76, Eisen, METALL, arm + Y * 0.05, arm - Y * 0.01, 0.014);
             for s in [-1., 1.] {
                 w.rund(0.55, Eisen, METALL, kopf + V(0.385 * s, 0.075, 0.), kopf + V(0.425 * s, 0.075, 0.), 0.066);
             }
@@ -773,28 +903,31 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
     if art != Haendlerwagen {
         return;
     }
-    let n = if w.nah { 16 } else { 6 };
-    let punkt = |i: i32| {
-        let a = PI * i as f32 / n as f32;
-        m + V(x * 1.096 * a.cos(), 0.717 + 0.908 * a.sin(), 0.)
-    };
-    for j in 0..=4 {
-        let p = Z * (t * (j as f32 * 0.5 - 1.));
-        for i in 0..n {
-            let a = punkt(i);
-            let b = punkt(i + 1);
-            if w.nah {
-                w.brett(0.681, EICHE, a + p, b + p, 0.063);
+    if w.nah {
+        let punkt = |i: i32| {
+            let a = PI * i as f32 / 16.;
+            m + V(x * 1.096 * a.cos(), 0.717 + 0.908 * a.sin(), 0.)
+        };
+        for j in -2..=2 {
+            for i in 0..16 {
+                let p = Z * (t * j as f32 * 0.5);
+                w.brett(0.681, EICHE, punkt(i) + p, punkt(i + 1) + p, 0.05);
             }
-            if j == 4 {
-                continue;
-            }
-            let d = Z * (t * 0.5);
-            let c = if j == 0 || j == 3 { BLAU } else { LEINEN };
-            w.flaeche(0.784, Tuch, c, &[a + p, b + p, b + p + d, a + p + d]);
-            w.flaeche(0.784, Tuch, c, &[a + p + d, b + p + d, b + p, a + p]);
+        }
+        // What one needs on the road: a keg of water in front, and a bucket for the ox below the bed.
+        let fass = m + V(-0.32, 0.24, t + 0.17);
+        w.rund(0.87, Brett, HOLZ * 0.9, fass - X * 0.2, fass + X * 0.2, 0.125);
+        for s in [-1., 1.] {
+            w.rund(0.88, Eisen, METALL, fass + X * (0.13 * s - 0.018), fass + X * (0.13 * s + 0.018), 0.132);
+            w.block(0.86, Brett, EICHE, fass + V(0.13 * s, -0.13, -0.05), V(0.05, 0.05, 0.28));
+        }
+        let eimer = m + V(0.2, -0.42, -t + 0.16);
+        w.kranz(0.89, Brett, HOLZ * 1.1, eimer, &[(0., 0.), (0.1, 0.), (0.135, 0.24), (0.115, 0.24), (0.09, 0.05), (0., 0.05)], 10);
+        for s in [-1., 1.] {
+            w.rund(0.89, Eisen, METALL, eimer + V(0.12 * s, 0.22, 0.), m + V(0.2, -0.07, -t + 0.16), 0.014);
         }
     }
+    plane(w, m, x, t, sorte);
 }
 /// The village chapel: rubble foot, plaster with dressed corners, arched windows, slate, and a bell in a turret on the ridge.
 fn kapelle(w: &mut Werk, bau: &mut Bau) {

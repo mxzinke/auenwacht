@@ -291,7 +291,7 @@ impl Truppe {
                 d.queue_free();
                 return false;
             }
-            let t = zeit + *b as f32;
+            let t = zeit + (*b % 97) as f32;
             let flackert = 1. + 0.09 * (t * 8.3).sin() + 0.07 * (t * 21.1).sin() + 0.05 * (t * 3.7).sin();
             licht.set_param(Param::ENERGY, 3.2 * *kraft * nacht.max(0.15) * flackert);
             d.set_emission_energy(0.55 * *kraft * nacht * flackert);

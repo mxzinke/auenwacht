@@ -165,6 +165,7 @@ pub(super) fn leer() -> Bau {
         plaetze: vec![],
         lichter: vec![],
         rauch: vec![],
+        dampf: vec![],
         stufen: vec![],
         ohne: 0,
         schild: Default::default(),

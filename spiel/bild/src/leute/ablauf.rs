@@ -33,6 +33,9 @@ impl Figur {
                     0.
                 } else if boden(&clip) != boden(&self.clip) && m.haltung != Haltung::Aufschrecken {
                     0.85
+                } else if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Aufstehen) && welt.am_tisch(m.ort) {
+                    // Down behind the table and up again with a straight back.
+                    if m.haltung == Haltung::Hinsetzen { 1.2 } else { 0.9 }
                 } else {
                     0.28
                 };
@@ -89,8 +92,7 @@ impl Figur {
         } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
             match m.plan.front() {
                 Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => {
-                    // From the shoulder it only goes down as far as the trestle.
-                    let ganz = if m.haltung == Haltung::Ablegen && noch(m, Haltung::Saegen) > 0 { BOCKTIEF } else { c.dauer };
+                    let ganz = nur_bis(m).filter(|_| m.haltung == Haltung::Ablegen).unwrap_or(c.dauer);
                     (ganz - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer
                 }
                 _ => 1.,
@@ -99,6 +101,9 @@ impl Figur {
             zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
             t / c.tempo
+        } else if c.tempo > 0. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
+            // Foot behind foot.
+            -m.tempo / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {
             if eigen { self.fahrt / c.tempo } else { m.tempo / c.tempo }
         } else if m.gegner.is_some()
@@ -167,7 +172,8 @@ impl Figur {
                     Haltung::Hacken if self.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                     Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
                     Haltung::Saegen => ort += Vector3::UP * 0.358,
-                    Haltung::Schmieden => ort += vor * 0.25 - Vector3::UP * 0.119,
+                    // Where the hammer meets the iron, a hand to the right of the middle.
+                    Haltung::Schmieden => ort += vor * 0.02 - Vector3::UP * 0.119 - Vector3::new(blick.cos(), 0., -blick.sin()) * 0.084,
                     _ => {}
                 }
                 let was = match laut(m) {

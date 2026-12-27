@@ -283,7 +283,8 @@ impl Welt {
         self.beutel.push(Beutel { id: self.naechste, ort, taler });
         if m.id % 2 == 0 {
             self.buch.rein[Waffen as usize] += 1;
-            self.lege_hin(neben(1., 1.6), Waffen, 1);
+            let daneben = Some(neben(1., 1.6)).filter(|&o| self.karte.gut(o)).unwrap_or(m.ort);
+            self.lege_dazu(daneben, Waffen, 1);
         }
     }
     /// By daylight somebody bends down for it.

@@ -1,6 +1,10 @@
 use super::*;
 use std::f32::consts::FRAC_PI_2;
 
+/// How high the flags of the store lie, and the step before them: half as wide, and as high.
+pub const STEINBODEN: f32 = 0.18;
+pub const STUFE: [f32; 2] = [1.705, 0.098];
+
 pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
     if art == Fischer {
         return fischerei::steg(w, bau);
@@ -13,9 +17,9 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
     let e = t / 2. - 0.16;
     let farbe = GRAUHOLZ * w.los.zw(0.78, 1.08);
     if gross {
-        w.block(0.077, Bruchstein, STEIN, -Y * 0.31, V(b, 0.98, t));
+        w.block(0.077, Bruchstein, STEIN, Y * (STEINBODEN - 0.49), V(b, 0.98, t));
     }
-    let boden = if gross { 0.18 } else { 0.04 };
+    let boden = if gross { STEINBODEN } else { 0.04 };
     let n = if gross { 4 } else { 2 };
     for r in [-1., 1.] {
         let oben = V(r * a, h - 0.09, 0.);
@@ -166,7 +170,7 @@ fn lager(w: &mut Werk, bau: &mut Bau) {
             }
         }
     }
-    w.block(1., Bruchstein, STEIN, V(0., 0.049, 4.676), V(3.41, 0.098, 0.38));
+    w.block(1., Bruchstein, STEIN, V(0., STUFE[1] * 0.5, 4.676), V(STUFE[0] * 2., STUFE[1], 0.38));
 }
 
 /// Two sawhorses with the trunk across them. Its left end lies free: there the saw goes in.

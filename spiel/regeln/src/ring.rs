@@ -357,7 +357,7 @@ impl Welt {
             b.verbaut = b.preis();
             let (tuer, rest) = (b.tuer(), std::mem::take(&mut b.lager));
             for (w, n) in rest.paare() {
-                self.lege_hin(tuer, w, n);
+                self.lege_dazu(tuer, w, n);
             }
         }
         self.hof_geaendert();

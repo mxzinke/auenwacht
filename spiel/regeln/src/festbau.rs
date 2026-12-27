@@ -258,6 +258,9 @@ impl Welt {
             let zur_mitte = (m.ort[0] - o[0]).atan2(m.ort[1] - o[1]);
             v.push(Aufbau::neu(zeit.tisch(), o, if zeit.tisch() == Festding::Tisch { 0.3 * k } else { zur_mitte }));
         }
+        if mitte == Festding::Grossfeuer {
+            v[1].ort = self.feuerplatz(m, &[&v[..1], &v[2..]].concat());
+        }
         if mitte == Festding::Maibaum {
             // Last, so that nothing stands in the way of the dance.
             let ort = self.maiplatz(|w, r| m.neben_buehne(self.land.strasse(), w, r), &v);
@@ -320,7 +323,7 @@ impl Welt {
         (0..16).map(|k| k as f32 / 16. * TAU).max_by(|a, b| wert(*a).total_cmp(&wert(*b))).unwrap_or(0.)
     }
     /// Where this load lies the rest of the year: in one of the nearest houses.
-    fn festlager(&self, o: Ort, nr: usize) -> &Bau {
+    pub(crate) fn festlager(&self, o: Ort, nr: usize) -> &Bau {
         let nahe = self.feier.as_ref().map_or(&[][..], |f| &f.lager);
         let v: Vec<&Bau> = nahe.iter().filter_map(|l| self.bau(l.0)).filter(|b| b.fertig()).collect();
         v.get(nr % v.len().max(1))
@@ -361,7 +364,7 @@ impl Welt {
     }
     /// Nobody takes a stage apart in the dark: whatever needs a ladder on the square waits for the morning.
     fn dran(&self, f: &Feier, a: &Aufbau) -> bool {
-        !f.baut_ab() || self.stunde() < 20. || f.dinge.iter().all(|x| x.was != Festding::Buehne) || matches!(a.was, Festding::Tisch | Festding::Bude)
+        !f.baut_ab() || f.kalt(a, self.zeit) && (self.stunde() < 20. || f.dinge.iter().all(|x| x.was != Festding::Buehne) || matches!(a.was, Festding::Tisch | Festding::Bude))
     }
     /// Once a second, before and after a feast: enough hands, not more than needed.
     pub(crate) fn trupp_rufen(&mut self, f: &Feier) {
@@ -571,7 +574,8 @@ impl Welt {
             Festding::Kette => (a.dreh + if nr % 2 == 0 { FRAC_PI_2 } else { -FRAC_PI_2 }, 3.),
             Festding::Bude => (a.dreh + [0.5, -0.5, PI, 0.][nr as usize % 4], 2.),
             Festding::Tanne if nr > 1 => (a.dreh + 1.2 * if nr % 2 == 0 { 1. } else { -1. }, 2.2),
-            Festding::Grossfeuer => (a.dreh + 1.6 * nr as f32, 1.3),
+            // Not on its ring of stones.
+            Festding::Grossfeuer => (a.dreh + 1.6 * nr as f32, 1.6),
             // Behind the post, in front the crown is bound.
             Festding::Krone => (a.dreh + PI + 0.75 * (nr as f32 - 2.), 1.3),
             // Sheaf and basket side by side, not one in the other.
@@ -707,13 +711,15 @@ impl Welt {
         true
     }
     pub(crate) fn bau_ab(&mut self, m: &mut Mensch, id: u32, k: u8) -> bool {
-        let Some(a) = self.feier.as_mut().filter(|f| f.id == id).and_then(|f| f.dinge.get_mut(k as usize)) else { return false };
+        let Some(f) = self.feier.as_mut().filter(|f| f.id == id) else { return false };
+        let last = f.dinge.get(k as usize).and_then(|a| f.last(a, a.geholt.checked_sub(1)?));
+        let Some(a) = f.dinge.get_mut(k as usize) else { return false };
         if a.geholt <= a.was.verbaut(a.stand) || m.festlast.is_some() {
             return false;
         }
         a.geholt -= 1;
         a.da = a.geholt > 0;
-        m.festlast = Some(a.was.lasten()[a.geholt as usize]);
+        m.festlast = last;
         true
     }
     pub(crate) fn leiter_um(&mut self, m: &mut Mensch, id: u32, k: u8, nr: u8, hin: bool) -> bool {
@@ -754,7 +760,8 @@ impl Welt {
                     continue;
                 }
                 Festding::Kette => continue,
-                Festding::Grossfeuer => [2.2, 2.2],
+                // Whoever lights it reaches over the stones, once it burns nobody comes so near.
+                Festding::Grossfeuer => [2.4, 2.4],
                 Festding::Gaben => [1.1, 1.],
                 Festding::Krone => {
                     // Its ribbons hang down to the heads.

@@ -109,6 +109,12 @@ pub const STANDBAU: f32 = 13.5;
 fn stand_auf(p: &mut VecDeque<Tun>) {
     p.extend([(Haltung::Klopfen, 7.), (Haltung::Strecken, 3.7), (Haltung::Verkaufen, STANDBAU - 10.7)].map(|(h, d)| Tun::Tu(h, d, Wirkung::Nichts)));
 }
+/// The goods first, then the cloth, the posts last.
+fn stand_nieder(p: &mut VecDeque<Tun>) {
+    p.extend([(Haltung::Heben, 1.8), (Haltung::Strecken, 3.7), (Haltung::Klopfen, 4.1)].map(|(h, d)| Tun::Tu(h, d, Wirkung::Nichts)));
+}
+/// The lime tree on the square, seen from the well.
+pub const LINDE: Ort = [-7.8, 6.05];
 /// Where the road comes into the valley.
 pub(crate) const STRASSE: Ort = [-34., 74.];
 /// Loads of cabbage the corn dealer lends each family in winter, and at least so many.
@@ -549,9 +555,8 @@ impl Welt {
             return;
         }
         self.staende[i].da = false;
-        // The goods first, then the cloth, the posts last.
         p.push_back(Tun::Schau(blick));
-        p.extend([(Haltung::Heben, 1.8), (Haltung::Strecken, 3.7), (Haltung::Klopfen, 4.1)].map(|(h, d)| Tun::Tu(h, d, Wirkung::Nichts)));
+        stand_nieder(p);
     }
     /// Whoever wants to sell at nine sets out in time: before daybreak each looks how long the way is, one per tick.
     pub(crate) fn markt_vorbereiten(&mut self, takt: u64) {
@@ -703,7 +708,8 @@ impl Welt {
                 let n = self.haendler[i].gast.name().to_string();
                 self.melde(Was::HaendlerWeg(n), m.ort);
                 // The stall comes down before the ox pulls.
-                p.push_back(Tun::Tu(Haltung::Heben, 8., Wirkung::Nichts));
+                p.push_back(Tun::Schau(self.haendler[i].blick));
+                stand_nieder(&mut p);
                 return p;
             }
             if !self.haendler[i].geschlafen
@@ -760,11 +766,21 @@ impl Welt {
                 return self.anfahrt(m.ort, self.haendler[i].platz, self.haendler[i].blick);
             }
             self.haendler[i].da = true;
+            // The last steps up to the counter: the stall goes up where he should stand, not where the ox has stopped him.
+            let Haendler { platz, blick, .. } = self.haendler[i];
+            if crate::abstand(m.ort, platz) > 0.3 && self.karte.gut(platz) {
+                p.extend([Tun::Geh(platz), Tun::Schau(blick)]);
+            }
             stand_auf(&mut p);
             if self.standgeld() > 0 && !self.haendler[i].geschlafen {
                 p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Standgeld(id)));
             }
             return p;
+        }
+        // Whoever has been jostled aside goes back behind his counter.
+        let Haendler { platz, blick, .. } = self.haendler[i];
+        if (0.45..3.).contains(&crate::abstand(m.ort, platz)) && self.karte.gut(platz) && self.frei_fuer(m.id, platz) {
+            p.extend([Tun::Geh(platz), Tun::Schau(blick)]);
         }
         let was = [Haltung::Reden, Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(4)];
         p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
@@ -832,7 +848,7 @@ impl Welt {
         self.buch.rein[w as usize] += n as i64;
         match self.dinge.iter_mut().find(|d| d.ware == w && crate::abstand(d.ort, ort) < 0.1) {
             Some(d) => d.menge += n,
-            None => self.lege_hin(ort, w, n),
+            None => self.lege_dazu(ort, w, n),
         }
         if let Some(m) = self.leute.iter_mut().find(|m| m.rolle == Rolle::Haendler(id) && !matches!(m.haltung, Haltung::Ablegen)) {
             m.plan.clear();

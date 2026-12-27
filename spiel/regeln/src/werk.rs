@@ -26,6 +26,7 @@ impl Art {
             Schmiede => (&[[-0.85, 1.9], [-0.85, 0.45]], &[[-0.85, 0.45], [-0.85, 1.9]]),
             Braukeller => (&[[0.72, 1.8], [0.72, 0.4]], &[[0.2, 0.35]]),
             Salzerei => (&[[0.75, 1.5], [0.6, 0.5]], &[[0.4, 0.2]]),
+            // Round the heap and before the end of the rails.
             Stollen => (&[], &[[0.95, 3.15]]),
             // Round the sawn lengths beside the block.
             Holzfaeller => (&[], &[[-0.76, 0.36]]),
@@ -42,8 +43,8 @@ pub const LEERFASS: (Ort, Ort) = ([-1.3, 0.28], [-1.95, 0.28]);
 /// Where the salter turns to the open tub, and where the small casks stand beside it that he fills out of it.
 pub const LAKE: (Ort, Ort) = ([-0.42, 0.4], [-1.28, 0.4]);
 pub const FAESSCHEN: Ort = [-0.93, -0.18];
-/// So long he bends down until the basket stands on the table.
-pub const AUF_DEN_TISCH: f32 = 0.2;
+/// So long it takes until the basket or the sack stands on the table.
+pub const AUF_DEN_TISCH: f32 = 0.45;
 /// The miller at the end of the slide, and the sack under it.
 pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
 /// Before the door of the tavern, where it gets swept.
@@ -60,7 +61,20 @@ pub const UNTERSTE: u16 = 4;
 pub const HUBZEIT: f32 = 5.6;
 const SENKEN: f32 = 1.2;
 const UMWEG: f32 = 9.;
+/// Where the mine car stands on its rails, and how far behind its middle whoever pushes it walks: zimmerei::stollen::SCHUB and the arms of the clip `schieben`.
+pub const LORE: f32 = 1.946;
+pub const LORENWEG: f32 = 1.105;
+/// So deep in the mountain nobody sees them any more, and still nobody passes them behind it; and beside the rails the way of whoever pushes none.
+const TIEF: f32 = -3.9;
+const NEBENWEG: f32 = 1.05;
+/// Before the wheel over the shaft, and its hub. And from where the basket is taken off the rope.
+pub const SCHACHT: (Ort, Ort) = ([2.85, 1.74], [2.85, 1.27]);
+pub const SCHACHTKORB: (Ort, Ort) = ([1.95, 1.2], [2.67, 0.6]);
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
+/// The basket stands beside whoever breaks its ore on the heap, not under the pick.
+pub fn neben_der_halde([x, z]: Ort) -> Ort {
+    [x + 0.46, z + 0.2]
+}
 /// From the middle of a hole to whoever digs it.
 const GRABWEIT: f32 = 0.75;
 /// The middle of the trunk on the two trestles of the saw, and of the boards that lie there afterwards.
@@ -72,6 +86,8 @@ pub const ZURUECK: f32 = 3.6;
 pub const BOCKHOCH: f32 = 0.79;
 /// So long a trunk takes from the shoulder down onto it.
 pub const AUF_DEN_BOCK: f32 = 0.8;
+/// Between table and oven, before the sacks of flour beside it.
+pub const MEHLPLATZ: Ort = [-1.62, 2.16];
 /// Round the corner of the baker's table, before the loaves on it and where to look there, and from the oven to the baskets.
 pub const BACKGANG: [Ort; 4] = [[0., 2.4], [1.1, 3.07], [-0.6, 3.07], [1.407, 1.945]];
 /// Behind the two anglers, and where the empty baskets are stacked.
@@ -96,6 +112,12 @@ pub fn saegt(m: &Mensch) -> Option<(f32, f32)> {
 }
 
 impl Bau {
+    /// A place in the frame of the house, the way back from `welt`.
+    pub fn lokal(&self, p: Ort) -> Ort {
+        let (s, c) = self.dreh.sin_cos();
+        let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
+        [d[0] * c - d[1] * s, d[0] * s + d[1] * c]
+    }
     pub fn werk(&self) -> Option<(Ort, Ort)> {
         self.art.werkplatz().map(|(o, z)| (self.welt(o), self.welt(z)))
     }
@@ -162,11 +184,18 @@ impl Bau {
                 p
             }
             Backstube => {
-                // Kneaded and shaped, off the table with the peel, into the oven, and when it smells right out again and into the baskets.
+                // A sack of flour onto the table. Kneaded and shaped, off the table with the peel, into the oven, and when it smells right out again and into the baskets.
                 let [ecke, vor, laibe, korb] = BACKGANG;
                 let (o, z) = self.backofen().unwrap();
+                let (tisch, teig) = self.werk().unwrap();
                 vec![
-                    tu(Haltung::Kneten, (dauer - 27.) * zaeh),
+                    geh(MEHLPLATZ),
+                    Tun::Schau(self.eingabe(Mehl).unwrap().1),
+                    tu(Haltung::Heben, 1.2),
+                    Tun::Geh(tisch),
+                    Tun::Schau(teig),
+                    tu(Haltung::Ablegen, AUF_DEN_TISCH),
+                    tu(Haltung::Kneten, (dauer - 32.) * zaeh),
                     geh(ecke),
                     geh(vor),
                     schau(laibe),
@@ -239,19 +268,6 @@ impl Bau {
                     Tun::Tu(Haltung::Abfuellen, 15., fertig),
                 ]
             }
-            Stollen => {
-                // Hewn below, brought up in the basket, and broken on the heap.
-                vec![
-                    Tun::Geh(self.tuer()),
-                    Tun::Schau(self.ort),
-                    Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),
-                    tu(Haltung::Graben, dauer * 0.55 * zaeh),
-                    geh(HALDE[0].0),
-                    schau(HALDE[0].1),
-                    tu(Haltung::Ablegen, 1.2),
-                    Tun::Tu(Haltung::Brechen, (dauer * 0.45 - 5.) * zaeh, fertig),
-                ]
-            }
             Steinbruch => {
                 let hub = if self.lager[Stein] >= UNTERSTE { HUBZEIT + SENKEN + UMWEG } else { 0. };
                 vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh - hub, fertig)]
@@ -280,6 +296,73 @@ impl Bau {
             }
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
         }
+    }
+    /// One basket of ore. The first pushes the empty car into the mountain and brings it out full, the second goes in beside it and turns
+    /// his basket up the shaft. `ort`: where he comes from. What the ways cost is taken off the digging.
+    pub(crate) fn schicht(&self, ort: Ort, zweiter: bool, dauer: f32, zaeh: f32, fertig: Wirkung) -> Vec<Tun> {
+        let id = self.id;
+        let tu = |h, t| Tun::Tu(h, t, Wirkung::Werkt(id));
+        let schau = |o: Ort| Tun::Schau(self.welt(o));
+        let geh = |o: Ort| Tun::Geh(self.welt(o));
+        let gang = |o: Ort| Tun::Gang(self.welt(o));
+        let rein = Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id));
+        let (platz, sieht) = HALDE[zweiter as usize];
+        let mut p = if zweiter {
+            let [x, z] = self.lokal(ort);
+            let am_haufen = x.abs() < 3.5 && z < 2.7;
+            let (vor, ecke) = ([NEBENWEG, 0.95], [1.9, 1.74]);
+            vec![
+                geh(if am_haufen { ecke } else { [0.85, 3.3] }),
+                gang(vor),
+                gang([NEBENWEG, TIEF]),
+                rein,
+                tu(Haltung::Graben, (dauer * 0.55 - 16.) * zaeh),
+                gang(vor),
+                gang(ecke),
+                gang(SCHACHT.0),
+                schau(SCHACHT.1),
+                tu(Haltung::Haspeln, HUBZEIT),
+                gang(ecke),
+                gang(SCHACHTKORB.0),
+                schau(SCHACHTKORB.1),
+                tu(Haltung::Heben, 1.2),
+                gang(ecke),
+            ]
+        } else {
+            let (seite, lore) = ([0.92, LORE], [0., LORE]);
+            vec![
+                geh([0., LORE + LORENWEG]),
+                schau([0., 0.]),
+                gang([0., TIEF]),
+                rein,
+                tu(Haltung::Graben, (dauer * 0.55 - 10.) * zaeh),
+                gang([0., LORE - LORENWEG]),
+                gang([0.9, 0.95]),
+                gang(seite),
+                schau(lore),
+                tu(Haltung::Heben, 1.2),
+            ]
+        };
+        p.extend([geh(platz), schau(neben_der_halde(platz)), tu(Haltung::Ablegen, 1.2), schau(sieht), Tun::Tu(Haltung::Brechen, (dauer * 0.45 - 5.) * zaeh, fertig)]);
+        p
+    }
+    /// The way out for whoever is called away in the middle of the mountain: from where, to the mouth, and on between car and heap.
+    pub(crate) fn aus_dem_berg(&self, m: &Mensch, allein: bool) -> Option<[Ort; 4]> {
+        let [x, z] = self.lokal(m.ort);
+        let drin = m.drin == Some(self.id);
+        if self.art != Stollen || !self.fertig() || !drin && (x.abs() > 1.3 || !(TIEF - 0.05..0.3).contains(&z)) {
+            return None;
+        }
+        // Older games have both of them before the mouth.
+        let (von, x) = if z > 0.3 { (TIEF, if allein { 0. } else { NEBENWEG }) } else { (z, x) };
+        let vor = LORE - LORENWEG;
+        Some([[x, von], [x, vor], [0.95, vor], [0.95, 4.2]].map(|o| self.welt(o)))
+    }
+    /// He has the mine car before him: 1 out of the mountain, -1 into it.
+    pub fn schiebt(&self, m: &Mensch) -> Option<f32> {
+        let Some(&Tun::Gang(ziel)) = m.plan.front().filter(|_| self.art == Stollen) else { return None };
+        let ([x, z], [nach, tief]) = (self.lokal(m.ort), self.lokal(ziel));
+        (x.abs().max(nach.abs()) < 0.1 && (TIEF - 0.1..LORE + LORENWEG + 0.1).contains(&z)).then(|| (tief - z).signum())
     }
     /// From one place on a stage to another nobody walks through the bench.
     pub(crate) fn um_die_bank(&self, von: Ort, nach: Ort) -> Vec<Ort> {
@@ -315,8 +398,7 @@ impl Bau {
             (Braukeller, Bier) => ([0.85, 0.35], [1.57, 0.35]),
             // Under the hook of the crane.
             (Steinbruch, Stein) => ([-1.55, -0.91], [-2.29, -0.91]),
-            (Stollen, Eisen) => ([0.92, 1.946], [0., 1.946]),
-            (Stollen, Kohle) => ([-2.32, 2.85], [-2.32, 2.122]),
+            (Stollen, Eisen | Kohle) => ([-2.32, 2.85], [-2.32, 2.122]),
             _ => return None,
         };
         Some((self.welt(q), self.welt(z)))
@@ -360,13 +442,15 @@ impl Welt {
             // Off the peel they slid into the baskets.
             self.bau_mut(id).unwrap().lager[w] += n;
             m.traegt = None;
+            // And the peel back to its post.
+            m.plan.extend([Tun::Geh(b.welt(BACKGANG[1])), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Werkt(id))]);
             return;
         }
         let mut p = VecDeque::new();
         // Between trestle and block there is less room than a field: straight through instead of looking for a way.
         let schritt = if b.art == Holzfaeller { Tun::Gang } else { Tun::Geh };
         let ablegen = |n, p: &mut VecDeque<Tun>| {
-            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| schritt(b.welt(q))));
+            p.extend(b.art.gang().1.iter().map(|&q| schritt(b.welt(q))));
             p.push_back(Tun::Geh(o));
             p.push_back(Tun::Schau(z));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), w, n)));

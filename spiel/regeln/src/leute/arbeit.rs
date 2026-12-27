@@ -101,7 +101,7 @@ impl Welt {
                     if !self.frei_fuer(m.id, o) {
                         return false;
                     }
-                    if !matches!(b.art, Braukeller | Saege | Salzerei) {
+                    if !matches!(b.art, Backstube | Braukeller | Saege | Salzerei) {
                         self.hinein(m, b, p);
                         p.push_back(Tun::Geh(o));
                         p.push_back(Tun::Schau(z));
@@ -255,17 +255,8 @@ impl Welt {
                 p.extend(b.griffe(BRECHEN, zaeh, Wirkung::Brocken(id)));
             }
             Weise::Stollen => {
-                p.extend(b.griffe(SCHUERFEN, zaeh, Wirkung::Brocken(id)));
-                let [erste, zweite] = crate::werk::HALDE;
-                if !self.frei_fuer(m.id, platz(erste.0)) {
-                    for t in p.iter_mut() {
-                        match t {
-                            Tun::Geh(o) if *o == platz(erste.0) => *o = platz(zweite.0),
-                            Tun::Schau(o) if *o == platz(erste.1) => *o = platz(zweite.1),
-                            _ => {}
-                        }
-                    }
-                }
+                let zweiter = !self.frei_fuer(m.id, platz(crate::werk::HALDE[0].0));
+                p.extend(b.schicht(m.ort, zweiter, SCHUERFEN, zaeh, Wirkung::Brocken(id)));
             }
             Weise::Acker | Weise::Weide => return self.feldtag(m, b, p),
             Weise::Herberge => return self.herbergsarbeit(m, b, p),
@@ -587,8 +578,7 @@ impl Welt {
         if da && ochse {
             self.anspannen(m, b, p);
         } else if da {
-            let [_, hier, blick] = self.stellplatz(b);
-            p.extend([Tun::Geh(hier), Tun::Schau(blick), Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Karre(soll))]);
+            self.karre_holen(m, b, p);
         }
         da
     }

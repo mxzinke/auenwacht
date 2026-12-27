@@ -4,7 +4,7 @@ from math import cos, pi, sin, tau
 
 import numpy as np
 
-from geraete import BLAU, GOLD, LEDER, ROT, _aussen, aehren, ballen, fisch, flechtkorb, kipp, kohlkopf, laib, niete, schnur, schwertklinge, viereck
+from geraete import BLAU, GOLD, LEDER, ROT, _aussen, aehren, ballen, fisch, flechtkorb, gurt, kipp, kohlkopf, laib, niete, schnur, schwertklinge, viereck
 from glb import Datei
 from werk import EISEN, HELL, HOLZ, LEINEN, MESSING, RINDE, SEIL, STAHL, Werk, X, Y, Z, eins, rauschen
 
@@ -30,7 +30,7 @@ def sack(w, ringe, farbe, zipfel=0.03, n=18, streifen=None, saat=0.0):
     return np.array(g)
 
 
-def fass(w, farbe, hoch, bauch, rand, n=15, deckel=True, eisen=EISEN):
+def fass(w, farbe, hoch, bauch, rand, n=15, deckel=True, eisen=EISEN, liegt=False):
     """Staves that swell to the middle, hoops, and a head sunk below the chimes."""
     q = [(t * hoch, rand + (bauch - rand) * sin(pi * t) ** 0.85) for t in (0, 0.2, 0.5, 0.8, 1)]
     w.profil(farbe, *q, n=n, stoff="dauben", um=4)
@@ -42,6 +42,13 @@ def fass(w, farbe, hoch, bauch, rand, n=15, deckel=True, eisen=EISEN):
     w.haut([[hoch * Y + s * k for k in kreis] for s in (rand, rand - 0.012)], HELL, "holz", normale=np.tile(Y, (2, n + 1, 1)))
     if deckel:
         w.deckel(innen[0][::-1], farbe, "dauben", Y, 3.4, X)
+    # The other head: one sees it on the shoulder and where a barrel lies.
+    t = 0.07 if liegt else 0.0
+    r = rand + (bauch - rand) * sin(pi * t) ** 0.85 - 0.012 * liegt
+    if liegt:
+        w.profil(dunkel, (0, rand - 0.012), (t * hoch, r), n=n, stoff="dauben", um=4, innen=True)
+        w.haut([[s * k for k in kreis] for s in (rand - 0.012, rand)], HELL, "holz", normale=np.tile(-Y, (2, n + 1, 1)))
+    w.deckel([t * hoch * Y + r * k for k in kreis], farbe, "dauben", -Y, 3.4, X)
     for t in (0.055, 0.25, 0.75, 0.945):
         a, b = (rand + (bauch - rand) * sin(pi * min(1, max(0, t + s * 0.027))) ** 0.85 for s in (-1, 1))
         w.band(t * hoch * Y, a + 0.001, 0.025, eisen, b + 0.001, n=n)
@@ -134,7 +141,7 @@ def ware(w):
     if name == "wein":
         # Lies on a small cradle, tapped at the head.
         t = Werk(None, "innen")
-        fass(t, (112, 58, 38), 0.44, 0.158, 0.13)
+        fass(t, (112, 58, 38), 0.44, 0.158, 0.13, liegt=True)
         t.stab(0.225 * Y + 0.146 * X, 0.225 * Y + 0.171 * X, 0.021, (126, 30, 38), 0.017, 9, stoff="glatt")
         w.dazu(t, 0.186 * Y - 0.22 * Z, 1, np.stack([Y, Z, X], 1))
         for s in (-1, 1):
@@ -174,9 +181,9 @@ def ware(w):
         w.kissen(0.0 * Y, [0.44, 0.33, 0.34], (228, 214, 180), "vlies", 6, 3.4, beule=0.13)
         for i in range(6):
             v = eins(np.array([cos(i * 2.4) * 0.9, 0.5 + 0.5 * sin(i * 1.7), sin(i * 2.4)]))
-            w.rund(v * [0.175, 0.125, 0.135], [0.062, 0.045, 0.055], (238, 226, 196) if i % 2 else (220, 205, 170), 8, "vlies", beule=0.2, m=4)
+            w.rund(v * [0.165, 0.118, 0.122], [0.062, 0.045, 0.055], (238, 226, 196) if i % 2 else (220, 205, 170), 8, "vlies", beule=0.2, m=4)
         for s in (-1, 1):
-            schnur(w, 0.1 * s * X, 0.166 * Y, 0.17 * Z, 0.009, n=11, m=4, eckig=3.2, knoten=0.172 * Y if s > 0 else None)
+            gurt(w, 0.1 * s, 0.009, n=14, weit=0.05, knoten=s > 0)
     if name == "eisen":
         # Forged bars, crossed so that they can be lifted.
         for j in range(3):
@@ -187,7 +194,7 @@ def ware(w):
                 stufen = [[m + a @ (x * 0.205 * X + s * (z * Z * 0.052 * (1 - 0.18 * (y > 0)) + y * Y * 0.041)) for y, z in ((1, 1), (-1, 1), (-1, -1), (1, -1))] for x, s in g]
                 w.keil(stufen, [(98, 104, 110), (84, 90, 97), (108, 110, 112)][(i + j) % 3], "eisen")
         for s in (-1, 1):
-            schnur(w, 0.1 * s * X + 0.056 * Y, 0.1 * Y, 0.168 * Z, 0.0085, n=12, m=4, eckig=2.1)
+            gurt(w, 0.1 * s, 0.0085, n=18, knoten=False)
     if name == "tuch":
         ballen(w, -0.082 * Z, 0.43, 0.08, ROT, 0.4)
         ballen(w, 0.084 * Z + 0.012 * X, 0.42, 0.081, BLAU, 1.9)
