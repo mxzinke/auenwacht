@@ -1,6 +1,7 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 mod art;
 mod dach;
+mod geruest;
 mod pruefen;
 mod setzen;
 mod stand;
@@ -12,6 +13,7 @@ use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
 use serde::{Deserialize, Serialize};
+pub use geruest::{Geruest, LAGEN};
 pub use stand::{Rezept, WAFFENREZEPT};
 
 #[derive(Clone, Serialize, Deserialize)]

@@ -82,23 +82,32 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     }
     boden
 }
-/// Up the ladder at the church and onto the boards. Whoever is up there stays on his lift when the wall grows past it.
-pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schritt: f32) -> Option<Oben> {
-    let b = welt.kirche()?;
-    let lage = haeuser.alle.get(&b.id)?.lage;
-    let teil = regeln::kirche::leitern(b.abschnitt()?);
-    let (fuss, platz, wand) = *teil.iter().find(|l| regeln::abstand(b.welt(l.0), m.ort) < 0.6)?;
-    let hier = m.haltung == Haltung::Decken;
-    let boden = match &f.dach {
-        Some(g) => g.boden,
-        None => b.kirchenboden()?,
+/// The way up at the church or at any other site: the frame it is told in, foot and head of the ladder, the place on the boards, and the wall.
+fn aufstieg(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Transform3D, [Vector3; 4], f32)> {
+    let v = |p: [f32; 2], y: f32| Vector3::new(p[0], y, p[1]);
+    let kirche = || {
+        let b = welt.kirche()?;
+        let teil = regeln::kirche::leitern(b.abschnitt()?);
+        let (fuss, platz, wand) = *teil.iter().find(|l| regeln::abstand(b.welt(l.0), m.ort) < 0.6)?;
+        let boden = f.dach.as_ref().map(|g| g.boden).or_else(|| b.kirchenboden())?;
+        let (u, o) = crate::kirche::leiter(fuss, platz, boden);
+        Some((haeuser.alle.get(&b.id)?.lage, [u, o, v(platz, boden), v(wand, 0.)], boden))
     };
-    let (mut u, o) = crate::kirche::leiter(fuss, platz, boden);
+    kirche().or_else(|| {
+        let mut g = welt.bauten.iter().filter(|b| b.wehr.is_none() && b.kirche.is_none()).filter_map(|b| b.geruest()).find(|g| regeln::abstand(g.fuss(), m.ort) < 0.6)?;
+        g.boden = f.dach.as_ref().map_or(g.boden, |d| d.boden);
+        let [fuss, kopf, platz] = g.leiter();
+        Some((crate::aufbau::geruest(welt, &g), [v(fuss, 0.), v(kopf, g.boden), v(platz, g.boden), v([platz[0], -5.], 0.)], g.boden))
+    })
+}
+/// Up the ladder and onto the boards of a scaffold. Whoever is up there stays on his lift when the wall grows past it.
+pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schritt: f32) -> Option<Oben> {
+    let (lage, [mut u, o, oben, wand], boden) = aufstieg(f, m, welt, haeuser)?;
+    let hier = m.haltung == Haltung::Decken;
     u.y = welt.land.y(m.ort) - lage.origin.y;
-    let oben = Vector3::new(platz[0], boden, platz[1]);
     let dreh = lage.basis.col_c().x.atan2(lage.basis.col_c().z);
     let richtung = |a: Vector3, z: Vector3| (z.x - a.x).atan2(z.z - a.z) + dreh;
-    let (hin, zur) = (richtung(u, o), richtung(oben, Vector3::new(wand[0], 0., wand[1])));
+    let (hin, zur) = (richtung(u, o), richtung(oben, wand));
     let g = f.dach.get_or_insert_with(|| if hier { Dachgang { ort: lage * oben, platz: 0, blick: zur, boden } } else { Dachgang { ort: lage * u, platz: -2, blick: hin, boden } });
     let soll = match m.haltung {
         Haltung::Steigen | Haltung::Decken => 0,

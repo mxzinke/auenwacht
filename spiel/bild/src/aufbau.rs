@@ -257,6 +257,17 @@ pub struct Aufbauten {
 const FEST: u64 = 11 << 40;
 const QUER: f32 = std::f32::consts::FRAC_PI_2;
 
+/// How high something so large stands on this ground: level, so that no post hangs in the air.
+fn eben(welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2]) -> f32 {
+    let [a, b] = mass.map(|m| m * 0.45);
+    let (si, c) = dreh.sin_cos();
+    let ecken = [[0., 0.], [a, b], [-a, b], [a, -b], [-a, -b]];
+    ecken.iter().map(|[x, z]| welt.land.y([ort[0] + x * c + z * si, ort[1] - x * si + z * c]) / 5.).sum::<f32>() + 0.02
+}
+/// The scaffold at a site, as it stands in the valley.
+pub fn geruest(welt: &Welt, g: &regeln::bauen::Geruest) -> Transform3D {
+    lage(g.ort, eben(welt, g.ort, g.dreh, [if g.turm { 3.1 } else { 6.1 }, 2.54]), g.dreh)
+}
 fn sorte(g: Gast, herbst: bool) -> Was {
     match g {
         Gast::Kraemer => Was::Stand(5, Auslage::Kram),
@@ -383,21 +394,17 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for b in welt.bauten.iter().filter(|b| b.kirche.is_some() && !b.fertig() && !b.abriss && (b.stufe > 0 || b.fortschritt > 0.3)) {
         her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, b.welt(regeln::kirche::KALKGRUBE), b.dreh + 0.2, 20., 1.);
     }
-    // A scaffold along the back wall of whatever is big enough.
-    for b in welt.bauten.iter().filter(|b| b.fortschritt > 0.16 && b.fortschritt < 0.94 && !b.abriss && !b.art.offen() && b.kirche.is_none()) {
-        let m = b.art.plan().mass;
-        if m[0] * m[1] >= 60. {
-            her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., -m[1] / 2. - 0.9]), b.dreh + std::f32::consts::PI, 14., 1.);
-        }
-    }
-    // Masons climb along the outside, the older stage keeps the inside.
-    for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
-        let (z, vor) = match b.art {
-            Art::Mauer => (Zier::Geruest, 1.75),
-            Art::Tor => (Zier::Torgeruest, 2.6),
-            _ => (Zier::Geruest, 2.6),
+    // A scaffold along the wall of whatever is big enough. At a wall masons climb along the outside, the older stage keeps the inside.
+    for b in &welt.bauten {
+        let Some(g) = welt.geruest(b) else { continue };
+        let z = match b.art {
+            Art::Tor => Zier::Torgeruest,
+            _ if g.turm => Zier::Turmgeruest,
+            _ => Zier::Geruest,
         };
-        her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, b.welt([0., vor]), b.dreh, 10., 1.);
+        // At a tower it grows with the wall.
+        let bis = if g.turm { (g.boden / regeln::bauen::LAGEN[3] + 0.02).min(1.) } else { 1. };
+        her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, g.ort, g.dreh, if b.wehr.is_some() { 10. } else { 14. }, bis);
     }
     let staemme =
         |o: Ort| welt.lagerstaemme(o).into_iter().map(|w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()])).collect::<Vec<_>>();
@@ -588,12 +595,7 @@ impl Aufbauten {
             (bau, netze)
         });
         let mut k = Node3D::new_alloc();
-        let [a, b] = bau.mass.map(|m| m * 0.45);
-        let (si, c) = s.dreh.sin_cos();
-        let ecke = |x: f32, z: f32| welt.land.y([s.ort[0] + x * c + z * si, s.ort[1] - x * si + z * c]);
-        // Stands level, so that no post hangs in the air.
-        let y = [ecke(0., 0.), ecke(a, b), ecke(-a, b), ecke(a, -b), ecke(-a, -b)].into_iter().fold(0., |t, y| t + y / 5.);
-        let wo = lage(s.ort, s.hoch.unwrap_or(y + 0.02), s.dreh);
+        let wo = lage(s.ort, s.hoch.unwrap_or_else(|| eben(welt, s.ort, s.dreh, bau.mass)), s.dreh);
         k.set_transform(wo);
         let brennt = was_brennt(s.was).filter(|_| !matches!(s.was, Was::Zier(Zier::Asche | Zier::Kaltkorb))).is_some();
         let mut teile = vec![];

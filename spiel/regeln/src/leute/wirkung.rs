@@ -12,7 +12,9 @@ impl Welt {
             Wirkung::Gespann(id, crate::gespann::Schirr::Zurueck) => self.rueckwaerts(m, id, dt),
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Bauen(id) => {
-                let dt = dt * self.meister_treibt(id);
+                // The way up and down the ladder is not lost: from the boards the work goes quicker.
+                let oben = if m.haltung == Haltung::Decken && self.bau(id).is_some_and(|b| b.kirche.is_none()) { 1.4 } else { 1. };
+                let dt = dt * oben * self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
                 if b.fortschritt >= 1. {
                     return true;
