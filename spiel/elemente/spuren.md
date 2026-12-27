@@ -13,7 +13,7 @@ Umfasst: `abdruck.rs`, `abdruck.gdshader`, `spaene.rs`, `fleck.rs`, `fleck.gdsha
 | `bild/src/spaene.rs` | Späne und Splitter, Tabelle `RESTE`, höchstens 1000 in einem Zeichenaufruf |
 | `standfuss.rs` | meldet nahe der Kamera jeden Tritt mit Ort und Richtung (`tritte`). Weiter weg zählt `Abdruecke::geht` die Meter |
 | `leute/auskunft.rs`, `tiere.rs`, `hof.rs` | sagen, wer mit welcher Sohle wo läuft (`laeufer`, `raeder`). Je Tierart eine Angabe in `tiere/sorte.rs`, `sohle()` |
-| `landschaft/src/boden.rs` | `kahl()`: wo Hufe das Gras weggetreten haben, am Trog und hinter dem Gatter der Weide. Der Boden malt sie wie einen Weg |
+| `landschaft/src/boden.rs` | `WEIDE_KAHL`: wo Hufe das Gras weggetreten haben, am Trog, im Tor und unter dem Dach der Weide, siehe [bauernhof.md](bauernhof.md) |
 | `wirkung.rs` | `spuren()` ruft alles einmal je Bild, `klecks()` legt Blut |
 | `winterzeichen.rs` | Fährte der Wölfe aus `welt.winter.faehrte`, mit eigenem Ring |
 | `leute/geraete.rs` | `kerbe()`, wächst mit jedem Hieb |
@@ -23,7 +23,7 @@ Die gemalten Tritte auf Wegen (`sohle` in `boden.gdshaderinc`) und in Werkhöfen
 
 ## Weitere Art hinzufügen
 - Neue Sohle: Zeile in `Sohle` und `SOHLEN`, Form in `tiefe()`. Dann `schnee` und `tiere` ansehen.
-- Neue kahle Stelle an einem Bau: Zeile in `kahl()`.
+- Neue kahle Stelle auf der Weide: Zeile in `WEIDE_KAHL`.
 - Neuer Fleck (Milch, Farbe): Zeile in `Stoff` und `STOFFE`: Ton auf Erde und auf Schnee, wie weit er nachdunkelt, wann er kommt und geht, wie schnell Regen und Schnee ihn nehmen.
 - Neue Reste: Zeile in `RESTE`, der Name ist der des Schlags (`Schlag::was`).
 

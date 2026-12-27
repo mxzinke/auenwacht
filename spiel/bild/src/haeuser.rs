@@ -129,7 +129,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     hausrat: crate::hausrat::Hausrat,
-    qualmstoffe: [Gd<ShaderMaterial>; 6],
+    qualmstoffe: [Gd<ShaderMaterial>; 7],
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
@@ -839,7 +839,7 @@ impl Haeuser {
                     }
                 }
             } else if b.art == Art::Weide && !h.raeder.is_empty() {
-                // Shut, or the sheep would be gone. It swings in before whoever comes.
+                // Shut, or the sheep would be gone. It swings in before whoever comes, as the rules have it (Bau::feldzaun).
                 let tor = b.welt([0., b.art.plan().mass[1] / 2.]);
                 let nah = welt.leute.iter().any(|m| m.drin.is_none() && regeln::abstand(m.ort, tor) < 2.4);
                 h.auf += ((nah as u8 as f32) - h.auf).clamp(-0.8 * dt * tempo, 1.4 * dt * tempo);

@@ -242,6 +242,17 @@ void fragment() {
 	}
 	frei *= step(schirm, ort.y);
 	float feucht = nass * frei;
+	// Water in a trough (Werk::wasser): the wind draws streaks over it, and each drop leaves a ring.
+	if (uv.z==7. && UV.y<=-1450.) {
+		vec2 q=ort.xz*.35, l=TIME*wind*.02;
+		farbe*=clamp(1.+3.5*(textureLod(bild,vec3(q-l,2.),1.).r-textureLod(bild,vec3(q.yx*1.6+l.yx+TIME*.004,2.),1.).r),.4,2.2);
+		if (regen*frei>.01) {
+			vec2 feld=ort.xz*4.5+vec2(0.,.5*step(1.,mod(ort.x*4.5,2.))), los=fract(sin(dot(floor(feld),vec2(12.99,78.23)))*vec2(43758.5,24634.6));
+			float t=fract(TIME*(.8+.5*los.x)+los.y);
+			float ring=1.-smoothstep(.0,.07,abs(length(fract(feld)-.5)-.45*t));
+			farbe+=vec3(.10,.125,.13)*ring*(1.-t)*min(regen*1.5,1.)*(.15+.85*tageslicht);
+		}
+	}
 	float weiss = 0.;
 	if (schnee>0.) {
 		weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
@@ -251,7 +262,9 @@ void fragment() {
 		// On turf it holds where a board has long let it slide.
 		if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
 		// Snow also bridges the short risers between the courses of a roof.
-		if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
+		if (uv.z==4. || uv.z==5. || uv.z==8. && UV.y>-450.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
+		// Dung is warm inside (Werk::geschuettet), only here and there a flake lasts.
+		if (uv.z==7. && UV.y<=-450. && UV.y>-1450.) weiss*=.8*smoothstep(.60,.70,texture(bild,vec3(ort.xz*.55,2.)).r);
 		if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 			// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
 			float naht=smoothstep(.15,.256,UV2.y-uv.z);

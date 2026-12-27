@@ -16,6 +16,7 @@ pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
 mod haus;
+mod heu;
 mod hof;
 mod innenhof;
 mod kirche;
@@ -26,6 +27,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+mod scheuche;
 pub mod schmuck;
 pub mod schnee;
 mod spuren;
@@ -47,6 +49,7 @@ pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
 pub use festzeit::{TANNENBREIT, TANNENHOCH};
+pub use heu::DAMPF as MISTDAMPF;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
@@ -352,6 +355,8 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     }
     bau
 }
+/// Lower than any eaves of thatch, higher than any haystack.
+const HEUHOCH: f32 = 1.62;
 /// Which corners have something above them that keeps snow and rain off: a roof, a shelf, an awning. Tiles never do, they are the roof.
 pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
     use std::collections::HashMap;
@@ -389,12 +394,13 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
         .iter()
         .map(|n| {
             let mut aus = vec![false; n.ort.len()];
-            if matches!(n.stoff, Ziegel | Schindel | Stroh | Glas) {
+            if matches!(n.stoff, Ziegel | Schindel | Glas) {
                 return aus;
             }
             // A face is a fan around its first corner and is covered as a whole or not at all.
             for f in n.index.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
-                if n.normale[f[0][0] as usize][1] < 0.3 {
+                // Thatch begins above the heads, what lies lower is hay.
+                if n.normale[f[0][0] as usize][1] < 0.3 || n.stoff == Stroh && n.ort[f[0][0] as usize][1] > HEUHOCH {
                     continue;
                 }
                 if n.getreten(f[0][0] as usize) {
