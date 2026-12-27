@@ -2,7 +2,7 @@
 
 ## Was es ist
 Alles, was brennt, glimmt, raucht und dampft: Herd, Lagerfeuer, Feuerkorb, Fackel, Johannisfeuer, brennendes Dach, dazu Schornsteine, Kesseldampf, Funken, Löschwasser und die Brandflecken danach.
-Umfasst: `Brennt::*`, `Qualm::*`, `Zier::{Lagerfeuer, Feuerkorb, Grossfeuer}`, `Festding::{Feuer, Grossfeuer}`, `Haltung::Giessen`, `Geraet::brotglut`, `flamme.gdshader`, `glut.gdshader`, `rauch.gdshader`, `schwall.gdshader`. Der gemalte Rauch im Titel gehört zur Titelszene, Laternen und Kerzen nicht hierher.
+Umfasst: `Brennt::*`, `Qualm::*`, `Zier::{Lagerfeuer, Feuerkorb, Grossfeuer}`, `Festding::{Feuer, Grossfeuer}`, `Haltung::Giessen`, `Geraet::brotglut`, `flamme.gdshader`, `glut.gdshader`, `rauch.gdshader`, `schwall.gdshader`. Der gemalte Rauch im Titel gehört zur Titelszene (wer `rauch.gdshader` anders ziehen lässt, zieht `titelrauch.gdshader` nach), Laternen und Kerzen nicht hierher.
 
 ## Wo im Code
 - Flammen, Funken, Glutbett, Brandfleck am Boden, Flackern der Lampen: `bild/src/feuer.rs` mit der Tabelle `ARTEN`. Alles, was sich daran bewegt, steht in `flamme.gdshader`.
@@ -38,7 +38,7 @@ Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 2
 - Ein Dach fängt an einer Stelle an und brennt an immer mehr der acht, je größer das Feuer in den Regeln wird. Ein Eimer drückt die Flammen, es zischt und dampft. Danach qualmt es 70 s, solange glimmt auch der Rand. Der Ruß bleibt, bis die Regeln das Dach geflickt haben.
 - Die Esse lodert auf, wenn der Balg zusammengeht. Ofen und Sudkessel glimmen vier Minuten nach.
 - Das Johannisfeuer brennt nach Mitternacht herunter, am Morgen liegt noch Glut. Der schwarze Fleck verwächst in einem halben Tag.
-- Rauch steigt, zieht nur mit dem Wind und wird im Sturm flachgedrückt. Wer zu einem Kamin schwenkt, findet die halbe Fahne schon vor. Ein frisch entzündeter beginnt mit dem ersten Wölkchen.
+- Rauch steigt, zieht nur mit dem Wind und wird im Sturm flachgedrückt. Wer zu einem Kamin schwenkt, findet die ganze Fahne schon vor. Was vor den Augen entzündet wird, beginnt mit dem ersten Wölkchen (`qualme` in `rauch.rs`).
 - Die Fackel bleibt aufrecht, ihre Flamme weht beim Rennen zurück. Fällt der Träger, brennt sie am Boden aus.
 
 ## Zusammenspiel
@@ -53,7 +53,6 @@ Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 2
 Aufwand, 26.12.-Maß 2560x1664 auf dem Entwicklungsrechner (`passe`): Das Johannisfeuer aus 10 m Nähe 1,8 ms, aus 45 m unter 0,5 ms. Aller Kaminrauch im Winterdorf 2,8 ms, die Zahl der Teilchen je Kamin ist gleich geblieben. Jedes Feuer ist ein Netz mit einem Aufruf statt bis zu 130 Teilchen.
 
 ## Offen
-- Titelbild: `titelrauch.gdshader` treibt den gemalten Rauch mit fester Drift (`0.08 * t * t` nach X, `0.045 * t * t` nach Z), die es im Dorf nicht mehr gibt. Zweig element/titelszene gibt ihm den Wind dazu. Sind beide Zweige zusammen, die zwei Glieder auf null setzen und »gemalt« mit »echt« vergleichen.
 - Brandflecken im Gras stehen nicht im Spielstand. Nach dem Laden sind Flecken verlassener Feuer weg, die unter Asche und brennenden Feuern nicht.
 - Ein Dach brennt immer an denselben acht Stellen, je nach Haus gespiegelt. Feuer springt nie auf ein Nachbarhaus über. Das zweite wäre eine Spielregel.
 - Ein Loch im verkohlten Dach gibt es nicht, nur Ruß. Vorschlag: im schwärzesten Teil Ziegel weglassen und Sparren zeigen, das braucht je Dach eine Lage darunter.

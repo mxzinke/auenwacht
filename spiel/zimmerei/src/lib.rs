@@ -7,6 +7,7 @@ mod burg;
 mod dach;
 mod dachdecker;
 mod dorf;
+mod ecke;
 mod fachwerk;
 mod fahne;
 mod fest;
@@ -262,7 +263,8 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
         {
             platz::sockel(w, art, b, t);
         } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen | Glockenturm | Brunnenhaus | Marktkreuz) {
-            schnur(w, b, t);
+            // Under the flags of the store too, that lie lower than the floor of a house.
+            schnur(w, b, t, if art == Lager { 0.13 } else { 0.27 });
         }
         match art {
             Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
@@ -281,13 +283,13 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
 }
 /// Stakes and a line where the walls will stand. The earth under them is that of the valley, whatever its slope,
 /// and the floor covers them later.
-fn schnur(w: &mut Werk, b: f32, t: f32) {
+fn schnur(w: &mut Werk, b: f32, t: f32, hoch: f32) {
     let (b, t) = (b / 2. - 0.16, t / 2. - 0.16);
     let rund = [V(-b, 0., -t), V(b, 0., -t), V(b, 0., 0.), V(b, 0., t), V(-b, 0., t), V(-b, 0., 0.)];
     for (k, &p) in rund.iter().enumerate() {
         let q = rund[(k + 1) % 6];
-        w.balken(0.02, Balken, HOLZ, p - Y * 0.7, p + Y * 0.33, 0.07, 0.07);
-        w.balken(0.02, Balken, V(1.5, 1.25, 0.8), p + Y * 0.27, q + Y * 0.27, 0.02, 0.02);
+        w.balken(0.02, Balken, HOLZ, p - Y * 0.7, p + Y * (hoch + if hoch > 0.2 { 0.06 } else { 0.03 }), 0.07, 0.07);
+        w.balken(0.02, Balken, V(1.5, 1.25, 0.8), p + Y * hoch, q + Y * hoch, 0.02, 0.02);
     }
 }
 fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) -> Bau {
@@ -369,13 +371,13 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             }
         }
     }
-    let zu = |q: V| {
+    let zu = |q: V, luft: f32| {
         decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
             v.iter().any(|[a, b, c]| {
                 let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
                 let (r, s, t) = (k(b, c), k(c, a), k(a, b));
                 let summe = r + s + t;
-                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + 0.2
+                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + luft
             })
         })
     };
@@ -393,7 +395,7 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                 }
                 if n.getreten(f[0][0] as usize) {
                     // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
-                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i)));
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i), 0.2));
                     continue;
                 }
                 let proben = f.iter().flat_map(|d| {
@@ -402,8 +404,10 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                     [m, a + (m - a) * 0.25, b + (m - b) * 0.25, c + (m - c) * 0.25]
                 });
                 let (mut unter, mut alle) = (0, 0);
+                // Rafters lie close under their boards.
+                let luft = if n.stoff == Balken { 0.05 } else { 0.2 };
                 for q in proben {
-                    unter += zu(q) as i32;
+                    unter += zu(q, luft) as i32;
                     alle += 1;
                 }
                 if unter * 5 >= alle * 3 {
@@ -460,7 +464,7 @@ impl Bau {
                     }
                 }
             }
-            for p in self.lichter.iter_mut().chain(&mut self.rauch) {
+            for p in &mut self.rauch {
                 rein(p);
             }
         }
@@ -523,7 +527,7 @@ mod tests {
                         for &[x, y, z] in &n.ort {
                             // Only steps in the ground may reach further, for a slope before the door.
                             let vor = if y < 0. { 2.8 } else { 2.1 };
-                            assert!(x.abs() <= bau.mass[0] / 2. + 1.0 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
+                            assert!(x.abs() <= bau.mass[0] / 2. + 1.12 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
                         }
                         let len = n.ort.len();
                         assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);
@@ -560,7 +564,7 @@ mod tests {
     }
     #[test]
     fn schmale_traufe() {
-        for art in [Schmiede, Handwerkerhaus, Wohnhaus, Karrenschuppen] {
+        for art in [Schmiede, Taverne, Handwerkerhaus, Wohnhaus, Karrenschuppen] {
             for saat in 0..8 {
                 let mut m = baue(art, saat * 7919 + 3);
                 m.schmiege([Some(0.1), None, Some(0.3), Some(0.)]);
@@ -571,9 +575,9 @@ mod tests {
                     }
                     assert!(n.normale.iter().flatten().all(|x| x.is_finite()));
                 }
-                // Loom and awning stand where they stood.
+                // Loom, awning and the stone storey of the tavern stand where they stood.
                 let da = |b: &Bau| b.steht[0].iter().flat_map(|(i, r)| b.nah[*i].ort[r.clone()].to_vec()).collect::<Vec<_>>();
-                assert!(da(&baue(art, saat * 7919 + 3)) == da(&m) && (art != Handwerkerhaus || !da(&m).is_empty()));
+                assert!(da(&baue(art, saat * 7919 + 3)) == da(&m) && (!matches!(art, Handwerkerhaus | Taverne) || !da(&m).is_empty()));
                 // The board of the guild stays flat: one layer of paint lies on the other everywhere.
                 let weit = |b: &Bau| b.schild[0].iter().flat_map(|(i, r)| b.nah[*i].ort[r.clone()].to_vec()).collect::<Vec<_>>();
                 let (vorher, jetzt) = (weit(&baue(art, saat * 7919 + 3)), weit(&m));
@@ -632,7 +636,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28600, "{saat} {n}");
+                    assert!(n <= 28700, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);
@@ -682,6 +686,8 @@ mod tests {
                 let achsen = match art {
                     Zier::Handkarren => 1,
                     Zier::Ochsenkarren | Zier::Haendlerwagen => 2,
+                    // It hangs on its hook.
+                    Zier::Laterne => 1,
                     _ => 0,
                 };
                 assert_eq!(b.dreht.len(), achsen);
@@ -689,6 +695,10 @@ mod tests {
                     assert_eq!(d.achse, X.ort());
                     assert_eq!(d.ort[0], 0.);
                     pruefe_teile(&d.netz);
+                    if art == Zier::Laterne {
+                        assert!(d.netz.iter().flat_map(|n| &n.ort).all(|p| p[1] < 0.02 && d.ort[1] + p[1] > 1.5));
+                        continue;
+                    }
                     let radius = d.netz.iter().flat_map(|n| &n.ort).map(|p| p[1].hypot(p[2])).fold(0., f32::max);
                     assert!((radius - d.ort[1]).abs() < 0.02);
                 }

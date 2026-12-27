@@ -285,7 +285,7 @@ pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
 }
 
 /// The same roof cut off below the tip for a little open lantern with a bell. Returns its tip.
-pub fn laterne(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
+pub fn laterne(w: &mut Werk, bau: &mut Bau, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
     let bis = 0.8;
     traufkranz(w, m, r);
     sparren(w, m, r, h, bis - 0.02);
@@ -304,7 +304,13 @@ pub fn laterne(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
         w.brett(0.5, EICHE, p + d + Y * 0.1, p + d + Y * 1.06, 0.1);
     }
     w.brett(0.505, EICHE, p + X * -k + Y * 0.98, p + X * k + Y * 0.98, 0.1);
-    bronze(w, 0.93, p + Y * 0.36, 0.27);
+    // It swings about the beam it hangs from.
+    let (joch, r) = (p + Y * 0.98, 0.27);
+    if w.nah {
+        w.dreh(bau, joch, X, |w| bronze(w, 0.93, Y * -0.62, r));
+    } else {
+        bronze(w, 0.93, joch - Y * 0.62, r);
+    }
     kegel(w, p + Y * 1.08, k + 0.4, h * 0.36, s, c);
     p.1 + 1.08 + h * 0.36
 }
@@ -377,10 +383,14 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
     let (r, hoch) = (b * 0.5, h - b * 0.5);
     let m = p + Y * hoch;
     w.loch(p + Z * 0.004, r, hoch);
-    w.tafel(0.936, Glas, FENSTER, p + V(0., hoch * 0.5, 0.02), X * r, Y * (hoch * 0.5));
     if !w.nah {
+        // The frame in one piece behind the pane: without it the plaster closes in on the way out, and the room turns white.
+        let bogen = |r: f32, y: f32, z: f32| [V(-r, y, z), V(r, y, z), V(r, hoch, z), V(r * 0.6, hoch + r * 0.8, z), V(r * -0.6, hoch + r * 0.8, z), V(-r, hoch, z)].map(|q| p + q);
+        w.flaeche(0.944, Balken, rahmen, &bogen(r + 0.1, -0.07, 0.012));
+        w.flaeche(0.936, Glas, FENSTER, &bogen(r, 0., 0.02));
         return;
     }
+    w.tafel(0.936, Glas, FENSTER, p + V(0., hoch * 0.5, 0.02), X * r, Y * (hoch * 0.5));
     let n = 6;
     let d = |i: i32| {
         let (s, c) = (PI * i as f32 / n as f32).sin_cos();
@@ -388,11 +398,12 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
     };
     for i in 0..n {
         let (a, b) = (d(i), d(i + 1));
-        w.flaeche(0.936, Glas, FENSTER, &[m + Z * 0.02, m + a * r + Z * 0.02, m + b * r + Z * 0.02]);
+        // The pane reaches in behind the frame: seen from the side the white wall would shine past it.
+        w.flaeche(0.936, Glas, FENSTER, &[m, m + a * (r + 0.06), m + b * (r + 0.06)].map(|p| p + Z * 0.02));
         let z = Z * 0.075;
         let breit = 0.085;
-        w.flaeche(0.944, Balken, rahmen, &[m + a * r + z, m + a * (r + breit) + z, m + b * (r + breit) + z, m + b * r + z]);
-        w.flaeche(0.944, Balken, rahmen * 0.8, &[m + a * (r + breit) + z, m + a * (r + breit) - Z * 0.02, m + b * (r + breit) - Z * 0.02, m + b * (r + breit) + z]);
+        w.flaeche(0.944, Balken, rahmen, &[m + a * (r + breit) + z, m + b * (r + breit) + z, m + b * r + z, m + a * r + z]);
+        w.flaeche(0.944, Balken, rahmen * 0.8, &[m + a * (r + breit) - Z * 0.02, m + b * (r + breit) - Z * 0.02, m + b * (r + breit) + z, m + a * (r + breit) + z]);
     }
     for j in [-1., 1.] {
         stiel(w, 0.943, rahmen, p + V(j * (r + 0.042), hoch * 0.5, 0.03), V(0.085, hoch, 0.09));
@@ -405,9 +416,10 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
 /// An upright let into a wall: only its front and flanks.
 fn stiel(w: &mut Werk, f: f32, c: V, m: V, d: V) {
     let p = |x: f32, y: f32, z: f32| m + V(x * d.0 * 0.5, y * d.1 * 0.5, z * d.2 * 0.5);
-    w.flaeche(f, Balken, c, &[p(-1., -1., 1.), p(1., -1., 1.), p(1., 1., 1.), p(-1., 1., 1.)]);
+    // The grain runs up it, and round an arch.
+    w.flaeche(f, Balken, c, &[p(1., -1., 1.), p(1., 1., 1.), p(-1., 1., 1.), p(-1., -1., 1.)]);
     for s in [-1., 1.] {
-        w.flaeche(f, Balken, c, &[p(s, -1., s), p(s, -1., -s), p(s, 1., -s), p(s, 1., s)]);
+        w.flaeche(f, Balken, c, &[p(s, -1., -s), p(s, 1., -s), p(s, 1., s), p(s, -1., s)]);
     }
 }
 
@@ -427,7 +439,8 @@ pub fn stube(w: &mut Werk, m: V, r: f32, h: f32, n: usize, jedes: usize, rahmen:
             let (u, o) = (0.2, h - 0.14);
             if licht {
                 let breit = (b * 0.6).min(0.9);
-                let von = u + (o - u) * 0.27;
+                // Tall rooms get no taller windows.
+                let von = (u + (o - u) * 0.27).max(o - 1.35);
                 fenster(w, V(0., von, 0.), breit, (o - von) * 0.93, rahmen);
             }
             if !w.nah {

@@ -48,7 +48,6 @@ struct Beutel {
 struct Faehnchen {
     wer: Vec<u32>,
     knoten: Gd<Node3D>,
-    tuch: Gd<Node3D>,
     ort: Ort,
 }
 /// Bright in the middle, gone at the rim.
@@ -203,12 +202,12 @@ impl Truppe {
                 f.wer.push(m.id);
                 continue;
             }
-            let (mut knoten, tuch) = wimpel();
+            let mut knoten = wimpel();
             let y = if m.hoch >= 1. { welt.gang_y(o) } else { welt.boden_hoehe(o) };
             knoten.set_position(Vector3::new(o[0], y, o[1]));
             knoten.set_scale(Vector3::ONE * 0.01);
             self.wurzel.add_child(&knoten);
-            self.faehnchen.push(Faehnchen { wer: vec![m.id], knoten, tuch, ort: o });
+            self.faehnchen.push(Faehnchen { wer: vec![m.id], knoten, ort: o });
         }
         self.faehnchen.retain_mut(|f| {
             if f.wer.is_empty() {
@@ -219,8 +218,6 @@ impl Truppe {
             if s < 1. {
                 f.knoten.set_scale(Vector3::ONE * (s + 6. * dt.max(0.005)).min(1.));
             }
-            let t = self.zeit * 2.1 + f.ort[0];
-            f.tuch.set_rotation(Vector3::new(0., 0.7 + 0.3 * (t * 0.6).sin(), 0.05 * (t * 2.3).sin()));
             true
         });
     }
@@ -389,7 +386,7 @@ fn lagert(welt: &Welt) -> Option<(Ort, u16)> {
     matches!(welt.gehoertes().or(welt.getuschel())?.was, regeln::nacht::Klatsch::Raeuber(..)).then_some((v.start, v.koepfe))
 }
 /// A thin pole with a blue pennant, the colours of the guard, about as high as a man.
-fn wimpel() -> (Gd<Node3D>, Gd<Node3D>) {
+fn wimpel() -> Gd<Node3D> {
     let farbe = |c: Color| {
         let mut m = StandardMaterial3D::new_gd();
         m.set_albedo(c);
@@ -414,34 +411,33 @@ fn wimpel() -> (Gd<Node3D>, Gd<Node3D>) {
     kn.set_mesh(&knauf);
     kn.set_position(Vector3::UP * 1.99);
     knoten.add_child(&kn);
-    // The cloth: a wedge in soft waves with a light hem, glowing a little so that it is found at night.
+    // The cloth: a wedge with a light hem. In u the mark for the wind, see fahne.gdshaderinc: one colour, seventy centimetres long.
     let mut form = SurfaceTool::new_gd();
     form.begin(mesh::PrimitiveType::TRIANGLES);
-    let p = |u: f32, v: f32| Vector3::new(0.015 + 0.74 * u, 1.9 - 0.21 * u - 0.42 * v * (1. - u), 0.055 * u * (u * 7.5 + v * 0.8).sin());
-    let n = 9;
+    let n = 14;
     let blau = |v: f32, u: f32| if !(0.12..0.88).contains(&v) || u > 0.9 { Color::from_rgb(0.9, 0.74, 0.4) } else { Color::from_rgb(0.16, 0.4, 0.78) };
     for i in 0..n {
         for (v0, v1) in [(0., 0.12), (0.12, 0.88), (0.88, 1.)] {
             let (a, b) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
             for (u, v) in [(a, v0), (b, v0), (b, v1), (a, v0), (b, v1), (a, v1)] {
                 form.set_color(blau((v0 + v1) * 0.5, (a + b) * 0.5));
-                form.add_vertex(p(u, v));
+                form.set_uv(Vector2::new(32. + 4. * 36. + u.min(0.999), v));
+                form.set_normal(Vector3::BACK);
+                form.add_vertex(Vector3::new(0.7 * u, 1.9 - 0.21 * u - 0.42 * v * (1. - u), 0.));
             }
         }
     }
-    form.generate_normals();
-    let mut stoff = farbe(Color::WHITE);
-    stoff.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-    stoff.set_feature(base_material_3d::Feature::EMISSION, true);
-    stoff.set_emission(Color::from_rgb(0.05, 0.13, 0.27));
+    let mut stoff = ShaderMaterial::new_gd();
+    stoff.set_shader(&load::<Shader>("res://shader/wimpel.gdshader"));
     let mut tuch = MeshInstance3D::new_alloc();
     if let Some(m) = form.commit() {
         tuch.set_mesh(&m);
     }
     tuch.set_material_override(&stoff);
-    crate::lampen::bescheint(&mut tuch);
+    // The wind carries it round the pole.
+    tuch.set_custom_aabb(Aabb::new(Vector3::new(-0.8, 0.6, -0.8), Vector3::new(1.6, 1.6, 1.6)));
     knoten.add_child(&tuch);
-    (knoten, tuch.upcast())
+    knoten
 }
 /// An old sack from the shoulders up, tied at the top, with two holes that do not sit quite level.
 fn sackform() -> Option<Gd<ArrayMesh>> {

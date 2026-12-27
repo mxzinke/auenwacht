@@ -59,11 +59,20 @@ pub(super) fn qualmstoffe() -> [Gd<ShaderMaterial>; FAHNEN.len()] {
         m
     })
 }
-/// How much of a plume is there at once when a chimney comes into view.
-pub(super) const VORLAUF: f64 = 0.55;
-
+/// Lets it smoke or not. What is lit before our eyes begins with its first puff, of anything else the whole column is there.
+/// Godot reckons only plumes that are in the picture.
+pub fn qualme(r: &mut Gd<GpuParticles3D>, an: bool, frisch: bool) {
+    if r.is_emitting() != an {
+        if an {
+            let voll = r.get_lifetime();
+            let gesehen = frisch && r.get_viewport().and_then(|v| v.get_camera_3d()).is_some_and(|k| k.is_position_in_frustum(r.get_global_position()));
+            r.set_pre_process_time(if gesehen { 0. } else { voll });
+        }
+        r.set_emitting(an);
+    }
+}
 impl Haeuser {
-    /// Not smoking yet.
+    /// Not smoking yet, see `qualme`.
     pub fn qualm(&self, k: &mut Gd<Node3D>, was: Qualm, p: [f32; 3]) -> Gd<GpuParticles3D> {
         use particle_process_material::Parameter as P;
         let i = FAHNEN.iter().position(|f| f.was == was).unwrap_or(0);
@@ -76,7 +85,8 @@ impl Haeuser {
         let (weit, hoch) = (13. * f.zug + f.gross, f.leben * f.tempo.1 + f.gross);
         r.set_visibility_aabb(Aabb::new(Vector3::new(-weit, -1., -weit), Vector3::new(2. * weit, hoch + 1., 2. * weit)));
         r.set_lifetime(f.leben as f64);
-        r.set_pre_process_time(f.leben as f64 * VORLAUF);
+        // Half as many steps: it only drifts, and sometimes a whole column is reckoned at once.
+        r.set_fixed_fps(15);
         let mut m = ParticleProcessMaterial::new_gd();
         m.set_direction(Vector3::UP);
         m.set_emission_shape(particle_process_material::EmissionShape::SPHERE);

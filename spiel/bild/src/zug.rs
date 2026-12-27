@@ -1,6 +1,6 @@
 //! A wall in the making: corner after corner, closed to a ring, moved about until it fits.
 use crate::texte;
-use crate::zeichen::Zeichen;
+use crate::zeichen::{Zeichen, ton};
 use godot::prelude::*;
 use landschaft::profil::faden;
 use regeln::ring::{Rast, Zug};
@@ -232,7 +232,10 @@ impl Entwurf {
     }
     pub fn zeichne(&self, welt: &Welt, z: &mut Zeichen, maus: Option<Ort>, uhr: f32) {
         let puls = 0.75 + 0.25 * (uhr * 3.4).sin();
-        for s in self.zug.iter().flat_map(|z| z.stuecke.iter()) {
+        let stuecke = || self.zug.iter().flat_map(|z| z.stuecke.iter());
+        // A single short piece hides behind a roof: a wide ring round it shows where it sticks. Of many red ones one sees enough.
+        let wenige = stuecke().filter(|s| s.nein.is_some() && !s.natur).count() < 3;
+        for s in stuecke() {
             let (farbe, hoch) = match (s.nein, s.art) {
                 _ if s.natur => (Color::from_rgba(0.55, 0.85, 1., 0.5), 0.7),
                 (Some(_), _) => (Color::from_rgba(0.9, 0.03, 0.02, 0.95), 5.5),
@@ -240,9 +243,8 @@ impl Entwurf {
                 (None, Art::Eckturm) => (Color::from_rgba(0.3, 0.72, 0.05, 0.95), 4.6),
                 _ => (Color::from_rgba(0.16, 0.62, 0.03, 0.9), 3.),
             };
-            // Often it is a single short piece behind a roof: a wide ring round it shows where it sticks.
-            if s.nein.is_some() && !s.natur {
-                z.ring(welt, s.ort, 3.2 + 0.5 * (uhr * 3.4).sin(), 0.6, Color::from_rgba(1., 0.10, 0.04, 0.95));
+            if wenige && s.nein.is_some() && !s.natur {
+                z.ring(welt, s.ort, 3.2 + 0.5 * (uhr * 3.4).sin(), 0.5, ton::ROT);
             }
             if s.art == Art::Eckturm {
                 z.trommel(welt, s.ort, 1.6, hoch, farbe);
@@ -250,7 +252,7 @@ impl Entwurf {
                 z.vorhang(welt, s.a, s.b, hoch, farbe);
             }
         }
-        let gold = |a: f32| Color::from_rgba(1., 0.8, 0.36, a);
+        let gold = |a: f32| Color { a, ..ton::GOLD };
         if self.bereit {
             let hier = self.greift.or(maus.and_then(|o| self.ecke(o)));
             for (i, p) in self.punkte.iter().enumerate() {
@@ -265,7 +267,7 @@ impl Entwurf {
         if let Some(o) = maus {
             let (o, rast) = welt.rastet(o, &self.punkte);
             // It catches: a wide ring where the line will hold.
-            if rast == Rast::Frei { z.ring(welt, o, 0.8, 0.2, Color::from_rgba(0.62, 0.95, 0.42, 0.85)) } else { z.ring(welt, o, 2.2, 0.45, gold(puls)) }
+            if rast == Rast::Frei { z.ring(welt, o, 0.8, 0.2, ton::GRUEN) } else { z.ring(welt, o, 2.2, 0.45, gold(puls)) }
         }
     }
     /// What the pointer shows: a hand over a corner, a hammer else.

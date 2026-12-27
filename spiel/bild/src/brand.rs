@@ -1,7 +1,7 @@
 //! A roof on fire: flames that eat their way along it, black smoke, light on the houses around, and the soot that stays until the boards are on.
 use crate::feuer::{Brennt, Feuer, Vorrat, flackern};
 use crate::formen::richtung;
-use crate::haeuser::{Haeuser, Qualm};
+use crate::haeuser::{Haeuser, Qualm, qualme};
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::{Art, Bau, Welt};
@@ -35,11 +35,6 @@ pub struct Braende {
     alle: HashMap<u32, Brand>,
     vorrat: Vorrat,
     uhr: f32,
-}
-fn schalte(r: &mut Gd<GpuParticles3D>, an: bool) {
-    if r.is_emitting() != an {
-        r.set_emitting(an);
-    }
 }
 impl Braende {
     pub fn neu() -> Self {
@@ -90,8 +85,8 @@ impl Braende {
                 f.zeige(teil * (0.55 + 0.45 * x.glut), 0.);
                 f.lohe.set_scale(Vector3::ONE * x.gross * *hoch * (0.75 + 1.05 * x.glut));
             }
-            schalte(&mut x.rauch, x.glut > 0.03);
-            schalte(&mut x.schwaden, x.glut <= 0.03 && schwelt);
+            qualme(&mut x.rauch, x.glut > 0.03, true);
+            qualme(&mut x.schwaden, x.glut <= 0.03 && schwelt, true);
             x.lampe.set_visible(x.glut > 0.02);
             x.lampe.set_param(light_3d::Param::ENERGY, 38. * x.glut.max(0.).sqrt() * flackern(uhr, *id as f32));
             let bleibt = glut > 0. || schaden > 0. || x.glut > 0. || x.russ > 0.;
