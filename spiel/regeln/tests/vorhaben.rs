@@ -100,24 +100,27 @@ fn glocke_und_kreuz_aendern_den_markt() {
     w.stelle_hin(Art::Marktkreuz, [40., 34.], 0.);
     assert_eq!(maerkte(&mut w), 2, "zweimal im Jahr Jahrmarkt");
 }
-/// By hand, at the hours people know, and on market day it opens and closes the market.
+/// By hand, at the hours people know, and on market day it opens and closes the market. Once the church has bells, that is all that is left.
 #[test]
 fn einer_zieht_am_seil() {
-    let mut w = dorf(Rang::Marktflecken, 0);
-    w.stelle_hin(Art::Glockenturm, [40., 24.], 0.4);
-    let turm = w.bauten.iter().find(|b| b.art == Art::Glockenturm).unwrap().id;
-    w.zeit = 2. * TAG as f64;
-    let mut wann = vec![];
-    for _ in 0..(2. * TAG * 10.) as usize {
-        w.schritt();
-        if w.zieht_am_seil(w.bau(turm).unwrap()).is_some_and(|t| t > 0. && t <= 0.11) {
-            let m = w.glockenlaeuter().unwrap();
-            assert!(abstand(m.ort, w.bau(turm).unwrap().welt(gelaeut::SEIL)) < 0.5, "{:?} zieht an der Luft", m.ort);
-            wann.push((w.tag(), (w.stunde() * 10.).round() / 10.));
+    for (kirche, soll) in [(false, &[(2, 12.), (2, 18.), (3, 8.), (3, 12.), (3, 17.)][..]), (true, &[(3, 8.), (3, 17.)])] {
+        let mut w = dorf(Rang::Marktflecken, 0);
+        let turm = w.stelle_hin(Art::Glockenturm, [40., 24.], 0.4);
+        if kirche {
+            w.stelle_hin(Art::Stadtkirche, [-60., 40.], 0.);
         }
+        w.zeit = 2. * TAG as f64;
+        let mut wann = vec![];
+        for _ in 0..(2. * TAG * 10.) as usize {
+            w.schritt();
+            if w.zieht_am_seil(w.bau(turm).unwrap()).is_some_and(|t| t > 0. && t <= 0.11) {
+                let m = w.glockenlaeuter().unwrap();
+                assert!(abstand(m.ort, w.bau(turm).unwrap().welt(gelaeut::SEIL)) < 0.5, "{:?} zieht an der Luft", m.ort);
+                wann.push((w.tag(), (w.stunde() * 10.).round() / 10.));
+            }
+        }
+        assert!(wann.len() == soll.len() && wann.iter().zip(soll).all(|(a, b)| a.0 == b.0 && (0. ..0.2).contains(&(a.1 - b.1))), "Kirche {kirche}: {wann:?}");
     }
-    let soll = [(2, 12.), (2, 18.), (3, 8.), (3, 12.), (3, 17.)];
-    assert!(wann.len() == soll.len() && wann.iter().zip(soll).all(|(a, b)| a.0 == b.0 && (0. ..0.2).contains(&(a.1 - b.1))), "{wann:?}");
 }
 #[test]
 fn kirchweih_kostet_taler_und_bringt_ein_fest() {

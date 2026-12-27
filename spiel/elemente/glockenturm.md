@@ -26,7 +26,7 @@ Höhe und Hub des Griffs stehen an vier Stellen, siehe `GLOCKENSEIL` in `arbeit.
 Den Stand macht `cd regeln && cargo run --release --example werkstaetten -- STAENDE/hand.json STAENDE/glockenturm.json Glockenturm`, der Turm ist darin Nummer 810.
 ```
 ganz      | glockenturm | uhr 1 11 1; trocken; warte 12; am 810 0 0 45 19 .2 5.6
-hinten    | glockenturm | uhr 1 11 1; trocken; warte 12; am 810 0 0 200 14 .2 5
+hinten    | glockenturm | uhr 1 11 1; trocken; warte 12; am 810 0 0 200 11 .2 6
 stube     | glockenturm | uhr 1 11 1; trocken; warte 12; am 810 0 0 -30 8 .05 7.6
 tuer      | glockenturm | uhr 1 11 1; trocken; warte 12; am 810 0 1.6 25 6 .2 1.2
 dach      | glockenturm | uhr 1 11 1; trocken; warte 12; am 810 0 0 60 10 .15 11.5
@@ -51,14 +51,14 @@ Alle Wetter und Zeiten: `werkzeug/element zustaende glockenturm glockenturm "am 
 | Wind | Das freie Seil schwankt ein wenig, unten höchstens eine Handbreit, der Hahn dreht sich. Die Glocke ist zu schwer | `zustaende`, sturm |
 | Jahreszeit | Nichts Eigenes | `zustaende` |
 | Uhrzeit | Geläut um 12 und 18 Uhr, am Markttag um 8, 12 und 17. Laterne vom Abend, bis die Letzten heimgehen. Tauben schlafen von 20.30 bis 5.12 Uhr | `laeuten`, `abends` |
-| Nachbarn | Hat die Kirche Glocken, gehören ihr Mittag und Feierabend, und der Turm läutet nur noch den Markt ein und aus. Läutet er, schweigen Marktglocke und Burg | |
+| Nachbarn | Hat die Kirche Glocken, gehören ihr Mittag und Feierabend, und der Turm läutet nur noch den Markt ein und aus. Läutet er, schweigt die Burg. Kommt am Markttag niemand ans Seil, schlägt die Kirche einmal, ohne sie bleibt es still | |
 
 Laterne und Regel dahinter gelten auch für Brunnenhaus und Marktkreuz: Dort brannte sie vorher nie.
 
 ## Offen
 - Sockel, Stufen und Türsturz: bleiben auch bei hohem Schnee frei, weil das Dach neun Meter darüber weiter hinausragt (`zimmerei::gedeckt`). Richtig wäre, dass Schnee unter hohen Dächern schräg hereinweht, das betrifft alle Häuser.
 - Traufe von unten: Man sieht nur die Spitzen der Ziegel, weil `turm::haut` keine Unterseiten baut. Die Kamera des Spielers kommt nicht so tief.
-- Marktglocke auf dem Platz (`fest::glocke`): Sie klingt nur, wenn niemand am Turm läutet, und bewegt sich dabei nicht. Gehört zum Marktplatz.
+- Marktglocke auf dem Platz (`fest::glocke`): Sie steht dort nur, solange es weder Glockenturm noch Kirche gibt, und bewegt sich beim Läuten nicht. Gehört zum Marktplatz.
 - Hände am Seil im Sturm: Das Seil schwankt auch, während einer zieht, gerechnet bis fünf Zentimeter neben die Fäuste. Abhilfe: dem Seil beim Ziehen den Wind nehmen, dafür fehlt `haus.gdshader` ein Schalter.
 - Klang: nur nach Code geprüft, angehört hat ihn noch niemand.
 - Sturmglocke: Beim Überfall läutet der Wachturm, der Glockenturm bleibt still.
