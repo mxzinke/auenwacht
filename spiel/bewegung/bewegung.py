@@ -863,7 +863,7 @@ class Pose:
                     pol += (X * 0.31 + Y * 1.72 - Z * 0.28) * weich((self.zeit - 0.1) / 0.166)
             if self.name in ESSEN or self.name in ("reden", "frieren", "spielen", "angeln", "rennen"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
-        if self.name in RAMME:
+        if self.name in RAMME or self.name == "haspeln":
             # The fist follows the forearm along the swing.
             pol = np.array([s * 1.1, -0.7, -0.6])
             for _ in range(6):

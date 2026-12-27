@@ -34,7 +34,7 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
         b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch)
     }) {
         let vorn = if b.art == Art::Backstube { zimmerei::VORPLATZ } else { 0. };
-        let stufen = matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster);
+        let stufen = matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster | Art::Steinbruch);
         if b.drin(m.ort, if stufen { 1.5 } else { vorn })
             && let Some(h) = haeuser.alle.get(&b.id)
         {
