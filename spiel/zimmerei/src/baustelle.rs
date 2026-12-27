@@ -241,25 +241,27 @@ pub fn schutt(w: &mut Werk, b: f32, t: f32, boden: f32) {
     }
 }
 /// What the fire has eaten out of a roof. It lies on the slope: up is away from the roof, +z down to the eaves.
+/// The larger hole lies over the smaller one and hides it.
 pub fn brandloch(w: &mut Werk) {
     const SCHWARZ: V = V(0.012, 0.01, 0.01);
-    const KOHLE: V = V(0.06, 0.045, 0.04);
+    const KOHLE: V = V(0.11, 0.085, 0.075);
     let n = 17;
     let rand: Vec<f32> = (0..n).map(|_| w.los.zw(0.8, 1.12)).collect();
     for (j, gross) in [0.45, 0.75, 1.].into_iter().enumerate() {
-        let f = 0.1 + 0.3 * j as f32;
-        let p = |k: usize, r: f32, y: f32| {
+        let (f, hoch) = (0.1 + 0.3 * j as f32, 0.09 + 0.045 * j as f32);
+        let p = |k: usize, r: f32| {
             let v = kreis(k as f32 * std::f32::consts::TAU / n as f32);
-            V(v.0 * rand[k % n] * gross * r * 1.12, y, v.2 * rand[k % n] * gross * r * 0.95)
+            V(v.0 * rand[k % n] * gross * r * 1.12, hoch, v.2 * rand[k % n] * gross * r * 0.95)
         };
         for k in 0..n {
-            w.flaeche(f, Erde, SCHWARZ, &[V(0., 0.1 + 0.004 * j as f32, 0.), p(k + 1, 1., 0.1 + 0.004 * j as f32), p(k, 1., 0.1 + 0.004 * j as f32)]);
+            w.flaeche(f, Erde, SCHWARZ, &[Y * hoch, p(k, 1.), p(k + 1, 1.)]);
             // What is left of the covering round it, charred and bent up.
-            let (a, b) = (p(k, 0.93, 0.13), p(k + 1, 0.93, 0.13));
+            let (a, b) = (p(k, 0.98), p(k + 1, 0.98));
             let m = (a + b) * 0.5;
             let aus = V(m.0, 0., m.2).eins();
-            let (lang, hebt, c) = (w.los.zw(0.1, 0.2), w.los.zw(-0.02, 0.1), KOHLE * w.los.zw(0.6, 1.6));
-            w.kasten(f, Brett, c, m + aus * (lang - 0.04), aus.kreuz(Y) * ((b - a).lang() * 0.56), Y * 0.018, aus * lang - Y * hebt);
+            let (lang, c) = (w.los.zw(0.05, 0.13), KOHLE * w.los.zw(0.3, 0.9));
+            let hebt = if j == 2 { w.los.zw(-0.01, 0.07) } else { 0. };
+            w.kasten(f, Brett, c, m + aus * (lang - 0.05), aus.kreuz(Y) * ((b - a).lang() * 0.54), Y * 0.02, aus * lang - Y * hebt);
         }
         // Rafters down the slope, laths across: burnt through, and the more of them the larger it is.
         for i in -1..=1 {
@@ -267,14 +269,14 @@ pub fn brandloch(w: &mut Werk) {
             let halb = (1. - (x / (1.1 * gross)).powi(2)).max(0.05).sqrt() * 0.95 * gross;
             let bis = if i == 0 && j > 0 { w.los.zw(-0.3, 0.1) } else { halb };
             let c = KOHLE * w.los.zw(0.8, 1.5);
-            w.balken(f + 0.02, Balken, c, V(x, 0.1, -halb), V(x + 0.03, 0.09, bis), 0.09, 0.12);
+            w.balken(f + 0.02, Balken, c, V(x, hoch - 0.035, -halb), V(x + 0.03, hoch - 0.04, bis), 0.12, 0.12);
         }
         for i in -2..=2 {
             let z = i as f32 * 0.34 * gross;
             let halb = (1. - (z / gross).powi(2)).max(0.05).sqrt() * gross;
             let (von, bis) = if i % 2 == 0 { (-halb, w.los.zw(-0.3, 0.2) * gross) } else { (w.los.zw(-0.2, 0.3) * gross, halb) };
             let c = KOHLE * w.los.zw(0.7, 1.4);
-            w.balken(f + 0.03, Balken, c, V(von, 0.15, z), V(bis, 0.14 - if i % 2 == 0 { 0. } else { 0.05 }, z + 0.03), 0.035, 0.055);
+            w.balken(f + 0.03, Balken, c, V(von, hoch + 0.02, z), V(bis, hoch + 0.01, z + 0.03), 0.03, 0.055);
         }
     }
 }
@@ -283,7 +285,7 @@ pub fn flicken(w: &mut Werk) {
     for i in 0..9 {
         let (z, schief, lang) = (1.02 - 0.245 * i as f32, w.los.zw(-0.035, 0.035), w.los.zw(1.22, 1.45));
         let c = HOLZ * w.los.zw(1.1, 1.6);
-        let (m, x) = (V(w.los.zw(-0.12, 0.12), 0.2, z), V(1., 0., schief));
+        let (m, x) = (V(w.los.zw(-0.12, 0.12), 0.25, z), V(1., 0., schief));
         w.kasten((i as f32 + 0.5) / 9., Brett, c, m, x * lang, V(0., 0.02, -0.004), V(-schief * 0.13, 0.03, 0.13));
         if w.nah {
             for r in [-0.7, 0.7] {
