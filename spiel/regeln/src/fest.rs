@@ -617,7 +617,8 @@ impl Welt {
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
         let bude = |o: Ort| f.dinge.iter().any(|a| a.was == Festding::Bude && abstand(a.ort, o) < 2.);
-        let luftig = |w: &Welt, o: Ort| !bude(o) && !w.im_reigen(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
+        let luftig =
+            |w: &Welt, o: Ort| !bude(o) && !w.im_reigen(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
         let mut ort = um(platz, w, r);
         // Where the ring is full, one stands a step further out.
         for k in 1..48 {
