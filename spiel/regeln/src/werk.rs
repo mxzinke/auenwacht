@@ -64,6 +64,8 @@ pub const ZURUECK: f32 = 3.6;
 pub const BOCKHOCH: f32 = 0.79;
 /// So long a trunk takes from the shoulder down onto it.
 pub const AUF_DEN_BOCK: f32 = 0.8;
+/// Between table and oven, before the sacks of flour beside it.
+pub const MEHLPLATZ: Ort = [-1.62, 2.16];
 /// Round the corner of the baker's table, before the loaves on it and where to look there, and from the oven to the baskets.
 pub const BACKGANG: [Ort; 4] = [[0., 2.4], [1.1, 3.07], [-0.6, 3.07], [1.407, 1.945]];
 /// Behind the two anglers, and where the empty baskets are stacked.
@@ -154,11 +156,18 @@ impl Bau {
                 p
             }
             Backstube => {
-                // Kneaded and shaped, off the table with the peel, into the oven, and when it smells right out again and into the baskets.
+                // A sack of flour onto the table. Kneaded and shaped, off the table with the peel, into the oven, and when it smells right out again and into the baskets.
                 let [ecke, vor, laibe, korb] = BACKGANG;
                 let (o, z) = self.backofen().unwrap();
+                let (tisch, teig) = self.werk().unwrap();
                 vec![
-                    tu(Haltung::Kneten, (dauer - 27.) * zaeh),
+                    geh(MEHLPLATZ),
+                    Tun::Schau(self.eingabe(Mehl).unwrap().1),
+                    tu(Haltung::Heben, 1.2),
+                    Tun::Geh(tisch),
+                    Tun::Schau(teig),
+                    tu(Haltung::Ablegen, AUF_DEN_TISCH),
+                    tu(Haltung::Kneten, (dauer - 32.) * zaeh),
                     geh(ecke),
                     geh(vor),
                     schau(laibe),
@@ -349,6 +358,8 @@ impl Welt {
             // Off the peel they slid into the baskets.
             self.bau_mut(id).unwrap().lager[w] += n;
             m.traegt = None;
+            // And the peel back to its post.
+            m.plan.extend([Tun::Geh(b.welt(BACKGANG[1])), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Werkt(id))]);
             return;
         }
         let mut p = VecDeque::new();

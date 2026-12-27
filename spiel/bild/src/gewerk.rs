@@ -50,9 +50,8 @@ pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
         // The sheaf goes last, after the casks.
         (Art::Braukeller | Art::Muehle, Ware::Korn) => noch(m, Haltung::Heben) == 0 || noch(m, Haltung::Ablegen) == 0 && da && m.seit > 0.4,
         (Art::Schmiede, Ware::Eisen) => noch(m, Haltung::Gluehen) < HITZEN || da,
-        (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Kneten) == 0 || da,
         (Art::Saege, Ware::Stamm) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben,
-        (Art::Salzerei, Ware::Fisch) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben && m.seit > 0.4,
+        (Art::Salzerei, Ware::Fisch) | (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben && m.seit > 0.4,
         _ => false,
     };
     genommen as u16
@@ -139,7 +138,7 @@ impl Backwerk {
                 }
                 Haltung::Aufnehmen => am_tisch = if vorbei { 0 } else { LAIBE },
                 Haltung::Einschiessen => im_ofen = if vorbei { LAIBE } else { 0 },
-                Haltung::Stehen => (im_ofen, braun) = (LAIBE, if s.jetzt { (s.wer.seit / 6.).min(1.) } else { 0. }),
+                Haltung::Stehen if noch(s.wer, Haltung::Ausbacken) > 0 => (im_ofen, braun) = (LAIBE, if s.jetzt { (s.wer.seit / 6.).min(1.) } else { 0. }),
                 Haltung::Ausbacken => (im_ofen, braun) = (if vorbei { 0 } else { LAIBE }, 1.),
                 Haltung::Abschieben => faellt = vorbei.then_some(s.t - UEBER),
                 _ => {}
@@ -189,7 +188,7 @@ impl Backwerk {
                 m.set_instance_shader_parameter("gebacken", &1f32.to_variant());
             }
         }
-        let backt = s.is_some_and(|s| s.was != Haltung::Kneten || s.jetzt);
+        let backt = s.is_some_and(|s| !matches!(s.was, Haltung::Heben | Haltung::Ablegen | Haltung::Kneten) || s.jetzt);
         let soll = if backt { 1. } else { 0.9 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
         self.feuer.zeige(soll, backt as u8 as f32, abend, zeit, dt);
     }
