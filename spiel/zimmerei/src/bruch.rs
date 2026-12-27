@@ -246,7 +246,7 @@ fn rohblock(w: &mut Werk, m: V, d: V, dreh: f32) {
         for i in 0..5 {
             let (u, v) = (0.14 + 0.18 * i as f32, 0.56);
             let hoch = [(2, (1. - u) * (1. - v)), (3, u * (1. - v)), (6, (1. - u) * v), (7, u * v)].iter().map(|&(k, g)| e[k].1 * g).sum::<f32>();
-            w.block(0.731, Eisen, METALL * 2.2, V(d.0 * (u - 0.5), hoch + 0.02, d.2 * (v - 0.5)), V(0.042, 0.1, 0.024));
+            w.block(0.731, Eisen, METALL * 2.2, V(d.0 * (u - 0.5), hoch + 0.025, d.2 * (v - 0.5)), V(0.042, 0.1, 0.024));
         }
     });
 }

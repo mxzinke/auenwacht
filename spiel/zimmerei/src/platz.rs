@@ -257,9 +257,13 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             let auf = |p: V, t: f32| mitte + (p - mitte) * t;
             // Close enough for a trodden way to show in their tones.
             let mut lege = |q: &[V]| {
-                w.flaeche(0.02, Erde, farbe, q);
                 let toene: Vec<_> = q.iter().map(|&p| boden.ton(p)).collect();
-                w.toene(Erde, &toene);
+                let eine = |w: &mut Werk| {
+                    w.flaeche(0.02, Erde, farbe, q);
+                    w.toene(Erde, &toene);
+                };
+                // Under the open sky the snow is trodden through, and lies soft around what the crane keeps off.
+                if art == Steinbruch { w.zertreten(eine) } else { eine(w) }
             };
             lege(&[mitte, auf(a, 0.12), auf(b, 0.12)]);
             for u in [0.12, 0.23, 0.34, 0.45, 0.56, 0.67, 0.78, 0.89].windows(2) {
