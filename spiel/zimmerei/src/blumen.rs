@@ -128,11 +128,11 @@ impl Werk {
     fn blatt4(&mut self, c: V, q: [V; 4], seite: Seite) {
         if seite == Seite::Vorn {
             // Turned to where people look from: the street, and from above.
-            let n = (q[1] - q[0]).kreuz(q[2] - q[0]);
+            let n = (q[2] - q[0]).kreuz(q[3] - q[1]);
             let (q, n) = if n.1 * 0.5 + n.2 < 0. { ([q[3], q[2], q[1], q[0]], n * -1.) } else { (q, n) };
             // Light comes through a leaf: one that hangs away from the sun is dim, not black.
             let (n, hell) = (n.eins(), V(0., 0.74, 0.67));
-            let weich = (n + (hell - n * n.punkt(hell)) * 1.1).eins();
+            let weich = (n + (hell - n * n.punkt(hell)) * 0.6).eins();
             self.gebogen(0.99, Pflanze, c, &q, &[weich; 4], 0.);
         } else {
             self.flaeche(0.99, Pflanze, c, &q);
