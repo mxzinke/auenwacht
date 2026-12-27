@@ -19,6 +19,13 @@ pub use waren::*;
 /// From this distance the coarse shape is enough.
 const FERN: f32 = 88.;
 
+/// A gate in the last picture: how far open, broken or not, how long ago that changed, and how its parts hung then.
+struct Torstand {
+    offen: f32,
+    bruch: bool,
+    seit: f32,
+    von: Vec<Transform3D>,
+}
 pub struct Haus {
     pub knoten: Gd<Node3D>,
     /// Made when somebody first goes through it.
@@ -47,6 +54,9 @@ pub struct Haus {
     schmuck: Option<(u8, Vec<Gd<MeshInstance3D>>, f32)>,
     /// The older stage of a wall, until the new one has grown round it.
     alt: Vec<Gd<MeshInstance3D>>,
+    /// Where the leaves of that older gate hang.
+    altes_tor: Vec<Vector3>,
+    torstand: Option<Torstand>,
     /// The scaffold round the part of the church that has just been finished, how much of it still stands, and the crane.
     geruest: Option<(Gd<MeshInstance3D>, f32)>,
     kran: Option<crate::kirche::Kran>,
@@ -89,6 +99,8 @@ impl Haus {
 pub struct Haeuser {
     /// The gate under the ram, and the seconds since the last blow.
     pub rammstoss: Option<(u32, f32)>,
+    /// Gates that began to move or fell shut in this picture.
+    pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
@@ -261,6 +273,7 @@ impl Haeuser {
         geraete_dazu(crate::festplatz::eigenes(&stoffe));
         Self {
             rammstoss: None,
+            torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             hausrat: Default::default(),
@@ -355,7 +368,7 @@ impl Haeuser {
     fn zusammen(&self, r: Rohform, netze: Vec<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
         let m = |f: &[Rohflaeche]| einsetzen(f, &self.stoffe);
         let [nah, fern, schatten] = netze.try_into().unwrap();
-        let kirche = r.geruest.is_some() || r.bau.mass == zimmerei::KIRCHENMASS;
+        let kirche = r.bau.mass == zimmerei::KIRCHENMASS;
         std::rc::Rc::new(Form {
             traufe: r.traufe,
             saum: {
@@ -461,9 +474,14 @@ impl Haeuser {
                     m.set_mesh(mesh);
                     m.set_cast_shadows_setting(wurf);
                     sicht(&m, von, bis);
-                    if !b.art.burgteil() {
-                        m.set_instance_shader_parameter("brand_eigen", &brand(b.an.unwrap_or(b.id)).to_variant());
-                    }
+                    // What the masons add comes from the same kiln as the castle it belongs to,
+                    // and the long roof over all the pieces of a wall from one of its own.
+                    let ofen = match b.art {
+                        Art::Mauer => brand(0),
+                        a if a == Art::Burg || a.burgteil() => BURGBRAND,
+                        _ => brand(b.an.unwrap_or(b.id)),
+                    };
+                    m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
                     k.add_child(&m);
                     teile.push(m);
                 }
@@ -483,7 +501,7 @@ impl Haeuser {
                     })
                     .collect();
                 let mut quellen: Vec<_> =
-                    f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 6 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
+                    f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 8 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
                 // One source per busy frontage, never one per window.
                 if b.art == Art::Taverne {
                     for d in [Vector3::RIGHT, Vector3::LEFT, Vector3::FORWARD, Vector3::BACK] {
@@ -514,7 +532,7 @@ impl Haeuser {
                     (m, -1.)
                 });
                 let kran = (b.kirche.is_some() && !b.fertig()).then(|| crate::kirche::Kran::neu(&mut k, b, &self.stoffe));
-                let mut alt = vec![];
+                let (mut alt, mut altes_tor) = (vec![], vec![]);
                 if let Some(v) = vorher {
                     for (mesh, von, bis, wurf) in [(&v.nah, 0., FERN, Wurf::OFF), (&v.fern, FERN, 0., Wurf::OFF), (&v.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
                         let mut m = MeshInstance3D::new_alloc();
@@ -526,6 +544,7 @@ impl Haeuser {
                     }
                     // The leaves of the old gate do their work to the end.
                     if b.art == Art::Tor {
+                        altes_tor = v.dreht.iter().map(|d| d.1).collect();
                         for (mesh, ort, _) in &v.dreht {
                             let mut m = MeshInstance3D::new_alloc();
                             m.set_mesh(mesh);
@@ -561,6 +580,8 @@ impl Haeuser {
                         leiter,
                         schmuck: None,
                         alt,
+                        altes_tor,
+                        torstand: None,
                         geruest,
                         kran,
                         auf: 0.,
@@ -611,21 +632,23 @@ impl Haeuser {
                     l.set_visible(an);
                 }
             }
-            if let Some(kb) = &b.kirche {
+            if b.kirche.is_some() {
                 // Its ground is dug level under it.
                 let y = boden(welt, b.art, b.ort, b.dreh);
                 if b.stufe == 0 && h.lage.origin.y != y {
                     h.lage.origin.y = y;
                     h.knoten.set_position(h.lage.origin);
                 }
-                if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != kb.geruest) {
-                    *da = kb.geruest;
-                    g.set_visible(kb.geruest > 0.);
-                    g.set_instance_shader_parameter("fortschritt", &kb.geruest.clamp(0.02, 1.).to_variant());
-                }
                 if let Some(kran) = &mut h.kran {
                     kran.zeige(&mut h.knoten, b, &self.stoffe, tempo, dt);
                 }
+            }
+            // The masons of the castle put theirs up while the walls rise and take it down again under the last tiles.
+            let ruestung = b.kirche.as_ref().map_or((b.fortschritt / 0.4).min((1. - b.fortschritt) / 0.12), |k| k.geruest).clamp(0., 1.);
+            if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != ruestung) {
+                *da = ruestung;
+                g.set_visible(ruestung > 0.);
+                g.set_instance_shader_parameter("fortschritt", &ruestung.max(0.02).to_variant());
             }
             // Older parts of the church stand from the first moment on.
             let steht = if b.wehr.is_some() && b.fertig() {
@@ -638,7 +661,7 @@ impl Haeuser {
             if h.fortschritt != steht {
                 h.fortschritt = steht;
                 // Only once the new stage closes in the old one is taken down.
-                let alt = if b.wehr.as_ref().is_some_and(|w| w.schaden > 0.) { crate::wehr::rest(b) } else { ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.) };
+                let alt = crate::wehr::altes(b);
                 for t in &mut h.alt {
                     t.set_instance_shader_parameter("fortschritt", &alt.to_variant());
                 }
@@ -717,14 +740,28 @@ impl Haeuser {
                     };
                     h.wunde = s;
                 }
-                let n = h.alt.len();
-                let alte = h.alt.iter_mut().skip(3).enumerate().map(|(k, m)| (k, m));
-                for (k, m) in alte.filter(|_| n > 3) {
-                    let ort = Vector3::new(if k == 0 { -1.35 } else { 1.35 }, m.get_position().y.min(0.6), m.get_position().z);
-                    m.set_transform(crate::wehr::fluegel(b, k, ort, 0.));
+                let liegt = if b.wehr.as_ref().is_some_and(|w| w.bruch) { h.lage.affine_inverse() * crate::wehr::liegt(welt, b) } else { Transform3D::IDENTITY };
+                for (k, (m, ort)) in h.alt.iter_mut().skip(3).zip(&h.altes_tor).enumerate() {
+                    m.set_transform(crate::wehr::fluegel(b, k, *ort, 0., liegt));
                 }
+                // Broken it falls faster and faster, mended it is lifted back onto its hinges.
+                let fall = b.wehr.as_ref().filter(|_| b.art == Art::Tor).map_or(1., |w| {
+                    let da = h.torstand.get_or_insert(Torstand { offen: w.offen, bruch: w.bruch, seit: 9., von: vec![] });
+                    if let Some(was) = crate::wehr::torlaut(b, da.offen, w.offen) {
+                        self.torlaute.push(crate::leute::Schlag { was, ort: h.lage.origin + Vector3::UP * 0.05, blick: b.dreh });
+                    }
+                    da.offen = w.offen;
+                    if da.bruch != w.bruch {
+                        (da.bruch, da.seit, da.von) = (w.bruch, 0., h.raeder.iter().map(|r| r.0.get_transform()).collect());
+                    }
+                    da.seit += dt * tempo;
+                    if w.bruch { (da.seit / 0.6).powi(2) } else { da.seit / 1.6 }.min(1.)
+                });
                 for (k, ((m, _), (_, ort, _))) in h.raeder.iter_mut().zip(&h.plan.dreht).enumerate() {
-                    let t = crate::wehr::fluegel(b, k, *ort, h.auf);
+                    let mut t = crate::wehr::fluegel(b, k, *ort, h.auf, liegt);
+                    if let Some(von) = h.torstand.as_ref().filter(|_| fall < 1.).and_then(|s| s.von.get(k)) {
+                        t = crate::formen::dazwischen(von, &t, fall);
+                    }
                     if m.get_transform() != t {
                         m.set_transform(t);
                     }
@@ -889,6 +926,8 @@ impl Haeuser {
 fn vorbild(art: Art) -> u64 {
     if art == Art::Stadtkirche { regeln::kirche::TEILE as u64 } else { 1 }
 }
+/// The castle keeps its red in every valley, one finds it by that.
+const BURGBRAND: Vector3 = Vector3::new(1.04, 1.12, 1.06);
 /// What the kiln and the years made of the roof: brick, orange, ox blood, straw brown, crimson, moss.
 fn brand(id: u32) -> Vector3 {
     const TON: [[f32; 3]; 7] = [[1., 1., 1.], [1.22, 1.75, 1.25], [0.72, 0.74, 0.95], [1.08, 1.32, 1.], [0.86, 1.72, 1.65], [1.2, 0.84, 0.72], [0.74, 1.32, 1.3]];

@@ -319,7 +319,12 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     // Masons climb along the outside, the older stage keeps the inside.
     for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
-        her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., if b.art == Art::Mauer { 1.75 } else { 2.6 }]), b.dreh, 10., 1.);
+        let (z, vor) = match b.art {
+            Art::Mauer => (Zier::Geruest, 1.75),
+            Art::Tor => (Zier::Torgeruest, 2.6),
+            _ => (Zier::Geruest, 2.6),
+        };
+        her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, b.welt([0., vor]), b.dreh, 10., 1.);
     }
     let staemme =
         |o: Ort| welt.lagerstaemme(o).into_iter().map(|w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()])).collect::<Vec<_>>();

@@ -8,6 +8,7 @@ mod dach;
 mod dachdecker;
 mod dorf;
 mod fachwerk;
+mod fahne;
 mod fest;
 mod festzeit;
 pub mod gasthof;
@@ -46,7 +47,7 @@ pub use festzeit::{TANNENBREIT, TANNENHOCH};
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
-pub use mauer::{Wehrbau, ramme, torbruch, truemmer};
+pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
 pub use platz::VORPLATZ;
 pub use spuren::{Spur, spur};
 pub use weberei::{webrolle, webstueck};
@@ -201,6 +202,11 @@ pub struct Bau {
 /// Stages above four use the city castle.
 pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
     modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
+}
+
+/// The scaffolds round the towers that grow towards this stage, on their own.
+pub fn burg_geruest(stufe: u8) -> Bau {
+    modell([26., 26.], Los(77), |w, _| burg::geruest(w, stufe.min(4)))
 }
 
 pub fn baue(art: Art, saat: u64) -> Bau {

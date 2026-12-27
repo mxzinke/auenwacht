@@ -312,6 +312,52 @@ fn nachts_klopft_man_und_wird_eingelassen() {
     schritte(&mut w, 25.);
     assert!(zu(&w), "Hinter ihm bleibt es offen");
 }
+/// Wheels and horns need both leaves, room before them while they swing, and nothing shuts on the wagon behind.
+#[test]
+fn nachts_warten_karren_und_ochse_mit_abstand_auf_beide_fluegel() {
+    use leute::Fuhre::*;
+    for (stufe, fuhre, raus) in [(0, Ochse, false), (1, Ochse, true), (0, Karre, true), (1, Karre, false), (1, Karre, true)] {
+        let fall = format!("Stufe {stufe}, {fuhre:?}, raus {raus}");
+        let mut w = umringt(1, stufe);
+        while w.stunde() < 21.5 {
+            w.schritt();
+        }
+        let (mut von, mut ziel) = (w.eingang(), w.bauten[0].tuer());
+        if raus {
+            (von, ziel) = (ziel, von);
+        }
+        let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+        let id = m.id;
+        (m.ort, m.drin, m.fuhre) = (von, None, fuhre);
+        m.pfad.clear();
+        m.plan = [Tun::Geh(ziel)].into();
+        let (mut durch, mut da) = (false, false);
+        for _ in 0..4000 {
+            w.schritt();
+            let m = w.wer(id).unwrap();
+            let vorn = [m.ort[0] + 2.2 * m.blick.sin(), m.ort[1] + 2.2 * m.blick.cos()];
+            let mut teile = vec![m.ort];
+            teile.extend(if fuhre == Karre { vec![vorn] } else { m.zug.into_iter().flatten().collect() });
+            for b in w.bauten.iter().filter(|b| b.art == Art::Tor) {
+                let (offen, (s, c)) = (b.wehr.as_ref().unwrap().offen, b.dreh.sin_cos());
+                for p in &teile {
+                    let d = [p[0] - b.ort[0], p[1] - b.ort[1]];
+                    let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+                    // The leaves sweep over the inside, the grating is in front.
+                    if x.abs() < 1.3 && (-1.3..0.6).contains(&z) {
+                        durch = true;
+                        assert!(offen > 0.9, "{fall}: {z:.2} m, offen {offen}");
+                    }
+                }
+            }
+            da = m.plan.is_empty() || m.fuhre != fuhre;
+            if da {
+                break;
+            }
+        }
+        assert!(durch && da, "{fall}: durch {durch}, da {da}");
+    }
+}
 #[test]
 fn das_dorf_lebt_im_ring_weiter() {
     // The same week with and without a ring: nobody is locked out, no work stands still.
@@ -391,6 +437,22 @@ fn die_mauer_waechst_und_schuetzt_dabei() {
     let text = w.speichern();
     let x = Welt::laden(&text).unwrap();
     assert!(x.ring.zu && x.wehrstufe() == 1);
+}
+/// Whoever came for a log under a finished wall walked into the masonry.
+#[test]
+fn unter_der_mauer_liegt_nichts() {
+    let mut w = umringt(5, 0);
+    let unter: Vec<_> = w.bauten.iter().filter(|b| b.art == Art::Mauer).step_by(4).map(|b| (b.ort, b.dreh)).collect();
+    for (i, &(ort, dreh)) in unter.iter().enumerate() {
+        w.dinge.push(Ding { id: 900_000 + i as u32, ort, dreh, ware: Ware::Stamm, menge: 1, seit: w.zeit, holz: 0, hoch: 0., verplant: 0 });
+    }
+    w.nach_dem_laden();
+    w.schritt();
+    for d in w.dinge.iter().filter(|d| d.id >= 900_000) {
+        assert!(!w.bauten.iter().any(|b| b.art.wehr() && b.drin(d.ort, 0.2)), "liegt in der Mauer: {:?}", d.ort);
+        let weg = unter.iter().map(|u| abstand(u.0, d.ort)).fold(99., f32::min);
+        assert!(weg < 6., "{weg} m weit fortgetragen");
+    }
 }
 #[test]
 fn schaden_wird_ausgebessert() {

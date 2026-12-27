@@ -8,6 +8,7 @@ use turm::{BLAUHOLZ, DACHROT, GOLD, HONIG, ROSTSTEIN, SAND, WERKSTEIN, quader, r
 
 mod geruest;
 mod steine;
+pub(crate) use geruest::ruestung;
 use geruest::*;
 pub use geruest::{TRETRAD, TRITT, ausleger, glaskiste, kranlast, kranseil, tretrad};
 use steine::*;
