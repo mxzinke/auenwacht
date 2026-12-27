@@ -70,7 +70,7 @@ fn bittet_um(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
         ]),
         Anliegen::Werkzeug => w(&[
             "Ich brauch neues Werkzeug, von meinem Hammer ist mir bloß der Stiel geblieben.",
-            "Könnt Ihr mir neues Werkzeug besorgen? Ich bin mit der Säge bald länger am Schärfen als am Sägen.",
+            "Habt Ihr neues Werkzeug für mich? Den letzten Zahn an meiner Säge hab ich schon Otto getauft.",
         ]),
         Anliegen::Wache => w(&[
             "Ich würd nachts gern wieder ruhig schlafen. Könnt Ihr jemanden zur Wache einteilen?",
@@ -152,7 +152,7 @@ pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
                 "{h} braucht {m} für den Turm und will unbedingt höher bauen als Ihr.",
             ][g],
             Ware::Brennholz => [
-                "{h} bittet um {m} zum Heizen, bei uns friert inzwischen sogar der Arzt beim Hausbesuch.",
+                "{h} bittet um {m} zum Heizen, bei uns friert inzwischen sogar der Bader beim Hausbesuch.",
                 "Könnt Ihr {h} zum Heizen {m} schicken? Wir sitzen schon mit Mänteln im Schloss.",
                 "{h} bittet Euch um {m}, damit wir den Ofen wieder anheizen können.",
             ][g],

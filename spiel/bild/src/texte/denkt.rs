@@ -191,7 +191,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Endlich bin ich groß genug, dass mir die Ärmel bis ans Handgelenk reichen.",
             "Bloß weil ich jetzt erwachsen bin, geb ich doch meinen Frosch nicht her!",
             "Eigentlich wollt ich Bäcker werden, bis ich gehört hab, wann die aufstehen müssen.",
-            "Ob mich jetzt wohl jemand mit „Sie“ anredet, wenn ich durchs Dorf geh?",
+            "Ob mich jetzt wohl jemand mit „Ihr“ anredet, wenn ich durchs Dorf geh?",
         ]);
     }
     if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger <= 0. && h.kalt <= 0.3) {
