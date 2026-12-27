@@ -90,7 +90,9 @@ impl Spiel {
         use godot::classes::rendering_server::ShadowQuality as Q;
         let g = self.grafik.min(2);
         let mut r = RenderingServer::singleton();
-        r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
+        let karte = [2048, 3072, 4096][g];
+        r.directional_shadow_atlas_set_size(karte, true);
+        landschaft::licht::KARTE.store(karte, std::sync::atomic::Ordering::Relaxed);
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
         self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };

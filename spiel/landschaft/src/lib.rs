@@ -119,7 +119,9 @@ impl Landschaft {
         }
         drop(p);
         let auge = kamera.get_global_position();
-        self.licht.zeige(welt, zeit, auge.y - welt.land.y([auge.x, auge.z]));
+        let boden = welt.land.y([auge.x, auge.z]);
+        self.licht.ankere(kamera, boden);
+        self.licht.zeige(welt, zeit, auge.y - boden);
         self.licht.himmel(kamera);
         self.windweg.weiter(self.licht.wetter.wind, dt);
         self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind);
@@ -194,10 +196,13 @@ impl Landschaft {
     }
     /// Tries another value of the light, for tuning it by eye.
     pub fn stelle(&mut self, name: &str, wert: f32) {
-        // x_sonne SECONDS: the sky so much later, while everything else stands still.
-        if name == "x_sonne" {
-            self.licht.voraus = wert as f64;
-            return;
+        match name {
+            // The sky so many seconds later, while everything else stands still.
+            "x_sonne" => return self.licht.voraus = wert as f64,
+            "x_weich" => self.licht.weich = wert,
+            "x_raster" => self.licht.raster(wert > 0.),
+            "x_abstand" => self.licht.abstand(wert),
+            _ => (),
         }
         self.licht.schalte(name, wert > 0.);
         self.licht.nochmal();

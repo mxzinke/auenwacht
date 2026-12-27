@@ -40,8 +40,11 @@ pub struct Licht {
     zeit: Option<f64>,
     /// The moment sun, moon and stars were last put in their places for.
     lauf: Option<f64>,
+    raster: Raster,
     /// Only to measure: so many seconds later for the sky than for everything else.
     pub(crate) voraus: f64,
+    /// How soft the edge of a shadow is in clear air, in points of its map.
+    pub(crate) weich: f32,
     /// The weather of this moment stays, whatever the sun does: the clock, its hour and its year.
     haelt: Option<(f64, f32, f32)>,
     licht: Gd<DirectionalLight3D>,
@@ -53,6 +56,88 @@ pub struct Licht {
     getont: f32,
     himmel: Flaechenlicht,
     blitzt: bool,
+}
+
+/// The points of the shadow maps, as a grid that turns with the sun about the middle of the valley. Fifty metres from there it runs over
+/// the ground ten times as fast as the shadow of a man moves, and every edge crawls. So the light is turned about its own axis and
+/// leans by a hair, just so much that the grid moves on by whole points where one looks: there nothing can be seen of it.
+#[derive(Default)]
+struct Raster {
+    /// Holds here until the eye has gone well away. Then everything on the screen moves anyway.
+    ort: Vector3,
+    /// Where that spot lay in the first map when it was chosen, so the light stands true at first.
+    lage: Option<Vector2>,
+    /// The step of the far map, twice that of the near one.
+    masche: f32,
+    /// Only to compare: lets it run.
+    los: bool,
+    fuer: (f32, f32, i32),
+}
+/// How many points the map of the shadows has each way. The settings change it.
+pub static KARTE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(4096);
+impl Raster {
+    /// `schraeg`: how far the corner of the picture lies off its middle, one metre ahead. Where the near map has to end, if that changed.
+    fn ankere(&mut self, mitte: Vector3, weit: f32, schraeg: f32, nah: f32, fern: f32) -> Option<f32> {
+        if self.ort.distance_to(mitte) > weit * 0.4 {
+            (self.ort, self.lage) = (mitte, None);
+        }
+        let punkte = KARTE.load(std::sync::atomic::Ordering::Relaxed);
+        if self.fuer == (schraeg, fern, punkte) {
+            return None;
+        }
+        self.fuer = (schraeg, fern, punkte);
+        // As Godot does it: a ball around a piece of what the camera sees, and a grid of two points of its map.
+        let kugel = |von: f32, bis: f32| (bis * schraeg).hypot((bis - von) * 0.5);
+        let (mut a, mut b) = (0.1, 0.9);
+        for _ in 0..24 {
+            let m = (a + b) * 0.5;
+            let grenze = nah + m * (fern - nah);
+            if kugel(grenze, fern) > 2. * kugel(nah, grenze) { a = m } else { b = m }
+        }
+        self.masche = kugel(nah + a * (fern - nah), fern) * 4. / (punkte - 2) as f32;
+        self.lage = None;
+        Some(a)
+    }
+    /// The way the light stands. It shines along -Z.
+    fn halte(&mut self, richtung: Vector3) -> Basis {
+        let quer = Vector3::UP.cross(richtung).normalized();
+        let b = Basis::from_cols(quer, richtung.cross(quer), richtung);
+        let q = b.transposed() * self.ort;
+        let flach = Vector2::new(q.x, q.y);
+        let lage = *self.lage.get_or_insert(flach);
+        let weg = flach - lage;
+        // Near the middle of the valley the grid hardly moves, and leaning would have to reach too far.
+        let zu = (((weg / self.masche.max(1e-3)).round() * self.masche) - weg) * stufe(5., 15., q.length());
+        let n = flach.length();
+        let hin = if n > 1e-3 { flach / n } else { Vector2::RIGHT };
+        let (laengs, seit) = (zu.dot(hin), zu.dot(Vector2::new(-hin.y, hin.x)));
+        // Sideways the least turn does, most of it about its own axis when the sun stands across. Outwards it has to lean; across from the
+        // sun that would be too much, but there the grid stands nearly still.
+        let teiler = q.length_squared().max(1.);
+        let neigt = hin * (laengs * stufe(4., 10., q.z.abs()) / if q.z.abs() > 1. { q.z } else { 1. }) + Vector2::new(-hin.y, hin.x) * (seit * q.z / teiler);
+        let w = Vector3::new(neigt.y, -neigt.x, -seit * n / teiler);
+        let l = w.length();
+        if l > 1e-9 && !self.los { b * Basis::from_axis_angle(w / l, l) } else { b }
+    }
+}
+
+#[test]
+fn raster_rueckt_um_ganze_maschen() {
+    let ort = Vector3::new(-80., 0., 40.);
+    let mut r = Raster { ort, masche: 0.05, ..Default::default() };
+    let mut vorher: Option<Vector2> = None;
+    for i in 0..4000 {
+        let d = Gestirne::um(regeln::TAG as f64 * 0.32 + i as f64 / 60., 0.).richtung;
+        let b = r.halte(d);
+        assert!(b.col_c().angle_to(d) < 0.006, "leans {}", b.col_c().angle_to(d));
+        let q = b.transposed() * ort;
+        let q = Vector2::new(q.x, q.y);
+        if let Some(v) = vorher.filter(|_| (b.transposed() * ort).z.abs() > 10.) {
+            let s = (q - v) / 0.05;
+            assert!((s - s.round()).length() < 0.02, "{i}: {s}");
+        }
+        vorher = Some(q);
+    }
 }
 
 fn stand(welt: &Welt) -> (f64, f32, f32) {
@@ -92,8 +177,6 @@ fn mondbahn(nacht: f32, kurz: f32) -> Vector3 {
 }
 /// Where sun and moon stand at a time, and what the light takes from that.
 struct Gestirne {
-    auf: f32,
-    ab: f32,
     h: f32,
     /// How high the sun is on its arc, below nought at night.
     hoch: f32,
@@ -132,7 +215,7 @@ impl Gestirne {
         };
         let mondbahn = mondbahn(nacht, kurz);
         let wechsel = stufe(-0.79, -0.5, rand);
-        Self { auf, ab, h, hoch, rand, warm, morgen, wechsel, sonnenort, mondbahn, richtung: mondbahn.slerp(sonnenbahn, wechsel) }
+        Self { h, hoch, rand, warm, morgen, wechsel, sonnenort, mondbahn, richtung: mondbahn.slerp(sonnenbahn, wechsel) }
     }
 }
 /// How much of the sky is covered: heaps of cloud on a fine day, more on some days than on others. They gather before a front and break up behind it.
@@ -309,7 +392,9 @@ impl Licht {
             bogen,
             zeit: None,
             lauf: None,
+            raster: Default::default(),
             voraus: 0.,
+            weich: 1.6,
             haelt: None,
             streulicht: Vector3::ZERO,
             strahl: Vector3::ZERO,
@@ -355,6 +440,12 @@ impl Licht {
             gib(&m);
             self.blitzt = hell != Vector3::ZERO;
         }
+    }
+    pub(crate) fn raster(&mut self, an: bool) {
+        self.raster.los = !an;
+    }
+    pub(crate) fn abstand(&mut self, wert: f32) {
+        self.licht.set_param(Param::SHADOW_NORMAL_BIAS, wert);
     }
     pub fn nochmal(&mut self) {
         (self.zeit, self.lauf) = (None, None);
@@ -405,12 +496,23 @@ impl Licht {
         self.lauf = Some(zeit);
         let g = Gestirne::um(zeit, self.wetter.schnee);
         self.richtung = g.richtung;
-        self.licht.look_at_from_position(g.richtung * 10., Vector3::ZERO);
+        self.licht.set_basis(self.raster.halte(g.richtung));
         RenderingServer::singleton().global_shader_parameter_set("sonnenlicht", &g.richtung.to_variant());
         self.am_himmel("sonne", g.sonnenort);
         self.am_himmel("mond", g.mondbahn);
         // The stars turn about the pole, once in a day.
         self.am_himmel("sternzelt", Basis::from_axis_angle(Vector3::new(0., 0.77, -0.64).normalized(), g.h * PI / 12.));
+    }
+    /// Tells the grid of the shadows where one looks and how large its points are.
+    pub fn ankere(&mut self, kamera: &Gd<Camera3D>, boden: f32) {
+        let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
+        let schraeg = (kamera.get_fov() * 0.5).to_radians().tan() * Vector2::new(groesse.x / groesse.y.max(1.), 1.).length();
+        let (o, vor) = (kamera.get_global_position(), -kamera.get_global_basis().col_c());
+        let weit = ((o.y - boden).max(1.) / (-vor.y).max(0.02)).min(self.weit * 0.6);
+        if let Some(teilung) = self.raster.ankere(o + vor * weit, weit, schraeg, kamera.get_near(), self.weit) {
+            self.licht.set_param(Param::SHADOW_SPLIT_1_OFFSET, teilung);
+            self.lauf = None;
+        }
     }
     fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32) {
         // From high up everything in sight still throws its shadow, close by they stay sharp.
@@ -426,7 +528,7 @@ impl Licht {
         self.hoehe = hoehe;
         self.zeit = Some(welt.zeit);
         let g = Gestirne::um(welt.zeit, self.wetter.schnee);
-        let (auf, ab, h, hoch) = (g.auf, g.ab, g.h, g.hoch);
+        let (h, hoch) = (g.h, g.hoch);
         let (_, t, jahr) = self.haelt.unwrap_or_else(|| stand(welt));
         let (mut w, mut flocken) = wetter(t, jahr, hoch, h < 12.);
         w.wind = self.zwang.wind.unwrap_or(w.wind);
@@ -468,7 +570,7 @@ impl Licht {
         let staerke = 3.1 + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
         let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm - 0.12 * winter * (1. - warm)) * wolken);
         // Under clouds the light comes from everywhere: shadows go pale and lose their edge.
-        self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond + 1.7 * truebe);
+        self.licht.set_param(Param::SHADOW_BLUR, self.weich + 0.32 * mond + 1.1 * truebe);
         self.licht.set_param(Param::SHADOW_OPACITY, 1. - 0.82 * truebe);
         self.strahl = ton * energie;
         self.licht.set_color(farbe(ton));
