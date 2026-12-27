@@ -394,7 +394,7 @@ impl Tafel {
             }
             sp.add_child(&t);
             let mut t = w.zeile(4);
-            for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (1.5, "tempo15", "Zügig"), (2., "tempo2", "Schnell")] {
+            for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (2., "tempo15", "Zügig"), (4., "tempo2", "Schnell")] {
                 t.add_child(&w.knopf(bild("knopf", n), 38., s.tempo == v, wort, Wunsch::Tempo(v)));
             }
             sp.add_child(&t);

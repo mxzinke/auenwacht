@@ -73,8 +73,8 @@ Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der E
 | Jahreszeit | 4 Tage, 72 min | ein Markttag, neue Wünsche, dazwischen kleine Geschichten |
 | Jahr | 16 Tage, 288 min | Saat, Ernte, Jahrmarkt, Winter |
 
-- Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit nur **ein wenig beschleunigen**: normal, anderthalbfach, doppelt. Dazu gibt es eine Pause.
-- **Die Nacht ist kurz und dient der Stimmung.** Von Sonnenuntergang bis Sonnenaufgang vergehen zu jeder Jahreszeit zwei Minuten, bei doppelter Zeit eine. Der Kalender eilt dann, Beine und Hände bleiben gleich schnell. Niemand muss sie überspringen.
+- Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit **beschleunigen**: normal, doppelt, vierfach. Dazu gibt es eine Pause.
+- **Die Nacht ist kurz und dient der Stimmung.** Von Sonnenuntergang bis Sonnenaufgang vergehen zu jeder Jahreszeit zwei Minuten, bei vierfacher Zeit eine halbe. Der Kalender eilt dann, Beine und Hände bleiben gleich schnell. Niemand muss sie überspringen.
 - Kommen Räuber, ist Alarm, wird gefeiert oder läuft eine nächtliche Geschichte, geht die Uhr so langsam wie die Beine. So eine Nacht dauert länger, weil etwas passiert.
 
 | Nachts | Was man sieht | Was man tun kann |

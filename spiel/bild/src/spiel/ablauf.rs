@@ -140,7 +140,8 @@ impl Spiel {
         while (self.rest >= 1. || voraus) && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
-            if n <= 4 {
+            // At four times the speed a slow picture owes four steps and what was left over.
+            if n <= 5 {
                 if !std::mem::take(&mut voraus) {
                     self.welt.weiter();
                 }
