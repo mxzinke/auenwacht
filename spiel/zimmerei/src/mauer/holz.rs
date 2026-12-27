@@ -2,7 +2,7 @@
 use super::*;
 
 /// How high the trunks stand above the ground, without their points.
-const ZAUNHOCH: f32 = 2.78;
+pub(super) const ZAUNHOCH: f32 = 2.78;
 pub(super) const PFAHL: V = V(0.86, 0.43, 0.19);
 
 /// Pointed trunks side by side. Nearly every one has its own moment, so a battered fence has teeth missing.
@@ -13,10 +13,14 @@ pub(super) fn pfaehle(w: &mut Werk, f: (f32, f32), von: f32, bis: f32, hoch: f32
 fn zaun(w: &mut Werk, von: f32, bis: f32, halb: f32, tief: f32) {
     reihe(w, von, bis, &|x, los| 0.12 + 0.48 * (0.45 * los + 0.55 * (1. - (x / halb).abs().min(1.))), &|_| (ZAUNHOCH, tief));
 }
-/// How trunk number i has grown: its radius by its width, how far it stands out and how it leans, so the axes find it again.
-pub(super) fn wuchs(i: usize) -> (f32, f32, f32) {
-    let t = |k: f32| (i as f32 * 0.618 * k + 0.21 * k).fract();
-    (0.5 + 0.07 * t(1.), 0.08 * t(3.7) - 0.04, 0.06 * t(5.3) - 0.03)
+/// How trunk number i has grown, so the axes find its bark again: its radius by its width, where it stands beside its place and where its top leans.
+pub(super) fn wuchs(i: usize) -> (f32, V, V) {
+    let t = |k: f32| (i as f32 * 0.618 * k + 0.21 * k).fract() - 0.5;
+    (0.535 + 0.07 * t(1.), V(0.03 * t(2.9), 0., 0.08 * t(3.7)), V(0.08 * t(4.7), 0., 0.06 * t(5.3)))
+}
+/// Its seven sides.
+pub(super) fn rinde(i: usize) -> [V; 7] {
+    std::array::from_fn(|j| kreis(TAU * j as f32 / 7. + i as f32))
 }
 /// `zeit` says when a trunk is set, from its place and its lot, `mass` how high it stands and how deep.
 fn reihe(w: &mut Werk, von: f32, bis: f32, zeit: &dyn Fn(f32, f32) -> f32, mass: &dyn Fn(f32) -> (f32, f32)) {
@@ -38,12 +42,11 @@ fn reihe(w: &mut Werk, von: f32, bis: f32, zeit: &dyn Fn(f32, f32) -> f32, mass:
             }
             continue;
         }
-        let (dick, vor, schief) = wuchs(i);
+        let (dick, neben, k) = wuchs(i);
         let r = b * dick;
         let y = hoch + w.los.zw(-0.13, 0.13);
-        let m = V(x + w.los.zw(-0.015, 0.015), 0., vor);
-        let k = V(w.los.zw(-0.04, 0.04), 0., schief);
-        let ring: Vec<_> = (0..7).map(|j| kreis(TAU * j as f32 / 7. + i as f32)).collect();
+        let m = X * x + neben;
+        let ring = rinde(i);
         let spitze = m + k + Y * (y + w.los.zw(0.3, 0.42));
         for j in 0..7 {
             let (u, v) = (ring[j], ring[(j + 1) % 7]);

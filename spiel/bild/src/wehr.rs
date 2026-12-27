@@ -501,6 +501,10 @@ impl Belagerung {
 fn hiebe(welt: &Welt, b: &Bau) -> Option<(u32, Transform3D)> {
     let w = b.wehr.as_ref().filter(|w| b.art == Art::Mauer && b.steht_als() == 0 && b.fortschritt >= 1. && (w.bruch || w.schaden > 0.02))?;
     let l = abstand(w.a, w.b);
+    // Beside a door and over a brook the trunks stand in rows of their own.
+    if w.pforte || (-2..3).any(|k| welt.land.bachspiegel(b.welt([k as f32 * l * 0.25, 0.])).is_some()) {
+        return None;
+    }
     let n = (l / 0.27).round().max(1.);
     let stufe = if w.bruch { 4 } else { (w.schaden * 4.) as u32 };
     let s = if welt.drinnen(b.welt([0., 3.])) { -1. } else { 1. };

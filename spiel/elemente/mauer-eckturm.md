@@ -11,8 +11,8 @@ Umfasst: `Art::{Mauer, Eckturm}`
 | Datei | Was |
 |---|---|
 | `zimmerei/src/mauer.rs` | `Wehrbau` beschreibt ein Stück, `mauer` baut Stein, `hurde` die überdachte Stufe, `steinturm` den Turm, `steinzunge` das Ende an Fels und Wasser, `Gewoelbe` die Bögen. Gebaut wird gerade, `biege` macht daraus Gefälle und Gehrung |
-| `zimmerei/src/mauer/holz.rs` | `palisade`, `holzturm`, `holzzunge`, `bohlen` (Gang für alle Stufen), `wall` (Erde am Fuß), `wuchs` (wie Stamm Nummer i steht) |
-| `zimmerei/src/mauer/bruch.rs` | `hiebe`: Kerben in vier Tiefen und Stümpfe. `truemmer`: was danach herumliegt |
+| `zimmerei/src/mauer/holz.rs` | `palisade`, `holzturm`, `holzzunge`, `bohlen` (Gang für alle Stufen), `wall` (Erde am Fuß), `wuchs` und `rinde` (wie Stamm Nummer i steht und wo seine Rinde liegt) |
+| `zimmerei/src/mauer/bruch.rs` | `hiebe`: Kerben in vier Tiefen, auf die Rinde gelegt, und Stümpfe. An der Pforte und über dem Bach gibt es beides nicht, dort zählen die Stämme anders. `truemmer`: was danach herumliegt |
 | `zimmerei/src/mauer/beiwerk.rs` | `kram`: Fässer, Heu, Bank, Speere an der Innenseite |
 | `bild/src/wehr.rs` | `gestalt` misst Nachbarn und Boden, `auslauf` findet Fels und See, `schluessel` sagt, wann neu gebaut wird, `altes` zieht beim Umbau die Palisade, `Belagerung` stellt Leitern, Trümmer und Kerben |
 | `bild/src/tuer.rs` | `im_turm`: Wachen öffnen die Türen vom Gang in den Turm |

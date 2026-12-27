@@ -93,19 +93,42 @@ pub fn hiebe(n: usize, stufe: usize) -> Bau {
             if dort > 0.14 + 0.07 * stufe as f32 {
                 continue;
             }
-            {
-                let (dick, vor, schief) = super::holz::wuchs(i);
-                // The rim of the cut lies on the bark.
-                let z = b * dick * 0.96 + vor + schief * 0.36 - 0.022;
-                for k in 0..=stufe.min(2) {
-                    let y = 0.98 + 0.17 * k as f32 + w.los.zw(-0.05, 0.05);
-                    let (h, t) = (w.los.zw(0.05, 0.08) + 0.012 * stufe as f32, 0.03);
-                    // A cut from above and one from below, dark where they meet.
-                    let p = |x2: f32, y2: f32, tief: f32| V(x + x2 * 0.078, y + y2 * h, z + 0.032 - tief);
-                    let c = HOLZ * w.los.zw(1.35, 1.75);
-                    w.flaeche(0.5, Balken, c, &[p(-0.7, 0.05, t), p(0.7, 0.05, t), p(1., 1., 0.), p(-1., 1., 0.)]);
-                    w.flaeche(0.5, Balken, c * 0.75, &[p(-1., -1., 0.), p(1., -1., 0.), p(0.7, 0.05, t), p(-0.7, 0.05, t)]);
-                    w.flaeche(0.55, Balken, HOLZ * 0.3, &[p(-0.75, -0.08, t - 0.004), p(0.75, -0.08, t - 0.004), p(0.75, 0.12, t - 0.004), p(-0.75, 0.12, t - 0.004)]);
+            let (dick, neben, k) = super::holz::wuchs(i);
+            let ring = super::holz::rinde(i);
+            // The bark at this height, a finger further out.
+            let kerbe = |y: f32| {
+                let t = (y + 0.8) / (ZAUNHOCH + 0.8);
+                (X * x + neben + k * t, b * dick * (1. - 0.07 * t) + 0.008)
+            };
+            for k in 0..=stufe.min(2) {
+                let y = 0.98 + 0.17 * k as f32 + w.los.zw(-0.05, 0.05);
+                let (m, r) = kerbe(y);
+                let hoch = w.los.zw(0.035, 0.05) + 0.011 * stufe as f32;
+                let (steil, mitte) = (w.los.zw(-0.3, 0.3), w.los.zw(-0.25, 0.25));
+                let c = HOLZ * w.los.zw(1.35, 1.75);
+                // Right across the trunk to where it curves away, bent at every edge of the bark, a pointed mouth.
+                let breit = r * 0.8;
+                let mut quer: Vec<f32> = (0..7).map(|j| (j as f32 / 3. - 1.) * breit).chain(ring.iter().filter(|d| d.2 > 0. && d.0.abs() * r < breit).map(|d| d.0 * r)).collect();
+                quer.sort_by(f32::total_cmp);
+                let vorn = |x: f32| {
+                    let kante = |j: usize| {
+                        let (p, q) = (ring[j] * r, ring[(j + 1) % 7] * r);
+                        let t = (x - p.0) / (q.0 - p.0);
+                        (0. ..=1.).contains(&t).then(|| p.2 + (q.2 - p.2) * t)
+                    };
+                    (0..7).filter_map(kante).fold(0., f32::max)
+                };
+                // `v` from the lower lip at -1 to the upper one at 1. Chips have torn the lips.
+                let p = |x: f32, v: f32| {
+                    let auf = (1. - ((x / breit - mitte * 0.4) / (1. + 0.4 * mitte.abs())).powi(2)).max(0.);
+                    let riss = 1. + 0.16 * (x * 90. + v * 2. + i as f32).sin();
+                    m + V(x, y + steil * x + v * hoch * auf * if v.abs() > 0.5 { riss } else { 1. }, vorn(x))
+                };
+                for s in quer.windows(2).filter(|s| s[1] - s[0] > 0.001) {
+                    // The sides fall in towards the ground of the notch, light from above lies on the lower one.
+                    for (u, o, ton, n) in [(-1., -0.14, c, V(0., 0.62, 0.78)), (-0.14, 0.14, HOLZ * 0.32, Z), (0.14, 1., c * 0.68, V(0., -0.62, 0.78))] {
+                        w.gebogen(0.5, Balken, ton, &[p(s[0], u), p(s[1], u), p(s[1], o), p(s[0], o)], &[n; 4], i as f32 * 0.43);
+                    }
                 }
             }
         }
