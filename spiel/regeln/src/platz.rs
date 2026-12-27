@@ -67,7 +67,7 @@ impl Welt {
                     let a = wer as f32 * 2.4 + std::f32::consts::TAU * i as f32 / n as f32;
                     [o[0] + 0.84 * r as f32 * a.sin(), o[1] + 0.84 * r as f32 * a.cos()]
                 })
-                .find(|&q| self.karte.gut(q) && passt(q) && frei(q) && !self.land.im_geraet(q))
+                .find(|&q| self.karte.gut(q) && passt(q) && frei(q) && !self.land.im_geraet(q) && !self.am_steg_im_weg(q))
         })
     }
     /// Before the house, where one sweeps. The next one of the house takes the spot beside the first.
@@ -172,7 +172,7 @@ impl Welt {
             let steht = !matches!(m.rolle, Rolle::Raeuber(_))
                 && danach.is_none_or(|t| matches!(t, Tun::Geh(z) | Tun::Renn(z) if abstand(*z, o) > 0.01))
                 && p.get(i + 1).is_some_and(|t| matches!(t, Tun::Schau(_)) || weilt(t))
-                && (!self.karte.gut(o) || self.land.im_geraet(o));
+                && (!self.karte.gut(o) || self.land.im_geraet(o) || self.am_steg_im_weg(o));
             let steht = steht || matches!(danach, Some(Tun::Tu(Spielen | Tanzen | Jubeln, _, Wirkung::Nichts))) && !self.karte.gut(o);
             if !steht && self.frei_fuer(m.id, o) {
                 continue;
@@ -774,6 +774,8 @@ pub(crate) struct Weg<'a> {
     pub regen: bool,
     /// The stage on the square and the way it faces.
     pub buehne: Option<(Ort, f32)>,
+    /// The benches of the stages and the way they face, see `Welt::fischbaenke`.
+    pub baenke: &'a [(Ort, f32)],
     /// Who is around the walker whose turn it is, see `umsehen`.
     pub nahe: ([u32; UMSTEHENDE], usize),
 }
@@ -914,8 +916,22 @@ impl Weg<'_> {
         }
         p
     }
+    /// Nobody is pushed into the bench of the fishers: out of it on the nearest side that is not the water.
+    fn neben_der_bank(&self, p: Ort) -> Ort {
+        let halb = crate::werk::FISCHBANK[1].map(|h| h + 0.1);
+        for &(o, w) in self.baenke {
+            let ((s, c), d) = (w.sin_cos(), [p[0] - o[0], p[1] - o[1]]);
+            let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+            if x.abs() < halb[0] && z.abs() < halb[1] {
+                let (x, z) = if x + halb[0] < halb[1] - z.abs() { (-halb[0], z) } else { (x, halb[1].copysign(z)) };
+                return [o[0] + x * c + z * s, o[1] - x * s + z * c];
+            }
+        }
+        p
+    }
     /// Nobody climbs the stage over its rim, nor drops off it: pressed against the boards one slides along them.
     pub(crate) fn an_den_brettern(&self, von: Ort, nach: Ort) -> Ort {
+        let nach = self.neben_der_bank(nach);
         let Some(b) = self.buehne else { return nach };
         let hoch = |p| crate::wunsch::bretter(b, p);
         let alt = hoch(von);

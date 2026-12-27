@@ -12,6 +12,7 @@ mod fachwerk;
 mod fahne;
 mod fest;
 mod festzeit;
+pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
 mod haus;
@@ -470,6 +471,18 @@ impl Bau {
             }
         }
     }
+    /// The painted board on its bracket, for haus.gdshader: where it hangs, then whole centimetres down from there and behind the
+    /// point the metres to each side. Below zero if it is turned the other way, see `zunft::quer`.
+    pub fn schild(&self) -> Option<[f32; 4]> {
+        let orte = || self.schild[0].iter().flat_map(|(i, r)| &self.nah[*i].ort[r.clone()]);
+        let rand = |a: usize| orte().fold((f32::MAX, f32::MIN), |(k, g), p| (k.min(p[a]), g.max(p[a])));
+        orte().next()?;
+        let [x, y, z] = [0, 1, 2].map(rand);
+        let (mitte, hier) = ([(x.0 + x.1) / 2., y.1, (z.0 + z.1) / 2.], zunft::richtung(x.0));
+        let quer = zunft::quer(hier);
+        let breit = orte().map(|p| ((p[0] - mitte[0]) * quer.0 + (p[2] - mitte[2]) * quer.2).abs()).fold(0., f32::max);
+        Some([mitte[0], mitte[1], mitte[2], hier * (((y.1 - y.0) * 100.).ceil() + (breit + 0.03).min(0.99))])
+    }
     /// How high it reaches over each square metre of its plot and one row around, row by row from the back left.
     pub fn hoehen(&self) -> (usize, Vec<f32>) {
         let [n, m] = self.mass.map(|l| l.ceil() as usize + 2);
@@ -584,6 +597,28 @@ mod tests {
                 let (vorher, jetzt) = (weit(&baue(art, saat * 7919 + 3)), weit(&m));
                 for (p, q) in vorher.iter().zip(&jetzt) {
                     assert!((0..3).all(|k| (p[k] - q[k] - vorher[0][k] + jetzt[0][k]).abs() < 1e-4));
+                }
+            }
+        }
+    }
+    /// What swings in the wind is the whole board and nothing beside it: same bounds as in haus.gdshader.
+    #[test]
+    fn nur_das_schild_schwingt() {
+        for art in [Backstube, Schmiede, Gaestehaus, Taverne, Braukeller, Fischer, Saege, Muehle, Weide, Salzerei, Tor] {
+            for eng in [None, Some(0.1)] {
+                let mut m = baue(art, 1);
+                m.schmiege([eng, eng, None, None]);
+                let s = m.schild().unwrap();
+                let quer = zunft::quer(s[3].signum());
+                for (i, n) in m.nah.iter().enumerate() {
+                    for (k, p) in n.ort.iter().enumerate() {
+                        let d = [0, 1, 2].map(|a| p[a] - s[a]);
+                        let (laengs, dick) = ((d[0] * quer.0 + d[2] * quer.2).abs(), (d[2] * quer.0 - d[0] * quer.2).abs());
+                        let drin = d[1] < 0.01 && d[1] > -0.01 * s[3].abs().floor() - 0.02 && laengs < s[3].abs().fract() && dick < 0.1;
+                        let eigen = m.schild[0].iter().any(|(j, r)| *j == i && r.contains(&k));
+                        // The bracket right above the hook hardly moves.
+                        assert!(eigen == drin || !eigen && d[1] > -0.12, "{art:?} {eng:?} {:?} {d:?} {s:?}", n.stoff);
+                    }
                 }
             }
         }

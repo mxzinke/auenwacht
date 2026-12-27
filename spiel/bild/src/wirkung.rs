@@ -118,6 +118,8 @@ impl Wirkung {
         flug.set_process_material(&prozess);
         let mut staub = ShaderMaterial::new_gd();
         staub.set_shader(&load::<Shader>("res://shader/stieben.gdshader"));
+        // Before a tree dust is painted after its leaves, or they would swallow it.
+        staub.set_render_priority(1);
         staub.set_shader_parameter("rausch", &crate::haeuser::rausch().to_variant());
         let mut flocke = QuadMesh::new_gd();
         flocke.set_material(&staub);
@@ -251,6 +253,11 @@ impl Wirkung {
             self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.032);
         }
     }
+    fn schwimmer(&self, bei: Vector3) -> Option<Vector3> {
+        let alle = self.wurzel.get_tree().get_nodes_in_group("schwimmer");
+        let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
+        orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
+    }
     pub fn umfeld(
         &mut self,
         welt: &Welt,
@@ -318,8 +325,12 @@ impl Wirkung {
                 q.y = welt.land.y([q.x, q.z]) + 0.09;
                 self.sende(Staub::Weg, q, Vector3::UP * 0.12 - vor * 0.10, 1.25, 0.3 + breit * 0.64);
             }
-            if m.haltung == Haltung::Angeln && lauf % 25 == 0 {
-                let mut q = p + vor * 2.15;
+            if m.haltung == Haltung::Angeln && lauf % 90 == 0 {
+                // Where the float lies, not where a rod of average length would end.
+                let mut q = p + vor * 1.8;
+                if let Some(s) = self.schwimmer(q) {
+                    q = s;
+                }
                 if welt.land.y([q.x, q.z]) < 0. && welt.eisdicke([q.x, q.z]) <= 0. {
                     q.y = 0.02;
                     self.spritze(q);
@@ -519,7 +530,7 @@ impl Wirkung {
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(0.98, 0.9), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
-                "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
+                "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
                     self.wirf("splitter", vor(1., 0.56), s.blick + PI);
                     self.wirf("kehricht", vor(0.95, 0.5), s.blick + PI);

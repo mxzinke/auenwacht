@@ -51,7 +51,7 @@ impl Welt {
     pub(super) fn gehe(&mut self, m: &mut Mensch, rennt: bool, dt: f32) -> bool {
         let kind = m.hand.and_then(|k| self.wer(k)).map(|k| k.ort);
         let dieb = self.ist_dieb(m);
-        let buehne = self.buehne();
+        let (buehne, baenke) = (self.buehne(), self.fischbaenke());
         let weg = crate::platz::Weg {
             land: &mut self.land,
             karte: &self.karte,
@@ -62,6 +62,7 @@ impl Welt {
             nass: self.nass,
             regen: crate::wetter::schuettet(self.zeit),
             buehne,
+            baenke: &baenke,
             nahe: ([0; crate::platz::UMSTEHENDE], 0),
         };
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
@@ -93,6 +94,7 @@ impl Welt {
             nass: self.nass,
             regen: crate::wetter::schuettet(self.zeit),
             buehne,
+            baenke: &[],
             nahe: ([0; crate::platz::UMSTEHENDE], 0),
         };
         let d = crate::rest(ziel - m.blick + PI, TAU) - PI;
