@@ -67,14 +67,15 @@ pub fn steg(w: &mut Werk, bau: &mut Bau) {
     w.brett(0.682, EICHE, o - Z * 1.58, o + Z * 1.58, 0.081);
     w.lokal(o, Z, |w| netz(w, 0.825, 1.33, 1.08));
     // A bench for the full baskets, at a height that spares the back.
-    let bank = V(0.8, DECK, 2.33);
+    // The rules lead everybody round it: FISCHBANK in regeln/werk.rs.
+    let bank = V(0.88, DECK, 1.78);
     for r in [-1., 1.] {
         for s in [-1., 1.] {
-            w.brett(0.942, EICHE, bank + V(0.36 * r, 0., 0.33 * s), bank + V(0.36 * r, 0.42, 0.33 * s), 0.075);
+            w.brett(0.942, EICHE, bank + V(0.33 * r, 0., 0.33 * s), bank + V(0.33 * r, 0.42, 0.33 * s), 0.075);
         }
         if w.nah {
-            w.brett(0.944, EICHE, bank + V(0.36 * r, 0.375, -0.41), bank + V(0.36 * r, 0.375, 0.41), 0.07);
-            w.brett(0.944, EICHE, bank + V(-0.36, 0.12, 0.33 * r), bank + V(0.36, 0.12, 0.33 * r), 0.05);
+            w.brett(0.944, EICHE, bank + V(0.33 * r, 0.375, -0.41), bank + V(0.33 * r, 0.375, 0.41), 0.07);
+            w.brett(0.944, EICHE, bank + V(-0.33, 0.12, 0.33 * r), bank + V(0.33, 0.12, 0.33 * r), 0.05);
         }
     }
     let latten = if w.nah { 4 } else { 1 };
@@ -82,12 +83,12 @@ pub fn steg(w: &mut Werk, bau: &mut Bau) {
         let tief = 0.88 / latten as f32;
         let c = HOLZ * w.los.zw(0.8, 1.15);
         let schief = w.los.zw(-0.015, 0.015);
-        w.block(0.95, Brett, c, bank + V(schief, 0.435, (j as f32 + 0.5) * tief - 0.44), V(0.92, 0.04, tief - 0.016));
+        w.block(0.95, Brett, c, bank + V(schief, 0.435, (j as f32 + 0.5) * tief - 0.44), V(0.84, 0.04, tief - 0.016));
     }
     // Fish baskets lie in two rows, the second behind the first.
     bau.platz("korb", bank + V(-0.02, 0.45, -0.22), 0.);
     if w.nah {
-        reuse(w, 0.96, V(1.1, DECK, 0.12));
+        reuse(w, 0.96, V(1.12, DECK, -0.5));
     }
     bau.platz("angeln", V(-0.55, DECK, 3.151), 0.);
     // A forked branch beside each angler holds the rod while the hands are busy.

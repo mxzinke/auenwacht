@@ -57,6 +57,10 @@ pub const BACKGANG: [Ort; 4] = [[0., 2.4], [1.1, 3.07], [-0.6, 3.07], [1.407, 1.
 /// Behind the two anglers, and where the empty baskets are stacked.
 pub const FANGKORB: Ort = [0.169, 2.76];
 pub const LEERGUT: Ort = [-0.93, 2.2];
+/// The bench of a stage: its middle, and half of it. Built there in zimmerei/fischerei.rs.
+pub const FISCHBANK: [Ort; 2] = [[0.88, 1.78], [0.42, 0.44]];
+/// The way out to the farther angler: past the bench and round the basket behind him.
+const STEGWEG: [Ort; 3] = [[-0.1, 1.05], [-0.1, 2.3], [0.75, 2.75]];
 /// So far before the feet the hands set down a basket.
 const VOR: f32 = 0.48;
 /// Fish that fill a basket.
@@ -224,10 +228,28 @@ impl Bau {
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
         }
     }
+    /// From one place on a stage to another nobody walks through the bench.
+    pub(crate) fn um_die_bank(&self, von: Ort, nach: Ort) -> Vec<Ort> {
+        let (s, c) = self.dreh.sin_cos();
+        let hinter = |p: Ort| {
+            let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
+            match [d[0] * c - d[1] * s, d[0] * s + d[1] * c] {
+                [_, z] if z < 1.5 => 0,
+                [x, z] if x > 0.4 && z > 2.3 => 3,
+                _ => 2,
+            }
+        };
+        let (a, b) = (hinter(von), hinter(nach));
+        let mut v: Vec<Ort> = STEGWEG[a.min(b)..a.max(b)].iter().map(|&p| self.welt(p)).collect();
+        if a > b {
+            v.reverse();
+        }
+        v
+    }
     /// Where to put down the goods and where to collect them again.
     pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
         let (q, z) = match (self.art, w) {
-            (Fischer, Fisch) => ([0.78, 1.62], [0.78, 2.32]),
+            (Fischer, Fisch) => ([0.86, 1.06], [0.86, 1.78]),
             (Weide, Wolle) => ([-3.74, -1.06], [-3.74, -1.778]),
             (Acker, Korn) => ([0., 6.35], [0., 7.07]),
             (Saege, Bretter) => ([1.09, 1.3], [1.09, -0.7]),

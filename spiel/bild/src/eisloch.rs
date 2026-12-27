@@ -136,6 +136,8 @@ impl Eisloecher {
             crate::lampen::bescheint(&mut k);
             k.set_position(Vector3::new(o[0] as f32 / 100., 0., o[1] as f32 / 100.));
             crate::formen::sicht(&k, 0., 90.);
+            // The float of an angler looks for it (seil.gd).
+            k.add_to_group("eisloch");
             self.wurzel.add_child(&k);
             self.alle.push((o, offen, brocken, k));
         }

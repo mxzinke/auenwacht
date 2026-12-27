@@ -52,11 +52,19 @@ func schwimmer(spitze:Vector3)->Vector3:
   var dt:=get_process_delta_time()
   uhr+=dt
   var ziel:=Vector3(spitze.x,0.,spitze.z)
+  # Through the ice it goes down in the middle of its hole.
+  var loch:=eisloch(ziel)
+  if loch.is_finite(): ziel=loch
   schwimmt=ziel if schwimmt.distance_squared_to(ziel)>2. or not schwimmt.is_finite() else schwimmt.lerp(ziel,1.-exp(-2.*dt))
   var zupft:=pow(maxf(0.,sin(uhr*.61)*sin(uhr*.173)),12.)*(.5+.5*sin(uhr*9.))
   var y:=.012+.009*sin(uhr*2.1)+.005*sin(uhr*4.7)-.075*zupft
   boje.global_transform=Transform3D(Basis.from_euler(Vector3(.13*sin(uhr*1.7),0.,.13*sin(uhr*1.3+1.))),schwimmt+Vector3.UP*y)
   return schwimmt+Vector3.UP*(y+.12)
+
+func eisloch(o:Vector3)->Vector3:
+  for l:Node3D in get_tree().get_nodes_in_group("eisloch"):
+    if l.global_position.distance_squared_to(o)<2.: return l.global_position
+  return Vector3.INF
 
 func punkt(i:int)->Vector3:
   return skelett.to_global(skelett.get_bone_global_pose(i).origin)

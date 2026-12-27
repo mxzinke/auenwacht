@@ -755,7 +755,13 @@ fn zwei_angler_stehen_nebeneinander() {
     for saat in 1..=4 {
         let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
-        let id = w.stelle_hin(Art::Fischer, [25., 22.], 0.42);
+        // Its foot on dry land, the rest over the lake.
+        let steg = |w: &Welt, o: Ort, d: f32, z: f32| w.land.nass([o[0] + z * d.sin(), o[1] + z * d.cos()]);
+        let (ort, dreh) = (0..80 * 80 * 12)
+            .map(|k| ([(k / 12 % 80) as f32 * 2. - 80., (k / 960) as f32 * 2. - 80.], (k % 12) as f32 * 0.5236))
+            .find(|&(o, d)| !steg(&w, o, d, -4.6) && !steg(&w, o, d, -1.) && steg(&w, o, d, 0.5) && steg(&w, o, d, 5.))
+            .unwrap();
+        let id = w.stelle_hin(Art::Fischer, ort, dreh);
         w.bau_mut(id).unwrap().betrieb = bauen::Betrieb::Immer;
         w.leute.truncate(2);
         let tuer = w.bau(id).unwrap().tuer();
@@ -766,6 +772,19 @@ fn zwei_angler_stehen_nebeneinander() {
         for _ in 0..3600 {
             w.schritt();
             let (a, b) = (&w.leute[0], &w.leute[1]);
+            let ([x, z], [breit, tief]) = (w.bau(id).unwrap().welt(regeln::werk::FISCHBANK[0]), regeln::werk::FISCHBANK[1]);
+            for m in [a, b].iter().filter(|m| m.drin.is_none()) {
+                let (d, (s, c)) = ([m.ort[0] - x, m.ort[1] - z], dreh.sin_cos());
+                let (quer, laengs) = ((d[0] * c - d[1] * s).abs(), (d[0] * s + d[1] * c).abs());
+                assert!(
+                    quer > breit + 0.1 || laengs > tief + 0.1,
+                    "Saat {saat}: {} walks through the bench at {:?}, {:?} on his way {:?}",
+                    m.name,
+                    [d[0] * c - d[1] * s, d[0] * s + d[1] * c],
+                    m.plan,
+                    m.pfad
+                );
+            }
             if [a, b].iter().all(|m| matches!(m.haltung, Haltung::Angeln | Haltung::Fang)) {
                 zu_zweit += 1;
                 nah = nah.min(abstand(a.ort, b.ort));
