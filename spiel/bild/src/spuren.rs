@@ -157,7 +157,7 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
                     // Herbs dry under the eaves at the sunny side of the wall.
                     let u = Basis::from_axis_angle(Vector3::UP, FRAC_PI_2 * if nr % 2 == 0 { 1. } else { -1. });
                     let s = if nr % 2 == 0 { 1. } else { -1. };
-                    v.push((Spur::Kraeuter, Transform3D::new(u, Vector3::new(s * (w - 0.05), p.y + 0.98, 0.35))));
+                    v.push((Spur::Kraeuter, Transform3D::new(u, Vector3::new(s * (w - 0.05), p.y + 1.22, 0.35))));
                 }
             }
         }
