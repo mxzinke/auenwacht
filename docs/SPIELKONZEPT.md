@@ -1,6 +1,6 @@
 # Spielkonzept
 
-**Stand: 24.12.2026.** Alles hier ist ein Vorschlag, solange der Fahrplan es nicht unter „Entschieden“ nennt. Die Mengen sind gerechnet, noch nicht gespielt.
+**Stand: 24.12.2026.** So war das Spiel gedacht. Was seither anders entschieden wurde, steht in der [Liste der offenen Punkte](ALPHA.md). Die Mengen sind gerechnet, noch nicht gespielt.
 
 ## Worum es geht
 
