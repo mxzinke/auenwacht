@@ -33,10 +33,14 @@ vorrat=${FARBEN:-$HOME/.cache/auenwacht-farben}
 farben() { # preset
   export AUENWACHT_FARBEN=$aus/farben-$1
   rm -rf "$AUENWACHT_FARBEN"
-  if [ "$1" = Linux ] && ! diff -q <(unzip -p "$vorrat/$1.zip" stand.txt 2>/dev/null | grep ^shader) <(werkzeug/shaderstand) >/dev/null; then
-    GODOT=$G XVFB=1 werkzeug/shaderbacken "$1" "$vorrat/$1.zip" || echo "Shader NICHT gebacken, der erste Start dauert länger" >&2
+  # Shaders are found by a key that also holds the shader texts of the engine. An archive from another Godot is dead weight.
+  local eigen=${EIGENE:-$HOME/.cache/auenwacht-godot/eigene} soll=stange backer=$G
+  if [ -z "$STANGE" ] && [ -s "$eigen/linux_release.x86_64" ]; then soll=$(cat eigenes-godot/SHADER) backer=$eigen/linux_editor.x86_64; fi
+  if [ "$1" = Linux ] && [ -x "$backer" ] && ! diff -q <(unzip -p "$vorrat/$1.zip" stand.txt 2>/dev/null | grep -E "^(shader|godot) ") <(echo "godot $soll"; werkzeug/shaderstand) >/dev/null; then
+    GODOT=$backer GODOT_SHADERS=${soll#stange} XVFB=1 werkzeug/shaderbacken "$1" "$vorrat/$1.zip" || echo "Shader NICHT gebacken, der erste Start dauert länger" >&2
   fi
   [ -s "$vorrat/$1.zip" ] || { echo "Ohne fertige Shader: $vorrat/$1.zip fehlt" >&2; return 0; }
+  unzip -p "$vorrat/$1.zip" stand.txt | grep -qx "godot $soll" || { echo "Ohne fertige Shader: $vorrat/$1.zip stammt aus einem anderen Godot" >&2; return 0; }
   mkdir -p "$AUENWACHT_FARBEN"; unzip -q "$vorrat/$1.zip" -d "$AUENWACHT_FARBEN"
   local alt; alt=$(diff <(grep ^shader "$AUENWACHT_FARBEN/stand.txt") <(werkzeug/shaderstand) | sed -n 's/^> shader [0-9a-f]* //p' | tr '\n' ' ')
   if [ -n "$alt" ]; then echo "Fertige Shader für $1 sind älter als: $alt" >&2; fi
