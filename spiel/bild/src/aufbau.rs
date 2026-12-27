@@ -441,7 +441,9 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     // As far as the hands of the helpers have got with it.
     for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate().filter(|(_, a)| a.stand > 0.) {
-        her(FEST | k as u64, Was::Zier(festplatz::ziere(a.was)), k as u64, a.ort, a.dreh, 1.2, festplatz::teil(a));
+        // Two heaps of thanks side by side are not the same.
+        let saat = if a.was == Festding::Gaben { k as u64 % 2 } else { k as u64 };
+        her(FEST | k as u64, Was::Zier(festplatz::ziere(a.was)), saat, a.ort, a.dreh, 1.2, festplatz::teil(a));
         if a.was == Festding::Kette && a.stand > 5. / 6. - 0.002 {
             her(FEST | 32 | k as u64, Was::Zier(Zier::Kettenseil), k as u64, a.ort, a.dreh, 0.5, 1.);
         }

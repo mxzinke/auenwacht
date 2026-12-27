@@ -286,35 +286,38 @@ pub fn erntekrone(w: &mut Werk) {
         w.kranz(1., Tuch, STROH * 0.75, klampe - Y * (0.06 - 0.03 * i as f32), &[(0.03, 0.), (0.042, 0.012), (0.03, 0.024)], 7);
     }
 }
+/// Ripe straw. The cloth it is drawn with is dark of itself.
+const REIF: V = V(1.95, 1.17, 0.35);
 /// An ear of corn from `p`, grain by grain, with its awns. It trembles in the wind.
 fn aehre(w: &mut Werk, f: f32, p: V, d: V, l: f32, c: V) {
-    const FORM: [(f32, f32); 7] = [(0., 0.4), (0.15, 1.), (0.3, 0.7), (0.45, 1.), (0.6, 0.68), (0.77, 0.8), (1., 0.)];
+    const FORM: [(f32, f32); 6] = [(0., 0.45), (0.14, 1.), (0.36, 0.72), (0.55, 1.), (0.78, 0.7), (1., 0.)];
     let quer = d.kreuz(if d.1.abs() > 0.7 { X } else { Y }).eins();
     let hoch = d.kreuz(quer);
     let aus = |k: f32| {
         let (s, c) = (k * TAU / 3.).sin_cos();
         quer * c + hoch * s
     };
-    let r = l * 0.13;
+    let r = l * 0.135;
     let punkt = |k: usize, (t, g): (f32, f32)| p + d * (l * t) + aus(k as f32) * (r * g);
     let kraft = 0.42 / l;
     w.wiegend(
         |q| (q - p).lang() * kraft,
         |w| {
             for k in 0..3 {
+                let rund = [aus(k as f32), aus(k as f32 + 1.)];
                 for (i, q) in FORM.windows(2).enumerate() {
-                    let ton = c * if i % 2 == 0 { 0.86 } else { 1.12 };
+                    let ton = c * if i % 2 == 0 { 0.8 } else { 1.1 };
                     let (a, b) = (punkt(k, q[0]), punkt(k + 1, q[0]));
                     if q[1].1 > 0. {
-                        w.flaeche(f, Tuch, ton, &[a, b, punkt(k + 1, q[1]), punkt(k, q[1])]);
+                        w.gebogen(f, Tuch, ton, &[a, b, punkt(k + 1, q[1]), punkt(k, q[1])], &[rund[0], rund[1], rund[1], rund[0]], 0.);
                     } else {
-                        w.flaeche(f, Tuch, ton, &[a, b, p + d * l]);
+                        w.gebogen(f, Tuch, ton, &[a, b, p + d * l], &[rund[0], rund[1], aus(k as f32 + 0.5)], 0.);
                     }
                 }
                 let (u, a) = (aus(k as f32 + 0.5), p + d * (l * (0.3 + 0.25 * k as f32)));
-                let (b, s) = (a + (d + u * 0.42) * (l * 0.95), d.kreuz(u) * 0.0045);
-                w.flaeche(f, Tuch, c * 1.2, &[a - s, a + s, b]);
-                w.flaeche(f, Tuch, c * 1.2, &[a + s, a - s, b]);
+                let (b, s) = (a + (d + u * 0.3) * (l * 0.9), d.kreuz(u) * 0.003);
+                w.flaeche(f, Tuch, c * 1.15, &[a - s, a + s, b]);
+                w.flaeche(f, Tuch, c * 1.15, &[a + s, a - s, b]);
             }
         },
     );
@@ -322,10 +325,17 @@ fn aehre(w: &mut Werk, f: f32, p: V, d: V, l: f32, c: V) {
 /// A rope of straw along a bent line.
 fn strohseil(w: &mut Werk, f: f32, punkte: &[V], r: f32) {
     let n = if w.nah { 7 } else { 4 };
+    // Carried along from ring to ring, so that it does not twist where it turns from upright to level.
+    let mut x = V(0.31, 0.47, 0.83).eins();
+    let achsen: Vec<_> = (0..punkte.len())
+        .map(|i| {
+            let u = (punkte[(i + 1).min(punkte.len() - 1)] - punkte[i.saturating_sub(1)]).eins();
+            x = (x - u * x.punkt(u)).eins();
+            (x, u.kreuz(x))
+        })
+        .collect();
     let ring = |i: usize| {
-        let u = (punkte[(i + 1).min(punkte.len() - 1)] - punkte[i.saturating_sub(1)]).eins();
-        let x = u.kreuz(if u.1.abs() > 0.95 { X } else { Y }).eins();
-        let y = u.kreuz(x);
+        let (x, y) = achsen[i];
         move |k: usize| {
             let (s, c) = (k as f32 * TAU / n as f32).sin_cos();
             x * c + y * s
@@ -334,7 +344,7 @@ fn strohseil(w: &mut Werk, f: f32, punkte: &[V], r: f32) {
     for i in 0..punkte.len() - 1 {
         let (a, b, p, q) = (ring(i), ring(i + 1), punkte[i], punkte[i + 1]);
         for k in 0..n {
-            let c = STROH * (0.72 + 0.12 * (k as f32 * 2.3 + i as f32).sin());
+            let c = REIF * (if w.nah { 0.72 } else { 0.56 } + 0.12 * (k as f32 * 2.3 + i as f32).sin());
             w.gebogen(f, Tuch, c, &[p + a(k + 1) * r, q + b(k + 1) * r, q + b(k) * r, p + a(k) * r], &[a(k + 1), b(k + 1), b(k), a(k)], 0.);
         }
     }
@@ -367,36 +377,39 @@ pub fn erntekranz(w: &mut Werk) {
     let (o, r) = (Y * 0.1, 0.56);
     let n = if w.nah { 28 } else { 8 };
     let reif: Vec<V> = (0..=n).map(|i| o + kreis(TAU * i as f32 / n as f32) * r).collect();
-    strohseil(w, 0.1, &reif, if w.nah { 0.05 } else { 0.1 });
+    strohseil(w, 0.1, &reif, if w.nah { 0.034 } else { 0.085 });
     // The bows bulge like those of a real crown.
     let bogen = |k: usize, t: f32| {
         let (s, c) = (t * PI * 0.5).sin_cos();
-        o + kreis(TAU * (k as f32 + 0.5) / 4.) * (r * (c.powf(0.8) + 0.42 * (t * PI).sin() * (1. - 0.35 * t))) + Y * (0.8 * (0.35 * t + 0.65 * s))
+        o + kreis(TAU * (k as f32 + 0.5) / 4.) * (r * (c.max(0.).powf(0.8) + 0.42 * (t * PI).sin() * (1. - 0.35 * t))) + Y * (0.8 * (0.35 * t + 0.65 * s))
     };
-    let m = if w.nah { 9 } else { 4 };
+    let m = if w.nah { 9 } else { 5 };
     for k in 0..4 {
         let v: Vec<V> = (0..=m).map(|j| bogen(k, j as f32 / m as f32)).collect();
-        strohseil(w, 0.15 + 0.06 * k as f32, &v, if w.nah { 0.038 } else { 0.085 });
+        strohseil(w, 0.15 + 0.06 * k as f32, &v, if w.nah { 0.028 } else { 0.065 });
     }
     let schlaufe = Y * KRONENSCHLAUFE;
     let oben = bogen(0, 1.);
     if !w.nah {
-        w.kranz(0.5, Tuch, STROH * 1.1, oben - Y * 0.06, &[(0.05, 0.), (0.17, 0.2), (0., 0.24)], 5);
+        w.kranz(0.5, Tuch, REIF * 0.75, oben - Y * 0.06, &[(0.05, 0.), (0.17, 0.2), (0., 0.24)], 5);
         for i in 0..8 {
-            let a = kreis(TAU * i as f32 / 8.);
-            let c = [DAHLIE[0], OXID, DAHLIE[1], LEINEN][i % 4];
-            w.kranz(if i % 2 == 0 { 0.6 } else { 0.787 }, Tuch, c, o + a * (r + 0.07) - Y * 0.06, &[(0.06, 0.), (0., 0.12)], 3);
+            let a = kreis(TAU * (i as f32 + 0.25) / 8.);
+            w.kranz(0.6, Tuch, DAHLIE[i % 2], o + a * (r + 0.08) - Y * 0.06, &[(0.11, 0.), (0., 0.17)], 3);
+            let (oben, quer) = (o + a * r - Y * 0.4, kreis(TAU * (i as f32 + 0.25) / 8. + PI / 2.) * 0.05);
+            let c = [OXID, LEINEN, BLAU, REIF * 0.9][i % 4];
+            w.tafel(0.787, Tuch, c, oben, quer, Y * 0.36);
+            w.tafel(0.787, Tuch, c, oben, -quer, Y * 0.36);
         }
         return;
     }
-    let ton = |w: &mut Werk| STROH * w.los.zw(0.95, 1.5);
-    for i in 0..46 {
-        let a = TAU * i as f32 / 46.;
+    let ton = |w: &mut Werk| REIF * w.los.zw(0.8, 1.2);
+    for i in 0..90 {
+        let a = TAU * i as f32 / 90.;
         let (aus, lang) = (kreis(a), kreis(a + PI / 2.));
-        let q = [0.1f32, 1.5, -1.2][i % 3];
+        let q = [0.1f32, 1.3, -1.0, 2.4, -2.2][i % 5];
         let weg = aus * q.cos() + Y * q.sin();
-        let (c, l) = (ton(w), w.los.zw(0.13, 0.17));
-        aehre(w, 0.12, o + aus * r + weg * 0.045, (lang + weg * 0.5).eins(), l, c);
+        let (c, l) = (ton(w), w.los.zw(0.14, 0.18));
+        aehre(w, 0.12, o + aus * r + weg * 0.032, (lang + weg * 0.45).eins(), l, c);
     }
     for i in 0..18 {
         let aus = kreis(TAU * (i as f32 + 0.5) / 18.);
@@ -404,16 +417,16 @@ pub fn erntekranz(w: &mut Werk) {
         aehre(w, 0.13, o + aus * r - Y * 0.03, (aus * 0.55 - Y * 0.4 + kreis(i as f32) * 0.25).eins(), l, c);
     }
     for k in 0..4 {
-        for j in 0..19 {
-            let t = (j as f32 + 0.3) / 19.5;
+        for j in 0..34 {
+            let t = (j as f32 + 0.2) / 35.;
             let (p, lang) = (bogen(k, t), (bogen(k, t + 0.03) - bogen(k, t)).eins());
             let quer = kreis(TAU * (k as f32 + 0.5) / 4. + PI / 2.);
             let aus = quer.kreuz(lang);
             let aus = if aus.punkt(p - Y * 0.3) < 0. { -aus } else { aus };
-            let q = [0f32, 1.35, -1.35][j % 3];
+            let q = [0f32, 1.2, -1.2, 2.5, -2.5][j % 5];
             let weg = aus * q.cos() + quer * q.sin();
             let (c, l) = (ton(w), w.los.zw(0.12, 0.16));
-            aehre(w, 0.17 + 0.06 * k as f32, p + weg * 0.034, (lang + weg * 0.5).eins(), l, c);
+            aehre(w, 0.17 + 0.06 * k as f32, p + weg * 0.026, (lang + weg * 0.42).eins(), l, c);
         }
     }
     // Where they meet a small sheaf stands up out of a red ribbon, and the loop for the rope.
@@ -447,7 +460,7 @@ pub fn erntekranz(w: &mut Werk) {
     for i in 0..8 {
         let a = kreis(TAU * (i as f32 + 0.25) / 8.);
         let lang = w.los.zw(0.62, 0.86);
-        band(w, i, o + a * r - Y * 0.05, a, lang, [OXID, LEINEN, BLAU, STROH * 1.3][i % 4]);
+        band(w, i, o + a * r - Y * 0.05, a, lang, [OXID, LEINEN, BLAU, REIF * 0.9][i % 4]);
     }
 }
 /// What is laid down for thanks, pumpkins first. Sheaves, baskets and loaves are the goods of the village, see bild/src/aufbau.rs:
@@ -456,7 +469,8 @@ pub fn erntegaben(w: &mut Werk, saat: u64) {
     let s = if saat % 2 == 0 { 1. } else { -1. };
     if !w.nah {
         for (k, p) in [V(-0.3 * s, 0., -0.22), V(0.3 * s, 0., -0.3)].into_iter().enumerate() {
-            w.kranz(0.2 + 0.2 * k as f32, Tuch, STROH * 0.85, p, &[(0.24, 0.), (0.14, 0.34), (0.3, 0.86), (0., 0.8)], 6);
+            w.kranz(0.2 + 0.2 * k as f32, Tuch, REIF * 0.72, p, &[(0.24, 0.), (0.15, 0.42), (0.2, 0.62)], 6);
+            w.kranz(0.2 + 0.2 * k as f32, Tuch, REIF * 0.5, p + Y * 0.6, &[(0.2, 0.), (0.29, 0.2), (0., 0.26)], 6);
         }
         w.kranz(0.9, Balken, STROH * 0.75, V(0.42 * s, 0., 0.22), &[(0.2, 0.), (0.24, 0.24), (0., 0.26)], 6);
     }

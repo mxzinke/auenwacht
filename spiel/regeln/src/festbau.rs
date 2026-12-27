@@ -533,6 +533,8 @@ impl Welt {
             Festding::Grossfeuer => (a.dreh + 1.6 * nr as f32, 1.3),
             // Behind the post, in front the crown is bound.
             Festding::Krone => (a.dreh + PI + 0.75 * (nr as f32 - 2.), 1.3),
+            // Sheaf and basket side by side, not one in the other.
+            Festding::Gaben => (a.dreh + if nr % 2 == 0 { 0.7 } else { -0.7 }, 0.75),
             _ => return a.ort,
         };
         [a.ort[0] + r * w.sin(), a.ort[1] + r * w.cos()]
@@ -565,8 +567,10 @@ impl Welt {
                 let x = if a.stand < 1. / 3. - EPS { -3.758 } else { 3.758 };
                 vec![[[x, 0.9], [x, 0.]], [[x, -0.9], [x, 0.]]]
             }
-            // The rope comes down behind the post.
-            Festding::Krone if a.zieht(ab) => vec![[[0., -1.65], [0., 0.]], [[0.8, -1.45], [0., 0.]], [[-0.8, -1.45], [0., 0.]], [[1.5, -0.7], [0., 0.]], [[-1.5, -0.7], [0., 0.]]],
+            // The rope comes down behind the post, where on the market a bench stands to one side.
+            Festding::Krone if a.zieht(ab) => {
+                vec![[[-1.25, -1.08], [0., 0.]], [[-1.6, -0.4], [0., 0.]], [[0., -1.65], [0., 0.]], [[0.8, -1.45], [0., 0.]], [[1.5, -0.7], [0., 0.]]]
+            }
             Festding::Krone if a.stand > 1. / 3. - EPS => {
                 vec![[[1.1, 1.1], [0., 1.]], [[-1.1, 1.1], [0., 1.]], [[0., 2.15], [0., 1.]], [[0.8, 1.8], [0., 1.]], [[-0.8, 1.8], [0., 1.]]]
             }

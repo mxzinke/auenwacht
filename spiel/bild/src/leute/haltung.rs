@@ -248,7 +248,8 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             haelt = if l == regeln::festbau::Festlast::Banner { crate::festplatz::banner(welt, m) } else { crate::festplatz::lastbild(welt, l) };
         }
     }
-    if m.haltung == Haltung::Schoepfen && crate::festplatz::zur_hand(welt, m).is_some() {
+    // Up to the last pull no bucket comes into it.
+    if m.haltung == Haltung::Schoepfen && (zuletzt == "seilzug" || crate::festplatz::zur_hand(welt, m).is_some()) {
         haelt = "seilzug";
     }
     if let Some(h) = welt.stammhoehe(m) {
