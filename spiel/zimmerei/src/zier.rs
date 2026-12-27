@@ -343,9 +343,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zaunpfosten => land::zaunpfosten(w, o),
             Fass => land::fass(w, o, 0.426, 1.04),
             Kiste => kiste(w, 0.),
-            Heuhaufen => dorf::heuhaufen(w, o, 0.49),
+            Heuhaufen => heu::haufen(w, o, 0.49, (saat % 3) as usize),
             Tenne => land::tenne(w),
-            Misthaufen => land::misthaufen(w),
+            Misthaufen => heu::mist(w),
             Holzstoss => {
                 for r in [-1., 1.] {
                     w.pfahl(0.158, X * r * 0.992, 1.062, 0.119);

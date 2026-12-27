@@ -172,7 +172,9 @@ void fragment() {
 		// On turf it holds where a board has long let it slide.
 		if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
 		// Snow also bridges the short risers between the courses of a roof.
-		if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
+		if (uv.z==4. || uv.z==5. || uv.z==8. && UV.y>-450.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
+		// Dung is warm inside (Werk::lose), only here and there a flake lasts.
+		if (uv.z==7. && UV.y<=-450.) weiss*=.8*smoothstep(.60,.70,texture(bild,vec3(ort.xz*.55,2.)).r);
 		if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 			// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
 			float naht=smoothstep(.15,.256,UV2.y-uv.z);

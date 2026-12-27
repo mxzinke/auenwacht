@@ -81,41 +81,57 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         }
         Acker | Weide => {
             let [b, t] = bau.mass;
-            let (mut luecke, mut feld) = (0., 0);
-            for (l, d, u) in [(b, t, X), (b, t, -X), (t, b, Z), (t, b, -Z)] {
-                let n = (l / 2.) as i32;
+            let los = w.los;
+            // Front, back, left, right: each begins at the corner where another ends.
+            let seiten = [(b, t, X), (b, t, -X), (t, b, Z), (t, b, -Z)];
+            let zahl = seiten.map(|s| (s.0 / 2.) as i32);
+            let steht = |s: usize, i: i32| bau.ohne >> (zahl[..s].iter().sum::<i32>() + i) & 1 == 0;
+            let feld = (b - 0.156) / zahl[0] as f32;
+            for (s, (l, d, u)) in seiten.into_iter().enumerate() {
+                let n = zahl[s];
+                let a = (l - 0.156) / n as f32;
                 w.lokal(u.kreuz(Y) * (d / 2. - 0.078), u, |w| {
+                    // How much of a stretch the gate leaves over, and where that lies.
+                    let bleibt = |i: i32| match 2 * i + 1 - n {
+                        0 | 1 | -1 if s == 0 => (0., 0.),
+                        k @ (2 | -2) if s == 0 => (0.5, a * 0.125 * k as f32),
+                        _ => (1., 0.),
+                    };
                     for i in 0..n {
-                        let a = (l - 0.156) / n as f32;
-                        feld += 1;
-                        if bau.ohne >> (feld - 1) & 1 == 1 {
-                            continue;
+                        let ende = [3, 2, 0, 1][s];
+                        let davor = if i == 0 { steht(ende, zahl[ende] - 1) } else { steht(s, i - 1) && bleibt(i - 1).0 == 1. };
+                        let x = a * (i as f32 - n as f32 / 2.);
+                        let (teil, weg) = bleibt(i);
+                        // One post between two stretches, and those of the gate are its own.
+                        if (davor || steht(s, i) && teil == 1.) && (s != 0 || x.abs() > feld + 0.1) {
+                            zaunpfosten(w, X * x);
                         }
-                        if u.0 == 1. && (i == n / 2 || i == n / 2 - 1) {
-                            luecke += a;
-                            continue;
+                        if steht(s, i) && teil > 0. {
+                            w.lokal(X * (x + a * 0.5 + weg), X, |w| fuellung(w, a * teil, 0.06, false));
                         }
-                        w.lokal(X * (a * (i as f32 + 0.5 - n as f32 / 2.)), X, |w| zaun(w, a, false, false));
                     }
                 });
             }
-            let halb = luecke * 0.5 - 0.02;
             for r in [-1., 1.] {
+                let p = V(r * feld, 0., t / 2. - 0.078);
+                torpfosten(w, p);
+                let l = feld - 0.075;
                 if art == Acker {
                     // Nothing to keep in: the wings stand open for the cart.
-                    w.lokal(V(r * 1.945, 0., t / 2. - 1.048), Z, |w| zaun(w, 1.931, false, true));
+                    w.lokal(p - V(r * 0.03, 0., 0.07), Z * r, |w| fluegel(w, l - 0.03, -r));
                 } else {
                     // Hinged at the post, the wing reaches to the middle.
-                    w.dreh(bau, V(r * -halb, 0., t / 2. - 0.078), Y, |w| w.lokal(X * (r * halb * 0.5), X, |w| zaun(w, halb - 0.03, false, true)));
+                    w.dreh(bau, p - X * (r * 0.06), Y, |w| fluegel(w, l, -r));
                 }
             }
             if art == Acker {
-                scheuche(w, V(3.347, 0., 2.473));
+                scheuche::scheuche(w, V(3.347, 0., 2.473), los);
                 bau.platz("korn", Z * (t / 2. - 0.93), 0.);
             } else {
                 w.lokal(V(-3.514, 0., -4.044), X, |w| unterstand(w, 4.836, 3.317, 2.47, Stroh, reet::REET));
                 trog(w, V(3.756, 0., 3.583));
                 platz::weide(w);
+                liegestroh(w, V(-3.514, 0., -4.044), [1.95, 1.2]);
                 bau.platz("wolle", V(-3.74, 0., -1.778), 0.);
             }
         }
@@ -139,58 +155,13 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                     w.flaeche(0.96, Erde, STROH * los.zw(1.1, 1.9), &[m - d - q, m - d + q, m + d + q + k, m + d - q + k]);
                 }
             }
-            dorf::heuhaufen(w, V(-1.082, 0., -1.703), 0.962);
+            heu::haufen(w, V(-1.082, 0., -1.703), 0.962, 1);
             bau.platz("ochse", V(0., 0., 1.36), 0.);
             bau.platz("korn", V(1.11, 0., -1.78), 0.);
             lampe(w, bau, V(2.271, 2.314, 3.481));
         }
         _ => unreachable!(),
     }
-}
-/// An old coat on a cross, stuffed with straw. It has seen better days, and so has the hat.
-fn scheuche(w: &mut Werk, p: V) {
-    let n = if w.nah { 10 } else { 5 };
-    let (rock, hose) = (V(0.62, 0.2, 0.09), V(0.34, 0.2, 0.11));
-    w.brett(0.273, EICHE, p - Y * 0.3, p + V(0.04, 2.1, 0.), 0.09);
-    let h = p + Y * 1.52;
-    w.brett(0.384, HOLZ, h + V(-0.86, 0.1, 0.), h + V(0.86, -0.06, 0.), 0.07);
-    // Trouser legs hang loose, straw comes out below.
-    for r in [-1., 1.] {
-        let m = p + X * (r * 0.11);
-        w.kranz(0.5, Tuch, hose, m, &[(0.105, 0.42), (0.125, 0.7), (0.15, 1.), (0., 1.02)], n);
-        w.kranz(0.49, Tuch, STROH, m, &[(0.03, 0.28), (0.085, 0.45)], n);
-        // Sleeves along the bar, the hands are bundles of straw.
-        let a = h + V(r * 0.17, 0.05 - r * 0.02, 0.);
-        let e = h + V(r * 0.68, 0.02 - r * 0.07, 0.);
-        w.rund(0.64, Tuch, rock, a, e, 0.115);
-        w.rund(0.63, Tuch, STROH, e, e + V(r * 0.2, -0.03, 0.), 0.06);
-        if w.nah {
-            w.rund(0.65, Tuch, rock * 0.62, e - X * (r * 0.05), e + X * (r * 0.015), 0.128);
-            for _ in 0..6 {
-                let q = e + V(r * 0.17, -0.03, 0.);
-                let d = V(r * w.los.zw(0.08, 0.17), w.los.zw(-0.15, 0.05), w.los.zw(-0.08, 0.08));
-                w.brett(0.66, STROH * 1.2, q, q + d, 0.018);
-            }
-        }
-    }
-    w.kranz(0.644, Tuch, rock, p, &[(0.27, 0.86), (0.22, 1.1), (0.24, 1.42), (0.21, 1.62), (0.07, 1.7)], n);
-    if w.nah {
-        w.kranz(0.66, Tuch, STROH, p, &[(0.225, 1.08), (0.245, 1.1), (0.245, 1.15), (0.225, 1.17)], n);
-        w.block(0.67, Tuch, V(1.6, 0.62, 0.1), p + V(0.09, 1.38, 0.21), V(0.15, 0.17, 0.06));
-        w.kranz(0.67, Tuch, V(1.3, 0.2, 0.08), p, &[(0.1, 1.62), (0.14, 1.67), (0.1, 1.74)], n);
-    }
-    let k = p + V(0.03, 1.72, 0.);
-    w.kranz(0.719, Tuch, V(1.5, 1.05, 0.56), k, &[(0.05, -0.04), (0.14, 0.06), (0.155, 0.17), (0.11, 0.29), (0., 0.32)], n);
-    if w.nah {
-        for r in [-1., 1.] {
-            w.block(0.72, Eisen, METALL * 0.4, k + V(r * 0.055, 0.19, 0.145), V(0.034, 0.038, 0.02));
-        }
-        w.brett(0.72, METALL * 0.5, k + V(-0.07, 0.09, 0.14), k + V(0.08, 0.11, 0.135), 0.016);
-        w.kranz(0.721, Eisen, V(1.8, 0.5, 0.1), k + V(0., 0.13, 0.14), &[(0.03, -0.03), (0.02, 0.02), (0., 0.03)], 5);
-    }
-    // The hat has slipped a little.
-    let o = k + V(0.025, 0.25, -0.01);
-    w.kranz(1., Tuch, V(0.36, 0.17, 0.075), o, &[(0.12, -0.02), (0.31, -0.035), (0.32, 0.), (0.15, 0.035), (0.11, 0.2), (0.03, 0.34), (0., 0.35)], n);
 }
 pub fn schalung(w: &mut Werk, p: V, u: V, b: f32, h: f32) {
     w.lokal(p, u, |w| {
@@ -306,24 +277,20 @@ fn fisch(w: &mut Werk, p: V, l: f32, a: f32) {
 /// The crib: the trough of the water, but full of hay.
 fn krippe(w: &mut Werk, p: V) {
     kasten(w, p);
-    let mut los = Los(79);
-    let n = if w.nah { 6 } else { 2 };
-    for j in 0..n {
-        let x = (j as f32 + 0.5) / n as f32 * 2. - 1.;
-        let r = if w.nah { 0.3 } else { 0.42 };
-        w.kranz(
-            1.,
-            Stroh,
-            reet::REET * los.zw(0.95, 1.2),
-            p + V(x * 0.95, 0.42, los.zw(-0.03, 0.03)),
-            &[(r, 0.05), (r * 1.05, 0.2), (r * 0.7, 0.34), (0., 0.4)],
-            if w.nah { 9 } else { 5 },
-        );
+    heu::krippe(w, p + Y * 0.2, [1.1, 0.285], 0.43);
+}
+/// Straw under a roof, for those who lie there.
+fn liegestroh(w: &mut Werk, p: V, [x, z]: [f32; 2]) {
+    if !w.nah {
+        return;
     }
-    for _ in 0..if w.nah { 40 } else { 0 } {
-        let m = p + V(los.zw(-1.05, 1.05), los.zw(0.6, 0.78), los.zw(-0.3, 0.3));
-        let d = V(los.zw(-0.14, 0.14), los.zw(-0.1, 0.12), los.zw(-0.2, 0.2));
-        w.brett(1., STROH * los.zw(1., 1.5), m - d, m + d, 0.012);
+    let mut los = Los(78);
+    for _ in 0..150 {
+        let (a, r) = (kreis(los.zw(0., TAU)), los.zw(0., 1.).sqrt());
+        let m = p + V(a.0 * r * x, 0.022 + los.zw(0., 0.03), a.2 * r * z);
+        let d = kreis(los.zw(0., TAU)) * los.zw(0.08, 0.2);
+        let q = d.kreuz(Y).eins() * 0.009;
+        w.flaeche(0.96, Erde, STROH * los.zw(0.8, 1.6), &[m - d - q, m - d + q, m + d + q + Y * 0.02, m + d - q + Y * 0.02]);
     }
 }
 fn trog(w: &mut Werk, p: V) {
@@ -356,11 +323,15 @@ pub fn zaun(w: &mut Werk, b: f32, flecht: bool, gatter: bool) {
     for r in [-1., 1.] {
         zaunpfosten(w, X * (r * (b / 2. - 0.056)));
     }
-    fuellung(w, b, 0., flecht, gatter);
+    if gatter {
+        w.lokal(X * (0.12 - b / 2.), X, |w| fluegel(w, b - 0.24, 1.));
+    } else {
+        fuellung(w, b, 0., flecht);
+    }
 }
 /// Between two posts that stand by themselves; it reaches a little into them.
 pub fn zaunfeld(w: &mut Werk, b: f32, flecht: bool) {
-    fuellung(w, b, 0.1, flecht, false);
+    fuellung(w, b, 0.1, flecht);
 }
 pub fn zaunpfosten(w: &mut Werk, p: V) {
     if w.nah {
@@ -370,6 +341,43 @@ pub fn zaunpfosten(w: &mut Werk, p: V) {
         for j in [-1., 1.] {
             w.tafel(0.251, Balken, EICHE, p + Y * 0.551, Y * 0.745, X * (j * 0.061));
         }
+    }
+}
+/// A gate hangs on something stouter than a fence.
+fn torpfosten(w: &mut Werk, p: V) {
+    if !w.nah {
+        w.pfahl(0.251, p - Y * 0.2, 1.62, 0.15);
+        return;
+    }
+    w.pfahl(0.251, p - Y * 0.25, 1.67, 0.15);
+    w.kranz(0.289, Balken, HOLZ, p + Y * 1.42, &[(0.118, 0.), (0.118, 0.035), (0., 0.13)], 4);
+}
+/// One wing of a gate: its hinge is where it stands, from there it reaches `l` to one side. The post is not part of it.
+fn fluegel(w: &mut Werk, l: f32, s: f32) {
+    let x = |x: f32| X * (s * x);
+    let latten = if w.nah { &[0.3, 0.52, 0.74, 0.98][..] } else { &[0.3, 0.64, 0.98][..] };
+    for (i, &y) in latten.iter().enumerate() {
+        let ton = HOLZ * [0.9, 1.08, 0.96, 1.02][i];
+        w.balken(0.407, Balken, ton, x(0.03) + Y * y, x(l) + Y * (y - 0.012), 0.088, 0.04);
+    }
+    // The brace stands at the lower hinge and carries the free end.
+    w.balken(0.611, Balken, EICHE * 1.3, x(0.09) + V(0., 0.3, 0.036), x(l - 0.09) + V(0., 0.96, 0.036), 0.085, 0.034);
+    for a in [0.07, l - 0.055] {
+        w.balken(0.41, Balken, HOLZ * 1.1, x(a) + V(0., 0.2, -0.036), x(a) + V(0., 1.12, -0.036), 0.036, 0.1);
+    }
+    if !w.nah {
+        return;
+    }
+    for y in [0.3, 0.98] {
+        w.balken(0.695, Eisen, METALL, x(-0.035) + V(0., y, 0.062), x(0.36) + V(0., y - 0.004, 0.062), 0.045, 0.014);
+        w.balken(0.695, Eisen, METALL, x(-0.03) + V(0., y - 0.06, 0.045), x(-0.03) + V(0., y + 0.06, 0.045), 0.03, 0.03);
+        for a in [0.09, 0.3] {
+            w.lokal(x(a) + V(0., y, 0.07), X, |w| w.block(0.695, Eisen, METALL * 1.4, X * 0., V(0.022, 0.022, 0.014)));
+        }
+    }
+    // The latch, on one of the two only.
+    if s > 0. {
+        w.balken(0.695, Balken, EICHE, x(l - 0.2) + V(0., 0.86, 0.05), x(l + 0.12) + V(0., 0.86, 0.05), 0.05, 0.028);
     }
 }
 /// One withy, bent from stake to stake without a joint.
@@ -399,45 +407,37 @@ fn rute(w: &mut Werk, f: f32, c: V, knoten: &[V], r: f32) {
     w.flaeche(f, Balken, HOLZ, &[0, 1, 2, 3, 4, 5, 6, 7].map(|k| ende(letzter, k)));
     w.flaeche(f, Balken, HOLZ, &[7, 6, 5, 4, 3, 2, 1, 0].map(|k| ende(0, k)));
 }
-fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
+/// A picket sawn to a point. The grain runs upwards.
+fn latte(w: &mut Werk, p: V, h: f32, c: V) {
+    let (b, spitz) = (if w.nah { 0.056 } else { 0.075 }, 0.086);
+    let vorn = |x: f32, y: f32, z: f32| p + V(x * b, y, z * 0.0285);
+    for s in [1., -1.] {
+        w.flaeche(0.617, Brett, c, &[vorn(s, 0.1, s), vorn(s, h, s), vorn(0., h + spitz, s), vorn(-s, h, s), vorn(-s, 0.1, s)]);
+        if w.nah {
+            w.flaeche(0.617, Brett, c * 0.92, &[vorn(s, 0.1, -s), vorn(s, h, -s), vorn(s, h, s), vorn(s, 0.1, s)]);
+            w.flaeche(0.617, Brett, c * 1.08, &[vorn(s, h, s), vorn(s, h, -s), vorn(0., h + spitz, -s), vorn(0., h + spitz, s)]);
+        }
+    }
+}
+fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool) {
     if !w.nah {
-        for r in [-1., 1.] {
-            for j in [-1., 1.] {
-                if gatter {
-                    w.tafel(0.407, Balken, HOLZ, Y * (0.667 + 0.288 * r), X * (b / 2.), Y * (0.066 * j));
-                }
-            }
-            // As dense from afar as it is close up, or it would shrink to two rails when one zooms out.
-            if flecht && !gatter {
+        // As dense from afar as it is close up, or it would shrink to two rails when one zooms out.
+        if flecht {
+            for r in [-1., 1.] {
                 for (i, t) in [1.05, 1.35, 1.2].into_iter().enumerate() {
                     w.tafel(0.612, Balken, V(0.8, 0.42, 0.19) * t, Y * (0.27 + 0.34 * i as f32), X * (b / 2.), Y * (0.17 * r));
                 }
-            } else if !gatter {
-                for i in 0..4 {
-                    w.tafel(0.617, Brett, HOLZ, V((i as f32 - 1.5) * b / 4.4, 0.6, 0.), X * (b * 0.065 * r), Y * 0.54);
-                }
             }
-        }
-        if gatter {
-            for r in [-1., 1.] {
-                w.tafel(0.611, Balken, EICHE, Y * 0.634, V(b * 0.5 - 0.148, 0.273, 0.), Y * 0.072 * r);
+        } else {
+            let n = (b * 2.6).round();
+            for i in 0..n as i32 {
+                latte(w, X * ((i as f32 + 0.5 - n * 0.5) * b / n), 1.12, HOLZ);
             }
         }
         return;
     }
     for h in [0.349, 0.917] {
         w.block(0.406, Balken, HOLZ, Y * h, V(b - 0.148 + 2. * mehr, 0.104, 0.091));
-    }
-    if gatter {
-        for r in [-1., 1.] {
-            w.block(0.41, Brett, HOLZ, V(r * (b / 2. - 0.192), 0.626, 0.), V(0.129, 1.038, 0.103));
-        }
-        w.brett(0.611, EICHE, V(-b / 2. + 0.192, 0.347, 0.034), V(b / 2. - 0.192, 0.92, 0.034), 0.135);
-        for y in [0.349, 0.917] {
-            w.block(0.445, Eisen, METALL, V(-b / 2. + 0.259, y, 0.067), V(0.444, 0.076, 0.063));
-        }
-        w.block(0.695, Eisen, METALL, V(b / 2. - 0.144, 0.962, 0.067), V(0.281, 0.061, 0.069));
-        return;
     }
     if flecht {
         // Round withies wind around upright stakes, no two of one colour.
@@ -464,11 +464,11 @@ fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
             rute(w, 0.612, ton, &[0, 1, 2, 3, 4, 5, 6].map(knoten), dick);
         }
     } else {
-        for i in 0..8 {
-            let p = X * ((i as f32 - 3.5) * b / 9.) + Z * 0.056;
-            let h = w.los.zw(1.062, 1.179);
-            w.block(0.617, Brett, HOLZ, p + Y * (h / 2. + 0.077), V(0.112, h - 0.154, 0.057));
-            w.flaeche(0.617, Brett, HOLZ, &[p + V(-0.056, h, 0.028), p + V(0.056, h, 0.028), p + V(0., h + 0.086, 0.028)]);
+        let n = (b * 4.1).round();
+        for i in 0..n as i32 {
+            let p = X * ((i as f32 + 0.5 - n * 0.5) * b / (n + 0.4)) + Z * 0.074;
+            let (h, ton) = (w.los.zw(1.062, 1.179), w.los.zw(0.86, 1.1));
+            latte(w, p, h, HOLZ * ton);
         }
     }
 }
@@ -708,32 +708,5 @@ pub fn tenne(w: &mut Werk) {
         let l = kreis(w.los.zw(0., TAU)) * w.los.zw(0.06, 0.14);
         let ton = STROH * w.los.zw(0.8, 1.15);
         w.brett(1., ton, p - l, p + l + Y * 0.006, 0.012);
-    }
-}
-/// Straw and dung from the stable between two boards, a little higher at the back.
-pub fn misthaufen(w: &mut Werk) {
-    let mist = V(0.3, 0.17, 0.075);
-    let n = if w.nah { 14 } else { 7 };
-    w.kranz(0.4, Erde, mist, V(0.08, 0., -0.06), &[(0.86, -0.1), (0.8, 0.2), (0.62, 0.46), (0.36, 0.66), (0., 0.74)], n);
-    w.kranz(0.5, Erde, mist * 1.2, V(-0.34, 0., 0.36), &[(0.5, -0.1), (0.44, 0.18), (0.24, 0.33), (0., 0.38)], n);
-    if !w.nah {
-        return;
-    }
-    for (a, e) in [(V(-0.98, 0., -0.84), V(0.98, 0., -0.84)), (V(0.96, 0., -0.86), V(0.96, 0., 0.4))] {
-        for k in 0..2 {
-            let ton = HOLZ * w.los.zw(0.62, 0.8);
-            w.balken(0.2, Brett, ton, a + Y * (0.12 + 0.24 * k as f32), e + Y * (0.13 + 0.24 * k as f32), 0.22, 0.05);
-        }
-        w.pfahl(0.2, a - Y * 0.2, 0.78, 0.09);
-        w.pfahl(0.2, e - Y * 0.2, 0.74, 0.09);
-    }
-    for j in 0..70 {
-        let u = kreis(j as f32 * 2.4);
-        let r = 0.1 + 0.74 * w.los.zw(0., 1.);
-        let y = 0.76 - 0.86 * r * r;
-        let p = V(0.08, 0., -0.06) + u * r + Y * y.max(0.02);
-        let q = (kreis(w.los.zw(0., TAU)) + Y * w.los.zw(-0.25, 0.3)).eins() * w.los.zw(0.07, 0.16);
-        let ton = STROH * w.los.zw(0.5, 1.);
-        w.brett(1., ton, p - q, p + q, 0.016);
     }
 }

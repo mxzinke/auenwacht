@@ -803,12 +803,12 @@ impl Haeuser {
                     }
                 }
             } else if b.art == Art::Weide && !h.raeder.is_empty() {
-                // Shut, or the sheep would be gone. It swings in before whoever comes.
+                // Shut, or the sheep would be gone. It swings in before whoever comes, as the rules have it (Bau::feldzaun).
                 let tor = b.welt([0., b.art.plan().mass[1] / 2.]);
                 let nah = welt.leute.iter().any(|m| m.drin.is_none() && regeln::abstand(m.ort, tor) < 2.4);
                 h.auf += ((nah as u8 as f32) - h.auf).clamp(-0.8 * dt * tempo, 1.4 * dt * tempo);
                 let t = h.auf * h.auf * (3. - 2. * h.auf);
-                for ((m, _), s) in h.raeder.iter_mut().zip([1., -1.]) {
+                for ((m, _), s) in h.raeder.iter_mut().zip([-1., 1.]) {
                     m.set_rotation(Vector3::new(0., s * 1.5 * t, 0.));
                 }
             } else if b.kirche.is_some() {

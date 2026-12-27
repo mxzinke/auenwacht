@@ -755,6 +755,18 @@ pub(crate) fn wald(daten: &[u8], p: [f32; 2]) -> f32 {
 pub(crate) fn rinne(daten: &[u8], p: [f32; 2]) -> bool {
     Land::feld(p).is_some_and(|i| (90..190).contains(&daten[i * 4 + 3]))
 }
+/// Where the grass of a meadow is trodden away, in its own metres: middle and half its size. At the trough, in the gate and under
+/// the roof of the sheep. One more line is one more bare spot.
+const WEIDE_KAHL: [([f32; 2], [f32; 2]); 3] = [([3.756, 3.583], [1.7, 0.95]), ([0., 6.5], [1.35, 1.5]), ([-3.514, -4.044], [2.2, 1.4])];
+/// How far it is to the next of them, less than nothing inside.
+pub(crate) fn kahl(p: [f32; 2]) -> f32 {
+    let weit = |&(m, h): &([f32; 2], [f32; 2])| {
+        let ecke = 0.8 * h[0].min(h[1]);
+        let [x, z] = [0, 1].map(|i| (p[i] - m[i]).abs() - h[i] + ecke);
+        x.max(z).min(0.) + x.max(0.).hypot(z.max(0.)) - ecke
+    };
+    WEIDE_KAHL.iter().map(weit).fold(9., f32::min)
+}
 fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> Vec<u8> {
     for (nr, f) in liste.iter().chain(stege).enumerate() {
         let (s, c) = f.dreh.sin_cos();
@@ -806,6 +818,12 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                 };
                 if f.art == Belag::Weide {
                     p[2] = decke.min(40);
+                    // Not all of it is gone, and nobody can say where it ends.
+                    let rand = 1.1 * (regeln::land::rauschen(q0 * 0.9, q1 * 0.9, 31) - 0.5) + 0.7 * (regeln::land::rauschen(q0 * 2.7, q1 * 2.7, 37) - 0.5);
+                    let nackt = ((0.3 - kahl([a, v * c + u * s]) + rand) * 190.).min(228.) as u8;
+                    if nackt > 0 {
+                        p.copy_from_slice(&[nackt, 0, 0, 0]);
+                    }
                 } else if f.art == Belag::Grab {
                     p[2] = p[2].max(decke.min(5));
                 } else {

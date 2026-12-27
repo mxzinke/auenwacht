@@ -32,6 +32,8 @@ struct Hof {
     steht: f32,
     von: usize,
     puppen: Vec<Puppe>,
+    /// Over the dung, when it is cold.
+    dampf: Vec<Gd<GpuParticles3D>>,
 }
 /// A straw man on his post: what hits him makes him nod, and he comes to rest again.
 struct Puppe {
@@ -154,6 +156,7 @@ struct Kommt {
     spur: u64,
     null: Transform3D,
     lichter: Vec<Vector3>,
+    dampf: Vec<Vector3>,
     /// Which of the heaps are straw men.
     puppen: Vec<usize>,
     haengt: Vec<(Arc<zimmerei::Bau>, Transform3D)>,
@@ -300,10 +303,23 @@ impl Hoefe {
                 break;
             }
         }
-        self.nimm(welt, &haeuser.stoffe, false);
+        self.nimm(welt, haeuser, false);
         let stoffe = &haeuser.stoffe;
         let stiche: Vec<_> = leute.schlaege.iter().filter(|s| s.was == "stroh").map(|s| (s.ort, s.blick)).collect();
+        // One sees it steam all day in winter, else only while the morning is cool.
+        let kalt = match welt.jahreszeit() {
+            3 => true,
+            1 => welt.stunde() < 7.,
+            _ => !(9.5..20.5).contains(&welt.stunde()),
+        };
+        let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d()).map(|k| k.get_global_position());
         for (id, h) in &mut self.alle {
+            for d in &mut h.dampf {
+                let steigt = kalt && h.steht >= h.von as f32 && kamera.is_some_and(|k| d.get_global_position().distance_squared_to(k) < 70. * 70.);
+                if d.is_emitting() != steigt {
+                    d.set_emitting(steigt);
+                }
+            }
             if !h.puppen.is_empty() {
                 let null = h.knoten.get_transform();
                 h.puppen.iter_mut().for_each(|p| p.zeige(&null, &stiche, dt * tempo));
@@ -387,7 +403,8 @@ impl Hoefe {
         self.kommt.retain(|id, _| welt.bau(*id).is_some_and(|b| b.fertig() || b.abriss && b.hof_steht > 0));
     }
     /// Hands over what has been worked out, one mesh after the other, and lets the new yard take the place of the old one.
-    fn nimm(&mut self, welt: &Welt, stoffe: &Stoffe, alles: bool) {
+    fn nimm(&mut self, welt: &Welt, haeuser: &Haeuser, alles: bool) {
+        let stoffe = &haeuser.stoffe;
         let mut da = vec![];
         for (id, k) in &mut self.kommt {
             if k.da.is_none() {
@@ -462,8 +479,9 @@ impl Hoefe {
                 m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
             }
             let lampen = k.lichter.into_iter().map(|p| crate::formen::laterne(&mut knoten, p, p, 7.5)).collect();
+            let dampf = k.dampf.iter().map(|p| haeuser.dampf(&mut knoten, p.to_array())).collect();
             self.wurzel.add_child(&knoten);
-            self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen });
+            self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
         }
     }
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
@@ -488,6 +506,7 @@ impl Hoefe {
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
             let (mut dinge, mut lichter, mut haengt, mut eigen, mut puppen) = (vec![], vec![], vec![], vec![], vec![]);
+            let mut dampf = vec![];
             // Where two lengths of fence meet stands one post, not two.
             let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
@@ -512,7 +531,8 @@ impl Hoefe {
                 };
                 let bau = match ersatz {
                     Some(r) => self.rest(r, b.saat),
-                    None => self.stueck(z, b.saat + i as u64 / 3),
+                    // Two stacks side by side are never the same.
+                    None => self.stueck(z, b.saat + if s.was == Zeug::Heuhaufen { i as u64 } else { i as u64 / 3 }),
                 };
                 let folge = (i as f32 / von as f32, (i + 1) as f32 / von as f32);
                 if matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun) {
@@ -544,6 +564,9 @@ impl Hoefe {
                         }
                     }
                     dinge.push((bau, t, folge));
+                }
+                if s.was == Zeug::Misthaufen {
+                    dampf.push(t * Vector3::from_array(zimmerei::MISTDAMPF));
                 }
                 if s.was == Zeug::Laterne {
                     haengt.push((bau.clone(), t));
@@ -587,10 +610,10 @@ impl Hoefe {
             eigen.insert(0, Haufen { dinge, wo: Transform3D::IDENTITY, grenze: FERN });
             let (hin, her) = mpsc::channel();
             FAEDEN.with(|f| f.los(move || drop(hin.send(rechne(eigen)))));
-            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter, haengt, puppen });
+            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter, dampf, haengt, puppen });
         }
         if anfang {
-            self.nimm(welt, &haeuser.stoffe, true);
+            self.nimm(welt, haeuser, true);
         }
     }
     fn rest(&mut self, s: Spur, saat: u64) -> Arc<zimmerei::Bau> {
