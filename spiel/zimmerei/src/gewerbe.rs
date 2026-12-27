@@ -763,7 +763,17 @@ fn amboss(w: &mut Werk, q: V) {
     }
     let c = METALL * 1.9;
     let ring = |y: f32, x: f32, z: f32| [V(-x, y, z), V(x, y, z), V(x, y, -z), V(-x, y, -z)].map(|p| q + p);
-    let koerper = [(fuss, 0.2, 0.14), (fuss + 0.05, 0.2, 0.14), (fuss + 0.075, 0.15, 0.105), (0.52, 0.1, 0.07), (0.57, 0.105, 0.07), (0.62, 0.16, 0.085), (0.655, 0.24, 0.1), (bahn - 0.012, 0.25, 0.102), (bahn, 0.245, 0.097)];
+    let koerper = [
+        (fuss, 0.2, 0.14),
+        (fuss + 0.05, 0.2, 0.14),
+        (fuss + 0.075, 0.15, 0.105),
+        (0.52, 0.1, 0.07),
+        (0.57, 0.105, 0.07),
+        (0.62, 0.16, 0.085),
+        (0.655, 0.24, 0.1),
+        (bahn - 0.012, 0.25, 0.102),
+        (bahn, 0.245, 0.097),
+    ];
     w.zug(0.941, Eisen, c, &koerper.map(|(y, x, z)| ring(y, x, z)), true);
     // The face is bright where the hammer falls, and has a square hole for the shapes one sets into it.
     let d = ring(bahn + 0.001, 0.245, 0.097);
@@ -802,7 +812,10 @@ fn kohle(w: &mut Werk, f: f32, p: V, r: f32, c: V) {
     let (unten, oben) = (ring(-0.2 * r, 1.), ring(h, 0.75));
     for i in 0..n {
         let j = (i + 1) % n;
-        w.flaeche(f, Erde, c * (0.8 + 0.12 * i as f32), &[unten[i], unten[j], oben[j], oben[i]]);
+        // Two breaks a side: the four corners do not lie in one plane.
+        let c = c * (0.8 + 0.12 * i as f32);
+        w.flaeche(f, Erde, c, &[unten[i], unten[j], oben[j]]);
+        w.flaeche(f, Erde, c, &[unten[i], oben[j], oben[i]]);
     }
     w.flaeche(f, Erde, c * 1.25, &oben);
 }
