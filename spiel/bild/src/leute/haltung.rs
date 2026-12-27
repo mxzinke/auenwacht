@@ -559,6 +559,7 @@ pub(super) fn bewegung<'a>(
         Abfuellen => "absacken",
         Brechen => "brechen",
         Haspeln => "haspeln",
+        Laeuten => "laeuten",
         Dreschen => "dreschen",
         Gabeln => "gabeln",
         Weben => "weben",
