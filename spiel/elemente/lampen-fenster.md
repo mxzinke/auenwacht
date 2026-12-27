@@ -47,7 +47,6 @@ markt      | feuer-weih | warte 12; sicht -34.6 33.5 200 14 .3 2.5
 Kosten, `passe` auf dem Stand strasse um 22 Uhr, Chip je Bild: vorher 79 ms, nachher 76 bis 77 ms, nah und aus Spielhöhe gleich.
 
 ## Offen
-- Herz in der Tür der Gästekammer: seit dem Umbau der Laternen nicht angesehen, kein Stand hat ein Gästehaus.
 - Alle Lampen: kein Schatten, darum scheint eine Laterne durch Palisade und Giebel. Mehr Schatten kosten zu viel. Vorschlag: im Haus eine Seite je Lampe merken, hinter der die Lichtkarte leer bleibt.
 - Hängende Laternen: Schimmer und Lichtfleck bleiben beim Schaukeln stehen. Von nah fällt es im Sturm auf. Vorschlag: `schaukelt` auch in `schein.gdshader`.
 - Straßenlaternen: wer vorbeigeht, zündet an, ohne die Hand zu heben. Vorschlag: eine Haltung mit Span, zusammen mit dem Element Haltungen.

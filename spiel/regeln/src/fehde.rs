@@ -534,7 +534,7 @@ impl Welt {
             m.plan.clear();
             m.plan.push_back(tu(Haltung::Stehen, 1.4 + 0.9 * (k / 2) as f32 + 0.1 * (k % 2) as f32));
         }
-        let h = self.mensch(HAUPTLEUTE[herr as usize], if herr == Herr::Walburga { Wer::Frau } else { Wer::Mann }, 0, Rolle::Fremder, von, 200);
+        let h = self.mensch(HAUPTLEUTE[herr as usize], herr.wer(), 0, Rolle::Fremder, von, 200);
         let f = self.fehden.laeuft.as_mut().unwrap();
         (f.bande, f.hauptmann) = (id, Some(h));
         self.melde(Was::Fehde(herr, Kunde::Lager(n)), feld);

@@ -26,6 +26,10 @@ pub(super) struct Tracht {
     pub(super) rang: bool,
     pub(super) narbe: bool,
 }
+/// At home on the road: what he needs he has with him.
+pub(super) fn reist(m: &Mensch) -> bool {
+    matches!(m.rolle, Rolle::Fremder | Rolle::Haendler(_))
+}
 /// Dressed by the village for the wall, with or without mail.
 pub(super) fn wehrkleid(kleid: &str) -> bool {
     matches!(kleid, "wache" | "ruestung")
@@ -134,16 +138,16 @@ pub(super) fn guerte(m: &Mensch, t: &Tracht, gestell: &mut Gd<Skeleton3D>) {
         halstuch(m, gestell);
     }
     let gurt = match t.kleid {
-        "spielmann" => ("laute", "mann_chest"),
-        "bader" => ("badertasche", "mann_pelvis"),
-        "pilger" => ("pilgerstab", "mann_chest"),
+        "spielmann" => ("laute", "chest"),
+        "bader" => ("badertasche", "pelvis"),
+        "pilger" => ("pilgertasche", "pelvis"),
         _ => return,
     };
     if let Some(mesh) = geraet(gurt.0) {
         let mut an = BoneAttachment3D::new_alloc();
         gestell.add_child(&an);
         an.add_to_group("kleid");
-        an.set_bone_name(gurt.1);
+        an.set_bone_name(&format!("{}_{}", sorte(m), gurt.1));
         let mut stueck = MeshInstance3D::new_alloc();
         stueck.set_mesh(&mesh);
         sicht(&stueck, 0., 60.);
@@ -333,18 +337,7 @@ impl Leute {
             Rolle::Raeuber(_) if welt.ist_dieb(m) => "dieb",
             Rolle::Raeuber(_) => RAEUBERKLEID[m.id as usize % 5],
             Rolle::Haendler(_) => [("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0)).map_or("kraemer", |n| n.1),
-            Rolle::Fremder => match m.gesicht {
-                40..=46 => "spielmann",
-                47..=53 => "bader",
-                54..=60 => "soldat",
-                61..=67 => "pilger",
-                68..=74 => "gauner",
-                regeln::kirche::MEISTERKOPF => "zimmermann",
-                regeln::bulle::KOPF => "fuhrmann",
-                k if regeln::meister::kopf(k).is_some() => "zimmermann",
-                regeln::beistand::MUHME.. => "",
-                _ => "bote",
-            },
+            Rolle::Fremder => fremde::fremd(m).kleid,
             Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) => "wache",
             Rolle::Dorf if welt.geruestet(m) => "ruestung",
             Rolle::Dorf if m.wer == Wer::Kind => "",
@@ -379,10 +372,11 @@ impl Leute {
         let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
         let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
         let hemd = kleid == "hemd";
-        // Taken from its hook indoors, hung up again indoors. Two in three own one that is worth it.
+        // Taken from its hook indoors, hung up again indoors. Two in three own one that is worth it, and whoever is on the road has it with him.
+        let reist = reist(m);
         let regen = match self.figuren.get(&m.id) {
-            Some(f) if m.drin.is_none() => f.tracht.regen,
-            _ => welt.regnet() && m.id % 3 != 0 && !hemd && m.rolle == Rolle::Dorf && !wehrkleid(kleid),
+            Some(f) if m.drin.is_none() && !reist => f.tracht.regen,
+            _ => welt.regnet() && (reist || m.rolle == Rolle::Dorf && m.id % 3 != 0) && !hemd && !wehrkleid(kleid),
         };
         Tracht {
             wer: m.wer,
@@ -408,7 +402,9 @@ impl Leute {
             // Bandits come as they are, and nobody arrives without his bundle.
             let sofort = feind || f.tracht.wer != m.wer || m.buendel && f.tracht.buendel == 0 || tracht.barhaupt && !f.tracht.barhaupt;
             let mitten = f.neu.is_some();
-            if (m.drin.is_some() || f.umziehen > 150. || mitten) && !*umgezogen && !landschaft::profil::genug() || sofort {
+            // A traveller pulls the cape from his bundle, one a little later than the other.
+            let geduld = if reist(m) { 4. + (m.id % 7) as f32 * 2.5 } else { 150. };
+            if (m.drin.is_some() || f.umziehen > geduld || mitten) && !*umgezogen && !landschaft::profil::genug() || sofort {
                 *umgezogen = true;
                 // The lantern belongs to the figure itself.
                 if wehrkleid(f.tracht.kleid) != wehrkleid(tracht.kleid) || f.tracht.wer != m.wer {

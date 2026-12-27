@@ -170,21 +170,11 @@ pub fn gesicht(m: &regeln::leute::Mensch) -> Option<Gd<Texture2D>> {
             let n = [("Krämer", "kraemer"), ("Salz", "salz"), ("Tuch", "tuch"), ("Korn", "korn")].into_iter().find(|n| m.name.starts_with(n.0));
             return bild("gesicht", &format!("haendler_{}", n.map_or("kraemer", |n| n.1)));
         }
-        (Rolle::Fremder, _) if regeln::meister::kopf(m.gesicht).is_some() => {}
-        (Rolle::Fremder, _) if m.gesicht == regeln::bulle::KOPF => {}
-        (Rolle::Fremder, _) if m.gesicht == regeln::kirche::MEISTERKOPF => return bild("gesicht", "mann3"),
-        (Rolle::Fremder, _) if m.name.contains(" von ") || m.name.starts_with("Haupt") && !m.name.contains("a. D.") => {
-            return bild("gesicht", if art == "frau" { "frau4" } else { "fremd_soldat" });
-        }
-        (Rolle::Fremder, _) if m.name == "Bruder Ingbert" => return bild("gesicht", "mann5"),
-        (Rolle::Fremder, _) if m.name == "Graf Kuno" => return bild("gesicht", "mann7"),
-        (Rolle::Fremder, _) if m.name == "Frau Walburga" => return bild("gesicht", "frau2"),
-        (Rolle::Fremder, _) if m.name == "Abt Ambros" => return bild("gesicht", "mann5_1"),
-        // An aunt looks like everybody's aunt.
-        (Rolle::Fremder, _) if m.gesicht >= regeln::beistand::MUHME => return bild("gesicht", "frau3_2"),
         (Rolle::Fremder, _) => {
-            let n = ["spielmann", "bader", "soldat", "pilger", "gauner"].get((m.gesicht.max(40) as usize - 40) / 7);
-            return bild("gesicht", &format!("fremd_{}", n.unwrap_or(&"bote")));
+            let f = crate::leute::fremde::fremd(m);
+            if !f.bild.is_empty() {
+                return bild("gesicht", f.bild);
+            }
         }
         _ => {}
     }

@@ -281,7 +281,7 @@ impl Welt {
         self.beutel.push(Beutel { id: self.naechste, ort, taler });
         if m.id % 2 == 0 {
             self.buch.rein[Waffen as usize] += 1;
-            self.lege_hin(m.ort, Waffen, 1);
+            self.lege_dazu(m.ort, Waffen, 1);
         }
     }
     /// By daylight somebody bends down for it.

@@ -66,23 +66,23 @@ impl Welt {
         let stall = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by_key(|b| (m.arbeit != Some(b.id), abstand(b.ort, m.ort) as i32));
         let mut p = Plan::new();
         if let Some(b) = stall {
-            let [vor, hier, blick] = self.stellplatz(b);
-            if !m.lose {
-                p.extend([Tun::Geh(vor), Tun::Geh(hier), Tun::Schau(blick)]);
-            }
-            if m.fuhre == Fuhre::Ochse {
+            if m.fuhre == Fuhre::Karre {
+                self.karre_einstellen(m, b, &mut p);
+            } else {
+                let [vor, hier, blick] = self.stellplatz(b);
+                if !m.lose {
+                    p.extend([Tun::Geh(vor), Tun::Geh(hier), Tun::Schau(blick)]);
+                }
                 self.ausspannen(m, b, &mut p);
-                return p;
             }
+            return p;
         }
         p.push_back(Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Karre(Fuhre::Hand)));
         p
     }
-    /// Beside the door of the shed, handles outwards: the approach, the spot, the way one looks there.
+    /// Beside the door of the stable: where one comes from with ox and wagon, where one stands, the way one looks there.
     pub fn stellplatz(&self, b: &Bau) -> [Ort; 3] {
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
-        // Spare wheels lean at the cart shed, the cart stops short of them.
-        let z = if b.art == Karrenschuppen { z + 0.95 } else { z };
         let platz = |q: f32, r: f32| [b.welt([q, z + 4.6]), b.welt([q, z + r]), b.welt([q, 0.])];
         let seiten = [x - 0.7, 0.7 - x];
         let t = b.tuer();
@@ -99,8 +99,13 @@ impl Welt {
         if m.fuhre == Fuhre::Hand || m.rolle != Rolle::Dorf {
             return;
         }
+        self.karre_heraus(m, p);
         let mut i = 0;
         while i < p.len() {
+            if matches!(p[i], Tun::Geh(x) if self.bauten.iter().any(|b| b.art == Karrenschuppen && b.fertig() && b.drin(x, 1.))) {
+                i += 1;
+                continue;
+            }
             if let Tun::Geh(x) = p[i]
                 && let Some(b) = self.bauten.iter().find(|b| b.fertig() && !matches!(b.art, Marktplatz | Acker | Weide | Weg) && abstand(b.tuer(), x) < 1.)
             {
@@ -122,6 +127,39 @@ impl Welt {
                 p[i] = Tun::Geh(self.karrenplatz(x, if let Some(Tun::Schau(z)) = p.get(i + 1) { Some(*z) } else { None }));
             }
             i += 1;
+        }
+    }
+    /// Whoever stores something in a cellar or fetches it from there goes down the stairs with it. It takes no longer than before.
+    pub(super) fn hinunter(&self, m: &Mensch, p: &mut Plan) {
+        if m.fuhre != Fuhre::Hand || m.rolle != Rolle::Dorf {
+            return;
+        }
+        let keller = |id: u32| self.bau(id).is_some_and(|b| b.art == Keller && b.fertig());
+        let mut i = 1;
+        while i < p.len() {
+            let rein = match &mut p[i] {
+                Tun::Tu(_, t, Wirkung::Nimm(Stelle::Bau(id), ..) | Wirkung::Gib(Stelle::Bau(id), ..)) if keller(*id) => {
+                    *t -= 0.4;
+                    Some(*id)
+                }
+                _ => None,
+            };
+            if let Some(id) = rein {
+                p.insert(i, Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
+                i += 1;
+            }
+            i += 1;
+        }
+    }
+    /// Nobody plans the rest of the day down there.
+    pub(super) fn herauf(&self, m: &mut Mensch) {
+        if let Some(b) = m.drin.and_then(|id| self.bau(id)).filter(|b| b.art == Keller)
+            && !self.bleibt_drin(m)
+        {
+            (m.drin, m.ort) = (None, b.tuer());
+            if self.leute.iter().any(|n| n.id != 0 && n.id != m.id && n.drin.is_none() && abstand(n.ort, m.ort) < 0.6) {
+                m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
+            }
         }
     }
     pub(super) fn plane(&mut self, m: &mut Mensch) -> Plan {
@@ -404,4 +442,28 @@ impl Welt {
         }
         false
     }
+}
+
+/// Casks are taken down the stairs of a cellar, not handed to its door, and whoever is down there comes up again.
+#[test]
+fn in_den_keller_geht_man_hinunter() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Keller, [-18., 23.], 0.);
+    for z in 0..3 {
+        w.lege_hin([-12., 26. + z as f32], Bier, 4);
+        w.buch.rein[Bier as usize] += 4;
+    }
+    let (mut unten, mut am_tor) = (std::collections::HashMap::<u32, f32>::new(), 0);
+    for _ in 0..6000 {
+        let vorher = w.bau(id).unwrap().lager[Bier];
+        w.schritt();
+        am_tor += usize::from(w.bau(id).unwrap().lager[Bier] != vorher && !w.leute.iter().any(|m| m.drin == Some(id)));
+        for m in &w.leute {
+            let t = unten.entry(m.id).or_default();
+            *t = if m.drin == Some(id) { *t + 0.1 } else { 0. };
+            assert!(*t < 30., "{} sitzt im Keller fest", m.id);
+        }
+    }
+    assert!(w.bau(id).unwrap().lager[Bier] > 0, "niemand bringt etwas");
+    assert_eq!(am_tor, 0, "vor dem Tor abgegeben");
 }

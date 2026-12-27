@@ -85,17 +85,22 @@ def holz(l, ringe=9, aeste=2):
     return c[..., None] * ton((ast, (0.42, 0.33, 0.27)), (stufe(-ring - 0.4, 1.2) * 0.5, (0.86, 0.74, 0.6))), h, 0.72 - 0.04 * ring
 
 
-def rinde(l):
-    y = V + 0.03 * l.feld(3, 6)
-    x = U + 0.02 * l.feld(5, 5)
-    furche = abs(ziehen(l.feld(3, 13), x, y)) ** 0.7
-    quer = abs(ziehen(l.feld(13, 7), x, y)) ** 0.7
-    platte = np.minimum(1.0, furche * 1.5) * np.minimum(1, 0.35 + quer * 1.1)
-    fein = l.feld(24, 74, 1)
-    h = 13 * weich(platte, 2) + 0.8 * fein
-    c = 0.42 + 0.72 * platte + 0.09 * fein + 0.09 * l.feld(3, 3)
-    moos = stufe(l.feld(3, 4) + 0.5 * l.feld(17, 17) - 1.5, 0.9) * platte
-    return c[..., None] * ton((moos * 0.6, (0.75, 1.15, 0.6)), (1 - platte, (0.9, 0.75, 0.62))), h, 0.9
+def rinde(l, n=9):
+    """Long ridges side by side, each torn into plates of its own length."""
+    y = V * n + 0.3 * l.feld(2, 5) + 0.12 * l.feld(7, 9)
+    nr = np.floor(y).astype(int) % n
+    zahl = l.z.integers(2, 5, n)[nr]
+    # The tears run aslant from one furrow to the next.
+    x = U * zahl + l.z.random(n)[nr] + 0.45 * (y % 1) * np.where(nr % 2, 1, -1) + 0.05 * l.feld(5, 9)
+    furche = stufe(0.13 + 0.06 * l.feld(5, 9) - zacke(y), 0.22)
+    riss = stufe(0.02 + 0.02 * l.feld(5, 5) - zacke(x), 0.06)
+    tief = weich(np.maximum(furche, 0.7 * riss), 1.5)
+    fein = l.feld(9, 70, 1)
+    grund = l.z.uniform(-0.12, 0.12, (n, 5))[nr, np.floor(x).astype(int) % zahl]
+    h = 12 * weich(1 - tief, 2) + 0.8 * fein
+    c = 1.05 + grund * (1 - tief) - 0.6 * tief + 0.08 * fein + 0.07 * l.feld(3, 3)
+    moos = stufe(l.feld(3, 4) + 0.5 * l.feld(17, 17) - 1.5, 0.9) * (1 - tief)
+    return c[..., None] * ton((moos * 0.6, (0.75, 1.15, 0.6)), (tief, (0.9, 0.75, 0.62))), h, 0.9
 
 
 def schnitt(l):

@@ -56,6 +56,8 @@ pub fn geraete_dazu(neu: Vec<(&'static str, Gd<ArrayMesh>)>) {
 pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
     let mut g = HashMap::new();
     let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
+    let mut heiss = ShaderMaterial::new_gd();
+    heiss.set_shader(&load::<Shader>("res://shader/gluheisen.gdshader"));
     for datei in ["geraete", "waren"] {
         if let Some(s) = crate::formen::szene(datei) {
             let mut wache = crate::formen::Wache::default();
@@ -64,9 +66,11 @@ pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
             for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
                 let m = m.cast::<MeshInstance3D>();
                 if let Some(mut x) = m.get_mesh() {
-                    // The glow of the forge keeps its own material.
-                    if x.surface_get_material(0).is_some_and(|m| m.get_name() == "Ding") {
-                        x.surface_set_material(0, stoff.as_ref());
+                    match x.surface_get_material(0).map(|m| m.get_name().to_string()).as_deref() {
+                        Some("Ding") => x.surface_set_material(0, stoff.as_ref()),
+                        // The iron from the forge.
+                        Some("Glut") => x.surface_set_material(0, &heiss),
+                        _ => {}
                     }
                     g.insert(m.get_name().to_string(), x);
                 }
@@ -499,6 +503,76 @@ pub fn haufenhoehe(w: Ware) -> usize {
         _ => 4,
     }
 }
+/// How much higher the next layer lies. Heaps and sacks give way, barrels and stones do not.
+fn lagenhoehe(w: Ware) -> f32 {
+    match w {
+        Ware::Stein | Ware::Kohle => 0.245,
+        Ware::Brennholz => 0.235,
+        Ware::Stamm => 0.23,
+        Ware::Bretter | Ware::Werkzeug | Ware::Fisch => 0.205,
+        Ware::Waffen => 0.11,
+        Ware::Brot | Ware::Tuch => 0.28,
+        Ware::Korn | Ware::Kohl | Ware::Eisen => 0.3,
+        Ware::Bier => 0.452,
+        _ => 0.345,
+    }
+}
+/// The bed of a cart inside its boards: width, length, and how high it is piled at most.
+pub type Bett = [f32; 3];
+/// The end boards, over the floor of the bed. What is too long for the bed lies on them.
+const STIRN: f32 = 0.64;
+/// The load of a cart, from the middle of its floor: side by side as many as go between the boards, the long side in the way it drives, then the next layer.
+/// `kasten` is the box around the shape. What no longer finds room is not to be seen.
+pub fn auf_dem_wagen(w: Ware, kasten: Aabb, bett: Bett, n: usize) -> Vec<Transform3D> {
+    use std::f32::consts::{FRAC_PI_2, PI};
+    let [breit, tief, hoch] = bett;
+    let mitte = kasten.position + kasten.size / 2.;
+    // Sheaves are laid down, all else stands as it stands on the ground.
+    let (liegt, mut mass) = if w == Ware::Korn {
+        (Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2), kasten.size * Vector3::new(1., 0., 0.) + Vector3::new(0., kasten.size.z, kasten.size.y))
+    } else {
+        (Basis::IDENTITY, kasten.size)
+    };
+    let quer = mass.x > mass.z;
+    if quer {
+        mass = Vector3::new(mass.z, mass.y, mass.x);
+    }
+    let lang = mass.z > tief + 0.05;
+    let passt = |platz: f32, m: f32| (((platz + 0.05) / m) as usize).max(1);
+    let spalten = passt(if lang { breit + 0.1 } else { breit }, mass.x);
+    let rand = (breit - mass.x) / 2.;
+    // Two baskets do not fit side by side, but one behind the other they stand to the left and to the right.
+    let schraeg = spalten == 1 && matches!(w, Ware::Brot | Ware::Kohl | Ware::Kohle);
+    let reihen = if lang { 1 } else { passt(tief, mass.z) };
+    let schritt = |platz: f32, m: f32, zahl: usize| (platz / zahl as f32).min(m * 1.1).max(m * 0.94);
+    let (dx, dz) = (schritt(breit, mass.x, spalten), schritt(tief, mass.z, reihen));
+    let mut aus = vec![];
+    for lage in 0.. {
+        let y = lage as f32 * lagenhoehe(w);
+        // Trunks lie in the hollows of those below.
+        let breite = if w == Ware::Stamm { spalten.saturating_sub(lage) } else { spalten };
+        if aus.len() >= n || breite == 0 || lage > 0 && y + mass.y > hoch {
+            break;
+        }
+        let mut plaetze: Vec<_> = (0..breite * reihen)
+            .map(|i| {
+                let (s, r) = ((i % breite) as f32 - (breite - 1) as f32 / 2., (i / breite) as f32 - (reihen - 1) as f32 / 2.);
+                let x = if schraeg { rand * if (i + lage) % 2 == 0 { 1. } else { -1. } } else { s * dx };
+                (x, r * dz)
+            })
+            .collect();
+        // From the middle outwards, so that a few of them do not weigh down one end.
+        plaetze.sort_by(|a, b| a.0.hypot(a.1).total_cmp(&b.0.hypot(b.1)));
+        for (x, z) in plaetze.into_iter().take(n - aus.len()) {
+            let i = aus.len();
+            let blick = 0.05 * los(i) + if i % 2 == 0 { PI } else { 0. } + if quer { FRAC_PI_2 } else { 0. };
+            let dreh = Basis::from_axis_angle(Vector3::UP, blick) * liegt;
+            let boden = y + mass.y / 2. + if lang { STIRN } else { 0. };
+            aus.push(Transform3D::new(dreh, Vector3::new(x, boden, z) - dreh * mitte));
+        }
+    }
+    aus
+}
 /// Where the i-th load of a pile lies: trunks as a pyramid, the rest in layers.
 pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
     let schief = match w {
@@ -522,11 +596,65 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
         }
         Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
         Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
+        // Four, two across them, one on top.
         Ware::Stein => ([-0.24, 0.24, -0.24, 0.24, -0.17, 0.17, 0.][i % 7], [0.02, 0.02, 0.02, 0.02, 0.255, 0.255, 0.49][i % 7], [0., 0., 0.36, 0.36, 0.18, 0.18, 0.18][i % 7]),
-        _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
+        // Nothing stands on the ears: the fifth and sixth sheaf close the ring.
+        Ware::Korn if i > 3 => (0., 0.02, [-0.33, 0.78][i % 2]),
+        // The next two lie across the gap of the four below.
+        _ if i > 3 => ([-0.24, 0.24][i % 2], 0.02 + lagenhoehe(w) * (i / 4) as f32, 0.225),
+        _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2]),
     };
     let dreh = Basis::from_axis_angle(Vector3::UP, if w == Ware::Stamm { schief - std::f32::consts::FRAC_PI_2 } else { schief });
     // The fish basket hangs by its handle, not by its middle.
     let griff = if w == Ware::Fisch { dreh * Vector3::new(0.18, -0.115, 0.) } else { Vector3::ZERO };
     Transform3D::new(dreh, Vector3::new(x, y, z) - griff)
+}
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    fn mitten(t: &[Transform3D], k: Aabb) -> Vec<Vector3> {
+        t.iter().map(|t| *t * (k.position + k.size / 2.)).collect()
+    }
+    /// Nothing on a cart goes through its boards, and no two things are in the same place.
+    #[test]
+    fn die_ladung_liegt_im_wagen() {
+        // The boxes around the shapes as `bewegung/waren.py` prints them.
+        let formen = [
+            (Ware::Stein, [0.464, 0.24, 0.324]),
+            (Ware::Korn, [0.366, 0.478, 0.384]),
+            (Ware::Mehl, [0.354, 0.443, 0.337]),
+            (Ware::Brot, [0.481, 0.392, 0.46]),
+            (Ware::Bier, [0.332, 0.452, 0.367]),
+            (Ware::Wein, [0.343, 0.358, 0.482]),
+            (Ware::Werkzeug, [0.434, 0.38, 0.416]),
+            (Ware::Waffen, [0.53, 0.135, 0.29]),
+            (Ware::Brennholz, [0.632, 0.236, 0.198]),
+            (Ware::Bretter, [1.346, 0.201, 0.209]),
+            (Ware::Stamm, [0.282, 0.278, 2.409]),
+        ];
+        for (w, m) in formen {
+            let k = Aabb::new(Vector3::new(-0.1, -0.05, -0.2), Vector3::from_array(m));
+            for (bett, n) in [([0.74, 1.02, 1.05], w.last() as usize * 4), ([1.3, 2.08, 1.25], 8)] {
+                let t = auf_dem_wagen(w, k, bett, n);
+                assert!(t.len() >= n.min(4), "{w:?}: {} von {n}", t.len());
+                let mitte = mitten(&t, k);
+                for (i, a) in mitte.iter().enumerate() {
+                    let b = t[i].basis * k.size;
+                    let hinaus = (a.x.abs() + b.x.abs() / 2. - bett[0] / 2.).max(if a.y > STIRN { 0. } else { a.z.abs() + b.z.abs() / 2. - bett[1] / 2. });
+                    assert!(hinaus < 0.09, "{w:?} ragt {hinaus} durch die Wand");
+                    assert!(mitte[..i].iter().all(|b| a.distance_to(*b) > 0.09), "{w:?} liegt doppelt");
+                }
+            }
+        }
+    }
+    #[test]
+    fn im_haufen_liegt_nichts_doppelt() {
+        for w in Ware::ALLE {
+            let m = mitten(&(0..6).map(|i| in_reihe(w, i)).collect::<Vec<_>>(), Aabb::new(Vector3::ZERO, Vector3::ZERO));
+            for i in 1..6 {
+                assert!(m[..i].iter().all(|b| m[i].distance_to(*b) > 0.09), "{w:?} {i}");
+            }
+        }
+    }
 }

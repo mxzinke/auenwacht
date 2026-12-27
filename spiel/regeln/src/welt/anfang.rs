@@ -373,7 +373,6 @@ impl Welt {
         self.stuempfe.retain(|&i| i != u32::MAX as usize);
         self.gelaende_neu = true;
     }
-    /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
     /// Grass trodden down around a fire, bare in the middle, ragged at the rim.
     pub(crate) fn niedertreten(&mut self, mitte: Ort, weit: f32, wie: f32) {
         let r = weit.ceil() as i32;
@@ -387,6 +386,7 @@ impl Welt {
             }
         }
     }
+    /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
     pub(super) fn lager_lichten(&mut self) {
         let lager: Vec<Ort> = self.land.gebiete.iter().filter_map(|g| g.lager).chain(self.banden.iter().filter_map(|b| b.lager.map(|_| b.start))).collect();
         // They have lived there for years: round the fire no grass is left.

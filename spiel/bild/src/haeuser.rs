@@ -32,8 +32,8 @@ pub struct Haus {
     pub knoten: Gd<Node3D>,
     /// Made when somebody first goes through it.
     pub tueren: HashMap<u8, crate::tuer::Tuer>,
-    /// The boots before the chambers of the guest house, and the light in their doors.
-    pub stiefel: Vec<[Gd<MeshInstance3D>; 2]>,
+    /// What hangs and stands outside at the guest house.
+    pub herberge: crate::herberge::Herberge,
     teile: Vec<Gd<MeshInstance3D>>,
     schnee: Option<Gd<MeshInstance3D>>,
     /// The snow of the eaves is still to come.
@@ -112,7 +112,7 @@ pub struct Haeuser {
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
-    /// How hard it blows, for the hook of the crane in the quarry.
+    /// How hard it blows, for the hook in the quarry and the basket at the gallery.
     pub wind: f32,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
@@ -252,12 +252,12 @@ impl Haeuser {
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
-    /// How high castle and church reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards.
+    /// How high castle, church and the mouth of a gallery reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards and nowhere under their roofs.
     pub fn hochbauten(&mut self, welt: &Welt) -> Option<Vec<([f32; 2], f32)>> {
         let da: Vec<_> = welt
             .bauten
             .iter()
-            .filter(|b| (b.art == Art::Burg || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
+            .filter(|b| (matches!(b.art, Art::Burg | Art::Stollen) || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
             .filter_map(|b| self.alle.get(&b.id).map(|h| (b.id, h)).filter(|h| h.1.plan.hoehen.0 > 0))
             .collect();
         let stand: Vec<_> = da.iter().map(|(id, h)| (*id, std::rc::Rc::as_ptr(&h.plan) as usize)).collect();
@@ -573,7 +573,9 @@ impl Haeuser {
                         None => crate::formen::lampe(&mut k, p, 6.2, false),
                     })
                     .collect();
-                let rauch = f.bau.rauch.iter().map(|p| self.qualm(&mut k, Qualm::Kamin, *p)).collect();
+                let kessel = f.bau.plaetze.iter().filter(|p| p.name == "kessel").map(|p| (Qualm::Dampf, &p.ort));
+                let fahnen = f.bau.rauch.iter().map(|p| (Qualm::Kamin, p)).chain(f.bau.dampf.iter().map(|p| (Qualm::Schwaden, p))).chain(kessel);
+                let rauch = fahnen.map(|(was, p)| self.qualm(&mut k, was, *p)).collect();
                 // What makes room is taken down from the top while the new walls start.
                 let weg = f.weg.as_ref().map(|mesh| {
                     let mut m = MeshInstance3D::new_alloc();
@@ -622,7 +624,7 @@ impl Haeuser {
                     Haus {
                         knoten: k,
                         tueren: HashMap::new(),
-                        stiefel: vec![],
+                        herberge: Default::default(),
                         teile,
                         schnee: None,
                         heizt: false,
@@ -749,13 +751,15 @@ impl Haeuser {
             let wirtschaft = b.art.plan().haende == 0 && welt.bauten.iter().any(|x| x.an == Some(b.id) && welt.haende(x.id) > 0);
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
-                Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager => true,
+                Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager | Art::Keller => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => wirtschaft || welt.haende(b.id) > 0,
             };
             // Lights go out when people sleep; a lantern at the castle stays.
             let stunde = welt.stunde();
-            let ruhe = ((stunde - 21.3).max(5.3 - stunde) / 1.6).clamp(0., 1.);
+            // At the tavern they do when it closes.
+            let (ab, dauer) = if b.art == Art::Taverne { (regeln::not::SPERRSTUNDE, 0.7) } else { (21.3, 1.6) };
+            let ruhe = ((stunde - ab) / dauer).max((5.3 - stunde) / 1.6).clamp(0., 1.);
             // What of the windows and of the lantern at the door is left then. Where the rules see a dark door at night, it is dark.
             let (wach, laterne) = match b.art {
                 Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => (0.5, 1.),
@@ -763,7 +767,7 @@ impl Haeuser {
                 Art::Mauer | Art::Eckturm => (0.4, 0.8),
                 // A lamp for whoever comes late.
                 Art::Gaestehaus => (0.2, 0.8),
-                Art::Lager => (0.02, 0.6),
+                Art::Lager | Art::Keller => (0.02, 0.6),
                 // The light at the altar never goes out.
                 Art::Stadtkirche => (0.55, 0.55),
                 // Somebody is at work in there.
@@ -777,7 +781,7 @@ impl Haeuser {
                 [0.; 2]
             };
             if b.art == Art::Gaestehaus {
-                crate::tuer::stiefel(welt, h, &self.stoffe);
+                crate::herberge::zeige(welt, h, &self.stoffe, dt * tempo);
             }
             let anders = |neu: f32, alt: f32| (neu - alt).abs() > 0.02 || neu == 0. && alt != 0.;
             if anders(licht, h.licht) || anders(laterne, h.laterne) {

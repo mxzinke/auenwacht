@@ -36,6 +36,9 @@ impl Figur {
                     0.28
                 } else if boden(&clip) != boden(&self.clip) && m.haltung != Haltung::Aufschrecken {
                     0.85
+                } else if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Aufstehen) && welt.am_tisch(m.ort) {
+                    // Down behind the table and up again with a straight back.
+                    if m.haltung == Haltung::Hinsetzen { 1.2 } else { 0.9 }
                 } else {
                     0.28
                 };
@@ -100,6 +103,9 @@ impl Figur {
             zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
             t / c.tempo
+        } else if c.tempo > 0. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
+            // Foot behind foot.
+            -m.tempo / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {
             if eigen { self.fahrt / c.tempo } else { m.tempo / c.tempo }
         } else if m.gegner.is_some()
@@ -168,7 +174,8 @@ impl Figur {
                     Haltung::Hacken if self.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                     Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
                     Haltung::Saegen => ort += Vector3::UP * 0.358,
-                    Haltung::Schmieden => ort += vor * 0.25 - Vector3::UP * 0.119,
+                    // Where the hammer meets the iron, a hand to the right of the middle.
+                    Haltung::Schmieden => ort += vor * 0.02 - Vector3::UP * 0.119 - Vector3::new(blick.cos(), 0., -blick.sin()) * 0.084,
                     _ => {}
                 }
                 let was = match laut(m) {

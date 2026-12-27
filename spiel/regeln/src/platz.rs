@@ -690,7 +690,10 @@ impl Welt {
         if m.fuhre == Fuhre::Hand {
             return None;
         }
-        let nah = self.hindernisse(m.ort, 9.);
+        let mut nah = self.hindernisse(m.ort, 9.);
+        if m.fuhre == Fuhre::Karre && self.faehrt_ein(m) {
+            nah.retain(|k| k.0 != crate::Art::Karrenschuppen.name());
+        }
         umriss(m)
             .skip(m.drin.is_none() as usize)
             .flat_map(|(o, r)| nah.iter().map(move |(was, k)| (*was, o, r - abstand_kasten(o, k).1)))
@@ -701,7 +704,7 @@ impl Welt {
     pub(crate) fn zuege_ziehen(&mut self, dt: f32) {
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.fuhre == Fuhre::Karre && m.tempo > 0. {
+            if m.fuhre == Fuhre::Karre && m.tempo > 0. && !self.faehrt_ein(m) {
                 // The wall turns the cart aside before it goes in; straight on, towards where the way goes next.
                 let (s, c) = m.blick.sin_cos();
                 let vorn = [m.ort[0] + 1.2 * s, m.ort[1] + 1.2 * c];
@@ -781,6 +784,8 @@ pub(crate) struct Weg<'a> {
     pub buehne: Option<(Ort, f32)>,
     /// The benches of the stages and the way they face, see `Welt::fischbaenke`.
     pub baenke: &'a [(Ort, f32)],
+    /// The next stretch leads through an open workshop, see `Welt::offen_dazwischen`: no wall stands in between.
+    pub offen: bool,
     /// Who is around the walker whose turn it is, see `umsehen`.
     pub nahe: ([u32; UMSTEHENDE], usize),
 }
