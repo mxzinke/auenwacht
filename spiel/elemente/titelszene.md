@@ -33,7 +33,7 @@ Alles in Bewegung zeigt nur ein Film: `werkzeug/auftrittfilm AUS.mp4 lang 20`, `
 
 ## Bewegung
 - Lang (erster Start) 14 s, danach kurz, die Nacht dauert dann keine zwei Sekunden. Ein Klick überspringt.
-- Das Auge zieht aus 5,5 m Nähe zurück, das Gemälde verschiebt sich dabei nach seiner Tiefe.
+- Das Auge zieht aus 5,5 m Nähe zurück, das Gemälde verschiebt sich dabei nach seiner Tiefe. `titelbild.gdshader` geht dafür je Bildpunkt den Blick entlang, bis er die Stadt trifft. Was hinter einer Dachkante hervorkommt, hat keine Aufnahme gesehen: Dort steht der Streifen daneben ein zweites Mal.
 - Der Nachtwächter geht die Gasse hinauf, am Gartenzaun vorbei zum Anger. Seine Laterne bescheint Wände und Boden, keine Dächer von oben. Im Morgennebel erlischt sie.
 - Bäume wiegen sich im selben Wind wie die echten, Leute und Tiere fehlen im Gemälde, bis die echte Stadt da ist. Sie blenden in 1,8 s ein.
 - Rauch steigt erst auf, wenn die ersten Lichter brennen, ein Kamin nach dem anderen, und zieht mit dem Wind. Im kurzen Auftritt brennen die Feuer schon.
@@ -47,16 +47,18 @@ Die gemalte Stadt hat immer denselben trockenen Herbstmorgen, wie `titel.json`. 
 | | Antwort | Ansicht |
 |---|---|---|
 | Wetter | Im Regen ist das Schild dunkel, im Winter liegt Schnee auf Rahmen, Ringen und Buchstaben. Fällt man in ein verregnetes Tal, sind die Wolken grau | regen, schnee |
-| Wind | Schild und Menü schwingen stärker, der gemalte Rauch zieht wie der echte | Film |
+| Wind | Schild und Menü schwingen stärker (`auftritt 16 2.2 1`, dann `16.4`, `16.9`), der gemalte Rauch zieht wie der echte | Film |
 | Jahreszeit | nur über den Schnee | schnee |
 | Uhrzeit | Nachts leuchten Schild und Bretter nur so hell, dass man sie liest, bei Wendelin brennt eine Kerze, auf dem Fensterrahmen liegt Mondlicht | Film |
 | Nachbarn | Beim Überblenden liegt jedes Haus auf seinem Bild. Beim Beenden wird das Schild mit allem anderen dunkel | gemalt, echt |
 
-Aufwand: Während des Auftritts ruht die 3D-Welt. Neu ist ein Zugriff auf das Rauschbild an den Bäumen (12 % des Bildes), für das Dorf ändert sich nichts.
+Aufwand: Während des Auftritts ruht die 3D-Welt. Das Gemälde kostet in 2560x1664 auf dem Entwicklungsrechner 5 bis 8 ms je Bild, am meisten in den ersten Sekunden, wenn das Auge am nächsten ist.
 
 ## Offen
 - Alle sechs `titel*`-Bilder und `auftritt.json` zeigen den Stand dieses Zweiges. Jedes Element, das danach Häuser, Burg, Bäume oder Boden ändert, macht sie alt. Vorschlag: `werkzeug/titelbild` einmal ganz am Ende rufen, nach dem letzten Einfügen.
 - Kamine im Dorf (`haeuser.rs`, `haeuser/rauch.rs`): Wer hinsieht, findet die ganze Fahne statt des ersten Wölkchens, sonst wäre der Rauch beim Überblenden für Sekunden weg. Zweig `element/feuer-rauch` löst dasselbe selbst. Beim Zusammenführen dessen Fassung nehmen und danach »gemalt« mit »echt« vergleichen.
+- Hinter Dachkanten sieht man in den ersten acht Sekunden doppelte Dinge (ein Fensterladen, ein Blumentopf, die Hühnerleiter links). Vorschlag: eine zweite Aufnahme, in der die vordersten Häuser fehlen.
+- Der gemalte Rauch ist dünner als der echte, beim Überblenden wird die Fahne breiter.
 - Fahnen an der Burg stehen im Gemälde still, in der echten Stadt wehen sie. Man sieht sie dort nur wenige Punkte groß. Vorschlag: wie die Bäume über eine Aufnahme ohne Fahnen, dafür bräuchten sie einen eigenen Shader statt `haus`.
 - Menübretter und Ketten tragen keinen Schnee, nur das Schild. Sie hängen darunter.
 - Der Nachtwächter wirft keinen Schatten.

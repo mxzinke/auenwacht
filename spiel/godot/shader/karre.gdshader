@@ -6,7 +6,12 @@ const vec2 NABE = vec2(0.381, 0.664);
 const float FELGE = 0.172;
 /// Where the first of the eight spokes stands in the picture.
 const float SPEICHE = 0.14;
+/// COLOR has the picture's own transparency in it by then, and that stands still between the spokes.
+varying float da;
 
+void vertex() {
+	da = COLOR.a;
+}
 void fragment() {
 	vec2 d = UV - NABE;
 	float r = length(d);
@@ -19,6 +24,6 @@ void fragment() {
 		// Boards of the box above, below them the map.
 		vec4 dahinter = vec4(texture(TEXTURE, vec2(0.60, 0.55 + 0.03 * d.y)).rgb * 0.62, 1.0 - smoothstep(0.575, 0.575 + px, UV.y));
 		vec4 rad = textureLod(TEXTURE, NABE + q, 0.0);
-		COLOR = mix(rad, dahinter, smoothstep(-px, px, quer)) * vec4(vec3(1.0), COLOR.a);
+		COLOR = mix(rad, dahinter, smoothstep(-px, px, quer)) * vec4(vec3(1.0), da);
 	}
 }
