@@ -55,7 +55,7 @@ impl Figur {
                     } else if m.haltung == Haltung::Dreschen {
                         // Two flails, one beat: the other one falls while this one rises.
                         ((welt.zeit % c.dauer as f64) as f32 + if welt.drischt_dagegen(m) { c.dauer / 2. } else { 0. }) % c.dauer
-                    } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme) || clip.ends_with("_entasten") {
+                    } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme | Haltung::Laeuten) || clip.ends_with("_entasten") {
                         m.seit % c.dauer
                     } else {
                         (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
