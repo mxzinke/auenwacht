@@ -17,7 +17,7 @@ pub enum Qualm {
     /// Out of ashes that are nearly cold.
     Faden,
 }
-struct Fahne {
+pub(super) struct Fahne {
     was: Qualm,
     zahl: i32,
     /// How long a puff lives, how fast it rises, and how far it is thrown to the side.
