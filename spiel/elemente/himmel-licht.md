@@ -48,7 +48,7 @@ NEIG unter null blickt nach oben, so weit kippt die Kamera im Spiel nicht. Dort 
 | Uhrzeit | Morgens und abends glüht der Himmel auf der Seite der Sonne, gegenüber wird er violett. Dann kommen nach und nach die Sterne | abend, sterne, morgen, mond |
 | Nachbarn | See, Bach und Pfützen spiegeln denselben Himmel, Sonne und Mond legen eine Lichtstraße genau unter sich. Häuser und Leute nehmen Richtung und Farbe aus denselben Zahlen | see, seenacht |
 
-Kosten, `passe` in 2560x1664 auf dem Entwicklungsrechner, Chip je Bild, mehr als die Hälfte des Bildes Himmel: vorher 197 ms am Tag und 213 ms in der Nacht, jetzt 199 und 213 ms. Das liegt in der Streuung.
+Kosten, `passe` in 2560x1664 auf dem Entwicklungsrechner, Schritt »Dicht« gegen den Himmel davor: füllt der Himmel das ganze Bild, am Tag 13,5 statt 12,1 ms, in der Nacht 13,8 statt 12,2 ms, bei gut 95 ms je Bild. Im Spiel ist höchstens ein schmaler Streifen zu sehen. Was nur der Tag braucht, rechnet die Nacht nicht, Sterne hinter Wolken auch nicht: Das sparte nachts 3 ms.
 
 ## Offen
 - Wolkenschatten fallen auf Wiese, Weg, Fels und Wald, nicht auf Häuser, Leute und Waren. Bei höchstens 20 Prozent dunkler fällt es kaum auf. Vorschlag: einmal je Ecke in `SONNENWAERTS` nachschlagen.

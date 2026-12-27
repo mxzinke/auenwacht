@@ -46,7 +46,7 @@ vec3 sterne(vec3 blick){
     vec3 c=mix(vec3(1.,.80,.58),vec3(.62,.76,1.),r.z)*da*kraft*funkelt*(1.-smoothstep(.0,.075+.10*kraft,weit))*2.6;
     // The Milky Way, a pale band across.
     float quer=dot(s,vec3(.62,.35,.70));
-    float band=exp(-quer*quer*26.)*(.35+.9*smoothstep(.3,.75,texture(windbild,p*.9).g));
+    float band=exp(-quer*quer*26.)*(.35+.9*smoothstep(.3,.75,textureLod(windbild,p*.9,0.).g));
     // Next to the moon it drowns.
     band*=1.-.85*smoothstep(.3,.9,dot(blick,mond));
     return c*(1.+band)+vec3(.022,.027,.045)*band;
@@ -66,11 +66,6 @@ void fragment(){
     float seite=max(0.,.5+.5*dot(normalize(blick.xz+vec2(1e-4)),normalize(sonne.xz+vec2(1e-4))));
     seite*=seite*sqrt(seite);
 
-    // By day pale at the rim and deep overhead. Under a low sun a band of fire lies over it, and across from it the dusk rises in violet.
-    vec3 oben=mix(vec3(.10,.36,.70),vec3(.09,.24,.50),abend);
-    vec3 rand=mix(vec3(.56,.78,.98),mix(vec3(.46,.42,.62),vec3(1.55,.46,.07),seite),abend);
-    vec3 mitte=mix(oben,mix(vec3(.28,.36,.62),vec3(1.02,.44,.34),seite),abend*.85);
-    vec3 tag=mix(mix(rand,mitte,smoothstep(.02,.17,h)),oben,smoothstep(.06,mix(.30,.46,abend),h));
     vec3 dunkel=mix(vec3(.026,.043,.105),vec3(.005,.009,.036),smoothstep(0.,.55,h));
 
     vec2 q=blick.xz/(h+.17);
@@ -80,16 +75,24 @@ void fragment(){
     float dicht=smoothstep(schwelle,schwelle+.075,d)*(1.-.45*smoothstep(.06,.0,h));
     // Round on top and grey below: in its own shade where there is more of it overhead or towards the light, and where it is thick.
     float schatten=smoothstep(-.07,.24,ballen(q+hin)-schwelle)*.62+.38*smoothstep(0.,.26,d-schwelle);
-    vec3 licht=mix(vec3(1.62,1.56,1.44),mix(vec3(1.02,.66,.62),vec3(2.10,.92,.36),seite),abend);
-    vec3 grund=mix(vec3(.30,.39,.57),mix(vec3(.33,.36,.55),vec3(.60,.33,.36),seite),abend);
-    grund*=1.30-1.1*max(d-schwelle,0.);
-    vec3 wolke=mix(licht,grund,schatten);
-    // What is thin glows right before the sun.
-    wolke+=licht*pow(zur,24.)*(1.-schatten)*.5;
-    tag=mix(tag,wolke,dicht);
+    vec3 tag=vec3(0.);
+    if (tageslicht>0.) {
+        // By day pale at the rim and deep overhead. Under a low sun a band of fire lies over it, and across from it the dusk rises in violet.
+        vec3 oben=mix(vec3(.10,.36,.70),vec3(.09,.24,.50),abend);
+        vec3 rand=mix(vec3(.56,.78,.98),mix(vec3(.46,.42,.62),vec3(1.55,.46,.07),seite),abend);
+        vec3 mitte=mix(oben,mix(vec3(.28,.36,.62),vec3(1.02,.44,.34),seite),abend*.85);
+        tag=mix(mix(rand,mitte,smoothstep(.02,.17,h)),oben,smoothstep(.06,mix(.30,.46,abend),h));
+        vec3 licht=mix(vec3(1.62,1.56,1.44),mix(vec3(1.02,.66,.62),vec3(2.10,.92,.36),seite),abend);
+        vec3 grund=mix(vec3(.30,.39,.57),mix(vec3(.33,.36,.55),vec3(.60,.33,.36),seite),abend);
+        grund*=1.30-1.1*max(d-schwelle,0.);
+        vec3 wolke=mix(licht,grund,schatten);
+        // What is thin glows right before the sun.
+        wolke+=licht*pow(zur,24.)*(1.-schatten)*.5;
+        tag=mix(tag,wolke,dicht);
+    }
     if (nacht>0.) {
         float hof=pow(zum,14.);
-        dunkel+=(sterne(blick)*smoothstep(.02,.30,h)*(1.-.8*pow(zum,60.))*nacht*nacht);
+        if (dicht<.99) dunkel+=sterne(blick)*smoothstep(.02,.30,h)*(1.-.8*pow(zum,60.))*nacht*nacht;
         dunkel+=vec3(.10,.14,.24)*pow(zum,70.)*.7+vec3(.03,.045,.08)*hof;
         dunkel=mix(dunkel,mix(vec3(.082,.104,.178)+vec3(.24,.29,.40)*hof,vec3(.030,.041,.080)+vec3(.05,.06,.09)*hof,schatten),dicht*.92);
     }
