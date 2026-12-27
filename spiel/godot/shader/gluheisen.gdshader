@@ -20,10 +20,10 @@ void fragment() {
 	METALLIC = .5;
 	ROUGHNESS = .55;
 	// Dark red, orange, yellow: the colours a smith reads.
-	vec3 ton = mix(vec3(.50, .008, .0), vec3(.9, .06, .003), smoothstep(.15, .5, h));
-	ton = mix(ton, vec3(1., .19, .012), smoothstep(.45, .8, h));
-	ton = mix(ton, vec3(1., .36, .05), smoothstep(.78, 1., h));
-	EMISSION = ton * smoothstep(.05, .55, h) * mix(.35, 1., h) * mix(1.3, 1.8, tageslicht);
+	vec3 ton = mix(vec3(.45, .008, 0.), vec3(.8, .07, 0.), smoothstep(.15, .5, h));
+	ton = mix(ton, vec3(.9, .22, 0.), smoothstep(.45, .8, h));
+	ton = mix(ton, vec3(1., .42, .02), smoothstep(.78, 1., h));
+	EMISSION = ton * smoothstep(.05, .55, h) * mix(.35, 1., h) * mix(.8, 1.05, tageslicht);
 	HIMMELSLICHT
 	SPIEGELLICHT
 }

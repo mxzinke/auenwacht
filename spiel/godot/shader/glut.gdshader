@@ -21,11 +21,12 @@ void fragment() {
 	float kruste = smoothstep(.25, .85, seite.y) * smoothstep(.15, .75, fleck + .35 - .3 * glut);
 	float tief = 1. - smoothstep(.015, .085, ort.y);
 	float heiss = glut * atem * mix(1., .16, kruste) * (1. + .5 * tief);
-	ALBEDO = mix(vec3(.050, .044, .042), vec3(.17, .15, .14), kruste * .5 * smoothstep(.2, .7, COLOR.r) * min(1., glut * 1.6));
+	ALBEDO = mix(vec3(.050, .044, .042), vec3(.11, .10, .095), kruste * .5 * smoothstep(.2, .7, COLOR.r) * min(1., glut * 1.6));
 	ROUGHNESS = .9;
 	SPECULAR = .1;
-	// Dying it does not only get darker but redder.
-	EMISSION = pow(max(COLOR.rgb, vec3(0.)), vec3(mix(3., 1.7, clamp(heiss, 0., 1.)))) * heiss * mix(1.3, 1.8, tageslicht);
+	// Dying it does not only get darker but redder. No blue in it: the tone curve would make that pink.
+	vec3 ton = mix(vec3(.55, .010, 0.), vec3(1., .33, .0), smoothstep(.12, 1., heiss * (.25 + 1.3 * COLOR.g)));
+	EMISSION = ton * heiss * COLOR.r * mix(.75, 1., tageslicht);
 	HIMMELSLICHT
 	SPIEGELLICHT
 }
