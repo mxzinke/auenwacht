@@ -60,10 +60,11 @@ enum Grund {
 const HAELT: [[f32; 2]; 2] = [[900., 70.], [240., 80.]];
 /// As many as lie at one time in the whole valley, and on one square metre.
 pub const ZAHL: usize = 24576;
-const DICHT: usize = 7;
+const DICHT: usize = 10;
 /// A rut fades over this many metres at both ends, and so much the pieces lie one over the other.
 const NAHT: f32 = 0.07;
-type Platz = [i16; 2];
+/// The metre, and whether it is about ruts: feet beside a rut do not take it away.
+type Platz = ([i16; 2], bool);
 
 struct Gang {
     ort: Vector3,
@@ -111,7 +112,7 @@ impl Abdruecke {
         k.set_custom_aabb(Aabb::new(Vector3::splat(-142.), Vector3::splat(284.)));
         k.set_cast_shadows_setting(Wurf::OFF);
         eltern.add_child(&k);
-        Self { alle, stoff, zahl, nummer: 0, felder: HashMap::new(), wo: vec![[0; 2]; zahl], zehrt: [0.; 2], gaenge: HashMap::new(), uhr: 0., neueste: vec![] }
+        Self { alle, stoff, zahl, nummer: 0, felder: HashMap::new(), wo: vec![Default::default(); zahl], zehrt: [0.; 2], gaenge: HashMap::new(), uhr: 0., neueste: vec![] }
     }
     pub fn leeren(&mut self) {
         self.nummer = 0;
@@ -131,7 +132,7 @@ impl Abdruecke {
         let m = &SOHLEN[sohle as usize];
         let mut wo = crate::fleck::liegt(welt, o, blick, m.lang * lang * 0.5);
         wo.basis = wo.basis * Basis::from_scale(Vector3::new(m.breit * breit * if links { -1. } else { 1. }, 0.18, m.lang * lang));
-        let i = self.platz(o.map(|v| v.floor() as i16));
+        let i = self.platz((o.map(|v| v.floor() as i16), sohle == Sohle::Rad));
         self.alle.set_instance_transform(i as i32, wo);
         let ab = self.zehrt[grund as usize] + gilt - 1.;
         self.alle.set_instance_custom_data(i as i32, Color::from_rgba(ab, i as f32, sohle as usize as f32, grund as usize as f32));

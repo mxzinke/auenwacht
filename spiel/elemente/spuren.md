@@ -7,7 +7,7 @@ Umfasst: `abdruck.rs`, `abdruck.gdshader`, `spaene.rs`, `fleck.rs`, `fleck.gdsha
 ## Wo im Code
 | Datei | Was |
 |---|---|
-| `bild/src/abdruck.rs` | Sohlen und Räder. Tabelle `SOHLEN`, Form in `tiefe()`, wo etwas liegen bleibt in `grund()`, wie lange in `HAELT`. Ein Ring aus 24576 Stück in einem Zeichenaufruf. Auf einem Quadratmeter liegen höchstens sieben (`DICHT`), der nächste nimmt den Platz des ältesten dort. Sonst räumte das Gedränge im Dorf jede Fährte im Wald nach einer Minute ab |
+| `bild/src/abdruck.rs` | Sohlen und Räder. Tabelle `SOHLEN`, Form in `tiefe()`, wo etwas liegen bleibt in `grund()`, wie lange in `HAELT`. Ein Ring aus 24576 Stück in einem Zeichenaufruf. Auf einem Quadratmeter liegen höchstens zehn Sohlen und zehn Stück Furche (`DICHT`), der nächste nimmt den Platz des ältesten dort. Sonst räumte das Gedränge im Dorf jede Fährte im Wald nach einer Minute ab |
 | `godot/shader/abdruck.gdshader` | Vertiefung mit Rand und Sonne von der richtigen Seite, liegt auf Hang und Bodenwellen. Hinter 85 m fällt sie im Vertex-Teil weg |
 | `bild/src/fleck.rs`, `fleck.gdshader` | Blut und Wasser, Tabelle `STOFFE`. `liegt()` legt etwas flach auf Hang, Brücke und Bühne. Auch Kerben und Torrisse benutzen `Sorte` |
 | `bild/src/spaene.rs` | Späne und Splitter, Tabelle `RESTE`, höchstens 1000 in einem Zeichenaufruf |
@@ -34,7 +34,7 @@ schneeweit | hand   | uhr 3 9 1; trocken; warte 900; sicht 0 -14 200 28 .9
 waldweg    | hand   | uhr 3 9 1; trocken; warte 900; warte 5400; sicht 12 -57 200 24 .9
 weide      | hand   | uhr 1 10 1; trocken; warte 12; am weide 2 3 20 12 .9
 weideweiss | hand   | uhr 3 10 1; trocken; warte 12; am weide 2 3 20 12 .9
-verweht    | hand   | uhr 3 9 1; trocken; warte 900; schnee 1 1; warte 1200; sicht 0 -14 200 9 .8
+verweht    | hand   | uhr 3 9 1; trocken; warte 900; schnee 1 1; warte 1800; sicht 0 -14 200 9 .8
 abend      | hand   | uhr 3 18 1; trocken; warte 1500; sicht 0 -14 200 7 .8
 matsch     | hand   | uhr 1 9 1; regen; warte 1500; sicht 2.5 46.5 200 7 .9
 wild       | hand   | uhr 3 13 1; trocken; warte 1500; tier reh 7 60 .8
@@ -48,7 +48,7 @@ asche      | kirche-turm | uhr 1 10 1; trocken; warte 12; sicht 89.5 -96.5 200 5
 Der Stand `woelfe` ist `b4-tag60` mit `"winter": {"streng": 5, "markt": 1}`.
 
 ## Bewegung
-Nichts davon bewegt sich. Ein Abdruck entsteht, wenn der Fuß aufsetzt. Eine Furche geht nur weiter, wo der Karren rollt: Schwenkt ihn jemand auf der Stelle herum, zieht er keine Zacken. Schnee füllt ihn in 70 s Schneefall, sonst hält er 15 min. Im Matsch sind es 4 min. Blut dunkelt nach und trocknet nach 2,5 bis 4 min weg, in starkem Regen in unter einer Minute. Späne liegen 18 min und sinken dann ein. Alle Zeiten sind Spielzeit, in der Pause steht sie.
+Nichts davon bewegt sich. Ein Abdruck entsteht, wenn der Fuß aufsetzt. Eine Furche geht nur weiter, wo der Karren rollt: Schwenkt ihn jemand auf der Stelle herum, zieht er keine Zacken. Schnee füllt ihn in 70 s Schneefall, sonst hält er 15 min. In einem großen Dorf (`hand`) ist der Ring schon nach etwa 7 min einmal herum, so lange hält dort eine einsame Fährte. Im Matsch sind es 4 min. Blut dunkelt nach und trocknet nach 2,5 bis 4 min weg, in starkem Regen in unter einer Minute. Späne liegen 18 min und sinken dann ein. Alle Zeiten sind Spielzeit, in der Pause steht sie.
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
