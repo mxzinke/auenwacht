@@ -107,12 +107,14 @@ pub fn buckel_offen(w: &mut Werk, f: f32, m: V, r: impl Fn(f32) -> f32, von: f32
     if !w.nah {
         return;
     }
+    // Stones that stay in place while a tower grows need the same dice whatever its height: where `r` is 0 there is no wall yet.
     for i in 0..zahl {
-        let a = i as f32 * 2.399 + w.los.zw(-0.3, 0.3);
-        let y = von + (bis - von) * ((i as f32 * 0.618).fract() * 0.92 + 0.04);
+        // Two numbers that have nothing to do with each other, or all the stones end up on one line climbing round the tower.
+        let a = (i as f32 * 0.5698).fract() * TAU + w.los.zw(-0.3, 0.3);
+        let y = von + (bis - von) * ((i as f32 * 0.7549).fract() * 0.92 + 0.04);
         let c = steinton(w);
         let (b, h) = (w.los.zw(0.3, 0.54), w.los.zw(0.2, 0.31));
-        if a.rem_euclid(TAU).min(TAU - a.rem_euclid(TAU)) < offen {
+        if a.rem_euclid(TAU).min(TAU - a.rem_euclid(TAU)) < offen || r(y) <= 0. {
             continue;
         }
         rundum(w, m, a, r(y), |w| quader(w, f, c, Y * y, b, h, 0.026));
@@ -524,7 +526,7 @@ impl Turm {
         let innen = if w.nah { 0. } else { 0.012 };
         let profil: Vec<_> = hoehen.iter().map(|&y| (self.radius(y) - innen, y)).collect();
         schaft(w, (0.09, 0.36), Bruchstein, SAND, &profil, n);
-        buckel(w, 0.37, o, |y| self.radius(y), 0.9, h - 0.5, (h * self.r * 1.25) as usize);
+        buckel(w, 0.37, o, |y| if y < h - 0.5 { self.radius(y) } else { 0. }, 0.9, 16., (16. * self.r * 1.25) as usize);
         let r = self.radius(h);
         let (traufe, weit) = self.traufe();
         match self.kopf {

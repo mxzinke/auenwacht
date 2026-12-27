@@ -461,9 +461,8 @@ impl Haeuser {
                     m.set_mesh(mesh);
                     m.set_cast_shadows_setting(wurf);
                     sicht(&m, von, bis);
-                    if !b.art.burgteil() {
-                        m.set_instance_shader_parameter("brand_eigen", &brand(b.an.unwrap_or(b.id)).to_variant());
-                    }
+                    // What the masons add comes from the same kiln as the castle it belongs to.
+                    m.set_instance_shader_parameter("brand_eigen", &if b.art == Art::Burg || b.art.burgteil() { BURGBRAND } else { brand(b.an.unwrap_or(b.id)) }.to_variant());
                     k.add_child(&m);
                     teile.push(m);
                 }
@@ -889,6 +888,8 @@ impl Haeuser {
 fn vorbild(art: Art) -> u64 {
     if art == Art::Stadtkirche { regeln::kirche::TEILE as u64 } else { 1 }
 }
+/// The castle keeps its red in every valley, one finds it by that.
+const BURGBRAND: Vector3 = Vector3::new(1.04, 1.12, 1.06);
 /// What the kiln and the years made of the roof: brick, orange, ox blood, straw brown, crimson, moss.
 fn brand(id: u32) -> Vector3 {
     const TON: [[f32; 3]; 7] = [[1., 1., 1.], [1.22, 1.75, 1.25], [0.72, 0.74, 0.95], [1.08, 1.32, 1.], [0.86, 1.72, 1.65], [1.2, 0.84, 0.72], [0.74, 1.32, 1.3]];

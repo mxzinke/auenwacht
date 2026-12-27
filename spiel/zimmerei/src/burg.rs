@@ -11,73 +11,99 @@ const OFFEN: f32 = 0.246;
 const MAUER: [f32; 5] = [1.57, 1.65, 2.202, 2.883, 3.697];
 /// Where the keep stands.
 const FRIED: V = V(-6.105, 0., -2.85);
-/// Angles between which the wall walk has a roof, at the last stage.
-const HURDE: [(f32, f32); 2] = [(1.62, 2.42), (TAU - 2.42, TAU - 1.62)];
+/// The wall walk starts with this stage. It lies so far below the top of the wall and is so wide.
+const GANG_AB: u8 = 2;
+const GANG: (f32, f32) = (0.593, 1.144);
 
 fn radial(a: f32) -> V {
     V(a.sin(), 0., a.cos())
 }
 
-/// Middle and size of the round towers in the wall.
-fn wandturm(i: usize) -> (V, f32) {
-    let r = if i % 2 == 0 { -1. } else { 1. };
-    if i < 2 { (V(r * 11.42, 0., 3.12), 1.7) } else { (V(r * 5.98, 0., -10.2), 1.42) }
+/// The round towers in the ring wall at every stage, right and left in turns: where they stand, their size, their height, what
+/// they wear and which flag they fly. One more line is one more tower: wall, walk, doors and scaffold find their way to it.
+fn wandtuerme(stufe: u8) -> Vec<(V, Turm, Option<V>)> {
+    let alle: &[(f32, f32, f32, f32, Kopf, Option<V>)] = match stufe {
+        3 => &[(-11.42, 3.12, 1.7, 5.6, Kopf::Schlicht, None), (11.42, 3.12, 1.7, 5.6, Kopf::Schlicht, None)],
+        4 => &[
+            (-11.42, 3.12, 1.7, 7.2, Kopf::Stube(1.75), Some(BLAU)),
+            (11.42, 3.12, 1.7, 7.2, Kopf::Stube(1.75), Some(OXID)),
+            (-5.98, -10.2, 1.42, 7.1, Kopf::Schlicht, None),
+            (5.98, -10.2, 1.42, 7.1, Kopf::Schlicht, None),
+        ],
+        _ => &[],
+    };
+    alle.iter().map(|&(x, z, r, h, kopf, fahne)| (V(x, 0., z), Turm { r, h, kopf, dach: r * 2.05, stoff: Ziegel, farbe: DACHROT }, fahne)).collect()
+}
+/// The two at the gate.
+fn tortuerme(stufe: u8) -> Vec<(V, Turm)> {
+    let (h, kopf, dach) = match stufe {
+        2 => (4.7, Kopf::Schlicht, 2.7),
+        3 => (5.5, Kopf::Stube(1.5), 3.1),
+        4 => (6., Kopf::Stube(1.5), 3.1),
+        _ => return vec![],
+    };
+    [-1., 1.].map(|r| (V(r * 2.997, 0., 11.37), Turm { r: 1.26, h, kopf, dach, stoff: Ziegel, farbe: DACHROT })).into()
+}
+/// How far round the ring wall a tower reaches: the middle and half the width, as angles.
+fn deckt(m: V, r: f32) -> (f32, f32) {
+    let d = m.0.hypot(m.2);
+    (m.0.atan2(m.2).rem_euclid(TAU), ((RING * RING + d * d - r * r) / (2. * RING * d)).clamp(-1., 1.).acos())
+}
+/// The stretches of wall between the towers, from one round face to the next.
+fn strecken(stufe: u8) -> Vec<(f32, f32)> {
+    let h = MAUER[stufe as usize];
+    let mut t: Vec<_> =
+        tortuerme(stufe).iter().map(|(m, t)| (*m, t.radius(h))).chain(wandtuerme(stufe).iter().map(|(m, t, _)| (*m, t.radius(h)))).map(|(m, r)| deckt(m, r)).collect();
+    if t.is_empty() {
+        return vec![(OFFEN, TAU - OFFEN)];
+    }
+    t.sort_by(|a, b| a.0.total_cmp(&b.0));
+    t.windows(2).map(|p| (p[0].0 + p[0].1, p[1].0 - p[1].1)).collect()
+}
+/// Whether the walk has boards and a roof there: the last stage, from the front towers to those behind.
+fn verdeckt(stufe: u8, (von, bis): (f32, f32)) -> bool {
+    stufe == 4 && ((von + bis) * 0.5).sin().abs() > 0.8
 }
 
 /// The towers that stand out of the ring wall: middle and size on the ground.
 pub fn tuerme(stufe: u8) -> Vec<([f32; 2], f32)> {
-    (0..[0, 0, 0, 2, 4][stufe.min(4) as usize]).map(wandturm).map(|(m, r)| ([m.0, m.2], r)).collect()
+    wandtuerme(stufe.min(4)).into_iter().map(|(m, t, _)| ([m.0, m.2], t.r)).collect()
 }
 pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     let saat = w.los.0;
     let k = w.los.zw(0.98, 1.09);
-    // Every part rolls its own dice: what stays the same keeps standing when the castle grows.
-    let mut nr = 0u64;
-    let mut teil = |w: &mut Werk| {
-        nr += 1;
+    // Every part has dice of its own, by number: what stays the same keeps standing when the castle grows.
+    let teil = |w: &mut Werk, nr: u64| {
         w.los = Los(saat.wrapping_mul(31).wrapping_add(nr * 7907));
         w.los.zw(0., 1.);
     };
-    teil(w);
+    teil(w, 1);
     ring(w, stufe);
-    teil(w);
+    teil(w, 2);
     tor(w, bau, stufe);
-    teil(w);
+    teil(w, 3);
     bergfried(w, bau, stufe);
-    teil(w);
+    teil(w, 4);
     if stufe < 2 {
         halle(w, bau, stufe);
     } else {
         palas(w, bau, V(-0.57, 0., -3.63), k);
-        teil(w);
+        teil(w, 5);
         kapelle(w, V(5.576, 0., -2.393));
         bau.lichter.extend([[-0.57, 3.31, 1.06], [5.576, 3.2, 1.72]]);
     }
-    for i in 0..if stufe >= 4 {
-        4
-    } else if stufe == 3 {
-        2
-    } else {
-        0
-    } {
-        teil(w);
-        let (ort, r) = wandturm(i);
-        let (h, kopf) = match (stufe, i) {
-            (3, _) => (5.6, Kopf::Schlicht),
-            (_, 0..2) => (6.9, Kopf::Stube(1.75)),
-            _ => (6.6, Kopf::Schlicht),
-        };
-        let t = Turm { r, h, kopf, dach: r * 2.05, stoff: Ziegel, farbe: DACHROT };
+    for (i, (ort, t, fahne)) in wandtuerme(stufe).into_iter().enumerate() {
+        teil(w, 10 + i as u64);
         w.lokal(ort, X, |w| t.baue(w));
-        if stufe == 4 && i < 2 {
+        if let Some(c) = fahne {
             let p = ort + Y * (t.spitze() + 0.3);
             w.brett(0.93, EICHE, p, p + Y * 1.5, 0.07);
-            wimpel(w, p + Y * 1.42, 1.5, if i == 0 { BLAU } else { OXID });
+            wimpel(w, p + Y * 1.42, 1.5, c);
         }
     }
     if stufe == 4 {
         for r in [-1., 1.] {
-            teil(w);
+            teil(w, if r < 0. { 6 } else { 7 });
             let m = V(r * 6.32, 0., 5.17);
             wirtschaftsbau(w, m, r);
             bau.lichter.push((m + V(0., 2.4, 2.4)).ort());
@@ -85,7 +111,7 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     }
     bau.platz("tor", V(0., 0.043, 12.264), 0.);
     bau.platz("hof", V(0., 0.043, 5.14), 0.);
-    teil(w);
+    teil(w, 8);
     innenhof::hof(w, bau, stufe);
 }
 
@@ -114,9 +140,9 @@ fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         }
         turm::rundum(w, X * 0., 0.75, t.radius(0.9) + 0.02, |w| bogen(w, Y * 0.12, 0.5, 1.72, true));
         if stufe == 4 {
-            // A stair turret climbs the last storeys on the outside.
+            // A stair turret climbs the last storeys on the outside and comes out above the eaves.
             let d = kreis(2.6) * (t.radius(12.) + 0.42);
-            turm::erker(w, d, 0.8, 10.4, 15.6, 2.5, DACHROT);
+            turm::erker(w, d, 0.8, 12., t.traufe().0 + 1.05, 2.7, DACHROT);
         }
         let mast = Y * (t.spitze() + 0.35);
         w.brett(0.932, GOLD * 0.7, mast, mast + Y * 1.8, 0.085);
@@ -124,36 +150,42 @@ fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     });
 }
 
-/// A stone buttress against the outside of the ring wall.
+/// A stone buttress against the outside of the ring wall: two steps, each under sloping slabs that shed the rain.
 pub fn strebe(w: &mut Werk, f: f32, a: f32, r: f32, h: f32) {
     turm::rundum(w, X * 0., a, r, |w| {
-        let (b, t) = (0.42, 0.46);
-        let p = |x: f32| [V(x, -0.8, -0.1), V(x, -0.8, t + 0.1), V(x, h * 0.52, t), V(x, h, 0.04), V(x, h, -0.1)];
-        let (l, r) = (p(-b), p(b));
-        for i in 1..3 {
-            w.flaeche(f, Bruchstein, SAND * 0.93, &[l[i], r[i], r[i + 1], l[i + 1]]);
-        }
-        w.flaeche(f, Bruchstein, SAND * 0.86, &l);
-        let mut q = r;
-        q.reverse();
-        w.flaeche(f, Bruchstein, SAND * 0.86, &q);
-        if w.nah {
-            // Dressed stones up both edges, long and short in turn.
-            let n = (h * 0.52 / 0.34) as i32;
+        let b = 0.4;
+        // From, to, how far out below and above, and how far out the next one starts.
+        for (u, o, t0, t, t1) in [(-0.8, h * 0.5, 0.64, 0.54, 0.3), (h * 0.5, h - 0.24, 0.32, 0.3, 0.02)] {
+            let dach = (t - t1) * 0.95;
+            w.flaeche(f, Bruchstein, SAND * 0.96, &[V(-b, u, t0), V(b, u, t0), V(b, o, t), V(-b, o, t)]);
+            for s in [-1f32, 1.] {
+                let q = [V(s * b, u, t0), V(s * b, u, -0.1), V(s * b, o + dach, -0.1), V(s * b, o + dach, t1), V(s * b, o, t)];
+                let mut q = q.to_vec();
+                if s < 0. {
+                    q.reverse();
+                }
+                w.flaeche(f, Bruchstein, SAND * 0.88, &q);
+            }
+            if !w.nah {
+                w.flaeche(f, Erde, WERKSTEIN * 0.95, &[V(-b, o, t), V(b, o, t), V(b, o + dach, t1), V(-b, o + dach, t1)]);
+                continue;
+            }
+            let n = ((o - u.max(0.)) / 0.33).round().max(1.) as i32;
+            let hoch = (o - u.max(0.)) / n as f32;
             for i in 0..n {
                 for s in [-1., 1.] {
-                    let lang = if i % 2 == 0 { 0.34 } else { 0.22 };
+                    let lang = if i % 2 == 0 { 0.32 } else { 0.21 };
                     let c = steinton(w);
-                    let y = 0.17 + i as f32 * 0.34;
-                    quader(w, f, c, V(s * (b - lang * 0.5 + 0.02), y, t + 0.1 * (1. - (y + 0.8) / (h * 0.52 + 0.8)) - 0.01), lang, 0.32, 0.03);
+                    let y = u.max(0.) + (i as f32 + 0.5) * hoch;
+                    let z = t0 + (t - t0) * (y - u) / (o - u);
+                    // Round the corner, so that it is one stone from both sides.
+                    w.block(f + 0.001, Erde, c, V(s * (b - lang * 0.5 + 0.02), y, z - 0.09), V(lang, hoch - 0.02, 0.23));
                 }
             }
-            let (u, o) = (V(0., h * 0.52, t + 0.06), V(0., h + 0.03, 0.05));
-            let n = ((o - u).lang() / 0.42).round().max(1.);
-            for i in 0..n as i32 {
-                let q = |t: f32| u + (o - u) * (t / n);
+            for s in [-0.5, 0.5] {
                 let c = steinton(w);
-                w.balken(f + 0.002, Erde, c, q(i as f32 + 0.02), q(i as f32 + 0.98) - Z * 0.03, 0.1, b * 2. + 0.12);
+                let (vorn, hinten) = (V(s * b, o + 0.02, t + 0.07), V(s * b, o + dach + 0.05, t1 - 0.02));
+                w.balken(f + 0.002, Erde, c, vorn, hinten, 0.09, b + 0.04);
             }
         }
     });
@@ -185,7 +217,8 @@ fn ring(w: &mut Werk, stufe: u8) {
     if stufe == 0 {
         return palisade(w, h);
     }
-    let (innen, aussen) = (r - 0.412, r + 0.412);
+    // The far shape also casts the shadow: its longer chords have to stay inside the near one, or the wall is striped by its own shade.
+    let (innen, aussen) = if w.nah { (r - 0.412, r + 0.412) } else { (r - 0.33, r + 0.38) };
     let mauer = |w: &mut Werk, f: (f32, f32), s, c, profil: &[(f32, f32)], n| ringwand(w, f, s, c, X * 0., profil, OFFEN, TAU - OFFEN, n);
     // Two layers of masonry that the next stage finds in place, and what comes on top.
     let mut profil = vec![(aussen + 0.1, -0.8), (aussen + 0.08, 0.35), (aussen, 0.6)];
@@ -202,15 +235,13 @@ fn ring(w: &mut Werk, stufe: u8) {
         let p = [d * innen - Y * 0.8, d * (aussen + 0.1) - Y * 0.8, d * aussen + Y * h, d * innen + Y * h];
         w.flaeche(0.15, Bruchstein, SAND * 0.9, &if s > 0. { [p[1], p[0], p[3], p[2]] } else { p });
     }
-    let frei = |a: f32| {
-        let p = radial(a) * RING;
-        stufe < 3 || (0..if stufe == 3 { 2 } else { 4 }).all(|i| (wandturm(i).0 - p).lang() > wandturm(i).1 + 0.55)
-    };
-    let hurde = |a: f32| stufe == 4 && HURDE.iter().any(|&(v, b)| a > v - 0.02 && a < b + 0.02);
-    for i in 0..15 {
-        let a = OFFEN + 0.2 + (spanne - 0.4) * i as f32 / 14.;
-        if frei(a) {
-            strebe(w, 0.156, a, aussen - 0.01, h - 0.42);
+    let felder = strecken(stufe);
+    // Clear of the towers, or so far inside one that nobody sees it (below zero).
+    let frei = |a: f32, luft: f32| felder.iter().any(|&(v, b)| a > v + luft / r && a < b - luft / r);
+    for &(von, bis) in &felder {
+        let k = ((bis - von) * r / 4.5).round() as i32;
+        for i in 1..=k {
+            strebe(w, 0.156, von + (bis - von) * i as f32 / (k + 1) as f32, aussen - 0.01, h - 0.4);
         }
     }
     if stufe == 1 {
@@ -235,7 +266,12 @@ fn ring(w: &mut Werk, stufe: u8) {
         for i in 0..k {
             let a = OFFEN + spanne * (i as f32 + 0.5) / k as f32;
             let c = steinton(w);
+            if !frei(a, -0.45) {
+                continue;
+            }
             let b = spanne * aussen / k as f32;
+            // Every arch is cut from a slab of its own.
+            let stein = WERKSTEIN * w.los.zw(0.8, 0.95);
             turm::rundum(w, X * 0., a, aussen, |w| {
                 w.block(0.158, Erde, c, V(-b * 0.5, h - 0.34, 0.07), V(0.16, 0.2, 0.2));
                 for j in 0..4 {
@@ -244,10 +280,10 @@ fn ring(w: &mut Werk, stufe: u8) {
                         V(c * (b * 0.5 - 0.08), h - 0.28 + s * 0.2, 0.16)
                     };
                     let (u, o) = (p(j), p(j + 1));
-                    w.flaeche(0.16, Bruchstein, SAND, &[u, V(u.0, h, 0.165), V(o.0, h, 0.165), o]);
-                    w.flaeche(0.16, Bruchstein, SAND * 0.5, &[u, o, o - Z * 0.17, u - Z * 0.17]);
+                    w.flaeche(0.16, Erde, stein, &[u, V(u.0, h, 0.165), V(o.0, h, 0.165), o]);
+                    w.flaeche(0.16, Erde, stein * 0.55, &[u, o, o - Z * 0.17, u - Z * 0.17]);
                 }
-                w.tafel(0.16, Bruchstein, SAND, V(-b * 0.5, h - 0.13, 0.163), X * 0.081, Y * 0.13);
+                w.tafel(0.16, Erde, stein, V(-b * 0.5, h - 0.13, 0.163), X * 0.081, Y * 0.13);
             });
         }
     }
@@ -260,29 +296,37 @@ fn ring(w: &mut Werk, stufe: u8) {
         &[(vor, band), (vor, h + 0.3), (aussen - 0.34, h + 0.3), (aussen - 0.34, h + 0.02), (innen - 0.05, h + 0.02), (innen - 0.05, h - 0.13), (innen, h - 0.13)],
         n,
     );
-    let k = 62;
-    for i in 0..k {
-        let a = OFFEN + 0.03 + (spanne - 0.06) * i as f32 / (k - 1) as f32;
-        if hurde(a) || (!w.nah && i % 2 == 1) {
-            continue;
+    // Merlons from tower to tower, half a gap at either end.
+    for &(von, bis) in felder.iter().filter(|f| !verdeckt(stufe, **f)) {
+        let k = ((bis - von) * r / 1.17).round().max(1.);
+        for i in 0..k as i32 {
+            let c = steinton(w);
+            turm::rundum(w, X * 0., von + (bis - von) * (i as f32 + 0.5) / k, vor - 0.25, |w| {
+                let schmal = if w.nah { 0. } else { 0.03 };
+                w.block(0.179, Bruchstein, SAND, Y * (h + 0.53), V(0.72 - schmal, 0.48, 0.49 - schmal));
+                if w.nah {
+                    w.block(0.182, Erde, c, Y * (h + 0.81), V(0.82, 0.11, 0.6));
+                }
+            });
         }
-        let weit = if w.nah { 0.72 } else { 1.4 };
-        turm::rundum(w, X * 0., a, vor - 0.25, |w| {
-            w.block(0.179, Bruchstein, SAND, Y * (h + 0.53), V(weit, 0.48, 0.49));
-            if w.nah {
-                let c = steinton(w);
-                w.block(0.182, Erde, c, Y * (h + 0.81), V(weit + 0.1, 0.11, 0.6));
-            }
-        });
     }
-    if stufe < 3 {
+    if stufe < GANG_AB {
         return;
     }
-    wehrgang(w, h, innen, n, spanne);
-    if stufe == 4 {
-        for (v, b) in HURDE {
-            hurdendach(w, h, innen, vor, v, b);
+    wehrgang(w, h, innen, n, spanne, &frei);
+    // Whoever goes round goes through the towers.
+    let y = h - GANG.0;
+    let gang = innen - GANG.1 * 0.5;
+    let tueren = tortuerme(stufe).into_iter().map(|(m, t)| (m, t, [m.0.signum(); 2]));
+    for (m, t, seiten) in tueren.chain(wandtuerme(stufe).into_iter().map(|(m, t, _)| (m, t, [-1., 1.]))) {
+        let (a, breit) = deckt(m, t.radius(y + 0.8));
+        for s in if seiten[0] == seiten[1] { &seiten[..1] } else { &seiten[..] } {
+            let d = radial(a + s * breit) * gang - m;
+            turm::rundum(w, m, d.0.atan2(d.2), t.radius(y + 0.8) - 0.01, |w| bogen(w, Y * (y + 0.02), 0.36, 1.32, true));
         }
+    }
+    for f in felder.iter().filter(|f| verdeckt(stufe, **f)) {
+        hurdendach(w, h, innen, vor, f.0 - 0.02, f.1 + 0.02);
     }
 }
 
@@ -323,32 +367,87 @@ fn palisade(w: &mut Werk, h: f32) {
     }
 }
 
-/// The wooden walk along the inside of the wall.
-fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32) {
-    let y = h - 0.593;
-    let rand = innen - 1.144;
+/// The wooden walk along the inside of the wall, and the stairs up to it on both sides of the gate.
+fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32, frei: &dyn Fn(f32, f32) -> bool) {
+    let y = h - GANG.0;
+    let rand = innen - GANG.1;
     let band = |w: &mut Werk, f, s, c, profil: &[(f32, f32)]| ringwand(w, (f, f), s, c, X * 0., profil, OFFEN, TAU - OFFEN, n);
     band(w, 0.37, Balken, HOLZ * 0.8, &[(innen, y), (rand, y), (rand, y - 0.14), (innen, y - 0.14)]);
+    // The bays of the railing in which a stair arrives.
+    let stufen = (y / 0.205).ceil();
+    let schritt = 0.225 / (rand - 0.5);
+    let oben = 0.4 + stufen * schritt;
+    let feld = ((oben - OFFEN) / spanne * n as f32).ceil() as usize;
+    for s in [1., -1.] {
+        aufgang(w, y, rand, stufen as i32, |i| s * (oben - (stufen - i) * schritt));
+    }
     if !w.nah {
         return;
     }
     for j in 0..n {
         let a = OFFEN + spanne * (j as f32 + 0.5) / n as f32;
-        let d = radial(OFFEN + spanne * j as f32 / n as f32);
-        let m = radial(a);
+        let winkel = |j: usize| OFFEN + spanne * j as f32 / n as f32;
         let c = HOLZ * w.los.zw(0.62, 0.86);
+        let bretter: [V; 3] = std::array::from_fn(|_| HOLZ * w.los.zw(0.66, 1.05));
+        if !frei(a, -0.6) {
+            continue;
+        }
         // Boards lie across, one shade each.
-        for i in 0..3 {
-            let t = |k: i32| radial(OFFEN + spanne * (j as f32 + (i + k) as f32 / 3.) / n as f32);
-            let c = HOLZ * w.los.zw(0.66, 1.05);
+        for (i, c) in bretter.into_iter().enumerate() {
+            let t = |k: usize| radial(OFFEN + spanne * (j as f32 + (i + k) as f32 / 3.) / n as f32);
             let (u, v) = (t(0), t(1));
             w.flaeche(0.372, Brett, c, &[u * rand + Y * (y + 0.012), u * innen + Y * (y + 0.012), v * innen + Y * (y + 0.012), v * rand + Y * (y + 0.012)]);
         }
+        let m = radial(a);
         w.brett(0.338, EICHE, m * innen + Y * (y - 1.05), m * (rand + 0.07) + Y * (y - 0.04), 0.15);
-        w.pfahl(0.405, m * (innen - 1.102) + Y * (y - 0.05), 0.995, 0.106);
-        let e = radial(OFFEN + spanne * (j + 2) as f32 / n as f32);
-        for q in if j % 2 == 0 { &[0.89, 0.46][..] } else { &[] } {
-            w.brett(0.411, c, d * (innen - 1.09) + Y * (y + q), e * (innen - 1.09) + Y * (y + q), 0.09);
+        let (hier, da) = (radial(winkel(j)), radial(winkel(j + 1)));
+        let pfosten = rand + 0.042;
+        w.pfahl(0.405, hier * pfosten + Y * (y - 0.05), 0.995, 0.106);
+        if j == feld || j == n - 1 - feld {
+            continue;
+        }
+        for q in [0.89, 0.46] {
+            w.brett(0.411, c, hier * (pfosten + 0.012) + Y * (y + q), da * (pfosten + 0.012) + Y * (y + q), 0.085);
+        }
+    }
+}
+
+/// A flight of stairs along the edge of the walk, up to `y`. `ort` gives the angle after so many steps.
+fn aufgang(w: &mut Werk, y: f32, rand: f32, n: i32, ort: impl Fn(f32) -> f32) {
+    let (innen, aussen) = (rand - 0.98, rand - 0.05);
+    let hoch = |i: f32| y * i / n as f32;
+    let p = |i: f32, r: f32, dy: f32| radial(ort(i)) * r + Y * (hoch(i) + dy);
+    for r in [innen + 0.05, aussen - 0.05] {
+        let k = if w.nah { 4 } else { 1 };
+        for i in 0..k {
+            let t = |i: i32| n as f32 * i as f32 / k as f32;
+            w.balken(0.375, Balken, EICHE, p(t(i), r, -0.16), p(t(i + 1), r, -0.16), 0.24, 0.08);
+        }
+    }
+    if !w.nah {
+        for r in [1., -1.] {
+            let q = [p(0., innen, 0.), p(0., aussen, 0.), p(n as f32, aussen, 0.), p(n as f32, innen, 0.)];
+            w.flaeche(0.38, Brett, HOLZ * 0.85, &if (r > 0.) == (ort(1.).sin() > 0.) { q } else { [q[3], q[2], q[1], q[0]] });
+        }
+        return;
+    }
+    for i in 1..=n {
+        let c = HOLZ * w.los.zw(0.72, 1.05);
+        turm::rundum(w, X * 0., ort(i as f32 - 0.5), (innen + aussen) * 0.5, |w| w.block(0.38, Brett, c, Y * (hoch(i as f32) - 0.03), V(0.27, 0.06, aussen - innen - 0.02)));
+    }
+    // Two legs under the upper half, and a handrail towards the yard.
+    for t in [0.55, 0.96] {
+        let i = n as f32 * t;
+        let fuss = radial(ort(i)) * (innen + 0.05);
+        w.brett(0.374, EICHE, fuss - Y * 0.2, fuss + Y * (hoch(i) - 0.2), 0.13);
+    }
+    let k = 4;
+    let gelaender = |i: i32, dy: f32| p((n as f32 - 0.4) * i as f32 / k as f32 + 0.3, innen + 0.05, dy);
+    for i in 0..=k {
+        w.brett(0.406, EICHE, gelaender(i, -0.1), gelaender(i, 0.93), 0.09);
+        if i < k {
+            w.brett(0.412, HOLZ * 0.8, gelaender(i, 0.9), gelaender(i + 1, 0.9), 0.08);
+            w.brett(0.412, HOLZ * 0.72, gelaender(i, 0.48), gelaender(i + 1, 0.48), 0.07);
         }
     }
 }
@@ -356,7 +455,7 @@ fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32) {
 /// Boards and a tiled roof over a stretch of the walk.
 fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
     let (traufe, first) = (h + 1.62, h + 2.62);
-    let n = if w.nah { 7 } else { 4 };
+    let n = if w.nah { 9 } else { 5 };
     let band = |w: &mut Werk, f, s, c, profil: &[(f32, f32)]| ringwand(w, (f, f), s, c, X * 0., profil, von, bis, n);
     band(w, 0.47, Balken, EICHE, &[(vor + 0.1, h + 0.28), (vor + 0.1, h + 0.42), (vor - 0.1, h + 0.42)]);
     band(w, 0.62, Brett, HOLZ * 0.86, &[(vor + 0.03, h + 0.4), (vor + 0.03, traufe)]);
@@ -530,22 +629,22 @@ fn tor(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             dach::dach(w, 3.873, 1.527, 3.399, if stufe == 0 { 0.6 } else { 0.74 }, s, c);
         });
     } else {
-        let h = [4.7, 5.5, 6.][stufe as usize - 2];
-        let kopf = if stufe == 2 { Kopf::Schlicht } else { Kopf::Stube(1.5) };
-        for r in [-1., 1.] {
-            let t = Turm { r: 1.26, h, kopf, dach: if stufe == 2 { 2.7 } else { 3.1 }, stoff: Ziegel, farbe: DACHROT };
-            let m = V(r * 2.997, 0., 11.37);
+        let los = w.los.0;
+        for (m, t) in tortuerme(stufe) {
+            let r = m.0.signum();
             w.lokal(m, X, |w| {
                 t.baue(w);
-                bogen(w, V(0., h - 2.1, t.radius(h - 1.7) - 0.01), 0.17, 0.72, false);
+                bogen(w, V(0., t.h - 2.1, t.radius(t.h - 1.7) - 0.01), 0.17, 0.72, false);
             });
             if stufe >= 3 {
                 let p = m + Y * (t.spitze() + 0.3);
                 w.pfahl(0.963, p, 1.4, 0.07);
                 wimpel(w, p + Y * 1.33, 1.4, if r < 0. { OXID } else { BLAU });
-                langbanner(w, m + V(0., 3.95, t.radius(3.5) + 0.05), 0.82, 1.9, if r < 0. { BLAU } else { OXID });
+                langbanner(w, m + V(0., 3.62, t.radius(2.) + 0.03), 0.82, 1.9, if r < 0. { BLAU } else { OXID });
             }
         }
+        // The room over the gate stays while the towers beside it grow.
+        w.los = Los(los ^ 0x5eed);
         let decke = 5.05;
         torbogen(w, 0.41, 1.5, 2.95, 2.15, decke, 10.66, 12.1);
         fallgitter(w, 0.43, 1.47, 2.95, 2.97, 11.86);
