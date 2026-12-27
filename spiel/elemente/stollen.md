@@ -50,7 +50,7 @@ Ebenso `stollen-drin` nach 320 s und `stollen-haspel` nach 434 s. Der Stollen is
 | Nachbarn | Vorrat steht links vom Gleis, der Haufen rechts. Wer hinter dem Berg vorbeigeht, geht um ihn herum. Ist die Ader leer, sind Haufen und Ladung fort | eisen, leer |
 
 Kosten in Dreiecken, nah und fern: 8 300 und 1 450, davon die Hälfte bewegte Stücke, dazu 17 Knoten und ein Licht ohne Schatten, das nur brennt, solange jemand drin ist.
-Gemessen mit `passe` in 2560x1664 gegen den Stand davor, Stand `stollen`, je viermal im Wechsel, Mittel der Spalte Chip: nah @A@.
+Gemessen mit `passe` in 2560x1664 gegen den Stand davor, Stand `stollen`, je zweimal im Wechsel, Spalte Chip, vorher | jetzt: nah 111 und 115 | 113 und 121, aus 38 m 160 und 165 | 157 und 159, nachts nah 119 und 122 | 115 und 119 ms. Der Unterschied liegt in der Streuung.
 Ertrag über vier Tage in vier Ständen, alte gegen neue Regeln: zusammen 64 und 65 Körbe. Die Wege gehen vom Graben ab.
 
 Was auch andere betrifft: `netz_trocken()` in `formen.rs` hält Schnee und Regen von allem ab, was ständig bewegt wird. Eine Arbeitspause (`arbeitspause()` in `not.rs`) liegt jetzt vor dem Weg in den Berg und nicht darin. `berg()` nimmt für obenauf liegende Felsköpfe von weitem eine Lage statt zwei, auch im Steinbruch.
