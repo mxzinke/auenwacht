@@ -17,7 +17,7 @@ Umfasst: `Art::Wohnhaus`, `Zier::{Huehnerstall, Hundehuette}`, `Zeug::{Huehnerst
 
 ## Weitere Art hinzufügen
 Ein anderes Aussehen ist eine Zeile in `plan()`: Farben, Dachneigung `k`, Sockel und die Schalter `quer`, `zwei`, `balkon`, `eck`, `gaube`, `zwerch`, `vordach`. Es sind genau acht Gesichter. Für ein neuntes die 8 in `haus.rs`, `Bau::gesicht` und `form.rs` in `bild` ändern, dann aber wechseln Häuser in alten Dörfern ihr Gesicht.
-Bekommt ein Gesicht einen Turm am Boden (`Eck::Turm`), gehört es auch in `Bau::eckturm`, sonst laufen Leute hindurch. `der_eckturm_steht_auch_in_den_regeln` merkt das. Danach alle Ansichten ansehen, dazu `cargo test` in `zimmerei`: `lod` zählt die Dreiecke, höchstens 28 500 je Haus.
+Bekommt ein Gesicht einen Turm am Boden (`Eck::Turm`), gehört es auch in `Bau::eckturm`, sonst laufen Leute hindurch. `der_eckturm_steht_auch_in_den_regeln` merkt das. Danach alle Ansichten ansehen, dazu `cargo test` in `zimmerei`: `lod` zählt die Dreiecke, höchstens 28 700 je Haus.
 
 ## Ansichten
 Den Stand mit allen acht Gesichtern frei nebeneinander macht

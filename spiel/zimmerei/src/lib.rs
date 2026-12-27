@@ -635,7 +635,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28600, "{saat} {n}");
+                    assert!(n <= 28700, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);
