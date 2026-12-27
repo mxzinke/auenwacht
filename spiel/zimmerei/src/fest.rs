@@ -73,11 +73,11 @@ pub fn band(w: &mut Werk, nr: usize, p: V, aussen: V, l: f32, c: V) {
     let n = if w.nah { 14 } else { 4 };
     let dreh = w.los.zw(-0.6, 0.6);
     // From afar a hair would flicker.
-    let halb = if w.nah { 0.043 } else { 0.055 };
+    let (halb, windet) = if w.nah { (0.043, 1.) } else { (0.055, 0.35) };
     let schnitt = |j: usize| {
         let t = j as f32 / n as f32;
         // It turns about itself on the way down and ends in a slant cut.
-        let q = dreh + 1.9 * t * [1., -1.][nr % 2] + 0.5 * (t * 7. + nr as f32).sin();
+        let q = dreh + windet * (1.9 * t * [1., -1.][nr % 2] + 0.5 * (t * 7. + nr as f32).sin());
         let breite = quer * q.cos() + aussen * q.sin();
         let m = p - Y * (t * l) + aussen * (0.06 * (t * PI).sin()) + quer * (0.035 * (t * 6. + nr as f32).sin());
         let (a, b) = (m - breite * halb, m + breite * halb - Y * if j == n { 0.07 } else { 0. });
@@ -163,7 +163,7 @@ pub fn maibaum(w: &mut Werk) {
             w.brett(0.97, HOLZ, u * 0.13 - Y * 0.1, u * 0.24 + Y * 0.24, 0.06);
         }
     }
-    burg::wimpel(w, Y * 6.72, 1.3, OXID);
+    burg::wimpel(w, Y * 6.72, 0.9, OXID);
 }
 /// Cut from a board and painted: fish, hammer, pretzel and sheaf. It stands on its arm.
 fn zunftzeichen(w: &mut Werk, f: f32, p: V, nr: usize) {
@@ -197,6 +197,13 @@ fn zunftzeichen(w: &mut Werk, f: f32, p: V, nr: usize) {
             w.kranz(f, Tuch, OXID, p + Y * 0.12, &[(0.045, 0.), (0.045, 0.05)], 8);
         }
     }
+}
+/// The yellow in the middle of a flower.
+fn dotter(w: &mut Werk, p: V, weg: V) {
+    let a = weg.kreuz(if weg.1.abs() > 0.8 { Z } else { Y }).eins();
+    let b = weg.kreuz(a);
+    let rund = std::array::from_fn::<_, 6, _>(|k| k as f32 * TAU / 6.).map(|t| p + a * (0.017 * t.cos()) + b * (0.017 * t.sin()));
+    w.flaeche(1., Tuch, V(0.95, 0.52, 0.05), &rund);
 }
 /// The wreath of the maypole around its own middle: it turns with the dance. Parts up to .74 belong to its making,
 /// the ribbons fall once the pole stands.
@@ -263,7 +270,7 @@ pub fn maikranz(w: &mut Werk) {
             w.laub(p, p + weg * 0.03, c * 0.86, g);
             w.laub(p + weg * 0.008, p + weg * 0.05, c, g * 0.68);
             if w.nah {
-                w.lokal(p + weg * 0.022, weg, |w| w.kranz(1., Tuch, V(0.95, 0.52, 0.05), X * 0., &[(0.017, 0.), (0.014, 0.012), (0., 0.017)], 5));
+                dotter(w, p + weg * 0.034, weg);
             }
         }
     });

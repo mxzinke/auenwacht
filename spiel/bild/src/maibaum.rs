@@ -44,8 +44,8 @@ const TISCHHOCH: f32 = 1.087;
 #[derive(Default)]
 pub struct Maibaum {
     da: Option<Steht>,
-    /// By piece of the feast: near, far, and how much of it is there.
-    gruen: HashMap<usize, ([Gd<MeshInstance3D>; 2], f32)>,
+    /// By piece of the feast: near, far, shadow, and how much of it is there.
+    gruen: HashMap<usize, ([Gd<MeshInstance3D>; 3], f32)>,
     formen: HashMap<u8, [Gd<ArrayMesh>; 2]>,
     /// Has looked at the valley before.
     lief: bool,
@@ -194,11 +194,12 @@ impl Maibaum {
                 let b = bau();
                 [&b.nah, &b.fern].map(|n| netz(n, stoffe))
             });
-            let teile = [(0, 0., nah), (1, nah, WEIT)].map(|(i, von, bis)| {
+            // The coarse one throws the shadow.
+            let teile = [(0, 0., nah, Wurf::OFF), (1, nah, WEIT, Wurf::OFF), (1, 0., 90., Wurf::SHADOWS_ONLY)].map(|(i, von, bis, wurf)| {
                 let mut m = MeshInstance3D::new_alloc();
                 m.set_mesh(&formen[i]);
                 m.set_transform(lage * Transform3D::new(Basis::IDENTITY, Vector3::UP * hoch));
-                m.set_cast_shadows_setting(if a.was == Festding::Buehne { Wurf::ON } else { Wurf::OFF });
+                m.set_cast_shadows_setting(wurf);
                 sicht(&m, von, bis);
                 eltern.add_child(&m);
                 m
