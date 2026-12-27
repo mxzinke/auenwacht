@@ -25,7 +25,8 @@ fn main() {
     }
     orte.sort_by(|x, y| x.0.total_cmp(&y.0));
     let dreh = 0.35;
-    for art in alle {
+    // Only the kinds named, those get the best places.
+    for art in alle.into_iter().filter(|k| a.len() < 3 || a[2..].contains(&format!("{k:?}"))) {
         let gross = art.plan().mass[1];
         let ort = orte.iter().map(|x| x.1).find(|&o| {
             neu.iter().all(|&(_, id)| {

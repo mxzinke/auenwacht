@@ -512,7 +512,7 @@ mod tests {
         let o = [25., 21.];
         w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         let i = w.land.baeume.len();
-        w.land.baeume.push(crate::Baum { ort: o, wuchs: 1., dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+        w.land.baeume.push(crate::Baum::neu(o, 0, 0., 1.));
         let mut p = VecDeque::new();
         assert!(!w.fall_frei(o, 0.));
         assert!(w.faelle(&w.leute[0], i, 26., &mut p));
@@ -540,7 +540,7 @@ mod tests {
         w.leute.truncate(1);
         w.leute[0].ort = [25., 19.];
         let i = w.land.baeume.len();
-        w.land.baeume.push(crate::Baum { ort: [25., 21.], wuchs: 0.12, dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+        w.land.baeume.push(crate::Baum::neu([25., 21.], 0, 0., 0.12));
         let mut p = VecDeque::new();
         assert!(w.faelle(&w.leute[0], i, 24., &mut p));
         w.leute[0].plan = p;
@@ -578,7 +578,7 @@ mod tests {
         let mut w = Welt::neu(1);
         let id = w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         w.bau_mut(id).unwrap().fortschritt = 0.2;
-        let baum = |ort| crate::Baum { ort, wuchs: 1., dreh: 0., form: 0, gefaellt: Some(crate::TAG * 6.), sturz: 0., arbeit: crate::land::laengst() };
+        let baum = |ort| crate::Baum { gefaellt: Some(crate::TAG * 6.), ..crate::Baum::neu(ort, 0, 0., 1.) };
         let i = w.land.baeume.len();
         w.land.baeume.extend([baum([25., 28.]), baum([25., 40.])]);
         let bauten = w.bauten.clone();

@@ -172,6 +172,8 @@ impl Spiel {
                 }
             }
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
+            let junge = t.leute.setzlinge(&self.welt, dt * tempo);
+            t.natur.setzlinge(&self.welt, t.kamera.knoten.get_global_position(), &junge);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);

@@ -122,6 +122,17 @@ pub fn foerster(w: &mut Werk) {
         w.block(1., Brett, HOLZ, V(-0.1, 0.74, -1.5), V(1.9, 0.05, 0.48));
     }
 }
+/// So high the roots of a young tree sit in their cloth.
+pub const BALLEN: f32 = 0.25;
+/// The roots with their earth, tied up in old linen for the way into the wood. The tree stands on it at `BALLEN`.
+pub fn ballen() -> Vec<Netz> {
+    let mut w = gasthof::lose();
+    let tuch = V(0.62, 0.4, 0.2);
+    w.kranz(1., Tuch, tuch, Y * 0., &[(0.07, 0.), (0.145, 0.025), (0.175, 0.1), (0.15, 0.18), (0.062, BALLEN - 0.02), (0.085, BALLEN + 0.02), (0.12, BALLEN + 0.045)], 13);
+    w.kranz(1., Tuch, tuch * 0.6, Y * 0., &[(0.12, BALLEN + 0.045), (0.05, BALLEN)], 13);
+    w.kranz(1., Stroh, STROH * 0.6, Y * (BALLEN - 0.02), &[(0.064, -0.014), (0.076, 0.), (0.064, 0.014)], 13);
+    w.netze
+}
 /// A frame of boards with the young trees in it, the oldest at the back.
 fn beet(w: &mut Werk, art: Baumart) {
     let [b, t] = [0.67, 1.045];
@@ -195,6 +206,33 @@ fn setzling(w: &mut Werk, fuss: V, h: f32, art: Baumart, nr: usize) {
             w.gebogen(0.969, Pflanze, c * 0.7, &p, &n.map(|n| -n), 0.);
         });
     };
+    // A twig of a fir: needles to both sides of it, the light green ones at the tip.
+    let zweig = |w: &mut Werk, c: V, b: V, v: V, l: f32, hoch: f32| {
+        const PAARE: usize = 4;
+        let s = Y.kreuz(v);
+        let auf = |t: f32| b + v * (l * t) + Y * (l * hoch * t * (1.5 - 0.5 * t));
+        w.jungholz(None, fuss.1, |w| {
+            for k in 0..PAARE {
+                let t = k as f32 / PAARE as f32;
+                let breit = l * 0.3 * (1. - 0.6 * t);
+                for r in [-1., 1.] {
+                    let aussen = auf(t + 0.36) + s * (r * breit) - Y * (0.12 * breit);
+                    let (dunkel, hell) = (c * (0.55 + 0.5 * t), c * (0.95 + 0.75 * t));
+                    let mut p = [(auf(t), dunkel), (aussen, hell), (auf(t + 0.3), dunkel)];
+                    if r > 0. {
+                        p.swap(1, 2);
+                    }
+                    w.flaeche(0.969, Pflanze, c, &p.map(|q| q.0));
+                    w.toene(Tuch, &p.map(|q| q.1));
+                    // From below one only looks under the raised ones.
+                    if hoch > 0. {
+                        p.swap(1, 2);
+                        w.flaeche(0.969, Pflanze, c * 0.6, &p.map(|q| q.0));
+                    }
+                }
+            }
+        });
+    };
     match art {
         Baumart::Laub => {
             if !w.nah {
@@ -236,12 +274,12 @@ fn setzling(w: &mut Werk, fuss: V, h: f32, art: Baumart, nr: usize) {
                     let v = kreis(dreh + e as f32 * 0.9 + TAU * (k as f32 + w.los.zw(-0.12, 0.12)) / zweige as f32);
                     // The youngest twigs point upwards, the old ones hang.
                     let (c, l) = (gruen * w.los.zw(0.85, 1.15), r * w.los.zw(0.85, 1.1));
-                    blatt(w, None, c, fuss + Y * (y + hoch * 0.35), v, l, -0.25 + 0.8 * u, 0.19);
+                    zweig(w, c, fuss + Y * (y + hoch * 0.35), v, l, -0.25 + 0.8 * u);
                 }
             }
             if w.nah {
                 for k in 0..3 {
-                    blatt(w, None, gruen * 1.3, fuss + Y * (h * 0.84), kreis(dreh + k as f32 * TAU / 3.), h * 0.05 + 0.02, 2.6, 0.35);
+                    zweig(w, gruen * 1.3, fuss + Y * (h * 0.84), kreis(dreh + k as f32 * TAU / 3.), h * 0.07 + 0.02, 2.2);
                 }
             }
         }
@@ -269,7 +307,8 @@ fn pflanztisch(w: &mut Werk, m: V) {
         let p = platte + V(x, 0., z);
         topf(w, p, 1.);
         let art = if i % 2 == 0 { Baumart::Tanne } else { Baumart::Laub };
-        setzling(w, p + Y * 0.12, 0.2 + 0.03 * i as f32, art, i);
+        // Their lowest leaves clear the rim.
+        setzling(w, p + Y * 0.15, 0.22 + 0.03 * i as f32, art, i);
     }
     // Empty ones, one put into the other, and the heap of earth they are filled from.
     for i in 0..3 {

@@ -469,12 +469,10 @@ impl Welt {
                 if self.bauten.iter().any(|h| h.drin(ort, 3.)) {
                     return false;
                 }
-                let form = [0, 1, 2, 3, 4][self.zufall.unter(5)];
-                let dreh = self.zufall.zwischen(0., 6.28);
-                if let Some(b) = self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && abstand(b.ort, ort) < 1.) {
-                    (b.gefaellt, b.wuchs, b.form) = (None, crate::land::SETZLING, form);
-                } else {
-                    self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: crate::land::SETZLING, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+                let jung = crate::Baum::setzling_fuer(ort);
+                match self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
+                    Some(b) => b.beerben(jung),
+                    None => self.land.baeume.push(jung),
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),

@@ -163,7 +163,7 @@ pub fn herzlicht() -> Vec<Netz> {
     herz(&mut w, 1., Glas, V(1., 0.8, 0.5), 0.041);
     w.netze
 }
-fn lose() -> Werk {
+pub(super) fn lose() -> Werk {
     Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] }
 }
 /// The dark behind the open door of chamber `k`, its middle at the sill, and the leaf with its hinges at the origin.

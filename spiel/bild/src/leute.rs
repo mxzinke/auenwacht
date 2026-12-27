@@ -12,6 +12,7 @@ mod kleidung;
 mod klettern;
 mod laternen;
 mod paare;
+mod setzling;
 mod standort;
 mod umriss;
 mod vorlagen;
@@ -220,6 +221,7 @@ pub struct Leute {
     /// By band: where its torch burns, who has it, where he stands and how bright it is.
     pub feuer: Vec<(u32, Vector3, Vector3, f32)>,
     liegendes: crate::raubzeug::Liegendes,
+    setzlinge: HashMap<u32, setzling::Setzling>,
 }
 fn sorte(m: &Mensch) -> &'static str {
     match m.wer {
@@ -280,6 +282,7 @@ impl Leute {
             fackeln: Default::default(),
             feuer: vec![],
             liegendes: Default::default(),
+            setzlinge: HashMap::new(),
         }
     }
     fn figur(&mut self, m: &Mensch, tracht: &Tracht) -> Option<Figur> {
