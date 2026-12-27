@@ -22,15 +22,39 @@ pub(super) fn heu(w: &mut Werk, p: V, r: f32, h: f32) {
     }
 }
 /// What people leave under the boards: on the ground, clear of the foot of the wall by `ab`, and not in the brook.
-pub(super) fn kram(w: &mut Werk, b: &Wehrbau, wahl: u64, ab: f32) {
-    let x = w.los.zw(-0.2, 0.2) * b.laenge;
-    if b.gewoelbe().is_some_and(|g| g.bei(x, 1.4)) {
+pub(super) fn kram(w: &mut Werk, b: &Wehrbau, x: f32, wahl: u64, ab: f32) {
+    // Not in the brook and not where the ladder stands.
+    if b.gewoelbe().is_some_and(|g| g.bei(x, 1.4)) || b.luecke.is_some_and(|g| (x - g).abs() < 1.3) {
         return;
     }
     // Bending lifts everything by the line between the ends.
     let t = x / b.laenge + 0.5;
     let y = b.boden(x) - b.grund[0] * (1. - t) - b.grund[1] * t;
     w.lokal(V(0., y, -ab), X, |w| dinge(w, x, wahl));
+}
+/// A stone as it breaks: five or six uneven sides, a flat top and no edge like another. It lies on `p`.
+pub(super) fn brocken(w: &mut Werk, f: f32, c: V, p: V, r: f32) {
+    let n = if w.nah { 6 } else { 4 };
+    let dreh = w.los.zw(0., 6.);
+    let hoch = r * w.los.zw(0.6, 1.05);
+    let schief = V(w.los.zw(-0.2, 0.2), 0., w.los.zw(-0.2, 0.2)) * r;
+    let ecken: Vec<[V; 3]> = (0..n)
+        .map(|i| {
+            let d = kreis(dreh + (i as f32 + w.los.zw(-0.22, 0.22)) * TAU / n as f32) * (r * w.los.zw(0.78, 1.08));
+            let y = hoch * w.los.zw(0.5, 0.82);
+            [p + d * 0.86 - Y * (r * 0.2), p + d + Y * y + schief * 0.5, p + d * 0.62 + schief + Y * (hoch * w.los.zw(0.88, 1.05))]
+        })
+        .collect();
+    let mitte = p + Y * (hoch * 0.4);
+    for i in 0..n {
+        let (a, b) = (ecken[i], ecken[(i + 1) % n]);
+        let ton = c * w.los.zw(0.88, 1.08);
+        w.aussen(f, Erde, ton, [a[0], b[0], b[1], a[1]], mitte);
+        w.aussen(f, Erde, ton * 1.08, [a[1], b[1], b[2], a[2]], mitte);
+        let deckel = [a[2], b[2], p + schief + Y * (hoch * 0.98)];
+        let oben = (deckel[1] - deckel[0]).kreuz(deckel[2] - deckel[0]).1 > 0.;
+        w.flaeche(f, Erde, c * 1.12, &if oben { deckel } else { [deckel[1], deckel[0], deckel[2]] });
+    }
 }
 pub(super) fn dinge(w: &mut Werk, x: f32, wahl: u64) {
     if !w.nah {

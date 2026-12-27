@@ -392,6 +392,22 @@ fn die_mauer_waechst_und_schuetzt_dabei() {
     let x = Welt::laden(&text).unwrap();
     assert!(x.ring.zu && x.wehrstufe() == 1);
 }
+/// Whoever came for a log under a finished wall walked into the masonry.
+#[test]
+fn unter_der_mauer_liegt_nichts() {
+    let mut w = umringt(5, 0);
+    let unter: Vec<_> = w.bauten.iter().filter(|b| b.art == Art::Mauer).step_by(4).map(|b| (b.ort, b.dreh)).collect();
+    for (i, &(ort, dreh)) in unter.iter().enumerate() {
+        w.dinge.push(Ding { id: 900_000 + i as u32, ort, dreh, ware: Ware::Stamm, menge: 1, seit: w.zeit, holz: 0, hoch: 0., verplant: 0 });
+    }
+    w.nach_dem_laden();
+    w.schritt();
+    for d in w.dinge.iter().filter(|d| d.id >= 900_000) {
+        assert!(!w.bauten.iter().any(|b| b.art.wehr() && b.drin(d.ort, 0.2)), "liegt in der Mauer: {:?}", d.ort);
+        let weg = unter.iter().map(|u| abstand(u.0, d.ort)).fold(99., f32::min);
+        assert!(weg < 6., "{weg} m weit fortgetragen");
+    }
+}
 #[test]
 fn schaden_wird_ausgebessert() {
     let mut w = umringt(5, 0);

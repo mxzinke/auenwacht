@@ -1,16 +1,32 @@
 //! The palisade, its gate and its tower.
 use super::*;
 
+/// How high the trunks stand above the ground, without their points.
+const ZAUNHOCH: f32 = 2.78;
 pub(super) const PFAHL: V = V(0.86, 0.43, 0.19);
 
 /// Pointed trunks side by side. Nearly every one has its own moment, so a battered fence has teeth missing.
 pub(super) fn pfaehle(w: &mut Werk, f: (f32, f32), von: f32, bis: f32, hoch: f32, tief: f32) {
+    reihe(w, von, bis, &|_, los| f.0 + (f.1 - f.0) * los, &|_| (hoch, tief));
+}
+/// The same for a whole piece: it is closed in the middle last, and there it breaks first.
+fn zaun(w: &mut Werk, von: f32, bis: f32, halb: f32, tief: f32) {
+    reihe(w, von, bis, &|x, los| 0.12 + 0.48 * (0.45 * los + 0.55 * (1. - (x / halb).abs().min(1.))), &|_| (ZAUNHOCH, tief));
+}
+/// How trunk number i has grown: its radius by its width, how far it stands out and how it leans, so the axes find it again.
+pub(super) fn wuchs(i: usize) -> (f32, f32, f32) {
+    let t = |k: f32| (i as f32 * 0.618 * k + 0.21 * k).fract();
+    (0.5 + 0.07 * t(1.), 0.08 * t(3.7) - 0.04, 0.06 * t(5.3) - 0.03)
+}
+/// `zeit` says when a trunk is set, from its place and its lot, `mass` how high it stands and how deep.
+fn reihe(w: &mut Werk, von: f32, bis: f32, zeit: &dyn Fn(f32, f32) -> f32, mass: &dyn Fn(f32) -> (f32, f32)) {
     let b = if w.nah { 0.27 } else { 0.62 };
     let n = ((bis - von) / b).round().max(1.) as usize;
     let b = (bis - von) / n as f32;
     for i in 0..n {
         let x = von + b * (i as f32 + 0.5);
-        let zeit = f.0 + (f.1 - f.0) * (i as f32 * 0.618 + 0.3).fract();
+        let zeit = zeit(x, (i as f32 * 0.618 + 0.3).fract());
+        let (hoch, tief) = mass(x);
         let c = PFAHL * w.los.zw(0.66, 1.08);
         let kopf = HOLZ * w.los.zw(1.15, 1.6);
         if !w.nah {
@@ -22,10 +38,11 @@ pub(super) fn pfaehle(w: &mut Werk, f: (f32, f32), von: f32, bis: f32, hoch: f32
             }
             continue;
         }
-        let r = b * w.los.zw(0.5, 0.57);
+        let (dick, vor, schief) = wuchs(i);
+        let r = b * dick;
         let y = hoch + w.los.zw(-0.13, 0.13);
-        let m = V(x + w.los.zw(-0.015, 0.015), 0., w.los.zw(-0.04, 0.04));
-        let k = V(w.los.zw(-0.04, 0.04), 0., w.los.zw(-0.03, 0.03));
+        let m = V(x + w.los.zw(-0.015, 0.015), 0., vor);
+        let k = V(w.los.zw(-0.04, 0.04), 0., schief);
         let ring: Vec<_> = (0..7).map(|j| kreis(TAU * j as f32 / 7. + i as f32)).collect();
         let spitze = m + k + Y * (y + w.los.zw(0.3, 0.42));
         for j in 0..7 {
@@ -36,28 +53,37 @@ pub(super) fn pfaehle(w: &mut Werk, f: (f32, f32), von: f32, bis: f32, hoch: f32
         }
     }
 }
-/// Thrown-up earth along the outside, with grass that has taken to it.
-/// Towards a brook it runs out, or its cut end would stand in the water.
-pub(super) fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, bach: Option<Gewoelbe>) {
+/// Thrown-up earth along the outside, with grass that has taken to it. Its foot follows the meadow.
+/// Towards a brook and at the ends in `aus` it runs out, or its cut end would stand in the air.
+pub(super) fn wall(w: &mut Werk, b: &Wehrbau, (von, bis): (f32, f32), aus: [bool; 2], bach: Option<Gewoelbe>) {
+    let z = 0.1;
+    let halb = b.laenge * 0.5;
     let (n, m) = if w.nah { (((bis - von) / 0.3).ceil() as usize, 7) } else { (2, 3) };
-    // From the foot of the wall down into the meadow: how far out, how high.
-    let quer = [(z - 0.1, 0.42), (z + 0.32, 0.36), (z + 0.78, 0.1), (z + 1.06, -0.12f32)];
+    // From the foot of the wall down into the meadow: how far out, how high, how much of it lies on the meadow.
+    let quer = [(z - 0.1, 0.42, 0.), (z + 0.32, 0.36, 0.25), (z + 0.78, 0.1, 0.8), (z + 1.06, -0.12f32, 1.)];
     let ort = |x: f32, v: f32| {
         let k = (v * 3.).min(2.999);
         let (i, t) = (k as usize, k.fract());
-        let (vorn, hoch) = (quer[i].0 + (quer[i + 1].0 - quer[i].0) * t, quer[i].1 + (quer[i + 1].1 - quer[i].1) * t);
+        let (p, q) = (quer[i], quer[i + 1]);
+        let wiese = b.boden_vorn(x).clamp(-1.4, 0.4);
+        let (vorn, hoch) = (p.0 + (q.0 - p.0) * t, p.1 + (q.1 - p.1) * t + wiese * (p.2 + (q.2 - p.2) * t));
         // Quiet at the joints, where the next bank begins.
         let ruhig = ((x - von).min(bis - x) / 0.6).clamp(0., 1.);
         let a = if n > 2 { ruhig * (0.07 * (x * 3.1 + 3. * v).sin() + 0.04 * (x * 7.7 + 5. * v).cos() + 0.05 * v * (x * 5.3).sin()) } else { 0. };
         let nah = bach.map_or(9., |g| (g.von - x).max(x - g.bis));
+        let nah = [aus[0].then(|| x - von), aus[1].then(|| bis - x)].into_iter().flatten().fold(nah, f32::min);
         let t = (nah / 0.95).clamp(0., 1.);
         let voll = t * t * (3. - 2. * t);
-        V(x, (hoch + a * 0.8 + 0.55) * voll - 0.55, z + (vorn + a - z) * (0.3 + 0.7 * voll))
+        // From afar a little lower: it throws the shadow, and a dark wedge lay where it stuck out of the near one.
+        let tief = if n > 2 { 0.55 } else { 0.64 };
+        V(x, (hoch + a * 0.8 + 0.55) * voll - tief, z + (vorn + a - z) * (0.3 + 0.7 * voll))
     };
     let normale = |x: f32, v: f32| (ort(x, v + 0.03) + ort(x, v - 0.03) * -1.).kreuz(ort(x + 0.05, v) + ort(x - 0.05, v) * -1.).eins();
     // Bare where the wall stands, further down turf has crept up in tongues.
     let farbe = |x: f32, v: f32| {
-        let t = 0.5 + 0.28 * (x * 2.3 + v).sin() + 0.22 * (x * 6.1 - 4. * v).cos();
+        // At the joints one tone, or every piece would end in a line.
+        let ruhig = ((halb - x.abs()) / 0.9).clamp(0., 1.);
+        let t = 0.5 + ruhig * (0.28 * (x * 2.3 + v).sin() + 0.22 * (x * 6.1 - 4. * v).cos());
         let erde = V(0.36, 0.25, 0.14) * (0.86 + 0.26 * t);
         let gras = V(0.125, 0.235, 0.045) + V(0.1, 0.11, 0.025) * t;
         let k = ((v - 0.62 + 0.42 * t) * 2.6).clamp(0., 0.94);
@@ -92,7 +118,9 @@ pub(super) fn wall(w: &mut Werk, von: f32, bis: f32, z: f32, bach: Option<Gewoel
     }
 }
 /// Boards across, their beams, posts and a rail on the inner side.
-pub(super) fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32, stuetzen: bool, luecke: Option<f32>) {
+/// `stuetzen`: they stand on posts of their own. `pfosten`: so does the rail, else the posts of a roof carry it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn bohlen(w: &mut Werk, f: f32, (von, bis): (f32, f32), y: f32, vorn: f32, stuetzen: bool, pfosten: bool, luecke: Option<f32>) {
     let l = bis - von;
     let n = if w.nah { (l / 0.25).round().max(1.) as usize } else { 1 };
     for i in 0..n {
@@ -105,7 +133,7 @@ pub(super) fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32
     for i in 0..k {
         let x = von + l * (i as f32 + 0.5) / k as f32;
         let hinten = RAND + 0.09;
-        let im_weg = luecke.is_some_and(|g| (x - g).abs() < 0.5);
+        let im_weg = luecke.is_some_and(|g| (x - g).abs() < 0.65);
         if w.nah {
             w.brett(f - 0.05, EICHE, V(x, y - 0.14, vorn), V(x, y - 0.14, RAND - 0.03), 0.14);
         }
@@ -117,7 +145,7 @@ pub(super) fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32
         } else if w.nah && y != BRUECKE {
             w.brett(f - 0.06, EICHE, V(x, y - 0.95, vorn), V(x, y - 0.2, hinten), 0.12);
         }
-        if !im_weg && (w.nah || i == 0) {
+        if pfosten && !im_weg && (w.nah || i == 0) {
             w.pfahl(f + 0.02, V(x, y - 0.1, hinten), 1.08, 0.1);
         }
     }
@@ -136,17 +164,60 @@ pub(super) fn bohlen(w: &mut Werk, f: f32, von: f32, bis: f32, y: f32, vorn: f32
         w.pfahl(f + 0.02, V(x, y - 0.1, RAND + 0.09), 1.12, 0.1);
     }
 }
+/// Nobody walks off the end of the boards.
+pub(super) fn quergelaender(w: &mut Werk, f: f32, b: &Wehrbau, y: f32, vorn: f32) {
+    let h = b.laenge * 0.5;
+    for (_, s) in b.auslauf.iter().zip([-1., 1.]).filter(|e| e.0.is_some()) {
+        let x = s * (h - 0.06);
+        for h in [0.52, 0.93] {
+            w.block(f, Balken, HOLZ * 0.78, V(x, y + h, (vorn + RAND) * 0.5), V(0.07, 0.08, vorn - RAND));
+        }
+        for z in [vorn - 0.06, RAND + 0.09] {
+            w.pfahl(f, V(x, y - 0.1, z), 1.12, 0.1);
+        }
+    }
+}
+/// Where the palisade ends at rock or water the trunks go on, shorter and shorter.
+fn holzzunge(w: &mut Werk, a: &Auslauf, s: f32, h: f32) {
+    let weit = a.weit.min(3.4);
+    if weit < 0.5 {
+        return;
+    }
+    let mass = |x: f32| {
+        let x = s * x - h;
+        let t = x / 3.4;
+        let y = match a.wasser {
+            Some(y) => y + 2.1 * (1. - t) + 0.25,
+            None => a.boden(x) + 2.5 * (1. - t) + 0.35,
+        };
+        (y.min(ZAUNHOCH), 0.7 - a.boden(x))
+    };
+    let (von, bis) = if s > 0. { (h, h + weit) } else { (-h - weit, -h) };
+    reihe(w, von, bis, &|_, los| 0.12 + 0.3 * los, &mass);
+    if w.nah {
+        // A slanting rail holds them together.
+        let p = |x: f32| V(s * (h + x), mass(s * (h + x)).0 - 0.38, -0.2);
+        w.brett(0.61, EICHE, p(0.), p(weit - 0.1), 0.12);
+    }
+}
 pub(super) fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let h = b.laenge * 0.5;
     let bach = b.gewoelbe();
-    for (u, o) in ohne(-h, if b.pforte { -PFORTE - 0.25 } else { h }, bach) {
-        wall(w, u, o, 0.1, bach);
-    }
-    let hoch = 2.78;
-    if b.pforte {
-        for (u, o) in ohne(PFORTE + 0.25, h, bach) {
-            wall(w, u, o, 0.1, bach);
+    // It runs out where nothing follows, and beside the little door.
+    let ende = |x: f32| if x < 0. { b.auslauf[0].is_some() } else { b.auslauf[1].is_some() };
+    let tuer = PFORTE + 0.25;
+    for (von, bis) in if b.pforte { vec![(-h, -tuer), (tuer, h)] } else { vec![(-h, h)] } {
+        for (u, o) in ohne(von, bis, bach) {
+            wall(w, b, (u, o), [if u == -h { ende(-1.) } else { u == tuer }, if o == h { ende(1.) } else { o == -tuer }], bach);
         }
+    }
+    let hoch = ZAUNHOCH;
+    for (k, s) in [-1., 1.].into_iter().enumerate() {
+        if let Some(a) = &b.auslauf[k] {
+            holzzunge(w, a, s, h);
+        }
+    }
+    if b.pforte {
         for s in [-1., 1.] {
             let (u, o) = if s < 0. { (-h, -PFORTE - 0.12) } else { (PFORTE + 0.12, h) };
             for (u, o) in ohne(u, o, bach) {
@@ -159,7 +230,7 @@ pub(super) fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         pforte(w, bau, 2.02, 0.);
     } else {
         for (u, o) in ohne(-h, h, bach) {
-            pfaehle(w, (0.12, 0.6), u, o, hoch, b.tief);
+            zaun(w, u, o, h, b.tief);
         }
     }
     if let Some(g) = bach {
@@ -182,7 +253,9 @@ pub(super) fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         }
     }
     let ab = 0.7;
-    bohlen(w, ab, -h, h, GANG[0], -0.17, true, b.luecke);
+    let gang = b.bretter();
+    bohlen(w, ab, gang, GANG[0], -0.17, true, true, b.luecke);
+    quergelaender(w, ab + 0.03, b, GANG[0], -0.17);
     match b.saat % 5 {
         1 => {
             for (i, x) in [-0.9, 0.1, 1.05].into_iter().enumerate() {
@@ -192,12 +265,17 @@ pub(super) fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         }
         3 if !b.pforte && bach.is_none() => {
             // Slanting stakes against whoever comes running.
-            let n = if w.nah { 7 } else { 3 };
-            for i in 0..n {
-                let x = -h + b.laenge * (i as f32 + 0.5) / n as f32;
-                let (u, o) = (V(x, 0.05, 0.55), V(x + 0.1, 1.15, 1.42));
+            // All of them from afar too, for that is what throws the shadows.
+            for i in 0..7 {
+                let x = -h + b.laenge * (i as f32 + 0.5) / 7.;
+                // None in the water and none in a tower.
+                if (0..2).any(|k| (b.auslauf[k].is_some() || b.turm[k]) && (x - [-h, h][k]).abs() < 1.9) {
+                    continue;
+                }
+                // Dug in as deep as the foot of the wall, however the bank lies.
+                let (u, o) = (V(x - 0.05, -0.49, 0.12), V(x + 0.1, 1.15, 1.42));
                 let c = PFAHL * w.los.zw(0.7, 1.);
-                w.brett(0.9, c, u, o, if w.nah { 0.12 } else { 0.18 });
+                w.brett(0.9, c, u, o, 0.12);
                 if w.nah {
                     let d = (o - u).eins();
                     let (x2, z2) = (X * 0.06, X.kreuz(d) * 0.06);
@@ -213,7 +291,10 @@ pub(super) fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         w.pfahl(0.9, V(0.4, GANG[0], RAND + 0.09), 1.7, 0.1);
         laterne(w, bau, V(0.4, GANG[0] + 1.2, RAND + 0.36));
     }
-    kram(w, b, b.saat / 5, 0.);
+    // Between two of the posts under the boards.
+    let n = ((gang.1 - gang.0) / 1.6).round().max(1.);
+    let x = gang.0 + (gang.1 - gang.0) * (n * 0.5).floor().max(0.5) / n;
+    kram(w, b, x, b.saat / 5, 0.);
     bau.platz("wehrgang", V(0., GANG[0], -0.95), 0.);
 }
 /// Over a brook the trunks hang from a beam and end above the water, thin stakes comb what is left below.
@@ -290,7 +371,7 @@ pub(super) fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         w.block(0.32, Balken, EICHE, V(0., BRUECKE - 0.19, z), V(2. * innen + 0.9, 0.22, 0.24));
         w.block(0.43, Balken, EICHE, V(0., oben, z), V(2. * innen + 1.1, 0.2, 0.22));
     }
-    bohlen(w, 0.64, -halb + 0.94, halb - 0.94, BRUECKE, 0.1, false, None);
+    bohlen(w, 0.64, (-halb + 0.94, halb - 0.94), BRUECKE, 0.1, false, true, None);
     // A breastwork of short points, and a painted board on it.
     pfaehle(w, (0.62, 0.7), -innen, innen, BRUECKE + 0.86, -BRUECKE + 0.2);
     schild(w, V(0., BRUECKE + 0.55, 0.3), 0.42, OXID, LEINEN * 0.8);
@@ -330,20 +411,20 @@ pub(super) fn holzturm(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     for i in 0..n {
         let a = TAU * i as f32 / n as f32;
         // Where the walks come in the trunks stay below the boards.
-        let offen = b.arme.iter().any(|&t| (a - t + PI).rem_euclid(TAU) - PI < 0.42 && (a - t + PI).rem_euclid(TAU) - PI > -0.42);
-        let hoch = if offen { GANG[0] - 0.12 } else { 2.75 + 0.1 * (i as f32 * 2.3).sin() };
+        let offen = b.arme.iter().zip(b.neige).filter(|(t, _)| ((a - *t + PI).rem_euclid(TAU) - PI).abs() < 0.42).map(|(_, n)| n.min(0.) * (r + 0.2)).reduce(f32::min);
+        let hoch = if let Some(ab) = offen { GANG[0] - 0.12 + ab } else { 2.75 + 0.1 * (i as f32 * 2.3).sin() };
         let f = 0.1 + 0.3 * (i as f32 * 0.618).fract();
         rundum(w, X * 0., a, r, |w| {
             let c = PFAHL * w.los.zw(0.66, 1.05);
             let d = TAU * r / n as f32 * 0.54;
             if w.nah {
                 w.kranz(f, Balken, c, X * 0., &[(d, -b.tief), (d * 0.95, hoch)], 6);
-                w.kranz(f, Balken, HOLZ * 1.4, X * 0., &[(d * 0.95, hoch), (0., hoch + if offen { 0.02 } else { 0.34 })], 6);
+                w.kranz(f, Balken, HOLZ * 1.4, X * 0., &[(d * 0.95, hoch), (0., hoch + if offen.is_some() { 0.02 } else { 0.34 })], 6);
             } else {
                 for s in [1., -1.] {
                     w.tafel(f, Balken, c, V(0., (hoch - b.tief) * 0.5, s * 0.1), X * (s * d), Y * ((hoch + b.tief) * 0.5));
                 }
-                if !offen {
+                if offen.is_none() {
                     w.flaeche(f, Balken, HOLZ * 1.4, &[V(-d, hoch, 0.1), V(d, hoch, 0.1), V(0., hoch + 0.34, 0.)]);
                 }
             }
@@ -351,7 +432,9 @@ pub(super) fn holzturm(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     }
     // Two hoops hold them together.
     if w.nah {
-        for y in [0.7, 1.62] {
+        // The upper one below the lower of both walks.
+        let ab = b.neige.iter().fold(0f32, |a, n| a.min(n * (r + 0.2)));
+        for y in [0.7, 1.62 + ab] {
             w.kranz(0.42, Balken, EICHE, Y * y, &[(r + 0.1, 0.), (r + 0.17, 0.02), (r + 0.17, 0.13), (r + 0.1, 0.15)], 20);
         }
         let bretter = 11;
@@ -359,10 +442,11 @@ pub(super) fn holzturm(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             let x = (i as f32 + 0.5) / bretter as f32 * 2. - 1.;
             let l = (1. - x * x).max(0.02).sqrt() * (r - 0.06);
             let c = HOLZ * w.los.zw(0.66, 1.05);
-            w.block(0.44, Brett, c, V(x * r, GANG[0] - 0.035, 0.), V(2. * r / bretter as f32 - 0.012, 0.07, 2. * l));
+            // A finger higher than the walks that run into it, or the two would flicker.
+            w.block(0.44, Brett, c, V(x * r, GANG[0] - 0.022, 0.), V(2. * r / bretter as f32 - 0.012, 0.07, 2. * l));
         }
     } else {
-        w.kranz(0.44, Brett, HOLZ * 0.9, Y * (GANG[0] - 0.07), &[(r - 0.1, 0.), (r - 0.1, 0.07), (0., 0.07)], 8);
+        w.kranz(0.44, Brett, HOLZ * 0.9, Y * (GANG[0] - 0.057), &[(r - 0.1, 0.), (r - 0.1, 0.07), (0., 0.07)], 8);
     }
     for i in 0..6 {
         let d = kreis(TAU * (i as f32 + 0.5) / 6.) * (r - 0.06);

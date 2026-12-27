@@ -4,26 +4,109 @@ use super::*;
 /// What lies about where a wall was broken: stones or splintered trunks.
 pub fn truemmer(stein: bool, saat: u64) -> Bau {
     modell([4.4, 3.6], Los(saat + 77), |w, _| {
-        let n = if w.nah { 26 } else { 4 };
+        let n = match (stein, w.nah) {
+            (true, true) => 26,
+            (false, true) => 13,
+            _ => 4,
+        };
         for i in 0..n {
             let t = (i as f32 + 0.5) / n as f32;
             let d = kreis(i as f32 * 2.399) * t.sqrt();
             let p = V(d.0 * 1.9, 0., d.2 * 1.5);
+            let f = 0.5 + 0.5 * (i + 1) as f32 / n as f32;
             if stein {
                 let c = steinton(w);
-                let r = if w.nah { w.los.zw(0.13, 0.34) } else { 0.62 };
-                let a = w.los.zw(0., PI);
-                let hoch = (1. - t) * if w.nah { 0.45 } else { 0.2 };
-                let kipp = r * w.los.zw(-0.3, 0.3);
-                w.lokal(p + Y * hoch, kreis(a), |w| {
-                    w.kasten(0.5 + 0.5 * (i + 1) as f32 / n as f32, Erde, c, Y * (r * 0.4), V(r, kipp, 0.), V(0., r * 0.6, r * 0.1), Z * (r * 0.8))
-                });
-            } else if w.nah || i < 4 {
-                let a = w.los.zw(-1., 1.);
-                let q = V(a.cos(), w.los.zw(0., 0.35), a.sin()) * if w.nah { w.los.zw(0.35, 1.2) } else { 1.2 };
-                let c = PFAHL * w.los.zw(0.6, 1.1);
-                let dick = if w.nah { w.los.zw(0.06, 0.2) } else { 0.3 };
-                w.brett(0.5 + 0.5 * (i + 1) as f32 / n as f32, c, p + Y * 0.1, p + q + Y * 0.12, dick);
+                let r = if w.nah { w.los.zw(0.12, 0.3) } else { 0.6 };
+                let hoch = (1. - t) * if w.nah { 0.4 } else { 0.2 };
+                brocken(w, f, c, p + Y * hoch, r);
+                continue;
+            }
+            // Hacked off trunks across each other, the longer ones below, and chips on top.
+            let a = w.los.zw(-1., 1.) + if i % 3 == 0 { 1.4 } else { 0. };
+            let c = PFAHL * w.los.zw(0.66, 1.05);
+            if i % 2 == 0 || !w.nah {
+                let lang = if w.nah { w.los.zw(0.7, 1.9) * 0.5 } else { 0.8 };
+                let q = V(a.cos(), 0., a.sin()) * lang + Y * w.los.zw(0., 0.09);
+                stamm(w, f, c, p + Y * 0.13 - q, p + Y * (0.15 + 0.12 * (1. - t)) + q, i % 4 == 0);
+            } else {
+                for _ in 0..3 {
+                    let (a, l) = (w.los.zw(0., 6.), w.los.zw(0.1, 0.24));
+                    let o = p + kreis(w.los.zw(0., 6.)) * w.los.zw(0.05, 0.4);
+                    let c = HOLZ * w.los.zw(1.2, 1.7);
+                    w.kasten(f, Brett, c, o + Y * 0.03, kreis(a) * l, Y * 0.018, kreis(a + PI * 0.5) * 0.045);
+                }
+            }
+        }
+    })
+}
+/// A trunk on the ground: from `a` with its point or a clean cut, to `b`, where the axe went through and the wood tore.
+fn stamm(w: &mut Werk, f: f32, c: V, a: V, b: V, spitz: bool) {
+    let r = 0.125;
+    w.rund(f, Balken, c, a, b, r);
+    let u = (b - a).eins();
+    let x = u.kreuz(Y).eins();
+    let y = x.kreuz(u);
+    if spitz {
+        let n = if w.nah { 7 } else { 4 };
+        let ring = |i: usize| {
+            let (s, c) = (TAU * i as f32 / n as f32).sin_cos();
+            a + (x * c + y * s) * r
+        };
+        for i in 0..n {
+            w.flaeche(f, Balken, HOLZ * 1.4, &[ring(i + 1), a - u * 0.36, ring(i)]);
+        }
+    }
+    if w.nah {
+        riss(w, f, b, u, x, y, r);
+    }
+}
+/// Pale splinters where a trunk of radius `r` ends at `m` and points along `u`.
+fn riss(w: &mut Werk, f: f32, m: V, u: V, x: V, y: V, r: f32) {
+    for i in 0..6 {
+        let (s, c) = (i as f32 * 2.399).sin_cos();
+        let o = m + (x * c + y * s) * (r * (0.35 + 0.09 * i as f32));
+        let quer = (x * s - y * c) * w.los.zw(0.035, 0.06);
+        let e = o + u * w.los.zw(0.08, 0.26);
+        let c = HOLZ * w.los.zw(1.25, 1.75);
+        w.flaeche(f, Balken, c, &[o - quer - u * 0.02, o + quer - u * 0.02, e]);
+        w.flaeche(f, Balken, c * 0.9, &[o + quer - u * 0.02, o - quer - u * 0.02, e]);
+    }
+}
+/// What the axes have done to a palisade of `n` trunks, laid over it: `stufe` from 0 to 3 for the notches, 4 for the stumps
+/// that are left once it is through. As long as the piece, one metre of it for each metre.
+pub fn hiebe(n: usize, stufe: usize) -> Bau {
+    let b = 0.27;
+    modell([n as f32 * b, 1.], Los(n as u64 * 5 + 3), |w, _| {
+        for i in 0..n {
+            let x = b * (i as f32 + 0.5 - n as f32 * 0.5);
+            if stufe >= 4 {
+                // Inside the trunks that still stand nobody sees them.
+                let hoch = w.los.zw(0.55, 0.85);
+                let c = PFAHL * w.los.zw(0.66, 1.05);
+                w.kranz(0.5, Balken, c, X * x, &[(0.115, -0.3), (0.108, hoch)], 7);
+                w.kranz(0.5, Balken, HOLZ * 1.5, V(x, hoch, 0.), &[(0.108, 0.), (0., 0.03)], 7);
+                riss(w, 0.6, V(x, hoch, 0.), Y, X, Z, 0.11);
+                continue;
+            }
+            // Three men stand there with their axes, 1.2 metres apart, and each keeps to a trunk or two.
+            let dort = [0., 1.2, -1.2].iter().map(|m| (x - m).abs()).fold(9., f32::min);
+            if dort > 0.14 + 0.07 * stufe as f32 {
+                continue;
+            }
+            {
+                let (dick, vor, schief) = super::holz::wuchs(i);
+                // The rim of the cut lies on the bark.
+                let z = b * dick * 0.96 + vor + schief * 0.36 - 0.022;
+                for k in 0..=stufe.min(2) {
+                    let y = 0.98 + 0.17 * k as f32 + w.los.zw(-0.05, 0.05);
+                    let (h, t) = (w.los.zw(0.05, 0.08) + 0.012 * stufe as f32, 0.03);
+                    // A cut from above and one from below, dark where they meet.
+                    let p = |x2: f32, y2: f32, tief: f32| V(x + x2 * 0.078, y + y2 * h, z + 0.032 - tief);
+                    let c = HOLZ * w.los.zw(1.35, 1.75);
+                    w.flaeche(0.5, Balken, c, &[p(-0.7, 0.05, t), p(0.7, 0.05, t), p(1., 1., 0.), p(-1., 1., 0.)]);
+                    w.flaeche(0.5, Balken, c * 0.75, &[p(-1., -1., 0.), p(1., -1., 0.), p(0.7, 0.05, t), p(-0.7, 0.05, t)]);
+                    w.flaeche(0.55, Balken, HOLZ * 0.3, &[p(-0.75, -0.08, t - 0.004), p(0.75, -0.08, t - 0.004), p(0.75, 0.12, t - 0.004), p(-0.75, 0.12, t - 0.004)]);
+                }
             }
         }
     })

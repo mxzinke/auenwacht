@@ -462,7 +462,9 @@ impl Haeuser {
                     m.set_cast_shadows_setting(wurf);
                     sicht(&m, von, bis);
                     if !b.art.burgteil() {
-                        m.set_instance_shader_parameter("brand_eigen", &brand(b.an.unwrap_or(b.id)).to_variant());
+                        // One long roof over all the pieces of a wall, from one kiln.
+                        let ofen = if b.art == Art::Mauer { 0 } else { b.an.unwrap_or(b.id) };
+                        m.set_instance_shader_parameter("brand_eigen", &brand(ofen).to_variant());
                     }
                     k.add_child(&m);
                     teile.push(m);
@@ -638,7 +640,7 @@ impl Haeuser {
             if h.fortschritt != steht {
                 h.fortschritt = steht;
                 // Only once the new stage closes in the old one is taken down.
-                let alt = if b.wehr.as_ref().is_some_and(|w| w.schaden > 0.) { crate::wehr::rest(b) } else { ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.) };
+                let alt = crate::wehr::altes(b);
                 for t in &mut h.alt {
                     t.set_instance_shader_parameter("fortschritt", &alt.to_variant());
                 }
