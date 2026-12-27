@@ -76,6 +76,7 @@ Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der E
 - Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit **beschleunigen**: normal, doppelt, vierfach. Dazu gibt es eine Pause.
 - **Die Nacht ist kurz und dient der Stimmung.** Von Sonnenuntergang bis Sonnenaufgang vergehen zu jeder Jahreszeit zwei Minuten, bei vierfacher Zeit eine halbe. Der Kalender eilt dann, Beine und Hände bleiben gleich schnell. Niemand muss sie überspringen.
 - Kommen Räuber, ist Alarm, wird gefeiert oder läuft eine nächtliche Geschichte, geht die Uhr so langsam wie die Beine. So eine Nacht dauert länger, weil etwas passiert.
+- **Das Wetter kommt aus der Saat des Dorfs.** Jedes Dorf hat sein eigenes, und niemand sieht am Regen von gestern, wann der nächste kommt. Der Sommer bringt wenige kurze Schauer, dazu Gewitter an heißen Nachmittagen, der Herbst langen Regen, der Winter Schnee. Der erste Morgen ist überall trocken.
 
 | Nachts | Was man sieht | Was man tun kann |
 |---|---|---|

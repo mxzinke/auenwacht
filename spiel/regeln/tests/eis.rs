@@ -5,7 +5,7 @@ mod spieler;
 use regeln::{eis::TRAEGT, leute::Tun, *};
 
 fn eis(zeit: f64) -> wetter::Eis {
-    wetter::eis(zeit, 1.)
+    wetter::Himmel(1).eis(zeit, 1.)
 }
 /// Second year, so many days after the first day of spring.
 fn am(tag: f64) -> f64 {

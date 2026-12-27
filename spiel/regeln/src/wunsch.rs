@@ -491,7 +491,7 @@ impl Welt {
     /// It has rained since this morning.
     pub fn regentag(&self) -> bool {
         let h = self.stunde();
-        (0..=(h as i32 - 5).max(0)).any(|k| crate::wetter::nass(self.zeit - k as f64 * crate::TAG as f64 / 24.) > 0.4)
+        (0..=(h as i32 - 5).max(0)).any(|k| self.himmel().nass(self.zeit - k as f64 * crate::TAG as f64 / 24.) > 0.4)
     }
     /// Neither gravel nor paving anywhere near the door.
     pub fn im_matsch(&self, h: &Haushalt) -> bool {

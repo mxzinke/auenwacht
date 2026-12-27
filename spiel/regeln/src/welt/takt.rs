@@ -242,7 +242,7 @@ impl Welt {
         self.ankunft_vorbereiten();
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
-            self.nass = crate::wetter::nass(self.uhr());
+            self.nass = self.himmel().nass(self.uhr());
             self.eis_sekunde(takt);
             self.verteile_arbeit();
             self.fertige_melden();

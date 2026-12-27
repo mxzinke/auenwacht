@@ -975,7 +975,7 @@ impl Haeuser {
             self.maler.0 = Some(her);
             std::thread::spawn(move || hin.send(lichtkarte(&fenster, n)));
         }
-        self.waren.deckt(welt.zeit, dt);
+        self.waren.deckt(welt.himmel().faellt(welt.zeit), welt.zeit, dt);
         self.takt -= dt;
         if self.takt <= 0. {
             self.takt = 0.2;

@@ -242,7 +242,7 @@ fn der_herbst_sagt_den_strengen_winter_an() {
         }
         if w.tag() == herbst + 6 {
             (holz[0], eis) = (holz[0].max(w.heizbedarf()), eis.max(w.eis.dick));
-            mild = mild.max(wetter::eis(w.zeit, 1.).dick);
+            mild = mild.max(w.himmel().eis(w.zeit, 1.).dick);
         }
         spur = spur.max(w.winter.faehrte.len());
         assert!(w.winter.faehrte.iter().all(|p| w.land.y(*p) > 0.), "Pfoten im See");

@@ -55,7 +55,8 @@ fn gespeichert_ist_gespeichert() {
 #[test]
 fn ohne_nahrung_stirbt_das_dorf() {
     let mut w = Welt::neu(2);
-    schritte(&mut w, 14. * TAG, false);
+    // How long they hold out hangs on the weather too: the first go between the thirteenth and the sixteenth day.
+    schritte(&mut w, 16. * TAG, false);
     assert!(w.dorf().count() < 24, "Niemand ging oder starb");
     assert!(w.meldungen.iter().any(|m| matches!(m.was, welt::Was::Koffer(_) | welt::Was::Krank(_) | welt::Was::Tot(..) | welt::Was::Wegzug(_))));
     w.bilanz().unwrap();

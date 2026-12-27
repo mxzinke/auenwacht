@@ -36,7 +36,7 @@ pub fn hausbild(a: Art) -> Zeichen {
 }
 /// Not the same joke every day.
 fn heute(welt: &Welt, worte: &[&str]) -> String {
-    texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.uhr())).to_string()
+    texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.himmel(), welt.uhr())).to_string()
 }
 /// The first sentence of the remedy carries the action, even in a short bubble.
 fn dazu(grund: &str, r: &Rat) -> String {

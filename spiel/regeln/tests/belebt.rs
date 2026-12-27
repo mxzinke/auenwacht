@@ -29,7 +29,7 @@ fn dorf(haeuser: &[grundriss::Haus], koepfe: usize, jahreszeit: u32) -> Welt {
         w.bau_mut(lager).unwrap().lager[x] += n;
         w.buch.rein[x as usize] += n as i64;
     }
-    let trocken = |t: u32| (0..120).all(|k| !wetter::faellt((t as f64 + k as f64 / 120.) * TAG as f64));
+    let trocken = |t: u32| (0..120).all(|k| !w.himmel().faellt((t as f64 + k as f64 / 120.) * TAG as f64));
     let tag = (16..160).find(|&t| t / 4 % 4 == jahreszeit && !w.ist_markttag(t) && trocken(t)).unwrap();
     w.zeit = (tag as f64 + 6.5 / 24.) * TAG as f64;
     w

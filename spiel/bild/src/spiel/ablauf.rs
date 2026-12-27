@@ -243,7 +243,7 @@ impl Spiel {
             self.schlaege(t, n, tempo, dt);
         });
         heil::teil("Gewitter", || {
-            if t.gewitter.zeige(t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
+            if t.gewitter.zeige(self.welt.himmel(), t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
                 let b = t.kamera.ist;
                 t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
             }
