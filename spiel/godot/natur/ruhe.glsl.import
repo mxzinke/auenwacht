@@ -1,0 +1,14 @@
+[remap]
+
+importer="glsl"
+type="RDShaderFile"
+uid="uid://bxiem83b2vo4"
+path="res://.godot/imported/ruhe.glsl-a0af5095ecbd103bfa3d9906932cbd38.res"
+
+[deps]
+
+source_file="res://natur/ruhe.glsl"
+dest_files=["res://.godot/imported/ruhe.glsl-a0af5095ecbd103bfa3d9906932cbd38.res"]
+
+[params]
+

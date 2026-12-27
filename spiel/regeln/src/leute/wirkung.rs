@@ -12,6 +12,7 @@ impl Welt {
             Wirkung::Gespann(id, crate::gespann::Schirr::Zurueck) => self.rueckwaerts(m, id, dt),
             Wirkung::Zurueck(z) => self.schiebt_zurueck(m, z, dt),
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
+            Wirkung::Gelaeut(_) => self.wartet_auf_die_stunde(m),
             Wirkung::Bauen(id) => {
                 let dt = dt * self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
@@ -187,6 +188,7 @@ impl Welt {
             Wirkung::Bahre(_)
             | Wirkung::Ducken(..)
             | Wirkung::Ausguck(_)
+            | Wirkung::Gelaeut(_)
             | Wirkung::Nichts
             | Wirkung::Werkt(_)
             | Wirkung::Bauen(_)

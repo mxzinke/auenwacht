@@ -71,8 +71,9 @@ impl Spiel {
         // The lines above count every mesh in full. This is what was really drawn, with the coarser shapes further off.
         use rendering_server::{ViewportRenderInfo as Was, ViewportRenderInfoType as Wo};
         let sicht = self.base().get_viewport().map(|v| v.get_viewport_rid()).unwrap_or(Rid::Invalid);
-        let [bild, schatten] = [Wo::VISIBLE, Wo::SHADOW].map(|wo| RenderingServer::singleton().viewport_get_render_info(sicht, wo, Was::PRIMITIVES_IN_FRAME));
-        godot_print!("SPUR ecken gezeichnet: {bild} Dreiecke im Bild, {schatten} in den Schatten");
+        let [bild, schatten] = [Wo::VISIBLE, Wo::SHADOW]
+            .map(|wo| [Was::PRIMITIVES_IN_FRAME, Was::DRAW_CALLS_IN_FRAME].map(|was| RenderingServer::singleton().viewport_get_render_info(sicht, wo, was)));
+        godot_print!("SPUR ecken gezeichnet: {} Dreiecke in {} Aufrufen im Bild, {} in {} in den Schatten", bild[0], bild[1], schatten[0], schatten[1]);
     }
     pub(crate) fn messung_aus(&mut self) {
         self.messung = None;
@@ -207,13 +208,16 @@ impl Spiel {
                     }
                 }
                 "ssao" => r.environment_set_ssao_quality(EnvironmentSsaoQuality::from_ord(z(2) as i32), z(3) > 0., 0.5, z(4) as i32, 50., 300.),
-                // linse 1: Godot's own, as far as the view needs one.
+                // linse 1: Godot's own, as far as the view needs one. linse 2 TIMES: ours, so much stronger.
+                "linse" if z(2) > 1. => *landschaft::linse::staerke() = z(3),
                 "linse" => {
                     if let Some(mut k) = self.base().get_viewport().and_then(|v| v.get_camera_3d()) {
                         k.set_attributes(landschaft::linse::godots().filter(|_| z(2) > 0.).as_ref());
                     }
                 }
                 "schatten" => r.directional_soft_shadow_filter_set_quality(ShadowQuality::from_ord(z(2) as i32)),
+                // ruhe PERCENT: how much of a point comes from its neighbours before a smaller picture is enlarged.
+                "ruhe" => landschaft::ruhe::ANTEIL.store(z(2) as u32, std::sync::atomic::Ordering::Relaxed),
                 // How many points a coarser shape may be off. 0: always the finest.
                 "stufen" => drop(self.base().get_viewport().map(|mut v| v.set_mesh_lod_threshold(z(2)))),
                 _ => {}
@@ -286,6 +290,11 @@ impl Spiel {
                     g.set_visibility_range_end(z(2));
                 }
             }
+            return true;
+        }
+        // baeume 25 62: up to 25 metres a group of trees shows its nearest form, up to 62 the middle one.
+        if l[0] == "baeume" {
+            *landschaft::GRENZEN.lock().unwrap() = [z(1), z(2)];
             return true;
         }
         // ecken: how many triangles the camera sees, by shader and mesh. What costs most stands first.
@@ -363,6 +372,14 @@ impl Spiel {
             Engine::singleton().set_time_scale(1. - z(1).min(1.) as f64);
             return true;
         }
+        // ausschnitt X Y WIDTH HEIGHT FILE: that part of the picture as it was drawn last. Quick enough for sixty in a row.
+        if l[0] == "ausschnitt" {
+            let teil = Rect2i::from_components(z(1) as i32, z(2) as i32, z(3) as i32, z(4) as i32);
+            if let Some(b) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()).and_then(|b| b.get_region(teil)) {
+                b.save_png(&l[5..].join(" "));
+            }
+            return true;
+        }
         // durchgang [0|1 0|1]: with our own Godot, settle the edges within the pass, and draw everything in one. Without numbers it only tells.
         if l[0] == "durchgang" {
             if l.len() > 2 {
@@ -376,7 +393,19 @@ impl Spiel {
             );
             return true;
         }
+        if let ("zeitlich", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            landschaft::vorab::glaette(&mut v, Msaa::DISABLED, false);
+            landschaft::vorab::zeitlich(&mut v, z(1) > 0.);
+            return true;
+        }
+        // raeumlich SCALE 0|1|2: every picture painted smaller and enlarged on its own, with these edges.
+        if let ("raeumlich", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            landschaft::vorab::raeumlich(&mut v, z(1).clamp(0.3, 1.));
+            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(2) as usize % 3], false);
+            return true;
+        }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            landschaft::vorab::zeitlich(&mut v, false);
             landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
             return true;
         }

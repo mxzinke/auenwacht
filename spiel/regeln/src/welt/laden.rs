@@ -67,7 +67,7 @@ impl Welt {
             }
         }
         if self.nass < 0. {
-            self.nass = crate::wetter::nass(self.zeit);
+            self.nass = crate::wetter::nass(self.uhr());
             self.bruecken_neu();
             self.hauptweg_neu();
         }

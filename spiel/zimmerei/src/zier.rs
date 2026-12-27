@@ -100,9 +100,16 @@ pub enum Zier {
     Grossfeuer,
     /// What the great fire leaves behind.
     Grossasche,
+    /// The wagon of the first days, unhitched, and split wood beside the fire (lagerplatz.rs).
+    Reisewagen,
+    Feuerholz,
+    Sitzklotz,
 }
 impl Zier {
-    pub const ALLE: [Self; 81] = [
+    pub const ALLE: [Self; 84] = [
+        Reisewagen,
+        Feuerholz,
+        Sitzklotz,
         Tannenbaum,
         Festtanne,
         Bude,
@@ -249,7 +256,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Waescheleine => [4.64, 0.684],
         Bienenkorb => [0.909, 0.909],
         Handkarren => [1.32, 2.2],
-        Ochsenkarren | Haendlerwagen => [1.95, 3.5],
+        Ochsenkarren | Haendlerwagen | Reisewagen => [1.95, 3.5],
+        Feuerholz => [1.1, 0.5],
+        Sitzklotz => [0.56, 0.56],
         Ruderboot => [1.61, 4.6],
         Grabkreuz => [0.842, 0.392],
         Laterne => [0.486, 0.876],
@@ -267,6 +276,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zelt => lager::zelt(w, (saat % 3) as usize),
             Lagerfeuer | Asche => lager::feuer(w, bau, art == Lagerfeuer),
             Sitzstamm => lager::stamm(w),
+            Reisewagen => lagerplatz::reisewagen(w),
+            Feuerholz => lagerplatz::feuerholz(w),
+            Sitzklotz => lagerplatz::sitzklotz(w),
             Beutehaufen => lager::beute(w),
             Zahltisch => zahltisch(w),
             Zahltruhe => zahltruhe(w, if saat % 3 == 0 { 0.8 } else { 0. }),
@@ -676,7 +688,10 @@ const PLANEN: [(V, V, [bool; 4]); 4] = [
 pub const PLANENARTEN: u64 = PLANEN.len() as u64;
 /// The linen over the hoops: it sags between them, hangs over the rails, is drawn together in front and tied back behind.
 fn plane(w: &mut Werk, m: V, x: f32, t: f32, art: u64) {
-    let (a, b, wo) = PLANEN[(art % PLANENARTEN) as usize];
+    plane_aus(w, m, x, t, PLANEN[(art % PLANENARTEN) as usize]);
+}
+/// The same from any two kinds of cloth: which of the four bays is of the first.
+pub fn plane_aus(w: &mut Werk, m: V, x: f32, t: f32, (a, b, wo): (V, V, [bool; 4])) {
     // Along one bay, and round the hoop.
     let (k, n) = if w.nah { (4, 18) } else { (1, 6) };
     const RAND: f32 = 0.717;

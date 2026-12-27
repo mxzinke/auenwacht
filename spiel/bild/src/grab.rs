@@ -108,7 +108,13 @@ impl Graeber {
                 let mut wurzel = Node3D::new_alloc();
                 let s = g.wer as u64;
                 // Tilted with the meadow, so that no end sticks out of it, and bent with it where it is not flat.
-                let hoehe = |p: Ort| welt.land.y(welt.am_kopf(g.ort, p));
+                let hoehe = |p: Ort| {
+                    let p = welt.am_kopf(g.ort, p);
+                    // The meadow is drawn in triangles, and those can lie above what the rules reckon.
+                    let ([x, z], [a, b]) = (p.map(f32::floor), p.map(|k| k - k.floor()));
+                    let [o, r, u, d] = [[x, z], [x + 1., z], [x, z + 1.], [x + 1., z + 1.]].map(|q| welt.land.y(q));
+                    welt.land.y(p).max(if a > b { o + a * (r - o) + b * (d - r) } else { o + b * (u - o) + a * (d - u) })
+                };
                 let [a, z, l, r] = [[0., 0.2], [0., 2.05], [-0.9, 1.1], [0.5, 1.1]].map(hoehe);
                 let (laengs, quer) = ((z - a) / 1.85, (r - l) / 1.4);
                 let teile = [zimmerei::grube(s), zimmerei::aushub(s), zimmerei::grabspaten(), zimmerei::grabhuegel(0, s, 0)].map(|mut b| {

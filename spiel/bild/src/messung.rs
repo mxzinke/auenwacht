@@ -61,13 +61,14 @@ const MINUTE: f32 = 60.;
 const VERGLEICH: usize = 3;
 /// What is taken away for a moment to see what it costs, and what brings it back. One word a picture, as in a trace.
 /// Those called „Godots Weg“ are how Godot would do it by itself: they tell what our own ways save on this chip.
-const TEILE: [(&str, &[&str], &[&str]); 24] = [
+const TEILE: [(&str, &[&str], &[&str]); 25] = [
     ("Kontaktschatten", &["wert x_ssao 0"], &["wert x_ssao 1"]),
     ("Kantenlicht", &["wert x_kanten 0"], &["wert x_kanten 1"]),
     ("Glühen", &["wert x_glow 0"], &["wert x_glow 1"]),
     ("Sonnenschatten", &["wert x_schatten 0"], &["wert x_schatten 1"]),
     ("Glättung 2x statt 4x", &["msaa 1"], &["msaa 2"]),
     ("Glättung ganz", &["msaa 0"], &["msaa 2"]),
+    ("Aus mehreren Bildern statt Glättung 4x", &["zeitlich 1"], &["msaa 2"]),
     ("Halme", &["fort halm"], &["zurueck halm"]),
     ("Kraut und Ranken", &["fort kraut", "fort ranke"], &["zurueck kraut", "zurueck ranke"]),
     ("Bäume", &["fort pflanze"], &["zurueck pflanze"]),
@@ -87,9 +88,13 @@ const TEILE: [(&str, &[&str], &[&str]); 24] = [
     ("Eigenes Godot: Festes und Laub getrennt", &["durchgang 1 0"], &["durchgang 1 1"]),
     ("Eigenes Godot: wie von der Stange", &["durchgang 0 0"], &["durchgang 1 1"]),
 ];
-/// The last two ask for our own Godot, see spiel/eigenes-godot.
+/// Only what this machine and this Godot can do. „Eigenes Godot“ needs the changes from spiel/eigenes-godot.
 fn teile() -> &'static [(&'static str, &'static [&'static str], &'static [&'static str])] {
-    &TEILE[..TEILE.len() - if landschaft::vorab::eigenes() { 0 } else { 2 }]
+    static DA: std::sync::OnceLock<Vec<(&str, &[&str], &[&str])>> = std::sync::OnceLock::new();
+    DA.get_or_init(|| {
+        let geht = |n: &str| (landschaft::vorab::eigenes() || !n.starts_with("Eigenes")) && (landschaft::vorab::zeitlich_moeglich() || !n.starts_with("Aus mehreren"));
+        TEILE.into_iter().filter(|t| geht(t.0)).collect()
+    })
 }
 /// Seconds: every part once in passing, so that its shaders are there, then to come to rest and to count.
 const PROBE: f32 = 0.5;

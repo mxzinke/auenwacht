@@ -146,7 +146,7 @@ const PFAHLKREIS_SCHRITT: f32 = 0.225;
 /// Where the tents of a camp stand, and how far from the fire.
 pub const ZELTE: [f32; 3] = [1.6, 3.7, 5.7];
 pub const ZELTKREIS: f32 = 5.1;
-/// An arrow on its way, or stuck in the ground for a while.
+/// An arrow on its way, or stuck in the ground or in somebody for a while.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Pfeil {
     pub von: Ort,
@@ -158,7 +158,13 @@ pub struct Pfeil {
     /// Metres above the ground from which it was shot.
     #[serde(default)]
     pub hoch: f32,
+    /// It has gone into somebody, from here as seen by his chest. Once he has pulled it out, it lies at his feet.
+    #[serde(default)]
+    pub im: Option<f32>,
 }
+/// So long arrows lie about, and so many of them.
+const LIEGEZEIT: f32 = 240.;
+pub const PFEILE: usize = 96;
 /// Seconds from drawing the bow until the string is let go.
 pub const LOSLASSEN: f32 = 1.5;
 /// Seconds from the start of a blow until it lands; the picture swings in time.
@@ -607,11 +613,14 @@ impl Welt {
             let a = (m.ort[0] - f[0]).atan2(m.ort[1] - f[1]);
             // Never into the back of somebody else's fight.
             let kampf: Vec<Ort> = self.leute.iter().filter(|x| x.id != m.id && x.gegner.is_some() && abstand(x.ort, f) < 5.).map(|x| x.ort).collect();
-            let platz = (0..12)
+            let platz = (0..24)
                 .map(|k| {
-                    let w = a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 12.;
-                    [f[0] + weit * w.sin(), f[1] + weit * w.cos()]
+                    let w = a + ((k % 12 + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 12.;
+                    (k > 11, [f[0] + weit * w.sin(), f[1] + weit * w.cos()])
                 })
+                // In the bushes only where there is nothing else.
+                .filter(|&(notfalls, q)| notfalls || !self.land.im_weg(q, 0.25))
+                .map(|x| x.1)
                 .find(|&q| {
                     self.karte.frei(q) && self.lagerfrei(q) && self.frei_fuer(m.id, q) && kampf.iter().all(|&o| abstand(o, q) > 1.2 || seite && o == f) && self.schlagbahn(q, f)
                 });
@@ -743,7 +752,7 @@ impl Welt {
             let (a, b) = ([a[0] + v[0], a[1] + v[1]], [b[0] + v[0], b[1] + v[1]]);
             [0., 0.33, 0.67, 1.].iter().all(|t| {
                 let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-                self.karte.frei(p) && self.lagerfrei(p) && !dinge.iter().any(|s| s.drin(p, 0.45))
+                self.karte.frei(p) && self.lagerfrei(p) && !self.land.im_weg(p, 0.3) && !dinge.iter().any(|s| s.drin(p, 0.45))
             }) && andere.iter().all(|&o| abstand(a, o) > LUFT && abstand(b, o) > LUFT)
         };
         if passt([0.; 2]) {
@@ -800,7 +809,7 @@ impl Welt {
         }
         let hoch = if m.hoch > 0.5 { self.gang_y(m.ort) - self.land.y(m.ort) } else { 0. };
         let von = if m.hoch > 0.5 { self.an_den_zinnen(m.ort) } else { m.ort };
-        self.pfeile.push(Pfeil { von, nach, ziel, seit: -crate::SCHRITT, flug, sitzt, hoch });
+        self.pfeile.push(Pfeil { von, nach, ziel, seit: -crate::SCHRITT, flug, sitzt, hoch, im: None });
     }
     pub(crate) fn pfeile_fliegen(&mut self, dt: f32) {
         let mut tote = vec![];
@@ -808,6 +817,9 @@ impl Welt {
             let vorher = self.pfeile[i].seit;
             self.pfeile[i].seit = (vorher / dt).round().mul_add(dt, dt);
             let p = self.pfeile[i].clone();
+            if p.sitzt && vorher >= p.flug {
+                self.pfeil_steckt(i);
+            }
             if !p.sitzt || vorher >= p.flug {
                 continue;
             }
@@ -823,6 +835,7 @@ impl Welt {
                     z.tempo = 0.;
                     z.haltung = Haltung::Getroffen;
                 }
+                self.pfeile[i].im = Some((p.von[0] - z.ort[0]).atan2(p.von[1] - z.ort[1]) - z.blick);
                 z.leben -= 0.2 + 0.15 * glueck;
                 if z.leben <= 0. {
                     tote.push(z.id);
@@ -837,7 +850,22 @@ impl Welt {
         for t in tote {
             self.sterben(t, Tod::Kampf);
         }
-        self.pfeile.retain(|p| p.seit < if p.sitzt { p.flug + 0.05 } else { p.flug + 40. });
+        self.pfeile.retain(|p| p.seit < p.flug + if p.sitzt && p.im.is_none() { 0.05 } else { LIEGEZEIT });
+        let zuviel = self.pfeile.len().saturating_sub(PFEILE);
+        self.pfeile.drain(..zuviel);
+    }
+    /// Robbers run with it, and the fallen keep it. Our people pull it out as soon as they have their hands free.
+    fn pfeil_steckt(&mut self, i: usize) {
+        let p = &mut self.pfeile[i];
+        let Some(z) = self.leute.iter().find(|m| m.id == p.ziel && m.drin.is_none()) else {
+            p.seit = f32::MAX;
+            return;
+        };
+        p.nach = z.ort;
+        if z.tot.is_none() && z.gegner.is_none() && !matches!(z.rolle, Rolle::Raeuber(_)) && p.seit > p.flug + 3. {
+            let w = z.blick + 1.3;
+            (p.sitzt, p.nach) = (false, [z.ort[0] + 0.45 * w.sin(), z.ort[1] + 0.45 * w.cos()]);
+        }
     }
     pub(crate) fn staerke(&self, m: &Mensch) -> f32 {
         if self.bewaffnet(m) {

@@ -47,7 +47,9 @@ impl Spiel {
                 return;
             }
             alle = vec![w];
-        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_))).cloned() {
+        } else if let Some(w) =
+            alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_) | Wunsch::Kanten(_))).cloned()
+        {
             // The village goes onto the shelf before anything falls over it: if that fails one is still in the middle of it.
             let warum = match w {
                 Wunsch::Laden(i) => Some(Anlass::Laden(i)),
@@ -58,7 +60,7 @@ impl Spiel {
             if warum.is_some_and(|a| !self.verlasse(a, &w)) {
                 return;
             }
-            let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_));
+            let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_) | Wunsch::Kanten(_));
             if mit_vorhang {
                 // Nobody waits for the town behind the title any more.
                 self.umzug = None;
@@ -70,7 +72,7 @@ impl Spiel {
                         Wunsch::Neu(_) => "Wir packen den Wagen",
                         Wunsch::Messen(_) => "Messen",
                         // Every surface is made anew for it, on a small machine that takes a while.
-                        Wunsch::Grafik(_) => "Wir mischen neue Farben",
+                        Wunsch::Grafik(_) | Wunsch::Kanten(_) => "Wir mischen neue Farben",
                         _ => "Wir fegen kurz durch",
                     },
                     ("lage", "wartet"),
@@ -99,11 +101,10 @@ impl Spiel {
                         | Wuerfeln
                         | Ende
                         | Fenster(_)
-                        | Fortgeschritten
+                        | Reiter(_)
                         | Jahresblatt
                         | Vogt
                         | Zeichenfaden
-                        | Kenner
                         | Ton(_)
                         | Musik(_)
                         | Stimmen(_)
@@ -111,6 +112,7 @@ impl Spiel {
                         | Blut
                         | Beben
                         | Wischen
+                        | Strom(_)
                         | Schrift(_)
                 )
             });
@@ -327,18 +329,13 @@ impl Spiel {
                         self.schlage_auf();
                     }
                     self.blatt = if self.blatt == b { None } else { b };
-                    if self.blatt == Some(Blatt::Tal) {
-                        // Whoever has seen a village through a week knows the trade, unless he says otherwise.
-                        let schon = || ablage().belegt().into_iter().filter_map(|i| ablage().kopf(i)).any(|k| k.tag + 1 >= KENNERTAG);
-                        self.kenner = einstellung("spiel", "kenner").map_or_else(schon, |k| k > 0.5);
-                    }
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) && self.partie == Partie::Eigene {
                         // From here on it only lives in the picture.
                         (self.partie, self.verzichtet) = (Partie::Abgelegt, false);
-                        self.abend = self.sanft;
-                        // The evening comes down on the village as it is, and brings no weather of its own.
-                        if let Some(t) = self.teile.as_mut().filter(|_| self.abend) {
+                        self.tagt = self.sanft;
+                        // The village stays as it is, and the morning brings no weather of its own.
+                        if let Some(t) = self.teile.as_mut().filter(|_| self.tagt) {
                             t.natur.halte_wetter(Some(&self.welt));
                         }
                     }
@@ -403,18 +400,20 @@ impl Spiel {
                         Some(fremd) => {
                             self.sicher = Some((i, self.uhr));
                             self.rufe(&match fremd {
-                                Fremd::Dorf(k) => format!("{}, {}, {} Leute. Noch ein Klick überschreibt das Dorf.", k.name, texte::datum(k.tag, k.jahr), k.leute),
-                                Fremd::Unlesbar => "Da liegt ein Dorf, das ich nicht lesen kann. Noch ein Klick überschreibt es.".into(),
+                                Fremd::Dorf(k) => {
+                                    format!("„{}“ ({}), Einwohnerzahl {}. Mit dem nächsten Klick überschreibst du diesen Spielstand.", k.name, texte::datum(k.tag, k.jahr), k.leute)
+                                }
+                                Fremd::Unlesbar => "Dieser Spielstand lässt sich nicht lesen. Mit dem nächsten Klick überschreibst du ihn.".into(),
                             });
                         }
                         None => match self.sichere(Anlass::VonHand(i)) {
                             Ok(true) => {
                                 self.blatt = None;
-                                self.rufe(&format!("{} liegt sicher auf Platz {i}.", self.welt.ortsname().to_string()));
+                                self.rufe(&format!("Du hast „{}“ auf Platz {i} gespeichert.", self.welt.ortsname().to_string()));
                                 laut = "seal";
                             }
                             Ok(false) => self.rufe("Hier gibt es nichts zu sichern."),
-                            Err(f) => self.rufe(&format!("Das ging nicht. {}", f.wort())),
+                            Err(f) => self.rufe(&format!("Das Speichern ist fehlgeschlagen. {}", f.wort())),
                         },
                     }
                 }
@@ -440,15 +439,10 @@ impl Spiel {
                     let p = profil::lade("Tal würfeln");
                     let mut welt = self.hole_neues(saat);
                     drop(p);
-                    welt.kenner = self.kenner;
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // The menu changes it.
                     welt.name = texte::ortsname(saat).into();
                     self.beginne(welt, Partie::Eigene, |_| ());
-                }
-                Wunsch::Kenner => {
-                    self.kenner = !self.kenner;
-                    merke("spiel", "kenner", self.kenner as u8 as f32);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible: the gentle valley stays the first.
@@ -533,6 +527,7 @@ impl Spiel {
                     merke("bild", "beben", !will("beben") as u8 as f32);
                     self.einrichten();
                 }
+                Wunsch::Strom(wann) => merke("bild", "akku", wann as f32),
                 Wunsch::Wischen => {
                     merke("bild", "wischt_nah", !wischt_nah() as u8 as f32);
                     self.einrichten();
@@ -547,11 +542,19 @@ impl Spiel {
                     merke("bild", "grafik", i as f32);
                     self.malweise();
                 }
+                Wunsch::Kanten(voll) => {
+                    merke("bild", "volle_kanten", voll as u8 as f32);
+                    self.malweise();
+                }
                 Wunsch::Fenster(i) => {
+                    self.vollbild = None;
                     self.stelle_fenster(i);
                     merke("bild", "fenster", i as f32);
                 }
-                Wunsch::Fortgeschritten => self.fortgeschritten = !self.fortgeschritten,
+                Wunsch::Reiter(i) => {
+                    self.reiter = i;
+                    laut = "seite";
+                }
                 Wunsch::Ende => {
                     if !self.verlasse(Anlass::Beenden, &w) {
                         continue;
@@ -639,7 +642,7 @@ impl Spiel {
                     if let Some(o) = self.welt.land.gebiete[g].lager {
                         let _ = self.welt.befehl(Befehl::Wache(ids, Some(o)));
                         (self.wahl, self.blatt, self.ziel) = (Wahl::Nichts, None, Some((o, self.uhr)));
-                        self.rufe("Die Wachen ziehen los. Zu Fuß, das dauert.");
+                        self.rufe("Die Wachen sind zu Fuß unterwegs.");
                         if let Some(t) = &mut self.teile {
                             t.kamera.springe(o[0], o[1]);
                         }

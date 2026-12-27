@@ -20,6 +20,7 @@ mod fuhre;
 pub mod gasthaus;
 pub mod gebiet;
 pub mod gefecht;
+pub mod gelaeut;
 pub mod gespann;
 pub mod grab;
 pub mod herren;

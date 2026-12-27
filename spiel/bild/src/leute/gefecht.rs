@@ -9,7 +9,13 @@ pub(super) fn zeit(m: &Mensch, c: &Clip, anteil: f32, blut: bool, clip: &str) ->
         Haltung::Schlag | Haltung::Abwehr | Haltung::Getroffen if m.gegner.is_some() => regeln::kampf::schlagzeit(m.seit, anteil, c.treffer.first().copied().unwrap_or(0.55)),
         Haltung::Schuss => {
             let los = c.treffer.first().copied().unwrap_or(regeln::kampf::LOSLASSEN);
-            if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Pfeil(_)))) { t * los / regeln::kampf::LOSLASSEN } else { los + t }
+            match m.plan.front() {
+                Some(Tun::Tu(_, _, Wirkung::Pfeil(_))) => t * los / regeln::kampf::LOSLASSEN,
+                Some(Tun::Tu(Haltung::Schuss, ..)) => los + t,
+                // For one step he is done already and the next has not begun: the bow stays down.
+                Some(Tun::Tu(..)) => c.dauer,
+                _ => 0.,
+            }
         }
         Haltung::Getroffen => t + 0.55,
         Haltung::Tot if !blut && (1.1..2.8).contains(&t) => {

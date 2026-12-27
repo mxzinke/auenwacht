@@ -74,7 +74,7 @@ pub const HEUPLATZ: Ort = [-1.4, 2.2];
 impl Welt {
     /// The flock has hay before it: what came today, or what is left of yesterday.
     pub fn heu_liegt(&self, weide: &Bau) -> bool {
-        !Natur::Weidegras.zeit_im_jahr(self.zeit) && weide.an.and_then(|id| self.bau(id)).and_then(|h| h.tenne.as_ref()).is_some_and(|t| t.heu > 0 && t.heu >= self.tag())
+        !Natur::Weidegras.zeit_im_jahr(self.uhr()) && weide.an.and_then(|id| self.bau(id)).and_then(|h| h.tenne.as_ref()).is_some_and(|t| t.heu > 0 && t.heu >= self.tag())
     }
     pub fn tenne(&self, b: &Bau) -> Option<Stueck> {
         b.tenne.as_ref()?.ort?;
@@ -159,7 +159,7 @@ impl Welt {
                 return true;
             }
         }
-        if !crate::wetter::faellt(self.zeit) && self.jahreszeit() >= 2 && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
+        if !crate::wetter::faellt(self.uhr()) && self.jahreszeit() >= 2 && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
             return true;
         }
         let hof = self.hof(&b);
@@ -178,7 +178,7 @@ impl Welt {
     }
     /// Nothing else to do: then the yard is swept, the hay is turned, or the hens get another handful.
     pub(crate) fn hofrunde(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.traegt.is_some() || self.markttag() || crate::wetter::faellt(self.zeit) || !(7. ..19.).contains(&self.stunde()) {
+        if m.wer == Wer::Kind || m.traegt.is_some() || self.markttag() || crate::wetter::faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
             return false;
         }
         let Some(b) = self.eigener_hof(m) else { return false };
@@ -205,7 +205,7 @@ impl Welt {
     /// An armful for the flock, once a day while snow lies on the grass.
     pub(crate) fn heu_bringen(&self, m: &Mensch, hof: &Bau, p: &mut VecDeque<Tun>) -> bool {
         let id = hof.id;
-        if Natur::Weidegras.zeit_im_jahr(self.zeit) || hof.tenne.as_ref().is_some_and(|t| t.heu == self.tag() + 1) || self.hofwerkt(id, &[Griff::Heu]).is_some() {
+        if Natur::Weidegras.zeit_im_jahr(self.uhr()) || hof.tenne.as_ref().is_some_and(|t| t.heu == self.tag() + 1) || self.hofwerkt(id, &[Griff::Heu]).is_some() {
             return false;
         }
         let Some(w) = self.bauten.iter().find(|w| w.art == Weide && w.an == Some(id) && w.fertig()) else { return false };

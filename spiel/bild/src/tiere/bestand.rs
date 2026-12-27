@@ -5,7 +5,7 @@ use super::*;
 pub(super) fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     let mut v = vec![];
     // Young ones are born in spring and grown by autumn.
-    let jung = |n: Natur, zahl: u32| if n.zeit_im_jahr(welt.zeit) { zahl } else { 0 };
+    let jung = |n: Natur, zahl: u32| if n.zeit_im_jahr(welt.uhr()) { zahl } else { 0 };
     for b in welt.bauten.iter().filter(|b| b.fertig()) {
         let mut her = |s: Sorte, n: u32| (0..n).for_each(|i| v.push((b.id, s, i)));
         match b.art {
