@@ -371,6 +371,7 @@ impl Spiel {
             let mut hoefe = lade("Höfe", || hof::Hoefe::neu(&mut b));
             atme();
             let eisloecher = lade("Eislöcher", || eisloch::Eisloecher::neu(&mut b));
+            let boote = lade("Boote", || boote::Boote::neu(&mut b, &haeuser.stoffe));
             let geraetschaft = lade("Gerätschaft", || geraetschaft::Geraetschaft::neu(&mut b));
             let gewerke = lade("Gewerke", || gewerk::Gewerke::neu(&mut b));
             atme();
@@ -402,7 +403,7 @@ impl Spiel {
                 lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, abend, 0., 0.001));
                 weit(0.97);
                 atme();
-                lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, 0., 0.001));
+                lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, &Default::default(), 0., 0.001));
                 atme();
                 lade("Speicher holen", formen::speicher_holen);
                 weit(1.);
@@ -418,6 +419,7 @@ impl Spiel {
                 requisiten,
                 hoefe,
                 eisloecher,
+                boote,
                 geraetschaft,
                 gewerke,
                 aufbau,

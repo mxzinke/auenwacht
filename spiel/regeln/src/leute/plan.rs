@@ -19,7 +19,8 @@ impl Welt {
             // Beside the log and along it, so that it goes up on the right shoulder. A trestle has feet that stand out.
             let r = if d.hoch > 0. { 0.62 } else { 0.41 };
             let neben = |a: f32| [d.ort[0] + r * a.cos(), d.ort[1] - r * a.sin()];
-            let w = [d.dreh, d.dreh + std::f32::consts::PI].into_iter().find(|&a| self.karte.frei(neben(a))).unwrap_or(d.dreh);
+            // Boards on it are taken from the front, whatever the fields say.
+            let w = [d.dreh, d.dreh + std::f32::consts::PI].into_iter().find(|&a| d.hoch > 0. || self.karte.frei(neben(a))).unwrap_or(d.dreh);
             let o = neben(w);
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau([o[0] + 2. * w.sin(), o[1] + 2. * w.cos()]));

@@ -1,7 +1,6 @@
 // The pennant where guards were sent to, see truppe.rs: flies with the same wind as all the flags of the valley.
 shader_type spatial;
 render_mode cull_disabled, specular_disabled;
-global uniform vec2 wind;
 #include "res://natur/luftlicht.gdshaderinc"
 #include "fahne.gdshaderinc"
 void vertex() {

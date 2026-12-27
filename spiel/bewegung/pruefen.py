@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from anliegen import ABSTAND
-from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SCHIEBER
+from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SAEGEGANG, SAEGEHOLM, SCHIEBER
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from geraete import LOECHER, ausruestung
@@ -32,7 +32,7 @@ def tierfuss(f, tat, c, t, p):
         return 0.0
     if f.art == "huhn":
         beine, versatz, stand = [11, 14], [0, 0.5], 0.42 if tat == "rennen" else 0.55
-    elif tat == "gehen":
+    elif tat in ("gehen", "ziehen"):
         beine, versatz, stand = [26, 31, 17, 21], [0, 0.5, 0.269, 0.769], 0.612
     elif tat == "traben":
         beine, versatz, stand = [26, 31, 17, 21], [0.02, 0.52, 0.5, 0], 0.43
@@ -175,6 +175,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             "tanzen",
             "warten",
             "tanzen_2",
+            "reigen_steht",
             "schlag",
             "schlag_2",
             "getroffen",
@@ -189,6 +190,8 @@ def pruefen(pfad, infos, figuren, griff=None):
             "umarmen_paar",
             "giessen",
             "lachen_eimer",
+            "saegen",
+            "saegen_zurueck",
             "umbetten_l",
             "umbetten_r",
         ):
@@ -402,6 +405,10 @@ def pruefen(pfad, infos, figuren, griff=None):
                 k = np.searchsorted(t, c["treffer"][0])
                 spitze = ort[k] + rot[k] @ [0, 0.7, 0.27]
                 assert abs(spitze[2] - 1.06) < 0.04 and 0.45 < spitze[1] < 0.75, spitze
+            if tat == "eishacken":
+                k = np.searchsorted(t, c["treffer"][0])
+                spitze = ort[k] + rot[k] @ [0, 0.7, 0.27]
+                assert abs(spitze[2] - 0.8) < 0.05 and -0.04 < spitze[1] < 0.05, spitze
             if tat in ("fegen", "ruehren"):
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - 0.233 * rot[:, :, 1]).max())
@@ -418,9 +425,12 @@ def pruefen(pfad, infos, figuren, griff=None):
             if tat in SCHIEBER:
                 delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
                 hand = max(hand, laenge(delta - 0.3 * rot[:, :, 1]).max())
-            if tat == "saegen":
-                druck = p[:, 10] + r[:, 10] @ griff(f, 10)[0]
-                hand = max(hand, laenge(druck - druck[0]).max())
+            if tat in SAEGEGANG:
+                delta = p[:, 10] + r[:, 10] @ griff(f, 10)[0] - ziel
+                hand = max(hand, laenge(delta - SAEGEHOLM * rot[:, :, 1]).max())
+                # The blade stays in its cut, the bars of the frame above and below the trunk.
+                blatt = ort + rot @ [0.49, 0.17, 0.28]
+                assert np.abs(blatt[:, [0, 2]] - [0, 0.68]).max() < 0.03 and ort[:, 1].min() > 1.05 and ort[:, 1].max() < 1.45, name
             if tat == "haemmern":
                 # The mallet meets the head of the chisel, the chisel stays in its hole.
                 eisen = p[:, 10] + r[:, 10] @ griff(f, 10)[0]

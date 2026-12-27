@@ -1,5 +1,6 @@
 //! Which movement belongs to what somebody does, and what is in the hands with it.
 use super::*;
+use regeln::werk::saegt;
 
 /// What one does on a bench.
 #[derive(Clone, Copy, PartialEq)]
@@ -244,18 +245,29 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         if !tut.is_empty() {
             let wie = crate::festplatz::trageweise(l);
             clip = if wie == "arme" { format!("{art}_{}", if tut == "gehen" { "gehen_arme" } else { tut }) } else { format!("{art}_{tut}_{wie}") };
-            haelt = if l == regeln::festbau::Festlast::Banner { crate::festplatz::banner(welt, m) } else { crate::festplatz::lastbild(l) };
+            haelt = if l == regeln::festbau::Festlast::Banner { crate::festplatz::banner(welt, m) } else { crate::festplatz::lastbild(welt, l) };
         }
     }
+    // Up to the last pull no bucket comes into it.
+    if m.haltung == Haltung::Schoepfen && (zuletzt == "seilzug" || crate::festplatz::zur_hand(welt, m).is_some()) {
+        haelt = "seilzug";
+    }
     if let Some(h) = welt.stammhoehe(m) {
-        // Low it lies in the arms, then on the shoulder, at last both hands push.
-        let wie = match h {
-            h if h < 1.2 => ["halten", "halten"],
-            h if h < 2.2 => ["halten_schulter", "gehen_schulter"],
-            _ => ["klopfen", "schieben"],
-        };
-        clip = format!("{art}_{}", wie[(m.tempo > 0.05) as usize]);
+        // Where the hands go, greifen.rs knows.
+        clip = format!(
+            "{art}_{}",
+            if m.tempo <= 0.05 {
+                "stehen"
+            } else if h < 1.2 {
+                "gehen"
+            } else {
+                "schieben"
+            }
+        );
         haelt = "";
+    }
+    if m.am_band().is_some() {
+        clip = format!("{art}_{}", if m.tempo > 0.05 { "reigen" } else { "reigen_steht" });
     }
     // Only a find on the ground makes anybody bend down; the castle or a passer-by is looked up at.
     let fund = |v: &regeln::vorfall::Vorfall| matches!(v.was, regeln::vorfall::Sache::Fund | regeln::vorfall::Sache::Nachtsuche) && regeln::abstand(v.ort, m.ort) < 4.;
@@ -462,6 +474,7 @@ pub(super) fn bewegung<'a>(
         Hacken if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Entasten(..)))) => "entasten",
         Hacken => "hacken",
         Ramme => "rammen",
+        Saegen if saegt(m).is_some_and(|s| s.1 < 0.) => "saegen_zurueck",
         Saegen => "saegen",
         Haemmern => "haemmern",
         Pflastern => "pflastern",
@@ -511,7 +524,7 @@ pub(super) fn bewegung<'a>(
         Hinfallen => "sturz_2",
         Aufrappeln if m.wer == Wer::Kind => "aufstehen",
         Aufrappeln => "aufrappeln",
-        Eishacken => "graben",
+        Eishacken => "eishacken",
         Einschiessen | Abschieben => "einschiessen",
         Ausbacken | Aufnehmen => "ausbacken",
         Gluehen => "gluehen",
@@ -520,6 +533,7 @@ pub(super) fn bewegung<'a>(
         Abfuellen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
         Abfuellen => "absacken",
         Brechen => "brechen",
+        Haspeln => "haspeln",
         Dreschen => "dreschen",
         Gabeln => "gabeln",
         Weben => "weben",
@@ -546,6 +560,7 @@ pub(super) fn bewegung<'a>(
             "gehen"
         }
         "schmieden" => "haemmern",
+        "eishacken" => "brechen",
         "kippen" => "heben",
         "rammen" => "halten",
         "kneten" | "pflastern" => "jaeten",
@@ -573,8 +588,6 @@ pub(super) fn bewegung<'a>(
         "spiess"
     } else if wacht == Wacht::Bogen && name == "jubeln" {
         "bogen"
-    } else if haltung == Eishacken {
-        "hacke"
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
         ["keule", "axt", "spiess"][m.id as usize % 3]
     } else {

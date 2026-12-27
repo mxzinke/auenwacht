@@ -10,6 +10,7 @@ impl Welt {
     pub(super) fn waehrend(&mut self, m: &mut Mensch, w: Wirkung, dt: f32) -> bool {
         match w {
             Wirkung::Gespann(id, crate::gespann::Schirr::Zurueck) => self.rueckwaerts(m, id, dt),
+            Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Bauen(id) => {
                 let dt = dt * self.meister_treibt(id);
                 let Some(b) = self.bau_mut(id) else { return true };
@@ -114,6 +115,7 @@ impl Welt {
             }
             Wirkung::Festbau(id, k) => self.festbau(m, id, k, dt),
             Wirkung::Festheben(id, k, platz) => self.festheben(m, id, k, platz, dt),
+            Wirkung::Reigen(id, k, nr) => self.reigen(m, id, k, nr, dt),
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
@@ -128,6 +130,10 @@ impl Welt {
             Wirkung::Rezept(id) | Wirkung::Werkt(id) | Wirkung::Spalten(id) | Wirkung::Fang(id) | Wirkung::Brocken(id) | Wirkung::Feld(id) | Wirkung::Zapfen(id) => {
                 if let Some(b) = self.bau_mut(id) {
                     b.ruhe = 0.;
+                }
+                if let (Some((u, _)), Some(b)) = (crate::werk::saegt(m), m.arbeit.and_then(|id| self.bau(id))) {
+                    let [von, bis] = crate::werk::SCHNITT;
+                    m.ort = b.welt([von + (bis - von) * u, 0.2]);
                 }
                 false
             }
@@ -230,7 +236,7 @@ impl Welt {
             Wirkung::Stube(id, k) => self.stubenwerk(m, id, k),
             Wirkung::Waesche(id, auf) => self.waesche_wirkt(m, id, auf),
             Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
-            Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
+            Wirkung::Festbau(..) | Wirkung::Festheben(..) | Wirkung::Reigen(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),

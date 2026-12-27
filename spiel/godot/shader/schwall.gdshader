@@ -10,6 +10,8 @@ instance uniform float wand = 9.0;
 instance uniform float steigt = 0.0;
 // How hard it is thrown: less when the other one lies at the feet.
 instance uniform float schwung = 1.0;
+// Thrown up at a burning roof: so much faster upwards.
+instance uniform float hoch = 0.0;
 varying float riss;
 varying flat float art;
 varying vec2 ecke;
@@ -26,7 +28,7 @@ float rausch(vec2 p) {
 vec3 wurf(vec2 u, vec4 z, float streu) {
 	float quer = u.x - 0.5;
 	return vec3(0.55 + quer * 1.25 + (z.x - 0.5) * streu,
-		1.75 - 0.75 * u.y - 1.1 * quer * quer + (z.y - 0.5) * streu,
+		1.75 - 0.75 * u.y - 1.1 * quer * quer + (z.y - 0.5) * streu + hoch,
 		(3.5 - 1.5 * u.y - 1.4 * quer * quer + (z.z - 0.5) * streu) * schwung);
 }
 vec3 bahn(vec2 u, vec4 z, float streu, float t) {
@@ -48,13 +50,13 @@ void vertex() {
 		vec3 l = -wurf(UV, vec4(0.5), 0.0) + vec3(0, 9.8 * t, 0);
 		NORMAL = normalize(cross(q, l) + 0.0001 * vec3(0, 1, 0));
 		VERTEX = p;
-		riss = t * 2.5 + 0.35 * abs(UV.x - 0.5) + step(wand - 0.03, p.z) * 0.6 + (1.0 - da) * 9.0;
+		riss = t * 2.5 / (1.0 + 0.16 * hoch) + 0.35 * abs(UV.x - 0.5) + step(wand - 0.03, p.z) * 0.6 + (1.0 - da) * 9.0;
 	} else {
 		vec3 p, v;
 		float streu = art < 1.5 ? 1.3 : 0.7;
 		vec3 v0 = wurf(UV, COLOR, streu);
 		float boden;
-		float gross = mix(0.0045, 0.0125, COLOR.w * COLOR.w);
+		float gross = mix(0.0045, 0.0125, COLOR.w * COLOR.w) * (1.0 + 0.22 * hoch);
 		float tw = (wand - RAND.z) / v0.z;
 		// When it comes down to the ground.
 		float tb = (v0.y + sqrt(v0.y * v0.y + 19.6 * (RAND.y - steigt * 1.6))) / 9.8;

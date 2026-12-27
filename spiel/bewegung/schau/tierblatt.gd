@@ -38,10 +38,10 @@ func _initialize() -> void:
   gras.albedo_color = Color(.25,.31,.13)
   boden.material_override = gras
   root.add_child(boden)
-  var code := FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../../godot/shader/fell.gdshader"))
-  code = code.replace("global uniform float tageslicht;","uniform float tageslicht=1.;").replace("global uniform float nass;","uniform float nass=0.;").replace("global uniform vec3 sonnenlicht;","uniform vec3 sonnenlicht=vec3(.457,.762,.457);")
-  if OS.get_environment("NASS"): code = code.replace("nass=0.","nass=1.")
+  # The coat of fell.gdshader without the light of the valley, which needs the whole game.
   var fell := Shader.new()
+  var code := "shader_type spatial; render_mode cull_disabled; uniform sampler2D tuch:source_color,filter_linear_mipmap_anisotropic; uniform sampler2D relief:hint_normal,filter_linear_mipmap_anisotropic; instance uniform vec3 fell=vec3(1.); instance uniform vec3 zeichnung=vec3(1.); instance uniform float scheck=0.;"
+  code += "void fragment(){vec4 b=texture(tuch,UV); ROUGHNESS=1.; SPECULAR=0.; ALBEDO=COLOR.a<.5?b.rgb:b.rgb*mix(zeichnung,fell,scheck>0.?smoothstep(scheck,scheck+.1,b.a):b.a); if (COLOR.a<.5) EMISSION=b.rgb*.12; NORMAL_MAP=COLOR.a<.5?vec3(.5,.5,1.):texture(relief,UV).rgb;}"
   fell.code = code
   var spieler: AnimationPlayer = tiere.find_children("*","AnimationPlayer",true,false)[0]
   var netze := tiere.find_children("*","MeshInstance3D",true,false)
@@ -58,6 +58,7 @@ func _initialize() -> void:
       "reh":[".52,.225,.085","1,.95,.86"],"huhn":[".62,.21,.06","1,1,1"],"kraehe":[".42,.43,.46","1,1,1"],"schaf":["1,1,1","1,1,1"]}.get(art,["1,1,1","1,1,1"])
     m.set_instance_shader_parameter("fell", farbe(paar[0]))
     m.set_instance_shader_parameter("zeichnung", farbe(paar[1]))
+    if art=="ochse": m.set_instance_shader_parameter("scheck", float(OS.get_environment("SCHECK")) if OS.get_environment("SCHECK") else .3)
     if OS.get_environment("FELL"):
       m.set_instance_shader_parameter("fell", farbe(OS.get_environment("FELL")))
     if OS.get_environment("ZEICHNUNG"):

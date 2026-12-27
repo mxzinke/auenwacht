@@ -12,10 +12,9 @@ float hochgewachsen(float wurf){
 }
 // Gusts run over the field as broad waves: x how far it bows, y whether it shines or stands dark.
 vec2 wogt(vec2 p,float wurf){
-    float w=TIME*1.35-dot(p,vec2(.42,.30));
-    float lang=textureLod(feld,p*.012-wind*TIME*.012,1.).r*2.-1.;
-    float welle=sin(w+lang*2.2);
-    return vec2(.55+.60*welle+.16*sin(TIME*3.7+wurf*6.3+p.x),welle*.6+lang*.5);
+    float zug=stoss(p), lang=zug*2.-1.;
+    float welle=sin(TIME*1.35-dot(p,wind)/max(length(wind),.05)*.52+lang*1.3);
+    return vec2((.6+.8*zug)*(.62+.5*welle)+.16*sin(TIME*3.7+wurf*6.3+p.x),welle*.6+lang*.5);
 }
 vec2 ausweichen(vec2 p){
     vec2 weg=vec2(0.);

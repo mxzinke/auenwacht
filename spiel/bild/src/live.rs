@@ -10,6 +10,7 @@
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
 //!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
 //!                      tempo 0 before it, or the rules move it on
+//!   brand ID|KIND FIRE [DAMAGE]   sets a roof on fire (0-1), or puts it out; DAMAGE (0-1): what has burnt already
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wahl haus ID|KIND, wahl mensch WHO, wahl platz X Z, wahl ader N, wahl gebiet X Z, wahl nichts     chosen without a click
 //!   modus schau|wache|abriss|mauer|karte, modus bau|reihe KIND, modus revier HOUSE, modus versetzen WHO, modus ware NAME   what the
@@ -20,7 +21,7 @@
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
 //!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
-//!   gewitter, schneefall   forward to the next one by day, as regen does
+//!   gewitter, schneefall, regenbogen   forward to the next one by day, as regen does
 //!   auftritt SECONDS [WIND WET SNOW NIGHT]   the painted town and the board at this moment of the long opening, held still, until the
 //!                      next stand; the four numbers (0-1, wind up to 2.2) are the weather the board hangs in. Without a number it goes
 //!   merke FILE         village, camera and speed, to go on after a new start
@@ -392,6 +393,13 @@ impl Spiel {
                 Some(w) => (w.offen, w.schaden, w.bruch) = (zahl(2), zahl(3), zahl(3) >= 1.),
                 None => godot_print!("SPUR ERROR tor: keines hat die Nummer {rest}"),
             },
+            "brand" => {
+                let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
+                match self.welt.bauten.iter_mut().find(gleich) {
+                    Some(b) => (b.brand, b.schaden) = (zahl(2), zahl(3)),
+                    None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
+                }
+            }
             "wind" | "nebel" | "schnee" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
@@ -402,11 +410,16 @@ impl Spiel {
                     })
                 });
             }
-            "trocken" | "gewitter" | "schneefall" => {
+            "trocken" | "gewitter" | "schneefall" | "regenbogen" => {
                 use regeln::wetter::{feucht, front, winter};
                 let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.);
                 let gut = |t: &f64| match z[0].as_str() {
                     "trocken" => feucht((t / stunde) as f32) < 0.02,
+                    // Half an hour after a shower, with a low sun.
+                    "regenbogen" => {
+                        let (h, tag) = ((t / stunde) as f32, t / stunde % 24.);
+                        front(h) < 0.05 && front(h - 0.5) > 0.3 && winter((t / jahr).fract() as f32) == 0. && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
+                    }
                     _ if !(9. ..16.).contains(&(t / stunde % 24.)) => false,
                     "gewitter" => regeln::wetter::gewitter(*t) > 0.6,
                     _ => front((t / stunde) as f32) > 0.9 && winter((t / jahr).fract() as f32) == 1.,

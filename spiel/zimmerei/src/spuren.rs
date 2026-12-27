@@ -45,6 +45,12 @@ pub enum Spur {
     Schubkarre,
     /// Hollyhocks along the wall: the season (0 to 2), and which colour.
     Stockrosen(u8, u8),
+    /// A bucket new from the cooper, large or small.
+    Eimer(u8),
+    /// Balls of yarn beside the loom.
+    Garnkorb,
+    /// A finished rug over the pole at the house of the craftsmen, by its pattern (weberei::MUSTER).
+    Teppich(u8),
 }
 use Spur::*;
 
@@ -81,27 +87,38 @@ fn eimer(w: &mut Werk, p: V, r: f32, h: f32, inhalt: V) {
 fn stab(w: &mut Werk, c: V, a: V, b: V, r: f32) {
     if w.nah { w.rund(0.8, Balken, c, a, b, r) } else { w.brett(0.8, c, a, b, r * 1.8) }
 }
-pub fn kuerbis(w: &mut Werk, p: V, r: f32, ton: V) {
-    let n = if w.nah { 16 } else { 7 };
-    let profil = [(r * 0.45, 0.), (r * 0.9, r * 0.28), (r, r * 0.72), (r * 0.86, r * 1.14), (r * 0.48, r * 1.38), (0., r * 1.29)];
-    // Ribs: every other sector is a little narrower and darker.
-    let punkt = |j: usize, (a, y): (f32, f32)| {
-        let k = if j % 2 == 0 { 1. } else { 0.9 };
-        p + werk::kreis(j as f32 * TAU / n as f32) * (a * k) + Y * y
+pub fn kuerbis(w: &mut Werk, f: f32, p: V, r: f32, ton: V) {
+    // Eight lobes with a furrow between them, and light that runs over each of them softly.
+    let n = if w.nah { 32 } else { 7 };
+    let profil: &[(f32, f32)] = if w.nah {
+        &[(0.3, 0.), (0.72, 0.1), (0.95, 0.36), (1., 0.68), (0.9, 0.98), (0.66, 1.2), (0.34, 1.28), (0.1, 1.2)]
+    } else {
+        &[(0.45, 0.), (0.95, 0.35), (0.86, 1.1), (0., 1.29)]
+    };
+    let furche = |j: f32| if n == 32 { (j * TAU / 8.).cos().max(0.).powi(3) } else { 0. };
+    let punkt = |j: f32, (a, y): (f32, f32)| p + werk::kreis(j * TAU / n as f32) * (r * a * (1. - 0.15 * furche(j))) + Y * (r * y * (1. - 0.055 * a * furche(j)));
+    let glatt = |j: f32, i: usize| {
+        let (a, b) = (profil[i.saturating_sub(1)], profil[(i + 1).min(profil.len() - 1)]);
+        (punkt(j + 0.5, profil[i]) - punkt(j - 0.5, profil[i])).kreuz(punkt(j, b) - punkt(j, a)).eins()
     };
     for j in 0..n {
-        let c = ton * if j % 2 == 0 { 1. } else { 0.84 };
-        for q in profil.windows(2) {
-            let (a, b) = (punkt(j, q[0]), punkt(j + 1, q[0]));
-            let (d, e) = (punkt(j, q[1]), punkt(j + 1, q[1]));
-            w.flaeche(0.8, Tuch, c, &[a, b, d]);
-            if q[1].0 > 0. {
-                w.flaeche(0.8, Tuch, c, &[b, e, d]);
+        let (j, k) = (j as f32, j as f32 + 1.);
+        for i in 0..profil.len() - 1 {
+            let (q, o) = (profil[i], profil[i + 1]);
+            let (mut e, mut v, mut c) =
+                (vec![punkt(j, q), punkt(k, q), punkt(k, o), punkt(j, o)], vec![glatt(j, i), glatt(k, i), glatt(k, i + 1), glatt(j, i + 1)], vec![j, k, k, j]);
+            if o.0 <= 0. {
+                (e.truncate(3), v.truncate(3), c.truncate(3));
             }
+            w.gebogen(f, Tuch, ton, &e, if n == 32 { &v } else { &[] }, 0.);
+            w.toene(Tuch, &c.iter().map(|&j| ton * (1.06 - 0.36 * furche(j))).collect::<Vec<_>>());
         }
     }
     if w.nah {
-        w.rund(0.9, Balken, V(0.42, 0.44, 0.12), p + Y * (r * 1.26), p + V(0.03, r * 1.7, 0.02), r * 0.12);
+        let (gruen, fuss) = (V(0.42, 0.44, 0.12), p + Y * (r * 1.16));
+        let knick = fuss + V(r * 0.06, r * 0.3, r * 0.03);
+        w.kranz(f, Tuch, gruen, fuss, &[(r * 0.24, 0.), (r * 0.12, r * 0.12), (r * 0.09, r * 0.3)], 7);
+        w.rund(f, Tuch, gruen * 1.15, knick - Y * 0.01, knick + V(r * 0.2, r * 0.13, r * 0.06), r * 0.085);
     }
 }
 fn baue(w: &mut Werk, was: Spur) {
@@ -263,6 +280,9 @@ fn baue(w: &mut Werk, was: Spur) {
                 w.brett(0.9, METALL * 1.5, q(i), q(i + 1), 0.045);
             }
         }
+        Eimer(k) => brunnen::eimer(w, 0.98, V(0., 0., 0.), [1.15, 0.9][k as usize % 2]),
+        Garnkorb => weberei::korb(w, V(0., 0., 0.), 0.19),
+        Teppich(muster) => weberei::teppich(w, muster as usize),
         Stockrosen(jahr, sorte) => {
             let bunt = [[V(2.3, 0.55, 0.95), V(2.6, 1.3, 1.5)], [V(1.25, 0.07, 0.16), V(2.4, 0.35, 0.42)], [V(2.7, 2.3, 1.5), V(2.6, 1.6, 0.35)]][sorte as usize % 3];
             let gruen = [V(0.36, 0.62, 0.14), GRUEN * 1.05, V(0.62, 0.56, 0.17)][jahr as usize % 3];
@@ -327,9 +347,9 @@ fn baue(w: &mut Werk, was: Spur) {
             }
         }
         Kuerbisse => {
-            kuerbis(w, V(-0.18, -0.01, 0.), 0.23, ORANGE);
-            kuerbis(w, V(0.24, -0.01, 0.09), 0.17, ORANGE * 1.2);
-            kuerbis(w, V(0.06, -0.01, 0.31), 0.115, V(1.7, 1.25, 0.2));
+            kuerbis(w, 0.8, V(-0.18, -0.01, 0.), 0.23, ORANGE);
+            kuerbis(w, 0.8, V(0.24, -0.01, 0.09), 0.17, ORANGE * 1.2);
+            kuerbis(w, 0.8, V(0.06, -0.01, 0.31), 0.115, V(1.7, 1.25, 0.2));
         }
         Kraeuter => {
             w.brett(0.6, EICHE, V(-0.62, 0., 0.13), V(0.62, 0., 0.13), 0.045);
@@ -584,19 +604,34 @@ fn baue(w: &mut Werk, was: Spur) {
             w.brett(0.5, EICHE, V(-0.85, 0.42, 0.3), V(0.62, 0.3, 0.3), 0.1);
             w.kasten(0.7, Eisen, METALL * 4., V(0.42, 0.13, 0.3), V(0.2, 0.09, 0.03), V(-0.07, 0.13, 0.04), Z * 0.02);
             for r in [-1., 1.] {
-                stab(w, HOLZ, V(0.35, 0.18, 0.3 + 0.05 * r), V(1.02, 0.92, 0.3 + 0.2 * r), 0.028);
+                stab(w, HOLZ, V(0.45, 0.29, 0.3 + 0.045 * r), V(1.02, 0.92, 0.3 + 0.2 * r), 0.028);
             }
             w.brett(0.6, HOLZ, V(0.76, 0.61, 0.17), V(0.76, 0.61, 0.43), 0.04);
+            // The knife that cuts the sod before the share, the post that carries it, and the board that turns the sod over.
+            w.kasten(0.7, Eisen, METALL * 4., V(-0.13, 0.27, 0.3), V(-0.02, 0.27, 0.0), V(0.035, 0.005, 0.0), Z * 0.011);
+            w.brett(0.6, EICHE, V(0.36, 0.1, 0.3), V(0.32, 0.36, 0.3), 0.07);
+            let brett = |t: f32, h: f32| V(0.25 + 0.52 * t, 0.07 + h * (0.27 + 0.08 * t), 0.335 + t * t * (0.10 + 0.17 * h));
+            let n = if w.nah { 5 } else { 2 };
+            for i in 0..n {
+                let (a, b) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+                w.flaeche(0.6, Brett, HOLZ, &[brett(a, 0.), brett(b, 0.), brett(b, 1.), brett(a, 1.)]);
+                w.flaeche(0.6, Brett, HOLZ * 0.8, &[brett(a, 1.), brett(b, 1.), brett(b, 0.), brett(a, 0.)]);
+            }
             for r in [-1., 1.] {
                 w.rund(0.8, Balken, HOLZ, V(-0.72, 0.21, 0.3 + 0.2 * r - 0.025), V(-0.72, 0.21, 0.3 + 0.2 * r + 0.025), 0.21);
             }
             w.brett(0.7, EICHE, V(-0.72, 0.21, 0.08), V(-0.72, 0.21, 0.52), 0.05);
         }
         Salzkorb => {
-            let n = if w.nah { 14 } else { 6 };
+            // Tied up with linen: salt that stands at the edge of the roof must not get wet.
+            let n = if w.nah { 16 } else { 6 };
             for (x, r) in [(-0.25, 0.23), (0.26, 0.2)] {
-                w.kranz(0.7, Tuch, STROH * 0.6, V(x, 0., 0.29), &[(r * 0.75, 0.), (r, 0.3), (r * 0.93, 0.33), (r * 0.85, 0.27), (0., 0.25)], n);
-                w.kranz(0.9, Tuch, V(2.7, 2.7, 2.6), V(x, 0., 0.29), &[(r * 0.86, 0.26), (r * 0.5, 0.36), (0., 0.41)], n);
+                let p = V(x, 0., 0.29);
+                w.kranz(0.7, Tuch, STROH * 0.6, p, &[(r * 0.75, 0.), (r, 0.3), (r * 0.93, 0.33)], n);
+                w.kranz(0.9, Tuch, V(1.25, 1.15, 0.95), p, &[(r * 1.12, 0.2), (r * 1.05, 0.265), (r * 1.02, 0.31), (r * 0.8, 0.365), (r * 0.35, 0.4), (0., 0.395)], n);
+                if w.nah {
+                    w.kranz(0.92, Tuch, STROH * 0.7, p, &[(r * 1.05, 0.255), (r * 1.1, 0.262), (r * 1.1, 0.278), (r * 1.04, 0.285)], n);
+                }
             }
         }
     }
@@ -646,6 +681,9 @@ mod tests {
             Stockrosen(0, 0),
             Stockrosen(1, 1),
             Stockrosen(2, 2),
+            Eimer(0),
+            Garnkorb,
+            Teppich(0),
         ] {
             let b = spur(s, 3);
             let n = |v: &[Netz]| v.iter().map(|n| n.index.len() / 3).sum::<usize>();

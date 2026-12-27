@@ -61,6 +61,8 @@ void fragment() {
         // On the broad boughs of the tree of the feast it lies in cushions, whichever side of the card one sees.
         if (COLOR.a>.93 && COLOR.a<.97) weiss=max(weiss,smoothstep(.45,.62,texture(feld,UV*5.+COLOR.g*7.).r)*smoothstep(.35,.7,abs(oben)));
         c=mix(c*(1.-.2*nass),schneeton(),schnee*weiss);
+        // The candles on it, all together: no lamp could light it from everywhere at once.
+        if (COLOR.a>.93 && COLOR.a<.97) EMISSION+=c*vec3(.34,.165,.03)*liegt.z*(.15+1.1*pow(fract(COLOR.g*13.7),2.));
         ROUGHNESS=.55;
     } else if (UV.x < -3.) {
         float r=length(UV+vec2(4.,0.));
@@ -74,7 +76,7 @@ void fragment() {
             c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
         } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c,schneeton(),schnee*smoothstep(.35,.8,oben));
+        c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
     FOG=ferne;

@@ -98,19 +98,23 @@ impl crate::Art {
     /// Trestle, heap and boards under a roof on posts.
     pub(crate) fn gestelle(self) -> &'static [(Ort, [f32; 2])] {
         match self {
-            // The legs of the trestle stand wide: with less than a field between its rims one passed right through them.
-            Saege => &[([0., -0.48], [2.2, 0.9]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.6], [0.45, 1.2]), ([1.62, -0.55], [0.35, 1.3])],
+            // The trunk lies out over its trestles: with less than a field between its rims one passed right through it.
+            Saege => &[([0.22, -0.48], [2.45, 0.9]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.33], [0.45, 1.8]), ([1.62, -0.55], [0.35, 1.3])],
             Holzfaeller => &[([1.5, -0.75], [0.45, 1.8]), ([-1.5, 1.4], [0.4, 0.6]), ([-1.3, -1.4], [0.95, 0.65]), ([-1.3, 0.4], [0.5, 0.95])],
             // The bench at the back wall.
             Foerster => &[([-0.1, -1.5], [2., 0.5])],
-            // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work.
+            // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work, and the rock on two sides.
             Steinbruch => &[
-                ([1.562, -0.913], [2.75, 2.78]),
-                ([-0.03, -3.55], [3.95, 1.17]),
+                ([1.562, -0.79], [2.3, 2.22]),
+                ([3.72, -0.34], [0.62, 1.66]),
                 ([2.37, 2.85], [2.52, 0.7]),
-                ([3.65, 0.9], [0.9, 1.3]),
+                ([3.65, 1.42], [0.8, 1.3]),
                 ([0.1, 3.3], [1.3, 0.9]),
                 ([3.75, 2.35], [0.5, 0.5]),
+                ([-4.2, 0.8], [1.6, 6.4]),
+                ([-1.2, -4.15], [6.6, 1.3]),
+                // The stones under the hook.
+                ([-2.37, -0.83], [1., 0.95]),
             ],
             // What bild::hausrat puts into the corners, whichever order it is.
             Salzerei => &[([-1.2, -1.7], [1.2, 0.5]), ([1.4, -1.72], [0.6, 0.55]), ([-1.35, 1.65], [0.7, 0.6])],
@@ -130,7 +134,7 @@ impl crate::Art {
             // The loom stands across, so its posts are closed one by one.
             Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.55, 6.02, [0.1, 0.95]), (-0.85, 6.45, [0.5, 0.5]), (-0.2, 5.6, [0.5, 0.5])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
-            Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
+            Berghuette => &[(3.95, 2.35, [0.8, 2.1])],
             // The firewood.
             Schmiede | Braukeller => &[(1.7, 3.75, [1.5, 0.5])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],
@@ -380,6 +384,8 @@ impl Welt {
         let m = s.was.mass();
         self.land.y(s.ort) > 0.2
             && !self.land.ist_fels(s.ort)
+            // Nobody lays boards over the trough of the pigs.
+            && (s.was != Tenne || !s.drin(b.welt(b.sautrog()), 0.9))
             && Land::feld(s.ort).is_some()
             // Round the well there is room to stand.
             && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
@@ -546,7 +552,8 @@ impl Welt {
         let bock = self.bauten.iter().filter(|b| b.fertig()).flat_map(|b| b.art.gestelle().iter().map(|&(o, mass)| (b.welt(o), b.dreh, mass)));
         // From the bench behind it the nearest free field may lie on the far side of the loom.
         let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
-        feld.chain(garten).chain(bock).chain(webstuhl).collect()
+        let buden = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da).flat_map(|a| a.bretterwaende());
+        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
@@ -609,20 +616,23 @@ impl Bau {
                 (s.dreh - dreh).sin().abs() < 0.35 && (d[0] * si + d[1] * c).abs() < 1.15 && (d[0] * c - d[1] * si).abs() < l / 2. + 0.3
             })
     }
-    /// The two missing panels in the front fence form the gate.
+    /// Where the pigs of this farm are fed, before the house.
+    pub fn sautrog(&self) -> Ort {
+        [-2.9, self.art.plan().mass[1] * 0.5 + 1.75]
+    }
+    /// The gate is in the middle of the front and as wide as two panels.
     pub(crate) fn feldzaun(&self) -> [(Ort, f32, Ort); 7] {
         let [w, t] = self.art.plan().mass.map(|x| x * 0.5 - 0.078);
         let quer = self.dreh + std::f32::consts::FRAC_PI_2;
         let n = (self.art.plan().mass[0] / 2.) as u32;
         let feld = 2. * w / n as f32;
-        let versatz = if n % 2 == 0 { 0. } else { feld * 0.5 };
-        let (links, rechts) = (w - feld - versatz, w - feld + versatz);
+        let halb = w - feld;
         [
             (self.welt([0., -t]), self.dreh, [2. * w, 0.16]),
             (self.welt([-w, 0.]), quer, [2. * t, 0.16]),
             (self.welt([w, 0.]), quer, [2. * t, 0.16]),
-            (self.welt([links * 0.5 - w, t]), self.dreh, [links, 0.16]),
-            (self.welt([w - rechts * 0.5, t]), self.dreh, [rechts, 0.16]),
+            (self.welt([halb * 0.5 - w, t]), self.dreh, [halb, 0.16]),
+            (self.welt([w - halb * 0.5, t]), self.dreh, [halb, 0.16]),
             (self.welt([-1.945, t - 0.97]), quer, [1.931, 0.16]),
             (self.welt([1.945, t - 0.97]), quer, [1.931, 0.16]),
         ]

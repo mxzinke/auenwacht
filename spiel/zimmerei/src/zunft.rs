@@ -7,6 +7,16 @@ const CREME: V = V(2.95, 2.81, 2.19);
 const BLAU: V = V(0.029, 0.175, 0.359);
 const ROT: V = V(0.82, 0.043, 0.025);
 const GRUEN: V = V(0.026, 0.257, 0.158);
+const PFLAUME: V = V(0.2, 0.035, 0.13);
+
+/// Which way it is turned, by the side of the door it hangs on.
+pub fn richtung(x: f32) -> f32 {
+    if x < 0. { 1. } else { -1. }
+}
+/// Along the board. haus.gdshader knows the same two numbers.
+pub fn quer(richtung: f32) -> V {
+    V(0.9563, 0., -0.2924 * richtung)
+}
 
 /// Gives the corners of the board and of the rod it hangs from, mesh by mesh.
 pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)> {
@@ -14,24 +24,27 @@ pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)>
     let (anker, farbe, breit, hoch) = match art {
         Backstube => (V(-2.12, 2.5, 2.76), ROT, 0.82, 0.586),
         Schmiede => (V(-2.32, 2.937, 2.81), BLAU, 0.714, 0.72),
+        // From the beam above the bench, clear of awning, loom and heads.
+        Handwerkerhaus => (V(-1.45, 3.42, 5.2), PFLAUME, 0.5, 0.6),
         Gaestehaus => (V(1.25, 5.12, 4.36), BLAU, 0.62, 0.62),
         Taverne => (V(1.953, 3.85, 6.17), GRUEN, 0.74, 0.796),
         Braukeller => (V(-2.275, 2.594, 2.772), V(0.415, 0.094, 0.036), 0.66, 0.683),
         Fischer => {
-            w.pfahl(0.912, V(-1.308, 0.294, 1.405), 2.767, 0.126);
-            (V(-1.308, 2.962, 1.405), V(0.02, 0.284, 0.429), 0.866, 0.515)
+            // High enough for whoever walks to his place with a hat on.
+            w.pfahl(0.912, V(-1.308, 0.294, 1.405), 3.267, 0.126);
+            (V(-1.308, 3.462, 1.405), V(0.02, 0.284, 0.429), 0.866, 0.515)
         }
         Saege => (V(-1.84, 2.531, 2.34), GRUEN, 0.871, 0.539),
-        Muehle => (V(-1.68, 3.483, 2.252), ROT, 0.717, 0.717),
+        Muehle => (V(-1.92, 3.483, 2.052), ROT, 0.717, 0.717),
         Weide => {
-            w.pfahl(0.901, V(-2.021, -0.22, 6.804), 3.24, 0.153);
-            (V(-2.021, 2.927, 6.804), GRUEN, 0.81, 0.628)
+            w.pfahl(0.901, V(-2.24, -0.22, 6.96), 3.24, 0.153);
+            (V(-2.24, 2.927, 6.96), GRUEN, 0.81, 0.628)
         }
         Salzerei => (V(-1.791, 2.478, 2.071), BLAU, 0.62, 0.694),
         Tor => (V(1.941, 3.585, 1.173), ROT, 0.575, 0.726),
         _ => return vec![],
     };
-    let richtung = if anker.0 < 0. { 1. } else { -1. };
+    let richtung = richtung(anker.0);
     let ende = anker + V(0.217 * richtung, 0., 1.24);
     let ort = ende - Y * (hoch + 0.211);
     w.brett(0.946, METALL, anker - Z * 0.085, ende + Z * 0.17, 0.081);
@@ -50,8 +63,7 @@ pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)>
     }
     let ab: Vec<_> = w.netze.iter().map(|n| n.ort.len()).collect();
     w.brett(0.962, METALL, ende, ort + Y * (hoch - 0.09), 0.061);
-    let achse = V(0.9563, 0., -0.2924 * richtung);
-    w.lokal(ort, achse, |w| {
+    w.lokal(ort, quer(richtung), |w| {
         let n = if w.nah { 20 } else { 8 };
         let punkt = |j: i32| {
             let t = TAU * j as f32 / n as f32;
@@ -149,6 +161,17 @@ fn malen(w: &mut Werk, art: Art, x: f32, y: f32) {
             }
             p.flaeche(CREME, &[(-0.129, -0.044), (0.21, -0.044), (0.369, 0.033), (0.369, 0.157), (-0.437, 0.157)]);
             p.flaeche(CREME, &[(-0.248, -0.31), (0.3, -0.31), (0.119, 0.05), (-0.06, 0.05)]);
+        }
+        // The shears of the tailor, a red thread through them.
+        Handwerkerhaus => {
+            for r in [-1., 1.] {
+                p.tupfer(GOLD, -0.3 * r, -0.5, 0.2, 0.2);
+                p.tupfer(PFLAUME, -0.3 * r, -0.5, 0.1, 0.1);
+                p.strich(GOLD, 0.11, &[(-0.2 * r, -0.36), (0.02 * r, 0.)]);
+                p.flaeche(CREME, &[(-0.07, -0.02), (0.07, -0.02), (0.12 * r + 0.07, 0.4), (0.26 * r, 0.74), (0.12 * r - 0.07, 0.4)]);
+            }
+            p.tupfer(METALL, 0., 0.02, 0.05, 0.05);
+            p.strich(ROT, 0.05, &[(-0.62, 0.1), (-0.5, 0.26), (-0.3, 0.2), (-0.1, 0.24), (0.12, 0.3), (0.36, 0.2), (0.56, 0.3), (0.64, 0.14)]);
         }
         // The half moon, and the stars one gets for a good bed.
         Gaestehaus => {

@@ -2,14 +2,18 @@ use super::*;
 
 const TUCH: [V; 6] = [V(0.085, 0.531, 0.903), OXID, V(0.236, 0.541, 0.076), V(1.644, 0.722, 0.062), V(0.692, 0.197, 0.647), V(0.129, 0.232, 0.354)];
 
+/// How bright the cloth of a stall is and how high its rear beam lies, the first that is diced for it.
+pub fn masse(w: &mut Werk) -> (f32, f32) {
+    (w.los.zw(0.875, 1.094), w.los.zw(2.608, 2.77))
+}
 /// Market-day goods are part of the stall, not permanent ground inventory.
 pub fn stand(sorte: u8, saat: u64) -> Bau {
     let i = (sorte % 6) as usize;
     modell([2.4, 1.8], Los(saat), |w, bau| {
         bau.stufen = vec![(0.065, "Stangen"), (0.354, "Tisch"), (0.635, "Tuch"), (0.858, "Auslage")];
         bau.platz("haendler", V(0., 0., -0.372), 0.);
-        let farbe = TUCH[i] * w.los.zw(0.875, 1.094);
-        let h = w.los.zw(2.608, 2.77);
+        let (hell, h) = masse(w);
+        let farbe = TUCH[i] * hell;
         for r in [-1., 1.] {
             w.pfahl(0.065, V(1.082 * r, -0.13, -0.813), h + 0.192, 0.101);
             let p = V(0., h - 0.351 * (1. + r), 0.808 * r);
@@ -57,7 +61,7 @@ pub fn stand(sorte: u8, saat: u64) -> Bau {
             }
             for j in -5..=5 {
                 let p = V(j as f32 * 0.177, 0.351, 0.851);
-                w.flaeche(0.66, Tuch, if j % 2 == 0 { farbe } else { LEINEN }, &[p - X * 0.088, p - Y * 0.117, p + X * 0.088]);
+                w.lose_vorn(p.1, |w| w.flaeche(0.66, Tuch, if j % 2 == 0 { farbe } else { LEINEN }, &[p - X * 0.088, p - Y * 0.117, p + X * 0.088]));
             }
         }
         if i < 3 && w.nah {

@@ -1,7 +1,7 @@
 // The colours of the open country. Ground, blades and the hills beyond the map share them.
 #include "mond.gdshaderinc"
 global uniform float jahresgang;
-global uniform vec2 wind;
+#include "res://natur/wind.gdshaderinc"
 // What the character of the valley does to the grass; alpha: how much of it is peat and heather.
 global uniform vec4 talton;
 // From high up the turf in the sun is brighter, see licht.rs.
@@ -53,6 +53,7 @@ vec3 geschaut(vec3 c,vec2 p){
     vec3 f=pow(s.rgb,vec3(2.2));
     return mix(c,f*(.22+3.2*dot(c,vec3(.27,.59,.14))),s.a*bodenschau*.82);
 }
+// Under one grey lid there are none.
 float wolkenschatten(vec2 p){
-    return 1.-.20*smoothstep(.40,.68,textureLod(feld,p*.0043-wind*TIME*.0021,2.).r);
+    return 1.-.20*(1.-TRUEB)*smoothstep(.40,.68,textureLod(feld,(p-windweg*WOLKENZUG)*.0043,2.).r);
 }

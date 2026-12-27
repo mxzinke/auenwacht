@@ -2,18 +2,22 @@
 //!
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
+mod abdruck;
 mod ablage;
 mod aufbau;
 mod auftritt;
 mod beobachten;
 mod blickfeld;
+mod boote;
 mod brand;
+mod bruchkran;
 mod buch;
 mod dunkel;
 mod einfarbig;
 mod eisloch;
 mod fenster;
 mod festplatz;
+mod feuer;
 mod fleck;
 mod folgsam;
 mod formen;
@@ -24,6 +28,7 @@ mod gewicht;
 mod gewitter;
 #[cfg(werkzeug)]
 mod gliedmass;
+mod greifen;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
@@ -43,6 +48,7 @@ mod leerlauf;
 mod leute;
 #[cfg(werkzeug)]
 mod live;
+mod maibaum;
 mod merkblatt;
 mod messung;
 mod naht;
@@ -55,6 +61,7 @@ mod requisiten;
 mod schau;
 mod schein;
 mod schirm;
+mod spaene;
 mod spiel;
 mod spur;
 mod spuren;
@@ -121,6 +128,7 @@ struct Teile {
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    boote: boote::Boote,
     geraetschaft: geraetschaft::Geraetschaft,
     gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,

@@ -1,28 +1,49 @@
 //! The ox before the cart.
 use super::*;
 
+/// Where the yoke lies, seen from the lower neck.
+const JOCH: Vector3 = Vector3::new(0., 0.243, 0.03);
+
+/// Between the traces it cannot look back at its wagon, however far round it is led: by how much it has to turn.
+fn zurueck([o, w]: [Ort; 2], blick: f32) -> f32 {
+    let vorn = (o[0] - w[0]).atan2(o[1] - w[1]);
+    let quer = (blick - vorn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    quer.clamp(-1.1, 1.1) - quer
+}
 impl Tiere {
+    /// Off the rope it is the ox of its stable again, the same one, and stays as it stands.
+    pub(super) fn ausgespannt(&mut self, welt: &Welt) {
+        let fertig: Vec<u32> = self.zug.keys().copied().filter(|id| !welt.wer(*id).is_some_and(|m| m.fuhre == Fuhre::Ochse)).collect();
+        for id in fertig {
+            let Some(mut t) = self.zug.remove(&id) else { continue };
+            self.takt = 0.;
+            let daheim = welt.bau(t.heim).is_some_and(|b| b.art == Art::Ochsenstall && abstand(t.ort, b.ort) < 14.);
+            if !daheim || self.herde.iter().any(|x| x.heim == t.heim && x.sorte == Sorte::Ochse) {
+                t.knoten.queue_free();
+                continue;
+            }
+            if let Some(mut h) = t.napf.take().and_then(|j| j.get_parent()).and_then(|j| j.get_parent()) {
+                h.queue_free();
+            }
+            (t.ziel, t.noch) = (None, 0.);
+            self.herde.push(t);
+        }
+    }
     /// The ox walks behind the one who leads it.
     pub(super) fn gespanne(&mut self, welt: &Welt, feld: &Blickfeld, tempo: f32, dt: f32) {
-        self.zug.retain(|id, t| {
-            let da = welt.wer(*id).is_some_and(|m| m.fuhre == Fuhre::Ochse);
-            if !da {
-                self.heimkehr = Some((t.ort, t.blick));
-                self.takt = 0.;
-                t.knoten.clone().queue_free();
-            }
-            da
-        });
         for m in welt.leute.iter().filter(|m| m.fuhre == Fuhre::Ochse) {
             if !self.zug.contains_key(&m.id) {
                 // Out of the stable comes the one that stood there.
-                let da = self.herde.iter().find(|t| t.sorte == Sorte::Ochse && abstand(t.ort, m.ort) < 8.).map(|t| (t.ort, t.blick));
-                let (ort, blick) =
-                    da.or(m.zug.map(|[o, w]| (o, (o[0] - w[0]).atan2(o[1] - w[1])))).unwrap_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick));
-                // It keeps the coat it had in the stable.
                 let stall = m.arbeit.filter(|a| welt.bau(*a).is_some_and(|b| b.art == Art::Ochsenstall)).unwrap_or(m.id);
-                let Some(mut t) = self.tier(Sorte::Ochse, None, stall, 0, ort) else { continue };
-                t.blick = blick;
+                let da = self.herde.iter().position(|t| t.sorte == Sorte::Ochse && t.heim == stall && abstand(t.ort, m.ort) < 16.);
+                let neu = da.map(|i| self.herde.remove(i)).or_else(|| {
+                    let (ort, blick) =
+                        m.zug.map_or(([m.ort[0] - STRICK * m.blick.sin(), m.ort[1] - STRICK * m.blick.cos()], m.blick), |[o, w]| (o, (o[0] - w[0]).atan2(o[1] - w[1])));
+                    self.tier(Sorte::Ochse, None, stall, 0, ort).map(|t| Tier { blick, ..t })
+                });
+                let Some(mut t) = neu else { continue };
+                t.hunger.platz = None;
+                t.hunger.weg.clear();
                 self.takt = 0.;
                 // The yoke lies on the neck and nods with it.
                 if let (Some(k), Some(joch)) = (t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next(), crate::haeuser::geraet("joch")) {
@@ -35,7 +56,8 @@ impl Tiere {
                     sicht(&holz, 0., 110.);
                     j.add_child(&holz);
                     t.napf = Some(holz);
-                    j.set_position(Vector3::new(0., 0.234, 0.019));
+                    j.set_position(JOCH);
+                    j.add_to_group(&format!("joch_{}", m.id));
                     sicht(&j, 0., 110.);
                     h.add_child(&j);
                     crate::leute::seil(&mut j, &format!("strick_{}", m.id));
@@ -51,11 +73,11 @@ impl Tiere {
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
             // Where it goes the rules say, they know every fence. Here it only gets there smoothly.
-            if let Some([o, _]) = m.zug {
+            if let Some([o, w]) = m.zug {
                 let z = [o[0] - t.ort[0], o[1] - t.ort[1]];
                 let weit = z[0].hypot(z[1]);
                 if weit > 9. {
-                    t.ort = o;
+                    (t.ort, t.blick) = (o, (o[0] - w[0]).atan2(o[1] - w[1]));
                 } else if weit > 0.004 {
                     let k = (8. * dt * tempo).min(4. * dt * tempo / weit).min(1.);
                     t.ort = [t.ort[0] + z[0] * k, t.ort[1] + z[1] * k];
@@ -68,16 +90,32 @@ impl Tiere {
                 let dreh = (soll - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh.clamp(-1.7 * dt * tempo, 1.7 * dt * tempo);
             } else if (l > STRICK * 0.9 || m.lose && l > 1.2) && !m.wagen_steht() && abstand(vorher, t.ort) > 0.0005 {
-                let w = d[0].atan2(d[1]);
+                let mut w = d[0].atan2(d[1]);
+                if let Some(z) = m.zug.filter(|_| !m.lose) {
+                    w += zurueck(z, w);
+                }
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * (7. * dt * tempo).min(1.);
+            }
+            if let Some(z) = m.zug.filter(|_| !m.lose) {
+                t.blick += zurueck(z, t.blick).clamp(-3. * dt * tempo, 3. * dt * tempo);
             }
             // Backwards too.
             let vor = (t.ort[0] - vorher[0]) * t.blick.sin() + (t.ort[1] - vorher[1]) * t.blick.cos();
             let weg = abstand(vorher, t.ort).copysign(vor);
             let geht = weg.abs() > 0.00001;
             t.v = weg.abs() / (dt * tempo).max(0.001);
-            self.stelle(&mut t, if geht { "gehen" } else { "stehen" });
+            // Before the wagon it leans into the yoke.
+            self.stelle(
+                &mut t,
+                if !geht {
+                    "stehen"
+                } else if m.lose {
+                    "gehen"
+                } else {
+                    "ziehen"
+                },
+            );
             let p = Vector3::new(t.ort[0], welt.land.y(t.ort) + welt.belaghoehe(t.ort), t.ort[1]);
             let zeigt = t.frisch || feld.sieht(p, 2.2, 260.) || feld.reihum(m.id);
             t.lage = Some((p, t.blick));
@@ -88,7 +126,7 @@ impl Tiere {
                 t.knoten.set_transform(Transform3D::new(b, p));
             }
             t.tritt(welt, feld, dt * tempo);
-            t.bewege(if geht { weg / 0.93719 } else { tempo * dt }, zeigt && (t.frisch || feld.regt(m.id, p, 1.7)));
+            t.bewege(if geht { weg / Sorte::Ochse.tempo().0 } else { tempo * dt }, zeigt && (t.frisch || feld.regt(m.id, p, 1.7)));
             self.zug.insert(m.id, t);
         }
     }

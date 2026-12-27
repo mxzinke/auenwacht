@@ -122,7 +122,7 @@ impl Welt {
         self.tore_schritt(SCHRITT);
         self.hauptweg_weiter();
         self.pforte_waehlen();
-        let buehne = self.buehne();
+        let (buehne, baenke) = (self.buehne(), self.fischbaenke());
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
         let regen = self.regnet();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
@@ -146,6 +146,7 @@ impl Welt {
                             nass: self.nass,
                             regen,
                             buehne,
+                            baenke: &baenke,
                             nahe: ([0; crate::platz::UMSTEHENDE], 0),
                         };
                         m.seit += SCHRITT;
@@ -157,16 +158,18 @@ impl Welt {
                     }
                     Some(Tun::Bis(h, bis)) => *h == m.haltung && !crate::leute::ausgeschlafen(stunde, *bis),
                     Some(Tun::Tu(h, bis, Wirkung::Nichts)) => *h == m.haltung && m.seit + SCHRITT < *bis,
-                    // Work that has begun and only takes its time.
-                    Some(Tun::Tu(h, bis, w)) if *h == m.haltung && m.seit > 0. && m.seit + SCHRITT < *bis && *h != Haltung::Kaufen => match w.dauert(m.arbeit) {
-                        Some(bank) => {
-                            if let Some(b) = bank.and_then(|id| self.bauten.iter_mut().find(|b| b.id == id)) {
-                                b.ruhe = 0.;
+                    // Work that has begun and only takes its time. The sawyer moves on with it.
+                    Some(Tun::Tu(h, bis, w)) if *h == m.haltung && m.seit > 0. && m.seit + SCHRITT < *bis && !matches!(h, Haltung::Kaufen | Haltung::Saegen) => {
+                        match w.dauert(m.arbeit) {
+                            Some(bank) => {
+                                if let Some(b) = bank.and_then(|id| self.bauten.iter_mut().find(|b| b.id == id)) {
+                                    b.ruhe = 0.;
+                                }
+                                true
                             }
-                            true
+                            None => false,
                         }
-                        None => false,
-                    },
+                    }
                     _ => false,
                 };
                 if wartet {

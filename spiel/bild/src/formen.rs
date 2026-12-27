@@ -685,7 +685,8 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
             let hier = |d: &[u32; 3]| {
                 art == match n.stoff {
                     zimmerei::Stoff::Glas => Stoffart::Glas,
-                    zimmerei::Stoff::Erde if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
+                    // Where iron came first, earth lies in its mesh.
+                    zimmerei::Stoff::Erde | zimmerei::Stoff::Eisen if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
                     _ => Stoffart::Haus,
                 }
             };
@@ -836,10 +837,11 @@ impl Stoffe {
             "shader_type spatial;
             instance uniform float fortschritt = 1.0;
             instance uniform float bluete : instance_index(4) = 1.0;
-            global uniform vec2 wind;
+            instance uniform vec2 kappe : instance_index(10) = vec2(0.0);
             #include \"res://shader/fahne.gdshaderinc\"
             void vertex() {
                 if (weht(-UV2.y)) wehe(-UV2.y, 0.0, wind, MODEL_MATRIX, VERTEX, NORMAL);
+                if (kappe.x > 0.0 && VERTEX.y > kappe.x) VERTEX.xz = mat2(vec2(cos(kappe.y), -sin(kappe.y)), vec2(sin(kappe.y), cos(kappe.y))) * VERTEX.xz;
                 if (UV2.x > fortschritt + 0.0005 || UV2.y >= bluete) VERTEX = vec3(0.0);
             }",
         );

@@ -118,6 +118,30 @@ fn die_tenne_liegt_frei() {
     }
 }
 #[test]
+fn die_tenne_liegt_nicht_auf_dem_sautrog() {
+    let (mut w, id, _) = hof(1, 12., 0);
+    let trog = w.bau(id).unwrap().welt(w.bau(id).unwrap().sautrog());
+    // An old game has laid it there.
+    w.bau_mut(id).unwrap().tenne.as_mut().unwrap().ort = Some((trog, 0.));
+    assert!(w.tenne(w.bau(id).unwrap()).is_none());
+    w.tenne_suchen(id);
+    let v = w.hof_soll(w.bau(id).unwrap());
+    assert!(!v.iter().find(|s| s.was == Zeug::Tenne).unwrap().drin(trog, 0.8));
+}
+#[test]
+fn das_tor_ist_in_der_mitte_der_front() {
+    for art in [Art::Acker, Art::Weide] {
+        let mut w = Welt::neu(1);
+        let id = w.stelle_hin(art, HOF, 0.);
+        let [b, t] = art.plan().mass.map(|m| m / 2. - 0.078);
+        let steht = |x: f32| w.zaeune().iter().any(|(o, dreh, m)| dreh.abs() < 0.01 && (o[1] - HOF[1] - t).abs() < 0.1 && (o[0] - HOF[0] - x).abs() < m[0] / 2.);
+        for x in (0..60).map(|k| k as f32 * 0.1 + 0.05).filter(|&x| x < b) {
+            assert!(steht(x) == steht(-x) && steht(x) == (x > 2.), "{art:?} {x}");
+        }
+        assert_eq!(w.bau(id).unwrap().art, art);
+    }
+}
+#[test]
 fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
     let mut w = Welt::neu(1);
     w.ohne_vorfaelle = true;
@@ -133,6 +157,7 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
     let vorher = w.alles();
     let b = w.bau(id).unwrap().clone();
     let (mut webt, mut naeht, mut klopft, mut teppich) = (0., 0., 0., false);
+    let mut nass = 0.;
     for _ in 0..(0.4 * TAG / SCHRITT) as u32 {
         w.schritt();
         // Elsewhere somebody may well mend a shirt on the bench before the own door.
@@ -144,8 +169,13 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         webt += da(Haltung::Weben).count() as f32 * SCHRITT;
         naeht += da(Haltung::Naehen).count() as f32 * SCHRITT;
         klopft += da(Haltung::Schustern).count() as f32 * SCHRITT;
+        // The first drops drive everybody in.
+        if regeln::wetter::faellt(w.zeit) {
+            nass += (da(Haltung::Weben).count() + da(Haltung::Schustern).count()) as f32 * SCHRITT;
+        }
         teppich |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Teppich));
     }
+    assert!(nass < 2., "{nass:.1} s im Regen gewebt und geklopft");
     println!("webt {webt:.0} s, näht {naeht:.0} s, klopft {klopft:.0} s, Teppich {teppich}");
     assert!(webt > 60. && naeht > 20. && klopft > 20. && teppich, "webt {webt:.0} s, näht {naeht:.0} s, klopft {klopft:.0} s, Teppich {teppich}");
     // Out of rags for the house itself: no cloth comes from nowhere.

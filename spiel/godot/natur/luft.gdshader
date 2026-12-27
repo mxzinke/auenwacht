@@ -1,11 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
-global uniform vec2 wind;
-global uniform float tageslicht;
-global uniform float flocken;
-global uniform float regen;
+#include "res://natur/wind.gdshaderinc"
 global uniform float jahresgang;
-global uniform vec3 sonnenlicht;
+#include "res://natur/luftlicht.gdshaderinc"
 uniform int art;
 uniform float tau;
 // Heights of the ground and of the roofs by the metre, as the lake mirrors them.
@@ -16,6 +13,12 @@ varying vec4 farbe;
 varying float seehoehe;
 varying float tief;
 varying flat float krone;
+varying flat float reif;
+// What lanterns and fires throw on a drop.
+varying vec3 schein;
+vec3 beschienen(vec3 p) {
+    return tageslicht>.7 ? vec3(0.) : (lampenlicht(p,vec3(0.,1.,0.))+lampenlicht(p,vec3(0.,-1.,0.)))*(.7-tageslicht);
+}
 void vertex() {
     vec3 p=MODEL_MATRIX[3].xyz;
     float boden=p.y;
@@ -24,10 +27,13 @@ void vertex() {
     vec3 hoch=INV_VIEW_MATRIX[1].xyz;
     vec2 uv=UV-.5;
     krone=0.;
+    schein=vec3(0.);
+    reif=0.;
     if (art==0) {
         float schneit=step(regen,flocken);
         if (INSTANCE_ID%7==1 && schneit<.5) {
-            // Where a drop bursts on the ground: a small crown around what the eye rests on. Roofs are known only by the metre.
+            // Where a drop bursts, on whatever stands in its way: a small crown on ground, roofs, walls, barrels and hats around what the
+            // eye rests on. The column it falls down is followed in the depth of the picture until something solid begins.
             vec3 hin=-INV_VIEW_MATRIX[2].xyz;
             float t=min((CAMERA_POSITION_WORLD.y-2.)/max(-hin.y,.05),60.), b=clamp(t*.95,12.,52.);
             vec2 m=CAMERA_POSITION_WORLD.xz+hin.xz*t;
@@ -35,34 +41,59 @@ void vertex() {
             vec2 wo=fract(sin(vec2(k*127.1,k*311.7)+floor(takt)*vec2(.618,.414))*4375.85)*b;
             p.xz=mod(wo-m,b)+m-b*.5;
             vec2 h=textureLod(ufer,p.xz/256.+.5,0.).rg*255.;
-            p.y=h.y>0. ? -999. : h.x/32.-1.;
-            float d=distance(CAMERA_POSITION_WORLD,p), r=(.05+.07*f)*max(.8,d*.055);
-            p+=rechts*uv.x*r*2.1+vec3(0.,(.5-uv.y)*r*.8,0.);
+            float grund=h.x/32.-1., unter=grund-.4, ueber=min(grund+(h.x>254. ? 34. : 16.),CAMERA_POSITION_WORLD.y-.3), spalt=9.;
+            vec2 stelle=vec2(0.);
+            for (int i=0;i<11;i++) {
+                p.y=.5*(unter+ueber);
+                vec4 q=VIEW_MATRIX*vec4(p,1.), s=PROJECTION_MATRIX*q;
+                stelle=s.xy/s.w*.5+.5;
+                spalt=q.z-dahinter(stelle,INV_PROJECTION_MATRIX).z;
+                if (spalt>0.) ueber=p.y; else unter=p.y;
+            }
+            float d=distance(CAMERA_POSITION_WORLD,p);
+            // Only where the column ends on something, not where it comes out behind an edge, and never under a roof.
+            bool da=abs(spalt)<.08+.012*d && stelle==clamp(stelle,vec2(0.),vec2(1.)) && !(h.y>0. && p.y<h.x/32.-2.2+h.y/16.);
+            p.y=max(p.y,.01);
+            float r=(.050+.055*f)*max(.6,d*.06);
+            p+=rechts*uv.x*r*2.1+hoch*(.5-uv.y)*r*1.3;
+            if (!da) p.y=-999.;
             krone=.6+.8*k;
-            farbe=vec4(.70,.80,.90,(1.-f)*(1.-f)*smoothstep(1.7,4.2,d)*.50);
+            reif=f;
+            schein=beschienen(p);
+            farbe=vec4(.74,.83,.92,(1.-f)*smoothstep(1.7,4.2,d)*.8);
         } else {
         float b=INSTANCE_ID%3==0 ? 14. : 45.;
-        vec3 flug=vec3(wind.x,-mix(13.,1.62,schneit),wind.y);
+        float zug=mix(REGENZUG,FLOCKENZUG,schneit), faellt=mix(13.,1.62,schneit);
+        vec3 flug=vec3(wind.x*zug,-faellt,wind.y*zug);
         vec3 aug=CAMERA_POSITION_WORLD-INV_VIEW_MATRIX[2].xyz*b*.45;
-        p=mod(p+flug*TIME-aug,b)+aug-b*.5;
+        p=mod(p+vec3(windweg.x*zug,-faellt*TIME,windweg.y*zug)-aug,b)+aug-b*.5;
         p.xz+=schneit*.28*vec2(sin(TIME+p.z),cos(TIME+p.x));
         float d=distance(CAMERA_POSITION_WORLD,p);
         float r=mix(.0098+.005*k,.026+.014*k,schneit)*max(.28,d*mix(.085,.048,schneit));
         p+=rechts*uv.x*r*mix(1.,3.,schneit)+uv.y*mix(flug*.055,hoch*r*3.,schneit);
         farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(mix(.20,.46,k),.80*mix(1.,.27,smoothstep(12.,60.,d)),schneit));
+        schein=beschienen(p);
         // Under a roof it is dry.
         vec4 dach=textureLod(ufer,p.xz/256.+.5,0.)*255.;
         if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
         }
     } else if (art==1) {
-        float t=fract(TIME*(.14+.07*k)+k);
-        p.y+=(1.-t)*6.7*MODEL_MATRIX[0].x;
-        p.xz+=wind*t*2.+vec2(sin(9.*t+k),cos(12.*t-k))*.41;
-        float a=t*13.+k*8.;
+        // It sails down, further the harder it blows. In a storm more of them let go, and what has landed is swept along the ground.
+        float t=TIME*(.085+.045*k)+k, runde=floor(t), kraft=length(wind);
+        t-=runde;
+        float da=step(fract(k*7.3+runde*.618),.15+.38*kraft);
+        float f=min(t/.62,1.), feger=smoothstep(.7,1.7,kraft), roll=max(t-.62,0.)/.38;
+        p.xz+=wind*(3.6*f+4.2*roll*feger)+vec2(sin(6.*f+k*9.),cos(8.*f-k*9.))*.45*(1.+.4*kraft*f);
+        // Lands where the ground is there, not at the foot of its tree. Behind a roof it is gone.
+        vec2 h=textureLod(ufer,p.xz/256.+.5,0.).rg*255.;
+        float unten=mix(p.y,h.x/32.-1.,f)+.04+feger*.35*abs(sin(roll*15.+k*9.))*roll*(1.-roll)*4.;
+        p.y=unten+(1.-f)*(5.+2.4*k)*MODEL_MATRIX[0].x;
+        if (h.y>0. && p.y<h.x/32.-1.+h.y/16.) p.y=-999.;
+        float a=f*11.*(1.+.35*kraft)+roll*17.*feger+k*8.;
         vec2 q=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*uv;
         float fern=smoothstep(2.85,6.45,distance(CAMERA_POSITION_WORLD,p));
         p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)));
-        farbe=vec4(.76,.19+.35*k,.019,fern*smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
+        farbe=vec4(.76,.19+.35*k,.019,fern*da*smoothstep(1.,.93,t)*smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
     } else if (art==2) {
         float t=clamp((MODEL_MATRIX[0].x-k*.16)*1.35,0.,1.);
         p.xz+=vec2(cos(k*71.),sin(k*71.))*(1.-(1.-t)*(1.-t))*.7+wind*t*.3;
@@ -80,7 +111,7 @@ void vertex() {
         farbe=vec4(mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.48,.66,jahresgang)),fern*sin(3.14159*t));
     } else if(art==4){
         vec3 aug=CAMERA_POSITION_WORLD-INV_VIEW_MATRIX[2].xyz*8.;
-        p=mod(p+vec3(wind.x*.33,-.08,wind.y*.33)*TIME-aug,19.)+aug-9.5;
+        p=mod(p+vec3(windweg.x*.5,-.08*TIME,windweg.y*.5)-aug,19.)+aug-9.5;
         p.y+=.21*sin(TIME+k*25.);
         float blick=max(0.,dot(normalize(p-CAMERA_POSITION_WORLD),sonnenlicht));
         p+=(rechts*uv.x+hoch*uv.y)*(.021+.026*k);
@@ -96,7 +127,10 @@ void vertex() {
         p+=rechts*uv.x*.19+hoch*uv.y*.13;
         farbe=vec4(.11,.69,.74,.94);
     } else {
-        p.xz+=vec2(cos(k*39.+TIME*.10),sin(k*49.+TIME*.13))*1.8;
+        // A bank forms over the low ground, drifts a stretch with the wind and dissolves.
+        float t=fract(TIME*.017+k*7.);
+        p.xz+=wind*(t-.5)*26.+vec2(cos(k*39.+TIME*.10),sin(k*49.+TIME*.13))*1.8;
+        krone=k;
         float d=distance(CAMERA_POSITION_WORLD,p);
         float ferne=smoothstep(4.,15.,d)*(1.-smoothstep(68.,100.,d));
         float sonne=smoothstep(.35,.99,dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz));
@@ -106,23 +140,30 @@ void vertex() {
         // From above one looks through the thin layer, only along the ground it gathers.
         ferne*=mix(1.,.22,smoothstep(.30,.72,INV_VIEW_MATRIX[2].y));
         vec3 streu=mix(vec3(.66,.74,.80),vec3(1.,.72,.44),sonne);
-        farbe=vec4(mix(streu,vec3(1.,.70,.46),abend),.135*tau*ferne*mulde*(.65+.35*k));
+        farbe=vec4(mix(streu,vec3(1.,.70,.46),abend),.17*tau*ferne*mulde*smoothstep(0.,.25,t)*smoothstep(1.,.75,t)*(.65+.35*k));
     }
     seehoehe=p.y-boden+.34;
     tief=(VIEW_MATRIX*vec4(p,1.)).z;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
 }
 void fragment(){
-    ALBEDO=farbe.rgb*mix(vec3(.079,.21,.4),vec3(1.),tageslicht);
+    ALBEDO=farbe.rgb*mix(vec3(.079,.21,.4),vec3(1.),tageslicht)+schein;
     vec2 d=abs(UV-.5);
     float r=length(d);
     ALPHA=farbe.a*(1.-smoothstep(.04,.5,r));
-    if(krone>.1){
-        // Spray thrown out low to both sides, never the same, and the drop that leaps up in the middle.
-        float s=UV.x-.5, x=abs(s)*2., y=1.-UV.y;
-        float bogen=x*(2.4-2.*x)*(s<0. ? krone : 2.-krone);
-        float gischt=(1.-smoothstep(.0,.26,abs(y-bogen)))*(1.-smoothstep(.45,1.,x))*.55;
-        ALPHA=farbe.a*max(gischt,1.-smoothstep(.06,.15,length(vec2(s*2.4,y-.62*krone))));
+    if(art==0 && krone>.1){
+        // A ring runs outwards on what was hit, and a few drops leap up from it, never the same way.
+        float s=UV.x-.5, y=1.-UV.y;
+        float e=length(vec2(s*2.,(y-.26)*3.6));
+        float gischt=(1.-smoothstep(.05,.20,abs(e-.12-.80*sqrt(reif))))*(1.-reif)*.5;
+        for (int i=0;i<4;i++) {
+            vec3 w=fract(krone*vec3(float(7*i+5),float(11*i+3),float(5*i+13))*3.7);
+            float auf=reif*(1.5-.8*w.z);
+            // Drawn out along their way up and down.
+            vec2 q=vec2(s-(w.x-.5)*.9*(.25+reif),(y-.26-4.*auf*(1.-auf)*(.12+.58*w.y))*(.45+.5*auf));
+            gischt=max(gischt,(1.-smoothstep(.015,.060,length(q)))*step(auf,1.));
+        }
+        ALPHA=farbe.a*gischt;
     }
     if(art==1 || art==3){
         float x=clamp((UV.x-.13)*1.15,0.,1.);
@@ -133,7 +174,7 @@ void fragment(){
         ALBEDO*=.61+.39*smoothstep(.013,.052,ader);
     }
     if(art==7){
-        float schicht=texture(windbild,UV*vec2(.13,.08)-wind*TIME*.006).r;
+        float schicht=texture(windbild,UV*vec2(.13,.08)+krone*vec2(3.7,5.3)+vec2(TIME*.004,-TIME*.002)).r;
         // It thins out towards everything it touches, so no edge shows.
         vec3 q=dahinter(SCREEN_UV,INV_PROJECTION_MATRIX);
         // Pale as milk, never the blue of the lake, or the lake seems to stand on the shore.

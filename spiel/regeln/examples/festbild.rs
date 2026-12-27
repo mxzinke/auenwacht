@@ -1,4 +1,5 @@
-//! A feast at any time of the year, for a picture: festbild SAVE.json DAY(1-16) HOUR OUT.json. With SCHLEPPT=1 it stops as soon as the fir is on its way.
+//! A feast at any time of the year, for a picture: festbild SAVE.json DAY(1-16) HOUR OUT.json. With SCHLEPPT=6 it stops when the fir has been on its way for six seconds.
+//! A save in which the feast is on already goes on from there, without a leap.
 use regeln::fest::Anlass;
 use regeln::festbau::Festlast;
 use regeln::*;
@@ -9,22 +10,26 @@ fn main() {
     let mut w = Welt::laden(&std::fs::read_to_string(von).unwrap()).unwrap();
     let (tag, stunde): (u32, f32) = (tag.parse().unwrap(), stunde.parse().unwrap());
     // The same hour a few days on, so that nobody is out of his bed or his work.
-    let hin = (tag + 15 - w.tag() % 16) % 16;
-    w.zeit += (hin as f32 * TAG) as f64;
     w.ohne_vorfaelle = true;
-    while !(9. ..9.1).contains(&w.stunde()) {
-        w.schritt();
-    }
     if w.feier.is_none() {
+        let hin = (tag + 15 - w.tag() % 16) % 16;
+        // Nine o'clock has to come first, and that may be tomorrow.
+        let hin = if w.stunde() > 9. { (hin + 15) % 16 } else { hin };
+        w.zeit += (hin as f32 * TAG) as f64;
+        while !(9. ..9.1).contains(&w.stunde()) {
+            w.schritt();
+        }
         w.feste(Anlass::Wein);
     }
-    let schleppt = std::env::var_os("SCHLEPPT").is_some();
-    let mut seit = 0;
-    while !(stunde..stunde + 0.1).contains(&w.stunde()) {
+    let schleppt: Option<f32> = std::env::var("SCHLEPPT").ok().and_then(|x| x.parse().ok());
+    let mut seit = 0.;
+    while w.tag() % 16 + 1 != tag || !(stunde..stunde + 0.1).contains(&w.stunde()) {
         w.schritt();
-        if let Some(m) = w.leute.iter().find(|m| m.festlast == Some(Festlast::Tanne)).filter(|_| schleppt) {
-            seit += 1;
-            if seit > 160 {
+        if let Some(m) = w.leute.iter().find(|m| m.festlast == Some(Festlast::Tanne))
+            && let Some(genug) = schleppt
+        {
+            seit += 0.1;
+            if seit > genug {
                 println!("{} {:?}", m.name, m.ort);
                 break;
             }

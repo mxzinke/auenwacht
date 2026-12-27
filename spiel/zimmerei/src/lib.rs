@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod bruch;
 mod bruecke;
 mod brunnen;
 mod burg;
@@ -12,9 +13,11 @@ mod fachwerk;
 mod fahne;
 mod fest;
 mod festzeit;
+pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
 mod haus;
+mod heu;
 mod hof;
 mod innenhof;
 mod kirche;
@@ -25,6 +28,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+mod scheuche;
 pub mod schmuck;
 pub mod schnee;
 mod spuren;
@@ -41,18 +45,22 @@ mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
+pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
-pub use festzeit::{TANNENBREIT, TANNENHOCH};
+pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
+pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH};
+pub use heu::DAMPF as MISTDAMPF;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
+pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
 pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
-pub use weberei::{webrolle, webstueck};
+pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
 use werk::*;
 pub use zier::{Zier, grabhuegel, ziere};
 
@@ -272,7 +280,8 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Burg => burg::burg(w, bau, 2),
             Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
-            Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Steinbruch => bruch::bruch(w, bau),
+            Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
             Gaestehaus => gasthof::gasthof(w, bau),
             Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
             Keller | Vorposten => wehr::baue(w, bau, art),
@@ -350,31 +359,36 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     }
     bau
 }
+/// Lower than any eaves of thatch, higher than any haystack.
+const HEUHOCH: f32 = 1.62;
 /// Which corners have something above them that keeps snow and rain off: a roof, a shelf, an awning. Tiles never do, they are the roof.
 pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
     use std::collections::HashMap;
     let ecke = |n: &Netz, i: u32| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]);
     let feld = |x: f32| (x * 2.).floor() as i32;
-    let mut decken: HashMap<(i32, i32), Vec<[V; 3]>> = HashMap::new();
-    for n in netze.iter().filter(|n| n.stoff != Pflanze) {
+    let mut decken: HashMap<(i32, i32), Vec<([V; 3], bool)>> = HashMap::new();
+    for n in netze {
+        // An awning may share its mesh with a flower box: cloth is wide and keeps the snow off, leaves are small or carry a mark.
+        let tuch = matches!(n.stoff, Tuch | Pflanze);
         for d in n.index.as_chunks::<3>().0 {
             let p = d.map(|i| ecke(n, i));
             // Upright faces keep nothing off.
-            if ((p[1].0 - p[0].0) * (p[2].2 - p[0].2) - (p[1].2 - p[0].2) * (p[2].0 - p[0].0)).abs() < 1e-3 {
+            let weit = ((p[1].0 - p[0].0) * (p[2].2 - p[0].2) - (p[1].2 - p[0].2) * (p[2].0 - p[0].0)).abs();
+            if weit < if tuch { 0.02 } else { 1e-3 } || tuch && n.uv[d[0] as usize][0] >= 900. {
                 continue;
             }
             let spanne = |a: [f32; 3]| (feld(a[0].min(a[1]).min(a[2])), feld(a[0].max(a[1]).max(a[2])));
             let ((x0, x1), (z0, z1)) = (spanne(p.map(|p| p.0)), spanne(p.map(|p| p.2)));
             for x in x0..=x1 {
                 for z in z0..=z1 {
-                    decken.entry((x, z)).or_default().push(p);
+                    decken.entry((x, z)).or_default().push((p, n.stoff == Balken));
                 }
             }
         }
     }
-    let zu = |q: V, luft: f32| {
+    let ueber = |q: V, luft: f32, latten: bool| {
         decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
-            v.iter().any(|[a, b, c]| {
+            v.iter().filter(|d| latten || !d.1).any(|([a, b, c], _)| {
                 let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
                 let (r, s, t) = (k(b, c), k(c, a), k(a, b));
                 let summe = r + s + t;
@@ -382,21 +396,24 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             })
         })
     };
+    let zu = |q: V, luft: f32| ueber(q, luft, true);
     netze
         .iter()
         .map(|n| {
             let mut aus = vec![false; n.ort.len()];
-            if matches!(n.stoff, Ziegel | Schindel | Stroh | Glas) {
+            if matches!(n.stoff, Ziegel | Schindel | Glas) {
                 return aus;
             }
             // A face is a fan around its first corner and is covered as a whole or not at all.
             for f in n.index.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
-                if n.normale[f[0][0] as usize][1] < 0.3 {
+                // Thatch begins above the heads, what lies lower is hay.
+                if f.iter().flatten().all(|&i| n.normale[i as usize][1] < 0.3) || n.stoff == Stroh && n.ort[f[0][0] as usize][1] > HEUHOCH {
                     continue;
                 }
                 if n.getreten(f[0][0] as usize) {
                     // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
-                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i), 0.2));
+                    // A single timber above keeps nothing off it.
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = ueber(ecke(n, i), 0.2, false));
                     continue;
                 }
                 let proben = f.iter().flat_map(|d| {
@@ -470,6 +487,18 @@ impl Bau {
             }
         }
     }
+    /// The painted board on its bracket, for haus.gdshader: where it hangs, then whole centimetres down from there and behind the
+    /// point the metres to each side. Below zero if it is turned the other way, see `zunft::quer`.
+    pub fn schild(&self) -> Option<[f32; 4]> {
+        let orte = || self.schild[0].iter().flat_map(|(i, r)| &self.nah[*i].ort[r.clone()]);
+        let rand = |a: usize| orte().fold((f32::MAX, f32::MIN), |(k, g), p| (k.min(p[a]), g.max(p[a])));
+        orte().next()?;
+        let [x, y, z] = [0, 1, 2].map(rand);
+        let (mitte, hier) = ([(x.0 + x.1) / 2., y.1, (z.0 + z.1) / 2.], zunft::richtung(x.0));
+        let quer = zunft::quer(hier);
+        let breit = orte().map(|p| ((p[0] - mitte[0]) * quer.0 + (p[2] - mitte[2]) * quer.2).abs()).fold(0., f32::max);
+        Some([mitte[0], mitte[1], mitte[2], hier * (((y.1 - y.0) * 100.).ceil() + (breit + 0.03).min(0.99))])
+    }
     /// How high it reaches over each square metre of its plot and one row around, row by row from the back left.
     pub fn hoehen(&self) -> (usize, Vec<f32>) {
         let [n, m] = self.mass.map(|l| l.ceil() as usize + 2);
@@ -505,14 +534,15 @@ mod tests {
     fn punkt([x, y, z]: [f32; 3]) -> V {
         V(x, y, z)
     }
+    /// It stands in place of the wall round the yard, on two sides, and does not reach into the neighbour's garden.
     #[test]
-    fn der_fels_im_bruch_bleibt_hinter_seiner_mauer() {
+    fn der_fels_im_bruch_bleibt_auf_seinem_grund() {
         for saat in 0..4 {
             let bau = baue(Art::Steinbruch, saat);
             for n in bau.nah.iter().chain(&bau.fern) {
                 let fels = n.ort.iter().zip(&n.uv).filter(|(_, u)| u[0] >= 450. && n.stoff == Stoff::Erde);
                 for (p, _) in fels {
-                    assert!(p[0].abs() < 4.5 && p[2].abs() < 4.5, "Fels bei {p:?}, Saat {saat}");
+                    assert!((-5.1..4.5).contains(&p[0]) && (-5.1..4.5).contains(&p[2]), "Fels bei {p:?}, Saat {saat}");
                 }
             }
         }
@@ -588,6 +618,28 @@ mod tests {
             }
         }
     }
+    /// What swings in the wind is the whole board and nothing beside it: same bounds as in haus.gdshader.
+    #[test]
+    fn nur_das_schild_schwingt() {
+        for art in [Backstube, Schmiede, Handwerkerhaus, Gaestehaus, Taverne, Braukeller, Fischer, Saege, Muehle, Weide, Salzerei, Tor] {
+            for eng in [None, Some(0.1)] {
+                let mut m = baue(art, 1);
+                m.schmiege([eng, eng, None, None]);
+                let s = m.schild().unwrap();
+                let quer = zunft::quer(s[3].signum());
+                for (i, n) in m.nah.iter().enumerate() {
+                    for (k, p) in n.ort.iter().enumerate() {
+                        let d = [0, 1, 2].map(|a| p[a] - s[a]);
+                        let (laengs, dick) = ((d[0] * quer.0 + d[2] * quer.2).abs(), (d[2] * quer.0 - d[0] * quer.2).abs());
+                        let drin = d[1] < 0.01 && d[1] > -0.01 * s[3].abs().floor() - 0.02 && laengs < s[3].abs().fract() && dick < 0.1;
+                        let eigen = m.schild[0].iter().any(|(j, r)| *j == i && r.contains(&k));
+                        // The bracket right above the hook hardly moves.
+                        assert!(eigen == drin || !eigen && d[1] > -0.12, "{art:?} {eng:?} {:?} {d:?} {s:?}", n.stoff);
+                    }
+                }
+            }
+        }
+    }
     /// The table for the dough is the one place in the yard of a bakery where no snow stays.
     #[test]
     fn der_backtisch_ist_gewischt() {
@@ -596,6 +648,18 @@ mod tests {
             let auf = |i: &usize| n.normale[*i][1] > 0.9 && (n.ort[*i][0] + 1.1).abs() < 0.81 && (n.ort[*i][2] - 3.083).abs() < 0.43 && (0.9..0.95).contains(&n.ort[*i][1]);
             let (ja, nein): (Vec<_>, Vec<_>) = (0..n.ort.len()).partition(|&i| n.uv[i][0] > 900.);
             assert!(ja.iter().filter(|i| auf(i)).count() >= 4 && !nein.iter().any(|i| auf(i)));
+        }
+    }
+    /// The goods of the craftsmen lie dry under their awning.
+    #[test]
+    fn unter_der_markise_liegt_kein_schnee() {
+        for netze in [baue(Handwerkerhaus, 1).nah, baue(Handwerkerhaus, 1).fern] {
+            let zu = gedeckt(&netze);
+            let auf = |p: &[f32; 3]| (p[0] + 2.8).abs() < 0.7 && (p[2] - 5.97).abs() < 0.45 && (0.9..1.3).contains(&p[1]);
+            let tisch = || netze.iter().zip(&zu).flat_map(|(n, zu)| n.ort.iter().zip(&n.normale).zip(zu)).filter(|((p, v), _)| auf(p) && v[1] > 0.9);
+            assert!(tisch().count() >= 4);
+            let nass: Vec<_> = tisch().filter(|x| !x.1).collect();
+            assert!(nass.is_empty(), "{nass:?}");
         }
     }
     /// Shelves under a roof stay dry, the roof does not.
@@ -713,13 +777,18 @@ mod tests {
             }
         }
         let m = baue(Muehle, 42);
-        assert_eq!(m.dreht.len(), 1);
+        assert_eq!(m.dreht.len(), 2);
+        // No corner of a wall lies where the cap begins: it would be wrung.
+        for n in m.nah.iter().chain(&m.fern) {
+            assert!(n.ort.iter().zip(&n.folge).all(|(p, &f)| p[1] < KAPPE_AB || f > 0.43), "{:?}", n.stoff);
+        }
         let d = &m.dreht[0];
         assert_eq!(d.achse, Z.ort());
         pruefe_teile(&d.netz);
         for &[x, y, z] in d.netz.iter().flat_map(|n| &n.ort) {
             assert!(d.ort[1] > x.hypot(y));
-            assert!(z + d.ort[2] > 3.95);
+            // All but the shaft stays clear of the gallery and of the sign below it.
+            assert!(z + d.ort[2] > 4.2 || x.hypot(y) < 0.24);
         }
     }
     fn pruefe_teile(netz: &[Netz]) {

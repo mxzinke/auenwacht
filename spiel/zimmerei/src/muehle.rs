@@ -10,6 +10,10 @@ const KAPPE: f32 = 7.52;
 const NABE: f32 = 8.28;
 const RUTE: f32 = 5.86;
 const WEIT: f32 = 3.95;
+/// Before the middle of the tower the sails turn, clear of the sign and the gallery wherever the cap looks.
+pub const VOR: f32 = 4.5;
+/// What lies above this height turns with the cap (`kappe` in haus.gdshader), so no wall may reach further up.
+pub const KAPPE_AB: f32 = 7.13;
 
 /// The wall leans in all the way up.
 fn wand(y: f32) -> f32 {
@@ -22,9 +26,9 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     let profil = |h: &[f32]| h.iter().map(|&y| (wand(y), y)).collect::<Vec<_>>();
     turm::schaft(w, (0.09, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.5] } else { &[-0.8, 1.1, 4.5] }), n);
     turm::buckel_offen(w, 0.21, o, wand, 0.4, 3.7, 38, 0.45);
-    turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.45, 5.9, KAPPE]), n);
+    turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.45, 5.9, KAPPE_AB - 0.01]), n);
     // Where the plaster has come off, the wall shows.
-    turm::buckel_offen(w, 0.43, o, wand, 5.1, 7.1, 11, 0.3);
+    turm::buckel_offen(w, 0.43, o, wand, 5.1, 6.9, 11, 0.3);
     // The door stands in a straight doorcase, further out than the foot of the wall.
     w.block(0.2, Bruchstein, SAND, V(0., 1.06, 2.96), V(2.12, 3.72, 1.));
     w.balken(0.22, Erde, WERKSTEIN, V(0., 3.07, 2.6), V(0., 2.93, 3.6), 0.13, 2.3);
@@ -41,9 +45,10 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     }
     rundum(w, o, PI, wand(5.) - 0.02, |w| burg::bogen(w, Y * GALERIE, 0.36, 1.35, true));
     kappe(w);
-    let p = V(0., NABE, 4.387);
-    w.rund(0.691, Balken, EICHE, p - Z * 2.6, p + Z * 0.138, 0.23);
+    let p = V(0., NABE, VOR);
+    // First the sails, then what hangs down from the cap: bild/src/haeuser/muehle.rs turns both.
     w.dreh(bau, p, Z, fluegel);
+    w.dreh(bau, o, Y, stert);
     rutsche(w);
     bau.platz("korn", V(-1.565, 0., 2.981), 0.);
     bau.platz("mehl", V(1.565, 0., 2.981), 0.);
@@ -71,10 +76,15 @@ fn galerie(w: &mut Werk) {
             let c = HOLZ * w.los.zw(0.78, 1.1);
             let (u, o) = (Y * (y - 0.16), Y * (y + w.los.zw(-0.012, 0.004)));
             let l = WEIT + w.los.zw(-0.05, 0.);
-            w.flaeche(0.362, Brett, c, &[a * l + o, b * l + o, b * 2.4 + o, a * 2.4 + o]);
+            // Under the eaves they stay dry, further out snow lies on them.
+            for (r, l) in [(2.4, 3.05), (3.05, l)] {
+                w.flaeche(0.362, Brett, c, &[a * l + o, b * l + o, b * r + o, a * r + o]);
+            }
             w.flaeche(0.362, Brett, c * 0.7, &[a * l + u, b * l + u, b * l + o, a * l + o]);
             w.flaeche(0.362, Brett, c * 0.6, &[a * 2.4 + u, b * 2.4 + u, b * l + u, a * l + u]);
         }
+        // Between two planks one looks into the dark, not at the lawn.
+        w.kranz(0.361, Brett, HOLZ * 0.35, o, &[(WEIT - 0.07, y - 0.15), (WEIT - 0.07, y - 0.05), (2.4, y - 0.05)], n);
     } else {
         w.kranz(0.362, Brett, HOLZ, o, &[(2.4, y - 0.16), (WEIT, y - 0.16), (WEIT, y - 0.01), (2.4, y - 0.01)], n);
     }
@@ -101,7 +111,7 @@ fn kappe(w: &mut Werk) {
     let (r, h) = (2.92, 4.25);
     let k = wand(KAPPE);
     let n = if w.nah { 32 } else { 12 };
-    w.kranz(0.44, Balken, HOLZ * 0.8, m, &[(k - 0.1, -0.34), (k + 0.12, -0.3), (k + 0.12, -0.1), (k + 0.24, -0.06), (k + 0.24, 0.), (0., 0.)], n);
+    w.kranz(0.44, Balken, HOLZ * 0.8, m, &[(k - 0.1, -0.38), (k + 0.12, -0.34), (k + 0.12, -0.1), (k + 0.24, -0.06), (k + 0.24, 0.), (0., 0.)], n);
     turm::traufkranz(w, m + Y * 0.02, r);
     let helm = |t: f32| (r * ((1. - t * t) * (1. - 0.52 * t) * 0.93 + 0.07 * (1. - t).powi(8)), h * t);
     if w.nah {
@@ -144,7 +154,10 @@ fn kappe(w: &mut Werk) {
     w.lokal(Z * z, X, |w| {
         dach::dach(w, b, t, KAPPE + 1.4, 1., Ziegel, ROT);
     });
-    // Tail pole and its struts, down to the winch on the gallery.
+}
+
+/// Tail pole and its struts, down from the cap to the winch on the gallery.
+fn stert(w: &mut Werk) {
     let unten = V(0., GALERIE + 0.75, -3.62);
     w.brett(0.56, EICHE, V(0., KAPPE + 0.48, -2.2), unten + (unten - V(0., KAPPE + 0.48, -2.2)).eins() * 0.25, 0.2);
     for r in [-1., 1.] {
@@ -164,6 +177,8 @@ fn kappe(w: &mut Werk) {
 
 /// Four stocks with a lattice, and cloth drawn over the outer part of it. The hub is the origin.
 fn fluegel(rad: &mut Werk) {
+    // The shaft turns with them.
+    rad.rund(0.691, Balken, EICHE, -Z * 2.713, Z * 0.138, 0.23);
     rad.rund(0.936, Balken, HOLZ, -Z * 0.156, Z * 0.24, 0.36);
     rad.rund(0.937, Eisen, METALL * 2., Z * 0.23, Z * 0.3, 0.2);
     // The outermost corner of the lattice, not the tip of the stock, is what has to clear the ground.
@@ -171,9 +186,9 @@ fn fluegel(rad: &mut Werk) {
     for i in 0..4 {
         let a = kreis(PI * 0.25 + i as f32 * FRAC_PI_2);
         let u = V(a.0, a.2, 0.);
-        // The lattice stands at an angle to the wind.
-        let v = (Z.kreuz(u) - Z * 0.17).eins();
-        let vorn = u.kreuz(v).eins();
+        // The lattice trails behind its stock and stands at an angle to the wind, so that he pushes it round the way it turns.
+        let v = (u.kreuz(Z) - Z * 0.17).eins();
+        let vorn = v.kreuz(u).eins();
         rad.balken(0.942, Balken, HOLZ * 0.72, u * 0.2, u * 3.1, 0.2, 0.2);
         rad.balken(0.942, Balken, HOLZ * 0.72, u * 3., u * (lang + 0.12), 0.15, 0.15);
         for (q, d) in [(-0.3, 0.05), (0.62, 0.05), (1.3, 0.07)] {
@@ -183,34 +198,41 @@ fn fluegel(rad: &mut Werk) {
             let q = u * (1.47 + j as f32 * (lang - 1.52) / 12.);
             rad.brett(0.955, HOLZ * 0.92, q - v * 0.36, q + v * 1.36, 0.06);
         }
-        // Reefed differently: every sail has its own mind.
-        let von = [2.2, 2.95, 2.2, 2.55][i];
-        let (laengs, quer) = (9, 3);
+        // Reefed differently: every sail has its own mind. It ends on a bar of the lattice.
+        let ab = [2, 4, 2, 3][i];
+        let sprosse = |k: f32| 1.47 + k * (lang - 1.52) / 12.;
+        let von = sprosse(ab as f32);
+        let (laengs, quer) = (2 * (12 - ab), 3);
+        let breit = |s: f32| 1.2 + 0.05 * (s * 25.).cos();
+        // The wind presses it against the bars, between them it hangs through.
         let tuch = |x: i32, y: i32| {
             let (s, t) = (x as f32 / laengs as f32, y as f32 / quer as f32);
-            let bauch = 0.03 + 0.05 * (PI * t).sin() + 0.035 * (s * 38.).sin().abs() * (PI * t).sin();
-            u * (von + (lang - 0.06 - von) * s) + v * (0.12 + (1.2 + 0.05 * (s * 25.).cos()) * t) + vorn * bauch
+            let tief = if x % 2 == 0 { 0.045 } else { 0.031 };
+            u * (sprosse(ab as f32 + x as f32 * 0.5) - 0.02 * s) + v * (0.12 + breit(s) * t) + vorn * tief
         };
-        for x in 0..laengs {
-            for y in 0..quer {
-                let c = if y == quer - 1 { V(1.9, 1.1, 0.5) } else { LEINEN };
-                let c = if i == 1 && x == 5 && y == 1 { BLAU * 1.5 } else { c };
-                let p = [tuch(x, y), tuch(x + 1, y), tuch(x + 1, y + 1), tuch(x, y + 1)];
-                for t in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
-                    rad.flaeche(0.977, Tuch, c, &t);
-                    rad.flaeche(0.977, Tuch, c * 0.82, &[t[2], t[1], t[0]]);
+        rad.segel(v, |rad| {
+            for x in 0..laengs {
+                for y in 0..quer {
+                    let c = if y == quer - 1 { V(1.9, 1.1, 0.5) } else { LEINEN };
+                    let c = if i == 1 && (8..10).contains(&x) && y == 1 { BLAU * 1.5 } else { c };
+                    let p = [tuch(x, y), tuch(x + 1, y), tuch(x + 1, y + 1), tuch(x, y + 1)];
+                    for t in [[p[0], p[2], p[1]], [p[0], p[3], p[2]]] {
+                        rad.flaeche(0.977, Tuch, c, &t);
+                        rad.flaeche(0.977, Tuch, c * 0.82, &[t[2], t[1], t[0]]);
+                    }
                 }
             }
-        }
-        // The part taken in lies rolled up.
-        rad.rund(0.98, Tuch, LEINEN * 0.86, u * (von - 0.06) + v * 0.08 + vorn * 0.1, u * (von - 0.06) + v * 1.34 + vorn * 0.1, 0.12);
+            // The part taken in lies rolled up.
+            rad.rund(0.98, Tuch, LEINEN * 0.86, u * (von - 0.06) + v * 0.08 + vorn * 0.1, u * (von - 0.06) + v * 1.34 + vorn * 0.1, 0.12);
+        });
     }
 }
 
 /// Flour comes down a wooden slide into a bin.
 fn rutsche(w: &mut Werk) {
     rundum(w, X * 0., 1.12, 0., |w| {
-        let (oben, unten) = (V(0., 2.2, 2.72), V(0., 0.8, 3.5));
+        // It begins on the sill of the hatch, clear of the wall that leans out below.
+        let (oben, unten) = (V(0., 2.24, 2.91), V(0., 0.8, 3.5));
         let d = (unten - oben).eins();
         let auf = d.kreuz(X).eins() * -1.;
         // Out of a hatch in the wall, under a little roof of its own.

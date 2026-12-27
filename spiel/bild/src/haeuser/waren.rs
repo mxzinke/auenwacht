@@ -82,6 +82,11 @@ pub fn geraet(name: &str) -> Option<Gd<Mesh>> {
     }
     GERAETE.with_borrow(|g| g.get(name).or_else(|| g.get("korb")).cloned())
 }
+/// The floor a trestle stands on: that of its hut, which lies level over the slope.
+pub fn unterm_bock(welt: &Welt, haeuser: &HashMap<u32, Haus>, ort: regeln::Ort) -> f32 {
+    let huette = welt.bauten.iter().find(|b| b.art == Art::Saege && b.drin(ort, 0.)).and_then(|b| haeuser.get(&b.id));
+    huette.map_or_else(|| welt.land.y(ort), |h| h.lage.origin.y)
+}
 /// The trunk among the goods: its middle in the hand, and half its thickness.
 pub const STAMMITTE: Vector3 = Vector3::new(-0.015, -0.118, -0.29);
 pub const STAMMDICK: f32 = 0.131;
@@ -133,7 +138,7 @@ impl Waren {
         for b in &welt.bauten {
             (b.id, b.fertig(), b.lager.0).hash(&mut h);
             if b.ruhe < 60. && b.fertig() {
-                [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
+                [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl, Ware::Stein].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
             }
         }
         // What somebody just picks up is in their hands already.
@@ -293,13 +298,19 @@ impl Waren {
         }
         for d in &welt.dinge {
             let weg: u16 = gehoben.iter().filter(|g| g.0 == d.id).map(|g| g.1).sum();
+            // Under the roof of a workshop it stands on the floor of the house, and dry.
+            let dach = welt
+                .bauten
+                .iter()
+                .filter(|b| b.fertig() && matches!(b.art, Art::Salzerei | Art::Braukeller | Art::Schmiede) && b.drin(d.ort, -0.1))
+                .find_map(|b| haeuser.get(&b.id));
             for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
-                let boden = lage(d.ort, welt.land.y(d.ort) + welt.belaghoehe(d.ort), d.dreh);
+                let boden = lage(d.ort, dach.map_or_else(|| welt.land.y(d.ort) + welt.belaghoehe(d.ort), |h| h.lage.origin.y), d.dreh);
                 if d.hoch > 0. {
-                    // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
-                    let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
-                    let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
-                    let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
+                    let boden = lage(d.ort, unterm_bock(welt, haeuser, d.ort), d.dreh);
+                    // Boards on the trestle, as long as they go on the shoulder: one upon the other between the pegs, as they lay in the trunk.
+                    let b = Basis::from_axis_angle(Vector3::UP, [0.012, -0.02, 0.016][i % 3] - std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
+                    let mitte = Vector3::new([0.004, -0.012, 0.01][i % 3], d.hoch + 0.05 + 0.104 * i as f32, 0.);
                     orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), false));
                     continue;
                 }
@@ -321,7 +332,7 @@ impl Waren {
                     orte[d.ware as usize].push((boden * t, true));
                     continue;
                 }
-                orte[d.ware as usize].push((boden * in_reihe(d.ware, i), true));
+                orte[d.ware as usize].push((boden * in_reihe(d.ware, i), dach.is_none()));
             }
         }
         for (w, o, n) in hort {
@@ -477,10 +488,12 @@ pub(super) fn passt(platz: &str, w: Ware) -> bool {
         _ => platz == w.name().to_lowercase(),
     }
 }
-pub(super) fn haufenhoehe(w: Ware) -> usize {
+pub fn haufenhoehe(w: Ware) -> usize {
     match w {
         Ware::Stamm => 6,
-        Ware::Brennholz | Ware::Bretter | Ware::Stein => 6,
+        Ware::Brennholz | Ware::Bretter => 6,
+        // Four, two across them, one on top: as many as a quarry keeps.
+        Ware::Stein => 7,
         _ => 4,
     }
 }
@@ -490,6 +503,7 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
         // Round things stand as they were put down.
         Ware::Korn | Ware::Mehl | Ware::Brot | Ware::Kohl | Ware::Kohle | Ware::Salz | Ware::Salzfisch | Ware::Bier | Ware::Fisch => i as f32 * 2.4 + w as i32 as f32,
         Ware::Stamm | Ware::Bretter | Ware::Brennholz => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12,
+        Ware::Stein if matches!(i % 7, 4 | 5) => std::f32::consts::FRAC_PI_2 + 0.08 * los(i),
         _ => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.16 + (i % 2) as f32 * std::f32::consts::PI,
     };
     let (x, y, z) = match w {
@@ -506,6 +520,7 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
         }
         Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
         Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
+        Ware::Stein => ([-0.24, 0.24, -0.24, 0.24, -0.17, 0.17, 0.][i % 7], [0.02, 0.02, 0.02, 0.02, 0.255, 0.255, 0.49][i % 7], [0., 0., 0.36, 0.36, 0.18, 0.18, 0.18][i % 7]),
         _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
     };
     let dreh = Basis::from_axis_angle(Vector3::UP, if w == Ware::Stamm { schief - std::f32::consts::FRAC_PI_2 } else { schief });

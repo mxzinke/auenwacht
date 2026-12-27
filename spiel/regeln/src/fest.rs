@@ -2,6 +2,7 @@
 use crate::bauen::Art::*;
 use crate::festzeit::{Festzeit, festzeit};
 use crate::leute::{Fuhre, Haltung, Mensch, Tun, Wer, Wirkung};
+use crate::reigen::TANZBODEN;
 use crate::vorfall::Sache;
 use crate::welt::Was;
 use crate::{Ort, TAG, Ware, Welt, abstand};
@@ -63,6 +64,9 @@ pub struct Aufbau {
     /// A ladder leans here.
     #[serde(default)]
     pub leiter: Option<u8>,
+    /// Seconds they have been dancing round it, below 0 they rest.
+    #[serde(default)]
+    pub reigen: f32,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Feier {
@@ -224,13 +228,13 @@ impl Welt {
                 && self.karte.gut(p)
                 && self.bauten.iter().all(|b| b.art == Weg || abstand(b.tuer(), p) > r + 1.4)
                 && self.land.baeume.iter().all(|b| abstand(b.ort, p) > r + 0.6)
-                && v.iter().all(|a| abstand(a.ort, p) > r + 1.3)
+                && v.iter().all(|a| abstand(a.ort, p) > r + if a.was == Festding::Maibaum { TANZBODEN + 0.3 } else { 1.3 })
         };
         // The fire lies behind the middle as one mostly looks at it.
         let wohin = |v: &mut Vec<Aufbau>, was: Festding, w: f32, r: f32, luft: f32| {
             let ort = (0..16).map(|k| w + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.3 } else { -0.3 }).flat_map(|w| [um(o, w, r), um(o, w, r + 0.8)]).find(|&p| platz(v, p, luft));
             if let Some(ort) = ort {
-                v.push(Aufbau::neu(was, ort, if was.baum() { self.baumlage(ort, o) } else { richtung(ort, o) }));
+                v.push(Aufbau::neu(was, ort, if was.baum() { self.baumlage(ort, o, if was == Festding::Maibaum { v } else { &[] }) } else { richtung(ort, o) }));
             }
         };
         let gross = zeit == Festzeit::Johanni;
@@ -246,15 +250,24 @@ impl Welt {
         }
         match self.festmitte_ding(zeit, o) {
             was @ Festding::Tanne => wohin(&mut v, was, 1.9, 6.8, 2.1),
-            was @ (Festding::Maibaum | Festding::Krone) => wohin(&mut v, was, 1.9, 6., 1.2),
+            // With room to dance around it, further out if need be, and where there is none at least somewhere.
+            was @ Festding::Maibaum => {
+                for (r, luft) in [(6.2, TANZBODEN), (7.8, TANZBODEN), (6., 1.2)] {
+                    if v.iter().all(|a| a.was != was) {
+                        wohin(&mut v, was, 1.9, r, luft);
+                    }
+                }
+            }
+            was @ Festding::Krone => wohin(&mut v, was, 1.9, 6., 1.2),
             _ => {}
         }
         let (r, luft) = if zeit == Festzeit::Weihnacht { (5.8, 1.7) } else { (5.2, 0.9) };
         wohin(&mut v, zeit.tisch(), 1.2, r, luft);
         wohin(&mut v, zeit.tisch(), -1.3, r, luft);
         if let Some(was) = zeit.beiwerk().filter(|w| *w != Festding::Laterne) {
-            wohin(&mut v, was, 0.1, 5.6, 0.6);
-            wohin(&mut v, was, -0.4, 5.6, 0.6);
+            // What is given for thanks lies to both sides of the crown.
+            let seiten = if was == Festding::Gaben { [1.55, 2.25] } else { [0.1, -0.4] };
+            seiten.into_iter().for_each(|w| wohin(&mut v, was, w, 5.6, 0.6));
         }
         wohin(&mut v, Festding::Laterne, 0.5, 4.8, 0.4);
         wohin(&mut v, Festding::Laterne, -0.6, 4.8, 0.4);
@@ -327,6 +340,7 @@ impl Welt {
             }
         }
         self.festbau_sekunde();
+        self.reigen_sekunde();
         let Some(f) = self.feier.clone() else { return };
         if f.baut_ab() {
             let leer = f.dinge.iter().all(|a| a.geholt == 0 && a.leiter.is_none());
@@ -550,11 +564,13 @@ impl Welt {
         p.extend([Tun::Geh(o), Tun::Schau(um(hier, w, 3.)), tu(Haltung::Verkaufen, 26.)]);
         true
     }
-    /// The candles, the stars, and how high it is.
+    /// The candles, the stars, and how high it is. In autumn the crown, and what lies below it.
     fn vor_der_tanne(&mut self, m: &Mensch, f: &Feier, p: &mut VecDeque<Tun>) -> bool {
-        let Some(a) = f.dinge.iter().find(|a| a.was == Festding::Tanne && a.fertig()) else { return false };
+        let Some(a) = f.dinge.iter().find(|a| matches!(a.was, Festding::Tanne | Festding::Krone) && a.fertig()) else { return false };
         let von = richtung(a.ort, f.ort) + self.zufall.zwischen(-0.9, 0.9);
-        let Some(o) = (0..8).map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, 3.1)).find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o))
+        let Some(o) = (0..8)
+            .map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, if a.was == Festding::Tanne { 3.1 } else { 2.7 }))
+            .find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o))
         else {
             return false;
         };
@@ -600,14 +616,17 @@ impl Welt {
         let r = 2.3 + (m.id % 4) as f32 * 0.85 + (self.leute.len() / 60) as f32;
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
-        let luftig = |w: &Welt, o: Ort| (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
+        let bude = |o: Ort| f.dinge.iter().any(|a| a.was == Festding::Bude && abstand(a.ort, o) < 2.);
+        let luftig =
+            |w: &Welt, o: Ort| !bude(o) && !w.im_reigen(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
         let mut ort = um(platz, w, r);
-        for _ in 0..16 {
+        // Where the ring is full, one stands a step further out.
+        for k in 1..48 {
             if luftig(self, ort) && self.frei_fuer(m.id, ort) {
                 break;
             }
             w += 0.4;
-            ort = um(platz, w, r);
+            ort = um(platz, w, r + 0.85 * (k / 16) as f32);
         }
         let fern = abstand(m.ort, platz) > KREIS + 2.5;
         let paar = f.paar.filter(|_| f.hoch.is_none_or(|t| self.zeit - t < 95.));
@@ -621,6 +640,9 @@ impl Welt {
             p.push_back(tu(was[self.zufall.unter(3)], 4.));
             return;
         }
+        if paar.is_none() && self.zum_reigen(m, f, p) {
+            return;
+        }
         let abends = self.stunde() > 18.2 && !m.tagwerk.abend;
         if jung && self.zufall.zahl() < 0.5 && self.vor_der_tanne(m, f, p) {
             return;
@@ -630,7 +652,7 @@ impl Welt {
             let n = self.zufall.unter(4);
             for k in 0..=n {
                 let o = um(platz, w + k as f32 * 0.9, KREIS + 1. - (k % 2) as f32);
-                if self.karte.frei(o) {
+                if self.karte.frei(o) && !bude(o) {
                     p.push_back(Tun::Renn(o));
                 }
             }

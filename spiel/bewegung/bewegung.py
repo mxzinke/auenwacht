@@ -7,7 +7,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 from alltag import ball
-from arbeit import ARBEIT, HAMMER, SCHIEBER, ZANGE, anbau, kniefuss
+from arbeit import ARBEIT, HAMMER, SAEGEGANG, SCHIEBER, ZANGE, anbau, kniefuss
 from bau import DACH, LEITER, knien, schuh
 from dieb import DIEB, FLUG, beute
 from folgen import AUCH_KIND, EINMAL, KAMPF, NEU, Folge
@@ -32,7 +32,6 @@ CLIPS = {
     "gehen": (1.04, 1.30),
     "rennen": (0.74, 2.52),
     "faellen": (3.4, 0, "axt", "rechts", [1.14, 2.96]),
-    "saegen": (2.1, 0, "saege", "rechts", [0.48, 1.58]),
     "graben": (3.2, 0, "spaten", "rechts", [0.88]),
     "angeln": (12, 0, "angel", "rechts"),
     "jaeten": (2.8, 0),
@@ -81,6 +80,7 @@ def anschluss(f, name):
     winkel = {
         "schmieden": -1.08,
         "brechen": -1.22,
+        "eishacken": -1.22,
         "dreschen": -1.37,
         "schustern": -1.5,
         "schmieren": -1.2,
@@ -179,8 +179,6 @@ def anschluss(f, name):
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "pflastern":
         clip.update(zusatz=teil("pflasterstein", "ladung"))
-    if name == "saegen":
-        clip.update(zusatz=teil("saegestamm", f.namen[0], [0, 0.866, 0.68]))
     if name == "haemmern":
         ort, basis = griff(f, 10)
         clip.update(
@@ -313,12 +311,6 @@ class Pose:
             huefte = dreh * 0.37
             beuge = 0.125 + 0.54 * schlag
             blick, nick = -0.14, 0.31 + 0.22 * schlag
-        if name == "saegen":
-            hub = -cos(2 * a + 0.13 * sin(a) + 0.105 * sin(2 * a))
-            breit, versatz = 0.18, 0.16
-            x, y, z = 0.03 + 0.032 * hub, 0.84 - 0.017 * hub, 0.07 * hub
-            beuge, dreh, huefte = 0.62 + 0.075 * hub, 0.23 * hub, 0.08 * hub
-            blick, nick = -0.115, 0.77 + 0.045 * hub
         if name.startswith("halten"):
             y = 0.892 + 0.007 * cos(a)
             if schwer:
@@ -426,6 +418,11 @@ class Pose:
                 nick = 0.359 + 0.094 * cos(a - 0.16)
             elif name == "schieben":
                 beuge, dreh, nick = 0.215 + 0.012 * sin(2 * a), 0.046 * cos(a), 0.21
+            elif name == "reigen":
+                # Upright and springy, leaning out against the ribbon.
+                y -= 0.022 * cos(2 * a - 0.55)
+                beuge, neige, dreh = 0.02 + 0.03 * cos(2 * a), -0.05 + 0.05 * sin(a), 0.2 * cos(a - 0.34)
+                blick, nick = 0.3 + 0.16 * sin(a), -0.05 + 0.05 * cos(2 * a - 0.8)
             elif name == "tragen_eimer":
                 beuge, dreh, neige = 0.156, 0.048 * cos(a), 0.038 * sin(a)
             elif name in ("gehen_eimer", "gehen_eimer2"):
@@ -603,13 +600,6 @@ class Pose:
                 ziel = np.array([-0.294 + 0.24 * schlag, 1.304 + 0.12 * hol - 0.46 * schlag, 0.275 - 0.03 * hol + 0.12 * schlag])
                 if s > 0:
                     ziel += (r @ Y) * (0.192 - 0.027 * schlag)
-            if name == "saegen":
-                ziel = (
-                    np.array([0.151, 1.008 / m, 0.606 / m])
-                    if s > 0
-                    else np.array([-0.17, 1.025 / m, 0.371 + 0.198 * hub])
-                )
-                r = E
             if name == "graben":
                 r = ry(dreh) @ rx(2.62 + 0.31 * stich - 0.39 * wurf)
                 ziel = np.array(
@@ -766,7 +756,6 @@ class Pose:
             if s > 0 and clip["hand"] != "links":
                 if "zusatz" in clip and self.name not in (
                     "hacken",
-                    "saegen",
                     "graben",
                     "sicheln",
                     "saeen",
@@ -780,8 +769,8 @@ class Pose:
                     hand = r @ rx(0.14) @ basis.T
                 elif self.name in ("fegen", "ruehren", "tragen_eimer", "dreschen", "gabeln"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
-                elif self.name == "saegen":
-                    hand = rx(0.34) @ rz(-1.28) @ basis.T
+                elif self.name in SAEGEGANG:
+                    hand = r @ basis.T
                 elif clip["geraet"] in ("axt", "spitzhacke", "spaten", "angel"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 else:
@@ -863,7 +852,7 @@ class Pose:
                     pol += (X * 0.31 + Y * 1.72 - Z * 0.28) * weich((self.zeit - 0.1) / 0.166)
             if self.name in ESSEN or self.name in ("reden", "frieren", "spielen", "angeln", "rennen"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
-        if self.name in RAMME:
+        if self.name in RAMME or self.name == "haspeln":
             # The fist follows the forearm along the swing.
             pol = np.array([s * 1.1, -0.7, -0.6])
             for _ in range(6):

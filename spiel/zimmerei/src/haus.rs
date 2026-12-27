@@ -197,7 +197,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let licht = V(x - x.signum() * 0.74, 2.5 + sockel, t / 2. + 0.16);
     dorf::lampe(w, bau, licht);
     if mit_vordach {
-        w.lokal(Y * sockel, X, |w| vordach(w, x, t / 2., art == Forsthuette));
+        w.lokal(Y * sockel, X, |w| vordach(w, x, t / 2., (art == Forsthuette).then_some(geweih_an)));
     }
     if mit_gaube {
         w.lokal(Y * (traufe - TRAUFE), achse, |w| gaube(w, spannweite, k, if quer { -1. } else { 1. }, s, c, if eck == Eck::Ohne { 1.03 } else { 0.2 }));
@@ -216,6 +216,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
             }
             bau.platz("holz", V(b / 2. + 0.4, 0.15, if typ == 5 { -2.41 } else { -0.4 }), std::f32::consts::FRAC_PI_2);
         }
+        Uferhaus => fischerei::am_haus(w, bau.mass, x),
         Gaestekammer => bau.platz("gast", V(x, 0., t / 2. + 1.195), 0.),
         _ => {}
     }
@@ -326,7 +327,7 @@ fn anbau(w: &mut Werk, b: f32, t: f32) {
         }
     });
 }
-pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
+pub fn vordach(w: &mut Werk, x: f32, z: f32, zier: Option<fn(&mut Werk, V)>) {
     let a = V(x, 3.21, z - 0.114);
     let b = V(x, 2.72, z + 1.41);
     for r in [-1., 1.] {
@@ -344,10 +345,25 @@ pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
     }
     let p = V(x, 2.77, z + 1.768);
     w.block(0.855, Balken, EICHE, p - Z * 0.147, V(2.48, 0.243, 0.158));
-    if !geweih {
-        return;
+    if let Some(zier) = zier {
+        zier(w, p + Z * 0.02);
     }
-    geweih_an(w, p + Z * 0.02);
+}
+/// Hammer and iron crossed on the beam, the sign of those who work in stone.
+pub fn schlaegel_und_eisen(w: &mut Werk, p: V) {
+    for r in [-1., 1.] {
+        // The iron lies behind the hammer.
+        let p = p + Z * (0.085 + 0.03 * r);
+        let (stiel, kopf) = (V(0.62 * r, 0.785, 0.), V(0.785 * r, -0.62, 0.));
+        w.brett(0.98, EICHE * 1.9, p - stiel * 0.42, p + stiel * 0.46, 0.05);
+        let m = p + stiel * 0.36;
+        if r > 0. {
+            w.kasten(0.985, Eisen, METALL * 2.2, m, kopf * 0.17, stiel * 0.075, Z * 0.05);
+        } else {
+            let ring = |x: f32, d: f32| [stiel + Z, stiel - Z, -stiel - Z, -stiel + Z].map(|q| m + kopf * x + q * d);
+            w.zug(0.985, Eisen, METALL * 2.2, &[ring(-0.13, 0.045), ring(0.04, 0.05), ring(0.24, 0.008)], false);
+        }
+    }
 }
 /// The antlers of a stag on their board, the pride of the forester's lodge.
 fn geweih_an(w: &mut Werk, p: V) {
