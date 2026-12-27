@@ -3289,6 +3289,62 @@
         1.0
       ]
     },
+    "mann_kurbeln": {
+      "dauer": 5.75,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.7,
+        1.22,
+        3.4,
+        4.0,
+        4.6
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "mann_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "eimer",
+        "knochen": "mann_ball_blau",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "mann_dreschen": {
       "dauer": 1.8,
       "schleife": true,
@@ -7532,6 +7588,62 @@
         0.0,
         1.0
       ]
+    },
+    "frau_kurbeln": {
+      "dauer": 5.75,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.7,
+        1.22,
+        3.4,
+        4.0,
+        4.6
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "frau_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "eimer",
+        "knochen": "frau_ball_blau",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_dreschen": {
       "dauer": 1.8,
