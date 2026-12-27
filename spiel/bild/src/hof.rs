@@ -306,18 +306,24 @@ impl Hoefe {
         self.nimm(welt, haeuser, false);
         let stoffe = &haeuser.stoffe;
         let stiche: Vec<_> = leute.schlaege.iter().filter(|s| s.was == "stroh").map(|s| (s.ort, s.blick)).collect();
-        // One sees it steam all day in winter, else only while the morning is cool.
+        // One sees it steam all day in winter, else only while the morning is cool, less and less until the sun is up.
+        let stunde = welt.stunde();
         let kalt = match welt.jahreszeit() {
-            3 => true,
-            1 => welt.stunde() < 7.,
-            _ => !(9.5..20.5).contains(&welt.stunde()),
+            3 => 1.,
+            1 => (7. - stunde).clamp(0., 1.),
+            _ => (10. - stunde).max(stunde - 20.).clamp(0., 1.),
         };
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d()).map(|k| k.get_global_position());
         for (id, h) in &mut self.alle {
             for d in &mut h.dampf {
-                let steigt = kalt && h.steht >= h.von as f32 && kamera.is_some_and(|k| d.get_global_position().distance_squared_to(k) < 70. * 70.);
-                if d.is_emitting() != steigt {
+                let steigt = kalt > 0. && h.steht >= h.von as f32 && kamera.is_some_and(|k| d.get_global_position().distance_squared_to(k) < 70. * 70.);
+                if d.is_visible() != steigt || d.is_emitting() != steigt {
                     d.set_emitting(steigt);
+                    // Nor may an old cloud hang there until somebody looks.
+                    d.set_visible(steigt);
+                }
+                if steigt && (d.get_amount_ratio() - kalt).abs() > 0.04 {
+                    d.set_amount_ratio(kalt);
                 }
             }
             if !h.puppen.is_empty() {
