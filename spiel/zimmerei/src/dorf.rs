@@ -98,7 +98,15 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         Berghuette => {
             w.lokal(Y * sockel, X, |w| haus::vordach(w, tuer, z, Some(haus::schlaegel_und_eisen)));
             // What they brought down for the wall that never gets finished: rough stones beside the house, the large ones below.
-            for (l, y, vor, r) in [(1.55, 0., 0.42, 0.3), (2.1, 0., 0.5, 0.34), (2.7, 0., 0.43, 0.29), (3.18, 0., 0.5, 0.24), (1.82, 0.3, 0.36, 0.25), (2.4, 0.33, 0.38, 0.27), (2.9, 0.27, 0.34, 0.2)] {
+            for (l, y, vor, r) in [
+                (1.55, 0., 0.42, 0.3),
+                (2.1, 0., 0.5, 0.34),
+                (2.7, 0., 0.43, 0.29),
+                (3.18, 0., 0.5, 0.24),
+                (1.82, 0.3, 0.36, 0.25),
+                (2.4, 0.33, 0.38, 0.27),
+                (2.9, 0.27, 0.34, 0.2),
+            ] {
                 let c = V(1.24, 1.1, 0.92) * w.los.zw(0.85, 1.1);
                 gewerbe::bruchstueck(w, 0.968, V(-b / 2. - vor, y, l), r, c, true);
             }
