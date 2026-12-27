@@ -9,7 +9,7 @@ Umfasst: `Stoff::Ziegel`, `Stoff::Schindel`, `Stoff::Stroh`, `schneesaum.gdshade
 - `zimmerei/src/reet.rs`: Reet. `seite` (Lagen), `borte` (Rolle am Ortgang), `first` (Haube mit Ruten und Kreuzhölzern), `fell` macht aus Punkten eine weiche Haut.
 - `zimmerei/src/turm.rs`: `haut` deckt alles Runde, `kegel`, `sparren`. Auch für Burg, Ecktürme, Mühle, Brunnen und Kirche.
 - `zimmerei/src/haus.rs`: `giebel` und `gaube`. `zimmerei/src/dorf.rs`: `kamin`. `zimmerei/src/wetterhahn.rs`: der Hahn.
-- `zimmerei/src/schnee.rs`: `saum` sucht die offenen Dachkanten der fernen Form und legt Wulst und Zapfen darauf. Dazu `godot/shader/schneesaum.gdshader`.
+- `zimmerei/src/schnee.rs`: `saum` sucht die offenen Dachkanten der fernen Form und legt Wulst und Zapfen darauf. Am Ortgang verbindet `kanten` die Lagen zu einem Stück, unter der Firsthaube bleibt es frei. Dazu `godot/shader/schneesaum.gdshader`.
 - `godot/shader/haus.gdshader`: Nässe, Schnee, Reif, Licht auf First und Kanten, das Drehen des Hahns (`UV.x < -900` auf Eisen).
 - `HALT` in `godot/natur/schnee.gdshaderinc`: wie leicht Schnee abrutscht, für Dach und Wulst dieselbe Zahl.
 - `zimmerei/src/dachdecker.rs`: Leiter und Kniestellen. Die Regeln haben davon eine Tafel (`regeln/src/bauen/dach.rs`), die Probe `das_dach_steht_wie_gezeichnet` vergleicht und druckt sie neu. Eine geänderte Tafel verschiebt den ganzen Spielverlauf und kippt die Proben in `folgsam.rs`. Bei Reet darf das Bild deshalb bis 0,35 m abweichen, `klettern` (`bild/src/leute/klettern.rs`) gleicht es beim Absteigen aus.
@@ -42,9 +42,10 @@ Der Wetterhahn steht im Wind, zuckt in Böen und pendelt bei Flaute (Vertex-Teil
 | Uhrzeit | Abends glüht der First gegen das Licht, nachts fangen Kanten und First das Himmelslicht | zustaende |
 | Nachbarn | Steht einer nah, wird der Überstand gekürzt (`Bau::schmiege`), Wulst und Blei gehen mit | spiel, winter |
 
-Kosten, gemessen mit `passe` bei 2560x1664 gegen den Stand davor, Stand `hand`: »Dicht« 37,3 statt 37,1 ms nah, 47,5 statt 47,2 aus 40 m, 53,9 statt 53,6 aus 62 m. Winter 47,5 statt 47,7, 59,0 statt 58,1, 68,7 statt 67,4. Der Schneesaum allein war nicht messbar.
+Kosten, gemessen mit `passe` bei 2560x1664 gegen den Stand davor, Stand `hand`: »Dicht« 37,3 statt 37,1 ms nah, 47,5 statt 47,2 aus 40 m, 53,9 statt 53,6 aus 62 m. Winter 47,5 statt 47,7, 59,0 statt 58,1, 68,7 statt 67,4. Der Schneesaum allein war nicht messbar. Beim Einfügen noch einmal im Winter gegen den Stand ohne diese Dächer, »Chip«, acht Spiele nebenher: 96 statt 98 bis 99 ms nah, 122 statt 115 bis 118 aus 40 m, 129 statt 129 bis 133 aus 62 m, kein klarer Unterschied.
 
 ## Offen
+- Wo der Schnee am Ortgang anfängt, läuft der Wulst aus nächster Nähe in eine lange Spitze aus (`da` in `schneesaum.gdshader`, eine Ecke alle 0,45 m). Vorschlag: am Anfang rund abschließen.
 - Die runden Hauben haben wenige, große Ziegel, zwischen zweien bleibt aus nächster Nähe ein Spalt. Mehr Ziegel sprengen die Grenze der Burg (119000 Dreiecke, `burg_waechst_am_selben_ort`). Vorschlag: die Platten auf runden Dächern leicht wölben statt teilen.
 - Rauch treibt zu einem Teil immer in dieselbe Richtung (+X, etwas +Z), auch gegen den Wind: feste Schwerkraft in `bild/src/haeuser/rauch.rs`. Sie auf null zu setzen, genügt. Danach die Bildrate im Winter messen, denn eine Fahne vor der Kamera kostet allein bis zu 10 ms.
 - Regenwasser tropft nur von der untersten Traufe, nicht von Gauben und Vordächern (`traufe` in `haeuser/form.rs`).
