@@ -1,82 +1,44 @@
 use super::*;
 use dorf::{kamin, lampe, tisch};
-use fachwerk::GIEBEL as GIEBELTON;
-use land::{fass, unterstand};
+use land::unterstand;
 use platz::fleck;
 use std::f32::consts::{PI, TAU};
 
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
-        Stollen => stollen(w, bau),
+        Stollen => stollen::stollen(w, bau),
         Backstube => backstube(w, bau),
         Schmiede => schmiede(w, bau),
-        Braukeller => {
-            unterstand(w, 4.832, 5.824, 2.894, Ziegel, V(ROT.0 * 0.8, ROT.1 * 0.7, ROT.2 * 0.8));
-            w.block(0.629, Bruchstein, STEIN, V(0., 1.414, -2.61), V(4.406, 2.782, 0.28));
-            for r in [-1., 1.] {
-                land::schalung(w, X * (r * 2.226), -Z * r, 5.298, 1.942);
-                if r > 0. {
-                    fass(w, V(1.107, 0.012, -1.161), 0.964, 1.93);
-                } else {
-                    fass(w, V(-1.738, 0.012, 1.782), 0.405, 0.892);
-                }
-            }
-            // The kettle stands walled in over its fire, the stokehole towards the yard.
-            let k = V(-1.107, 0., -1.161);
-            let n = if w.nah { 16 } else { 8 };
-            w.kranz(0.2, Bruchstein, STEIN, k, &[(0.98, -0.3), (0.96, 0.9), (0.9, 0.98), (0.86, 0.98)], n);
-            w.kranz(0.728, Eisen, V(0.826, 0.282, 0.059), k, &[(0.86, 0.96), (0.93, 1.3), (0.93, 1.75), (0.88, 1.94)], 14);
-            let f = k + Z * 0.98;
-            for r in [-1., 1.] {
-                w.block(0.21, Bruchstein, STEIN, f + V(0.37 * r, 0.28, 0.), V(0.22, 0.6, 0.36));
-            }
-            w.block(0.212, Bruchstein, STEIN * 1.08, f + V(0., 0.65, 0.), V(1.02, 0.17, 0.38));
-            w.block(0.214, Bruchstein, STEIN * 0.8, f + V(0., 0.05, 0.05), V(0.56, 0.1, 0.42));
-            w.block(0.1, Erde, METALL * 0.1, f + V(0., 0.33, -0.1), V(0.54, 0.5, 0.12));
-            bau.platz("feuer", f + V(0., 0.12, 0.06), 0.);
-            w.kranz(0.729, Eisen, V(0.826, 0.282, 0.059), V(-1.107, 1.934, -1.161), &[(0.869, 0.), (0.669, 0.387), (0.239, 0.673), (0.239, 4.4)], 14);
-            bau.rauch.push([-1.107, 6.4, -1.161]);
-            hopfen(w, 4.832, 5.824, 2.894);
-            // The mash tun, open and full.
-            let p = V(-0.25, 0.012, 1.27);
-            let n = if w.nah { 18 } else { 8 };
-            w.kranz(0.668, Brett, HOLZ, p, &[(0.36, 0.), (0.385, 0.3), (0.4, 0.64), (0.365, 0.64), (0.34, 0.1)], n);
-            w.kranz(0.8, Erde, V(0.42, 0.27, 0.12), p, &[(0.36, 0.13), (0., 0.14)], n);
-            if w.nah {
-                for h in [0.12, 0.5] {
-                    let r = 0.372 + 0.03 * h;
-                    w.kranz(0.963, Eisen, METALL, p, &[(r + 0.008, h), (r + 0.01, h + 0.05)], n);
-                }
-            }
-            bau.platz("bottich", p, 0.);
-            bau.platz("korn", V(1.57, 0., 1.55), 0.);
-            bau.platz("bier", V(1.57, 0., 0.35), 0.);
-            lampe(w, bau, V(2.218, 2.393, 2.886));
-        }
+        Braukeller => brauhaus::brauhaus(w, bau),
         Karrenschuppen => {
             unterstand(w, 5.88, 5.846, 3.188, Schindel, GRAUHOLZ);
+            rampe(w);
             land::schalung(w, -Z * 2.732, -X, 5.623, 3.034);
             for r in [-1., 1.] {
                 land::schalung(w, X * (r * 2.708), -Z * r, 5.367, 1.617);
-                rad(w, V(r * 2.103, 0.71, 2.941), 0.704);
-                w.lokal(X * (r * 1.374), X, |w| {
+                // Spare wheels lean at the corner posts, clear of the two carts that roll in between them.
+                lehnrad(w, V(r * 2.245, 0.735, 3.04), V(0., 0.994, -0.107), 0.68, 0.963);
+                w.lokal(X * (r * GESTELL), X, |w| {
                     for j in [-1., 1.] {
-                        w.brett(0.948, EICHE, V(j * 0.694, 0.488, -2.472), V(j * 0.694, 0.488, 1.882), 0.161);
+                        w.brett(0.948, EICHE, V(j * 0.39, 0.488, -2.472), V(j * 0.39, 0.488, 1.882), 0.161);
                     }
                     for z in [-1.987, 1.467] {
-                        w.block(0.941, Brett, HOLZ, V(0., 0.208, z), V(1.867, 0.415, 0.253));
+                        w.block(0.941, Brett, HOLZ, V(0., 0.208, z), V(1.04, 0.415, 0.253));
                     }
                 });
+                // Where the wheels would run into the boards a beam stops them.
+                w.brett(0.95, EICHE, V(r * BUCHT - 0.62, 0.05, -1.96), V(r * BUCHT + 0.62, 0.05, -1.96), 0.13);
+                bau.platz("karren", V(r * BUCHT, DIELE, EINGESTELLT - 1.19), 0.);
             }
             // On the left rack a new cart: bed and shafts are done, one wheel still lacks its rim.
-            let o = V(-1.374, 0.65, -0.62);
+            let o = V(-GESTELL, 0.65, -0.62);
             for z in [-1.55, 0.15] {
-                w.block(0.949, Balken, EICHE, V(o.0, 0.61, z), V(1.6, 0.08, 0.1));
+                w.block(0.949, Balken, EICHE, V(o.0, 0.61, z), V(0.98, 0.08, 0.1));
             }
             // Boards across the right one, so that things can be put down there.
             for i in 0..12 {
                 let c = HOLZ * [0.9, 1.06, 0.97, 0.84][i % 4];
-                w.block(0.949, Brett, c, V(1.374 + [0., 0.03, -0.02][i % 3], 0.588, -2.2 + 0.295 * i as f32), V(1.62, 0.036, 0.27));
+                w.block(0.949, Brett, c, V(GESTELL + [0., 0.03, -0.02][i % 3], 0.588, -2.2 + 0.295 * i as f32), V(0.98, 0.036, 0.27));
             }
             for r in [-1., 1.] {
                 w.balken(0.95, Balken, EICHE, o + V(r * 0.36, 0.05, -1.35), o + V(r * 0.36, 0.05, 1.15), 0.075, 0.085);
@@ -94,93 +56,117 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                     w.brett(0.955, HOLZ * 1.1, nabe + d * 0.09, nabe + d * 0.45, 0.042);
                 }
                 // Shavings where it was planed.
-                platz::wehe(w, V(0., 0.013, 0.2), 0.55, 0.85, 0.02, V(2., 1.35, 0.72), &platz::Boden::von(art));
+                platz::wehe(w, V(-1.35, 0.013, 1.6), 0.4, 0.55, 0.02, V(2., 1.35, 0.72), &platz::Boden::von(art));
             }
             // The wheelwright's old masterpiece hangs in the gable.
             wagenrad(w, V(0., 4.02, 2.98), 0.62, 0.95);
-            bau.platz("karren", V(0., 0., 1.886), 0.);
             lampe(w, bau, V(2.698, 2.536, 2.923));
         }
         _ => unreachable!(),
     }
 }
-/// Hops climb the posts and hang along the beams, and steam leaves through a louvre on the ridge.
-fn hopfen(w: &mut Werk, b: f32, t: f32, h: f32) {
-    let first = h + 0.94 * b / 2.;
-    let m = V(0., first, 0.75);
+/// The two bays of the cart shed, left and right of its middle, and the racks beyond them (regeln::karren has the same).
+pub const BUCHT: f32 = 0.8;
+/// The boards of an open workshop over the ground it stands on.
+pub const DIELE: f32 = 0.013;
+const GESTELL: f32 = 2.12;
+/// So far in stands whoever pushes a cart to its place, measured from the middle of the shed.
+pub const EINGESTELLT: f32 = 0.12;
+/// Half its width, where it leaves the floor, how long it is and how steep.
+const AUFFAHRT: (f32, f32, f32, f32) = (1.52, 3.02, 3.4, 0.3);
+/// How high the ramp of the cart shed is at a place, measured from its floor. On level ground it lies in the grass.
+pub fn auffahrt([x, z]: [f32; 2]) -> Option<f32> {
+    let (breit, vorn, lang, steil) = AUFFAHRT;
+    (x.abs() < breit && (0. ..lang).contains(&(z - vorn))).then(|| DIELE - steil * (z - vorn))
+}
+/// Beaten earth between two rows of stones, up to the floor where the shed stands above the street.
+fn rampe(w: &mut Werk) {
+    let (breit, vorn, lang, steil) = AUFFAHRT;
+    let boden = platz::Boden::von(Karrenschuppen);
+    let punkt = |x: f32, z: f32| V(x * breit, DIELE - steil * z, vorn + z);
+    let (nx, nz) = if w.nah { (6, 9) } else { (1, 1) };
+    let x = |i: usize| 2. * i as f32 / nx as f32 - 1.;
+    let z = |j: usize| lang * j as f32 / nz as f32;
+    for (i, j) in (0..nx).flat_map(|i| (0..nz).map(move |j| (i, j))) {
+        let q = [punkt(x(i), z(j)), punkt(x(i), z(j + 1)), punkt(x(i + 1), z(j + 1)), punkt(x(i + 1), z(j))];
+        w.zertreten(|w| w.flaeche(0.03, Erde, BODEN, &q));
+        // From the dark floor out to the bleached yard. The wheels run in the same two pairs of ruts every day.
+        let ton = |p: V| {
+            let rad = [-1., 1.].iter().flat_map(|r| [-1., 1.].map(|s| (p.0 - r * BUCHT - s * 0.573).abs())).fold(9f32, f32::min);
+            let c = boden.ton(V(0.6, 0., 3.6)) * (0.76 + 0.24 * (rad / 0.2).min(1.));
+            let hell = ((p.2 - vorn) / lang * 1.5).clamp(0., 1.);
+            V(c.0 * (1. + 1.7 * hell), c.1 * (1. + 1.45 * hell), c.2 * (1. + 0.7 * hell))
+        };
+        w.toene(Erde, &q.map(ton));
+    }
     for r in [-1., 1.] {
-        for z in [-1., 1.] {
-            w.pfahl(0.922, m + V(r * 0.42, -0.35, z * 0.42), 1.62, 0.13);
+        let q = [punkt(r, 0.) - Y * 1.6, punkt(r, lang) - Y * 0.6, punkt(r, lang), punkt(r, 0.)];
+        w.flaeche(0.03, Bruchstein, STEIN * 0.95, &if r > 0. { [q[1], q[0], q[3], q[2]] } else { q });
+        let n = if w.nah { 11 } else { 1 };
+        for j in 0..n {
+            let u = |k: f32| punkt(r, lang * k / n as f32);
+            let (hoch, c) = (w.los.zw(0.05, 0.11), STEIN * w.los.zw(0.7, 1.08));
+            w.balken(0.055, Bruchstein, c, u(j as f32 + 0.03) - Y * 0.1, u(j as f32 + 0.97) - Y * 0.1, 0.2 + hoch, 0.2);
         }
     }
-    for i in 0..if w.nah { 4 } else { 1 } {
-        let hoch = if w.nah { 0.07 } else { 0.5 };
-        w.block(0.93, Brett, GIEBELTON, m + Y * (if w.nah { 0.52 + i as f32 * 0.19 } else { 0.8 }), V(0.92, hoch, 0.92));
-    }
-    w.block(0.935, Balken, EICHE, m + Y * 1.27, V(1.06, 0.12, 1.06));
-    w.kranz(0.94, Eisen, KUPFER, m + Y * 1.3, &[(0.78, 0.), (0.5, 0.26), (0.3, 0.66), (0.1, 1.1), (0.11, 1.2), (0., 1.42)], if w.nah { 16 } else { 7 });
-    let mut ranke = |a: V, e: V, n: i32| {
-        for i in 0..if w.nah { n } else { n / 4 } {
-            let t = (i as f32 + w.los.zw(0.2, 0.8)) / if w.nah { n } else { n / 4 } as f32;
-            let p = a + (e - a) * t + V(w.los.zw(-0.12, 0.12), w.los.zw(-0.24, 0.06), w.los.zw(0.05, 0.17));
-            let gruen = V(0.26, 0.46, 0.06) * w.los.zw(0.6, 1.4);
-            let r = if w.nah { 0.13 } else { 0.24 };
-            // Hops die back in autumn and climb up again in spring.
-            w.pflanze(i as usize, |w| {
-                w.laub(p - Y * r * 0.9, p + Y * r * 0.7, gruen, r);
-                if w.nah && i % 2 == 0 {
-                    w.laub(p + V(0.05, -0.26, 0.05), p + V(0.05, -0.08, 0.05), V(0.95, 1.15, 0.26), 0.055);
-                }
-            });
-        }
-    };
-    let (x, z) = (b / 2. - 0.14, t / 2. - 0.05);
-    ranke(V(-x, h - 0.1, z), V(x, h - 0.1, z), 34);
-    ranke(V(-x, 0.2, z), V(-x, h, z), 22);
-    ranke(V(x, 0.2, z), V(x, h, z), 22);
 }
 pub fn rad(w: &mut Werk, p: V, r: f32) {
     wagenrad(w, p, r, 0.963);
 }
 
 pub fn wagenrad(w: &mut Werk, p: V, r: f32, zeit: f32) {
-    let n = if w.nah { 16 } else { 8 };
-    let punkt = |j| {
+    lehnrad(w, p, Y, r, zeit)
+}
+/// A cart wheel that leans: `auf` is the way up in its plane. Six felloes bent round, an iron tyre shrunk on, eight spokes and the nave.
+fn lehnrad(w: &mut Werk, p: V, auf: V, r: f32, zeit: f32) {
+    let n = if w.nah { 24 } else { 8 };
+    let q = X.kreuz(auf);
+    let punkt = |j: usize| {
         let a = j as f32 * TAU / n as f32;
-        X * a.cos() + Y * a.sin()
+        X * a.cos() + auf * a.sin()
     };
-    for i in 0..n {
-        let a = punkt(i);
-        let b = punkt(i + 1);
-        if !w.nah {
-            for f in [-1., 1.] {
-                let (a, b) = if f > 0. { (a, b) } else { (b, a) };
+    if !w.nah {
+        for i in 0..n {
+            let (a, b) = (punkt(i), punkt(i + 1));
+            for (a, b) in [(a, b), (b, a)] {
                 w.flaeche(zeit, Balken, EICHE, &[p + a * r * 0.784, p + a * r, p + b * r, p + b * r * 0.784]);
             }
-            continue;
         }
-        w.balken(zeit, Balken, HOLZ, p + a * (r * 0.92), p + b * (r * 0.92), 0.143 * r, 0.218 * r);
-        w.balken(zeit, Eisen, METALL, p + a * r, p + b * r, 0.037 * r, 0.231 * r);
-        if i % 2 == 0 {
-            w.brett(zeit, HOLZ, p, p + a * r * 0.913, r * 0.091);
-        }
-    }
-    if w.nah {
-        w.rund(zeit, Balken, EICHE, p - Z * r * 0.213, p + Z * r * 0.212, r * 0.158);
-    } else {
         for i in 0..3 {
             let d = punkt(i) * r;
-            w.tafel(zeit, Balken, HOLZ, p, d, Z.kreuz(d) * 0.064);
+            w.tafel(zeit, Balken, HOLZ, p, d, q.kreuz(d) * 0.064);
+        }
+        return;
+    }
+    let (innen, holz, aussen) = (r * 0.835, r * 0.965, r * 1.016);
+    let (dick, eisen) = (q * (0.105 * r), q * (0.115 * r));
+    for i in 0..n {
+        let (a, b) = (punkt(i), punkt(i + 1));
+        let ton = HOLZ * [1.04, 0.9, 1.1, 0.96, 1.06, 0.88][i / 4];
+        let mut rund = |stoff, c, o: V, d: V, r: f32, s: f32| {
+            let (a, b) = if s > 0. { (a, b) } else { (b, a) };
+            w.gebogen(zeit, stoff, c, &[o + a * r - d, o + b * r - d, o + b * r + d, o + a * r + d], &[a * s, b * s, b * s, a * s], 0.);
+        };
+        rund(Eisen, METALL, p, eisen, aussen, 1.);
+        rund(Balken, ton * 0.8, p, dick, innen, -1.);
+        for s in [-1., 1.] {
+            let (a, b) = if s > 0. { (a, b) } else { (b, a) };
+            let o = p + dick * s;
+            w.flaeche(zeit, Balken, ton, &[o + a * innen, o + a * holz, o + b * holz, o + b * innen]);
+            let o = p + eisen * s;
+            w.flaeche(zeit, Eisen, METALL, &[o + a * holz * 0.985, o + a * aussen, o + b * aussen, o + b * holz * 0.985]);
+        }
+        if i % 3 == 0 {
+            w.brett(zeit, HOLZ, p + a * r * 0.1, p + a * r * 0.86, r * 0.085);
         }
     }
+    w.rund(zeit, Balken, EICHE, p - q * (r * 0.2), p + q * (r * 0.2), r * 0.158);
+    w.rund(zeit, Eisen, METALL, p - q * (r * 0.213), p + q * (r * 0.213), r * 0.085);
 }
-/// How far one looks into the mountain, and how wide and high the way is there.
-const TIEF: f32 = 2.7;
-const GANG: [f32; 2] = [1.72, 3.05];
 type Reihen = Vec<Vec<(V, f32)>>;
 /// Two rows for each bed of a crag, its foot and its upper edge, and its top; how dark a corner is goes with it.
 fn lagen(nah: bool, p: V, m: V, fuss: f32) -> (Reihen, V) {
-    let (n, k) = if nah { (17, if m.1 > 2. { 4 } else { 3 }) } else { (7, 2) };
+    let (n, k) = if nah { (17, if m.1 > 2. { 4 } else { 3 }) } else { (7, if p.1 > 1. { 1 } else { 2 }) };
     let mut los = Los(p.0.to_bits() as u64 * 31 + p.2.to_bits() as u64 * 7 + p.1.to_bits() as u64);
     let phase = [los.zw(0., TAU), los.zw(0., TAU), los.zw(0., TAU)];
     let mut reihen: Reihen = vec![];
@@ -247,13 +233,20 @@ fn lagen(nah: bool, p: V, m: V, fuss: f32) -> (Reihen, V) {
 /// with a steep face, a narrow ledge on top and here and there a cleft between two.
 /// `fuss`: how deep it goes down into the ground.
 pub fn berg(w: &mut Werk, p: V, m: V, fuss: f32, hohl: bool) {
+    let [weit, hoch] = [stollen::GANG[0] + 0.12, stollen::GANG[1] + 0.5];
     let frei = |mut q: V| {
-        if hohl && q.1 < GANG[1] + 0.5 {
+        if !hohl {
+            return q;
+        }
+        if p.1 > 0. && q.0.abs() < 2.15 {
+            // What lies over the way in lies on its roof, however deep the block reaches.
+            q.1 = q.1.max(stollen::DACH - 0.06);
+        } else if q.1 < hoch {
             // Behind its end and beside it too: from there a face would run slantwise through a corner.
             if p.0.abs() <= 1. {
-                q.2 = q.2.min(-TIEF - 0.1);
-            } else if q.0.abs() < GANG[0] + 0.12 {
-                q.0 = (GANG[0] + 0.12) * p.0.signum();
+                q.2 = q.2.min(-2.8);
+            } else if q.0.abs() < weit {
+                q.0 = weit * p.0.signum();
             }
         }
         q
@@ -343,160 +336,6 @@ pub fn bruchstueck(w: &mut Werk, f: f32, p: V, r: f32, c: V, fels: bool) {
 }
 /// Marks living rock for the shader.
 pub const LEBEND: f32 = 1000.;
-const ERZ: [V; 3] = [V(0.4, 0.34, 0.31), V(0.52, 0.3, 0.2), V(0.28, 0.27, 0.28)];
-fn stollen(w: &mut Werk, bau: &mut Bau) {
-    // A crag of many broken blocks leans over the recessed timber portal.
-    for (x, y, z, b, h, t) in [
-        (-1.95, 0., -2.7, 2.0, 3.5, 1.7),
-        (0.2, 0., -2.9, 2.3, 4.7, 1.9),
-        (2.0, 0., -2.6, 1.9, 3.9, 1.8),
-        (-2.75, 0., -0.9, 0.95, 2.7, 1.5),
-        (2.75, 0., -0.8, 0.95, 2.4, 1.5),
-        (-2.95, 0., 0.7, 0.75, 1.5, 0.95),
-        (2.95, 0., 0.9, 0.7, 1.15, 0.9),
-        (-0.8, 3.1, -1.5, 1.25, 1.15, 0.95),
-        (1.1, 3.05, -1.4, 1.15, 0.95, 0.9),
-        (-2.3, 2.2, -1.6, 0.95, 1.2, 0.95),
-        (2.35, 2.0, -1.5, 0.85, 1.25, 0.9),
-    ] {
-        berg(w, V(x, y, z), V(b, h, t), -0.4, true);
-    }
-    if w.nah {
-        // What broke off lies at the foot.
-        for j in 0..34 {
-            let p = V(w.los.zw(2.35, 3.4) * if j % 2 == 0 { 1. } else { -1. }, 0., w.los.zw(0.5, 3.5));
-            let r = w.los.zw(0.09, 0.36);
-            let c = V(1.02, 0.97, 0.9) * w.los.zw(0.75, 1.05);
-            bruchstueck(w, 0.073, p, r, c, true);
-        }
-    }
-    // The way in: rough rock that loses the daylight within a few steps.
-    let [x, h] = GANG;
-    let n = if w.nah { 5 } else { 1 };
-    let licht = |k: usize| V(1.35, 1.08, 0.85) * (0.24 + 0.76 * (1. - k as f32 / n as f32).powf(1.5));
-    let ring = |k: usize| {
-        let (z, v) = (-0.5 - (TIEF - 0.5) * k as f32 / n as f32, 0.07 * (k as f32 * 2.3).sin());
-        [V(-x, -0.02, z), V(-x + v, h * 0.55, z), V(-x * 0.86, h, z), V(x * 0.86, h - v * 0.5, z), V(x + v, h * 0.55, z), V(x, -0.02, z)]
-    };
-    for k in 0..n {
-        let (a, b) = (ring(k), ring(k + 1));
-        for i in 0..6 {
-            let j = (i + 1) % 6;
-            w.flaeche(0.163, Erde, licht(k), &[b[i], b[j], a[j], a[i]]);
-            w.toene(Erde, &[licht(k + 1), licht(k + 1), licht(k), licht(k)]);
-            if i < 5 {
-                w.bild(Erde, &[[LEBEND, 0.]; 4]);
-            }
-        }
-    }
-    let mut ende = ring(n);
-    ende.reverse();
-    w.flaeche(0.163, Erde, licht(n), &ende);
-    w.bild(Erde, &[[LEBEND, 0.]; 6]);
-    if w.nah {
-        // Where they left off yesterday: the vein runs up the face, and what fell from it lies below.
-        let rand =
-            |j: usize, r: f32| V(-1.5 + 0.375 * j as f32, 0.7 + 0.23 * j as f32 + 0.1 * (j as f32 * 2.7).sin() + r * (0.13 + 0.07 * (j as f32 * 1.9 + r).sin()), -TIEF + 0.02);
-        for j in 0..8 {
-            w.flaeche(0.165, Erde, V(0.62, 0.3, 0.15), &[rand(j, -1.), rand(j + 1, -1.), rand(j + 1, 1.), rand(j, 1.)]);
-            w.bild(Erde, &[[LEBEND, 0.]; 4]);
-        }
-        for j in 0..9 {
-            let u = j as f32;
-            let r = 0.15 + 0.06 * (u * 2.9).sin();
-            bruchstueck(w, 0.165, V((u * 5.3).sin() * 1.2, 0., -TIEF + 0.2 + 0.25 * (u * 1.7).cos().abs()), r, ERZ[j % 3] * 1.6, true);
-        }
-    }
-    if w.nah {
-        for (i, z) in [-1.2, -1.95].into_iter().enumerate() {
-            let c = 1.05 - 0.4 * i as f32;
-            for r in [-1., 1.] {
-                w.brett(0.28, EICHE * c, V(r * 1.6, 0., z), V(r * 1.42, 2.86, z), 0.22);
-            }
-            w.brett(0.35, HOLZ * c, V(-1.6, 2.88, z), V(1.6, 2.88, z), 0.22);
-        }
-    }
-    // A second light, further in.
-    lampe(w, bau, V(1.18, 2.12, -0.93));
-    for r in [-1., 1.] {
-        w.block(0.416, Brett, EICHE, V(1.99 * r, 1.465, -0.023), V(0.112, 2.93, 1.19));
-        w.block(0.432, Balken, EICHE, V(1.857 * r, 3.081, -0.204), V(0.178, 0.277, 1.964));
-    }
-    w.block(0.426, Brett, EICHE, V(0., 3.282, -0.463), V(4.024, 0.142, 2.427));
-    for i in 0..3 {
-        if !w.nah && i != 2 {
-            continue;
-        }
-        let p = Z * (i as f32 * 0.534 - 0.541);
-        for r in [-1., 1.] {
-            let q = p + X * (r * 1.963);
-            w.brett(0.27, EICHE, q, q + V(-0.334 * r, 3.031, 0.), 0.296);
-            w.brett(0.379, HOLZ, q + V(-0.176 * r, 2.053, 0.), q + V(-1.032 * r, 2.968, 0.), 0.213);
-        }
-        w.block(0.347, Balken, HOLZ, p + Y * 3.097, V(4.298, 0.298, 0.326));
-    }
-    for j in -4..9 {
-        if !w.nah && (j < 0 || j % 2 != 0) {
-            continue;
-        }
-        if w.nah && j >= 0 {
-            for r in [-1., 1.] {
-                let p = V(r * 0.806, 0.123, j as f32 * 0.486 - 0.404);
-                w.rund(0.222, Eisen, METALL, p, p + Y * 0.037, 0.043);
-            }
-        }
-        w.block(0.19, Balken, EICHE * if j < 0 { 0.6 + 0.14 * j as f32 } else { 1. }, V(0., 0.065, j as f32 * 0.486 - 0.404), V(1.863, 0.131, 0.133));
-    }
-    for r in [-1., 1.] {
-        w.block(0.212, Brett, HOLZ, V(0.622 * r, 0.154, 1.686), V(0.271, 0.064, 4.37));
-        w.block(0.226, Eisen, METALL, V(0.622 * r, 0.194, 1.686), V(0.102, 0.019, 4.37));
-        if w.nah {
-            // On into the dark.
-            w.block(0.212, Brett, HOLZ * 0.5, V(0.622 * r, 0.154, -1.5), V(0.271, 0.064, 2.));
-            w.block(0.226, Eisen, METALL * 0.6, V(0.622 * r, 0.194, -1.5), V(0.102, 0.019, 2.));
-        }
-        w.pfahl(0.33, V(2.638, 0., r * 0.664), 1.566, 0.138);
-        w.lokal(V(r * 0.622, 0.477, 1.946), Z, |w| {
-            for j in [-1., 1.] {
-                rad(w, X * (0.524 * j), 0.279);
-            }
-        });
-    }
-    w.rund(0.438, Balken, HOLZ, V(2.638, 1.329, -0.811), V(2.638, 1.329, 0.863), 0.316);
-    w.dreh(bau, V(2.638, 1.329, 0.874), Z, |w| rad(w, X * 0., 0.618));
-    for r in [-1., 1.] {
-        let a = V(0., 0.477, 1.946 + 0.524 * r);
-        w.rund(0.966, Eisen, METALL, a - X * 0.643, a + X * 0.643, 0.082);
-        w.block(0.967, Balken, EICHE, a + Y * 0.08, V(1.078, 0.14, 0.189));
-    }
-    let p = V(0., 0.993, 1.946);
-    w.block(0.969, Brett, HOLZ, p, V(1.12, 0.841, 1.64));
-    for j in [-1., 1.] {
-        w.block(0.974, Eisen, METALL, p + Y * (j * 0.297), V(1.17, 0.098, 1.664));
-    }
-    // Heaped with ore, not closed with a lid.
-    w.block(0.982, Erde, METALL, p + Y * 0.36, V(1.048, 0.017, 1.476));
-    let zahl = if w.nah { 46 } else { 6 };
-    for j in 0..zahl {
-        let u = V(w.los.zw(-1., 1.), 0., w.los.zw(-1., 1.));
-        let r = if w.nah { w.los.zw(0.08, 0.15) } else { 0.32 };
-        let hoch = 0.15 * (1. - u.0 * u.0) * (1. - u.2 * u.2);
-        let o = p + V(u.0 * (0.5 - r * 0.8), 0.35 + hoch, u.2 * (0.72 - r * 0.8));
-        let c = ERZ[j % 3] * w.los.zw(0.8, 1.2);
-        bruchstueck(w, 0.982, o, r, c * 2.2, true);
-    }
-    // The heap where the lumps are broken up.
-    for j in 0..if w.nah { 34 } else { 7 } {
-        let q = ((j as f32 + 0.5) / if w.nah { 34. } else { 7. }).sqrt();
-        let d = kreis(j as f32 * 2.4) * q;
-        let c = ERZ[j % 3];
-        let r = if w.nah { [0.2, 0.15, 0.24][j % 3] } else { 0.3 };
-        bruchstueck(w, 0.074, V(2.12 + d.0 * 0.95, 0.42 * (1. - q * q) - 0.03, 3.4 + d.2 * 0.36), r, c * 2.2, true);
-    }
-    bau.platz("eisen", p + Y * 0.5, 0.);
-    bau.platz("kohle", V(-2.32, 0., 2.122), 0.);
-    lampe(w, bau, V(-1.54, 2.314, 0.89));
-}
 fn backstube(w: &mut Werk, bau: &mut Bau) {
     let p = V(0., 0., -0.472);
     // The oven stands in the open, only the baker has a roof.

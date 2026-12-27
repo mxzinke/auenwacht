@@ -402,11 +402,12 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
         w.flaeche(0.936, Glas, FENSTER, &[m, m + a * (r + 0.06), m + b * (r + 0.06)].map(|p| p + Z * 0.02));
         let z = Z * 0.075;
         let breit = 0.085;
+        // Its flanks reach far enough in for a round wall.
         w.flaeche(0.944, Balken, rahmen, &[m + a * (r + breit) + z, m + b * (r + breit) + z, m + b * r + z, m + a * r + z]);
-        w.flaeche(0.944, Balken, rahmen * 0.8, &[m + a * (r + breit) - Z * 0.02, m + b * (r + breit) - Z * 0.02, m + b * (r + breit) + z, m + a * (r + breit) + z]);
+        w.flaeche(0.944, Balken, rahmen * 0.8, &[m + a * (r + breit) - Z * 0.05, m + b * (r + breit) - Z * 0.05, m + b * (r + breit) + z, m + a * (r + breit) + z]);
     }
     for j in [-1., 1.] {
-        stiel(w, 0.943, rahmen, p + V(j * (r + 0.042), hoch * 0.5, 0.03), V(0.085, hoch, 0.09));
+        stiel(w, 0.943, rahmen, p + V(j * (r + 0.042), hoch * 0.5, 0.0125), V(0.085, hoch, 0.125));
     }
     w.block(0.945, Balken, rahmen, p + V(0., -0.03, 0.05), V(b + 0.26, 0.075, 0.17));
     w.tafel(0.948, Balken, rahmen * 0.75, p + V(0., (h - 0.02) * 0.5, 0.032), Y * ((h - 0.02) * 0.5), -X * 0.022);

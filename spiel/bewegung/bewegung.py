@@ -60,7 +60,7 @@ KIND.update(AUCH_KIND)
 
 
 def anschluss(f, name):
-    if (name in DIEB or name in RAMME) and f.art != "mann":
+    if (name in DIEB or name in RAMME or name == "fiedeln") and f.art != "mann":
         return
     if name not in KIND and f.art == "kind":
         return
@@ -109,6 +109,8 @@ def anschluss(f, name):
         "wachgang": -0.68,
         "wache_stehen": -0.24,
         "wachgang_tag": -0.68,
+        "gehen_stab": -0.4,
+        "fiedeln": 0.2,
         "wache_stehen_tag": -0.24,
         "anstossen": -0.16,
         "verkaufen": 0.24,
@@ -207,14 +209,15 @@ def anschluss(f, name):
     if name in EIMER:
         for feld, i in [("zusatz", 31), ("dritter", 32)][: 1 if name in ("gehen_eimer", "giessen", "lachen_eimer") else 2]:
             clip[feld] = teil("eimer", f.namen[i])
-    if name.removesuffix("_tag") in ("wachgang", "wache_stehen"):
+    if name.removesuffix("_tag") in ("wachgang", "wache_stehen", "gehen_stab"):
         clip["ort"] = (ort - drehung.T @ Y * 0.49).tolist()
-    if name in KAMPF or name in ZANGE or name in ("wachgang", "wache_stehen", "bogen_stehen") or name in LATERNE:
+    if name in KAMPF or name in ZANGE or name in ("wachgang", "wache_stehen", "bogen_stehen", "fiedeln") or name in LATERNE:
         ort, basis = griff(f, 10)
         clip["zusatz"] = dict(
             geraet="zange" if name in ZANGE else {
                 "schuss": "bogen",
                 "bogen_stehen": "bogen",
+                "fiedeln": "fiedel",
                 "wachgang": "laterne",
                 "wache_stehen": "laterne",
             }.get(name, "laterne" if name in LATERNE else "schild"),
@@ -779,6 +782,10 @@ class Pose:
                 hand = rahmen(ziel - self.p[b], Y) @ basis.T
             if not clip["geraet"]:
                 hand = r @ basis.T
+            if self.name == "laeuten":
+                # The fist lies in line with the forearm, half way between it and the rope.
+                self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
+                hand = rahmen(einheit(ziel - self.p[b + 1]) + r[:, 2] * 0.5, Y) @ basis.T
             if (
                 self.name.startswith("paartanz")
                 or self.name == "schoepfen"
@@ -922,6 +929,8 @@ class Pose:
             curl = 0.82
         if self.name in ("jonglieren", "verkaufen"):
             curl = 0.56
+        if self.name == "fiedeln" and s > 0:
+            curl = 1.05 + 0.2 * sin(7 * tau * self.zeit / clip["dauer"])
         if self.name == "musizieren":
             curl += 0.026 * (1 + sin((9 + s) * tau * self.zeit / clip["dauer"]))
         if self.name == "sicheln" and s > 0:

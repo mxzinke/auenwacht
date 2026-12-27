@@ -29,16 +29,20 @@ mod gewicht;
 mod gewitter;
 #[cfg(werkzeug)]
 mod gliedmass;
+mod glockenturm;
 mod greifen;
+mod grube;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
 mod hausrat;
 mod heil;
+mod herberge;
 mod hof;
 #[cfg(test)]
 mod jahreslauf;
 mod kamera;
+mod karren;
 mod kirche;
 mod klickprobe;
 mod lampen;
@@ -54,6 +58,7 @@ mod merkblatt;
 mod messung;
 mod naht;
 mod nebenan;
+mod pfeile;
 mod platzsuche;
 mod rat;
 mod raubzeug;
@@ -62,6 +67,7 @@ mod requisiten;
 mod schau;
 mod schein;
 mod schirm;
+mod sehne;
 mod spaene;
 mod spiel;
 mod spur;
@@ -69,6 +75,7 @@ mod spuren;
 mod standfuss;
 mod strecke;
 mod tafel;
+mod tauben;
 mod texte;
 mod tiere;
 mod ton;
@@ -131,6 +138,7 @@ struct Teile {
     brunnen: brunnen::Brunnenwerk,
     eisloecher: eisloch::Eisloecher,
     boote: boote::Boote,
+    gruben: grube::Gruben,
     geraetschaft: geraetschaft::Geraetschaft,
     gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,

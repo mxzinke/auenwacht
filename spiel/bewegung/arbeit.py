@@ -40,6 +40,8 @@ ARBEIT = {
     "haspeln": (2.8, 0, "", "", [0.0, 1.4]),
     # At the crank of a well: a round and a half down, the same up again, see tief() in regeln/src/brunnen.rs.
     "kurbeln": (5.75, 0, "", "", [0.7, 1.22, 3.4, 4.0, 4.6]),
+    # At the rope of the bell tower, one pull and back up with it.
+    "laeuten": (2.2, 0, "", ""),
     # On the threshing floor. Two of them strike by turns, half a round apart.
     "dreschen": (1.8, 0, "flegel", "rechts", [1.2]),
     "gabeln": (3.4, 0, "mistgabel", "rechts", [0.8]),
@@ -69,6 +71,9 @@ HASPEL = 1.12, 0.54, 0.36
 # The crank: how high its axle is, how long the arm, how far before the one who turns it. The first two also in zimmerei/src/brunnen.rs,
 # the third in regeln/src/brunnen.rs.
 KURBEL = 1.28, 0.2, 0.41
+# The bell's rope: the middle of its way at the hands, how far it goes up and down, how far before the ringer, and between the fists.
+# Also in regeln/src/gelaeut.rs, zimmerei/src/glockenturm.rs and bild/src/glockenturm.rs.
+GLOCKENSEIL = 1.34, 0.25, 0.31, 0.13
 # The left hand is off the axe: down to the next log, onto the block with it, back to the handle.
 NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
 KLOTZ = np.array([0.0, 0.601, 1.055])
@@ -457,6 +462,17 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (-0.34 - 0.06 * vor, 0.24 - 0.1 * vor)
         for s in (-1, 1):
             hand(s, 0.1 * s / m, (KURBEL[0] + KURBEL[1] * hoch) / m, (KURBEL[2] + KURBEL[1] * vor) / m, E)
+    elif name == "laeuten":
+        # The rope draws him up onto his toes, then he goes down with it from the knees and lets his weight do the work.
+        hoch = 0.5 + 0.5 * cos(a)
+        kraft = max(0.0, sin(a))
+        f.stand = (0.21, 0.13)
+        f.becken = (0.012 * sin(a), 0.79 + 0.12 * hoch, -0.04 + 0.1 * hoch - 0.04 * kraft)
+        f.rumpf = (0.03, 0.02 * sin(a), 0.2 - 0.12 * hoch + 0.05 * kraft, 0.05 * sin(a), 0)
+        # The eyes go up the rope with the bell.
+        f.kopf = (0.03 * sin(a), 0.16 - 0.5 * hoch)
+        for s in (-1, 1):
+            hand(s, 0, (GLOCKENSEIL[0] + GLOCKENSEIL[1] * cos(a) - s * GLOCKENSEIL[3] / 2) / m, GLOCKENSEIL[2] / m, ry(-0.35 * s))
     elif name == "dreschen":
         # The staff comes down from over the right shoulder, the swipple turns over it once and falls flat on the straw.
         schlag = kurve(t, (0, 0.42), (0.36, 0.1), (0.62, 0), (0.86, 0.12), (1.2, 1), (1.32, 1), (1.8, 0.42))

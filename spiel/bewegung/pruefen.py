@@ -326,7 +326,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             ort = p[:, h] + r[:, h] @ c["ort"]
             rot = r[:, h] @ Rotation.from_quat(c["drehung"]).as_matrix()
             punkt = p[:, h] + r[:, h] @ griff(f, h)[0]
-            ziel = ort + 0.49 * rot[:, :, 1] if tat.removesuffix("_tag") in ("wachgang", "wache_stehen") else ort
+            ziel = ort + 0.49 * rot[:, :, 1] if tat.removesuffix("_tag") in ("wachgang", "wache_stehen", "gehen_stab") else ort
             if tat == "stoss":
                 ziel = ort + ((0.7435 if art == "mann" else 0.6757) + VOR) * rot[:, :, 1]
             hand = laenge(punkt - ziel).max()
@@ -347,6 +347,20 @@ def pruefen(pfad, infos, figuren, griff=None):
                 assert kopf[:, 1].min() > 0.0
             if tat.startswith("wache_stehen"):
                 assert np.max(np.abs(ort[:, 1] - 0.63 * rot[:, 1, 1])) < 0.001
+            if tat == "gehen_stab":
+                # Its foot stays where it was set down, and never goes below the ground.
+                spitze = ort - 0.63 * rot[:, :, 1]
+                k = t < 0.53 * c["dauer"]
+                assert np.abs(spitze[k, 1]).max() < 0.002 and spitze[:, 1].min() > -0.002
+                assert np.ptp(spitze[k, 2] + c["tempo"] * t[k]) < 0.01
+            if tat == "fiedeln":
+                fiedel = p[:, 10] + r[:, 10] @ c["zusatz"]["ort"]
+                form = r[:, 10] @ Rotation.from_quat(c["zusatz"]["drehung"]).as_matrix()
+                # The hair runs over the strings, just before the bridge.
+                bogen = (form.transpose(0, 2, 1) @ (ort - fiedel)[..., None])[..., 0]
+                achse = (form.transpose(0, 2, 1) @ rot[:, :, 1][..., None])[..., 0]
+                treff = bogen - achse * (bogen[:, :1] / achse[:, :1])
+                assert np.abs(treff[:, 2] - 0.052).max() < 0.012 and np.abs(treff[:, 1] + 0.29).max() < 0.03, (name, treff[::12])
             if tat == "musizieren":
                 mesh = next(x for x in d["meshes"] if x["name"] == art + "0_0")["primitives"][0]
                 v, j, w = [lesen(mesh["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]

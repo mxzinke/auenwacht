@@ -159,7 +159,7 @@ fn kran(w: &mut Werk, bau: &mut Bau) {
     bau.platz("stein", V(rolle.0 - 0.165, 0., p.2), 0.);
 }
 /// From the hub to the grips on the wheel. Also in bewegung/arbeit.py.
-const GRIFF: f32 = 0.54;
+pub(crate) const GRIFF: f32 = 0.54;
 /// The iron at the end of the rope. The origin is where the rope ends.
 pub fn bruchhaken() -> Bau {
     modell([0.3, 0.3], Los(5), |w, _| {

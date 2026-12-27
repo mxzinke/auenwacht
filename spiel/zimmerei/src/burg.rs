@@ -177,7 +177,7 @@ fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     if stufe == 0 {
         // The watchtower supplies local anchors.
         let plaetze = bau.plaetze.len();
-        w.lokal(FRIED, X, |w| wehr::baue(w, bau, Vorposten));
+        w.lokal(FRIED, X, |w| land::turm(w, bau, false));
         bau.plaetze.truncate(plaetze);
         let licht = bau.lichter.last_mut().unwrap();
         licht[0] += FRIED.0;

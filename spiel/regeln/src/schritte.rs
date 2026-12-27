@@ -565,7 +565,7 @@ impl Welt {
             let wer = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch));
             let vorn = wer.and_then(|m| m.drin).and_then(|id| self.bau(id)).map_or(ort, |b| b.tuer());
             self.mache(w, n as u16);
-            self.lege_hin(vorn, w, n as u16);
+            self.lege_dazu(vorn, w, n as u16);
         }
         let name = self.namen(&v, m);
         self.ausgang(v.was, name, wie as i32, ort);

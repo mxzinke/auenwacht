@@ -767,15 +767,15 @@ impl Welt {
             self.leute[i] = m;
         }
         let m = self.leute[i].clone();
-        self.hinterlaesst(&m);
-        self.nachfolge(&m);
         let bahre = self.fall(&m);
+        self.hinterlaesst(&m, &bahre);
+        self.nachfolge(&m);
         let im_haus = m.drin.and_then(|h| self.bau(h)).filter(|b| b.fertig() && !b.abriss).map(|b| b.id);
         let ort = bahre.grab;
         let plan = m.plan.clone();
         self.merke(&plan, -1);
         if let Some((w, n)) = m.traegt {
-            self.lege_hin(m.ort, w, n);
+            self.lege_dazu(m.ort, w, n);
         }
         let p = &mut self.leute[i];
         (p.traegt, p.arbeit, p.tot, p.haltung) = (None, None, Some(0.), Haltung::Tot);

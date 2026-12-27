@@ -1,6 +1,6 @@
 //! cargo run --release --example werkstaetten -- IN.json OUT.json [KIND …]
 //! Every workplace once, wide apart and with free sight on its front, with hands, goods and full shelves behind it.
-//! With KIND, as in `Holzfaeller Foerster`, only those.
+//! With KIND, as in `Holzfaeller Foerster`, only those. `Glockenturm` comes only when it is named.
 //! For pictures of the work: `live 'stand OUT; werkstatt ID 19 1.6 9 .4 blatt 20'`. Prints what stands where.
 use regeln::{Art::*, Ware::*, *};
 fn main() {
@@ -24,7 +24,11 @@ fn main() {
         Holzfaeller,
         Foerster,
         Brunnenhaus,
+        Gaestehaus,
+        Gaestekammer,
+        Glockenturm,
     ];
+    let alle = if a.contains(&format!("{Glockenturm:?}")) { &alle[..] } else { &alle[..alle.len() - 1] };
     let mut neu: Vec<(Art, u32)> = vec![];
     w.bauten.retain(|b| !alle.contains(&b.art));
     w.ohne_vorfaelle = true;
@@ -45,7 +49,7 @@ fn main() {
     orte.sort_by(|x, y| x.0.total_cmp(&y.0));
     let dreh = 0.35;
     // Only the kinds named, those get the best places.
-    for art in alle.into_iter().filter(|k| a.len() < 3 || a[2..].contains(&format!("{k:?}"))) {
+    for art in alle.iter().copied().filter(|k| a.len() < 3 || a[2..].contains(&format!("{k:?}"))) {
         let gross = art.plan().mass[1];
         let ort = orte.iter().map(|x| x.1).find(|&o| {
             neu.iter().all(|&(_, id)| {
@@ -59,15 +63,20 @@ fn main() {
             println!("kein Platz für {art:?}");
             continue;
         };
-        w.land.baeume.retain(|b| abstand(b.ort, ort) > 13.);
+        w.land.baeume.retain(|b| abstand(b.ort, ort) > 13. + gross / 2.);
         let id = w.stelle_hin(art, ort, dreh);
         let b = w.bau_mut(id).unwrap();
         (b.betrieb, b.schatz) = (bauen::Betrieb::Immer, (art == Stollen).then_some(Eisen));
         if art == Weide {
             (b.wuchs, b.reif) = (1., 6);
         }
+        if art == Stollen {
+            // Without a vein below nobody digs.
+            w.adern.push(gebiet::Ader { ort, was: Eisen, menge: 200, wissen: gebiet::Wissen::Sicher, auftrag: false, wahr: None });
+        }
+        let b = w.bau_mut(id).unwrap();
         let ein: Vec<(Ware, u16)> = b.rezept().map_or(vec![], |r| r.1.iter().map(|&(x, n)| (x, if art == Salzerei { 1 } else { 3 } * n)).collect());
-        for (x, n) in ein.into_iter().chain((art == Holzfaeller).then_some((Stamm, 3))).chain((art == Taverne).then_some((Bier, 6))) {
+        for (x, n) in ein.into_iter().chain((art == Holzfaeller).then_some((Stamm, 3))).chain(matches!(art, Taverne | Gaestehaus).then_some((Bier, 6))) {
             w.bau_mut(id).unwrap().lager[x] += n;
             w.buch.rein[x as usize] += n as i64;
         }

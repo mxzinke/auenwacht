@@ -51,6 +51,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `auftritt SEK [WIND NASS SCHNEE NACHT]` hält diese Sekunde des langen Auftritts an, ohne Zahl oder mit einem neuen `stand` ist er wieder fort. Vorher `titel; ohne`.
 - `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe. Nur in `live`, in einer Spurdatei für `passe` tut es nichts, dort `blick` nehmen.
 - `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front. Bei beiden geht dahinter noch eine Höhe, auf die geblickt wird: Dann weicht die Kamera nicht aus.
+- `leg NAME,NAME… X Z DREH [LÜCKE] [HÖHE]` legt Formen aus geraete.glb und waren.glb nebeneinander hin, mit der Vorderseite zur Kamera, die bei DREH steht. HÖHE 0.9 stellt sie auf einen Tisch, genau dorthin blickt `sicht X Z DREH WEIT NEIG`. Ab HÖHE 2 schweben sie, für die Unterseite. `leg` allein räumt sie weg.
 - `burg STUFE [ANTEIL]` stellt die Burg in jede Ausbaustufe (0 bis 4), mit ANTEIL mitten in den Umbau zur nächsten.
 - Wetter: `trocken`, `regen`, `gewitter`, `schneefall`, `regenbogen` springen zu echtem, `wind STÄRKE WOHIN`, `nebel 0–1`, `schnee LIEGT FÄLLT` stellen nur das Bild um, ohne Zahl entscheidet wieder die Uhr. Ein neuer `stand` nimmt alles zurück.
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
@@ -58,7 +59,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `wann SEK` rechnet auf einer Kopie voraus und sagt je Haltung, wann, wo und wer zuerst. Danach mit `bis jemand HALTUNG SEK` hingehen. `bis paar Tanzen 900` wartet auf zwei nebeneinander.
 - `beobachte nochmal SEK ALLE WEIT NEIG PFAD [DREH]` schreibt eine Bildreihe `PFAD-0.png`. DREH zählt vom Gesicht aus (0 vorn, 90 Seite), ohne DREH sucht die Kamera eine freie Seite. Tut es gerade niemand, laufen bis zu zwei Stunden ohne Bild ab, bis es jemand tut (`beobachte Gabeln …`).
 - `zusehen SEK ALLE PFAD [TIERART]` macht dieselben Bögen von dem, was vor der Kamera vorbeikommt, mit TIERART vom nächsten Tier dieser Art (vorher `tier ART …`, damit eins im Bild ist).
-- In solchen Bildreihen stehen Atem, Staub und Rauch still in der Luft, sobald die Leute weitergehen. Das macht nur die Aufnahme, im Spiel ziehen sie mit.
+- In solchen Bildreihen stehen Atem, Staub, Funken und Blut still in der Luft, sobald die Leute weitergehen. Das macht nur die Aufnahme. Mit `zeichne 1` davor wird jedes Bild gezeichnet, dann fliegen sie wie im Spiel (dauert dreimal so lang, bis zum nächsten `stand`).
+- Einzelne Zweikämpfe auf freier Wiese stellt `cargo run --profile schnell -p regeln --example duelle -- hand.json duelle.json [SAAT] [PAARE]` auf und sagt je Paar, was es wann tut.
 - `uhr` springt, ohne zu durchleben: Buden und Tannengirlanden vom Tag davor bleiben stehen. Für Bilder einer anderen Jahreszeit einen Stand nehmen, der sie erlebt hat.
 - `BILDRATE=60 live …` rechnet mit 60 statt 30 Bildern je Sekunde Spielzeit.
 - `werkstatt HAUS SEK ALLE WEIT NEIG PFAD [DREH] [X Z|bei]` wartet, bis dort jemand einen Griff des Handwerks beginnt, und schreibt die Bildreihe `PFAD-0.png`. DREH zählt von der Hausfront aus, X Z verschiebt die Mitte im Haus, `bei` geht zum Arbeitenden (Förster, Weide). Einen Stand mit jedem Betrieb einmal, frei und mit Vorrat, macht `cargo run --profile schnell -p regeln --example werkstaetten -- hand.json werk.json`.

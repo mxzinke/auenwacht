@@ -41,8 +41,8 @@ impl Welt {
                 self.karte.ummauert(&self.bauten.iter().filter(steht).map(|b| (b.ort, b.dreh, [b.mass()[0] + 0.2, 0.2])).collect::<Vec<_>>());
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
-                // What lay on a stage that is gone now lies ashore, and what a wall was built over lies beside it: whoever
-                // came for it walked into the masonry.
+                // What lay on a stage that is gone now lies ashore, and what a wall or a house was built over lies beside
+                // it: whoever came for it walked into the masonry.
                 for i in 0..self.dinge.len() {
                     let ort = self.dinge[i].ort;
                     let wand = self.bauten.iter().find(|b| matches!(b.art, Art::Mauer | Art::Eckturm) && b.haelt() && b.drin(ort, 0.3));
@@ -55,7 +55,7 @@ impl Welt {
                         let dreh = b.dreh + std::f32::consts::FRAC_PI_2;
                         let ort = self.legeplatz(neben.into_iter().find(|&p| self.karte.frei(p)).unwrap_or(neben[0]));
                         (self.dinge[i].ort, self.dinge[i].dreh) = (ort, dreh);
-                    } else if self.land.nass(ort) {
+                    } else if self.land.nass(ort) || !self.karte.frei(ort) && self.bauten.iter().any(|b| b.fertig() && !b.art.offen() && !b.art.begehbar() && b.drin(ort, 0.3)) {
                         self.dinge[i].ort = self.legeplatz(ort);
                     }
                 }
@@ -129,6 +129,8 @@ impl Welt {
         let mut bedacht = 0;
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
+            let m = &self.leute[i];
+            let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
             let m = &mut self.leute[i];
             if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
@@ -147,6 +149,7 @@ impl Welt {
                             regen,
                             buehne,
                             baenke: &baenke,
+                            offen,
                             nahe: ([0; crate::platz::UMSTEHENDE], 0),
                         };
                         m.seit += SCHRITT;
@@ -241,6 +244,7 @@ impl Welt {
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();
+            self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
             self.herren_sekunde();

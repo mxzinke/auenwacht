@@ -101,6 +101,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 27.12.2026 |
 | `haspeln` | Rad am Kran im Steinbruch, Rad und Haken im Takt der Hände | 27.12.2026 |
 | `kurbeln` | Kurbel am Dorfbrunnen und am Marktbrunnen, Eimer und Welle im Takt der Fäuste | 27.12.2026 |
+| `laeuten` | Seil am Glockenturm, Fäuste im Takt von Seil und Glocke | 27.12.2026 |
 | `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
 | `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
@@ -125,6 +126,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `tanzen`, `tanzen_2`, `paartanz`, `paartanz_2` | Fest, Hochzeit | 25.12.2026 |
 | `reigen`, `reigen_steht` | um den Maibaum, das Band in der linken Hand | 27.12.2026 |
 | `musizieren`, `jonglieren` | Spielmann, Gaukler | 25.12.2026 |
+| `fiedeln` | Fiedel-Frieder | 27.12.2026 |
+| `gehen_stab` | Pilger | 27.12.2026 |
 | `jubeln`, `staunen`, `bestaunen`, `verbeugen`, `neigen`, `knicks` | Fest, Fund, Besuch | 25.12.2026 |
 | `umarmen`, `umarmen_paar`, `trauern`, `weinen` | Hochzeit, Wiedersehen, Grab | 25.12.2026 |
 | `suchen`, `rufen`, `klopfen` | kleine Geschichten | 25.12.2026 |

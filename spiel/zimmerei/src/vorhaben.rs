@@ -1,20 +1,20 @@
 //! What a village builds once it has thalers to spare: a bell in a tower of its own, a well under a big roof, a market cross.
 use super::*;
 use std::f32::consts::{PI, TAU};
-use turm::{BLAUHOLZ, DACHROT, GOLD, SAND, WERKSTEIN, rundum};
+use turm::{BLAUHOLZ, GOLD, WERKSTEIN, rundum};
 
 /// Blue slates, so that it is not one more red roof.
 const SCHIEFER: V = V(0.13, 0.24, 0.42);
 
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
-        Glockenturm => glockenturm(w, bau),
+        Glockenturm => glockenturm::glockenturm(w, bau),
         Brunnenhaus => brunnenhaus(w, bau),
         _ => marktkreuz(w, bau),
     }
 }
 /// Posts in a ring with a beam from head to head and an arch of braces in every bay.
-fn pfosten(w: &mut Werk, zahl: usize, r: f32, von: f32, oben: f32, dick: f32) {
+pub fn pfosten(w: &mut Werk, zahl: usize, r: f32, von: f32, oben: f32, dick: f32) {
     let schritt = TAU / zahl as f32;
     for i in 0..zahl {
         let a = schritt * (i as f32 + 0.5);
@@ -37,51 +37,6 @@ fn pfosten(w: &mut Werk, zahl: usize, r: f32, von: f32, oben: f32, dick: f32) {
             }
         }
     }
-}
-fn glockenturm(w: &mut Werk, bau: &mut Bau) {
-    let o = X * 0.;
-    let n = if w.nah { 24 } else { 10 };
-    w.kranz(0.05, Erde, WERKSTEIN * 0.78, o, &[(2.24, -0.6), (2.24, 0.1), (2.19, 0.14), (1.3, 0.14)], n);
-    let h = 6.3;
-    let r = |y: f32| 1.62 * (1. - 0.014 * y.max(0.)) + 0.24 * (1. - y / 0.9).clamp(0., 1.).powi(2);
-    let hoehen: &[f32] = if w.nah { &[-0.8, 0.12, 0.45, 0.9, 2.6, 4.4, 6.3] } else { &[-0.8, 0.12, 0.9, 6.3] };
-    let innen = if w.nah { 0. } else { 0.012 };
-    let profil: Vec<_> = hoehen.iter().map(|&y| (r(y) - innen, y)).collect();
-    turm::schaft(w, (0.07, 0.32), Bruchstein, SAND, &profil, n);
-    turm::buckel(w, 0.33, o, r, 0.9, h - 0.5, 15);
-    // A small door for a small sexton.
-    rundum(w, o, 0., r(1.) - 0.06, |w| {
-        w.block(0.36, Balken, EICHE * 0.8, Y * 1.02 + Z * 0.05, V(0.92, 1.8, 0.14));
-        if w.nah {
-            for s in [-1., 1.] {
-                for k in 0..4 {
-                    let c = turm::steinton(w);
-                    turm::quader(w, 0.35, c, V(s * 0.6, 0.35 + k as f32 * 0.46, 0.06), 0.28, 0.42, 0.2);
-                }
-            }
-            let c = turm::steinton(w);
-            turm::quader(w, 0.355, c, V(0., 2.08, 0.07), 1.5, 0.3, 0.24);
-            for y in [0.55, 1.5] {
-                w.block(0.38, Eisen, METALL, V(0., y, 0.13), V(0.84, 0.06, 0.03));
-            }
-        }
-    });
-    for (a, y) in [(0f32, 4.2), (2.1, 2.9), (4.2, 3.6)] {
-        rundum(w, o, a, r(y) - 0.03, |w| turm::fenster(w, Y * y, 0.42, 0.78, WERKSTEIN));
-    }
-    let k = r(h) + 0.32;
-    turm::konsolen(w, 0.37, Y * h, r(h), k, 14);
-    w.kranz(0.39, Erde, WERKSTEIN * 0.9, Y * h, &[(k - 0.02, -0.02), (k + 0.03, 0.02), (k + 0.03, 0.12), (0., 0.12)], n);
-    // The bell hangs in the open, so that one sees who makes the noise.
-    let (boden, oben) = (h + 0.12, h + 2.5);
-    pfosten(w, 6, k - 0.2, boden, oben, 0.2);
-    w.block(0.44, Balken, EICHE, Y * (oben - 0.02), V(2. * k - 0.4, 0.22, 0.24));
-    turm::bronze(w, 0.94, Y * (boden + 0.62), 0.66);
-    turm::kegel(w, Y * (oben + 0.08), k + 0.42, 3.1, Ziegel, DACHROT);
-    let p = Y * (oben + 3.1 + 0.92);
-    w.brett(0.953, METALL, p - Y * 0.2, p + Y * 0.12, 0.035);
-    wetterhahn::wetterhahn(w, p + Y * 0.12, 0.9);
-    dorf::lampe(w, bau, V(0.95, 2.2, r(2.2) + 0.12));
 }
 fn brunnenhaus(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
@@ -126,8 +81,9 @@ fn marktkreuz(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
     // Four steps with eight corners, worn by everybody who had something to announce.
     for (k, (r, y)) in [(1.62f32, 0.2f32), (1.24, 0.42), (0.88, 0.64), (0.54, 0.98)].into_iter().enumerate() {
-        let unten = if k == 0 { -0.6 } else { y - 0.24 };
-        w.kranz(0.06 + 0.07 * k as f32, Erde, WERKSTEIN * (0.74 + 0.06 * k as f32), o, &[(r, unten), (r, y - 0.03), (r - 0.04, y), (0., y)], 8);
+        // The next step lies a hand's breadth on this one.
+        let innen = [1.14, 0.78, 0.44, 0.2][k];
+        platz::stufe(w, 0.06 + 0.07 * k as f32, o, [innen, r], y, [0.8, 0.24, 0.24, 0.36][k], [3, 2, 2, 1][k]);
     }
     w.kranz(0.4, Erde, WERKSTEIN, o, &[(0.27, 0.96), (0.27, 1.3), (0.19, 1.42), (0.15, 4.2), (0.24, 4.32), (0.34, 4.5), (0.34, 4.66), (0., 4.72)], 8);
     let kopf = Y * 4.72;
@@ -146,9 +102,6 @@ fn marktkreuz(w: &mut Werk, bau: &mut Bau) {
         let d = kreis(TAU * (i as f32 + 0.5) / 4.);
         w.rund(0.88, Eisen, METALL, Y * 4.2, Y * 4.34 + d * 0.62, 0.035);
         w.lokal(d * 0.62, d, |w| burg::wimpel(w, Y * 4.3, 0.95, c));
-    }
-    for s in [-1., 1.] {
-        w.lokal(V(s * 1.28, 0.2, 0.7), X, |w| platz::zuber(w, o, true));
     }
     dorf::lampe(w, bau, V(0.2, 2.5, 0.16));
 }

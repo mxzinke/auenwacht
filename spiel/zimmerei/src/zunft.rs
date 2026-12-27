@@ -27,7 +27,8 @@ pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)>
         // From the beam above the bench, clear of awning, loom and heads.
         Handwerkerhaus => (V(-1.45, 3.42, 5.2), PFLAUME, 0.5, 0.6),
         Gaestehaus => (V(1.25, 5.12, 4.36), BLAU, 0.62, 0.62),
-        Taverne => (V(1.953, 3.85, 6.17), GRUEN, 0.74, 0.796),
+        // On a post of the wall, clear of the porch over the door.
+        Taverne => (V(2.43, 3.85, 6.17), GRUEN, 0.74, 0.796),
         Braukeller => (V(-2.275, 2.594, 2.772), V(0.415, 0.094, 0.036), 0.66, 0.683),
         Fischer => {
             // High enough for whoever walks to his place with a hat on.
