@@ -7,6 +7,7 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::fest::{Aufbau, Festding};
 use regeln::festbau::{Festlast, haengt, neigung};
+use regeln::festzeit::{Festzeit, festzeit};
 use regeln::{Ort, Welt};
 use std::collections::HashMap;
 use zimmerei::Zier;
@@ -15,10 +16,12 @@ use zimmerei::Zier;
 pub fn lastbild(welt: &Welt, l: Festlast) -> &'static str {
     match l {
         // Before Christmas nobody has flowers or bread to bring.
-        Festlast::Kranz if im_advent(welt) => "tannengirlande",
-        Festlast::Korb if im_advent(welt) => "sternkorb",
+        Festlast::Kranz if zeit(welt) == Festzeit::Weihnacht => "tannengirlande",
+        Festlast::Korb if zeit(welt) == Festzeit::Weihnacht => "sternkorb",
         // What the harvest feast gives thanks for.
-        Festlast::Korb if im_herbst(welt) => "apfelkorb",
+        Festlast::Korb if zeit(welt) == Festzeit::Ernte => "apfelkorb",
+        // What the great fire has left.
+        Festlast::Korb if zeit(welt) == Festzeit::Johanni => "aschekorb",
         Festlast::Balken => "tragbrett",
         Festlast::Bretter => "tragbretter",
         Festlast::Tuch => "tuchrolle_rot",
@@ -42,13 +45,8 @@ pub fn lastbild(welt: &Welt, l: Festlast) -> &'static str {
         Festlast::Mast => "mast",
     }
 }
-fn im_advent(welt: &Welt) -> bool {
-    use regeln::festzeit::{Festzeit, festzeit};
-    welt.feier.as_ref().and_then(|f| f.zeit).unwrap_or_else(|| festzeit(welt.tag())) == Festzeit::Weihnacht
-}
-fn im_herbst(welt: &Welt) -> bool {
-    use regeln::festzeit::{Festzeit, festzeit};
-    welt.feier.as_ref().and_then(|f| f.zeit).unwrap_or_else(|| festzeit(welt.tag())) == Festzeit::Ernte
+fn zeit(welt: &Welt) -> Festzeit {
+    welt.feier.as_ref().and_then(|f| f.zeit).unwrap_or_else(|| festzeit(welt.tag()))
 }
 /// The feast somebody is working at with a movement that comes from the garden or the well: what he has between his hands instead.
 pub fn zur_hand(welt: &Welt, m: &regeln::leute::Mensch) -> Option<&'static str> {
@@ -86,8 +84,9 @@ pub fn gehoben(welt: &Welt, m: &regeln::leute::Mensch) -> Option<Festlast> {
         Wirkung::Stube(_, Kunst::Fertig) => Festlast::Teppich,
         Wirkung::Festleiter(.., false) => Festlast::Leiter,
         Wirkung::Abbauen(id, k) => {
-            let a = welt.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)?;
-            *a.was.lasten().get((a.geholt as usize).checked_sub(1)?)?
+            let f = welt.feier.as_ref().filter(|f| f.id == *id)?;
+            let a = f.dinge.get(*k as usize)?;
+            f.last(a, a.geholt.checked_sub(1)?)?
         }
         _ => return None,
     })
@@ -227,12 +226,12 @@ impl Festplatz {
     pub fn zeige(&mut self, welt: &Welt) {
         let mut soll: HashMap<(usize, u8), (&'static str, Transform3D)> = HashMap::new();
         let auf = |o: Ort, h: f32| Vector3::new(o[0], welt.land.y(o) + h, o[1]);
-        for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate() {
+        for (k, (f, a)) in welt.feier.iter().flat_map(|f| f.dinge.iter().map(move |a| (f, a))).enumerate() {
             let lasten = a.was.lasten();
             // The dressed one takes a moment to be there.
             let fest = if a.was == Festding::Tanne && a.stand < 0.03 { 0 } else { a.was.verbaut(a.stand) };
             for nr in fest..a.geholt.min(lasten.len() as u8) {
-                let was = lastbild(welt, lasten[nr as usize]);
+                let Some(was) = f.last(a, nr).map(|l| lastbild(welt, l)) else { continue };
                 let o = welt.ablage(a, nr + 1);
                 let (hoch, liegt) = match was {
                     "stamm" | "mast" => (0.27, true),
@@ -244,9 +243,13 @@ impl Festplatz {
                         soll.insert((k, nr), (was, stellung(Zier::Festtanne, a, lage(a.ort, auf(a.ort, 0.).y, a.dreh))));
                         continue;
                     }
+                    // Its middle is between the handles.
+                    "korb" | "aschekorb" => (0.115, true),
                     _ => (0.02, true),
                 };
-                let mut t = lage(o, auf(o, 0.).y + hoch + 0.07 * (nr / 2) as f32, a.dreh + 0.25 * nr as f32);
+                // Two side by side and the next ones on top, but round the great fire each has a place of its own.
+                let stapel = if a.was == Festding::Grossfeuer || was == "korb" { 0 } else { nr / 2 };
+                let mut t = lage(o, auf(o, welt.belaghoehe(o)).y + hoch + 0.07 * stapel as f32, a.dreh + 0.25 * nr as f32);
                 if !liegt {
                     t.basis = t.basis * Basis::from_axis_angle(Vector3::BACK, std::f32::consts::FRAC_PI_2);
                 }
@@ -280,6 +283,12 @@ impl Festplatz {
                     m.set_mesh(&netz);
                     m.set_transform(t);
                     m.set_cast_shadows_setting(Wurf::ON);
+                    if was == "aschekorb" {
+                        // Two materials share the first number, and the basket would say that there is no ash yet.
+                        for n in ["fortschritt", "trocken"] {
+                            m.set_instance_shader_parameter(n, &1f32.to_variant());
+                        }
+                    }
                     sicht(&m, 0., 110.);
                     if was == "tannenbaum" {
                         m.set_instance_shader_parameter("liegt", &am_boden(0.));
@@ -326,7 +335,16 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
     tannenbaum.add_surface_from_arrays(PrimitiveType::TRIANGLES, &gruen.surface_get_arrays(0));
     let zuletzt = tannenbaum.get_surface_count() - 1;
     tannenbaum.surface_set_material(zuletzt, gruen.surface_get_material(0).as_ref());
+    let mut aschekorb = netz(&zimmerei::korbasche().nah, stoffe);
+    if let Some(korb) = geraet("korb") {
+        for i in 0..korb.get_surface_count() {
+            aschekorb.add_surface_from_arrays(PrimitiveType::TRIANGLES, &korb.surface_get_arrays(i));
+            let zuletzt = aschekorb.get_surface_count() - 1;
+            aschekorb.surface_set_material(zuletzt, korb.surface_get_material(i).as_ref());
+        }
+    }
     vec![
+        ("aschekorb", aschekorb),
         ("tannenbaum", tannenbaum),
         ("tannengruen", gruen),
         ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),

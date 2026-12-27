@@ -5,9 +5,8 @@ use std::{cell::OnceCell, f32::consts::TAU};
 
 /// Days until a freshly planted tree is grown.
 const WACHSEN: f32 = 6.;
-/// The broad crown, and where it stands on the square within its round seat.
+/// The broad crown.
 const LINDE: u8 = 1;
-const BANK: Ort = [-7.8, 6.05];
 /// At most so far from the wall, and so far from any tree of the wood.
 const AUS: f32 = 10.;
 const NAH: f32 = 3.2;
@@ -122,7 +121,7 @@ impl Obst {
             if h.art == Art::Marktplatz && !self.baeume.iter().any(|b| b.haus == h.id) {
                 // Planted as a young tree, for the first market has to have its shade.
                 let wuchs = if gross { 0.8 } else { 0.4 };
-                self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(h.welt(BANK), LINDE, h.dreh, wuchs), reif: 0.8, wuchs });
+                self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(h.welt(regeln::markt::LINDE), LINDE, h.dreh, wuchs), reif: 0.8, wuchs });
             }
             let soll = zahl(h);
             let mut z = Zufall(h.saat ^ 0x0b57);

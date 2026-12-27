@@ -26,18 +26,18 @@ dach-sturm | feuer-werk | uhr 1 10 1; gewitter; wind 2.2 90; brand handwerkerhau
 verkohlt   | feuer-werk | uhr 1 10 1; trocken; am handwerkerhaus 0 0 330 24 .4 7; brand handwerkerhaus .2 .6; zeichne 1; warte 60; brand handwerkerhaus 0 .6; warte 150
 lager      | feuer-werk | uhr 1 22 1; trocken; sicht -70.5 -98.7 110 6 .7; zeichne 1; warte 60
 kamine     | feuer-werk | uhr 3 7.5 2; trocken; wind 1.4 270; sicht 6 6 200 60 .5; zeichne 1; warte 200
-johanni    | feuer-johanni | wind .5 90; sicht -34.6 33.5 250 9 .3 1.5; zeichne 1; warte 60
+johanni    | johanni | wind .5 90; sicht -36.7 39.6 250 9 .3 1.5; zeichne 1; warte 60
 kessel     | feuer-weih | sicht -27 31 60 8 .3; zeichne 1; warte 60
 ```
 `brand HAUS FEUER [SCHADEN]` zündet ein Dach an, 0 löscht es. `zeichne 1` muss nach jedem `foto` neu davor, sonst steht der Rauch.
 Löschen: `brand handwerkerhaus .8 .3; bis jemand Giessen 300`, dann alle acht Bilder ein Foto. Fackeln: Stand `feuer-raub`, `nah 41 4 60 .2`.
-Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 20.5 feuer-johanni.json`, `festbild -- hand.json 13 18.5 feuer-weih.json`, `kampfstand -- offen paare:2 feuer-raub.json 12 8`, alle aus `regeln/examples`. Im Lager von `feuer-werk` steht am ersten Tag noch ein Baum am Feuer, das Spiel räumt ihn nachts fort (`lager_lichten`).
+Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 5 21.4 johanni.json`, `festbild -- hand.json 13 18.5 feuer-weih.json`, `kampfstand -- offen paare:2 feuer-raub.json 12 8`, alle aus `regeln/examples`. Im Lager von `feuer-werk` steht am ersten Tag noch ein Baum am Feuer, das Spiel räumt ihn nachts fort (`lager_lichten`).
 
 ## Bewegung
 - Flammen züngeln in eigenem Takt je Zunge und neigen sich mit dem Wind, in jeder Bö (`brise`) weiter. Je schwächer das Feuer, desto weniger und kürzere Zungen. Jedes Feuer flackert für sich.
 - Ein Dach fängt an einer Stelle an und brennt an immer mehr der acht, je größer das Feuer in den Regeln wird. Ein Eimer drückt die Flammen, es zischt und dampft. Danach qualmt es 70 s, solange glimmt auch der Rand. Der Ruß bleibt, bis die Regeln das Dach geflickt haben.
 - Die Esse lodert auf, wenn der Balg zusammengeht. Ofen und Sudkessel glimmen vier Minuten nach.
-- Das Johannisfeuer brennt nach Mitternacht herunter, am Morgen liegt noch Glut. Mit den Stangen sinken auch Flammen und Rauch. Der schwarze Fleck verwächst in einem halben Tag.
+- Das Johannisfeuer brennt erst, wenn es jemand anzündet, und bis zum Morgen herunter, siehe [fest-sommer.md](fest-sommer.md). Mit den Stangen sinken auch Flammen und Rauch, aus der Glut steigt dann nur noch ein Faden (`Qualm::Faden`). Feuer im Freien knistern nur, solange sie brennen. Der schwarze Fleck verwächst in einem halben Tag.
 - Rauch steigt, zieht nur mit dem Wind und wird im Sturm flachgedrückt. Wer zu einem Kamin schwenkt, findet die ganze Fahne schon vor. Was vor den Augen entzündet wird, beginnt mit dem ersten Wölkchen (`qualme` in `rauch.rs`).
 - Die Fackel bleibt aufrecht, ihre Flamme weht beim Rennen zurück. Fällt der Träger, brennt sie am Boden aus.
 

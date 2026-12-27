@@ -185,6 +185,14 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             haelt = waffe;
         }
     }
+    if fackel && regeln::johanni::traegt_feuer(m) {
+        let tut = match m.haltung {
+            Haltung::Gehen | Haltung::Rennen => "gehen",
+            Haltung::Zeigen => "zeigen",
+            _ => "stehen",
+        };
+        (clip, haelt) = (format!("{art}_festfackel_{tut}"), "");
+    }
     if m.gegner.is_none() && setzling::traegt(m) {
         clip = format!("{art}_{}", if m.tempo > 0. && !halt { "gehen_arme" } else { "halten" });
         haelt = "";
