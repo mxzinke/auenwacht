@@ -1,5 +1,6 @@
-//! Does anybody listen? Out of doors, second by second: gesellig SAVE.json [HOURS] [POSTURE]. For every word, laugh, toast and dance
+//! Does anybody listen? Out of doors, second by second: gesellig SAVE.json [HOURS] [POSTURE] [OUT.json]. For every word, laugh, toast and dance
 //! whether somebody stands before it, looks back, and lifts the mug in the same moment. With POSTURE it prints each case in which not.
+//! With OUT the first case in which it is so becomes a save, four seconds before it, for looking at.
 use regeln::leute::{Haltung::*, Mensch, Wer};
 use regeln::*;
 use std::collections::BTreeMap;
@@ -16,7 +17,14 @@ fn main() {
     // Seconds altogether, before somebody, looked back at.
     let mut n: BTreeMap<String, [u32; 3]> = BTreeMap::new();
     let mut faelle: BTreeMap<String, u32> = BTreeMap::new();
+    let mut vorher = std::collections::VecDeque::new();
     while w.zeit < bis {
+        if a.len() > 3 {
+            vorher.push_back(w.clone());
+            if vorher.len() > 4 {
+                vorher.pop_front();
+            }
+        }
         for _ in 0..10 {
             w.schritt();
         }
@@ -35,6 +43,15 @@ fn main() {
             let z = n.entry(format!("{:?}{}", m.haltung, if m.wer == Wer::Kind { " Kind" } else { "" })).or_default();
             z[0] += 1;
             z[1] += !vor.is_empty() as u32;
+            if a.len() > 3
+                && vor.iter().any(|x| x.wer != Wer::Kind && (m.haltung == Sitzen || sieht(x, m, weit)))
+                && zeige.is_some_and(|h| format!("{:?}", m.haltung) == *h)
+                && m.wer != Wer::Kind
+            {
+                std::fs::write(&a[3], vorher[0].speichern()).unwrap();
+                println!("{} {} [{:.1}, {:.1}] {:.1} Uhr", m.id, m.name, m.ort[0], m.ort[1], w.stunde());
+                return;
+            }
             z[2] += vor.iter().any(|x| m.haltung == Sitzen || sieht(x, m, weit)) as u32;
             if vor.is_empty() && zeige.is_some_and(|h| format!("{:?}", m.haltung) == *h) {
                 *faelle

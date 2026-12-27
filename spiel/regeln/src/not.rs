@@ -1145,10 +1145,12 @@ impl Welt {
             let w = k as f32 * 0.898;
             [c[0] + 1.25 * w.sin(), c[1] + 1.25 * w.cos()]
         };
-        let kreis = [(3.1, 0.6), (2.5, 2.9), (2.5, -2.9), (5.2, 0.), (4., 3.6), (4., -3.6)]
+        let kreise = [(3.1, 0.6), (2.5, 2.9), (2.5, -2.9), (5.2, 0.), (4., 3.6), (4., -3.6)]
             .into_iter()
             .map(|(a, q)| [tuer[0] + v[0] * a - v[1] * q, tuer[1] + v[1] * a + v[0] * q])
-            .find(|c| (0..7).map(|k| ring(*c, k)).all(|p| self.karte_frei(p) && !self.bauten.iter().any(|b| b.im_garten(p, 0.3))));
+            .filter(|c| (0..7).map(|k| ring(*c, k)).all(|p| self.karte_frei(p) && !self.bauten.iter().any(|b| b.im_garten(p, 0.3))));
+        // Nobody drinks up to the knees in a bush if there is a clear spot.
+        let kreis = kreise.clone().find(|c| (0..7).all(|k| self.karte.gut(ring(*c, k)))).or_else(|| kreise.clone().next());
         // As long as it is not freezing the fun is in front of the door.
         if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 4) {
             if durstig || abstand(m.ort, tuer) > 9. {
