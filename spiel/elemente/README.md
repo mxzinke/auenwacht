@@ -43,6 +43,7 @@ Uhr und Wetter:
 | `regen`, `gewitter`, `schneefall`, `regenbogen` | Weiter zum nächsten bei Tag, `regenbogen` eine halbe Stunde nach dem Schauer. Echt, auch die Leute ziehen die Kapuze auf |
 | `wind STÄRKE [WOHIN]` | 0,6 ist ein Lüftchen, 2,2 Sturm. WOHIN in Grad wie DREH: bläst auf eine Kamera zu, die dort steht. Ohne Zahl entscheidet wieder die Uhr |
 | `nebel 0–1`, `schnee LIEGT [FÄLLT]` | Ebenso. Im Spiel kommt höchstens 0,64 Nebel vor. Man sieht ihn erst in der Weite, dafür `sicht 0 0 0 100 .4`. Beides nur im Bild, die Regeln wissen nichts davon |
+| `licht STUNDE` | Der Himmel dieser Stunde, die Regeln bleiben bei ihrer: ein Überfall bei Tageslicht. Ohne Zahl entscheidet wieder die Uhr |
 | `blitz WEIT [SEK]` | Ein Blitz, der SEK lang steht |
 
 Tage ohne Fest: `uhr 0 … 1`, `uhr 1 … 1`, `uhr 3 … 2`. Am Tag `uhr 2 … 2` ist Erntedank, ein gesprungener Stand baut ihn aber nicht auf. Feste: Beispiel `festbild`, siehe `WERKZEUGE.md`.

@@ -508,7 +508,7 @@ impl Welt {
                     let Some(f) = Land::feld(p) else { continue };
                     let p = Land::ort(f);
                     // Nobody walls up a door.
-                    if b.drin(p, 0.55) || b.im_fluegel(p, 1.) || self.an_der_kapelle(p, 0.8) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
+                    if b.drin(p, 0.55) || b.im_fluegel(p, 1.) || self.geweiht(p, 0.8) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
                         g[f] = Grund::Voll;
                     }
                 }
