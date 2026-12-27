@@ -633,7 +633,8 @@ pub fn zuberplaetze(art: Art) -> Vec<[f32; 3]> {
 pub fn stufe(w: &mut Werk, f: f32, p: V, [innen, r]: [f32; 2], y: f32, hoch: f32, je: usize) {
     // The joints are what one sees of the core.
     w.kranz(f, Erde, WERKSTEIN * 0.42, p, &[(r - 0.022, y - hoch), (r - 0.022, y - 0.014), (0., y - 0.014)], 8);
-    let ecke = |i: usize| kreis(TAU * i as f32 / 8.);
+    // The corners of the core, or it comes out through the blocks in the middle of every side.
+    let ecke = |i: usize| kreis(TAU * (i as f32 - 0.5) / 8.);
     for i in 0..8 {
         for j in 0..if w.nah { je } else { 1 } {
             let c = turm::steinton(w) * 0.8;

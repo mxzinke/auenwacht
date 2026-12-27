@@ -775,6 +775,11 @@ impl Welt {
             }
             return p;
         }
+        // Whoever has been jostled aside goes back behind his counter.
+        let Haendler { platz, blick, .. } = self.haendler[i];
+        if (0.45..3.).contains(&crate::abstand(m.ort, platz)) && self.karte.gut(platz) && self.frei_fuer(m.id, platz) {
+            p.extend([Tun::Geh(platz), Tun::Schau(blick)]);
+        }
         let was = [Haltung::Reden, Haltung::Verkaufen, Haltung::Verkaufen, Haltung::Rufen][self.zufall.unter(4)];
         p.push_back(Tun::Tu(was, 9., Wirkung::Nichts));
         p
