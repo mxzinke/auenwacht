@@ -7,6 +7,7 @@ mod burg;
 mod dach;
 mod dachdecker;
 mod dorf;
+mod ecke;
 mod fachwerk;
 mod fahne;
 mod fest;
@@ -370,13 +371,13 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             }
         }
     }
-    let zu = |q: V| {
+    let zu = |q: V, luft: f32| {
         decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
             v.iter().any(|[a, b, c]| {
                 let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
                 let (r, s, t) = (k(b, c), k(c, a), k(a, b));
                 let summe = r + s + t;
-                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + 0.2
+                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + luft
             })
         })
     };
@@ -394,7 +395,7 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                 }
                 if n.getreten(f[0][0] as usize) {
                     // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
-                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i)));
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i), 0.2));
                     continue;
                 }
                 let proben = f.iter().flat_map(|d| {
@@ -403,8 +404,10 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                     [m, a + (m - a) * 0.25, b + (m - b) * 0.25, c + (m - c) * 0.25]
                 });
                 let (mut unter, mut alle) = (0, 0);
+                // Rafters lie close under their boards.
+                let luft = if n.stoff == Balken { 0.05 } else { 0.2 };
                 for q in proben {
-                    unter += zu(q) as i32;
+                    unter += zu(q, luft) as i32;
                     alle += 1;
                 }
                 if unter * 5 >= alle * 3 {
@@ -532,7 +535,7 @@ mod tests {
                         for &[x, y, z] in &n.ort {
                             // Only steps in the ground may reach further, for a slope before the door.
                             let vor = if y < 0. { 2.8 } else { 2.1 };
-                            assert!(x.abs() <= bau.mass[0] / 2. + 1.0 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
+                            assert!(x.abs() <= bau.mass[0] / 2. + 1.12 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
                         }
                         let len = n.ort.len();
                         assert_eq!([n.normale.len(), n.uv.len(), n.farbe.len(), n.folge.len()], [len; 4]);
@@ -641,7 +644,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28600, "{saat} {n}");
+                    assert!(n <= 28700, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);

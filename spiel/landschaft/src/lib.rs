@@ -200,6 +200,10 @@ impl Landschaft {
     pub fn wetterzeit(&self, welt: &Welt) -> f64 {
         self.licht.wetterzeit(welt)
     }
+    /// How light it is: 0 at night, 1 by day.
+    pub fn tag(&self) -> f32 {
+        self.licht.tag
+    }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter
     }

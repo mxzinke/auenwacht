@@ -930,7 +930,7 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
             if w.nah {
                 for r in [-1., 1.] {
                     for z in [-1.] {
-                        w.lokal(Z * z, X, |w| haus::gaube(w, b, k, r, Ziegel, ROT));
+                        w.lokal(Z * z, X, |w| haus::gaube(w, b, k, r, Ziegel, ROT, 1.03));
                     }
                 }
             } else {

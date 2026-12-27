@@ -1,5 +1,6 @@
 shader_type canvas_item;
-// The smoke over the painted town: the same puffs as over the real one, on the same way (bild/src/haeuser.rs), seen by the same eye.
+global uniform vec2 wind;
+// The smoke over the painted town: the same puffs as over the real one, on the same way and in the same wind (rauch.gdshader), seen by the same eye.
 uniform sampler2D karte : filter_linear, repeat_disable;
 uniform sampler2D rausch : filter_linear, repeat_enable;
 uniform float uhr = 0.0;
@@ -28,6 +29,7 @@ void vertex() {
 	float wann = feuer + (kamin < 25.0 ? 1.4 + fract(kamin * 0.618) * 4.2 : 0.0);
 	float da = step(wann, uhr - t);
 	vec3 p = INSTANCE_CUSTOM.xyz + vec3(0.08 * t * t, 0.87 * t + 0.015 * t * t, 0.045 * t * t);
+	p.xz += wind * (5.6 * alter * alter + 0.75 * alter);
 	p.xz += vec2(sin(p.y * 2.0 + uhr), cos(p.y * 1.7 + uhr)) * 0.19 * alter + (z - 0.5) * 0.5 * alter;
 	vec3 v = transpose(achsen) * (p - auge) - fahrt;
 	weit = -(v.z + fahrt.z);
