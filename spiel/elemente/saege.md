@@ -8,7 +8,7 @@ Umfasst: `Art::Saege`, `Haltung::Saegen`, `Geraet::{klobsaege, saegestamm, saege
 - Form: `saege()` in `zimmerei/src/hof.rs`, Hütte und Dach aus `platz.rs`. Haufen und Späne: Zweig `Art::Saege` in `abfall()` und `wehe()` in `platz.rs`. Kleinkram (Axt, Krug): `bild/src/hausrat.rs`.
 - Ablauf: `griffe()` in `regeln/src/werk.rs`. Dort stehen `BOCK` (Mitte des Stamms), `SCHNITT` (von wo bis wo er sägt) und `ZURUECK` (Sekunden für den Rückweg). `saegt()` sagt, wie weit der Schnitt ist, `waehrend()` in `leute/wirkung.rs` stellt den Säger dorthin.
 - Bewegung: »saegen« und »saegen_zurueck« in `bewegung/arbeit.py`. Wie weit ein Durchlauf trägt, steht in `SAEGEGANG`.
-- Schnitt im Stamm: `Stueck::Saege` in `bild/src/gewerk.rs`. Späne: Zweig `(Art::Saege, "bock")` in `bild/src/wirkung.rs`. Bretter auf dem Bock: `bild/src/haeuser/waren.rs`.
+- Schnitt im Stamm: `Stueck::Saege` in `bild/src/gewerk.rs`. Späne: Zweig `(Art::Saege, "bock")` in `bild/src/wirkung.rs`. Bretter auf dem Bock: `bild/src/haeuser/waren.rs`, ihre Höhe zählt vom Boden der Hütte (`unterm_bock()`), nicht vom Hang darunter.
 - Die Säge am Holm: Platz `saegenlehne` in `hof.rs`, dazu `bild/src/geraetschaft.rs`. Solange jemand sie führt, ist der Platz leer (`Leute::genommen`).
 - Dieselbe Stelle zweimal: `BOCK` in `regeln/src/werk.rs` und der Platz »bock« in `hof.rs` (Test in `bild/tests/werk.rs`), `SAEGEGANG` in `arbeit.py` und in `bild/src/leute/ablauf.rs`. Zusammen ändern.
 

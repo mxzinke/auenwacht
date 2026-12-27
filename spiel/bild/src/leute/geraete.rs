@@ -445,7 +445,7 @@ impl Figur {
         };
         // Boards that still lie on the trestle go up from there.
         let bock = vom_bock(m, welt).map(|d| {
-            let ort = Vector3::new(d.ort[0], welt.land.y(d.ort) + d.hoch + 0.05, d.ort[1]);
+            let ort = Vector3::new(d.ort[0], crate::haeuser::unterm_bock(welt, &haeuser.alle, d.ort) + d.hoch + 0.05, d.ort[1]);
             let b = Basis::from_axis_angle(Vector3::UP, blick);
             Transform3D::new(b, ort + b * Vector3::new(0., 0., 0.22))
         });
