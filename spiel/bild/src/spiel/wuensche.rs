@@ -653,6 +653,11 @@ impl Spiel {
                     }
                 }
                 Wunsch::Gelesen => {
+                    // Whoever has read a lesson has learned it. What there is to do stays until it is done.
+                    use regeln::einleitung::Lehre;
+                    if self.welt.lehre().is_some_and(|l| !matches!(l, Lehre::Feuer | Lehre::Forst | Lehre::Haus)) {
+                        let _ = self.welt.befehl(Befehl::Lehre { alle: false });
+                    }
                     if let Some(t) = &mut self.teile {
                         t.tafel.vogt_sagt = None;
                     }

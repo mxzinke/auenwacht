@@ -215,10 +215,10 @@ impl Spiel {
                 }
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
-            // A fresh valley by its number: tal 5003
-            "tal" => {
+            // A fresh valley by its number, as the tests know it or as a new game begins: tal 5003, gruendung 5003
+            "tal" | "gruendung" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
-                    *self.welt = Welt::neu(saat);
+                    *self.welt = if z[0] == "gruendung" { Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat)) } else { Welt::neu(saat) };
                     self.saat = saat / ARTEN * ARTEN;
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);

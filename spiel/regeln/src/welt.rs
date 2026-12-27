@@ -501,6 +501,9 @@ pub struct Welt {
     pub beistand: Vec<u32>,
     #[serde(default)]
     pub muhme: Option<crate::beistand::Muhme>,
+    /// How it began, if it began with a camp.
+    #[serde(default)]
+    pub gruendung: Option<crate::gruendung::Gruendung>,
     /// What has already come by itself or by hand, see `folgt`: nobody puts it up a second time.
     #[serde(default)]
     pub gefolgt: Vec<crate::Art>,

@@ -132,11 +132,13 @@ impl Tafel {
             None
         };
         if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
-            self.rede = sagt.map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
-            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten).hash(h));
+            self.rede = sagt.map_or(80., |t| 110. + 40. * welt.lehre().is_some() as u8 as f32 + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
+            // While he teaches it says how far one is, and how to be done with it.
+            let lehre = welt.lehre().filter(|_| sagt.is_some() && !faden.eilt).map(|_| welt.gelernt());
+            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten, lehre).hash(h));
             // Beside other words the next step would pass for the answer to them.
             let mit = sagt.is_none_or(|t| t == faden.text);
-            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten).upcast()));
+            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten, lehre).upcast()));
         }
         let g = self.wurzel.get_size();
         self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 264. - self.rede, self.baut || self.aufstieg.is_some());
@@ -333,7 +335,7 @@ impl Tafel {
             let mut sp = w.stapel(1);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
             sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
-            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, if welt.lagerplatz() { "Zum Lagerplatz" } else { "Zur Burg" }, Wunsch::Burg));
             sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
             sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Die Bodenschau zeigt bekannte Vorkommen. Grün markiert guten Ackerboden.", Wunsch::Bodenschau));
             sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
@@ -445,7 +447,7 @@ impl Tafel {
 }
 impl Werk {
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>) -> Gd<HBoxContainer> {
+    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>, lehre: Option<usize>) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -487,6 +489,18 @@ impl Werk {
                 }
             }
             v.add_child(&weg);
+        }
+        if let Some(n) = lehre {
+            let mut l = self.zeile(6);
+            for i in 0..regeln::einleitung::Lehre::ALLE.len() {
+                let mut p = self.text("●", 13, false);
+                p.set_modulate(Color::from_rgba(1., 1., 1., if i < n { 0.95 } else { 0.3 }));
+                l.add_child(&p);
+            }
+            l.add_child(&self.luft());
+            l.add_child(&self.knopf(bild("knopf", "rechts"), 32., false, "Weiter", Wunsch::Tu(Befehl::Lehre { alle: false })));
+            l.add_child(&self.knopf(bild("knopf", "schliessen"), 32., false, "Ich kenne mich aus", Wunsch::Tu(Befehl::Lehre { alle: true })));
+            v.add_child(&l);
         }
         b.add_child(&v);
         if sagt.is_some() {

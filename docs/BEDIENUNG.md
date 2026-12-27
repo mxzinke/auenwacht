@@ -17,7 +17,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Baumenü mit allen Bauten | nur was man schon bauen darf. Am Anfang sind das Wohnhaus und Forsthütte |
 | Anbauten setzt man alle selbst | wer mag. Sonst kommen Holzfäller und Säge an die Forsthütte, der Fischer ans Uferhaus und der Steinbruch an die Berghütte von allein dazu. Solange dort nichts gebaut ist, stellt sie der Knopf „Lieber woanders hinstellen“ um |
 | Klick auf eine Ware zeigt ihre ganze Kette | genauso: Die Kamera fährt dorthin, wo das meiste liegt. Wer die Ware macht, leuchtet golden, wer sie braucht, blau. Der nächste Klick führt zum nächsten Lagerplatz |
-| Tasten für Burg, letzte Meldung und Kamera zurücksetzen | Der Knopf „Zur Burg“ neben der Karte zeigt die ganze Burg und ihre Tafel mit den Bitten. Eine Meldung führt mit einem Klick an ihren Ort, die Schriftrolle neben der Karte zeigt die letzten acht |
+| Tasten für Burg, letzte Meldung und Kamera zurücksetzen | Der Knopf „Zur Burg“ neben der Karte, am Anfang „Zum Lagerplatz“, zeigt die ganze Burg und ihre Tafel mit den Bitten. Eine Meldung führt mit einem Klick an ihren Ort, die Schriftrolle neben der Karte zeigt die letzten acht |
 | Das Dorf heißt, wie das Spiel es nennt | Ein Klick auf den Ortsnamen oben links öffnet die Urkunde zum Umbenennen, im Pausemenü ist es die Feder neben dem Namen |
 
 ## Was wir anders machen

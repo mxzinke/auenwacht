@@ -46,7 +46,7 @@ impl Welt {
         let wer = |f: &dyn Fn(&&Haushalt) -> bool| self.haushalte.iter().filter(f).map(|h| h.id).collect::<Vec<_>>();
         // Whoever has packed looks for no house here any more.
         let ohne = wer(&|h| h.haus.is_none() && !h.koffer && !self.nur_kinder(h.id));
-        if !ohne.is_empty() {
+        if !ohne.is_empty() && !self.zelt_genuegt() {
             return Some(Haelt::Dach(ohne));
         }
         let mut hungrig = wer(&|h| Self::hungert_lange(h));

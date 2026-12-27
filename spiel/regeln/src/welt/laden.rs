@@ -7,10 +7,12 @@ use crate::{Ort, abstand};
 
 impl Welt {
     /// The village has stood for years: its ways are worn already.
-    pub(super) fn austreten(&mut self) {
+    pub(crate) fn austreten(&mut self) {
         let mitte = crate::hof::PLATZ;
         let mut wege: Vec<(Ort, Ort, f32)> = self.bauten.iter().map(|b| (b.tuer(), mitte, if b.art == Wohnhaus { 0.8 } else { 1.25 })).collect();
-        wege.push((self.bauten[0].tuer(), self.bauten[1].tuer(), 1.));
+        if let Some(b) = self.bauten.get(1) {
+            wege.push((self.bauten[0].tuer(), b.tuer(), 1.));
+        }
         wege.push((mitte, self.eingang(), 1.));
         for (a, b, breit) in wege {
             let Some(p) = self.karte.suche(a, b) else {

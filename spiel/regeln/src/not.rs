@@ -507,6 +507,8 @@ impl Welt {
         let nass = wege && self.regentag();
         let matsch: Vec<bool> = self.haushalte.iter().map(|h| wege && self.im_matsch(h)).collect();
         let ohne_sold: std::collections::HashMap<u32, u8> = self.leute.iter().filter(|m| m.offen > 0 && self.im_sold(m)).map(|m| (m.haushalt, m.offen)).collect();
+        // Between tents nobody envies anybody a roof.
+        let laengst = if self.zelt_genuegt() { 1 } else { 4 };
         for (h, matsch) in self.haushalte.iter_mut().zip(matsch) {
             let mut g = vec![];
             // Most things simply are so: once.
@@ -516,7 +518,7 @@ impl Welt {
             if h.haus.is_some() {
                 g.push(w(Grund::Dach, 1.));
             } else {
-                g.push(w(Grund::KeinDach, (1 + tag - h.seit).min(4) as f32));
+                g.push(w(Grund::KeinDach, (1 + tag - h.seit).min(laengst) as f32));
             }
             let mut arten = h.speisen.clone();
             arten.sort();
@@ -1013,8 +1015,10 @@ impl Welt {
         if self.zuzug_scheut().is_some() {
             return 0;
         }
+        // Around the fire there is always room for one more tent, as long as they are few.
+        let frei = self.leere_haeuser().max(self.platz_am_feuer() as usize);
         if !self.markttag() {
-            return self.leere_haeuser().min(1);
+            return frei.min(1);
         }
         let froh = self.frohe();
         // Whoever has a good word from the neighbours comes besides.
@@ -1023,6 +1027,9 @@ impl Welt {
             + (froh > 0.5) as usize
             + (froh > 0.75) as usize
             + self.bauten.iter().filter(|b| matches!(b.art, Gaestekammer | Gaestehaus) && b.fertig()).count().min(1);
+        if self.lagerplatz() && self.leere_haeuser() == 0 {
+            return frei;
+        }
         self.leere_haeuser().min(if klein { n } else { 2 * n })
     }
     /// Newcomers arrive together within two metres of the road. Spread the

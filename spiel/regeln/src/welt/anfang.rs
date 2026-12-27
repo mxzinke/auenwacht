@@ -145,6 +145,19 @@ impl Welt {
     }
     /// The village, and what was wrong with the valleys that were thrown before this one.
     pub fn gewuerfelt(saat: u64) -> (Self, Vec<&'static str>) {
+        let (w, warum, _) = Self::geworfen(saat);
+        (w, warum)
+    }
+    /// The plan of the valley that comes out of this seed in the end.
+    pub(crate) fn riss(saat: u64) -> crate::tal::Riss {
+        use crate::tal::Riss;
+        match Self::geworfen(saat).2 {
+            Some(k) => Riss::wuerfeln(saat, k),
+            None => Riss::grundtal((saat % 3) as u8, saat),
+        }
+    }
+    /// And which throw it was, if it was thrown at all.
+    fn geworfen(saat: u64) -> (Self, Vec<&'static str>, Option<u64>) {
         use crate::tal::{GRUNDTAELER, Riss};
         let mut warum = vec![];
         if saat >= GRUNDTAELER {
@@ -152,15 +165,15 @@ impl Welt {
             for k in 0..400 {
                 let w = Self::mit(Riss::wuerfeln(saat, k), saat);
                 match w.unbewohnbar() {
-                    None => return (w, warum),
+                    None => return (w, warum, Some(k)),
                     Some(m) => warum.push(m),
                 }
             }
         }
-        (Self::mit(Riss::grundtal((saat % 3) as u8, saat), saat), warum)
+        (Self::mit(Riss::grundtal((saat % 3) as u8, saat), saat), warum, None)
     }
-    /// A village at the start of its days, in the valley that was planned.
-    pub(crate) fn mit(riss: crate::tal::Riss, saat: u64) -> Self {
+    /// The valley with its castle and nothing else, or with the camp where the castle will stand.
+    pub(crate) fn leeres_tal(riss: crate::tal::Riss, saat: u64, zeltlager: bool) -> Self {
         let adern = riss.adern.clone();
         let land = Land::aus(riss, saat);
         let mut w = Welt {
@@ -203,6 +216,7 @@ impl Welt {
             beistand: vec![],
             muhme: None,
             gefolgt: vec![],
+            gruendung: None,
             holz_bleibt: false,
             tragen: vec![],
             bitten: vec![],
@@ -283,6 +297,12 @@ impl Welt {
         };
         w.adern_verteilen(&adern);
         w.setze(Burg, BURG, 0.12, None, true);
+        w.bauten[0].zeltlager = zeltlager;
+        w
+    }
+    /// A village at the start of its days, in the valley that was planned.
+    pub(crate) fn mit(riss: crate::tal::Riss, saat: u64) -> Self {
+        let mut w = Self::leeres_tal(riss, saat, false);
         // The same few houses around the well, in half of the valleys the other way round.
         let seite = |[x, z]: Ort, dreh: f32| if w.land.wesen.spiegel { ([2. * crate::hof::PLATZ[0] - x, z], -dreh) } else { ([x, z], dreh) };
         let haeuser = [([-15., -13.], 1.0), ([-16., 3.], 1.75), ([-3., 13.], 2.95), ([13., 3.], -1.8)].map(|(o, d)| seite(o, d));
@@ -315,7 +335,7 @@ impl Welt {
         w.austreten();
         w
     }
-    fn roden_ringsum(&mut self) {
+    pub(crate) fn roden_ringsum(&mut self) {
         let bauten = std::mem::take(&mut self.bauten);
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;

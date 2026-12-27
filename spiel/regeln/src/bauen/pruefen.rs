@@ -59,7 +59,7 @@ impl Welt {
             if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) || !flach(art) && nahe.iter().any(|b| b.im_fluegel(p, 0.5)) {
                 return Err(Nein::Belegt);
             }
-            if (self.land.fest(p) > 0 || vor_dem_tor(p)) && !art.reihe() {
+            if (self.land.fest(p) > 0 || vor_dem_tor(p) || self.im_lager(p)) && !art.reihe() {
                 return Err(Nein::Belegt);
             }
             let g = &self.land.gebiete[self.land.gebiet(p)];

@@ -336,6 +336,9 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     if let Some(r) = [Art::Bauernhof, Art::Acker, Art::Muehle, Art::Backstube].into_iter().find_map(|a| schritt(welt, a)).filter(|r| !satt(r)) {
         return Some(r);
     }
+    if let Some(r) = super::lehre::burg(welt).filter(|r| !satt(r)) {
+        return Some(r);
+    }
     // What the rank is waiting for comes before whatever else one could want.
     if let Some(r) = haelt_auf(welt).filter(|r| !satt(r)) {
         return Some(r);
@@ -421,11 +424,15 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
         let r = Rat {
             text: heute(
                 welt,
-                &[
-                    "Baut bitte noch ein Wohnhaus, damit auch die Familie ohne eigenes Dach einziehen kann.",
-                    "Könnt Ihr ein Wohnhaus für die Familie bauen, die noch keins hat?",
-                    "Wie wär’s mit einem Wohnhaus für die Familie, die noch bei uns unterkommen muss?",
-                ],
+                if welt.lagerplatz() {
+                    &["Eine Familie wohnt noch im Zelt. Baut ihr bitte ein Wohnhaus.", "Im Zelt zieht es. Könnt Ihr der Familie ein Wohnhaus bauen?"]
+                } else {
+                    &[
+                        "Baut bitte noch ein Wohnhaus, damit auch die Familie ohne eigenes Dach einziehen kann.",
+                        "Könnt Ihr ein Wohnhaus für die Familie bauen, die noch keins hat?",
+                        "Wie wär’s mit einem Wohnhaus für die Familie, die noch bei uns unterkommen muss?",
+                    ]
+                },
             ),
             ..neubau(Wohnhaus, false)
         };
@@ -694,6 +701,20 @@ fn zum_rang(welt: &Welt) -> Rat {
                     tu,
                 )
             }
+            "herrensitz" => (
+                heute(welt, &["Alles da für ein Dorf, nur keine Burg. Ich wohne im Zelt.", "Ein Dorf braucht eine Burg. Sammeln wir Stein, Stämme und Bretter."]),
+                rang(r),
+                hausbild(Art::Burg),
+                None,
+                if welt.burg_naechstes().is_some() { Wunsch::Tu(Befehl::Burg) } else { Wunsch::Wahl(Wahl::Bau(welt.burgbaustelle().map_or(welt.bauten[0].id, |b| b.id))) },
+            ),
+            "dach" if welt.lagerplatz() => (
+                heute(welt, &["Erst wenn jeder ein Haus hat, sind wir ein Hofdorf.", "Noch schlafen welche im Zelt. Baut Häuser!"]),
+                rang(r),
+                hausbild(Wohnhaus),
+                Some(Wohnhaus),
+                baue(Wohnhaus),
+            ),
             "dach" => (
                 heute(
                     welt,

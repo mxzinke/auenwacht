@@ -226,7 +226,14 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Rang::Dorf => vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)],
+            Rang::Dorf => {
+                let mut v = vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)];
+                // Nobody calls it a village as long as its lord sleeps in a tent.
+                if self.gruendung.is_some() {
+                    v.push(b("herrensitz", !self.lagerplatz() as u8 as f32, 1.));
+                }
+                v
+            }
             Rang::Marktflecken => vec![b("leute", leute, 55.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.), b("strasse", self.hauptstrasse_fest(), 0.8)],
             Rang::Stadt => vec![b("leute", leute, 110.), b("froh", self.frohe(), 0.75), b("ring", self.ring.zu as u8 as f32, 1.), b("vorhaben", self.vorhaben_fertig() as f32, 1.)],
             Rang::Reichsstadt if !frei => {
@@ -703,6 +710,7 @@ impl Welt {
         let mut neu = vec![];
         let staende = self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick));
         neu.extend(self.festgestelle());
+        neu.extend(self.lagergestelle());
         for (p, z) in self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(staende) {
             let w = (z[0] - p[0]).atan2(z[1] - p[1]);
             neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));

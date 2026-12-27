@@ -349,7 +349,7 @@ impl Werk {
         if b.art == Art::Burg && welt.rang >= regeln::wunsch::Rang::Marktflecken {
             t.add_child(&self.nachbarn(welt));
         }
-        if b.art == Art::Burg {
+        if b.art == Art::Burg && !b.zeltlager {
             self.vorhaben(welt, &mut t);
         }
         if b.art == Art::Gaestehaus && b.fertig() {
@@ -361,8 +361,8 @@ impl Werk {
             }
         }
         if b.art == Art::Burg {
-            let art = Art::BURG[(b.stufe as usize).min(3)];
-            if let Some(site) = welt.bauten.iter().find(|x| x.art.burgteil()) {
+            let art = if b.zeltlager { Art::Burg } else { Art::BURG[(b.stufe as usize).min(3)] };
+            if let Some(site) = welt.burgbaustelle().or_else(|| welt.bauten.iter().find(|x| x.art.burgteil())) {
                 let mut z = self.zeile(9);
                 z.add_child(&self.knopf(bild("bau", "burg"), 46., false, site.art.name(), Wunsch::Wahl(Wahl::Bau(site.id))));
                 let neu = site.unberuehrt();
@@ -374,14 +374,16 @@ impl Werk {
                 }
                 t.add_child(&z);
             } else if welt.burg_naechstes().is_some() {
-                t.add_child(&self.titel(&format!("Ausbau: {}", art.name()), 20, false));
+                t.add_child(&self.titel(&if b.zeltlager { "Hier kommt unsere Burg hin".to_string() } else { format!("Ausbau: {}", art.name()) }, 20, false));
                 let mut z = self.zeile(9);
                 z.add_child(&self.bauknopf(welt, art, 52., s.will == Some(Vorsatz::Burg), Wunsch::Tu(Befehl::Burg)));
                 self.preisposten(&z, welt, art.plan().preis.iter().copied());
                 t.add_child(&z);
-                t.add_child(&self.wirkt(&burgwirkung(welt)));
+                t.add_child(&self.wirkt(&if b.zeltlager { burgfolgen() } else { burgwirkung(welt) }));
+            } else if b.zeltlager {
+                t.add_child(&self.rangweg(welt, "Burg", regeln::wunsch::Rang::Hofdorf));
             }
-            if b.stufe < 4 {
+            if b.stufe < 4 && !b.zeltlager {
                 t.add_child(&self.burgweg(welt, b.stufe as usize));
             }
         }

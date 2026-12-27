@@ -38,7 +38,7 @@ mod titel;
 mod urkunde;
 mod werk;
 pub use self::hausbuch::seite_zu;
-pub use self::titel::taufname;
+pub use self::titel::{aufbruch, taufname};
 pub use self::{bilder::*, karte::*, schweben::*, werk::*};
 use self::{burg::*, land::*, leiste::*, mensch::*};
 
@@ -961,7 +961,7 @@ impl Tafel {
                     crate::ablage().stempel(),
                 )
                     .hash(h),
-                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
+                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat), titel::kisten().map(|k| k as u8)).hash(h),
                 // Written once when it is opened, for the new name and the thalers go while the seal still dries on it.
                 Some(Blatt::Urkunde) => {}
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),

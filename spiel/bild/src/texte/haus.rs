@@ -51,6 +51,7 @@ pub fn wozu(a: Art) -> &'static str {
 /// What stands above the panel of a house.
 pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
     match (b.art, b.steht_als()) {
+        (Art::Burg, _) if b.zeltlager => "Lagerplatz",
         (Art::Mauer, 0) => "Palisade",
         (Art::Mauer, 2) => "Wehrgang",
         (a, _) => a.name(),
@@ -60,7 +61,7 @@ pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
 pub fn vogt(a: Art) -> &'static str {
     use Art::*;
     match a {
-        Forsthuette => "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, Wald und ein Loch im Dach. Klickt unten auf die Forsthütte!",
+        Forsthuette => "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Zuerst brauchen wir Holz. Klickt unten auf die Forsthütte!",
         Holzfaeller => "Klickt auf die Forsthütte, dann könnt Ihr den Holzfäller gleich daneben bauen.",
         Saege => "Wenn Ihr die Säge an die Forsthütte baut, können wir endlich unsere eigenen Bretter sägen.",
         Uferhaus => "Baut am Wasser ein Uferhaus für den Fischer. Ich hätt so gern mal wieder Fisch zum Abendessen.",

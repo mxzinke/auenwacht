@@ -64,6 +64,10 @@ impl Welt {
                     self.meister_einsetzen(m, id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();
+                    if art == Burg {
+                        self.bauten_fort(&[id]);
+                        self.burg_steht();
+                    }
                     if art.burgteil() {
                         // The yard is cleared, its stones stand in the castle.
                         self.bauten_fort(&[id]);

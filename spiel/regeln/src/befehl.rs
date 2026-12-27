@@ -101,6 +101,12 @@ pub enum Befehl {
     Zuerst(u32),
     /// Wood and soup to this house at once.
     Hilf(u32),
+    /// Lights the fire of the camp.
+    Anzuenden,
+    /// One lesson of the steward is over, or all of them.
+    Lehre {
+        alle: bool,
+    },
 }
 /// Letters of a name, and thalers for a new one.
 pub const NAMENSLAENGE: usize = 24;
@@ -186,6 +192,16 @@ impl Welt {
                 };
             }
             Befehl::Burg => return self.burg_ausbauen(),
+            Befehl::Anzuenden => {
+                if !self.anzuenden() {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Lehre { alle } => {
+                if !self.lehre_weiter(alle) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
             Befehl::Abriss(id) => {
                 self.vorhaben_zurueck(id);
                 return self.abreissen(id);
