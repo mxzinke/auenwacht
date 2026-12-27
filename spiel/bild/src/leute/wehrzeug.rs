@@ -15,8 +15,8 @@ pub(super) struct Stueck {
 }
 /// What hangs where: bone, place beside its joint, turned about the upright, tilted to the side.
 const PLATZ: [(&str, &str, [f32; 3], [f32; 2]); 4] = [
-    ("schild", "chest", [0., -0.02, -0.105], [PI, 0.]),
-    ("fassdeckel", "chest", [0., -0.02, -0.105], [PI, 0.]),
+    ("schild", "chest", [0., -0.02, -0.066], [PI, 0.]),
+    ("fassdeckel", "chest", [0., -0.02, -0.066], [PI, 0.]),
     ("bogen", "chest", [0., -0.06, -0.2], [PI, 0.62]),
     ("koecher", "pelvis", [-0.215, -0.02, -0.115], [0., 0.2]),
 ];
@@ -27,6 +27,8 @@ impl Stueck {
         let (mesh, knochen) = (geraet(was)?, format!("{art}_{knochen}"));
         let ruhe = gestell.get_bone_global_rest(Some(gestell.find_bone(&knochen)).filter(|i| *i >= 0)?);
         let dreh = Basis::from_axis_angle(Vector3::BACK, schief) * Basis::from_axis_angle(Vector3::UP, um);
+        // A woman's back is less deep.
+        let z = z + if art == "frau" { 0.018 } else { 0. };
         let lage = ruhe.affine_inverse() * Transform3D::new(dreh, ruhe.origin + Vector3::new(x, y, z));
         let mut ding = MeshInstance3D::new_alloc();
         ding.set_mesh(&mesh);
