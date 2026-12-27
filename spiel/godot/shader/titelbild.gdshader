@@ -68,7 +68,7 @@ void fragment() {
 			weit = mix(weit, 14.0 / max(textureLod(karte, bei, 0.0).r, 0.02), 0.7);
 		}
 	}
-	vec3 k = texture(karte, bei).rgb;
+	vec4 k = texture(karte, bei);
 	float hoch = k.g * 30.0;
 	vec3 ort = auge + achsen * vec3(strahl * weit, -weit);
 	vec3 c;
@@ -121,7 +121,11 @@ void fragment() {
 		vec3 d = hier - flamme;
 		float w = dot(d, d);
 		if (w < 200.0) {
-			c += hell(texture(gold, bei).rgb) * vec3(1.0, 0.50, 0.17) * f * 5.0 / (1.0 + w * 0.42) * smoothstep(200.0, 20.0, w);
+			// From below it finds walls and lanes, but no roof.
+			float auf = clamp(k.a * 2.0 - 1.0, 0.0, 1.0);
+			vec3 dorthin = -d / sqrt(w + 0.01);
+			float trifft = smoothstep(-0.05, 0.35, auf * dorthin.y + sqrt(1.0 - auf * auf) * 0.7 * length(dorthin.xz));
+			c += hell(texture(gold, bei).rgb) * vec3(1.0, 0.50, 0.17) * f * 5.0 / (1.0 + w * 0.42) * smoothstep(200.0, 20.0, w) * trifft;
 		}
 		float davor = step(-v.z, weit + 2.5);
 		float px = -v.z / brenn * 2.0 * fwidth(n.y);

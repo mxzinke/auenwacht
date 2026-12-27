@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Macht aus den Aufnahmen von werkzeug/titelbild, was der Auftritt braucht:  auftrittbilder.py ORDNER      (numpy, scipy, Pillow)
 
-  titel_nacht, titel_blau, titel_gold, titel   derselbe Blick zu vier Stunden, ohne Leute, Rauch und Lampen
+  titel_nacht, titel_blau, titel_gold, titel   derselbe Blick zu vier Stunden, ohne Leute, Tiere, Rauch und Lampen
   titel_licht                                  was Fenster und Laternen nachts dazutun, Wurzel aus dem Unterschied
-  titel_karte                                  rot: Nähe, grün: Höhe über dem Tal, blau: wann das Fenster angeht, halbe Größe
+  titel_karte                                  rot: Nähe, grün: Höhe über dem Tal, blau: wann das Fenster angeht, Deckung: wie sehr die Fläche nach
+                                               oben zeigt (128 senkrecht, 255 waagrecht), halbe Größe
   auftritt.json                                Kamera und Schornsteine"""
 import json, re, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -38,7 +39,14 @@ x, y = np.meshgrid((np.arange(w) + .5 - w / 2) / (h / 2) / f, (h / 2 - np.arange
 hoehe = auge[1] + weit * (x * R[0, 1] + y * R[1, 1] - R[2, 1])
 print(f'Tiefe {weit.min():.1f} bis {np.percentile(weit, 99):.1f} m, Höhe {np.percentile(hoehe, 1):.1f} bis {np.percentile(hoehe, 99.9):.1f} m')
 
-# Fenster: jedes bekommt seine Zeit, der Schein ringsum die des nächsten.
+# Wohin jede Fläche zeigt: Die Laterne des Nachtwächters steht unter den Dächern und bescheint sie nicht von oben.
+strahl = np.stack([x, y, -np.ones_like(x)], -1) @ R
+punkt = nd.gaussian_filter(strahl * weit[..., None], (1.5, 1.5, 0))
+quer = np.cross(np.gradient(punkt, axis=1), np.gradient(punkt, axis=0))
+hinauf = np.abs(quer[..., 1]) / np.maximum(np.linalg.norm(quer, axis=-1), 1e-9)
+hinauf = np.round(nd.median_filter(hinauf[::2, ::2], 7) * 12) / 12      # grob gestuft, sonst wird die Karte dreimal so groß
+
+# Fenster: jedes bekommt seine Zeit. Der Schein ringsum gehört dem, von dem er herabfließt: Die Grenze liegt so in der dunklen Rinne dazwischen.
 an, aus = lies('nacht_an') / 255., lies('nacht_aus') / 255.
 mehr = np.clip(an ** 2.2 - aus ** 2.2, 0, 1)
 mehr = np.where(mehr.max(-1, keepdims=True) < .004, 0, mehr)
@@ -58,16 +66,29 @@ for i, (oy, ox) in orte.items():
     zeit[i] = .10 + .62 * rng.random() ** .8 + burg
 zeit[baecker] = .0
 print(len(orte), 'Lichter, der Bäcker bei', [round(v * 2) for v in orte[baecker][::-1]])
-_, (iy, ix) = nd.distance_transform_edt(marke == 0, return_indices=True)
-wann = np.vectorize(lambda i: zeit[i])(marke[iy, ix])
+schein = nd.gaussian_filter(mehr[::2, ::2].max(-1), 2)
+gebiet = marke.copy()
+for grenze in [*np.geomspace(.16, 5e-4, 70), -1]:
+    # Das Wasser sinkt: Was auftaucht und an etwas Benanntem hängt, gehört dazu.
+    insel, _ = nd.label((schein > grenze) | (gebiet > 0))
+    haengt = np.zeros(insel.max() + 1, bool)
+    haengt[insel[gebiet > 0]] = True
+    haengt[0] = False
+    neu = haengt[insel] & (gebiet == 0)
+    if neu.any():
+        iy, ix = nd.distance_transform_edt(gebiet == 0, return_distances=False, return_indices=True)
+        gebiet[neu] = gebiet[iy, ix][neu]
+wann = np.vectorize(zeit.get)(gebiet)
+# In den Fenstern scharf, auf dem Boden geht der eine Schein in den anderen über.
+wann = np.where(marke > 0, wann, nd.gaussian_filter(wann, 7))
 # Der Vordergrund zählt an Kanten, sonst franst er beim Verschieben aus.
 naehe = np.clip(14. / weit, 0, 1)
 naehe = np.maximum.reduce([naehe[i::2, j::2] for i in (0, 1) for j in (0, 1)])
 naehe = nd.grey_dilation(naehe, size=(5, 5))
 naehe = nd.gaussian_filter(naehe, .8)
 hh = nd.gaussian_filter(np.clip(hoehe[::2, ::2] / 30, 0, 1), .7)
-karte = np.dstack([naehe, hh, wann])
-Image.fromarray((np.clip(karte, 0, 1) * 255).round().astype(np.uint8)).save(ziel / 'titel_karte.webp', lossless=True, method=6)
+karte = np.dstack([naehe, hh, wann, .5 + .5 * hinauf])
+Image.fromarray((np.clip(karte, 0, 1) * 255).round().astype(np.uint8)).save(ziel / 'titel_karte.webp', lossless=True, exact=True, method=6)
 
 list(bilder)
 kamine = []

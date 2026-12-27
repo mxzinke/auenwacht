@@ -18,6 +18,8 @@ const VORLAUF: u32 = 4;
 const GEDULD: f32 = 2.5;
 /// Cart and book never hold up a finished valley longer than this.
 const RUNDEN: f32 = 0.9;
+/// Half of the wheel in the picture of the cart, as part of the picture.
+const RAD: f32 = 0.23;
 /// Whoever waits longer than this the first time is told why.
 const ERKLAERT: f32 = 5.;
 
@@ -77,7 +79,7 @@ impl Vorlage {
             let mut b = ColorRect::new_alloc();
             let mut s = ShaderMaterial::new_gd();
             s.set_shader(&stoff.get_shader().expect("the curtain has its shader"));
-            for n in ["mass", "seite", "mitte"] {
+            for n in ["mass", "seite", "mitte", "buch"] {
                 s.set_shader_parameter(n, &stoff.get_shader_parameter(n));
             }
             s.set_shader_parameter("vorlage", &nr.to_variant());
@@ -162,6 +164,7 @@ impl Vorhang {
         }
         k.set_expand_mode(ExpandMode::IGNORE_SIZE);
         k.set_mouse_filter(MouseFilter::IGNORE);
+        k.set_material(&stoff("karre"));
         s.flaeche.add_child(&k);
         s.karre = Some(k);
         let klang = [("karte", 0.7), ("buchauf", 1.)].map(|(n, laut)| {
@@ -177,6 +180,7 @@ impl Vorhang {
         });
         s.klang = Some(klang);
         if buch {
+            s.stoff.set_shader_parameter("buch", &1f32.to_variant());
             s.buch = Some(Buch::neu(&mut s.flaeche));
         }
         s
@@ -272,7 +276,14 @@ impl Vorhang {
         k.set_size(Vector2::splat(gross));
         k.set_pivot_offset(Vector2::new(gross * 0.38, gross * 0.8));
         k.set_position(p - Vector2::new(gross * 0.38, gross * (0.80 + 0.045 * holpern)));
-        k.set_rotation((self.uhr * 5.5).sin() * 0.05);
+        // Uphill it leans back, and the wheel has turned as far as the track is long.
+        let (davor, danach) = (weg(t - 0.03), weg(t + 0.03));
+        let steigt = (danach.y - davor.y).atan2((danach.x - davor.x).max(0.02)).clamp(-0.55, 0.3);
+        k.set_rotation(steigt + (self.uhr * 5.5).sin() * 0.05);
+        let strecke: f32 = (1..=24).map(|i| weg(t * i as f32 / 24.).distance_to(weg(t * (i - 1) as f32 / 24.))).sum();
+        if let Some(mut m) = k.get_material().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
+            m.set_shader_parameter("rollt", &(strecke * seite / (gross * RAD)).to_variant());
+        }
         if let Some(b) = &mut self.buch {
             b.stelle(self.uhr, mitte, seite);
         }
