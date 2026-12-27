@@ -15,6 +15,8 @@ instance uniform float person=0.;
 instance uniform float spricht=0.;
 // Whoever has stood in a raid keeps a scar.
 instance uniform float narbe=0.;
+// How wet the clothes are, 0 to 1.
+instance uniform float trieft=0.;
 varying float lid;
 varying float mund;
 
@@ -61,9 +63,16 @@ void fragment() {
     // The inside of a skirt or a sleeve lies in its own shade. Eyes are looked at from behind as well.
     if(!FRONT_FACING && !haut) c*=.42;
     c=mix(c,vec3(.50,.16,.12),wunde*.8);
+    // Rain soaks in from the shoulders down, the cloth goes deep and heavy. On skin it only runs off.
+    float nasser=0.;
+    if (trieft>0.) {
+        float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+        nasser=smoothstep(.0,.7,trieft*(1.05+.45*oben));
+        c*=mix(vec3(1.),haut ? vec3(.93,.91,.90) : vec3(.52,.53,.57),nasser);
+    }
     // Washed out and a little dusty.
     float grau=dot(c,vec3(.3,.5,.2));
-    c=mix(c,mix(c,vec3(1.04,.97,.86)*(grau*.9+.03),.62),blass);
+    c=mix(c,mix(c,vec3(1.04,.97,.86)*(grau*.9+.03),.62),blass*(1.-.6*nasser));
     if(tageslicht<1.) {
         // Lift the moon-facing edge of a fold in reflected light only.
         vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;

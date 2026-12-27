@@ -390,6 +390,24 @@ impl Welt {
         }
         vorn
     }
+    /// A calf does not stand in another one, nor in the bull: it steps aside and stays there.
+    fn weicht(&self, g: &mut Gang, n: usize, frei: impl Fn(Ort) -> bool) {
+        let kaelber = self.vieh.kaelber.iter().enumerate().filter(|k| k.0 != n).map(|k| (&k.1.gang, 0.4, 0.8));
+        let bulle = self.vieh.bulle.iter().map(|b| (&b.gang, 0.8, 1.));
+        for (a, halb, breit) in kaelber.chain(bulle) {
+            // From my own middle line: the head counts as well.
+            let (_, von) = g.nah(a.ort, 0.4);
+            let (d, q) = a.nah(von, halb);
+            if d < breit {
+                let hin = if d > 0.03 { [(von[0] - q[0]) / d, (von[1] - q[1]) / d] } else { [(n as f32 * 2.4).sin(), (n as f32 * 2.4).cos()] };
+                let p = [g.ort[0] + hin[0] * 0.5 * SCHRITT, g.ort[1] + hin[1] * 0.5 * SCHRITT];
+                if frei(p) {
+                    g.ort = p;
+                    g.weg.clear();
+                }
+            }
+        }
+    }
     fn bulle_schritt(&mut self, b: &mut Bulle) {
         let g = &mut b.gang;
         g.noch -= SCHRITT;
@@ -404,7 +422,8 @@ impl Welt {
             Lage::Weide => {
                 let Some(w) = self.bau(b.weide).cloned() else { return };
                 let vorn = self.am_tier(g, 0.8, 0.75, |p| w.drin(p, -1.)) && g.noch > 0.;
-                if g.schritt(0.75, vorn) && g.noch <= 0. {
+                // In the dark he lies where he is.
+                if g.schritt(0.75, vorn) && g.noch <= 0. && !self.nacht() {
                     g.noch = self.zufall.zwischen(14., 40.);
                     let o = w.welt(GRAS[self.zufall.unter(GRAS.len())]);
                     // Straight over the grass, but not through the shed.
@@ -514,7 +533,11 @@ impl Welt {
         };
         let drin = w.drin(g.ort, 0.);
         let vorn = self.am_tier(g, 0.4, 0.5, |p| if drin { w.drin(p, -0.8) } else { self.karte.frei(p) }) && (!drin || g.noch > 0.);
-        if g.schritt(if drin { 0.7 } else { 1.2 }, vorn) && g.noch <= 0. {
+        let da = g.schritt(if drin { 0.7 } else { 1.2 }, vorn);
+        if drin {
+            self.weicht(g, n, |p| w.drin(p, -0.8));
+        }
+        if da && g.noch <= 0. && !(drin && self.nacht()) {
             g.noch = self.zufall.zwischen(8., 24.);
             // The one with the horns is the most interesting thing in the world.
             let o = self.vieh.bulle.as_ref().filter(|b| b.lage == Lage::Weide && self.zufall.zahl() < 0.6).map(|b| b.gang.nah(g.ort, 0.8).1);

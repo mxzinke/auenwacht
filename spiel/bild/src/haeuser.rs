@@ -15,7 +15,7 @@ mod rauch;
 mod waren;
 use form::*;
 pub use form::{Vorarbeit, boden, vorarbeit, vorrat_anlegen};
-pub use rauch::{rausch, wolke};
+pub use rauch::{Qualm, qualme, rausch, schlieren, wolke};
 pub use waren::*;
 
 /// From this distance the coarse shape is enough.
@@ -106,6 +106,8 @@ impl Haus {
 pub struct Haeuser {
     /// The gate under the ram, and the seconds since the last blow.
     pub rammstoss: Option<(u32, f32)>,
+    /// The castle and the church as the rain knows them.
+    hochstand: Vec<(u32, usize)>,
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
@@ -127,9 +129,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     hausrat: crate::hausrat::Hausrat,
-    rauchstoff: Gd<ShaderMaterial>,
-    saeulenstoff: Gd<ShaderMaterial>,
-    dampfstoff: Gd<ShaderMaterial>,
+    qualmstoffe: [Gd<ShaderMaterial>; 6],
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
@@ -249,6 +249,41 @@ impl Haeuser {
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
+    /// How high castle and church reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards.
+    pub fn hochbauten(&mut self, welt: &Welt) -> Option<Vec<([f32; 2], f32)>> {
+        let da: Vec<_> = welt
+            .bauten
+            .iter()
+            .filter(|b| (b.art == Art::Burg || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
+            .filter_map(|b| self.alle.get(&b.id).map(|h| (b.id, h)).filter(|h| h.1.plan.hoehen.0 > 0))
+            .collect();
+        let stand: Vec<_> = da.iter().map(|(id, h)| (*id, std::rc::Rc::as_ptr(&h.plan) as usize)).collect();
+        if stand == self.hochstand {
+            return None;
+        }
+        let mut orte = vec![];
+        for (_, h) in &da {
+            let (n, hoch) = &h.plan.hoehen;
+            let [b, t] = h.plan.bau.mass;
+            let (zurueck, r, o) = (h.lage.affine_inverse(), b.hypot(t) / 2. + 1., h.lage.origin);
+            for x in (o.x - r).floor() as i32..=(o.x + r) as i32 {
+                for z in (o.z - r).floor() as i32..=(o.z + r) as i32 {
+                    let p = [x as f32 + 0.5, z as f32 + 0.5];
+                    let q = zurueck * Vector3::new(p[0], 0., p[1]);
+                    let (i, j) = (q.x + b / 2. + 1., q.z + t / 2. + 1.);
+                    if i >= 0.
+                        && j >= 0.
+                        && (i as usize) < *n
+                        && let Some(y) = hoch.get(j as usize * n + i as usize).filter(|y| **y > 2.2)
+                    {
+                        orte.push((p, o.y + y));
+                    }
+                }
+            }
+        }
+        self.hochstand = stand;
+        Some(orte)
+    }
     /// The same with everything the eye itself must stay out of: the towers of the castle and the crags.
     pub fn hindernis(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         let burg = welt
@@ -269,15 +304,8 @@ impl Haeuser {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Haeuser");
         eltern.add_child(&wurzel);
-        let mut r = ShaderMaterial::new_gd();
-        r.set_shader(&load::<Shader>("res://shader/rauch.gdshader"));
         let mut schneestoff = ShaderMaterial::new_gd();
         schneestoff.set_shader(&load::<Shader>("res://shader/schneesaum.gdshader"));
-        r.set_shader_parameter("rausch", &rausch().to_variant());
-        let mut saeulenstoff = r.duplicate_resource();
-        saeulenstoff.set_shader_parameter("saeule", &1f32.to_variant());
-        let mut dampfstoff = r.duplicate_resource();
-        dampfstoff.set_shader_parameter("dampf", &1f32.to_variant());
         let stoffe = Stoffe::gemerkt();
         schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
@@ -285,6 +313,7 @@ impl Haeuser {
         geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
+            hochstand: vec![],
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -299,9 +328,7 @@ impl Haeuser {
             halb: HashMap::new(),
             mauerstueck: None,
             alle: HashMap::new(),
-            rauchstoff: r,
-            saeulenstoff,
-            dampfstoff,
+            qualmstoffe: rauch::qualmstoffe(),
             schneestoff,
             gestapelt: Default::default(),
             vorschau: None,
@@ -411,7 +438,6 @@ impl Haeuser {
         (self.vorrat, self.eigene) = v.0.hole().unwrap_or_default();
     }
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
-        let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
         let mut neu = false;
         self.horn = if welt.alarm() { self.horn + dt * tempo } else { 0. };
         let laeutet = self.horn > 0. && self.horn < STURMLAEUTEN;
@@ -543,7 +569,7 @@ impl Haeuser {
                         None => crate::formen::lampe(&mut k, p, 6.2, false),
                     })
                     .collect();
-                let rauch = f.bau.rauch.iter().map(|p| self.schornstein(&mut k, *p)).collect();
+                let rauch = f.bau.rauch.iter().map(|p| self.qualm(&mut k, Qualm::Kamin, *p)).collect();
                 // What makes room is taken down from the top while the new walls start.
                 let weg = f.weg.as_ref().map(|mesh| {
                     let mut m = MeshInstance3D::new_alloc();
@@ -862,7 +888,6 @@ impl Haeuser {
                     s.set_visible(zeigen);
                 }
             }
-            // Only a fire that was lit just now begins with its first puff. Whoever turns to a chimney finds the whole column.
             let angezuendet = qualmt && !h.heizt && !frisch;
             if h.heizt != qualmt
                 && let Some(&[x, _, z]) = h.plan.bau.rauch.first()
@@ -881,15 +906,7 @@ impl Haeuser {
                 s => (1., if s > 1. { 1.4 } else { 1. }),
             };
             for r in &mut h.rauch {
-                let qualmt = qualmt
-                    && kamera.as_ref().is_some_and(|k| {
-                        let p = r.get_global_position();
-                        p.distance_squared_to(k.get_global_position()) < 150. * 150. && (k.is_position_in_frustum(p) || k.is_position_in_frustum(p + Vector3::UP * 4.))
-                    });
-                if r.is_emitting() != qualmt {
-                    r.set_pre_process_time(if angezuendet { 0. } else { rauch::RAUCH_LEBT });
-                    r.set_emitting(qualmt);
-                }
+                qualme(r, qualmt, angezuendet);
                 if qualmt && r.get_amount_ratio() != dicht || r.get_scale().x != dick {
                     r.set_amount_ratio(dicht);
                     r.set_scale(Vector3::ONE * dick);
@@ -937,11 +954,11 @@ impl Haeuser {
     pub fn unruhe(&self) -> String {
         format!("Werkstatt {}, halb {}, Maler {} {}", self.werkstatt.len(), self.halb.len(), self.maler.0.is_some(), self.maler.1)
     }
-    /// Black round this spot of the roof, so far.
-    pub fn russ(&mut self, id: u32, mitte: Vector3, weit: f32) {
+    /// Black round this spot of the roof, so far. `glut` (0-1): how the rim of it glows.
+    pub fn russ(&mut self, id: u32, mitte: Vector3, weit: f32, glut: f32) {
         let Some(h) = self.alle.get_mut(&id) else { return };
         for t in &mut h.teile {
-            t.set_instance_shader_parameter("russ", &Vector4::new(mitte.x, mitte.y, mitte.z, weit).to_variant());
+            t.set_instance_shader_parameter("russ", &Vector4::new(mitte.x, mitte.y, mitte.z, weit + 10. * (glut * 20.).round()).to_variant());
         }
     }
     /// The house in the hand, or nothing.

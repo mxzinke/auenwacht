@@ -91,6 +91,8 @@ pub struct Boden {
     ufer: Gd<ImageTexture>,
     erze: Gd<ImageTexture>,
     bauten: Vec<(u32, Art, [f32; 2], f32)>,
+    /// Places and tops of castle and church, see `hochbauten`.
+    hoch: Option<Vec<([f32; 2], f32)>>,
     wehen: Gd<MeshInstance3D>,
     pulver: Gd<ShaderMaterial>,
     neu: bool,
@@ -203,6 +205,7 @@ impl Boden {
         let wilde = crate::atem::viele(&wilde, |j| (0..N).map(|i| wild(land, Land::ort(j * N + i))).collect::<Vec<_>>()).concat();
         let mut s = Self {
             bauten: vec![],
+            hoch: None,
             wehen,
             pulver: stoff("pulver", &["windbild"]),
             neu: true,
@@ -399,6 +402,11 @@ impl Boden {
         m.set_shader_parameter("grund", &self.grund.to_variant());
         m.set_shader_parameter("strassen", &self.strassen.bild());
     }
+    /// What castle and church really cover. Until that is known, their whole plot counts as one roof.
+    pub fn hochbauten(&mut self, orte: Vec<([f32; 2], f32)>) {
+        self.hoch = Some(orte);
+        self.bauten.clear();
+    }
     pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32, schnitt: usize) {
         let land = &welt.land;
         if schnitt != self.schnitt {
@@ -465,8 +473,18 @@ impl Boden {
                 p[3] = 0;
             }
             for &(_, art, ort, dreh) in &self.bauten {
-                if !matches!(art, Art::Acker | Art::Weide) {
+                let genau = self.hoch.is_some() && (art == Art::Burg || art.burgteil() || art == Art::Stadtkirche);
+                if !matches!(art, Art::Acker | Art::Weide) && !genau {
                     dach(&mut ufer, art, ort, dreh);
+                }
+            }
+            for ([x, z], y) in self.hoch.iter().flatten() {
+                let (i, j) = ((x + 128.) as usize, (z + 128.) as usize);
+                if i < N && j < N {
+                    let p = &mut ufer[4 * (j * N + i)..][..4];
+                    // Two parts of the castle may share a metre.
+                    p[1] = p[1].max(((y - land.y([*x, *z])) * 16.) as u8);
+                    p[3] = p[1];
                 }
             }
             self.ufer.update(&bild(N, &ufer));
@@ -568,8 +586,12 @@ impl Boden {
         self.gemalt = (land.pfad.clone(), land.belag.clone());
         let mut belag = land.belag.clone();
         self.frisch.iter().for_each(|&f| belag[f] = belag[f].max(1));
+        let mut pfad = land.pfad.clone();
+        for &(_, art, ort, dreh) in &self.bauten {
+            kahl(&mut pfad, art, ort, dreh);
+        }
         let q = Quelle {
-            pfad: land.pfad.clone(),
+            pfad,
             belag,
             daten: self.daten.clone(),
             haeuser: self.bauten.iter().filter(|b| !matches!(b.1, Art::Mauer | Art::Weide | Art::Acker)).map(|b| (b.2, b.3, b.1.plan().mass)).collect(),
@@ -919,6 +941,28 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
 
 fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ {
     welt.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen)).map(|b| (b.id, b.art, b.ort, b.dreh))
+}
+
+/// Where hooves have trodden the grass away: middle and reach in metres, as the house is drawn. The rules know nothing of it.
+fn kahl(pfad: &mut [f32], art: Art, ort: [f32; 2], dreh: f32) {
+    let stellen: &[([f32; 2], [f32; 2])] = match art {
+        // At the trough and behind the gate.
+        Art::Weide => &[([3.75, 3.6], [2.1, 1.5]), ([0., 5.7], [1.6, 1.1])],
+        _ => return,
+    };
+    let (s, c) = dreh.sin_cos();
+    for &([x, z], [b, t]) in stellen {
+        let m = [ort[0] + x * c + z * s, ort[1] - x * s + z * c];
+        for dz in -3..=3 {
+            for dx in -3..=3 {
+                let Some(f) = Land::feld([m[0] + dx as f32, m[1] + dz as f32]) else { continue };
+                let o = Land::ort(f);
+                let (u, v) = (o[0] - m[0], o[1] - m[1]);
+                let r = ((u * c - v * s) / b).hypot((u * s + v * c) / t);
+                pfad[f] = pfad[f].max(0.9 * ((1.25 - r) / 0.5).clamp(0., 1.));
+            }
+        }
+    }
 }
 
 // Store the eaves and pitched roofs beside the terrain and crown heights.

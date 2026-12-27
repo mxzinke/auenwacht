@@ -10,6 +10,7 @@ varying vec3 ort;
 varying vec2 lauf;
 #include "res://natur/luftlicht.gdshaderinc"
 #include "res://natur/spiegel.gdshaderinc"
+#include "res://natur/tropfen.gdshaderinc"
 void vertex(){ort=VERTEX;lauf=COLOR.rg*2.-1.;}
 void fragment() {
     vec2 p=ort.xz;
@@ -54,7 +55,7 @@ void fragment() {
     float schaum=smoothstep(.76-.20*gefaelle,.94-.16*gefaelle,.62*w.b+.45*g.b)*smoothstep(.12,.55,gefaelle);
     schaum=max(schaum,saum*smoothstep(.55,.70,.6*g.b+.45*w.r)*(.35+.65*gefaelle));
     schaum*=.72;
-    if (regen>.015) c+=vec3(.10,.12,.12)*regen*smoothstep(.62,.74,g.r)*(.2+.8*tageslicht);
+    if (regen>.015) c+=vec3(.42,.48,.50)*ringe(p-zug*.12,TIME,regen)*(.2+.8*tageslicht);
     // Frost grows from both banks; the current keeps a dark channel open.
     float frost=smoothstep(.15,.9,schnee);
     float eis=frost*(1.-smoothstep(.10,.22,unter-.08*frost+(texture(feld,p*.16).g-.5)*.22+.10*gefaelle));

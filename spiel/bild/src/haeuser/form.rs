@@ -47,6 +47,61 @@ pub(super) struct Rohform {
     /// Near, far and shade already packed for Godot, by whoever worked beside the game.
     pub(super) gepackt: Option<Hinueber<[Gd<ArrayMesh>; 3]>>,
 }
+/// Where water runs off the roofs, a place every half metre: along each edge at the foot of a slope with no roof right below it.
+fn traufen(netze: &[zimmerei::Netz]) -> Vec<Vector3> {
+    let flaechen: Vec<[Vector3; 3]> = netze
+        .iter()
+        .filter(|n| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh))
+        .flat_map(|n| n.index.chunks_exact(3).map(|d| [0, 1, 2].map(|k| Vector3::from_array(n.ort[d[k] as usize]))))
+        .collect();
+    let flach = |p: Vector3| Vector2::new(p.x, p.z);
+    // By the metre, so that nobody looks through the whole castle for each edge.
+    let mut felder: std::collections::HashMap<(i32, i32), Vec<usize>> = Default::default();
+    let feld = |x: f32, z: f32| (x.floor() as i32, z.floor() as i32);
+    for (i, d) in flaechen.iter().enumerate() {
+        let (a, b) = d.iter().fold((d[0], d[0]), |(a, b), p| (a.coord_min(*p), b.coord_max(*p)));
+        let (a, b) = (feld(a.x, a.z), feld(b.x, b.z));
+        for x in a.0..=b.0 {
+            for z in a.1..=b.1 {
+                felder.entry((x, z)).or_default().push(i);
+            }
+        }
+    }
+    // Whether some roof lies at `p` or within half a metre below it.
+    let gedeckt = |p: Vector3| {
+        felder.get(&feld(p.x, p.z)).into_iter().flatten().any(|&i| {
+            let [a, b, c] = flaechen[i];
+            let (u, v, w) = (flach(b - a), flach(c - a), flach(p - a));
+            let f = u.cross(v);
+            let (s, t) = (w.cross(v) / f, u.cross(w) / f);
+            f.abs() > 1e-5 && s >= 0. && t >= 0. && s + t <= 1. && (-0.5..0.15).contains(&(a.y + (b.y - a.y) * s + (c.y - a.y) * t - p.y))
+        })
+    };
+    let mut orte: Vec<Vector3> = vec![];
+    for d in &flaechen {
+        let n = crate::formen::richtung((d[2] - d[0]).cross(d[1] - d[0]), Vector3::UP);
+        let n = if n.y < 0. { -n } else { n };
+        if !(0.31..0.97).contains(&n.y) {
+            continue;
+        }
+        let ab = Vector3::new(n.x, 0., n.z) / n.x.hypot(n.z);
+        for k in 0..3 {
+            let (a, b, c) = (d[k], d[(k + 1) % 3], d[(k + 2) % 3]);
+            let lang = a.distance_to(b);
+            if lang < 0.05 || a.y.min(b.y) < 1.8 || (a.y - b.y).abs() > 0.3 * lang || c.y < a.y.min(b.y) {
+                continue;
+            }
+            let teile = (lang / 0.5).ceil();
+            for i in 0..teile as usize {
+                let p = a.lerp(b, (i as f32 + 0.5) / teile);
+                if !gedeckt(p + ab * 0.12) && orte.iter().all(|o| o.distance_squared_to(p) > 0.04) {
+                    orte.push(p + ab * 0.05);
+                }
+            }
+        }
+    }
+    orte
+}
 impl Rohform {
     /// Everything that takes time, for a thread beside the game.
     fn packe(mut self) -> Self {
@@ -129,15 +184,7 @@ impl Rohform {
         let v = |a: [f32; 3]| Vector3::from_array(a);
         let dreht = bau.dreht.iter().map(|d| (rohnetz(&d.netz), v(d.ort), crate::formen::richtung(v(d.achse), Vector3::UP))).collect();
         let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
-        // Find the lowest exposed roof lip once per model.
-        let dach = bau
-            .fern
-            .iter()
-            .filter(|n| matches!(n.stoff, zimmerei::Stoff::Schindel | zimmerei::Stoff::Ziegel | zimmerei::Stoff::Stroh))
-            .flat_map(|n| n.ort.iter().zip(&n.normale))
-            .filter(|(p, n)| p[1] > 1.8 && n[1] > 0.31);
-        let tief = dach.clone().map(|(p, _)| p[1]).fold(f32::MAX, f32::min);
-        let traufe = dach.filter(|(p, _)| p[1] < tief + 0.12).map(|(p, n)| v(*p) + v(*n) * 0.07).collect();
+        let traufe = traufen(&bau.fern);
         Self {
             scheiben,
             traufe,
