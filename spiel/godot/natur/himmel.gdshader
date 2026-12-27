@@ -69,7 +69,7 @@ void fragment(){
     vec3 dunkel=mix(vec3(.026,.043,.105),vec3(.005,.009,.036),smoothstep(0.,.55,h));
 
     vec2 q=blick.xz/(h+.17);
-    vec2 hin=(tageslicht>.4 ? sonne.xz : mond.xz)*.26-q*.075/(1.+length(q)*.12);
+    vec2 hin=mix(mond.xz,sonne.xz,smoothstep(.2,.6,tageslicht))*.26-q*.075/(1.+length(q)*.12);
     q-=windweg*HIMMELSZUG;
     float d=ballen(q), schwelle=.5+(.5-wolken)*.40;
     float dicht=smoothstep(schwelle,schwelle+.075,d)*(1.-.45*smoothstep(.06,.0,h));
