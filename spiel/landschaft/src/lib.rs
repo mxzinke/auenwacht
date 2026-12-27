@@ -20,6 +20,7 @@ pub mod profil;
 mod strasse;
 pub mod vorab;
 mod wald;
+pub mod wind;
 pub use boden::draussen;
 pub use licht::Wetter;
 pub use wald::{festtanne, holzdicke};
@@ -57,6 +58,7 @@ impl Flaeche {
 
 pub struct Landschaft {
     licht: licht::Licht,
+    windweg: wind::Weg,
     luft: luft::Luft,
     boden: boden::Boden,
     wald: wald::Wald,
@@ -95,6 +97,7 @@ impl Landschaft {
         Self {
             luft: luft::Luft::neu(eltern, welt, boden.daecher()),
             licht,
+            windweg: Default::default(),
             boden,
             wald,
             kraut,
@@ -117,7 +120,8 @@ impl Landschaft {
         let auge = kamera.get_global_position();
         self.licht.zeige(welt, auge.y - welt.land.y([auge.x, auge.z]));
         self.licht.himmel(kamera);
-        self.luft.zeige(welt, auge, self.licht.niederschlag);
+        self.windweg.weiter(self.licht.wetter.wind, dt);
+        self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind);
         self.boden.licht(&self.licht);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche { ort: b.ort, mass: b.art.plan().mass, dreh: b.dreh, art: Belag::Hof });
         if !self.stege.iter().copied().eq(stege.clone()) {
@@ -198,6 +202,11 @@ impl Landschaft {
     }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter
+    }
+    /// How hard it blows at this place just now, gusts and all.
+    pub fn brise(&self, p: [f32; 2]) -> f32 {
+        let [x, z] = self.licht.wetter.wind;
+        x.hypot(z) * (0.6 + 0.8 * self.windweg.stoss(p))
     }
 }
 

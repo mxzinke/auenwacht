@@ -1,6 +1,6 @@
 #include "schnee.gdshaderinc"
 #include "res://natur/stand.gdshaderinc"
-global uniform vec2 wind;
+#include "res://natur/wind.gdshaderinc"
 global uniform vec4 talton;
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
@@ -34,13 +34,13 @@ void fragment() {
     vec4 zug=texture(feld,p*.09);
     float tiefe=-UV.y+.10*(zug.g-.5);
     float ruhe=smoothstep(-.05,.9,tiefe);
-    vec4 a=texture(wellen,p*.043-wind*t*.007);
+    vec4 a=texture(wellen,p*.043-windweg*.011);
     vec4 b=texture(wellen,mat2(vec2(.74,.67),vec2(-.67,.74))*p*.101+t*vec2(.009,-.014));
     vec4 f=texture(wellen,mat2(vec2(.31,-.95),vec2(.95,.31))*p*.27+t*vec2(-.021,.017));
     vec2 hang=((a.rg-.5)*.85+(b.rg-.5)*.70+(f.rg-.5)*.45)*(.35+.65*ruhe)*(.8+.4*length(wind));
     // Gusts wander over it: ruffled here, and next to it as smooth as glass.
-    vec4 fleck=texture(feld,p*.0135-wind*t*.0042);
-    float boe=smoothstep(.40,.62,.65*fleck.r+.35*zug.r);
+    vec4 fleck=texture(feld,(p-windweg*BOENZUG)*.0135);
+    float boe=smoothstep(.40,.62,.65*fleck.r+.35*zug.r+.16*(stoss(p)-.5));
     hang*=.40+.95*boe;
     // A river draws its waves along, in two short runs that take turns.
     float stark=(1.-COLOR.a)*COLOR.b;
@@ -140,7 +140,7 @@ void fragment() {
     float abend=abendhimmel(sonnenlicht);
     float zur=zur_sonne(spiegel,sonnenlicht);
     // Clouds drift over the mirror, ruffled water is paler, black water swallows half of it.
-    float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.)*.0047-wind*t*.0021).b);
+    float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.-windweg*WOLKENZUG)*.0047).b);
     vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,wolke)*(.86+.40*boe)*(1.-.50*talton.a*tageslicht);
     vec3 bild=mix(himmel,vec3(.040,.085,.040)*(.35+.65*tageslicht),rand);
     // What the camera sees anyway stands in the mirror as it is: stage, boats, trunks, roofs.

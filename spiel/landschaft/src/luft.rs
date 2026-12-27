@@ -31,6 +31,8 @@ fn schwebend(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize, daecher: Option<&
         m.set_shader_parameter("ufer", &d.to_variant());
     }
     m.set_shader_parameter("art", &art.to_variant());
+    // After the leaves, which are painted late and would cover rain, mist and whatever else drifts before them.
+    m.set_render_priority(1);
     let mut n = Netz::default();
     for (u, v) in [(0., 0.), (1., 0.), (1., 1.), (0., 1.)] {
         n.punkt(Vector3::new(u - 0.5, v - 0.5, 0.), Vector3::BACK, Color::WHITE, Vector2::new(u, v));
@@ -86,12 +88,12 @@ impl Luft {
             schwaden,
             splitter: teilchen(eltern, 3, 256),
             schauer,
-            laub: teilchen(eltern, 1, 512),
+            laub: schwebend(eltern, 1, 512, Some(daecher)),
             staub: teilchen(eltern, 2, 256),
             mitte: Vector3::splat(1000.),
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32) {
+    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32, wind: [f32; 2]) {
         self.schauer.set_visible_instance_count((8300. * niederschlag) as i32);
         let tag = welt.stunde();
         let (auf, ab) = welt.sonne();
@@ -101,9 +103,9 @@ impl Luft {
         sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && jetzt(Natur::Pollen));
         sichtbar(&mut self.funken, jetzt(Natur::Gluehwurm) && niederschlag < 0.24 && !sonne);
         sichtbar(&mut self.libellen, jetzt(Natur::Libelle) && niederschlag < 0.24 && sonne);
-        let tau = seenebel(tag - auf) + 0.09 * (1. - (ab - tag - 0.45).abs()).max(0.) * (1. - niederschlag);
-        sichtbar(&mut self.schwaden, tau > 0.);
-        if tau > 0. {
+        let tau = (seenebel(tag - auf) + 0.09 * (1. - (ab - tag - 0.45).abs()).max(0.)) * (1. - niederschlag).max(0.) * stille(wind);
+        sichtbar(&mut self.schwaden, tau > 0.005);
+        if tau > 0.005 {
             let mut m = self.schwaden.get_mesh().unwrap().surface_get_material(0).unwrap().cast::<godot::classes::ShaderMaterial>();
             m.set_shader_parameter("tau", &tau.to_variant());
         }
@@ -148,6 +150,10 @@ impl Luft {
     }
 }
 
+/// Mist lies only while the air is still: a fresh wind sweeps it away.
+fn stille([x, z]: [f32; 2]) -> f32 {
+    (1.6 - x.hypot(z)).clamp(0., 0.6) / 0.6
+}
 fn seenebel(seit_aufgang: f32) -> f32 {
     (1. - seit_aufgang / 1.6).clamp(0., 1.) * ((seit_aufgang + 0.9) * 2.).clamp(0., 1.)
 }

@@ -118,6 +118,8 @@ impl Wirkung {
         flug.set_process_material(&prozess);
         let mut staub = ShaderMaterial::new_gd();
         staub.set_shader(&load::<Shader>("res://shader/stieben.gdshader"));
+        // Before a tree dust is painted after its leaves, or they would swallow it.
+        staub.set_render_priority(1);
         staub.set_shader_parameter("rausch", &crate::haeuser::rausch().to_variant());
         let mut flocke = QuadMesh::new_gd();
         flocke.set_material(&staub);

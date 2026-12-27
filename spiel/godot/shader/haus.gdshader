@@ -20,7 +20,7 @@ instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
 global uniform float flocken;
 varying vec3 ort;
-global uniform vec2 wind;
+#include "res://natur/wind.gdshaderinc"
 #include "res://natur/stand.gdshaderinc"
 #include "res://natur/schnee.gdshaderinc"
 varying float oben;
@@ -34,11 +34,13 @@ varying float hoehe;
 #include "res://shader/fahne.gdshaderinc"
 void vertex() {
 	ort=VERTEX;
+	// What a gust makes of the wind at this house. Only what moves in it asks.
+	vec2 hier=(UV2.y==6. || UV2.y==7.) && (UV.x<-900. || UV.x>=1900.) ? brise(MODEL_MATRIX[3].xz) : wind;
 	if(UV2.y==6. && UV.x<-900.) {
 		// Washing on the line (Werk::haengt). UV.y tells how far below the line, each piece swings for itself.
 		float u=UV.y*2., x=UV.x*2.+4000., nr=floor(x/10.);
-		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
-		float kraft=clamp(length(wind),.25,1.8);
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(hier),.25,1.8);
 		w*=kraft/max(length(w),.001);
 		float a=TIME*(1.9+.23*nr)+nr*2.1+MODEL_MATRIX[3].x, b=(x-nr*10.)*4.4-TIME*5.3+nr;
 		vec2 q=w*u*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
@@ -47,8 +49,8 @@ void vertex() {
 	} else if(UV2.y==6. && UV.x>=1950.) {
 		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
 		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
-		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
-		float kraft=clamp(length(wind),.3,1.6);
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(hier),.3,1.6);
 		w*=kraft/max(length(w),.001);
 		float a=u*3.1-TIME*(2.3+.17*fract(nr*.618))+nr*1.9, b=u*6.7-TIME*4.1+nr*2.7;
 		float boe=.75+.25*sin(TIME*.7+nr*.35);
@@ -60,7 +62,7 @@ void vertex() {
 	} else if(UV2.y==6. && UV.x>=1900.) {
 		// What hangs on a rope (Werk::pendel). UV.y tells how far below its wheel, two metres and a half swing in three seconds.
 		float t=UV.y*2., ph=MODEL_MATRIX[3].x*.7;
-		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
 		w*=min(1.,1.7/max(length(w),.001));
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
 		VERTEX.xz+=q;
@@ -72,7 +74,7 @@ void vertex() {
 	else if(UV2.y==7. && UV.x<-900.) {
 		// A weathercock (Werk::windfahne): u and v say how far this corner is from the pin. He looks into the wind,
 		// jerks in the gusts, and when there is hardly any he does not know where to look.
-		vec2 ab=vec2(UV.x+2000.,UV.y)*2., w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		vec2 ab=vec2(UV.x+2000.,UV.y)*2., w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
 		float kraft=length(w), uhr=TIME+MODEL_MATRIX[3].x*3.7;
 		float a=.30*sin(uhr*.23)/(1.+2.5*kraft*kraft)+(.05+.06*min(kraft,2.2))*(sin(uhr*1.3)*sin(uhr*.41)+.35*sin(uhr*4.7)*sin(uhr*.9));
 		vec2 d=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*(-w/max(kraft,.001));
