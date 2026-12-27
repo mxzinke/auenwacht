@@ -11,6 +11,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 import hand
+import kinder
 import ruestung
 from gelenke import E, norm
 from tracht import DUTT, HAUBEN, kleiden, stuecke
@@ -178,11 +179,11 @@ class Figur:
                 v = self.vater[i]
                 self.lokal[i] = (alt[i] - alt[v]) * mass[v]
                 self.ort[i] = self.ort[v] + self.lokal[i]
-            kinder = (self.start + np.where(self.vater == i)[0]).tolist()
+            folgt = (self.start + np.where(self.vater == i)[0]).tolist()
             datei.knoten(
                 art + "_" + name,
                 translation=self.lokal[i].tolist(),
-                **({"children": kinder} if kinder else {}),
+                **({"children": folgt} if folgt else {}),
             )
         invers = np.tile(np.eye(4), (len(alt), 1, 1))
         invers[:, 3, :3] = -self.ort
@@ -195,10 +196,15 @@ class Figur:
                 skeleton=self.start,
             )
         )
-        kinder = [self.start]
+        netze = [self.start]
+        kind = kinder.Kind() if art == "kind" else None
         saum = []
         nummer_von = daten["parts"].index
-        for nummer, tracht in enumerate(stuecke(art, json.loads((VORLAGE / "tracht.json").read_text())[art])):
+        trachten = list(stuecke(art, json.loads((VORLAGE / "tracht.json").read_text())[art]))
+        if kind:
+            # The first head is what caps and hoods of all the others are measured on.
+            trachten.sort(key=lambda t: t["name"] != "kind_k0")
+        for nummer, tracht in enumerate(trachten):
             for stufe, lod in enumerate(daten["lods"]):
                 nur = tracht["nur"]
                 if stufe == 2:
@@ -241,7 +247,12 @@ class Figur:
                     [2.5, np.where(p[:, 1] < 0.47, 4.0, 1.6), 1.0],
                     0.6,
                 )
+                if kind:
+                    tiefe[(teil == 0) & (p[:, 1] > 0.2) & (p[:, 1] < 0.48)] = 1.0
                 p -= normal * (0.006 * verdeckt * tiefe)[:, None]
+                if kind and stufe:
+                    # The coarse waist would swallow belt and sash.
+                    p[teil == 3, ::2] *= 1.09
                 if {"cap", "straw", "helm", "felt", "kerchief"}.intersection(tracht["teile"]):
                     haar = teil == 9
                     hut = np.isin(teil, [nummer_von(t) for t in ("cap", "straw", "helm", "felt")])
@@ -308,6 +319,14 @@ class Figur:
                     finger = (np.isin(gelenk, [10, 11, 12, 17, 18, 19]) * w).sum(axis=1) > 0.5
                     dazu = (teil[index[:, 0]] == daten["parts"].index("thighs")) & finger[index].all(axis=1)
                     auswahl = np.concatenate([auswahl, index[dazu]])
+                if tracht.get("weit_hose") and nur != "kopf":
+                    # The waistcoat ends at the belt. What hung below it came through the skirt over it.
+                    unter = (teil == nummer_von("wams")) & (schnitt[:, 1] < 0.955)
+                    auswahl = auswahl[~unter[auswahl].all(axis=1)]
+                if kind:
+                    # What the hair covers of the skull is never seen, but it would come through.
+                    schopf = (teil == 0) & verdeckt & (p[:, 1] > 0.77)
+                    auswahl = auswahl[schopf[auswahl].sum(axis=1) < 2]
                 if nur:
                     kopfteile = [nummer_von(t) for t in (*HAUBEN, "kerchief", "beard", "hair", "felt", "straw", "cap", "braid", "helm")]
                     t = teil[auswahl[:, 0]]
@@ -468,11 +487,14 @@ class Figur:
                     pos[:, 0] *= 1 + 0.067 * kopf - 0.12 * kinn
                     pos[:, 1] += 0.023 * kinn
                     pos[:, 2] -= 0.16 * np.maximum(z - 0.051, 0) * kopf
-                if tracht.get("weit_hose"):
-                    # The short skirt of a waistcoat rides up with the thigh.
-                    stoff = np.isin(teil[ids], [5, 23]) & (schnitt[ids, 1] < 0.99)
+                    richtung = normal[ids]
+                    index = kinder.gesicht(pos, richtung, index, schnitt[ids], teil[ids], kopf)
+                    normal[ids] = richtung
+                if tracht.get("weit_hose") or kind:
+                    # The short skirt of a waistcoat rides up with the thigh, and so does the long one of a child.
+                    stoff = np.isin(teil[ids], [5, 23] if tracht.get("weit_hose") else [4, 23]) & (schnitt[ids, 1] < 0.99)
                     x, y = schnitt[ids[stoff], 0], schnitt[ids[stoff], 1]
-                    anteil = np.clip((0.99 - y) / 0.2, 0, 1) ** 0.7 * 0.92
+                    anteil = np.clip((0.99 - y) / (0.2 if tracht.get("weit_hose") else 0.3), 0, 1) ** 0.7 * 0.92
                     links = np.clip(0.5 + x / 0.13, 0, 1)
                     links = links * links * (3 - 2 * links)
                     j[stoff] = np.column_stack((x * 0 + 1, x * 0 + 21, x * 0 + 25, x * 0)).astype(j.dtype)
@@ -494,16 +516,17 @@ class Figur:
                     saum.append((pos[rand], j[rand], w[ids[rand]]))
                 farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
                 farben[teil[ids] == 21] = [0.27, 0.352, 0.422]
-                index, stoff = kleiden(art, {**tracht, "gugel": nummer_von("hood")}, index, schnitt[ids], teil[ids], farbe[ids],
-                    POSITION=pos,
-                    NORMAL=normal[ids],
-                    JOINTS_0=j,
-                    WEIGHTS_0=w[ids],
-                    COLOR_0=farben,
-                )
+                daten_ = dict(POSITION=pos, NORMAL=normal[ids], JOINTS_0=j, WEIGHTS_0=w[ids], COLOR_0=farben, TEIL=teil[ids], ORT=schnitt[ids], TON=farbe[ids])
+                if kind:
+                    daten_["ARM"] = (np.isin(j, [*range(8, 14), *range(15, 21)]) * w[ids]).sum(axis=1)
+                    index, daten_ = kinder.schneiden(index, daten_["ARM"], 0.5, daten_)
+                index, stoff = kleiden(art, {**tracht, "gugel": nummer_von("hood")}, index, daten_.pop("ORT"), daten_["TEIL"], daten_.pop("TON"), **daten_)
+                wo = stoff.pop("TEIL")
+                if kind:
+                    index, stoff = kind.ausstatten(tracht, stufe, index, stoff, wo)
                 mesh = datei.netz(name, 0, index, **stoff)
-                kinder.append(datei.knoten(name, mesh=mesh, skin=len(skins) - 1))
-                if not nummer and not stufe:
+                netze.append(datei.knoten(name, mesh=mesh, skin=len(skins) - 1))
+                if tracht["name"] == art + "0" and not stufe:
                     self.sohle = self.ort[23, 1] - pos[:, 1].min()
         if saum:
             p, j, w = [np.concatenate(a) for a in zip(*saum)]
@@ -513,7 +536,7 @@ class Figur:
             _, k = np.unique(sektor[reihenfolge].astype(int), return_index=True)
             k = reihenfolge[k]
             self.saum = (p[k, None] - self.ort[j[k]], j[k], w[k])
-        datei.knoten(art, True, children=kinder)
+        datei.knoten(art, True, children=netze)
 
 
 # Down to here the collar of mail reaches.
