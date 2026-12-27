@@ -41,10 +41,22 @@ impl Welt {
                 self.karte.ummauert(&self.bauten.iter().filter(steht).map(|b| (b.ort, b.dreh, [b.mass()[0] + 0.2, 0.2])).collect::<Vec<_>>());
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
-                // What lay on a stage that is gone now lies ashore.
+                // What lay on a stage that is gone now lies ashore, and what a wall was built over lies beside it: whoever
+                // came for it walked into the masonry.
                 for i in 0..self.dinge.len() {
-                    if self.land.nass(self.dinge[i].ort) {
-                        self.dinge[i].ort = self.legeplatz(self.dinge[i].ort);
+                    let ort = self.dinge[i].ort;
+                    let wand = self.bauten.iter().find(|b| matches!(b.art, Art::Mauer | Art::Eckturm) && b.haelt() && b.drin(ort, 0.3));
+                    if let Some(b) = wand {
+                        // Clear of the posts of the walk, on the village side if there is room.
+                        let (s, c) = b.dreh.sin_cos();
+                        let x = (ort[0] - b.ort[0]) * c - (ort[1] - b.ort[1]) * s;
+                        let aus = self.aussen(b);
+                        let neben = [-2., 2.].map(|z| b.welt([x, z * aus]));
+                        let dreh = b.dreh + std::f32::consts::FRAC_PI_2;
+                        let ort = self.legeplatz(neben.into_iter().find(|&p| self.karte.frei(p)).unwrap_or(neben[0]));
+                        (self.dinge[i].ort, self.dinge[i].dreh) = (ort, dreh);
+                    } else if self.land.nass(ort) {
+                        self.dinge[i].ort = self.legeplatz(ort);
                     }
                 }
                 self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
