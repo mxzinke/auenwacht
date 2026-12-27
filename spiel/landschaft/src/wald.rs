@@ -151,7 +151,7 @@ fn entastet(b: &Baum) -> f32 {
 pub static GRENZEN: std::sync::Mutex<[f32; 2]> = std::sync::Mutex::new([WANDEL[0][1], WANDEL[1][1]]);
 /// Which form a tree this far away shows, or a group whose nearest one is. There it looks just like the next.
 fn stufe(d: f32) -> usize {
-    GRENZEN.lock().unwrap().iter().filter(|&&g| d >= g).count()
+    GRENZEN.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|&&g| d >= g).count()
 }
 
 /// Beyond the map the wood goes on over the hills, thinner where the rock shows.
