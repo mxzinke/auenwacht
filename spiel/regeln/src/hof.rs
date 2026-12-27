@@ -548,7 +548,8 @@ impl Welt {
         let bock = self.bauten.iter().filter(|b| b.fertig()).flat_map(|b| b.art.gestelle().iter().map(|&(o, mass)| (b.welt(o), b.dreh, mass)));
         // From the bench behind it the nearest free field may lie on the far side of the loom.
         let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
-        feld.chain(garten).chain(bock).chain(webstuhl).collect()
+        let buden = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da).flat_map(|a| a.bretterwaende());
+        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
