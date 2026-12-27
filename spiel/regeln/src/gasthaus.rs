@@ -68,6 +68,10 @@ fn tu(h: Haltung, sek: f32) -> Tun {
     Tun::Tu(h, sek, Wirkung::Nichts)
 }
 impl Bau {
+    /// The outer benches at the tables before the tavern belong to its walls; one looks at the house from them.
+    pub(crate) fn tischbaenke(&self) -> impl Iterator<Item = Ort> + '_ {
+        [-3.13, 3.13].into_iter().filter(|_| self.art == Taverne && self.fertig()).map(|x| self.welt([x, 7.72]))
+    }
     fn hier(&self, p: Ort) -> Ort {
         let (s, c) = self.dreh.sin_cos();
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];

@@ -498,6 +498,10 @@ impl Welt {
         let v = if b.art == Wohnhaus && b.fertig() { Self::hof_roh(b) } else { vec![] };
         v.into_iter().filter(move |s| matches!(s.was, Flechtzaun | Lattenzaun) && nah(s) && self.steht_frei(b, s, self.bauten.iter()))
     }
+    /// Sits with a table before the chest: nobody can lean forward there.
+    pub fn am_tisch(&self, ort: Ort) -> bool {
+        self.bauten.iter().any(|b| b.tischbaenke().any(|t| abstand(t, ort) < 0.8))
+    }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
         if self.baenke.is_none() {
@@ -508,8 +512,7 @@ impl Welt {
                     .filter(|b| matches!(b.art, Burg | Taverne | Gaestehaus | Handwerkerhaus | Berghuette | Uferhaus | Wohnhaus))
                     .flat_map(|b| {
                         // The outer benches at the tables of the tavern belong to its walls.
-                        let tische = [-3.13, 3.13].map(|x| Stueck { was: Bank, ort: b.welt([x, 7.72]), dreh: b.dreh + std::f32::consts::PI });
-                        let tische = tische.into_iter().filter(|_| b.art == Taverne && b.fertig());
+                        let tische = b.tischbaenke().map(|ort| Stueck { was: Bank, ort, dreh: b.dreh + std::f32::consts::PI });
                         self.hof(b)
                             .into_iter()
                             .filter(|s| s.was == Bank && ![-0.47, 0.47].iter().any(|&q| dinge.iter().any(|d| d.drin(s.welt([q, 0.3]), 0.2))))
