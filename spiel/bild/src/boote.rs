@@ -219,8 +219,10 @@ impl Boote {
             alt.into_iter().for_each(|id| self.weg(id));
             for (id, (saat, p, steg)) in soll {
                 if !self.alle.contains_key(&id) {
-                    let (o, laengs) = (p.lage.origin, p.lage.basis.col_c());
-                    natur.boot([o.x, o.z], laengs.x.atan2(laengs.z), HALB.map(|h| 2. * h));
+                    if p.liegt != Liegt::Schwimmt {
+                        let (o, laengs) = (p.lage.origin, p.lage.basis.col_c());
+                        natur.boot([o.x, o.z], laengs.x.atan2(laengs.z), HALB.map(|h| 2. * h));
+                    }
                     self.anlegen(id, saat, p, &steg, &haeuser.stoffe);
                 }
             }

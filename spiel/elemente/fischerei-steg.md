@@ -50,7 +50,7 @@ uferhaus   | strasse | uhr 1 10 1; trocken; warte 12; am uferhaus -2.5 4.5 340 6
 
 ## Offen
 - Findet sich am Ufer kein Platz zwischen Pfad, Zaun, Haus und Bäumen, liegt im Winter gar kein Boot da (Stand `hand`, Haus 58). Vorschlag: es dann an die Hüttenwand lehnen.
-- Die Regeln kennen das Boot an Land nicht. Wer quer über die Wiese abkürzt, könnte hindurchgehen.
+- Die Regeln kennen das Boot an Land nicht. In `b2-tag42` steht nach einem Uhrsprung in den Winter ein Kind mitten darin (Haus 68), und wer quer über die Wiese abkürzt, ginge hindurch. Vorschlag: der Platz kommt aus `regeln` und sperrt dort im Winter die Karte.
 - Auf dem Eis links vor dem Steg liegt ein kleiner weißer Zackenstrich ohne erkennbaren Sinn (Ansicht winter). Vermutlich kommt er aus dem Eisshader und gehört dann zum Blatt der Seen.
 - Wer mit der Uhr springt, sieht die Angler auch nachts noch stehen, bis ihr Handgriff zu Ende ist.
 - Zwei auf einmal auf den Stufen gehen dicht aneinander vorbei, sie warten nicht. Vorschlag: `eisschritt` wartet wie an der Schlitterbahn.
