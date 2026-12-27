@@ -152,11 +152,11 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
         return rat(text.into(), "trauer", suche(), Wunsch::Hin(m.ort));
     };
     let text = if welt.liegt_danieder(h.id) {
-        heute(welt, &["Bei {n} kann keiner mehr Vorräte holen. Schickt bitte jemanden hin.", "Bei {n} schafft es niemand bis zum Lager. Lasst der Familie Vorräte bringen."])
+        heute(welt, &["Bei Familie {n} kann keiner mehr Vorräte holen. Schickt bitte jemanden hin.", "Bei Familie {n} schafft es niemand bis zum Lager. Lasst ihnen Vorräte bringen."])
     } else if h.kalt >= h.hunger {
-        heute(welt, &["Bei {n} ist es kalt. Lasst der Familie bitte helfen.", "Bei {n} wird es kalt. Schickt der Familie bitte Hilfe."])
+        heute(welt, &["Bei Familie {n} ist es kalt. Lasst ihnen bitte helfen.", "Bei Familie {n} wird es kalt. Schickt ihnen bitte Hilfe."])
     } else {
-        heute(welt, &["Bei {n} reicht das Essen nicht. Lasst der Familie bitte helfen."])
+        heute(welt, &["Bei Familie {n} reicht das Essen nicht. Lasst ihnen bitte helfen."])
     };
     rat(text.replace("{n}", &h.name), if h.kalt >= h.hunger { "eiszapfen" } else { "hunger" }, ("knopf", "ja".into()), Wunsch::Tu(Befehl::Hilf(h.id)))
 }
