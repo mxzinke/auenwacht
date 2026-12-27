@@ -13,7 +13,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 - [ ] **Eigener Dorfname.** Beim Gründen eintippen, später gegen Gold umbenennen, mit Urkunde und Siegel. *In Arbeit*
 - [ ] **Frei bauen.** Das Haus steht, wo man klickt. Geht es nicht, steht der Grund am Mauszeiger. *In Arbeit*
 - [ ] **Zügig bauen.** Wohnhaus und Bauernhof je unter fünf Minuten, keine hängenden Baustellen. *In Arbeit*
-- [ ] **Echter Kalender.** Das Spiel beginnt am 1. April 1404, einem Dienstag, mit Datum, Monaten und Wochentagen. Feste liegen auf ihrem wahren Tag. *Gewünscht, offen ist, wie viele Tage im Jahr man wirklich erlebt*
+- [ ] **Echter Kalender.** Das Spiel beginnt am 1. April 1404, einem Dienstag, mit Datum, Monaten und Wochentagen. Feste liegen auf ihrem wahren Tag. Zwei Tage je Monat erlebt man ganz, in der kurzen Nacht blättert der Kalender weiter. *Beginnt nach der kurzen Nacht*
 - [ ] **Kurze Nacht, eigenes Wetter, Tempo 2× und 4×.** *Umgesetzt, wird getestet*
 - [ ] **Leute mit erkennbarem Zweck.** Weniger namenlose Träger, kürzere Leerwege. Beim Zeigen auf jemanden sieht man, was er tut und wohin er will. *Beauftragt*
 - [ ] **Tiere mit Gründen.** Jede Art hat Anlass, Rückzugsort und Schlaf und reagiert auf Regen, Winter, Lärm und Kampf. *Beauftragt*
