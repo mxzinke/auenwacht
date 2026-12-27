@@ -20,7 +20,7 @@ Umfasst: `Art::{Bauernhof, Weide, Ochsenstall}`, `Zier::{Heuhaufen, Misthaufen, 
 
 ## Ansichten
 Den Stand mit einem Hof, der von allen Seiten frei steht, macht
-`cargo run --profile schnell -p regeln --example hofstand -- b1-tag6.json hof.json`. Haus 282, Acker 288, Weide 289, Ochsenstall 290.
+`cargo run --profile schnell -p regeln --example hofstand -- b1-tag6.json hof.json`. Haus 282, Acker 288, Weide 289, Ochsenstall 290. Mit `steil` dahinter steht derselbe Hof am steilsten Hang, der ihn noch trägt (`hof-steil.json`).
 ```
 tor       | hof | uhr 1 11 1; trocken; warte 12; am 289 0 7 0 8 .3
 weide     | hof | uhr 1 11 1; trocken; warte 12; am 289 0 0 20 22 .4
@@ -30,11 +30,13 @@ trogregen | hof | uhr 1 9 1; regen; warte 40; am 289 3.76 3.58 20 4 .6
 mist      | hof | uhr 3 12 2; trocken; warte 12; am 282 -6.1 -2.1 -70 7 .5
 stall     | hof | uhr 3 8.2 2; schnee 1 0; warte 30; am 290 0 1 15 9 .2 1.2
 schneeheu | hof | uhr 3 8.2 2; schnee 1 0; warte 30; am 282 5.8 -1 60 6 .3
+toroffen  | hof | uhr 1 11 1; trocken; warte 12; tu 30 Stehen 90 61.7 8.45 20; warte 10; am 289 0 7 0 7 .45
+hang      | hof-steil | uhr 1 11 1; trocken; warte 12; am 289 0 0 20 20 .4
 ```
 
 ## Bewegung
 - Die Torflügel der Weide schwingen nach innen, sobald jemand auf 2,4 m heran ist, und fallen danach zu. Die am Acker stehen offen.
-- Der Mist dampft: im Winter den ganzen Tag, im Frühling und Herbst nachts und bis 10 Uhr, im Sommer nur vor 7. Zu sehen bis 60 m.
+- Der Mist dampft: im Winter den ganzen Tag, im Frühling und Herbst nachts und bis 10 Uhr, im Sommer nur vor 7. Es ist der Dampf vom Kochkessel, dünner gestellt (`mistdampf` in `bild/src/hof.rs`). Zu sehen bis 60 m.
 - Übers Wasser im Trog ziehen Streifen, mit dem Wind schneller. Jeder Tropfen malt einen Ring.
 - Still stehen Heu, Zaun, Seile und Tenne.
 
@@ -45,6 +47,7 @@ schneeheu | hof | uhr 3 8.2 2; schnee 1 0; warte 30; am 282 5.8 -1 60 6 .3
 | Wind | Dampf und Trogwasser | mist |
 | Jahreszeit | Im Winter liegt Heu auf der Weide, sobald es jemand bringt. Klee blüht nicht unter dem Schnee | stall |
 | Uhrzeit | Dampf in der Kälte, Laterne am Stall | mist |
+| Hang | Zaun, Tor und Füße folgen dem Boden, Dach und Trog bleiben gerade. Wie weit das Dach reicht, steht in `am_hang`: Wer den Unterstand größer baut, ändert es dort mit | hang |
 | Nachbarn | Wo zwei Felder aneinander liegen, steht ein Zaun. Die Tenne liegt nie auf dem Trog der Schweine, in alten Dörfern zieht sie um fünf Uhr früh um | alles |
 
 Dreiecke, vorher und jetzt: Weide 14 963 und 15 843, Ochsenstall 13 388 und 13 672, Acker 5 363 und 8 804 (die Vogelscheuche), Bauernhof 25 928 und 26 180. Mit `passe` abwechselnd gegen den alten Shader gemessen, Stand `hof`, Weide im Regen aus 26 m, »Chip«, sechs bis neun Spiele nebenher: 87,0 und 86,6 statt 86,4 und 82,9 ms. Der Unterschied liegt nah am Rauschen, null ist er nicht sicher.

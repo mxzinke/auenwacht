@@ -35,6 +35,14 @@ struct Hof {
     /// Over the dung, when it is cold.
     dampf: Vec<Gd<GpuParticles3D>>,
 }
+/// Steam over the dung, a breath and not a kettle on the boil.
+fn mistdampf(haeuser: &Haeuser, knoten: &mut Gd<Node3D>, p: Vector3) -> Gd<GpuParticles3D> {
+    let d = haeuser.dampf(knoten, p.to_array());
+    if let Some(Ok(mut m)) = d.get_process_material().map(|m| m.try_cast::<ParticleProcessMaterial>()) {
+        m.set_color(Color::from_rgba(1., 1., 1., 0.3));
+    }
+    d
+}
 /// A straw man on his post: what hits him makes him nod, and he comes to rest again.
 struct Puppe {
     knoten: Gd<Node3D>,
@@ -485,7 +493,7 @@ impl Hoefe {
                 m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
             }
             let lampen = k.lichter.into_iter().map(|p| crate::formen::laterne(&mut knoten, p, p, 7.5)).collect();
-            let dampf = k.dampf.iter().map(|p| haeuser.dampf(&mut knoten, p.to_array())).collect();
+            let dampf = k.dampf.iter().map(|p| mistdampf(haeuser, &mut knoten, *p)).collect();
             self.wurzel.add_child(&knoten);
             self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
         }

@@ -808,7 +808,7 @@ impl Haeuser {
                 let nah = welt.leute.iter().any(|m| m.drin.is_none() && regeln::abstand(m.ort, tor) < 2.4);
                 h.auf += ((nah as u8 as f32) - h.auf).clamp(-0.8 * dt * tempo, 1.4 * dt * tempo);
                 let t = h.auf * h.auf * (3. - 2. * h.auf);
-                for ((m, _), s) in h.raeder.iter_mut().zip([-1., 1.]) {
+                for ((m, _), s) in h.raeder.iter_mut().zip([1., -1.]) {
                     m.set_rotation(Vector3::new(0., s * 1.5 * t, 0.));
                 }
             } else if b.kirche.is_some() {

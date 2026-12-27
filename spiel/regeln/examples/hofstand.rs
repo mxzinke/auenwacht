@@ -1,5 +1,5 @@
-//! cargo run --profile schnell -p regeln --example hofstand -- IN.json OUT.json
-//! IN: a small village, b1-tag6. One farm with its field, pasture and ox shed, lived in and worked, with free sight on all sides. Prints what stands where.
+//! cargo run --profile schnell -p regeln --example hofstand -- IN.json OUT.json [steil]
+//! IN: a small village, b1-tag6. One farm with its field, pasture and ox shed, lived in and worked, with free sight on all sides. With `steil` on the steepest slope that still takes it. Prints what stands where.
 use regeln::{Art::*, *};
 /// Of the whole farm, seen from the house.
 const MITTE: Ort = [2., 5.];
@@ -8,6 +8,7 @@ fn weg(b: &Bau) -> bool {
 }
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
+    let steil = a.get(2).is_some_and(|x| x == "steil");
     let mut w = Welt::laden(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
     w.ohne_vorfaelle = true;
     w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
@@ -15,7 +16,7 @@ fn main() {
     let (s, c) = dreh.sin_cos();
     let von = |m: Ort, p: Ort| [m[0] + p[0] * c + p[1] * s, m[1] - p[0] * s + p[1] * c];
     let teile = [(Bauernhof, [0., 0.]), (Acker, [-15., 0.]), (Weide, [16.5, 0.]), (Ochsenstall, [10., 17.])];
-    // The flattest place for all of it, away from the houses.
+    // The flattest place for all of it (or the steepest), away from the houses.
     let mut orte: Vec<(f32, Ort)> = vec![];
     for k in 0..35 * 35 {
         // The camera does not get further out than that.
@@ -25,7 +26,7 @@ fn main() {
         // Homes and the castle stay, whatever else is in the way goes.
         let nah = w.bauten.iter().filter(|b| !weg(b)).map(|b| abstand(b.ort, von(o, MITTE)) - b.art.plan().mass[1] / 2.).fold(f32::MAX, f32::min);
         if tief > 0.4 && nah > 23. {
-            orte.push(((hoch - tief) * 30. + abstand(o, [0., 0.]) * 0.3, o));
+            orte.push(if steil { (tief - hoch, o) } else { ((hoch - tief) * 30. + abstand(o, [0., 0.]) * 0.3, o) });
         }
     }
     orte.sort_by(|x, y| x.0.total_cmp(&y.0));
