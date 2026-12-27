@@ -153,7 +153,7 @@ void vertex() {
     if (steif && liegt.x==0.) {
         vec3 achse=oben/max(gross,.001), weg=VERTEX-fuss;
         weg-=achse*dot(weg,achse);
-        VERTEX+=achse*length(weg)*.5-weg*.6;
+        VERTEX+=achse*length(weg)*.95-weg*.7;
     }
     float h = max(0.,VERTEX.y-fuss.y);
     if (!steif && (art<.72 || liegt.y<=0.)) {

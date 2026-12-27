@@ -362,7 +362,7 @@ pub(super) fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
         "korn" => Some((0.98, 0.185, -0.07)),
         "girlande" | "tannengirlande" => Some((1., 0., -0.1)),
         "leiter" => Some((1., 1.75, 0.02)),
-        "tannenbaum" => Some((1., 0.62, 0.02)),
+        "tannenbaum" => Some((1., 0.95, 0.02)),
         x if x.starts_with("herrenbanner") => Some((1., 1.05, 0.02)),
         x if x.starts_with("fehdebrief") => Some((1., 0.9, 0.02)),
         _ => None,
