@@ -10,6 +10,14 @@ fn zurueck([o, w]: [Ort; 2], blick: f32) -> f32 {
     let quer = (blick - vorn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
     quer.clamp(-1.1, 1.1) - quer
 }
+/// At the market, before the inn and while it is unloaded the ox has time, and hay before it.
+pub fn rastet(welt: &Welt, m: &Mensch) -> bool {
+    let markt = |h: &regeln::markt::Haendler| h.da && m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6;
+    let laedt = m.rolle == Rolle::Fremder && m.haltung == Haltung::Ablegen;
+    m.fuhre == Fuhre::Ochse && !m.lose && (m.wagen_steht() || m.drin.is_some() || laedt || welt.haendler.iter().any(markt))
+}
+/// From its breast to the middle of the heap it eats from.
+pub const HEUWEIT: f32 = 1.4;
 impl Tiere {
     /// Off the rope it is the ox of its stable again, the same one, and stays as it stands.
     pub(super) fn ausgespannt(&mut self, welt: &Welt) {
@@ -108,7 +116,9 @@ impl Tiere {
             // Before the wagon it leans into the yoke.
             self.stelle(
                 &mut t,
-                if !geht {
+                if !geht && rastet(welt, m) && (5. ..22.).contains(&welt.stunde()) {
+                    "grasen"
+                } else if !geht {
                     "stehen"
                 } else if m.lose {
                     "gehen"

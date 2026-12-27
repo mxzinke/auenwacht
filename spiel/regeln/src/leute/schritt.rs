@@ -161,7 +161,7 @@ impl Welt {
                             [m.ort, z].map(|p| self.bauten.iter().find(|b| b.art == Fischer && b.drin(p, 0.3) && (b.fertig() || self.land.nass(p))).map(|b| (b.id, b.tuer())));
                         let um = |a: crate::Ort, z: crate::Ort, i: usize| steg[i].and_then(|s| self.bau(s.0)).map_or(vec![], |b| b.um_die_bank(a, z));
                         let (hinab, hinaus) = (um(m.ort, steg[0].map_or(z, |s| s.1), 0), um(steg[1].map_or(m.ort, |s| s.1), z, 1));
-                        let direkt = self.bretter(z) <= 0. && self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.) && b.drin(z, 1.)) && steg[0] == steg[1];
+                        let direkt = self.bretter(z) <= 0. && self.offen_dazwischen(m.ort, z) && steg[0] == steg[1];
                         match if direkt {
                             Some([m.ort].into_iter().chain(um(m.ort, z, 0)).chain([z]).collect())
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {

@@ -13,6 +13,7 @@ ALLTAG = {
     "verkaufen": (3.37, 0, "apfel", "rechts", [1.08, 1.56, 2.38]),
     "anstossen": (2.68, 0, "krug", "rechts", [1.08]),
     "musizieren": (3.84, 0, "floete", "arme"),
+    "fiedeln": (3.2, 0, "fiedelbogen", "rechts"),
     "jonglieren": (1.8, 0, "ball_rot", "", [0.09, 0.39, 0.69, 0.99, 1.29, 1.59]),
     "aufstehen": (1.64, 0),
     "hinsetzen": (1.87, 0),
@@ -108,6 +109,24 @@ def leben(f, name, t, u, m, hand):
         mund = np.array([x + 0.131 * sin(blick), 1.53 + 0.01 * cos(2 * a), 0.161])
         hand(-1, *(mund - r[:, 1] * 0.344 / m), r)
         hand(1, *(mund - r[:, 1] * 0.193 / m), r)
+    elif name == "fiedeln":
+        # Down and up, down and up, then two short ones: the elbow drives, the whole man goes with it.
+        takt = kurve(u, (0, 0), (0.23, 1), (0.47, 0.06), (0.66, 0.9), (0.76, 0.45), (0.86, 0.85), (1, 0))
+        saite = 0.09 * sin(a) + 0.04 * sin(3 * a)
+        x = 0.036 * sin(a - 0.4)
+        y = 0.9 - 0.012 * abs(sin(2 * a))
+        roll, neige = 0.036 * sin(a - 0.4), -0.05 * sin(a - 0.5)
+        dreh, beuge = 0.16 - 0.1 * takt, 0.11 + 0.03 * sin(2 * a)
+        blick, nick = 0.42 + 0.05 * sin(a), 0.24 + 0.05 * sin(4 * a)
+        # From the breast out to the left; the palm looks at him, the fingers come up round the neck.
+        w = 1.15
+        hals, hoch = np.array([sin(w), 0, cos(w)]), np.array([0, 1.0, 0])
+        kinn = np.array([x - 0.01, 1.41 + 0.006 * sin(2 * a), 0.17])
+        hand(1, *(kinn + hals * 0.475 / m), np.stack([np.cross(hals, hoch), hals, hoch], 1))
+        # Across the strings, over one and then over another, with the palm down.
+        quer = np.array([cos(w) * cos(saite), -sin(saite), -sin(w) * cos(saite)])
+        steg = kinn + (hals * 0.185 + hoch * 0.052) / m
+        hand(-1, *(steg - quer * (0.12 + 0.28 * takt) / m), np.stack([np.cross(quer, hals), quer, hals], 1))
     elif name == "jonglieren":
         x = 0.034 * sin(3 * a - 0.16)
         y = 0.879 + 0.016 * cos(6 * a - 0.08)

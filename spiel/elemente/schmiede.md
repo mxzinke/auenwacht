@@ -61,4 +61,3 @@ Was hier geändert wurde und andere mit trifft: Das Glutbett liegt in jedem Feue
 
 ## Offen
 - Schleifstein vor der Hütte: Niemand schleift daran. Vorschlag: nach dem Abschrecken ein vierter Griff, das verlängert aber die Arbeit und ist damit eine Spielregel.
-- `Geraet::brotglut` in `bewegung/geraete.py` braucht niemand mehr. Beim nächsten Rechnen der glb streichen.

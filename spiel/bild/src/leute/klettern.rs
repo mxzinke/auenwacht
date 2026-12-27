@@ -59,6 +59,10 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
             return boden + (y - boden) * (rand / if vorn > 0. && !stufen { 0.5 } else { 0.8 }).clamp(0., 1.);
         }
     }
+    let schuppen = crate::karren::grund(welt, haeuser, m.ort);
+    if schuppen > boden {
+        return schuppen;
+    }
     if let Some(y) = im_rad(m, welt).and_then(|_| haeuser.alle.get(&welt.kirche()?.id)).map(|h| h.lage.origin.y + zimmerei::TRITT) {
         return y;
     }

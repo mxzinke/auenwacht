@@ -55,18 +55,20 @@ pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
 pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
 pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH, korbasche};
+pub use gewerbe::{BUCHT, DIELE, EINGESTELLT, auffahrt};
 pub use heu::DAMPF as MISTDAMPF;
+pub use hof::{STEINBODEN, STUFE};
 pub use keller::kellertor;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kirchentor, kranlast, kranseil, tretrad, werkstein};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
 pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
-pub use platz::{VORPLATZ, werkstufe};
+pub use platz::{VORPLATZ, werkstufe, zuberplaetze};
 pub use spuren::{Spur, spur};
 pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
 use werk::*;
-pub use zier::{Zier, grabhuegel, ziere};
+pub use zier::{LATERNENARM, PLANENARTEN, Zier, grabhuegel, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {
@@ -570,8 +572,14 @@ mod tests {
                     let mut ende = 0f32;
                     for n in lod {
                         for &[x, y, z] in &n.ort {
-                            // Only steps in the ground may reach further, for a slope before the door.
-                            let vor = if y < 0. { 2.8 } else { 2.1 };
+                            // Only steps in the ground may reach further, for a slope before the door, and the ramp for the carts.
+                            let vor = if y >= 0. {
+                                2.1
+                            } else if art == Karrenschuppen {
+                                3.5
+                            } else {
+                                2.8
+                            };
                             assert!(x.abs() <= bau.mass[0] / 2. + 1.12 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
                         }
                         let len = n.ort.len();
@@ -763,8 +771,8 @@ mod tests {
             for saat in 0..3 {
                 let b = ziere(art, saat);
                 let achsen = match art {
-                    Zier::Handkarren => 1,
-                    Zier::Ochsenkarren | Zier::Haendlerwagen => 2,
+                    Zier::Handkarren => 2,
+                    Zier::Ochsenkarren | Zier::Haendlerwagen => 4,
                     // It hangs on its hook.
                     Zier::Laterne => 1,
                     _ => 0,
@@ -772,7 +780,7 @@ mod tests {
                 assert_eq!(b.dreht.len(), achsen);
                 for d in &b.dreht {
                     assert_eq!(d.achse, X.ort());
-                    assert_eq!(d.ort[0], 0.);
+                    assert!(d.ort[0].abs() < 1., "{art:?}");
                     pruefe_teile(&d.netz);
                     if art == Zier::Laterne {
                         assert!(d.netz.iter().flat_map(|n| &n.ort).all(|p| p[1] < 0.02 && d.ort[1] + p[1] > 1.5));

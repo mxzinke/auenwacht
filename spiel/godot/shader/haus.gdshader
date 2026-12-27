@@ -108,6 +108,21 @@ void vertex() {
 		if(UV.x>=425.) q.y=max(q.y,0.)+t*.09;
 		VERTEX.xz+=q;
 		VERTEX.y+=min(dot(q,q)/max(2.*t,.05),t*.5);
+	} else if(UV2.y==6. && UV.x>=440. && UV.x<442.) {
+		// An awning (Werk::gespannt): UV.x tells how far from the upper pole to the lower one, UV.y how deep it is. The wind lifts it
+		// between them, and waves run down it. While it is put up it hangs as a roll where it has got to.
+		float v=UV.x-440., s=sin(PI*v), kraft=min(length(hier),2.4), dreht=NORMAL.y<0. ? -1. : 1.;
+		float a=v*6.3+VERTEX.x*1.9+MODEL_MATRIX[3].x-TIME*(2.6+kraft), b=v*11.-VERTEX.x*2.7-TIME*7.7;
+		float hub=.030+.026*sin(a)+.010*sin(b);
+		VERTEX.y+=kraft*s*hub;
+		NORMAL=normalize(NORMAL-dreht*kraft*vec3(s*(.049*cos(a)-.027*cos(b)),0.,(PI*cos(PI*v)*hub+s*(.164*cos(a)+.11*cos(b)))/UV.y));
+		float weg=max(v-clamp((fortschritt-.669)/.115,0.,1.),0.);
+		if(weg>0.) {
+			float r=.055+.03*weg, w=weg*UV.y/r;
+			VERTEX.z+=r*sin(w)-weg*UV.y;
+			VERTEX.y+=r*(1.-cos(w))+.622*weg;
+			NORMAL=normalize(NORMAL+vec3(0.,cos(w),-sin(w))*.8*dreht);
+		}
 	} else if(UV2.y==6. && UV.x>=1800.) {
 		// Ivy on a wall: gusts run up it, and each leaf lifts on its own.
 		float boe=min(length(hier),1.6);
@@ -169,6 +184,10 @@ void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 ton = vec3(1.);
 	if (UV.x<-200.) uv.xy=ort.xy*.5;
+	bool plane=uv.z==6. && UV.x>=440. && UV.x<442.;
+	if (plane) uv.xy=ort.xz*.5;
+	// What hangs carries its rope in there, not its weave.
+	else if (uv.z==6. && UV.x>=1900. && UV.x<1950.) uv.xy=vec2(ort.x+ort.z,ort.y)*.5;
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
 		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);
@@ -378,8 +397,8 @@ void fragment() {
 	AO = min(FUGE, schatten * (uv.z==7. && COLOR.a>.995 && !getreten ? 1. : mix(.57,1.,sockel)));
 	AO_LIGHT_AFFECT = 0.35;
 	// Dry clay and plaster have no gleam worth reckoning, and what is only smooth throws back the light around it.
-	if (uv.z==6. && UV.x<-200. && UV.x>-900.) {
-		// The sun shines through a sail.
+	if (uv.z==6. && UV.x<-200. && UV.x>-900. || plane && weiss<.5) {
+		// The sun shines through a sail and through an awning.
 		HIMMELSGABE
 		float s=dot(NORMAL,mat3(VIEW_MATRIX)*sonnenlicht);
 		ALBEDO*=max(s,-.55*s);
