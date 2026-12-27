@@ -177,7 +177,7 @@ pub fn wagenrad(w: &mut Werk, p: V, r: f32, zeit: f32) {
 type Reihen = Vec<Vec<(V, f32)>>;
 /// Two rows for each bed of a crag, its foot and its upper edge, and its top; how dark a corner is goes with it.
 fn lagen(nah: bool, p: V, m: V, fuss: f32) -> (Reihen, V) {
-    let (n, k) = if nah { (17, if m.1 > 2. { 4 } else { 3 }) } else { (7, 2) };
+    let (n, k) = if nah { (17, if m.1 > 2. { 4 } else { 3 }) } else { (7, if p.1 > 1. { 1 } else { 2 }) };
     let mut los = Los(p.0.to_bits() as u64 * 31 + p.2.to_bits() as u64 * 7 + p.1.to_bits() as u64);
     let phase = [los.zw(0., TAU), los.zw(0., TAU), los.zw(0., TAU)];
     let mut reihen: Reihen = vec![];

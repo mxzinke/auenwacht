@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::f32::consts::TAU;
 use zimmerei::stollen::{self, GEHAENGE, LORENACHSE, LORENRAD, NABE, SCHACHT, TROMMEL};
 
-const FERN: f32 = 38.;
+const FERN: f32 = 55.;
 const WEIT: f32 = 170.;
 /// Behind this place on the rails nobody sees the car any more.
 const HINTEN: f32 = -3.4;
@@ -53,7 +53,7 @@ struct Formen {
     erz: [[Gd<ArrayMesh>; 2]; 2],
     licht: [Gd<ArrayMesh>; 2],
     radsatz: Gd<ArrayMesh>,
-    rad: Gd<ArrayMesh>,
+    rad: [Gd<ArrayMesh>; 2],
     seil: Gd<ArrayMesh>,
     haken: Gd<ArrayMesh>,
     gehaenge: Gd<ArrayMesh>,
@@ -69,7 +69,7 @@ impl Formen {
             erz: [false, true].map(|kohle| zwei(stollen::erz(kohle))),
             licht: zwei(stollen::grubenlicht()),
             radsatz: nah(stollen::radsatz()),
-            rad: nah(stollen::schachtrad()),
+            rad: faehrt(stollen::schachtrad()),
             seil: nah(zimmerei::kranseil()),
             haken: nah(zimmerei::bruchhaken()),
             gehaenge: nah(stollen::gehaenge()),
@@ -84,7 +84,7 @@ struct Grube {
     ladung: Ding,
     raeder: [Gd<MeshInstance3D>; 2],
     erz: Ding,
-    rad: Gd<MeshInstance3D>,
+    rad: Ding,
     seil: Gd<MeshInstance3D>,
     haken: Gd<MeshInstance3D>,
     /// The lines round the basket, and the basket.
@@ -141,7 +141,8 @@ impl Grube {
         knoten.add_child(&lore);
         let k = &mut knoten;
         let erz = Ding::neu(k, &f.erz[kohle as usize]);
-        let rad = nah(k, &f.rad, Vector3::from_array(NABE));
+        let mut rad = Ding::neu(k, &f.rad);
+        rad.alle(|m| m.set_position(Vector3::from_array(NABE)));
         let [seil, haken, schnur] = [&f.seil, &f.haken, &f.gehaenge].map(|x| nah(k, x, Vector3::ZERO));
         let mut korb = MeshInstance3D::new_alloc();
         if let Some(m) = geraet("erzkorb") {
@@ -251,7 +252,8 @@ impl Grube {
             None => (OBEN - 0.08, 0.3, false),
         };
         self.tief = if neu { soll } else { self.tief + (soll - self.tief).clamp(-eilig * dt, eilig * dt) };
-        self.rad.set_rotation(Vector3::new(0., 0., (UNTEN - self.tief) / TROMMEL));
+        let dreh = Vector3::new(0., 0., (UNTEN - self.tief) / TROMMEL);
+        self.rad.alle(|m| m.set_rotation(dreh));
         let an = Vector3::new(NABE[0] - TROMMEL, NABE[1], SCHACHT[1]);
         let ende = Vector3::new(an.x, self.tief, an.z) + pendel;
         self.seil.set_transform(spanne(an, ende));

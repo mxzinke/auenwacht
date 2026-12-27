@@ -108,15 +108,18 @@ fn gang(w: &mut Werk) {
     let z = Z * -TIEF;
     let e = ring(n);
     let c = licht(n) * 1.2;
+    let [l, r] = [-1., 1.].map(|r| V(b * r, hoch, 0.) + z);
+    let mitte = Y * hoch + z;
     for (p, mal) in [
-        ([e[0], X * -b + z, V(-b, hoch, 0.) + z, e[1]], 1.),
-        ([e[1], V(-b, hoch, 0.) + z, V(0., hoch, 0.) + z, e[2]], 1.1),
-        ([e[2], V(0., hoch, 0.) + z, V(b, hoch, 0.) + z, e[3]], 0.9),
-        ([e[3], V(b, hoch, 0.) + z, e[4], e[4]], 1.05),
-        ([e[4], V(b, hoch, 0.) + z, X * b + z, e[5]], 1.),
+        (&[e[0], X * -b + z, l, e[1]][..], 1.),
+        (&[e[1], l, e[2]], 1.05),
+        (&[l, mitte, e[2]], 1.1),
+        (&[e[2], mitte, e[3]], 0.95),
+        (&[e[3], mitte, r], 0.9),
+        (&[e[3], r, e[4]], 1.05),
+        (&[e[4], r, X * b + z, e[5]], 1.),
     ] {
-        let p = if p[3].0 == p[2].0 && p[3].1 == p[2].1 { p[..3].to_vec() } else { p.to_vec() };
-        w.flaeche(0.163, Erde, c * mal, &p);
+        w.flaeche(0.163, Erde, c * mal, p);
         w.bild(Erde, &vec![[LEBEND, 0.]; p.len()]);
     }
     w.flaeche(0.163, Erde, X * 0., &[X * -b + z, X * b + z, V(b, hoch, 0.) + z, V(-b, hoch, 0.) + z]);
@@ -142,7 +145,9 @@ fn portal(w: &mut Werk) {
             let c = EICHE * [1., 0.84, 1.08, 0.92, 1.02][i];
             w.block(0.416, Brett, c, V(1.99 * r, h * (i as f32 + 0.5), -0.023), V(0.112, h - 0.012, 1.19 + 0.05 * (i as f32 * 2.3).sin()));
         }
-        w.block(0.432, Balken, EICHE, V(1.857 * r, 3.081, -0.204), V(0.178, 0.277, 1.964));
+        if w.nah {
+            w.block(0.432, Balken, EICHE, V(1.857 * r, 3.081, -0.204), V(0.178, 0.277, 1.964));
+        }
     }
     // The roof: planks side by side across the lintels, none quite as long as the next.
     let n = if w.nah { 13 } else { 1 };
@@ -161,7 +166,9 @@ fn portal(w: &mut Werk) {
         for r in [-1., 1.] {
             let q = p + X * (r * 1.963);
             w.brett(0.27, EICHE, q, q + V(-0.334 * r, 3.031, 0.), 0.296);
-            w.brett(0.379, HOLZ, q + V(-0.176 * r, 2.053, 0.), q + V(-1.032 * r, 2.968, 0.), 0.213);
+            if w.nah {
+                w.brett(0.379, HOLZ, q + V(-0.176 * r, 2.053, 0.), q + V(-1.032 * r, 2.968, 0.), 0.213);
+            }
             if w.nah && i == 2 {
                 // A flat stone under the foot, wedges where the lintel sits.
                 w.block(0.2, Bruchstein, STEIN, q + Y * 0.04, V(0.46, 0.12, 0.42));
@@ -193,7 +200,7 @@ fn portal(w: &mut Werk) {
 /// Rails of wood with iron on them, from the dark out to the end of the yard. They lie low: whoever pushes walks between them.
 fn gleis(w: &mut Werk) {
     for j in -5..9 {
-        if !w.nah && (j < 0 || j % 2 != 0) {
+        if !w.nah && (j < 0 || j % 3 != 1) {
             continue;
         }
         let (z, dunkel) = (j as f32 * 0.486 - 0.27, if j < 0 { (0.72 + 0.12 * j as f32).max(0.12) } else { 1. });
@@ -203,7 +210,9 @@ fn gleis(w: &mut Werk) {
     let teile: &[(f32, f32, f32)] = if w.nah { &[(-0.45, 3.86, 1.), (-1.6, -0.45, 0.5), (-TIEF, -1.6, 0.2)] } else { &[(-0.5, 3.86, 1.)] };
     for r in [-1., 1.] {
         for &(a, b, c) in teile {
-            w.block(0.212, Balken, HOLZ * c, V(SPUR * r, 0.082, (a + b) * 0.5), V(0.1, 0.07, b - a));
+            if w.nah {
+                w.block(0.212, Balken, HOLZ * c, V(SPUR * r, 0.082, (a + b) * 0.5), V(0.1, 0.07, b - a));
+            }
             w.block(0.226, Eisen, METALL * (1.7 * c), V(SPUR * r, SCHIENE - 0.009, (a + b) * 0.5), V(0.055, 0.02, b - a));
         }
     }
@@ -219,9 +228,11 @@ fn gleis(w: &mut Werk) {
 fn haspel(w: &mut Werk) {
     let [x, z] = SCHACHT;
     let (b, t) = (0.43, 0.4);
-    let lagen = if w.nah { 3 } else { 1 };
-    let h = RAND / lagen as f32;
-    for i in 0..lagen {
+    if !w.nah {
+        w.block(0.3, Balken, EICHE * 0.9, V(x, RAND * 0.5, z), V(2. * b + 0.13, RAND, 2. * t + 0.13));
+    }
+    let h = RAND / 3.;
+    for i in 0..if w.nah { 3 } else { 0 } {
         // Beams laid crosswise, the ends of every other layer stick out.
         let (y, e) = (h * (i as f32 + 0.5), if i % 2 == 0 { 0.09 } else { -0.02 });
         let c = EICHE * [1., 0.86, 1.1][i];
@@ -230,29 +241,26 @@ fn haspel(w: &mut Werk) {
             w.block(0.3, Balken, c * 0.95, V(x, y, z + r * t), V(2. * b + 0.13 + 2. * e, h - 0.008, 0.13));
         }
     }
-    // Its normal lies flat, or snow would close it.
-    let y = Y * SCHWARZ;
-    w.gebogen(0.29, Erde, X * 0., &[V(x - b, 0., z + t) + y, V(x + b, 0., z + t) + y, V(x + b, 0., z - t) + y, V(x - b, 0., z - t) + y], &[Z; 4], 0.);
+    // Wiped like a table, or snow would close it.
+    let y = Y * if w.nah { SCHWARZ } else { RAND + 0.02 };
+    w.gewischt(|w| w.flaeche(0.29, Brett, X * 0., &[V(x - b, 0., z + t) + y, V(x + b, 0., z + t) + y, V(x + b, 0., z - t) + y, V(x - b, 0., z - t) + y]));
     let [m, nabe, vorn] = NABE;
     for z in [z - t - 0.13, vorn - 0.135] {
         for r in [-1., 1.] {
             w.brett(0.33, EICHE, V(m + r * 0.5, 0., z + 0.05 * r), V(m - r * 0.14, nabe + 0.2, z + 0.05 * r), 0.105);
         }
-        w.block(0.34, Balken, EICHE, V(m, nabe - 0.13, z), V(0.36, 0.09, 0.2));
         if w.nah {
+            w.block(0.34, Balken, EICHE, V(m, nabe - 0.13, z), V(0.36, 0.09, 0.2));
             w.block(0.34, Balken, EICHE, V(m, 0.3, z), V(0.92, 0.09, 0.09));
         }
-    }
-    if !w.nah {
-        w.lokal(V(NABE[0], NABE[1], NABE[2]), X, |w| rad(w, 0.97));
     }
 }
 /// Drum, rope and wheel. The origin is the hub, the axle runs away from whoever turns it, -Z.
 fn rad(w: &mut Werk, f: f32) {
     let m = X * 0.;
-    w.rund(f, Balken, EICHE, m - Z * 1.3, m + Z * 0.09, 0.055);
     w.rund(f, Balken, HOLZ, m - Z * 1.12, m - Z * 0.24, TROMMEL - 0.03);
     if w.nah {
+        w.rund(f, Balken, EICHE, m - Z * 1.3, m + Z * 0.09, 0.055);
         for z in [-1.12, -0.29] {
             w.rund(f, Balken, EICHE, m + Z * z, m + Z * (z + 0.045), 0.225);
         }
@@ -268,6 +276,12 @@ fn rad(w: &mut Werk, f: f32) {
     };
     for i in 0..n {
         w.balken(f, Balken, HOLZ * if i % 2 == 0 { 1. } else { 0.92 }, m + d(i) * 0.57, m + d(i + 1) * 0.57, 0.09, 0.065);
+    }
+    if !w.nah {
+        for i in 0..4 {
+            w.brett(f, EICHE, m - d(i) * 0.62, m + d(i) * 0.62, 0.055);
+        }
+        return;
     }
     for i in 0..8 {
         let d = d(i * n / 8);
@@ -359,13 +373,15 @@ pub fn radsatz() -> Bau {
     teil([1., 0.4], 23, |w| radpaar(w, 0.966))
 }
 fn radpaar(w: &mut Werk, f: f32) {
-    w.rund(f, Eisen, METALL * 1.6, X * -0.5, X * 0.5, 0.028);
+    if w.nah {
+        w.rund(f, Eisen, METALL * 1.6, X * -0.5, X * 0.5, 0.028);
+    }
     for r in [-1., 1.] {
         let m = X * (SPUR * r);
-        w.rund(f, Balken, HOLZ * 0.8, m - X * 0.032, m + X * 0.032, LORENRAD - 0.012);
         // The tyre is only a rim: the grain of the disc shows that it turns.
         w.rund(f, Eisen, METALL * 1.8, m - X * 0.02, m + X * 0.02, LORENRAD);
         if w.nah {
+            w.rund(f, Balken, HOLZ * 0.8, m - X * 0.032, m + X * 0.032, LORENRAD - 0.012);
             w.brett(f, METALL * 1.8, m + V(0.038 * r, -0.13, 0.), m + V(0.038 * r, 0.13, 0.), 0.024);
             w.brett(f, METALL * 1.8, m + V(0.038 * r, 0., -0.13), m + V(0.038 * r, 0., 0.13), 0.024);
         }
