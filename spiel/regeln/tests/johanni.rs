@@ -21,7 +21,7 @@ fn nacht(w: &mut Welt, wo: &str) {
         if let Some(m) = w.leute.iter().find(|m| traegt_feuer(m)) {
             fackel.get_or_insert((h, m.id));
         }
-        let Some(a) = holz(w) else {
+        let Some(a) = holz(w).filter(|a| an.is_none() || a.geholt > 0) else {
             if an.is_some() && weg.is_none() {
                 weg = Some(h);
             }

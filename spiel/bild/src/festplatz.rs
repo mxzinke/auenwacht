@@ -204,7 +204,7 @@ impl Festplatz {
                 };
                 // Two side by side and the next ones on top, but round the great fire each has a place of its own.
                 let stapel = if a.was == Festding::Grossfeuer || was == "korb" { 0 } else { nr / 2 };
-                let mut t = lage(o, auf(o, 0.).y + hoch + 0.07 * stapel as f32, a.dreh + 0.25 * nr as f32);
+                let mut t = lage(o, auf(o, welt.belaghoehe(o)).y + hoch + 0.07 * stapel as f32, a.dreh + 0.25 * nr as f32);
                 if !liegt {
                     t.basis = t.basis * Basis::from_axis_angle(Vector3::BACK, std::f32::consts::FRAC_PI_2);
                 }
@@ -238,6 +238,12 @@ impl Festplatz {
                     m.set_mesh(&netz);
                     m.set_transform(t);
                     m.set_cast_shadows_setting(Wurf::ON);
+                    if was == "aschekorb" {
+                        // Two materials share the first number, and the basket would say that there is no ash yet.
+                        for n in ["fortschritt", "trocken"] {
+                            m.set_instance_shader_parameter(n, &1f32.to_variant());
+                        }
+                    }
                     sicht(&m, 0., 110.);
                     self.wurzel.add_child(&m);
                     self.alle.insert(id, (was, m));

@@ -626,7 +626,7 @@ pub fn grossfeuer(w: &mut Werk, bau: &mut Bau) {
 pub fn korbasche() -> Bau {
     modell([0.4, 0.4], Los(5), |w, _| {
         let mitte = X * 0.18;
-        w.kranz(1., Erde, crate::lager::KALT * 0.85, mitte, &[(0.158, 0.012), (0.1, 0.05), (0.04, 0.068), (0., 0.07)], 12);
+        w.kranz(1., Erde, crate::lager::KALT * 1.5, mitte, &[(0.158, 0.012), (0.1, 0.05), (0.04, 0.068), (0., 0.07)], 12);
         for i in 0..9 {
             let (d, r) = (i as f32 * 2.399, 0.014 * (i as f32 + 1.).sqrt());
             let p = mitte + kreis(d) * (r * 3.) + Y * (0.068 - r * 1.1);

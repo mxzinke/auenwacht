@@ -9,6 +9,7 @@ Umfasst: `Festzeit::Johanni`, `Zier::{Grossfeuer, Grossasche, Kranzpfahl}`, `Fes
 - Zeiten: `DAEMMERT`, `LODERT` und `GLIMMT` ebenda. Aufbau und Abbau wie bei jedem Fest in `festbau.rs`, gesperrt durch `Feier::kalt()`, was getragen wird sagt `Feier::last()`.
 - Form: `grossfeuer()`, `grossasche()`, `feldstein()` und `kranzpfahl()` in `zimmerei/src/festzeit.rs`. Die erste Zahl jedes Teils sagt, wann es beim Aufbau kommt und beim Abbrennen fällt.
 - Bild: `verkohle()` und die Zeilen mit `gross` in `bild/src/aufbau.rs`. Ruß und Glutrand am Holz malt `haus.gdshader` (`russ`).
+- Korb mit Asche: `korbasche()` ebenda, `aschekorb` in `bild/src/festplatz.rs`. Wo Holz und Körbe liegen, sagt `Welt::ablage()`.
 - Fackel in der Hand: `Fackeln.fest` in `bild/src/raubzeug.rs`, die Arme dazu `festfackel_…` in `leute/vorlagen.rs`.
 
 ## Weitere Art hinzufügen
@@ -29,7 +30,7 @@ Stände, alle mit `festbild` aus `regeln/examples`: `hand.json 5 20.2 johanni-fa
 
 ## Bewegung
 - Ab halb acht holt einer die Fackel am nächsten Haus. Wer im Weg steht, tritt zur Seite. Er hält sie ans Holz, geht zurück und jubelt. Wer zu nah steht, tritt aus der Hitze (2,8 m), alle anderen schauen hin.
-- Erst glimmt es unten, nach einer Viertelminute lodert es. Die Stangen werden von innen schwarz und fallen einzeln, die letzten drei zusammen. Um 3 Uhr ist die letzte Flamme aus, um 6 die Glut.
+- Erst glimmt es unten, nach einer Viertelminute lodert es. Die Stangen werden von innen schwarz und fallen einzeln, die letzten drei zusammen. Um 3 Uhr ist die letzte Flamme aus, um 6 die Glut. Danach liegt helle Asche mit kalter Kohle da, bis jemand sie in vier Körbe füllt und wegträgt.
 - Kränze hängen fest, nur ihre Bänder wehen. Das ist Absicht: Sie sind am Pfahl festgebunden.
 
 ## Zusammenspiel
@@ -47,3 +48,4 @@ Aufwand, `passe` in 2560x1664 auf dem Entwicklungsrechner, Spalte »Chip«: 186,
 - Findet sich bis 20:48 niemand für die Fackel, fängt der Stoß von selbst an zu brennen. Kommt einer nicht durch, wartet das Holz bis 21:48 auf ihn.
 - Nach dem Anzünden ist die Fackel weg. Schöner wäre, man sähe ihn sie hineinwerfen.
 - Die Lagerfeuer der anderen Feste (`Festding::Feuer`) brennen ohne Anzünden und bis zum Abbau. Vorschlag: denselben Ablauf nehmen.
+- Auf der Wiese stehen Grashalme im brennenden Feuer (Ansicht `wiese`). Vorschlag: `kraut.rs` lässt den Kreis unter `Festding::Grossfeuer` aus.
