@@ -29,6 +29,8 @@ struct Art {
     hoch: f32,
     breit: f32,
     mitte: f32,
+    /// How much higher the middle one stands than those at the rim: up the poles that lean together.
+    steil: f32,
     funken: usize,
     /// How much of wind and rain gets to it, and how far it leans with what it sits on.
     frei: f32,
@@ -40,12 +42,12 @@ struct Art {
 }
 #[rustfmt::skip]
 const ARTEN: [Art; 6] = [
-    Art { was: Brennt::Herd,   zungen: 7,  weit: [0.36, 0.10], hoch: 0.34, breit: 0.12, mitte: 1.2, funken: 0,  frei: 0.,  neigt: 0., bis: 60.,  bett: Some([1., 1.2, 1.]) },
-    Art { was: Brennt::Lager,  zungen: 13, weit: [0.30, 0.30], hoch: 0.80, breit: 0.17, mitte: 0.6, funken: 10, frei: 1.,  neigt: 0., bis: 120., bett: Some([0.66, 1.7, 2.0]) },
-    Art { was: Brennt::Korb,   zungen: 8,  weit: [0.13, 0.13], hoch: 0.70, breit: 0.15, mitte: 1.2, funken: 7,  frei: 1.,  neigt: 0., bis: 120., bett: Some([0.28, 0.9, 0.85]) },
-    Art { was: Brennt::Fackel, zungen: 5,  weit: [0.03, 0.03], hoch: 0.36, breit: 0.09, mitte: 1.2, funken: 5,  frei: 1.,  neigt: 1., bis: 160., bett: None },
-    Art { was: Brennt::Gross,  zungen: 26, weit: [0.62, 0.62], hoch: 2.60, breit: 0.42, mitte: 1.4, funken: 34, frei: 1.,  neigt: 0., bis: 260., bett: Some([1.25, 3.4, 3.8]) },
-    Art { was: Brennt::Dach,   zungen: 8,  weit: [0.60, 0.50], hoch: 1.65, breit: 0.31, mitte: 1.5, funken: 9,  frei: 1.,  neigt: 0., bis: 320., bett: None },
+    Art { was: Brennt::Herd,   zungen: 7,  weit: [0.36, 0.10], hoch: 0.34, breit: 0.12, mitte: 1.2, steil: 0.,   funken: 0,  frei: 0.,  neigt: 0., bis: 60.,  bett: Some([1., 1.2, 1.]) },
+    Art { was: Brennt::Lager,  zungen: 13, weit: [0.30, 0.30], hoch: 0.80, breit: 0.17, mitte: 0.6, steil: 0.,   funken: 10, frei: 1.,  neigt: 0., bis: 120., bett: Some([0.66, 1.7, 2.0]) },
+    Art { was: Brennt::Korb,   zungen: 8,  weit: [0.13, 0.13], hoch: 0.70, breit: 0.15, mitte: 1.2, steil: 0.,   funken: 7,  frei: 1.,  neigt: 0., bis: 120., bett: Some([0.28, 0.9, 0.85]) },
+    Art { was: Brennt::Fackel, zungen: 5,  weit: [0.03, 0.03], hoch: 0.36, breit: 0.09, mitte: 1.2, steil: 0.,   funken: 5,  frei: 1.,  neigt: 1., bis: 160., bett: None },
+    Art { was: Brennt::Gross,  zungen: 26, weit: [0.62, 0.62], hoch: 2.60, breit: 0.42, mitte: 1.4, steil: 1.25, funken: 34, frei: 1.,  neigt: 0., bis: 260., bett: Some([1.25, 3.4, 3.8]) },
+    Art { was: Brennt::Dach,   zungen: 8,  weit: [0.60, 0.50], hoch: 1.65, breit: 0.31, mitte: 1.5, steil: 0.,   funken: 9,  frei: 1.,  neigt: 0., bis: 320., bett: None },
 ];
 /// Steps a tongue is bent in.
 const STUFEN: usize = 5;
@@ -60,7 +62,7 @@ fn netz(a: &Art, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
         // Spread like the seeds of a sunflower, the first in the middle.
         let (r, w) = ((k / n).sqrt(), k * 2.399);
         let nr = (0.37 + (i as f32) * 0.618).fract();
-        let fuss = Vector3::new(a.weit[0] * r * w.cos(), 0., a.weit[1] * r * w.sin());
+        let fuss = Vector3::new(a.weit[0] * r * w.cos(), a.steil * (1. - r), a.weit[1] * r * w.sin());
         let hoch = a.hoch * if funke { 1.5 } else { (a.mitte + (1. - a.mitte) * r) * (0.62 + 0.38 * nr) };
         let breit = if funke { 0.006 + 0.0025 * a.hoch } else { a.breit * (0.75 + 0.5 * nr) };
         let stufen = if funke { 1 } else { STUFEN };
@@ -92,7 +94,7 @@ fn netz(a: &Art, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
     mesh.surface_set_material(0, stoff);
     // As far as a storm carries the sparks.
     let w = a.weit[0] + a.hoch + 1.5 * a.frei;
-    mesh.set_custom_aabb(Aabb::new(Vector3::new(-w, -0.2, -w), Vector3::new(2. * w, 2.6 * a.hoch + 0.4, 2. * w)));
+    mesh.set_custom_aabb(Aabb::new(Vector3::new(-w, -0.2, -w), Vector3::new(2. * w, 2.6 * a.hoch + a.steil + 0.4, 2. * w)));
     mesh
 }
 

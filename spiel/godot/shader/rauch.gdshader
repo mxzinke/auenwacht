@@ -33,8 +33,8 @@ void vertex() {
     vec3 mitte = (VIEW_MATRIX * vec4(ort,1.)).xyz;
     POSITION = PROJECTION_MATRIX * vec4(mitte + vec3(p * length(MODEL_MATRIX[0].xyz),0.),1.);
     float glut = 1.-smoothstep(.02,.23,alter);
-    // Lit from below by the fire it comes from.
-    float schein = schwarz*(1.-smoothstep(.0,.42,alter));
+    // Lit from below by the flames it comes from, hardly by embers.
+    float schein = max(2.*schwarz-1.,0.)*(1.-smoothstep(.0,.42,alter));
     vec3 nacht = mix(mix(vec3(.036,.054,.076),vec3(.130,.165,.215),saeule),vec3(.195,.096,.050)*(1.+.6*saeule),glut);
     nacht = mix(nacht,vec3(.62,.47,.35),dampf);
     nacht = mix(nacht,nacht*.45,schwarz*(1.-glut));

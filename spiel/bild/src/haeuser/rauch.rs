@@ -43,7 +43,7 @@ const FAHNEN: [Fahne; 6] = [
     Fahne { was: Qualm::Saeule,  zahl: 104, leben: 15., tempo: (1.64, 1.78), streu: 4.,  rund: 0.1, gross: 5.6, jung: 0.11, saeule: 1.,  dampf: 0., schwarz: 0.,  zug: 2.4,  bis: 320., farben: HELL },
     Fahne { was: Qualm::Feuer,   zahl: 64,  leben: 9.,  tempo: (1.3, 1.6),   streu: 7.,  rund: 0.25, gross: 3.8, jung: 0.16, saeule: 0.7,  dampf: 0., schwarz: 0.,  zug: 1.4,  bis: 220., farben: [[0.55, 0.52, 0.5, 0.32], [0.72, 0.72, 0.75, 0.2]] },
     Fahne { was: Qualm::Brand,   zahl: 90,  leben: 10., tempo: (1.7, 2.2),   streu: 8.,  rund: 0.9, gross: 5.,  jung: 0.24, saeule: 0.6, dampf: 0., schwarz: 1.,  zug: 1.8,  bis: 320., farben: [[0.10, 0.08, 0.07, 0.8], [0.20, 0.19, 0.19, 0.5]] },
-    Fahne { was: Qualm::Schwelt, zahl: 26,  leben: 6.,  tempo: (0.5, 0.75),  streu: 14., rund: 1.2, gross: 1.8, jung: 0.2,  saeule: 0.,  dampf: 0., schwarz: 0.6, zug: 1.,   bis: 110., farben: [[0.42, 0.40, 0.40, 0.34], [0.60, 0.60, 0.62, 0.16]] },
+    Fahne { was: Qualm::Schwelt, zahl: 38,  leben: 6.5, tempo: (0.6, 0.85),  streu: 14., rund: 1.5, gross: 2.5, jung: 0.2,  saeule: 0.3, dampf: 0., schwarz: 0.5, zug: 1.,   bis: 160., farben: [[0.42, 0.40, 0.40, 0.46], [0.60, 0.60, 0.62, 0.24]] },
     Fahne { was: Qualm::Dampf,   zahl: 26,  leben: 2.4, tempo: (0.45, 0.52), streu: 7.,  rund: 0.12, gross: 1.,  jung: 0.18, saeule: 0.,  dampf: 1., schwarz: 0.,  zug: 0.22, bis: 60.,  farben: HELL },
 ];
 /// One material for each kind.
