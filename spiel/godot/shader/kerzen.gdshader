@@ -10,7 +10,8 @@ void vertex() {
     vec3 m = (VIEW_MATRIX*MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     // Far off a flame would be smaller than a pixel, but one still sees its light.
     float r = .17*max(1.,-m.z*.028);
-    if (licht<.01 || UV2.x>fortschritt+.0005) r = 0.;
+    // One after the other is lit.
+    if (licht<.01+.9*fract(los*7.3) || UV2.x>fortschritt+.0005) r = 0.;
     // A little towards the eye, so that no needle cuts through it.
     m += normalize(-m)*.09+vec3(UV.x*r,UV.y*r+.036,0.);
     POSITION = PROJECTION_MATRIX*vec4(m,1.);

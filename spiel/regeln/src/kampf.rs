@@ -663,10 +663,7 @@ impl Welt {
             p.push_back(Tun::Tu(if m.id % 3 == 0 { Haltung::Zeigen } else { Haltung::Stehen }, 2.4, Wirkung::Nichts));
             return true;
         }
-        if !self.alarm() && self.ueben(m, p) {
-            return true;
-        }
-        if self.streife(m, p) {
+        if self.ausguck(m, p) || !self.alarm() && self.ueben(m, p) || self.streife(m, p) {
             return true;
         }
         let nachts = self.stunde() > 19.5 || self.stunde() < 5.5;
