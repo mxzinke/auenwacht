@@ -524,7 +524,7 @@ impl Haeuser {
                     // and the long roof over all the pieces of a wall from one of its own.
                     let ofen = match b.art {
                         Art::Mauer => brand(0),
-                        a if a == Art::Burg || a.burgteil() => BURGBRAND,
+                        a if a == Art::Burg || a == Art::Stadtkirche || a.burgteil() => BURGBRAND,
                         _ => brand(b.an.unwrap_or(b.id)),
                     };
                     m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
@@ -861,11 +861,15 @@ impl Haeuser {
                 // Rung up slowly, and they swing out by themselves.
                 let soll = welt.laeutet() as u8 as f32;
                 h.schwung += (soll - h.schwung) * (dt * tempo * if soll > 0. { 0.8 } else { 0.35 }).min(1.);
-                if h.schwung > 0.004 {
+                let klein = crate::kirche::kleine_glocke(b, stunde).max(h.schwung);
+                if klein > 0.004 {
                     h.auf = (h.auf + dt * tempo) % 1000.;
-                    for (nr, (m, _)) in h.raeder.iter_mut().enumerate() {
-                        m.set_rotation(Vector3::new(crate::kirche::glocke(nr, h.schwung, h.auf), 0., 0.));
+                    for ((m, _), (_, ort, _)) in h.raeder.iter_mut().zip(&h.plan.dreht) {
+                        let schwung = if ort.z < 0. { klein } else { h.schwung };
+                        m.set_rotation(Vector3::new(crate::kirche::glocke(*ort, schwung, h.auf), 0., 0.));
                     }
+                } else {
+                    h.auf = 0.;
                 }
             } else if b.art == Art::Wachturm {
                 // Rung in a hurry, one swing for two strokes, no wider than its posts allow, then it swings out by itself.
@@ -1044,7 +1048,7 @@ fn vorbild(art: Art) -> u64 {
 }
 /// How long the bell on the watchtower is rung when the horn blows, as long as one hears it (sturmglocke in ton.rs).
 const STURMLAEUTEN: f32 = 4.;
-/// The castle keeps its red in every valley, one finds it by that.
+/// The castle and the church keep their red in every valley, one finds them by that.
 const BURGBRAND: Vector3 = Vector3::new(1.04, 1.12, 1.06);
 /// What the kiln and the years made of the roof: brick, orange, ox blood, straw brown, crimson, moss.
 fn brand(id: u32) -> Vector3 {

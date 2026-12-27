@@ -37,6 +37,10 @@ const HUETTE: V = V(-5.95, 0., 8.2);
 /// The great wheel in the other corner: its hub and its radius.
 const RAD: V = V(5.95, 1.95, 7.3);
 const RADIUS: f32 = 1.72;
+/// The small door in the boards before the nave: middle of its sill.
+const PFORTE: V = V(0.3, 0.08, TH + 0.19);
+/// The west door: half its width and how high its leaves are.
+const TOR: (f32, f32) = (0.98, 1.72);
 /// The hat of the tower.
 const HUT: f32 = 4.4;
 /// Dark blue slate for the few roofs that shall be blue.
@@ -116,12 +120,13 @@ impl Kirche {
 pub fn kirche(k: Kirche) -> Bau {
     modell(MASS, Los(77), |w, bau| {
         bau.tuer = [0., MASS[1] / 2. + 1.2];
+        let offen = k.fertig(A::Langhaus) && !k.fertig(A::Turm);
         for (i, a) in k.folge().into_iter().enumerate().take(k.stufe as usize + 1) {
             let vorher: Vec<usize> = w.netze.iter().map(|n| n.folge.len()).collect();
             w.los = Los(77 + a as u64 * 7919);
             w.los.zw(0., 1.);
             let fertig = i < k.stufe as usize;
-            let lichter = bau.lichter.len();
+            let (lichter, dreht) = (bau.lichter.len(), bau.dreht.len());
             baue(w, bau, &k, a);
             if !fertig {
                 // No lantern before there is a wall to hang it on.
@@ -140,16 +145,32 @@ pub fn kirche(k: Kirche) -> Bau {
                     n.folge[vorher.get(j).copied().unwrap_or(0)..].iter_mut().for_each(&mut *mach);
                 }
             };
+            let zeit = |f: f32| if fertig { f * FERTIG } else { takt(a, f) };
             neu(w, &mut |f| {
-                *f = if fertig { *f * FERTIG } else { takt(a, *f) };
+                *f = zeit(*f);
                 ende = ende.max(*f);
             });
+            bau.dreht[dreht..].iter_mut().flat_map(|d| &mut d.netz).flat_map(|n| &mut n.folge).for_each(|f| *f = zeit(*f));
             if !fertig {
                 neu(w, &mut |f| {
                     if *f >= ende {
                         *f = 1.;
                     }
                 });
+            }
+        }
+        if offen {
+            // Until the walls of the tower rise one goes in by the small door in the boards.
+            bau.tuer = [PFORTE.0, 6.3];
+            w.blaetter = vec![((PFORTE - Z * 0.08).ort(), 0.98, 1.8)];
+            // Those boards go as soon as the tower comes, see `kirche_notwand`. All other work they outlast.
+            if k.jetzt() != Some(A::Turm) {
+                let vorher: Vec<usize> = w.netze.iter().map(|n| n.folge.len()).collect();
+                w.los = Los(5);
+                w.lokal(Z * (TH + 0.02), X, |w| bretterwand(w, 1.7, 3.));
+                for (j, n) in w.netze.iter_mut().enumerate() {
+                    n.folge[vorher.get(j).copied().unwrap_or(0)..].fill(0.001);
+                }
             }
         }
         if k.jetzt().is_none() {
@@ -172,17 +193,17 @@ fn takt(a: Abschnitt, f: f32) -> f32 {
     let (p, q) = (punkte[i], punkte[i + 1]);
     (p.1 + (q.1 - p.1) * (f - p.0) / (q.0 - p.0)).clamp(0.001, 1.)
 }
-/// The boards that close the great arch of the choir until there is a nave behind them, and the straw on open walls.
+/// The boards that close the great arch of the choir until there is a nave behind them, and that of the nave until the tower comes.
 /// They are taken away as soon as the next part starts.
 pub fn kirche_notwand(k: Kirche) -> Option<Bau> {
     // The next part has not begun yet as long as nobody works on it, so it is asked for by its number.
-    let (chor, offen) = (k.stufe == 2, k.fertig(A::Langhaus) && !k.fertig(A::Dach));
+    let (chor, offen) = (k.stufe == 2, k.fertig(A::Langhaus) && k.jetzt() == Some(A::Turm));
     (chor || offen).then(|| {
         modell(MASS, Los(5), |w, _| {
             if chor {
                 w.lokal(Z * LH, X, |w| bretterwand(w, 1.75, 2.6));
             }
-            if offen && !k.fertig(A::Turm) {
+            if offen {
                 w.lokal(Z * (TH + 0.02), X, |w| bretterwand(w, 1.7, 3.));
             }
             w.flaeche(1., Erde, SAND, &[V(0., -0.5, 0.), V(0.02, -0.5, 0.), V(0.02, -0.5, -0.02)]);
@@ -211,7 +232,7 @@ fn baue(w: &mut Werk, bau: &mut Bau, k: &Kirche, a: Abschnitt) {
         A::Chor => chor(w, bau, k),
         A::Langhaus => langhaus(w, bau, k),
         A::Turm => turm(w, bau, k),
-        A::Dach => dachwerk(w, k),
+        A::Dach => dachwerk(w, bau),
         A::Glocken => glocken(w, bau, k),
     }
 }
@@ -460,10 +481,41 @@ fn bretterwand(w: &mut Werk, r: f32, h: f32) {
     for y in [0.7, h] {
         w.block(0.95, Balken, EICHE, V(0., y, 0.12), V(2. * r - 0.1, 0.15, 0.1));
     }
-    if w.nah {
-        w.block(0.97, Brett, BLAUHOLZ, V(0.3, 0.98, 0.17), V(0.8, 1.8, 0.05));
-        w.block(0.98, Eisen, METALL, V(0.6, 1., 0.21), V(0.07, 0.07, 0.06));
+    torblatt(w, V(PFORTE.0 - 0.4, PFORTE.1, 0.17), 1., 0.8, 1.8);
+}
+/// A leaf of blue boards with straps, from its hinges at `p` to the right (`s` = 1) or to the left.
+fn torblatt(w: &mut Werk, p: V, s: f32, breit: f32, hoch: f32) {
+    let x = |t: f32| X * (s * t);
+    if !w.nah {
+        w.block(0.95, Brett, BLAUHOLZ, p + x(breit * 0.5) + Y * (hoch * 0.5), V(breit, hoch, 0.05));
+        return;
     }
+    let b = breit / 3.;
+    for i in 0..3 {
+        let c = BLAUHOLZ * w.los.zw(0.85, 1.1);
+        w.block(0.95, Brett, c, p + x(b * (i as f32 + 0.5)) + Y * (hoch * 0.5), V(b - 0.014, hoch - 0.02, 0.05));
+    }
+    for y in [0.18, 0.83] {
+        w.block(0.972, Eisen, GOLD * 0.55, p + x(breit * 0.46) + V(0., hoch * y, 0.036), V(breit * 0.88, 0.08, 0.03));
+    }
+    let griff = p + x(breit - 0.12) + Y * (hoch * 0.52);
+    w.rund(0.974, Eisen, GOLD, griff + Z * 0.025, griff + Z * 0.095, 0.07);
+}
+/// The doors of the church open: the nave behind them, painted on the opening, and the leaves with their hinges at the origin,
+/// the left one first. `breit` as in `Bau::blatt`.
+pub fn kirchentor(breit: f32) -> (Vec<Netz>, Vec<Vec<Netz>>) {
+    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+    let (r, zwei) = (breit * 0.5 - 0.09, breit > 1.5);
+    let (weit, hoch) = if zwei { (r, TOR.1) } else { (2. * r, 1.8) };
+    let mut schiff = neu();
+    fachwerk::flur(&mut schiff, &[X * -r, X * r, V(r, hoch, 0.), V(-r, hoch, 0.)]);
+    let seiten: &[f32] = if zwei { &[1., -1.] } else { &[1.] };
+    let blatt = |&s: &f32| {
+        let mut w = neu();
+        torblatt(&mut w, X * 0., s, weit, hoch);
+        w.netze
+    };
+    (schiff.netze, seiten.iter().map(blatt).collect())
 }
 
 fn langhaus(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
@@ -600,7 +652,7 @@ fn turm(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
                 }
                 fries(w, f(stube) + 0.002, c, -T + 0.35, T - 0.35, stube - 0.13);
                 match i {
-                    0 => rosette(w, Y * 6.1, 1.12),
+                    0 => rosette(w, Y * 6.36, 0.98),
                     2 => {}
                     _ => {
                         fenster(w, Y * 5.2, 0.32, 1.2);
@@ -650,7 +702,7 @@ fn turm(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
                     for (sx, sz) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
                         // Only the edges one can see.
                         if sx * x > 0. || sz * z > 0. {
-                            kante(w, &f, e + V(sx * b * 0.5, 0., sz * b * 0.5), -sx, -sz, u.max(unten), o - 0.08);
+                            kante_schmal(w, &f, e + V(sx * b * 0.5, 0., sz * b * 0.5), -sx, -sz, u.max(unten), o - 0.08, b * 0.5 + 0.04);
                         }
                     }
                 }
@@ -723,8 +775,8 @@ fn giebel(w: &mut Werk, oben: f32) {
             w.balken(0.454, Balken, EICHE, V(s * 1.95, oben + 0.15, z), V(s * 1.05, oben + hoch - 0.05, z), 0.14, 0.12);
         }
     }
-    turm::fenster(w, V(0., oben + 0.24, 0.01), 0.78, 0.8, BLAUHOLZ);
-    fachwerk::rundfenster(w, V(0., oben + hoch + 0.3, 0.), 0.2, 0.3, BLAUHOLZ, false);
+    // The eaves of the other roof run across below: what one shall see stands above the beam.
+    turm::fenster(w, V(0., oben + hoch + 0.16, 0.01), 0.6, 0.78, BLAUHOLZ);
 }
 /// The way in: a porch of stone with a gable, three steps, a door in blue and gold.
 fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
@@ -732,10 +784,11 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
     let vor = 0.62;
     w.lokal(Z * z, X, |w| {
         torbogen(w, 0.3, 1.22, 1.95, 1.95, 3.35, 0., vor);
-        let giebel = [V(-2.08, 3.35, vor), V(2.08, 3.35, vor), V(0., 5.05, vor)];
+        let giebel = [V(-1.95, 3.35, vor), V(1.95, 3.35, vor), V(0., 4.74, vor)];
         w.flaeche(0.33, Bruchstein, c, &giebel);
         for s in [-1f32, 1.] {
-            let (a, b) = (V(s * 2.2, 3.28, 0.), V(0., 5.18, 0.));
+            // Between the piers, and its tip stays below the great window.
+            let (a, b) = (V(s * 2.02, 3.33, 0.), V(0., 4.85, 0.));
             let n = if w.nah { 6 } else { 1 };
             for i in 0..n {
                 let q = |t: f32| a + (b - a) * t + Z * (vor * 0.5 + 0.03);
@@ -748,11 +801,10 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
                     w.kranz(0.32, Erde, WERKSTEIN * 1.05, V(s * x, 0.28, z), &[(0.15, 0.), (0.09, 0.14), (0.085, 1.5), (0.15, 1.68), (0.15, 1.78), (0., 1.78)], 8);
                 }
             }
-            w.kranz(0.345, Erde, WERKSTEIN, V(s * 2.12, 3.42, vor * 0.5), &[(0.2, -0.1), (0.2, 0.42), (0.27, 0.5), (0., 1.15)], if w.nah { 8 } else { 4 });
         }
-        w.kranz(0.35, Eisen, GOLD, V(0., 5.2, vor * 0.5), &[(0.1, 0.), (0.17, 0.12), (0.1, 0.27), (0., 0.4)], if w.nah { 8 } else { 4 });
+        w.kranz(0.35, Eisen, GOLD, V(0., 4.87, vor * 0.5), &[(0.08, 0.), (0.13, 0.09), (0.08, 0.2), (0., 0.3)], if w.nah { 8 } else { 4 });
         // The sun over the door.
-        let o = V(0., 4.05, vor);
+        let o = V(0., 3.98, vor);
         if w.nah {
             for i in 0..12 {
                 let a = TAU * i as f32 / 12.;
@@ -760,8 +812,16 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
             }
         }
         w.rund(0.956, Eisen, GOLD, o, o + Z * 0.06, 0.2);
-        // Leaves with a wicket in the right one.
-        burg::bogen(w, V(0., 0.3, 0.02), 0.98, 1.72, true);
+        // Two leaves in a frame of stones.
+        let (p, (r, hoch)) = (V(0., 0.3, 0.036), TOR);
+        w.loch(p + Z * 0.006, r, hoch);
+        if w.nah {
+            burg::laibung(w, p, r, hoch, 9);
+        }
+        for s in [-1., 1.] {
+            torblatt(w, p + V(s * r, 0., 0.039), -s, r, hoch);
+        }
+        w.blaetter.push(((w.ursprung + V(0., 0.3, 0.)).ort(), 2. * r + 0.18, hoch));
         // Glass over the door: at night the light falls on the steps.
         let o = V(0., 2.02, 0.07);
         let n = if w.nah { 8 } else { 3 };
@@ -776,20 +836,8 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
             rippe(w, 0.954, WERKSTEIN, &b, 0.07, 0.06);
             w.block(0.952, Erde, WERKSTEIN, o, V(1.94, 0.12, 0.12));
         }
-        if w.nah {
-            for s in [-1., 1.] {
-                for i in 0..3 {
-                    let c = BLAUHOLZ * w.los.zw(0.85, 1.1);
-                    w.block(0.95, Brett, c, V(s * (0.17 + i as f32 * 0.3), 1.2, 0.075), V(0.28, 1.7, 0.05));
-                }
-                for y in [0.62, 1.72] {
-                    w.block(0.972, Eisen, GOLD * 0.55, V(s * 0.5, y, 0.115), V(0.85, 0.08, 0.03));
-                }
-                w.rund(0.974, Eisen, GOLD, V(s * 0.12, 1.2, 0.1), V(s * 0.12, 1.2, 0.17), 0.07);
-            }
-        }
         for j in 0..3 {
-            let (t, y) = (0.34 * (3 - j) as f32, 0.1 * (j + 1) as f32);
+            let (t, y) = (0.277 * (3 - j) as f32, 0.1 * (j + 1) as f32);
             w.block(
                 0.36 + 0.004 * j as f32,
                 Erde,
@@ -798,6 +846,7 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
                 V(3.1 + 0.3 * (3 - j) as f32, y + 0.2, t + 0.7),
             );
         }
+        bau.treppe = Some([0., z + vor, 3., 0.3]);
         for s in [-1., 1.] {
             dorf::lampe(w, bau, V(s * 1.6, 2.3, vor + 0.17));
         }
@@ -808,7 +857,7 @@ fn portal(w: &mut Werk, bau: &mut Bau, k: &Kirche, z: f32) {
 }
 
 /// Rafters and tiles over the nave, and a small blue turret where nave and choir meet.
-fn dachwerk(w: &mut Werk, _k: &Kirche) {
+fn dachwerk(w: &mut Werk, bau: &mut Bau) {
     let (l, m) = (TH - LH, (TH + LH) * 0.5);
     let b = MS * 2.;
     let spitze = LT + MS * LK;
@@ -843,7 +892,12 @@ fn dachwerk(w: &mut Werk, _k: &Kirche) {
         w.pfahl(0.905, p + d + Y * 1.2, 1.05, 0.1);
     }
     w.kranz(0.908, Balken, EICHE, p + Y * 2.2, &[(0.4, 0.), (0.55, 0.), (0.55, 0.12), (0., 0.12)], n);
-    turm::bronze(w, 0.93, p + Y * 1.55, 0.24);
+    let joch = p + Y * 2.12;
+    if w.nah {
+        w.dreh(bau, joch, X, |w| turm::bronze(w, 0.957, Y * -0.57, 0.24));
+    } else {
+        turm::bronze(w, 0.93, joch - Y * 0.57, 0.24);
+    }
     turm::kegel(w, p + Y * 2.3, 0.86, 2.3, Schindel, BLAUSCHIEFER);
     let s = p + Y * (4.6 + 0.6);
     w.brett(0.98, GOLD, s - Y * 0.1, s + Y * 0.62, 0.055);

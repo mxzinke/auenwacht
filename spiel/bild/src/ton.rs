@@ -598,23 +598,25 @@ impl Ton {
                 self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
             }
             if (self.stunde == 12 || self.stunde == 18) && !welt.laeutet() {
-                if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Burg) {
-                    self.bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 0.8);
+                // From the turret on the church, once it is there.
+                let dach = welt.kirche().filter(|b| b.steht(regeln::kirche::Abschnitt::Dach)).map(|b| b.welt([0., -3.2]));
+                if let Some(o) = dach.or_else(|| welt.bauten.iter().find(|b| b.art == Art::Burg).map(|b| b.ort)) {
+                    self.bei("bellSmall", Vector3::new(o[0], 14., o[1]), 0.8);
                 }
             }
         }
         // The two big ones of the church, each with its own beat, so that they never quite agree.
         if let Some(b) = welt.kirche().filter(|_| welt.laeutet()) {
             let o = b.welt([0., 7.6]);
-            for (k, (takt, hoehe, laut)) in [(2.1, 0.7, 1.), (1.6, 0.94, 0.7)].into_iter().enumerate() {
+            for (k, (hoehe, laut)) in [(0.7, 1.), (0.94, 0.7)].into_iter().enumerate() {
                 self.laeuten[k] -= dt;
                 if self.laeuten[k] < 0. {
-                    self.laeuten[k] = takt;
+                    self.laeuten[k] += crate::kirche::schlaege(k).1;
                     self.ton_bei("bell", Vector3::new(o[0], 13., o[1]), laut, hoehe);
                 }
             }
         } else {
-            self.laeuten = [0., 0.7];
+            self.laeuten = [0, 1].map(|k| crate::kirche::schlaege(k).0);
         }
         // The storm bell, struck in a hurry.
         if self.sturm.0 > 0 {
