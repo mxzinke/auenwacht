@@ -252,14 +252,13 @@ pub const KRONENROLLE: [f32; 3] = [0., 3.68, 1.];
 pub const KRONENHUB: f32 = 2.24;
 /// The loop on top of the crown, from the ground it is bound on.
 pub const KRONENSCHLAUFE: f32 = 1.02;
-/// Where whoever hoists it has the rope: over the wheel in the head of the post.
-pub const KRONENSEIL: [f32; 3] = [0., 3.68, -0.12];
 
 /// The post with an arm the crown of the harvest hangs from, a ribbon round it and its rope made fast below.
 pub fn erntekrone(w: &mut Werk) {
     let [_, h, z] = KRONENROLLE;
     let n = if w.nah { 9 } else { 5 };
-    w.rund(0.2, Balken, EICHE * 1.25, -Y * 0.3, Y * (h + 0.22), 0.075);
+    // There as soon as somebody kneels at it: the trunk from the ground is gone then.
+    w.rund(0.03, Balken, EICHE * 1.25, -Y * 0.3, Y * (h + 0.22), 0.075);
     w.kranz(0.3, Bruchstein, STEIN, X * 0., &[(0.24, -0.3), (0.23, 0.16), (0.14, 0.27), (0., 0.27)], n);
     let (arm, vorn) = (Y * (h - 0.06), Y * (h - 0.06) + Z * (z + 0.1));
     w.balken(0.6, Balken, EICHE * 1.35, arm - Z * 0.24, vorn, 0.11, 0.09);

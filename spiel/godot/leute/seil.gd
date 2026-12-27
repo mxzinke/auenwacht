@@ -90,7 +90,7 @@ func spannen()->void:
     stueck(2,l,r,1.26)
     stueck(3,r,r-Vector3.UP*.26,1.26)
   elif gruppe=="krone":
-    # Over the wheel in the head of the post, see zimmerei::KRONENSEIL. The end hangs down.
+    # Over the wheel in the head of the post, see erntekrone() in zimmerei. The end hangs down.
     var l:=punkt(links)
     var r:=punkt(rechts)
     mesh=null
