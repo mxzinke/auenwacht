@@ -45,8 +45,8 @@ pub struct Kamera {
     oben: f32,
     /// The feet of whoever is watched: on a roof, a stage, a ladder.
     pub fuesse: Option<f32>,
-    /// For pictures of a thing high up: metres above the ground, and nothing in between makes the eye climb.
-    pub auf_hoehe: Option<f32>,
+    /// For tests: this far above the ground, whoever stands there.
+    pub hoch: Option<f32>,
     /// One's own tilt, and the steeper one a jump to somebody has borrowed.
     gekippt: Option<(f32, f32)>,
     /// Heavy things that happen close by go through the picture once: nod and roll, each with its speed.
@@ -80,7 +80,7 @@ impl Kamera {
             unterdach: false,
             oben: 0.,
             fuesse: None,
-            auf_hoehe: None,
+            hoch: None,
             gekippt: None,
             beben: [[0.; 2]; 2],
             bebt: true,
@@ -274,8 +274,8 @@ impl Kamera {
         let wer = welt.leute.iter().filter(|w| s.weit < 16. && w.hoch > 0.2 && w.drin.is_none() && (w.ort[0] - s.x).hypot(w.ort[1] - s.z) < 0.9);
         let gang = wer.map(|w| (welt.gang_y(w.ort) - welt.land.y(w.ort).max(0.)) * w.hoch).fold(0f32, f32::max);
         let oben = self.fuesse.take().map_or(gang, |y| (y - welt.land.y([s.x, s.z]).max(0.)).max(0.));
+        let oben = self.hoch.unwrap_or(oben);
         self.oben += (oben - self.oben) * (1. - (-6. * dt).exp());
-        self.oben = self.auf_hoehe.unwrap_or(self.oben);
         // Over the roofs, never through them.
         let ort = self.ort(welt);
         // Near an open workshop the line of sight can pass under the eaves.
@@ -312,7 +312,7 @@ impl Kamera {
         // Close by the spot counts, from further off the calm of the picture: who is hidden there shows as an outline.
         let steil = 1.1 - 0.4 * ((self.ist.weit - 10.) / 14.).clamp(0., 1.);
         // Roofs begin at an edge: whoever moves climbs before it is reached.
-        let fehlt = if self.unterdach || self.auf_hoehe.is_some() {
+        let fehlt = if self.unterdach {
             0.
         } else {
             [0., 0.22, 0.45].into_iter().filter(|&s| s == 0. || self.eilt.length() > 0.6).fold(0f32, |h, s| {

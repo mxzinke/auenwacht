@@ -129,10 +129,12 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
 fn einrichtung(w: &mut Werk, stufe: u8) {
     // From the gate round to one's right, looking inwards; how far from the middle.
     let an = |w: &mut Werk, a: f32, r: f32, was: &mut dyn FnMut(&mut Werk)| {
+        // Each with its own dice, so that it stays as it is while the castle grows, see `schnitt`.
+        w.los = Los(((a + 9.) * 1e5) as u64);
         w.lokal(V(a.sin() * r, 0.043, a.cos() * r), V(-a.cos(), 0., a.sin()), |w| was(w));
     };
     // Lances and shields out of the rain.
-    an(w, 0.86, 9.5, &mut |w| {
+    an(w, 0.92, 9.3, &mut |w| {
         land::unterstand(w, 3., 1.7, 2.05, Schindel, GRAUHOLZ);
         w.brett(0.72, EICHE, V(-1.2, 1.25, -0.62), V(1.2, 1.25, -0.62), 0.1);
         for i in 0..6 {
@@ -176,7 +178,7 @@ fn einrichtung(w: &mut Werk, stufe: u8) {
     });
     an(w, -1.95, 10.6, &mut |w| dorf::bank(w, X * 0., 1.7));
     // Behind the hall: a shed for hay and harness, washing, and beds along the sunny side.
-    an(w, 2.25, 10., &mut |w| {
+    an(w, 2.25, 9.55, &mut |w| {
         land::unterstand(w, 3., 1.9, 2.1, Schindel, GRAUHOLZ * 0.92);
         dorf::heuhaufen(w, V(-0.6, 0., -0.1), 0.88);
         land::fass(w, V(1.05, 0., -0.45), 0.36, 0.86);

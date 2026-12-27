@@ -9,7 +9,7 @@ use regeln::ring::GANG_Z;
 use regeln::{Art, Haltung, Ort, Welt, abstand};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
-use zimmerei::Wehrbau;
+use zimmerei::{Auslauf, Wehrbau};
 
 fn bogen(a: f32) -> f32 {
     (a + PI).rem_euclid(TAU) - PI
@@ -35,13 +35,15 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
     let mut aus = Wehrbau { laenge: abstand(w.a, w.b).max(0.5), pforte: w.pforte, ..Wehrbau::neu(zart, stufe, b.saat) };
     if b.art == Art::Eckturm {
         aus.laenge = 3.4;
-        let (mut arme, mut normale) = (vec![], [0f32; 2]);
+        let (mut arme, mut neige, mut normale) = (vec![], vec![], [0f32; 2]);
         for x in nahe(b.ort) {
             let v = x.wehr.as_ref().unwrap();
             let halb = abstand(v.a, v.b) * 0.5;
             let hier = if abstand(v.a, b.ort) < 0.25 { -1. } else { 1. };
             let p = x.welt([hier * (halb - 1.3), GANG_Z]);
             arme.push(bogen((p[0] - b.ort[0]).atan2(p[1] - b.ort[1]) - b.dreh));
+            let fern = if hier < 0. { v.b } else { v.a };
+            neige.push(if x.art == Art::Tor { 0. } else { (welt.land.y(fern) - welt.land.y(b.ort)) / (halb * 2.).max(0.5) });
             let (s, c) = x.dreh.sin_cos();
             normale = [normale[0] + s, normale[1] + c];
         }
@@ -53,6 +55,7 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             [p] => [p, p],
             _ => [aus.aussen + 2., aus.aussen - 2.],
         };
+        aus.neige = std::array::from_fn(|i| neige.get(i.min(neige.len().max(1) - 1)).copied().unwrap_or(0.));
         aus.tief = 1.6;
         // The ground before its door.
         let (s, c) = (b.dreh + aus.aussen + PI).sin_cos();
@@ -63,6 +66,7 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
     for (k, p) in [w.a, w.b].into_iter().enumerate() {
         aus.grund[k] = welt.land.y(p) - y;
         aus.frei[k] = true;
+        aus.turm[k] = welt.bauten.iter().any(|x| x.art == Art::Eckturm && abstand(x.ort, p) < 0.25);
         if let Some(x) = nahe(p).next() {
             let v = x.wehr.as_ref().unwrap();
             // Drawn the other way round, its outside is ours all the same.
@@ -72,6 +76,8 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             let anteil = if x.art == Art::Tor { 1. } else { 0.5 };
             aus.gehrung[k] = (knick * anteil).clamp(-0.95, 0.95).tan();
             aus.frei[k] = x.art != Art::Tor && x.steht_als() != stufe && x.stufe != stufe;
+        } else if !aus.turm[k] && b.art == Art::Mauer {
+            aus.auslauf[k] = auslauf(welt, b, p, k);
         }
     }
     // Foundations down into every hollow between the ends.
@@ -85,7 +91,15 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
         }
     }
     for (k, x) in [-0.5, 0.5].into_iter().enumerate() {
-        aus.innen[k] = welt.land.y(b.welt([x * l, -1.2])) - y;
+        // On the line of the mitre, where the neighbour measures too.
+        let g = if b.art == Art::Tor { 0. } else { aus.gehrung[k] };
+        aus.innen[k] = welt.land.y(b.welt([x * l - 1.2 * g, -1.2])) - y;
+    }
+    // The meadow outside in five places: between two corners it may well dip.
+    for i in 0..5 {
+        let t = i as f32 / 4.;
+        let g = if b.art == Art::Tor { 0. } else { aus.gehrung[0] * (1. - t) + aus.gehrung[1] * t };
+        aus.vorn[i] = welt.land.y(b.welt([(t - 0.5) * l + 1.1 * g, 1.1])) - y;
     }
     aus.durchlass = durchlass(welt, b, &aus, y);
     if let Some([_, _, w]) = aus.durchlass {
@@ -97,6 +111,26 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
         (a.oben[0] - b.ort[0]) * c - (a.oben[1] - b.ort[1]) * s
     });
     aus
+}
+/// What takes over from the wall beyond its end, if that is rock or water: how the ground goes on there, and as far as nothing stands in the way.
+fn auslauf(welt: &Welt, b: &Bau, ende: Ort, k: usize) -> Option<Auslauf> {
+    let (s, c) = b.dreh.sin_cos();
+    let r = if k == 0 { -1. } else { 1. };
+    let ort = |x: f32| [ende[0] + r * x * c, ende[1] - r * x * s];
+    let y = welt.land.y(ende);
+    let nass = [1.8, 2.6].iter().any(|&x| welt.land.nass(ort(x)));
+    if !nass && ![0.9, 1.8, 2.6].iter().any(|&x| welt.land.ist_fels(ort(x))) {
+        return None;
+    }
+    let frei = |x: &f32| !welt.bauten.iter().any(|h| !h.art.wehr() && h.art != Art::Weg && [-0.6, 0., 0.6].iter().any(|&z| h.drin([ort(*x)[0] + z * s, ort(*x)[1] + z * c], 0.35)));
+    let weit = (1..=7).map(|i| i as f32 * 0.5).take_while(frei).last().unwrap_or(0.);
+    let runden = |x: f32| (x * 20.).round() / 20.;
+    Some(Auslauf {
+        grund: std::array::from_fn(|i| runden(welt.land.y(ort(i as f32 * Auslauf::SCHRITT)) - y)),
+        // The lakes stand at zero.
+        wasser: nass.then(|| runden(-y)),
+        weit,
+    })
 }
 /// Where a brook runs under this piece: the middle and half the width of the opening, and its water, all as the piece is built.
 fn durchlass(welt: &Welt, b: &Bau, form: &Wehrbau, y: f32) -> Option<[f32; 3]> {
@@ -153,8 +187,10 @@ pub fn schluessel(b: &Wehrbau, steht: Option<u8>) -> u64 {
     use std::hash::{Hash, Hasher};
     let mut h = std::hash::DefaultHasher::new();
     let r = |x: f32| (x * 100.).round() as i32;
-    (b.stufe, steht, b.saat, b.pforte, b.frei, b.gehrung.map(r), b.grund.map(r), b.arme.map(r), r(b.laenge), r(b.tief), r(b.aussen), b.luecke.map(r)).hash(&mut h);
-    (b.durchlass.map(|d| d.map(r)), b.innen.map(|x| (x * 10.).round() as i32)).hash(&mut h);
+    (b.stufe, steht, b.saat, b.pforte, b.frei, b.gehrung.map(r), b.grund.map(r), b.arme.map(r), r(b.laenge), r(b.tief), (r(b.aussen), b.neige.map(r)), b.luecke.map(r))
+        .hash(&mut h);
+    (b.durchlass.map(|d| d.map(r)), b.innen.map(|x| (x * 10.).round() as i32), b.vorn.map(|x| (x * 10.).round() as i32)).hash(&mut h);
+    (b.turm, b.auslauf.map(|a| a.map(|a| (a.grund.map(r), a.wasser.map(r), r(a.weit))))).hash(&mut h);
     h.finish() | 1
 }
 /// How much of a finished piece is left after what it has been through.
@@ -165,6 +201,18 @@ pub fn rest(b: &Bau) -> f32 {
         return 1.;
     }
     if w.bruch { 0.34 } else { 1. - 0.5 * (w.schaden * 8.).floor() / 8. }
+}
+/// How much of the older stage still stands while the new one grows round it.
+pub fn altes(b: &Bau) -> f32 {
+    let Some(w) = &b.wehr else { return ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.) };
+    if w.schaden > 0. {
+        rest(b)
+    } else if w.steht == Some(0) && b.art != Art::Tor {
+        // Posts within masonry are pulled before the walk is laid over them, else their points come through the boards.
+        ((0.46 - b.fortschritt) / 0.2).clamp(0.02, 1.)
+    } else {
+        ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.)
+    }
 }
 /// How the moving parts hang: the leaves left and right, then the portcullis.
 pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32) -> Transform3D {
@@ -238,6 +286,8 @@ impl Belagerung {
             let bau = match form {
                 0..100 => zimmerei::leiter(form as f32 * 0.1),
                 200 => zimmerei::ramme(),
+                // By the number of trunks and how far the axes are.
+                n @ 1000.. => zimmerei::hiebe((n - 1000) as usize / 5, (n - 1000) as usize % 5),
                 n @ 400.. => zimmerei::torbruch(n % 2 == 1, (n / 2) as u64),
                 n => zimmerei::truemmer(n % 2 == 1, (n / 2) as u64),
             };
@@ -307,6 +357,9 @@ impl Belagerung {
         self.risse(welt);
         // What was knocked out of a wall lies there until it is mended.
         for b in &welt.bauten {
+            if let Some((form, s)) = hiebe(welt, b) {
+                soll.insert(5 << 32 | b.id as u64, (form, s, 150.));
+            }
             if !b.wehr.as_ref().is_some_and(|w| w.bruch || w.schaden > 0.45) {
                 continue;
             }
@@ -339,6 +392,12 @@ impl Belagerung {
             da
         });
         for (id, (form, t, weit)) in soll {
+            // Another shape in the same place: the axes have gone deeper.
+            if self.leitern.get(&id).is_some_and(|m| form >= 1000 && m.get_mesh() != self.formen.get(&form).map(|f| f.clone().upcast()))
+                && let Some(mut m) = self.leitern.remove(&id)
+            {
+                m.queue_free();
+            }
             match self.leitern.get_mut(&id) {
                 Some(m) if m.get_transform() == t => {}
                 Some(m) => m.set_transform(t),
@@ -437,6 +496,23 @@ impl Belagerung {
         }
         self.getragen = traeger[1];
     }
+}
+/// The notches of the axes in a palisade, or the stumps once it is broken: which shape, and where. It leans with the ground.
+fn hiebe(welt: &Welt, b: &Bau) -> Option<(u32, Transform3D)> {
+    let w = b.wehr.as_ref().filter(|w| b.art == Art::Mauer && b.steht_als() == 0 && b.fortschritt >= 1. && (w.bruch || w.schaden > 0.02))?;
+    let l = abstand(w.a, w.b);
+    // Beside a door and over a brook the trunks stand in rows of their own.
+    if w.pforte || (-2..3).any(|k| welt.land.bachspiegel(b.welt([k as f32 * l * 0.25, 0.])).is_some()) {
+        return None;
+    }
+    let n = (l / 0.27).round().max(1.);
+    let stufe = if w.bruch { 4 } else { (w.schaden * 4.) as u32 };
+    let s = if welt.drinnen(b.welt([0., 3.])) { -1. } else { 1. };
+    let steil = (welt.land.y(w.b) - welt.land.y(w.a)) / l;
+    let (sn, cs) = b.dreh.sin_cos();
+    let mut t = lage(b.ort, fuss(welt, b), b.dreh);
+    t.basis = Basis::from_cols(Vector3::new(cs, steil, -sn) * (s * l / (n * 0.27)), Vector3::UP, Vector3::new(sn, 0., cs) * s);
+    Some((1000 + n as u32 * 5 + stufe.min(4), t))
 }
 /// A ladder like a beam: its foot behind.
 fn balken(t: Transform3D) -> Transform3D {

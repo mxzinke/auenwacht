@@ -9,7 +9,7 @@ Umfasst: `Art::Wohnhaus`, `Zier::{Huehnerstall, Hundehuette}`, `Zeug::{Huehnerst
 - Türme: `zimmerei/src/ecke.rs`. `mit_durchlass` schneidet das Dach dort aus, wo der Turm steht, `Durchlass::traufe` hebt den Kegel über die Dachschräge, `bleikragen` schließt die Fuge, auch am Schornstein. `treppenturm` steht am Boden, `haengend` hängt an der Ecke. Die Stuben darin sind `turm::stube`, wie an Burg, Kirche und Mauer.
 - Wände, Fenster, Läden, Balkon, Blumenkasten, Türblatt, Flur: `zimmerei/src/fachwerk.rs`. Eine Wand neben einem Turm heißt `wand.turm(seite)` und lässt dort den Laden weg.
 - Dach: `zimmerei/src/dach.rs`, Leiter und Dachdecker `dachdecker.rs` und Tabelle `DAECHER` in `regeln/src/bauen/dach.rs`. Wer die Dachform ändert, macht `das_dach_steht_wie_gezeichnet` in `bild` rot und trägt die neuen Zahlen ein.
-- Schneerollen an der Traufe: `zimmerei/src/schnee.rs`.
+- Schneerollen an der Traufe: `zimmerei/src/schnee.rs`. Am Eckturm hören sie auf, weil `Durchlass::davor` dort auch den schmalen Streifen Dach vor den Außenseiten wegnimmt.
 - Efeu: `efeu()` in `haus.rs`, seine Bewegung im Vertex-Teil von `godot/shader/haus.gdshader` (`UV.x` ab 1800, markiert von `Werk::wehend`).
 - Hühnerstall und Hundehütte: `huette()` in `zimmerei/src/zier.rs`, ihr Platz in `hof_roh` in `regeln/src/hof.rs`.
 - Tür auf und zu, wer hindurchgeht: `bild/src/tuer.rs`. Licht, Rauch, Blüte: `bild/src/haeuser.rs`. Besen, Kranz, Fass, Leiter: `bild/src/spuren.rs`.
@@ -23,14 +23,14 @@ Bekommt ein Gesicht einen Turm am Boden (`Eck::Turm`), gehört es auch in `Bau::
 Den Stand mit allen acht Gesichtern frei nebeneinander macht
 `cargo run --profile schnell -p regeln --example wohnhaeuser -- hand.json wohnhaus.json`, er sagt auch, welche Nummer welches Gesicht hat. `BAU=0.5` davor stellt sie halb gebaut hin.
 ```
-eckturm  | wohnhaus | uhr 1 11 1; trocken; warte 12; am 810 2.8 3.6 45 9 .3 4
+eckturm  | wohnhaus | uhr 1 11 1; trocken; warte 12; am 810 2.8 3.6 45 9 .3 3.1
 blau     | wohnhaus | uhr 1 11 1; trocken; warte 12; am 830 0 0 30 26 .7
-erker    | wohnhaus | uhr 1 11 1; trocken; warte 12; am 840 2.8 3.6 45 9 .3 4.5
-tuer     | wohnhaus | uhr 1 11 1; trocken; warte 12; am 815 0 4.6 20 8 .15 1.8
-stall    | wohnhaus | uhr 1 11 1; trocken; warte 12; am 810 -3.7 -7.5 200 6 .3 1.2
-sturm    | wohnhaus | uhr 1 8 1; gewitter; wind 2.2 90; warte 12; am 825 1.5 4.4 20 5 .15 1.7
-schnee   | wohnhaus | uhr 3 11 2; trocken; warte 12; am 830 0 0 330 13 .6 6
-nacht    | wohnhaus | uhr 0 22 1; trocken; warte 12; am 810 0 0 40 22 .5 4
+erker    | wohnhaus | uhr 1 11 1; trocken; warte 12; am 840 2.8 3.6 45 9 .3 3.6
+tuer     | wohnhaus | uhr 1 11 1; trocken; warte 12; am 815 0 4.6 20 8 .15 .9
+stall    | wohnhaus | uhr 1 11 1; trocken; warte 12; am 810 -3.7 -7.5 200 6 .3 .3
+sturm    | wohnhaus | uhr 1 8 1; gewitter; wind 2.2 90; warte 12; am 825 1.5 4.4 20 5 .15 .8
+schnee   | wohnhaus | uhr 3 11 2; trocken; warte 12; am 830 0 0 330 13 .6 5.1
+nacht    | wohnhaus | uhr 0 22 1; trocken; warte 12; am 810 0 0 40 22 .5 3.1
 fern     | wohnhaus | uhr 1 11 1; trocken; warte 12; am 840 0 0 20 92 .6
 ```
 
@@ -54,4 +54,5 @@ Turmstuben, Turmringe und die Türen gehören auch anderen: Was hier in `turm.rs
 ## Offen
 - Taverne und Herberge, `haengeturm` in `dorf.rs` und `gasthof.rs`: Dort läuft das Dach noch durch das Türmchen, wie es beim Wohnhaus war. Vorschlag: das Dach in `ecke::mit_durchlass` bauen und `haengend` statt `haengeturm` nehmen.
 - Balkon: Hinter ihm ist ein Fenster, keine Tür. Vorschlag: `rundfenster` bis zum Boden ziehen.
+- Zweistöckig mit Balkon: Dessen Knagge steht vor der Ecke des Fensters oder dem Laden darunter. Vorschlag: in `fachwerk::balkon` die Knaggen auf die Ständer der Wand setzen.
 - Der Flur hinter der Tür ist auf die Öffnung gemalt, denn gleich dahinter hängt noch das geschlossene Blatt. Für echte Tiefe müsste es aus dem Hausnetz heraus.

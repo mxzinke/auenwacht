@@ -28,9 +28,9 @@ sturm   | hand | uhr 1 8 1; gewitter; wind 2.2 90; warte 12; am 616 3.35 2.47 20
 ```
 
 - Jede Zeile beginnt frisch mit ihrem Stand. `ohne` und `tempo 1` kommen von selbst davor, `raeder` und `foto` dahinter. Gleiche Stände beieinander gehen schneller.
-- `sicht X Z DREH WEIT NEIG` stellt die Kamera im Tal auf. `am HAUS X Z DREH WEIT NEIG` rechnet vom Haus aus: HAUS ist eine Nummer oder ein Name (`muehle`, dann die erste), X und Z sind die Meter aus dem Bauplan in `zimmerei`, DREH 0 blickt auf die Front. Es sagt auch, welche `sicht` das ist. Die Nummern nennt `live 'bau muehle'`.
-- Für Dinge in der Höhe (Traufe, Gaube, Turm) dahinter noch HOCH, die Meter über dem Boden: `am 810 2.8 3.6 45 7 .3 5`.
-- Steht ein Haus im Weg, steigt die Kamera darüber, mit HOCH nicht. Dann eine andere Seite nehmen oder ein Haus, das frei steht.
+- `sicht X Z DREH WEIT NEIG` stellt die Kamera im Tal auf. `am HAUS X Z DREH WEIT NEIG` rechnet vom Haus aus: HAUS ist eine Nummer oder ein Name (`muehle`, dann die erste), X und Z sind die Meter aus dem Bauplan in `zimmerei`, DREH 0 blickt auf die Front. Es sagt auch, welche `sicht` das ist. Die Nummern nennt `live 'bau muehle'`. Eine siebte Zahl hinter NEIG ist die Höhe, auf die man blickt, für Türme und Dächer. Dann steht die Kamera genau dort und weicht nicht aus.
+- `burg STUFE [ANTEIL]` macht die Burg so groß (0 bis 4), mit ANTEIL (0 bis 1) sind die Steinmetze so weit mit dem nächsten Teil.
+- Steht ein Haus im Weg, steigt die Kamera darüber. Dann eine andere Seite nehmen oder ein Haus, das frei steht.
 - Drei bis acht Ansichten reichen: nah, Spielhöhe, und je eine für alles, worauf das Element antwortet.
 - Eigene Stände gehören nach `~/.cache/auenwacht-ablage/briefe/staende/`. Ins Blatt kommt der Befehl, der sie macht.
 

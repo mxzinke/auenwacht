@@ -22,9 +22,13 @@ pub(super) fn heu(w: &mut Werk, p: V, r: f32, h: f32) {
     }
 }
 /// What people leave under the boards: on the ground, clear of the foot of the wall by `ab`, and not in the brook.
-pub(super) fn kram(w: &mut Werk, b: &Wehrbau, wahl: u64, ab: f32) {
-    let x = w.los.zw(-0.2, 0.2) * b.laenge;
-    if b.gewoelbe().is_some_and(|g| g.bei(x, 1.4)) {
+pub(super) fn kram(w: &mut Werk, b: &Wehrbau, x: f32, wahl: u64, ab: f32) {
+    // Not in the brook and not where the ladder stands.
+    if b.gewoelbe().is_some_and(|g| g.bei(x, 1.4)) || b.luecke.is_some_and(|g| (x - g).abs() < 1.3) {
+        return;
+    }
+    // And nobody puts a bench into the lake.
+    if b.auslauf.iter().flatten().filter_map(|a| a.wasser).any(|w| b.boden(x) < w + 0.3) {
         return;
     }
     // Bending lifts everything by the line between the ends.
@@ -32,26 +36,56 @@ pub(super) fn kram(w: &mut Werk, b: &Wehrbau, wahl: u64, ab: f32) {
     let y = b.boden(x) - b.grund[0] * (1. - t) - b.grund[1] * t;
     w.lokal(V(0., y, -ab), X, |w| dinge(w, x, wahl));
 }
+/// A stone as it breaks: five or six uneven sides, a flat top and no edge like another. It lies on `p`.
+pub(super) fn brocken(w: &mut Werk, f: f32, c: V, p: V, r: f32) {
+    let n = if w.nah { 6 } else { 4 };
+    let dreh = w.los.zw(0., 6.);
+    let hoch = r * w.los.zw(0.6, 1.05);
+    let schief = V(w.los.zw(-0.2, 0.2), 0., w.los.zw(-0.2, 0.2)) * r;
+    let ecken: Vec<[V; 3]> = (0..n)
+        .map(|i| {
+            let d = kreis(dreh + (i as f32 + w.los.zw(-0.22, 0.22)) * TAU / n as f32) * (r * w.los.zw(0.78, 1.08));
+            let y = hoch * w.los.zw(0.5, 0.82);
+            [p + d * 0.86 - Y * (r * 0.2), p + d + Y * y + schief * 0.5, p + d * 0.62 + schief + Y * (hoch * w.los.zw(0.88, 1.05))]
+        })
+        .collect();
+    let mitte = p + Y * (hoch * 0.4);
+    for i in 0..n {
+        let (a, b) = (ecken[i], ecken[(i + 1) % n]);
+        let ton = c * w.los.zw(0.88, 1.08);
+        w.aussen(f, Erde, ton, [a[0], b[0], b[1], a[1]], mitte);
+        w.aussen(f, Erde, ton * 1.08, [a[1], b[1], b[2], a[2]], mitte);
+        let deckel = [a[2], b[2], p + schief + Y * (hoch * 0.98)];
+        let oben = (deckel[1] - deckel[0]).kreuz(deckel[2] - deckel[0]).1 > 0.;
+        w.flaeche(f, Erde, c * 1.12, &if oben { deckel } else { [deckel[1], deckel[0], deckel[2]] });
+    }
+}
 pub(super) fn dinge(w: &mut Werk, x: f32, wahl: u64) {
     if !w.nah {
-        // From afar a block of the same size stands there.
-        let (z, g) = match wahl % 7 {
-            0 => (-1.02, V(1.2, 0.9, 0.56)),
-            1 => (-1.06, V(0.9, 0.6, 0.6)),
-            2 => (-1.04, V(1., 0.8, 1.)),
-            3 => (-1.12, V(1.5, 0.45, 0.4)),
-            4 => (-1.08, V(1.05, 0.6, 0.65)),
-            _ => return,
-        };
-        let ton = if wahl % 7 == 2 { STROH * 0.55 } else { HOLZ * 0.8 };
-        for (m, u, v) in [
-            (Y * g.1 + Z * z, Z, X),
-            (Y * (g.1 / 2.) + Z * (z - g.2 / 2.), -X, Y),
-            (Y * (g.1 / 2.) + Z * z + X * (g.0 / 2.), -Z, Y),
-            (Y * (g.1 / 2.) + Z * z - X * (g.0 / 2.), Z, Y),
-        ] {
-            let halb = |a: V| a * ((a.0 * g.0 + a.1 * g.1 + a.2 * g.2).abs() / 2.);
-            w.tafel(0.95, Brett, ton, m + X * x, halb(u), halb(v));
+        // Few corners, but the shape is right: this is also what throws the shadow close by.
+        let c = HOLZ * 0.8;
+        match wahl % 7 {
+            0 => {
+                for (d, y) in [(-0.33, 0.), (0.33, 0.), (0.02, 0.62)] {
+                    w.kranz(0.95, Brett, c, V(x + d, y, -1.02), &[(0.28, 0.), (0.28, 0.6), (0., 0.6)], 5);
+                }
+            }
+            1 => w.block(0.95, Brett, c, V(x, 0.3, -1.06), V(0.9, 0.6, 0.6)),
+            2 => w.kranz(0.95, Brett, STROH * 0.55, V(x, 0., -1.04), &[(0.52, 0.), (0.42, 0.45), (0., 0.84)], 6),
+            3 => {
+                w.block(0.95, Brett, c, V(x, 0.42, -1.12), V(1.5, 0.07, 0.36));
+                for r in [-0.55, 0.55] {
+                    w.tafel(0.95, Brett, c, V(x + r, 0.2, -1.12), Y * 0.2, Z * 0.15);
+                }
+            }
+            4 => w.block(0.95, Brett, c, V(x, 0.28, -1.08), V(1.05, 0.56, 0.65)),
+            5 => {
+                w.block(0.95, Balken, EICHE, V(x, 0.95, -0.92), V(1.2, 0.08, 0.1));
+                for r in [-0.52, 0.52] {
+                    w.block(0.95, Balken, EICHE, V(x + r, 0.45, -0.92), V(0.09, 1.1, 0.09));
+                }
+            }
+            _ => {}
         }
         return;
     }
