@@ -768,7 +768,10 @@ fn plane(w: &mut Werk, m: V, x: f32, t: f32, art: u64) {
         };
         let zug = |i: usize| loch(i, if i % 2 == 0 { 0.2 } else { 0.155 }, if i % 2 == 0 { 0.035 } else { -0.02 });
         for (p, c) in [([rand(i), rand(i + 1), zug(i + 1), zug(i)], a), ([zug(i), zug(i + 1), rand(i + 1), rand(i)], a * 0.5)] {
-            w.flaeche(0.82, Tuch, c * if i % 2 == 0 { 1. } else { 0.86 }, &p);
+            // The four corners of a fold do not lie in one plane.
+            for p in [[p[0], p[1], p[2]], [p[0], p[2], p[3]]] {
+                w.flaeche(0.82, Tuch, c * if i % 2 == 0 { 1. } else { 0.86 }, &p);
+            }
         }
         w.rund(0.84, Tuch, schnur, loch(i, 0.2, 0.03), loch(i + 1, 0.2, 0.03), 0.018);
     }
@@ -782,9 +785,10 @@ fn plane(w: &mut Werk, m: V, x: f32, t: f32, art: u64) {
             let breit = (0.34 * eng).min(aussen * 0.9);
             m + V(s * (aussen - breit * j as f32 / 4.), RAND + h, -t - 0.03 - if j % 2 == 0 { 0. } else { 0.055 * eng + 0.01 })
         };
-        w.lose_vorn(m.1 + RAND + 0.3, |w| {
+        // The hem ends above the tailboard, so the wind can take it either way.
+        w.lose(m.1 + RAND + 0.36, |w| {
             for i in 0..7 {
-                let (u, o) = (-0.12 + 0.13 * i as f32, -0.12 + 0.13 * (i + 1) as f32);
+                let (u, o) = (0.02 + 0.11 * i as f32, 0.02 + 0.11 * (i + 1) as f32);
                 for j in 0..4 {
                     let p = [saum(u, j), saum(u, j + 1), saum(o, j + 1), saum(o, j)];
                     w.flaeche(0.8, Tuch, a, &p);
