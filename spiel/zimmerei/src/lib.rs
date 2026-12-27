@@ -47,7 +47,9 @@ use Art::*;
 use Stoff::*;
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
-pub use brunnen::{ACHSE, ARM, BURG as BURGBRUNNEN, DORF as DORFBRUNNEN, HAUS as BRUNNENHAUS, MARKT as MARKTBRUNNEN, Masse as Brunnenmasse, ROHR, TROMMEL, winde};
+pub use brunnen::{
+    ACHSE, ARM, BURG as BURGBRUNNEN, DORF as DORFBRUNNEN, HAUS as BRUNNENHAUS, MARKT as MARKTBRUNNEN, Masse as Brunnenmasse, ROHR, TROMMEL, seil as brunnenseil, winde,
+};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;

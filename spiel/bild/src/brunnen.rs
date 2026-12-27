@@ -211,7 +211,7 @@ impl Winde {
             x
         });
         eine_mitte(&mut paar);
-        let mut seil = stelle(k, Some(netz(&zimmerei::kranseil().nah, stoffe).upcast()), 70.);
+        let mut seil = stelle(k, Some(netz(&zimmerei::brunnenseil().nah, stoffe).upcast()), 70.);
         seil.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
         seil.set_instance_shader_parameter("schirm", &schirm.to_variant());
         let mut eimer = stelle(k, geraet("eimer"), 70.);
@@ -348,7 +348,7 @@ impl Brunnenwerk {
             let trommel = Vector3::new(0., b.masse.fuss + ACHSE, -TROMMEL);
             let lang = b.masse.fuss + ACHSE - y;
             let ende = trommel + schief * (Vector3::DOWN * lang);
-            w.seil.set_transform(Transform3D::new(schief * Basis::from_scale(Vector3::new(0.7, lang, 0.7)), ende));
+            w.seil.set_transform(Transform3D::new(schief * Basis::from_scale(Vector3::new(1., lang, 1.)), ende));
             w.eimer.set_transform(Transform3D::new(schief * Basis::from_axis_angle(Vector3::UP, 0.5 + 0.2 * b.tief), ende));
         }
     }

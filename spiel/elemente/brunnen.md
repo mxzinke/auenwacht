@@ -5,7 +5,7 @@ Ziehbrunnen mit Dach, Haspel, Seil und Eimer im Dorf, auf dem Markt und in der B
 Umfasst: `Art::Brunnenhaus`, `Zeug::Brunnen`, `Haltung::{Kurbeln, Schoepfen}`, `Geraet::eimer`, `brunnen.gdshader`. Der Hof um den Burgbrunnen steht im Blatt burg-kern, das Pflaster um den Marktbrunnen gehört zum Marktplatz.
 
 ## Wo im Code
-- Form: `becken()`, `winde()`, `eimer()`, `dorfbrunnen()`, `marktbrunnen()` in `zimmerei/src/brunnen.rs`, Burgbrunnen in `innenhof.rs`, `brunnenhaus()` in `vorhaben.rs`. Die Maße aller vier stehen als `Masse` oben in `brunnen.rs`.
+- Form: `becken()`, `winde()`, `seil()`, `eimer()`, `dorfbrunnen()`, `marktbrunnen()` in `zimmerei/src/brunnen.rs`, Burgbrunnen in `innenhof.rs`, `brunnenhaus()` in `vorhaben.rs`. Die Maße aller vier stehen als `Masse` oben in `brunnen.rs`.
 - Was sich bewegt: `Brunnenwerk` in `bild/src/brunnen.rs`. Haspel, Seil, Eimer, Wasser.
 - Wasser, Eis, Zapfen, Strahlen, Tropfen: `brunnen.gdshader`. Wasser in getragenen Eimern: `eimerwasser()` in `bild/src/leute/geraete.rs`.
 - Wo man an der Kurbel steht und wie tief der Eimer wann hängt: `Kurbel` und `tief()` in `regeln/src/brunnen.rs`. Wer geht: `wasser_holen()` in `musse.rs`.
@@ -22,14 +22,15 @@ Den Stand macht `cargo run --profile schnell -p regeln --example werkstaetten --
 ```
 dorf     | hand    | uhr 1 11 1; trocken; warte 12; sicht -1 -5 330 5 .5 1
 blick    | hand    | uhr 1 11 1; trocken; warte 12; sicht -1 -5 330 1.95 .78 .1
-kurbel   | hand    | uhr 1 11 1; trocken; bis jemand Kurbeln 1500; sicht -1 -5 100 4 .35 1; warte 3.4
+kurbel   | hand    | uhr 1 11 1; trocken; bis jemand Kurbeln 1500; sicht 0 -5.6 75 3.8 .35 1; warte 3.4
 eis      | hand    | uhr 3 11 2; trocken; warte 12; sicht -1 -5 330 1.95 .78 .1
 markt    | hand    | uhr 1 11 1; trocken; warte 12; sicht -30.8 39.6 170 6 .45 1
 spiel    | hand    | uhr 1 11 1; trocken; warte 12; sicht -1 -5 20 40 .75
+burg     | stufe4  | uhr 1 11 1; trocken; warte 12; am burg 2.9 5.6 20 5 .4 1
 haus     | brunnen | uhr 1 11 1; trocken; lauf 20; sicht -44 -4 300 5 .2 .8
 hausfrost | brunnen | uhr 3 11 2; trocken; lauf 20; sicht -44 -4 300 5 .2 .8
 ```
-Den Burgbrunnen zeigt nur ein frisches Tal: `tal 1; uhr 1 22 1; trocken; warte 12; sicht 0.5 -4 100 8 .35 1.5`. Das Kurbeln von Anfang bis Ende: `bis jemand Kurbeln 1500; beobachte Kurbeln 5.75 .24 4.4 .3 PFAD 50`. Am Marktbrunnen kurbelt etwa jeder Fünfte.
+Das Kurbeln von Anfang bis Ende: `bis jemand Kurbeln 1500; beobachte Kurbeln 5.75 .24 4.4 .3 PFAD 50`. Am Marktbrunnen kurbelt etwa jeder Fünfte.
 
 ## Bewegung
 | Was | Wie | Dauer |
@@ -49,7 +50,7 @@ Absichtlich still: die Haspel in der Burg, dort holt niemand Wasser.
 | Wetter | Das Dach hält Rand und Wasser trocken, die Schindeln werden nass oder weiß | zustaende |
 | Wind | Seil und Eimer pendeln stärker | zustaende |
 | Jahreszeit | Das Eis wächst mit dem auf dem See. Unter dem Eimer bleibt ein Loch offen, an den Rohren hängen Zapfen, die Strahlen werden dünn | eis, hausfrost |
-| Uhrzeit | Nachts spiegelt das Wasser den dunklen Himmel, am Burgbrunnen und am Brunnenhaus brennt eine Laterne | zustaende |
+| Uhrzeit | Nachts spiegelt das Wasser den dunklen Himmel, neben dem Dorfbrunnen, am Markt und am Brunnenhaus brennt eine Laterne | zustaende |
 | Nachbarn | An einer Kurbel steht immer nur einer. Ist sie besetzt, geht der Nächste zum anderen Brunnen oder macht etwas anderes | kurbel, markt |
 
 Aufwand: je Brunnen vier bis fünf kleine Netze, kein Durchgang und keine Lampe mehr. Haspel und Eimer verschwinden ab 160 und 70 m, das Wasser ab 120 m.

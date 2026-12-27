@@ -115,6 +115,10 @@ pub fn voller_eimer(w: &mut Werk, f: f32, p: V, g: f32) {
 /// The four pipes of the well house: radius and height where one leaves the column, bends down and ends.
 pub const ROHR: [[f32; 2]; 3] = [[0.17, 1.66], [0.4, 1.68], [0.5, 1.6]];
 
+/// One metre of the rope between drum and bucket, upwards. Of the same hemp as what is wound on the drum.
+pub fn seil() -> Bau {
+    modell([0.1, 0.1], Los(1), |w, _| w.rund(1., Tuch, STROH * 1.05, X * 0., Y, 0.016))
+}
 /// The drum on its axle with rope and crank, around the middle of its axle. It turns about X; the hook with its bucket hangs on -Z.
 pub fn winde(m: Masse) -> Bau {
     modell([0.6, 0.6], Los(9), |w, _| {
