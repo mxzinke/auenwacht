@@ -20,6 +20,7 @@ Farben liegen dunkler in der Tabelle, als sie aussehen, der Shader hebt sie am T
 
 ## Ansichten
 ```
+weide     | dorf1 | uhr 0 6.5 1; trocken; warte 12; modus bau weide; warte 60; sicht -30 40 200 26 .5; hand weide; warte 5
 nah       | hand | uhr 1 11 1; trocken; warte 12; wahl haus 193; sicht 17 -35 30 32 .6; warte 3
 verboten  | hand | uhr 1 11 1; trocken; warte 12; modus bau wohnhaus; warte 60; sicht 0 0 20 45 .7; ueber 0 0; warte 10
 muehle    | b2-tag42 | uhr 1 11 1; trocken; warte 12; modus bau muehle; warte 60; sicht 67 7 60 34 .5; hand muehle; warte 5
@@ -46,7 +47,7 @@ Die Mauer in Grün: `stand b2-tag42; sicht -2 -73 200 40 .8; modus mauer; warte 
 | Uhrzeit | Nachts leuchten Linien auf 0,6 gedämpft weiter, das Haus in der Hand auch. Es ist keine Lampe und wirft kein Licht | nacht |
 | Nachbarn | Hinter Dach und Krone läuft ein grüner Umriss, hinter allem Übrigen der der Leute. Der Kreis liegt auf Steg und Wehrgang unter den Füßen, nicht im Wasser darunter | muehle, steg |
 
-Aufwand: Das Haus in der Hand kostet den Chip 0,4 ms (`b2-tag42`, 1440x900, 57,8 gegen 57,4), alle Zeichen samt Grenze gehen im Messrauschen unter (72,5 und 74,2 mit, 72,0 ohne). Auf dem Prozessor bleibt jedes davon im Mittel unter 1 ms je Bild. Keine Lampe, kein Schatten.
+Aufwand: Das Haus in der Hand kostet den Chip 0,4 ms (`b2-tag42`, 1440x900, 57,8 gegen 57,4), alle Zeichen samt Grenze gehen im Messrauschen unter (72,5 und 74,2 mit, 72,0 ohne). Auf dem Prozessor bleibt jedes davon im Mittel unter 1 ms je Bild. Keine Lampe, kein Schatten. In 2560x1664 neben neun anderen Spielen: Bauplätze und Grenze 135 bis 139, ohne sie 133 bis 149, also nicht messbar. Das Haus in der Hand ist in dieser Größe noch nicht gemessen.
 
 ## Offen
 - Haus in der Hand über Bäumen: Man sieht nicht, welche gefällt werden. Vorschlag: ihre Stämme in `ton::GLUT` umringeln.
