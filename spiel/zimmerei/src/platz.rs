@@ -481,7 +481,14 @@ fn pflaster(w: &mut Werk) {
     // From afar joints and stones run into one tone.
     let grund = if w.nah { sand } else { getreten(V(1.22, 0.86, 0.55)) };
     for i in 0..n {
-        w.flaeche(0.051, Erde, grund, &[Y * unten, p(i, 0., unten), p(i + 1, 0., unten)]);
+        // In rings: a face is under a roof as a whole or not at all, and no snow lies there (`gedeckt`).
+        let ring = |i: usize, r: f32| kreis(TAU * i as f32 / n as f32) * r + Y * unten;
+        let kreise = [0., 1.72, 3.3, 5., 6.7, 8.1];
+        w.flaeche(0.051, Erde, grund, &[Y * unten, ring(i, kreise[1]), ring(i + 1, kreise[1])]);
+        for k in kreise[1..].windows(2) {
+            w.flaeche(0.051, Erde, grund, &[ring(i, k[0]), ring(i, k[1]), ring(i + 1, k[1]), ring(i + 1, k[0])]);
+        }
+        w.flaeche(0.051, Erde, grund, &[ring(i, 8.1), p(i, 0., unten), p(i + 1, 0., unten), ring(i + 1, 8.1)]);
         w.flaeche(0.051, Erde, sand * 0.9, &[p(i, 0.3, -0.25), p(i + 1, 0.3, -0.25), p(i + 1, 0., unten), p(i, 0., unten)]);
     }
     let (r0, breit) = (1.76, 0.58);
@@ -608,11 +615,38 @@ pub fn markt(w: &mut Werk, bau: &mut Bau) {
     linde(w, V(-7.8, boden, 6.05));
     waage(w, V(7.5, 0.044, 5.95));
     // Seats and tubs of flowers along the edge, looking at the well.
-    for (p, a) in [(V(8.4, boden, -4.2), -PI * 0.36), (V(-0.9, boden, -8.75), 0.), (V(0.7, boden, 8.75), PI)] {
-        w.lokal(p, Y.kreuz(kreis(a)), |w| {
-            ruhebank(w);
-            zuber(w, V(1.32, 0., -0.02), true);
-        });
+    for (x, z, a) in BAENKE {
+        w.lokal(V(x, boden, z), Y.kreuz(kreis(a)), ruhebank);
+    }
+}
+const BAENKE: [(f32, f32, f32); 3] = [(8.4, -4.2, -PI * 0.36), (-0.9, -8.75, 0.), (0.7, 8.75, PI)];
+/// Where a tub of flowers stands and how high. The game puts it there: what grows in it depends on the season.
+pub fn zuberplaetze(art: Art) -> Vec<[f32; 3]> {
+    match art {
+        // One beside every bench.
+        Marktplatz => BAENKE.map(|(x, z, a)| (V(x, 0.03, z) + Y.kreuz(kreis(a)) * 1.32).ort()).to_vec(),
+        Marktkreuz => [-1.28, 1.28].map(|x| [x, 0.2, 0.7]).to_vec(),
+        _ => vec![],
+    }
+}
+/// One step round a stone, with eight corners: hewn blocks, `je` to each side, from `innen` to `r`, their top at `y`.
+pub fn stufe(w: &mut Werk, f: f32, p: V, [innen, r]: [f32; 2], y: f32, hoch: f32, je: usize) {
+    // The joints are what one sees of the core.
+    w.kranz(f, Erde, WERKSTEIN * 0.42, p, &[(r - 0.022, y - hoch), (r - 0.022, y - 0.014), (0., y - 0.014)], 8);
+    let ecke = |i: usize| kreis(TAU * i as f32 / 8.);
+    for i in 0..8 {
+        for j in 0..if w.nah { je } else { 1 } {
+            let c = turm::steinton(w) * 0.8;
+            let fuge = 0.011 / (r * 0.765);
+            let anteil = |j: usize| j as f32 / if w.nah { je as f32 } else { 1. };
+            let (s, e) = (anteil(j) + fuge, anteil(j + 1) - fuge);
+            let y = y + w.los.zw(-0.007, 0.005);
+            let l = |t: f32, r: f32, y: f32| p + (ecke(i) + (ecke(i + 1) - ecke(i)) * t) * r + Y * y;
+            let kante = 0.028;
+            w.flaeche(f, Erde, c, &[l(s, r - kante, y), l(e, r - kante, y), l(e, innen, y), l(s, innen, y)]);
+            w.flaeche(f, Erde, c * 1.06, &[l(s, r, y - kante), l(e, r, y - kante), l(e, r - kante, y), l(s, r - kante, y)]);
+            w.flaeche(f, Erde, c * 0.9, &[l(s, r, y - hoch), l(e, r, y - hoch), l(e, r, y - kante), l(s, r, y - kante)]);
+        }
     }
 }
 
@@ -627,18 +661,41 @@ fn ruhebank(w: &mut Werk) {
     }
 }
 
-/// Half a barrel full of flowers.
-pub fn zuber(w: &mut Werk, p: V, blueht: bool) {
+/// What grows in a tub.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Kuebel {
+    Tulpen,
+    Astern,
+    Tanne,
+}
+/// Half a barrel with something green in it.
+pub fn zuber(w: &mut Werk, p: V, was: Kuebel) {
     w.kranz(0.9, Brett, HOLZ * 0.85, p, &[(0.27, -0.02), (0.33, 0.4), (0.28, 0.4), (0.27, 0.34), (0., 0.34)], if w.nah { 14 } else { 5 });
     if !w.nah {
-        w.pflanze(0, |w| w.kranz(0.99, Pflanze, if blueht { GRUEN * 1.4 } else { V(0.05, 0.13, 0.055) }, p, &[(0.34, 0.36), (0.345, 0.55), (0., 0.7)], 6));
+        w.pflanze(0, |w| w.kranz(0.99, Pflanze, [GRUEN * 1.4, V(0.55, 0.2, 0.42), V(0.05, 0.13, 0.055)][was as usize], p, &[(0.34, 0.36), (0.345, 0.55), (0., 0.7)], 6));
         return;
     }
     for y in [0.07, 0.29] {
         let r = 0.272 + y * 0.145;
         w.kranz(0.905, Eisen, METALL * 1.8, p, &[(r + 0.004, y), (r + 0.013, y + 0.045)], 14);
     }
-    if !blueht {
+    if was == Kuebel::Astern {
+        // A cushion of small heads, each with a yellow eye.
+        for j in 0..34 {
+            let q = ((j as f32 + 0.5) / 34.).sqrt();
+            let d = kreis(j as f32 * 2.4) * (0.34 * q);
+            let (a, b) = (p + d * 0.7 + Y * 0.31, p + d + Y * (0.6 - 0.2 * q * q + w.los.zw(-0.03, 0.03)));
+            let gruen = V(0.09, 0.2, 0.05) * w.los.zw(0.7, 1.3);
+            let bunt = [V(0.62, 0.22, 0.95), V(0.8, 0.1, 0.28), V(1.35, 0.62, 0.08), V(0.95, 0.42, 0.85)][j % 4] * w.los.zw(0.85, 1.15);
+            w.pflanze(j, |w| {
+                w.laub(a, b, gruen, 0.075);
+                w.kranz(0.99, Pflanze, bunt, b, &[(0.012, -0.022), (0.05, 0.006), (0.018, 0.018)], 7);
+                w.kranz(0.992, Pflanze, V(1.5, 0.95, 0.1), b, &[(0.018, 0.016), (0., 0.024)], 5);
+            });
+        }
+        return;
+    }
+    if was == Kuebel::Tanne {
         for j in 0..30 {
             let d = kreis(j as f32 * 2.4) * (0.26 * ((j as f32 + 0.5) / 30.).sqrt());
             let a = p + d + Y * 0.32;
@@ -668,7 +725,7 @@ fn marktkreuz(w: &mut Werk, p: V) {
     let n = if w.nah { 8 } else { 6 };
     for (i, r) in [1.08f32, 0.83, 0.58].into_iter().enumerate() {
         let y = i as f32 * 0.2;
-        w.kranz(0.114 + 0.01 * i as f32, Erde, WERKSTEIN * (0.8 + 0.08 * i as f32), p, &[(r, y - 0.1), (r, y + 0.17), (r - 0.04, y + 0.2), (0., y + 0.2)], n);
+        stufe(w, 0.114 + 0.01 * i as f32, p, [r - 0.3, r], y + 0.2, 0.3, 2 - i / 2);
     }
     w.kranz(0.2, Erde, SAND * 1.05, p, &[(0.27, 0.58), (0.27, 0.86), (0.17, 0.98), (0.145, 2.35), (0.2, 2.42), (0.3, 2.55), (0.3, 2.64), (0., 2.64)], n);
     if w.nah {
@@ -732,17 +789,19 @@ fn waage(w: &mut Werk, p: V) {
             w.brett(0.651, METALL, a, b, 0.03);
             continue;
         }
-        // A beaten bowl with a rolled rim, on three chains.
-        w.kranz(0.712, Eisen, messing, b, &[(0., -0.12), (0.13, -0.108), (0.23, -0.07), (0.292, -0.012), (0.31, 0.004), (0.3, 0.016), (0.282, 0.004)], 20);
-        w.kranz(0.712, Eisen, messing * 0.8, b, &[(0.282, 0.004), (0.22, -0.056), (0.12, -0.092), (0., -0.102)], 20);
-        w.rund(0.64, Eisen, METALL * 1.6, a - Z * 0.02, a + Z * 0.02, 0.03);
-        for j in 0..3 {
-            let (von, nach) = (a - Y * 0.03, b + kreis(TAU * j as f32 / 3.) * 0.296);
-            for k in 0..13 {
-                let t = |k: i32| von + (nach - von) * (k as f32 / 13.);
-                let glied = kreis(TAU * j as f32 / 3. + if k % 2 == 0 { 0. } else { PI / 2. }) * 0.013;
-                w.balken(0.651, Eisen, METALL * 2.2, t(k) + glied * 0.4, t(k + 1) + glied * 0.4, 0.012, 0.012);
+        // A beaten bowl with a rolled rim, on three chains. The wind weighs along.
+        w.haengend(2 + (r > 0.) as usize, a, 0.45, |w| {
+            w.kranz(0.712, Tuch, messing, b, &[(0., -0.12), (0.13, -0.108), (0.23, -0.07), (0.292, -0.012), (0.31, 0.004), (0.3, 0.016), (0.282, 0.004)], 20);
+            w.kranz(0.712, Tuch, messing * 0.8, b, &[(0.282, 0.004), (0.22, -0.056), (0.12, -0.092), (0., -0.102)], 20);
+            for j in 0..3 {
+                let (von, nach) = (a - Y * 0.03, b + kreis(TAU * j as f32 / 3.) * 0.296);
+                for k in 0..13 {
+                    let t = |k: i32| von + (nach - von) * (k as f32 / 13.);
+                    let glied = kreis(TAU * j as f32 / 3. + if k % 2 == 0 { 0. } else { PI / 2. }) * 0.013;
+                    w.balken(0.651, Tuch, METALL * 2.2, t(k) + glied * 0.4, t(k + 1) + glied * 0.4, 0.012, 0.012);
+                }
             }
-        }
+        });
+        w.rund(0.64, Eisen, METALL * 1.6, a - Z * 0.02, a + Z * 0.02, 0.03);
     }
 }
