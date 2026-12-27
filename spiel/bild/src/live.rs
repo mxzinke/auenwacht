@@ -5,8 +5,13 @@
 //!   foto FILE          waits until nothing is built or drawn beside the game any more, then the picture
 //!   ruhe [PICTURES]    the same without the picture
 //!   sicht X Z TURN DISTANCE TILT   like blick, but the camera has come to rest at once
+//!   am HOUSE|KIND X Z TURN DISTANCE TILT   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
+//!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
+//!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
+//!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
+//!   gewitter, schneefall   forward to the next one by day, as regen does
 //!   merke FILE         village, camera and speed, to go on after a new start
 //!   nachladen PATH     a changed picture or shape, takes effect with neu
 //!   frisch             changed shaders (happens before every batch as well)
@@ -16,6 +21,7 @@
 //!                      suche SECONDS alle: everybody in the valley, not only those before the camera;
 //!                      suche SECONDS regeln: without the picture, a day in seconds
 //! Between two batches the world stands still and costs nothing. Whatever is not looked at is not drawn.
+use crate::beobachten::zeichnen;
 use crate::*;
 #[path = "../../regeln/pruefer.rs"]
 mod pruefer;
@@ -95,9 +101,6 @@ fn schattierer() -> Vec<String> {
         .filter(|n| n.ends_with(".gdshader") || n.ends_with(".gdshaderinc"))
         .collect()
 }
-fn zeichnen(an: bool) {
-    RenderingServer::singleton().set_render_loop_enabled(an);
-}
 impl Spiel {
     /// Before every picture: is the last batch done, is there a new one?
     pub(crate) fn live_weiter(&mut self) {
@@ -168,6 +171,7 @@ impl Spiel {
         match z[0].as_str() {
             "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
                 Ok(w) => {
+                    self.teile.iter_mut().for_each(|t| t.natur.zwinge(|z| *z = Default::default()));
                     // Another season is another wardrobe.
                     let kleider = self.welt.jahreszeit() == w.jahreszeit();
                     *self.welt = w;
@@ -327,6 +331,47 @@ impl Spiel {
                     }
                 }
                 da.iter().for_each(|(h, (t, n, wer))| godot_print!("SPUR wann {h}: nach {t:.0} s, {n} Mal, {wer}"));
+            }
+            "am" => {
+                let id = z.get(1).and_then(|i| i.parse::<u32>().ok());
+                let Some(b) = self.welt.bauten.iter().find(|b| id == Some(b.id) || id.is_none() && z.get(1).is_some_and(|n| *n == tafel::schluessel(b.art.name()))) else {
+                    godot_print!("SPUR ERROR am: kein Haus {rest}");
+                    return true;
+                };
+                let (o, dreh) = (b.welt([zahl(2), zahl(3)]), b.dreh.to_degrees() + zahl(4));
+                let sicht = format!("sicht {:.2} {:.2} {dreh:.0} {} {}", o[0], o[1], zahl(5), zahl(6));
+                godot_print!("SPUR am {rest}: {sicht}");
+                return self.live_befehl(&sicht.split(' ').map(String::from).collect::<Vec<_>>());
+            }
+            "wind" | "nebel" | "schnee" => {
+                let da = z.len() > 1;
+                self.teile.iter_mut().for_each(|t| {
+                    t.natur.zwinge(|w| match z[0].as_str() {
+                        "wind" => w.wind = da.then(|| <[f32; 2]>::from(zahl(2).to_radians().sin_cos()).map(|r| r * zahl(1))),
+                        "nebel" => w.nebel = da.then(|| zahl(1)),
+                        _ => w.schnee = da.then(|| (zahl(1), zahl(2))),
+                    })
+                });
+            }
+            "trocken" | "gewitter" | "schneefall" => {
+                use regeln::wetter::{feucht, front, winter};
+                let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.);
+                let gut = |t: &f64| match z[0].as_str() {
+                    "trocken" => feucht((t / stunde) as f32) < 0.02,
+                    _ if !(9. ..16.).contains(&(t / stunde % 24.)) => false,
+                    "gewitter" => regeln::wetter::gewitter(*t) > 0.6,
+                    _ => front((t / stunde) as f32) > 0.9 && winter((t / jahr).fract() as f32) == 1.,
+                };
+                let schritt = if z[0] == "trocken" { jahr } else { stunde * 0.5 };
+                match (0..40_000).map(|k| self.welt.zeit + k as f64 * schritt).find(gut) {
+                    Some(t) => {
+                        self.welt.zeit = t;
+                        self.welt.eis = self.welt.eis_um(t);
+                        self.teile.iter_mut().for_each(|t| t.leute.neu_ankleiden());
+                    }
+                    None => godot_print!("SPUR ERROR {} kommt nicht", z[0]),
+                }
+                godot_print!("SPUR {} Tag {} {:.1} Uhr", z[0], self.welt.tag(), self.welt.stunde());
             }
             "raeder" => self.teile.iter_mut().for_each(|t| t.haeuser.raeder_zurueck()),
             "zeichne" => zeichnen(zahl(1) > 0.),

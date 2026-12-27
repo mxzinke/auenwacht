@@ -13,6 +13,10 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `runde [WORT …]`, `runde gut` | Feste Ansichten als Bogen, verglichen mit dem letzten guten Stand |
 | `gleich [WORT …]` | Prüft unser [eigenes Godot](eigenes-godot/LIESMICH.md): malt feste Ansichten im angehaltenen Spiel auf beide Arten und vergleicht Punkt für Punkt. Braucht `GODOT=…` mit dem Patch |
 | `durchgaenge 'BEFEHL; …'` | Zählt, was die Durchgänge eines Bildes zwischen Chip und Hauptspeicher bewegen. `GROESSE=2560x1664` wie auf dem MacBook |
+| `element NAME [WORT]` | Stellt die Ansichten eines Blattes aus `spiel/elemente` nach: Bogen, und nach `element merke NAME` auch vorher \| jetzt. Aufbau und Ablauf: `elemente/README.md` |
+| `element rund NAME STAND X Z WEIT` | Acht Seiten, von oben und zweimal aus Spielhöhe, alle in derselben Minute |
+| `element zustaende NAME STAND "sicht …"` | Derselbe Blick in vier Jahreszeiten, zu vier Tageszeiten, bei Regen, Sturm, Nebel und Schneefall |
+| `element liste`, `offen`, `luecken` | Alle Blätter, alle offenen Punkte, und was im Code steht, aber in keinem Blatt. `FERN=1 element …` rechnet auf dem Leihserver |
 | `fehler [STAND] [SEKUNDEN]` | Sucht Durchdringung, Sprünge, Schwebendes, rutschende Füße, Ware ohne Ort |
 | `glieder NAME [STAND] [SEKUNDEN] [BEFEHLE]` | Misst Füße, Hände und Gelenke aller Leute und Tiere im Tal, Schritt für Schritt: rutschender Fuß, Knick im Gelenk, Sprung eines Gliedes. `TIEF=8` davor nennt die häufigsten Fälle |
 | `bau`, `bau check` | Baut oder prüft das Spiel |
@@ -20,7 +24,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `fern BEFEHL …` | Rechnet auf dem Leihserver, falls einer eingerichtet ist (`fern einrichten`, `fern weg`). `proben` nimmt ihn von selbst |
 | `fern cargo run --release -p regeln --example taeler -- mass 5000 40` | Würfelt je Art 40 Täler und zählt Baugrund, Äcker, Stege, Holz, Erz und Fehlwürfe. `bild AUS.ppm SAAT…` malt Karten nebeneinander, `hash 0 30` prüft, dass die alten Täler gleich bleiben |
 | `jahreslauf TAGE ARTEN [STAND]` | Mehrere Spieler führen einen Stand auf dem Leihserver Jahre weiter: `nichts` rührt keinen Finger, `vogt` tut, was Wendelin rät, `fleiss` baut und handelt. `NAME=x` trennt Läufe. Tagebücher in `~/.cache/auenwacht-ablage/jahre/NAME/`, Zeile `D` je Tag mit Kasse je Posten |
-| `fernlive NAME …` | Wie `live`, aber auf dem Leihserver, viele Spiele zugleich, jedes unter eigenem Namen. Ohne Grafikchip: erstes Bild 1 bis 2 Minuten, danach rund 10 s je Bild. Bilder landen in `~/.cache/auenwacht-ablage/fern/NAME/` |
+| `fernlive NAME …` | Wie `live`, aber auf dem Leihserver, viele Spiele zugleich, jedes unter eigenem Namen. Ohne Grafikchip: Start und erstes Bild rund 15 s, danach 4 bis 10 s je Bild (27.12.). Bilder landen in `~/.cache/auenwacht-ablage/fern/NAME/`, mit `WEG=1` danach nur noch dort. `FRISCH=1` startet neu, wenn das Spiel älter ist als die Bibliothek (auch bei `live`) |
 | `fern werkzeug/kirchenlauf TAGE SAAT …` | Mehrere Täler über Jahre bis zur fertigen Kirche: Dauer je Teil, Wartezeit auf Taler, Müßiggang. `ZEILE=1` davor (`fern env ZEILE=1 …`) schreibt eine Zeile je Tag |
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
 | `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
@@ -45,6 +49,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `foto` wartet, bis Häuser, Wege, Beete und Schnee fertig sind, hält die Welt dafür an und schreibt dann. Kein `warte 70` mehr davor.
 - `titel` zeigt den ersten Bildschirm.
 - `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
+- `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front.
+- Wetter: `trocken`, `regen`, `gewitter`, `schneefall` springen zu echtem, `wind STÄRKE WOHIN`, `nebel 0–1`, `schnee LIEGT FÄLLT` stellen nur das Bild um, ohne Zahl entscheidet wieder die Uhr. Ein neuer `stand` nimmt alles zurück.
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
 - Fragen: `mensch WER` und `bau NAME|NUMMER` (alles, was die Regeln wissen, als JSON), `wer METER`, `lager`, `zeit`. WER wie bei `nah`: Nummer, Haltung, Beruf, `erzaehler`.
 - `wann SEK` rechnet auf einer Kopie voraus und sagt je Haltung, wann, wo und wer zuerst. Danach mit `bis jemand HALTUNG SEK` hingehen. `bis paar Tanzen 900` wartet auf zwei nebeneinander.

@@ -168,6 +168,9 @@ def main(a):
             sys.exit("Es läuft kein Spiel: live an")
         bilder()
     else:
+        # FRISCH=1: ein Spiel, das vor dem letzten Bau begann, macht erst Platz (ctime: auf dem Leihserver zählt, wann sie ankam).
+        if os.environ.get("FRISCH") and lebt() and (SPIEL / "godot/bin/libauenwacht.so").stat().st_ctime > PID.stat().st_mtime:
+            aus()
         if len(a) <= 2 and a[0].endswith(".txt"):
             z = Path(a[0]).read_text().splitlines()
             z = ([f"stand {stand(a[1])}"] if len(a) > 1 else []) + z

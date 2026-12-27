@@ -14,7 +14,16 @@ pub struct Wetter {
     pub wind: [f32; 2],
     pub nass: f32,
 }
+/// Weather set by hand for a picture. What is None the clock decides.
+#[derive(Debug, Default, Copy, Clone)]
+pub struct Zwang {
+    pub wind: Option<[f32; 2]>,
+    pub nebel: Option<f32>,
+    /// What lies, and what falls.
+    pub schnee: Option<(f32, f32)>,
+}
 pub struct Licht {
+    pub zwang: Zwang,
     /// Godot lays its haze over everything behind the valley in a pass of its own, to compare.
     immer: bool,
     /// How much of the clear distance of a fine day there is, 0 only to measure what it costs.
@@ -199,6 +208,7 @@ impl Licht {
         licht.set_param(Param::SHADOW_SPLIT_1_OFFSET, 0.39);
         eltern.add_child(&licht);
         let mut s = Self {
+            zwang: Zwang::default(),
             immer: false,
             luftig: 1.,
             ton,
@@ -300,7 +310,10 @@ impl Licht {
         let winkel = if h < auf || h > ab { PI * (1. + (h - ab).rem_euclid(24.) / (24. + auf - ab)) } else { PI * (h - auf) / (ab - auf) };
         let (hoch, ost) = winkel.sin_cos();
         let (_, t, jahr) = self.haelt.unwrap_or_else(|| stand(welt));
-        let (w, flocken) = wetter(t, jahr, hoch, h < 12.);
+        let (mut w, mut flocken) = wetter(t, jahr, hoch, h < 12.);
+        w.wind = self.zwang.wind.unwrap_or(w.wind);
+        w.nebel = self.zwang.nebel.unwrap_or(w.nebel);
+        (w.schnee, flocken) = self.zwang.schnee.unwrap_or((w.schnee, flocken));
         self.wetter = w;
         self.niederschlag = w.regen + flocken;
         // Use hours for twilight so its duration is independent of the season.

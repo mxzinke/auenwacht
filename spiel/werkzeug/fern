@@ -3,7 +3,7 @@
 #   fern einrichten root@ADRESSE    Rust und Werkzeug aufspielen, Adresse merken
 #   KASTEN=1 fern …                 baut so, dass es auch hier läuft; mit HOL=schnell/libbild.so HIN=datei kommt es zurück
 #   fern weg                        Adresse vergessen, ab jetzt wieder alles hier
-# Hinüber geht nur der Quelltext und der eine Text, den bild mit einbaut (vogt.json): keine Bilder, keine Spielstände, keine Schlüssel. proben nimmt den Server von selbst, HIER=1 verhindert das.
+# Hinüber geht nur der Quelltext und was bild davon einbaut oder prüft (vogt.json, project.godot, Shader): keine Bilder, keine Spielstände, keine Schlüssel. proben nimmt den Server von selbst, HIER=1 verhindert das.
 M=$HOME/.config/auenwacht; A=$M/fern; hier=$(cd "$(dirname "$0")" && pwd)
 schale() { ssh -i "$M/hetzner" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=20 -o ControlMaster=auto -o ControlPath="$M/fern-%C" -o ControlPersist=300 "$@"; }
 case $1 in
@@ -16,7 +16,8 @@ esac
 wo=$(cat "$A"); zweig=$(basename "$(git -C "$hier" rev-parse --show-toplevel)"); ziel=auenwacht/$zweig/spiel
 export -f schale; export M
 schale "$wo" "mkdir -p $ziel" || { echo "Leihserver antwortet nicht" >&2; exit 3; }
-rsync -az --delete --exclude target --include '/Cargo.*' --include '/regeln/***' --include '/bild/***' --include '/zimmerei/***' --include '/landschaft/***' --include '/werkzeug/***' --include '/godot/' --include '/godot/klang/' --include '/godot/klang/vogt.json' --exclude '*' \
+rsync -az --delete --exclude target --include '/Cargo.*' --include '/regeln/***' --include '/bild/***' --include '/zimmerei/***' --include '/landschaft/***' --include '/werkzeug/***' --include '/godot/' --include '/godot/klang/' --include '/godot/klang/vogt.json' \
+  --include '/godot/project.godot' --include '/godot/natur/' --include '/godot/shader/' --include '/godot/*/*.gdshader' --include '/godot/*/*.gdshaderinc' --exclude '*' \
   -e "ssh -i $M/hetzner -o IdentitiesOnly=yes -o BatchMode=yes -o ControlPath=$M/fern-%C" "$hier/../" "$wo:$ziel/" || exit 3
 befehl=$(printf '%q ' "$@")
 if [ -n "$KASTEN" ]; then

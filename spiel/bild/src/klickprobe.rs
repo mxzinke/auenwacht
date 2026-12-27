@@ -24,7 +24,7 @@ pub struct Klickprobe {
 impl Klickprobe {
     pub fn neu(name: String) -> Self {
         // A game that waits for orders does not draw by itself.
-        RenderingServer::singleton().set_render_loop_enabled(true);
+        crate::beobachten::zeichnen(true);
         Self { name, bilder: vec![], kam: vec![], um: 0., zuletzt: usize::MAX }
     }
     pub fn kommt(&mut self, e: &Gd<InputEvent>) {

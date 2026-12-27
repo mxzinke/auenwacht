@@ -21,11 +21,12 @@ $E "$wo" "mkdir -p $dort; L=/root/.cache/auenwacht-werk; [ -d \$L/live/$name/dat
 letzt=${!#}
 if [ $# -gt 1 ] && [ -f "$letzt" ]; then rsync -az -e "$E" "$letzt" "$wo:$dort/"; set -- "${@:1:$#-1}" "$dort/$(basename "$letzt")"; fi
 pfade() { sed -E "s#(^|[ ;])/[^ ;]*/([^/ ;]+)#\1$dort/\2#g"; }
-umgebung="cd $dort && LIVE_HEIM=/root/.cache/auenwacht-werk/live/$name SPIEL=8 VORLAUF=3 LP_NUM_THREADS=${KERNE:-6} BREIT=${BREIT:-400}"
+umgebung="cd $dort && LIVE_HEIM=/root/.cache/auenwacht-werk/live/$name SPIEL=8 VORLAUF=${VORLAUF:-1} LP_NUM_THREADS=${KERNE:-6} BREIT=${BREIT:-400} FRISCH=$FRISCH"
 if [[ $1 == *.txt && -f $1 ]]; then
   { [ -n "$2" ] && echo "stand $2"; cat "$1"; } | pfade | $E "$wo" "$umgebung /root/spiel/$F/spiel/werkzeug/live -"
 else
   $E "$wo" "$umgebung /root/spiel/$F/spiel/werkzeug/live $(for a in "$@"; do printf '%q ' "$(printf %s "$a" | pfade)"; done)"
 fi
 gut=$?
-rsync -az -e "$E" "$wo:$dort/" "$hol/"; exit $gut
+# WEG=1: die Bilder liegen danach nur noch hier.
+rsync -az ${WEG:+--remove-source-files --exclude=*.json} -e "$E" "$wo:$dort/" "$hol/"; exit $gut
