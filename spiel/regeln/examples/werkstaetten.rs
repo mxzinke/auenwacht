@@ -1,6 +1,6 @@
 //! cargo run --release --example werkstaetten -- IN.json OUT.json [KIND …]
 //! Every workplace once, wide apart and with free sight on its front, with hands, goods and full shelves behind it.
-//! With KIND, as in `Holzfaeller Foerster`, only those.
+//! With KIND, as in `Holzfaeller Foerster`, only those. `Glockenturm` comes only when it is named.
 //! For pictures of the work: `live 'stand OUT; werkstatt ID 19 1.6 9 .4 blatt 20'`. Prints what stands where.
 use regeln::{Art::*, Ware::*, *};
 fn main() {
@@ -23,7 +23,9 @@ fn main() {
         Saege,
         Holzfaeller,
         Foerster,
+        Glockenturm,
     ];
+    let alle = if a.contains(&format!("{Glockenturm:?}")) { &alle[..] } else { &alle[..alle.len() - 1] };
     let mut neu: Vec<(Art, u32)> = vec![];
     w.bauten.retain(|b| !alle.contains(&b.art));
     w.ohne_vorfaelle = true;
@@ -44,7 +46,7 @@ fn main() {
     orte.sort_by(|x, y| x.0.total_cmp(&y.0));
     let dreh = 0.35;
     // Only the kinds named, those get the best places.
-    for art in alle.into_iter().filter(|k| a.len() < 3 || a[2..].contains(&format!("{k:?}"))) {
+    for art in alle.iter().copied().filter(|k| a.len() < 3 || a[2..].contains(&format!("{k:?}"))) {
         let gross = art.plan().mass[1];
         let ort = orte.iter().map(|x| x.1).find(|&o| {
             neu.iter().all(|&(_, id)| {

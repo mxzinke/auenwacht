@@ -28,6 +28,7 @@ mod gewicht;
 mod gewitter;
 #[cfg(werkzeug)]
 mod gliedmass;
+mod glockenturm;
 mod greifen;
 mod grube;
 mod guss;
@@ -69,6 +70,7 @@ mod spuren;
 mod standfuss;
 mod strecke;
 mod tafel;
+mod tauben;
 mod texte;
 mod tiere;
 mod ton;

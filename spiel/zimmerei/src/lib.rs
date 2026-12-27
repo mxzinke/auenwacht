@@ -16,6 +16,7 @@ mod festzeit;
 pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
+pub mod glockenturm;
 mod haus;
 mod heu;
 mod hof;

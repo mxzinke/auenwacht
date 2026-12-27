@@ -241,6 +241,7 @@ impl Welt {
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();
+            self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
             self.herren_sekunde();

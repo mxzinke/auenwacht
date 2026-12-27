@@ -146,6 +146,8 @@ pub enum Haltung {
     Schmieren,
     /// At the wheel of the crane in the quarry.
     Haspeln,
+    /// On the rope of the bell.
+    Laeuten,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -322,6 +324,8 @@ pub enum Wirkung {
     Uebung,
     /// Looks out from this watchtower or outpost, see ausguck.rs. For the rules he stands at its foot.
     Ausguck(u32),
+    /// At the rope of this bell tower, see gelaeut.rs.
+    Gelaeut(u32),
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.
