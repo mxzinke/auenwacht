@@ -80,7 +80,7 @@ fn glockenturm(w: &mut Werk, bau: &mut Bau) {
     turm::kegel(w, Y * (oben + 0.08), k + 0.42, 3.1, Ziegel, DACHROT);
     let p = Y * (oben + 3.1 + 0.92);
     w.brett(0.953, METALL, p - Y * 0.2, p + Y * 0.12, 0.035);
-    wetterhahn::wetterhahn(w, p + Y * 0.12, X, 0.9);
+    wetterhahn::wetterhahn(w, p + Y * 0.12, 0.9);
     dorf::lampe(w, bau, V(0.95, 2.2, r(2.2) + 0.12));
 }
 fn brunnenhaus(w: &mut Werk, bau: &mut Bau) {

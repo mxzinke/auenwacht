@@ -81,7 +81,7 @@ pub fn eimer(w: &mut Werk, f: f32, p: V, g: f32) {
 }
 
 /// Windlass between two posts at x = ±`r`, with rope and crank.
-fn haspel(w: &mut Werk, r: f32, y: f32) {
+pub fn haspel(w: &mut Werk, r: f32, y: f32) {
     w.rund(0.401, Balken, HOLZ, V(-r - 0.11, y, 0.), V(r + 0.18, y, 0.), 0.1);
     w.rund(0.45, Tuch, STROH, V(-0.24, y, 0.), V(0.24, y, 0.), 0.125);
     if w.nah {
@@ -155,7 +155,7 @@ pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
     turm::kegel(w, Y * (oben + 0.1), 1.92, 2., Ziegel, DACHROT);
     let p = Y * (oben + 2.1 + 0.72);
     w.brett(0.953, METALL, p - Y * 0.15, p + Y * 0.12, 0.035);
-    wetterhahn::wetterhahn(w, p + Y * 0.12, X, 0.86);
+    wetterhahn::wetterhahn(w, p + Y * 0.12, 0.86);
     if w.nah {
         eimer(w, 0.97, kreis(2.5) * 1.55 + Y * 0.16, 1.1);
         eimer(w, 0.972, kreis(2.75) * 1.53 + Y * 0.16, 1.);
