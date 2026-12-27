@@ -12,7 +12,7 @@ var schwimmt:=Vector3.INF
 var uhr:=0.
 
 func _ready() -> void:
-  if not skelett and gruppe in ["fang","brunnen"]:
+  if not skelett and gruppe in ["fang","brunnen","krone"]:
     skelett=get_parent().get_parent().get_parent() as Skeleton3D
   if skelett:
     var art:=skelett.get_bone_name(0).get_slice("_",0)
@@ -20,7 +20,7 @@ func _ready() -> void:
     links=skelett.find_bone(art+"_eimer_l")
   top_level=true
   teile.append(self)
-  var anzahl:=4 if gruppe=="brunnen" else 3 if str(gruppe).begins_with("strick_") else 1
+  var anzahl:=4 if gruppe in ["brunnen","krone"] else 3 if str(gruppe).begins_with("strick_") else 1
   for i in range(1,anzahl):
     var teil:=MeshInstance3D.new()
     teil.mesh=mesh
@@ -89,6 +89,14 @@ func spannen()->void:
     stueck(1,winde,l,1.26)
     stueck(2,l,r,1.26)
     stueck(3,r,r-Vector3.UP*.26,1.26)
+  elif gruppe=="krone":
+    # Over the wheel in the head of the post, see zimmerei::KRONENSEIL. The end hangs down.
+    var l:=punkt(links)
+    var r:=punkt(rechts)
+    mesh=null
+    stueck(1,skelett.to_global(Vector3(0,3.68,1.53)),l,1.)
+    stueck(2,l,r,1.)
+    stueck(3,r,Vector3(r.x,skelett.global_position.y+.02,r.z),1.)
   elif gruppe in ["angel","fang"]:
     var spitze:=wurzel.to_global(Vector3(0,1.848,.242))
     stueck(0,spitze,schwimmer(spitze) if boje else punkt(rechts),.39)
