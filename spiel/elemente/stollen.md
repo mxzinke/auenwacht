@@ -7,7 +7,7 @@ Umfasst: `Art::Stollen`. Das Brechen und das Haspeln gehören zum Steinbruch. Sc
 ## Wo im Code
 - Form: `zimmerei/src/stollen.rs`. Was fest steht: `portal()`, `gang()`, `gleis()`, `haspel()`. Was sich bewegt oder vergeht, ist ein eigenes Stück: `lore()`, `radsatz()`, `ladung()`, `erz()`, `schachtrad()`, `gehaenge()`, `grubenlicht()`. Der Fels ist `berg()` in `gewerbe.rs`, das Zeichen `schlaegel_und_eisen()` in `haus.rs`, beides auch vom Steinbruch benutzt.
 - Bewegung der Dinge: `bild/src/grube.rs`. `fahre()` hält die Lore vor dem, der schiebt, `haspele()` führt Seil, Korb und Rad.
-- Leute: `schicht()` in `regeln/src/werk.rs` ist die ganze Runde beider Hauer, Griff für Griff, `aus_dem_berg()` der Weg hinaus, wenn einer mittendrin gerufen wird. Die Haltung beim Schieben wählt `bild/src/leute/haltung.rs`, den Korb in den Händen `handgriffe.rs`, den Korb am Boden `gewerk.rs`.
+- Leute: `schicht()` in `regeln/src/werk.rs` ist die ganze Runde beider Hauer, Griff für Griff, `aus_dem_berg()` der Weg hinaus zwischen Lore und Haufen, wenn einer mittendrin gerufen wird (Probe `aus_dem_berg_nur_durchs_mundloch`). Die Haltung beim Schieben wählt `bild/src/leute/haltung.rs`, den Korb in den Händen `handgriffe.rs`, den Korb am Boden `gewerk.rs`.
 - Dieselbe Stelle zweimal: `LORE`, `LORENWEG`, `SCHACHT`, `SCHACHTKORB`, `HALDE` in `werk.rs` gegen `SCHUB`, `NABE`, `SCHACHT` und den Haufen in `erz()`. Zusammen ändern, `bild/tests/werk.rs` prüft Haufen und Vorrat.
 
 ## Weitere Art hinzufügen

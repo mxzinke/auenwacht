@@ -337,8 +337,8 @@ impl Bau {
         p.extend([geh(platz), schau(neben_der_halde(platz)), tu(Haltung::Ablegen, 1.2), schau(sieht), Tun::Tu(Haltung::Brechen, (dauer * 0.45 - 5.) * zaeh, fertig)]);
         p
     }
-    /// The way out for whoever is called away in the middle of the mountain: from where, and to where.
-    pub(crate) fn aus_dem_berg(&self, m: &Mensch, allein: bool) -> Option<[Ort; 2]> {
+    /// The way out for whoever is called away in the middle of the mountain: from where, to the mouth, and on between car and heap.
+    pub(crate) fn aus_dem_berg(&self, m: &Mensch, allein: bool) -> Option<[Ort; 4]> {
         let [x, z] = self.lokal(m.ort);
         let drin = m.drin == Some(self.id);
         if self.art != Stollen || !self.fertig() || !drin && (x.abs() > 1.3 || !(TIEF - 0.05..0.3).contains(&z)) {
@@ -346,7 +346,8 @@ impl Bau {
         }
         // Older games have both of them before the mouth.
         let (von, x) = if z > 0.3 { (TIEF, if allein { 0. } else { NEBENWEG }) } else { (z, x) };
-        Some([self.welt([x, von]), self.welt([x, LORE - LORENWEG])])
+        let vor = LORE - LORENWEG;
+        Some([[x, von], [x, vor], [0.95, vor], [0.95, 4.2]].map(|o| self.welt(o)))
     }
     /// He has the mine car before him: 1 out of the mountain, -1 into it.
     pub fn schiebt(&self, m: &Mensch) -> Option<f32> {
