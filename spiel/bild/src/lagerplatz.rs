@@ -9,6 +9,7 @@ use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
 use godot::obj::EngineBitfield;
 use godot::prelude::*;
+use landschaft::{Belag, Flaeche};
 use regeln::kampf::STAMMKREIS;
 use regeln::leute::{Mensch, Wer};
 use regeln::nachtleben::STAEMME;
@@ -23,6 +24,8 @@ use zimmerei::lagerplatz::{SEILE, STANGEN, Zelttuch};
 #[derive(Clone, Default)]
 pub struct Lager {
     pub feuer: Option<(Ort, bool)>,
+    /// The first building of the village is only this camp, nothing of it is drawn as a castle.
+    pub statt_burg: bool,
     /// Where somebody sits at it, looking at it. None: as at the fire in the court of the castle.
     pub sitze: Vec<(Ort, f32)>,
     pub karren: Option<(Ort, f32)>,
@@ -34,6 +37,9 @@ pub struct Lager {
 pub const HERR: u32 = u32::MAX;
 
 thread_local!(static PROBE: RefCell<Option<Lager>> = const { RefCell::new(None) });
+/// The trodden earth of what is gone. Grass only grows back there while nobody looks.
+type Hof = (Ort, f32, Ort);
+thread_local!(static REST: RefCell<Vec<Hof>> = const { RefCell::new(vec![]) });
 thread_local!(static TRAEGT: Cell<Option<u32>> = const { Cell::new(None) });
 /// The only place that asks the rules. None: there is a castle.
 pub fn lager(_welt: &Welt) -> Option<Lager> {
@@ -62,6 +68,7 @@ pub fn probe(welt: &Welt, zelte: usize, voll: f32) -> Lager {
     let ladung = [(Ware::Stamm, 12), (Ware::Bretter, 12), (Ware::Brennholz, 6), (Ware::Kohl, 16), (Ware::Korn, 3), (Ware::Werkzeug, 2)];
     Lager {
         feuer: Some((b.welt(feuer), true)),
+        statt_burg: b.fortschritt <= 0.,
         sitze: (0..8)
             .map(|k| {
                 let w = 0.3 + k as f32 * PI / 4.;
@@ -76,7 +83,25 @@ pub fn probe(welt: &Welt, zelte: usize, voll: f32) -> Lager {
 }
 /// Whether the first building is still only a camp, and nothing of it is to be drawn as a castle.
 pub fn statt_burg(welt: &Welt, b: &regeln::Bau) -> bool {
-    welt.bauten.first().is_some_and(|x| x.id == b.id) && b.fortschritt <= 0. && lager(welt).is_some()
+    welt.bauten.first().is_some_and(|x| x.id == b.id) && lager(welt).is_some_and(|l| l.statt_burg)
+}
+/// Trodden by eight pairs of feet: round the fire, before each tent, and where the wagon is unloaded.
+fn hof(l: &Lager) -> Vec<Hof> {
+    let vor = |o: Ort, d: f32, weit: f32| [o[0] + weit * d.sin(), o[1] + weit * d.cos()];
+    let mut v: Vec<Hof> = l.feuer.iter().map(|(o, _)| (*o, 0.5, [5.6, 5.6])).collect();
+    v.extend(l.karren.iter().map(|(o, d)| (vor(*o, *d, -1.8), *d, [3.2, 3.4])));
+    // On the bare ground under the linen no grass grows through the straw.
+    v.extend(l.zelte.iter().map(|(_, o, d)| (vor(*o, *d, 0.9), *d, [2.1, 4.6])));
+    v
+}
+pub fn hoefe(welt: &Welt) -> Vec<Flaeche> {
+    let mut v = lager(welt).map_or(vec![], |l| hof(&l));
+    v.extend(REST.with_borrow(Clone::clone));
+    v.into_iter().map(|(ort, dreh, mass)| Flaeche { ort, dreh, mass, art: Belag::Hof }).collect()
+}
+/// Whether the camera sees anything within `weit` of there.
+fn gesehen(k: Option<&Gd<Camera3D>>, p: Vector3, weit: f32) -> bool {
+    k.is_some_and(|k| [[0., 0.], [weit, 0.], [-weit, 0.], [0., weit], [0., -weit]].iter().any(|q| k.is_position_in_frustum(p + Vector3::new(q[0], 0.3, q[1]))))
 }
 /// Somebody has the rolled up linen in both arms.
 pub fn traegt(m: &Mensch) -> bool {
@@ -181,6 +206,8 @@ struct Zelt {
     faellt: f32,
     rollt: f32,
     fort: f32,
+    /// Seconds the roll has been waiting.
+    liegt: f32,
     buendel: Buendel,
 }
 struct Wagen {
@@ -202,11 +229,15 @@ pub struct Lagerplatz {
     wagen: Option<Wagen>,
     /// The camp as it last was, and the seconds since the rules have none any more.
     war: Option<Lager>,
+    hof: Vec<Hof>,
+    stueckzahl: u32,
     abbau: f32,
 }
 /// Seconds after the castle is finished: when the fire goes out, when the first log is taken away, when the first tent comes down.
 const AUS: f32 = 3.;
 const HOLZ: f32 = 9.;
+/// Seconds until the last piece of the load is fetched.
+const LEER: f32 = 24.;
 const ZELTAB: f32 = 14.;
 const JE_ZELT: f32 = 9.;
 
@@ -215,7 +246,8 @@ impl Lagerplatz {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Lagerplatz");
         eltern.add_child(&wurzel);
-        Self { wurzel, stoff: None, formen: HashMap::new(), zelte: vec![], wagen: None, war: None, abbau: 0. }
+        REST.take();
+        Self { wurzel, stoff: None, formen: HashMap::new(), zelte: vec![], wagen: None, war: None, hof: vec![], stueckzahl: 0, abbau: 0. }
     }
     /// What aufbau.rs has to put up, and how strong the fire burns: small by day, high in the evening.
     pub fn stuecke(&self, abend: f32) -> (Vec<Stueck>, f32) {
@@ -231,31 +263,48 @@ impl Lagerplatz {
         }
         let scheite = l.ladung.iter().find(|x| x.0 == Ware::Brennholz).map_or(0, |x| x.1);
         // Behind the backs of those who sit there, and within reach.
-        let (w, r) = if l.sitze.is_empty() { (3.65f32, 1.95) } else { (l.sitze[0].1 + PI / 8., 3.25) };
+        let (w, r) = if l.sitze.is_empty() { (3.65f32, 1.95) } else { (l.sitze[0].1 + PI / 8., 3.4) };
         let bis = if self.abbau > 0. { 0. } else { (0.12 + scheite as f32 / 8.).min(1.) };
         v.push((FEUER | 32, Zier::Feuerholz, 0, [o[0] + r * w.sin(), o[1] + r * w.cos()], w + PI, 8., bis));
         (v, if brennt && self.abbau < AUS { 0.42 + 0.58 * (abend * 1.6).min(1.) } else { 0. })
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, leute: &crate::leute::Leute, abend: f32, dt: f32) {
         let l = lager(welt);
+        let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
+        let jetzt = l.as_ref().map_or(vec![], hof);
+        REST.with_borrow_mut(|r| {
+            r.extend(std::mem::replace(&mut self.hof, jetzt.clone()));
+            r.retain(|h| {
+                let p = Vector3::new(h.0[0], welt.land.y(h.0), h.0[1]);
+                let steht = self.wagen.as_ref().is_some_and(|w| w.lage.origin.distance_to(p) < 3.) || self.zelte.iter().any(|z| z.lage.origin.distance_to(p) < 2.);
+                !jetzt.contains(h) && (steht || gesehen(kamera.as_ref(), p, 4.))
+            });
+        });
         match l {
             Some(l) => {
                 self.abbau = 0.;
                 self.baue_auf(welt, haeuser, &l);
+                self.stueckzahl = l.ladung.iter().map(|x| x.1 as u32).sum();
                 self.war = Some(l);
             }
             None if self.war.is_some() => {
                 self.abbau += dt;
-                if let Some(l) = &mut self.war {
-                    l.ladung.clear();
+                // The castle has the stores now. Here they go piece by piece, always from the highest heap.
+                let bleibt = (self.stueckzahl as f32 * (1. - (self.abbau - AUS) / LEER).clamp(0., 1.)).ceil() as u32;
+                let ladung = self.war.as_mut().map(|l| &mut l.ladung).into_iter().flatten();
+                let mut ladung: Vec<_> = ladung.collect();
+                while ladung.iter().map(|l| l.1 as u32).sum::<u32>() > bleibt {
+                    let Some(l) = ladung.iter_mut().max_by_key(|l| l.1) else { break };
+                    l.1 -= 1;
                 }
+                let ladung: Vec<_> = ladung.into_iter().map(|l| *l).collect();
                 for (k, z) in self.zelte.iter_mut().rev().enumerate() {
                     if z.leer.is_none() && self.abbau > ZELTAB + JE_ZELT * k as f32 {
                         z.leer = Some(0.);
                     }
                 }
                 if let Some(w) = &mut self.wagen {
-                    w.lade(welt, &[]);
+                    w.lade(welt, &ladung);
                     if self.abbau > ZELTAB + JE_ZELT * self.zelte.len() as f32 + 16. {
                         w.steht -= dt / 12.;
                         w.teile.iter_mut().for_each(|t| t.set_instance_shader_parameter("fortschritt", &w.steht.max(0.).to_variant()));
@@ -274,6 +323,11 @@ impl Lagerplatz {
         let stunde = welt.stunde();
         for z in &mut self.zelte {
             z.weiter(welt, leute, abend, stunde, dt);
+            // Nobody of them came by: put away while nobody looks.
+            z.liegt += if z.buendel == Buendel::Liegt { dt } else { 0. };
+            if z.liegt > 45. && !gesehen(kamera.as_ref(), z.lage.origin, 3.) {
+                z.fort = 1.;
+            }
         }
         self.zelte.retain_mut(|z| {
             let bleibt = z.fort < 1.;
@@ -387,6 +441,7 @@ impl Lagerplatz {
             faellt: 0.,
             rollt: 0.,
             fort: 0.,
+            liegt: 0.,
             buendel: Buendel::Steht,
         }
     }
@@ -447,12 +502,12 @@ impl Zelt {
         }
         self.trage(welt, leute, dt);
     }
-    /// The roll lies where the back of the tent was, until somebody of the family comes by with free hands.
+    /// The roll lies where the doorway was, until somebody of the family comes by with free hands.
     fn trage(&mut self, welt: &Welt, leute: &crate::leute::Leute, dt: f32) {
         if self.rollt < 1. {
             return;
         }
-        let rolle = self.lage * Vector3::new(0., 0.17, self.bahn.y);
+        let rolle = self.lage * Vector3::new(0., 0.17, self.bahn.x);
         if self.buendel == Buendel::Steht {
             self.buendel = Buendel::Liegt;
         }
@@ -483,7 +538,7 @@ impl Zelt {
         // It comes up from the ground into the arms, a little shorter, for it is folded once more.
         let auf = (4. * dt).min(1.);
         let ziel = Transform3D::new(b * Basis::from_scale(Vector3::new(0.82, 1., 1.)), Vector3::ZERO);
-        let ziel = Transform3D::new(ziel.basis, arme - ziel.basis * Vector3::new(0., 0.17, self.bahn.y));
+        let ziel = Transform3D::new(ziel.basis, arme - ziel.basis * Vector3::new(0., 0.17, self.bahn.x));
         let neu = if ist.origin.distance_to(ziel.origin) < 0.25 { ziel } else { crate::formen::dazwischen(&ist, &ziel, auf) };
         self.tuch.iter_mut().for_each(|t| t.set_transform(neu));
     }

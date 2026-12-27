@@ -11,7 +11,8 @@ pub struct Zelttuch {
     pub normale: Vec<[f32; 3]>,
     /// Metres along the hem, and up from it.
     pub uv: Vec<[f32; 2]>,
-    /// How far the wind gets hold of it, and how little light comes through: 0 one layer, 1 a patch.
+    /// How far the wind gets hold of it, and how little light comes through: 0 one layer, 1 a patch. Below 0: how far from its hinge
+    /// to its free edge a flap is here.
     pub wind: Vec<[f32; 2]>,
     /// Linear multipliers, alpha is how much sky it sees.
     pub farbe: Vec<[f32; 4]>,
@@ -250,7 +251,7 @@ fn tuch(f: &Form, art: usize, nah: bool) -> Zelttuch {
     }
     let [oben, _] = f.mitte();
     for r in [1f32, -1.] {
-        let (n, m) = if nah { (12, 7) } else { (3, 2) };
+        let (n, m) = if nah { (8, 16) } else { (3, 2) };
         let ab = t.ort.len() as u32;
         let k = if r > 0. { 0. } else { 1. };
         let hinge = (f.haut(1., k) - oben).eins();
@@ -270,7 +271,7 @@ fn tuch(f: &Form, art: usize, nah: bool) -> Zelttuch {
                 let nn = (q(u + e, a.max(0.1)) - q(u - e, a.max(0.1))).kreuz(q(u.max(0.1), a + e) - q(u.max(0.1), a - e)).eins();
                 let nn = if nn.2 < 0. { -nn } else { nn };
                 let c = f.farben[0] * (0.98 - 0.12 * u);
-                t.ecke(p, nn, [a * u * (f.breit[0].min(1.3)) * r, hoch(k, u)], [0.7 * a * u, 0.], c, 0.8, Some((p - rand, weit, hinge, los * a)));
+                t.ecke(p, nn, [a * u * (f.breit[0].min(1.3)) * r, hoch(k, u)], [0.7 * a * u, -a], c, 0.8, Some((p - rand, weit, hinge, los * a)));
             }
         }
         t.felder(ab, n, m);
@@ -400,9 +401,11 @@ pub fn zelt(art: usize) -> Zeltbau {
     let f = form(art);
     let mass = [2. * f.breit[0] + 0.9, f.vorn.max(if f.spalt.is_some() { f.breit[0] } else { 0. }) - f.ende + 0.9];
     let vorn = if f.spalt.is_some() { f.breit[0] } else { f.vorn };
+    // Past the pole that stands before the doorway.
+    let neben = if art % 2 == 1 { 0.42 } else { 0. };
     let gestell = modell(mass, Los(art as u64 * 97 + 11), |w, _| gestell(w, &f, art));
     let haken = if f.spalt.is_some() { V(0.3, 1.52, 0.42) } else { V(0., f.first[0] - 0.62, f.vorn * 0.25) };
-    Zeltbau { gestell, tuch: [tuch(&f, art, true), tuch(&f, art, false)], laterne: haken.ort(), eingang: [0., 0., vorn + 0.25], innen: [0., 0., vorn - 0.95] }
+    Zeltbau { gestell, tuch: [tuch(&f, art, true), tuch(&f, art, false)], laterne: haken.ort(), eingang: [neben, 0., vorn + 0.25], innen: [neben, 0., vorn - 0.95] }
 }
 fn gestell(w: &mut Werk, f: &Form, art: usize) {
     let stange = |w: &mut Werk, a: V, b: V, r: f32| {
@@ -497,7 +500,7 @@ fn gestell(w: &mut Werk, f: &Form, art: usize) {
     }
     lager(w, f, art);
 }
-/// Two beds of straw with a blanket on each, a chest at the back.
+/// Two beds of straw with a blanket on each.
 fn lager(w: &mut Werk, f: &Form, art: usize) {
     let decken =
         [[V(0.62, 0.12, 0.07), V(0.3, 0.42, 0.5)], [V(0.36, 0.46, 0.2), V(0.92, 0.55, 0.2)], [V(0.28, 0.36, 0.56), V(0.7, 0.2, 0.1)], [V(0.6, 0.09, 0.06), V(0.95, 0.62, 0.18)]]
@@ -506,7 +509,7 @@ fn lager(w: &mut Werk, f: &Form, art: usize) {
     let lang = (if f.spalt.is_some() { 0.75 } else { f.vorn - 0.35 }) - hinten;
     for (k, r) in [-1f32, 1.].into_iter().enumerate() {
         let x = r * (0.5 * f.breit[0]).min(0.68);
-        let (n, m) = if w.nah { (6, 10) } else { (2, 2) };
+        let (n, m) = if w.nah { (8, 12) } else { (2, 2) };
         let hugel = |b: f32, hoch: f32, von: f32, bis: f32, los: f32| {
             move |i: usize, j: usize| {
                 let (u, v) = (i as f32 / n as f32 * 2. - 1., j as f32 / m as f32);
@@ -516,12 +519,16 @@ fn lager(w: &mut Werk, f: &Form, art: usize) {
             }
         };
         let schicht = |w: &mut Werk, f: f32, s: Stoff, c: V, p: &dyn Fn(usize, usize) -> V| {
+            let normal = |i: usize, j: usize| {
+                let k = (p(i, (j + 1).min(m)) - p(i, j.saturating_sub(1))).kreuz(p((i + 1).min(n), j) - p(i.saturating_sub(1), j)).eins();
+                if k.1 < 0. { -k } else { k }
+            };
             for i in 0..n {
                 for j in 0..m {
-                    let c = c * w.los.zw(0.88, 1.12);
-                    let q = [p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j)];
-                    w.flaeche(f, s, c, &q[..3]);
-                    w.flaeche(f, s, c, &[q[0], q[2], q[3]]);
+                    let wo = [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)];
+                    let (q, k) = (wo.map(|(i, j)| p(i, j)), wo.map(|(i, j)| normal(i, j)));
+                    w.gebogen(f, s, c, &q[..3], &k[..3], 0.);
+                    w.gebogen(f, s, c, &[q[0], q[2], q[3]], &[k[0], k[2], k[3]], 0.);
                 }
             }
         };
@@ -564,12 +571,12 @@ pub fn reisewagen(w: &mut Werk) {
             }
         }
     }
-    zier::plane_aus(w, m + Z * (t * 0.5), x, t * 0.5, (LEINEN * 0.74, V(1.2, 0.82, 0.46), [true, true, false, true]));
+    zier::plane_aus(w, m + Z * (t * 0.5), x, t * 0.5, (V(1.32, 1.06, 0.74), V(1.02, 0.72, 0.42), [true, true, false, true]));
     // The rest of the cover, rolled up over the hoop in the middle.
     for i in 0..n {
         let dick = |i: usize| 0.075 + 0.02 * (i as f32 * 1.9).sin();
         let (a, b) = (punkt(i, n, 1.17, -0.04), punkt(i + 1, n, 1.17, -0.04));
-        w.rund(0.8, Tuch, LEINEN * 0.62 * (1. + 0.07 * (i as f32 * 2.7).sin()), a, b, dick(i));
+        w.rund(0.8, Tuch, V(1.18, 0.93, 0.63) * (1. + 0.07 * (i as f32 * 2.7).sin()), a, b, dick(i));
         if w.nah && i % 4 == 2 {
             w.brett(0.86, STROH * 0.6, a + V(0., 0.02, 0.1), a + V(0., 0.02, -0.1), 0.02);
         }
@@ -594,31 +601,36 @@ pub fn reisewagen(w: &mut Werk) {
 }
 /// A piece of a trunk to sit on alone, as high as the log beside it: bark round about, the rings on top, and a crack that the sun made.
 pub fn sitzklotz(w: &mut Werk) {
-    let n = if w.nah { 14 } else { 7 };
-    let k = w.los.zw(0., TAU);
-    let r = |a: f32| 0.245 + 0.013 * (a * 2. + k).sin() + 0.009 * (a * 5. - k).sin();
-    let am = |i: usize, f: f32, y: f32| {
-        let a = TAU * (i % n) as f32 / n as f32;
-        V(a.sin() * r(a) * f, y + 0.012 * (a + k).sin() * (y / 0.51), a.cos() * r(a) * f)
+    let n = if w.nah { 20 } else { 7 };
+    let borke = EICHE * w.los.zw(0.8, 1.05);
+    w.kranz(0.5, Balken, borke, X * 0., &[(0.285, -0.08), (0.262, 0.03), (0.247, 0.16), (0.25, 0.34), (0.243, 0.478), (0.228, 0.508)], n);
+    let am = |i: usize, r: f32| {
+        let a = TAU * i as f32 / n as f32;
+        V(a.sin() * r, 0.508, a.cos() * r)
     };
-    for i in 0..n {
-        let borke = EICHE * w.los.zw(0.66, 1.12);
-        for ((fa, ya), (fb, yb), c) in [((1.13, -0.08), (1.02, 0.1), 0.8), ((1.02, 0.1), (1., 0.475), 1.), ((1., 0.475), (0.94, 0.51), 1.25)] {
-            w.flaeche(0.5, Balken, borke * c, &[am(i, fa, ya), am(i + 1, fa, ya), am(i + 1, fb, yb), am(i, fb, yb)]);
-        }
-        for (innen, aussen, c) in [(0., 0.42, 1.3), (0.42, 0.8, 1.5), (0.8, 0.94, 1.12)] {
-            let (a, b) = (am(i, aussen, 0.51), am(i + 1, aussen, 0.51));
-            let hell = HOLZ * (c * w.los.zw(0.96, 1.04));
-            if innen == 0. {
-                w.flaeche(0.6, Balken, hell, &[a, b, am(0, 0., 0.51)]);
-            } else {
-                w.flaeche(0.6, Balken, hell, &[a, b, am(i + 1, innen, 0.51), am(i, innen, 0.51)]);
-            }
-        }
-        if w.nah && i == 3 {
-            let (a, b) = (am(i, 0.94, 0.512), am(i + 1, 0.2, 0.513));
-            w.flaeche(0.7, Balken, HOLZ * 0.34, &[a, a + (am(i + 1, 0.94, 0.512) - a) * 0.13, b]);
-        }
+    // Pale wood inside, browner towards the bark.
+    for (r, y, c) in [(0.229, 0., 0.86), (0.2, 0.002, 1.38), (0.11, 0.004, 1.22), (0.045, 0.006, 0.98)] {
+        let ring: Vec<V> = (0..n).map(|i| am(i, r) + Y * y).collect();
+        w.flaeche(0.6, Balken, HOLZ * c, &ring);
+    }
+    if w.nah {
+        let k = w.los.zw(0., n as f32) as usize;
+        let (a, b) = (am(k, 0.222), am(k + 1, 0.222));
+        w.flaeche(0.7, Balken, HOLZ * 0.34, &[a + (b - a) * 0.35 + Y * 0.008, a + (b - a) * 0.6 + Y * 0.008, am(k + n / 2, 0.03) + Y * 0.008]);
+        // Where a branch was.
+        let q = am(k + 7, 0.249);
+        w.flaeche(
+            0.6,
+            Balken,
+            HOLZ * 0.8,
+            &(0..8)
+                .map(|i| {
+                    let t = TAU * i as f32 / 8.;
+                    let u = Y.kreuz(V(q.0, 0., q.2)).eins();
+                    V(q.0, 0.27, q.2) * 1.012 + u * (0.035 * t.cos()) + Y * (0.05 * t.sin())
+                })
+                .collect::<Vec<_>>(),
+        );
     }
 }
 /// Split logs between two stakes beside the fire: they go from the top down as it eats them.

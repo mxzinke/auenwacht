@@ -38,11 +38,13 @@ void vertex() {
 		w=max(w,-.12);
 		// Open it falls into folds.
 		float eng=stand.x*(.42-.15*CUSTOM1.w);
-		vec3 n=normalize(cross(a,d)+vec3(0.,0.,1e-4));
-		d*=1.-eng;
-		d+=n*stand.x*.055*sin(lang*17.+UV.y*2.)*min(lang*4.,1.);
+		// They fan out from the top, and away from the side of the tent when it is thrown right back.
+		float quer=-UV2.y, tief=stand.x*.05*min(lang*2.5,1.);
+		vec3 n=normalize(cross(a,d)+vec3(0.,0.,1e-4)), hin=d/max(lang,.02);
+		float falten=quer*20.+.5*sin(UV.y*1.7+los);
+		d=d*(1.-eng)-n*tief*(.5+.5*sin(falten));
 		VERTEX=rand+gedreht(d,a,w);
-		NORMAL=normalize(gedreht(NORMAL,a,w)+gedreht(a,normalize(d+vec3(1e-4)),1.5708)*.0+normalize(cross(a,NORMAL)+vec3(1e-4))*stand.x*.55*cos(lang*17.+UV.y*2.));
+		NORMAL=normalize(gedreht(NORMAL+hin*tief*10.*quer/max(lang,.15)*cos(falten),a,w));
 	}
 	// The wind stands on one side of it: there it is pressed in, and waves run over it.
 	vec3 aus=normalize(MODEL_NORMAL_MATRIX*NORMAL);
@@ -72,15 +74,15 @@ void vertex() {
 				p.y+=ueber*sin(w)+.03*legt*(1.+ueber);
 			}
 			p.y*=1.-.45*legt;
-			// Then it is rolled from the front.
+			// Then it is rolled from the back, and lies before the doorway in the end.
 			float r=smoothstep(.34,1.,stand.z);
-			float bis=mix(bahn.x+.3,bahn.y-.1,r), weg=p.z-bis;
+			float bis=mix(bahn.y-.3,bahn.x+.1,r), weg=bis-p.z;
 			float dick=.07+.105*sqrt(r);
 			if (weg>0. && r>0.) {
 				float a=weg/dick, innen=dick*max(1.-.035*a,.25)-p.y*.3;
-				p.z=bis+sin(a)*innen;
+				p.z=bis-sin(a)*innen;
 				p.y=dick-cos(a)*innen;
-				NORMAL=normalize(vec3(0.,-cos(a),sin(a))+NORMAL*.15);
+				NORMAL=normalize(vec3(0.,-cos(a),-sin(a))+NORMAL*.15);
 			}
 			p.x+=.03*sin(p.z*8.+p.y*21.)*r;
 		}
@@ -88,7 +90,7 @@ void vertex() {
 		NORMAL=normalize(mix(NORMAL,vec3(.25*sin(q.x*9.+q.z*5.),1.,.25*cos(q.z*8.-q.x*4.)),faltig*(1.-smoothstep(.4,.7,stand.z))));
 	}
 	ort=VERTEX;
-	dicht=UV2.y;
+	dicht=max(UV2.y,0.);
 	SONNENWAERTS
 }
 void fragment() {
@@ -134,7 +136,7 @@ void fragment() {
 	if (schnee>0. && !innen) {
 		// It clings to the flat top and in the folds, the steep sides shed it in tongues.
 		float sitz=aufwaerts.y+.42*(texture(bild,vec3(ort.xz*.35+ort.y*.1,2.)).r-.5)+.22*(bahnen-.5);
-		weiss=schnee*smoothstep(.40,.56,sitz+.12*schnee);
+		weiss=schnee*smoothstep(.43,.52,sitz+.12*schnee);
 		weiss*=mix(1.,smoothstep(.98-schnee,1.14-schnee,fleck+.2),1.-smoothstep(.7,.98,schnee));
 	}
 	vec3 flach=NORMAL;
