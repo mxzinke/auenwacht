@@ -45,7 +45,7 @@ regen     | saege | uhr 1 8 1; regen; warte 40; am 822 1.6 1.8 40 5 .5 .3
 | | Antwort | Ansicht |
 |---|---|---|
 | Wetter | Unter dem Dach bleibt der Boden trocken und schneefrei, der Rand ist weich. Vorn, wo nur Sparren stehen, schneit und regnet es hinein. Der Haufen draußen wird nass und weiß | winter, regen |
-| Wind | Nichts an der Säge weht. Das Zunftschild hängt still, wie bei allen Betrieben | zustaende |
+| Wind | Das Zunftschild schwingt, im Sturm deutlich (Blatt wind-nebel). Sonst weht hier nichts | zustaende |
 | Jahreszeit | Keine eigene, der Säger trägt im Winter Gugel | zustaende |
 | Uhrzeit | Gearbeitet wird am Tag. Nachts ist es dunkel, eine Laterne hat sie nicht | zustaende |
 | Nachbarn | Stämme kommen vom Holzfäller, Bretter gehen ins Lager. Wer durchgeht, umgeht Bock und Stapel (`regeln/src/hof.rs`) | hoch |
@@ -67,5 +67,4 @@ Was hier geändert wurde und andere mit trifft:
 ## Offen
 - Bock, Ansicht schnitt: Gesägt wird nur das freie Drittel des Stamms, dann liegen drei fertige Bretter da. Vorschlag: den Stamm zur Halbzeit wenden und von der anderen Seite sägen. Das braucht rund 8 s mehr je Stamm oder doppelt so schnelle Züge, ändert also das Spielgleichgewicht oder die Bewegung.
 - Mittelpfosten links: Der Stamm auf der Schulter schwenkt beim Umlaufen der Böcke auf Handbreite an ihm vorbei, ein Ende kann ihn kurz streifen. Vorschlag: beim Tragen langer Lasten die Drehung an der Ecke verteilen, gehört zum Tragen allgemein.
-- Zunftschild aller Betriebe: hängt auch im Sturm starr. Vorschlag: das Schild als eigenes drehendes Stück wie die Wimpel, für alle zusammen.
 - Bis der Sammelschritt `werkzeug/figuren` gerechnet hat, fehlen »saegen_zurueck« und die Geräte »klobsaege« und »saegefuge« im Bild.
