@@ -7,11 +7,13 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::leute::{Tun, Wirkung};
 use regeln::tenne::{Griff, Lage, MITTE};
-use regeln::werk::{BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS};
+use regeln::werk::{BOCK, BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS, SCHNITT, saegt};
 use regeln::{Art, Bau, Haltung, Mensch, Ware, Welt};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+/// Half the trunk on the trestle, to just before its sawn face.
+const SAEGESTAMM: f32 = 1.2255;
 /// Further away nobody sees a loaf.
 const WEIT: f32 = 70.;
 
@@ -504,8 +506,8 @@ enum Stueck {
     Bruch(Bruch),
     Salzerei(Salztisch),
     Tenne(Drusch),
-    /// The trunk on the trestle.
-    Saege(Gd<MeshInstance3D>),
+    /// The trunk on the trestle and the cut in it.
+    Saege(Gd<MeshInstance3D>, Gd<MeshInstance3D>),
 }
 struct Stand {
     knoten: Gd<Node3D>,
@@ -575,7 +577,10 @@ impl Gewerke {
                     Art::Muehle => Stueck::Muehle(Sack(je(1, "mehl").remove(0), platz("sack"))),
                     Art::Steinbruch => Stueck::Bruch(Bruch(je(2, "stein"), false)),
                     Art::Stollen => Stueck::Bruch(Bruch(je(2, "erzkorb"), true)),
-                    Art::Saege => Stueck::Saege(stelle(k, "saegestamm", Transform3D::new(Basis::IDENTITY, platz("bock")))),
+                    Art::Saege => {
+                        let mut neu = |was: &str, x: f32| stelle(k, was, Transform3D::new(Basis::IDENTITY, platz("bock") + Vector3::RIGHT * x));
+                        Stueck::Saege(neu("saegestamm", 0.), neu("saegefuge", -SAEGESTAMM))
+                    }
                     Art::Salzerei => Stueck::Salzerei(Salztisch(je(3, "fisch"))),
                     Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
                     Art::Bauernhof => Stueck::Tenne(Drusch {
@@ -600,7 +605,19 @@ impl Gewerke {
                 Stueck::Muehle(x) => x.zeige(s),
                 Stueck::Bruch(x) => x.zeige(b, &alle),
                 // Until it lies there it is still on the way down from the shoulder.
-                Stueck::Saege(x) => zeig(x, s.is_some_and(|s| s.was == Haltung::Saegen && (s.jetzt || s.wer.haltung != Haltung::Ablegen && s.wer.seit > 0.28))),
+                Stueck::Saege(stamm, fuge) => {
+                    // In his first steps away from it the trunk is still on its way down from the shoulder.
+                    let liegt =
+                        |s: &&Schritt| s.was == Haltung::Saegen && s.wer.haltung != Haltung::Ablegen && (!matches!(s.wer.plan.front(), Some(Tun::Gang(_))) || s.wer.seit > 0.28);
+                    zeig(stamm, s.filter(liegt).is_some());
+                    let schnitt = s.filter(|s| s.jetzt).and_then(|s| saegt(s.wer));
+                    zeig(fuge, schnitt.is_some());
+                    if let Some((u, zug)) = schnitt {
+                        // As far as the teeth are, seven centimetres beside the middle of whoever leads them.
+                        let mann = SCHNITT[0] + (SCHNITT[1] - SCHNITT[0]) * if zug > 0. { u } else { 1. };
+                        fuge.set_scale(Vector3::new(mann + 0.07 + SAEGESTAMM - BOCK[0], 1., 1.));
+                    }
+                }
                 Stueck::Salzerei(x) => x.zeige(s),
                 Stueck::Webstuhl(x) => x.zeige(welt, b),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),

@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 /// Raise it whenever `gesehen` or `gedeckt` answer differently for the same shape.
-const FASSUNG: u64 = 1;
+const FASSUNG: u64 = 3;
 /// So many answers lie in the player's folder at most, about 40 MB.
 const HOECHSTENS: usize = 4000;
 
