@@ -152,8 +152,8 @@ impl Spiel {
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
-            t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
+            t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
         zeichenfaden::anlauf(self.zeichenfaden);

@@ -9,6 +9,7 @@ use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
 mod form;
+mod muehle;
 mod planen;
 mod rauch;
 mod waren;
@@ -51,6 +52,7 @@ pub struct Haus {
     rauch: Vec<Gd<GpuParticles3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
     schwung: f32,
+    muehle: Option<muehle::Triebwerk>,
     stufe: u64,
     weg: Option<Gd<MeshInstance3D>>,
     /// Leans at the eaves while the roof is laid.
@@ -104,8 +106,6 @@ impl Haus {
 pub struct Haeuser {
     /// The gate under the ram, and the seconds since the last blow.
     pub rammstoss: Option<(u32, f32)>,
-    /// How hard it blows, for the sails of the mill.
-    pub wind: f32,
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
@@ -222,6 +222,7 @@ impl Haeuser {
     /// Sails and wheels where they began, so that two pictures can be compared.
     #[cfg(werkzeug)]
     pub fn raeder_zurueck(&mut self) {
+        self.alle.values_mut().filter_map(|h| h.muehle.as_mut()).for_each(|m| m.zurueck());
         for (m, _) in self.alle.values_mut().filter(|h| h.schwung > 0.).flat_map(|h| &mut h.raeder) {
             m.set_rotation(Vector3::ZERO);
         }
@@ -284,7 +285,6 @@ impl Haeuser {
         geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
-            wind: 0.6,
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -607,6 +607,7 @@ impl Haeuser {
                         rauch,
                         raeder,
                         schwung: 0.,
+                        muehle: None,
                         stufe,
                         weg,
                         leiter,
@@ -734,7 +735,7 @@ impl Haeuser {
                 // The light at the altar never goes out.
                 Art::Stadtkirche => (0.55, 0.55),
                 // Somebody is at work in there.
-                Art::Backstube | Art::Schmiede if b.ruhe < 20. => (1., 1.),
+                Art::Backstube | Art::Schmiede | Art::Muehle if b.ruhe < 20. => (1., 1.),
                 Art::Wohnhaus => (0.08 + 0.16 * (b.saat % 5) as f32 / 4., 0.6),
                 _ => (0.02, 0.),
             };
@@ -839,10 +840,8 @@ impl Haeuser {
                         m.set_rotation(Vector3::new(0.36 * h.schwung * (h.auf * std::f32::consts::TAU / 0.8).sin(), 0., 0.));
                     }
                 }
-            } else if !h.raeder.is_empty() {
-                // The miller reefs his sails before a storm tears them off.
-                let zug = if b.art == Art::Muehle { (0.55 + 0.75 * self.wind).clamp(0.6, 1.7) } else { 1. };
-                let soll = zug * if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
+            } else if b.art != Art::Muehle && !h.raeder.is_empty() {
+                let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
                 for (m, achse) in &mut h.raeder {
                     m.rotate_object_local(*achse, h.schwung * dt * tempo);

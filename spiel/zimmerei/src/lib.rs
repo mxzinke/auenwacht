@@ -51,6 +51,7 @@ pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
+pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
 pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
 pub use weberei::{webrolle, webstueck};
@@ -750,13 +751,18 @@ mod tests {
             }
         }
         let m = baue(Muehle, 42);
-        assert_eq!(m.dreht.len(), 1);
+        assert_eq!(m.dreht.len(), 2);
+        // No corner of a wall lies where the cap begins: it would be wrung.
+        for n in m.nah.iter().chain(&m.fern) {
+            assert!(n.ort.iter().zip(&n.folge).all(|(p, &f)| p[1] < KAPPE_AB || f > 0.43), "{:?}", n.stoff);
+        }
         let d = &m.dreht[0];
         assert_eq!(d.achse, Z.ort());
         pruefe_teile(&d.netz);
         for &[x, y, z] in d.netz.iter().flat_map(|n| &n.ort) {
             assert!(d.ort[1] > x.hypot(y));
-            assert!(z + d.ort[2] > 3.95);
+            // All but the shaft stays clear of the gallery and of the sign below it.
+            assert!(z + d.ort[2] > 4.2 || x.hypot(y) < 0.24);
         }
     }
     fn pruefe_teile(netz: &[Netz]) {
