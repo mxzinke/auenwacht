@@ -16,7 +16,7 @@ void fragment() {
         vec4 f=trieb(UV,c);
         EMISSION=mond(f.rgb)*einfall;
         c=vec3(0.);
-        a=f.a;
+        a=f.a*(1.-welk);
     } else if (UV.x>0.) {
         vec4 f=texture(blatt,UV,-.6);
         // The card's own light and shade, softened so that the round crown leads.
@@ -81,7 +81,7 @@ void fragment() {
     NORMAL=n;
     FOG=ferne;
     ALBEDO=mond(c);
-    ALPHA=UV.x>1. ? a*maske(FRAGCOORD.xy) : a;
+    ALPHA=a;
     BLATTRAND(.39,.27,UV*vec2(textureSize(blatt,0)))
     BELICHTE_LAUB
 }

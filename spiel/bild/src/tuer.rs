@@ -126,6 +126,12 @@ impl Gang {
         weg.extend([rechts(h, fuss, true, 0.34), rechts(h, stufe, true, 0.24)]);
         (zu.distance_to(tor) < 4.).then(|| Self { haus: (id, nr), raus: true, weg, ort: innen, blick, tempo: SCHRITT, innen, fuss, hof, wartet: 0., spur: VecDeque::new() })
     }
+    /// Into a tent and out of it: no step and no frame, only the doorway between two flaps. `nr` keeps the tents apart.
+    pub fn zelt(id: u32, nr: u8, [tor, innen]: [Vector3; 2], hier: Vector3, blick: f32, raus: bool) -> Option<Self> {
+        let nah = Vector2::new(hier.x - tor.x, hier.z - tor.z).length() < 6.;
+        let (weg, ort, blick) = if raus { (vec![tor], innen, (tor - innen).x.atan2((tor - innen).z)) } else { (vec![innen, tor], hier, blick) };
+        nah.then(|| Self { haus: (id, nr), raus, weg, ort, blick, tempo: SCHRITT, innen, fuss: tor, hof: 0, wartet: 0., spur: VecDeque::new() })
+    }
     /// In the street already, some way behind where the rules went.
     pub fn hinterher(ort: Vector3, blick: f32, spur: VecDeque<Vector3>) -> Self {
         Self { haus: (0, 0), raus: true, weg: vec![], ort, blick, tempo: 0., innen: ort, fuss: ort, hof: 0, wartet: 0., spur }

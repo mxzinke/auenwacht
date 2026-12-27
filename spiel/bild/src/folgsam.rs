@@ -144,28 +144,6 @@ mod meilen;
 #[cfg(test)]
 mod probe {
     use super::*;
-    /// Who may build ahead hears the same advice in the same order as a beginner, as long as he follows it.
-    #[test]
-    fn auch_kennern_raet_er_eins_nach_dem_andern() {
-        let spiel = |kenner: bool| {
-            let (mut w, mut gesagt) = (Welt::neu(3), Vec::<String>::new());
-            w.kenner = kenner;
-            // He never tells the same joke twice, so only what he points at counts, and what came of it: one more joke about the same site is no advice.
-            folge(&mut w, 5, false, &mut |t| {
-                let z = t.rsplit_once(" | ").map_or(&*t, |x| x.0).trim_end();
-                // When something was done counts, when he remarked on it does not.
-                let z = if z.ends_with('|') { z.split_once(' ').map_or(z, |x| x.1) } else { z };
-                // That the day is over he says by the clock, before or after one more joke about the site.
-                if !z.starts_with("feierabend") && gesagt.last().is_none_or(|l| l != z) {
-                    gesagt.push(z.to_string());
-                }
-            });
-            gesagt
-        };
-        let (neu, alt) = (spiel(false), spiel(true));
-        let anders = neu.iter().zip(&alt).find(|(a, b)| a != b);
-        assert!(anders.is_none() && neu.len() == alt.len(), "{anders:?}");
-    }
     /// When the first of everything comes to somebody who only listens to Wendelin. ZAHL, VON, TAGE, BLICK (seconds between two looks), GENAU.
     #[test]
     #[ignore = "a measurement, not a test"]

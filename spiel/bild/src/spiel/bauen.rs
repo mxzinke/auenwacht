@@ -176,7 +176,7 @@ impl Spiel {
                     }
                     (Modus::Abriss, w) => {
                         self.strecke = None;
-                        self.rufe(if matches!(w, Wahl::Mensch(_)) { "Leute reißen wir nicht ab" } else { "Da steht nichts. Also fertig" });
+                        self.rufe(if matches!(w, Wahl::Mensch(_)) { "Wähle zum Abreißen ein Gebäude." } else { "Hier steht kein Gebäude zum Abreißen." });
                         self.klick("fehler");
                     }
                     (Modus::Versetzen(_), _) => self.klick("fehler"),
@@ -290,7 +290,7 @@ impl Spiel {
             None => return,
             // Only the copy is lost. The village goes on as before, and the line still lies there.
             Some(Err(())) => {
-                self.rufe("Mir ist der Plan in die Suppe gefallen. Zieht die Mauer bitte noch einmal.");
+                self.rufe("Die Mauer konnte nicht geplant werden. Zieh sie noch einmal.");
                 return self.klick("fehler");
             }
             Some(Ok(da)) => da,
@@ -322,7 +322,7 @@ impl Spiel {
         let baut = self.welt.bauten.iter().any(|b| b.wehr.as_ref().is_some_and(|w| w.steht.is_none()) && b.fortschritt < 1. && !b.abriss);
         if !baut && !gefragt {
             self.frage = Some((id, self.uhr));
-            self.fragt("Die ganze Mauer? Mitsamt den Türmen? Klickt noch mal. Ich schau so lang weg.".into());
+            self.fragt("Noch ein Klick und Ihr reißt die ganze Mauer samt Türmen ab. Ich schau so lang weg.".into());
             return "tafelAuf";
         }
         let _ = self.welt.befehl(Befehl::MauerWeg);
@@ -340,7 +340,7 @@ impl Spiel {
             return "";
         }
         if !self.welt.reissbar(id) {
-            self.rufe(if self.welt.bau(id).is_some_and(|b| b.art == Art::Burg) { "Die Burg? Da wohnst du" } else { "Die bleibt. Da schaut einer von oben zu" });
+            self.rufe(if self.welt.bau(id).is_some_and(|b| b.art == Art::Burg) { "Die Burg kannst du nicht abreißen." } else { "Dieses Gebäude kannst du nicht abreißen." });
             return "fehler";
         }
         let gefragt = self.frage.take().is_some_and(|f| f.0 == id);
@@ -375,12 +375,12 @@ impl Spiel {
         }
         let taler = w.kirchenangebot().into_iter().find(|a| matches!(b, Befehl::Kirche(k) if *k == a.0)).map_or(0, |a| a.1);
         let da = |x: Ware| w.gezaehlt(x)[0];
-        let fehlt: Vec<String> = preis.iter().filter(|p| da(p.0) < p.1 as u32).map(|p| format!("{} {}", p.1 as u32 - da(p.0), p.0.name())).collect();
+        let fehlt: Vec<String> = preis.iter().filter(|p| da(p.0) < p.1 as u32).map(|p| texte::stueck(p.1 as u32 - da(p.0), p.0)).collect();
         let viel: Vec<&str> = preis.iter().filter(|p| da(p.0) < 2 * p.1 as u32).map(|p| p.0.name()).chain((taler * 2 > w.taler).then_some("Taler")).collect();
         let wort = if !fehlt.is_empty() {
-            format!("Es fehlen noch {}. Trotzdem anfangen? Noch ein Klick.", texte::und(&fehlt.iter().map(String::as_str).collect::<Vec<_>>()))
+            format!("Für den Bau brauchst du noch {}. Klick noch einmal, um trotzdem anzufangen.", texte::und(&fehlt.iter().map(String::as_str).collect::<Vec<_>>()))
         } else if !viel.is_empty() {
-            format!("Das frisst mehr als die Hälfte: {}. Noch ein Klick, und es geht los.", texte::und(&viel))
+            format!("Von diesen Vorräten verbrauchst du mehr als die Hälfte: {}. Klick zur Bestätigung noch einmal.", texte::und(&viel))
         } else {
             return false;
         };
@@ -393,7 +393,7 @@ impl Spiel {
         if let Some(t) = &mut self.teile {
             t.tafel.aushang.zu();
         }
-        if self.vogt { self.sagt(was, 9.) } else { self.rufe("Noch ein Klick, und es kommt weg") }
+        if self.vogt { self.sagt(was, 9.) } else { self.rufe("Klick noch einmal, um den Abriss zu bestätigen.") }
     }
     /// Where the house in the hand would stand.
     pub(crate) fn hand(&self, art: Art, o: Ort) -> (Ort, f32, bool) {

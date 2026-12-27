@@ -1,6 +1,6 @@
 use godot::classes::{
     ArrayMesh, ShaderMaterial,
-    mesh::{ArrayType as A, PrimitiveType},
+    mesh::{ArrayCustomFormat, ArrayFormat, ArrayType as A, PrimitiveType},
 };
 use godot::prelude::*;
 
@@ -15,7 +15,15 @@ pub struct Netz {
     uv: Vec<Vector2>,
     /// Corner of a card that turns to the eye, in metres. A bough keeps its number and its root here.
     ecken: Vec<Vector2>,
+    /// Where a point goes as the eye comes closer, see `wandel`. Empty for whatever keeps its form.
+    ziele: Vec<Vector4>,
     kanten: Vec<i32>,
+}
+/// Over which distance a form unfolds: into the leaves seen from close by, or into the boughs seen from the middle.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Stelle {
+    Nah = 1,
+    Fern = 3,
 }
 impl Netz {
     pub fn punkt(&mut self, p: Vector3, n: Vector3, c: Color, uv: Vector2) -> i32 {
@@ -29,11 +37,36 @@ impl Netz {
         self.ecken.push(ecke);
         self.orte.len() as i32 - 1
     }
+    /// `self` as it looks from further off, `nah` the same points from closer by: the shader takes one over into the other.
+    /// `doppelt`: from afar it lies exactly under another piece, so there it is not drawn at all.
+    pub fn wandel(&mut self, fern: &Self, nah: &Self, wo: Stelle, doppelt: bool) {
+        assert_eq!(fern.kanten, nah.kanten);
+        let ab = self.orte.len();
+        self.ziele.resize(ab, Vector4::ZERO);
+        for (i, (&p, &q)) in fern.orte.iter().zip(&nah.orte).enumerate() {
+            let heller = (nah.farben[i].g / fern.farben[i].g - 1.).clamp(-0.5, 0.5);
+            let w = (wo as i32 as f32 + heller) * if doppelt { -1. } else { 1. };
+            self.ziele.push(Vector4::new(q.x - p.x, q.y - p.y, q.z - p.z, w));
+        }
+        self.kanten.extend(fern.kanten.iter().map(|k| k + ab as i32));
+        self.orte.extend(&fern.orte);
+        self.normalen.extend(&fern.normalen);
+        self.farben.extend(&fern.farben);
+        self.uv.extend(&fern.uv);
+        self.ecken.extend(&fern.ecken);
+    }
     pub fn dreieck(&mut self, a: i32, b: i32, c: i32) {
         self.kanten.extend([a, b, c]);
     }
     pub fn viereck(&mut self, a: i32, b: i32, c: i32, d: i32) {
         self.kanten.extend([a, b, c, a, c, d]);
+    }
+    pub fn deckung_ab(&mut self, punkt: usize, a: f32) {
+        self.farben.iter_mut().skip(punkt).for_each(|f| f.a = a);
+    }
+    #[cfg(test)]
+    pub fn beginnt_mit(&self, b: &Self) -> bool {
+        self.orte.starts_with(&b.orte) && self.farben.starts_with(&b.farben) && self.uv.starts_with(&b.uv) && self.ecken.starts_with(&b.ecken)
     }
     #[cfg(test)]
     pub fn dreiecke(&self) -> usize {
@@ -50,6 +83,7 @@ impl Netz {
         n
     }
     pub fn dazu(&mut self, b: Self) {
+        debug_assert!(b.ziele.is_empty());
         let ab = self.orte.len() as i32;
         self.kanten.extend(b.kanten.iter().map(|k| k + ab));
         self.orte.extend(b.orte);
@@ -100,7 +134,15 @@ impl Netz {
             daten.set(A::TEX_UV2.ord() as usize, &PackedVector2Array::from(self.ecken.as_slice()).to_variant());
         }
         let mut m = ArrayMesh::new_gd();
-        m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &daten);
+        if self.ziele.is_empty() {
+            m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &daten);
+        } else {
+            let mut ziele: Vec<f32> = self.ziele.iter().flat_map(|z| [z.x, z.y, z.z, z.w]).collect();
+            ziele.resize(self.orte.len() * 4, 0.);
+            daten.set(A::CUSTOM0.ord() as usize, &PackedFloat32Array::from(ziele).to_variant());
+            let art = ArrayFormat::from_ord((ArrayCustomFormat::RGBA_FLOAT.ord() as u64) << ArrayFormat::CUSTOM0_SHIFT.ord());
+            m.add_surface_from_arrays_ex(PrimitiveType::TRIANGLES, &daten).flags(art).done();
+        }
         m.surface_set_material(0, stoff);
         m
     }

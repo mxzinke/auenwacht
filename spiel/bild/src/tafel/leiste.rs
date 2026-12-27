@@ -37,7 +37,7 @@ impl Tafel {
                 z.add_child(&k);
             }
             if s.bereit {
-                z.add_child(&w.bild(bild("knopf", if s.zu { "ring" } else { "mauer" }), 46., if s.zu { "Rundum zu" } else { "Die Mauer hat noch eine Lücke" }));
+                z.add_child(&w.bild(bild("knopf", if s.zu { "ring" } else { "mauer" }), 46., if s.zu { "Rundum zu" } else { "Der Mauerring hat noch eine Lücke." }));
                 w.zugzahlen(&mut z, &s, true);
             }
             z.add_child(&w.knopf(bild("knopf", "zurueck"), 52., false, "Eine Ecke zurück", Wunsch::ZugZurueck));
@@ -80,7 +80,7 @@ impl Tafel {
             let ziel = welt.naechster_rang().map_or("", |r| r.name());
             let soll = bed.iter().find(|b| b.was == "leute").map(|b| b.soll);
             let (zahl, wort) = match soll {
-                Some(s) => (format!("{koepfe}/{s:.0}"), format!("So viele wohnen hier. Für „{ziel}“ braucht es {s:.0}.")),
+                Some(s) => (format!("{koepfe}/{s:.0}"), format!("{ziel} erreichst du ab {s:.0} Einwohnern.")),
                 None => (koepfe.to_string(), "So viele wohnen hier".to_string()),
             };
             k.add_child(&w.leutezahl(welt, &zahl, &wort));
@@ -88,7 +88,7 @@ impl Tafel {
             let mut k = w.zeile(8);
             k.add_child(&w.bild(bild("grund", if laune > 0. { "dank" } else { "groll" }), 26., ""));
             k.add_child(&w.balken((laune + 1.) / 2., 150., 13., launenfarbe(laune)));
-            w.sag(&k.clone().upcast(), "Stimmung im Dorf. Wer satt, warm und trocken ist, brummt weniger.");
+            w.sag(&k.clone().upcast(), "Der Balken zeigt die Stimmung im Dorf. Genug Essen und warme Häuser helfen.");
             s.add_child(&k);
             if aufstieg.is_some() || bed.iter().any(|b| b.was != "leute") {
                 let mut k = w.zeile(8);
@@ -133,7 +133,7 @@ impl Tafel {
                 }
                 // Everything done, and the feast is in the evening.
                 if let Some(tage) = aufstieg {
-                    let wort = format!("Alles beisammen. Bleibt es so, wird {} um 17 Uhr gefeiert.", texte::in_tagen(tage));
+                    let wort = format!("Sind die Bedingungen um 17 Uhr noch erfüllt, feiern die Leute den Aufstieg zum Rang „{}“.", texte::in_tagen(tage));
                     let mut u = w.zeile(3);
                     u.add_child(&w.bild(bild("lage", "wartet"), 30., ""));
                     u.add_child(&w.text("17 Uhr", 16, true));
@@ -207,8 +207,8 @@ impl Tafel {
                         // From the height of summer on it is the winter that counts.
                         let winter = match welt.holz_fehlt() {
                             _ if welt.jahresgang() < 0.375 => String::new(),
-                            n if n > 0 => format!("\nBis zum Frühling fehlen noch {n}."),
-                            _ => "\nReicht bis zum Frühling.".into(),
+                            n if n > 0 => format!("\nBis zum Frühling brauchen wir noch {n} Bündel Brennholz."),
+                            _ => "\nDas Brennholz reicht voraussichtlich bis zum Frühling.".into(),
                         };
                         format!("{winter}\n{lager} im Lager, {haus} in den Häusern.")
                     }
@@ -219,7 +219,7 @@ impl Tafel {
                 if bau + still > 0 {
                     knapp(&p);
                     if bau > 0 {
-                        not += &format!("\nAm Bau fehlen noch {bau}.");
+                        not += &format!("\nDie Baustellen brauchen noch {bau} Stück.");
                     }
                     if still > 0 {
                         not += &if still == 1 { "\nEin Betrieb steht deshalb still.".to_string() } else { format!("\n{still} Betriebe stehen deshalb still.") };
@@ -262,13 +262,13 @@ impl Tafel {
                 }
                 let wann = texte::in_tagen(welt.zahltag_in());
                 t.hinweis(&umbrich(&if sold > 0 {
-                    format!("Zahltag ist {wann}. Uns fehlen {sold} Taler.\nKlick zeigt, wo das Geld bleibt.")
+                    format!("Der Sold ist {wann} fällig. Klick für die Abrechnung, uns fehlen noch {sold} Taler.")
                 } else {
-                    "Taler. Klick zeigt, wo sie bleiben.".into()
+                    "Klick hier, um deine Einnahmen und Ausgaben zu sehen.".into()
                 }));
                 w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Beutel)));
             } else {
-                w.sag(&t.clone().upcast(), "Taler. Mehr davon gibt es am Markttag, wenn wir etwas verkaufen.");
+                w.sag(&t.clone().upcast(), "Auf dem Markt kannst du Waren verkaufen, um Taler einzunehmen.");
             }
             z.add_child(&t);
             for (x, n, kommt) in not.into_iter().filter(|x| x.1 > 0) {
@@ -282,9 +282,11 @@ impl Tafel {
                 let versorgt = x != Ware::Waffen || welt.spiesse_fehlen() == 0;
                 let hilfe = rat::abhilfe(welt, x, if x == Ware::Waffen { welt.spiesse_fehlen() } else { n.min(6) }, 2);
                 let (wort, tu) = match (hilfe, welt.bringt_wann(x)) {
-                    _ if x == Ware::Waffen && weg > 0 && versorgt => (format!("{weg} sind auf dem Weg zum Turm"), Wunsch::Blatt(Some(Blatt::Regal))),
+                    _ if x == Ware::Waffen && weg > 0 && versorgt => {
+                        (format!("Für die Wache gibt es noch {weg} Stück im Vorrat oder in Lieferungen."), Wunsch::Blatt(Some(Blatt::Regal)))
+                    }
                     (_, Some((tag, _))) if kommt > 0 && versorgt => {
-                        (format!("{wer}. Bestellt, kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal)))
+                        (format!("{wer}. Die Bestellung kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal)))
                     }
                     (Some(r), _) => {
                         let klick = match &r.tu {
@@ -293,7 +295,7 @@ impl Tafel {
                         };
                         (format!("{wer}.\nKlick: {klick}"), r.tu)
                     }
-                    _ => (format!("{wer}. Es ist schon etwas in Arbeit."), Wunsch::Blatt(Some(Blatt::Regal))),
+                    _ => (format!("{wer}. Klick hier, um die Vorräte zu prüfen."), Wunsch::Blatt(Some(Blatt::Regal))),
                 };
                 let mut b = w.knopf(ware(x), 44., false, &wort, tu);
                 if kommt == 0 {
@@ -347,7 +349,7 @@ impl Tafel {
                     welt.jahr() + 1,
                     texte::JAHRESZEIT[jz],
                     welt.tag() % 4 + 1,
-                    if welt.strenger_winter() { "\nStrenger Winter: mehr Brennholz" } else { "" }
+                    if welt.strenger_winter() { "\nIm strengen Winter brauchst du mehr Brennholz." } else { "" }
                 ),
             );
             let mut n = w.bild(bild("zeit", "zeiger"), 92., "");
@@ -373,7 +375,7 @@ impl Tafel {
                 // Once a year the fourth is more than that.
                 let reichstag = k == 3 && jz as u32 == regeln::kirche::REICHSTAG / 4 && welt.rang >= regeln::wunsch::Rang::Reichsstadt;
                 let mut p = if reichstag {
-                    w.bild(bild("rang", "reichsstadt"), 29., "Reichstag. Und Markttag, damit es sich lohnt")
+                    w.bild(bild("rang", "reichsstadt"), 29., "Zum Reichstag findet auch ein Markt statt.")
                 } else {
                     w.bild(if k == 3 { bild("knopf", "markt") } else { bild("rahmen", "balken_voll") }, if k == 3 { 25. } else { 12. }, if k == 3 { "Markttag" } else { "" })
                 };
@@ -512,7 +514,7 @@ impl Tafel {
                 bild("knopf", "abriss"),
                 px,
                 s.modus == Modus::Abriss,
-                "Klick zum Abreißen aufs Haus. Wir retten, was heil bleibt.",
+                "Klick auf das Gebäude, das du abreißen willst. Die Leute retten brauchbares Material.",
                 Wunsch::Modus(if s.modus == Modus::Abriss { Modus::Schau } else { Modus::Abriss }),
             ));
             if wache {
@@ -520,7 +522,7 @@ impl Tafel {
                     bild("knopf", "wache"),
                     px,
                     s.modus == Modus::Wache,
-                    "Alle Wachen dorthin: klick auf die Stelle",
+                    "Klick auf die Stelle, an der sich alle Wachen sammeln sollen.",
                     Wunsch::Modus(if s.modus == Modus::Wache { Modus::Schau } else { Modus::Wache }),
                 ));
             }

@@ -164,7 +164,7 @@ impl Welt {
         })
     }
     pub(crate) fn eis_sekunde(&mut self, takt: u64) {
-        self.eis = self.eis_um(self.zeit);
+        self.eis = self.eis_um(self.uhr());
         if self.eis.dick <= 0. {
             if self.bahn.take().is_some() {
                 self.bauten.iter_mut().for_each(|b| b.loch = [0; 2]);
@@ -173,7 +173,7 @@ impl Welt {
             if self.bahn.is_none() && takt.is_multiple_of(120) {
                 self.bahn = self.bahn_suchen();
             }
-            let schnee = wetter::front((self.zeit / TAG as f64 * 24.) as f32);
+            let schnee = wetter::front((self.uhr() / TAG as f64 * 24.) as f32);
             if let Some(b) = &mut self.bahn {
                 b.glatt = (b.glatt - 0.0004 - 0.004 * schnee).max(0.);
             }
