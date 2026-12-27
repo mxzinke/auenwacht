@@ -65,6 +65,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
 - `spuren` sagt, wie viele Plätze im Ring der Abdrücke schon vergeben waren (24576 sind es), wo die letzten zwölf sind und wo die Fährte der Wölfe läuft.
+- Was die Maus zeigt, ohne zu klicken: `wahl haus ID|mensch WER|platz X Z|gebiet X Z|nichts` wählt aus, `modus bau ART|reihe ART|mauer|wache|abriss|revier HAUS|karte|ware NAME|schau` nimmt etwas in die Hand, `ueber X Z` legt den Zeiger auf diese Stelle, `hand ART` auf den nächsten Platz, der geht. `posten WER X Z` schickt eine Wache hin. Hinter `modus` erst `warte 2`, dann `wahl`.
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
 

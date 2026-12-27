@@ -90,7 +90,7 @@ use hausbuchtexte::{Kapitel, Seite};
 use landschaft::profil;
 use landschaft::{Belag, Flaeche, Landschaft};
 use platzsuche::Frage;
-use regeln::bauen::REVIER;
+use regeln::bauen::REVIER as WEITE;
 use regeln::leute::Rolle;
 use regeln::tal::ARTEN;
 use regeln::welt::Was;
