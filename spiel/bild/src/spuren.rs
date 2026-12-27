@@ -24,7 +24,7 @@ impl Umstand {
         Self { jahreszeit, zwiebeln: welt.strenger_winter(), blueht: Natur::Blumen.zeit_im_jahr(welt.zeit) }
     }
 }
-/// How many of the plants in the flower boxes are out, 0 to 1.
+/// How many of the plants in the flower boxes are out, 0 to 1. Below zero: nobody looks after them, not even in winter.
 pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
     if b.art == Art::Foerster {
         // The young trees in the nursery, with those of the forest.
@@ -35,7 +35,7 @@ pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
         Art::Wohnhaus => welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer || h.hunger >= 1. { 0. } else { (0.62 + h.laune * 0.6).clamp(0.12, 1.) }),
         _ => 0.8,
     };
-    jahr * laune
+    if laune == 0. { -0.5 } else { jahr * laune }
 }
 /// Rows of logs in the rack: one for every load that is really there.
 pub fn scheite(b: &Bau) -> u8 {
@@ -135,15 +135,15 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
                 her(Spur::Spielzeug, -x - x.signum() * 0.2, t + 0.55, 0.3);
             }
             let stelle = |name: &str| plan.plaetze.iter().find(|p| p.name == name).map(|p| Vector3::from_array(p.ort));
-            if let Some(p) = stelle("schwelle") {
-                let hoch = |y: f32| Transform3D::new(Basis::IDENTITY, p + Vector3::new(0., y, 0.055));
+            if let Some(p) = stelle("kranz") {
+                let hier = Transform3D::new(Basis::IDENTITY, p);
                 if trauer {
-                    v.push((Spur::Trauerflor, hoch(2.2)));
+                    v.push((Spur::Trauerflor, hier));
                 } else if froh {
                     let k = if um.blueht { [2, 2, 1, 0][um.jahreszeit as usize % 4] } else { 0 };
                     if um.jahreszeit >= 2 || nr % 2 == 0 {
                         // Over the door, for the leaf swings in.
-                        v.push((Spur::Kranz(k), hoch(2.2)));
+                        v.push((Spur::Kranz(k), hier));
                     }
                 }
             }

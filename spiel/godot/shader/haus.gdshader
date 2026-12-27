@@ -129,10 +129,22 @@ void vertex() {
 		// It always grows on the front, so away from the wall is z.
 		VERTEX.z+=boe*(.018+.014*sin(VERTEX.y*2.3-TIME*2.1))*(.5+.5*sin(TIME*5.3+dot(floor(VERTEX*9.),vec3(1.7,2.3,.9))));
 	} else if(UV2.y==6. && UV.x>=300.) {
-		// One plant of a flower box: it nods from its root, that stands .1 above the box.
-		float nr=floor((UV.x-497.5)/5.);
-		VERTEX.xz+=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz*(.012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
-		if(fract(nr*.618+.07)>=bluete) VERTEX=vec3(0.);
+		// One plant of a flower box. Older ones nod as a whole, those in a pot (Werk::topf) bend from their root: UV.y tells
+		// which part this is and how far from the root.
+		float nr=floor((UV.x-497.5)/5.), los=fract(nr*.618+.07), teil=floor(UV.y*.01);
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
+		VERTEX.xz+=w*(teil>0. ? (UV.y-100.*teil)*2.*(.05+.07*sin(TIME*3.1+nr*1.3+UV.y*6.)) : .012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
+		if(teil==3.) {
+			// Fir for the cold months, where somebody looks after the box.
+			if(bluete<0. || jahresgang>.02+.03*los && jahresgang<.72+.02*los) VERTEX=vec3(0.);
+		} else if(los>=bluete) VERTEX=vec3(0.);
+		else if(teil==2.) {
+			// Primroses and violets in spring, asters and heather in autumn, in between what the house has chosen.
+			vec3 frueh=los<.45 ? vec3(.68,.47,.05) : los<.75 ? vec3(.68,.64,.52) : vec3(.24,.17,.60);
+			vec3 spaet=los<.35 ? vec3(.46,.13,.03) : los<.7 ? vec3(.33,.09,.42) : vec3(.55,.30,.46);
+			float hell=max(COLOR.r,max(COLOR.g,COLOR.b))*1.5;
+			COLOR.rgb=mix(mix(frueh*hell,COLOR.rgb,smoothstep(.15,.22,jahresgang+.03*los)),spaet*hell,smoothstep(.48,.55,jahresgang+.04*los));
+		}
 	} else if(UV2.y==6. && weht(UV.x)) wehe(UV.x,UV.y,wind,MODEL_MATRIX,VERTEX,NORMAL);
 	else if(UV2.y==7. && UV.x<-900.) {
 		// A weathercock (Werk::windfahne): u and v say how far this corner is from the pin. He looks into the wind,

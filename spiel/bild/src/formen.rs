@@ -763,7 +763,9 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
         s.ort.extend(n.ort.iter().map(|p| Vector3::from_array(*p)));
         // Plants throw no shadow while they are gone. The same share as in haus.gdshader.
         // Flags carry their mark below zero, so that their shadow turns with the wind too.
-        let pflanze = |u: f32| match u * 0.5 {
+        // Fir that is only there in winter throws none: it would lie there all summer.
+        let pflanze = |u: f32, v: f32| match u * 0.5 {
+            _ if u >= 600. && v >= 600. => 2.,
             // Young trees: what is green in winter never goes.
             u if (1000. ..1800.).contains(&u) => {
                 if u < 1745. {
@@ -772,12 +774,15 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
                     -1.
                 }
             }
-            u if u >= 300. => (((u - 497.5) / 5.).floor() * 0.618 + 0.07).fract(),
+            u if (300. ..1000.).contains(&u) => (((u - 497.5) / 5.).floor() * 0.618 + 0.07).fract(),
             u if (32. ..272.).contains(&u) => -u,
             _ => -1.,
         };
         s.folge.extend(
-            n.folge.iter().zip(&n.uv).map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0]) } else { -1. })),
+            n.folge
+                .iter()
+                .zip(&n.uv)
+                .map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0], uv[1]) } else { -1. })),
         );
         s.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         if n.stoff == zimmerei::Stoff::Glas {
