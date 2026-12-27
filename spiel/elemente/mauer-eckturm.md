@@ -44,6 +44,7 @@ fels    | mauer-b2-2   | uhr 1 11 1; trocken; warte 12; am 499 0 0 200 14 .5
 umbau   | mauer-leid-1 | uhr 1 11 1; trocken; warte 12; am 452 0 0 180 9 .7
 schnee  | mauer-b2-2   | uhr 3 8 1; schneefall; warte 12; am 471 2.5 0 180 12 .9
 nacht   | mauer-b2-1   | uhr 1 23.5 1; warte 20; am 464 0 0 180 10 .5
+wind    | ring         | uhr 0 10 1; trocken; wind 2.4 30; warte 12; sicht 50.96 -40.34 -67 45 .5
 weit    | mauer-b2-1   | uhr 1 11 1; trocken; warte 12; am 464 0 0 180 60 .5
 ```
 
@@ -58,15 +59,17 @@ weit    | mauer-b2-1   | uhr 1 11 1; trocken; warte 12; am 464 0 0 180 60 .5
 | | Antwort | Ansicht |
 |---|---|---|
 | Wetter | Regen dunkelt Stein und Holz, Schnee liegt auf Zinnen, Gang, Geländer und Dach. Unter dem Dach bleibt der Gang frei | schnee |
-| Wind | nur Wimpel und Banner, siehe Offen | |
+| Wind | Wimpel und Banner wehen, hängen bei Flaute (Form und Bewegung: Blatt `burg-tuerme`). Sonst bewegt sich nichts | wind |
 | Jahreszeit | Efeu bleibt grün, der Bach im Bogen friert zu, Grasbüschel verschneien | schnee |
 | Uhrzeit | Laternen auf dem Gang und an der Turmtür brennen ab der Dämmerung, Wachen tragen eigene | nacht |
 | Nachbarn | Fels, See und Bach (`auslauf`, `durchlass`), Tore ohne Gehrung, Stufe am Turm bei Gefälle. Liegt ein Stamm dort, wo die Mauer fertig wird, rollt er an ihren Fuß (`karte_pruefen`), sonst liefe der Träger in die Wand | see, fels, stein |
 
 Geteilt mit anderen: Die Schneekante in `schnee.rs` gilt jetzt auch für fast flache Traufen, bei allen Dächern. Alle Mauerstücke haben denselben Ziegelbrand (`haeuser.rs`). `tuer.rs` dient auch Häusern und Gasthof.
 
+Kosten: gegenüber dem Stand vor dem 27.12. je Mauerstück nah höchstens 44 und fern 26 bis 51 Dreiecke mehr, kein neuer Durchgang. Mit `passe` nicht gemessen.
+
 ## Offen
 
-- Wimpel und Banner auf Turm und Mauer stehen hier starr. Der Zweig `element/burg-tuerme` bewegt sie, ohne dass die Mauer etwas ändern muss (gleiche Funktionen `wimpel` und `langbanner`). Nach dem Zusammenfügen bei Sturm ansehen.
 - Heu und Fässer unter dem Gang der Palisade bekommen Schnee, obwohl Bretter darüber liegen. Der Shader kennt kein Dach aus Brettern. Vorschlag: `kram` dort als überdacht kennzeichnen.
 - Bauleute am Bach stehen bis zu den Knien im Wasser, die Böcke auch. Vorschlag: dort von außen oder von der Rüstung arbeiten lassen.
+- Wo ein Räuber an Pforte oder Bach in die Palisade haut, sieht man nur den fertigen Bruch, keine Kerben davor. Vorschlag: `reihe` gibt Ort und Nummer ihrer Stämme heraus, `hiebe` baut darauf.
