@@ -10,7 +10,7 @@ use std::f32::consts::TAU;
 use zimmerei::glockenturm::{GLOCKE_NR, KLOEPPEL_NR, LAEUTRAD, SEIL_NR};
 
 /// How far the rope goes down from the middle of a pull. Also in `laeuten` in bewegung/arbeit.py.
-const HUB: f32 = 0.27;
+const HUB: f32 = 0.25;
 /// As far as the clapper can move inside.
 const SPIEL: f32 = 0.43;
 /// How soon it is rung up, and how slowly it comes to rest.

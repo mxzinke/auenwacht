@@ -779,6 +779,10 @@ class Pose:
                 hand = rahmen(ziel - self.p[b], Y) @ basis.T
             if not clip["geraet"]:
                 hand = r @ basis.T
+            if self.name == "laeuten":
+                # The fist lies in line with the forearm, half way between it and the rope.
+                self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
+                hand = rahmen(einheit(ziel - self.p[b + 1]) + r[:, 2] * 0.5, Y) @ basis.T
             if (
                 self.name.startswith("paartanz")
                 or self.name == "schoepfen"

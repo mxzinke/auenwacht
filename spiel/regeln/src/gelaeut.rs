@@ -6,12 +6,12 @@ use crate::{Ort, TAG, Welt, abstand};
 
 /// Where the rope hangs in the plan of the tower, and where he stands who pulls it. Also in zimmerei/src/glockenturm.rs.
 pub const SEIL: Ort = [-1.525, 1.458];
-const PLATZ: Ort = [-1.837, 1.638];
+const PLATZ: Ort = [-1.794, 1.613];
 /// Seconds from one pull to the next (`laeuten` in bewegung/arbeit.py), and how many there are.
 pub const ZUG: f32 = 2.2;
 const ZUEGE: f32 = 7.;
 /// So long before the hour somebody is sent for, and nobody comes from further away.
-const VORLAUF: f32 = 32.;
+const VORLAUF: f32 = 40.;
 const WEIT: f32 = 60.;
 
 impl Welt {

@@ -117,7 +117,7 @@ fn einer_zieht_am_seil() {
         }
     }
     let soll = [(2, 12.), (2, 18.), (3, 8.), (3, 12.), (3, 17.)];
-    assert!(wann.len() == soll.len() && wann.iter().zip(soll).all(|(a, b)| a.0 == b.0 && (0. ..0.35).contains(&(a.1 - b.1))), "{wann:?}");
+    assert!(wann.len() == soll.len() && wann.iter().zip(soll).all(|(a, b)| a.0 == b.0 && (0. ..0.2).contains(&(a.1 - b.1))), "{wann:?}");
 }
 #[test]
 fn kirchweih_kostet_taler_und_bringt_ein_fest() {

@@ -25,7 +25,7 @@ const ROLLENHOCH: f32 = OBEN - 0.42;
 /// The place on the ground stands in regeln/src/gelaeut.rs as well.
 const SEILSEITE: f32 = -FRAC_PI_3;
 /// So high is the thick woollen grip in the middle of a pull, and how long. Hands: `laeuten` in bewegung/arbeit.py.
-pub const GRIFF: f32 = 1.5;
+pub const GRIFF: f32 = 1.34;
 /// Everything that moves, in this order in `Bau::dreht`.
 pub const GLOCKE_NR: usize = 0;
 pub const KLOEPPEL_NR: usize = 1;

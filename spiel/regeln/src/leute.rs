@@ -360,6 +360,7 @@ impl Wirkung {
             | Entasten(..)
             | Festbau(..)
             | Festheben(..)
+            | Gelaeut(_)
             | Reigen(..)
             | Gespann(_, crate::gespann::Schirr::Zurueck)
             | Stube(..)
