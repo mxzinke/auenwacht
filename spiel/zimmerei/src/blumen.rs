@@ -159,8 +159,9 @@ impl Werk {
             let t = u.kreuz(d);
             let wuchs = 0.8 + 0.35 * ((dreh * 7. + k as f32 * 2.3).sin() * 0.5 + 0.5);
             let c = c * (0.8 + 0.45 * ((dreh * 3. + k as f32 * 1.7).sin() * 0.5 + 0.5));
-            let m = b + d * (r * 0.72) + u * (r * 0.16);
-            self.blatt4(c, [b, m + t * (r * 0.52), b + d * (r * 1.25 * wuchs) + u * (r * 0.3), m - t * (r * 0.52)], seite);
+            // Wide near its rim, so that the five close to a round.
+            let m = b + d * (r * 0.8) + u * (r * 0.18);
+            self.blatt4(c, [b, m + t * (r * 0.6), b + d * (r * 1.14 * wuchs) + u * (r * 0.27), m - t * (r * 0.6)], seite);
         }
     }
     /// The yellow in the middle of it.

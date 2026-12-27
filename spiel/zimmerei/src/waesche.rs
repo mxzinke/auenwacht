@@ -16,14 +16,15 @@ type Bahn = ([f32; 2], [f32; 2], [f32; 2]);
 struct Stueck(f32, &'static [Bahn]);
 const LAKEN: Stueck = Stueck(0.92, &[([-0.45, 0.45], [-0.44, 0.44], [0., 1.18])]);
 const TUCH: Stueck = Stueck(0.46, &[([-0.22, 0.22], [-0.21, 0.21], [0., 0.44])]);
+const HANDTUCH: Stueck = Stueck(0.34, &[([-0.16, 0.16], [-0.155, 0.155], [0., 0.68])]);
 /// By the shoulders, so the sleeves hang down beside it.
 const HEMD: Stueck = Stueck(0.74, &[([-0.2, 0.2], [-0.25, 0.25], [0., 0.86]), ([-0.33, -0.19], [-0.37, -0.25], [0.02, 0.6]), ([0.19, 0.33], [0.25, 0.37], [0.02, 0.6])]);
 /// By the waistband.
-const HOSE: Stueck = Stueck(0.5, &[([-0.2, 0.2], [-0.23, 0.23], [0., 0.26]), ([-0.23, -0.01], [-0.22, -0.07], [0.26, 0.92]), ([0.01, 0.23], [0.07, 0.22], [0.26, 0.92])]);
+const HOSE: Stueck = Stueck(0.5, &[([-0.2, 0.2], [-0.23, 0.23], [0., 0.26]), ([-0.23, -0.01], [-0.22, -0.07], [0.22, 0.92]), ([0.01, 0.23], [0.07, 0.22], [0.22, 0.92])]);
 const ROCK: Stueck = Stueck(0.78, &[([-0.17, 0.17], [-0.39, 0.39], [0., 0.98])]);
 const SCHUERZE: Stueck = Stueck(0.56, &[([-0.27, 0.27], [-0.25, 0.25], [0., 0.62])]);
 /// Each by its top, the foot to one side.
-const STRUMPF: Stueck = Stueck(0.24, &[([-0.06, 0.06], [-0.05, 0.05], [0., 0.42]), ([-0.05, 0.05], [-0.04, 0.15], [0.42, 0.52])]);
+const STRUMPF: Stueck = Stueck(0.24, &[([-0.06, 0.06], [-0.05, 0.05], [0., 0.42]), ([-0.05, 0.05], [-0.04, 0.15], [0.4, 0.51])]);
 
 const ROT: V = V(0.95, 0.2, 0.1);
 const OCKER: V = V(1.3, 0.82, 0.28);
@@ -32,7 +33,7 @@ const MOOS: V = V(0.42, 0.52, 0.2);
 /// What a household has to wash. A home takes one of them by its seed.
 const LEINEN_VOLL: [&[(&Stueck, V)]; 3] = [
     &[(&HEMD, LEINEN), (&STRUMPF, ROT), (&STRUMPF, ROT), (&LAKEN, LEINEN), (&HOSE, NATUR), (&TUCH, BLAU), (&HEMD, OCKER)],
-    &[(&ROCK, BLAU), (&HEMD, LEINEN), (&TUCH, LEINEN), (&TUCH, NATUR), (&TUCH, LEINEN), (&HOSE, MOOS), (&SCHUERZE, LEINEN), (&STRUMPF, OCKER), (&STRUMPF, OCKER)],
+    &[(&ROCK, BLAU), (&HEMD, LEINEN), (&TUCH, LEINEN), (&HANDTUCH, NATUR), (&TUCH, ROT), (&HOSE, MOOS), (&SCHUERZE, LEINEN), (&STRUMPF, OCKER), (&STRUMPF, OCKER)],
     &[(&LAKEN, LEINEN), (&ROCK, ROT), (&SCHUERZE, NATUR), (&HEMD, LEINEN), (&STRUMPF, BLAU), (&STRUMPF, BLAU), (&HEMD, MOOS)],
 ];
 

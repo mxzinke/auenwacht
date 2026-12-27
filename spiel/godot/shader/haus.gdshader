@@ -136,7 +136,7 @@ void vertex() {
 		VERTEX.xz+=w*(teil>0. ? (UV.y-100.*teil)*2.*(.05+.07*sin(TIME*3.1+nr*1.3+UV.y*6.)) : .012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
 		if(teil==3.) {
 			// Fir for the cold months, where somebody looks after the box.
-			if(bluete<0. || jahresgang>.02+.03*los && jahresgang<.72+.02*los) VERTEX=vec3(0.);
+			if(bluete<0. || jahresgang>.02+.03*los && jahresgang<.67+.02*los) VERTEX=vec3(0.);
 		} else if(los>=bluete) VERTEX=vec3(0.);
 		else if(teil==2.) {
 			// Primroses and violets in spring, asters and heather in autumn, in between what the house has chosen.

@@ -63,42 +63,71 @@ fn figur(herr: usize) -> Vec<(V, Vec<Eck>)> {
         }
     }
 }
+/// The part of a convex piece in which coordinate `k` lies between `von` and `bis`.
+fn streifen(p: &[Eck], k: usize, [von, bis]: [f32; 2]) -> Vec<Eck> {
+    let mut p = p.to_vec();
+    for (grenze, s) in [(von, 1.), (bis, -1.)] {
+        let innen = |q: Eck| (q[k] - grenze) * s;
+        let mut neu = vec![];
+        for (i, &a) in p.iter().enumerate() {
+            let b = p[(i + 1) % p.len()];
+            let (x, y) = (innen(a), innen(b));
+            if x >= 0. {
+                neu.push(a);
+            }
+            if x * y < 0. {
+                let t = x / (x - y);
+                neu.push([0, 1].map(|j| a[j] + (b[j] - a[j]) * t));
+            }
+        }
+        p = neu;
+    }
+    p
+}
 /// A cloth on a crossbar, to be seen from both sides. The wrong way up, if it is no longer his.
 fn tuch(w: &mut Werk, herr: usize, oben: f32, b: f32, h: f32, verkehrt: bool) {
-    let n = if w.nah { 9 } else { 2 };
-    let spalten: &[f32] = if w.nah { &[-0.5, -0.41, -0.27, -0.14, 0., 0.14, 0.27, 0.41, 0.5] } else { &[-0.5, -0.41, 0.41, 0.5] };
-    // `s` is the side it is seen from, `d` how far paint and seam stand out there.
+    let zeilen = if w.nah { 9 } else { 2 };
+    let spalten: &[f32] = if w.nah { &[-0.5, -0.41, -0.27, -0.14, 0., 0.14, 0.27, 0.41, 0.5] } else { &[-0.5, 0.5] };
+    // `s` is the side it is seen from, `d` how far the paint stands out there.
     let hin = |x: f32, t: f32, s: f32, d: f32| {
-        // The part farther down swings more, whatever is painted on it.
         let (x, t) = if verkehrt { (-x, 1. - t) } else { (x, t) };
-        V(x * b, oben - h * t, 0.066 + s * d + 0.03 * (1. + (t * 5. + x * 7.).sin()) * t)
+        // The tails of one that hangs on its head fall over the bar.
+        let (t, davor) = if t < 0. { (-t, 0.04) } else { (t, 0.) };
+        // The part farther down swings more, whatever is painted on it.
+        V(x * b, oben - h * t, 0.066 + davor + s * d + 0.03 * (1. + (t * 5. + x * 7.).sin()) * t)
     };
-    // It hangs before the mast and beats, but never through it.
-    w.vorhang(oben - 0.02, 0.5, |w| {
-        for s in [1., -1.] {
-            // From behind the beast walks the other way, as with real cloth.
-            let mut male = |f: f32, c: V, d: f32, p: &[Eck]| {
-                let mut q: Vec<V> = p.iter().map(|q| hin(q[0], q[1], s, d)).collect();
-                if s < 0. {
-                    q.reverse();
-                }
-                w.flaeche(f, Tuch, c * if s > 0. { 1. } else { 0.72 }, &q);
-            };
-            let c = FELD[herr];
-            for i in 0..n {
-                let (o, u) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+    let c = FELD[herr];
+    let mut teile: Vec<(f32, V, f32, Vec<Eck>)> = vec![
+        (0.8, GOLD, 0., vec![[-0.5, 1.], [-0.41, 1.], [-0.41, 0.], [-0.5, 0.]]),
+        (0.8, c, 0., vec![[-0.41, 1.], [0.41, 1.], [0.41, 0.], [-0.41, 0.]]),
+        (0.8, GOLD, 0., vec![[0.41, 1.], [0.5, 1.], [0.5, 0.], [0.41, 0.]]),
+    ];
+    for x in [-0.25, 0.25] {
+        teile.push((0.8, c, 0., vec![[x - 0.25, 1.], [x - 0.05, 1.16], [x + 0.05, 1.16], [x + 0.25, 1.]]));
+        teile.push((0.8, GOLD, 0., vec![[x - 0.05, 1.16], [x, 1.2], [x + 0.05, 1.16]]));
+    }
+    teile.extend(figur(herr).into_iter().enumerate().map(|(k, (c, p))| (0.9, c, 0.01 + 0.0012 * k as f32, p.iter().map(|q| [q[0] * 0.78, 0.46 - q[1] * 0.78 * b / h]).collect())));
+    // It hangs before the mast and beats, but never through it. What is painted on it is cut along the folds of the cloth, or
+    // the cloth would come through it.
+    w.vorhang(oben - 0.02, 0.38, |w| {
+        for (f, c, d, p) in &teile {
+            for z in 0..zeilen * 5 / 4 + 1 {
+                let p = streifen(p, 1, [z, z + 1].map(|z| z as f32 / zeilen as f32));
                 for x in spalten.windows(2) {
-                    let rand = x[0] < -0.45 || x[1] > 0.45;
-                    male(0.8, if rand { GOLD } else { c }, 0.001, &[[x[0], u], [x[1], u], [x[1], o], [x[0], o]]);
+                    let mut p = streifen(&p, 0, [x[0], x[1]]);
+                    // A corner may lie on a cut and count twice.
+                    p.dedup_by(|a, b| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-4);
+                    if p.len() < 3 {
+                        continue;
+                    }
+                    for (s, hell) in [(1., 1.), (-1., 0.72)] {
+                        w.flaeche(*f, Tuch, *c * hell, &p.iter().map(|q| hin(q[0], q[1], s, *d)).collect::<Vec<_>>());
+                        // One weave from edge to edge.
+                        w.bild(Tuch, &p.iter().map(|q| [q[0] * 0.98 + 0.5, 0.]).collect::<Vec<_>>());
+                        // From behind the beast walks the other way, as with real cloth.
+                        p.reverse();
+                    }
                 }
-            }
-            for x in [-0.25f32, 0.25] {
-                male(0.8, c, 0.001, &[[x - 0.25, 1.], [x, 1.2], [x + 0.25, 1.]]);
-                male(0.85, GOLD, 0.004, &[[x - 0.05, 1.16], [x, 1.2], [x + 0.05, 1.16]]);
-            }
-            for (k, (c, p)) in figur(herr).into_iter().enumerate() {
-                let p: Vec<Eck> = p.iter().map(|q| [q[0] * 0.78, 0.46 - q[1] * 0.78 * b / h]).collect();
-                male(0.9, c, 0.014 + 0.0012 * k as f32, &p);
             }
         }
     });
