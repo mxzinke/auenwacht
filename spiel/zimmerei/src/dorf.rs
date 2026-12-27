@@ -240,40 +240,61 @@ pub fn futterheu(w: &mut Werk, p: V) {
 
 /// How far the cloth of an awning hangs down at the share `u` of its depth and `x` of its half width.
 fn bauch(u: f32, x: f32) -> f32 {
-    0.23 * (PI * u.powf(0.85)).sin() * (1. - x.abs().powf(1.6)) + 0.05 * u * (1. - x * x)
+    0.23 * (PI * u.powf(0.95)).sin() * (1. - x.abs().powf(1.6)) + 0.05 * u * (1. - x * x)
 }
 /// Striped cloth on two poles, sagging between them, with a scalloped edge.
 pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
+    // The far cloth throws the shadow: it has to hang as low as the near one.
+    let tiefer = if w.nah { 0. } else { 0.035 };
     for r in [-1., 1.] {
         let a = p + X * (r * (b / 2. - 0.118));
         let e = a + Z * t - Y * 0.622;
         w.pfahl(0.294, e - Y * e.1, e.1, 0.121);
-        // Below the cloth where it sags beside the pole.
-        w.brett(rahmen, EICHE, a - Y * 0.055, e - Y * 0.055, 0.1);
+        // Right below the cloth where it sags beside the pole.
+        let unter = Y * (0.045 + tiefer);
+        w.brett(rahmen, EICHE, a - unter, e - unter, 0.1);
     }
     let bahnen = if b < 2.2 { 5 } else { 9 };
-    let n = if w.nah { 7 } else { 3 };
-    // The far cloth throws the shadow: it has to hang as low as the near one.
-    let tiefer = if w.nah { 0. } else { 0.035 };
+    let n = if w.nah { 10 } else { 3 };
+    // It lies on the upper pole before it falls.
+    let auflage = 0.06;
+    let ganz = t + auflage;
     for i in 0..bahnen {
         let x = (i as f32 + 0.5) / bahnen as f32 * 2. - 1.;
         let farbe = if i % 2 == 0 { c } else { LEINEN };
         let punkt = |j: i32, seite: f32| {
-            let u = j as f32 / n as f32;
-            let x = x + seite / bahnen as f32;
-            p + V(x * b * 0.5, 0.081 - 0.622 * u - bauch(u, x) - tiefer, u * t)
+            let z = j as f32 / n as f32 * ganz - auflage;
+            let (u, x) = ((z / t).max(0.), x + seite / bahnen as f32);
+            p + V(x * b * 0.5, 0.081 - 0.622 * u - bauch(u, x) - tiefer, z)
         };
-        for j in 0..n {
-            let (a, b, d, e) = (punkt(j, -1.), punkt(j + 1, -1.), punkt(j + 1, 1.), punkt(j, 1.));
-            // Rolled out from the upper pole to the lower one.
-            let auf = 0.784 - 0.115 * (1. - (j + 1) as f32 / n as f32);
-            for [p, q, r] in [[a, b, d], [a, d, e]] {
-                w.flaeche(auf, Tuch, farbe, &[p, q, r]);
+        w.gespannt(p.2 - auflage, ganz, |w| {
+            let auf = AUFGEROLLT[0];
+            let beide = |w: &mut Werk, p: &[V], c: V, d: V| {
+                w.flaeche(auf, Tuch, c, p);
                 if w.nah {
-                    w.flaeche(auf, Tuch, farbe * 0.789, &[r, q, p]);
+                    let mut q = p.to_vec();
+                    q.reverse();
+                    w.flaeche(auf, Tuch, d, &q);
+                }
+            };
+            for j in 0..n {
+                let (a, b, d, e) = (punkt(j, -1.), punkt(j + 1, -1.), punkt(j + 1, 1.), punkt(j, 1.));
+                for p in [[a, b, d], [a, d, e]] {
+                    beide(w, &p, farbe, farbe * 0.789);
+                }
+                // The hem at the sides and behind the pole, or it is cut out of paper.
+                let saum = Y * -0.05;
+                if w.nah && i == 0 {
+                    beide(w, &[a + saum, b + saum, b, a], farbe * 0.9, farbe * 0.7);
+                }
+                if w.nah && i == bahnen - 1 {
+                    beide(w, &[d + saum, e + saum, e, d], farbe * 0.9, farbe * 0.7);
+                }
+                if w.nah && j == 0 {
+                    beide(w, &[e + saum * 2., a + saum * 2., a, e], farbe * 0.9, farbe * 0.7);
                 }
             }
-        }
+        });
         let (l, r) = (punkt(n, -1.), punkt(n, 1.));
         if !w.nah {
             continue;
@@ -298,9 +319,9 @@ pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
 }
 pub fn stand(w: &mut Werk, c: V) {
     for r in [-1., 1.] {
-        w.pfahl(0.274, V(r * 1.395, 0., -0.891), 2.826, 0.137);
+        w.pfahl(0.274, V(r * 1.395, 0., -0.891), 2.8, 0.137);
     }
-    w.block(0.361, Balken, EICHE, V(0., 2.846, -0.891), V(3.135, 0.136, 0.128));
+    w.block(0.361, Balken, EICHE, V(0., 2.808, -0.891), V(3.135, 0.136, 0.128));
     markise(w, V(0., 2.837, -0.89), 3.081, 1.865, c, 0.52);
     w.block(0.622, Brett, HOLZ, V(0., 0.436, 0.501), V(2.843, 0.872, 0.739));
     if w.nah {

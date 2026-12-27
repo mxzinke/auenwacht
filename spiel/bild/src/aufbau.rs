@@ -227,6 +227,8 @@ struct Stueck {
     licht: f32,
     /// A lantern at the wayside: the point of the evening at which it is lit.
     zuendet: f32,
+    /// The tips of its cloth.
+    traufe: Vec<Vector3>,
 }
 impl Stueck {
     /// Its light has changed, also that of what swings on it.
@@ -250,6 +252,9 @@ pub struct Aufbauten {
     uhr: f64,
     /// How far the pictures are ahead of it.
     voraus: f32,
+    /// Fire, logs and wood of the first camp, and how strong it burns, see lagerplatz.rs.
+    pub lager: Vec<crate::lagerplatz::Stueck>,
+    pub lagerglut: f32,
 }
 /// Pieces of a feast: from here on their place in its list, the ropes 32 further on.
 const FEST: u64 = 11 << 40;
@@ -279,13 +284,32 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let id = 9 << 40 | (ort[0] * 2.) as u64 * 4096 | (ort[1] * 2.) as u64;
         v.push((id << 2 | b.decke.map_or(0, |d| d.stufe()) as u64, Soll { was: uebergang(&b), saat: 0, ort, dreh, zeit: 14., bis, hoch: Some((b.hoch[0] + b.hoch[1]) / 2.) }));
     }
+    let zuber = if !Natur::Blumen.zeit_im_jahr(welt.uhr()) && welt.jahreszeit() != 2 {
+        Zier::Tannenzuber
+    } else if welt.jahreszeit() == 2 {
+        Zier::Asternzuber
+    } else {
+        Zier::Blumenzuber
+    };
+    for (b, form) in welt.bauten.iter().filter(|b| b.fertig()).filter_map(|b| match b.art {
+        Art::Marktplatz => Some((b, zimmerei::Art::Marktplatz)),
+        Art::Marktkreuz => Some((b, zimmerei::Art::Marktkreuz)),
+        _ => None,
+    }) {
+        for (k, [x, y, z]) in zimmerei::zuberplaetze(form).into_iter().enumerate() {
+            // On the floor of the house, which is not always the ground in its middle.
+            let hoch = (y > 0.).then(|| crate::haeuser::boden(welt, b.art, b.ort, b.dreh) + y);
+            // Whoever plants asters takes the tulips out: another season is another tub.
+            let id = 18 << 40 | (b.id as u64) << 8 | (k as u64) << 4 | zuber as u64 % 16;
+            v.push((id, Soll { was: Was::Zier(zuber), saat: k as u64, ort: b.welt([x, z]), dreh: b.dreh + k as f32, zeit: 2., bis: 1., hoch }));
+        }
+    }
     let mut her = |id: u64, was: Was, saat: u64, ort: Ort, dreh: f32, zeit: f32, bis: f32| v.push((id, Soll { was, saat, ort, dreh, zeit, bis, hoch: None }));
     for z in zierde {
         let was = match z.was {
             Zierde::Laterne => Zier::Laterne,
             Zierde::Bank => Zier::Bank,
-            Zierde::Blumen if Natur::Blumen.zeit_im_jahr(welt.zeit) => Zier::Blumenzuber,
-            Zierde::Blumen => Zier::Tannenzuber,
+            Zierde::Blumen => zuber,
             Zierde::Prellstein => Zier::Prellstein,
             Zierde::Zaun => Zier::Flechtzaun,
         };
@@ -330,14 +354,16 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let o = [s.platz[0] + 0.372 * dreh.sin(), s.platz[1] + 0.372 * dreh.cos()];
         her(6 << 40 | s.ware as u64, was, welt.tag() as u64 + s.ware as u64, o, dreh, regeln::markt::STANDBAU, 1.);
     }
-    // In the weeks before Christmas the stalls of the traders are green as well.
-    if festzeit(welt.tag()) == Festzeit::Weihnacht {
+    // In the weeks before Christmas the stalls are green as well. That has lanterns in it, else each gets one when it grows dark.
+    let gruen = festzeit(welt.tag()) == Festzeit::Weihnacht;
+    if gruen || welt.stunde() > 15.5 {
         let fremd = welt.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick, h.id as u64));
         let eigen = welt.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick, welt.tag() as u64 + s.ware as u64));
         for (p, b, saat) in fremd.chain(eigen) {
             let dreh = (b[0] - p[0]).atan2(b[1] - p[1]);
             let nr = (p[0] * 4.).round() as i64 as u64 % 4096 * 4096 + (p[1] * 4.).round() as i64 as u64 % 4096;
-            her(17 << 40 | nr, Was::Zier(Zier::Budenschmuck), saat, [p[0] + 0.372 * dreh.sin(), p[1] + 0.372 * dreh.cos()], dreh, 2. * regeln::markt::STANDBAU, 1.);
+            let (was, zeit) = if gruen { (Zier::Budenschmuck, 2. * regeln::markt::STANDBAU) } else { (Zier::Standlaterne, 1.) };
+            her((17 + 2 * !gruen as u64) << 40 | nr, Was::Zier(was), saat, [p[0] + 0.372 * dreh.sin(), p[1] + 0.372 * dreh.cos()], dreh, zeit, 1.);
         }
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
@@ -538,7 +564,13 @@ impl Aufbauten {
             zierde_takt: 0.,
             uhr: f64::MAX,
             voraus: 0.,
+            lager: vec![],
+            lagerglut: 0.,
         }
+    }
+    /// Where the rain runs off the stalls.
+    pub fn traufen(&self) -> impl Iterator<Item = (Transform3D, &[Vector3])> {
+        self.alle.values().filter(|s| s.steht > 0.82 && !s.traufe.is_empty()).map(|s| (s.lage, &s.traufe[..]))
     }
     /// Where piece `k` of the feast is seen just now.
     pub fn fest(&self, k: usize) -> Option<Transform3D> {
@@ -639,7 +671,7 @@ impl Aufbauten {
         };
         for (name, [x, y, z], dreh, kipp, mass) in dinge {
             // Apples keep in the straw until the new year. After that there are turnips.
-            let name = if name == "apfelkorb" && !Natur::Apfel.zeit_im_jahr(welt.zeit) { "ruebenbund" } else { name };
+            let name = if name == "apfelkorb" && !Natur::Apfel.zeit_im_jahr(welt.uhr()) { "ruebenbund" } else { name };
             let Some(mesh) = geraet(name) else { continue };
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&mesh);
@@ -728,7 +760,7 @@ impl Aufbauten {
                 rauch.push(haeuser.qualm(&mut k, Qualm::Faden, [0.1, 0.2, 0.]));
             }
             // Whoever sits in the woods betrays himself, the feast and its neighbours need no column.
-            if s.was == Was::Zier(Zier::Lagerfeuer) && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
+            if s.was == Was::Zier(Zier::Lagerfeuer) && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) && !self.lager.iter().any(|l| l.3 == s.ort) {
                 rauch.push(haeuser.qualm(&mut k, Qualm::Saeule, [0., 0.9, 0.]));
             }
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
@@ -747,7 +779,9 @@ impl Aufbauten {
             rauch.push(haeuser.qualm(&mut k, was, p.ort));
         }
         self.wurzel.add_child(&k);
+        let traufe = bau.plaetze.iter().filter(|p| p.name == "traufe").map(|p| v(p.ort)).collect();
         Stueck {
+            traufe,
             was: s.was,
             ort: s.ort,
             lage: wo,
@@ -791,7 +825,8 @@ impl Aufbauten {
                 self.zierde_takt = 12.;
                 self.zierde = welt.zierde();
             }
-            for (id, s) in soll(welt, &self.zierde, bande) {
+            let lager = self.lager.iter().map(|&(id, z, saat, ort, dreh, zeit, bis)| (id, Soll { was: Was::Zier(z), saat, ort, dreh, zeit, bis, hoch: None }));
+            for (id, s) in soll(welt, &self.zierde, bande).into_iter().chain(lager).collect::<Vec<_>>() {
                 let id = match s.was {
                     // The trail over a ford shifts a little from day to day, the stones do not.
                     Was::Bruecke(art, dm, _) => {
@@ -834,10 +869,13 @@ impl Aufbauten {
         }
         let mut verlassen = vec![];
         let johannis = johannis(welt);
-        self.alle.retain(|_, s| {
+        let lagerglut = self.lagerglut;
+        self.alle.retain(|id, s| {
             if s.steht != s.ziel {
                 let k = spanne / s.zeit;
-                s.steht += (s.ziel - s.steht).clamp(-k * 1.4, k);
+                // What hangs on a stall comes off before the poles do.
+                let ab = if matches!(s.was, Was::Zier(Zier::Budenschmuck)) { 20. } else { 1.4 };
+                s.steht += (s.ziel - s.steht).clamp(-k * ab, k);
                 zeige_bis(s);
                 if s.steht <= 0. && s.ziel <= 0. {
                     verlassen.extend(was_brennt(s.was).filter(|w| w.2 > 0. && (s.was != Was::Zier(Zier::Grossfeuer) || s.russ > 0.)).map(|w| (s.lage, w.2)));
@@ -852,6 +890,8 @@ impl Aufbauten {
                 _ if !an || !s.brennt => (0., 0.),
                 Some(h) if gross => ((1. - h / LODERT).clamp(0., 1.), 1. - ((h - LODERT) / (GLIMMT - LODERT)).clamp(0., 1.)),
                 None if gross => (0., 0.),
+                // Under the kettle of the first camp it burns low by day.
+                None if *id == crate::lagerplatz::FEUER => (lagerglut, lagerglut),
                 _ => (1., 1.),
             };
             s.glut += (soll - s.glut).clamp(-0.6 * spanne, if gross { 0.07 } else { 0.3 } * spanne);

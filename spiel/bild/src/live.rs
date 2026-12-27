@@ -8,6 +8,8 @@
 //!                      metres up, from exactly there, even if something stands in the way
 //!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
+//!   lagerplatz TENTS [LOAD] [CASTLE]   the camp of the first days before the gate, the castle only as far as that (0-1); without a number
+//!                      the castle stands and the camp is taken away piece by piece
 //!   leg NAME,NAME… X Z TURN [GAP] [HIGH]   lays out shapes of geraete.glb and waren.glb by name, side by side on the ground, their
 //!                      fronts towards TURN as in sicht. HIGH: on a table of this height, 0.9 is what sicht looks at; from 2 without
 //!                      the table, to see them from below. Without a name they are gone
@@ -190,6 +192,7 @@ impl Spiel {
             "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
                 Ok(w) => {
                     self.live.iter_mut().for_each(|l| l.auftritt = None);
+                    crate::beobachten::IMMER.store(false, std::sync::atomic::Ordering::Relaxed);
                     self.teile.iter_mut().for_each(|t| t.natur.zwinge(|z| *z = Default::default()));
                     // Another season is another wardrobe.
                     let kleider = self.welt.jahreszeit() == w.jahreszeit();
@@ -197,6 +200,7 @@ impl Spiel {
                     // The same village once more: every house and tree is there already, only people and goods go back.
                     let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest) && kleider;
                     if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
+                        t.leute.raeume_auf();
                         t.tafel.vergiss(&self.welt);
                         t.tafel.vogt_sagt = None;
                         t.tafel.wurzel.set_modulate(Color::WHITE);
@@ -394,6 +398,13 @@ impl Spiel {
                     }
                 }
             }
+            "lagerplatz" => {
+                // A camp before the gate though the castle stands: so many tents, so much of the load, the castle built so far.
+                let w = &mut self.welt;
+                let da = z.len() > 1;
+                w.bauten[0].fortschritt = if da { zahl(3).clamp(0., 1.) } else { 1. };
+                lagerplatz::stelle_probe(da.then(|| lagerplatz::probe(w, zahl(1) as usize, z.get(2).map_or(1., |_| zahl(2)))));
+            }
             "leg" => {
                 let mut n = Node3D::new_alloc();
                 self.base_mut().add_child(&n);
@@ -476,7 +487,10 @@ impl Spiel {
                 godot_print!("SPUR {} Tag {} {:.1} Uhr", z[0], self.welt.tag(), self.welt.stunde());
             }
             "raeder" => self.teile.iter_mut().for_each(|t| t.haeuser.raeder_zurueck()),
-            "zeichne" => zeichnen(zahl(1) > 0.),
+            "zeichne" => {
+                crate::beobachten::IMMER.store(zahl(1) > 0., std::sync::atomic::Ordering::Relaxed);
+                zeichnen(zahl(1) > 0.);
+            }
             "mensch" => json(self.wen(&z[1]).and_then(|i| self.welt.wer(i)).map_or(Ok(serde_json::json!("niemand")), serde_json::to_value)),
             "bau" => {
                 let gleich = |b: &&regeln::Bau| z[1].parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == z[1];
@@ -564,6 +578,7 @@ impl Spiel {
                 }
             }
             // Panels and messages out of the picture.
+            "blut" => self.teile.iter_mut().for_each(|t| t.wirkung.blut = zahl(1) != 0.),
             "leise" => self.teile.iter_mut().for_each(|t| t.tafel.wurzel.set_visible(zahl(1) == 0.)),
             "frisch" => {}
             _ => return false,

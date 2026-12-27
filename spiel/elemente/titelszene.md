@@ -32,7 +32,7 @@ regen     | hand | titel; ohne; auftritt 16 .6 1
 Alles in Bewegung zeigt nur ein Film: `werkzeug/auftrittfilm AUS.mp4 lang 20`, `… kurz 12`. Mit `--titel --spur DATEI` dahinter auch, was danach kommt (`knopf Weiterspielen`, `knopf Menü`, `knopf Zum Anfang`, `knopf Beenden`). `DATEN=ORDNER` mit `Auenwacht/dorf-0.json` gibt ein Dorf zum Weiterspielen, `GROESSE=2520x1080` ein anderes Fenster.
 
 ## Bewegung
-- Lang (erster Start) 14 s, danach kurz, die Nacht dauert dann keine zwei Sekunden. Ein Klick überspringt.
+- Jeder Start zeigt Nacht und Morgen, das Schild fällt nach gut 12 s. Ein Klick überspringt. Wendelin schaut beim ersten und bei jedem vierten Start heraus, und wenn jemand lange im Menü bleibt.
 - Das Auge zieht aus 5,5 m Nähe zurück, das Gemälde verschiebt sich dabei nach seiner Tiefe. `titelbild.gdshader` geht dafür je Bildpunkt den Blick entlang, bis er die Stadt trifft. Was hinter einer Dachkante hervorkommt, hat keine Aufnahme gesehen: Dort steht der Streifen daneben ein zweites Mal.
 - Der Nachtwächter geht die Gasse hinauf, am Gartenzaun vorbei zum Anger. Seine Laterne bescheint Wände und Boden, keine Dächer von oben. Im Morgennebel erlischt sie.
 - Bäume wiegen sich im selben Wind wie die echten, Leute und Tiere fehlen im Gemälde, bis die echte Stadt da ist. Sie blenden in 1,8 s ein.
@@ -60,5 +60,5 @@ Aufwand: Während des Auftritts ruht die 3D-Welt. Das Gemälde kostet in 2560x16
 - Der gemalte Rauch ist dünner als der echte, beim Überblenden wird die Fahne breiter.
 - Fahnen an der Burg stehen im Gemälde still, in der echten Stadt wehen sie. Man sieht sie dort nur wenige Punkte groß. Vorschlag: wie die Bäume über eine Aufnahme ohne Fahnen, dafür bräuchten sie einen eigenen Shader statt `haus`.
 - Menübretter und Ketten tragen keinen Schnee, nur das Schild. Sie hängen darunter.
-- Der Nachtwächter wirft keinen Schatten.
+- Der Nachtwächter ist eine Bildfolge aus dem Spiel (`werkzeug/waechterbild.py`); ändern sich die Wachen, muss sie neu aufgenommen werden.
 - `karre.gdshader` und die geänderten Shader fehlen im vorgebackenen Vorrat für den Mac, bis dort neu gebacken wird. Bis dahin übersetzt sie der erste Start.

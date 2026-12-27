@@ -149,7 +149,6 @@ pub enum Wunsch {
     Neu(u64),
     /// Shuffles the three valleys on offer.
     Wuerfeln,
-    Kenner,
     Weiter,
     Ton(f32),
     Musik(f32),
@@ -157,15 +156,19 @@ pub enum Wunsch {
     Stimmen(f32),
     /// 0 the full screen, 1 the largest window, 2 and 3 smaller ones.
     Fenster(usize),
-    /// What only few need: measuring, and what is still being tried out.
-    Fortgeschritten,
+    /// Turns to this page of the settings.
+    Reiter(usize),
     Blut,
     Beben,
     Wischen,
+    /// When fewer pictures are painted: 0 never, 1 while the cable is out, 2 always.
+    Strom(usize),
     Schein,
     /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
     Schrift(usize),
     Grafik(usize),
+    /// True: as fine as it goes. False: what looks nearly the same and runs better, see `Spiel::malweise`.
+    Kanten(bool),
     /// Wendelin speaks up by himself, or only when asked.
     Vogt,
     Zeichenfaden,
@@ -380,15 +383,19 @@ pub struct Stand2 {
     pub blut: bool,
     pub beben: bool,
     pub wischt_nah: bool,
+    /// There is a battery in this machine.
+    pub akku: bool,
+    /// When it saves power, see `Wunsch::Strom`.
+    pub strom: usize,
     pub schein: bool,
     pub vogt: bool,
     pub zeichenfaden: bool,
     pub jahr: bool,
-    pub kenner: bool,
     pub regen: bool,
     pub saat: u64,
     pub schrift: usize,
     pub grafik: usize,
+    pub volle_kanten: bool,
     /// What the way back leads to: the tool that was in the hand, or what was chosen.
     pub rueckweg: Option<(Modus, Wahl)>,
     pub frage: Option<u32>,
@@ -397,7 +404,7 @@ pub struct Stand2 {
     pub stimmen: f32,
     /// Fullscreen, or how large the window is, see `Wunsch::Fenster`.
     pub fenster: usize,
-    pub fortgeschritten: bool,
+    pub reiter: usize,
     /// The place where another village lies that one more click would write over.
     pub sicher: Option<u32>,
     pub ungesichert: Option<crate::ablage::Fehler>,
@@ -931,18 +938,18 @@ impl Tafel {
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
-                    (s.blut, s.wischt_nah),
+                    (s.blut, s.wischt_nah, s.akku, s.strom),
                     s.beben,
                     s.schein,
                     s.vogt,
                     s.zeichenfaden,
-                    (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.),
+                    (s.fenster, s.reiter, s.sicher, s.tempo < 0.),
                     s.schrift,
-                    s.grafik,
+                    (s.grafik, s.volle_kanten),
                     crate::ablage().stempel(),
                 )
                     .hash(h),
-                Some(Blatt::Tal) => (s.saat, s.kenner, taeler_malen(s.saat)).hash(h),
+                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::ablage().stempel()).hash(h),
                 _ => {}
@@ -971,7 +978,7 @@ impl Tafel {
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
                 Blatt::Hausbuch => w.hausbuch(welt, s.buch.0, s.buch.1, buchhoehe).upcast(),
                 Blatt::Laden => w.staende().upcast(),
-                Blatt::Tal => w.taeler(s.saat, s.kenner).upcast(),
+                Blatt::Tal => w.taeler(s.saat).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
                 Blatt::Namen => {
                     let (l, v) = w.namen();

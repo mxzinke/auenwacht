@@ -129,6 +129,8 @@ impl Welt {
         let mut bedacht = 0;
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
+            let m = &self.leute[i];
+            let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
             let m = &mut self.leute[i];
             if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
@@ -147,6 +149,7 @@ impl Welt {
                             regen,
                             buehne,
                             baenke: &baenke,
+                            offen,
                             nahe: ([0; crate::platz::UMSTEHENDE], 0),
                         };
                         m.seit += SCHRITT;
@@ -232,7 +235,7 @@ impl Welt {
         self.ankunft_vorbereiten(takt);
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
-            self.nass = crate::wetter::nass(self.zeit);
+            self.nass = crate::wetter::nass(self.uhr());
             self.eis_sekunde(takt);
             self.verteile_arbeit();
             self.fertige_melden();
@@ -241,6 +244,7 @@ impl Welt {
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();
+            self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
             self.herren_sekunde();

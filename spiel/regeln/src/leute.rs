@@ -147,6 +147,8 @@ pub enum Haltung {
     Schmieren,
     /// At the wheel of the crane in the quarry.
     Haspeln,
+    /// On the rope of the bell.
+    Laeuten,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -242,6 +244,8 @@ pub enum Wirkung {
     Schuerfen(u32),
     Rein(u32),
     Karre(Fuhre),
+    /// Backwards to this place with the cart in both hands.
+    Zurueck(Ort),
     Fort,
     Zapfen(u32),
     Pfeil(u32),
@@ -323,6 +327,8 @@ pub enum Wirkung {
     Uebung,
     /// Looks out from this watchtower or outpost, see ausguck.rs. For the rules he stands at its foot.
     Ausguck(u32),
+    /// At the rope of this bell tower, see gelaeut.rs.
+    Gelaeut(u32),
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.
@@ -357,8 +363,10 @@ impl Wirkung {
             | Entasten(..)
             | Festbau(..)
             | Festheben(..)
+            | Gelaeut(_)
             | Reigen(..)
             | Gespann(_, crate::gespann::Schirr::Zurueck)
+            | Zurueck(_)
             | Stube(..)
             | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),

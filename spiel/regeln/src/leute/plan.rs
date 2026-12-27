@@ -66,23 +66,23 @@ impl Welt {
         let stall = self.bauten.iter().filter(|b| b.art == art && b.fertig()).min_by_key(|b| (m.arbeit != Some(b.id), abstand(b.ort, m.ort) as i32));
         let mut p = Plan::new();
         if let Some(b) = stall {
-            let [vor, hier, blick] = self.stellplatz(b);
-            if !m.lose {
-                p.extend([Tun::Geh(vor), Tun::Geh(hier), Tun::Schau(blick)]);
-            }
-            if m.fuhre == Fuhre::Ochse {
+            if m.fuhre == Fuhre::Karre {
+                self.karre_einstellen(m, b, &mut p);
+            } else {
+                let [vor, hier, blick] = self.stellplatz(b);
+                if !m.lose {
+                    p.extend([Tun::Geh(vor), Tun::Geh(hier), Tun::Schau(blick)]);
+                }
                 self.ausspannen(m, b, &mut p);
-                return p;
             }
+            return p;
         }
         p.push_back(Tun::Tu(Haltung::Stehen, 1.5, Wirkung::Karre(Fuhre::Hand)));
         p
     }
-    /// Beside the door of the shed, handles outwards: the approach, the spot, the way one looks there.
+    /// Beside the door of the stable: where one comes from with ox and wagon, where one stands, the way one looks there.
     pub fn stellplatz(&self, b: &Bau) -> [Ort; 3] {
         let [x, z] = b.art.plan().mass.map(|d| d / 2.);
-        // Spare wheels lean at the cart shed, the cart stops short of them.
-        let z = if b.art == Karrenschuppen { z + 0.95 } else { z };
         let platz = |q: f32, r: f32| [b.welt([q, z + 4.6]), b.welt([q, z + r]), b.welt([q, 0.])];
         let seiten = [x - 0.7, 0.7 - x];
         let t = b.tuer();
@@ -99,8 +99,13 @@ impl Welt {
         if m.fuhre == Fuhre::Hand || m.rolle != Rolle::Dorf {
             return;
         }
+        self.karre_heraus(m, p);
         let mut i = 0;
         while i < p.len() {
+            if matches!(p[i], Tun::Geh(x) if self.bauten.iter().any(|b| b.art == Karrenschuppen && b.fertig() && b.drin(x, 1.))) {
+                i += 1;
+                continue;
+            }
             if let Tun::Geh(x) = p[i]
                 && let Some(b) = self.bauten.iter().find(|b| b.fertig() && !matches!(b.art, Marktplatz | Acker | Weide | Weg) && abstand(b.tuer(), x) < 1.)
             {
@@ -262,7 +267,7 @@ impl Welt {
             }
             if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
                 // Whoever would sit down to it takes a bench, if one is near. The others stand.
-                let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && crate::wetter::nass(self.zeit) < 0.1 && m.id % 4 != 0;
+                let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && crate::wetter::nass(self.uhr()) < 0.1 && m.id % 4 != 0;
                 if let Some((o, blick)) = setzt.then(|| self.sitzplatz(m.id, m.ort, BANKNAH)).flatten() {
                     p.extend([Tun::Geh(o), Tun::Schau(blick), Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts)]);
                     p.push_back(Tun::Tu(Haltung::Essen, 16. + laune * 12., Wirkung::Mittag));

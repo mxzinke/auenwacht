@@ -160,7 +160,7 @@ impl Natur {
 impl Welt {
     /// The same for this valley, where a hard winter freezes the lake sooner.
     pub fn es_gibt(&self, was: Natur) -> bool {
-        was.da(self.zeit) && (was != OffenesWasser || self.eis.dick <= 0.)
+        was.da(self.uhr()) && (was != OffenesWasser || self.eis.dick <= 0.)
     }
     /// Whether everything a story shows and speaks of is about.
     pub(crate) fn passt_zu(&self, natur: &[Natur], dinge: &[crate::requisit::Auftritt]) -> bool {

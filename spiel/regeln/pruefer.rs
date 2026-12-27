@@ -262,7 +262,7 @@ impl Pruefer {
                 for n in leute.iter().filter(|n| n.id != m.id && abstand(n.ort, o) < *r) {
                     merke("Leib im Karren", format!("{} / {}", was(m), was(n)), format!("{} | {}", hier(m), hier(n)));
                 }
-                if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && b.drin(o, 0.1)) {
+                if let Some(b) = w.bauten.iter().find(|b| b.fertig() && !b.art.offen() && b.art != Art::Karrenschuppen && b.drin(o, 0.1)) {
                     merke("Karren im Haus", format!("{} {}", was(m), b.art.name()), hier(m));
                 }
             }

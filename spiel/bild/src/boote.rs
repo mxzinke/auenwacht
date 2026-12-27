@@ -196,7 +196,7 @@ impl Boote {
         self.zeit = welt.zeit;
         let nah = |b: &Boot| b.platz.lage.origin.distance_squared_to(auge) < 70. * 70.;
         // Nobody sees who pulls it ashore: it happens at night, or while one looks elsewhere.
-        let winter = !Natur::Bootswetter.zeit_im_jahr(welt.zeit);
+        let winter = !Natur::Bootswetter.zeit_im_jahr(welt.uhr());
         if winter != self.winter && (gesprungen || !(4. ..22.).contains(&welt.stunde()) || !self.alle.values().any(nah)) {
             self.winter = winter;
         }

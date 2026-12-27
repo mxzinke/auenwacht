@@ -196,25 +196,6 @@ fn an_der_hausecke_haengt_keiner_fest() {
     }
     assert!(zahl > 20 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
 }
-/// The town wall runs close past the shed: whoever fetches the cart must not stand in the wall or beyond it.
-#[test]
-fn der_karren_steht_diesseits_der_mauer() {
-    for vor in [2., 2.6, 3.2, 3.8, 4.4, 5., 5.6, 6.2] {
-        let mut w = Welt::neu(1);
-        let id = w.stelle_hin(Karrenschuppen, [16., -15.], 0.);
-        let b = w.bau(id).unwrap().clone();
-        let tief = b.mass()[1] / 2.;
-        for x in [-10., -5., 0., 5., 10.] {
-            w.stelle_hin(crate::Art::Mauer, b.welt([x, tief + vor]), 0.);
-        }
-        w.nach_dem_laden();
-        let b = w.bau(id).unwrap();
-        for platz in &w.stellplatz(b)[..2] {
-            let lang = w.karte.suche(b.tuer(), *platz).map(|p| p.iter().fold((0., b.tuer()), |(l, a), &o| (l + abstand(a, o), o)).0);
-            assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
-        }
-    }
-}
 /// A house is marked out right on top of him: he picks one way out and takes it.
 #[test]
 fn aus_dem_neuen_haus_findet_jeder_hinaus() {
@@ -602,4 +583,40 @@ fn zwei_kruege_gehen_im_selben_augenblick_hoch() {
         w.schritt();
         assert_ne!(w.leute[a].haltung, Haltung::Anstossen);
     }
+}
+
+/// Short of trunks, all free hands walked to the far wood, and sites with everything on them stood still for half a day.
+#[test]
+fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
+    let mut w = Welt::neu(1);
+    (w.ohne_vorfaelle, w.offen, w.taler) = (true, 10, 500);
+    w.zeit = 7.4 * crate::TAG as f64;
+    let burg = w.bauten[0].tuer();
+    let kreis = |r0: f32| (0..4000).map(move |k| (r0 + k as f32 * 0.02, k as f32 * 2.4)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
+    let o = kreis(14.).find(|&o| w.pruefe(Wohnhaus, o, 0.).is_ok() && w.land.baeume.iter().all(|b| abstand(b.ort, o) > 9.)).unwrap();
+    w.befehl(crate::Befehl::Bau { art: Wohnhaus, ort: o, dreh: 0. }).unwrap();
+    let bau = w.bauten.last().unwrap().id;
+    for (x, n) in [(crate::Ware::Stamm, 4), (crate::Ware::Bretter, 6)] {
+        w.bauten.last_mut().unwrap().lager[x] += n;
+    }
+    for b in w.bauten.iter_mut().filter(|b| b.id != bau) {
+        b.lager[crate::Ware::Stamm] = 0;
+    }
+    let fern = kreis(60.).find(|&o| w.weit_im_wald(o) && w.karte.gut(o) && w.karte.suche(burg, o).is_some()).unwrap();
+    w.lege_hin(fern, crate::Ware::Stamm, 1);
+    assert!(w.arbeitszeit() && w.bestand(crate::Ware::Stamm) < w.ziel(crate::Ware::Stamm));
+    for m in &mut w.leute {
+        (m.plan, m.pfad, m.traegt) = (Default::default(), vec![], None);
+    }
+    let frei: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].tauglich() && w.leute[i].arbeit.is_none()).take(2).collect();
+    let mut plaene = frei.iter().map(|&i| {
+        let (mut m, mut plan) = (w.leute[i].clone(), Plan::new());
+        assert!(w.helfen(&mut m, &mut plan));
+        w.leute[i].plan = plan.clone();
+        plan
+    });
+    let (erster, zweiter) = (plaene.next().unwrap(), plaene.next().unwrap());
+    assert!(erster.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == bau)), "{erster:?}");
+    // One is at it: the next one sees to the trunk.
+    assert!(zweiter.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(_), crate::Ware::Stamm, _)))), "{zweiter:?}");
 }

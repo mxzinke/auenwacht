@@ -33,6 +33,7 @@ global uniform vec2 wind;
 uniform vec3 wer = vec3(0.0);
 uniform float schritte = 0.0;
 uniform float laterne = 0.0;
+uniform sampler2D mann : filter_linear_mipmap, repeat_disable;
 
 vec3 hell(vec3 c) {
 	return c * c;
@@ -42,25 +43,22 @@ const float NAH = 1.0 / 20.0;
 float nah(vec2 bei) {
 	return textureLod(karte, bei, 0.0).r / 14.0;
 }
-float strich(vec2 p, vec2 a, vec2 b) {
-	vec2 d = b - a;
-	return distance(p, a + d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
-}
-/// Hat, cloak and halberd, in metres from where he stands: how much of him covers the point.
-float waechter(vec2 p, float px) {
-	float gang = sin(schritte * 4.2);
-	p.y -= 0.035 * abs(gang);
-	float d = strich(p, vec2(-0.07, 0.55), vec2(-0.07 + 0.17 * gang, 0.04)) - 0.075;
-	d = min(d, strich(p, vec2(0.07, 0.55), vec2(0.07 - 0.17 * gang, 0.04)) - 0.075);
-	float hoch = clamp((p.y - 0.42) / 1.06, 0.0, 1.0);
-	d = min(d, max(abs(p.x + 0.03 * gang * (1.0 - hoch)) - mix(0.31, 0.17, hoch * hoch), abs(p.y - 0.95) - 0.53));
-	d = min(d, distance(p, vec2(0.0, 1.60)) - 0.13);
-	d = min(d, strich(p, vec2(-0.25, 1.68), vec2(0.25, 1.70)) - 0.035);
-	d = min(d, strich(p, vec2(-0.05, 1.74), vec2(0.05, 1.80)) - 0.11);
-	d = min(d, strich(p, vec2(0.12, 1.32), vec2(0.50, 1.36)) - 0.055);
-	d = min(d, strich(p, vec2(-0.36, 0.05), vec2(-0.40, 2.35)) - 0.022);
-	d = min(d, max(distance(p, vec2(-0.44, 2.12)) - 0.17, p.x + 0.39));
-	return smoothstep(px, -px, d);
+/// The watchman as he goes, step for step, eight in a row (werkzeug/waechterbild): from where in metres beside him, and how large.
+const vec4 GESTALT = vec4(-0.70, -0.22, 1.40, 2.80);
+const vec2 TAFEL = vec2(8.0, 3.0);
+/// So many metres and he puts the same foot down again.
+const float DOPPELSCHRITT = 1.14;
+/// How much of him covers this point, and what is seen of him there.
+vec4 waechter(vec2 p, float px) {
+	vec2 u = (p - GESTALT.xy) / GESTALT.zw;
+	if (min(u.x, u.y) < 0.0 || max(u.x, u.y) > 1.0) {
+		return vec4(0.0);
+	}
+	float bild = floor(fract(schritte / DOPPELSCHRITT) * TAFEL.x * TAFEL.y);
+	vec2 zelle = vec2(mod(bild, TAFEL.x), floor(bild / TAFEL.x));
+	float stufe = log2(max(px / GESTALT.w * float(textureSize(mann, 0).y) / TAFEL.y, 1.0));
+	vec4 m = textureLod(mann, (zelle + vec2(u.x, 1.0 - u.y)) / TAFEL, stufe);
+	return vec4(hell(m.rgb), m.a);
 }
 void fragment() {
 	vec2 n = vec2((UV.x - 0.5) * 2.0 * breit, (0.5 - UV.y) * 2.0) * min(1.0, seiten / breit);
@@ -156,8 +154,9 @@ void fragment() {
 		vec3 v = transpose(achsen) * (wer - auge) - fahrt;
 		// Metres beside him, as he is seen.
 		vec2 l = (n - v.xy / -v.z * brenn) * -v.z / brenn;
-		vec2 traegt = vec2(0.52 + 0.03 * sin(schritte * 2.1), 1.12 + 0.03 * abs(sin(schritte * 4.2)));
-		vec3 flamme = wer + achsen * vec3(traegt.x, 0.0, 0.3) + vec3(0.0, traegt.y, 0.0);
+		// In his left hand, a little before him.
+		vec2 traegt = vec2(-0.30, 1.06);
+		vec3 flamme = wer + achsen * vec3(traegt.x, 0.0, -0.32) + vec3(0.0, traegt.y, 0.0);
 		float f = laterne * (1.0 + 0.10 * sin(uhr * 9.7) * sin(uhr * 4.3 + 1.0));
 		vec3 hier = von + hin * min((von.y - hoch) / max(-hin.y, 0.03), 260.0);
 		vec3 d = hier - flamme;
@@ -167,15 +166,23 @@ void fragment() {
 			float auf = clamp(k.a * 2.0 - 1.0, 0.0, 1.0);
 			vec3 dorthin = -d / sqrt(w + 0.01);
 			float trifft = smoothstep(-0.05, 0.35, auf * dorthin.y + sqrt(1.0 - auf * auf) * 0.7 * length(dorthin.xz));
+			// He stands in his own light: behind him it is dark, wider and wider.
+			vec2 zu = wer.xz - flamme.xz, hin2 = hier.xz - flamme.xz;
+			float hinter = dot(hin2, zu) / dot(zu, zu);
+			trifft *= 1.0 - 0.75 * smoothstep(0.7, 1.4, hinter) * smoothstep(0.34, 0.16, length(hin2 - zu * hinter) / max(hinter, 0.1)) * smoothstep(9.0, 3.0, hinter);
 			c += hell(texture(gold, bei).rgb) * vec3(1.0, 0.50, 0.17) * f * 5.0 / (1.0 + w * 0.42) * smoothstep(200.0, 20.0, w) * trifft;
 		}
 		float davor = step(-v.z, weit + 2.5);
-		float px = -v.z / brenn * 2.0 * fwidth(n.y);
-		float er = abs(l.x) < 1.0 && l.y > -0.3 && l.y < 2.8 ? waechter(l, max(px * 0.5, 0.012)) * davor : 0.0;
-		float schein = clamp(1.0 - distance(l, traegt) * 0.95, 0.0, 1.0);
-		c = mix(c, vec3(0.010, 0.013, 0.022) + vec3(0.62, 0.27, 0.075) * schein * schein * f, er);
+		float px = -v.z / brenn * fwidth(n.y);
+		// Where his feet are it is a little darker.
+		c *= 1.0 - 0.45 * davor * smoothstep(0.42, 0.08, distance(hier.xz, wer.xz));
+		vec4 er = waechter(l, px);
+		// The mist takes him while the light goes out.
+		// Moonlight on his back, and warm where his own lantern reaches.
+		vec3 mann_hell = er.rgb * (vec3(1.9, 2.0, 2.2) + vec3(5.0, 2.6, 1.0) * f * exp(-3.2 * distance(l, traegt)));
+		c = mix(c, mann_hell, er.a * davor * smoothstep(0.0, 0.3, laterne));
 		float zur = distance(l * vec2(1.25, 1.0), traegt * vec2(1.25, 1.0));
-		c += vec3(1.0, 0.47, 0.13) * f * davor * (2.6 * smoothstep(0.13, 0.05, zur) + 0.30 * exp(-zur * 2.6) + 0.05 * exp(-zur * 0.7));
+		c += vec3(1.0, 0.47, 0.13) * f * davor * (0.9 * exp(-zur * zur * 60.0) + 0.24 * exp(-zur * 2.6) + 0.05 * exp(-zur * 0.7));
 	}
 	if (nebel > 0.0) {
 		vec2 zug = vec2(uhr * 0.016, uhr * 0.007);

@@ -434,6 +434,11 @@ impl Ton {
         self.schnee = wetter.schnee;
         self.hoere(welt, haeuser, kamera, dt);
         for s in schlaege {
+            if s.was == "glocke" {
+                // Cast bronze has one pitch.
+                self.ton_bei("bell", s.ort, 1., 1.);
+                continue;
+            }
             let (was, laut) = match s.was {
                 "axt" => ("chop", 0.9),
                 "spalten" => ("chop", 0.7),
@@ -463,6 +468,8 @@ impl Ton {
                 "stroh" => ("swipe", 0.3),
                 "bogen" => ("arrow", 0.7),
                 "boden" => ("boltHit", 0.3),
+                "pfeil" => ("boltHit", 0.7),
+                "wasser" => ("splash", 0.25),
                 "schild_holz" => ("shield", 0.85),
                 "schild_eisen" | "schild_feuer" => ("sword", 0.8),
                 // The blade finds nothing: only the air is heard.
@@ -498,7 +505,7 @@ impl Ton {
         let frueh = (1. - ((h - auf - 0.7) / 1.6).abs()).clamp(0., 1.);
         let hoch = ((b.weit - 12.) / 90.).clamp(0., 1.);
         let j = welt.jahreszeit() as usize;
-        let tag = regeln::natur::jahrestag(welt.zeit);
+        let tag = regeln::natur::jahrestag(welt.uhr());
         let wald = (welt.land.baeume.iter().filter(|x| regeln::abstand(x.ort, [b.x, b.z]) < 26.).count() as f32 / 40.).min(1.);
         let wasser = (0..16).filter(|k| welt.land.nass([b.x + 18. * (*k as f32 * 0.39).sin(), b.z + 18. * (*k as f32 * 0.39).cos()])).count() as f32 / 16.;
         // A brook is heard before it is seen, but only close by.
@@ -507,7 +514,7 @@ impl Ton {
         let bach = (1. - bach / 20.).max(0.) * (1. - hoch) * (1. - wetter.schnee);
         let markt = welt.haendler.iter().any(|h| h.da) && regeln::abstand(welt.bau(welt.marktort()).map_or([0.; 2], |b| b.ort), [b.x, b.z]) < 40.;
         // The great choir from March to June, then they moult, and in winter only the tits are left.
-        let leben = kurve(&[0.6, 0.85, 1., 1., 1., 0.85, 0.6, 0.45, 0.4, 0.35, 0.28, 0.15, 0.06, 0.05, 0.06, 0.2], welt.zeit) * (1. - 0.7 * hoch);
+        let leben = kurve(&[0.6, 0.85, 1., 1., 1., 0.85, 0.6, 0.45, 0.4, 0.35, 0.28, 0.15, 0.06, 0.05, 0.06, 0.2], welt.uhr()) * (1. - 0.7 * hoch);
         let still = if tempo == 0. { 0.5 } else { 1. };
         for (n, k, ist) in &mut self.betten {
             let soll = still
@@ -515,11 +522,11 @@ impl Ton {
                     // It swells with every gust that goes over the place one looks at.
                     "wind" => (0.05 + 0.07 * hoch) * (0.45 + 0.9 * brise).min(1.7),
                     "gale" => 0.075 * ((brise - 0.9) / 1.3).clamp(0., 1.) + 0.02 * wetter.schnee,
-                    "leaves" => 0.1 * (0.5 + 0.8 * brise).min(1.7) * wald * kurve(&[0., 0.3, 0.7, 0.8, 0.8, 0.8, 0.8, 0.8, 0.9, 1., 1., 0.6, 0., 0., 0., 0.], welt.zeit),
+                    "leaves" => 0.1 * (0.5 + 0.8 * brise).min(1.7) * wald * kurve(&[0., 0.3, 0.7, 0.8, 0.8, 0.8, 0.8, 0.8, 0.9, 1., 1., 0.6, 0., 0., 0., 0.], welt.uhr()),
                     "dawn" => 0.1 * frueh * leben,
                     "birds" => 0.08 * (1. - nacht) * (1. - frueh) * leben * (0.45 + 0.55 * wald) * (1. - 0.8 * wetter.regen),
                     "crickets" => {
-                        0.075 * (nacht * 1.4 - 0.3).clamp(0., 1.) * kurve(&[0., 0., 0., 0.35, 0.8, 1., 1., 1., 0.8, 0.35, 0., 0., 0., 0., 0., 0.], welt.zeit) * (1. - wetter.regen)
+                        0.075 * (nacht * 1.4 - 0.3).clamp(0., 1.) * kurve(&[0., 0., 0., 0.35, 0.8, 1., 1., 1., 0.8, 0.35, 0., 0., 0., 0., 0., 0.], welt.uhr()) * (1. - wetter.regen)
                     }
                     "rain" => 0.16 * wetter.regen.powf(0.8),
                     "lake" => (0.1 * wasser * (1. - 0.6 * hoch) * (1. - welt.eis.dick / 12.).clamp(0.06, 1.)).max(0.09 * bach),
@@ -590,14 +597,17 @@ impl Ton {
         // The bell of the castle at noon and in the evening.
         if h as i32 != self.stunde {
             self.stunde = h as i32;
-            // The market is opened and closed by its own bell.
-            if let Some(m) = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)) {
-                // From its tower it reaches much further.
-                let (o, y, laut) = welt.bauten.iter().find(|b| b.art == Art::Glockenturm && b.fertig()).map_or((m.welt([7.8, -7.6]), 3., 0.7), |b| (b.ort, 8., 1.));
-                let (o, y, laut) = welt.kirche().filter(|b| b.fertig()).map_or((o, y, laut), |b| (b.welt([0., 7.6]), 12., 1.));
-                self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
+            // The market is opened and closed by a bell: whoever is at the rope of the tower rings it, that one sounds as it swings.
+            // Else the church strikes, else the small one on the market, which stands there only as long as there is no bigger one.
+            let turm = welt.glockenlaeuter().is_some();
+            let markt = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)).filter(|_| !turm);
+            if let Some(m) = markt {
+                let kirche = welt.kirche().filter(|b| b.fertig()).map(|b| (b.welt([0., 7.6]), 12., 1.));
+                if let Some((o, y, laut)) = kirche.or_else(|| (!welt.hat(Art::Glockenturm)).then(|| (m.welt([7.8, -7.6]), 3., 0.7))) {
+                    self.bei("bell", Vector3::new(o[0], y, o[1]), laut);
+                }
             }
-            if (self.stunde == 12 || self.stunde == 18) && !welt.laeutet() {
+            if (self.stunde == 12 || self.stunde == 18) && !welt.laeutet() && !turm {
                 if let Some(b) = welt.bauten.iter().find(|b| b.art == Art::Burg) {
                     self.bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 0.8);
                 }

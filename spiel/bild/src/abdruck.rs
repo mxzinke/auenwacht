@@ -224,8 +224,11 @@ impl Abdruecke {
                 let weit = x.hypot(z);
                 // A cart that is swung round on the spot or shoved aside for a moment leaves no zigzag: the rut goes on where it rolls again.
                 let rollt = (x * l.blick.sin() + z * l.blick.cos()).abs() > 0.6 * weit;
-                if weit > schritt && (rollt || weit > 2.) {
+                // Through a bend in short pieces, or it would have corners.
+                let kurve = g.zuletzt[1][0] * x + g.zuletzt[1][1] * z < 0.985 * weit;
+                if weit > if kurve { schritt * 0.4 } else { schritt } && (rollt || weit > 2.) {
                     g.zuletzt[0] = [l.ort.x, l.ort.z];
+                    g.zuletzt[1] = [x / weit, z / weit];
                     if weit < 2. {
                         hin.push(([von[0] + x * 0.5, von[1] + z * 0.5], x.atan2(z), (weit + NAHT) / m.lang));
                     }

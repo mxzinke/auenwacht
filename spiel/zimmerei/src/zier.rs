@@ -57,8 +57,12 @@ pub enum Zier {
     Sitzstamm,
     Beutehaufen,
     Blumenzuber,
-    /// The same in the cold months: fir twigs.
+    /// The same in autumn.
+    Asternzuber,
+    /// The same in the cold months: a little fir.
     Tannenzuber,
+    /// Hangs in a stall of the market when it gets dark.
+    Standlaterne,
     /// An armful of hay on the snow of the pasture.
     Futterheu,
     Prellstein,
@@ -96,9 +100,16 @@ pub enum Zier {
     Grossfeuer,
     /// What the great fire leaves behind.
     Grossasche,
+    /// The wagon of the first days, unhitched, and split wood beside the fire (lagerplatz.rs).
+    Reisewagen,
+    Feuerholz,
+    Sitzklotz,
 }
 impl Zier {
-    pub const ALLE: [Self; 79] = [
+    pub const ALLE: [Self; 84] = [
+        Reisewagen,
+        Feuerholz,
+        Sitzklotz,
         Tannenbaum,
         Festtanne,
         Bude,
@@ -173,7 +184,9 @@ impl Zier {
         Sitzstamm,
         Beutehaufen,
         Blumenzuber,
+        Asternzuber,
         Tannenzuber,
+        Standlaterne,
         Futterheu,
         Prellstein,
         Sandhaufen,
@@ -253,7 +266,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Kranzpfahl => [1.3, 0.5],
         Grossfeuer => [2.4, 2.4],
         Grossasche => [2., 2.],
-        Blumenzuber | Tannenzuber => [0.82, 0.82],
+        Blumenzuber | Asternzuber | Tannenzuber => [0.82, 0.82],
+        Standlaterne => [2.4, 1.8],
         Futterheu => [1.5, 1.3],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -289,7 +303,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Waescheleine => [4.64, 0.684],
         Bienenkorb => [0.909, 0.909],
         Handkarren => [1.32, 2.2],
-        Ochsenkarren | Haendlerwagen => [1.95, 3.5],
+        Ochsenkarren | Haendlerwagen | Reisewagen => [1.95, 3.5],
+        Feuerholz => [1.1, 0.5],
+        Sitzklotz => [0.56, 0.56],
         Ruderboot => [1.61, 4.6],
         Grabkreuz => [0.842, 0.392],
         Laterne => [0.486, 0.876],
@@ -307,6 +323,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zelt => lager::zelt(w, (saat % 3) as usize),
             Lagerfeuer | Asche => lager::feuer(w, bau, art == Lagerfeuer),
             Sitzstamm => lager::stamm(w),
+            Reisewagen => lagerplatz::reisewagen(w),
+            Feuerholz => lagerplatz::feuerholz(w),
+            Sitzklotz => lagerplatz::sitzklotz(w),
             Beutehaufen => lager::beute(w),
             Zahltisch => zahltisch(w),
             Zahltruhe => zahltruhe(w, if saat % 3 == 0 { 0.8 } else { 0. }),
@@ -328,8 +347,13 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
             Grossasche => festzeit::grossasche(w),
-            Blumenzuber => platz::zuber(w, o, true),
-            Tannenzuber => platz::zuber(w, o, false),
+            Blumenzuber => platz::zuber(w, o, platz::Kuebel::Tulpen),
+            Asternzuber => platz::zuber(w, o, platz::Kuebel::Astern),
+            Tannenzuber => platz::zuber(w, o, platz::Kuebel::Tanne),
+            Standlaterne => {
+                let h = markt::masse(w).1;
+                dorf::lampe(w, bau, V(1., h - 0.5, -0.45));
+            }
             Futterheu => dorf::futterheu(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
@@ -716,7 +740,10 @@ const PLANEN: [(V, V, [bool; 4]); 4] = [
 pub const PLANENARTEN: u64 = PLANEN.len() as u64;
 /// The linen over the hoops: it sags between them, hangs over the rails, is drawn together in front and tied back behind.
 fn plane(w: &mut Werk, m: V, x: f32, t: f32, art: u64) {
-    let (a, b, wo) = PLANEN[(art % PLANENARTEN) as usize];
+    plane_aus(w, m, x, t, PLANEN[(art % PLANENARTEN) as usize]);
+}
+/// The same from any two kinds of cloth: which of the four bays is of the first.
+pub fn plane_aus(w: &mut Werk, m: V, x: f32, t: f32, (a, b, wo): (V, V, [bool; 4])) {
     // Along one bay, and round the hoop.
     let (k, n) = if w.nah { (4, 18) } else { (1, 6) };
     const RAND: f32 = 0.717;
@@ -821,16 +848,15 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier, sorte: u64) {
     let m = V(0., r + 0.156, z);
     for j in if hand { &[0.][..] } else { &[-0.585, 0.585] } {
         let p = V(0., r, z + j);
-        let achse = |w: &mut Werk| {
-            w.rund(0.18, Balken, EICHE, -X * (x + 0.234), X * (x + 0.234), 0.076);
-            for s in [-1., 1.] {
-                w.lokal(X * ((x + 0.162) * s), -Z, |w| gewerbe::wagenrad(w, X * 0., r, 0.18));
+        w.rund(0.18, Balken, EICHE, p - X * (x + 0.234), p + X * (x + 0.234), if hand { 0.05 } else { 0.07 });
+        // Each wheel turns for itself: in a bend the outer one has further to go.
+        for s in [-1., 1.] {
+            let (o, rad) = (p + X * ((x + 0.162) * s), |w: &mut Werk| w.lokal(X * 0., -Z, |w| gewerbe::wagenrad(w, X * 0., r, 0.18)));
+            if let Some(b) = bau.as_deref_mut() {
+                w.dreh(b, o, X, rad);
+            } else {
+                w.lokal(o, X, rad);
             }
-        };
-        if let Some(b) = bau.as_deref_mut() {
-            w.dreh(b, p, X, achse);
-        } else {
-            w.lokal(p, X, achse);
         }
         if w.nah {
             w.block(0.27, Balken, EICHE, p + Y * 0.082, V(2. * x, 0.117, 0.136));
@@ -861,7 +887,9 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier, sorte: u64) {
             w.block(0.58, Brett, HOLZ, m + Y * y + Z * (s * t), V(x * 2., h, 0.082));
             let n = 4;
             for j in 0..n {
-                w.block(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32), V(0.074, 0.62 / n as f32, 2. * t));
+                // Laid along the cart, or their grain stands upright.
+                let q = p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32);
+                w.balken(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), q - Z * t, q + Z * t, 0.62 / n as f32, 0.074);
             }
         }
         if hand {

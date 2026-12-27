@@ -8,7 +8,7 @@ Umfasst: `Gast::*`, `Zier::{Haendlerwagen, Ochsenkarren}`, `Haltung::{Musizieren
 - Wer was trägt: `bild/src/leute/fremde.rs`, erst nach dem Namen, dann nach dem Gesicht. Tafelbild und Kleid kommen aus derselben Zeile. Die Kleider macht `bewegung/tracht.py`.
 - Umhang im Regen, Gepäck am Leib: `kleidung.rs` (`reist`, `anziehen`). Stab, Fiedel, Laterne in der Hand: `haltung.rs`.
 - Wagen: `zimmerei/src/zier.rs`, `wagen`, `plane`, Tabelle `PLANEN`, `LATERNENARM`.
-- Am Wagen im Bild: `bild/src/hof.rs`. `auslegen` (Ware unter der Plane), `Wagenlaterne`, `Heu`. Der Ochse: `rastet` in `tiere/gespann.rs`.
+- Am Wagen im Bild: `bild/src/karren.rs`. `auslegen` (Ware unter der Plane), `Wagenlaterne`, `Heu`. Der Ochse: `rastet` in `tiere/gespann.rs`.
 - Bewegung: `fiedeln` in `bewegung/alltag.py`, `gehen_stab` in `helfen.py`, Geräte in `geraete.py`.
 - Regeln: `markt.rs` (Händler), `nachbarfuhre.rs` (Fuhrmann), `vorfall/besetzung.rs` (`fremder`), `herren.rs` (`Herr::wer`), `fehde.rs`.
 

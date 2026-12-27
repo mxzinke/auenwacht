@@ -144,9 +144,12 @@ impl Spiel {
             t.ton.regeln();
             return;
         }
-        // begleite WORD N: stays with the nth one out of doors who does or carries this. Without a word it lets go.
+        // begleite WORD N: stays with the nth one out of doors who does or carries this,
+        // zeltrolle: who has the linen of a tent in both arms. Without a word it lets go.
         if l[0] == "begleite" {
-            let wer = l.get(1).map(|w| w.replace('_', " ")).and_then(|w| self.welt.leute.iter().filter(|m| m.drin.is_none() && tat(&self.welt, m).contains(&w)).nth(z(2) as usize));
+            let wer = l.get(1).map(|w| w.replace('_', " ")).and_then(|w| {
+                self.welt.leute.iter().filter(|m| m.drin.is_none() && (tat(&self.welt, m).contains(&w) || w == "zeltrolle" && lagerplatz::traegt(m))).nth(z(2) as usize)
+            });
             godot_print!("SPUR begleitet {:?}", wer.map(|m| (&m.name, tat(&self.welt, m), m.ort)));
             self.begleitet = wer.map(|m| (m.id, None));
             return;

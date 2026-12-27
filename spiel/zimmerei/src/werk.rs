@@ -263,6 +263,10 @@ const JUNGHOLZ: f32 = 2000.;
 const IMMERGRUEN: f32 = 3500.;
 const PENDEL: f32 = 3800.;
 const LOSE: f32 = 840.;
+/// Cloth between two poles, see `Werk::gespannt`. Below 900: it keeps the snow off (`gedeckt`).
+const PLANE: f32 = 880.;
+/// An awning rolls out from one share of the work to the other (haus.gdshader).
+pub const AUFGEROLLT: [f32; 2] = [0.669, 0.784];
 /// A sail of the mill, see `Werk::segel`.
 const SEGEL: f32 = -600.;
 /// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
@@ -446,6 +450,19 @@ impl Werk {
     /// A curtain before posts, long and heavy: `weich` says how much of the flapping is left of it.
     pub fn vorhang(&mut self, fest: f32, weich: f32, bauen: impl FnOnce(&mut Werk)) {
         self.lose_ab(LOSE + 10., fest, weich, bauen);
+    }
+    /// An awning of the depth `tief` that begins at `hinten` and falls `ab` metres to the front, +Z: the wind lifts it between its
+    /// poles, and it is unrolled from the upper to the lower one (haus.gdshader). Its parts carry `AUFGEROLLT[0]`.
+    pub fn gespannt(&mut self, hinten: f32, tief: f32, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let (vorher, vorn, o) = (zahl(self), self.achse.kreuz(Y), self.ursprung);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| {
+                let z = (V(p[0], p[1], p[2]) - o).punkt(vorn) - hinten;
+                *u = [PLANE + 2. * (z / tief).clamp(0., 1.), 2. * tief];
+            });
+        }
     }
     fn lose_ab(&mut self, ab: f32, fest: f32, weich: f32, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());

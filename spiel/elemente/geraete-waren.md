@@ -16,7 +16,7 @@ Wo die Haufen liegen, wie Regale voll werden und wann Planen darüber gehen, ste
 | `bewegung/oberflaeche.py` | 21 gemalte Oberflächen für `stoffe/ding.png` und `ding_n.png`, eine Funktion je Stoff |
 | `zimmerei/src/kirche/geruest.rs` | `glaskiste` |
 | `bild/src/haeuser/waren.rs` | `warenbild` (Ware zu Form), `geraet` (Form nach Name), `in_reihe` (Haufen), `auf_dem_wagen` (Ladung), `lagenhoehe` |
-| `bild/src/hof.rs` | `laden`: füllt Handkarren, Ochsenkarren und den Wagen der Händler |
+| `bild/src/karren.rs` | `laden`: füllt Handkarren und Ochsenkarren. `auslegen`: der Wagen der Händler |
 | `bild/src/leute/geraete.rs` | Was in der Hand liegt, `IM_ARM`, `auf_der_schulter`, Wechsel zum Gürtel und zurück |
 | `bild/src/geraetschaft.rs` | Was am Arbeitsplatz wartet, bis es jemand nimmt |
 | `godot/shader/ding.gdshader` | Stoffe, Rinde je Baumart, Nässe, Schnee, Glut |
@@ -89,7 +89,6 @@ json.dump(w,open('waren-boden.json','w'))"
 | Nachbarn | Haufen folgen dem Hang, Langes liegt schräg mit. Im Karren steht alles zwischen den Wänden, zu Langes liegt auf den Stirnbrettern. Vom Ufer rollt Abgelegtes ins Trockene, und kein Haufen steht in einem anderen | boden, karren1, ochsen |
 
 ## Offen
-- Die Seitenbretter von Hand- und Ochsenkarren zeigen ein Raster wie Mauersteine (`zier.rs::wagen`, gehört zu den Karren).
 - Über die Höhe der Ladewand hinaus wird nicht gestapelt: 16 Brote zeigen im Handkarren sechs. Die Zahl steht nur in der Karte des Trägers.
 - Ein Haufen am Boden zeigt höchstens sechs Stück, auch wenn 23 Körbe Kohl darin liegen.
 - Stämme tief im Wald warten oft Tage auf jemanden, weil die Stapel im Dorf voll sind. Das ist die Regel, nicht die Form.

@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://brbkfkcao3qc2"
-path="res://.godot/imported/frau.png-51bc609aa2727f16e016b1d75f505eb8.ctex"
+path.bptc="res://.godot/imported/frau.png-51bc609aa2727f16e016b1d75f505eb8.bptc.ctex"
+path.astc="res://.godot/imported/frau.png-51bc609aa2727f16e016b1d75f505eb8.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://leute/frau.png"
-dest_files=["res://.godot/imported/frau.png-51bc609aa2727f16e016b1d75f505eb8.ctex"]
+dest_files=["res://.godot/imported/frau.png-51bc609aa2727f16e016b1d75f505eb8.bptc.ctex", "res://.godot/imported/frau.png-51bc609aa2727f16e016b1d75f505eb8.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

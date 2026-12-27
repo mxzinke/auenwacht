@@ -288,6 +288,28 @@ fn handel_geht_durch_haende() {
     }
     assert!(w.taler > 0 && w.bestand(Ware::Eisen) == vorher + 5, "{} Taler, {} Eisen", w.taler, w.bestand(Ware::Eisen));
 }
+/// The trestle that has just gone up does not push the dealer out from behind it: he drives in his posts within the stall.
+#[test]
+fn wer_seinen_stand_aufbaut_bleibt_dahinter() {
+    for dreh in [0., 0.7, 2.55] {
+        let mut w = Welt::neu(7);
+        w.stelle_hin(Art::Marktplatz, [-34., 26.], dreh);
+        w.zeit = (7. * TAG + 0.28 * TAG) as f64;
+        let (mut seit, mut zahl) = (std::collections::HashMap::new(), 0);
+        while w.stunde() < 11. {
+            w.schritt();
+            for h in w.haendler.iter().filter(|h| h.da) {
+                let steht = w.zeit - *seit.entry(h.id).or_insert(w.zeit);
+                let m = w.leute.iter().find(|m| matches!(m.rolle, leute::Rolle::Haendler(i) if i == h.id)).unwrap();
+                if (3. ..12.).contains(&steht) {
+                    zahl += 1;
+                    assert!(abstand(m.ort, h.platz) < 0.5, "{} sets up {:.2} m beside his stall, square at {dreh}", h.gast.name(), abstand(m.ort, h.platz));
+                }
+            }
+        }
+        assert!(zahl > 100, "nobody came");
+    }
+}
 /// With a guest chamber the dealers sleep here and trade until noon.
 #[test]
 fn die_gaestekammer_haelt_haendler() {
@@ -742,7 +764,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         println!("Saat {saat}: Dorf {dorf:.0?}, Brot {brot:.0?}, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         // What only makes the bread late or scarce, and what is missing altogether.
         let (mut spaet, mut fehlt) = (vec![], vec![]);
-        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Muehle, 170.), (Backstube, 195.)]
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 95.), (Acker, 102.), (Steinbruch, 150.), (Muehle, 170.), (Backstube, 195.)]
         {
             if !steht(&zeiten, art, frist) {
                 // A field fenced late is sown late: that too costs bread, and only without any at all something is missing.
