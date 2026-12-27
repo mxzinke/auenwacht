@@ -100,6 +100,8 @@ Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist 
 
 ## Fehlersuche
 
+Hat das Wasser ein Muster aus kleinen Kacheln und keinen Grund, oder steht `named_textures.has(key)` im LOG, dann ist ein Shaderteil noch nicht eingelesen: `live aus; dran bau godot/einlesen.sh`.
+
 `fehler` nennt je Art die Zahl, die häufigsten Fälle und je einen Ort mit Uhrzeit, den `live 'sicht X Z 200 12 .4; foto a.png'` zeigt. Zahlen immer mit dem Lauf vor der eigenen Änderung vergleichen, nicht mit null. Diese Arten sind auch ohne Fehler laut:
 
 - `steht im Verbauten`: Musiker auf der Bühne, Angler auf dem Steg, Händler am Stand.

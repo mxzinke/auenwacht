@@ -218,6 +218,7 @@ impl Spiel {
         });
         heil::teil("Höfe", || {
             t.eisloecher.zeige(&self.welt);
+            t.boote.zeige(&self.welt, &t.haeuser, t.kamera.knoten.get_position(), &mut t.natur, dt * tempo.min(1.));
             t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, tempo, dt);
             t.haeuser.schein.zeige();
             t.lampen.zeige(t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));

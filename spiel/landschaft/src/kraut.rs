@@ -265,7 +265,11 @@ impl Kraut {
     }
     /// Whoever builds a stage cuts the reed there, and where the boat lies beside it.
     pub fn am_steg(&mut self, stege: &[Flaeche]) {
-        self.raeume(stege, |g| g.im_wasser, |_| [2.5, 1.2]);
+        self.raeume(stege, |g| g.im_wasser, |_| [2.5, 2.5]);
+    }
+    /// Nor does reed grow through a boat drawn ashore, or a boulder lie in it.
+    pub fn am_boot(&mut self, boot: Flaeche) {
+        self.raeume(&[boot], |g| g.im_wasser || g.steine, |gross| [gross + 0.1; 2]);
     }
     /// Boulders get rolled away before the boards of a threshing floor are laid.
     pub fn an_der_tenne(&mut self, tennen: &[Flaeche]) {

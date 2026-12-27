@@ -157,6 +157,10 @@ impl Landschaft {
         let _p = profil::teil("Land Boden");
         self.boden.zeige(welt, gerodet, self.licht.wetter.schnee, self.licht.schnitt());
     }
+    /// Where a boat lies nothing else does.
+    pub fn boot(&mut self, ort: [f32; 2], dreh: f32, mass: [f32; 2]) {
+        self.kraut.am_boot(Flaeche { ort, dreh, mass, art: Belag::Hof });
+    }
     /// Young trees on their way into the ground, see `Wald::setzlinge`.
     pub fn setzlinge(&mut self, welt: &Welt, auge: Vector3, junge: &[(Transform3D, regeln::Baum)]) {
         self.wald.setzlinge(welt.jahresgang(), auge, junge);

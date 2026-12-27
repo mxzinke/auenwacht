@@ -12,6 +12,7 @@ mod fachwerk;
 mod fahne;
 mod fest;
 mod festzeit;
+pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
 mod haus;
