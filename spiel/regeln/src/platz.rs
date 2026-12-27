@@ -495,6 +495,19 @@ fn nachziehen(o: Ort, hinter: Ort, l: f32, hoechstens: f32) -> Ort {
     let k = if d > l { (d - l).min(hoechstens) / d } else { 0. };
     [o[0] + (hinter[0] - o[0]) * k, o[1] + (hinter[1] - o[1]) * k]
 }
+/// Led back past its own wagon the ox steps round the front of it, instead of walking into it, and the wagon turns about its middle.
+fn wendet([o, w]: [Ort; 2], hand: Ort, weg: f32) -> Option<[Ort; 2]> {
+    const MITTE: f32 = 0.9;
+    let (h, v, d) = ([hand[0] - o[0], hand[1] - o[1]], [o[0] - w[0], o[1] - w[1]], abstand(o, hand));
+    if d <= STRICK || d > 6. || h[0] * v[0] + h[1] * v[1] >= 0. {
+        return None;
+    }
+    let l = v[0].hypot(v[1]).max(0.01);
+    let (s, c) = (weg / (DEICHSEL + MITTE)).copysign(h[1] * v[0] - h[0] * v[1]).sin_cos();
+    let (alt, neu) = ([v[0] / l, v[1] / l], [(v[0] * c - v[1] * s) / l, (v[1] * c + v[0] * s) / l]);
+    let w = [0, 1].map(|k| w[k] + (neu[k] - alt[k]) * MITTE);
+    Some([[0, 1].map(|k| w[k] + neu[k] * DEICHSEL), w])
+}
 /// Way out of and distance to the bodies of ox and wagon.
 fn am_zug([o, w]: [Ort; 2], p: Ort) -> [(Ort, f32); 2] {
     let l = abstand(o, w).max(0.01);
@@ -710,7 +723,11 @@ impl Welt {
             let laesst = m.wagen_steht() || m.drin.is_some() || self.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
             if !laesst {
                 let ab = abstand(o, m.ort) > 9.;
-                o = nachziehen(o, m.ort, STRICK, if ab { f32::MAX } else { 2.6 * dt });
+                // Between walls and fences there is no room for it, there they are drawn along on the way of the leader.
+                match wendet([o, w], m.ort, 1.7 * dt).filter(|_| !m.lose && self.hindernisse(w, 4.).is_empty()) {
+                    Some(z) => [o, w] = z,
+                    None => o = nachziehen(o, m.ort, STRICK, if ab { f32::MAX } else { 2.6 * dt }),
+                }
                 // Unhitched the wagon stays.
                 if m.lose {
                     self.leute[i].zug = Some([o, w]);
