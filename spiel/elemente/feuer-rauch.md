@@ -34,7 +34,7 @@ Löschen: `brand handwerkerhaus .8 .3; bis jemand Giessen 300`, dann alle acht B
 Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 20.5 feuer-johanni.json`, `festbild -- hand.json 13 18.5 feuer-weih.json`, `kampfstand -- offen paare:2 feuer-raub.json 12 8`, alle aus `regeln/examples`. Im Lager von `feuer-werk` steht am ersten Tag noch ein Baum am Feuer, das Spiel räumt ihn nachts fort (`lager_lichten`).
 
 ## Bewegung
-- Flammen züngeln in eigenem Takt je Zunge und neigen sich mit dem Wind. Je schwächer das Feuer, desto weniger und kürzere Zungen. Jedes Feuer flackert für sich.
+- Flammen züngeln in eigenem Takt je Zunge und neigen sich mit dem Wind, in jeder Bö (`brise`) weiter. Je schwächer das Feuer, desto weniger und kürzere Zungen. Jedes Feuer flackert für sich.
 - Ein Dach fängt an einer Stelle an und brennt an immer mehr der acht, je größer das Feuer in den Regeln wird. Ein Eimer drückt die Flammen, es zischt und dampft. Danach qualmt es 70 s, solange glimmt auch der Rand. Der Ruß bleibt, bis die Regeln das Dach geflickt haben.
 - Die Esse lodert auf, wenn der Balg zusammengeht. Ofen und Sudkessel glimmen vier Minuten nach.
 - Das Johannisfeuer brennt nach Mitternacht herunter, am Morgen liegt noch Glut. Mit den Stangen sinken auch Flammen und Rauch. Der schwarze Fleck verwächst in einem halben Tag.

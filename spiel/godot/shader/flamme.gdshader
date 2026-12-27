@@ -1,7 +1,7 @@
 // Fire: tongues that stand on what burns, and the sparks over them. One mesh for each kind (bild/src/feuer.rs), all that moves is here.
 shader_type spatial;
 render_mode unshaded, blend_premul_alpha, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-global uniform vec2 wind;
+#include "res://natur/wind.gdshaderinc"
 global uniform float regen;
 uniform sampler2D rausch : filter_linear_mipmap, repeat_enable;
 // How strong it burns; how much of wind and rain gets to it; how far it leans with what it sits on instead of standing upright.
@@ -29,11 +29,12 @@ void vertex() {
 	if (los.y < .5) {
 		// A low fire has fewer tongues, and shorter ones. So has one in the rain.
 		float da = smoothstep(0., .45, lohe.x * (1. - .32 * nass) * 1.45 - UV2.x);
-		float t = TIME * (1. + .3 * kraft) + nr * 40.;
+		// The wind makes them lean and lash, never beat faster: a clock times a wind that changes would race.
+		float t = TIME * 1.2 + nr * 40.;
 		float h = hoch * mass * da * (.74 + .17 * sin(t * (4.3 + 3. * nr)) + .15 * sin(t * (9.1 - 2. * nr) + 2.)) * (1. - .12 * nass) * (1. - .1 * kraft);
 		float b = breit * mass * (.45 + .55 * da) * step(.01, da);
 		o += (hin * UV.y - auf * .06) * h + quer * UV.x * b;
-		o.xz += (zug * .42 + vec2(sin(t * 3.1), cos(t * 2.7)) * .07) * h * UV.y * UV.y;
+		o.xz += (brise(o.xz) * lohe.y * .42 + vec2(sin(t * 3.1), cos(t * 2.7)) * (.06 + .04 * kraft)) * h * UV.y * UV.y;
 		// Towards the eye along the line of sight: it stays where it is seen, and no slope cuts into it.
 		o += normalize(CAMERA_POSITION_WORLD - o) * b * .9;
 	} else {
