@@ -135,7 +135,7 @@ void fragment() {
         float hof=(sin(z.x*1.31)*sin(z.y*1.13)+sin(z.x*.53+1.7)*sin(z.y*.61+person))*.5;
         float g=mix(.90,.36,blutet);
         float satt=smoothstep(g,g+.12,hof)*(1.-.4*trieft);
-        ALBEDO=mix(ALBEDO,vec3(.070,.005,.004)*mix(1.,.55,smoothstep(g+.05,g+.35,hof)),satt*.88);
+        ALBEDO=mix(ALBEDO,vec3(.095,.005,.004)*mix(1.,.5,smoothstep(g+.05,g+.35,hof)),satt*.97);
     }
     NORMAL=erhaben(NORMAL,TANGENT,BINORMAL,falten,1.);
     BELICHTE

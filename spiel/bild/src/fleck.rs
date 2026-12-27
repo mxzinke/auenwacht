@@ -80,7 +80,7 @@ struct Sud {
 const STOFFE: [Sud; 3] = [
     Sud { ton: [0.80, 0.05, 0.05], im_schnee: [0.70, 0.09, 0.0], dunkelt: 0.45, kommt: (0., 0.5), geht: (150., 90.), wascht: 5., verschneit: 4., fern: 55., zahl: 40 },
     Sud { ton: [0.04, 0.05, 0.06], im_schnee: [0.48, 0.56, 0.66], dunkelt: 0., kommt: (0.4, 0.35), geht: (25., 45.), wascht: 0.4, verschneit: 2., fern: 45., zahl: 12 },
-    Sud { ton: [0.80, 0.05, 0.05], im_schnee: [0.70, 0.09, 0.0], dunkelt: 0.45, kommt: (0., 0.3), geht: (70., 60.), wascht: 5., verschneit: 4., fern: 35., zahl: 36 },
+    Sud { ton: [0.80, 0.05, 0.05], im_schnee: [0.70, 0.09, 0.0], dunkelt: 0.45, kommt: (0., 0.3), geht: (70., 60.), wascht: 5., verschneit: 4., fern: 35., zahl: 48 },
 ];
 struct Fleck {
     bild: Gd<MeshInstance3D>,

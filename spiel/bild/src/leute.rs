@@ -316,6 +316,10 @@ impl Leute {
         }
         self.liegendes.leer();
     }
+    /// The same village once more, and nobody has fallen yet.
+    pub fn raeume_auf(&mut self) {
+        self.liegendes.leer();
+    }
     fn buch() -> Buch {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let mut buch: Buch = serde_json::from_str(&text).unwrap_or_default();
@@ -668,10 +672,10 @@ impl Leute {
                 haelt = "";
             }
             if m.tot.is_some() && am_gurt(&f.haelt) && f.ding.is_visible() && !f.clip.is_empty() {
-                self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, blick);
+                self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, m);
                 f.ding.hide();
                 if f.ding2.is_visible() && self.buch.clips.get(&f.clip).and_then(|c| c.zusatz.as_ref()).is_some_and(|z| z.geraet == "schild" || z.geraet == "bogen") {
-                    self.liegendes.faellt(welt, &mut self.wurzel, &f.ding2, "schild", blick);
+                    self.liegendes.faellt(welt, &mut self.wurzel, &f.ding2, "schild", m);
                     f.ding2.hide();
                 }
             }

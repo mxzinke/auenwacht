@@ -193,6 +193,7 @@ impl Spiel {
                     // The same village once more: every house and tree is there already, only people and goods go back.
                     let gleich = self.live.as_ref().is_some_and(|l| l.stand == rest) && kleider;
                     if let Some(t) = self.teile.as_mut().filter(|_| gleich) {
+                        t.leute.raeume_auf();
                         t.tafel.vergiss(&self.welt);
                         t.tafel.vogt_sagt = None;
                         t.tafel.wurzel.set_modulate(Color::WHITE);
