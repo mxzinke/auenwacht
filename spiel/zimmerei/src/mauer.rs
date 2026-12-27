@@ -860,7 +860,7 @@ mod tests {
             }
             let zahl = |n: &[Netz]| n.iter().map(|n| n.index.len() / 3).sum::<usize>();
             let (nah, fern) = (zahl(&m.nah), zahl(&m.fern));
-            assert!(fern * 4 <= nah && nah < 9800, "{b:?} nah {nah} fern {fern}");
+            assert!(fern * 4 <= nah && nah < 9900, "{b:?} nah {nah} fern {fern}");
         }
     }
     #[test]

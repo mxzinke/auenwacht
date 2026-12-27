@@ -46,7 +46,7 @@ Kosten, gemessen mit `passe` bei 2560x1664 gegen den Stand davor, Stand `hand`: 
 
 ## Offen
 - Wo der Schnee am Ortgang anfängt, läuft der Wulst aus nächster Nähe in eine lange Spitze aus (`da` in `schneesaum.gdshader`, eine Ecke alle 0,45 m). Vorschlag: am Anfang rund abschließen.
-- Die runden Hauben haben wenige, große Ziegel, zwischen zweien bleibt aus nächster Nähe ein Spalt. Mehr Ziegel sprengen die Grenze der Burg (119000 Dreiecke, `burg_waechst_am_selben_ort`). Vorschlag: die Platten auf runden Dächern leicht wölben statt teilen.
+- Die runden Hauben haben wenige, große Ziegel, zwischen zweien bleibt aus nächster Nähe ein Spalt. Mehr Ziegel sprengen die Grenze der Burg (125000 Dreiecke, `burg_waechst_am_selben_ort`). Vorschlag: die Platten auf runden Dächern leicht wölben statt teilen.
 - Rauch treibt zu einem Teil immer in dieselbe Richtung (+X, etwas +Z), auch gegen den Wind: feste Schwerkraft in `bild/src/haeuser/rauch.rs`. Sie auf null zu setzen, genügt. Danach die Bildrate im Winter messen, denn eine Fahne vor der Kamera kostet allein bis zu 10 ms.
 - Regenwasser tropft nur von der untersten Traufe, nicht von Gauben und Vordächern (`traufe` in `haeuser/form.rs`).
 - Bei halbem Schnee ist das Dach je nach Fleck fast leer oder fast voll, dazwischen gibt es wenig. Das ist Absicht, sonst wird rotes Dach lila.
