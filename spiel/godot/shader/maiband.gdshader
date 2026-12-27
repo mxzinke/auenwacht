@@ -30,6 +30,10 @@ void vertex() {
 	falte=nr*2.1+t*4.2+.5*sin(t*9.-TIME*1.7+nr);
 	vec3 x=normalize(cross(d,vec3(.36,.1,.93))), y=cross(d,x);
 	vec3 breit=x*cos(falte)+y*sin(falte);
+	// Seen on its edge it would be gone for half a metre and hang in two pieces.
+	vec3 quer=normalize(cross(d,CAMERA_POSITION_WORLD-MODEL_MATRIX[3].xyz-o)+vec3(1e-4,0.,0.));
+	float zeigt=dot(breit,quer);
+	breit+=quer*(zeigt<0.?-1.:1.)*max(.35-abs(zeigt),0.);
 	VERTEX=o+breit*(UV.x-.5)*.085;
 	NORMAL=normalize(cross(breit,d));
 	SONNENWAERTS
