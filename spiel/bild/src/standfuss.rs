@@ -161,7 +161,7 @@ impl Standfuss {
     pub fn auf(&mut self, boden: impl Fn([f32; 2]) -> f32, o: Vector3, stufen: bool) {
         let hier = if stufen { o.y } else { boden([o.x, o.z]) };
         // A body that hurries uphill is a little late: its feet find the ground all the same.
-        let gilt = if self.an { ((0.16 - (hier - o.y).abs()) / 0.08).clamp(0., 1.) } else { 0. };
+        let gilt = if self.an { ((0.16 - (hier + self.hub - o.y).abs()) / 0.08).clamp(0., 1.) } else { 0. };
         for (h, z) in self.hang.iter_mut().zip(&self.zehen) {
             let (x, t) = (z.x - o.x, z.z - o.z);
             *h = if gilt > 0. && x.hypot(t) < 1.5 { gilt * (boden([z.x, z.z]) - o.y + (self.eben.x * x + self.eben.z * t) / self.eben.y) } else { 0. };
