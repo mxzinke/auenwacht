@@ -3,7 +3,8 @@
 use super::*;
 
 const ERDE: V = V(0.40, 0.27, 0.16);
-const RASEN: V = V(0.33, 0.43, 0.085);
+/// The meadow in spring, summer, autumn and winter.
+const RASEN: [V; 4] = [V(0.17, 0.33, 0.05), V(0.2, 0.33, 0.05), V(0.36, 0.35, 0.07), V(0.3, 0.32, 0.09)];
 /// Half the pit and half the mound, and where their middle lies.
 const HALB: [f32; 2] = [0.4, 0.93];
 const MITTE: f32 = 1.12;
@@ -37,7 +38,7 @@ fn schollen(w: &mut Werk, n: usize, wo: impl Fn(&mut Los) -> V) {
     }
 }
 /// The mound. It settles, and turf takes it over week by week: 0 fresh, 3 green.
-pub fn grabhuegel(alter: u8, saat: u64) -> Bau {
+pub fn grabhuegel(alter: u8, saat: u64, jahreszeit: usize) -> Bau {
     modell([0.9, 2.], Los(saat * 31 + 5), |w, _| {
         let gruen = alter.min(3) as f32 / 3.;
         let hoch = 0.32 - 0.13 * gruen;
@@ -55,11 +56,15 @@ pub fn grabhuegel(alter: u8, saat: u64) -> Bau {
             haufen(w, nm, punkt, |u, v, los| {
                 let rand = u.abs().max(v.abs());
                 let g = (gruen * 1.6 - 0.6 * (1. - rand) + los.zw(-0.2, 0.2) * gruen).clamp(0., 1.);
-                (ERDE * (1. - g) + RASEN * g) * los.zw(0.88, 1.1)
+                (ERDE * (1. - g) + RASEN[jahreszeit % 4] * g) * los.zw(0.88, 1.1)
             })
         };
         // Snow does not stay on earth that has just been turned.
-        if alter == 0 { w.geschuettet(Erde, decke) } else { decke(w) }
+        if alter == 0 {
+            w.geschuettet(Erde, decke)
+        } else {
+            decke(w)
+        }
         if !w.nah {
             return;
         }

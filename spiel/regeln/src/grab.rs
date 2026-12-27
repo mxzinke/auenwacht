@@ -60,6 +60,7 @@ impl Welt {
             let g = &self.graeber[i];
             let im_weg = |p: Ort| {
                 self.land.ist_fels(p)
+                    || self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 0.6)
                     || self.land.fest(p) > 0
                     || self.bauten.iter().any(|b| !matches!(b.art, crate::Art::Burg | crate::Art::Weide) && b.drin(p, 0.1) || b.im_garten(p, 0.1))
             };

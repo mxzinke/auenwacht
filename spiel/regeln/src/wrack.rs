@@ -71,7 +71,7 @@ impl Welt {
         let ramme = ramme.map(|(o, w)| (self.liegeplatz(o, w), w));
         let lehnt = self.banden[k].leiter.take().and_then(|l| self.bau(l)).filter(|w| w.wehr.is_some());
         let leiter = match lehnt {
-            Some(w) => Some((w.welt([0., self.aussen(w) * 2.05]), w.dreh, Some(w.id))),
+            Some(w) => Some((self.sturmleiter(w).fuss, w.dreh, Some(w.id))),
             None => leiter.map(|(o, w)| (o, w, None)),
         };
         self.wracks.extend(ramme.map(|(ort, dreh)| Wrack { id: bande, ramme: true, ort, dreh, mauer: None }));

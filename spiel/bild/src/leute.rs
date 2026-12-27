@@ -244,6 +244,7 @@ pub struct Leute {
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
     traegt: [Option<Transform3D>; 2],
+    stellt: [Option<(regeln::sturmleiter::Sturmleiter, f32, f32)>; 2],
     /// The ram one step ago and now, and how much of the step is over.
     ramme: [Option<(regeln::Ort, f32, f32)>; 2],
     anteil: f32,
@@ -316,6 +317,7 @@ impl Leute {
             ruhe: vec![],
             schlaege: vec![],
             traegt: [None; 2],
+            stellt: [None, None],
             ramme: [None; 2],
             anteil: 0.,
             nass: false,
@@ -605,6 +607,9 @@ impl Leute {
                 f.nach = Some((p, blick));
             }
             f.lage = Some((p, blick, f.neigt));
+            if let Some(k) = traeger.iter().position(|t| *t == Some(m.id)) {
+                self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
+            }
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);

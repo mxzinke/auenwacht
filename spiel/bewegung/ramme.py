@@ -1,6 +1,9 @@
-"""Four men lift a trunk, carry it to a gate and swing it there. It hangs between them, 0.52 m beside each."""
+"""Four men lift a trunk, carry it to a gate and swing it there. It hangs between them, 0.52 m beside each.
+And one who raises a ladder over his head and goes over the crest of the wall from it."""
 
 from math import cos, pi, sin, tau
+
+import numpy as np
 
 from gelenke import kurve, rahmen, weich
 from geraete import X, Y, Z
@@ -15,8 +18,10 @@ RAMME = {
     "ramme_heben_2": (0.9, 0),
     "ramme_tragen": (1.16, 1.15),
     "ramme_tragen_2": (1.16, 1.15),
+    "leiter_stellen": (1.1, 0.95),
+    "mauersprung": (1.6, 0),
 }
-RAMME_EINMAL = {"ramme_heben", "ramme_heben_2"}
+RAMME_EINMAL = {"ramme_heben", "ramme_heben_2", "mauersprung"}
 # How high the middle of the trunk is on the ground and on the way, and the loop of rope above it, as in bild/src/wehr.rs.
 LIEGT, TRAEGT, SEIL = 0.2, 0.6, 0.18
 WEITE = 0.42
@@ -51,6 +56,36 @@ def rammen(f, name, u, m, hand):
         # The near arm hangs long, the body leans against the weight, and the other arm swings for the balance.
         a = tau * u
         hand(s, s * 0.235 / m, (TRAEGT + SEIL + 0.006 * cos(2 * a)) / m, (0.12 + 0.012 * sin(a)) / m, rahmen(s * 0.2 * X - Y + 0.15 * Z, Z))
+        return
+    if name == "leiter_stellen":
+        # Under it with both arms up, and it goes from rung to rung through the hands.
+        a = tau * u
+        f.rumpf = 0.05 * sin(a), 0, 0.07, 0.08 * sin(a), 0
+        f.kopf = 0, -0.3
+        for k in (-1, 1):
+            greift = max(0, k * sin(a))
+            hand(k, k * 0.24 / m, (1.83 + 0.05 * greift) / m, (0.2 + 0.1 * k * cos(a)) / m, rahmen(Y + 0.4 * Z, Z - 0.4 * Y))
+        return
+    if name == "mauersprung":
+        # The hands on the crest, one knee over it, the other leg after, down onto the boards and up again.
+        duckt = kurve(u, (0, 0.6), (0.3, 1), (0.52, 0.75), (0.66, 1), (1, 0))
+        f.stand = 0.13, 0.02
+        f.becken = 0.05 * sin(pi * u), 0.89 - 0.42 * duckt, -0.14 * (1 - weich(u / 0.3)) - 0.06 * duckt
+        f.rumpf = 0.1 * sin(tau * u), 0, 0.1 + 0.62 * duckt, -0.2 * sin(tau * u), 0
+        f.kopf = 0.25 * sin(tau * u), 0.1 + 0.2 * duckt
+        for k, (von, bis) in {1: (0.06, 0.44), -1: (0.26, 0.66)}.items():
+            schritt = sin(pi * min(1, max(0, (u - von) / (bis - von))))
+            f.fuss[k] = np.array([k * 0.06 * schritt, 0.2 * schritt, (0.24 if k > 0 else -0.3) * schritt])
+        stuetzt = weich(u / 0.2) * (1 - weich((u - 0.42) / 0.16))
+        fliegt = kurve(u, (0, 0), (0.44, 0), (0.6, 1), (0.8, 0.5), (1, 0))
+        ab = weich((u - 0.6) / 0.35)
+        for k in (-1, 1):
+            hand(
+                k,
+                k * (0.22 + 0.2 * fliegt),
+                1.02 - 0.68 * stuetzt - 0.17 * ab,
+                0.36 + 0.06 * stuetzt - 0.28 * ab,
+            )
         return
     q = schwung(u)
     # The body goes ahead of the wood and is pulled along by it.

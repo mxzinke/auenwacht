@@ -116,6 +116,10 @@ impl Welt {
             Wirkung::Festbau(id, k) => self.festbau(m, id, k, dt),
             Wirkung::Festheben(id, k, platz) => self.festheben(m, id, k, platz, dt),
             // Standing ready at it or carrying it does no harm.
+            Wirkung::Leiter(id) => {
+                self.leiter_stellen(m, id, dt);
+                false
+            }
             Wirkung::Ramme(_) if m.haltung != Haltung::Ramme => false,
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,

@@ -47,6 +47,14 @@ pub(super) fn griff(m: &Mensch, c: &Clip, anteil: f32, clip: &str, welt: &Welt) 
     if clip.contains("_ramme_heben") {
         return welt.ramme_lage().map(|r| r.2 * (c.dauer - 0.001));
     }
+    if let Some((q, _)) = welt.ueber_die_krone(m) {
+        return Some(q * (c.dauer - 0.001));
+    }
+    // One step of the feet for every metre under the ladder.
+    if let Some(Tun::Tu(_, _, Wirkung::Leiter(w))) = m.plan.front().filter(|_| clip.contains("_leiter_stellen")) {
+        let weit = regeln::abstand(m.ort, welt.sturmleiter(welt.bau(*w)?).fuss) + m.tempo * regeln::SCHRITT * (1. - anteil);
+        return Some((-weit / c.tempo).rem_euclid(c.dauer));
+    }
     if !clip.contains("_bahre_heben") && !clip.contains("_umbetten") {
         return None;
     }

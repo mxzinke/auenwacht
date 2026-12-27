@@ -1,6 +1,6 @@
 //! Villages saved a few seconds before something is to be seen in a raid, for pictures.
 //! cargo run --example kampfstand -- offen|jung|STAND.json WHAT OUT.json [BEFORE] [SEEDS]
-//! WHAT: paare:3 | ramme | leiter | pfeile:2 | flucht:3 | tote:3, and the morning after: bahre | umbetten | grab | trauert | wrack | flickt;
+//! WHAT: paare:3 | zug | ramme | stellt | leiter | pfeile:2 | flucht:3 | tote:3, and the morning after: bahre | umbetten | grab | trauert | wrack | flickt;
 //! by day and without a raid, for somebody old: graebt | zuschuettet | grabgang
 use regeln::leute::{Rolle, Tun, Wirkung};
 use regeln::trage::{Stufe, Wohin};
@@ -28,6 +28,7 @@ fn da(w: &Welt, was: &str) -> bool {
         }
         ("zug", _) => w.banden.iter().any(|b| b.rammhub >= 1. && !b.rammweg.is_empty()),
         ("ramme", _) => w.ramme().is_some() && sie().any(|m| m.haltung == Haltung::Ramme),
+        ("stellt", _) => sie().any(|m| m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_))))),
         ("leiter", n) => sie().filter(|m| m.hoch > 0.3).count() >= n.parse().unwrap(),
         ("pfeile", n) => w.pfeile.iter().filter(|p| p.seit < p.flug).count() >= n.parse().unwrap(),
         // Several at once, and somebody they run from.
@@ -94,7 +95,12 @@ fn main() {
             if da(&w, &a[1]) {
                 let text = frueher.front().cloned().unwrap_or_else(|| w.speichern());
                 std::fs::write(&a[2], text).unwrap();
-                let o = w.graeber.iter().rfind(|g| g.offen && still).map(|g| g.ort).or_else(|| w.leute.iter().find(|m| matches!(m.rolle, Rolle::Raeuber(_)) && (m.gegner.is_some() || m.haltung == Haltung::Ramme || m.hoch > 0.3)).map(|m| m.ort));
+                let o = w.graeber.iter().rfind(|g| g.offen && still).map(|g| (0, g.ort)).or_else(|| {
+                    w.leute
+                        .iter()
+                        .find(|m| matches!(m.rolle, Rolle::Raeuber(_)) && (m.gegner.is_some() || matches!(m.haltung, Haltung::Ramme | Haltung::Heben) || m.hoch > 0.3))
+                        .map(|m| (m.id, m.ort))
+                });
                 println!("{}: Saat {saat}, nach {:.0} s, {:.1} Uhr, um {o:?}", a[1], w.zeit - ab, w.stunde());
                 return;
             }

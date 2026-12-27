@@ -359,7 +359,7 @@ impl Welt {
                 let eilt = self.alarm();
                 Self::haltung(m, if eilt { Haltung::Rennen } else { Haltung::Gehen });
                 let d = abstand(m.ort, z);
-                let v = if eilt { 2.4 } else { 1.25 };
+                let v = self.kronentempo(m).unwrap_or(if eilt { 2.4 } else { 1.25 });
                 m.tempo = v;
                 if d <= v * dt {
                     (m.ort, fertig) = (z, true);

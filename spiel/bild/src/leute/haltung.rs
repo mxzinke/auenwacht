@@ -282,6 +282,14 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         clip = format!("{art}_{was}{}", if welt.rammseite(m) { "_2" } else { "" });
         haelt = "";
     }
+    if m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_)))) {
+        clip = format!("{art}_leiter_stellen");
+        haelt = "";
+    }
+    if welt.ueber_die_krone(m).is_some() {
+        clip = format!("{art}_mauersprung");
+        haelt = "";
+    }
     if let Some(t) = paarplatz {
         clip = format!("{art}_{}", t.clip);
     }

@@ -184,6 +184,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             "abwehr_stoss",
             "ausweichen",
             "huepfen",
+            "mauersprung",
             "sturz",
             "sturz_2",
             "umarmen_paar",

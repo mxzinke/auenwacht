@@ -51,11 +51,9 @@ impl Graeber {
         // It is all made anew when one of the mounds has got a little greener, or another season brings other flowers.
         let alle = || welt.graeber.iter().map(|g| (g, false)).chain(welt.fremde_graeber.iter().map(|g| (g, true))).filter(|g| !g.0.offen);
         let jahr = welt.jahreszeit() as usize;
-        let mut wie = 7u64;
+        let mut wie = 7 + jahr as u64;
         for (g, fremd) in alle() {
-            let gabe = if alter(welt, g) < 2 { 1 + jahr as u64 } else { 0 };
-            wie = wie.wrapping_mul(1099511628211)
-                ^ (g.ort[0].to_bits() as u64 ^ (g.ort[1].to_bits() as u64) << 24 ^ (alter(welt, g) as u64) << 58 ^ gabe << 60 ^ (fremd as u64) << 57);
+            wie = wie.wrapping_mul(1099511628211) ^ (g.ort[0].to_bits() as u64 ^ (g.ort[1].to_bits() as u64) << 24 ^ (alter(welt, g) as u64) << 58 ^ (fremd as u64) << 57);
         }
         if self.zu.as_ref().is_some_and(|z| z.0 == wie) {
             return;
@@ -74,11 +72,12 @@ impl Graeber {
                 // The ground gives, and the old ones lean.
                 let neigt = 0.035 * alt as f32 * ((i * 5 % 7) as f32 / 3. - 1.);
                 t.basis = t.basis * Basis::from_axis_angle(Vector3::FORWARD, neigt);
-                let zeichen = if fremd { FELDSTEIN } else { (g.ort[0] * 7.3 + g.ort[1] * 3.1).abs() as u64 };
+                // Not one after the other as in a shop.
+                let zeichen = if fremd { FELDSTEIN } else { i * 7 + i / 5 * 3 };
                 dazu(&mut n, &form(ziere(Zier::Grabkreuz, zeichen)), t, (0., 0.));
                 // The mound lies on the slope as it is.
                 let von: Vec<usize> = n.iter().map(|x: &Netz| x.ort.len()).collect();
-                dazu(&mut n, &form(zimmerei::grabhuegel(alt, i)), gerade, (0., 0.));
+                dazu(&mut n, &form(zimmerei::grabhuegel(alt, i, jahr)), gerade, (0., 0.));
                 if alt < 2 && !fremd {
                     dazu(&mut n, &form(zimmerei::grabgabe(jahr, i)), gerade, (0., 0.));
                 }
@@ -108,7 +107,7 @@ impl Graeber {
             let o = self.offen.entry(g.wer).or_insert_with(|| {
                 let mut wurzel = Node3D::new_alloc();
                 let s = g.wer as u64;
-                let teile = [zimmerei::grube(s), zimmerei::aushub(s), zimmerei::grabspaten(), zimmerei::grabhuegel(0, s)].map(|b| {
+                let teile = [zimmerei::grube(s), zimmerei::aushub(s), zimmerei::grabspaten(), zimmerei::grabhuegel(0, s, 0)].map(|b| {
                     let mut m = MeshInstance3D::new_alloc();
                     m.set_mesh(&netz(&b.nah, stoffe));
                     sicht(&m, 0., GRUBE);

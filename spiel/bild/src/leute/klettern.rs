@@ -27,7 +27,7 @@ pub(super) fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
 pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     let boden = welt.boden_hoehe(m.ort);
     if m.hoch > 0. {
-        return boden + (welt.gang_y(m.ort) - boden) * m.hoch;
+        return boden + (welt.gang_y(m.ort) - boden) * m.hoch + welt.ueber_die_krone(m).map_or(0., |k| k.1);
     }
     // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
     for b in welt.bauten.iter().filter(|b| {

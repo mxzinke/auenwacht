@@ -351,6 +351,7 @@ impl Wirkung {
             | Decken(_)
             | Abtragen(_)
             | Ramme(_)
+            | Leiter(_)
             | Hauen(_)
             | Flicken(_)
             | Pfeil(_)

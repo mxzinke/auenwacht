@@ -3,6 +3,7 @@ use crate::bauen::Art::*;
 use crate::kampf::{Bande, LOSLASSEN};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::ring::{GANG_Z, Wehr};
+use crate::sturmleiter::STELLT;
 use crate::{Ort, Welt, abstand};
 use std::collections::VecDeque;
 
@@ -247,7 +248,9 @@ impl Welt {
         let ziel = nah.map_or(ort, |b| {
             let (s, c) = b.dreh.sin_cos();
             let x = ((ort[0] - b.ort[0]) * c - (ort[1] - b.ort[1]) * s).clamp(-1.8, 1.8);
-            b.welt([x, -2.2])
+            // Whoever has not come over the crest falls back into the meadow.
+            let z = (ort[0] - b.ort[0]) * s + (ort[1] - b.ort[1]) * c;
+            b.welt([x, if z > 0.3 { 2.2 } else { -2.2 }])
         });
         if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) }
     }
@@ -312,15 +315,18 @@ impl Welt {
                     nachbarn.iter().filter_map(|&n| self.bau(n)).filter(|b| b.art == Mauer && b.haelt() && self.drinnen(b.welt([0., -2.2 * self.aussen(b)]))).collect();
                 gut.get(3).or(gut.last()).map(|b| (*b).clone())
             }) {
-                let s = self.aussen(&w);
-                let fuss = w.welt([0., s * 2.05]);
-                p.push_back(Tun::Geh(fuss));
-                p.push_back(Tun::Schau(w.ort));
+                let l = self.sturmleiter(&w);
                 if b.leiter != Some(w.id) {
-                    p.push_back(Tun::Tu(Haltung::Heben, 2.4, Wirkung::Leiter(w.id)));
+                    p.push_back(Tun::Geh(self.vor_der_leiter(&w)));
+                    p.push_back(Tun::Schau(l.innen));
+                    p.push_back(Tun::Tu(Haltung::Heben, STELLT, Wirkung::Leiter(w.id)));
                 }
-                p.push_back(Tun::Steig(w.welt([0., GANG_Z * 0.4]), true));
-                p.push_back(Tun::Steig(w.welt([0., -2.2 * s]), false));
+                p.push_back(Tun::Geh(l.fuss));
+                p.push_back(Tun::Schau(l.innen));
+                p.push_back(Tun::Steig(l.absatz, true));
+                p.push_back(Tun::Gang(l.innen));
+                // Along the walk and down the ladder of the guards.
+                p.push_back(Tun::Geh(w.welt([0., -2.2 * self.aussen(&w)])));
                 return true;
             }
         }

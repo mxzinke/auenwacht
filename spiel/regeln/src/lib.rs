@@ -53,6 +53,7 @@ pub mod schritte;
 pub mod strasse;
 pub mod streife;
 pub mod stube;
+pub mod sturmleiter;
 pub mod szene;
 pub mod tal;
 pub mod tauglich;

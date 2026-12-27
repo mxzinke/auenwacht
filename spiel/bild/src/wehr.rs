@@ -6,6 +6,7 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::bauen::Bau;
 use regeln::ring::GANG_Z;
+use regeln::sturmleiter::Sturmleiter;
 use regeln::{Art, Haltung, Ort, Welt, abstand};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
@@ -317,6 +318,8 @@ pub struct Belagerung {
     liegende: HashMap<u32, (Gd<MeshInstance3D>, Transform3D)>,
     /// The ladder on a shoulder a moment ago.
     getragen: Option<Transform3D>,
+    /// The ladders as they lay on a shoulder last.
+    schulter: [Option<Transform3D>; 2],
     schwung: f32,
     /// The crack in each battered gate, and how far it has run.
     risse: HashMap<u32, (Gd<MeshInstance3D>, usize)>,
@@ -334,6 +337,7 @@ impl Belagerung {
             rammen: HashMap::new(),
             liegende: HashMap::new(),
             getragen: None,
+            schulter: [None; 2],
             schwung: 0.,
             risse: HashMap::new(),
             rissbilder: vec![],
@@ -390,7 +394,16 @@ impl Belagerung {
             });
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2], ramme: Option<(Ort, f32, f32)>, rammtakt: f32, dt: f32) {
+    pub fn zeige(
+        &mut self,
+        welt: &Welt,
+        haeuser: &Haeuser,
+        traeger: [Option<Transform3D>; 2],
+        stellt: &[Option<(Sturmleiter, f32, f32)>; 2],
+        ramme: Option<(Ort, f32, f32)>,
+        rammtakt: f32,
+        dt: f32,
+    ) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {
             let hoch = crate::formen::richtung(o - u, Vector3::UP);
@@ -406,12 +419,21 @@ impl Belagerung {
         }
         for l in welt.banden.iter().filter_map(|b| b.leiter).chain(welt.wracks.iter().filter_map(|x| x.mauer)) {
             let Some(w) = welt.bau(l).filter(|w| w.wehr.is_some()) else { continue };
-            let s = if welt.drinnen(w.welt([0., 3.])) { -1. } else { 1. };
-            let (f, o) = (w.welt([0., s * 2.05]), w.welt([0., s * 0.5]));
-            lehne(2 << 32 | w.id as u64, Vector3::new(f[0], welt.land.y(f), f[1]), Vector3::new(o[0], welt.gang_y(o) + 0.9, o[1]));
+            let l = welt.sturmleiter(w);
+            soll.insert(2 << 32 | w.id as u64, (leiterform(l.lang), steigt(&l, PI - (l.hoehen[1] - l.hoehen[0]).atan2(abstand(l.fuss, l.oben))), 130.));
         }
-        for (k, t) in traeger.iter().enumerate().filter_map(|(k, t)| Some((k as u64, (*t)?))) {
-            soll.insert(6 << 32 | k, (36, balken(t), 130.));
+        // As long as the walls here are high.
+        let lang = if welt.bauten.iter().any(|b| b.art == Art::Mauer && b.steht_als() > 0) { 4.5 } else { 3.5 };
+        for k in 0..2 {
+            if let Some(t) = traeger[k] {
+                self.schulter[k] = Some(balken(t, lang));
+                soll.insert(6 << 32 | k as u64, (leiterform(lang), balken(t, lang), 130.));
+            } else if let Some((l, winkel, unten)) = &stellt[k] {
+                // What was in front on the shoulder is its foot now.
+                let t = steigt(l, *winkel);
+                let t = self.schulter[k].filter(|_| *unten > 0.).map_or(t, |s| dazwischen(&t, &s, *unten));
+                soll.insert(7 << 32 | k as u64, (leiterform(l.lang), t, 130.));
+            }
         }
         self.risse(welt);
         // What was knocked out of a wall lies there until it is mended, as flat as the ground there.
@@ -543,14 +565,15 @@ impl Belagerung {
         for x in welt.wracks.iter().filter(|x| !x.ramme && x.mauer.is_none()) {
             let ist = self.liegende.get(&x.id).map(|m| m.1).or(self.getragen);
             let t = legt((x.ort, x.dreh), ist, 0.06, 1.7);
+            let form = leiterform(lang);
             match self.liegende.get_mut(&x.id) {
                 Some((_, alt)) if *alt == t => {}
                 Some((m, alt)) => {
                     *alt = t;
-                    m.set_transform(balken(t));
+                    m.set_transform(balken(t, lang));
                 }
                 None => {
-                    let m = self.stelle(36, &haeuser.stoffe, balken(t), 130.);
+                    let m = self.stelle(form, &haeuser.stoffe, balken(t, lang), 130.);
                     self.liegende.insert(x.id, (m, t));
                 }
             }
@@ -575,9 +598,20 @@ fn hiebe(welt: &Welt, b: &Bau) -> Option<(u32, Transform3D)> {
     t.basis = Basis::from_cols(Vector3::new(cs, steil, -sn) * (s * l / (n * 0.27)), Vector3::UP, Vector3::new(sn, 0., cs) * s);
     Some((1000 + n as u32 * 5 + stufe.min(4), t))
 }
-/// A ladder like a beam: its foot behind.
-fn balken(t: Transform3D) -> Transform3D {
-    Transform3D::new(t.basis * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2), t.origin - t.basis * Vector3::BACK * 1.7)
+/// A ladder like a beam: its foot in front.
+fn balken(t: Transform3D, lang: f32) -> Transform3D {
+    Transform3D::new(t.basis * Basis::from_axis_angle(Vector3::RIGHT, -FRAC_PI_2), t.origin + t.basis * Vector3::BACK * lang * 0.5)
+}
+fn leiterform(lang: f32) -> u32 {
+    ((lang * 10.).round() as u32).min(99)
+}
+/// A ladder with its foot before the wall, turned up from the meadow by so much.
+fn steigt(l: &Sturmleiter, winkel: f32) -> Transform3D {
+    let v = |o: Ort, y: f32| Vector3::new(o[0], y, o[1]);
+    let aussen = crate::formen::richtung(v(l.fuss, 0.) - v(l.oben, 0.), Vector3::BACK);
+    let hoch = aussen * winkel.cos() + Vector3::UP * winkel.sin();
+    let quer = aussen.cross(Vector3::UP);
+    Transform3D::new(Basis::from_cols(quer, hoch, quer.cross(hoch)), v(l.fuss, l.hoehen[0]))
 }
 /// One swing of the ram takes this long.
 pub const TAKT: f32 = 2.;
