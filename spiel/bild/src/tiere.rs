@@ -315,12 +315,12 @@ impl Tiere {
     }
     pub fn finde(&self, sorte: &str, nach: Ort) -> Option<(Ort, f32)> {
         let frisst = |t: &Tier| matches!(t.clip, "fressen" | "picken" | "grasen");
-        let v = self.herde.iter().filter(|t| t.sorte.name() == sorte);
+        let v = self.herde.iter().chain(self.rinder.values()).filter(|t| t.sorte.name() == sorte);
         v.min_by(|a, b| (abstand(a.ort, nach) + !frisst(a) as u8 as f32 * 500.).total_cmp(&(abstand(b.ort, nach) + !frisst(b) as u8 as f32 * 500.))).map(|t| (t.ort, t.blick))
     }
     /// Whoever of this kind is nearest, whatever it does.
     pub fn naechstes(&self, sorte: &str, nach: Ort) -> Option<Ort> {
-        self.herde.iter().filter(|t| t.sorte.name() == sorte).map(|t| t.ort).min_by(|a, b| abstand(*a, nach).total_cmp(&abstand(*b, nach)))
+        self.herde.iter().chain(self.rinder.values()).filter(|t| t.sorte.name() == sorte).map(|t| t.ort).min_by(|a, b| abstand(*a, nach).total_cmp(&abstand(*b, nach)))
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         self.ausgespannt(welt);

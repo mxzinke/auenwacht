@@ -33,7 +33,12 @@ def _einzeln(px, py, pz, typ, a, r, m, tafel):
             d = np.sqrt(q * q + (z - l) ** 2) - r2
         else:
             d = q * c + z * b - r1
-        return d * min(1.0, s) if d > 0 else d * s
+        if d > 0:
+            # Beyond the end of a flat cone this factor turns about the axis: levelled out there, or the skin cracks along it.
+            w = min(q / (0.5 * max(r1, r2)), 1.0)
+            w = w * w * (3 - 2 * w)
+            return d * (min(1.0, s) * w + min(1.0, 0.5 * (su + sv)) * (1 - w))
+        return d * s
     l, e = m[0], m[1]
     t = z / l
     ausser = 0.0
