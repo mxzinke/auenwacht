@@ -71,8 +71,9 @@ impl Spiel {
         // The lines above count every mesh in full. This is what was really drawn, with the coarser shapes further off.
         use rendering_server::{ViewportRenderInfo as Was, ViewportRenderInfoType as Wo};
         let sicht = self.base().get_viewport().map(|v| v.get_viewport_rid()).unwrap_or(Rid::Invalid);
-        let [bild, schatten] = [Wo::VISIBLE, Wo::SHADOW].map(|wo| RenderingServer::singleton().viewport_get_render_info(sicht, wo, Was::PRIMITIVES_IN_FRAME));
-        godot_print!("SPUR ecken gezeichnet: {bild} Dreiecke im Bild, {schatten} in den Schatten");
+        let [bild, schatten] = [Wo::VISIBLE, Wo::SHADOW]
+            .map(|wo| [Was::PRIMITIVES_IN_FRAME, Was::DRAW_CALLS_IN_FRAME].map(|was| RenderingServer::singleton().viewport_get_render_info(sicht, wo, was)));
+        godot_print!("SPUR ecken gezeichnet: {} Dreiecke in {} Aufrufen im Bild, {} in {} in den Schatten", bild[0], bild[1], schatten[0], schatten[1]);
     }
     pub(crate) fn messung_aus(&mut self) {
         self.messung = None;
@@ -287,6 +288,11 @@ impl Spiel {
                     g.set_visibility_range_end(z(2));
                 }
             }
+            return true;
+        }
+        // baeume 25 62: up to 25 metres a group of trees shows its nearest form, up to 62 the middle one.
+        if l[0] == "baeume" {
+            *landschaft::GRENZEN.lock().unwrap() = [z(1), z(2)];
             return true;
         }
         // ecken: how many triangles the camera sees, by shader and mesh. What costs most stands first.

@@ -20,6 +20,7 @@ pub mod profil;
 mod strasse;
 pub mod vorab;
 mod wald;
+pub use wald::GRENZEN;
 pub mod wind;
 pub use boden::draussen;
 pub use licht::Wetter;
