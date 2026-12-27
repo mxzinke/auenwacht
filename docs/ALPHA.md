@@ -27,7 +27,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 
 ## Aussehen
 
-- [ ] **Alle 3D-Elemente einzeln geprüft.** 39 von 70 sind eingefügt, 11 in Arbeit. Es fehlen vor allem Natur, Tiere und Leute.
+- [ ] **Alle 3D-Elemente einzeln geprüft.** 41 von 70 sind eingefügt, 10 in Arbeit. Es fehlen vor allem Natur, Tiere und Leute.
 - [ ] **Durchgang durch das Jahr.** Alles passt zu Jahreszeit, Tag und Wetter, auch Waren und Sprüche.
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
 - [ ] **Ruhiges Bild auf dem Mac bestätigt.** Eingebaut ist es, ob die Schärfe so passt, zeigt der nächste Build.
@@ -35,7 +35,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 
 ## Technik
 
-- [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf. Der Himmel kostet nur dort Zeit, wo man ihn sieht.
+- [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
 - [ ] **„Strom sparen“ auf dem Mac geprüft** (Build.6).
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
 - [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Die Lösung ist gebaut, das Paket fehlt noch.
