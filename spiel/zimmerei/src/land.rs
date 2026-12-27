@@ -8,25 +8,23 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         Salzerei => {
             unterstand(w, 3.86, 4.42, 2.756, Ziegel, ROT);
             for r in [-1., 1.] {
-                for i in 0..2 {
-                    if r < 0. && i == 0 {
-                        fass(w, V(r * 1.213, 0.01, 0.438 + i as f32 * 1.149), 0.49, 1.054);
-                    }
-                }
-                let p = V(1.433 * r, 0., -0.651);
-                w.pfahl(0.339, p, 2.176, 0.111);
+                w.pfahl(0.339, V(1.433 * r, 0., -0.651), 2.176, 0.111);
             }
             w.block(0.409, Balken, HOLZ, V(0., 2.055, -0.651), V(3.21, 0.104, 0.123));
+            laketonne(w, bau, V(-1.28, 0.012, 0.4));
             if w.nah {
+                // Salted ones hang there to dry, head down, each on its own cord. On the right the way to the full casks stays free.
                 let mut los = Los(77);
-                for j in -5..=5 {
-                    let p = V(j as f32 * 0.234, 1.632, -0.652);
-                    w.brett(0.954, HOLZ, p + Y * 0.114, p + Y * 0.439, 0.015);
-                    w.brett(0.964, METALL, p + Y * 0.114, p + V(0.05, 0.14, 0.), 0.019);
-                    // Salted ones hang there to dry, head down. One hook is always free.
-                    if j != 2 {
-                        fisch(w, p + V(0.03, 0.13, 0.), los.zw(0.3, 0.4), los.zw(-0.5, 0.5));
-                    }
+                for (j, x) in [-1.19, -0.99, -0.8, -0.6, -0.42, -0.21, -0.02, 1.27].into_iter().enumerate() {
+                    let o = V(x, 2.0, -0.651);
+                    let l = los.zw(0.33, 0.43);
+                    let u = o - Y * los.zw(0.2, 0.3);
+                    w.block(0.952, Tuch, STROH, o + Y * 0.055, V(0.018, 0.116, 0.133));
+                    w.pendel(j, o, |w| {
+                        w.balken(0.954, Tuch, STROH, o, u - Y * (0.07 * l), 0.012, 0.012);
+                        w.block(0.956, Tuch, STROH * 0.8, u - Y * (0.075 * l), V(0.034, 0.022, 0.028));
+                        fisch(w, Tuch, u, -Y, kreis(los.zw(-0.7, 0.7)), l);
+                    });
                 }
             }
             // The salting table with its bowl.
@@ -35,10 +33,10 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 w.pfahl(0.35, t + V(x * 0.58, 0., z * 0.2), 0.78, 0.075);
             }
             w.block(0.95, Brett, HOLZ, t + Y * 0.79, V(1.36, 0.05, 0.56));
-            let n = if w.nah { 12 } else { 6 };
+            let n = if w.nah { 16 } else { 6 };
             let s = t + V(-0.27, 0.815, -0.05);
             w.kranz(0.9, Balken, EICHE, s, &[(0.07, 0.), (0.12, 0.055), (0.108, 0.055), (0.1, 0.04)], n);
-            w.kranz(0.95, Putz, V(0.93, 0.93, 0.9), s, &[(0.102, 0.04), (0., 0.062)], n);
+            w.kranz(0.95, Putz, V(0.93, 0.93, 0.9), s, &[(0.102, 0.042), (0.055, 0.066), (0., 0.074)], n);
             bau.platz("fisch", V(1.27, 0.02, 1.25), 0.);
             bau.platz("salz", V(1.27, 0.02, 0.3), 0.);
             bau.platz("salzfisch", V(0.6, 0.02, -1.47), 0.);
@@ -222,52 +220,86 @@ pub fn fass(w: &mut Werk, p: V, r: f32, h: f32) {
         w.kranz(0.668, Brett, HOLZ, p, &[profil[0], profil[2], profil[4], profil[5]], n);
     }
 }
-/// A fish hanging by its tail, flat as it is, turned by `a`.
-fn fisch(w: &mut Werk, p: V, l: f32, a: f32) {
-    let (u, v) = (kreis(a), kreis(a + 1.5708));
-    const N: usize = 6;
+/// The tub for the brine, open, with what lies in it already. The fresh ones fly in from the table (bild::gewerk).
+fn laketonne(w: &mut Werk, bau: &mut Bau, p: V) {
+    let n = if w.nah { 24 } else { 8 };
+    w.kranz(0.668, Brett, HOLZ, p, &[(0.37, 0.), (0.4, 0.34), (0.415, 0.7), (0.384, 0.7), (0.372, 0.4)], n);
+    w.kranz(0.95, Putz, V(1.02, 1.05, 1.03), p, &[(0.386, 0.53), (0.24, 0.555), (0., 0.565)], n);
+    bau.platz("lake", p + Y * 0.55, 0.);
+    if w.nah {
+        for (y, r) in [(0.06, 0.376), (0.33, 0.4), (0.6, 0.412)] {
+            w.kranz(0.963, Eisen, METALL * 1.5, p, &[(r, y - 0.004), (r + 0.009, y), (r + 0.012, y + 0.05), (r + 0.002, y + 0.054)], n);
+        }
+        let mut los = Los(91);
+        for k in 0..7 {
+            let (a, r) = (kreis(k as f32 * 2.4 + 0.5), if k == 0 { 0.05 } else { 0.24 });
+            let l = los.zw(0.3, 0.36);
+            let d = (a.kreuz(Y) + a * los.zw(-0.3, 0.3)).eins();
+            fisch(w, Tuch, p + a * r + Y * 0.565 - d * (l * 0.5), d, d.kreuz(Y), l);
+        }
+    }
+}
+/// A cured fish from its tail at `p` towards the head at `d`, flat as it is, `u` across its height.
+fn fisch(w: &mut Werk, s: Stoff, p: V, d: V, u: V, l: f32) {
+    let v = u.kreuz(d);
+    const N: usize = 12;
     // Share of the length, width and thickness against it.
-    let ring: Vec<Vec<V>> = [(0.14, 0.03, 0.02), (0.32, 0.085, 0.045), (0.6, 0.13, 0.07), (0.85, 0.1, 0.06), (1., 0.015, 0.015)]
-        .into_iter()
-        .map(|(t, b, d)| (0..N).map(|i| (i as f32 * 6.2832 / N as f32).sin_cos()).map(|(s, c)| p - Y * (t * l) + u * (c * b * l) + v * (s * d * l)).collect())
-        .collect();
-    let mitte = |t: usize| ring[t].iter().fold(X * 0., |m, &q| m + q) * (1. / N as f32);
+    let mass = [
+        (0.12, 0.022, 0.014),
+        (0.3, 0.058, 0.032),
+        (0.52, 0.094, 0.05),
+        (0.74, 0.098, 0.056),
+        (0.78, 0.09, 0.05),
+        (0.8, 0.094, 0.054),
+        (0.91, 0.066, 0.042),
+        (0.985, 0.03, 0.022),
+        (1., 0.008, 0.008),
+    ];
+    let rund = |i: usize| (i as f32 * 6.2832 / N as f32).sin_cos();
+    let ring = mass.map(|(t, b, k)| std::array::from_fn::<V, N, _>(|i| p + d * (t * l) + u * (rund(i).1 * b * l) + v * (rund(i).0 * k * l)));
+    let normale = |t: usize, i: usize| {
+        let ((s, c), (_, b, k)) = (rund(i), mass[t]);
+        let (vor, nach) = (mass[t.saturating_sub(1)], mass[(t + 1).min(mass.len() - 1)]);
+        let steigt = (c * c * (nach.1 - vor.1) / b + s * s * (nach.2 - vor.2) / k) / (nach.0 - vor.0);
+        (u * (c / b) + v * (s / k) - d * steigt).eins()
+    };
+    // A dark back, a pale belly, and gold where salt and air have worked.
+    let farben = [V(0.13, 0.14, 0.13), V(0.2, 0.18, 0.13), V(0.62, 0.48, 0.23), V(1.1, 0.83, 0.39), V(1.4, 1.2, 0.8), V(1.55, 1.4, 1.05)];
     for t in 0..ring.len() - 1 {
         for i in 0..N {
             let j = (i + 1) % N;
             let q = [ring[t + 1][i], ring[t + 1][j], ring[t][j], ring[t][i]];
-            let n = [(t + 1, i), (t + 1, j), (t, j), (t, i)].map(|(t, i)| (ring[t][i] - mitte(t)).eins());
-            // A dark back, a pale belly.
-            let c = if matches!(i, 0 | 5) {
-                V(0.34, 0.36, 0.36)
-            } else if matches!(i, 2 | 3) {
-                V(1.5, 1.35, 1.1)
+            let n = [normale(t + 1, i), normale(t + 1, j), normale(t, j), normale(t, i)];
+            let c = farben[i.min(N - 1 - i)] * [1., 1., 1., 0.95, 0.4, 0.62, 0.55, 0.42][t];
+            if (q[2] - q[0]).kreuz(q[3] - q[1]).punkt(n[0] + n[1]) > 0. {
+                w.gebogen(0.966, s, c, &q, &n, 0.);
             } else {
-                V(0.8, 0.76, 0.68)
-            };
-            let aussen = (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(n[0]) > 0.;
-            if aussen {
-                w.gebogen(0.966, Putz, c, &q, &n, 0.);
-            } else {
-                w.gebogen(0.966, Putz, c, &[q[3], q[2], q[1], q[0]], &[n[3], n[2], n[1], n[0]], 0.);
+                w.gebogen(0.966, s, c, &[q[3], q[2], q[1], q[0]], &[n[3], n[2], n[1], n[0]], 0.);
             }
         }
     }
-    let (o, s) = (p - Y * (0.15 * l), v * 0.002);
+    // The tail in two halves, one fin on the back and one at the belly, seen from both sides.
+    let ort = |t: f32, b: f32| p + d * (t * l) + u * (b * l);
+    for (c, e) in [
+        (0.36, [(0.15, 0.), (0.13, 0.03), (-0.03, 0.13), (0.05, 0.)]),
+        (0.36, [(0.15, 0.), (0.05, 0.), (-0.03, -0.13), (0.13, -0.03)]),
+        (0.28, [(0.62, 0.085), (0.58, 0.15), (0.45, 0.13), (0.42, 0.07)]),
+        (0.5, [(0.42, -0.07), (0.34, -0.12), (0.46, -0.13), (0.54, -0.085)]),
+    ] {
+        let e = e.map(|(t, b)| ort(t, b));
+        for r in [1., -1.] {
+            let k = v * (0.002 * r);
+            let mut q = e.map(|q| q + k);
+            if (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(k) < 0. {
+                q.reverse();
+            }
+            w.flaeche(0.966, s, V(c, 0.86 * c, 0.6 * c), &q);
+        }
+    }
     for r in [-1., 1.] {
-        w.flaeche(
-            0.966,
-            Putz,
-            V(0.5, 0.48, 0.43),
-            &[
-                o + s * r - u * 0.01,
-                o + s * r + u * (0.1 * l * r),
-                p + s * r + u * (0.13 * l * r) + Y * 0.02,
-                p + s * r - Y * 0.012,
-                p + s * r - u * (0.13 * l * r) + Y * 0.02,
-                o + s * r - u * (0.1 * l * r),
-            ],
-        );
+        let m = ort(0.91, 0.02) + v * (r * 0.0425 * l);
+        let g = 0.016 * l;
+        w.flaeche(0.967, s, V(0.03, 0.03, 0.03), &[m - d * g, m + u * (g * r), m + d * g, m - u * (g * r)]);
     }
 }
 /// The crib: the trough of the water, but full of hay.

@@ -133,7 +133,7 @@ fn kran(w: &mut Werk) {
         }
     }
     let seil = rad + Z * 0.17;
-    w.pendel(seil, |w| {
+    w.pendel(0, seil, |w| {
         w.balken(0.975, Tuch, STROH, seil, seil - Y * 2.05, 0.04, 0.04);
         let mut a = seil - Y * 2.05;
         w.block(0.98, Tuch, METALL * 1.6, a, V(0.09, 0.2, 0.12));
