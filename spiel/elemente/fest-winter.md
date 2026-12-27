@@ -17,7 +17,7 @@ Neues Festding: Eintrag in `Festding`, eine Zeile in `lasten`, `muehe` und `haen
 ## Ansichten
 ```
 holen    | weih-holen | ohne; warte 5; nah 584 7 60 .3
-richtet  | weih-baut  | ohne; warte 2200; sicht -46.6 -55 250 9 .3 1.5
+richtet  | weih-baut  | ohne; warte 630; sicht -46.6 -55 250 9 .3 1.5
 bude     | weih-tag   | ohne; warte 60; sicht -38.7 -55.7 -34 7 .25 1.5
 stand    | weih-tag   | ohne; warte 60; sicht -47.8 -46.8 60 8 .3 1.2
 abend    | weih-abend | ohne; warte 60; sicht -46.4 -55.7 250 11 .3 2.5
