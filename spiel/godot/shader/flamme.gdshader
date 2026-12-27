@@ -29,10 +29,12 @@ void vertex() {
 		// A low fire has fewer tongues, and shorter ones.
 		float da = smoothstep(0., .45, lohe.x * 1.45 - UV2.x);
 		float t = TIME * (1. + .3 * kraft) + nr * 40.;
-		float h = hoch * mass * da * (.74 + .17 * sin(t * (4.3 + 3. * nr)) + .15 * sin(t * (9.1 - 2. * nr) + 2.)) * (1. - .4 * nass) * (1. - .1 * kraft);
-		float b = breit * mass * (.45 + .55 * da) * step(.01, da);
+		float h = hoch * mass * da * (.74 + .17 * sin(t * (4.3 + 3. * nr)) + .15 * sin(t * (9.1 - 2. * nr) + 2.)) * (1. - .28 * nass) * (1. - .1 * kraft);
+		float b = breit * mass * (.45 + .55 * da) * (1. - .22 * nass) * step(.01, da);
 		o += (hin * UV.y - auf * .06) * h + quer * UV.x * b;
 		o.xz += (zug * .42 + vec2(sin(t * 3.1), cos(t * 2.7)) * .07) * h * UV.y * UV.y;
+		// Towards the eye along the line of sight: it stays where it is seen, and no slope cuts into it.
+		o += normalize(CAMERA_POSITION_WORLD - o) * b * .9;
 	} else {
 		float lang = 1. + 1.3 * nr;
 		float t = TIME / lang + nr * 17.3;
@@ -54,11 +56,12 @@ void fragment() {
 		float grob = texture(rausch, vec2(UV.x * .13 + los.x * 3.1, UV.y * .30 + los.x * 7. - TIME * .52)).r - .5;
 		float fein = texture(rausch, vec2(UV.x * .30 + los.x * 5.3, UV.y * .62 - TIME * 1.05)).r - .5;
 		float x = abs(UV.x + grob * (.25 + 1.5 * UV.y));
-		float bauch = .72 * min(1., .45 + UV.y * 3.6) * pow(max(1. - UV.y, 0.), .72);
-		float d = bauch - x + fein * 1.1 * UV.y;
-		a = smoothstep(0., .12, d) * smoothstep(1., .86, abs(UV.x)) * smoothstep(0., .34, UV.y + grob * .5);
+		// Narrow where it licks out of the wood, widest a third up, and a point at the end, never a cut.
+		float bauch = .74 * smoothstep(-.18, .34, UV.y) * pow(max(1. - UV.y, 0.), .72);
+		float d = bauch - x + fein * 1.1 * UV.y - .9 * smoothstep(.62, 1., UV.y);
+		a = smoothstep(0., .2, d) * smoothstep(1., .86, abs(UV.x)) * smoothstep(0., .4, UV.y + grob * .7);
 		// Red at the rim, yellow inside, nearly white where it is hottest.
-		float heiss = clamp(d * 1.55 + .22 - UV.y * .42, 0., 1.);
+		float heiss = clamp(d * 1.55 + .26 - UV.y * .85 + fein * .75 + grob * .4, 0., 1.);
 		farbe = mix(vec3(1.15, .085, .008), vec3(1.75, .45, .030), smoothstep(.04, .34, heiss));
 		farbe = mix(farbe, vec3(2.0, 1.12, .20), smoothstep(.40, .95, heiss));
 	} else {

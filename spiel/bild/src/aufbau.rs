@@ -189,6 +189,8 @@ struct Stueck {
     steht: f32,
     ziel: f32,
     zeit: f32,
+    /// What the fire has left of its poles.
+    holz: f32,
     licht: f32,
 }
 pub struct Aufbauten {
@@ -472,7 +474,19 @@ impl Aufbauten {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Aufbauten");
         eltern.add_child(&wurzel);
-        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), vorrat: Vorrat::neu(), brandstellen: vec![], takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
+        Self {
+            wurzel,
+            formen: HashMap::new(),
+            alle: HashMap::new(),
+            vorrat: Vorrat::neu(),
+            brandstellen: vec![],
+            takt: 0.,
+            zeit: 0.,
+            zierde: vec![],
+            zierde_takt: 0.,
+            uhr: f64::MAX,
+            voraus: 0.,
+        }
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
         let saat = s.saat % 3;
@@ -520,11 +534,15 @@ impl Aufbauten {
             }
             // No snow on what burns, nor in the pot over it.
             if brennt {
-                m.set_instance_shader_parameter("schirm", &match s.was {
-                    Was::Zier(Zier::Lagerfeuer) => 0.8f32,
-                    Was::Zier(Zier::Feuerkorb) => 1.3,
-                    _ => 3.,
-                }.to_variant());
+                m.set_instance_shader_parameter(
+                    "schirm",
+                    &match s.was {
+                        Was::Zier(Zier::Lagerfeuer) => 0.8f32,
+                        Was::Zier(Zier::Feuerkorb) => 1.3,
+                        _ => 3.,
+                    }
+                    .to_variant(),
+                );
             }
             k.add_child(&m);
             teile.push(m);
@@ -608,7 +626,11 @@ impl Aufbauten {
                 l
             })
             .collect();
-        let mut rauch: Vec<_> = if matches!(s.was, Was::Asche | Was::Kaltkorb) { vec![] } else { bau.rauch.iter().map(|p| haeuser.qualm(&mut k, if brennt { Qualm::Feuer } else { Qualm::Kamin }, *p)).collect() };
+        let mut rauch: Vec<_> = if matches!(s.was, Was::Asche | Was::Kaltkorb) {
+            vec![]
+        } else {
+            bau.rauch.iter().map(|p| haeuser.qualm(&mut k, if brennt { Qualm::Feuer } else { Qualm::Kamin }, *p)).collect()
+        };
         let feuer = was_brennt(s.was).map(|(art, hoch, _)| self.vorrat.lege(&mut k, art, Vector3::UP * hoch, Vector3::ONE));
         if let Some((.., weit)) = was_brennt(s.was).filter(|w| w.2 > 0.) {
             self.vorrat.brandstelle(&mut k, Transform3D::IDENTITY, weit);
@@ -649,6 +671,7 @@ impl Aufbauten {
             steht: if sofort { 1. } else { 0. },
             ziel: 0.,
             zeit: s.zeit,
+            holz: 1.,
             licht: -1.,
         }
     }
@@ -698,6 +721,9 @@ impl Aufbauten {
             }
         }
         let mut verlassen = vec![];
+        // The feast is over at midnight: nobody lays on wood any more, by the morning it is a heap of embers.
+        let stunde = welt.stunde();
+        let nachgelegt = if stunde < 12. { ((1. - stunde / 4.5) * 30.).round().max(7.) / 30. } else { 1. };
         self.alle.retain(|_, s| {
             if s.steht != s.ziel {
                 let k = spanne / s.zeit;
@@ -711,8 +737,21 @@ impl Aufbauten {
             }
             let an = s.steht > 0.9;
             // It catches slowly and burns down slowly.
-            let soll = if an && s.brennt { 1. } else { 0. };
+            let soll = match s.was {
+                _ if !an || !s.brennt => 0.,
+                Was::Zier(Zier::Grossfeuer) => nachgelegt,
+                _ => 1.,
+            };
             s.glut += (soll - s.glut).clamp(-0.6 * spanne, 0.3 * spanne);
+            if s.was == Was::Zier(Zier::Grossfeuer) && an && s.holz != nachgelegt {
+                s.holz = nachgelegt;
+                for t in &mut s.teile {
+                    t.set_instance_shader_parameter("fortschritt", &s.holz.to_variant());
+                }
+                for r in &mut s.rauch {
+                    r.set_amount_ratio(0.2 + 0.8 * s.holz);
+                }
+            }
             if let Some(f) = &mut s.feuer {
                 f.zeige(s.glut, (1.6 * s.glut).min(1.));
             }
@@ -787,7 +826,7 @@ fn was_brennt(was: Was) -> Option<(Brennt, f32, f32)> {
 }
 fn zeige_bis(s: &mut Stueck) {
     for t in &mut s.teile {
-        t.set_instance_shader_parameter("fortschritt", &s.steht.to_variant());
+        t.set_instance_shader_parameter("fortschritt", &s.steht.min(s.holz).to_variant());
     }
     if s.licht > 0. {
         crate::schein::neu(&s.teile[0]);

@@ -43,6 +43,10 @@ impl Braende {
     pub fn neu() -> Self {
         Self { alle: HashMap::new(), vorrat: Vorrat::neu(), uhr: 0. }
     }
+    /// Where the buckets have to go.
+    pub fn orte(&self) -> impl Iterator<Item = Vector3> {
+        self.alle.values().filter(|x| x.glut > 0.02).map(|x| x.knoten.get_global_transform() * x.mitte)
+    }
     /// Gives back where a bucket has just gone into the flames.
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, dt: f32) -> Vec<Vector3> {
         self.uhr += dt;
@@ -69,7 +73,7 @@ impl Braende {
             // A bucket makes it duck, not vanish.
             x.glut += (glut - x.glut).clamp(-0.35 * dt, 0.25 * dt);
             x.aus = if glut > 0. { 0. } else { x.aus + dt };
-            let soll = if glut > 0. || schaden > 0. { 0.9 + 3.6 * schaden.max(glut * 0.3) } else { 0. };
+            let soll = if glut > 0. || schaden > 0. { 0.9 + 3.6 * schaden.max(glut * 0.6) } else { 0. };
             // The rim glows on for a while.
             let glimmt = x.glut.max(0.5 * (1. - x.aus / SCHWELT)).clamp(0., 1.);
             let schwelt = schaden > 0. && x.aus < SCHWELT;
@@ -87,7 +91,7 @@ impl Braende {
             schalte(&mut x.rauch, x.glut > 0.03);
             schalte(&mut x.schwaden, x.glut <= 0.03 && schwelt);
             x.lampe.set_visible(x.glut > 0.02);
-            x.lampe.set_param(light_3d::Param::ENERGY, 16. * x.glut.max(0.).sqrt() * flackern(uhr, *id as f32));
+            x.lampe.set_param(light_3d::Param::ENERGY, 26. * x.glut.max(0.).sqrt() * flackern(uhr, *id as f32));
             let bleibt = glut > 0. || schaden > 0. || x.glut > 0. || x.russ > 0.;
             if !bleibt {
                 x.knoten.queue_free();
@@ -130,8 +134,23 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
     };
     let rauch = haeuser.qualm(&mut knoten, Qualm::Brand, [mitte.x, mitte.y + 0.9, mitte.z]);
     let schwaden = haeuser.qualm(&mut knoten, Qualm::Schwelt, [mitte.x, mitte.y + 0.1, mitte.z]);
-    let lampe = crate::formen::lampe(&mut knoten, mitte + Vector3::UP * 1.4, 19., true);
+    let mut lampe = crate::formen::lampe(&mut knoten, mitte + Vector3::UP * 1.8, 30., true);
+    // It lights the whole quarter, also for whoever looks from the other end of the valley.
+    lampe.set_param(light_3d::Param::ATTENUATION, 1.1);
+    lampe.set_distance_fade_begin(150.);
     h.knoten.clone().add_child(&knoten);
     // Whoever loads a village finds old damage cold.
-    Some(Brand { knoten, herde, rauch, schwaden, lampe, mitte, gross: ((breit * tief).sqrt() / 6.5).clamp(0.85, 1.5), glut: 0., russ: 0., soll: b.brand, aus: if b.brand > 0. { 0. } else { SCHWELT } })
+    Some(Brand {
+        knoten,
+        herde,
+        rauch,
+        schwaden,
+        lampe,
+        mitte,
+        gross: ((breit * tief).sqrt() / 6.5).clamp(0.85, 1.5),
+        glut: 0.,
+        russ: 0.,
+        soll: b.brand,
+        aus: if b.brand > 0. { 0. } else { SCHWELT },
+    })
 }

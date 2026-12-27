@@ -163,8 +163,8 @@ void fragment() {
 	vec3 glimmt=vec3(0.);
 	if (russ.w>.0) {
 		float glut=floor(russ.w*.1), bis=russ.w-10.*glut;
-		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
-		float weg=length(ort-russ.xyz)+(rand-1.)*bis*.5;
+		float rand=texture(bild,vec3(ort.xz*.31+ort.y*.17,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
+		float weg=length(ort-russ.xyz)+(rand-1.2)*bis*1.1;
 		float kohle=1.-smoothstep(bis*.55,bis,weg);
 		farbe=mix(farbe,vec3(.022,.019,.018)*(.6+.9*rand),kohle*.94);
 		weiss*=1.-kohle;

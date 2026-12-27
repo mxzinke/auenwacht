@@ -111,14 +111,14 @@ fn brandfleck() -> Gd<ImageTexture> {
     for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
         let (x, y) = ((i % n) as f32 / 47.5 - 1., (i / n) as f32 / 47.5 - 1.);
         let grob = crate::haeuser::schlieren(x * 0.5 + 0.5, y * 0.5 + 0.5);
-        let a = ((0.92 - x.hypot(y) + 0.7 * (grob - 0.5)) / 0.55).clamp(0., 1.) * ((1. - x.hypot(y)) * 8.).clamp(0., 1.);
+        let a = ((0.98 - x.hypot(y) + 0.8 * (grob - 0.5)) / 0.5).clamp(0., 1.) * ((1. - x.hypot(y)) * 8.).clamp(0., 1.);
         p.copy_from_slice(&[255, 255, 255, (255. * a * a * (3. - 2. * a)) as u8]);
     }
     let mut b = Image::create_from_data(n as i32, n as i32, false, image::Format::RGBA8, &d).unwrap();
     b.generate_mipmaps();
     ImageTexture::create_from_image(&b).unwrap()
 }
-const RUSS: Color = Color::from_rgb(0.34, 0.27, 0.22);
+const RUSS: Color = Color::from_rgb(0.17, 0.14, 0.125);
 impl Vorrat {
     pub fn neu() -> Self {
         let stoff = |name: &str| {

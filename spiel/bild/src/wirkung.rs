@@ -43,7 +43,7 @@ pub struct Wirkung {
     takt: u32,
     flug: Gd<GpuParticles3D>,
     schatten: Gd<MultiMesh>,
-    guesse: crate::guss::Guesse,
+    pub guesse: crate::guss::Guesse,
 }
 struct Art {
     name: &'static str,
