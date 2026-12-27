@@ -3266,6 +3266,29 @@
         0.5644273015652377
       ]
     },
+    "mann_haspeln": {
+      "dauer": 2.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.0,
+        1.4
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_dreschen": {
       "dauer": 1.8,
       "schleife": true,
@@ -7485,6 +7508,29 @@
         -0.09624810769213964,
         0.02712619075688235,
         0.535056571031564
+      ]
+    },
+    "frau_haspeln": {
+      "dauer": 2.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.0,
+        1.4
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
       ]
     },
     "frau_dreschen": {
