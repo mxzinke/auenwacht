@@ -45,6 +45,8 @@ pub struct Kamera {
     oben: f32,
     /// The feet of whoever is watched: on a roof, a stage, a ladder.
     pub fuesse: Option<f32>,
+    /// For tests: this far above the ground, whoever stands there.
+    pub hoch: Option<f32>,
     /// One's own tilt, and the steeper one a jump to somebody has borrowed.
     gekippt: Option<(f32, f32)>,
     /// Heavy things that happen close by go through the picture once: nod and roll, each with its speed.
@@ -78,6 +80,7 @@ impl Kamera {
             unterdach: false,
             oben: 0.,
             fuesse: None,
+            hoch: None,
             gekippt: None,
             beben: [[0.; 2]; 2],
             bebt: true,
@@ -271,6 +274,7 @@ impl Kamera {
         let wer = welt.leute.iter().filter(|w| s.weit < 16. && w.hoch > 0.2 && w.drin.is_none() && (w.ort[0] - s.x).hypot(w.ort[1] - s.z) < 0.9);
         let gang = wer.map(|w| (welt.gang_y(w.ort) - welt.land.y(w.ort).max(0.)) * w.hoch).fold(0f32, f32::max);
         let oben = self.fuesse.take().map_or(gang, |y| (y - welt.land.y([s.x, s.z]).max(0.)).max(0.));
+        let oben = self.hoch.unwrap_or(oben);
         self.oben += (oben - self.oben) * (1. - (-6. * dt).exp());
         // Over the roofs, never through them.
         let ort = self.ort(welt);

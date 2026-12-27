@@ -4,7 +4,7 @@ use super::*;
 // Scaffolds
 
 /// Two rows of poles with boards on every lift, along a wall. The frame stands on the ground at the wall, z looks away from it.
-pub(super) fn ruestung(w: &mut Werk, f: &dyn Fn(f32) -> f32, von: f32, bis: f32, hoch: f32, weg: f32) {
+pub(crate) fn ruestung(w: &mut Werk, f: &dyn Fn(f32) -> f32, von: f32, bis: f32, hoch: f32, weg: f32) {
     let n = ((bis - von) / 2.2).round().max(1.) as i32;
     let lift = 1.95;
     let k = (hoch / lift).ceil() as i32;
