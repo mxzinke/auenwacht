@@ -56,6 +56,8 @@ pub fn geraete_dazu(neu: Vec<(&'static str, Gd<ArrayMesh>)>) {
 pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
     let mut g = HashMap::new();
     let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
+    let mut heiss = ShaderMaterial::new_gd();
+    heiss.set_shader(&load::<Shader>("res://shader/gluheisen.gdshader"));
     for datei in ["geraete", "waren"] {
         if let Some(s) = crate::formen::szene(datei) {
             let mut wache = crate::formen::Wache::default();
@@ -64,9 +66,11 @@ pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
             for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
                 let m = m.cast::<MeshInstance3D>();
                 if let Some(mut x) = m.get_mesh() {
-                    // The glow of the forge keeps its own material.
-                    if x.surface_get_material(0).is_some_and(|m| m.get_name() == "Ding") {
-                        x.surface_set_material(0, stoff.as_ref());
+                    match x.surface_get_material(0).map(|m| m.get_name().to_string()).as_deref() {
+                        Some("Ding") => x.surface_set_material(0, stoff.as_ref()),
+                        // The iron from the forge.
+                        Some("Glut") => x.surface_set_material(0, &heiss),
+                        _ => {}
                     }
                     g.insert(m.get_name().to_string(), x);
                 }

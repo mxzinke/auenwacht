@@ -2,10 +2,10 @@
 
 ## Was es ist
 Alles, was brennt, glimmt, raucht und dampft: Herd, Lagerfeuer, Feuerkorb, Fackel, Johannisfeuer, brennendes Dach, dazu Schornsteine, Kesseldampf, Funken, Löschwasser und die Brandflecken danach.
-Umfasst: `Brennt::*`, `Qualm::*`, `Zier::{Lagerfeuer, Feuerkorb, Grossfeuer}`, `Festding::{Feuer, Grossfeuer}`, `Haltung::Giessen`, `Geraet::brotglut`, `flamme.gdshader`, `glut.gdshader`, `rauch.gdshader`, `schwall.gdshader`. Der gemalte Rauch im Titel gehört zur Titelszene (wer `rauch.gdshader` anders ziehen lässt, zieht `titelrauch.gdshader` nach), Laternen und Kerzen nicht hierher.
+Umfasst: `Brennt::*`, `Qualm::*`, `Zier::{Lagerfeuer, Feuerkorb, Grossfeuer}`, `Festding::{Feuer, Grossfeuer}`, `Haltung::Giessen`, `flamme.gdshader`, `glut.gdshader`, `rauch.gdshader`, `schwall.gdshader`. Der gemalte Rauch im Titel gehört zur Titelszene (wer `rauch.gdshader` anders ziehen lässt, zieht `titelrauch.gdshader` nach), Laternen und Kerzen nicht hierher.
 
 ## Wo im Code
-- Flammen, Funken, Glutbett, Brandfleck am Boden, Flackern der Lampen: `bild/src/feuer.rs` mit der Tabelle `ARTEN`. Alles, was sich daran bewegt, steht in `flamme.gdshader`.
+- Flammen, Funken, Glutbett (`glutbett()`), Brandfleck am Boden, Flackern der Lampen: `bild/src/feuer.rs` mit der Tabelle `ARTEN`. Alles, was sich daran bewegt, steht in `flamme.gdshader`.
 - Rauch und Dampf: `bild/src/haeuser/rauch.rs` mit der Tabelle `FAHNEN`, dazu `rauch.gdshader`. Wann ein Kamin raucht, entscheidet `qualmt` in `haeuser.rs`.
 - Brennendes Dach: `bild/src/brand.rs`. `HERDE` nennt die acht Stellen, wie sie nacheinander Feuer fangen, und wie hoch es dort brennt. Schornsteine lässt es aus, und bei der Backstube brennt nur das Holzdach vorn, nie der Ofen. Ruß und Glutrand malt `haus.gdshader` (`russ`), also an jedem Haus.
 - Feuer im Freien: `bild/src/aufbau.rs`, `was_brennt()` sagt je Ding Art, Höhe und Brandfleck.

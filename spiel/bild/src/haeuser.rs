@@ -112,7 +112,7 @@ pub struct Haeuser {
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
-    /// How hard it blows, for the hook of the crane in the quarry.
+    /// How hard it blows, for the hook in the quarry and the basket at the gallery.
     pub wind: f32,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
@@ -252,12 +252,12 @@ impl Haeuser {
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
-    /// How high castle and church reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards.
+    /// How high castle, church and the mouth of a gallery reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards and nowhere under their roofs.
     pub fn hochbauten(&mut self, welt: &Welt) -> Option<Vec<([f32; 2], f32)>> {
         let da: Vec<_> = welt
             .bauten
             .iter()
-            .filter(|b| (b.art == Art::Burg || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
+            .filter(|b| (matches!(b.art, Art::Burg | Art::Stollen) || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
             .filter_map(|b| self.alle.get(&b.id).map(|h| (b.id, h)).filter(|h| h.1.plan.hoehen.0 > 0))
             .collect();
         let stand: Vec<_> = da.iter().map(|(id, h)| (*id, std::rc::Rc::as_ptr(&h.plan) as usize)).collect();

@@ -32,6 +32,7 @@ mod scheuche;
 pub mod schmuck;
 pub mod schnee;
 mod spuren;
+pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
