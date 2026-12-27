@@ -118,7 +118,8 @@ impl Welt {
         w.alte_stege();
         w.alte_schmiede();
         w.daecher_planen();
-        // Squares and stores from before anybody thought of levelling them.
+        // Castles, squares and stores from before anybody thought of levelling them.
+        w.land.burgplatz();
         for id in w.bauten.iter().filter(|b| b.art.planiert() && b.fortschritt >= 0.125).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);
         }

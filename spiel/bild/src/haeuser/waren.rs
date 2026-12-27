@@ -230,8 +230,9 @@ impl Waren {
                         p[2] = m[1] / 2. + 0.75 - (stelle / je) as f32 * 1.1;
                     }
                     if b.art == Art::Burg {
-                        // Inside the wall, beside the way from the gate.
-                        p = [3.4 + (stelle % 4) as f32 * 1.25, 0., 8.2 - (stelle / 4) as f32 * 1.1];
+                        // Inside the wall, where the yard keeps room for it. The rest has gone down into the vault.
+                        let Some(frei) = haeuser.get(&b.id).and_then(|x| x.plan.bau.plaetze.iter().filter(|p| p.name == "frei").nth(stelle)) else { continue };
+                        p = frei.ort;
                     }
                     if w == Ware::Stamm && b.wehr.is_none() && b.art != Art::Burg {
                         // Longer than its place: past the corner is room, over the boards is none.

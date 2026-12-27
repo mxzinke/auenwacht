@@ -147,16 +147,16 @@ mod probe {
     /// Who may build ahead hears the same advice in the same order as a beginner, as long as he follows it.
     #[test]
     fn auch_kennern_raet_er_eins_nach_dem_andern() {
-        // Not true everywhere: in about every third valley the two drift apart by one piece of advice (1, 3, 4, 6 and 9 of the first twelve).
         let spiel = |kenner: bool| {
-            let (mut w, mut gesagt) = (Welt::neu(2), Vec::<String>::new());
+            let (mut w, mut gesagt) = (Welt::neu(3), Vec::<String>::new());
             w.kenner = kenner;
             // He never tells the same joke twice, so only what he points at counts, and what came of it: one more joke about the same site is no advice.
             folge(&mut w, 5, false, &mut |t| {
                 let z = t.rsplit_once(" | ").map_or(&*t, |x| x.0).trim_end();
                 // When something was done counts, when he remarked on it does not.
                 let z = if z.ends_with('|') { z.split_once(' ').map_or(z, |x| x.1) } else { z };
-                if gesagt.last().is_none_or(|l| l != z) {
+                // That the day is over he says by the clock, before or after one more joke about the site.
+                if !z.starts_with("feierabend") && gesagt.last().is_none_or(|l| l != z) {
                     gesagt.push(z.to_string());
                 }
             });

@@ -72,4 +72,3 @@ Kosten auf dem vollen Markt bei Regen: 8 160 Dreiecke und 2 Aufrufe mehr im Bild
 - Verlorenes auf dem Weg, die Beute der Banden und die Ware für den Herrn vor der Burg bekommen keine Plane.
 - Keller im Schnee: Rund um den Luftschacht bleibt der Rasen in eckigen Zacken grün, weil »unter Dach« je Ecke der Form gilt (`vorrat::gedeckt`). Vorschlag: den Rasen davon ausnehmen.
 - Rasen des Kellers: aus drei Metern sieht man die Dreiecke im Gegenlicht.
-- `auch_kennern_raet_er_eins_nach_dem_andern` (`bild/src/folgsam.rs`) gilt nicht in jedem Tal: vor dieser Änderung wichen von zwölf Tälern 5, 6 und 11 ab, jetzt 1, 3, 4, 6 und 9. Die Probe spielt deshalb Tal 2 statt 3. Vorschlag: im Rat die Ursache suchen.

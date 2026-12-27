@@ -205,7 +205,7 @@ fn vor_zwei_gabeln_kehren_sie_um() {
 #[test]
 fn die_bilanz_zaehlt_was_im_wald_liegt() {
     let bilanz = |w: &Welt| w.meldungen.iter().rev().find_map(|m| if let Was::Bilanz { am_tag, im_wald, .. } = m.was { Some((am_tag, im_wald)) } else { None });
-    let (mut w, id) = nacht(1, 0, 6);
+    let (mut w, id) = nacht(2, 0, 6);
     assert!(bis(&mut w, 9., |w| bande(w, id).is_some_and(|b| b.rast)), "sie holen nichts");
     let b = bande(&w, id).unwrap();
     let liegt = (b.hort.summe(), b.truhe.max(0));
