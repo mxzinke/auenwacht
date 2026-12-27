@@ -58,6 +58,7 @@ impl Welt {
                 let z = kopf(o, w);
                 self.schlagbahn(o, z)
                     && self.karte.frei(z)
+                    && !(m.gegner.is_some() && self.land.im_weg(z, 0.2))
                     && allein(o, z)
                     && self.leute.iter().all(|n| n.id == m.id || n.drin.is_some() || n.tot.is_some() || abstand(n.ort, z) > 0.65)
             })

@@ -245,13 +245,14 @@ impl Liegendes {
         let zufall = |k: u32| ((self.los >> k) & 255) as f32 / 255.;
         let von = ding.get_global_transform();
         let schild = name.starts_with("schild") || name == "fassdeckel";
-        let w = blick + if schild { 1.25 } else { -1.3 } + 0.9 * (zufall(8) - 0.5);
-        let weit = 0.45 + 0.35 * zufall(16);
+        let w = blick + if schild { 1.45 } else { -1.45 } + 0.5 * (zufall(8) - 0.5);
+        let weit = 0.6 + 0.35 * zufall(16);
         let o = [von.origin.x + weit * w.sin(), von.origin.z + weit * w.cos()];
-        let liegt = blick + 6.28 * zufall(24);
+        // Beside him, not across his legs.
+        let liegt = blick + if zufall(24) < 0.5 { 0. } else { std::f32::consts::PI } + 1.1 * (zufall(12) - 0.5);
         let (s, c) = liegt.sin_cos();
         // Along the slope, not through it.
-        let halb = if schild { 0.3 } else { 0.5 };
+        let halb = if schild { 0.3 } else { 0.7 };
         let y = |t: f32| welt.boden_hoehe([o[0] + t * s, o[1] + t * c]);
         let lang = richtung(Vector3::new(2. * halb * s, y(halb) - y(-halb), 2. * halb * c), Vector3::BACK);
         let quer = richtung(Vector3::UP.cross(lang), Vector3::RIGHT);
@@ -263,6 +264,8 @@ impl Liegendes {
         sicht(&neu, 0., 70.);
         wurzel.add_child(&neu);
         neu.set_global_transform(von);
+        // A bow keeps its string.
+        ding.get_children().iter_shared().filter_map(|k| k.duplicate()).for_each(|k| neu.add_child(&k));
         self.stuecke.push(Stueck { ding: neu, von, nach, seit: 0., schwer: schild });
     }
     /// Gives back what comes down in this picture.

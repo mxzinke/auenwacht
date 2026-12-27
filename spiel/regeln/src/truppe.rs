@@ -189,7 +189,7 @@ impl Welt {
         let platz = (0..12)
             .map(|k| a + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.52 } else { -0.52 })
             .map(|w| [f[0] + 1.4 * w.sin(), f[1] + 1.4 * w.cos()])
-            .find(|&q| self.karte.frei(q) && self.frei_fuer(m.id, q) && self.schlagbahn(q, f));
+            .find(|&q| self.karte.frei(q) && !self.land.im_weg(q, 0.25) && self.frei_fuer(m.id, q) && self.schlagbahn(q, f));
         p.push_back(Tun::Renn(platz.unwrap_or(f)));
         true
     }
@@ -266,7 +266,7 @@ impl Welt {
         }
     }
     /// What falls out of the belt of a robber: his purse, the lord's own thalers if he had them, and now and then a spear.
-    pub(crate) fn hinterlaesst(&mut self, m: &Mensch) {
+    pub(crate) fn hinterlaesst(&mut self, m: &Mensch, liegt: &crate::leute::Bahre) {
         let Rolle::Raeuber(b) = m.rolle else { return };
         let mut taler = 3 + self.zufall.unter(4) as i32;
         if let Some(b) = self.banden.iter_mut().find(|x| x.id == b && x.traeger == m.id) {
@@ -275,13 +275,15 @@ impl Welt {
             b.truhe = -1;
         }
         self.naechste += 1;
-        // Where somebody can bend down for it, not behind a fence.
-        let ort = (0..4).map(|k| m.blick + 1.2 + k as f32 * 1.57).map(|w| [m.ort[0] + 0.5 * w.sin(), m.ort[1] + 0.5 * w.cos()]).find(|&o| self.karte.gut(o));
+        // Beside the body, for his weapon falls to the other side. Where somebody can bend down for it, not behind a fence.
+        let (s, c) = liegt.blick.sin_cos();
+        let neben = |quer: f32, hin: f32| [liegt.ursprung[0] + quer * c - hin * s, liegt.ursprung[1] - quer * s - hin * c];
+        let ort = [[0.95, 0.35], [0.95, 1.], [-1., 0.35], [-1., 1.], [0., -0.8]].map(|[q, h]| neben(q, h)).into_iter().find(|&o| self.karte.gut(o));
         let ort = ort.or_else(|| self.karte.nah(m.ort).map(Land::ort)).unwrap_or(m.ort);
         self.beutel.push(Beutel { id: self.naechste, ort, taler });
         if m.id % 2 == 0 {
             self.buch.rein[Waffen as usize] += 1;
-            self.lege_hin(m.ort, Waffen, 1);
+            self.lege_hin(neben(1., 1.6), Waffen, 1);
         }
     }
     /// By daylight somebody bends down for it.

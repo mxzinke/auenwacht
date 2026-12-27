@@ -378,6 +378,17 @@ pub(super) fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
 }
 impl Figur {
     /// The other hand, the iron in the tongs and the loaves on the peel.
+    /// Whoever has a bow in the hand has a string on it, and the arrow takes it along.
+    pub(super) fn spanne(&mut self, bogen: bool, schiesst: bool) {
+        if !bogen {
+            self.sehne.iter_mut().for_each(|s| s.sichtbar(false));
+            return;
+        }
+        let nocke = self.ding.is_visible().then(|| self.ding2.get_global_transform().affine_inverse() * self.ding.get_global_transform().origin);
+        let s = self.sehne.get_or_insert_with(|| crate::sehne::Sehne::an(&mut self.ding2));
+        s.sichtbar(true);
+        s.zeige(nocke, if schiesst { self.seit - LOSLASSEN } else { -1. });
+    }
     pub(super) fn zweite_hand(&mut self, m: &Mensch, welt: &Welt, c: &Clip, clip_neu: bool, haelt: &str, bauernwehr: bool) {
         if clip_neu {
             let fest = crate::festplatz::zur_hand(welt, m);

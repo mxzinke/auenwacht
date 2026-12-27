@@ -6,7 +6,7 @@ use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::particle_process_material::Parameter as P;
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::Welt;
+use regeln::{Land, Welt};
 
 // Shared with flug.gdshader and stieben.gdshader.
 enum Staub {
@@ -33,7 +33,7 @@ pub struct Wirkung {
     arten: Vec<Stoss>,
     pub flecken: crate::fleck::Flecken,
     pub abdruecke: crate::abdruck::Abdruecke,
-    pfeile: Vec<Gd<MeshInstance3D>>,
+    pfeile: crate::pfeile::Pfeile,
     pub blut: bool,
     /// How wet the ground is, and how white.
     boden: [f32; 2],
@@ -85,7 +85,7 @@ const ARTEN: [Art; 19] = [
     Art { weich: true, ..art("steinstaub", [0.7, 0.66, 0.58, 0.2], 7, 1.1, 0.26, (0.3, 1.1), 70., 0.02) },
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
-    Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 14, 0.7, 0.024, (0.7, 3.1), 32., -9.) },
+    Art { nass: true, ..art("blut", [0.2, 0.006, 0.006, 1.], 22, 0.65, 0.016, (0.5, 3.), 24., -9.) },
 ];
 /// A round drop with a soft rim and a bright side.
 fn tropfen() -> Gd<ImageTexture> {
@@ -215,17 +215,7 @@ impl Wirkung {
                 Stoss { name: a.name, knoten, dauer: a.dauer as f32, naechster: 0 }
             })
             .collect();
-        let pfeile = (0..24)
-            .map(|_| {
-                let mut k = MeshInstance3D::new_alloc();
-                if let Some(m) = crate::haeuser::geraet("pfeil") {
-                    k.set_mesh(&m);
-                }
-                k.set_visible(false);
-                wurzel.add_child(&k);
-                k
-            })
-            .collect();
+        let pfeile = crate::pfeile::Pfeile::neu(&mut wurzel);
         let mut stoff = ShaderMaterial::new_gd();
         stoff.set_shader(&load::<Shader>("res://shader/tritt.gdshader"));
         let mut boden = PlaneMesh::new_gd();
@@ -459,7 +449,9 @@ impl Wirkung {
         }
     }
     /// What a hard step or a fall throws up: dust, or water and snow where it lies.
-    fn wirbel(&mut self, o: Vector3, blick: f32, zahl: u32, wucht: f32) {
+    fn wirbel(&mut self, welt: &Welt, o: Vector3, blick: f32, zahl: u32, wucht: f32) {
+        // Grass holds the ground together: over a meadow hangs no cloud.
+        let wiese = !welt.land.trampelpfad([o.x, o.z]) && Land::feld([o.x, o.z]).is_some_and(|f| welt.land.belag[f] == 0);
         let [nass, schnee] = self.boden;
         for i in 0..zahl {
             let w = blick + (i as f32 / zahl as f32 - 0.5) * if zahl > 6 { 6.28 } else { 2.4 } + 0.5 * (self.z() - 0.5);
@@ -471,7 +463,8 @@ impl Wirkung {
                 let v = weg + Vector3::UP * (0.9 + 0.8 * self.z());
                 self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.035);
             } else {
-                let (dauer, breit) = (0.7 + 0.6 * self.z(), 0.2 + 0.16 * self.z() * wucht);
+                let halb = if wiese { 0.6 } else { 1. };
+                let (dauer, breit) = ((0.7 + 0.6 * self.z()) * halb, (0.2 + 0.16 * self.z() * wucht) * halb);
                 self.sende(Staub::Kampf, p, weg * 1.5 + Vector3::UP * 0.35 * wucht, dauer, breit);
             }
         }
@@ -513,26 +506,9 @@ impl Wirkung {
         k.restart();
         k.set_emitting(true);
     }
-    pub fn zeige(&mut self, welt: &Welt, schlaege: &[Schlag], anteil: f32, tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, leute: &crate::leute::Leute, anteil: f32, tempo: f32, dt: f32) {
         self.flug.set_speed_scale(tempo as f64);
-        // Arrows fly in a flat bow; those that miss stay in the ground.
-        let mut neu = welt.pfeile.iter().rev();
-        for k in &mut self.pfeile {
-            let Some(p) = neu.next() else {
-                k.set_visible(false);
-                continue;
-            };
-            let t = ((p.seit + regeln::SCHRITT * anteil) / p.flug.max(0.05)).clamp(0., 1.);
-            let a = Vector3::new(p.von[0], welt.land.y(p.von) + p.hoch + 1.45, p.von[1]);
-            let b = Vector3::new(p.nach[0], welt.land.y(p.nach) + if p.sitzt { 1.15 } else { 0.05 }, p.nach[1]);
-            let hoch = 0.05 * a.distance_to(b);
-            let ort = |t: f32| a.lerp(b, t) + Vector3::UP * (4. * hoch * t * (1. - t));
-            let r = crate::formen::richtung(ort(t + 0.02) - ort(t - 0.02), Vector3::BACK);
-            let spitze = ort(t) + r * if t >= 1. { 0.12 } else { 0. };
-            let quer = crate::formen::richtung(Vector3::UP.cross(r), Vector3::RIGHT);
-            k.set_transform(Transform3D::new(Basis::from_cols(quer, r.cross(quer), r), spitze - r * 0.73));
-            k.set_visible(p.seit >= 0.);
-        }
+        self.pfeile.zeige(welt, leute, anteil);
         use std::f32::consts::PI;
         for a in &mut self.arten {
             for (k, rest) in &mut a.knoten {
@@ -546,7 +522,7 @@ impl Wirkung {
                 }
             }
         }
-        for s in schlaege {
+        for s in &leute.schlaege {
             self.spaene.fallen(welt, s.was, s.ort, s.blick);
             let vor = |r: f32, h: f32| s.ort + Vector3::new(r * s.blick.sin(), h, r * s.blick.cos());
             match s.was {
@@ -615,22 +591,32 @@ impl Wirkung {
                 }
                 "boden" => {
                     self.wirf("erde", s.ort, s.blick);
-                    self.wirbel(s.ort, s.blick, 3, 0.6);
+                    self.wirbel(welt, s.ort, s.blick, 3, 0.6);
                 }
                 // Shut: what lay on the sill is swept up to both sides.
-                "torzu" => (0..2).for_each(|k| self.wirbel(s.ort, s.blick + PI * k as f32, 4, 0.5)),
-                "ausfall" => self.wirbel(s.ort, s.blick, 5, 0.8),
-                "sturz" => self.wirbel(s.ort, s.blick, 12, 1.5),
-                "klirrt" => self.wirbel(s.ort, s.blick, 3, 0.4),
+                "torzu" => (0..2).for_each(|k| self.wirbel(welt, s.ort, s.blick + PI * k as f32, 4, 0.5)),
+                "ausfall" => self.wirbel(welt, s.ort, s.blick, 5, 0.8),
+                "sturz" => self.wirbel(welt, s.ort, s.blick, 12, 1.5),
+                "klirrt" => self.wirbel(welt, s.ort, s.blick, 3, 0.4),
                 "baum" => {
                     for k in 0..4 {
                         let r = 1.5 + 1.6 * k as f32;
                         self.wirf("erde", vor(r, 0.1), s.blick + PI * (k % 2) as f32 + PI / 2.);
                     }
                 }
+                "pfeil" if self.blut => {
+                    self.wirf("blut", vor(-0.14, 1.25), s.blick + PI);
+                    self.klecks([s.ort.x, s.ort.z], 0.3, welt);
+                }
+                "wasser" => {
+                    self.wirf("wasser", s.ort, s.blick);
+                    self.spritze(s.ort);
+                }
                 "wunde" if self.blut => {
-                    self.wirf("blut", vor(0.18, 1.25), s.blick);
-                    let (r, w, g) = (0.3 + 0.5 * self.z(), s.blick + self.z() - 0.5, 0.35 + 0.4 * self.z());
+                    // It goes where the blade goes, aside, and not back at the one who strikes.
+                    let w = s.blick + if self.z() < 0.5 { 1. } else { -1. } * (0.7 + 0.7 * self.z());
+                    self.wirf("blut", vor(0.16, 1.25), w);
+                    let (r, g) = (0.4 + 0.6 * self.z(), 0.35 + 0.4 * self.z());
                     self.klecks([s.ort.x + r * w.sin(), s.ort.z + r * w.cos()], g, welt);
                 }
                 _ => {}

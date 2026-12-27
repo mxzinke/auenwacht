@@ -95,6 +95,8 @@ const RAEUBERKLEID: [&str; 5] = ["raeuber", "raufbold", "strolch", "fuchs", "ble
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
     trieft: Trieft,
+    blutig: Blutig,
+    sehne: Option<crate::sehne::Sehne>,
     /// The step nearer or back that a trunk of this thickness asks for.
     zum_stamm: Vector3,
     /// What it holds was not there before.
@@ -221,6 +223,36 @@ impl Trieft {
         if (n - self.gezeigt.0).abs() > 0.04 || n == 0. && self.gezeigt.0 != 0. || wer != self.gezeigt.1 && n > 0. {
             self.gezeigt = (n, wer);
             stufen.netze.iter_mut().flatten().for_each(|x| x.set_instance_shader_parameter("trieft", &n.to_variant()));
+        }
+    }
+}
+/// What a fight leaves on the clothes.
+#[derive(Default)]
+struct Blutig {
+    /// None as long as nobody has looked.
+    ist: Option<f32>,
+    leben: f32,
+    gezeigt: (f32, Option<InstanceId>),
+}
+impl Blutig {
+    fn zeige(&mut self, stufen: &mut kleidung::Stufen, m: &Mensch, blut: bool, regen: f32, dt: f32) {
+        let fehlt = 1. - m.leben.clamp(0., 1.);
+        let ist = match self.ist {
+            Some(n) if m.leben < self.leben => n.max(fehlt),
+            Some(n) if m.tot.is_some() || m.gegner.is_some() => n,
+            // After a while it is brushed out, and heavy rain is quicker.
+            Some(n) => (n - dt * (0.005 + 0.012 * regen)).max(0.),
+            None => fehlt * (m.tot.is_some() || m.gegner.is_some()) as u8 as f32,
+        };
+        (self.ist, self.leben) = (Some(ist), m.leben);
+        let n = if blut { ist } else { 0. };
+        if n == 0. && self.gezeigt.0 == 0. {
+            return;
+        }
+        let wer = stufen.netze.iter().flatten().next().map(|x| x.instance_id());
+        if (n - self.gezeigt.0).abs() > 0.04 || n == 0. || wer != self.gezeigt.1 {
+            self.gezeigt = (n, wer);
+            stufen.netze.iter_mut().flatten().for_each(|x| x.set_instance_shader_parameter("blutet", &n.to_variant()));
         }
     }
 }
@@ -361,6 +393,8 @@ impl Leute {
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
             trieft: Default::default(),
+            blutig: Default::default(),
+            sehne: None,
             krempe: self.stuecke(m, tracht).iter().any(|n| KREMPEN.contains(&n.as_str())),
             knoten: k,
             spieler,
@@ -612,6 +646,7 @@ impl Leute {
             }
             f.stelle(m, (p, blick), dt * tempo);
             f.trieft.zeige(&mut f.stufen, self.regen, dt * tempo, || m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.);
+            f.blutig.zeige(&mut f.stufen, m, blut, self.regen, dt * tempo);
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
             }
@@ -741,6 +776,7 @@ impl Leute {
             if m.haltung == Haltung::Schuss && f.ding.is_visible() == (f.seit > LOSLASSEN) {
                 f.ding.set_visible(f.seit <= LOSLASSEN);
             }
+            f.spanne(zeigt && c.zusatz.as_ref().is_some_and(|z| z.geraet == "bogen"), m.haltung == Haltung::Schuss);
         }
     }
 }
