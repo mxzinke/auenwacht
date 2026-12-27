@@ -31,7 +31,7 @@ schnee     | rinder | uhr 3 8 2; schneefall; warte 1200; tier ochse 3.4 70 .2
 stall      | ochse  | warte 30; hunger; warte 170; am ochsenstall 0 0.5 60 5 .35 1
 stallnacht | ochse  | uhr 1 23 1; trocken; warte 1500; am ochsenstall 0 0.5 60 5 .35 1
 gespann    | wohnhaus | uhr 1 11 1; trocken; warte 60; sicht -30.75 47.5 -90 8 .3
-wenden     | winter | lauf 199; sicht -31 46 180 12 1.2; warte 10; lauf 2.2
+wenden     | winter | lauf 197; sicht -31 45 180 13 1; warte 128
 pflug      | rinder | uhr 2 11 2; trocken; warte 20; am bauernhof -2.6 6.4 20 3.5 .35 -.8
 ```
 
@@ -39,6 +39,7 @@ pflug      | rinder | uhr 2 11 2; trocken; warte 20; am bauernhof -2.6 6.4 20 3.
 - Gehen und Ziehen: der Fuß bleibt stehen, der Takt kommt aus dem Weg. Vor dem Wagen (`ziehen`) senkt er den Kopf und legt sich ins Joch.
 - Stehen und Liegen: er kaut wieder, Ohren zucken, der Schwanz schlägt nach Fliegen. Grasen dauert gut 15 s, der Kopf bleibt unten.
 - Nachts liegen Bulle, Kälber und Ochse. Wer liegt, steht erst auf und geht dann (`steif`, 1,7 s). Kommt der Fuhrmann in den Stall, steht der Ochse auf.
+- Vom Heu tritt er rückwärts auf seinen Platz (`gehen`, Takt rückwärts), zwischen Krippe und Trog ist kein Raum zum Wenden.
 - Wendet der Fuhrmann auf freiem Platz, tritt der Ochse um die Deichsel herum (1,7 m/s) und der Wagen dreht um seine Mitte.
 
 ## Zusammenspiel
@@ -59,5 +60,7 @@ Gemeinsames, das auch andere trifft: Atem im Winter (Schaf, Hund, Katze, Schwein
 - Zieht der Ochse durch eine Kurve, rutscht ab und zu ein Huf bis 18 cm (`suche 90`: 3 von 6 Tritten beim Drehen im Zug, geradeaus 3 von 22 bis 3,4 cm). Vorschlag: im Takt auch die Drehung mitzählen, `gespann.rs`.
 - Dunkle Tiere wirken nachts heller als am Tag, das Himmelslicht am Rand des Fells ist stark. Betrifft alle Tiere, `fell.gdshader`.
 - In der fernsten Stufe (300 Dreiecke) reißt der Schwanz ab. Vorschlag: ihn dort weglassen oder als Streifen anhängen.
+- Am Rand des Marktpflasters stecken die Hufe einige Zentimeter im Stein (`gespann`), wie bei allen, die dort stehen: `PLATTE` in `strasse.rs` läuft dort aus, der einzelne Stein nicht.
+- Zugseile und Strick liegen auf dem Stand des vorigen gezeichneten Bildes (`frame_pre_draw` in `seil.gd`). Im Spiel sieht man das nicht, in Bildreihen von `live` hängen sie in Bewegung daneben. Beim Wenden deshalb nicht nach den Seilen urteilen, und `warte` nehmen, nicht `lauf`.
 - Die Bildrate ist nicht mit `passe` gemessen.
 - Der Pflug lehnt nur am Haus, niemand pflügt damit.
