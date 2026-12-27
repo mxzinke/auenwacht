@@ -15,7 +15,7 @@ instance uniform float bluete : instance_index(4) = 1.;
 instance uniform float schirm : instance_index(5) = -99.;
 // No two houses had their tiles from the same kiln.
 instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
-// Where it has burnt, and how far.
+// Where it has burnt, and how far: metres, plus ten for each twentieth of the glow at its rim.
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
 global uniform float flocken;
@@ -160,11 +160,17 @@ void fragment() {
 		// Trodden ground (platz::fleck): the hooves bring the earth up through the snow.
 		if (uv.z==7. && UV.y>=450.) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
 	}
+	vec3 glimmt=vec3(0.);
 	if (russ.w>.0) {
+		float glut=floor(russ.w*.1), bis=russ.w-10.*glut;
 		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;
-		float kohle=1.-smoothstep(russ.w*.55,russ.w,length(ort-russ.xyz)+(rand-1.)*russ.w*.5);
+		float weg=length(ort-russ.xyz)+(rand-1.)*bis*.5;
+		float kohle=1.-smoothstep(bis*.55,bis,weg);
 		farbe=mix(farbe,vec3(.022,.019,.018)*(.6+.9*rand),kohle*.94);
 		weiss*=1.-kohle;
+		// The fire eats its way outward: the rim glows, and breathes.
+		float saum=smoothstep(bis*.45,bis*.66,weg)*(1.-smoothstep(bis*.66,bis*.86,weg));
+		glimmt=vec3(2.4,.48,.05)*glut*.05*saum*(.65+.35*sin(TIME*2.3+rand*9.))*smoothstep(.55,1.2,rand);
 	}
 	// Wet clay goes deeper and redder, never pink.
 	farbe *= mix(vec3(1.0), (uv.z==4. || uv.z==5.) && COLOR.r>COLOR.b ? vec3(.80,.60,.50) : vec3(.72), feucht * (1.0 - weiss));
@@ -206,6 +212,7 @@ void fragment() {
 		float glanz=clamp(1.-abs(dot(flach,VIEW)),0.,1.);
 		EMISSION+=(farbe*.6+vec3(.022,.028,.034))*film*glanz*glanz*(.13+.87*tageslicht);
 	}
+	EMISSION+=glimmt;
 	KANTEN(NORMAL,flach)
 	AO = min(FUGE, schatten * mix(.57,1.,sockel));
 	AO_LIGHT_AFFECT = 0.35;

@@ -198,7 +198,9 @@ impl Spiel {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
-            t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
+            for ort in t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo) {
+                t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });
+            }
             t.fest.zeige(&self.welt);
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });

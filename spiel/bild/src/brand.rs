@@ -1,140 +1,137 @@
 //! A roof on fire: flames that eat their way along it, black smoke, light on the houses around, and the soot that stays until the boards are on.
-use crate::aufbau::flammen;
-use crate::haeuser::Haeuser;
+use crate::feuer::{Brennt, Feuer, Vorrat, flackern};
+use crate::formen::richtung;
+use crate::haeuser::{Haeuser, Qualm};
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::{Bau, Welt};
 use std::collections::HashMap;
 
-const HERDE: usize = 5;
+/// Where it burns, in halves of the house along and across, in the order in which it spreads: up to the ridge, over it, along it.
+const HERDE: [[f32; 2]; 8] = [[0.3, 0.22], [0.14, 0.36], [0.46, 0.1], [0.12, 0.04], [0.42, 0.42], [0.3, -0.16], [-0.06, 0.2], [0.1, -0.34]];
+/// So long it smoulders after the last flame, in seconds.
+const SCHWELT: f32 = 70.;
+
 struct Brand {
     /// Hangs in the house, so it goes with it.
     knoten: Gd<Node3D>,
-    herde: Vec<Gd<GpuParticles3D>>,
+    herde: Vec<Feuer>,
     rauch: Gd<GpuParticles3D>,
+    schwaden: Gd<GpuParticles3D>,
     lampe: Gd<OmniLight3D>,
     mitte: Vector3,
+    /// A large roof burns with larger flames.
+    gross: f32,
     /// What is drawn right now: how much fire, how much soot.
     glut: f32,
     russ: f32,
+    /// What the rules said last, and for how long it has been out.
+    soll: f32,
+    aus: f32,
 }
 pub struct Braende {
     alle: HashMap<u32, Brand>,
-    flamme: Gd<StandardMaterial3D>,
+    vorrat: Vorrat,
     uhr: f32,
+}
+fn schalte(r: &mut Gd<GpuParticles3D>, an: bool) {
+    if r.is_emitting() != an {
+        r.set_emitting(an);
+    }
 }
 impl Braende {
     pub fn neu() -> Self {
-        // Not added to what is behind it: over snow that would be white.
-        let mut flamme = crate::aufbau::flammenstoff();
-        flamme.set_blend_mode(base_material_3d::BlendMode::MIX);
-        flamme.set_albedo(Color::from_rgb(2.1, 1.5, 1.2));
-        Self { alle: HashMap::new(), flamme, uhr: 0. }
+        Self { alle: HashMap::new(), vorrat: Vorrat::neu(), uhr: 0. }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, dt: f32) {
+    /// Gives back where a bucket has just gone into the flames.
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, dt: f32) -> Vec<Vector3> {
         self.uhr += dt;
         let brennt = |b: &&Bau| b.brand > 0. || b.schaden > 0.;
         for b in welt.bauten.iter().filter(brennt) {
             if self.alle.get(&b.id).is_none_or(|x| !x.knoten.is_instance_valid())
-                && let Some(x) = self.lege(b, haeuser)
+                && let Some(x) = lege(&mut self.vorrat, b, haeuser)
             {
                 self.alle.insert(b.id, x);
             }
         }
         let uhr = self.uhr;
+        let mut zischt = vec![];
         self.alle.retain(|id, x| {
             let b = welt.bau(*id);
             if !x.knoten.is_instance_valid() {
                 return false;
             }
             let (glut, schaden) = b.map_or((0., 0.), |b| (b.brand, b.schaden));
+            if x.soll - glut > 0.1 {
+                zischt.push(x.knoten.get_global_transform() * x.mitte);
+            }
+            x.soll = glut;
             // A bucket makes it duck, not vanish.
             x.glut += (glut - x.glut).clamp(-0.35 * dt, 0.25 * dt);
+            x.aus = if glut > 0. { 0. } else { x.aus + dt };
             let soll = if glut > 0. || schaden > 0. { 0.9 + 3.6 * schaden.max(glut * 0.3) } else { 0. };
+            // The rim glows on for a while.
+            let glimmt = x.glut.max(0.5 * (1. - x.aus / SCHWELT)).clamp(0., 1.);
+            let schwelt = schaden > 0. && x.aus < SCHWELT;
             let russ = x.russ + (soll - x.russ).clamp(-1.2 * dt, 1.2 * dt);
-            if (russ - x.russ).abs() > 0.0005 {
+            if (russ - x.russ).abs() > 0.0005 || schwelt || x.glut > 0. {
                 x.russ = russ;
-                haeuser.russ(*id, x.mitte, russ);
+                haeuser.russ(*id, x.mitte, russ, if schaden > 0. || x.glut > 0. { glimmt } else { 0. });
             }
             for (k, f) in x.herde.iter_mut().enumerate() {
-                let teil = (x.glut * 1.5 * HERDE as f32 - k as f32).clamp(0., 1.);
-                let an = teil > 0.12;
-                if f.is_emitting() != an {
-                    f.set_emitting(an);
-                }
-                f.set_scale(Vector3::ONE * (1.2 + 1.5 * teil * (0.6 + x.glut)));
+                // One place after the other catches, and each grows.
+                let teil = (x.glut * 1.4 * HERDE.len() as f32 - k as f32).clamp(0., 1.);
+                f.zeige(teil * (0.55 + 0.45 * x.glut), 0.);
+                f.lohe.set_scale(Vector3::ONE * x.gross * (0.75 + 1.05 * x.glut));
             }
-            let qualmt = x.glut > 0.03;
-            if x.rauch.is_emitting() != qualmt {
-                x.rauch.set_emitting(qualmt);
-            }
+            schalte(&mut x.rauch, x.glut > 0.03);
+            schalte(&mut x.schwaden, x.glut <= 0.03 && schwelt);
             x.lampe.set_visible(x.glut > 0.02);
-            x.lampe.set_param(light_3d::Param::ENERGY, 16. * x.glut.sqrt() * (1. + 0.14 * (uhr * 9.7).sin() + 0.1 * (uhr * 23.1).sin()));
+            x.lampe.set_param(light_3d::Param::ENERGY, 16. * x.glut.max(0.).sqrt() * flackern(uhr, *id as f32));
             let bleibt = glut > 0. || schaden > 0. || x.glut > 0. || x.russ > 0.;
             if !bleibt {
                 x.knoten.queue_free();
             }
             bleibt
         });
+        zischt
     }
-    fn lege(&self, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
-        let h = haeuser.alle.get(&b.id)?;
-        let [breit, tief] = b.mass();
-        // Down from above: where the roof is under these spots.
-        let dach = |x: f32, z: f32| {
-            let von = h.lage * Vector3::new(x, 30., z);
-            let runter = crate::formen::richtung(h.lage.basis * Vector3::DOWN, Vector3::DOWN);
-            h.trifft(von, runter, 1.).map(|t| Vector3::new(x, 30. - t, z))
+}
+fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
+    let h = haeuser.alle.get(&b.id)?;
+    let [breit, tief] = b.mass();
+    // Down from above: where the roof is under these spots.
+    let dach = |x: f32, z: f32| {
+        let von = h.lage * Vector3::new(x, 30., z);
+        let runter = richtung(h.lage.basis * Vector3::DOWN, Vector3::DOWN);
+        h.trifft(von, runter, 1.).map(|t| Vector3::new(x, 30. - t, z))
+    };
+    let (seite, vorn) = (if b.saat % 2 == 0 { 1. } else { -1. }, if b.saat % 3 == 0 { -1. } else { 1. });
+    let mut knoten = Node3D::new_alloc();
+    let mut herde = vec![];
+    let mut mitte: Option<Vector3> = None;
+    for [x, z] in HERDE {
+        let (x, z) = (0.5 * x * breit * seite, 0.5 * z * tief * vorn);
+        let Some(o) = dach(x, z) else { continue };
+        // Its feet stand on the slope. Beside a chimney or an edge the ground of it is not to be trusted.
+        let auf = match (dach(x + 0.3, z), dach(x - 0.3, z), dach(x, z + 0.3), dach(x, z - 0.3)) {
+            (Some(a), Some(b), Some(c), Some(d)) => richtung((c - d).cross(a - b), Vector3::UP),
+            _ => Vector3::UP,
         };
-        let seite = if b.saat % 2 == 0 { 1. } else { -1. };
-        let stellen = [[0.2, 0.18], [0.08, 0.24], [0.3, 0.1], [0.14, 0.05], [-0.06, 0.16]];
-        let mut knoten = Node3D::new_alloc();
-        let mut orte = vec![];
-        for [x, z] in stellen {
-            orte.extend(dach(x * breit * seite, z * tief));
-        }
-        let mitte = *orte.first()?;
-        let mut herde = vec![];
-        for o in orte.into_iter().take(HERDE) {
-            let mut f = flammen(&self.flamme, &mut knoten, 0.);
-            f.set_position(o + Vector3::UP * 0.1);
-            f.set_amount(44);
-            // Tongues, and redder than on a hearth.
-            if let Some(mut q) = f.get_draw_pass_mesh(0).and_then(|q| q.try_cast::<QuadMesh>().ok()) {
-                q.set_size(Vector2::new(0.36, 0.62));
-            }
-            if let Some(mut m) = f.get_process_material().and_then(|m| m.try_cast::<ParticleProcessMaterial>().ok()) {
-                let mut lauf = Gradient::new_gd();
-                lauf.set_color(0, Color::from_rgba(1., 0.75, 0.3, 0.));
-                lauf.set_color(1, Color::from_rgba(0.12, 0.05, 0.03, 0.));
-                lauf.add_point(0.12, Color::from_rgba(1., 0.62, 0.18, 0.95));
-                lauf.add_point(0.45, Color::from_rgba(1., 0.3, 0.05, 0.8));
-                lauf.add_point(0.8, Color::from_rgba(0.5, 0.09, 0.02, 0.4));
-                let mut gt = GradientTexture1D::new_gd();
-                gt.set_gradient(&lauf);
-                m.set_color_ramp(&gt);
-                m.set_param_min(particle_process_material::Parameter::ANGLE, -22.);
-                m.set_param_max(particle_process_material::Parameter::ANGLE, 22.);
-                m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 2.1);
-            }
-            herde.push(f);
-        }
-        let rauch = haeuser.schornstein(&mut knoten, [mitte.x, mitte.y + 0.7, mitte.z]);
-        if let Some(mut m) = rauch.get_process_material().and_then(|m| m.duplicate_resource().try_cast::<ParticleProcessMaterial>().ok()) {
-            let mut lauf = Gradient::new_gd();
-            lauf.set_color(0, Color::from_rgba(0.2, 0.13, 0.1, 0.));
-            lauf.set_color(1, Color::from_rgba(0.3, 0.29, 0.3, 0.));
-            lauf.add_point(0.08, Color::from_rgba(0.13, 0.1, 0.09, 0.75));
-            lauf.add_point(0.5, Color::from_rgba(0.17, 0.16, 0.16, 0.5));
-            let mut gt = GradientTexture1D::new_gd();
-            gt.set_gradient(&lauf);
-            m.set_color_ramp(&gt);
-            m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, 1.9);
-            m.set_param_max(particle_process_material::Parameter::SCALE, 1.7);
-            rauch.clone().set_process_material(&m);
-        }
-        let lampe = crate::formen::lampe(&mut knoten, mitte + Vector3::UP * 1.4, 19., true);
-        h.knoten.clone().add_child(&knoten);
-        Some(Brand { knoten, herde, rauch, lampe, mitte, glut: 0., russ: 0. })
+        let auf = if auf.y > 0.45 { auf } else { Vector3::UP };
+        mitte.get_or_insert(o);
+        let mut f = vorrat.lege(&mut knoten, Brennt::Dach, o - auf * 0.05, Vector3::ONE);
+        f.lohe.set_basis(Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, auf)));
+        herde.push(f);
     }
+    let Some(mitte) = mitte else {
+        knoten.free();
+        return None;
+    };
+    let rauch = haeuser.qualm(&mut knoten, Qualm::Brand, [mitte.x, mitte.y + 0.9, mitte.z]);
+    let schwaden = haeuser.qualm(&mut knoten, Qualm::Schwelt, [mitte.x, mitte.y + 0.1, mitte.z]);
+    let lampe = crate::formen::lampe(&mut knoten, mitte + Vector3::UP * 1.4, 19., true);
+    h.knoten.clone().add_child(&knoten);
+    // Whoever loads a village finds old damage cold.
+    Some(Brand { knoten, herde, rauch, schwaden, lampe, mitte, gross: ((breit * tief).sqrt() / 6.5).clamp(0.85, 1.5), glut: 0., russ: 0., soll: b.brand, aus: if b.brand > 0. { 0. } else { SCHWELT } })
 }
