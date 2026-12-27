@@ -166,7 +166,8 @@ impl Figur {
                     Haltung::Hacken if self.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                     Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
                     Haltung::Saegen => ort += Vector3::UP * 0.358,
-                    Haltung::Schmieden => ort += vor * 0.25 - Vector3::UP * 0.119,
+                    // Where the hammer meets the iron, a hand to the right of the middle.
+                    Haltung::Schmieden => ort += vor * 0.02 - Vector3::UP * 0.119 - Vector3::new(blick.cos(), 0., -blick.sin()) * 0.084,
                     _ => {}
                 }
                 let was = match laut(m) {

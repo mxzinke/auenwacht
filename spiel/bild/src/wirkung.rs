@@ -70,7 +70,7 @@ const ARTEN: [Art; 18] = [
     art("spreissel", [0.7, 0.47, 0.26, 1.], 12, 1., 0.042, (2., 5.2), 78., -9.),
     art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
-    Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
+    Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.42, 0.08, 1.], 32, 0.4, 0.005, (1.4, 4.8), 58., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
     // Little clouds: before a broom and under a saw.
     Art { weich: true, ..art("kehricht", [0.6, 0.5, 0.36, 0.22], 6, 0.9, 0.24, (0.15, 0.5), 60., 0.05) },
@@ -359,11 +359,25 @@ impl Wirkung {
                             let r = 0.014 + self.z() * 0.012;
                             self.sende(Staub::Glut, ort, v, 0.6, r);
                         }
-                        (regeln::Art::Schmiede, "esse") if self.takt % 2 == 0 => {
-                            let v = Vector3::new(self.z() - 0.5, 0.62 + self.z(), self.z() - 0.5);
-                            let r = 0.014 + self.z() * 0.018;
-                            let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.6, 0.06, (self.z() - 0.5) * 0.3);
-                            self.sende(Staub::Glut, ort, v, 0.84, r);
+                        (regeln::Art::Schmiede, "esse") => {
+                            // The bellows drive them up in a bunch, in between one crackles now and then.
+                            let zieht = welt.leute.iter().find(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Gluehen);
+                            let stark = zieht.and_then(|m| leute.zeit(m.id)).map_or(0., crate::gewerk::blaest);
+                            let zahl = if stark > 0.15 { 1 + (3. * stark) as u32 } else { (self.takt % 12 == 0) as u32 };
+                            for _ in 0..zahl {
+                                let v = Vector3::new(self.z() - 0.5, 0.7 + (0.5 + 1.1 * stark) * self.z(), self.z() - 0.5);
+                                let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.5, 0.05, (self.z() - 0.5) * 0.24);
+                                let (dauer, r) = (0.35 + 0.6 * self.z(), 0.006 + 0.008 * self.z());
+                                self.sende(Staub::Glut, ort, v, dauer, r);
+                            }
+                        }
+                        // The trough goes on steaming for a while after the hiss.
+                        (regeln::Art::Schmiede, "trog")
+                            if self.takt % 2 == 0 && welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Abschrecken && (1. ..4.6).contains(&m.seit)) =>
+                        {
+                            let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.26, 0.04, (self.z() - 0.5) * 0.5);
+                            let (v, r) = (Vector3::new(0., 0.35 + 0.3 * self.z(), 0.), 0.1 + 0.1 * self.z());
+                            self.sende(Staub::Atem, ort, v, 1.3, r);
                         }
                         (regeln::Art::Braukeller, "bottich") if self.takt % 5 == 0 => {
                             // Thin wisps over the mash, not a cloud: one still sees who stirs.
@@ -493,6 +507,10 @@ impl Wirkung {
         (self.los >> 8) as f32 / (1u32 << 24) as f32
     }
     fn wirf(&mut self, was: &str, ort: Vector3, blick: f32) {
+        self.wirf_teil(was, ort, blick, 1.);
+    }
+    /// Only this share of what usually flies.
+    fn wirf_teil(&mut self, was: &str, ort: Vector3, blick: f32, teil: f32) {
         let Some(a) = self.arten.iter_mut().find(|a| a.name == was) else { return };
         let n = a.knoten.len();
         a.naechster = (a.naechster + 1) % n;
@@ -500,6 +518,7 @@ impl Wirkung {
         *rest = a.dauer * 1.2;
         k.show();
         k.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick), ort));
+        k.set_amount_ratio(teil);
         k.restart();
         k.set_emitting(true);
     }
@@ -545,6 +564,7 @@ impl Wirkung {
                 "spalten" => self.wirf("span", vor(1.055, 0.601), s.blick),
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(0.98, 0.9), s.blick),
+                "amboss_matt" => self.wirf_teil("funke", vor(0.98, 0.9), s.blick, 0.3),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {

@@ -503,7 +503,7 @@ fn baue(w: &mut Werk, was: Spur) {
                 w.block(0.5, Balken, EICHE, V(0.36 * r, 0.06, 0.26), V(0.12, 0.12, 0.46));
                 w.block(0.8, Eisen, METALL * 1.6, V(0.3 * r, 0.3, 0.26), V(0.05, 0.41, 0.41));
             }
-            w.block(0.9, Eisen, V(0.05, 0.1, 0.13), V(0., 0.42, 0.26), V(0.9, 0.03, 0.3));
+            crate::gewerbe::wasserkasten(w, 0.9, V(0., 0.435, 0.26), 0.9, 0.3);
             // Tongs hang over the edge.
             for r in [-1., 1.] {
                 w.brett(0.95, METALL * 2.2, V(0.12 + 0.02 * r, 0.2, 0.36), V(0.16 + 0.07 * r, 0.86, 0.13), 0.022);
