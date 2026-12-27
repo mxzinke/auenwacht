@@ -66,3 +66,5 @@ Kosten (27.12., `passe`, `hand` im Schnee, 2560x1664 auf der HD P530): 0,6 ms im
 - Ein Karren fährt im Wald über einen Baumstumpf, die Furche geht hindurch (`hand`, `waldweg`, neben -57). Der Weg des Karrens müsste Stümpfe kennen, das gehört zu den Regeln der Wege.
 - Wer auf Schnee über einem zugefrorenen Bach geht, hinterlässt nichts, weil `grund()` Wasser und Eis ausnimmt. Vorschlag: Eis mit Schnee darauf wie Schnee behandeln.
 - Von weit her, ab 28 m, sieht man einzelne Pfoten kaum noch, nur die Kette. Das ist die wahre Größe.
+- Wer am ansteigenden Hang fällt, liegt waagrecht da: Kopf und Brust stecken im Boden, daneben liegt das Blut richtig (`kampfsommer`, noch deutlicher `b2-tag42-bruecke` mit `raub 32 -62 5 6`). War schon vor den Spuren so. Vorschlag: in `stelle()` (`leute/standort.rs`) Gefallene, die auf keiner Bahre liegen, mit `fleck::liegt` nach dem Boden neigen, weich während des Falls.
+- Der Sitzstamm am verlassenen Lager steckt in einem Findling (`asche`, x 89, z -97). Vorschlag: `staemme()` in `aufbau.rs` lässt Plätze auf Fels aus, das trifft das Lager.

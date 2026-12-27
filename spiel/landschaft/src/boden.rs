@@ -929,7 +929,7 @@ fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ 
 fn kahl(pfad: &mut [f32], art: Art, ort: [f32; 2], dreh: f32) {
     let stellen: &[([f32; 2], [f32; 2])] = match art {
         // At the trough and behind the gate.
-        Art::Weide => &[([3.75, 3.6], [2.5, 1.8]), ([0., 5.7], [1.9, 1.3])],
+        Art::Weide => &[([3.75, 3.6], [2.1, 1.5]), ([0., 5.7], [1.6, 1.1])],
         _ => return,
     };
     let (s, c) = dreh.sin_cos();
