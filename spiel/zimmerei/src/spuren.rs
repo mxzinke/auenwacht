@@ -603,10 +603,15 @@ fn baue(w: &mut Werk, was: Spur) {
             w.brett(0.7, EICHE, V(-0.72, 0.21, 0.08), V(-0.72, 0.21, 0.52), 0.05);
         }
         Salzkorb => {
-            let n = if w.nah { 14 } else { 6 };
+            // Tied up with linen: salt that stands at the edge of the roof must not get wet.
+            let n = if w.nah { 16 } else { 6 };
             for (x, r) in [(-0.25, 0.23), (0.26, 0.2)] {
-                w.kranz(0.7, Tuch, STROH * 0.6, V(x, 0., 0.29), &[(r * 0.75, 0.), (r, 0.3), (r * 0.93, 0.33), (r * 0.85, 0.27), (0., 0.25)], n);
-                w.kranz(0.9, Tuch, V(2.7, 2.7, 2.6), V(x, 0., 0.29), &[(r * 0.86, 0.26), (r * 0.5, 0.36), (0., 0.41)], n);
+                let p = V(x, 0., 0.29);
+                w.kranz(0.7, Tuch, STROH * 0.6, p, &[(r * 0.75, 0.), (r, 0.3), (r * 0.93, 0.33)], n);
+                w.kranz(0.9, Tuch, V(1.25, 1.15, 0.95), p, &[(r * 1.12, 0.2), (r * 1.05, 0.265), (r * 1.02, 0.31), (r * 0.8, 0.365), (r * 0.35, 0.4), (0., 0.395)], n);
+                if w.nah {
+                    w.kranz(0.92, Tuch, STROH * 0.7, p, &[(r * 1.05, 0.255), (r * 1.1, 0.262), (r * 1.1, 0.278), (r * 1.04, 0.285)], n);
+                }
             }
         }
     }

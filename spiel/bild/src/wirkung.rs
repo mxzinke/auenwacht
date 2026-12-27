@@ -380,6 +380,7 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
+                        (regeln::Art::Salzerei, "lake") if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && crate::gewerk::platscht(m, 0.1)) => self.spritze(p),
                         (regeln::Art::Saege, "bock") => {
                             // It trickles from under the trunk where the teeth are, while they go down.
                             let saeger = welt.leute.iter().find(|m| m.arbeit == Some(b.id) && regeln::werk::saegt(m).is_some_and(|s| s.1 > 0.));
