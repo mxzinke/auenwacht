@@ -285,7 +285,8 @@ fn auf_dem_turm_steht_einer() {
     }
     println!("am Nachmittag {oben} von {zeit}, {} Leute", wer.len());
     assert!(oben * 4 > zeit && wer.len() > 1, "{oben} von {zeit}, {wer:?}");
-    while w.dorf().all(|m| w.auf_ausguck(m).is_none()) {
+    // By day robbers may turn round at once, before anybody has heard the horn.
+    while !(20.5..22.).contains(&w.stunde()) || w.dorf().all(|m| w.auf_ausguck(m).is_none()) {
         w.schritt();
     }
     w.ueberfall([24., 20.], 6);

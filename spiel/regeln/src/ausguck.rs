@@ -47,7 +47,8 @@ impl Welt {
         // Where there is a walk on the wall the bows belong up there.
         let mauer = !self.ring.aufgaenge.is_empty();
         let taugt = |x: &&Mensch| x.arbeit == Some(turm.id) && self.ist_wache(x) && !(mauer && self.schuetze(x));
-        if !taugt(&m) {
+        // First the straw man: nobody learns more slowly because the tower is manned.
+        if !taugt(&m) || self.will_ueben(m).is_some() {
             return false;
         }
         // Whoever is planning is not in the list while he does.
@@ -60,8 +61,8 @@ impl Welt {
         let n = wachen.len();
         wachen.rotate_left((self.tag() as usize + runde) % n);
         let nr = wachen.iter().position(|x| x.id == m.id).unwrap_or(0);
-        // Whoever has his turn may be at table or far off, then the next one steps in, and stays till the watch changes.
-        let weg = |x: &&Mensch| x.drin.is_some() || abstand(x.ort, turm.ort) > 45.;
+        // Whoever has his turn may be at table, far off or at the straw man, then the next one steps in, and stays till the watch changes.
+        let weg = |x: &&Mensch| x.drin.is_some() || abstand(x.ort, turm.ort) > 45. || self.will_ueben(x).is_some();
         let besetzt = wachen.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Ausguck(i)) if *i == turm.id)));
         let oben = nr + 1 < n && self.am_fuss(m, turm);
         let hoch = if (oben || wachen[..nr].iter().all(weg)) && !besetzt {
