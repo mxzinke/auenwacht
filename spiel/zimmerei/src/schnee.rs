@@ -10,6 +10,7 @@ struct Kante {
 fn kanten(netze: &[Netz]) -> Vec<Kante> {
     let v = |[x, y, z]: [f32; 3]| V(x, y, z);
     let mut alle = vec![];
+    let mut haut = vec![];
     for n in netze.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)) {
         for d in n.index.as_chunks::<3>().0 {
             let i = d[0] as usize;
@@ -20,6 +21,7 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
                 continue;
             }
             let [a, b, c] = d.map(|i| v(n.ort[i as usize]));
+            haut.push([a, b, c]);
             for (a, b) in [(a, b), (b, c), (c, a)] {
                 if (b - a).lang() > 0.19 {
                     alle.push(Kante { a, b, normal });
@@ -27,11 +29,35 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
             }
         }
     }
+    // Where a roof ends at a wall there is lead, and nothing hangs over.
+    let blei: Vec<[V; 2]> = (netze.iter())
+        .flat_map(|n| n.index.as_chunks::<3>().0.iter().filter(|d| n.folge[d[0] as usize] == ecke::BLEIZEIT).map(|d| d.map(|i| v(n.ort[i as usize]))))
+        .flat_map(|[a, b, c]| [[a, b], [b, c], [c, a]])
+        .collect();
+    let am_blei = |m: V| {
+        blei.iter().any(|&[a, b]| {
+            let d = b - a;
+            (a + d * ((m - a).punkt(d) / d.punkt(d).max(1e-6)).clamp(0., 1.) - m).lang() < 0.25
+        })
+    };
+    let geht_weiter = |q: V| {
+        haut.iter().any(|[a, b, c]| {
+            let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
+            let (r, s, t) = (k(b, c), k(c, a), k(a, b));
+            let summe = r + s + t;
+            (r > 0. && s > 0. && t > 0. || r < 0. && s < 0. && t < 0.) && ((a.1 * r + b.1 * s + c.1 * t) / summe - q.1).abs() < 0.12
+        })
+    };
     // Adjacent rows can overlap by a few centimetres. Their edges run in opposite directions.
     let mut offen = vec![];
     for k in &alle {
         let aus = (k.b - k.a).eins().kreuz(k.normal);
         if aus.1 > 0.15 || alle.iter().any(|q| (q.a - k.b).lang() < 0.15 && (q.b - k.a).lang() < 0.15) {
+            continue;
+        }
+        // A roof cut open for a turret is laid in pieces: where it goes on behind the edge there is none.
+        let m = (k.a + k.b) * 0.5;
+        if am_blei(m) || geht_weiter(m + aus * 0.06) {
             continue;
         }
         offen.push(Kante { ..*k });

@@ -96,7 +96,14 @@ impl Gang {
         let nah = von.distance_to(fuss) < 4.;
         // Whoever has knocked is up there already.
         let mut weg = vec![innen, rechts(h, stufe, false, 0.24), rechts(h, fuss, false, 0.34)];
-        weg.truncate(if von.distance_to(innen) < fuss.distance_to(innen) - 0.1 { 1 } else { 3 });
+        let [hier, unten] = [von, fuss].map(|p| h.lage.affine_inverse() * p);
+        let neben = hier.x - unten.x;
+        if von.distance_to(innen) < fuss.distance_to(innen) - 0.1 && (oben || neben.abs() < 0.6) {
+            weg.truncate(1);
+        } else if !oben && neben.abs() > 0.6 && hier.z < unten.z - 0.1 {
+            // Beside the steps: round the lowest of them, not over the rail.
+            weg.push(h.lage * Vector3::new(unten.x + neben.signum() * 1.15, unten.y, unten.z + 0.1));
+        }
         nah.then(|| Self { haus: (id, nr), raus: false, weg, ort: von, blick, tempo: SCHRITT, innen, fuss, wartet: 0., spur: VecDeque::new() })
     }
     pub fn hinaus(id: u32, h: &Haus, zu: Vector3, oben: bool) -> Option<Self> {
@@ -217,6 +224,7 @@ impl Tuer {
         let mut farbe = StandardMaterial3D::new_gd();
         farbe.set_shading_mode(ShadingMode::UNSHADED);
         farbe.set_flag(Flags::DISABLE_FOG, false);
+        farbe.set_flag(Flags::ALBEDO_FROM_VERTEX_COLOR, true);
         let [loch, blatt] = if kammer > 0 { zimmerei::gasthof::kammerfluegel(kammer as usize - 1) } else { zimmerei::tuerfluegel(breit, hoch) };
         let mut teil = |n: &[zimmerei::Netz], x: f32, vor: f32| {
             let mut m = MeshInstance3D::new_alloc();
@@ -245,7 +253,7 @@ impl Tuer {
         // The leaf turns inwards; seen from the street it only grows narrow.
         let w = self.auf * self.auf * (3. - 2. * self.auf) * 1.42;
         self.fluegel.set_scale(Vector3::new(w.cos(), 1., 1.));
-        self.farbe.set_albedo(Color::from_rgb(0.03, 0.02, 0.014).lerp(Color::from_rgb(0.36, 0.15, 0.045), licht as f64));
+        self.farbe.set_albedo(Color::from_rgb(0.95, 0.68, 0.48).lerp(Color::from_rgb(2.1, 1.2, 0.6), licht as f64));
     }
 }
 /// Boots stand before every chamber somebody sleeps in, and a candle shines through the heart in its door.

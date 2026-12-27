@@ -369,10 +369,14 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
     let (r, hoch) = (b * 0.5, h - b * 0.5);
     let m = p + Y * hoch;
     w.loch(p + Z * 0.004, r, hoch);
-    w.tafel(0.936, Glas, FENSTER, p + V(0., hoch * 0.5, 0.02), X * r, Y * (hoch * 0.5));
     if !w.nah {
+        // The frame in one piece behind the pane: without it the plaster closes in on the way out, and the room turns white.
+        let bogen = |r: f32, y: f32, z: f32| [V(-r, y, z), V(r, y, z), V(r, hoch, z), V(r * 0.6, hoch + r * 0.8, z), V(r * -0.6, hoch + r * 0.8, z), V(-r, hoch, z)].map(|q| p + q);
+        w.flaeche(0.944, Balken, rahmen, &bogen(r + 0.1, -0.07, 0.012));
+        w.flaeche(0.936, Glas, FENSTER, &bogen(r, 0., 0.02));
         return;
     }
+    w.tafel(0.936, Glas, FENSTER, p + V(0., hoch * 0.5, 0.02), X * r, Y * (hoch * 0.5));
     let n = 6;
     let d = |i: i32| {
         let (s, c) = (PI * i as f32 / n as f32).sin_cos();

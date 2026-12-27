@@ -215,7 +215,8 @@ pub fn gefach(w: &mut Werk, f: f32, s: Stoff, c: V, l: f32, r: f32, b: f32, h: f
                 }
             }
         } else {
-            w.tafel(f, Putz, c, m, x, y);
+            // Bricks and mortar in one tone.
+            w.tafel(f, Putz, c * 0.92 + KALK * 0.53 * 0.08, m, x, y);
         }
         return;
     }
@@ -285,9 +286,28 @@ pub fn tuerfluegel(breit: f32, hoch: f32) -> [Vec<Netz>; 2] {
         let (s, c) = (std::f32::consts::PI * i as f32 / n as f32).sin_cos();
         V(r * c, h + r * s, 0.)
     }));
-    loch.flaeche(1., Brett, HOLZ, &ecken);
+    flur(&mut loch, &ecken);
     fluegel(&mut blatt, X * r, r, h);
     [loch.netze, blatt.netze]
+}
+/// What one sees through an open door: boards that run back into a dim hall, painted on the opening `rand`, its sill first.
+/// The shut leaf is right behind it, so there is no room for a real one. Times the light, see tuer.rs in `bild`.
+pub fn flur(w: &mut Werk, rand: &[V]) {
+    let hoch = rand.iter().fold(0., |h: f32, p| h.max(p.1));
+    let flucht = Y * (hoch * 0.4);
+    let ring = |t: f32| rand.iter().map(|&p| flucht + (p - flucht) * t).collect::<Vec<_>>();
+    let tiefen = [1., 0.8, 0.65, 0.54, 0.46];
+    for (i, t) in tiefen.windows(2).enumerate() {
+        let (a, b) = (ring(t[0]), ring(t[1]));
+        let hell = 0.75f32.powi(i as i32);
+        for k in 0..a.len() {
+            let j = (k + 1) % a.len();
+            // The floor catches the light from the street.
+            let ton = if k == 0 { V(1.1, 1., 0.9) } else { V(0.36, 0.33, 0.3) } * hell;
+            w.flaeche(1., Brett, ton, &[a[k], a[j], b[j], b[k]]);
+        }
+    }
+    w.flaeche(1., Brett, V(0.17, 0.15, 0.13), &ring(tiefen[4]));
 }
 /// Boards, hinges and ring of a leaf of half width `r`.
 fn fluegel(w: &mut Werk, p: V, r: f32, h: f32) {
@@ -364,6 +384,10 @@ pub fn rundfenster(w: &mut Werk, p: V, r: f32, h: f32, rahmen: V, stein: bool) {
             w.block(0.945, Balken, c, p + V(0., y, 0.045), V(r * 2., 0.045, 0.045));
         }
         w.block(0.952, s, rahmen, p + V(0., h + r + breit * 0.5, 0.08), V(0.15, breit + 0.06, 0.15));
+    } else {
+        let c = if stein { HOLZ } else { rahmen };
+        w.tafel(0.944, Balken, c, p + V(0., (h + r) * 0.5, 0.05), Y * ((h + r) * 0.5), X * -0.03);
+        w.tafel(0.945, Balken, c, p + V(0., h * 0.72, 0.054), X * r, Y * 0.03);
     }
 }
 /// A carved bracket from the wall at `p` out under a beam.
@@ -513,7 +537,10 @@ pub fn balkon(w: &mut Werk, p: V, breit: f32, tief: f32, vor: f32) {
 pub fn blumenkasten(w: &mut Werk, p: V, breite: f32) {
     if !w.nah {
         w.block(0.971, Brett, EICHE * 1.42, p - Z * 0.05, V(breite, 0.19, 0.4));
-        w.tafel(0.98, Pflanze, V(0.36, 0.2, 0.03), p + V(0., 0.17, 0.16), X * (breite * 0.5), Y * 0.12);
+        w.pflanze(0, |w| {
+            w.tafel(0.98, Pflanze, V(0.17, 0.3, 0.035), p + V(0., 0.17, 0.16), X * (breite * 0.5), Y * 0.1);
+            w.tafel(0.98, Pflanze, V(0.6, 0.3, 0.03), p + V(0., 0.21, 0.165), X * (breite * 0.42), Y * 0.03);
+        });
         return;
     }
     w.block(0.971, Brett, EICHE * 1.42, p, V(breite, 0.194, 0.25));

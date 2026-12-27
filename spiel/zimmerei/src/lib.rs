@@ -361,13 +361,13 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             }
         }
     }
-    let zu = |q: V| {
+    let zu = |q: V, luft: f32| {
         decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
             v.iter().any(|[a, b, c]| {
                 let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
                 let (r, s, t) = (k(b, c), k(c, a), k(a, b));
                 let summe = r + s + t;
-                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + 0.2
+                (r >= 0. && s >= 0. && t >= 0. || r <= 0. && s <= 0. && t <= 0.) && summe != 0. && (a.1 * r + b.1 * s + c.1 * t) / summe > q.1 + luft
             })
         })
     };
@@ -389,8 +389,10 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                     [m, a + (m - a) * 0.25, b + (m - b) * 0.25, c + (m - c) * 0.25]
                 });
                 let (mut unter, mut alle) = (0, 0);
+                // Rafters lie close under their boards.
+                let luft = if n.stoff == Balken { 0.05 } else { 0.2 };
                 for q in proben {
-                    unter += zu(q) as i32;
+                    unter += zu(q, luft) as i32;
                     alle += 1;
                 }
                 if unter * 5 >= alle * 3 {

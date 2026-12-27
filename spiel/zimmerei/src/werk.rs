@@ -309,7 +309,7 @@ impl Werk {
     }
     /// Leaves on a wall: the wind plays with them, but they stay the whole year.
     pub fn wehend(&mut self, bauen: impl FnOnce(&mut Werk)) {
-        self.gemerkt(1850., bauen);
+        self.gemerkt(3700., bauen);
     }
     /// Tells the shader by its picture coordinate what this is.
     fn gemerkt(&mut self, weg: f32, bauen: impl FnOnce(&mut Werk)) {

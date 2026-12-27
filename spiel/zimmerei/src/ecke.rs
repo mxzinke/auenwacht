@@ -140,6 +140,8 @@ pub fn mit_durchlass(w: &mut Werk, d: Option<Durchlass>, bauen: impl FnOnce(&mut
 
 /// Lead, dressed down onto the tiles.
 const BLEI: V = V(0.2, 0.215, 0.24);
+/// It comes after the tiles. By this the snow knows it, see `schnee`.
+pub const BLEIZEIT: f32 = 0.913;
 /// Closes the joint between a roof and what stands in it: up the wall and out over the tiles. `rand` is its plan, turning like
 /// `kreis`, `m` its middle, and `vor` how far posts stick out of the wall.
 pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32) {
@@ -147,7 +149,7 @@ pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32) {
     let aus = |p: V, um: f32| p + (p - m) * (um / (p - m).lang());
     let zug = |p: V| {
         let y = |q: V| decke.oben(q).map(|y| q + Y * (y - q.1));
-        Some([y(p)? + Y * 0.17, y(aus(p, vor))? + Y * 0.15, y(aus(p, vor + 0.02))? + Y * 0.05, y(aus(p, vor + 0.17))? + Y * 0.022])
+        Some([y(p)? + Y * 0.17, y(aus(p, vor))? + Y * 0.15, y(aus(p, vor + 0.02))? + Y * 0.09, y(aus(p, vor + 0.17))? + Y * 0.06])
     };
     for i in 0..rand.len() {
         let (a, b) = (rand[i], rand[(i + 1) % rand.len()]);
@@ -170,7 +172,7 @@ pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32) {
             let (Some(p), Some(q)) = (zug(a), zug(b)) else { continue };
             let ton = BLEI * w.los.zw(0.9, 1.1);
             for j in if w.nah { 0..3 } else { 1..3 } {
-                w.flaeche(0.913, Eisen, ton * [1.1, 0.8, 1.][j], &[p[j], p[j + 1], q[j + 1], q[j]]);
+                w.flaeche(BLEIZEIT, Eisen, ton * [1.1, 0.8, 1.][j], &[p[j], p[j + 1], q[j + 1], q[j]]);
             }
         }
     }

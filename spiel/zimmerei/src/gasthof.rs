@@ -167,7 +167,7 @@ fn lose() -> Werk {
 /// The dark behind the open door of chamber `k`, its middle at the sill, and the leaf with its hinges at the origin.
 pub fn kammerfluegel(k: usize) -> [Vec<Netz>; 2] {
     let (mut loch, mut fluegel) = (lose(), lose());
-    loch.tafel(1., Brett, HOLZ, Y * (BLATT * 0.5), X * HALB, Y * (BLATT * 0.5));
+    fachwerk::flur(&mut loch, &[X * -HALB, X * HALB, V(HALB, BLATT, 0.), V(-HALB, BLATT, 0.)]);
     fluegel.lokal(V(HALB, 0., 0.035), X, |w| blatt(w, FARBEN[k]));
     [loch.netze, fluegel.netze]
 }
