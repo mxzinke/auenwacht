@@ -41,7 +41,7 @@ pub fn musiziert() -> bool {
 /// The round of the night watchman: up the lane between the houses to the green, past the garden fence.
 const RUNDE: [[f32; 3]; 5] = [[11.4, 0.75, 15.9], [8.9, 0.5, 13.0], [6.3, 0.22, 9.5], [3.6, -0.12, 5.4], [0.2, -0.45, 0.2]];
 /// Metres a second.
-const GANG: f32 = 1.9;
+const GANG: f32 = 1.35;
 /// Where he is after so many metres.
 fn runde(weit: f32) -> Vector3 {
     let mut rest = weit;
@@ -171,7 +171,15 @@ impl Morgen {
         let b: Blick = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/auftritt.json").to_string()).ok()?;
         let mut boden = stoff("titelbild");
         // The night is all that is seen at first, the others come from another core.
-        for (feld, name) in [("nacht", "titel_nacht"), ("licht", "titel_licht"), ("karte", "titel_karte"), ("rausch", "rauschen"), ("blau", "titel_blau"), ("gold", "titel_gold")] {
+        for (feld, name) in [
+            ("nacht", "titel_nacht"),
+            ("licht", "titel_licht"),
+            ("karte", "titel_karte"),
+            ("mann", "titel_waechter"),
+            ("rausch", "rauschen"),
+            ("blau", "titel_blau"),
+            ("gold", "titel_gold"),
+        ] {
             if let Some(t) = malerei(name) {
                 boden.set_shader_parameter(feld, &t.to_variant());
             }

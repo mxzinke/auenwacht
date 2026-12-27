@@ -34,6 +34,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `shaderbacken Mac\|Linux ZIEL.zip` | Übersetzt alle Shader des Spiels voraus, mit dem offiziellen Editor. `packen.sh` ruft es für Linux selbst, sobald sich ein Shader geändert hat, und legt sie mit `godot/addons/farben` ins Paket. Für den Mac geht es nur auf einem Mac: Ablauf „Shaders“ in unserem Godot-Fork, das Ergebnis gehört nach `~/.cache/auenwacht-farben/Mac.zip` |
 | `shadertraeger`, `shaderstand` | Gehören zu `shaderbacken`: für jeden Shader ein gespeichertes Material, sonst findet Godot ihn beim Backen nicht, und woraus sie gemacht sind |
 | `titelbild [ORDNER]` | Malt den Titelblick bei Nacht, in der Dämmerung und am Tag, samt Tiefe und Lampen. Neu rufen, wenn die Titelstadt anders aussieht, sonst springt es beim Überblenden |
+| `waechterbild.py stand ORDNER`, dann `bild ORDNER` | Nimmt den Nachtwächter des Auftritts aus dem Spiel auf und setzt die Bildfolge zusammen. Neu rufen, wenn sich die Wachen ändern |
 | `anfangsbild` | Malt die dunkle Gasse, die man vor dem ersten Bild sieht, aus den Zahlen in bild/src/dunkel.rs |
 | `auftrittfilm AUS.mp4 [lang\|kurz] [SEK]` | Nimmt den Auftritt beim Start auf, Bild für Bild mit Ton, dazu ein Bogen alle halbe Sekunde. Mit `--titel --spur DATEI` dahinter auch alles, was danach kommt |
 | `schild.py`, `vogtfenster.py`, `buchsiegel.py` | Schnitzen das Schild mit dem Namen, Wendelins Fenster samt Gans, das Buch mit dem Siegel (Python mit numpy, scipy, Pillow) |
