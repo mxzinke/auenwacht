@@ -41,9 +41,13 @@ pub struct Haus {
     pub plan: std::rc::Rc<Form>,
     pub lage: Transform3D,
     fortschritt: f32,
+    /// How many of the windows are lit, and how bright the lanterns are.
     pub licht: f32,
+    laterne: f32,
     bluete: f32,
+    /// First those of the lanterns, then those of the windows.
     lampen: Vec<Gd<OmniLight3D>>,
+    laternen: usize,
     rauch: Vec<Gd<GpuParticles3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
     schwung: f32,
@@ -504,19 +508,30 @@ impl Haeuser {
                         (m, *achse)
                     })
                     .collect();
-                let mut quellen: Vec<_> =
-                    f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 8 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
+                let laternen = match b.art {
+                    Art::Burg | Art::Stadtkirche => 8,
+                    Art::Tor => 3,
+                    _ => 1,
+                };
+                let mut quellen: Vec<_> = f.bau.lichter.iter().take(laternen).map(|&p| (Vector3::from_array(p) + Vector3::BACK * 0.62, Some(Vector3::from_array(p)))).collect();
+                let laternen = quellen.len();
                 // One source per busy frontage, never one per window.
                 if b.art == Art::Taverne {
                     for d in [Vector3::RIGHT, Vector3::LEFT, Vector3::FORWARD, Vector3::BACK] {
                         let fenster = f.scheiben.iter().filter(|s| s.aussen.dot(d) > 0.95);
                         let n = fenster.clone().count();
                         if n > 0 {
-                            quellen.push(fenster.fold(Vector3::ZERO, |p, s| p + s.mitte) / n as f32 + d * 1.15);
+                            quellen.push((fenster.fold(Vector3::ZERO, |p, s| p + s.mitte) / n as f32 + d * 1.15, None));
                         }
                     }
                 }
-                let lampen = quellen.into_iter().map(|p| crate::formen::lampe(&mut k, p, 6.2, false)).collect();
+                let lampen = quellen
+                    .into_iter()
+                    .map(|(p, flamme)| match flamme {
+                        Some(f) => crate::formen::laterne(&mut k, p, f, 6.2),
+                        None => crate::formen::lampe(&mut k, p, 6.2, false),
+                    })
+                    .collect();
                 let rauch = f.bau.rauch.iter().map(|p| self.schornstein(&mut k, *p)).collect();
                 // What makes room is taken down from the top while the new walls start.
                 let weg = f.weg.as_ref().map(|mesh| {
@@ -574,8 +589,10 @@ impl Haeuser {
                         saum_offen: true,
                         fortschritt: -1.,
                         licht: -1.,
+                        laterne: -1.,
                         bluete: -1.,
                         lampen,
+                        laternen,
                         rauch,
                         raeder,
                         schwung: 0.,
@@ -679,7 +696,7 @@ impl Haeuser {
                     // Without its roof one sees the rafters, see `rohnetz_haus`.
                     t.set_lod_bias(if steht < 1. { 1e4 } else { 1. });
                 }
-                if h.licht > 0. {
+                if h.licht.max(h.laterne) > 0. {
                     crate::schein::neu(&h.teile[0]);
                 }
             }
@@ -692,32 +709,42 @@ impl Haeuser {
             // Lights go out when people sleep; a lantern at the castle stays.
             let stunde = welt.stunde();
             let ruhe = ((stunde - 21.3).max(5.3 - stunde) / 1.6).clamp(0., 1.);
-            let wach = match b.art {
-                Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => 1.,
-                Art::Mauer | Art::Eckturm => 0.8,
+            // What of the windows and of the lantern at the door is left then. Where the rules see a dark door at night, it is dark.
+            let (wach, laterne) = match b.art {
+                Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => (0.5, 1.),
+                Art::Wachturm => (0.3, 1.),
+                Art::Mauer | Art::Eckturm => (0.4, 0.8),
                 // A lamp for whoever comes late.
-                Art::Gaestehaus | Art::Lager => 0.6,
+                Art::Gaestehaus => (0.2, 0.8),
+                Art::Lager => (0.02, 0.6),
                 // The light at the altar never goes out.
-                Art::Stadtkirche => 0.55,
+                Art::Stadtkirche => (0.55, 0.55),
                 // Somebody is at work in there.
-                Art::Backstube | Art::Schmiede if b.ruhe < 20. => 1.,
-                Art::Wohnhaus => 0.23 + 0.32 * (b.saat % 5) as f32 / 4.,
-                _ => 0.16,
+                Art::Backstube | Art::Schmiede if b.ruhe < 20. => (1., 1.),
+                Art::Wohnhaus => (0.08 + 0.16 * (b.saat % 5) as f32 / 4., 0.6),
+                _ => (0.02, 0.),
             };
-            let licht = if bewohnt && (b.fertig() || b.nutzt()) { abend * (1. - ruhe * (1. - wach)) } else { 0. };
+            let [licht, laterne] = if bewohnt && (b.fertig() || b.nutzt()) {
+                [(abend, wach), (crate::lampen::angezuendet(abend, crate::lampen::los(b.ort[0], b.ort[1])), laterne)].map(|(an, bleibt)| an * (1. - ruhe * (1. - bleibt)))
+            } else {
+                [0.; 2]
+            };
             if b.art == Art::Gaestehaus {
                 crate::tuer::stiefel(welt, h, &self.stoffe);
             }
-            if (licht - h.licht).abs() > 0.02 || (licht == 0. && h.licht != 0.) {
+            let anders = |neu: f32, alt: f32| (neu - alt).abs() > 0.02 || neu == 0. && alt != 0.;
+            if anders(licht, h.licht) || anders(laterne, h.laterne) {
                 neu |= licht > 0. || h.licht > 0.;
-                h.licht = licht;
+                (h.licht, h.laterne) = (licht, laterne);
                 for t in &mut h.teile {
                     t.set_instance_shader_parameter("licht", &licht.to_variant());
+                    t.set_instance_shader_parameter("laterne", &laterne.to_variant());
                 }
                 crate::schein::neu(&h.teile[0]);
-                for l in &mut h.lampen {
-                    l.set_visible(licht > 0.03);
-                    l.set_param(light_3d::Param::ENERGY, 4.25 * licht);
+                for (k, l) in h.lampen.iter_mut().enumerate() {
+                    let hell = if k < h.laternen { laterne } else { licht };
+                    l.set_visible(hell > 0.03);
+                    l.set_param(light_3d::Param::ENERGY, 4.25 * hell);
                 }
             }
             let bluete = crate::spuren::bluete(welt, b);
@@ -849,8 +876,11 @@ impl Haeuser {
         if self.maler.1 && self.maler.0.is_none() {
             // Painted beside the game: at dusk it changes from picture to picture.
             self.maler.1 = false;
-            let fenster: Vec<_> =
-                self.alle.values().filter(|h| h.licht > 0.).flat_map(|h| h.plan.scheiben.iter().map(|s| (h.lage * s.mitte, h.lage.basis * s.aussen, h.licht))).collect();
+            let mut fenster = vec![];
+            for h in self.alle.values().filter(|h| h.licht > 0.) {
+                let hell = h.plan.scheiben.iter().map(|s| (h.lage * s.mitte, h.lage.basis * s.aussen, s.licht(h.licht, h.lage.origin)));
+                fenster.extend(hell.filter(|f| f.2 > 0.));
+            }
             let n = self.karte.get_width() as usize;
             let (hin, her) = std::sync::mpsc::channel();
             self.maler.0 = Some(her);
