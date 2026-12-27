@@ -205,7 +205,9 @@ impl Spiel {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
-            t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
+            for ort in t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo) {
+                t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });
+            }
             t.fest.zeige(&self.welt);
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
@@ -386,6 +388,8 @@ impl Spiel {
         }
         t.leute.gaenger(t.kamera.knoten.get_position());
         t.wirkung.umfeld(&self.welt, &t.leute, &t.tiere, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
+        t.wirkung.guesse.feuer.clear();
+        t.wirkung.guesse.feuer.extend(t.braende.orte());
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);
     }
     /// The last page, the page of the year, and the save of every morning.
