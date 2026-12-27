@@ -305,11 +305,19 @@ impl Werk {
     /// Marks what is built inside as one plant of a flower box: the shader lets
     /// it bloom, thin out and vanish with the seasons.
     pub fn pflanze(&mut self, nr: usize, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(1000. + 10. * nr as f32, bauen);
+    }
+    /// Leaves on a wall: the wind plays with them, but they stay the whole year.
+    pub fn wehend(&mut self, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(1850., bauen);
+    }
+    /// Tells the shader by its picture coordinate what this is.
+    fn gemerkt(&mut self, weg: f32, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let vorher = zahl(self);
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
-            n.uv[vorher..].iter_mut().for_each(|u| u[0] += 1000. + 10. * nr as f32);
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] += weg);
         }
     }
     pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {

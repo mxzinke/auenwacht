@@ -2,7 +2,7 @@
 use crate::hof::Zeug;
 use crate::land::{N, rauschen};
 use crate::platz::{abstand_kasten, nah};
-use crate::{Art, Land, Ort, Welt, Zufall, abstand};
+use crate::{Art, Bau, Land, Ort, Welt, Zufall, abstand};
 use serde::{Deserialize, Serialize};
 
 /// Where a bush grows, how wide it is, how high against that, and which way it faces.
@@ -75,6 +75,11 @@ impl Art {
             Art::Acker => &[[3., 4.5, 2.3, 3.]],
             _ => &[],
         }
+    }
+}
+impl Bau {
+    pub fn beiwerk(&self) -> &'static [[f32; 4]] {
+        if self.eckturm() { &[[1.9, 4.25, 2.8, 5.4]] } else { self.art.beiwerk() }
     }
 }
 const Z: usize = N / 4;
@@ -355,7 +360,7 @@ impl Welt {
         let kasten = |ort: Ort, w: f32, m: Ort, was: fn(Ort, Ort) -> Was| Klotz { ort, weit: m[0].hypot(m[1]) / 2., was: was([w.sin(), w.cos()], m.map(|l| l / 2.)) };
         let mut beiwerk = vec![];
         for b in &self.bauten {
-            for &[l, r, h, v] in if b.fertig() { b.art.beiwerk() } else { &[] } {
+            for &[l, r, h, v] in if b.fertig() { b.beiwerk() } else { &[] } {
                 let k = (b.welt([(l + r) / 2., (h + v) / 2.]), b.dreh, [r - l, v - h]);
                 alle.push(kasten(k.0, k.1, k.2, Was::Hof));
                 beiwerk.push(k);

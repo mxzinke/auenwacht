@@ -143,7 +143,7 @@ const BLEI: V = V(0.2, 0.215, 0.24);
 /// Closes the joint between a roof and what stands in it: up the wall and out over the tiles. `rand` is its plan, turning like
 /// `kreis`, `m` its middle, and `vor` how far posts stick out of the wall.
 pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32) {
-    let teile = if w.nah { 4 } else { 1 };
+    let teile = if w.nah { 2 } else { 1 };
     let aus = |p: V, um: f32| p + (p - m) * (um / (p - m).lang());
     let zug = |p: V| {
         let y = |q: V| decke.oben(q).map(|y| q + Y * (y - q.1));

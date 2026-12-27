@@ -358,29 +358,54 @@ pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
         }
     }
 }
+/// Ivy on its way to the eaves: a stem, two side shoots that leave it, and leaves that lie like shingles.
 fn efeu(w: &mut Werk, p: V) {
+    let farbe = V(0.12, 0.26, 0.045);
     if !w.nah {
-        // From afar one leaf for four: without them the wall would go bare on the way out.
-        for i in 0..8 {
-            let t = i as f32 * 2. + 1.5;
-            let m = p + V((t * 1.65).sin() * 0.13, t * 0.204, 0.093);
-            let farbe = V(0.186, 0.405, 0.053) * w.los.zw(0.6, 1.1);
-            w.flaeche(0.995, Pflanze, farbe, &[m - Y * 0.26, m + X * 0.19, m + Y * 0.24, m - X * 0.19]);
+        // From afar one leaf for many: without them the wall would go bare on the way out.
+        for i in 0..14 {
+            let t = i as f32 / 14.;
+            let m = p + V((i as f32 * 2.4).sin() * 0.2 * (1. - 0.5 * t), 0.2 + t * 2.9, 0.09);
+            let ton = farbe * w.los.zw(0.7, 1.4);
+            efeublatt(w, m, (i as f32 * 1.7).sin() * 0.6, 0.46, ton);
         }
         return;
     }
-    let mut a = p;
-    for i in 1..=16 {
-        let t = i as f32;
-        let b = p + V((t * 1.65).sin() * 0.13, t * 0.204, 0.062);
-        w.brett(0.993, EICHE, a, b, 0.024);
-        for r in [-1., 1.] {
-            let m = b + V(r * w.los.zw(0.02, 0.17), w.los.zw(-0.11, 0.07), 0.031);
-            let farbe = V(0.186, 0.405, 0.053) * w.los.zw(0.5, 1.3);
-            w.flaeche(0.995, Pflanze, farbe, &[m - Y * 0.143, m + X * 0.108, m + Y * 0.118, m - X * 0.108]);
+    for (von, bis, seite) in [(0., 3.25, 0.04), (0.35, 2.5, -0.26), (0.75, 2.05, 0.24)] {
+        let stelle = |y: f32| {
+            let t: f32 = (y - von) / (bis - von);
+            p + V(seite * (t * 2.6).min(1.) + (y * 3.1 + seite * 9.).sin() * 0.07, y, 0.055)
+        };
+        let n = ((bis - von) / 0.098) as i32;
+        for i in 0..n {
+            let y = von + (bis - von) * i as f32 / n as f32;
+            let hier = stelle(y);
+            if i % 3 == 0 {
+                // Seen from the front alone: the wall is behind it.
+                let (oben, dick) = (stelle((y + 0.294).min(bis)), X * 0.013);
+                w.flaeche(0.993, Balken, EICHE, &[hier - dick, hier + dick, oben + dick, oben - dick]);
+            }
+            let r = if i % 2 == 0 { 1. } else { -1. };
+            // Young leaves at the top are small and light.
+            let jung = ((y - bis + 0.7) / 0.7).max(0.);
+            let m = hier + V(r * w.los.zw(0.01, 0.11), w.los.zw(-0.03, 0.05), w.los.zw(0.02, 0.055));
+            let ton = farbe * (w.los.zw(0.6, 1.35) * (1. + 0.7 * jung));
+            let (dreh, g) = (r * w.los.zw(0., 0.75), w.los.zw(0.17, 0.23) * (1. - 0.45 * jung));
+            efeublatt(w, m, dreh, g, ton);
         }
-        a = b;
     }
+}
+/// Five lobes round a rib, the tip down and a little off the wall, so long as `g`.
+fn efeublatt(w: &mut Werk, m: V, dreh: f32, g: f32, c: V) {
+    let (sn, cs) = dreh.sin_cos();
+    let q = |x: f32, y: f32| m + V(x * cs - y * sn, x * sn + y * cs, 0.24 * -y - 0.3 * x.abs()) * g;
+    let rand = [(0., 0.), (0.3, 0.16), (0.58, -0.16), (0.27, -0.4), (0., -1.)];
+    w.wehend(|w| {
+        w.flaeche(0.995, Pflanze, c * 1.12, &rand.map(|(x, y)| q(-x, y)));
+        let mut rechts = rand.map(|(x, y)| q(x, y));
+        rechts[1..].reverse();
+        w.flaeche(0.995, Pflanze, c, &rechts);
+    });
 }
 
 /// A dormer with a swept roof of its own and an arched window.

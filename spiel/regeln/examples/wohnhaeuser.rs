@@ -23,7 +23,9 @@ fn main() {
     let mut neu: Vec<Ort> = vec![];
     for (typ, dreh) in (0..8).map(|t| (t, 0.35)) {
         let Some(ort) = orte.iter().map(|x| x.1).find(|&o| {
-            neu.iter().all(|&p| abstand(p, o) > 24.) && w.land.bachspiegel(o).is_none() && !matches!(w.pruefe(Wohnhaus, o, dreh), Err(bauen::Nein::Wasser | bauen::Nein::Hang | bauen::Nein::Belegt | bauen::Nein::KeinWeg))
+            neu.iter().all(|&p| abstand(p, o) > 24.)
+                && w.land.bachspiegel(o).is_none()
+                && !matches!(w.pruefe(Wohnhaus, o, dreh), Err(bauen::Nein::Wasser | bauen::Nein::Hang | bauen::Nein::Belegt | bauen::Nein::KeinWeg))
         }) else {
             println!("kein Platz für Gesicht {typ}");
             continue;

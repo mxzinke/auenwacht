@@ -68,6 +68,21 @@ fn das_beiwerk_vor_den_haeusern_kennen_die_regeln() {
         }
     });
 }
+/// The turret of a home stands where the rules think, only at the faces they think, and wholly within what they close.
+#[test]
+fn der_eckturm_steht_auch_in_den_regeln() {
+    let (mut plan, mut w) = (Waende::default(), Welt::neu(1));
+    let id = w.stelle_hin(Art::Wohnhaus, [25., 22.], 0.);
+    for saat in 0..8 {
+        w.bau_mut(id).unwrap().saat = saat;
+        let b = w.bau(id).unwrap();
+        let mut voll: Vec<Ort> = (0..900).map(|k| [2.6 + (k % 30) as f32 * 0.1, 3.5 + (k / 30) as f32 * 0.1]).collect();
+        // Beyond the walls and their flower boxes.
+        voll.retain(|p| (p[0] > 3.9 || p[1] > 4.9) && plan.luft(b, LEIB, b.welt(*p)) <= 0.);
+        assert_eq!(voll.is_empty(), !b.eckturm(), "{saat}: {voll:.1?}");
+        assert!(voll.iter().all(|p| b.beiwerk().iter().any(|&[l, r, h, v]| (l..r).contains(&p[0]) && (h..v).contains(&p[1]))), "{saat}: {voll:.1?}");
+    }
+}
 /// Baskets and barrels in the corners stand in nobody's way: not where one works, sets down or fetches, nor on the way in.
 #[test]
 fn der_hausrat_laesst_arbeit_und_weg_frei() {
