@@ -4,6 +4,12 @@ use super::*;
 /// Where the yoke lies, seen from the lower neck.
 const JOCH: Vector3 = Vector3::new(0., 0.243, 0.03);
 
+/// Between the traces it cannot look back at its wagon, however far round it is led: by how much it has to turn.
+fn zurueck([o, w]: [Ort; 2], blick: f32) -> f32 {
+    let vorn = (o[0] - w[0]).atan2(o[1] - w[1]);
+    let quer = (blick - vorn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    quer.clamp(-1.1, 1.1) - quer
+}
 impl Tiere {
     /// Off the rope it is the ox of its stable again, the same one, and stays as it stands.
     pub(super) fn ausgespannt(&mut self, welt: &Welt) {
@@ -67,11 +73,11 @@ impl Tiere {
             let l = d[0].hypot(d[1]).max(0.01);
             let vorher = t.ort;
             // Where it goes the rules say, they know every fence. Here it only gets there smoothly.
-            if let Some([o, _]) = m.zug {
+            if let Some([o, w]) = m.zug {
                 let z = [o[0] - t.ort[0], o[1] - t.ort[1]];
                 let weit = z[0].hypot(z[1]);
                 if weit > 9. {
-                    t.ort = o;
+                    (t.ort, t.blick) = (o, (o[0] - w[0]).atan2(o[1] - w[1]));
                 } else if weit > 0.004 {
                     let k = (8. * dt * tempo).min(4. * dt * tempo / weit).min(1.);
                     t.ort = [t.ort[0] + z[0] * k, t.ort[1] + z[1] * k];
@@ -85,14 +91,14 @@ impl Tiere {
                 t.blick += dreh.clamp(-1.7 * dt * tempo, 1.7 * dt * tempo);
             } else if (l > STRICK * 0.9 || m.lose && l > 1.2) && !m.wagen_steht() && abstand(vorher, t.ort) > 0.0005 {
                 let mut w = d[0].atan2(d[1]);
-                // Between the traces it cannot look back at its wagon, however far round it is led.
-                if let Some([o, z]) = m.zug.filter(|_| !m.lose) {
-                    let vorn = (o[0] - z[0]).atan2(o[1] - z[1]);
-                    let quer = (w - vorn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-                    w = vorn + quer.clamp(-1.1, 1.1);
+                if let Some(z) = m.zug.filter(|_| !m.lose) {
+                    w += zurueck(z, w);
                 }
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * (7. * dt * tempo).min(1.);
+            }
+            if let Some(z) = m.zug.filter(|_| !m.lose) {
+                t.blick += zurueck(z, t.blick).clamp(-3. * dt * tempo, 3. * dt * tempo);
             }
             // Backwards too.
             let vor = (t.ort[0] - vorher[0]) * t.blick.sin() + (t.ort[1] - vorher[1]) * t.blick.cos();

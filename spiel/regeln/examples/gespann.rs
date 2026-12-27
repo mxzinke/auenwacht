@@ -18,6 +18,15 @@ fn main() {
         }
         for m in w.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.fort) {
             faehrt += 1;
+            // LINIE="ID FROM TO": where leader, ox and wagon are, every half second.
+            let linie = std::env::var("LINIE").unwrap_or_default();
+            let l: Vec<f64> = linie.split(' ').filter_map(|x| x.parse().ok()).collect();
+            if let ([id, von, bis], Some([o, z])) = (&l[..], m.zug)
+                && *id == m.id as f64
+                && (*von..*bis).contains(&(w.zeit - ab))
+            {
+                println!("{:.1} s: {:?} {:.1?} ox {o:.1?} wagon {z:.1?}, {:.1} m apart, rope {:.1} m", w.zeit - ab, m.haltung, m.ort, abstand(o, z), abstand(o, m.ort));
+            }
             // The ox turned back into its own wagon.
             if let Some([o, z]) = m.zug.filter(|z| m.fuhre == Fuhre::Ochse && !m.lose && abstand(z[0], z[1]) < 1.6) {
                 *zaehlt.entry("Ochse im eigenen Wagen".into()).or_default() += 1;
