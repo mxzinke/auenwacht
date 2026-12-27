@@ -462,7 +462,10 @@ ZUSATZ = {
     "bahre": "Ursprung auf dem Tuch. +Z zu den Füßen. Holme X ±0,35, Y 0, Hände Z ±1,15.",
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
-    "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
+    "pilgerstab": "+Y oben, Griff und Fuß wie spiess",
+    "pilgertasche": "Am Becken, auf der linken Hüfte, mit Muschel und Flasche",
+    "fiedel": "+Y Wirbelkasten, Griff am Hals, -Y Korpus, +Z Saiten, Steg bei Y -0,30",
+    "fiedelbogen": "+Y Spitze, -X Stange, Haare bei X 0",
     "saegestamm": "+X quer auf den Böcken",
     "saegefuge": "Schnitt in saegestamm, +X ab dem Ende, 1 m, wird gestreckt",
     "klobsaege": "+Y Holm, zweiter Griff bei +0,34 m, +X unten, +Z Rahmen, Blatt bei Z 0,28, -Y Zähne",
@@ -958,25 +961,70 @@ def ausruestung(w):
         w.profil((86, 146, 132), (0.09, 0.014), (0.098, 0.026), (0.135, 0.027), (0.15, 0.013), (0.17, 0.0115), (0.174, 0.015), n=10, stoff="glatt", mitte=f)
         w.stab(f + 0.169 * Y, f + 0.187 * Y, 0.0105, HELL, 0.012, 8)
     elif name == "pilgerstab":
-        p = -0.226 * X - 0.581 * Y - 0.235 * Z
-        stab = 0.537 * X + 1.414 * Y + 0.065 * Z
+        p = -0.63 * Y
+        stab = 1.6 * Y
         t = np.linspace(0, 1, 9)
-        krumm = quer(eins(stab))[0]
-        w.rohr([p + q * stab + krumm * 0.009 * sin(q * 9) for q in t], 0.0215 + 0.0065 * t, (138, 88, 46), "holz", 9)
-        w.rund(p + stab, [0.044, 0.05, 0.044], RINDE, 10, "holz", beule=0.08)
+        w.rohr([p + q * stab + X * 0.007 * sin(q * 9) for q in t], 0.0165 + 0.004 * t, (138, 88, 46), "holz", 9)
+        w.rund(p + stab, [0.036, 0.042, 0.036], RINDE, 10, "holz", beule=0.08)
         e = eins(stab)
-        w.rohr([p - 0.03 * e, p + 0.05 * e], [0.012, 0.0235], EISEN, n=8)
+        w.rohr([p, p + 0.07 * e], [0.012, 0.0185], EISEN, n=8)
         for q in (0.87, 0.895):
-            w.reif(p + q * stab, 0.0275, 0.005, LEDER, "leder", n=10, achse=e)
+            w.reif(p + q * stab, 0.0205, 0.005, LEDER, "leder", n=10, achse=e)
         a = p + 0.88 * stab
-        b = a - 0.207 * Y - 0.067 * X
-        w.rohr([a, a - 0.09 * Y - 0.045 * X, b + 0.06 * Y], 0.0045, SEIL, n=5)
+        b = a - 0.207 * Y + 0.075 * Z
+        w.rohr([a, a - 0.09 * Y + 0.055 * Z, b + 0.06 * Y], 0.0045, SEIL, n=5)
         # Gourd bottle and the shell of the pilgrim.
         w.profil((206, 138, 58), (-0.07, 0.012), (-0.064, 0.036), (-0.032, 0.058), (0.006, 0.05), (0.034, 0.027), (0.05, 0.03), (0.066, 0.025), (0.078, 0.012), n=11, stoff="glatt", mitte=b)
         w.stab(b + 0.074 * Y, b + 0.092 * Y, 0.011, HELL, 0.009, 7)
-        m = p + 0.79 * stab - 0.03 * Z + 0.0 * X
-        faecher = [[m + 0.004 * -Z, *[m + r * (cos(q) * X * 0.9 + sin(q) * Y) - (0.012 * sin(pi * r / 0.05) + 0.003 * (i % 2)) * Z for r in (0.022, 0.044)]] for i, q in enumerate(np.linspace(0.25, pi - 0.25, 9))]
+    elif name == "pilgertasche":
+        tasche = 0.2 * X - 0.12 * Y + 0.02 * Z
+        w.kissen(tasche, [0.085, 0.19, 0.21], (150, 104, 62), "leder", 6, 4.2, beule=0.05)
+        g = []
+        for x, y in ((-0.03, 0.08), (0.0, 0.1), (0.035, 0.092), (0.05, 0.06), (0.052, 0.0), (0.05, -0.04)):
+            g.append([tasche + x * X + (y - 0.05 * (z / 0.11) ** 2 * (y < 0.02)) * Y + z * Z for z in np.linspace(-0.107, 0.107, 5)])
+        w.haut(g, LEDER, "leder", rund=False)
+        _aussen(w, 6, X + Y, 5)
+        w.rohr([tasche + 0.085 * Y - 0.09 * Z, tasche + 0.17 * Y - 0.06 * Z - 0.04 * X, tasche + 0.17 * Y + 0.06 * Z - 0.04 * X, tasche + 0.085 * Y + 0.09 * Z], 0.008, (92, 54, 32), "leder", 7)
+        # The shell of the pilgrim on the flap.
+        m = tasche + 0.057 * X - 0.026 * Y
+        faecher = [[m, *[m + r * (cos(q) * Z * 0.95 + sin(q) * Y) + (0.014 * sin(pi * r / 0.05) + 0.003 * (i % 2)) * X for r in (0.024, 0.047)]] for i, q in enumerate(np.linspace(0.2, pi - 0.2, 9))]
         w.haut(faecher, (236, 222, 194), "glatt", rund=False)
+        _aussen(w, 9, X, 3)
+    elif name == "fiedel":
+        holz, rand = (150, 78, 38), (96, 48, 26)
+        # Half width along the body, with a waist for the bow.
+        ts = np.linspace(-0.475, -0.125, 13)
+
+        def breit(y):
+            u = (y + 0.3) / 0.175
+            return max(0.0, 1 - u**4) ** 0.5 * (0.088 - 0.014 * u - 0.03 * np.exp(-((u - 0.05) / 0.3) ** 2)) + 0.004
+
+        links = [np.array([-breit(y), y, 0]) for y in ts]
+        rundum = links + [np.array([breit(y), y, 0]) for y in ts[::-1]]
+        w.haut([[q + z * Z for q in rundum] for z in (-0.021, 0.021)], holz, "holz")
+        for z, farbe in ((0.0215, (206, 140, 74)), (-0.0215, holz)):
+            w.haut([[np.array([breit(y) * q, y, z + np.sign(z) * 0.009 * (1 - q * q)]) for q in (-1, -0.5, 0, 0.5, 1)] for y in ts], farbe, "holz", rund=False)
+            _aussen(w, 13, np.sign(z) * Z, 5)
+        for z in (-0.0215, 0.0215):
+            w.rohr([q + z * Z for q in rundum], 0.0032, rand, "holz", 5, zu=True)
+        # Neck, board, peg box and the scroll.
+        w.rohr([-0.13 * Y, 0.0 * Y, 0.1 * Y], [0.018, 0.0155, 0.0145], HOLZ, n=9)
+        w.brett(-0.06 * Y + 0.0215 * Z, [0.03, 0.33, 0.008], DUNKEL, "holz")
+        w.brett(0.145 * Y - 0.006 * Z, [0.032, 0.1, 0.03], rand, "holz")
+        w.rund(0.2 * Y - 0.008 * Z, [0.017, 0.02, 0.024], rand, 10, "holz")
+        w.brett(-0.3 * Y + 0.0385 * Z, [0.05, 0.006, 0.022], HELL, "holz")
+        w.keil([viereck(y * Y + 0.036 * Z, b * X, 0.004 * Z) for y, b in ((-0.45, 0.012), (-0.36, 0.02))], DUNKEL)
+        for i in range(4):
+            x = (i - 1.5) * 0.009
+            w.rohr([-0.37 * Y + x * X + 0.041 * Z, -0.3 * Y + x * X + 0.0505 * Z, 0.105 * Y + x * 0.6 * X + 0.027 * Z], 0.0011, (232, 214, 170), "glatt", 3, enden=False)
+            w.stab((0.115 + 0.022 * i) * Y - 0.036 * X * (-1) ** i, (0.115 + 0.022 * i) * Y + 0.0 * X, 0.005, HELL, 0.0035, 6)
+        for s in (-1, 1):
+            w.rohr([s * 0.04 * X - 0.335 * Y + 0.0285 * Z, s * 0.034 * X - 0.3 * Y + 0.0295 * Z, s * 0.04 * X - 0.265 * Y + 0.0285 * Z], 0.0025, DUNKEL, "glatt", 4)
+    elif name == "fiedelbogen":
+        # Bent like the bow of a hunter, as they were then.
+        w.rohr([-0.06 * Y - 0.02 * X, 0.02 * Y - 0.026 * X, 0.2 * Y - 0.05 * X, 0.4 * Y - 0.044 * X, 0.57 * Y - 0.004 * X], [0.0085, 0.0085, 0.0065, 0.0055, 0.0045], HOLZ, "holz", 7)
+        w.brett(0.055 * Y - 0.012 * X, [0.026, 0.03, 0.012], DUNKEL, "holz")
+        w.brett(0.31 * Y, [0.0022, 0.51, 0.009], (238, 232, 214), "glatt")
     elif name == "saegestamm":
         n = 18
         g = []

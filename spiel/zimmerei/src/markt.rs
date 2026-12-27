@@ -1,6 +1,7 @@
 use super::*;
 
-const TUCH: [V; 6] = [V(0.085, 0.531, 0.903), OXID, V(0.236, 0.541, 0.076), V(1.644, 0.722, 0.062), V(0.692, 0.197, 0.647), V(0.129, 0.232, 0.354)];
+/// Blue, red, green, yellow, violet, slate: by what is sold below it.
+pub(crate) const TUCH: [V; 6] = [V(0.085, 0.531, 0.903), OXID, V(0.236, 0.541, 0.076), V(1.644, 0.722, 0.062), V(0.692, 0.197, 0.647), V(0.129, 0.232, 0.354)];
 
 /// How bright the cloth of a stall is and how high its rear beam lies, the first that is diced for it.
 pub fn masse(w: &mut Werk) -> (f32, f32) {

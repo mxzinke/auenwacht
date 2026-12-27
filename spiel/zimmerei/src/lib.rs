@@ -59,7 +59,7 @@ pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
 pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
 use werk::*;
-pub use zier::{Zier, grabhuegel, ziere};
+pub use zier::{LATERNENARM, PLANENARTEN, Zier, grabhuegel, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {
