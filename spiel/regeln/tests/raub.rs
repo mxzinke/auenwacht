@@ -211,9 +211,11 @@ fn die_bilanz_zaehlt_was_im_wald_liegt() {
     let liegt = (b.hort.summe(), b.truhe.max(0));
     assert!(liegt.0 > 0 && liegt.1 > 0);
     w.geschichte.nachtwerk = Some((4, 6));
+    // In every third valley they only sit down after six.
+    let soll = w.stunde().ceil().max(6.);
     assert!(bis(&mut w, 12., |w| bilanz(w).is_some()));
     assert_eq!(bilanz(&w), Some((false, liegt)));
-    assert!((6. ..6.2).contains(&w.stunde()), "um {}", w.stunde());
+    assert!((soll..soll + 0.2).contains(&w.stunde()), "um {} statt {soll}", w.stunde());
 
     // In the morning somebody comes, sees the forks and turns round.
     let mut w = Welt::neu(1);

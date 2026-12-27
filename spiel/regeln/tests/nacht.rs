@@ -47,6 +47,18 @@ fn am_feuer_sitzen_leute_und_schlafen_dann_aus() {
     assert!(bis(&mut w, 200., |w| w.feuer.is_none()));
     w.bilanz().unwrap();
 }
+/// The bell for supper at eight does not call the one who carries the wood: the family sends somebody else for the stew.
+#[test]
+fn das_scheitholz_kommt_auch_zur_abendbrotzeit_an() {
+    for h in [19.7, 19.8, 19.9, 20.] {
+        let mut w = abend(1, 1., h);
+        w.bauten[0].lager[Ware::Brennholz] += 4;
+        w.buch.rein[Ware::Brennholz as usize] += 4;
+        assert!(w.beginne(Sache::Lagerfeuer));
+        let frist = (w.vorfall.as_ref().unwrap().bis - w.zeit) as f32;
+        assert!(bis(&mut w, frist, |w| w.feuer.is_some()), "kein Feuer, begonnen um {h}");
+    }
+}
 #[test]
 fn der_plan_fuer_morgen_holt_leute_frueher_aus_dem_bett() {
     let wach = |plan: Option<u8>| {

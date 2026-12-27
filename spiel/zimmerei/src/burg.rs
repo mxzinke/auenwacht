@@ -175,9 +175,10 @@ pub fn geruest(w: &mut Werk, stufe: u8) {
 /// The keep: a wooden lookout first, then masonry that rises with every stage.
 fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     if stufe == 0 {
-        w.lokal(FRIED, X, |w| wehr::baue(w, bau, Vorposten));
         // The watchtower supplies local anchors.
-        bau.plaetze.pop();
+        let plaetze = bau.plaetze.len();
+        w.lokal(FRIED, X, |w| wehr::baue(w, bau, Vorposten));
+        bau.plaetze.truncate(plaetze);
         let licht = bau.lichter.last_mut().unwrap();
         licht[0] += FRIED.0;
         licht[2] += FRIED.2;
@@ -929,7 +930,7 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
             if w.nah {
                 for r in [-1., 1.] {
                     for z in [-1.] {
-                        w.lokal(Z * z, X, |w| haus::gaube(w, b, k, r, Ziegel, ROT));
+                        w.lokal(Z * z, X, |w| haus::gaube(w, b, k, r, Ziegel, ROT, 1.03));
                     }
                 }
             } else {
@@ -997,6 +998,32 @@ fn balkon(w: &mut Werk, y: f32) {
         w.tafel(0.927, Brett, HOLZ, V(0., y + 0.4, t - 0.05), Y * 0.4, X * (-b * 0.5));
     }
 }
+/// The stones round an opening, `n` of them in the arch.
+pub fn laibung(w: &mut Werk, p: V, r: f32, h: f32, n: i32) {
+    let m = p + Y * h;
+    let richtung = |i| {
+        let a = i as f32 / n as f32 * PI;
+        X * a.cos() + Y * a.sin()
+    };
+    for i in 0..n {
+        let a = richtung(i);
+        let b = richtung(i + 1);
+        let farbe = steinton(w);
+        let d = m + Z * 0.075;
+        let breite = if i == n / 2 { 0.25 } else { 0.17 };
+        w.flaeche(0.624, Erde, farbe, &[d + a * r, d + a * (r + breite), d + b * (r + breite), d + b * r]);
+        w.flaeche(0.624, Erde, farbe * 0.75, &[d + a * (r + breite), m + a * (r + breite) - Z * 0.03, m + b * (r + breite) - Z * 0.03, d + b * (r + breite)]);
+        w.flaeche(0.624, Erde, farbe * 0.75, &[d + b * r, m + b * r - Z * 0.03, m + a * r - Z * 0.03, d + a * r]);
+    }
+    let k = (h / 0.4).round().max(1.);
+    for j in [-1., 1.] {
+        for i in 0..k as i32 {
+            let l = if i % 2 == 0 { 0.17 } else { 0.24 };
+            let c = steinton(w);
+            turm::rahmenstein(w, 0.621, c, p + V(j * (r + l * 0.5), h * (i as f32 + 0.5) / k, 0.), l, h / k - 0.015, 0.075);
+        }
+    }
+}
 
 /// An arched door or window in a stone frame. `h` is the height of the straight part.
 pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
@@ -1029,26 +1056,11 @@ pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
         X * a.cos() + Y * a.sin()
     };
     for i in 0..n {
-        let a = richtung(i);
-        let b = richtung(i + 1);
         if !tuer {
-            w.flaeche(0.946, s, c, &[m + blatt, m + a * r + blatt, m + b * r + blatt]);
-        }
-        let farbe = steinton(w);
-        let d = m + Z * 0.075;
-        let breite = if i == n / 2 { 0.25 } else { 0.17 };
-        w.flaeche(0.624, Erde, farbe, &[d + a * r, d + a * (r + breite), d + b * (r + breite), d + b * r]);
-        w.flaeche(0.624, Erde, farbe * 0.75, &[d + a * (r + breite), m + a * (r + breite) - Z * 0.03, m + b * (r + breite) - Z * 0.03, d + b * (r + breite)]);
-        w.flaeche(0.624, Erde, farbe * 0.75, &[d + b * r, m + b * r - Z * 0.03, m + a * r - Z * 0.03, d + a * r]);
-    }
-    let k = (h / 0.4).round().max(1.);
-    for j in [-1., 1.] {
-        for i in 0..k as i32 {
-            let l = if i % 2 == 0 { 0.17 } else { 0.24 };
-            let c = steinton(w);
-            turm::rahmenstein(w, 0.621, c, p + V(j * (r + l * 0.5), h * (i as f32 + 0.5) / k, 0.), l, h / k - 0.015, 0.075);
+            w.flaeche(0.946, s, c, &[m + blatt, m + richtung(i) * r + blatt, m + richtung(i + 1) * r + blatt]);
         }
     }
+    laibung(w, p, r, h, n);
     if !tuer {
         w.seiten(0.635, Erde, WERKSTEIN, p, V(r * 2. + 0.46, 0.13, 0.25), &[Z, X, -X, Y, -Y]);
         w.brett(0.954, HOLZ, p + Z * 0.019, m + Y * r + Z * 0.019, 0.05);

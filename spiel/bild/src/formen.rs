@@ -67,7 +67,7 @@ pub fn szene(name: &str) -> Option<Gd<PackedScene>> {
 }
 thread_local!(static FARBEN: std::cell::RefCell<Vec<Gd<Shader>>> = const { std::cell::RefCell::new(vec![]) });
 /// What nobody needs before the first village: the town behind the title is painted without them.
-const SPAETER: [&str; 3] = ["shader/vorhang", "shader/vorschau", "natur/boden_gemalt"];
+const SPAETER: [&str; 6] = ["shader/vorhang", "shader/vorschau", "shader/vorschau_tiefe", "shader/zeichen", "shader/wimpel", "natur/boden_gemalt"];
 thread_local!(static FEHLT: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) });
 fn farbe_holen(pfad: &str) {
     if let Some(s) = lade::<Shader>(pfad) {
@@ -273,7 +273,7 @@ pub fn speicher_lassen() {
     }
 }
 /// Directions of the wood grain for the relief of the materials.
-fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
+pub(crate) fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
     let mut t = vec![Vector3::ZERO; ort.len()];
     let mut b = vec![Vector3::ZERO; ort.len()];
     let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
@@ -310,11 +310,60 @@ fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u
 pub struct Scheibe {
     pub mitte: Vector3,
     pub aussen: Vector3,
-    laterne: bool,
+    folge: f32,
+    /// Its number in the house, or `BUNT`.
+    los: f32,
+}
+/// Church glass: a hundred candles behind it, they are dimmed and not put out.
+const BUNT: f32 = -2.;
+/// How much one window shows of the light in its house. Below 1 some are dark and the others bright: whoever goes to bed blows
+/// out his candle. The same in glas.gdshader.
+pub fn fensterlicht(licht: f32, los: f32, haus: Vector3) -> f32 {
+    if los < 0. {
+        return licht;
+    }
+    let los = (los + haus.x * 0.231 + haus.z * 0.413).rem_euclid(1.);
+    ((licht - 0.92 * (los * 11.3).rem_euclid(1.)) / 0.08).clamp(0., 1.)
+}
+impl Scheibe {
+    pub fn licht(&self, licht: f32, haus: Vector3) -> f32 {
+        fensterlicht(licht, self.los, haus)
+    }
+}
+/// Lanterns have warm glass, windows cold.
+fn warm(n: &zimmerei::Netz, ecke: u32) -> bool {
+    let f = n.farbe[ecke as usize];
+    f[0] > f[2]
+}
+/// The glass of one lantern: from where to where it reaches, and when it is put up.
+struct Leuchte {
+    um: Aabb,
     folge: f32,
 }
+/// How large its glow is. On a string they hang close, and all the glows together would be one red cloud.
+fn hof(l: &Leuchte, alle: &[Leuchte]) -> f32 {
+    let naechste = alle.iter().map(|a| a.um.center().distance_to(l.um.center())).filter(|d| *d > 0.01).fold(f32::MAX, f32::min);
+    (naechste / 2.).clamp(0.4, 1.)
+}
+/// What hangs together is one lantern.
+fn leuchten(n: &zimmerei::Netz) -> Vec<Leuchte> {
+    let mut aus: Vec<Leuchte> = vec![];
+    for d in n.index.as_chunks::<3>().0.iter().filter(|d| warm(n, d[0])) {
+        let p = |i: u32| Vector3::from_array(n.ort[i as usize]);
+        let mut neu = Leuchte { um: Aabb::new(p(d[0]), Vector3::ZERO).expand(p(d[1])).expand(p(d[2])), folge: n.folge[d[0] as usize] };
+        aus.retain(|l| {
+            let eins = l.um.grow(0.01).intersects(neu.um);
+            if eins {
+                neu.um = neu.um.merge(l.um);
+            }
+            !eins
+        });
+        aus.push(neu);
+    }
+    aus
+}
 pub fn scheiben(n: &zimmerei::Netz) -> Vec<Scheibe> {
-    glasflaechen(n).filter(|s| !s.laterne).collect()
+    glasflaechen(n).collect()
 }
 fn glasflaechen(n: &zimmerei::Netz) -> impl Iterator<Item = Scheibe> + '_ {
     n.index.as_chunks::<3>().0.windows(2).filter_map(|paar| {
@@ -325,16 +374,21 @@ fn glasflaechen(n: &zimmerei::Netz) -> impl Iterator<Item = Scheibe> + '_ {
         }
         let p = |i: u32| Vector3::from_array(n.ort[i as usize]);
         let aussen = Vector3::from_array(n.normale[a as usize]);
-        (aussen.y.abs() < 0.1).then(|| Scheibe {
-            mitte: (p(a) + p(b) + p(c) + p(f)) * 0.25,
+        let mitte = (p(a) + p(b) + p(c) + p(f)) * 0.25;
+        (aussen.y.abs() < 0.1 && !warm(n, a)).then(|| Scheibe {
+            mitte,
             aussen,
-            laterne: n.farbe[a as usize][0] > n.farbe[a as usize][2],
             folge: n.folge[a as usize],
+            los: if n.farbe[a as usize][2] > 1.2 { BUNT } else { fensterlos(mitte) },
         })
     })
 }
+fn fensterlos(mitte: Vector3) -> f32 {
+    mitte.dot(Vector3::new(0.319, 0.775, 0.519)).rem_euclid(1.)
+}
+/// Where in its window a corner lies, or in its lantern: there u is x, v is z, and -2 - y takes the place of the number.
 fn glasdaten(n: &zimmerei::Netz, uv: &mut Vec<Vector2>, folge: &mut Vec<Vector2>) {
-    let rahmen = scheiben(n);
+    let (rahmen, leuchten) = (scheiben(n), leuchten(n));
     let mut daten = vec![(Vector2::ZERO, 0.); n.ort.len()];
     for d in n.index.as_chunks::<3>().0 {
         let a = d[0] as usize;
@@ -343,11 +397,13 @@ fn glasdaten(n: &zimmerei::Netz, uv: &mut Vec<Vector2>, folge: &mut Vec<Vector2>
         let normal = Vector3::from_array(n.normale[a]);
         let fenster = rahmen.iter().filter(|s| s.aussen.dot(normal) > 0.99).min_by(|s, t| s.mitte.distance_squared_to(m).total_cmp(&t.mitte.distance_squared_to(m)));
         for &i in d {
-            let (q, los) = if let Some(s) = fenster.filter(|_| n.farbe[a][0] <= n.farbe[a][2]) {
+            let (q, los) = if let Some(s) = fenster.filter(|_| !warm(n, d[0])) {
                 let v = p(i) - s.mitte;
-                (Vector2::new(v.dot(Vector3::UP.cross(normal)), v.y), s.mitte.dot(Vector3::new(0.319, 0.775, 0.519)).rem_euclid(1.))
+                (Vector2::new(v.dot(Vector3::UP.cross(normal)), v.y), fensterlos(s.mitte))
             } else {
-                (Vector2::from_array(n.uv[i as usize]), -1.)
+                let l = leuchten.iter().find(|l| l.um.grow(0.01).contains_point(p(i)));
+                let v = l.map_or(Vector3::ZERO, |l| p(i) - l.um.center());
+                (Vector2::new(v.x, v.z), -2. - v.y)
             };
             daten[i as usize] = (q, los);
         }
@@ -680,12 +736,12 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
 }
 // The glow in front of windows and lanterns is drawn for all houses at once, see schein.rs.
 fn schein(netze: &[zimmerei::Netz]) -> Option<Rohflaeche> {
-    let flecken: Vec<_> = netze
-        .iter()
-        .filter(|n| n.stoff == zimmerei::Stoff::Glas)
-        .flat_map(glasflaechen)
-        .map(|s| crate::schein::Fleck { mitte: s.mitte, aussen: s.aussen, folge: s.folge, laterne: s.laterne })
-        .collect();
+    let mut flecken = vec![];
+    for n in netze.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas) {
+        flecken.extend(glasflaechen(n).map(|s| crate::schein::Fleck { mitte: s.mitte, aussen: s.aussen, folge: s.folge, los: s.los }));
+        let alle = leuchten(n);
+        flecken.extend(alle.iter().map(|l| crate::schein::Fleck { mitte: l.um.center(), aussen: Vector3::BACK * hof(l, &alle), folge: l.folge, los: crate::schein::LATERNE }));
+    }
     (!flecken.is_empty()).then(|| Rohflaeche { tangent: crate::schein::zahlen(&flecken), ..Rohflaeche::neu(Stoffart::Schein) })
 }
 // The silhouette only needs positions and build order, across all materials.
@@ -697,6 +753,14 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
         // Plants throw no shadow while they are gone. The same share as in haus.gdshader.
         // Flags carry their mark below zero, so that their shadow turns with the wind too.
         let pflanze = |u: f32| match u * 0.5 {
+            // Young trees: what is green in winter never goes.
+            u if (1000. ..1800.).contains(&u) => {
+                if u < 1745. {
+                    (((u - 997.5) / 5.).floor() * 0.618 + 0.07).fract()
+                } else {
+                    -1.
+                }
+            }
             u if u >= 300. => (((u - 497.5) / 5.).floor() * 0.618 + 0.07).fract(),
             u if (32. ..272.).contains(&u) => -u,
             _ => -1.,
@@ -824,6 +888,12 @@ pub fn lampe(k: &mut Gd<Node3D>, p: Vector3, reichweite: f32, feuer: bool) -> Gd
     o.set_visible(false);
     k.add_child(&o);
     crate::lampen::melde(&mut o);
+    o
+}
+/// The same for a candle in a lantern that burns at `flamme`.
+pub fn laterne(k: &mut Gd<Node3D>, p: Vector3, flamme: Vector3, reichweite: f32) -> Gd<OmniLight3D> {
+    let o = lampe(k, p, reichweite, false);
+    crate::lampen::kerze(&o, Some(flamme - p));
     o
 }
 

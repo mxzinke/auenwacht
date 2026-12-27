@@ -16,6 +16,7 @@ pub(super) fn nachtlaterne() -> Gd<OmniLight3D> {
     o.set_param(light_3d::Param::ENERGY, 0.);
     o.set_visible(false);
     crate::lampen::melde(&mut o);
+    crate::lampen::kerze(&o, None);
     o
 }
 /// The glass glows from within, only as long as the light is on, and a little beyond itself.
@@ -110,7 +111,7 @@ impl Figur {
                 o.licht.set_visible(hell);
             }
             if hell {
-                o.licht.set_param(light_3d::Param::ENERGY, 1.2 * nacht * (1. - ruf));
+                o.licht.set_param(light_3d::Param::ENERGY, 2. * nacht * (1. - ruf));
             }
         }
         let am_gurt = horn && nacht > 0.02 && !laterne && welt.ist_wache(m) && m.tot.is_none();

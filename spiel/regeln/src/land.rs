@@ -27,6 +27,9 @@ pub struct Baum {
     /// Seconds of work the lying tree still takes; below zero the seconds since that was done.
     #[serde(default = "laengst")]
     pub arbeit: f32,
+    /// The stump of the one before it, it rots away while this one grows.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stumpf: Option<Box<Baum>>,
 }
 /// So long ago that no brushwood is left of it.
 pub fn laengst() -> f32 {
@@ -41,7 +44,26 @@ pub const LANG: f32 = 2.4;
 pub const LAGERPLATZ: f32 = 7.5;
 /// How far the branches of a grown tree reach.
 pub const KRONE: f32 = 2.6;
+/// When it has grown to this the stump beside it is gone.
+pub const STUMPF_WEG: f32 = 0.5;
 impl Baum {
+    pub fn neu(ort: Ort, form: u8, dreh: f32, wuchs: f32) -> Self {
+        Self { ort, form, dreh, wuchs, gefaellt: None, sturz: 0., arbeit: laengst(), stumpf: None }
+    }
+    /// What the forester carries to this place. Kind and turn follow from the place, so that the picture knows them on the way.
+    pub fn setzling_fuer(ort: Ort) -> Self {
+        let [x, y] = ort.map(|v| v.to_bits() as i32);
+        Self::neu(ort, (wuerfel(x, y, 5) * 4.999) as u8, wuerfel(x, y, 6) * std::f32::consts::TAU, SETZLING)
+    }
+    /// The next one grows beside the stump and not out of it.
+    pub fn beerben(&mut self, jung: Baum) {
+        let alt = std::mem::replace(self, jung);
+        self.stumpf = Some(Box::new(Baum { stumpf: None, ..alt }));
+    }
+    /// How far from the middle of the stump there is ground for a young tree.
+    pub fn daneben(&self) -> f32 {
+        self.dicke() * 1.5 + 0.35
+    }
     /// Loads of timber in it.
     pub fn stamm(&self) -> u16 {
         (self.wuchs > 0.5) as u16 + (self.wuchs > 0.85) as u16
@@ -250,7 +272,7 @@ impl Land {
                 }
                 let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + land.wesen.nadel - au;
                 let form = if nadel > 0.62 { 3 + z.unter(2) } else { riss.laub[z.unter(4)] as usize };
-                let baum = Baum { ort: p, form: form as u8, dreh: z.zwischen(0., 6.28), wuchs: z.zwischen(0.55, 1.), gefaellt: None, sturz: 0., arbeit: laengst() };
+                let baum = Baum::neu(p, form as u8, z.zwischen(0., 6.28), z.zwischen(0.55, 1.));
                 // No trunk stands in running water.
                 if !land.am_bach(p, 0.9) {
                     land.baeume.push(baum);
@@ -406,6 +428,11 @@ impl Land {
     pub fn eigenes(&self, p: Ort) -> f32 {
         let naechstes = |eigen: bool| self.weiten(p).zip(&self.gebiete).filter(|(_, g)| g.eigen == eigen).map(|(d, _)| d).fold(500., f32::min);
         (naechstes(false) - naechstes(true)).min((self.y(p) - 0.15) * 6.)
+    }
+    /// The same for one territory, whoever it belongs to.
+    pub fn im_gebiet(&self, p: Ort, g: usize) -> f32 {
+        let (hier, sonst) = self.weiten(p).enumerate().fold((500f32, 500f32), |(h, s), (i, d)| if i == g { (d, s) } else { (h, s.min(d)) });
+        (sonst - hier).min((self.y(p) - 0.15) * 6.)
     }
     /// Feet wear the grass down.
     pub fn tritt(&mut self, p: Ort, wie: f32) {
@@ -706,9 +733,14 @@ impl Land {
             match b.gefaellt {
                 // Nothing sprouts through a floor or between the posts of a building site.
                 Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
-                    (b.gefaellt, b.wuchs, b.dreh) = (None, 0.12, z.zwischen(0., 6.28));
+                    let dreh: f32 = z.zwischen(0., 6.28);
+                    let ort = [b.ort[0] + b.daneben() * dreh.sin(), b.ort[1] + b.daneben() * dreh.cos()];
+                    b.beerben(Baum::neu(ort, b.form, dreh, 0.12));
                 }
-                None => b.wuchs = (b.wuchs + ZUWACHS).min(1.),
+                None => {
+                    b.wuchs = (b.wuchs + ZUWACHS).min(1.);
+                    b.stumpf.take_if(|_| b.wuchs > STUMPF_WEG);
+                }
                 _ => {}
             }
         }

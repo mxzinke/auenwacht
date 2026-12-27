@@ -23,8 +23,8 @@ impl Welt {
                 let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.baubar());
                 let alt = b.fortschritt;
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
-                // The square is dug level in a few goes, before the first stone lies.
-                if (b.art == Marktplatz || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                // A square is dug level in a few goes, before the first stone lies.
+                if (b.art.planiert() || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
                     self.ebne(id, teil);
                 }
@@ -171,6 +171,7 @@ impl Welt {
             Wirkung::Pause => m.tagwerk.pause = true,
             Wirkung::Bahre(_)
             | Wirkung::Ducken(..)
+            | Wirkung::Ausguck(_)
             | Wirkung::Nichts
             | Wirkung::Werkt(_)
             | Wirkung::Bauen(_)
@@ -469,12 +470,10 @@ impl Welt {
                 if self.bauten.iter().any(|h| h.drin(ort, 3.)) {
                     return false;
                 }
-                let form = [0, 1, 2, 3, 4][self.zufall.unter(5)];
-                let dreh = self.zufall.zwischen(0., 6.28);
-                if let Some(b) = self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && abstand(b.ort, ort) < 1.) {
-                    (b.gefaellt, b.wuchs, b.form) = (None, crate::land::SETZLING, form);
-                } else {
-                    self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: crate::land::SETZLING, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+                let jung = crate::Baum::setzling_fuer(ort);
+                match self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
+                    Some(b) => b.beerben(jung),
+                    None => self.land.baeume.push(jung),
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),

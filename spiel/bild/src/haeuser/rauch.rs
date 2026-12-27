@@ -1,6 +1,9 @@
 //! Smoke, steam, and the picture that tears them apart.
 use super::*;
 
+/// How old smoke over a roof gets, in seconds.
+pub(super) const RAUCH_LEBT: f64 = 6.5;
+
 impl Haeuser {
     pub fn schornstein(&self, k: &mut Gd<Node3D>, p: [f32; 3]) -> Gd<GpuParticles3D> {
         self.rauch(k, p, false)
@@ -26,9 +29,13 @@ impl Haeuser {
         r.set_amount(if saeule { 104 } else { 52 });
         r.set_use_fixed_seed(true);
         r.set_seed(p[0].to_bits() ^ p[2].to_bits());
-        let (weit, hoch, leben) = if saeule { (24., 38., 15.) } else { (10., 11., 6.5) };
+        let (weit, hoch, leben) = if saeule { (24., 38., 15.) } else { (10., 11., RAUCH_LEBT) };
         r.set_visibility_aabb(Aabb::new(Vector3::new(-weit, -1., -weit), Vector3::new(2. * weit, hoch + 1., 2. * weit)));
         r.set_lifetime(leben);
+        // Half as many steps: it only drifts, and a whole column is reckoned at once when a chimney comes into view, see `zeige`.
+        if !saeule {
+            r.set_fixed_fps(15);
+        }
         r.set_pre_process_time(if saeule { 14. } else { 3.2 });
         let mut m = ParticleProcessMaterial::new_gd();
         m.set_direction(Vector3::UP);

@@ -64,17 +64,86 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
         w.brett(0.495, EICHE, V(0., h + b * 0.5 * k + 0.02, 0.3), V(0., h + b * 0.5 * k + 0.02, t / 2. + 0.35), 0.17);
     } else {
         for u in [X, -X] {
-            w.lokal(u.kreuz(Y) * (e - 0.02) + Y * (h - fachwerk::TRAUFE), u, |w| fachwerk::brettergiebel(w, b / 2. - 0.14, k, 0., false, &[]));
+            w.lokal(u.kreuz(Y) * (e - 0.02) + Y * (h - fachwerk::TRAUFE), u, |w| {
+                if gross {
+                    fachwerk::bretterwand(w, b / 2. - 0.14, k, 0., &[]);
+                    luke(w);
+                    if u.0 > 0. {
+                        kran(w);
+                    }
+                } else {
+                    fachwerk::brettergiebel(w, b / 2. - 0.14, k, 0., false, &[]);
+                }
+            });
         }
         dach::Dach::neu(b, t, h, k).weit(0.55, 0.46).decke(w, if gross { Ziegel } else { Schindel }, if gross { ROT } else { farbe });
     }
     match art {
-        Lager => lager(w, bau),
+        Lager => {
+            lager(w, bau);
+            dorf::lampe(w, bau, V(-a, 2.42, e + 0.38));
+            // Boards over the front bay, where the hatch leads to.
+            let breit = e * 2. / n as f32;
+            w.block(0.66, Brett, HOLZ * 0.8, V(0., h + 0.03, e - breit * 0.5), V(2. * a - 0.2, 0.05, breit + 0.1));
+        }
         Saege => saege(w, bau),
-        _ => holzfaeller(w, bau),
+        _ => wald::holzfaeller(w, bau),
     }
 }
 
+/// The foot of the hatch, half its width and its height.
+const LUKE: [f32; 3] = [fachwerk::TRAUFE + 0.17, 0.66, 1.34];
+/// How far the wheel of the crane hangs out over the street.
+const KRAN: f32 = 1.35;
+/// A hatch in the gable of the store. z looks out.
+fn luke(w: &mut Werk) {
+    let [u, halb, hoch] = LUKE;
+    let ton = HOLZ * 0.72;
+    for r in [-1., 1.] {
+        w.block(0.94, Brett, BLAU * (0.9 + 0.05 * r), V(r * halb * 0.5, u + hoch * 0.5, 0.13), V(halb - 0.012, hoch, 0.05));
+        w.block(0.95, Balken, ton, V(r * (halb + 0.06), u + hoch * 0.5, 0.15), V(0.13, hoch + 0.24, 0.12));
+        w.block(0.951, Balken, ton, V(0., u + (hoch + 0.12) * (0.5 + 0.5 * r) - 0.06, 0.16), V(2. * halb + 0.4, 0.12, 0.14));
+        if w.nah {
+            for i in 1..3 {
+                w.block(0.942, Brett, EICHE * 0.4, V(r * halb * i as f32 / 3., u + hoch * 0.5, 0.156), V(0.012, hoch, 0.004));
+            }
+            for y in [0.24, hoch - 0.24] {
+                w.block(0.955, Eisen, METALL, V(r * halb * 0.56, u + y, 0.164), V(halb * 0.82, 0.06, 0.022));
+            }
+            w.block(0.956, Eisen, METALL, V(r * 0.09, u + 0.62, 0.17), V(0.05, 0.16, 0.05));
+        }
+    }
+}
+/// The beam over the hatch, held from above, and the wheel at its end: what is heavy goes up on the rope.
+fn kran(w: &mut Werk) {
+    let [u, halb, hoch] = LUKE;
+    let balken = Y * (u + hoch + 0.31);
+    let rad = balken + V(0., -0.33, KRAN);
+    w.block(0.96, Balken, EICHE, balken + Z * (KRAN * 0.5 - 0.1), V(0.19, 0.22, KRAN + 0.7));
+    w.balken(0.962, Eisen, METALL, balken + V(0., 1.05, 0.1), balken + V(0., 0.1, KRAN + 0.05), 0.045, 0.045);
+    w.rund(0.965, Balken, HOLZ * 0.8, rad - X * 0.045, rad + X * 0.045, 0.17);
+    if w.nah {
+        for r in [-1., 1.] {
+            w.block(0.966, Eisen, METALL, rad + V(r * 0.065, 0.1, 0.), V(0.02, 0.32, 0.07));
+        }
+        // The end that is hauled on is made fast beside the hatch.
+        w.balken(0.97, Tuch, STROH, rad - Z * 0.17, V(halb + 0.06, u + 0.5, 0.24), 0.036, 0.036);
+        for y in [-0.05, 0., 0.05] {
+            w.block(0.971, Tuch, STROH, V(halb + 0.06, u + 0.5 + y, 0.235), V(0.17, 0.036, 0.07));
+        }
+    }
+    let seil = rad + Z * 0.17;
+    w.pendel(seil, |w| {
+        w.balken(0.975, Tuch, STROH, seil, seil - Y * 2.05, 0.04, 0.04);
+        let mut a = seil - Y * 2.05;
+        w.block(0.98, Tuch, METALL * 1.6, a, V(0.09, 0.2, 0.12));
+        a = a - Y * 0.08;
+        for d in [V(0., -0.13, 0.), V(0., -0.07, 0.07), V(0., 0.02, 0.09), V(0., 0.09, 0.03)].into_iter().take(if w.nah { 4 } else { 1 }) {
+            w.balken(0.985, Tuch, METALL * 1.6, a, a + d * 1.1, 0.038, 0.038);
+            a = a + d;
+        }
+    });
+}
 fn lager(w: &mut Werk, bau: &mut Bau) {
     for r in [-1., 1.] {
         for (j, name) in ["stamm", "brennholz", "bretter", "fisch", "kohl"].iter().enumerate() {
@@ -100,30 +169,6 @@ fn lager(w: &mut Werk, bau: &mut Bau) {
     w.block(1., Bruchstein, STEIN, V(0., 0.049, 4.676), V(3.41, 0.098, 0.38));
 }
 
-fn holzfaeller(w: &mut Werk, bau: &mut Bau) {
-    let p = V(0.3, 0.04, -0.455);
-    w.rund(0.951, Balken, EICHE, p, p + Y * 0.57, 0.406);
-    w.rund(1., Balken, HOLZ, p + Y * 0.57, p + Y * 0.601, 0.383);
-    bau.platz("klotz", p + Y * 0.601, 0.);
-    // Sawn lengths within reach of the left hand.
-    if w.nah {
-        let m = V(-0.13, 0.04, -0.1);
-        for (x, y, z, d) in [(-0.11, 0.095, 0., 0.), (0.1, 0.09, 0.02, 0.2), (0., 0.255, 0., -0.1)] {
-            let l = V(d * 0.6, 0., 0.15);
-            let c = m + V(x, y, z);
-            w.rund(0.9, Balken, HOLZ, c - l, c + l, 0.19);
-        }
-    }
-    let m = V(0., 0.04, -1.23);
-    for r in [-1., 1.] {
-        w.brett(0.931, EICHE, m + V(-1.65, 0.082, r * 0.264), m + V(1.65, 0.082, r * 0.264), 0.164);
-        for s in [-1., 1.] {
-            let q = m + V(1.58 * s, 0., 0.264 * r);
-            w.brett(0.943, EICHE, q, q + Y * 1.76, 0.133);
-        }
-    }
-    bau.platz("stapel", m + Y * 0.164, 0.);
-}
 fn saege(w: &mut Werk, bau: &mut Bau) {
     let m = V(0., 0.04, -0.48);
     for r in [-1., 1.] {

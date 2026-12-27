@@ -296,7 +296,8 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                 let vorher = tannen(&w);
                 let (mut schleift, mut steht, mut abende, mut verkauft, mut am_tag, mut hebt, mut gefaellt) = (0u32, None, 0, [0u32; 3], 0usize, 0, 0);
                 let (mut lief, mut leer) = (false, None);
-                for i in 0..(77. / 24. * TAG / SCHRITT) as usize {
+                // The last chain is carried home around noon of the fourth day.
+                for i in 0..(78. / 24. * TAG / SCHRITT) as usize {
                     w.schritt();
                     let (tag, h) = (w.tag() as usize - 11, w.stunde());
                     schleift += w.leute.iter().any(|m| m.festlast == Some(Festlast::Tanne)) as u32;

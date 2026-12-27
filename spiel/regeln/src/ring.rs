@@ -201,7 +201,7 @@ impl Torzu {
         let [x, z] = self.lokal(m.ort);
         let [breit, weit] = match m.fuhre {
             Fuhre::Hand => [2., 1.75],
-            Fuhre::Karre => [3.4, if z < 0. { 3.7 } else { 2.9 }],
+            Fuhre::Karre => [3.4, if z < 0. { 3.7 } else { 3. }],
             Fuhre::Ochse => [2., 2.6],
         };
         x.abs() <= breit + luft && z.abs() < weit + luft

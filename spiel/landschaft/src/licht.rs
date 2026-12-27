@@ -30,7 +30,7 @@ pub struct Licht {
     luftig: f32,
     pub wetter: Wetter,
     pub niederschlag: f32,
-    tag: f32,
+    pub(crate) tag: f32,
     /// How far the shadows reach.
     weit: f32,
     hoehe: f32,

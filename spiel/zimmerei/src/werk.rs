@@ -82,16 +82,19 @@ pub struct Loch {
     p: V,
     r: f32,
     h: f32,
+    eigen: bool,
 }
 impl Werk {
     pub fn eigen(&mut self, bauen: impl FnOnce(&mut Werk)) {
         let vorher: Vec<_> = self.netze.iter().map(|n| n.ort.len()).collect();
+        let loecher = self.loecher.len();
         bauen(self);
+        self.loecher.iter_mut().skip(loecher).for_each(|l| l.eigen = true);
         let neu = self.netze.iter().enumerate().map(|(i, n)| (i, vorher.get(i).copied().unwrap_or(0)..n.ort.len()));
         self.steht.extend(neu.filter(|(_, r)| !r.is_empty()));
     }
     pub fn loch(&mut self, p: V, r: f32, h: f32) {
-        self.loecher.push(Loch { ursprung: self.ursprung, achse: self.achse, p, r, h });
+        self.loecher.push(Loch { ursprung: self.ursprung, achse: self.achse, p, r, h, eigen: false });
     }
     /// Cuts the openings: from the moment the wall behind it stands one looks into the dark there,
     /// past the wooden centring that carries the arch. What is hung in later covers both.
@@ -125,38 +128,46 @@ impl Werk {
             let f = wand + 0.004;
             let (u, x) = (self.ursprung, self.achse);
             (self.ursprung, self.achse) = (l.ursprung, l.achse);
-            // A narrow window makes do with less.
-            let klein = l.r < 0.42;
-            let n = if !self.nah {
-                3
-            } else if klein {
-                5
+            let dunkel = |w: &mut Werk| w.dunkel(&l, f);
+            if l.eigen {
+                self.eigen(dunkel)
             } else {
-                8
-            };
-            let d = |i: i32, r: f32| {
-                let (s, c) = (std::f32::consts::PI * i as f32 / n as f32).sin_cos();
-                l.p + V(c * r, l.h + s * r, 0.)
-            };
-            let mut rand = vec![l.p - X * l.r, l.p + X * l.r];
-            rand.extend((0..=n).map(|i| d(i, l.r)));
-            self.flaeche(f, Erde, V(0.028, 0.022, 0.017), &rand);
-            // A slit is bridged by a single stone.
-            if self.nah && l.r > 0.28 {
-                let z = Z * 0.008;
-                let holz = HOLZ * 0.62;
-                let b = 0.05 + 0.07 * l.r;
-                for i in 0..n {
-                    self.flaeche(f, Brett, holz * if i % 2 == 0 { 1. } else { 0.86 }, &[d(i, l.r) + z, d(i + 1, l.r) + z, d(i + 1, l.r - b) + z, d(i, l.r - b) + z]);
-                }
-                for &s in if klein { &[][..] } else { &[-1f32, 1.][..] } {
-                    self.tafel(f, Balken, holz * 0.9, l.p + V(s * (l.r - b * 0.4), l.h * 0.5, 0.008), Y * (l.h * 0.5), -X * (b * 0.4));
-                }
-                if !klein {
-                    self.tafel(f, Balken, holz * 1.1, l.p + V(0., l.h - b * 0.4, 0.012), X * l.r, Y * (b * 0.45));
-                }
+                dunkel(self)
             }
             (self.ursprung, self.achse) = (u, x);
+        }
+    }
+    fn dunkel(&mut self, l: &Loch, f: f32) {
+        // A narrow window makes do with less.
+        let klein = l.r < 0.42;
+        let n = if !self.nah {
+            3
+        } else if klein {
+            5
+        } else {
+            8
+        };
+        let d = |i: i32, r: f32| {
+            let (s, c) = (std::f32::consts::PI * i as f32 / n as f32).sin_cos();
+            l.p + V(c * r, l.h + s * r, 0.)
+        };
+        let mut rand = vec![l.p - X * l.r, l.p + X * l.r];
+        rand.extend((0..=n).map(|i| d(i, l.r)));
+        self.flaeche(f, Erde, V(0.028, 0.022, 0.017), &rand);
+        // A slit is bridged by a single stone.
+        if self.nah && l.r > 0.28 {
+            let z = Z * 0.008;
+            let holz = HOLZ * 0.62;
+            let b = 0.05 + 0.07 * l.r;
+            for i in 0..n {
+                self.flaeche(f, Brett, holz * if i % 2 == 0 { 1. } else { 0.86 }, &[d(i, l.r) + z, d(i + 1, l.r) + z, d(i + 1, l.r - b) + z, d(i, l.r - b) + z]);
+            }
+            for &s in if klein { &[][..] } else { &[-1f32, 1.][..] } {
+                self.tafel(f, Balken, holz * 0.9, l.p + V(s * (l.r - b * 0.4), l.h * 0.5, 0.008), Y * (l.h * 0.5), -X * (b * 0.4));
+            }
+            if !klein {
+                self.tafel(f, Balken, holz * 1.1, l.p + V(0., l.h - b * 0.4, 0.012), X * l.r, Y * (b * 0.45));
+            }
         }
     }
     pub fn flaeche(&mut self, f: f32, s: Stoff, c: V, p: &[V]) {
@@ -241,6 +252,14 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+/// Marks sawn ends for the shader, which draws growth rings there.
+const HIRN: f32 = 1000.;
+/// And bark, with the picture running around the trunk and along it.
+pub const BORKE: f32 = 1500.;
+/// Young trees in a nursery: from here on one that sheds its leaves, further up what stays through the winter.
+const JUNGHOLZ: f32 = 2000.;
+const IMMERGRUEN: f32 = 3500.;
+const PENDEL: f32 = 3800.;
 /// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
 pub const FAHNE: f32 = -4000.;
 impl Netz {
@@ -316,8 +335,17 @@ impl Werk {
             self.gebogen(f, s, c, &[a + q, b + q, b + p, a + p], &[nq, nq, np, np], 0.);
         }
         let kopf = if s == Balken { HOLZ } else { c };
-        self.flaeche(f, s, kopf, &ring.iter().map(|&v| b + v).collect::<Vec<_>>());
-        self.flaeche(f, s, kopf, &ring.iter().rev().map(|&v| a + v).collect::<Vec<_>>());
+        for (m, p) in [(b, ring.iter().map(|&v| b + v).collect::<Vec<_>>()), (a, ring.iter().rev().map(|&v| a + v).collect())] {
+            if s == Balken { self.hirnholz(f, kopf, &p, m) } else { self.flaeche(f, s, kopf, &p) }
+        }
+    }
+    /// The end of a trunk with its growth rings around `m`.
+    pub fn hirnholz(&mut self, f: f32, c: V, p: &[V], m: V) {
+        self.flaeche(f, Balken, c, p);
+        let u = (p[0] - m).eins();
+        let v = (p[1] - p[0]).kreuz(p[2] - p[0]).eins().kreuz(u);
+        let uv: Vec<_> = p.iter().map(|&q| [HIRN + (q - m).punkt(u), (q - m).punkt(v)]).collect();
+        self.bild(Balken, &uv);
     }
 }
 pub const STROH: V = V(1.08, 0.63, 0.22);
@@ -338,11 +366,39 @@ impl Werk {
     /// Marks what is built inside as one plant of a flower box: the shader lets
     /// it bloom, thin out and vanish with the seasons.
     pub fn pflanze(&mut self, nr: usize, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(1000. + 10. * nr as f32, bauen);
+    }
+    /// Leaves on a wall: the wind plays with them, but they stay the whole year.
+    pub fn wehend(&mut self, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(3700., bauen);
+    }
+    /// Tells the shader by its picture coordinate what this is.
+    fn gemerkt(&mut self, weg: f32, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let vorher = zahl(self);
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
-            n.uv[vorher..].iter_mut().for_each(|u| u[0] += 1000. + 10. * nr as f32);
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] += weg);
+        }
+    }
+    /// Hangs on a rope from `p` and swings in the wind (haus.gdshader). Only cloth moves, so rope and hook are made of it too.
+    pub fn pendel(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let (vorher, oben) = (zahl(self), self.ursprung.1 + p.1);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
+        }
+    }
+    /// Marks what is built inside as part of a young tree with its root at the height `fuss`: it sways in the wind,
+    /// and leaves with a number come, turn and fall with the seasons.
+    pub fn jungholz(&mut self, blatt: Option<usize>, fuss: f32, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        bauen(self);
+        let (marke, fuss) = (blatt.map_or(IMMERGRUEN, |nr| JUNGHOLZ + 10. * (nr % 148) as f32), self.ursprung.1 + fuss);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [marke + u[0].clamp(-4., 4.), (p[1] - fuss).max(0.)]);
         }
     }
     /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).
@@ -398,7 +454,13 @@ impl Werk {
                 } else if r == 0. {
                     self.gebogen(f, s, farbe, &[o, p + b * t, p + a * t], &[n(spitz, u), n(nb, q), n(na, q)], 0.);
                 } else {
-                    self.gebogen(f, s, farbe, &[o + b * r, p + b * t, p + a * t, o + a * r], &[n(nb, u), n(nb, q), n(na, q), n(na, u)], weg);
+                    let (mut p, mut n) = ([o + b * r, p + b * t, p + a * t, o + a * r], [n(nb, u), n(nb, q), n(na, q), n(na, u)]);
+                    // A ring of timber is bent, not turned: its grain runs round.
+                    if s == Balken && r.min(t) > 0.5 && (h - y).abs() < 0.5 {
+                        p.rotate_right(1);
+                        n.rotate_right(1);
+                    }
+                    self.gebogen(f, s, farbe, &p, &n, weg);
                 }
             }
         }
@@ -418,8 +480,8 @@ impl Werk {
 
     /// Gives every corner of the face laid last a tone of its own.
     pub fn toene(&mut self, s: Stoff, c: &[V]) {
-        // Iron and earth share a mesh, see `gebogen`.
-        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Erde && n.stoff == Eisen).unwrap();
+        // Iron and earth share a mesh, cloth and leaves too, see `gebogen`.
+        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Erde && n.stoff == Eisen || s == Tuch && n.stoff == Pflanze).unwrap();
         let i = n.farbe.len() - c.len();
         n.farbe[i..].iter_mut().zip(c).for_each(|(f, c)| f[..3].copy_from_slice(&c.ort()));
     }

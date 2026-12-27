@@ -157,7 +157,7 @@ impl Bau {
             Acker | Weide | Weg => [0., 0.],
             Fischer => [0., -m[1] / 2. - 0.6],
             // Where the carpenters have hung the door, and at the foot of its steps.
-            Wohnhaus => match (self.saat % 8 * 7919 + self.art as u64) % 8 {
+            Wohnhaus => match self.gesicht() {
                 1 => [-1.25, m[1] / 2. + 1.7],
                 2 => [1.25, m[1] / 2. + 0.9],
                 _ => [-1.25, m[1] / 2. + 0.9],
@@ -172,11 +172,19 @@ impl Bau {
             _ => [0., m[1] / 2. + 0.9],
         })
     }
+    /// Which of the eight faces the carpenters give this home (zimmerei::haus::plan).
+    pub(crate) fn gesicht(&self) -> usize {
+        ((self.saat % 8 * 7919 + self.art as u64) % 8) as usize
+    }
+    /// Two of them have a turret that stands on the ground, at the front corner towards the garden.
+    pub fn eckturm(&self) -> bool {
+        self.art == Wohnhaus && matches!(self.gesicht(), 0 | 4)
+    }
     /// Up the steps, an arm's length from the leaf, and where to look from there.
     pub(crate) fn klopfplatz(&self) -> [Ort; 2] {
         // How far out the leaf hangs, and the fist from the shoulder.
         const BLATT: [f32; 8] = [3.95, 4.11, 4.37, 4.04, 4.29, 3.97, 4.22, 4.29];
-        let k = ((self.saat % 8 * 7919 + self.art as u64) % 8) as usize;
+        let k = self.gesicht();
         let x = if k == 2 { 1.29 } else { -1.21 } - 0.19;
         [BLATT[k] + 0.58, 0.].map(|z| self.welt([x, z]))
     }
@@ -190,17 +198,23 @@ impl Bau {
             let m = self.mass();
             // Beside a bench there is room for two abreast.
             let (n, weit, tief) = if self.hausbank() { (2, 0.95, 0.85) } else { (3, 1.25, 0.9) };
-            let p = [(m[0] / 2. - 0.8 - weit * (k % n) as f32) * self.reihe(), m[1] / 2. + 0.75 + tief * (k / n) as f32];
+            // The place in the corner is taken where a turret stands: closer together, or one further.
+            let (k, weit, ecke) = match (self.eckturm(), self.hausbank()) {
+                (true, true) => (k + 1, weit, 0.8),
+                (true, false) => (k, 0.95, 1.75),
+                _ => (k, weit, 0.8),
+            };
+            let p = [(m[0] / 2. - ecke - weit * (k % n) as f32) * self.reihe(), m[1] / 2. + 0.75 + tief * (k / n) as f32];
             return Some((self.welt(p), self.dreh + std::f32::consts::PI));
         }
         if self.art != Marktplatz || !self.fertig() {
             return None;
         }
-        // The long goods lie at the ends.
+        // The long goods lie at the ends, and nothing that gets a sheet lies next to the boards. The ends are pulled out a little.
         const REIHE: [Ware; crate::WAREN] =
-            [Korn, Bier, Tuch, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen, Glas];
+            [Korn, Tuch, Bier, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen, Glas];
         let k = REIHE.iter().position(|x| *x == w)?;
-        let (entlang, aussen) = (8.1 - 1.7 * (k % 4) as f32, 9.75 + 1.7 * (k / 8) as f32);
+        let (entlang, aussen) = (8.1 - [0., 1.7, 3.4, 5.4][k % 4], 9.75 + 1.7 * (k / 8) as f32);
         let (p, w) = if k / 4 % 2 == 0 { ([entlang, aussen], 0.) } else { ([aussen, entlang], std::f32::consts::FRAC_PI_2) };
         Some((self.welt(p), self.dreh + w))
     }
@@ -443,7 +457,9 @@ impl Land {
             let y = self.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]);
             (tief, hoch) = (tief.min(y), hoch.max(y));
         }
-        hoch.min(tief + 0.75).max((tief + hoch) / 2.) + 0.04
+        // An open workshop has no walls to hide the hill that would lie on its floor. It rather stands on a higher terrace.
+        let hinauf = if matches!(art, Holzfaeller | Saege | Foerster) { 1.2 } else { 0.75 };
+        hoch.min(tief + hinauf).max((tief + hoch) / 2.) + 0.04
     }
 }
 impl Welt {

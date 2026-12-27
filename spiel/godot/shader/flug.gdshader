@@ -20,6 +20,8 @@ void process(){
     TRANSFORM[3].xyz+=VELOCITY*DELTA;
     if(art==7){
         float a=t*3.4+float(INDEX)*4.8;
-        TRANSFORM[3].xyz+=DELTA*vec3(cos(a)*1.14,.45*cos(2.4*a),sin(a)*1.14);
+        // Round the light, but never twice the same way: it swerves, drops and comes back.
+        float b=a*2.73+float(INDEX)*1.9;
+        TRANSFORM[3].xyz+=DELTA*vec3(cos(a)*1.14+cos(b)*.7,.45*cos(2.4*a)+.35*sin(b*1.3),sin(a)*1.14-sin(b)*.7);
     }
 }

@@ -43,7 +43,8 @@ fn frei(m: &Mensch) -> bool {
 }
 impl Blicke {
     pub(super) fn zeige(&mut self, welt: &Welt, figuren: &HashMap<u32, Figur>, auge: Vector3, dt: f32) {
-        let nah = |f: &Figur| f.sichtbar && f.jetzt.distance_to(auge) < NAH;
+        // Whoever looks out from a tower is not where the rules have him.
+        let nah = |f: &Figur| f.sichtbar && f.ausguck.is_none() && f.jetzt.distance_to(auge) < NAH;
         self.koepfe.retain(|id, k| {
             let da = k.dreher.is_instance_valid() && figuren.get(id).is_some_and(|f| f.gestell.instance_id() == k.gestell && nah(f));
             if !da && k.dreher.is_instance_valid() {
