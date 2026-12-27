@@ -261,6 +261,8 @@ void fragment() {
 		if (fels) weiss=schnee*frei*felsschnee((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,glatt,rau);
 		// A table that is wiped (Werk::gewischt).
 		if (uv.z==1. && UV.x>=450.) weiss=0.;
+		// Over the fire of an oven it melts as it falls (Werk::geschuettet).
+		if (uv.z==3. && UV.y<=-450.) weiss=0.;
 		// On turf it holds where a board has long let it slide.
 		if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
 		// Snow also bridges the short risers between the courses of a roof.

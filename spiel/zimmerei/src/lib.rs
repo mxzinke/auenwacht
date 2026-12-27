@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod bruch;
 mod bruecke;
 mod brunnen;
 mod burg;
@@ -31,6 +32,7 @@ mod scheuche;
 pub mod schmuck;
 pub mod schnee;
 mod spuren;
+pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
@@ -44,11 +46,13 @@ mod zier;
 mod zunft;
 use Art::*;
 use Stoff::*;
+pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
-pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH};
+pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
+pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH, korbasche};
 pub use heu::DAMPF as MISTDAMPF;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
@@ -277,7 +281,8 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             Burg => burg::burg(w, bau, 2),
             Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
-            Steinbruch | Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Steinbruch => bruch::bruch(w, bau),
+            Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
             Gaestehaus => gasthof::gasthof(w, bau),
             Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
             Keller | Vorposten => wehr::baue(w, bau, art),
@@ -530,14 +535,15 @@ mod tests {
     fn punkt([x, y, z]: [f32; 3]) -> V {
         V(x, y, z)
     }
+    /// It stands in place of the wall round the yard, on two sides, and does not reach into the neighbour's garden.
     #[test]
-    fn der_fels_im_bruch_bleibt_hinter_seiner_mauer() {
+    fn der_fels_im_bruch_bleibt_auf_seinem_grund() {
         for saat in 0..4 {
             let bau = baue(Art::Steinbruch, saat);
             for n in bau.nah.iter().chain(&bau.fern) {
                 let fels = n.ort.iter().zip(&n.uv).filter(|(_, u)| u[0] >= 450. && n.stoff == Stoff::Erde);
                 for (p, _) in fels {
-                    assert!(p[0].abs() < 4.5 && p[2].abs() < 4.5, "Fels bei {p:?}, Saat {saat}");
+                    assert!((-5.1..4.5).contains(&p[0]) && (-5.1..4.5).contains(&p[2]), "Fels bei {p:?}, Saat {saat}");
                 }
             }
         }

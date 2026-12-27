@@ -431,11 +431,14 @@ impl Figur {
             }
         }
         // In the tongs the iron changes its shape under the hammer and its colour in the trough.
-        if let Some(x) = eisen(m).and_then(geraet)
+        if let Some((form, hitze)) = eisen(m)
+            && let Some(x) = geraet(form)
             && let Some((_, d)) = &mut self.dritte
-            && d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id())
         {
-            d.set_mesh(&x);
+            if d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id()) {
+                d.set_mesh(&x);
+            }
+            d.set_instance_shader_parameter("hitze", &hitze.to_variant());
         }
         // The dough stays in the oven, the loaves come out of it.
         if haelt == "schieber" && c.dauer > 0. {

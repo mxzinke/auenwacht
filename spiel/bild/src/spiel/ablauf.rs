@@ -152,6 +152,7 @@ impl Spiel {
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
+            t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
             t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
             if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
@@ -185,6 +186,7 @@ impl Spiel {
             t.natur.setzlinge(&self.welt, t.kamera.knoten.get_global_position(), &junge);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
+            t.gruben.zeige(&self.welt, &t.haeuser, &t.leute, t.kamera.knoten.get_position(), dt * tempo);
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
             t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
@@ -213,6 +215,7 @@ impl Spiel {
                 t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });
             }
             t.fest.zeige(&self.welt);
+            t.fest.schmuecke(&self.welt, &t.haeuser.stoffe, &t.aufbau, &t.leute, &t.natur, dt * tempo);
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, (t.natur.wetter(), t.natur.fallend()), dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }

@@ -175,6 +175,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             "tanzen",
             "warten",
             "tanzen_2",
+            "reigen_steht",
             "schlag",
             "schlag_2",
             "getroffen",
