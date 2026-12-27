@@ -214,6 +214,10 @@ struct Esse {
 const ZUG: [f32; 4] = [1.35, 0.17, 3.2, 0.62];
 /// Half the pole, and how it lies across the bellows.
 const STANGE: (f32, f32) = (0.92, 0.661);
+/// How hard the bellows blow at this second of the grip: they close while the hand goes up again.
+pub fn blaest(t: f32) -> f32 {
+    (-(TAU * t / ZUG[2]).sin()).max(0.)
+}
 impl Esse {
     fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, platz: impl Fn(&str) -> Vector3) -> Self {
         let glut = platz("esse");
@@ -253,8 +257,7 @@ impl Esse {
         let l = strang.length();
         let b_ = Basis::from_axis_angle(Vector3::RIGHT, (strang.z / l).asin()) * Basis::from_axis_angle(Vector3::BACK, -(strang.x / l).asin());
         self.zug.set_transform(Transform3D::new(b_ * Basis::from_scale(Vector3::new(1., l, 1.)), ring));
-        // It glows up when the bellows close, that is while the hand goes up again.
-        let blaest = if zieht { 0.35 * (-(TAU * s.unwrap().t / takt).sin()).max(0.) } else { 0. };
+        let blaest = if zieht { 0.35 * blaest(s.unwrap().t) } else { 0. };
         let soll = if s.is_some() { 0.8 + blaest } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
         self.feuer.zeige(soll, if zieht { 0.55 + 1.2 * blaest } else { 0. }, abend, zeit, dt * if zieht { 4. } else { 1. });
     }

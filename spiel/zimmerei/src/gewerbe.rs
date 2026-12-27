@@ -609,36 +609,225 @@ fn ofengeraet(w: &mut Werk, p: V, x: f32, lang: f32, was: Ofengeraet) {
         }
     }
 }
+/// The hearth of the smith from the ground to the top of its stack: `p` is the middle of its foot.
+fn esse(w: &mut Werk, bau: &mut Bau, p: V) {
+    const KOHLE: V = V(0.066, 0.06, 0.058);
+    const RUSS: V = V(0.03, 0.025, 0.022);
+    w.block(0.128, Bruchstein, STEIN, p + Y * 0.42, V(2.338, 0.836, 1.68));
+    // A slab over it, its edge worn by tongs.
+    w.block(0.21, Bruchstein, STEIN * 1.22, p + Y * 0.85, V(2.42, 0.075, 1.76));
+    if w.nah {
+        // Below the fire an arch for the ashes.
+        let (m, r, h) = (p + V(-0.42, 0., 0.84), 0.33, 0.26);
+        let bogen = |i: usize, r: f32| {
+            let (s, c) = (PI * i as f32 / 8.).sin_cos();
+            m + V(-r * c, h + r * s, 0.)
+        };
+        let mut loch = vec![m + X * r + Z * 0.004, m + V(r, h, 0.004)];
+        loch.extend((1..8).rev().map(|i| bogen(i, r) + Z * 0.004));
+        loch.extend([m + V(-r, h, 0.004), m - X * r + Z * 0.004]);
+        w.flaeche(0.3, Erde, RUSS, &loch);
+        for i in 0..8 {
+            let c = V(0.98, 0.33, 0.17) * w.los.zw(0.75, 1.15);
+            let (a, b) = (bogen(i, r + 0.065), bogen(i + 1, r + 0.065));
+            w.balken(0.3, Bruchstein, c, a, b, 0.14, 0.06);
+        }
+        for r in [-0.395, 0.395] {
+            w.block(0.3, Bruchstein, STEIN * 1.2, m + V(r, h * 0.5, 0.), V(0.14, h, 0.06));
+        }
+        for j in 0..9 {
+            let u = j as f32;
+            let (g, hell) = (w.los.zw(0.03, 0.06), w.los.zw(0.5, 1.2));
+            kohle(w, 0.98, m + V(0.24 * (u * 2.4).sin(), 0.008, 0.04 + 0.13 * (u * 1.7).cos().abs()), g, V(0.3, 0.27, 0.25) * hell);
+        }
+    }
+    // The fire wall stands on the ground and carries the hood at the back, two cheeks carry it at the sides.
+    w.block(0.428, Bruchstein, STEIN, p + V(0., 1.2, -0.88), V(2.2, 2.4, 0.28));
+    for r in [-1., 1.] {
+        w.block(0.43, Bruchstein, STEIN * 1.06, p + V(1.02 * r, 1.53, -0.56), V(0.2, 1.3, 0.4));
+        w.block(0.44, Bruchstein, STEIN * 1.25, p + V(1.02 * r, 2.15, -0.53), V(0.26, 0.09, 0.48));
+    }
+    // An oak frame all round, struts under its free end.
+    let (unten, oben) = (2.19, 2.37);
+    for r in [-1., 1.] {
+        let x = p + V(1.09 * r, (unten + oben) * 0.5, 0.);
+        w.brett(0.5, EICHE * 1.15, x - Z * 1.0, x + Z * 0.86, oben - unten);
+        if w.nah {
+            w.brett(0.51, EICHE, p + V(1.02 * r, 1.62, -0.4), p + V(1.05 * r, unten + 0.03, 0.3), 0.1);
+        }
+    }
+    let vorn = p + V(0., (unten + oben) * 0.5, 0.86);
+    w.brett(0.505, EICHE * 1.15, vorn - X * 1.27, vorn + X * 1.27, oben - unten + 0.02);
+    // The hood is clay on wattle, limed once and smoked ever since. It runs up into the stack in a bend.
+    let schlot = p + V(0., 6.7, -0.1);
+    let s = 0.68;
+    // Height, half its width, and where it begins and ends from front to back.
+    let ringe = [(oben - 0.01, 1.13, 0.9, -1.02), (2.62, 0.93, 0.7, -0.95), (2.94, 0.77, 0.6, -0.85), (3.3, s, s - 0.1, -s - 0.1)];
+    let ecken = |(y, x, v, h): (f32, f32, f32, f32)| [V(-x, y, v), V(x, y, v), V(x, y, h), V(-x, y, h)].map(|q| p + q);
+    for (k, r) in ringe.windows(2).enumerate() {
+        let (a, b) = (ecken(r[0]), ecken(r[1]));
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            let putz = V(2.55, 1.86, 1.12) * [0.4, 0.5, 0.58][k];
+            // Which way each bend looks: between the slope below and the one above.
+            let nach = |ring: usize| {
+                let steil = |k: usize| {
+                    let (a, b) = (ecken(ringe[k]), ecken(ringe[k + 1]));
+                    (a[j] - a[i]).kreuz(b[j] - a[i]).eins()
+                };
+                (steil(ring.min(2)) + steil(ring.max(1) - 1)).eins()
+            };
+            let (u, v) = (nach(k), nach(k + 1));
+            w.gebogen(0.553, Putz, putz, &[a[i], a[j], b[j], b[i]], &[u, u, v, v], 0.);
+            // From below one looks into soot.
+            if w.nah {
+                let m = p + Y * a[0].1;
+                let innen = |q: V| m + (q - m) * 0.95;
+                w.flaeche(0.552, Erde, RUSS, &[innen(a[j]), innen(a[i]), innen(b[i]), innen(b[j])]);
+            }
+        }
+    }
+    // A stack as broad as the smith. A course of slabs lies where the hood ends.
+    w.block(0.558, Bruchstein, STEIN * 1.05, V(schlot.0, (schlot.1 + 3.28) * 0.5, schlot.2), V(1.36, schlot.1 - 3.28, 1.36));
+    w.block(0.559, Bruchstein, STEIN * 1.3, V(schlot.0, 3.32, schlot.2), V(1.5, 0.1, 1.5));
+    if w.nah {
+        dorf::eckziegel(w, schlot, 1.36);
+    }
+    dorf::kopf(w, schlot, 1.36);
+    bau.rauch.push((schlot + Y * 0.62).ort());
+    // The pan, heaped with charcoal. Where it burns there is a hollow: the embers in it come and go with the smith.
+    let m = p + V(0.1, 0.915, 0.12);
+    w.block(0.955, Eisen, METALL, m - Y * 0.01, V(1.9, 0.06, 1.3));
+    for (o, d) in [(Z * 0.66, V(2., 0.17, 0.05)), (Z * -0.66, V(2., 0.17, 0.05)), (X * -0.97, V(0.05, 0.17, 1.3)), (X * 0.97, V(0.05, 0.17, 1.3))] {
+        w.block(0.956, Eisen, METALL * 1.5, m + o + Y * 0.015, d);
+    }
+    let glut = p + V(0.43, 1., 0.42);
+    let hoch = |x: f32, z: f32| {
+        let (dx, dz) = ((x - glut.0) / 0.62, (z - glut.2) / 0.4);
+        let mulde = (1. - dx * dx - dz * dz).max(0.);
+        let rand = ((0.95 - (x - m.0).abs()) / 0.3).min((0.65 - (z - m.2).abs()) / 0.22).clamp(0., 1.);
+        0.965 + 0.075 * rand.sqrt() * (1. - mulde).max(0.) + 0.012 * (x * 23.).sin() * (z * 19.).cos() * rand
+    };
+    let (nx, nz) = if w.nah { (12, 8) } else { (3, 2) };
+    let q = |i: usize, k: usize| {
+        let (x, z) = (m.0 - 0.95 + 1.9 * i as f32 / nx as f32, m.2 + 0.65 - 1.3 * k as f32 / nz as f32);
+        V(x, hoch(x, z), z)
+    };
+    // The tones run into each other, or one sees the squares.
+    let ton: Vec<V> = (0..(nx + 1) * (nz + 1)).map(|_| KOHLE * w.los.zw(0.55, 1.35)).collect();
+    for i in 0..nx {
+        for k in 0..nz {
+            let ecken = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)];
+            w.flaeche(0.978, Erde, KOHLE, &ecken.map(|(i, k)| q(i, k)));
+            w.toene(Erde, &ecken.map(|(i, k)| ton[i * (nz + 1) + k]));
+        }
+    }
+    for j in 0..if w.nah { 120 } else { 0 } {
+        let (x, z) = (m.0 + w.los.zw(-0.87, 0.87), m.2 + w.los.zw(-0.57, 0.57));
+        // None where the iron lies.
+        if ((x - glut.0) / 0.5).hypot((z - glut.2) / 0.3) < 1. {
+            continue;
+        }
+        let (g, hell) = (w.los.zw(0.035, 0.07), w.los.zw(0.8, 1.9));
+        kohle(w, 0.979, V(x, hoch(x, z) - 0.012, z), g, KOHLE * if j % 9 == 0 { 3.2 } else { hell });
+    }
+    bau.platz("esse", glut, 0.);
+}
+/// An anvil on its block: the foot, a narrow waist, a flat face with a heel, and the horn. `q` is the middle on the ground, the face lies at 0.75 m.
+fn amboss(w: &mut Werk, q: V) {
+    const BLANK: V = V(0.2, 0.19, 0.185);
+    let (fuss, bahn) = (0.4, 0.7495);
+    w.kranz(0.935, Balken, EICHE * 1.5, q, &[(0.33, 0.), (0.31, 0.05), (0.3, fuss)], if w.nah { 14 } else { 6 });
+    let n = if w.nah { 14 } else { 6 };
+    let scheibe: Vec<V> = (0..n).map(|i| q + kreis(TAU * i as f32 / n as f32) * 0.3 + Y * fuss).collect();
+    w.hirnholz(0.935, HOLZ * 0.8, &scheibe, q + Y * fuss);
+    if w.nah {
+        for y in [0.09, 0.3] {
+            w.kranz(0.938, Eisen, METALL * 1.6, q, &[(0.312, y), (0.322, y + 0.004), (0.32, y + 0.04), (0.308, y + 0.044)], 14);
+        }
+    }
+    let c = METALL * 1.9;
+    let ring = |y: f32, x: f32, z: f32| [V(-x, y, z), V(x, y, z), V(x, y, -z), V(-x, y, -z)].map(|p| q + p);
+    let koerper = [
+        (fuss, 0.2, 0.14),
+        (fuss + 0.05, 0.2, 0.14),
+        (fuss + 0.075, 0.15, 0.105),
+        (0.52, 0.1, 0.07),
+        (0.57, 0.105, 0.07),
+        (0.62, 0.16, 0.085),
+        (0.655, 0.24, 0.1),
+        (bahn - 0.012, 0.25, 0.102),
+        (bahn, 0.245, 0.097),
+    ];
+    w.zug(0.941, Eisen, c, &koerper.map(|(y, x, z)| ring(y, x, z)), true);
+    // The face is bright where the hammer falls, and has a square hole for the shapes one sets into it.
+    let d = ring(bahn + 0.001, 0.245, 0.097);
+    w.flaeche(0.948, Eisen, BLANK, &d);
+    if w.nah {
+        w.flaeche(0.95, Erde, V(0.012, 0.01, 0.01), &ring(bahn + 0.002, 0.014, 0.014).map(|p| p - X * 0.19));
+    }
+    // The heel tapers from below, the horn runs out round and a little upwards.
+    let ferse = |x: f32, tief: f32, z: f32| [V(x, bahn - tief, z), V(x, bahn - tief, -z), V(x, bahn - 0.004, -z), V(x, bahn - 0.004, z)].map(|p| q + p);
+    w.zug(0.948, Eisen, c, &[ferse(-0.235, 0.1, 0.095), ferse(-0.36, 0.055, 0.085), ferse(-0.4, 0.045, 0.08)], false);
+    let n = if w.nah { 10 } else { 5 };
+    let horn = [(0.24, 0.05, 0.088, 0.054), (0.33, 0.047, 0.08, 0.05), (0.43, 0.036, 0.06, 0.036), (0.52, 0.022, 0.034, 0.02), (0.565, 0.004, 0.005, 0.003)];
+    let punkt = |(x, _, z, y): (f32, f32, f32, f32), mitte: f32, i: usize| {
+        let (s, k) = (TAU * i as f32 / n as f32).sin_cos();
+        (q + V(x, mitte + y * k, z * s), V(0.25, k, s).eins())
+    };
+    for r in horn.windows(2) {
+        for i in 0..n {
+            let hoehe = |h: (f32, f32, f32, f32)| bahn - 0.01 - h.1;
+            let [(a, na), (b, nb), (e, ne), (f, nf)] = [(r[0], i), (r[0], i + 1), (r[1], i + 1), (r[1], i)].map(|(h, i)| punkt(h, hoehe(h), i));
+            w.gebogen(1., Eisen, c * 1.15, &[a, b, e, f], &[na, nb, ne, nf], 0.);
+        }
+    }
+}
+/// A lump with broken sides: charcoal, cinders. Its picture lies on it flat, unlike that of living rock (`bruchstueck`).
+fn kohle(w: &mut Werk, f: f32, p: V, r: f32, c: V) {
+    let n = 5;
+    let (dreh, h) = (w.los.zw(0., TAU), r * w.los.zw(0.5, 1.1));
+    let neigt = V(w.los.zw(-0.4, 0.4), 0., w.los.zw(-0.4, 0.4));
+    let mut ring = |y: f32, weit: f32| -> [V; 5] {
+        std::array::from_fn(|i| {
+            let d = kreis(dreh + TAU * i as f32 / n as f32) * (r * weit * w.los.zw(0.7, 1.15));
+            p + d + Y * (y + d.punkt(neigt))
+        })
+    };
+    let (unten, oben) = (ring(-0.2 * r, 1.), ring(h, 0.75));
+    for i in 0..n {
+        let j = (i + 1) % n;
+        // Two breaks a side: the four corners do not lie in one plane.
+        let c = c * (0.8 + 0.12 * i as f32);
+        w.flaeche(f, Erde, c, &[unten[i], unten[j], oben[j]]);
+        w.flaeche(f, Erde, c, &[unten[i], oben[j], oben[i]]);
+    }
+    w.flaeche(f, Erde, c * 1.25, &oben);
+}
+/// Water in a box of `x` by `z` metres, `m` the middle of its surface.
+pub(crate) fn wasserkasten(w: &mut Werk, f: f32, m: V, x: f32, z: f32) {
+    let ton = |a: f32, b: f32| {
+        // Dark at the rim, in the middle some of the sky.
+        let t = (1. - a * a) * (1. - b * b);
+        V(0.03, 0.036, 0.034) * (1. - t) + V(0.11, 0.15, 0.16) * t
+    };
+    let stufen = if w.nah { 4 } else { 2 };
+    let u = |i: usize| i as f32 / stufen as f32 * 2. - 1.;
+    for i in 0..stufen {
+        for k in 0..stufen {
+            let ecken = [(i, k + 1), (i + 1, k + 1), (i + 1, k), (i, k)].map(|(i, k)| (u(i), u(k)));
+            w.wasser(|w| {
+                w.flaeche(f, Eisen, V(0.03, 0.036, 0.034), &ecken.map(|(a, b)| m + V(a * x * 0.5, 0., b * z * 0.5)));
+                w.toene(Erde, &ecken.map(|(a, b)| ton(a, b)));
+            });
+        }
+    }
+}
 fn schmiede(w: &mut Werk, bau: &mut Bau) {
     unterstand(w, 4.92, 5.896, 3.274, Schindel, GRAUHOLZ);
-    let p = V(-0.45, 0., -1.38);
-    w.block(0.128, Bruchstein, STEIN, p + Y * 0.44, V(2.338, 0.876, 1.68));
-    w.block(0.428, Bruchstein, STEIN, p + V(0., 1.623, -0.86), V(2.113, 1.514, 0.283));
-    w.kranz(0.553, Bruchstein, STEIN, p, &[(1.42, 2.165), (1.012, 2.527), (0.636, 3.223), (0.452, 3.25)], 8);
-    // A stack as broad as the smith.
-    let esse = p + V(0., 6.7, -0.1);
-    w.block(0.558, Bruchstein, STEIN * 1.05, V(esse.0, (esse.1 + 2.9) * 0.5, esse.2), V(1.36, esse.1 - 2.9, 1.36));
-    if w.nah {
-        dorf::eckziegel(w, esse, 1.36);
-    }
-    dorf::kopf(w, esse, 1.36);
-    bau.rauch.push((esse + Y * 0.62).ort());
-    // The pan with coal; the embers in it come and go with the smith.
-    w.block(0.955, Erde, METALL, p + V(0.1, 0.915, 0.12), V(1.9, 0.12, 1.3));
-    for (m, d) in [(V(0., 0., 0.66), V(2., 0.19, 0.07)), (V(0., 0., -0.66), V(2., 0.19, 0.07)), (V(-0.97, 0., 0.), V(0.07, 0.19, 1.3)), (V(0.97, 0., 0.), V(0.07, 0.19, 1.3))] {
-        w.block(0.956, Eisen, METALL, p + V(0.1, 0.93, 0.12) + m, d);
-    }
-    for j in 0..if w.nah { 26 } else { 6 } {
-        let d = kreis(j as f32 * 2.4) * (0.16 * (j as f32 + 0.6).sqrt());
-        let c = V(0.06, 0.055, 0.055) * w.los.zw(0.7, 1.5);
-        w.kranz(0.978, Erde, c, p + V(d.0 * 1.05 - 0.05, 0.96, d.2 * 0.68 + 0.1), &[(0.085, 0.), (0.066, 0.06), (0., 0.085)], 5);
-    }
-    let esse = V(-0.02, 1.0, -0.96);
+    esse(w, bau, V(-0.45, 0., -1.38));
     let q = V(0.2, 0., 1.2);
-    w.rund(0.935, Balken, EICHE, q, q + Y * 0.233, 0.422);
-    w.block(0.941, Eisen, METALL, q + Y * 0.412, V(0.36, 0.392, 0.273));
-    w.block(0.948, Eisen, METALL, q + Y * 0.663, V(0.852, 0.173, 0.387));
-    w.balken(1., Eisen, METALL, q + V(0.389, 0.661, 0.), q + V(0.772, 0.713, 0.), 0.113, 0.146);
+    amboss(w, q);
     // The bellows lie on a frame, their upper half and the pole over them are moved by the smith's hand.
     let b = V(1.52, 0.96, -1.25);
     for x in [-0.42, 0.42] {
@@ -670,10 +859,10 @@ fn schmiede(w: &mut Werk, bau: &mut Bau) {
         w.block(0.94, Eisen, METALL, t + V(0., 0.3, 0.3 * r), V(0.54, 0.6, 0.045));
         w.block(0.93, Balken, EICHE, t + V(0., 0.03, 0.3 * r), V(0.6, 0.08, 0.1));
     }
-    w.block(0.99, Glas, V(0.1, 0.13, 0.15), t + Y * 0.45, V(0.42, 0.02, 0.82));
+    wasserkasten(w, 0.99, t + Y * 0.46, 0.42, 0.82);
     bau.platz("trog", t + Y * 0.47, 0.);
-    bau.platz("esse", esse, 0.);
-    bau.platz("amboss", q + V(0.42, 0.796, 0.02), 0.);
+    // The hammer waits across the face, its handle over the heel.
+    bau.platz("amboss", q + V(0.14, 0.796, 0.02), 0.);
     bau.platz("eisen", V(1.55, 0.013, 1.78), 0.);
     bau.platz("werkzeug", V(-1.34, 0., 1.942), 0.);
 }

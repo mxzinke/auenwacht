@@ -56,6 +56,8 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Saegen => "saege",
         Haltung::Haemmern | Haltung::Decken => "hammer",
         Haltung::Pflastern => "stein",
+        // Dull iron throws few sparks.
+        Haltung::Schmieden if eisen(m).is_some_and(|e| e.1 < 0.7) => "amboss_matt",
         Haltung::Schmieden => "amboss",
         Haltung::Graben => "spaten",
         Haltung::Eishacken => "eis",
@@ -149,22 +151,37 @@ pub(super) fn am_eisen(m: &Mensch) -> bool {
 }
 /// Three heats for one piece.
 pub const HITZEN: usize = 3;
-pub(super) fn eisen(m: &Mensch) -> Option<&'static str> {
+/// Its shape, and how hot it is from 0 to 1: it warms in the coals, cools under the hammer and goes out in the trough.
+pub(super) fn eisen(m: &Mensch) -> Option<(&'static str, f32)> {
+    // Dark red it goes back into the fire. Then when it is in the coals, and when in the water.
+    const MATT: f32 = 0.4;
+    const HINEIN: f32 = 0.9;
+    const TAUCHT: f32 = 0.95;
     let h = griff_als_naechstes(m)?;
-    if !matches!(h, Haltung::Gluehen | Haltung::Schmieden | Haltung::Abschrecken) {
-        return None;
-    }
+    let (glueht, schmiedet) = (noch(m, Haltung::Gluehen), noch(m, Haltung::Schmieden));
+    // Seconds into this grip and how many it has. Before it begins the iron is as the last one left it.
+    let (t, dauer) = match m.plan.front() {
+        Some(Tun::Tu(x, d, _)) if *x == h && m.haltung == h => (m.seit, *d),
+        _ => (0., 1.),
+    };
+    let hitze = match h {
+        Haltung::Gluehen => {
+            let kalt = if glueht == HITZEN { 0. } else { MATT };
+            kalt + (1. - kalt) * ((t - HINEIN) / (dauer - HINEIN - 0.5).max(0.1)).clamp(0., 1.).powf(0.8)
+        }
+        Haltung::Schmieden => 1. - (1. - MATT) * (t / dauer).clamp(0., 1.),
+        Haltung::Abschrecken => MATT * (1. - ((t - TAUCHT) / 0.8).clamp(0., 1.)),
+        _ => return None,
+    };
     // The smith makes swords in a longer time than axes.
     let klinge = m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Abschrecken, d, _) if *d > 5.25));
-    let fertig = if klinge { ("glut_4", "klinge_roh") } else { ("glut_3", "beil_roh") };
-    let da = m.haltung == h;
-    Some(match (h, noch(m, Haltung::Schmieden)) {
-        (Haltung::Gluehen, HITZEN) if !da || m.seit < 3.2 => "roheisen",
-        (Haltung::Abschrecken, _) if da && m.seit > 1.6 => fertig.1,
-        (_, HITZEN) => "glut",
-        (_, 2) => "glut_2",
-        _ => fertig.0,
-    })
+    let (warm, kalt) = match schmiedet {
+        HITZEN => ("glut", "roheisen"),
+        2 => ("glut_2", "roheisen"),
+        _ if klinge => ("glut_4", "klinge_roh"),
+        _ => ("glut_3", "beil_roh"),
+    };
+    Some((if hitze > 0.01 { warm } else { kalt }, hitze))
 }
 /// What the peel is meant for next, from the table until the last loaf is in the basket. Then it goes back to its post.
 pub(super) fn am_schieber(m: &Mensch) -> Option<Haltung> {
