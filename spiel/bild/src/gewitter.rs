@@ -10,8 +10,8 @@ use godot::prelude::*;
 const SCHALL: f32 = 340.;
 /// How long one sees anything of it.
 const DAUER: f32 = 0.62;
-/// Behind this one looks through the end of the picture, so the line stands at most that far away.
-const BUEHNE: f32 = 470.;
+/// From up here one looks down on the valley and hardly ever sees sky: a line further off than its wooded slopes hides behind them.
+const BUEHNE: f32 = 190.;
 
 struct Blitz {
     seit: f32,

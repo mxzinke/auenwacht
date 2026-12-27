@@ -391,6 +391,10 @@ impl Kraut {
                     while u < l {
                         let a = seite * (b + z.zwischen(0.27, 0.91));
                         let (i, j) = if quer { (u, a) } else { (a, u) };
+                        if f.art == Belag::Weide && crate::boden::kahl([i, j]) < 0.35 {
+                            u += z.zwischen(0.23, 0.69);
+                            continue;
+                        }
                         let p = ort(land, [f.ort[0] + i * c + j * s, f.ort[1] + j * c - i * s]);
                         let k = z.zwischen(0.34, 0.78);
                         let gruppe = if z.zahl() < 0.82 { 0 } else { 1 + z.unter(2) };
@@ -410,6 +414,9 @@ impl Kraut {
         let [x, v] = f.mass.map(|m| m * 0.5 - 0.25);
         for _ in 0..(x * v * 1.6) as usize {
             let (a, b) = (z.zwischen(-x, x), z.zwischen(-v, v));
+            if crate::boden::kahl([a, b]) < 0.3 {
+                continue;
+            }
             let p = ort(land, [f.ort[0] + a * c + b * s, f.ort[1] + b * c - a * s]);
             let k = z.zwischen(0.30, 0.62);
             orte.push(halm(p, z.zahl() * 6.28, k, k));

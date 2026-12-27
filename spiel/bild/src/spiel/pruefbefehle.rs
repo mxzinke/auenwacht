@@ -73,6 +73,9 @@ impl Spiel {
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
             t.kamera.soll = kamera::Blick { x: z(1), z: z(2), dreh: z(3).to_radians(), weit: z(4), neig: z(5) };
             t.kamera.ist = t.kamera.soll;
+            // A sixth number is the height looked at, as in `sicht`: under a roof, for films of the work there.
+            t.kamera.hoch = l.get(6).map(|_| z(6));
+            t.kamera.unterdach = t.kamera.hoch.is_some();
             return;
         }
         // fahrt SECONDS X Z TURN DISTANCE TILT …: glides from where the camera is through these views.
@@ -172,6 +175,13 @@ impl Spiel {
                 t.gewitter.haelt = z(2);
                 t.gewitter.schlag(&t.kamera, weit);
             }
+            return;
+        }
+        // spuren: how many prints lie in the valley, and where the wolves came by.
+        if let ("spuren", Some(t)) = (l[0].as_str(), &self.teile) {
+            let f = &self.welt.winter.faehrte;
+            let (n, neu) = t.wirkung.abdruecke.liegen();
+            godot_print!("SPUR spuren {n}, zuletzt {neu:.1?}, Fährte {} Schritte {:.1?}", f.len(), f.iter().step_by(8).collect::<Vec<_>>());
             return;
         }
         // regen: forward to the next hour with heavy rain.

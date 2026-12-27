@@ -169,7 +169,7 @@ void vertex() {
             if (UV2!=vec2(0.) && UV2.x<9.) VERTEX+=INV_VIEW_MATRIX[1].xyz*sin(b*1.4+los*6.)*.022*length(zug);
         }
     }
-    COLOR.rgb *= (.84+.24*t)*(1.-.20*smoothstep(.40,.68,textureLod(feld,(fuss.xz-windweg*WOLKENZUG)*.0043,2.).r));
+    COLOR.rgb *= (.84+.24*t)*(1.-.20*(1.-TRUEB)*smoothstep(.40,.68,textureLod(feld,(fuss.xz-windweg*WOLKENZUG)*.0043,2.).r));
     einfall=streulicht+strahl*.24;
 #ifdef FERNE
     // By the corner: a leaf is small against the haze.

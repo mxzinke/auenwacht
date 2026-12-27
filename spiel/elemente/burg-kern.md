@@ -51,6 +51,5 @@ wind        | stand1   | uhr 1 11 1; trocken; wind 2.2 0; warte 40; am burg 7.8 
 ## Offen
 - Im Hof arbeitet niemand. Die Leute gehen nur hindurch, zum Brunnen, Schleifstein und zur Strohpuppe geht keiner. Vorschlag: eine Wache übt morgens an der Puppe, jemand schöpft am Brunnen, Plätze wie `bau.platz("hof", …)`. Das braucht Regeln.
 - Schatten der Wäsche steht still. Der Schattenshader in `bild/src/formen.rs` kennt nur Fahnen. Vorschlag: `weht` und `wehe` in `fahne.gdshaderinc` um die Wäsche erweitern.
-- Heuhaufen (`dorf::heuhaufen`) ist ein glatter Kegel, von nah sieht man es. Gehört zum Bauernhof.
 - Links vor dem Tor liegt im Tal von `b1-tag26` ein Felsblock dicht an der Mauer (Ansicht s2-spiel). Vorschlag: `landschaft` hält um die Burg mehr Abstand.
 - Offene Türen zeigen bei Tag ein schwarzes Loch wie an allen Häusern.

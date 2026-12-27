@@ -261,6 +261,8 @@ const JUNGHOLZ: f32 = 2000.;
 const IMMERGRUEN: f32 = 3500.;
 const PENDEL: f32 = 3800.;
 const LOSE: f32 = 840.;
+/// A sail of the mill, see `Werk::segel`.
+const SEGEL: f32 = -600.;
 /// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
 pub const FAHNE: f32 = -4000.;
 impl Netz {
@@ -299,6 +301,20 @@ impl Werk {
         if let Some(n) = self.netze.iter_mut().find(|n| erde(n)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[1] += WISCH);
         }
+    }
+    /// What holds no snow on its sides: earth that is warm from within melts nearly all of it, loose hay carries it only on top
+    /// and is no roof with courses (haus.gdshader).
+    pub fn geschuettet(&mut self, s: Stoff, was: impl FnOnce(&mut Werk)) {
+        let gleich = |n: &Netz| n.stoff == s || s == Erde && n.stoff == Eisen;
+        let vorher = self.netze.iter().find(|n| gleich(n)).map_or(0, |n| n.uv.len());
+        was(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| gleich(n)) {
+            n.uv[vorher..].iter_mut().for_each(|u| u[1] -= WISCH);
+        }
+    }
+    /// The open water of a trough: it moves (haus.gdshader).
+    pub fn wasser(&mut self, was: impl FnOnce(&mut Werk)) {
+        self.geschuettet(Erde, |w| w.geschuettet(Erde, |w| w.geschuettet(Erde, was)));
     }
     /// Iron on a pin at `p` that turns into the wind, +X first, whatever stands below it. Each corner carries how far it is
     /// from the pin instead of its place in the picture, haus.gdshader does the rest.
@@ -383,12 +399,12 @@ impl Werk {
         }
     }
     /// Hangs on a rope from `p` and swings in the wind (haus.gdshader). Only cloth moves, so rope and hook are made of it too.
-    pub fn pendel(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
+    pub fn pendel(&mut self, nr: usize, p: V, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let (vorher, oben) = (zahl(self), self.ursprung.1 + p.1);
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
-            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + 2. * nr as f32 + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
         }
     }
     /// Cloth and straw that are fast at height `fest` and flap below it: the hem of an awning, the skirt of a coat (haus.gdshader).
@@ -416,6 +432,30 @@ impl Werk {
         let (marke, fuss) = (blatt.map_or(IMMERGRUEN, |nr| JUNGHOLZ + 10. * (nr % 148) as f32), self.ursprung.1 + fuss);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [marke + u[0].clamp(-4., 4.), (p[1] - fuss).max(0.)]);
+        }
+    }
+    /// The cloth of a mill's sail, laced to its stock through the origin. Each corner carries how far it lies from there along `quer`:
+    /// haus.gdshader rolls it up to the stock or lets it out again (`bluete`).
+    pub fn segel(&mut self, quer: V, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| n.stoff == Tuch).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| n.stoff == Tuch) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [SEGEL + V(p[0], p[1], p[2]).punkt(quer), 0.]);
+        }
+    }
+    /// Straw and ears that tremble: `kraft` says how far each corner goes with the wind, 0.45 as far as an ear does.
+    pub fn wiegend(&mut self, kraft: impl Fn(V) -> f32, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        bauen(self);
+        let o = self.ursprung;
+        let x = self.achse;
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| {
+                let d = V(p[0], p[1], p[2]) - o;
+                *u = [IMMERGRUEN + u[0].clamp(-4., 4.), kraft(V(d.punkt(x), d.1, d.punkt(x.kreuz(Y))))];
+            });
         }
     }
     /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).
@@ -504,8 +544,8 @@ impl Werk {
     }
     /// Replaces the picture coordinates of the face laid last.
     pub fn bild(&mut self, s: Stoff, uv: &[[f32; 2]]) {
-        // Cloth and leaves share a mesh, see `gebogen`.
-        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Tuch && n.stoff == Pflanze).unwrap();
+        // Cloth and leaves share a mesh, iron and earth too, see `gebogen`.
+        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Tuch && n.stoff == Pflanze || s == Erde && n.stoff == Eisen).unwrap();
         let i = n.uv.len() - uv.len();
         // Straw is shown at half scale, count its bundles as whole ones.
         let k = if s == Stroh { 2. } else { 1. };

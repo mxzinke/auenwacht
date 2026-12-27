@@ -175,7 +175,9 @@ impl Welt {
                                 // Into the water it leads only from a stage.
                                 let ende = p[0];
                                 let hin = crate::platz::muessig(m.plan.iter().skip(1)) && self.bretter(z) <= 0.;
-                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < 9. && (!self.land.nass(z) || steg[1].is_some()) {
+                                // A field may be built in all round: over its fence to the last sheaf, rather than lift it from out here.
+                                let nah = if self.bauten.iter().any(|b| b.art == Acker && b.drin(z, 0.)) { 14. } else { 9. };
+                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < nah && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
                                     // Turned back at a fence, and this is as near as the way leads: over it, or he would come back here for ever.
                                     if m.rest < 0. && abstand(m.ort, ende) < 1.5 {
@@ -354,8 +356,12 @@ impl Welt {
                 if d <= v * dt {
                     (m.ort, fertig) = (z, true);
                 } else {
-                    drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 7.);
-                    let k = v * dt / d;
+                    let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
+                    // Long timber comes round first, then he walks on.
+                    let lang = matches!(m.traegt, Some((crate::Ware::Stamm | crate::Ware::Bretter, _)));
+                    let weit = dt * if lang { crate::platz::wendig(m) } else { 7. };
+                    drehen(&mut m.blick, ziel, weit);
+                    let k = v * dt / d * if lang { (ziel - m.blick).cos().max(0.) } else { 1. };
                     m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
                 }
                 // Onto the stair of the guest house one simply walks.

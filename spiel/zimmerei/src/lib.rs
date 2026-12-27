@@ -16,6 +16,7 @@ pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
 mod haus;
+mod heu;
 mod hof;
 mod innenhof;
 mod kirche;
@@ -26,6 +27,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+mod scheuche;
 pub mod schmuck;
 pub mod schnee;
 mod spuren;
@@ -46,11 +48,13 @@ pub use bruecke::{Uebergang, uebergang};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
-pub use festzeit::{TANNENBREIT, TANNENHOCH};
+pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH};
+pub use heu::DAMPF as MISTDAMPF;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
+pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
 pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
 pub use weberei::{webrolle, webstueck};
@@ -351,12 +355,14 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
     }
     bau
 }
+/// Lower than any eaves of thatch, higher than any haystack.
+const HEUHOCH: f32 = 1.62;
 /// Which corners have something above them that keeps snow and rain off: a roof, a shelf, an awning. Tiles never do, they are the roof.
 pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
     use std::collections::HashMap;
     let ecke = |n: &Netz, i: u32| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]);
     let feld = |x: f32| (x * 2.).floor() as i32;
-    let mut decken: HashMap<(i32, i32), Vec<[V; 3]>> = HashMap::new();
+    let mut decken: HashMap<(i32, i32), Vec<([V; 3], bool)>> = HashMap::new();
     for n in netze.iter().filter(|n| n.stoff != Pflanze) {
         for d in n.index.as_chunks::<3>().0 {
             let p = d.map(|i| ecke(n, i));
@@ -368,14 +374,14 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             let ((x0, x1), (z0, z1)) = (spanne(p.map(|p| p.0)), spanne(p.map(|p| p.2)));
             for x in x0..=x1 {
                 for z in z0..=z1 {
-                    decken.entry((x, z)).or_default().push(p);
+                    decken.entry((x, z)).or_default().push((p, n.stoff == Balken));
                 }
             }
         }
     }
-    let zu = |q: V, luft: f32| {
+    let ueber = |q: V, luft: f32, latten: bool| {
         decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
-            v.iter().any(|[a, b, c]| {
+            v.iter().filter(|d| latten || !d.1).any(|([a, b, c], _)| {
                 let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
                 let (r, s, t) = (k(b, c), k(c, a), k(a, b));
                 let summe = r + s + t;
@@ -383,21 +389,24 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             })
         })
     };
+    let zu = |q: V, luft: f32| ueber(q, luft, true);
     netze
         .iter()
         .map(|n| {
             let mut aus = vec![false; n.ort.len()];
-            if matches!(n.stoff, Ziegel | Schindel | Stroh | Glas) {
+            if matches!(n.stoff, Ziegel | Schindel | Glas) {
                 return aus;
             }
             // A face is a fan around its first corner and is covered as a whole or not at all.
             for f in n.index.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
-                if n.normale[f[0][0] as usize][1] < 0.3 {
+                // Thatch begins above the heads, what lies lower is hay.
+                if n.normale[f[0][0] as usize][1] < 0.3 || n.stoff == Stroh && n.ort[f[0][0] as usize][1] > HEUHOCH {
                     continue;
                 }
                 if n.getreten(f[0][0] as usize) {
                     // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
-                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i), 0.2));
+                    // A single timber above keeps nothing off it.
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = ueber(ecke(n, i), 0.2, false));
                     continue;
                 }
                 let proben = f.iter().flat_map(|d| {
@@ -748,13 +757,18 @@ mod tests {
             }
         }
         let m = baue(Muehle, 42);
-        assert_eq!(m.dreht.len(), 1);
+        assert_eq!(m.dreht.len(), 2);
+        // No corner of a wall lies where the cap begins: it would be wrung.
+        for n in m.nah.iter().chain(&m.fern) {
+            assert!(n.ort.iter().zip(&n.folge).all(|(p, &f)| p[1] < KAPPE_AB || f > 0.43), "{:?}", n.stoff);
+        }
         let d = &m.dreht[0];
         assert_eq!(d.achse, Z.ort());
         pruefe_teile(&d.netz);
         for &[x, y, z] in d.netz.iter().flat_map(|n| &n.ort) {
             assert!(d.ort[1] > x.hypot(y));
-            assert!(z + d.ort[2] > 3.95);
+            // All but the shaft stays clear of the gallery and of the sign below it.
+            assert!(z + d.ort[2] > 4.2 || x.hypot(y) < 0.24);
         }
     }
     fn pruefe_teile(netz: &[Netz]) {

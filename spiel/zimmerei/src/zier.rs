@@ -50,6 +50,9 @@ pub enum Zier {
     Kalkgrube,
     Zelt,
     Lagerfeuer,
+    /// The same gone cold, and the basket of the guard.
+    Asche,
+    Kaltkorb,
     Sitzstamm,
     Beutehaufen,
     Blumenzuber,
@@ -85,17 +88,20 @@ pub enum Zier {
     Bude,
     Budenschmuck,
     Erntekrone,
+    /// What hangs from it.
+    Erntekranz,
     Erntegaben,
     Kranzpfahl,
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 74] = [
+    pub const ALLE: [Self; 77] = [
         Tannenbaum,
         Festtanne,
         Bude,
         Budenschmuck,
         Erntekrone,
+        Erntekranz,
         Erntegaben,
         Kranzpfahl,
         Grossfeuer,
@@ -157,6 +163,8 @@ impl Zier {
         Kalkgrube,
         Zelt,
         Lagerfeuer,
+        Asche,
+        Kaltkorb,
         Sitzstamm,
         Beutehaufen,
         Blumenzuber,
@@ -218,7 +226,7 @@ pub fn grabhuegel(alter: u8, saat: u64) -> Bau {
 pub fn ziere(art: Zier, saat: u64) -> Bau {
     let mass = match art {
         Zelt => [2.6, 3.2],
-        Lagerfeuer => [1.64, 1.64],
+        Lagerfeuer | Asche => [1.64, 1.64],
         Sitzstamm => [1.9, 0.56],
         Beutehaufen => [2.24, 1.56],
         Zahltisch => [1.7, 0.9],
@@ -234,7 +242,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Bude => [3.4, 2.6],
         // As large as the stall, so that both stand equally high on a slope.
         Budenschmuck => [2.4, 1.8],
-        Erntekrone => [1.5, 1.5],
+        Erntekrone => [0.6, 0.6],
+        Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
         Grossfeuer => [2.3, 2.3],
@@ -267,7 +276,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Tenne => [4.6, 3.8],
         Misthaufen => [2., 1.8],
         Pfahlwerk => [1.9, 1.1],
-        Feuerkorb => [0.7, 0.7],
+        Feuerkorb | Kaltkorb => [0.7, 0.7],
         Holzstoss => [2.11, 0.853],
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
@@ -289,7 +298,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         let farbe = [OXID, BLAU, STROH][(saat % 3) as usize];
         match art {
             Zelt => lager::zelt(w, (saat % 3) as usize),
-            Lagerfeuer => lager::feuer(w, bau),
+            Lagerfeuer | Asche => lager::feuer(w, bau, art == Lagerfeuer),
             Sitzstamm => lager::stamm(w),
             Beutehaufen => lager::beute(w),
             Zahltisch => zahltisch(w),
@@ -307,7 +316,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Bude => festzeit::bude(w, bau, saat),
             Budenschmuck => festzeit::budenschmuck(w, bau),
             Erntekrone => festzeit::erntekrone(w),
-            Erntegaben => festzeit::erntegaben(w),
+            Erntekranz => festzeit::erntekranz(w),
+            Erntegaben => festzeit::erntegaben(w, saat),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
             Blumenzuber => platz::zuber(w, o, true),
@@ -320,7 +330,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             }
             Strohmann => strohmann(w),
             Pfahlwerk => lager::pfaehle(w),
-            Feuerkorb => lager::korb(w, bau),
+            Feuerkorb | Kaltkorb => lager::korb(w, bau, art == Feuerkorb),
             Sandhaufen => baustelle::sand(w),
             Steinstapel => baustelle::steine(w),
             Marktglocke => fest::glocke(w),
@@ -347,9 +357,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zaunpfosten => land::zaunpfosten(w, o),
             Fass => land::fass(w, o, 0.426, 1.04),
             Kiste => kiste(w, 0.),
-            Heuhaufen => dorf::heuhaufen(w, o, 0.49),
+            Heuhaufen => heu::haufen(w, o, 0.49, (saat % 3) as usize),
             Tenne => land::tenne(w),
-            Misthaufen => land::misthaufen(w),
+            Misthaufen => heu::mist(w),
             Holzstoss => {
                 for r in [-1., 1.] {
                     w.pfahl(0.158, X * r * 0.992, 1.062, 0.119);
@@ -745,7 +755,16 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
         }
     }
     if !hand {
-        w.brett(0.427, EICHE, m + Z * (t - 0.183), V(0., 0.489, 1.474), 0.134);
+        // The pole ends behind the hoofs of the ox, with the bar the ropes of its yoke are tied to.
+        let kopf = V(0., 0.575, 0.985);
+        w.brett(0.427, EICHE, m + Z * (t - 0.183), kopf + Z * 0.03, 0.118);
+        w.rund(0.5, Balken, HOLZ, kopf + V(-0.45, 0.075, 0.), kopf + V(0.45, 0.075, 0.), 0.052);
+        if w.nah {
+            w.rund(0.3, Eisen, METALL, kopf - Y * 0.09, kopf + Y * 0.135, 0.038);
+            for s in [-1., 1.] {
+                w.rund(0.55, Eisen, METALL, kopf + V(0.385 * s, 0.075, 0.), kopf + V(0.425 * s, 0.075, 0.), 0.066);
+            }
+        }
     }
     if art != Haendlerwagen {
         return;

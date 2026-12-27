@@ -28,8 +28,9 @@ void vertex() {
 	float kamin = floor(nr / 34.0);
 	float wann = feuer + (kamin < 25.0 ? 1.4 + fract(kamin * 0.618) * 4.2 : 0.0);
 	float da = step(wann, uhr - t);
-	vec3 p = INSTANCE_CUSTOM.xyz + vec3(0.08 * t * t, 0.87 * t + 0.015 * t * t, 0.045 * t * t);
+	vec3 p = INSTANCE_CUSTOM.xyz + vec3(0.0, 0.87 * t + 0.015 * t * t, 0.0);
 	p.xz += wind * (5.6 * alter * alter + 0.75 * alter);
+	p.y -= 2.4 * smoothstep(0.9, 2.4, length(wind)) * alter * alter;
 	p.xz += vec2(sin(p.y * 2.0 + uhr), cos(p.y * 1.7 + uhr)) * 0.19 * alter + (z - 0.5) * 0.5 * alter;
 	vec3 v = transpose(achsen) * (p - auge) - fahrt;
 	weit = -(v.z + fahrt.z);

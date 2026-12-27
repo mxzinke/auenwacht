@@ -90,7 +90,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | Bewegung | Wo | Bestanden |
 |---|---|---|
 | `faellen`, `hacken`, `entasten` | Wald, Holzplatz | 25.12.2026 |
-| `saegen`, `haemmern` | Säge, Baustelle, Mauer | 25.12.2026 |
+| `saegen`, `saegen_zurueck` | Säge | 27.12.2026 |
+| `haemmern` | Baustelle, Mauer | 25.12.2026 |
 | `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 25.12.2026 |
 | `graben`, `pflastern` | Grube, Wege | 26.12.2026 |
 | `schmieden`, `gluehen`, `halten_zange`, `abschrecken` | Schmiede | 25.12.2026 |
@@ -149,7 +150,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `fuchs_stehen`, `fuchs_gehen`, `fuchs_rennen`, `fuchs_sitzen`, `fuchs_lesen` | Fuchs am Weg und im Lager | 25.12.2026 |
 | `katze_sitzen`, `katze_gehen`, `katze_traben`, `katze_rennen`, `katze_liegen`, `katze_fressen` | Hauskatze | 25.12.2026 |
 | `schaf_grasen`, `schaf_gehen`, `schaf_traben`, `schaf_stehen`, `schaf_geschoren_werden` | Weide | 25.12.2026 |
-| `ochse_stehen`, `ochse_gehen`, `ochse_grasen` | Gespanne, Händler | 25.12.2026 |
+| `ochse_stehen`, `ochse_gehen`, `ochse_ziehen`, `ochse_grasen`, `ochse_fressen`, `ochse_liegen` | Gespanne, Stall, Weide mit Bulle und Kälbern | 27.12.2026 |
 | `schwein_stehen`, `schwein_gehen`, `schwein_traben`, `schwein_wuehlen`, `schwein_grasen`, `schwein_fressen` | Hof | 25.12.2026 |
 | `reh_aesen`, `reh_aufmerken`, `reh_fliehen`, `reh_gehen`, `reh_stehen` | Waldrand | 25.12.2026 |
 | `huhn_stehen`, `huhn_picken`, `huhn_gehen`, `huhn_rennen`, `huhn_flattern` | Hof | 25.12.2026 |

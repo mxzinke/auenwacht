@@ -1,5 +1,6 @@
 //! Which movement belongs to what somebody does, and what is in the hands with it.
 use super::*;
+use regeln::werk::saegt;
 
 /// What one does on a bench.
 #[derive(Clone, Copy, PartialEq)]
@@ -247,6 +248,10 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             haelt = if l == regeln::festbau::Festlast::Banner { crate::festplatz::banner(welt, m) } else { crate::festplatz::lastbild(welt, l) };
         }
     }
+    // Up to the last pull no bucket comes into it.
+    if m.haltung == Haltung::Schoepfen && (zuletzt == "seilzug" || crate::festplatz::zur_hand(welt, m).is_some()) {
+        haelt = "seilzug";
+    }
     if let Some(h) = welt.stammhoehe(m) {
         // Low it lies in the arms, then on the shoulder, at last both hands push.
         let wie = match h {
@@ -462,6 +467,7 @@ pub(super) fn bewegung<'a>(
         Hacken if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Entasten(..)))) => "entasten",
         Hacken => "hacken",
         Ramme => "rammen",
+        Saegen if saegt(m).is_some_and(|s| s.1 < 0.) => "saegen_zurueck",
         Saegen => "saegen",
         Haemmern => "haemmern",
         Pflastern => "pflastern",

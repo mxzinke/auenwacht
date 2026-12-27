@@ -522,6 +522,9 @@ pub const OBST: usize = 5;
 pub fn laub(form: usize) -> bool {
     form < 9 || form >= OBST * 3
 }
+/// How high a grown tree of each kind is, and how far its boughs reach.
+pub const HOCH: [f32; 6] = [8.6, 7.9, 9.4, 11.8, 13.0, 4.7];
+pub const BREIT: [f32; 6] = [3.0, 3.6, 2.1, 2.5, 2.15, 1.9];
 pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
     let winter = (5..8).contains(&stufe);
@@ -529,8 +532,8 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let herbst = stufe >= HERBST;
     let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3, 0, 1, 2][stufe];
     let mut z = wuerfel(art, variante);
-    let h = [8.6, 7.9, 9.4, 11.8, 13.0, 4.7][art] * [1., 0.91, 1.08][variante];
-    let b = [3.0, 3.6, 2.1, 2.5, 2.15, 1.9][art] * [1., 1.13, 0.94][variante];
+    let h = HOCH[art] * [1., 0.91, 1.08][variante];
+    let b = BREIT[art] * [1., 1.13, 0.94][variante];
     let r = DICK[art];
     let holz = match art {
         2 => Color::from_rgb(1.35, 1.30, 1.18),

@@ -76,7 +76,7 @@ void fragment() {
             c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
         } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c,schneeton(),schnee*smoothstep(.35,.8,oben));
+        c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
     FOG=ferne;

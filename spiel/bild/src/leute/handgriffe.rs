@@ -55,7 +55,8 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Schuss => "bogen",
         Haltung::Abwehr => "schild",
         Haltung::Getroffen => "wunde",
-        Haltung::Schoepfen => "eimer",
+        // At the crown of the harvest there is a rope as well, but no bucket.
+        Haltung::Schoepfen if !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..)))) => "eimer",
         Haltung::Giessen => "guss",
         Haltung::Saeen => "saat",
         Haltung::Sicheln => "sichel",
@@ -103,6 +104,7 @@ pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
     }
     let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Stehen);
     let fass = noch(m, Haltung::Ablegen) > 0;
+    let salzt = fass && noch(m, Haltung::Kneten) > 0 && noch(m, Haltung::Einmaischen) == 0;
     if bewirtet(m) {
         return geht.then_some(Ware::Kohle);
     }
@@ -110,6 +112,8 @@ pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
         Haltung::Heben | Haltung::Ablegen if noch(m, Haltung::Saegen) > 0 => {
             (m.haltung == Haltung::Ablegen || m.haltung == Haltung::Heben || geht && noch(m, Haltung::Heben) == 0).then_some(Ware::Stamm)
         }
+        Haltung::Heben if salzt => (m.haltung == Haltung::Heben).then_some(Ware::Fisch),
+        Haltung::Ablegen if salzt => Some(Ware::Fisch),
         Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
         Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
         Haltung::Einmaischen if geht => Some(Ware::Korn),

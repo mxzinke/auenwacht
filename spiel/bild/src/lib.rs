@@ -2,6 +2,7 @@
 //!
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
+mod abdruck;
 mod ablage;
 mod aufbau;
 mod auftritt;
@@ -15,6 +16,7 @@ mod einfarbig;
 mod eisloch;
 mod fenster;
 mod festplatz;
+mod feuer;
 mod fleck;
 mod folgsam;
 mod formen;
@@ -56,6 +58,7 @@ mod requisiten;
 mod schau;
 mod schein;
 mod schirm;
+mod spaene;
 mod spiel;
 mod spur;
 mod spuren;
