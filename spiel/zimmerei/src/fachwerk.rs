@@ -394,6 +394,17 @@ pub fn knagge(w: &mut Werk, f: f32, c: V, p: V, aus: f32, hoch: f32, breit: f32)
 /// Upright boards with cut ends over the frame of the gable, a round window in the middle.
 pub fn brettergiebel(w: &mut Werk, a: f32, k: f32, vor: f32, balkon: bool, pfosten: &[f32]) {
     let h = TRAUFE;
+    let Some(platz) = bretterwand(w, a, k, vor, pfosten) else { return };
+    let r = 0.46;
+    let (von, lang) = if balkon { (0.1, platz - 0.36 - r) } else { (0.44, (platz - 0.7 - r).max(0.4)) };
+    rundfenster(w, V(0., h + von, vor + 0.1), r, lang, HOLZ * 0.72, false);
+    if !balkon && w.nah {
+        blumenkasten(w, V(0., h + von - 0.16, vor + 0.3), 1.0);
+    }
+}
+/// The boards alone. Tells how high the room between wall plate and collar is, if anything fits in there.
+pub fn bretterwand(w: &mut Werk, a: f32, k: f32, vor: f32, pfosten: &[f32]) -> Option<f32> {
+    let h = TRAUFE;
     let basis = a + 0.14;
     let spitze = h + basis * k;
     let z = Z * vor;
@@ -450,16 +461,7 @@ pub fn brettergiebel(w: &mut Werk, a: f32, k: f32, vor: f32, balkon: bool, pfost
             }
         }
     }
-    if spitze - h < 2.8 {
-        return;
-    }
-    let platz = kehl - h;
-    let r = 0.46;
-    let (von, lang) = if balkon { (0.1, platz - 0.36 - r) } else { (0.44, (platz - 0.7 - r).max(0.4)) };
-    rundfenster(w, V(0., h + von, vor + 0.1), r, lang, HOLZ * 0.72, false);
-    if !balkon && w.nah {
-        blumenkasten(w, V(0., h + von - 0.16, vor + 0.3), 1.0);
-    }
+    (spitze - h >= 2.8).then_some(kehl - h)
 }
 /// Warm orange boards.
 pub const GIEBEL: V = V(1.75, 0.72, 0.2);

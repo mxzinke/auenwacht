@@ -21,11 +21,18 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 for j in 0..18 {
                     let a = PI * j as f32 / 18.;
                     let b = a + PI / 18.;
-                    let punkt = |t: f32| p + V(t.cos() * 1.359, 1.42 + t.sin() * 1.359, 0.);
-                    let u = punkt(a);
-                    let v = punkt(b);
-                    w.balken(0.453, Bruchstein, STEIN * (1. + 0.19 * (a * 22.).cos()), u, v, 0.452, 0.375);
-                    w.flaeche(0.451, Bruchstein, STEIN, &[p + Y * 1.42, u, v]);
+                    // Cut as wedges, or every joint would gape at the back of the arch.
+                    let punkt = |t: f32, r: f32, z: f32| p + V(t.cos() * r, 1.42 + t.sin() * r, z);
+                    let c = STEIN * (1. + 0.19 * (a * 22.).cos());
+                    let (r, q, z) = (1.133, 1.585, 0.188);
+                    for f in [
+                        [punkt(a, r, z), punkt(a, q, z), punkt(b, q, z), punkt(b, r, z)],
+                        [punkt(a, q, z), punkt(a, q, -z), punkt(b, q, -z), punkt(b, q, z)],
+                        [punkt(b, r, z), punkt(b, r, -z), punkt(a, r, -z), punkt(a, r, z)],
+                    ] {
+                        w.flaeche(0.453, Bruchstein, c, &f);
+                    }
+                    w.flaeche(0.451, Bruchstein, STEIN, &[p + Y * 1.42, punkt(a, 1.359, 0.), punkt(b, 1.359, 0.)]);
                     let ruecken = |z: f32, t: f32| V(t.cos() * 1.46, 1.42 + t.sin() * 1.46, z);
                     w.flaeche(0.464, Bruchstein, STEIN, &[ruecken(1.91, a), ruecken(1.91, b), ruecken(0.87, b), ruecken(0.87, a)]);
                 }
@@ -59,7 +66,9 @@ fn boeschung(w: &mut Werk) {
         let z = -2.45 + 4.27 * v + 0.1 * (u * 5. + v * 3.).cos() + hinten * 0.12 * (u * 9.).sin();
         let k = (v * 1.2).min(1.);
         let rund = 1. - u.abs().powf(2.3);
-        let y = 3. * rund * k * k * (3. - 2. * k) - 0.26 * (1. - rund) - 0.26 * (1. - k);
+        // Its rim dives into the ground, or on a slope it would lie on the grass like a carpet.
+        let tief = |t: f32| 0.26 * t + 0.8 * t.powi(5);
+        let y = 3. * rund * k * k * (3. - 2. * k) - tief(1. - rund * k);
         V(x, y + 0.055 * (4.4 * u + 6. * v).sin() * rund, z)
     };
     // Where it is steep one sees earth, the crown is bleached by the sun.
@@ -88,6 +97,9 @@ fn boeschung(w: &mut Werk) {
             w.toene(Erde, &[ta, tb, tc]);
             w.gebogen(f, Erde, ta, &[a, c, d], &[na, nc, nd], 0.);
             w.toene(Erde, &[ta, tc, td]);
+            // Open turf is not the dark foot of a wall.
+            let erde = w.netze.iter_mut().find(|n| matches!(n.stoff, Erde | Eisen)).unwrap();
+            erde.farbe.iter_mut().rev().take(6).for_each(|c| c[3] = 1.);
             for _ in 0..if w.nah { 5 } else { 1 } {
                 let (u, v) = (w.los.zw(0., 1.), w.los.zw(0., 1.));
                 let p = if u < v { a + (b - a) * (v - u) + (c - a) * u } else { a + (d - a) * (u - v) + (c - a) * v };

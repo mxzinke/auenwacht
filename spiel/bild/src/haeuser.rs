@@ -9,6 +9,7 @@ use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
 mod form;
+mod planen;
 mod rauch;
 mod waren;
 use form::*;
@@ -273,6 +274,7 @@ impl Haeuser {
         schneestoff.set_shader_parameter("bild", &stoffe.bild());
         // The goods look for their shapes as soon as they are there.
         geraete_dazu(crate::festplatz::eigenes(&stoffe));
+        geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
             torlaute: vec![],
@@ -686,7 +688,7 @@ impl Haeuser {
             }
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
-                Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche => true,
+                Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => welt.haende(b.id) > 0,
             };
@@ -697,7 +699,7 @@ impl Haeuser {
                 Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => 1.,
                 Art::Mauer | Art::Eckturm => 0.8,
                 // A lamp for whoever comes late.
-                Art::Gaestehaus => 0.6,
+                Art::Gaestehaus | Art::Lager => 0.6,
                 // The light at the altar never goes out.
                 Art::Stadtkirche => 0.55,
                 // Somebody is at work in there.
@@ -866,6 +868,7 @@ impl Haeuser {
             self.maler.0 = Some(her);
             std::thread::spawn(move || hin.send(lichtkarte(&fenster, n)));
         }
+        self.waren.deckt(welt.zeit, dt);
         self.takt -= dt;
         if self.takt <= 0. {
             self.takt = 0.2;
