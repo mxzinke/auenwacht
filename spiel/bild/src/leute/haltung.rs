@@ -253,14 +253,21 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         haelt = "seilzug";
     }
     if let Some(h) = welt.stammhoehe(m) {
-        // Low it lies in the arms, then on the shoulder, at last both hands push.
-        let wie = match h {
-            h if h < 1.2 => ["halten", "halten"],
-            h if h < 2.2 => ["halten_schulter", "gehen_schulter"],
-            _ => ["klopfen", "schieben"],
-        };
-        clip = format!("{art}_{}", wie[(m.tempo > 0.05) as usize]);
+        // Where the hands go, greifen.rs knows.
+        clip = format!(
+            "{art}_{}",
+            if m.tempo <= 0.05 {
+                "stehen"
+            } else if h < 1.2 {
+                "gehen"
+            } else {
+                "schieben"
+            }
+        );
         haelt = "";
+    }
+    if m.am_band().is_some() {
+        clip = format!("{art}_{}", if m.tempo > 0.05 { "reigen" } else { "reigen_steht" });
     }
     // Only a find on the ground makes anybody bend down; the castle or a passer-by is looked up at.
     let fund = |v: &regeln::vorfall::Vorfall| matches!(v.was, regeln::vorfall::Sache::Fund | regeln::vorfall::Sache::Nachtsuche) && regeln::abstand(v.ort, m.ort) < 4.;

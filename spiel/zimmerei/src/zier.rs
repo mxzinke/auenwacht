@@ -37,6 +37,7 @@ pub enum Zier {
     Marktfaehnchen,
     Buehne,
     Maibaum,
+    Maikranz,
     Lichterkette,
     Kettenseil,
     Girlande,
@@ -95,7 +96,7 @@ pub enum Zier {
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 77] = [
+    pub const ALLE: [Self; 78] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -151,6 +152,7 @@ impl Zier {
         Marktfaehnchen,
         Buehne,
         Maibaum,
+        Maikranz,
         Lichterkette,
         Kettenseil,
         Girlande,
@@ -255,7 +257,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Marktglocke => [1.767, 0.924],
         Marktfaehnchen => [1.67, 0.46],
         Buehne => [4.67, 4.76],
-        Maibaum => [3.82, 3.82],
+        Maibaum => [1.4, 1.4],
+        Maikranz => [3.4, 3.4],
         Lichterkette => [8.0, 0.49],
         Kettenseil => [7.6, 0.4],
         Girlande => [0.3, 0.9],
@@ -337,6 +340,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Marktfaehnchen => fest::fahne(w, farbe),
             Buehne => fest::buehne(w, bau),
             Maibaum => fest::maibaum(w),
+            Maikranz => fest::maikranz(w),
             Lichterkette => fest::kette(w),
             Kettenseil => fest::kettenseil(w, bau),
             // With another seed what is brought before Christmas.

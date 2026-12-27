@@ -88,8 +88,7 @@ impl Figur {
         } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
             match m.plan.front() {
                 Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => {
-                    // From the shoulder it only goes down as far as the trestle.
-                    let ganz = if m.haltung == Haltung::Ablegen && noch(m, Haltung::Saegen) > 0 { BOCKTIEF } else { c.dauer };
+                    let ganz = nur_bis(m).filter(|_| m.haltung == Haltung::Ablegen).unwrap_or(c.dauer);
                     (ganz - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer
                 }
                 _ => 1.,

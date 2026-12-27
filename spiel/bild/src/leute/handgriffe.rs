@@ -10,8 +10,18 @@ pub(super) fn vom_bock<'a>(m: &Mensch, welt: &'a Welt) -> Option<&'a regeln::wel
 }
 /// Here `heben_bretter` has come up to the top of the trestle.
 pub(super) const BOCKZEIT: f32 = 0.78;
-/// And here `ablegen_schulter` has come down to it.
-pub(super) const BOCKTIEF: f32 = 0.52;
+/// So far down `ablegen` runs until the load stands on a trestle or on a table. Else it goes to the ground.
+pub(super) fn nur_bis(m: &Mensch) -> Option<f32> {
+    if noch(m, Haltung::Saegen) > 0 {
+        return Some(0.52);
+    }
+    // The sack comes from the shoulder, the basket is carried as low as the table.
+    auf_den_tisch(m).then(|| if noch(m, Haltung::Einschiessen) > 0 { 0.4 } else { 0.15 })
+}
+/// Flour or fish that is worked on the table, not a cask or a sheaf for the tun.
+fn auf_den_tisch(m: &Mensch) -> bool {
+    noch(m, Haltung::Ablegen) > 0 && noch(m, Haltung::Kneten) > 0 && noch(m, Haltung::Einmaischen) == 0
+}
 /// Where the trunk lies that is sawn next: on the heap, and on the trestle.
 pub(super) fn am_gestell(m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Transform3D, Transform3D)> {
     if noch(m, Haltung::Saegen) == 0 {
@@ -107,7 +117,7 @@ pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
     }
     let geht = matches!(m.haltung, Haltung::Gehen | Haltung::Stehen);
     let fass = noch(m, Haltung::Ablegen) > 0;
-    let salzt = fass && noch(m, Haltung::Kneten) > 0 && noch(m, Haltung::Einmaischen) == 0;
+    let roh = if noch(m, Haltung::Einschiessen) > 0 { Ware::Mehl } else { Ware::Fisch };
     if bewirtet(m) {
         return geht.then_some(Ware::Kohle);
     }
@@ -115,8 +125,8 @@ pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
         Haltung::Heben | Haltung::Ablegen if noch(m, Haltung::Saegen) > 0 => {
             (m.haltung == Haltung::Ablegen || m.haltung == Haltung::Heben || geht && noch(m, Haltung::Heben) == 0).then_some(Ware::Stamm)
         }
-        Haltung::Heben if salzt => (m.haltung == Haltung::Heben).then_some(Ware::Fisch),
-        Haltung::Ablegen if salzt => Some(Ware::Fisch),
+        Haltung::Heben if auf_den_tisch(m) => (m.haltung == Haltung::Heben).then_some(roh),
+        Haltung::Ablegen if auf_den_tisch(m) => Some(roh),
         Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
         Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
         Haltung::Einmaischen if geht => Some(Ware::Korn),
@@ -171,8 +181,11 @@ pub(super) fn eisen(m: &Mensch) -> Option<(&'static str, f32)> {
     };
     Some((if hitze > 0.01 { warm } else { kalt }, hitze))
 }
-/// What the peel is meant for next, from the table until the last loaf is in the basket.
+/// What the peel is meant for next, from the table until the last loaf is in the basket. Then it goes back to its post.
 pub(super) fn am_schieber(m: &Mensch) -> Option<Haltung> {
+    if let (Some(Tun::Geh(_)), Some(Tun::Tu(Haltung::Stehen, _, Wirkung::Werkt(_))), None) = (m.plan.front(), m.plan.get(1), m.plan.get(2)) {
+        return Some(Haltung::Stehen);
+    }
     let h = m.plan.iter().find_map(|t| if let Tun::Tu(h, _, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*h).filter(|h| *h != Haltung::Stehen) } else { None })?;
     matches!(h, Haltung::Einschiessen | Haltung::Ausbacken | Haltung::Abschieben).then_some(h)
 }

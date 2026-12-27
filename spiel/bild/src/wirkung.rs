@@ -362,6 +362,14 @@ impl Wirkung {
                             let r = 0.014 + self.z() * 0.012;
                             self.sende(Staub::Glut, ort, v, 0.6, r);
                         }
+                        (regeln::Art::Backstube, "tisch") if self.takt % 2 == 0 => {
+                            // The sack is emptied before the dough lies there.
+                            if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Kneten && m.seit < 0.7) {
+                                let v = h.lage.basis * Vector3::new(0.5 * self.z() - 0.25, 0.1 + 0.25 * self.z(), 0.4 * self.z() - 0.25);
+                                let r = 0.09 + 0.08 * self.z();
+                                self.sende(Staub::Mehl, p, v, 1., r);
+                            }
+                        }
                         (regeln::Art::Schmiede, "esse") => {
                             // The bellows drive them up in a bunch, in between one crackles now and then.
                             let zieht = welt.leute.iter().find(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Gluehen);
