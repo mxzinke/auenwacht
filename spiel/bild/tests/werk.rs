@@ -1,4 +1,4 @@
-use regeln::werk::{AMBOSS, BACKGANG, BRUCHPLATZ, HALDE, SACKPLATZ, TROG};
+use regeln::werk::{AMBOSS, BACKGANG, BRUCHPLATZ, HALDE, LAKE, SACKPLATZ, TROG};
 use regeln::{Art::*, Ort, Ware::*, Welt, abstand};
 use zimmerei::{Art as Z, Bau};
 
@@ -61,6 +61,7 @@ fn arbeit_am_werkstueck() {
         (Schmiede, (Schmiede.werkplatz().unwrap().0, AMBOSS), "amboss", 0.45),
         (Schmiede, (Schmiede.werkplatz().unwrap().0, TROG), "trog", 0.05),
         (Braukeller, Braukeller.werkplatz().unwrap(), "bottich", 0.01),
+        (Salzerei, LAKE, "lake", 0.01),
         (Muehle, SACKPLATZ, "sack", 0.01),
         (Backstube, ([0., 2.9], korb), "brot", 0.45),
     ] {

@@ -405,6 +405,8 @@ impl Figur {
                 let alt = match z.geraet.as_str() {
                     "schild" if matches!(m.rolle, Rolle::Raeuber(_)) => geraet("schild_alt"),
                     "schild" if bauernwehr => geraet("fassdeckel"),
+                    // Not beer but coarse salt comes off this ladle.
+                    "bierstrahl" if m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.art == Art::Salzerei) => geraet("salzprise"),
                     _ if ernte => geraet("kohl_hand"),
                     _ => None,
                 };
