@@ -41,7 +41,10 @@ pub fn godots() -> Option<Gd<CameraAttributesPractical>> {
 /// How far the blur reaches, as a part of the height of the picture: the same on every screen, and also where the chip enlarges a smaller one.
 const WEICH: f32 = 0.0045;
 /// To try out: so many times as much.
-pub static STAERKE: Mutex<f32> = Mutex::new(1.);
+static STAERKE: Mutex<f32> = Mutex::new(1.);
+pub fn staerke() -> std::sync::MutexGuard<'static, f32> {
+    STAERKE.lock().unwrap_or_else(|e| e.into_inner())
+}
 
 struct Werk {
     schritte: Vec<(Rid, Rid)>,
@@ -91,7 +94,7 @@ impl ICompositorEffect for Linse {
         for z in [gross.x, gross.y, zeilen] {
             wie.extend(z.to_le_bytes());
         }
-        for z in [WEICH * gross.y as f32 * *STAERKE.lock().unwrap(), w.ab, w.bis, w.nah, w.fern, w.vorn] {
+        for z in [WEICH * gross.y as f32 * *staerke(), w.ab, w.bis, w.nah, w.fern, w.vorn] {
             wie.extend(z.to_le_bytes());
         }
         let liste = chip.compute_list_begin();
