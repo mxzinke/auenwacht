@@ -352,7 +352,7 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
     use std::collections::HashMap;
     let ecke = |n: &Netz, i: u32| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]);
     let feld = |x: f32| (x * 2.).floor() as i32;
-    let mut decken: HashMap<(i32, i32), Vec<[V; 3]>> = HashMap::new();
+    let mut decken: HashMap<(i32, i32), Vec<([V; 3], bool)>> = HashMap::new();
     for n in netze.iter().filter(|n| n.stoff != Pflanze) {
         for d in n.index.as_chunks::<3>().0 {
             let p = d.map(|i| ecke(n, i));
@@ -364,14 +364,14 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             let ((x0, x1), (z0, z1)) = (spanne(p.map(|p| p.0)), spanne(p.map(|p| p.2)));
             for x in x0..=x1 {
                 for z in z0..=z1 {
-                    decken.entry((x, z)).or_default().push(p);
+                    decken.entry((x, z)).or_default().push((p, n.stoff == Balken));
                 }
             }
         }
     }
-    let zu = |q: V| {
+    let ueber = |q: V, latten: bool| {
         decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
-            v.iter().any(|[a, b, c]| {
+            v.iter().filter(|d| latten || !d.1).any(|([a, b, c], _)| {
                 let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
                 let (r, s, t) = (k(b, c), k(c, a), k(a, b));
                 let summe = r + s + t;
@@ -379,6 +379,7 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             })
         })
     };
+    let zu = |q: V| ueber(q, true);
     netze
         .iter()
         .map(|n| {
@@ -393,7 +394,8 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                 }
                 if n.getreten(f[0][0] as usize) {
                     // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
-                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i)));
+                    // A single timber above keeps nothing off it.
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = ueber(ecke(n, i), false));
                     continue;
                 }
                 let proben = f.iter().flat_map(|d| {

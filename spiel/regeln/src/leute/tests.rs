@@ -267,7 +267,7 @@ fn am_saegebock_kommt_jeder_vorbei() {
     w.leute[0].plan = [Tun::Tu(Haltung::Saegen, 999., Wirkung::Nichts)].into();
     let (mut fest, mut zahl) = (Vec::new(), 0);
     // From all round the trestle; the fields under it are closed.
-    for (k, q) in (0..9).flat_map(|k| (0..9).map(move |q| (k, q))) {
+    for (k, q) in (0..11).flat_map(|k| (0..9).map(move |q| (k, q))) {
         let (von, ziel) = (bei(-1.7 + 0.35 * k as f32, -2.9 + 0.2 * q as f32), bei(0., 9.));
         if !w.karte.frei(von) || !w.karte.gut(ziel) {
             continue;
@@ -294,6 +294,37 @@ fn am_saegebock_kommt_jeder_vorbei() {
         }
     }
     assert!(w.wer(a).is_some() && zahl > 40 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
+}
+/// The saw goes along the trunk with him who leads it, and comes back out of its cut before the boards are taken off.
+#[test]
+fn der_saeger_geht_mit_dem_schnitt() {
+    let mut w = Welt::neu(1);
+    w.zeit = 0.3 * crate::TAG as f64;
+    w.land.baeume.clear();
+    let id = w.stelle_hin(Saege, [25., 26.], 0.4);
+    w.bau_mut(id).unwrap().lager[Stamm] = 3;
+    w.nach_dem_laden();
+    let b = w.bau(id).unwrap().clone();
+    let m = &mut w.leute[1];
+    (m.ort, m.drin, m.arbeit, m.plan) = (b.welt([-1.3, 0.3]), None, Some(id), b.griffe(46., 1., Wirkung::Rezept(id)).into());
+    let wer = m.id;
+    let (von, bis) = (b.welt([crate::werk::SCHNITT[0], 0.2]), b.welt([crate::werk::SCHNITT[1], 0.2]));
+    let (mut weit, mut sprung, mut zuletzt) = (0f32, 0f32, None);
+    for _ in 0..900 {
+        w.schritt();
+        let m = w.wer(wer).unwrap();
+        if m.haltung == Haltung::Saegen {
+            weit = weit.max(abstand(m.ort, von));
+            if let Some(o) = zuletzt {
+                sprung = sprung.max(abstand(o, m.ort));
+            }
+            zuletzt = Some(m.ort);
+        } else if zuletzt.is_some() {
+            break;
+        }
+    }
+    assert!((weit - abstand(von, bis)).abs() < 0.02 && sprung < 0.05, "er kommt {weit:.2} m weit, mit einem Satz von {sprung:.2} m");
+    assert!(abstand(zuletzt.unwrap(), von) < 0.05);
 }
 /// One piece of a wall is still to be built, and more come to help than have room beside it.
 #[test]

@@ -406,8 +406,8 @@ impl Werk {
     }
     /// Replaces the picture coordinates of the face laid last.
     pub fn bild(&mut self, s: Stoff, uv: &[[f32; 2]]) {
-        // Cloth and leaves share a mesh, see `gebogen`.
-        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Tuch && n.stoff == Pflanze).unwrap();
+        // Cloth and leaves share a mesh, iron and earth too, see `gebogen`.
+        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Tuch && n.stoff == Pflanze || s == Erde && n.stoff == Eisen).unwrap();
         let i = n.uv.len() - uv.len();
         // Straw is shown at half scale, count its bundles as whole ones.
         let k = if s == Stroh { 2. } else { 1. };

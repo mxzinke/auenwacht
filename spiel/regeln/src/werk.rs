@@ -10,7 +10,7 @@ impl Art {
     pub fn werkplatz(self) -> Option<(Ort, Ort)> {
         Some(match self {
             Holzfaeller => ([0.3, 0.6], [0.3, -0.455]),
-            Saege => ([0., 0.2], [0., -0.48]),
+            Saege => ([SCHNITT[0], 0.2], [SCHNITT[0], BOCK[1]]),
             Schmiede => ([0.2, 0.2], [0.2, -1.]),
             Backstube => ([-1.15, 2.36], [-1.15, 3.08]),
             Salzerei => ([-0.35, 0.55], [-0.35, 1.085]),
@@ -48,6 +48,11 @@ pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
 /// From the middle of a hole to whoever digs it.
 const GRABWEIT: f32 = 0.75;
+/// The middle of the trunk on the two trestles of the saw, and of the boards that lie there afterwards.
+pub const BOCK: Ort = [0.22, -0.48];
+/// The sawyer goes sideways along it with the cut: from here to there, and at last the saw is drawn back out of the kerf.
+pub const SCHNITT: [f32; 2] = [-1.04, -0.2];
+pub const ZURUECK: f32 = 3.6;
 /// Top of the trestle in the saw pit's yard.
 pub const BOCKHOCH: f32 = 0.79;
 /// So long a trunk takes from the shoulder down onto it.
@@ -61,6 +66,13 @@ pub const LEERGUT: Ort = [-0.93, 2.2];
 const VOR: f32 = 0.48;
 /// Fish that fill a basket.
 pub const KORBVOLL: u8 = 3;
+
+/// How far along the cut the sawyer stands, 0 to 1, and how fast he goes along it, in metres a second. Below zero on his way back.
+pub fn saegt(m: &Mensch) -> Option<(f32, f32)> {
+    let Some(&Tun::Tu(Haltung::Saegen, dauer, Wirkung::Rezept(_))) = m.plan.front().filter(|_| m.haltung == Haltung::Saegen) else { return None };
+    let (hin, weit) = ((dauer - ZURUECK).max(1.), SCHNITT[1] - SCHNITT[0]);
+    Some(if m.seit < hin { (m.seit / hin, weit / hin) } else { ((1. - (m.seit - hin) / ZURUECK).max(0.), -weit / ZURUECK) })
+}
 
 impl Bau {
     pub fn werk(&self) -> Option<(Ort, Ort)> {
@@ -202,10 +214,10 @@ impl Bau {
             }
             Steinbruch => vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh, fertig)],
             Saege => {
-                // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front.
+                // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front. It is ripped lengthwise, from its left end.
                 let (o, z) = self.werk().unwrap();
                 let (heap, sieht) = self.eingabe(Stamm).unwrap();
-                let um = [[-1.38, 0.3], [-1.38, -1.3]];
+                let um = [[-1.3, 0.3], [-1.3, -1.3]];
                 vec![
                     geh(um[0]),
                     geh(um[1]),
@@ -214,11 +226,12 @@ impl Bau {
                     tu(Haltung::Heben, 1.4),
                     geh(um[1]),
                     geh(um[0]),
-                    Tun::Geh(o),
+                    geh([BOCK[0], 0.2]),
                     schau([-2., 0.2]),
                     tu(Haltung::Ablegen, AUF_DEN_BOCK),
+                    Tun::Geh(o),
                     Tun::Schau(z),
-                    Tun::Tu(Haltung::Saegen, (dauer - 11.) * zaeh, fertig),
+                    Tun::Tu(Haltung::Saegen, (dauer - 13.) * zaeh, fertig),
                 ]
             }
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
@@ -261,7 +274,7 @@ impl Welt {
         let b = self.bau(id).unwrap();
         let (o, z) = b.ausgabe(w).unwrap_or((b.tuer(), b.ort));
         let hand = w.last().min(n);
-        let z_bock = b.werk().map_or(b.ort, |w| w.1);
+        let z_bock = b.welt(BOCK);
         let b = b.clone();
         self.mache(w, n);
         m.traegt = Some((w, hand));

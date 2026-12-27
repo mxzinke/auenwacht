@@ -124,22 +124,31 @@ fn holzfaeller(w: &mut Werk, bau: &mut Bau) {
     }
     bau.platz("stapel", m + Y * 0.164, 0.);
 }
+/// Two sawhorses with the trunk across them. Its left end lies free: there the saw goes in.
 fn saege(w: &mut Werk, bau: &mut Bau) {
-    let m = V(0., 0.04, -0.48);
-    for r in [-1., 1.] {
-        let p = m + X * (r * 0.93);
+    let m = V(0.22, 0.04, -0.48);
+    for x in [-0.2, 0.78] {
+        let p = m + X * x;
+        w.block(0.944, Balken, EICHE, p + Y * 0.67, V(0.13, 0.15, 0.66));
+        for (r, s) in [(-1., -1.), (-1., 1.), (1., -1.), (1., 1.)] {
+            w.brett(0.931, EICHE, p + V(0.13 * r, 0., 0.33 * s), p + V(0.02 * r, 0.64, 0.19 * s), 0.085);
+        }
+        // Pegs keep it from rolling.
         for s in [-1., 1.] {
-            let o = p + X * (0.068 * s);
-            w.brett(0.931, EICHE, o + Z * (0.518 * s), o + V(0., 1.146, -0.295 * s), 0.126);
+            let q = p + V(0., 0.72, 0.152 * s);
+            w.rund(0.95, Balken, HOLZ, q, q + V(0., 0.16, 0.012 * s), 0.022);
         }
-        let q = p + Y * 0.732;
-        if w.nah {
-            w.rund(0.944, Eisen, METALL, q - X * 0.168, q + X * 0.168, 0.048);
-        }
-        w.brett(1., EICHE, m + V(-1.11, 0.245, 0.378 * r), m + V(1.11, 0.245, 0.378 * r), 0.123);
+    }
+    for s in [-1., 1.] {
+        let q = m + V(0., 0.2, 0.29 * s);
+        w.balken(0.936, Balken, EICHE, q - X * 0.3, q + X * 0.88, 0.09, 0.05);
     }
     bau.platz("bock", m + Y * 0.866, 0.);
-    bau.platz("saegenhaken", m + V(1.06, 0.775, 0.), 0.);
+    // A rail along the side; at it the frame saw leans, and the slabs lie before it.
+    let a = bau.mass[0] / 2. - 0.16;
+    let e = bau.mass[1] / 2. - 0.16;
+    w.balken(0.41, Balken, EICHE, V(-a, 1.07, 0.), V(-a, 1.07, e), 0.12, 0.1);
+    bau.platz("saegenlehne", V(-a + 0.069, 1.085, 0.79), 0.);
     for r in [-1., 1.] {
         let p = V(0.959 * r, 0.114, -1.95);
         w.brett(0.944, EICHE, p - Z * 0.46, p + Z * 0.46, 0.148);

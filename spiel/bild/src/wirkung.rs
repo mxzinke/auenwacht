@@ -350,10 +350,18 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
-                        (regeln::Art::Saege, "bock") if self.takt % 3 == 0 && tut(b.id, Haltung::Saegen) => {
-                            for _ in 0..5 {
-                                let v = Vector3::new(self.z() - 0.5, self.z() + 0.38, self.z() - 0.5);
-                                self.sende(Staub::Saegemehl, p, v, 0.48, 0.028);
+                        (regeln::Art::Saege, "bock") => {
+                            // It trickles from under the trunk where the teeth are, while they go down.
+                            let saeger = welt.leute.iter().find(|m| m.arbeit == Some(b.id) && regeln::werk::saegt(m).is_some_and(|s| s.1 > 0.));
+                            let Some((q, zeit)) = saeger.and_then(|m| Some((leute.ort(m.id)?, leute.zeit(m.id)?))) else { continue };
+                            if (zeit * 3. / 4.2).fract() > 0.55 {
+                                continue;
+                            }
+                            let ort = q + h.lage.basis * Vector3::new(0.09, 0.71, -0.68);
+                            for _ in 0..4 {
+                                let v = h.lage.basis * Vector3::new(0.35 * self.z() - 0.3, -0.5 * self.z(), 0.5 * self.z() - 0.25);
+                                let o = ort + Vector3::UP * (0.05 * self.z());
+                                self.sende(Staub::Saegemehl, o, v, 0.36, 0.022);
                             }
                         }
                         _ => {}

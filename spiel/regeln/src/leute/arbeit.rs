@@ -683,7 +683,11 @@ impl Welt {
         }
         let Tun::Tu(h, d, w) = p[i] else { return };
         let dauer = if tag == beginn { 12. } else { 6. };
-        if matches!(w, Rezept(_) | Werkt(_) | Spalten(_) | Brocken(_)) {
+        if h == Haltung::Saegen {
+            // The saw stays in its cut: he asks before the first stroke, and is as slow at it as the others.
+            p[i] = Tun::Tu(h, d * 1.2, w);
+            p.insert(i, Tun::Tu(Haltung::Suchen, dauer, Nichts));
+        } else if matches!(w, Rezept(_) | Werkt(_) | Spalten(_) | Brocken(_)) {
             p[i] = Tun::Tu(h, d * 0.6, w);
             p.insert(i, Tun::Tu(Haltung::Suchen, dauer, Nichts));
             p.insert(i, Tun::Tu(h, d * 0.6, Nichts));

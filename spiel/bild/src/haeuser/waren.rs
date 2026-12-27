@@ -266,10 +266,9 @@ impl Waren {
             for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
                 let boden = lage(d.ort, welt.land.y(d.ort) + welt.belaghoehe(d.ort), d.dreh);
                 if d.hoch > 0. {
-                    // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
-                    let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
-                    let b = Basis::from_axis_angle(Vector3::UP, -std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
-                    let mitte = Vector3::new(x, d.hoch + 0.05 + y, 0.);
+                    // Boards on the trestle, as long as they go on the shoulder: one upon the other between the pegs, as they lay in the trunk.
+                    let b = Basis::from_axis_angle(Vector3::UP, [0.012, -0.02, 0.016][i % 3] - std::f32::consts::FRAC_PI_2) * Basis::from_scale(Vector3::new(1.5, 0.52, 1.));
+                    let mitte = Vector3::new([0.004, -0.012, 0.01][i % 3], d.hoch + 0.05 + 0.104 * i as f32, 0.);
                     orte[d.ware as usize].push((boden * Transform3D::new(b, mitte - b * Vector3::new(0.18, 0., 0.)), false));
                     continue;
                 }
