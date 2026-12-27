@@ -43,7 +43,6 @@ pub fn weberei(w: &mut Werk, z: f32) {
     let n = kreis(BLICK);
     w.lokal(ORT, V(n.2, 0., -n.0), stuhl);
     garne(w, V(-0.28, 2.02, z + 0.03));
-    korb(w, V(1., 0., z + 0.34), 0.19);
     // The one finished last airs on the pole beside the door, see `teppich`.
     let p = V(3.17, 2.3, z + 0.17);
     for r in [-1., 1.] {
@@ -61,7 +60,7 @@ pub fn teppich(w: &mut Werk, muster: usize) {
     });
 }
 /// The counter under the awning, `p` on the ground in its middle: bolts of cloth, folded pieces and the shears of the tailor,
-/// a pair of shoes, a jug, and two buckets of the cooper below.
+/// a pair of shoes and a jug. The buckets of the cooper below stand on the ground, see `Spur::Eimer`.
 pub fn auslage(w: &mut Werk, p: V) {
     let oben = p + Y * 0.935;
     for (x, y, d, r, c) in [(-0.33, 0.085, -0.06, 0.085, KRAPP), (-0.33, 0.078, -0.24, 0.078, WAID), (-0.31, 0.215, -0.15, 0.075, WAU)] {
@@ -90,8 +89,10 @@ pub fn auslage(w: &mut Werk, p: V) {
         w.lokal(oben + V(x, 0., 0.2), kreis(a), schuh);
     }
     krug(w, oben + V(0.52, 0., -0.24));
-    brunnen::eimer(w, 0.98, p + V(-0.3, 0., 0.02), 1.15);
-    brunnen::eimer(w, 0.982, p + V(0.16, 0., -0.1), 0.9);
+    // Before the house the ground may lie lower than its floor.
+    for (x, d) in [(-1., -1.), (1., -1.), (-1., 1.), (1., 1.)] {
+        w.pfahl(0.943, p + V(0.476 * x, -0.4, 0.302 * d), 0.4, 0.115);
+    }
 }
 /// Lies flat, the points along +x.
 fn schere(w: &mut Werk) {
@@ -127,9 +128,10 @@ fn krug(w: &mut Werk, p: V) {
 /// The warp hangs from the beam, weighed down with rings of clay. +z looks at the weaver.
 fn stuhl(w: &mut Werk) {
     let b = HALB + 0.13;
+    // Its feet reach the ground, even where that lies lower than the floor of the house.
     for r in [-1., 1.] {
-        w.balken(0.945, Balken, EICHE, V(r * b, 0., -0.05), V(r * b, 2.02, -0.05), 0.095, 0.095);
-        w.balken(0.946, Balken, EICHE * 0.9, V(r * b, 1.45, -0.09), V(r * b, 0., -0.44), 0.065, 0.065);
+        w.balken(0.945, Balken, EICHE, V(r * b, -0.4, -0.05), V(r * b, 2.02, -0.05), 0.095, 0.095);
+        w.balken(0.946, Balken, EICHE * 0.9, V(r * b, 1.45, -0.09), V(r * b, -0.4, -0.537), 0.065, 0.065);
         // Forks for the beam above and for the heddle rod.
         w.balken(0.948, Balken, EICHE * 1.1, V(r * b, 1.8, -0.02), V(r * b, 1.89, 0.09), 0.06, 0.05);
         w.balken(0.948, Balken, EICHE * 1.1, V(r * b, 0.9, -0.02), V(r * b, 0.94, 0.1), 0.045, 0.045);
@@ -198,7 +200,7 @@ fn strang(w: &mut Werk, o: V, c: V, l: f32) {
     w.kranz(0.97, Tuch, c * 0.7, o - Y * (l + 0.02), &[(0.02, 0.), (0.03, 0.025), (0.022, 0.05)], 6);
 }
 /// A basket of wound yarn.
-fn korb(w: &mut Werk, k: V, r: f32) {
+pub fn korb(w: &mut Werk, k: V, r: f32) {
     w.kranz(0.959, Stroh, STROH * 0.7, k, &[(r * 0.75, 0.), (r, 0.12), (r * 1.06, 0.25), (r * 0.98, 0.27), (r * 0.9, 0.21), (0., 0.19)], if w.nah { 14 } else { 6 });
     for j in 0..if w.nah { 9 } else { 0 } {
         let c = [KRAPP, WAID, NATUR, WAU, MOOS][j % 5];

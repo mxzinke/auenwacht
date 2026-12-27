@@ -114,7 +114,11 @@ impl Figur {
         }
         if m.wer == Wer::Frau {
             // With shorter legs one sits further towards the edge, that the skirt falls before it.
-            p += Vector3::new(blick.sin(), 0., blick.cos()) * self.hub * 0.9;
+            // Up again, one stays there until one walks off, or the bench would be in the calves.
+            if m.haltung != Haltung::Aufstehen {
+                self.vor += (if bank { 0.1 } else { 0. } - self.vor).clamp(-0.09 * dt, 0.09 * dt);
+            }
+            p += Vector3::new(blick.sin(), 0., blick.cos()) * self.vor;
         }
         if paarplatz.is_some() || self.tanz != Vector3::ZERO || self.dreh != 0. {
             let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - blick));
