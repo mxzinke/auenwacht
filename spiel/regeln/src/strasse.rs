@@ -53,6 +53,17 @@ impl Bruecke {
     pub fn lang(&self) -> f32 {
         abstand(self.von, self.nach)
     }
+    /// What runs along both sides of a deck, as place, turn and size, a little thicker than it is. A ford has nothing.
+    pub fn gelaender(&self) -> impl Iterator<Item = (Ort, f32, Ort)> + use<> {
+        let b = *self;
+        let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]);
+        b.decke.into_iter().flat_map(move |d| {
+            [-1., 1.].map(|r| {
+                let q = r * d.breite() / 2.;
+                ([(b.von[0] + b.nach[0]) / 2. + q * dreh.cos(), (b.von[1] + b.nach[1]) / 2. - q * dreh.sin()], dreh + std::f32::consts::FRAC_PI_2, [b.lang() + 0.3, 0.4])
+            })
+        })
+    }
     /// Metres along and across.
     fn lage(&self, p: Ort) -> (f32, f32) {
         let l = self.lang().max(0.1);
@@ -1116,6 +1127,11 @@ impl Welt {
                 }
             }
         }
+        // Nobody walks through a parapet: where there is another one the ways are looked for anew.
+        let gelaender = |b: &[Bruecke]| b.iter().flat_map(|b| b.gelaender()).collect::<Vec<_>>();
+        if gelaender(&self.bruecken) != gelaender(&aus) {
+            self.hof_geaendert();
+        }
         self.bruecken = aus;
     }
     pub fn bruecken(&self) -> &[Bruecke] {
@@ -1181,6 +1197,31 @@ impl Welt {
     }
 }
 
+/// Whoever goes over a bridge comes by its ends, not through the railing.
+#[test]
+fn niemand_geht_durch_das_gelaender() {
+    let mut w = Welt::neu(5008);
+    let (p, r) = w
+        .land
+        .laeufe
+        .iter()
+        .flat_map(|l| l.windows(3))
+        .map(|q| ([q[1][0], q[1][1]], (q[2][0] - q[0][0]).atan2(q[2][1] - q[0][1])))
+        .find(|(p, _)| w.land.im_bach(*p) && w.land.gebiete[w.land.gebiet(*p)].eigen)
+        .expect("kein Bach");
+    let ort = |s: f32, q: f32| [p[0] + s * r.cos() + q * r.sin(), p[1] - s * r.sin() + q * r.cos()];
+    for decke in [Decke::Kies, Decke::Pflaster] {
+        w.land.strasse_legen(&gleichmaessig(&[ort(-8., 0.), ort(8., 0.)], 1.), decke);
+        w.bruecken_neu();
+        w.schritt();
+        let b = *w.bruecken().iter().find(|b| b.decke == Some(decke)).expect("keine Brücke");
+        for (von, nach) in [(ort(-6., 3.), ort(6., -3.)), (ort(-6., -4.), ort(6., 4.)), (ort(-6., 0.), ort(6., 0.))] {
+            let weg = w.karte.suche(von, nach).expect("kein Weg hinüber");
+            let ganz: Vec<Ort> = [von].into_iter().chain(weg).collect();
+            assert!(ganz.windows(2).all(|s| b.gelaender().all(|g| !crate::weg::kreuzt(s[0], s[1], &g))), "durch das Geländer: {ganz:?}");
+        }
+    }
+}
 /// The quick look with the circles sees the same as turning every house.
 #[test]
 fn die_schnelle_sperre_sperrt_dasselbe() {

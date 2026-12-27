@@ -1,11 +1,12 @@
 //! cargo run --release --example bruecke -- IN.json OUT.json [DAYS] [N] [pflaster] [bei X Z]
 //! Lays a gravel way (or a paved one) over the N-th nearest stretch of brook, near the castle or near X Z, gives what it takes and lets the village build the bridge.
 //! A number instead of IN.json is a new valley from that seed; in one with a river the shallows count as brook, too.
-//! Without OUT.json it only lists what crosses water there, `bruecke -- IN.json wer HOURS` says who goes over it in that time.
+//! Without OUT.json it only lists what crosses water there, `bruecke -- IN.json wer HOURS` says who goes over it in that time, and whether anybody walked through a parapet.
 //! With `Ochse OUT.json 7` behind it (or Karre, Hand) it stops and saves as soon as one of these is 7 m before a bridge, with `Furt` before the metres before a ford.
 use regeln::*;
 fn verkehr(w: &mut Welt, stunden: f64, halt: &[String]) {
     let mut war = std::collections::HashSet::new();
+    let (mut hindurch, mut drueber) = (0, 0);
     let ende = w.zeit + stunden / 24. * TAG as f64;
     while w.zeit < ende {
         let vorher: Vec<_> = w.leute.iter().map(|l| (l.id, l.ort)).collect();
@@ -14,6 +15,12 @@ fn verkehr(w: &mut Welt, stunden: f64, halt: &[String]) {
             let m = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
             for l in w.leute.iter().filter(|l| l.drin.is_none() && l.id != 0) {
                 let weit = abstand(l.ort, m);
+                if weit < b.lang() && b.decke.is_some() {
+                    let vor = vorher.iter().find(|(id, _)| *id == l.id).map_or(l.ort, |v| v.1);
+                    // The middle line of the parapet itself.
+                    let duenn = |(o, dreh, mass): (Ort, f32, Ort)| (o, dreh, [mass[0] - 0.3, 0.02]);
+                    hindurch += b.gelaender().any(|g| abstand(vor, l.ort) > 0. && weg::kreuzt(vor, l.ort, &duenn(g))) as u32;
+                }
                 if let [was, aus, rest @ ..] = halt {
                     let vor = rest.last().and_then(|x| x.parse().ok()).unwrap_or(7.);
                     let naeher = vorher.iter().any(|(id, o)| *id == l.id && abstand(*o, m) > weit);
@@ -24,6 +31,7 @@ fn verkehr(w: &mut Welt, stunden: f64, halt: &[String]) {
                     }
                 }
                 if weit < 0.8 && war.insert((l.id, i)) {
+                    drueber += b.decke.is_some() as u32;
                     println!(
                         "{:.2} Uhr, {:?} {} {:?} {:?}, {:?} bei {:.1} {:.1}, Boden {:.2}",
                         w.stunde(),
@@ -42,6 +50,7 @@ fn verkehr(w: &mut Welt, stunden: f64, halt: &[String]) {
             }
         }
     }
+    println!("{drueber} über eine Brücke, {hindurch} durch ihr Geländer");
 }
 fn liste(w: &Welt) {
     for (b, bis) in w.bruecken().iter().map(|b| (*b, 1.)).chain(w.bruecken_im_bau()) {

@@ -329,12 +329,16 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let n = b.fehlt(Ware::Stein) as f32 / b.preis()[Ware::Stein].max(1) as f32;
         let da = 1. - n;
         for (k, z, s, bis) in [(0, Zier::Sandhaufen, 0.36, 1.), (1, Zier::Steinstapel, 0.62, if da > 0. { (da - b.fortschritt * 0.8).clamp(0.12, 1.) } else { 0. })] {
-            let (m, dreh) = punkt(&b.zug, l * s);
-            let platz = [1., -1.].map(|r| {
-                let (q, w) = (dreh + r * QUER, b.decke.breite() / 2. + 1.);
-                ([m[0] + q.sin() * w, m[1] + q.cos() * w], q)
+            // Where the road goes over a brook they lie on the bank before it.
+            let platz = [0., 0.12, -0.12, 0.24, -0.24].into_iter().flat_map(|d| {
+                let (m, dreh) = punkt(&b.zug, l * (s + d));
+                [1., -1.].map(|r| {
+                    let (q, w) = (dreh + r * QUER, b.decke.breite() / 2. + 1.);
+                    ([m[0] + q.sin() * w, m[1] + q.cos() * w], q)
+                })
             });
-            if let Some((o, q)) = platz.into_iter().find(|(o, _)| welt.strasse_frei(*o).is_ok() && welt.karte_frei(*o) && welt.land.fest(*o) == 0) {
+            let frei = |o: Ort| welt.strasse_frei(o).is_ok() && welt.karte_frei(o) && welt.land.fest(o) == 0 && !welt.land.im_bach(o) && !welt.land.am_bach(o, 0.5);
+            if let Some((o, q)) = platz.into_iter().find(|(o, _)| frei(*o)) {
                 her(3 << 40 | (b.id as u64) << 4 | (8 + k), Was::Zier(z), k, o, q, 7., bis);
             }
         }
@@ -801,7 +805,7 @@ impl Aufbauten {
             feuer,
             glut: if sofort && brennt && (!gross || johannis(welt).is_some_and(|h| h <= 0.)) { 1. } else { 0. },
             brennt,
-            steht: if sofort { 1. } else { 0. },
+            steht: if sofort { s.bis } else { 0. },
             ziel: 0.,
             zeit: s.zeit,
             holz: 1.,
