@@ -1219,6 +1219,11 @@ fn niemand_geht_durch_das_gelaender() {
             let weg = w.karte.suche(von, nach).expect("kein Weg hinüber");
             let ganz: Vec<Ort> = [von].into_iter().chain(weg).collect();
             assert!(ganz.windows(2).all(|s| b.gelaender().all(|g| !crate::weg::kreuzt(s[0], s[1], &g))), "durch das Geländer: {ganz:?}");
+            // A wagon trails behind: it keeps off the pillars, too.
+            let weg = w.karte.fuer_wagen().laufweg(von, nach).expect("kein Weg für den Wagen");
+            let ganz: Vec<Ort> = [von].into_iter().chain(weg).collect();
+            let breit = |g: (Ort, f32, Ort)| (g.0, g.1, [b.lang() + 0.5, 0.8]);
+            assert!(ganz.windows(2).all(|s| b.gelaender().all(|g| !crate::weg::kreuzt(s[0], s[1], &breit(g)))), "der Wagen streift die Brücke {b:?}: {ganz:?}");
         }
     }
 }

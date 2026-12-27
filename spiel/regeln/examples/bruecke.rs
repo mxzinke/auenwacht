@@ -19,7 +19,10 @@ fn verkehr(w: &mut Welt, stunden: f64, halt: &[String]) {
                     let vor = vorher.iter().find(|(id, _)| *id == l.id).map_or(l.ort, |v| v.1);
                     // The middle line of the parapet itself.
                     let duenn = |(o, dreh, mass): (Ort, f32, Ort)| (o, dreh, [mass[0] - 0.3, 0.02]);
-                    hindurch += b.gelaender().any(|g| abstand(vor, l.ort) > 0. && weg::kreuzt(vor, l.ort, &duenn(g))) as u32;
+                    if abstand(vor, l.ort) > 0. && b.gelaender().any(|g| weg::kreuzt(vor, l.ort, &duenn(g))) {
+                        hindurch += 1;
+                        println!("{:.2} Uhr, {:?} {} {:?} {:?} durch das Geländer bei {:.1?}, Ziel {:?}", w.stunde(), l.wer, l.id, l.fuhre, l.haltung, l.ort, l.plan.front());
+                    }
                 }
                 if let [was, aus, rest @ ..] = halt {
                     let vor = rest.last().and_then(|x| x.parse().ok()).unwrap_or(7.);
@@ -56,7 +59,7 @@ fn liste(w: &Welt) {
     for (b, bis) in w.bruecken().iter().map(|b| (*b, 1.)).chain(w.bruecken_im_bau()) {
         let m = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
         let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]).to_degrees();
-        let tief = (0..=20).map(|i| w.land.y([0, 1].map(|k| b.von[k] + (b.nach[k] - b.von[k]) * i as f32 / 20.))).fold(9., f32::min);
+        let tief = (0..=20).map(|i| w.land.y([0, 1].map(|k| b.von[k] + (b.nach[k] - b.von[k]) * i as f32 / 20.))).fold(f32::MAX, f32::min);
         println!(
             "{} bei {:.1} {:.1}, längs {dreh:.0} Grad, {:.1} m lang, Ufer {:.2} {:.2}, Grund {tief:.2}, Wasser {:.2?}, fertig {bis:.2}",
             b.decke.map_or("Furt".into(), |d| format!("{d:?}")),
