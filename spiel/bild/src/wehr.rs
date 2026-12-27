@@ -515,7 +515,14 @@ impl Belagerung {
                 self.schwung = schwung(rammtakt);
                 let (o, w) = welt.ramme_am_tor(tor);
                 let o = [o[0] + 0.42 * self.schwung * w.sin(), o[1] + 0.42 * self.schwung * w.cos()];
-                rammen.insert(b.id, (1, lage(o, welt.land.y(o) + 0.72 + 0.05 * self.schwung.abs(), w)));
+                let mut t = legt((o, w), None, 0.72 + 0.05 * self.schwung.abs(), 0.7);
+                // It hangs as the ground lies under the four, but the head has to meet the leaves.
+                let (vor, unten) = (t.basis.col_c(), fuss(welt, tor));
+                let kopf = (t.origin.y + 2.3 * vor.y).clamp(unten + 0.7, unten + 1.3);
+                let vor = crate::formen::richtung(Vector3::new(w.sin(), (kopf - t.origin.y) / 2.3, w.cos()), vor);
+                let quer = crate::formen::richtung(Vector3::UP.cross(vor), Vector3::RIGHT);
+                t.basis = Basis::from_cols(quer, vor.cross(quer), vor);
+                rammen.insert(b.id, (1, t));
             } else if let Some((o, w, hub)) = ramme.filter(|r| r.2 > 0.) {
                 // As high as the ground under the feet of the four; the hands are at the same height in their clips.
                 rammen.insert(b.id, (2, legt((o, w), None, 0.2 + 0.4 * regeln::trage::weich(hub), 0.7)));

@@ -4,7 +4,7 @@ use super::*;
 
 const ERDE: V = V(0.40, 0.27, 0.16);
 /// The meadow in spring, summer, autumn and winter.
-const RASEN: [V; 4] = [V(0.17, 0.33, 0.05), V(0.2, 0.33, 0.05), V(0.36, 0.35, 0.07), V(0.3, 0.32, 0.09)];
+const RASEN: [V; 4] = [V(0.12, 0.32, 0.045), V(0.15, 0.32, 0.045), V(0.36, 0.35, 0.07), V(0.3, 0.32, 0.09)];
 /// Half the pit and half the mound, and where their middle lies.
 const HALB: [f32; 2] = [0.4, 0.93];
 const MITTE: f32 = 1.12;

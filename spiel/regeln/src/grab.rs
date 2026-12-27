@@ -22,7 +22,7 @@ impl Welt {
         [grab[0] + x * c + z * s, grab[1] - x * s + z * c]
     }
     /// So close to a grave, dug or not.
-    pub(crate) fn am_grab(&self, p: Ort, rand: f32) -> bool {
+    pub fn am_grab(&self, p: Ort, rand: f32) -> bool {
         let (s, c) = self.bauten[0].dreh.sin_cos();
         self.graeber.iter().chain(&self.fremde_graeber).any(|g| {
             let d = [p[0] - g.ort[0], p[1] - g.ort[1]];

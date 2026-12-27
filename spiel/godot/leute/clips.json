@@ -2097,6 +2097,46 @@
         1.0
       ]
     },
+    "mann_leiter_stellen": {
+      "dauer": 1.1,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_mauersprung": {
+      "dauer": 1.6,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_kneten": {
       "dauer": 2.6,
       "schleife": true,

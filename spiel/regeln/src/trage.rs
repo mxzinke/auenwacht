@@ -172,7 +172,14 @@ impl Welt {
             let offen = haus || [HOLM, -HOLM].iter().all(|&s| self.karte.frei(vor(platz, w, s)));
             let frei = self.karte.frei(anlauf) && self.schlagbahn(anlauf, if haus { vor(platz, w, -HOLM) } else { platz });
             // Alone at the wrong end is better than not at all.
-            let strafe = if offen { 0. } else { 60. } + if frei { 0. } else { 30. };
+            // Not on the legs of the next one who lies there, if the other side is free.
+            let auf_wem = self.leute.iter().filter(|m| m.tot.is_some() && Some(m.id) != t.wen && abstand(m.ort, platz) < 4.).any(|m| {
+                (0..5).any(|i| {
+                    let l = vor(m.ort, m.blick, -0.4 * i as f32);
+                    [-0.9, -0.3, 0.3, 0.9].iter().any(|&s| abstand(vor(platz, w, s), l) < 0.5)
+                })
+            });
+            let strafe = if offen { 0. } else { 60. } + if frei { 0. } else { 30. } + if auf_wem { 20. } else { 0. };
             let ziel = if frei { anlauf } else { vor(platz, w, -HOLM) };
             let Some(mut p) = self.karte.suche(start, ziel) else { continue };
             let lang = p.windows(2).map(|z| abstand(z[0], z[1])).sum::<f32>() + strafe;
