@@ -265,7 +265,7 @@ fn vergiss() {
 }
 
 /// How much of the width and the height is painted while the chip puts the picture together from several.
-const TEIL: f32 = 0.67;
+pub const TEIL: f32 = 0.67;
 /// Whether the chip can put a picture together from several, each painted smaller and a little beside the last one. Only a Mac has that built in.
 /// With ZEITLICH set the way that every chip knows takes its place, to look at it here.
 pub fn zeitlich_moeglich() -> bool {
@@ -286,6 +286,24 @@ pub fn zeitlich(fenster: &mut Gd<Viewport>, an: bool) {
         vergiss();
         fenster.set_scaling_3d_mode(wie);
         fenster.set_scaling_3d_scale(teil);
+        fenster.set_texture_mipmap_bias(0.);
+    }
+}
+
+/// Whether the chip can enlarge a single picture well by itself. Only a Mac has that built in.
+pub fn raeumlich_moeglich() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(|| RenderingServer::singleton().get_rendering_device().is_some_and(|c| c.has_feature(Features::METALFX_SPATIAL)))
+}
+/// Paints `teil` of the size and enlarges each picture on its own, without a look at the last one: rain and snow stay whole.
+/// Godot sharpens the textures for a smaller picture. That is meant for several laid over each other, here it is taken back.
+pub fn raeumlich(fenster: &mut Gd<Viewport>, teil: f32) {
+    let wie = if raeumlich_moeglich() { Scaling3DMode::METALFX_SPATIAL } else { Scaling3DMode::FSR };
+    if fenster.get_scaling_3d_mode() != wie || fenster.get_scaling_3d_scale() != teil {
+        vergiss();
+        fenster.set_scaling_3d_mode(wie);
+        fenster.set_scaling_3d_scale(teil);
+        fenster.set_texture_mipmap_bias(-teil.log2());
     }
 }
 

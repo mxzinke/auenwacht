@@ -382,6 +382,12 @@ impl Spiel {
             landschaft::vorab::zeitlich(&mut v, z(1) > 0.);
             return true;
         }
+        // raeumlich SCALE 0|1|2: every picture painted smaller and enlarged on its own, with these edges.
+        if let ("raeumlich", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            landschaft::vorab::raeumlich(&mut v, z(1).clamp(0.3, 1.));
+            landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(2) as usize % 3], false);
+            return true;
+        }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
             landschaft::vorab::zeitlich(&mut v, false);
             landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);

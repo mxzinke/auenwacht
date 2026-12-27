@@ -89,8 +89,6 @@ impl Beiwagen {
         let mut klein = SubViewport::new_alloc();
         klein.set_size(Vector2i::new(32, 32));
         klein.set_msaa_3d(wie);
-        // Only so everything is also made ready to tell how far it has moved.
-        klein.set_use_taa(zeitlich());
         klein.set_update_mode(sub_viewport::UpdateMode::ALWAYS);
         let mut auge = Camera3D::new_alloc();
         auge.set_cull_mask(0);

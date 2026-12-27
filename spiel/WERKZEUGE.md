@@ -77,6 +77,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Mit `AUENWACHT_LADEZEIT=1` schreibt das Spiel, was wie lange dauert. `LANG 80 ms von a.rs:10 bis b.rs:20` heißt: zwischen diesen zwei Stellen fehlt eine Atempause.
 - Eine Spur mit `eilig` als erster Zeile drückt Knöpfe und lädt Stände schon, während die Titelstadt noch entsteht. Spuren ohne `--titel` bauen weiter alles auf einmal und zählen dieselben Bilder wie früher.
 - `godot/vorrat.sh` rechnet einmal aus, was man von den üblichen Häusern sieht (`haeuser.sicht`, 1,5 MB). `packen.sh` ruft es selbst.
+- `packen.sh [linux|mac|windows]` baut ein Paket, ohne Angabe alle drei. Das für Windows entsteht mit zig und dem Godot von der Stange, starten lässt es sich hier nicht.
 - `packen.sh linux` übersetzt die Shader vorab mit (braucht `xvfb-run`) und sagt „Shader gebacken“. Für den Mac kann das nur ein Godot auf einem Mac. `FERN=1` baut auf dem Leihserver.
 - Wer den allerersten Start misst: `godot/.godot/shader_cache` vorher löschen, sonst sieht er zu schnell aus.
 
@@ -89,7 +90,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete linse 1` nimmt Godots Tiefenschärfe statt der eigenen. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
 - `durchgang 0|1 0|1` schaltet im eigenen Godot das Auflösen am Ende des Durchgangs und den gemeinsamen Durchgang, ohne Zahlen sagt es nur, ob Wasser im Blick ist.
 - `starr 1` hält alles an, auch Wasser und Rauch, damit zwei Bilder Punkt für Punkt vergleichbar sind. `starr 0` löst es.
-- `zeitlich 1` malt nur zwei Drittel der Breite und Höhe und lässt den Chip das Bild aus mehreren zusammensetzen, wie auf dem Mac von Haus aus (dort MetalFX, hier FSR 2). `ZEITLICH=1` vor dem Start macht es auch hier zum Standard. Zurück geht es mit `msaa 2`.
+- `zeitlich 1` malt nur zwei Drittel der Breite und Höhe und lässt den Chip das Bild aus mehreren zusammensetzen (Mac MetalFX, hier FSR 2). `raeumlich 0.67 1` malt genauso klein und vergrößert jedes Bild für sich, so macht es der Mac von Haus aus. Zurück geht es mit `msaa 2`.
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.

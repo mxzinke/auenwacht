@@ -69,7 +69,7 @@ Das kleinste Paket A aus dem [Spielkonzept](SPIELKONZEPT.md#gebäude) als Spiel,
 - [x] Wo viel gelaufen wird, entsteht ein Pfad. Pfade lassen sich zu Wegen ausbauen
 - [x] Hunger und Kälte haben Folgen bis zum Tod, und man sieht sie kommen
 - [x] Der Rechenlauf spielt ein Dorfjahr in unter einer Minute. Gemessen: 27 bis 44 s bei bis zu 270 Leuten, zehn Jahre in fünf bis sieben Minuten. Die alte Vorgabe, zehn Jahre in einer Minute, stammt aus der Zeit kleiner Dörfer. Im Spiel kostet ein Schritt der Regeln 0,12 bis 0,2 ms, zehnmal in der Sekunde
-- [x] Ein Befehl baut die Fassungen für Mac und Linux, einer liefert ein Bild einer beliebigen Stelle
+- [x] Ein Befehl baut die Fassungen für Mac, Linux und Windows, einer liefert ein Bild einer beliebigen Stelle
 - [x] Die alte Fassung aus HTML ist aus dem Repo entfernt. Im Stand `v0.6.0` bleibt sie auffindbar
 - [ ] Der Auftraggeber spielt eine Stunde und sagt, was fehlt
 
@@ -210,7 +210,7 @@ Zweikampf im Netz, große Belagerungen, Nachbarn mit eigener Burg, weitere Länd
 ## Entschieden
 
 - **Richtung** (23.12.2026): Aufbauen in der Mitte, Zusammenhänge wie in den alten Siedler-Spielen, Kampf als Nebensache, neu dazu Märkte und Händler
-- **Technik** (23.12.2026): nur Mac und Linux, Rust, fertige Engine. Welche, entscheiden die Probeszenen
+- **Technik** (23.12.2026): nur Mac und Linux, Rust, fertige Engine. Welche, entscheiden die Probeszenen. Seit 27.12.2026 auch Windows
 - **Bewegungen** (23.12.2026): nur freie oder selbst gemachte
 - **Zeit** (23.12.2026): ein Tag 18 Minuten, davon 6 bis 10 Minuten Nacht
 - **Zielgerät** (23.12.2026): MacBook Air M2 von 2022 mit 16 GB

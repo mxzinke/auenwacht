@@ -1,7 +1,8 @@
 #!/bin/bash
-# One order builds the game for Mac (Apple Silicon) and Linux:  packen.sh [linux|mac]
+# One order builds the game for Mac (Apple Silicon), Linux and Windows:  packen.sh [linux|mac|windows]
 # The Mac library is made on Linux: zig links against stubs that only name the
 # frameworks of Apple; every symbol is looked up when the game starts.
+# The library for Windows is made here as well, zig brings all that MinGW would. Godot for Windows is always the one off the shelf.
 # Our own Godot (eigenes-godot/) goes along if its templates lie in ~/.cache/auenwacht-godot/eigene, STANGE=1 takes the one off the shelf anyway.
 # FERN=1: the library for Linux comes from the rented server, see werkzeug/fern. AUS=folder: where the parcels go.
 set -e
@@ -11,6 +12,8 @@ export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$HOME/.cache/auenwacht-spiel}
 aus=${AUS:-$PWD/aus}
 G=${GODOT:-$HOME/.cache/auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64}
 sign=${RCODESIGN:-$HOME/.cache/auenwacht-sign/rcodesign}
+wer=$1
+will() { [ -z "$wer" ] || [ "$wer" = "$1" ]; }
 v=$(sed -n 's/^config\/version="\(.*\)"/\1/p' godot/project.godot)
 mkdir -p "$aus" godot/bin
 python3 lizenzen.py pruefen
@@ -60,7 +63,7 @@ vorlage() { # mac|linux
 }
 da() { for f; do [ -s "$f" ] || { echo "Im Paket fehlt $f" >&2; exit 1; }; done; }
 
-if [ "$1" != mac ]; then
+if will linux; then
   if [ -n "$FERN" ]; then
     KASTEN=1 HOL=release/libbild.so HIN=godot/bin/neu.so werkzeug/fern cargo build --release -p bild
     mv godot/bin/neu.so godot/bin/libauenwacht.so
@@ -69,7 +72,11 @@ if [ "$1" != mac ]; then
     cp "$CARGO_TARGET_DIR/release/libbild.so" godot/bin/libauenwacht.so
   fi
 fi
-if [ "$1" != linux ]; then
+if will windows; then
+  uvx --from cargo-zigbuild --with ziglang cargo-zigbuild zigbuild --release -p bild --target x86_64-pc-windows-gnu
+  cp "$CARGO_TARGET_DIR/x86_64-pc-windows-gnu/release/bild.dll" godot/bin/auenwacht.dll
+fi
+if will mac; then
   stub=$HOME/.cache/auenwacht-mac-stub
   mkdir -p "$stub/lib" "$stub/frameworks"
   tbd() { # name path file
@@ -88,7 +95,7 @@ if [ "$1" != linux ]; then
 fi
 godot/einlesen.sh
 godot/vorrat.sh
-if [ "$1" != linux ]; then
+if will mac; then
   rm -rf "$aus/mac" "$aus/Auenwacht-$v-Mac.zip"; mkdir -p "$aus/mac"
   vorlage mac
   farben Mac
@@ -99,7 +106,7 @@ if [ "$1" != linux ]; then
   # Under its last name only once it is whole.
   (cd "$aus/mac" && zip -qry ../halb.zip Auenwacht.app && mv ../halb.zip "../Auenwacht-$v-Mac.zip")
 fi
-if [ "$1" != mac ]; then
+if will linux; then
   rm -rf "$aus/linux" "$aus/Auenwacht-$v-Linux.tar.gz"; mkdir -p "$aus/linux/Auenwacht"
   vorlage linux
   farben Linux
@@ -107,6 +114,14 @@ if [ "$1" != mac ]; then
   da "$aus/linux/Auenwacht/"{Auenwacht,Auenwacht.pck,libauenwacht.so}
   tar czf "$aus/halb.tar.gz" -C "$aus/linux" Auenwacht
   mv "$aus/halb.tar.gz" "$aus/Auenwacht-$v-Linux.tar.gz"
+fi
+if will windows; then
+  rm -rf "$aus/windows" "$aus/Auenwacht-$v-Windows.zip"; mkdir -p "$aus/windows/Auenwacht"
+  # Its shaders are the ones for Linux: both speak Vulkan.
+  farben Linux
+  exportiere Windows "$aus/windows/Auenwacht/Auenwacht.exe" "$aus/windows.log" "$G" --headless
+  da "$aus/windows/Auenwacht/"{Auenwacht.exe,Auenwacht.pck,auenwacht.dll}
+  (cd "$aus/windows" && zip -qry ../halb.zip Auenwacht && mv ../halb.zip "../Auenwacht-$v-Windows.zip")
 fi
 rm -rf "$aus/vorlagen" "$aus"/farben-*
 ls -lh "$aus"

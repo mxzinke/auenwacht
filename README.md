@@ -4,7 +4,7 @@
 
 ![Die Stadt unter der Burg](docs/bilder/stadt.jpg)
 
-*A medieval settlement builder for Mac and Linux, made with Godot and Rust. The game speaks German; [the contributor guide](CONTRIBUTING.md) is in English.*
+*A medieval settlement builder for Mac, Linux and Windows, made with Godot and Rust. The game speaks German; [the contributor guide](CONTRIBUTING.md) is in English.*
 
 ## Was hier anders ist
 
@@ -46,7 +46,7 @@ Der Code der alten Fassung für den Browser liegt weiter unter der Marke [v0.6.0
 
 ## Spielen
 
-Für Mac mit Apple-Chip und Linux auf x86-64. Pakete stehen unter [Releases](https://github.com/mxzinke/auenwacht/releases), sobald die erste Alpha öffentlich ist. Bis dahin baust du das Spiel [selbst](CONTRIBUTING.md#up-and-running). Gespielt wird nur mit Maus oder Trackpad.
+Für Mac mit Apple-Chip, Linux und Windows auf x86-64. Pakete stehen unter [Releases](https://github.com/mxzinke/auenwacht/releases), sobald die erste Alpha öffentlich ist. Bis dahin baust du das Spiel [selbst](CONTRIBUTING.md#up-and-running). Gespielt wird nur mit Maus oder Trackpad.
 
 | | |
 |---|---|

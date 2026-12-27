@@ -21,9 +21,9 @@ pub(crate) fn will(was: &str) -> bool {
 pub(crate) fn volle_kanten() -> bool {
     einstellung("bild", "volle_kanten").is_some_and(|w| w > 0.5)
 }
-/// Whether the chip puts the picture together from several smaller ones.
-pub(crate) fn zeitlich() -> bool {
-    landschaft::vorab::zeitlich_moeglich() && !volle_kanten()
+/// Whether two thirds are painted and the chip enlarges them.
+fn vergroessert() -> bool {
+    landschaft::vorab::raeumlich_moeglich() && !volle_kanten()
 }
 /// Two fingers zoom like a wheel instead of moving the map.
 pub(crate) fn wischt_nah() -> bool {
@@ -85,7 +85,7 @@ impl Spiel {
             v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) });
         }
     }
-    /// How richly the picture is painted. No step takes points away, only `zeitlich` does, and that is for the player to say.
+    /// How richly the picture is painted. No step takes points away, only `vergroessert` does, and that is for the player to say.
     pub(crate) fn malweise(&mut self) {
         use godot::classes::rendering_server::ShadowQuality as Q;
         let g = self.grafik.min(2);
@@ -94,17 +94,22 @@ impl Spiel {
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
         self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };
-        let fein = match (volle_kanten(), zeitlich()) {
+        let fein = match (volle_kanten(), vergroessert()) {
             (true, _) => 2,
-            (_, true) => 0,
+            // Half the points need their edges smoothed all the more.
+            (_, true) => 1,
             // Twice is hard to tell from four times, and an old chip gets six to eight percent of its time back.
             _ => g.min(1),
         };
-        landschaft::vorab::zeitlich(&mut v, zeitlich());
+        if vergroessert() {
+            landschaft::vorab::raeumlich(&mut v, landschaft::vorab::TEIL);
+        } else {
+            landschaft::vorab::zeitlich(&mut v, false);
+        }
         landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][fein], false);
         // From here Godot takes what it prepares ahead of time.
         ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(fein as i64).to_variant());
-        v.set_screen_space_aa(if fein == 0 && !zeitlich() { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
+        v.set_screen_space_aa(if fein == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
         landschaft::fugen::schalte(g == 2);
     }
     /// Everything back in its place, wherever it was broken off.
