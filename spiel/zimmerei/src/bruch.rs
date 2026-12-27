@@ -5,7 +5,7 @@ use std::f32::consts::{PI, TAU};
 
 /// Blocks of the face: middle, and reach across, up and along. The left ones are struck, the others close the corner towards the hill.
 /// They stand where the wall round the yard would be and go down as deep as it does.
-const WAND: [([f32; 3], [f32; 3]); 13] = [
+const WAND: [([f32; 3], [f32; 3]); 14] = [
     ([-4.0, 0., -1.55], [1., 2.45, 1.05]),
     ([-3.95, 0., -0.1], [1.02, 1.9, 0.95]),
     ([-4.0, 0., 1.05], [1.02, 1.45, 0.92]),
@@ -19,6 +19,7 @@ const WAND: [([f32; 3], [f32; 3]); 13] = [
     ([0.6, 0., -4.1], [1., 1.2, 0.72]),
     ([1.85, 0., -4.15], [0.8, 0.66, 0.6]),
     ([-3.0, 2.0, -3.75], [0.85, 1.15, 0.75]),
+    ([-3.7, 0., -4.0], [0.95, 0.95, 0.85]),
 ];
 /// Where rock stands instead of the wall round the yard.
 pub fn am_fels(p: V) -> bool {

@@ -49,15 +49,15 @@ Berghütte 810, Steinbruch 811 mit Hannes 792 und Luitgard 793. Danach in 811 `l
 | Uhrzeit | Nachts ruht der Bruch und hat kein Licht. Die Berghütte leuchtet und raucht, solange in Bruch oder Stollen jemand arbeitet | huette |
 | Nachbarn | Fels, Kran, Blöcke und Stapel sind Hindernisse. Am Hang führen Stufen hinauf (`STUFEN`), `klettern.rs` lässt die Leute sie steigen | hang |
 
-Kosten in Dreiecken, nah und fern: Bruch 9 300 und 2 400 mit dem Rad, vorher 7 000 und 700. Berghütte unverändert, 21 000 und 2 400. Dazu fünf Knoten für Seile, Haken, Schlinge und Stein.
+Kosten in Dreiecken, nah und fern: Bruch rund 10 000 und 2 500 mit dem Rad, vorher 7 000 und 700. Berghütte unverändert, 21 000 und 2 400. Dazu fünf Knoten für Seile, Haken, Schlinge und Stein.
 Gemessen mit `passe` in 2560x1664, Summe der Schritte: nah vor dem Bruch vorher 95 ms, jetzt 96 und 92, aus Spielhöhe vorher 86 ms, jetzt 86 und 87. Der Unterschied liegt in der Streuung.
 Die Arbeit am Rad geht vom Brechen ab: im Schnitt 75 und 79 s je Stein, ohne Haspeln 81 und 78 (zwei Stände, je 16 Tage).
 
-Was auch andere betrifft: Steine liegen überall als 4 + 2 + 1 (`in_reihe` in `waren.rs`), vorher steckten der fünfte und sechste in den ersten beiden. `vordach()` nimmt statt eines Schalters, was daran hängt.
+Was auch andere betrifft: `formen.rs` erkennt Fels jetzt auch dort, wo Eisen vor der Erde gebaut wurde (sie teilen ein Netz), vorher waren die Brocken der Berghütte glatt wie Plastik. Steine liegen überall als 4 + 2 + 1 (`in_reihe` in `waren.rs`), vorher steckten der fünfte und sechste in den ersten beiden. `vordach()` nimmt statt eines Schalters, was daran hängt.
 
 ## Offen
 - Wer Stein bringt, während ein anderer haspelt, legt ihn unter dem hängenden ab. Vorschlag: in `ertrag()` warten, bis der Platz am Stapel frei ist.
 - Der Bruch wird nicht tiefer, so viel man auch holt. Vorschlag: drei Stände der `WAND` nach gebrochenen Steinen, dazu muss der Bau sie zählen.
 - Bei Schneefall wird gebrochen wie sonst. Ob er im Winter ruht, ist eine Frage der Spielregeln.
-- Aus nächster Nähe sind die Brocken neben der Berghütte glatt, der Fels im Bruch hat dort Risse. Vorschlag: im Zweig `fels` von `haus.gdshader` die Risse an kleinen Steinen enger legen.
+- Winter neben der Berghütte: Brennholz und Bank tragen Schnee, obwohl sie wie die Brocken unter dem Dachüberstand stehen. Richtig sind die Brocken. Der Hausrat müsste fragen, was unter einem Dach liegt (`gedeckt`).
 - Die Steine auf dem Stapel tragen keinen Schnee, wie alle Waren im Freien.
