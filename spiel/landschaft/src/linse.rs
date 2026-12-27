@@ -15,6 +15,8 @@ pub struct Weite {
     /// Metres in front of the eye where it begins and where it is softest.
     pub ab: f32,
     pub bis: f32,
+    /// What is nearer than this softens as well. 0: nothing is that near.
+    pub vorn: f32,
     /// How much of the height of the picture is touched, from above.
     pub anteil: f32,
     pub nah: f32,
@@ -31,13 +33,15 @@ pub fn godots() -> Option<Gd<CameraAttributesPractical>> {
     let w = (*WEITE.lock().unwrap())?;
     let mut l = CameraAttributesPractical::new_gd();
     l.set_dof_blur_far_enabled(true);
-    l.set_dof_blur_amount(WEICH / 64.);
+    l.set_dof_blur_amount(WEICH * 1080. / 64.);
     l.set_dof_blur_far_distance(w.ab);
     l.set_dof_blur_far_transition(w.bis - w.ab);
     Some(l)
 }
-/// How many points of the picture the blur reaches.
-const WEICH: f32 = 3.52;
+/// How far the blur reaches, as a part of the height of the picture: the same on every screen, and also where the chip enlarges a smaller one.
+const WEICH: f32 = 0.0045;
+/// To try out: so many times as much.
+pub static STAERKE: Mutex<f32> = Mutex::new(1.);
 
 struct Werk {
     schritte: Vec<(Rid, Rid)>,
@@ -87,7 +91,7 @@ impl ICompositorEffect for Linse {
         for z in [gross.x, gross.y, zeilen] {
             wie.extend(z.to_le_bytes());
         }
-        for z in [WEICH, w.ab, w.bis, w.nah, w.fern] {
+        for z in [WEICH * gross.y as f32 * *STAERKE.lock().unwrap(), w.ab, w.bis, w.nah, w.fern, w.vorn] {
             wie.extend(z.to_le_bytes());
         }
         let liste = chip.compute_list_begin();

@@ -207,7 +207,8 @@ impl Spiel {
                     }
                 }
                 "ssao" => r.environment_set_ssao_quality(EnvironmentSsaoQuality::from_ord(z(2) as i32), z(3) > 0., 0.5, z(4) as i32, 50., 300.),
-                // linse 1: Godot's own, as far as the view needs one.
+                // linse 1: Godot's own, as far as the view needs one. linse 2 TIMES: ours, so much stronger.
+                "linse" if z(2) > 1. => *landschaft::linse::STAERKE.lock().unwrap() = z(3),
                 "linse" => {
                     if let Some(mut k) = self.base().get_viewport().and_then(|v| v.get_camera_3d()) {
                         k.set_attributes(landschaft::linse::godots().filter(|_| z(2) > 0.).as_ref());
