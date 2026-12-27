@@ -62,3 +62,4 @@ fern       | stufe4 | uhr 1 10 1; trocken; warte 12; am 1 0 0 30 110 .5 5
 - Turm rechts vorn: Im Winter rutscht der Schnee auf einem Viertel des Kegels ab, der Rand folgt den Ziegeln und nicht der Neigung. Das ist die Regel »Even a full cover has slid off« in `haus.gdshader`, sie gilt für alle Dächer.
 - Türen und Schießscharten sind dunkle Flächen hinter einem Blatt, sie gehen nicht auf.
 - Stufe 4 hat fast keinen Platz mehr im Dreiecksmaß. Der Palas allein braucht 31 000.
+- Titelbild: In der Titelstadt steht eine Burg der Stufe 3. Die gemalten Bilder (`godot/bilder/titel*`) zeigen noch ihre braunen Dächer und die alten Fahnen, beim Überblenden springt sie auf Rot. Vorschlag: `werkzeug/titelbild` einmal rufen, wenn alle Elemente zusammengeführt sind.
