@@ -54,6 +54,14 @@ pub struct Wehrbau {
     pub innen: [f32; 2],
 }
 impl Wehrbau {
+    /// Room for something so wide on both sides of `x`, beside the little door if there is one.
+    fn neben_pforte(&self, x: f32, halb: f32) -> Option<f32> {
+        let m = PFORTE + 0.15 + halb;
+        match self.pforte {
+            false => Some(x),
+            true => (m + halb < self.laenge * 0.5).then(|| x.signum() * x.abs().max(m)),
+        }
+    }
     pub fn neu(teil: Art, stufe: u8, saat: u64) -> Self {
         let laenge = if teil == Tor { 4.4 } else { 5. };
         Self {
@@ -492,7 +500,9 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     if saat % 4 == 2 && bach.is_none() {
         let x = w.los.zw(-1.2, 1.2);
         let hoch = w.los.zw(1.2, 2.3);
-        w.lokal(Z * (vi - 0.02), -X, |w| bewuchs(w, x, 1.4, hoch));
+        if let Some(x) = b.neben_pforte(x, 0.8) {
+            w.lokal(Z * (vi - 0.02), -X, |w| bewuchs(w, x, 1.4, hoch));
+        }
     }
     if saat % 2 == 0 {
         for i in 0..1 + saat % 3 {

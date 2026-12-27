@@ -733,8 +733,9 @@ impl Haeuser {
                     };
                     h.wunde = s;
                 }
+                let liegt = if b.wehr.as_ref().is_some_and(|w| w.bruch) { h.lage.affine_inverse() * crate::wehr::liegt(welt, b) } else { Transform3D::IDENTITY };
                 for (k, (m, ort)) in h.alt.iter_mut().skip(3).zip(&h.altes_tor).enumerate() {
-                    m.set_transform(crate::wehr::fluegel(b, k, *ort, 0.));
+                    m.set_transform(crate::wehr::fluegel(b, k, *ort, 0., liegt));
                 }
                 // Broken it falls faster and faster, mended it is lifted back onto its hinges.
                 let fall = b.wehr.as_ref().filter(|_| b.art == Art::Tor).map_or(1., |w| {
@@ -750,7 +751,7 @@ impl Haeuser {
                     if w.bruch { (da.seit / 0.6).powi(2) } else { da.seit / 1.6 }.min(1.)
                 });
                 for (k, ((m, _), (_, ort, _))) in h.raeder.iter_mut().zip(&h.plan.dreht).enumerate() {
-                    let mut t = crate::wehr::fluegel(b, k, *ort, h.auf);
+                    let mut t = crate::wehr::fluegel(b, k, *ort, h.auf, liegt);
                     if let Some(von) = h.torstand.as_ref().filter(|_| fall < 1.).and_then(|s| s.von.get(k)) {
                         t = crate::formen::dazwischen(von, &t, fall);
                     }

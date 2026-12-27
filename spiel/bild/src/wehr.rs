@@ -86,7 +86,7 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
         }
     }
     for (k, x) in [-0.5, 0.5].into_iter().enumerate() {
-        aus.innen[k] = welt.land.y(b.welt([x * l, -1.2])) - y;
+        aus.innen[k] = welt.land.y(b.welt([x * l, if b.art == Art::Tor { -1.9 } else { -1.2 }])) - y;
     }
     aus.durchlass = durchlass(welt, b, &aus, y);
     if let Some([_, _, w]) = aus.durchlass {
@@ -185,8 +185,8 @@ fn takt(t: Teil) -> [f32; 2] {
         Teil::Gitter => [0.02, 0.42],
     }
 }
-/// How the moving parts hang: those of a gate, or the little door of a wall. `auf`: how much it shakes, or how far that door is open.
-pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32) -> Transform3D {
+/// How the moving parts hang: those of a gate, or the little door of a wall. `auf`: how much it shakes, or how far that door is open. `liegt`: where a torn leaf lies.
+pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32, liegt: Transform3D) -> Transform3D {
     let um = |achse: Vector3, w: f32| Basis::from_axis_angle(achse, w);
     let Some(w) = &b.wehr else { return Transform3D::new(Basis::IDENTITY, ort) };
     if b.art != Art::Tor {
@@ -205,7 +205,7 @@ pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32) -> Transform3D {
     if w.bruch {
         // Torn from the hinges, one leaf flat on the ground, the other hanging, the bolt snapped and dangling from it.
         return match teil {
-            Teil::Links => an(um(Vector3::UP, -0.14) * um(Vector3::RIGHT, -1.5), Vector3::new(ort.x + 0.2, 0.13, ort.z - 0.05), 0.),
+            Teil::Links => liegt,
             Teil::Rechts => an(um(Vector3::UP, -1.15) * um(Vector3::BACK, 0.028), ort, 0.),
             Teil::Riegel => an(um(Vector3::UP, -1.15) * um(Vector3::BACK, 0.1), ort, 0.7),
             // The grating is jammed crooked in the arch; its lower half lies below.
@@ -221,6 +221,26 @@ pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32) -> Transform3D {
         Teil::Riegel => an(um(Vector3::UP, -gibt * 0.8 - auf * weg(Teil::Rechts)), ort, weg(teil)),
         Teil::Gitter => an(um(Vector3::RIGHT, gibt * 0.35), ort + Vector3::UP * 2.35 * weg(teil), 0.),
     }
+}
+/// Flat on the ground there, `halb` to both sides and lengthwise. What is stiff lies on the highest bump, a heap sinks into it.
+fn flach(welt: &Welt, o: Ort, dreh: f32, halb: [f32; 2], starr: bool) -> Transform3D {
+    let (s, c) = dreh.sin_cos();
+    let y = |i: f32, k: f32| {
+        let (x, z) = (i * halb[0], k * halb[1]);
+        welt.land.y([o[0] + x * c + z * s, o[1] - x * s + z * c])
+    };
+    let (quer, laengs) = ((y(1., 0.) - y(-1., 0.)) * 0.5, (y(0., 1.) - y(0., -1.)) * 0.5);
+    let proben = [-1., 0., 1.].into_iter().flat_map(|i| [-1., 0., 1.].map(|k| y(i, k) - i * quer - k * laengs));
+    let hoch = if starr { proben.fold(f32::MIN, f32::max) } else { proben.sum::<f32>() / 9. };
+    let vor = crate::formen::richtung(Vector3::new(s * halb[1], laengs, c * halb[1]), Vector3::BACK);
+    let auf = crate::formen::richtung(vor.cross(Vector3::new(c * halb[0], quer, -s * halb[0])), Vector3::UP);
+    Transform3D::new(Basis::from_cols(auf.cross(vor), auf, vor), Vector3::new(o[0], hoch, o[1]))
+}
+/// How the leaf lies that the ram has torn from its hinges.
+pub fn liegt(welt: &Welt, b: &Bau) -> Transform3D {
+    let am_boden = flach(welt, b.welt([-0.45, -2.1]), b.dreh - 0.14, [0.6, 1.6], true);
+    // Its hinge is a corner, the outside faces up.
+    am_boden * Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, -FRAC_PI_2), Vector3::new(-0.7, 0.08, 1.7))
 }
 /// What there is to hear and see when a gate begins to move or falls shut.
 pub fn torlaut(b: &Bau, vorher: f32, jetzt: f32) -> Option<&'static str> {
@@ -344,14 +364,7 @@ impl Belagerung {
         }
         self.risse(welt);
         // What was knocked out of a wall lies there until it is mended, as flat as the ground there.
-        let liegt = |o: Ort, dreh: f32| {
-            let (s, c) = dreh.sin_cos();
-            let y = |x: f32, z: f32| welt.land.y([o[0] + x * c + z * s, o[1] - x * s + z * c]);
-            let (l, r, h, v) = (y(-1.2, 0.), y(1.2, 0.), y(0., -1.2), y(0., 1.2));
-            let vor = crate::formen::richtung(Vector3::new(s * 2.4, v - h, c * 2.4), Vector3::BACK);
-            let hoch = crate::formen::richtung(vor.cross(Vector3::new(c * 2.4, r - l, -s * 2.4)), Vector3::UP);
-            Transform3D::new(Basis::from_cols(hoch.cross(vor), hoch, vor), Vector3::new(o[0], (l + r + h + v) * 0.25, o[1]))
-        };
+        let liegt = |o: Ort, dreh: f32| flach(welt, o, dreh, [1.2; 2], false);
         for b in &welt.bauten {
             if !b.wehr.as_ref().is_some_and(|w| w.bruch || w.schaden > 0.45) {
                 continue;
