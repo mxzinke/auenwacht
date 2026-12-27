@@ -418,6 +418,11 @@ class Pose:
                 nick = 0.359 + 0.094 * cos(a - 0.16)
             elif name == "schieben":
                 beuge, dreh, nick = 0.215 + 0.012 * sin(2 * a), 0.046 * cos(a), 0.21
+            elif name == "reigen":
+                # Upright and springy, leaning out against the ribbon.
+                y -= 0.022 * cos(2 * a - 0.55)
+                beuge, neige, dreh = 0.02 + 0.03 * cos(2 * a), -0.05 + 0.05 * sin(a), 0.2 * cos(a - 0.34)
+                blick, nick = 0.3 + 0.16 * sin(a), -0.05 + 0.05 * cos(2 * a - 0.8)
             elif name == "tragen_eimer":
                 beuge, dreh, neige = 0.156, 0.048 * cos(a), 0.038 * sin(a)
             elif name in ("gehen_eimer", "gehen_eimer2"):
@@ -847,7 +852,7 @@ class Pose:
                     pol += (X * 0.31 + Y * 1.72 - Z * 0.28) * weich((self.zeit - 0.1) / 0.166)
             if self.name in ESSEN or self.name in ("reden", "frieren", "spielen", "angeln", "rennen"):
                 pol = np.array([s * 0.86, -1.0, -0.31])
-        if self.name in RAMME:
+        if self.name in RAMME or self.name == "haspeln":
             # The fist follows the forearm along the swing.
             pol = np.array([s * 1.1, -0.7, -0.6])
             for _ in range(6):

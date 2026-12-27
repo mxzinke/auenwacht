@@ -45,6 +45,9 @@ fn anteil(s: &Schritt) -> f32 {
 }
 /// What the books still have in the house, but the worker already in hand.
 pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
+    if b.art == Art::Steinbruch {
+        return (w == Ware::Stein && crate::bruchkran::am_haken(welt, b)) as u16;
+    }
     let arbeitet = |m: &&Mensch| m.arbeit == Some(b.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(x)) if *x == b.id));
     let Some(m) = welt.leute.iter().find(arbeitet) else { return 0 };
     let da = griff_als_naechstes(m) == Some(m.haltung);
@@ -52,9 +55,8 @@ pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
         // The sheaf goes last, after the casks.
         (Art::Braukeller | Art::Muehle, Ware::Korn) => noch(m, Haltung::Heben) == 0 || noch(m, Haltung::Ablegen) == 0 && da && m.seit > 0.4,
         (Art::Schmiede, Ware::Eisen) => noch(m, Haltung::Gluehen) < HITZEN || da,
-        (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Kneten) == 0 || da,
         (Art::Saege, Ware::Stamm) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben,
-        (Art::Salzerei, Ware::Fisch) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben && m.seit > 0.4,
+        (Art::Salzerei, Ware::Fisch) | (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben && m.seit > 0.4,
         _ => false,
     };
     genommen as u16
@@ -141,7 +143,7 @@ impl Backwerk {
                 }
                 Haltung::Aufnehmen => am_tisch = if vorbei { 0 } else { LAIBE },
                 Haltung::Einschiessen => im_ofen = if vorbei { LAIBE } else { 0 },
-                Haltung::Stehen => (im_ofen, braun) = (LAIBE, if s.jetzt { (s.wer.seit / 6.).min(1.) } else { 0. }),
+                Haltung::Stehen if noch(s.wer, Haltung::Ausbacken) > 0 => (im_ofen, braun) = (LAIBE, if s.jetzt { (s.wer.seit / 6.).min(1.) } else { 0. }),
                 Haltung::Ausbacken => (im_ofen, braun) = (if vorbei { 0 } else { LAIBE }, 1.),
                 Haltung::Abschieben => faellt = vorbei.then_some(s.t - UEBER),
                 _ => {}
@@ -191,7 +193,7 @@ impl Backwerk {
                 m.set_instance_shader_parameter("gebacken", &1f32.to_variant());
             }
         }
-        let backt = s.is_some_and(|s| s.was != Haltung::Kneten || s.jetzt);
+        let backt = s.is_some_and(|s| !matches!(s.was, Haltung::Heben | Haltung::Ablegen | Haltung::Kneten) || s.jetzt);
         let soll = if backt { 1. } else { 0.9 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
         self.feuer.zeige(soll, backt as u8 as f32, abend, zeit, dt);
     }
@@ -213,6 +215,10 @@ struct Esse {
 const ZUG: [f32; 4] = [1.35, 0.17, 3.2, 0.62];
 /// Half the pole, and how it lies across the bellows.
 const STANGE: (f32, f32) = (0.92, 0.661);
+/// How hard the bellows blow at this second of the grip: they close while the hand goes up again.
+pub fn blaest(t: f32) -> f32 {
+    (-(TAU * t / ZUG[2]).sin()).max(0.)
+}
 impl Esse {
     fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, platz: impl Fn(&str) -> Vector3) -> Self {
         let glut = platz("esse");
@@ -252,8 +258,7 @@ impl Esse {
         let l = strang.length();
         let b_ = Basis::from_axis_angle(Vector3::RIGHT, (strang.z / l).asin()) * Basis::from_axis_angle(Vector3::BACK, -(strang.x / l).asin());
         self.zug.set_transform(Transform3D::new(b_ * Basis::from_scale(Vector3::new(1., l, 1.)), ring));
-        // It glows up when the bellows close, that is while the hand goes up again.
-        let blaest = if zieht { 0.35 * (-(TAU * s.unwrap().t / takt).sin()).max(0.) } else { 0. };
+        let blaest = if zieht { 0.35 * blaest(s.unwrap().t) } else { 0. };
         let soll = if s.is_some() { 0.8 + blaest } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
         self.feuer.zeige(soll, if zieht { 0.55 + 1.2 * blaest } else { 0. }, abend, zeit, dt * if zieht { 4. } else { 1. });
     }
@@ -364,21 +369,22 @@ impl Sack {
         }
     }
 }
-/// Under the pick a block works loose from the face and falls before the feet. At the heap it is the basket out of the gallery.
+/// Under the pick a block works loose from the face and falls before the feet. At the heap it is the basket out of the gallery that stands beside.
 struct Bruch(Vec<Gd<MeshInstance3D>>, bool);
 impl Bruch {
     fn zeige(&mut self, b: &Bau, alle: &[Schritt]) {
         for (i, m) in self.0.iter_mut().enumerate() {
             let (steht, ziel) = if self.1 { HALDE[i] } else { BRUCHPLATZ[i] };
-            let s = alle.iter().find(|s| s.was == Haltung::Brechen && s.jetzt && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
+            let s = alle.iter().find(|s| s.was == Haltung::Brechen && (s.jetzt || self.1) && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
             zeig(m, s.is_some());
             let Some(s) = s else { continue };
-            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
-            let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             if self.1 {
-                m.set_position(fuss + v * 0.5);
+                let [x, z] = regeln::werk::neben_der_halde(steht);
+                m.set_position(Vector3::new(x, 0.02, z));
                 continue;
             }
+            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
+            let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             let Some(Tun::Tu(_, d, _)) = s.wer.plan.front() else { continue };
             let rest = d - s.wer.seit;
             let los = weich(s.wer.seit / (d - 0.7));
@@ -602,28 +608,53 @@ impl Drusch {
         }
     }
 }
-/// The cloth on the upright loom hangs down to where the shuttle goes, and the beam winds up what is more.
+/// The cloth on the loom: what is done, the band being woven, and the beam with the rest around it.
 struct Webstuhl {
     tuch: Gd<MeshInstance3D>,
+    bahn: Gd<MeshInstance3D>,
     rolle: Gd<MeshInstance3D>,
+    /// Number of the rug and of its bands so far, as the meshes show them.
+    stand: Option<(u32, usize)>,
+    /// How far the last band still has to go up, 1 to 0.
+    zieht: f32,
 }
 impl Webstuhl {
-    fn zeige(&mut self, welt: &Welt, b: &Bau) {
-        let bahnen = b.stube.as_ref().map_or(0, |s| s.bahnen) as f32;
-        let webt = welt.leute.iter().filter(|m| m.haltung == Haltung::Weben).find_map(|m| match m.plan.front() {
-            Some(Tun::Tu(_, d, Wirkung::Stube(i, _))) if *i == b.id => Some(m.seit / d.max(0.1)),
-            _ => None,
-        });
-        let u = ((bahnen + webt.unwrap_or(0.).clamp(0., 1.)) / regeln::stube::TEPPICH as f32).min(1.);
-        let [x, z] = regeln::stube::WEBSTUHL;
-        let hin = |mass: Vector3, y: f32, vor: f32| {
-            let dreh = Basis::from_axis_angle(Vector3::UP, regeln::stube::WEBBLICK);
-            Transform3D::new(dreh * Basis::from_scale(mass), Vector3::new(x, y, z) + dreh * Vector3::new(0., 0., vor))
+    fn neu(k: &mut Gd<Node3D>) -> Self {
+        let mut je = || {
+            let m = MeshInstance3D::new_alloc();
+            k.add_child(&m);
+            m
         };
+        Self { tuch: je(), bahn: je(), rolle: je(), stand: None, zieht: 0. }
+    }
+    fn zeige(&mut self, b: &Bau, stoffe: &Stoffe, dt: f32) {
+        let da = b.stube.as_ref().map_or(0., |s| s.bahnen as f32 + s.angefangen);
+        let u = (da / regeln::stube::TEPPICH as f32).min(1.);
+        let fertig = (u * zimmerei::BAHNEN as f32) as usize;
+        let neu = (b.teppich(), fertig);
+        if self.stand != Some(neu) {
+            // One band more is pulled up. Anything else is another rug, or somebody has just come this way.
+            self.zieht = f32::from(fertig > 0 && self.stand == Some((neu.0, fertig.wrapping_sub(1))));
+            let nr = neu.0 as usize;
+            self.tuch.set_mesh(&netz(&zimmerei::webstueck(nr, fertig).nah, stoffe));
+            self.bahn.set_mesh(&netz(&zimmerei::webbahn(nr, fertig).nah, stoffe));
+            self.rolle.set_mesh(&netz(&zimmerei::webrolle(nr, fertig).nah, stoffe));
+            self.stand = Some(neu);
+        }
+        self.zieht = (self.zieht - dt / 0.8).max(0.);
+        let [x, z] = regeln::stube::WEBSTUHL;
+        let dreh = Basis::from_axis_angle(Vector3::UP, regeln::stube::WEBBLICK);
+        let hin = |form: Basis, y: f32, vor: f32| Transform3D::new(dreh * form, Vector3::new(x, y, z) + dreh * Vector3::new(0., 0., vor));
         let dick = 0.95 + 0.75 * u;
-        self.rolle.set_transform(hin(Vector3::new(1., dick, dick), 1.86, 0.));
-        // Hands and shuttle keep their height, so the edge that grows does too: the rest goes round the beam.
-        self.tuch.set_transform(hin(Vector3::new(1., 0.86 + 0.14 * (u / 0.3).min(1.), 1.), 1.87, 0.055 * dick));
+        let zug = weich(self.zieht);
+        // Six bands go once round the beam, and what has just gone up still lies on its front.
+        self.rolle.set_transform(hin(Basis::from_axis_angle(Vector3::RIGHT, zug * TAU / 6.) * Basis::from_scale(Vector3::new(1., dick, dick)), 1.86, 0.));
+        let oben = 1.87 - zug * zimmerei::BAND;
+        self.tuch.set_transform(hin(Basis::IDENTITY, oben, 0.055 * dick));
+        // The band in work grows with every throw of the shuttle, at the height of the hands.
+        let halb = (u * zimmerei::BAHNEN as f32).fract();
+        zeig(&mut self.bahn, halb > 0.05 && self.zieht == 0.);
+        self.bahn.set_transform(hin(Basis::from_scale(Vector3::new(1., halb.max(0.05), 1.)), oben - zimmerei::BAND * zimmerei::SICHTBAR as f32, 0.055 * dick));
     }
 }
 enum Stueck {
@@ -707,7 +738,7 @@ impl Gewerke {
                         Stueck::Saege(neu("saegestamm", 0.), neu("saegefuge", -SAEGESTAMM))
                     }
                     Art::Salzerei => Stueck::Salzerei(Salztisch::neu(k, platz("lake"))),
-                    Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
+                    Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl::neu(k)),
                     Art::Bauernhof => Stueck::Tenne(Drusch {
                         garben: je(regeln::tenne::STOCK as usize, "korn"),
                         lose: je(2, "garben_lose"),
@@ -744,7 +775,7 @@ impl Gewerke {
                     }
                 }
                 Stueck::Salzerei(x) => x.zeige(welt, b, s),
-                Stueck::Webstuhl(x) => x.zeige(welt, b),
+                Stueck::Webstuhl(x) => x.zeige(b, &haeuser.stoffe, dt),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),
             }
         }

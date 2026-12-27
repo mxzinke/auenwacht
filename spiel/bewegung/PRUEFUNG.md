@@ -99,6 +99,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `absacken` | Mühle, unter der Rutsche | 25.12.2026 |
 | `brechen` | Steinbruch, Halde vor dem Stollen | 25.12.2026 |
 | `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 27.12.2026 |
+| `haspeln` | Rad am Kran im Steinbruch, Rad und Haken im Takt der Hände | 27.12.2026 |
 | `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
 | `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
@@ -121,6 +122,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `essen`, `essen_boden`, `essen_stehen` | Mittag, Fest | 25.12.2026 |
 | `trinken`, `sitzen_trinken`, `anstossen` | Schenke, Fest | 25.12.2026 |
 | `tanzen`, `tanzen_2`, `paartanz`, `paartanz_2` | Fest, Hochzeit | 25.12.2026 |
+| `reigen`, `reigen_steht` | um den Maibaum, das Band in der linken Hand | 27.12.2026 |
 | `musizieren`, `jonglieren` | Spielmann, Gaukler | 25.12.2026 |
 | `jubeln`, `staunen`, `bestaunen`, `verbeugen`, `neigen`, `knicks` | Fest, Fund, Besuch | 25.12.2026 |
 | `umarmen`, `umarmen_paar`, `trauern`, `weinen` | Hochzeit, Wiedersehen, Grab | 25.12.2026 |

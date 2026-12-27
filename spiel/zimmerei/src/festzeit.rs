@@ -7,14 +7,31 @@ const APFEL: V = V(0.95, 0.07, 0.04);
 const KUPFER: V = V(1.05, 0.42, 0.16);
 const LEBKUCHEN: V = V(0.42, 0.17, 0.06);
 
-/// Eight straws and a knot, facing `vorn`.
+/// Straws laid across each other and tied in the middle, facing `vorn`.
 fn strohstern(w: &mut Werk, f: f32, p: V, vorn: V, r: f32) {
     let quer = Y.kreuz(vorn).eins();
-    for i in 0..if w.nah { 4 } else { 2 } {
-        let a = PI * i as f32 / if w.nah { 4. } else { 2. };
-        let d = (quer * a.cos() + Y * a.sin()) * if i % 2 == 0 { r } else { r * 0.72 };
-        w.brett(f, STROH * 1.35, p - d, p + d, r * 0.11);
+    let n = if w.nah { 8 } else { 2 };
+    for i in 0..n {
+        let a = PI * i as f32 / n as f32;
+        let d = (quer * a.cos() + Y * a.sin()) * r * [1., 0.55, 0.78, 0.55][if w.nah { i % 4 } else { 0 }];
+        // One before the other, or they would flicker where they cross.
+        let p = p + vorn * (r * 0.012 * (i % 4) as f32);
+        w.balken(f, Tuch, STROH * [1.35, 1.1][i % 2], p - d, p + d, r * if w.nah { 0.05 } else { 0.11 }, r * if w.nah { 0.05 } else { 0.11 });
     }
+    if w.nah {
+        w.balken(f, Tuch, OXID, p - vorn * (r * 0.05), p + vorn * (r * 0.09), r * 0.17, r * 0.17);
+    }
+}
+/// So that no two of them side by side swing in step.
+fn takt(p: V) -> usize {
+    ((p.0 * 7. + p.1 * 11. + p.2 * 5.).abs() * 3.) as usize % 20
+}
+/// The same on a thread that is tied on at `p`: it swings in the wind.
+fn haengestern(w: &mut Werk, f: f32, p: V, vorn: V, l: f32, r: f32) {
+    w.pendel(takt(p), p, |w| {
+        w.balken(f, Tuch, LEINEN, p, p - Y * (l - r * 0.5), 0.005, 0.005);
+        strohstern(w, f, p - Y * l, vorn, r);
+    });
 }
 fn apfel(w: &mut Werk, f: f32, p: V, r: f32) {
     w.kranz(f, Tuch, APFEL, p, &[(0., -r), (r * 0.8, -r * 0.6), (r, 0.), (r * 0.75, r * 0.7), (0., r * 0.8)], if w.nah { 7 } else { 4 });
@@ -25,7 +42,7 @@ pub const TANNENBREIT: f32 = 0.87;
 /// Fir bound along a line that sags a little, with apples in it.
 fn tannenseil(w: &mut Werk, f: f32, a: V, b: V, tief: f32) {
     let l = (b - a).lang();
-    let n = if w.nah { (l / 0.055) as i32 } else { (l / 0.6).ceil() as i32 };
+    let n = if w.nah { (l / 0.034) as i32 } else { (l / 0.6).ceil() as i32 };
     let punkt = |i: i32| {
         let t = i as f32 / n as f32;
         a + (b - a) * t - Y * (tief * 4. * t * (1. - t))
@@ -36,20 +53,24 @@ fn tannenseil(w: &mut Werk, f: f32, a: V, b: V, tief: f32) {
     for i in 0..n {
         let p = punkt(i);
         if !w.nah {
-            w.brett(f, TANNE, p, punkt(i + 1), 0.15);
+            w.balken(f, Tuch, TANNE, p, punkt(i + 1), 0.13, 0.13);
             continue;
         }
         if i % 3 == 0 {
-            w.brett(f, TANNE * 0.5, p, punkt((i + 3).min(n)), 0.05);
+            w.balken(f, Tuch, TANNE * 0.45, p, punkt((i + 3).min(n)), 0.022, 0.022);
         }
         let q = i as f32 * 2.4;
         let weg = quer * q.cos() + hoch * q.sin();
         let c = TANNE * w.los.zw(0.7, 1.5);
-        zweig(w, f, p + weg * 0.03, (lang * [1., -1.][i as usize % 2] + weg * 0.7).eins(), weg, 0.2, c);
-        if i % 7 == 3 {
+        zweig(w, f, p + weg * 0.01, (lang * [1., -1.][i as usize % 2] + weg * 0.7).eins(), weg, 0.19, c);
+        if i % 12 == 5 {
             apfel(w, f, p + weg * 0.09, 0.034);
         }
     }
+}
+/// The same tied on at both ends of one height: between them it sways.
+fn girlande(w: &mut Werk, f: f32, a: V, b: V, tief: f32) {
+    w.pendel(takt(a), a, |w| tannenseil(w, f, a, b, tief));
 }
 /// Every bough of that spruce, by the very dice `landschaft::form::baum` throws for it: where one is on it, and which way it points.
 fn tannenaeste() -> Vec<(impl Fn(f32) -> V, V)> {
@@ -83,8 +104,11 @@ fn tannenaeste() -> Vec<(impl Fn(f32) -> V, V)> {
 /// spruce, see `landschaft::festtanne`: what hangs here hangs where those end. Its parts are numbered in the order they come.
 pub fn tanne(w: &mut Werk, bau: &mut Bau, geschmueckt: bool) {
     let rinde = V(0.15, 0.10, 0.065);
-    w.rund(0.02, Balken, rinde, -Y * if geschmueckt { 0.4 } else { 0. }, Y * 2.4, 0.12);
-    w.rund(0.03, Balken, rinde, Y * 2.4, Y * (TANNENHOCH * 0.93), 0.06);
+    // It tapers off into the leading shoot, and the axe has left it pale below.
+    let fuss = if geschmueckt { -0.4 } else { 0. };
+    let n = if w.nah { 10 } else { 5 };
+    w.kranz(0.02, Balken, HOLZ, Y * fuss, &[(0., -0.02), (0.115, 0.)], n);
+    w.kranz(0.02, Balken, rinde, X * 0., &[(0.125, fuss), (0.105, 1.2), (0.08, 2.9), (0.045, 4.7), (0.02, 5.8), (0.006, TANNENHOCH)], n);
     if !geschmueckt {
         // The last part is the top, for the scale of the steps.
         w.brett(1., TANNE, Y * (TANNENHOCH - 0.3), Y * (TANNENHOCH - 0.05), 0.02);
@@ -98,7 +122,8 @@ pub fn tanne(w: &mut Werk, bau: &mut Bau, geschmueckt: bool) {
         let t = i as f32 / 168.;
         let was = if w.nah { i % 5 } else { i / 3 % 4 };
         let f = if was % 2 == 1 { 0.7 + 0.2 * t } else { 0.42 + 0.2 * t };
-        let p = ast(if was % 2 == 1 { 0.74 } else { 0.86 });
+        // Further out there is only air between the last needles.
+        let p = ast(if was % 2 == 1 { 0.66 } else { 0.78 });
         // The lowest boughs sweep the snow.
         if p.1 < 0.7 {
             continue;
@@ -112,10 +137,7 @@ pub fn tanne(w: &mut Werk, bau: &mut Bau, geschmueckt: bool) {
             continue;
         }
         match was {
-            0 => {
-                w.brett(f, LEINEN, p + Y * 0.02, p - Y * 0.08, 0.005);
-                strohstern(w, f, p - Y * 0.17 + aussen * 0.02, aussen, 0.11);
-            }
+            0 => haengestern(w, f, p + aussen * 0.02, aussen, 0.19, 0.11),
             2 => apfel(w, f, p - Y * 0.07, 0.055),
             _ => {
                 w.kranz(f, Tuch, LEINEN * 1.3, p - Y * 0.015, &[(0.034, 0.), (0.03, 0.012), (0.014, 0.014), (0.013, 0.105), (0., 0.105)], 6);
@@ -124,11 +146,12 @@ pub fn tanne(w: &mut Werk, bau: &mut Bau, geschmueckt: bool) {
             }
         }
     }
-    let oben = Y * (TANNENHOCH + 0.14);
+    let oben = Y * (TANNENHOCH + 0.02);
     strohstern(w, 1., oben, Z, 0.36);
     strohstern(w, 1., oben, X, 0.36);
-    // All its candles together are one light, on the snow and in the faces.
-    bau.lichter.push([0., 2.3, 0.]);
+    // All its candles together are one light, on the snow and in the faces. What they do to the boughs, those know themselves
+    // (pflanze.gdshader): a lamp among them would only bleach what lies below it.
+    bau.lichter.push([0., 1.5, 0.]);
 }
 /// A booth of boards under a roof of shingles, dressed in fir: hot wine from the kettle, or gingerbread.
 pub fn bude(w: &mut Werk, bau: &mut Bau, saat: u64) {
@@ -149,16 +172,21 @@ pub fn bude(w: &mut Werk, bau: &mut Bau, saat: u64) {
         let c = HOLZ * w.los.zw(0.75, 1.2);
         w.block(0.4, Brett, c, V((i as f32 + 0.5) * b - 1.4, 1.2, -0.86), V(b - 0.006, 2.3, 0.035));
     }
-    for x in [-1., 1.] {
-        w.block(0.42, Brett, HOLZ * 0.9, V(x * 1.43, 0.52, -0.05), V(0.035, 1.0, 1.5));
-    }
+    // The other side stays open: that is the way in, in `Aufbau::bretterwaende` too.
+    w.block(0.42, Brett, HOLZ * 0.9, V(-1.43, 0.52, -0.05), V(0.035, 1.0, 1.5));
     for i in 0..n {
         let c = HOLZ * w.los.zw(0.8, 1.2);
         w.block(0.45, Brett, c, V((i as f32 + 0.5) * b - 1.4, 0.45, 0.86), V(b - 0.006, 0.9, 0.04));
     }
     w.block(0.5, Balken, EICHE, V(0., 0.93, 0.68), V(3., 0.07, 0.56));
     for r in [-1., 1.] {
-        w.balken(0.3 + 0.03 * r, Schindel, GRAUHOLZ, V(0., 3.1, -0.02 * r), V(0., 2.36, r * 1.22), 0.07, 3.3);
+        let (oben, unten) = (V(0., 3.08, 0.), V(0., 2.33, r * 1.2));
+        w.balken(0.36, Brett, HOLZ * 0.85, oben, unten, 0.025, 3.24);
+        dach::deckung(w, oben + Y * 0.03, unten - oben, X * (r * 1.64), Schindel, GRAUHOLZ);
+    }
+    // The shingles come with the second load of boards, before the green.
+    for n in w.netze.iter_mut().filter(|n| n.stoff == Schindel) {
+        n.folge.iter_mut().for_each(|f| *f = 0.5 + (*f - dach::BEGINN).max(0.) * 0.9);
     }
     if w.nah {
         for x in [-1., 1.] {
@@ -166,25 +194,32 @@ pub fn bude(w: &mut Werk, bau: &mut Bau, saat: u64) {
             w.flaeche(0.36, Brett, HOLZ, &[V(x * 1.5, 2.44, 0.95), V(x * 1.5, 3.03, 0.), V(x * 1.5, 2.44, -0.95)]);
         }
     }
+    w.brett(0.745, EICHE, V(-1.68, 3.15, 0.), V(1.68, 3.15, 0.), 0.09);
     // Fir along the eaves and round the posts.
     for k in 0..3 {
         let x = |i: i32| -1.62 + 1.08 * i as f32;
-        tannenseil(w, 0.62 + 0.03 * k as f32, V(x(k), 2.33, 1.25), V(x(k + 1), 2.33, 1.25), 0.12);
+        girlande(w, 0.76 + 0.03 * k as f32, V(x(k), 2.31, 1.3), V(x(k + 1), 2.31, 1.3), 0.12);
     }
     for x in [-1., 1.] {
-        tannenseil(w, 0.72, V(x * 1.4, 0.98, 0.91), V(x * 1.4, 2.32, 0.91), 0.);
-        dorf::lampe(w, bau, V(x * 0.98, 1.98, 1.02));
+        tannenseil(w, 0.85, V(x * 1.4, 0.98, 0.91), V(x * 1.4, 2.32, 0.91), 0.);
+        // Its iron is nailed under the beam.
+        dorf::lampe(w, bau, V(x * 0.98, 2.09, 1.0));
     }
-    strohstern(w, 0.8, V(0., 2.74, 1.05), Z, 0.27);
+    // On a stick, clear of the snow.
+    w.brett(0.87, EICHE, V(0., 2.4, 1.0), V(0., 2.86, 1.0), 0.035);
+    strohstern(w, 0.88, V(0., 2.86, 1.04), Z, 0.3);
     if w.nah {
         for i in 0..5 {
             let x = (i as f32 - 2.) * 0.31;
-            let p = V(x, 2.02 - 0.05 * (i % 2) as f32, 0.9);
-            w.brett(0.84, APFEL, p + Y * 0.33, p + Y * 0.06, 0.012);
+            let p = V(x, 2.34, 0.9);
+            let l = 0.32 + 0.05 * (i % 2) as f32;
             if i % 2 == 0 {
-                herz(w, p, 0.115);
+                w.pendel(takt(p), p, |w| {
+                    w.balken(0.89, Tuch, APFEL, p, p - Y * (l - 0.06), 0.012, 0.012);
+                    herz(w, p - Y * l, 0.115);
+                });
             } else {
-                strohstern(w, 0.85, p, Z, 0.11);
+                haengestern(w, 0.89, p, Z, l, 0.11);
             }
         }
     }
@@ -216,10 +251,9 @@ pub fn bude(w: &mut Werk, bau: &mut Bau, saat: u64) {
         w.kranz(0.96, Balken, STROH * 0.8, V(0.95, tisch, 0.62), &[(0.19, 0.), (0.26, 0.15), (0.24, 0.15), (0.17, 0.02)], 14);
         for i in 0..15 {
             let r = if i < 9 { 0.17 } else { 0.08 };
-            apfel(w, 0.97, V(0.95, tisch + if i < 9 { 0.14 } else { 0.21 }, 0.62) + kreis(i as f32 * 0.7 + (i / 9) as f32) * r, 0.055);
+            apfel(w, 1., V(0.95, tisch + if i < 9 { 0.14 } else { 0.21 }, 0.62) + kreis(i as f32 * 0.7 + (i / 9) as f32) * r, 0.055);
         }
     }
-    w.brett(1., EICHE, V(-1.62, 3.13, 0.), V(1.62, 3.13, 0.), 0.07);
 }
 fn herz(w: &mut Werk, p: V, r: f32) {
     let rand = |g: f32, z: f32| -> Vec<V> {
@@ -234,16 +268,42 @@ fn herz(w: &mut Werk, p: V, r: f32) {
         }
     }
 }
-/// The same green for a stall that stands there all year: along the edge of its cloth, and two lanterns at the posts.
+/// A garland of fir rolled up on the shoulder.
+pub fn tannenrolle(w: &mut Werk) {
+    let n = if w.nah { 12 } else { 6 };
+    let punkt = |i: i32| {
+        let (s, c) = (TAU * i as f32 / n as f32).sin_cos();
+        V(0.04 * (i % 2) as f32, 0.36 * c, 0.36 * s)
+    };
+    for i in 0..n {
+        tannenseil(w, 1., punkt(i), punkt(i + 1), 0.);
+    }
+}
+/// What is tied to the tree, in the basket it comes in.
+pub fn sternkorb(w: &mut Werk) {
+    w.kranz(1., Balken, STROH, X * 0., &[(0.15, 0.), (0.23, 0.2), (0.21, 0.2), (0.13, 0.03)], if w.nah { 14 } else { 6 });
+    for i in 0..9 {
+        let p = kreis(i as f32 * 2.4) * (0.055 * (i as f32).sqrt()) + Y * 0.17;
+        match i % 3 {
+            0 => apfel(w, 1., p, 0.05),
+            1 => strohstern(w, 1., p + Y * 0.06, (Y + kreis(i as f32)).eins(), 0.1),
+            _ => w.rund(1., Tuch, LEINEN * 1.3, p, p + Y * 0.12 + X * 0.03, 0.013),
+        }
+    }
+}
+/// The same green for a stall of the market: along the edge of its cloth and up the two front poles, a lantern at each of
+/// the rear ones. `saat` is that of the stall, which decides how high it is.
 pub fn budenschmuck(w: &mut Werk, bau: &mut Bau) {
+    let h = markt::masse(w).1;
+    let (vorn, traufe) = (0.94, h - 0.59);
     for k in 0..3 {
-        let x = |i: i32| -1.5 + i as f32;
-        tannenseil(w, 0.4 + 0.1 * k as f32, V(x(k), 2.33, 0.97), V(x(k + 1), 2.33, 0.97), 0.1);
+        let x = |i: i32| -1.2 + 0.8 * i as f32;
+        girlande(w, 0.4 + 0.1 * k as f32, V(x(k), traufe, vorn), V(x(k + 1), traufe, vorn), 0.1);
     }
     for x in [-1., 1.] {
-        tannenseil(w, 0.8, V(x * 1.395, 0.95, -0.81), V(x * 1.395, 2.5, -0.81), 0.);
-        dorf::lampe(w, bau, V(x * 1.2, 2.25, -0.66));
-        strohstern(w, 1., V(x * 0.75, 2.05, 0.99), Z, 0.13);
+        tannenseil(w, 0.8, V(x * 1.08, 0.95, 0.89), V(x * 1.08, traufe, 0.89), 0.);
+        dorf::lampe(w, bau, V(x * 1.0, h - 0.5, -0.45));
+        haengestern(w, 1., V(x * 0.4, traufe - 0.06, vorn + 0.03), Z, 0.3, 0.13);
     }
 }
 /// Where the rope runs over the end of the arm, from the foot of the post, and how high the crown goes up on it. It is bound
@@ -480,64 +540,179 @@ pub fn erntegaben(w: &mut Werk, saat: u64) {
         spuren::kuerbis(w, f, V(p.0 * s, p.1, p.2), r, c);
     }
 }
-/// A wreath of green and flowers on a pole, at midsummer.
+/// What blooms at midsummer: daisy, poppy, St John's wort, cornflower.
+const JOHANNIBLUMEN: [V; 4] = [LEINEN, V(1.05, 0.1, 0.06), V(1.25, 0.8, 0.07), V(0.24, 0.4, 1.05)];
+/// A wreath of green and flowers on a pole, at midsummer, with a garland wound up to it.
 pub fn kranzpfahl(w: &mut Werk) {
-    w.pfahl(0.15, -Y * 0.3, 3.2, 0.1);
-    let (o, r) = (V(0., 2.42, 0.09), 0.44);
+    let mut los = w.los;
+    w.rund(0.15, Balken, EICHE, -Y * 0.3, Y * 2.9, 0.055);
+    // It is tied to the pole behind it and looks both ways: people stand all round.
+    let (o, r) = (V(0., 2.4, 0.1), 0.44);
     let n = if w.nah { 22 } else { 8 };
     let punkt = |t: f32| o + X * (r * t.cos()) + Y * (r * t.sin());
     for i in 0..n {
         let [a, b] = [i, i + 1].map(|i| punkt(TAU * i as f32 / n as f32));
-        w.brett(0.5, GRUEN * 0.6, a, b, if w.nah { 0.07 } else { 0.17 });
+        w.brett(0.5, GRUEN * 0.6, a, b, if w.nah { 0.08 } else { 0.17 });
     }
+    let ranke = |t: f32, vor: f32| kreis(t * 2.6 * TAU) * (0.055 + vor) + Y * (0.35 + 1.62 * t);
     if w.nah {
-        for i in 0..90 {
+        for i in 0..34 {
+            let [a, b] = [i, i + 1].map(|i| ranke(i as f32 / 34., 0.012));
+            w.brett(0.6, GRUEN * 0.55, a, b, 0.026);
+            let aus = (kreis((i as f32 + 0.5) / 34. * 2.6 * TAU) + Y * los.zw(-0.5, 0.7)).eins();
+            w.laub(a, a + aus * 0.07, GRUEN * los.zw(0.6, 1.25), 0.046);
+            if i % 5 == 2 {
+                w.laub(b, b + aus * 0.045, JOHANNIBLUMEN[i / 5 % 4], 0.047);
+            }
+        }
+        for i in 0..110 {
             let t = i as f32 * 2.4;
             let q = i as f32 * 1.7;
             let weg = (X * t.cos() + Y * t.sin()) * q.cos() + Z * q.sin();
             let p = punkt(t) + weg * 0.04;
-            let c = GRUEN * w.los.zw(0.6, 1.2);
+            let c = GRUEN * los.zw(0.6, 1.2);
             w.laub(p, p + weg * 0.09 + X * (-0.05 * t.sin()) + Y * (0.05 * t.cos()), c, 0.05);
         }
-        for i in 0..16 {
-            let t = TAU * i as f32 / 16.;
-            let p = punkt(t) + Z * 0.075;
-            let c = [LEINEN, V(1.05, 0.1, 0.06), V(1.25, 0.8, 0.07), V(0.24, 0.4, 1.05)][i % 4];
-            w.laub(p, p + Z * 0.035, c, 0.075);
-            w.laub(p + Z * 0.012, p + Z * 0.05, c * 1.12, 0.05);
+        for i in 0..44 {
+            // In front, outside, behind, inside, never in rank and file.
+            let t = TAU * (i as f32 + los.zw(-0.3, 0.3)) / 44.;
+            let q = [1.35, 0.5, -1.4, 1.9][i % 4] + los.zw(-0.35, 0.35);
+            let weg = (X * t.cos() + Y * t.sin()) * q.cos() + Z * q.sin();
+            let p = punkt(t) + weg * 0.07;
+            w.laub(p, p + weg * 0.035, JOHANNIBLUMEN[(i / 4 + i) % 4] * los.zw(0.9, 1.1), los.zw(0.048, 0.066));
         }
         for i in 0..4 {
             band(w, i, punkt(-PI / 2. + 0.25 * (i as f32 - 1.5)) + Z * 0.03, Z, 0.9, [LEINEN, OXID, STROH, BLAU][i]);
         }
+    } else {
+        for i in 0..5 {
+            let [a, b] = [i, i + 1].map(|i| ranke(i as f32 / 5., 0.));
+            w.brett(0.6, GRUEN * 0.6, a, b, 0.09);
+        }
+        for i in 0..12 {
+            let p = punkt(TAU * i as f32 / 12.);
+            w.laub(p - Z * 0.11, p + Z * 0.11, JOHANNIBLUMEN[i % 4] * 0.8, 0.05);
+        }
     }
     w.kranz(1., Balken, STROH, Y * 2.88, &[(0.07, 0.), (0.1, 0.09), (0., 0.2)], 7);
 }
-/// The great fire of midsummer: logs set up taller than a man inside a ring of stones.
-pub fn grossfeuer(w: &mut Werk, bau: &mut Bau) {
-    bau.lichter.push([0., 1.2, 0.]);
-    bau.rauch.push([0., 2.4, 0.]);
-    let n = if w.nah { 20 } else { 9 };
-    w.kranz(0.05, Erde, METALL, X * 0., &[(1.0, -0.05), (0.9, 0.05), (0., 0.08)], n);
-    if w.nah {
-        for i in 0..22 {
-            let p = kreis(i as f32 * TAU / 22.) * 1.0;
-            let h = w.los.zw(0.15, 0.25);
-            let c = STEIN * w.los.zw(0.6, 1.2);
-            w.kranz(0.15, Bruchstein, c, p, &[(0.13, -0.04), (0.15, h * 0.5), (0.1, h), (0., h + 0.02)], 6);
+/// A stone as it was picked off the field: three uneven rings and a flat back, no two alike.
+fn feldstein(w: &mut Werk, f: f32, c: V, p: V, r: f32, h: f32, los: &mut Los) {
+    let n = 7;
+    let (lang, dreh) = (los.zw(0.85, 1.3), los.zw(0., TAU));
+    let schief = kreis(los.zw(0., TAU)) * los.zw(0.1, 0.35);
+    let ecken: Vec<f32> = (0..n).map(|_| los.zw(0.86, 1.12)).collect();
+    let ringe: Vec<Vec<V>> = [(0.88, -0.05), (1., 0.3), (0.86, 0.72), (0.5, 1.)]
+        .iter()
+        .map(|&(q, y)| {
+            (0..n)
+                .map(|k| {
+                    let d = kreis(k as f32 * TAU / n as f32 + dreh);
+                    let platt = kreis(dreh) * (d.punkt(kreis(dreh)) * (lang - 1.));
+                    let q = (d + platt) * (r * q * ecken[k]);
+                    p + q + Y * (h * y * (1. + 0.9 * q.punkt(schief) / r))
+                })
+                .collect()
+        })
+        .collect();
+    for (a, b) in ringe.iter().zip(&ringe[1..]) {
+        for k in 0..n {
+            let j = (k + 1) % n;
+            w.flaeche(f, Bruchstein, c, &[a[k], a[j], b[j], b[k]]);
         }
     }
-    let m = if w.nah { 15 } else { 5 };
+    w.flaeche(f, Bruchstein, c * 1.08, &ringe[3]);
+}
+/// How far the feet of its poles stand apart, and where they lean against each other.
+const STOSSFUSS: f32 = 0.8;
+const STOSSKREUZ: f32 = 1.95;
+/// The great fire of midsummer: poles leant together higher than a man, stuffed with brushwood and straw, in a ring of field
+/// stones. What it leaves behind is `grossasche`.
+pub fn grossfeuer(w: &mut Werk, bau: &mut Bau) {
+    let mut los = w.los;
+    bau.lichter.push([0., 1.2, 0.]);
+    bau.rauch.push([0., 2.4, 0.]);
+    if w.nah {
+        for i in 0..19 {
+            let r = los.zw(0.11, 0.17);
+            let h = r * los.zw(1.0, 1.35);
+            let p = kreis((i as f32 + los.zw(-0.22, 0.22)) * TAU / 19.) * los.zw(1.06, 1.16);
+            let c = STEIN * los.zw(0.6, 1.2);
+            feldstein(w, 0.15, c, p, r, h, &mut los);
+        }
+    } else {
+        w.kranz(0.15, Bruchstein, STEIN, X * 0., &[(1.24, 0.), (1.2, 0.15), (1.04, 0.16), (1., 0.)], 11);
+    }
+    // Crosswise at the bottom, so that air gets under it.
+    for i in 0..5 {
+        let d = kreis(i as f32 * 1.26) * los.zw(0.46, 0.6);
+        let h = Y * (0.07 + 0.1 * i as f32);
+        w.rund(0.17, Balken, EICHE * los.zw(0.7, 1.2), h - d, h + d, 0.065);
+    }
+    // Straw to catch the torch, brushwood over it.
+    let (halme, reiser) = if w.nah { (46, 64) } else { (6, 10) };
+    let dick = if w.nah { 1. } else { 3.2 };
+    for i in 0..halme {
+        let a = kreis(i as f32 * 2.399);
+        let p = a * los.zw(0.12, 0.5) + Y * los.zw(0.05, 0.5);
+        let q = p + (a * los.zw(0.1, 0.8) + Y * los.zw(-0.1, 0.9)).eins() * los.zw(0.22, 0.42);
+        w.brett(0.3, STROH * los.zw(0.55, 0.95), p, q, 0.02 * dick);
+    }
+    for i in 0..reiser {
+        let a = i as f32 * 2.399;
+        let t = i as f32 / reiser as f32;
+        let p = kreis(a) * los.zw(0.3, 0.62) * (1. - 0.4 * t) + Y * (0.1 + 0.55 * t);
+        let q = kreis(a + los.zw(0.6, 1.7)) * los.zw(0.06, 0.3) + Y * (p.1 + los.zw(0.55, 1.05));
+        w.brett(0.24 + 0.4 * t, V(0.36, 0.23, 0.15) * los.zw(0.6, 1.2), p, q, 0.024 * dick);
+    }
+    let m = if w.nah { 17 } else { 8 };
     for i in 0..m {
-        let a = i as f32 * TAU / m as f32;
+        // Each passes beside the middle, so they hold each other and none runs through another. In two layers.
         let t = i as f32 / m as f32;
-        let (fuss, kopf) = (kreis(a) * 0.74, kreis(a + 2.7) * 0.13 + Y * w.los.zw(1.9, 2.3));
-        let (c, r) = (EICHE * w.los.zw(0.7, 1.4), if w.nah { w.los.zw(0.055, 0.085) } else { 0.12 });
-        w.rund(0.25 + 0.7 * t, Balken, c, fuss, kopf, r);
+        let a = i as f32 * 5. * TAU / m as f32 + los.zw(-0.06, 0.06);
+        let d = if i % 2 == 0 { 0.12 } else { 0.21 };
+        let weit = STOSSFUSS * los.zw(0.93, 1.08);
+        let quer = (d / weit).asin();
+        let hin = (kreis(a + PI + quer), (weit * weit - d * d).sqrt());
+        let fuss = kreis(a) * weit;
+        let steil = (hin.0 * hin.1 + Y * (STOSSKREUZ + los.zw(-0.05, 0.12))) * (1. / hin.1);
+        let kopf = fuss + steil * (hin.1 + los.zw(0.03, 0.2));
+        let (c, r) = (EICHE * los.zw(0.65, 1.35), if w.nah { los.zw(0.045, 0.068) } else { 0.075 });
+        // Three hold each other: they are set up, and in the end fall, as one.
+        w.rund(0.25 + 0.72 * t.max(0.12), Balken, c, fuss - Y * 0.03, kopf, r);
     }
-    for i in 0..3 {
-        let d = kreis(i as f32 * PI / 3.) * 0.5;
-        w.rund(0.2, Balken, EICHE, Y * (0.2 + 0.08 * i as f32) - d, Y * (0.2 + 0.08 * i as f32) + d, 0.07);
+}
+/// Its ashes in the basket they are carried away in, measured from the handle like the basket itself.
+pub fn korbasche() -> Bau {
+    modell([0.4, 0.4], Los(5), |w, _| {
+        let mitte = X * 0.18;
+        w.kranz(1., Erde, crate::lager::KALT * 1.5, mitte, &[(0.158, 0.012), (0.1, 0.05), (0.04, 0.068), (0., 0.07)], 12);
+        for i in 0..9 {
+            let (d, r) = (i as f32 * 2.399, 0.014 * (i as f32 + 1.).sqrt());
+            let p = mitte + kreis(d) * (r * 3.) + Y * (0.068 - r * 1.1);
+            w.kranz(1., Erde, crate::lager::KOHLE * 1.5, p, &[(0.016, -0.01), (0.013, 0.012), (0., 0.016)], 5);
+        }
+    })
+}
+/// What is left of it in the morning: a pale heap, and in a star around it the black ends that stuck out of the flames.
+pub fn grossasche(w: &mut Werk) {
+    let mut los = w.los;
+    let n = if w.nah { 20 } else { 9 };
+    let null = X * 0.;
+    w.kranz(0.05, Erde, crate::lager::KOHLE * 1.6, null, &[(0.98, 0.), (0.86, 0.05), (0.5, 0.09), (0., 0.1)], n);
+    for i in 0..if w.nah { 15 } else { 6 } {
+        let (a, r) = (i as f32 * 2.399, los.zw(0.04, 0.062));
+        let aussen = kreis(a) * los.zw(0.68, 0.94) + Y * los.zw(0.05, 0.1);
+        let innen = kreis(a + los.zw(-0.35, 0.35)) * los.zw(0.2, 0.42) + Y * los.zw(0.1, 0.17);
+        w.rund(0.12 + 0.03 * i as f32, Erde, crate::lager::KOHLE * los.zw(1., 2.6), innen, aussen, r);
     }
-    // Lit once the last pole leans on it, by bild/src/feuer.rs. By the morning the poles have fallen in, last come first gone.
-    w.kranz(0.2, Erde, crate::lager::ASCHE, X * 0., &[(0.72, 0.06), (0.45, 0.12), (0., 0.15)], n);
+    let hell = crate::lager::KALT;
+    w.kranz(0.6, Erde, hell * 0.75, V(0.04, 0., -0.03), &[(0.7, 0.05), (0.52, 0.11), (0.26, 0.155), (0., 0.17)], n);
+    w.kranz(0.8, Erde, hell, V(-0.05, 0., 0.04), &[(0.44, 0.1), (0.3, 0.165), (0.12, 0.2), (0., 0.205)], n);
+    for i in 0..if w.nah { 26 } else { 0 } {
+        let p = kreis(i as f32 * 2.399) * los.zw(0.1, 0.85);
+        let r = los.zw(0.02, 0.05);
+        let tief = 0.16 * (1. - p.lang());
+        w.kranz(0.9, Erde, if i % 3 == 0 { hell * 1.4 } else { crate::lager::KOHLE }, p + Y * tief, &[(r, 0.), (r * 0.8, r * 1.2), (0., r * 1.6)], 5);
+    }
 }

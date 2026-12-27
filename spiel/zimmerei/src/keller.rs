@@ -10,15 +10,17 @@ pub const OFFEN: f32 = 0.999;
 pub fn keller(w: &mut Werk, bau: &mut Bau) {
     boeschung(w);
     let p = Z * 1.96;
-    w.block(0.113, Bruchstein, STEIN, p + V(0., 0.302, -0.326), V(3.541, 2.204, 0.668));
+    w.block(0.113, Bruchstein, STEIN, p + V(0., 0.302, -0.326), V(3.3, 2.204, 0.668));
     if w.nah {
         for r in [-1., 1.] {
             for j in 0..5 {
                 let y = j as f32 * 0.253;
                 // No step reaches out through the turf that lies against it, see `boeschung`.
                 let rasen = 2.42 * (1. - (y + 0.4) / 3.26).powf(1. / 2.3) - 0.38;
-                let v = V(r * (1.944 - y * 0.27).min(rasen), y, 1.687 - y * 0.087);
-                w.block(0.126 + 0.036 * j as f32, Bruchstein, STEIN * (0.945 + 0.125 * r), v, V(0.658, 0.266, 0.784));
+                // The lowest one goes into the ground, however it slopes.
+                let tief = if j == 0 { 0.6 } else { 0. };
+                let v = V(r * (1.944 - y * 0.27).min(rasen), y - tief * 0.5, 1.687 - y * 0.087);
+                w.block(0.126 + 0.036 * j as f32, Bruchstein, STEIN * (0.945 + 0.125 * r), v, V(0.658, 0.266 + tief, 0.784));
             }
         }
         for j in 0..18 {
@@ -50,7 +52,8 @@ pub fn keller(w: &mut Werk, bau: &mut Bau) {
     }
     tor(w, p + Z * 0.072);
     for r in [-1., 1.] {
-        w.block(0.313, Bruchstein, STEIN, p + V(r * 1.493, 0.689, 0.), V(0.652, 1.438, 0.368));
+        // No wider than the turf behind it, or its corner would stick out there like a thorn.
+        w.block(0.313, Bruchstein, STEIN, p + V(r * 1.408, 0.689, 0.), V(0.482, 1.438, 0.368));
         bau.platz(if r > 0. { "bier" } else { "wein" }, V(r * 1.894, 0., 2.326), 0.);
     }
     dorf::lampe(w, bau, p + V(1.493, 1.733, 0.373));
@@ -80,7 +83,8 @@ fn boeschung(w: &mut Werk) {
         // Trodden and washed bare at the foot, in patches further up.
         let fuss = ((0.5 + 0.22 * (2.3 * p.0 + 3.1 * p.2).sin() - p.1) * 1.9).clamp(0., 0.55);
         let k = ((steil - 0.62) * 1.6).clamp(0., 0.42).max(fuss);
-        gras * (1. - k) + V(0.34, 0.255, 0.15) * k
+        // Always a little greener than red: by that the shader knows turf, and the snow holds on it.
+        gras * (1. - k) + V(0.33, 0.275, 0.15) * k
     };
     let normale = |u: f32, v: f32| {
         let e = 0.02;
@@ -127,7 +131,7 @@ fn boeschung(w: &mut Werk) {
     }
     // Stones that rolled down and stayed at the foot.
     for (x, z, r) in [(-2.55, 0.9, 0.2), (2.62, 0.35, 0.16), (-2.35, -0.6, 0.13), (2.3, -1.5, 0.18)] {
-        platz::stein(w, V(x, -0.05, z), r, r * 1.2);
+        gewerbe::bruchstueck(w, 0.76, V(x, -0.09, z), r * 1.15, STEIN * 1.3, true);
     }
 }
 

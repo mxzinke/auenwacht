@@ -147,6 +147,14 @@ void vertex() {
         // Half the diagonal of the whole field, of which the card shows only the painted part.
         bauch=length(UV2)/length(fract(UV*4.)-.5)*.49*gross;
     }
+    // The feast's fir, lying down: what is under it is pressed flat (festplatz::am_boden).
+    if (steif && liegt.x>0.) VERTEX.y=max(VERTEX.y,fuss.y+.03+.14*los);
+    // On a shoulder it is tied up: the boughs lie along the trunk, and one sees who carries it.
+    if (steif && liegt.x==0.) {
+        vec3 achse=oben/max(gross,.001), weg=VERTEX-fuss;
+        weg-=achse*dot(weg,achse);
+        VERTEX+=achse*length(weg)*.95-weg*.7;
+    }
     float h = max(0.,VERTEX.y-fuss.y);
     if (!steif && (art<.72 || liegt.y<=0.)) {
         // Trunk and crown give way to the gust as one, the more the higher up. A storm bends what the breeze only stirs.

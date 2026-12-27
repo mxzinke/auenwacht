@@ -67,6 +67,7 @@ pub struct Haus {
     /// The scaffold round the part of the church that has just been finished, how much of it still stands, and the crane.
     geruest: Option<(Gd<MeshInstance3D>, f32)>,
     kran: Option<crate::kirche::Kran>,
+    bruchkran: Option<crate::bruchkran::Bruchkran>,
     /// How far a little door is open.
     auf: f32,
     /// The damage it had, so that a new blow can be seen.
@@ -111,6 +112,8 @@ pub struct Haeuser {
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
+    /// How hard it blows, for the hook in the quarry and the basket at the gallery.
+    pub wind: f32,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
@@ -129,7 +132,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     hausrat: crate::hausrat::Hausrat,
-    qualmstoffe: [Gd<ShaderMaterial>; 8],
+    qualmstoffe: [Gd<ShaderMaterial>; rauch::FAHNEN.len()],
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
@@ -249,12 +252,12 @@ impl Haeuser {
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
-    /// How high castle and church reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards.
+    /// How high castle, church and the mouth of a gallery reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards and nowhere under their roofs.
     pub fn hochbauten(&mut self, welt: &Welt) -> Option<Vec<([f32; 2], f32)>> {
         let da: Vec<_> = welt
             .bauten
             .iter()
-            .filter(|b| (b.art == Art::Burg || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
+            .filter(|b| (matches!(b.art, Art::Burg | Art::Stollen) || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
             .filter_map(|b| self.alle.get(&b.id).map(|h| (b.id, h)).filter(|h| h.1.plan.hoehen.0 > 0))
             .collect();
         let stand: Vec<_> = da.iter().map(|(id, h)| (*id, std::rc::Rc::as_ptr(&h.plan) as usize)).collect();
@@ -313,6 +316,7 @@ impl Haeuser {
         geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
+            wind: 0.6,
             hochstand: vec![],
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
@@ -590,6 +594,7 @@ impl Haeuser {
                     (m, -1.)
                 });
                 let kran = (b.kirche.is_some() && !b.fertig()).then(|| crate::kirche::Kran::neu(&mut k, b, &self.stoffe));
+                let bruchkran = (b.art == Art::Steinbruch).then(|| crate::bruchkran::Bruchkran::neu(&mut k, &f.bau, &self.stoffe));
                 let (mut alt, mut altes_tor) = (vec![], vec![]);
                 if let Some(v) = vorher {
                     for (mesh, von, bis, wurf) in [(&v.nah, 0., FERN, Wurf::OFF), (&v.fern, FERN, 0., Wurf::OFF), (&v.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
@@ -645,6 +650,7 @@ impl Haeuser {
                         torstand: None,
                         geruest,
                         kran,
+                        bruchkran,
                         auf: 0.,
                         wunde: 0.,
                     },
@@ -868,6 +874,8 @@ impl Haeuser {
                         m.set_rotation(Vector3::new(0.36 * h.schwung * (h.auf * std::f32::consts::TAU / 0.8).sin(), 0., 0.));
                     }
                 }
+            } else if let Some(kran) = &mut h.bruchkran {
+                kran.zeige(h.raeder.first_mut().map(|r| &mut r.0), welt, b, self.wind, dt * tempo);
             } else if b.art != Art::Muehle && !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);

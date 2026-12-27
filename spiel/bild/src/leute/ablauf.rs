@@ -88,8 +88,7 @@ impl Figur {
         } else if matches!(m.haltung, Haltung::Heben | Haltung::Ablegen) {
             match m.plan.front() {
                 Some(Tun::Tu(h, dauer, _)) if *h == m.haltung && *dauer > 0. => {
-                    // From the shoulder it only goes down as far as the trestle.
-                    let ganz = if m.haltung == Haltung::Ablegen && noch(m, Haltung::Saegen) > 0 { BOCKTIEF } else { c.dauer };
+                    let ganz = nur_bis(m).filter(|_| m.haltung == Haltung::Ablegen).unwrap_or(c.dauer);
                     (ganz - if vom_bock(m, welt).is_some() { BOCKZEIT } else { 0. }) / dauer
                 }
                 _ => 1.,
@@ -166,7 +165,8 @@ impl Figur {
                     Haltung::Hacken if self.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                     Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
                     Haltung::Saegen => ort += Vector3::UP * 0.358,
-                    Haltung::Schmieden => ort += vor * 0.25 - Vector3::UP * 0.119,
+                    // Where the hammer meets the iron, a hand to the right of the middle.
+                    Haltung::Schmieden => ort += vor * 0.02 - Vector3::UP * 0.119 - Vector3::new(blick.cos(), 0., -blick.sin()) * 0.084,
                     _ => {}
                 }
                 let was = match laut(m) {

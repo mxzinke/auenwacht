@@ -365,9 +365,9 @@ pub(super) fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
         "fass" => Some((0.88, 0.226, -0.085)),
         "mehl" => Some((0.92, 0.20, -0.09)),
         "korn" => Some((0.98, 0.185, -0.07)),
-        "girlande" => Some((1., 0., -0.1)),
+        "girlande" | "tannengirlande" => Some((1., 0., -0.1)),
         "leiter" => Some((1., 1.75, 0.02)),
-        "tannenbaum" => Some((1., 0.62, 0.02)),
+        "tannenbaum" => Some((1., 0.95, 0.02)),
         x if x.starts_with("herrenbanner") => Some((1., 1.05, 0.02)),
         x if x.starts_with("fehdebrief") => Some((1., 0.9, 0.02)),
         _ => None,
@@ -428,11 +428,14 @@ impl Figur {
             }
         }
         // In the tongs the iron changes its shape under the hammer and its colour in the trough.
-        if let Some(x) = eisen(m).and_then(geraet)
+        if let Some((form, hitze)) = eisen(m)
+            && let Some(x) = geraet(form)
             && let Some((_, d)) = &mut self.dritte
-            && d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id())
         {
-            d.set_mesh(&x);
+            if d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id()) {
+                d.set_mesh(&x);
+            }
+            d.set_instance_shader_parameter("hitze", &hitze.to_variant());
         }
         // The dough stays in the oven, the loaves come out of it.
         if haelt == "schieber" && c.dauer > 0. {

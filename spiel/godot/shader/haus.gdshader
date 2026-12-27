@@ -95,6 +95,8 @@ void vertex() {
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*t,.05);
+		// On a tree that lies or leans it hangs down all the same.
+		VERTEX+=t*(vec3(0.,1.,0.)-MODEL_MATRIX[1].y*vec3(0.,1.,0.)-vec3(MODEL_MATRIX[0].y,0.,MODEL_MATRIX[2].y));
 	} else if(UV2.y==6. && UV.x>=420. && UV.x<430.) {
 		// Loose below a seam (Werk::lose), UV.y tells how far. The hem runs in waves and beats hardest in a gust.
 		float t=UV.y*2.;
@@ -267,6 +269,8 @@ void fragment() {
 		if (fels) weiss=schnee*frei*felsschnee((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,glatt,rau);
 		// A table that is wiped (Werk::gewischt).
 		if (uv.z==1. && UV.x>=450.) weiss=0.;
+		// Over the fire of an oven it melts as it falls (Werk::geschuettet).
+		if (uv.z==3. && UV.y<=-450.) weiss=0.;
 		// On turf it holds where a board has long let it slide.
 		if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
 		// Snow also bridges the short risers between the courses of a roof.

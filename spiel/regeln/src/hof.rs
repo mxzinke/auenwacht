@@ -103,14 +103,18 @@ impl crate::Art {
             Holzfaeller => &[([1.5, -0.75], [0.45, 1.8]), ([-1.5, 1.4], [0.4, 0.6]), ([-1.3, -1.4], [0.95, 0.65]), ([-1.3, 0.4], [0.5, 0.95])],
             // The bench at the back wall.
             Foerster => &[([-0.1, -1.5], [2., 0.5])],
-            // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work.
+            // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work, and the rock on two sides.
             Steinbruch => &[
-                ([1.562, -0.913], [2.75, 2.78]),
-                ([-0.03, -3.55], [3.95, 1.17]),
+                ([1.562, -0.79], [2.3, 2.22]),
+                ([3.72, -0.34], [0.62, 1.66]),
                 ([2.37, 2.85], [2.52, 0.7]),
-                ([3.65, 0.9], [0.9, 1.3]),
+                ([3.65, 1.42], [0.8, 1.3]),
                 ([0.1, 3.3], [1.3, 0.9]),
                 ([3.75, 2.35], [0.5, 0.5]),
+                ([-4.2, 0.8], [1.6, 6.4]),
+                ([-1.2, -4.15], [6.6, 1.3]),
+                // The stones under the hook.
+                ([-2.37, -0.83], [1., 0.95]),
             ],
             // What bild::hausrat puts into the corners, whichever order it is.
             Salzerei => &[([-1.2, -1.7], [1.2, 0.5]), ([1.4, -1.72], [0.6, 0.55]), ([-1.35, 1.65], [0.7, 0.6])],
@@ -130,7 +134,7 @@ impl crate::Art {
             // The loom stands across, so its posts are closed one by one.
             Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.55, 6.02, [0.1, 0.95]), (-0.85, 6.45, [0.5, 0.5]), (-0.2, 5.6, [0.5, 0.5])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
-            Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
+            Berghuette => &[(3.95, 2.35, [0.8, 2.1])],
             // The firewood.
             Schmiede | Braukeller => &[(1.7, 3.75, [1.5, 0.5])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],
@@ -548,7 +552,8 @@ impl Welt {
         let bock = self.bauten.iter().filter(|b| b.fertig()).flat_map(|b| b.art.gestelle().iter().map(|&(o, mass)| (b.welt(o), b.dreh, mass)));
         // From the bench behind it the nearest free field may lie on the far side of the loom.
         let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
-        feld.chain(garten).chain(bock).chain(webstuhl).collect()
+        let buden = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da).flat_map(|a| a.bretterwaende());
+        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {

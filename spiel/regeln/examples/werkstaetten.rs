@@ -6,7 +6,24 @@ use regeln::{Art::*, Ware::*, *};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
-    let alle = [Backstube, Schmiede, Braukeller, Muehle, Salzerei, Taverne, Handwerkerhaus, Steinbruch, Stollen, Weide, Ochsenstall, Karrenschuppen, Saege, Holzfaeller, Foerster];
+    let alle = [
+        Berghuette,
+        Backstube,
+        Schmiede,
+        Braukeller,
+        Muehle,
+        Salzerei,
+        Taverne,
+        Handwerkerhaus,
+        Steinbruch,
+        Stollen,
+        Weide,
+        Ochsenstall,
+        Karrenschuppen,
+        Saege,
+        Holzfaeller,
+        Foerster,
+    ];
     let mut neu: Vec<(Art, u32)> = vec![];
     w.bauten.retain(|b| !alle.contains(&b.art));
     w.ohne_vorfaelle = true;
@@ -48,6 +65,11 @@ fn main() {
         if art == Weide {
             (b.wuchs, b.reif) = (1., 6);
         }
+        if art == Stollen {
+            // Without a vein below nobody digs.
+            w.adern.push(gebiet::Ader { ort, was: Eisen, menge: 200, wissen: gebiet::Wissen::Sicher, auftrag: false, wahr: None });
+        }
+        let b = w.bau_mut(id).unwrap();
         let ein: Vec<(Ware, u16)> = b.rezept().map_or(vec![], |r| r.1.iter().map(|&(x, n)| (x, if art == Salzerei { 1 } else { 3 } * n)).collect());
         for (x, n) in ein.into_iter().chain((art == Holzfaeller).then_some((Stamm, 3))).chain((art == Taverne).then_some((Bier, 6))) {
             w.bau_mut(id).unwrap().lager[x] += n;

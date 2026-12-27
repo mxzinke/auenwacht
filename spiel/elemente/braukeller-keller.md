@@ -35,7 +35,7 @@ rasen     | b4-tag60  | uhr 1 14 1; trocken; warte 12; am 797 .3 -.4 160 4 .35 1
 schnee    | b4-tag60  | uhr 3 11 2; trocken; warte 90; am 797 -1 1 -60 5 .3 1.2
 abend     | b4-tag60  | uhr 1 20 1; trocken; warte 60; am 797 .5 1 20 6 .2 1.3
 ```
-Zusehen, wie jemand hinuntergeht: Stand b4-tag60, `am 797 0 0 0 10 .3 1`, nach spätestens einer Minute öffnet sich das Tor.
+Zusehen, wie jemand hinuntergeht: Stand b4-tag60 ohne `uhr`, `am 797 0 .6 12 7 .3 1`, nach etwa zwölf Sekunden öffnet sich das Tor zum ersten Mal.
 
 ## Bewegung
 - Solange gebraut wird, brennt das Feuer unter dem Kessel, der Schaum hebt, senkt und dreht sich in zwei Hälften, darüber steht Dampf. Der Kamin raucht, aus der Haube zieht weißer Dampf mit dem Wind. Danach glimmt es vier Minuten nach, und der Schaum fällt zusammen.

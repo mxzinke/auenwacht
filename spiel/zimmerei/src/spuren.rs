@@ -45,6 +45,12 @@ pub enum Spur {
     Schubkarre,
     /// Hollyhocks along the wall: the season (0 to 2), and which colour.
     Stockrosen(u8, u8),
+    /// A bucket new from the cooper, large or small.
+    Eimer(u8),
+    /// Balls of yarn beside the loom.
+    Garnkorb,
+    /// A finished rug over the pole at the house of the craftsmen, by its pattern (weberei::MUSTER).
+    Teppich(u8),
 }
 use Spur::*;
 
@@ -274,6 +280,9 @@ fn baue(w: &mut Werk, was: Spur) {
                 w.brett(0.9, METALL * 1.5, q(i), q(i + 1), 0.045);
             }
         }
+        Eimer(k) => brunnen::eimer(w, 0.98, V(0., 0., 0.), [1.15, 0.9][k as usize % 2]),
+        Garnkorb => weberei::korb(w, V(0., 0., 0.), 0.19),
+        Teppich(muster) => weberei::teppich(w, muster as usize),
         Stockrosen(jahr, sorte) => {
             let bunt = [[V(2.3, 0.55, 0.95), V(2.6, 1.3, 1.5)], [V(1.25, 0.07, 0.16), V(2.4, 0.35, 0.42)], [V(2.7, 2.3, 1.5), V(2.6, 1.6, 0.35)]][sorte as usize % 3];
             let gruen = [V(0.36, 0.62, 0.14), GRUEN * 1.05, V(0.62, 0.56, 0.17)][jahr as usize % 3];
@@ -503,7 +512,7 @@ fn baue(w: &mut Werk, was: Spur) {
                 w.block(0.5, Balken, EICHE, V(0.36 * r, 0.06, 0.26), V(0.12, 0.12, 0.46));
                 w.block(0.8, Eisen, METALL * 1.6, V(0.3 * r, 0.3, 0.26), V(0.05, 0.41, 0.41));
             }
-            w.block(0.9, Eisen, V(0.05, 0.1, 0.13), V(0., 0.42, 0.26), V(0.9, 0.03, 0.3));
+            crate::gewerbe::wasserkasten(w, 0.9, V(0., 0.435, 0.26), 0.9, 0.3);
             // Tongs hang over the edge.
             for r in [-1., 1.] {
                 w.brett(0.95, METALL * 2.2, V(0.12 + 0.02 * r, 0.2, 0.36), V(0.16 + 0.07 * r, 0.86, 0.13), 0.022);
@@ -672,6 +681,9 @@ mod tests {
             Stockrosen(0, 0),
             Stockrosen(1, 1),
             Stockrosen(2, 2),
+            Eimer(0),
+            Garnkorb,
+            Teppich(0),
         ] {
             let b = spur(s, 3);
             let n = |v: &[Netz]| v.iter().map(|n| n.index.len() / 3).sum::<usize>();
