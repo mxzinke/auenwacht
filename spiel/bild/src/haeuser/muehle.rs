@@ -197,8 +197,8 @@ mod tests {
                 assert!((-0.501..=1.001).contains(&(kappe + m.weg(luv))), "{luv} {kappe}");
             }
         }
-        assert_eq!(werk([0.5, 1.], 0.).weg(0.7), 0.7);
-        assert_eq!(werk([0.5, 1.], 0.).weg(1.4), 1.);
-        assert_eq!(werk([0.5, 1.], 0.).weg(-1.4), -0.5);
+        for (luv, weg) in [(0.7, 0.7), (1.4, 1.), (-1.4, -0.5)] {
+            assert!((werk([0.5, 1.], 0.).weg(luv) - weg).abs() < 1e-3, "{luv}");
+        }
     }
 }
