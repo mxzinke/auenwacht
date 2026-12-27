@@ -463,7 +463,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     # Mail: 19 lies flat on the sleeves, 20 runs round body and head.
     gruppe[t == KETTE] = 20
     if tracht.get("kette"):
-        gruppe[arm & np.isin(t, [4, 22])] = 19
+        aermel = (np.isin(daten["JOINTS_0"], [*range(8, 14), *range(15, 21)]) * daten["WEIGHTS_0"]).sum(axis=1)
+        gruppe[(aermel[tri].mean(axis=1) > .45) & np.isin(t, [4, 22])] = 19
     winkel = np.arctan2(x, z - 0.035) / (2 * np.pi)
     hinten = np.ptp(winkel[tri], axis=1) > 0.5
     k = gruppe[:, None] * 2 + (hinten[:, None] & (winkel[tri] < 0))
@@ -473,7 +474,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     g = code // len(x) // 2
     g = np.where(g == 0, muster, g)
     rund = winkel[ids] + (code // len(x)) % 2
-    u, v = 256 + rund * 476, np.interp(y[ids], [0.08 if frau else 0.11 if "gown" in tracht["teile"] else 0.50, mitte, laenge], [482, 190, 8])
+    # The quilt with the crest closes at the back, so it keeps some cloth beyond the seam.
+    u, v = 256 + rund * (440 if muster == 4 else 476), np.interp(y[ids], [0.08 if frau else 0.11 if "gown" in tracht["teile"] else 0.50, mitte, laenge], [482, 190, 8])
     a, b, c = x[ids], y[ids], z[ids]
 
     def feld(n, r, s):

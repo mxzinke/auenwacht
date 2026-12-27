@@ -91,10 +91,12 @@ impl Figur {
             x.weg();
         }
         let an = laterne && (nacht > 0.02 || wacht != Wacht::Keine);
+        // Both hands busy with something else, the lamp goes to the belt.
+        let am_gurt = nacht > 0.02 && !laterne && m.tot.is_none() && welt.ist_wache(m) && (horn || u.licht && wacht != Wacht::Keine);
         if laterne && self.ding2.is_visible() != an {
             self.ding2.set_visible(an);
         }
-        if an && self.laterne.is_none() {
+        if (an || am_gurt && !horn) && self.laterne.is_none() {
             let o = Laterne { glas: nachtglas(), licht: nachtlaterne() };
             self.ding2.add_child(&o.glas);
             self.ding2.add_child(&o.licht);
@@ -106,7 +108,7 @@ impl Figur {
             if an != o.glas.is_visible() {
                 o.glas.set_visible(an);
             }
-            let hell = an && ruf < 1.;
+            let hell = (an || am_gurt && !horn) && ruf < 1.;
             if hell != o.licht.is_visible() {
                 o.licht.set_visible(hell);
             }
@@ -114,7 +116,6 @@ impl Figur {
                 o.licht.set_param(light_3d::Param::ENERGY, 2. * nacht * (1. - ruf));
             }
         }
-        let am_gurt = horn && nacht > 0.02 && !laterne && welt.ist_wache(m) && m.tot.is_none();
         if let Some(g) = &mut self.gurtlampe {
             if g.is_visible() != am_gurt {
                 g.set_visible(am_gurt);
@@ -126,6 +127,13 @@ impl Figur {
             g.add_child(&nachtglas());
             self.knoten.add_child(&g);
             self.gurtlampe = Some(g);
+        }
+        // Its light goes where the glass is.
+        if let Some(o) = &mut self.laterne
+            && let Some(wo) = if am_gurt && !horn { self.gurtlampe.as_ref() } else { Some(&self.ding2) }
+            && o.licht.get_parent().is_none_or(|p| p.instance_id() != wo.instance_id())
+        {
+            o.licht.reparent_ex(wo).keep_global_transform(false).done();
         }
         self.flamme = (horn && (am_gurt || an && wacht != Wacht::Keine)).then(|| p + Vector3::UP * 0.8);
         am_gurt

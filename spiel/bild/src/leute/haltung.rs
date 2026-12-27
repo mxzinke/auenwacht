@@ -15,12 +15,16 @@ pub(super) enum Wacht {
     Keine,
     Spiess,
     Bogen,
+    /// An archer with the bow on his back and both hands free.
+    Locker,
 }
 /// Everything about the moment that decides which movement it is, besides the posture.
 pub(super) struct Umstand<'a> {
     pub(super) welt: &'a Welt,
     pub(super) art: &'static str,
     pub(super) wacht: Wacht,
+    /// Has his arms with him, whatever the hands do.
+    pub(super) dienst: bool,
     /// Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
     pub(super) bauernwehr: bool,
     pub(super) bank: Bank,
@@ -48,10 +52,13 @@ impl<'a> Umstand<'a> {
         // Whoever lends a hand on the land or feeds the hens has left spear and bow at the tower.
         let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln, ..));
         let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
-        let wacht = match welt.ist_wache(m) && !auf_dem_feld {
-            true if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
-            true if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
-            _ => Wacht::Keine,
+        let dienst = welt.ist_wache(m) && !auf_dem_feld;
+        let ernst = || m.gegner.is_some() || welt.alarm() || m.haltung == Haltung::Schuss || uebt(m);
+        let wacht = match dienst && m.fuhre == Fuhre::Hand && m.traegt.is_none() {
+            false => Wacht::Keine,
+            true if !welt.schuetze(m) => Wacht::Spiess,
+            true if ernst() => Wacht::Bogen,
+            true => Wacht::Locker,
         };
         let bank = if m.haltung != Haltung::Sitzen || m.wer == regeln::Wer::Kind {
             Bank::Still
@@ -68,7 +75,7 @@ impl<'a> Umstand<'a> {
         });
         let sucht = sucht || welt.szene.as_ref().is_some_and(|s| s.nr == regeln::szene::LATERNE && s.mensch == m.id);
         let dunkel = nacht > 0.02;
-        // Nobody turns a bow into spear and lantern while walking: the watch changes them at the next halt, or when it is really dark.
+        // Nobody takes up the lantern while walking: the watch does so at the next halt, or when it is really dark.
         let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
         if wacht == Wacht::Keine || !laeuft || laterne.is_some_and(|l| if l { nacht <= 0. } else { nacht > 0.5 }) {
             *laterne = None;
@@ -99,6 +106,7 @@ impl<'a> Umstand<'a> {
             welt,
             art,
             wacht,
+            dienst,
             bauernwehr,
             bank,
             oben,
@@ -148,7 +156,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         haelt = "mistgabel";
     }
     // What a guard has in hand stays there while he talks, waves and points.
-    if wacht != Wacht::Keine && m.gegner.is_none() && clip.starts_with(art) {
+    if matches!(wacht, Wacht::Spiess | Wacht::Bogen) && m.gegner.is_none() && clip.starts_with(art) {
         let mit = format!("{art}_{}{}", if wacht == Wacht::Spiess { "spiess" } else { "bogen" }, &clip[art.len()..]);
         if let Some(c) = buch.clips.get(&mit) {
             haelt = if c.geraet != "spiess" {
@@ -384,12 +392,13 @@ pub(super) fn bewegung<'a>(
         // In earnest the spear and the bow come along.
         Rennen if wacht == Wacht::Spiess => "spiesslauf",
         Rennen if wacht == Wacht::Bogen => "bogenlauf",
-        Gehen if wacht == Wacht::Bogen && !licht => "bogengang",
-        Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
+        Gehen if wacht == Wacht::Bogen => "bogengang",
+        Gehen if wacht == Wacht::Spiess => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         // Between two thrusts the spear stays levelled.
-        Stehen if uebt(m) => "stoss",
+        Stehen if uebt(m) => "uebung",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
+        Stehen if wacht == Wacht::Locker && !kaempft => ["bogen_wacht_tag", "bogen_wacht"][licht as usize],
         Stehen if wacht == Wacht::Spiess && !kaempft => ["wache_stehen_tag", "wache_stehen"][licht as usize],
         Schuss => "schuss",
         Gehen if paar => "kind_an_hand",

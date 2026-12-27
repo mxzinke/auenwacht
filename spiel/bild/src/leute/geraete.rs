@@ -265,7 +265,7 @@ pub(super) fn geraetewechsel(
             f.ding2.set_transparency((1. - v * 2.).max(f.blende));
             if am_gurt(&z.geraet) {
                 let ziel = griff(z.ort, z.drehung);
-                let start = f.hand2.get_global_transform().affine_inverse() * geruest * gurt;
+                let start = f.hand2.get_global_transform().affine_inverse() * f.haengt(&z.geraet).unwrap_or(geruest * gurt);
                 f.ding2.set_transform(dazwischen(&start, &ziel, v * v * (3. - 2. * v)));
             }
         }
