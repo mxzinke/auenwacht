@@ -135,7 +135,7 @@ impl Rohform {
                 let (alt, mut neu) = (zimmerei::burg_stufe(stufe, 0), zimmerei::burg_stufe(stufe + 1, 0));
                 weg = Some(schnitt(&neu.nah, alt.nah.clone(), false));
                 (neu.nah, neu.fern) = (schnitt(&alt.nah, neu.nah, false), schnitt(&alt.fern, neu.fern, false));
-                (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
+                (neu.lichter, neu.rauch, neu.dampf, neu.dreht) = (vec![], vec![], vec![], vec![]);
                 geruest = Some(rohnetz(&zimmerei::burg_geruest(stufe + 1).nah));
                 neu
             }

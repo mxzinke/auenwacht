@@ -129,7 +129,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     hausrat: crate::hausrat::Hausrat,
-    qualmstoffe: [Gd<ShaderMaterial>; 7],
+    qualmstoffe: [Gd<ShaderMaterial>; 8],
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
@@ -569,7 +569,9 @@ impl Haeuser {
                         None => crate::formen::lampe(&mut k, p, 6.2, false),
                     })
                     .collect();
-                let rauch = f.bau.rauch.iter().map(|p| self.qualm(&mut k, Qualm::Kamin, *p)).collect();
+                let kessel = f.bau.plaetze.iter().filter(|p| p.name == "kessel").map(|p| (Qualm::Dampf, &p.ort));
+                let fahnen = f.bau.rauch.iter().map(|p| (Qualm::Kamin, p)).chain(f.bau.dampf.iter().map(|p| (Qualm::Schwaden, p))).chain(kessel);
+                let rauch = fahnen.map(|(was, p)| self.qualm(&mut k, was, *p)).collect();
                 // What makes room is taken down from the top while the new walls start.
                 let weg = f.weg.as_ref().map(|mesh| {
                     let mut m = MeshInstance3D::new_alloc();
