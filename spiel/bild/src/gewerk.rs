@@ -1,5 +1,6 @@
 //! What lies about at a workplace while somebody works there: dough, embers, loaves. It follows the hands and the plan of the worker, never a clock of its own.
 use crate::feuer::{Brennt, Vorrat, flackern};
+use crate::formen::{Stoffe, netz};
 use crate::geraetschaft::stelle;
 use crate::haeuser::{Haeuser, geraet, in_reihe};
 use crate::leute::{FORMEN, HITZEN, LAIBE, Leute, UEBER, formt, griff_als_naechstes, noch};
@@ -578,28 +579,53 @@ impl Drusch {
         }
     }
 }
-/// The cloth on the upright loom hangs down to where the shuttle goes, and the beam winds up what is more.
+/// The cloth on the loom: what is done, the band being woven, and the beam with the rest around it.
 struct Webstuhl {
     tuch: Gd<MeshInstance3D>,
+    bahn: Gd<MeshInstance3D>,
     rolle: Gd<MeshInstance3D>,
+    /// Number of the rug and of its bands so far, as the meshes show them.
+    stand: Option<(u32, usize)>,
+    /// How far the last band still has to go up, 1 to 0.
+    zieht: f32,
 }
 impl Webstuhl {
-    fn zeige(&mut self, welt: &Welt, b: &Bau) {
-        let bahnen = b.stube.as_ref().map_or(0, |s| s.bahnen) as f32;
-        let webt = welt.leute.iter().filter(|m| m.haltung == Haltung::Weben).find_map(|m| match m.plan.front() {
-            Some(Tun::Tu(_, d, Wirkung::Stube(i, _))) if *i == b.id => Some(m.seit / d.max(0.1)),
-            _ => None,
-        });
-        let u = ((bahnen + webt.unwrap_or(0.).clamp(0., 1.)) / regeln::stube::TEPPICH as f32).min(1.);
-        let [x, z] = regeln::stube::WEBSTUHL;
-        let hin = |mass: Vector3, y: f32, vor: f32| {
-            let dreh = Basis::from_axis_angle(Vector3::UP, regeln::stube::WEBBLICK);
-            Transform3D::new(dreh * Basis::from_scale(mass), Vector3::new(x, y, z) + dreh * Vector3::new(0., 0., vor))
+    fn neu(k: &mut Gd<Node3D>) -> Self {
+        let mut je = || {
+            let m = MeshInstance3D::new_alloc();
+            k.add_child(&m);
+            m
         };
+        Self { tuch: je(), bahn: je(), rolle: je(), stand: None, zieht: 0. }
+    }
+    fn zeige(&mut self, b: &Bau, stoffe: &Stoffe, dt: f32) {
+        let da = b.stube.as_ref().map_or(0., |s| s.bahnen as f32 + s.angefangen);
+        let u = (da / regeln::stube::TEPPICH as f32).min(1.);
+        let fertig = (u * zimmerei::BAHNEN as f32) as usize;
+        let neu = (b.teppich(), fertig);
+        if self.stand != Some(neu) {
+            // One band more is pulled up. Anything else is another rug, or somebody has just come this way.
+            self.zieht = f32::from(fertig > 0 && self.stand == Some((neu.0, fertig.wrapping_sub(1))));
+            let nr = neu.0 as usize;
+            self.tuch.set_mesh(&netz(&zimmerei::webstueck(nr, fertig).nah, stoffe));
+            self.bahn.set_mesh(&netz(&zimmerei::webbahn(nr, fertig).nah, stoffe));
+            self.rolle.set_mesh(&netz(&zimmerei::webrolle(nr, fertig).nah, stoffe));
+            self.stand = Some(neu);
+        }
+        self.zieht = (self.zieht - dt / 0.8).max(0.);
+        let [x, z] = regeln::stube::WEBSTUHL;
+        let dreh = Basis::from_axis_angle(Vector3::UP, regeln::stube::WEBBLICK);
+        let hin = |form: Basis, y: f32, vor: f32| Transform3D::new(dreh * form, Vector3::new(x, y, z) + dreh * Vector3::new(0., 0., vor));
         let dick = 0.95 + 0.75 * u;
-        self.rolle.set_transform(hin(Vector3::new(1., dick, dick), 1.86, 0.));
-        // Hands and shuttle keep their height, so the edge that grows does too: the rest goes round the beam.
-        self.tuch.set_transform(hin(Vector3::new(1., 0.86 + 0.14 * (u / 0.3).min(1.), 1.), 1.87, 0.055 * dick));
+        let zug = weich(self.zieht);
+        // Six bands go once round the beam, and what has just gone up still lies on its front.
+        self.rolle.set_transform(hin(Basis::from_axis_angle(Vector3::RIGHT, zug * TAU / 6.) * Basis::from_scale(Vector3::new(1., dick, dick)), 1.86, 0.));
+        let oben = 1.87 - zug * zimmerei::BAND;
+        self.tuch.set_transform(hin(Basis::IDENTITY, oben, 0.055 * dick));
+        // The band in work grows with every throw of the shuttle, at the height of the hands.
+        let halb = (u * zimmerei::BAHNEN as f32).fract();
+        zeig(&mut self.bahn, halb > 0.05 && self.zieht == 0.);
+        self.bahn.set_transform(hin(Basis::from_scale(Vector3::new(1., halb.max(0.05), 1.)), oben - zimmerei::BAND * zimmerei::SICHTBAR as f32, 0.055 * dick));
     }
 }
 enum Stueck {
@@ -683,7 +709,7 @@ impl Gewerke {
                         Stueck::Saege(neu("saegestamm", 0.), neu("saegefuge", -SAEGESTAMM))
                     }
                     Art::Salzerei => Stueck::Salzerei(Salztisch::neu(k, platz("lake"))),
-                    Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
+                    Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl::neu(k)),
                     Art::Bauernhof => Stueck::Tenne(Drusch {
                         garben: je(regeln::tenne::STOCK as usize, "korn"),
                         lose: je(2, "garben_lose"),
@@ -720,7 +746,7 @@ impl Gewerke {
                     }
                 }
                 Stueck::Salzerei(x) => x.zeige(welt, b, s),
-                Stueck::Webstuhl(x) => x.zeige(welt, b),
+                Stueck::Webstuhl(x) => x.zeige(b, &haeuser.stoffe, dt),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),
             }
         }
