@@ -557,8 +557,14 @@ mod tests {
                     let mut ende = 0f32;
                     for n in lod {
                         for &[x, y, z] in &n.ort {
-                            // Only steps in the ground may reach further, for a slope before the door.
-                            let vor = if y < 0. { 2.8 } else { 2.1 };
+                            // Only steps in the ground may reach further, for a slope before the door, and the ramp for the carts.
+                            let vor = if y >= 0. {
+                                2.1
+                            } else if art == Karrenschuppen {
+                                3.5
+                            } else {
+                                2.8
+                            };
                             assert!(x.abs() <= bau.mass[0] / 2. + 1.12 && z.abs() <= bau.mass[1] / 2. + vor && (-2.02..=bau.hoehe + 0.01).contains(&y), "{art:?} {x} {y} {z}");
                         }
                         let len = n.ort.len();
