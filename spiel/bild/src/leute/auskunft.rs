@@ -118,6 +118,21 @@ impl Leute {
             Vector2::new(o.y + 0.012, o.z - 0.022)
         })
     }
+    /// Everybody who walks out of doors, and what their feet have done.
+    pub fn laeufer(&mut self, welt: &Welt, mut f: impl FnMut(crate::abdruck::Laeufer, &[(Vector3, f32)])) {
+        for m in welt.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.hoch <= 0. && m.bahre.is_none() && !Welt::oben(m)) {
+            let Some(g) = self.figuren.get_mut(&m.id).filter(|g| g.sichtbar && g.neigt == 0.) else { continue };
+            let Some((ort, blick, _)) = g.lage else { continue };
+            let gross = match m.wer {
+                Wer::Mann => 1.,
+                Wer::Frau => 0.9,
+                Wer::Kind => 0.7,
+            };
+            let genau = g.fuesse.is_active();
+            let tritte = if genau { std::mem::take(&mut g.fuesse.bind_mut().tritte) } else { vec![] };
+            f(crate::abdruck::Laeufer { wer: m.id as u64, sohle: crate::abdruck::Sohle::Schuh, gross, ort, blick, genau }, &tritte);
+        }
+    }
     pub fn ort(&self, id: u32) -> Option<Vector3> {
         self.figuren.get(&id).filter(|f| f.sichtbar).and_then(|f| f.lage.map(|l| l.0))
     }

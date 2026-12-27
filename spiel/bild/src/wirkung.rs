@@ -31,9 +31,8 @@ struct Stoss {
 }
 pub struct Wirkung {
     arten: Vec<Stoss>,
-    flecken: Vec<(Gd<MeshInstance3D>, f32)>,
-    fleck: crate::fleck::Sorte,
-    wurzel: Gd<Node3D>,
+    pub flecken: crate::fleck::Flecken,
+    pub abdruecke: crate::abdruck::Abdruecke,
     pfeile: Vec<Gd<MeshInstance3D>>,
     pub blut: bool,
     /// How wet the ground is, and how white.
@@ -44,6 +43,7 @@ pub struct Wirkung {
     flug: Gd<GpuParticles3D>,
     schatten: Gd<MultiMesh>,
     pub guesse: crate::guss::Guesse,
+    spaene: crate::spaene::Spaene,
 }
 struct Art {
     name: &'static str,
@@ -237,10 +237,11 @@ impl Wirkung {
         fuss.set_multimesh(&schatten);
         fuss.set_cast_shadows_setting(Wurf::OFF);
         wurzel.add_child(&fuss);
-        let fleck = fleckbild();
-        let guesse = crate::guss::Guesse::neu(&mut wurzel, &fleck);
-        let fleck = crate::fleck::Sorte::neu(&fleck);
-        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck, wurzel, guesse, blut: true, boden: [0.; 2], los: 7 }
+        let spaene = crate::spaene::Spaene::neu(&mut wurzel);
+        let guesse = crate::guss::Guesse::neu(&wurzel);
+        let flecken = crate::fleck::Flecken::neu(&wurzel);
+        let abdruecke = crate::abdruck::Abdruecke::neu(&mut wurzel, crate::abdruck::ZAHL);
+        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken, abdruecke, guesse, spaene, blut: true, boden: [0.; 2], los: 7 }
     }
     // Only the emitters live on the CPU. The GPU integrates and retires the particles.
     fn sende(&mut self, art: Staub, p: Vector3, v: Vector3, dauer: f32, breite: f32) {
@@ -255,7 +256,7 @@ impl Wirkung {
         }
     }
     fn schwimmer(&self, bei: Vector3) -> Option<Vector3> {
-        let alle = self.wurzel.get_tree().get_nodes_in_group("schwimmer");
+        let alle = self.flug.get_tree().get_nodes_in_group("schwimmer");
         let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
         orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
     }
@@ -459,11 +460,9 @@ impl Wirkung {
             if p.distance_squared_to(auge) > 68. * 68. || !kamera.is_position_in_frustum(p) || Welt::oben(m) {
                 continue;
             }
-            let y = |x, z| welt.land.y([p.x + x, p.z + z]);
-            let oben = crate::formen::richtung(Vector3::new(y(-0.4, 0.) - y(0.4, 0.), 0.8, y(0., -0.4) - y(0., 0.4)), Vector3::UP);
-            let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, oben));
-            let ort = Vector3::new(p.x, y(0., 0.) + welt.belaghoehe([p.x, p.z]) + 0.026, p.z);
-            self.schatten.set_instance_transform(n, Transform3D::new(b, ort));
+            let mut lage = crate::fleck::liegt(welt, [p.x, p.z], 0., 0.4);
+            lage.origin.y += 0.026;
+            self.schatten.set_instance_transform(n, lage);
             n += 1;
             if n == 192 {
                 break;
@@ -520,6 +519,7 @@ impl Wirkung {
             }
         }
         for s in schlaege {
+            self.spaene.fallen(welt, s.was, s.ort, s.blick);
             let vor = |r: f32, h: f32| s.ort + Vector3::new(r * s.blick.sin(), h, r * s.blick.cos());
             match s.was {
                 // Chips fly aside, past the one who strikes.
@@ -553,7 +553,7 @@ impl Wirkung {
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
-                "guss" => self.guesse.wirf(welt, s.ort, s.blick),
+                "guss" => self.guesse.wirf(welt, &mut self.flecken, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
                 // Off the iron the sparks fly back past the one who strikes, the wood goes to both sides.
@@ -609,55 +609,36 @@ impl Wirkung {
             }
         }
         self.guesse.zeige(dt * tempo);
-        // Blood dries and the rain takes it.
-        self.flecken.retain_mut(|(d, alter)| {
-            *alter += dt * tempo;
-            if *alter > 150. {
-                crate::fleck::faerbe(d, Color { a: ((240. - *alter) / 90.).max(0.), ..BLUT });
-            }
-            let bleibt = self.blut && *alter < 240.;
-            if !bleibt {
-                d.queue_free();
-            }
-            bleibt
-        });
     }
-    /// A stain on the ground; under the fallen a large one.
+    /// Prints, stains and chips: who walks where, and what the weather leaves of it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spuren(
+        &mut self,
+        welt: &Welt,
+        haeuser: &crate::haeuser::Haeuser,
+        leute: &mut crate::leute::Leute,
+        tiere: &mut crate::tiere::Tiere,
+        hoefe: &crate::hof::Hoefe,
+        wetter: landschaft::Wetter,
+        fallend: f32,
+        dt: f32,
+    ) {
+        self.flecken.zeige(wetter, fallend, self.blut, dt);
+        self.spaene.zeige(wetter, fallend, dt);
+        let weich = self.abdruecke.vergehe(wetter, fallend, dt);
+        crate::standfuss::MERKT.set(weich);
+        if weich && dt > 0. {
+            let a = &mut self.abdruecke;
+            leute.laeufer(welt, |l, f| a.geht(welt, haeuser, wetter, l, f));
+            tiere.laeufer(|l, f| a.geht(welt, haeuser, wetter, l, f));
+            hoefe.raeder(|l| a.geht(welt, haeuser, wetter, l, &[]));
+        }
+    }
+    /// Blood on the ground; under the fallen a large stain.
     pub fn klecks(&mut self, o: regeln::Ort, gross: f32, welt: &Welt) {
-        if !self.blut {
-            return;
+        if self.blut {
+            let dreh = self.z() * 6.28;
+            self.flecken.lege(welt, crate::fleck::Stoff::Blut, o, [gross; 2], dreh, 1.);
         }
-        if self.flecken.len() > 40 {
-            self.flecken.remove(0).0.queue_free();
-        }
-        let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, self.z() * 6.28), Vector3::new(o[0], welt.land.y(o), o[1]));
-        let d = self.fleck.lege(&mut self.wurzel, wo, Vector3::new(gross, 0.8, gross), BLUT, 0., 55.);
-        self.flecken.push((d, 0.));
     }
-}
-const BLUT: Color = Color::from_rgb(0.5, 0.02, 0.03);
-/// An uneven stain with drops around it.
-fn fleckbild() -> Gd<ImageTexture> {
-    let n = 96usize;
-    let mut d = PackedByteArray::new();
-    d.resize(n * n * 4);
-    let tropfen: Vec<(f32, f32, f32)> = (0..16)
-        .map(|i| {
-            let (w, r) = (i as f32 * 2.4, 0.5 + 0.38 * ((i * 7 % 11) as f32 / 11.));
-            (r * w.sin(), r * w.cos(), 0.025 + 0.045 * ((i * 5 % 7) as f32 / 7.))
-        })
-        .collect();
-    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
-        let (x, y) = ((i % n) as f32 / 47.5 - 1., (i / n) as f32 / 47.5 - 1.);
-        let w = x.atan2(y);
-        let rand = 0.44 + 0.07 * (w * 3. + 1.).sin() + 0.05 * (w * 7.).cos() + 0.03 * (w * 13. + 2.).sin();
-        let mut a = ((rand - x.hypot(y)) / 0.05).clamp(0., 1.);
-        for t in &tropfen {
-            a = a.max(((t.2 - (x - t.0).hypot(y - t.1)) / 0.02).clamp(0., 1.));
-        }
-        p.copy_from_slice(&[255, 255, 255, (235. * a) as u8]);
-    }
-    let mut b = Image::create_from_data(n as i32, n as i32, false, image::Format::RGBA8, &d).unwrap();
-    b.generate_mipmaps();
-    ImageTexture::create_from_image(&b).unwrap()
 }

@@ -24,7 +24,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `fern BEFEHL …` | Rechnet auf dem Leihserver, falls einer eingerichtet ist (`fern einrichten`, `fern weg`). `proben` nimmt ihn von selbst |
 | `fern cargo run --release -p regeln --example taeler -- mass 5000 40` | Würfelt je Art 40 Täler und zählt Baugrund, Äcker, Stege, Holz, Erz und Fehlwürfe. `bild AUS.ppm SAAT…` malt Karten nebeneinander, `hash 0 30` prüft, dass die alten Täler gleich bleiben |
 | `jahreslauf TAGE ARTEN [STAND]` | Mehrere Spieler führen einen Stand auf dem Leihserver Jahre weiter: `nichts` rührt keinen Finger, `vogt` tut, was Wendelin rät, `fleiss` baut und handelt. `NAME=x` trennt Läufe. Tagebücher in `~/.cache/auenwacht-ablage/jahre/NAME/`, Zeile `D` je Tag mit Kasse je Posten |
-| `fernlive NAME …` | Wie `live`, aber auf dem Leihserver, viele Spiele zugleich, jedes unter eigenem Namen. Ohne Grafikchip: Start und erstes Bild rund 15 s, danach 4 bis 10 s je Bild (27.12.). Bilder landen in `~/.cache/auenwacht-ablage/fern/NAME/`, mit `WEG=1` danach nur noch dort. `FRISCH=1` startet neu, wenn das Spiel älter ist als die Bibliothek (auch bei `live`) |
+| `fernlive NAME …` | Wie `live`, aber auf dem Leihserver, viele Spiele zugleich, jedes unter eigenem Namen. Ohne Grafikchip: Start und erstes Bild rund 15 s, danach 4 bis 10 s je Bild (27.12.). Fugenschatten, Kantenlicht, Blut und Abdrücke fehlen dort (`textureSize` stimmt ohne Grafikchip nicht, damit schlägt `DABEI` in `fuge.gdshaderinc` fehl), die prüft man hier. Bilder landen in `~/.cache/auenwacht-ablage/fern/NAME/`, mit `WEG=1` danach nur noch dort. `FRISCH=1` startet neu, wenn das Spiel älter ist als die Bibliothek (auch bei `live`) |
 | `fern werkzeug/kirchenlauf TAGE SAAT …` | Mehrere Täler über Jahre bis zur fertigen Kirche: Dauer je Teil, Wartezeit auf Taler, Müßiggang. `ZEILE=1` davor (`fern env ZEILE=1 …`) schreibt eine Zeile je Tag |
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
 | `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
@@ -66,6 +66,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Ein Fest an jedem Tag des Jahres stellt `cargo run --profile schnell -p regeln --example festbild -- STAND.json TAG STUNDE AUS.json` auf (TAG 1 bis 16). `SCHLEPPT=1` hält an, sobald die Tanne unterwegs ist.
 - `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
+- `spuren` sagt, wie viele Plätze im Ring der Abdrücke schon vergeben waren (24576 sind es), wo die letzten zwölf sind und wo die Fährte der Wölfe läuft.
 - Was die Maus zeigt, ohne zu klicken: `wahl haus ID|mensch WER|platz X Z|gebiet X Z|nichts` wählt aus, `modus bau ART|reihe ART|mauer|wache|abriss|revier HAUS|karte|ware NAME|schau` nimmt etwas in die Hand, `ueber X Z` legt den Zeiger auf diese Stelle, `hand ART` auf den nächsten Platz, der geht. `posten WER X Z` schickt eine Wache hin. Hinter `modus` erst `warte 2`, dann `wahl`.
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.

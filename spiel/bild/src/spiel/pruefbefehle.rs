@@ -177,6 +177,13 @@ impl Spiel {
             }
             return;
         }
+        // spuren: how many prints lie in the valley, and where the wolves came by.
+        if let ("spuren", Some(t)) = (l[0].as_str(), &self.teile) {
+            let f = &self.welt.winter.faehrte;
+            let (n, neu) = t.wirkung.abdruecke.liegen();
+            godot_print!("SPUR spuren {n}, zuletzt {neu:.1?}, Fährte {} Schritte {:.1?}", f.len(), f.iter().step_by(8).collect::<Vec<_>>());
+            return;
+        }
         // regen: forward to the next hour with heavy rain.
         if l[0] == "regen" {
             let h = regeln::TAG as f64 / 24.;
