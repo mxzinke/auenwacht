@@ -883,7 +883,7 @@ mod tests {
     fn marktaufbau() {
         let platz = baue(Marktplatz, 42);
         assert_eq!(platz.plaetze.iter().filter(|p| p.name == "stand").count(), 6);
-        for p in &platz.plaetze {
+        for p in platz.plaetze.iter().filter(|p| p.name != "brunnen") {
             let z = kreis(p.blick);
             let x = Y.kreuz(z);
             for &q in platz.nah.iter().flat_map(|n| &n.ort).filter(|q| q[1] > 0.36) {

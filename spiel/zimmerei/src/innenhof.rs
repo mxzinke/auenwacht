@@ -187,9 +187,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         let (m, blick) = d.ort.lage();
         w.lokal(m + Y * HOCH, V(blick.cos(), 0., -blick.sin()), |w| (d.baue)(w, stufe));
     }
-    if stufe > 0 {
-        bau.platz("brunnen", BRUNNEN + Y * HOCH, 0.);
-    }
+    bau.platz("brunnen", BRUNNEN + Y * HOCH, 0.);
     if w.nah {
         wuerfle(w, 4);
         // Where nobody treads the grass comes back: along the foot of the wall, and round whatever stands for years.

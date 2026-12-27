@@ -1,7 +1,7 @@
 //! What moves at the wells: drum, rope and bucket under the hands of whoever turns the crank, the water with its rings, its skin of ice
 //! and the four jets of the well house. The still parts are in zimmerei/src/brunnen.rs, the water paints godot/shader/brunnen.gdshader.
 use crate::formen::{Stoffe, eine_mitte, netz, sicht};
-use crate::haeuser::{Haeuser, geraet};
+use crate::haeuser::{Haeuser, geraet, geraete_dazu};
 use crate::leute::{Leute, Schlag};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::mesh::{ArrayType as A, PrimitiveType};
@@ -40,6 +40,7 @@ struct Brunnen {
     wasser: Gd<MeshInstance3D>,
     /// Turns let down.
     tief: f32,
+    voll: bool,
     /// Seconds since the bucket went under and since it came out again.
     stoss: Vector2,
     eis: f32,
@@ -122,6 +123,12 @@ impl Form {
         }
     }
     fn fertig(self, stoff: &Gd<ShaderMaterial>, huelle: Aabb) -> Gd<ArrayMesh> {
+        let mut m = ArrayMesh::new_gd();
+        self.dazu(&mut m, stoff);
+        m.set_custom_aabb(huelle);
+        m
+    }
+    fn dazu(self, m: &mut Gd<ArrayMesh>, stoff: &Gd<ShaderMaterial>) {
         let mut d = VarArray::new();
         d.resize(A::MAX.ord() as usize, &Variant::nil());
         let mut setze = |k: A, v: Variant| d.set(k.ord() as usize, &v);
@@ -131,12 +138,16 @@ impl Form {
         setze(A::TEX_UV2, self.art.to_variant());
         setze(A::COLOR, self.los.to_variant());
         setze(A::INDEX, self.index.to_variant());
-        let mut m = ArrayMesh::new_gd();
         m.add_surface_from_arrays(PrimitiveType::TRIANGLES, &d);
-        m.surface_set_material(0, stoff);
-        m.set_custom_aabb(huelle);
-        m
+        let i = m.get_surface_count() - 1;
+        m.surface_set_material(i, stoff);
     }
+}
+/// The water in a bucket, seen from where it is held.
+fn im_eimer() -> Form {
+    let mut f = Form::default();
+    f.scheibe(Teil::ImEimer, 0.15, -SPIEGEL);
+    f
 }
 /// The water of one well around the middle of its surface, with all that falls into it.
 fn wasser(m: &Brunnenmasse, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
@@ -205,10 +216,8 @@ impl Winde {
         seil.set_instance_shader_parameter("schirm", &schirm.to_variant());
         let mut eimer = stelle(k, geraet("eimer"), 70.);
         eimer.set_instance_shader_parameter("trocken", &1f32.to_variant());
-        let mut f = Form::default();
-        f.scheibe(Teil::ImEimer, 0.15, -SPIEGEL);
         let huelle = Aabb::new(Vector3::new(-0.2, -0.5, -0.2), Vector3::new(0.4, 0.5, 0.4));
-        let mut voll = stelle(&mut eimer.clone().upcast(), Some(f.fertig(stoff, huelle).upcast()), 50.);
+        let mut voll = stelle(&mut eimer.clone().upcast(), Some(im_eimer().fertig(stoff, huelle).upcast()), 50.);
         voll.set_cast_shadows_setting(Wurf::OFF);
         Self { dreht, seil, eimer, voll }
     }
@@ -227,7 +236,7 @@ impl Brunnen {
         let raum = Vector4::new(masse.innen(), masse.hoch + 0.14 - masse.wasser, masse.traufe[0], masse.traufe[1] - ueber);
         w.set_instance_shader_parameter("raum", &raum.to_variant());
         w.set_instance_shader_parameter("laeuft", &(if winde.is_some() { 0f32 } else { 1. }).to_variant());
-        Self { lage, masse, knoten, winde, wasser: w, tief: 0., stoss: Vector2::new(99., 99.), eis: -1., steht: -1. }
+        Self { lage, masse, knoten, winde, wasser: w, tief: 0., voll: false, stoss: Vector2::new(99., 99.), eis: -1., steht: -1. }
     }
 }
 impl Brunnenwerk {
@@ -237,6 +246,11 @@ impl Brunnenwerk {
         eltern.add_child(&wurzel);
         let mut stoff = ShaderMaterial::new_gd();
         stoff.set_shader(&load::<Shader>("res://shader/brunnen.gdshader"));
+        // What is carried home is full, see `eimerwasser` in leute/geraete.rs.
+        if let Some(mut m) = geraet("eimer").and_then(|m| m.duplicate_resource().try_cast::<ArrayMesh>().ok()) {
+            im_eimer().dazu(&mut m, &stoff);
+            geraete_dazu(vec![("eimer_voll", m)]);
+        }
         Self { wurzel, alle: HashMap::new(), stoff, takt: 0., zeit: 0. }
     }
     /// Which wells there are, and how much of each is built.
@@ -244,8 +258,9 @@ impl Brunnenwerk {
         let mut v: Vec<_> = haeuser
             .stellen("brunnen")
             .filter_map(|(id, lage, steht)| {
-                let art = welt.bau(id)?.art;
-                Some((id, lage, ARTEN.iter().find(|a| a.0 == art)?.1, steht))
+                // The first castle has only boards over its shaft.
+                let b = welt.bau(id).filter(|b| b.art != Art::Burg || b.stufe > 0)?;
+                Some((id, lage, ARTEN.iter().find(|a| a.0 == b.art)?.1, steht))
             })
             .collect();
         let platz = regeln::hof::PLATZ;
@@ -307,10 +322,10 @@ impl Brunnenwerk {
             let mitte = Vector3::new(0., b.masse.fuss + ueber, -TROMMEL);
             b.stoss += Vector2::new(dt, dt);
             if war - BODEN >= ueber && y - BODEN < ueber {
-                b.stoss.x = 0.;
+                (b.stoss.x, b.voll) = (0., false);
                 leute.schlaege.push(Schlag { was: "platsch", ort: b.lage * (mitte + Vector3::UP * 0.03), blick: self.zeit });
             } else if war - BODEN < ueber && y - BODEN >= ueber {
-                b.stoss.y = 0.;
+                (b.stoss.y, b.voll) = (0., true);
             }
             if b.stoss.x < 8. || b.stoss.y < 8. {
                 b.wasser.set_instance_shader_parameter("stoss", &b.stoss.to_variant());
@@ -321,9 +336,9 @@ impl Brunnenwerk {
                 k.set_visible(da);
             }
             // At the rim it is emptied, and empty it goes down.
-            let voll = b.stoss.y < b.stoss.x && b.tief > 0.004 && y - BODEN >= ueber;
-            if w.voll.is_visible() != voll {
-                w.voll.set_visible(voll);
+            b.voll &= b.tief > 0.004;
+            if w.voll.is_visible() != b.voll {
+                w.voll.set_visible(b.voll);
             }
             w.dreht.set_rotation(Vector3::new(-TAU * b.tief, 0., 0.));
             // It hangs from the drum and swings a little, more in the wind and on a long rope.

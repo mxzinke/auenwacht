@@ -452,9 +452,9 @@ def arbeit(f, name, t, u, m, hand):
         hoch, vor = -cos(w), -sin(w)
         f.stand = (0.15, 0.16)
         f.becken = (0.012 * vor, 0.87 + 0.012 * hoch - 0.014 * vor - 0.012 * hebt, 0.02 + 0.045 * vor + (1 - m) * (0.4 + 0.3 * vor))
-        f.rumpf = (0.03 * vor, 0.01 * hoch, 0.24 + 0.19 * vor - 0.05 * hoch + (1 - m) * (0.7 + 0.9 * vor + 0.7 * hoch) + 0.05 * hebt, 0.02 * hoch, 0)
+        f.rumpf = (0.03 * vor, 0.01 * hoch, 0.24 + 0.19 * vor - 0.05 * hoch + (1 - m) * (0.7 + 0.9 * vor + 0.1 * hoch) + 0.05 * hebt, 0.02 * hoch, 0)
         # The eye goes with the bucket.
-        f.kopf = (-0.34 - 0.06 * vor, 0.3 - 0.1 * vor)
+        f.kopf = (-0.34 - 0.06 * vor, 0.24 - 0.1 * vor)
         for s in (-1, 1):
             hand(s, 0.1 * s / m, (KURBEL[0] + KURBEL[1] * hoch) / m, (KURBEL[2] + KURBEL[1] * vor) / m, E)
     elif name == "dreschen":

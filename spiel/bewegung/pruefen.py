@@ -9,7 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from anliegen import ABSTAND
-from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SAEGEGANG, SAEGEHOLM, SCHIEBER
+from arbeit import KLOTZ, KURBEL, MEISSEL, NACHLEGEN, SAEGEGANG, SAEGEHOLM, SCHIEBER
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
 from gelenke import weich
@@ -18,6 +18,8 @@ from werk import Werk
 from helfen import EIMER, EIMER_STEHT
 from kampf import VOR
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
+
+HIER = Path(__file__).resolve().parent.parent
 
 
 def laenge(a):
@@ -296,9 +298,11 @@ def pruefen(pfad, infos, figuren, griff=None):
                 else:
                     assert laenge(handwurzel[:, :2] + [0.015, 0.118]).min() > 0.149
         elif tat == "kurbeln":
-            from arbeit import KURBEL
-
-            w = -2 * np.pi * 1.5 * (np.array([weich((x - 0.25) / 2.2) - weich((x - 2.75) / 2.8) for x in t]))
+            # Crank, rope and bucket go by the numbers of the model and of the rules.
+            quelle = "".join((HIER / x).read_text() for x in ("zimmerei/src/brunnen.rs", "regeln/src/brunnen.rs"))
+            zahl = lambda name: float(quelle.split(f"const {name}: f32 = ")[1].split(";")[0])
+            assert KURBEL == (zahl("ACHSE"), zahl("ARM"), zahl("VOR")) and c["dauer"] == zahl("UMLAUF"), KURBEL
+            w = -2 * np.pi * zahl("GAENGE") * np.array([weich((x - 0.25) / 2.2) - weich((x - 2.75) / 2.8) for x in t])
             for h, s in [(10, 1), (17, -1)]:
                 stange = np.column_stack([0 * t + 0.1 * s, KURBEL[0] - KURBEL[1] * np.cos(w), KURBEL[2] - KURBEL[1] * np.sin(w)])
                 hand = max(hand, laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - stange).max())
