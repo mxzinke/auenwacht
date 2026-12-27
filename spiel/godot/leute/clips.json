@@ -2310,6 +2310,46 @@
         0.9315207862590821
       ]
     },
+    "mann_reigen": {
+      "dauer": 1.04,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_reigen_steht": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_fang": {
       "dauer": 2.5,
       "schleife": false,
@@ -6514,6 +6554,46 @@
         0.9191235021767117
       ]
     },
+    "frau_reigen": {
+      "dauer": 0.998,
+      "schleife": true,
+      "tempo": 0.836,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_reigen_steht": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "frau_fang": {
       "dauer": 2.5,
       "schleife": false,
@@ -9127,6 +9207,46 @@
     },
     "kind_stehen_2": {
       "dauer": 6.7,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_reigen": {
+      "dauer": 0.863,
+      "schleife": true,
+      "tempo": 0.722,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_reigen_steht": {
+      "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
       "treffer": [],

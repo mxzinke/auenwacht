@@ -530,6 +530,10 @@ impl Aufbauten {
             voraus: 0.,
         }
     }
+    /// Where piece `k` of the feast is seen just now.
+    pub fn fest(&self, k: usize) -> Option<Transform3D> {
+        self.alle.get(&(FEST | k as u64)).map(|s| s.knoten.get_transform())
+    }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
         let saat = s.saat % 3;
         let (bau, [nah, fern]) = self.formen.entry((s.was, saat)).or_insert_with(|| {

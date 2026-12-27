@@ -39,6 +39,7 @@ pub fn lastbild(welt: &Welt, l: Festlast) -> &'static str {
         Festlast::Banner => "herrenbanner0",
         Festlast::Tanne => "tannenbaum",
         Festlast::Korb => "korb",
+        Festlast::Mast => "mast",
     }
 }
 fn im_advent(welt: &Welt) -> bool {
@@ -210,13 +211,18 @@ pub struct Festplatz {
     wurzel: Gd<Node3D>,
     /// By piece and load, 100 and up for the ladders.
     alle: HashMap<(usize, u8), (&'static str, Gd<MeshInstance3D>)>,
+    maibaum: crate::maibaum::Maibaum,
 }
 impl Festplatz {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Festplatz");
         eltern.add_child(&wurzel);
-        Self { wurzel, alle: HashMap::new() }
+        Self { wurzel, alle: HashMap::new(), maibaum: Default::default() }
+    }
+    /// Wreath, ribbons and green top, after the people: the ribbons end in their hands.
+    pub fn schmuecke(&mut self, welt: &Welt, stoffe: &Stoffe, aufbau: &crate::aufbau::Aufbauten, leute: &crate::leute::Leute, natur: &landschaft::Landschaft, dt: f32) {
+        self.maibaum.zeige(welt, &mut self.wurzel, stoffe, aufbau, leute, natur, dt);
     }
     pub fn zeige(&mut self, welt: &Welt) {
         let mut soll: HashMap<(usize, u8), (&'static str, Transform3D)> = HashMap::new();
@@ -229,7 +235,7 @@ impl Festplatz {
                 let was = lastbild(welt, lasten[nr as usize]);
                 let o = welt.ablage(a, nr + 1);
                 let (hoch, liegt) = match was {
-                    "stamm" => (0.27, true),
+                    "stamm" | "mast" => (0.27, true),
                     "tragbrett" | "tragbretter" => (0.12, true),
                     "girlande" | "tannengirlande" => (0.07, false),
                     "brennholz" => (0.13, true),
@@ -341,6 +347,7 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("fehdebrief0", netz(&zimmerei::ziere(Zier::Fehdebrief, 0).nah, stoffe)),
         ("fehdebrief1", netz(&zimmerei::ziere(Zier::Fehdebrief, 1).nah, stoffe)),
         ("fehdebrief2", netz(&zimmerei::ziere(Zier::Fehdebrief, 2).nah, stoffe)),
+        ("mast", netz(&zimmerei::maststueck().nah, stoffe)),
         // The rope over a wheel has no bucket.
         ("seilzug", ArrayMesh::new_gd()),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),

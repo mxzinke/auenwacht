@@ -2,6 +2,7 @@
 use crate::bauen::Art::*;
 use crate::festzeit::{Festzeit, festzeit};
 use crate::leute::{Fuhre, Haltung, Mensch, Tun, Wer, Wirkung};
+use crate::reigen::TANZBODEN;
 use crate::vorfall::Sache;
 use crate::welt::Was;
 use crate::{Ort, TAG, Ware, Welt, abstand};
@@ -63,6 +64,9 @@ pub struct Aufbau {
     /// A ladder leans here.
     #[serde(default)]
     pub leiter: Option<u8>,
+    /// Seconds they have been dancing round it, below 0 they rest.
+    #[serde(default)]
+    pub reigen: f32,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Feier {
@@ -224,13 +228,13 @@ impl Welt {
                 && self.karte.gut(p)
                 && self.bauten.iter().all(|b| b.art == Weg || abstand(b.tuer(), p) > r + 1.4)
                 && self.land.baeume.iter().all(|b| abstand(b.ort, p) > r + 0.6)
-                && v.iter().all(|a| abstand(a.ort, p) > r + 1.3)
+                && v.iter().all(|a| abstand(a.ort, p) > r + if a.was == Festding::Maibaum { TANZBODEN + 0.3 } else { 1.3 })
         };
         // The fire lies behind the middle as one mostly looks at it.
         let wohin = |v: &mut Vec<Aufbau>, was: Festding, w: f32, r: f32, luft: f32| {
             let ort = (0..16).map(|k| w + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.3 } else { -0.3 }).flat_map(|w| [um(o, w, r), um(o, w, r + 0.8)]).find(|&p| platz(v, p, luft));
             if let Some(ort) = ort {
-                v.push(Aufbau::neu(was, ort, if was.baum() { self.baumlage(ort, o) } else { richtung(ort, o) }));
+                v.push(Aufbau::neu(was, ort, if was.baum() { self.baumlage(ort, o, if was == Festding::Maibaum { v } else { &[] }) } else { richtung(ort, o) }));
             }
         };
         let gross = zeit == Festzeit::Johanni;
@@ -246,7 +250,15 @@ impl Welt {
         }
         match self.festmitte_ding(zeit, o) {
             was @ Festding::Tanne => wohin(&mut v, was, 1.9, 6.8, 2.1),
-            was @ (Festding::Maibaum | Festding::Krone) => wohin(&mut v, was, 1.9, 6., 1.2),
+            // With room to dance around it, further out if need be, and where there is none at least somewhere.
+            was @ Festding::Maibaum => {
+                for (r, luft) in [(6.2, TANZBODEN), (7.8, TANZBODEN), (6., 1.2)] {
+                    if v.iter().all(|a| a.was != was) {
+                        wohin(&mut v, was, 1.9, r, luft);
+                    }
+                }
+            }
+            was @ Festding::Krone => wohin(&mut v, was, 1.9, 6., 1.2),
             _ => {}
         }
         let (r, luft) = if zeit == Festzeit::Weihnacht { (5.8, 1.7) } else { (5.2, 0.9) };
@@ -328,6 +340,7 @@ impl Welt {
             }
         }
         self.festbau_sekunde();
+        self.reigen_sekunde();
         let Some(f) = self.feier.clone() else { return };
         if f.baut_ab() {
             let leer = f.dinge.iter().all(|a| a.geholt == 0 && a.leiter.is_none());
@@ -604,7 +617,8 @@ impl Welt {
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
         let bude = |o: Ort| f.dinge.iter().any(|a| a.was == Festding::Bude && abstand(a.ort, o) < 2.);
-        let luftig = |w: &Welt, o: Ort| !bude(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
+        let luftig =
+            |w: &Welt, o: Ort| !bude(o) && !w.im_reigen(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
         let mut ort = um(platz, w, r);
         // Where the ring is full, one stands a step further out.
         for k in 1..48 {
@@ -624,6 +638,9 @@ impl Welt {
             p.push_back(Tun::Schau(platz));
             let was = if jung { [Haltung::Spielen, Haltung::Staunen, Haltung::Winken] } else { [Haltung::Stehen, Haltung::Reden, Haltung::Winken] };
             p.push_back(tu(was[self.zufall.unter(3)], 4.));
+            return;
+        }
+        if paar.is_none() && self.zum_reigen(m, f, p) {
             return;
         }
         let abends = self.stunde() > 18.2 && !m.tagwerk.abend;
