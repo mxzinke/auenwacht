@@ -1,4 +1,4 @@
-//! The far quarry of FAHRPLAN 140, trip by trip: weit HAND|KARRE [SEED]
+//! The far quarry, trip by trip: weit HAND|KARRE [SEED]
 use regeln::*;
 fn main() {
     let a: Vec<String> = std::env::args().collect();

@@ -1,5 +1,6 @@
 #!/bin/bash
 # Holt die Vorlagen für den Commit in COMMIT aus dem Fork und prüft sie:  hole.sh [mac|linux]       (braucht gh, angemeldet)
+# Den Editor zum Backen der Shader baut der Ablauf „Shaders“ im Zweig backen, siehe LIESMICH.md.
 # Sie liegen danach in ~/.cache/auenwacht-godot/eigene, und packen.sh nimmt sie.
 set -euo pipefail
 cd "$(dirname "$0")"

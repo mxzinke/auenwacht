@@ -30,7 +30,7 @@ pub fn kraft(luft: &mut Gd<Environment>, wie: f32) {
 
 /// Belongs to the hook that works with it, and goes with it.
 pub struct Werk {
-    /// Depth, depth of an unsmoothed picture, gather, soften, mix.
+    /// Depth, depth of an unsmoothed picture, gather, soften, mix, edges.
     schritte: Vec<(Rid, Rid)>,
     linse: Rid,
     spiegel: Rid,
@@ -44,7 +44,7 @@ impl Drop for Werk {
 }
 fn werk(chip: &mut Gd<RenderingDevice>) -> Option<Werk> {
     let datei = try_load::<RdShaderFile>("res://natur/fugen.glsl").ok()?;
-    let schritte: Option<Vec<_>> = ["tiefe", "tiefe_ungeglaettet", "sammeln", "weich", "mischen"]
+    let schritte: Option<Vec<_>> = ["tiefe", "tiefe_ungeglaettet", "sammeln", "weich", "mischen", "kante"]
         .iter()
         .map(|n| {
             let stoff = chip.shader_create_from_spirv(&datei.get_spirv_ex().version(*n).done()?);
@@ -64,6 +64,7 @@ pub const ORT: &str = "fugen";
 pub const TIEFE: &str = "tiefe";
 pub const NORMALEN: &str = "normalen";
 pub const SCHATTEN: &str = "schatten";
+pub const KANTEN: &str = "kanten";
 
 /// To be called when the depth is there and nothing else is painted yet.
 pub fn rechne(w: &mut Option<Werk>, was: &Gd<RenderData>, puffer: &mut Gd<RenderSceneBuffersRd>) {
@@ -85,6 +86,8 @@ pub fn rechne(w: &mut Option<Werk>, was: &Gd<RenderData>, puffer: &mut Gd<Render
     let eins = blatt("eins", DataFormat::R8G8_UNORM, klein, 4);
     let zwei = blatt("zwei", DataFormat::R8G8_UNORM, klein, 4);
     let schatten = blatt(SCHATTEN, DataFormat::R8_UNORM, gross, 1);
+    let halb = (gross + Vector2i::ONE) / 2;
+    let kanten = blatt(KANTEN, DataFormat::R8G8_UNORM, halb, 1);
     let an = AN.load(Relaxed);
     if neu || !an {
         chip.texture_clear(schatten, Color::WHITE, 0, 1, 0, 1);
@@ -103,7 +106,10 @@ pub fn rechne(w: &mut Option<Werk>, was: &Gd<RenderData>, puffer: &mut Gd<Render
     let bild = |wo: i32, was: Rid| teil(U::IMAGE, wo, &[was]);
     let sicht = |wo: i32, linse: Rid, was: Rid| teil(U::SAMPLER_WITH_TEXTURE, wo, &[linse, was]);
     let flach = |v: Vector2i| [(v.x + 7) as u32 / 8, (v.y + 7) as u32 / 8];
-    let mut liste = vec![(if glatt { 0 } else { 1 }, array![&sicht(0, w.linse, von), &bild(1, tiefe), &bild(2, normalen), &bild(3, fern)], flach(gross), 1)];
+    let mut liste = vec![
+        (if glatt { 0 } else { 1 }, array![&sicht(0, w.linse, von), &bild(1, tiefe), &bild(2, normalen), &bild(3, fern)], flach(gross), 1),
+        (5, array![&sicht(0, w.linse, tiefe), &sicht(1, w.linse, normalen), &bild(2, kanten)], flach(halb), 1),
+    ];
     if an {
         liste.extend([
             (2, array![&sicht(0, w.spiegel, fern), &sicht(1, w.linse, normalen), &bild(2, eins)], flach(klein), 4),

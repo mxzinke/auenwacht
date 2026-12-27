@@ -94,7 +94,7 @@ pub(super) fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
         Sorte::Schaf => {
             let b = welt.bau(t.heim)?;
             // Nobody grazes on snow: round the hay, or wait until some is brought.
-            if !Natur::Weidegras.zeit_im_jahr(welt.zeit) {
+            if !Natur::Weidegras.zeit_im_jahr(welt.uhr()) {
                 let (s, c) = ((t.nr % 8) as f32 * 0.785 + 0.2).sin_cos();
                 let [x, z] = regeln::tenne::HEUPLATZ;
                 let (heu, stand) = (b.welt([x, z]), b.welt([x + 1.45 * s, z + 1.45 * c]));

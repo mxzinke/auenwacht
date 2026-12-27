@@ -465,6 +465,9 @@ pub struct Welt {
     /// Knows the trade: everything the rank allows may be built, asked for or not.
     #[serde(default)]
     pub kenner: bool,
+    /// Always this moment of this day, see `uhr`. Belongs to the picture behind the title and to no village somebody plays.
+    #[serde(skip)]
+    pub steht: Option<f64>,
     pub geschichte: Geschichte,
     /// Who asks for the newest trade at the gate, and will work there.
     #[serde(default)]
@@ -645,13 +648,25 @@ pub fn sonne_am(gang: f32) -> (f32, f32) {
     let s = ((gang - 0.125) * std::f32::consts::TAU).sin();
     (5.9 - s, 18.6 + s)
 }
+/// The hour of the day at this time.
+pub fn stunde_um(zeit: f64) -> f32 {
+    ((zeit / TAG as f64).fract() * 24.) as f32
+}
+/// The point of the year at this time, from nought to one.
+pub fn jahresgang_um(zeit: f64) -> f32 {
+    ((zeit / (TAG as f64 * JAHRESZEIT as f64 * 4.)).fract()) as f32
+}
 impl Welt {
     // Time
+    /// The clock of sun, weather and calendar. Behind the title it stands, while everybody goes on with what they do.
+    pub fn uhr(&self) -> f64 {
+        self.steht.unwrap_or(self.zeit)
+    }
     pub fn tag(&self) -> u32 {
-        (self.zeit / TAG as f64) as u32
+        (self.uhr() / TAG as f64) as u32
     }
     pub fn stunde(&self) -> f32 {
-        ((self.zeit / TAG as f64).fract() * 24.) as f32
+        stunde_um(self.uhr())
     }
     /// 0 spring, 1 summer, 2 autumn, 3 winter.
     pub fn jahreszeit(&self) -> u32 {
@@ -662,7 +677,7 @@ impl Welt {
     }
     /// 0..1 through the year, the first day of spring is 0.
     pub fn jahresgang(&self) -> f32 {
-        ((self.zeit / (TAG as f64 * JAHRESZEIT as f64 * 4.)).fract()) as f32
+        jahresgang_um(self.uhr())
     }
     /// Hours of sunrise and sunset: six to ten minutes of night.
     pub fn sonne(&self) -> (f32, f32) {

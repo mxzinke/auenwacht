@@ -4,7 +4,7 @@
 
 ![Die Stadt unter der Burg](docs/bilder/stadt.jpg)
 
-*A medieval settlement builder for Mac and Linux, made with Godot and Rust. The game speaks German; [the contributor guide](CONTRIBUTING.md) is in English.*
+*A medieval settlement builder for Mac, Linux and Windows, made with Godot and Rust. The game speaks German; [the contributor guide](CONTRIBUTING.md) is in English.*
 
 ## Was hier anders ist
 
@@ -40,13 +40,13 @@
 
 ## Stand der Dinge
 
-Auenwacht ist eine Alpha und noch in Arbeit. Die Fassungen heißen deshalb 0.0.1-Build.1, 0.0.1-Build.2 und so weiter. Spielbar ist der Weg vom ersten Holzfäller bis zur Freien Stadt mit über dreißig Bauten, vier Jahreszeiten, Handel, Fehden und Überfällen. Offen sind vor allem die Bildrate auf schwachen Rechnern und der letzte Feinschliff. Was fertig ist und was fehlt, steht im [Fahrplan](docs/FAHRPLAN.md).
+Auenwacht ist eine Alpha und noch in Arbeit. Die Fassungen heißen deshalb 0.0.1-Build.1, 0.0.1-Build.2 und so weiter. Spielbar ist der Weg vom ersten Holzfäller bis zur Freien Stadt mit über dreißig Bauten, vier Jahreszeiten, Handel, Fehden und Überfällen. Was noch fehlt, steht in der [Liste der offenen Punkte](docs/ALPHA.md).
 
 Der Code der alten Fassung für den Browser liegt weiter unter der Marke [v0.6.0](https://github.com/mxzinke/auenwacht/tree/v0.6.0).
 
 ## Spielen
 
-Für Mac mit Apple-Chip und Linux auf x86-64. Pakete stehen unter [Releases](https://github.com/mxzinke/auenwacht/releases), sobald die erste Alpha öffentlich ist. Bis dahin baust du das Spiel [selbst](CONTRIBUTING.md#up-and-running). Gespielt wird nur mit Maus oder Trackpad.
+Für Mac mit Apple-Chip, Linux und Windows auf x86-64. Pakete stehen unter [Releases](https://github.com/mxzinke/auenwacht/releases), sobald die erste Alpha öffentlich ist. Bis dahin baust du das Spiel [selbst](CONTRIBUTING.md#up-and-running). Gespielt wird nur mit Maus oder Trackpad.
 
 | | |
 |---|---|

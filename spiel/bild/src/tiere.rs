@@ -351,7 +351,7 @@ impl Tiere {
     fn treibe(&mut self, herde: &mut Vec<Tier>, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         let auge = feld.auge;
         let nacht = welt.nacht();
-        let nass = regeln::wetter::faellt(welt.zeit);
+        let nass = regeln::wetter::faellt(welt.uhr());
         let mut leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
             .leute
             .iter()

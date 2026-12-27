@@ -67,6 +67,12 @@ const HALM_FERN: usize = ARTEN;
 const NAH: f32 = 36.;
 /// One form for all that stands on the meadow: the shader cuts it to the kind of each plant.
 const WIESE: usize = ARTEN + 1;
+/// The bushes from further off: the first tufts of the near form, grown over the places of the others. Between 70 and
+/// 100 metres one passes into the other (kraut.gdshader), and none ever goes out of sight.
+const BUSCH_FERN: usize = ARTEN + 2;
+/// Up to here from the middle of a square it shows the near form: 100 metres and half its diagonal.
+const BUSCH_NAH: f32 = 123.;
+const BUSCH_BLEIBT: usize = 8;
 /// Kind, picture, width and height.
 const WIESENARTEN: [(usize, usize, f32, f32); 5] =
     [(WEISS, feld::WEISS, 0.74, 0.66), (GELB, feld::GELB, 0.70, 0.62), (MOHN, feld::MOHN, 0.78, 0.70), (GRAS, feld::GRAS, 1.05, 0.84), (RISPEN, feld::RISPEN, 1.10, 1.08)];
@@ -100,10 +106,13 @@ fn form(art: usize) -> Netz {
         }
     };
     match art {
-        BUSCH => {
+        BUSCH | BUSCH_FERN => {
             let ballen = [(-0.42, 0.34, 0.12, 0.50), (0.05, 0.50, -0.06, 0.62), (0.52, 0.28, 0.16, 0.44), (0.1, 0.24, 0.5, 0.40)]
                 .map(|(x, h, z, r)| (Vector3::new(x, h, z), Vector3::new(r, r * 0.86, r)));
-            krone(&mut n, feld::BUSCH, &ballen, 38, 0.60, Color::from_rgba(0.100, 0.160, 0.034, 1.), &mut Zufall(77));
+            let zahl = if art == BUSCH { 38 } else { BUSCH_BLEIBT };
+            krone(&mut n, feld::BUSCH, &ballen, zahl, 0.60, Color::from_rgba(0.100, 0.160, 0.034, 1.), &mut Zufall(77), false);
+            // Which of them close from afar, the shader sees by this.
+            n.deckung_ab((ballen.len() + BUSCH_BLEIBT) * 4, 0.5);
         }
         STEIN => return brocken(311, 1, 9),
         FELS => return brocken(90217, 2, 16),
@@ -212,9 +221,9 @@ impl Kraut {
         let einzeln = |a: usize| WIESENARTEN.iter().all(|w| w.0 != a);
         static FORMEN: std::sync::OnceLock<Vec<Netz>> = std::sync::OnceLock::new();
         if FORMEN.get().is_none() {
-            let _ = FORMEN.set(crate::atem::viele(&(0..=WIESE).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
+            let _ = FORMEN.set(crate::atem::viele(&(0..=BUSCH_FERN).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
         }
-        let buendel: Vec<_> = (0..=WIESE)
+        let buendel: Vec<_> = (0..=BUSCH_FERN)
             .map(|a| {
                 if !einzeln(a) {
                     return ArrayMesh::new_gd();
@@ -244,6 +253,9 @@ impl Kraut {
             crate::atem::atme();
             let (a, vorher) = (*art, gruppen.len());
             pflanze(&mut gruppen, eltern, &buendel[a], p, 0., *bis);
+            if a == BUSCH {
+                pflanze(&mut gruppen, eltern, &buendel[BUSCH_FERN], p, *bis, 0.);
+            }
             gruppen[vorher..].iter_mut().for_each(|g| (g.seerosen, g.im_wasser, g.steine) = (a == SEEROSE, matches!(a, SEEROSE | SCHILF), matches!(a, STEIN | FELS | BLOCK)));
         }
         for p in &saat.adern {
@@ -422,5 +434,16 @@ impl Kraut {
             orte.push(halm(p, z.zahl() * 6.28, k, k));
         }
         pflanze(gruppen, knoten, &self.buendel[WIESE], &saee(ort(land, f.ort), &[(feld::GRAS, &orte)]), 0., 170.);
+    }
+}
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    #[test]
+    fn der_ferne_busch_ist_der_anfang_des_nahen() {
+        let [nah, fern] = [BUSCH, BUSCH_FERN].map(form);
+        assert!(nah.beginnt_mit(&fern));
+        assert_eq!((nah.dreiecke(), fern.dreiecke()), (84, 24));
     }
 }
