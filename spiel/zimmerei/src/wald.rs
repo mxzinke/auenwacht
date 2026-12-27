@@ -133,21 +133,21 @@ pub fn ballen() -> Vec<Netz> {
     w.kranz(1., Stroh, STROH * 0.6, Y * (BALLEN - 0.02), &[(0.064, -0.014), (0.076, 0.), (0.064, 0.014)], 13);
     w.netze
 }
+/// The boards stand only a hand high: whoever kneels before them weeds the earth between the trees, not the floor.
+const BRETTHOCH: f32 = 0.12;
 /// A frame of boards with the young trees in it, the oldest at the back.
 fn beet(w: &mut Werk, art: Baumart) {
     let [b, t] = [0.67, 1.045];
     const REIHEN: usize = 5;
-    let tief = |x: f32| if furche(x) { 0.262 } else { 0.318 };
+    let tief = |x: f32| if furche(x) { 0.052 } else { 0.1 };
     if w.nah {
         for r in [-1., 1.] {
-            for (i, y) in [0.1, 0.265].into_iter().enumerate() {
-                let c = HOLZ * w.los.zw(0.72, 1.);
-                let v = w.los.zw(-0.02, 0.03);
-                w.balken(0.26 + 0.001 * i as f32, Balken, c, V(-b - 0.04 + v, y, r * t), V(b + 0.04 + v, y, r * t), 0.158, 0.05);
-                w.balken(0.262 + 0.001 * i as f32, Balken, c * 0.92, V(r * b, y, -t), V(r * b, y, t), 0.158, 0.05);
-            }
+            let c = HOLZ * w.los.zw(0.72, 1.);
+            let (v, y) = (w.los.zw(-0.02, 0.03), BRETTHOCH / 2.);
+            w.balken(0.26, Balken, c, V(-b - 0.04 + v, y, r * t), V(b + 0.04 + v, y, r * t), BRETTHOCH, 0.05);
+            w.balken(0.262, Balken, c * 0.92, V(r * b, y, -t), V(r * b, y, t), BRETTHOCH, 0.05);
             for s in [-1., 1.] {
-                w.block(0.25, Balken, EICHE * 1.5, V(r * (b - 0.045), 0.18, s * (t - 0.045)), V(0.07, 0.4, 0.07));
+                w.block(0.25, Balken, EICHE * 1.5, V(r * (b - 0.045), 0.08, s * (t - 0.045)), V(0.07, 0.16, 0.07));
             }
         }
         // Hoed in ridges, damp in the furrows.
@@ -164,16 +164,15 @@ fn beet(w: &mut Werk, art: Baumart) {
             }
         }
     } else {
-        w.block(0.19, Erde, BODEN * 0.5, Y * 0.15, V(2. * b, 0.3, 2. * t));
-        w.block(0.26, Brett, HOLZ * 0.85, Y * 0.17, V(2. * b + 0.05, 0.34, 2. * t + 0.05));
-        w.block(0.261, Erde, BODEN * 0.5, Y * 0.3, V(2. * b - 0.05, 0.09, 2. * t - 0.05));
+        w.block(0.26, Brett, HOLZ * 0.85, Y * (BRETTHOCH / 2.), V(2. * b + 0.05, BRETTHOCH, 2. * t + 0.05));
+        w.block(0.261, Erde, BODEN * 0.5, Y * 0.085, V(2. * b - 0.05, 0.09, 2. * t - 0.05));
     }
     for j in 0..REIHEN {
         for (i, x) in [-0.43f32, 0., 0.43].into_iter().enumerate() {
             let nr = i + 3 * j;
             // Every row a year older than the one before it. Some have gone out already.
             let h = [0.86, 0.68, 0.5, 0.33, 0.19][j] * w.los.zw(0.85, 1.12);
-            let q = V(x + w.los.zw(-0.03, 0.03), 0.3, t * 0.84 * (j as f32 / 2. - 1.) + w.los.zw(-0.04, 0.04));
+            let q = V(x + w.los.zw(-0.03, 0.03), 0.082, t * 0.84 * (j as f32 / 2. - 1.) + w.los.zw(-0.04, 0.04));
             let fehlt = nr == if art == Baumart::Laub { 5 } else { 10 };
             if !fehlt {
                 setzling(w, q, h, art, nr);

@@ -44,7 +44,7 @@ pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
 /// Before the door of the tavern, where it gets swept.
 pub const SCHWELLE: (Ort, Ort) = ([0.9, 7.9], [-0.6, 7.3]);
 /// Kneeling before the seed beds of the forester.
-pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.24], [1.04, 1.4]);
+pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.06], [1.04, 1.4]);
 /// The two who break stone, and the two at the heap before the gallery, each with the place they strike.
 pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2.2], [-2.9, 2.2])];
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];

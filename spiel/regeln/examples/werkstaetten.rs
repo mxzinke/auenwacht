@@ -1,5 +1,6 @@
 //! cargo run --release --example werkstaetten -- IN.json OUT.json [KIND …]
 //! Every workplace once, wide apart and with free sight on its front, with hands, goods and full shelves behind it.
+//! With KIND, as in `Holzfaeller Foerster`, only those.
 //! For pictures of the work: `live 'stand OUT; werkstatt ID 19 1.6 9 .4 blatt 20'`. Prints what stands where.
 use regeln::{Art::*, Ware::*, *};
 fn main() {
@@ -74,7 +75,8 @@ fn main() {
     }
     w.leute.iter_mut().for_each(|m| {
         m.plan.clear();
-        m.drin = None;
+        // Up at last: the old state may be from the middle of the night.
+        (m.drin, m.haltung) = (None, leute::Haltung::Stehen);
     });
     w.schritt();
     std::fs::write(&a[1], w.speichern()).unwrap();
