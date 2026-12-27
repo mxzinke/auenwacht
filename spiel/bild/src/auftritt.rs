@@ -34,8 +34,8 @@ pub fn musiziert() -> bool {
     MUSIK_BIS.get() > 0.
 }
 
-/// The round of the night watchman: up the lane between the houses to the well.
-const RUNDE: [[f32; 3]; 5] = [[11.4, 0.75, 15.9], [9.6, 0.6, 12.2], [7.3, 0.4, 7.6], [3.9, -0.2, 0.6], [2.2, -0.5, -4.6]];
+/// The round of the night watchman: up the lane between the houses to the green, past the garden fence.
+const RUNDE: [[f32; 3]; 5] = [[11.4, 0.75, 15.9], [8.9, 0.5, 13.0], [6.3, 0.22, 9.5], [3.6, -0.12, 5.4], [0.2, -0.45, 0.2]];
 /// Metres a second.
 const GANG: f32 = 1.9;
 /// Where he is after so many metres.
@@ -124,6 +124,44 @@ fn netz(ecken: &[[f32; 2]], uv: &[[f32; 2]]) -> Gd<ArrayMesh> {
     n.add_surface_from_arrays(mesh::PrimitiveType::TRIANGLES, &a);
     n
 }
+/// A pigeon as triangles: along the body and to the side, and as second pair how high above it and how far inside its rim, for soft edges.
+fn taube() -> (Vec<[f32; 2]>, Vec<[f32; 2]>) {
+    // From above: beak, head, neck, shoulder, rump, fanned tail. From the side: beak, crown, back, tail, belly, breast, throat.
+    const OBEN: [[f32; 2]; 7] = [[0.37, 0.], [0.29, 0.045], [0.22, 0.035], [0.08, 0.085], [-0.14, 0.045], [-0.36, 0.13], [-0.39, 0.]];
+    const SEITE: [[f32; 2]; 9] = [[0.37, 0.015], [0.29, 0.065], [0.20, 0.035], [0.04, 0.060], [-0.18, 0.020], [-0.39, 0.], [-0.16, -0.045], [0.06, -0.095], [0.23, -0.040]];
+    // The rim of a wing from its root in front round the tip, and the bone in it.
+    const FLUEGEL: [[f32; 2]; 8] = [[0.13, 0.05], [0.18, 0.18], [0.17, 0.34], [0.05, 0.50], [-0.13, 0.65], [-0.12, 0.46], [-0.13, 0.28], [-0.12, 0.05]];
+    const KNOCHEN: [[f32; 2]; 3] = [[0.03, 0.05], [0.06, 0.30], [-0.05, 0.51]];
+    let (mut ecken, mut uv) = (vec![], vec![]);
+    let mut drei = |e: [[f32; 4]; 3]| {
+        for [x, y, hoch, innen] in e {
+            ecken.push([x, y]);
+            uv.push([hoch, innen]);
+        }
+    };
+    for p in OBEN.windows(2) {
+        for s in [-1., 1.] {
+            drei([[p[0][0], s * p[0][1], 0., 0.], [p[1][0], s * p[1][1], 0., 0.], [0., 0., 0., 1.]]);
+        }
+    }
+    for i in 0..SEITE.len() {
+        let (a, b) = (SEITE[i], SEITE[(i + 1) % SEITE.len()]);
+        drei([[a[0], 0., a[1], 0.], [b[0], 0., b[1], 0.], [0., 0., 0., 1.]]);
+    }
+    let am = |p: [f32; 2]| *KNOCHEN.iter().min_by(|a, b| (a[1] - p[1]).abs().total_cmp(&(b[1] - p[1]).abs())).expect("a wing has bones");
+    for s in [-1., 1.] {
+        let mut lege =
+            |a: [f32; 2], b: [f32; 2], c: [f32; 2], innen: [f32; 3]| drei([[a[0], s * a[1], 0., innen[0]], [b[0], s * b[1], 0., innen[1]], [c[0], s * c[1], 0., innen[2]]]);
+        for p in FLUEGEL.windows(2) {
+            let (a, b) = (am(p[0]), am(p[1]));
+            lege(p[0], p[1], a, [0., 0., 1.]);
+            if a != b {
+                lege(p[1], a, b, [0., 1., 1.]);
+            }
+        }
+    }
+    (ecken, uv)
+}
 impl Morgen {
     pub fn neu(flaeche: &mut Gd<Control>) -> Option<(Self, Gd<ShaderMaterial>)> {
         let b: Blick = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/auftritt.json").to_string()).ok()?;
@@ -153,38 +191,14 @@ impl Morgen {
         let vier = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
         let quadrat = netz(&vier, &vier.map(|e: [f32; 2]| [e[0] + 0.5, e[1] + 0.5]));
         flaeche.add_child(&viele(&quadrat, &rauch, &puffe));
-        // Body and tail along x, a wing in two pieces to each side.
-        let taube = [
-            [0.24, 0.],
-            [-0.05, 0.075],
-            [-0.05, -0.075],
-            [-0.05, 0.075],
-            [-0.34, 0.09],
-            [-0.34, -0.09],
-            [-0.05, 0.075],
-            [-0.34, -0.09],
-            [-0.05, -0.075],
-            [0.12, 0.04],
-            [0.10, 0.36],
-            [-0.12, 0.05],
-            [0.10, 0.36],
-            [-0.10, 0.70],
-            [-0.12, 0.05],
-            [0.12, -0.04],
-            [0.10, -0.36],
-            [-0.12, -0.05],
-            [0.10, -0.36],
-            [-0.10, -0.70],
-            [-0.12, -0.05],
-        ];
-        let seite = taube.map(|e: [f32; 2]| [if e[1].abs() < 0.03 { 0. } else { e[1].signum() * (e[1].abs() > 0.095) as i32 as f32 }, 0.]);
+        let (ecken, uv) = taube();
         let mut z = 0.37f32;
         let mut los = || {
             z = (z * 97.13 + 0.271).fract();
             z
         };
         let tauben: Vec<[f32; 4]> = (0..TAUBEN).map(|_| [los(), los(), los(), los()]).collect();
-        let schwarm = viele(&netz(&taube, &seite), &voegel, &tauben);
+        let schwarm = viele(&netz(&ecken, &uv), &voegel, &tauben);
         flaeche.add_child(&schwarm);
         Some((Self { stoff: boden.clone(), rauch, voegel, schwarm }, boden))
     }
@@ -213,7 +227,7 @@ impl Morgen {
         setze("schritte", weg.to_variant());
         setze("laterne", lauf(t, &[(5.6, 1.), (7.4, 0.)]).to_variant());
         setze("strahlen", lauf(t, &[(6.9, 0.), (8.8, 1.), (TAG_DA - 0.2, 0.)]).to_variant());
-        let rauch = farblauf(t, &[(2.4, [0.10, 0.12, 0.17]), (6.4, [0.42, 0.46, 0.56]), (8.8, [1.0, 0.80, 0.58]), (13., [0.93, 0.87, 0.78])]);
+        let rauch = farblauf(t, &[(2.4, [0.15, 0.17, 0.23]), (6.4, [0.42, 0.46, 0.56]), (8.8, [1.0, 0.80, 0.58]), (13., [0.93, 0.87, 0.78])]);
         for m in [&mut self.rauch, &mut self.voegel] {
             m.set_shader_parameter("mass", &g.to_variant());
             m.set_shader_parameter("fahrt", &fahrt.to_variant());
@@ -264,6 +278,26 @@ pub fn kette(von: Vector2, nach: Vector2, breit: f32) -> Gd<Line2D> {
     l
 }
 
+/// The air around board and window: that of the painting, later that of the village behind the menu.
+#[derive(Clone, Copy)]
+pub struct Luft {
+    /// 0 at night, 1 by day.
+    pub tag: f32,
+    pub wind: f32,
+    pub nass: f32,
+    pub schnee: f32,
+}
+/// A dry morning with a light breeze.
+pub const MORGENLUFT: Luft = Luft { tag: 1., wind: 0.6, nass: 0., schnee: 0. };
+impl Luft {
+    /// Nothing changes from one picture to the next, whatever hangs behind the menu now.
+    fn naeher(&mut self, z: Luft, dt: f32) {
+        let k = (dt * 2.5).min(1.);
+        for (a, z) in [(&mut self.tag, z.tag), (&mut self.wind, z.wind), (&mut self.nass, z.nass), (&mut self.schnee, z.schnee)] {
+            *a += (z - *a) * k;
+        }
+    }
+}
 struct Schild {
     haken: Gd<Node2D>,
     brett: Gd<Node2D>,
@@ -287,6 +321,7 @@ impl Schild {
         haken.add_child(&brett);
         let mut m = stoff("schild");
         m.set_shader_parameter("form", &malerei("schild_form").to_variant());
+        m.set_shader_parameter("rausch", &malerei("rauschen").to_variant());
         let mut b = Sprite2D::new_alloc();
         if let Some(t) = malerei("schild") {
             b.set_texture(&t);
@@ -298,7 +333,7 @@ impl Schild {
         Self { haken, brett, stoff: m, ketten, breit: 0. }
     }
     /// `s` seconds after it has fallen into its chains.
-    fn stelle(&mut self, g: Vector2, s: f32, uhr: f32, tag: f32) {
+    fn stelle(&mut self, g: Vector2, s: f32, uhr: f32, tag: f32, luft: Luft) {
         let (ort, breit) = schildplatz(g);
         let k = breit / SCHILDMASS.x;
         self.breit = breit;
@@ -309,8 +344,12 @@ impl Schild {
         let da = s.max(0.);
         let tief = if s < 0. { -hoch * (1. - (1. - ab).max(0.).powi(2)) } else { 15. * (-5.2 * da).exp() * (da * 21.).sin() };
         let ruck = if s < 0. { -0.035 * (1. - ab).max(0.) } else { 0.075 * (-2.1 * da).exp() * (da * TAU / 0.58 - 0.5).sin() };
-        let pendel = if s < 0. { 0. } else { 0.062 * (-0.62 * da).exp() * (da * TAU / 1.9).sin() } + 0.0035 * (uhr * 0.83).sin() * (uhr * 0.31).cos();
-        let kipp = if s < 0. { -0.25 } else { 0.55 * (-1.05 * da).exp() * (da * TAU / 1.24 + 0.4).cos() } + 0.02 * (uhr * 0.6).sin();
+        // A breeze moves it a little, in a storm it rattles.
+        let (weht, boe) = (0.4 + luft.wind, (luft.wind - 1.).max(0.));
+        let pendel = if s < 0. { 0. } else { 0.062 * (-0.62 * da).exp() * (da * TAU / 1.9).sin() }
+            + 0.0035 * weht * (uhr * 0.83).sin() * (uhr * 0.31).cos()
+            + 0.004 * boe * (uhr * 3.1).sin();
+        let kipp = if s < 0. { -0.25 } else { 0.55 * (-1.05 * da).exp() * (da * TAU / 1.24 + 0.4).cos() } + 0.02 * weht * (uhr * 0.6).sin() + 0.03 * boe * (uhr * 2.3 + 1.).sin();
         self.haken.set_position(Vector2::new(ort.x, -120.));
         self.haken.set_rotation(pendel);
         let oben = ort.y + 120. + tief;
@@ -330,7 +369,10 @@ impl Schild {
         let blitz = da - 1.9;
         let blitz = if blitz < 2.5 { blitz } else { (blitz - 2.5) % 11. - 7. };
         m.set_shader_parameter("blitz", &(blitz / 1.5).to_variant());
-        m.set_shader_parameter("tag", &lauf(tag, &[(6.8, 0.), (9.2, 1.)]).to_variant());
+        // At night the lamps of the town still reach it, or nobody could read it.
+        m.set_shader_parameter("tag", &(lauf(tag, &[(6.8, 0.), (9.2, 1.)]) * (0.16 + 0.84 * luft.tag)).to_variant());
+        m.set_shader_parameter("nass", &luft.nass.to_variant());
+        m.set_shader_parameter("schnee", &luft.schnee.to_variant());
     }
 }
 
@@ -347,6 +389,8 @@ pub struct Auftritt {
     /// Which of his lines is next, and when he looks in.
     dran_ist: usize,
     gruss: f32,
+    pub luft: Luft,
+    weht: Luft,
     /// Whether the player wants to hear him at all.
     pub redselig: bool,
     leise: f32,
@@ -394,7 +438,8 @@ impl Auftritt {
         let vogt = Fenster::neu(&mut schicht);
         let i = kurz as usize;
         let film = Os::singleton().has_feature("movie");
-        STAND.set((0., 0., if kurz { -1.2 } else { 0. }));
+        // In the short one a night takes two seconds, no smoke rises that fast: there the fires burn already.
+        STAND.set((0., 0., if kurz { -12. } else { 0. }));
         Self {
             schicht,
             decke,
@@ -406,6 +451,8 @@ impl Auftritt {
             vogt,
             dran_ist: starts.div_ceil(SELTEN),
             gruss: if starts % SELTEN == 0 { GRUSS[i] } else { LANGEWEILE },
+            luft: MORGENLUFT,
+            weht: MORGENLUFT,
             redselig: true,
             leise: 1.,
             buch: crate::ton::Buch::lies(),
@@ -437,10 +484,17 @@ impl Auftritt {
         let t = STUNDEN.get(n).copied().unwrap_or(0.);
         STAND.set((t, t, STAND.get().2));
         self.schild.haken.set_visible(da);
-        self.schild.stelle(g, 2., t, t);
+        self.schild.stelle(g, 2., t, t, self.luft);
         self.vogt.zeige_alles(g, da.then_some(n));
         BRETTER_DA.with_borrow_mut(|b| b.iter_mut().filter(|b| b.knopf.is_instance_valid()).for_each(|b| b.knopf.set_visible(da)));
         !da
+    }
+    /// This moment of the long opening and no other, for pictures that are compared. The board hangs quietly.
+    #[cfg(werkzeug)]
+    pub fn haelt(&mut self, g: Vector2, t: f32, luft: Luft) {
+        STAND.set((t.min(TAG_DA), t, 0.));
+        self.schild.haken.set_visible(t > SCHLAG[0]);
+        self.schild.stelle(g, 30., t, t, luft);
     }
     /// As soon as it hangs in the tree.
     pub fn los(&mut self) {
@@ -510,7 +564,8 @@ impl Auftritt {
         nacht.set_mouse_filter(MouseFilter::STOP);
         self.schicht.set_layer(90);
         self.schicht.add_child(&nacht);
-        self.schicht.move_child(&nacht, 0);
+        // Above the board with the name: it goes dark with the rest. Below his window.
+        self.schicht.move_child(&nacht, 1);
         nacht.set_anchors_and_offsets_preset(LayoutPreset::FULL_RECT);
         if gesichert {
             let mut l = Label::new_alloc();
@@ -522,7 +577,6 @@ impl Auftritt {
             nacht.add_child(&l);
             l.set_anchors_and_offsets_preset_ex(LayoutPreset::BOTTOM_WIDE).margin(18).done();
         }
-        self.schild.haken.set_visible(false);
         self.vogt.fort();
         self.vogt.gute_nacht();
         self.abschied = Some((0., nacht));
@@ -572,6 +626,8 @@ impl Auftritt {
         if !titel {
             self.vogt.fort();
         }
+        self.weht.naeher(self.luft, dt);
+        self.vogt.abend(1. - self.weht.tag);
         if titel && self.redselig && !self.laeuft && self.uhr >= self.gruss {
             self.vogt.komm(self.dran_ist);
             self.dran_ist += 1;
@@ -618,11 +674,14 @@ impl Auftritt {
         if !titel {
             return;
         }
-        self.schild.stelle(g, self.uhr - self.schlag, self.uhr, self.tag);
+        self.schild.stelle(g, self.uhr - self.schlag, self.uhr, self.tag, self.weht);
         self.stelle_bretter();
     }
     fn stelle_bretter(&mut self) {
         let (uhr, seit) = (self.uhr, self.uhr - self.bretter);
+        let boe = 0.004 * (self.weht.wind - 1.2).max(0.);
+        // At night they are only as bright as one needs to read them.
+        let ton = Color::from_rgb(0.70, 0.74, 0.86).lerp(Color::WHITE, self.weht.tag as f64);
         let mut klang = None;
         BRETTER_DA.with_borrow_mut(|alle| {
             alle.retain(|b| b.knopf.is_instance_valid());
@@ -640,6 +699,7 @@ impl Auftritt {
                 if s <= 0. {
                     continue;
                 }
+                b.knopf.set_modulate(ton);
                 let weg = b.ort.y * 0.55 + 30.;
                 let fall = 0.10 + 0.032 * i as f32;
                 let u = (s / fall).min(1.);
@@ -658,7 +718,9 @@ impl Auftritt {
                 }
                 b.beruehrt = ueber;
                 let seit = uhr - b.stoss.0;
-                let dreh = 0.045 * (-3.2 * nach).exp() * (nach * 11. + i as f32 * 1.3).sin() + b.stoss.1 * 0.016 * (-3.4 * seit).exp() * (seit * 15.).sin();
+                let dreh = 0.045 * (-3.2 * nach).exp() * (nach * 11. + i as f32 * 1.3).sin()
+                    + b.stoss.1 * 0.016 * (-3.4 * seit).exp() * (seit * 15.).sin()
+                    + boe * (uhr * 2.7 + i as f32 * 0.8).sin();
                 let g = b.knopf.get_size();
                 b.knopf.set_pivot_offset(Vector2::new(g.x * 0.5, -12.));
                 b.knopf.set_rotation(dreh);

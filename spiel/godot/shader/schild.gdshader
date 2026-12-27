@@ -9,7 +9,15 @@ uniform float dreh = 0.0;
 uniform float blitz = -1.0;
 /// 0 before the sun is up.
 uniform float tag = 1.0;
+uniform float nass = 0.0;
+uniform float schnee = 0.0;
+uniform sampler2D rausch : filter_linear, repeat_enable;
+/// COLOR has the picture's own transparency in it by then, and the snow lies outside the picture.
+varying float da;
 
+void vertex() {
+	da = COLOR.a;
+}
 void fragment() {
 	vec4 f = texture(TEXTURE, UV);
 	vec3 w = texture(form, UV).rgb;
@@ -23,6 +31,7 @@ void fragment() {
 	float metall = smoothstep(0.42, 0.80, w.b);
 	// The paint is old and deep.
 	vec3 farbe = f.rgb * f.rgb * mix(vec3(0.62, 0.60, 0.66), vec3(1.0), metall);
+	farbe *= 1.0 - 0.38 * nass * (1.0 - metall);
 	vec3 sonne = normalize(vec3(0.62, -0.52, 0.50));
 	vec3 glut = mix(vec3(0.10, 0.13, 0.22), vec3(1.95, 1.45, 0.86), tag);
 	vec3 himmel = mix(vec3(0.10, 0.14, 0.24), vec3(0.42, 0.50, 0.62), tag) * (0.72 - 0.42 * n.y);
@@ -41,5 +50,15 @@ void fragment() {
 	float band = exp(-pow((UV.x + UV.y * 0.22 - blitz * 1.5 + 0.2) * 11.0, 2.0));
 	o += metall * band * (vec3(1.0, 0.86, 0.55) * (0.25 + 1.4 * pow(g, 6.0))) * tag * step(0.0, blitz) * step(blitz, 1.0);
 	o = o / (1.0 + 0.30 * o);
-	COLOR = vec4(sqrt(clamp(o, 0.0, 1.0)), f.a * COLOR.a);
+	float a = f.a;
+	if (schnee > 0.0) {
+		// It lies on the upper rim, on the rings and in the letters, thicker here than there.
+		float w1 = texture(rausch, UV * vec2(1.7, 0.6)).r;
+		float drauf = smoothstep(0.15, 0.85, texture(TEXTURE, UV + vec2(0.0, 0.052 * schnee * (0.35 + w1))).a - f.a);
+		float liegt = max(drauf, smoothstep(0.30, 0.62, -(w.g * 2.0 - 1.0) + 0.5 * (w1 - 0.5)) * smoothstep(0.3, 1.0, schnee) * f.a);
+		vec3 weiss = himmel * 0.9 + glut * 0.32 * (0.55 + 0.45 * w1);
+		o = mix(o, weiss / (1.0 + 0.30 * weiss), liegt);
+		a = max(a, drauf);
+	}
+	COLOR = vec4(sqrt(clamp(o, 0.0, 1.0)), a * da);
 }

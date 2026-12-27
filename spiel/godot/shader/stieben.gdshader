@@ -43,8 +43,10 @@ void vertex(){
         ton=vec4(5.,1.43-.87*t,.075,a);
         d.y*=1.52;
     } else if(art==7){
-        ton=vec4(1.75,1.12,.42,a*smoothstep(0.,.16,t));
+        ton=vec4(.95,.69,.38,a*smoothstep(0.,.16,t));
         d.x*=.18+.82*abs(sin(TIME*42.+float(INSTANCE_ID)));
+        float lage=float(INSTANCE_ID)*2.4+.9*sin(INSTANCE_CUSTOM.y*6.+float(INSTANCE_ID));
+        d=mat2(vec2(cos(lage),sin(lage)),vec2(-sin(lage),cos(lage)))*d;
     } else if(art==8){
         ton=vec4(licht*vec3(1.35,.86,.27),a);
         d.x*=1.77;
@@ -77,7 +79,16 @@ void fragment(){
         }
         f=smoothstep(.08+.42*los.z,(art==9 ? .86 : .62)+.42*los.z,huelle*(.4+1.1*(grob*.4+fein*.6)));
     }
-    if(art==7) f=1.-smoothstep(.14,.24,length(vec2(d.x-.25,d.y+d.x*.42-.22)));
+    if(art==7){
+        // A moth: broad wings before, small ones behind, a dark body between them.
+        vec2 p=vec2(d.x,UV.y-.5);
+        float vorn=length(mat2(vec2(.88,.48),vec2(-.48,.88))*(p-vec2(.21,-.10))*vec2(4.2,7.6));
+        float hinten=length((p-vec2(.13,.10))*vec2(7.2,7.));
+        float leib=length(p*vec2(26.,5.4));
+        f=1.-smoothstep(.86,1.04,min(min(vorn,hinten),leib));
+        f*=mix(.62,1.,smoothstep(.75,.45,vorn)*step(vorn,hinten)+.3*step(hinten,vorn));
+        if(leib<1.) f*=.8;
+    }
     ALBEDO=faengt;
     EMISSION=ton.rgb;
     ALPHA=f*ton.a;

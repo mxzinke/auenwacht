@@ -276,7 +276,7 @@ impl Wirkung {
         let trocken = wetter.nass < 0.17 && wetter.schnee < 0.12;
         // On cold mornings and evenings one sees it from October on.
         let winter = welt.jahreszeit() == 3 || welt.es_gibt(Natur::Frost) && !(9. ..18.).contains(&welt.stunde());
-        let falter = welt.nacht() && welt.es_gibt(Natur::Muecke) && wetter.regen < 0.14;
+        let falter = welt.nacht() && welt.es_gibt(Natur::Muecke) && wetter.regen < 0.14 && wetter.wind[0].hypot(wetter.wind[1]) < 1.1;
         if winter {
             // The larger the beast, the slower it breathes and the bigger the cloud.
             for (wer, ort, hin, hoch) in tiere.nasen(auge, 39.) {
@@ -378,14 +378,6 @@ impl Wirkung {
                     }
                 }
             }
-            if falter && self.takt % 9 == b.id % 9 && b.art != regeln::Art::Schmiede && h.licht > 0.12 {
-                for &q in bau.lichter.iter().take(2) {
-                    let p = h.lage * Vector3::from_array(q);
-                    if sichtbar(p) {
-                        self.falter(p)
-                    }
-                }
-            }
             if wetter.nass > 0.12 && self.z() < wetter.nass {
                 let i = (self.z() * h.plan.traufe.len() as f32) as usize;
                 if let Some(&ort) = h.plan.traufe.get(i) {
@@ -397,11 +389,11 @@ impl Wirkung {
                 }
             }
         }
-        if falter && self.takt % 7 == 0 {
-            let [x, z] = regeln::hof::PLATZ;
-            let p = Vector3::new(x + 3.01, welt.land.y([x + 2.6, z + 1.6]) + 2.47, z + 1.93);
-            if sichtbar(p) {
-                self.falter(p)
+        if falter {
+            for (i, p) in crate::lampen::kerzen(auge, 39.).into_iter().enumerate() {
+                if (self.takt as usize + i) % 9 == 0 && sichtbar(p) {
+                    self.falter(p)
+                }
             }
         }
         if wetter.schnee > 0.6 && self.takt % 4 == 0 {
@@ -448,7 +440,7 @@ impl Wirkung {
     }
     fn falter(&mut self, p: Vector3) {
         let asc = Vector3::UP * (self.z() - 0.5) * 0.18;
-        self.sende(Staub::Falter, p, asc, 2.4, 0.105);
+        self.sende(Staub::Falter, p, asc, 2.4, 0.085);
     }
     fn boden(&mut self, welt: &Welt, leute: &crate::leute::Leute, kamera: &Gd<Camera3D>) {
         let auge = kamera.get_global_position();

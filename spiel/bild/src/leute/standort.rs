@@ -1,5 +1,6 @@
 //! Where somebody is seen: near where the rules have them, but with the weight of a body, round the corners and through the doors.
 use super::*;
+use std::collections::VecDeque;
 
 /// Seconds a body takes to follow, and to turn.
 pub(super) const TRAEGE: f32 = 0.11;
@@ -31,16 +32,31 @@ impl Figur {
         }
     }
     /// Between street and hall somebody only walks, whatever the rules already have them do.
-    pub(super) fn schwelle(&mut self, m: &Mensch, haeuser: &Haeuser, anteil: f32, dt: f32, feld: &Blickfeld, tueren: &mut Vec<Durchgang>) -> Option<Mensch> {
+    pub(super) fn schwelle(
+        &mut self,
+        m: &Mensch,
+        haeuser: &Haeuser,
+        anteil: f32,
+        dt: f32,
+        feld: &Blickfeld,
+        tueren: &mut Vec<Durchgang>,
+        spur: Option<VecDeque<Vector3>>,
+    ) -> Option<Mensch> {
         let jetzt = self.vorher.lerp(self.jetzt, anteil);
+        // Down from a lookout with nothing but a ladder: from its foot after the rules, the way they took.
+        if let (Some(spur), None, Some((p, blick, _))) = (&spur, self.drin, self.lage) {
+            self.gang = Some(Gang::hinterher(p, blick, spur.clone()));
+        }
         if self.drin != m.drin {
             let war = std::mem::replace(&mut self.drin, m.drin);
-            let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(jetzt, 3., 70.);
+            // Where the rules began to run from while he was still coming down.
+            let zu = spur.as_ref().and_then(|s| s.front().copied()).unwrap_or(jetzt);
+            let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(zu, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
                 (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
                 // Who carries a stretcher keeps step with it.
                 (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => {
-                    let g = haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, jetzt, m.hoch > 0.5));
+                    let g = haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, zu, m.hoch > 0.5)).map(|g| g.nach(spur));
                     match self.lage {
                         Some((p, blick, _)) if self.sichtbar => g.map(|g| g.von(p, blick)),
                         _ => g,
@@ -237,6 +253,7 @@ impl Figur {
                 // The boards of a gallery are level.
                 Some((1.., _)) => b.auf(|_| p.y, p, true),
                 Some((0, h)) => b.auf(|o| crate::tuer::tritt(h, o).unwrap_or_else(|| welt.boden_hoehe(o)), p, true),
+                None if self.ausguck.as_ref().is_some_and(|a| a.auf_brettern()) => b.auf(|_| p.y, p, true),
                 None => b.auf(|o| welt.boden_hoehe(o), p, false),
             }
         }
