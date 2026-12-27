@@ -255,7 +255,7 @@ impl Wirkung {
         }
     }
     fn schwimmer(&self, bei: Vector3) -> Option<Vector3> {
-        let alle = self.wurzel.get_tree().get_nodes_in_group("schwimmer");
+        let alle = self.flug.get_tree().get_nodes_in_group("schwimmer");
         let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
         orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
     }
