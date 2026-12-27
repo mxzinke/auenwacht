@@ -242,7 +242,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Gansfluegel => [1.1, 0.5],
         Tannenbaum | Festtanne => [4.4, 4.4],
         Bude => [3.4, 2.6],
-        Budenschmuck => [3.2, 2.1],
+        // As large as the stall, so that both stand equally high on a slope.
+        Budenschmuck => [2.4, 1.8],
         Erntekrone => [0.6, 0.6],
         Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
@@ -342,7 +343,10 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Maikranz => fest::maikranz(w),
             Lichterkette => fest::kette(w),
             Kettenseil => fest::kettenseil(w, bau),
+            // With another seed what is brought before Christmas.
+            Girlande if saat % 2 == 1 => festzeit::tannenrolle(w),
             Girlande => fest::girlande(w),
+            Kettenkorb if saat % 2 == 1 => festzeit::sternkorb(w),
             Kettenkorb => fest::kettenkorb(w),
             Fasstisch => fest::fasstisch(w),
             Geruest => baustelle::geruest(w, bau, false),

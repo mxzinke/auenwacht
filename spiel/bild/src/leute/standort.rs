@@ -7,6 +7,8 @@ pub(super) const TRAEGE: f32 = 0.11;
 pub(super) const WENDIG: f32 = 0.085;
 /// The furthest anybody gets in one step of the rules, in metres: a sprint and a bit.
 pub(super) const SATZ: f32 = 0.45;
+/// A woman sits so much higher than her legs would have it, or the board of the bench comes up through her lap.
+const FRAUENHUB: f32 = 0.11;
 impl Figur {
     /// From where the rules have somebody to where they are seen.
     pub(super) fn folge_nach(&mut self, p: &mut Vector3, blick: &mut f32, traege: f32, sofort: bool, dt: f32) {
@@ -96,15 +98,27 @@ impl Figur {
                 p.y = y;
             }
         }
-        if m.wer == Wer::Kind {
-            let ziel = if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Sitzen) { 0.18 } else { 0. };
-            self.hub += (ziel - self.hub).clamp(-0.14 * dt, 0.14 * dt);
-            p.y += self.hub;
-        }
+        // Benches are as high as a man sits. Whoever is smaller sits on them all the same, not in them.
+        let bank = matches!(m.haltung, Haltung::Naehen | Haltung::Schustern) || m.haltung != Haltung::Aufstehen && m.auf_bank();
+        let (ziel, je) = match m.wer {
+            Wer::Kind => (0.18, 0.14),
+            Wer::Frau => (FRAUENHUB, 0.09),
+            _ => (0., 0.05),
+        };
+        self.hub += (if bank { ziel } else { 0. } - self.hub).clamp(-je * dt, je * dt);
+        p.y += self.hub;
         let d = (self.blick[1] - self.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         let mut blick = self.blick[0] + d * anteil;
         if let Some(g) = &self.gang {
             blick = g.blick;
+        }
+        if m.wer == Wer::Frau {
+            // With shorter legs one sits further towards the edge, that the skirt falls before it.
+            // Up again, one stays there until one walks off, or the bench would be in the calves.
+            if m.haltung != Haltung::Aufstehen {
+                self.vor += (if bank { 0.1 } else { 0. } - self.vor).clamp(-0.09 * dt, 0.09 * dt);
+            }
+            p += Vector3::new(blick.sin(), 0., blick.cos()) * self.vor;
         }
         if paarplatz.is_some() || self.tanz != Vector3::ZERO || self.dreh != 0. {
             let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - blick));
@@ -254,7 +268,7 @@ impl Figur {
                     | Haltung::Decken
                     | Haltung::Schlittern
                     | Haltung::Aufschrecken
-            ) && self.hub <= 0.01
+            ) && self.hub <= FRAUENHUB
                 && !self.clip.ends_with("_essen_boden");
             // Down onto the ground or up onto the bench one last step brings the feet under the body.
             let loest = !steht

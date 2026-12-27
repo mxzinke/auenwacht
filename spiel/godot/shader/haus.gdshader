@@ -95,6 +95,8 @@ void vertex() {
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*t,.05);
+		// On a tree that lies or leans it hangs down all the same.
+		VERTEX+=t*(vec3(0.,1.,0.)-MODEL_MATRIX[1].y*vec3(0.,1.,0.)-vec3(MODEL_MATRIX[0].y,0.,MODEL_MATRIX[2].y));
 	} else if(UV2.y==6. && UV.x>=420. && UV.x<430.) {
 		// Loose below a seam (Werk::lose), UV.y tells how far. The hem runs in waves and beats hardest in a gust.
 		float t=UV.y*2.;

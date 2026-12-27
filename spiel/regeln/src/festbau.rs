@@ -159,6 +159,14 @@ impl Aufbau {
     pub fn innen(&self) -> Ort {
         self.welt([0.1, -0.2])
     }
+    /// A booth is closed at the back and on one side, so that nobody takes the short cut past the kettle. The seller comes in by the open one.
+    pub(crate) fn bretterwaende(&self) -> Vec<(Ort, f32, Ort)> {
+        if self.was != Festding::Bude {
+            return vec![];
+        }
+        // Thicker to the outside than the boards are, for the shoulders of whoever runs along them.
+        vec![(self.welt([0., -1.05]), self.dreh, [3.1, 0.4]), (self.welt([-1.6, 0.]), self.dreh + FRAC_PI_2, [1.75, 0.4])]
+    }
     /// Where one stands with a mug, and what one looks at.
     pub(crate) fn theke(&self) -> Vec<(Ort, Ort)> {
         match self.was {
@@ -519,7 +527,7 @@ impl Welt {
             _ if ab => {
                 let hin = self.neben(m, &a, a.geholt);
                 p.extend([Tun::Geh(hin), Tun::Schau(a.ort), tu(Haltung::Heben, 1.4, Wirkung::Abbauen(id, k8))]);
-                self.trage_heim(p, a.ort, k + a.geholt as usize - 1);
+                self.trage_heim(p, a.ort, k + a.geholt as usize - 1, a.was.lasten()[a.geholt as usize - 1]);
             }
             _ => {
                 let nr = (a.geholt as usize + self.dabei(id, k, |w| matches!(w, Wirkung::Stellen(..)))).min(a.was.lasten().len() - 1);
@@ -539,8 +547,13 @@ impl Welt {
             p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort), tu(Haltung::Heben, 1.4, Wirkung::Festlast(was))]);
         }
     }
-    fn trage_heim(&self, p: &mut VecDeque<Tun>, o: Ort, nr: usize) {
-        let b = self.festlager(o, nr);
+    fn trage_heim(&self, p: &mut VecDeque<Tun>, o: Ort, nr: usize, was: Festlast) {
+        // Nobody wants a whole fir in his parlour: it goes to the woodcutter.
+        let holz = || {
+            let v = self.bauten.iter().filter(|b| was == Tanne && b.art == Holzfaeller && b.fertig() && abstand(b.tuer(), o) < 120.);
+            v.min_by(|a, b| abstand(a.tuer(), o).total_cmp(&abstand(b.tuer(), o))).filter(|b| self.karte.suche(o, b.tuer()).is_some())
+        };
+        let b = holz().unwrap_or_else(|| self.festlager(o, nr));
         p.extend([Tun::Geh(b.tuer()), Tun::Schau(b.ort), tu(Haltung::Ablegen, 1.4, Wirkung::Festweg)]);
     }
     /// The feast went on without it, or there was an alarm: back to where it came from.
@@ -548,7 +561,7 @@ impl Welt {
         if m.festlast.is_some_and(Festlast::vom_hof) {
             return self.hoflast_weg(m, p);
         }
-        self.trage_heim(p, m.ort, 0);
+        self.trage_heim(p, m.ort, 0, m.festlast.unwrap_or(Korb));
     }
     /// Where a load is put down beside what it is for.
     pub fn ablage(&self, a: &Aufbau, nr: u8) -> Ort {
@@ -653,7 +666,8 @@ impl Welt {
         let ab = f.baut_ab();
         let Some(a) = f.dinge.get_mut(k as usize) else { return true };
         if if ab { a.stand <= LIEGT + EPS } else { a.fertig() } {
-            a.stand = if ab { LIEGT } else { 1. };
+            // Whoever comes late to a tree that is down already must not dress it again.
+            a.stand = if ab { a.stand.min(LIEGT) } else { 1. };
             return true;
         }
         let begonnen = (LIEGT + 2. * EPS..1. - 2. * EPS).contains(&a.stand);

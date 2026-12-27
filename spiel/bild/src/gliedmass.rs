@@ -274,7 +274,7 @@ impl Gliedmass {
             }
             s.fest[k] |= !fuss.as_ref().is_some_and(|f| f.bind().setzt(k));
             // The feet of a child on a bench dangle.
-            let baumelt = fuss.as_ref().is_some_and(|f| f.bind().hub > 0.02);
+            let baumelt = fuss.as_ref().is_some_and(|f| f.bind().hub > 0.12);
             let unten = s.fest[k] && !baumelt && hoch < s.tief[k] + 0.014 * mass.max(0.2);
             match (&mut s.tritt[k], unten) {
                 (None, true) => s.tritt[k] = Some(Tritt { orte: vec![zeh], blick: blick(&l.wurzel), clip: s.clip.clone(), wechsel: weich, leib: o }),

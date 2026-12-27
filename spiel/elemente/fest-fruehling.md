@@ -36,7 +36,7 @@ abbau    | mai-abbau  | warte 150; sicht 4.9 -7.8 250 9 .35 1.8
 
 ## Bewegung
 - Drei Leute tragen die Stangen heran, zwei setzen sie zusammen: am Stamm kniend, am Kranz stehend. Dann richten ihn bis zu vier mit den Händen auf. Erst wenn er steht, fallen die Bänder und kommen die Keilsteine. Beim Abbau geht alles rückwärts.
-- Vier bis acht Leute warten am Band, bis alle da sind, höchstens 20 s auf die Nachzügler. Dann zwei Runden mit 0,95 m/s, Jubel, 18 s Pause. Drei bis vier Tänze je Abend. Die Bänder laufen vom Kranz in die Faust, der Kranz dreht sich mit.
+- Vier bis acht Leute warten am Band, bis alle da sind, höchstens 20 s auf die Nachzügler. Dann zwei Runden mit 0,95 m/s, Jubel, 18 s Pause. Drei bis vier Tänze je Abend. Die Bänder laufen vom Kranz in die Faust, der Kranz dreht sich mit. Kein Band zeigt der Kamera je nur seine Kante (`zeigt` in `maiband.gdshader`), sonst hinge es in zwei Stücken.
 - Im Wind wehen Bänder und Wimpel, Kranz und Wipfel geben etwas nach, der Vorhang der Bühne bauscht sich nach vorn, Girlande, Birken und Blumen wiegen sich.
 - Still stehen Stamm, Zunftzeichen und Bühne.
 
@@ -51,8 +51,9 @@ abbau    | mai-abbau  | warte 150; sicht 4.9 -7.8 250 9 .35 1.8
 
 Gemeinsames, das sich mit ändert: der Vorhang der Bühne und die Girlande in der Hand bei allen Festen, die Hände beim Aufrichten der Weihnachtstanne.
 
+Kosten: mit und ohne Kranz, Wipfel, Bänder und Blumen je zweimal mit `passe` gemessen (2560x1664, nah 9 m und Spielhöhe 24 m, 27.12.). Die Summe der Schritte ist bis auf 1 ms von 115 gleich, die Spalte »Chip« lag nah um 11 von 122 ms höher, schwankte aber zwischen gleichen Läufen ebenso stark. Dreiecke aus der Nähe: rund 45000 (Kranz 19000, Bühnengrün 18000), keine Lampe, kein weiterer Durchgang.
+
 ## Offen
 - Nachts um neun ist der Kreis auf dem Markt nur vom Bühnenlicht beleuchtet, die Gesichter der Tänzer sind dunkel (`nacht`). Vorschlag: eine Laterne an jeden Zunftarm, leuchtend gemalt statt als Lampe.
 - Die Zuschauer klatschen nicht im Takt des Reigens, sie essen, reden und tanzen für sich.
 - Beim Abbau verschwinden Strauß und Bühnengrün in einer Sekunde, niemand trägt sie weg.
-- Die Bildrate ist nicht mit `passe` gemessen. Dazu kommen aus der Nähe rund 45000 Dreiecke (Kranz 19000, Bühnengrün 18000), keine Lampe und kein weiterer Durchgang.
