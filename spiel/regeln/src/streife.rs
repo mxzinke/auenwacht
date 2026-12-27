@@ -23,10 +23,9 @@ impl Welt {
     pub fn schutz(&self, dieb: bool) -> f32 {
         if self.ring.zu { SCHRECKT[dieb as usize][self.wehrstufe().min(2) as usize] } else { 1. }
     }
-    fn wachen(&self) -> Vec<u32> {
-        let mut v: Vec<u32> = self.leute.iter().filter(|m| self.ist_wache(m)).map(|m| m.id).collect();
-        v.sort_unstable();
-        v
+    /// Which of the guards this is. Whoever is planning is not in the list while he does, so the others are counted.
+    fn wachnummer(&self, m: &Mensch) -> usize {
+        self.leute.iter().filter(|x| x.id < m.id && self.ist_wache(x)).count()
     }
     fn draussen(&self) -> impl Iterator<Item = &Mensch> {
         let stoert = |b: u32| self.banden.iter().any(|x| x.id == b && x.stuermt());
@@ -52,7 +51,7 @@ impl Welt {
         let ziele: Vec<_> = self.banden.iter().filter(|b| b.stuermt()).filter_map(|b| b.tor.or(b.ziel)).filter_map(|t| self.bau(t)).filter(|t| t.haelt()).collect();
         // Two bands at two gates: half of the guards for each.
         let tor = ziele
-            .get(self.wachen().iter().position(|&i| i == m.id).unwrap_or(0) / 2 % ziele.len().max(1))
+            .get(self.wachnummer(m) / 2 % ziele.len().max(1))
             .copied()
             .or_else(|| self.bauten.iter().filter(|b| b.art == Tor && b.haelt()).min_by(|a, b| abstand(a.ort, f).total_cmp(&abstand(b.ort, f))));
         let Some(tor) = tor else { return false };
@@ -79,7 +78,7 @@ impl Welt {
                 return true;
             }
         }
-        let k = self.wachen().iter().position(|&i| i == m.id).unwrap_or(0);
+        let k = self.wachnummer(m);
         let innen = -self.aussen(tor);
         // Never at the foot of the ladder: the bows have to get past.
         let platz = |k: usize| tor.welt([-2.6 + (k % 5) as f32 * 1.3, innen * (4.4 + (k / 5) as f32 * 1.1)]);
@@ -99,7 +98,7 @@ impl Welt {
         if !self.ring.gibt_es || !nachts && !(14. ..17.).contains(&h) {
             return false;
         }
-        let nr = self.wachen().iter().position(|&i| i == m.id).unwrap_or(0);
+        let nr = self.wachnummer(m);
         if self.schuetze(m) && !self.ring.aufgaenge.is_empty() {
             let n = self.ring.aufgaenge.len();
             let a = &self.ring.aufgaenge[(nr / 2 + self.tag() as usize) % n];
@@ -245,14 +244,17 @@ impl Welt {
         // Where the wall is gone it is straight down, not across the fields to the next piece.
         let nah =
             self.bauten.iter().filter(|b| b.wehr.is_some() && b.art != Eckturm && abstand(b.ort, ort) < 6.).min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort)));
-        let ziel = nah.map_or(ort, |b| {
+        let fuss = nah.map(|b| {
             let (s, c) = b.dreh.sin_cos();
             let x = ((ort[0] - b.ort[0]) * c - (ort[1] - b.ort[1]) * s).clamp(-1.8, 1.8);
             // Whoever has not come over the crest falls back into the meadow.
             let z = (ort[0] - b.ort[0]) * s + (ort[1] - b.ort[1]) * c;
             b.welt([x, if z > 0.3 { 2.2 } else { -2.2 }])
         });
-        if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) }
+        let ziel = fuss.unwrap_or(ort);
+        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) };
+        // No ladder leads that far aside.
+        if abstand(frei, ort) < 3.4 { frei } else { ort }
     }
     /// The boards are gone, or somebody falls: back on the ground at once.
     pub(crate) fn absprung(&self, m: &mut Mensch) {
