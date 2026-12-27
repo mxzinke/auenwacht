@@ -203,7 +203,7 @@ impl Welt {
                         let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.)
                             || self.bauten.iter().any(|h| h.drin(o, 4.))
                             || self.land.am_bach(o, 0.9)
-                            || self.an_der_kapelle(o, 3.);
+                            || self.geweiht(o, 3.);
                         (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
                     })
                 });
@@ -310,7 +310,12 @@ impl Welt {
     /// Idle hands carry, build and clear away.
     pub(super) fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // What was battered in the night comes first, before the next one knocks.
-        if self.flicken(m, p) || self.ausbessern(m, p) || self.wrack_plan(m, p) || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p) {
+        if self.flicken(m, p)
+            || self.ausbessern(m, p)
+            || self.wrack_plan(m, p)
+            || self.grab_plan(m, p)
+            || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p)
+        {
             return true;
         }
         // Before a house goes, its fences and sheds are cleared.

@@ -191,7 +191,7 @@ impl Welt {
                 && !self.land.ist_fels(p)
                 && self.land.fest(p) == 0
                 && !self.land.im_bach(p)
-                && !self.an_der_kapelle(p, 0.8)
+                && !self.geweiht(p, 0.8)
                 && abstand(p, PLATZ) > 4.
                 && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
@@ -390,7 +390,7 @@ impl Welt {
             // Round the well there is room to stand.
             && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
             && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
-            && !self.an_der_kapelle(s.ort, 0.6)
+            && !self.geweiht(s.ort, 0.6)
             && nahe.all(|h| {
                 // Where a field has its fence the garden needs none.
                 if matches!(s.was, Flechtzaun | Lattenzaun) && matches!(h.art, Acker | Weide) && h.fertig() && h.zaun_daneben(s) {
@@ -600,7 +600,7 @@ impl Welt {
     }
     /// Would a new house stand in a garden, on the square or on a yard?
     pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> bool {
-        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || self.an_der_kapelle(p, 0.9) || nahe.iter().any(|b| b.im_garten(p, 0.3))
+        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || self.geweiht(p, 0.9) || nahe.iter().any(|b| b.im_garten(p, 0.3))
     }
 }
 

@@ -269,8 +269,12 @@ pub(super) fn geraetewechsel(
             f.ding2.set_transparency((1. - v * 2.).max(f.blende));
             if am_gurt(&z.geraet) {
                 let ziel = griff(z.ort, z.drehung);
-                let start = f.hand2.get_global_transform().affine_inverse() * geruest * gurt;
-                f.ding2.set_transform(dazwischen(&start, &ziel, v * v * (3. - 2. * v)));
+                let hand = f.hand2.get_global_transform().affine_inverse();
+                let lage = match f.haengt(&z.geraet) {
+                    Some(ruecken) => wehrzeug::aussenrum(&(hand * ruecken), &ziel, v, hand.basis * geruest.basis.col_a()),
+                    None => dazwischen(&(hand * geruest * gurt), &ziel, v * v * (3. - 2. * v)),
+                };
+                f.ding2.set_transform(lage);
             }
         }
         if let Some((_, d)) = &mut f.dritte {
@@ -424,6 +428,10 @@ impl Figur {
             }
             if let Some(z) = &c.zusatz {
                 self.hand2.set_bone_name(&z.knochen);
+                let am_stein = welt.kirche().filter(|b| z.geraet == "werkbalken" && b.drin(m.ort, 3.));
+                if am_stein.is_some_and(|b| regeln::kirche::BANKEISEN.iter().any(|p| regeln::abstand(b.welt(p.0), m.ort) < 0.5)) {
+                    self.ding2.set_visible(false);
+                }
                 // Out of a ripe bed comes the cabbage, not the weed.
                 let reif = |id: u32| welt.bau(id).is_some_and(|b| b.reif > 0 && b.art == Art::Wohnhaus);
                 let ernte = z.geraet == "kraut" && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Feld(id))) if reif(*id));
@@ -432,6 +440,8 @@ impl Figur {
                     "schild" if bauernwehr => geraet("fassdeckel"),
                     // Not beer but coarse salt comes off this ladle.
                     "bierstrahl" if m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.art == Art::Salzerei) => geraet("salzprise"),
+                    // At the church it is stone they dress. In the lodge it lies on the bench.
+                    "werkbalken" => am_stein.map(|_| "werkstein").and_then(geraet),
                     _ if ernte => geraet("kohl_hand"),
                     "kraut" => fest.filter(|x| !x.is_empty()).and_then(geraet),
                     _ => None,

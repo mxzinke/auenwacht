@@ -1,6 +1,9 @@
 //! Villages saved a few seconds before something is to be seen in a raid, for pictures.
-//! cargo run --example kampfstand -- offen|jung|STAND.json paare:3|ramme|leiter|pfeile|flucht:3 OUT.json [BEFORE] [SEEDS]
-use regeln::leute::Rolle;
+//! cargo run --example kampfstand -- offen|jung|STAND.json WHAT OUT.json [BEFORE] [SEEDS]
+//! WHAT: paare:3 | zug | ramme | stellt | leiter | pfeile:2 | flucht:3 | tote:3, and the morning after: bahre | umbetten | grab | trauert | wrack | flickt;
+//! by day and without a raid, for somebody old: graebt | zuschuettet | grabgang
+use regeln::leute::{Rolle, Tun, Wirkung};
+use regeln::trage::{Stufe, Wohin};
 use regeln::*;
 use std::collections::VecDeque;
 
@@ -23,8 +26,10 @@ fn da(w: &Welt, was: &str) -> bool {
             let n: usize = n.parse().unwrap();
             sie().filter(|m| m.gegner.is_some()).any(|m| sie().filter(|x| x.gegner.is_some() && abstand(x.ort, m.ort) < 12.).count() >= n)
         }
+        ("zug", _) => w.banden.iter().any(|b| b.rammhub >= 1. && !b.rammweg.is_empty()),
         ("ramme", _) => w.ramme().is_some() && sie().any(|m| m.haltung == Haltung::Ramme),
-        ("leiter", _) => sie().filter(|m| m.hoch > 0.3).count() >= 2,
+        ("stellt", _) => sie().any(|m| m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_))))),
+        ("leiter", n) => sie().filter(|m| m.hoch > 0.3).count() >= n.parse().unwrap(),
         ("pfeile", n) => w.pfeile.iter().filter(|p| p.seit < p.flug).count() >= n.parse().unwrap(),
         // Several at once, and somebody they run from.
         ("flucht", n) => {
@@ -33,6 +38,16 @@ fn da(w: &Welt, was: &str) -> bool {
             let wache = |o: Ort| w.dorf().any(|m| w.ist_wache(m) && m.drin.is_none() && abstand(m.ort, o) < 14.);
             w.banden.iter().any(|b| b.flieht && !b.dieb) && sie().filter(rennt).any(|m| wache(m.ort) && sie().filter(rennt).filter(|x| abstand(x.ort, m.ort) < 14.).count() >= n)
         }
+        ("tote", n) => w.leute.iter().filter(|m| m.tot.is_some_and(|t| t > 3.) && !m.fort).count() >= n.parse().unwrap(),
+        ("bahre", _) => w.tragen.iter().any(|t| t.auf && matches!(t.stufe, Stufe::Tragen(_))),
+        ("umbetten", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Umbetten(Wohin::Toter)),
+        ("grab", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Senken(Wohin::Grab)),
+        ("trauert", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Trauern),
+        ("graebt", _) => w.graeber.iter().any(|g| g.offen && g.tiefe > 0.02),
+        ("grabgang", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Tragen(Wohin::Grab)),
+        ("zuschuettet", _) => w.graeber.iter().any(|g| g.offen && g.zu > 0.),
+        ("wrack", _) => !w.wracks.is_empty() && !w.alarm(),
+        ("flickt", _) => w.leute.iter().any(|m| matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Flicken(_))))),
         _ => panic!("was?"),
     }
 }
@@ -53,7 +68,15 @@ fn main() {
             }
             turm(&mut w, 5);
         }
-        if !w.banden.iter().any(|b| b.stuermt()) {
+        let still = matches!(a[1].as_str(), "graebt" | "zuschuettet" | "grabgang");
+        if still {
+            while !(8. ..9.).contains(&w.stunde()) {
+                w.schritt();
+            }
+            w.vorhaben = None;
+            let alt = w.dorf().filter(|m| m.tauglich()).nth(saat as usize).unwrap().id;
+            w.sterben(alt, welt::Tod::Alter);
+        } else if !w.banden.iter().any(|b| b.stuermt()) {
             while !(21.6..22.1).contains(&w.stunde()) {
                 w.schritt();
             }
@@ -64,14 +87,20 @@ fn main() {
         }
         let mut frueher: VecDeque<String> = VecDeque::new();
         let ab = w.zeit;
-        while w.zeit < ab + 400. {
+        let danach = still || matches!(a[1].as_str(), "bahre" | "umbetten" | "grab" | "trauert" | "wrack" | "flickt");
+        while w.zeit < ab + if danach { 1500. } else { 400. } {
             for _ in 0..5 {
                 w.schritt();
             }
             if da(&w, &a[1]) {
                 let text = frueher.front().cloned().unwrap_or_else(|| w.speichern());
                 std::fs::write(&a[2], text).unwrap();
-                let o = w.leute.iter().find(|m| matches!(m.rolle, Rolle::Raeuber(_)) && (m.gegner.is_some() || m.haltung == Haltung::Ramme || m.hoch > 0.3)).map(|m| m.ort);
+                let o = w.graeber.iter().rfind(|g| g.offen && still).map(|g| (0, g.ort)).or_else(|| {
+                    w.leute
+                        .iter()
+                        .find(|m| matches!(m.rolle, Rolle::Raeuber(_)) && (m.gegner.is_some() || matches!(m.haltung, Haltung::Ramme | Haltung::Heben) || m.hoch > 0.3))
+                        .map(|m| (m.id, m.ort))
+                });
                 println!("{}: Saat {saat}, nach {:.0} s, {:.1} Uhr, um {o:?}", a[1], w.zeit - ab, w.stunde());
                 return;
             }

@@ -49,12 +49,16 @@ pub(super) enum Wacht {
     Keine,
     Spiess,
     Bogen,
+    /// An archer with the bow on his back and both hands free.
+    Locker,
 }
 /// Everything about the moment that decides which movement it is, besides the posture.
 pub(super) struct Umstand<'a> {
     pub(super) welt: &'a Welt,
     pub(super) art: &'static str,
     pub(super) wacht: Wacht,
+    /// Has his arms with him, whatever the hands do.
+    pub(super) dienst: bool,
     /// Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
     pub(super) bauernwehr: bool,
     pub(super) bank: Bank,
@@ -84,10 +88,13 @@ impl<'a> Umstand<'a> {
         let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
         // Hurt and running home, a guard still clutches what he fought with.
         let heim = m.wund > 0 && m.haltung == Haltung::Rennen && (m.gekaempft || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm));
-        let wacht = match (welt.ist_wache(m) || heim) && !auf_dem_feld {
-            true if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
-            true if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
-            _ => Wacht::Keine,
+        let dienst = (welt.ist_wache(m) || heim) && !auf_dem_feld;
+        let ernst = || heim || m.gegner.is_some() || welt.alarm() || m.haltung == Haltung::Schuss || uebt(m);
+        let wacht = match dienst && m.fuhre == Fuhre::Hand && m.traegt.is_none() {
+            false => Wacht::Keine,
+            true if !welt.schuetze(m) => Wacht::Spiess,
+            true if ernst() => Wacht::Bogen,
+            true => Wacht::Locker,
         };
         let bank = auf_der_bank(m, welt, sitzen);
         // By day the watch leaves the lantern at home. Whoever searches at night takes one.
@@ -98,7 +105,7 @@ impl<'a> Umstand<'a> {
         let dunkel = nacht > 0.02;
         // Nor does a stranger find his way in the dark. Beside a wagon the lantern hangs on that.
         let sucht = sucht || kleidung::reist(m) && welt.herr_von(m).is_none() && nacht > 0.35 && m.fuhre == Fuhre::Hand && m.traegt.is_none();
-        // Nobody turns a bow into spear and lantern while walking: the watch changes them at the next halt, or when it is really dark.
+        // Nobody takes up the lantern while walking: the watch does so at the next halt, or when it is really dark.
         let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
         if wacht == Wacht::Keine || !laeuft || laterne.is_some_and(|l| if l { nacht <= 0. } else { nacht > 0.5 }) {
             *laterne = None;
@@ -129,6 +136,7 @@ impl<'a> Umstand<'a> {
             welt,
             art,
             wacht,
+            dienst,
             bauernwehr,
             bank,
             oben,
@@ -169,7 +177,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         haelt = "mistgabel";
     }
     // What a guard has in hand stays there while he talks, waves and points.
-    if wacht != Wacht::Keine && m.gegner.is_none() && clip.starts_with(art) {
+    if matches!(wacht, Wacht::Spiess | Wacht::Bogen) && m.gegner.is_none() && clip.starts_with(art) {
         let mit = format!("{art}_{}{}", if wacht == Wacht::Spiess { "spiess" } else { "bogen" }, &clip[art.len()..]);
         if let Some(c) = buch.clips.get(&mit) {
             haelt = if c.geraet != "spiess" {
@@ -334,8 +342,23 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     if m.fuhre == Fuhre::Ochse && m.haltung == Haltung::Ablegen && m.seit < 0.3 {
         haelt = "";
     }
-    if m.haltung == Haltung::Ramme && welt.rammseite(m) {
-        clip = format!("{art}_rammen_2");
+    // Lifted, carried and swung: the trunk hangs at the right hand of two of them and at the left of the others.
+    if regeln::rammzug::an_der_ramme(m) {
+        let was = match m.haltung {
+            Haltung::Ramme => "rammen",
+            Haltung::Gehen => "ramme_tragen",
+            _ => "ramme_heben",
+        };
+        clip = format!("{art}_{was}{}", if welt.rammseite(m) { "_2" } else { "" });
+        haelt = "";
+    }
+    if m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_)))) {
+        clip = format!("{art}_leiter_stellen");
+        haelt = "";
+    }
+    if welt.ueber_die_krone(m).is_some() {
+        clip = format!("{art}_mauersprung");
+        haelt = "";
     }
     if let Some(t) = paarplatz {
         clip = format!("{art}_{}", t.clip);
@@ -428,12 +451,13 @@ pub(super) fn bewegung<'a>(
         // In earnest the spear and the bow come along.
         Rennen if wacht == Wacht::Spiess => "spiesslauf",
         Rennen if wacht == Wacht::Bogen => "bogenlauf",
-        Gehen if wacht == Wacht::Bogen && !licht => "bogengang",
-        Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
+        Gehen if wacht == Wacht::Bogen => "bogengang",
+        Gehen if wacht == Wacht::Spiess => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         // Between two thrusts the spear stays levelled.
-        Stehen if uebt(m) => "stoss",
+        Stehen if uebt(m) => "uebung",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
+        Stehen if wacht == Wacht::Locker && !kaempft => ["bogen_wacht_tag", "bogen_wacht"][licht as usize],
         Stehen if wacht == Wacht::Spiess && !kaempft => ["wache_stehen_tag", "wache_stehen"][licht as usize],
         Schuss => "schuss",
         Gehen if paar => "kind_an_hand",
@@ -442,9 +466,10 @@ pub(super) fn bewegung<'a>(
         Erwischt => "erwischt",
         Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
         Steigen if matches!(oben, Oben::Mauert) => "stehen",
+        Steigen if matches!(oben, Oben::Leiter) => "steigen",
         Steigen => "steigen_last",
         Absteigen => "absteigen",
-        Decken if oben == Oben::Klettert => "steigen",
+        Decken if matches!(oben, Oben::Klettert | Oben::Leiter) => "steigen",
         Decken if oben == Oben::Mauert => "haemmern",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
         Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
