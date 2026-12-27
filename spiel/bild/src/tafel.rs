@@ -166,6 +166,8 @@ pub enum Wunsch {
     /// Size of the letters and richness of the picture, three steps each, only ever chosen by hand.
     Schrift(usize),
     Grafik(usize),
+    /// True: as fine as it goes. False: what looks nearly the same and runs better, see `Spiel::malweise`.
+    Kanten(bool),
     /// Wendelin speaks up by himself, or only when asked.
     Vogt,
     Zeichenfaden,
@@ -389,6 +391,7 @@ pub struct Stand2 {
     pub saat: u64,
     pub schrift: usize,
     pub grafik: usize,
+    pub volle_kanten: bool,
     /// What the way back leads to: the tool that was in the hand, or what was chosen.
     pub rueckweg: Option<(Modus, Wahl)>,
     pub frage: Option<u32>,
@@ -938,7 +941,7 @@ impl Tafel {
                     s.zeichenfaden,
                     (s.fenster, s.fortgeschritten, s.sicher, s.tempo < 0.),
                     s.schrift,
-                    s.grafik,
+                    (s.grafik, s.volle_kanten),
                     crate::ablage().stempel(),
                 )
                     .hash(h),

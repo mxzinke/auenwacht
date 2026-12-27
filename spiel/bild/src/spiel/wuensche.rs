@@ -47,7 +47,9 @@ impl Spiel {
                 return;
             }
             alle = vec![w];
-        } else if let Some(w) = alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_))).cloned() {
+        } else if let Some(w) =
+            alle.iter().find(|w| matches!(w, Wunsch::Laden(_) | Wunsch::Weiter | Wunsch::Neu(_) | Wunsch::Messen(_) | Wunsch::Grafik(_) | Wunsch::Kanten(_))).cloned()
+        {
             // The village goes onto the shelf before anything falls over it: if that fails one is still in the middle of it.
             let warum = match w {
                 Wunsch::Laden(i) => Some(Anlass::Laden(i)),
@@ -58,7 +60,7 @@ impl Spiel {
             if warum.is_some_and(|a| !self.verlasse(a, &w)) {
                 return;
             }
-            let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_));
+            let mit_vorhang = self.sanft && !matches!(w, Wunsch::Grafik(_) | Wunsch::Kanten(_));
             if mit_vorhang {
                 // Nobody waits for the town behind the title any more.
                 self.umzug = None;
@@ -70,7 +72,7 @@ impl Spiel {
                         Wunsch::Neu(_) => "Wir packen den Wagen",
                         Wunsch::Messen(_) => "Messen",
                         // Every surface is made anew for it, on a small machine that takes a while.
-                        Wunsch::Grafik(_) => "Wir mischen neue Farben",
+                        Wunsch::Grafik(_) | Wunsch::Kanten(_) => "Wir mischen neue Farben",
                         _ => "Wir fegen kurz durch",
                     },
                     ("lage", "wartet"),
@@ -545,6 +547,10 @@ impl Spiel {
                 Wunsch::Grafik(i) => {
                     self.grafik = i;
                     merke("bild", "grafik", i as f32);
+                    self.malweise();
+                }
+                Wunsch::Kanten(voll) => {
+                    merke("bild", "volle_kanten", voll as u8 as f32);
                     self.malweise();
                 }
                 Wunsch::Fenster(i) => {

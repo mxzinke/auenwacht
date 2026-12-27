@@ -98,6 +98,7 @@ impl Spiel {
             ungesichert: self.ungesichert.as_ref().map(|u| u.grund),
             schrift: self.schrift,
             grafik: self.grafik,
+            volle_kanten: volle_kanten(),
             rueckweg: self.rueckweg.as_ref().map(|r| r.zeichen()),
         }
     }

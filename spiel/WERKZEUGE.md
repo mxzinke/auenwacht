@@ -88,6 +88,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete linse 1` nimmt Godots Tiefenschärfe statt der eigenen. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
 - `durchgang 0|1 0|1` schaltet im eigenen Godot das Auflösen am Ende des Durchgangs und den gemeinsamen Durchgang, ohne Zahlen sagt es nur, ob Wasser im Blick ist.
 - `starr 1` hält alles an, auch Wasser und Rauch, damit zwei Bilder Punkt für Punkt vergleichbar sind. `starr 0` löst es.
+- `zeitlich 1` malt nur zwei Drittel der Breite und Höhe und lässt den Chip das Bild aus mehreren zusammensetzen, wie auf dem Mac von Haus aus (dort MetalFX, hier FSR 2). `ZEITLICH=1` vor dem Start macht es auch hier zum Standard. Zurück geht es mit `msaa 2`.
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.

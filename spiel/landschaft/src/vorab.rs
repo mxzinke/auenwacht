@@ -6,9 +6,10 @@ use godot::classes::{
     Texture2Drd, Viewport,
     compositor_effect::EffectCallbackType,
     image::Format,
+    rendering_device::Features,
     rendering_device::{DataFormat, TextureSamples, TextureUsageBits},
     rendering_server::ViewportMsaa,
-    viewport::Msaa,
+    viewport::{Msaa, Scaling3DMode},
 };
 use godot::prelude::*;
 use std::cell::RefCell;
@@ -261,6 +262,31 @@ fn vergiss() {
         v.zeigt();
         drop(alt);
     });
+}
+
+/// How much of the width and the height is painted while the chip puts the picture together from several.
+const TEIL: f32 = 0.67;
+/// Whether the chip can put a picture together from several, each painted smaller and a little beside the last one. Only a Mac has that built in.
+/// With ZEITLICH set the way that every chip knows takes its place, to look at it here.
+pub fn zeitlich_moeglich() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(|| metallisch() || godot::classes::Os::singleton().has_environment("ZEITLICH"))
+}
+fn metallisch() -> bool {
+    RenderingServer::singleton().get_rendering_device().is_some_and(|c| c.has_feature(Features::METALFX_TEMPORAL))
+}
+/// Paints two thirds and lets the chip make the full size out of it, or paints every point. That smooths the edges as well, so `glaette` has nothing to do then.
+pub fn zeitlich(fenster: &mut Gd<Viewport>, an: bool) {
+    let (wie, teil) = match an {
+        false => (Scaling3DMode::BILINEAR, 1.),
+        true if metallisch() => (Scaling3DMode::METALFX_TEMPORAL, TEIL),
+        true => (Scaling3DMode::FSR2, TEIL),
+    };
+    if fenster.get_scaling_3d_mode() != wie {
+        vergiss();
+        fenster.set_scaling_3d_mode(wie);
+        fenster.set_scaling_3d_scale(teil);
+    }
 }
 
 /// Smooths the edges. With `kopie` the shaders look at the depth and the picture the way Godot hands them out.

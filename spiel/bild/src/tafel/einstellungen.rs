@@ -101,17 +101,15 @@ impl Werk {
         }
         v.add_child(&self.gleich(3, z));
         let mut z = vec![];
-        for (i, (t, was)) in [
-            ("Schlicht", "Harte Schatten, rauere Kanten. Für kleine Rechner"),
-            ("Schön", "Weiche Schatten, glatte Kanten"),
-            ("Prächtig", "Feinste Schatten, dunkle Winkel, glatteste Kanten"),
-        ]
-        .into_iter()
-        .enumerate()
+        for (i, (t, was)) in
+            [("Schlicht", "Harte Schatten. Für kleine Rechner"), ("Schön", "Weiche Schatten"), ("Prächtig", "Feinste Schatten, dunkle Winkel")].into_iter().enumerate()
         {
             z.push(self.schalter(t, drittel, s.grafik == i, was, Wunsch::Grafik(i)));
         }
         v.add_child(&self.gleich(3, z));
+        let z = [("Flinke Kanten", "So läuft es am ruhigsten", false), ("Feine Kanten", "Schärfer, auch in schneller Fahrt. Dafür läuft es etwas langsamer", true)];
+        let z = z.map(|(t, was, voll)| self.schalter(t, halb, s.volle_kanten == voll, was, Wunsch::Kanten(voll)));
+        v.add_child(&self.gleich(2, z.into()));
         if s.fortgeschritten {
             let sichert = if s.tempo < 0. { "" } else { " Dein Dorf wird vorher gesichert." };
             let mut m = self.wortknopf("Leistung messen", halb, Wunsch::Messen(false));

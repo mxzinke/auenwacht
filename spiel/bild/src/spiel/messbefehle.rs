@@ -376,7 +376,13 @@ impl Spiel {
             );
             return true;
         }
+        if let ("zeitlich", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            landschaft::vorab::glaette(&mut v, Msaa::DISABLED, false);
+            landschaft::vorab::zeitlich(&mut v, z(1) > 0.);
+            return true;
+        }
         if let ("msaa", Some(mut v)) = (l[0].as_str(), self.base().get_viewport()) {
+            landschaft::vorab::zeitlich(&mut v, false);
             landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][z(1) as usize % 3], z(2) > 0.);
             return true;
         }
