@@ -610,18 +610,31 @@ fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
             }
         }
         Laterne => {
-            if w.nah {
-                w.kranz(0.86, Eisen, METALL, p + Z * 0.521, &[(0.196, -0.221), (0.081, -0.1), (0., -0.099)], 8);
-                for i in 0..6 {
-                    let m = p + V(0., -0.604 + i as f32 * 0.066, 0.452);
-                    w.rund(0.967, Eisen, METALL, m, m + Y * 0.035, 0.057);
-                }
-            }
             w.block(0.41, Balken, EICHE, p - Y * 0.123 + Z * 0.19, V(0.119, 0.133, 0.913));
             if w.nah {
                 w.brett(0.437, EICHE, p - Y * 0.633, p - Y * 0.114 + Z * 0.417, 0.083);
             }
-            dorf::lampe(w, bau, p - Y * 0.431 + Z * 0.521);
+            // It hangs from a hook under the arm and swings in the wind.
+            let haken = p - Y * 0.19 + Z * 0.521;
+            let korb = |w: &mut Werk, p: V| {
+                dorf::laternenkorb(w, p);
+                w.kranz(0.985, Eisen, METALL, p, &[(0.196, 0.205), (0.081, 0.31), (0., 0.312)], if w.nah { 8 } else { 4 });
+            };
+            if w.nah {
+                w.rund(0.955, Eisen, METALL, haken + Y * 0.02, haken - Y * 0.045, 0.02);
+                w.dreh(bau, haken - Y * 0.04, X, |w| {
+                    for (y, quer) in [(-0.012, X), (-0.05, Z)] {
+                        for r in [-1., 1.] {
+                            w.brett(0.98, METALL, quer * (r * 0.024) + Y * (y - 0.026), quer * (r * 0.024) + Y * (y + 0.026), 0.011);
+                            w.brett(0.98, METALL, quer * -0.024 + Y * (y + r * 0.026), quer * 0.024 + Y * (y + r * 0.026), 0.011);
+                        }
+                    }
+                    korb(w, Y * -0.385);
+                });
+            } else {
+                korb(w, haken - Y * 0.425);
+            }
+            bau.lichter.push((haken - Y * 0.425).ort());
         }
         _ => {
             w.block(0.607, Putz, KALK, p + Y * 0.456, V(0.747, 0.956, 0.453));
@@ -939,7 +952,35 @@ fn huette(w: &mut Werk, bau: &mut Bau, art: Zier) {
     }
     w.block(0.664, s, c, V(0., (h + sturz) / 2., t / 2.), V(br * 2., h - sturz, 0.123));
     dach::dach(w, b, t, h, 0.826, Ziegel, ROT);
+    // Behind the hole it is dark, darker the deeper one looks. Without this the walls of the inside shone like the outside.
+    let (m, tief) = (V(0., (sturz + y) / 2. + 0.05, t / 2. - 0.06), 0.45);
+    let (halb, nacht) = ((sturz - y) / 2. - 0.05, HOLZ * 0.045);
+    w.tafel(0.65, Brett, nacht, m - Z * tief, X * br, Y * halb);
+    for r in [-1., 1.] {
+        w.tafel(0.65, Brett, nacht * 3., m + X * (r * br) - Z * (tief / 2.), Z * (tief / 2. * r), Y * halb);
+    }
+    w.tafel(0.65, Brett, nacht * 2., m + Y * halb - Z * (tief / 2.), X * br, Z * (tief / 2.));
+    if w.nah {
+        for r in [-1., 1.] {
+            w.brett(0.67, EICHE, V(r * b / 2., y, t / 2. + 0.03), V(r * b / 2., h, t / 2. + 0.03), 0.12);
+        }
+    }
     if art == Huehnerstall {
+        // The slide that shuts the hole against the marten, pulled up between its rails, and a hatch to the nests.
+        let (vor, hoch) = (t / 2. + 0.075, sturz - y);
+        w.block(0.93, Brett, HOLZ * 0.7, V(0., sturz + hoch * 0.42, vor), V(br * 2. + 0.05, hoch * 0.84, 0.035));
+        if w.nah {
+            for r in [-1., 1.] {
+                w.block(0.92, Balken, EICHE, V(r * (br + 0.045), y + hoch * 0.96, vor + 0.005), V(0.07, hoch * 1.9, 0.07));
+            }
+            w.block(0.94, Balken, EICHE, V(0., sturz + hoch * 0.7, vor + 0.03), V(0.2, 0.05, 0.04));
+            for r in [-1., 1.] {
+                w.block(0.94, Brett, HOLZ * 0.75, V(r * (b / 2. + 0.05), y + 0.55, 0.), V(0.05, 0.42, 0.9));
+                for j in [-0.3, 0.3] {
+                    w.block(0.95, Eisen, METALL * 2.2, V(r * (b / 2. + 0.08), y + 0.68, j), V(0.02, 0.14, 0.05));
+                }
+            }
+        }
         let p = V(0., y + 0.083, t / 2.);
         w.balken(0.927, Brett, HOLZ, p, V(0., 0.021, t / 2. + 1.228), 0.059, 0.508);
         if w.nah {

@@ -13,12 +13,54 @@ const JE_ZELLE: usize = 8;
 /// What Godot's own materials cover. Its lamps shine on nothing else.
 const VON_GODOT: u32 = 1 << 17;
 
-thread_local!(static ALLE: RefCell<Vec<Gd<OmniLight3D>>> = const { RefCell::new(Vec::new()) });
+struct Lampe {
+    licht: Gd<OmniLight3D>,
+    /// A candle behind glass, and where it burns, seen from the light. A lantern on the way has no place: no moth finds it.
+    kerze: bool,
+    flamme: Option<Vector3>,
+}
+thread_local!(static ALLE: RefCell<Vec<Lampe>> = const { RefCell::new(Vec::new()) });
+thread_local!(static HAENGT: RefCell<Vec<Gd<MeshInstance3D>>> = const { RefCell::new(Vec::new()) });
 
 /// Every lamp has to be named once.
 pub fn melde(lampe: &mut Gd<OmniLight3D>) {
     lampe.set_cull_mask(VON_GODOT);
-    ALLE.with_borrow_mut(|a| a.push(lampe.clone()));
+    ALLE.with_borrow_mut(|a| a.push(Lampe { licht: lampe.clone(), kerze: false, flamme: None }));
+}
+/// The lamp just named is a candle in a lantern: it trembles a little, and if it hangs still, moths come.
+pub fn kerze(lampe: &Gd<OmniLight3D>, flamme: Option<Vector3>) {
+    ALLE.with_borrow_mut(|a| {
+        if let Some(l) = a.iter_mut().rev().find(|l| l.licht == *lampe) {
+            (l.kerze, l.flamme) = (true, flamme);
+        }
+    });
+}
+/// Where lanterns burn, no further than that from the eye.
+pub fn kerzen(auge: Vector3, weit: f32) -> Vec<Vector3> {
+    ALLE.with_borrow(|a| {
+        let da = a.iter().filter(|l| l.flamme.is_some() && l.licht.is_instance_valid() && l.licht.is_visible_in_tree() && l.licht.get_param(Param::ENERGY) > 0.5);
+        da.filter_map(|l| Some(l.licht.get_global_transform() * l.flamme?)).filter(|p| p.distance_squared_to(auge) < weit * weit).collect()
+    })
+}
+/// A lantern on a hook. It swings: with the wind, and in it to and fro.
+pub fn haengt(knoten: &Gd<MeshInstance3D>) {
+    HAENGT.with_borrow_mut(|h| h.push(knoten.clone()));
+}
+fn schaukelt([x, z]: [f32; 2], t: f32) -> Quaternion {
+    let stark = x.hypot(z).min(3.);
+    let achse = crate::formen::richtung(Vector3::new(z, 0., -x), Vector3::RIGHT);
+    let weit = 0.012 * t.sin() + 0.055 * stark * (1. + 0.9 * t.sin() + 0.35 * (t * 0.31).sin());
+    let quer = 0.02 * stark * (t * 0.83 + 1.).sin();
+    Quaternion::from_axis_angle(achse, weit) * Quaternion::from_axis_angle(achse.cross(Vector3::UP), quer)
+}
+/// A number from 0 to 1 that belongs to a place.
+pub fn los(x: f32, z: f32) -> f32 {
+    (x * 0.731 + z * 1.413).rem_euclid(1.)
+}
+/// How bright a lantern is at this point of the evening: one after the other is lit, each in a few breaths, and in the
+/// morning they go out the same way.
+pub fn angezuendet(abend: f32, los: f32) -> f32 {
+    ((abend - 0.8 * los) / 0.1).clamp(0., 1.)
 }
 /// Something in one of Godot's own materials that stands in lamplight.
 pub fn bescheint(teil: &mut Gd<MeshInstance3D>) {
@@ -68,11 +110,12 @@ pub struct Lampen {
     daten: Gd<ImageTexture>,
     karte: Gd<ImageTexture>,
     brennt: bool,
+    zeit: f32,
 }
 impl Lampen {
     pub fn neu() -> Self {
         let bild = |b: usize, h: usize, wie| ImageTexture::create_from_image(&Image::create_empty(b as i32, h as i32, false, wie).unwrap()).unwrap();
-        let s = Self { daten: bild(2, HOECHSTENS + 1, image::Format::RGBAF), karte: bild(ZELLEN * 2, ZELLEN, image::Format::RGBA8), brennt: false };
+        let s = Self { daten: bild(2, HOECHSTENS + 1, image::Format::RGBAF), karte: bild(ZELLEN * 2, ZELLEN, image::Format::RGBA8), brennt: false, zeit: 0. };
         let mut rs = RenderingServer::singleton();
         rs.global_shader_parameter_set("lampen", &s.daten.to_variant());
         rs.global_shader_parameter_set("lampenkarte", &s.karte.to_variant());
@@ -80,10 +123,23 @@ impl Lampen {
         s
     }
     /// True if any shines.
-    pub fn zeige(&mut self, auge: Vector3) {
+    pub fn zeige(&mut self, auge: Vector3, wind: [f32; 2], dt: f32) {
+        self.zeit = (self.zeit + dt) % 3600.;
+        let zeit = self.zeit;
+        HAENGT.with_borrow_mut(|h| {
+            h.retain(|k| k.is_instance_valid());
+            for k in h.iter_mut() {
+                let Some(pfosten) = k.get_parent_node_3d().map(|p| p.get_global_transform()) else { continue };
+                if pfosten.origin.distance_squared_to(auge) < 60. * 60. {
+                    let b = Basis::from_quaternion(schaukelt(wind, zeit * 3.4 + 40. * los(pfosten.origin.x, pfosten.origin.z)));
+                    let p = crate::formen::drehung(&pfosten.basis);
+                    k.set_basis(p.transposed() * b * p);
+                }
+            }
+        });
         let mut alle: Vec<(f32, Schein)> = ALLE.with_borrow_mut(|a| {
-            a.retain(|l| l.is_instance_valid());
-            a.iter().filter_map(|l| schein(l, auge)).collect()
+            a.retain(|l| l.licht.is_instance_valid());
+            a.iter().filter_map(|l| schein(l, auge, zeit)).collect()
         });
         if alle.is_empty() && !self.brennt {
             return;
@@ -109,7 +165,8 @@ impl Lampen {
     }
 }
 /// How far from the eye it stands, and what it gives. Fades with the distance as Godot fades its own.
-fn schein(l: &Gd<OmniLight3D>, auge: Vector3) -> Option<(f32, Schein)> {
+fn schein(lampe: &Lampe, auge: Vector3, zeit: f32) -> Option<(f32, Schein)> {
+    let l = &lampe.licht;
     if !l.is_visible_in_tree() {
         return None;
     }
@@ -119,6 +176,11 @@ fn schein(l: &Gd<OmniLight3D>, auge: Vector3) -> Option<(f32, Schein)> {
     if l.is_distance_fade_enabled() {
         let t = ((fern - l.get_distance_fade_begin()) / l.get_distance_fade_length()).clamp(0., 1.);
         kraft *= 1. - t * t * (3. - 2. * t);
+    }
+    if lampe.kerze {
+        // As the glass in glas.gdshader does.
+        let t = zeit + 72. * los(ort.x, ort.z);
+        kraft *= 1. + 0.05 * (t * 9.3).sin() + 0.04 * (t * 17.1).sin();
     }
     let weit = l.get_param(Param::RANGE);
     if kraft < 0.003 || weit < 0.01 {
@@ -131,6 +193,12 @@ fn schein(l: &Gd<OmniLight3D>, auge: Vector3) -> Option<(f32, Schein)> {
 #[cfg(test)]
 mod proben {
     use super::*;
+    #[test]
+    fn eine_laterne_nach_der_anderen_geht_an() {
+        let an = |abend: f32| (0..100).filter(|k| angezuendet(abend, *k as f32 / 100.) > 0.5).count();
+        assert_eq!((an(0.), an(1.)), (0, 100));
+        assert!((20..80).contains(&an(0.4)), "{}", an(0.4));
+    }
     #[test]
     fn jede_zelle_kennt_ihre_hellsten_lampen() {
         let s = |x: f32, z: f32, hell: f32| Schein { ort: Vector3::new(x, 1., z), weit: 6., farbe: Vector3::ONE * hell, fall: 1. };

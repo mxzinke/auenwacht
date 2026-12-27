@@ -3,6 +3,7 @@
 use crate::festplatz;
 use crate::formen::{Stoffe, lage, netz, sicht};
 use crate::haeuser::{Haeuser, geraet, wolke};
+use crate::lampen::{angezuendet, los};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
 use godot::prelude::*;
@@ -183,6 +184,14 @@ struct Stueck {
     ziel: f32,
     zeit: f32,
     licht: f32,
+    /// A lantern at the wayside: the point of the evening at which it is lit.
+    zuendet: f32,
+}
+impl Stueck {
+    /// Its light has changed, also that of what swings on it.
+    fn scheint(&self) {
+        self.teile.iter().take(1).chain(self.raeder.iter().map(|r| &r.0)).for_each(crate::schein::neu);
+    }
 }
 pub struct Aufbauten {
     wurzel: Gd<Node3D>,
@@ -519,9 +528,16 @@ impl Aufbauten {
                 let mut m = MeshInstance3D::new_alloc();
                 m.set_mesh(&netz(&d.netz, stoffe));
                 m.set_position(v(d.ort));
-                sicht(&m, 0., 90.);
+                // From afar the lantern belongs to its post again.
+                if s.was == Was::Zier(Zier::Laterne) {
+                    sicht(&m, 0., nahe);
+                    crate::lampen::haengt(&m);
+                } else {
+                    sicht(&m, 0., 90.);
+                }
                 k.add_child(&m);
                 teile.push(m.clone());
+                crate::schein::dazu(&m, weit);
                 (m, crate::formen::richtung(v(d.achse), Vector3::UP))
             })
             .collect();
@@ -569,6 +585,7 @@ impl Aufbauten {
         let lampen = (0..n.min(2))
             .map(|i| {
                 let p = v(bau.lichter[(i * 2 + 1) * n / (2 * n.min(2))]);
+                let laterne = !tanne && !brennt;
                 let mut l = crate::formen::lampe(
                     &mut k,
                     p,
@@ -583,6 +600,9 @@ impl Aufbauten {
                     },
                     brennt,
                 );
+                if laterne {
+                    crate::lampen::kerze(&l, Some(Vector3::ZERO));
+                }
                 if gross {
                     // It fills the whole square. Falling off like a small one it would bleach whoever feeds it.
                     l.set_param(light_3d::Param::ATTENUATION, 0.8);
@@ -649,6 +669,7 @@ impl Aufbauten {
             ziel: 0.,
             zeit: s.zeit,
             licht: -1.,
+            zuendet: SPAETER,
         }
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, tempo: f32, dt: f32) {
@@ -712,6 +733,14 @@ impl Aufbauten {
             } else if s.brennt {
                 // Fire burns by day too, and never still.
                 (0.35 + 1.1 * abend) * (1. + 0.13 * (self.zeit * 9.7).sin() + 0.09 * (self.zeit * 23.1).sin())
+            } else if s.was == Was::Zier(Zier::Laterne) {
+                if abend <= 0. || abend >= 1. {
+                    s.zuendet = SPAETER;
+                } else if s.zuendet == SPAETER && abend > 0.1 && welt.leute.iter().any(|m| m.drin.is_none() && abstand(m.ort, s.ort) < 1.9) {
+                    // Whoever passes by in the dusk lights it.
+                    s.zuendet = abend;
+                }
+                angezuendet(abend, los(s.ort[0], s.ort[1])).max(((abend - s.zuendet) / 0.1).clamp(0., 1.))
             } else {
                 abend
             };
@@ -733,7 +762,7 @@ impl Aufbauten {
                 for t in &mut s.teile {
                     t.set_instance_shader_parameter("licht", &hell.min(1.).to_variant());
                 }
-                crate::schein::neu(&s.teile[0]);
+                s.scheint();
             }
             for f in &mut s.feuer {
                 if f.is_emitting() != an {
@@ -741,7 +770,7 @@ impl Aufbauten {
                 }
             }
             for (r, achse) in &mut s.raeder {
-                if an {
+                if an && s.was != Was::Zier(Zier::Laterne) {
                     r.rotate_object_local(*achse, 0.35 * dt * tempo);
                 }
             }
@@ -749,12 +778,14 @@ impl Aufbauten {
         });
     }
 }
+/// Not before anybody comes by, or before its own time.
+const SPAETER: f32 = 9.;
 fn zeige_bis(s: &mut Stueck) {
     for t in &mut s.teile {
         t.set_instance_shader_parameter("fortschritt", &s.steht.to_variant());
     }
     if s.licht > 0. {
-        crate::schein::neu(&s.teile[0]);
+        s.scheint();
     }
     let n = s.auslage.len() as f32;
     for (i, t) in s.auslage.iter_mut().enumerate() {

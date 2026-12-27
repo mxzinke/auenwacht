@@ -65,9 +65,16 @@ void vertex() {
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*t,.05);
+	} else if(UV2.y==6. && UV.x>=1800.) {
+		// Ivy on a wall: gusts run up it, and each leaf lifts on its own.
+		float boe=min(length(wind),1.6);
+		// It always grows on the front, so away from the wall is z.
+		VERTEX.z+=boe*(.018+.014*sin(VERTEX.y*2.3-TIME*2.1))*(.5+.5*sin(TIME*5.3+dot(floor(VERTEX*9.),vec3(1.7,2.3,.9))));
 	} else if(UV2.y==6. && UV.x>=300.) {
-		// One plant of a flower box.
-		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
+		// One plant of a flower box: it nods from its root, that stands .1 above the box.
+		float nr=floor((UV.x-497.5)/5.);
+		VERTEX.xz+=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz*(.012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
+		if(fract(nr*.618+.07)>=bluete) VERTEX=vec3(0.);
 	} else if(UV2.y==6. && weht(UV.x)) wehe(UV.x,UV.y,wind,MODEL_MATRIX,VERTEX,NORMAL);
 	else if(UV2.y==7. && UV.x<-900.) {
 		// A weathercock (Werk::windfahne): u and v say how far this corner is from the pin. He looks into the wind,
