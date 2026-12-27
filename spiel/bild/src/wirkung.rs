@@ -381,6 +381,13 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
+                        // While the stones turn, flour hangs in the hatch above the slide.
+                        (regeln::Art::Muehle, "rutsche") if self.takt % 3 == 0 && tut(b.id, Haltung::Kneten) => {
+                            let luke = h.lage * Vector3::new(2.64 + 0.2 * self.z(), 2.3 + 0.2 * self.z(), 1.27 + 0.2 * self.z());
+                            let v = h.lage.basis * Vector3::new(0.22, 0.1 * self.z(), 0.1);
+                            let r = 0.22 + 0.16 * self.z();
+                            self.sende(Staub::Mehl, luke, v, 1.7, r);
+                        }
                         (regeln::Art::Salzerei, "lake") if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && crate::gewerk::platscht(m, 0.1)) => self.spritze(p),
                         (regeln::Art::Saege, "bock") => {
                             // It trickles from under the trunk where the teeth are, while they go down.
