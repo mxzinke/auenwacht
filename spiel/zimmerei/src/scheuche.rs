@@ -95,6 +95,8 @@ fn zug(v: &[[f32; 3]], t: f32) -> [f32; 3] {
 }
 /// `los` has to be the same near and far.
 pub fn scheuche(w: &mut Werk, p: V, mut los: Los) {
+    // Neighbours in number are close in their first lot.
+    los.zw(0., 1.);
     let k = &TRACHTEN[(los.zw(0., 1.) * TRACHTEN.len() as f32) as usize % TRACHTEN.len()];
     let phase: [f32; 4] = std::array::from_fn(|_| los.zw(0., TAU));
     // Nobody has set it upright since spring.

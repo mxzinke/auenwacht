@@ -155,7 +155,7 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                     w.flaeche(0.96, Erde, STROH * los.zw(1.1, 1.9), &[m - d - q, m - d + q, m + d + q + k, m + d - q + k]);
                 }
             }
-            heu::haufen(w, V(-1.082, 0., -1.703), 0.962, 1);
+            heu::haufen(w, V(-1.25, 0., -2.3), 0.962, 1);
             bau.platz("ochse", V(0., 0., 1.36), 0.);
             bau.platz("korn", V(1.11, 0., -1.78), 0.);
             lampe(w, bau, V(2.271, 2.314, 3.481));

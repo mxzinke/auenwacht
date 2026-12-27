@@ -166,7 +166,7 @@ void fragment() {
 	// Water in a trough (Werk::wasser): the wind draws streaks over it, and each drop leaves a ring.
 	if (uv.z==7. && UV.y<=-1450.) {
 		vec2 q=ort.xz*.35, l=TIME*wind*.02;
-		farbe*=clamp(1.+3.5*(texture(bild,vec3(q-l,2.)).r-texture(bild,vec3(q.yx*1.6+l.yx+TIME*.004,2.)).r),.4,2.2);
+		farbe*=clamp(1.+3.5*(textureLod(bild,vec3(q-l,2.),1.).r-textureLod(bild,vec3(q.yx*1.6+l.yx+TIME*.004,2.),1.).r),.4,2.2);
 		if (regen*frei>.01) {
 			vec2 feld=ort.xz*4.5+vec2(0.,.5*step(1.,mod(ort.x*4.5,2.))), los=fract(sin(dot(floor(feld),vec2(12.99,78.23)))*vec2(43758.5,24634.6));
 			float t=fract(TIME*(.8+.5*los.x)+los.y);
