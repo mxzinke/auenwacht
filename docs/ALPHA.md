@@ -13,13 +13,14 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 - [ ] **Eigener Dorfname.** Beim Gründen eintippen, später gegen Gold umbenennen, mit Urkunde und Siegel. *In Arbeit*
 - [ ] **Frei bauen.** Das Haus steht, wo man klickt. Geht es nicht, steht der Grund am Mauszeiger. *In Arbeit*
 - [ ] **Zügig bauen.** Wohnhaus und Bauernhof je unter fünf Minuten, keine hängenden Baustellen. *In Arbeit*
-- [ ] **Echter Kalender.** Beginn am 1. April 1404 mit Datum, Monaten und Wochentagen. *Wird noch besprochen, nicht anfangen: Offen ist, wie schnell das Jahr vergeht*
+- [ ] **Echter Kalender.** Beginn am 1. April 1404. Man erlebt zwei Tage je Monat, also 24 im Jahr, in der kurzen Nacht springt das Datum weiter. Feste liegen auf ihrem wahren Tag, Wochentage gibt es nicht. Tag, Monat und Jahreszeit bekommen eine neue Anzeige. *In Arbeit*
+- [ ] **Der Winter ist eine echte Gefahr.** Wer im Herbst vorsorgt, kommt durch, wer ihn verschläft, verliert Leute oder das Dorf. Er kündigt sich an und stellt wenige große Entscheidungen. *In Arbeit*
 - [ ] **Kurze Nacht, eigenes Wetter, Tempo 2× und 4×.** *Umgesetzt, wird getestet*
 - [ ] **Leute mit erkennbarem Zweck.** Weniger namenlose Träger, kürzere Leerwege. Beim Zeigen auf jemanden sieht man, was er tut und wohin er will. *Beauftragt*
 - [ ] **Tiere mit Gründen.** Jede Art hat Anlass, Rückzugsort und Schlaf und reagiert auf Regen, Winter, Lärm und Kampf. *Beauftragt*
 - [ ] **Aufgaben passend zum Geschehen.** Etwa halb so viele wie heute, keine im Kampf oder beim Bauen, und keine hält das Spiel auf. Wenige, dafür mit Folgen. *Beauftragt*
 - [ ] **Nichts nur abklicken.** Was ohnehin getan werden muss, läuft von allein. *In Arbeit*
-- [ ] **Markt läuft von allein.** Jeden Tag außer sonntags. Das Dorf verkauft Überschuss und kauft Fehlendes selbst, fremde Händler kommen zufällig. Der Spieler legt nur die Rücklage fest und sperrt einzelne Waren. *In Arbeit*
+- [ ] **Markt läuft von allein.** Jeden Tag, einfach tagsüber. Das Dorf verkauft Überschuss und kauft Fehlendes selbst, fremde Händler kommen zufällig. Der Spieler legt nur die Rücklage fest und sperrt einzelne Waren. *In Arbeit*
 - [ ] **Steuern in Prozent.** Ein Satz für Verdienst und jeden Handel, auch untereinander. Die Stimmung folgt ihm, eingesammelt wird sichtbar von Tür zu Tür. *In Arbeit*
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Alle Sätze passen.** Neue Texte sind eingebaut, es fehlen noch die Anmerkungen aus der Tabelle.
