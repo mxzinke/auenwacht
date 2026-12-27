@@ -215,6 +215,7 @@ impl Spiel {
                 t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });
             }
             t.fest.zeige(&self.welt);
+            t.fest.schmuecke(&self.welt, &t.haeuser.stoffe, &t.aufbau, &t.leute, &t.natur, dt * tempo);
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, (t.natur.wetter(), t.natur.fallend()), dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }

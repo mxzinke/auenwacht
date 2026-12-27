@@ -46,7 +46,8 @@ pub(super) struct Tanz {
 
 pub(super) fn tanzpaare(welt: &Welt) -> HashMap<u32, Tanz> {
     let mut paare = HashMap::new();
-    let mut leute: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Tanzen && m.drin.is_none() && m.wer != Wer::Kind && m.tot.is_none()).collect();
+    let mut leute: Vec<_> =
+        welt.leute.iter().filter(|m| m.haltung == Haltung::Tanzen && m.am_band().is_none() && m.drin.is_none() && m.wer != Wer::Kind && m.tot.is_none()).collect();
     // Existing couples have priority over new arrivals.
     leute.sort_by(|a, b| b.seit.total_cmp(&a.seit).then(a.id.cmp(&b.id)));
     for (i, &a) in leute.iter().enumerate() {

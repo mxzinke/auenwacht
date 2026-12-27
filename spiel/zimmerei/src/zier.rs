@@ -37,6 +37,7 @@ pub enum Zier {
     Marktfaehnchen,
     Buehne,
     Maibaum,
+    Maikranz,
     Lichterkette,
     Kettenseil,
     Girlande,
@@ -93,9 +94,11 @@ pub enum Zier {
     Erntegaben,
     Kranzpfahl,
     Grossfeuer,
+    /// What the great fire leaves behind.
+    Grossasche,
 }
 impl Zier {
-    pub const ALLE: [Self; 77] = [
+    pub const ALLE: [Self; 79] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -105,6 +108,7 @@ impl Zier {
         Erntegaben,
         Kranzpfahl,
         Grossfeuer,
+        Grossasche,
         Tenne,
         Misthaufen,
         Herrenbanner,
@@ -151,6 +155,7 @@ impl Zier {
         Marktfaehnchen,
         Buehne,
         Maibaum,
+        Maikranz,
         Lichterkette,
         Kettenseil,
         Girlande,
@@ -246,7 +251,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
-        Grossfeuer => [2.3, 2.3],
+        Grossfeuer => [2.4, 2.4],
+        Grossasche => [2., 2.],
         Blumenzuber | Tannenzuber => [0.82, 0.82],
         Futterheu => [1.5, 1.3],
         Prellstein => [0.4, 0.4],
@@ -255,7 +261,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Marktglocke => [1.767, 0.924],
         Marktfaehnchen => [1.67, 0.46],
         Buehne => [4.67, 4.76],
-        Maibaum => [3.82, 3.82],
+        Maibaum => [1.4, 1.4],
+        Maikranz => [3.4, 3.4],
         Lichterkette => [8.0, 0.49],
         Kettenseil => [7.6, 0.4],
         Girlande => [0.3, 0.9],
@@ -320,6 +327,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Erntegaben => festzeit::erntegaben(w, saat),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
+            Grossasche => festzeit::grossasche(w),
             Blumenzuber => platz::zuber(w, o, true),
             Tannenzuber => platz::zuber(w, o, false),
             Futterheu => dorf::futterheu(w, o),
@@ -337,6 +345,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Marktfaehnchen => fest::fahne(w, farbe),
             Buehne => fest::buehne(w, bau),
             Maibaum => fest::maibaum(w),
+            Maikranz => fest::maikranz(w),
             Lichterkette => fest::kette(w),
             Kettenseil => fest::kettenseil(w, bau),
             // With another seed what is brought before Christmas.

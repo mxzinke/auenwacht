@@ -46,7 +46,7 @@ const ARTEN: [Art; 6] = [
     Art { was: Brennt::Lager,  zungen: 13, weit: [0.30, 0.30], hoch: 0.80, breit: 0.17, mitte: 0.6, steil: 0.,   funken: 10, frei: 1.,  neigt: 0., bis: 120., bett: Some([0.66, 1.7, 2.0]) },
     Art { was: Brennt::Korb,   zungen: 8,  weit: [0.13, 0.13], hoch: 0.70, breit: 0.15, mitte: 1.2, steil: 0.,   funken: 7,  frei: 1.,  neigt: 0., bis: 120., bett: Some([0.28, 0.9, 0.85]) },
     Art { was: Brennt::Fackel, zungen: 5,  weit: [0.03, 0.03], hoch: 0.36, breit: 0.09, mitte: 1.2, steil: 0.,   funken: 5,  frei: 1.,  neigt: 1., bis: 160., bett: None },
-    Art { was: Brennt::Gross,  zungen: 26, weit: [0.62, 0.62], hoch: 2.60, breit: 0.42, mitte: 1.4, steil: 1.25, funken: 34, frei: 1.,  neigt: 0., bis: 260., bett: Some([1.25, 3.4, 3.8]) },
+    Art { was: Brennt::Gross,  zungen: 26, weit: [0.62, 0.62], hoch: 2.60, breit: 0.42, mitte: 1.4, steil: 1.25, funken: 34, frei: 1.,  neigt: 0., bis: 260., bett: Some([1.25, 1.9, 3.8]) },
     Art { was: Brennt::Dach,   zungen: 8,  weit: [0.60, 0.50], hoch: 1.65, breit: 0.31, mitte: 1.5, steil: 0.,   funken: 9,  frei: 1.,  neigt: 0., bis: 320., bett: None },
 ];
 /// Steps a tongue is bent in.
@@ -104,6 +104,19 @@ pub struct Vorrat {
     glut: Gd<ShaderMaterial>,
     netze: [Option<Gd<ArrayMesh>>; ARTEN.len()],
     fleck: crate::fleck::Sorte,
+    glutbett: Option<Gd<ArrayMesh>>,
+}
+/// The embers of an oven lie in a strip. Stretched to a wide round bed they would be slabs, so several strips lie side by side.
+fn rund(form: &Gd<Mesh>, breit: f32) -> Gd<ArrayMesh> {
+    let n = breit.ceil();
+    let mut s = SurfaceTool::new_gd();
+    for i in 0..n as i32 {
+        let u = (i as f32 + 0.5) / n * 2. - 1.;
+        let wo = Basis::from_scale(Vector3::new((1. - u * u).sqrt(), 1.2 - 0.5 * u.abs(), 1.25 / n));
+        let dreh = Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI * (i % 2) as f32);
+        s.append_from(form, 0, Transform3D::new(wo * dreh, Vector3::new(0.03 * (i as f32 * 2.7).sin(), 0., 0.17 * u)));
+    }
+    s.commit().unwrap_or_default()
 }
 /// Scorched ground: soot in the middle, singed in rags at the rim.
 fn brandfleck() -> Gd<ImageTexture> {
@@ -132,7 +145,7 @@ impl Vorrat {
         flamme.set_shader_parameter("rausch", &crate::haeuser::rausch().to_variant());
         // Over the smoke that comes out of it.
         flamme.set_render_priority(2);
-        Self { flamme, glut: stoff("glut"), netze: Default::default(), fleck: crate::fleck::Sorte::neu(&brandfleck()) }
+        Self { flamme, glut: stoff("glut"), netze: Default::default(), fleck: crate::fleck::Sorte::neu(&brandfleck()), glutbett: None }
     }
     /// The ground a fire has burnt black, and the snow it has melted.
     pub fn brandstelle(&self, k: &mut Gd<Node3D>, wo: Transform3D, gross: f32) -> Gd<MeshInstance3D> {
@@ -144,7 +157,8 @@ impl Vorrat {
         let a = &ARTEN[i];
         let bett = a.bett.and_then(|[x, y, z]| {
             let mut m = MeshInstance3D::new_alloc();
-            m.set_mesh(&crate::haeuser::geraet("brotglut")?);
+            let form = crate::haeuser::geraet("brotglut")?;
+            m.set_mesh(&if z > 3. { self.glutbett.get_or_insert_with(|| rund(&form, z)).clone().upcast() } else { form });
             m.set_material_override(&self.glut);
             m.set_transform(Transform3D::new(Basis::from_scale(Vector3::new(x, y, z) * mass), ort));
             m.set_cast_shadows_setting(Wurf::OFF);
@@ -182,6 +196,12 @@ impl Feuer {
         {
             self.stand[1] = glut;
             b.set_instance_shader_parameter("glut", &glut.to_variant());
+        }
+    }
+    /// Neither under fresh wood nor on ashes that somebody has begun to carry away.
+    pub fn kohle(&mut self, da: bool) {
+        if let Some(b) = self.bett.as_mut().filter(|b| b.is_visible() != da) {
+            b.set_visible(da);
         }
     }
 }
