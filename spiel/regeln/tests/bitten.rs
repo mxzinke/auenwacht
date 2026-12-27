@@ -279,7 +279,7 @@ fn dieselbe_bitte_kommt_nicht_zweimal_hintereinander() {
     let mut w = dorf();
     let mut s = spieler::Suche::default();
     let mut alle: Vec<Bitte> = vec![];
-    while w.tag() < 14 {
+    while w.tag() < 16 {
         w.schritt();
         if (w.zeit * 10.).round() as u64 % 100 == 0 {
             spieler::regiere(&mut w, &mut s);

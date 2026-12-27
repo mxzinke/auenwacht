@@ -327,7 +327,8 @@ impl Welt {
                 .iter()
                 .flat_map(|b| {
                     let m = match b.art {
-                        Art::Burg => [17., 17.],
+                        // Inside its round wall nothing grows wild.
+                        Art::Burg => [22., 22.],
                         Art::Mauer => [b.mass()[0] + 1., 5.],
                         // Nobody lets the approach to a gate grow over.
                         Art::Tor => [b.mass()[0] + 2., 12.],

@@ -654,7 +654,11 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
             }
             // The shade in the corners shares its channel with what lies under a roof, see haus.gdshader.
             let trocken = &gedeckt[nr];
-            f.farbe.extend(n.farbe.iter().zip(trocken).map(|(c, &t)| Color::from_rgba(c[0] / 3., c[1] / 3., c[2] / 3., if t { c[3] * 0.45 } else { 0.5 + c[3] * 0.5 })));
+            f.farbe.extend(n.farbe.iter().zip(trocken).enumerate().map(|(i, (c, &t))| {
+                // Beaten earth carries its shade in the colour, so that wet and dry can run into each other from corner to corner.
+                let (hell, a) = if n.getreten(i) { (0.6 + c[3] * 0.4, (!t) as i32 as f32) } else { (1., if t { c[3] * 0.45 } else { 0.5 + c[3] * 0.5 }) };
+                Color::from_rgba(c[0] / 3. * hell, c[1] / 3. * hell, c[2] / 3. * hell, a)
+            }));
             let klein = ziegelkoerper(n);
             for (stufe, grob) in f.grob.iter_mut().enumerate() {
                 for (i, d) in dreiecke.iter().enumerate().filter(|(_, d)| hier(d)) {

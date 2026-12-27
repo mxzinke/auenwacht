@@ -445,6 +445,10 @@ impl Land {
         if art == Fischer {
             return 0.5;
         }
+        if art == Burg {
+            // On a plinth above its levelled ground (`Land::burgplatz`), so that the ramp before the gate meets the street.
+            return self.y(ort) + 0.2;
+        }
         let m = art.plan().mass;
         let (s, c) = dreh.sin_cos();
         let (mut tief, mut hoch) = (f32::MAX, f32::MIN);

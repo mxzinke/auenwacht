@@ -241,6 +241,12 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+impl Netz {
+    /// Whether this corner belongs to trodden earth, see `Werk::zertreten`.
+    pub fn getreten(&self, i: usize) -> bool {
+        matches!(self.stoff, Erde | Eisen) && self.uv[i][1] >= WISCH * 0.9
+    }
+}
 pub const BLAU: V = V(0.18, 0.44, 0.77);
 pub const SCHIEFER: V = V(0.169, 0.239, 0.323);
 pub const HOLZ: V = V(0.98, 0.46, 0.185);
@@ -326,6 +332,14 @@ impl Werk {
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[0] += weg);
+        }
+    }
+    /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).
+    pub fn haengt<const N: usize>(&mut self, nr: usize, wo: [[f32; 2]; N], bauen: impl FnOnce(&mut Werk)) {
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            let ab = n.uv.len() - N;
+            n.uv[ab..].iter_mut().zip(wo).for_each(|(u, [a, tief])| *u = [10. * nr as f32 + a - 4000., tief]);
         }
     }
     pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
