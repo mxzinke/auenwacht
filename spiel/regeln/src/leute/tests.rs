@@ -325,6 +325,9 @@ fn der_saeger_geht_mit_dem_schnitt() {
     }
     assert!((weit - abstand(von, bis)).abs() < 0.02 && sprung < 0.05, "er kommt {weit:.2} m weit, mit einem Satz von {sprung:.2} m");
     assert!(abstand(zuletzt.unwrap(), von) < 0.05);
+    // The field under the trestle is closed: goods laid there are otherwise moved beside it, and hung in the air.
+    let d = w.dinge.iter().find(|d| d.hoch > 0.).expect("keine Bretter auf dem Bock");
+    assert!(abstand(d.ort, b.welt(crate::werk::BOCK)) < 0.01, "die Bretter hängen {:.2} m neben dem Bock", abstand(d.ort, b.welt(crate::werk::BOCK)));
 }
 /// One piece of a wall is still to be built, and more come to help than have room beside it.
 #[test]

@@ -297,7 +297,7 @@ impl Welt {
             let quer = b.dreh - std::f32::consts::FRAC_PI_2;
             self.lege_hin(z_bock, w, n);
             let d = self.dinge.last_mut().unwrap();
-            (d.dreh, d.hoch) = (quer, BOCKHOCH);
+            (d.ort, d.dreh, d.hoch) = (z_bock, quer, BOCKHOCH);
             let id = d.id;
             m.traegt = None;
             for k in [hand, n - hand] {
