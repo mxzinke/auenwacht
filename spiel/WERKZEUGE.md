@@ -48,6 +48,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Zwischen zwei Aufrufen steht die Welt still und kostet keine Rechenzeit. Zeit vergeht nur durch `warte`, `lauf`, `bis`, `suche`.
 - `foto` wartet, bis Häuser, Wege, Beete und Schnee fertig sind, hält die Welt dafür an und schreibt dann. Kein `warte 70` mehr davor.
 - `titel` zeigt den ersten Bildschirm.
+- `auftritt SEK [WIND NASS SCHNEE NACHT]` hält diese Sekunde des langen Auftritts an, ohne Zahl oder mit einem neuen `stand` ist er wieder fort. Vorher `titel; ohne`.
 - `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
 - `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front. Bei beiden geht dahinter noch eine Höhe, auf die geblickt wird: Dann weicht die Kamera nicht aus.
 - `burg STUFE [ANTEIL]` stellt die Burg in jede Ausbaustufe (0 bis 4), mit ANTEIL mitten in den Umbau zur nächsten.

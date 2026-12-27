@@ -35,6 +35,10 @@ impl Spiel {
             }
             if self.dunkel.as_ref().is_none_or(|d| d.hebt()) {
                 a.redselig = self.vogt;
+                a.luft = self.teile.as_ref().filter(|_| self.vorhang.is_none()).map_or(auftritt::MORGENLUFT, |t| {
+                    let w = t.natur.wetter();
+                    auftritt::Luft { tag: t.natur.tag() * (1. - 0.4 * w.regen), wind: w.wind[0].hypot(w.wind[1]), nass: w.nass, schnee: w.schnee }
+                });
                 a.weiter(g, titel, dt);
             }
         }
