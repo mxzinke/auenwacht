@@ -22,7 +22,7 @@ Den Stand macht `cargo run --profile schnell -p regeln --example werkstaetten --
 ```
 dorf     | hand    | uhr 1 11 1; trocken; warte 12; sicht -1 -5 330 5 .5 1
 blick    | hand    | uhr 1 11 1; trocken; warte 12; sicht -1 -5 330 1.95 .78 .1
-kurbel   | hand    | uhr 1 11 1; trocken; bis jemand Kurbeln 1500; sicht 0 -5.6 75 3.8 .35 1; warte 3.4
+kurbel   | hand    | uhr 1 11 1; trocken; bis Kurbeln @ .4 -6 1; sicht 0 -5.6 75 3.8 .35 1; warte 3
 eis      | hand    | uhr 3 11 2; trocken; warte 12; sicht -1 -5 330 1.95 .78 .1
 markt    | hand    | uhr 1 11 1; trocken; warte 12; sicht -30.8 39.6 170 6 .45 1
 spiel    | hand    | uhr 1 11 1; trocken; warte 12; sicht -1 -5 20 40 .75
