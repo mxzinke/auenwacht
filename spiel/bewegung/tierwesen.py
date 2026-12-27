@@ -1,7 +1,7 @@
 """The nine kinds of beast: bones, bodies and paint. Metres, +Y up, +Z ahead, +X to the left.
 
 Runs by hand, it needs more than the daily build and takes a minute or two a kind:
-  ./tierwesen.sh [schaf hund ...]   models these anew and puts all together into vorlage/tiere.npz and the four sheets
+  ./tierwesen.sh [schaf hund ...]   models these anew and puts all together into vorlage/tiere.npz and the five sheets
 """
 
 import os
@@ -18,12 +18,12 @@ HIER = Path(__file__).resolve().parent
 LAGER = Path.home() / ".cache/auenwacht-werk/tierwesen"
 # Where each kind is painted: sheet, left, top, width, height.
 PLATZ = dict(
-    ochse=("hof", 0, 0, 1024, 1024), schaf=("hof", 1024, 0, 1024, 1024),
+    ochse=("rind", 0, 0, 2048, 1024), schaf=("hof", 0, 0, 1024, 1024),
     hund=("klein", 0, 0, 1024, 1024), katze=("klein", 1024, 0, 1024, 512), huhn=("klein", 1024, 512, 1024, 512),
     schwein=("wild", 0, 0, 1024, 1024), reh=("wild", 1024, 0, 640, 1024), kraehe=("wild", 1664, 0, 384, 1024),
     fuchs=("scheu", 0, 0, 1024, 1024),
 )
-BOGEN = dict(hof=(2048, 1024), klein=(2048, 1024), wild=(2048, 1024), scheu=(1024, 1024))
+BOGEN = dict(rind=(2048, 1024), hof=(1024, 1024), klein=(2048, 1024), wild=(2048, 1024), scheu=(1024, 1024))
 
 
 def c(*rgb):
@@ -293,6 +293,7 @@ class Fell(Maler):
     strich = (240, 0.035, 0.0014)
     zotte = dict(d=0.018, lang=0.05, breit=0.011)
     zotte_hoch = 0.004
+    kontrast = 1.0
     hufe = c(62, 50, 44)
 
     def __init__(self, l, zelle=0.008):
@@ -313,7 +314,7 @@ class Fell(Maler):
         k.y, k.zz, k.x = p[:, 1], p[:, 2], p[:, 0]
         glatt = self.glatt(k)
         # Painted light: roots dark, tips pale, each wisp a shade of its own.
-        hell = 0.80 + 0.13 * s + (0.24 * (k.z - 0.5) + 0.09 * (k.los - 0.5)) * (1 - glatt)
+        hell = 0.80 + 0.13 * s + self.kontrast * (0.24 * (k.z - 0.5) + 0.09 * (k.los - 0.5)) * (1 - glatt)
         f, a = self.farben(k)
         f = f * hell[:, None]
         f, a = self.kleines(k, f, a)
@@ -385,75 +386,122 @@ def straehnen(l, orte, richtung, lang, breit, knochen, biegen=0.0, wild=0.25, sa
 # ------------------------------------------------------------------ ox
 
 
-def ochse_leib():
+# What sets the kinds of cattle apart, as factors on the ox: depth of belly, width, neck, head, length of the face, horns.
+RINDER = {
+    "": dict(bauch=1.0, breit=1.0, hals=1.0, kopf=1.0, lang=1.0, horn=1.0),
+    "stier": dict(bauch=1.04, breit=1.13, hals=1.32, kopf=1.08, lang=0.92, horn=0.72),
+    "kalb": dict(bauch=0.70, breit=0.80, hals=0.94, kopf=1.20, lang=0.70, horn=0.0),
+}
+
+
+def ochse_leib(wer=""):
+    m = RINDER[wer]
+    stier, kalb = wer == "stier", wer == "kalb"
+    ohr = (0.122, 1.435, 1.20)
     g = gestell(
-        dict(body=(1.048, 0), hips=(1.298, -0.569), spine=(1.275, -0.057), chest=(1.23, 0.478), neck1=(1.10, 0.80), neck2=(1.245, 1.05), head=(1.38, 1.235), jaw=(1.26, 1.30), tail1=(1.385, -0.93), tail2=(1.24, -1.005), tail3=(0.91, -1.02)),
-        [(0.20, 1.161, -0.683), (0.235, 0.79, -0.53), (0.185, 0.505, -0.80), (0.178, 0.137, -0.72)],
+        dict(body=(1.048, 0), hips=(1.298, -0.569), spine=(1.275, -0.057), chest=(1.23, 0.478), neck1=(1.13, 0.80), neck2=(1.265, 1.06), head=(1.40, 1.235), jaw=(1.27, 1.30), tail1=(1.385, -0.93), tail2=(1.24, -1.005), tail3=(0.91, -1.02)),
+        [(0.20, 1.161, -0.67), (0.235, 0.80, -0.515), (0.185, 0.505, -0.80), (0.178, 0.137, -0.775)],
         [(0.165, 1.33, 0.50), (0.205, 1.0, 0.70), (0.21, 0.735, 0.545), (0.185, 0.405, 0.575), (0.178, 0.137, 0.585)],
-        (0.118, 1.415, 1.215),
+        ohr,
     )
     l = Leib("ochse", g)
     l.mass = 1.7
-    l.rumpf((0, 1.10, -0.985), (0, 1.10, 0.83), {
-        0: (0.10, 0.0, 0.03), 0.03: (0.245, -0.12, 0.13), 0.10: (0.302, -0.27, 0.225), 0.21: (0.322, -0.37, 0.29), 0.36: (0.292, -0.455, 0.325), 0.52: (0.28, -0.50, 0.35),
-        0.68: (0.295, -0.50, 0.33), 0.81: (0.335, -0.46, 0.265), 0.92: (0.30, -0.36, 0.205), 0.985: (0.17, -0.2, 0.12), 1: (0.02, -0.02, 0.02)},
+    # Above the line, below it, half the width. The back is straight from the withers to the hooks.
+    rumpf = {
+        0: (0.10, 0.0, 0.03), 0.03: (0.215, -0.12, 0.13), 0.10: (0.245, -0.27, 0.225), 0.21: (0.260, -0.37, 0.29), 0.36: (0.305, -0.455, 0.325), 0.52: (0.312, -0.505, 0.35),
+        0.68: (0.318, -0.50, 0.33), 0.81: (0.318, -0.46, 0.265), 0.92: (0.27, -0.36, 0.205), 0.985: (0.16, -0.2, 0.12), 1: (0.02, -0.02, 0.02)}
+    vorn = lambda t: 1 + (0.10 * float(stufe(0.5, 0.8, t)) if stier else 0)
+    l.rumpf((0, 1.10, -0.985), (0, 1.10 + 0.03 * kalb, 0.83 - 0.10 * kalb), {t: (o * (1 + (0.12 * float(stufe(0.55, 0.8, t)) if stier else 0)), u * m["bauch"], b * m["breit"] * vorn(t)) for t, (o, u, b) in rumpf.items()},
         [(0.1, "hips"), (0.27, "hips"), (0.5, "spine"), (0.75, "chest"), (1, "chest")], 0.05, 2.15, tag="rumpf")
-    hufbeine(l, [0.25, 0.135, 0.070, 0.053], [0.20, 0.108, 0.066, 0.052], 0.060, 0.075)
-    # Hook bones, tail root, brisket and the fold below the throat.
-    l.kegel((0.10, 1.37, -0.50), (0.225, 1.335, -0.545), 0.07, 0.052, "hips", 0.10, beide=True, tag="rumpf")
-    l.kegel((0, 1.38, -0.80), (0, 1.385, -0.95), 0.06, 0.045, "hips", 0.08, tag="rumpf")
-    l.kegel((0, 0.80, 0.62), (0, 0.84, 0.80), 0.14, 0.09, "chest", 0.12, (0.75, 1), tag="rumpf")
-    l.kette([(0, 1.13, 0.60), (0, 1.195, 0.86), (0, 1.29, 1.08), (0, 1.355, 1.21)], [0.29, 0.228, 0.175, 0.13], ["chest", "neck1", "neck2", "head"], 0.09, flach=(0.66, 1), tag="hals")
-    l.kette([(0, 0.88, 0.80), (0, 0.985, 0.98), (0, 1.12, 1.16)], [0.125, 0.105, 0.055], ["chest", "neck1", "neck2"], 0.10, flach=(0.3, 1), tag="hals")
-    l.kopf = kopf = Kopf((0, 1.465, 1.165), (0, 1.035, 1.655))
-    l.rumpf(kopf.a, kopf.b, {
-        0: (0.02, -0.03, 0.05), 0.05: (0.075, -0.08, 0.105), 0.18: (0.10, -0.13, 0.128), 0.34: (0.096, -0.158, 0.122), 0.52: (0.080, -0.135, 0.092), 0.70: (0.072, -0.102, 0.082),
-        0.85: (0.074, -0.098, 0.096), 0.95: (0.058, -0.08, 0.088), 1: (0.015, -0.035, 0.035)}, [(0, "head"), (1, "head")], 0.04, 2.4, tag="kopf")
-    l.kegel(kopf(0.30, -0.10, 0.05), kopf(0.88, -0.072, 0.0), 0.075, 0.052, "jaw", 0.03, tag="kopf")
-    l.kegel(kopf(0.265, 0.07, 0.095), kopf(0.40, 0.05, 0.10), 0.032, 0.022, "head", 0.035, beide=True, tag="kopf")
-    # Poll with the horn sockets.
-    l.kegel(kopf(0.045, 0.045, 0), kopf(0.045, 0.045, 0.105), 0.05, 0.042, "head", 0.04, beide=True, tag="kopf")
-    l.kette([kopf(0.985, -0.05, 0.0), kopf(0.93, -0.052, 0.06), kopf(0.76, -0.045, 0.082)], [0.007, 0.007, 0.004], ["head"] * 3, 0.006, weg=True, beide=True)
-    l.kegel(kopf(0.975, 0.012, 0.048), kopf(0.90, 0.03, 0.078), 0.015, 0.008, "head", 0.012, weg=True, beide=True)
-    l.kette([(0, 1.39, -0.94), (0, 1.30, -1.005), (0, 1.10, -1.022), (0, 0.80, -1.025), (0, 0.66, -1.03)], [0.044, 0.034, 0.026, 0.022, 0.03], ["tail1", "tail2", "tail2", "tail3", "tail3"], 0.03, tag="schwanz")
-    l.kette([(0, 0.70, -1.03), (0, 0.57, -1.035), (0, 0.44, -1.04)], [0.03, 0.05, 0.012], ["tail3"] * 3, 0.02, tag="quaste")
-    l.spitze = (0, 0.47, -1.04)
+    d = 0.86 if kalb else 1.0
+    hufbeine(l, [0.25 * d, 0.135 * d, 0.070 * d, 0.053 * d], [0.20 * d * m["breit"] ** 0.5, 0.108 * d, 0.066 * d, 0.052 * d], 0.060 * d, 0.075)
+    # Hook bones, tail root and brisket.
+    l.kegel((0.10, 1.325, -0.50), (0.225, 1.30, -0.545), 0.06, 0.048, "hips", 0.10, beide=True, tag="rumpf")
+    l.kegel((0, 1.335, -0.78), (0, 1.365, -0.95), 0.06, 0.045, "hips", 0.08, tag="rumpf")
+    if not kalb:
+        l.kegel((0, 0.80, 0.62), (0, 0.85, 0.80), 0.14, 0.09 * m["hals"], "chest", 0.12, (0.75, 1), tag="rumpf")
+    # The neck is slim where the head sits on, so that the jaw stands out before the throat.
+    h = m["hals"]
+    l.kette([(0, 1.10, 0.48), (0, 1.20, 0.86), (0, 1.30, 1.07), (0, 1.375, 1.20)], [0.265 * (0.5 + 0.5 * h), 0.198 * h, 0.142 * h, 0.112 * h**0.5], ["chest", "neck1", "neck2", "head"], 0.08, flach=(0.62, 1), tag="hals")
+    if stier:
+        l.kette([(0, 1.30, 0.50), (0, 1.37, 0.72), (0, 1.41, 0.94), (0, 1.44, 1.10)], [0.15, 0.155, 0.13, 0.08], ["chest", "neck1", "neck1", "neck2"], 0.10, flach=(0.8, 1), tag="hals")
+    if not kalb:
+        # The fold below the throat hangs loose.
+        l.kette([(0, 0.86, 0.80), (0, 0.955, 0.965), (0, 1.075, 1.075), (0, 1.20, 1.16)], [0.115 * h, 0.085 * h, 0.055, 0.035], ["chest", "neck1", "neck2", "neck2"], 0.09, flach=(0.28, 1), tag="hals")
+    # The head: broad between the horns, a straight nose, a deep jaw, a wide square muzzle.
+    q = m["kopf"]
+    a, b = np.array([0, 1.485, 1.205]), np.array([0, 1.005, 1.60])
+    l.kopf = kopf = Kopf(a, a + (b - a) * q * m["lang"])
+    l.rumpf(kopf.a, kopf.b, {t: tuple(np.array(v) * q) for t, v in {
+        0: (0.02, -0.03, 0.055), 0.05: (0.068, -0.08, 0.112), 0.16: (0.090, -0.135, 0.134), 0.31: (0.088, -0.178, 0.128), 0.44: (0.078, -0.168, 0.106), 0.58: (0.068, -0.128, 0.086),
+        0.72: (0.067, -0.108, 0.090), 0.84: (0.079, -0.114, 0.112), 0.94: (0.075, -0.108, 0.112), 0.985: (0.054, -0.082, 0.092), 1: (0.02, -0.04, 0.05)}.items()}, [(0, "head"), (1, "head")], 0.04, 2.5, tag="kopf")
+    # Round cheek, lower jaw with the chin, brow.
+    l.kegel(kopf(0.26, -0.095 * q, 0.062 * q), kopf(0.45, -0.105 * q, 0.045 * q), 0.082 * q, 0.062 * q, "head", 0.035, (0.62, 1), oben=l.kopf.v, beide=True, tag="kopf")
+    l.kegel(kopf(0.38, -0.108 * q), kopf(0.90, -0.076 * q), 0.068 * q, 0.050 * q, "jaw", 0.03, (1.15, 1), oben=l.kopf.v, tag="kopf")
+    l.kegel(kopf(0.25, 0.062 * q, 0.092 * q), kopf(0.40, 0.046 * q, 0.10 * q), 0.034 * q, 0.022 * q, "head", 0.035, beide=True, tag="kopf")
+    # Poll with the horn sockets, on a calf two buds under the hair.
+    if kalb:
+        l.kegel(kopf(0.05, 0.045 * q, 0.03), kopf(0.06, 0.058 * q, 0.090 * q), 0.040, 0.026, "head", 0.035, beide=True, tag="kopf")
+    else:
+        l.kegel(kopf(0.045, 0.045 * q, 0), kopf(0.045, 0.045 * q, 0.108 * q), 0.052, 0.046, "head", 0.04, beide=True, tag="kopf")
+    # Curls that fall over the brow.
+    for x, y, t in ((0.0, 0.070, 0.25), (0.05, 0.066, 0.19), (-0.045, 0.066, 0.21)):
+        l.kegel(kopf(0.03, y * q, x * 0.7 * q), kopf(t * (1.25 if stier else 1), (y + 0.022) * q, x * q), 0.036 * q, 0.014, "head", 0.022, (1.3, 0.8), oben=l.kopf.v, tag="kopf")
+    # Mouth and nostrils.
+    l.kette([kopf(0.99, -0.052 * q, 0.0), kopf(0.95, -0.054 * q, 0.062 * q), kopf(0.76, -0.048 * q, 0.092 * q)], [0.007, 0.007, 0.004], ["head"] * 3, 0.006, weg=True, beide=True)
+    l.kegel(kopf(0.99, 0.004, 0.046 * q), kopf(0.92, 0.034 * q, 0.092 * q), 0.017 * q, 0.009, "head", 0.012, weg=True, beide=True)
+    l.kette([(0, 1.375, -0.94), (0, 1.29, -1.005), (0, 1.10, -1.022), (0, 0.80, -1.025), (0, 0.62, -1.03)], [0.048, 0.038, 0.028, 0.023, 0.026], ["tail1", "tail2", "tail2", "tail3", "tail3"], 0.03, tag="schwanz")
+    l.kette([(0, 0.66, -1.03), (0, 0.53, -1.035), (0, 0.36, -1.04)], [0.028, 0.052 * d, 0.012], ["tail3"] * 3, 0.02, tag="quaste")
+    l.spitze = (0, 0.40, -1.04)
     l.lupe = [(kopf(0.55), 0.42, 1.55)]
     l.packen()
-    l.augen(kopf(0.335, 0.030, 0.128), 0.033, richtung=(0.84, 0.16, 0.5))
-    l.rohr("horn", [(0.085, 1.468, 1.20), (0.165, 1.482, 1.195), (0.245, 1.50, 1.215), (0.305, 1.55, 1.255), (0.325, 1.625, 1.29), (0.318, 1.69, 1.30)], [0.040, 0.037, 0.031, 0.024, 0.014, 0.003], "head", 8, beide=True)
-    l.blatt("ohr", (0.112, 1.415, 1.205), (0.325, 1.385, 1.17), 0.066, (0.1, -0.12, 1), "ear_l", biegen=0.10, hohl=0.6, form=lambda t: np.sin(np.pi * min(1, t * 0.92 + 0.08) ** 0.85) ** 0.7, lang=6, quer=4, beide=True, dick=0.02)
+    l.augen(kopf(0.345, 0.024 * q, 0.126 * q), 0.031 * (1.18 if kalb else 1), richtung=(0.84, 0.16, 0.5))
+    if not kalb:
+        # Out of the poll to the side, forward and up.
+        from scipy.interpolate import CubicSpline
+
+        n = m["horn"]
+        w = np.array([(0.075, 1.487, 1.195), (0.175, 1.492, 1.20), (0.265, 1.505, 1.235), (0.325, 1.56, 1.285), (0.340, 1.65, 1.315), (0.318, 1.735, 1.31)])
+        w = w[0] + (w - w[0]) * [n, n, n] + (kopf(0.045, 0.045 * q) - kopf.a - [0, 0.045, 0])
+        t = np.linspace(0, 5, 15)
+        r = np.interp(t, range(6), np.array([0.044, 0.040, 0.034, 0.026, 0.015, 0.003]) * (1.2 if stier else 1))
+        l.rohr("horn", CubicSpline(range(6), w)(t), r, "head", 10, beide=True)
+    ohr = np.array(ohr)
+    l.blatt("ohr", ohr, ohr + np.array([0.235, -0.045, -0.035]) * (1.12 if kalb else 1), 0.076, (0.1, -0.12, 1), "ear_l", biegen=0.10, hohl=0.6, form=lambda t: np.sin(np.pi * min(1, t * 0.92 + 0.08) ** 0.85) ** 0.7, lang=8, quer=4, beide=True, dick=0.02)
     l.fern = ("horn", "ohr")
     return l
 
 
 class Ochse(Fell):
     strich = (120, 0.06, 0.0022)
-    zotte = dict(d=0.036, lang=lambda p: 0.085 - 0.02 * (p[:, 1] < 0.7), breit=0.02)
-    zotte_hoch = 0.0055
+    zotte = dict(d=0.034, lang=lambda p: 0.115 - 0.03 * (p[:, 1] < 0.7), breit=0.017)
+    zotte_hoch = 0.0032
+    kontrast = 0.55
     iris, lid = c(92, 52, 26), c(48, 30, 26)
     pupille = (0.8, 0.5)
     hufe = c(74, 58, 48)
 
     def farben(self, k):
+        """All in near white. The mask says in which order the hide turns white: the game draws the line (scheck in fell.gdshader)."""
         p = k.p
         h = rauschen(p, 2.1, 12) + 0.10 * (k.s - 0.5) + 0.05 * (k.los - 0.5)
-        f = misch(c(202, 190, 178), c(236, 228, 216), rauschen(p, 3, 3))
-        f = f * misch(c(1, 1, 1), c(1.10, 1.06, 1.0), stufe(1.2, 1.4, k.y))
-        # White patches with frayed rims, a blaze, white belly and socks.
-        blesse = stufe(0.055, 0.035, abs(k.x) + 0.02 * (h - 0.5) + 0.03 * abs(k.tz - 0.5)) * k.kopf * stufe(0.05, 0.16, k.tz)
-        weiss = np.maximum.reduce([
-            stufe(0.565, 0.60, h) * (1 - k.kopf), blesse,
-            stufe(0.02, -0.03, k.y - 0.64 - 0.14 * (h - 0.5)) * k.tag("rumpf", "hals"),
-            stufe(0.02, -0.02, k.y - 0.36 - 0.3 * (h - 0.5)) * k.tag("bein", "fessel"),
-            k.tag("quaste") * stufe(0.68, 0.6, k.y)])
-        f = misch(f, misch(c(226, 208, 180), c(255, 246, 226), k.s), weiss)
+        f = misch(c(214, 203, 190), c(248, 240, 224), 0.6 * rauschen(p, 3, 3) + 0.4 * k.s)
+        # A star and a blaze come first, then socks, belly and brush, then the patches with their frayed rims.
+        rand = 0.10 * (h - 0.5) + 0.05 * (k.s - 0.5)
+        blesse = stufe(0.075, 0.035, abs(k.x) + 0.3 * rand + 0.045 * abs(k.tz - 0.45)) * k.kopf * stufe(0.05, 0.16, k.tz) * stufe(-0.02, 0.01, k.hz)
+        socken = stufe(0.12, -0.12, k.y - 0.36 - 3 * rand) * k.tag("bein", "fessel")
+        bauch = stufe(0.12, -0.12, k.y - 0.66 - 1.4 * rand) * k.tag("rumpf", "hals")
+        weiss = np.maximum.reduce([0.97 * blesse, 0.78 * socken, 0.72 * bauch, 0.86 * k.tag("quaste"), 0.92 * np.clip((h - 0.36) / 0.34, 0, 1) * (1 - k.kopf)])
         # Darker about the feet, the throat and round the eye.
         f = f * misch(c(1, 1, 1), c(0.68, 0.62, 0.58), np.maximum(stufe(0.40, 0.12, k.y) * 0.7, stufe(0.16, 0.05, np.linalg.norm(abs(p) - self.l.auge[0], axis=1)) * 0.6))
         return f, 1 - weiss
 
     def kleines(self, k, f, a):
-        f, a = self.nase(k, f, a, k.kopf * stufe(0.80, 0.88, k.tz + 0.10 * k.hz), c(196, 140, 124))
+        # A pale ring round the muzzle, and only the pad between nostrils and lip is bare and wet.
+        vorn = k.tz + 0.16 * k.hz + 0.02 * (rauschen(k.p, 40, 9) - 0.5)
+        ring = k.kopf * stufe(0.83, 0.92, vorn)
+        f, a = misch(f, c(236, 218, 196), 0.75 * ring), a * (1 - 0.9 * ring)
+        f, a = self.nase(k, f, a, k.kopf * stufe(0.925, 0.965, vorn), c(132, 94, 86))
         return super().kleines(k, f, a)
 
     def horn(self, k):
@@ -464,15 +512,20 @@ class Ochse(Fell):
 
 
 def ochse():
-    l = ochse_leib()
-    m = Ochse(l, 0.02)
-    # Curly forelock between the horns, and the brush of the tail.
-    z = np.random.default_rng(4)
-    stirn = [l.treffer(l.kopf(t, 0, x * 0.9), l.kopf.v + 0.1 * X * x) for t, x in zip(z.uniform(0.03, 0.22, 26), z.uniform(-0.07, 0.07, 26))]
-    straehnen(l, stirn, lambda p: l.kopf.w * 0.9 + l.kopf.v * 0.32 + X * p[0] * 5, 0.10, 0.019, "head", biegen=-0.35, saat=2)
-    quaste = [np.array([0.04 * cos(a), y, -1.035 + 0.04 * sin(a)]) for a, y in zip(z.uniform(0, 2 * pi, 22), z.uniform(0.50, 0.66, 22))]
-    straehnen(l, l.anlegen(np.array(quaste)), lambda p: np.array([p[0] * 3, -1, (p[2] + 1.035) * 3]), 0.15, 0.022, "tail3", biegen=0.1, wild=0.12)
-    return l, [("", l, m, (6000, 1500, 300), 0.017)]
+    """The ox, the bull and the calf: one skeleton, one paint, three bodies."""
+    aus = []
+    for wer, zahlen, zelle, dichte in (("", (6000, 1500, 300), 0.017, 1.0), ("stier", (6000, 1500, 300), 0.017, 0.72), ("kalb", (3800, 1000, 240), 0.017, 0.5)):
+        l = ochse_leib(wer)
+        l.farbdichte = dichte
+        m = Ochse(l, 0.02)
+        # A few loose ends in the curls between the horns, and the brush of the tail.
+        z = np.random.default_rng(4)
+        stirn = [l.treffer(l.kopf(t, 0, x * 0.9), l.kopf.v + 0.1 * X * x) for t, x in zip(z.uniform(0.08, 0.24, 18), z.uniform(-0.07, 0.07, 18))]
+        straehnen(l, stirn, lambda p: l.kopf.w * 0.95 + l.kopf.v * 0.12 + X * p[0] * 4, 0.085, 0.0125, "head", biegen=-0.2, wild=0.16, saat=2)
+        quaste = [np.array([0.04 * cos(a), y, -1.035 + 0.04 * sin(a)]) for a, y in zip(z.uniform(0, 2 * pi, 22), z.uniform(0.42, 0.58, 22))]
+        straehnen(l, l.anlegen(np.array(quaste)), lambda p: np.array([p[0] * 3, -1, (p[2] + 1.035) * 3]), 0.15, 0.019, "tail3", biegen=0.1, wild=0.12)
+        aus.append((wer, l, m, zahlen, zelle))
+    return aus[0][1], aus
 
 
 # ------------------------------------------------------------------ pig
@@ -1294,7 +1347,7 @@ ALLE = dict(schaf=schaf, ochse=ochse, schwein=schwein, reh=reh, hund=hund, fuchs
 
 
 def zusammen():
-    """All kinds into one table and four sheets."""
+    """All kinds into one table and five sheets."""
     aus = {}
     boegen = {}
     for art, (bogen, x, y, b, h) in PLATZ.items():
