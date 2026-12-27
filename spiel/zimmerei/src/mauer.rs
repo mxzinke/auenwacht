@@ -280,6 +280,8 @@ impl Gewoelbe {
             w.flaeche(0.13, Bruchstein, SAND, &[V(a, ya, va), V(b, yb, va), V(b, hoch, va), V(a, hoch, va)]);
             w.flaeche(0.13, Bruchstein, SAND, &[V(b, yb, vi), V(a, ya, vi), V(a, hoch, vi), V(b, hoch, vi)]);
             w.flaeche(0.13, Bruchstein, SAND * 0.55, &[V(b, yb, va), V(a, ya, va), V(a, ya, vi), V(b, yb, vi)]);
+            // While the wall grows one looks onto it from above.
+            w.flaeche(0.13, Bruchstein, SAND, &[V(a, hoch, va), V(b, hoch, va), V(b, hoch, vi), V(a, hoch, vi)]);
         }
         let steine = if w.nah { 9 } else { 5 };
         for s in [1., -1.] {
@@ -603,7 +605,8 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         laterne(w, bau, V(0.5, g + 1.25, RAND + 0.36));
     }
     // The foot of the wall stands out, so everything keeps its distance.
-    let x = w.los.zw(-0.2, 0.2) * l;
+    // By the seed, not by lot: near and far have to agree, for the far one throws the shadow.
+    let x = ((saat * 7 % 11) as f32 * 0.1 - 0.5) * 0.4 * l;
     kram(w, b, x, saat / 3, 0.22);
     bau.platz("wehrgang", V(0., g, -0.95), 0.);
 }

@@ -27,6 +27,10 @@ pub(super) fn kram(w: &mut Werk, b: &Wehrbau, x: f32, wahl: u64, ab: f32) {
     if b.gewoelbe().is_some_and(|g| g.bei(x, 1.4)) || b.luecke.is_some_and(|g| (x - g).abs() < 1.3) {
         return;
     }
+    // And nobody puts a bench into the lake.
+    if b.auslauf.iter().flatten().filter_map(|a| a.wasser).any(|w| b.boden(x) < w + 0.3) {
+        return;
+    }
     // Bending lifts everything by the line between the ends.
     let t = x / b.laenge + 0.5;
     let y = b.boden(x) - b.grund[0] * (1. - t) - b.grund[1] * t;
@@ -58,24 +62,30 @@ pub(super) fn brocken(w: &mut Werk, f: f32, c: V, p: V, r: f32) {
 }
 pub(super) fn dinge(w: &mut Werk, x: f32, wahl: u64) {
     if !w.nah {
-        // From afar a block of the same size stands there.
-        let (z, g) = match wahl % 7 {
-            0 => (-1.02, V(1.2, 0.9, 0.56)),
-            1 => (-1.06, V(0.9, 0.6, 0.6)),
-            2 => (-1.04, V(1., 0.8, 1.)),
-            3 => (-1.12, V(1.5, 0.45, 0.4)),
-            4 => (-1.08, V(1.05, 0.6, 0.65)),
-            _ => return,
-        };
-        let ton = if wahl % 7 == 2 { STROH * 0.55 } else { HOLZ * 0.8 };
-        for (m, u, v) in [
-            (Y * g.1 + Z * z, Z, X),
-            (Y * (g.1 / 2.) + Z * (z - g.2 / 2.), -X, Y),
-            (Y * (g.1 / 2.) + Z * z + X * (g.0 / 2.), -Z, Y),
-            (Y * (g.1 / 2.) + Z * z - X * (g.0 / 2.), Z, Y),
-        ] {
-            let halb = |a: V| a * ((a.0 * g.0 + a.1 * g.1 + a.2 * g.2).abs() / 2.);
-            w.tafel(0.95, Brett, ton, m + X * x, halb(u), halb(v));
+        // Few corners, but the shape is right: this is also what throws the shadow close by.
+        let c = HOLZ * 0.8;
+        match wahl % 7 {
+            0 => {
+                for (d, y) in [(-0.33, 0.), (0.33, 0.), (0.02, 0.62)] {
+                    w.kranz(0.95, Brett, c, V(x + d, y, -1.02), &[(0.28, 0.), (0.28, 0.6), (0., 0.6)], 5);
+                }
+            }
+            1 => w.block(0.95, Brett, c, V(x, 0.3, -1.06), V(0.9, 0.6, 0.6)),
+            2 => w.kranz(0.95, Brett, STROH * 0.55, V(x, 0., -1.04), &[(0.52, 0.), (0.42, 0.45), (0., 0.84)], 6),
+            3 => {
+                w.block(0.95, Brett, c, V(x, 0.42, -1.12), V(1.5, 0.07, 0.36));
+                for r in [-0.55, 0.55] {
+                    w.tafel(0.95, Brett, c, V(x + r, 0.2, -1.12), Y * 0.2, Z * 0.15);
+                }
+            }
+            4 => w.block(0.95, Brett, c, V(x, 0.28, -1.08), V(1.05, 0.56, 0.65)),
+            5 => {
+                w.block(0.95, Balken, EICHE, V(x, 0.95, -0.92), V(1.2, 0.08, 0.1));
+                for r in [-0.52, 0.52] {
+                    w.block(0.95, Balken, EICHE, V(x + r, 0.45, -0.92), V(0.09, 1.1, 0.09));
+                }
+            }
+            _ => {}
         }
         return;
     }

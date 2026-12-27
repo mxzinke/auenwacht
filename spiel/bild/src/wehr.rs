@@ -204,7 +204,7 @@ pub fn altes(b: &Bau) -> f32 {
         rest(b)
     } else if w.steht == Some(0) && b.art != Art::Tor {
         // Posts within masonry are pulled before the walk is laid over them, else their points come through the boards.
-        ((0.54 - b.fortschritt) / 0.2).clamp(0.02, 1.)
+        ((0.46 - b.fortschritt) / 0.2).clamp(0.02, 1.)
     } else {
         ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.)
     }
