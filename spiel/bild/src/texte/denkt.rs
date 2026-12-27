@@ -253,7 +253,9 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         Haltung::Schmieden => &["Heiß. Heiß. Heiß. Schön heute.", "Riechst du auch Haar?", "Hören? Ja, früher."],
         Haltung::Liegen => &["Chrrr.", "Noch fünf Minuten.", "Nein, Herr Vogt, das ist mein Schwein ... chrrr.", "Wer hat die Decke?"],
         Haltung::Fegen => &["Der Dreck kommt wieder. Ich auch.", "Wer fegt eigentlich beim Vogt?", "Ich feg es zum Nachbarn. Er fegt es zurück."],
-        Haltung::Schoepfen => &["Unten schwimmt was. Ich frag nicht.", "Der Eimer hat ein Loch. Seit Ostern.", "Hallo? ... Hallo! Der Brunnen gibt wenigstens Antwort."],
+        Haltung::Schoepfen | Haltung::Kurbeln => {
+            &["Unten schwimmt was. Ich frag nicht.", "Der Eimer hat ein Loch. Seit Ostern.", "Hallo? ... Hallo! Der Brunnen gibt wenigstens Antwort."]
+        }
         Haltung::Giessen => &["Ein bisschen Regen von mir.", "Kalt ist es nicht. Eiskalt ist es."],
         Haltung::Trauern => &["Zwei Eier waren noch offen zwischen uns.", "Ich erzähl immer, was es Neues gibt. Viel ist es nicht.", "So still war es hier noch nie."],
         Haltung::Jaeten => &["Das Unkraut wächst besser als der Kohl. Können wir das essen?", "Zwei Knie hab ich. Beide knacken.", "Raus damit. Oder war das der Kohl?"],

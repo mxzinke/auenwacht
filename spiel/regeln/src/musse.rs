@@ -392,23 +392,21 @@ impl Welt {
     /// Water is always needed, and the well on the market square is as good as the old one.
     fn wasser_holen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, t)) = self.bau(self.heim(m.haushalt)).map(|b| (b.id, b.tuer())) else { return false };
-        let c = self.marktleben(t).filter(|o| abstand(*o, t) < abstand(crate::hof::PLATZ, t)).unwrap_or(crate::hof::PLATZ);
-        let start = self.zufall.unter(8);
-        let mut ring = (0..8).map(|i| {
-            let w = (start + i) as f32 * std::f32::consts::TAU / 8.;
-            [c[0] + 1.53 * w.sin(), c[1] + 1.53 * w.cos()]
-        });
-        let Some(o) = ring.find(|&o| self.frei_fuer(m.id, o)) else { return false };
+        let markt = self.marktleben(t);
+        let mut da: Vec<_> = self.kurbeln().filter(|k| k.brunnen == crate::hof::PLATZ || Some(k.brunnen) == markt).collect();
+        da.sort_by(|a, b| abstand(a.brunnen, t).total_cmp(&abstand(b.brunnen, t)));
+        // One crank, one pair of hands: whoever finds it taken goes on to the other well.
+        let Some(k) = da.into_iter().find(|k| self.karte.gut(k.stand) && self.frei_fuer(m.id, k.stand)) else { return false };
         // The buckets stand at home, and there they go again.
         if m.drin != Some(id) {
             p.extend([Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
         }
         p.extend([
             Tun::Tu(Haltung::Stehen, 2., Wirkung::Eimer(true)),
-            Tun::Geh(o),
-            Tun::Schau(c),
+            Tun::Geh(k.stand),
+            Tun::Schau(k.sicht),
             Tun::Tu(Haltung::Ablegen, 1.1, Wirkung::Eimer(false)),
-            tu(Haltung::Schoepfen, 11.5),
+            tu(Haltung::Kurbeln, 2. * crate::brunnen::UMLAUF),
             Tun::Tu(Haltung::Heben, 1.1, Wirkung::Eimer(true)),
             Tun::Geh(t),
             Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),

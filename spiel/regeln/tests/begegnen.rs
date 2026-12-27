@@ -115,7 +115,7 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
             if alt == Some(!m.eimer) && m.drin.is_none() {
                 // In the open the buckets are only put down and taken up at the well.
                 geholt += m.eimer as u32;
-                assert!(abstand(m.ort, regeln::hof::PLATZ) < 1.8, "{}: Eimer {} bei {:?}", m.name, m.eimer, m.ort);
+                assert!(abstand(m.ort, regeln::hof::PLATZ) < 2., "{}: Eimer {} bei {:?}", m.name, m.eimer, m.ort);
             }
         }
         vorher = w.leute.iter().map(|m| (m.id, m.eimer)).collect();

@@ -15,7 +15,7 @@ from kampf import VOR
 from gelenke import E, einheit, griff, kurve, norm, rahmen, rx, ry, rz, weich
 from geraete import AUSLAGE, ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
-from helfen import EIMER, FREI, HAENGT, LATERNE, eimer, faust, flach
+from helfen import EIMER, EIMER_STEHT, FREI, HAENGT, LATERNE, eimer, faust, flach
 from pruefen import pruefen
 from ramme import RAMME
 from tracht import grundfarben
@@ -787,7 +787,7 @@ class Pose:
             ):
                 self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
                 hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T
-            if self.name in ("bahre", "bahre_heben") or self.name in EIMER and self.name != "schoepfen":
+            if self.name in ("bahre", "bahre_heben") or self.name in EIMER - EIMER_STEHT:
                 hand = faust(self.name, s) @ basis.T
             if self.name in ARME:
                 hand = rx(0.93 if self.name in WECHSEL else 0.0) @ basis.T
@@ -817,7 +817,7 @@ class Pose:
                 hand = ry(0.63 * s) @ rx(1.07 if s > 0 else -0.28) @ basis.T
             ende = ziel - hand @ ort
             pol = np.array([s * 0.82, -1.0, -0.45])
-            if self.name in ("bahre", "bahre_heben") or self.name in EIMER and self.name != "schoepfen":
+            if self.name in ("bahre", "bahre_heben") or self.name in EIMER - EIMER_STEHT:
                 pol = np.array([0.54 * s, -0.69, -1.23])
             if self.name == "decken_2" and s > 0:
                 pol = np.array([1.0, -0.51, -1.0])
@@ -858,6 +858,13 @@ class Pose:
             for _ in range(6):
                 self.ik(b, ende, pol)
                 hand = rahmen(self.p[h] - self.p[b + 1], Z - s * 0.6 * X) @ basis.T
+                ende = ziel - hand @ ort
+        if self.name == "kurbeln":
+            # The bar lies across: thumbs inwards, the fists follow the forearms round.
+            pol = np.array([s * 1.2, -0.9, -0.5])
+            for _ in range(6):
+                self.ik(b, ende, pol)
+                hand = rahmen(self.p[h] - self.p[b + 1], -s * X) @ basis.T
                 ende = ziel - hand @ ort
         self.ik(b, ende, pol)
         if r is None:

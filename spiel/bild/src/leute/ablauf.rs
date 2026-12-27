@@ -111,6 +111,7 @@ impl Figur {
                     | Haltung::Gluehen
                     | Haltung::Abschrecken
                     | Haltung::Einmaischen
+                    | Haltung::Kurbeln
                     | Haltung::Abfuellen
                     | Haltung::Dreschen
                     | Haltung::Faellen

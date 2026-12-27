@@ -366,7 +366,7 @@ impl Welt {
                 her(Bank, if b.art == Handwerkerhaus { -1.05 } else { -w + 1.2 }, t + 0.36, 0.);
             }
             Burg => {
-                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
+                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: crate::brunnen::DREH });
                 v.push(Stueck { was: Laterne, ort: [PLATZ[0] + 2.6, PLATZ[1] + 1.6], dreh: 0.9 });
                 for w in [2.35f32, 3.75, 5.3] {
                     let o = [PLATZ[0] + 3.7 * w.sin(), PLATZ[1] + 3.7 * w.cos()];

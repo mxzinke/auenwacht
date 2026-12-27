@@ -186,6 +186,7 @@ impl Spiel {
             t.natur.setzlinge(&self.welt, t.kamera.knoten.get_global_position(), &junge);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
+            t.brunnen.zeige(&self.welt, &t.haeuser, &mut t.leute, dt * tempo);
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
             t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });

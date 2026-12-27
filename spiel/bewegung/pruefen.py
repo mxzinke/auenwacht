@@ -12,9 +12,10 @@ from anliegen import ABSTAND
 from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SAEGEGANG, SAEGEHOLM, SCHIEBER
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
+from gelenke import weich
 from geraete import LOECHER, ausruestung
 from werk import Werk
-from helfen import EIMER
+from helfen import EIMER, EIMER_STEHT
 from kampf import VOR
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
 
@@ -238,7 +239,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                 ) * [-1, 1, -1] + [0, 0, ABSTAND]
             else:
                 umarmung[art] = np.array([p[fest, j] + r[fest, j] @ griff(f, j)[0] for j in (17, 10)])
-        if tat in EIMER - {"schoepfen"}:
+        if tat in EIMER - EIMER_STEHT:
             for i, h in [(31, 17), (32, 10)][: 1 if tat in ("gehen_eimer", "giessen", "lachen_eimer") else 2]:
                 q = {"eimer_ab": t, "eimer_auf": c["dauer"] - t}.get(tat, 0 * t)
                 k = q < 0.6 * c["dauer"]
@@ -294,6 +295,13 @@ def pruefen(pfad, infos, figuren, griff=None):
                     assert handwurzel[:, 0].max() < -0.119
                 else:
                     assert laenge(handwurzel[:, :2] + [0.015, 0.118]).min() > 0.149
+        elif tat == "kurbeln":
+            from arbeit import KURBEL
+
+            w = -2 * np.pi * 1.5 * (np.array([weich((x - 0.25) / 2.2) - weich((x - 2.75) / 2.8) for x in t]))
+            for h, s in [(10, 1), (17, -1)]:
+                stange = np.column_stack([0 * t + 0.1 * s, KURBEL[0] - KURBEL[1] * np.cos(w), KURBEL[2] - KURBEL[1] * np.sin(w)])
+                hand = max(hand, laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - stange).max())
         elif tat == "schoepfen":
             for i, j in [(17, 34), (10, 35)]:
                 hand = max(hand, laenge(p[:, i] + r[:, i] @ griff(f, i)[0] - p[:, j]).max())

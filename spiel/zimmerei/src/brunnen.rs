@@ -31,8 +31,8 @@ impl Masse {
 }
 /// The windlass is the same everywhere, or the hands would not find it: how high its axle lies, how long the arm of the crank is, and
 /// how far out the rope runs on the drum. Also in bewegung/arbeit.py (KURBEL).
-pub const ACHSE: f32 = 1.52;
-pub const ARM: f32 = 0.26;
+pub const ACHSE: f32 = 1.28;
+pub const ARM: f32 = 0.2;
 pub const TROMMEL: f32 = 0.13;
 
 /// A round shaft of single stones with a rim of slabs. It darkens towards the water.
@@ -47,7 +47,7 @@ pub fn becken(w: &mut Werk, m: Masse) {
     for k in 0..zahl {
         let y = |k: i32| h + 0.12 - tief * k as f32 / zahl as f32;
         let i = r - 0.36 - 0.012 * k as f32;
-        w.kranz(0.138, Bruchstein, SAND * (0.5 * (-2.3 * (h + 0.12 - y(k + 1))).exp()), o, &[(i, y(k)), (i - 0.012, y(k + 1) - 0.02)], n);
+        w.kranz(0.138, Bruchstein, SAND * (0.8 * (-2.3 * (h + 0.12 - y(k + 1))).exp()), o, &[(i, y(k)), (i - 0.012, y(k + 1) - 0.02)], n);
     }
     // From afar this is all the water there is, near by the one that moves lies over it.
     let i = r - 0.4;
@@ -157,11 +157,18 @@ pub fn dorfbrunnen(w: &mut Werk) {
             w.block(0.41, Balken, EICHE, V(0., oben - 0.04, r * 0.58), V(2.2, 0.13, 0.13));
         }
     }
-    w.block(0.402, Balken, EICHE, Y * (oben - 0.03), V(2.1, 0.14, 0.15));
+    w.block(0.402, Balken, EICHE, Y * SEILHOCH, V(2.1, 0.14, 0.15));
+    rolle(w);
     turm::kegel(w, Y * (oben + 0.1), 1.6, 1.55, Ziegel, DACHROT);
     if w.nah {
         voller_eimer(w, 0.97, V(-0.5, 0., 1.42), 1.15);
     }
+}
+/// Where the beam lies over the middle. In a fire they let their own ropes run over it, see "brunnen" in godot/leute/seil.gd.
+const SEILHOCH: f32 = 2.59;
+/// So that no rope saws the beam through.
+fn rolle(w: &mut Werk) {
+    w.rund(0.406, Eisen, METALL * 1.4, V(-0.06, SEILHOCH, 0.), V(0.06, SEILHOCH, 0.), 0.112);
 }
 /// The foot of a post in iron, bolted to the slab it stands on.
 fn schuh(w: &mut Werk, p: V, dick: f32) {
@@ -203,8 +210,10 @@ pub fn marktbrunnen(w: &mut Werk, bau: &mut Bau) {
     }
     // The axle reaches out as far as the crank: a strut from the post carries it there.
     let lager = m.kurbel - 0.34;
-    w.brett(0.41, EICHE, V(r, 1.12, 0.), V(lager, ACHSE - 0.09, 0.), 0.085);
-    w.brett(0.411, EICHE, V(lager - 0.1, ACHSE - 0.11, 0.), V(lager + 0.07, ACHSE - 0.11, 0.), 0.1);
+    w.brett(0.41, EICHE, V(r, 1.78, 0.), V(lager, ACHSE + 0.1, 0.), 0.085);
+    w.block(0.411, Balken, EICHE, V(lager, ACHSE, 0.), V(0.085, 0.3, 0.19));
+    w.block(0.402, Balken, EICHE, Y * SEILHOCH, V(2. * r, 0.14, 0.15));
+    rolle(w);
     turm::kegel(w, Y * (oben + 0.1), 1.92, 2., Ziegel, DACHROT);
     let p = Y * (oben + 2.1 + 0.72);
     w.brett(0.953, METALL, p - Y * 0.15, p + Y * 0.12, 0.035);

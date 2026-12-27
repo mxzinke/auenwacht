@@ -442,8 +442,8 @@ impl Leute {
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
         self.betten(welt, haeuser);
-        // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the step of a well.
-        let brunnen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, 1.87)).chain([(regeln::hof::PLATZ, 1.5)]).collect();
+        // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the shaft of a well.
+        let brunnen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, 1.75)).chain([(regeln::hof::PLATZ, 1.5)]).collect();
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;

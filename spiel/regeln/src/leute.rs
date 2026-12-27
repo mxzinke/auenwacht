@@ -146,6 +146,8 @@ pub enum Haltung {
     Schmieren,
     /// At the wheel of the crane in the quarry.
     Haspeln,
+    /// At the crank of a well.
+    Kurbeln,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {

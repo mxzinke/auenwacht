@@ -82,7 +82,7 @@ func spannen()->void:
   var wurzel:=get_parent() as Node3D
   if not wurzel.is_visible_in_tree():return
   if gruppe=="brunnen":
-    var winde:=skelett.to_global(Vector3(0,1.942,1.53))
+    var winde:=skelett.to_global(Vector3(0,2.7,1.53))
     var l:=punkt(links)
     var r:=punkt(rechts)
     stueck(0,wurzel.global_position,winde,1.26)

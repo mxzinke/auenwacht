@@ -368,6 +368,7 @@ impl Spiel {
             let requisiten = lade("Requisiten", || requisiten::Requisiten::neu(&mut b));
             let mut hoefe = lade("Höfe", || hof::Hoefe::neu(&mut b));
             atme();
+            let brunnen = lade("Brunnen", || brunnen::Brunnenwerk::neu(&mut b));
             let eisloecher = lade("Eislöcher", || eisloch::Eisloecher::neu(&mut b));
             let boote = lade("Boote", || boote::Boote::neu(&mut b, &haeuser.stoffe));
             let geraetschaft = lade("Gerätschaft", || geraetschaft::Geraetschaft::neu(&mut b));
@@ -416,6 +417,7 @@ impl Spiel {
                 tiere,
                 requisiten,
                 hoefe,
+                brunnen,
                 eisloecher,
                 boote,
                 geraetschaft,

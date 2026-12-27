@@ -80,7 +80,7 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Einmaischen => "dreschen",
         Haltung::Abfuellen => "kelle",
         Haltung::Brechen => "fels",
-        Haltung::Haspeln => "haspel",
+        Haltung::Haspeln | Haltung::Kurbeln => "haspel",
         Haltung::Dreschen => "flegel",
         Haltung::Gabeln => "gabel",
         Haltung::Weben => "webt",
