@@ -3,7 +3,13 @@
 use super::*;
 use gewerbe::LEBEND;
 use std::f32::consts::{PI, TAU};
-use turm::{SAND, WERKSTEIN, steinton};
+
+/// The stone of the castle, weathered by the damp: in full sun it would glare beside the houses.
+const SAND: V = V(1.3, 1., 0.69);
+const WERKSTEIN: V = V(1.56, 1.21, 0.82);
+fn steinton(w: &mut Werk) -> V {
+    turm::steinton(w) * 0.86
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Uebergang {
@@ -185,8 +191,19 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
     }
     // Dressed stones around the arch, proud of the wall, long and short in turn, and the keystone.
     let keile = if w.nah { 13 } else { 7 };
+    // Equally long along the curve, on a flat arch equal angles would crush the lowest ones.
+    let mut bis = vec![0f32];
+    for k in 1..=60 {
+        let (s, c) = (PI * (k as f32 - 0.5) / 60.).sin_cos();
+        bis.push(bis[k - 1] + (halb * s).hypot(oben * c));
+    }
+    let winkel = |t: f32| {
+        let weit = t.clamp(0., 1.) * bis[60];
+        let k = bis.partition_point(|b| *b < weit).clamp(1, 60);
+        PI * (k as f32 - 1. + (weit - bis[k - 1]) / (bis[k] - bis[k - 1])) / 60.
+    };
     for (i, mitte) in boegen.iter().flat_map(|b| (0..keile).map(move |i| (i, lang * (b - 0.5)))) {
-        let a = |k: f32| PI * (i as f32 + k) / keile as f32;
+        let a = |k: f32| winkel((i as f32 + k) / keile as f32);
         let auf = |a: f32, weit: f32| V(0., (oben + weit) * a.sin() - 0.02, mitte - (halb + weit) * a.cos());
         let schluss = i == keile / 2;
         let c = if schluss { WERKSTEIN * 1.1 } else { steinton(w) };
@@ -211,7 +228,8 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
         for i in 0..m {
             let c = if w.nah { steinton(w) * 1.08 } else { WERKSTEIN };
             let k = 0.012;
-            let quer = |s: f32| [(-0.18, BRUESTUNG[1] - 0.01), (0.18, BRUESTUNG[1] - 0.01), (0.15, BRUESTUNG[1] + 0.1), (-0.15, BRUESTUNG[1] + 0.1)].map(|(q, y)| p(x, y, s) + X * q);
+            let quer =
+                |s: f32| [(-0.18, BRUESTUNG[1] - 0.01), (0.18, BRUESTUNG[1] - 0.01), (0.15, BRUESTUNG[1] + 0.1), (-0.15, BRUESTUNG[1] + 0.1)].map(|(q, y)| p(x, y, s) + X * q);
             let (s, e) = (lang * (i as f32 + k) / m as f32, lang * (i as f32 + 1. - k) / m as f32);
             w.zug(0.78 + 0.1 * i as f32 / m as f32, Erde, c, &[quer(s), quer((s + e) / 2.), quer(e)], false);
         }
@@ -257,7 +275,8 @@ fn pflaster(w: &mut Werk, lang: f32, innen: f32, p: &impl Fn(f32, f32, f32) -> V
         for q in fugen.windows(2) {
             let c = TON[w.los.zw(0., 5.99) as usize] * w.los.zw(0.66, 0.84);
             let (m, h, hoch) = ((q[0] + q[1]) / 2., (q[1] - q[0]) / 2., w.los.zw(-0.004, 0.012));
-            let ecken = [(-0.86, -0.9), (0.86, -0.92), (0.99, 0.05), (0.86, 0.9), (-0.86, 0.92), (-0.99, -0.05)].map(|(s, t)| (s + w.los.zw(-0.05, 0.01), t + w.los.zw(-0.06, 0.05)));
+            let ecken =
+                [(-0.86, -0.9), (0.86, -0.92), (0.99, 0.05), (0.86, 0.9), (-0.86, 0.92), (-0.99, -0.05)].map(|(s, t)| (s + w.los.zw(-0.05, 0.01), t + w.los.zw(-0.06, 0.05)));
             let ring = |k: f32, y: f32| ecken.map(|(s, t)| p(m + s * h * k, y, ((i as f32 + 0.5 + t * k * 0.5) * tief).clamp(0., lang)));
             let (fuss, kante, oben) = (ring(1., -0.05), ring(0.99, hoch - 0.016), ring(0.93, hoch));
             let f = 0.6 + 0.28 * i as f32 / reihen as f32;
