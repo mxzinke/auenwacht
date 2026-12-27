@@ -44,6 +44,16 @@ fn tortuerme(stufe: u8) -> Vec<(V, Turm)> {
     };
     [-1., 1.].map(|r| (V(r * 2.997, 0., 11.37), Turm { r: 1.26, h, kopf, dach, stoff: Ziegel, farbe: DACHROT })).into()
 }
+/// The keep, once it is masonry.
+fn fried(stufe: u8) -> Turm {
+    let (h, kopf, dach) = match stufe {
+        ..=1 => (7.9, Kopf::Stube(2.), 4.7),
+        2 => (10., Kopf::Stube(2.1), 5.1),
+        3 => (12.1, Kopf::Zinnen, 5.4),
+        _ => (14.2, Kopf::Stube(2.4), 6.3),
+    };
+    Turm { r: 2.3, h, kopf, dach, stoff: Ziegel, farbe: DACHROT }
+}
 /// How far round the ring wall a tower reaches: the middle and half the width, as angles.
 fn deckt(m: V, r: f32) -> (f32, f32) {
     let d = m.0.hypot(m.2);
@@ -115,6 +125,21 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     innenhof::hof(w, bau, stufe);
 }
 
+/// Scaffolds for the masons, on the sides where neither wall, door nor stair is in the way. They climb with the masonry.
+pub fn geruest(w: &mut Werk, stufe: u8) {
+    let mut um = |m: V, t: Turm, winkel: &[f32]| {
+        let hoch = t.traufe().0 - 1.2;
+        for a in winkel {
+            turm::rundum(w, m, *a, t.r, |w| kirche::ruestung(w, &|y| (y / hoch).clamp(0.02, 1.), -t.r * 0.62, t.r * 0.62, hoch, 0.42));
+        }
+    };
+    um(FRIED, fried(stufe), &[-0.55, -1.75, -2.95]);
+    // Those in the wall only from outside: the walk is behind them.
+    for (m, t) in tortuerme(stufe).into_iter().chain(wandtuerme(stufe).into_iter().map(|(m, t, _)| (m, t))) {
+        um(m, t, &[m.0.atan2(m.2)]);
+    }
+}
+
 /// The keep: a wooden lookout first, then masonry that rises with every stage.
 fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     if stufe == 0 {
@@ -126,8 +151,8 @@ fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         licht[2] += FRIED.2;
         return;
     }
-    let (h, kopf, dach) = [(7.9, Kopf::Stube(2.), 4.7), (10., Kopf::Stube(2.1), 5.1), (12.1, Kopf::Zinnen, 5.4), (14.2, Kopf::Stube(2.4), 6.3)][stufe as usize - 1];
-    let t = Turm { r: 2.3, h, kopf, dach, stoff: Ziegel, farbe: DACHROT };
+    let t = fried(stufe);
+    let h = t.h;
     w.lokal(FRIED, X, |w| {
         t.baue(w);
         // Stair windows follow the spiral inside.

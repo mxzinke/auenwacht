@@ -355,7 +355,7 @@ impl Haeuser {
     fn zusammen(&self, r: Rohform, netze: Vec<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
         let m = |f: &[Rohflaeche]| einsetzen(f, &self.stoffe);
         let [nah, fern, schatten] = netze.try_into().unwrap();
-        let kirche = r.geruest.is_some() || r.bau.mass == zimmerei::KIRCHENMASS;
+        let kirche = r.bau.mass == zimmerei::KIRCHENMASS;
         std::rc::Rc::new(Form {
             traufe: r.traufe,
             saum: {
@@ -617,14 +617,16 @@ impl Haeuser {
                     h.lage.origin.y = y;
                     h.knoten.set_position(h.lage.origin);
                 }
-                if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != kb.geruest) {
-                    *da = kb.geruest;
-                    g.set_visible(kb.geruest > 0.);
-                    g.set_instance_shader_parameter("fortschritt", &kb.geruest.clamp(0.02, 1.).to_variant());
-                }
                 if let Some(kran) = &mut h.kran {
                     kran.zeige(&mut h.knoten, b, &self.stoffe, tempo, dt);
                 }
+            }
+            // The masons of the castle put theirs up while the walls rise and take it down again under the last tiles.
+            let ruestung = b.kirche.as_ref().map_or((b.fortschritt / 0.4).min((1. - b.fortschritt) / 0.12), |k| k.geruest).clamp(0., 1.);
+            if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != ruestung) {
+                *da = ruestung;
+                g.set_visible(ruestung > 0.);
+                g.set_instance_shader_parameter("fortschritt", &ruestung.max(0.02).to_variant());
             }
             // Older parts of the church stand from the first moment on.
             let steht = if b.wehr.is_some() && b.fertig() {
