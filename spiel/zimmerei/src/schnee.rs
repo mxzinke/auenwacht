@@ -17,7 +17,7 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
             let normal = v(n.normale[i]);
             // Finished parts of a building that still grows keep their order in small, see `kirche`.
             let folge = if n.folge[i] <= FERTIG { n.folge[i] / FERTIG } else { n.folge[i] };
-            if !(0.28..0.98).contains(&normal.1) || !(0.7199..=0.9101).contains(&folge) || n.ort[i][1] < 1.65 {
+            if !(0.28..0.995).contains(&normal.1) || !(0.7199..=0.9101).contains(&folge) || n.ort[i][1] < 1.65 {
                 continue;
             }
             let [a, b, c] = d.map(|i| v(n.ort[i as usize]));

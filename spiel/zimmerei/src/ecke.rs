@@ -20,9 +20,15 @@ pub struct Decke<'a> {
     pub achse: V,
 }
 impl Decke<'_> {
-    /// Top of the tiles above this place, None beside the roof.
-    pub fn oben(&self, p: V) -> Option<f32> {
+    /// Top of the tiles above this place, or where they would be beside the roof.
+    fn oben(&self, p: V) -> f32 {
         self.form.haut(p.punkt(self.achse), p.punkt(self.achse.kreuz(Y)))
+    }
+    /// The four edges of the roof, for `teile`.
+    fn kanten(&self) -> [[f32; 3]; 4] {
+        let [quer, laengs] = self.form.reicht();
+        let (a, b) = (self.achse, self.achse.kreuz(Y));
+        [(a, quer), (-a, quer), (b, laengs), (-b, laengs)].map(|(u, weit)| [u.0, u.2, weit])
     }
 }
 /// How far what remains of the roof reaches into the wall of the turret.
@@ -33,9 +39,15 @@ impl Durchlass {
     fn rand(&self, r: f32) -> Vec<V> {
         (0..self.n).map(|i| self.m + kreis(TAU * (i as f32 + 0.5) / self.n as f32) * r).collect()
     }
+    /// The corner beyond it, before each of its two outer sides.
+    fn davor(&self) -> [Vec<[f32; 3]>; 2] {
+        let h = self.r * (TAU / 2. / self.n as f32).sin();
+        [vec![[-1., 0., -self.m.0], [0., -1., h - self.m.2]], vec![[-1., 0., h - self.m.0], [0., -1., -self.m.2]]]
+    }
     /// The level of its eaves: with `weit` they just clear the slope of the roof behind it.
     pub fn traufe(&self, decke: Decke, weit: f32) -> f32 {
-        (0..16).filter_map(|i| decke.oben(self.m + kreis(TAU * i as f32 / 16.) * weit)).fold(0., f32::max) + 0.17
+        let rand = (0..16).map(|i| self.m + kreis(TAU * i as f32 / 16.) * weit);
+        rand.filter(|p| decke.kanten().iter().all(|[a, b, c]| p.0 * a + p.2 * b <= *c)).map(|p| decke.oben(p)).fold(0., f32::max) + 0.17
     }
 }
 
@@ -58,12 +70,21 @@ fn teile(p: &[Ecke], [a, b, c]: [f32; 3]) -> [Vec<Ecke>; 2] {
     }
     aus
 }
+/// What is left of a convex face without a convex piece, given as the lines that bound it.
+fn ohne(p: Vec<Ecke>, stueck: &[[f32; 3]]) -> Vec<Vec<Ecke>> {
+    let (mut innen, mut aussen) = (p.clone(), vec![]);
+    for &l in stueck {
+        let [drin, vor] = teile(&innen, l);
+        innen = drin;
+        aussen.push(vor);
+    }
+    if innen.is_empty() { vec![p] } else { aussen }
+}
 /// Takes away what `bauen` lays where the turret stands, and the corner of the roof beyond it, that would hang in the air.
 pub fn mit_durchlass(w: &mut Werk, d: Option<Durchlass>, bauen: impl FnOnce(&mut Werk)) {
     let vorher: Vec<_> = w.netze.iter().map(|n| (n.ort.len(), n.index.len())).collect();
     bauen(w);
     let Some(d) = d else { return };
-    // Two convex pieces, each as the lines that bound it.
     let ecken = d.rand(d.r - TIEF);
     let wand = (0..d.n).map(|i| {
         let (p, q) = (ecken[i], ecken[(i + 1) % d.n]);
@@ -71,7 +92,8 @@ pub fn mit_durchlass(w: &mut Werk, d: Option<Durchlass>, bauen: impl FnOnce(&mut
         let aus = if aus.punkt(p - d.m) < 0. { -aus } else { aus };
         [aus.0, aus.2, aus.punkt(p)]
     });
-    let stuecke = [vec![[-1., 0., -d.m.0], [0., -1., -d.m.2]], wand.collect()];
+    let [a, b] = d.davor();
+    let stuecke = [a, b, wand.collect()];
     for (i, n) in w.netze.iter_mut().enumerate() {
         let (ab, von) = vorher.get(i).copied().unwrap_or_default();
         let (neu, alt) = (n.index.split_off(von), n.clone());
@@ -85,19 +107,7 @@ pub fn mit_durchlass(w: &mut Werk, d: Option<Durchlass>, bauen: impl FnOnce(&mut
             });
             let mut rest = vec![ganz.to_vec()];
             for linien in &stuecke {
-                rest = rest
-                    .into_iter()
-                    .flat_map(|p| {
-                        let (mut innen, mut aussen) = (p.clone(), vec![]);
-                        for &l in linien {
-                            let [drin, vor] = teile(&innen, l);
-                            innen = drin;
-                            aussen.push(vor);
-                        }
-                        if innen.is_empty() { vec![p] } else { aussen }
-                    })
-                    .filter(|p| p.len() > 2)
-                    .collect();
+                rest = rest.into_iter().flat_map(|p| ohne(p, linien)).filter(|p| p.len() > 2).collect();
             }
             if let [p] = &rest[..]
                 && p.len() == 3
@@ -143,36 +153,31 @@ const BLEI: V = V(0.2, 0.215, 0.24);
 /// It comes after the tiles. By this the snow knows it, see `schnee`.
 pub const BLEIZEIT: f32 = 0.913;
 /// Closes the joint between a roof and what stands in it: up the wall and out over the tiles. `rand` is its plan, turning like
-/// `kreis`, `m` its middle, and `vor` how far posts stick out of the wall.
-pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32) {
-    let teile = if w.nah { 2 } else { 1 };
+/// `kreis`, `m` its middle, `vor` how far posts stick out of the wall, and in `weg` there is no roof, see `ohne`.
+pub fn bleikragen(w: &mut Werk, decke: Decke, m: V, rand: &[V], vor: f32, weg: &[Vec<[f32; 3]>]) {
+    let teile_je = if w.nah { 2 } else { 1 };
     let aus = |p: V, um: f32| p + (p - m) * (um / (p - m).lang());
     let zug = |p: V| {
-        let y = |q: V| decke.oben(q).map(|y| q + Y * (y - q.1));
-        Some([y(p)? + Y * 0.17, y(aus(p, vor))? + Y * 0.15, y(aus(p, vor + 0.02))? + Y * 0.09, y(aus(p, vor + 0.17))? + Y * 0.06])
+        let y = |q: V, hub: f32| q + Y * (decke.oben(q) - q.1 + hub);
+        [y(p, 0.17), y(aus(p, vor), 0.15), y(aus(p, vor + 0.02), 0.09), y(aus(p, vor + 0.17), 0.06)]
     };
     for i in 0..rand.len() {
         let (a, b) = (rand[i], rand[(i + 1) % rand.len()]);
-        for k in 0..teile {
-            let t = |k: usize| a + (b - a) * (k as f32 / teile as f32);
-            let (mut a, mut b) = (t(k), t(k + 1));
-            // At the eaves it ends with the tiles.
-            match (zug(a).is_some(), zug(b).is_some()) {
-                (false, false) => continue,
-                (true, true) => {}
-                (hier, _) => {
-                    let (mut drin, mut vor) = if hier { (a, b) } else { (b, a) };
-                    for _ in 0..8 {
-                        let m = (drin + vor) * 0.5;
-                        *if zug(m).is_some() { &mut drin } else { &mut vor } = m;
-                    }
-                    *if hier { &mut b } else { &mut a } = drin;
-                }
-            }
-            let (Some(p), Some(q)) = (zug(a), zug(b)) else { continue };
+        for k in 0..teile_je {
+            let t = |k: usize| zug(a + (b - a) * (k as f32 / teile_je as f32));
+            let (p, q) = (t(k), t(k + 1));
             let ton = BLEI * w.los.zw(0.9, 1.1);
             for j in if w.nah { 0..3 } else { 1..3 } {
-                w.flaeche(BLEIZEIT, Eisen, ton * [1.1, 0.8, 1.][j], &[p[j], p[j + 1], q[j + 1], q[j]]);
+                // It ends with the tiles, at the eaves and at the verge.
+                let mut blech = [p[j], p[j + 1], q[j + 1], q[j]].map(|v| Ecke([v.0, v.1, v.2, 0., 0., 0., 0., 0., 0., 0., 0., 0.])).to_vec();
+                for l in decke.kanten() {
+                    blech = teile(&blech, l)[0].clone();
+                }
+                let bleche = weg.iter().fold(vec![blech], |b, stueck| b.into_iter().flat_map(|p| ohne(p, stueck)).collect());
+                for blech in bleche.iter().filter(|b| b.len() > 2) {
+                    let ecken: Vec<_> = blech.iter().map(|e| V(e.0[0], e.0[1], e.0[2])).collect();
+                    w.flaeche(BLEIZEIT, Eisen, ton * [1.1, 0.8, 1.][j], &ecken);
+                }
             }
         }
     }
@@ -234,6 +239,6 @@ pub fn treppenturm(w: &mut Werk, d: Durchlass, stein: f32, oben: f32, dachrand: 
 impl Durchlass {
     /// The lead round it.
     pub fn verwahre(&self, w: &mut Werk, decke: Decke) {
-        bleikragen(w, decke, self.m, &self.rand(self.r), 0.07);
+        bleikragen(w, decke, self.m, &self.rand(self.r), 0.07, &self.davor());
     }
 }

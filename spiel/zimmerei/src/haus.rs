@@ -194,7 +194,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let schlot = achse * (if links { -1.15 } else { 1.15 }) + Y * (traufe + spannweite * k * 0.5 + 0.75) - achse.kreuz(Y) * (first * 0.24);
     dorf::kamin(w, bau, schlot, 0.74);
     let kante = [(1., 1.), (1., -1.), (-1., -1.), (-1., 1.)].map(|(x, z)| schlot + V(x, 0., z) * 0.37);
-    ecke::bleikragen(w, decke, schlot, &kante, 0.03);
+    ecke::bleikragen(w, decke, schlot, &kante, 0.03, &[]);
     let licht = V(x - x.signum() * 0.74, 2.5 + sockel, t / 2. + 0.16);
     dorf::lampe(w, bau, licht);
     if mit_vordach {

@@ -389,6 +389,8 @@ pub fn fenster(w: &mut Werk, p: V, b: f32, h: f32, rahmen: V) {
         let breit = 0.085;
         w.flaeche(0.944, Balken, rahmen, &[m + a * (r + breit) + z, m + b * (r + breit) + z, m + b * r + z, m + a * r + z]);
         w.flaeche(0.944, Balken, rahmen * 0.8, &[m + a * (r + breit) - Z * 0.02, m + b * (r + breit) - Z * 0.02, m + b * (r + breit) + z, m + a * (r + breit) + z]);
+        // Its inner side: else the white wall shines past the pane.
+        w.flaeche(0.944, Balken, rahmen * 0.6, &[m + b * r, m + a * r, m + a * r + z, m + b * r + z]);
     }
     for j in [-1., 1.] {
         stiel(w, 0.943, rahmen, p + V(j * (r + 0.042), hoch * 0.5, 0.03), V(0.085, hoch, 0.09));
