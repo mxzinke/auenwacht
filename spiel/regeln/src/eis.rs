@@ -147,12 +147,14 @@ impl Welt {
     /// Thin ice the lines keep open by themselves, later each hole freezes over in the night.
     pub fn eisloecher(&self) -> impl Iterator<Item = (Ort, bool, bool)> + '_ {
         let tag = self.tag() + 1;
+        // On his way down to open it.
+        let hackt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Eishacken, ..)));
         self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).flat_map(move |b| {
             (0..2).filter_map(move |i| {
                 let ort = b.eisloch(i);
-                // Whoever holds a line there holds it into water, whatever the hour has done to the ice.
+                // Whoever stands there holds his line into water, and draws a fish from it, whatever the hour has done to the ice.
                 let sitz = b.welt([ANGLER[i], 3.151]);
-                if self.eisdicke(ort) >= 0.6 && self.leute.iter().any(|m| m.haltung == Haltung::Angeln && abstand(m.ort, sitz) < 0.6) {
+                if self.eisdicke(ort) >= 0.6 && self.leute.iter().any(|m| abstand(m.ort, sitz) < 0.6 && !hackt(m)) {
                     return Some((ort, true, b.loch[i] > 0));
                 }
                 // In the thaw the floes go their own way, holes and all.

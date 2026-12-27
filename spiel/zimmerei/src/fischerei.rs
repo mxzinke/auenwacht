@@ -13,6 +13,8 @@ pub const DECK: f32 = 0.301;
 pub const ANSTRICH: [V; 4] = [V(0.1, 0.34, 0.5), V(0.62, 0.13, 0.06), V(0.15, 0.36, 0.17), V(1.35, 1.05, 0.62)];
 /// The piles stand here, each pair with the height of its heads. The first pair carries the planks where they meet the bank.
 const PFAEHLE: [f32; 4] = [0.24, 1.05, 1.05, 0.7];
+/// The foot of the bench for the full baskets. The rules lead everybody round it: FISCHBANK in regeln/werk.rs.
+const BANK: V = V(0.88, DECK, 1.78);
 /// Half its width, and where the pairs stand along it.
 fn pfahl([b, t]: [f32; 2], i: usize) -> (f32, f32) {
     (b / 2. - 0.192, (t - 0.39) * (i as f32 / 3. - 0.5))
@@ -55,7 +57,14 @@ pub fn steg(w: &mut Werk, bau: &mut Bau) {
         let z = t * ((j as f32 + 0.5) / n as f32 - 0.5);
         let (l, r, hoch) = if w.nah { (w.los.zw(0., 0.07), w.los.zw(0., 0.07), w.los.zw(-0.007, 0.)) } else { (0.03, 0.03, 0.) };
         let c = HOLZ * w.los.zw(0.66, 1.2);
-        w.block(0.261 + 0.327 * j as f32 / n as f32, Brett, c, V((l - r) * 0.5, 0.242 + hoch, z), V(b + 0.06 - l - r, 0.118, t / n as f32 - 0.014));
+        // Snow lies on a face or it does not: where the bench keeps it off, the plank is drawn in two.
+        let (links, rechts) = (l - b / 2. - 0.03, b / 2. + 0.03 - r);
+        let unter_der_bank = w.nah && (z - BANK.2).abs() < 0.46;
+        for (von, bis) in if unter_der_bank { [(links, BANK.0 - 0.42), (BANK.0 - 0.42, rechts)] } else { [(links, rechts), (0., 0.)] } {
+            if von < bis {
+                w.block(0.261 + 0.327 * j as f32 / n as f32, Brett, c, V((von + bis) * 0.5, 0.242 + hoch, z), V(bis - von, 0.118, t / n as f32 - 0.014));
+            }
+        }
     }
     // The net hangs to dry over the edge, between two posts.
     let p = V(-pfahl(bau.mass, 0).0, DECK, 0.);
@@ -67,8 +76,7 @@ pub fn steg(w: &mut Werk, bau: &mut Bau) {
     w.brett(0.682, EICHE, o - Z * 1.58, o + Z * 1.58, 0.081);
     w.lokal(o, Z, |w| netz(w, 0.825, 1.33, 1.08));
     // A bench for the full baskets, at a height that spares the back.
-    // The rules lead everybody round it: FISCHBANK in regeln/werk.rs.
-    let bank = V(0.88, DECK, 1.78);
+    let bank = BANK;
     for r in [-1., 1.] {
         for s in [-1., 1.] {
             w.brett(0.942, EICHE, bank + V(0.33 * r, 0., 0.33 * s), bank + V(0.33 * r, 0.42, 0.33 * s), 0.075);

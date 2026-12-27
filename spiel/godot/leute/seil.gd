@@ -54,7 +54,9 @@ func schwimmer(spitze:Vector3)->Vector3:
   var ziel:=Vector3(spitze.x,0.,spitze.z)
   # Through the ice it goes down in the middle of its hole.
   var loch:=eisloch(ziel)
-  if loch.is_finite(): ziel=loch
+  if loch.is_finite():
+    ziel=loch
+    schwimmt=loch
   schwimmt=ziel if schwimmt.distance_squared_to(ziel)>2. or not schwimmt.is_finite() else schwimmt.lerp(ziel,1.-exp(-2.*dt))
   var zupft:=pow(maxf(0.,sin(uhr*.61)*sin(uhr*.173)),12.)*(.5+.5*sin(uhr*9.))
   var y:=.012+.009*sin(uhr*2.1)+.005*sin(uhr*4.7)-.075*zupft
