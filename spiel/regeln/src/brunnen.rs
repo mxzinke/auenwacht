@@ -36,9 +36,27 @@ impl Kurbel {
     }
 }
 impl Welt {
+    /// The fields round the well of a market are closed: the last step leads in from the open one beside it.
+    pub(crate) fn an_die_kurbel(&self, k: &Kurbel) -> bool {
+        self.karte.nah(k.stand).is_some_and(|f| crate::abstand(crate::Land::ort(f), k.stand) < 1.4)
+    }
     /// All that are there: the one of the village, then those of the markets.
     pub fn kurbeln(&self) -> impl Iterator<Item = Kurbel> + '_ {
         let markt = self.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| Kurbel::neu(b.ort, b.dreh, MARKT));
         std::iter::once(Kurbel::neu(PLATZ, DREH, DORF)).chain(markt)
+    }
+}
+
+/// Whatever way the square is turned, from the open fields round its well one step leads to the crank.
+#[test]
+fn an_jede_kurbel_fuehrt_ein_schritt() {
+    let mut w = Welt::neu(1);
+    for k in 0..24 {
+        let id = w.stelle_hin(Art::Marktplatz, [30. + k as f32 * 0.37, 40.], k as f32 * 0.4);
+        w.karte_pruefen();
+        let ort = w.bau(id).unwrap().ort;
+        let kurbel = w.kurbeln().find(|x| x.brunnen == ort).unwrap();
+        assert!(w.an_die_kurbel(&kurbel), "{k}: {kurbel:?}");
+        w.bauten.retain(|b| b.id != id);
     }
 }

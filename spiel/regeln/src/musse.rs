@@ -396,7 +396,7 @@ impl Welt {
         let mut da: Vec<_> = self.kurbeln().filter(|k| k.brunnen == crate::hof::PLATZ || Some(k.brunnen) == markt).collect();
         da.sort_by(|a, b| abstand(a.brunnen, t).total_cmp(&abstand(b.brunnen, t)));
         // One crank, one pair of hands: whoever finds it taken goes on to the other well.
-        let Some(k) = da.into_iter().find(|k| self.karte.gut(k.stand) && self.frei_fuer(m.id, k.stand)) else { return false };
+        let Some(k) = da.into_iter().find(|k| self.an_die_kurbel(k) && self.frei_fuer(m.id, k.stand)) else { return false };
         // The buckets stand at home, and there they go again.
         if m.drin != Some(id) {
             p.extend([Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
