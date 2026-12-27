@@ -145,6 +145,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `sturz`, `sturz_2`, `aufrappeln` | Gefallene, Sturz auf dem Eis | 25.12.2026 |
 | `bogen_stehen`, `schuss` | Turm, Mauer | 25.12.2026 |
 | `rammen`, `rammen_2` | vier Mann am Tor | 25.12.2026 |
+| `ramme_heben`, `ramme_heben_2`, `ramme_tragen`, `ramme_tragen_2` | mit der Ramme zum Tor | 27.12.2026 |
+| `leiter_stellen`, `mauersprung` | mit der Leiter an der Mauer | 27.12.2026 |
 | `schleichen`, `schleichen_last`, `erwischt` | Dieb | 25.12.2026 |
 | `einsacken`, `erschrecken_last`, `rennen_last`, `hochstemmen`, `kauern` | Dieb: am Lager, auf der Flucht, gestolpert, unterm Tarnsack | 27.12.2026 |
 | `hinlegen`, `hochkommen` | Rast der Bande am Feuer | 27.12.2026 |

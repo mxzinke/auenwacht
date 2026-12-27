@@ -50,6 +50,17 @@ pub(super) fn clip(m: &Mensch, blut: bool, buch: &Buch, welt: &Welt) -> Option<S
 }
 /// Where in the clip the hands are that hold the stretcher or the body.
 pub(super) fn griff(m: &Mensch, c: &Clip, anteil: f32, clip: &str, welt: &Welt) -> Option<f32> {
+    if clip.contains("_ramme_heben") {
+        return welt.ramme_lage().map(|r| r.2 * (c.dauer - 0.001));
+    }
+    if let Some((q, _)) = welt.ueber_die_krone(m) {
+        return Some(q * (c.dauer - 0.001));
+    }
+    // One step of the feet for every metre under the ladder.
+    if let Some(Tun::Tu(_, _, Wirkung::Leiter(w))) = m.plan.front().filter(|_| clip.contains("_leiter_stellen")) {
+        let weit = regeln::abstand(m.ort, welt.sturmleiter(welt.bau(*w)?).fuss) + m.tempo * regeln::SCHRITT * (1. - anteil);
+        return Some((-weit / c.tempo).rem_euclid(c.dauer));
+    }
     if !clip.contains("_bahre_heben") && !clip.contains("_umbetten") {
         return None;
     }
@@ -68,6 +79,7 @@ pub(super) struct Bett {
 }
 impl super::Leute {
     pub(super) fn betten(&mut self, welt: &Welt, haeuser: &Haeuser) {
+        self.ramme = [self.ramme[1], welt.ramme_lage()];
         for t in welt.tragen.iter().filter(|t| t.da) {
             let (y, neigt) = schraeg(welt, haeuser, t);
             let ist = (Vector3::new(t.ort[0], y, t.ort[1]), t.blick + if t.um { std::f32::consts::PI } else { 0. }, neigt);
