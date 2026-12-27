@@ -275,7 +275,7 @@ impl Bau {
                     tu(Haltung::Ablegen, AUF_DEN_BOCK),
                     Tun::Gang(o),
                     Tun::Schau(z),
-                    Tun::Tu(Haltung::Saegen, (dauer - 10.) * zaeh, fertig),
+                    Tun::Tu(Haltung::Saegen, (dauer - 10.7) * zaeh, fertig),
                 ]
             }
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
