@@ -50,14 +50,14 @@ const DINGE: &[Ding] = &[
     ding([0, 3], An(1.62, 10.7), [2.4, 0.8], |w, _| brennholz(w)),
     ding([0, 3], An(-1.95, 10.6), [1.7, 0.5], |w, _| dorf::bank(w, X * 0., 1.7)),
     // Behind the hall: hay and harness, and beds along the sunny side.
-    ding([0, 3], An(2.62, 9.6), [3., 1.9], |w, _| heu(w)),
+    ding([0, 3], An(2.62, 9.4), [3., 1.9], |w, _| heu(w)),
     ding([0, 3], An(-2.64, 9.6), [2.45, 1.1], beet),
     ding([0, 3], An(-2.36, 9.6), [2.45, 1.1], beet),
     ding([0, 1], Bei(6.9, 3.5, 0.), [2.45, 1.1], beet),
     ding([0, 1], Bei(6.9, 2.1, 0.), [2.45, 1.1], beet),
     ding([2, 4], Bei(-5.736, 1.684, 0.), [2.45, 1.1], beet),
     ding([0, 1], Bei(7.5, -3.3, -1.37), [4.6, 0.3], |w, stufe| zier::waesche(w, if stufe == 0 { LEINEN * 0.8 } else { BLAU })),
-    ding([2, 4], Bei(9.215, -3.7, -FRAC_PI_2), [4.6, 0.3], |w, _| zier::waesche(w, OXID)),
+    ding([2, 4], Bei(8.95, -3.7, -FRAC_PI_2), [4.6, 0.3], |w, _| zier::waesche(w, OXID)),
     ding([1, 4], Bei(9.2, 1.6, -1.3), [1.3, 0.5], |w, _| puppe(w)),
     ding([3, 4], Bei(-3.16, 1.7, 0.), [1., 0.8], |w, _| schleifstein(w)),
     ding([4, 4], Bei(-5.742, 2.75, 0.), [0.8, 0.8], |w, _| land::fass(w, X * 0., 0.396, 0.952)),
@@ -106,12 +106,14 @@ pub fn boden(w: &mut Werk, r: f32, stufe: u8) {
                 let mut q = vec![p(i, k), p(i, k + 1), p(i + 1, k + 1), p(i + 1, k)];
                 q.truncate(if k == 0 { 3 } else { 4 });
                 w.flaeche(0.02, Erde, BODEN, &q);
-                let toene: Vec<_> = q.iter().map(|&p| art.ton(p) * 0.6 + BODEN * 0.64).collect();
+                let toene: Vec<_> = q.iter().map(|&p| art.ton(p) * 0.6 + BODEN * 0.5).collect();
                 w.toene(Erde, &toene);
             }
         }
     });
 }
+/// Thousands of soles have made the slabs of the yard greyer and more alike than the stones of the wall.
+const PFLASTER: V = V(0.72, 0.66, 0.54);
 /// A slab with worn edges on the ground. Its corners run round against the clock, seen from above.
 fn steinplatte(w: &mut Werk, f: f32, c: V, q: [V; 4], hoch: f32) {
     let m = (q[0] + q[1] + q[2] + q[3]) * 0.25;
@@ -129,7 +131,7 @@ fn pflaster(w: &mut Werk, f: f32, weg: &dyn Fn(f32) -> V, lang: f32, halb: f32) 
         let n = 6;
         for i in 0..n {
             let [(a, d), (b, e)] = [i, i + 1].map(|i| i as f32 / n as f32).map(|t| (weg(t) + Y * 0.012, quer(t) * halb));
-            w.flaeche(f, Erde, SAND * 0.8, &[a - d, b - e, b + e, a + d]);
+            w.flaeche(f, Erde, SAND * 0.95, &[a - d, b - e, b + e, a + d]);
         }
         return;
     }
@@ -148,8 +150,7 @@ fn pflaster(w: &mut Werk, f: f32, weg: &dyn Fn(f32) -> V, lang: f32, halb: f32) 
                 weg(t) + quer(t) * (u * halb + du * w.los.zw(0.008, 0.035)) - Y * 0.01
             };
             let q = [ecke(0, paar[0], 1., 1.), ecke(1, paar[0], -1., 1.), ecke(1, paar[1], -1., -1.), ecke(0, paar[1], 1., -1.)];
-            // Thousands of soles have made them darker and more alike than those of the wall.
-            let c = steinton(w) * 0.42 + SAND * 0.36;
+            let c = steinton(w) * 0.5 + PFLASTER;
             let hoch = w.los.zw(0.02, 0.03);
             steinplatte(w, f, c, q, hoch);
         }
@@ -234,7 +235,7 @@ fn schwelle(w: &mut Werk) {
     }
 }
 
-/// A deep shaft in a ring of slabs. First only boards lie over it, then it gets a windlass, and with the lord's hall a roof.
+/// A deep shaft in a ring of slabs. First only boards lie over it, then it gets a windlass under a roof.
 fn brunnen(w: &mut Werk, stufe: u8) {
     const R: f32 = 0.93;
     const RAND: f32 = 0.86;
@@ -243,7 +244,7 @@ fn brunnen(w: &mut Werk, stufe: u8) {
         for j in 0..15 {
             let ecke = |r: f32, t: f32| kreis(TAU * (j as f32 + t) / 15.) * r - Y * 0.01;
             let aussen = w.los.zw(TRAUFE - 0.12, TRAUFE);
-            let c = steinton(w) * 0.42 + SAND * 0.36;
+            let c = steinton(w) * 0.5 + PFLASTER;
             steinplatte(w, 0.138, c, [ecke(R - 0.04, 0.04), ecke(aussen, 0.03), ecke(aussen, 0.97), ecke(R - 0.04, 0.96)], 0.034);
         }
     }
@@ -263,11 +264,9 @@ fn brunnen(w: &mut Werk, stufe: u8) {
     }
     w.block(0.402, Balken, EICHE, Y * (oben - 0.06), V(1.8, 0.12, 0.12));
     brunnen::haspel(w, 0.8, 1.72);
-    if stufe >= 2 {
-        dach::Dach::neu(1.7, 1.3, oben, 0.8).weit(0.2, 0.16).decke(w, Schindel, GRAUHOLZ);
-        for u in [X, -X] {
-            w.lokal(u.kreuz(Y) * 0.62 + Y * (oben - fachwerk::TRAUFE), u, |w| fachwerk::brettergiebel(w, 0.8, 0.8, 0., false, &[]));
-        }
+    dach::Dach::neu(1.7, 1.3, oben, 0.8).weit(0.2, 0.16).decke(w, Schindel, GRAUHOLZ);
+    for u in [X, -X] {
+        w.lokal(u.kreuz(Y) * 0.62 + Y * (oben - fachwerk::TRAUFE), u, |w| fachwerk::brettergiebel(w, 0.8, 0.8, 0., false, &[]));
     }
     brunnen::eimer(w, 0.99, kreis(3.6) * 0.72 + Y * (RAND + 0.01), 0.9);
     brunnen::eimer(w, 0.97, kreis(0.9) * 1.18 + Y * 0.03, 1.);

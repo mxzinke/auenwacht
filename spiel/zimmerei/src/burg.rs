@@ -14,8 +14,10 @@ const FRIED: V = V(-6.105, 0., -2.85);
 const PALAS: V = V(-0.57, 0., -3.63);
 const KAPELLE: V = V(5.576, 0., -2.393);
 /// The two storehouses of the city castle, along the wall and looking inwards: angles, and how far from the middle.
-const STADEL: [f32; 2] = [-0.95, 0.82];
-const STADELWEIT: f32 = 9.5;
+const STADEL: [f32; 2] = [-0.95, 0.76];
+/// The wall walk passes behind them.
+const STADELWEIT: f32 = 8.75;
+const STADELMASS: [f32; 2] = [2.7, 3.];
 /// Angles between which the wall walk has a roof, at the last stage.
 const HURDE: [(f32, f32); 2] = [(1.62, 2.42), (TAU - 2.42, TAU - 1.62)];
 
@@ -44,7 +46,7 @@ pub fn grundrisse(stufe: u8) -> Vec<(&'static str, V, f32, [f32; 2])> {
         alle.extend([("Palas", PALAS, 0., [6.61, 8.35]), ("Kapelle", KAPELLE, 0., [5., 7.75]), ("Kapelle", V(5.576, 0., 2.2), 0., [2.61, 1.6])]);
     }
     if stufe == 4 {
-        alle.extend(STADEL.map(|a| ("Stadel", radial(a) * STADELWEIT, a + PI, [2.96, 3.6])));
+        alle.extend(STADEL.map(|a| ("Stadel", radial(a) * STADELWEIT, a + PI, STADELMASS)));
         alle.extend((0..4).map(wandturm).map(|(m, r)| ("Turm", m, 0., [r * 2., r * 2.])));
     } else if stufe == 3 {
         alle.extend((0..2).map(wandturm).map(|(m, r)| ("Turm", m, 0., [r * 2., r * 2.])));
@@ -720,7 +722,7 @@ fn halle(w: &mut Werk, bau: &mut Bau, stufe: u8) {
 
 /// Byre and armoury beside the gate, stone below, timber above.
 fn wirtschaftsbau(w: &mut Werk, bau: &mut Bau, r: f32) {
-    let (b, t, h) = (2.96, 3.6, 3.1);
+    let ([b, t], h) = (STADELMASS, 3.1);
     {
         w.block(0.114, Bruchstein, SAND, Y * ((h - 0.8) * 0.5), V(b, h + 0.8, t));
         ecksteine(w, 0.12, b, t, 0.04, h);

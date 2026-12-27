@@ -385,6 +385,11 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                 if n.normale[f[0][0] as usize][1] < 0.3 {
                     continue;
                 }
+                if n.getreten(f[0][0] as usize) {
+                    // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i)));
+                    continue;
+                }
                 let proben = f.iter().flat_map(|d| {
                     let [a, b, c] = d.map(|i| ecke(n, i));
                     let m = (a + b + c) * (1. / 3.);

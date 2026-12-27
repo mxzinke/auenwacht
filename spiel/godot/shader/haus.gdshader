@@ -44,7 +44,17 @@ vec3 wappen(vec2 uv) {
 }
 void vertex() {
 	ort=VERTEX;
-	if(UV2.y==6. && UV.x>=1950.) {
+	if(UV2.y==6. && UV.x<-900.) {
+		// Washing on the line (Werk::haengt). UV.y tells how far below the line, each piece swings for itself.
+		float u=UV.y*2., x=UV.x*2.+4000., nr=floor(x/10.);
+		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(wind),.25,1.8);
+		w*=kraft/max(length(w),.001);
+		float a=TIME*(1.9+.23*nr)+nr*2.1+MODEL_MATRIX[3].x, b=(x-nr*10.)*4.4-TIME*5.3+nr;
+		vec2 q=w*u*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
+		VERTEX.xz+=q;
+		VERTEX.y+=dot(q,q)/max(2.*u,.05);
+	} else if(UV2.y==6. && UV.x>=1950.) {
 		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
 		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
 		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
@@ -135,7 +145,15 @@ void fragment() {
 	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
-	float frei = step(schirm, ort.y)*step(.475,COLOR.a), feucht = nass * frei;
+	float frei = step(.475,COLOR.a);
+	// Trodden ground (Werk::zertreten) has no hard edge under the eaves: snow and rain drift in a little way.
+	bool getreten = uv.z==7. && UV.y>=450.;
+	if (getreten) {
+		schatten = 1.;
+		frei = nass+schnee>0. ? smoothstep(.25,.55,COLOR.a+.45*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)) : 1.;
+	}
+	frei *= step(schirm, ort.y);
+	float feucht = nass * frei;
 	float weiss = 0.;
 	if (schnee>0.) {
 		weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
@@ -177,7 +195,7 @@ void fragment() {
 			weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
 		}
 		// Trodden ground (platz::fleck): the hooves bring the earth up through the snow.
-		if (uv.z==7. && UV.y>=450.) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
+		if (getreten) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
 	}
 	if (russ.w>.0) {
 		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;

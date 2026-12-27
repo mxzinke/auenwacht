@@ -76,6 +76,11 @@ fn schluessel(frage: u64, netze: &[Netz]) -> u64 {
         if frage == DECKE {
             // Which faces count as lying flat.
             misch(n.normale.iter().filter(|n| n[1] >= 0.3).count() as u64);
+            // Beaten earth is asked corner by corner. Only houses with some of it needed a new answer for that.
+            let erde = (0..n.uv.len()).filter(|&i| n.getreten(i)).count() as u64;
+            if erde > 0 {
+                misch(erde);
+            }
         }
     }
     h
