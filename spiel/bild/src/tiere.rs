@@ -75,6 +75,8 @@ struct Tier {
     fuesse: Gd<crate::standfuss::Standfuss>,
     /// How thick its coat was drawn last.
     wolle: f32,
+    /// Seconds until it is on its feet.
+    steif: f32,
 }
 pub struct Tiere {
     wolle: Vec<(u32, u32, Ort, Ort)>,
@@ -85,19 +87,18 @@ pub struct Tiere {
     herde: Vec<Tier>,
     /// Oxen in front of a cart, by who leads them.
     zug: HashMap<u32, Tier>,
-    /// Where the last ox was unhitched.
-    heimkehr: Option<(Ort, f32)>,
     /// Those in a story, by their number there. The rules lead them.
     gaeste: HashMap<u32, Tier>,
-    /// The bull and the calves, their meshes, and who has him on the rope.
+    /// The bull and the calves, and who has him on the rope.
     rinder: HashMap<u32, Tier>,
-    kaelber: HashMap<String, Gd<ArrayMesh>>,
     am_strick: Option<u32>,
     /// Shared, for whoever lives also changes the rest of us meanwhile.
     mauern: std::rc::Rc<Mauern>,
     los: u64,
     /// Metres a second for which each gait is drawn.
     gaenge: HashMap<(Sorte, &'static str), f32>,
+    /// Where the nose is, seen from the bone of the head.
+    nasen: HashMap<(Sorte, Wuchs), Vector3>,
     gezaehlt: usize,
     takt: f32,
 }
@@ -160,7 +161,7 @@ impl Tier {
             let mut b = self.fuesse.bind_mut();
             b.an = self.hoch <= 0. && !matches!(self.clip, "liegen" | "fliegen" | "auffliegen" | "flattern" | "geschoren_werden" | "fliehen");
             b.loest = matches!(self.clip, "liegen" | "geschoren_werden");
-            b.geht = matches!(self.clip, "gehen" | "traben" | "rennen") && regt > 0.35 * self.sorte.tempo().0;
+            b.geht = matches!(self.clip, "gehen" | "ziehen" | "traben" | "rennen") && regt > 0.35 * self.sorte.tempo().0;
             b.dt += dt;
             let o = self.knoten.get_position();
             // On the step of a house it stands level.
@@ -176,11 +177,10 @@ impl Tiere {
         eltern.add_child(&wurzel);
         Self {
             gaenge: gaenge(),
+            nasen: nasen(),
             gaeste: HashMap::new(),
             rinder: HashMap::new(),
-            kaelber: HashMap::new(),
             am_strick: None,
-            heimkehr: None,
             wolle: vec![],
             wurzel,
             vorlagen: VORLAGEN.with_borrow(Clone::clone).unwrap_or_else(|| {
@@ -204,7 +204,9 @@ impl Tiere {
         (self.los >> 40) as f32 / (1u64 << 24) as f32
     }
     fn tier(&mut self, sorte: Sorte, hof: Option<Art>, heim: u32, nr: u32, ort: Ort) -> Option<Tier> {
-        let wuchs = Wuchs::von(sorte, hof, nr);
+        self.tier_als(sorte, Wuchs::von(sorte, hof, nr), heim, nr, ort)
+    }
+    fn tier_als(&mut self, sorte: Sorte, wuchs: Wuchs, heim: u32, nr: u32, ort: Ort) -> Option<Tier> {
         let k = self.vorlagen.get(&(sorte, wuchs))?.duplicate_node();
         // The same beast keeps its colour from day to day.
         let los = heim.wrapping_mul(2_654_435_761).wrapping_add(nr.wrapping_mul(40_503)) >> 7;
@@ -214,12 +216,13 @@ impl Tiere {
             x.set_instance_shader_parameter("fell", &Vector3::from_array(fell).to_variant());
             x.set_instance_shader_parameter("zeichnung", &Vector3::from_array(zeichnung).to_variant());
             x.set_instance_shader_parameter("wer", &((los % 97) as f32).to_variant());
+            x.set_instance_shader_parameter("scheck", &scheck(sorte, wuchs, los).to_variant());
         }
         let spieler = k.find_children_ex("*").type_("AnimationPlayer").owned(false).done().iter_shared().next()?.cast::<AnimationPlayer>();
         let gestell = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
         // No two of a flock are the same size.
         let g = 0.9 + 0.2 * self.z();
-        let groesse = if sorte == Sorte::Ochse { 1. } else { g * wuchs.mass(sorte) };
+        let groesse = if sorte == Sorte::Ochse { 1. } else { g } * wuchs.mass(sorte);
         self.wurzel.add_child(&k);
         let mut fuesse = crate::standfuss::Standfuss::new_alloc();
         if let Some(g) = k.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next() {
@@ -263,6 +266,7 @@ impl Tiere {
             zeigt: false,
             fuesse,
             wolle: f32::NAN,
+            steif: 0.,
         })
     }
     /// Every beast on its feet, and what they have done.
@@ -293,6 +297,7 @@ impl Tiere {
         self.herde
             .iter()
             .chain(self.zug.values())
+            .chain(self.rinder.values())
             .filter(nah)
             .filter_map(|t| {
                 let gestell = t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();
@@ -308,16 +313,28 @@ impl Tiere {
             })
             .collect()
     }
+    /// Every nose near the eye that breathes, the way it points, and how large its owner is.
+    pub fn nasen(&self, auge: Vector3, weit: f32) -> impl Iterator<Item = (u32, Vector3, Vector3, f32)> + '_ {
+        let alle = self.herde.iter().chain(self.zug.values()).chain(self.rinder.values());
+        alle.filter(move |t| t.sichtbar && t.zeigt && t.knoten.get_position().distance_squared_to(auge) < weit * weit).filter_map(|t| {
+            let nase = self.nasen.get(&(t.sorte, t.wuchs)).or(self.nasen.get(&(t.sorte, Wuchs::Gross)))?;
+            let i = t.gestell.find_bone(&format!("{}_head", t.sorte.name()));
+            let kopf = t.gestell.get_global_transform() * t.gestell.get_bone_global_pose(i);
+            let ort = kopf * *nase;
+            Some((t.heim.wrapping_mul(5).wrapping_add(t.nr), ort, crate::formen::richtung(kopf.basis * *nase, Vector3::BACK), t.sorte.hoch() * t.groesse))
+        })
+    }
     pub fn finde(&self, sorte: &str, nach: Ort) -> Option<(Ort, f32)> {
         let frisst = |t: &Tier| matches!(t.clip, "fressen" | "picken" | "grasen");
-        let v = self.herde.iter().filter(|t| t.sorte.name() == sorte);
+        let v = self.herde.iter().chain(self.rinder.values()).filter(|t| t.sorte.name() == sorte);
         v.min_by(|a, b| (abstand(a.ort, nach) + !frisst(a) as u8 as f32 * 500.).total_cmp(&(abstand(b.ort, nach) + !frisst(b) as u8 as f32 * 500.))).map(|t| (t.ort, t.blick))
     }
     /// Whoever of this kind is nearest, whatever it does.
     pub fn naechstes(&self, sorte: &str, nach: Ort) -> Option<Ort> {
-        self.herde.iter().filter(|t| t.sorte.name() == sorte).map(|t| t.ort).min_by(|a, b| abstand(*a, nach).total_cmp(&abstand(*b, nach)))
+        self.herde.iter().chain(self.rinder.values()).filter(|t| t.sorte.name() == sorte).map(|t| t.ort).min_by(|a, b| abstand(*a, nach).total_cmp(&abstand(*b, nach)))
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
+        self.ausgespannt(welt);
         self.takt -= dt;
         let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
         if n != self.gezaehlt || self.takt < 0. {
@@ -431,7 +448,8 @@ impl Tiere {
             }
             let takt = if schritt > 0. && dt > 0. {
                 // In an arc the outer feet go further than the body: more steps, and shorter ones on the inside.
-                (abstand(von, t.ort) / dt + t.schwung() * tempo) / (t.groesse * schritt)
+                let rueck = t.sorte == Sorte::Ochse && (t.ort[0] - von[0]) * t.blick.sin() + (t.ort[1] - von[1]) * t.blick.cos() < 0.;
+                (abstand(von, t.ort) / dt * if rueck { -1. } else { 1. } + t.schwung() * tempo) / (t.groesse * schritt)
             } else if t.sorte == Sorte::Kraehe {
                 tempo
             } else {
@@ -446,12 +464,13 @@ impl Tiere {
             return;
         }
         if t.spieler.has_animation(clip) {
-            let takt = matches!(t.clip, "gehen" | "traben" | "rennen").then(|| t.spieler.get_current_animation_position() / t.spieler.get_current_animation_length().max(0.01));
+            const GAENGE: [&str; 4] = ["gehen", "ziehen", "traben", "rennen"];
+            let takt = GAENGE.contains(&t.clip).then(|| t.spieler.get_current_animation_position() / t.spieler.get_current_animation_length().max(0.01));
             let weich = if t.clip.is_empty() { 0. } else { t.sorte.uebergang(t.clip, clip) };
             t.spieler.play_ex().name(clip).custom_blend(weich as f64).done();
             t.sinkt = weich;
+            t.steif = if t.sorte == Sorte::Ochse && t.clip == "liegen" { weich } else { 0. };
             (t.offen, t.frisch) = (0., true);
-            const GAENGE: [&str; 3] = ["gehen", "traben", "rennen"];
             if GAENGE.contains(&clip) {
                 // From gait to gait the same foot goes on.
                 if let Some(takt) = takt {

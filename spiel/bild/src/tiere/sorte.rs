@@ -16,6 +16,8 @@ pub enum Sorte {
 }
 /// From the hand on the rope to the middle of the ox. Its nose is 1.7 m ahead of that.
 pub(super) const STRICK: f32 = regeln::STRICK;
+/// Seconds until an ox has all four legs under it again.
+pub(super) const AUFSTEHEN: f32 = 1.7;
 impl Sorte {
     pub(super) const ALLE: [Sorte; 9] = [Sorte::Huhn, Sorte::Hund, Sorte::Katze, Sorte::Schaf, Sorte::Schwein, Sorte::Ochse, Sorte::Reh, Sorte::Kraehe, Sorte::Fuchs];
     pub(super) fn name(self) -> &'static str {
@@ -32,13 +34,15 @@ impl Sorte {
     }
     /// Seconds from one movement into the next: a dog lets itself down on its haunches, a deer lifts its head from the grass.
     pub(super) fn uebergang(self, von: &str, zu: &str) -> f32 {
-        let gang = |c: &str| matches!(c, "gehen" | "traben" | "rennen");
+        let gang = |c: &str| matches!(c, "gehen" | "ziehen" | "traben" | "rennen");
         let unten = |c: &str| matches!(c, "sitzen" | "liegen");
         match self {
             _ if matches!(zu, "fliehen" | "geschoren_werden") => 0.25,
             Sorte::Huhn => 0.22,
             Sorte::Kraehe => 0.3,
             _ if gang(von) && gang(zu) => 0.3,
+            // So much weight goes down on its knees first, and gets up from behind.
+            Sorte::Ochse if (von == "liegen") != (zu == "liegen") => AUFSTEHEN,
             Sorte::Hund | Sorte::Katze | Sorte::Fuchs if unten(von) != unten(zu) => 0.75 - 0.3 * gang(zu) as u8 as f32,
             Sorte::Hund | Sorte::Katze | Sorte::Fuchs => 0.4 + 0.4 * (unten(von) && unten(zu)) as u8 as f32,
             _ if gang(zu) || gang(von) => 0.45,
@@ -75,6 +79,8 @@ impl Wuchs {
         match (self, sorte) {
             (Wuchs::Mann, Sorte::Huhn) => "hahn",
             (Wuchs::Mann, Sorte::Reh) => "bock",
+            (Wuchs::Mann, Sorte::Ochse) => "stier",
+            (Wuchs::Jung, Sorte::Ochse) => "kalb",
             (Wuchs::Jung, Sorte::Huhn) => "kueken",
             (Wuchs::Jung, Sorte::Schaf) => "lamm",
             (Wuchs::Jung, Sorte::Schwein) => "ferkel",
@@ -85,7 +91,9 @@ impl Wuchs {
         match (self, sorte) {
             (Wuchs::Jung, Sorte::Huhn) => 0.40,
             (Wuchs::Jung, Sorte::Schwein) => 0.44,
+            (Wuchs::Jung, Sorte::Ochse) => 0.52,
             (Wuchs::Jung, _) => 0.58,
+            (Wuchs::Mann, Sorte::Ochse) => 1.14,
             (Wuchs::Mann, Sorte::Huhn) => 1.12,
             _ => 1.,
         }
@@ -95,6 +103,22 @@ impl Wuchs {
 pub(super) const KUEKEN: u32 = 6;
 pub(super) const LAMM: u32 = 6;
 pub(super) const FERKEL: u32 = 2;
+/// Coats of the cattle: a new one is a line here and a number in `scheck`.
+const RINDER_FELL: &[[[f32; 3]; 2]] = &[
+    [[0.36, 0.115, 0.045], [1., 0.95, 0.87]],
+    [[0.105, 0.066, 0.05], [1., 0.95, 0.87]],
+    [[0.62, 0.35, 0.145], [1., 0.96, 0.88]],
+    [[0.27, 0.12, 0.06], [1., 0.95, 0.87]],
+    [[0.50, 0.39, 0.29], [1., 0.97, 0.92]],
+];
+/// How much of the hide is white: 0.02 a blaze, 0.25 socks and belly too, 0.5 half of it. 0: this kind has no patches to choose.
+pub(super) fn scheck(sorte: Sorte, wuchs: Wuchs, los: u32) -> f32 {
+    match (sorte, wuchs) {
+        (Sorte::Ochse, Wuchs::Mann) => 0.02,
+        (Sorte::Ochse, _) => [0.26, 0.05, 0.40, 0.02, 0.17, 0.52, 0.10][(los / 5) as usize % 7],
+        _ => 0.,
+    }
+}
 /// Dye of the coat and of the markings, as factors on the paint. The first is the commonest.
 pub(super) fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
     const HELL: [f32; 3] = [1., 0.95, 0.87];
@@ -117,7 +141,9 @@ pub(super) fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
         ],
         (Sorte::Schwein, Wuchs::Jung) => &[[[0.50, 0.27, 0.13], [1., 0.86, 0.66]], [[0.40, 0.21, 0.10], [1., 0.82, 0.60]], [[0.64, 0.38, 0.20], [1., 0.90, 0.74]]],
         (Sorte::Schwein, _) => &[[[0.27, 0.14, 0.075], [1., 0.9, 0.82]], [[0.10, 0.088, 0.085], [1., 0.88, 0.80]], [[0.52, 0.26, 0.11], [1., 0.92, 0.82]]],
-        (Sorte::Ochse, _) => &[[[0.36, 0.115, 0.045], HELL], [[0.12, 0.075, 0.055], HELL], [[0.62, 0.36, 0.15], HELL]],
+        // The bull is nearly black with a grey muzzle.
+        (Sorte::Ochse, Wuchs::Mann) => &[[[0.115, 0.055, 0.036], [0.62, 0.44, 0.31]]],
+        (Sorte::Ochse, _) => RINDER_FELL,
         (Sorte::Reh, _) => &[[[0.44, 0.215, 0.098], HELL], [[0.36, 0.19, 0.10], HELL]],
         (Sorte::Fuchs, _) => &[[[0.66, 0.225, 0.055], [1., 0.97, 0.92]]],
         (Sorte::Kraehe, _) => &[[[0.055, 0.058, 0.075], [1.; 3]], [[0.055, 0.058, 0.075], [1.; 3]], [[0.40, 0.41, 0.44], [1.; 3]]],
