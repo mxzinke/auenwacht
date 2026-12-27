@@ -489,6 +489,13 @@ impl Auftritt {
         BRETTER_DA.with_borrow_mut(|b| b.iter_mut().filter(|b| b.knopf.is_instance_valid()).for_each(|b| b.knopf.set_visible(da)));
         !da
     }
+    /// This moment of the long opening and no other, for pictures that are compared. The board hangs quietly.
+    #[cfg(werkzeug)]
+    pub fn haelt(&mut self, g: Vector2, t: f32, luft: Luft) {
+        STAND.set((t.min(TAG_DA), t, 0.));
+        self.schild.haken.set_visible(t > SCHLAG[0]);
+        self.schild.stelle(g, 30., t, t, luft);
+    }
     /// As soon as it hangs in the tree.
     pub fn los(&mut self) {
         self.klang.play();

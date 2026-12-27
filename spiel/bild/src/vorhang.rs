@@ -245,6 +245,10 @@ impl Vorhang {
         self.stelle();
     }
     pub fn stelle(&mut self) {
+        // Outside the window nothing has a size.
+        if !self.flaeche.is_inside_tree() {
+            return;
+        }
         if let Some(m) = &mut self.morgen {
             return m.stelle(self.flaeche.get_size().coord_max(self.flaeche.get_viewport_rect().size));
         }
