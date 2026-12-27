@@ -25,21 +25,29 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     let kragt = if art == Taverne { 0.24 } else { 0. };
     let vor = 0.16;
     let tiefe = t + 2. * kragt;
-    w.block(0.106, Bruchstein, STEIN, Y * ((sockel - 0.34) * 0.5), V(b, sockel + 1.26, t));
-    haus::ecksteine(w, b, t, sockel + if art == Taverne { 0.28 } else { 0.4 });
-    if art == Taverne {
-        for (u, _, d) in [(X, b, t), (-X, b, t), (Z, t, b), (-Z, t, b)] {
-            w.lokal(u.kreuz(Y) * (d / 2.), u, |w| {
-                for j in -2..=2 {
-                    let p = X * (j as f32 * 1.72);
-                    if j == 0 && u.0 > 0. {
-                        burg::bogen(w, p + Y * 0.04, 0.816, 1.944, true);
-                    } else {
-                        burg::bogen(w, p + Y * 1.088, 0.478, 1.145, false);
+    let unten = |w: &mut Werk| {
+        w.block(0.106, Bruchstein, STEIN, Y * ((sockel - 0.34) * 0.5), V(b, sockel + 1.26, t));
+        haus::ecksteine(w, b, t, sockel + if art == Taverne { 0.28 } else { 0.4 });
+    };
+    if art != Taverne {
+        unten(w);
+    } else {
+        // A close neighbour narrows the eaves, not the stone storey: its windows reach above `schmiege`'s head height.
+        w.eigen(|w| {
+            unten(w);
+            for (u, d) in [(X, t), (-X, t), (Z, b), (-Z, b)] {
+                w.lokal(u.kreuz(Y) * (d / 2.), u, |w| {
+                    for j in -2..=2 {
+                        let p = X * (j as f32 * 1.72);
+                        if j == 0 && u.0 > 0. {
+                            burg::bogen(w, p + Y * 0.04, 0.816, 1.944, true);
+                        } else {
+                            burg::bogen(w, p + Y * 1.088, 0.478, 1.145, false);
+                        }
                     }
-                }
-            });
-        }
+                });
+            }
+        });
         // The upper floor stands out on carved brackets.
         w.block(0.182, Balken, EICHE, Y * (sockel + 0.38), V(b, 0.18, tiefe));
         for u in [X, -X] {
@@ -75,7 +83,9 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         bau.treppe = Some(haus::treppe(w, tuer, t, sockel));
     }
     bau.tuer = [tuer, z + if art == Berghuette { 2.25 } else { 1.15 }];
-    lampe(w, bau, V(tuer - 0.92, 2.42 + if art == Berghuette { sockel } else { 0. }, z + 0.231));
+    // At the tavern between two windows: beside the door stands the post of its porch.
+    let neben = if art == Taverne { 2.58 } else { 0.92 };
+    lampe(w, bau, V(tuer - neben, 2.42 + if art == Berghuette { sockel } else { 0. }, z + 0.231));
     let schlot = V(-1.154, h + b * k * 0.5 + 0.9, -z * 0.5);
     kamin(w, bau, schlot, 0.84);
     w.lokal(Y * sockel, X, |w| form.kragen(w, schlot, 0.84, s));
@@ -122,7 +132,15 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
 }
 
 pub fn lampe(w: &mut Werk, bau: &mut Bau, p: V) {
-    w.block(0.955, Eisen, METALL, p + V(0., 0.218, -0.157), V(0.142, 0.073, 0.573));
+    // Small enough for any alley: `schmiege` would press it flat into the wall.
+    w.eigen(|w| {
+        w.block(0.955, Eisen, METALL, p + V(0., 0.218, -0.157), V(0.142, 0.073, 0.573));
+        laternenkorb(w, p);
+    });
+    bau.lichter.push((p + Z * 0.123).ort());
+}
+/// The lantern alone, without the iron that carries it. `p` is the middle of the glass.
+pub fn laternenkorb(w: &mut Werk, p: V) {
     for r in [-1., 1.] {
         w.block(if w.nah { 0.984 } else { 1. }, Eisen, METALL, p + Y * (r * 0.182), V(0.278, 0.062, 0.278));
     }
@@ -134,7 +152,6 @@ pub fn lampe(w: &mut Werk, bau: &mut Bau, p: V) {
         }
     }
     w.block(1., Glas, STROH, p, V(0.211, 0.326, 0.211));
-    bau.lichter.push((p + Z * 0.123).ort());
 }
 pub fn schacht(w: &mut Werk, p: V, b: f32) {
     if !w.nah {

@@ -1,15 +1,7 @@
 //! What the game draws over the valley: marks on the ground, signs over people, the words at the mouse.
+use crate::zeichen::ton::*;
 use crate::*;
 
-const GRUEN: Color = Color::from_rgba(0.62, 0.95, 0.42, 0.85);
-const ROT: Color = Color::from_rgba(0.95, 0.32, 0.2, 0.85);
-/// Gold vanishes on sand.
-const BERNSTEIN: Color = Color::from_rgba(1., 0.5, 0.03, 0.95);
-/// Deeper than gold, so that it still glows on a sunlit meadow.
-const GLUT: Color = Color::from_rgba(1., 0.56, 0.07, 1.);
-/// Where two would change over.
-const TAUSCH: Color = Color::from_rgba(0.95, 0.55, 0.3, 0.55);
-const GOLD: Color = Color::from_rgba(1., 0.8, 0.36, 0.9);
 /// So many buildings every village starts with.
 pub(crate) fn anfangsbauten() -> usize {
     static ZAHL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
@@ -376,7 +368,7 @@ impl Spiel {
         }
         let unter = self.unter.map(|u| [u.x, u.z]);
         if let Some((o, k)) = self.ziel.map(|(o, t)| (o, 1. - (self.uhr - t) / 0.8)).filter(|z| z.1 > 0.) {
-            t.zeichen.ring(welt, o, 0.5 + 1.1 * k, 0.22, Color::from_rgba(1., 0.86, 0.45, k));
+            t.zeichen.ring(welt, o, 0.5 + 1.1 * k, 0.22, Color { a: k, ..GOLD });
         }
         let art = match self.modus {
             Modus::Bau(a) => Some(a),
@@ -404,10 +396,7 @@ impl Spiel {
             }
         }
         t.zeichen.vermessen(welt);
-        if self.modus != Modus::Schau || matches!(self.wahl, Wahl::Gebiet(_)) || self.bodenschau {
-            let _p = profil::teil("Zeichen Grenze");
-            t.zeichen.grenze(welt, Color::from_rgba(1., 0.86, 0.5, 0.55));
-        }
+        t.zeichen.grenze(welt, self.modus != Modus::Schau || matches!(self.wahl, Wahl::Gebiet(_)) || self.bodenschau);
         let mut halten = None;
         match self.modus {
             Modus::Bau(a) => {
@@ -424,12 +413,12 @@ impl Spiel {
                     if gut {
                         t.zeichen.viereck(welt, o, d, mass, GRUEN);
                     } else {
-                        t.zeichen.platz(welt, o, d, mass, Color::from_rgba(0.95, 0.1, 0.04, 0.95), 0.5);
+                        t.zeichen.sperre(welt, o, d, mass, ROT);
                     }
                     if matches!(a, Art::Holzfaeller | Art::Foerster) {
-                        t.zeichen.ring(welt, o, REVIER, 0.25, Color::from_rgba(0.8, 0.95, 0.5, 0.35));
+                        t.zeichen.ring(welt, o, WEITE, 0.2, REVIER);
                     }
-                    halten = gut.then_some((a, o, d, true));
+                    halten = gut.then_some((a, o, d));
                 }
             }
             Modus::Reihe(a) => {
@@ -457,7 +446,7 @@ impl Spiel {
             }
             Modus::Revier(_) => {
                 if let Some(o) = unter {
-                    t.zeichen.ring(welt, o, REVIER, 0.35, hell(GRUEN));
+                    t.zeichen.ring(welt, o, WEITE, 0.35, hell(GRUEN));
                 }
             }
             Modus::Wache | Modus::Posten(_) => {
@@ -479,7 +468,7 @@ impl Spiel {
                     } else if b.fertig() {
                         hell(GOLD)
                     } else {
-                        Color::from_rgba(1., 1., 1., 0.4)
+                        BLASS
                     };
                     t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.), farbe);
                 }
@@ -490,10 +479,10 @@ impl Spiel {
         for b in welt.bauten.iter().filter(|b| b.art == Art::Weg && !b.abriss && b.fortschritt < 1.) {
             let l = regeln::strasse::laenge(&b.zug);
             let rest = regeln::strasse::teil(&b.zug, (l * b.fortschritt + 5. * (b.fortschritt > 0.) as u8 as f32).min(l), l);
-            let kante = Color::from_rgba(1., 0.92, 0.7, 0.4);
+            let kante = Color { a: 0.7, ..BLASS };
             if regeln::strasse::laenge(&rest) > 0.5 {
                 for s in [-0.5, 0.5] {
-                    t.zeichen.neben(welt, &rest, b.decke.breite() * s, 0.10, kante);
+                    t.zeichen.neben(welt, &rest, b.decke.breite() * s, 0.08, kante);
                 }
             }
         }
@@ -508,7 +497,7 @@ impl Spiel {
             .filter(|&o| t.tafel.wurzel.get_modulate().a > 0.5 && welt.bauten.iter().any(|b| b.art == Art::Tor && abstand(b.ort, o) < 0.1))
         {
             for (r, breit, a) in [(4.4 + 0.5 * puls, 0.16, 0.8), (5.4 + 0.9 * puls, 0.08, 0.4)] {
-                t.zeichen.ring(welt, o, r, breit, Color::from_rgba(0.8, 0.04, 0.02, a));
+                t.zeichen.ring(welt, o, r, breit, Color { a, ..ROT });
             }
         }
         if let Some((w, noch)) = self.kette {
@@ -516,12 +505,20 @@ impl Spiel {
             for b in welt.bauten.iter().filter(|b| b.fertig()) {
                 let (braucht, macht) = rat::kette(b, w);
                 if braucht || macht {
-                    let f = if macht { GOLD } else { Color::from_rgb(0.4, 0.72, 1.) };
+                    let f = if macht { GOLD } else { BLAU };
                     t.zeichen.platz(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), Color { a: matt, ..f }, 1.2);
                 }
             }
         }
-        for (id, a) in self.frage.map(|f| (f.0, puls)).into_iter().chain(welt.widerruf().map(|w| (w.0, 0.5))) {
+        // Under the axe a house shows its red frame before the first click.
+        let axt = match self.modus {
+            Modus::Abriss => match self.treffer(t) {
+                Wahl::Bau(id) if welt.reissbar(id) && self.frage.is_none_or(|f| f.0 != id) => Some((id, 0.95)),
+                _ => None,
+            },
+            _ => None,
+        };
+        for (id, a) in self.frage.map(|f| (f.0, puls)).into_iter().chain(axt).chain(welt.widerruf().map(|w| (w.0, 0.5))) {
             if let Some(b) = welt.bau(id) {
                 t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.4), Color { a, ..ROT });
             }
@@ -531,19 +528,20 @@ impl Spiel {
                 if let Some(b) = welt.bau(id) {
                     t.zeichen.umriss(welt, b, 0.9, GOLD);
                     if matches!(b.art, Art::Holzfaeller | Art::Foerster) && b.fertig() {
-                        t.zeichen.ring(welt, b.revier, REVIER, 0.3, Color::from_rgba(0.8, 0.95, 0.5, 0.6));
+                        t.zeichen.ring(welt, b.revier, WEITE, 0.2, REVIER);
                     }
                 }
             }
             Wahl::Mensch(id) => {
                 if let Some(p) = t.leute.ort(id) {
-                    t.zeichen.ring(welt, [p.x, p.z], 0.55, 0.09, GOLD);
+                    t.zeichen.fussring(welt, p, 0.55, 0.09, GOLD);
                     if let Some(b) = welt.wer(id).and_then(|m| m.arbeit).and_then(|a| welt.bau(a)) {
-                        t.zeichen.umriss(welt, b, 0.9, Color::from_rgba(1., 0.8, 0.36, 0.4));
+                        t.zeichen.umriss(welt, b, 0.9, Color { a: 0.5, ..GOLD });
                     }
                 }
             }
             Wahl::Platz(o) if self.strecke.is_none() => t.zeichen.ring(welt, o, 0.9, 0.14, hell(GOLD)),
+            Wahl::Gebiet(g) => t.zeichen.gebiet(welt, g, hell(GOLD)),
             Wahl::Ader(i) => t.zeichen.ring(welt, welt.adern[i].ort, 3., 0.25, hell(GOLD)),
             _ => {}
         }

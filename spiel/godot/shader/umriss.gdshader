@@ -10,8 +10,15 @@ uniform vec3 farbe : source_color = vec3(1., .86, .52);
 uniform float fuellung = 0.;
 uniform float luft = .12;
 uniform float ab = 0.;
+// What lies deeper than this in its own measure counts for nothing: the foot of a house in the ground.
+uniform float sohle = -1000.;
+varying float tief;
 
+void vertex() {
+	tief = VERTEX.y - sohle;
+}
 void fragment() {
+	if (tief < 0.) discard;
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefen, SCREEN_UV).r, 1.);
 	ALBEDO = farbe;
 	ALPHA = max(.002, fuellung * smoothstep(ab * .6, ab + .01, -VERTEX.z) * smoothstep(luft, luft + .18, -VERTEX.z + p.z / p.w));

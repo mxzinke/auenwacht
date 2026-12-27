@@ -12,12 +12,16 @@ instance uniform float trocken = 0.;
 instance uniform float holz = 0.;
 // Dough that turns into bread.
 instance uniform float gebacken = 0.;
+// Sheets over goods in the open: how many of them are pulled over.
+instance uniform float plane = 0.;
+global uniform vec2 wind;
 // Piles tell whether they lie outside (x) or under a roof (y).
 varying flat vec2 lager;
 varying flat float lage;
 varying flat float baum;
 
 const float RINDE = 1.;
+const float LEINEN = 4.;
 const float EISEN = 8.;
 const float STAHL = 9.;
 const float KOHLE = 15.;
@@ -28,6 +32,15 @@ void vertex() {
 	lage = round(UV2.x);
 	lager = INSTANCE_CUSTOM.xy;
 	baum = round(max(holz, INSTANCE_CUSTOM.z));
+	if (INSTANCE_CUSTOM.w > 0.) {
+		// Pulled from one side to the other, each in its turn. The hem flaps where no stone lies.
+		float eigen = fract(dot(MODEL_MATRIX[3].xz, vec2(.37, .71)));
+		float zug = smoothstep(0., 1., plane * 1.8 - .8 * eigen);
+		float lose = lage == LEINEN ? pow(1. - clamp(VERTEX.y, 0., 1.), 2.) : 0.;
+		VERTEX.xz += NORMAL.xz * lose * .05 * min(1., length(wind) * .5) * sin(TIME * 6.3 + VERTEX.x * 9. + VERTEX.z * 7. + eigen * 40.);
+		VERTEX.x = min(VERTEX.x, mix(-.6, .65, zug));
+		VERTEX.y *= smoothstep(0., .15, zug);
+	}
 	SONNENWAERTS
 }
 void fragment() {
