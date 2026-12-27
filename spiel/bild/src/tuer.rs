@@ -214,7 +214,7 @@ pub struct Tuer {
 }
 impl Tuer {
     /// `blick` and how far the hole and the leaf stand out of the wall.
-    fn neu(haus: &mut Gd<Node3D>, (p, breit, hoch): ([f32; 3], f32, f32), (blick, vor): (f32, [f32; 2]), [loch, blatt]: [Vec<zimmerei::Netz>; 2], stoffe: &Stoffe) -> Self {
+    fn neu(haus: &mut Gd<Node3D>, (p, breit): ([f32; 3], f32), (blick, vor): (f32, [f32; 2]), [loch, blatt]: [Vec<zimmerei::Netz>; 2], stoffe: &Stoffe) -> Self {
         let mut farbe = StandardMaterial3D::new_gd();
         farbe.set_shading_mode(ShadingMode::UNSHADED);
         farbe.set_flag(Flags::DISABLE_FOG, false);
@@ -322,14 +322,14 @@ pub fn zeige(alle: &mut std::collections::HashMap<u32, Haus>, offen: &HashSet<(u
             if auf && !h.tueren.contains_key(&k) {
                 let haus = (0., [0.105, 0.075]);
                 let neu = match k {
-                    0 => h.plan.bau.blatt.map(|b| (b, haus, zimmerei::tuerfluegel(b.1, b.2))),
+                    0 => h.plan.bau.blatt.map(|b| ((b.0, b.1), haus, zimmerei::tuerfluegel(b.1, b.2))),
                     TURM.. => turmtueren(h).nth((k - TURM) as usize).map(|p| {
                         // The leaf keeps this much of a frame all round.
                         let (r, hoch) = zimmerei::TURMTUER;
                         let (breit, hoch) = (2. * r + 0.18, hoch + r + 0.1);
-                        ((p.ort, breit, hoch), (p.blick, [0.044, 0.012]), zimmerei::tuerfluegel(breit, hoch))
+                        ((p.ort, breit), (p.blick, [0.044, 0.012]), zimmerei::tuerfluegel(breit, hoch))
                     }),
-                    _ => Some(((zimmerei::gasthof::kammertuer(k as usize - 1), 0.84 + 0.18, 0.), haus, zimmerei::gasthof::kammerfluegel(k as usize - 1))),
+                    _ => Some(((zimmerei::gasthof::kammertuer(k as usize - 1), 0.84 + 0.18), haus, zimmerei::gasthof::kammerfluegel(k as usize - 1))),
                 };
                 let Some((b, wie, form)) = neu else { continue };
                 h.tueren.insert(k, Tuer::neu(&mut h.knoten, b, wie, form, stoffe));
