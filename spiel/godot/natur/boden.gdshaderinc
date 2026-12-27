@@ -347,10 +347,12 @@ void fragment(){
                 sohle*=smoothstep(.38,.94,band)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,dot(spurweite,achse.yx))*(1.-belegt);
             }
             float weiss=schnee*(1.-gang*(.64-.10*rutte+.20*fest+.30*sohle));
-            float strasse=max(belegt,smoothstep(-.95,-.40,innen));
+            // Over the gravel beside it people come and go as well.
+            float kiesig=(bau.g-.5)*5.;
+            float strasse=max(belegt,smoothstep(-.95,-.40,innen)*(1.-smoothstep(-.30,.20,kiesig)));
             if (strasse>0.) {
                 // The street is swept: it stays white along the edges, in the joints and where nobody steps.
-                float rest=max(smoothstep(1.,.05,innen+rand*.45),smoothstep(.56,.70,.6*fleck.b+.4*korn.g));
+                float rest=max(smoothstep(1.,.05,max(innen,kiesig+.6)+rand*.45),smoothstep(.56,.70,.6*fleck.b+.4*korn.g));
                 rest=max(rest,smoothstep(.25,.60,korn.r+.3*fleck.g)*.92*(1.-smoothstep(.45,.80,steinhoch)));
                 weiss=mix(weiss,schnee*(.18+.70*rest),strasse);
             }
