@@ -200,7 +200,7 @@ impl Leute {
             Some((format!("{art}_hut_verband"), false))
         } else if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
             Some((beruf, t.kleid == "baecker"))
-        } else if t.winter {
+        } else if t.winter || kind && t.regen {
             Some((format!("{art}_hut_winter{}", (m.id / 3) % 3), true))
         } else {
             None

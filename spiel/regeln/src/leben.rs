@@ -8,6 +8,10 @@ use crate::{Art::*, JAHRESZEIT, Ort, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
 const KLEIN: &str = "Klein-";
+/// Which heads go with a child's name. Two of the six wear braids.
+pub(crate) fn kindskoepfe(name: &str) -> &'static [u8] {
+    if NAMEN_M.contains(&name.trim_start_matches(KLEIN)) { &[0, 1, 3, 4] } else { &[2, 5] }
+}
 const JAHR: u32 = 4 * JAHRESZEIT;
 /// Two years in the village make a child a grown-up, give or take the days before a New Year.
 const KINDHEIT: u32 = 2 * JAHR - 3;
@@ -277,7 +281,7 @@ impl Welt {
         let Some(i) = self.haushalte.iter().position(|h| h.kind.as_ref().is_some_and(|k| heute >= k.tag + JAHR)) else { return };
         let (h, haus) = (self.haushalte[i].id, self.heim(self.haushalte[i].id));
         let Some(k) = self.haushalte[i].kind.take() else { return };
-        let gesicht = self.seltenes_gesicht(Wer::Kind, &[0, 1, 2, 3, 4, 5]);
+        let gesicht = self.seltenes_gesicht(Wer::Kind, kindskoepfe(&k.name));
         let ort = self.vor_haus(h, 0., 1.);
         let id = self.mensch(&k.name, Wer::Kind, h, crate::leute::Rolle::Dorf, ort, gesicht);
         if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {

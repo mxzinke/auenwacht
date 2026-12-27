@@ -207,12 +207,21 @@ impl Welt {
         }
         wahl.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| (x.1, x.2, x.3))
     }
-    /// It pours: whoever has nothing to do stays in, goes in, or waits under the eaves and talks about the weather.
-    fn unterstellen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
-        // Puddles are what rain is for.
-        if m.wer == Wer::Kind {
+    /// Puddles are what rain is for, says one child in four, until it thunders. The others run home and stay there.
+    fn pfuetzen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+        let heim = self.heim(m.haushalt);
+        if !self.regnet() || (m.id * 7 + self.tag()) % 4 == 0 && crate::wetter::gewitter(self.zeit) < 0.3 || self.bau(heim).is_none() {
             return false;
         }
+        self.heimwaerts(m, p);
+        if let Some(Tun::Geh(o)) = p.front().cloned() {
+            p[0] = Tun::Renn(o);
+        }
+        p.push_back(Tun::Tu(Haltung::Stehen, self.zufall.zwischen(12., 26.), Wirkung::Nichts));
+        true
+    }
+    /// It pours: whoever has nothing to do stays in, goes in, or waits under the eaves and talks about the weather.
+    fn unterstellen(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // While there is work to be had, a short look at the sky does.
         let kurz = if self.arbeitszeit() { 0.45 } else { 1. };
         if m.drin.is_some() {
@@ -329,12 +338,13 @@ impl Welt {
     }
     pub(super) fn kinderplan(&mut self, m: &mut Mensch, p: &mut Plan) {
         let h = self.stunde();
-        if (18.9..20.).contains(&h) || h > 20.6 {
+        // After supper out once more, as long as there is light.
+        if (18.9..20.).contains(&h) || h > 20.6 || h > 20. && h > self.sonne().1 + 0.5 {
             self.heimwaerts(m, p);
             p.push_back(Tun::Tu(if h > 20.6 { Haltung::Liegen } else { Haltung::Essen }, 30., Wirkung::Nichts));
             return;
         }
-        if self.matt(m, p) {
+        if self.matt(m, p) || self.pfuetzen(m, p) {
             return;
         }
         if self.bahn.is_some() && (self.rutschtag() || self.zufall.zahl() < 0.6) && self.schlittern(m, p) {

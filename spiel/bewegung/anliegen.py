@@ -21,6 +21,8 @@ ANLIEGEN = {
     "bestaunen": (2.5, 0),
     "singen": (5.2, 0),
     "ohren_zu": (3.1, 0),
+    "schlittern": (1.9, 0),
+    "aufheben": (1.2, 0),
 }
 ABSTAND = 0.53
 
@@ -35,7 +37,28 @@ def anliegen(f, name, t, u, m, hand):
     huefte, roll, beuge, dreh, neige = 0, 0.021 * sin(a), 0.06, -0.07 * sin(a), 0
     blick, nick = 0.1 * cos(a), 0.09
     f.krempe = 0.0
-    if name == "verbeugen":
+    if name == "schlittern":
+        # One foot ahead, knees soft, arms out like a tightrope walker. Every time it goes wrong, and every time it is caught.
+        kippt = 0.7 * sin(a) + 0.3 * sin(3 * a + 0.8)
+        f.stand = 0.105, 0.2
+        x, y, z = 0.03 * kippt, 0.815 + 0.02 * cos(2 * a), -0.035
+        huefte, roll, neige = 0.24, -0.05 * kippt, 0.2 * kippt
+        beuge, dreh = 0.24 + 0.06 * cos(2 * a + 0.5), 0.3 - 0.1 * kippt
+        blick, nick = -0.06, 0.1 - 0.05 * cos(2 * a)
+        for s in (-1, 1):
+            hand(s, s * (0.52 + 0.02 * cos(2 * a)), 1.2 + 0.17 * s * kippt + 0.03 * sin(4 * a), 0.1 - 0.13 * s + 0.04 * sin(2 * a + s))
+    elif name == "aufheben":
+        # Down in the knees for something small, and up again with it. The other hand keeps the balance.
+        tief = kurve(u, (0, 0), (0.12, 0.08), (0.42, 1), (0.56, 0.97), (0.88, 0.02), (1, 0))
+        f.stand = 0.134, 0.095
+        x *= 1 - tief
+        y -= 0.4 * tief
+        z = -0.1 * tief
+        beuge, dreh = 0.06 + 0.95 * tief, 0.32 * tief
+        blick, nick = -0.1 * tief, 0.09 + 0.86 * tief
+        hand(-1, -0.24 + 0.13 * tief, 0.84 - 0.73 * tief, 0.06 + 0.3 * tief)
+        hand(1, 0.24 + 0.05 * tief, 0.84 - 0.3 * tief, 0.05 + 0.13 * tief)
+    elif name == "verbeugen":
         griff = fenster(u, 0, 0.219, 0.764, 1)
         f.krempe = fenster(u, 0.214, 0.31, 0.663, 0.766)
         tief = kurve(u, (0, 0), (0.21, 0.045), (0.465, 1), (0.572, 0.951), (0.864, 0))

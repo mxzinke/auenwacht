@@ -507,6 +507,8 @@ pub(super) fn bewegung<'a>(
         Angeln => "angeln",
         Fang => "fang",
         Scheren => "scheren",
+        // A child bends down for a coin or a snowball, not for a crate.
+        Heben | Ablegen if m.wer == Wer::Kind => "aufheben",
         Heben => "heben",
         Ablegen => "ablegen",
         Jaeten => "jaeten",
@@ -541,8 +543,7 @@ pub(super) fn bewegung<'a>(
         OhrenZu => "ohren_zu",
         Kaufen => "kaufen",
         Tot => "sturz_2",
-        // Arms wide, knees soft: the long stride of the run, held.
-        Schlittern => "rennen",
+        Schlittern => "schlittern",
         // A child sits down hard and cries about it, a grown-up measures his length.
         Hinfallen if m.wer == Wer::Kind => "weinen",
         Hinfallen => "sturz_2",
@@ -577,7 +578,8 @@ pub(super) fn bewegung<'a>(
         "jubeln" => "winken",
         "rufen" | "kaufen" | "verkaufen" => "reden",
         "sturz_2" => "sturz",
-        "fangen" => "rennen",
+        "fangen" | "schlittern" => "rennen",
+        "verbeugen" => "neigen",
         "huepfen" | "abschlagen" | "tanzen" => "spielen",
         "spiesslauf" | "bogenlauf" => "rennen",
         "bogengang" | "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => {

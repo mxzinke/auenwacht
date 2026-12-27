@@ -112,7 +112,7 @@ class Kind:
         if tracht["nur"] == "umhang":
             # A cape cut out of the sleeves of the grown-ups hangs in rags on a child.
             index = index[:0]
-            dazu.append(kragen(self, stufe, farbe(tracht["schnitt"][1]), 0.70, [0.022, 0.044][stufe]))
+            dazu.append(kragen(self, stufe, farbe(tracht["schnitt"][1]), 0.70, [0.027, 0.044][stufe]))
         return zusammen(index, stoff, dazu)
 
 
@@ -315,11 +315,12 @@ def straehnen(stoff, teil, stufe, wie, nr, haar, vor):
         weg_ = weg_ / max(np.linalg.norm(weg_), 1e-6) + zufall.normal(0, 0.35, 3)
         # Over the brow it is kept short and to the side, or nobody sees the eyes.
         stirn = p[k, 2] > mitte[2] + 0.055 and p[k, 1] < mitte[1] + 0.055
-        richtung = hinaus * wie["ab"] + weg_ * 0.8
+        # A hood presses it flat.
+        richtung = hinaus * (wie["ab"] if vor < 0 else 0.12) + weg_ * 0.8
         if stirn:
             richtung = hinaus * 0.3 + np.array([np.sign(p[k, 0] + 0.01) * 0.75, 0.1, 0.1])
         richtung /= np.linalg.norm(richtung)
-        lang = wie["lang"] * zufall.uniform(0.7, 1.25) * (0.62 if stirn else 1)
+        lang = min(wie["lang"], 0.036 if vor > 0 else 1) * zufall.uniform(0.7, 1.25) * (0.62 if stirn else 1)
         fall = np.array([0, -0.55, 0]) + weg_ * 0.15
         # It grows out of the head, bends over and hangs.
         t = np.linspace(0, 1, 5 if stufe == 0 else 3)[:, None]
@@ -488,7 +489,10 @@ def kragen(kind, stufe, ton, saum, luft):
             feld[i, k] = radius[da].max(initial=0)
     nah = huelle[huelle[:, 1] > hals - 0.012]
     eng = max(0.066, np.hypot(nah[:, 0], nah[:, 2] - mz).max(initial=0) + 0.004) + 0.004 * np.cos(w)
-    feld = np.maximum(feld + luft, eng + 0.02 * t[:, None])
+    if unten:
+        # Below the cape of the hood that is always worn with it the long one lies close.
+        luft = luft * np.interp(t, [0, 0.35, 0.6], [0.2, 0.62, 1])[:, None]
+    feld = np.maximum(feld + luft, eng + (0.02 * t[:, None] if not unten else -0.004))
     for _ in range(2):
         glatt = (np.roll(feld, 1, 1) + feld * 2 + np.roll(feld, -1, 1)) / 4
         feld = np.maximum(feld, glatt)
@@ -499,7 +503,7 @@ def kragen(kind, stufe, ton, saum, luft):
     if stufe < 2:
         falte = [np.column_stack([np.sin(w) * (eng + a), 0 * w + hals + b + 0.004 * np.sin(3 * w + 1), mz + np.cos(w) * (eng + a)]) for a, b in ((-0.012, 0.010), (0.002, 0.016), (0.011, 0.010))]
         f = feld[-1]
-        ringe = falte + ringe[1:] + [np.column_stack([np.sin(w) * (f + a), 0 * w + saum + b, mz + np.cos(w) * (f + a)]) for a, b in ((0.0015, -0.007), (-0.003, -0.008), (-0.006, 0.004))]
+        ringe = ([] if unten else falte) + ringe[1:] + [np.column_stack([np.sin(w) * (f + a), 0 * w + saum + b, mz + np.cos(w) * (f + a)]) for a, b in ((0.0015, -0.007), (-0.003, -0.008), (-0.006, 0.004))]
     q = np.array(ringe)
     n, tri = gitter(q, True)
     p = q.reshape(-1, 3)
@@ -512,7 +516,12 @@ def kragen(kind, stufe, ton, saum, luft):
     rings = ganz.reshape(len(ringe), e2, 40)
     for _ in range(3):
         rings = (np.roll(rings, 1, 1) + rings * 2 + np.roll(rings, -1, 1)) / 4
-    ganz = rings.reshape(-1, 40) * (1 - oben_)
+    ganz = rings.reshape(-1, 40)
+    # Before the breast and behind the back it hangs from the shoulders, or a swinging arm would pull it into the body.
+    arm = ganz[:, 7:21].copy() * (1 - np.clip((abs(p[:, 0]) - 0.095) / 0.055, 0, 1))[:, None]
+    ganz[:, 7:21] -= arm
+    ganz[:, BRUST] += arm.sum(1)
+    ganz *= 1 - oben_
     ganz[:, HALS] += oben_[:, 0]
     j = np.argsort(-ganz, axis=1)[:, :4]
     g = np.take_along_axis(ganz, j, 1)

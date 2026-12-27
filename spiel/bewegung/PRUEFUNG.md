@@ -133,6 +133,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `nickerchen`, `aufschrecken` | Schlaf bei der Arbeit | 25.12.2026 |
 | `schlafwandeln`, `schlafhalt` | Nachtgeschichten | 25.12.2026 |
 | `spielen`, `huepfen`, `fangen`, `abschlagen` | Kinder | 25.12.2026 |
+| `aufheben` | Kinder bücken sich nach etwas Kleinem oder legen es hin | 27.12.2026 |
+| `schlittern` | auf der Eisbahn, Kinder und Große | 27.12.2026 |
 
 ### Kampf und Diebe
 

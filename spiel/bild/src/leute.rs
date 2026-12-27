@@ -713,11 +713,9 @@ impl Leute {
                 f.spieler.seek(0.);
             }
             let wartet = m.haltung == Haltung::Stehen && m.eimer || am_karren;
-            // On the ice the run goes on to its longest stride and stays in it.
-            let gleitet = m.haltung == Haltung::Schlittern && c.dauer > 0. && ((f.seit / c.dauer).fract() - GLEITEN).abs() < 0.05;
             // Down in a hurry, and hands and feet still find every rung.
             let lauf = if wand { lauf * f.ausguck.as_ref().map_or(1., |a| a.eile) } else { lauf };
-            let lauf = if wartet || gleitet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
+            let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
             }
