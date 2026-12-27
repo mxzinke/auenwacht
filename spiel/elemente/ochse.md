@@ -56,7 +56,8 @@ Gemeinsames, das auch andere trifft: Atem im Winter (Schaf, Hund, Katze, Schwein
 - Enge Gasse, Acker, Hof: ist bis auf 4 m um den Wagen eine Wand oder ein Zaun, wendet das Gespann wie früher auf der Stelle, der Ochse geht dabei durch den eigenen Wagen (`wohnhaus`, Gasse neben der Backstube, -43 -4). Vorschlag: für Gespanne Wege suchen, die nicht zurückführen.
 - Der Fuhrmann geht beim Wenden durch sein eigenes Gespann, `am_wagen()` nimmt es aus.
 - Ecken: Ochse und Wagen streifen Backstube, Burg und Lager um 0,2 bis 0,6 m, in drei Tagen einige Sekunden (`--example gespann`). Vorschlag: breitere Wege für Gespanne in `weg.rs`.
-- Zieht der Ochse durch eine Kurve, rutscht ab und zu ein Huf bis 18 cm (`suche 90`: 16 von 1606 Tritten aller Tiere über 2 cm). Vorschlag: im Takt auch die Drehung mitzählen, `gespann.rs`.
+- Zieht der Ochse durch eine Kurve, rutscht ab und zu ein Huf bis 18 cm (`suche 90`: 3 von 6 Tritten beim Drehen im Zug, geradeaus 3 von 22 bis 3,4 cm). Vorschlag: im Takt auch die Drehung mitzählen, `gespann.rs`.
 - Dunkle Tiere wirken nachts heller als am Tag, das Himmelslicht am Rand des Fells ist stark. Betrifft alle Tiere, `fell.gdshader`.
 - In der fernsten Stufe (300 Dreiecke) reißt der Schwanz ab. Vorschlag: ihn dort weglassen oder als Streifen anhängen.
+- Die Bildrate ist nicht mit `passe` gemessen.
 - Der Pflug lehnt nur am Haus, niemand pflügt damit.
