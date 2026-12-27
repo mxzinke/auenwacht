@@ -292,12 +292,13 @@ impl Land {
         let nah = (0..self.hoehe.len()).map(|k| (k, abstand(ecke(k), BURG))).filter(|k| k.1 < WEIT);
         // A brook beside it keeps its bed.
         let nah: Vec<(usize, f32)> = nah.filter(|&(k, weit)| weit < RAND || !self.am_bach(ecke(k), 1.2)).collect();
-        let platz = || nah.iter().filter(|k| k.1 < RAND).map(|k| self.hoehe[k.0]);
-        let (tief, hoch) = platz().fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+        let platz = |weit: f32| nah.iter().filter(move |k| k.1 < weit).map(|k| self.hoehe[k.0]);
+        // Inside the wall alone it shows whether that is done: from outside the bank of a brook may reach its foot.
+        let (tief, hoch) = platz(RAND - 1.).fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
         if hoch - tief < 0.05 {
             return;
         }
-        let soll = (platz().sum::<f32>() / platz().count() as f32).max(0.9);
+        let soll = (platz(RAND).sum::<f32>() / platz(RAND).count() as f32).max(0.9);
         for (k, weit) in nah {
             self.hoehe[k] += (soll - self.hoehe[k]) * (1. - stufe(RAND, WEIT, weit));
         }
