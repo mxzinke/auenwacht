@@ -261,6 +261,8 @@ const JUNGHOLZ: f32 = 2000.;
 const IMMERGRUEN: f32 = 3500.;
 const PENDEL: f32 = 3800.;
 const LOSE: f32 = 840.;
+/// A sail of the mill, see `Werk::segel`.
+const SEGEL: f32 = -600.;
 /// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
 pub const FAHNE: f32 = -4000.;
 impl Netz {
@@ -434,6 +436,16 @@ impl Werk {
         let (marke, fuss) = (blatt.map_or(IMMERGRUEN, |nr| JUNGHOLZ + 10. * (nr % 148) as f32), self.ursprung.1 + fuss);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [marke + u[0].clamp(-4., 4.), (p[1] - fuss).max(0.)]);
+        }
+    }
+    /// The cloth of a mill's sail, laced to its stock through the origin. Each corner carries how far it lies from there along `quer`:
+    /// haus.gdshader rolls it up to the stock or lets it out again (`bluete`).
+    pub fn segel(&mut self, quer: V, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| n.stoff == Tuch).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| n.stoff == Tuch) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [SEGEL + V(p[0], p[1], p[2]).punkt(quer), 0.]);
         }
     }
     /// Straw and ears that tremble: `kraft` says how far each corner goes with the wind, 0.45 as far as an ear does.
