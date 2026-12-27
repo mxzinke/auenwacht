@@ -44,9 +44,28 @@ pub(crate) fn einstellungen_sichern(eilt: bool) {
         godot_warn!("Einstellungen: {e}");
     }
 }
-/// Whether the full screen has to be asked for again, at most every two seconds. None: long enough after the start, from here the player decides.
-fn nochmal(uhr: f32, mal: u32, voll: bool, vorn: bool) -> Option<bool> {
-    (uhr <= 14.).then_some(!voll && vorn && uhr > 2. * (mal + 1) as f32)
+/// Watches over the full screen that was asked for at the start.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Vollbild {
+    /// Seconds since the game stands there finished. On a new Mac it takes minutes until then, and the screen can be lost at the end of them.
+    uhr: f32,
+    seit: f32,
+    mal: u32,
+}
+impl Vollbild {
+    /// Whether it has to be asked for again, at most every two seconds and not forever. None: from here the player decides.
+    fn nochmal(&mut self, dt: f32, laedt: bool, voll: bool, vorn: bool) -> Option<bool> {
+        self.seit += dt;
+        self.uhr += if laedt { 0. } else { dt };
+        if self.uhr > 14. || self.mal > 6 {
+            return None;
+        }
+        let ruf = !voll && vorn && self.seit > 2.;
+        if ruf {
+            (self.seit, self.mal) = (0., self.mal + 1);
+        }
+        Some(ruf)
+    }
 }
 impl Spiel {
     /// What the player has set, for the village that is there. The menu works before there is one.
@@ -108,17 +127,13 @@ impl Spiel {
     /// A Mac takes the full screen back if something else stood in front of the game at that moment, and leaves a small window behind.
     /// So it is asked for again as soon as the game is in front. Later it is the player who leaves it.
     pub(crate) fn halte_vollbild(&mut self, dt: f32) {
-        let Some((uhr, mal)) = self.vollbild else { return };
-        let uhr = uhr + dt;
+        let Some(mut wache) = self.vollbild else { return };
         let vorn = self.base().get_window().is_some_and(|f| f.has_focus());
-        self.vollbild = match nochmal(uhr, mal, self.fenster() == 0, vorn) {
-            None => None,
-            Some(false) => Some((uhr, mal)),
-            Some(true) => {
-                self.stelle_fenster(0);
-                Some((uhr, (uhr / 2.) as u32))
-            }
-        };
+        let ruf = wache.nochmal(dt, self.dunkel.is_some() || self.hinter_vorhang(), self.fenster() == 0, vorn);
+        self.vollbild = ruf.map(|_| wache);
+        if ruf == Some(true) {
+            self.stelle_fenster(0);
+        }
     }
     pub(crate) fn fenster(&self) -> usize {
         let Some(f) = self.base().get_window() else { return 0 };
@@ -134,15 +149,20 @@ impl Spiel {
 }
 #[test]
 fn ein_verlorenes_vollbild_kommt_wieder_wenn_das_spiel_vorn_ist() {
-    let (mut uhr, mut mal, mut rufe) = (0., 0, vec![]);
-    // Lost at the start, something else is in front for five seconds, and the second call is lost as well.
-    while let Some(ruf) = nochmal(uhr, mal, rufe.len() > 1, uhr > 5.) {
-        if ruf {
-            mal = (uhr / 2.) as u32;
-            rufe.push(uhr as i32);
+    let spiel = |laden: f32| {
+        let (mut wache, mut t, mut rufe) = (Vollbild::default(), 0., vec![]);
+        // Lost, something else is in front for five seconds, and the second call is lost as well.
+        while let Some(ruf) = wache.nochmal(0.1, t < laden, rufe.len() > 1, t > laden + 5.) {
+            if ruf {
+                rufe.push((t - laden) as i32);
+            }
+            t += 0.1;
         }
-        uhr += 0.1;
-    }
-    assert_eq!(rufe, [5, 6]);
-    assert_eq!(nochmal(3., 0, true, true), Some(false), "das volle Bild bleibt in Ruhe");
+        rufe
+    };
+    assert_eq!(spiel(0.), [5, 7]);
+    assert_eq!(spiel(180.), [5, 7], "auch nach drei Minuten Laden");
+    let mut wache = Vollbild::default();
+    assert_eq!(wache.nochmal(3., false, true, true), Some(false), "das volle Bild bleibt in Ruhe");
+    assert!((0..200).filter(|_| wache.nochmal(1., true, false, true) == Some(true)).count() < 8, "wer es nicht will, hat irgendwann Ruhe");
 }
