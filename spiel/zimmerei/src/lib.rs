@@ -12,6 +12,7 @@ mod fachwerk;
 mod fahne;
 mod fest;
 mod festzeit;
+pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
 mod haus;
@@ -33,6 +34,7 @@ mod spuren;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
+pub mod wald;
 mod wappen;
 mod weberei;
 mod wehr;
@@ -52,7 +54,7 @@ pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
-pub use platz::VORPLATZ;
+pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
 pub use weberei::{webrolle, webstueck};
 use werk::*;
@@ -359,7 +361,7 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
     use std::collections::HashMap;
     let ecke = |n: &Netz, i: u32| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]);
     let feld = |x: f32| (x * 2.).floor() as i32;
-    let mut decken: HashMap<(i32, i32), Vec<[V; 3]>> = HashMap::new();
+    let mut decken: HashMap<(i32, i32), Vec<([V; 3], bool)>> = HashMap::new();
     for n in netze.iter().filter(|n| n.stoff != Pflanze) {
         for d in n.index.as_chunks::<3>().0 {
             let p = d.map(|i| ecke(n, i));
@@ -371,14 +373,14 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             let ((x0, x1), (z0, z1)) = (spanne(p.map(|p| p.0)), spanne(p.map(|p| p.2)));
             for x in x0..=x1 {
                 for z in z0..=z1 {
-                    decken.entry((x, z)).or_default().push(p);
+                    decken.entry((x, z)).or_default().push((p, n.stoff == Balken));
                 }
             }
         }
     }
-    let zu = |q: V, luft: f32| {
+    let ueber = |q: V, luft: f32, latten: bool| {
         decken.get(&(feld(q.0), feld(q.2))).is_some_and(|v| {
-            v.iter().any(|[a, b, c]| {
+            v.iter().filter(|d| latten || !d.1).any(|([a, b, c], _)| {
                 let k = |u: &V, v: &V| (v.0 - u.0) * (q.2 - u.2) - (v.2 - u.2) * (q.0 - u.0);
                 let (r, s, t) = (k(b, c), k(c, a), k(a, b));
                 let summe = r + s + t;
@@ -386,6 +388,7 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             })
         })
     };
+    let zu = |q: V, luft: f32| ueber(q, luft, true);
     netze
         .iter()
         .map(|n| {
@@ -401,7 +404,8 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
                 }
                 if n.getreten(f[0][0] as usize) {
                     // Beaten earth decides at every corner: the edge of the snow lies soft across its faces, see haus.gdshader.
-                    f.iter().flatten().for_each(|&i| aus[i as usize] = zu(ecke(n, i), 0.2));
+                    // A single timber above keeps nothing off it.
+                    f.iter().flatten().for_each(|&i| aus[i as usize] = ueber(ecke(n, i), 0.2, false));
                     continue;
                 }
                 let proben = f.iter().flat_map(|d| {
@@ -474,6 +478,18 @@ impl Bau {
                 rein(p);
             }
         }
+    }
+    /// The painted board on its bracket, for haus.gdshader: where it hangs, then whole centimetres down from there and behind the
+    /// point the metres to each side. Below zero if it is turned the other way, see `zunft::quer`.
+    pub fn schild(&self) -> Option<[f32; 4]> {
+        let orte = || self.schild[0].iter().flat_map(|(i, r)| &self.nah[*i].ort[r.clone()]);
+        let rand = |a: usize| orte().fold((f32::MAX, f32::MIN), |(k, g), p| (k.min(p[a]), g.max(p[a])));
+        orte().next()?;
+        let [x, y, z] = [0, 1, 2].map(rand);
+        let (mitte, hier) = ([(x.0 + x.1) / 2., y.1, (z.0 + z.1) / 2.], zunft::richtung(x.0));
+        let quer = zunft::quer(hier);
+        let breit = orte().map(|p| ((p[0] - mitte[0]) * quer.0 + (p[2] - mitte[2]) * quer.2).abs()).fold(0., f32::max);
+        Some([mitte[0], mitte[1], mitte[2], hier * (((y.1 - y.0) * 100.).ceil() + (breit + 0.03).min(0.99))])
     }
     /// How high it reaches over each square metre of its plot and one row around, row by row from the back left.
     pub fn hoehen(&self) -> (usize, Vec<f32>) {
@@ -589,6 +605,28 @@ mod tests {
                 let (vorher, jetzt) = (weit(&baue(art, saat * 7919 + 3)), weit(&m));
                 for (p, q) in vorher.iter().zip(&jetzt) {
                     assert!((0..3).all(|k| (p[k] - q[k] - vorher[0][k] + jetzt[0][k]).abs() < 1e-4));
+                }
+            }
+        }
+    }
+    /// What swings in the wind is the whole board and nothing beside it: same bounds as in haus.gdshader.
+    #[test]
+    fn nur_das_schild_schwingt() {
+        for art in [Backstube, Schmiede, Gaestehaus, Taverne, Braukeller, Fischer, Saege, Muehle, Weide, Salzerei, Tor] {
+            for eng in [None, Some(0.1)] {
+                let mut m = baue(art, 1);
+                m.schmiege([eng, eng, None, None]);
+                let s = m.schild().unwrap();
+                let quer = zunft::quer(s[3].signum());
+                for (i, n) in m.nah.iter().enumerate() {
+                    for (k, p) in n.ort.iter().enumerate() {
+                        let d = [0, 1, 2].map(|a| p[a] - s[a]);
+                        let (laengs, dick) = ((d[0] * quer.0 + d[2] * quer.2).abs(), (d[2] * quer.0 - d[0] * quer.2).abs());
+                        let drin = d[1] < 0.01 && d[1] > -0.01 * s[3].abs().floor() - 0.02 && laengs < s[3].abs().fract() && dick < 0.1;
+                        let eigen = m.schild[0].iter().any(|(j, r)| *j == i && r.contains(&k));
+                        // The bracket right above the hook hardly moves.
+                        assert!(eigen == drin || !eigen && d[1] > -0.12, "{art:?} {eng:?} {:?} {d:?} {s:?}", n.stoff);
+                    }
                 }
             }
         }

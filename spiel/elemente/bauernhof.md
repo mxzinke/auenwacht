@@ -6,7 +6,7 @@ Umfasst: `Art::{Bauernhof, Weide, Ochsenstall}`, `Zier::{Heuhaufen, Misthaufen, 
 
 ## Wo im Code
 - Haus: `langhaus` in `zimmerei/src/dorf.rs`. Ochsenstall, Weide, Unterstand, Tröge, Tenne: `zimmerei/src/land.rs`.
-- Alles, was in Haufen liegt: `zimmerei/src/heu.rs`. `Huegel` ist die Form, `haufen` das Heu, `krippe` das Futter, `mist` der Mist. `Werk::lose` markiert, was an den Seiten keinen Schnee hält, `Werk::wasser` das Wasser im Trog.
+- Alles, was in Haufen liegt: `zimmerei/src/heu.rs`. `Huegel` ist die Form, `haufen` das Heu, `krippe` das Futter, `mist` der Mist. `Werk::geschuettet` markiert, was an den Seiten keinen Schnee hält, `Werk::wasser` das Wasser im Trog.
 - Zaun: `zaunfeld`, `zaunpfosten`, `torpfosten`, `fluegel`, `latte` in `land.rs`. Je Stoß steht ein Pfosten. Das Tor ist in der Mitte der Front und zwei Felder breit; bei ungerader Zahl (Weide: 7) bleibt von den Nachbarfeldern je die halbe Länge. Dieselbe Rechnung steht in `Bau::feldzaun` (`regeln/src/hof.rs`) und `doppelte_zaeune` (`regeln/src/bauen.rs`): zusammen ändern.
 - Zäune, Haufen und Tenne am Haus: `hof_roh` und `tenne_suchen` in `regeln/src/hof.rs`, gezeichnet in `bild/src/hof.rs`. Das Tor schwingt in `bild/src/haeuser.rs`.
 - Kahler Boden an Trog, Tor und Unterstand: `WEIDE_KAHL` in `landschaft/src/boden.rs`. `kraut.rs` lässt dort die Büschel weg.
@@ -36,7 +36,7 @@ hang      | hof-steil | uhr 1 11 1; trocken; warte 12; am 289 0 0 20 20 .4
 
 ## Bewegung
 - Die Torflügel der Weide schwingen nach innen, sobald jemand auf 2,4 m heran ist, und fallen danach zu. Die am Acker stehen offen.
-- Der Mist dampft: im Winter den ganzen Tag, im Frühling und Herbst nachts und bis 10 Uhr, im Sommer nur vor 7. Es ist der Dampf vom Kochkessel, dünner gestellt (`mistdampf` in `bild/src/hof.rs`). Zu sehen bis 60 m.
+- Der Mist dampft: im Winter den ganzen Tag, im Frühling und Herbst nachts und bis 10 Uhr, im Sommer nur vor 7. Er steht als `Qualm::Mist` in `FAHNEN` (`bild/src/haeuser/rauch.rs`), wann er steigt, sagt `Hoefe::zeige` in `bild/src/hof.rs`. Zu sehen bis 60 m.
 - Übers Wasser im Trog ziehen Streifen, mit dem Wind schneller. Jeder Tropfen malt einen Ring.
 - Still stehen Heu, Zaun, Seile und Tenne.
 
@@ -50,7 +50,7 @@ hang      | hof-steil | uhr 1 11 1; trocken; warte 12; am 289 0 0 20 20 .4
 | Hang | Zaun, Tor und Füße folgen dem Boden, Dach und Trog bleiben gerade. Wie weit das Dach reicht, steht in `am_hang`: Wer den Unterstand größer baut, ändert es dort mit | hang |
 | Nachbarn | Wo zwei Felder aneinander liegen, steht ein Zaun. Die Tenne liegt nie auf dem Trog der Schweine, in alten Dörfern zieht sie um fünf Uhr früh um | alles |
 
-Dreiecke, vorher und jetzt: Weide 14 963 und 15 843, Ochsenstall 13 388 und 13 672, Acker 5 363 und 8 804 (die Vogelscheuche), Bauernhof 25 928 und 26 180. Mit `passe` abwechselnd gegen den alten Shader gemessen, Stand `hof`, Weide im Regen aus 26 m, »Chip«, sechs bis neun Spiele nebenher: 87,0 und 86,6 statt 86,4 und 82,9 ms. Der Unterschied liegt nah am Rauschen, null ist er nicht sicher.
+Dreiecke, vorher und jetzt: Weide 14 963 und 15 843, Ochsenstall 13 388 und 13 672, Acker 5 363 und 8 804 (die Vogelscheuche), Bauernhof 25 928 und 26 180. Mit `passe` abwechselnd gegen den alten Shader, Weide im Regen aus 26 m in 2560x1664, »Chip«: alt 209,5 und 210,6, neu 210,6 ms.
 
 `fuellung` und `zaunpfosten` stehen auch um die Gärten der Wohnhäuser, `heu::haufen` auch im Burghof (`innenhof.rs`), `trog` auch im Ochsenstall. Die Zweige für `UV.y` unter -450 in `haus.gdshader` treffen nur Heu, Mist und Trogwasser.
 

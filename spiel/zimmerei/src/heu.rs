@@ -153,7 +153,7 @@ pub fn haufen(w: &mut Werk, p: V, f: f32, art: usize) {
     let h = Huegel { p, x: k.weit, z: k.weit, hoch: k.hoch, beule: k.beule, grob: 0., neigt: nach, eck: 2., profil: k.profil, los };
     // Darker at the foot, where the damp climbs up.
     let fern = if w.nah { 0.92 } else { 1.05 };
-    w.lose(Stroh, |w| h.haut(w, f, Stroh, |a, t| HEU * ((0.7 + 0.42 * (t * 2.2).min(1.) + 0.07 * (7. * a + 9. * t).sin()) * fern)));
+    w.geschuettet(Stroh, |w| h.haut(w, f, Stroh, |a, t| HEU * ((0.7 + 0.42 * (t * 2.2).min(1.) + 0.07 * (7. * a + 9. * t).sin()) * fern)));
     let oben = h.punkt(0., 1.);
     match k.dazu {
         Dazu::Stange => w.balken(f, Balken, EICHE * 1.3, oben - Y * 0.2, oben + V(0.015, 0.17, 0.01), 0.055, 0.055),
@@ -168,7 +168,7 @@ pub fn haufen(w: &mut Werk, p: V, f: f32, art: usize) {
     if !w.nah {
         return;
     }
-    w.lose(Stroh, |w| h.wische(w, f, Stroh, 96, [0.12, 0.97], [0.3, 0.075], HEU * 1.12));
+    w.geschuettet(Stroh, |w| h.wische(w, f, Stroh, 96, [0.12, 0.97], [0.3, 0.075], HEU * 1.12));
     if k.dazu == Dazu::Seile {
         for (i, a) in [los[1], los[1] + 1.75].into_iter().enumerate() {
             let punkt = |s: f32| {
@@ -202,11 +202,11 @@ pub fn haufen(w: &mut Werk, p: V, f: f32, art: usize) {
 pub fn krippe(w: &mut Werk, p: V, [x, z]: [f32; 2], rand: f32) {
     let los: [f32; 4] = std::array::from_fn(|_| w.los.zw(0., TAU));
     let h = Huegel { p: p + Y * (rand - 0.13), x, z, hoch: 0.34, beule: 0.1, grob: 0., neigt: X * 0., eck: 9., profil: RUND, los };
-    w.lose(Stroh, |w| h.haut(w, 1., Stroh, |a, t| HEU * (0.62 + 0.5 * t + 0.06 * (5. * a + 8. * t).sin())));
+    w.geschuettet(Stroh, |w| h.haut(w, 1., Stroh, |a, t| HEU * (0.62 + 0.5 * t + 0.06 * (5. * a + 8. * t).sin())));
     if !w.nah {
         return;
     }
-    w.lose(Stroh, |w| h.wische(w, 1., Stroh, 70, [0.3, 0.99], [0.26, 0.06], HEU * 1.15));
+    w.geschuettet(Stroh, |w| h.wische(w, 1., Stroh, 70, [0.3, 0.99], [0.26, 0.06], HEU * 1.15));
     for j in 0..26 {
         // Pulled out by a muzzle and left hanging.
         let s = if j % 3 == 0 { -1. } else { 1. };
@@ -216,13 +216,13 @@ pub fn krippe(w: &mut Werk, p: V, [x, z]: [f32; 2], rand: f32) {
         w.brett(1., ton, m - aus * 0.7 + Y * 0.05, m + aus, 0.011);
     }
 }
-/// Straw and dung from the stable between two boards. It is warm inside: snow does not stay on it (`Werk::lose`), and on a cold
+/// Straw and dung from the stable between two boards. It is warm inside: snow does not stay on it (`Werk::geschuettet`), and on a cold
 /// morning it steams, see bild::hof.
 pub fn mist(w: &mut Werk) {
     const MIST: V = V(0.27, 0.15, 0.066);
     let los: [f32; 4] = std::array::from_fn(|_| w.los.zw(0., TAU));
     let h = Huegel { p: V(0.03, 0., 0.02), x: 0.84, z: 0.78, hoch: 0.62, beule: 0.2, grob: 0.13, neigt: V(0.06, 0., -0.08), eck: 2.6, profil: RUND, los };
-    w.lose(Erde, |w| h.haut(w, 0.4, Erde, |a, t| MIST * (0.8 + 0.35 * t + 0.2 * (3. * a + 11. * t).sin() * (4. * a - 5. * t).cos())));
+    w.geschuettet(Erde, |w| h.haut(w, 0.4, Erde, |a, t| MIST * (0.8 + 0.35 * t + 0.2 * (3. * a + 11. * t).sin() * (4. * a - 5. * t).cos())));
     if !w.nah {
         return;
     }
@@ -235,7 +235,7 @@ pub fn mist(w: &mut Werk) {
         w.pfahl(0.2, e - Y * 0.2, 0.74, 0.09);
     }
     // Forkfuls that have not yet sunk in, and some that rolled down.
-    w.lose(Erde, |w| {
+    w.geschuettet(Erde, |w| {
         for j in 0..16 {
             let a = j as f32 * 2.4 + 0.7;
             let t = if j < 6 { 0.04 } else { w.los.zw(0.2, 0.95) };

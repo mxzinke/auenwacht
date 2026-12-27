@@ -11,6 +11,8 @@ uniform vec2 mass = vec2(1440.0, 900.0);
 /// Side and middle of the sheet in points.
 uniform float seite = 640.0;
 uniform vec2 mitte = vec2(720.0, 450.0);
+/// Whether the sheet lies in a book: then there is the back of it below.
+uniform float buch = 0.0;
 /// The way of the cart over the sheet, 0 to 1 across it.
 uniform vec2 weg_a = vec2(0.05, 0.86);
 uniform vec2 weg_b = vec2(0.52, 0.98);
@@ -66,8 +68,19 @@ vec3 lege(vec2 p, vec2 q, out float blatt) {
 	vec2 r = abs(q - 0.5) - 0.5;
 	float rand = max(r.x, r.y) + riss;
 	vec2 s = abs(q - 0.5 - vec2(0.012, 0.016)) - 0.5;
-	c *= mix(1.0, 0.35, smoothstep(0.035, -0.01, max(s.x, s.y)));
+	c *= mix(1.0, 0.35, smoothstep(0.035, -0.01, max(s.x, s.y) - 0.0225 * buch));
 	float px = 1.0 / seite;
+	if (buch > 0.0) {
+		// Leather all around, and on it the edges of the other leaves.
+		vec2 b = abs(q - 0.5) - 0.5225;
+		float deckel = max(b.x, b.y);
+		float korn = rausch(q * 95.0) * 0.6 + rausch(q * 210.0) * 0.4;
+		vec3 leder = vec3(0.30, 0.125, 0.075) * (0.70 + 0.55 * korn) * mix(0.55, 1.0, smoothstep(0.0, -0.008, deckel));
+		c = mix(c, leder, smoothstep(px, -px, deckel));
+		float lagen = max(b.x, b.y) + 0.011;
+		vec3 rand_blatt = vec3(0.70, 0.58, 0.40) * (0.62 + 0.38 * step(0.45, fract(lagen * 230.0)));
+		c = mix(c, rand_blatt, smoothstep(px, -px, lagen));
+	}
 	blatt = smoothstep(px, -px, rand);
 	if (blatt > 0.0) {
 		float fleck = wolke(q * 4.0 + 11.0);

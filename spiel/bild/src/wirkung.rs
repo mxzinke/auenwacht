@@ -43,7 +43,7 @@ pub struct Wirkung {
     takt: u32,
     flug: Gd<GpuParticles3D>,
     schatten: Gd<MultiMesh>,
-    guesse: crate::guss::Guesse,
+    pub guesse: crate::guss::Guesse,
 }
 struct Art {
     name: &'static str,
@@ -62,7 +62,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 17] = [
+const ARTEN: [Art; 18] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -78,6 +78,7 @@ const ARTEN: [Art; 17] = [
     Art { weich: true, ..art("mehl", [0.96, 0.94, 0.88, 0.3], 5, 0.8, 0.16, (0.1, 0.45), 75., -0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
     Art { weich: true, ..art("dampf", [0.93, 0.95, 0.97, 0.34], 16, 2.2, 0.42, (0.35, 1.), 42., 0.35) },
+    Art { weich: true, ..art("schwaden", [0.9, 0.92, 0.94, 0.42], 12, 3.2, 1.3, (0.5, 1.6), 38., 0.5) },
     art("korn", [0.93, 0.7, 0.3, 1.], 26, 0.55, 0.016, (0.3, 1.1), 85., -7.),
     art("splitter", [0.62, 0.58, 0.52, 1.], 12, 0.7, 0.036, (0.9, 2.6), 48., -9.),
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
@@ -118,6 +119,8 @@ impl Wirkung {
         flug.set_process_material(&prozess);
         let mut staub = ShaderMaterial::new_gd();
         staub.set_shader(&load::<Shader>("res://shader/stieben.gdshader"));
+        // Before a tree dust is painted after its leaves, or they would swallow it.
+        staub.set_render_priority(1);
         staub.set_shader_parameter("rausch", &crate::haeuser::rausch().to_variant());
         let mut flocke = QuadMesh::new_gd();
         flocke.set_material(&staub);
@@ -127,7 +130,7 @@ impl Wirkung {
             .iter()
             .map(|a| {
                 let mut m = ParticleProcessMaterial::new_gd();
-                m.set_direction(Vector3::new(0., 0.75, 1.));
+                m.set_direction(if a.name == "schwaden" { Vector3::UP } else { Vector3::new(0., 0.75, 1.) });
                 m.set_spread(a.streu);
                 m.set_param_min(P::INITIAL_LINEAR_VELOCITY, a.tempo.0);
                 m.set_param_max(P::INITIAL_LINEAR_VELOCITY, a.tempo.1);
@@ -251,6 +254,11 @@ impl Wirkung {
             self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.032);
         }
     }
+    fn schwimmer(&self, bei: Vector3) -> Option<Vector3> {
+        let alle = self.wurzel.get_tree().get_nodes_in_group("schwimmer");
+        let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
+        orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
+    }
     pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
         use regeln::leute::{Fuhre, Haltung};
         use regeln::natur::Natur;
@@ -300,8 +308,12 @@ impl Wirkung {
                 q.y = welt.land.y([q.x, q.z]) + 0.09;
                 self.sende(Staub::Weg, q, Vector3::UP * 0.12 - vor * 0.10, 1.25, 0.3 + breit * 0.64);
             }
-            if m.haltung == Haltung::Angeln && lauf % 25 == 0 {
-                let mut q = p + vor * 2.15;
+            if m.haltung == Haltung::Angeln && lauf % 90 == 0 {
+                // Where the float lies, not where a rod of average length would end.
+                let mut q = p + vor * 1.8;
+                if let Some(s) = self.schwimmer(q) {
+                    q = s;
+                }
                 if welt.land.y([q.x, q.z]) < 0. && welt.eisdicke([q.x, q.z]) <= 0. {
                     q.y = 0.02;
                     self.spritze(q);
@@ -350,10 +362,18 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
-                        (regeln::Art::Saege, "bock") if self.takt % 3 == 0 && tut(b.id, Haltung::Saegen) => {
-                            for _ in 0..5 {
-                                let v = Vector3::new(self.z() - 0.5, self.z() + 0.38, self.z() - 0.5);
-                                self.sende(Staub::Saegemehl, p, v, 0.48, 0.028);
+                        (regeln::Art::Saege, "bock") => {
+                            // It trickles from under the trunk where the teeth are, while they go down.
+                            let saeger = welt.leute.iter().find(|m| m.arbeit == Some(b.id) && regeln::werk::saegt(m).is_some_and(|s| s.1 > 0.));
+                            let Some((q, zeit)) = saeger.and_then(|m| Some((leute.ort(m.id)?, leute.zeit(m.id)?))) else { continue };
+                            if (zeit * 3. / 4.2).fract() > 0.55 {
+                                continue;
+                            }
+                            let ort = q + h.lage.basis * Vector3::new(0.09, 0.71, -0.68);
+                            for _ in 0..9 {
+                                let v = h.lage.basis * Vector3::new(0.35 * self.z() - 0.3, -0.5 * self.z(), 0.5 * self.z() - 0.25);
+                                let o = ort + Vector3::UP * (0.12 * self.z() - 0.07);
+                                self.sende(Staub::Saegemehl, o, v, 0.36, 0.015);
                             }
                         }
                         _ => {}
@@ -501,7 +521,7 @@ impl Wirkung {
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(0.98, 0.9), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
-                "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
+                "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
                     self.wirf("splitter", vor(1., 0.56), s.blick + PI);
                     self.wirf("kehricht", vor(0.95, 0.5), s.blick + PI);
@@ -509,6 +529,13 @@ impl Wirkung {
                 "zisch" => {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);
                     self.wirf("wasser", vor(0.95, 0.5), s.blick);
+                }
+                // A bucket into the flames: most of it comes back as steam.
+                "loescht" => {
+                    for k in 0..3 {
+                        let weg = Vector3::new(self.z() - 0.5, 0.4 * k as f32, self.z() - 0.5);
+                        self.wirf("schwaden", s.ort + weg * 0.6, 2.1 * k as f32);
+                    }
                 }
                 "flegel" => {
                     self.wirf("halm", vor(1.7, 0.12), s.blick);

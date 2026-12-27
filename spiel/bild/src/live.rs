@@ -10,6 +10,7 @@
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
 //!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
 //!                      tempo 0 before it, or the rules move it on
+//!   brand ID|KIND FIRE [DAMAGE]   sets a roof on fire (0-1), or puts it out; DAMAGE (0-1): what has burnt already
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wahl haus ID|KIND, wahl mensch WHO, wahl platz X Z, wahl ader N, wahl gebiet X Z, wahl nichts     chosen without a click
 //!   modus schau|wache|abriss|mauer|karte, modus bau|reihe KIND, modus revier HOUSE, modus versetzen WHO, modus ware NAME   what the
@@ -21,6 +22,8 @@
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
 //!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
 //!   gewitter, schneefall   forward to the next one by day, as regen does
+//!   auftritt SECONDS [WIND WET SNOW NIGHT]   the painted town and the board at this moment of the long opening, held still, until the
+//!                      next stand; the four numbers (0-1, wind up to 2.2) are the weather the board hangs in. Without a number it goes
 //!   merke FILE         village, camera and speed, to go on after a new start
 //!   nachladen PATH     a changed picture or shape, takes effect with neu
 //!   frisch             changed shaders (happens before every batch as well)
@@ -53,6 +56,7 @@ pub struct Live {
     /// The file the village came from.
     stand: String,
     suche: Option<Suche>,
+    auftritt: Option<(vorhang::Vorhang, auftritt::Auftritt)>,
 }
 /// Two pairs of eyes, one for the rules and one for feet and hands in the picture.
 struct Suche {
@@ -79,7 +83,7 @@ impl Live {
         ohr.set_nonblocking(true).ok()?;
         // Large things stay in memory, or every other village would read them from the disk again.
         let halt = ["leute/leute.glb", "leute/tiere.glb", "leute/geraete.glb", "leute/waren.glb"].iter().filter_map(|p| formen::lade::<Resource>(&format!("res://{p}"))).collect();
-        Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt, stand: String::new(), suche: None })
+        Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt, stand: String::new(), suche: None, auftritt: None })
     }
     pub fn sucht_alle(&self) -> bool {
         self.suche.as_ref().is_some_and(|s| s.alle)
@@ -180,6 +184,7 @@ impl Spiel {
         match z[0].as_str() {
             "stand" => match std::fs::read_to_string(&rest).map_err(|e| e.to_string()).and_then(|t| Welt::laden(&t)) {
                 Ok(w) => {
+                    self.live.iter_mut().for_each(|l| l.auftritt = None);
                     self.teile.iter_mut().for_each(|t| t.natur.zwinge(|z| *z = Default::default()));
                     // Another season is another wardrobe.
                     let kleider = self.welt.jahreszeit() == w.jahreszeit();
@@ -242,6 +247,23 @@ impl Spiel {
                 if let Ok(w) = Welt::laden(&FileAccess::get_file_as_string("res://titel.json").to_string()) {
                     self.beginne(w, ablage::Partie::Schaustadt, |_| ());
                     self.blatt = Some(tafel::Blatt::Titel);
+                    // The eye begins its swaying anew, so the town lies exactly under its painting.
+                    self.titel_seit = self.uhr;
+                }
+            }
+            "auftritt" => {
+                self.live.iter_mut().for_each(|l| l.auftritt = None);
+                let g = self.base().get_viewport().map_or(Vector2::new(1440., 900.), |v| v.get_visible_rect().size);
+                if z.len() > 1 {
+                    let mut a = auftritt::Auftritt::neu(false, 1);
+                    a.haelt(g, zahl(1), auftritt::Luft { tag: 1. - zahl(5), wind: zahl(2), nass: zahl(3), schnee: zahl(4) });
+                    let mut v = vorhang::Vorhang::titel(false);
+                    self.base_mut().add_child(&v.schicht());
+                    self.base_mut().add_child(&a.schicht());
+                    v.stelle();
+                    if let Some(l) = &mut self.live {
+                        l.auftritt = Some((v, a));
+                    }
                 }
             }
             // Everything a game needs to go on where it was, for a new start with a new library.
@@ -371,6 +393,13 @@ impl Spiel {
                 Some(w) => (w.offen, w.schaden, w.bruch) = (zahl(2), zahl(3), zahl(3) >= 1.),
                 None => godot_print!("SPUR ERROR tor: keines hat die Nummer {rest}"),
             },
+            "brand" => {
+                let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
+                match self.welt.bauten.iter_mut().find(gleich) {
+                    Some(b) => (b.brand, b.schaden) = (zahl(2), zahl(3)),
+                    None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
+                }
+            }
             "wind" | "nebel" | "schnee" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {

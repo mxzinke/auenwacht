@@ -1,6 +1,6 @@
 //! Yards, carts and graves: everything that is neither house nor good.
 use crate::formen::{Einsaetze, Rohflaeche, Stoffe, lage, netz, rohnetz, sicht};
-use crate::haeuser::{Haeuser, geraet, in_reihe, warenbild};
+use crate::haeuser::{Haeuser, Qualm, geraet, in_reihe, qualme, warenbild};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
 use godot::classes::multi_mesh::TransformFormat;
@@ -34,14 +34,6 @@ struct Hof {
     puppen: Vec<Puppe>,
     /// Over the dung, when it is cold.
     dampf: Vec<Gd<GpuParticles3D>>,
-}
-/// Steam over the dung, a breath and not a kettle on the boil.
-fn mistdampf(haeuser: &Haeuser, knoten: &mut Gd<Node3D>, p: Vector3) -> Gd<GpuParticles3D> {
-    let d = haeuser.dampf(knoten, p.to_array());
-    if let Some(Ok(mut m)) = d.get_process_material().map(|m| m.try_cast::<ParticleProcessMaterial>()) {
-        m.set_color(Color::from_rgba(1., 1., 1., 0.3));
-    }
-    d
 }
 /// A straw man on his post: what hits him makes him nod, and he comes to rest again.
 struct Puppe {
@@ -325,9 +317,9 @@ impl Hoefe {
         for (id, h) in &mut self.alle {
             for d in &mut h.dampf {
                 let steigt = kalt > 0. && h.steht >= h.von as f32 && kamera.is_some_and(|k| d.get_global_position().distance_squared_to(k) < 70. * 70.);
-                if d.is_visible() != steigt || d.is_emitting() != steigt {
-                    d.set_emitting(steigt);
-                    // Nor may an old cloud hang there until somebody looks.
+                qualme(d, steigt, false);
+                // Nor may an old cloud hang there until somebody looks.
+                if d.is_visible() != steigt {
                     d.set_visible(steigt);
                 }
                 if steigt && (d.get_amount_ratio() - kalt).abs() > 0.04 {
@@ -493,7 +485,7 @@ impl Hoefe {
                 m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
             }
             let lampen = k.lichter.into_iter().map(|p| crate::formen::laterne(&mut knoten, p, p, 7.5)).collect();
-            let dampf = k.dampf.iter().map(|p| mistdampf(haeuser, &mut knoten, *p)).collect();
+            let dampf = k.dampf.iter().map(|p| haeuser.qualm(&mut knoten, Qualm::Mist, p.to_array())).collect();
             self.wurzel.add_child(&knoten);
             self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
         }
@@ -513,7 +505,7 @@ impl Hoefe {
             let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
             let abdruck = abdruck(&reste, b);
             let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
-            if schon == Some((neu, abdruck)) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer {
+            if schon == Some((neu, abdruck)) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) {
                 continue;
             }
             let von = welt.hof_stand(b).1.max(1);
@@ -598,28 +590,6 @@ impl Hoefe {
                 // The yard hangs on the ground at its middle, the house a little above.
                 let t = zurueck * haeuser.alle[&b.id].lage * t;
                 dinge.push((bau, t, (0.5, 0.95)));
-            }
-            if b.art == Art::Fischer {
-                // The boat rocks nowhere, it is tied to the stage.
-                let bau = self.stueck(Zier::Ruderboot, 0);
-                let m = b.art.plan().mass;
-                // It lies beside the stage where the water is deepest, or drawn up on the bank.
-                let grund = |x: f32, z: f32| {
-                    [[0., -2.1], [0., -1.], [0., 0.], [0., 1.], [0., 2.1], [0.5, 0.], [-0.5, 0.]]
-                        .map(|d| null * Vector3::new(x + d[0], 0., z + d[1]))
-                        .map(|p| welt.land.y([p.x, p.z]))
-                        .into_iter()
-                        .fold(f32::MIN, f32::max)
-                };
-                let plaetze = [1., -1.].into_iter().flat_map(|s| (0..8).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 2.2 + i as f32 * 0.5)));
-                let (x, z) = plaetze.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
-                // In winter it lies on the grass instead, where the bank is just out of the water.
-                let ufer = [1., -1.].into_iter().flat_map(|s| (0..14).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 1.2 - i as f32 * 0.5)));
-                let ufer = ufer.filter(|_| um.zugefroren).filter(|p| grund(p.0, p.1) > 0.3).min_by(|a, b| grund(a.0, a.1).total_cmp(&grund(b.0, b.1)));
-                let (x, z) = ufer.unwrap_or((x, z));
-                let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(x, 0., z));
-                t.origin.y = 0.12f32.max(grund(x, z) + 0.24) - null.origin.y;
-                dinge.push((bau, t, (0., 0.)));
             }
             eigen.insert(0, Haufen { dinge, wo: Transform3D::IDENTITY, grenze: FERN });
             let (hin, her) = mpsc::channel();

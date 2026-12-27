@@ -753,6 +753,14 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
         // Plants throw no shadow while they are gone. The same share as in haus.gdshader.
         // Flags carry their mark below zero, so that their shadow turns with the wind too.
         let pflanze = |u: f32| match u * 0.5 {
+            // Young trees: what is green in winter never goes.
+            u if (1000. ..1800.).contains(&u) => {
+                if u < 1745. {
+                    (((u - 997.5) / 5.).floor() * 0.618 + 0.07).fract()
+                } else {
+                    -1.
+                }
+            }
             u if u >= 300. => (((u - 497.5) / 5.).floor() * 0.618 + 0.07).fract(),
             u if (32. ..272.).contains(&u) => -u,
             _ => -1.,
@@ -828,7 +836,6 @@ impl Stoffe {
             "shader_type spatial;
             instance uniform float fortschritt = 1.0;
             instance uniform float bluete : instance_index(4) = 1.0;
-            global uniform vec2 wind;
             #include \"res://shader/fahne.gdshaderinc\"
             void vertex() {
                 if (weht(-UV2.y)) wehe(-UV2.y, 0.0, wind, MODEL_MATRIX, VERTEX, NORMAL);

@@ -169,16 +169,11 @@ pub fn feuer(w: &mut Werk, bau: &mut Bau) {
         w.kranz(0.58, Erde, BODEN, null, &[(0.205, 0.74), (0., 0.743)], 12);
         w.rund(0.484, Balken, STROH, Y * 1.414, Y * 1.531, 0.098);
     }
-    let glut = V(2.98, 0.492, 0.026);
-    w.kranz(0.94, Erde, glut, null, &[(0.326, 0.066), (0.236, 0.241), (0., 0.402)], n);
-    if w.nah {
-        for i in 0..9 {
-            let p = kreis(i as f32 * TAU / 9.) * 0.233;
-            let h = w.los.zw(0.277, 0.527);
-            w.kranz(0.94, Erde, if i % 2 == 0 { glut } else { V(2.98, 1.46, 0.111) }, p, &[(0.083, 0.115), (0.067, 0.232), (0., h)], 5);
-        }
-    }
+    // Ash and coal. What glows and burns on it is not carpentry, see bild/src/feuer.rs.
+    w.kranz(0.94, Erde, ASCHE, null, &[(0.42, 0.06), (0.26, 0.095), (0., 0.105)], n);
 }
+/// Cold embers, burnt wood.
+pub const ASCHE: V = V(0.075, 0.062, 0.056);
 
 pub fn stamm(w: &mut Werk) {
     // Split the trunk along a chord, leaving a flat 51 cm seat.

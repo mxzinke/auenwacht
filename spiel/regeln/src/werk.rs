@@ -10,7 +10,7 @@ impl Art {
     pub fn werkplatz(self) -> Option<(Ort, Ort)> {
         Some(match self {
             Holzfaeller => ([0.3, 0.6], [0.3, -0.455]),
-            Saege => ([0., 0.2], [0., -0.48]),
+            Saege => ([SCHNITT[0], 0.2], [SCHNITT[0], BOCK[1]]),
             Schmiede => ([0.2, 0.2], [0.2, -1.]),
             Backstube => ([-1.15, 2.36], [-1.15, 3.08]),
             Salzerei => ([-0.35, 0.55], [-0.35, 1.085]),
@@ -27,6 +27,8 @@ impl Art {
             Braukeller => (&[[0.72, 1.8], [0.72, 0.4]], &[[0.2, 0.35]]),
             Salzerei => (&[[0.75, 1.5], [0.6, 0.5]], &[[0.4, 0.2]]),
             Stollen => (&[], &[[0.95, 3.15]]),
+            // Round the sawn lengths beside the block.
+            Holzfaeller => (&[], &[[-0.76, 0.36]]),
             _ => (&[], &[]),
         }
     }
@@ -42,12 +44,17 @@ pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
 /// Before the door of the tavern, where it gets swept.
 pub const SCHWELLE: (Ort, Ort) = ([0.9, 7.9], [-0.6, 7.3]);
 /// Kneeling before the seed beds of the forester.
-pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.24], [1.04, 1.4]);
+pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.06], [1.04, 1.4]);
 /// The two who break stone, and the two at the heap before the gallery, each with the place they strike.
 pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2.2], [-2.9, 2.2])];
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
 /// From the middle of a hole to whoever digs it.
 const GRABWEIT: f32 = 0.75;
+/// The middle of the trunk on the two trestles of the saw, and of the boards that lie there afterwards.
+pub const BOCK: Ort = [0.22, -0.48];
+/// The sawyer goes sideways along it with the cut: from here to there, and at last the saw is drawn back out of the kerf.
+pub const SCHNITT: [f32; 2] = [-1.04, -0.2];
+pub const ZURUECK: f32 = 3.6;
 /// Top of the trestle in the saw pit's yard.
 pub const BOCKHOCH: f32 = 0.79;
 /// So long a trunk takes from the shoulder down onto it.
@@ -57,10 +64,23 @@ pub const BACKGANG: [Ort; 4] = [[0., 2.4], [1.1, 3.07], [-0.6, 3.07], [1.407, 1.
 /// Behind the two anglers, and where the empty baskets are stacked.
 pub const FANGKORB: Ort = [0.169, 2.76];
 pub const LEERGUT: Ort = [-0.93, 2.2];
+/// The bench of a stage: its middle, and half of it. Built there in zimmerei/fischerei.rs.
+pub const FISCHBANK: [Ort; 2] = [[0.88, 1.78], [0.42, 0.44]];
+/// Middle, head and foot of the steps at the end of the stage. Drawn in zimmerei/fischerei.rs.
+pub(crate) const STIEGE: [f32; 3] = [0.05, 3.4, 4.3];
+/// The way out to the farther angler: past the bench and round the basket behind him.
+const STEGWEG: [Ort; 3] = [[-0.1, 1.05], [-0.1, 2.3], [0.75, 2.75]];
 /// So far before the feet the hands set down a basket.
 const VOR: f32 = 0.48;
 /// Fish that fill a basket.
 pub const KORBVOLL: u8 = 3;
+
+/// How far along the cut the sawyer stands, 0 to 1, and how fast he goes along it, in metres a second. Below zero on his way back.
+pub fn saegt(m: &Mensch) -> Option<(f32, f32)> {
+    let Some(&Tun::Tu(Haltung::Saegen, dauer, Wirkung::Rezept(_))) = m.plan.front().filter(|_| m.haltung == Haltung::Saegen) else { return None };
+    let (hin, weit) = ((dauer - ZURUECK).max(1.), SCHNITT[1] - SCHNITT[0]);
+    Some(if m.seit < hin { (m.seit / hin, weit / hin) } else { ((1. - (m.seit - hin) / ZURUECK).max(0.), -weit / ZURUECK) })
+}
 
 impl Bau {
     pub fn werk(&self) -> Option<(Ort, Ort)> {
@@ -202,32 +222,53 @@ impl Bau {
             }
             Steinbruch => vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh, fertig)],
             Saege => {
-                // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front.
+                // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front. It is ripped lengthwise, from its left end.
                 let (o, z) = self.werk().unwrap();
                 let (heap, sieht) = self.eingabe(Stamm).unwrap();
-                let um = [[-1.38, 0.3], [-1.38, -1.3]];
+                // Narrower than a field: once inside he goes straight, or he would look for a way right round the hut.
+                let um = [[-1.3, 0.3], [-1.3, -1.3]].map(|q| self.welt(q));
                 vec![
-                    geh(um[0]),
-                    geh(um[1]),
-                    Tun::Geh(heap),
+                    Tun::Geh(um[0]),
+                    Tun::Gang(um[1]),
+                    Tun::Gang(heap),
                     Tun::Schau(sieht),
                     tu(Haltung::Heben, 1.4),
-                    geh(um[1]),
-                    geh(um[0]),
-                    Tun::Geh(o),
+                    Tun::Gang(um[1]),
+                    Tun::Gang(um[0]),
+                    Tun::Gang(self.welt([BOCK[0], 0.2])),
                     schau([-2., 0.2]),
                     tu(Haltung::Ablegen, AUF_DEN_BOCK),
+                    Tun::Gang(o),
                     Tun::Schau(z),
-                    Tun::Tu(Haltung::Saegen, (dauer - 11.) * zaeh, fertig),
+                    Tun::Tu(Haltung::Saegen, (dauer - 10.) * zaeh, fertig),
                 ]
             }
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
         }
     }
+    /// From one place on a stage to another nobody walks through the bench.
+    pub(crate) fn um_die_bank(&self, von: Ort, nach: Ort) -> Vec<Ort> {
+        let (s, c) = self.dreh.sin_cos();
+        let hinter = |p: Ort| {
+            let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
+            match [d[0] * c - d[1] * s, d[0] * s + d[1] * c] {
+                [_, z] if z < 1.5 => 0,
+                [_, z] if z < 2.3 => 1,
+                [x, _] if x > 0.4 => 3,
+                _ => 2,
+            }
+        };
+        let (a, b) = (hinter(von), hinter(nach));
+        let mut v: Vec<Ort> = STEGWEG[a.min(b)..a.max(b)].iter().map(|&p| self.welt(p)).collect();
+        if a > b {
+            v.reverse();
+        }
+        v
+    }
     /// Where to put down the goods and where to collect them again.
     pub fn ausgabe(&self, w: Ware) -> Option<(Ort, Ort)> {
         let (q, z) = match (self.art, w) {
-            (Fischer, Fisch) => ([0.78, 1.62], [0.78, 2.32]),
+            (Fischer, Fisch) => ([0.86, 1.06], [0.86, 1.78]),
             (Weide, Wolle) => ([-3.74, -1.06], [-3.74, -1.778]),
             (Acker, Korn) => ([0., 6.35], [0., 7.07]),
             (Saege, Bretter) => ([1.09, 1.3], [1.09, -0.7]),
@@ -247,6 +288,21 @@ impl Bau {
     }
 }
 impl Welt {
+    pub(crate) fn fischbaenke(&self) -> Vec<(Ort, f32)> {
+        self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).map(|b| (b.welt(FISCHBANK[0]), b.dreh)).collect()
+    }
+    /// Where nobody lingers on a stage: beside the bench, where the others have to pass, and half over its edge.
+    pub(crate) fn am_steg_im_weg(&self, o: Ort) -> bool {
+        let [mitte, halb] = FISCHBANK;
+        self.bauten.iter().any(|b| {
+            b.art == Fischer && {
+                let (s, c) = b.dreh.sin_cos();
+                let d = [o[0] - b.ort[0], o[1] - b.ort[1]];
+                let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+                x.abs() < 1.9 && z.abs() < 4. && ((z - mitte[1]).abs() < halb[1] + 0.4 || x.abs() > 1.3)
+            }
+        })
+    }
     /// Every door and every place where somebody has to stand for his work.
     pub(crate) fn arbeitsorte(&self) -> Vec<Ort> {
         let mut v = vec![];
@@ -261,7 +317,7 @@ impl Welt {
         let b = self.bau(id).unwrap();
         let (o, z) = b.ausgabe(w).unwrap_or((b.tuer(), b.ort));
         let hand = w.last().min(n);
-        let z_bock = b.werk().map_or(b.ort, |w| w.1);
+        let z_bock = b.welt(BOCK);
         let b = b.clone();
         self.mache(w, n);
         m.traegt = Some((w, hand));
@@ -272,8 +328,10 @@ impl Welt {
             return;
         }
         let mut p = VecDeque::new();
+        // Between trestle and block there is less room than a field: straight through instead of looking for a way.
+        let schritt = if b.art == Holzfaeller { Tun::Gang } else { Tun::Geh };
         let ablegen = |n, p: &mut VecDeque<Tun>| {
-            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| Tun::Geh(b.welt(q))));
+            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| schritt(b.welt(q))));
             p.push_back(Tun::Geh(o));
             p.push_back(Tun::Schau(z));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), w, n)));
@@ -283,13 +341,19 @@ impl Welt {
             let quer = b.dreh - std::f32::consts::FRAC_PI_2;
             self.lege_hin(z_bock, w, n);
             let d = self.dinge.last_mut().unwrap();
-            (d.dreh, d.hoch) = (quer, BOCKHOCH);
+            (d.ort, d.dreh, d.hoch) = (z_bock, quer, BOCKHOCH);
             let id = d.id;
             m.traegt = None;
             for k in [hand, n - hand] {
                 if k > 0 {
                     self.hole(&mut p, Stelle::Ding(id), z_bock, w, k);
                     ablegen(k, &mut p);
+                }
+            }
+            // All of it before the trestle, a step or two apart.
+            for t in &mut p {
+                if let Tun::Geh(o) = *t {
+                    *t = Tun::Gang(o);
                 }
             }
             self.reserviere(m, &mut p);
@@ -325,6 +389,9 @@ impl Welt {
             // The rest waits at the workplace for the second trip.
             self.lege_hin(m.ort, w, n - hand);
             let d = self.dinge.last().unwrap();
+            if b.art == Holzfaeller {
+                p.extend(b.art.gang().1.iter().map(|&q| Tun::Gang(b.welt(q))));
+            }
             self.hole(&mut p, Stelle::Ding(d.id), d.ort, w, n - hand);
             ablegen(n - hand, &mut p);
         }
@@ -505,7 +572,7 @@ mod tests {
         let o = [25., 21.];
         w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         let i = w.land.baeume.len();
-        w.land.baeume.push(crate::Baum { ort: o, wuchs: 1., dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+        w.land.baeume.push(crate::Baum::neu(o, 0, 0., 1.));
         let mut p = VecDeque::new();
         assert!(!w.fall_frei(o, 0.));
         assert!(w.faelle(&w.leute[0], i, 26., &mut p));
@@ -533,7 +600,7 @@ mod tests {
         w.leute.truncate(1);
         w.leute[0].ort = [25., 19.];
         let i = w.land.baeume.len();
-        w.land.baeume.push(crate::Baum { ort: [25., 21.], wuchs: 0.12, dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+        w.land.baeume.push(crate::Baum::neu([25., 21.], 0, 0., 0.12));
         let mut p = VecDeque::new();
         assert!(w.faelle(&w.leute[0], i, 24., &mut p));
         w.leute[0].plan = p;
@@ -571,7 +638,7 @@ mod tests {
         let mut w = Welt::neu(1);
         let id = w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         w.bau_mut(id).unwrap().fortschritt = 0.2;
-        let baum = |ort| crate::Baum { ort, wuchs: 1., dreh: 0., form: 0, gefaellt: Some(crate::TAG * 6.), sturz: 0., arbeit: crate::land::laengst() };
+        let baum = |ort| crate::Baum { gefaellt: Some(crate::TAG * 6.), ..crate::Baum::neu(ort, 0, 0., 1.) };
         let i = w.land.baeume.len();
         w.land.baeume.extend([baum([25., 28.]), baum([25., 40.])]);
         let bauten = w.bauten.clone();

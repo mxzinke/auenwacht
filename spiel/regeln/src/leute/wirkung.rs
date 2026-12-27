@@ -129,6 +129,10 @@ impl Welt {
                 if let Some(b) = self.bau_mut(id) {
                     b.ruhe = 0.;
                 }
+                if let (Some((u, _)), Some(b)) = (crate::werk::saegt(m), m.arbeit.and_then(|id| self.bau(id))) {
+                    let [von, bis] = crate::werk::SCHNITT;
+                    m.ort = b.welt([von + (bis - von) * u, 0.2]);
+                }
                 false
             }
             Wirkung::Pfeil(ziel) => {
@@ -470,12 +474,10 @@ impl Welt {
                 if self.bauten.iter().any(|h| h.drin(ort, 3.)) {
                     return false;
                 }
-                let form = [0, 1, 2, 3, 4][self.zufall.unter(5)];
-                let dreh = self.zufall.zwischen(0., 6.28);
-                if let Some(b) = self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && abstand(b.ort, ort) < 1.) {
-                    (b.gefaellt, b.wuchs, b.form) = (None, crate::land::SETZLING, form);
-                } else {
-                    self.land.baeume.push(crate::Baum { ort, form, dreh, wuchs: crate::land::SETZLING, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+                let jung = crate::Baum::setzling_fuer(ort);
+                match self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
+                    Some(b) => b.beerben(jung),
+                    None => self.land.baeume.push(jung),
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
