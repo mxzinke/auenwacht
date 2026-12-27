@@ -50,10 +50,10 @@ Absichtlich still: die Haspel in der Burg, dort holt niemand Wasser.
 | Wetter | Das Dach hält Rand und Wasser trocken, die Schindeln werden nass oder weiß | zustaende |
 | Wind | Seil und Eimer pendeln stärker | zustaende |
 | Jahreszeit | Das Eis wächst mit dem auf dem See. Unter dem Eimer bleibt ein Loch offen, an den Rohren hängen Zapfen, die Strahlen werden dünn | eis, hausfrost |
-| Uhrzeit | Nachts spiegelt das Wasser den dunklen Himmel, neben dem Dorfbrunnen, am Markt und am Brunnenhaus brennt eine Laterne | zustaende |
+| Uhrzeit | Nachts spiegelt das Wasser den dunklen Himmel und nimmt nur wenig vom Schein der Laternen, neben dem Dorfbrunnen, am Markt und am Brunnenhaus brennt eine Laterne | zustaende |
 | Nachbarn | An einer Kurbel steht immer nur einer. Ist sie besetzt, geht der Nächste zum anderen Brunnen oder macht etwas anderes | kurbel, markt |
 
-Aufwand: je Brunnen vier bis fünf kleine Netze, kein Durchgang und keine Lampe mehr. Haspel und Eimer verschwinden ab 160 und 70 m, das Wasser ab 120 m. Mit `passe` nicht gemessen.
+Aufwand: je Brunnen vier bis fünf kleine Netze, kein Durchgang und keine Lampe mehr. Haspel und Eimer verschwinden ab 160 und 70 m, das Wasser ab 120 m. Mit `passe` aus 6 m Nähe gemessen: ohne das Wasser kostet das Bild gleich viel, der Unterschied liegt unter dem Rauschen.
 
 Was hier geändert wurde und andere mit trifft:
 - `haut()` in `turm.rs`: Die Bretter unter runden Dächern sind jetzt so dunkel wie der Schatten zwischen den Schindeln, vorher leuchteten sie orange durch die Ritzen. Gilt für alle runden Dächer.
