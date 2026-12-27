@@ -129,7 +129,8 @@ pub struct Haeuser {
     saeulenstoff: Gd<ShaderMaterial>,
     dampfstoff: Gd<ShaderMaterial>,
     schneestoff: Gd<ShaderMaterial>,
-    vorschau: Option<(Art, Gd<MeshInstance3D>, Gd<ShaderMaterial>)>,
+    vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
+    vorschaurand: Option<Gd<ShaderMaterial>>,
     takt: f32,
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
@@ -299,6 +300,7 @@ impl Haeuser {
             schneestoff,
             gestapelt: Default::default(),
             vorschau: None,
+            vorschaurand: crate::leute::umriss::strich(Color::from_rgb(0.62, 1.7, 0.2), 0.5, 0., 0.6),
             takt: 0.,
             maler: (None, false),
             plan: Default::default(),
@@ -914,8 +916,8 @@ impl Haeuser {
         }
     }
     /// The house in the hand, or nothing.
-    pub fn halte(&mut self, welt: &Welt, was: Option<(Art, [f32; 2], f32, bool)>) {
-        let Some((art, ort, dreh, gut)) = was else {
+    pub fn halte(&mut self, welt: &Welt, was: Option<(Art, [f32; 2], f32)>) {
+        let Some((art, ort, dreh)) = was else {
             if let Some((_, mut k, _)) = self.vorschau.take() {
                 k.queue_free();
             }
@@ -930,29 +932,52 @@ impl Haeuser {
             let Some(f) = self.form(art, vorbild(art), false) else { return };
             let mut m = ShaderMaterial::new_gd();
             m.set_shader(&load::<Shader>("res://shader/vorschau.gdshader"));
+            m.set_shader_parameter("bild", &self.stoffe.bild());
+            let mut tiefe = ShaderMaterial::new_gd();
+            tiefe.set_shader(&load::<Shader>("res://shader/vorschau_tiefe.gdshader"));
+            // Over the lines on the ground, see zeichen.rs.
+            tiefe.set_render_priority(4);
+            m.set_render_priority(5);
+            tiefe.set_next_pass(&m);
             let mut k = MeshInstance3D::new_alloc();
             k.set_mesh(&f.nah);
-            k.set_material_override(&m);
+            k.set_material_override(&tiefe);
             k.set_cast_shadows_setting(Wurf::OFF);
+            // Behind crowns and roofs one still sees where it would stand. The shape from afar will do, and a fence goes with the slope anyway.
+            if !matches!(art, Art::Acker | Art::Weide) {
+                let mut rand = MeshInstance3D::new_alloc();
+                rand.set_mesh(&f.fern);
+                rand.set_material_override(self.vorschaurand.as_ref());
+                rand.set_cast_shadows_setting(Wurf::OFF);
+                k.add_child(&rand);
+                // The sails of the mill, the wheel, the leaves of the gate.
+                for (mesh, wo, _) in &f.dreht {
+                    let mut teil = MeshInstance3D::new_alloc();
+                    teil.set_mesh(mesh);
+                    teil.set_position(*wo);
+                    teil.set_material_override(&tiefe);
+                    teil.set_cast_shadows_setting(Wurf::OFF);
+                    k.add_child(&teil);
+                }
+            }
             self.wurzel.add_child(&k);
-            self.vorschau = Some((art, k, m));
+            self.vorschau = Some((art, k, [tiefe, m]));
         }
         let (_, k, m) = self.vorschau.as_mut().unwrap();
         let null = boden(welt, art, ort, dreh);
         k.set_transform(lage(ort, null, dreh));
         // Its fence already goes up and down with the ground.
         let mass = if matches!(art, Art::Acker | Art::Weide) { art.plan().mass } else { [0.; 2] };
-        if mass[0] > 0. {
-            let (s, c) = dreh.sin_cos();
-            let hoch = |i: usize| {
-                let (x, z) = (mass[0] * ((i % 9) as f32 / 8. - 0.5), mass[1] * ((i / 9) as f32 / 8. - 0.5));
-                welt.land.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]) - null
-            };
-            m.set_shader_parameter("hoehe", &PackedFloat32Array::from_iter((0..81).map(hoch)).to_variant());
+        let (s, c) = dreh.sin_cos();
+        let hoch = |i: usize| {
+            let (x, z) = (mass[0] * ((i % 9) as f32 / 8. - 0.5), mass[1] * ((i / 9) as f32 / 8. - 0.5));
+            welt.land.y([ort[0] + x * c + z * s, ort[1] - x * s + z * c]) - null
+        };
+        let hoehe = (mass[0] > 0.).then(|| PackedFloat32Array::from_iter((0..81).map(hoch)).to_variant());
+        for m in m {
+            hoehe.iter().for_each(|h| m.set_shader_parameter("hoehe", h));
+            m.set_shader_parameter("mass", &Vector2::new(mass[0], mass[1]).to_variant());
         }
-        m.set_shader_parameter("mass", &Vector2::new(mass[0], mass[1]).to_variant());
-        let c = if gut { Color::from_rgba(0.55, 0.85, 0.42, 0.5) } else { Color::from_rgba(0.9, 0.25, 0.16, 0.5) };
-        m.set_shader_parameter("farbe", &c.to_variant());
     }
 }
 /// Which of its shapes a house has in the hand: the church the finished one.
