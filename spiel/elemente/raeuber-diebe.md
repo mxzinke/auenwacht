@@ -39,7 +39,7 @@ Die Stände macht `cargo run --release --example raubstand -- lager hand.json ra
 ## Zusammenspiel
 | | Antwort | Ansicht |
 |---|---|---|
-| Wetter | Nasses Tuch wird dunkler, Schnee liegt auf First, Kisten und Stämmen. Das Feuer brennt im Regen weiter | sturm, schnee |
+| Wetter | Nasses Tuch wird dunkler, Schnee liegt auf den Zeltbahnen, Kisten und Stämmen. Das Feuer brennt im Regen weiter | sturm, schnee |
 | Wind | Das Tuch zwischen First und Pflöcken gibt nach, je stärker es weht | sturm |
 | Jahreszeit | Im Lager Winterkleider. Unterwegs behalten sie an, womit sie gekommen sind | schnee |
 | Uhrzeit | Dieb und Bande scheuen das Licht. Nachts schlafen sie im Lager, morgens und abends wird gekocht | lager-nacht |
@@ -50,3 +50,6 @@ Die Stände macht `cargo run --release --example raubstand -- lager hand.json ra
 - Beim Schultern nimmt einer bis zu drei Haufen derselben Ware, zu sehen ist ein Stück auf der Schulter.
 - Drängen sich zwei zwischen Feuer und Kochendem, steht einer kurz im Steinkranz (`gang.rs`, `schulter` achtet nicht auf Zäune).
 - Ein Gefasster wird nicht gefesselt oder abgeführt: Er fegt zur Strafe, verbeugt sich und rennt davon. Der Besen kommt aus dem Nichts.
+- Am Rastplatz tritt gelegentlich einer dicht an einem Schläfer vorbei und ihm dabei über die Beine.
+- `rennen_last` und `erschrecken_last` gibt es nur für den Mann, der Dieb ist immer einer.
+- Schnee deckt die Zelte nur unten, wo das Tuch flacher liegt, die steile Hälfte am First bleibt kahl (`weiss` in `haus.gdshader`). Vorschlag: die Schwelle für `bauscht`-Tuch senken.
