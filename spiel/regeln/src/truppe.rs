@@ -349,12 +349,14 @@ impl Welt {
         let s = self.hof(turm).into_iter().find(|s| s.was == crate::hof::Zeug::Strohmann)?;
         Some([s.welt([0., 1.35]), s.ort])
     }
+    /// Whoever still has something to learn today, and where he does it.
+    pub(crate) fn will_ueben(&self, m: &Mensch) -> Option<[Ort; 2]> {
+        let will = m.geuebt < GEUEBT && m.uebung != self.tag() + 1 && (14. ..17.).contains(&self.stunde()) && self.bewaffnet(m);
+        self.turm_von(m).filter(|_| will).and_then(|b| self.strohmann(b))
+    }
     /// In the afternoon, when nothing else is on, they poke at straw.
     pub(crate) fn ueben(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.geuebt >= GEUEBT || m.uebung == self.tag() + 1 || !(14. ..17.).contains(&self.stunde()) || !self.bewaffnet(m) {
-            return false;
-        }
-        let Some([vor, puppe]) = self.turm_von(m).and_then(|b| self.strohmann(b)) else { return false };
+        let Some([vor, puppe]) = self.will_ueben(m) else { return false };
         if !self.frei_fuer(m.id, vor) || self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Uebung)))) {
             return false;
         }
