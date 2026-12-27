@@ -617,9 +617,12 @@ impl Spiel {
                 Wunsch::Sag(t) if t.is_empty() => {}
                 Wunsch::Sag(t) => self.rufe(&t),
                 Wunsch::Name(n) => {
-                    let _ = self.welt.befehl(Befehl::Name(n));
-                    continue;
+                    if self.welt.befehl(Befehl::Name(n)).is_ok() {
+                        continue;
+                    }
+                    laut = "fehler";
                 }
+                Wunsch::Klang(t) => laut = t,
                 Wunsch::Einstellen(id) => {
                     self.einstellen(id);
                     continue;

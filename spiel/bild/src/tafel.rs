@@ -35,6 +35,7 @@ mod mensch;
 mod schweben;
 mod seite;
 mod titel;
+mod urkunde;
 mod werk;
 pub use self::hausbuch::seite_zu;
 pub use self::titel::taufname;
@@ -106,6 +107,8 @@ pub enum Blatt {
     Ende,
     /// On the first morning of spring: what the last year was like.
     Jahr,
+    /// The deed with which the place gets another name.
+    Urkunde,
 }
 impl Blatt {
     /// Sheets that open from the title as well.
@@ -210,6 +213,8 @@ pub enum Wunsch {
     Erobern(usize),
     /// The new name of the place.
     Name(String),
+    /// Only a sound.
+    Klang(&'static str),
     /// The stretch that glows gets this surface.
     Strasse(Decke),
     /// The street from the castle over the market glows.
@@ -910,7 +915,13 @@ impl Tafel {
                 }
                 6 => self.vorrat(welt, s),
                 7 => self.uhr(welt, s),
-                8 => self.rang(welt),
+                8 => {
+                    let alt = self.rang.stempel;
+                    self.rang(welt);
+                    if self.rang.stempel != alt {
+                        self.werk.name_oeffnet_urkunde(&self.rang.knoten.clone().upcast(), welt.ortsname());
+                    }
+                }
                 // Behind the title nobody sees it.
                 _ if titel => {}
                 _ => self.eckkarte(welt, s),
@@ -951,6 +962,8 @@ impl Tafel {
                 )
                     .hash(h),
                 Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat)).hash(h),
+                // Written once when it is opened, for the new name and the thalers go while the seal still dries on it.
+                Some(Blatt::Urkunde) => {}
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
                 Some(Blatt::Titel) => ([self.wurzel.get_size().x as i32, self.wurzel.get_size().y as i32], crate::ablage().stempel()).hash(h),
                 _ => {}
@@ -980,6 +993,7 @@ impl Tafel {
                 Blatt::Hausbuch => w.hausbuch(welt, s.buch.0, s.buch.1, buchhoehe).upcast(),
                 Blatt::Laden => w.staende().upcast(),
                 Blatt::Tal => w.taeler(s.saat).upcast(),
+                Blatt::Urkunde => w.urkunde(welt).upcast(),
                 Blatt::Messung => w.messblatt(gemessen).upcast(),
                 Blatt::Namen => {
                     let (l, v) = w.namen();
@@ -1012,6 +1026,7 @@ impl Werk {
             Blatt::Hausbuch => "Wendelins Hausbuch",
             Blatt::Laden => "Laden",
             Blatt::Tal => "Wohin?",
+            Blatt::Urkunde => "Urkunde",
             Blatt::Messung => "Leistung",
             Blatt::Namen => "Mitwirkende",
             Blatt::Titel => "",

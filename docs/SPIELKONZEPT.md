@@ -39,7 +39,7 @@ Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem F
 
 **Nichts steht wegen eines Klicks.** Was jeder gleich machen würde, geschieht von allein: die ersten Anbauten, Holz und Suppe für ein kaltes Haus, ein Begräbnis, das Brennholz, das im Winter vom Markt bleibt. Wendelin sagt dann nur, was los ist. Der Spieler geht immer vor: Setzt er selbst, weicht der Bau, der von allein kam, und fehlt ihm Holz für einen Auftrag, wird nichts von allein begonnen.
 
-**Der Name gehört dem Spieler.** Auf der Talkarte steht ein gewürfelter Ortsname. Man tippt ihn an und schreibt seinen eigenen, oder würfelt noch einmal.
+**Der Name gehört dem Spieler.** Auf der Talkarte steht ein gewürfelter Ortsname. Man tippt ihn an und schreibt seinen eigenen, oder würfelt noch einmal. Später braucht ein neuer Name eine Urkunde mit Siegel und 50 Taler, am ersten Tag kostet sie nichts.
 
 ## Drei Täler
 

@@ -608,6 +608,7 @@ impl INode3D for Spiel {
                     "namen" => Blatt::Namen,
                     "einstellungen" => Blatt::Einstellungen,
                     "tal" => Blatt::Tal,
+                    "urkunde" => Blatt::Urkunde,
                     "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })

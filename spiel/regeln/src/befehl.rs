@@ -69,7 +69,7 @@ pub enum Befehl {
     Bestelle(Ware, u16),
     /// A whole wagon of it from the neighbours, paid at once.
     Fuhre(Ware),
-    /// What the place is called.
+    /// What the place is called from now on. After the first day a new sign costs thalers, see `umtaufen_preis`.
     Name(String),
     /// Corn from the dealer against a promise for the great market.
     Leihen(u32),
@@ -102,11 +102,16 @@ pub enum Befehl {
     /// Wood and soup to this house at once.
     Hilf(u32),
 }
-/// Letters of a name.
+/// Letters of a name, and thalers for a new one.
 pub const NAMENSLAENGE: usize = 24;
+pub const UMTAUFEN: i32 = 50;
 impl Welt {
     pub fn ortsname(&self) -> &str {
         if self.name.is_empty() { "Auenwacht" } else { &self.name }
+    }
+    /// What another name costs: nothing on the first day, for the sign is not painted yet.
+    pub fn umtaufen_preis(&self) -> i32 {
+        if self.tag() == 0 { 0 } else { UMTAUFEN }
     }
     pub fn befehl(&mut self, b: Befehl) -> Result<(), Nein> {
         let r = self.ausfuehren(b);
@@ -239,7 +244,18 @@ impl Welt {
                 self.bestellt[w as usize] = n;
             }
             Befehl::Fuhre(w) => return self.fuhre_bestellen(w),
-            Befehl::Name(n) => self.name = n.trim().chars().take(NAMENSLAENGE).collect(),
+            Befehl::Name(n) => {
+                let n: String = n.trim().chars().take(NAMENSLAENGE).collect();
+                if n.is_empty() || n == self.ortsname() {
+                    return Err(Nein::Gesperrt);
+                }
+                let preis = self.umtaufen_preis();
+                if preis > self.taler {
+                    return Err(Nein::Taler);
+                }
+                self.bucht(crate::kasse::Posten::Bauen, -preis);
+                self.name = n;
+            }
             Befehl::Leihen(id) => {
                 if !self.leihen(id) {
                     return Err(Nein::Gesperrt);
