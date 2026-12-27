@@ -62,7 +62,8 @@ void vertex() {
 		vec3 rolle=v*cos(w)+vorn*sin(w);
 		float auf=smoothstep(0.,1.,bluete*1.6-.3+dot(u,vec2(.28,.14)));
 		VERTEX=mix(VERTEX-v*(q-.17)+vorn*.03+rolle*.075,VERTEX,auf)+vorn*q*auf*(.5*(1.-auf)+q*.015*min(length(wind),1.8)*sin(TIME*7.3+s*4.7+q*2.));
-		NORMAL=normalize(mix(-seite*rolle,NORMAL,auf)+NORMAL*.001);
+		// The folds stay soft, or in a grazing sun every panel is a tone of its own.
+		NORMAL=normalize(mix(-seite*rolle,mix(NORMAL,seite*vorn,.6),auf)+NORMAL*.001);
 	} else if(UV2.y==6. && UV.x>=1950.) {
 		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
 		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);

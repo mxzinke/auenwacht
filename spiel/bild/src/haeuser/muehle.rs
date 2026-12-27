@@ -25,13 +25,8 @@ pub(super) struct Triebwerk {
     tuch: f32,
     schaut: f32,
     stempel: u64,
-    steht: bool,
 }
 impl Triebwerk {
-    #[cfg(werkzeug)]
-    pub(super) fn zurueck(&mut self) {
-        *self = Self::default();
-    }
     /// How far it is from here to where the wind comes from, or as near to it as the neighbours let the sails pass.
     fn weg(&self, luv: f32) -> f32 {
         let [links, rechts] = self.spiel;
@@ -129,6 +124,8 @@ impl Haeuser {
 }
 impl Haus {
     fn treibe(&mut self, b: &Bau, natur: &Landschaft, um: Option<(u64, [f32; 2])>, dt: f32) {
+        // One that was here before we came, not one that is built before our eyes: that one looks over its door until it grinds.
+        let da = self.muehle.is_none() && b.fertig();
         let m = self.muehle.get_or_insert_default();
         m.schaut = if m.schaut > 0. { m.schaut - dt } else { 20. };
         if let Some(neu) = um {
@@ -141,7 +138,7 @@ impl Haus {
         let schraeg = bogen((-x).atan2(-z) - b.dreh - m.kappe).cos();
         let soll = if mahlt { UMLAUF * (0.55 + 0.75 * natur.brise(b.ort)).clamp(0.6, 1.7) * schraeg.max(0.4) } else { 0. };
         let tuch = if b.fertig() && b.ruhe < RASTET { ((REFFT[1] - x.hypot(z)) / (REFFT[1] - REFFT[0])).clamp(0., 1.) } else { 0. };
-        if !std::mem::replace(&mut m.steht, b.fertig()) {
+        if da {
             // Whoever comes into the valley finds it at work.
             (m.kappe, m.tuch, self.schwung) = (m.kappe + weg, tuch, soll);
         } else {

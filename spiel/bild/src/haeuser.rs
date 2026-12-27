@@ -222,7 +222,7 @@ impl Haeuser {
     /// Sails and wheels where they began, so that two pictures can be compared.
     #[cfg(werkzeug)]
     pub fn raeder_zurueck(&mut self) {
-        self.alle.values_mut().filter_map(|h| h.muehle.as_mut()).for_each(|m| m.zurueck());
+        self.alle.values_mut().for_each(|h| h.muehle = None);
         for (m, _) in self.alle.values_mut().filter(|h| h.schwung > 0.).flat_map(|h| &mut h.raeder) {
             m.set_rotation(Vector3::ZERO);
         }
