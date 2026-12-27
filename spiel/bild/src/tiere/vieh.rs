@@ -1,67 +1,21 @@
-//! The breeding bull and his calves: the rules lead them, here they only get there smoothly. All are cut from the ox.
+//! The breeding bull and his calves: the rules lead them, here they only get there smoothly.
 use super::*;
-use godot::classes::mesh::{ArrayType, PrimitiveType};
 use regeln::bulle::{Gang, Lage};
 
-/// His nose, seen from the bone of his head.
-const NASE: Vector3 = Vector3::new(0., -0.335, 0.425);
+/// Where the ring hangs, seen from the tip of his nose.
+const RING: Vector3 = Vector3::new(0., -0.035, 0.012);
 /// The rope is tied a bit beside the thing it hangs on (leute/seil.gd).
 const KNOTEN: Vector3 = Vector3::new(-0.34, 0.005, 0.02);
 const BULLE: u32 = 0;
 
-/// The same ox with buds where the horns will be. They are pieces of their own, the only ones that reach so high.
-fn ohne_hoerner(alt: &Gd<Mesh>) -> Option<Gd<ArrayMesh>> {
-    let mut neu = ArrayMesh::new_gd();
-    for s in 0..alt.get_surface_count() {
-        let mut felder = alt.surface_get_arrays(s);
-        let mut p = felder.at(ArrayType::VERTEX.ord() as usize).try_to::<PackedVector3Array>().ok()?;
-        let i = felder.at(ArrayType::INDEX.ord() as usize).try_to::<PackedInt32Array>().ok()?;
-        // Seams split a point in two, the place holds them together.
-        let mut nummer = HashMap::new();
-        let mut ort = vec![];
-        for v in p.as_slice() {
-            let n = nummer.len();
-            ort.push(*nummer.entry([v.x, v.y, v.z].map(|x| (x * 4000.).round() as i32)).or_insert(n));
-        }
-        let mut horn = vec![false; p.len() + 1];
-        p.as_slice().iter().zip(&ort).filter(|(v, _)| v.y > 1.56).for_each(|(_, &o)| horn[o] = true);
-        loop {
-            let vorher = horn.clone();
-            for d in i.as_slice().chunks(3).filter(|d| d.iter().any(|&k| vorher[ort[k as usize]])) {
-                d.iter().for_each(|&k| horn[ort[k as usize]] = true);
-            }
-            if horn == vorher {
-                break;
-            }
-        }
-        for (v, _) in p.as_mut_slice().iter_mut().zip(&ort).filter(|(_, o)| horn[**o]) {
-            let fuss = Vector3::new(0.09 * v.x.signum(), 1.45, 1.2);
-            *v = fuss + (*v - fuss) * 0.3;
-        }
-        felder.set(ArrayType::VERTEX.ord() as usize, &p.to_variant());
-        neu.add_surface_from_arrays(PrimitiveType::TRIANGLES, &felder);
-    }
-    Some(neu)
-}
 impl Tiere {
     fn rind(&mut self, id: u32, ort: Ort) -> Option<Tier> {
-        let mut t = self.tier(Sorte::Ochse, None, id.wrapping_mul(977) + 1, id % 5, ort)?;
-        let gestell = t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?;
-        let mut gestell = gestell.cast::<Skeleton3D>();
-        let kopf = gestell.find_bone("ochse_head");
-        // The bull is nearly black, the calves are what their mothers were.
-        let fell = if id == BULLE { [0.125, 0.055, 0.035] } else { [[0.42, 0.15, 0.06], [0.68, 0.40, 0.18], [0.24, 0.12, 0.07]][id as usize % 3] };
-        let mut netze: Vec<_> = t.knoten.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared().map(|x| x.cast::<MeshInstance3D>()).collect();
-        for x in &mut netze {
-            x.set_instance_shader_parameter("fell", &Vector3::from_array(fell).to_variant());
-            x.set_instance_shader_parameter("zeichnung", &(if id == BULLE { Vector3::new(0.55, 0.36, 0.22) } else { Vector3::new(1., 0.95, 0.87) }).to_variant());
-        }
+        let wuchs = if id == BULLE { Wuchs::Mann } else { Wuchs::Jung };
+        let mut t = self.tier_als(Sorte::Ochse, wuchs, id.wrapping_mul(977) + 1, id % 5, ort)?;
         if id == BULLE {
-            t.groesse = 1.16;
-            let brust = gestell.find_bone("ochse_chest");
-            gestell.set_bone_pose_scale(brust, Vector3::new(1.16, 1.06, 1.04));
+            let nase = self.nasen.get(&(Sorte::Ochse, wuchs)).copied().unwrap_or_default() + RING;
             let mut h = BoneAttachment3D::new_alloc();
-            gestell.add_child(&h);
+            t.gestell.add_child(&h);
             h.set_bone_name("ochse_head");
             let mut form = TorusMesh::new_gd();
             (form.set_inner_radius(0.034), form.set_outer_radius(0.047));
@@ -73,25 +27,13 @@ impl Tiere {
             ring.set_mesh(&form);
             ring.set_material_override(&gold);
             crate::lampen::bescheint(&mut ring);
-            ring.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, 1.25), NASE));
+            ring.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, 1.25), nase));
             sicht(&ring, 0., 60.);
             h.add_child(&ring);
             let mut halter = MeshInstance3D::new_alloc();
             halter.set_name("Halter");
-            halter.set_position(NASE - KNOTEN - Vector3::UP * 0.03);
+            halter.set_position(nase - KNOTEN - Vector3::UP * 0.03);
             h.add_child(&halter);
-        } else {
-            t.groesse = 0.5;
-            gestell.set_bone_pose_scale(kopf, Vector3::ONE * 1.24);
-            for x in &mut netze {
-                let Some(alt) = x.get_mesh() else { continue };
-                let name = x.get_name().to_string().replace("_9", "_2");
-                if !self.kaelber.contains_key(&name) {
-                    let Some(neu) = ohne_hoerner(&alt) else { continue };
-                    self.kaelber.insert(name.clone(), neu);
-                }
-                x.set_mesh(&self.kaelber[&name]);
-            }
         }
         Some(t)
     }
@@ -128,6 +70,9 @@ impl Tiere {
             let weit = z[0].hypot(z[1]);
             if weit > 9. {
                 t.ort = g.ort;
+            } else if t.steif > 0. {
+                // First up, then away.
+                t.steif -= zeit;
             } else if weit > 0.004 {
                 let k = (8. * zeit).min(4. * zeit / weit).min(1.);
                 t.ort = [t.ort[0] + z[0] * k, t.ort[1] + z[1] * k];
@@ -138,13 +83,22 @@ impl Tiere {
             // He never stands about long: grass is grass, also in somebody's garden.
             t.noch -= zeit;
             let geht = weg > 0.00001 && (g.tempo > 0.05 || weit > 0.05);
+            let muss = weit > 0.05 && t.clip == "liegen";
             if geht || dreh.abs() > 0.12 {
                 self.stelle(&mut t, "gehen");
                 t.noch = 1.5;
-            } else if lage.is_some_and(|l| matches!(l, Lage::Strick(_))) || welt.nacht() {
+            } else if muss || lage.is_some_and(|l| matches!(l, Lage::Strick(_))) {
                 self.stelle(&mut t, "stehen");
+            } else if welt.nacht() {
+                // They lie down one after the other, on grass and not on the road.
+                if t.noch < 0. && t.clip != "liegen" && lage.is_none_or(|l| l == Lage::Weide) {
+                    let ruht = t.clip == "stehen";
+                    self.stelle(&mut t, if ruht { "liegen" } else { "stehen" });
+                    t.noch = 2. + 6. * self.z();
+                }
             } else if t.noch < 0. {
-                let frisst = t.clip != "grasen" && welt.belaghoehe(t.ort) <= 0.;
+                // Nobody grazes on snow.
+                let frisst = t.clip != "grasen" && welt.belaghoehe(t.ort) <= 0. && Natur::Weidegras.zeit_im_jahr(welt.zeit);
                 self.stelle(&mut t, if frisst { "grasen" } else { "stehen" });
                 t.noch = if frisst { 9. + 8. * self.z() } else { 3. + 3. * self.z() };
             }
@@ -163,9 +117,9 @@ impl Tiere {
             if zeigt && t.steht != t.lage {
                 t.steht = t.lage;
                 let b = t.neige(welt, p, false, feld, zeit);
-                t.knoten.set_transform(Transform3D::new(b * Basis::from_scale(Vector3::new(if id == BULLE { 1.14 } else { 1. }, 1., 1.) * t.groesse), p));
+                t.knoten.set_transform(Transform3D::new(b * Basis::from_scale(Vector3::ONE * t.groesse), p));
             }
-            let takt = if t.clip == "gehen" { (weg / (0.93719 * t.groesse)).max(dreh.abs().min(0.3) * zeit * 2.) } else { zeit / t.groesse.sqrt() };
+            let takt = if t.clip == "gehen" { (weg / (Sorte::Ochse.tempo().0 * t.groesse)).max(dreh.abs().min(0.3) * zeit * 2.) } else { zeit / t.groesse.sqrt() };
             t.zeigt = zeigt;
             t.v = if geht { weg / zeit.max(0.001) } else { 0. };
             t.tritt(welt, feld, zeit);

@@ -198,6 +198,12 @@ impl Feuer {
             b.set_instance_shader_parameter("glut", &glut.to_variant());
         }
     }
+    /// Neither under fresh wood nor on ashes that somebody has begun to carry away.
+    pub fn kohle(&mut self, da: bool) {
+        if let Some(b) = self.bett.as_mut().filter(|b| b.is_visible() != da) {
+            b.set_visible(da);
+        }
+    }
 }
 /// Grass grows over a burnt place: 1 fresh, 0 gone.
 pub fn verblasst(m: &mut Gd<MeshInstance3D>, dicht: f32) {

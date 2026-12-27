@@ -7,13 +7,18 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::fest::{Aufbau, Festding};
 use regeln::festbau::{Festlast, haengt, neigung};
+use regeln::festzeit::{Festzeit, festzeit};
 use regeln::{Ort, Welt};
 use std::collections::HashMap;
 use zimmerei::Zier;
 
 /// What it looks like in the hands and on the ground.
-pub fn lastbild(l: Festlast) -> &'static str {
+pub fn lastbild(welt: &Welt, l: Festlast) -> &'static str {
     match l {
+        // What the harvest feast gives thanks for.
+        Festlast::Korb if zeit(welt) == Festzeit::Ernte => "apfelkorb",
+        // What the great fire has left.
+        Festlast::Korb if zeit(welt) == Festzeit::Johanni => "aschekorb",
         Festlast::Balken => "tragbrett",
         Festlast::Bretter => "tragbretter",
         Festlast::Tuch => "tuchrolle_rot",
@@ -35,6 +40,20 @@ pub fn lastbild(l: Festlast) -> &'static str {
         Festlast::Tanne => "tannenbaum",
         Festlast::Korb => "korb",
     }
+}
+fn zeit(welt: &Welt) -> Festzeit {
+    welt.feier.as_ref().and_then(|f| f.zeit).unwrap_or_else(|| festzeit(welt.tag()))
+}
+/// The feast somebody is working at with a movement that comes from the garden or the well: what he has between his hands instead.
+pub fn zur_hand(welt: &Welt, m: &regeln::leute::Mensch) -> Option<&'static str> {
+    use regeln::leute::{Haltung, Tun, Wirkung};
+    let Some(Tun::Tu(h @ (Haltung::Jaeten | Haltung::Schoepfen), _, Wirkung::Festbau(id, k))) = m.plan.front() else { return None };
+    let a = welt.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)?;
+    Some(match a.was {
+        Festding::Krone if *h == Haltung::Jaeten => "garbe",
+        Festding::Gaben => "apfel",
+        _ => "",
+    })
 }
 /// The pole somebody has over the shoulder: with the letter, with the colours, or with the colours once they have been taken down.
 pub fn banner(welt: &Welt, m: &regeln::leute::Mensch) -> &'static str {
@@ -82,11 +101,14 @@ pub fn trageweise(l: Festlast) -> &'static str {
 }
 /// How much of the drawing is there: its parts are numbered in the order in which they are built.
 pub fn teil(a: &Aufbau) -> f32 {
-    use regeln::festbau::LIEGT;
+    use regeln::festbau::{HUB, LIEGT};
     match a.was {
         // The ribbons only fall once it stands upright.
         Festding::Maibaum if a.stand < 0.985 => (a.stand / LIEGT).min(1.) * 0.74,
         Festding::Kette => (a.stand * 1.5).min(1.),
+        // The post only, the crown is a piece of its own. While it goes up somebody has the end of its rope.
+        Festding::Krone if a.stand > HUB && a.stand < 0.995 => 0.95,
+        Festding::Krone => (a.stand * 3.).min(1.),
         // The fir itself is whole from the start, only stars and candles are added.
         Festding::Tanne => 0.36 + 0.64 * (a.stand / LIEGT).min(1.),
         _ => a.stand,
@@ -123,6 +145,27 @@ pub fn stellung(was: Zier, a: &Aufbau, t: Transform3D) -> Transform3D {
         _ => t,
     }
 }
+/// How far the crown of the harvest is bound, from its hoop to its ribbons, which only fall once it is off the ground.
+pub fn gebunden(a: &Aufbau) -> f32 {
+    use regeln::festbau::HUB;
+    if a.stand > HUB { 1. } else { ((a.stand * 3. - 1.) / (HUB * 3. - 1.)).clamp(0., 1.) * 0.955 }
+}
+/// Where the crown hangs, `boden` where it is bound and `rolle` the wheel over it: it goes up on its rope, turns on it, and
+/// the wind swings it. And how long the rope is.
+pub fn krone(a: &Aufbau, boden: Transform3D, rolle: Vector3, [x, z]: [f32; 2], zeit: f32) -> (Transform3D, f32) {
+    let auf = regeln::festbau::hochgezogen(a.stand);
+    let tief = rolle.y - zimmerei::KRONENROLLE[1] + zimmerei::KRONENHUB - boden.origin.y;
+    let unten = rolle.y - boden.origin.y - tief * auf;
+    let stark = x.hypot(z).min(3.);
+    let ph = 40. * crate::lampen::los(a.ort[0], a.ort[1]);
+    // It leans away from the wind and swings about that.
+    let weit = stark * (0.014 + 0.012 * stark) * (1. + 0.7 * (zeit * 2.6 + ph).sin() + 0.25 * (zeit * 0.9).sin()) + 0.006 * (zeit * 2.1 + ph).sin();
+    let achse = crate::formen::richtung(Vector3::new(-z, 0., x), Vector3::RIGHT);
+    let dreh = 0.3 * (zeit * 0.31 + ph).sin() + 0.1 * stark * (zeit * 0.83 + ph).sin();
+    let b = Basis::from_axis_angle(achse, weit * auf) * Basis::from_axis_angle(Vector3::UP, dreh * auf);
+    let haken = Vector3::new(boden.origin.x, rolle.y, boden.origin.z);
+    (Transform3D::new(b * boden.basis, haken - b * Vector3::UP * unten), unten - zimmerei::KRONENSCHLAUFE)
+}
 pub struct Festplatz {
     wurzel: Gd<Node3D>,
     /// By piece and load, 100 and up for the ladders.
@@ -143,7 +186,7 @@ impl Festplatz {
             // The dressed one takes a moment to be there.
             let fest = if a.was == Festding::Tanne && a.stand < 0.03 { 0 } else { a.was.verbaut(a.stand) };
             for nr in fest..a.geholt.min(lasten.len() as u8) {
-                let Some(was) = f.last(a, nr).map(lastbild) else { continue };
+                let Some(was) = f.last(a, nr).map(|l| lastbild(welt, l)) else { continue };
                 let o = welt.ablage(a, nr + 1);
                 let (hoch, liegt) = match was {
                     "stamm" => (0.27, true),
@@ -155,9 +198,13 @@ impl Festplatz {
                         soll.insert((k, nr), (was, stellung(Zier::Festtanne, a, lage(a.ort, auf(a.ort, 0.).y, a.dreh))));
                         continue;
                     }
+                    // Its middle is between the handles.
+                    "korb" | "aschekorb" => (0.115, true),
                     _ => (0.02, true),
                 };
-                let mut t = lage(o, auf(o, 0.).y + hoch + 0.07 * (nr / 2) as f32, a.dreh + 0.25 * nr as f32);
+                // Two side by side and the next ones on top, but round the great fire each has a place of its own.
+                let stapel = if a.was == Festding::Grossfeuer || was == "korb" { 0 } else { nr / 2 };
+                let mut t = lage(o, auf(o, 0.).y + hoch + 0.07 * stapel as f32, a.dreh + 0.25 * nr as f32);
                 if !liegt {
                     t.basis = t.basis * Basis::from_axis_angle(Vector3::BACK, std::f32::consts::FRAC_PI_2);
                 }
@@ -234,7 +281,16 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
     tannenbaum.add_surface_from_arrays(PrimitiveType::TRIANGLES, &gruen.surface_get_arrays(0));
     let zuletzt = tannenbaum.get_surface_count() - 1;
     tannenbaum.surface_set_material(zuletzt, gruen.surface_get_material(0).as_ref());
+    let mut aschekorb = netz(&zimmerei::korbasche().nah, stoffe);
+    if let Some(korb) = geraet("korb") {
+        for i in 0..korb.get_surface_count() {
+            aschekorb.add_surface_from_arrays(PrimitiveType::TRIANGLES, &korb.surface_get_arrays(i));
+            let zuletzt = aschekorb.get_surface_count() - 1;
+            aschekorb.surface_set_material(zuletzt, korb.surface_get_material(i).as_ref());
+        }
+    }
     vec![
+        ("aschekorb", aschekorb),
         ("tannenbaum", tannenbaum),
         ("tannengruen", gruen),
         ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),
@@ -253,9 +309,9 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("fehdebrief0", netz(&zimmerei::ziere(Zier::Fehdebrief, 0).nah, stoffe)),
         ("fehdebrief1", netz(&zimmerei::ziere(Zier::Fehdebrief, 1).nah, stoffe)),
         ("fehdebrief2", netz(&zimmerei::ziere(Zier::Fehdebrief, 2).nah, stoffe)),
+        // The rope over a wheel has no bucket.
+        ("seilzug", ArrayMesh::new_gd()),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
-        ("webstueck", netz(&zimmerei::webstueck().nah, stoffe)),
-        ("webrolle", netz(&zimmerei::webrolle().nah, stoffe)),
         ("glaskiste", netz(&zimmerei::glaskiste().nah, stoffe)),
     ]
 }

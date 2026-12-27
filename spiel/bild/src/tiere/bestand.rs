@@ -73,9 +73,7 @@ impl Tiere {
                 let bester = |v: &mut dyn Iterator<Item = Ort>| v.max_by(|p, q| platz(p).total_cmp(&platz(q)));
                 bester(&mut v.iter().copied().filter(|p| welt.karte_frei(*p) && !im_mauerwerk(welt, *p))).or_else(|| bester(&mut v.iter().copied())).unwrap_or(b.tuer())
             };
-            // The ox unhitched at the stable is the same one that then stands there.
-            let zurueck = self.heimkehr.filter(|h| s == Sorte::Ochse && abstand(h.0, b.ort) < 14.);
-            let p = if s == Sorte::Ochse { zurueck.map_or(Welt::ochsenplatz(b), |h| h.0) } else { p };
+            let p = if s == Sorte::Ochse { Welt::ochsenplatz(b) } else { p };
             // After dark hens and pigs are in already, whoever loads a village at midnight finds none about.
             let schlaeft = matches!(s, Sorte::Huhn | Sorte::Schwein) && welt.nacht();
             let p = if schlaeft { nachtlager(welt, b, s, n) } else { p };
@@ -83,9 +81,8 @@ impl Tiere {
                 if schlaeft {
                     t.noch = 200.;
                 }
-                if let Some((_, blick)) = zurueck {
-                    t.blick = blick;
-                    self.heimkehr = None;
+                if s == Sorte::Ochse {
+                    t.blick = b.dreh + std::f32::consts::PI;
                 }
                 if let Some((name, ort)) = am_haus(s, b, n, t.groesse).and_then(|f| f.ding) {
                     if let Some(mesh) = crate::haeuser::geraet(name) {

@@ -21,7 +21,7 @@
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
 //!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
-//!   gewitter, schneefall   forward to the next one by day, as regen does
+//!   gewitter, schneefall, regenbogen   forward to the next one by day, as regen does
 //!   auftritt SECONDS [WIND WET SNOW NIGHT]   the painted town and the board at this moment of the long opening, held still, until the
 //!                      next stand; the four numbers (0-1, wind up to 2.2) are the weather the board hangs in. Without a number it goes
 //!   merke FILE         village, camera and speed, to go on after a new start
@@ -410,11 +410,16 @@ impl Spiel {
                     })
                 });
             }
-            "trocken" | "gewitter" | "schneefall" => {
+            "trocken" | "gewitter" | "schneefall" | "regenbogen" => {
                 use regeln::wetter::{feucht, front, winter};
                 let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.);
                 let gut = |t: &f64| match z[0].as_str() {
                     "trocken" => feucht((t / stunde) as f32) < 0.02,
+                    // Half an hour after a shower, with a low sun.
+                    "regenbogen" => {
+                        let (h, tag) = ((t / stunde) as f32, t / stunde % 24.);
+                        front(h) < 0.05 && front(h - 0.5) > 0.3 && winter((t / jahr).fract() as f32) == 0. && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
+                    }
                     _ if !(9. ..16.).contains(&(t / stunde % 24.)) => false,
                     "gewitter" => regeln::wetter::gewitter(*t) > 0.6,
                     _ => front((t / stunde) as f32) > 0.9 && winter((t / jahr).fract() as f32) == 1.,

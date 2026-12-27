@@ -108,7 +108,7 @@ impl Wirkung {
         let puff = wolke();
         let tropfen = tropfen();
         let mut flug = GpuParticles3D::new_alloc();
-        flug.set_amount(512);
+        flug.set_amount(1024);
         flug.set_lifetime(2.6);
         flug.set_fixed_fps(30);
         flug.set_emitting(false);
@@ -260,7 +260,16 @@ impl Wirkung {
         let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
         orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
     }
-    pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
+    pub fn umfeld(
+        &mut self,
+        welt: &Welt,
+        leute: &crate::leute::Leute,
+        tiere: &crate::tiere::Tiere,
+        haeuser: &crate::haeuser::Haeuser,
+        kamera: &Gd<Camera3D>,
+        wetter: landschaft::Wetter,
+        dt: f32,
+    ) {
         use regeln::leute::{Fuhre, Haltung};
         use regeln::natur::Natur;
         self.boden(welt, leute, kamera);
@@ -277,6 +286,15 @@ impl Wirkung {
         // On cold mornings and evenings one sees it from October on.
         let winter = welt.jahreszeit() == 3 || welt.es_gibt(Natur::Frost) && !(9. ..18.).contains(&welt.stunde());
         let falter = welt.nacht() && welt.es_gibt(Natur::Muecke) && wetter.regen < 0.14 && wetter.wind[0].hypot(wetter.wind[1]) < 1.1;
+        if winter {
+            // The larger the beast, the slower it breathes and the bigger the cloud.
+            for (wer, ort, hin, hoch) in tiere.nasen(auge, 39.) {
+                let zug = 16 + (hoch * 14.) as u32;
+                if self.takt.wrapping_add(wer.wrapping_mul(13)) % zug < 2 + (hoch * 2.) as u32 && kamera.is_position_in_frustum(ort) {
+                    self.sende(Staub::Atem, ort + hin * 0.05 * hoch, hin * 0.65 * hoch.min(1.) + Vector3::UP * 0.1, 0.55 + 0.35 * hoch, 0.05 + 0.15 * hoch);
+                }
+            }
+        }
         for m in &welt.leute {
             let Some(p) = leute.ort(m.id).filter(|p| sichtbar(*p)) else { continue };
             let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));
@@ -363,6 +381,13 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
+                        // While the stones turn, flour hangs in the hatch above the slide.
+                        (regeln::Art::Muehle, "rutsche") if self.takt % 3 == 0 && tut(b.id, Haltung::Kneten) => {
+                            let luke = h.lage * Vector3::new(2.64 + 0.2 * self.z(), 2.3 + 0.2 * self.z(), 1.27 + 0.2 * self.z());
+                            let v = h.lage.basis * Vector3::new(0.22, 0.1 * self.z(), 0.1);
+                            let r = 0.22 + 0.16 * self.z();
+                            self.sende(Staub::Mehl, luke, v, 1.7, r);
+                        }
                         (regeln::Art::Salzerei, "lake") if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && crate::gewerk::platscht(m, 0.1)) => self.spritze(p),
                         (regeln::Art::Saege, "bock") => {
                             // It trickles from under the trunk where the teeth are, while they go down.
@@ -382,13 +407,19 @@ impl Wirkung {
                     }
                 }
             }
-            if wetter.nass > 0.12 && self.z() < wetter.nass {
+            // Off every eave, in strings while it pours, and a drop now and then until all is dry.
+            let laeuft = h.plan.traufe.len() as f32 * (0.05 * wetter.regen + 0.004 * wetter.nass) * (wetter.nass > 0.12) as u8 as f32;
+            for _ in 0..(laeuft + self.z()).min(7.) as usize {
                 let i = (self.z() * h.plan.traufe.len() as f32) as usize;
                 if let Some(&ort) = h.plan.traufe.get(i) {
                     let p = h.lage * ort;
                     if sichtbar(p) {
-                        let hoch = p.y - welt.land.y([p.x, p.z]);
-                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, (hoch.max(0.1) / 4.91).sqrt(), 0.021);
+                        let unten = welt.land.y([p.x, p.z]);
+                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, ((p.y - unten).max(0.1) / 4.91).sqrt(), 0.021 + 0.012 * wetter.regen);
+                        if self.z() < 0.4 {
+                            let v = Vector3::new(self.z() - 0.5, 0.7 + 0.8 * self.z(), self.z() - 0.5);
+                            self.sende(Staub::Spritzer, Vector3::new(p.x, unten + 0.03, p.z), v, v.y * 0.209, 0.026);
+                        }
                     }
                 }
             }

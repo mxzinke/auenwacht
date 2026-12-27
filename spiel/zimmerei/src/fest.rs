@@ -285,7 +285,9 @@ pub fn fasstisch(w: &mut Werk) {
         for j in 0..3 {
             let p = kreis(j as f32 * 2.094) * 0.412 + Y * 1.087;
             w.kranz(0.933, Brett, STROH, p, &[(0.099, 0.), (0.098, 0.224), (0.079, 0.224), (0.079, 0.176), (0., 0.176)], 8);
-            w.brett(0.947, EICHE, p + V(0.128, 0.063, 0.), p + V(0.128, 0.177, 0.), 0.066);
+            // A handle bent from one piece, one hand wide.
+            let griff = [V(0.09, 0.2, 0.), V(0.142, 0.185, 0.), V(0.155, 0.12, 0.), V(0.138, 0.055, 0.), V(0.09, 0.04, 0.)];
+            griff.windows(2).for_each(|g| w.brett(0.947, HOLZ * 0.75, p + g[0], p + g[1], 0.024));
             w.kranz(0.968, Tuch, LEINEN, p, &[(0.079, 0.181), (0., 0.213)], 8);
         }
     }

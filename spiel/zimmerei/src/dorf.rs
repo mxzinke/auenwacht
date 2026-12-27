@@ -91,7 +91,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     w.lokal(Y * sockel, X, |w| form.kragen(w, schlot, 0.84, s));
     match art {
         Bauernhof => {
-            heuhaufen(w, V(-0.74, 0., z + 0.91), 0.971);
+            heu::haufen(w, V(-0.74, 0., z + 0.93), 0.971, 0);
             bau.platz("korn", V(-2.893, 0., z + 0.74), 0.);
             bau.platz("wolle", V(1., 0., z + 0.66), 0.);
         }
@@ -107,11 +107,10 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         Handwerkerhaus => {
             w.eigen(|w| markise(w, V(-2.8, 3.124, z), 2.02, 1.612, BLAU, 0.52));
             // Only the goods lie under the awning. Bench and loom stand in the open, where one can see what is done there.
-            tisch(w, V(-2.8, 0., z + 0.971), 1.35);
+            let p = V(-2.8, 0., z + 0.971);
+            tisch(w, p, 1.35);
+            weberei::auslage(w, p);
             w.eigen(|w| weberei::weberei(w, z));
-            for (j, name) in ["werkzeug", "eisen", "tuch"].into_iter().enumerate() {
-                bau.platz(name, V(-3.22 + 0.42 * j as f32, 0.935, z + 0.977), 0.);
-            }
         }
         _ => {
             for r in [-1., 1.] {
@@ -212,17 +211,6 @@ pub fn bank(w: &mut Werk, p: V, b: f32) {
     }
     w.block(0.956, Brett, HOLZ, p + Y * 0.471, V(b, 0.085, 0.467));
 }
-pub fn heuhaufen(w: &mut Werk, p: V, f: f32) {
-    w.kranz(f, Stroh, reet::REET, p, &[(0.786, 0.), (0.848, 0.34), (0.75, 0.551), (0.76, 0.611), (0.52, 1.168), (0.34, 1.406), (0., 1.63)], if w.nah { 16 } else { 8 });
-    if w.nah {
-        for j in 0..45 {
-            let r = kreis(j as f32 * 2.4);
-            let h = w.los.zw(0.341, 0.584);
-            w.brett(f, STROH * 1.26, p + r * 0.876, p + r * 0.734 + Y * h, 0.029);
-        }
-    }
-}
-
 /// Thrown down for the flock: flat, ragged, trodden at the edge. It is fresh every day, so no snow stays on it.
 pub fn futterheu(w: &mut Werk, p: V) {
     w.gewischt(|w| {

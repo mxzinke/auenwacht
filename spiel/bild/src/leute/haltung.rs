@@ -253,8 +253,12 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         if !tut.is_empty() {
             let wie = crate::festplatz::trageweise(l);
             clip = if wie == "arme" { format!("{art}_{}", if tut == "gehen" { "gehen_arme" } else { tut }) } else { format!("{art}_{tut}_{wie}") };
-            haelt = if l == regeln::festbau::Festlast::Banner { crate::festplatz::banner(welt, m) } else { crate::festplatz::lastbild(l) };
+            haelt = if l == regeln::festbau::Festlast::Banner { crate::festplatz::banner(welt, m) } else { crate::festplatz::lastbild(welt, l) };
         }
+    }
+    // Up to the last pull no bucket comes into it.
+    if m.haltung == Haltung::Schoepfen && (zuletzt == "seilzug" || crate::festplatz::zur_hand(welt, m).is_some()) {
+        haelt = "seilzug";
     }
     if let Some(h) = welt.stammhoehe(m) {
         // Low it lies in the arms, then on the shoulder, at last both hands push.

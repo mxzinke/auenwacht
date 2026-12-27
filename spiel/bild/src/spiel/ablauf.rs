@@ -152,8 +152,11 @@ impl Spiel {
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
-            t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
+            t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
+            if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
+                t.natur.hochbauten(orte);
+            }
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
         zeichenfaden::anlauf(self.zeichenfaden);
@@ -166,7 +169,8 @@ impl Spiel {
         #[cfg(werkzeug)]
         self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         heil::regt(ruht, "Leute", || {
-            t.leute.nass = t.natur.wetter().regen > 0.3;
+            t.leute.regen = t.natur.wetter().regen;
+            t.leute.nass = t.leute.regen > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {
                 if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
@@ -204,7 +208,7 @@ impl Spiel {
         heil::regt(ruht, "Aufbau", || {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
-            t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
+            t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, &t.natur.wetter(), tempo, dt);
             for ort in t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });
             }
@@ -388,7 +392,7 @@ impl Spiel {
             t.kamera.trifft(s.ort, kraft);
         }
         t.leute.gaenger(t.kamera.knoten.get_position());
-        t.wirkung.umfeld(&self.welt, &t.leute, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
+        t.wirkung.umfeld(&self.welt, &t.leute, &t.tiere, &t.haeuser, &t.kamera.knoten, t.natur.wetter(), dt * tempo);
         t.wirkung.guesse.feuer.clear();
         t.wirkung.guesse.feuer.extend(t.braende.orte());
         t.wirkung.zeige(&self.welt, &t.leute.schlaege, self.rest.clamp(0., 1.), tempo, dt);

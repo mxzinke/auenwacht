@@ -15,6 +15,7 @@ varying vec3 ort;
 #endif
 #include "luftlicht.gdshaderinc"
 #include "spiegel.gdshaderinc"
+#include "tropfen.gdshaderinc"
 void vertex(){ort=VERTEX;}
 float ferne(vec2 uv,mat4 bild) {
     return -bild[3][2]/(textureLod(tiefen,uv,0.).r+bild[2][2]);
@@ -67,20 +68,7 @@ void fragment() {
 #endif
     float ring=0.;
     if (regen>.015) {
-        // Every drop falls somewhere else: cells of two sizes, each drop with its own place, hour and reach.
-        for (int s=0; s<2; s++) {
-            vec2 g=(s==0?p:mat2(vec2(.79,.61),vec2(-.61,.79))*p)*(s==0?1.05:1.72)+float(s)*17.3;
-            vec2 z=floor(g);
-            vec3 w=fract(sin(vec3(dot(z,vec2(127.1,311.7)),dot(z,vec2(269.5,183.3)),dot(z,vec2(419.2,371.9))))*43758.5);
-            float takt=t*(1.3+w.x*.7)+w.z*9.;
-            float r=fract(takt);
-            // Each time round it lands elsewhere, and now and then not at all.
-            vec3 v=fract(w*vec3(1.,1.37,1.91)+floor(takt)*vec3(.618,.754,.569));
-            float weit=.16+.14*v.z;
-            vec2 o=vec2(weit)+(1.-2.*weit)*v.xy;
-            float d=length(fract(g)-o);
-            ring=max(ring,(1.-smoothstep(0.,.045,abs(d-r*weit)))*(1.-r)*(1.-r)*step(v.z,.35+.65*regen)*min(regen*1.4,1.)*(s==0?1.:.7));
-        }
+        ring=ringe(p,t,regen);
 #ifdef EIS
         ring*=1.-eis.decke;
 #endif
@@ -103,7 +91,7 @@ void fragment() {
     vec3 grund=textureLod(schirm,uv,0.).rgb*vec3(.80,.93,.90);
     // Between snow and ice open water is a dark hole.
     grund*=1.-.55*schnee;
-    float fokus=exp(-unter*1.4)*smoothstep(.02,.22,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-regen);
+    float fokus=exp(-unter*1.4)*smoothstep(.02,.22,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-TRUEB);
     grund*=1.+fokus*(netz(bett.xz+hang*.3,t)*1.5-.16);
     // The water itself: turquoise over sand, then green, then a deep blue.
     vec3 c=mix(vec3(.034,.150,.132),vec3(.007,.050,.080),smoothstep(.15,2.1,tiefe));
@@ -236,7 +224,7 @@ void fragment() {
     float strasse=max(0.,dot(normalize(hin.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
     float hoeher=hin.y-sonnenlicht.y;
     glanz+=max(abend,1.-tageslicht)*pow(strasse,110.)*exp(-mix(26.,9.,tageslicht)*hoeher*hoeher)*smoothstep(.52,.74,.6*f.b+.4*b.b-mix(.05,0.,tageslicht)-.07*talton.a)*1.1*(1.-.5*talton.a);
-    vec3 reflex=mix(vec3(.62,.72,.86),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-regen);
+    vec3 reflex=mix(vec3(.62,.72,.86),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-TRUEB);
     // Vertex lighting preserves local lamps. Correct the sun term for each wave.
     vec3 licht_grund=grund*klar*durch;
     c*=1.-klar*durch;

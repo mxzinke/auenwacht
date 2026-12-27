@@ -20,8 +20,9 @@ instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
 // The board on its bracket: where it hangs, centimetres down from there, and metres to each side behind the point (Bau::schild).
 instance uniform vec4 schild : instance_index(9) = vec4(0.);
+// The cap of a mill: from which height on it turns, and how far it is turned.
+instance uniform vec2 kappe : instance_index(10) = vec2(0.);
 
-global uniform float flocken;
 global uniform float jahresgang;
 varying vec3 ort;
 #include "res://natur/wind.gdshaderinc"
@@ -50,6 +51,18 @@ void vertex() {
 		vec2 q=w*u*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*u,.05);
+	} else if(UV2.y==6. && UV.x<-200.) {
+		// The sail of a mill (Werk::segel), UV.x tells how far this corner lies from its stock. It is let out one after the other (bluete),
+		// and rolled up it is a rope along the stock.
+		float q=(UV.x+300.)*2.;
+		vec2 u=sign(VERTEX.xy)*.70711;
+		vec3 v=vec3(u.y,-u.x,-.17)*.98586, vorn=cross(v,vec3(u,0.));
+		float s=dot(VERTEX.xy,u), w=q*5.2+s*1.3, seite=dot(NORMAL,vorn)>0. ? 1. : -1.;
+		vec3 rolle=v*cos(w)+vorn*sin(w);
+		float auf=smoothstep(0.,1.,bluete*1.6-.3+dot(u,vec2(.28,.14)));
+		VERTEX=mix(VERTEX-v*(q-.17)+vorn*.03+rolle*.075,VERTEX,auf)+vorn*q*auf*(.5*(1.-auf)+q*.015*min(length(wind),1.8)*sin(TIME*7.3+s*4.7+q*2.));
+		// The folds stay soft, or in a grazing sun every panel is a tone of its own.
+		NORMAL=normalize(mix(-seite*rolle,mix(NORMAL,seite*vorn,.6),auf)+NORMAL*.001);
 	} else if(UV2.y==6. && UV.x>=1950.) {
 		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
 		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
@@ -129,6 +142,14 @@ void vertex() {
 			VERTEX.y+=dot(q,q)/max(-2.*d.y,.05);
 		}
 	}
+	// The weathercock has already looked for the wind himself.
+	if (kappe.x>0. && ort.y>kappe.x && (UV2.y!=7. || UV.x>-900.)) {
+		float s=sin(kappe.y), c=cos(kappe.y);
+		mat2 m=mat2(vec2(c,-s),vec2(s,c));
+		VERTEX.xz=m*VERTEX.xz;
+		NORMAL.xz=m*NORMAL.xz;
+		TANGENT.xz=m*TANGENT.xz;
+	}
 	if (UV2.x > fortschritt + 0.0005) {
 		VERTEX = vec3(0.0);
 	}
@@ -145,7 +166,7 @@ void fragment() {
 	SEITE
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 ton = vec3(1.);
-	if (UV.x<-900.) uv.xy=ort.xy*.5;
+	if (UV.x<-200.) uv.xy=ort.xy*.5;
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
 		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);
@@ -221,6 +242,17 @@ void fragment() {
 	}
 	frei *= step(schirm, ort.y);
 	float feucht = nass * frei;
+	// Water in a trough (Werk::wasser): the wind draws streaks over it, and each drop leaves a ring.
+	if (uv.z==7. && UV.y<=-1450.) {
+		vec2 q=ort.xz*.35, l=TIME*wind*.02;
+		farbe*=clamp(1.+3.5*(textureLod(bild,vec3(q-l,2.),1.).r-textureLod(bild,vec3(q.yx*1.6+l.yx+TIME*.004,2.),1.).r),.4,2.2);
+		if (regen*frei>.01) {
+			vec2 feld=ort.xz*4.5+vec2(0.,.5*step(1.,mod(ort.x*4.5,2.))), los=fract(sin(dot(floor(feld),vec2(12.99,78.23)))*vec2(43758.5,24634.6));
+			float t=fract(TIME*(.8+.5*los.x)+los.y);
+			float ring=1.-smoothstep(.0,.07,abs(length(fract(feld)-.5)-.45*t));
+			farbe+=vec3(.10,.125,.13)*ring*(1.-t)*min(regen*1.5,1.)*(.15+.85*tageslicht);
+		}
+	}
 	float weiss = 0.;
 	if (schnee>0.) {
 		weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
@@ -230,7 +262,9 @@ void fragment() {
 		// On turf it holds where a board has long let it slide.
 		if (uv.z==7. && COLOR.g>COLOR.r) weiss=max(weiss,schnee*frei*smoothstep(-.05,.30,oben+.3*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)));
 		// Snow also bridges the short risers between the courses of a roof.
-		if (uv.z==4. || uv.z==5. || uv.z==8.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
+		if (uv.z==4. || uv.z==5. || uv.z==8. && UV.y>-450.) weiss=max(weiss,.72*schnee*smoothstep(-.75,-.2,oben));
+		// Dung is warm inside (Werk::geschuettet), only here and there a flake lasts.
+		if (uv.z==7. && UV.y<=-450. && UV.y>-1450.) weiss*=.8*smoothstep(.60,.70,texture(bild,vec3(ort.xz*.55,2.)).r);
 		if (weiss>.001 && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 			// Melt darkens the lower course first. Each tile lip holds a ridge of powder.
 			float naht=smoothstep(.15,.256,UV2.y-uv.z);
@@ -322,7 +356,12 @@ void fragment() {
 	AO = min(FUGE, schatten * (uv.z==7. && COLOR.a>.995 && !getreten ? 1. : mix(.57,1.,sockel)));
 	AO_LIGHT_AFFECT = 0.35;
 	// Dry clay and plaster have no gleam worth reckoning, and what is only smooth throws back the light around it.
-	if (ROUGHNESS<.9) BELICHTE_BLANK(0.,feucht>0. ? himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).rgb : matt_)
+	if (uv.z==6. && UV.x<-200. && UV.x>-900.) {
+		// The sun shines through a sail.
+		HIMMELSGABE
+		float s=dot(NORMAL,mat3(VIEW_MATRIX)*sonnenlicht);
+		ALBEDO*=max(s,-.55*s);
+	} else if (ROUGHNESS<.9) BELICHTE_BLANK(0.,feucht>0. ? himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).rgb : matt_)
 	else BELICHTE
 	FOG = dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
 }

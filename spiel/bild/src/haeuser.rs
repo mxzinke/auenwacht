@@ -9,6 +9,7 @@ use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
 mod form;
+mod muehle;
 mod planen;
 mod rauch;
 mod waren;
@@ -51,6 +52,7 @@ pub struct Haus {
     rauch: Vec<Gd<GpuParticles3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
     schwung: f32,
+    muehle: Option<muehle::Triebwerk>,
     stufe: u64,
     weg: Option<Gd<MeshInstance3D>>,
     /// Leans at the eaves while the roof is laid.
@@ -104,8 +106,8 @@ impl Haus {
 pub struct Haeuser {
     /// The gate under the ram, and the seconds since the last blow.
     pub rammstoss: Option<(u32, f32)>,
-    /// How hard it blows, for the sails of the mill.
-    pub wind: f32,
+    /// The castle and the church as the rain knows them.
+    hochstand: Vec<(u32, usize)>,
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
@@ -220,6 +222,7 @@ impl Haeuser {
     /// Sails and wheels where they began, so that two pictures can be compared.
     #[cfg(werkzeug)]
     pub fn raeder_zurueck(&mut self) {
+        self.alle.values_mut().for_each(|h| h.muehle = None);
         for (m, _) in self.alle.values_mut().filter(|h| h.schwung > 0.).flat_map(|h| &mut h.raeder) {
             m.set_rotation(Vector3::ZERO);
         }
@@ -245,6 +248,41 @@ impl Haeuser {
             })
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
+    }
+    /// How high castle and church reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards.
+    pub fn hochbauten(&mut self, welt: &Welt) -> Option<Vec<([f32; 2], f32)>> {
+        let da: Vec<_> = welt
+            .bauten
+            .iter()
+            .filter(|b| (b.art == Art::Burg || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
+            .filter_map(|b| self.alle.get(&b.id).map(|h| (b.id, h)).filter(|h| h.1.plan.hoehen.0 > 0))
+            .collect();
+        let stand: Vec<_> = da.iter().map(|(id, h)| (*id, std::rc::Rc::as_ptr(&h.plan) as usize)).collect();
+        if stand == self.hochstand {
+            return None;
+        }
+        let mut orte = vec![];
+        for (_, h) in &da {
+            let (n, hoch) = &h.plan.hoehen;
+            let [b, t] = h.plan.bau.mass;
+            let (zurueck, r, o) = (h.lage.affine_inverse(), b.hypot(t) / 2. + 1., h.lage.origin);
+            for x in (o.x - r).floor() as i32..=(o.x + r) as i32 {
+                for z in (o.z - r).floor() as i32..=(o.z + r) as i32 {
+                    let p = [x as f32 + 0.5, z as f32 + 0.5];
+                    let q = zurueck * Vector3::new(p[0], 0., p[1]);
+                    let (i, j) = (q.x + b / 2. + 1., q.z + t / 2. + 1.);
+                    if i >= 0.
+                        && j >= 0.
+                        && (i as usize) < *n
+                        && let Some(y) = hoch.get(j as usize * n + i as usize).filter(|y| **y > 2.2)
+                    {
+                        orte.push((p, o.y + y));
+                    }
+                }
+            }
+        }
+        self.hochstand = stand;
+        Some(orte)
     }
     /// The same with everything the eye itself must stay out of: the towers of the castle and the crags.
     pub fn hindernis(&self, welt: &Welt, p: regeln::Ort) -> f32 {
@@ -275,7 +313,7 @@ impl Haeuser {
         geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
-            wind: 0.6,
+            hochstand: vec![],
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -595,6 +633,7 @@ impl Haeuser {
                         rauch,
                         raeder,
                         schwung: 0.,
+                        muehle: None,
                         stufe,
                         weg,
                         leiter,
@@ -722,7 +761,7 @@ impl Haeuser {
                 // The light at the altar never goes out.
                 Art::Stadtkirche => (0.55, 0.55),
                 // Somebody is at work in there.
-                Art::Backstube | Art::Schmiede if b.ruhe < 20. => (1., 1.),
+                Art::Backstube | Art::Schmiede | Art::Muehle if b.ruhe < 20. => (1., 1.),
                 Art::Wohnhaus => (0.08 + 0.16 * (b.saat % 5) as f32 / 4., 0.6),
                 _ => (0.02, 0.),
             };
@@ -800,7 +839,7 @@ impl Haeuser {
                     }
                 }
             } else if b.art == Art::Weide && !h.raeder.is_empty() {
-                // Shut, or the sheep would be gone. It swings in before whoever comes.
+                // Shut, or the sheep would be gone. It swings in before whoever comes, as the rules have it (Bau::feldzaun).
                 let tor = b.welt([0., b.art.plan().mass[1] / 2.]);
                 let nah = welt.leute.iter().any(|m| m.drin.is_none() && regeln::abstand(m.ort, tor) < 2.4);
                 h.auf += ((nah as u8 as f32) - h.auf).clamp(-0.8 * dt * tempo, 1.4 * dt * tempo);
@@ -827,10 +866,8 @@ impl Haeuser {
                         m.set_rotation(Vector3::new(0.36 * h.schwung * (h.auf * std::f32::consts::TAU / 0.8).sin(), 0., 0.));
                     }
                 }
-            } else if !h.raeder.is_empty() {
-                // The miller reefs his sails before a storm tears them off.
-                let zug = if b.art == Art::Muehle { (0.55 + 0.75 * self.wind).clamp(0.6, 1.7) } else { 1. };
-                let soll = zug * if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
+            } else if b.art != Art::Muehle && !h.raeder.is_empty() {
+                let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
                 for (m, achse) in &mut h.raeder {
                     m.rotate_object_local(*achse, h.schwung * dt * tempo);
