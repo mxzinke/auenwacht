@@ -201,13 +201,13 @@ impl Figur {
     /// Puts the body there, limping if it has to.
     pub(super) fn stelle(&mut self, m: &Mensch, (p, blick): (Vector3, f32), dt: f32) {
         // Over the bandaged leg the body sinks to that side, and the step is over quickly.
-        let lahm = m.wund > 0 && m.haltung == Haltung::Gehen && m.fuhre == Fuhre::Hand;
+        let lahm = m.wund > 0 && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.fuhre == Fuhre::Hand;
         if lahm || self.hinkt != 0. {
             let (links, rechts) = {
                 let b = self.fuesse.bind();
                 (b.zehen[0], b.zehen[1])
             };
-            let soll = if lahm { ((rechts.y - links.y) / 0.07).clamp(-1., 1.) } else { 0. };
+            let soll = if lahm { ((rechts.y - links.y) / if m.haltung == Haltung::Rennen { 0.12 } else { 0.07 }).clamp(-1., 1.) } else { 0. };
             self.hinkt += (soll - self.hinkt) * (1. - (-11. * dt).exp());
             if !lahm && self.hinkt.abs() < 0.01 {
                 self.hinkt = 0.;

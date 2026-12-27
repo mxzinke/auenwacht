@@ -133,7 +133,7 @@ void fragment() {
         vec2 f=UV*47.+person*vec2(1.7,2.3);
         vec2 z=f+.4*sin(f.yx*2.7+person)+.17*sin(f.yx*7.9+1.)+.07*sin(f*23.);
         float hof=(sin(z.x*1.31)*sin(z.y*1.13)+sin(z.x*.53+1.7)*sin(z.y*.61+person))*.5;
-        float g=mix(.93,.42,blutet);
+        float g=mix(.90,.36,blutet);
         float satt=smoothstep(g,g+.12,hof)*(1.-.4*trieft);
         ALBEDO=mix(ALBEDO,vec3(.070,.005,.004)*mix(1.,.55,smoothstep(g+.05,g+.35,hof)),satt*.88);
     }

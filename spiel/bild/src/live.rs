@@ -528,6 +528,7 @@ impl Spiel {
                 }
             }
             // Panels and messages out of the picture.
+            "blut" => self.teile.iter_mut().for_each(|t| t.wirkung.blut = zahl(1) != 0.),
             "leise" => self.teile.iter_mut().for_each(|t| t.tafel.wurzel.set_visible(zahl(1) == 0.)),
             "frisch" => {}
             _ => return false,

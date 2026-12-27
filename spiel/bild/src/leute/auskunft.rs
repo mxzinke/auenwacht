@@ -115,6 +115,10 @@ impl Leute {
         let ruhe = (i >= 0).then(|| f.gestell.get_bone_global_rest(i))?;
         Some((f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i) * ruhe.affine_inverse(), ruhe.origin.y))
     }
+    /// How much of his blood is on his clothes, 0 to 1.
+    pub fn blutet(&self, id: u32) -> f32 {
+        self.figuren.get(&id).and_then(|f| f.blutig.ist).unwrap_or(0.)
+    }
     /// Where the two fists are that hold a cart: how high and how far ahead of the body.
     pub fn faeuste(&self, id: u32) -> Option<Vector2> {
         let f = self.figuren.get(&id).filter(|f| f.sichtbar && (f.clip.ends_with("_schieben") || f.clip.ends_with("_kippen")))?;

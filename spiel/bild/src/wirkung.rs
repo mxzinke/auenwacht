@@ -300,6 +300,11 @@ impl Wirkung {
                     self.sende(Staub::Atem, k.origin + k.basis * Vector3::UP * 0.05 + hin * 0.2, hin * 0.5 + vor * (0.1 + m.tempo) + Vector3::UP * 0.12, 0.84, 0.24);
                 }
             }
+            // Whoever drags himself away leaves a trail.
+            if self.blut && m.tempo > 0.25 && lauf % 7 == 0 && m.tot.is_none() && m.hoch <= 0. && leute.blutet(m.id) > 0.5 {
+                let (gross, dreh, quer) = (0.14 + 0.16 * self.z(), self.z() * 6.28, 0.3 * (self.z() - 0.5));
+                self.flecken.lege(welt, crate::fleck::Stoff::Tropfblut, [p.x + quer * c, p.z - quer * s], [gross; 2], dreh, 0.9);
+            }
             // Hot wine, from the first evening of the market on.
             if m.haltung == Haltung::Trinken
                 && lauf % 4 == 0
@@ -508,7 +513,7 @@ impl Wirkung {
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &crate::leute::Leute, anteil: f32, tempo: f32, dt: f32) {
         self.flug.set_speed_scale(tempo as f64);
-        self.pfeile.zeige(welt, leute, anteil);
+        self.pfeile.zeige(welt, leute, anteil, self.blut);
         use std::f32::consts::PI;
         for a in &mut self.arten {
             for (k, rest) in &mut a.knoten {

@@ -1,8 +1,8 @@
 //! Fights on an open meadow, each pair for itself, so that one sees blades, wounds and falls from close by.
-//! cargo run --profile schnell -p regeln --example duelle -- STAND.json OUT.json [SEED] [PAIRS] [X Z]
+//! cargo run --profile schnell -p regeln --example duelle -- STAND.json OUT.json [SEED] [PAIRS] [X Z] [LIFE]
 //! Says for every pair what it does in the next seconds, and where: then `sicht` there and `warte`.
 //! Guards with spear, bow and pitchfork against club, axe and spear, in turn. With five pairs the last guard is an
-//! archer with a robber twelve metres off.
+//! archer with a robber twelve metres off. LIFE below 0.5 for our side, and soon wounded limp home.
 use regeln::leute::{Fuhre, Rolle};
 use regeln::*;
 
@@ -46,7 +46,7 @@ fn main() {
             (m.drin, m.traegt, m.seit, m.tempo, m.haltung) = (None, None, 0., 0., Haltung::Stehen);
             m.plan.clear();
             m.pfad.clear();
-            m.leben = 1.;
+            m.leben = if s < 0. { zahl(6, 1.) } else { 1. };
             if s < 0. {
                 (m.arbeit, m.posten) = (Some(turm), Some(m.ort));
                 if k % 3 == 2 {

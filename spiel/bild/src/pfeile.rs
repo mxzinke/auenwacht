@@ -51,7 +51,8 @@ impl Pfeile {
         let pfeil = crate::haeuser::geraet("pfeil").map_or_else(leer, |m| m.upcast());
         Self { alle: schar(wurzel, &pfeil, PFEILE, Wurf::ON, 0.), schweife: schar(wurzel, &streif.upcast(), 32, Wurf::OFF, 0.) }
     }
-    pub fn zeige(&mut self, welt: &Welt, leute: &Leute, anteil: f32) {
+    /// Without blood nobody stays down, and nobody walks off with an arrow in him.
+    pub fn zeige(&mut self, welt: &Welt, leute: &Leute, anteil: f32, blut: bool) {
         let (mut n, mut fliegt) = (0, 0);
         for p in welt.pfeile.iter().rev().filter(|p| p.seit >= 0.).take(PFEILE) {
             let seit = p.seit + SCHRITT * anteil - p.flug;
@@ -64,7 +65,7 @@ impl Pfeile {
                 }
                 Some(t)
             } else if p.im.is_none() || p.sitzt {
-                let fest = if let Some(im) = p.im { im_leib(welt, leute, p, im) } else { im_boden(welt, leute, p) };
+                let fest = if let Some(im) = p.im { im_leib(welt, leute, p, im).filter(|_| blut) } else { im_boden(welt, leute, p) };
                 fest.map(|t| zittert(t, seit))
             } else {
                 // Pulled out and dropped.

@@ -58,6 +58,8 @@ pub fn liegt(welt: &Welt, o: Ort, dreh: f32, weit: f32) -> Transform3D {
 pub enum Stoff {
     Blut,
     Wasser,
+    /// What drips from somebody on his way home.
+    Tropfblut,
 }
 struct Sud {
     /// What becomes of the colour below: on grass, wood and earth, and on snow.
@@ -75,9 +77,10 @@ struct Sud {
     /// More of it at one time look like the floor of a butcher.
     zahl: usize,
 }
-const STOFFE: [Sud; 2] = [
+const STOFFE: [Sud; 3] = [
     Sud { ton: [0.80, 0.05, 0.05], im_schnee: [0.70, 0.09, 0.0], dunkelt: 0.45, kommt: (0., 0.5), geht: (150., 90.), wascht: 5., verschneit: 4., fern: 55., zahl: 40 },
     Sud { ton: [0.04, 0.05, 0.06], im_schnee: [0.48, 0.56, 0.66], dunkelt: 0., kommt: (0.4, 0.35), geht: (25., 45.), wascht: 0.4, verschneit: 2., fern: 45., zahl: 12 },
+    Sud { ton: [0.80, 0.05, 0.05], im_schnee: [0.70, 0.09, 0.0], dunkelt: 0.45, kommt: (0., 0.3), geht: (70., 60.), wascht: 5., verschneit: 4., fern: 35., zahl: 36 },
 ];
 struct Fleck {
     bild: Gd<MeshInstance3D>,
@@ -118,7 +121,7 @@ impl Flecken {
             f.alter += dt * if f.alter < s.kommt.0 + s.kommt.1 { 1. } else { 1. + fallend * if wetter.schnee > 0.3 { s.verschneit } else { s.wascht } };
             let an = ((f.alter - s.kommt.0) / s.kommt.1).clamp(0., 1.);
             let ab = ((s.geht.0 + s.geht.1 - f.alter) / s.geht.1).clamp(0., 1.);
-            let da = ab > 0. && (blut || f.stoff != Stoff::Blut);
+            let da = ab > 0. && (blut || f.stoff == Stoff::Wasser);
             if !da {
                 f.bild.queue_free();
                 return false;
