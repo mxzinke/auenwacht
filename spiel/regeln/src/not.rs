@@ -1154,7 +1154,7 @@ impl Welt {
             .map(|(a, q)| [tuer[0] + v[0] * a - v[1] * q, tuer[1] + v[1] * a + v[0] * q])
             .filter(|c| (0..7).map(|k| ring(*c, k)).all(|p| self.karte_frei(p) && !self.bauten.iter().any(|b| b.im_garten(p, 0.3))));
         // Nobody drinks up to the knees in a bush if there is a clear spot.
-        let kreis = kreise.clone().find(|c| (0..7).all(|k| self.karte.gut(ring(*c, k)))).or_else(|| kreise.clone().next());
+        let kreis = kreise.min_by_key(|c| (0..7).filter(|&k| !self.karte.gut(ring(*c, k))).count());
         // As long as it is not freezing the fun is in front of the door.
         if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 4) {
             if durstig || abstand(m.ort, tuer) > 9. {
@@ -1183,7 +1183,7 @@ impl Welt {
                 m.ort
             } else {
                 let frei = (0..7).map(|k| ring(c, (m.id + k) % 7)).filter(|&o| self.frei_fuer(m.id, o));
-                frei.min_by(|a, b| nah(*a).total_cmp(&nah(*b))).unwrap_or_else(|| ring(c, m.id % 7))
+                frei.min_by(|a, b| (!self.karte.gut(*a)).cmp(&!self.karte.gut(*b)).then(nah(*a).total_cmp(&nah(*b)))).unwrap_or_else(|| ring(c, m.id % 7))
             };
             if abstand(m.ort, ort) > 0.4 {
                 p.push_back(Tun::Geh(ort));
