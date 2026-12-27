@@ -106,6 +106,10 @@ impl Spiel {
     /// Another village is on the table: nothing that was known about the last one holds.
     pub(crate) fn neues_dorf(&mut self, partie: Partie) {
         (self.partie, self.verzichtet, self.ungesichert) = (partie, false, None);
+        // Whatever the rank allows may be built from the first day on. The steward only advises.
+        if partie == Partie::Eigene {
+            self.welt.kenner = true;
+        }
         self.merkzettel.clear();
         (self.netz, self.netzbote, self.vermesser) = (Default::default(), None, None);
         (self.vor_der_nacht, self.nachtwort) = (None, None);
