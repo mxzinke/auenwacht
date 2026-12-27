@@ -266,6 +266,15 @@ pub fn rundtuer(w: &mut Werk, p: V, breit: f32, hoch: f32) {
         w.block(0.962, Balken, HOLZ, p + V(0., h + r + 0.07, 0.08), V(0.2, 0.24, 0.2));
     }
 }
+/// The same leaf in a stone frame. `h` is the height of the straight part.
+pub fn steintuer(w: &mut Werk, p: V, r: f32, h: f32) {
+    w.blaetter.push(((w.ursprung + p).ort(), 2. * r + 0.18, h + r + 0.1));
+    w.loch(p + Z * 0.006, r, h);
+    fluegel(w, p, r, h);
+    if w.nah {
+        crate::burg::laibung(w, p, r, h, 9);
+    }
+}
 /// The hall behind an open door, and the leaf alone with its hinges at the origin.
 pub fn tuerfluegel(breit: f32, hoch: f32) -> [Vec<Netz>; 2] {
     let r = breit * 0.5 - 0.09;

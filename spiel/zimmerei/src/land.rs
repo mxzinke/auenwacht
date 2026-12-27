@@ -473,6 +473,87 @@ fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
     }
 }
 /// A lookout: a round stone foot or four legs, an open wooden storey and a bell-cast roof.
+/// Half the width of the hatch in the platform, and where it begins and ends towards the front.
+const LUKE: (f32, f32, f32) = (0.42, 0.52, 1.4);
+/// The ladder of a watchtower, `y` metres up: it comes out at the rear edge of the hatch.
+fn sprosse(y: f32) -> V {
+    V(0., y, 0.6 + (BODEN_OBEN - y) * 0.268)
+}
+const BODEN_OBEN: f32 = 6.1;
+/// What is left of a level face with corners `p` where `d` holds at least `ab`.
+fn beschnitten(p: &[V], d: V, ab: f32) -> Vec<V> {
+    let mut v = vec![];
+    for (i, &a) in p.iter().enumerate() {
+        let b = p[(i + 1) % p.len()];
+        let (s, t) = (a.punkt(d) - ab, b.punkt(d) - ab);
+        if s >= 0. {
+            v.push(a);
+        }
+        if s * t < 0. {
+            v.push(a + (b - a) * (s / (s - t)));
+        }
+    }
+    v
+}
+/// The boards up there with their hatch, its leaf laid open beside it, and the ladder that comes through it.
+fn plattform(w: &mut Werk, weit: f32, stein: bool) {
+    let o = X * 0.;
+    if !w.nah {
+        w.kranz(0.38, Brett, HOLZ, o, &[(0., 5.95), (weit, 5.95), (weit, BODEN_OBEN), (0., BODEN_OBEN)], 8);
+    } else {
+        let (halb, hinten, vorn) = LUKE;
+        w.kranz(0.38, Brett, HOLZ, o, &[(weit, 5.95), (weit, BODEN_OBEN)], 8);
+        let rund: Vec<V> = (0..8).map(|i| kreis(TAU * (i as f32 + 0.5) / 8.) * weit).collect();
+        let streifen = beschnitten(&beschnitten(&rund, Z, hinten), -Z, -vorn);
+        for f in [beschnitten(&rund, -Z, -hinten), beschnitten(&rund, Z, vorn), beschnitten(&streifen, X, halb), beschnitten(&streifen, -X, halb)] {
+            // The boards run along the first edge: all of them the same way.
+            let laengs = |v: &mut Vec<V>| {
+                let n = v.len();
+                let gut = |i: usize| (v[(i + 1) % n] + v[i] * -1.).eins().0.abs();
+                let i = (0..n).max_by(|&a, &b| gut(a).total_cmp(&gut(b))).unwrap_or(0);
+                v.rotate_left(i);
+            };
+            let mut oben: Vec<V> = f.iter().map(|&p| p + Y * BODEN_OBEN).collect();
+            let mut unten: Vec<V> = f.iter().rev().map(|&p| p + Y * 5.95).collect();
+            for v in [&mut oben, &mut unten] {
+                laengs(v);
+                w.flaeche(0.38, Brett, HOLZ, v);
+            }
+        }
+        // Trimmers round the opening, they carry the joists that end there.
+        let (mitte, tief) = ((hinten + vorn) * 0.5, vorn - hinten);
+        for r in [-1., 1.] {
+            w.block(0.37, Balken, EICHE, V(r * (halb + 0.05), 5.965, mitte), V(0.1, 0.25, tief + 0.2));
+            w.block(0.37, Balken, EICHE, V(0., 5.963, mitte + r * (tief * 0.5 + 0.05)), V(1.3, 0.246, 0.1));
+        }
+        let blatt = V(-2. * halb - 0.07, BODEN_OBEN + 0.028, mitte);
+        w.block(0.655, Brett, HOLZ * 0.86, blatt, V(2. * halb, 0.045, tief));
+        for r in [-1., 1.] {
+            w.block(0.656, Balken, EICHE, blatt + V(0., 0.042, r * tief * 0.3), V(2. * halb - 0.1, 0.05, 0.11));
+            w.block(0.657, Eisen, METALL, V(-halb - 0.07, BODEN_OBEN + 0.055, mitte + r * tief * 0.3), V(0.2, 0.014, 0.05));
+        }
+        if stein {
+            // Down there it is dark.
+            w.tafel(0.38, Erde, V(0.012, 0.01, 0.008), V(0., 5.83, mitte), X * (halb + 0.06), Z * -(tief * 0.5 + 0.06));
+        }
+    }
+    // As wide and with rungs as far apart as every ladder in the village: hands and feet know it.
+    let ab = if stein { 5.84 } else { 0. };
+    for r in [-1., 1.] {
+        w.brett(0.624, HOLZ, sprosse(ab) + X * (0.27 * r), sprosse(BODEN_OBEN + 0.95) + X * (0.27 * r), 0.075);
+    }
+    let n = ((BODEN_OBEN + 0.8) / SPROSSEN) as i32;
+    for y in (1..=n).map(|i| i as f32 * SPROSSEN).filter(|&y| y > ab) {
+        if w.nah {
+            w.rund(0.646, Balken, HOLZ * 0.9, sprosse(y) - X * 0.297, sprosse(y) + X * 0.297, 0.026);
+        } else {
+            w.brett(0.646, HOLZ * 0.9, sprosse(y) - X * 0.25, sprosse(y) + X * 0.25, 0.05);
+        }
+    }
+}
+/// The height between two rungs that are 30 centimetres apart along the ladder.
+const SPROSSEN: f32 = 0.2898;
+/// The watchtower of stone and, all in timber, the outpost in the wood.
 pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     use turm::{BLAUHOLZ, DACHROT, ROSTSTEIN, SAND, WERKSTEIN};
     let o = X * 0.;
@@ -488,7 +569,8 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
         // A doorcase of its own, the wall is too round for one.
         w.block(0.31, Bruchstein, SAND, V(0., 1.2, 1.83), V(1.72, 4., 0.6));
         w.balken(0.33, Erde, WERKSTEIN, V(0., 3.3, 1.7), V(0., 3.2, 2.24), 0.13, 1.92);
-        burg::bogen(w, Z * 2.13 + Y * 0.593, 0.612, 1.7, true);
+        crate::fachwerk::steintuer(w, Z * 2.146 + Y * 0.593, 0.612, 1.7);
+        bau.treppe = Some([0., 2.25, 3., 0.588]);
         for i in 0..3 {
             w.block(0.177, Erde, WERKSTEIN * (0.86 + 0.07 * i as f32), V(0., 0.098 * (i + 1) as f32 - 0.4, 2.98 - 0.265 * i as f32), V(1.776, 0.196 * (i + 1) as f32 + 0.8, 0.32));
         }
@@ -521,7 +603,9 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     for i in 0..8 {
         let d = ecke(i);
         if w.nah || i % 2 == 0 {
-            w.brett(0.36, EICHE, d * 0.4 + Y * 5.86, d * (weit + 0.13) + Y * 5.86, 0.2);
+            // Two of them would cross the hatch.
+            let ab = if w.nah && matches!(i, 0 | 7) { 1.56 } else { 0.4 };
+            w.brett(0.36, EICHE, d * ab + Y * 5.86, d * (weit + 0.13) + Y * 5.86, 0.2);
         }
         if stein && (w.nah || i % 2 == 0) {
             w.brett(0.355, EICHE, d * 1.9 + Y * 4.62, d * (weit - 0.12) + Y * 5.8, 0.18);
@@ -534,7 +618,7 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
             }
         }
     }
-    w.kranz(0.38, Brett, HOLZ, o, &[(0., 5.95), (weit, 5.95), (weit, 6.1), (0., 6.1)], 8);
+    plattform(w, weit, stein);
     let (a, b) = ((weit - 0.14) * (PI / 8.).cos(), (weit - 0.14) * (PI / 8.).sin());
     for i in 0..8 {
         turm::rundum(w, o, TAU * i as f32 / 8., a, |w| {
@@ -568,7 +652,7 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     }
     let traufe = Y * 8.6;
     let mast = if stein {
-        turm::laterne(w, traufe, 3.12, 3.5, Ziegel, DACHROT)
+        turm::laterne(w, bau, traufe, 3.12, 3.5, Ziegel, DACHROT)
     } else {
         turm::kegel(w, traufe, 3.12, 3.2, Schindel, GRAUHOLZ);
         traufe.1 + 3.2
@@ -576,7 +660,10 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     let p = Y * (mast + 0.35);
     w.brett(0.952, EICHE, p, p + Y * 1.5, 0.07);
     burg::wimpel(w, p + Y * 1.42, 1.25, OXID);
-    bau.platz("wache", V(0., 6.103, 1.01), 0.);
+    // Where the ladder begins and where it ends, and the middle of the boards for whoever looks out.
+    bau.platz("fuss", sprosse(0.), PI);
+    bau.platz("luke", sprosse(BODEN_OBEN), PI);
+    bau.platz("wache", Y * (BODEN_OBEN + 0.003), 0.);
     lampe(w, bau, ecke(0) * (weit - 0.14) + V(0., 7.72, 0.5));
 }
 /// Boards let into the ground, with a low rail behind the sheaves. The floor bends with the slope, so no piece is long.

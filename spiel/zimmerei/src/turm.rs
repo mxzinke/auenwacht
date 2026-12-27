@@ -279,7 +279,7 @@ pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
 }
 
 /// The same roof cut off below the tip for a little open lantern with a bell. Returns its tip.
-pub fn laterne(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
+pub fn laterne(w: &mut Werk, bau: &mut Bau, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
     let bis = 0.8;
     traufkranz(w, m, r);
     sparren(w, m, r, h, bis - 0.02);
@@ -298,7 +298,13 @@ pub fn laterne(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) -> f32 {
         w.brett(0.5, EICHE, p + d + Y * 0.1, p + d + Y * 1.06, 0.1);
     }
     w.brett(0.505, EICHE, p + X * -k + Y * 0.98, p + X * k + Y * 0.98, 0.1);
-    bronze(w, 0.93, p + Y * 0.36, 0.27);
+    // It swings about the beam it hangs from.
+    let (joch, r) = (p + Y * 0.98, 0.27);
+    if w.nah {
+        w.dreh(bau, joch, X, |w| bronze(w, 0.93, Y * -0.62, r));
+    } else {
+        bronze(w, 0.93, joch - Y * 0.62, r);
+    }
     kegel(w, p + Y * 1.08, k + 0.4, h * 0.36, s, c);
     p.1 + 1.08 + h * 0.36
 }

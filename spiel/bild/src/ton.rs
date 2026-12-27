@@ -611,14 +611,16 @@ impl Ton {
         } else {
             self.laeuten = [0., 0.7];
         }
-        // The bell of the castle, struck in a hurry.
+        // The storm bell, struck in a hurry.
         if self.sturm.0 > 0 {
             self.sturm.1 -= dt;
             if self.sturm.1 < 0. {
                 self.sturm = (self.sturm.0 - 1, if self.sturm.0 % 2 == 0 { 0.34 } else { 0.46 });
-                if let Some(b) = welt.bauten.first() {
+                // From the watchtower, where one sees it swing.
+                let turm = welt.bauten.iter().find(|b| b.art == Art::Wachturm && b.fertig());
+                if let Some(b) = turm.or(welt.bauten.first()) {
                     let hoehe = if self.sturm.0 % 2 == 0 { 1. } else { 1.12 };
-                    self.ton_bei("bellSmall", Vector3::new(b.ort[0], 14., b.ort[1]), 1., hoehe);
+                    self.ton_bei("bellSmall", Vector3::new(b.ort[0], 12., b.ort[1]), 1., hoehe);
                 }
             }
         }

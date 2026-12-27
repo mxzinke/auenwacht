@@ -171,6 +171,7 @@ impl Welt {
             Wirkung::Pause => m.tagwerk.pause = true,
             Wirkung::Bahre(_)
             | Wirkung::Ducken(..)
+            | Wirkung::Ausguck(_)
             | Wirkung::Nichts
             | Wirkung::Werkt(_)
             | Wirkung::Bauen(_)
