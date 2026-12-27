@@ -5,7 +5,7 @@ Eiserne Laternen mit Hornscheiben und einer Kerze darin, an Straßen, Höfen, To
 Umfasst: `Zierde::{Laterne, Kette}`, `Zier::{Laterne, Lichterkette, Kettenseil, Kettenkorb}`, `Zeug::Laterne`, `Geraet::laterne`, `Staub::Falter`, `lampen.rs`, `glas.gdshader`, `schein.gdshader`, `kerzen.gdshader`.
 
 ## Wo im Code
-- Form: `lampe()` und `laternenkorb()` in `zimmerei/src/dorf.rs`, die Straßenlaterne am Haken in `zimmerei/src/zier.rs`.
+- Form: `lampe()` und `laternenkorb()` in `zimmerei/src/dorf.rs`, die Straßenlaterne am Haken in `zimmerei/src/zier.rs`. `lampe()` steht in `eigen`, sonst drückt `schmiege` sie in engen Gassen flach in die Wand. Dasselbe gilt für das steinerne Erdgeschoss des Wirtshauses mit seinen Bogenfenstern.
 - Scheibe, Kerze, Fensterglas: `glas.gdshader`. `licht` ist das Fenster, `laterne` die Laterne am selben Haus.
 - Schimmer: `schein.rs` und `schein.gdshader`, ein Fleck je Fenster und je Laterne.
 - Licht auf Boden und Wand: `lampen.rs` sammelt alle Lampen und macht daraus die Lichtkarte. `melde` für jede, `kerze` lässt sie zittern und lockt Falter an, `haengt` lässt sie schaukeln.
@@ -25,9 +25,10 @@ regen      | strasse | regen abend; uhr heute 19; warte 14; sicht 24.5 -48 265 6
 schnee     | strasse | uhr 3 18 2; trocken; warte 14; sicht 24.5 -48 265 4 .5 1.2
 wache      | strasse | uhr 1 22 1; trocken; warte 12; nah 199 6 30 .3
 tor        | ring | uhr 1 22 1; trocken; warte 12; am 1012 0 0 15 11 .25
+wirtshaus  | marktag | uhr 1 22 1; trocken; warte 12; am taverne 0 6 20 14 .2 2.5
 markt      | feuer-weih | warte 12; sicht -34.6 33.5 200 14 .3 2.5
 ```
-`regen abend` ist der Regen, der bis nach dem Essen bleibt. Reihen fürs Flackern: `zeichne 1; warte 4; foto …`, sonst stehen die Falter.
+`regen abend` ist der Regen, der bis nach dem Essen bleibt. Reihen fürs Flackern: `zeichne 1; warte 4; foto …`, sonst stehen die Falter. Den Burgbrunnen mit seiner Laterne zeigt nur ein frisches Tal: `tal 1; uhr 1 22 1; trocken; warte 12; sicht 0.5 -4 100 8 .35 1.5`.
 
 ## Bewegung
 - Die Kerze zittert in Scheibe und Lichtfleck, jede Laterne für sich. Fenster stehen still.
@@ -46,6 +47,7 @@ markt      | feuer-weih | warte 12; sicht -34.6 33.5 200 14 .3 2.5
 Kosten, `passe` auf dem Stand strasse um 22 Uhr, Chip je Bild: vorher 79 ms, nachher 76 bis 77 ms, nah und aus Spielhöhe gleich.
 
 ## Offen
+- Herz in der Tür der Gästekammer: seit dem Umbau der Laternen nicht angesehen, kein Stand hat ein Gästehaus.
 - Alle Lampen: kein Schatten, darum scheint eine Laterne durch Palisade und Giebel. Mehr Schatten kosten zu viel. Vorschlag: im Haus eine Seite je Lampe merken, hinter der die Lichtkarte leer bleibt.
 - Hängende Laternen: Schimmer und Lichtfleck bleiben beim Schaukeln stehen. Von nah fällt es im Sturm auf. Vorschlag: `schaukelt` auch in `schein.gdshader`.
 - Straßenlaternen: wer vorbeigeht, zündet an, ohne die Hand zu heben. Vorschlag: eine Haltung mit Span, zusammen mit dem Element Haltungen.
