@@ -157,6 +157,10 @@ impl Landschaft {
         let _p = profil::teil("Land Boden");
         self.boden.zeige(welt, gerodet, self.licht.wetter.schnee, self.licht.schnitt());
     }
+    /// Young trees on their way into the ground, see `Wald::setzlinge`.
+    pub fn setzlinge(&mut self, welt: &Welt, auge: Vector3, junge: &[(Transform3D, regeln::Baum)]) {
+        self.wald.setzlinge(&welt.land, welt.jahresgang(), auge, junge);
+    }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {
             self.belegung |= self.flaechen.len() != flaechen.len() || self.flaechen.iter().zip(flaechen).any(|(a, b)| !a.wo(b));

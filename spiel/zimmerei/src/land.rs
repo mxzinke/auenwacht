@@ -4,42 +4,7 @@ use std::f32::consts::{PI, TAU};
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
         Wachturm => turm(w, bau, true),
-        Foerster => {
-            w.lokal(-Z * 1.14, X, |w| unterstand(w, 3.54, 1.36, 2.218, Schindel, GRAUHOLZ));
-            for r in [-1., 1.] {
-                let p = V(1.038 * r, 0., 0.681);
-                w.block(0.19, Erde, BODEN * 0.556, p + Y * 0.148, V(1.315, 0.296, 2.07));
-                for j in [-1., 1.] {
-                    w.block(0.26, Brett, HOLZ, p + V(0., 0.183, j * 1.056), V(1.44, 0.361, 0.087));
-                    w.block(0.261, Brett, HOLZ, p + V(j * 0.677, 0.18, 0.), V(0.064, 0.36, 2.105));
-                }
-                for x in [-1., 1.] {
-                    for j in 0..3 {
-                        let q = p + V(x * 0.314, 0.296, j as f32 * 0.662 - 0.671);
-                        // The same young trees the forester carries out, some still small.
-                        let (h, w0) = (w.los.zw(0.42, 0.86), w.los.zw(0., TAU));
-                        let gruen = GRUEN * w.los.zw(0.95, 1.35);
-                        if !w.nah {
-                            w.kranz(0.969, Pflanze, gruen, q, &[(0.13, h * 0.2), (0., h)], 4);
-                            continue;
-                        }
-                        w.pfahl(0.935, q, h * 0.96, 0.02);
-                        for k in 0..13 {
-                            let u = k as f32 / 13.;
-                            let a = w0 + k as f32 * 2.4;
-                            let (v, s) = (V(a.sin(), 0., a.cos()), V(a.cos(), 0., -a.sin()));
-                            let l = 0.24 * h.sqrt() * (1.05 - 0.75 * u);
-                            let b = q + Y * (h * (0.2 + 0.78 * u));
-                            let blatt = [b, b + v * (l * 0.5) + Y * (l * 0.25) + s * (l * 0.24), b + v * l + Y * (l * 0.5), b + v * (l * 0.5) + Y * (l * 0.25) - s * (l * 0.24)];
-                            w.flaeche(0.969, Pflanze, gruen * (0.85 + 0.3 * u), &blatt);
-                            w.flaeche(0.969, Pflanze, gruen * 0.75, &[blatt[3], blatt[2], blatt[1], blatt[0]]);
-                        }
-                    }
-                }
-            }
-            bau.platz("setzling", V(0., 0., 0.56), 0.);
-            w.brett(1., HOLZ, V(-0.2, 0., -0.68), V(-0.39, 1.48, -0.87), 0.057);
-        }
+        Foerster => wald::foerster(w),
         Salzerei => {
             unterstand(w, 3.86, 4.42, 2.756, Ziegel, ROT);
             for r in [-1., 1.] {

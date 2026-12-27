@@ -713,11 +713,13 @@ impl Haeuser {
                     crate::schein::neu(&h.teile[0]);
                 }
             }
+            // The house of a yard has no work of its own: whoever works at its annexes lives there.
+            let wirtschaft = b.art.plan().haende == 0 && welt.bauten.iter().any(|x| x.an == Some(b.id) && welt.haende(x.id) > 0);
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
                 Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager => true,
                 _ if b.art.wehr() => b.haelt(),
-                _ => welt.haende(b.id) > 0,
+                _ => wirtschaft || welt.haende(b.id) > 0,
             };
             // Lights go out when people sleep; a lantern at the castle stays.
             let stunde = welt.stunde();
@@ -761,7 +763,7 @@ impl Haeuser {
                 }
             }
             let bluete = crate::spuren::bluete(welt, b);
-            if (bluete - h.bluete).abs() > 0.05 {
+            if (bluete - h.bluete).abs() > 0.05 || bluete == 0. && h.bluete != 0. {
                 h.bluete = bluete;
                 // Near shape, far shape and shadow.
                 for t in h.teile.iter_mut().take(3) {
@@ -847,10 +849,12 @@ impl Haeuser {
                     m.rotate_object_local(*achse, h.schwung * dt * tempo);
                 }
             }
+            let herd = welt.jahreszeit() != 1 || (17. ..21.).contains(&stunde);
             let qualmt = b.fertig()
                 && match b.art {
-                    Art::Wohnhaus => welt.hat_rauch(b.id) && (welt.jahreszeit() != 1 || (17. ..21.).contains(&welt.stunde())),
+                    Art::Wohnhaus => herd && welt.hat_rauch(b.id),
                     Art::Burg => true,
+                    _ if wirtschaft => herd && ruhe < 1.,
                     _ => b.ruhe < 20.,
                 };
             if let Some(s) = &mut h.schnee {

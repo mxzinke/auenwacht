@@ -331,7 +331,7 @@ pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
     let b = V(x, 2.72, z + 1.41);
     for r in [-1., 1.] {
         let d = X * (r * 0.986);
-        w.brett(0.295, EICHE, b + d - Y * (2.85 + w.ursprung.1), b + d, 0.173);
+        w.brett(0.295, EICHE, b + d - Y * (3.65 + w.ursprung.1), b + d, 0.173);
         w.brett(0.537, EICHE, a + d, b + d, 0.166);
     }
     let fall = (b - a) * 1.17;
@@ -347,13 +347,43 @@ pub fn vordach(w: &mut Werk, x: f32, z: f32, geweih: bool) {
     if !geweih {
         return;
     }
-    w.block(0.979, Balken, HOLZ, p - Z * 0.044, V(0.254, 0.28, 0.133));
-    for r in [-1., 1.] {
-        let e = p + V(r * 0.435, 0.244, 0.12);
-        w.brett(0.988, KALK, p, e, 0.044);
-        for i in 1..=3 {
-            let q = p + (e - p) * (i as f32 / 3.);
-            w.brett(0.988, KALK, q, q + V(r * 0.045, 0.174, 0.067), 0.032);
+    geweih_an(w, p + Z * 0.02);
+}
+/// The antlers of a stag on their board, the pride of the forester's lodge.
+fn geweih_an(w: &mut Werk, p: V) {
+    const HORN: V = V(1.02, 0.66, 0.38);
+    let schild: Vec<V> = [(-0.1, 0.13), (-0.13, 0.), (-0.09, -0.12), (0., -0.19), (0.09, -0.12), (0.13, 0.), (0.1, 0.13), (0., 0.17)]
+        .iter()
+        .map(|&(x, y)| p + V(x * 1.35, y * 1.3, 0.035))
+        .collect();
+    w.flaeche(0.979, Balken, EICHE * 1.5, &schild);
+    for i in 0..schild.len() {
+        let (a, b) = (schild[i], schild[(i + 1) % schild.len()]);
+        w.flaeche(0.979, Balken, EICHE * 1.2, &[b, a, a - Z * 0.06, b - Z * 0.06]);
+    }
+    w.block(0.985, Balken, HORN * 1.3, p + V(0., 0., 0.06), V(0.1, 0.17, 0.05));
+    // The beam sweeps out and up, the tines stand on its front.
+    let stange: &[V] = &[V(0.03, 0.05, 0.07), V(0.13, 0.12, 0.09), V(0.26, 0.22, 0.13), V(0.36, 0.36, 0.17), V(0.39, 0.52, 0.17), V(0.34, 0.68, 0.14)];
+    let sprossen: [&[V]; 4] = [
+        &[V(0.08, 0.09, 0.09), V(0.1, 0.15, 0.2), V(0.09, 0.27, 0.27)],
+        &[V(0.24, 0.2, 0.12), V(0.23, 0.29, 0.22), V(0.2, 0.41, 0.26)],
+        &[V(0.36, 0.36, 0.17), V(0.42, 0.44, 0.22), V(0.47, 0.56, 0.22)],
+        &[V(0.39, 0.52, 0.17), V(0.46, 0.6, 0.15), V(0.49, 0.71, 0.11)],
+    ];
+    let zuege = [(stange, 0.06)].into_iter().chain(sprossen.map(|s| (s, 0.042)));
+    for (linie, dick) in if w.nah { zuege.collect::<Vec<_>>() } else { zuege.take(1).collect() } {
+        for r in [-1., 1.] {
+            let n = linie.len() - 1;
+            let ringe: Vec<[V; 4]> = (0..=n)
+                .map(|i| {
+                    let u = (linie[(i + 1).min(n)] - linie[i.saturating_sub(1)]).eins();
+                    let x = u.kreuz(Z).eins();
+                    let y = u.kreuz(x);
+                    let d = dick * 0.5 * (1. - 0.75 * i as f32 / n as f32);
+                    [x * d, y * d, -x * d, -y * d].map(|q| linie[i] + q).map(|q| p + V(q.0 * r, q.1, q.2))
+                })
+                .collect();
+            w.zug(0.988, Balken, HORN, &ringe, false);
         }
     }
 }
