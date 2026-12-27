@@ -13,7 +13,7 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
     let (mut warnung, mut stunden, mut fort, mut h, mut gelesen) = (None, 0, 0, 99, 0);
     while w.tag() < 16 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
             // One comes with the forester's hut by itself: who wants to be cold has to send it away.
             for b in w.bauten.iter().filter(|b| hacker == 0 && b.art == Art::Holzfaeller && !b.abriss).map(|b| b.id).collect::<Vec<_>>() {

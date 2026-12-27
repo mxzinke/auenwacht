@@ -31,7 +31,7 @@ fn spiele(saat: u64, stunden: f64, stumm: bool) -> Gelesen {
     let mut zuletzt = w.zeit;
     while w.zeit < start + stunden * 3600. {
         w.schritt();
-        if (w.zeit * 10.) as u64 % 100 == 0 && !stumm {
+        if w.takt % 100 == 0 && !stumm {
             spieler::regiere(&mut w, &mut s);
         }
         let neu = (w.gemeldet - n) as usize;
@@ -61,8 +61,8 @@ fn spiele(saat: u64, stunden: f64, stumm: bool) -> Gelesen {
         if !nacht || w.szene.is_some() || w.vorfall_offen().is_some() || w.feiert().is_some() || !w.banden.is_empty() || w.getuschel().is_some() || w.feuer.is_some() {
             zuletzt = w.zeit;
         }
-        if w.tag() >= 1 && w.zeit - zuletzt > g.stille.0 {
-            g.stille = (w.zeit - zuletzt, format!("Tag {} {:.1} h, {}", w.tag() + 1, w.stunde(), w.vorfall_wartet()));
+        if w.tag() >= 1 && w.her(zuletzt) > g.stille.0 {
+            g.stille = (w.her(zuletzt), format!("Tag {} {:.1} h, {}", w.tag() + 1, w.stunde(), w.vorfall_wartet()));
         }
     }
     g
@@ -351,7 +351,7 @@ fn dorf(saat: u64, tage: f64) -> Welt {
     let mut s = spieler::Suche::default();
     while w.zeit < tage * TAG as f64 {
         w.schritt();
-        if (w.zeit * 10.) as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
@@ -575,7 +575,7 @@ fn beim_lesen_laeuft_keine_frist() {
     (0..200).for_each(|_| w.schritt());
     assert!(w.vorfall_offen().is_some());
     let n = w.gemeldet;
-    (0..2000).for_each(|_| w.schritt());
+    (0..3500).for_each(|_| w.schritt());
     assert!(w.vorfall.is_none());
     let neu = (w.gemeldet - n) as usize;
     assert!(
@@ -654,7 +654,7 @@ fn spiele_szene(basis: &Welt, k: usize) -> Vec<String> {
     let mut tut = [BTreeSet::new(), BTreeSet::new()];
     while w.szene.is_some() {
         w.schritt();
-        if std::env::var("BILD").is_ok_and(|b| b == k.to_string()) && (w.zeit * 10.).round() as u64 % 40 == 0 {
+        if std::env::var("BILD").is_ok_and(|b| b == k.to_string()) && w.takt % 40 == 0 {
             for id in [Some(s.mensch), s.zweiter].into_iter().flatten() {
                 let m = w.wer(id).unwrap();
                 println!("{:.0} {id} {:?} {:?} drin {:?} stau {} {:?}", w.zeit - ab, m.ort, m.haltung, m.drin, m.stau, m.plan.iter().take(3).collect::<Vec<_>>());

@@ -5,7 +5,7 @@ use crate::*;
 const TITELTAG: std::ops::Range<f32> = 8.5..17.6;
 /// The time of day this picture shows, between the last step of the rules and the one before, as the people walk.
 fn zwischen(welt: &Welt, rest: f32) -> f64 {
-    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64)
+    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64 * welt.uhrgang())
 }
 
 impl Spiel {

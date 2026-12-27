@@ -294,6 +294,10 @@ impl Welt {
                 return p;
             }
             if h >= 18.9 && !m.tagwerk.abend {
+                // The night is too short for supper first and the hammer afterwards.
+                if self.spaetschicht(m, &mut p) {
+                    return p;
+                }
                 self.heimwaerts(m, &mut p);
                 p.push_back(Tun::Tu(Haltung::Essen, 30., Wirkung::Abend));
                 return p;

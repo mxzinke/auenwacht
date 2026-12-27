@@ -256,7 +256,8 @@ fn werkstunden(art: Art, vorrat: &[(Ware, u16)], ab: f32, stunden: f32, was: &[H
     }
     w.zeit = (ab * TAG) as f64;
     let mut v = [0.; 24];
-    for _ in 0..(stunden / 24. * TAG / SCHRITT) as u32 {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    while w.zeit < ende {
         w.schritt();
         if was.contains(&w.wer(wer).unwrap().haltung) {
             v[w.stunde() as usize] += SCHRITT;
@@ -267,15 +268,16 @@ fn werkstunden(art: Art, vorrat: &[(Ware, u16)], ab: f32, stunden: f32, was: &[H
 #[test]
 fn der_baecker_ist_ab_vier_am_ofen() {
     let v = werkstunden(Art::Backstube, &[(Ware::Mehl, 10)], 1.95, 22., &[Haltung::Kneten, Haltung::Einschiessen, Haltung::Ausbacken]);
-    assert!(v[4] + v[5] > 15. && v[..4].iter().sum::<f32>() == 0. && v[19..].iter().sum::<f32>() == 0., "{v:?}");
+    assert!(v[4] + v[5] > 8. && v[..4].iter().sum::<f32>() == 0. && v[19..].iter().sum::<f32>() == 0., "{v:?}");
 }
 #[test]
 fn vor_dem_markttag_brennt_beim_schmied_licht() {
     let schmied = |tag: f32| werkstunden(Art::Schmiede, &[(Ware::Eisen, 5), (Ware::Brennholz, 6)], tag + 17. / 24., 6.8, &[Haltung::Schmieden, Haltung::Gluehen]);
     let (vor, sonst) = (schmied(2.), schmied(1.));
     // One piece and no more.
-    assert!(vor[20] + vor[21] > 15. && vor[19..].iter().sum::<f32>() < 115., "{vor:?}");
-    assert_eq!(sonst[19..].iter().sum::<f32>(), 0., "{sonst:?}");
+    assert!(vor[20..].iter().sum::<f32>() > 15. && vor[20..].iter().sum::<f32>() < 115., "{vor:?}");
+    // On other evenings he only finishes what is in the fire.
+    assert_eq!(sonst[22..].iter().sum::<f32>(), 0., "{sonst:?}");
 }
 /// Nobody grazes on snow: the shepherd brings an armful from the farm every winter morning, and none in summer.
 #[test]

@@ -41,7 +41,7 @@ fn stunden(w: &mut Welt) -> Vec<f32> {
         let (mut n, mut k) = (0., 0.);
         while w.stunde() < h as f32 + 0.99 {
             w.schritt();
-            if w.stunde() >= h as f32 && (w.zeit * 10.).round() as u64 % 50 == 0 {
+            if w.stunde() >= h as f32 && w.takt % 50 == 0 {
                 n += ausblick::im_mittel(w, hof::PLATZ);
                 k += 1.;
             }

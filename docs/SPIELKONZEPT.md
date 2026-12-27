@@ -69,12 +69,13 @@ Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der E
 
 | | Dauer | Was man tut |
 |---|---|---|
-| Tag | 18 min, davon 6 bis 10 Nacht | ein bis zwei Bauten, ein Engpass, abends ein Versprechen |
+| Tag | 18 min, davon 2 Nacht | ein bis zwei Bauten, ein Engpass, abends ein Versprechen |
 | Jahreszeit | 4 Tage, 72 min | ein Markttag, neue Wünsche, dazwischen kleine Geschichten |
 | Jahr | 16 Tage, 288 min | Saat, Ernte, Jahrmarkt, Winter |
 
 - Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit nur **ein wenig beschleunigen**: normal, anderthalbfach, doppelt. Dazu gibt es eine Pause.
-- **Die Nacht braucht deshalb eigenen Inhalt.** Die längste Winternacht dauert zehn Minuten, bei doppelter Zeit fünf.
+- **Die Nacht ist kurz und dient der Stimmung.** Von Sonnenuntergang bis Sonnenaufgang vergehen zu jeder Jahreszeit zwei Minuten, bei doppelter Zeit eine. Der Kalender eilt dann, Beine und Hände bleiben gleich schnell. Niemand muss sie überspringen.
+- Kommen Räuber, ist Alarm, wird gefeiert oder läuft eine nächtliche Geschichte, geht die Uhr so langsam wie die Beine. So eine Nacht dauert länger, weil etwas passiert.
 
 | Nachts | Was man sieht | Was man tun kann |
 |---|---|---|

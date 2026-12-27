@@ -19,7 +19,7 @@ fn main() {
         while w.tag() < tage && w.dorf().count() > 0 {
             w.schritt();
             m.schau(&w);
-            if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
         }

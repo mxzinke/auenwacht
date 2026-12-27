@@ -37,7 +37,7 @@ pub const VERDIRBT: u16 = 3;
 /// Heads one load of food feeds of an evening.
 pub const JE_LAST: f32 = 4.;
 /// Loads of firewood for a family and a day in the middle of each season, and how cold a day without bites.
-pub const HEIZT: [f32; 4] = [0.55, 0.2, 0.6, 2.];
+pub const HEIZT: [f32; 4] = [0.75, 0.27, 0.8, 2.7];
 pub const BISS: [f32; 4] = [0.5, 0., 0.5, 1.];
 /// Above this mood a family counts as glad.
 pub const FROH: f32 = 0.3;
@@ -1035,9 +1035,10 @@ impl Welt {
     /// Newcomers arrive together within two metres of the road. Spread the
     /// searches over the preceding ticks. Each walker still starts precisely
     /// at their own position, and a changed map discards all the routes.
-    pub(crate) fn ankunft_vorbereiten(&mut self, takt: u64) {
-        let tag = crate::TAG as u64 * 10;
-        let Some(i) = ANKUNFT.iter().map(|&h| (takt % tag).wrapping_sub(tag * h as u64 / 24 - 25)).find(|&i| i < 25) else { return };
+    pub(crate) fn ankunft_vorbereiten(&mut self) {
+        // Steps until the hour strikes.
+        let schritt = crate::SCHRITT * 24. / TAG * self.uhrgang() as f32;
+        let Some(i) = ANKUNFT.iter().map(|&h| ((h as f32 - self.stunde()) / schritt) as i32).find(|i| (0..25).contains(i)) else { return };
         if self.platz_fuer_zuzug() == 0 {
             return;
         }

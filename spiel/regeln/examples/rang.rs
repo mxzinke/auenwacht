@@ -13,7 +13,7 @@ fn main() {
         let mut stunde = 0;
         while w.tag() < zahl(2, 12) as u32 {
             w.schritt();
-            if (w.zeit * 10.) as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
             if w.stunde() as u32 == 17 && stunde != 17 {

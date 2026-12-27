@@ -83,7 +83,7 @@ fn gewachsen(saat: u64, tage: u32) -> Welt {
     let mut s = tuechtig();
     while w.tag() < tage {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
@@ -468,7 +468,7 @@ pub fn spiele_mit(l: &Lauf, laut: bool, mut nach: impl FnMut(u32, &Welt)) -> (Fu
                 s.befiehl(k, *wurf);
             }
             s.schritt(k);
-            if l.spieler && (s.w.zeit * 10.).round() as u64 % 100 == 0 {
+            if l.spieler && s.w.takt % 100 == 0 {
                 spieler::regiere(&mut s.w, &mut s.suche);
                 s.waechter.befohlen(&s.w);
             }

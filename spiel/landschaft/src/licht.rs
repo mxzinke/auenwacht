@@ -202,7 +202,7 @@ impl Gestirne {
         let rand = (h - auf).min(ab - h);
         let warm = stufe(0.68, 0.09, hoch);
         let morgen = stufe(0.24, 0.75, ost);
-        let kurz = (18.6 - ab).clamp(-1., 1.);
+        let kurz = (19.8 - ab).clamp(-1., 1.);
         // The summer sun sets north of due west. In the morning it stays south of east, on the fronts one looks at.
         let nord = 0.85 * warm * (1. - morgen) * (1. - winter);
         let bahn = |hoch: f32| Vector3::new(ost, hoch * (0.80 - 0.21 * winter), 0.58 + 0.24 * winter - nord).normalized();
