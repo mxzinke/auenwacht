@@ -164,10 +164,19 @@ impl Welt {
     pub(crate) fn legeplatz(&self, ort: Ort) -> Ort {
         // A stage that is not built yet is nothing but water.
         let traegt = |b: &Bau| b.art == Acker || b.art.begehbar() && (b.art != Art::Fischer || b.fertig());
-        if self.karte.frei(ort) || self.bauten.iter().any(|b| traegt(b) && b.drin(ort, 1.)) {
+        if self.bauten.iter().any(|b| traegt(b) && b.drin(ort, 1.)) {
             return ort;
         }
-        self.karte.nah(ort).map_or(ort, Land::ort)
+        // One walks along the wet bank and over the ice, but what lies there is in the water by and by.
+        let gut = |o: &Ort| self.karte.frei(*o) && !self.land.nass(*o);
+        if gut(&ort) {
+            return ort;
+        }
+        let nah = self.karte.nah(ort).map_or(ort, Land::ort);
+        // On this side of walls and fences, a few steps up the bank.
+        let rings =
+            (1..=16).flat_map(|r| (0..16).map(move |k| (r as f32 * 0.5, k as f32 * std::f32::consts::TAU / 16.))).map(|(r, w)| [nah[0] + r * w.sin(), nah[1] + r * w.cos()]);
+        std::iter::once(nah).chain(rings).find(|o| gut(o) && self.karte.sieht(nah, *o)).unwrap_or(nah)
     }
     pub(crate) fn lege_hin(&mut self, ort: Ort, ware: Ware, menge: u16) {
         let ort = self.legeplatz(ort);
@@ -175,4 +184,35 @@ impl Welt {
         let dreh = self.zufall.zwischen(0., 6.28);
         self.dinge.push(Ding { id: self.naechste, ort, dreh, ware, menge, seit: self.zeit, holz: 0, hoch: 0., verplant: 0 });
     }
+}
+
+/// A trunk felled on the bank comes to lie on dry ground, not in the brook once the ice has gone.
+#[test]
+fn abgelegtes_liegt_im_trockenen() {
+    let w = Welt::neu(4);
+    let (mut ufer, mut nass) = (0, vec![]);
+    for k in 0..62_500 {
+        let o = [(k % 250) as f32 * 0.9 - 112., (k / 250) as f32 * 0.9 - 112.];
+        if w.land.nass(o) && w.karte.frei(o) {
+            ufer += 1;
+            let da = w.legeplatz(o);
+            if w.land.nass(da) {
+                nass.push((o, da));
+            }
+        }
+    }
+    assert!(ufer > 10 && nass.is_empty(), "{ufer} Orte am Ufer, im Wasser {}: {nass:?}", nass.len());
+}
+/// A house goes up over a lost sword: it lies beside the wall then, where somebody finds it.
+#[test]
+fn unter_keinem_haus_liegt_ware() {
+    let mut w = Welt::neu(4);
+    let ort = w.bauten.iter().find(|b| b.art == Burg).unwrap().welt([0., 30.]);
+    let ort = w.karte.nah(ort).map(Land::ort).unwrap();
+    w.lege_hin(ort, Ware::Waffen, 1);
+    let id = w.setze(Wohnhaus, ort, 0., None, true);
+    w.hof_geaendert();
+    w.karte_pruefen();
+    let da = w.dinge.last().unwrap().ort;
+    assert!(!w.bau(id).unwrap().drin(da, 0.) && w.karte.frei(da), "{ort:?} -> {da:?}");
 }

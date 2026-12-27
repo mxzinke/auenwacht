@@ -644,15 +644,27 @@ def ausruestung(w):
         gross = name == "strohbund"
         mitte = 0.17 * Y if gross else 0 * Y
         a, b, c = (0.34, 0.15, 0.19) if gross else (0.21, 0.1, 0.17)
-        for i in range(5 if gross else 3):
-            q = i * 2.4
-            w.rund(mitte + np.array([0.42 * a * cos(q), 0.25 * b * sin(q * 1.7), 0.35 * c * sin(q)]), [a * 0.68, b * 0.82, c * 0.72], [(206, 160, 78), (190, 144, 66), (216, 172, 92)][i % 3], 10, "stroh", beule=0.12, m=7)
-        for i in range(70 if gross else 38):
-            q, h = i * 2.399, 2 * ((i * 0.618) % 1) - 1
+        w.rund(mitte, [a * 0.86, b * 0.84, c * 0.86], (176, 130, 58), 14, "stroh", beule=0.14, m=8)
+        # Wisps lie over it in every direction and lift off at their ends.
+        for i in range(230 if gross else 130):
+            q, h = tau * i * 0.5698, 2 * ((i * 0.7549) % 1) - 1
             v = np.array([cos(q) * (1 - h * h) ** 0.5, h, sin(q) * (1 - h * h) ** 0.5])
-            p = mitte + 0.78 * v * [a, b, c]
-            d = eins(np.array([0.9 * cos(q * 1.3), 0.35 * sin(q * 2.1) + 0.3 * h, 0.7 * sin(q * 0.7)]) + 0.5 * v)
-            l = 0.1 + 0.06 * sin(q * 3)
+            los = 1.7 * sin(i * 5.3)
+            u1, u2 = quer(v)
+            d = eins((cos(los) * u1 + sin(los) * u2) * [1.5, 0.7, 1])
+            s = eins(np.cross(d, v))
+            l, breit = (0.075 + 0.03 * sin(i * 1.9)) * (1.25 if gross else 1), 0.0085 + 0.003 * sin(i * 2.9)
+            p = mitte + (0.9 + 0.05 * sin(i * 3.7)) * v * [a, b, c]
+            steigt = 0.35 + 0.35 * sin(i * 2.3)
+            g = [[p + t * l * d + (abs(t) ** 2 * l * (steigt if t > 0 else 0.1) - 0.25 * t * t * l) * v + k * f * breit * s for k in (-1, 1)] for t, f in ((-1, 0.4), (-0.3, 1), (0.4, 0.9), (1, 0.15))]
+            w.haut(g, [(226, 184, 100), (204, 156, 72), (238, 202, 128), (190, 142, 64)][i % 4], "stroh", rund=False)
+            _aussen(w, 4, v)
+        for i in range(34 if gross else 20):
+            q, h = tau * i * 0.5698, 2 * ((i * 0.7549) % 1) - 1
+            v = np.array([cos(q) * (1 - h * h) ** 0.5, h, sin(q) * (1 - h * h) ** 0.5])
+            p = mitte + 0.8 * v * [a, b, c]
+            d = eins(np.array([0.9 * cos(q * 1.3), 0.35 * sin(q * 2.1) + 0.3 * h, 0.7 * sin(q * 0.7)]) + 0.7 * v)
+            l = 0.11 + 0.05 * sin(q * 3)
             w.rohr([p - 0.4 * l * d, p + 0.5 * l * d + 0.01 * v, p + l * d - 0.018 * Y], [0.0042, 0.0038, 0.002], [(226, 184, 100), (204, 156, 72), (236, 200, 126)][i % 3], "stroh", 4, enden=False)
     elif name in ("garben_lose", "strohlage"):
         # The stalks of one sheaf side by side, the ears towards the middle; and everything pell-mell when the flails are through.
@@ -1123,10 +1135,15 @@ def ausruestung(w):
             g[..., 1] += 0.018 * rauschen(g * 9, 3) + 0.006 * rauschen(g * 30, 5)
             return g
         w.profil((166, 116, 58), (-0.01, 0.362), (0.004, 0.355), (0.01, 0.3), (0.012, 0.24), (0.013, 0.18), (0.014, 0.12), (0.015, 0.06), (0.016, 0), n=26, stoff="erde", form=schaum)
-        # Flat rafts of froth between the husks.
-        for i in range(15):
-            a, q = i * 2.4, 0.31 * np.sqrt((i + 0.4) / 15)
-            w.rund(q * (cos(a) * X + sin(a) * Z) + 0.012 * Y, [0.05 + 0.025 * sin(i * 1.7), 0.013, 0.045 + 0.018 * cos(i)], (206, 172, 116) if i % 3 else (184, 146, 88), 12, "vlies", beule=0.12, m=6)
+        # Froth gathers in small islands and along the staves.
+        for i in range(54):
+            insel = i % 4
+            if insel == 3:
+                a, q = i * 2.4, 0.325 - 0.02 * abs(sin(i * 1.3))
+            else:
+                a, q = insel * 2.2 + 0.5 + 0.55 * sin(i * 1.7), 0.15 + 0.05 * insel + 0.05 * sin(i * 2.9)
+            r = 0.013 + 0.009 * abs(sin(i * 3.1))
+            w.rund(q * (cos(a) * X + sin(a) * Z) + 0.014 * Y, [r, 0.007, r * 0.9], (212, 178, 122) if i % 3 else (194, 156, 98), 7, "glatt", m=4)
     elif name == "tablett":
         # The landlady's board: a rim to hold it by and full mugs.
         w.brett(0.2 * Y, [0.4, 0.022, 0.27], HELL)
