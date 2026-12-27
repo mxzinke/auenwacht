@@ -69,5 +69,5 @@ Was hier geändert wurde und andere mit trifft:
 - Gästekammer: Sie hat kein Schild, von außen ist sie ein kleines Wohnhaus. Vorschlag: der Mond in klein, eine Zeile in `anbringen()`.
 - Bettzeug: Zwischen Windstille und Sturm ist wenig Unterschied zu sehen. Vorschlag: in `decke()` den Faktor 0,4 erhöhen und im Sturm von der Seite ansehen.
 - Bei Regen stellen sich Leute neben das Vordach der Taverne statt darunter (`dachkante()` in `feierabend.rs` rechnet nur mit der Traufe). Vorschlag: für die Taverne die zwei Plätze unter dem Vordach nehmen.
-- Wer am Tisch aufsteht, geht hinten durch die Bank, und wer sich setzt, kommt auch so. Seitlich hinaus geht es nicht: Zwischen Tisch und Bank sind nur 30 cm. Vorschlag: beim Aufstehen ein Schritt über die Bank, als eigene Bewegung.
+- Wer am Tisch aufsteht, geht hinten durch die Bank, und wer sich setzt, kommt auch so. Seitlich hinaus geht es nicht: Zwischen Tisch und Bank sind keine 15 cm. Vorschlag: beim Aufstehen ein Schritt über die Bank, als eigene Bewegung.
 - Tische der Taverne: auf ihnen steht nur etwas, wenn Bier im Lager ist. Wer sitzt, trinkt sonst an einem leeren Tisch.
