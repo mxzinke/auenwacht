@@ -7,7 +7,7 @@ Umfasst: `Brennt::*`, `Qualm::*`, `Zier::{Lagerfeuer, Feuerkorb, Grossfeuer}`, `
 ## Wo im Code
 - Flammen, Funken, Glutbett, Brandfleck am Boden, Flackern der Lampen: `bild/src/feuer.rs` mit der Tabelle `ARTEN`. Alles, was sich daran bewegt, steht in `flamme.gdshader`.
 - Rauch und Dampf: `bild/src/haeuser/rauch.rs` mit der Tabelle `FAHNEN`, dazu `rauch.gdshader`. Wann ein Kamin raucht, entscheidet `qualmt` in `haeuser.rs`.
-- Brennendes Dach: `bild/src/brand.rs`. `HERDE` nennt die acht Stellen, wie sie nacheinander Feuer fangen, und wie hoch es dort brennt. Ruß und Glutrand malt `haus.gdshader` (`russ`), also an jedem Haus.
+- Brennendes Dach: `bild/src/brand.rs`. `HERDE` nennt die acht Stellen, wie sie nacheinander Feuer fangen, und wie hoch es dort brennt. Schornsteine lässt es aus, und bei der Backstube brennt nur das Holzdach vorn, nie der Ofen. Ruß und Glutrand malt `haus.gdshader` (`russ`), also an jedem Haus.
 - Feuer im Freien: `bild/src/aufbau.rs`, `was_brennt()` sagt je Ding Art, Höhe und Brandfleck.
 - Herde der Werkstätten: `Herd` in `bild/src/gewerk.rs`. Fackel der Räuber: `Fackel` in `raubzeug.rs`.
 - Löschen: `wirf_hoch()` in `bild/src/guss.rs`, Dampf und Zischen als »loescht« in `wirkung.rs` und `ton.rs`. Regeln: `Bau.brand`, `Bau.schaden`, `Wirkung::Loeschen`.
@@ -24,14 +24,14 @@ dach       | feuer-werk | uhr 1 10 1; trocken; brand handwerkerhaus .9 .4; am ha
 dach-nacht | feuer-werk | uhr 1 23 1; trocken; brand handwerkerhaus .9 .4; am handwerkerhaus 0 0 330 50 .6 7; zeichne 1; warte 200
 dach-sturm | feuer-werk | uhr 1 10 1; gewitter; wind 2.2 90; brand handwerkerhaus .9 .4; am handwerkerhaus 0 0 330 30 .4 8; zeichne 1; warte 200
 verkohlt   | feuer-werk | uhr 1 10 1; trocken; am handwerkerhaus 0 0 330 24 .4 7; brand handwerkerhaus .2 .6; zeichne 1; warte 60; brand handwerkerhaus 0 .6; warte 150
-lager      | feuer-werk | uhr 1 22 1; trocken; sicht -70.5 -98.7 60 8 .45; zeichne 1; warte 60
+lager      | feuer-werk | uhr 1 22 1; trocken; sicht -70.5 -98.7 110 6 .7; zeichne 1; warte 60
 kamine     | feuer-werk | uhr 3 7.5 2; trocken; wind 1.4 270; sicht 6 6 200 60 .5; zeichne 1; warte 200
 johanni    | feuer-johanni | wind .5 90; sicht -34.6 33.5 250 9 .3 1.5; zeichne 1; warte 60
 kessel     | feuer-weih | sicht -27 31 60 8 .3; zeichne 1; warte 60
 ```
 `brand HAUS FEUER [SCHADEN]` zündet ein Dach an, 0 löscht es. `zeichne 1` muss nach jedem `foto` neu davor, sonst steht der Rauch.
 Löschen: `brand handwerkerhaus .8 .3; bis jemand Giessen 300`, dann alle acht Bilder ein Foto. Fackeln: Stand `feuer-raub`, `nah 41 4 60 .2`.
-Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 20.5 feuer-johanni.json`, `festbild -- hand.json 13 18.5 feuer-weih.json`, `kampfstand -- offen paare:2 feuer-raub.json 12 8`, alle aus `regeln/examples`.
+Stände: `werkstaetten -- hand.json feuer-werk.json`, `festbild -- hand.json 7 20.5 feuer-johanni.json`, `festbild -- hand.json 13 18.5 feuer-weih.json`, `kampfstand -- offen paare:2 feuer-raub.json 12 8`, alle aus `regeln/examples`. Im Lager von `feuer-werk` steht am ersten Tag noch ein Baum am Feuer, das Spiel räumt ihn nachts fort (`lager_lichten`).
 
 ## Bewegung
 - Flammen züngeln in eigenem Takt je Zunge und neigen sich mit dem Wind. Je schwächer das Feuer, desto weniger und kürzere Zungen. Jedes Feuer flackert für sich.

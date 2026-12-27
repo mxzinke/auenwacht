@@ -4,7 +4,7 @@ use crate::formen::richtung;
 use crate::haeuser::{Haeuser, Qualm};
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::{Bau, Welt};
+use regeln::{Art, Bau, Welt};
 use std::collections::HashMap;
 
 /// Where it burns, in halves of the house along and across, in the order in which it spreads: up to the ridge, over it, along it.
@@ -112,13 +112,19 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
         let runter = richtung(h.lage.basis * Vector3::DOWN, Vector3::DOWN);
         h.trifft(von, runter, 1.).map(|t| Vector3::new(x, 30. - t, z))
     };
+    // The baker's roof is over the table in front. What lies behind it is the oven, and that is brick.
+    let ofen = b.art == Art::Backstube;
     let (seite, vorn) = (if b.saat % 2 == 0 { 1. } else { -1. }, if b.saat % 3 == 0 { -1. } else { 1. });
     let mut knoten = Node3D::new_alloc();
     let mut herde = vec![];
     let mut mitte: Option<Vector3> = None;
     for [x, z, hoch] in HERDE {
-        let (x, z) = (0.5 * x * breit * seite, 0.5 * z * tief * vorn);
+        let (x, z) = (0.5 * x * breit * seite, tief * if ofen { 0.25 + 0.3 * (z - 0.1) } else { 0.5 * z * vorn });
         let Some(o) = dach(x, z) else { continue };
+        // Bricks do not burn: nearly everything around a chimney lies far below its top.
+        if [[1., 0.], [-1., 0.], [0., 1.], [0., -1.]].iter().filter_map(|d| dach(x + d[0], z + d[1])).filter(|p| p.y < o.y - 0.8).count() > 2 {
+            continue;
+        }
         // Its feet stand on the slope. Beside a chimney or an edge the ground of it is not to be trusted.
         let auf = match (dach(x + 0.3, z), dach(x - 0.3, z), dach(x, z + 0.3), dach(x, z - 0.3)) {
             (Some(a), Some(b), Some(c), Some(d)) => richtung((c - d).cross(a - b), Vector3::UP),
