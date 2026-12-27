@@ -242,17 +242,18 @@ fn bauch(u: f32, x: f32) -> f32 {
 }
 /// Striped cloth on two poles, sagging between them, with a scalloped edge.
 pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
+    // The far cloth throws the shadow: it has to hang as low as the near one.
+    let tiefer = if w.nah { 0. } else { 0.035 };
     for r in [-1., 1.] {
         let a = p + X * (r * (b / 2. - 0.118));
         let e = a + Z * t - Y * 0.622;
         w.pfahl(0.294, e - Y * e.1, e.1, 0.121);
-        // Below the cloth where it sags beside the pole.
-        w.brett(rahmen, EICHE, a - Y * 0.07, e - Y * 0.07, 0.1);
+        // Right below the cloth where it sags beside the pole.
+        let unter = Y * (0.045 + tiefer);
+        w.brett(rahmen, EICHE, a - unter, e - unter, 0.1);
     }
     let bahnen = if b < 2.2 { 5 } else { 9 };
     let n = if w.nah { 10 } else { 3 };
-    // The far cloth throws the shadow: it has to hang as low as the near one.
-    let tiefer = if w.nah { 0. } else { 0.035 };
     // It lies on the upper pole before it falls.
     let auflage = 0.06;
     let ganz = t + auflage;
