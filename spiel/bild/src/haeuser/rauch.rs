@@ -35,8 +35,7 @@ impl Haeuser {
         m.set_spread(if saeule { 4. } else { 7. });
         m.set_param_min(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.64 } else { 0.82 });
         m.set_param_max(particle_process_material::Parameter::INITIAL_LINEAR_VELOCITY, if saeule { 1.78 } else { 0.93 });
-        // Only upwards: where to is up to the wind, and that is in rauch.gdshader.
-        m.set_gravity(Vector3::UP * if saeule { 0. } else { 0.03 });
+        m.set_gravity(if saeule { Vector3::new(0.03, 0., 0.02) } else { Vector3::new(0.16, 0.03, 0.09) });
         m.set_param_min(particle_process_material::Parameter::ANGLE, -180.);
         m.set_param_max(particle_process_material::Parameter::ANGLE, 180.);
         m.set_param_min(particle_process_material::Parameter::SCALE, 1.);

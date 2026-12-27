@@ -57,8 +57,8 @@ fn zapfen(w: &mut Werk, halt: &mut Vec<(V, f32)>, p: V, fuss: V, blick: f32, eis
     let tiefe = w.los.zw(0.13, 0.46);
     let dick = tiefe * 0.09 + 0.014;
     let schief = V(w.los.zw(-0.03, 0.03), 0., w.los.zw(-0.03, 0.03));
-    for i in 0..5 {
-        let [v, u] = [i, i + 1].map(|i| werk::kreis(std::f32::consts::TAU * i as f32 / 5.));
+    for i in 0..4 {
+        let [v, u] = [i, i + 1].map(|i| werk::kreis(std::f32::consts::TAU * i as f32 / 4.));
         let (mitte, spitze) = (p + (schief - Y) * (tiefe * 0.4), p + (schief - Y) * tiefe);
         let k = dick * 0.45;
         w.gebogen(1., Putz, eis, &[p + u * dick, p + v * dick, mitte + v * k, mitte + u * k], &[u, v, v, u], 0.);
@@ -151,7 +151,7 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
         let blick = normal.2.atan2(normal.0) / std::f32::consts::TAU + 0.5;
         let d = b - a;
         let aus = d.eins().kreuz(normal);
-        let anzahl = (d.lang() / 0.34).ceil() as i32;
+        let anzahl = (d.lang() / 0.45).ceil() as i32;
         // Along the slope and out of it: a cushion with a soft crown that hangs over the edge.
         const KISSEN: [(f32, f32); 6] = [(-0.33, -0.02), (-0.19, 0.07), (-0.05, 0.105), (0.07, 0.075), (0.115, 0.005), (0.06, -0.05)];
         // Up the verge less of it lies on the fat roll of tiles or straw, and nothing of it on the roof inside.
@@ -180,7 +180,7 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
                 w.gebogen(1., Putz, c, &[l[j].0, l[j + 1].0, r[j + 1].0, r[j].0], &[l[j].1, l[j + 1].1, r[j + 1].1, r[j].1], 0.);
                 halt.extend([l[0].0, l[0].0, r[0].0, r[0].0].map(|p| (p, blick)));
             }
-            if traufe && w.los.zw(0., 1.) < 0.33 {
+            if traufe && w.los.zw(0., 1.) < 0.4 {
                 zapfen(&mut w, &mut halt, (l[4].0 + r[4].0) * 0.5, (l[0].0 + r[0].0) * 0.5, blick, eis);
             }
         }
