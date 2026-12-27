@@ -4,7 +4,7 @@ use crate::linse::{gib_frei, teil};
 use godot::classes::{
     CompositorEffect, ICompositorEffect, RdShaderFile, RenderData, RenderSceneBuffersRd, RenderingDevice, RenderingServer, UniformSetCacheRd,
     compositor_effect::EffectCallbackType,
-    rendering_device::{DataFormat, TextureSamples, TextureUsageBits, UniformType},
+    rendering_device::UniformType,
 };
 use godot::prelude::*;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -15,14 +15,14 @@ pub static ANTEIL: AtomicU32 = AtomicU32::new(40);
 #[derive(GodotClass)]
 #[class(base=CompositorEffect, internal)]
 pub struct Ruhe {
-    werk: Option<[(Rid, Rid); 2]>,
+    werk: Option<(Rid, Rid)>,
     base: Base<CompositorEffect>,
 }
 impl Drop for Ruhe {
     fn drop(&mut self) {
         let (Some(w), Some(chip)) = (self.werk.take(), RenderingServer::singleton().get_rendering_device()) else { return };
         // What was made from a shader goes with it.
-        w.iter().for_each(|s| gib_frei(&chip, s.0));
+        gib_frei(&chip, w.0);
     }
 }
 #[godot_api]
@@ -32,7 +32,7 @@ impl ICompositorEffect for Ruhe {
     }
     fn render_callback(&mut self, _wann: i32, was: Option<Gd<RenderData>>) {
         let anteil = ANTEIL.load(Relaxed);
-        let Some(mut puffer) = was.and_then(|w| w.get_render_scene_buffers()).and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
+        let Some(puffer) = was.and_then(|w| w.get_render_scene_buffers()).and_then(|p| p.try_cast::<RenderSceneBuffersRd>().ok()) else { return };
         let gross = puffer.get_internal_size();
         if anteil == 0 || gross == puffer.get_target_size() {
             return;
@@ -41,41 +41,28 @@ impl ICompositorEffect for Ruhe {
         if self.werk.is_none() {
             self.werk = werk(&mut chip);
         }
-        let Some(werk) = &self.werk else { return };
-        let kladde = puffer.create_texture(
-            "ruhe",
-            "kladde",
-            DataFormat::A2B10G10R10_UNORM_PACK32,
-            TextureUsageBits::STORAGE_BIT.ord() as u32,
-            TextureSamples::SAMPLES_1,
-            gross,
-            1,
-            1,
-            true,
-            false,
-        );
-        let mut wie = PackedByteArray::new();
-        [gross.x, gross.y].iter().for_each(|z| wie.extend(z.to_le_bytes()));
-        [anteil as f32 * 0.01, 0.].iter().for_each(|z| wie.extend(z.to_le_bytes()));
-        let stuecke = array![&teil(UniformType::IMAGE, 0, &[puffer.get_color_texture()]), &teil(UniformType::IMAGE, 1, &[kladde])];
+        let Some((stoff, weg)) = self.werk else { return };
+        let stuecke = array![&teil(UniformType::IMAGE, 0, &[puffer.get_color_texture()])];
         let liste = chip.compute_list_begin();
-        for (stoff, weg) in *werk {
-            chip.compute_list_bind_compute_pipeline(liste, weg);
-            chip.compute_list_bind_uniform_set(liste, UniformSetCacheRd::get_cache(stoff, 0, &stuecke), 0);
+        chip.compute_list_bind_compute_pipeline(liste, weg);
+        chip.compute_list_bind_uniform_set(liste, UniformSetCacheRd::get_cache(stoff, 0, &stuecke), 0);
+        // The black tiles, then the white ones.
+        for weiss in 0..2_i32 {
+            let mut wie = PackedByteArray::new();
+            [gross.x, gross.y].iter().for_each(|z| wie.extend(z.to_le_bytes()));
+            wie.extend((anteil as f32 * 0.01).to_le_bytes());
+            wie.extend(weiss.to_le_bytes());
             chip.compute_list_set_push_constant(liste, &wie, wie.len() as u32);
-            chip.compute_list_dispatch(liste, (gross.x + 7) as u32 / 8, (gross.y + 7) as u32 / 8, 1);
+            chip.compute_list_dispatch(liste, (gross.x + 15) as u32 / 16, (gross.y + 7) as u32 / 8, 1);
             chip.compute_list_add_barrier(liste);
         }
         chip.compute_list_end();
     }
 }
-fn werk(chip: &mut Gd<RenderingDevice>) -> Option<[(Rid, Rid); 2]> {
+fn werk(chip: &mut Gd<RenderingDevice>) -> Option<(Rid, Rid)> {
     let datei = try_load::<RdShaderFile>("res://natur/ruhe.glsl").ok()?;
-    let mut schritt = |name: &str| {
-        let stoff = chip.shader_create_from_spirv(&datei.get_spirv_ex().version(name).done()?);
-        Some((stoff, chip.compute_pipeline_create(stoff)))
-    };
-    Some([schritt("sammeln")?, schritt("zurueck")?])
+    let stoff = chip.shader_create_from_spirv(&datei.get_spirv()?);
+    Some((stoff, chip.compute_pipeline_create(stoff)))
 }
 pub fn haken() -> Gd<CompositorEffect> {
     let mut r = Ruhe::new_gd();
