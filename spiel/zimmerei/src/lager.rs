@@ -129,7 +129,7 @@ pub fn zelt(w: &mut Werk, art: usize) {
     }
 }
 
-const ASCHE: V = V(0.4, 0.385, 0.37);
+const KALT: V = V(0.4, 0.385, 0.37);
 const KOHLE: V = V(0.034, 0.031, 0.03);
 /// `brennt`: or it has gone cold, and only ash and black ends are left between the stones.
 pub fn feuer(w: &mut Werk, bau: &mut Bau, brennt: bool) {
@@ -180,23 +180,18 @@ pub fn feuer(w: &mut Werk, bau: &mut Bau, brennt: bool) {
     if !brennt {
         // The ground around it is black, the heap in the middle pale.
         w.kranz(0.94, Erde, KOHLE * 1.6, null, &[(0.52, 0.06), (0.36, 0.1), (0., 0.1)], n);
-        w.kranz(0.95, Erde, ASCHE, V(0.03, 0., -0.02), &[(0.37, 0.07), (0.25, 0.145), (0.1, 0.175), (0., 0.18)], n);
+        w.kranz(0.95, Erde, KALT, V(0.03, 0., -0.02), &[(0.37, 0.07), (0.25, 0.145), (0.1, 0.175), (0., 0.18)], n);
         for i in 0..if w.nah { 7 } else { 0 } {
             let p = kreis(i as f32 * 2.4) * w.los.zw(0.08, 0.34);
-            w.kranz(0.96, Erde, if i % 3 == 0 { ASCHE * 1.5 } else { KOHLE }, p, &[(0.05, 0.08), (0.04, 0.17), (0., 0.19)], 5);
+            w.kranz(0.96, Erde, if i % 3 == 0 { KALT * 1.5 } else { KOHLE }, p, &[(0.05, 0.08), (0.04, 0.17), (0., 0.19)], 5);
         }
         return;
     }
-    let glut = V(2.98, 0.492, 0.026);
-    w.kranz(0.94, Erde, glut, null, &[(0.326, 0.066), (0.236, 0.241), (0., 0.402)], n);
-    if w.nah {
-        for i in 0..9 {
-            let p = kreis(i as f32 * TAU / 9.) * 0.233;
-            let h = w.los.zw(0.277, 0.527);
-            w.kranz(0.94, Erde, if i % 2 == 0 { glut } else { V(2.98, 1.46, 0.111) }, p, &[(0.083, 0.115), (0.067, 0.232), (0., h)], 5);
-        }
-    }
+    // Ash and coal. What glows and burns on it is not carpentry, see bild/src/feuer.rs.
+    w.kranz(0.94, Erde, ASCHE, null, &[(0.42, 0.06), (0.26, 0.095), (0., 0.105)], n);
 }
+/// Embers and burnt wood under a fire.
+pub const ASCHE: V = V(0.075, 0.062, 0.056);
 
 pub fn stamm(w: &mut Werk) {
     // Split the trunk along a chord, leaving a flat 51 cm seat.
@@ -319,7 +314,7 @@ pub fn korb(w: &mut Werk, bau: &mut Bau, brennt: bool) {
     for (r, y) in [(0.232, 1.11), (0.19, 0.95), (0.14, 0.77)].into_iter().take(if nah { 3 } else { 1 }) {
         w.kranz(0.7, Eisen, eisen, V(0., 0., 0.), &[(r - 0.004, y - 0.014), (r + 0.01, y), (r - 0.004, y + 0.014)], if nah { 14 } else { 5 });
     }
-    w.kranz(0.8, Erde, if brennt { V(0.06, 0.035, 0.03) } else { ASCHE }, V(0., 0., 0.), &[(0.13, 0.78), (0.17, 0.9), (0., 0.93)], if nah { 8 } else { 5 });
+    w.kranz(0.8, Erde, if brennt { V(0.06, 0.035, 0.03) } else { KALT }, V(0., 0., 0.), &[(0.13, 0.78), (0.17, 0.9), (0., 0.93)], if nah { 8 } else { 5 });
     if !brennt {
         return;
     }

@@ -42,7 +42,7 @@ pub struct Wirkung {
     takt: u32,
     flug: Gd<GpuParticles3D>,
     schatten: Gd<MultiMesh>,
-    guesse: crate::guss::Guesse,
+    pub guesse: crate::guss::Guesse,
     spaene: crate::spaene::Spaene,
 }
 struct Art {
@@ -62,7 +62,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 17] = [
+const ARTEN: [Art; 18] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -78,6 +78,7 @@ const ARTEN: [Art; 17] = [
     Art { weich: true, ..art("mehl", [0.96, 0.94, 0.88, 0.3], 5, 0.8, 0.16, (0.1, 0.45), 75., -0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
     Art { weich: true, ..art("dampf", [0.93, 0.95, 0.97, 0.34], 16, 2.2, 0.42, (0.35, 1.), 42., 0.35) },
+    Art { weich: true, ..art("schwaden", [0.9, 0.92, 0.94, 0.42], 12, 3.2, 1.3, (0.5, 1.6), 38., 0.5) },
     art("korn", [0.93, 0.7, 0.3, 1.], 26, 0.55, 0.016, (0.3, 1.1), 85., -7.),
     art("splitter", [0.62, 0.58, 0.52, 1.], 12, 0.7, 0.036, (0.9, 2.6), 48., -9.),
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
@@ -129,7 +130,7 @@ impl Wirkung {
             .iter()
             .map(|a| {
                 let mut m = ParticleProcessMaterial::new_gd();
-                m.set_direction(Vector3::new(0., 0.75, 1.));
+                m.set_direction(if a.name == "schwaden" { Vector3::UP } else { Vector3::new(0., 0.75, 1.) });
                 m.set_spread(a.streu);
                 m.set_param_min(P::INITIAL_LINEAR_VELOCITY, a.tempo.0);
                 m.set_param_max(P::INITIAL_LINEAR_VELOCITY, a.tempo.1);
@@ -528,6 +529,13 @@ impl Wirkung {
                 "zisch" => {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);
                     self.wirf("wasser", vor(0.95, 0.5), s.blick);
+                }
+                // A bucket into the flames: most of it comes back as steam.
+                "loescht" => {
+                    for k in 0..3 {
+                        let weg = Vector3::new(self.z() - 0.5, 0.4 * k as f32, self.z() - 0.5);
+                        self.wirf("schwaden", s.ort + weg * 0.6, 2.1 * k as f32);
+                    }
                 }
                 "flegel" => {
                     self.wirf("halm", vor(1.7, 0.12), s.blick);

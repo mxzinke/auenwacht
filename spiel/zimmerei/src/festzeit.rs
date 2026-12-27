@@ -378,14 +378,8 @@ pub fn grossfeuer(w: &mut Werk, bau: &mut Bau) {
     }
     for i in 0..3 {
         let d = kreis(i as f32 * PI / 3.) * 0.5;
-        w.rund(1., Balken, EICHE, Y * (0.2 + 0.08 * i as f32) - d, Y * (0.2 + 0.08 * i as f32) + d, 0.07);
+        w.rund(0.2, Balken, EICHE, Y * (0.2 + 0.08 * i as f32) - d, Y * (0.2 + 0.08 * i as f32) + d, 0.07);
     }
-    // Lit once the last pole leans on it: embers below, tongues between the poles.
-    let glut = V(2.98, 0.492, 0.026);
-    w.kranz(1., Erde, glut, X * 0., &[(0.6, 0.07), (0.42, 0.34), (0., 0.6)], n);
-    for i in 0..if w.nah { 16 } else { 5 } {
-        let (r, hoch) = (w.los.zw(0.2, 0.62), w.los.zw(1.7, 2.1));
-        let c = if i % 2 == 0 { glut } else { V(2.98, 1.46, 0.111) };
-        w.kranz(1., Erde, c, kreis(i as f32 * 2.4) * r, &[(0.11, 0.1), (0.09, 0.45), (0., hoch - 1.6 * r)], 5);
-    }
+    // Lit once the last pole leans on it, by bild/src/feuer.rs. By the morning the poles have fallen in, last come first gone.
+    w.kranz(0.2, Erde, crate::lager::ASCHE, X * 0., &[(0.72, 0.06), (0.45, 0.12), (0., 0.15)], n);
 }
