@@ -48,6 +48,8 @@ pub struct Licht {
     getont: f32,
     himmel: Flaechenlicht,
     blitzt: bool,
+    /// How far the clouds have drifted, in heights of their own layer.
+    zug: Vector2,
 }
 
 fn stand(welt: &Welt) -> (f64, f32, f32) {
@@ -75,6 +77,20 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
         },
         regen * winter,
     )
+}
+
+/// Where moon and stars are. `nacht` runs from sunset to sunrise, `kurz` from -1 on the longest day to 1 on the shortest.
+/// Some days before it is full the moon stands in the south as soon as it gets dark, and goes down in the west before dawn;
+/// in winter it climbs higher than in summer.
+fn mondbahn(nacht: f32, kurz: f32) -> Vector3 {
+    let (hoch, ost) = (PI * 0.33.lerp(0.92, nacht)).sin_cos();
+    Vector3::new(ost, 0.42 + 0.20 * hoch + 0.10 * kurz, 0.16 + 0.55 * hoch).normalized()
+}
+/// How much of the sky is covered: heaps of cloud on a fine day, more on some days than on others. They gather before a front and break up behind it.
+fn bewoelkt(t: f32) -> f32 {
+    let schoen = 0.36 + 0.15 * (t * 0.211).sin() + 0.11 * (t * 0.083 + 2.).sin();
+    let front = wetter::front(t).max(0.8 * wetter::front(t + 0.8)).max(0.7 * wetter::front(t - 0.8));
+    schoen + (1. - schoen) * front
 }
 
 fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
@@ -228,6 +244,7 @@ impl Licht {
             luft,
             himmel: Default::default(),
             blitzt: false,
+            zug: Vector2::ZERO,
         };
         s.zeige(welt, 0.);
         s
@@ -252,6 +269,8 @@ impl Licht {
     /// Lightning from there, as bright as this: it reaches every face that looks towards it.
     pub fn blitz(&mut self, woher: Vector3, hell: Vector3) {
         if hell != Vector3::ZERO || self.blitzt {
+            self.am_himmel("blitz", hell);
+            self.am_himmel("blitz_woher", woher);
             let mut m = self.himmel;
             // A little more on all sides: it is so bright that the dip of the curve beside it would eat up all other light.
             dazu(&mut m, woher, hell, [0.134, 1. / 4., 15. / 32.]);
@@ -264,7 +283,8 @@ impl Licht {
     }
     /// From above the hills around the valley fill the whole picture: as long as the two upper corners hit the ground on this side of
     /// their far rim there is no sky to paint.
-    pub fn himmel(&mut self, kamera: &Gd<Camera3D>) {
+    pub fn himmel(&mut self, kamera: &Gd<Camera3D>, dt: f32) {
+        self.zug -= Vector2::from_array(self.wetter.wind) * (dt * 0.012);
         let (o, b) = (kamera.get_global_position(), kamera.get_global_basis());
         let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
         let hoch = (kamera.get_fov() * 0.5).to_radians().tan();
@@ -277,9 +297,17 @@ impl Licht {
         if self.kuppel.is_visible() == land {
             self.kuppel.set_visible(!land);
         }
+        if !land {
+            self.am_himmel("zug", self.zug);
+        }
         let wie = if self.immer { env::BgMode::COLOR } else { LEER };
         if self.luft.get_background() != wie {
             self.luft.set_background(wie);
+        }
+    }
+    fn am_himmel(&mut self, name: &str, wert: impl ToGodot) {
+        if let Some(mut m) = self.kuppel.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
+            m.set_shader_parameter(name, &wert.to_variant());
         }
     }
     pub fn gluehen(&mut self, an: bool) {
@@ -327,10 +355,14 @@ impl Licht {
         let warm = stufe(0.68, 0.09, hoch);
         let morgen = stufe(0.24, 0.75, ost);
         let wolken = w.regen + flocken;
-        // The summer sun sets north of due west.
-        let nord = 0.85 * warm * (1. - morgen) * (1. - winter);
-        let sonnenbahn = Vector3::new(ost, hoch.max(0.145) * (0.80 - 0.21 * winter), 0.58 + 0.24 * winter - nord).normalized();
-        let mondbahn = Vector3::new(-0.92 - ost * 0.22, 0.72, -0.38 + ost * 0.37).normalized();
+        let kurz = (18.6 - ab).clamp(-1., 1.);
+        // The summer sun sets north of due west, and rises the further to the north the longer the day.
+        let nord = 0.85 * warm * (1. - morgen).lerp(0.6 * (0.5 - 0.5 * kurz), morgen) * (1. - winter);
+        let bahn = |hoch: f32| Vector3::new(ost, hoch * (0.80 - 0.21 * winter), 0.58 + 0.24 * winter - nord).normalized();
+        // The light never comes quite as flat as the sun itself: shadows would run over the whole valley.
+        let (sonnenbahn, sonnenort) = (bahn(hoch.max(0.145)), bahn(hoch));
+        let nacht = if h < auf { (h + 24. - ab) / (24. + auf - ab) } else if h > ab { (h - ab) / (24. + auf - ab) } else { f32::from(h < 12.) };
+        let mondbahn = mondbahn(nacht, kurz);
         let wechsel = stufe(-0.79, -0.5, rand);
         let richtung = mondbahn.slerp(sonnenbahn, wechsel);
         self.richtung = richtung;
@@ -403,7 +435,7 @@ impl Licht {
         luft.set_bg_color(Color::BLACK);
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         // In the rain the far side of the village goes under in grey.
-        let dunstfarbe = blau.lerp(v(0.45, 0.511, 0.55), abend).lerp(v(0.36, 0.42, 0.46) * (0.08 + 0.92 * tag), 0.8 * w.regen);
+        let dunstfarbe = blau.lerp(v(0.45, 0.511, 0.55), abend).lerp(v(0.36, 0.42, 0.46) * (0.08 + 0.92 * tag), 0.8 * w.regen).lerp(v(0.52, 0.57, 0.63) * (0.07 + 0.93 * tag), 0.85 * flocken);
         let streut = 0.13 * tag + 0.11 * abend;
         luft.set_fog_light_color(farbe(dunstfarbe));
         luft.set_fog_sun_scatter(streut);
@@ -428,9 +460,13 @@ impl Licht {
         for (name, wert) in [("dunstfarbe", dunstfarbe), ("dunstsonne", ton * energie * PI * streut)] {
             rs.global_shader_parameter_set(name, &wert.to_variant());
         }
-        if let Some(mut m) = self.kuppel.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
-            m.set_shader_parameter("dunst", &(0.12 + 0.8 * w.nebel).to_variant());
-        }
+        self.am_himmel("dunst", 0.12 + 0.5 * w.nebel);
+        self.am_himmel("sonne", sonnenort);
+        self.am_himmel("mond", mondbahn);
+        self.am_himmel("wolken", bewoelkt(t).max(truebe));
+        self.am_himmel("truebe", truebe);
+        // The stars turn about the pole, once in a day.
+        self.am_himmel("sternzelt", Basis::from_axis_angle(v(0., 0.77, -0.64).normalized(), h * PI / 12.));
     }
 }
 

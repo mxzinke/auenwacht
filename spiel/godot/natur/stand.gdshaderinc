@@ -11,9 +11,11 @@ global uniform float tageslicht;
 const float schnee=0.;
 const float nass=0.;
 const float regen=0.;
+const float flocken=0.;
 #else
 global uniform float schnee;
 global uniform float nass;
 global uniform float regen;
+global uniform float flocken;
 #endif
 #endif

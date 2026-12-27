@@ -18,7 +18,6 @@ instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 // Where it has burnt, and how far.
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
-global uniform float flocken;
 varying vec3 ort;
 global uniform vec2 wind;
 #include "res://natur/stand.gdshaderinc"
