@@ -344,8 +344,6 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         // The rope over a wheel has no bucket.
         ("seilzug", ArrayMesh::new_gd()),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
-        ("webstueck", netz(&zimmerei::webstueck().nah, stoffe)),
-        ("webrolle", netz(&zimmerei::webrolle().nah, stoffe)),
         ("glaskiste", netz(&zimmerei::glaskiste().nah, stoffe)),
     ]
 }

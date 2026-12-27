@@ -67,6 +67,5 @@ Kosten, `passe` in 2560x1664 im Gewitter, »Chip« je Bild. Alte und neue Shader
 - Schatten von Säumen und Ladenschildern stehen still, der ferne Schattenkörper kennt sie nicht.
 - Markise: das Tuch selbst bauscht sich nicht.
 - Vogelscheuche: Die Hutkrempe steht still.
-- Garnstränge am Handwerkerhaus hängen still. Vorschlag: `pendel` wie bei den Wurstseilen.
 - Schneewehen auf Boden und Eis sind fest nach Westwind gezeichnet. Für den Nordwestwind passt das ungefähr.
 - `TIME` springt nach einer Stunde Spiel auf null, dann zucken Bäume und Tuch ein Bild lang. Was über `windweg` läuft, nicht.

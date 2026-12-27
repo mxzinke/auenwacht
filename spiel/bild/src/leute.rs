@@ -156,6 +156,8 @@ struct Figur {
     folge: (Haltung, u32),
     /// Children sit higher than their legs are long.
     hub: f32,
+    /// How far towards the edge of the bench a woman sits.
+    vor: f32,
     haelt: String,
     /// Where the tool in the hand belongs.
     ruhe: Option<Ruhe>,
@@ -397,6 +399,7 @@ impl Leute {
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
+            vor: 0.,
             haelt: String::new(),
             ruhe: None,
             vorher: p,

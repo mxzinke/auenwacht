@@ -8,7 +8,7 @@ Umfasst: `Zier::{Tannenbaum, Festtanne, Bude, Budenschmuck}`, `Festding::{Tanne,
 - Form: `zimmerei/src/festzeit.rs`, `tanne`, `bude`, `budenschmuck`, dazu `strohstern`, `haengestern`, `girlande`, `tannenseil`, `tannenrolle`, `sternkorb`. Die Bude deckt `dach::deckung`, die Maße des Standes gibt `markt::masse`.
 - Ablauf: `regeln/src/festbau.rs`. `hole_tanne` und `festtanne_auf` (fällen, schultern), `festgriff` (wer was als Nächstes tut), `festheben` (aufrichten und umlegen), `trage_heim`. Wer kommt: `weihnachtsmarkt`, `budendienst`, `vor_der_tanne` und `feiern` in `fest.rs`.
 - Wo niemand durchläuft: `festgestelle` (Theke, Zweige) und `Aufbau::bretterwaende` (Rückwand und eine Seite der Bude, die andere ist der Eingang, in der Form genauso).
-- Bild: `bild/src/festplatz.rs`. `lastbild` (was in den Händen liegt), `wiegt` (Baum und Lichterketten im Wind), `kerzen_an` (wie viele brennen), `am_boden` (Zweige liegen auf). `aufbau.rs` stellt es hin, dampft und leuchtet.
+- Bild: `bild/src/festplatz.rs`. `lastbild` (was in den Händen liegt), `wiegt` (Baum und Lichterketten im Wind), `kerzen_an` (wie viele brennen), `am_boden` (Zweige liegen auf). `aufbau.rs` stellt es hin und leuchtet, der Dampf über dem Glühwein ist `Qualm::Kessel` in `haeuser/rauch.rs`.
 - Stoff: Zweige in `baum.gdshaderinc` und `pflanze.gdshader`, dort auch der Schein der Kerzen auf den Nadeln (`liegt.z`), Flammen in `kerzen.gdshader`.
 
 ## Weitere Art hinzufügen
@@ -23,6 +23,7 @@ stand    | weih-tag   | ohne; warte 60; sicht -47.8 -46.8 60 8 .3 1.2
 abend    | weih-abend | ohne; warte 60; sicht -46.4 -55.7 250 11 .3 2.5
 spiel    | weih-abend | ohne; warte 60; sicht -42.6 -52.8 20 45 .8
 sturm    | weih-abend | ohne; schnee .8 1; wind 2.4 60; warte 120; sicht -46.4 -55.7 250 11 .3 2.5
+regen    | weih-regen | ohne; warte 90; sicht -46.4 -55.7 20 8 .15 3
 wiese    | weih-wiese | ohne; warte 60; sicht 3 0 20 22 .5
 ```
 `weih-abbau` zeigt das Umlegen am Morgen danach, `weih-nacht` das Löschen der Kerzen. Alle Stände macht `festbild` (`WERKZEUGE.md`), die Befehle stehen in `briefe/staende/LIES.md`.
@@ -33,13 +34,13 @@ Die Tanne fällt, wird gebunden getragen (Zweige am Stamm), liegend geschmückt 
 ## Zusammenspiel
 | | Antwort | Ansicht |
 |---|---|---|
-| Wetter | Schnee liegt auf Zweigen, Schindeln, Girlanden und Lampen. Im Sturm und Regen bläst es einen Teil der Kerzen aus | bude, sturm |
+| Wetter | Schnee liegt auf Zweigen, Schindeln, Girlanden und Lampen. Im Sturm geht ein Teil der Kerzen aus, im Regen fast alle | bude, sturm, regen |
 | Wind | Baum, Ketten, Girlanden, Sterne und Flammen, alle in dieselbe Richtung | sturm |
 | Jahreszeit | vom letzten Herbsttag bis zum zweiten Wintertag, sonst nie (`tests/jahreszeiten.rs`) | holen, bude |
 | Uhrzeit | Kerzen und Laternen ab der Dämmerung, am Abend Tanz, nachts gelöscht | abend, spiel |
 | Nachbarn | Verkäufer hinter der Theke, Kunden davor, niemand läuft durch die Bude. Der Schmuck folgt der Höhe jedes Standes. Nach dem Fest kommt die Tanne zum Holzfäller | bude, stand |
 
-Kosten, `passe` am Abend in 2560x1664 mit Blick auf Tanne und Bude, »Chip« je Bild: alt 213,4 und 211,7 ms, neu 224,2, 214,0 und 206,6 ms, also im Rauschen. Aus Spielhöhe (nur Summe der Schritte, stark gestört): alt 135,6 und 141,0, neu 137,0, 146,8 und 144,1 ms.
+Kosten, `passe` in 2560x1664 am Abend, »Chip« je Bild, neben drei bis sieben anderen Spielen: aus Spielhöhe alt 158,5 und 156,0 ms, neu 159,6 und 157,7. Nah alt 192,5 und 194,3, neu 200,3 und 197,4, dort standen im neuen Lauf mehr Leute vor der Kamera. Die Festsachen selbst sind 4700 von 640000 Dreiecken mehr (`ecken`).
 
 ## Offen
 - Im Stand `weih-tag` ist die Bude bei -46.6 | -43.5 so eng umstellt, dass der Verkäufer nur hineinkommt, weil im Wegenetz Rückwand oder Seitenwand nachgeben. Dort kann also noch jemand durch Bretter laufen. Vorschlag: vor dem Aufbau eine Drehung suchen, bei der die offene Seite frei liegt.
