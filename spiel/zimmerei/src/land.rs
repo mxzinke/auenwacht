@@ -472,7 +472,6 @@ fn fuellung(w: &mut Werk, b: f32, mehr: f32, flecht: bool, gatter: bool) {
         }
     }
 }
-/// A lookout: a round stone foot or four legs, an open wooden storey and a bell-cast roof.
 /// Half the width of the hatch in the platform, and where it begins and ends towards the front.
 const LUKE: (f32, f32, f32) = (0.42, 0.52, 1.4);
 /// The ladder of a watchtower, `y` metres up: it comes out at the rear edge of the hatch.
@@ -553,7 +552,7 @@ fn plattform(w: &mut Werk, weit: f32, stein: bool) {
 }
 /// The height between two rungs that are 30 centimetres apart along the ladder.
 const SPROSSEN: f32 = 0.2898;
-/// The watchtower of stone and, all in timber, the outpost in the wood.
+/// A lookout: a round stone foot, or four legs for the outpost in the wood, an open wooden storey and a bell-cast roof.
 pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     use turm::{BLAUHOLZ, DACHROT, ROSTSTEIN, SAND, WERKSTEIN};
     let o = X * 0.;

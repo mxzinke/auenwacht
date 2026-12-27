@@ -143,9 +143,10 @@ pub fn geruest(w: &mut Werk, stufe: u8) {
 /// The keep: a wooden lookout first, then masonry that rises with every stage.
 fn bergfried(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     if stufe == 0 {
-        w.lokal(FRIED, X, |w| wehr::baue(w, bau, Vorposten));
         // The watchtower supplies local anchors.
-        bau.plaetze.pop();
+        let plaetze = bau.plaetze.len();
+        w.lokal(FRIED, X, |w| wehr::baue(w, bau, Vorposten));
+        bau.plaetze.truncate(plaetze);
         let licht = bau.lichter.last_mut().unwrap();
         licht[0] += FRIED.0;
         licht[2] += FRIED.2;

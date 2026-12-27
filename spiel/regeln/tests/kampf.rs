@@ -268,6 +268,37 @@ fn am_strohmann_wird_geuebt() {
     assert!(g.len() >= 3 && g.iter().all(|&g| g >= 2) && sticht > 100, "{g:?}, {sticht}");
 }
 
+/// By turns one of them is up on the tower, never two, and nobody once the horn has blown.
+#[test]
+fn auf_dem_turm_steht_einer() {
+    let (mut w, turm) = dorf(3, 3, 12.);
+    let (mut oben, mut zeit) = (0, 0);
+    let mut wer = std::collections::BTreeSet::new();
+    for _ in 0..(3. * TAG / SCHRITT) as usize {
+        w.schritt();
+        let da: Vec<u32> = w.dorf().filter(|m| w.auf_ausguck(m) == turm).map(|m| m.id).collect();
+        assert!(da.len() < 2, "zwei auf einem Turm");
+        if (14.5..17.).contains(&w.stunde()) {
+            (oben, zeit) = (oben + da.len(), zeit + 1);
+            wer.extend(da);
+        }
+    }
+    println!("am Nachmittag {oben} von {zeit}, {} Leute", wer.len());
+    assert!(oben * 4 > zeit && wer.len() > 1, "{oben} von {zeit}, {wer:?}");
+    while w.dorf().all(|m| w.auf_ausguck(m).is_none()) {
+        w.schritt();
+    }
+    w.ueberfall([24., 20.], 6);
+    let (mut alarm, mut noch) = (0, 0);
+    for _ in 0..600 {
+        w.schritt();
+        if w.alarm() {
+            (alarm, noch) = (alarm + 1, noch + w.dorf().any(|m| w.auf_ausguck(m).is_some()) as u32);
+        }
+    }
+    assert!(alarm > 10 && noch < 10, "von {alarm} Zehntelsekunden Alarm noch {noch} oben");
+}
+
 /// Mail costs as much again and keeps men alive.
 #[test]
 fn das_kettenhemd_rettet_leben() {
