@@ -68,6 +68,8 @@ impl<'a> Umstand<'a> {
         });
         let sucht = sucht || welt.szene.as_ref().is_some_and(|s| s.nr == regeln::szene::LATERNE && s.mensch == m.id);
         let dunkel = nacht > 0.02;
+        // Nor does a stranger find his way in the dark. Beside a wagon the lantern hangs on that.
+        let sucht = sucht || kleidung::reist(m) && welt.herr_von(m).is_none() && nacht > 0.35 && m.fuhre == Fuhre::Hand && m.traegt.is_none();
         // Nobody turns a bow into spear and lantern while walking: the watch changes them at the next halt, or when it is really dark.
         let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
         if wacht == Wacht::Keine || !laeuft || laterne.is_some_and(|l| if l { nacht <= 0. } else { nacht > 0.5 }) {
@@ -121,23 +123,14 @@ impl<'a> Umstand<'a> {
 /// The movement for this picture, and what the right hand holds in it.
 pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zuletzt: &'a str) -> (String, &'a str) {
     let &Umstand { welt, art, wacht, bauernwehr, bank, oben, licht, paar, werk, halt, blut, paarplatz, laedt, fackel, last, beladen, .. } = u;
-    let (mut clip, mut haelt) = bewegung(
-        m,
-        if halt { Haltung::Stehen } else { m.haltung },
-        art,
-        buch,
-        f.folge.1,
-        wacht,
-        paar,
-        welt.ist_dieb(m),
-        oben,
-        bank,
-        licht,
-        werk,
-        welt.not_daheim(m) >= 1.,
-        f.krempe,
-        welt.am_strick(m.id),
-    );
+    let haltung = match m.haltung {
+        _ if halt => Haltung::Stehen,
+        Haltung::Hinsetzen if welt.am_tisch(m.ort) => Haltung::Sitzen,
+        Haltung::Aufstehen if welt.am_tisch(m.ort) => Haltung::Stehen,
+        h => h,
+    };
+    let (mut clip, mut haelt) =
+        bewegung(m, haltung, art, buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe, welt.am_strick(m.id));
     if matches!(m.plan.front(), Some(Tun::Gang(_))) && m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.schiebt(m).is_some()) {
         (clip, haelt) = (format!("{art}_schieben"), "");
     }
@@ -160,6 +153,24 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             };
             clip = mit;
         }
+    }
+    // The staff of a pilgrim comes along wherever a spear would.
+    if f.tracht.kleid == "pilger" && m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && last.is_none() && !laedt {
+        let geht = match &clip[art.len() + 1..] {
+            "gehen" | "gehen_matt" => "gehen_stab",
+            "gehen_laterne" => "wachgang",
+            "stehen" | "stehen_2" | "stehen_matt" => "wache_stehen_tag",
+            "leuchten" => "wache_stehen",
+            _ => "",
+        };
+        let mit = if geht.is_empty() { format!("{art}_spiess{}", &clip[art.len()..]) } else { format!("{art}_{geht}") };
+        if buch.clips.get(&mit).is_some_and(|c| matches!(c.geraet.as_str(), "spiess" | "pilgerstab")) {
+            (clip, haelt) = (mit, "pilgerstab");
+        }
+    }
+    // The lute on his back is for the ladies, in the square he plays the fiddle.
+    if f.tracht.kleid == "spielmann" && m.haltung == Haltung::Musizieren {
+        (clip, haelt) = (format!("{art}_fiedeln"), "fiedelbogen");
     }
     // Out to rob, nobody walks about with empty hands.
     if m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && !laedt && art != "kind" && crate::raubzeug::unterwegs(welt, m) {

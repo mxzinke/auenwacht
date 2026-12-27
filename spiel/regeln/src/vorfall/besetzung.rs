@@ -118,19 +118,19 @@ impl Welt {
                 if self.bestand(ware) < 16 {
                     return None;
                 }
-                let mut v = self.fremder(was, "Bote von nebenan", 200)?;
+                let mut v = self.fremder(was, "Bote von nebenan", Wer::Mann, 200)?;
                 v.ware = Some((ware, 6));
                 Some(v)
             }
             Sache::Herold => {
                 let a = self.herren.angebot.clone()?;
-                let mut v = self.fremder(was, a.herr.name(), 200)?;
+                let mut v = self.fremder(was, a.herr.name(), a.herr.wer(), 200)?;
                 if let crate::herren::Ziel::Waren(w, n) = a.ziel {
                     v.ware = Some((w, n));
                 }
                 Some(v)
             }
-            Sache::Fremder(f) => self.fremder(was, FREMDE[f as usize], 40 + f as u8 * 7),
+            Sache::Fremder(f) => self.fremder(was, FREMDE[f as usize], Wer::Mann, 40 + f as u8 * 7),
             Sache::Schlafwandler => {
                 let v: Vec<_> = self.dorf().filter(|m| frei(m) && m.drin.is_some() && m.haltung == Haltung::Liegen).collect();
                 let m = v.get(los % v.len().max(1))?;
@@ -151,11 +151,11 @@ impl Welt {
         }
     }
     /// Somebody comes up the road and asks at the castle.
-    fn fremder(&mut self, was: Sache, name: &str, gesicht: u8) -> Option<Vorfall> {
+    fn fremder(&mut self, was: Sache, name: &str, wer: Wer, gesicht: u8) -> Option<Vorfall> {
         let (platz, _) = self.vor_der_burg(0.8);
         let start = self.eingang();
         self.karte.suche(start, platz)?;
-        let mensch = self.mensch(name, Wer::Mann, 0, Rolle::Fremder, start, gesicht);
+        let mensch = self.mensch(name, wer, 0, Rolle::Fremder, start, gesicht);
         let bis = self.zeit + 0.3 * TAG as f64;
         Some(Vorfall {
             id: 0,

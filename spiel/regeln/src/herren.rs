@@ -20,6 +20,10 @@ impl Herr {
     pub fn name(self) -> &'static str {
         ["Graf Kuno", "Frau Walburga", "Abt Ambros"][self as usize]
     }
+    /// The same for whoever leads the people.
+    pub fn wer(self) -> Wer {
+        if self == Herr::Walburga { Wer::Frau } else { Wer::Mann }
+    }
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Ziel {
@@ -230,7 +234,7 @@ impl Welt {
         match a.ziel {
             Ziel::Waren(w, n) if a.gebracht >= n => match gast {
                 None if (7. ..17.).contains(&self.stunde()) => {
-                    let id = self.gast_kommt("Fuhrmann", Fuhre::Karre);
+                    let id = self.gast_kommt("Fuhrmann", Wer::Mann, Fuhre::Karre);
                     self.herren.auftrag.as_mut().unwrap().gast = Some(id);
                 }
                 Some((id, weit, Haltung::Heben, seit)) if weit < 3.2 && seit > 6. => {
@@ -249,7 +253,7 @@ impl Welt {
             Ziel::Fest => {
                 let feiert = self.fest > 0. && self.geschichte.letztes_fest >= a.seit;
                 if feiert && a.gast.is_none() {
-                    let id = self.gast_kommt(a.herr.name(), Fuhre::Hand);
+                    let id = self.gast_kommt(a.herr.name(), a.herr.wer(), Fuhre::Hand);
                     self.herren.auftrag.as_mut().unwrap().gast = Some(id);
                 } else if a.gast.is_some() && !feiert {
                     self.auftrag_aus(a, 1);
@@ -268,9 +272,9 @@ impl Welt {
             }
         }
     }
-    fn gast_kommt(&mut self, name: &str, fuhre: Fuhre) -> u32 {
+    fn gast_kommt(&mut self, name: &str, wer: Wer, fuhre: Fuhre) -> u32 {
         let von = self.eingang();
-        let id = self.mensch(name, Wer::Mann, 0, Rolle::Fremder, von, 200);
+        let id = self.mensch(name, wer, 0, Rolle::Fremder, von, 200);
         if let Some(m) = self.leute.iter_mut().find(|m| m.id == id) {
             m.fuhre = fuhre;
         }

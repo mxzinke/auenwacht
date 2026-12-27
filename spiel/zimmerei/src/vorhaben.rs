@@ -75,8 +75,9 @@ fn marktkreuz(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
     // Four steps with eight corners, worn by everybody who had something to announce.
     for (k, (r, y)) in [(1.62f32, 0.2f32), (1.24, 0.42), (0.88, 0.64), (0.54, 0.98)].into_iter().enumerate() {
-        let unten = if k == 0 { -0.6 } else { y - 0.24 };
-        w.kranz(0.06 + 0.07 * k as f32, Erde, WERKSTEIN * (0.74 + 0.06 * k as f32), o, &[(r, unten), (r, y - 0.03), (r - 0.04, y), (0., y)], 8);
+        // The next step lies a hand's breadth on this one.
+        let innen = [1.14, 0.78, 0.44, 0.2][k];
+        platz::stufe(w, 0.06 + 0.07 * k as f32, o, [innen, r], y, [0.8, 0.24, 0.24, 0.36][k], [3, 2, 2, 1][k]);
     }
     w.kranz(0.4, Erde, WERKSTEIN, o, &[(0.27, 0.96), (0.27, 1.3), (0.19, 1.42), (0.15, 4.2), (0.24, 4.32), (0.34, 4.5), (0.34, 4.66), (0., 4.72)], 8);
     let kopf = Y * 4.72;
@@ -95,9 +96,6 @@ fn marktkreuz(w: &mut Werk, bau: &mut Bau) {
         let d = kreis(TAU * (i as f32 + 0.5) / 4.);
         w.rund(0.88, Eisen, METALL, Y * 4.2, Y * 4.34 + d * 0.62, 0.035);
         w.lokal(d * 0.62, d, |w| burg::wimpel(w, Y * 4.3, 0.95, c));
-    }
-    for s in [-1., 1.] {
-        w.lokal(V(s * 1.28, 0.2, 0.7), X, |w| platz::zuber(w, o, true));
     }
     dorf::lampe(w, bau, V(0.2, 2.5, 0.16));
 }

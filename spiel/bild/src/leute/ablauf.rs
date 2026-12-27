@@ -33,6 +33,9 @@ impl Figur {
                     0.
                 } else if boden(&clip) != boden(&self.clip) && m.haltung != Haltung::Aufschrecken {
                     0.85
+                } else if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Aufstehen) && welt.am_tisch(m.ort) {
+                    // Down behind the table and up again with a straight back.
+                    if m.haltung == Haltung::Hinsetzen { 1.2 } else { 0.9 }
                 } else {
                     0.28
                 };
@@ -97,6 +100,9 @@ impl Figur {
             zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
             t / c.tempo
+        } else if c.tempo > 0. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
+            // Foot behind foot.
+            -m.tempo / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {
             if eigen { self.fahrt / c.tempo } else { m.tempo / c.tempo }
         } else if m.gegner.is_some()

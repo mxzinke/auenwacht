@@ -8,6 +8,9 @@
 //!                      metres up, from exactly there, even if something stands in the way
 //!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
+//!   leg NAME,NAME… X Z TURN [GAP] [HIGH]   lays out shapes of geraete.glb and waren.glb by name, side by side on the ground, their
+//!                      fronts towards TURN as in sicht. HIGH: on a table of this height, 0.9 is what sicht looks at; from 2 without
+//!                      the table, to see them from below. Without a name they are gone
 //!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
 //!                      tempo 0 before it, or the rules move it on
 //!   brand ID|KIND FIRE [DAMAGE]   sets a roof on fire (0-1), or puts it out; DAMAGE (0-1): what has burnt already
@@ -57,6 +60,8 @@ pub struct Live {
     stand: String,
     suche: Option<Suche>,
     auftritt: Option<(vorhang::Vorhang, auftritt::Auftritt)>,
+    /// What leg has laid out.
+    auslage: Vec<Gd<Node3D>>,
 }
 /// Two pairs of eyes, one for the rules and one for feet and hands in the picture.
 struct Suche {
@@ -83,7 +88,7 @@ impl Live {
         ohr.set_nonblocking(true).ok()?;
         // Large things stay in memory, or every other village would read them from the disk again.
         let halt = ["leute/leute.glb", "leute/tiere.glb", "leute/geraete.glb", "leute/waren.glb"].iter().filter_map(|p| formen::lade::<Resource>(&format!("res://{p}"))).collect();
-        Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt, stand: String::new(), suche: None, auftritt: None })
+        Some(Self { ohr, wer: None, gelesen: SystemTime::now(), seit: Instant::now(), foto: None, halt, stand: String::new(), suche: None, auftritt: None, auslage: vec![] })
     }
     pub fn sucht_alle(&self) -> bool {
         self.suche.as_ref().is_some_and(|s| s.alle)
@@ -387,6 +392,41 @@ impl Spiel {
                         Ok(()) => w.bauten.iter_mut().filter(|b| b.art.burgteil()).for_each(|b| b.fortschritt = zahl(2)),
                         Err(_) => godot_print!("SPUR ERROR burg: hier ist kein Platz für die Steinmetze"),
                     }
+                }
+            }
+            "leg" => {
+                let mut n = Node3D::new_alloc();
+                self.base_mut().add_child(&n);
+                let l = self.live.as_mut().unwrap();
+                l.auslage.drain(..).filter(|a| a.is_instance_valid()).for_each(|mut a| a.queue_free());
+                l.auslage.push(n.clone());
+                let dreh = Basis::from_axis_angle(Vector3::UP, zahl(4).to_radians());
+                let namen: Vec<_> = z.get(1).map_or(vec![], |n| n.split(',').collect());
+                let luecke = z.get(5).map_or(0.15, |_| zahl(5));
+                let mut formen: Vec<_> = namen.iter().filter_map(|n| haeuser::geraet(n)).map(|m| (m.get_aabb(), m)).collect();
+                let lang = formen.iter().map(|f| f.0.size.x + luecke).sum::<f32>() - luecke;
+                let (hoch, mitte) = (zahl(6), Vector3::new(zahl(2), 0., zahl(3)));
+                let y = |o: Vector3| self.welt.land.y([o.x, o.z]);
+                let mut lege = |m: &Gd<Mesh>, o: Vector3| {
+                    let mut k = MeshInstance3D::new_alloc();
+                    k.set_mesh(m);
+                    n.add_child(&k);
+                    k.set_transform(Transform3D::new(dreh, o));
+                    k
+                };
+                if hoch > 0. && hoch < 2. {
+                    let mut b = BoxMesh::new_gd();
+                    b.set_size(Vector3::new(lang + 0.4, 0.05, formen.iter().map(|f| f.0.size.z).fold(0.4, f32::max) + 0.3));
+                    let mut s = StandardMaterial3D::new_gd();
+                    s.set_albedo(Color::from_rgb(0.45, 0.42, 0.37));
+                    lege(&b.upcast(), mitte + Vector3::UP * (y(mitte) + hoch - 0.025)).set_material_override(&s);
+                }
+                let mut x = -0.5 * lang;
+                for (a, m) in &mut formen {
+                    let unter = mitte + dreh * Vector3::new(x + a.size.x * 0.5, 0., 0.);
+                    let o = mitte + dreh * Vector3::new(x - a.position.x, 0., -a.position.z - a.size.z * 0.5);
+                    lege(m, o + Vector3::UP * (if hoch > 0. { y(mitte) } else { y(unter) } + hoch - a.position.y));
+                    x += a.size.x + luecke;
                 }
             }
             "tor" => match self.welt.bauten.iter_mut().find(|b| b.id == zahl(1) as u32).and_then(|b| b.wehr.as_mut()) {
