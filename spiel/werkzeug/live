@@ -6,6 +6,7 @@
   live 'fenster B H; schrift 0-2'  andere Fenstergröße, andere Schriftgröße, ohne Neustart
   live 'buch 12'               schlägt Seite 12 im Hausbuch auf, ohne Zahl sagt es, wie viele es sind
   live 'leise 1'               nimmt Tafeln und Meldungen aus dem Bild, leise 0 holt sie zurück
+  live 'blut 0'                schaltet das Blut ab wie in den Einstellungen, blut 1 wieder an
   live bilder                  liest geänderte Bilder, Stoffe und glb ein und baut das Bild neu auf
   live bau                     baut Rust neu und macht mit Stand und Kamera dort weiter, wo es war
   live neustart | aus | wo
