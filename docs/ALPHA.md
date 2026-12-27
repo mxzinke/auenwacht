@@ -29,8 +29,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 - [ ] **Alle 3D-Elemente einzeln geprüft.** 39 von 70 sind eingefügt, 11 in Arbeit. Es fehlen vor allem Natur, Tiere und Leute.
 - [ ] **Durchgang durch das Jahr.** Alles passt zu Jahreszeit, Tag und Wetter, auch Waren und Sprüche.
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
-- [ ] **Ruhiges Bild.** Weicher, ohne Flimmern an Kanten und Wasser. *Erste Fassung da*
-- [ ] **Bäume bleiben beim Zoomen gleich.** *In Arbeit*
+- [ ] **Ruhiges Bild auf dem Mac bestätigt.** Eingebaut ist es, ob die Schärfe so passt, zeigt der nächste Build.
 - [ ] **Bewegungen ohne Rutschen und Sprünge.** Offen sind der Hund beim Loslaufen und einzelne Übergänge.
 
 ## Technik
