@@ -15,7 +15,8 @@ pub(super) fn nur_bis(m: &Mensch) -> Option<f32> {
     if noch(m, Haltung::Saegen) > 0 {
         return Some(0.52);
     }
-    auf_den_tisch(m).then_some(0.4)
+    // The sack comes from the shoulder, the basket is carried as low as the table.
+    auf_den_tisch(m).then(|| if noch(m, Haltung::Einschiessen) > 0 { 0.4 } else { 0.15 })
 }
 /// Flour or fish that is worked on the table, not a cask or a sheaf for the tun.
 fn auf_den_tisch(m: &Mensch) -> bool {
