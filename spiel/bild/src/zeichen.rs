@@ -1,108 +1,256 @@
-//! Lines on the ground: rings, borders, ways in the hand. They follow the hills.
+//! What the hand draws on the ground: rings, borders, ways, places. It lies on whatever one walks on and goes up and down with it.
+//! How it looks close by and from afar, by night and on snow, is decided in zeichen.gdshader.
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::mesh::{ArrayType, PrimitiveType};
+use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::{Art, Bau, Ort, Welt};
+use std::f32::consts::TAU;
 use std::sync::mpsc::{Receiver, channel};
 
-type Grenze = (Vec<bool>, Vec<Vec<Ort>>);
+/// All colours of the hand. They glow by themselves, so they are deeper than they look.
+pub mod ton {
+    use godot::prelude::Color;
+    /// Chosen, or wanted here.
+    pub const GOLD: Color = Color::from_rgba(1., 0.58, 0.08, 0.95);
+    /// A good place for the house in the hand.
+    pub const GLUT: Color = Color::from_rgba(1., 0.47, 0.03, 1.);
+    /// The road that is thought of.
+    pub const BERNSTEIN: Color = Color::from_rgba(1., 0.42, 0.02, 0.95);
+    /// It goes here.
+    pub const GRUEN: Color = Color::from_rgba(0.36, 0.86, 0.10, 0.95);
+    /// It does not, or it will be torn down.
+    pub const ROT: Color = Color::from_rgba(0.95, 0.09, 0.03, 0.95);
+    /// Where two would change over.
+    pub const TAUSCH: Color = Color::from_rgba(0.85, 0.30, 0.10, 0.75);
+    /// Not finished yet.
+    pub const BLASS: Color = Color::from_rgba(0.85, 0.80, 0.70, 0.5);
+    /// Needs the goods that are asked for.
+    pub const BLAU: Color = Color::from_rgba(0.12, 0.46, 1., 0.95);
+    /// Our border.
+    pub const SEIL: Color = Color::from_rgba(1., 0.80, 0.50, 0.85);
+    /// How far a woodcutter goes.
+    pub const REVIER: Color = Color::from_rgba(0.62, 0.90, 0.22, 0.8);
+}
+/// The five ways to draw, see zeichen.gdshader.
+const LINIE: f32 = 0.;
+const FLECK: f32 = 1.;
+const SPERRE: f32 = 2.;
+const SCHLEIER: f32 = 3.;
+const HOF: f32 = 4.;
+/// No step on the ground is longer, or a line would run through the rises.
+const SCHRITT: f32 = 0.8;
+
+/// The border in long lines, and for each of the territories its own.
+#[derive(Default)]
+struct Grenze {
+    /// Whose land it was when it was measured.
+    eigen: Vec<bool>,
+    unser: Vec<Vec<Ort>>,
+    gebiete: Vec<Vec<Vec<Ort>>>,
+}
+#[derive(Default)]
+struct Netz {
+    ort: Vec<Vector3>,
+    /// For lines: outwards to this side.
+    quer: Vec<Vector3>,
+    farbe: Vec<Color>,
+    uv: Vec<Vector2>,
+    art: Vec<Vector2>,
+    index: Vec<i32>,
+}
+impl Netz {
+    fn punkt(&mut self, ort: Vector3, quer: Vector3, farbe: Color, uv: Vector2, art: Vector2) {
+        self.ort.push(ort);
+        self.quer.push(quer);
+        self.farbe.push(farbe);
+        self.uv.push(uv);
+        self.art.push(art);
+    }
+    /// Joins rows of `breit` points each to a skin.
+    fn haut(&mut self, start: i32, reihen: i32, breit: i32, zu: bool) {
+        for i in 0..if zu { reihen } else { reihen - 1 } {
+            for k in 0..breit - 1 {
+                let (a, b) = (start + i * breit + k, start + (i + 1) % reihen * breit + k);
+                self.index.extend([a, a + 1, b, b, a + 1, b + 1]);
+            }
+        }
+    }
+    fn lade_in(&self, mesh: &mut Gd<ArrayMesh>) {
+        mesh.clear_surfaces();
+        if self.index.is_empty() {
+            return;
+        }
+        let mut f = VarArray::new();
+        f.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+        f.set(ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(&self.ort[..]).to_variant());
+        f.set(ArrayType::NORMAL.ord() as usize, &PackedVector3Array::from(&self.quer[..]).to_variant());
+        f.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(&self.farbe[..]).to_variant());
+        f.set(ArrayType::TEX_UV.ord() as usize, &PackedVector2Array::from(&self.uv[..]).to_variant());
+        f.set(ArrayType::TEX_UV2.ord() as usize, &PackedVector2Array::from(&self.art[..]).to_variant());
+        f.set(ArrayType::INDEX.ord() as usize, &PackedInt32Array::from(&self.index[..]).to_variant());
+        mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &f);
+    }
+}
 pub struct Zeichen {
     knoten: Gd<MeshInstance3D>,
     mesh: Gd<ArrayMesh>,
-    ort: Vec<Vector3>,
-    farbe: Vec<Color>,
-    index: Vec<i32>,
-    /// Whose land it was when the border was measured, and its lines.
+    netz: Netz,
+    leer: bool,
     grenze: Grenze,
     vermesser: Option<Receiver<Grenze>>,
-    leer: bool,
+    /// The rope round our land with its stones. Drawn once, it lies there until the land changes.
+    seil: Gd<MeshInstance3D>,
+    seilnetz: Gd<ArrayMesh>,
+    steine: Gd<MultiMesh>,
+    gelegt: bool,
+}
+/// Where feet, wheels and water are: over a bridge, a jetty or the ice, never under them.
+fn hoch(welt: &Welt, p: Ort) -> f32 {
+    welt.boden_hoehe(p).max(0.).max(welt.land.bachspiegel(p).unwrap_or(0.))
+}
+fn auf(welt: &Welt, p: Ort) -> Vector3 {
+    Vector3::new(p[0], hoch(welt, p) + 0.06, p[1])
+}
+/// Puts points between those that lie too far apart.
+fn fein(punkte: &[Ort], zu: bool) -> Vec<Ort> {
+    let n = punkte.len();
+    let mut l = vec![];
+    for i in 0..if zu { n } else { n - 1 } {
+        let (a, b) = (punkte[i], punkte[(i + 1) % n]);
+        let k = (regeln::abstand(a, b) / SCHRITT).ceil().max(1.) as usize;
+        l.extend((0..k).map(|j| j as f32 / k as f32).map(|t| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]));
+    }
+    if !zu {
+        l.push(punkte[n - 1]);
+    }
+    l
+}
+/// Straight across the line at each of its points, one metre long.
+fn quer(punkte: &[Ort], zu: bool) -> Vec<Vector2> {
+    let n = punkte.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = if zu { (punkte[(i + n - 1) % n], punkte[(i + 1) % n]) } else { (punkte[i.saturating_sub(1)], punkte[(i + 1).min(n - 1)]) };
+            let d = Vector2::new(b[0] - a[0], b[1] - a[1]).try_normalized().unwrap_or(Vector2::RIGHT);
+            Vector2::new(-d.y, d.x)
+        })
+        .collect()
 }
 impl Zeichen {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
-        let mut m = StandardMaterial3D::new_gd();
-        m.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
-        m.set_transparency(base_material_3d::Transparency::ALPHA);
-        m.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-        m.set_flag(base_material_3d::Flags::DISABLE_FOG, true);
-        m.set_cull_mode(base_material_3d::CullMode::DISABLED);
-        let mut knoten = MeshInstance3D::new_alloc();
-        knoten.set_material_override(&m);
-        knoten.set_cast_shadows_setting(Wurf::OFF);
-        let mesh = ArrayMesh::new_gd();
-        knoten.set_mesh(&mesh);
-        eltern.add_child(&knoten);
-        Self { knoten, mesh, ort: vec![], farbe: vec![], index: vec![], grenze: (vec![], vec![]), vermesser: None, leer: true }
+        let mut m = ShaderMaterial::new_gd();
+        m.set_shader(&load::<Shader>("res://shader/zeichen.gdshader"));
+        // After the trees and the water, before the house in the hand.
+        m.set_render_priority(3);
+        let mut netz = || {
+            let mut knoten = MeshInstance3D::new_alloc();
+            knoten.set_material_override(&m);
+            knoten.set_cast_shadows_setting(Wurf::OFF);
+            let mesh = ArrayMesh::new_gd();
+            knoten.set_mesh(&mesh);
+            eltern.add_child(&knoten);
+            (knoten, mesh)
+        };
+        let ((knoten, mesh), (mut seil, seilnetz)) = (netz(), netz());
+        let mut stoff = ShaderMaterial::new_gd();
+        stoff.set_shader(&load::<Shader>("res://natur/randstein.gdshader"));
+        stoff.set_shader_parameter("gestein", &load::<Texture2D>("res://natur/gestein.png").to_variant());
+        let mut steine = MultiMesh::new_gd();
+        steine.set_transform_format(TransformFormat::TRANSFORM_3D);
+        steine.set_mesh(&grenzstein());
+        let mut k = MultiMeshInstance3D::new_alloc();
+        k.set_multimesh(&steine);
+        k.set_material_override(&stoff);
+        seil.add_child(&k);
+        seil.set_visible(false);
+        Self { knoten, mesh, netz: Netz::default(), leer: true, grenze: Grenze::default(), vermesser: None, seil, seilnetz, steine, gelegt: false }
     }
+    /// A line, `breit` metres wide.
     pub fn band(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color, zu: bool) {
-        let n = punkte.len();
-        if n < 2 {
+        if punkte.len() < 2 {
             return;
         }
-        let start = self.ort.len() as i32;
-        for i in 0..n {
-            let (a, b) = if zu { (punkte[(i + n - 1) % n], punkte[(i + 1) % n]) } else { (punkte[i.saturating_sub(1)], punkte[(i + 1).min(n - 1)]) };
-            let d = Vector2::new(b[0] - a[0], b[1] - a[1]).try_normalized().unwrap_or(Vector2::RIGHT);
-            for s in [-0.5, 0.5] {
-                let p = [punkte[i][0] - d.y * breit * s, punkte[i][1] + d.x * breit * s];
-                self.ort.push(Vector3::new(p[0], welt.land.y(p).max(0.) + 0.09, p[1]));
-                self.farbe.push(farbe);
+        let (p, start) = (fein(punkte, zu), self.netz.ort.len() as i32);
+        for (p, q) in p.iter().zip(quer(&p, zu)) {
+            let (a, b) = [-0.5, 0.5].map(|s| auf(welt, [p[0] + q.x * breit * s, p[1] + q.y * breit * s])).into();
+            let aus = crate::formen::richtung(b - a, Vector3::RIGHT);
+            for (o, s) in [(a, -1.), (b, 1.)] {
+                self.netz.punkt(o, aus * s, farbe, Vector2::new(s, 0.), Vector2::new(breit / 2., LINIE));
             }
         }
-        for i in 0..if zu { n } else { n - 1 } {
-            let (a, b) = (start + 2 * i as i32, start + 2 * ((i + 1) % n) as i32);
-            self.index.extend([a, a + 1, b, b, a + 1, b + 1]);
+        self.netz.haut(start, p.len() as i32, 2, zu);
+    }
+    /// A veil that lies on the ground along a line.
+    pub fn matte(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color) {
+        self.flach(welt, punkte, breit, farbe, FLECK, 1.);
+    }
+    /// The same, thinning out to both sides: the glow round a border.
+    fn hof(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color) {
+        self.flach(welt, punkte, breit, farbe, HOF, 2. / breit);
+    }
+    fn flach(&mut self, welt: &Welt, punkte: &[Ort], breit: f32, farbe: Color, art: f32, mass: f32) {
+        if punkte.len() < 2 {
+            return;
         }
+        let (p, start) = (fein(punkte, false), self.netz.ort.len() as i32);
+        let n = (breit / SCHRITT).ceil().max(2.) as i32;
+        for (p, q) in p.iter().zip(quer(&p, false)) {
+            for k in 0..=n {
+                let s = (k as f32 / n as f32 - 0.5) * breit;
+                self.netz.punkt(auf(welt, [p[0] + q.x * s, p[1] + q.y * s]), Vector3::UP, farbe, Vector2::new((breit / 2. - s.abs()) * mass, 0.), Vector2::new(0., art));
+            }
+        }
+        self.netz.haut(start, p.len() as i32, n + 1, false);
     }
     /// A line beside a line, `seite` metres off.
     pub fn neben(&mut self, welt: &Welt, z: &[Ort], seite: f32, breit: f32, farbe: Color) {
-        let n = z.len();
-        let rand: Vec<Ort> = (0..n)
-            .map(|i| {
-                let (a, b) = (z[i.saturating_sub(1)], z[(i + 1).min(n - 1)]);
-                let l = (b[0] - a[0]).hypot(b[1] - a[1]).max(0.01);
-                [z[i][0] - (b[1] - a[1]) / l * seite, z[i][1] + (b[0] - a[0]) / l * seite]
-            })
-            .collect();
+        let rand: Vec<Ort> = z.iter().zip(quer(z, false)).map(|(p, q)| [p[0] + q.x * seite, p[1] + q.y * seite]).collect();
         self.band(welt, &rand, breit, farbe, false);
     }
     pub fn ring(&mut self, welt: &Welt, ort: Ort, r: f32, breit: f32, farbe: Color) {
-        let n = (r * 5.).clamp(20., 160.) as usize;
-        let p: Vec<Ort> = (0..n).map(|k| k as f32 / n as f32 * std::f32::consts::TAU).map(|w| [ort[0] + r * w.sin(), ort[1] + r * w.cos()]).collect();
-        self.band(welt, &p, breit, farbe, true);
+        self.band(welt, &kreis(ort, r), breit, farbe, true);
+    }
+    /// Round the feet of somebody, also on a wall, a ladder or a cart, where there is no ground to follow.
+    pub fn fussring(&mut self, welt: &Welt, fuss: Vector3, r: f32, breit: f32, farbe: Color) {
+        let (ort, start) = ([fuss.x, fuss.z], self.netz.ort.len());
+        self.ring(welt, ort, r, breit, farbe);
+        if fuss.y - hoch(welt, ort) > 0.12 {
+            self.netz.ort[start..].iter_mut().for_each(|p| p.y = fuss.y + 0.06);
+            self.netz.quer[start..].iter_mut().for_each(|q| *q = crate::formen::richtung(Vector3::new(q.x, 0., q.z), Vector3::RIGHT));
+        }
     }
     /// A veil that stands on the ground from a to b, thinner towards the top.
     pub fn vorhang(&mut self, welt: &Welt, a: Ort, b: Ort, hoch: f32, farbe: Color) {
-        let n = (regeln::abstand(a, b) / 1.2).ceil().max(1.) as usize;
-        let p: Vec<Ort> = (0..=n).map(|i| i as f32 / n as f32).map(|t| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]).collect();
-        self.schleier(welt, &p, hoch, farbe);
-        self.band(welt, &p, 1.3, Color { a: farbe.a * 0.55, ..farbe }, false);
+        self.schleier(welt, &[a, b], hoch, farbe);
+        self.matte(welt, &[a, b], 1.3, Color { a: farbe.a * 0.55, ..farbe });
     }
     /// The same round a tower.
     pub fn trommel(&mut self, welt: &Welt, o: Ort, r: f32, hoch: f32, farbe: Color) {
-        let p: Vec<Ort> = (0..=18).map(|k| k as f32 / 18. * std::f32::consts::TAU).map(|w| [o[0] + r * w.sin(), o[1] + r * w.cos()]).collect();
+        let mut p = kreis(o, r);
+        self.band(welt, &p, 0.3, farbe, true);
+        p.push(p[0]);
         self.schleier(welt, &p, hoch, farbe);
-        self.band(welt, &p, 0.3, farbe, false);
     }
     fn schleier(&mut self, welt: &Welt, punkte: &[Ort], hoch: f32, farbe: Color) {
+        let p = fein(punkte, false);
         // Foot, top and the bright edge above.
         for (u, o, a, b) in [(0., hoch, 0.75, 0.35), (hoch, hoch + 0.2, 1., 1.)] {
-            let start = self.ort.len() as i32;
-            for p in punkte {
-                let y = welt.land.y(*p).max(0.) + 0.05;
-                self.ort.extend([Vector3::new(p[0], y + u, p[1]), Vector3::new(p[0], y + o, p[1])]);
-                self.farbe.extend([Color { a: farbe.a * a, ..farbe }, Color { a: farbe.a * b, ..farbe }]);
+            let start = self.netz.ort.len() as i32;
+            for p in &p {
+                let fuss = auf(welt, *p);
+                for (h, a) in [(u, a), (o, b)] {
+                    self.netz.punkt(fuss + Vector3::UP * h, Vector3::UP, Color { a: farbe.a * a, ..farbe }, Vector2::ZERO, Vector2::new(0., SCHLEIER));
+                }
             }
-            for i in 0..punkte.len() as i32 - 1 {
-                let q = start + 2 * i;
-                self.index.extend([q, q + 1, q + 2, q + 2, q + 1, q + 3]);
-            }
+            self.netz.haut(start, p.len() as i32, 2, false);
         }
     }
     pub fn viereck(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
-        self.rahmen(welt, ort, dreh, mass, 0.16, farbe);
+        self.band(welt, &umlauf(ort, dreh, mass), 0.16, farbe, true);
     }
-    /// The line around a chosen house. The castle stands in a round.
+    /// The line around a house, `luft` metres wider than its plot. The castle stands in a round.
     pub fn umriss(&mut self, welt: &Welt, b: &Bau, luft: f32, farbe: Color) {
         let mass = b.art.plan().mass;
         if b.art == Art::Burg {
@@ -115,131 +263,161 @@ impl Zeichen {
                     if halb > 0. { r.max(vor + halb.sqrt()) } else { r }
                 })
             };
-            let p: Vec<Ort> = (0..180).map(|k| k as f32 * std::f32::consts::TAU / 180.).map(|w| b.welt([r(w) * w.sin(), r(w) * w.cos()])).collect();
+            let p: Vec<Ort> = (0..180).map(|k| k as f32 * TAU / 180.).map(|w| b.welt([r(w) * w.sin(), r(w) * w.cos()])).collect();
             self.band(welt, &p, 0.16, farbe, true);
         } else {
             self.viereck(welt, b.ort, b.dreh, mass.map(|x| x + luft), farbe);
         }
     }
-    /// A place one is meant to see from afar: a broad edge and a veil inside.
-    /// Light rises from its edge and breathes, `hoch` metres.
+    /// A place one is meant to see from afar. Light rises from its edge and breathes, `hoch` metres.
     pub fn platz(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color, hoch: f32) {
+        self.stelle(welt, ort, dreh, mass, farbe, hoch, FLECK);
+    }
+    /// The same place, hatched: here it cannot stand.
+    pub fn sperre(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color) {
+        self.stelle(welt, ort, dreh, mass, farbe, 0.5, SPERRE);
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn stelle(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], farbe: Color, hoch: f32, art: f32) {
         let puls = 0.5 + 0.5 * (Time::singleton().get_ticks_msec() as f32 * 0.0032).sin();
         let mut rund = umlauf(ort, dreh, mass);
+        self.band(welt, &rund, 0.26, farbe, true);
         rund.push(rund[0]);
-        self.schleier(welt, &rund, hoch * (0.75 + 0.25 * puls), Color { a: farbe.a * (0.42 + 0.26 * puls), ..farbe });
-        self.rahmen(welt, ort, dreh, mass, 0.34, farbe);
-        let hauch = Color::from_rgba(farbe.r, farbe.g, farbe.b, farbe.a * (0.2 + 0.2 * puls));
-        let n = (mass[1] / 1.).round().max(1.) as i32;
+        self.schleier(welt, &rund, hoch * (0.75 + 0.25 * puls), Color { a: farbe.a * (0.34 + 0.2 * puls), ..farbe });
+        let start = self.netz.ort.len() as i32;
+        let n = mass.map(|m| (m / SCHRITT).round().max(2.) as i32);
         let (s, c) = dreh.sin_cos();
-        for k in 0..n {
-            let z = ((k as f32 + 0.5) / n as f32 - 0.5) * mass[1];
-            let p: Vec<Ort> = (0..=6).map(|i| (i as f32 / 6. - 0.5) * mass[0]).map(|x| [ort[0] + x * c + z * s, ort[1] - x * s + z * c]).collect();
-            self.band(welt, &p, mass[1] / n as f32, hauch, false);
+        let farbe = Color { a: farbe.a * (0.42 + 0.14 * puls), ..farbe };
+        for i in 0..=n[1] {
+            for k in 0..=n[0] {
+                let [x, z] = [(k, 0), (i, 1)].map(|(i, a)| (i as f32 / n[a] as f32 - 0.5) * (mass[a] - 0.12));
+                let rand = (mass[0] / 2. - x.abs()).min(mass[1] / 2. - z.abs());
+                self.netz.punkt(auf(welt, [ort[0] + x * c + z * s, ort[1] - x * s + z * c]), Vector3::UP, farbe, Vector2::new(rand, 0.), Vector2::new(0., art));
+            }
         }
+        self.netz.haut(start, n[1] + 1, n[0] + 1, false);
     }
-    fn rahmen(&mut self, welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2], breit: f32, farbe: Color) {
-        self.band(welt, &umlauf(ort, dreh, mass), breit, farbe, true);
-    }
-    /// Finds the border anew when land was gained or lost, beside the game.
+    /// Finds the borders anew when land was gained or lost, beside the game.
     pub fn vermessen(&mut self, welt: &Welt) {
         match crate::heil::bote(&mut self.vermesser, false) {
-            Some(Ok(neu)) => self.grenze = neu,
+            Some(Ok(neu)) => (self.grenze, self.gelegt) = (neu, false),
             // The old rope stays until land is gained or lost again.
-            Some(Err(())) => self.grenze.0 = welt.land.gebiete.iter().map(|g| g.eigen).collect(),
+            Some(Err(())) => self.grenze.eigen = welt.land.gebiete.iter().map(|g| g.eigen).collect(),
             None => (),
         }
-        let gleich = self.grenze.0.len() == welt.land.gebiete.len() && self.grenze.0.iter().zip(&welt.land.gebiete).all(|(a, g)| *a == g.eigen);
+        let gleich = self.grenze.eigen.len() == welt.land.gebiete.len() && self.grenze.eigen.iter().zip(&welt.land.gebiete).all(|(a, g)| *a == g.eigen);
         if gleich || self.vermesser.is_some() {
             return;
         }
         let land = welt.land.clone();
         let (hin, her) = channel();
         self.vermesser = Some(her);
-        std::thread::spawn(move || hin.send((land.gebiete.iter().map(|g| g.eigen).collect(), umriss(&land))));
+        std::thread::spawn(move || {
+            let gebiete = (0..land.gebiete.len()).map(|g| umriss(|p| land.im_gebiet(p, g))).collect();
+            hin.send(Grenze { eigen: land.gebiete.iter().map(|g| g.eigen).collect(), unser: umriss(|p| land.eigenes(p)), gebiete })
+        });
     }
-    /// The rope around our land.
-    pub fn grenze(&mut self, welt: &Welt, farbe: Color) {
-        for s in self.grenze.1.clone() {
-            let hauch = Color::from_rgba(farbe.r, farbe.g, farbe.b, farbe.a * 0.28);
-            self.band(welt, &s, 1.1, hauch, false);
-            self.band(welt, &s, 0.18, farbe, false);
+    /// The rope around our land, or none.
+    pub fn grenze(&mut self, welt: &Welt, da: bool) {
+        self.seil.set_visible(da);
+        // Laid anew each time it is asked for: meanwhile a road or a bridge may lie there.
+        self.gelegt &= da;
+        if !da || self.gelegt {
+            return;
+        }
+        self.gelegt = true;
+        let hand = std::mem::take(&mut self.netz);
+        let mut steine = vec![];
+        for s in self.grenze.unser.clone() {
+            self.hof(welt, &s, 1.6, Color { a: ton::SEIL.a * 0.25, ..ton::SEIL });
+            self.band(welt, &s, 0.14, ton::SEIL, false);
             // Border stones, about every ten metres.
             let mut weg = 5.;
             for p in s.windows(2) {
                 weg += regeln::abstand(p[0], p[1]);
-                if weg > 10. && welt.land.y(p[1]) > 0.3 {
+                if weg > 10. && welt.land.y(p[1]) > 0.3 && welt.land.bachspiegel(p[1]).is_none() {
                     weg = 0.;
-                    self.grenzstein(welt, p[1], (p[1][0] - p[0][0]).atan2(p[1][1] - p[0][1]));
+                    let w = (p[1][0] - p[0][0]).atan2(p[1][1] - p[0][1]);
+                    // On our side of the rope.
+                    let hier = |s: f32| [p[1][0] + s * w.cos(), p[1][1] - s * w.sin()];
+                    let o = if welt.land.eigenes(hier(0.45)) > welt.land.eigenes(hier(-0.45)) { hier(0.45) } else { hier(-0.45) };
+                    steine.push(Transform3D::new(Basis::from_axis_angle(Vector3::UP, w), Vector3::new(o[0], welt.land.y(o), o[1])));
                 }
             }
         }
+        self.netz.lade_in(&mut self.seilnetz);
+        self.netz = hand;
+        self.steine.set_instance_count(steine.len() as i32);
+        steine.iter().enumerate().for_each(|(i, t)| self.steine.set_instance_transform(i as i32, *t));
     }
-    fn grenzstein(&mut self, welt: &Welt, o: Ort, dreh: f32) {
-        let hell = welt.land.y(o);
-        let (s, c) = dreh.sin_cos();
-        let tag = 0.35 + 0.65 * (((welt.stunde() - 12.).abs() - 9.) / -3.).clamp(0., 1.);
-        // Foot, shoulder and cap, wide to narrow.
-        let ringe = [(0.20, -0.1), (0.17, 0.52), (0.10, 0.66)];
-        for (nr, w) in ringe.windows(2).enumerate() {
-            for k in 0..4 {
-                let start = self.ort.len() as i32;
-                let ecke = |k: usize, r: f32, h: f32| {
-                    let (a, b) = [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)][k % 4];
-                    Vector3::new(o[0] + (a * c + b * s) * r, hell + h, o[1] + (b * c - a * s) * r)
-                };
-                self.ort.extend([ecke(k, w[0].0, w[0].1), ecke(k + 1, w[0].0, w[0].1), ecke(k + 1, w[1].0, w[1].1), ecke(k, w[1].0, w[1].1)]);
-                let ton = ([0.62, 0.78, 0.92, 0.72][k] + 0.12 * nr as f32) * tag;
-                self.farbe.extend([Color::from_rgb(0.86 * ton, 0.81 * ton, 0.72 * ton); 4]);
-                self.index.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
-            }
+    /// The line around one territory.
+    pub fn gebiet(&mut self, welt: &Welt, g: usize, farbe: Color) {
+        for s in self.grenze.gebiete.get(g).cloned().unwrap_or_default() {
+            let (Some(p), Some(q)) = (s.get(s.len() / 2), quer(&s, false).get(s.len() / 2).copied()) else { continue };
+            let drin = |k: f32| welt.land.im_gebiet([p[0] + q.x * k, p[1] + q.y * k], g);
+            // Inside, or the rope of our own border would lie on it.
+            let innen = if drin(0.5) > drin(-0.5) { 0.5 } else { -0.5 };
+            self.neben(welt, &s, innen, 0.42, farbe);
         }
-        let start = self.ort.len() as i32;
-        for (a, b) in [(-1., -1.), (1., -1.), (1., 1.), (-1., 1.)] {
-            self.ort.push(Vector3::new(o[0] + (a * c + b * s) * 0.10, hell + 0.66, o[1] + (b * c - a * s) * 0.10));
-            self.farbe.push(Color::from_rgb(0.95 * tag, 0.90 * tag, 0.80 * tag));
-        }
-        self.index.extend([0, 1, 2, 0, 2, 3].map(|i| start + i));
     }
     /// Uploads what was drawn since the last picture.
     pub fn fertig(&mut self) {
-        if self.index.is_empty() && self.leer {
+        let leer = self.netz.index.is_empty();
+        if leer && self.leer {
             return;
         }
-        self.mesh.clear_surfaces();
-        self.leer = self.index.is_empty();
-        if !self.leer {
-            let mut f = VarArray::new();
-            f.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
-            f.set(ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(&self.ort[..]).to_variant());
-            f.set(ArrayType::COLOR.ord() as usize, &PackedColorArray::from(&self.farbe[..]).to_variant());
-            f.set(ArrayType::INDEX.ord() as usize, &PackedInt32Array::from(&self.index[..]).to_variant());
-            self.mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &f);
-        }
-        self.knoten.set_visible(!self.leer);
-        self.ort.clear();
-        self.farbe.clear();
-        self.index.clear();
+        self.leer = leer;
+        self.netz.lade_in(&mut self.mesh);
+        self.knoten.set_visible(!leer);
+        self.netz = Netz::default();
     }
 }
-/// Round the edge of a plot, six points a side.
+/// A hewn post, waist-high, with a cap that sheds the rain.
+fn grenzstein() -> Gd<ArrayMesh> {
+    let mut s = SurfaceTool::new_gd();
+    s.begin(PrimitiveType::TRIANGLES);
+    // Wide to narrow; the last ring closes over the middle.
+    let ringe = [(0.24, -0.3), (0.20, 0.76), (0.24, 0.80), (0.23, 0.90), (0.10, 1.04), (0., 1.05)];
+    for w in ringe.windows(2) {
+        for k in 0..8 {
+            // Four sides with their edges broken.
+            let ecke = |k: usize, (r, h): (f32, f32)| {
+                let (a, b) = [(-1., -0.7), (-0.7, -1.), (0.7, -1.), (1., -0.7), (1., 0.7), (0.7, 1.), (-0.7, 1.), (-1., 0.7)][k % 8];
+                Vector3::new(a * r, h, b * r * 0.8)
+            };
+            let (a, b, c, d) = (ecke(k, w[0]), ecke(k + 1, w[0]), ecke(k + 1, w[1]), ecke(k, w[1]));
+            let n = crate::formen::richtung((c - a).cross(b - a), Vector3::UP);
+            for p in [a, b, c, a, c, d] {
+                s.set_normal(n);
+                s.set_color(Color::WHITE);
+                s.set_uv(Vector2::ZERO);
+                s.add_vertex(p);
+            }
+        }
+    }
+    s.commit().unwrap()
+}
+fn kreis(o: Ort, r: f32) -> Vec<Ort> {
+    let n = (r * 6.).clamp(24., 160.) as usize;
+    (0..n).map(|k| k as f32 / n as f32 * TAU).map(|w| [o[0] + r * w.sin(), o[1] + r * w.cos()]).collect()
+}
+/// Round the edge of a plot, its corners a little rounded.
 fn umlauf(ort: Ort, dreh: f32, mass: [f32; 2]) -> Vec<Ort> {
     let (s, c) = dreh.sin_cos();
-    let (w, t) = (mass[0] / 2., mass[1] / 2.);
-    let ecken = [[-w, -t], [w, -t], [w, t], [-w, t]];
-    (0..4)
-        .flat_map(|i| (0..6).map(move |k| (i, k as f32 / 6.)))
-        .map(|(i, f)| {
-            let (a, b): ([f32; 2], [f32; 2]) = (ecken[i], ecken[(i + 1) % 4]);
-            let q = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-            [ort[0] + q[0] * c + q[1] * s, ort[1] - q[0] * s + q[1] * c]
-        })
+    let r = 0.5f32.min(mass[0].min(mass[1]) / 4.);
+    let (w, t) = (mass[0] / 2. - r, mass[1] / 2. - r);
+    [[-w, -t], [w, -t], [w, t], [-w, t]]
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, m)| (0..5).map(move |k| (m, (i as f32 + 2. + k as f32 / 4.) * TAU / 4.)))
+        .map(|(m, a)| [m[0] + r * a.cos(), m[1] + r * a.sin()])
+        .map(|q| [ort[0] + q[0] * c + q[1] * s, ort[1] - q[0] * s + q[1] * c])
         .collect()
 }
 /// Where the border crosses the sides of a square it is drawn straight through.
-fn umriss(land: &regeln::Land) -> Vec<Vec<Ort>> {
+fn umriss(drin: impl Fn(Ort) -> f32) -> Vec<Vec<Ort>> {
     let mut l = vec![];
-    let hoch = |x: i32, z: i32| land.eigenes([x as f32 * 2., z as f32 * 2.]);
+    let hoch = |x: i32, z: i32| drin([x as f32 * 2., z as f32 * 2.]);
     let mut reihe: Vec<f32> = (-63..=63).map(|x| hoch(x, -63)).collect();
     for z in -63..63 {
         let naechste: Vec<f32> = (-63..=63).map(|x| hoch(x, z + 1)).collect();
