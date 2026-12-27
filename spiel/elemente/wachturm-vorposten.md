@@ -32,7 +32,7 @@ vp-unten    | dorf0 | uhr 1 11 1; trocken; warte 12; am 328 0 1 0 7 -.6 5
 vp-wache    | b4-tag60 | lauf 265; warte 25; am 803 0 0 200 10 .12 7.4
 vp-winter   | dorf0 | uhr 3 11 2; warte 12; am 328 0 0 120 18 .2 6
 ```
-`am 425` ist der Wachturm in `hand`, `am 336` der in `dorf0`, `am 328` ein Vorposten, `am 803` einer in `b4-tag60`. `lauf` springt, danach steht die Wache schon oben. Wer sie klettern sehen will, lässt die Zeit laufen: `stand dorf0; uhr 1 14 1; lauf 113; tempo 1; warte 330`, dann abwechselnd `foto …; warte 24` mit der Kamera von `wt-luke`. Für den Alarm gibt es keinen Befehl: `Welt::ueberfall` in einem Beispiel von `regeln` rufen, während jemand oben steht, und den Stand davon laden.
+`am 425` ist der Wachturm in `hand`, `am 336` der in `dorf0`, `am 328` ein Vorposten, `am 803` einer in `b4-tag60`. `lauf` springt, danach steht die Wache schon oben. Wer sie klettern sehen will, lässt die Zeit laufen: `stand dorf0; uhr 1 14 1; lauf 113; tempo 1; warte 330`, dann abwechselnd `foto …; warte 24` mit der Kamera von `wt-luke`. Den Alarm zeigt der Stand `turm-alarm` (Glocke: `am 336 0 0 90 3.4 .02 11.2`, Tür: `am 336 1 2.5 30 11 .3 1.4` nach 3 Sekunden). Neu machen: `Welt::ueberfall` in einem Beispiel von `regeln` rufen, während jemand oben steht, und speichern.
 
 ## Bewegung
 - Am Wachturm geht die Wache durch die Tür, die sich dafür öffnet, kommt nach der Treppe aus der Luke, geht von Seite zu Seite die Brüstung ab und schaut dort 6 bis 15 Sekunden hinaus. Wer beim Laden Wache hat, steht gleich oben. Am Vorposten sieht man die ganze Leiter, Hand über Hand. Hinunter geht es denselben Weg.
