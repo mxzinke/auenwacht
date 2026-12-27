@@ -48,8 +48,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Zwischen zwei Aufrufen steht die Welt still und kostet keine Rechenzeit. Zeit vergeht nur durch `warte`, `lauf`, `bis`, `suche`.
 - `foto` wartet, bis Häuser, Wege, Beete und Schnee fertig sind, hält die Welt dafür an und schreibt dann. Kein `warte 70` mehr davor.
 - `titel` zeigt den ersten Bildschirm.
-- `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
-- `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front.
+- `sicht X Z DREH WEIT NEIG [HOCH]` ist `blick`, nur kommt die Kamera sofort zur Ruhe. HOCH: so viele Meter höher hinschauen, für Dächer und Türme. Dann steigt sie auch über nichts hinweg.
+- `am HAUS X Z DREH WEIT NEIG [HOCH]` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front.
 - Wetter: `trocken`, `regen`, `gewitter`, `schneefall` springen zu echtem, `wind STÄRKE WOHIN`, `nebel 0–1`, `schnee LIEGT FÄLLT` stellen nur das Bild um, ohne Zahl entscheidet wieder die Uhr. Ein neuer `stand` nimmt alles zurück.
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
 - Fragen: `mensch WER` und `bau NAME|NUMMER` (alles, was die Regeln wissen, als JSON), `wer METER`, `lager`, `zeit`. WER wie bei `nah`: Nummer, Haltung, Beruf, `erzaehler`.
