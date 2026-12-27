@@ -304,14 +304,15 @@ fn aehre(w: &mut Werk, f: f32, p: V, d: V, l: f32, c: V) {
         |q| (q - p).lang() * kraft,
         |w| {
             for k in 0..3 {
-                let rund = [aus(k as f32), aus(k as f32 + 1.)];
+                let mitte = aus(k as f32 + 0.5);
+                let rund = [aus(k as f32), aus(k as f32 + 1.)].map(|a| (a + mitte).eins());
                 for (i, q) in FORM.windows(2).enumerate() {
                     let ton = c * if i % 2 == 0 { 0.8 } else { 1.1 };
                     let (a, b) = (punkt(k, q[0]), punkt(k + 1, q[0]));
                     if q[1].1 > 0. {
                         w.gebogen(f, Tuch, ton, &[a, b, punkt(k + 1, q[1]), punkt(k, q[1])], &[rund[0], rund[1], rund[1], rund[0]], 0.);
                     } else {
-                        w.gebogen(f, Tuch, ton, &[a, b, p + d * l], &[rund[0], rund[1], aus(k as f32 + 0.5)], 0.);
+                        w.gebogen(f, Tuch, ton, &[a, b, p + d * l], &[rund[0], rund[1], mitte], 0.);
                     }
                 }
                 let (u, a) = (aus(k as f32 + 0.5), p + d * (l * (0.3 + 0.25 * k as f32)));
@@ -345,7 +346,8 @@ fn strohseil(w: &mut Werk, f: f32, punkte: &[V], r: f32) {
         let (a, b, p, q) = (ring(i), ring(i + 1), punkte[i], punkte[i + 1]);
         for k in 0..n {
             let c = REIF * (if w.nah { 0.72 } else { 0.56 } + 0.12 * (k as f32 * 2.3 + i as f32).sin());
-            w.gebogen(f, Tuch, c, &[p + a(k + 1) * r, q + b(k + 1) * r, q + b(k) * r, p + a(k) * r], &[a(k + 1), b(k + 1), b(k), a(k)], 0.);
+            let weich = [a(k + 1), b(k + 1), b(k), a(k)];
+            w.gebogen(f, Tuch, c, &[p + a(k + 1) * r, q + b(k + 1) * r, q + b(k) * r, p + a(k) * r], if w.nah { &weich } else { &[] }, 0.);
         }
     }
 }

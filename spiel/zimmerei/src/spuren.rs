@@ -90,7 +90,7 @@ pub fn kuerbis(w: &mut Werk, f: f32, p: V, r: f32, ton: V) {
         &[(0.45, 0.), (0.95, 0.35), (0.86, 1.1), (0., 1.29)]
     };
     let furche = |j: f32| if n == 32 { (j * TAU / 8.).cos().max(0.).powi(3) } else { 0. };
-    let punkt = |j: f32, (a, y): (f32, f32)| p + werk::kreis(j * TAU / n as f32) * (r * a * (1. - 0.15 * furche(j))) + Y * (r * y * (1. - 0.05 * furche(j)));
+    let punkt = |j: f32, (a, y): (f32, f32)| p + werk::kreis(j * TAU / n as f32) * (r * a * (1. - 0.15 * furche(j))) + Y * (r * y * (1. - 0.055 * a * furche(j)));
     let glatt = |j: f32, i: usize| {
         let (a, b) = (profil[i.saturating_sub(1)], profil[(i + 1).min(profil.len() - 1)]);
         (punkt(j + 0.5, profil[i]) - punkt(j - 0.5, profil[i])).kreuz(punkt(j, b) - punkt(j, a)).eins()
