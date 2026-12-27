@@ -509,7 +509,7 @@ impl Wirkung {
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(0.98, 0.9), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
-                "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
+                "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
                     self.wirf("splitter", vor(1., 0.56), s.blick + PI);
                     self.wirf("kehricht", vor(0.95, 0.5), s.blick + PI);

@@ -3196,6 +3196,28 @@
         0.5644273015652377
       ]
     },
+    "mann_eishacken": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.8184948525982236,
+        -0.10414121395085399,
+        0.025349656306126744,
+        0.5644273015652377
+      ]
+    },
     "mann_dreschen": {
       "dauer": 1.8,
       "schleife": true,
@@ -7328,6 +7350,28 @@
       ]
     },
     "frau_brechen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.8388771884707847,
+        -0.09624810769213964,
+        0.02712619075688235,
+        0.535056571031564
+      ]
+    },
+    "frau_eishacken": {
       "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
