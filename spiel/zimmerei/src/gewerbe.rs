@@ -167,11 +167,13 @@ fn rampe(w: &mut Werk) {
     let z = |j: usize| lang * j as f32 / nz as f32;
     for (i, j) in (0..nx).flat_map(|i| (0..nz).map(move |j| (i, j))) {
         let q = [punkt(x(i), z(j)), punkt(x(i), z(j + 1)), punkt(x(i + 1), z(j + 1)), punkt(x(i + 1), z(j))];
-        w.zertreten(|w| w.flaeche(0.03, Erde, BODEN * 1.14, &q));
-        // The wheels run in the same two pairs of ruts every day.
+        w.zertreten(|w| w.flaeche(0.03, Erde, BODEN, &q));
+        // From the dark floor out to the bleached yard. The wheels run in the same two pairs of ruts every day.
         let ton = |p: V| {
             let rad = [-1., 1.].iter().flat_map(|r| [-1., 1.].map(|s| (p.0 - r * BUCHT - s * 0.573).abs())).fold(9f32, f32::min);
-            boden.ton(V(0.6, 0., 3.6)) * (0.72 + 0.28 * (rad / 0.2).min(1.))
+            let c = boden.ton(V(0.6, 0., 3.6)) * (0.76 + 0.24 * (rad / 0.2).min(1.));
+            let hell = ((p.2 - vorn) / lang * 1.5).clamp(0., 1.);
+            V(c.0 * (1. + 1.7 * hell), c.1 * (1. + 1.45 * hell), c.2 * (1. + 0.7 * hell))
         };
         w.toene(Erde, &q.map(ton));
     }
