@@ -4,6 +4,7 @@ tiefe_ungeglaettet = "#define TIEFE\n#define EINFACH";
 sammeln = "#define SAMMELN";
 weich = "#define WEICH";
 mischen = "#define MISCHEN";
+kante = "#define KANTE";
 
 #[compute]
 #version 450
@@ -173,5 +174,45 @@ void main() {
 	vec4 w = vec4(1., (k.x + k.y) * .5, (k.z + k.w) * .5, 0.);
 	w.w = (w.y + w.z) * .5;
 	imageStore(hin, p, vec4(dot(vec4(hier.x, quer, laengs, schraeg), w) / dot(w, vec4(1.))));
+}
+#endif
+
+#ifdef KANTE
+// The sharp edges between two faces, for kante.gdshaderinc, at half the size. A rim thinner than a point falls apart into dots if every
+// point looks for itself. Here one looks for four, always at the mean of four, and its neighbours see to it that the line stays closed.
+// Red: how the edge bends, below the middle inwards. Green: how far it counts.
+layout(set = 0, binding = 0) uniform sampler2D tiefen;
+layout(set = 0, binding = 1) uniform sampler2D normalen;
+layout(rg8, set = 0, binding = 2) uniform restrict writeonly image2D hin;
+// By how much two places to both sides of this one lean away from each other, along both ways.
+float neigung(vec2 uv, vec2 weg) {
+	return 2. * (textureLod(normalen, uv + vec2(weg.x, 0.), 0.).x - textureLod(normalen, uv - vec2(weg.x, 0.), 0.).x
+		+ textureLod(normalen, uv + vec2(0., weg.y), 0.).y - textureLod(normalen, uv - vec2(0., weg.y), 0.).y);
+}
+float hole(ivec2 p) {
+	return meter(texelFetch(tiefen, clamp(p, ivec2(0), wie.gross - 1), 0).r);
+}
+float sprung(ivec2 p, ivec2 weg, float d) {
+	return abs(hole(p + weg) + hole(p - weg) - 2. * d);
+}
+void main() {
+	ivec2 k = ivec2(gl_GlobalInvocationID.xy), p = k * 2;
+	if (any(greaterThanEqual(p, wie.gross))) return;
+	vec2 e = 1. / vec2(wie.gross), uv = vec2(p + 1) * e, fund = vec2(.5, 0.);
+	float d = hole(p);
+	if (d < 106.) {
+		float weit = max(1., float(wie.gross.y) / 1100.) * mix(1.5, 1., smoothstep(12., 45., d));
+		// The fine edges and the broad ones: a thin line with a soft seam. Most places lie on something flat and are done after the first four looks.
+		float breit = neigung(uv, 2.6 * weit * e);
+		if (abs(breit) > .30) {
+			float fein = neigung(uv, weit * e);
+			float gilt = breit > 0. ? smoothstep(.30, .60, max(abs(fein), breit)) * smoothstep(.45, .85, breit) : smoothstep(.35, .60, -breit);
+			// Only within one body, never across an outline.
+			int w = int(weit + .5);
+			float s = max(sprung(p, ivec2(w, 0), d), sprung(p, ivec2(0, w), d));
+			fund = vec2(clamp(.62 * fein + .38 * breit, -1., 1.) * (1. - smoothstep(.006 * d + .02, .012 * d + .10, s)) * .5 + .5, gilt);
+		}
+	}
+	imageStore(hin, k, vec4(fund, 0., 0.));
 }
 #endif

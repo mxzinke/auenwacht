@@ -80,6 +80,10 @@ vorabschatten={
 "type": "sampler2D",
 "value": ""
 }
+vorabkanten={
+"type": "sampler2D",
+"value": ""
+}
 lampen={
 "type": "sampler2D",
 "value": ""

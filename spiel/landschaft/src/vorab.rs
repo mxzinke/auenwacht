@@ -66,6 +66,7 @@ impl ICompositorEffect for Vorab {
                 BILD => festes(&mut puffer),
                 TIEFE => puffer.get_texture(fugen::ORT, fugen::TIEFE),
                 NORMALEN => puffer.get_texture(fugen::ORT, fugen::NORMALEN),
+                KANTEN => puffer.get_texture(fugen::ORT, fugen::KANTEN),
                 _ => puffer.get_texture(fugen::ORT, fugen::SCHATTEN),
             };
             if b.bild.as_ref().is_none_or(|b| b.get_texture_rd_rid() != fertig) {
@@ -144,6 +145,7 @@ const TIEFE: &str = "vorabtiefe";
 const NORMALEN: &str = "vorabnormalen";
 const BILD: &str = "vorabbild";
 const SCHATTEN: &str = "vorabschatten";
+const KANTEN: &str = "vorabkanten";
 
 impl Vorab {
     /// Until there is something to hand on everything behind the water is dark and far away.
@@ -151,9 +153,12 @@ impl Vorab {
         for b in &self.blaetter {
             let bild = b.bild.as_ref().map(|b| b.to_variant()).unwrap_or_else(|| {
                 let mut leer = Image::create_empty(4, 4, false, Format::RGBA8);
-                if b.name == SCHATTEN {
-                    leer.iter_mut().for_each(|l| l.fill(Color::WHITE));
-                }
+                let nichts = match b.name {
+                    SCHATTEN => Color::WHITE,
+                    KANTEN => Color::from_rgb(0.5, 0., 0.),
+                    _ => Color::TRANSPARENT_BLACK,
+                };
+                leer.iter_mut().for_each(|l| l.fill(nichts));
                 leer.and_then(|b| ImageTexture::create_from_image(&b)).to_variant()
             });
             RenderingServer::singleton().global_shader_parameter_set(b.name, &bild);
@@ -203,7 +208,7 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
     use EffectCallbackType as W;
     let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
     let neu: Vec<_> = uhr
-        .chain([(&[TIEFE, NORMALEN, SCHATTEN, BILD][..], W::PRE_OPAQUE, ""), (&[], W::PRE_TRANSPARENT, "")])
+        .chain([(&[TIEFE, NORMALEN, SCHATTEN, KANTEN, BILD][..], W::PRE_OPAQUE, ""), (&[], W::PRE_TRANSPARENT, "")])
         .map(|(namen, wann, stufe)| {
             let mut v = Vorab::new_gd();
             v.set_effect_callback_type(wann);
