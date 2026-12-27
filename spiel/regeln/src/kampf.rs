@@ -45,6 +45,13 @@ pub struct Bande {
     /// Where ram and ladder are, and how they lie.
     #[serde(default)]
     pub geraet: [Option<(Ort, f32)>; 2],
+    /// Who has which corner of the ram, how far it is lifted, and the way it still has to go, the next point last.
+    #[serde(default)]
+    pub rammer: [u32; 4],
+    #[serde(default)]
+    pub rammhub: f32,
+    #[serde(default)]
+    pub rammweg: Vec<Ort>,
     /// Somebody has stood up to them.
     #[serde(default)]
     pub gegenwehr: bool,

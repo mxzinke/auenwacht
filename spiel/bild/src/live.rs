@@ -28,6 +28,7 @@
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
+//!   licht HOUR         sun and sky of that hour, while the village goes on in its own: a night raid seen by daylight
 //!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
 //!   gewitter, schneefall, regenbogen   forward to the next one by day, as regen does
 //!   auftritt SECONDS [WIND WET SNOW NIGHT]   the painted town and the board at this moment of the long opening, held still, until the
@@ -476,12 +477,13 @@ impl Spiel {
                     None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
                 }
             }
-            "wind" | "nebel" | "schnee" => {
+            "wind" | "nebel" | "schnee" | "licht" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
                     t.natur.zwinge(|w| match z[0].as_str() {
                         "wind" => w.wind = da.then(|| <[f32; 2]>::from(zahl(2).to_radians().sin_cos()).map(|r| r * zahl(1))),
                         "nebel" => w.nebel = da.then(|| zahl(1)),
+                        "licht" => w.stunde = da.then(|| zahl(1)),
                         _ => w.schnee = da.then(|| (zahl(1), zahl(2))),
                     })
                 });

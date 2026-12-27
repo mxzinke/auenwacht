@@ -216,8 +216,12 @@ pub fn ramme() -> Bau {
         if w.nah {
             for z in [-0.63, -0.37, 0.77, 1.03] {
                 w.rund(0.7, Tuch, STROH, Z * (z - 0.05), Z * (z + 0.05), 0.205);
+                // A loop for each hand, drawn up by the weight.
                 for s in [-1., 1.] {
-                    w.brett(0.8, STROH * 0.7, V(s * 0.17, 0.05, z), V(s * 0.33, 0.2, z), 0.04);
+                    let [a, b, c, d] = [(0.17, 0.11, -0.05), (0.285, 0.18, -0.055), (0.285, 0.18, 0.055), (0.17, 0.11, 0.05)].map(|(x, y, t)| V(s * x, y, z + t));
+                    for (a, b, r) in [(a, b, 0.015), (b, c, 0.021), (c, d, 0.015)] {
+                        w.rund(0.8, Tuch, STROH * 0.75, a, b, r);
+                    }
                 }
             }
             for i in 0..5 {

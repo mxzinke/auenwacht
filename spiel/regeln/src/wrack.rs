@@ -31,39 +31,24 @@ impl Welt {
         if self.banden.iter().all(|b| b.tor.is_none() || b.flieht) {
             return;
         }
-        let rammt = self.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1;
+        self.rammzug();
         let traeger = self.lasttraeger().map(|t| {
             let m = self.wer(t?)?;
             (m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen)).then_some((m.ort, m.blick))
         });
-        if let Some(l) = traeger[2]
+        if let Some(l) = traeger[1]
             && let Some(b) = self.banden.iter_mut().find(|b| b.zweite && b.stuermt())
         {
             b.geraet[1] = Some(l);
         }
-        // Only one band at a time brings a ram, as in `lasttraeger`.
-        let Some(k) = self.banden.iter().position(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite && b.tor.is_some_and(|t| self.bau(t).is_some())) else { return };
-        let tor = self.bau(self.banden[k].tor.unwrap()).unwrap();
-        let s = self.aussen(tor);
-        let dreh = tor.dreh + if s > 0. { std::f32::consts::PI } else { 0. };
-        let am_tor = |z: f32| (tor.welt([0., s * z]), dreh);
-        let ruht = (self.zeit * 10.).round() as u64 % 5 == 0;
-        let ramme = if rammt {
-            am_tor(2.75)
-        } else if let Some(t) = traeger[0] {
-            t
-        } else {
-            let (o, w) = self.banden[k].geraet[0].unwrap_or(am_tor(2.9));
-            (if ruht { self.liegeplatz(o, w) } else { o }, w)
-        };
-        let b = &mut self.banden[k];
-        b.geraet[0] = Some(ramme);
-        if traeger[1].is_some() {
-            b.geraet[1] = traeger[1];
+        if let Some((k, _)) = self.rammbande()
+            && traeger[0].is_some()
+        {
+            self.banden[k].geraet[1] = traeger[0];
         }
     }
     /// Beside trunks and the fallen, never on them.
-    fn liegeplatz(&self, o: Ort, w: f32) -> Ort {
+    pub(crate) fn liegeplatz(&self, o: Ort, w: f32) -> Ort {
         let (s, c) = w.sin_cos();
         let mut dinge: Vec<(Ort, f32)> = self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && abstand(b.ort, o) < 9.).map(|b| (b.ort, 0.6)).collect();
         for m in self.leute.iter().filter(|m| m.tot.is_some() && abstand(m.ort, o) < 9.) {
@@ -86,7 +71,7 @@ impl Welt {
         let ramme = ramme.map(|(o, w)| (self.liegeplatz(o, w), w));
         let lehnt = self.banden[k].leiter.take().and_then(|l| self.bau(l)).filter(|w| w.wehr.is_some());
         let leiter = match lehnt {
-            Some(w) => Some((w.welt([0., self.aussen(w) * 2.05]), w.dreh, Some(w.id))),
+            Some(w) => Some((self.sturmleiter(w).fuss, w.dreh, Some(w.id))),
             None => leiter.map(|(o, w)| (o, w, None)),
         };
         self.wracks.extend(ramme.map(|(ort, dreh)| Wrack { id: bande, ramme: true, ort, dreh, mauer: None }));
