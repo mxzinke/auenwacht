@@ -134,10 +134,10 @@ fn gelaeut(w: &mut Werk, bau: &mut Bau) {
         }
     };
     if w.nah {
-        w.haengend(0, oben, 0.1, |w| haengend(w, ROLLENHOCH, 3.));
+        w.haengend(0, oben, 0.05, |w| haengend(w, ROLLENHOCH, 3.));
     }
     w.dreh(bau, X * 0., Y, |w| {
-        w.haengend(0, oben, 0.1, |w| {
+        w.haengend(0, oben, 0.05, |w| {
             haengend(w, 3.5, 0.62);
             // A knot at the end, and the grip: wool in the colours of the town.
             w.rund(0.958, Tuch, SEILTON * 0.8, lot + Y * 0.6, lot + Y * 0.68, 0.034);

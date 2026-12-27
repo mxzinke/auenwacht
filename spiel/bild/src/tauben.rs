@@ -88,7 +88,7 @@ impl Tauben {
             }
         }
     }
-    /// Where one is `t` seconds after it rose: off its place outwards, round the tower a few times, and in again where it came out.
+    /// Where one is `t` seconds after it rose: off its place outwards and only then up, round the tower a few times, and in again where it came out.
     fn bahn(t: f32, x: &Taube) -> Vector3 {
         let runden = (x.dauer / 6.5).round().max(1.) * if x.dauer > 0. { 1. } else { 0. };
         let a = x.winkel + TAU * runden * weich_an(t / x.dauer);
@@ -97,7 +97,7 @@ impl Tauben {
         let draussen = weich(t / AUFFLUG).min(weich((x.dauer - t) / (1.3 * AUFFLUG)));
         let r = x.sitz.x.hypot(x.sitz.z);
         let r = r + (weit - r) * draussen;
-        Vector3::new(r * a.sin(), x.sitz.y + hoch * draussen, r * a.cos())
+        Vector3::new(r * a.sin(), x.sitz.y + hoch * draussen.powf(1.5), r * a.cos())
     }
     pub fn zeige(&mut self, welt: &Welt, laut: bool, dt: f32) {
         let h = welt.stunde();
