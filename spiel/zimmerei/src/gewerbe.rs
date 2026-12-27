@@ -728,13 +728,16 @@ fn esse(w: &mut Werk, bau: &mut Bau, p: V) {
         let (x, z) = (m.0 - 0.95 + 1.9 * i as f32 / nx as f32, m.2 + 0.65 - 1.3 * k as f32 / nz as f32);
         V(x, hoch(x, z), z)
     };
+    // The tones run into each other, or one sees the squares.
+    let ton: Vec<V> = (0..(nx + 1) * (nz + 1)).map(|_| KOHLE * w.los.zw(0.55, 1.35)).collect();
     for i in 0..nx {
         for k in 0..nz {
-            let c = KOHLE * w.los.zw(0.6, 1.3);
-            w.flaeche(0.978, Erde, c, &[q(i, k), q(i + 1, k), q(i + 1, k + 1), q(i, k + 1)]);
+            let ecken = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)];
+            w.flaeche(0.978, Erde, KOHLE, &ecken.map(|(i, k)| q(i, k)));
+            w.toene(Erde, &ecken.map(|(i, k)| ton[i * (nz + 1) + k]));
         }
     }
-    for j in 0..if w.nah { 58 } else { 0 } {
+    for j in 0..if w.nah { 120 } else { 0 } {
         let (x, z) = (m.0 + w.los.zw(-0.87, 0.87), m.2 + w.los.zw(-0.57, 0.57));
         // None where the iron lies.
         if ((x - glut.0) / 0.5).hypot((z - glut.2) / 0.3) < 1. {

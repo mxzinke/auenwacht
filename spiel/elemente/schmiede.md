@@ -55,7 +55,7 @@ Absichtlich still: der Schleifstein und das Löschwasser draußen, daran arbeite
 | Uhrzeit | Am Abend färbt die Glut Mauer, Boden und Schmied. Nachts arbeitet niemand, dann ist die Esse schwarz und ohne Licht | trog, zustaende |
 | Nachbarn | Niemand läuft durch die Hütte, nur der Schmied. Eisen und Brennholz kommen aus dem Lager, der Werkzeugkasten geht dorthin | haus |
 
-Aufwand: 14409 Dreiecke nah und 1653 fern (vorher 13291 und 1561), dazu je Schmiede ein Netz für den Hausrat. Keine Lampe und kein Durchgang mehr. Mit `passe` nicht gemessen.
+Aufwand: 14994 Dreiecke nah und 1653 fern (vorher 13291 und 1561), dazu je Schmiede ein Netz für den Hausrat. Keine Lampe und kein Durchgang mehr. Das Glutbett hat 936 Dreiecke statt 552, bei jedem Feuer. Mit `passe` nicht gemessen.
 
 Was hier geändert wurde und andere mit trifft: Das Glutbett liegt in jedem Feuer und ist jetzt ein Haufen Kohlen, die aus den Fugen leuchten (angesehen an Lagerfeuer, Johannisfeuer, Backofen und Sudkessel).
 
