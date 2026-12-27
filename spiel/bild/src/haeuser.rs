@@ -745,7 +745,7 @@ impl Haeuser {
             let wirtschaft = b.art.plan().haende == 0 && welt.bauten.iter().any(|x| x.an == Some(b.id) && welt.haende(x.id) > 0);
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
-                Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager => true,
+                Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager | Art::Keller => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => wirtschaft || welt.haende(b.id) > 0,
             };
@@ -759,7 +759,7 @@ impl Haeuser {
                 Art::Mauer | Art::Eckturm => (0.4, 0.8),
                 // A lamp for whoever comes late.
                 Art::Gaestehaus => (0.2, 0.8),
-                Art::Lager => (0.02, 0.6),
+                Art::Lager | Art::Keller => (0.02, 0.6),
                 // The light at the altar never goes out.
                 Art::Stadtkirche => (0.55, 0.55),
                 // Somebody is at work in there.

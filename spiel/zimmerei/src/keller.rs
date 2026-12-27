@@ -69,7 +69,9 @@ fn boeschung(w: &mut Werk) {
         // Its rim dives into the ground, or on a slope it would lie on the grass like a carpet.
         let tief = |t: f32| 0.26 * t + 0.8 * t.powi(5);
         let y = 3. * rund * k * k * (3. - 2. * k) - tief(1. - rund * k);
-        V(x, y + 0.055 * (4.4 * u + 6. * v).sin() * rund, z)
+        // It slips in under the back of the arch and never lies on it.
+        let unter = 2.2 * (v - 0.955).max(0.);
+        V(x, y + 0.055 * (4.4 * u + 6. * v).sin() * rund - unter, z)
     };
     // Where it is steep one sees earth, the crown is bleached by the sun.
     let farbe = |p: V, steil: f32| {
