@@ -18,8 +18,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 - [ ] **Tiere mit Gründen.** Jede Art hat Anlass, Rückzugsort und Schlaf und reagiert auf Regen, Winter, Lärm und Kampf. *Beauftragt*
 - [ ] **Aufgaben passend zum Geschehen.** Etwa halb so viele wie heute, keine im Kampf oder beim Bauen, und keine hält das Spiel auf. Wenige, dafür mit Folgen. *Beauftragt*
 - [ ] **Nichts nur abklicken.** Was ohnehin getan werden muss, läuft von allein. *In Arbeit*
-- [ ] **Markt läuft von allein.** Das Dorf verkauft Überschuss und kauft Nötiges selbst. Der Spieler schaut zu und greift nur ein, wenn er will. *Vorschlag, noch nicht bestätigt*
-- [ ] **Steuern.** Eine regelmäßige Einnahme mit Folgen für die Stimmung, sichtbar eingesammelt. Bezahlt davon werden vor allem Truppen und Burg. *Gewünscht, Höhe und Ablauf offen*
+- [ ] **Markt läuft von allein.** Jeden Tag außer sonntags. Das Dorf verkauft Überschuss und kauft Fehlendes selbst, fremde Händler kommen zufällig. Der Spieler legt nur die Rücklage fest und sperrt einzelne Waren. *In Arbeit*
+- [ ] **Steuern in Prozent.** Ein Satz für Verdienst und jeden Handel, auch untereinander. Die Stimmung folgt ihm, eingesammelt wird sichtbar von Tür zu Tür. *In Arbeit*
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Alle Sätze passen.** Neue Texte sind eingebaut, es fehlen noch die Anmerkungen aus der Tabelle.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.
@@ -60,6 +60,7 @@ Zuerst, und in dieser Reihenfolge, weil eins das andere braucht:
 1. **Immens größere Karte.** Heute sind es 256 × 256 m mit sechs Gebieten. Das Dorf wächst schneller und braucht Platz, und ohne Weite gibt es nichts zu erobern.
 2. **Land erobern.** Eigene Truppen nehmen Gebiete ein und halten sie, nicht nur ein Räuberlager.
 3. **Gegner mit eigener Burg.** Sie bauen, wachsen und greifen an. Beim Gründen wählbar: mit Gegnern oder friedlich unter sich.
+4. **Land erheiraten.** Der Burgherr oder seine Kinder heiraten in eine Nachbarfamilie, und deren Länderei kommt dazu. Das ist der friedliche Weg neben Kauf und Eroberung. Hochzeiten unter Dorfleuten bleiben etwas Eigenes, sie sind ein Fest und ein neuer Haushalt.
 
 Danach:
 
