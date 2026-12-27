@@ -181,7 +181,9 @@ impl Vorhang {
             let mut k = AudioStreamPlayer::new_alloc();
             k.set_bus("Klang");
             k.set_volume_db(crate::ton::db(laut));
-            if let Some(t) = lade::<AudioStream>(&format!("res://klang/{n}.mp3")) {
+            if let Some(mut t) = lade::<AudioStreamMp3>(&format!("res://klang/{n}.mp3")) {
+                // The quill writes for as long as it takes.
+                t.set_loop(n == "karte");
                 k.set_stream(&t);
             }
             k.set_autoplay((n == "buchauf") == buch);
