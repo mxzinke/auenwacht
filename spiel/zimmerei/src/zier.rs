@@ -860,7 +860,9 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier, sorte: u64) {
             w.block(0.58, Brett, HOLZ, m + Y * y + Z * (s * t), V(x * 2., h, 0.082));
             let n = 4;
             for j in 0..n {
-                w.block(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32), V(0.074, 0.62 / n as f32, 2. * t));
+                // Laid along the cart, or their grain stands upright.
+                let q = p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32);
+                w.balken(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), q - Z * t, q + Z * t, 0.62 / n as f32, 0.074);
             }
         }
         if hand {

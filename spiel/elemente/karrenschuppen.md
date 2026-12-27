@@ -9,16 +9,17 @@ Umfasst: `Art::Karrenschuppen`, `Zier::{Handkarren, Ochsenkarren, Haendlerwagen}
 |---|---|
 | `zimmerei/src/gewerbe.rs` | `karrenschuppen()`, die Auffahrt `rampe()`, das Rad `lehnrad()`. Maße: `BUCHT` und `EINGESTELLT` (wo der Karren steht), `DIELE` (Höhe des Bodens), `AUFFAHRT` |
 | `zimmerei/src/zier.rs` | `wagen()`: die drei Fahrzeuge. Jedes Rad ist ein eigenes Teil (`dreh`) |
-| `bild/src/karren.rs` | alles, was man an Karren sieht: Tabelle `SORTEN`, Räder (`stelle`), Neigung (`unter`, `aufgestellt`), Schieben und Kippen (`geschoben`), Ladung (`gepackt`, `gestapelt`), abgestellte Karren (`abstellen`), Bodenhöhe im Schuppen, auf der Auffahrt und am Lager (`grund`) |
+| `bild/src/karren.rs` | alles, was man an Karren sieht: Tabelle `SORTEN`, Räder (`stelle`), Neigung (`unter`, `aufgestellt`), Schieben und Kippen (`geschoben`), Ladung (`laden`), Ware, Laterne und Heu der Händler (`auslegen`, `Wagenlaterne`, `Heu`), abgestellte Karren (`abstellen`), Bodenhöhe im Schuppen, auf der Auffahrt und am Lager (`grund`) |
 | `regeln/src/karren.rs` | die Buchten (`karrenbucht`, `welche_bucht`), holen, einstellen, rückwärts heraus (`schiebt_zurueck`), wo gewendet wird (`wendeplatz`) |
 | `regeln/src/platz.rs` | `karrenplatz` (wie nah an eine Wand), `gespann_steckt` (für die Messwerkzeuge) |
+| `bild/src/haeuser/waren.rs` | `auf_dem_wagen`: wie eine Ware im Karren liegt |
 | `bild/src/hausrat.rs` | Werkzeug und Vorrat auf den Gestellen |
 
 `BUCHT` und `EINGESTELLT` stehen in `zimmerei` und in `regeln`, ein Test in `bild/src/karren.rs` hält sie gleich.
 
 ## Weitere Art hinzufügen
-- Noch ein Fahrzeug: Form in `wagen()`, `Zier` dazu, eine Zeile in `SORTEN` (Achsen, Spur, Stütze, Ladefläche, Bordhöhe) und ein Arm in `art_von`. Dann `ladungen` und `ochsen` ansehen. Räder, Neigung, Furchen und Packen folgen aus der Zeile.
-- Eine neue Ware: nichts. Sie wird nach ihren Maßen gepackt, zu lange Stücke liegen auf den Stirnbrettern. Der Test `die_ladung_liegt_auf_dem_wagen` prüft es für gedachte Maße.
+- Noch ein Fahrzeug: Form in `wagen()`, `Zier` dazu, eine Zeile in `SORTEN` (Achsen, Spur, Stütze, Ladefläche) und ein Arm in `art_von`. Dann `ladungen` und `ochsen` ansehen. Räder, Neigung, Furchen und Packen folgen aus der Zeile.
+- Eine neue Ware: nichts. `auf_dem_wagen` packt sie nach ihren Maßen, zu lange Stücke liegen auf den Stirnbrettern. Mehr dazu in [geraete-waren.md](geraete-waren.md).
 - Dritte Bucht: `karrenzahl` und `karrenbucht` in den Regeln, dazu der Platz im Schuppen.
 
 ## Ansichten
@@ -31,7 +32,7 @@ hinein     | hand | uhr 1 17.9 1; trocken; suche 80 regeln; warte 160; am karren
 lager      | hand | uhr 3 10 2; trocken; warte 500; nah 233 9 60 .7
 ladungen   | parade-voll | sicht -68.5 -0.4 0 7 50
 ochsen     | parade-ochse | sicht -62 -8 20 11 40
-haendler   | fremde-markt | sicht -31 48.5 180 4 14 1.6
+haendler   | fremde-markt | warte 30; sicht -31 51 15 6 .45
 ```
 
 ## Bewegung
@@ -47,7 +48,7 @@ haendler   | fremde-markt | sicht -31 48.5 180 4 14 1.6
 | Wind | keine | |
 | Jahreszeit | Auf den Gestellen liegt Werkzeug, das zu jeder Zeit passt, keine Garben | abends |
 | Uhrzeit | Feierabend: Karren hinein. Laterne am Pfosten, sobald es dämmert | abends |
-| Nachbarn | Steht der Schuppen über dem Hof, führt eine Auffahrt mit Randsteinen hinauf. Gewendet wird diesseits der Stadtmauer. Am Lager stehen die Räder auf den Steinplatten. Der Planwagen zeigt die drei Waren, von denen der Händler am meisten hat | hang, lager, haendler |
+| Nachbarn | Steht der Schuppen über dem Hof, führt eine Auffahrt mit Randsteinen hinauf. Gewendet wird diesseits der Stadtmauer. Am Lager stehen die Räder auf den Steinplatten. Die Karren von zweien, die sich vor dem Schuppen treffen, kommen aneinander vorbei. Alles um den Händler herum: [fremde-haendler.md](fremde-haendler.md) | hang, lager, haendler |
 
 Gemeinsames, das auch andere trifft: `lehnrad()` (alle Speichenräder: Haspel im Steinbruch, Kran an der Baustelle, alles, was `rad` nimmt), `Weg::offen` und `offen_dazwischen` in `gang.rs` (wer in einer offenen Werkstatt von Platz zu Platz geht, wird nicht durch die Wand gedrückt), `leute/klettern.rs` (Füße auf Schuppenboden, Auffahrt und Lagerboden), kurze Stücke in Kurven in `abdruck.rs`, `STEINBODEN` und `STUFE` in `zimmerei/src/hof.rs` (Lager).
 
@@ -58,5 +59,4 @@ Ecken nah und fern, vorher und jetzt: Schuppen 30 546 und 3 360, jetzt 30 661 un
 - Auf dem Markt stehen Karrenschieber mittags mit dem Karren zwischen den Leuten und essen (-37,1 37,7), andere stehen dabei im Karren (`suche 900 regeln`: 11 oder 12 Fälle). Vorschlag: vor dem Essen am Rand abstellen.
 - Wer einen Stamm trägt, geht dicht am Schuppen vorbei, der Stamm fährt durch das Ersatzrad am Pfosten (`stadt`, abends; `suche 900 regeln` zählt in `hand` 26 Fälle). Vorschlag: Rad in `regeln/src/hof.rs` als Hindernis führen.
 - Der Ochsenkarren hat seinen Platz am Ochsenstall im Freien, dort wird er nass.
-- Die Plane des Händlers bei Sturm ist nicht angesehen, ob sie flattert, weiß dieses Blatt nicht.
 - Die Bildrate ist nicht mit `passe` gemessen, nur die Zahl der Ecken.
