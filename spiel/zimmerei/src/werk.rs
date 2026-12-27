@@ -252,6 +252,13 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+/// Marks sawn ends for the shader, which draws growth rings there.
+const HIRN: f32 = 1000.;
+/// And bark, with the picture running around the trunk and along it.
+pub const BORKE: f32 = 1500.;
+/// Young trees in a nursery: from here on one that sheds its leaves, further up what stays through the winter.
+const JUNGHOLZ: f32 = 2000.;
+const IMMERGRUEN: f32 = 3500.;
 const PENDEL: f32 = 3800.;
 /// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
 pub const FAHNE: f32 = -4000.;
@@ -328,8 +335,17 @@ impl Werk {
             self.gebogen(f, s, c, &[a + q, b + q, b + p, a + p], &[nq, nq, np, np], 0.);
         }
         let kopf = if s == Balken { HOLZ } else { c };
-        self.flaeche(f, s, kopf, &ring.iter().map(|&v| b + v).collect::<Vec<_>>());
-        self.flaeche(f, s, kopf, &ring.iter().rev().map(|&v| a + v).collect::<Vec<_>>());
+        for (m, p) in [(b, ring.iter().map(|&v| b + v).collect::<Vec<_>>()), (a, ring.iter().rev().map(|&v| a + v).collect())] {
+            if s == Balken { self.hirnholz(f, kopf, &p, m) } else { self.flaeche(f, s, kopf, &p) }
+        }
+    }
+    /// The end of a trunk with its growth rings around `m`.
+    pub fn hirnholz(&mut self, f: f32, c: V, p: &[V], m: V) {
+        self.flaeche(f, Balken, c, p);
+        let u = (p[0] - m).eins();
+        let v = (p[1] - p[0]).kreuz(p[2] - p[0]).eins().kreuz(u);
+        let uv: Vec<_> = p.iter().map(|&q| [HIRN + (q - m).punkt(u), (q - m).punkt(v)]).collect();
+        self.bild(Balken, &uv);
     }
 }
 pub const STROH: V = V(1.08, 0.63, 0.22);
@@ -350,11 +366,19 @@ impl Werk {
     /// Marks what is built inside as one plant of a flower box: the shader lets
     /// it bloom, thin out and vanish with the seasons.
     pub fn pflanze(&mut self, nr: usize, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(1000. + 10. * nr as f32, bauen);
+    }
+    /// Leaves on a wall: the wind plays with them, but they stay the whole year.
+    pub fn wehend(&mut self, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(3700., bauen);
+    }
+    /// Tells the shader by its picture coordinate what this is.
+    fn gemerkt(&mut self, weg: f32, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let vorher = zahl(self);
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
-            n.uv[vorher..].iter_mut().for_each(|u| u[0] += 1000. + 10. * nr as f32);
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] += weg);
         }
     }
     /// Hangs on a rope from `p` and swings in the wind (haus.gdshader). Only cloth moves, so rope and hook are made of it too.
@@ -364,6 +388,17 @@ impl Werk {
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
+        }
+    }
+    /// Marks what is built inside as part of a young tree with its root at the height `fuss`: it sways in the wind,
+    /// and leaves with a number come, turn and fall with the seasons.
+    pub fn jungholz(&mut self, blatt: Option<usize>, fuss: f32, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        bauen(self);
+        let (marke, fuss) = (blatt.map_or(IMMERGRUEN, |nr| JUNGHOLZ + 10. * (nr % 148) as f32), self.ursprung.1 + fuss);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [marke + u[0].clamp(-4., 4.), (p[1] - fuss).max(0.)]);
         }
     }
     /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).
@@ -419,7 +454,13 @@ impl Werk {
                 } else if r == 0. {
                     self.gebogen(f, s, farbe, &[o, p + b * t, p + a * t], &[n(spitz, u), n(nb, q), n(na, q)], 0.);
                 } else {
-                    self.gebogen(f, s, farbe, &[o + b * r, p + b * t, p + a * t, o + a * r], &[n(nb, u), n(nb, q), n(na, q), n(na, u)], weg);
+                    let (mut p, mut n) = ([o + b * r, p + b * t, p + a * t, o + a * r], [n(nb, u), n(nb, q), n(na, q), n(na, u)]);
+                    // A ring of timber is bent, not turned: its grain runs round.
+                    if s == Balken && r.min(t) > 0.5 && (h - y).abs() < 0.5 {
+                        p.rotate_right(1);
+                        n.rotate_right(1);
+                    }
+                    self.gebogen(f, s, farbe, &p, &n, weg);
                 }
             }
         }
@@ -439,8 +480,8 @@ impl Werk {
 
     /// Gives every corner of the face laid last a tone of its own.
     pub fn toene(&mut self, s: Stoff, c: &[V]) {
-        // Iron and earth share a mesh, see `gebogen`.
-        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Erde && n.stoff == Eisen).unwrap();
+        // Iron and earth share a mesh, cloth and leaves too, see `gebogen`.
+        let n = self.netze.iter_mut().find(|n| n.stoff == s || s == Erde && n.stoff == Eisen || s == Tuch && n.stoff == Pflanze).unwrap();
         let i = n.farbe.len() - c.len();
         n.farbe[i..].iter_mut().zip(c).for_each(|(f, c)| f[..3].copy_from_slice(&c.ort()));
     }

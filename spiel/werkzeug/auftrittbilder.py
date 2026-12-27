@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Macht aus den Aufnahmen von werkzeug/titelbild, was der Auftritt braucht:  auftrittbilder.py ORDNER      (numpy, scipy, Pillow)
 
-  titel_nacht, titel_blau, titel_gold, titel   derselbe Blick zu vier Stunden, ohne Leute, Rauch und Lampen
+  titel_nacht, titel_blau, titel_gold, titel   derselbe Blick zu vier Stunden, ohne Leute, Tiere, Rauch und Lampen
   titel_licht                                  was Fenster und Laternen nachts dazutun, Wurzel aus dem Unterschied
-  titel_karte                                  rot: Nähe, grün: Höhe über dem Tal, blau: wann das Fenster angeht, halbe Größe
+  titel_karte                                  rot: Nähe, grün: Höhe über dem Tal, blau: wann das Fenster angeht, Deckung: wie sehr die Fläche nach
+                                               oben zeigt (128 senkrecht, 255 waagrecht), darunter Bäume: je weniger, desto mehr wiegen sie sich. Halbe Größe
   auftritt.json                                Kamera und Schornsteine"""
 import json, re, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -29,16 +30,36 @@ zahl = lambda z: [float(v) for v in re.findall(r'-?\d+\.?\d*(?:e-?\d+)?', re.sub
 ax, ay, az, *b, fov, nah = zahl(next(z for z in zeilen if 'SPUR Auge' in z))
 R = np.array(b).reshape(3, 3)              # Zeilen: rechts, oben, zurück
 auge = np.array([ax, ay, az])
-t = lies('tiefe').astype(np.float64)
-h, w = t.shape[:2]
-z = t[..., 0] / 256 + t[..., 1] / 65536 + t[..., 2] / 16777216
-weit = nah / np.maximum(z, nah / 400)
+h, w = lies('tiefe').shape[:2]
+
+
+def meter(n):
+    t = lies(n).astype(np.float64)
+    return nah / np.maximum(t[..., 0] / 256 + t[..., 1] / 65536 + t[..., 2] / 16777216, nah / 400)
+
+
+weit = meter('tiefe')
 f = 1 / np.tan(np.radians(fov / 2))
 x, y = np.meshgrid((np.arange(w) + .5 - w / 2) / (h / 2) / f, (h / 2 - np.arange(h) - .5) / (h / 2) / f)
 hoehe = auge[1] + weit * (x * R[0, 1] + y * R[1, 1] - R[2, 1])
 print(f'Tiefe {weit.min():.1f} bis {np.percentile(weit, 99):.1f} m, Höhe {np.percentile(hoehe, 1):.1f} bis {np.percentile(hoehe, 99.9):.1f} m')
 
-# Fenster: jedes bekommt seine Zeit, der Schein ringsum die des nächsten.
+# Wohin jede Fläche zeigt: Die Laterne des Nachtwächters steht unter den Dächern und bescheint sie nicht von oben.
+strahl = np.stack([x, y, -np.ones_like(x)], -1) @ R
+punkt = nd.gaussian_filter(strahl * weit[..., None], (1.5, 1.5, 0))
+quer = np.cross(np.gradient(punkt, axis=1), np.gradient(punkt, axis=0))
+hinauf = np.abs(quer[..., 1]) / np.maximum(np.linalg.norm(quer, axis=-1), 1e-9)
+hinauf = np.round(nd.median_filter(hinauf[::2, ::2], 7) * 12) / 12      # grob gestuft, sonst wird die Karte dreimal so groß
+
+# Bäume wiegen sich. Was dahinter liegt, weicht am Rand ein wenig mit, sonst stünde der Umriss still. Was davor steht, rührt sich nicht.
+w2 = weit[::2, ::2]
+baum = nd.binary_opening((np.abs(meter('kahl') - weit) > .02 * weit)[::2, ::2])
+fern, (iy, ix) = nd.distance_transform_edt(~baum, return_indices=True)
+davor = ~baum & (w2 < w2[iy, ix] - .5) & (fern < 14)
+wiegt = np.where(baum, 1, np.clip(1 - fern / 7, 0, 1)) * np.clip((nd.distance_transform_edt(~davor) - 1) / 5, 0, 1)
+print(f'Bäume auf {baum.mean() * 100:.0f} % des Bildes')
+
+# Fenster: jedes bekommt seine Zeit. Der Schein ringsum gehört dem, von dem er herabfließt: Die Grenze liegt so in der dunklen Rinne dazwischen.
 an, aus = lies('nacht_an') / 255., lies('nacht_aus') / 255.
 mehr = np.clip(an ** 2.2 - aus ** 2.2, 0, 1)
 mehr = np.where(mehr.max(-1, keepdims=True) < .004, 0, mehr)
@@ -58,16 +79,29 @@ for i, (oy, ox) in orte.items():
     zeit[i] = .10 + .62 * rng.random() ** .8 + burg
 zeit[baecker] = .0
 print(len(orte), 'Lichter, der Bäcker bei', [round(v * 2) for v in orte[baecker][::-1]])
-_, (iy, ix) = nd.distance_transform_edt(marke == 0, return_indices=True)
-wann = np.vectorize(lambda i: zeit[i])(marke[iy, ix])
+schein = nd.gaussian_filter(mehr[::2, ::2].max(-1), 2)
+gebiet = marke.copy()
+for grenze in [*np.geomspace(.16, 5e-4, 70), -1]:
+    # Das Wasser sinkt: Was auftaucht und an etwas Benanntem hängt, gehört dazu.
+    insel, _ = nd.label((schein > grenze) | (gebiet > 0))
+    haengt = np.zeros(insel.max() + 1, bool)
+    haengt[insel[gebiet > 0]] = True
+    haengt[0] = False
+    neu = haengt[insel] & (gebiet == 0)
+    if neu.any():
+        iy, ix = nd.distance_transform_edt(gebiet == 0, return_distances=False, return_indices=True)
+        gebiet[neu] = gebiet[iy, ix][neu]
+wann = np.vectorize(zeit.get)(gebiet)
+# In den Fenstern scharf, auf dem Boden geht der eine Schein in den anderen über.
+wann = np.where(marke > 0, wann, nd.gaussian_filter(wann, 7))
 # Der Vordergrund zählt an Kanten, sonst franst er beim Verschieben aus.
 naehe = np.clip(14. / weit, 0, 1)
 naehe = np.maximum.reduce([naehe[i::2, j::2] for i in (0, 1) for j in (0, 1)])
-naehe = nd.grey_dilation(naehe, size=(5, 5))
-naehe = nd.gaussian_filter(naehe, .8)
+naehe = nd.gaussian_filter(naehe, .7)
 hh = nd.gaussian_filter(np.clip(hoehe[::2, ::2] / 30, 0, 1), .7)
-karte = np.dstack([naehe, hh, wann])
-Image.fromarray((np.clip(karte, 0, 1) * 255).round().astype(np.uint8)).save(ziel / 'titel_karte.webp', lossless=True, method=6)
+flaeche = np.where(wiegt > .05, .49 - .49 * np.round(wiegt * 6) / 6, .5 + .5 * hinauf)
+karte = np.dstack([naehe, hh, wann, flaeche])
+Image.fromarray((np.clip(karte, 0, 1) * 255).round().astype(np.uint8)).save(ziel / 'titel_karte.webp', lossless=True, exact=True, method=6)
 
 list(bilder)
 kamine = []

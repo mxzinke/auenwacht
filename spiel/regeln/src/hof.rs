@@ -100,7 +100,9 @@ impl crate::Art {
         match self {
             // The legs of the trestle stand wide: with less than a field between its rims one passed right through them.
             Saege => &[([0., -0.48], [2.2, 0.9]), ([0., -1.95], [2.6, 0.5]), ([1.5, 1.3], [0.3, 1.9]), ([-1.5, 1.6], [0.45, 1.2]), ([1.62, -0.55], [0.35, 1.3])],
-            Holzfaeller => &[([1.5, -0.85], [0.45, 1.6]), ([-1.5, 1.4], [0.4, 0.6]), ([-1.3, -1.4], [0.95, 0.65])],
+            Holzfaeller => &[([1.5, -0.75], [0.45, 1.8]), ([-1.5, 1.4], [0.4, 0.6]), ([-1.3, -1.4], [0.95, 0.65]), ([-1.3, 0.4], [0.5, 0.95])],
+            // The bench at the back wall.
+            Foerster => &[([-0.1, -1.5], [2., 0.5])],
             // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work.
             Steinbruch => &[
                 ([1.562, -0.913], [2.75, 2.78]),

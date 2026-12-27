@@ -257,6 +257,16 @@ impl Fenster {
         }
         self.tritt_auf(GRUESSE[gruss % GRUESSE.len()], 0.);
     }
+    /// 0 by day. At night a candle burns in his room, and the moon shines on frame and shutters.
+    pub fn abend(&mut self, dunkel: f32) {
+        if self.nacht || !self.da() {
+            return;
+        }
+        self.bild.set_shader_parameter("kerze", &dunkel.to_variant());
+        let mond = Color::from_rgb(1. - 0.52 * dunkel, 1. - 0.48 * dunkel, 1. - 0.32 * dunkel);
+        self.haus.set_modulate(mond);
+        self.gans.set_modulate(mond);
+    }
     pub fn gute_nacht(&mut self) {
         self.nacht = true;
         self.stimme.set_bus("Master");

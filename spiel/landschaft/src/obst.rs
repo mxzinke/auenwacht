@@ -67,7 +67,9 @@ impl<'a> Umfeld<'a> {
         self.welt.bauten.iter().zip(&self.hoefe).any(|(b, hof)| {
             // Nor in the cabbage, through the hen house or over a bench.
             let im_hof = || abstand(b.ort, o) < 20. && hof.get_or_init(|| self.welt.hof(b)).iter().any(|s| s.drin(o, 1.1));
-            b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || b.im_garten(o, 1.) || im_hof()
+            // The crown needs room beside a turret too.
+            let am_turm = b.eckturm() && abstand(b.welt([3., 4.]), o) < 4.2;
+            b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || am_turm || b.im_garten(o, 1.) || im_hof()
         })
     }
 }
@@ -112,12 +114,7 @@ impl Obst {
             if h.art == Art::Marktplatz && !self.baeume.iter().any(|b| b.haus == h.id) {
                 // Planted as a young tree, for the first market has to have its shade.
                 let wuchs = if gross { 0.8 } else { 0.4 };
-                self.baeume.push(Hausbaum {
-                    haus: h.id,
-                    baum: Baum { ort: h.welt(BANK), form: LINDE, dreh: h.dreh, wuchs, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() },
-                    reif: 0.8,
-                    wuchs,
-                });
+                self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(h.welt(BANK), LINDE, h.dreh, wuchs), reif: 0.8, wuchs });
             }
             let soll = zahl(h);
             let mut z = Zufall(h.saat ^ 0x0b57);
@@ -143,12 +140,7 @@ impl Obst {
                 }
                 let reif = if birke { 0.66 * k } else { k };
                 let wuchs = if gross { reif } else { 0.05 };
-                self.baeume.push(Hausbaum {
-                    haus: h.id,
-                    baum: Baum { ort: p, form: if birke { 2 } else { OBST as u8 }, dreh, wuchs, gefaellt: None, sturz: 0., arbeit: regeln::land::laengst() },
-                    reif,
-                    wuchs,
-                });
+                self.baeume.push(Hausbaum { haus: h.id, baum: Baum::neu(p, if birke { 2 } else { OBST as u8 }, dreh, wuchs), reif, wuchs });
                 fehlt -= 1;
             }
         }

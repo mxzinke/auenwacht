@@ -134,6 +134,8 @@ pub struct Haeuser {
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
     takt: f32,
+    /// Seconds since the horn was blown.
+    horn: f32,
     /// The next map of the light on the ground, and whether it is out of date again.
     maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
     plan: Plan,
@@ -340,6 +342,7 @@ impl Haeuser {
             vorschau: None,
             vorschaurand: crate::leute::umriss::strich(Color::from_rgb(0.62, 1.7, 0.2), 0.5, 0., 0.6),
             takt: 0.,
+            horn: 0.,
             maler: (None, false),
             plan: Default::default(),
         }
@@ -445,6 +448,8 @@ impl Haeuser {
     pub fn zeige(&mut self, welt: &Welt, abend: f32, tempo: f32, dt: f32) {
         let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d());
         let mut neu = false;
+        self.horn = if welt.alarm() { self.horn + dt * tempo } else { 0. };
+        let laeutet = self.horn > 0. && self.horn < STURMLAEUTEN;
         let winter = (0.772..0.97).contains(&welt.jahresgang());
         self.alle.retain(|id, h| {
             let bleibt = welt.bau(*id).is_some();
@@ -717,6 +722,7 @@ impl Haeuser {
             } else {
                 b.fortschritt
             };
+            let frisch = h.fortschritt < 0.;
             if h.fortschritt != steht {
                 h.fortschritt = steht;
                 // Only once the new stage closes in the old one is taken down.
@@ -738,11 +744,13 @@ impl Haeuser {
                     crate::schein::neu(&h.teile[0]);
                 }
             }
+            // The house of a yard has no work of its own: whoever works at its annexes lives there.
+            let wirtschaft = b.art.plan().haende == 0 && welt.bauten.iter().any(|x| x.an == Some(b.id) && welt.haende(x.id) > 0);
             let bewohnt = match b.art {
                 Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
                 Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager => true,
                 _ if b.art.wehr() => b.haelt(),
-                _ => welt.haende(b.id) > 0,
+                _ => wirtschaft || welt.haende(b.id) > 0,
             };
             // Lights go out when people sleep; a lantern at the castle stays.
             let stunde = welt.stunde();
@@ -786,7 +794,7 @@ impl Haeuser {
                 }
             }
             let bluete = crate::spuren::bluete(welt, b);
-            if (bluete - h.bluete).abs() > 0.05 {
+            if (bluete - h.bluete).abs() > 0.05 || bluete == 0. && h.bluete != 0. {
                 h.bluete = bluete;
                 // Near shape, far shape and shadow.
                 for t in h.teile.iter_mut().take(3) {
@@ -854,6 +862,15 @@ impl Haeuser {
                         m.set_rotation(Vector3::new(crate::kirche::glocke(nr, h.schwung, h.auf), 0., 0.));
                     }
                 }
+            } else if b.art == Art::Wachturm {
+                // Rung in a hurry, one swing for two strokes, no wider than its posts allow, then it swings out by itself.
+                h.schwung += (laeutet as u8 as f32 - h.schwung) * (dt * tempo * if laeutet { 2.5 } else { 0.9 }).min(1.);
+                if h.schwung > 0.01 {
+                    h.auf = (h.auf + dt * tempo) % 1000.;
+                    for (m, _) in &mut h.raeder {
+                        m.set_rotation(Vector3::new(0.36 * h.schwung * (h.auf * std::f32::consts::TAU / 0.8).sin(), 0., 0.));
+                    }
+                }
             } else if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
@@ -861,10 +878,12 @@ impl Haeuser {
                     m.rotate_object_local(*achse, h.schwung * dt * tempo);
                 }
             }
+            let herd = welt.jahreszeit() != 1 || (17. ..21.).contains(&stunde);
             let qualmt = b.fertig()
                 && match b.art {
-                    Art::Wohnhaus => welt.hat_rauch(b.id) && (welt.jahreszeit() != 1 || (17. ..21.).contains(&welt.stunde())),
+                    Art::Wohnhaus => herd && welt.hat_rauch(b.id),
                     Art::Burg => true,
+                    _ if wirtschaft => herd && ruhe < 1.,
                     _ => b.ruhe < 20.,
                 };
             if let Some(s) = &mut h.schnee {
@@ -874,6 +893,8 @@ impl Haeuser {
                     s.set_visible(zeigen);
                 }
             }
+            // Only a fire that was lit just now begins with its first puff. Whoever turns to a chimney finds the whole column.
+            let angezuendet = qualmt && !h.heizt && !frisch;
             if h.heizt != qualmt
                 && let Some(&[x, _, z]) = h.plan.bau.rauch.first()
             {
@@ -897,6 +918,7 @@ impl Haeuser {
                         p.distance_squared_to(k.get_global_position()) < 150. * 150. && (k.is_position_in_frustum(p) || k.is_position_in_frustum(p + Vector3::UP * 4.))
                     });
                 if r.is_emitting() != qualmt {
+                    r.set_pre_process_time(if angezuendet { 0. } else { rauch::RAUCH_LEBT });
                     r.set_emitting(qualmt);
                 }
                 if qualmt && r.get_amount_ratio() != dicht || r.get_scale().x != dick {
@@ -1022,6 +1044,8 @@ impl Haeuser {
 fn vorbild(art: Art) -> u64 {
     if art == Art::Stadtkirche { regeln::kirche::TEILE as u64 } else { 1 }
 }
+/// How long the bell on the watchtower is rung when the horn blows, as long as one hears it (sturmglocke in ton.rs).
+const STURMLAEUTEN: f32 = 4.;
 /// The castle keeps its red in every valley, one finds it by that.
 const BURGBRAND: Vector3 = Vector3::new(1.04, 1.12, 1.06);
 /// What the kiln and the years made of the roof: brick, orange, ox blood, straw brown, crimson, moss.

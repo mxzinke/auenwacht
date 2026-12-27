@@ -96,6 +96,15 @@ impl Dach {
     pub fn unter(&self, x: f32) -> f32 {
         self.y(x.abs()) + 0.03
     }
+    /// Top of the tiles at `quer` metres across from the ridge and `laengs` along it. Beside the roof it goes on as at the edge.
+    pub fn haut(&self, quer: f32, laengs: f32) -> f32 {
+        let ende = self.tiefe((quer.abs() / self.rand()).min(1.));
+        self.hoch(quer, laengs.clamp(-ende, ende), 0.05)
+    }
+    /// How far the tiles reach across from the ridge, where they drip, and along it.
+    pub fn reicht(&self) -> [f32; 2] {
+        [self.rand() + 0.09, self.tiefe(1.)]
+    }
     pub fn first(&self) -> f32 {
         self.y(0.)
     }
