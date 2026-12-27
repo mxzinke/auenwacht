@@ -89,7 +89,7 @@ fn mondbahn(nacht: f32, kurz: f32) -> Vector3 {
 /// How much of the sky is covered: heaps of cloud on a fine day, more on some days than on others. They gather before a front and break up behind it.
 fn bewoelkt(t: f32) -> f32 {
     let schoen = 0.36 + 0.15 * (t * 0.211).sin() + 0.11 * (t * 0.083 + 2.).sin();
-    let front = wetter::front(t).max(0.8 * wetter::front(t + 1.5)).max(0.7 * wetter::front(t - 0.8));
+    let front = wetter::front(t).max(0.65 * wetter::front(t + 1.5)).max(0.7 * wetter::front(t - 0.8));
     schoen + (1. - schoen) * front
 }
 

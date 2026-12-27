@@ -47,7 +47,9 @@ vec3 sterne(vec3 blick){
     // The Milky Way, a pale band across.
     float quer=dot(s,vec3(.62,.35,.70));
     float band=exp(-quer*quer*26.)*(.35+.9*smoothstep(.3,.75,texture(windbild,p*.9).g));
-    return c*(1.+band)+vec3(.030,.036,.060)*band;
+    // Next to the moon it drowns.
+    band*=1.-.85*smoothstep(.3,.9,dot(blick,mond));
+    return c*(1.+band)+vec3(.022,.027,.045)*band;
 }
 void vertex(){
     vec4 p=INV_PROJECTION_MATRIX*vec4(VERTEX.xy,1.,1.);
@@ -76,9 +78,10 @@ void fragment(){
     float d=ballen(q+zug), schwelle=.5+(.5-wolken)*.40;
     float dicht=smoothstep(schwelle,schwelle+.075,d)*(1.-.45*smoothstep(.06,.0,h));
     // Round on top and grey below: in its own shade where there is more of it overhead or towards the light, and where it is thick.
-    float schatten=smoothstep(-.07,.17,ballen(q+zug+hin)-schwelle)*.62+.38*smoothstep(0.,.26,d-schwelle);
+    float schatten=smoothstep(-.07,.24,ballen(q+zug+hin)-schwelle)*.62+.38*smoothstep(0.,.26,d-schwelle);
     vec3 licht=mix(vec3(1.62,1.56,1.44),mix(vec3(1.02,.66,.62),vec3(2.10,.92,.36),seite),abend);
     vec3 grund=mix(vec3(.30,.39,.57),mix(vec3(.33,.36,.55),vec3(.60,.33,.36),seite),abend);
+    grund*=1.30-1.1*max(d-schwelle,0.);
     vec3 wolke=mix(licht,grund,schatten);
     // What is thin glows right before the sun.
     wolke+=licht*pow(zur,24.)*(1.-schatten)*.5;
