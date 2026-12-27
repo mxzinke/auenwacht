@@ -1120,7 +1120,7 @@ impl Welt {
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 && !self.wort_bier(m) {
+        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind {
             return false;
         }
         let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
@@ -1128,6 +1128,13 @@ impl Welt {
             return false;
         };
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
+        let redet = |x: &Mensch| matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Trinken | Haltung::Lachen);
+        // In company nobody goes home after the first mug.
+        let schon = m.haltung == Haltung::Trinken && m.drin.is_none() && abstand(m.ort, tuer) < 9.;
+        let bleibt = redet(m) && abstand(m.ort, tuer) < 9. && self.dorf().any(|x| x.id != m.id && x.drin.is_none() && abstand(x.ort, m.ort) < 1.6 && redet(x));
+        if self.zufall.zahl() > if bleibt || schon { 0.88 } else { 0.6 } && !self.wort_bier(m) {
+            return false;
+        }
         self.tuscheln(m);
         let durstig = self.haushalt(m.haushalt).is_some_and(|h| h.bier < 0.5);
         let zapfen = if durstig { Wirkung::Zapfen(id) } else { Wirkung::Nichts };
@@ -1143,32 +1150,52 @@ impl Welt {
             .map(|(a, q)| [tuer[0] + v[0] * a - v[1] * q, tuer[1] + v[1] * a + v[0] * q])
             .find(|c| (0..7).map(|k| ring(*c, k)).all(|p| self.karte_frei(p) && !self.bauten.iter().any(|b| b.im_garten(p, 0.3))));
         // As long as it is not freezing the fun is in front of the door.
-        if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 3) {
+        if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 4) {
             if durstig || abstand(m.ort, tuer) > 9. {
                 // In to the barrel, and out again with a full mug.
                 p.push_back(Tun::Geh(tuer));
                 p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 p.push_back(Tun::Tu(Haltung::Stehen, 3.5, zapfen));
             }
-            if self.zufall.zahl() < 0.4 {
+            if !bleibt && !schon && self.zufall.zahl() < 0.4 {
                 let platz = self.sitzplatz(m.id, tuer, 8.);
                 if self.setze_hin(platz, 26., p) {
                     return true;
                 }
             }
-            let ort = (0..7).map(|k| ring(c, (m.id + k) % 7)).find(|&o| self.frei_fuer(m.id, o)).unwrap_or_else(|| ring(c, m.id % 7));
+            // Beside somebody who has a mug already, and the one who comes first begins the ring where he likes.
+            let trinkt = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Trinken, ..)));
+            let zecher: Vec<Ort> = self
+                .dorf()
+                .filter(|x| x.id != m.id && (x.drin.is_none() && redet(x) || trinkt(x)))
+                .map(|x| x.plan.iter().find_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).unwrap_or(x.ort))
+                .filter(|x| abstand(*x, c) < 1.6)
+                .collect();
+            let nah = |o: Ort| zecher.iter().map(|z| abstand(*z, o)).fold(f32::MAX, f32::min);
+            let hier = abstand(m.ort, c) < 1.6 && nah(m.ort) < 1.5;
+            let ort = if hier {
+                m.ort
+            } else {
+                let frei = (0..7).map(|k| ring(c, (m.id + k) % 7)).filter(|&o| self.frei_fuer(m.id, o));
+                frei.min_by(|a, b| nah(*a).total_cmp(&nah(*b))).unwrap_or_else(|| ring(c, m.id % 7))
+            };
             if abstand(m.ort, ort) > 0.4 {
                 p.push_back(Tun::Geh(ort));
             }
             p.push_back(Tun::Schau(c));
-            let mal = self.zufall.unter(3);
-            for k in 0..3 {
-                p.push_back(match (k + mal) % 3 {
-                    0 => Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts),
-                    1 => Tun::Tu(Haltung::Reden, 8., Wirkung::Nichts),
-                    _ => Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts),
-                });
-            }
+            let tu = |h: Haltung, t: f32| Tun::Tu(h, t, Wirkung::Nichts);
+            // A long evening. Whether there is somebody to talk and to drink to shows when it comes to that, see gegenueber.rs.
+            let runde = [
+                tu(Haltung::Trinken, 7.),
+                tu(Haltung::Reden, 7.),
+                tu(Haltung::Anstossen, 2.65),
+                tu(Haltung::Trinken, 5.),
+                tu(Haltung::Stehen, 4.),
+                tu(Haltung::Reden, 6.),
+                tu(Haltung::Lachen, 1.84),
+            ];
+            let mal = self.zufall.unter(runde.len());
+            p.extend(runde.iter().cycle().skip(mal).take(runde.len()).cloned());
             return true;
         }
         if m.drin != Some(id) {

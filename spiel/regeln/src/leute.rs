@@ -3,6 +3,7 @@ mod arbeit;
 mod bahre;
 mod feierabend;
 mod gang;
+mod gegenueber;
 mod plan;
 mod schritt;
 #[cfg(test)]
