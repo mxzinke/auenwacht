@@ -8,7 +8,7 @@ Umfasst: `luft.gdshader` (art 0), `tropfen.gdshaderinc`, `regenbogen.gdshader`, 
 - Wann: `regeln/src/wetter.rs`, `front` (Schauer), `nass` (trocknet vier Stunden nach), `gewitter`. `Licht` in `landschaft/src/licht.rs` gibt es als `regen` und `nass` an alle Shader.
 - Fäden und Spritzer: `natur/luft.gdshader`. Jede siebte Karte ist ein Spritzer. Sie sucht im Vertex-Teil in der Tiefe, wo ihre Säule auf etwas trifft: Boden, Dach, Mauer, Fass. Die Karte `ufer` (`landschaft/src/boden.rs`) sagt, was unter einem Dach liegt.
 - Burg und Kirche in dieser Karte: `Haeuser::hochbauten()` in `bild/src/haeuser.rs`, mit den wirklichen Höhen je Meter. Nur so regnet es in den Burghof.
-- Pfützen, dunkle Erde, nasses Pflaster: `natur/boden.gdshaderinc`, alles hinter `#ifndef TROCKEN`.
+- Pfützen, dunkle Erde, nasses Pflaster: `natur/boden.gdshaderinc`, die Pfützen hinter `#ifndef TROCKEN`. In Bachbett und See liegen keine.
 - Ringe auf See, Bach und Pfützen: `ringe()` in `natur/tropfen.gdshaderinc`.
 - Kleider: `Trieft` in `bild/src/leute.rs` und `trieft` in `shader/kleid.gdshader`. Nach 25 Sekunden im Freien durchnässt, unter Dach nach 70 trocken.
 - Dachrand: `traufen()` in `bild/src/haeuser/form.rs` findet die Kanten aus dem Netz, `wirkung.rs` lässt sie tropfen.
@@ -50,21 +50,20 @@ bogen      | strasse | regenbogen; warte 30; sicht 0 0 60 60 .2
 | Wind | Fäden stehen schräg | spiel |
 | Jahreszeit | Im Winter schneit es. Einen Regenbogen gibt es dann nicht mit `regenbogen`, im Spiel hängt er nur an Regen, Nässe und Sonne | bogen |
 | Uhrzeit | Tropfen, Pfützen und nasses Pflaster leuchten nachts an Laternen. Der Regenbogen braucht eine Sonne unter 40 Grad | nacht, bogen |
-| Nachbarn | Leute werden nass, unter Dach trocknen sie. Offene Schmiede und Vordach bleiben trocken, im Burghof regnet es | leute, vordach, burghof |
+| Nachbarn | Leute werden nass, unter Dach trocknen sie. Fell wird mit `nass` dunkler, auch im Stall. Offene Schmiede und Vordach bleiben trocken, im Burghof regnet es | leute, vordach, burghof |
 
 ## Kosten
-Gemessen am 27.12. im Regen, 2560x1664, alte gegen neue Shader (`boden`, `luft`, `wasser`, `kleid`) abwechselnd in einem Lauf, fünf bis sieben andere Spiele nebenher. Mittel aus je zwei Abschnitten, Chip in ms je Bild:
+Gemessen am 27.12. im Regen in `strasse`, 2560x1664, Blick aus 60 m, alte und neue Shader (`boden`, `luft`, `wasser`, `kleid`) in wechselnder Folge, vier bis sieben andere Spiele nebenher. Ganzes Bild in ms, die zwei schnellsten von drei:
 
-| Blick | alt | neu |
+| | alt | neu |
 |---|---|---|
-| Hof, 22 m | 129,1 | 133,3 |
-| weit, 60 m | 171,8 | 171,1 |
-| nah, 8 m | 118,4 | 118,2 (nur einer) |
+| alle Schritte | 155,5 und 156,9 | 156,0 und 157,2 |
+| davon »Dicht« | 63,4 und 63,5 | 64,3 und 64,7 |
 
-Im Hof stieg der Wert über alle vier Abschnitte stetig, »neu« kam immer nach »alt«. Ein Teil der 4 ms ist also Drift, wie viel, ist offen. In einem weiteren Lauf mit einem einzigen Blick brauchte der Schritt »Dicht« mit den neuen Shadern in allen sechs Paaren 0,4 bis 1,2 ms länger, von rund 61. Trockene Tage nehmen `boden_trocken`, darin fehlt der ganze Teil. Nicht gemessen: Trauftropfen, und das Suchen der Traufkanten beim Bauen eines Hauses.
+Der neue Regen kostet also rund 1 ms mehr, weil der Boden Himmel, Ringe und Lampen nur dort rechnet, wo wirklich eine Pfütze steht. Vor diesem Umbau stand der Chip in einem Lauf bei 162 statt 157 ms. Hof (22 m) und nah (9 m) lagen schon damals im Mittel rund 1 ms auseinander. Nachts an der Laterne (16 m) brauchte »Dicht« alt 68,5 bis 69,0 und neu 68,2 bis 69,9 ms. Trockene Tage nehmen `boden_trocken`, darin fehlen die Pfützen ganz.
+Die Traufkanten zu suchen kostet beim Laden der größten Stadt (`kirche-fertig`, 173 Formen) zusammen 0,6 s, verteilt auf die Kerne, eine Form höchstens 71 ms. Nicht gemessen sind die fallenden Trauftropfen, höchstens sieben je Haus alle Zehntelsekunde.
 
 ## Offen
 - Bäume, Gras und Wasser stehen nicht in der Tiefe des ersten Durchgangs. Spritzer unter einer Krone landen deshalb auf dem Boden, auf den Blättern selbst gibt es keine.
 - Ein ferner Blitz ist nur bei flacher Kamera zu sehen, sonst liegt er über dem Bildrand. Dann bleiben der Lichtschein und der Donner.
 - Zu Beginn eines Schauers bleiben Gruppen noch eine Weile im Regen stehen (`vordach`). Nach einer halben Minute sind sie fort. Vorschlag: In `musse.rs` ein laufendes Schwätzchen abbrechen, sobald `regen` steigt.
-- Im Hof kostet der Regen vielleicht bis zu 4 ms, siehe Kosten. In ruhiger Umgebung nachmessen, mit »neu« auch einmal vor »alt«.

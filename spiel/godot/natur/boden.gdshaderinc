@@ -398,23 +398,24 @@ void fragment(){
         float mulde=.62*korn.r+.24*fleck.g+.13*rinne+.13*nass;
         float da=max(smoothstep(.40,.62,band),smoothstep(.50,.85,hof.r))*(1.-.45*fest)*smoothstep(.10,.30,nass)*trocken;
         float wasser=smoothstep(.735,.775,mulde)*da;
-        vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
-        vec2 kraus=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
-        // Single rings only as long as one can tell them apart.
-        float tropft=wasser>.01 && regen>.015 ? ringe(UV*1.6,TIME,regen)*(1.-smoothstep(.02,.07,max(length(du),length(dv)))) : 0.;
-        vec3 n=normalize(vec3(kraus.x*(.05+regen*.3)+tropft*.2,1.,kraus.y*(.05+regen*.3)+tropft*.3));
-        vec3 spiegel=reflect(-auge,n);
-        float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
-        // One looks down on them from above: the sky lies on them, broken by the drops, and more of it the flatter one looks.
-        vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.62+.75*(1.-auge.y))*(1.+.6*regen)+vec3(1.,.74,.35)*glanz*glanz*(1.-regen);
-        reflex=reflex*mix(1.,.45,texture(grund,ort+spiegel.xz*.012).r)+vec3(.30,.34,.36)*tropft*(.12+.88*tageslicht);
-        // Lanterns and lit windows lie in them as well.
-        vec3 hier=(INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz;
-        reflex+=lampenlicht(hier,normalize(spiegel+vec3(0.,.4,0.)))*.35;
         // Around each one a hem of mud.
         ALBEDO*=(1.-.34*smoothstep(.62,.73,mulde)*da)*(1.-wasser*.55);
-        EMISSION*=1.-.6*wasser;
-        EMISSION+=wasser*reflex*(.72-.42*weg.b);
+        if (wasser>.004) {
+            vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
+            vec2 kraus=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
+            // Single rings only as long as one can tell them apart.
+            float nahe=1.-smoothstep(.02,.07,max(length(du),length(dv)));
+            float tropft=regen>.015 && nahe>0. ? ringe(UV*1.6,TIME,regen)*nahe : 0.;
+            vec3 n=normalize(vec3(kraus.x*(.05+regen*.3)+tropft*.2,1.,kraus.y*(.05+regen*.3)+tropft*.3));
+            vec3 spiegel=reflect(-auge,n);
+            float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
+            // One looks down on them from above: the sky lies on them, broken by the drops, and more of it the flatter one looks.
+            vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.62+.75*(1.-auge.y))*(1.+.6*regen)+vec3(1.,.74,.35)*glanz*glanz*(1.-regen);
+            reflex=reflex*mix(1.,.45,texture(grund,ort+spiegel.xz*.012).r)+vec3(.30,.34,.36)*tropft*(.12+.88*tageslicht);
+            // Lanterns and lit windows lie in them as well.
+            if (tageslicht<.99) reflex+=lampenlicht((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,normalize(spiegel+vec3(0.,.4,0.)))*.35;
+            EMISSION=EMISSION*(1.-.6*wasser)+wasser*reflex*(.72-.42*weg.b);
+        }
     }
 #endif
 #ifdef GEMALT
