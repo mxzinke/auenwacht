@@ -881,7 +881,7 @@ impl Welt {
         let vor = self.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none() && x.id != 0 && x.id < m.id).count();
         if vor != 1
             || b.gegenwehr
-            || crate::wetter::nass(self.zeit) > 0.3
+            || crate::wetter::nass(self.uhr()) > 0.3
             || b.brand.len() >= genug
             || b.brand.len() + b.gestoert.len() >= 3
             || self.schont()
@@ -927,7 +927,7 @@ impl Welt {
         if self.bauten.iter().all(|b| b.brand <= 0.) {
             return;
         }
-        let nass = crate::wetter::nass(self.zeit);
+        let nass = crate::wetter::nass(self.uhr());
         for i in 0..self.bauten.len() {
             let b = &mut self.bauten[i];
             if b.brand <= 0. {

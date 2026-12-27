@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dvlqh4lkniwkr"
-path="res://.godot/imported/scheu_n.png-72bbbb68a1153afb1e8fe6bb7ca895a0.ctex"
+path.bptc="res://.godot/imported/scheu_n.png-72bbbb68a1153afb1e8fe6bb7ca895a0.bptc.ctex"
+path.astc="res://.godot/imported/scheu_n.png-72bbbb68a1153afb1e8fe6bb7ca895a0.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://leute/scheu_n.png"
-dest_files=["res://.godot/imported/scheu_n.png-72bbbb68a1153afb1e8fe6bb7ca895a0.ctex"]
+dest_files=["res://.godot/imported/scheu_n.png-72bbbb68a1153afb1e8fe6bb7ca895a0.bptc.ctex", "res://.godot/imported/scheu_n.png-72bbbb68a1153afb1e8fe6bb7ca895a0.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

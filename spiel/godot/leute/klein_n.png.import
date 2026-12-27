@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://i8tx66gef8kt"
-path="res://.godot/imported/klein_n.png-87bb0071eb1e152c85d75950fafb2fb8.ctex"
+path.bptc="res://.godot/imported/klein_n.png-87bb0071eb1e152c85d75950fafb2fb8.bptc.ctex"
+path.astc="res://.godot/imported/klein_n.png-87bb0071eb1e152c85d75950fafb2fb8.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://leute/klein_n.png"
-dest_files=["res://.godot/imported/klein_n.png-87bb0071eb1e152c85d75950fafb2fb8.ctex"]
+dest_files=["res://.godot/imported/klein_n.png-87bb0071eb1e152c85d75950fafb2fb8.bptc.ctex", "res://.godot/imported/klein_n.png-87bb0071eb1e152c85d75950fafb2fb8.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0

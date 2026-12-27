@@ -5,7 +5,7 @@ use super::*;
 pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     // What cannot be at this time of the year does not come to anybody's mind.
     let aus = |x: &[&'static str]| {
-        let x = regeln::natur::passende(x, welt.zeit);
+        let x = regeln::natur::passende(x, welt.uhr());
         x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string()
     };
     if m.tot.is_some() {
@@ -21,111 +21,152 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if let Some(b) = welt.vieh.bulle.as_ref().filter(|b| b.faenger.contains(&m.id)) {
         let n = regeln::bulle::NAMEN[b.name as usize % regeln::bulle::NAMEN.len()];
         return if welt.am_strick(m.id) {
-            aus(&["Ich führe. Er geht nur zufällig in dieselbe Richtung.", "Nicht umdrehen. Er merkt, wenn man Angst hat.", "Brav. Ganz brav. Das gilt für uns beide."])
+            aus(&[
+                "Solange wir beide in dieselbe Richtung wollen, kann ich mir einbilden, dass ich ihn führe.",
+                "Wenn ich mich bloß nicht umdrehe, merkt er vielleicht gar nicht, wie viel Angst ich hab.",
+                "Wenn wir jetzt beide schön brav sind, kommen wir auch heil nach Hause.",
+            ])
         } else {
-            aus(&["Ganz ruhig, {}. Ganz ruhig. Ich meine mich.", "Er schaut den Strick an, als hätte ich ihn beleidigt.", "{}! Daheim gibt es Heu! Er weiß es. Es ist ihm egal."])
-                .replace("{}", n)
+            aus(&[
+                "Komm, {}, wir gehen ganz langsam, bis ich mich wieder beruhigt hab.",
+                "Er schaut den Strick an, als hätte ich ihn beleidigt.",
+                "Komm doch mit, {}, zu Hause wartet schon das schönste Heu auf dich!",
+            ])
+            .replace("{}", n)
         };
     }
     // Whoever is only passing through has no job here and no plans for tomorrow.
     if m.rolle == regeln::leute::Rolle::Fremder {
         return aus(match m.name.as_str() {
-            n if n.contains("Frieder") => {
-                &["Mein Publikum ist sehr aufmerksam. Es sind Hühner.", "Die Fiedel ist verstimmt. Ich hab sie gestern beleidigt.", "Lied zwölf handelt von Lied elf."]
-            }
-            n if n.contains("Bader") => {
-                &["Schöne Zähne habt ihr hier. Noch.", "Die Zange kühlt nur. Kein Grund zum Rennen.", "Der eine Kranke drüben ist jetzt gesund. Er hat mich nur gesehen."]
-            }
-            n if n.contains("Humpel") => &[
-                "Links ist das gute Bein. Rechts ist das schlechte. In der Schlacht war es umgekehrt.",
-                "Hier riecht es nach Frieden. Und nach Kohl.",
-                "Ich hab das Tor gezählt. Eins.",
+            n if n.contains("Frieder") => &[
+                "So aufmerksam wie eure Hühner hat mir auf meiner ganzen Reise noch keiner zugehört.",
+                "Meine Fiedel klingt heute noch ganz beleidigt, weil ich gestern so mit ihr geschimpft hab.",
+                "Lied zwölf handelt von Lied elf.",
             ],
-            n if n.contains("Blasius") => {
-                &["Ich hab Schweigen gelobt. Bis Mittag. Es war ein langer Vormittag.", "Dieser Stein im Schuh ist aus Jerusalem.", "Gesegnet sei die Bank. Wo ist eine?"]
-            }
+            n if n.contains("Bader") => &[
+                "Bei so schönen Zähnen krieg ich hier ja gar nichts zu tun!",
+                "Ihr müsst doch nicht gleich weglaufen, nur weil ich die Zange auspacke!",
+                "Seit der Kranke da drüben meine Zange gesehen hat, fühlt er sich schon viel besser.",
+            ],
+            n if n.contains("Humpel") => &[
+                "Ich könnt schwören, dass vor der Schlacht noch das rechte Bein das gute war.",
+                "Den Geruch von Kohl hab ich im Feld am meisten vermisst.",
+                "Ich hab mir fest vorgenommen, diesmal am richtigen Tor zu warten.",
+            ],
+            n if n.contains("Blasius") => &[
+                "Bis Mittag wollt ich schweigen und hab noch nie so oft nach der Sonne geschaut.",
+                "Dieser Stein im Schuh ist aus Jerusalem.",
+                "Ich würd die nächste Bank gleich segnen, wenn ich mich bloß mal setzen könnte.",
+            ],
             n if n.ends_with("Schnörkel") => &[
                 "Ein Dach ohne Drachen ist nur ein Deckel.",
                 "Gerade Balken? Und wo sitzt der Drache?",
                 "Schneller, Leute! Der Drache wird nicht jünger.",
-                "Die Drachen schauen zur Straße. Dann überlegen es sich die Schwiegermütter.",
+                "Die Drachen sollen zur Straße schauen, damit man mein Dach schon von Weitem erkennt.",
             ],
             n if n.ends_with("Herzele") => &[
-                "Da oben fehlt ein Herz. Da auch.",
-                "Ich hab einmal ein Dach ohne Herz gebaut. Es war traurig.",
+                "Unter den Giebel passt doch bestimmt noch ein Herz!",
+                "Einmal hab ich ein Dach ohne Herz gebaut und war beim Heimgehen richtig traurig.",
                 "Wer mault, bekommt zwei Herzen über die Tür.",
-                "Hübsch! Nochmal, aber hübscher.",
+                "Das ist schon hübsch, aber ich weiß, dass ihr das noch hübscher könnt!",
             ],
             n if n.ends_with("Windschief") => &[
-                "Das Lot lügt. Mein Auge nicht.",
-                "Es steht. Also ist es gerade.",
-                "Meine Türme fallen nie um. Sie lehnen sich nur an die Luft.",
-                "Drei Finger nach links. Vom anderen Links.",
+                "Auf mein Augenmaß verlass ich mich allemal lieber als auf dieses Lot.",
+                "Wenn das Haus wirklich so schief wär, wie ihr sagt, würd’s doch längst nicht mehr stehen.",
+                "Meine Türme lehnen sich höchstens ein bisschen aus dem Fenster, um die Aussicht zu genießen.",
+                "Ich meinte drei Fingerbreit nach links, von mir aus gesehen!",
             ],
             n if n.ends_with("Zupf") => &[
-                "Lammfromm, der Kerl. Das hab ich auch dem Letzten gesagt.",
-                "Nicht in die Augen schauen. Und nicht in die Hosentasche, da ist sein Apfel.",
-                "Er beißt nicht. Er lehnt sich nur an.",
-                "Umtausch? Er kennt den Weg nicht zurück. Ich schon.",
+                "Dass der Kerl lammfromm ist, hat mir schon der letzte Käufer fast geglaubt.",
+                "Pass auf deine Hosentasche auf, der weiß genau, wo du den Apfel hast.",
+                "Wenn er sich so an dich lehnt, will er bloß gekrault werden.",
+                "Überleg dir den Kauf gut, allein findet er nicht mehr zu mir zurück.",
             ],
             "Herold" => &[
-                "Vier Tage laufe ich mit diesem Pfahl. Er hat einen Namen. Er heißt Pfahl.",
-                "Ich les bloß vor. Steine bitte zum Verfasser.",
+                "Seit vier Tagen schlepp ich den Pfahl herum und überleg, wie ich ihn nennen soll.",
+                "Wenn euch die Botschaft nicht gefällt, beschwert euch bitte bei dem, der sie geschrieben hat.",
                 "Gleich rufe ich etwas, und dann gehe ich sehr schnell.",
             ],
-            "Fuhrmann" => &["Ich trage nur. Zählen muss ein anderer.", "Leicht ist sie nicht. Schön.", "Mein Herr hat gesagt: nicht hineinschauen. Ich hab hineingeschaut."],
-            "Hauptmann Zwickel" => &["Der Hof hatte es nötig. Die Ecken zuerst!", "Ich wollte Bäcker werden.", "Von hier hinten hat man den besten Überblick."],
-            "Hauptfrau Hilde" => &["Wer nicht folgt, spült.", "So fegt man das. Seht ihr? So.", "Ich hab fünf Söhne. Das hier ist Urlaub."],
-            "Bruder Ingbert" => &["Selig sind die Friedfertigen. Aber der Abt wollte es so.", "Darf ich beim Fegen knien?", "Ich habe drei von euch gesegnet. Aus Versehen."],
-            "Graf Kuno" => &["Gerade Straßen. Unerhört. Wie macht ihr das?", "Der Streit war gut. Das Bier ist besser.", "Nächstes Jahr wieder?"],
-            "Frau Walburga" => &["Der Kuchen ist gut. Fast wie meiner. Fast.", "Ich trag Pantoffeln. Es ist ja jetzt Friede.", "Wer hat hier gefegt? Das ist ja sauber!"],
-            "Abt Ambros" => &["Ich prüfe das Bier. Ich prüfe gründlich.", "Friede sei mit euch. Und mit dem dritten Krug.", "Neidisch? Ich? Auf dieses Fass? Ja."],
+            "Fuhrmann" => &[
+                "Ich kann doch nicht gleichzeitig die Kiste schleppen und die Taler zählen!",
+                "Bei dem Gewicht muss ja ganz schön was drin sein.",
+                "Bis mein Herr mir verboten hat reinzuschauen, war ich gar nicht neugierig.",
+            ],
+            "Hauptmann Zwickel" => {
+                &["Am besten fang ich in den Ecken an, da hat schon ewig keiner mehr gefegt.", "Ich wollte Bäcker werden.", "Von hier hinten hat man den besten Überblick."]
+            }
+            "Hauptfrau Hilde" => {
+                &["Wer nicht folgt, spült.", "Ich zeig euch gern, wie man den Hof in einem Zug sauber kriegt.", "Wer wie ich fünf Söhne hat, erholt sich beim Fegen."]
+            }
+            "Bruder Ingbert" => &[
+                "Ich wär ja lieber friedlich geblieben, aber der Abt hat mich nun mal geschickt.",
+                "Darf ich beim Fegen knien?",
+                "Ich wollt bloß den einen segnen und jetzt haben gleich drei den Segen abbekommen.",
+            ],
+            "Graf Kuno" => &[
+                "Wie kriegt ihr bloß eure Straßen so gerade hin?",
+                "Das Bier schmeckt mir noch viel besser, seit wir uns wieder vertragen.",
+                "Laden wir uns nächstes Jahr wieder gegenseitig ein?",
+            ],
+            "Frau Walburga" => &[
+                "Wenn ich ehrlich bin, schmeckt der Kuchen hier beinahe so gut wie meiner.",
+                "Seit wir Frieden haben, trau ich mich sogar in Pantoffeln zu euch.",
+                "Wer hat hier gefegt? Das ist ja sauber!",
+            ],
+            "Abt Ambros" => &[
+                "Wenn ich schon das Bier prüfen soll, müsst ihr mir auch Zeit für einen zweiten Krug lassen.",
+                "Nach dem dritten Krug fällt mir das mit dem Frieden gleich viel leichter.",
+                "Um dieses Fass beneide ich euch wirklich!",
+            ],
             n if n.starts_with("Leute von") => &[
                 "Wann gibt es Essen?",
-                "Zu Hause hat keiner gesagt, dass die Mauern so hoch sind. Gut so.",
-                "Wir helfen gern. Nach dem Essen.",
-                "Ich kämpfe besser, wenn ich satt bin. Also noch nie.",
+                "Wenn ich zu Hause schon gewusst hätte, wie hoch diese Mauern sind, wär mir ganz anders gewesen.",
+                "Sobald wir gegessen haben, packen wir gern mit an.",
+                "Mit vollem Magen kämpft sich’s leichter.",
             ],
-            n if n.starts_with("Muhme") => {
-                &["Mützen auf. Alle. Auch du.", "Der Ofen daheim ist schon an.", "Sie haben die Augen von meiner Schwester.", "Ein Schritt, noch einer. Und nachher gibt es Suppe."]
+            n if n.starts_with("Muhme") => &[
+                "Setzt euch alle die Mützen auf, damit euch die Ohren warm bleiben.",
+                "Der Ofen daheim ist schon an.",
+                "Sie haben die Augen von meiner Schwester.",
+                "Wir haben’s bald geschafft und zu Hause wartet schon die Suppe.",
+            ],
+            n if n.starts_with("Bruder") => &["Wir bringen dich jetzt zur Ruhe.", "Wir sagen jeden Namen einmal laut.", "Wir bleiben, bis die Erde wieder glatt ist."],
+            n if n.contains("Hans") => {
+                &["Ich zähl die Fenster nur aus Freude.", "Meistens hör ich auf Hans, aber bei der Wache kennt man mich als Franz.", "Das Klappern im Sack ist mein Herz."]
             }
-            n if n.starts_with("Bruder") => {
-                &["Ruhe sanft. Der Boden ist hart, aber wir sind zu zweit.", "Wir sagen jeden Namen einmal laut.", "Wir bleiben, bis die Erde wieder glatt ist."]
-            }
-            n if n.contains("Hans") => &["Ich zähl die Fenster nur aus Freude.", "Hans, ja. Oder Franz. Je nachdem, wer fragt.", "Das Klappern im Sack ist mein Herz."],
             _ => &[
-                "Mein Pferd steht auf dem Hügel. Es wollte nicht mit rein.",
-                "Drüben ist alles besser. Nur wohnen will da keiner.",
-                "Ich bring nur die Nachrichten. Die schlechten sing ich.",
-                "Mein Herr sagt, beeil dich. Darum steh ich hier so schnell herum.",
+                "Mein Pferd wollte lieber oben auf dem Hügel auf mich warten.",
+                "Wenn drüben wirklich alles besser ist, warum will dann keiner dort wohnen?",
+                "Schlechte Nachrichten sing ich lieber, dann fällt mir das Überbringen leichter.",
+                "Mein Herr hat mich zur Eile angetrieben und jetzt warte ich hier auf Antwort.",
             ],
         });
     }
     if let regeln::leute::Rolle::Raeuber(b) = m.rolle {
         return match welt.banden.iter().any(|x| x.id == b && x.dieb) {
             _ if welt.herr_von(m).is_some() && welt.banden.iter().any(|x| x.id == b && x.wartet) => aus(&[
-                "Dein Tor ist schief! Das ruf ich jetzt gleich.",
-                "Hoffentlich machen die auf. Laufen kann ich, klettern nicht.",
-                "Die Suppe ist dünn. Drinnen riecht es nach Braten.",
-                "Wir haben drei Schmählieder. Eins davon reimt sich.",
-                "Er zahlt uns nach dem Sieg, sagt er. Wir sind im vierten Jahr.",
+                "Wie soll ich denn mit ernster Miene rufen, dass euer Tor schief ist?",
+                "Hoffentlich machen sie das Tor auf, ich komm doch nie über die Mauer.",
+                "Wenn ich den Braten da drinnen rieche, schmeckt mir unsere dünne Suppe noch weniger.",
+                "Von unseren drei Schmähliedern reimt sich immerhin schon eins.",
+                "Seit vier Jahren warten wir auf den Sold, den er uns für den Sieg versprochen hat.",
             ]),
-            true => aus(&["Ich bin gar nicht hier.", "Das ist mein Sack. Der war schon immer so voll.", "Bloß nicht auf den Hund treten."]),
+            true => aus(&["Ich bin gar nicht hier.", "Den Sack hab ich schon so voll mitgebracht, das schwör ich!", "Bloß nicht auf den Hund treten."]),
             _ if welt.banden.iter().any(|x| x.id == b && (x.verjagt || x.umgekehrt)) => aus(&[
-                "Mistgabeln! Die haben richtige Mistgabeln!",
+                "Wo haben die denn die ganzen Mistgabeln her?",
                 "Ich hab gleich gesagt, wir nehmen das andere Dorf.",
                 "Lauf nicht so schnell, ich hab nur einen Schuh.",
-                "Wir kommen wieder! Nein, tun wir nicht!",
+                "Wenn’s nach mir geht, kommen wir hier nie wieder her!",
             ]),
             _ if welt.banden.iter().any(|x| x.id == b && x.rast) => aus(&[
-                "Leise singen, haben sie gesagt. Ich kann nur laut.",
-                "Endlich Feierabend. Wer hat das Bier fallen lassen?",
-                "Das Fass wiegt mehr als meine Schwiegermutter. Beide bleiben jetzt hier.",
-                "Heute Abend teilen wir. Ich kann bis drei zählen, das reicht.",
-                "Uns findet hier keiner. Außer der Rauch ist zu sehen.",
+                "Wie soll ich denn leise singen, wenn ich nur die lauten Stellen kenn?",
+                "Jetzt hätt ich endlich Feierabend und einer hat das Bier verschüttet!",
+                "Das Fass schlepp ich keinen Schritt weiter, wir trinken es hier aus.",
+                "Wenn wir heut Abend teilen, hätt ich meinen Anteil gern zuerst.",
+                "Hoffentlich sieht keiner den Rauch, sonst finden sie uns noch.",
             ]),
             _ => aus(&[
-                "Taler her! Bitte. Nein, ohne bitte.",
+                "Wie bringt man denn jemanden dazu, mir seine Taler zu geben, ohne bitte zu sagen?",
                 "Wer hat gesagt, hier wäre keine Wache?",
                 "Mutter wollte, dass ich Müller werde.",
                 "Meine Schicht geht noch bis Sonnenaufgang.",
@@ -135,71 +176,92 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     let h = welt.haushalt(m.haushalt);
     // Somewhere the joking stops.
     if m.wer == Wer::Kind && welt.muhme.is_some() {
-        return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab die Mütze auf. Die von Papa.", "Ist es weit?"]);
+        return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab heute Papas Mütze auf.", "Ist es weit?"]);
     }
     if welt.liegt_im_sterben(m) {
         return aus(&[
-            "Der Vogt war auch schon mal jünger.",
-            "Ich hab alles gesehen. Zweimal, wegen dem Nebel.",
-            "Die Suppe war gut. Sagt ihr das. Heute war sie gut.",
-            "Noch einmal zum Brunnen. Der Weg war früher kürzer.",
+            "Ich kann mich noch gut erinnern, wie jung der Vogt damals war.",
+            "Könnt ihr euch noch ein bisschen zu mir setzen?",
+            "Sagt ihr bitte, wie gut mir heute die Suppe geschmeckt hat.",
+            "Ich würd so gern noch einmal zum Brunnen gehen.",
         ]);
     }
     if m.gross > 0 && welt.tag() < m.gross + 3 && m.arbeit.is_none() {
         return aus(&[
-            "Die Ärmel gehören mir. Beide.",
-            "Ich bin jetzt groß. Der Frosch bleibt trotzdem.",
-            "Bäcker oder Räuber. Der Bäcker hat gesagt, Räuber stehen später auf.",
-            "Alle sagen jetzt Sie. Also einer. Der Hund.",
+            "Endlich bin ich groß genug, dass mir die Ärmel bis ans Handgelenk reichen.",
+            "Bloß weil ich jetzt erwachsen bin, geb ich doch meinen Frosch nicht her!",
+            "Eigentlich wollt ich Bäcker werden, bis ich gehört hab, wann die aufstehen müssen.",
+            "Ob mich jetzt wohl jemand mit „Ihr“ anredet, wenn ich durchs Dorf geh?",
         ]);
     }
     if welt.strenger_winter() && m.wer != Wer::Kind && !m.krank && m.arbeit.is_none() && (m.id + welt.tag()) % 3 == 0 && h.is_some_and(|h| h.hunger <= 0. && h.kalt <= 0.3) {
         return if welt.jahreszeit() == 3 {
             aus(&[
-                "Der Wolf hat geheult. Der Hund hat unterm Bett geantwortet.",
-                "Das war bestimmt nur der Wind. Mit Zähnen.",
-                "Oma sagt, zwölfundzwanzig war es kälter. Da war sie drei.",
+                "Als draußen der Wolf geheult hat, hat unser Hund unterm Bett ganz leise mitgeheult.",
+                "Draußen heult was. Hoffentlich ist das nur der Wind.",
+                "Oma hat mir erzählt, dass sie als Kind noch viel kältere Winter erlebt hat.",
             ])
         } else {
-            aus(&["Die Zwiebel hat sieben Häute. Meine Hose hat eine.", "Die Gänse sind früh dran. Grüßen hätten sie können.", "Der Vogt hat Knie. Da hackt man besser Holz."])
+            aus(&[
+                "Wenn ich bei der Kälte die Zwiebeln seh, hätt ich auch gern sieben Schichten übereinander an.",
+                "Wenn die Gänse so früh fortziehen, kriegen wir bestimmt einen kalten Winter.",
+                "Wenn der Vogt übers Knie klagt, hack ich lieber Holz für den Winter.",
+            ])
         };
     }
     if m.krank && h.is_some_and(|h| h.hunger.max(h.kalt) >= 3.) {
-        return aus(&["Ist da jemand?", "Nur kurz die Augen zu.", "Mir ist gar nicht mehr kalt. Komisch.", "Klopft es? Ich hab gedacht, es klopft."]);
+        return aus(&[
+            "Ich bin krank und brauche dringend Hilfe.",
+            "Ich bin zu schwach, um aufzustehen.",
+            "Mir geht es immer schlechter. Kann jemand nach uns sehen?",
+            "Bitte kommt nach uns sehen. Ich bin sehr krank.",
+        ]);
     }
     if m.krank {
         return aus(&[
-            "Lass mich. Ich sterbe. Oder ich nies nur.",
-            "Alles dreht sich. Das Dorf auch?",
-            "Oma sagt Zwiebel aufs Ohr. Ich hab Bauchweh.",
-            "Nicht näher kommen. Außer mit Suppe.",
+            "Ich bin krank und brauche Ruhe.",
+            "Mir ist so schwindlig, dass ich mich kaum auf den Beinen halten kann.",
+            "Ich hab Bauchweh und Oma will mir schon wieder Zwiebeln aufs Ohr legen.",
+            "Ich bin krank und hätt so gern eine heiße Suppe.",
         ]);
     }
     if h.is_some_and(|h| h.hunger > 0.) {
         return aus(&[
-            "Ich hab heute an einem Zaun geleckt. Er war nicht schlecht.",
-            "Gib mir mal dein Brot. Nur zum Riechen.",
-            "Wir haben heut vom Essen erzählt. Das war das Essen.",
-            "Mein Gürtel hat keine Löcher mehr übrig.",
+            "Wir haben zu Hause kaum noch was zu essen.",
+            "Ich hab Hunger. Kann uns jemand Essen bringen?",
+            "Wir werden zu Hause nicht satt.",
+            "Ich hätt so gern eine warme Mahlzeit.",
         ]);
     }
     if h.is_some_and(|h| h.kalt > 0.3) {
         return aus(&[
-            "Ich spür meine Zehen nicht. Alle neun.",
-            "Der Hund wärmt. Leider will er nicht mehr.",
-            "Drinnen ist es wie draußen, nur mit Tür.",
-            "Wie lang brennt wohl so ein Tisch?",
+            "Wir frieren und brauchen dringend Holz zum Heizen.",
+            "Bei uns ist es so kalt, dass sich sogar der Hund an mich kuschelt.",
+            "Bei uns in der Stube ist es genauso kalt wie draußen.",
+            "Hätten wir doch endlich wieder Brennholz für den Ofen!",
         ]);
     }
     if matches!(m.haltung, Haltung::Hinfallen | Haltung::Aufrappeln) {
-        return aus(&["Wer schubst da?", "Ich wollte mich eh setzen.", "Hat das wer gesehen? Alle? Gut.", "Das war Absicht. Der Teil mit dem Knie nicht."]);
+        return aus(&[
+            "Wer schubst da?",
+            "Ich wollte mich eh setzen.",
+            "Ausgerechnet jetzt, wo alle zugeschaut haben, musste ich hinfallen!",
+            "Eigentlich wollte ich ganz anders auf dem Knie landen.",
+        ]);
     }
     if welt.auf_dem_eis(m) || m.haltung == Haltung::Schlittern {
         return aus(match m.wer {
-            Wer::Kind => {
-                &["Einmal noch! Einmal noch! Einmal noch!", "Bremsen? Dafür ist Till da.", "Da unten guckt ein Fisch. Der ist neidisch.", "Mama hat nein gesagt. Aber leise."]
-            }
-            _ => &["Nur einmal. Zur Prüfung.", "Früher bin ich bis Weiherfeld gerutscht. Rückwärts.", "Es knackt. Das Eis oder ich."],
+            Wer::Kind => &[
+                "Darf ich bitte noch ein einziges Mal rutschen?",
+                "Wenn Till da unten stehen bleibt, brauch ich gar nicht zu bremsen.",
+                "Ob der Fisch da unten auch gern mal übers Eis rutschen würde?",
+                "Vielleicht hat Mama bloß so leise Nein gesagt, damit ich’s überhör.",
+            ],
+            _ => &[
+                "Ich wollt doch bloß mal probieren, wie gut das Eis heute rutscht.",
+                "Als ich jünger war, bin ich schon mal rückwärts bis Weiherfeld gerutscht.",
+                "Hoffentlich war das eben mein Knie und nicht das Eis.",
+            ],
         });
     }
     if welt.bahn.as_ref().is_some_and(|b| regeln::abstand(m.ort, b.punkt(5., 0.)) < 11.)
@@ -207,76 +269,138 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         && m.wer != Wer::Kind
     {
         return aus(&[
-            "Runter da! Gleich! Na gut, nach dem hier.",
-            "Das hält. Ich hab den Schwager vorgeschickt.",
-            "Ich pass nur auf. Ich will gar nicht. Überhaupt nicht.",
-            "Der fällt gleich. Der ... ja.",
+            "Nach der nächsten Runde kommt ihr mir aber wirklich vom Eis!",
+            "Mein Schwager ist schon drüben, der traut sich immer als Erster aufs Eis.",
+            "Wenn ich schon auf die Kinder aufpass, kann ich doch auch einmal mitrutschen.",
+            "Ich würd ihm gern zeigen, wie man da unten heil um die Kurve kommt.",
         ]);
     }
     if m.wer == Wer::Kind {
         return aus(&[
-            "Ich hab einen Frosch. Er heißt Vogt.",
+            "Ich hab meinen Frosch nach dem Vogt benannt, aber verratet ihm das bloß nicht!",
             "Wer als Letzter am Brunnen ist, muss baden!",
-            "Wenn ich groß bin, werd ich Räuber. Oder Bäcker.",
-            "Ich hab nichts gemacht. Und das Huhn war vorher schon grün.",
-            "Mir ist ein Zahn raus. Willst du mal fassen?",
-            "Ich pass auf den Boden auf. Fuß weg!",
-            "Unter der Brücke wohnt einer. Es gibt keine Brücke. Unheimlich, oder?",
+            "Ich schwank noch zwischen Räuber und Bäcker, was würdest du denn werden?",
+            "Als ich hier ankam, war das Huhn schon grün, ehrlich!",
+            "Willst du mal fühlen, wo mir der Zahn ausgefallen ist?",
+            "Nimm mal den Fuß weg, ich pass hier gerade auf den Boden auf.",
+            "Wie kann jemand unter der Brücke wohnen, wenn wir gar keine haben?",
         ]);
     }
     // Just called off the field: the sickle is still in the hand, the head is elsewhere.
     let feld = m.arbeit.and_then(|a| welt.bau(a)).is_none_or(|b| b.art == Art::Acker);
     let tut: &[&'static str] = match m.haltung {
         Haltung::Faellen => &[
-            "Erst ruf ich, dann fällt er. Meistens.",
-            "Der Baum ist älter als ich. Noch.",
-            "Er neigt sich nach links. Oder ich.",
-            "Noch drei Schläge. Das sag ich seit zwanzig Schlägen.",
+            "Hoffentlich hört mich jeder rufen, bevor der Baum fällt.",
+            "Wie alt ich wohl bin, wenn der nächste Baum so groß ist wie der hier?",
+            "Ich geh lieber einen Schritt zurück, der Baum neigt sich nach links.",
+            "Jetzt sag ich mir schon seit zwanzig Schlägen, dass ich nur noch drei brauche.",
         ],
-        Haltung::Hacken => &["Heute spalt ich jedes Scheit zweimal. Der Vogt zählt Stücke.", "Den Knorren da lass ich dem Neuen.", "Zack. Fast der Fuß."],
-        Haltung::Eishacken => &["Jeden Morgen dasselbe Loch. Es lernt nichts.", "Klopf, klopf. Fisch da?", "Wenn ich singe, geht es schneller. Sagen die Fische nicht."],
-        Haltung::Angeln if welt.eis.dick >= regeln::eis::TRAEGT => {
-            &["Der Fisch kommt nicht. Ihm ist auch kalt.", "Ich warte. Das Loch auch. Es wird schon kleiner.", "Pst. Er überlegt noch."]
-        }
-        Haltung::Angeln => {
-            &["Pst.", "Der Große war so lang. Ungelogen. Fast.", "Er guckt mich an. Ich guck zurück. So geht das seit Stunden.", "Daheim glauben sie, das hier ist Arbeit."]
-        }
-        Haltung::Haemmern => &["Hält. Glaub ich.", "Krumm? Das ist Absicht.", "Der Daumen war blau, jetzt ist er lila. Es wird.", "Wer hat hier gemessen? Ach so. Ich."],
-        Haltung::Decken => &["Von hier oben sieht man, wer nichts tut.", "Bloß nicht runterschauen. Zu spät.", "Unten hieß es, die Leiter hält."],
+        Haltung::Hacken => &[
+            "Wenn der Vogt die Stücke zählt, spalt ich jedes Scheit lieber zweimal.",
+            "Den Knorren da lass ich dem Neuen.",
+            "Beinahe hätt ich mir mit der Axt den Schuh ausgezogen!",
+        ],
+        Haltung::Eishacken => &[
+            "Wie kann das Loch bloß jede Nacht so gründlich zufrieren?",
+            "Ob die Fische da unten wohl hören, wie ich ans Eis klopfe?",
+            "Ich komm beim Singen schneller durchs Eis, aber die Fische verscheuch ich damit.",
+        ],
+        Haltung::Angeln if welt.eis.dick >= regeln::eis::TRAEGT => &[
+            "Dem Fisch ist es wohl zu kalt, um zum Anbeißen hochzukommen.",
+            "Wenn nicht bald was anbeißt, friert mir noch das Loch wieder zu.",
+            "Sei mal ganz leise, ich glaub, er überlegt noch.",
+        ],
+        Haltung::Angeln => &[
+            "Bloß jetzt kein Geräusch machen!",
+            "Der große Fisch war bestimmt so lang wie mein Arm, wenn ich die Finger einklappe.",
+            "Seit Stunden schauen der Fisch und ich uns an und keiner gibt nach.",
+            "Daheim glauben sie, das hier ist Arbeit.",
+        ],
+        Haltung::Haemmern => &[
+            "Ich glaub, jetzt hält der Nagel endlich.",
+            "Die kleine Biegung hab ich extra so gemacht.",
+            "Gestern war mein Daumen noch blau, heute schimmert er schon lila.",
+            "Bevor ich über den schimpfe, der das ausgemessen hat, schau ich lieber nach, ob ich’s selbst war.",
+        ],
+        Haltung::Decken => &["Von hier oben sieht man, wer nichts tut.", "Warum muss ich ausgerechnet jetzt nach unten schauen?", "Unten hieß es, die Leiter hält."],
         Haltung::Pflastern => &[
-            "Der passt. Der auch. Der da passt zu keinem, wie mein Schwager.",
+            "Wo krieg ich bloß noch einen Stein her, der genau in diese Lücke passt?",
             "Meine Knie kennen jetzt jeden Stein beim Vornamen.",
-            "Bleib liegen. Ich hab dich eben erst gesetzt.",
+            "Bleib doch liegen, ich hab dich eben erst ins Pflaster gesetzt!",
         ],
-        Haltung::Saegen => &["Hin. Her. Hin. Irgendwann ist es ein Brett.", "Neun Finger reichen.", "Das Sägemehl krieg ich nie wieder aus den Haaren."],
-        Haltung::Graben => &["Tiefer, sagt er. Er steht oben.", "Ich hab einen Stein gefunden. Schon wieder.", "Wer hat mir da oben den Himmel zugestellt?"],
-        Haltung::Schmieden => &["Heiß. Heiß. Heiß. Schön heute.", "Riechst du auch Haar?", "Hören? Ja, früher."],
+        Haltung::Saegen => &[
+            "Wenn wir in dem Tempo weitersägen, wird das heute noch ein Brett.",
+            "Ich hätt die Finger doch ganz gern noch alle, wenn wir fertig sind.",
+            "Das Sägemehl krieg ich nie wieder aus den Haaren.",
+        ],
+        Haltung::Graben => &[
+            "Von da oben lässt sich leicht rufen, ich soll tiefer graben.",
+            "Wenn ich für jeden Stein hier einen Taler bekäme, könnt ich längst aufhören zu graben.",
+            "Wer hat mir da oben den Himmel zugestellt?",
+        ],
+        Haltung::Schmieden => &[
+            "So nah am Schmiedefeuer wird mir selbst im Winter warm.",
+            "Riechst du auch, wie mir die Haare versengen?",
+            "Seit ich an der Esse steh, muss jeder zweimal mit mir reden.",
+        ],
         Haltung::Liegen => &["Chrrr.", "Noch fünf Minuten.", "Nein, Herr Vogt, das ist mein Schwein ... chrrr.", "Wer hat die Decke?"],
-        Haltung::Fegen => &["Der Dreck kommt wieder. Ich auch.", "Wer fegt eigentlich beim Vogt?", "Ich feg es zum Nachbarn. Er fegt es zurück."],
-        Haltung::Schoepfen => &["Unten schwimmt was. Ich frag nicht.", "Der Eimer hat ein Loch. Seit Ostern.", "Hallo? ... Hallo! Der Brunnen gibt wenigstens Antwort."],
-        Haltung::Giessen => &["Ein bisschen Regen von mir.", "Kalt ist es nicht. Eiskalt ist es."],
-        Haltung::Trauern => &["Zwei Eier waren noch offen zwischen uns.", "Ich erzähl immer, was es Neues gibt. Viel ist es nicht.", "So still war es hier noch nie."],
-        Haltung::Jaeten => &["Das Unkraut wächst besser als der Kohl. Können wir das essen?", "Zwei Knie hab ich. Beide knacken.", "Raus damit. Oder war das der Kohl?"],
-        Haltung::Saeen if feld => &["Eins für mich, eins für die Krähe.", "Die Krähe zählt mit.", "Jetzt noch warten. Das kann ich gut."],
-        Haltung::Sicheln if feld => &["Mein Rücken zählt mit.", "Das Korn ist reif. Ich bin es schon länger.", "Eine Maus. Und noch eine. Alles eine Familie."],
-        Haltung::Kaufen => &["Was kostet das? Nein, was kostet es wirklich?", "Letzte Woche war es billiger. Und größer.", "Ich schau nur. Das hab ich daheim versprochen."],
-        Haltung::Verkaufen => &["Frisch! Von heute! Gut, von gestern!", "Anfassen kostet auch.", "Sag daheim, du hast mich übers Ohr gehauen."],
-        Haltung::Einschiessen | Haltung::Ausbacken => {
-            &["Rein damit. Und Tür zu, es zieht.", "Einer fällt immer hinten runter. Der gehört dann mir.", "Schwarz ist nicht verbrannt. Schwarz ist kräftig."]
+        Haltung::Fegen => &[
+            "Morgen bin ich bestimmt vor dem Dreck wieder hier.",
+            "Wer fegt eigentlich beim Vogt?",
+            "Seit einer Stunde fegen der Nachbar und ich uns den Dreck gegenseitig vor die Tür.",
+        ],
+        Haltung::Schoepfen => &[
+            "Ich möcht lieber gar nicht wissen, was da unten im Wasser schwimmt.",
+            "Seit Ostern will ich schon das Loch in dem Eimer flicken.",
+            "Wenn ich in den Brunnen rufe, krieg ich wenigstens Antwort.",
+        ],
+        Haltung::Giessen => &["Wenn’s schon nicht regnet, helf ich eben ein bisschen nach.", "Hoffentlich macht den Pflanzen das eiskalte Wasser nichts aus."],
+        Haltung::Trauern => {
+            &["Ich weiß noch, wie wir uns das letzte Ei geteilt haben.", "Ich komm immer noch her, um dir zu erzählen, was im Dorf passiert.", "So still war es hier noch nie."]
         }
-        Haltung::Kneten if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Backstube) => {
-            &["Mehl in der Nase. Jeden Tag Mehl in der Nase.", "Der Teig ruht. Einer muss ja.", "Hau ihn, sagt die Meisterin. Ich denk dabei an meinen Schwager."]
+        Haltung::Jaeten => &[
+            "Wenn man das Unkraut essen könnte, hätten wir mehr davon als vom Kohl.",
+            "Seit ich hier im Beet knie, knackt es beim Aufstehen auf beiden Seiten.",
+            "Hoffentlich hab ich jetzt nicht aus Versehen den Kohl rausgezogen!",
+        ],
+        Haltung::Saeen if feld => &["Eins für mich, eins für die Krähe.", "Die Krähe zählt mit.", "Jetzt kommt der Teil, den ich am besten kann, nämlich aufs Wachsen warten."],
+        Haltung::Sicheln if feld => &["Mein Rücken zählt mit.", "Ich bin froh, dass das Korn endlich reif ist.", "Da hat sich ja eine ganze Mäusefamilie im Korn versteckt!"],
+        Haltung::Kaufen => &[
+            "Was kostet das? Nein, was kostet es wirklich?",
+            "Letzte Woche hab ich für weniger Geld ein größeres Stück bekommen.",
+            "Ich hab daheim versprochen, dass ich heute bloß mal schaue.",
+        ],
+        Haltung::Verkaufen => {
+            &["So frisch wie das noch aussieht, glaubt mir kein Mensch, dass es von gestern ist!", "Anfassen kostet auch.", "Sag daheim, du hast mich übers Ohr gehauen."]
         }
-        Haltung::Tanzen => &["Mein Knie weiß noch nichts davon.", "Wer führt hier eigentlich?", "Das war kein Schritt, ich bin gestolpert. Aber schön."],
-        Haltung::Musizieren => &["Ich kann zwei Lieder. Das hier ist beide.", "Die Katze ist gegangen. Kein Geschmack.", "Lauter spielen, dann hört man die Fehler nicht."],
+        Haltung::Einschiessen | Haltung::Ausbacken => &[
+            "Machst du mir bitte die Ofentür zu, sobald das Brot drin ist?",
+            "Ich freu mich immer schon auf den Laib, der hinten runterfällt.",
+            "So dunkel mögen bei uns alle die Kruste, jedenfalls hoff ich das.",
+        ],
+        Haltung::Kneten if m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Backstube) => &[
+            "Wie krieg ich bloß das ganze Mehl wieder aus der Nase?",
+            "Ich würd mich auch gern so lang ausruhen dürfen wie der Teig.",
+            "Seit die Meisterin gesagt hat, ich soll den Teig hauen, denk ich dabei an meinen Schwager.",
+        ],
+        Haltung::Tanzen => &["Mein Knie weiß noch nichts davon.", "Wer führt hier eigentlich?", "Wenn ich beim Stolpern immer so elegant wär, könnt ich Tanzstunden geben."],
+        Haltung::Musizieren => &[
+            "Ich kann zwei Lieder und spiel aus Versehen immer beide gleichzeitig.",
+            "Die Katze ist mir mitten im Lied davongelaufen, dabei kam die schönste Stelle erst noch.",
+            "Lauter spielen, dann hört man die Fehler nicht.",
+        ],
         Haltung::Reden => &[
             "Und dann sagt sie zu mir ... nein, das kann ich nicht laut sagen.",
             "Hast du gehört? Der Vogt hat wieder im Stall geschlafen.",
-            "Ich will ja nichts sagen. Setz dich, das dauert.",
+            "Setz dich lieber hin, wenn ich dir das von Anfang an erzählen soll.",
             "Und der Ochse hat auch noch genickt!",
         ],
-        Haltung::Essen => &["Heiß! Heiß! Gut.", "Isst du das noch?", "Da schwimmt was. Ach, das soll so."],
-        Haltung::Trinken | Haltung::Anstossen => &["Eins noch. Das sag ich seit dreien.", "Auf den Wirt! Er schreibt es ja an.", "Wer morgen früh aufsteht, ist selber schuld."],
+        Haltung::Essen => {
+            &["Das riecht so gut, dass ich mir bestimmt gleich wieder die Zunge verbrenne.", "Isst du das noch?", "Gehört das, was da in der Suppe schwimmt, wirklich mit rein?"]
+        }
+        Haltung::Trinken | Haltung::Anstossen => {
+            &["Jetzt hab ich schon dreimal gesagt, dass ich bloß noch eins trinke.", "Auf den Wirt! Er schreibt es ja an.", "Wer morgen früh aufsteht, ist selber schuld."]
+        }
         Haltung::Frieren if welt.jahreszeit() != 3 => &["Klapper ich so laut?", "Wer war das? Wer lacht da?", "Halt mal meine Knie."],
         Haltung::Frieren => &["K-k-kalt.", "Meine Nase knistert.", "Wer hat den Winter bestellt?"],
         _ => &[],
@@ -286,51 +410,72 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     }
     if m.traegt.is_some() {
         return aus(&[
-            "Schwer? Nein. Ich atme immer so.",
+            "Ich schnauf doch immer so, auch wenn ich gar nichts trage!",
             "Wer hat das so weit weg gestellt?",
             "Mein Kreuz knackt im Takt.",
-            "Hinlegen darf ich es nicht. Dann bleib ich auch liegen.",
+            "Wenn ich das jetzt absetze, komm ich selber nicht mehr hoch.",
         ]);
     }
     // Nothing special in hand: the trade, the weather or the hour comes to mind.
     use Art::*;
     let mut kopf: Vec<&'static str> = match m.arbeit.and_then(|a| welt.bau(a)).map(|b| b.art) {
-        Some(Holzfaeller) => vec!["Ich red mit den Bäumen. Zum Abschied.", "Splitter Nummer vier. Ich sammle sie."],
-        Some(Foerster) => vec!["Der kleine da heißt Udo. Der wird mal ein Balken.", "Ich pflanz, die Holzfäller fällen. Wir reden nicht viel."],
+        Some(Holzfaeller) => {
+            vec!["Ich sag jedem Baum noch ein paar nette Worte, bevor ich ihn fälle.", "Wenn ich so weitermache, hab ich am Abend in jedem Finger einen Splitter."]
+        }
+        Some(Foerster) => {
+            vec!["Aus meinem kleinen Udo da drüben wird eines Tages ein prächtiger Balken.", "Ich wär den Holzfällern dankbar, wenn sie meine Bäumchen erst mal wachsen ließen."]
+        }
         Some(Saege) => vec!["Ich träum schon in Brettern.", "Ist die Säge aus? Bei mir sägt’s noch."],
         Some(Fischer) => vec!["Riech ich nach Fisch? Ich merk da nichts.", "Alle sitzen immer so weit weg von mir."],
-        Some(Steinbruch) => vec!["Der Berg ist härter. Aber ich bin sturer.", "Staub zum Frühstück, Staub zum Abendbrot."],
-        Some(Stollen) => vec!["Oben verlauf ich mich immer.", "Unten regnet es nie. Es tropft nur."],
-        Some(Bauernhof | Acker) => vec!["Zu nass, zu trocken. Irgendwas ist immer.", "Der Gockel und ich, wir mögen uns nicht."],
-        Some(Weide) => vec!["Eins, zwei, drei ... Mist, eingeschlafen.", "Das schwarze Schaf ist gar nicht so übel."],
-        Some(Muehle) => vec!["Ich puste bloß, wenn wer guckt.", "Klapp, klapp, klapp. Nachts hör ich es auch."],
-        Some(Backstube) => vec!["Um vier aufstehen. Wer hat sich das ausgedacht?", "Die Kruste war so gewollt."],
-        Some(Schmiede) => vec!["Alle wollen es gestern. Und billig.", "Heute nur drei Finger verbrannt. Guter Tag."],
-        Some(Salzerei) => vec!["Mir schmeckt nichts mehr. Alles zu fad.", "Fisch rein, Salz drauf, Deckel zu. Wie bei Onkel Gerold."],
-        Some(Braukeller) => vec!["Probieren ist Teil der Arbeit. Der größte.", "Das Bier wird gut. Hick."],
-        Some(Taverne) => vec!["Anschreiben? Bei dir? Nein.", "Der Letzte macht das Licht aus. Der Letzte schläft aber schon."],
-        Some(Karrenschuppen) => vec!["Links zieht er. Also lauf ich rechts.", "Bergab geht es von allein. Das ist ja das Schlimme."],
-        Some(Ochsenstall) => vec!["Der Ochse heißt Herbert. Er weiß es nur nicht.", "Hü! Hott! Bitte?"],
-        Some(Wachturm) => vec!["Halt, wer da? Ach, mein Fuß.", "Alles ruhig. Zu ruhig. Oder ich bin eingenickt.", "Der Spieß juckt. Oder ich."],
-        _ => vec!["Heute pack ich an. Sag mir nur nicht, wo.", "Ich halt hier alles zusammen. Die Tür zum Beispiel."],
+        Some(Steinbruch) => vec!["Der Berg ist zwar härter als ich, aber ich bin sturer.", "Den Staub vom Steinbruch schmeck ich noch beim Abendbrot."],
+        Some(Stollen) => vec!["Oben verlauf ich mich immer.", "Wenn’s hier unten nur ein bisschen stärker tropfen würde, könnt man’s schon Regen nennen."],
+        Some(Bauernhof | Acker) => vec!["Kaum ist der Acker endlich trocken, wünsch ich mir schon wieder Regen.", "Der Gockel und ich, wir mögen uns nicht."],
+        Some(Weide) => vec!["Wie soll ich denn die Schafe alle zählen, wenn ich dabei immer einschlafe?", "Das schwarze Schaf ist gar nicht so übel."],
+        Some(Muehle) => vec!["Ich puste bloß, wenn wer guckt.", "Sogar im Schlaf hör ich noch die Mühle klappern."],
+        Some(Backstube) => vec!["Wer hat sich das bloß ausgedacht, dass ein Bäcker um vier aufstehen muss?", "Die Kruste war so gewollt."],
+        Some(Schmiede) => vec![
+            "Am liebsten hätten sie ihr Werkzeug schon gestern gehabt und möglichst umsonst.",
+            "Ich wär schon froh, wenn ich mir heut mal keinen Finger an der Esse verbrenne.",
+        ],
+        Some(Salzerei) => vec!["Seit ich den ganzen Tag Fisch einsalze, schmeckt mir daheim alles zu fad.", "Das mit dem Einsalzen hat mir mein Onkel Gerold beigebracht."],
+        Some(Braukeller) => vec!["Ich nehm mir beim Brauen besonders viel Zeit fürs Probieren.", "Wenn das Bier so gut wird, wie es riecht, behalt ich ein Fass für mich."],
+        Some(Taverne) => {
+            vec!["Bevor ich dir wieder was anschreibe, würd ich gern das Geld vom letzten Mal sehen.", "Wer macht denn jetzt das Licht aus, wenn der letzte Gast schon schläft?"]
+        }
+        Some(Karrenschuppen) => {
+            vec!["Wenn ich rechts neben dem Karren lauf, zieht er mir immer nach links.", "Bergab macht mir der Karren am meisten Sorgen, weil er da ganz von allein fährt."]
+        }
+        Some(Ochsenstall) => {
+            vec!["Ich nenn meinen Ochsen Herbert und hoff, dass er irgendwann drauf hört.", "Würdest du jetzt bitte den Karren ziehen, bevor ich dich auch noch anschieben muss?"]
+        }
+        Some(Wachturm) => vec![
+            "Eben hätt ich vor Schreck fast meinen eigenen Fuß nach dem Namen gefragt.",
+            "Bei so viel Ruhe auf der Wache muss ich aufpassen, dass ich nicht einnicke.",
+            "Ausgerechnet da, wo der Spieß an der Schulter liegt, juckt es mich.",
+        ],
+        _ => vec!["Ich würd ja gleich mit anpacken, wenn ich wüsste, wo ich anfangen soll.", "Wenn ich euch schon die Tür aufhalte, könnt ihr mich doch wenigstens grüßen."],
     };
     let (zeit, stunde) = (welt.jahreszeit(), welt.stunde());
     if regen && zeit != 3 {
-        kopf.extend(["Schönes Wetter. Für Enten.", "Meine Schuhe schmatzen.", "Das hört gleich auf. Hat mein Vater auch gesagt, eine Woche lang."]);
+        kopf.extend([
+            "Bei dem Wetter wär ich lieber eine Ente.",
+            "Meine Schuhe schmatzen.",
+            "Mein Vater hat bei so einem Regen eine Woche lang versprochen, dass es gleich aufhört.",
+        ]);
     } else {
         kopf.extend(
             [
-                ["Die Vögel sind wieder da. Um halb fünf.", "Alles blüht. Meine Nase auch."],
-                ["Ich wohn jetzt im Bach. Bis Herbst.", "Im Sommer ruh ich. Auf Vorrat für den Winter."],
-                ["Blätter fegen, während sie fallen. Mein Leben.", "Es riecht nach Regen. Oder nach Ottmar."],
-                ["Mein Atem war vor mir da.", "Früher lag mehr Schnee. Und wir auch, drunter."],
+                ["Die Vögel könnten im Frühling ruhig etwas später anfangen zu singen als um halb fünf.", "Sobald die ersten Blumen blühen, fängt auch meine Nase an zu kitzeln."],
+                ["Bei der Hitze würd ich am liebsten bis zum Herbst im Bach sitzen bleiben.", "Ich ruh mich im Sommer schon mal für die ganze Arbeit im Winter aus."],
+                ["Könnten die Blätter mit dem Fallen bitte warten, bis ich fertig gefegt hab?", "Wenn ich mich auf meine Nase verlassen kann, regnet’s bald."],
+                ["Mein Atem war vor mir da.", "Als wir klein waren, konnten wir uns noch ganz im Schnee verstecken."],
             ][zeit as usize % 4],
         );
     }
     if !(5.5..20.5).contains(&stunde) {
-        kopf.extend(["Pst. Alles schläft. Fast alles.", "Was hat da geraschelt? Hoffentlich ich."]);
+        kopf.extend(["Jetzt muss ich leise sein, damit die anderen noch ein bisschen schlafen können.", "Hoffentlich war ich das selbst, als es da hinten geraschelt hat."]);
     } else if stunde < 8. {
-        kopf.push("Ich bin schon wach. Frag bitte nichts.");
+        kopf.push("Ich bin schon wach, aber mit den Fragen warte bitte noch ein Weilchen.");
     }
     // Everybody has one thing on their mind, whatever the weather. It weighs as much as all the rest.
     let eigen = TICKS[m.id as usize % TICKS.len()];
@@ -339,57 +484,105 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
 /// What somebody comes back to again and again.
 const TICKS: [[&str; 3]; 20] = [
     [
-        "Ich zähl Schritte. Von daheim bis hier sind es viele.",
-        "Heute waren es zwei Schritte mehr. Einer hat das Dorf verschoben.",
-        "Beim Zählen bin ich in den Bach gelaufen. Bei vierzig.",
+        "Ich komm beim Schrittezählen kaum hinterher, so weit hab ich’s von zu Hause.",
+        "Heute hab ich zwei Schritte mehr gebraucht als sonst, wer hat denn das Dorf verschoben?",
+        "Genau beim vierzigsten Schritt bin ich in den Bach gelaufen.",
     ],
-    ["Mein Huhn heißt Frau Schmidt. Wir siezen uns.", "Frau Schmidt schaut heute streng.", "Frau Schmidt hat ein Ei gelegt. Ich hab gratuliert."],
-    ["Mein linkes Knie sagt Regen.", "Das rechte Knie sagt Sonne. Die zwei reden nicht mehr.", "Heut sagt das Knie gar nichts. Das macht mir Angst."],
-    ["Ich hab eine Erfindung. Es ist ein Eimer, aber unten offen.", "Die Erfindung ist fertig. Sie macht jetzt auch die Füße nass.", "Räder unter Kühe. Denk mal drüber nach."],
+    ["Mein Huhn heißt Frau Schmidt und wir sind immer noch nicht beim Du.", "Frau Schmidt schaut heute streng.", "Ich hab Frau Schmidt heute zu ihrem ersten Ei gratuliert."],
     [
-        "Mein Vetter hat einen Turm gesehen. Der war doppelt so hoch wie der höchste.",
-        "Mein Vetter kennt den König. Der König weiß es nur nicht.",
-        "Mein Vetter hat gesagt, er kommt. Das war vor sechs Jahren.",
+        "Mein linkes Knie sagt Regen.",
+        "Mein rechtes Knie sagt Sonne, aber das linke ist da ganz anderer Meinung.",
+        "Wenn mein Knie gar kein Wetter vorhersagt, werd ich erst recht nervös.",
     ],
     [
-        "Ich sammle Steine. Der hier ist rund. Der andere auch.",
-        "Einer hat meinen Stein ausgetauscht. Der hier schaut anders.",
-        "Siebenundvierzig Steine. Meine Familie weiß von zwölf.",
+        "Was meint ihr zu meiner neuen Erfindung, einem Eimer ohne Boden?",
+        "An meiner Erfindung muss ich wohl noch arbeiten, jetzt krieg ich nasse Füße.",
+        "Stell dir mal vor, wie schnell die Kühe mit Rädern unter den Füßen wären!",
+    ],
+    [
+        "Der Turm, den mein Vetter gesehen hat, wird jedes Mal höher, wenn er davon erzählt.",
+        "Mein Vetter kennt den König, aber ob der König auch meinen Vetter kennt?",
+        "Seit sechs Jahren wart ich jetzt schon auf den versprochenen Besuch von meinem Vetter.",
+    ],
+    [
+        "Ich hätt gern noch einen runden Stein für meine Sammlung.",
+        "Hat jemand meinen Stein vertauscht? Ich könnt schwören, der sah gestern anders aus.",
+        "Von meinen siebenundvierzig Steinen kennt meine Familie erst zwölf.",
     ],
     [
         "Ich glaub, der Mond schaut nur bei uns rein.",
-        "Die Sonne ist jeden Tag dieselbe. Ich hab ein Zeichen gemacht.",
-        "Wohin geht die Sonne? Hinter den Zaun vom Nachbarn. Typisch.",
+        "Ich hab mir ein Zeichen an der Sonne gemerkt, damit ich sie morgen wiedererkenne.",
+        "Wieso muss die Sonne ausgerechnet hinter dem Zaun vom Nachbarn untergehen?",
     ],
-    ["Ich ess alles. Nur nicht nacheinander.", "Es gibt heute Suppe. Ich hab drei Häuser weit gerochen.", "Hunger hab ich nicht. Ich ess nur vor."],
-    ["Die Ziege hat mich nachgemacht. Alle haben gelacht. Auch die Ziege.", "Ich übe Ziegenblick. Schau.", "Die Ziege gewinnt beim Anstarren. Noch."],
-    ["Psst. Sag keinem, dass ich nichts weiß.", "Ich hab ein Geheimnis. Leider vergessen.", "Du hast nichts gesehen. Was war es denn?"],
     [
-        "Ich grüß jeden Baum. Bei zweien bin ich nicht sicher, ob sie mich mögen.",
-        "Der krumme Baum hat heute nicht gerauscht. Bestimmt was Persönliches.",
-        "Bäume hören gut zu. Und sie erzählen es nur den Spechten.",
+        "Am liebsten hätt ich von allem ein bisschen auf einmal auf dem Teller.",
+        "Dass es heute Suppe gibt, hab ich schon drei Häuser weiter gerochen.",
+        "Ich ess schon mal ein bisschen, bevor ich nachher wieder Hunger krieg.",
     ],
-    ["Ich bin in Eile. Ich weiß nur noch nicht, wohin.", "Ich war schon da. Jetzt muss ich zurück und losgehen.", "Schnell, schnell! ... Wie bitte? Nein, nur so."],
-    ["Früher war ich größer. Das kommt vom Tragen.", "Mein Vater war so groß, der hat sich im Freien gebückt.", "Ich steh gerade. Das Gelände ist schief."],
-    ["Ich hab heute schon dreimal geniest. Einer denkt an mich. Einer mit Pfeffer.", "Hatschi. Das war keine Meinung.", "Gesundheit hat keiner gesagt. Ich merk mir das."],
     [
-        "Bei uns daheim spukt es. Es räumt aber nichts auf.",
-        "Der Geist hat heut die Tür zugemacht. Endlich einer, der dran denkt.",
-        "Ich stell ihm Milch hin. Morgens ist sie weg, und die Katze schaut fromm.",
+        "Als die Ziege mich nachgemacht hat, musste sogar ich mitlachen.",
+        "Schau mal, krieg ich den Blick von der Ziege schon hin?",
+        "Eines Tages halt ich beim Anstarren länger durch als die Ziege.",
     ],
-    ["Ich dichte. Auf Kohl reimt sich nichts Schönes.", "Mein Gedicht hat jetzt zwei Zeilen. Die zweite ist die erste.", "Ziege. Fliege. Liege. Es wird."],
-    ["Mein Hut hat eine Seite für Sonntag. Welche, sag ich nicht.", "Unter dem Hut ist noch ein Hut. Man weiß nie.", "Ohne Hut erkennt mich keiner. Mit Hut grüßen sie den Hut."],
-    ["Ich kann rückwärts reden. Aber nur Otto.", "Anna geht auch.", "Heute hab ich rückwärts gedacht. Ich bin wieder bei gestern."],
     [
-        "Der Wind und ich haben ausgemacht: Er lässt mir den Zaun, ich lass ihm die Wäsche.",
+        "Verrat bloß keinem, dass ich selber nichts davon weiß.",
+        "Ich würd dir mein Geheimnis ja erzählen, wenn ich mich bloß noch dran erinnern könnte.",
+        "Wenn dich jemand fragt, hast du doch bestimmt nichts gesehen, oder?",
+    ],
+    [
+        "Ich grüß jeden Baum, auch wenn ich bei zweien nicht so recht weiß, ob sie mich mögen.",
+        "Ob der krumme Baum was gegen mich hat, weil er heut gar nicht gerauscht hat?",
+        "Den Bäumen kann ich alles erzählen, die verraten’s höchstens den Spechten.",
+    ],
+    [
+        "Wenn ich mich doch nur erinnern könnte, wohin ich’s so eilig hatte!",
+        "Vor lauter Eile bin ich schon wieder am Ziel vorbeigelaufen.",
+        "Ich lauf gern ein bisschen schneller, dann fragen die Leute, was es Neues gibt.",
+    ],
+    [
+        "Vom vielen Schleppen bin ich bestimmt schon ein Stück kleiner geworden.",
+        "Mein Vater war so groß, der hat sich im Freien gebückt.",
+        "Von hier aus sieht man doch, wie schief der Boden unter meinen Füßen ist!",
+    ],
+    [
+        "So oft wie ich heut niesen muss, denkt bestimmt jemand mit einer Pfeffermühle an mich.",
+        "Ich musste doch bloß niesen, das war kein Widerspruch!",
+        "Einer von euch hätte mir ruhig Gesundheit wünschen können.",
+    ],
+    [
+        "Wenn der Geist schon bei uns wohnt, könnte er auch mal beim Aufräumen helfen.",
+        "Wenigstens denkt unser Hausgeist daran, die Tür hinter sich zuzumachen.",
+        "Wenn morgens die Milch für den Geist weg ist, schaut die Katze immer besonders unschuldig.",
+    ],
+    [
+        "Fällt dir für mein Gedicht ein schönes Wort ein, das sich auf Kohl reimt?",
+        "Die erste Zeile von meinem Gedicht gefällt mir so gut, dass ich sie gleich noch mal nehme.",
+        "Seit mir zur Ziege die Fliege eingefallen ist, komm ich mit dem Dichten richtig voran.",
+    ],
+    [
+        "Welche Seite vom Hut ich sonntags nach vorn dreh, verrat ich euch nicht.",
+        "Ich trag vorsichtshalber zwei Hüte, falls der Wind mir den ersten vom Kopf weht.",
+        "Manchmal glaub ich, die Leute grüßen bloß meinen Hut, ohne den erkennt mich ja keiner.",
+    ],
+    [
+        "Ich kann den Namen Otto schon genauso schnell rückwärts sagen wie vorwärts.",
+        "Mit Anna klappt das Rückwärtssprechen auch schon.",
+        "Ich hab heute so lang rückwärts gedacht, bis ich wieder bei gestern war.",
+    ],
+    [
+        "Ich hab mit dem Wind abgemacht, dass er die Wäsche kriegt, wenn er mir den Zaun lässt.",
         "Der Wind hält sich nicht an Abmachungen.",
-        "Zaun weg, Wäsche da. Er hat das falsch verstanden.",
+        "Jetzt hat der Wind den Zaun mitgenommen, dabei hatte ich ihm doch die Wäsche versprochen!",
     ],
-    ["Ich hab vor nichts Angst. Außer vor Gänsen.", "Eine Gans hat mich angesehen. Ich geh heute außen herum.", "Da war sie wieder. Sie hat Freunde mitgebracht."],
+    [
+        "Wenn mich jemand fragt, wovor ich Angst hab, fallen mir eigentlich bloß Gänse ein.",
+        "Seit mich die Gans so angeschaut hat, geh ich lieber außen herum.",
+        "Heute hat die Gans auch noch ihre Freunde mitgebracht!",
+    ],
 ];
 /// What somebody with a spear says while it is loud.
 pub fn im_kampf(id: u32) -> &'static str {
-    ["Jetzt nicht!", "Der hat angefangen!", "Ich hab ihn! Oder er mich!", "Mein Fuß! Nein, seiner. Gut."][id as usize % 4]
+    ["Jetzt nicht, ich muss mich wehren!", "Wir werden angegriffen!", "Ich kämpfe noch!", "Ich kann jetzt nicht weg, hier wird gekämpft!"][id as usize % 4]
 }
 /// What the others call somebody who has come through a few nights like that.
 pub fn beiname(siege: u8, id: u32) -> Option<&'static str> {

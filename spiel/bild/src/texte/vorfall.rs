@@ -3,16 +3,16 @@ use super::*;
 
 pub fn bitte(a: Anliegen) -> &'static str {
     match a {
-        Anliegen::Dach => "Will ein Haus",
-        Anliegen::Holz => "Braucht Brennholz",
-        Anliegen::Essen => "Hat Hunger",
-        Anliegen::Speise(_) => "Will etwas anderes essen",
-        Anliegen::Bier => "Will Bier",
-        Anliegen::Tuch => "Will Tuch",
-        Anliegen::Werkzeug => "Braucht Werkzeug",
-        Anliegen::Wache => "Will eine Wache",
-        Anliegen::Weg => "Will einen Weg vor der Tür",
-        Anliegen::Fest => "Will ein Fest",
+        Anliegen::Dach => "Die Familie braucht ein Wohnhaus.",
+        Anliegen::Holz => "Die Familie braucht Brennholz.",
+        Anliegen::Essen => "Die Familie hat Hunger.",
+        Anliegen::Speise(_) => "Die Familie wünscht sich anderes Essen.",
+        Anliegen::Bier => "Die Familie bittet um Bier.",
+        Anliegen::Tuch => "Die Familie braucht Tuch.",
+        Anliegen::Werkzeug => "Die Familie braucht Werkzeug.",
+        Anliegen::Wache => "Die Familie wünscht sich eine Wache.",
+        Anliegen::Weg => "Die Familie wünscht sich einen Weg vor dem Haus.",
+        Anliegen::Fest => "Die Familie möchte ein Fest feiern.",
     }
 }
 /// What they say at the gate. Whoever comes with the same thing again knows it.
@@ -22,7 +22,7 @@ pub fn bittet(welt: &Welt, b: &regeln::wunsch::Bitte) -> String {
         0 => satz.into(),
         _ => format!(
             "{} {satz}",
-            ["Ich schon wieder.", "Man kennt mich ja.", "Nicht erschrecken, wieder ich.", "Wie letztes Mal, nur dringender."][b.id as usize % if b.mal > 1 { 3 } else { 4 }]
+            ["Ich bin’s schon wieder.", "Ihr kennt mich ja.", "Nicht erschrecken, ich bin’s wieder.", "Ich frag noch einmal."][b.id as usize % if b.mal > 1 { 3 } else { 4 }]
         ),
     }
 }
@@ -32,43 +32,65 @@ fn bittet_um(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
     let kann = welt.wer(wer).and_then(|m| m.arbeit).and_then(|b| welt.bau(b)).map(|b| b.art);
     match (a, kann) {
         (Anliegen::Speise(Ware::Fisch | Ware::Salzfisch), Some(Art::Fischer | Art::Salzerei)) => {
-            return "Den ganzen Tag hab ich Fisch in der Hand. Abends ist Kohl auf dem Teller. Erklär mir das.";
+            return "Darf ich heut auch mal Fisch mit heimnehmen? Ich hätt gern mal was anderes als Kohl auf dem Teller.";
         }
-        (Anliegen::Speise(Ware::Brot), Some(Art::Backstube | Art::Muehle)) => return "Ich mach Brot für alle. Bei uns daheim gibt es die Krümel.",
-        (Anliegen::Bier, Some(Art::Taverne | Art::Braukeller)) => return "Unten gluckert es, und oben sitz ich trocken. Das ist doch kein Beruf.",
+        (Anliegen::Speise(Ware::Brot), Some(Art::Backstube | Art::Muehle)) => return "Ich arbeite den ganzen Tag fürs Brot und würd abends so gern einen Laib mit heimnehmen.",
+        (Anliegen::Bier, Some(Art::Taverne | Art::Braukeller)) => return "Wenn ich den ganzen Tag Bier gebraut hab, möcht ich abends auch mal einen Krug davon trinken.",
         (Anliegen::Holz, Some(Art::Holzfaeller | Art::Saege | Art::Foerster)) => return "Herrschaft, darf ich heut ein Scheit mit heimnehmen? Wir frieren.",
-        (Anliegen::Werkzeug, Some(Art::Schmiede)) => return "Ich steh in der Schmiede und hau mit einem Stein. Sag es keinem.",
-        (Anliegen::Tuch, Some(Art::Weide)) => return "Darf ich beim nächsten Schaf die Ärmel dranlassen?",
-        (Anliegen::Wache, Some(Art::Wachturm)) => return "Allein bewachen ist schwer. Hinten bin ich blind.",
+        (Anliegen::Werkzeug, Some(Art::Schmiede)) => return "Könnt Ihr uns neues Werkzeug für die Schmiede besorgen? Mit meinem Hammer trau ich mich kaum zuzuschlagen.",
+        (Anliegen::Tuch, Some(Art::Weide)) => return "Habt Ihr ein bisschen Tuch für uns übrig? Ich würd den Kindern gern neue Kleider nähen.",
+        (Anliegen::Wache, Some(Art::Wachturm)) => return "Könnt Ihr mir noch jemanden zur Wache schicken? Ich kann doch nicht überall zugleich sein.",
         _ => {}
     }
     match a {
         Anliegen::Dach => w(&[
-            "In der Halle schnarcht einer wie ein Ochse. Ein Haus, bitte.",
-            "Ein Haus, oder wir ziehen zu meiner Schwiegermutter. Das wollen wir alle nicht.",
-            "Vier in einem Bett. Und zwei davon treten.",
+            "Könnten wir bald ein eigenes Haus bekommen? Bei dem Geschnarche hier mach ich nachts kein Auge zu.",
+            "Hättet Ihr ein Wohnhaus für uns, bevor meine Schwiegermutter uns alle bei sich einquartiert?",
+            "Wir liegen zu viert in einem Bett und zwei treten im Schlaf. Hättet Ihr ein Haus für uns?",
         ]),
-        Anliegen::Holz => w(&["Unser Ofen ist aus. Holz, bitte!", "Gestern haben wir den Schemel verheizt. Er war noch gut."]),
-        Anliegen::Essen => w(&["Der Hund guckt mich schon so an.", "Wir hatten heute Wasser. Mit nichts.", "Mein Magen redet lauter als meine Schwiegermutter."]),
-        Anliegen::Speise(Ware::Brot) => w(&["Kohl. Kohl. Kohl. Einmal Brot, bitte!", "Herrschaft, Brot! Die Kruste tät’s schon."]),
-        Anliegen::Speise(Ware::Fisch) => w(&["Fisch wär schön. Der Kohl spricht nachts mit mir.", "Der Fischer lässt mich am Korb riechen. Ich möcht mal reinbeißen."]),
-        Anliegen::Speise(_) => w(&["Immer dasselbe. Sogar die Schweine haben sich beschwert.", "Was die anderen da kochen, riecht bis zu uns. Das ist Folter."]),
-        Anliegen::Bier => w(&["Nüchtern sieht das Dorf ganz anders aus.", "Ich singe auch nicht. Versprochen. Nur ein Bier!"]),
-        Anliegen::Tuch => w(&["Mein Rock besteht aus Löchern mit etwas Rand.", "Der Pfarrer schaut weg, wenn ich komme. Es liegt am Rock."]),
-        Anliegen::Werkzeug => w(&["Mein Hammer ist jetzt ein Stiel.", "Die Säge hat noch einen Zahn. Ich nenne ihn Otto."]),
-        Anliegen::Wache => w(&["Die Räuber wissen jetzt, wo mein Bett steht.", "Ein Turm mit jemandem drauf. Und bitte einem, der wach ist."]),
+        Anliegen::Holz => w(&["Unser Ofen ist aus. Könnt Ihr uns Holz bringen lassen?", "Wir haben schon den Schemel verheizt und brauchen dringend Brennholz."]),
+        Anliegen::Essen => w(&[
+            "Wir haben Hunger. Könnt Ihr uns helfen?",
+            "Bei uns ist der Topf leer. Habt Ihr was zu essen für uns?",
+            "Wir werden zu Hause nicht satt. Lasst uns bitte Essen bringen.",
+        ]),
+        Anliegen::Speise(Ware::Brot) => w(&["Könnten wir mal Brot zum Kohl haben?", "Könnten wir ein bisschen Brot haben? Ich mag die knusprige Kruste am liebsten."]),
+        Anliegen::Speise(Ware::Fisch) => w(&[
+            "Könnten wir heut mal Fisch essen? Ich kann den Kohl bald nicht mehr sehen.",
+            "Wenn der Fischer mit seinem Korb vorbeikommt, krieg ich immer so Lust auf Fisch. Habt Ihr welchen für uns?",
+        ]),
+        Anliegen::Speise(_) => w(&[
+            "Hättet Ihr mal was anderes für uns zu essen? Ich weiß schon beim Aufwachen, was mittags im Topf ist.",
+            "Könnten wir mal was anderes essen? Was die Nachbarn kochen, riecht bis zu uns.",
+        ]),
+        Anliegen::Bier => w(&["Dürft ich mir nach der Arbeit auch mal ein Bier gönnen?", "Wenn ich ein Bier krieg, versprech ich Euch auch, dass ich heut nicht singe."]),
+        Anliegen::Tuch => w(&[
+            "Ich bräuchte Tuch für einen neuen Rock, am alten weiß ich schon gar nicht mehr, wo ich noch flicken soll.",
+            "Könnt Ihr mir etwas Tuch geben? Ich hätt sonntags gern wieder was Ordentliches zum Anziehen.",
+        ]),
+        Anliegen::Werkzeug => w(&[
+            "Ich brauch neues Werkzeug, von meinem Hammer ist mir bloß der Stiel geblieben.",
+            "Habt Ihr neues Werkzeug für mich? Den letzten Zahn an meiner Säge hab ich schon Otto getauft.",
+        ]),
+        Anliegen::Wache => w(&[
+            "Ich würd nachts gern wieder ruhig schlafen. Könnt Ihr jemanden zur Wache einteilen?",
+            "Könnt Ihr eine Wache auf den Turm stellen, damit wir die Räuber rechtzeitig sehen?",
+        ]),
         Anliegen::Weg => w(&[
-            "Schau dir meine Schuhe an. Das Braune ist kein Leder.",
-            "Vor unserer Tür steckt seit gestern ein Schuh. Und der gehört mir.",
-            "Herrschaft, seit zwei Tagen geh ich barfuß zum Weg. Legt uns Kies vor die Tür. Ich hätt die Schuhe gern wieder.",
+            "Legt uns doch einen Weg vor die Tür, damit ich nicht den ganzen Schlamm ins Haus trag.",
+            "Gestern bin ich im Schlamm vor der Haustür stecken geblieben. Könnt Ihr uns da einen Weg anlegen?",
+            "Könnt Ihr den Weg vor unserer Tür mit Kies befestigen? Ich hab schon wieder einen Schuh im Schlamm verloren.",
         ]),
-        Anliegen::Fest => w(&["Wann haben wir zuletzt getanzt? Mein Knie weiß es nicht mehr.", "Ein Fass Wein und eine Fiedel. Mehr verlange ich nicht. Gut, zwei Fass."]),
+        Anliegen::Fest => w(&[
+            "Wann feiern wir denn endlich wieder ein Fest? Ich würd so gern mal wieder tanzen.",
+            "Ich hab beim letzten Fest meinen Tanz versprochen und wart seither auf das nächste. Wann ist es denn so weit?",
+        ]),
     }
 }
 /// The slip that says somebody has a story.
 pub(super) fn anlass(s: Sache, nr: u8, n: &str) -> String {
     match s {
-        Sache::Herold => format!("{n} schickt einen Boten"),
+        Sache::Herold => format!("{n} schickt einen Boten. Hör dir den Auftrag an."),
         _ => geschichten::zettel(s, nr, n),
     }
 }
@@ -76,19 +98,19 @@ pub(super) fn ausgang(s: Sache, nr: u8, n: &str, k: i32) -> Option<(&'static str
     let zeile = |o, b: &str, t: String, schlimm| Some((o, b.to_string(), t, schlimm));
     if s == Sache::Herold {
         return match k {
-            0 => zeile("grund", "wortbruch", format!("{n} fragt jetzt woanders"), true),
-            2 => zeile("grund", "wort", format!("{n} zahlt mehr. Unter Tränen."), false),
-            3 => zeile("grund", "wortbruch", format!("{n} nennt uns Krämer"), true),
-            _ => zeile("grund", "wort", format!("{n} hat unser Wort"), false),
+            0 => zeile("grund", "wortbruch", format!("Du hast den Auftrag von {n} abgelehnt."), true),
+            2 => zeile("grund", "wort", format!("{n} zahlt für den Auftrag mehr. Du hast ihn angenommen."), false),
+            3 => zeile("grund", "wortbruch", format!("{n} lehnt deine Forderung nach mehr Geld ab. Der Auftrag entfällt."), true),
+            _ => zeile("grund", "wort", format!("Du hast den Auftrag von {n} angenommen."), false),
         };
     }
     if let (Sache::Einkauf, Some(w)) = (s, Ware::ALLE.get(k as usize)) {
-        return zeile("ware", &crate::tafel::schluessel(w.name()), format!("{} steht auf dem Zettel", w.name()), false);
+        return zeile("ware", &crate::tafel::schluessel(w.name()), format!("Du hast für den nächsten Markt die Ware „{}“ bestellt.", w.name()), false);
     }
     let t = geschichten::ausgang(s, nr, n, k)?;
     match (s, k) {
         _ if t.contains(" Taler") => zeile("ware", "taler", t, false),
-        _ if t.contains("+3 Fisch") => zeile("ware", "fisch", t, false),
+        (Sache::Klein(35), 0) => zeile("ware", "fisch", t, false),
         (Sache::Fremder(Fremd::Pilger), 2) => zeile("knopf", "schuerfer", t, false),
         (Sache::Morgenplan, 0..=2) => zeile("ware", ["stamm", "fisch", "bretter"][k as usize], t, false),
         (Sache::Nachtwache, 0..=2) => zeile("knopf", "wache", t, false),
@@ -125,74 +147,53 @@ pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
     let t = match a.ziel {
         Ziel::Waren(w, _) => match w {
             Ware::Bretter | Ware::Stein | Ware::Stamm => [
-                "{h} hat eine neue Brücke gebaut. Quer zum Fluss wäre besser gewesen. {m} für den zweiten Versuch!",
-                "Der Kapelle von {h} fehlt das Dach. Der Wind hat es, und er gibt es nicht her. {m}!",
-                "{h} baut einen Turm. Höher als eurer, sagt er. Dafür braucht er {m}. Von euch.",
+                "Für die zweite Brücke braucht {h} noch {m}. Könnt Ihr uns damit aushelfen?",
+                "Der Wind hat uns das Kapellendach abgedeckt und nun bittet {h} um {m} fürs neue Dach.",
+                "{h} braucht {m} für den Turm und will unbedingt höher bauen als Ihr.",
             ][g],
             Ware::Brennholz => [
-                "{h} heizt zu wenig, hat der Arzt gesagt. Dann hat er sich eine Decke genommen. {m}, bitte!",
-                "Der Ofen im Schloss von {h} ist aus. {m}, ich trag schon den Vorhang!",
-                "{h} hat seine Möbel verheizt. Zuletzt den Stuhl, auf dem er saß. {m}!",
+                "{h} bittet um {m} zum Heizen, bei uns friert inzwischen sogar der Bader beim Hausbesuch.",
+                "Könnt Ihr {h} zum Heizen {m} schicken? Wir sitzen schon mit Mänteln im Schloss.",
+                "{h} bittet Euch um {m}, damit wir den Ofen wieder anheizen können.",
             ][g],
             Ware::Werkzeug => jetzt(
                 [
-                    "{h} hat allen Schaufeln versprochen und keine Schaufeln. {m}!",
-                    "Bei {h} graben sie mit Löffeln. Seit dem Frühling. {m}, schnell!",
-                    "Der Schmied von {h} hat geheiratet und arbeitet nicht mehr. {m}!",
+                    "{h} braucht {m}, damit die Leute endlich mit der Arbeit anfangen können.",
+                    "Könnt Ihr {h} zum Graben {m} schicken? Bei uns streiten sie sich schon um die letzte Schaufel.",
+                    "{h} möchte für die Werkstatt {m} bei Euch bestellen.",
                 ],
                 g,
             ),
             Ware::Bier => [
-                "{h} feiert Taufe. Das Kind trinkt Milch, die Gäste nicht. {m}!",
-                "Drei Vettern von {h} kommen zu Besuch. Sie bleiben, bis das Fass leer ist. {m}, dann geht es schneller.",
-                "Der Keller von {h} stand unter Wasser. Jetzt steht das Wasser unter Bier. {m}!",
+                "{h} bittet um {m} für die Taufe. Die Verwandtschaft will doch auf das Kind anstoßen.",
+                "{h} bestellt {m} für die Verwandtschaft, die bleibt doch immer länger als angekündigt.",
+                "{h} würde gern den Keller wieder auffüllen. Könnt Ihr uns {m} liefern?",
             ][g],
             _ => [
-                "Bei {h} haben sie sich bei der Ernte verzählt. Beim Zehnten leider nicht. {m}, bitte!",
-                "{h} hat hundert Gäste geladen und für zwanzig gekocht. {m}!",
-                "Die Mäuse von {h} sind dick und die Leute dünn. {m}, damit es sich wieder dreht.",
+                "Für die Vorratskammer hätte {h} gern {m} von Euch.",
+                "Wir haben für viel weniger Gäste gekocht, als jetzt vor der Tür stehen. {h} bittet deshalb um {m}.",
+                "{h} braucht {m} für die Vorratskammer, weil sich die Mäuse über unser Essen hergemacht haben.",
             ][g],
         },
         Ziel::Fest => [
-            "{h} will euch besuchen, in höchstens {t} Tagen. Er hat gehört, hier wird gefeiert. Bitte feiert dann auch!",
-            "{h} hat daheim Streit und braucht dringend ein Fest. Wo, ist ihm gleich. Hauptsache, weit weg.",
-            "{h} hat ein neues Lied gelernt und keinen, der es hören will. Macht ein Fest in {t} Tagen, er kommt!",
+            "Könnt Ihr für {h} in den nächsten {t} Tagen ein Fest geben? Ich hab schon von Euren Festen geschwärmt.",
+            "{h} würde gern bei Euch mitfeiern. Könnt Ihr in den nächsten {t} Tagen ein Fest ausrichten?",
+            "{h} bittet um ein Fest in den nächsten {t} Tagen und ich üb schon das neue Lied dafür.",
         ][g],
         Ziel::Lager(_) => [
-            "Räuber haben {h} die Kutsche geklaut. Er saß noch drin. Räumt ihr Lager in {o} aus!",
-            "In {o} winken die Räuber, wenn {h} vorbeifährt. Mit seinem Hut. Räumt ihr Lager!",
-            "{h} traut sich nicht mehr durch {o}. Er sagt, es ist das Knie. Es sind die Räuber.",
+            "Räumt bitte für {h} das Räuberlager in {o}, damit wir wieder sicher durchkommen.",
+            "{h} bittet Euch, die Räuber aus ihrem Lager in {o} zu vertreiben.",
+            "{h} traut sich wegen der Räuber nicht durch {o}. Räumt bitte ihr Lager.",
         ][g],
         Ziel::Burg(_) => [
-            "{h} hat gewettet, dass ihr eure Burg nie weiterbaut. Um sein Pferd. Er gönnt es dem anderen nicht.",
-            "{h} will seinem Sohn eine ordentliche Burg zeigen. Seine eigene kann er nicht nehmen. Baut ihr weiter?",
-            "{h} sagt, eure Burg sieht aus wie ein Stall mit Meinung. Baut etwas dran, dann zahlt er.",
+            "{h} würde Euch für den Ausbau der Burg bezahlen. Wärt Ihr damit einverstanden?",
+            "{h} bittet Euch, die Burg auszubauen, und möchte unbedingt wissen, wie hoch sie dann ist.",
+            "Wenn Ihr Eure Burg weiter ausbaut, zahlt Euch {h} dafür.",
         ][g],
     };
     let m = if let Ziel::Waren(w, n) = a.ziel { stueck(n as u32, w) } else { String::new() };
     let ort = if let Ziel::Lager(g) = a.ziel { welt.land.gebiete.get(g).map_or("", |g| g.name.as_str()) } else { "" };
-    let t = t.replace("{h}", a.herr.name()).replace("{m}", &m).replace("{t}", &tage.to_string()).replace("{o}", ort);
-    // The lady is a lady.
-    if a.herr == regeln::herren::Herr::Walburga {
-        return t
-            .replace(" Er hat ", " Sie hat ")
-            .replace(" Er saß", " Sie saß")
-            .replace(" Er sagt", " Sie sagt")
-            .replace(" Er gönnt", " Sie gönnt")
-            .replace("sagt er.", "sagt sie.")
-            .replace("braucht er ", "braucht sie ")
-            .replace("dann zahlt er", "dann zahlt sie")
-            .replace("Mit seinem Hut", "Mit ihrem Hut")
-            .replace("hat seine Möbel", "hat ihre Möbel")
-            .replace("auf dem er saß", "auf dem sie saß")
-            .replace("Dann hat er sich", "Dann hat sie sich")
-            .replace("er kommt!", "sie kommt!")
-            .replace("ist ihm gleich", "ist ihr gleich")
-            .replace("Um sein Pferd", "Um ihr Pferd")
-            .replace("will seinem Sohn", "will ihrem Sohn")
-            .replace("Seine eigene kann er", "Ihre eigene kann sie");
-    }
-    t
+    t.replace("{h}", a.herr.name()).replace("{m}", &m).replace("{t}", &tage.to_string()).replace("{o}", ort)
 }
 /// The answers: the words, and what they cost or bring as picture and number.
 pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String)> {
@@ -200,7 +201,7 @@ pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String)> {
     let a = |k: u8| (k, geschichten::antwort(v.was, v.fassung, &wer, k));
     match v.was {
         Sache::Verlaufen if zweiter => vec![a(2)],
-        Sache::Herold => vec![(0, "Unser Wort darauf".into()), (1, "Nicht unsere Sorge".into()), (2, "Für mehr Geld".into())],
+        Sache::Herold => vec![(0, "Auftrag annehmen".into()), (1, "Ablehnen".into()), (2, "Mehr Geld verlangen".into())],
         Sache::Einkauf => {
             let mut v: Vec<_> = welt.zettel().into_iter().enumerate().map(|(k, (w, _))| (k as u8, w.name().to_string())).collect();
             v.push(a(2));
