@@ -27,6 +27,8 @@ impl Art {
             Braukeller => (&[[0.72, 1.8], [0.72, 0.4]], &[[0.2, 0.35]]),
             Salzerei => (&[[0.75, 1.5], [0.6, 0.5]], &[[0.4, 0.2]]),
             Stollen => (&[], &[[0.95, 3.15]]),
+            // Round the sawn lengths beside the block.
+            Holzfaeller => (&[], &[[-0.76, 0.36]]),
             _ => (&[], &[]),
         }
     }
@@ -272,8 +274,10 @@ impl Welt {
             return;
         }
         let mut p = VecDeque::new();
+        // Between trestle and block there is less room than a field: straight through instead of looking for a way.
+        let schritt = if b.art == Holzfaeller { Tun::Gang } else { Tun::Geh };
         let ablegen = |n, p: &mut VecDeque<Tun>| {
-            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| Tun::Geh(b.welt(q))));
+            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| schritt(b.welt(q))));
             p.push_back(Tun::Geh(o));
             p.push_back(Tun::Schau(z));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), w, n)));
@@ -325,6 +329,9 @@ impl Welt {
             // The rest waits at the workplace for the second trip.
             self.lege_hin(m.ort, w, n - hand);
             let d = self.dinge.last().unwrap();
+            if b.art == Holzfaeller {
+                p.extend(b.art.gang().1.iter().map(|&q| Tun::Gang(b.welt(q))));
+            }
             self.hole(&mut p, Stelle::Ding(d.id), d.ort, w, n - hand);
             ablegen(n - hand, &mut p);
         }
