@@ -35,7 +35,7 @@ struct Erzart {
 }
 fn erzart(kohle: bool) -> Erzart {
     if kohle {
-        Erzart { brocken: [V(0.25, 0.25, 0.285), V(0.36, 0.35, 0.37), V(0.17, 0.17, 0.2)], ader: V(0.1, 0.1, 0.115) }
+        Erzart { brocken: [V(0.155, 0.155, 0.185), V(0.23, 0.225, 0.245), V(0.1, 0.1, 0.12)], ader: V(0.1, 0.1, 0.115) }
     } else {
         Erzart { brocken: [V(0.88, 0.7, 0.6), V(1.2, 0.56, 0.3), V(0.6, 0.55, 0.56)], ader: V(0.72, 0.29, 0.13) }
     }
