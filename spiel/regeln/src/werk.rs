@@ -412,7 +412,7 @@ impl Welt {
     }
     /// Every door and every place where somebody has to stand for his work.
     pub(crate) fn arbeitsorte(&self) -> Vec<Ort> {
-        let mut v = vec![];
+        let mut v: Vec<Ort> = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.was == crate::fest::Festding::Bude).map(|a| a.innen()).collect();
         for b in self.bauten.iter().filter(|b| !b.art.wehr()) {
             v.push(if matches!(b.art, Acker | Weide) { b.ort } else { b.tuer() });
             v.extend(b.werk().map(|w| w.0));

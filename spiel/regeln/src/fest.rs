@@ -603,14 +603,16 @@ impl Welt {
         let r = 2.3 + (m.id % 4) as f32 * 0.85 + (self.leute.len() / 60) as f32;
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
-        let luftig = |w: &Welt, o: Ort| (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
+        let bude = |o: Ort| f.dinge.iter().any(|a| a.was == Festding::Bude && abstand(a.ort, o) < 2.);
+        let luftig = |w: &Welt, o: Ort| !bude(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
         let mut ort = um(platz, w, r);
-        for _ in 0..16 {
+        // Where the ring is full, one stands a step further out.
+        for k in 1..48 {
             if luftig(self, ort) && self.frei_fuer(m.id, ort) {
                 break;
             }
             w += 0.4;
-            ort = um(platz, w, r);
+            ort = um(platz, w, r + 0.85 * (k / 16) as f32);
         }
         let fern = abstand(m.ort, platz) > KREIS + 2.5;
         let paar = f.paar.filter(|_| f.hoch.is_none_or(|t| self.zeit - t < 95.));
@@ -633,7 +635,7 @@ impl Welt {
             let n = self.zufall.unter(4);
             for k in 0..=n {
                 let o = um(platz, w + k as f32 * 0.9, KREIS + 1. - (k % 2) as f32);
-                if self.karte.frei(o) {
+                if self.karte.frei(o) && !bude(o) {
                     p.push_back(Tun::Renn(o));
                 }
             }

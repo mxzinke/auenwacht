@@ -114,6 +114,8 @@ pub struct Haeuser {
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
+    /// How hard it blows, for the hook of the crane in the quarry.
+    pub wind: f32,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
@@ -132,7 +134,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     hausrat: crate::hausrat::Hausrat,
-    qualmstoffe: [Gd<ShaderMaterial>; 7],
+    qualmstoffe: [Gd<ShaderMaterial>; 8],
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
@@ -316,6 +318,7 @@ impl Haeuser {
         geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
+            wind: 0.6,
             hochstand: vec![],
             wind: 0.,
             torlaute: vec![],

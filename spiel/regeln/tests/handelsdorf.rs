@@ -66,9 +66,8 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
     use leute::{Fuhre, Tun, Wirkung};
     let mut w = dorf(15);
     if !w.bauten.iter().any(|b| b.art == Art::Karrenschuppen && b.fertig()) {
-        // Some villages get theirs a few days later, or have not even learned how.
-        w.offen = wunsch::REIHE.len() - 1;
-        w.rang = w.rang.max(wunsch::Rang::Dorf);
+        // Some villages get theirs a few days later.
+        w.offen = w.offen.max(wunsch::REIHE.iter().position(|a| *a == Art::Karrenschuppen).unwrap() + 1);
         let ort =
             (0..400).map(|k| (k as f32 * 2.4, 12. + 0.1 * k as f32)).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&p| w.pruefe(Art::Karrenschuppen, p, 0.).is_ok()).unwrap();
         w.stelle_hin(Art::Karrenschuppen, ort, 0.);

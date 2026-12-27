@@ -338,12 +338,11 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
                 let ecken: [V; 7] = std::array::from_fn(|k| q + kreis(TAU * k as f32 / 7.) * (gross * w.los.zw(0.7, 1.15)));
                 w.flaeche(0.934, Erde, farbe * (0.25 + 0.45 * weit) + c * (0.75 - 0.45 * weit), &ecken);
             }
-            for _ in 0..if art == Steinbruch { 11 } else { 0 } {
-                let q = p + V(w.los.zw(-0.71, 0.71), 0.008, w.los.zw(-0.325, 0.217));
-                let x = kreis(w.los.zw(0., TAU)) * w.los.zw(0.045, 0.143);
-                let d = x.kreuz(Y) * 0.76;
-                w.flaeche(0.934, Erde, c, &[q - x, q + d + Y * 0.019, q + x]);
-                w.flaeche(0.934, Erde, c * 0.81, &[q - x, q + x, q - d]);
+            // Chips of stone, like those round the block in work.
+            for _ in 0..if art == Steinbruch { 7 } else { 0 } {
+                let q = p + V(w.los.zw(-0.71, 0.71), 0., w.los.zw(-0.325, 0.217));
+                let r = w.los.zw(0.018, 0.05);
+                gewerbe::bruchstueck(w, 0.934, q, r, V(1.25, 1.15, 1.), true);
             }
         }
     }
