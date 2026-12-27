@@ -128,11 +128,9 @@ pub fn leuchte(zeichen: &mut Zeichen, welt: &Welt, zuege: &[Vec<Ort>], breit: f3
         let mut geht = true;
         let mut male = |lauf: &[Ort], geht: bool| {
             let f = if geht { farbe } else { rot };
-            zeichen.band(welt, lauf, breit, Color { a: f.a * 0.5, ..f }, false);
-            // A dark seam under the bright one, sand is as bright as gold.
+            zeichen.matte(welt, lauf, breit, Color { a: f.a * 0.6, ..f });
             for s in [-0.5, 0.5] {
-                zeichen.neben(welt, lauf, breit * s, 0.56, Color::from_rgba(0.13, 0.06, 0.01, 0.5));
-                zeichen.neben(welt, lauf, breit * s, 0.32, f);
+                zeichen.neben(welt, lauf, breit * s, 0.26, f);
             }
         };
         for &p in z {

@@ -13,7 +13,7 @@ mod klettern;
 mod laternen;
 mod paare;
 mod standort;
-mod umriss;
+pub(crate) mod umriss;
 mod vorlagen;
 use crate::blickfeld::Blickfeld;
 use crate::formen::{dazwischen, lade, sicht};

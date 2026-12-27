@@ -11,6 +11,11 @@
 //!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
 //!                      tempo 0 before it, or the rules move it on
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
+//!   wahl haus ID|KIND, wahl mensch WHO, wahl platz X Z, wahl ader N, wahl gebiet X Z, wahl nichts     chosen without a click
+//!   modus schau|wache|abriss|mauer|karte, modus bau|reihe KIND, modus revier HOUSE, modus versetzen WHO, modus ware NAME   what the
+//!                      hand is about; ware shows who makes and who needs it, karte what the land yields
+//!   ueber X Z          the mouse over this spot of the valley, no click. After sicht
+//!   posten WHO X Z     this guard is told to stand there: his pennant
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
@@ -436,6 +441,54 @@ impl Spiel {
                 self.welt.dorf().count(),
                 self.welt.bauten.len()
             ),
+            "wahl" | "modus" => {
+                let art = |n: &str| Art::ALLE.into_iter().find(|a| tafel::schluessel(a.name()) == n);
+                let wort = z.get(2).cloned().unwrap_or_default();
+                let haus = self.welt.bauten.iter().find(|b| wort.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == wort).map(|b| b.id);
+                let was = z.get(1).map_or("", String::as_str);
+                let wahl = match was {
+                    _ if z[0] == "modus" => None,
+                    "haus" => haus.map(Wahl::Bau),
+                    "mensch" => self.wen(&wort).map(Wahl::Mensch),
+                    "platz" => Some(Wahl::Platz([zahl(2), zahl(3)])),
+                    "ader" => Some(Wahl::Ader(zahl(2) as usize)),
+                    "gebiet" => Some(Wahl::Gebiet(self.welt.land.gebiet([zahl(2), zahl(3)]))),
+                    "nichts" => Some(Wahl::Nichts),
+                    _ => None,
+                };
+                let modus = match was {
+                    _ if z[0] == "wahl" => None,
+                    "schau" => Some(Modus::Schau),
+                    "wache" => Some(Modus::Wache),
+                    "abriss" => Some(Modus::Abriss),
+                    "mauer" => Some(Modus::Zug),
+                    "bau" => art(&wort).map(Modus::Bau),
+                    "reihe" => art(&wort).map(Modus::Reihe),
+                    "revier" => haus.map(Modus::Revier),
+                    "versetzen" => self.wen(&wort).map(Modus::Versetzen),
+                    _ => None,
+                };
+                let ware = Ware::ALLE.into_iter().find(|w| was == "ware" && tafel::schluessel(w.name()) == wort);
+                self.kette = ware.map(|w| (w, 1e6));
+                self.bodenschau = was == "karte";
+                match (wahl, modus) {
+                    (Some(w), _) => self.wahl = w,
+                    (_, Some(m)) => self.post.borrow_mut().push(Wunsch::Modus(m)),
+                    _ if ware.is_some() || self.bodenschau => {}
+                    _ => godot_print!("SPUR ERROR {}: gibt es nicht", z.join(" ")),
+                }
+            }
+            "posten" => {
+                if let Some(id) = self.wen(&z[1]) {
+                    let _ = self.welt.befehl(regeln::befehl::Befehl::Wache(vec![id], Some([zahl(2), zahl(3)])));
+                }
+            }
+            "ueber" => {
+                if let Some(t) = &self.teile {
+                    let o = [zahl(1), zahl(2)];
+                    self.maus = t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o).max(0.), o[1]));
+                }
+            }
             // The same picture in a window of another shape, or in larger letters.
             "fenster" => {
                 if let Some(mut f) = self.base().get_window() {

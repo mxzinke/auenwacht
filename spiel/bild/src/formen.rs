@@ -67,7 +67,7 @@ pub fn szene(name: &str) -> Option<Gd<PackedScene>> {
 }
 thread_local!(static FARBEN: std::cell::RefCell<Vec<Gd<Shader>>> = const { std::cell::RefCell::new(vec![]) });
 /// What nobody needs before the first village: the town behind the title is painted without them.
-const SPAETER: [&str; 3] = ["shader/vorhang", "shader/vorschau", "natur/boden_gemalt"];
+const SPAETER: [&str; 6] = ["shader/vorhang", "shader/vorschau", "shader/vorschau_tiefe", "shader/zeichen", "shader/wimpel", "natur/boden_gemalt"];
 thread_local!(static FEHLT: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) });
 fn farbe_holen(pfad: &str) {
     if let Some(s) = lade::<Shader>(pfad) {
@@ -273,7 +273,7 @@ pub fn speicher_lassen() {
     }
 }
 /// Directions of the wood grain for the relief of the materials.
-fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
+pub(crate) fn tangenten(ort: &[[f32; 3]], normale: &[[f32; 3]], uv: &[[f32; 2]], index: &[u32]) -> Vec<f32> {
     let mut t = vec![Vector3::ZERO; ort.len()];
     let mut b = vec![Vector3::ZERO; ort.len()];
     let v = |a: [f32; 3]| Vector3::new(a[0], a[1], a[2]);
