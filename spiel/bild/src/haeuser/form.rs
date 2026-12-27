@@ -159,7 +159,11 @@ impl Rohform {
         let y = |p: [f32; 2]| welt.land.y(b.welt(p)) - null;
         let starr: Vec<([f32; 2], [f32; 2], f32)> = if b.art == Art::Weide {
             vec![
-                ([-3.514, -4.044], [2., 2.75], [[-1.5, -2.2], [1.5, -2.2], [-1.5, 2.2], [1.5, 2.2]].map(|d| y([d[0] - 3.514, d[1] - 4.044])).into_iter().fold(f32::MAX, f32::min)),
+                (
+                    [-3.514, -4.044],
+                    [3.25, 2.75],
+                    [[-2.2, -1.5], [2.2, -1.5], [-2.2, 1.5], [2.2, 1.5]].map(|d| y([d[0] - 3.514, d[1] - 4.044])).into_iter().fold(f32::MAX, f32::min),
+                ),
                 ([3.756, 3.583], [1.3, 1.3], y([3.756, 3.583])),
             ]
         } else {
@@ -168,11 +172,20 @@ impl Rohform {
         let hub = |x: f32, z: f32| starr.iter().find(|(m, r, _)| (x - m[0]).abs() < r[0] && (z - m[1]).abs() < r[1]).map_or_else(|| y([x, z]), |s| s.2);
         for n in bau.nah.iter_mut().chain(&mut bau.fern) {
             for p in &mut n.ort {
-                p[1] += hub(p[0], p[2]);
+                // Feet and litter follow the ground all the same.
+                p[1] += if p[1] < 0.08 { y([p[0], p[2]]) } else { hub(p[0], p[2]) };
             }
         }
+        // The wings of the gate hang between their posts and follow like the rest of the fence.
+        for d in &mut bau.dreht {
+            let fuss = y([d.ort[0], d.ort[2]]);
+            for p in d.netz.iter_mut().flat_map(|n| &mut n.ort) {
+                p[1] += y([d.ort[0] + p[0], d.ort[2]]) - fuss;
+            }
+            d.ort[1] += fuss;
+        }
         for p in &mut bau.plaetze {
-            p.ort[1] += hub(p.ort[0], p.ort[2]);
+            p.ort[1] += y([p.ort[0], p.ort[2]]);
         }
         Self::aus(bau, None)
     }

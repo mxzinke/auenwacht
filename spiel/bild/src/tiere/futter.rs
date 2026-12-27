@@ -73,11 +73,14 @@ pub(super) fn am_haus(sorte: Sorte, b: &regeln::Bau, nr: u32, groesse: f32) -> O
     let vorn = b.art.plan().mass[1] * 0.5;
     let (ding, x, z, weite) = match sorte {
         Sorte::Schwein if nr >= FERKEL => return None,
-        Sorte::Schwein => ("futtertrog", -2.9, vorn + 1.75, 0.655),
+        Sorte::Schwein => {
+            let [x, z] = b.sautrog();
+            ("futtertrog", x, z, 0.655)
+        }
         Sorte::Hund => ("napf", if b.art == Art::Bauernhof { 0.75 } else { neben_der_tuer(b) * 0.36 }, vorn + 1.53, 0.50),
         Sorte::Katze => ("fischrest", neben_der_tuer(b) * 1.45, vorn + 1.38, 0.235),
         // The muzzle at the side of the heap (zimmerei/src/land.rs), not in the middle of it.
-        Sorte::Ochse => return Some(Futter { stand: b.welt([-0.37, 0.22]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
+        Sorte::Ochse => return Some(Futter { stand: b.welt([-0.54, -0.38]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
         _ => return None,
     };
     let seite = if sorte == Sorte::Schwein { nr as f32 * 0.92 - 0.46 } else { 0. };

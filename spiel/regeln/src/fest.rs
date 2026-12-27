@@ -265,8 +265,9 @@ impl Welt {
         wohin(&mut v, zeit.tisch(), 1.2, r, luft);
         wohin(&mut v, zeit.tisch(), -1.3, r, luft);
         if let Some(was) = zeit.beiwerk().filter(|w| *w != Festding::Laterne) {
-            wohin(&mut v, was, 0.1, 5.6, 0.6);
-            wohin(&mut v, was, -0.4, 5.6, 0.6);
+            // What is given for thanks lies to both sides of the crown.
+            let seiten = if was == Festding::Gaben { [1.55, 2.25] } else { [0.1, -0.4] };
+            seiten.into_iter().for_each(|w| wohin(&mut v, was, w, 5.6, 0.6));
         }
         wohin(&mut v, Festding::Laterne, 0.5, 4.8, 0.4);
         wohin(&mut v, Festding::Laterne, -0.6, 4.8, 0.4);
@@ -563,11 +564,13 @@ impl Welt {
         p.extend([Tun::Geh(o), Tun::Schau(um(hier, w, 3.)), tu(Haltung::Verkaufen, 26.)]);
         true
     }
-    /// The candles, the stars, and how high it is.
+    /// The candles, the stars, and how high it is. In autumn the crown, and what lies below it.
     fn vor_der_tanne(&mut self, m: &Mensch, f: &Feier, p: &mut VecDeque<Tun>) -> bool {
-        let Some(a) = f.dinge.iter().find(|a| a.was == Festding::Tanne && a.fertig()) else { return false };
+        let Some(a) = f.dinge.iter().find(|a| matches!(a.was, Festding::Tanne | Festding::Krone) && a.fertig()) else { return false };
         let von = richtung(a.ort, f.ort) + self.zufall.zwischen(-0.9, 0.9);
-        let Some(o) = (0..8).map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, 3.1)).find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o))
+        let Some(o) = (0..8)
+            .map(|k| um(a.ort, von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }, if a.was == Festding::Tanne { 3.1 } else { 2.7 }))
+            .find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o))
         else {
             return false;
         };

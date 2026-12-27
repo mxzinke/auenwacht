@@ -5,6 +5,8 @@ float zur_sonne(vec3 r,vec3 sonne) {
 }
 float abendhimmel(vec3 sonne) { return 1.-smoothstep(.07,.50,sonne.y); }
 vec3 himmelsbild(vec3 r,vec3 sonne,float tag,float grau,float p_wolke) {
+    // Snow falls out of the same grey as rain.
+    grau=max(grau,flocken);
     float abend=abendhimmel(sonne), zur=zur_sonne(r,sonne);
     // Warm is only what the wave turns to the low sky over the sun. Whoever looks down from above sees the cool one overhead.
     vec3 rand=mix(vec3(.193,.325,.410),mix(vec3(.137,.240,.304),vec3(.735,.470,.190),zur),abend*.9);

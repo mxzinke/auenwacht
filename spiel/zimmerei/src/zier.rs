@@ -89,17 +89,20 @@ pub enum Zier {
     Bude,
     Budenschmuck,
     Erntekrone,
+    /// What hangs from it.
+    Erntekranz,
     Erntegaben,
     Kranzpfahl,
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 77] = [
+    pub const ALLE: [Self; 78] = [
         Tannenbaum,
         Festtanne,
         Bude,
         Budenschmuck,
         Erntekrone,
+        Erntekranz,
         Erntegaben,
         Kranzpfahl,
         Grossfeuer,
@@ -240,7 +243,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Tannenbaum | Festtanne => [4.4, 4.4],
         Bude => [3.4, 2.6],
         Budenschmuck => [3.2, 2.1],
-        Erntekrone => [1.5, 1.5],
+        Erntekrone => [0.6, 0.6],
+        Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
         Grossfeuer => [2.3, 2.3],
@@ -314,7 +318,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Bude => festzeit::bude(w, bau, saat),
             Budenschmuck => festzeit::budenschmuck(w, bau),
             Erntekrone => festzeit::erntekrone(w),
-            Erntegaben => festzeit::erntegaben(w),
+            Erntekranz => festzeit::erntekranz(w),
+            Erntegaben => festzeit::erntegaben(w, saat),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
             Blumenzuber => platz::zuber(w, o, true),
@@ -352,9 +357,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zaunpfosten => land::zaunpfosten(w, o),
             Fass => land::fass(w, o, 0.426, 1.04),
             Kiste => kiste(w, 0.),
-            Heuhaufen => dorf::heuhaufen(w, o, 0.49),
+            Heuhaufen => heu::haufen(w, o, 0.49, (saat % 3) as usize),
             Tenne => land::tenne(w),
-            Misthaufen => land::misthaufen(w),
+            Misthaufen => heu::mist(w),
             Holzstoss => {
                 for r in [-1., 1.] {
                     w.pfahl(0.158, X * r * 0.992, 1.062, 0.119);
