@@ -208,6 +208,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
             }
             bau.platz("holz", V(b / 2. + 0.4, 0.15, if typ == 5 { -2.41 } else { -0.4 }), std::f32::consts::FRAC_PI_2);
         }
+        Uferhaus => fischerei::am_haus(w, bau.mass, x),
         Gaestekammer => bau.platz("gast", V(x, 0., t / 2. + 1.195), 0.),
         _ => {}
     }

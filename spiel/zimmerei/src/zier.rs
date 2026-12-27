@@ -273,7 +273,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Bienenkorb => [0.909, 0.909],
         Handkarren => [1.32, 2.2],
         Ochsenkarren | Haendlerwagen => [1.95, 3.5],
-        Ruderboot => [1.627, 4.664],
+        Ruderboot => [1.61, 4.6],
         Grabkreuz => [0.842, 0.392],
         Laterne => [0.486, 0.876],
         Wegweiser => [1.63, 0.592],
@@ -399,7 +399,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 w.block(0.93, Eisen, METALL, V(0., 0.259, 0.411), V(0.188, 0.068, 0.027));
             }
             Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, Some(bau), art),
-            Ruderboot => boot(w),
+            Ruderboot => fischerei::boot(w, fischerei::ANSTRICH[saat as usize % fischerei::ANSTRICH.len()]),
             Grabkreuz | Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
             Kapellchen => kapelle(w, bau),
             Hundehuette | Huehnerstall => huette(w, bau, art),
@@ -754,63 +754,6 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier) {
             w.flaeche(0.784, Tuch, c, &[a + p, b + p, b + p + d, a + p + d]);
             w.flaeche(0.784, Tuch, c, &[a + p + d, b + p + d, b + p, a + p]);
         }
-    }
-}
-fn boot(w: &mut Werk) {
-    let n = if w.nah { 16 } else { 4 };
-    for r in [-1., 1.] {
-        let punkt = |j: i32, h: f32| {
-            let a = j as f32 / n as f32 * 2. - 1.;
-            V(r * (0.057 + (0.433 + h * 0.294) * (1. - a * a)), h * (0.593 + a * a * 0.283) - 0.207, a * 2.252)
-        };
-        for i in 0..n {
-            let m = if w.nah { 5 } else { 1 };
-            for j in 0..m {
-                let (a, b) = if r > 0. { (i, i + 1) } else { (i + 1, i) };
-                let p = punkt(a, j as f32 / m as f32);
-                let q = punkt(b, j as f32 / m as f32);
-                let u = punkt(a, (j + 1) as f32 / m as f32);
-                let v = punkt(b, (j + 1) as f32 / m as f32);
-                let c = HOLZ * (0.715 + 0.067 * j as f32);
-                for e in [[q, p, u], [q, u, v], [p, q, v], [p, v, u]] {
-                    w.flaeche(0.349 + j as f32 * 0.094, Brett, c, &e);
-                }
-            }
-            w.brett(0.823, EICHE, punkt(i, 1.), punkt(i + 1, 1.), 0.074);
-            let p = punkt(i, 0.);
-            let q = punkt(i + 1, 0.);
-            w.flaeche(0.217, Brett, EICHE, &[p, q, V(-q.0, q.1, q.2), V(-p.0, p.1, p.2)]);
-        }
-        if w.nah {
-            for i in 2..15 {
-                let p = punkt(i, 0.);
-                w.brett(0.746, EICHE, p - X * (0.032 * r), punkt(i, 1.) - X * (0.034 * r), 0.044);
-                w.brett(0.212, EICHE, p, p - X * p.0, 0.056);
-            }
-        }
-        let p = V(0., 0.149, 2.25 * r);
-        w.block(0.267, Balken, EICHE, p, V(0.136, 0.956, 0.123));
-        w.balken(0.931, Balken, HOLZ, V(r * 0.242, 0.26, -1.521), V(r * 0.31, 0.26, 1.474), 0.058, 0.058);
-        w.block(0.942, Brett, HOLZ, V(r * 0.31, 0.26, 1.477), V(0.204, 0.066, 0.624));
-    }
-    // Boards over the bilge, well above the water outside: nobody rows with wet feet.
-    let boden = |j: i32| {
-        let a = j as f32 / n as f32 * 2. - 1.;
-        let h = 0.182 / (0.593 + a * a * 0.283);
-        (0.057 + (0.433 + h * 0.294) * (1. - a * a) + 0.012, a * 2.252)
-    };
-    let latten = if w.nah { 4 } else { 1 };
-    for i in 0..n {
-        let ((b0, z0), (b1, z1)) = (boden(i), boden(i + 1));
-        for k in 0..latten {
-            let (u, v) = (k as f32 / latten as f32 * 2. - 1., (k + 1) as f32 / latten as f32 * 2. - 1.);
-            let c = HOLZ * (0.62 + 0.09 * (k % 2) as f32);
-            let y = -0.025;
-            w.flaeche(0.41 + 0.13 * k as f32, Brett, c, &[V(b1 * u, y, z1), V(b1 * v, y, z1), V(b0 * v, y, z0), V(b0 * u, y, z0)]);
-        }
-    }
-    for j in -1..=1 {
-        w.block(0.87, Brett, HOLZ, V(0., 0.187, j as f32 * 0.916), V(if j == 0 { 1.32 } else { 1.167 }, 0.088, 0.256));
     }
 }
 /// The village chapel: rubble foot, plaster with dressed corners, arched windows, slate, and a bell in a turret on the ridge.

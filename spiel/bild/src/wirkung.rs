@@ -300,7 +300,7 @@ impl Wirkung {
                 q.y = welt.land.y([q.x, q.z]) + 0.09;
                 self.sende(Staub::Weg, q, Vector3::UP * 0.12 - vor * 0.10, 1.25, 0.3 + breit * 0.64);
             }
-            if m.haltung == Haltung::Angeln && lauf % 25 == 0 {
+            if m.haltung == Haltung::Angeln && lauf % 90 == 0 {
                 let mut q = p + vor * 2.15;
                 if welt.land.y([q.x, q.z]) < 0. && welt.eisdicke([q.x, q.z]) <= 0. {
                     q.y = 0.02;
