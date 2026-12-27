@@ -75,7 +75,7 @@ void vertex() {
 		}
 	} else if(UV2.y==6. && UV.x>=1900.) {
 		// What hangs on a rope (Werk::pendel). UV.y tells how far below its wheel, two metres and a half swing in three seconds.
-		float t=UV.y*2., ph=MODEL_MATRIX[3].x*.7;
+		float t=UV.y*2., ph=MODEL_MATRIX[3].x*.7+floor(UV.x-1900.)*1.7;
 		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
 		w*=min(1.,1.7/max(length(w),.001));
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));

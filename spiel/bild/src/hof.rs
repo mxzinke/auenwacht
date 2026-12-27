@@ -61,7 +61,7 @@ impl Puppe {
     }
 }
 /// The end of the shaft, seen from the wagon.
-const JOCH: Vector3 = Vector3::new(0., 0.72, 1.36);
+const JOCH: Vector3 = Vector3::new(0., 0.735, 0.86);
 struct Karren {
     knoten: Gd<Node3D>,
     ladung: Gd<MultiMesh>,
@@ -608,6 +608,21 @@ impl Hoefe {
         self.wurzel.add_child(&k);
         Karren { joch, knoten: k, ladung: mm, bett: mk, griff: Vector2::ZERO, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
     }
+    /// The wheels of every cart on its way, each where it touches the ground.
+    pub fn raeder(&self, mut f: impl FnMut(crate::abdruck::Laeufer)) {
+        for (id, k) in &self.karren {
+            let t = k.knoten.get_transform();
+            // Behind an ox the hind wheels run in the tracks of the front ones.
+            let hinten = k.raeder.iter().map(|r| r.0.get_position().z).fold(f32::MAX, f32::min);
+            let Some((r, _, halb)) = k.raeder.iter().find(|r| r.0.get_position().z < hinten + 0.1) else { continue };
+            // Both wheels turn on one axle, and its hubs stand out a little.
+            let quer = r.get_mesh().map_or(0.5, |n| n.get_aabb().end().x - 0.07);
+            for seite in 0..2 {
+                let ort = t * (r.get_position() + Vector3::RIGHT * quer * (1. - 2. * seite as f32)) - Vector3::UP * *halb;
+                f(crate::abdruck::Laeufer { wer: 1 << 40 | (*id as u64) << 1 | seite, sohle: crate::abdruck::Sohle::Rad, gross: 1., ort, blick: k.blick, genau: false });
+            }
+        }
+    }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
         // Unhitched at the shed the cart stays there until it is wanted again.
@@ -625,6 +640,9 @@ impl Hoefe {
                 Some(b) => {
                     k.ladung.set_instance_count(0);
                     k.geladen = None;
+                    if let Some(mut seil) = k.knoten.try_get_node_as::<Node>("Seil") {
+                        seil.queue_free();
+                    }
                     k.joch.set_visible(true);
                     self.geparkt.insert(b.id, k);
                 }
@@ -671,7 +689,7 @@ impl Hoefe {
             let ochse = tiere.ochse(m.id);
             if !self.karren.contains_key(&m.id) {
                 let nah = |k: &Karren| k.zier == art && abstand(k.ort, m.ort) < 9.;
-                let k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
+                let mut k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
                     Some(id) => Karren { rollt: true, ..self.geparkt.remove(&id).unwrap() },
                     None => {
                         let start =
@@ -679,6 +697,9 @@ impl Hoefe {
                         self.karren_bauen(art, m.id, stoffe, start)
                     }
                 };
+                if m.fuhre == Fuhre::Ochse {
+                    crate::leute::seil(&mut k.knoten, &format!("joch_{}", m.id));
+                }
                 self.karren.insert(m.id, k);
             }
             let k = self.karren.get_mut(&m.id).unwrap();

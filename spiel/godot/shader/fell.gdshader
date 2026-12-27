@@ -10,6 +10,8 @@ instance uniform vec3 zeichnung = vec3(1.);
 instance uniform float wer = 0.;
 // How far the coat stands off, in metres: a sheep before and after the shears.
 instance uniform float wolle = 0.;
+// Patches: how much of the hide is white, 0 leaves the mask of the paint as it is.
+instance uniform float scheck = 0.;
 varying float lid;
 
 #include "res://natur/sonne.gdshaderinc"
@@ -26,7 +28,7 @@ void fragment() {
     SEITE
     AO=FUGE;
     vec4 b=texture(tuch,UV);
-    vec3 c=b.rgb*mix(zeichnung,fell,b.a);
+    vec3 c=b.rgb*mix(zeichnung,fell,scheck>0.?smoothstep(scheck,scheck+.1,b.a):b.a);
     vec2 haar=texture(relief,UV).rg;
     ROUGHNESS=1.;
     SPECULAR=0.;
