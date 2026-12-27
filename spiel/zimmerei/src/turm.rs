@@ -189,7 +189,7 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
     }
     for i in 0..reihen {
         let zeit = f.0 + (f.1 - f.0) * i as f32 / reihen as f32;
-        let (unten, oben) = (stelle(d * i as f32), stelle((d * (i as f32 + 1.2)).min(lang)));
+        let (unten, oben) = (stelle(d * i as f32), stelle((d * (i as f32 + 1.42)).min(lang)));
         let fall = (unten - oben).eins();
         // Out of the slope, in the plane of radius and height.
         let aus = if innen { V(-(oben - unten).1, (oben - unten).0, 0.) } else { V((oben - unten).1, -(oben - unten).0, 0.) }.eins();
@@ -219,10 +219,14 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
                 farben[x][..3].iter_mut().for_each(|x| *x *= 0.6);
             }
             let dick = kreis((u + v) * 0.5) * (aus.0 * 0.062) + Y * (aus.1 * 0.062);
-            // Only the lower edge of a tile can be told from below.
-            for q in rand.windows(2).skip(1).step_by(2) {
-                w.flaeche(zeit, s, farbe * 0.42, &[q[0], q[0] - dick, q[1] - dick, q[1]]);
-            }
+            // Raked like the lips of the other roofs, or nobody above would see that a tile is thick.
+            let tief = kreis((u + v) * 0.5) * (fall.0 * 0.026) + Y * (fall.1 * 0.026) - dick;
+            let normal = kreis((u + v) * 0.5) * aus.0 + Y * aus.1;
+            let [a, b, c, d] = rand;
+            // Up the sides it thins out to nothing.
+            dach::kante(w, zeit, s, farbe, &[a, b + tief, b], normal);
+            dach::kante(w, zeit, s, farbe, &[b, b + tief, c + tief, c], normal);
+            dach::kante(w, zeit, s, farbe, &[c, c + tief, d], normal);
         }
     }
 }
@@ -247,6 +251,8 @@ fn sparren(w: &mut Werk, m: V, r: f32, h: f32, bis: f32) {
     if !w.nah || r < 1.2 {
         return;
     }
+    // Further up they would come out through the tiles.
+    let bis = bis.min(1. - 0.17 / r);
     for i in 0..5 {
         let d = kreis(TAU * (i as f32 + 0.5) / 5.);
         let p = |k: i32| {

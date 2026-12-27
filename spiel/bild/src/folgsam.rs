@@ -155,7 +155,8 @@ mod probe {
                 let z = t.rsplit_once(" | ").map_or(&*t, |x| x.0).trim_end();
                 // When something was done counts, when he remarked on it does not.
                 let z = if z.ends_with('|') { z.split_once(' ').map_or(z, |x| x.1) } else { z };
-                if gesagt.last().is_none_or(|l| l != z) {
+                // That the day is over he says by the clock, before or after one more joke about the site.
+                if !z.starts_with("feierabend") && gesagt.last().is_none_or(|l| l != z) {
                     gesagt.push(z.to_string());
                 }
             });

@@ -27,6 +27,8 @@ pub use wald::{festtanne, holzdicke};
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {
     Hof,
+    /// The same, but round: inside the wall of the castle.
+    Burghof,
     /// Around a house, where feet and drops from the eaves leave little of the turf.
     Saum,
     Acker,

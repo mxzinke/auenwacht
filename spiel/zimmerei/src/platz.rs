@@ -93,6 +93,27 @@ impl Boden {
         };
         Self { farbe, wege, flecken }
     }
+    /// The yard of the castle: from the gate to the doors, the stores and the sheds, and wet around the well.
+    pub fn hof(stufe: u8) -> Self {
+        let flecken = &[([2.9, 5.6], 2.6, 0.5), ([9.2, 1.6], 1.4, 0.3)];
+        let wege: &[&[[f32; 2]]] = match stufe {
+            0 | 1 => &[
+                &[[0., 12.], [0., 6.], [1.9, 2.4]],
+                &[[0., 5.5], [-3., 2.6], [-4.9, -0.5]],
+                &[[1.5, 3.8], [5.2, 4.], [6.6, 5.2]],
+                &[[5.2, 4.], [8.6, 0.6], [9.2, -0.4]],
+                &[[-3., 2.6], [-6.5, 5.6]],
+            ],
+            _ => &[
+                &[[0., 12.], [0., 6.], [-0.57, 1.5]],
+                &[[0., 3.62], [5.5, 3.62]],
+                &[[-0.3, 4.2], [-3.4, 2.5], [-4.9, -0.5]],
+                &[[5.5, 3.9], [8.6, 0.9], [9.2, -0.4]],
+                &[[-3.4, 2.5], [-6.5, 4.6]],
+            ],
+        };
+        Self { farbe: BODEN * 1.5, wege, flecken }
+    }
     /// What the floor looks like at a point.
     pub fn ton(&self, p: V) -> V {
         let strecke = |q: &[[f32; 2]]| {
