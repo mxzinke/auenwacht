@@ -26,14 +26,18 @@ varying vec2 ader;
 varying float hoehe;
 varying float wolke;
 varying float steil;
-varying vec3 pfad;
+// Which way a trail runs, for the steps in the snow; w: how much it is a lane with ruts and not a yard.
+varying vec4 pfad;
 varying vec3 ton;
 varying vec4 g;
 void vertex(){
     hoehe = VERTEX.y;
     steil=1.-NORMAL.y;
     vec2 ort=UV/256.+.5;
-    pfad=vec3(0.);
+    // Beside the rut of a lane it is meadow on one side, and three steps on over there as well. In a yard it goes on.
+    vec2 weit=vec2(1.75/256.,0.);
+    float quer=min(textureLod(wege,ort-weit,0.).r+textureLod(wege,ort+weit,0.).r,textureLod(wege,ort-weit.yx,0.).r+textureLod(wege,ort+weit.yx,0.).r);
+    pfad=vec4(0.,0.,0.,1.-smoothstep(.55,.92,quer));
     if (schnee>0.) {
         // The chord along the path stays darker than the one across it.
         vec2 x=vec2(1.38/256.,0.);
@@ -41,7 +45,7 @@ void vertex(){
         float r=textureLod(wege,ort+x,0.).r;
         float u=textureLod(wege,ort-x.yx,0.).r;
         float v=textureLod(wege,ort+x.yx,0.).r;
-        pfad=vec3(l-r,u-v,l+r-u-v);
+        pfad.xyz=vec3(l-r,u-v,l+r-u-v);
     }
     ader = textureLod(erze,ort,0.).ga;
     g=textureLod(garten,ort,0.);
@@ -122,6 +126,9 @@ void fragment(){
     float fest=0.;
     float nassstein=0.;
     float belegt=0.;
+    // Of the paving: metres inside of it, and how high the stone stands at this point.
+    float innen=-9.;
+    float steinhoch=0.;
     // Along the water: here a broad beach of gravel, there the turf hangs down to it. Round a tarn only a narrow hem of peat.
     float strandweit=mix(mix(.30,1.02,smoothstep(.36,.64,.7*fleck.b+.3*fleck.r)),.48,talton.a);
     float ufer=1.-smoothstep(strandweit-.26,strandweit,hoehe+rand*.15);
@@ -198,18 +205,18 @@ void fragment(){
         c*=1.-.46*(1.-smoothstep(.03,.17,hoehe+rand*.045))*(1.-unten);
     }
     float band=weg.r;
+    // Two ruts run where the wheels go, always as far from the edge.
+    float gleis=pfad.w*(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
     if (max(band,hof.r)>.008 || max(bau.r,max(bau.g,bau.b))>.35) {
         float saum=band*1.04+rand*.115-(halme.a-.45)*.16*(1.-band);
         float platz=smoothstep(.20,.60,hof.r+rand*.24-halme.a*.12)*(1.-hof.g);
         c=mix(c,staub*1.25,smoothstep(.07,.30,saum)*.80);
         // Through a ford it goes on under water, washed out.
         trampel=smoothstep(.22,.40,saum)*mix(1.,.42,smoothstep(.06,-.05,hoehe));
-        // Two ruts run where the wheels go, always as far from the edge.
-        float spur=(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
         vec3 wegfarbe=sand*vec3(.74,.73,.72)*(.86+.22*smoothstep(.3,.9,band)+.24*(fleck.r-.5));
-        wegfarbe*=1.-.34*spur*(.5+.9*korn.a);
+        wegfarbe*=1.-.34*gleis*(.5+.9*korn.a);
         // Stones lie in it, most of them where no wheel and no foot pushes them aside.
-        float liegen=smoothstep(.60,.76,schotter.a)*smoothstep(.56,.74,korn.r+.24*(1.-smoothstep(.40,.85,band))-.34*spur);
+        float liegen=smoothstep(.60,.76,schotter.a)*smoothstep(.56,.74,korn.r+.24*(1.-smoothstep(.40,.85,band))-.34*gleis);
         vec2 sonne=sonnenlicht.xz/max(length(sonnenlicht.xz),.001);
         float steinchen=(schotter.a-textureLod(kies,UV*.23+sonne*.008,stufe-2.120).a)*streif;
         wegfarbe=mix(wegfarbe,mix(sand,schotter.rgb,.62)*vec3(.80,.74,.66)*(.72+.5*korn.a)*(1.+.9*steinchen),liegen*.85);
@@ -234,20 +241,29 @@ void fragment(){
             // Each stone lies whole or not at all, so the edge runs ragged into the grass.
             float s=(texture(strassen,(UV+(lage.rg-.5)*1.084)/256.+.5).r-.5)*5.;
             float da=smoothstep(-.02,.05,s-mix(-.34,.20,lage.b));
+            innen=(bau.r-.5)*5.;
+            // Where a kerb stands the stones are cut to it: strasse.rs lets the map fall off steeply behind it.
+            da*=smoothstep(-.74,-.64,innen);
             vec4 platte=textureGrad(pflaster,pu,du*.205,dv*.205);
-            float innen=(bau.r-.5)*5.;
-            // Sand in the middle, where people walk, grass and moss in the joints towards the edge.
-            vec3 fuge=mix(staub*.60,mix(vec3(.066,.088,.022),gruen*.62,korn.g),smoothstep(.95,.25,innen+rand*.55));
+            // Sand in the middle, where people walk, grass and moss in the joints here and there towards the edge.
+            float moosig=smoothstep(.95,.25,innen+rand*.55)*smoothstep(.36,.60,korn.a+.35*(fleck.b-.5))*(1.-streu_);
+            vec3 fuge=mix(staub*.60,mix(vec3(.058,.070,.026),gruen*.60,korn.g),moosig);
             vec3 stein=platte.rgb*vec3(.475,.415,.355)*(.92+.30*(fleck.g-.5));
             // No two stones came out of the same corner of the quarry.
             float wahl=fract(lage.b*7.3);
             stein*=mix(vec3(.72,.75,.80),vec3(1.10,1.06,1.),wahl);
             stein=mix(stein,stein*vec3(.80,.92,.62),.42*smoothstep(.55,.0,innen+rand*.4));
+            // Its rim is bright towards the sun and dark behind, and each lies a little askew.
+            float dreht=lage.b*51.;
+            stein*=clamp(1.+1.15*(lage.a-textureLod(pflasterlage,pu+sonne*.0042,stufe-2.286).a)*streif+.13*streif*dot(sonne,vec2(cos(dreht),sin(dreht))),.55,1.5);
             float liegt=smoothstep(.22,.56,platte.a);
-            vec3 weite=mix(fuge,stein,liegt);
-            // Bare earth shows between the last stones.
+            // The last stones have no joint around them, they lie in the sand and throw a little shadow on it.
+            float reihe=smoothstep(-.34,-.04,innen);
+            // Bare earth shows between them.
             c=mix(c,staub,smoothstep(-.42,.0,innen+rand*.2)*(1.-da)*.75);
-            c=mix(c,weite,da);
+            c*=1.-.45*da*(1.-reihe)*(1.-liegt);
+            c=mix(c,mix(fuge,stein,liegt),da*max(liegt,reihe));
+            steinhoch=da*lage.a;
             fest=max(streu_*.55,da);
             nassstein=da*liegt;
             belegt=da;
@@ -316,7 +332,7 @@ void fragment(){
         c=mix(c,blatt,laub*smoothstep(.27,.78,streuung.g)*(1.-hof.r)*(1.-.75*trampel));
         if (schnee>0.) {
             float gang=max(trampel,.50*hof.r*(1.-hof.g));
-            float rutte=1.-(1.-smoothstep(.02,.12,abs(band-.64+rand*.05)))*smoothstep(.45,.62,band);
+            float rutte=1.-gleis*(1.-belegt);
             float sohle=0.;
             if (band>.32) {
                 // Suppress tracks where a crossing flattens or folds the mapping.
@@ -327,10 +343,17 @@ void fragment(){
                 vec2 achse=pfad.z>0. ? vec2(1.,0.) : vec2(0.,1.);
                 float seite=dot(pfad.xy,achse.yx);
                 vec2 tritt=vec2(dot(UV,achse),seite*1.12+(fleck.r-.5)*.24);
-                sohle=textureGrad(streu,tritt*.125+vec2(0.,.5),du*.125,dv*.125).a;
-                sohle*=smoothstep(.38,.94,band)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,dot(spurweite,achse.yx));
+                sohle=textureGrad(streu,tritt*.2+vec2(0.,.5),du*.2,dv*.2).a;
+                sohle*=smoothstep(.38,.94,band)*smoothstep(.10,.52,abs(pfad.z))*smoothstep(.41,.78,dot(spurweite,achse.yx))*(1.-belegt);
             }
             float weiss=schnee*(1.-gang*(.64-.10*rutte+.20*fest+.30*sohle));
+            float strasse=max(belegt,smoothstep(-.95,-.40,innen));
+            if (strasse>0.) {
+                // The street is swept: it stays white along the edges, in the joints and where nobody steps.
+                float rest=max(smoothstep(1.,.05,innen+rand*.45),smoothstep(.56,.70,.6*fleck.b+.4*korn.g));
+                rest=max(rest,smoothstep(.25,.60,korn.r+.3*fleck.g)*.92*(1.-smoothstep(.45,.80,steinhoch)));
+                weiss=mix(weiss,schnee*(.18+.70*rest),strasse);
+            }
             // Tufts and stones look out where the cover is thin.
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
             // The first frost is rime on every blade, not a veil over the meadow.
@@ -357,7 +380,7 @@ void fragment(){
             flocke=mix(flocke,vec3(.30,.235,.14),stoppel*.42);
             flocke=mix(vec3(.39,.42,.44)*(.62+.3*fleck.g+.42*halme.a),flocke,max(smoothstep(.45,.74,schnee),1.-tageslicht));
             // Feet mix the snow into the sand.
-            c=mix(c,vec3(.225,.205,.188)*(.8+.4*korn.r),schnee*gang*.62);
+            c=mix(c,vec3(.225,.205,.188)*(.8+.4*korn.r),schnee*gang*mix(.62,.12,strasse));
             c=mix(c,flocke,weich);
             c*=1.-schnee*(.34*sohle+.10*gang*(1.-rutte));
         }
@@ -393,10 +416,12 @@ void fragment(){
     // None on the bed of a brook or the lake: those are under water already.
     float trocken=(1.-smoothstep(.10,.30,COLOR.r))*smoothstep(.02,.08,hoehe);
     if (nass>.12 && max(band,hof.r)>.30 && hof.g<.2 && trocken>0.) {
-        float rinne=1.-smoothstep(.02,.14,abs(band-.64+rand*.05));
+        float rinne=pfad.w*(1.-smoothstep(.02,.14,abs(band-.64+rand*.05)));
         // How deep the hollow is: it fills from the bottom and dries from the rim.
         float mulde=.62*korn.r+.24*fleck.g+.13*rinne+.13*nass;
-        float da=max(smoothstep(.40,.62,band),smoothstep(.50,.85,hof.r))*(1.-.45*fest)*smoothstep(.10,.30,nass)*trocken;
+        // Between stones it stands in the joints first and only the deepest hollows cover them.
+        mulde+=belegt*(.10-.17*steinhoch);
+        float da=max(smoothstep(.40,.62,band),smoothstep(.50,.85,hof.r))*(1.-.45*fest*(1.-.8*belegt))*smoothstep(.10,.30,nass)*trocken;
         float wasser=smoothstep(.735,.775,mulde)*da;
         // Around each one a hem of mud.
         ALBEDO*=(1.-.34*smoothstep(.62,.73,mulde)*da)*(1.-wasser*.55);

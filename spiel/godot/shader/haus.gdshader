@@ -332,7 +332,8 @@ void fragment() {
 			weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
 		}
 		// Trodden ground (platz::fleck): the hooves bring the earth up through the snow.
-		if (getreten) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
+		// In patches: spread evenly it would only be a pale veil over the stones.
+		if (getreten) weiss*=.26+.72*smoothstep(.30,.42,.7*texture(bild,vec3(ort.xz*.27,2.)).r+.3*texture(bild,vec3(ort.zx*.083,2.)).r);
 	}
 	vec3 glimmt=vec3(0.);
 	if (russ.w>.0) {
