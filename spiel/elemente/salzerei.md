@@ -68,3 +68,4 @@ Kosten: 17 kleine Netze je Salzerei, nur bis 70 m und nur solange gearbeitet wir
 - Drittes Fässchen: Der Clip `abfuellen` gießt nur links und rechts, das vordere Fässchen füllt sich, ohne dass die Kelle genau darüber ist. Vorschlag: ein eigener Clip in `spiel/bewegung`.
 - Kelle: Nach dem Schöpfen hängt sie ihm am Gürtel, bis er das nächste Gerät nimmt. Das ist bei allen Berufen so.
 - Tisch und Trog stehen nicht in der Karte der Wege (`regeln::hof`). Gesehen habe ich niemanden, der hindurchgeht.
+- Umfüllen: Aus der Kelle fallen alle fünf Fische eines Fässchens zugleich und schon in ihrer Ordnung, in einer Viertelsekunde. In Zeitlupe sieht man es. Vorschlag: zwei Fische je Kelle.
