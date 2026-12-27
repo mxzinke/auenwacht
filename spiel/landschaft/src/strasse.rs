@@ -1,10 +1,11 @@
 //! The roads as the ground shows them: how far each spot lies inside of paving, gravel or a dug bed, and the kerbstones along the edge.
 use crate::{netz::Netz, stoff, wald::satz};
-use godot::classes::{ArrayMesh, Image, ImageTexture, MultiMesh, image::Format};
+use godot::classes::{ArrayMesh, Image, ImageTexture, MeshInstance3D, MultiMesh, geometry_instance_3d::ShadowCastingSetting, image::Format};
 use godot::prelude::*;
 use regeln::{
     Art, Land, Ort, Welt, Zufall, abstand,
     hof::BEET,
+    land::rauschen,
     strasse::{Decke, gleichmaessig, laenge, punkt, teil},
 };
 use std::{collections::BTreeMap, sync::mpsc};
@@ -243,6 +244,54 @@ fn schneide(karte: &mut [u8], steine: &[Randstein]) {
         karte[i * 4] = karte[i * 4].saturating_sub((a / SPANNE * 255.) as u8);
     }
 }
+/// What was swept off the paving: low banks of snow along both edges, with gaps where people come and go.
+fn schneewall(l: &Lage, w: &Welt) -> Netz {
+    const SCHRITT: f32 = 0.3;
+    let mut n = Netz::default();
+    // Metres to the edge of the nearest road, negative on it.
+    let vom_rand = |o: Ort| {
+        let zu = |zuege: &[Zug]| zuege.iter().flat_map(|(z, breit)| z.windows(2).map(move |p| linie(o, p[0], p[1]) - breit / 2.)).fold(9f32, f32::min);
+        zu(&l.pflaster).min(zu(&l.kies))
+    };
+    let darf = |o: Ort, r: Ort| {
+        // A pace further out: the fields along the road all count as trodden.
+        let begangen = Land::feld([o[0] + r[0] * 0.9, o[1] + r[1] * 0.9]).is_none_or(|i| w.land.pfad[i] > 0.5);
+        !begangen
+            && vom_rand(o) > 0.2
+            && !auf_dem_markt(l, o)
+            && !l.offen.iter().any(|(a, b, br)| linie(o, *a, *b) < br / 2. + 1.)
+            && !w.bauten.iter().any(|b| b.art != Art::Weg && (b.im_garten(o, 0.4) || b.drin(o, 0.45) || abstand(b.tuer(), o) < 1.7))
+    };
+    for (z, breit) in &l.pflaster {
+        let zahl = (laenge(z) / SCHRITT) as usize;
+        for seite in [-1f32, 1.] {
+            let orte: Vec<_> = (0..=zahl)
+                .map(|i| {
+                    let (p, dreh) = punkt(z, i as f32 * SCHRITT);
+                    let r = [dreh.cos() * seite, -dreh.sin() * seite];
+                    let weit = breit / 2. + 0.42 + 0.16 * (rauschen(p[0] * 0.8, p[1] * 0.8, 77) - 0.5);
+                    ([p[0] + r[0] * weit, p[1] + r[1] * weit], r)
+                })
+                .collect();
+            let hoch: Vec<f32> = orte.iter().map(|(o, r)| if darf(*o, *r) { ((2.2 * rauschen(o[0] * 0.45, o[1] * 0.45, 78) - 0.3).clamp(0., 1.) * (0.45 + 0.8 * rauschen(o[0] * 1.5, o[1] * 1.5, 79))) } else { 0. }).collect();
+            // It runs out towards a gap.
+            let k: Vec<f32> = (0..hoch.len()).map(|i| (hoch[i.saturating_sub(1)] + hoch[i] + hoch[(i + 1).min(zahl)]) / 3.).map(|h| if h < 0.12 { 0. } else { h }).collect();
+            for (i, (o, r)) in orte.iter().enumerate() {
+                // Steep where the broom pushed it, flat where it fell. Middle, height and slope across.
+                for (j, (u, h, neigung)) in [(-0.36, -0.06, -0.6), (-0.2, 0.16, -1.6), (0.0, 0.32, 0.), (0.22, 0.17, 1.2), (0.55, -0.06, 0.3)].into_iter().enumerate() {
+                    let (v, h) = (u * (0.5 + 0.5 * k[i]), h * k[i] - 0.03 * (1. - k[i]));
+                    let p = [o[0] + r[0] * v, o[1] + r[1] * v];
+                    let normale = Vector3::new(r[0] * neigung, 1., r[1] * neigung).normalized();
+                    let a = n.punkt(Vector3::new(p[0], w.land.y(p) - 0.01, p[1]), normale, Color::WHITE, Vector2::new(h, 0.));
+                    if i > 0 && j > 0 && k[i].max(k[i - 1]) > 0. {
+                        if seite > 0. { n.viereck(a - 6, a - 5, a, a - 1) } else { n.viereck(a - 1, a, a - 5, a - 6) }
+                    }
+                }
+            }
+        }
+    }
+    n
+}
 /// A stone of one metre by one by one, its top worn round.
 fn stein() -> Netz {
     let mut n = Netz::default();
@@ -277,15 +326,22 @@ pub struct Strassen {
     eltern: Gd<Node3D>,
     stein: Gd<ArrayMesh>,
     steine: BTreeMap<(i32, i32), Gd<MultiMesh>>,
+    wall: Gd<MeshInstance3D>,
 }
 impl Strassen {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let bild = ImageTexture::create_from_image(&Image::create_empty(S as i32, S as i32, false, Format::RGBA8).unwrap()).unwrap();
+        let mut wall = MeshInstance3D::new_alloc();
+        wall.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        eltern.add_child(&wall);
         let stein = stein().fertig(&stoff("randstein", &["gestein"]));
-        Self { bild, lage: Lage::default(), zeichner: None, offen: None, eltern: eltern.clone(), stein, steine: BTreeMap::new() }
+        Self { bild, lage: Lage::default(), zeichner: None, offen: None, eltern: eltern.clone(), stein, steine: BTreeMap::new(), wall }
     }
     pub fn bild(&self) -> Variant {
         self.bild.to_variant()
+    }
+    pub fn verschneit(&mut self, schnee: f32) {
+        self.wall.set_visible(schnee > 0.3);
     }
     pub fn ruht(&self) -> bool {
         self.offen.is_none() && self.zeichner.is_none()
@@ -323,6 +379,12 @@ impl Strassen {
     fn lege(&mut self, w: &Welt, karte: &[u8], steine: &[Randstein]) {
         self.bild.update(&Image::create_from_data(S as i32, S as i32, false, Format::RGBA8, &PackedByteArray::from(karte)).unwrap());
         let mut kacheln: BTreeMap<_, Vec<_>> = self.steine.keys().map(|k| (*k, vec![])).collect();
+        let wall = schneewall(&self.lage, w);
+        if wall.leer() {
+            self.wall.set_mesh(godot::obj::Gd::null_arg());
+        } else {
+            self.wall.set_mesh(&wall.fertig(&stoff("pulver", &["windbild"])));
+        }
         // Nobody sets a kerb into the cabbage or through a wall.
         let frei = |o: Ort| !w.bauten.iter().any(|b| b.im_garten(o, 0.1) || b.art != Art::Weg && b.art != Art::Marktplatz && b.drin(o, 0.12));
         for s in steine.iter().filter(|s| frei(s.ort)) {
