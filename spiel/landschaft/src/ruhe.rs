@@ -1,10 +1,10 @@
 //! Calms the picture where the chip enlarges a smaller one: a trace of softness before the enlargement, see ruhe.glsl.
-//! Whoever has every point painted never comes through here.
+//! Whoever has every point painted never comes through here. Our own Godot does the same while it maps the tones, for a fifth of the cost,
+//! and says so with a setting the official one does not have. There this pass is left out, else the picture would be softened twice.
 use crate::linse::{gib_frei, teil};
 use godot::classes::{
-    CompositorEffect, ICompositorEffect, RdShaderFile, RenderData, RenderSceneBuffersRd, RenderingDevice, RenderingServer, UniformSetCacheRd,
-    compositor_effect::EffectCallbackType,
-    rendering_device::UniformType,
+    CompositorEffect, ICompositorEffect, ProjectSettings, RdShaderFile, RenderData, RenderSceneBuffersRd, RenderingDevice, RenderingServer, UniformSetCacheRd,
+    compositor_effect::EffectCallbackType, rendering_device::UniformType,
 };
 use godot::prelude::*;
 use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
@@ -64,8 +64,12 @@ fn werk(chip: &mut Gd<RenderingDevice>) -> Option<(Rid, Rid)> {
     let stoff = chip.shader_create_from_spirv(&datei.get_spirv()?);
     Some((stoff, chip.compute_pipeline_create(stoff)))
 }
-pub fn haken() -> Gd<CompositorEffect> {
+/// None where the engine sees to it itself.
+pub fn haken() -> Option<Gd<CompositorEffect>> {
+    if ProjectSettings::singleton().has_setting("rendering/scaling_3d/calm_before_upscaling") {
+        return None;
+    }
     let mut r = Ruhe::new_gd();
     r.set_effect_callback_type(EffectCallbackType::POST_TRANSPARENT);
-    r.upcast()
+    Some(r.upcast())
 }

@@ -367,7 +367,9 @@ impl Licht {
         let mut haken = godot::classes::Compositor::new_gd();
         let mut alle = crate::vorab::haken();
         alle.push(&crate::linse::haken());
-        alle.push(&crate::ruhe::haken());
+        if let Some(r) = crate::ruhe::haken() {
+            alle.push(&r);
+        }
         haken.set_compositor_effects(&alle);
         himmel.set_compositor(&haken);
         eltern.add_child(&himmel);
