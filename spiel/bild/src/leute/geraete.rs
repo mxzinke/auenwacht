@@ -345,7 +345,7 @@ pub(super) fn geraetewechsel(
         f.ding.set_transparency(if f.erscheint { 1. - ((u - 0.15) / 0.7).clamp(0., 1.) } else { 0. }.max(f.blende));
     }
 }
-pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
+pub fn seil<T: Inherits<Node>>(halter: &mut Gd<T>, aufgabe: &str) {
     if let (Some(mesh), Some(script)) = (geraet("strick"), lade::<GDScript>("res://leute/seil.gd")) {
         let mut seil = MeshInstance3D::new_alloc();
         seil.set_mesh(&mesh);
@@ -356,7 +356,7 @@ pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
             seil.set("kork", &geraet("schwimmer").to_variant());
         }
         sicht(&seil, 0., 45.);
-        halter.add_child(&seil);
+        halter.upcast_mut::<Node>().add_child(&seil);
     }
 }
 /// Size, middle and height above the log's axis of what lies on a shoulder.
@@ -415,6 +415,8 @@ impl Figur {
                 let alt = match z.geraet.as_str() {
                     "schild" if matches!(m.rolle, Rolle::Raeuber(_)) => geraet("schild_alt"),
                     "schild" if bauernwehr => geraet("fassdeckel"),
+                    // Not beer but coarse salt comes off this ladle.
+                    "bierstrahl" if m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.art == Art::Salzerei) => geraet("salzprise"),
                     _ if ernte => geraet("kohl_hand"),
                     "kraut" => fest.filter(|x| !x.is_empty()).and_then(geraet),
                     _ => None,

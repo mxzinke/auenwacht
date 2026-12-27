@@ -595,19 +595,34 @@ fn baue(w: &mut Werk, was: Spur) {
             w.brett(0.5, EICHE, V(-0.85, 0.42, 0.3), V(0.62, 0.3, 0.3), 0.1);
             w.kasten(0.7, Eisen, METALL * 4., V(0.42, 0.13, 0.3), V(0.2, 0.09, 0.03), V(-0.07, 0.13, 0.04), Z * 0.02);
             for r in [-1., 1.] {
-                stab(w, HOLZ, V(0.35, 0.18, 0.3 + 0.05 * r), V(1.02, 0.92, 0.3 + 0.2 * r), 0.028);
+                stab(w, HOLZ, V(0.45, 0.29, 0.3 + 0.045 * r), V(1.02, 0.92, 0.3 + 0.2 * r), 0.028);
             }
             w.brett(0.6, HOLZ, V(0.76, 0.61, 0.17), V(0.76, 0.61, 0.43), 0.04);
+            // The knife that cuts the sod before the share, the post that carries it, and the board that turns the sod over.
+            w.kasten(0.7, Eisen, METALL * 4., V(-0.13, 0.27, 0.3), V(-0.02, 0.27, 0.0), V(0.035, 0.005, 0.0), Z * 0.011);
+            w.brett(0.6, EICHE, V(0.36, 0.1, 0.3), V(0.32, 0.36, 0.3), 0.07);
+            let brett = |t: f32, h: f32| V(0.25 + 0.52 * t, 0.07 + h * (0.27 + 0.08 * t), 0.335 + t * t * (0.10 + 0.17 * h));
+            let n = if w.nah { 5 } else { 2 };
+            for i in 0..n {
+                let (a, b) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+                w.flaeche(0.6, Brett, HOLZ, &[brett(a, 0.), brett(b, 0.), brett(b, 1.), brett(a, 1.)]);
+                w.flaeche(0.6, Brett, HOLZ * 0.8, &[brett(a, 1.), brett(b, 1.), brett(b, 0.), brett(a, 0.)]);
+            }
             for r in [-1., 1.] {
                 w.rund(0.8, Balken, HOLZ, V(-0.72, 0.21, 0.3 + 0.2 * r - 0.025), V(-0.72, 0.21, 0.3 + 0.2 * r + 0.025), 0.21);
             }
             w.brett(0.7, EICHE, V(-0.72, 0.21, 0.08), V(-0.72, 0.21, 0.52), 0.05);
         }
         Salzkorb => {
-            let n = if w.nah { 14 } else { 6 };
+            // Tied up with linen: salt that stands at the edge of the roof must not get wet.
+            let n = if w.nah { 16 } else { 6 };
             for (x, r) in [(-0.25, 0.23), (0.26, 0.2)] {
-                w.kranz(0.7, Tuch, STROH * 0.6, V(x, 0., 0.29), &[(r * 0.75, 0.), (r, 0.3), (r * 0.93, 0.33), (r * 0.85, 0.27), (0., 0.25)], n);
-                w.kranz(0.9, Tuch, V(2.7, 2.7, 2.6), V(x, 0., 0.29), &[(r * 0.86, 0.26), (r * 0.5, 0.36), (0., 0.41)], n);
+                let p = V(x, 0., 0.29);
+                w.kranz(0.7, Tuch, STROH * 0.6, p, &[(r * 0.75, 0.), (r, 0.3), (r * 0.93, 0.33)], n);
+                w.kranz(0.9, Tuch, V(1.25, 1.15, 0.95), p, &[(r * 1.12, 0.2), (r * 1.05, 0.265), (r * 1.02, 0.31), (r * 0.8, 0.365), (r * 0.35, 0.4), (0., 0.395)], n);
+                if w.nah {
+                    w.kranz(0.92, Tuch, STROH * 0.7, p, &[(r * 1.05, 0.255), (r * 1.1, 0.262), (r * 1.1, 0.278), (r * 1.04, 0.285)], n);
+                }
             }
         }
     }

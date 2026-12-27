@@ -101,7 +101,7 @@ impl Welt {
                     if !self.frei_fuer(m.id, o) {
                         return false;
                     }
-                    if !matches!(b.art, Braukeller | Saege) {
+                    if !matches!(b.art, Braukeller | Saege | Salzerei) {
                         self.hinein(m, b, p);
                         p.push_back(Tun::Geh(o));
                         p.push_back(Tun::Schau(z));

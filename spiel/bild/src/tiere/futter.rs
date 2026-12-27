@@ -76,7 +76,8 @@ pub(super) fn am_haus(sorte: Sorte, b: &regeln::Bau, nr: u32, groesse: f32) -> O
         Sorte::Schwein => ("futtertrog", -2.9, vorn + 1.75, 0.655),
         Sorte::Hund => ("napf", if b.art == Art::Bauernhof { 0.75 } else { neben_der_tuer(b) * 0.36 }, vorn + 1.53, 0.50),
         Sorte::Katze => ("fischrest", neben_der_tuer(b) * 1.45, vorn + 1.38, 0.235),
-        Sorte::Ochse => return Some(Futter { stand: b.welt([-0.53, -0.21]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
+        // The muzzle at the side of the heap (zimmerei/src/land.rs), not in the middle of it.
+        Sorte::Ochse => return Some(Futter { stand: b.welt([-0.37, 0.22]), blick: b.dreh + std::f32::consts::PI + 0.355, ding: None }),
         _ => return None,
     };
     let seite = if sorte == Sorte::Schwein { nr as f32 * 0.92 - 0.46 } else { 0. };
@@ -128,6 +129,10 @@ impl Tiere {
             t.noch = 0.;
         }
         let futter = t.hunger.platz.unwrap();
+        if t.clip == "liegen" && t.sorte == Sorte::Ochse {
+            self.stelle(t, "stehen");
+            return true;
+        }
         if abstand(t.ort, futter.stand) > 0.105 || t.hoch > 0. {
             if t.ziel.is_none() {
                 if t.hunger.weg.is_empty() {
@@ -161,10 +166,10 @@ impl Tiere {
             return true;
         }
         let clip = match t.sorte {
-            Sorte::Hund | Sorte::Katze | Sorte::Schwein | Sorte::Fuchs => "fressen",
+            Sorte::Hund | Sorte::Katze | Sorte::Schwein | Sorte::Fuchs | Sorte::Ochse => "fressen",
             Sorte::Huhn | Sorte::Kraehe => "picken",
             Sorte::Reh => "aesen",
-            Sorte::Schaf | Sorte::Ochse => "grasen",
+            Sorte::Schaf => "grasen",
         };
         self.stelle(t, clip);
         t.hunger.friss(t.sorte, dt);

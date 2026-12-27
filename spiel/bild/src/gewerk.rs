@@ -1,13 +1,13 @@
 //! What lies about at a workplace while somebody works there: dough, embers, loaves. It follows the hands and the plan of the worker, never a clock of its own.
 use crate::feuer::{Brennt, Vorrat, flackern};
 use crate::geraetschaft::stelle;
-use crate::haeuser::{Haeuser, in_reihe};
+use crate::haeuser::{Haeuser, geraet, in_reihe};
 use crate::leute::{FORMEN, HITZEN, LAIBE, Leute, UEBER, formt, griff_als_naechstes, noch};
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::leute::{Tun, Wirkung};
 use regeln::tenne::{Griff, Lage, MITTE};
-use regeln::werk::{BOCK, BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS, SCHNITT, saegt};
+use regeln::werk::{BOCK, BRUCHPLATZ, FAESSCHEN, FASSPLATZ, HALDE, LEERFASS, SCHNITT, saegt};
 use regeln::{Art, Bau, Haltung, Mensch, Ware, Welt};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
@@ -52,7 +52,7 @@ pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
         (Art::Schmiede, Ware::Eisen) => noch(m, Haltung::Gluehen) < HITZEN || da,
         (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Kneten) == 0 || da,
         (Art::Saege, Ware::Stamm) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben,
-        (Art::Salzerei, Ware::Fisch) if da => return 3,
+        (Art::Salzerei, Ware::Fisch) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben && m.seit > 0.4,
         _ => false,
     };
     genommen as u16
@@ -363,23 +363,137 @@ impl Bruch {
         }
     }
 }
-/// Raw fish on one side of the table, salted ones on the other.
-struct Salztisch(Vec<Gd<MeshInstance3D>>);
+/// The salter's table: a basket of raw fish at its end, each one salted under the hands and thrown over the bowl into the tub.
+/// Beside the tub the small casks, filled out of it at last.
+struct Salztisch {
+    korb: Gd<MeshInstance3D>,
+    fische: Vec<Gd<MeshInstance3D>>,
+    /// Staves, what lies in them, and the salt on their ground.
+    faesser: Vec<[Gd<MeshInstance3D>; 3]>,
+    lake: Vector3,
+    /// How many fish the batch has.
+    zahl: usize,
+}
+/// Two rounds of `salzen` for a fish. In the second the hand goes back to the bowl at this moment, and the fish flies.
+const FISCHZEIT: f32 = 5.4;
+const WURF: f32 = 4.55;
+const FLUG: f32 = 0.55;
+/// Whether one lands in the tub within these seconds.
+pub fn platscht(m: &Mensch, dt: f32) -> bool {
+    let t = m.seit - WURF - FLUG;
+    m.haltung == Haltung::Kneten && t >= 0. && t % FISCHZEIT < dt
+}
+/// When the ladle is emptied into the casks, and into which one. The clip knows two places, the third cask gets the last of it.
+const KELLE: (f32, f32) = (1.72, 2.5);
+const SCHUETTET: [usize; 6] = [1, 0, 1, 0, 2, 2];
+/// Where the basket stands on the table, and where the clip has its fish.
+const KORB: Vector3 = Vector3::new(0.12, 0.815, 1.12);
+const UNTER_DER_HAND: Vector3 = Vector3::new(-0.4, 0.83, 1.085);
+/// The grips of these shapes lie beside their middle.
+const FISCHMITTE: Vector3 = Vector3::new(0.09, 0., 0.);
+const KORBMITTE: Vector3 = Vector3::new(0.18, -0.115, 0.);
+
 impl Salztisch {
-    fn zeige(&mut self, s: Option<&Schritt>) {
-        let da = s.filter(|s| s.was == Haltung::Kneten && s.jetzt);
-        let fertig = da.map_or(0, |s| (anteil(s) * 3.) as usize).min(2);
-        for (i, m) in self.0.iter_mut().enumerate() {
-            // The one just under the hands belongs to the clip.
-            zeig(m, da.is_some() && i != fertig);
-            let (x, k) = if i < fertig { (-0.92, i) } else { (0.08, i - fertig.min(i)) };
-            let w = if i < fertig { 1.35 } else { 1.75 } + 0.2 * i as f32;
-            m.set_transform(Transform3D::new(
-                Basis::from_axis_angle(Vector3::UP, w) * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2),
-                Vector3::new(x + 0.07 * k as f32, 0.845 + 0.02 * k as f32, 1.12),
-            ));
+    fn neu(k: &mut Gd<Node3D>, lake: Vector3) -> Self {
+        let mut faesser = vec![];
+        let teile = geraet("salzfisch").and_then(|m| Some([halb(&m, false)?, halb(&m, true)?]));
+        for _ in 0..3 {
+            let mut neu = |was: &str| stelle(k, was, Transform3D::IDENTITY);
+            let mut f = [neu("salzfisch"), neu("salzfisch"), neu("schneeball")];
+            if let Some(t) = &teile {
+                f.iter_mut().zip(t).for_each(|(n, m)| n.set_mesh(m));
+            }
+            faesser.push(f);
+        }
+        let mut neu = |was: &str| stelle(k, was, Transform3D::IDENTITY);
+        let mut korb = neu("korb");
+        korb.set_position(KORB - KORBMITTE);
+        let mut fische: Vec<_> = (0..7).map(|_| neu("fisch")).collect();
+        for m in fische.iter_mut().chain(faesser.iter_mut().flatten()).chain([&mut korb]) {
+            m.set_instance_shader_parameter("trocken", &1f32.to_variant());
+        }
+        Self { korb, fische, faesser, lake, zahl: 6 }
+    }
+    fn zeige(&mut self, welt: &Welt, b: &Bau, s: Option<&Schritt>) {
+        let salzt = s.filter(|s| s.was == Haltung::Kneten);
+        let fuellt = s.filter(|s| s.was == Haltung::Abfuellen);
+        zeig(&mut self.korb, salzt.or(fuellt).is_some());
+        if let Some(d) =
+            salzt.and_then(|s| s.wer.plan.iter().find_map(|t| if let Tun::Tu(Haltung::Kneten, d, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*d) } else { None }))
+        {
+            self.zahl = (((d - 0.4) / FISCHZEIT) as usize).clamp(1, self.fische.len());
+        }
+        let t = salzt.filter(|s| s.jetzt).map(|s| s.t);
+        let kellen = fuellt.filter(|s| s.jetzt).map_or(0., |s| (s.t - KELLE.0) / KELLE.1 + 1.).max(0.);
+        for (i, f) in self.fische.iter_mut().enumerate() {
+            let (j, w) = (i as f32, i as f32 * 2.4);
+            // The last one in the basket is the first in the hand.
+            let hoch = (self.zahl - 1).saturating_sub(i) as f32;
+            let im_korb = lage(KORB + Vector3::new(0.03 * (w * 1.7).sin(), 0.09 + 0.034 * hoch, 0.05 * w.cos()), 0.5 * w.sin() + std::f32::consts::PI * (i % 2) as f32, 0.);
+            let hier = lage(UNTER_DER_HAND, 0.12, 0.);
+            let ziel = self.lake + Vector3::new(0.17 * w.sin(), 0.05 + 0.015 * j, 0.17 * w.cos());
+            let da = t.map_or(-1., |t| t - (j * FISCHZEIT - FISCHZEIT + WURF).max(0.));
+            let wirft = t.map_or(-1., |t| t - j * FISCHZEIT - WURF);
+            let t = if i >= self.zahl {
+                None
+            } else if fuellt.is_some() {
+                (i >= kellen as usize).then(|| lage(ziel, w, 1.3))
+            } else if salzt.is_none() {
+                None
+            } else if da < 0. {
+                Some(im_korb)
+            } else if da < 0.45 {
+                let u = weich(da / 0.45);
+                Some(Transform3D::new(im_korb.basis.slerp(&hier.basis, u), im_korb.origin.lerp(hier.origin, u) + Vector3::UP * 0.5 * u * (1. - u)))
+            } else if wirft < 0. {
+                // The clip has it.
+                None
+            } else {
+                let u = (wirft / FLUG).min(1.);
+                Some(Transform3D::new(lage(ziel, 0.12 + (w - 0.12) * u, 1.3 * u - TAU * (1. - u) * u * 0.5).basis, UNTER_DER_HAND.lerp(ziel, u) + Vector3::UP * 1.9 * u * (1. - u)))
+            };
+            zeig(f, t.is_some());
+            if let Some(t) = t {
+                f.set_transform(t);
+            }
+        }
+        // The full ones stand on the same spot as goods until the last has gone.
+        let voll = welt.dinge.iter().any(|d| d.ware == Ware::Salzfisch && d.menge > 0 && regeln::abstand(d.ort, b.welt(FAESSCHEN)) < 0.1);
+        let steht = s.is_some() && !voll;
+        let platz = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI), Vector3::new(FAESSCHEN[0], 0., FAESSCHEN[1]));
+        for (i, [holz, fisch, salz]) in self.faesser.iter_mut().enumerate() {
+            let ort = platz * in_reihe(Ware::Salzfisch, i);
+            // Seconds since each of the two ladles for this one, never both at once.
+            let mut seit = SCHUETTET.iter().enumerate().filter(|x| *x.1 == i).map(|x| (kellen - 1. - x.0 as f32) * KELLE.1);
+            let (erste, zweite) = (seit.next().unwrap_or(-1.), seit.next().unwrap_or(-1.));
+            let tief = if erste < 0.25 { 0.2 - 0.3 * (erste / 0.25).powi(2) } else { 0.1 * weich(zweite / 0.4) - 0.1 };
+            zeig(holz, steht);
+            zeig(salz, steht);
+            zeig(fisch, steht && erste > 0.);
+            holz.set_transform(ort);
+            fisch.set_transform(ort.translated_local(Vector3::UP * tief));
+            salz.set_transform(ort * Transform3D::new(Basis::from_scale(Vector3::new(1.35, 0.25, 1.35)), Vector3::UP * 0.17));
         }
     }
+}
+/// A fish by its middle, turned and laid over.
+fn lage(mitte: Vector3, dreh: f32, kipp: f32) -> Transform3D {
+    let b = Basis::from_axis_angle(Vector3::UP, dreh) * Basis::from_axis_angle(Vector3::RIGHT, kipp);
+    Transform3D::new(b, mitte - b * FISCHMITTE)
+}
+/// A small cask in two: its staves, or the salt and the fish in it.
+fn halb(m: &Gd<Mesh>, inhalt: bool) -> Option<Gd<ArrayMesh>> {
+    let mut felder = m.surface_get_arrays(0);
+    let ecken = felder.at(mesh::ArrayType::VERTEX.ord() as usize).try_to::<PackedVector3Array>().ok()?;
+    let folge = felder.at(mesh::ArrayType::INDEX.ord() as usize).try_to::<PackedInt32Array>().ok()?;
+    // The fish look out over the rim, their fins further than the staves are wide.
+    let innen = |d: &[i32]| d.iter().map(|&i| ecken[i as usize]).any(|e| e.y > 0.331 || Vector2::new(e.x, e.z).length() < 0.137);
+    let nur: PackedInt32Array = folge.as_slice().chunks(3).filter(|d| innen(d) == inhalt).flatten().copied().collect();
+    felder.set(mesh::ArrayType::INDEX.ord() as usize, &nur.to_variant());
+    let mut neu = ArrayMesh::new_gd();
+    neu.add_surface_from_arrays(mesh::PrimitiveType::TRIANGLES, &felder);
+    neu.surface_set_material(0, m.surface_get_material(0).as_ref());
+    Some(neu)
 }
 
 /// The threshing floor: sheaves along the rail, opened ones in the middle, then loose straw, then grain.
@@ -565,7 +679,7 @@ impl Gewerke {
                         let mut neu = |was: &str, x: f32| stelle(k, was, Transform3D::new(Basis::IDENTITY, platz("bock") + Vector3::RIGHT * x));
                         Stueck::Saege(neu("saegestamm", 0.), neu("saegefuge", -SAEGESTAMM))
                     }
-                    Art::Salzerei => Stueck::Salzerei(Salztisch(je(3, "fisch"))),
+                    Art::Salzerei => Stueck::Salzerei(Salztisch::neu(k, platz("lake"))),
                     Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
                     Art::Bauernhof => Stueck::Tenne(Drusch {
                         garben: je(regeln::tenne::STOCK as usize, "korn"),
@@ -602,7 +716,7 @@ impl Gewerke {
                         fuge.set_scale(Vector3::new(mann + 0.07 + SAEGESTAMM - BOCK[0], 1., 1.));
                     }
                 }
-                Stueck::Salzerei(x) => x.zeige(s),
+                Stueck::Salzerei(x) => x.zeige(welt, b, s),
                 Stueck::Webstuhl(x) => x.zeige(welt, b),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),
             }

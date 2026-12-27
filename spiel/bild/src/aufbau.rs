@@ -22,9 +22,6 @@ enum Was {
     /// Cloth and carpentry, and what lies on it.
     Stand(u8, Auslage),
     Zier(Zier),
-    /// A fireplace and a basket gone cold.
-    Asche,
-    Kaltkorb,
     /// Length in decimetres, and how many centimetres the far bank lies higher.
     Bruecke(Uebergang, u16, i16),
 }
@@ -382,7 +379,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let mut um = |nr: u64, w: Was, dreh: f32, r: f32| {
             her(5 << 40 | (id as u64) << 4 | nr, w, nr, [start[0] + r * dreh.sin(), start[1] + r * dreh.cos()], dreh + std::f32::consts::PI, 8., 1.)
         };
-        um(if wach { 0 } else { 9 }, if wach { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0., 0.);
+        um(if wach { 0 } else { 9 }, Was::Zier(if wach { Zier::Lagerfeuer } else { Zier::Asche }), 0., 0.);
         for (k, (w, _)) in staemme(start).into_iter().enumerate() {
             um(1 + k as u64, Was::Zier(Zier::Sitzstamm), w, regeln::kampf::STAMMKREIS);
         }
@@ -394,13 +391,13 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         }
         her(5 << 40 | (id as u64) << 4 | 8, Was::Zier(Zier::Beutehaufen), 8, [start[0] + 4.4 * 4.7f32.sin(), start[1] + 4.4 * 4.7f32.cos()], 4.7 + std::f32::consts::PI, 8., 1.);
         let (o, w) = welt.pfahltor(start);
-        her(13 << 40 | (id as u64) << 4 | 14 + wach as u64, if wach { Was::Zier(Zier::Feuerkorb) } else { Was::Kaltkorb }, 0, o, w, 6., 1.);
+        her(13 << 40 | (id as u64) << 4 | 14 + wach as u64, Was::Zier(if wach { Zier::Feuerkorb } else { Zier::Kaltkorb }), 0, o, w, 6., 1.);
     }
     // Those who mean to come tonight have only a fire and two logs, and that is where they sit with the loot.
     let unterwegs = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && welt.rastbar(b.start)).map(|b| (b.start, true));
     for (o, brennt) in bande.map(|b| (b.0, true)).into_iter().chain(unterwegs).chain(welt.reste.iter().filter(|r| r.zelte == 0).map(|r| (r.ort, false))) {
         let id = 12 << 40 | ((o[0] + 128.) * 8.) as u64 * 16384 | (((o[1] + 128.) * 8.) as u64) << 2;
-        her(id | if brennt { 0 } else { 3 }, if brennt { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0, o, 0., 6., 1.);
+        her(id | if brennt { 0 } else { 3 }, Was::Zier(if brennt { Zier::Lagerfeuer } else { Zier::Asche }), 0, o, 0., 6., 1.);
         for (k, (w, p)) in staemme(o).into_iter().enumerate() {
             her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
         }
@@ -538,8 +535,6 @@ impl Aufbauten {
             let bau = match s.was {
                 Was::Stand(n, _) => zimmerei::stand(n, saat),
                 Was::Zier(z) => zimmerei::ziere(z, saat),
-                Was::Asche => zimmerei::ziere(Zier::Lagerfeuer, saat),
-                Was::Kaltkorb => zimmerei::ziere(Zier::Feuerkorb, saat),
                 Was::Bruecke(art, dm, cm) => {
                     let decke = [None, Some(Decke::Kies), Some(Decke::Pflaster)][art as usize];
                     let lang = dm as f32 / 10.;
@@ -558,7 +553,7 @@ impl Aufbauten {
         let y = [ecke(0., 0.), ecke(a, b), ecke(-a, b), ecke(a, -b), ecke(-a, -b)].into_iter().fold(0., |t, y| t + y / 5.);
         let wo = lage(s.ort, s.hoch.unwrap_or(y + 0.02), s.dreh);
         k.set_transform(wo);
-        let brennt = was_brennt(s.was).filter(|_| !matches!(s.was, Was::Asche | Was::Kaltkorb)).is_some();
+        let brennt = was_brennt(s.was).filter(|_| !matches!(s.was, Was::Zier(Zier::Asche | Zier::Kaltkorb))).is_some();
         let mut teile = vec![];
         // Bridges are part of the valley, not of the bustle.
         let weit = if matches!(s.was, Was::Bruecke(..)) { 600. } else { 170. };
@@ -692,14 +687,18 @@ impl Aufbauten {
                 l
             })
             .collect();
-        let mut rauch: Vec<_> = if matches!(s.was, Was::Asche | Was::Kaltkorb) {
+        let mut rauch: Vec<_> = if matches!(s.was, Was::Zier(Zier::Asche | Zier::Kaltkorb)) {
             vec![]
         } else {
             bau.rauch.iter().map(|p| haeuser.qualm(&mut k, if brennt { Qualm::Feuer } else { Qualm::Kamin }, *p)).collect()
         };
-        let feuer = was_brennt(s.was).map(|(art, hoch, _)| self.vorrat.lege(&mut k, art, Vector3::UP * hoch, Vector3::ONE));
+        // What has gone cold shows its own ash.
+        let feuer = was_brennt(s.was).filter(|_| brennt).map(|(art, hoch, _)| self.vorrat.lege(&mut k, art, Vector3::UP * hoch, Vector3::ONE));
         if let Some((.., weit)) = was_brennt(s.was).filter(|w| w.2 > 0.) {
-            self.vorrat.brandstelle(&mut k, Transform3D::IDENTITY, weit);
+            // It leans with the slope. Cold ash is pale and lies on top of the soot, not under it.
+            let mut russ = crate::fleck::liegt(welt, s.ort, 0., 1.4);
+            russ.origin -= russ.basis.col_b() * if brennt { 0. } else { 0.38 };
+            self.vorrat.brandstelle(&mut k, wo.affine_inverse() * russ, weit);
         }
         if brennt {
             // Whoever sits in the woods betrays himself, the feast and its neighbours need no column.
@@ -904,8 +903,8 @@ const VERWACHSEN: f32 = 540.;
 /// What burns there or has burnt, how high it lies, and how wide the ground under it is scorched.
 fn was_brennt(was: Was) -> Option<(Brennt, f32, f32)> {
     Some(match was {
-        Was::Zier(Zier::Lagerfeuer) | Was::Asche => (Brennt::Lager, 0.09, 3.6),
-        Was::Zier(Zier::Feuerkorb) | Was::Kaltkorb => (Brennt::Korb, 0.9, 0.),
+        Was::Zier(Zier::Lagerfeuer | Zier::Asche) => (Brennt::Lager, 0.09, 3.6),
+        Was::Zier(Zier::Feuerkorb | Zier::Kaltkorb) => (Brennt::Korb, 0.9, 0.),
         Was::Zier(Zier::Grossfeuer) => (Brennt::Gross, 0.1, 5.),
         _ => return None,
     })

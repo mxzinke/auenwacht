@@ -1,5 +1,52 @@
 {
   "achsen": "Meter, +Y oben, +Z vorwärts, +X links.",
+  "nasen": {
+    "hund": [
+      0.0,
+      -0.023,
+      0.205
+    ],
+    "fuchs": [
+      0.0,
+      -0.026,
+      0.177
+    ],
+    "katze": [
+      0.0,
+      -0.003,
+      0.088
+    ],
+    "schaf": [
+      0.0,
+      -0.123,
+      0.247
+    ],
+    "ochse": [
+      0.0,
+      -0.395,
+      0.365
+    ],
+    "ochse_stier": [
+      0.0,
+      -0.3919,
+      0.3625
+    ],
+    "ochse_kalb": [
+      0.0,
+      -0.3182,
+      0.3018
+    ],
+    "schwein": [
+      0.0,
+      -0.13,
+      0.27
+    ],
+    "reh": [
+      0.0,
+      -0.11,
+      0.255
+    ]
+  },
   "clips": {
     "hund_stehen": {
       "dauer": 3.7,
@@ -482,7 +529,7 @@
       ]
     },
     "ochse_stehen": {
-      "dauer": 5.1,
+      "dauer": 9.2,
       "schleife": true,
       "tempo": 0.0,
       "treffer": [],
@@ -521,8 +568,68 @@
         1
       ]
     },
+    "ochse_ziehen": {
+      "dauer": 1.45,
+      "schleife": true,
+      "tempo": 0.93681,
+      "treffer": [],
+      "geraet": "joch",
+      "hand": "schulter",
+      "knochen": "ochse_neck1",
+      "ort": [
+        0,
+        0.341,
+        0.062
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "ochse_grasen": {
-      "dauer": 4.85,
+      "dauer": 15.4,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "ochse_fressen": {
+      "dauer": 11.6,
+      "schleife": true,
+      "tempo": 0.0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "ochse_liegen": {
+      "dauer": 10.4,
       "schleife": true,
       "tempo": 0.0,
       "treffer": [],
