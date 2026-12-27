@@ -46,6 +46,31 @@ def schnur(w, mitte, a, b, r=0.006, farbe=SEIL, n=16, m=5, eckig=5.0, knoten=Non
             w.rohr([p, p + u * v * r * 4 + eins(knoten) * r, p + u * v * r * 8 - Y * r * 3], [r * 0.8, r * 0.7, r * 0.5], farbe, "seil", 4)
 
 
+def gurt(w, x, r=0.006, farbe=SEIL, n=16, m=4, knoten=True, achse=X, weit=9.0):
+    """A rope drawn taut across the axis around all that is there already: straight from edge to edge, sunk half into what is soft.
+
+    weit: how far beside the rope something still holds it."""
+    from scipy.spatial import ConvexHull
+
+    u, v = (Y, Z) if achse is X else (X, Y)
+    p = np.array(w.p, dtype=float)
+    p = p[abs(p @ achse - x) < weit]
+    q = np.stack([p @ u, p @ v], 1)
+    q = q[ConvexHull(q).vertices]
+    # Even steps along the way, so that the rope bends softly at the corners.
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[[*range(len(q)), 0]], axis=0), axis=1))]
+    q = np.stack([np.interp((np.arange(n) + 0.5) / n * s[-1], s, np.r_[q[:, i], q[0, i]]) for i in (0, 1)], 1)
+    mitte = q.mean(0)
+    q = mitte + (q - mitte) * (1 + 0.6 * r / np.linalg.norm(q - mitte, axis=1, keepdims=True))
+    weg = x * achse + q[:, :1] * u + q[:, 1:] * v
+    w.rohr(weg, r, farbe, "seil", m, zu=True)
+    if knoten:
+        oben = weg[np.argmax(weg[:, 1])]
+        w.rund(oben, [r * 2.1, r * 1.6, r * 2.1], farbe, 6, "seil", m=4)
+        for s in (-1, 1):
+            w.rohr([oben, oben + s * r * 4 * achse + r * Y, oben + s * r * 8 * achse + r * 0.4 * Y], [r * 0.8, r * 0.7, r * 0.5], farbe, "seil", 4)
+
+
 def fisch(w, p, richtung=None, mass=1.0, farbe=(98, 122, 122), n=8):
     """A plump trout, head at +X, with a dark back and a silver belly. Below n=8 the eyes are flat."""
     dreh = np.eye(3) if richtung is None else np.asarray(richtung)
@@ -621,7 +646,7 @@ def ausruestung(w):
         a, b, c = (0.34, 0.15, 0.19) if gross else (0.21, 0.1, 0.17)
         for i in range(5 if gross else 3):
             q = i * 2.4
-            w.rund(mitte + np.array([0.42 * a * cos(q), 0.25 * b * sin(q * 1.7), 0.35 * c * sin(q)]), [a * 0.68, b * 0.82, c * 0.72], [(206, 160, 78), (190, 144, 66), (216, 172, 92)][i % 3], 9, "stroh", beule=0.3, m=6)
+            w.rund(mitte + np.array([0.42 * a * cos(q), 0.25 * b * sin(q * 1.7), 0.35 * c * sin(q)]), [a * 0.68, b * 0.82, c * 0.72], [(206, 160, 78), (190, 144, 66), (216, 172, 92)][i % 3], 10, "stroh", beule=0.12, m=7)
         for i in range(70 if gross else 38):
             q, h = i * 2.399, 2 * ((i * 0.618) % 1) - 1
             v = np.array([cos(q) * (1 - h * h) ** 0.5, h, sin(q) * (1 - h * h) ** 0.5])
@@ -633,12 +658,16 @@ def ausruestung(w):
         # The stalks of one sheaf side by side, the ears towards the middle; and everything pell-mell when the flails are through.
         wirr = name == "strohlage"
         a, c = (0.86, 0.62) if wirr else (0.62, 0.36)
-        w.kissen(0.035 * Y, [2 * a * 0.92, 0.075, 2 * c * 0.9], (196, 150, 72), "stroh", 6, 3.0, beule=0.25)
+        if wirr:
+            w.rund(0.02 * Y, [a * 0.93, 0.055, c * 0.93], (206, 160, 80), 22, "stroh", beule=0.1, m=8)
+        else:
+            w.kissen(0.035 * Y, [2 * a * 0.92, 0.07, 2 * c * 0.92], (206, 160, 80), "stroh", 7, 3.0, beule=0.06)
         for i in range(120 if wirr else 84):
             x, z = 2 * ((i * 0.618034) % 1) - 1, 2 * ((i * 0.754878) % 1) - 1
             if wirr and x * x + z * z > 1.15:
                 continue
-            p = 0.9 * a * x * X + 0.92 * c * z * Z + (0.062 + 0.02 * sin(i * 5.1)) * Y
+            hoch = 0.022 + 0.05 * max(0, 1 - x * x - z * z) ** 0.5 if wirr else 0.062
+            p = 0.9 * a * x * X + 0.92 * c * z * Z + (hoch + (0.008 if wirr else 0.02) * sin(i * 5.1)) * Y
             q = (1.5 * sin(i * 2.7)) if wirr else 0.1 * sin(i * 2.7)
             l = 0.17 + 0.07 * sin(i * 1.9)
             d = cos(q) * X + sin(q) * Z
@@ -665,18 +694,42 @@ def ausruestung(w):
         w.rohr([0.2 * Y - 0.045 * Z, 0.2 * Y + 0.02 * Z, 0.2 * Y + 0.05 * Z], [0.007, 0.014, 0.022], EISEN, n=9)
     elif name == "flickzeug":
         # A shirt over the knees, the patch on it in another cloth.
-        n, k = 9, 7
-        g = [[np.array([0.27 * x, 0.018 - 0.5 * max(0, abs(x) - 0.55) ** 1.4 - 0.3 * max(0, z - 0.4) ** 1.3 + 0.008 * sin(9 * x + 5 * z), 0.2 * z]) for x in np.linspace(1, -1, n)] for z in np.linspace(-1, 1.25, k)]
+        def ueber(x, z):
+            # What hangs over the knees falls steeply, the corners are rounded and the hem waves.
+            x, z = x * (1 - 0.12 * max(0, abs(z) - 0.5)), z * (1 - 0.12 * max(0, abs(x) - 0.5))
+            seite, vorn = max(0, abs(x) - 0.6), max(0, z - 0.6)
+            y = 0.018 - np.hypot(0.34 * seite**1.2, 0.3 * vorn**1.2) + 0.006 * sin(9 * x + 5 * z)
+            return np.array([(0.27 - 0.1 * seite) * x, y, (0.2 - 0.06 * vorn) * z + 0.016 * seite * sin(14 * z)])
+
+        n, k = 13, 10
+        g = [[ueber(x, z) for x in np.linspace(1, -1, n)] for z in np.linspace(-1, 1.25, k)]
         for s in (1, -1):
             w.haut([[p + 0.003 * s * Y for p in r] for r in g], (92, 118, 150), "leinen", rund=False)
             _aussen(w, k, s * Y, n)
-        w.brett(0.024 * Y + 0.02 * Z, [0.1, 0.007, 0.09], (186, 92, 58), "leinen", fase=0.002, dreh=kipp(Y, 0.3))
+        def auf(a, b, hoch=0.0055):
+            x, z = 0.17 * (a * cos(0.3) - b * sin(0.3)), 0.1 + 0.21 * (a * sin(0.3) + b * cos(0.3))
+            return ueber(x, z) + hoch * Y
+
+        w.haut([[auf(a, b) for a in np.linspace(1, -1, 5)] for b in np.linspace(-1, 1, 5)], (186, 92, 58), "leinen", rund=False)
+        _aussen(w, 5, Y, 5)
+        # Pale stitches all around.
+        for i in range(20):
+            s, t = i // 5, (i % 5 - 2) * 0.42
+            a, b = [(t, 1), (1, t), (t, -1), (-1, t)][s]
+            q = [auf(a * k, b * k, 0.0075) for k in (0.84, 1.1)]
+            quer_ = 0.0035 * eins(np.cross(q[1] - q[0], Y))
+            w.flaeche([q[0] - quer_, q[0] + quer_, q[1] + quer_, q[1] - quer_], LEINEN, 1.2, "leinen")
     elif name == "schmierpinsel":
         stiel(w, -0.1 * Y, 0.13 * Y, 0.012, 0.01)
         w.rohr([0.12 * Y, 0.14 * Y, 0.17 * Y, 0.195 * Y], [0.014, 0.022, 0.026, 0.012], (44, 34, 26), "stroh", 9)
     elif name == "schmiertopf":
-        w.rohr([0 * Y, 0.01 * Y, 0.12 * Y, 0.13 * Y, 0.13 * Y, 0.1 * Y], [0.06, 0.072, 0.082, 0.086, 0.07, 0.066], (150, 84, 52), "stein", 12)
-        w.rohr([0.1 * Y, 0.104 * Y], [0.066, 0.002], (30, 24, 20), "glatt", 12)
+        ton, n = (150, 84, 52), 16
+        g = w.profil(ton, (0, 0.06), (0.012, 0.072), (0.07, 0.083), (0.112, 0.078), (0.124, 0.082), (0.132, 0.086), (0.134, 0.08), n=n, stoff="glatt")
+        w.deckel(g[0], ton, "glatt", -Y)
+        w.profil(tuple(0.6 * np.array(ton)), (0.094, 0.069), (0.134, 0.08), n=n, stoff="glatt", innen=True)
+        # Dark grease, stirred with the brush.
+        w.haut([[0.094 * Y + (q * 0.071 + 0.004 * q * sin(3 * a)) * (cos(a) * X + sin(a) * Z) + 0.008 * (1 - q) * sin(a + 7 * q) * Y for a in (tau * i / n for i in range(n))] for q in (1, 0.66, 0.33, 0)], (52, 37, 24), "glatt", normale=None)
+        _aussen(w, 4, Y, n + 1)
     elif name in ("webstueck", "webrolle", "teppich"):
         # Rags of whatever was worn out: no two bands alike.
         lappen = [(172, 66, 48), (222, 208, 176), (62, 96, 132), (206, 150, 58), (226, 214, 184), (92, 116, 72), (150, 54, 44), (214, 198, 160), (70, 88, 110)]
@@ -1069,10 +1122,11 @@ def ausruestung(w):
             g = np.array(g)
             g[..., 1] += 0.018 * rauschen(g * 9, 3) + 0.006 * rauschen(g * 30, 5)
             return g
-        w.profil((224, 184, 116), (-0.01, 0.362), (0.004, 0.355), (0.012, 0.24), (0.014, 0.12), (0.016, 0), n=22, stoff="glatt", form=schaum)
-        for i in range(17):
-            a, q = i * 2.4, 0.32 * np.sqrt((i + 0.4) / 17)
-            w.rund(q * (cos(a) * X + sin(a) * Z) + 0.014 * Y, [0.05 + 0.03 * sin(i * 1.7), 0.022, 0.045 + 0.02 * cos(i)], (240, 214, 158) if i % 3 else (196, 140, 72), 8, "glatt", beule=0.1, m=4)
+        w.profil((166, 116, 58), (-0.01, 0.362), (0.004, 0.355), (0.01, 0.3), (0.012, 0.24), (0.013, 0.18), (0.014, 0.12), (0.015, 0.06), (0.016, 0), n=26, stoff="erde", form=schaum)
+        # Flat rafts of froth between the husks.
+        for i in range(15):
+            a, q = i * 2.4, 0.31 * np.sqrt((i + 0.4) / 15)
+            w.rund(q * (cos(a) * X + sin(a) * Z) + 0.012 * Y, [0.05 + 0.025 * sin(i * 1.7), 0.013, 0.045 + 0.018 * cos(i)], (206, 172, 116) if i % 3 else (184, 146, 88), 12, "vlies", beule=0.12, m=6)
     elif name == "tablett":
         # The landlady's board: a rim to hold it by and full mugs.
         w.brett(0.2 * Y, [0.4, 0.022, 0.27], HELL)
@@ -1282,7 +1336,7 @@ def ausruestung(w):
             p[..., 2] *= k
             return p
 
-        w.rund(-0.044 * Y, [0.132, 0.124, 0.119], LEDER, 18, "leder", form=zug)
+        w.profil(LEDER, *((-0.044 + 0.124 * sin(b), 0.128 * cos(b)) for b in np.linspace(-pi / 2, 0.7, 8)), n=18, stoff="leder", form=zug)
         w.profil(LEDER, (0.036, 0.1), (0.05, 0.112), (0.074, 0.128), n=18, stoff="leder", form=zug)
         w.profil(tuple(0.6 * np.array(LEDER)), (0.074, 0.128), (0.06, 0.11), n=18, stoff="leder", innen=True, form=zug)
         w.deckel([0.06 * Y + 0.11 * (cos(a) * X - sin(a) * Z) for a in np.linspace(0, tau, 14, False)], DUNKEL, "leder", Y)
@@ -1511,7 +1565,7 @@ def auslage(w):
                 v = (j - 1) * 0.035 * X + (0.03 + 0.03 * sin(i + j * 2)) * Y
                 p = a - 0.004 * Z
                 w.haut([[p + q * (v - (0.15 + 0.02 * j) * Z) - 0.05 * q * q * Y + s * b * X for s in (-1, 0, 1)] for q, b in ((0, 0.003), (0.45, 0.013), (0.8, 0.021), (1, 0.003))], (86 + 8 * j, 130 + 6 * j, 48), "kohl", rund=False, uv=np.array([[(q, r) for r in (0.1, 0.5, 0.9)] for q in (0, 0.4, 0.7, 1)]))
-        w.reif(0.045 * Y - 0.06 * Z, 0.045, 0.006, SEIL, n=10, m=4, achse=Z)
+        gurt(w, -0.056, 0.005, n=14, achse=Z, weit=0.012)
     elif name == "apfelkorb":
         flechtkorb(w, 0 * Y, 0.17, 0.2, 0.1, n=18, griffe=False, boden=0.75)
         for i in range(14):

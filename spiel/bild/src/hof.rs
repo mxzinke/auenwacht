@@ -1,6 +1,6 @@
 //! Yards, carts and graves: everything that is neither house nor good.
 use crate::formen::{Einsaetze, Rohflaeche, Stoffe, lage, netz, rohnetz, sicht};
-use crate::haeuser::{Haeuser, Qualm, geraet, in_reihe, qualme, warenbild};
+use crate::haeuser::{Haeuser, Qualm, auf_dem_wagen, geraet, qualme, warenbild};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
 use godot::classes::multi_mesh::TransformFormat;
@@ -811,23 +811,16 @@ fn laden(k: &mut Karren, traegt: Option<(regeln::Ware, u16)>) {
         return;
     }
     k.geladen = traegt;
-    let n = traegt.map_or(0, |t| t.1.min(12)) as i32;
     k.ladung.set_instance_count(0);
-    if let Some(mesh) = traegt.and_then(|t| geraet(warenbild(t.0))) {
-        k.ladung.set_mesh(&mesh);
-    }
-    k.ladung.set_instance_count(n);
-    let hand = k.zier == Zier::Handkarren;
-    let ware = traegt.map(|t| t.0);
-    // What is longer than the bed lies on its end boards.
-    let lang = matches!(ware, Some(regeln::Ware::Stamm | regeln::Ware::Bretter));
-    let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
-    let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
-    for i in 0..n {
-        // Long goods lie along the cart.
-        let mut q = laengs * in_reihe(traegt.unwrap().0, i as usize);
-        let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
-        q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
-        k.ladung.set_instance_transform(i, q);
+    let Some((ware, n)) = traegt else { return };
+    let Some(mesh) = geraet(warenbild(ware)) else { return };
+    k.ladung.set_mesh(&mesh);
+    // The middle of the floor between the boards, as `zimmerei::zier::wagen` builds them.
+    let (boden, bett) = if k.zier == Zier::Handkarren { (Vector3::new(0., 0.617, -0.725), [0.74, 1.02, 1.05]) } else { (Vector3::new(0., 0.79, -0.851), [1.3, 2.08, 1.25]) };
+    let plaetze = auf_dem_wagen(ware, mesh.get_aabb(), bett, n as usize);
+    k.ladung.set_instance_count(plaetze.len() as i32);
+    for (i, mut t) in plaetze.into_iter().enumerate() {
+        t.origin += boden;
+        k.ladung.set_instance_transform(i as i32, t);
     }
 }
