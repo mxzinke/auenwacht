@@ -9,8 +9,9 @@
   live bilder                  liest geänderte Bilder, Stoffe und glb ein und baut das Bild neu auf
   live bau                     baut Rust neu und macht mit Stand und Kamera dort weiter, wo es war
   live neustart | aus | wo
+Höchstens HOECHST Spiele (6) sind zugleich offen: Das am längsten stille macht Platz, merkt sich Stand und Blick und macht beim nächsten Befehl dort weiter.
 Geänderte Shader wirken ohne jeden Befehl. Nach 40 Minuten Ruhe schließt es sich. Meldungen: LOG, siehe live wo."""
-import os, re, signal, socket, subprocess, sys, time
+import fcntl, os, re, signal, socket, subprocess, sys, time
 from pathlib import Path
 
 HIER = Path(__file__).resolve().parent
@@ -21,13 +22,15 @@ HEIM = Path(os.environ.get("LIVE_HEIM", CACHE / "auenwacht-werk/live" / ZWEIG))
 STAENDE = CACHE / "auenwacht-ablage/briefe/staende"
 GODOT = os.environ.get("GODOT", str(CACHE / "auenwacht-godot/linux/Godot_v4.8-stable_linux.x86_64"))
 OHR, LOG, PID, MERK = HEIM / "ohr", HEIM / "log", HEIM / "pid", HEIM / "merk.json"
+SCHLAEFT = HEIM / "schlaeft"
+HOECHST = int(os.environ.get("HOECHST", 6))
 LAUT = re.compile(r"SPUR|ZEIT|LIVE|panick|SHADER ERROR|SCRIPT ERROR|ERROR:")
 LEISE = re.compile(r"status <|resources|ERROR: Couldn")
 
 
-def lebt():
+def lebt(heim=HEIM):
     try:
-        p = int(PID.read_text())
+        p = int((heim / "pid").read_text())
         os.kill(p, 0)
         return p if "live" in Path(f"/proc/{p}/cmdline").read_text() else None
     except (OSError, ValueError):
@@ -43,8 +46,77 @@ def stand(name):
     return str(p.resolve())
 
 
+def riegel(heim, warten=True):
+    """Solange der Riegel offen in der Hand liegt, arbeitet jemand mit dem Spiel in diesem Heim. None: Es arbeitet schon wer."""
+    heim.mkdir(parents=True, exist_ok=True)
+    f = open(heim / "riegel", "a")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX if warten else fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return None
+    return f
+
+
+def schliesse(heim):
+    # Nur dieses eine Spiel, über seine eigene Prozessgruppe.
+    p = lebt(heim)
+    if p:
+        os.killpg(p, signal.SIGTERM)
+        while lebt(heim):
+            try:
+                os.waitpid(p, os.WNOHANG)
+            except ChildProcessError:
+                pass
+            time.sleep(0.05)
+    (heim / "ohr").unlink(missing_ok=True)
+
+
+def platz():
+    """Zu viele offene Spiele haben am 27.12. den Speicher gefüllt und alle Helfer mitgerissen."""
+    alle = [h for h in HEIM.parent.iterdir() if h != HEIM and lebt(h) and "--headless" not in Path(f"/proc/{lebt(h)}/cmdline").read_text()]
+    alle.sort(key=lambda h: (h / "riegel").stat().st_mtime if (h / "riegel").exists() else 0)
+    zuviel = len(alle) + 1 - HOECHST
+    for h in alle:
+        if zuviel <= 0:
+            return
+        r = riegel(h, warten=False)
+        if r is None:
+            continue
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.settimeout(40)
+                s.connect(str(h / "ohr"))
+                s.sendall(f"merke {h / 'merk.json'}".encode())
+                s.shutdown(socket.SHUT_WR)
+                if s.recv(64):
+                    (h / "schlaeft").touch()
+        except OSError:
+            pass
+        schliesse(h)
+        r.close()
+        zuviel -= 1
+
+
 def start(st):
     HEIM.mkdir(parents=True, exist_ok=True)
+    SCHLAEFT.unlink(missing_ok=True)
+    if os.environ.get("KOPFLOS"):
+        return oeffne(st)
+    with open(HEIM.parent / "tuer", "a") as t:
+        fcntl.flock(t, fcntl.LOCK_EX)
+        platz()
+        oeffne(st)
+
+
+def weck():
+    """Macht dort weiter, wo platz() das Spiel schlafen gelegt hat, sonst mit dem Vorgabestand."""
+    if not SCHLAEFT.exists():
+        return start("hand")
+    start(str(MERK))
+    sag(MERK.with_suffix(".sicht").read_text().splitlines(), still=True)
+
+
+def oeffne(st):
     OHR.unlink(missing_ok=True)
     env = dict(os.environ, MESA_VK_WSI_DEBUG="sw", XDG_DATA_HOME=str(HEIM / "daten"))
     (HEIM / "daten").mkdir(exist_ok=True)
@@ -71,7 +143,7 @@ def start(st):
 def sag(zeilen, frist=900, still=False):
     """Schickt einen Stoß Befehle und druckt, was das Spiel dazu sagt."""
     if not lebt():
-        start("hand")
+        weck()
     if not still and (SPIEL / "godot/bin/libauenwacht.so").stat().st_mtime > PID.stat().st_mtime:
         print("Hinweis: Die Bibliothek ist neuer als das laufende Spiel, 'live neustart' holt sie.", file=sys.stderr)
     with open(LOG, errors="replace") as log:
@@ -97,17 +169,8 @@ def sag(zeilen, frist=900, still=False):
 
 
 def aus():
-    # Nur das eigene Spiel, über seine eigene Prozessgruppe.
-    p = lebt()
-    if p:
-        os.killpg(p, signal.SIGTERM)
-        while lebt():
-            try:
-                os.waitpid(p, os.WNOHANG)
-            except ChildProcessError:
-                pass
-            time.sleep(0.05)
-    OHR.unlink(missing_ok=True)
+    SCHLAEFT.unlink(missing_ok=True)
+    schliesse(HEIM)
 
 
 def neustart():
@@ -121,7 +184,7 @@ def neustart():
         aus()
         start(str(MERK))
         return sag(MERK.with_suffix(".sicht").read_text().splitlines())
-    start("hand")
+    weck()
 
 
 def bilder():
@@ -147,6 +210,9 @@ def main(a):
     if a[0] not in ("wo", "aus", "bau") and not os.environ.get("KOPFLOS") and "spiel" not in os.environ.get("SCHON_DRAN", "").split():
         os.execv(HIER / "dran", [str(HIER / "dran"), "spiel", sys.executable, str(HIER / "live"), *a])
     ab = time.time()
+    hand = None if a[0] in ("wo", "bau") else riegel(HEIM)
+    if hand:
+        os.utime(HEIM / "riegel")
     if a[0] == "an":
         if lebt():
             sag([f"stand {stand(a[1])}"] if len(a) > 1 else ["zeit"])
