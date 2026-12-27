@@ -518,8 +518,7 @@ impl Welt {
             && self.umkreis(m.id, g.ort, 3.)(g.fuss())
             && ((self.zeit / 60.) as u32 + m.id).is_multiple_of(2)
         {
-            let [fuss, kopf, platz] = g.leiter();
-            let hoch = (g.boden.hypot(fuss[1] - kopf[1]) + abstand(kopf, platz)) / crate::bauen::KLETTERT;
+            let hoch = g.zeit();
             p.extend([Tun::Geh(g.fuss()), Tun::Schau(b.ort), Tun::Tu(Haltung::Steigen, hoch, Wirkung::Nichts)]);
             p.extend([Tun::Tu(Haltung::Decken, 30. + (m.id % 9) as f32, was), Tun::Tu(Haltung::Absteigen, hoch, Wirkung::Nichts)]);
             return true;

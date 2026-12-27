@@ -1,5 +1,6 @@
 //! How high somebody stands: on floors, steps and stages, on ladders, roofs and scaffolds.
 use super::*;
+use regeln::bauen::Geruest;
 
 /// Somebody between the foot of a ladder and the ridge.
 pub(super) struct Dachgang {
@@ -94,9 +95,9 @@ fn aufstieg(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Tr
         Some((haeuser.alle.get(&b.id)?.lage, [u, o, v(platz, boden), v(wand, 0.)], boden))
     };
     kirche().or_else(|| {
-        let mut g =
+        let g =
             welt.bauten.iter().filter(|b| b.wehr.is_none() && b.kirche.is_none() && !b.fertig()).filter_map(|b| b.geruest()).find(|g| regeln::abstand(g.fuss(), m.ort) < 0.4)?;
-        g.boden = f.dach.as_ref().map_or(g.boden, |d| d.boden);
+        let g = f.dach.as_ref().map_or_else(|| g.sein(m), |d| Geruest { boden: d.boden, ..g });
         let [fuss, kopf, platz] = g.leiter();
         Some((crate::aufbau::geruest(welt, &g), [v(fuss, 0.), v(kopf, g.boden), v(platz, g.boden), v([platz[0], -5.], 0.)], g.boden))
     })

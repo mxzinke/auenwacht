@@ -1,5 +1,5 @@
 //! The scaffold at a site: where it stands, how high its boards are, and where one climbs it. The picture asks here as well.
-use super::{Art, Art::*, Bau};
+use super::{Art, Art::*, Bau, KLETTERT};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Ort, Welt, abstand};
 use std::f32::consts::PI;
@@ -28,7 +28,7 @@ const BELEGT: [f32; 2] = [0.24, 0.72];
 /// The boards of its floors, `zimmerei::baustelle`. The foot of the ladder and the place on the boards, seen with the wall behind.
 pub const LAGEN: [f32; 4] = [2.088, 4.141, 6.194, 8.247];
 const LEITER: Ort = [-1.986, 1.3];
-const PLATZ: Ort = [-1.6, -0.15];
+const PLATZ: Ort = [-1.6, 0.3];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Geruest {
@@ -48,6 +48,18 @@ impl Geruest {
     pub fn leiter(&self) -> [Ort; 3] {
         let x = if self.turm { -0.72 } else { LEITER[0] };
         [[x, LEITER[1]], [x, LEITER[1] - 0.15 * self.boden], [if self.turm { 0. } else { PLATZ[0] }, PLATZ[1]]]
+    }
+    /// Seconds from the ground to the place on the boards.
+    pub fn zeit(&self) -> f32 {
+        let [fuss, kopf, platz] = self.leiter();
+        (self.boden.hypot(fuss[1] - kopf[1]) + abstand(kopf, platz)) / KLETTERT
+    }
+    /// The floor this man set out for. The wall may have grown past the next one since.
+    pub fn sein(self, m: &Mensch) -> Self {
+        let t = m.plan.iter().find_map(|t| if let Tun::Tu(Haltung::Steigen | Haltung::Absteigen, t, _) = t { Some(*t) } else { None });
+        let ab = |boden: f32| (Self { boden, ..self }.zeit() - t.unwrap_or(0.)).abs();
+        let boden = LAGEN.into_iter().min_by(|a, b| ab(*a).total_cmp(&ab(*b))).filter(|_| t.is_some()).unwrap_or(self.boden);
+        Self { boden, ..self }
     }
     /// Whoever wants up there, is up there or on his way down.
     fn traegt(&self, m: &Mensch, id: u32) -> bool {
