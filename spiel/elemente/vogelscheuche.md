@@ -24,18 +24,18 @@ kraehe     | hand | uhr 1 11 1; trocken; warte 12; hunger; warte 500; tier kraeh
 ```
 
 ## Bewegung
-Keine. Sie steht auch im Sturm still, siehe Offen.
+Rockschoß und Hosenbeine wehen ab dem Gürtel mit dem Wind, in der Bö am stärksten (`Werk::lose`, `haus.gdshader`). Kopf, Hut, Ärmel und Strohfinger sind auf den Latten fest.
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
 |---|---|---|
 | Wetter | Regen macht den Stoff dunkler. Schnee liegt auf Hut, Krempe, Ärmeln und Schultern, nicht unter der Krempe | sturm, schnee |
-| Wind | keine | sturm |
+| Wind | Rock und Hose wehen dorthin, wohin sich auch das Korn neigt | sturm |
 | Jahreszeit | keine eigene. Das Korn um sie wächst und wird geschnitten, sie bleibt | zustaende |
 | Uhrzeit | nur das Licht | nacht |
 | Nachbarn | Krähen picken wenige Meter neben ihr. Das ist der Witz der Geschichte »Die Krähen kommen gern« | kraehe |
 
 ## Offen
-- Im Sturm bewegt sich nichts, das Korn daneben schon. Vorschlag: Rocksaum, Strohfinger und Hutkrempe im Vertex-Teil des Hausshaders wehen lassen, mit einem eigenen Bereich in `UV.x`. Die Fahnen (`UV.x` 32 bis 300) taugen nicht, dort malt der Shader das Wappen.
+- Hutkrempe und Strohfinger stehen im Sturm still. Vorschlag: auch sie mit `w.lose` bauen, die Krempe braucht dafür Stoff statt Filz am Stück.
 - Ärmel, Rumpf und Hosenbeine sind glatte Röhren mit harten Enden, aus der Nähe wie gedrechselt. Vorschlag: Falten und ungleiche Ränder, zwei bis drei Ringe mehr in `w.kranz`.
 - Alle Vogelscheuchen sehen gleich aus. Vorschlag: Farben und Hut aus der Nummer des Ackers.
