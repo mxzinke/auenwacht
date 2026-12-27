@@ -468,6 +468,8 @@ impl Ton {
                 "stroh" => ("swipe", 0.3),
                 "bogen" => ("arrow", 0.7),
                 "boden" => ("boltHit", 0.3),
+                "pfeil" => ("boltHit", 0.7),
+                "wasser" => ("splash", 0.25),
                 "schild_holz" => ("shield", 0.85),
                 "schild_eisen" | "schild_feuer" => ("sword", 0.8),
                 // The blade finds nothing: only the air is heard.

@@ -18,6 +18,8 @@ const BOGEN: f32 = 1.5;
 const RAUM: f32 = 1.3;
 /// How long it takes to change from one movement into the next.
 const BLENDE: f32 = 0.28;
+/// So long after the last blow the body is on the ground.
+const FALL: f32 = 0.85;
 /// The leading foot of a lunge comes down.
 const AUFTRITT: f32 = 0.47;
 
@@ -46,7 +48,12 @@ pub(super) struct Versatz {
     los: u32,
     /// The time in the blow in the last picture.
     takt: f32,
+    /// Where the movement wanted him last, and what is left of a sudden change of mind.
+    soll: Vector3,
+    rest: Vector3,
 }
+/// Faster than this nobody lunges. Whatever goes further in one picture is a movement that was cut short.
+const SPRUNG: f32 = 4.;
 /// How a pair has turned round its middle, how fast, and which way it is going.
 pub(super) struct Kreis {
     winkel: f32,
@@ -77,20 +84,26 @@ fn beiseite(t: f32) -> f32 {
     weich((t - 0.24) / 0.27) * (1. - weich((t - 0.86) / 0.6))
 }
 impl Versatz {
-    /// Whoever is done with fighting comes back to the place in the rules on his feet. The fallen lie where they fell
-    /// until somebody comes for them.
+    /// When the rules cut a lunge short, the body still has to come back from it.
+    fn stelle(&mut self, soll: Vector3, dt: f32) {
+        let d = self.soll - soll;
+        if d.length() > SPRUNG * dt + 0.03 {
+            self.rest += d;
+        }
+        self.rest *= (-8. * dt).exp();
+        (self.soll, self.ort) = (soll, soll + self.rest);
+    }
+    /// Whoever is done with fighting comes back to the place in the rules on his feet.
     fn heim(&mut self, m: &Mensch, dt: f32) {
         let weg = match m.haltung {
-            Haltung::Tot if m.bahre.is_none() => 0.,
-            Haltung::Tot => 0.4 * dt,
+            Haltung::Tot => 2. * dt,
             _ if m.tempo > 0. => 0.8 * dt,
             Haltung::Stehen => 0.35 * dt,
             _ => 0.,
         };
         self.ort = self.ort.move_toward(Vector3::ZERO, weg);
-        if m.haltung != Haltung::Tot || m.bahre.is_some() {
-            self.dreh -= self.dreh.clamp(-2.5 * dt, 2.5 * dt);
-        }
+        self.dreh -= self.dreh.clamp(-2.5 * dt, 2.5 * dt);
+        (self.soll, self.rest) = (self.ort, Vector3::ZERO);
         (self.zurueck, self.war, self.gegeben) = (0., None, (0., 0.));
         (self.raum, self.raumziel, self.takt, self.weise) = (0., 0., 0., Weise::Deckt);
     }
@@ -122,6 +135,19 @@ impl Versatz {
         self.zurueck + self.raum
     }
 }
+/// The rules lay the fallen where there is room for him. He reels there while he falls, and then lies still.
+fn faellt(f: &mut Figur, m: &Mensch, anteil: f32, dt: f32) {
+    let t = m.tot.unwrap_or(0.) + anteil * regeln::SCHRITT;
+    let (regel, vorher) = (f.vorher.lerp(f.jetzt, anteil), f.blick);
+    let bogen = |a: f32| (a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+    f.versatz.heim(m, dt);
+    if let Some((p, blick, _)) = f.lage.filter(|l| t < FALL && f.sichtbar && l.0.distance_squared_to(regel) < 9.) {
+        let k = 1. - (dt / (FALL - t)).min(1.);
+        let v = (p - regel) * k;
+        f.versatz.ort = Vector3::new(v.x, 0., v.z);
+        f.versatz.dreh = bogen(blick - vorher[0] - bogen(vorher[1] - vorher[0]) * anteil) * k;
+    }
+}
 impl Leute {
     pub(super) fn duelle(&mut self, welt: &Welt, anteil: f32, dt: f32) {
         let mut paare = vec![];
@@ -135,6 +161,7 @@ impl Leute {
                     if let Some(f) = self.figuren.get_mut(&m.id) {
                         match uebt(m) {
                             Some(puppe) => ueben(f, m, puppe, anteil, dt),
+                            None if m.tot.is_some() => faellt(f, m, anteil, dt),
                             None => f.versatz.heim(m, dt),
                         }
                     }
@@ -166,7 +193,9 @@ impl Leute {
             let dritter = welt.leute.iter().any(|x| x.ziel.is_some_and(|z| z == a.id || z == b.id) && x.id != a.id && x.id != b.id);
             let frei = |p: Vector3| {
                 let o = [p.x, p.z];
-                welt.karte_frei(o) && welt.leute.iter().all(|x| x.id == a.id || x.id == b.id || x.drin.is_some() || x.tot.is_some() || abstand(x.ort, o) > 1.05)
+                welt.karte_frei(o)
+                    && !welt.land.im_weg(o, 0.25)
+                    && welt.leute.iter().all(|x| x.id == a.id || x.id == b.id || x.drin.is_some() || x.tot.is_some() || abstand(x.ort, o) > 1.05)
             };
             let raum = |id: u32, leute: &HashMap<u32, Figur>| leute.get(&id).map_or(0., |f| f.versatz.raum);
             let schub = (raum(b.id, &self.figuren) - raum(a.id, &self.figuren)) * 0.5;
@@ -268,7 +297,8 @@ impl Leute {
                 if let Some(f) = self.figuren.get_mut(&m.id) {
                     // The gap closes as far as the other one stands from his place, wherever that is.
                     f.versatz.dreh = winkel;
-                    f.versatz.ort = mitte - vor * s * halb - basis + vor * s * (-ich.0 + (ich.0 + gegen.0) * tritt + ueber + zuckt - flieht - 0.16 * weg) + quer;
+                    let soll = mitte - vor * s * halb - basis + vor * s * (-ich.0 + (ich.0 + gegen.0) * tritt + ueber + zuckt - flieht - 0.16 * weg) + quer;
+                    f.versatz.stelle(soll, dt);
                     let fuss = basis + f.versatz.ort;
                     let blick = (vor.x * s).atan2(vor.z * s);
                     if m.haltung == Haltung::Schlag && traf(i, AUFTRITT) {
