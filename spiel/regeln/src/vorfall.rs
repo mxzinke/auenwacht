@@ -318,7 +318,14 @@ impl Welt {
             }
             (Sache::Hochzeit | Sache::Wette, Stand::Kommt) => {
                 // Both have to stand there, else one talks to the air.
-                if [Some(v.mensch), v.zweiter].iter().flatten().all(|&id| self.wer(id).is_some_and(|m| m.pfad.is_empty() && abstand(m.ort, v.ort) < 1.7)) {
+                let da: Vec<_> = [Some(v.mensch), v.zweiter]
+                    .iter()
+                    .flatten()
+                    .filter_map(|&id| self.wer(id))
+                    .filter(|m| m.pfad.is_empty() && abstand(m.ort, v.ort) < 1.7)
+                    .map(|m| m.ort)
+                    .collect();
+                if da.len() == 2 && abstand(da[0], da[1]) < 1.7 {
                     self.oeffentlich();
                 } else if vorbei {
                     self.ende();

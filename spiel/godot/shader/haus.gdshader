@@ -57,6 +57,14 @@ void vertex() {
 		VERTEX.y+=dot(q,q)/max(2.*u,.05);
 		NORMAL.xz+=vec2(w.y,-w.x)*(.3*cos(a)+.2*cos(b));
 		NORMAL=normalize(NORMAL);
+	} else if(UV2.y==6. && UV.x>=1900.) {
+		// What hangs on a rope (Werk::pendel). UV.y tells how far below its wheel, two metres and a half swing in three seconds.
+		float t=UV.y*2., ph=MODEL_MATRIX[3].x*.7;
+		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		w*=min(1.,1.7/max(length(w),.001));
+		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
+		VERTEX.xz+=q;
+		VERTEX.y+=dot(q,q)/max(2.*t,.05);
 	} else if(UV2.y==6. && UV.x>=300.) {
 		// One plant of a flower box.
 		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
@@ -238,7 +246,8 @@ void fragment() {
 		EMISSION+=(farbe*.6+vec3(.022,.028,.034))*film*glanz*glanz*(.13+.87*tageslicht);
 	}
 	KANTEN(NORMAL,flach)
-	AO = min(FUGE, schatten * mix(.57,1.,sockel));
+	// Open turf comes with a full alpha (wehr::boeschung): it is ground, not the dark foot of a wall.
+	AO = min(FUGE, schatten * (uv.z==7. && COLOR.a>.995 && !getreten ? 1. : mix(.57,1.,sockel)));
 	AO_LIGHT_AFFECT = 0.35;
 	// Dry clay and plaster have no gleam worth reckoning, and what is only smooth throws back the light around it.
 	if (ROUGHNESS<.9) BELICHTE_BLANK(0.,feucht>0. ? himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).rgb : matt_)
