@@ -4,6 +4,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 
 **Die Alpha ist fertig, wenn** jemand Fremdes auf Mac oder Windows ohne Hilfe und ohne Absturz eine Stunde spielt und danach weiterspielen will.
 
+**Was der Spieler tut:** ein Dorf planen und bauen lassen, Streit und Sorgen der Leute lösen, Steuern eintreiben, Truppen aufstellen, Land erobern. Den Alltag erledigt das Dorf selbst, niemand muss ständig Aufträge geben. Wer mag, bleibt friedlich unter sich und wehrt nur hin und wieder einen Angriff ab.
+
 ## Spielspaß
 
 - [ ] **Anfang von null.** Nur Zelt, Karren und Feuer, jedes Mal eine andere Gruppe und Ladung, mit eigener Wahl. Die Burg ist das erste große Bauwerk. *In Arbeit*
@@ -16,6 +18,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 - [ ] **Tiere mit Gründen.** Jede Art hat Anlass, Rückzugsort und Schlaf und reagiert auf Regen, Winter, Lärm und Kampf. *Beauftragt*
 - [ ] **Aufgaben passend zum Geschehen.** Etwa halb so viele wie heute, keine im Kampf oder beim Bauen, und keine hält das Spiel auf. Wenige, dafür mit Folgen. *Beauftragt*
 - [ ] **Nichts nur abklicken.** Was ohnehin getan werden muss, läuft von allein. *In Arbeit*
+- [ ] **Markt läuft von allein.** Das Dorf verkauft Überschuss und kauft Nötiges selbst. Der Spieler schaut zu und greift nur ein, wenn er will. *Vorschlag, noch nicht bestätigt*
+- [ ] **Steuern.** Eine regelmäßige Einnahme mit Folgen für die Stimmung, sichtbar eingesammelt. Bezahlt davon werden vor allem Truppen und Burg. *Gewünscht, Höhe und Ablauf offen*
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Alle Sätze passen.** Neue Texte sind eingebaut, es fehlen noch die Anmerkungen aus der Tabelle.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.
@@ -52,7 +56,14 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 27.12.2026, abends
 
 ## Nach der Alpha
 
-- **Deutlich größere Karte.** Das Dorf wächst schneller als früher und braucht auf Dauer mehr Platz.
+Zuerst, und in dieser Reihenfolge, weil eins das andere braucht:
+
+1. **Immens größere Karte.** Heute sind es 256 × 256 m mit sechs Gebieten. Das Dorf wächst schneller und braucht Platz, und ohne Weite gibt es nichts zu erobern.
+2. **Land erobern.** Eigene Truppen nehmen Gebiete ein und halten sie, nicht nur ein Räuberlager.
+3. **Gegner mit eigener Burg.** Sie bauen, wachsen und greifen an. Beim Gründen wählbar: mit Gegnern oder friedlich unter sich.
+
+Danach:
+
 - Metalle mit Bronze und Messing, danach Leder, Tuch, Licht und Stadthäuser
-- Nachbarn mit eigener Burg, große Belagerungen
+- Große Belagerungen
 - Weitere Stimmen, Video, Steam
