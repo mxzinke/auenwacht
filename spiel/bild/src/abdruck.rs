@@ -1,4 +1,5 @@
-//! What feet, paws and wheels leave behind: dents in the snow, and on wet earth. One ring for the whole valley, the oldest give way.
+//! What feet, paws and wheels leave behind: dents in the snow, and on wet earth. One ring for the whole valley, the oldest give way,
+//! first those on the same square metre: where a hundred feet pass, a lonely trail in the forest would not last a minute otherwise.
 //! A new kind of sole: a line in `Sohle` and in `SOHLEN`, and its shape in `tiefe`.
 use crate::haeuser::Haeuser;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
@@ -57,8 +58,12 @@ enum Grund {
 }
 /// Seconds until a print is gone, by itself and in heavy snow or rain.
 const HAELT: [[f32; 2]; 2] = [[900., 70.], [240., 80.]];
-/// As many as lie at one time in the whole valley.
-pub const ZAHL: usize = 8192;
+/// As many as lie at one time in the whole valley, and on one square metre.
+pub const ZAHL: usize = 24576;
+const DICHT: usize = 7;
+/// A rut fades over this many metres at both ends, and so much the pieces lie one over the other.
+const NAHT: f32 = 0.07;
+type Platz = [i16; 2];
 
 struct Gang {
     ort: Vector3,
@@ -72,6 +77,9 @@ pub struct Abdruecke {
     stoff: Gd<ShaderMaterial>,
     zahl: usize,
     nummer: usize,
+    /// Who lies on a square metre, the oldest first, and on which one each lies.
+    felder: HashMap<Platz, Vec<u32>>,
+    wo: Vec<Platz>,
     /// How much time, snow and rain have already taken, for snow and for earth. A print keeps what it was when it was made.
     zehrt: [f32; 2],
     gaenge: HashMap<u64, Gang>,
@@ -85,6 +93,7 @@ impl Abdruecke {
         stoff.set_shader_parameter("bild", &bild().to_variant());
         stoff.set_shader_parameter("arten", &(SOHLEN.len() as f32).to_variant());
         stoff.set_shader_parameter("ring", &(zahl as f32).to_variant());
+        stoff.set_shader_parameter("naht", &NAHT.to_variant());
         // Before water and smoke, which pass over it.
         stoff.set_render_priority(-20);
         let mut netz = PlaneMesh::new_gd();
@@ -102,15 +111,16 @@ impl Abdruecke {
         k.set_custom_aabb(Aabb::new(Vector3::splat(-142.), Vector3::splat(284.)));
         k.set_cast_shadows_setting(Wurf::OFF);
         eltern.add_child(&k);
-        Self { alle, stoff, zahl, nummer: 0, zehrt: [0.; 2], gaenge: HashMap::new(), uhr: 0., neueste: vec![] }
+        Self { alle, stoff, zahl, nummer: 0, felder: HashMap::new(), wo: vec![[0; 2]; zahl], zehrt: [0.; 2], gaenge: HashMap::new(), uhr: 0., neueste: vec![] }
     }
     pub fn leeren(&mut self) {
         self.nummer = 0;
+        self.felder.clear();
         self.alle.set_visible_instance_count(0);
     }
-    /// How many there are, and where the last ones were made, for the record.
+    /// How many places in the ring were taken so far, and where the last ones were made, for the record.
     pub fn liegen(&self) -> (usize, &[Ort]) {
-        (self.nummer.min(self.zahl), &self.neueste)
+        (self.nummer, &self.neueste)
     }
     /// One print. `links` turns it round, `gilt`: how many times as long as the others it stays.
     pub fn druecke(&mut self, welt: &Welt, sohle: Sohle, gross: f32, o: Ort, blick: f32, links: bool, gilt: f32) {
@@ -121,18 +131,46 @@ impl Abdruecke {
         let m = &SOHLEN[sohle as usize];
         let mut wo = crate::fleck::liegt(welt, o, blick, m.lang * lang * 0.5);
         wo.basis = wo.basis * Basis::from_scale(Vector3::new(m.breit * breit * if links { -1. } else { 1. }, 0.18, m.lang * lang));
-        let i = (self.nummer % self.zahl) as i32;
-        self.alle.set_instance_transform(i, wo);
+        let i = self.platz(o.map(|v| v.floor() as i16));
+        self.alle.set_instance_transform(i as i32, wo);
         let ab = self.zehrt[grund as usize] + gilt - 1.;
-        self.alle.set_instance_custom_data(i, Color::from_rgba(ab, self.nummer as f32, sohle as usize as f32, grund as usize as f32));
-        self.nummer += 1;
+        self.alle.set_instance_custom_data(i as i32, Color::from_rgba(ab, i as f32, sohle as usize as f32, grund as usize as f32));
         if self.neueste.len() > 11 {
             self.neueste.remove(0);
         }
         self.neueste.push(o);
+    }
+    /// The place in the ring for one more print on this square metre.
+    fn platz(&mut self, feld: Platz) -> usize {
+        let hier = self.felder.entry(feld).or_default();
+        let dran = self.nummer % self.zahl;
+        // Whoever is about to go anyway has begun to fade already.
+        let bald = |i: u32| self.nummer >= self.zahl && (i as usize + self.zahl - dran) % self.zahl < self.zahl / 6;
+        if hier.len() >= DICHT
+            && let Some(k) = hier.iter().position(|&i| !bald(i))
+        {
+            let i = hier.remove(k);
+            hier.push(i);
+            return i as usize;
+        }
+        hier.push(dran as u32);
+        if self.nummer >= self.zahl
+            && let Some(alt) = self.felder.get_mut(&self.wo[dran])
+        {
+            // It may be the same metre: the new one stands behind the old.
+            if let Some(k) = alt.iter().position(|&i| i as usize == dran) {
+                alt.remove(k);
+            }
+            if alt.is_empty() {
+                self.felder.remove(&self.wo[dran]);
+            }
+        }
+        self.wo[dran] = feld;
+        self.nummer += 1;
         if self.nummer <= self.zahl {
             self.alle.set_visible_instance_count(self.nummer as i32);
         }
+        dran
     }
     /// Time passes, in snow and rain quicker. Says whether the ground takes any prints now.
     pub fn vergehe(&mut self, wetter: Wetter, fallend: f32, dt: f32) -> bool {
@@ -142,7 +180,9 @@ impl Abdruecke {
         }
         let [a, b] = self.zehrt;
         self.stoff.set_shader_parameter("zehrt", &Vector2::new(a, b).to_variant());
-        self.stoff.set_shader_parameter("nummer", &(self.nummer as f32).to_variant());
+        // Which one is overwritten next, or none as long as there is room.
+        let dran = if self.nummer < self.zahl { -1. } else { (self.nummer % self.zahl) as f32 };
+        self.stoff.set_shader_parameter("dran", &dran.to_variant());
         let weich = wetter.schnee > SCHNEE || wetter.nass > NASS;
         if !weich {
             self.gaenge.clear();
@@ -181,10 +221,12 @@ impl Abdruecke {
                 let von = g.zuletzt[0];
                 let (x, z) = (l.ort.x - von[0], l.ort.z - von[1]);
                 let weit = x.hypot(z);
-                if weit > schritt {
+                // A cart that is swung round on the spot or shoved aside for a moment leaves no zigzag: the rut goes on where it rolls again.
+                let rollt = (x * l.blick.sin() + z * l.blick.cos()).abs() > 0.6 * weit;
+                if weit > schritt && (rollt || weit > 2.) {
                     g.zuletzt[0] = [l.ort.x, l.ort.z];
                     if weit < 2. {
-                        hin.push(([von[0] + x * 0.5, von[1] + z * 0.5], x.atan2(z), weit / m.lang));
+                        hin.push(([von[0] + x * 0.5, von[1] + z * 0.5], x.atan2(z), (weit + NAHT) / m.lang));
                     }
                 }
             } else if g.weg >= schritt {

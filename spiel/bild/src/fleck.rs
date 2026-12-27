@@ -63,6 +63,8 @@ struct Sud {
     /// What becomes of the colour below: on grass, wood and earth, and on snow.
     ton: [f32; 3],
     im_schnee: [f32; 3],
+    /// How much darker it is by the time it begins to dry away.
+    dunkelt: f32,
     /// Seconds until it is there, and until it is dry: from, for how long.
     kommt: (f32, f32),
     geht: (f32, f32),
@@ -74,8 +76,8 @@ struct Sud {
     zahl: usize,
 }
 const STOFFE: [Sud; 2] = [
-    Sud { ton: [1.5, 0.12, 0.10], im_schnee: [0.70, 0.09, 0.0], kommt: (0., 0.5), geht: (150., 90.), wascht: 5., verschneit: 4., fern: 55., zahl: 40 },
-    Sud { ton: [0.04, 0.05, 0.06], im_schnee: [0.48, 0.56, 0.66], kommt: (0.4, 0.35), geht: (25., 45.), wascht: 0.4, verschneit: 2., fern: 45., zahl: 12 },
+    Sud { ton: [1.05, 0.08, 0.07], im_schnee: [0.70, 0.09, 0.0], dunkelt: 0.45, kommt: (0., 0.5), geht: (150., 90.), wascht: 5., verschneit: 4., fern: 55., zahl: 40 },
+    Sud { ton: [0.04, 0.05, 0.06], im_schnee: [0.48, 0.56, 0.66], dunkelt: 0., kommt: (0.4, 0.35), geht: (25., 45.), wascht: 0.4, verschneit: 2., fern: 45., zahl: 12 },
 ];
 struct Fleck {
     bild: Gd<MeshInstance3D>,
@@ -104,7 +106,9 @@ impl Flecken {
             self.alle.remove(i).bild.queue_free();
         }
         // Thin: it lies on the ground, not on the legs and the chest of those above.
-        let bild = self.sorte.lege(&mut self.wurzel, liegt(welt, o, dreh, gross[0] * 0.4), Vector3::new(gross[0], 0.3, gross[1]), Color::from_rgba(1., 1., 1., 0.), 0.4, s.fern);
+        let mut lage = liegt(welt, o, dreh, gross[0] * 0.4);
+        lage.origin -= lage.basis.col_b() * 0.08;
+        let bild = self.sorte.lege(&mut self.wurzel, lage, Vector3::new(gross[0], 0.3, gross[1]), Color::from_rgba(1., 1., 1., 0.), 0.4, s.fern);
         self.alle.push(Fleck { bild, stoff, alter: 0., dicht });
     }
     /// Time dries it, the rain takes it and the snow covers it. `fallend`: how much comes down just now.
@@ -121,7 +125,8 @@ impl Flecken {
             }
             f.bild.set_visible(an > 0.);
             let weiss = (wetter.schnee * 1.6 - 0.4).clamp(0., 1.);
-            let [r, g, b] = [0, 1, 2].map(|k| s.ton[k] + (s.im_schnee[k] - s.ton[k]) * weiss);
+            let alt = 1. - s.dunkelt * (f.alter / s.geht.0).min(1.);
+            let [r, g, b] = [0, 1, 2].map(|k| s.ton[k] + (s.im_schnee[k] - s.ton[k]) * weiss).map(|t| t * alt);
             faerbe(&mut f.bild, Color::from_rgba(r, g, b, f.dicht * an * ab));
             true
         });

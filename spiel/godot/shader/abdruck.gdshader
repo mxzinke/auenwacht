@@ -8,8 +8,11 @@ uniform sampler2D bild : filter_linear_mipmap, repeat_disable;
 uniform float arten = 5.;
 // What time and weather have taken so far, from snow and from earth.
 uniform vec2 zehrt = vec2(0.);
-uniform float nummer = 0.;
+// The one to be overwritten next, below zero: none yet.
+uniform float dran = -1.;
 uniform float ring = 8192.;
+// Metres over which a rut fades at both ends into the next piece.
+uniform float naht = .07;
 const float WEIT = 85.;
 varying flat mat4 hinein;
 varying flat vec4 was;
@@ -20,16 +23,17 @@ void vertex() {
 	was = INSTANCE_CUSTOM;
 	float bleibt = 1. - ((was.w < .5 ? zehrt.x : zehrt.y) - was.x);
 	// The oldest go softly before a new one takes their place.
-	float da = min(1., bleibt * 2.2) * min(1., (ring - nummer + was.y) / (ring * .15));
+	float da = clamp(bleibt * 2.2, 0., 1.);
+	if (dran >= 0.) da *= min(1., mod(was.y - dran + ring, ring) / (ring * .15));
 	da *= was.w < .5 ? smoothstep(.25, .6, schnee) : smoothstep(.10, .34, nass) * (1. - schnee);
 	da *= 1. - smoothstep(WEIT * .7, WEIT, distance(MODEL_MATRIX[3].xyz, CAMERA_POSITION_WORLD));
 	was.x = da;
+	VERTEX = da > .01 ? VERTEX * 1.2 : vec3(0.);
 	hinein = inverse(MODEL_MATRIX);
 	dicht = 128. / length(MODEL_MATRIX[2].xyz);
 	// One centimetre towards the sun, seen from the print.
 	vec3 s = (hinein * vec4(sonnenlicht, 0.)).xyz;
 	sonne = s.xz * .016 / max(length(sonnenlicht.xz), .2);
-	VERTEX = da > .01 ? VERTEX * 1.2 : vec3(0.);
 }
 float tief(vec2 p, float stufe) {
 	// Never over the edge into the next sole.
@@ -51,5 +55,6 @@ void fragment() {
 	vec3 c = was.w < .5
 		? mix(vec3(1.), vec3(.54, .64, .80), boden) * mix(vec3(1.), vec3(.46, .56, .75), schatten) * (1. + .30 * licht)
 		: mix(vec3(1.), vec3(.54, .50, .48), boden) * mix(vec3(1.), vec3(.50, .48, .48), schatten) * (1. + .55 * licht + .25 * max(-t * 4., 0.));
-	ALBEDO = mix(vec3(1.), c, was.x);
+	float da = was.z < 3.5 ? was.x : was.x * min(1., (.5 - abs(p.z)) * 128. / (dicht * naht));
+	ALBEDO = mix(vec3(1.), c, da);
 }
