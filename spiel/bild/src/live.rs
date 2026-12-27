@@ -4,9 +4,10 @@
 //!   stand FILE         another village, without a new start; the same one again is there at once
 //!   foto FILE          waits until nothing is built or drawn beside the game any more, then the picture
 //!   ruhe [PICTURES]    the same without the picture
-//!   sicht X Z TURN DISTANCE TILT [HEIGHT]   like blick, but the camera has come to rest at once. With HEIGHT it looks at a spot
-//!                      so many metres over the ground and climbs over nothing: roofs from close by
-//!   am HOUSE|KIND X Z TURN DISTANCE TILT [HEIGHT]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
+//!   sicht X Z TURN DISTANCE TILT [HIGH]   like blick, but the camera has come to rest at once. HIGH: looks at a point this many
+//!                      metres up, from exactly there, even if something stands in the way
+//!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
+//!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
@@ -285,7 +286,8 @@ impl Spiel {
                         weit: zahl(4),
                         neig: Some(zahl(5)).map_or(0.75, |n| if n > 1.6 { n.to_radians() } else { n }),
                     };
-                    t.kamera.hinauf = (zahl(6) - 0.9).max(0.);
+                    t.kamera.hoch = z.get(6).map(|_| zahl(6));
+                    t.kamera.unterdach = t.kamera.hoch.is_some();
                 }
                 self.live_kamera();
             }
@@ -341,9 +343,22 @@ impl Spiel {
                     return true;
                 };
                 let (o, dreh) = (b.welt([zahl(2), zahl(3)]), b.dreh.to_degrees() + zahl(4));
-                let sicht = format!("sicht {:.2} {:.2} {dreh:.0} {} {} {}", o[0], o[1], zahl(5), zahl(6), zahl(7));
+                let sicht = format!("sicht {:.2} {:.2} {dreh:.0} {} {} {}", o[0], o[1], zahl(5), zahl(6), z.get(7).map_or("", |h| h));
                 godot_print!("SPUR am {rest}: {sicht}");
-                return self.live_befehl(&sicht.split(' ').map(String::from).collect::<Vec<_>>());
+                return self.live_befehl(&sicht.split_whitespace().map(String::from).collect::<Vec<_>>());
+            }
+            "burg" => {
+                use regeln::{befehl::Befehl, wunsch::Rang};
+                let w = &mut self.welt;
+                w.bauten.retain(|b| !b.art.burgteil());
+                w.bauten[0].stufe = zahl(1).clamp(0., 4.) as u8;
+                if z.len() > 2 {
+                    w.rang = Rang::ALLE[w.bauten[0].stufe as usize + 1];
+                    match w.befehl(Befehl::Burg) {
+                        Ok(()) => w.bauten.iter_mut().filter(|b| b.art.burgteil()).for_each(|b| b.fortschritt = zahl(2)),
+                        Err(_) => godot_print!("SPUR ERROR burg: hier ist kein Platz für die Steinmetze"),
+                    }
+                }
             }
             "wind" | "nebel" | "schnee" => {
                 let da = z.len() > 1;

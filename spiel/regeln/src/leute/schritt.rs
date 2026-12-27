@@ -314,6 +314,16 @@ impl Welt {
                 }
             }
             Tun::Steig(z, auf) => {
+                // Nobody climbs with his head between the legs of the one before him.
+                let eng = |x: &&Mensch| x.id != m.id && matches!(x.plan.front(), Some(Tun::Steig(_, a)) if *a == auf) && x.hoch > 0. && x.hoch < 1. && abstand(x.ort, m.ort) < 1.3;
+                if m.hoch == if auf { 0. } else { 1. }
+                    && !self.alarm()
+                    && !matches!(m.rolle, crate::leute::Rolle::Raeuber(_))
+                    && self.leute.iter().filter(eng).any(|x| (x.hoch - m.hoch).abs() < 0.65)
+                {
+                    Self::haltung(m, Haltung::Stehen);
+                    return;
+                }
                 Self::haltung(m, if auf { Haltung::Steigen } else { Haltung::Absteigen });
                 let ziel = if auf { 1. } else { 0. };
                 let hoch = (self.gang_y(z) - self.land.y(z)).clamp(1.2, 4.5);

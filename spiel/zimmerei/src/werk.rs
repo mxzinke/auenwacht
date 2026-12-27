@@ -224,6 +224,14 @@ impl Werk {
     pub fn block(&mut self, f: f32, s: Stoff, c: V, m: V, d: V) {
         self.kasten(f, s, c, m, X * (d.0 * 0.5), Y * (d.1 * 0.5), Z * (d.2 * 0.5));
     }
+    /// The same with only the sides that look this way: what is set into a wall hides the others.
+    pub fn seiten(&mut self, f: f32, s: Stoff, c: V, m: V, d: V, nach: &[V]) {
+        for &n in nach {
+            let y = if n.1.abs() > 0.5 { Z } else { Y };
+            let mass = |v: V| v * ((v.0 * d.0).abs() + (v.1 * d.1).abs() + (v.2 * d.2).abs()) * 0.5;
+            self.tafel(f, s, c, m + mass(n), mass(y.kreuz(n)), mass(y));
+        }
+    }
     #[allow(clippy::too_many_arguments)]
     pub fn balken(&mut self, f: f32, s: Stoff, c: V, a: V, b: V, h: f32, t: f32) {
         let x = (b - a) * 0.5;
@@ -241,7 +249,7 @@ pub const HOLZ: V = V(0.98, 0.46, 0.185);
 pub const KUPFER: V = V(0.95, 0.42, 0.13);
 pub const METALL: V = V(0.067, 0.046, 0.039);
 /// Sheet lead, weathered.
-pub const BLEI: V = V(0.19, 0.225, 0.29);
+pub const BLEI: V = V(0.24, 0.226, 0.222);
 pub const FENSTER: V = V(0.036, 0.112, 0.198);
 impl Werk {
     pub fn brett(&mut self, f: f32, c: V, a: V, b: V, d: f32) {

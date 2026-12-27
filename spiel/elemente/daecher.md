@@ -20,14 +20,14 @@ Eine Zeile in `sorte()` (`dach.rs`): Reihe, Breite, Dicke, abgeschnittene Ecke, 
 
 ## Ansichten
 ```
-ziegel     | hand | uhr 1 11 1; trocken; warte 12; am 282 0.6 1.7 330 2.5 .5 3.8
-reet       | hand | uhr 1 11 1; trocken; warte 12; am 45 0 0 60 10 .5 5
-gaube      | hand | uhr 1 11 1; trocken; warte 12; am 6 0 0 120 9 .6 6
-turm       | hand | uhr 1 11 1; trocken; warte 12; am 187 2.2 2.6 30 9 .5 7
+ziegel     | hand | uhr 1 11 1; trocken; warte 12; am 282 0.6 1.7 330 2.5 .5 2.9
+reet       | hand | uhr 1 11 1; trocken; warte 12; am 45 0 0 60 10 .5 4.1
+gaube      | hand | uhr 1 11 1; trocken; warte 12; am 6 0 0 120 9 .6 5.1
+turm       | hand | uhr 1 11 1; trocken; warte 12; am 187 2.2 2.6 30 9 .5 6.1
 spiel      | hand | uhr 1 11 1; trocken; warte 12; am 45 0 0 60 34 .6
-hahn       | hand | uhr 1 11 1; trocken; wind 1 90; warte 12; am 197 0 0 30 7 .25 14
-gewitter   | hand | uhr 1 8 1; gewitter; warte 12; am 69 0 0 30 12 .5 7
-winter     | winter | uhr 3 11 2; trocken; warte 12; am 101 0 0 30 12 .5 6
+hahn       | hand | uhr 1 11 1; trocken; wind 1 90; warte 12; am 197 0 0 30 7 .25 13.1
+gewitter   | hand | uhr 1 8 1; gewitter; warte 12; am 69 0 0 30 12 .5 6.1
+winter     | winter | uhr 3 11 2; trocken; warte 12; am 101 0 0 30 12 .5 5.1
 ```
 
 ## Bewegung

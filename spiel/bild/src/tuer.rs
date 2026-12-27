@@ -213,24 +213,25 @@ pub struct Tuer {
     auf: f32,
 }
 impl Tuer {
-    fn neu(haus: &mut Gd<Node3D>, (p, breit, hoch): ([f32; 3], f32, f32), kammer: u8, stoffe: &Stoffe) -> Self {
+    /// `blick` and how far the hole and the leaf stand out of the wall.
+    fn neu(haus: &mut Gd<Node3D>, (p, breit): ([f32; 3], f32), (blick, vor): (f32, [f32; 2]), [loch, blatt]: [Vec<zimmerei::Netz>; 2], stoffe: &Stoffe) -> Self {
         let mut farbe = StandardMaterial3D::new_gd();
         farbe.set_shading_mode(ShadingMode::UNSHADED);
         farbe.set_flag(Flags::DISABLE_FOG, false);
-        let [loch, blatt] = if kammer > 0 { zimmerei::gasthof::kammerfluegel(kammer as usize - 1) } else { zimmerei::tuerfluegel(breit, hoch) };
         let mut teil = |n: &[zimmerei::Netz], x: f32, vor: f32| {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(n, stoffe));
-            m.set_position(Vector3::new(p[0] + x, p[1], p[2] + vor));
+            m.set_position(Vector3::from_array(p) + Vector3::new(x, 0., vor).rotated(Vector3::UP, blick));
+            m.set_rotation(Vector3::UP * blick);
             m.set_cast_shadows_setting(Wurf::OFF);
             m.set_instance_shader_parameter("fortschritt", &1f32.to_variant());
             sicht(&m, 0., 90.);
             haus.add_child(&m);
             m
         };
-        let mut loch = teil(&loch, 0., 0.105);
+        let mut loch = teil(&loch, 0., vor[0]);
         loch.set_material_override(&farbe);
-        let fluegel = teil(&blatt, 0.09 - breit * 0.5, 0.075);
+        let fluegel = teil(&blatt, 0.09 - breit * 0.5, vor[1]);
         Self { loch, fluegel, farbe, auf: 0. }
     }
     fn stelle(&mut self, offen: bool, licht: f32, dt: f32) {
@@ -288,21 +289,50 @@ pub fn stiefel(welt: &regeln::Welt, h: &mut Haus, stoffe: &Stoffe) {
         }
     }
 }
+/// The two doors from the walk into a tower come after those of the houses.
+const TURM: u8 = 5;
+fn turmtueren(h: &Haus) -> impl Iterator<Item = &zimmerei::Platz> {
+    h.plan.bau.plaetze.iter().filter(|p| p.name == "turmtuer")
+}
+/// Guards on their round open the doors of the towers and let them fall shut behind them.
+pub fn im_turm(welt: &regeln::Welt, haeuser: &crate::haeuser::Haeuser, auf: &mut HashSet<(u32, u8)>) {
+    for m in welt.leute.iter().filter(|m| m.hoch > 0.5 && m.drin.is_none()) {
+        for t in welt.bauten.iter().filter(|b| b.art == regeln::Art::Eckturm && regeln::abstand(b.ort, m.ort) < 3.4) {
+            let Some(h) = haeuser.alle.get(&t.id) else { continue };
+            for (k, p) in turmtueren(h).enumerate() {
+                let p = h.lage * Vector3::from_array(p.ort);
+                if regeln::abstand([p.x, p.z], m.ort) < 1.15 {
+                    auf.insert((t.id, TURM + k as u8));
+                }
+            }
+        }
+    }
+}
 /// Doors somebody goes through just now.
 pub fn offene<'a>(gaenge: impl Iterator<Item = &'a Gang>) -> HashSet<(u32, u8)> {
     gaenge.filter(|g| g.offen()).map(|g| g.haus).collect()
 }
 pub fn zeige(alle: &mut std::collections::HashMap<u32, Haus>, offen: &HashSet<(u32, u8)>, stoffe: &Stoffe, dt: f32) {
     for (id, h) in alle.iter_mut() {
-        if h.tueren.is_empty() && !(0..5).any(|k| offen.contains(&(*id, k))) {
+        if h.tueren.is_empty() && !(0..TURM + 2).any(|k| offen.contains(&(*id, k))) {
             continue;
         }
-        for k in 0..5 {
+        for k in 0..TURM + 2 {
             let auf = offen.contains(&(*id, k));
             if auf && !h.tueren.contains_key(&k) {
-                let blatt = if k > 0 { Some((zimmerei::gasthof::kammertuer(k as usize - 1), 0.84 + 0.18, 0.)) } else { h.plan.bau.blatt };
-                let Some(b) = blatt else { continue };
-                h.tueren.insert(k, Tuer::neu(&mut h.knoten, b, k, stoffe));
+                let haus = (0., [0.105, 0.075]);
+                let neu = match k {
+                    0 => h.plan.bau.blatt.map(|b| ((b.0, b.1), haus, zimmerei::tuerfluegel(b.1, b.2))),
+                    TURM.. => turmtueren(h).nth((k - TURM) as usize).map(|p| {
+                        // The leaf keeps this much of a frame all round.
+                        let (r, hoch) = zimmerei::TURMTUER;
+                        let (breit, hoch) = (2. * r + 0.18, hoch + r + 0.1);
+                        ((p.ort, breit), (p.blick, [0.044, 0.012]), zimmerei::tuerfluegel(breit, hoch))
+                    }),
+                    _ => Some(((zimmerei::gasthof::kammertuer(k as usize - 1), 0.84 + 0.18), haus, zimmerei::gasthof::kammerfluegel(k as usize - 1))),
+                };
+                let Some((b, wie, form)) = neu else { continue };
+                h.tueren.insert(k, Tuer::neu(&mut h.knoten, b, wie, form, stoffe));
             }
             if let Some(t) = h.tueren.get_mut(&k) {
                 t.stelle(auf, h.licht, dt);

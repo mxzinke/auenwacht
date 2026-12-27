@@ -19,10 +19,16 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
             let normal = (b - a).kreuz(c - a).eins();
             // Finished parts of a building that still grows keep their order in small, see `kirche`.
             let folge = if n.folge[i] <= FERTIG { n.folge[i] / FERTIG } else { n.folge[i] };
-            if !(0.28..0.98).contains(&normal.1) || !(0.7199..=0.9101).contains(&folge) || n.ort[i][1] < 1.65 {
+            // Up to nearly level: the lowest course of a flat roof is the one with the eaves.
+            // The cap over the ridge gets no roll, but it covers the topmost edges.
+            let haube = (folge - 0.918).abs() < 1e-4;
+            if !(0.28..0.995).contains(&normal.1) || !(haube || (0.7199..=0.9101).contains(&folge)) || n.ort[i][1] < 1.65 {
                 continue;
             }
             decken.push([a, b, c]);
+            if haube {
+                continue;
+            }
             for (a, b) in [(a, b), (b, c), (c, a)] {
                 if (b - a).lang() > 0.19 {
                     alle.push(Kante { a, b, normal });
@@ -48,6 +54,16 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
             continue;
         }
         offen.push(Kante { ..*k });
+    }
+    // Up the verge each course begins lower than the one above it ends: the snow on it lies in one piece.
+    let steigt = |k: &Kante| (k.b - k.a).eins().kreuz(k.normal).1 > -0.21;
+    for i in 0..offen.len() {
+        let k = &offen[i];
+        let gleich = |q: &Kante| steigt(q) && (q.b - q.a).eins().punkt((k.b - k.a).eins()) > 0.9 && (q.a - k.b).lang() < 0.25;
+        if let Some(j) = (0..offen.len()).find(|&j| j != i && steigt(k) && gleich(&offen[j])) {
+            let m = (offen[i].b + offen[j].a) * 0.5;
+            (offen[i].b, offen[j].a) = (m, m);
+        }
     }
     offen
 }
@@ -162,10 +178,10 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
             let welle = |k: V, o: f32| (p.punkt(k) + o).sin();
             let dick = voll * (1. + 0.2 * welle(V(3.47, 2.7, 4.82), 0.) + 0.13 * welle(V(8.1, 6.3, 7.4), 1.));
             // Up the slope it ends in bays and tongues.
-            let zunge = lang * (1. + 0.3 * welle(V(5.3, 4.1, 6.2), 2.) + 0.2 * welle(V(12.7, 9., 11.3), 0.));
+            let zunge = lang * (1. + 0.3 * welle(V(3.1, 2.4, 3.7), 2.) + 0.15 * welle(V(6.1, 4.3, 5.3), 0.));
             let ort = |j: usize| {
                 let (x, y) = KISSEN[j];
-                p + aus * (if j < 2 { x * zunge } else { x * voll }) + normal * (if j == 0 { y } else { y * dick } + hub)
+                p + aus * (if j < 2 { x * zunge } else { x * voll }) + normal * (if j == 0 { y } else { y * dick + hub })
             };
             // It looks out of the slope, bent as the cushion is.
             std::array::from_fn::<_, 6, _>(|j| {
