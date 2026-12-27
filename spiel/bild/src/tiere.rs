@@ -287,6 +287,7 @@ impl Tiere {
         self.herde
             .iter()
             .chain(self.zug.values())
+            .chain(self.rinder.values())
             .filter(nah)
             .filter_map(|t| {
                 let gestell = t.knoten.find_children_ex("*").type_("Skeleton3D").owned(false).done().iter_shared().next()?.cast::<Skeleton3D>();

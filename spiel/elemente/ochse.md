@@ -29,9 +29,9 @@ oben       | rinder | warte 900; sicht -58 5.6 0 14 .7
 liegt      | rinder | uhr 1 23 1; trocken; warte 1200; sicht -58 5.6 0 14 .7
 schnee     | rinder | uhr 3 8 2; schneefall; warte 1200; tier ochse 3.4 70 .2
 stall      | ochse  | warte 30; hunger; warte 170; am ochsenstall 0 0.5 60 5 .35 1
-stallnacht | ochse  | uhr 1 23 1; trocken; warte 900; am ochsenstall 0 0.5 60 5 .35 1
+stallnacht | ochse  | uhr 1 23 1; trocken; warte 1500; am ochsenstall 0 0.5 60 5 .35 1
 gespann    | wohnhaus | uhr 1 11 1; trocken; warte 60; sicht -30.75 47.5 -90 8 .3
-wenden     | winter | lauf 201; sicht -31 46 180 12 1.2
+wenden     | winter | lauf 199; sicht -31 46 180 12 1.2; warte 10; lauf 2.2
 pflug      | rinder | uhr 2 11 2; trocken; warte 20; am bauernhof -2.6 6.4 20 3.5 .35 -.8
 ```
 
@@ -56,6 +56,7 @@ Gemeinsames, das auch andere trifft: Atem im Winter (Schaf, Hund, Katze, Schwein
 - Enge Gasse, Acker, Hof: ist bis auf 4 m um den Wagen eine Wand oder ein Zaun, wendet das Gespann wie früher auf der Stelle, der Ochse geht dabei durch den eigenen Wagen (`wohnhaus`, Gasse neben der Backstube, -43 -4). Vorschlag: für Gespanne Wege suchen, die nicht zurückführen.
 - Der Fuhrmann geht beim Wenden durch sein eigenes Gespann, `am_wagen()` nimmt es aus.
 - Ecken: Ochse und Wagen streifen Backstube, Burg und Lager um 0,2 bis 0,6 m, in drei Tagen einige Sekunden (`--example gespann`). Vorschlag: breitere Wege für Gespanne in `weg.rs`.
+- Zieht der Ochse durch eine Kurve, rutscht ab und zu ein Huf bis 18 cm (`suche 90`: 16 von 1606 Tritten aller Tiere über 2 cm). Vorschlag: im Takt auch die Drehung mitzählen, `gespann.rs`.
 - Dunkle Tiere wirken nachts heller als am Tag, das Himmelslicht am Rand des Fells ist stark. Betrifft alle Tiere, `fell.gdshader`.
 - In der fernsten Stufe (300 Dreiecke) reißt der Schwanz ab. Vorschlag: ihn dort weglassen oder als Streifen anhängen.
 - Der Pflug lehnt nur am Haus, niemand pflügt damit.
