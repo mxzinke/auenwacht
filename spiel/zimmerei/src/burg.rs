@@ -711,8 +711,10 @@ fn halle(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             }
         });
     }
-    w.lokal(m + Y * hoch, X, |w| dach::dach(w, b, t, TRAUFE, k, if stufe == 0 { Stroh } else { Ziegel }, if stufe == 0 { reet::REET * 0.95 } else { ROT }));
-    dorf::kamin(w, bau, m + V(-0.879, hoch + TRAUFE + k * b * 0.5 + 0.625, -1.814), 0.6);
+    let (deckung, farbe) = if stufe == 0 { (Stroh, reet::REET * 0.95) } else { (Ziegel, ROT) };
+    let schlot = V(-0.879, TRAUFE + k * b * 0.5 + 0.625, -1.814);
+    w.lokal(m + Y * hoch, X, |w| dach::dach(w, b, t, TRAUFE, k, deckung, farbe).kragen(w, schlot, 0.6, deckung));
+    dorf::kamin(w, bau, m + Y * hoch + schlot, 0.6);
     bau.lichter.push((m + V(1.142, hoch + 2.441, t / 2. + 0.222)).ort());
 }
 
@@ -777,6 +779,7 @@ fn banner(w: &mut Werk, mast: V) {
 fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
     let (b, t) = (6.61, 8.35);
     let basis = 5.015;
+    let schlot = V(-1.28, TRAUFE + k * b * 0.5 + 0.5, -1.13);
     w.lokal(m, X, |w| {
         w.block(0.126, Bruchstein, SAND, Y * 0.974, V(b - 0.34, 3.548, t - 0.34));
         w.block(0.165, Bruchstein, SAND, Y * 4.116, V(b - 0.34, 2.736, t - 0.34));
@@ -810,7 +813,7 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
             w.lokal(u.kreuz(Y) * (d / 2. - 0.14) + Y * basis, u, |w| Wand::neu(l, i + 4, false).stelle(w, i % 2 == 0, k, Putz, HONIG, true));
         }
         w.lokal(Y * basis, X, |w| {
-            dach::dach(w, b, t, TRAUFE, k, Ziegel, ROT);
+            dach::dach(w, b, t, TRAUFE, k, Ziegel, ROT).kragen(w, schlot, 0.74, Ziegel);
             if w.nah {
                 for r in [-1., 1.] {
                     for z in [-1.] {
@@ -829,8 +832,7 @@ fn palas(w: &mut Werk, bau: &mut Bau, m: V, k: f32) {
         });
         turm::erker(w, V(2.62, 0., 3.9), 0.86, 4.6, 10.6, 3.5, DACHROT);
     });
-    let schlot = m + V(-1.28, basis + TRAUFE + k * b * 0.5 + 0.5, -1.13);
-    dorf::kamin(w, bau, schlot, 0.74);
+    dorf::kamin(w, bau, m + Y * basis + schlot, 0.74);
 }
 
 /// The far shape of a dormer.

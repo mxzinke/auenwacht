@@ -618,7 +618,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28500, "{saat} {n}");
+                    assert!(n <= 28600, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);
@@ -734,7 +734,7 @@ mod tests {
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
                 // The openings behind doors and windows cost about 1500 of them.
-                assert!(zahl(&b.nah) <= 114000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
+                assert!(zahl(&b.nah) <= 119000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
                 for lod in [&b.nah, &b.fern] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

@@ -86,10 +86,13 @@ pub fn plane(w: &Werk, bau: &mut Bau, aussen: V, first: f32, dach: &dach::Dach) 
             let q = v(n.ort[d[2] as usize]);
             // Neither the raked lips of the tiles nor the wide boards behind them are a place to kneel.
             let lippe = (q - p).punkt(quer).abs() > 0.9 || (richtung.1 - dach.neigung(p.punkt(aussen)).cos()).abs() > 0.2;
-            if lippe || q.1 > p.1 - 0.035 {
+            // Of a strand of thatch only its long back, not the cut below it.
+            let zipfel = n.stoff == Stroh && (d[2] != d[0] + 2 || (q - p).punkt(aussen) < 0.1);
+            if lippe || zipfel || q.1 > p.1 - 0.035 {
                 continue;
             }
-            let m = (p + q) * 0.5;
+            // The upper half of a strand of thatch lies under the course above it.
+            let m = p + (q - p) * if n.stoff == Stroh { 0.92 } else { 0.5 };
             if f < von {
                 continue;
             }

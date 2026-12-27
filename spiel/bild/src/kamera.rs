@@ -41,6 +41,8 @@ pub struct Kamera {
     pub flug: f32,
     /// Recorded close-ups look under the roofs too.
     pub unterdach: bool,
+    /// Test pictures of a roof: this much higher than the ground it looks, and stays where it was put.
+    pub hinauf: f32,
     /// Height above the ground of whoever is looked at up on the wall.
     oben: f32,
     /// The feet of whoever is watched: on a roof, a stage, a ladder.
@@ -76,6 +78,7 @@ impl Kamera {
             eilt: Vector3::ZERO,
             flug: 0.,
             unterdach: false,
+            hinauf: 0.,
             oben: 0.,
             fuesse: None,
             gekippt: None,
@@ -308,7 +311,7 @@ impl Kamera {
         // Close by the spot counts, from further off the calm of the picture: who is hidden there shows as an outline.
         let steil = 1.1 - 0.4 * ((self.ist.weit - 10.) / 14.).clamp(0., 1.);
         // Roofs begin at an edge: whoever moves climbs before it is reached.
-        let fehlt = if self.unterdach {
+        let fehlt = if self.unterdach || self.hinauf > 0. {
             0.
         } else {
             [0., 0.22, 0.45].into_iter().filter(|&s| s == 0. || self.eilt.length() > 0.6).fold(0f32, |h, s| {
@@ -330,7 +333,7 @@ impl Kamera {
         self.ziel(welt) + r * b.weit
     }
     fn ziel(&self, welt: &Welt) -> Vector3 {
-        Vector3::new(self.ist.x, welt.land.y([self.ist.x, self.ist.z]).max(0.) + 0.9 + self.oben, self.ist.z)
+        Vector3::new(self.ist.x, welt.land.y([self.ist.x, self.ist.z]).max(0.) + 0.9 + self.oben + self.hinauf, self.ist.z)
     }
     pub fn stelle(&mut self, welt: &Welt) {
         let mut ort = self.ort(welt);

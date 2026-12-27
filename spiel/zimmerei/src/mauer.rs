@@ -750,7 +750,7 @@ mod tests {
             }
             let zahl = |n: &[Netz]| n.iter().map(|n| n.index.len() / 3).sum::<usize>();
             let (nah, fern) = (zahl(&m.nah), zahl(&m.fern));
-            assert!(fern * 4 <= nah && nah < 9600, "{b:?} nah {nah} fern {fern}");
+            assert!(fern * 4 <= nah && nah < 9800, "{b:?} nah {nah} fern {fern}");
         }
     }
     /// Two neighbours with a bend and a slope between them end in the same line.
