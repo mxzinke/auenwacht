@@ -43,6 +43,7 @@ pub struct Licht {
     licht: Gd<DirectionalLight3D>,
     luft: Gd<Environment>,
     kuppel: Gd<MeshInstance3D>,
+    bogen: Gd<MeshInstance3D>,
     /// The curve every picture goes through, and the daylight it was drawn for.
     ton: Gd<godot::classes::Gradient>,
     getont: f32,
@@ -62,19 +63,34 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
     // The rules know the weather too: mud slows people down.
     let (regen, nass, winter) = (wetter::front(t), wetter::feucht(t), wetter::winter(jahr));
     let nebel = if morgen { stufe(-0.4, 0.01, hoch) * stufe(0.56, 0.02, hoch) } else { 0. };
-    let kraft = 0.6 + 0.24 * (t * 0.63).sin() + 1.4 * regen;
-    let (z, x) = (t * 0.069).sin_cos();
+    let wind = crate::wind::weht(t);
+    // Mist needs still air. What a front brings along is haze of another kind.
+    let nebel = nebel * stufe(1.3, 0.8, wind[0].hypot(wind[1]));
     (
         Wetter {
             regen: regen * (1. - winter),
             schnee: winter,
             // Rain is grey, falling snow is bright: the air between stays far clearer.
             nebel: nebel * if t < 24. { 0.2 } else { 0.42 } + regen * (0.22 - 0.14 * winter),
-            wind: [kraft * x, kraft * z],
+            wind,
             nass: nass * (1. - winter),
         },
         regen * winter,
     )
+}
+
+/// Where moon and stars are. `nacht` runs from sunset to sunrise, `kurz` from -1 on the longest day to 1 on the shortest.
+/// Some days before it is full the moon stands in the south as soon as it gets dark, and in the west before dawn;
+/// in winter it climbs higher than in summer.
+fn mondbahn(nacht: f32, kurz: f32) -> Vector3 {
+    let (hoch, ost) = (PI * 0.46.lerp(0.96, nacht)).sin_cos();
+    Vector3::new(ost, 0.42 + 0.20 * hoch + 0.10 * kurz, 0.16 + 0.55 * hoch).normalized()
+}
+/// How much of the sky is covered: heaps of cloud on a fine day, more on some days than on others. They gather before a front and break up behind it.
+fn bewoelkt(t: f32) -> f32 {
+    let schoen = 0.36 + 0.15 * (t * 0.211).sin() + 0.11 * (t * 0.083 + 2.).sin();
+    let front = wetter::front(t).max(0.65 * wetter::front(t + 1.5)).max(0.7 * wetter::front(t - 0.8));
+    schoen + (1. - schoen) * front
 }
 
 fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
@@ -101,6 +117,29 @@ fn himmel_flaeche() -> Gd<MeshInstance3D> {
     k
 }
 
+/// Two rims of a ring, regenbogen.gdshader puts it across from the sun.
+fn regenbogen() -> Gd<MeshInstance3D> {
+    const TEILE: i32 = 96;
+    let ecken: Vec<_> = (0..=TEILE).flat_map(|i| [0., 1.].map(|y| Vector3::new(i as f32 / TEILE as f32 * 2. * PI, y, 0.))).collect();
+    let mut felder = VarArray::new();
+    felder.resize(mesh::ArrayType::MAX.ord() as usize, &Variant::nil());
+    felder.set(mesh::ArrayType::VERTEX.ord() as usize, &PackedVector3Array::from(ecken).to_variant());
+    let mut netz = ArrayMesh::new_gd();
+    netz.add_surface_from_arrays(mesh::PrimitiveType::TRIANGLE_STRIP, &felder);
+    let mut k = MeshInstance3D::new_alloc();
+    k.set_mesh(&netz);
+    k.set_material_override(&crate::stoff("regenbogen", &[]));
+    k.set_custom_aabb(Aabb::new(Vector3::ONE * -5000., Vector3::ONE * 10000.));
+    k.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+    k.set_visible(false);
+    k
+}
+
+/// How clearly the bow stands: the shower has just moved on, everything drips, and the sun is out but not high.
+fn bogenkraft(w: &Wetter, tag: f32, sonne: f32) -> f32 {
+    stufe(0.5, 0.08, w.regen) * stufe(0.35, 0.7, w.nass - w.regen) * stufe(0.6, 1., tag) * stufe(0.03, 0.12, sonne) * stufe(0.64, 0.5, sonne)
+}
+
 /// What all shaders share has to be there before the first of them is read.
 pub fn angaben() {
     let mut rs = RenderingServer::singleton();
@@ -112,6 +151,7 @@ pub fn angaben() {
             "nebel",
             "nass",
             "wind",
+            "windweg",
             "jahresgang",
             "tageslicht",
             "sonnenlicht",
@@ -138,7 +178,7 @@ pub fn angaben() {
                 let (typ, wert) = match name {
                     "gluehen" | "kantenlicht" | "wiesenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
-                    "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
+                    "wind" | "windweg" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
@@ -199,6 +239,8 @@ impl Licht {
         eltern.add_child(&himmel);
         let kuppel = himmel_flaeche();
         eltern.add_child(&kuppel);
+        let bogen = regenbogen();
+        eltern.add_child(&bogen);
         let mut licht = DirectionalLight3D::new_alloc();
         licht.set_shadow(true);
         licht.set_shadow_mode(ShadowMode::PARALLEL_2_SPLITS);
@@ -214,6 +256,7 @@ impl Licht {
             ton,
             getont: 1.,
             kuppel,
+            bogen,
             zeit: None,
             haelt: None,
             streulicht: Vector3::ZERO,
@@ -252,6 +295,8 @@ impl Licht {
     /// Lightning from there, as bright as this: it reaches every face that looks towards it.
     pub fn blitz(&mut self, woher: Vector3, hell: Vector3) {
         if hell != Vector3::ZERO || self.blitzt {
+            self.am_himmel("blitz", hell);
+            self.am_himmel("blitz_woher", woher);
             let mut m = self.himmel;
             // A little more on all sides: it is so bright that the dip of the curve beside it would eat up all other light.
             dazu(&mut m, woher, hell, [0.134, 1. / 4., 15. / 32.]);
@@ -280,6 +325,11 @@ impl Licht {
         let wie = if self.immer { env::BgMode::COLOR } else { LEER };
         if self.luft.get_background() != wie {
             self.luft.set_background(wie);
+        }
+    }
+    fn am_himmel(&mut self, name: &str, wert: impl ToGodot) {
+        if let Some(mut m) = self.kuppel.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
+            m.set_shader_parameter(name, &wert.to_variant());
         }
     }
     pub fn gluehen(&mut self, an: bool) {
@@ -327,10 +377,20 @@ impl Licht {
         let warm = stufe(0.68, 0.09, hoch);
         let morgen = stufe(0.24, 0.75, ost);
         let wolken = w.regen + flocken;
-        // The summer sun sets north of due west.
+        let kurz = (18.6 - ab).clamp(-1., 1.);
+        // The summer sun sets north of due west. In the morning it stays south of east, on the fronts one looks at.
         let nord = 0.85 * warm * (1. - morgen) * (1. - winter);
-        let sonnenbahn = Vector3::new(ost, hoch.max(0.145) * (0.80 - 0.21 * winter), 0.58 + 0.24 * winter - nord).normalized();
-        let mondbahn = Vector3::new(-0.92 - ost * 0.22, 0.72, -0.38 + ost * 0.37).normalized();
+        let bahn = |hoch: f32| Vector3::new(ost, hoch * (0.80 - 0.21 * winter), 0.58 + 0.24 * winter - nord).normalized();
+        // The light never comes quite as flat as the sun itself: shadows would run over the whole valley.
+        let (sonnenbahn, sonnenort) = (bahn(hoch.max(0.145)), bahn(hoch));
+        let nacht = if h < auf {
+            (h + 24. - ab) / (24. + auf - ab)
+        } else if h > ab {
+            (h - ab) / (24. + auf - ab)
+        } else {
+            f32::from(h < 12.)
+        };
+        let mondbahn = mondbahn(nacht, kurz);
         let wechsel = stufe(-0.79, -0.5, rand);
         let richtung = mondbahn.slerp(sonnenbahn, wechsel);
         self.richtung = richtung;
@@ -359,7 +419,7 @@ impl Licht {
         let truebe = wolken.clamp(0., 1.);
         let ton = v(0.50, 0.66, 1.).lerp(sonne.lerp(v(0.80, 0.88, 0.95), 0.75 * truebe), wechsel);
         let staerke = 3.1 + (1.18 + 0.66 * morgen) * warm - 0.80 * winter * (1. - warm);
-        let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm - 0.38 * winter * (1. - warm)) * wolken);
+        let energie = (staerke * stufe(-0.14, 0.78, rand) + 1.23 * westen + (0.73 + 0.12 * nachglut) * mond) * (1. - (0.75 - 0.28 * warm - 0.12 * winter * (1. - warm)) * wolken);
         // Under clouds the light comes from everywhere: shadows go pale and lose their edge.
         self.licht.set_param(Param::SHADOW_BLUR, 1. + 0.32 * mond + 1.7 * truebe);
         self.licht.set_param(Param::SHADOW_OPACITY, 1. - 0.82 * truebe);
@@ -375,13 +435,13 @@ impl Licht {
         // Keep skylight between the two direct light sources.
         let nacht = v(0.076, 0.101, 0.198) * (1. + 0.20 * nachglut + 0.32 * w.nass + 0.24 * wolken);
         let blau = v(0.300, 0.350, 0.500).lerp(v(0.330, 0.440, 0.620), morgen) * (1.09 + 0.31 * stufe(-0.38, 0.66, rand)) * (1. + (0.38 + 0.22 * tag) * w.nass);
-        let mittag = v(0.295, 0.355, 0.475).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.75 * w.regen + 0.26 * flocken);
+        let mittag = v(0.295, 0.355, 0.475).lerp(v(0.350, 0.390, 0.490), winter) * (1. + 0.75 * w.regen + 0.42 * flocken);
         let ausklang = stufe(-1.15, -0.21, rand);
         // A low sun takes the blue out of the whole sky.
         let gelb = v(1., 0.95, 0.86).lerp(v(0.95, 0.85, 0.76), morgen);
         let licht = nacht.lerp(blau, ausklang).lerp(mittag, stufe(-0.02, 2.02, rand)) * Vector3::ONE.lerp(gelb, warm * tag);
         let luft = &mut self.luft;
-        luft.set_adjustment_saturation((0.96 - 0.26 * w.regen).lerp(1., 1. - tag));
+        luft.set_adjustment_saturation((0.96 - 0.26 * w.regen - 0.17 * flocken).lerp(1., 1. - tag));
         luft.set_adjustment_contrast(1.12.lerp(1.02, 1. - tag));
         luft.set_ambient_light_color(farbe(licht));
         // Cool from above, warm back from the ground.
@@ -393,6 +453,13 @@ impl Licht {
         gerichtet(&mut self.himmel, gegenrichtung, gegenton * gegenkraft);
         gib(&self.himmel);
         self.streulicht = licht;
+        let bogen = bogenkraft(&w, tag, richtung.y);
+        self.bogen.set_visible(bogen > 0.01);
+        if bogen > 0.01
+            && let Some(mut m) = self.bogen.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok())
+        {
+            m.set_shader_parameter("kraft", &bogen.to_variant());
+        }
         luft.set_tonemap_exposure(1.05 + 0.06 * tag);
         if (self.getont - tag).abs() > 0.02 || (self.getont != tag && (tag == 0. || tag == 1.)) {
             self.getont = tag;
@@ -403,7 +470,8 @@ impl Licht {
         luft.set_bg_color(Color::BLACK);
         let abend = warm * (1. - morgen) * tag * (1. - winter);
         // In the rain the far side of the village goes under in grey.
-        let dunstfarbe = blau.lerp(v(0.45, 0.511, 0.55), abend).lerp(v(0.36, 0.42, 0.46) * (0.08 + 0.92 * tag), 0.8 * w.regen);
+        let dunstfarbe =
+            blau.lerp(v(0.45, 0.511, 0.55), abend).lerp(v(0.36, 0.42, 0.46) * (0.08 + 0.92 * tag), 0.8 * w.regen).lerp(v(0.52, 0.57, 0.63) * (0.07 + 0.93 * tag), 0.85 * flocken);
         let streut = 0.13 * tag + 0.11 * abend;
         luft.set_fog_light_color(farbe(dunstfarbe));
         luft.set_fog_sun_scatter(streut);
@@ -428,9 +496,13 @@ impl Licht {
         for (name, wert) in [("dunstfarbe", dunstfarbe), ("dunstsonne", ton * energie * PI * streut)] {
             rs.global_shader_parameter_set(name, &wert.to_variant());
         }
-        if let Some(mut m) = self.kuppel.get_material_override().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
-            m.set_shader_parameter("dunst", &(0.12 + 0.8 * w.nebel).to_variant());
-        }
+        self.am_himmel("dunst", 0.12 + 0.5 * w.nebel);
+        self.am_himmel("sonne", sonnenort);
+        self.am_himmel("mond", mondbahn);
+        self.am_himmel("wolken", bewoelkt(t).max(truebe));
+        self.am_himmel("truebe", truebe);
+        // The stars turn about the pole, once in a day.
+        self.am_himmel("sternzelt", Basis::from_axis_angle(v(0., 0.77, -0.64).normalized(), h * PI / 12.));
     }
 }
 
@@ -554,6 +626,40 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// It stands well over the hills all night, wanders from the south to the west, and never where the sun has just gone down.
+    #[test]
+    fn mond_wandert_ueber_sueden_nach_westen() {
+        for kurz in [-1., 0., 1.] {
+            let bahn: Vec<_> = (0..=20).map(|i| mondbahn(i as f32 / 20., kurz)).collect();
+            assert!(bahn.iter().all(|m| (0.3..0.8).contains(&m.y) && m.z > 0.));
+            assert!(bahn.windows(2).all(|m| m[1].x < m[0].x) && bahn[0].x > 0. && bahn[20].x < -0.6);
+        }
+        assert!(mondbahn(0.5, 1.).y > mondbahn(0.5, -1.).y);
+    }
+    /// Fine days with some cloud, a closed sky as soon as it rains, and gathering cloud before that.
+    #[test]
+    fn wolken_ziehen_vor_dem_regen_auf() {
+        for i in 0..38400 {
+            let (t, dt) = (i as f32 / 10., 0.1);
+            let w = bewoelkt(t);
+            assert!((0.05..=1.).contains(&w) && (bewoelkt(t + dt) - w).abs() < 0.2, "{t} {w}");
+            assert!(w >= wetter::front(t) * 0.99);
+        }
+        let vor = (0..38400).map(|i| i as f32 / 10.).find(|&t| wetter::front(t) == 0. && wetter::front(t + 1.5) > 0.6).unwrap();
+        assert!(bewoelkt(vor) > 0.5);
+    }
+
+    /// Never in the rain itself, never on a dry day or at night, and not under a high sun; but some shower of each year leaves one.
+    #[test]
+    fn regenbogen_nach_dem_schauer() {
+        let w = |regen: f32, nass: f32| Wetter { regen, nass, ..Default::default() };
+        assert_eq!(bogenkraft(&w(1., 1.), 1., 0.3), 0.);
+        assert_eq!(bogenkraft(&w(0., 0.1), 1., 0.3), 0.);
+        assert_eq!(bogenkraft(&w(0., 0.9), 0., 0.3), 0.);
+        assert_eq!(bogenkraft(&w(0., 0.9), 1., 0.8), 0.);
+        assert!(bogenkraft(&w(0.05, 0.9), 1., 0.3) > 0.9);
     }
 
     #[test]

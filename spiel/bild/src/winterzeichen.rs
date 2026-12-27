@@ -1,7 +1,7 @@
 //! What an autumn and a hard winter let one see: geese across the valley, and tracks around the last house.
 use crate::formen::sicht;
 use crate::haeuser::geraet;
-use godot::classes::{Image, ImageTexture, MeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, image};
+use godot::classes::{MeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf};
 use godot::prelude::*;
 use regeln::Welt;
 
@@ -17,9 +17,8 @@ struct Gans {
 pub struct Winterzeichen {
     wurzel: Gd<Node3D>,
     zuege: Vec<(u32, Vec<Gans>)>,
-    pfoten: Vec<Gd<MeshInstance3D>>,
+    pfoten: crate::abdruck::Abdruecke,
     fuer: Vec<regeln::Ort>,
-    bild: crate::fleck::Sorte,
     schreit: f32,
     zeit: f32,
 }
@@ -28,11 +27,13 @@ impl Winterzeichen {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Winterzeichen");
         eltern.add_child(&wurzel);
-        Self { wurzel, zuege: vec![], pfoten: vec![], fuer: vec![], bild: crate::fleck::Sorte::neu(&pfoten()), schreit: 0., zeit: 0. }
+        let pfoten = crate::abdruck::Abdruecke::neu(&mut wurzel, 512);
+        Self { wurzel, zuege: vec![], pfoten, fuer: vec![], schreit: 0., zeit: 0. }
     }
     /// `voraus`: seconds since the last step of the rules. Gives back where a skein calls.
-    pub fn zeige(&mut self, welt: &Welt, voraus: f32, dt: f32) -> Option<Vector3> {
+    pub fn zeige(&mut self, welt: &Welt, voraus: f32, wetter: (landschaft::Wetter, f32), dt: f32) -> Option<Vector3> {
         self.zeit += dt;
+        self.pfoten.vergehe(wetter.0, wetter.1, dt);
         self.faehrte(welt);
         let da: Vec<(u32, f32, f32)> = welt.gaensezug().collect();
         self.zuege.retain_mut(|(k, v)| {
@@ -85,13 +86,17 @@ impl Winterzeichen {
             return;
         }
         self.fuer = soll.to_vec();
-        self.pfoten.drain(..).for_each(|mut d| d.queue_free());
-        for p in soll.chunks(2).filter(|p| p.len() == 2) {
+        self.pfoten.leeren();
+        // One foot straight before the other, as only wolves put them.
+        for (i, p) in soll.windows(2).enumerate() {
             let (dx, dz) = (p[1][0] - p[0][0], p[1][1] - p[0][1]);
-            let o = [(p[0][0] + p[1][0]) / 2., (p[0][1] + p[1][1]) / 2.];
-            let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, dx.atan2(dz)), Vector3::new(o[0], welt.land.y(o), o[1]));
-            // On the snow, not up a wall.
-            self.pfoten.push(self.bild.lege(&mut self.wurzel, wo, Vector3::new(0.62, 0.6, 1.82), Color::from_rgba(0.06, 0.08, 0.16, 0.95), 0.5, 48.));
+            let w = dx.atan2(dz);
+            for k in 0..2 {
+                let s = if k == 0 { 0.05 } else { -0.05 };
+                let t = 0.5 * k as f32 + 0.04 * ((i * 2 + k) as f32 * 2.3).sin();
+                let o = [p[0][0] + dx * t + s * w.cos(), p[0][1] + dz * t - s * w.sin()];
+                self.pfoten.druecke(welt, crate::abdruck::Sohle::Pfote, 1.7, o, w, k == 0, 3.);
+            }
         }
     }
 }
@@ -108,28 +113,4 @@ fn gans(wurzel: &mut Gd<Node3D>) -> Option<Gans> {
     fluegel.iter().for_each(|f| leib.add_child(f));
     wurzel.add_child(&leib);
     Some(Gans { leib, fluegel })
-}
-/// Two steps of something with four toes, one behind the other in a straight line as only wolves put them.
-fn pfoten() -> Gd<ImageTexture> {
-    const B: usize = 64;
-    const H: usize = 192;
-    let mut d = PackedByteArray::new();
-    d.resize(B * H * 4);
-    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
-        // Centimetres.
-        let (x, y) = (((i % B) as f32 + 0.5) / B as f32 * 62. - 31., ((i / B) as f32 + 0.5) / H as f32 * 182.);
-        let mut tief = 0f32;
-        for (k, (ox, oy)) in [(5., 24.), (-5., 70.), (5., 115.), (-5., 161.)].into_iter().enumerate() {
-            let (u, v) = (x - ox + 0.6 * (k as f32 * 2.3).sin(), y - oy);
-            let fleck = |m: (f32, f32), r: (f32, f32)| 1.25 - ((u - m.0) / r.0).hypot((v - m.1) / r.1);
-            for f in [fleck((0., 3.2), (4.6, 3.6)), fleck((-4.4, -2.), (1.9, 2.7)), fleck((4.4, -2.), (1.9, 2.7)), fleck((-1.7, -5.4), (1.8, 2.8)), fleck((1.7, -5.4), (1.8, 2.8))]
-            {
-                tief = tief.max((f * 3.).clamp(0., 1.));
-            }
-        }
-        p.copy_from_slice(&[255, 255, 255, (tief * 255.) as u8]);
-    }
-    let mut bild = Image::create_from_data(B as i32, H as i32, false, image::Format::RGBA8, &d).unwrap();
-    bild.generate_mipmaps();
-    ImageTexture::create_from_image(&bild).unwrap()
 }

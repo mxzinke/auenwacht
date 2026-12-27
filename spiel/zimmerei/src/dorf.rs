@@ -91,7 +91,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     w.lokal(Y * sockel, X, |w| form.kragen(w, schlot, 0.84, s));
     match art {
         Bauernhof => {
-            heuhaufen(w, V(-0.74, 0., z + 0.91), 0.971);
+            heu::haufen(w, V(-0.74, 0., z + 0.93), 0.971, 0);
             bau.platz("korn", V(-2.893, 0., z + 0.74), 0.);
             bau.platz("wolle", V(1., 0., z + 0.66), 0.);
         }
@@ -221,17 +221,6 @@ pub fn bank(w: &mut Werk, p: V, b: f32) {
     }
     w.block(0.956, Brett, HOLZ, p + Y * 0.471, V(b, 0.085, 0.467));
 }
-pub fn heuhaufen(w: &mut Werk, p: V, f: f32) {
-    w.kranz(f, Stroh, reet::REET, p, &[(0.786, 0.), (0.848, 0.34), (0.75, 0.551), (0.76, 0.611), (0.52, 1.168), (0.34, 1.406), (0., 1.63)], if w.nah { 16 } else { 8 });
-    if w.nah {
-        for j in 0..45 {
-            let r = kreis(j as f32 * 2.4);
-            let h = w.los.zw(0.341, 0.584);
-            w.brett(f, STROH * 1.26, p + r * 0.876, p + r * 0.734 + Y * h, 0.029);
-        }
-    }
-}
-
 /// Thrown down for the flock: flat, ragged, trodden at the edge. It is fresh every day, so no snow stays on it.
 pub fn futterheu(w: &mut Werk, p: V) {
     w.gewischt(|w| {
@@ -295,11 +284,15 @@ pub fn markise(w: &mut Werk, p: V, b: f32, t: f32, c: V, rahmen: f32) {
         };
         let (lv, rv) = (l + Z * 0.056, r + Z * 0.056);
         w.flaeche(0.817, Tuch, farbe, &[l, lv, rv, r]);
+        let fest = l.1.min(r.1);
         let vorn = [lv, zunge(0), zunge(1), zunge(2), zunge(3), zunge(4), rv];
         let mut hinten = vorn;
-        hinten.reverse();
-        w.flaeche(0.817, Tuch, farbe * 1.04, &vorn);
-        w.flaeche(0.817, Tuch, farbe * 0.7, &hinten);
+        // Both fans start at the same corner, or one shows through the other when they bend.
+        hinten[1..].reverse();
+        w.lose_vorn(fest, |w| {
+            w.flaeche(0.817, Tuch, farbe * 1.04, &vorn);
+            w.flaeche(0.817, Tuch, farbe * 0.7, &hinten);
+        });
     }
 }
 pub fn stand(w: &mut Werk, c: V) {

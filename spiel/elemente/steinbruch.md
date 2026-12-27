@@ -7,7 +7,7 @@ Umfasst: `Art::Steinbruch`, `Art::Berghuette`, `Haltung::{Brechen, Haspeln}`. De
 ## Wo im Code
 - Form: `zimmerei/src/bruch.rs`. `WAND` ist die Tabelle der Felsköpfe (Ort, halbe Maße), `kran()`, `werkstein()`, `rohblock()`. Felsköpfe und lose Brocken selbst sind `berg()` und `bruchstueck()` in `gewerbe.rs`, die nimmt auch der Stollen. Platz, Mauer und Stufen: `sockel()` in `platz.rs`. Wo `am_fels()` gilt, steht keine Einfassung.
 - Die Berghütte ist `langhaus()` in `dorf.rs`, das Zeichen über der Tür `schlaegel_und_eisen()` in `haus.rs`.
-- Stoff: Fels hat 900 in `UV.x` (`LEBEND`), das malt der Zweig `fels` in `haus.gdshader`, samt Moos auf der Nordseite und Schnee auf den Absätzen. Der Boden ist `zertreten`.
+- Stoff: Fels ist an `LEBEND` in `UV.x` zu erkennen, das malt der Zweig `fels` in `haus.gdshader`, samt Moos auf der Nordseite und Schnee auf den Absätzen. Der Boden ist `zertreten`.
 - Was sich am Kran bewegt: `bild/src/bruchkran.rs`. Seile, Haken, Schlinge und der Stein daran. Das Rad dreht sich mit der Höhe des Hakens, zwei halbe Umdrehungen sind 1,13 m Seil.
 - Der Block, der sich unter der Hacke löst: `Bruch` in `gewerk.rs`. Splitter und Staub: `"fels"` in `wirkung.rs`. Loses Werkzeug: `hausrat.rs`.
 - Bewegung: `brechen` und `haspeln` in `bewegung/arbeit.py`.

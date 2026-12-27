@@ -836,7 +836,6 @@ impl Stoffe {
             "shader_type spatial;
             instance uniform float fortschritt = 1.0;
             instance uniform float bluete : instance_index(4) = 1.0;
-            global uniform vec2 wind;
             #include \"res://shader/fahne.gdshaderinc\"
             void vertex() {
                 if (weht(-UV2.y)) wehe(-UV2.y, 0.0, wind, MODEL_MATRIX, VERTEX, NORMAL);

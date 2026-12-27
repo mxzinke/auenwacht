@@ -6,6 +6,10 @@ var skelett: Skeleton3D
 var teile: Array[MeshInstance3D]=[]
 var rechts: int
 var links: int
+var kork: Mesh
+var boje: MeshInstance3D
+var schwimmt:=Vector3.INF
+var uhr:=0.
 
 func _ready() -> void:
   if not skelett and gruppe in ["fang","brunnen"]:
@@ -16,7 +20,7 @@ func _ready() -> void:
     links=skelett.find_bone(art+"_eimer_l")
   top_level=true
   teile.append(self)
-  var anzahl:=4 if gruppe=="brunnen" else 3 if str(gruppe).begins_with("strick_") else 1
+  var anzahl:=4 if gruppe=="brunnen" else 3 if str(gruppe).begins_with("strick_") else 2 if str(gruppe).begins_with("joch_") else 1
   for i in range(1,anzahl):
     var teil:=MeshInstance3D.new()
     teil.mesh=mesh
@@ -24,6 +28,14 @@ func _ready() -> void:
     teil.visibility_range_end=45.
     add_child(teil)
     teile.append(teil)
+  if kork:
+    boje=MeshInstance3D.new()
+    boje.mesh=kork
+    boje.top_level=true
+    boje.visibility_range_end=60.
+    add_child(boje)
+    boje.add_to_group("schwimmer")
+    uhr=get_instance_id()%97
   RenderingServer.frame_pre_draw.connect(spannen)
 
 func stueck(i:int,a:Vector3,b:Vector3,dicke:float)->void:
@@ -35,6 +47,32 @@ func stueck(i:int,a:Vector3,b:Vector3,dicke:float)->void:
   var r:=Basis(Quaternion(Vector3.UP,v.normalized()))
   k.global_transform=Transform3D(r*Basis.from_scale(Vector3(dicke,v.length(),dicke)),a)
   k.show()
+
+# The float lags behind the tip of the rod, bobs, and now and then something nibbles.
+func schwimmer(spitze:Vector3)->Vector3:
+  var dt:=get_process_delta_time()
+  uhr+=dt
+  var ziel:=Vector3(spitze.x,0.,spitze.z)
+  # Through the ice it goes down in the middle of its hole.
+  var loch:=eisloch(ziel)
+  if loch.is_finite():
+    ziel=loch
+    schwimmt=loch
+  schwimmt=ziel if schwimmt.distance_squared_to(ziel)>2. or not schwimmt.is_finite() else schwimmt.lerp(ziel,1.-exp(-2.*dt))
+  var zupft:=pow(maxf(0.,sin(uhr*.61)*sin(uhr*.173)),12.)*(.5+.5*sin(uhr*9.))
+  var y:=.012+.009*sin(uhr*2.1)+.005*sin(uhr*4.7)-.075*zupft
+  boje.global_transform=Transform3D(Basis.from_euler(Vector3(.13*sin(uhr*1.7),0.,.13*sin(uhr*1.3+1.))),schwimmt+Vector3.UP*y)
+  return schwimmt+Vector3.UP*(y+.12)
+
+func eisloch(o:Vector3)->Vector3:
+  var bei:=Vector3.INF
+  var weit:=2.
+  for l:Node3D in get_tree().get_nodes_in_group("eisloch"):
+    var d:=l.global_position.distance_squared_to(o)
+    if d<weit:
+      weit=d
+      bei=l.global_position
+  return bei
 
 func punkt(i:int)->Vector3:
   return skelett.to_global(skelett.get_bone_global_pose(i).origin)
@@ -53,7 +91,18 @@ func spannen()->void:
     stueck(3,r,r-Vector3.UP*.26,1.26)
   elif gruppe in ["angel","fang"]:
     var spitze:=wurzel.to_global(Vector3(0,1.848,.242))
-    stueck(0,spitze,punkt(rechts) if gruppe=="fang" else Vector3(spitze.x,.02,spitze.z),.39)
+    stueck(0,spitze,schwimmer(spitze) if boje else punkt(rechts),.39)
+  elif str(gruppe).begins_with("joch_"):
+    # From the ends of the yoke along both flanks to the bar of the wagon.
+    var joch:=get_tree().get_first_node_in_group(gruppe) as Node3D
+    var holz:=joch.get_child(0) as Node3D if joch and joch.get_child_count()>0 else null
+    var da:=holz!=null and holz.visible
+    for i in range(teile.size()):
+      var s:=float(i)*2.-1.
+      if da:
+        stueck(i,joch.to_global(Vector3(.515*s,.035,-.075)),wurzel.to_global(Vector3(.405*s,.65,.985)),1.25)
+      else:
+        teile[i].hide()
   else:
     var hand:=get_tree().get_first_node_in_group(gruppe) as Node3D
     if not hand or not hand.is_visible_in_tree():

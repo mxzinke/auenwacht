@@ -1,6 +1,6 @@
 //! Yards, carts and graves: everything that is neither house nor good.
 use crate::formen::{Einsaetze, Rohflaeche, Stoffe, lage, netz, rohnetz, sicht};
-use crate::haeuser::{Haeuser, geraet, in_reihe, warenbild};
+use crate::haeuser::{Haeuser, Qualm, geraet, in_reihe, qualme, warenbild};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
 use godot::classes::multi_mesh::TransformFormat;
@@ -32,6 +32,8 @@ struct Hof {
     steht: f32,
     von: usize,
     puppen: Vec<Puppe>,
+    /// Over the dung, when it is cold.
+    dampf: Vec<Gd<GpuParticles3D>>,
 }
 /// A straw man on his post: what hits him makes him nod, and he comes to rest again.
 struct Puppe {
@@ -61,7 +63,7 @@ impl Puppe {
     }
 }
 /// The end of the shaft, seen from the wagon.
-const JOCH: Vector3 = Vector3::new(0., 0.72, 1.36);
+const JOCH: Vector3 = Vector3::new(0., 0.735, 0.86);
 struct Karren {
     knoten: Gd<Node3D>,
     ladung: Gd<MultiMesh>,
@@ -154,6 +156,7 @@ struct Kommt {
     spur: u64,
     null: Transform3D,
     lichter: Vec<Vector3>,
+    dampf: Vec<Vector3>,
     /// Which of the heaps are straw men.
     puppen: Vec<usize>,
     haengt: Vec<(Arc<zimmerei::Bau>, Transform3D)>,
@@ -300,10 +303,29 @@ impl Hoefe {
                 break;
             }
         }
-        self.nimm(welt, &haeuser.stoffe, false);
+        self.nimm(welt, haeuser, false);
         let stoffe = &haeuser.stoffe;
         let stiche: Vec<_> = leute.schlaege.iter().filter(|s| s.was == "stroh").map(|s| (s.ort, s.blick)).collect();
+        // One sees it steam all day in winter, else only while the morning is cool, less and less until the sun is up.
+        let stunde = welt.stunde();
+        let kalt = match welt.jahreszeit() {
+            3 => 1.,
+            1 => (7. - stunde).clamp(0., 1.),
+            _ => (10. - stunde).max(stunde - 20.).clamp(0., 1.),
+        };
+        let kamera = self.wurzel.get_viewport().and_then(|v| v.get_camera_3d()).map(|k| k.get_global_position());
         for (id, h) in &mut self.alle {
+            for d in &mut h.dampf {
+                let steigt = kalt > 0. && h.steht >= h.von as f32 && kamera.is_some_and(|k| d.get_global_position().distance_squared_to(k) < 70. * 70.);
+                qualme(d, steigt, false);
+                // Nor may an old cloud hang there until somebody looks.
+                if d.is_visible() != steigt {
+                    d.set_visible(steigt);
+                }
+                if steigt && (d.get_amount_ratio() - kalt).abs() > 0.04 {
+                    d.set_amount_ratio(kalt);
+                }
+            }
             if !h.puppen.is_empty() {
                 let null = h.knoten.get_transform();
                 h.puppen.iter_mut().for_each(|p| p.zeige(&null, &stiche, dt * tempo));
@@ -387,7 +409,8 @@ impl Hoefe {
         self.kommt.retain(|id, _| welt.bau(*id).is_some_and(|b| b.fertig() || b.abriss && b.hof_steht > 0));
     }
     /// Hands over what has been worked out, one mesh after the other, and lets the new yard take the place of the old one.
-    fn nimm(&mut self, welt: &Welt, stoffe: &Stoffe, alles: bool) {
+    fn nimm(&mut self, welt: &Welt, haeuser: &Haeuser, alles: bool) {
+        let stoffe = &haeuser.stoffe;
         let mut da = vec![];
         for (id, k) in &mut self.kommt {
             if k.da.is_none() {
@@ -462,8 +485,9 @@ impl Hoefe {
                 m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
             }
             let lampen = k.lichter.into_iter().map(|p| crate::formen::laterne(&mut knoten, p, p, 7.5)).collect();
+            let dampf = k.dampf.iter().map(|p| haeuser.qualm(&mut knoten, Qualm::Mist, p.to_array())).collect();
             self.wurzel.add_child(&knoten);
-            self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen });
+            self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
         }
     }
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
@@ -481,13 +505,14 @@ impl Hoefe {
             let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um));
             let abdruck = abdruck(&reste, b);
             let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
-            if schon == Some((neu, abdruck)) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) && b.art != Art::Fischer {
+            if schon == Some((neu, abdruck)) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) {
                 continue;
             }
             let von = welt.hof_stand(b).1.max(1);
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
             let (mut dinge, mut lichter, mut haengt, mut eigen, mut puppen) = (vec![], vec![], vec![], vec![], vec![]);
+            let mut dampf = vec![];
             // Where two lengths of fence meet stands one post, not two.
             let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
@@ -512,7 +537,8 @@ impl Hoefe {
                 };
                 let bau = match ersatz {
                     Some(r) => self.rest(r, b.saat),
-                    None => self.stueck(z, b.saat + i as u64 / 3),
+                    // Two stacks side by side are never the same.
+                    None => self.stueck(z, b.saat + if s.was == Zeug::Heuhaufen { i as u64 } else { i as u64 / 3 }),
                 };
                 let folge = (i as f32 / von as f32, (i + 1) as f32 / von as f32);
                 if matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun) {
@@ -545,6 +571,9 @@ impl Hoefe {
                     }
                     dinge.push((bau, t, folge));
                 }
+                if s.was == Zeug::Misthaufen {
+                    dampf.push(t * Vector3::from_array(zimmerei::MISTDAMPF));
+                }
                 if s.was == Zeug::Laterne {
                     haengt.push((bau.clone(), t));
                 }
@@ -562,35 +591,13 @@ impl Hoefe {
                 let t = zurueck * haeuser.alle[&b.id].lage * t;
                 dinge.push((bau, t, (0.5, 0.95)));
             }
-            if b.art == Art::Fischer {
-                // The boat rocks nowhere, it is tied to the stage.
-                let bau = self.stueck(Zier::Ruderboot, 0);
-                let m = b.art.plan().mass;
-                // It lies beside the stage where the water is deepest, or drawn up on the bank.
-                let grund = |x: f32, z: f32| {
-                    [[0., -2.1], [0., -1.], [0., 0.], [0., 1.], [0., 2.1], [0.5, 0.], [-0.5, 0.]]
-                        .map(|d| null * Vector3::new(x + d[0], 0., z + d[1]))
-                        .map(|p| welt.land.y([p.x, p.z]))
-                        .into_iter()
-                        .fold(f32::MIN, f32::max)
-                };
-                let plaetze = [1., -1.].into_iter().flat_map(|s| (0..8).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 2.2 + i as f32 * 0.5)));
-                let (x, z) = plaetze.min_by(|a, b| (grund(a.0, a.1).max(-0.15) + a.1 * 0.01).total_cmp(&(grund(b.0, b.1).max(-0.15) + b.1 * 0.01))).unwrap();
-                // In winter it lies on the grass instead, where the bank is just out of the water.
-                let ufer = [1., -1.].into_iter().flat_map(|s| (0..14).map(move |i| (s * (m[0] / 2. + 1.1), m[1] / 2. - 1.2 - i as f32 * 0.5)));
-                let ufer = ufer.filter(|_| um.zugefroren).filter(|p| grund(p.0, p.1) > 0.3).min_by(|a, b| grund(a.0, a.1).total_cmp(&grund(b.0, b.1)));
-                let (x, z) = ufer.unwrap_or((x, z));
-                let mut t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.12), Vector3::new(x, 0., z));
-                t.origin.y = 0.12f32.max(grund(x, z) + 0.24) - null.origin.y;
-                dinge.push((bau, t, (0., 0.)));
-            }
             eigen.insert(0, Haufen { dinge, wo: Transform3D::IDENTITY, grenze: FERN });
             let (hin, her) = mpsc::channel();
             FAEDEN.with(|f| f.los(move || drop(hin.send(rechne(eigen)))));
-            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter, haengt, puppen });
+            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter, dampf, haengt, puppen });
         }
         if anfang {
-            self.nimm(welt, &haeuser.stoffe, true);
+            self.nimm(welt, haeuser, true);
         }
     }
     fn rest(&mut self, s: Spur, saat: u64) -> Arc<zimmerei::Bau> {
@@ -630,6 +637,21 @@ impl Hoefe {
         self.wurzel.add_child(&k);
         Karren { joch, knoten: k, ladung: mm, bett: mk, griff: Vector2::ZERO, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
     }
+    /// The wheels of every cart on its way, each where it touches the ground.
+    pub fn raeder(&self, mut f: impl FnMut(crate::abdruck::Laeufer)) {
+        for (id, k) in &self.karren {
+            let t = k.knoten.get_transform();
+            // Behind an ox the hind wheels run in the tracks of the front ones.
+            let hinten = k.raeder.iter().map(|r| r.0.get_position().z).fold(f32::MAX, f32::min);
+            let Some((r, _, halb)) = k.raeder.iter().find(|r| r.0.get_position().z < hinten + 0.1) else { continue };
+            // Both wheels turn on one axle, and its hubs stand out a little.
+            let quer = r.get_mesh().map_or(0.5, |n| n.get_aabb().end().x - 0.07);
+            for seite in 0..2 {
+                let ort = t * (r.get_position() + Vector3::RIGHT * quer * (1. - 2. * seite as f32)) - Vector3::UP * *halb;
+                f(crate::abdruck::Laeufer { wer: 1 << 40 | (*id as u64) << 1 | seite, sohle: crate::abdruck::Sohle::Rad, gross: 1., ort, blick: k.blick, genau: false });
+            }
+        }
+    }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
         // Unhitched at the shed the cart stays there until it is wanted again.
@@ -647,6 +669,9 @@ impl Hoefe {
                 Some(b) => {
                     k.ladung.set_instance_count(0);
                     k.geladen = None;
+                    if let Some(mut seil) = k.knoten.try_get_node_as::<Node>("Seil") {
+                        seil.queue_free();
+                    }
                     k.joch.set_visible(true);
                     self.geparkt.insert(b.id, k);
                 }
@@ -693,7 +718,7 @@ impl Hoefe {
             let ochse = tiere.ochse(m.id);
             if !self.karren.contains_key(&m.id) {
                 let nah = |k: &Karren| k.zier == art && abstand(k.ort, m.ort) < 9.;
-                let k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
+                let mut k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
                     Some(id) => Karren { rollt: true, ..self.geparkt.remove(&id).unwrap() },
                     None => {
                         let start =
@@ -701,6 +726,9 @@ impl Hoefe {
                         self.karren_bauen(art, m.id, stoffe, start)
                     }
                 };
+                if m.fuhre == Fuhre::Ochse {
+                    crate::leute::seil(&mut k.knoten, &format!("joch_{}", m.id));
+                }
                 self.karren.insert(m.id, k);
             }
             let k = self.karren.get_mut(&m.id).unwrap();

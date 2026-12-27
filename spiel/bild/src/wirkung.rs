@@ -31,9 +31,8 @@ struct Stoss {
 }
 pub struct Wirkung {
     arten: Vec<Stoss>,
-    flecken: Vec<(Gd<MeshInstance3D>, f32)>,
-    fleck: crate::fleck::Sorte,
-    wurzel: Gd<Node3D>,
+    pub flecken: crate::fleck::Flecken,
+    pub abdruecke: crate::abdruck::Abdruecke,
     pfeile: Vec<Gd<MeshInstance3D>>,
     pub blut: bool,
     /// How wet the ground is, and how white.
@@ -43,7 +42,8 @@ pub struct Wirkung {
     takt: u32,
     flug: Gd<GpuParticles3D>,
     schatten: Gd<MultiMesh>,
-    guesse: crate::guss::Guesse,
+    pub guesse: crate::guss::Guesse,
+    spaene: crate::spaene::Spaene,
 }
 struct Art {
     name: &'static str,
@@ -62,7 +62,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 18] = [
+const ARTEN: [Art; 19] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -78,6 +78,7 @@ const ARTEN: [Art; 18] = [
     Art { weich: true, ..art("mehl", [0.96, 0.94, 0.88, 0.3], 5, 0.8, 0.16, (0.1, 0.45), 75., -0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
     Art { weich: true, ..art("dampf", [0.93, 0.95, 0.97, 0.34], 16, 2.2, 0.42, (0.35, 1.), 42., 0.35) },
+    Art { weich: true, ..art("schwaden", [0.9, 0.92, 0.94, 0.42], 12, 3.2, 1.3, (0.5, 1.6), 38., 0.5) },
     art("korn", [0.93, 0.7, 0.3, 1.], 26, 0.55, 0.016, (0.3, 1.1), 85., -7.),
     // Fresh from the break stone is paler than the face it comes from.
     art("splitter", [0.8, 0.76, 0.68, 1.], 14, 0.75, 0.046, (0.9, 2.8), 48., -9.),
@@ -109,7 +110,7 @@ impl Wirkung {
         let puff = wolke();
         let tropfen = tropfen();
         let mut flug = GpuParticles3D::new_alloc();
-        flug.set_amount(512);
+        flug.set_amount(1024);
         flug.set_lifetime(2.6);
         flug.set_fixed_fps(30);
         flug.set_emitting(false);
@@ -120,6 +121,8 @@ impl Wirkung {
         flug.set_process_material(&prozess);
         let mut staub = ShaderMaterial::new_gd();
         staub.set_shader(&load::<Shader>("res://shader/stieben.gdshader"));
+        // Before a tree dust is painted after its leaves, or they would swallow it.
+        staub.set_render_priority(1);
         staub.set_shader_parameter("rausch", &crate::haeuser::rausch().to_variant());
         let mut flocke = QuadMesh::new_gd();
         flocke.set_material(&staub);
@@ -129,7 +132,7 @@ impl Wirkung {
             .iter()
             .map(|a| {
                 let mut m = ParticleProcessMaterial::new_gd();
-                m.set_direction(Vector3::new(0., 0.75, 1.));
+                m.set_direction(if a.name == "schwaden" { Vector3::UP } else { Vector3::new(0., 0.75, 1.) });
                 m.set_spread(a.streu);
                 m.set_param_min(P::INITIAL_LINEAR_VELOCITY, a.tempo.0);
                 m.set_param_max(P::INITIAL_LINEAR_VELOCITY, a.tempo.1);
@@ -237,10 +240,11 @@ impl Wirkung {
         fuss.set_multimesh(&schatten);
         fuss.set_cast_shadows_setting(Wurf::OFF);
         wurzel.add_child(&fuss);
-        let fleck = fleckbild();
-        let guesse = crate::guss::Guesse::neu(&mut wurzel, &fleck);
-        let fleck = crate::fleck::Sorte::neu(&fleck);
-        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken: vec![], fleck, wurzel, guesse, blut: true, boden: [0.; 2], los: 7 }
+        let spaene = crate::spaene::Spaene::neu(&mut wurzel);
+        let guesse = crate::guss::Guesse::neu(&wurzel);
+        let flecken = crate::fleck::Flecken::neu(&wurzel);
+        let abdruecke = crate::abdruck::Abdruecke::neu(&mut wurzel, crate::abdruck::ZAHL);
+        Self { flug, takt: 0, rest: 0., schatten, arten, pfeile, flecken, abdruecke, guesse, spaene, blut: true, boden: [0.; 2], los: 7 }
     }
     // Only the emitters live on the CPU. The GPU integrates and retires the particles.
     fn sende(&mut self, art: Staub, p: Vector3, v: Vector3, dauer: f32, breite: f32) {
@@ -254,7 +258,21 @@ impl Wirkung {
             self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.032);
         }
     }
-    pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
+    fn schwimmer(&self, bei: Vector3) -> Option<Vector3> {
+        let alle = self.flug.get_tree().get_nodes_in_group("schwimmer");
+        let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
+        orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
+    }
+    pub fn umfeld(
+        &mut self,
+        welt: &Welt,
+        leute: &crate::leute::Leute,
+        tiere: &crate::tiere::Tiere,
+        haeuser: &crate::haeuser::Haeuser,
+        kamera: &Gd<Camera3D>,
+        wetter: landschaft::Wetter,
+        dt: f32,
+    ) {
         use regeln::leute::{Fuhre, Haltung};
         use regeln::natur::Natur;
         self.boden(welt, leute, kamera);
@@ -271,6 +289,15 @@ impl Wirkung {
         // On cold mornings and evenings one sees it from October on.
         let winter = welt.jahreszeit() == 3 || welt.es_gibt(Natur::Frost) && !(9. ..18.).contains(&welt.stunde());
         let falter = welt.nacht() && welt.es_gibt(Natur::Muecke) && wetter.regen < 0.14 && wetter.wind[0].hypot(wetter.wind[1]) < 1.1;
+        if winter {
+            // The larger the beast, the slower it breathes and the bigger the cloud.
+            for (wer, ort, hin, hoch) in tiere.nasen(auge, 39.) {
+                let zug = 16 + (hoch * 14.) as u32;
+                if self.takt.wrapping_add(wer.wrapping_mul(13)) % zug < 2 + (hoch * 2.) as u32 && kamera.is_position_in_frustum(ort) {
+                    self.sende(Staub::Atem, ort + hin * 0.05 * hoch, hin * 0.65 * hoch.min(1.) + Vector3::UP * 0.1, 0.55 + 0.35 * hoch, 0.05 + 0.15 * hoch);
+                }
+            }
+        }
         for m in &welt.leute {
             let Some(p) = leute.ort(m.id).filter(|p| sichtbar(*p)) else { continue };
             let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));
@@ -303,8 +330,12 @@ impl Wirkung {
                 q.y = welt.land.y([q.x, q.z]) + 0.09;
                 self.sende(Staub::Weg, q, Vector3::UP * 0.12 - vor * 0.10, 1.25, 0.3 + breit * 0.64);
             }
-            if m.haltung == Haltung::Angeln && lauf % 25 == 0 {
-                let mut q = p + vor * 2.15;
+            if m.haltung == Haltung::Angeln && lauf % 90 == 0 {
+                // Where the float lies, not where a rod of average length would end.
+                let mut q = p + vor * 1.8;
+                if let Some(s) = self.schwimmer(q) {
+                    q = s;
+                }
                 if welt.land.y([q.x, q.z]) < 0. && welt.eisdicke([q.x, q.z]) <= 0. {
                     q.y = 0.02;
                     self.spritze(q);
@@ -353,23 +384,38 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
-                        (regeln::Art::Saege, "bock") if self.takt % 3 == 0 && tut(b.id, Haltung::Saegen) => {
-                            for _ in 0..5 {
-                                let v = Vector3::new(self.z() - 0.5, self.z() + 0.38, self.z() - 0.5);
-                                self.sende(Staub::Saegemehl, p, v, 0.48, 0.028);
+                        (regeln::Art::Salzerei, "lake") if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && crate::gewerk::platscht(m, 0.1)) => self.spritze(p),
+                        (regeln::Art::Saege, "bock") => {
+                            // It trickles from under the trunk where the teeth are, while they go down.
+                            let saeger = welt.leute.iter().find(|m| m.arbeit == Some(b.id) && regeln::werk::saegt(m).is_some_and(|s| s.1 > 0.));
+                            let Some((q, zeit)) = saeger.and_then(|m| Some((leute.ort(m.id)?, leute.zeit(m.id)?))) else { continue };
+                            if (zeit * 3. / 4.2).fract() > 0.55 {
+                                continue;
+                            }
+                            let ort = q + h.lage.basis * Vector3::new(0.09, 0.71, -0.68);
+                            for _ in 0..9 {
+                                let v = h.lage.basis * Vector3::new(0.35 * self.z() - 0.3, -0.5 * self.z(), 0.5 * self.z() - 0.25);
+                                let o = ort + Vector3::UP * (0.12 * self.z() - 0.07);
+                                self.sende(Staub::Saegemehl, o, v, 0.36, 0.015);
                             }
                         }
                         _ => {}
                     }
                 }
             }
-            if wetter.nass > 0.12 && self.z() < wetter.nass {
+            // Off every eave, in strings while it pours, and a drop now and then until all is dry.
+            let laeuft = h.plan.traufe.len() as f32 * (0.05 * wetter.regen + 0.004 * wetter.nass) * (wetter.nass > 0.12) as u8 as f32;
+            for _ in 0..(laeuft + self.z()).min(7.) as usize {
                 let i = (self.z() * h.plan.traufe.len() as f32) as usize;
                 if let Some(&ort) = h.plan.traufe.get(i) {
                     let p = h.lage * ort;
                     if sichtbar(p) {
-                        let hoch = p.y - welt.land.y([p.x, p.z]);
-                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, (hoch.max(0.1) / 4.91).sqrt(), 0.021);
+                        let unten = welt.land.y([p.x, p.z]);
+                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, ((p.y - unten).max(0.1) / 4.91).sqrt(), 0.021 + 0.012 * wetter.regen);
+                        if self.z() < 0.4 {
+                            let v = Vector3::new(self.z() - 0.5, 0.7 + 0.8 * self.z(), self.z() - 0.5);
+                            self.sende(Staub::Spritzer, Vector3::new(p.x, unten + 0.03, p.z), v, v.y * 0.209, 0.026);
+                        }
                     }
                 }
             }
@@ -435,11 +481,9 @@ impl Wirkung {
             if p.distance_squared_to(auge) > 68. * 68. || !kamera.is_position_in_frustum(p) || Welt::oben(m) {
                 continue;
             }
-            let y = |x, z| welt.land.y([p.x + x, p.z + z]);
-            let oben = crate::formen::richtung(Vector3::new(y(-0.4, 0.) - y(0.4, 0.), 0.8, y(0., -0.4) - y(0., 0.4)), Vector3::UP);
-            let b = Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, oben));
-            let ort = Vector3::new(p.x, y(0., 0.) + welt.belaghoehe([p.x, p.z]) + 0.026, p.z);
-            self.schatten.set_instance_transform(n, Transform3D::new(b, ort));
+            let mut lage = crate::fleck::liegt(welt, [p.x, p.z], 0., 0.4);
+            lage.origin.y += 0.026;
+            self.schatten.set_instance_transform(n, lage);
             n += 1;
             if n == 192 {
                 break;
@@ -496,6 +540,7 @@ impl Wirkung {
             }
         }
         for s in schlaege {
+            self.spaene.fallen(welt, s.was, s.ort, s.blick);
             let vor = |r: f32, h: f32| s.ort + Vector3::new(r * s.blick.sin(), h, r * s.blick.cos());
             match s.was {
                 // Chips fly aside, past the one who strikes.
@@ -504,7 +549,7 @@ impl Wirkung {
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(0.98, 0.9), s.blick),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
-                "eis" => self.wirf("eis", vor(0.72, 0.06), s.blick + PI),
+                "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
                     self.wirf("splitter", vor(0.92, 0.6), s.blick + PI);
                     self.wirf("steinstaub", vor(0.88, 0.56), s.blick + PI);
@@ -512,6 +557,13 @@ impl Wirkung {
                 "zisch" => {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);
                     self.wirf("wasser", vor(0.95, 0.5), s.blick);
+                }
+                // A bucket into the flames: most of it comes back as steam.
+                "loescht" => {
+                    for k in 0..3 {
+                        let weg = Vector3::new(self.z() - 0.5, 0.4 * k as f32, self.z() - 0.5);
+                        self.wirf("schwaden", s.ort + weg * 0.6, 2.1 * k as f32);
+                    }
                 }
                 "flegel" => {
                     self.wirf("halm", vor(1.7, 0.12), s.blick);
@@ -522,7 +574,7 @@ impl Wirkung {
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
-                "guss" => self.guesse.wirf(welt, s.ort, s.blick),
+                "guss" => self.guesse.wirf(welt, &mut self.flecken, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
                 // Off the iron the sparks fly back past the one who strikes, the wood goes to both sides.
@@ -578,55 +630,36 @@ impl Wirkung {
             }
         }
         self.guesse.zeige(dt * tempo);
-        // Blood dries and the rain takes it.
-        self.flecken.retain_mut(|(d, alter)| {
-            *alter += dt * tempo;
-            if *alter > 150. {
-                crate::fleck::faerbe(d, Color { a: ((240. - *alter) / 90.).max(0.), ..BLUT });
-            }
-            let bleibt = self.blut && *alter < 240.;
-            if !bleibt {
-                d.queue_free();
-            }
-            bleibt
-        });
     }
-    /// A stain on the ground; under the fallen a large one.
+    /// Prints, stains and chips: who walks where, and what the weather leaves of it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn spuren(
+        &mut self,
+        welt: &Welt,
+        haeuser: &crate::haeuser::Haeuser,
+        leute: &mut crate::leute::Leute,
+        tiere: &mut crate::tiere::Tiere,
+        hoefe: &crate::hof::Hoefe,
+        wetter: landschaft::Wetter,
+        fallend: f32,
+        dt: f32,
+    ) {
+        self.flecken.zeige(wetter, fallend, self.blut, dt);
+        self.spaene.zeige(wetter, fallend, dt);
+        let weich = self.abdruecke.vergehe(wetter, fallend, dt);
+        crate::standfuss::MERKT.set(weich);
+        if weich && dt > 0. {
+            let a = &mut self.abdruecke;
+            leute.laeufer(welt, |l, f| a.geht(welt, haeuser, wetter, l, f));
+            tiere.laeufer(|l, f| a.geht(welt, haeuser, wetter, l, f));
+            hoefe.raeder(|l| a.geht(welt, haeuser, wetter, l, &[]));
+        }
+    }
+    /// Blood on the ground; under the fallen a large stain.
     pub fn klecks(&mut self, o: regeln::Ort, gross: f32, welt: &Welt) {
-        if !self.blut {
-            return;
+        if self.blut {
+            let dreh = self.z() * 6.28;
+            self.flecken.lege(welt, crate::fleck::Stoff::Blut, o, [gross; 2], dreh, 1.);
         }
-        if self.flecken.len() > 40 {
-            self.flecken.remove(0).0.queue_free();
-        }
-        let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, self.z() * 6.28), Vector3::new(o[0], welt.land.y(o), o[1]));
-        let d = self.fleck.lege(&mut self.wurzel, wo, Vector3::new(gross, 0.8, gross), BLUT, 0., 55.);
-        self.flecken.push((d, 0.));
     }
-}
-const BLUT: Color = Color::from_rgb(0.5, 0.02, 0.03);
-/// An uneven stain with drops around it.
-fn fleckbild() -> Gd<ImageTexture> {
-    let n = 96usize;
-    let mut d = PackedByteArray::new();
-    d.resize(n * n * 4);
-    let tropfen: Vec<(f32, f32, f32)> = (0..16)
-        .map(|i| {
-            let (w, r) = (i as f32 * 2.4, 0.5 + 0.38 * ((i * 7 % 11) as f32 / 11.));
-            (r * w.sin(), r * w.cos(), 0.025 + 0.045 * ((i * 5 % 7) as f32 / 7.))
-        })
-        .collect();
-    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
-        let (x, y) = ((i % n) as f32 / 47.5 - 1., (i / n) as f32 / 47.5 - 1.);
-        let w = x.atan2(y);
-        let rand = 0.44 + 0.07 * (w * 3. + 1.).sin() + 0.05 * (w * 7.).cos() + 0.03 * (w * 13. + 2.).sin();
-        let mut a = ((rand - x.hypot(y)) / 0.05).clamp(0., 1.);
-        for t in &tropfen {
-            a = a.max(((t.2 - (x - t.0).hypot(y - t.1)) / 0.02).clamp(0., 1.));
-        }
-        p.copy_from_slice(&[255, 255, 255, (235. * a) as u8]);
-    }
-    let mut b = Image::create_from_data(n as i32, n as i32, false, image::Format::RGBA8, &d).unwrap();
-    b.generate_mipmaps();
-    ImageTexture::create_from_image(&b).unwrap()
 }

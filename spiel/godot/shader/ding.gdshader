@@ -14,7 +14,7 @@ instance uniform float holz = 0.;
 instance uniform float gebacken = 0.;
 // Sheets over goods in the open: how many of them are pulled over.
 instance uniform float plane = 0.;
-global uniform vec2 wind;
+#include "res://natur/wind.gdshaderinc"
 // Piles tell whether they lie outside (x) or under a roof (y).
 varying flat vec2 lager;
 varying flat float lage;
@@ -37,7 +37,7 @@ void vertex() {
 		float eigen = fract(dot(MODEL_MATRIX[3].xz, vec2(.37, .71)));
 		float zug = smoothstep(0., 1., plane * 1.8 - .8 * eigen);
 		float lose = lage == LEINEN ? pow(1. - clamp(VERTEX.y, 0., 1.), 2.) : 0.;
-		VERTEX.xz += NORMAL.xz * lose * .05 * min(1., length(wind) * .5) * sin(TIME * 6.3 + VERTEX.x * 9. + VERTEX.z * 7. + eigen * 40.);
+		VERTEX.xz += NORMAL.xz * lose * .05 * min(1., length(brise(MODEL_MATRIX[3].xz)) * .5) * sin(TIME * 6.3 + VERTEX.x * 9. + VERTEX.z * 7. + eigen * 40.);
 		VERTEX.x = min(VERTEX.x, mix(-.6, .65, zug));
 		VERTEX.y *= smoothstep(0., .15, zug);
 	}

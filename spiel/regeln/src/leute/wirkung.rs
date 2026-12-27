@@ -129,6 +129,10 @@ impl Welt {
                 if let Some(b) = self.bau_mut(id) {
                     b.ruhe = 0.;
                 }
+                if let (Some((u, _)), Some(b)) = (crate::werk::saegt(m), m.arbeit.and_then(|id| self.bau(id))) {
+                    let [von, bis] = crate::werk::SCHNITT;
+                    m.ort = b.welt([von + (bis - von) * u, 0.2]);
+                }
                 false
             }
             Wirkung::Pfeil(ziel) => {

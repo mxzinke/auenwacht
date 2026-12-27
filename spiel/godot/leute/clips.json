@@ -38,6 +38,8 @@
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
     "saegestamm": "+X quer auf den Böcken",
+    "saegefuge": "Schnitt in saegestamm, +X ab dem Ende, 1 m, wird gestreckt",
+    "klobsaege": "+Y Holm, zweiter Griff bei +0,34 m, +X unten, +Z Rahmen, Blatt bei Z 0,28, -Y Zähne",
     "scheit_links": "+Y stehend, Schnitt bei X=0",
     "scheit_rechts": "+Y stehend, Schnitt bei X=0",
     "garbe": "+Y Ähren, Ursprung in der Faust",
@@ -231,44 +233,6 @@
         -0.017734662146134127,
         0.8412688130850364
       ]
-    },
-    "mann_saegen": {
-      "dauer": 2.1,
-      "schleife": true,
-      "tempo": 0,
-      "treffer": [
-        0.48,
-        1.58
-      ],
-      "geraet": "saege",
-      "hand": "rechts",
-      "knochen": "mann_hand_r",
-      "ort": [
-        -0.004692701128743045,
-        -0.07284850843010489,
-        0.08400726702769336
-      ],
-      "drehung": [
-        0.3475356488898158,
-        -0.09988113281335045,
-        -0.038881317183425586,
-        0.9315207862590821
-      ],
-      "zusatz": {
-        "geraet": "saegestamm",
-        "knochen": "mann_root",
-        "ort": [
-          0,
-          0.866,
-          0.68
-        ],
-        "drehung": [
-          0,
-          0,
-          0,
-          1
-        ]
-      }
     },
     "mann_graben": {
       "dauer": 3.2,
@@ -2499,6 +2463,50 @@
         ]
       }
     },
+    "mann_saegen": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.25,
+        1.65,
+        3.05
+      ],
+      "geraet": "klobsaege",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.3475356488898158,
+        -0.09988113281335045,
+        -0.038881317183425586,
+        0.9315207862590821
+      ]
+    },
+    "mann_saegen_zurueck": {
+      "dauer": 1.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "klobsaege",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.3475356488898158,
+        -0.09988113281335045,
+        -0.038881317183425586,
+        0.9315207862590821
+      ]
+    },
     "mann_pflastern": {
       "dauer": 3.6,
       "schleife": true,
@@ -3175,6 +3183,28 @@
       ]
     },
     "mann_brechen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.8184948525982236,
+        -0.10414121395085399,
+        0.025349656306126744,
+        0.5644273015652377
+      ]
+    },
+    "mann_eishacken": {
       "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
@@ -4513,44 +4543,6 @@
         -0.012991813130263586,
         0.8223051269589943
       ]
-    },
-    "frau_saegen": {
-      "dauer": 2.1,
-      "schleife": true,
-      "tempo": 0,
-      "treffer": [
-        0.48,
-        1.58
-      ],
-      "geraet": "saege",
-      "hand": "rechts",
-      "knochen": "frau_hand_r",
-      "ort": [
-        -0.002449476966799195,
-        -0.06312761632999475,
-        0.06315029554326533
-      ],
-      "drehung": [
-        0.38106752588894266,
-        -0.09442928269233686,
-        -0.03290348050749664,
-        0.9191235021767117
-      ],
-      "zusatz": {
-        "geraet": "saegestamm",
-        "knochen": "frau_root",
-        "ort": [
-          0,
-          0.866,
-          0.68
-        ],
-        "drehung": [
-          0,
-          0,
-          0,
-          1
-        ]
-      }
     },
     "frau_graben": {
       "dauer": 3.2,
@@ -6675,6 +6667,50 @@
         ]
       }
     },
+    "frau_saegen": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.25,
+        1.65,
+        3.05
+      ],
+      "geraet": "klobsaege",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.38106752588894266,
+        -0.09442928269233686,
+        -0.03290348050749664,
+        0.9191235021767117
+      ]
+    },
+    "frau_saegen_zurueck": {
+      "dauer": 1.0,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "klobsaege",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.38106752588894266,
+        -0.09442928269233686,
+        -0.03290348050749664,
+        0.9191235021767117
+      ]
+    },
     "frau_pflastern": {
       "dauer": 3.6,
       "schleife": true,
@@ -7351,6 +7387,28 @@
       ]
     },
     "frau_brechen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.8388771884707847,
+        -0.09624810769213964,
+        0.02712619075688235,
+        0.535056571031564
+      ]
+    },
+    "frau_eishacken": {
       "dauer": 2.6,
       "schleife": true,
       "tempo": 0,

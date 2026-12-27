@@ -11,6 +11,9 @@ ARBEIT = {
     "fang": (2.5, 0, "angel", "rechts", [0.39, 1.52, 2.06]),
     "scheren": (3.47, 0, "schere", "rechts", [0.27, 0.55, 0.83, 1.11, 1.42, 2.0, 2.28, 2.56, 2.84, 3.15]),
     "schoepfen": (3.83, 0, "eimer", "rechts", [1.39, 3.15]),
+    # Three strokes, and with the cut one step to the right; at last the saw is drawn back out of it to the left.
+    "saegen": (4.2, 0, "klobsaege", "rechts", [0.25, 1.65, 3.05]),
+    "saegen_zurueck": (1.0, 0, "klobsaege", "rechts"),
     "pflastern": (3.6, 0, "hammer", "rechts", [1.15, 1.6, 2.05, 2.6]),
     "haemmern": (2.2, 0, "kluepfel", "rechts", [0.49, 1.16, 1.98]),
     "hacken": (4.7, 0, "axt", "rechts", [1.32]),
@@ -31,6 +34,8 @@ ARBEIT = {
     "abfuellen": (5.0, 0, "kelle", "rechts", [1.72, 4.22]),
     "absacken": (5.0, 0, "", "", [1.2, 3.4]),
     "brechen": (2.6, 0, "spitzhacke", "rechts", [1.12]),
+    # The same pick down into the ice before the feet.
+    "eishacken": (2.6, 0, "spitzhacke", "rechts", [1.12]),
     # At the wheel of the crane: half a turn for each hand.
     "haspeln": (2.8, 0, "", "", [0.0, 1.4]),
     # On the threshing floor. Two of them strike by turns, half a round apart.
@@ -64,6 +69,20 @@ NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
 KLOTZ = np.array([0.0, 0.601, 1.055])
 STAPEL = np.array([0.42, 0.25, 0.7])
 MEISSEL = np.array([0.07, 0.99, 0.62])
+
+
+# So fast the sawyer goes along the trunk, metres a second to his right. Also in bild/src/leute/ablauf.rs.
+SAEGEGANG = {"saegen": 0.0286, "saegen_zurueck": -0.2333}
+# Between his fists on the bar of the saw.
+SAEGEHOLM = 0.34
+
+
+def seitschritt(q, weit, hub):
+    """One foot of somebody who goes sideways, seen from himself: it stays behind on the ground, then comes after."""
+    q %= 1
+    if q >= hub:
+        return weit * (q - hub - (1 - hub) / 2), 0.0
+    return weit * (1 - hub) * (0.5 - weich(q / hub)), 0.045 * sin(pi * q / hub)
 
 
 # At the oven: the rear grip across, up and forward, its way, and how far the trunk is turned.
@@ -146,6 +165,23 @@ def arbeit(f, name, t, u, m, hand):
         )
         f.oeffnen = 0.21 + 0.193 * k
         f.flocke = flocke
+    elif name in SAEGEGANG:
+        # Up to the chin and down to the belt, with the weight of the back. The blade stands on the middle of the trunk, 0.68 m before the feet.
+        zurueck = name == "saegen_zurueck"
+        w = 3 * a
+        hub = 0.02 * sin(a) if zurueck else cos(w + 0.22 * sin(w)) * (1 - 0.06 * sin(a) ** 2)
+        tief = 0.5 - 0.5 * hub
+        f.stand = (0.165, 0.05)
+        for s, ab in ((-1, 0.03), (1, 0.53)) if not zurueck else ((1, 0.03), (-1, 0.53)):
+            x, y = seitschritt(u - ab, SAEGEGANG[name] * ARBEIT[name][0], 0.36 if zurueck else 0.13)
+            f.fuss[s] = np.array([x / m, y, 0.0])
+        f.becken = (0.012 * sin(a), 0.905 - 0.05 * tief, -0.02 - 0.05 * tief + 0.55 * (1 - m))
+        f.rumpf = (0.01 * sin(a), 0.014 * sin(a), 0.1 + 0.3 * tief, 0.02 * sin(a), 0)
+        f.kopf = (-0.08, 0.42 + 0.14 * tief)
+        r = rz(-0.05 * tief)
+        ort = np.array([-SAEGEHOLM / 2, 1.26 + 0.17 * hub, 0.4])
+        hand(-1, *(ort / m), r @ np.column_stack((-Y, X, Z)))
+        hand(1, *((ort + SAEGEHOLM * r[:, 0]) / m), r @ np.column_stack((Y, -X, Z)))
     elif name == "haemmern":
         # A mortise in the beam on the trestles: the left hand holds the chisel, the mallet comes from above.
         treffer = ARBEIT[name][4]
@@ -376,6 +412,18 @@ def arbeit(f, name, t, u, m, hand):
         axt = np.array([-0.124 + 0.109 * schlag, 1.635 * (1 - schlag) + 0.79 / m * schlag, 0.277 * (1 - schlag) + 0.36 / m * schlag - 0.04 * ruck])
         hand(-1, *axt, r)
         hand(1, *(axt + (r @ Y) * (0.192 - 0.027 * schlag)), r)
+    elif name == "eishacken":
+        # Bent far down, for the ice lies as low as the soles; then the shaft is pressed down and the point lifts a floe.
+        schlag = kurve(t, (0, 0.42), (0.74, 0.0), (0.94, 0.3), (1.12, 1), (1.4, 1), (1.6, 0.96), (1.95, 0.72), (2.6, 0.42))
+        ruck = weich((t - 1.36) / 0.18) * (1 - weich((t - 1.66) / 0.22))
+        f.stand = (0.24, 0.17)
+        f.becken = (-0.03 + 0.04 * schlag, 0.894 - 0.17 * schlag, 0.05 * schlag - 0.05 - 0.05 * ruck)
+        f.rumpf = (0.07 * (schlag - 0.4), 0.02 * ruck, -0.066 + 0.93 * schlag - 0.07 * ruck, -0.18 + 0.19 * schlag, 0)
+        f.kopf = (-0.08, 0.3 + 0.3 * schlag)
+        r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + 2.62 * schlag - 0.13 * ruck)
+        axt = np.array([-0.124 + 0.109 * schlag, 1.6 * (1 - schlag) + 0.6 / m * schlag, 0.277 * (1 - schlag) + 0.35 / m * schlag - 0.04 * ruck])
+        hand(-1, *axt, r)
+        hand(1, *(axt + (r @ Y) * (0.192 - 0.03 * schlag)), r)
     elif name == "haspeln":
         # The right hand draws a grip down on its side, the left one pushes one up on its own, always one of them holds the wheel.
         zug = 0.5 - 0.5 * cos(a)

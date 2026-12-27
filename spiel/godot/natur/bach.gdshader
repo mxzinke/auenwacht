@@ -10,6 +10,7 @@ varying vec3 ort;
 varying vec2 lauf;
 #include "res://natur/luftlicht.gdshaderinc"
 #include "res://natur/spiegel.gdshaderinc"
+#include "res://natur/tropfen.gdshaderinc"
 void vertex(){ort=VERTEX;lauf=COLOR.rg*2.-1.;}
 void fragment() {
     vec2 p=ort.xz;
@@ -43,7 +44,7 @@ void fragment() {
     // No snow lies under running water.
     grund*=mix(vec3(1.),vec3(.16,.17,.15),schnee);
     float netz=1.-abs(w.g-g.b)*5.;
-    grund*=1.+max(netz,0.)*max(netz,0.)*.85*smoothstep(.02,.10,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-regen);
+    grund*=1.+max(netz,0.)*max(netz,0.)*.85*smoothstep(.02,.10,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-TRUEB);
     vec3 spiegel=reflect(-auge,n);
     vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.);
     grund*=mix(vec3(1.),vec3(.50,.80,.88),abend*tageslicht);
@@ -54,7 +55,7 @@ void fragment() {
     float schaum=smoothstep(.76-.20*gefaelle,.94-.16*gefaelle,.62*w.b+.45*g.b)*smoothstep(.12,.55,gefaelle);
     schaum=max(schaum,saum*smoothstep(.55,.70,.6*g.b+.45*w.r)*(.35+.65*gefaelle));
     schaum*=.72;
-    if (regen>.015) c+=vec3(.10,.12,.12)*regen*smoothstep(.62,.74,g.r)*(.2+.8*tageslicht);
+    if (regen>.015) c+=vec3(.42,.48,.50)*ringe(p-zug*.12,TIME,regen)*(.2+.8*tageslicht);
     // Frost grows from both banks; the current keeps a dark channel open.
     float frost=smoothstep(.15,.9,schnee);
     float eis=frost*(1.-smoothstep(.10,.22,unter-.08*frost+(texture(feld,p*.16).g-.5)*.22+.10*gefaelle));
@@ -63,7 +64,7 @@ void fragment() {
     durch*=1.-eis*.92;
     schaum*=1.-eis;
     vec3 fein=normalize(vec3(-hang.x*.7,1.,-hang.y*.7));
-    float glanz=pow(max(0.,dot(reflect(-auge,fein),sonnenlicht)),180.)*1.1*(1.-regen)*(1.-eis);
+    float glanz=pow(max(0.,dot(reflect(-auge,fein),sonnenlicht)),180.)*1.1*(1.-TRUEB)*(1.-eis);
     vec3 reflex=mix(vec3(.30,.40,.60),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*(.15+.85*tageslicht);
     float haut=smoothstep(0.,.045,dick)*COLOR.a;
     ALBEDO=mix(c,vec3(.72,.80,.78),schaum);

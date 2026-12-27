@@ -1,8 +1,9 @@
 //! What stands only for a while: market stalls, the feast, masons' yards, robbers' camps.
 //! It is put up piece by piece and taken down the same way.
 use crate::festplatz;
+use crate::feuer::{Brennt, Feuer, Vorrat, flackern, verblasst};
 use crate::formen::{Stoffe, lage, netz, sicht};
-use crate::haeuser::{Haeuser, geraet, wolke};
+use crate::haeuser::{Haeuser, Qualm, geraet, qualme};
 use crate::lampen::{angezuendet, los};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::*;
@@ -21,9 +22,6 @@ enum Was {
     /// Cloth and carpentry, and what lies on it.
     Stand(u8, Auslage),
     Zier(Zier),
-    /// A fireplace and a basket gone cold.
-    Asche,
-    Kaltkorb,
     /// Length in decimetres, and how many centimetres the far bank lies higher.
     Bruecke(Uebergang, u16, i16),
 }
@@ -181,11 +179,16 @@ struct Stueck {
     auslage: Vec<Gd<MeshInstance3D>>,
     raeder: Vec<(Gd<MeshInstance3D>, Vector3)>,
     lampen: Vec<Gd<OmniLight3D>>,
-    feuer: Vec<Gd<GpuParticles3D>>,
+    rauch: Vec<Gd<GpuParticles3D>>,
+    feuer: Option<Feuer>,
+    /// How well it burns by now.
+    glut: f32,
     brennt: bool,
     steht: f32,
     ziel: f32,
     zeit: f32,
+    /// What the fire has left of its poles.
+    holz: f32,
     licht: f32,
     /// A lantern at the wayside: the point of the evening at which it is lit.
     zuendet: f32,
@@ -200,7 +203,9 @@ pub struct Aufbauten {
     wurzel: Gd<Node3D>,
     formen: HashMap<(Was, u64), (zimmerei::Bau, [Gd<ArrayMesh>; 2])>,
     alle: HashMap<u64, Stueck>,
-    flamme: Gd<StandardMaterial3D>,
+    vorrat: Vorrat,
+    /// Where fires have been, and for how long they are out.
+    brandstellen: Vec<(Gd<MeshInstance3D>, f32)>,
     takt: f32,
     zeit: f32,
     /// What stands along the paved roads, looked up now and then.
@@ -344,7 +349,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let mut um = |nr: u64, w: Was, dreh: f32, r: f32| {
             her(5 << 40 | (id as u64) << 4 | nr, w, nr, [start[0] + r * dreh.sin(), start[1] + r * dreh.cos()], dreh + std::f32::consts::PI, 8., 1.)
         };
-        um(if wach { 0 } else { 9 }, if wach { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0., 0.);
+        um(if wach { 0 } else { 9 }, Was::Zier(if wach { Zier::Lagerfeuer } else { Zier::Asche }), 0., 0.);
         for (k, (w, _)) in staemme(start).into_iter().enumerate() {
             um(1 + k as u64, Was::Zier(Zier::Sitzstamm), w, regeln::kampf::STAMMKREIS);
         }
@@ -356,13 +361,13 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         }
         her(5 << 40 | (id as u64) << 4 | 8, Was::Zier(Zier::Beutehaufen), 8, [start[0] + 4.4 * 4.7f32.sin(), start[1] + 4.4 * 4.7f32.cos()], 4.7 + std::f32::consts::PI, 8., 1.);
         let (o, w) = welt.pfahltor(start);
-        her(13 << 40 | (id as u64) << 4 | 14 + wach as u64, if wach { Was::Zier(Zier::Feuerkorb) } else { Was::Kaltkorb }, 0, o, w, 6., 1.);
+        her(13 << 40 | (id as u64) << 4 | 14 + wach as u64, Was::Zier(if wach { Zier::Feuerkorb } else { Zier::Kaltkorb }), 0, o, w, 6., 1.);
     }
     // Those who mean to come tonight have only a fire and two logs, and that is where they sit with the loot.
     let unterwegs = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && welt.rastbar(b.start)).map(|b| (b.start, true));
     for (o, brennt) in bande.map(|b| (b.0, true)).into_iter().chain(unterwegs).chain(welt.reste.iter().filter(|r| r.zelte == 0).map(|r| (r.ort, false))) {
         let id = 12 << 40 | ((o[0] + 128.) * 8.) as u64 * 16384 | (((o[1] + 128.) * 8.) as u64) << 2;
-        her(id | if brennt { 0 } else { 3 }, if brennt { Was::Zier(Zier::Lagerfeuer) } else { Was::Asche }, 0, o, 0., 6., 1.);
+        her(id | if brennt { 0 } else { 3 }, Was::Zier(if brennt { Zier::Lagerfeuer } else { Zier::Asche }), 0, o, 0., 6., 1.);
         for (k, (w, p)) in staemme(o).into_iter().enumerate() {
             her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
         }
@@ -475,7 +480,19 @@ impl Aufbauten {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Aufbauten");
         eltern.add_child(&wurzel);
-        Self { wurzel, formen: HashMap::new(), alle: HashMap::new(), flamme: flammenstoff(), takt: 0., zeit: 0., zierde: vec![], zierde_takt: 0., uhr: f64::MAX, voraus: 0. }
+        Self {
+            wurzel,
+            formen: HashMap::new(),
+            alle: HashMap::new(),
+            vorrat: Vorrat::neu(),
+            brandstellen: vec![],
+            takt: 0.,
+            zeit: 0.,
+            zierde: vec![],
+            zierde_takt: 0.,
+            uhr: f64::MAX,
+            voraus: 0.,
+        }
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
         let saat = s.saat % 3;
@@ -483,8 +500,6 @@ impl Aufbauten {
             let bau = match s.was {
                 Was::Stand(n, _) => zimmerei::stand(n, saat),
                 Was::Zier(z) => zimmerei::ziere(z, saat),
-                Was::Asche => zimmerei::ziere(Zier::Lagerfeuer, saat),
-                Was::Kaltkorb => zimmerei::ziere(Zier::Feuerkorb, saat),
                 Was::Bruecke(art, dm, cm) => {
                     let decke = [None, Some(Decke::Kies), Some(Decke::Pflaster)][art as usize];
                     let lang = dm as f32 / 10.;
@@ -503,6 +518,7 @@ impl Aufbauten {
         let y = [ecke(0., 0.), ecke(a, b), ecke(-a, b), ecke(a, -b), ecke(-a, -b)].into_iter().fold(0., |t, y| t + y / 5.);
         let wo = lage(s.ort, s.hoch.unwrap_or(y + 0.02), s.dreh);
         k.set_transform(wo);
+        let brennt = was_brennt(s.was).filter(|_| !matches!(s.was, Was::Zier(Zier::Asche | Zier::Kaltkorb))).is_some();
         let mut teile = vec![];
         // Bridges are part of the valley, not of the bustle.
         let weit = if matches!(s.was, Was::Bruecke(..)) { 600. } else { 170. };
@@ -519,6 +535,18 @@ impl Aufbauten {
             // Whoever counts thalers wipes the snow off first.
             if let Was::Zier(Zier::Zahltisch | Zier::Zahltruhe) = s.was {
                 m.set_instance_shader_parameter("schirm", &1.5f32.to_variant());
+            }
+            // No snow on what burns, nor in the pot over it.
+            if brennt {
+                m.set_instance_shader_parameter(
+                    "schirm",
+                    &match s.was {
+                        Was::Zier(Zier::Lagerfeuer) => 0.8f32,
+                        Was::Zier(Zier::Feuerkorb) => 1.3,
+                        _ => 3.,
+                    }
+                    .to_variant(),
+                );
             }
             k.add_child(&m);
             teile.push(m);
@@ -582,9 +610,7 @@ impl Aufbauten {
             teile.push(m);
         }
         let tanne = s.was == Was::Zier(Zier::Festtanne);
-        let korb = s.was == Was::Zier(Zier::Feuerkorb);
         let gross = s.was == Was::Zier(Zier::Grossfeuer);
-        let brennt = korb || gross || s.was == Was::Zier(Zier::Lagerfeuer);
         // A string of lights needs two lamps, not eight.
         let n = bau.lichter.len();
         let lampen = (0..n.min(2))
@@ -615,35 +641,24 @@ impl Aufbauten {
                 l
             })
             .collect();
-        let mut feuer: Vec<_> = bau.rauch.iter().map(|p| haeuser.schornstein(&mut k, *p)).collect();
+        let mut rauch: Vec<_> = if matches!(s.was, Was::Zier(Zier::Asche | Zier::Kaltkorb)) {
+            vec![]
+        } else {
+            bau.rauch.iter().map(|p| haeuser.qualm(&mut k, if brennt { Qualm::Feuer } else { Qualm::Kamin }, *p)).collect()
+        };
+        // What has gone cold shows its own ash.
+        let feuer = was_brennt(s.was).filter(|_| brennt).map(|(art, hoch, _)| self.vorrat.lege(&mut k, art, Vector3::UP * hoch, Vector3::ONE));
+        if let Some((.., weit)) = was_brennt(s.was).filter(|w| w.2 > 0.) {
+            // It leans with the slope. Cold ash is pale and lies on top of the soot, not under it.
+            let mut russ = crate::fleck::liegt(welt, s.ort, 0., 1.4);
+            russ.origin -= russ.basis.col_b() * if brennt { 0. } else { 0.38 };
+            self.vorrat.brandstelle(&mut k, wo.affine_inverse() * russ, weit);
+        }
         if brennt {
-            if !korb && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
-                feuer.push(haeuser.rauchsaeule(&mut k, [0., 0.9, 0.]));
+            // Whoever sits in the woods betrays himself, the feast and its neighbours need no column.
+            if s.was == Was::Zier(Zier::Lagerfeuer) && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
+                rauch.push(haeuser.qualm(&mut k, Qualm::Saeule, [0., 0.9, 0.]));
             }
-            let mut f = flammen(
-                &self.flamme,
-                &mut k,
-                if korb {
-                    0.98
-                } else if gross {
-                    0.75
-                } else {
-                    0.22
-                },
-            );
-            if gross {
-                use particle_process_material::Parameter as P;
-                f.set_amount(130);
-                f.set_lifetime(1.05);
-                if let Some(mut m) = f.get_process_material().and_then(|m| m.try_cast::<ParticleProcessMaterial>().ok()) {
-                    m.set_emission_sphere_radius(0.55);
-                    m.set_param_max(P::INITIAL_LINEAR_VELOCITY, 3.2);
-                    m.set_param_min(P::INITIAL_LINEAR_VELOCITY, 1.3);
-                    m.set_param_max(P::SCALE, 2.6);
-                    m.set_param_min(P::SCALE, 1.3);
-                }
-            }
-            feuer.push(f);
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
                 s.set_loop(true);
                 let mut t = AudioStreamPlayer3D::new_alloc();
@@ -656,7 +671,7 @@ impl Aufbauten {
             }
         }
         for p in bau.plaetze.iter().filter(|p| p.name == "dampf") {
-            feuer.push(haeuser.dampf(&mut k, p.ort));
+            rauch.push(haeuser.qualm(&mut k, Qualm::Dampf, p.ort));
         }
         self.wurzel.add_child(&k);
         Stueck {
@@ -668,11 +683,14 @@ impl Aufbauten {
             auslage: waren,
             raeder,
             lampen,
+            rauch,
             feuer,
+            glut: if sofort && brennt { 1. } else { 0. },
             brennt,
             steht: if sofort { 1. } else { 0. },
             ziel: 0.,
             zeit: s.zeit,
+            holz: 1.,
             licht: -1.,
             zuendet: SPAETER,
         }
@@ -722,22 +740,48 @@ impl Aufbauten {
                 }
             }
         }
+        let mut verlassen = vec![];
+        // The feast is over at midnight: nobody lays on wood any more, by the morning it is a heap of embers.
+        let stunde = welt.stunde();
+        let nachgelegt = if stunde < 12. { ((1. - stunde / 4.5) * 30.).round().max(7.) / 30. } else { 1. };
         self.alle.retain(|_, s| {
             if s.steht != s.ziel {
                 let k = spanne / s.zeit;
                 s.steht += (s.ziel - s.steht).clamp(-k * 1.4, k);
                 zeige_bis(s);
                 if s.steht <= 0. && s.ziel <= 0. {
+                    verlassen.extend(was_brennt(s.was).filter(|w| w.2 > 0.).map(|w| (s.lage, w.2)));
                     s.knoten.queue_free();
                     return false;
                 }
             }
             let an = s.steht > 0.9;
-            let hell = if !an {
-                0.
-            } else if s.brennt {
+            // It catches slowly and burns down slowly.
+            let soll = match s.was {
+                _ if !an || !s.brennt => 0.,
+                Was::Zier(Zier::Grossfeuer) => nachgelegt,
+                _ => 1.,
+            };
+            s.glut += (soll - s.glut).clamp(-0.6 * spanne, 0.3 * spanne);
+            if s.was == Was::Zier(Zier::Grossfeuer) && an && s.holz != nachgelegt {
+                s.holz = nachgelegt;
+                for t in &mut s.teile {
+                    t.set_instance_shader_parameter("fortschritt", &s.holz.to_variant());
+                }
+                for r in &mut s.rauch {
+                    r.set_amount_ratio(0.2 + 0.8 * s.holz);
+                    // It rises from where the flames end.
+                    r.set_position(Vector3::UP * 2.4 * s.holz);
+                }
+            }
+            if let Some(f) = &mut s.feuer {
+                f.zeige(s.glut, (1.6 * s.glut).min(1.));
+            }
+            let hell = if s.brennt {
                 // Fire burns by day too, and never still.
-                (0.35 + 1.1 * abend) * (1. + 0.13 * (self.zeit * 9.7).sin() + 0.09 * (self.zeit * 23.1).sin())
+                s.glut * (0.35 + 1.1 * abend) * flackern(self.zeit, s.ort[0] + s.ort[1])
+            } else if !an {
+                0.
             } else if s.was == Was::Zier(Zier::Laterne) {
                 if abend <= 0. || abend >= 1. {
                     s.zuendet = SPAETER;
@@ -769,10 +813,9 @@ impl Aufbauten {
                 }
                 s.scheint();
             }
-            for f in &mut s.feuer {
-                if f.is_emitting() != an {
-                    f.set_emitting(an);
-                }
+            let qualmt = if s.brennt { s.glut > 0.15 } else { an };
+            for f in &mut s.rauch {
+                qualme(f, qualmt, s.glut < 0.9);
             }
             for (r, achse) in &mut s.raeder {
                 if an && s.was != Was::Zier(Zier::Laterne) {
@@ -781,13 +824,39 @@ impl Aufbauten {
             }
             true
         });
+        for (wo, weit) in verlassen {
+            // The robbers' fire goes out and leaves its ashes, which keep a stain of their own.
+            if !self.alle.values().any(|t| was_brennt(t.was).is_some() && t.lage.origin.distance_squared_to(wo.origin) < 1.) {
+                self.brandstellen.push((self.vorrat.brandstelle(&mut self.wurzel, wo, weit), 0.));
+            }
+        }
+        self.brandstellen.retain_mut(|(m, alter)| {
+            *alter += spanne;
+            let dicht = ((VERWACHSEN - *alter) / (0.6 * VERWACHSEN)).min(1.);
+            verblasst(m, dicht.max(0.));
+            if dicht <= 0. {
+                m.queue_free();
+            }
+            dicht > 0.
+        });
     }
+}
+/// Half a day on nobody finds the place any more.
+const VERWACHSEN: f32 = 540.;
+/// What burns there or has burnt, how high it lies, and how wide the ground under it is scorched.
+fn was_brennt(was: Was) -> Option<(Brennt, f32, f32)> {
+    Some(match was {
+        Was::Zier(Zier::Lagerfeuer | Zier::Asche) => (Brennt::Lager, 0.09, 3.6),
+        Was::Zier(Zier::Feuerkorb | Zier::Kaltkorb) => (Brennt::Korb, 0.9, 0.),
+        Was::Zier(Zier::Grossfeuer) => (Brennt::Gross, 0.1, 5.),
+        _ => return None,
+    })
 }
 /// Not before anybody comes by, or before its own time.
 const SPAETER: f32 = 9.;
 fn zeige_bis(s: &mut Stueck) {
     for t in &mut s.teile {
-        t.set_instance_shader_parameter("fortschritt", &s.steht.to_variant());
+        t.set_instance_shader_parameter("fortschritt", &s.steht.min(s.holz).to_variant());
     }
     if s.licht > 0. {
         s.scheint();
@@ -797,57 +866,4 @@ fn zeige_bis(s: &mut Stueck) {
         // The tree is there before anything is tied to it.
         t.set_visible(s.steht >= if s.was == Was::Zier(Zier::Festtanne) { 0.03 } else { 0.86 + 0.14 * (i as f32 + 1.) / n });
     }
-}
-pub fn flammenstoff() -> Gd<StandardMaterial3D> {
-    let mut f = StandardMaterial3D::new_gd();
-    f.set_transparency(base_material_3d::Transparency::ALPHA);
-    f.set_blend_mode(base_material_3d::BlendMode::ADD);
-    f.set_shading_mode(base_material_3d::ShadingMode::UNSHADED);
-    f.set_billboard_mode(base_material_3d::BillboardMode::PARTICLES);
-    f.set_flag(base_material_3d::Flags::ALBEDO_FROM_VERTEX_COLOR, true);
-    f.set_texture(base_material_3d::TextureParam::ALBEDO, &wolke());
-    f
-}
-pub fn flammen(stoff: &Gd<StandardMaterial3D>, k: &mut Gd<Node3D>, hoch: f32) -> Gd<GpuParticles3D> {
-    use particle_process_material::Parameter as P;
-    let mut r = GpuParticles3D::new_alloc();
-    r.set_amount(26);
-    r.set_lifetime(0.75);
-    let mut m = ParticleProcessMaterial::new_gd();
-    m.set_emission_shape(particle_process_material::EmissionShape::SPHERE);
-    m.set_emission_sphere_radius(0.2);
-    m.set_direction(Vector3::UP);
-    m.set_spread(12.);
-    m.set_param_min(P::INITIAL_LINEAR_VELOCITY, 0.7);
-    m.set_param_max(P::INITIAL_LINEAR_VELOCITY, 1.5);
-    m.set_gravity(Vector3::new(0.1, 0.6, 0.05));
-    m.set_param_min(P::ANGLE, -180.);
-    m.set_param_max(P::ANGLE, 180.);
-    m.set_param_min(P::SCALE, 0.6);
-    m.set_param_max(P::SCALE, 1.1);
-    let mut wuchs = Curve::new_gd();
-    wuchs.add_point(Vector2::new(0., 1.));
-    wuchs.add_point(Vector2::new(1., 0.15));
-    let mut wt = CurveTexture::new_gd();
-    wt.set_curve(&wuchs);
-    m.set_param_texture(P::SCALE, &wt);
-    let mut lauf = Gradient::new_gd();
-    lauf.set_color(0, Color::from_rgba(1., 0.62, 0.2, 0.));
-    lauf.set_color(1, Color::from_rgba(0.75, 0.1, 0.02, 0.));
-    lauf.add_point(0.15, Color::from_rgba(1., 0.7, 0.26, 0.85));
-    lauf.add_point(0.6, Color::from_rgba(1., 0.33, 0.06, 0.5));
-    let mut gt = GradientTexture1D::new_gd();
-    gt.set_gradient(&lauf);
-    m.set_color_ramp(&gt);
-    r.set_process_material(&m);
-    let mut q = QuadMesh::new_gd();
-    q.set_size(Vector2::new(0.42, 0.5));
-    q.set_material(stoff);
-    r.set_draw_pass_mesh(0, &q);
-    r.set_position(Vector3::new(0., hoch, 0.));
-    r.set_emitting(false);
-    r.set_cast_shadows_setting(Wurf::OFF);
-    sicht(&r, 0., 90.);
-    k.add_child(&r);
-    r
 }

@@ -94,6 +94,7 @@ const RAEUBERKLEID: [&str; 5] = ["raeuber", "raufbold", "strolch", "fuchs", "ble
 /// Hats with a brim to take hold of, see LEUTE and BERUFE in bewegung/tracht.py.
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
+    trieft: Trieft,
     /// The step nearer or back that a trunk of this thickness asks for.
     zum_stamm: Vector3,
     /// What it holds was not there before.
@@ -185,6 +186,40 @@ struct Figur {
     gang: Option<Gang>,
     ausguck: Option<ausguck::Ausguck>,
 }
+/// How wet the clothes are. Under the open sky they soak in half a minute, at home they dry.
+#[derive(Default)]
+struct Trieft {
+    /// None as long as nobody has looked.
+    nass: Option<f32>,
+    seit: f32,
+    /// What the clothes show, and which ones: whoever changes puts on dry ones.
+    gezeigt: (f32, Option<InstanceId>),
+}
+/// 25 seconds of heavy rain and they are soaked, 70 without and they are dry. Who is out when the game opens has been for a while.
+fn durchnaesst(vorher: Option<f32>, wird: bool, regen: f32, seit: f32) -> f32 {
+    match vorher {
+        Some(n) if wird => (n + seit * regen / 25.).min(1.),
+        Some(n) => (n - seit / 70.).max(0.),
+        None => wird as u8 as f32,
+    }
+}
+impl Trieft {
+    fn zeige(&mut self, stufen: &mut kleidung::Stufen, regen: f32, dt: f32, draussen: impl FnOnce() -> bool) {
+        self.seit += dt;
+        if self.nass.is_some_and(|n| n == 0. && regen < 0.1 || self.seit < 0.7) {
+            return;
+        }
+        let seit = std::mem::take(&mut self.seit);
+        let wird = regen > 0.1 && draussen();
+        let n = durchnaesst(self.nass, wird, regen, seit);
+        self.nass = Some(n);
+        let wer = stufen.netze.iter().flatten().next().map(|x| x.instance_id());
+        if (n - self.gezeigt.0).abs() > 0.04 || n == 0. && self.gezeigt.0 != 0. || wer != self.gezeigt.1 && n > 0. {
+            self.gezeigt = (n, wer);
+            stufen.netze.iter_mut().flatten().for_each(|x| x.set_instance_shader_parameter("trieft", &n.to_variant()));
+        }
+    }
+}
 /// A blow, a step, a splash that can be heard and seen.
 pub struct Schlag {
     pub was: &'static str,
@@ -210,6 +245,8 @@ pub struct Leute {
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
+    /// How hard it rains.
+    pub regen: f32,
     /// For whoever fells: the middle of the trunk where the axe goes in, and half its thickness.
     pub staemme: HashMap<u32, (Vector3, f32)>,
     /// Four at the trunk swing as one.
@@ -275,6 +312,7 @@ impl Leute {
             schlaege: vec![],
             traegt: [None; 3],
             nass: false,
+            regen: 0.,
             staemme: HashMap::new(),
             raender: raender(),
             rammtakt: 0.,
@@ -318,6 +356,7 @@ impl Leute {
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
+            trieft: Default::default(),
             krempe: self.stuecke(m, tracht).iter().any(|n| KREMPEN.contains(&n.as_str())),
             knoten: k,
             spieler,
@@ -566,6 +605,7 @@ impl Leute {
                 f.stufen.stelle(p.distance_to(feld.auge));
             }
             f.stelle(m, (p, blick), dt * tempo);
+            f.trieft.zeige(&mut f.stufen, self.regen, dt * tempo, || m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.);
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
             }
@@ -695,5 +735,17 @@ impl Leute {
                 f.ding.set_visible(f.seit <= LOSLASSEN);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::durchnaesst;
+    #[test]
+    fn kleider_werden_nass_und_trocknen() {
+        let lang = |n: f32, wird: bool, sekunden: usize| (0..sekunden).fold(n, |n, _| durchnaesst(Some(n), wird, 1., 1.));
+        assert!((0.3..0.5).contains(&lang(0., true, 10)));
+        assert!(lang(0., true, 26) == 1. && lang(1., false, 35) > 0.4 && lang(1., false, 72) == 0.);
+        assert!(durchnaesst(None, true, 1., 0.) == 1. && durchnaesst(None, false, 1., 0.) == 0.);
     }
 }

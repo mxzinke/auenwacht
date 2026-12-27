@@ -513,7 +513,11 @@ impl Welt {
                 for i in 0..n {
                     let a = (l - 0.156) / n as f32 * (i as f32 + 0.5 - n as f32 / 2.);
                     let ort = [aus[0] * (d / 2. - 0.078) + u[0] * a, aus[1] * (d / 2. - 0.078) + u[1] * a];
-                    alle.push((ort, aus, u[0] == 1. && (i == n / 2 || i == n / 2 - 1)));
+                    // With an odd number the gate takes the middle one and half of either neighbour.
+                    let k = 2 * i + 1 - n;
+                    let halb = u[0] == 1. && k.abs() == 2;
+                    let ort = if halb { [ort[0] + 0.5 * k as f32 * 0.5 * l / 2. / n as f32, ort[1]] } else { ort };
+                    alle.push((ort, aus, u[0] == 1. && k.abs() < 2));
                 }
             }
             alle

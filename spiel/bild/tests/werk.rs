@@ -1,4 +1,4 @@
-use regeln::werk::{AMBOSS, BACKGANG, BRUCHPLATZ, HALDE, HASPEL, SACKPLATZ, TROG};
+use regeln::werk::{AMBOSS, BACKGANG, BOCK, BRUCHPLATZ, HALDE, HASPEL, LAKE, SACKPLATZ, TROG};
 use regeln::{Art::*, Ort, Ware::*, Welt, abstand};
 use zimmerei::{Art as Z, Bau};
 
@@ -56,11 +56,13 @@ fn arbeit_am_werkstueck() {
     let [_, _, laibe, korb] = BACKGANG;
     for (art, (fuss, ziel), name, nah) in [
         (Holzfaeller, Holzfaeller.werkplatz().unwrap(), "klotz", 0.01),
-        (Saege, Saege.werkplatz().unwrap(), "bock", 0.01),
+        // The trunk is laid down before its middle, and the saw is set at its end.
+        (Saege, ([BOCK[0], 0.2], BOCK), "bock", 0.01),
         (Schmiede, Schmiede.werkplatz().unwrap(), "esse", 0.25),
         (Schmiede, (Schmiede.werkplatz().unwrap().0, AMBOSS), "amboss", 0.45),
         (Schmiede, (Schmiede.werkplatz().unwrap().0, TROG), "trog", 0.05),
         (Braukeller, Braukeller.werkplatz().unwrap(), "bottich", 0.01),
+        (Salzerei, LAKE, "lake", 0.01),
         (Muehle, SACKPLATZ, "sack", 0.01),
         (Steinbruch, HASPEL, "rad", 0.01),
         (Backstube, ([0., 2.9], korb), "brot", 0.45),

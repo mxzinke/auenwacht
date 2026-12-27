@@ -2,11 +2,13 @@
 //!
 //! godot --path godot                                 the game
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
+mod abdruck;
 mod ablage;
 mod aufbau;
 mod auftritt;
 mod beobachten;
 mod blickfeld;
+mod boote;
 mod brand;
 mod bruchkran;
 mod buch;
@@ -15,6 +17,7 @@ mod einfarbig;
 mod eisloch;
 mod fenster;
 mod festplatz;
+mod feuer;
 mod fleck;
 mod folgsam;
 mod formen;
@@ -56,6 +59,7 @@ mod requisiten;
 mod schau;
 mod schein;
 mod schirm;
+mod spaene;
 mod spiel;
 mod spur;
 mod spuren;
@@ -122,6 +126,7 @@ struct Teile {
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
+    boote: boote::Boote,
     geraetschaft: geraetschaft::Geraetschaft,
     gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,
