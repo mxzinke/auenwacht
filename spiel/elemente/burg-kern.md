@@ -9,7 +9,7 @@ Umfasst: `Art::{Burg, Palas}`, `Belag::Burghof`
 - Halle, Palas, Kapelle, Speicher: `zimmerei/src/burg.rs` (`halle`, `palas`, `kapelle`, `zwickel`, `wirtschaftsbau`). `PALAS`, `KAPELLE`, `STADEL` sind ihre Plätze. `eingang()` meldet Tür, Stufen und Hofweg an `Bau.treppe` und `Bau.hof`.
 - Laufweg durchs Tor zur Tür: `Gang` in `bild/src/tuer.rs`. Die Tür steht nur offen, solange jemand auf den Stufen ist.
 - Welche Waren im Hof liegen: `bild/src/haeuser/waren.rs`. Auf `frei` kommt, was keinen eigenen Rost hat, der Rest liegt im Keller.
-- Ebener Grund unter der Burg: `Land::burgplatz` in `regeln/src/land.rs`, gilt beim Laden auch für alte Spielstände. Ob schon eben ist, misst es nur innerhalb der Mauer, sonst schüttet jedes Laden einen nahen Bach zu. Boden drumherum: `landschaft/src/boden.rs`.
+- Ebener Grund unter der Burg: `Land::burgplatz` in `regeln/src/land.rs`, gilt beim Laden auch für alte Spielstände. Ob schon eben ist, misst es nur innerhalb der Mauer, sonst hebt das erste Laden das Ufer eines nahen Baches (Tal 5052, 36 cm). Boden drumherum: `landschaft/src/boden.rs`.
 - Weicher Schneerand auf gestampfter Erde: `Werk::zertreten`, `gedeckt` in `zimmerei/src/lib.rs`, `getreten` in `haus.gdshader`. Gilt auch für die zertretenen Flecken auf der Weide und das Mehl auf dem Backtisch.
 - Wäsche im Wind: `Werk::haengt` und der erste Zweig im Vertex-Shader von `haus.gdshader`. Gilt für jede Wäscheleine im Spiel.
 - Bogentüren: `bogen` in `burg.rs` mit den Brettern aus `fachwerk::fluegel`. Kirche, Mühle, Markt und Tor benutzen sie mit.
