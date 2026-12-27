@@ -18,4 +18,6 @@ global uniform float nass;
 global uniform float regen;
 global uniform float flocken;
 #endif
+// Sun and moon stand behind a grey lid: nothing glitters, and no single cloud throws a shadow.
+#define TRUEB max(regen,flocken)
 #endif

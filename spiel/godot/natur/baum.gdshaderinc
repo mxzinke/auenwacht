@@ -153,7 +153,7 @@ void vertex() {
         VERTEX.xz += wind*(sin(a)+.32*sin(a*2.77))*(.02+h*.0075)*mix(1.,.36,step(.7,art));
         if (UV2!=vec2(0.) && UV2.x<9.) VERTEX+=INV_VIEW_MATRIX[1].xyz*sin(a*2.3+los*6.)*.018*length(wind);
     }
-    COLOR.rgb *= (.84+.24*t)*(1.-.20*(1.-max(regen,flocken))*smoothstep(.40,.68,textureLod(feld,fuss.xz*.0043-wind*TIME*.0021,2.).r));
+    COLOR.rgb *= (.84+.24*t)*(1.-.20*(1.-TRUEB)*smoothstep(.40,.68,textureLod(feld,fuss.xz*.0043-wind*TIME*.0021,2.).r));
     einfall=streulicht+strahl*.24;
 #ifdef FERNE
     // By the corner: a leaf is small against the haze.

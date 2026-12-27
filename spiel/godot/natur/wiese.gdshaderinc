@@ -55,5 +55,5 @@ vec3 geschaut(vec3 c,vec2 p){
 }
 // Under one grey lid there are none.
 float wolkenschatten(vec2 p){
-    return 1.-.20*(1.-max(regen,flocken))*smoothstep(.40,.68,textureLod(feld,p*.0043-wind*TIME*.0021,2.).r);
+    return 1.-.20*(1.-TRUEB)*smoothstep(.40,.68,textureLod(feld,p*.0043-wind*TIME*.0021,2.).r);
 }

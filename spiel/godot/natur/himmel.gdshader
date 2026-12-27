@@ -3,6 +3,7 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,fog_disabled,shadows_disabled;
 global uniform float tageslicht;
+global uniform float regen;
 global uniform vec3 dunstfarbe;
 global uniform vec3 dunstsonne;
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
@@ -105,7 +106,8 @@ void fragment(){
     }
 
     // The lid before rain and snow has no blue left, no edges and nothing behind it.
-    vec3 grau=vec3(.44,.53,.66)*(.80+.62*(d-.5)+.30*smoothstep(.25,.0,h)+.22*pow(zur,3.))*(.055+.945*tageslicht);
+    vec3 grau=vec3(.44,.53,.66)*(1.-.34*regen)*(.80+(.62+.5*regen)*(d-.5)+.22*pow(zur,3.))*(.055+.945*tageslicht);
+    grau=mix(grau,dunstfarbe,.75*smoothstep(.24,.03,h));
     farbe=mix(farbe,grau,smoothstep(.10,.75,truebe)*.97);
     farbe+=blitz*(.05+.30*pow(max(dot(blick,blitz_woher),0.),5.))*(.35+1.1*d);
     // Godot's haze over the sky.
