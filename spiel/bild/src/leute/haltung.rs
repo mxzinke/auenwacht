@@ -184,6 +184,10 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             haelt = waffe;
         }
     }
+    if m.gegner.is_none() && setzling::traegt(m) {
+        clip = format!("{art}_{}", if m.tempo > 0. && !halt { "gehen_arme" } else { "halten" });
+        haelt = "";
+    }
     if let Some((was, art_)) = last {
         let stamm = match (art_, m.haltung) {
             (Trage::Hand, _) => None,
@@ -507,7 +511,7 @@ pub(super) fn bewegung<'a>(
         Hinfallen => "sturz_2",
         Aufrappeln if m.wer == Wer::Kind => "aufstehen",
         Aufrappeln => "aufrappeln",
-        Eishacken => "graben",
+        Eishacken => "eishacken",
         Einschiessen | Abschieben => "einschiessen",
         Ausbacken | Aufnehmen => "ausbacken",
         Gluehen => "gluehen",
@@ -542,6 +546,7 @@ pub(super) fn bewegung<'a>(
             "gehen"
         }
         "schmieden" => "haemmern",
+        "eishacken" => "brechen",
         "kippen" => "heben",
         "rammen" => "halten",
         "kneten" | "pflastern" => "jaeten",
@@ -569,8 +574,6 @@ pub(super) fn bewegung<'a>(
         "spiess"
     } else if wacht == Wacht::Bogen && name == "jubeln" {
         "bogen"
-    } else if haltung == Eishacken {
-        "hacke"
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
         ["keule", "axt", "spiess"][m.id as usize % 3]
     } else {

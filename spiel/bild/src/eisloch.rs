@@ -4,6 +4,7 @@ use godot::classes::mesh::{ArrayType as A, PrimitiveType};
 use godot::classes::*;
 use godot::prelude::*;
 use regeln::Welt;
+use regeln::leute::{Tun, Wirkung};
 
 pub struct Eisloecher {
     wurzel: Gd<Node3D>,
@@ -62,13 +63,24 @@ fn form(saat: u32, offen: bool, brocken: bool, eis: &Gd<StandardMaterial3D>, was
         nass.dreieck([Vector3::UP * 0.016, punkt(j, gross[j], 0.016), punkt(k, gross[k], 0.016)], Some(Vector3::UP), [tief, saum, saum]);
         // The cut edge, light where the pick has bruised it, and the trodden slush outside.
         let y = |k: usize, r: usize| [0.016, hoch(k), hoch(k) * 0.7, 0.006][r];
-        let farben = [f(0.05, 0.12, 0.15), f(0.32, 0.39, 0.45), f(0.25, 0.32, 0.38), f(0.15, 0.21, 0.26)];
+        let farben = [f(0.06, 0.17, 0.23), f(0.60, 0.71, 0.80), f(0.52, 0.62, 0.71), f(0.36, 0.48, 0.58)];
         // Thin ice is kept open by the line alone, there is no rim yet.
         for r in 0..if brocken { 3 } else { 0 } {
             let e = |k: usize, r: usize| punkt(k, gross[k] + aus(k, r), y(k, r));
             let q = [e(k, r), e(j, r), e(j, r + 1), e(k, r + 1)];
-            fest.dreieck([q[0], q[1], q[2]], None, [farben[r], farben[r], farben[r + 1]]);
-            fest.dreieck([q[0], q[2], q[3]], None, [farben[r], farben[r + 1], farben[r + 1]]);
+            // The cut stays sharp, the slush around it is one soft heap.
+            let weich = |k: usize, r: usize| {
+                let (s, c) = (k as f32 * std::f32::consts::TAU / E as f32).sin_cos();
+                let steil = [0., -0.45, 0.35, 0.3][r];
+                Vector3::new(s * steil, 1., c * steil).normalized_or_zero()
+            };
+            for (i, wo) in [([0, 1, 2], [(k, r), (j, r), (j, r + 1)]), ([0, 2, 3], [(k, r), (j, r + 1), (k, r + 1)])] {
+                fest.dreieck(i.map(|i| q[i]), None, wo.map(|(_, r)| farben[r]));
+                if r > 0 {
+                    let n = fest.normale.len() - 3;
+                    wo.iter().enumerate().for_each(|(i, &(k, r))| fest.normale[n + i] = weich(k, r));
+                }
+            }
         }
     }
     for _ in 0..if brocken { 13 } else { 0 } {
@@ -82,7 +94,7 @@ fn form(saat: u32, offen: bool, brocken: bool, eis: &Gd<StandardMaterial3D>, was
             mitte + dreh * Vector3::new(s(1) * mass.x * schmal, s(2) * mass.y, s(4) * mass.z * schmal)
         };
         let hell = los.zwischen(0.85, 1.05);
-        let (oben, unten) = (f(0.33 * hell, 0.41 * hell, 0.48 * hell), f(0.17 * hell, 0.28 * hell, 0.33 * hell));
+        let (oben, unten) = (f(0.62 * hell, 0.73 * hell, 0.82 * hell), f(0.22 * hell, 0.42 * hell, 0.52 * hell));
         for v in [[2, 3, 7, 6], [0, 1, 3, 2], [5, 4, 6, 7], [1, 5, 7, 3], [4, 0, 2, 6]] {
             let mut p = v.map(e);
             let c = v.map(|i: usize| if i & 2 == 0 { unten } else { oben });
@@ -119,7 +131,21 @@ impl Eisloecher {
         if welt.eis.dick <= 0. && self.alle.is_empty() {
             return;
         }
-        let soll: Vec<_> = welt.eisloecher().map(|(o, offen, brocken)| ([(o[0] * 100.) as i32, (o[1] * 100.) as i32], offen, brocken)).collect();
+        let feld = |o: regeln::Ort| [(o[0] * 100.) as i32, (o[1] * 100.) as i32];
+        // Every stroke of the pick (`eishacken`: 2.6 s, down after 1.1) tears it open a little further.
+        let wird: Vec<_> = welt
+            .leute
+            .iter()
+            .filter_map(|m| match m.plan.front() {
+                Some(Tun::Tu(h, dauer, Wirkung::Eisloch(b, i))) if m.haltung == *h && m.seit > 1.1 => {
+                    let hiebe = |s: f32| ((s - 1.1) / 2.6).floor() + 1.;
+                    Some((feld(welt.bau(*b)?.eisloch(*i as usize)), 0.25 + 0.75 * (hiebe(m.seit) / hiebe(*dauer)).min(1.)))
+                }
+                _ => None,
+            })
+            .collect();
+        let mut soll: Vec<_> = welt.eisloecher().map(|(o, offen, brocken)| (feld(o), offen, brocken)).filter(|l| !wird.iter().any(|w| w.0 == l.0)).collect();
+        soll.extend(wird.iter().map(|w| (w.0, true, true)));
         self.alle.retain_mut(|(o, offen, brocken, k)| {
             let bleibt = soll.contains(&(*o, *offen, *brocken));
             if !bleibt {
@@ -127,6 +153,12 @@ impl Eisloecher {
             }
             bleibt
         });
+        for (o, _, _, k) in &mut self.alle {
+            let weit = wird.iter().find(|w| w.0 == *o).map_or(1., |w| w.1);
+            if k.get_scale().x != weit {
+                k.set_scale(Vector3::new(weit, 1., weit));
+            }
+        }
         for (o, offen, brocken) in soll {
             if self.alle.iter().any(|a| a.0 == o) {
                 continue;
@@ -136,6 +168,8 @@ impl Eisloecher {
             crate::lampen::bescheint(&mut k);
             k.set_position(Vector3::new(o[0] as f32 / 100., 0., o[1] as f32 / 100.));
             crate::formen::sicht(&k, 0., 90.);
+            // The float of an angler looks for it (seil.gd).
+            k.add_to_group("eisloch");
             self.wurzel.add_child(&k);
             self.alle.push((o, offen, brocken, k));
         }

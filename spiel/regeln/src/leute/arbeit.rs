@@ -7,6 +7,8 @@ use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 
 /// So many days a thing lies about before somebody goes for it whatever else there is to do.
 const VERGESSEN: f32 = 4.;
+/// So far before the feet a sapling is planted.
+const SPATENWEIT: f32 = 0.66;
 
 impl Welt {
     /// A day at the own workplace.
@@ -171,12 +173,26 @@ impl Welt {
                     .iter()
                     .filter(|t| {
                         t.gefaellt.is_some_and(|g| g > 20.)
+                            && !t.liegt()
                             && abstand(t.ort, b.revier) < crate::bauen::REVIER
                             && !self.bauten.iter().any(|h| h.drin(t.ort, 3.))
                             && !self.land.am_bach(t.ort, 0.9)
                     })
-                    .map(|t| t.ort)
-                    .min_by(|x, y| abstand(*x, m.ort).total_cmp(&abstand(*y, m.ort)));
+                    .min_by(|x, y| abstand(x.ort, m.ort).total_cmp(&abstand(y.ort, m.ort)))
+                    // Beside the stump, on the side one comes from if there is room: the place, and the way to it from the stump.
+                    .map(|t| {
+                        let von = (m.ort[0] - t.ort[0]).atan2(m.ort[1] - t.ort[1]);
+                        let frei = |w: f32| {
+                            let (s, c) = w.sin_cos();
+                            let bei = |r: f32| [t.ort[0] + r * s, t.ort[1] + r * c];
+                            let (o, steht) = (bei(t.daneben()), bei(t.daneben() + SPATENWEIT));
+                            let eng = self.land.baeume.iter().any(|x| x.gefaellt.is_none() && abstand(x.ort, o) < 1.4)
+                                || self.bauten.iter().any(|h| h.drin(o, 3.))
+                                || self.land.am_bach(o, 0.9);
+                            (!eng && self.karte.frei(o) && self.karte.frei(steht)).then_some((o, [s, c]))
+                        };
+                        (0..8).find_map(|k| frei(von + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.785 } else { -0.785 })).unwrap_or((t.ort, [1., 0.]))
+                    });
                 // Nothing to replant: a few tries for an open spot, otherwise there is other work.
                 let ort = ziel.or_else(|| {
                     (0..12).find_map(|_| {
@@ -186,10 +202,10 @@ impl Welt {
                             || self.bauten.iter().any(|h| h.drin(o, 4.))
                             || self.land.am_bach(o, 0.9)
                             || self.an_der_kapelle(o, 3.);
-                        (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some(o)
+                        (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
                     })
                 });
-                let Some(ort) = ort else { return false };
+                let Some((ort, [vx, vz])) = ort else { return false };
                 // On the way past the nursery the beds are weeded and what is big enough comes along.
                 let (beet, sieht) = crate::werk::BAUMSCHULE;
                 if abstand(m.ort, platz(beet)) < 12. && self.frei_fuer(m.id, platz(beet)) {
@@ -200,13 +216,15 @@ impl Welt {
                     p.extend([Tun::Geh(platz(beet)), Tun::Schau(platz(sieht)), Tun::Tu(Haltung::Jaeten, 7., Wirkung::Werkt(id))]);
                     p.extend(um.into_iter().rev().filter(|_| hinten(ort)).map(Tun::Geh));
                 }
-                p.push_back(Tun::Geh([ort[0] + 0.7, ort[1]]));
+                p.push_back(Tun::Geh([ort[0] + SPATENWEIT * vx, ort[1] + SPATENWEIT * vz]));
                 p.push_back(Tun::Schau(ort));
                 p.push_back(Tun::Tu(Haltung::Graben, 12. * zaeh, Wirkung::Werkt(id)));
                 p.push_back(Tun::Tu(Haltung::Setzen, 6., Wirkung::Setzling(ort)));
             }
             Weise::Angeln => {
-                let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151]))) else { return false };
+                // Whoever is down on the ice comes back to his seat.
+                let kommt = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Eis(z, _) if abstand(*z, o) < 0.1)));
+                let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151])) && !kommt(platz([ANGLER[i], 3.151]))) else { return false };
                 let x = ANGLER[i];
                 self.leerer_korb(b, p);
                 p.push_back(Tun::Geh(platz([x, 3.151])));
@@ -214,10 +232,12 @@ impl Welt {
                 let eis = self.eis_haelt(loch, 90.);
                 if eis && b.loch[i] != self.tag() + 1 {
                     // Overnight it has frozen over: down onto the ice and open it again.
-                    p.push_back(Tun::Eis(platz([x, 4.5]), Haltung::Gehen));
+                    let [mitte, oben, unten] = crate::werk::STIEGE;
+                    let stiege = [platz([mitte, oben]), platz([mitte, unten])];
+                    p.extend(stiege.into_iter().chain([platz([x, 4.5])]).map(|o| Tun::Eis(o, Haltung::Gehen)));
                     p.push_back(Tun::Schau(loch));
                     p.push_back(Tun::Tu(Haltung::Eishacken, 12.8 * zaeh, Wirkung::Eisloch(id, i as u8)));
-                    p.push_back(Tun::Eis(platz([x, 3.151]), Haltung::Gehen));
+                    p.extend(stiege.into_iter().rev().chain([platz([x, 3.151])]).map(|o| Tun::Eis(o, Haltung::Gehen)));
                 }
                 p.push_back(Tun::Schau(platz([x, 12.])));
                 let geduld = match eis {
