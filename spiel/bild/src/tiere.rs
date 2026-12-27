@@ -269,6 +269,16 @@ impl Tiere {
             steif: 0.,
         })
     }
+    /// Every beast on its feet, and what they have done.
+    pub fn laeufer(&mut self, mut f: impl FnMut(crate::abdruck::Laeufer, &[(Vector3, f32)])) {
+        for t in self.herde.iter_mut().chain(self.zug.values_mut()).chain(self.rinder.values_mut()).chain(self.gaeste.values_mut()) {
+            let Some((ort, blick)) = t.lage.filter(|_| t.sichtbar && t.hoch <= 0.) else { continue };
+            let (sohle, gross) = t.sorte.sohle();
+            let genau = t.fuesse.is_active();
+            let tritte = if genau { std::mem::take(&mut t.fuesse.bind_mut().tritte) } else { vec![] };
+            f(crate::abdruck::Laeufer { wer: t.knoten.instance_id().to_i64() as u64, sohle, gross: gross * t.groesse, ort, blick, genau }, &tritte);
+        }
+    }
     /// For recorded games: everybody gets hungry now, and where one of a kind is, best while it eats.
     pub fn hungrig(&mut self) {
         for t in &mut self.herde {

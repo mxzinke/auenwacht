@@ -27,6 +27,11 @@ impl Sorte {
     pub(super) fn hoch(self) -> f32 {
         [0.45, 0.65, 0.4, 0.85, 0.8, 1.5, 1.1, 0.7, 0.5][self as usize]
     }
+    /// What its feet leave in the snow, and how large against the one in abdruck.rs.
+    pub(super) fn sohle(self) -> (crate::abdruck::Sohle, f32) {
+        use crate::abdruck::Sohle::*;
+        [(Kralle, 1.), (Pfote, 1.), (Pfote, 0.65), (Klaue, 0.5), (Klaue, 0.55), (Klaue, 1.), (Klaue, 0.5), (Kralle, 1.1), (Pfote, 0.8)][self as usize]
+    }
     /// Seconds from one movement into the next: a dog lets itself down on its haunches, a deer lifts its head from the grass.
     pub(super) fn uebergang(self, von: &str, zu: &str) -> f32 {
         let gang = |c: &str| matches!(c, "gehen" | "ziehen" | "traben" | "rennen");

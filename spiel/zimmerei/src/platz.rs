@@ -431,8 +431,6 @@ fn schwarte(w: &mut Werk, m: V, l: V, r: f32) {
 
 pub fn weide(w: &mut Werk) {
     let trog = V(3.756, 0., 3.583);
-    fleck(w, trog + Y * 0.017, X * 2.08, Z * 1.42, BODEN * 1.22);
-    fleck(w, V(0., 0.019, 5.88), X * 1.59, Z * 1.01, BODEN * 1.44);
     if !w.nah {
         return;
     }
