@@ -319,7 +319,8 @@ impl Welt {
         }
         // In a busy village there is always something to carry. So that fences, beds and threshing floors come to be all the same, one at a time sees to them.
         let am_hof = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(..))));
-        if self.einwohner() >= VIELE && !self.leute.iter().any(am_hof) && self.zufall.zahl() < 0.3 && self.hof_plan(m, p, None) {
+        // Not in winter: the ground is frozen, and the stoves want their wood.
+        if self.einwohner() >= VIELE && self.jahreszeit() != 3 && !self.leute.iter().any(am_hof) && self.zufall.zahl() < 0.3 && self.hof_plan(m, p, None) {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
