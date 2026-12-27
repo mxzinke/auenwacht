@@ -10,6 +10,7 @@ impl Welt {
     pub(super) fn waehrend(&mut self, m: &mut Mensch, w: Wirkung, dt: f32) -> bool {
         match w {
             Wirkung::Gespann(id, crate::gespann::Schirr::Zurueck) => self.rueckwaerts(m, id, dt),
+            Wirkung::Zurueck(z) => self.schiebt_zurueck(m, z, dt),
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Bauen(id) => {
                 let dt = dt * self.meister_treibt(id);
@@ -185,7 +186,8 @@ impl Welt {
             | Wirkung::Abtragen(_)
             | Wirkung::Ramme(_)
             | Wirkung::Hauen(_)
-            | Wirkung::Schmuck(_) => {}
+            | Wirkung::Schmuck(_)
+            | Wirkung::Zurueck(_) => {}
             Wirkung::Opfer(id) => self.opfer(id, m.id),
             Wirkung::Leiter(id) => {
                 if let Rolle::Raeuber(b) = m.rolle

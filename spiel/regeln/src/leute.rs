@@ -241,6 +241,8 @@ pub enum Wirkung {
     Schuerfen(u32),
     Rein(u32),
     Karre(Fuhre),
+    /// Backwards to this place with the cart in both hands.
+    Zurueck(Ort),
     Fort,
     Zapfen(u32),
     Pfeil(u32),

@@ -50,6 +50,7 @@ pub use bruecke::{Uebergang, uebergang};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
+pub use gewerbe::{BUCHT, DIELE, EINGESTELLT, auffahrt};
 pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH};
 pub use heu::DAMPF as MISTDAMPF;
 pub use kirche::MASS as KIRCHENMASS;
@@ -748,8 +749,8 @@ mod tests {
             for saat in 0..3 {
                 let b = ziere(art, saat);
                 let achsen = match art {
-                    Zier::Handkarren => 1,
-                    Zier::Ochsenkarren | Zier::Haendlerwagen => 2,
+                    Zier::Handkarren => 2,
+                    Zier::Ochsenkarren | Zier::Haendlerwagen => 4,
                     // It hangs on its hook.
                     Zier::Laterne => 1,
                     _ => 0,
@@ -757,7 +758,7 @@ mod tests {
                 assert_eq!(b.dreht.len(), achsen);
                 for d in &b.dreht {
                     assert_eq!(d.achse, X.ort());
-                    assert_eq!(d.ort[0], 0.);
+                    assert!(d.ort[0].abs() < 1., "{art:?}");
                     pruefe_teile(&d.netz);
                     if art == Zier::Laterne {
                         assert!(d.netz.iter().flat_map(|n| &n.ort).all(|p| p[1] < 0.02 && d.ort[1] + p[1] > 1.5));

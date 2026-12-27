@@ -98,6 +98,9 @@ impl Figur {
             zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
             t / c.tempo
+        } else if c.tempo > 0. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
+            // Foot behind foot.
+            -m.tempo / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {
             if eigen { self.fahrt / c.tempo } else { m.tempo / c.tempo }
         } else if m.gegner.is_some()
