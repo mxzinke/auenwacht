@@ -28,6 +28,7 @@ uniform float dunkel = 0.0;
 uniform float nebel = 0.0;
 uniform vec3 nebelfarbe = vec3(0.6);
 uniform float strahlen = 0.0;
+global uniform vec2 wind;
 /// Where the night watchman stands, how far he has walked, and how bright his lantern is.
 uniform vec3 wer = vec3(0.0);
 uniform float schritte = 0.0;
@@ -69,6 +70,15 @@ void fragment() {
 		}
 	}
 	vec4 k = texture(karte, bei);
+	float baum = 1.0 - 2.0 * k.a;
+	if (baum > 0.0) {
+		// Trees sway in the same breeze as the real ones (baum.gdshaderinc), their leaves tremble. A crown is some metres wide and moves as one.
+		vec2 wo = (auge + achsen * vec3(strahl * weit, -weit)).xz;
+		float a = uhr * 1.61 + dot(wo, vec2(0.42, 0.27));
+		vec2 zittert = texture(rausch, wo * 0.31 + uhr * vec2(0.05, 0.036)).rg - 0.5;
+		vec2 weht = (transpose(achsen) * vec3(wind.x, 0.0, wind.y)).xy * (sin(a) + 0.32 * sin(a * 2.77)) * 0.07 + zittert * 0.14 * length(wind);
+		bei += baum * weht / weit * brenn * vec2(-0.5 / seiten, 0.5);
+	}
 	float hoch = k.g * 30.0;
 	vec3 ort = auge + achsen * vec3(strahl * weit, -weit);
 	vec3 c;

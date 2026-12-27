@@ -4,7 +4,7 @@
   titel_nacht, titel_blau, titel_gold, titel   derselbe Blick zu vier Stunden, ohne Leute, Tiere, Rauch und Lampen
   titel_licht                                  was Fenster und Laternen nachts dazutun, Wurzel aus dem Unterschied
   titel_karte                                  rot: Nähe, grün: Höhe über dem Tal, blau: wann das Fenster angeht, Deckung: wie sehr die Fläche nach
-                                               oben zeigt (128 senkrecht, 255 waagrecht), halbe Größe
+                                               oben zeigt (128 senkrecht, 255 waagrecht), darunter Bäume: je weniger, desto mehr wiegen sie sich. Halbe Größe
   auftritt.json                                Kamera und Schornsteine"""
 import json, re, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -30,10 +30,15 @@ zahl = lambda z: [float(v) for v in re.findall(r'-?\d+\.?\d*(?:e-?\d+)?', re.sub
 ax, ay, az, *b, fov, nah = zahl(next(z for z in zeilen if 'SPUR Auge' in z))
 R = np.array(b).reshape(3, 3)              # Zeilen: rechts, oben, zurück
 auge = np.array([ax, ay, az])
-t = lies('tiefe').astype(np.float64)
-h, w = t.shape[:2]
-z = t[..., 0] / 256 + t[..., 1] / 65536 + t[..., 2] / 16777216
-weit = nah / np.maximum(z, nah / 400)
+h, w = lies('tiefe').shape[:2]
+
+
+def meter(n):
+    t = lies(n).astype(np.float64)
+    return nah / np.maximum(t[..., 0] / 256 + t[..., 1] / 65536 + t[..., 2] / 16777216, nah / 400)
+
+
+weit = meter('tiefe')
 f = 1 / np.tan(np.radians(fov / 2))
 x, y = np.meshgrid((np.arange(w) + .5 - w / 2) / (h / 2) / f, (h / 2 - np.arange(h) - .5) / (h / 2) / f)
 hoehe = auge[1] + weit * (x * R[0, 1] + y * R[1, 1] - R[2, 1])
@@ -45,6 +50,14 @@ punkt = nd.gaussian_filter(strahl * weit[..., None], (1.5, 1.5, 0))
 quer = np.cross(np.gradient(punkt, axis=1), np.gradient(punkt, axis=0))
 hinauf = np.abs(quer[..., 1]) / np.maximum(np.linalg.norm(quer, axis=-1), 1e-9)
 hinauf = np.round(nd.median_filter(hinauf[::2, ::2], 7) * 12) / 12      # grob gestuft, sonst wird die Karte dreimal so groß
+
+# Bäume wiegen sich. Was dahinter liegt, weicht am Rand ein wenig mit, sonst stünde der Umriss still. Was davor steht, rührt sich nicht.
+w2 = weit[::2, ::2]
+baum = nd.binary_opening((np.abs(meter('kahl') - weit) > .02 * weit)[::2, ::2])
+fern, (iy, ix) = nd.distance_transform_edt(~baum, return_indices=True)
+davor = ~baum & (w2 < w2[iy, ix] - .5) & (fern < 14)
+wiegt = np.where(baum, 1, np.clip(1 - fern / 7, 0, 1)) * np.clip((nd.distance_transform_edt(~davor) - 1) / 5, 0, 1)
+print(f'Bäume auf {baum.mean() * 100:.0f} % des Bildes')
 
 # Fenster: jedes bekommt seine Zeit. Der Schein ringsum gehört dem, von dem er herabfließt: Die Grenze liegt so in der dunklen Rinne dazwischen.
 an, aus = lies('nacht_an') / 255., lies('nacht_aus') / 255.
@@ -87,7 +100,8 @@ naehe = np.maximum.reduce([naehe[i::2, j::2] for i in (0, 1) for j in (0, 1)])
 naehe = nd.grey_dilation(naehe, size=(5, 5))
 naehe = nd.gaussian_filter(naehe, .8)
 hh = nd.gaussian_filter(np.clip(hoehe[::2, ::2] / 30, 0, 1), .7)
-karte = np.dstack([naehe, hh, wann, .5 + .5 * hinauf])
+flaeche = np.where(wiegt > .05, .49 - .49 * np.round(wiegt * 6) / 6, .5 + .5 * hinauf)
+karte = np.dstack([naehe, hh, wann, flaeche])
 Image.fromarray((np.clip(karte, 0, 1) * 255).round().astype(np.uint8)).save(ziel / 'titel_karte.webp', lossless=True, exact=True, method=6)
 
 list(bilder)

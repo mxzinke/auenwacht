@@ -36,6 +36,8 @@ pub struct Vorhang {
     stoff: Gd<ShaderMaterial>,
     /// The table, the bare sheet and its numbers, painted once: reckoning them in every picture took a weak chip as long as half a village.
     vorlage: Option<Vorlage>,
+    /// While everything falls nobody looks them up any more, but the leaf in the lid still shows them.
+    alt: Option<Vorlage>,
     karre: Option<Gd<TextureRect>>,
     morgen: Option<Morgen>,
     buch: Option<Buch>,
@@ -111,6 +113,7 @@ impl Vorhang {
             flaeche,
             stoff,
             vorlage: None,
+            alt: None,
             karre: None,
             zettel: None,
             morgen: None,
@@ -264,7 +267,11 @@ impl Vorhang {
         if let Some(mass) =
             self.flaeche.get_window().map(|f| f.get_size()).filter(|m| self.hebt.is_none() && m.x > 0 && m.y > 0 && self.vorlage.as_ref().is_none_or(|v| v.mass != *m))
         {
-            self.vorlage = Some(Vorlage::neu(&mut self.schicht, s, mass));
+            let v = Vorlage::neu(&mut self.schicht, s, mass);
+            if let (Some(b), Some(t)) = (&mut self.buch, v.fenster[0].get_texture()) {
+                b.bemale(&t.upcast(), mitte / g * mass.to_vector2(), seite / g.y * mass.y as f32);
+            }
+            self.vorlage = Some(v);
         }
         // The same way as in the shader.
         let (a, b, c) = (Vector2::new(0.05, 0.86), Vector2::new(0.52, 0.98), Vector2::new(0.5, 0.5));
@@ -291,7 +298,8 @@ impl Vorhang {
     /// Down through the paper: 0 still lies the map there, 1 the valley is seen.
     fn stuerze(&mut self, u: f32) {
         self.stoff.set_shader_parameter("sturz", &u.to_variant());
-        if self.vorlage.take().is_some() {
+        if let Some(v) = self.vorlage.take() {
+            self.alt = Some(v);
             self.stoff.set_shader_parameter("vorlage", &0.to_variant());
             ["tisch", "zahlen"].iter().for_each(|n| self.stoff.set_shader_parameter(*n, &Variant::nil()));
         }

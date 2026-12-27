@@ -13,6 +13,7 @@ pub struct Buch {
     deckel: Gd<Node2D>,
     /// Leather and gold outside, and the leaf glued inside: only one of them is seen.
     seiten: [Gd<CanvasItem>; 2],
+    blatt: Gd<Polygon2D>,
     band: [Gd<Sprite2D>; 2],
     wachs: [Gd<Sprite2D>; 2],
     kruemel: Vec<(Gd<Polygon2D>, Vector2, f32)>,
@@ -28,32 +29,37 @@ fn mittig(name: &str) -> Gd<Sprite2D> {
     }
     s
 }
-/// The inside of the lid: a rim of leather turned over, and a leaf glued on it, browned along its edges.
-fn spiegel(deckel: &mut Gd<Node2D>) -> Gd<Node2D> {
+/// The inside of the lid as it lies there opened: a rim of leather turned over, and glued on it a leaf like the one with the map.
+/// Returned is the leaf, its picture comes later. Both lie in the light of the same lantern as the table, see vorhang.gdshader.
+fn spiegel(deckel: &mut Gd<Node2D>) -> (Gd<Node2D>, Gd<Polygon2D>) {
+    const TEILE: usize = 8;
     let mut innen = Node2D::new_alloc();
-    let ring = |rand: f32| {
-        let (a, b) = (rand, DECKEL - rand);
-        [(a, -b + DECKEL * 0.5), (b, -b + DECKEL * 0.5), (b, b - DECKEL * 0.5), (a, b - DECKEL * 0.5)].map(|(x, y)| Vector2::new(x, y))
-    };
-    let mut lege = |ecken: &[Vector2], farben: &[(f32, f32, f32)]| {
+    let mut lege = |rand: f32, farbe: [f32; 3]| {
+        let gitter = |i: usize, j: usize| [i, j].map(|k| k as f32 / TEILE as f32);
+        let punkte: Vec<[f32; 2]> = (0..=TEILE).flat_map(|j| (0..=TEILE).map(move |i| gitter(i, j))).collect();
+        let lang = DECKEL - 2. * rand;
         let mut p = Polygon2D::new_alloc();
-        p.set_polygon(&ecken.iter().copied().collect::<PackedVector2Array>());
-        p.set_vertex_colors(&farben.iter().map(|f| Color::from_rgb(f.0, f.1, f.2)).collect::<PackedColorArray>());
-        p.set_antialiased(true);
+        p.set_polygon(&punkte.iter().map(|[x, y]| Vector2::new(rand + x * lang, rand + y * lang - DECKEL * 0.5)).collect::<PackedVector2Array>());
+        let licht = |[x, y]: [f32; 2]| {
+            // Seen from the middle of the sheet it lies one lid further to the left.
+            let (x, y) = (-0.5 - (rand + x * lang) / DECKEL + 0.42, (rand + y * lang) / DECKEL - 0.5 + 0.40);
+            let l = 1. / (1. + 1.35 * (x * x + y * y));
+            let [r, g, b] = [(0.16, 1.16), (0.10, 1.), (0.09, 0.80)].map(|(dunkel, hell)| dunkel + (hell - dunkel) * l);
+            Color::from_rgb(farbe[0] * r, farbe[1] * g, farbe[2] * b)
+        };
+        p.set_vertex_colors(&punkte.iter().map(|p| licht(*p)).collect::<PackedColorArray>());
+        let n = TEILE as i32 + 1;
+        let felder: VarArray = (0..TEILE as i32)
+            .flat_map(|j| (0..TEILE as i32).map(move |i| PackedInt32Array::from([j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i]).to_variant()))
+            .collect();
+        p.set_polygons(&felder);
         innen.add_child(&p);
+        p
     };
-    lege(&ring(2.), &[(0.42, 0.19, 0.12); 4]);
-    const BRAUN: (f32, f32, f32) = (0.66, 0.48, 0.28);
-    const HELL: (f32, f32, f32) = (0.96, 0.77, 0.50);
-    lege(&ring(26.), &[BRAUN; 4]);
-    let (aussen, mitte) = (ring(26.), ring(70.));
-    for i in 0..4 {
-        let k = (i + 1) % 4;
-        lege(&[aussen[i], aussen[k], mitte[k], mitte[i]], &[BRAUN, BRAUN, HELL, HELL]);
-    }
-    lege(&mitte, &[HELL; 4]);
+    lege(2., [0.33, 0.15, 0.095]);
+    let blatt = lege(24., [1.; 3]);
     deckel.add_child(&innen);
-    innen
+    (innen, blatt)
 }
 impl Buch {
     pub fn neu(eltern: &mut Gd<Control>) -> Self {
@@ -65,7 +71,7 @@ impl Buch {
         let mut leder = mittig("buch");
         leder.set_position(Vector2::new(DECKEL * 0.5, 0.));
         deckel.add_child(&leder);
-        let innen = spiegel(&mut deckel);
+        let (innen, blatt) = spiegel(&mut deckel);
         let band = [-1., 1.].map(|s: f32| {
             let mut b = mittig("buchband");
             b.set_scale(Vector2::new(1., -s));
@@ -94,7 +100,13 @@ impl Buch {
             wurzel.add_child(&s);
             s
         });
-        Self { wurzel, deckel, seiten: [leder.upcast(), innen.upcast()], band, wachs, kruemel }
+        Self { wurzel, deckel, seiten: [leder.upcast(), innen.upcast()], blatt, band, wachs, kruemel }
+    }
+    /// The table as it was painted for this window, and where the sheet lies on it: the leaf in the lid is of the same paper, turned round.
+    pub fn bemale(&mut self, tisch: &Gd<Texture2D>, mitte: Vector2, seite: f32) {
+        self.blatt.set_texture(tisch);
+        let uv: PackedVector2Array = self.blatt.get_polygon().as_slice().iter().map(|p| mitte + Vector2::new(0.5 - p.x / DECKEL, p.y / DECKEL) * seite * 0.93).collect();
+        self.blatt.set_uv(&uv);
     }
     /// `t` seconds after it was laid down, over a sheet of this side and middle.
     pub fn stelle(&mut self, t: f32, mitte: Vector2, seite: f32) {
@@ -113,7 +125,7 @@ impl Buch {
             s.set_visible(da);
         }
         // It falls away from the lantern.
-        let h = if offen { 0.42 - 0.16 * a.cos() } else { 1. - 0.35 * a.sin() };
+        let h = 1. - if offen { 0.55 } else { 0.35 } * a.sin();
         self.deckel.set_modulate(Color::from_rgb(h, h * 0.97, h * 0.93));
         let s = (t - BRICHT).max(0.);
         let weg = 1. - weich(0.45, 0.72, s);
