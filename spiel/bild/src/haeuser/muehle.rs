@@ -36,12 +36,12 @@ impl Triebwerk {
     fn weg(&self, luv: f32) -> f32 {
         let [links, rechts] = self.spiel;
         if links + rechts >= TAU - 0.01 {
-            return rund(luv - self.kappe);
+            return bogen(luv - self.kappe);
         }
-        let ziel = rund(luv);
+        let ziel = bogen(luv);
         let ziel = if (-links..=rechts).contains(&ziel) {
             ziel
-        } else if rund(ziel - rechts).abs() < rund(ziel + links).abs() {
+        } else if bogen(ziel - rechts).abs() < bogen(ziel + links).abs() {
             rechts
         } else {
             -links
@@ -50,7 +50,7 @@ impl Triebwerk {
     }
 }
 /// The same angle between half a turn to the left and to the right.
-fn rund(w: f32) -> f32 {
+fn bogen(w: f32) -> f32 {
     (w + PI).rem_euclid(TAU) - PI
 }
 /// How far the cap can turn to the left and to the right of the door, until a sail would strike something. `frei` knows for each place
@@ -138,7 +138,7 @@ impl Haus {
         let mahlt = b.fertig() && b.ruhe < 20.;
         // The sails look at where the wind comes from.
         let weg = if b.fertig() { m.weg((-x).atan2(-z) - b.dreh) } else { 0. };
-        let schraeg = rund((-x).atan2(-z) - b.dreh - m.kappe).cos();
+        let schraeg = bogen((-x).atan2(-z) - b.dreh - m.kappe).cos();
         let soll = if mahlt { UMLAUF * (0.55 + 0.75 * natur.brise(b.ort)).clamp(0.6, 1.7) * schraeg.max(0.4) } else { 0. };
         let tuch = if b.fertig() && b.ruhe < RASTET { ((REFFT[1] - x.hypot(z)) / (REFFT[1] - REFFT[0])).clamp(0., 1.) } else { 0. };
         if !std::mem::replace(&mut m.steht, b.fertig()) {
