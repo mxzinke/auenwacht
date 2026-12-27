@@ -124,6 +124,39 @@ impl Welt {
             i += 1;
         }
     }
+    /// Whoever stores something in a cellar or fetches it from there goes down the stairs with it. It takes no longer than before.
+    pub(super) fn hinunter(&self, m: &Mensch, p: &mut Plan) {
+        if m.fuhre != Fuhre::Hand || m.rolle != Rolle::Dorf {
+            return;
+        }
+        let keller = |id: u32| self.bau(id).is_some_and(|b| b.art == Keller && b.fertig());
+        let mut i = 1;
+        while i < p.len() {
+            let rein = match &mut p[i] {
+                Tun::Tu(_, t, Wirkung::Nimm(Stelle::Bau(id), ..) | Wirkung::Gib(Stelle::Bau(id), ..)) if keller(*id) => {
+                    *t -= 0.4;
+                    Some(*id)
+                }
+                _ => None,
+            };
+            if let Some(id) = rein {
+                p.insert(i, Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
+                i += 1;
+            }
+            i += 1;
+        }
+    }
+    /// Nobody plans the rest of the day down there.
+    pub(super) fn herauf(&self, m: &mut Mensch) {
+        if let Some(b) = m.drin.and_then(|id| self.bau(id)).filter(|b| b.art == Keller)
+            && !self.bleibt_drin(m)
+        {
+            (m.drin, m.ort) = (None, b.tuer());
+            if self.leute.iter().any(|n| n.id != 0 && n.id != m.id && n.drin.is_none() && abstand(n.ort, m.ort) < 0.6) {
+                m.ort = self.daneben(m.id, m.ort).unwrap_or(m.ort);
+            }
+        }
+    }
     pub(super) fn plane(&mut self, m: &mut Mensch) -> Plan {
         let mut p = Plan::new();
         if m.hoch > 0. && self.laube(m.ort).is_none() {
@@ -404,4 +437,28 @@ impl Welt {
         }
         false
     }
+}
+
+/// Casks are taken down the stairs of a cellar, not handed to its door, and whoever is down there comes up again.
+#[test]
+fn in_den_keller_geht_man_hinunter() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Keller, [-18., 23.], 0.);
+    for z in 0..3 {
+        w.lege_hin([-12., 26. + z as f32], Bier, 4);
+        w.buch.rein[Bier as usize] += 4;
+    }
+    let (mut unten, mut am_tor) = (std::collections::HashMap::<u32, f32>::new(), 0);
+    for _ in 0..6000 {
+        let vorher = w.bau(id).unwrap().lager[Bier];
+        w.schritt();
+        am_tor += usize::from(w.bau(id).unwrap().lager[Bier] != vorher && !w.leute.iter().any(|m| m.drin == Some(id)));
+        for m in &w.leute {
+            let t = unten.entry(m.id).or_default();
+            *t = if m.drin == Some(id) { *t + 0.1 } else { 0. };
+            assert!(*t < 30., "{} sitzt im Keller fest", m.id);
+        }
+    }
+    assert!(w.bau(id).unwrap().lager[Bier] > 0, "niemand bringt etwas");
+    assert_eq!(am_tor, 0, "vor dem Tor abgegeben");
 }

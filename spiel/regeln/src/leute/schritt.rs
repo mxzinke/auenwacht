@@ -91,6 +91,7 @@ impl Welt {
         }
         if m.plan.is_empty() {
             m.hand = None;
+            self.herauf(m);
             // The buckets go home first, wherever the errand ended.
             let heim = self.bau(self.heim(m.haushalt)).map(|b| (b.id, b.tuer()));
             let mut neu = match heim {
@@ -101,6 +102,7 @@ impl Welt {
                     (m.eimer, m.guss) = (false, false);
                     let mut p = self.plane(m);
                     self.zufahrt(m, &mut p);
+                    self.hinunter(m, &mut p);
                     p
                 }
             };
