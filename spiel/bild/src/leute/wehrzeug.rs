@@ -74,6 +74,12 @@ fn spannen(sehne: &mut Sehne, nocke: Vector3) {
         x.set_transform(Transform3D::new(Basis::from_cols(Vector3::RIGHT, weg, quer), (nocke + ende) * 0.5));
     }
 }
+/// Between back and hand it swings wide, past the left arm and not through it.
+pub(super) fn aussenrum(von: &Transform3D, bis: &Transform3D, t: f32, links: Vector3) -> Transform3D {
+    let mut x = dazwischen(von, bis, t * t * (3. - 2. * t));
+    x.origin += links * 0.3 * (PI * t).sin();
+    x
+}
 /// Lid or shield: the hand calls both the same.
 fn heisst(was: &str) -> &str {
     if was == "fassdeckel" { "schild" } else { was }
@@ -148,7 +154,7 @@ impl Figur {
             s.ding.set_transparency((1. - s.da).max(blende));
             if let Some(von) = s.von {
                 s.zeit = (s.zeit + dt / WECHSEL).min(1.);
-                s.ding.set_transform(dazwischen(&von, &s.lage, s.zeit * s.zeit * (3. - 2. * s.zeit)));
+                s.ding.set_transform(aussenrum(&von, &s.lage, s.zeit, Vector3::RIGHT));
                 if s.zeit >= 1. {
                     s.von = None;
                 }

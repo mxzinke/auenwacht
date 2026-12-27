@@ -265,8 +265,12 @@ pub(super) fn geraetewechsel(
             f.ding2.set_transparency((1. - v * 2.).max(f.blende));
             if am_gurt(&z.geraet) {
                 let ziel = griff(z.ort, z.drehung);
-                let start = f.hand2.get_global_transform().affine_inverse() * f.haengt(&z.geraet).unwrap_or(geruest * gurt);
-                f.ding2.set_transform(dazwischen(&start, &ziel, v * v * (3. - 2. * v)));
+                let hand = f.hand2.get_global_transform().affine_inverse();
+                let lage = match f.haengt(&z.geraet) {
+                    Some(ruecken) => wehrzeug::aussenrum(&(hand * ruecken), &ziel, v, hand.basis * geruest.basis.col_a()),
+                    None => dazwischen(&(hand * geruest * gurt), &ziel, v * v * (3. - 2. * v)),
+                };
+                f.ding2.set_transform(lage);
             }
         }
         if let Some((_, d)) = &mut f.dritte {
