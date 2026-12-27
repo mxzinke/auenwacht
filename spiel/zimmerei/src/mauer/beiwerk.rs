@@ -23,6 +23,7 @@ pub(super) fn heu(w: &mut Werk, p: V, r: f32, h: f32) {
 }
 /// What people leave under the boards: on the ground, clear of the foot of the wall by `ab`, and not in the brook.
 pub(super) fn kram(w: &mut Werk, b: &Wehrbau, x: f32, wahl: u64, ab: f32) {
+    let Some(x) = b.neben_pforte(x, 0.75) else { return };
     // Not in the brook and not where the ladder stands.
     if b.gewoelbe().is_some_and(|g| g.bei(x, 1.4)) || b.luecke.is_some_and(|g| (x - g).abs() < 1.3) {
         return;

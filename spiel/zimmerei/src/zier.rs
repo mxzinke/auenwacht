@@ -43,6 +43,8 @@ pub enum Zier {
     Kettenkorb,
     Fasstisch,
     Geruest,
+    /// The same with a way through the middle.
+    Torgeruest,
     Kran,
     Bretterstapel,
     Kalkgrube,
@@ -88,7 +90,7 @@ pub enum Zier {
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 73] = [
+    pub const ALLE: [Self; 74] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -149,6 +151,7 @@ impl Zier {
         Kettenkorb,
         Fasstisch,
         Geruest,
+        Torgeruest,
         Kran,
         Bretterstapel,
         Kalkgrube,
@@ -248,7 +251,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Girlande => [0.3, 0.9],
         Kettenkorb => [0.5, 0.5],
         Fasstisch => [1.53, 1.53],
-        Geruest => [6.1, 2.54],
+        Geruest | Torgeruest => [6.1, 2.54],
         Kran => [4.88, 2.16],
         Bretterstapel => [3.42, 1.36],
         Kalkgrube => [2.34, 1.76],
@@ -328,7 +331,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Girlande => fest::girlande(w),
             Kettenkorb => fest::kettenkorb(w),
             Fasstisch => fest::fasstisch(w),
-            Geruest => baustelle::geruest(w, bau),
+            Geruest => baustelle::geruest(w, bau, false),
+            Torgeruest => baustelle::geruest(w, bau, true),
             Kran => baustelle::kran(w, bau),
             Bretterstapel => baustelle::bretter(w),
             Kalkgrube => baustelle::kalk(w, bau),

@@ -312,6 +312,52 @@ fn nachts_klopft_man_und_wird_eingelassen() {
     schritte(&mut w, 25.);
     assert!(zu(&w), "Hinter ihm bleibt es offen");
 }
+/// Wheels and horns need both leaves, room before them while they swing, and nothing shuts on the wagon behind.
+#[test]
+fn nachts_warten_karren_und_ochse_mit_abstand_auf_beide_fluegel() {
+    use leute::Fuhre::*;
+    for (stufe, fuhre, raus) in [(0, Ochse, false), (1, Ochse, true), (0, Karre, true), (1, Karre, false), (1, Karre, true)] {
+        let fall = format!("Stufe {stufe}, {fuhre:?}, raus {raus}");
+        let mut w = umringt(1, stufe);
+        while w.stunde() < 21.5 {
+            w.schritt();
+        }
+        let (mut von, mut ziel) = (w.eingang(), w.bauten[0].tuer());
+        if raus {
+            (von, ziel) = (ziel, von);
+        }
+        let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+        let id = m.id;
+        (m.ort, m.drin, m.fuhre) = (von, None, fuhre);
+        m.pfad.clear();
+        m.plan = [Tun::Geh(ziel)].into();
+        let (mut durch, mut da) = (false, false);
+        for _ in 0..4000 {
+            w.schritt();
+            let m = w.wer(id).unwrap();
+            let vorn = [m.ort[0] + 2.2 * m.blick.sin(), m.ort[1] + 2.2 * m.blick.cos()];
+            let mut teile = vec![m.ort];
+            teile.extend(if fuhre == Karre { vec![vorn] } else { m.zug.into_iter().flatten().collect() });
+            for b in w.bauten.iter().filter(|b| b.art == Art::Tor) {
+                let (offen, (s, c)) = (b.wehr.as_ref().unwrap().offen, b.dreh.sin_cos());
+                for p in &teile {
+                    let d = [p[0] - b.ort[0], p[1] - b.ort[1]];
+                    let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+                    // The leaves sweep over the inside, the grating is in front.
+                    if x.abs() < 1.3 && (-1.3..0.6).contains(&z) {
+                        durch = true;
+                        assert!(offen > 0.9, "{fall}: {z:.2} m, offen {offen}");
+                    }
+                }
+            }
+            da = m.plan.is_empty() || m.fuhre != fuhre;
+            if da {
+                break;
+            }
+        }
+        assert!(durch && da, "{fall}: durch {durch}, da {da}");
+    }
+}
 #[test]
 fn das_dorf_lebt_im_ring_weiter() {
     // The same week with and without a ring: nobody is locked out, no work stands still.

@@ -528,7 +528,7 @@ fn entlang(o: Ort, vor: Ort, teile: &[(f32, f32)], nah: &[(&'static str, (Ort, f
     [o[0] + schub[0] * k, o[1] + schub[1] * k]
 }
 /// What a body takes up on the ground: the cart goes ahead of its pusher, the wagon behind the ox.
-fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
+pub(crate) fn umriss(m: &Mensch) -> impl Iterator<Item = (Ort, f32)> {
     let mut v = [(m.ort, breite(m)); 8];
     let n = match m.fuhre {
         // The beam on its trestles before the carpenter.
