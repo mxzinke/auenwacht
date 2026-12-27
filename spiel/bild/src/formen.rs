@@ -819,6 +819,10 @@ impl Stoffe {
     pub fn bild(&self) -> Variant {
         self.haus.get_shader_parameter("bild")
     }
+    /// The same with the grain of their surfaces.
+    pub fn bilder(&self) -> [Variant; 2] {
+        ["bild", "bild_n"].map(|n| self.haus.get_shader_parameter(n))
+    }
     pub fn neu() -> Self {
         let mut haus = ShaderMaterial::new_gd();
         haus.set_shader(&load::<Shader>("res://shader/haus.gdshader"));

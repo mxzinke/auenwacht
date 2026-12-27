@@ -44,6 +44,7 @@ mod kamera;
 mod karren;
 mod kirche;
 mod klickprobe;
+mod lagerplatz;
 mod lampen;
 #[cfg(test)]
 mod langzeit;
@@ -137,6 +138,7 @@ struct Teile {
     geraetschaft: geraetschaft::Geraetschaft,
     gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,
+    lager: lagerplatz::Lagerplatz,
     braende: brand::Braende,
     fest: festplatz::Festplatz,
     winter: winterzeichen::Winterzeichen,

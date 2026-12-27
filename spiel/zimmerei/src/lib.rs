@@ -24,6 +24,7 @@ mod innenhof;
 mod keller;
 mod kirche;
 mod lager;
+pub mod lagerplatz;
 mod land;
 mod markt;
 mod mauer;

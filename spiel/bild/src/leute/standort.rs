@@ -55,10 +55,17 @@ impl Figur {
             let zu = spur.as_ref().and_then(|s| s.front().copied()).unwrap_or(jetzt);
             let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(zu, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
-                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
+                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => match haeuser.zelt(m.haushalt) {
+                    Some((nr, t)) if !haeuser.alle.contains_key(&id) => Gang::zelt(id, nr, t, p, blick, false),
+                    _ => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
+                },
                 // Who carries a stretcher keeps step with it.
                 (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => {
-                    let g = haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, zu, m.hoch > 0.5)).map(|g| g.nach(spur));
+                    let g = match haeuser.zelt(m.haushalt) {
+                        Some((nr, t)) if !haeuser.alle.contains_key(&id) => Gang::zelt(id, nr, t, zu, 0., true),
+                        _ => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, zu, m.hoch > 0.5)),
+                    };
+                    let g = g.map(|g| g.nach(spur));
                     match self.lage {
                         Some((p, blick, _)) if self.sichtbar => g.map(|g| g.von(p, blick)),
                         _ => g,

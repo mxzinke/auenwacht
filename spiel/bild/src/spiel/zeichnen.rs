@@ -10,7 +10,15 @@ pub(crate) fn anfangsbauten() -> usize {
 /// What lies on the ground: yards, fields, gardens, lanes.
 pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     let mut f = vec![];
-    for b in &welt.bauten {
+    let lager = crate::lagerplatz::lager(welt);
+    // Trodden by eight pairs of feet: round the fire, before each tent, and where the wagon is unloaded.
+    if let Some(l) = &lager {
+        let mut hof = |ort: Ort, dreh: f32, mass: Ort| f.push(Flaeche { ort, dreh, mass, art: Belag::Hof });
+        l.feuer.iter().for_each(|(o, _)| hof(*o, 0.5, [5.6, 5.6]));
+        l.karren.iter().for_each(|(o, d)| hof([o[0] - 1.8 * d.sin(), o[1] - 1.8 * d.cos()], *d, [3.2, 3.4]));
+        l.zelte.iter().for_each(|(_, o, d)| hof([o[0] + 1.9 * d.sin(), o[1] + 1.9 * d.cos()], *d, [1.7, 2.6]));
+    }
+    for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
         let mass = b.art.plan().mass;
         let art = match b.art {
             Art::Acker if b.fortschritt >= 1. => Belag::Acker,
