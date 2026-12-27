@@ -277,16 +277,24 @@ fn fisch(w: &mut Werk, s: Stoff, p: V, d: V, u: V, l: f32) {
     let v = u.kreuz(d);
     const N: usize = 8;
     // Share of the length, width and thickness against it.
-    let ring: Vec<Vec<V>> = [(0.12, 0.022, 0.014), (0.3, 0.058, 0.032), (0.52, 0.094, 0.05), (0.74, 0.098, 0.056), (0.78, 0.09, 0.05), (0.8, 0.094, 0.054), (0.91, 0.066, 0.042), (0.985, 0.03, 0.022), (1., 0.008, 0.008)]
-        .into_iter()
-        .map(|(t, b, k)| (0..N).map(|i| (i as f32 * 6.2832 / N as f32).sin_cos()).map(|(s, c)| p + d * (t * l) + u * (c * b * l) + v * (s * k * l)).collect())
-        .collect();
-    let mitte = |t: usize| ring[t].iter().fold(X * 0., |m, &q| m + q) * (1. / N as f32);
+    let mass = [
+        (0.12, 0.022, 0.014),
+        (0.3, 0.058, 0.032),
+        (0.52, 0.094, 0.05),
+        (0.74, 0.098, 0.056),
+        (0.78, 0.09, 0.05),
+        (0.8, 0.094, 0.054),
+        (0.91, 0.066, 0.042),
+        (0.985, 0.03, 0.022),
+        (1., 0.008, 0.008),
+    ];
+    let rund = |i: usize| (i as f32 * 6.2832 / N as f32).sin_cos();
+    let ring = mass.map(|(t, b, k)| [0, 1, 2, 3, 4, 5, 6, 7].map(|i| p + d * (t * l) + u * (rund(i).1 * b * l) + v * (rund(i).0 * k * l)));
+    let normale = |t: usize, i: usize| (u * (rund(i).1 / mass[t].1) + v * (rund(i).0 / mass[t].2)).eins();
     for t in 0..ring.len() - 1 {
         for i in 0..N {
             let j = (i + 1) % N;
             let q = [ring[t + 1][i], ring[t + 1][j], ring[t][j], ring[t][i]];
-            let n = [(t + 1, i), (t + 1, j), (t, j), (t, i)].map(|(t, i)| (ring[t][i] - mitte(t)).eins());
             // A dark back, a pale belly, and gold where salt and air have worked.
             let c = match i {
                 0 | 7 => V(0.13, 0.14, 0.13),
@@ -294,7 +302,10 @@ fn fisch(w: &mut Werk, s: Stoff, p: V, d: V, u: V, l: f32) {
                 2 | 5 => V(1.15, 0.86, 0.4),
                 _ => V(1.55, 1.4, 1.05),
             } * [1., 1., 1., 0.95, 0.4, 0.62, 0.55, 0.42][t];
-            let aussen = (q[1] - q[0]).kreuz(q[2] - q[0]).punkt(n[0]) > 0.;
+            let flach = (q[2] - q[0]).kreuz(q[3] - q[1]).eins();
+            let aussen = flach.punkt(normale(t, i) + normale(t, j)) > 0.;
+            // Half the round of the body, half the slope towards nose, gill and tail.
+            let n = [(t + 1, i), (t + 1, j), (t, j), (t, i)].map(|(t, i)| (normale(t, i) + flach * if aussen { 0.8 } else { -0.8 }).eins());
             if aussen {
                 w.gebogen(0.966, s, c, &q, &n, 0.);
             } else {
