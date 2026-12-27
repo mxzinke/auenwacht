@@ -113,7 +113,8 @@ impl Rohform {
         let hub = |x: f32, z: f32| starr.iter().find(|(m, r, _)| (x - m[0]).abs() < r[0] && (z - m[1]).abs() < r[1]).map_or_else(|| y([x, z]), |s| s.2);
         for n in bau.nah.iter_mut().chain(&mut bau.fern) {
             for p in &mut n.ort {
-                p[1] += hub(p[0], p[2]);
+                // Feet and litter follow the ground all the same.
+                p[1] += if p[1] < 0.08 { y([p[0], p[2]]) } else { hub(p[0], p[2]) };
             }
         }
         for p in &mut bau.plaetze {

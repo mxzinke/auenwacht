@@ -307,8 +307,10 @@ fn trog(w: &mut Werk, p: V) {
         for z in [-1., 0.] {
             let (a, b) = (i as f32 / stufen as f32 * 2. - 1., (i + 1) as f32 / stufen as f32 * 2. - 1.);
             let ecken = [(a, z), (a, z + 1.), (b, z + 1.), (b, z)];
-            w.flaeche(1., Eisen, tief, &ecken.map(|(x, z)| q(x, z)));
-            w.toene(Erde, &ecken.map(|(x, z)| ton(x, z)));
+            w.wasser(|w| {
+                w.flaeche(1., Eisen, tief, &ecken.map(|(x, z)| q(x, z)));
+                w.toene(Erde, &ecken.map(|(x, z)| ton(x, z)));
+            });
         }
     }
 }

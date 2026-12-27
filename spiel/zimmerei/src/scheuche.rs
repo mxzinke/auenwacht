@@ -114,11 +114,11 @@ pub fn scheuche(w: &mut Werk, p: V, mut los: Los) {
         let ph = phase[j];
         let bein = |u: f32, t: f32| {
             let a = u * TAU;
-            let [y, x, z] = zug(&[[1.08, 0.115, 0.12], [0.9, 0.12, 0.125], [0.68, 0.1, 0.1], [0.5, 0.125, 0.12], [0.36, 0.135, 0.12]], t);
+            let [y, x, z] = zug(&[[1.08, 0.075, 0.09], [0.9, 0.11, 0.115], [0.68, 0.1, 0.1], [0.5, 0.125, 0.12], [0.36, 0.135, 0.12]], t);
             let falte = 1. + 0.1 * (3. * a + ph + 5. * t).sin() * (0.5 + t) + 0.07 * (5. * a - ph - 9. * t).sin();
             let saum = if t > 0.99 { 0.045 * (4. * a + ph).sin() + 0.03 * (7. * a).sin() } else { 0. };
             let q = kreis(a);
-            an(V(r * (0.105 + 0.05 * t) + q.0 * x * falte, y + saum, q.2 * z * falte))
+            an(V(r * (0.075 + 0.08 * t) + q.0 * x * falte, y + saum, q.2 * z * falte))
         };
         let tief = |q: V| (p.1 + 1.1 - q.1).max(0.) * 0.55;
         let kern = |t: f32| an(V(r * 0.12, 1.08 - 0.7 * t, 0.));
@@ -232,7 +232,7 @@ pub fn scheuche(w: &mut Werk, p: V, mut los: Los) {
         }
     }
     schal(w, k.schal, &an, p, &phase);
-    hut(w, k, k0 + Y * 0.215, los.zw(-0.12, 0.12), phase[0]);
+    hut(w, k, k0 + Y * 0.24, los.zw(-0.12, 0.12), phase[0]);
 }
 /// A single stalk, pointed and seen from both sides.
 fn halm(w: &mut Werk, f: f32, a: V, b: V, dick: f32, c: V, tief: Option<(usize, &dyn Fn(V) -> f32)>) {
@@ -248,18 +248,18 @@ fn halm(w: &mut Werk, f: f32, a: V, b: V, dick: f32, c: V, tief: Option<(usize, 
 /// Two buttons that do not match, a nose of rag and a mouth sewn in a hurry.
 fn gesicht(w: &mut Werk, k: V) {
     let faden = METALL * 0.7;
-    for (x, r) in [(-0.056, 0.022), (0.058, 0.028)] {
-        w.lokal(k + V(x, 0.185, 0.143 - r * 0.2), X, |w| w.kranz_vorn(0.725, faden, r));
+    for (x, r) in [(-0.056, 0.021), (0.056, 0.025)] {
+        w.lokal(k + V(x, 0.168, 0.145 - r * 0.2), X, |w| w.kranz_vorn(0.725, faden, r));
     }
     let auf = |x: f32, y: f32| k + V(x, y, 0.152 - 1.9 * x * x);
-    let mund: Vec<V> = (-3..=3).map(|i| auf(i as f32 * 0.027, 0.082 + 0.0026 * (i * i) as f32)).collect();
+    let mund: Vec<V> = (-3..=3).map(|i| auf(i as f32 * 0.027, 0.07 + 0.0026 * (i * i) as f32)).collect();
     for q in mund.windows(2) {
         w.brett(0.725, faden, q[0], q[1], 0.011);
     }
     for i in [1, 3, 5] {
         w.brett(0.725, faden, mund[i] - Y * 0.017, mund[i] + V(0.004, 0.017, 0.), 0.009);
     }
-    let nase = k + V(0.003, 0.135, 0.145);
+    let nase = k + V(0.003, 0.122, 0.145);
     let ring: Vec<V> = (0..6).map(|i| (i as f32 / 6. * TAU).sin_cos()).map(|(s, c)| nase + V(c * 0.024, s * 0.024, 0.)).collect();
     for i in 0..6 {
         w.flaeche(0.725, Tuch, V(1.25, 0.36, 0.11), &[ring[i], ring[(i + 1) % 6], nase + V(0.012, -0.018, 0.085)]);
@@ -302,7 +302,7 @@ fn hut(w: &mut Werk, k: &Tracht, p: V, schief: f32, ph: f32) {
         let a = u * TAU;
         let [y, r, seit] = zug(form, t);
         let q = kreis(a);
-        let rand = if krempe && r > 0.16 { (r - 0.16) * (0.3 * (2. * a + ph).sin() + 0.16 * (5. * a - ph).sin()) } else { 0. };
+        let rand = if krempe && r > 0.16 { (r - 0.16) * (0.2 * (2. * a + ph).sin() + 0.14 * (5. * a - ph).sin()) } else { 0. };
         let zerfranst = if t < 0.01 && krempe { 1. + 0.04 * (7. * a + ph).sin() } else { 1. };
         p + V(q.0 * r * zerfranst + seit + (y + rand) * schief, y + rand - q.0 * r * schief, q.2 * r * zerfranst - seit * 0.35)
     };
@@ -316,7 +316,7 @@ fn hut(w: &mut Werk, k: &Tracht, p: V, schief: f32, ph: f32) {
             let q = ort(u, t * 0.29);
             q - Y * (0.012 + 0.004 * t)
         };
-        Bahn { n: if w.nah { 20 } else { 7 }, m: 2, ort: &innen, kern: &|_| p + Y * 0.4, ton: &|_, _| k.filz * 0.55, tief: None, beide: false }.naehen(w, 0.94);
+        Bahn { n: if w.nah { 20 } else { 7 }, m: 2, ort: &innen, kern: &|_| p + Y * 0.4, ton: &|_, _| k.filz * 2.2, tief: None, beide: false }.naehen(w, 0.94);
         let band = |u: f32, t: f32| {
             let b = p + V(0., 0.03 + 0.035 * t, 0.);
             let q = kreis(u * TAU);

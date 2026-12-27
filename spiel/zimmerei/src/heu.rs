@@ -24,13 +24,13 @@ enum Dazu {
     Seile,
 }
 /// Share of the reach and of the height, from the foot to the top.
-const SPITZ: &[(f32, f32)] = &[(0.94, -0.17), (0.98, 0.09), (1., 0.24), (0.94, 0.42), (0.78, 0.61), (0.53, 0.79), (0.26, 0.93), (0., 1.)];
-const RUND: &[(f32, f32)] = &[(0.97, -0.2), (1., 0.12), (0.97, 0.32), (0.88, 0.53), (0.71, 0.73), (0.48, 0.88), (0.23, 0.97), (0., 1.)];
+const SPITZ: &[(f32, f32)] = &[(1.03, -0.17), (1., 0.05), (0.93, 0.2), (0.8, 0.38), (0.62, 0.57), (0.41, 0.75), (0.2, 0.91), (0., 1.)];
+const RUND: &[(f32, f32)] = &[(1.02, -0.2), (1., 0.06), (0.95, 0.28), (0.85, 0.5), (0.69, 0.7), (0.47, 0.86), (0.23, 0.96), (0., 1.)];
 /// One more line here is one more kind of stack.
 const ARTEN: [Art; 3] = [
-    Art { weit: 0.82, hoch: 1.5, beule: 0.07, neigt: 0.05, profil: SPITZ, dazu: Dazu::Stange },
-    Art { weit: 0.86, hoch: 1.12, beule: 0.11, neigt: 0.1, profil: RUND, dazu: Dazu::Gabel },
-    Art { weit: 0.83, hoch: 1.36, beule: 0.08, neigt: 0.08, profil: SPITZ, dazu: Dazu::Seile },
+    Art { weit: 0.84, hoch: 1.5, beule: 0.09, neigt: 0.07, profil: SPITZ, dazu: Dazu::Stange },
+    Art { weit: 0.87, hoch: 0.98, beule: 0.13, neigt: 0.1, profil: RUND, dazu: Dazu::Gabel },
+    Art { weit: 0.84, hoch: 1.24, beule: 0.1, neigt: 0.06, profil: RUND, dazu: Dazu::Seile },
 ];
 
 /// A heap that nobody has turned on a wheel.
@@ -40,6 +40,8 @@ struct Huegel {
     z: f32,
     hoch: f32,
     beule: f32,
+    /// Lumps as big as a fork carries.
+    grob: f32,
     neigt: V,
     /// 2 is an ellipse, more fills the corners of a box.
     eck: f32,
@@ -59,6 +61,8 @@ impl Huegel {
         let bogen = (s.abs().powf(self.eck) + c.abs().powf(self.eck)).powf(-1. / self.eck);
         let r = r * bogen * (1. + self.beule * wirr);
         let hebt = 1. + self.beule * 0.7 * (2. * a + l[3]).sin() * (1. - t);
+        let grob = self.grob * ((5. * a + l[2] + 9. * t).sin() * (3. * a - l[1] - 13. * t).cos() + 0.5 * (8. * a - 11. * t + l[0]).sin()) * (1. - t * t) * (t * 5.).min(1.);
+        let (r, y) = (r + 0.7 * grob * bogen, y + grob * 0.8 * t.min(0.6));
         self.p + V(s * r * self.x, y * self.hoch * hebt, c * r * self.z) + self.neigt * (t * t)
     }
     fn normale(&self, a: f32, t: f32) -> V {
@@ -69,8 +73,15 @@ impl Huegel {
     }
     /// The skin itself, `ton` for each angle and height.
     fn haut(&self, w: &mut Werk, f: f32, s: Stoff, ton: impl Fn(f32, f32) -> V) {
-        let n = if w.nah { 20 } else { 8 };
-        let m = if w.nah { self.profil.len() - 1 } else { (self.profil.len() - 1) / 2 };
+        let n = if !w.nah {
+            8
+        } else if self.grob > 0. {
+            30
+        } else {
+            20
+        };
+        let fein = if w.nah && self.grob > 0. { 2 } else { 1 };
+        let m = if w.nah { fein * (self.profil.len() - 1) } else { (self.profil.len() - 1) / 2 };
         for i in 0..n {
             for k in 0..m {
                 let a = |i: usize| TAU * i as f32 / n as f32;
@@ -139,7 +150,7 @@ pub fn haufen(w: &mut Werk, p: V, f: f32, art: usize) {
     let mut gleich = Los(art as u64 * 7919 + 5);
     let los: [f32; 4] = std::array::from_fn(|_| gleich.zw(0., TAU));
     let nach = kreis(los[3]) * k.neigt;
-    let h = Huegel { p, x: k.weit, z: k.weit, hoch: k.hoch, beule: k.beule, neigt: nach, eck: 2., profil: k.profil, los };
+    let h = Huegel { p, x: k.weit, z: k.weit, hoch: k.hoch, beule: k.beule, grob: 0., neigt: nach, eck: 2., profil: k.profil, los };
     // Darker at the foot, where the damp climbs up.
     let fern = if w.nah { 0.92 } else { 1.05 };
     w.lose(Stroh, |w| h.haut(w, f, Stroh, |a, t| HEU * ((0.7 + 0.42 * (t * 2.2).min(1.) + 0.07 * (7. * a + 9. * t).sin()) * fern)));
@@ -168,11 +179,11 @@ pub fn haufen(w: &mut Werk, p: V, f: f32, art: usize) {
             let enden = [-0.78, 0.74];
             for j in 0..14 {
                 let s = |j: usize| enden[0] + (enden[1] - enden[0]) * j as f32 / 14.;
-                w.balken(f, Tuch, STROH * 0.72, punkt(s(j)), punkt(s(j + 1)), 0.024, 0.024);
+                w.balken(f, Tuch, STROH * 0.34, punkt(s(j)), punkt(s(j + 1)), 0.028, 0.028);
             }
             for s in enden {
                 let q = punkt(s);
-                let c = STEIN * w.los.zw(0.75, 1.05);
+                let c = STEIN * w.los.zw(0.4, 0.55);
                 w.kranz(f, Bruchstein, c, q - Y * 0.13, &[(0., -0.03), (0.075, 0.02), (0.085, 0.08), (0.04, 0.14), (0., 0.15)], 7);
             }
         }
@@ -190,7 +201,7 @@ pub fn haufen(w: &mut Werk, p: V, f: f32, art: usize) {
 /// Hay that fills a trough up to its rim and hangs over it. `p` is the middle of the bottom, x and z half its inner size.
 pub fn krippe(w: &mut Werk, p: V, [x, z]: [f32; 2], rand: f32) {
     let los: [f32; 4] = std::array::from_fn(|_| w.los.zw(0., TAU));
-    let h = Huegel { p: p + Y * (rand - 0.13), x, z, hoch: 0.34, beule: 0.1, neigt: X * 0., eck: 9., profil: RUND, los };
+    let h = Huegel { p: p + Y * (rand - 0.13), x, z, hoch: 0.34, beule: 0.1, grob: 0., neigt: X * 0., eck: 9., profil: RUND, los };
     w.lose(Stroh, |w| h.haut(w, 1., Stroh, |a, t| HEU * (0.62 + 0.5 * t + 0.06 * (5. * a + 8. * t).sin())));
     if !w.nah {
         return;
@@ -210,7 +221,7 @@ pub fn krippe(w: &mut Werk, p: V, [x, z]: [f32; 2], rand: f32) {
 pub fn mist(w: &mut Werk) {
     const MIST: V = V(0.27, 0.15, 0.066);
     let los: [f32; 4] = std::array::from_fn(|_| w.los.zw(0., TAU));
-    let h = Huegel { p: V(0.03, 0., 0.02), x: 0.84, z: 0.78, hoch: 0.74, beule: 0.15, neigt: V(0.06, 0., -0.08), eck: 2.6, profil: RUND, los };
+    let h = Huegel { p: V(0.03, 0., 0.02), x: 0.84, z: 0.78, hoch: 0.62, beule: 0.2, grob: 0.13, neigt: V(0.06, 0., -0.08), eck: 2.6, profil: RUND, los };
     w.lose(Erde, |w| h.haut(w, 0.4, Erde, |a, t| MIST * (0.8 + 0.35 * t + 0.2 * (3. * a + 11. * t).sin() * (4. * a - 5. * t).cos())));
     if !w.nah {
         return;
@@ -225,13 +236,13 @@ pub fn mist(w: &mut Werk) {
     }
     // Forkfuls that have not yet sunk in, and some that rolled down.
     w.lose(Erde, |w| {
-        for j in 0..22 {
+        for j in 0..16 {
             let a = j as f32 * 2.4 + 0.7;
             let t = if j < 6 { 0.04 } else { w.los.zw(0.2, 0.95) };
             let q = h.punkt(a, t) - Y * 0.02;
-            let r = w.los.zw(0.05, 0.12);
+            let r = w.los.zw(0.07, 0.15);
             let c = MIST * w.los.zw(0.7, 1.5);
-            w.kranz(0.7, Erde, c, q, &[(r, -0.03), (r * 0.95, r * 0.35), (r * 0.5, r * 0.72), (0., r * 0.8)], 7);
+            w.kranz(0.7, Erde, c, q, &[(r, -0.04), (r * 0.9, r * 0.22), (r * 0.5, r * 0.42), (0., r * 0.48)], 6);
         }
     });
     // Yesterday's litter is still bright, the older has taken the colour of the rest.

@@ -302,6 +302,10 @@ impl Werk {
             n.uv[vorher..].iter_mut().for_each(|u| u[1] -= WISCH);
         }
     }
+    /// The open water of a trough: it moves (haus.gdshader).
+    pub fn wasser(&mut self, was: impl FnOnce(&mut Werk)) {
+        self.lose(Erde, |w| w.lose(Erde, |w| w.lose(Erde, was)));
+    }
     /// Iron on a pin at `p` that turns into the wind, +X first, whatever stands below it. Each corner carries how far it is
     /// from the pin instead of its place in the picture, haus.gdshader does the rest.
     pub fn windfahne(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
