@@ -131,7 +131,8 @@ impl Werk {
             let n = (q[1] - q[0]).kreuz(q[2] - q[0]);
             let (q, n) = if n.1 * 0.5 + n.2 < 0. { ([q[3], q[2], q[1], q[0]], n * -1.) } else { (q, n) };
             // Light comes through a leaf: one that hangs away from the sun is dim, not black.
-            let weich = (n.eins() * 0.6 + V(0., 0.55, 0.5)).eins();
+            let (n, hell) = (n.eins(), V(0., 0.74, 0.67));
+            let weich = (n + (hell - n * n.punkt(hell)) * 1.1).eins();
             self.gebogen(0.99, Pflanze, c, &q, &[weich; 4], 0.);
         } else {
             self.flaeche(0.99, Pflanze, c, &q);
