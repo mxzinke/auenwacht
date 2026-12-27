@@ -210,11 +210,11 @@ impl Bau {
         if self.art != Marktplatz || !self.fertig() {
             return None;
         }
-        // The long goods lie at the ends.
+        // The long goods lie at the ends, and nothing that gets a sheet lies next to the boards. The ends are pulled out a little.
         const REIHE: [Ware; crate::WAREN] =
-            [Korn, Bier, Tuch, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen, Glas];
+            [Korn, Tuch, Bier, Bretter, Brot, Kohl, Fisch, Stamm, Werkzeug, Salzfisch, Stein, Mehl, Wolle, Eisen, Salz, Wein, Brennholz, Kohle, Waffen, Glas];
         let k = REIHE.iter().position(|x| *x == w)?;
-        let (entlang, aussen) = (8.1 - 1.7 * (k % 4) as f32, 9.75 + 1.7 * (k / 8) as f32);
+        let (entlang, aussen) = (8.1 - [0., 1.7, 3.4, 5.4][k % 4], 9.75 + 1.7 * (k / 8) as f32);
         let (p, w) = if k / 4 % 2 == 0 { ([entlang, aussen], 0.) } else { ([aussen, entlang], std::f32::consts::FRAC_PI_2) };
         Some((self.welt(p), self.dreh + w))
     }

@@ -241,6 +241,7 @@ impl Werk {
     }
 }
 pub const WISCH: f32 = 1000.;
+const PENDEL: f32 = 3800.;
 /// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
 pub const FAHNE: f32 = -4000.;
 impl Netz {
@@ -351,6 +352,15 @@ impl Werk {
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().for_each(|u| u[0] += weg);
+        }
+    }
+    /// Hangs on a rope from `p` and swings in the wind (haus.gdshader). Only cloth moves, so rope and hook are made of it too.
+    pub fn pendel(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let (vorher, oben) = (zahl(self), self.ursprung.1 + p.1);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
         }
     }
     /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).

@@ -49,6 +49,8 @@ fern     | wohnhaus | uhr 1 11 1; trocken; warte 12; am 840 0 0 20 92 .6
 | Uhrzeit | Abends Licht in allen Fenstern, auch in den Turmschlitzen, und die Laterne an der Tür. Nachts brennt es schwächer, wie sehr, ist je Haus verschieden | nacht |
 | Nachbarn | Steht ein Haus dicht daneben, zieht sich der Dachüberstand ein (`Bau::schmiege` in `zimmerei`). Obstbäume halten Abstand vom Eckturm, Leute gehen um ihn herum | blau |
 
+Kosten: mit `passe` bei 2560x1664 abwechselnd gegen den Stand davor gemessen, Stand `wohnhaus`, »Chip«, fünf bis acht Spiele nebenher: 175 und 174 statt 177 und 191 ms vor dem Haus, 127 und 127 statt 109 und 140 in der Gasse, 145 und 142 statt 136 und 143 von weitem, kein klarer Unterschied.
+
 Turmstuben, Turmringe und die Türen gehören auch anderen: Was hier in `turm.rs`, `werk.rs` (`kranz`) und `tuer.rs` geändert wird, sieht man an Burg, Mauer, Kirche, Mühle, Gasthaus und Herberge.
 
 ## Offen
