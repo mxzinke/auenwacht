@@ -15,7 +15,8 @@ const HAPPEN_AUFTRITT: f64 = 11.;
 const HAPPEN_DUNKEL: f64 = 200.;
 /// So many pictures of the finished town are drawn in the dark, and so many seconds it waits for stragglers.
 const WARM: u32 = 5;
-const NACHZUEGLER: f32 = 4.;
+/// Nothing of the opening is seen before all of it is there. Only if something never comes to rest it begins all the same.
+const NACHZUEGLER: f32 = 40.;
 /// Where a picture takes long anyway, because chip or cores are busy, the village gets as much of the time again, up to here. Otherwise it would be all pictures and no village.
 const GROSSER_HAPPEN: f64 = 60.;
 /// Two pictures in a row slower than this: nothing moves smoothly here any more, and with small bites the village would take minutes. Then it gets half as much as a picture takes, up to that.
@@ -179,7 +180,8 @@ impl Spiel {
         if self.auftritt.is_none() {
             let war_da = einstellung("spiel", "starts").unwrap_or(0.);
             merke("spiel", "starts", war_da + 1.);
-            let kurz = war_da > 0.5 && !std::env::args().any(|a| a == "--auftritt-lang") || std::env::args().any(|a| a == "--auftritt-kurz");
+            // The night and the morning belong to every start. Whoever is in a hurry clicks.
+            let kurz = std::env::args().any(|a| a == "--auftritt-kurz");
             let mut a = auftritt::Auftritt::neu(kurz, war_da as usize);
             self.base_mut().add_child(&a.schicht());
             if Os::singleton().has_feature("movie") {
@@ -212,7 +214,9 @@ impl Spiel {
             if let Some(v) = &mut self.vorhang {
                 lade("Titelbild", || v.male());
             }
-            if self.laderuhe() || d.gewartet > NACHZUEGLER {
+            // What only a village needs later is fetched here as well, not while somebody watches the morning.
+            let offen = formen::farbe_nachholen();
+            if d.ruhig(formen::ausgerechnet()) && !offen && self.laderuhe() || d.gewartet > NACHZUEGLER {
                 d.bilder += 1;
             }
             if d.bilder == WARM {
@@ -376,6 +380,7 @@ impl Spiel {
             let gewerke = lade("Gewerke", || gewerk::Gewerke::neu(&mut b));
             atme();
             let mut aufbau = lade("Aufbauten", || aufbau::Aufbauten::neu(&mut b));
+            let lager = lade("Lagerplatz", || lagerplatz::Lagerplatz::neu(&mut b));
             let fest = lade("Festplatz", || festplatz::Festplatz::neu(&mut b));
             let winter = lade("Winterzeichen", || winterzeichen::Winterzeichen::neu(&mut b));
             atme();
@@ -386,7 +391,7 @@ impl Spiel {
             if let Some(z) = zimmerleute {
                 atme();
                 natur.flaechen(&flaechen(&welt));
-                lade("Erster Boden", || natur.zeige(&welt, &kamera.knoten, 0.001));
+                lade("Erster Boden", || natur.zeige(&welt, welt.uhr(), &kamera.knoten, 0.001));
                 weit(0.60);
                 atme();
                 let abend = abend(&welt);
@@ -425,6 +430,7 @@ impl Spiel {
                 geraetschaft,
                 gewerke,
                 aufbau,
+                lager,
                 braende: brand::Braende::neu(),
                 fest,
                 winter,
@@ -595,7 +601,10 @@ impl Spiel {
             }
             return;
         }
-        let Some(mut v) = self.vorhang.take() else { return formen::farbe_nachholen() };
+        let Some(mut v) = self.vorhang.take() else {
+            formen::farbe_nachholen();
+            return;
+        };
         let h = self.welt.stunde();
         // Rain clouds are grey also by day.
         let trueb = self.teile.as_ref().map_or(0., |t| t.natur.wetter().regen.min(1.));

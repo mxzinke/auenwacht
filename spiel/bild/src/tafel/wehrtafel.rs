@@ -64,7 +64,7 @@ impl Werk {
             let farbe = if p < 0.45 { KNAPP } else { WEISS };
             let mut k = self.balken(p, b.get_custom_minimum_size().x, 11., farbe);
             k.set_modulate(Color::from_rgba(1., 1., 1., if geht { 1. } else { 0.4 }));
-            self.sag(&k.clone().upcast(), &format!("{}. Je voller der Balken, desto eher geht es gut.", aussichtswort(p)));
+            self.sag(&k.clone().upcast(), &format!("{}. Je voller der Balken ist, desto größer sind die Erfolgschancen.", aussichtswort(p)));
             s.add_child(&k);
         }
         s
@@ -101,7 +101,7 @@ impl Werk {
         z.add_child(&self.zahl(&koepfe.to_string(), 20, false, "So viele sitzen am Feuer"));
         z.add_child(&self.luft());
         let rest = ((ABMARSCH - welt.stunde()) / (ABMARSCH - 5.5)).clamp(0., 1.);
-        let wort = "So lange bleiben sie noch. Abends sind sie über alle Berge.";
+        let wort = "So lange rasten die Räuber noch. Am Abend ziehen sie weiter.";
         z.add_child(&self.bild(bild("lage", "wartet"), 30., wort));
         z.add_child(&self.messer(rest, 96., 12., if rest < 0.25 { KNAPP } else { WEISS }, wort));
         t.add_child(&z);
@@ -110,7 +110,7 @@ impl Werk {
         let mut z = self.zeile(12);
         let (mut a, mut c) = (vec![], vec![Zusatz::neu("lage", "feierabend", "Morgen schlafen sie aus")]);
         if wachen == 0 {
-            a.push(Zusatz { gut: Some(false), ..Zusatz::neu("bau", "wachturm", "Keine Wachen da. Sie wohnen im Wachturm") });
+            a.push(Zusatz { gut: Some(false), ..Zusatz::neu("bau", "wachturm", "Dir fehlen Wachen. Besetze einen Wachturm.") });
         } else {
             a.push(Zusatz::neu("bau", "lager", "Die Beute zurückholen"));
             c.insert(0, Zusatz::neu("gesicht", "wache", "Die Wachen gehen auch mit"));
@@ -145,7 +145,7 @@ impl Werk {
             z.add_child(if gabeln { &volk } else { &wache });
             let alle = welt.dorf().filter(|m| m.posten.is_some() && welt.ist_wache(m)).count();
             let da = welt.dorf().filter(|m| m.posten.is_some_and(|p| regeln::abstand(p, m.ort) < 6.)).count();
-            z.add_child(&self.bild(bild("knopf", "schuh"), 34., "Unterwegs. Sie warten aufeinander, bevor es losgeht."));
+            z.add_child(&self.bild(bild("knopf", "schuh"), 34., "Die Wachen sind unterwegs. Sie warten aufeinander, bevor sie angreifen."));
             z.add_child(&self.zahl(&format!("{da}/{alle}"), 21, false, "So viele sind schon da"));
             if gabeln { wache } else { volk }.free();
         } else {
@@ -154,7 +154,7 @@ impl Werk {
             z.add_child(&self.luft());
             let weg = vec![
                 Zusatz { gut: Some(false), ..Zusatz::neu("knopf", "dieb", "Die Beute ist fort") },
-                Zusatz { gut: Some(true), ..Zusatz::neu("grund", "sicher", "Keiner von uns kriegt was ab") },
+                Zusatz { gut: Some(true), ..Zusatz::neu("grund", "sicher", "Dabei wird niemand aus deinem Dorf verletzt.") },
             ];
             z.add_child(&self.wagnis(
                 self.knopf_mit(bild("knopf", "nein"), 62., false, "Ziehen lassen", self.wagniszettel("Ziehen lassen", 0, koepfe, None, weg), Wunsch::Tu(Befehl::Ziehen(id))),
@@ -173,7 +173,7 @@ impl Werk {
             return None;
         }
         let mut z = self.zeile(12);
-        z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Ruf laut! Er lässt die Beute fallen und nimmt Reißaus.", Wunsch::Tu(Befehl::Haltet(m.id))));
+        z.add_child(&self.knopf(bild("knopf", "ton"), 62., false, "Ruf nach dem Dieb, damit er die Beute fallen lässt und flieht.", Wunsch::Tu(Befehl::Haltet(m.id))));
         let hinter = welt.dorf().filter(|x| x.ziel == Some(m.id)).count();
         let wachen = welt.dorf().any(|x| welt.ist_wache(x));
         let mut k = self.knopf(
@@ -183,9 +183,9 @@ impl Werk {
             if hinter > 0 {
                 "Sie schleichen sich an"
             } else if wachen {
-                "Zwei Wachen, ganz leise. Wen sie kriegen, der fegt."
+                "Schick zwei Wachen, um den Dieb zu fangen."
             } else {
-                "Dafür braucht es Wachen. Die wohnen im Wachturm."
+                "Du brauchst Wachen für die Verfolgung. Besetze einen Wachturm."
             },
             Wunsch::Tu(Befehl::Stellen(m.id)),
         );
@@ -231,7 +231,7 @@ pub(super) fn kampfkosten(welt: &Welt, m: &regeln::welt::Meldung) -> Option<[i32
 pub(super) fn nachsatz(n: [i32; 4]) -> String {
     let teile: Vec<String> =
         [(n[0], "verwundet"), (n[1], "gefallen"), (n[2], "Stück fort"), (n[3], "Taler fort")].into_iter().filter(|x| x.0 > 0).map(|(n, w)| format!("{n} {w}")).collect();
-    if teile.is_empty() { "Alle heil.".into() } else { teile.join(", ") + "." }
+    if teile.is_empty() { "Alle sind unverletzt.".into() } else { teile.join(", ") + "." }
 }
 impl Werk {
     /// Who stands against whom: our guards, what a neighbour has sent, and them. `weg` says when the help is still on the road.
@@ -244,8 +244,8 @@ impl Werk {
         (sie, gesicht, wort): (usize, &str, &str),
     ) {
         let schrift = if g > 40. { 26 } else { 20 };
-        z.add_child(&self.bild(bild("gesicht", "wache"), g, "So viele Wachen stehen noch"));
-        z.add_child(&self.zahl(&wir.to_string(), schrift, true, "So viele Wachen stehen noch"));
+        z.add_child(&self.bild(bild("gesicht", "wache"), g, "So viele Wachen können noch kämpfen."));
+        z.add_child(&self.zahl(&wir.to_string(), schrift, true, "So viele Wachen können noch kämpfen."));
         if let Some((h, n)) = freund.filter(|x| x.1 > 0) {
             let wort = format!("Helfer von {}{}", h.name(), weg.unwrap_or(""));
             z.add_child(&self.zahl(&format!("+{n}"), schrift, true, &wort));
@@ -308,7 +308,7 @@ impl Tafel {
             let mut z = w.zeile(7);
             w.kraefte(&mut z, 44., (wir, freund.map(|h| (h, dazu))), None, (sie, "raeuber", "So viele von denen auch"));
             if atmen {
-                z.add_child(&w.bild(bild("lage", "wartet"), 34., "Sie sammeln sich und machen sich Mut. Gleich kommen sie wieder."));
+                z.add_child(&w.bild(bild("lage", "wartet"), 34., "Die Angreifer sammeln sich für den nächsten Angriff."));
             }
             if wir > 0 {
                 let mut luft = Control::new_alloc();
@@ -316,20 +316,20 @@ impl Tafel {
                 z.add_child(&luft);
                 let sammelt = s.modus == Modus::Wache;
                 for (b, an, text, tu) in [
-                    (bild("knopf", "wache"), sammelt, "Sammeln: alle Wachen dorthin, wo du hinklickst", Wunsch::Modus(if sammelt { Modus::Schau } else { Modus::Wache })),
+                    (bild("knopf", "wache"), sammelt, "Klick auf eine Stelle, um dort alle Wachen zu sammeln.", Wunsch::Modus(if sammelt { Modus::Schau } else { Modus::Wache })),
                     (
                         bild("knopf", "mauer"),
                         welt.kampfart == Kampfart::Halten,
-                        "Halten! Schild an Schild, keiner läuft hinterher. Spart Blut. Wer weiter weg klaut, klaut in Ruhe.",
+                        "Die Wachen halten ihre Stellung. Sie verfolgen keine Angreifer, die weiter entfernt plündern.",
                         Wunsch::Tu(Befehl::Kampfart(Kampfart::Halten)),
                     ),
-                    (bild("ware", "waffen"), welt.kampfart == Kampfart::Drauf, "Drauf! Geht schneller. Tut auch schneller weh.", Wunsch::Tu(Befehl::Kampfart(Kampfart::Drauf))),
                     (
-                        bild("grund", "krank"),
-                        welt.schonen,
-                        "Verwundete zurück! Wer blutet, tritt hinter die anderen und verschnauft, solange einer für ihn einspringt.",
-                        Wunsch::Tu(Befehl::Schonen),
+                        bild("ware", "waffen"),
+                        welt.kampfart == Kampfart::Drauf,
+                        "Die Wachen greifen direkt an. Dabei steigt das Verletzungsrisiko.",
+                        Wunsch::Tu(Befehl::Kampfart(Kampfart::Drauf)),
                     ),
+                    (bild("grund", "krank"), welt.schonen, "Verwundete ziehen sich zurück, solange jemand ihren Platz einnehmen kann.", Wunsch::Tu(Befehl::Schonen)),
                 ] {
                     let k = w.knopf(b, 54., an, text, tu);
                     if an {
@@ -342,11 +342,9 @@ impl Tafel {
                 // Nobody left to call out to. The next best thing: the tower, or a place for one.
                 let turm = welt.bauten.iter().find(|b| b.art == Art::Wachturm).map(|b| b.id);
                 let (wort, tu) = match turm {
-                    Some(id) => ("Keiner steht mehr. Klick zeigt den Wachturm: Dort holst du neue Wachen", Wunsch::Wahl(Wahl::Bau(id))),
-                    None if welt.erlaubt(Art::Wachturm) => {
-                        ("Keiner stellt sich ihnen in den Weg. Wachen wohnen im Wachturm, und der fehlt noch. Klick baut einen", Wunsch::Modus(Modus::Bau(Art::Wachturm)))
-                    }
-                    None => ("Keiner stellt sich ihnen in den Weg. Wachen wohnen im Wachturm", Wunsch::Rat),
+                    Some(id) => ("Keine Wache kann mehr kämpfen. Klick zum Wachturm und teile neue Wachen ein.", Wunsch::Wahl(Wahl::Bau(id))),
+                    None if welt.erlaubt(Art::Wachturm) => ("Du hast keine Wache. Klick hier und wähle einen Platz für den Wachturm.", Wunsch::Modus(Modus::Bau(Art::Wachturm))),
+                    None => ("Dir fehlen Wachen. Du kannst sie am Wachturm einteilen.", Wunsch::Rat),
                 };
                 z.add_child(&w.knopf(bild("bau", "wachturm"), 54., false, wort, tu));
             }

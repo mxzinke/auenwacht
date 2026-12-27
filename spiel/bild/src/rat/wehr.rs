@@ -16,9 +16,9 @@ pub(super) fn sold(welt: &Welt) -> Option<Rat> {
     let text = heute(
         welt,
         &[
-            "{w} ist Zahltag, und es fehlen {n}. Die Wache kann zählen, ich hab es ihr leider beigebracht. ",
-            "Für den Sold fehlen {n} Taler. Ich hab in den Beutel gerufen, es hallte. ",
-            "{w} will die Wache Geld sehen. {n} mehr, als wir haben. ",
+            "{w} ist Zahltag und wir brauchen noch {n} Taler für die Wache.",
+            "Um die Wache zu bezahlen, brauchen wir noch {n} Taler.",
+            "{w} will die Wache ihren Sold, dafür brauchen wir noch {n} Taler.",
         ],
     );
     let wann = texte::in_tagen(in_);
@@ -42,9 +42,9 @@ pub(super) fn fehde(welt: &Welt) -> Option<Rat> {
         let text = heute(
             welt,
             &[
-                "{h} will Streit. {f} schuldet uns einen Gefallen. Lassen wir die zwei miteinander reden!",
-                "Allein gegen {h}? Bitten wir {f} um fünf Leute. Ich zeig ihnen, wo vorn ist.",
-                "Schreiben wir {f}! Ich habe schon angefangen. Bis „Hilfe“ bin ich gekommen.",
+                "{h} droht uns mit einer Fehde. {f} schuldet uns noch einen Gefallen, bittet dort um Hilfe.",
+                "{h} droht uns mit einem Angriff. Bitten wir {f} um fünf Leute.",
+                "{h} droht uns mit einer Fehde. Bitten wir {f} um Hilfe.",
             ],
         );
         return rat(text.replace("{f}", h.name()), ("grund", crate::tafel::WAPPEN[h as usize].into()), A::Hilfe);
@@ -55,9 +55,9 @@ pub(super) fn fehde(welt: &Welt) -> Option<Rat> {
         let text = heute(
             welt,
             &[
-                "{n} Taler, und {h} ist wieder nett. Für das Geld bekommt man keine zwei neuen Zähne. Zahlen wir!",
-                "Zahlen wir, Herrschaft. Ich hab eben den Helm probiert. Er geht nicht mehr ab.",
-                "Zahlen wir die {n}. Danach gibt es ein Fest, und {h} bringt nie etwas mit.",
+                "Zahlen wir {h} die {n} Taler, dann ist die Fehde vorbei.",
+                "Wenn wir {h} die {n} Taler zahlen, ist die Fehde vorbei.",
+                "Bietet {h} die {n} Taler an, dann haben wir Frieden.",
             ],
         );
         return rat(text.replace("{n}", &n.to_string()), ("ware", "taler".into()), A::Suehne);
@@ -66,9 +66,9 @@ pub(super) fn fehde(welt: &Welt) -> Option<Rat> {
         heute(
             welt,
             &[
-                "{h} kommt mit Leuten, wir haben eine Mauer und mich. Das muss reichen. Standhalten!",
-                "Standhalten, Herrschaft! Ich bleib bei Euch. Könntet Ihr ein Stück zurücktreten?",
-                "Soll {h} doch kommen. Ich hab das Tor geölt. Nein, wartet, das war verkehrt.",
+                "{h} will angreifen. Ich rate Euch, standzuhalten.",
+                "{h} droht uns, Herrschaft. Halten wir stand, ich bleib bei Euch.",
+                "{h} droht mit einer Fehde. Verteidigen wir unser Dorf.",
             ],
         ),
         ("knopf", "wache".into()),
@@ -102,35 +102,19 @@ pub(super) fn mauer(welt: &Welt) -> Option<Rat> {
     }
     if !welt.ring.zu {
         return rat(
-            heute(
-                welt,
-                &["Die Gans ist viermal durchs Loch in der Mauer. Macht es zu, Herrschaft!", "Vorn ein Tor mit drei Riegeln, hinten steht alles offen. Zieht den Ring zu!"],
-            ),
+            heute(welt, &["Unsere Mauer hat eine Lücke, die wir schließen müssen.", "Schließt bitte die Lücke in der Mauer, bevor jemand hindurchkommt."]),
             ("bau", "palisade".into()),
             Wunsch::Luecke,
         );
     }
     let (stufe, _, _) = welt.ausbau()?;
     let (was, soll, text) = if stufe == 1 {
-        (
-            Ware::Stein,
-            20,
-            heute(
-                welt,
-                &["Der Pfahl wackelt. Ich halt ihn. Baut Ihr so lang die Mauer aus Stein?", "Der Specht sitzt in unserer Mauer und klopft. Mit Stein passiert das nur einmal."],
-            ),
-        )
+        (Ware::Stein, 20, heute(welt, &["Ich würde die Palisade durch eine Steinmauer ersetzen.", "Mit einer Mauer aus Stein wären wir besser geschützt. Baut die Palisade aus."]))
     } else {
         (
             Ware::Bretter,
             40,
-            heute(
-                welt,
-                &[
-                    "Ein Dach über den Wehrgang, bitte! Sonst läuft mir beim nächsten Regen der Helm voll.",
-                    "Oben auf der Mauer zieht es. Die Wache trägt schon drei Hüte. Bretter drüber!",
-                ],
-            ),
+            heute(welt, &["Mit unseren Brettern können wir jetzt einen Wehrgang auf die Mauer bauen.", "Lasst der Wache einen Wehrgang aus Brettern auf die Mauer bauen."]),
         )
     };
     if welt.bestand(was) < soll {
@@ -149,33 +133,20 @@ pub(super) fn gefahr(welt: &Welt) -> Option<Rat> {
             heute(
                 welt,
                 &[
-                    "Ich zähle null Spieße. Mich hab ich gar nicht erst mitgezählt.",
-                    "Wir haben keine Wache. Ich hab laut gebellt. Sie haben zurückgebellt.",
-                    "Keiner da, der sie aufhält. Ich hab die Tür zugemacht. Von innen.",
+                    "Wir werden angegriffen und haben keine Wache. Ich zeig Euch, wo sie angreifen.",
+                    "Unser Dorf wird angegriffen und wir haben keine Wache.",
+                    "Wir haben keine Wache, Herrschaft! Hier kommen die Angreifer.",
                 ],
             )
         } else if welt.dorf().any(|m| m.gegner.is_some()) {
-            heute(
-                welt,
-                &[
-                    "Sie prügeln sich! Ich halte die Mäntel.",
-                    "Ich seh nichts, ich steh hinter dem Fass. Wie steht es?",
-                    "Der eine hat einen Topf auf dem Kopf. Zielt daneben, der Topf ist unserer!",
-                ],
-            )
+            heute(welt, &["Im Dorf wird gekämpft. Ich zeig Euch, wo.", "Sie greifen uns an! Hier kämpfen unsere Leute.", "Unsere Leute kämpfen. Schaut hier nach ihnen."])
         } else {
-            heute(welt, &["Räuber! Die Wachen laufen schon. Ich laufe auch, nur anders herum.", "Da sind sie! Ich hab ins Horn geblasen. Es war die Gießkanne."])
+            heute(welt, &["Wir werden angegriffen! Hier kommen sie.", "Sie greifen unser Dorf an! Ich zeig Euch die Stelle."])
         };
         return rat(text, raeuber(), suche(), Wunsch::Hin(ort));
     }
     if let Some(b) = welt.bauten.iter().filter(|b| b.brand > 0.).max_by(|a, b| a.brand.total_cmp(&b.brand)) {
-        let text = texte::haus(
-            &heute(
-                welt,
-                &["{Der} brennt! Alle mit Eimern unterwegs. Ich halte die Leiter. Wo ist die Leiter?", "{n} brennt! Ich hab meinen Tee draufgeschüttet. Es war zu wenig Tee."],
-            ),
-            b.art,
-        );
+        let text = texte::haus(&heute(welt, &["{Der} brennt! Hier ist das Feuer.", "{n}: Es brennt, Herrschaft! Hier seht Ihr, wo."]), b.art);
         return rat(text, ("grund", "angst".into()), suche(), Wunsch::Hin(b.ort));
     }
     if welt.vorsorge_moeglich() {
@@ -184,16 +155,16 @@ pub(super) fn gefahr(welt: &Welt) -> Option<Rat> {
             heute(
                 welt,
                 &[
-                    "Räuber am Waldfeuer, Herrschaft. Vier Mistgabeln dürften reichen. Ich zähl von hier aus.",
-                    "Da draußen brät einer Wurst, und keiner von uns. Vier Mistgabeln an die Gasse, dann überlegen sie es sich!",
+                    "Räuber sind in der Nähe. Stellt Leute mit Mistgabeln auf, das kann die Bande abschrecken.",
+                    "Eine kleine Räuberbande ist in der Nähe. Vielleicht schrecken wir sie mit Mistgabeln ab.",
                 ],
             )
         } else {
             heute(
                 welt,
                 &[
-                    "Feuer im Wald, und es singt. Heute Nacht kommen sie. Mistgabeln, Topfdeckel oder alles in die Burg?",
-                    "Die Räuber packen schon die leeren Säcke ein. Herrschaft, Eure Befehle?",
+                    "Ein Überfall droht. Hört Euch an, was die Leute gesehen haben, und entscheidet, wie wir uns schützen.",
+                    "Man hat Räuber gesehen. Hört Euch den Bericht an, ehe Ihr den Schutz fürs Dorf wählt.",
                 ],
             )
         };
@@ -203,19 +174,13 @@ pub(super) fn gefahr(welt: &Welt) -> Option<Rat> {
         && welt.nachsetzen_moeglich()
         && let Some(m) = welt.leute.iter().find(|m| m.tot.is_none() && m.rolle == regeln::leute::Rolle::Raeuber(b.id))
     {
-        let text = heute(
-            welt,
-            &[
-                "Rauch im Wald! Sie schlafen auf unseren Säcken. Bis zum Abend sitzen sie da, dann sind sie weg.",
-                "Der Rauch da drüben riecht nach unserem Speck. Holen wir ihn zurück? Bis zum Abend geht es noch.",
-            ],
-        );
+        let text = heute(welt, &["Die Räuber rasten noch im Wald. Schicken wir die Wache hinterher?", "Die Räuber machen Rast. Sollen unsere Wachen ihnen nachsetzen?"]);
         return rat(text, raeuber(), ("knopf", "wache".into()), Wunsch::Wahl(Wahl::Mensch(m.id)));
     }
     let g = &welt.geschichte;
     let turm = welt.bauten.iter().any(|b| b.art == Art::Wachturm);
     if g.ueberfaelle > 0 && welt.tag() < g.letzter_ueberfall + 3 && !turm && welt.eingefuehrt(Art::Wachturm) && welt.haushalte.iter().all(|h| h.hunger <= 0.) {
-        let text = heute(welt, &["Die kommen wieder. Sie kennen den Weg. Baut einen Wachturm!", "Ich hab von drinnen Wache gehalten. Baut uns einen Wachturm, Herrschaft!"]);
+        let text = heute(welt, &["Baut einen Wachturm, Herrschaft. Die Räuber kennen jetzt den Weg.", "Gegen den nächsten Überfall würde ich uns einen Wachturm bauen lassen."]);
         return Some(Rat { text, eilt: false, ..neubau(Art::Wachturm, false) });
     }
     None

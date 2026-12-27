@@ -10,14 +10,18 @@ use godot::prelude::*;
 use std::cell::{Cell, RefCell};
 
 /// When the board has fallen into its chains, in the long opening and in the short one, and when the menu follows.
-const SCHLAG: [f32; 2] = [9.6, 1.7];
-const BRETTER: [f32; 2] = [11.35, 2.35];
-/// From here on the morning stands still and the town may take its place.
+const SCHLAG: [f32; 2] = [12.4, 1.7];
+const BRETTER: [f32; 2] = [14.15, 2.35];
+/// From here on the morning stands still.
 const TAG_DA: f32 = 14.2;
+/// And here the town takes its place, once board and menu hang still: it wants the machine for a moment.
+const STADT_DA: f32 = 16.2;
+/// The first light, where the short opening has got to when its board falls.
+const NACHT_VORBEI: f32 = 9.6;
 /// How far into the piece of music the board falls.
-const MUSIK_SCHLAG: f32 = 6.;
+const MUSIK_SCHLAG: f32 = 12.;
 /// When Wendelin looks in, and after how long in the menu he does it again.
-const GRUSS: [f32; 2] = [13.3, 4.4];
+const GRUSS: [f32; 2] = [17.6, 4.4];
 const LANGEWEILE: f32 = 100.;
 /// Only at every so many starts he has something to say.
 const SELTEN: usize = 4;
@@ -37,7 +41,7 @@ pub fn musiziert() -> bool {
 /// The round of the night watchman: up the lane between the houses to the green, past the garden fence.
 const RUNDE: [[f32; 3]; 5] = [[11.4, 0.75, 15.9], [8.9, 0.5, 13.0], [6.3, 0.22, 9.5], [3.6, -0.12, 5.4], [0.2, -0.45, 0.2]];
 /// Metres a second.
-const GANG: f32 = 1.9;
+const GANG: f32 = 1.35;
 /// Where he is after so many metres.
 fn runde(weit: f32) -> Vector3 {
     let mut rest = weit;
@@ -167,7 +171,15 @@ impl Morgen {
         let b: Blick = serde_json::from_str(&FileAccess::get_file_as_string("res://bilder/auftritt.json").to_string()).ok()?;
         let mut boden = stoff("titelbild");
         // The night is all that is seen at first, the others come from another core.
-        for (feld, name) in [("nacht", "titel_nacht"), ("licht", "titel_licht"), ("karte", "titel_karte"), ("rausch", "rauschen"), ("blau", "titel_blau"), ("gold", "titel_gold")] {
+        for (feld, name) in [
+            ("nacht", "titel_nacht"),
+            ("licht", "titel_licht"),
+            ("karte", "titel_karte"),
+            ("mann", "titel_waechter"),
+            ("rausch", "rauschen"),
+            ("blau", "titel_blau"),
+            ("gold", "titel_gold"),
+        ] {
             if let Some(t) = malerei(name) {
                 boden.set_shader_parameter(feld, &t.to_variant());
             }
@@ -509,7 +521,7 @@ impl Auftritt {
     }
     /// The morning has come, whatever is behind the picture may show itself.
     pub fn hell(&self) -> bool {
-        self.tag >= TAG_DA
+        self.tag >= TAG_DA && (self.eilt || self.kurz > 0 || self.uhr >= STADT_DA)
     }
     fn wuerfel(&mut self) -> f32 {
         self.los = self.los.wrapping_mul(1664525).wrapping_add(1013904223);
@@ -654,7 +666,7 @@ impl Auftritt {
             self.tag.max(if self.uhr < SCHLAG[1] {
                 lauf(self.uhr, &[(0., 0.), (0.7, 4.6)]) + lauf(self.uhr, &[(0.25, 0.), (SCHLAG[1], 5.)])
             } else {
-                9.6 + (self.uhr - SCHLAG[1]) * 2.2
+                NACHT_VORBEI + (self.uhr - SCHLAG[1]) * 2.2
             })
         };
         if self.laeuft && self.uhr > self.bretter + 0.75 && (self.tag >= TAG_DA - 1.2 || self.eilt) {

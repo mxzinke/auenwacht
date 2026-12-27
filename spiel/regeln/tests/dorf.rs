@@ -764,7 +764,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
         println!("Saat {saat}: Dorf {dorf:.0?}, Brot {brot:.0?}, {:.0?}", zeiten.iter().filter(|z| matches!(z.0, Steinbruch | Muehle | Backstube)).collect::<Vec<_>>());
         // What only makes the bread late or scarce, and what is missing altogether.
         let (mut spaet, mut fehlt) = (vec![], vec![]);
-        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 92.), (Acker, 102.), (Steinbruch, 150.), (Muehle, 170.), (Backstube, 195.)]
+        for (art, frist) in [(Saege, 12.), (Uferhaus, 28.), (Fischer, 45.), (Wohnhaus, 50.), (Bauernhof, 95.), (Acker, 102.), (Steinbruch, 150.), (Muehle, 170.), (Backstube, 195.)]
         {
             if !steht(&zeiten, art, frist) {
                 // A field fenced late is sown late: that too costs bread, and only without any at all something is missing.

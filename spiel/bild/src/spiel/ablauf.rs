@@ -1,6 +1,13 @@
 //! One picture after the other: wishes, rules, camera, valley, people, panels, in this order.
 use crate::*;
 
+/// The hours at which the title may stay as it is.
+const TITELTAG: std::ops::Range<f32> = 8.5..17.6;
+/// The time of day this picture shows, between the last step of the rules and the one before, as the people walk.
+fn zwischen(welt: &Welt, rest: f32) -> f64 {
+    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64)
+}
+
 impl Spiel {
     pub(crate) fn naechstes_bild(&mut self, dt: f64) {
         if self.feierabend {
@@ -15,6 +22,7 @@ impl Spiel {
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.fundbuero.heim(&mut self.teile);
+        self.halte_vollbild(dt);
         if let Some(mut f) = self.base().get_window() {
             let g = f.get_size();
             let k = (g.x as f32 / 1440.).min(g.y as f32 / 900.).clamp(0.7, 4.);
@@ -76,12 +84,30 @@ impl Spiel {
             12
         } else if !da || tempo == 0. && self.still > 1.5 {
             20
+        } else if spart() {
+            // With the chip working out every other one it is sixty to see and still thirty to paint. A screen of sixty needs no brake for that.
+            if !zwischenbilder() {
+                30
+            } else if DisplayServer::singleton().screen_get_refresh_rate() > 75. {
+                60
+            } else {
+                0
+            }
         } else {
             0
         };
         if hoechstens != self.hoechstens {
             self.hoechstens = hoechstens;
             Engine::singleton().set_max_fps(hoechstens);
+        }
+        // Not while it rests, is measured or filmed, and not behind the curtain: there every picture is one of its own.
+        let gezaehlt = self.bilder.is_some() || self.messung.is_some() || self.vermesser.is_some();
+        let gerechnet = matches!(hoechstens, 0 | 60) && !gezaehlt && self.dunkel.is_none() && !self.hinter_vorhang() && zwischenbilder();
+        if gerechnet != self.zwischen
+            && let Some(v) = self.base().get_viewport()
+        {
+            self.zwischen = gerechnet;
+            landschaft::vorab::zwischenbilder(&v, gerechnet);
         }
         // Should this picture break off, the parts find their way back by themselves.
         let Some(mut leihe) = self.leihe() else { return };
@@ -90,13 +116,20 @@ impl Spiel {
         if let Some(b) = &mut self.beobachter {
             b.messen(&self.welt, &t.leute, dt * tempo);
         }
-        if self.abend {
-            // The sun goes down in two breaths, then one window after the other. The village itself lies on the shelf already.
+        if self.tagt {
+            // Whoever leaves by night sees the morning come in two or three breaths. The village itself lies on the shelf already.
             let h = self.welt.stunde();
-            self.abend = titel && (5. ..23.).contains(&h);
-            let je = if h < 20.4 { 7.5 * ((20.9 - h) / 1.8).clamp(0.3, 1.) } else { 0.42 };
-            self.welt.zeit += (dt * je) as f64 * regeln::TAG as f64 / 24.;
-            self.leute_zeit = self.welt.zeit;
+            self.tagt = titel && !TITELTAG.contains(&h);
+            if self.tagt {
+                let noch = (TITELTAG.start - h).rem_euclid(24.);
+                self.welt.zeit += (dt * (noch * 1.6).clamp(0.6, 6.)) as f64 * regeln::TAG as f64 / 24.;
+                self.leute_zeit = self.welt.zeit;
+            }
+        }
+        // Behind the title sun, weather and calendar stand still for as long as somebody looks, and everybody goes on with his work.
+        let steht = titel && self.sanft && !self.tagt && self.vermesser.is_none() && self.partie != ablage::Partie::Eigene;
+        if steht != self.welt.steht.is_some() {
+            self.welt.steht = steht.then_some(self.welt.zeit);
         }
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
@@ -137,7 +170,15 @@ impl Spiel {
         });
         // While time stands still and nobody stirs, only wind, water and the sheets move. Everybody else is looked after now and then.
         let lage = t.kamera.knoten.get_global_transform();
-        let gleich = std::mem::replace(&mut self.stand, lage) == lage;
+        let vorher = std::mem::replace(&mut self.stand, lage);
+        let gleich = vorher == lage;
+        // No flight is that fast: the eye was put somewhere else.
+        if self.zwischen
+            && vorher.origin.distance_to(lage.origin) > t.kamera.ist.weit * 0.3
+            && let Some(v) = self.base().get_viewport()
+        {
+            landschaft::vorab::schnitt(&v);
+        }
         let ruht = hoechstens > 0 && tempo == 0. && self.still > 1.5 && gleich && !self.bildzahl.is_multiple_of(5) && self.vermesser.is_none() && t.ruht();
         if ruht {
             t.leute.schlaege.clear();
@@ -147,7 +188,7 @@ impl Spiel {
             t.schau.zeige(&self.welt, self.bodenschau, dt);
         });
         heil::teil("Landschaft", || {
-            t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
+            t.natur.zeige(&self.welt, zwischen(&self.welt, self.rest), &t.kamera.knoten, dt * tempo.max(0.25));
         });
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
@@ -211,6 +252,8 @@ impl Spiel {
         heil::regt(ruht, "Aufbau", || {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
+            t.lager.zeige(&self.welt, &mut t.haeuser, &t.leute, abend, dt * tempo);
+            (t.aufbau.lager, t.aufbau.lagerglut) = t.lager.stuecke(abend);
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, &t.natur.wetter(), tempo, dt);
             for ort in t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });

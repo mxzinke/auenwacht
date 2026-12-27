@@ -355,7 +355,13 @@ impl Kamera {
         let an = sinkt <= rand * quer || ort.y / (sinkt - rand * quer) > ab + 0.14 * lang;
         // The lowest row in which the ground may lie that far off, even where it falls away.
         let hoch = (sinkt - (ort.y + 6.) / ab) / (rand * quer).max(0.01);
-        let weite = an.then(|| landschaft::linse::Weite { ab, bis: ab + lang, anteil: (0.5 - 0.5 * hoch).clamp(0., 1.), nah: self.knoten.get_near(), fern: self.knoten.get_far() });
+        // In front of it the roofs that stand between the eye and what it looks at. The lowest ray of the picture meets their ridges first.
+        let vorn = weit * 0.55;
+        let first = (ort.y - welt.land.y([ort.x, ort.z]).max(0.) - 13.).max(0.) / (sinkt + rand * quer).max(0.01);
+        let (vorn, unten) = if first < vorn * 0.9 { (vorn, 1.) } else { (0., 0.) };
+        let anteil = if an { (0.5 - 0.5 * hoch).clamp(0., 1.) } else { 0. };
+        let weite =
+            (an || vorn > 0.).then(|| landschaft::linse::Weite { ab, bis: ab + lang, vorn, anteil: anteil.max(unten), nah: self.knoten.get_near(), fern: self.knoten.get_far() });
         landschaft::linse::stelle(weite.filter(|_| self.knoten.get_attributes().is_none()));
     }
     /// Where the mouse touches the ground.

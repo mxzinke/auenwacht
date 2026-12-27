@@ -100,7 +100,7 @@ impl Luft {
         self.schauer.set_visible_instance_count((8300. * niederschlag) as i32);
         let tag = welt.stunde();
         let (auf, ab) = welt.sonne();
-        let jetzt = |n: Natur| n.zeit_im_jahr(welt.zeit);
+        let jetzt = |n: Natur| n.zeit_im_jahr(welt.uhr());
         let sonne = (auf..ab).contains(&tag);
         let sichtbar = |m: &mut Gd<MultiMesh>, an: bool| m.set_visible_instance_count(if an { -1 } else { 0 });
         sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && jetzt(Natur::Pollen));

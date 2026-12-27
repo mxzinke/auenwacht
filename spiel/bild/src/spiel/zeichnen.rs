@@ -10,7 +10,8 @@ pub(crate) fn anfangsbauten() -> usize {
 /// What lies on the ground: yards, fields, gardens, lanes.
 pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     let mut f = vec![];
-    for b in &welt.bauten {
+    f.extend(crate::lagerplatz::hoefe(welt));
+    for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
         let mass = b.art.plan().mass;
         let art = match b.art {
             Art::Acker if b.fortschritt >= 1. => Belag::Acker,
@@ -81,11 +82,12 @@ impl Spiel {
             blut: t.map_or_else(|| will("blut"), |t| t.wirkung.blut),
             beben: t.map_or_else(|| will("beben"), |t| t.kamera.bebt),
             wischt_nah: t.map_or_else(wischt_nah, |t| t.kamera.wischt_nah),
+            akku: akku::da(),
+            strom: strom_sparen(),
             schein: self.schein,
             vogt: self.vogt,
             zeichenfaden: self.zeichenfaden,
             jahr: self.jahresblatt,
-            kenner: self.kenner,
             regen: t.is_some_and(|t| t.natur.wetter().regen > 0.3),
             saat: self.saat,
             frage: self.frage.map(|f| f.0),
@@ -93,11 +95,12 @@ impl Spiel {
             stimmen: t.map_or_else(|| ton::lautstaerken()[2], |t| t.ton.stimmen_laut),
             // To ask the system for it takes a while, and only these two sheets show it.
             fenster: if matches!(self.blatt, Some(Blatt::Menue | Blatt::Einstellungen)) { self.fenster() } else { 0 },
-            fortgeschritten: self.fortgeschritten,
+            reiter: self.reiter,
             sicher: self.sicher.filter(|s| self.uhr - s.1 < 7.).map(|s| s.0),
             ungesichert: self.ungesichert.as_ref().map(|u| u.grund),
             schrift: self.schrift,
             grafik: self.grafik,
+            volle_kanten: volle_kanten(),
             rueckweg: self.rueckweg.as_ref().map(|r| r.zeichen()),
         }
     }

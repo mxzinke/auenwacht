@@ -18,6 +18,7 @@ mod setzling;
 mod standort;
 pub(crate) mod umriss;
 mod vorlagen;
+mod wehrzeug;
 use crate::blickfeld::Blickfeld;
 use crate::formen::{dazwischen, lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
@@ -115,6 +116,7 @@ struct Figur {
     ablegen: Vec<Ablegen>,
     /// The axe or the hammer on the back, between one job and the next.
     am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
+    wehrzeug: Vec<wehrzeug::Stueck>,
     nebenzeit: f32,
     kerbe: Option<Gd<MeshInstance3D>>,
     tanz: Vector3,
@@ -413,6 +415,7 @@ impl Leute {
             ding2,
             ablegen: vec![],
             am_guertel: None,
+            wehrzeug: vec![],
             nebenzeit: 1.,
             kerbe: None,
             tanz: Vector3::ZERO,
@@ -707,7 +710,7 @@ impl Leute {
             let frei = paarplatz.is_some() || wand || oben != Oben::Nein;
             let lauf = f.lauf(m, welt, c, handel.get(&m.id), frei, u.tritt, eigen);
             let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
-            let am_karren = m.haltung == Haltung::Stehen && (f.clip.ends_with("_kippen") || uebt(m) && f.clip.ends_with("_stoss"));
+            let am_karren = m.haltung == Haltung::Stehen && f.clip.ends_with("_kippen");
             if am_karren && f.seit > 0. {
                 f.seit = 0.;
                 f.spieler.seek(0.);
@@ -748,6 +751,9 @@ impl Leute {
                 f.seit += dt * lauf * tempo;
             }
             f.treffer(m, welt, c, alt, (p, blick), self.staemme.get(&m.id), traegt_licht.is_some(), &mut self.schlaege);
+            if u.dienst || !f.wehrzeug.is_empty() {
+                f.wehrzeug(m, &u, c, haelt, dt * tempo);
+            }
             f.zweite_hand(m, welt, c, clip_neu, haelt, u.bauernwehr);
             let am_gurt = f.leuchte(m, &u, c, (p, blick), nacht, self.alarm, traegt_licht, &mut self.fackeln, &mut self.feuer, dt * tempo);
             f.ballen(m);

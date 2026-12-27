@@ -39,12 +39,9 @@ pub fn ende(welt: &regeln::Welt) -> String {
             2..=4 => (und(&kinder), "wohnen"),
             n => (format!("Alle {n} Kinder"), "wohnen"),
         };
-        return format!(
-            "{wer} {wohnt} jetzt bei der Muhme, gleich hinter dem Hügel. Ich hab sie bis zum Bach gebracht. Es gibt dort einen warmen Ofen, eine dicke Katze und jeden Abend Suppe. Um die Gräber hier kümmere ich mich. {} war ein gutes Dorf.",
-            welt.ortsname()
-        );
+        return format!("{wer} {wohnt} jetzt bei der Tante. In {} lebt niemand mehr.", welt.ortsname());
     }
-    format!("Herrschaft? Hier ist keiner mehr. Ich bin zweimal von Tür zu Tür. Den Schlüssel von {} hab ich noch. Ich behalt ihn, wenn es recht ist.", welt.ortsname())
+    format!("Jetzt lebt niemand mehr in {}.", welt.ortsname())
 }
 /// When the next family arrives, as short as a label.
 pub fn ankunft(welt: &Welt) -> String {
@@ -92,21 +89,21 @@ pub fn vergeblich() {
 /// Why it does not go.
 pub fn nein(n: Nein) -> &'static str {
     let w: &[&'static str] = match n {
-        Nein::Fremd => &["Nicht unser Land", "Das gehört dem Nachbarn, und der zählt nach", "Fremder Boden"],
-        Nein::Wasser => &["Zu nass", "Da steht Wasser", "Das schwimmt uns weg"],
-        Nein::Hang => &["Zu steil", "Da rollt der Tisch zur Tür hinaus", "Such was Flacheres"],
-        Nein::Belegt => &["Hier ist kein Platz", "Da steht schon was", "Zu eng"],
-        Nein::Fels => &["Blanker Fels", "Da bricht der Spaten", "Fels. Der Spaten sagt nein"],
-        Nein::KeinWeg => &["Da führt kein Weg hin", "Hinfliegen kann nur die Krähe"],
-        Nein::KeinWasser => &["Das muss ans Wasser", "Hier ist es trocken", "Näher ans Ufer"],
-        Nein::KeinFels => &["Das braucht Fels", "Hier ist nur Wiese", "Näher an die Steine"],
-        Nein::ZuWeit => &["Zu weit weg", "So weit läuft keiner"],
-        Nein::Voll => &["Hier ist alles besetzt", "Kein Platz mehr an der Werkbank"],
-        Nein::Gesperrt => &["Das geht noch nicht", "Dafür ist es zu früh"],
-        Nein::Taler => &["Dafür reichen die Taler nicht", "Der Beutel sagt nein", "Zu teuer für uns"],
-        Nein::Mauer => &["Nur durchs Tor", "Setz erst ein Tor", "Erst ein Tor!"],
-        Nein::Ausverkauft => &["So viel ist nicht auf dem Wagen", "Nicht genug da"],
-        Nein::Luecke => &["Da bleibt eine Lücke", "An einer Stelle ging es nicht"],
+        Nein::Fremd => &["Dieses Gebiet gehört dir noch nicht.", "Wähle einen Platz auf deinem Land.", "Du kannst nur auf eigenem Land bauen."],
+        Nein::Wasser => &["Hier steht Wasser. Such einen trockenen Platz.", "Hier ist zu viel Wasser.", "Such einen Platz auf trockenem Boden."],
+        Nein::Hang => &["Dieser Hang ist zu steil.", "Hier ist es zu steil zum Bauen.", "Such einen flacheren Platz."],
+        Nein::Belegt => &["Hier ist kein Platz frei.", "Diese Stelle ist schon belegt.", "Hier ist es zu eng."],
+        Nein::Fels => &["Hier ist Fels im Weg.", "Auf diesem Fels kannst du nicht bauen.", "Such einen Platz ohne Felsen."],
+        Nein::KeinWeg => &["Hier führt kein Weg hin.", "Diese Stelle ist zu Fuß unerreichbar."],
+        Nein::KeinWasser => &["Bau näher am Wasser.", "Hier fehlt der Zugang zum Wasser.", "Wähle einen Platz am Ufer."],
+        Nein::KeinFels => &["Hier fehlt ein Fels zum Abbau.", "Such einen Platz am Fels.", "Bau näher am Fels."],
+        Nein::ZuWeit => &["Dieser Platz ist zu weit entfernt.", "Wähle eine Stelle näher am Ziel."],
+        Nein::Voll => &["Hier ist alles besetzt.", "Hier ist kein Platz mehr frei."],
+        Nein::Gesperrt => &["Das ist noch gesperrt.", "Das steht dir noch nicht zur Verfügung."],
+        Nein::Taler => &["Dafür hast du zu wenig Taler.", "Dafür reicht dein Geld nicht.", "Dir fehlen Taler."],
+        Nein::Mauer => &["Hier brauchst du ein Tor.", "Setz zuerst ein Tor in die Mauer.", "Durch die Mauer kommst du nur am Tor."],
+        Nein::Ausverkauft => &["Der Händler hat zu wenig davon dabei.", "So viel ist nicht mehr auf dem Wagen."],
+        Nein::Luecke => &["Hier bleibt eine Lücke.", "An dieser Stelle lässt sich der Ring nicht schließen."],
     };
     fassung(VERSUCH.get(), w)
 }
@@ -153,36 +150,39 @@ pub const ORTE: [&str; 24] = [
     "Nasenbach",
     "Letztes Bier",
 ];
-pub const KIES: &str = "Trockene Schuhe für wenig Stein. Knirscht, wenn der Dieb kommt.";
-pub const PFLASTER: &str = "Hier rollt der Karren von allein. Fast. Der Regen läuft ab und der Vogt rutscht aus.";
-pub const HAUPTSTRASSE: &str = "Die Hauptstraße: vom Burgtor über den Markt zu Lager und Hafen. Händler verlangen dann weniger.";
+pub const KIES: &str = "Für einen Kiesweg brauchst du wenig Stein. Er macht den Weg bei Regen leichter passierbar.";
+pub const PFLASTER: &str = "Auf Pflaster kommen die Karren auch bei Regen gut voran.";
+pub const HAUPTSTRASSE: &str = "Die Hauptstraße verbindet das Burgtor über den Markt mit dem Lager. Händler verlangen dann weniger.";
 /// Why just this shelf was robbed, and what helps against it.
-pub const VOLL: &str = "Das Regal platzt, das spricht sich herum. Ein zweites Lager verteilt die Versuchung.";
+pub const VOLL: &str = "Volle Lager locken Diebe an. Bau ein weiteres Lager, um die Vorräte zu verteilen.";
 pub const DUNKEL: &str = "Hier ist es nachts stockfinster. Ein Wachturm oder ein bewohntes Haus macht Licht.";
-pub const UNBEWACHT: &str = "Keine Wache weit und breit. Nur ein Igel, und der hat geschlafen.";
+pub const UNBEWACHT: &str = "Hier fehlt eine Wache. Stell einen Wachturm in der Nähe auf und besetze ihn.";
 /// What Wendelin says about a year as a whole: the most important first.
 pub fn jahresspruch(j: &regeln::jahr::Seite) -> (&'static str, &'static str) {
     let (tot, neu, rest) = (j.gestorben.len(), j.geboren.len(), j.ein - j.aus);
     let aus = |miene, x: &[&'static str]| (miene, x[j.jahr as usize % x.len()]);
     match () {
-        _ if tot >= 5 => aus("still", &["Ein schweres Jahr. Ich lese die Namen nicht vor, ich kenne sie auswendig.", "Dieses Jahr lese ich leise."]),
-        _ if j.fehde.is_some_and(|f| f.1) => aus("froh", &["Wir haben eine Fehde gewonnen. Der Hof war noch nie so sauber.", "Gewonnen! Ich habe vorn gestanden. Vorn im Keller."]),
-        _ if j.fehde.is_some() => aus("ernst", &["Die Fehde lassen wir weg. Ich habe die Seite zugeklebt.", "Verloren haben wir auch. Aber mit Haltung. Ich hatte Rücken."]),
-        _ if j.streng => aus(
-            "besorgt",
-            &["Der Winter war so kalt, dass meine Witze liegen geblieben sind. Hier sind sie.", "Ein harter Winter. Mein Knie hatte recht und ist jetzt unausstehlich."],
+        _ if tot >= 5 => aus("still", &["In diesem Jahr sind viele Menschen aus unserem Dorf gestorben.", "Wir haben dieses Jahr viele Menschen verloren."]),
+        _ if j.fehde.is_some_and(|f| f.1) => aus("froh", &["Zum Glück haben wir die Fehde gewonnen.", "Wir haben die Fehde für uns entschieden."]),
+        _ if j.fehde.is_some() => aus("ernst", &["Leider haben wir die Fehde verloren.", "Die Fehde ist für uns verloren gegangen."]),
+        _ if j.streng => aus("besorgt", &["So kalt wie in diesem Winter war mir schon lange nicht mehr.", "Wir haben einen harten Winter hinter uns."]),
+        _ if rest < -80 => aus("besorgt", &["In diesem Jahr haben wir mehr ausgegeben als eingenommen.", "Unterm Strich haben wir dieses Jahr draufgezahlt."]),
+        _ if neu >= 4 => aus(
+            "froh",
+            &[
+                "So viele Kinder sind dieses Jahr zur Welt gekommen, dass ich kaum mit dem Eintragen nachkam.",
+                "Für die Kinder, die dieses Jahr geboren wurden, brauchten wir mindestens vier neue Wiegen.",
+            ],
         ),
-        _ if rest < -80 => aus("besorgt", &["Der Beutel ist leichter. Das ist gut für den Rücken.", "Wir haben mehr ausgegeben als gehabt. Das muss man erst einmal können."]),
-        _ if neu >= 4 => aus("froh", &["So viele Kinder! Ich habe beim Zählen Lärm für zwei gerechnet.", "Es gibt mehr Wiegen als Hocker. Ich stehe jetzt."]),
         _ if j.gebaut.len() >= 12 => {
-            aus("froh", &["Gebaut haben wir. Ich habe zweimal nicht heimgefunden.", "Überall Häuser. Wo früher meine Bank stand, wohnt jetzt ein Müller."])
+            aus("froh", &["Bei all den neuen Häusern hätt ich mich im eigenen Dorf beinahe verlaufen.", "Mindestens zwölf Bauten haben wir dieses Jahr fertigbekommen!"])
         }
         _ => aus(
             "vogt",
             &[
-                "Ein ruhiges Jahr. Ich habe es trotzdem aufgeschrieben, die Tinte war offen.",
-                "Nichts ist umgefallen. Ich auch nicht. Ein gutes Jahr.",
-                "Alle sind satt, keiner brennt. So darf es weitergehen.",
+                "Ich hab Euch aufgeschrieben, was in diesem Jahr bei uns im Dorf los war.",
+                "Hier könnt Ihr in Ruhe nachlesen, wie es uns dieses Jahr ergangen ist.",
+                "Wollt Ihr mal sehen, was ich dieses Jahr alles ins Buch eingetragen hab?",
             ],
         ),
     }
@@ -206,11 +206,11 @@ pub fn namen_kurz(n: &[String]) -> String {
 pub fn talspruch(tal: regeln::tal::Talart) -> &'static str {
     use regeln::tal::Talart::*;
     match tal {
-        Auental => "Von allem etwas. Wer noch nie ein Dorf hatte, fängt hier an.",
-        Weiherfeld => "Brot, so weit man schaut. Nur woraus baut man die Scheune?",
-        Steingrund => "Erz vor der Haustür. Satt wird davon allerdings keiner.",
-        Flusstal => "Fette Ufer, ein Fluss mittendurch. Das Beste liegt immer drüben.",
-        Moor => "Torf und Fisch genug. Festen Boden muss man suchen, die Stiefel auch.",
+        Auental => "Hier findest du von allem etwas. Das Tal eignet sich gut für dein erstes Dorf.",
+        Weiherfeld => "Hier gibt es guten Ackerboden. Achte bei der Platzwahl auf genug Bauholz.",
+        Steingrund => "Hier findest du Erz in der Nähe. Plane früh, wie du die Leute mit Essen versorgst.",
+        Flusstal => "Am Fluss liegen fruchtbare Böden. Achte auf die Wege zum anderen Ufer.",
+        Moor => "Im Moor gibt es viel Fisch. Such nach festem Boden zum Bauen.",
     }
 }
 /// "Sommer 2, Jahr 1", as on the sundial.

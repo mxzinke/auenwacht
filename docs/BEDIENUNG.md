@@ -38,7 +38,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Trackpad: spreizen | auf den Mauszeiger zoomen |
 | Trackpad: mit zwei Fingern tippen | wie rechts klicken |
 | Trackpad: mit zwei Fingern drücken und ziehen, oder ⌥ halten und wischen | drehen und neigen |
-| Magic Mouse: wischen | verschieben; mit „Wischen zoomt“ (Einstellungen, Fortgeschritten) oder ⌘ zoomt es |
+| Magic Mouse: wischen | verschieben; mit „Wischen: Holt heran“ (Einstellungen, Spiel) oder ⌘ zoomt es |
 
 Ein Wischen gehört dorthin, wo es angefangen hat. Rollt eine Liste noch aus, während die Tafel zugeht, bleibt das Tal stehen, und umgekehrt.
 

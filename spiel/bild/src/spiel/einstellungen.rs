@@ -17,6 +17,31 @@ fn blatt<R>(tu: impl FnOnce(&mut Merkblatt) -> R) -> R {
 pub(crate) fn will(was: &str) -> bool {
     einstellung("bild", was).unwrap_or(1.) > 0.5
 }
+/// Whether every point is painted and its edges are smoothed as finely as it goes, no matter what that costs.
+pub(crate) fn volle_kanten() -> bool {
+    einstellung("bild", "volle_kanten").is_some_and(|w| w > 0.5)
+}
+/// Whether two thirds are painted and the chip enlarges them.
+fn vergroessert() -> bool {
+    landschaft::vorab::raeumlich_moeglich() && !volle_kanten()
+}
+/// Without a cable half the pictures are enough, and the battery lasts nearly twice as long.
+/// When the game saves power: 0 never, 1 while the cable is out, 2 always.
+pub(crate) fn strom_sparen() -> usize {
+    einstellung("bild", "akku").map_or(1, |w| w.clamp(0., 2.) as usize)
+}
+/// Whether it does so right now.
+pub(crate) fn spart() -> bool {
+    match strom_sparen() {
+        0 => false,
+        1 => crate::akku::zehrt(),
+        _ => true,
+    }
+}
+/// Whether the chip works out every other picture. That belongs to saving power and has no switch of its own. ZWISCHEN=1 turns it on for a played trace as well.
+pub(crate) fn zwischenbilder() -> bool {
+    landschaft::vorab::zwischenbilder_moeglich() && (spart() || std::env::var_os("ZWISCHEN").is_some())
+}
 /// Two fingers zoom like a wheel instead of moving the map.
 pub(crate) fn wischt_nah() -> bool {
     einstellung("bild", "wischt_nah").unwrap_or(0.) > 0.5
@@ -36,6 +61,29 @@ pub(crate) fn einstellungen_sichern(eilt: bool) {
         godot_warn!("Einstellungen: {e}");
     }
 }
+/// Watches over the full screen that was asked for at the start.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Vollbild {
+    /// Seconds since the game stands there finished. On a new Mac it takes minutes until then, and the screen can be lost at the end of them.
+    uhr: f32,
+    seit: f32,
+    mal: u32,
+}
+impl Vollbild {
+    /// Whether it has to be asked for again, at most every two seconds and not forever. None: from here the player decides.
+    fn nochmal(&mut self, dt: f32, laedt: bool, voll: bool, vorn: bool) -> Option<bool> {
+        self.seit += dt;
+        self.uhr += if laedt { 0. } else { dt };
+        if self.uhr > 14. || self.mal > 6 {
+            return None;
+        }
+        let ruf = !voll && vorn && self.seit > 2.;
+        if ruf {
+            (self.seit, self.mal) = (0., self.mal + 1);
+        }
+        Some(ruf)
+    }
+}
 impl Spiel {
     /// What the player has set, for the village that is there. The menu works before there is one.
     pub(crate) fn einrichten(&mut self) {
@@ -49,24 +97,40 @@ impl Spiel {
     }
     /// How many points of the screen a coarser shape may be off. Below the best step it is as much of the picture as in a small window:
     /// on a sharp screen the roofs further off then lose the shade under their tiles.
+    /// Godot counts the points of the screen. Where fewer are painted, a tile between two of them would flicker as the eye moves, so there it counts those.
     pub(crate) fn feinheit(&self) {
         if let (Some(f), Some(mut v)) = (self.base().get_window(), self.base().get_viewport()) {
-            v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) });
+            let gemalt = v.get_scaling_3d_scale().max(0.3);
+            v.set_mesh_lod_threshold(if self.grafik >= 2 { 1. } else { f.get_content_scale_factor().clamp(1., 2.) } / gemalt);
         }
     }
-    /// How richly the picture is painted. Every step keeps the full number of points.
+    /// How richly the picture is painted. No step takes points away, only `vergroessert` does, and that is for the player to say.
     pub(crate) fn malweise(&mut self) {
         use godot::classes::rendering_server::ShadowQuality as Q;
         let g = self.grafik.min(2);
         let mut r = RenderingServer::singleton();
-        r.directional_shadow_atlas_set_size([2048, 3072, 4096][g], true);
+        let karte = [2048, 3072, 4096][g];
+        r.directional_shadow_atlas_set_size(karte, true);
+        landschaft::licht::KARTE.store(karte, std::sync::atomic::Ordering::Relaxed);
         r.directional_soft_shadow_filter_set_quality([Q::HARD, Q::SOFT_VERY_LOW, Q::SOFT_LOW][g]);
-        self.feinheit();
         let Some(mut v) = self.base().get_viewport() else { return };
-        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][g], false);
+        let fein = match (volle_kanten(), vergroessert()) {
+            (true, _) => 2,
+            // Half the points need their edges smoothed all the more.
+            (_, true) => 1,
+            // Twice is hard to tell from four times, and an old chip gets six to eight percent of its time back.
+            _ => g.min(1),
+        };
+        if vergroessert() {
+            landschaft::vorab::raeumlich(&mut v, landschaft::vorab::TEIL);
+        } else {
+            landschaft::vorab::zeitlich(&mut v, false);
+        }
+        self.feinheit();
+        landschaft::vorab::glaette(&mut v, [Msaa::DISABLED, Msaa::MSAA_2X, Msaa::MSAA_4X][fein], false);
         // From here Godot takes what it prepares ahead of time.
-        ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(g as i64).to_variant());
-        v.set_screen_space_aa(if g == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
+        ProjectSettings::singleton().set_setting("rendering/anti_aliasing/quality/msaa_3d", &(fein as i64).to_variant());
+        v.set_screen_space_aa(if fein == 0 { ScreenSpaceAa::FXAA } else { ScreenSpaceAa::DISABLED });
         landschaft::fugen::schalte(g == 2);
     }
     /// Everything back in its place, wherever it was broken off.
@@ -86,6 +150,17 @@ impl Spiel {
         f.set_size(g);
         f.set_position(platz.position + (platz.size - g) / 2);
     }
+    /// A Mac takes the full screen back if something else stood in front of the game at that moment, and leaves a small window behind.
+    /// So it is asked for again as soon as the game is in front. Later it is the player who leaves it.
+    pub(crate) fn halte_vollbild(&mut self, dt: f32) {
+        let Some(mut wache) = self.vollbild else { return };
+        let vorn = self.base().get_window().is_some_and(|f| f.has_focus());
+        let ruf = wache.nochmal(dt, self.dunkel.is_some() || self.hinter_vorhang(), self.fenster() == 0, vorn);
+        self.vollbild = ruf.map(|_| wache);
+        if ruf == Some(true) {
+            self.stelle_fenster(0);
+        }
+    }
     pub(crate) fn fenster(&self) -> usize {
         let Some(f) = self.base().get_window() else { return 0 };
         match f.get_mode() {
@@ -97,4 +172,23 @@ impl Spiel {
             }
         }
     }
+}
+#[test]
+fn ein_verlorenes_vollbild_kommt_wieder_wenn_das_spiel_vorn_ist() {
+    let spiel = |laden: f32| {
+        let (mut wache, mut t, mut rufe) = (Vollbild::default(), 0., vec![]);
+        // Lost, something else is in front for five seconds, and the second call is lost as well.
+        while let Some(ruf) = wache.nochmal(0.1, t < laden, rufe.len() > 1, t > laden + 5.) {
+            if ruf {
+                rufe.push((t - laden) as i32);
+            }
+            t += 0.1;
+        }
+        rufe
+    };
+    assert_eq!(spiel(0.), [5, 7]);
+    assert_eq!(spiel(180.), [5, 7], "auch nach drei Minuten Laden");
+    let mut wache = Vollbild::default();
+    assert_eq!(wache.nochmal(3., false, true, true), Some(false), "das volle Bild bleibt in Ruhe");
+    assert!((0..200).filter(|_| wache.nochmal(1., true, false, true) == Some(true)).count() < 8, "wer es nicht will, hat irgendwann Ruhe");
 }

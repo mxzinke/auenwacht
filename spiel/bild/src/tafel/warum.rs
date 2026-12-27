@@ -53,7 +53,7 @@ impl Ankunft {
         };
         let wer = match &halt {
             Some(Haelt::Dach(v)) => v.iter().filter_map(|&id| kopf(id, "schläft in der Halle")).collect(),
-            Some(Haelt::Hunger(v)) => v.iter().filter_map(|&id| kopf(id, "seit Tagen kein Abendessen")).collect(),
+            Some(Haelt::Hunger(v)) => v.iter().filter_map(|&id| kopf(id, "hat schon länger Hunger")).collect(),
             Some(Haelt::Groll(id)) => kopf(*id, "schaut am finstersten").into_iter().collect(),
             _ => vec![],
         };
@@ -100,21 +100,25 @@ impl Werk {
         let komma = |x: f32| format!("{x:.1}").replace(".0", "").replace('.', ",");
         match &a.halt {
             None => {
-                let was = "Dann kommt eine Familie und sucht genau so ein Haus";
+                let was = "Dann kann die nächste Familie einziehen.";
                 z.add_child(&self.bild(bild("grund", "dach"), 32., was));
                 z.add_child(&self.zahl(&a.wann, 18, false, was));
             }
             Some(Haelt::Dach(_)) => {
-                halt(&mut z, "keindach", "Erst die Familie aus der Halle, dann die Fremden");
+                halt(&mut z, "keindach", "Zuerst braucht jede Familie in der Burghalle ein Haus. Danach können neue Familien zuziehen.");
                 self.koepfe(&mut z, &a.wer, 46.);
             }
             Some(Haelt::Hunger(_)) => {
-                halt(&mut z, "hunger", "Leerer Magen spricht sich herum. Solange kommt keiner.");
+                halt(&mut z, "hunger", "Solange eine Familie hungert, zieht niemand zu. Schau nach, wem Essen fehlt.");
                 self.koepfe(&mut z, &a.wer, 46.);
             }
             Some(Haelt::Vorrat) => {
                 let (da, soll) = a.essen;
-                let was = if a.winter { "Essen je Familie. Für die kalten Tage braucht es mehr." } else { "Essen je Familie. Ab dem Strich kann wieder jemand zuziehen." };
+                let was = if a.winter {
+                    "Für den Winter fehlt Essen. Der Strich zeigt den nötigen Vorrat je Familie."
+                } else {
+                    "Für neue Familien fehlt Essen. Der Strich zeigt den nötigen Vorrat je Familie."
+                };
                 halt(&mut z, "hunger", was);
                 z.add_child(&self.latte(da / soll * 0.75, 0.75, 96., 13., TRAEGE, was));
                 let mut l = self.zahl(&format!("{}/{}", komma((da * 10.).floor() / 10.), komma(soll)), 18, false, was);
@@ -122,13 +126,13 @@ impl Werk {
                 z.add_child(&l);
             }
             Some(Haelt::Allein) => {
-                let was = "Seit Tagen kam kein Befehl von der Burg, das spricht sich herum";
+                let was = "Seit Tagen fehlt ein Auftrag von dir. Gib einen, damit wieder Familien zuziehen können.";
                 halt(&mut z, "groll", was);
                 z.add_child(&self.bild(bild("bau", "burg"), 40., was));
             }
             Some(Haelt::Groll(_)) => {
                 let laune = a.laune;
-                let was = "Die Stimmung im Dorf. Links vom Strich fahren Fremde weiter.";
+                let was = "Die Stimmung ist zu schlecht für Zuzug. Prüfe, was die Familien brauchen.";
                 halt(&mut z, "groll", was);
                 z.add_child(&self.latte((laune + 1.) / 2., 0.5, 96., 13., launenfarbe(laune), was));
                 self.koepfe(&mut z, &a.wer, 46.);
@@ -140,7 +144,7 @@ impl Werk {
     pub(super) fn zuzug(&self, a: &Ankunft) -> Gd<HBoxContainer> {
         let mut z = self.zeile(8);
         let leer = a.leer;
-        let was = if leer == 0 { "Kein Haus steht leer, also kommt auch keiner" } else { "So viele Häuser stehen leer" };
+        let was = if leer == 0 { "Für einen Zuzug brauchst du ein freies Wohnhaus." } else { "So viele Wohnhäuser stehen leer." };
         let b = self.bild(bild("bau", "wohnhaus"), 40., was);
         z.add_child(&b);
         z.add_child(&self.zahl(&leer.to_string(), 20, false, was));
@@ -190,7 +194,7 @@ impl Werk {
             z.add_child(&self.spalt(6.));
         }
         let (frei, soll) = (traegt + baut + daheim + rest, regeln::leute::bleibt_frei(welt.haushalte.len()));
-        let was = format!("Am Strich ist Schluss mit Einstellen. {soll} brauchen wir zum Bauen und Tragen.");
+        let was = format!("Lass {soll} Leute zum Bauen und Tragen frei. Der Strich zeigt die Grenze an.");
         z.add_child(&self.latte(frei as f32 / (2 * soll).max(frei) as f32, soll as f32 / (2 * soll).max(frei) as f32, 110., 13., if frei < soll { TRAEGE } else { GELB }, &was));
         z
     }
@@ -199,11 +203,11 @@ impl Werk {
         let mut z = self.zeile(8);
         let mal = welt.bremst(b);
         let was = if mal > 1. {
-            "Stumpf. Jeder Handgriff dauert so viel länger."
+            "Das Werkzeug ist stumpf. Die Zahl zeigt, wie viel länger die Arbeit dauert."
         } else if welt.stumpf(b) {
-            "Stumpf wie ein Löffel. Noch kennt es hier keiner besser."
+            "Das Werkzeug ist stumpf, bremst die Arbeit aber noch nicht."
         } else {
-            "So viel hält das Werkzeug hier noch aus"
+            "Hier siehst du, wie lange das Werkzeug noch hält."
         };
         let w = self.bild(ware(Ware::Werkzeug), 32., was);
         z.add_child(&w);
@@ -223,13 +227,13 @@ impl Werk {
         if !b.eilig || b.waffen {
             return None;
         }
-        let was = "Die Wache geht vor. Danach gibt es wieder Werkzeug.";
+        let was = "Die Schmiede versorgt zuerst die Wache. Danach stellt sie wieder Werkzeug her.";
         let mut z = self.zeile(9);
         let ohne = ohne_spiess(welt);
         if ohne.is_empty() {
             z.add_child(&self.bild(bild("knopf", "helm"), 44., "Helm und Kettenhemd für den Turm"));
         } else {
-            let wer: Vec<Kopf> = ohne.iter().map(|m| (gesicht(m), format!("{} bewacht uns mit bloßen Händen", m.name), Wunsch::Wahl(Wahl::Mensch(m.id)))).collect();
+            let wer: Vec<Kopf> = ohne.iter().map(|m| (gesicht(m), format!("{} fehlt ein Spieß für den Wachdienst.", m.name), Wunsch::Wahl(Wahl::Mensch(m.id)))).collect();
             self.koepfe(&mut z, &wer, 46.);
         }
         z.add_child(&self.text("←", 26, false));
@@ -243,8 +247,8 @@ impl Werk {
         let mut z = self.zeile(8);
         match welt.kueche(b) {
             (_, Some((w, da, soll))) => {
-                let was = "Der Wirt nimmt nur, was übrig ist: von einer Sorte mehr als eins je Familie";
-                let k = self.bild(bild("grund", "hunger"), 32., "Gäste gehen ohne Abendbrot ins Bett und zahlen weniger");
+                let was = "Der Wirt nimmt nur Essen, von dem mehr als eine Portion je Familie übrig ist.";
+                let k = self.bild(bild("grund", "hunger"), 32., "Die Gäste bekommen kein Abendessen und zahlen deshalb weniger.");
                 fehlzeichen(&k.clone().upcast(), 32.);
                 z.add_child(&k);
                 z.add_child(&self.bild(ware(w), 30., was));
@@ -254,7 +258,7 @@ impl Werk {
                 z.add_child(&l);
             }
             (n, _) => {
-                let was = "Abendbrot für die Gäste. Wer satt ist, zahlt mehr.";
+                let was = "Gäste zahlen mehr, wenn sie ein Abendessen bekommen.";
                 z.add_child(&self.bild(bild("grund", "satt"), 32., was));
                 z.add_child(&self.zahl(&n.to_string(), 18, false, was));
             }

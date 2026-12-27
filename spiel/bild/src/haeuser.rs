@@ -129,6 +129,8 @@ pub struct Haeuser {
     /// The piece of a wall that is being handed over, for which site and stage.
     mauerstueck: Option<((u32, u64), (Rohform, Einsaetze))>,
     pub alle: HashMap<u32, Haus>,
+    /// The tents of the first camp: whose, the ground before the doorway, and where it is dark inside.
+    pub zelte: Vec<(u32, Vector3, Vector3)>,
     /// Homes whose firewood stands in a rack beside the wall.
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
@@ -340,6 +342,7 @@ impl Haeuser {
             halb: HashMap::new(),
             mauerstueck: None,
             alle: HashMap::new(),
+            zelte: vec![],
             qualmstoffe: rauch::qualmstoffe(),
             schneestoff,
             gestapelt: Default::default(),
@@ -445,6 +448,12 @@ impl Haeuser {
         let wer: Vec<_> = verschieden(welt, &self.plan).into_iter().filter(|k| !self.formen.contains_key(k) && !self.vorrat.contains_key(k)).collect();
         self.vorrat.extend(landschaft::atem::viele(&wer, |&k| (k, Rohform::neu(k.0, k.1))));
     }
+    /// The tent of a household, or that of the lord for whoever has none: which one it is, its doorway and its dark.
+    pub fn zelt(&self, haushalt: u32) -> Option<(u8, [Vector3; 2])> {
+        let nr = |wer: u32| self.zelte.iter().position(|z| z.0 == wer);
+        let nr = nr(haushalt).or_else(|| nr(crate::lagerplatz::HERR))?;
+        Some((100 + nr as u8, [self.zelte[nr].1, self.zelte[nr].2]))
+    }
     /// What `vorarbeit` has done meanwhile.
     pub fn bringe(&mut self, v: Vorarbeit) {
         (self.vorrat, self.eigene) = v.0.hole().unwrap_or_default();
@@ -455,7 +464,7 @@ impl Haeuser {
         let laeutet = self.horn > 0. && self.horn < STURMLAEUTEN;
         let winter = (0.772..0.97).contains(&welt.jahresgang());
         self.alle.retain(|id, h| {
-            let bleibt = welt.bau(*id).is_some();
+            let bleibt = welt.bau(*id).is_some_and(|b| !crate::lagerplatz::statt_burg(welt, b));
             if !bleibt {
                 neu |= h.licht > 0.;
                 h.knoten.queue_free();
@@ -470,7 +479,7 @@ impl Haeuser {
             self.vorarbeiten(welt);
         }
         let mut mauert = false;
-        for b in &welt.bauten {
+        for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
             let gestalt = self.plan.wehr.1.get(&b.id).copied();
             let eng = self.plan.eng.1.get(&b.id).copied().unwrap_or(0) << 8;
             let stufe = gestalt.map_or(b.stufe as u64 + if b.art == Art::Burg && umbau { UMBAU } else { eng }, |g| g.1);

@@ -19,6 +19,7 @@ layout(push_constant, std430) uniform Wie {
 	float bis;
 	float nah;
 	float fern;
+	float vorn;
 } wie;
 #ifdef WEICH
 layout(set = 0, binding = 0) uniform sampler2D bild;
@@ -37,7 +38,8 @@ layout(rgba16f, set = 0, binding = 1) uniform restrict image2D hin;
 #endif
 // How many points wide it is softened here.
 float weite(float d) {
-	return smoothstep(wie.ab, wie.bis, wie.nah * wie.fern / (wie.nah + d * (wie.fern - wie.nah))) * wie.gross_weich;
+	float m = wie.nah * wie.fern / (wie.nah + d * (wie.fern - wie.nah));
+	return max(smoothstep(wie.ab, wie.bis, m), wie.vorn > 0. ? 1. - smoothstep(wie.vorn * .35, wie.vorn, m) : 0.) * wie.gross_weich;
 }
 float weite_bei(ivec2 p) {
 #ifdef EINFACH
