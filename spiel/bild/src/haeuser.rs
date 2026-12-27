@@ -127,7 +127,7 @@ pub struct Haeuser {
     pub gestapelt: std::collections::HashSet<u32>,
     waren: Waren,
     hausrat: crate::hausrat::Hausrat,
-    qualmstoffe: [Gd<ShaderMaterial>; 6],
+    qualmstoffe: [Gd<ShaderMaterial>; rauch::FAHNEN.len()],
     schneestoff: Gd<ShaderMaterial>,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,

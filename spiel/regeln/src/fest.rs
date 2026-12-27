@@ -88,6 +88,9 @@ pub struct Feier {
     pub laeuft: bool,
     /// When everybody cheered.
     pub hoch: Option<f64>,
+    /// The great fire burns, and until then somebody lays on: johanni.rs.
+    #[serde(default)]
+    pub feuer: Option<f64>,
     /// It is over, the last ones take down what stands there.
     #[serde(default)]
     pub raeumt: bool,
@@ -165,7 +168,7 @@ impl Welt {
         let neu = Some(festzeit((ab / TAG as f64) as u32));
         let altes = rest.as_ref().is_some_and(|f| f.zeit.is_some() && f.zeit != neu && !f.dinge.is_empty());
         let zeit = if altes { neu } else { rest.as_ref().map_or(neu, |f| f.zeit) };
-        let (dinge, musik) = rest.map_or((vec![], ort), |f| (f.dinge, f.musik));
+        let (dinge, musik, feuer) = rest.map_or((vec![], ort, None), |f| (f.dinge, f.musik, f.feuer));
         self.feier = Some(Feier {
             id: self.naechste,
             anlass,
@@ -181,6 +184,7 @@ impl Welt {
             gebracht: 0,
             laeuft: false,
             hoch: None,
+            feuer,
             raeumt: false,
             altes,
             trupp: vec![],
@@ -302,7 +306,7 @@ impl Welt {
         self.holz_knapp() && self.arbeitszeit() && m.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.art == crate::Art::Holzfaeller)
     }
     /// Who comes. The guards stay at their post, the sick in bed, and who mourns does not dance.
-    fn gast(&self, m: &Mensch) -> bool {
+    pub(crate) fn gast(&self, m: &Mensch) -> bool {
         !m.krank && m.tot.is_none() && !self.ist_wache(m) && self.haushalt(m.haushalt).is_none_or(|h| h.trauer < 0.6 && !h.koffer)
     }
     /// How many of those who could come are there.
@@ -327,6 +331,7 @@ impl Welt {
             }
         }
         self.festbau_sekunde();
+        self.johannisfeuer();
         let Some(f) = self.feier.clone() else { return };
         if f.baut_ab() {
             let leer = f.dinge.iter().all(|a| a.geholt == 0 && a.leiter.is_none());
@@ -344,6 +349,7 @@ impl Welt {
                     f.dinge.clear();
                     f.trupp.clear();
                     f.altes = false;
+                    f.feuer = None;
                 } else if zeit >= f.ab {
                     f.ab += spaeter;
                 }
@@ -600,7 +606,7 @@ impl Welt {
         let r = 2.3 + (m.id % 4) as f32 * 0.85 + (self.leute.len() / 60) as f32;
         let mut w = m.id as f32 * 2.4 + self.zufall.zahl();
         // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
-        let luftig = |w: &Welt, o: Ort| (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
+        let luftig = |w: &Welt, o: Ort| !w.zu_heiss(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4);
         let mut ort = um(platz, w, r);
         for _ in 0..16 {
             if luftig(self, ort) && self.frei_fuer(m.id, ort) {
@@ -630,7 +636,7 @@ impl Welt {
             let n = self.zufall.unter(4);
             for k in 0..=n {
                 let o = um(platz, w + k as f32 * 0.9, KREIS + 1. - (k % 2) as f32);
-                if self.karte.frei(o) {
+                if self.karte.frei(o) && !self.zu_heiss(o) {
                     p.push_back(Tun::Renn(o));
                 }
             }

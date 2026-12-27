@@ -61,8 +61,9 @@ pub fn gehoben(welt: &Welt, m: &regeln::leute::Mensch) -> Option<Festlast> {
         Wirkung::Stube(_, Kunst::Fertig) => Festlast::Teppich,
         Wirkung::Festleiter(.., false) => Festlast::Leiter,
         Wirkung::Abbauen(id, k) => {
-            let a = welt.feier.as_ref().filter(|f| f.id == *id)?.dinge.get(*k as usize)?;
-            *a.was.lasten().get((a.geholt as usize).checked_sub(1)?)?
+            let f = welt.feier.as_ref().filter(|f| f.id == *id)?;
+            let a = f.dinge.get(*k as usize)?;
+            f.last(a, a.geholt.checked_sub(1)?)?
         }
         _ => return None,
     })
@@ -137,12 +138,12 @@ impl Festplatz {
     pub fn zeige(&mut self, welt: &Welt) {
         let mut soll: HashMap<(usize, u8), (&'static str, Transform3D)> = HashMap::new();
         let auf = |o: Ort, h: f32| Vector3::new(o[0], welt.land.y(o) + h, o[1]);
-        for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate() {
+        for (k, (f, a)) in welt.feier.iter().flat_map(|f| f.dinge.iter().map(move |a| (f, a))).enumerate() {
             let lasten = a.was.lasten();
             // The dressed one takes a moment to be there.
             let fest = if a.was == Festding::Tanne && a.stand < 0.03 { 0 } else { a.was.verbaut(a.stand) };
             for nr in fest..a.geholt.min(lasten.len() as u8) {
-                let was = lastbild(lasten[nr as usize]);
+                let Some(was) = f.last(a, nr).map(lastbild) else { continue };
                 let o = welt.ablage(a, nr + 1);
                 let (hoch, liegt) = match was {
                     "stamm" => (0.27, true),

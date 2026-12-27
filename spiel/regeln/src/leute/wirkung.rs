@@ -236,6 +236,7 @@ impl Welt {
             Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
             Wirkung::Festbau(..) | Wirkung::Festheben(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
+            Wirkung::Zuenden(id) => self.entzuendet(id),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
             Wirkung::Arme(id) => self.arme(m, id),

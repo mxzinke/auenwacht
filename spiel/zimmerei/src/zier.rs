@@ -91,9 +91,11 @@ pub enum Zier {
     Erntegaben,
     Kranzpfahl,
     Grossfeuer,
+    /// What the great fire leaves behind.
+    Grossasche,
 }
 impl Zier {
-    pub const ALLE: [Self; 76] = [
+    pub const ALLE: [Self; 77] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -102,6 +104,7 @@ impl Zier {
         Erntegaben,
         Kranzpfahl,
         Grossfeuer,
+        Grossasche,
         Tenne,
         Misthaufen,
         Herrenbanner,
@@ -241,7 +244,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Erntekrone => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
-        Grossfeuer => [2.3, 2.3],
+        Grossfeuer => [2.4, 2.4],
+        Grossasche => [2., 2.],
         Blumenzuber | Tannenzuber => [0.82, 0.82],
         Futterheu => [1.5, 1.3],
         Prellstein => [0.4, 0.4],
@@ -314,6 +318,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Erntegaben => festzeit::erntegaben(w),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
+            Grossasche => festzeit::grossasche(w),
             Blumenzuber => platz::zuber(w, o, true),
             Tannenzuber => platz::zuber(w, o, false),
             Futterheu => dorf::futterheu(w, o),
