@@ -45,7 +45,7 @@ const ARTEN: [Art; 6] = [
     Art { was: Brennt::Korb,   zungen: 8,  weit: [0.13, 0.13], hoch: 0.70, breit: 0.15, mitte: 1.2, funken: 7,  frei: 1.,  neigt: 0., bis: 120., bett: Some([0.28, 0.9, 0.85]) },
     Art { was: Brennt::Fackel, zungen: 5,  weit: [0.03, 0.03], hoch: 0.36, breit: 0.09, mitte: 1.2, funken: 5,  frei: 1.,  neigt: 1., bis: 160., bett: None },
     Art { was: Brennt::Gross,  zungen: 26, weit: [0.62, 0.62], hoch: 2.60, breit: 0.42, mitte: 1.4, funken: 34, frei: 1.,  neigt: 0., bis: 260., bett: Some([1.25, 3.4, 3.8]) },
-    Art { was: Brennt::Dach,   zungen: 11, weit: [0.60, 0.50], hoch: 1.05, breit: 0.30, mitte: 1.3, funken: 9,  frei: 1.,  neigt: 0., bis: 320., bett: None },
+    Art { was: Brennt::Dach,   zungen: 8,  weit: [0.60, 0.50], hoch: 1.65, breit: 0.31, mitte: 1.5, funken: 9,  frei: 1.,  neigt: 0., bis: 320., bett: None },
 ];
 /// Steps a tongue is bent in.
 const STUFEN: usize = 5;

@@ -26,11 +26,11 @@ void vertex() {
 	vec3 quer = cross(hin, CAMERA_POSITION_WORLD - o);
 	quer /= max(length(quer), .001);
 	if (los.y < .5) {
-		// A low fire has fewer tongues, and shorter ones.
-		float da = smoothstep(0., .45, lohe.x * 1.45 - UV2.x);
+		// A low fire has fewer tongues, and shorter ones. So has one in the rain.
+		float da = smoothstep(0., .45, lohe.x * (1. - .32 * nass) * 1.45 - UV2.x);
 		float t = TIME * (1. + .3 * kraft) + nr * 40.;
-		float h = hoch * mass * da * (.74 + .17 * sin(t * (4.3 + 3. * nr)) + .15 * sin(t * (9.1 - 2. * nr) + 2.)) * (1. - .28 * nass) * (1. - .1 * kraft);
-		float b = breit * mass * (.45 + .55 * da) * (1. - .22 * nass) * step(.01, da);
+		float h = hoch * mass * da * (.74 + .17 * sin(t * (4.3 + 3. * nr)) + .15 * sin(t * (9.1 - 2. * nr) + 2.)) * (1. - .12 * nass) * (1. - .1 * kraft);
+		float b = breit * mass * (.45 + .55 * da) * step(.01, da);
 		o += (hin * UV.y - auf * .06) * h + quer * UV.x * b;
 		o.xz += (zug * .42 + vec2(sin(t * 3.1), cos(t * 2.7)) * .07) * h * UV.y * UV.y;
 		// Towards the eye along the line of sight: it stays where it is seen, and no slope cuts into it.
@@ -69,7 +69,8 @@ void fragment() {
 		a = smoothstep(1., .35, dot(q, q));
 		farbe = mix(vec3(3., 1.05, .10), vec3(1.8, .25, .02), alter);
 	}
-	ALBEDO = farbe;
+	// Under a sky full of rain the whole picture is held brighter, and the fire would turn pale.
+	ALBEDO = farbe * mix(vec3(1.), vec3(.82, .56, .45), regen);
 	PREMUL_ALPHA_FACTOR = a;
 	// It covers a little less than it shines: by day it has a body, by night it glows.
 	ALPHA = a * .9;
