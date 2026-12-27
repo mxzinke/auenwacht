@@ -109,12 +109,10 @@ pub struct Haeuser {
     pub rammstoss: Option<(u32, f32)>,
     /// The castle and the church as the rain knows them.
     hochstand: Vec<(u32, usize)>,
-    /// How hard it blows, for whatever hangs free.
-    pub wind: f32,
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
-    /// How hard it blows, for the hook of the crane in the quarry.
+    /// How hard it blows, for the hook in the quarry and the basket at the gallery.
     pub wind: f32,
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
@@ -320,7 +318,6 @@ impl Haeuser {
             rammstoss: None,
             wind: 0.6,
             hochstand: vec![],
-            wind: 0.,
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
