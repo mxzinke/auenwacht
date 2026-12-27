@@ -59,6 +59,8 @@ pub const FANGKORB: Ort = [0.169, 2.76];
 pub const LEERGUT: Ort = [-0.93, 2.2];
 /// The bench of a stage: its middle, and half of it. Built there in zimmerei/fischerei.rs.
 pub const FISCHBANK: [Ort; 2] = [[0.88, 1.78], [0.42, 0.44]];
+/// Middle, head and foot of the steps at the end of the stage. Drawn in zimmerei/fischerei.rs.
+pub(crate) const STIEGE: [f32; 3] = [0.05, 3.4, 4.3];
 /// The way out to the farther angler: past the bench and round the basket behind him.
 const STEGWEG: [Ort; 3] = [[-0.1, 1.05], [-0.1, 2.3], [0.75, 2.75]];
 /// So far before the feet the hands set down a basket.
@@ -235,7 +237,8 @@ impl Bau {
             let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
             match [d[0] * c - d[1] * s, d[0] * s + d[1] * c] {
                 [_, z] if z < 1.5 => 0,
-                [x, z] if x > 0.4 && z > 2.3 => 3,
+                [_, z] if z < 2.3 => 1,
+                [x, _] if x > 0.4 => 3,
                 _ => 2,
             }
         };
@@ -269,6 +272,21 @@ impl Bau {
     }
 }
 impl Welt {
+    pub(crate) fn fischbaenke(&self) -> Vec<(Ort, f32)> {
+        self.bauten.iter().filter(|b| b.art == Fischer && b.fertig()).map(|b| (b.welt(FISCHBANK[0]), b.dreh)).collect()
+    }
+    /// Where nobody lingers on a stage: beside the bench, where the others have to pass, and half over its edge.
+    pub(crate) fn am_steg_im_weg(&self, o: Ort) -> bool {
+        let [mitte, halb] = FISCHBANK;
+        self.bauten.iter().any(|b| {
+            b.art == Fischer && {
+                let (s, c) = b.dreh.sin_cos();
+                let d = [o[0] - b.ort[0], o[1] - b.ort[1]];
+                let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+                x.abs() < 1.9 && z.abs() < 4. && ((z - mitte[1]).abs() < halb[1] + 0.4 || x.abs() > 1.3)
+            }
+        })
+    }
     /// Every door and every place where somebody has to stand for his work.
     pub(crate) fn arbeitsorte(&self) -> Vec<Ort> {
         let mut v = vec![];

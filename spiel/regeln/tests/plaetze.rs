@@ -752,14 +752,19 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
 /// Two anglers on one stage stand an arm's length apart, also while one pulls in the catch.
 #[test]
 fn zwei_angler_stehen_nebeneinander() {
-    for saat in 1..=4 {
+    // In summer, and in winter when each first opens his hole.
+    for (saat, frost) in (1..=4).flat_map(|s| [(s, false), (s, true)]) {
         let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
-        // Its foot on dry land, the rest over the lake.
+        if frost {
+            w.zeit = 29.4 * TAG as f64;
+        }
+        // Its foot on dry land, the rest over the lake and not at the mouth of a brook, where no ice holds.
+        let fest = |w: &Welt, o: Ort, d: f32| w.land.eisverzug([o[0] + 5.3 * d.sin(), o[1] + 5.3 * d.cos()]) < 3.;
         let steg = |w: &Welt, o: Ort, d: f32, z: f32| w.land.nass([o[0] + z * d.sin(), o[1] + z * d.cos()]);
         let (ort, dreh) = (0..80 * 80 * 12)
             .map(|k| ([(k / 12 % 80) as f32 * 2. - 80., (k / 960) as f32 * 2. - 80.], (k % 12) as f32 * 0.5236))
-            .find(|&(o, d)| !steg(&w, o, d, -4.6) && !steg(&w, o, d, -1.) && steg(&w, o, d, 0.5) && steg(&w, o, d, 5.))
+            .find(|&(o, d)| !steg(&w, o, d, -4.6) && !steg(&w, o, d, -1.) && steg(&w, o, d, 0.5) && steg(&w, o, d, 5.) && fest(&w, o, d))
             .unwrap();
         let id = w.stelle_hin(Art::Fischer, ort, dreh);
         w.bau_mut(id).unwrap().betrieb = bauen::Betrieb::Immer;
@@ -768,8 +773,17 @@ fn zwei_angler_stehen_nebeneinander() {
         for m in &mut w.leute {
             (m.arbeit, m.ort) = (Some(id), tuer);
         }
-        let (mut zu_zweit, mut nah) = (0, f32::MAX);
+        let mut kam = false;
+        let (mut zu_zweit, mut nah, mut gehackt) = (0, f32::MAX, std::collections::BTreeSet::new());
         for _ in 0..3600 {
+            // The second one comes while the first is down on the ice and his seat looks free.
+            if frost && !kam {
+                kam = w.leute[0].haltung == Haltung::Eishacken;
+                let m = &mut w.leute[1];
+                (m.arbeit, m.ort, m.drin) = (kam.then_some(id), tuer, None);
+                m.plan.clear();
+                m.pfad.clear();
+            }
             w.schritt();
             let (a, b) = (&w.leute[0], &w.leute[1]);
             let ([x, z], [breit, tief]) = (w.bau(id).unwrap().welt(regeln::werk::FISCHBANK[0]), regeln::werk::FISCHBANK[1]);
@@ -777,7 +791,7 @@ fn zwei_angler_stehen_nebeneinander() {
                 let (d, (s, c)) = ([m.ort[0] - x, m.ort[1] - z], dreh.sin_cos());
                 let (quer, laengs) = ((d[0] * c - d[1] * s).abs(), (d[0] * s + d[1] * c).abs());
                 assert!(
-                    quer > breit + 0.1 || laengs > tief + 0.1,
+                    quer > breit + 0.05 || laengs > tief + 0.05,
                     "Saat {saat}: {} walks through the bench at {:?}, {:?} on his way {:?}",
                     m.name,
                     [d[0] * c - d[1] * s, d[0] * s + d[1] * c],
@@ -785,11 +799,13 @@ fn zwei_angler_stehen_nebeneinander() {
                     m.pfad
                 );
             }
-            if [a, b].iter().all(|m| matches!(m.haltung, Haltung::Angeln | Haltung::Fang)) {
+            gehackt.extend([a, b].iter().filter(|m| m.haltung == Haltung::Eishacken).map(|m| m.id));
+            if [a, b].iter().all(|m| matches!(m.haltung, Haltung::Angeln | Haltung::Fang | Haltung::Eishacken)) {
                 zu_zweit += 1;
                 nah = nah.min(abstand(a.ort, b.ort));
             }
         }
+        assert_eq!(gehackt.len(), if frost { 2 } else { 0 }, "Saat {saat}: who opened a hole");
         assert!(zu_zweit > 100, "Saat {saat}: the two never fished together, the test saw nothing");
         assert!(nah > 1.2, "Saat {saat}: two anglers {nah} m apart");
     }

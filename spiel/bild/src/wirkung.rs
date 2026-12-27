@@ -251,6 +251,11 @@ impl Wirkung {
             self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.032);
         }
     }
+    fn schwimmer(&self, bei: Vector3) -> Option<Vector3> {
+        let alle = self.wurzel.get_tree().get_nodes_in_group("schwimmer");
+        let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
+        orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
+    }
     pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
         use regeln::leute::{Fuhre, Haltung};
         use regeln::natur::Natur;
@@ -301,7 +306,11 @@ impl Wirkung {
                 self.sende(Staub::Weg, q, Vector3::UP * 0.12 - vor * 0.10, 1.25, 0.3 + breit * 0.64);
             }
             if m.haltung == Haltung::Angeln && lauf % 90 == 0 {
-                let mut q = p + vor * 2.15;
+                // Where the float lies, not where a rod of average length would end.
+                let mut q = p + vor * 1.8;
+                if let Some(s) = self.schwimmer(q) {
+                    q = s;
+                }
                 if welt.land.y([q.x, q.z]) < 0. && welt.eisdicke([q.x, q.z]) <= 0. {
                     q.y = 0.02;
                     self.spritze(q);

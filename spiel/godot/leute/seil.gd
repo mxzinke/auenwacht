@@ -34,6 +34,7 @@ func _ready() -> void:
     boje.top_level=true
     boje.visibility_range_end=60.
     add_child(boje)
+    boje.add_to_group("schwimmer")
     uhr=get_instance_id()%97
   RenderingServer.frame_pre_draw.connect(spannen)
 

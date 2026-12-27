@@ -206,7 +206,9 @@ impl Welt {
                 p.push_back(Tun::Tu(Haltung::Setzen, 6., Wirkung::Setzling(ort)));
             }
             Weise::Angeln => {
-                let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151]))) else { return false };
+                // Whoever is down on the ice comes back to his seat.
+                let kommt = |o: Ort| self.leute.iter().any(|x| x.id != m.id && x.plan.iter().any(|t| matches!(t, Tun::Eis(z, _) if abstand(*z, o) < 0.1)));
+                let Some(i) = (0..2).find(|&i| self.frei_fuer(m.id, platz([ANGLER[i], 3.151])) && !kommt(platz([ANGLER[i], 3.151]))) else { return false };
                 let x = ANGLER[i];
                 self.leerer_korb(b, p);
                 p.push_back(Tun::Geh(platz([x, 3.151])));
@@ -214,10 +216,12 @@ impl Welt {
                 let eis = self.eis_haelt(loch, 90.);
                 if eis && b.loch[i] != self.tag() + 1 {
                     // Overnight it has frozen over: down onto the ice and open it again.
-                    p.push_back(Tun::Eis(platz([x, 4.5]), Haltung::Gehen));
+                    let [mitte, oben, unten] = crate::werk::STIEGE;
+                    let stiege = [platz([mitte, oben]), platz([mitte, unten])];
+                    p.extend(stiege.into_iter().chain([platz([x, 4.5])]).map(|o| Tun::Eis(o, Haltung::Gehen)));
                     p.push_back(Tun::Schau(loch));
                     p.push_back(Tun::Tu(Haltung::Eishacken, 12.8 * zaeh, Wirkung::Eisloch(id, i as u8)));
-                    p.push_back(Tun::Eis(platz([x, 3.151]), Haltung::Gehen));
+                    p.extend(stiege.into_iter().rev().chain([platz([x, 3.151])]).map(|o| Tun::Eis(o, Haltung::Gehen)));
                 }
                 p.push_back(Tun::Schau(platz([x, 12.])));
                 let geduld = match eis {

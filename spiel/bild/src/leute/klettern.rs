@@ -58,13 +58,17 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     }
     // On the stage over the water one walks on boards.
     for b in welt.bauten.iter().filter(|b| b.art == Art::Fischer) {
-        if b.drin(m.ort, 0.2) {
-            if let Some(h) = haeuser.alle.get(&b.id) {
-                let steg = h.plan.bau.plaetze.iter().find(|p| p.name == "angeln").map_or(0.4, |p| p.ort[1]);
-                // One step down at its end, where the ice begins.
-                let vorn = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
-                let kante = if welt.eis.dick > 0. { ((vorn.z - 3.9) / 0.35).clamp(0., 1.) } else { 0. };
-                return boden.max((h.lage.origin.y + steg) * (1. - kante));
+        if b.drin(m.ort, 0.5)
+            && let Some(h) = haeuser.alle.get(&b.id)
+        {
+            let vorn = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
+            if let Some(y) = zimmerei::fischerei::stiege([vorn.x, vorn.z]) {
+                return boden.max(h.lage.origin.y + y);
+            }
+            if b.drin(m.ort, 0.2) {
+                // Who leaves the ice elsewhere climbs over the edge.
+                let kante = if welt.eis.dick > 0. { ((vorn.z - 3.5) / 0.3).clamp(0., 1.) } else { 0. };
+                return boden.max((h.lage.origin.y + zimmerei::fischerei::DECK) * (1. - kante));
             }
         }
     }

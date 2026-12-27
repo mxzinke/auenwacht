@@ -15,6 +15,14 @@ pub const ANSTRICH: [V; 4] = [V(0.1, 0.34, 0.5), V(0.62, 0.13, 0.06), V(0.15, 0.
 const PFAEHLE: [f32; 4] = [0.24, 1.05, 1.05, 0.7];
 /// The foot of the bench for the full baskets. The rules lead everybody round it: FISCHBANK in regeln/werk.rs.
 const BANK: V = V(0.88, DECK, 1.78);
+/// Steps from the end of the stage into the water, in winter onto the ice. The rules send everybody down here: STIEGE in regeln/werk.rs.
+const STIEGE: [f32; 2] = [0.05, 3.5];
+const TRITT: [f32; 2] = [0.15, 0.18];
+/// How high the foot stands on them, or none beside them.
+pub fn stiege([x, z]: [f32; 2]) -> Option<f32> {
+    let t = (z - STIEGE[1]) / TRITT[0];
+    ((x - STIEGE[0]).abs() < 0.5 && (0. ..6.).contains(&t)).then(|| DECK - TRITT[1] * t)
+}
 /// Half its width, and where the pairs stand along it.
 fn pfahl([b, t]: [f32; 2], i: usize) -> (f32, f32) {
     (b / 2. - 0.192, (t - 0.39) * (i as f32 / 3. - 0.5))
@@ -65,6 +73,14 @@ pub fn steg(w: &mut Werk, bau: &mut Bau) {
                 w.block(0.261 + 0.327 * j as f32 / n as f32, Brett, c, V((von + bis) * 0.5, 0.242 + hoch, z), V(bis - von, 0.118, t / n as f32 - 0.014));
             }
         }
+    }
+    let fuss = V(STIEGE[0], DECK, STIEGE[1]);
+    for r in [-0.27, 0.27] {
+        w.brett(0.62, EICHE, fuss + V(r, -0.12, -0.02), fuss + V(r, -0.12 - 6. * TRITT[1], 6. * TRITT[0]), 0.075);
+    }
+    for j in 1..=6 {
+        let c = HOLZ * w.los.zw(0.7, 1.1);
+        w.block(0.63 + 0.005 * j as f32, Brett, c, fuss + V(0., -TRITT[1] * j as f32 - 0.025, TRITT[0] * (j as f32 - 0.4)), V(0.5, 0.05, 0.19));
     }
     // The net hangs to dry over the edge, between two posts.
     let p = V(-pfahl(bau.mass, 0).0, DECK, 0.);
