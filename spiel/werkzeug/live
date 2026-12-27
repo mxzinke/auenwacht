@@ -136,7 +136,7 @@ def oeffne(st):
     PID.write_text(str(p.pid))
     ab = time.time()
     while not OHR.exists():
-        if p.poll() is not None or time.time() - ab > 240:
+        if p.poll() is not None or time.time() - ab > 900:
             sys.exit("Das Spiel ging nicht auf:\n" + LOG.read_text()[-1500:])
         time.sleep(0.05)
 

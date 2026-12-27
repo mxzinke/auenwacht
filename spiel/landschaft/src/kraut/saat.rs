@@ -266,7 +266,7 @@ impl Ernte {
             let [x, v] = [i / (2 * WEIT), i % (2 * WEIT)].map(|k| (k as f32 - WEIT as f32 + 0.5) * KACHEL);
             let mitte = ort(land, [x, v]);
             arten.push((WIESE, 101., saee(mitte, &wiese(orte))));
-            for (a, bis) in [(FELS, 271.), (BLOCK, 271.), (BUSCH, 161.), (SCHILF, 201.), (SEEROSE, 201.), (STEIN, 96.), (FARN, 89.), (HOLZ, 89.)] {
+            for (a, bis) in [(FELS, 271.), (BLOCK, 271.), (BUSCH, BUSCH_NAH), (SCHILF, 201.), (SEEROSE, 201.), (STEIN, 96.), (FARN, 89.), (HOLZ, 89.)] {
                 arten.push((a, bis, saee(mitte, &[(0, &orte[a])])));
             }
         }

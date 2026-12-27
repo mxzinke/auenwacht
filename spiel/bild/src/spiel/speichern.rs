@@ -46,10 +46,6 @@ impl Spiel {
         let Some(i) = self.tisch().wohin(warum) else { return Ok(false) };
         let schont = if let Anlass::Laden(j) = warum { Some(j) } else { None };
         ablage().sichere(i, &self.welt, &self.blickzettel(), schont)?;
-        // Noted once, for the saves are written over.
-        if self.welt.tag() + 1 >= KENNERTAG && einstellung("spiel", "kenner").is_none() {
-            merke("spiel", "kenner", 1.);
-        }
         Ok(true)
     }
     /// Before anything that takes the village off the table. False: it could not be saved, the player stays in it and is asked.
@@ -110,6 +106,10 @@ impl Spiel {
     /// Another village is on the table: nothing that was known about the last one holds.
     pub(crate) fn neues_dorf(&mut self, partie: Partie) {
         (self.partie, self.verzichtet, self.ungesichert) = (partie, false, None);
+        // Whatever the rank allows may be built from the first day on. The steward only advises.
+        if partie == Partie::Eigene {
+            self.welt.kenner = true;
+        }
         self.merkzettel.clear();
         (self.netz, self.netzbote, self.vermesser) = (Default::default(), None, None);
         (self.vor_der_nacht, self.nachtwort) = (None, None);
@@ -143,7 +143,7 @@ impl Spiel {
             Err(e) => {
                 godot_warn!("dorf-{i}.json: {e}");
                 self.doch_nicht();
-                return self.rufe("Den Spielstand kann ich nicht lesen. Nimm einen anderen.");
+                return self.rufe("Dieser Spielstand lässt sich nicht laden. Wähle einen anderen.");
             }
         };
         let blick = ablage().kopf(i).map_or(String::new(), |k| k.blick);

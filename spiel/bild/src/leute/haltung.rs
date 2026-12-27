@@ -209,7 +209,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         };
         (clip, haelt) = (format!("{art}_festfackel_{tut}"), "");
     }
-    if m.gegner.is_none() && setzling::traegt(m) {
+    if m.gegner.is_none() && (setzling::traegt(m) || crate::lagerplatz::traegt(m)) {
         clip = format!("{art}_{}", if m.tempo > 0. && !halt { "gehen_arme" } else { "halten" });
         haelt = "";
     }

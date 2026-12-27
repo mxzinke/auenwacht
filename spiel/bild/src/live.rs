@@ -11,6 +11,8 @@
 //!   kirche STAGE [SHARE] [hoch] [krumm] [vogt|meister] [geruest]   the church with that many parts done (0-6); with SHARE (0-1) the
 //!                      masons are that far with the next one. The words are what was decided on the way; geruest: the scaffold of
 //!                      the part before still stands. Needs a village with a church
+//!   lagerplatz TENTS [LOAD] [CASTLE]   the camp of the first days before the gate, the castle only as far as that (0-1); without a number
+//!                      the castle stands and the camp is taken away piece by piece
 //!   leg NAME,NAME… X Z TURN [GAP] [HIGH]   lays out shapes of geraete.glb and waren.glb by name, side by side on the ground, their
 //!                      fronts towards TURN as in sicht. HIGH: on a table of this height, 0.9 is what sicht looks at; from 2 without
 //!                      the table, to see them from below. Without a name they are gone
@@ -420,6 +422,13 @@ impl Spiel {
                     b.verbaut[w] = (n as f32 * b.fortschritt).ceil() as u16;
                     b.lager[w] = n - b.verbaut[w];
                 }
+            }
+            "lagerplatz" => {
+                // A camp before the gate though the castle stands: so many tents, so much of the load, the castle built so far.
+                let w = &mut self.welt;
+                let da = z.len() > 1;
+                w.bauten[0].fortschritt = if da { zahl(3).clamp(0., 1.) } else { 1. };
+                lagerplatz::stelle_probe(da.then(|| lagerplatz::probe(w, zahl(1) as usize, z.get(2).map_or(1., |_| zahl(2)))));
             }
             "leg" => {
                 let mut n = Node3D::new_alloc();

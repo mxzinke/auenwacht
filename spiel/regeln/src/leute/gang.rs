@@ -56,6 +56,7 @@ impl Welt {
         let kind = m.hand.and_then(|k| self.wer(k)).map(|k| k.ort);
         let dieb = self.ist_dieb(m);
         let (buehne, baenke) = (self.buehne(), self.fischbaenke());
+        let uhr = self.uhr();
         let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
         let weg = crate::platz::Weg {
             land: &mut self.land,
@@ -65,7 +66,7 @@ impl Welt {
             vor: &self.leute,
             nach: &[],
             nass: self.nass,
-            regen: crate::wetter::schuettet(self.zeit),
+            regen: crate::wetter::schuettet(uhr),
             buehne,
             baenke: &baenke,
             offen,
@@ -90,6 +91,7 @@ impl Welt {
         use std::f32::consts::{PI, TAU};
         let buehne = self.buehne();
         let weit = dt * if m.hand.is_some() { 1.6 } else { crate::platz::wendig(m) };
+        let uhr = self.uhr();
         let mut weg = crate::platz::Weg {
             land: &mut self.land,
             karte: &self.karte,
@@ -98,7 +100,7 @@ impl Welt {
             vor: &self.leute,
             nach: &[],
             nass: self.nass,
-            regen: crate::wetter::schuettet(self.zeit),
+            regen: crate::wetter::schuettet(uhr),
             buehne,
             baenke: &[],
             offen: false,
@@ -132,8 +134,9 @@ impl Welt {
         // Past a corner without a stop.
         if m.pfad.len() > 1 && abstand(m.ort, z) < 0.12f32.max(m.tempo * dt * 1.1) {
             m.pfad.pop();
-            m.rest = f32::MAX;
             z = m.pfad[m.pfad.len() - 1];
+            // The way looked for at a fence begins where one stands: patience runs on, or he would turn back there for ever.
+            m.rest = if m.stau > 25 { abstand(m.ort, z) } else { f32::MAX };
         }
         // The gate is shut: knock, and wait for the leaf to give way.
         if let Some(t) = weg.tore.iter().find(|t| t.haelt_auf(m)) {
