@@ -833,16 +833,15 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier, sorte: u64) {
     let m = V(0., r + 0.156, z);
     for j in if hand { &[0.][..] } else { &[-0.585, 0.585] } {
         let p = V(0., r, z + j);
-        let achse = |w: &mut Werk| {
-            w.rund(0.18, Balken, EICHE, -X * (x + 0.234), X * (x + 0.234), 0.076);
-            for s in [-1., 1.] {
-                w.lokal(X * ((x + 0.162) * s), -Z, |w| gewerbe::wagenrad(w, X * 0., r, 0.18));
+        w.rund(0.18, Balken, EICHE, p - X * (x + 0.234), p + X * (x + 0.234), if hand { 0.05 } else { 0.07 });
+        // Each wheel turns for itself: in a bend the outer one has further to go.
+        for s in [-1., 1.] {
+            let (o, rad) = (p + X * ((x + 0.162) * s), |w: &mut Werk| w.lokal(X * 0., -Z, |w| gewerbe::wagenrad(w, X * 0., r, 0.18)));
+            if let Some(b) = bau.as_deref_mut() {
+                w.dreh(b, o, X, rad);
+            } else {
+                w.lokal(o, X, rad);
             }
-        };
-        if let Some(b) = bau.as_deref_mut() {
-            w.dreh(b, p, X, achse);
-        } else {
-            w.lokal(p, X, achse);
         }
         if w.nah {
             w.block(0.27, Balken, EICHE, p + Y * 0.082, V(2. * x, 0.117, 0.136));
@@ -873,7 +872,9 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier, sorte: u64) {
             w.block(0.58, Brett, HOLZ, m + Y * y + Z * (s * t), V(x * 2., h, 0.082));
             let n = 4;
             for j in 0..n {
-                w.block(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32), V(0.074, 0.62 / n as f32, 2. * t));
+                // Laid along the cart, or their grain stands upright.
+                let q = p + Y * (0.067 + 0.653 * (j as f32 + 0.5) / n as f32);
+                w.balken(0.54, Brett, HOLZ * (1. - 0.067 * j as f32), q - Z * t, q + Z * t, 0.62 / n as f32, 0.074);
             }
         }
         if hand {

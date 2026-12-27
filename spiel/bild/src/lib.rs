@@ -40,6 +40,7 @@ mod hof;
 #[cfg(test)]
 mod jahreslauf;
 mod kamera;
+mod karren;
 mod kirche;
 mod klickprobe;
 mod lampen;

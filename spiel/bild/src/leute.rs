@@ -716,7 +716,7 @@ impl Leute {
             }
             let nah = f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);
             f.packt_an(m, welt, dt * tempo);
-            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
+            if (regt || zeigt && f.frisch) && (f.offen != 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
                 crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }

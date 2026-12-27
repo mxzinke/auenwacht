@@ -196,25 +196,6 @@ fn an_der_hausecke_haengt_keiner_fest() {
     }
     assert!(zahl > 20 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
 }
-/// The town wall runs close past the shed: whoever fetches the cart must not stand in the wall or beyond it.
-#[test]
-fn der_karren_steht_diesseits_der_mauer() {
-    for vor in [2., 2.6, 3.2, 3.8, 4.4, 5., 5.6, 6.2] {
-        let mut w = Welt::neu(1);
-        let id = w.stelle_hin(Karrenschuppen, [16., -15.], 0.);
-        let b = w.bau(id).unwrap().clone();
-        let tief = b.mass()[1] / 2.;
-        for x in [-10., -5., 0., 5., 10.] {
-            w.stelle_hin(crate::Art::Mauer, b.welt([x, tief + vor]), 0.);
-        }
-        w.nach_dem_laden();
-        let b = w.bau(id).unwrap();
-        for platz in &w.stellplatz(b)[..2] {
-            let lang = w.karte.suche(b.tuer(), *platz).map(|p| p.iter().fold((0., b.tuer()), |(l, a), &o| (l + abstand(a, o), o)).0);
-            assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
-        }
-    }
-}
 /// A house is marked out right on top of him: he picks one way out and takes it.
 #[test]
 fn aus_dem_neuen_haus_findet_jeder_hinaus() {

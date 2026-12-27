@@ -695,7 +695,7 @@ impl Wirkung {
             let a = &mut self.abdruecke;
             leute.laeufer(welt, |l, f| a.geht(welt, haeuser, wetter, l, f));
             tiere.laeufer(|l, f| a.geht(welt, haeuser, wetter, l, f));
-            hoefe.raeder(|l| a.geht(welt, haeuser, wetter, l, &[]));
+            hoefe.wagen.raeder(|l| a.geht(welt, haeuser, wetter, l, &[]));
         }
     }
     /// Blood on the ground; under the fallen a large stain.

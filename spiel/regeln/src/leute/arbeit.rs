@@ -578,8 +578,7 @@ impl Welt {
         if da && ochse {
             self.anspannen(m, b, p);
         } else if da {
-            let [_, hier, blick] = self.stellplatz(b);
-            p.extend([Tun::Geh(hier), Tun::Schau(blick), Tun::Tu(Haltung::Stehen, 2.5, Wirkung::Karre(soll))]);
+            self.karre_holen(m, b, p);
         }
         da
     }
