@@ -113,15 +113,25 @@ pub struct Wagen {
     steht: HashMap<(u32, usize), Karren>,
 }
 
-/// The ground under feet and wheels, with the floor of a cart shed and the ramp before it.
+/// The ground under feet and wheels, with the floor of a cart shed and the ramp before it, and the flags of the store with their step.
 pub fn grund(welt: &Welt, haeuser: &Haeuser, o: Ort) -> f32 {
     let boden = welt.boden_hoehe(o);
-    let mut da = welt.bauten.iter().filter(|b| b.art == Art::Karrenschuppen && b.fertig() && abstand(b.ort, o) < 9.);
+    let mut da = welt.bauten.iter().filter(|b| matches!(b.art, Art::Karrenschuppen | Art::Lager) && b.fertig() && abstand(b.ort, o) < 9.);
     da.find_map(|b| {
         let l = haeuser.alle.get(&b.id)?.lage;
         let p = l.affine_inverse() * Vector3::new(o[0], boden, o[1]);
         let [x, z] = b.art.plan().mass.map(|m| m / 2.);
-        let y = if p.x.abs() < x && p.z.abs() < z { Some(zimmerei::DIELE) } else { zimmerei::auffahrt([p.x, p.z]) }?;
+        let y = if b.art == Art::Lager {
+            let rand = (x - p.x.abs()).min(z - p.z.abs());
+            let stufe = if p.x.abs() < zimmerei::STUFE[0] && p.z > 0. { zimmerei::STUFE[1] } else { 0. };
+            // A wheel is not on a step at once, it climbs over the edge.
+            let rauf = |weit: f32| weich(weit / 0.16 + 0.5);
+            Some((zimmerei::STEINBODEN * rauf(rand)).max(stufe * rauf(z + 0.36 - p.z))).filter(|y| *y > 0.)
+        } else if p.x.abs() < x && p.z.abs() < z {
+            Some(zimmerei::DIELE)
+        } else {
+            zimmerei::auffahrt([p.x, p.z])
+        }?;
         Some(boden.max(l.origin.y + y))
     })
     .unwrap_or(boden)
@@ -215,7 +225,8 @@ fn gepackt(s: &Sorte, k: Aabb, lang: bool, ware: Ware, n: usize) -> Vec<Transfor
     let zickzack = || {
         let dick = (m.x + m.z) / 2. * 0.96;
         let quer = (2. * hx - dick).clamp(0., dick);
-        let schritt = (dick * dick - quer * quer).sqrt();
+        // Clear of the last one and of the one before it on the same side.
+        let schritt = (dick * dick - quer * quer).sqrt().max(dick / 2.);
         let zahl = 1 + ((2. * hz * 1.05 - dick) / schritt).max(0.) as usize;
         (0..zahl).map(|i| [quer * (0.5 - (i % 2) as f32), (i as f32 - (zahl - 1) as f32 / 2.) * schritt]).collect::<Vec<_>>()
     };
