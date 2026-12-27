@@ -414,7 +414,7 @@ impl Ton {
         }
         self.bei(was, Vector3::new(ort[0], welt.land.y(ort) + 1.5, ort[1]), laut);
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, wetter: landschaft::Wetter, kamera: &Kamera, schlaege: &[Schlag], tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, (wetter, brise): (landschaft::Wetter, f32), kamera: &Kamera, schlaege: &[Schlag], tempo: f32, dt: f32) {
         for s in &mut self.stimmen {
             if s.rest > 0. {
                 s.rest -= dt;
@@ -511,9 +511,10 @@ impl Ton {
         for (n, k, ist) in &mut self.betten {
             let soll = still
                 * match *n {
-                    "wind" => 0.05 + 0.07 * hoch,
-                    "gale" => 0.12 * (wetter.regen * 0.5 + wetter.schnee * 0.35),
-                    "leaves" => 0.1 * wald * kurve(&[0., 0.3, 0.7, 0.8, 0.8, 0.8, 0.8, 0.8, 0.9, 1., 1., 0.6, 0., 0., 0., 0.], welt.zeit),
+                    // It swells with every gust that goes over the place one looks at.
+                    "wind" => (0.05 + 0.07 * hoch) * (0.45 + 0.9 * brise).min(1.7),
+                    "gale" => 0.075 * ((brise - 0.9) / 1.3).clamp(0., 1.) + 0.02 * wetter.schnee,
+                    "leaves" => 0.1 * (0.5 + 0.8 * brise).min(1.7) * wald * kurve(&[0., 0.3, 0.7, 0.8, 0.8, 0.8, 0.8, 0.8, 0.9, 1., 1., 0.6, 0., 0., 0., 0.], welt.zeit),
                     "dawn" => 0.1 * frueh * leben,
                     "birds" => 0.08 * (1. - nacht) * (1. - frueh) * leben * (0.45 + 0.55 * wald) * (1. - 0.8 * wetter.regen),
                     "crickets" => {

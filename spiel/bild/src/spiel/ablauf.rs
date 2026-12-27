@@ -152,6 +152,7 @@ impl Spiel {
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
+            t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);
@@ -265,7 +266,7 @@ impl Spiel {
         heil::teil("Ton", || {
             if self.bilder.is_none() {
                 let w = t.natur.wetter();
-                t.ton.zeige(&self.welt, &t.haeuser, w, &t.kamera, &t.leute.schlaege, tempo, dt);
+                t.ton.zeige(&self.welt, &t.haeuser, (w, t.natur.brise([t.kamera.ist.x, t.kamera.ist.z])), &t.kamera, &t.leute.schlaege, tempo, dt);
             }
         });
         let p = profil::teil("Sichern");

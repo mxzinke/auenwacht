@@ -21,7 +21,7 @@ void vertex(){
     busch=float(floor(UV.y*4.)<.5);
     vec3 p=(VERTEX-fuss)*k;
     if (UV2!=vec2(0.)) p+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*k;
-    p.xz+=wind*(sin(TIME*1.72+dot(fuss.xz,vec2(1.17,.82)))+.21*sin(TIME*5.3+wurf*6.3))*.05*max(p.y,0.);
+    p.xz+=(wiegt(fuss.xz,1.72,1.43)+wind*.21*sin(TIME*5.3+wurf*6.3))*.06*max(p.y,0.);
     VERTEX=fuss+p;
     VERTEX.y-=schnee*.05;
     fenster=tageslicht<1. ? textureLod(lichtkarte,VERTEX.xz/256.+.5,0.).r : 0.;

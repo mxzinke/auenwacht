@@ -57,7 +57,7 @@ pub fn stand(sorte: u8, saat: u64) -> Bau {
             }
             for j in -5..=5 {
                 let p = V(j as f32 * 0.177, 0.351, 0.851);
-                w.flaeche(0.66, Tuch, if j % 2 == 0 { farbe } else { LEINEN }, &[p - X * 0.088, p - Y * 0.117, p + X * 0.088]);
+                w.lose_vorn(p.1, |w| w.flaeche(0.66, Tuch, if j % 2 == 0 { farbe } else { LEINEN }, &[p - X * 0.088, p - Y * 0.117, p + X * 0.088]));
             }
         }
         if i < 3 && w.nah {
