@@ -246,7 +246,7 @@ pub fn buehne(w: &mut Werk, bau: &mut Bau) {
     for i in -6..=6 {
         let p = V(i as f32 * 0.335, 3.938, -1.156);
         for s in [-1., 1.] {
-            w.flaeche(1., Tuch, [LEINEN, BLAU, STROH][(i + 6) as usize % 3], &[p - X * (s * 0.163), p - Y * 0.465, p + X * (s * 0.163)]);
+            w.lose(p.1, |w| w.flaeche(1., Tuch, [LEINEN, BLAU, STROH][(i + 6) as usize % 3], &[p - X * (s * 0.163), p - Y * 0.465, p + X * (s * 0.163)]));
         }
     }
     bau.platz("gaukler", Y * 0.792, 0.);

@@ -63,15 +63,16 @@ fn wetter(t: f32, jahr: f32, hoch: f32, morgen: bool) -> (Wetter, f32) {
     // The rules know the weather too: mud slows people down.
     let (regen, nass, winter) = (wetter::front(t), wetter::feucht(t), wetter::winter(jahr));
     let nebel = if morgen { stufe(-0.4, 0.01, hoch) * stufe(0.56, 0.02, hoch) } else { 0. };
-    let kraft = 0.6 + 0.24 * (t * 0.63).sin() + 1.4 * regen;
-    let (z, x) = (t * 0.069).sin_cos();
+    let wind = crate::wind::weht(t);
+    // Mist needs still air. What a front brings along is haze of another kind.
+    let nebel = nebel * stufe(1.3, 0.8, wind[0].hypot(wind[1]));
     (
         Wetter {
             regen: regen * (1. - winter),
             schnee: winter,
             // Rain is grey, falling snow is bright: the air between stays far clearer.
             nebel: nebel * if t < 24. { 0.2 } else { 0.42 } + regen * (0.22 - 0.14 * winter),
-            wind: [kraft * x, kraft * z],
+            wind,
             nass: nass * (1. - winter),
         },
         regen * winter,
@@ -136,6 +137,7 @@ pub fn angaben() {
             "nebel",
             "nass",
             "wind",
+            "windweg",
             "jahresgang",
             "tageslicht",
             "sonnenlicht",
@@ -162,7 +164,7 @@ pub fn angaben() {
                 let (typ, wert) = match name {
                     "gluehen" | "kantenlicht" | "wiesenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
-                    "wind" => (Typ::VEC2, Vector2::ZERO.to_variant()),
+                    "wind" | "windweg" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),

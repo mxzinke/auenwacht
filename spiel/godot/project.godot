@@ -132,6 +132,10 @@ wind={
 "type": "vec2",
 "value": Vector2(0, 0)
 }
+windweg={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 gaenger={
 "type": "mat4",
 "value": Projection(1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6, 1e6)

@@ -148,10 +148,13 @@ impl Welt {
                             }
                         }
                         // Onto a stage and off it only at the bank, never across the corner of the water or its thin ice.
-                        let steg = [m.ort, z].map(|p| self.bauten.iter().find(|b| b.art == Fischer && b.drin(p, 0.3) && self.land.nass(p)).map(|b| (b.id, b.tuer())));
+                        let steg =
+                            [m.ort, z].map(|p| self.bauten.iter().find(|b| b.art == Fischer && b.drin(p, 0.3) && (b.fertig() || self.land.nass(p))).map(|b| (b.id, b.tuer())));
+                        let um = |a: crate::Ort, z: crate::Ort, i: usize| steg[i].and_then(|s| self.bau(s.0)).map_or(vec![], |b| b.um_die_bank(a, z));
+                        let (hinab, hinaus) = (um(m.ort, steg[0].map_or(z, |s| s.1), 0), um(steg[1].map_or(m.ort, |s| s.1), z, 1));
                         let direkt = self.bretter(z) <= 0. && self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.) && b.drin(z, 1.)) && steg[0] == steg[1];
                         match if direkt {
-                            Some(vec![m.ort, z])
+                            Some([m.ort].into_iter().chain(um(m.ort, z, 0)).chain([z]).collect())
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
                             self.schleichweg(m.ort, z)
                         } else if let Some(p) = self.raeuberweg(m, z) {
@@ -160,9 +163,9 @@ impl Welt {
                             let [ab, auf] = steg.map(|s| s.map(|s| s.1));
                             self.treppenweg(ab.unwrap_or(m.ort), auf.unwrap_or(z), m.fuhre != Fuhre::Hand).map(|mut p| {
                                 if ab.is_some() {
-                                    p.insert(0, m.ort);
+                                    p.splice(0..0, [m.ort].into_iter().chain(hinab));
                                 }
-                                p.extend(auf.map(|_| z));
+                                p.extend(auf.into_iter().flat_map(|_| hinaus.clone()).chain(auf.map(|_| z)));
                                 p
                             })
                         } {
@@ -172,7 +175,9 @@ impl Welt {
                                 // Into the water it leads only from a stage.
                                 let ende = p[0];
                                 let hin = crate::platz::muessig(m.plan.iter().skip(1)) && self.bretter(z) <= 0.;
-                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < 9. && (!self.land.nass(z) || steg[1].is_some()) {
+                                // A field may be built in all round: over its fence to the last sheaf, rather than lift it from out here.
+                                let nah = if self.bauten.iter().any(|b| b.art == Acker && b.drin(z, 0.)) { 14. } else { 9. };
+                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < nah && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
                                     // Turned back at a fence, and this is as near as the way leads: over it, or he would come back here for ever.
                                     if m.rest < 0. && abstand(m.ort, ende) < 1.5 {

@@ -106,6 +106,8 @@ pub struct Haeuser {
     pub rammstoss: Option<(u32, f32)>,
     /// The castle and the church as the rain knows them.
     hochstand: Vec<(u32, usize)>,
+    /// How hard it blows, for the sails of the mill.
+    pub wind: f32,
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
@@ -320,6 +322,7 @@ impl Haeuser {
         Self {
             rammstoss: None,
             hochstand: vec![],
+            wind: 0.6,
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -533,6 +536,9 @@ impl Haeuser {
                         _ => brand(b.an.unwrap_or(b.id)),
                     };
                     m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
+                    if let Some(s) = f.bau.schild() {
+                        m.set_instance_shader_parameter("schild", &Vector4::from_array(s).to_variant());
+                    }
                     k.add_child(&m);
                     teile.push(m);
                 }
@@ -872,7 +878,9 @@ impl Haeuser {
                     }
                 }
             } else if !h.raeder.is_empty() {
-                let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
+                // The miller reefs his sails before a storm tears them off.
+                let zug = if b.art == Art::Muehle { (0.55 + 0.75 * self.wind).clamp(0.6, 1.7) } else { 1. };
+                let soll = zug * if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);
                 for (m, achse) in &mut h.raeder {
                     m.rotate_object_local(*achse, h.schwung * dt * tempo);

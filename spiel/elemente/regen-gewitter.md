@@ -60,7 +60,7 @@ Gemessen am 27.12. im Regen in `strasse`, 2560x1664, Blick aus 60 m, alte und ne
 | alle Schritte | 155,5 und 156,9 | 156,0 und 157,2 |
 | davon »Dicht« | 63,4 und 63,5 | 64,3 und 64,7 |
 
-Der neue Regen kostet also rund 1 ms mehr, weil der Boden Himmel, Ringe und Lampen nur dort rechnet, wo wirklich eine Pfütze steht. Vor diesem Umbau stand der Chip in einem Lauf bei 162 statt 157 ms. Hof (22 m) und nah (9 m) lagen schon damals im Mittel rund 1 ms auseinander. Nachts an der Laterne (16 m) brauchte »Dicht« alt 68,5 bis 69,0 und neu 68,2 bis 69,9 ms. Trockene Tage nehmen `boden_trocken`, darin fehlen die Pfützen ganz.
+Der neue Regen kostet also rund 1 ms mehr. Himmel, Ringe und Lampen rechnet der Boden nur dort, wo wirklich eine Pfütze steht: Ohne das stand der Chip in einem Lauf bei 162 statt 157 ms. Hof (22 m) und nah (9 m) lagen schon damals im Mittel rund 1 ms auseinander. Nachts an der Laterne (16 m) brauchte »Dicht« alt 68,5 bis 69,0 und neu 68,2 bis 69,9 ms. Trockene Tage nehmen `boden_trocken`, darin fehlen die Pfützen ganz.
 Die Traufkanten zu suchen kostet beim Laden der größten Stadt (`kirche-fertig`, 173 Formen) zusammen 0,6 s, verteilt auf die Kerne, eine Form höchstens 71 ms. Nicht gemessen sind die fallenden Trauftropfen, höchstens sieben je Haus alle Zehntelsekunde.
 
 ## Offen
