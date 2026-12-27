@@ -247,15 +247,30 @@ pub fn beute(w: &mut Werk) {
         }
     }
     // Thrown over in a hurry: it lies on the crates, falls down between them and hangs over their front.
-    let schnitt =
-        [(-1.105, 0.47), (-1.08, 0.7), (-0.65, 0.76), (-0.6, 1.32), (-0.56, 1.38), (-0.23, 1.363), (0.1, 1.378), (0.145, 1.31), (0.2, 0.78), (0.78, 0.7), (0.86, 0.71), (0.9, 0.5)];
+    let schnitt = [
+        (-1.105, 0.47),
+        (-1.08, 0.7),
+        (-0.75, 0.76),
+        (-0.73, 1.32),
+        (-0.67, 1.38),
+        (-0.23, 1.363),
+        (0.235, 1.385),
+        (0.28, 1.32),
+        (0.285, 0.78),
+        (0.78, 0.7),
+        (0.86, 0.71),
+        (0.9, 0.5),
+    ];
     let n = if w.nah { 8 } else { 2 };
     let punkt = |(x, y): (f32, f32), i: i32| {
         let t = i as f32 / n as f32;
         let (vorn, haengt) = if y > 1. { (0.23, 0.2) } else { (0.06, 0.24) };
         let ab = ((t - 0.62) / 0.38).max(0.);
         let falte = (t * 13. + x * 5.).sin();
-        V(x + 0.012 * falte, y + 0.007 * falte - haengt * ab * (1. + 0.18 * (x * 9.).sin()), -0.76 + (vorn + 0.76) * (t / 0.62).min(1.) + (0.05 + 0.02 * falte) * ab.min(0.5))
+        let z = -0.76 + (vorn + 0.76) * (t / 0.62).min(1.) + (0.05 + 0.02 * falte) * ab.min(0.5);
+        // Down its sides it goes with the upper crate, and that one stands askew.
+        let schief = if (-0.76..0.3).contains(&x) { -0.16 * (z + 0.262) } else { 0. };
+        V(x + schief + 0.012 * falte, y + 0.007 * falte - haengt * ab * (1. + 0.18 * (x * 9.).sin()), z)
     };
     w.bauscht(
         |p| 0.12 * ((p.2 - 0.05) / 0.2).clamp(0., 1.),

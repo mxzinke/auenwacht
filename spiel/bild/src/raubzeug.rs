@@ -307,14 +307,7 @@ impl Liegendes {
 }
 /// In one of the tents of his camp, or just going in or out.
 pub fn im_zelt(welt: &Welt, m: &Mensch) -> bool {
-    use regeln::kampf::{ZELTE, ZELTKREIS};
-    let Rolle::Raeuber(id) = m.rolle else { return false };
-    let Some(b) = welt.banden.iter().find(|b| b.id == id && b.lager.is_some()) else { return false };
-    let [x, y] = [m.ort[0] - b.start[0], m.ort[1] - b.start[1]];
-    ZELTE.iter().take(b.zelte() as usize).any(|w| {
-        let (s, c) = w.sin_cos();
-        (x * c - y * s).abs() < 1.1 && (x * s + y * c - ZELTKREIS).abs() < 1.9
-    })
+    matches!(m.rolle, Rolle::Raeuber(id) if welt.banden.iter().any(|b| b.id == id && b.im_zelt(m.ort)))
 }
 /// On his feet at the edge of his own camp, with an eye on the wood.
 pub fn wacht_im_lager(welt: &Welt, m: &Mensch) -> bool {

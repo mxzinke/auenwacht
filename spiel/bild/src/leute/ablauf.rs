@@ -45,6 +45,11 @@ impl Figur {
                 self.spieler.play_ex().name(&clip).custom_blend(weich).done();
                 self.seit = 0.;
                 (self.offen, self.frisch) = (0., true);
+                if self.clip.ends_with("_kauern") && clip.ends_with("_hinlegen") {
+                    // He is halfway down already.
+                    self.seit = 0.7;
+                    self.spieler.seek(self.seit as f64);
+                }
                 if vom_bock(m, welt).is_some() && clip.ends_with("_heben_bretter") {
                     self.seit = BOCKZEIT;
                     self.spieler.seek(self.seit as f64);

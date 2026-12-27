@@ -6,7 +6,7 @@ Umfasst: `Zier::{Zelt, Sitzstamm, Beutehaufen, Pfahlwerk, Asche, Kaltkorb}`, `Ha
 
 ## Wo im Code
 - Bewegung: `bewegung/dieb.py` (Tabelle `DIEB`: schleichen, einsacken, erwischt, rennen_last, hinlegen, hochkommen, hochstemmen), `kauern` in `anliegen.py`. Der Sack an Knochen 37 wächst beim Einsacken über seine Größe.
-- Welche Haltung welche Bewegung zeigt: `bewegung()` in `bild/src/leute/haltung.rs`, gleich danach der Block »Out to rob« für die Waffe in der Hand und das Ducken im Zelt (`raubzeug::im_zelt`).
+- Welche Haltung welche Bewegung zeigt: `bewegung()` in `bild/src/leute/haltung.rs`, gleich danach der Block »Out to rob« für die Waffe in der Hand und das Ducken im Zelt (`Bande::im_zelt`).
 - Halstuch, Waffe, Fackel und was nach dem Kampf liegen bleibt: `bild/src/raubzeug.rs`. Kleider: `RAEUBERKLEID` in `kleidung.rs`. Der Sack, unter dem sich der Dieb versteckt: `sackform` in `bild/src/truppe.rs`.
 - Dunkle Gestalten am Feuer einer Bande, die erst noch kommt: `bild/src/leute/gestalten.rs`.
 - Formen: `zimmerei/src/lager.rs`. Das Tuch von Zelt und Beutehaufen geht durch `Werk::bauscht` und bewegt sich in `haus.gdshader`. Aufgestellt wird alles in `bild/src/aufbau.rs`.
@@ -32,7 +32,7 @@ Die Stände macht `cargo run --release --example raubstand -- lager hand.json ra
 
 ## Bewegung
 - Der Dieb schleicht geduckt, kauert hinter Büschen, horcht vor der Tür, packt in drei Griffen ein und sieht sich nach jedem um. Mit dem Sack auf der Schulter schleicht er weiter oder rennt. Erschrickt er, fällt ihm der Sack herunter oder er drückt ihn an sich.
-- Am Feuer sitzen und trinken sie, morgens und abends schürt einer die Glut unter dem Topf. Nachts schlafen drei von vieren in den Zelten: geduckt hinein, hinlegen, liegen, aufstemmen. Die Wachen stehen bewaffnet am Rand.
+- Am Feuer sitzen und trinken sie, morgens und abends schürt einer die Glut unter dem Topf. Nachts schlafen drei von vieren in den Zelten: geduckt und schnurgerade hinein (`raeuberweg` in `streife.rs`, neben der Mitte ist das Tuch niedriger als ein Mann), in der Hocke umdrehen, hinlegen, aufstemmen, geradeaus wieder heraus. Die Wachen stehen bewaffnet am Rand.
 - Jeder Haufen Beute liegt, wo ihn jemand hingelegt hat, und verschwindet erst, wenn sich einer danach bückt und ihn schultert.
 - Zelttuch und Beutetuch bauschen sich mit dem Wind. Gestänge, Kisten und Pfähle stehen still.
 

@@ -171,8 +171,9 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         }
     }
     // Under the ridge of a tent there is no walking upright.
-    if art == "mann" && m.haltung == Haltung::Gehen && m.traegt.is_none() && crate::raubzeug::im_zelt(welt, m) {
-        (clip, haelt) = ("mann_schleichen".into(), "");
+    if art == "mann" && matches!(m.haltung, Haltung::Gehen | Haltung::Stehen) && m.traegt.is_none() && crate::raubzeug::im_zelt(welt, m) {
+        // Nor turning round: that he does on his haunches.
+        (clip, haelt) = (if m.haltung == Haltung::Gehen { "mann_schleichen" } else { "mann_kauern" }.into(), "");
     }
     // The staff of a pilgrim comes along wherever a spear would.
     if f.tracht.kleid == "pilger" && m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && last.is_none() && !laedt {

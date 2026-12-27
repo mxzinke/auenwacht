@@ -129,6 +129,12 @@ impl Welt {
             if p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_)))) {
                 continue;
             }
+            // The way in and out of a tent leads through its middle, whoever stands before it.
+            if let Rolle::Raeuber(r) = m.rolle
+                && (matches!(p.get(i + 1), Some(Tun::Geh(z)) if self.banden.iter().any(|b| b.id == r && b.im_zelt(*z))) || i > 0 && matches!(p[i - 1], Tun::Tu(Liegen, ..)))
+            {
+                continue;
+            }
             // A bench, tool or ladder cannot move with the worker.
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
             let fest = danach.is_some_and(|t| {

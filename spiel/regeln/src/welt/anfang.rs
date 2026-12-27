@@ -378,7 +378,7 @@ impl Welt {
         let r = weit.ceil() as i32;
         for (i, j) in (-r..=r).flat_map(|i| (-r..=r).map(move |j| (i, j))) {
             let p = [mitte[0] + i as f32, mitte[1] + j as f32];
-            let rand = 0.6 * (p[0] * 1.7 + p[1] * 2.3).sin();
+            let rand = 0.6 * (p[0] * 0.9 + p[1] * 0.5).sin() + 0.5 * (p[0] * 0.7 - p[1] * 1.3).sin();
             let soll = wie * ((weit + rand - abstand(p, mitte)) / (weit * 0.45)).clamp(0., 1.);
             let da = Land::feld(p).map_or(1., |f| self.land.pfad[f]);
             if soll > da {

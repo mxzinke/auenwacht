@@ -382,8 +382,10 @@ impl Welt {
     }
     /// Robbers know no gatekeeper: they go round, or not at all.
     pub(crate) fn raeuberweg(&self, m: &Mensch, z: Ort) -> Option<Vec<Ort>> {
-        if !matches!(m.rolle, Rolle::Raeuber(_)) {
-            return None;
+        let Rolle::Raeuber(b) = m.rolle else { return None };
+        // Straight in and out of a tent, or the shoulders would come through its cloth.
+        if abstand(m.ort, z) < 2.5 && self.banden.iter().any(|x| x.id == b && (x.im_zelt(m.ort) || x.im_zelt(z))) {
+            return Some(vec![m.ort, z]);
         }
         self.raeuberkarte()?.suche(m.ort, z)
     }

@@ -103,6 +103,32 @@ fn jeder_haufen_bleibt_wo_er_liegt() {
     }
 }
 
+/// In and out of a tent leads straight down its middle: beside it the cloth is lower than a man.
+#[test]
+fn niemand_streift_die_zeltwand() {
+    use regeln::kampf::{ZELTE, ZELTKREIS};
+    let mut w = Welt::neu(0);
+    w.ohne_vorfaelle = true;
+    let mut schlief = 0;
+    while w.tag() < 4 {
+        w.rang = wunsch::Rang::Dorf;
+        w.schritt();
+        for b in w.banden.iter().filter(|b| b.lager.is_some()) {
+            for m in w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.gegner.is_none() && b.im_zelt(m.ort)) {
+                schlief += (m.haltung == Haltung::Liegen) as u32;
+                let [x, y] = [m.ort[0] - b.start[0], m.ort[1] - b.start[1]];
+                let mitte = ZELTE.iter().any(|z| (x * z.cos() - y * z.sin()).abs() < 0.2 && x * z.sin() + y * z.cos() > 0.);
+                let davor = x.hypot(y) < ZELTKREIS - 1.4;
+                assert!(mitte || davor, "{} streift das Tuch bei {:?}, Feuer {:?}, {:?}", m.name, m.ort, b.start, m.plan);
+            }
+        }
+        if schlief > 20000 {
+            return;
+        }
+    }
+    panic!("nur {schlief} mal schlief dort einer");
+}
+
 /// With spears one goes there in the morning; what lies there is carried home again.
 #[test]
 fn am_morgen_holt_man_sie_zurueck() {

@@ -132,6 +132,15 @@ impl Bande {
     pub fn zelte(&self) -> u8 {
         if self.lager.is_some() || self.herr.is_some() { (1 + self.koepfe as u8 / 2).min(3) } else { 0 }
     }
+    /// Whether this place is in one of the tents of its camp, or just before the opening.
+    pub fn im_zelt(&self, o: Ort) -> bool {
+        let [x, y] = [o[0] - self.start[0], o[1] - self.start[1]];
+        self.lager.is_some()
+            && ZELTE.iter().take(self.zelte() as usize).any(|w| {
+                let (s, c) = w.sin_cos();
+                (x * c - y * s).abs() < 1.1 && (-1.9..1.4).contains(&(x * s + y * c - ZELTKREIS))
+            })
+    }
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 const STAEMME: [f32; 2] = [0.6, 2.7];
@@ -378,7 +387,13 @@ impl Welt {
         if b.lager.is_some() && m.id % 4 != 0 && !(5.5..22.).contains(&h) {
             let bett = |w: f32, r: f32| [b.start[0] + r * w.sin(), b.start[1] + r * w.cos()];
             if let Some(w) = ZELTE.into_iter().take(b.zelte() as usize).find(|&w| self.frei_fuer(m.id, bett(w, ZELTKREIS))) {
-                p.extend([Tun::Geh(bett(w, ZELTKREIS - 2.2)), Tun::Geh(bett(w, ZELTKREIS)), Tun::Schau(b.start), Tun::Tu(Haltung::Liegen, zeit * 1.5, Wirkung::Nichts)]);
+                p.extend([
+                    Tun::Geh(bett(w, ZELTKREIS - 2.2)),
+                    Tun::Geh(bett(w, ZELTKREIS)),
+                    Tun::Schau(b.start),
+                    Tun::Tu(Haltung::Liegen, zeit * 1.5, Wirkung::Nichts),
+                    Tun::Geh(bett(w, ZELTKREIS - 2.2)),
+                ]);
                 return;
             }
         }
