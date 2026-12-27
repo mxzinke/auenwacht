@@ -126,6 +126,7 @@ struct Kommt {
     spur: u64,
     null: Transform3D,
     lichter: Vec<Vector3>,
+    haengt: Vec<(Arc<zimmerei::Bau>, Transform3D)>,
 }
 pub struct Hoefe {
     wurzel: Gd<Node3D>,
@@ -404,10 +405,25 @@ impl Hoefe {
                 netze.extend(Self::paar(&mut e, [&k.einsatz.netze[2 * i], &k.einsatz.netze[2 * i + 1]], grenze));
                 knoten.add_child(&e);
             }
+            for (bau, wo) in k.haengt {
+                let mut e = Node3D::new_alloc();
+                e.set_transform(wo);
+                for d in &bau.dreht {
+                    let mut m = MeshInstance3D::new_alloc();
+                    m.set_mesh(&netz(&d.netz, stoffe));
+                    m.set_position(Vector3::from_array(d.ort));
+                    sicht(&m, 0., FERN);
+                    e.add_child(&m);
+                    crate::schein::dazu(&m, 150.);
+                    crate::lampen::haengt(&m);
+                    netze.push(m);
+                }
+                knoten.add_child(&e);
+            }
             for m in &mut netze {
                 m.set_instance_shader_parameter("fortschritt", &(steht / von as f32).to_variant());
             }
-            let lampen = k.lichter.into_iter().map(|p| crate::formen::lampe(&mut knoten, p, 7.5, false)).collect();
+            let lampen = k.lichter.into_iter().map(|p| crate::formen::laterne(&mut knoten, p, p, 7.5)).collect();
             self.wurzel.add_child(&knoten);
             self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von });
         }
@@ -433,7 +449,7 @@ impl Hoefe {
             let von = welt.hof_stand(b).1.max(1);
             let null = lage(b.ort, welt.land.y(b.ort), b.dreh);
             let zurueck = null.affine_inverse();
-            let (mut dinge, mut lichter, mut eigen) = (vec![], vec![], vec![]);
+            let (mut dinge, mut lichter, mut haengt, mut eigen) = (vec![], vec![], vec![], vec![]);
             // Where two lengths of fence meet stands one post, not two.
             let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
@@ -487,6 +503,9 @@ impl Hoefe {
                     }
                     dinge.push((bau, t, folge));
                 }
+                if s.was == Zeug::Laterne {
+                    haengt.push((bau.clone(), t));
+                }
                 lichter.extend(bau.lichter.iter().map(|p| t * Vector3::new(p[0], p[1], p[2])));
             }
             for (p, n, t, wann) in pfosten {
@@ -526,7 +545,7 @@ impl Hoefe {
             eigen.insert(0, Haufen { dinge, wo: Transform3D::IDENTITY, grenze: FERN });
             let (hin, her) = mpsc::channel();
             FAEDEN.with(|f| f.los(move || drop(hin.send(rechne(eigen)))));
-            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter });
+            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter, haengt });
         }
         if anfang {
             self.nimm(welt, &haeuser.stoffe, true);

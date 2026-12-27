@@ -213,7 +213,7 @@ impl Spiel {
             t.eisloecher.zeige(&self.welt);
             t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, dt);
             t.haeuser.schein.zeige();
-            t.lampen.zeige(t.kamera.knoten.get_position());
+            t.lampen.zeige(t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {

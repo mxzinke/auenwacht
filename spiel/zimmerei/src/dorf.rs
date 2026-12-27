@@ -122,6 +122,11 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
 
 pub fn lampe(w: &mut Werk, bau: &mut Bau, p: V) {
     w.block(0.955, Eisen, METALL, p + V(0., 0.218, -0.157), V(0.142, 0.073, 0.573));
+    laternenkorb(w, p);
+    bau.lichter.push((p + Z * 0.123).ort());
+}
+/// The lantern alone, without the iron that carries it. `p` is the middle of the glass.
+pub fn laternenkorb(w: &mut Werk, p: V) {
     for r in [-1., 1.] {
         w.block(if w.nah { 0.984 } else { 1. }, Eisen, METALL, p + Y * (r * 0.182), V(0.278, 0.062, 0.278));
     }
@@ -133,7 +138,6 @@ pub fn lampe(w: &mut Werk, bau: &mut Bau, p: V) {
         }
     }
     w.block(1., Glas, STROH, p, V(0.211, 0.326, 0.211));
-    bau.lichter.push((p + Z * 0.123).ort());
 }
 pub fn schacht(w: &mut Werk, p: V, b: f32) {
     if !w.nah {
