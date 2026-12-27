@@ -129,8 +129,9 @@ void fragment() {
 		vec3 q=s*mat3(MODEL_MATRIX);
 		float a=max(dot(q.xz,q.xz),.0001), b=dot(p,q.xz), c=dot(p,p)-raum.x*raum.x;
 		float hoch=q.y*(sqrt(max(b*b-a*c,0.))-b)/a;
+		// Little of a lantern gets down there or up under the roof, or clear water would look like broth at night.
 		vec3 lampe=lampenlicht(da+vec3(0.,raum.y,0.),vec3(0.,1.,0.));
-		vec3 hell=licht+lampe;
+		vec3 hell=licht+.3*mix(vec3(dot(lampe,vec3(.3,.5,.2))),lampe,.5);
 		float fuge=.75+.25*smoothstep(0.,.03,abs(fract(hoch/.18)-.5)*.18);
 		vec3 stein=vec3(.30,.27,.23)*fuge*exp(-2.6*max(raum.y-hoch,0.));
 		vec2 traufe=p+q.xz/q.y*raum.w;
