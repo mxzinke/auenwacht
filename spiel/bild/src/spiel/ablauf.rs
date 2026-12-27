@@ -154,6 +154,7 @@ impl Spiel {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
             t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
+            t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
             if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
                 t.natur.hochbauten(orte);
             }
@@ -213,6 +214,7 @@ impl Spiel {
                 t.leute.schlaege.push(leute::Schlag { was: "loescht", ort, blick: 0. });
             }
             t.fest.zeige(&self.welt);
+            t.fest.schmuecke(&self.welt, &t.haeuser.stoffe, &t.aufbau, &t.leute, &t.natur, dt * tempo);
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, (t.natur.wetter(), t.natur.fallend()), dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }

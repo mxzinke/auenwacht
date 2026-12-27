@@ -156,6 +156,8 @@ struct Figur {
     folge: (Haltung, u32),
     /// Children sit higher than their legs are long.
     hub: f32,
+    /// How far towards the edge of the bench a woman sits.
+    vor: f32,
     haelt: String,
     /// Where the tool in the hand belongs.
     ruhe: Option<Ruhe>,
@@ -175,6 +177,8 @@ struct Figur {
     offen: f32,
     frisch: bool,
     fuesse: Gd<Standfuss>,
+    /// Only while a tree is being raised.
+    greifer: Option<Gd<crate::greifen::Greifer>>,
     /// Drawn in this picture, and not one of those behind the eye that only follow now and then.
     zeigt: bool,
     /// A body has weight: it follows the rules, but sets out, stops and turns within a few tenths of a second.
@@ -397,6 +401,7 @@ impl Leute {
             clip: String::new(),
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
+            vor: 0.,
             haelt: String::new(),
             ruhe: None,
             vorher: p,
@@ -412,6 +417,7 @@ impl Leute {
             offen: 0.,
             frisch: true,
             fuesse,
+            greifer: None,
             zeigt: false,
             nach: None,
             fahrt: 0.,
@@ -707,6 +713,7 @@ impl Leute {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
             let nah = f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);
+            f.packt_an(m, welt, dt * tempo);
             if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
                 crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);

@@ -14,6 +14,9 @@ use zimmerei::Zier;
 /// What it looks like in the hands and on the ground.
 pub fn lastbild(welt: &Welt, l: Festlast) -> &'static str {
     match l {
+        // Before Christmas nobody has flowers or bread to bring.
+        Festlast::Kranz if im_advent(welt) => "tannengirlande",
+        Festlast::Korb if im_advent(welt) => "sternkorb",
         // What the harvest feast gives thanks for.
         Festlast::Korb if im_herbst(welt) => "apfelkorb",
         Festlast::Balken => "tragbrett",
@@ -36,7 +39,12 @@ pub fn lastbild(welt: &Welt, l: Festlast) -> &'static str {
         Festlast::Banner => "herrenbanner0",
         Festlast::Tanne => "tannenbaum",
         Festlast::Korb => "korb",
+        Festlast::Mast => "mast",
     }
+}
+fn im_advent(welt: &Welt) -> bool {
+    use regeln::festzeit::{Festzeit, festzeit};
+    welt.feier.as_ref().and_then(|f| f.zeit).unwrap_or_else(|| festzeit(welt.tag())) == Festzeit::Weihnacht
 }
 fn im_herbst(welt: &Welt) -> bool {
     use regeln::festzeit::{Festzeit, festzeit};
@@ -111,6 +119,8 @@ pub fn teil(a: &Aufbau) -> f32 {
         _ => a.stand,
     }
 }
+/// Height of the hooks of the chain at its posts, see `zimmerei::fest::kettenseil`.
+const SEILHOCH: f32 = 4.06;
 pub fn ziere(was: Festding) -> Zier {
     match was {
         Festding::Feuer => Zier::Lagerfeuer,
@@ -142,6 +152,40 @@ pub fn stellung(was: Zier, a: &Aufbau, t: Transform3D) -> Transform3D {
         _ => t,
     }
 }
+/// The wind in it, once it is up: the tree gives way from its foot, the rope swings about the line between its two hooks.
+pub fn wiegt(was: Zier, a: &Aufbau, t: Transform3D, [x, z]: [f32; 2], zeit: f32) -> Transform3D {
+    let stark = x.hypot(z).min(3.);
+    let ph = 40. * crate::lampen::los(a.ort[0], a.ort[1]);
+    match was {
+        Zier::Festtanne if a.stand > 0.985 => {
+            let achse = crate::formen::richtung(Vector3::new(z, 0., -x), Vector3::RIGHT);
+            let weit = 0.0035 * stark * stark * (1. + 0.8 * (zeit * 1.7 + ph).sin()) + 0.0022 * stark * (zeit * 3.1 + ph * 1.3).sin();
+            Transform3D::new(Basis::from_axis_angle(achse, weit) * t.basis, t.origin)
+        }
+        Zier::Kettenseil if haengt(a.stand) < 0.01 => {
+            // Only what blows across it moves it.
+            let quer = (Vector3::new(x, 0., z).dot(t.basis.col_c())).clamp(-3., 3.);
+            let weit = 0.012 * (zeit * 1.9 + ph).sin() + 0.055 * quer * (1. + 0.8 * (zeit * 2.3 + ph).sin() + 0.3 * (zeit * 0.7).sin());
+            let haken = Vector3::UP * SEILHOCH;
+            let b = Basis::from_axis_angle(Vector3::RIGHT, -weit);
+            t * Transform3D::new(b, haken - b * haken)
+        }
+        _ => t,
+    }
+}
+/// How many of the candles on the tree burn: in the evening one after the other is lit, after the feast they are put out, and
+/// some do not survive a storm, most of them no rain.
+pub fn kerzen_an(stunde: f32, abend: f32, wetter: &landschaft::Wetter) -> f32 {
+    let spaet = if stunde < 12. { 0. } else { ((23.4 - stunde) / 0.8).clamp(0., 1.) };
+    let [x, z] = wetter.wind;
+    let aus = ((x.hypot(z) - 1.4) * 0.6).max(wetter.regen).clamp(0., 0.85);
+    abend.min(spaet) * (1. - aus)
+}
+/// Tells pflanze.gdshader that this fir stands or lies on the ground, which presses its lowest boughs flat, and how many of
+/// its candles burn.
+pub fn am_boden(licht: f32) -> Variant {
+    Vector4::new(1., 0., licht, 0.).to_variant()
+}
 /// How far the crown of the harvest is bound, from its hoop to its ribbons, which only fall once it is off the ground.
 pub fn gebunden(a: &Aufbau) -> f32 {
     use regeln::festbau::HUB;
@@ -167,13 +211,18 @@ pub struct Festplatz {
     wurzel: Gd<Node3D>,
     /// By piece and load, 100 and up for the ladders.
     alle: HashMap<(usize, u8), (&'static str, Gd<MeshInstance3D>)>,
+    maibaum: crate::maibaum::Maibaum,
 }
 impl Festplatz {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Festplatz");
         eltern.add_child(&wurzel);
-        Self { wurzel, alle: HashMap::new() }
+        Self { wurzel, alle: HashMap::new(), maibaum: Default::default() }
+    }
+    /// Wreath, ribbons and green top, after the people: the ribbons end in their hands.
+    pub fn schmuecke(&mut self, welt: &Welt, stoffe: &Stoffe, aufbau: &crate::aufbau::Aufbauten, leute: &crate::leute::Leute, natur: &landschaft::Landschaft, dt: f32) {
+        self.maibaum.zeige(welt, &mut self.wurzel, stoffe, aufbau, leute, natur, dt);
     }
     pub fn zeige(&mut self, welt: &Welt) {
         let mut soll: HashMap<(usize, u8), (&'static str, Transform3D)> = HashMap::new();
@@ -186,9 +235,9 @@ impl Festplatz {
                 let was = lastbild(welt, lasten[nr as usize]);
                 let o = welt.ablage(a, nr + 1);
                 let (hoch, liegt) = match was {
-                    "stamm" => (0.27, true),
+                    "stamm" | "mast" => (0.27, true),
                     "tragbrett" | "tragbretter" => (0.12, true),
-                    "girlande" => (0.07, false),
+                    "girlande" | "tannengirlande" => (0.07, false),
                     "brennholz" => (0.13, true),
                     "tannenbaum" => {
                         // Exactly where it will be dressed.
@@ -232,6 +281,9 @@ impl Festplatz {
                     m.set_transform(t);
                     m.set_cast_shadows_setting(Wurf::ON);
                     sicht(&m, 0., 110.);
+                    if was == "tannenbaum" {
+                        m.set_instance_shader_parameter("liegt", &am_boden(0.));
+                    }
                     self.wurzel.add_child(&m);
                     self.alle.insert(id, (was, m));
                 }
@@ -278,6 +330,8 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("tannenbaum", tannenbaum),
         ("tannengruen", gruen),
         ("girlande", netz(&zimmerei::ziere(Zier::Girlande, 0).nah, stoffe)),
+        ("tannengirlande", netz(&zimmerei::ziere(Zier::Girlande, 1).nah, stoffe)),
+        ("sternkorb", netz(&zimmerei::ziere(Zier::Kettenkorb, 1).nah, stoffe)),
         ("kettenkorb", netz(&zimmerei::ziere(Zier::Kettenkorb, 0).nah, stoffe)),
         ("zahltruhe", netz(&zimmerei::ziere(Zier::Zahltruhe, 1).nah, stoffe)),
         ("gans", netz(&zimmerei::ziere(Zier::Gans, 0).nah, stoffe)),
@@ -293,11 +347,10 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("fehdebrief0", netz(&zimmerei::ziere(Zier::Fehdebrief, 0).nah, stoffe)),
         ("fehdebrief1", netz(&zimmerei::ziere(Zier::Fehdebrief, 1).nah, stoffe)),
         ("fehdebrief2", netz(&zimmerei::ziere(Zier::Fehdebrief, 2).nah, stoffe)),
+        ("mast", netz(&zimmerei::maststueck().nah, stoffe)),
         // The rope over a wheel has no bucket.
         ("seilzug", ArrayMesh::new_gd()),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
-        ("webstueck", netz(&zimmerei::webstueck().nah, stoffe)),
-        ("webrolle", netz(&zimmerei::webrolle().nah, stoffe)),
         ("glaskiste", netz(&zimmerei::glaskiste().nah, stoffe)),
     ]
 }

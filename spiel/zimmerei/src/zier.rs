@@ -37,6 +37,7 @@ pub enum Zier {
     Marktfaehnchen,
     Buehne,
     Maibaum,
+    Maikranz,
     Lichterkette,
     Kettenseil,
     Girlande,
@@ -95,7 +96,7 @@ pub enum Zier {
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 77] = [
+    pub const ALLE: [Self; 78] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -151,6 +152,7 @@ impl Zier {
         Marktfaehnchen,
         Buehne,
         Maibaum,
+        Maikranz,
         Lichterkette,
         Kettenseil,
         Girlande,
@@ -240,7 +242,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Gansfluegel => [1.1, 0.5],
         Tannenbaum | Festtanne => [4.4, 4.4],
         Bude => [3.4, 2.6],
-        Budenschmuck => [3.2, 2.1],
+        // As large as the stall, so that both stand equally high on a slope.
+        Budenschmuck => [2.4, 1.8],
         Erntekrone => [0.6, 0.6],
         Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
@@ -254,7 +257,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Marktglocke => [1.767, 0.924],
         Marktfaehnchen => [1.67, 0.46],
         Buehne => [4.67, 4.76],
-        Maibaum => [3.82, 3.82],
+        Maibaum => [1.4, 1.4],
+        Maikranz => [3.4, 3.4],
         Lichterkette => [8.0, 0.49],
         Kettenseil => [7.6, 0.4],
         Girlande => [0.3, 0.9],
@@ -336,9 +340,13 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Marktfaehnchen => fest::fahne(w, farbe),
             Buehne => fest::buehne(w, bau),
             Maibaum => fest::maibaum(w),
+            Maikranz => fest::maikranz(w),
             Lichterkette => fest::kette(w),
             Kettenseil => fest::kettenseil(w, bau),
+            // With another seed what is brought before Christmas.
+            Girlande if saat % 2 == 1 => festzeit::tannenrolle(w),
             Girlande => fest::girlande(w),
+            Kettenkorb if saat % 2 == 1 => festzeit::sternkorb(w),
             Kettenkorb => fest::kettenkorb(w),
             Fasstisch => fest::fasstisch(w),
             Geruest => baustelle::geruest(w, bau, false),

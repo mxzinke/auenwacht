@@ -52,6 +52,14 @@ pub const SCHWELLE: (Ort, Ort) = ([0.9, 7.9], [-0.6, 7.3]);
 pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.06], [1.04, 1.4]);
 /// The two who break stone, and the two at the heap before the gallery, each with the place they strike.
 pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2.2], [-2.9, 2.2])];
+/// Before the wheel of the crane, and its hub.
+pub const HASPEL: (Ort, Ort) = ([1.56, 0.89], [1.56, 0.42]);
+/// Four stones lie side by side. The next go on top, and that is what the crane is for.
+pub const UNTERSTE: u16 = 4;
+/// Two turns of the wheel, then the brake while the load settles; and with the ways to the wheel and back.
+pub const HUBZEIT: f32 = 5.6;
+const SENKEN: f32 = 1.2;
+const UMWEG: f32 = 9.;
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
 /// From the middle of a hole to whoever digs it.
 const GRABWEIT: f32 = 0.75;
@@ -244,7 +252,10 @@ impl Bau {
                     Tun::Tu(Haltung::Brechen, (dauer * 0.45 - 5.) * zaeh, fertig),
                 ]
             }
-            Steinbruch => vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh, fertig)],
+            Steinbruch => {
+                let hub = if self.lager[Stein] >= UNTERSTE { HUBZEIT + SENKEN + UMWEG } else { 0. };
+                vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh - hub, fertig)]
+            }
             Saege => {
                 // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front. It is ripped lengthwise, from its left end.
                 let (o, z) = self.werk().unwrap();
@@ -264,7 +275,7 @@ impl Bau {
                     tu(Haltung::Ablegen, AUF_DEN_BOCK),
                     Tun::Gang(o),
                     Tun::Schau(z),
-                    Tun::Tu(Haltung::Saegen, (dauer - 10.) * zaeh, fertig),
+                    Tun::Tu(Haltung::Saegen, (dauer - 10.7) * zaeh, fertig),
                 ]
             }
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
@@ -329,7 +340,7 @@ impl Welt {
     }
     /// Every door and every place where somebody has to stand for his work.
     pub(crate) fn arbeitsorte(&self) -> Vec<Ort> {
-        let mut v = vec![];
+        let mut v: Vec<Ort> = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.was == crate::fest::Festding::Bude).map(|a| a.innen()).collect();
         for b in self.bauten.iter().filter(|b| !b.art.wehr()) {
             v.push(if matches!(b.art, Acker | Weide) { b.ort } else { b.tuer() });
             v.extend(b.werk().map(|w| w.0));
@@ -402,6 +413,15 @@ impl Welt {
                 p.extend([Tun::Geh(von), Tun::Schau(z)]);
                 self.hole(&mut p, Stelle::Ding(id), von, w, k);
                 ablegen(k, &mut p);
+            }
+            if b.art == Steinbruch && b.lager[w] >= UNTERSTE && self.frei_fuer(m.id, b.welt(HASPEL.0)) {
+                let (o, z) = HASPEL;
+                p.extend([
+                    Tun::Geh(b.welt(o)),
+                    Tun::Schau(b.welt(z)),
+                    Tun::Tu(Haltung::Haspeln, HUBZEIT, Wirkung::Werkt(b.id)),
+                    Tun::Tu(Haltung::Stehen, SENKEN, Wirkung::Werkt(b.id)),
+                ]);
             }
             self.reserviere(m, &mut p);
             self.merke(&p, 1);
