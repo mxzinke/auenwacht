@@ -56,7 +56,7 @@ pub struct Wehrbau {
     /// The ground on the village side: under the boards at both ends, or before the door of a tower.
     pub innen: [f32; 2],
     /// The same on the outer side, where the bank of a palisade runs down into the meadow.
-    pub vorn: [f32; 2],
+    pub vorn: [f32; 5],
 }
 /// What lies beyond the last piece, along its line.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -97,7 +97,7 @@ impl Wehrbau {
             luecke: None,
             durchlass: None,
             innen: [0.; 2],
-            vorn: [0.; 2],
+            vorn: [0.; 5],
         }
     }
     /// The ground on the village side, measured from the foot of this piece.
@@ -108,7 +108,9 @@ impl Wehrbau {
     /// The ground on the outer side, measured from the line between both ends.
     fn boden_vorn(&self, x: f32) -> f32 {
         let t = (x / self.laenge + 0.5).clamp(0., 1.);
-        (self.vorn[0] - self.grund[0]) * (1. - t) + (self.vorn[1] - self.grund[1]) * t
+        let i = ((t * 4.) as usize).min(3);
+        let s = t * 4. - i as f32;
+        self.vorn[i] * (1. - s) + self.vorn[i + 1] * s - self.grund[0] * (1. - t) - self.grund[1] * t
     }
     /// From where to where one walks: at a tower the boards end at its wall and do not run past it into the air.
     fn bretter(&self) -> (f32, f32) {
@@ -889,7 +891,7 @@ mod tests {
                         weit: 3.,
                     }),
                 ],
-                vorn: [-0.4, 0.3],
+                vorn: [-0.4, -0.9, -0.2, 0., 0.3],
                 neige: [-0.12, 0.2],
                 ..Wehrbau::neu(t, s, k)
             })

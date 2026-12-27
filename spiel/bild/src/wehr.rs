@@ -94,7 +94,12 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
         // On the line of the mitre, where the neighbour measures too.
         let g = if b.art == Art::Tor { 0. } else { aus.gehrung[k] };
         aus.innen[k] = welt.land.y(b.welt([x * l - 1.2 * g, -1.2])) - y;
-        aus.vorn[k] = welt.land.y(b.welt([x * l + 1.1 * g, 1.1])) - y;
+    }
+    // The meadow outside in five places: between two corners it may well dip.
+    for i in 0..5 {
+        let t = i as f32 / 4.;
+        let g = if b.art == Art::Tor { 0. } else { aus.gehrung[0] * (1. - t) + aus.gehrung[1] * t };
+        aus.vorn[i] = welt.land.y(b.welt([(t - 0.5) * l + 1.1 * g, 1.1])) - y;
     }
     aus.durchlass = durchlass(welt, b, &aus, y);
     if let Some([_, _, w]) = aus.durchlass {
