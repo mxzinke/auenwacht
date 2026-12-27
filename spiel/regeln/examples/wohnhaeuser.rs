@@ -32,6 +32,7 @@ fn main() {
         };
         neu.push(ort);
         w.land.baeume.retain(|b| abstand(b.ort, ort) > 16.);
+        w.land.buesche.retain(|b| abstand(b.0, ort) > 12.);
         let id = w.stelle_hin(Wohnhaus, ort, dreh);
         let saat = (0..8).find(|s| (s * 7919 + Wohnhaus as u64) % 8 == typ).unwrap();
         let b = w.bau_mut(id).unwrap();
