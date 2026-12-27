@@ -775,7 +775,7 @@ impl Welt {
         let plan = m.plan.clone();
         self.merke(&plan, -1);
         if let Some((w, n)) = m.traegt {
-            self.lege_hin(m.ort, w, n);
+            self.lege_dazu(m.ort, w, n);
         }
         let p = &mut self.leute[i];
         (p.traegt, p.arbeit, p.tot, p.haltung) = (None, None, Some(0.), Haltung::Tot);
