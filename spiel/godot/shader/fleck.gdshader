@@ -1,7 +1,10 @@
 // A stain or a print laid over what stands there already, whatever light falls on it: it multiplies the finished colour. See fleck.rs.
 shader_type spatial;
 render_mode unshaded, blend_mul, cull_front, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-#include "res://natur/kante.gdshaderinc"
+#include "res://natur/fuge.gdshaderinc"
+global uniform sampler2D vorabtiefe : repeat_disable, filter_nearest;
+// Which way everything faces, y down. Godot takes two channels for grey and cover.
+global uniform sampler2D vorabnormalen : repeat_disable, filter_linear;
 uniform sampler2D bild : source_color, filter_linear_mipmap, repeat_disable;
 // What it makes of a colour that would otherwise be white; alpha: how thick it lies.
 instance uniform vec4 ton = vec4(1.);
