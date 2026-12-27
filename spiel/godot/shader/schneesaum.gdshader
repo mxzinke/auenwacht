@@ -2,7 +2,6 @@ shader_type spatial;
 render_mode cull_disabled;
 #include "res://natur/fuge.gdshaderinc"
 #include "res://natur/schnee.gdshaderinc"
-global uniform float flocken;
 
 #include "res://natur/luftlicht.gdshaderinc"
 // The texture layers of the houses.

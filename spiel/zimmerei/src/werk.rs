@@ -444,6 +444,20 @@ impl Werk {
             n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [SEGEL + V(p[0], p[1], p[2]).punkt(quer), 0.]);
         }
     }
+    /// Straw and ears that tremble: `kraft` says how far each corner goes with the wind, 0.45 as far as an ear does.
+    pub fn wiegend(&mut self, kraft: impl Fn(V) -> f32, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let vorher = zahl(self);
+        bauen(self);
+        let o = self.ursprung;
+        let x = self.achse;
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| {
+                let d = V(p[0], p[1], p[2]) - o;
+                *u = [IMMERGRUEN + u[0].clamp(-4., 4.), kraft(V(d.punkt(x), d.1, d.punkt(x.kreuz(Y))))];
+            });
+        }
+    }
     /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).
     pub fn haengt<const N: usize>(&mut self, nr: usize, wo: [[f32; 2]; N], bauen: impl FnOnce(&mut Werk)) {
         bauen(self);

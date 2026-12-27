@@ -91,7 +91,7 @@ void fragment() {
     vec3 grund=textureLod(schirm,uv,0.).rgb*vec3(.80,.93,.90);
     // Between snow and ice open water is a dark hole.
     grund*=1.-.55*schnee;
-    float fokus=exp(-unter*1.4)*smoothstep(.02,.22,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-regen);
+    float fokus=exp(-unter*1.4)*smoothstep(.02,.22,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-TRUEB);
     grund*=1.+fokus*(netz(bett.xz+hang*.3,t)*1.5-.16);
     // The water itself: turquoise over sand, then green, then a deep blue.
     vec3 c=mix(vec3(.034,.150,.132),vec3(.007,.050,.080),smoothstep(.15,2.1,tiefe));
@@ -224,7 +224,7 @@ void fragment() {
     float strasse=max(0.,dot(normalize(hin.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
     float hoeher=hin.y-sonnenlicht.y;
     glanz+=max(abend,1.-tageslicht)*pow(strasse,110.)*exp(-mix(26.,9.,tageslicht)*hoeher*hoeher)*smoothstep(.52,.74,.6*f.b+.4*b.b-mix(.05,0.,tageslicht)-.07*talton.a)*1.1*(1.-.5*talton.a);
-    vec3 reflex=mix(vec3(.62,.72,.86),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-regen);
+    vec3 reflex=mix(vec3(.62,.72,.86),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-TRUEB);
     // Vertex lighting preserves local lamps. Correct the sun term for each wave.
     vec3 licht_grund=grund*klar*durch;
     c*=1.-klar*durch;

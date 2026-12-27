@@ -26,7 +26,7 @@ eng        | dorf0 | uhr 1 11 1; trocken; warte 12; wind 1 187; warte 30; am mue
 ```
 
 ## Bewegung
-- Haube: dreht nur, während gemahlen wird, mit 0,06 rad in der Sekunde (halbe Runde in 52 s), und erst, wenn der Wind 11 Grad danebenliegt. Beim Laden steht sie schon richtig. Kommt ein Dach, eine Krone oder der Hang in den Weg, bleibt sie davor stehen und nimmt nie den Weg hindurch.
+- Haube: dreht nur, während gemahlen wird, mit 0,06 rad in der Sekunde (halbe Runde in 52 s), und erst, wenn der Wind 11 Grad danebenliegt. Beim Laden steht sie schon richtig, eine frisch gebaute schaut über ihre Tür, bis sie zum ersten Mal mahlt. Kommt ein Dach, eine Krone oder der Hang in den Weg, bleibt sie davor stehen und nimmt nie den Weg hindurch.
 - Flügel: von vorn gesehen gegen den Uhrzeiger, das Tuch hinter der Rute. 0,75 rad in der Sekunde bei gutem Wind, 0,6- bis 1,7-mal so schnell nach `brise`, langsamer bei schrägem Wind. 20 s nach dem letzten Korn laufen sie aus.
 - Tuch: ganz ausgerollt bis Wind 1,35, ab 1,9 mahlt sie mit dem blanken Gitter. 60 s nach dem letzten Korn rollt es ein. Es flattert.
 - Mehl: hängt in der Luke, solange gemahlen wird, und rieselt beim Abfüllen in den Sack.
@@ -43,8 +43,9 @@ eng        | dorf0 | uhr 1 11 1; trocken; warte 12; wind 1 187; warte 30; am mue
 
 Gemeinsames, das hierfür geändert ist: `haus.gdshader` und `formen.rs` (alle Häuser), `werk.rs` (`segel`), `landschaft` (`kronen`, Baummaße als `HOCH` und `BREIT`).
 
+Bildrate (27.12., `passe`, Stand `stadt`, 2560x1664, drei Runden im Wechsel): Haus-Shader ohne Mühle 151 bis 156 ms Chip, mit 153 bis 161 ms, kein Unterschied über dem Rauschen. `umkreis` rechnet unter 2 ms und nur, wenn sich ringsum etwas ändert. Zum Ladenschild bleibt den Flügeln auch bei Sturm gut eine Handbreit.
+
 ## Offen
 - Enge Dörfer: `im_fluegel` hält nur den Platz vor der Tür frei. In `b4-tag60` bleiben der Haube deshalb 0 Grad links und 10 rechts, in `dorf2` 10 und 5, dort mahlt sie oft schräg zum Wind. Vorschlag: neue Mühlen mit einem freien Kreis oder mit der Tür zum Wind setzen. Das ändert die Regeln.
 - Niemand steht am Stert oder rollt das Tuch: Haube und Tuch bewegen sich von allein. Vorschlag: ein Handgriff des Müllers auf dem Umgang.
-- Schaut die Haube genau zum Ladenschild links der Tür und schwingt es im Sturm aus, kommt ihm ein Flügel nahe. Nicht nachgemessen.
 - Titelbild: Die Mühle in `titel.json` dreht jetzt mit dem Wind und kann vom gemalten Bild abweichen. Im Sammelschritt `werkzeug/titelbild` laufen lassen, dazu `godot/vorrat.sh`, denn die Form ist neu.

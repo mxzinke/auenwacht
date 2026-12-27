@@ -23,7 +23,6 @@ instance uniform vec4 schild : instance_index(9) = vec4(0.);
 // The cap of a mill: from which height on it turns, and how far it is turned.
 instance uniform vec2 kappe : instance_index(10) = vec2(0.);
 
-global uniform float flocken;
 global uniform float jahresgang;
 varying vec3 ort;
 #include "res://natur/wind.gdshaderinc"
