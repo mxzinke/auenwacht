@@ -312,6 +312,41 @@ fn nachts_klopft_man_und_wird_eingelassen() {
     schritte(&mut w, 25.);
     assert!(zu(&w), "Hinter ihm bleibt es offen");
 }
+/// Wheels and horns need both leaves, and room before them while they swing.
+#[test]
+fn nachts_wartet_der_ochse_mit_abstand_auf_beide_fluegel() {
+    for stufe in 0..2 {
+        let mut w = umringt(1, stufe);
+        while w.stunde() < 21.5 {
+            w.schritt();
+        }
+        let (ziel, draussen) = (w.bauten[0].tuer(), w.eingang());
+        let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
+        let id = m.id;
+        (m.ort, m.drin, m.fuhre) = (draussen, None, leute::Fuhre::Ochse);
+        m.pfad.clear();
+        m.plan = [Tun::Geh(ziel)].into();
+        let (mut weit, mut drin) = (0f32, false);
+        for _ in 0..3000 {
+            w.schritt();
+            let ort = w.wer(id).unwrap().ort;
+            for b in w.bauten.iter().filter(|b| b.art == Art::Tor) {
+                let (d, (s, c)) = ([ort[0] - b.ort[0], ort[1] - b.ort[1]], b.dreh.sin_cos());
+                let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+                if x.abs() < 1.3 && z.abs() < 3. {
+                    let offen = b.wehr.as_ref().unwrap().offen;
+                    assert!(offen >= ring::SPALT || z.abs() > 2.2, "Stufe {stufe}: {:.2} m vor dem Tor, offen {offen}", z.abs());
+                    weit = weit.max(offen);
+                }
+            }
+            drin = w.drinnen(ort) && w.wer(id).unwrap().haltung != Haltung::Gehen;
+            if drin {
+                break;
+            }
+        }
+        assert!(drin && weit > 0.99, "Stufe {stufe}: drin {drin}, offen {weit}");
+    }
+}
 #[test]
 fn das_dorf_lebt_im_ring_weiter() {
     // The same week with and without a ring: nobody is locked out, no work stands still.

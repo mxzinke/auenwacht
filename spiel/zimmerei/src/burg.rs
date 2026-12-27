@@ -434,17 +434,23 @@ fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
 /// A round arch through a wall across the way: the opening is 2 `r` wide, springs at `kampf`, the wall reaches out to `b` and up to `h`.
 #[allow(clippy::too_many_arguments)]
 pub fn torbogen(w: &mut Werk, f: f32, r: f32, kampf: f32, b: f32, h: f32, z0: f32, z1: f32) {
+    bogenwand(w, f, r, kampf, b, h, z0, z1, [true; 2]);
+}
+/// The same with dressed stones round the opening only where `zier` says so, in front and behind.
+#[allow(clippy::too_many_arguments)]
+pub fn bogenwand(w: &mut Werk, f: f32, r: f32, kampf: f32, b: f32, h: f32, z0: f32, z1: f32, zier: [bool; 2]) {
     let n = if w.nah { 14 } else { 6 };
     let p = |i: i32| {
         let (s, c) = (PI * i as f32 / n as f32).sin_cos();
         V(c * r, kampf + s * r, 0.)
     };
-    for (z, s) in [(z1, 1.), (z0, -1.)] {
+    for ((z, s), zier) in [(z1, 1.), (z0, -1.)].into_iter().zip(zier) {
         w.lokal(Z * z, X * s, |w| {
+            let zier = zier && w.nah;
             for i in 0..n {
                 let (u, v) = (p(i), p(i + 1));
                 w.flaeche(f, Bruchstein, SAND, &[u, V(u.0, h, 0.), V(v.0, h, 0.), v]);
-                if w.nah {
+                if zier {
                     let c = steinton(w) * if i % 2 == 0 { 1.06 } else { 0.9 };
                     let aus = |q: V, r2: f32, z: f32| V(q.0 * r2 / r, kampf + (q.1 - kampf) * r2 / r, z);
                     let weit = r + 0.34;
@@ -455,7 +461,7 @@ pub fn torbogen(w: &mut Werk, f: f32, r: f32, kampf: f32, b: f32, h: f32, z0: f3
             }
             for s in [-1., 1.] {
                 w.tafel(f, Bruchstein, SAND, V(s * (r + b) * 0.5, (h - 0.8) * 0.5, 0.), X * ((b - r) * 0.5), Y * ((h + 0.8) * 0.5));
-                if w.nah {
+                if zier {
                     for i in 0..(kampf / 0.36) as i32 {
                         let c = steinton(w);
                         let l = if i % 2 == 0 { 0.38 } else { 0.27 };
@@ -482,7 +488,7 @@ pub fn fallgitter(w: &mut Werk, f: f32, r: f32, kampf: f32, y: f32, z: f32) {
     for i in 0..n {
         let x = r * 1.86 * ((i as f32 + 0.5) / n as f32 - 0.5);
         let oben = kampf + (r * r - x * x).max(0.).sqrt();
-        w.block(f, Balken, HOLZ * 0.7, V(x, (y + 0.12 + oben) * 0.5, z), V(0.11, oben - y - 0.12, 0.11));
+        w.block(f, Balken, HOLZ * 0.95, V(x, (y + 0.12 + oben) * 0.5, z), V(0.11, oben - y - 0.12, 0.11));
         if w.nah {
             w.kranz(f + 0.002, Eisen, METALL * 1.6, V(x, y + 0.13, z), &[(0., -0.13), (0.07, 0.02), (0.07, 0.1)], 4);
         }
@@ -490,7 +496,14 @@ pub fn fallgitter(w: &mut Werk, f: f32, r: f32, kampf: f32, y: f32, z: f32) {
     for t in [0.32, 0.72] {
         let h = y + 0.1 + (kampf + r - y) * t;
         let b = (r * r - (h - kampf).max(0.).powi(2)).max(0.).sqrt();
-        w.block(f + 0.001, Balken, HOLZ * 0.62, V(0., h, z), V(b * 1.96, 0.1, 0.13));
+        // A nail through every crossing.
+        for i in if w.nah { 0..n } else { 0..0 } {
+            let x = r * 1.86 * ((i as f32 + 0.5) / n as f32 - 0.5);
+            if x.abs() < b {
+                w.block(f + 0.003, Eisen, METALL * 2.4, V(x, h, z), V(0.05, 0.05, 0.155));
+            }
+        }
+        w.block(f + 0.001, Balken, HOLZ * 0.86, V(0., h, z), V(b * 1.96, 0.1, 0.13));
     }
 }
 

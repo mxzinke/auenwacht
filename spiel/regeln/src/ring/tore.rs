@@ -1,5 +1,5 @@
 //! Gates and posterns, and who gets through.
-use super::{SPALT, TORWEIT, Torzu, mitte, zur_strecke, zwischen};
+use super::{SPALT, TORWEIT, Torzu, WARTET, mitte, zur_strecke, zwischen};
 use crate::bauen::{Art::*, Bau, Nein};
 use crate::land::Land;
 use crate::leute::{Fuhre, Haltung, Rolle};
@@ -185,24 +185,26 @@ impl Welt {
             let mut soll = if offen { 1. } else { 0. };
             if !offen {
                 let (s, c) = b.dreh.sin_cos();
-                let t = Torzu { ort: b.ort, sin: s, cos: c };
+                let t = Torzu { ort: b.ort, sin: s, cos: c, stein: b.steht_als() > 0 };
                 // The field right behind the leaves belongs to nobody: ask three steps further in.
                 let innen = if self.drinnen(b.welt([0., 3.])) { 1. } else { -1. };
                 for m in &self.leute {
-                    if (m.ort[0] - b.ort[0]).abs() > 3. || (m.ort[1] - b.ort[1]).abs() > 3. || m.drin.is_some() || m.tot.is_some() || m.hoch > 0. {
+                    if (m.ort[0] - b.ort[0]).abs() > 4. || (m.ort[1] - b.ort[1]).abs() > 4. || m.drin.is_some() || m.tot.is_some() || m.hoch > 0. {
                         continue;
                     }
                     let [x, z] = t.lokal(m.ort);
-                    if x.abs() > 2.1 || z.abs() > 1.9 {
+                    let fuhre = m.fuhre != Fuhre::Hand;
+                    if x.abs() > 2.1 || z.abs() > if fuhre { WARTET + 0.2 } else { 1.9 } {
                         continue;
                     }
                     let fremd = matches!(m.rolle, Rolle::Raeuber(_)) && z * innen <= 0.;
                     // With a cart or an ox one cannot get to the wood: the watch sees who waits.
-                    let klopft = (m.haltung == Haltung::Klopfen || m.fuhre != Fuhre::Hand && m.haltung == Haltung::Stehen) && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
+                    let klopft = (m.haltung == Haltung::Klopfen || fuhre && m.haltung == Haltung::Stehen) && m.seit > if alarm { 0.8 } else { 2.2 } && !fremd;
                     // Nobody gets a leaf in the back.
                     let mitten = ist > 0.02 && z.abs() < 0.9 && x.abs() < 1.5 && !fremd;
                     if klopft || mitten || ist > 0.2 && !fremd && m.tempo > 0. {
-                        soll = f32::max(soll, 0.5);
+                        // One leaf for whoever walks, both for wheels and horns.
+                        soll = f32::max(soll, if fuhre { 1. } else { 0.5 });
                     }
                 }
             }
@@ -211,7 +213,7 @@ impl Welt {
             if w.offen < SPALT {
                 let b = &self.bauten[i];
                 let (sin, cos) = b.dreh.sin_cos();
-                self.ring.tore.push(Torzu { ort: b.ort, sin, cos });
+                self.ring.tore.push(Torzu { ort: b.ort, sin, cos, stein: b.steht_als() > 0 });
             }
         }
     }

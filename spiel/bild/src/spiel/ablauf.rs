@@ -360,6 +360,7 @@ impl Spiel {
         if let Some((ort, blick)) = rammt.and_then(|r| wehr::trefferstelle(&self.welt, r.0)) {
             t.leute.schlaege.push(leute::Schlag { was: "torstoss", ort, blick });
         }
+        t.leute.schlaege.append(&mut t.haeuser.torlaute);
         // The gate that was rammed a moment ago gives way.
         if let Some((ort, blick)) = self.gerammt.filter(|id| self.welt.bau(*id).is_some_and(|b| !b.haelt())).and_then(|id| wehr::trefferstelle(&self.welt, id)) {
             t.leute.schlaege.push(leute::Schlag { was: "torbruch", ort, blick });

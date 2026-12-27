@@ -127,7 +127,7 @@ impl Welt {
             z = m.pfad[m.pfad.len() - 1];
         }
         // The gate is shut: knock, and wait for the leaf to give way.
-        if let Some(t) = weg.tore.iter().find(|t| t.haelt_auf(m.ort, z)) {
+        if let Some(t) = weg.tore.iter().find(|t| t.haelt_auf(m.ort, z, m.fuhre != Fuhre::Hand)) {
             let platz = t.klopfplatz(m.ort);
             let d = abstand(m.ort, platz);
             let mut frei = m.fuhre == Fuhre::Hand;

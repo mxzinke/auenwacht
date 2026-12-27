@@ -28,8 +28,8 @@ pub fn truemmer(stein: bool, saat: u64) -> Bau {
         }
     })
 }
-/// What is left of a rammed gate: split boards, bent iron, a corner of the grating. No stone, for the arch still stands.
-pub fn torbruch(viel: bool, saat: u64) -> Bau {
+/// What is left of a rammed gate: split boards, bent iron, of the stone gate also a corner of the grating. No stone, for the arch still stands.
+pub fn torbruch(viel: bool, gitter: bool, saat: u64) -> Bau {
     modell([3.2, 3.2], Los(saat + 31), |w, _| {
         let n = match (viel, w.nah) {
             (true, true) => 17,
@@ -74,15 +74,17 @@ pub fn torbruch(viel: bool, saat: u64) -> Bau {
             return;
         }
         // A corner of the grating leans where it fell, bands of iron lie bent beside it.
-        let (hoch, quer) = (V(0.18, 0.34, 0.92).eins(), V(0.96, 0.02, -0.2).eins());
-        let fuss = V(-0.95, 0.06, -0.2);
-        for i in 0..4 {
-            let p = fuss + quer * (0.36 * i as f32);
-            let l = [1.35, 1.05, 1.5, 0.7][i];
-            w.brett(0.7, HOLZ * 0.66, p, p + hoch * l, 0.1);
-        }
-        for t in [0.3, 0.85] {
-            w.brett(0.72, HOLZ * 0.58, fuss + hoch * t - quer * 0.12, fuss + hoch * t + quer * if t < 0.5 { 1.25 } else { 0.8 }, 0.085);
+        if gitter {
+            let (hoch, quer) = (V(0.18, 0.34, 0.92).eins(), V(0.96, 0.02, -0.2).eins());
+            let fuss = V(-0.95, 0.06, -0.2);
+            for i in 0..4 {
+                let p = fuss + quer * (0.36 * i as f32);
+                let l = [1.35, 1.05, 1.5, 0.7][i];
+                w.brett(0.7, HOLZ * 0.66, p, p + hoch * l, 0.1);
+            }
+            for t in [0.3, 0.85] {
+                w.brett(0.72, HOLZ * 0.58, fuss + hoch * t - quer * 0.12, fuss + hoch * t + quer * if t < 0.5 { 1.25 } else { 0.8 }, 0.085);
+            }
         }
         if w.nah {
             for (o, r) in [(V(0.7, 0.05, 0.75), 0.5f32), (V(0.35, 0.09, -0.95), 2.2)] {
