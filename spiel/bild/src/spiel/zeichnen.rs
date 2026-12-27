@@ -18,12 +18,13 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
             Art::Marktplatz => Belag::Markt,
             Art::Steinbruch | Art::Stollen => Belag::Bruch,
             Art::Fischer | Art::Tor | Art::Weg | Art::Mauer | Art::Eckturm => continue,
+            Art::Burg => Belag::Burghof,
             _ => Belag::Hof,
         };
-        // The castle stands on its own round court.
-        let mass = if b.art == Art::Burg { [17., 17.] } else { mass };
+        // The castle has its wall around its court, and a yard of its own inside.
+        let mass = if b.art == Art::Burg { [24.4; 2] } else { mass };
         f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass, art });
-        if art == Belag::Hof && b.art != Art::Burg {
+        if art == Belag::Hof {
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [mass[0] + 3.2, mass[1] + 3.2], art: Belag::Saum });
             f.push(Flaeche { ort: b.tuer(), dreh: b.dreh, mass: [2.4, 2.6], art: Belag::Hof });
         }

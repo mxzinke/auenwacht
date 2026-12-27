@@ -908,7 +908,7 @@ fn glocken(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
             w.rund(0.66, Eisen, GOLD, p + V(x, y, -0.07), p + V(x, y, 0.07), 0.12);
         }
     }
-    wetterhahn::wetterhahn(w, p + Y * 0.95, X, 1.05);
+    wetterhahn::wetterhahn(w, p + Y * 0.95, 1.05);
     // Cloth beside the portal, blue and red as everywhere on feast days.
     for (s, c) in [(-1., BLAU), (1., OXID)] {
         burg::langbanner(w, m + V(s * 1.78, 7.45, T + 0.16), 0.72, 2.9, c);
