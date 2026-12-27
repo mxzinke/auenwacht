@@ -32,8 +32,8 @@ pub struct Haus {
     pub knoten: Gd<Node3D>,
     /// Made when somebody first goes through it.
     pub tueren: HashMap<u8, crate::tuer::Tuer>,
-    /// The boots before the chambers of the guest house, and the light in their doors.
-    pub stiefel: Vec<[Gd<MeshInstance3D>; 2]>,
+    /// What hangs and stands outside at the guest house.
+    pub herberge: crate::herberge::Herberge,
     teile: Vec<Gd<MeshInstance3D>>,
     schnee: Option<Gd<MeshInstance3D>>,
     /// The snow of the eaves is still to come.
@@ -622,7 +622,7 @@ impl Haeuser {
                     Haus {
                         knoten: k,
                         tueren: HashMap::new(),
-                        stiefel: vec![],
+                        herberge: Default::default(),
                         teile,
                         schnee: None,
                         heizt: false,
@@ -755,7 +755,9 @@ impl Haeuser {
             };
             // Lights go out when people sleep; a lantern at the castle stays.
             let stunde = welt.stunde();
-            let ruhe = ((stunde - 21.3).max(5.3 - stunde) / 1.6).clamp(0., 1.);
+            // At the tavern they do when it closes.
+            let (ab, dauer) = if b.art == Art::Taverne { (regeln::not::SPERRSTUNDE, 0.7) } else { (21.3, 1.6) };
+            let ruhe = ((stunde - ab) / dauer).max((5.3 - stunde) / 1.6).clamp(0., 1.);
             // What of the windows and of the lantern at the door is left then. Where the rules see a dark door at night, it is dark.
             let (wach, laterne) = match b.art {
                 Art::Burg | Art::Taverne | Art::Tor | Art::Marktplatz => (0.5, 1.),
@@ -777,7 +779,7 @@ impl Haeuser {
                 [0.; 2]
             };
             if b.art == Art::Gaestehaus {
-                crate::tuer::stiefel(welt, h, &self.stoffe);
+                crate::herberge::zeige(welt, h, &self.stoffe, dt * tempo);
             }
             let anders = |neu: f32, alt: f32| (neu - alt).abs() > 0.02 || neu == 0. && alt != 0.;
             if anders(licht, h.licht) || anders(laterne, h.laterne) {

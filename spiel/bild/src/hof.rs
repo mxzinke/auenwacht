@@ -1,6 +1,6 @@
 //! Yards, carts and graves: everything that is neither house nor good.
 use crate::formen::{Einsaetze, Rohflaeche, Stoffe, lage, netz, rohnetz, sicht};
-use crate::haeuser::{Haeuser, Qualm, geraet, in_reihe, qualme, warenbild};
+use crate::haeuser::{Haeuser, Qualm, auf_dem_wagen, geraet, in_reihe, qualme, warenbild};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
 use godot::classes::multi_mesh::TransformFormat;
@@ -964,10 +964,9 @@ fn auslegen(k: &mut Karren, wagen: &regeln::Vorrat) {
             if p >= PLAETZE {
                 break;
             }
-            let mut q = in_reihe(w, i);
-            q.origin = Vector3::new([-0.33, 0.33][p % 2], 0.8 + (i % hoch) as f32 * hoehe * 0.86, -1.6 + 0.5 * (p / 2) as f32) + (q.origin - in_reihe(w, 0).origin) * Vector3::UP;
-            q.origin.y += in_reihe(w, 0).origin.y;
-            lagen.push(q);
+            // Only turned as in a pile: its height is counted here.
+            let y = 0.8 + in_reihe(w, 0).origin.y + (i % hoch) as f32 * hoehe * 0.86;
+            lagen.push(Transform3D::new(in_reihe(w, i).basis, Vector3::new([-0.33, 0.33][p % 2], y, -1.6 + 0.5 * (p / 2) as f32)));
         }
         if !lang(w) {
             platz += n.div_ceil(hoch);
@@ -991,37 +990,16 @@ fn laden(k: &mut Karren, traegt: Option<(regeln::Ware, u16)>) {
         return;
     }
     k.geladen = traegt;
-    let n = traegt.map_or(0, |t| t.1.min(12)) as i32;
     k.ladung.set_instance_count(0);
-    if let Some(mesh) = traegt.and_then(|t| geraet(warenbild(t.0))) {
-        k.ladung.set_mesh(&mesh);
-    }
-    k.ladung.set_instance_count(n);
-    let hand = k.zier == Zier::Handkarren;
-    let ware = traegt.map(|t| t.0);
-    // What is longer than the bed lies on its end boards.
-    let lang = matches!(ware, Some(regeln::Ware::Stamm | regeln::Ware::Bretter));
-    let boden = if hand { Vector3::new(0., if lang { 1.24 } else { 0.62 }, -0.72) } else { Vector3::new(0., 0.79, -0.85) };
-    let laengs = Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::FRAC_PI_2), Vector3::ZERO);
-    // Whatever is not laid in layers anyway comes four and four, and then one on the other.
-    let einzeln = ware.is_some_and(|w| !lang && w != Ware::Brennholz);
-    let hoch = k.ladung.get_mesh().map_or(0., |m| m.get_aabb().size.y) * 0.86;
-    let je = if hand { 4 } else { 8 };
-    for i in 0..n {
-        let (w, nr) = (traegt.unwrap().0, i as usize);
-        if einzeln {
-            let mut q = in_reihe(w, nr);
-            // From its place in the pile to that on the bed.
-            q.origin -= Vector3::new([-0.24, 0.24][nr % 2], 0., [0., 0.45][nr / 2 % 2]);
-            let laengs = (nr % je / 2) as f32 * 0.5 - 0.125 * je as f32 + 0.25;
-            q.origin += boden + Vector3::new([-0.24, 0.24][nr % 2] * if hand { 0.9 } else { 1.35 }, (nr / je) as f32 * hoch, laengs);
-            k.ladung.set_instance_transform(i, q);
-            continue;
-        }
-        // Long goods lie along the cart.
-        let mut q = laengs * in_reihe(w, nr);
-        let reihe = if hand { 0. } else { (i / 6) as f32 * 0.9 - 0.45 };
-        q.origin += boden + Vector3::new(0., 0., if lang { 0. } else { reihe });
-        k.ladung.set_instance_transform(i, q);
+    let Some((ware, n)) = traegt else { return };
+    let Some(mesh) = geraet(warenbild(ware)) else { return };
+    k.ladung.set_mesh(&mesh);
+    // The middle of the floor between the boards, as `zimmerei::zier::wagen` builds them.
+    let (boden, bett) = if k.zier == Zier::Handkarren { (Vector3::new(0., 0.617, -0.725), [0.74, 1.02, 1.05]) } else { (Vector3::new(0., 0.79, -0.851), [1.3, 2.08, 1.25]) };
+    let plaetze = auf_dem_wagen(ware, mesh.get_aabb(), bett, n as usize);
+    k.ladung.set_instance_count(plaetze.len() as i32);
+    for (i, mut t) in plaetze.into_iter().enumerate() {
+        t.origin += boden;
+        k.ladung.set_instance_transform(i as i32, t);
     }
 }

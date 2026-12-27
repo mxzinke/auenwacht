@@ -834,7 +834,7 @@ impl Welt {
         self.buch.rein[w as usize] += n as i64;
         match self.dinge.iter_mut().find(|d| d.ware == w && crate::abstand(d.ort, ort) < 0.1) {
             Some(d) => d.menge += n,
-            None => self.lege_hin(ort, w, n),
+            None => self.lege_dazu(ort, w, n),
         }
         if let Some(m) = self.leute.iter_mut().find(|m| m.rolle == Rolle::Haendler(id) && !matches!(m.haltung, Haltung::Ablegen)) {
             m.plan.clear();

@@ -8,7 +8,7 @@ Umfasst: `Gast::*`, `Zier::{Haendlerwagen, Ochsenkarren}`, `Haltung::{Musizieren
 - Wer was trägt: `bild/src/leute/fremde.rs`, erst nach dem Namen, dann nach dem Gesicht. Tafelbild und Kleid kommen aus derselben Zeile. Die Kleider macht `bewegung/tracht.py`.
 - Umhang im Regen, Gepäck am Leib: `kleidung.rs` (`reist`, `anziehen`). Stab, Fiedel, Laterne in der Hand: `haltung.rs`.
 - Wagen: `zimmerei/src/zier.rs`, `wagen`, `plane`, Tabelle `PLANEN`, `LATERNENARM`.
-- Am Wagen im Bild: `bild/src/hof.rs`. `auslegen` (Ware unter der Plane), `Wagenlaterne`, `Heu`, `laden` (Ladung auf jedem Karren). Der Ochse: `rastet` in `tiere/gespann.rs`.
+- Am Wagen im Bild: `bild/src/hof.rs`. `auslegen` (Ware unter der Plane), `Wagenlaterne`, `Heu`. Der Ochse: `rastet` in `tiere/gespann.rs`.
 - Bewegung: `fiedeln` in `bewegung/alltag.py`, `gehen_stab` in `helfen.py`, Geräte in `geraete.py`.
 - Regeln: `markt.rs` (Händler), `nachbarfuhre.rs` (Fuhrmann), `vorfall/besetzung.rs` (`fremder`), `herren.rs` (`Herr::wer`), `fehde.rs`.
 
@@ -46,7 +46,7 @@ nacht   | fremde-nacht | warte 30; nah 822 9 60 .35
 | Wind | Die Vorhänge schlagen bei Sturm nach allen Seiten (`sturm`) |
 | Jahreszeit | Markt ist alle vier Tage, wer kommt, sagt `Welt::gaeste`. Im Winter ist der Kornhändler immer dabei (`winter`) |
 | Uhrzeit | Im Dunkeln brennt am Wagen eine Laterne, bis der Fahrer schläft. Wer zu Fuß kommt, trägt eine in der Hand (`nacht`) |
-| Nachbarn | Die Plane hat die Farbe des Standes davor. Laternenarm und Laterne hat auch der Ochsenkarren des Dorfes, die Ladung in Lagen jeder Karren |
+| Nachbarn | Die Plane hat die Farbe des Standes davor. Laternenarm und Laterne hat auch der Ochsenkarren des Dorfes. Wie die Ladung im offenen Karren liegt, steht in `geraete-waren.md` |
 
 Kosten, `passe` in 2560x1664 neben sieben anderen Spielen, je zweimal im Wechsel gegen den Stand davor, »Chip«: Markt mit drei Wagen aus 22 m vorher 169,8 und 162,4, jetzt 169,7 und 167,2 ms. Fuhrmann mit Laterne bei Nacht vorher 159,1 und 148,2, jetzt 159,8 und 143,6. Kein Unterschied über dem Rauschen. Die Laternen werfen keinen eigenen Schatten.
 
