@@ -355,6 +355,7 @@ impl Wirkung {
             | Festbau(..)
             | Festheben(..)
             | Gespann(_, crate::gespann::Schirr::Zurueck)
+            | Zurueck(_)
             | Stube(..)
             | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
