@@ -20,8 +20,9 @@ instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
 // The board on its bracket: where it hangs, centimetres down from there, and metres to each side behind the point (Bau::schild).
 instance uniform vec4 schild : instance_index(9) = vec4(0.);
+// The cap of a mill: from which height on it turns, and how far it is turned.
+instance uniform vec2 kappe : instance_index(10) = vec2(0.);
 
-global uniform float flocken;
 global uniform float jahresgang;
 varying vec3 ort;
 #include "res://natur/wind.gdshaderinc"
@@ -50,6 +51,18 @@ void vertex() {
 		vec2 q=w*u*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*u,.05);
+	} else if(UV2.y==6. && UV.x<-200.) {
+		// The sail of a mill (Werk::segel), UV.x tells how far this corner lies from its stock. It is let out one after the other (bluete),
+		// and rolled up it is a rope along the stock.
+		float q=(UV.x+300.)*2.;
+		vec2 u=sign(VERTEX.xy)*.70711;
+		vec3 v=vec3(u.y,-u.x,-.17)*.98586, vorn=cross(v,vec3(u,0.));
+		float s=dot(VERTEX.xy,u), w=q*5.2+s*1.3, seite=dot(NORMAL,vorn)>0. ? 1. : -1.;
+		vec3 rolle=v*cos(w)+vorn*sin(w);
+		float auf=smoothstep(0.,1.,bluete*1.6-.3+dot(u,vec2(.28,.14)));
+		VERTEX=mix(VERTEX-v*(q-.17)+vorn*.03+rolle*.075,VERTEX,auf)+vorn*q*auf*(.5*(1.-auf)+q*.015*min(length(wind),1.8)*sin(TIME*7.3+s*4.7+q*2.));
+		// The folds stay soft, or in a grazing sun every panel is a tone of its own.
+		NORMAL=normalize(mix(-seite*rolle,mix(NORMAL,seite*vorn,.6),auf)+NORMAL*.001);
 	} else if(UV2.y==6. && UV.x>=1950.) {
 		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
 		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
@@ -82,6 +95,8 @@ void vertex() {
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*t,.05);
+		// On a tree that lies or leans it hangs down all the same.
+		VERTEX+=t*(vec3(0.,1.,0.)-MODEL_MATRIX[1].y*vec3(0.,1.,0.)-vec3(MODEL_MATRIX[0].y,0.,MODEL_MATRIX[2].y));
 	} else if(UV2.y==6. && UV.x>=420. && UV.x<430.) {
 		// Loose below a seam (Werk::lose), UV.y tells how far. The hem runs in waves and beats hardest in a gust.
 		float t=UV.y*2.;
@@ -129,6 +144,14 @@ void vertex() {
 			VERTEX.y+=dot(q,q)/max(-2.*d.y,.05);
 		}
 	}
+	// The weathercock has already looked for the wind himself.
+	if (kappe.x>0. && ort.y>kappe.x && (UV2.y!=7. || UV.x>-900.)) {
+		float s=sin(kappe.y), c=cos(kappe.y);
+		mat2 m=mat2(vec2(c,-s),vec2(s,c));
+		VERTEX.xz=m*VERTEX.xz;
+		NORMAL.xz=m*NORMAL.xz;
+		TANGENT.xz=m*TANGENT.xz;
+	}
 	if (UV2.x > fortschritt + 0.0005) {
 		VERTEX = vec3(0.0);
 	}
@@ -145,7 +168,7 @@ void fragment() {
 	SEITE
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 ton = vec3(1.);
-	if (UV.x<-900.) uv.xy=ort.xy*.5;
+	if (UV.x<-200.) uv.xy=ort.xy*.5;
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
 		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);
@@ -337,7 +360,12 @@ void fragment() {
 	AO = min(FUGE, schatten * (uv.z==7. && COLOR.a>.995 && !getreten ? 1. : mix(.57,1.,sockel)));
 	AO_LIGHT_AFFECT = 0.35;
 	// Dry clay and plaster have no gleam worth reckoning, and what is only smooth throws back the light around it.
-	if (ROUGHNESS<.9) BELICHTE_BLANK(0.,feucht>0. ? himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).rgb : matt_)
+	if (uv.z==6. && UV.x<-200. && UV.x>-900.) {
+		// The sun shines through a sail.
+		HIMMELSGABE
+		float s=dot(NORMAL,mat3(VIEW_MATRIX)*sonnenlicht);
+		ALBEDO*=max(s,-.55*s);
+	} else if (ROUGHNESS<.9) BELICHTE_BLANK(0.,feucht>0. ? himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).rgb : matt_)
 	else BELICHTE
 	FOG = dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
 }

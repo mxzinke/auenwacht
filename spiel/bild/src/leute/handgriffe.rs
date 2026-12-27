@@ -65,7 +65,8 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Schuss => "bogen",
         Haltung::Abwehr => "schild",
         Haltung::Getroffen => "wunde",
-        Haltung::Schoepfen => "eimer",
+        // At the crown of the harvest there is a rope as well, but no bucket.
+        Haltung::Schoepfen if !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Festbau(..)))) => "eimer",
         Haltung::Giessen => "guss",
         Haltung::Saeen => "saat",
         Haltung::Sicheln => "sichel",
@@ -77,6 +78,7 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Einmaischen => "dreschen",
         Haltung::Abfuellen => "kelle",
         Haltung::Brechen => "fels",
+        Haltung::Haspeln => "haspel",
         Haltung::Dreschen => "flegel",
         Haltung::Gabeln => "gabel",
         Haltung::Weben => "webt",

@@ -61,6 +61,8 @@ void fragment() {
         // On the broad boughs of the tree of the feast it lies in cushions, whichever side of the card one sees.
         if (COLOR.a>.93 && COLOR.a<.97) weiss=max(weiss,smoothstep(.45,.62,texture(feld,UV*5.+COLOR.g*7.).r)*smoothstep(.35,.7,abs(oben)));
         c=mix(c*(1.-.2*nass),schneeton(),schnee*weiss);
+        // The candles on it, all together: no lamp could light it from everywhere at once.
+        if (COLOR.a>.93 && COLOR.a<.97) EMISSION+=c*vec3(.34,.165,.03)*liegt.z*(.15+1.1*pow(fract(COLOR.g*13.7),2.));
         ROUGHNESS=.55;
     } else if (UV.x < -3.) {
         float r=length(UV+vec2(4.,0.));

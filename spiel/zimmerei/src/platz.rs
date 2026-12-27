@@ -87,7 +87,9 @@ impl Boden {
             Backstube => (&[&[[0., 4.4], [0., 2.4], [-1.15, 2.36]], &[[0., 2.7], [1.5, 3.3]]], &[([0., 1.9], 0.7, 0.35)]),
             Braukeller => (&[&[[0.5, 3.2], [0.72, 1.8], [0.72, 0.4], [-1.3, 0.28]]], &[([-0.4, 0.9], 0.8, 0.34), ([0.9, 0.1], 0.6, 0.28)]),
             Muehle => (&[&[[0., 4.4], [1.5, 3.7], [2.93, 2.29]], &[[0., 4.4], [-1.56, 3.7]]], &[]),
-            Steinbruch => (&[&[[-1., 4.6], [-1.95, 2.2], [-1.95, 0.7], [-0.6, -1.5]], &[[-1., 4.2], [0.6, 2.2], [-0.4, -1.4]]], &[([1.9, 2.1], 0.9, 0.2), ([-2.3, 1.5], 1.2, 0.2)]),
+            Steinbruch => {
+                (&[&[[-1., 4.6], [-1.95, 2.2], [-1.95, 0.7], [-0.6, -1.5]], &[[-1.4, -0.9], [0., 0.9], [1.56, 0.89]]], &[([1.9, 2.1], 0.9, 0.2), ([-2.3, 1.5], 1.2, 0.2)])
+            }
             Foerster => (&[&[[0.2, 3.], [1.04, 2.24]], &[[0.2, 3.], [-0.9, 2.3]]], &[([1.04, 1.9], 0.6, 0.3)]),
             _ => (&[], &[]),
         };
@@ -270,7 +272,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             w.flaeche(0.02, Erde, farbe * 0.88, &[Y * hoch, a, b]);
         }
         w.flaeche(0.02, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
-        if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) {
+        if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) || art == Steinbruch && bruch::am_fels((a + b) * 0.5) {
             continue;
         }
         let d = (b - a).kreuz(Y).eins();
@@ -305,7 +307,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     if w.nah {
         w.zertreten(|w| boden.tritte(w, hoch, [b, if art == Backstube { t + 2. * VORPLATZ } else { t }], art == Ochsenstall));
     }
-    if matches!(art, Saege | Holzfaeller | Foerster) {
+    if matches!(art, Saege | Holzfaeller | Foerster | Steinbruch) {
         let (n, h, d, breit) = STUFEN;
         for j in 1..=n {
             // All of them down to the same depth, no hollow under the upper ones.
@@ -336,12 +338,11 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
                 let ecken: [V; 7] = std::array::from_fn(|k| q + kreis(TAU * k as f32 / 7.) * (gross * w.los.zw(0.7, 1.15)));
                 w.flaeche(0.934, Erde, farbe * (0.25 + 0.45 * weit) + c * (0.75 - 0.45 * weit), &ecken);
             }
-            for _ in 0..if art == Steinbruch { 11 } else { 0 } {
-                let q = p + V(w.los.zw(-0.71, 0.71), 0.008, w.los.zw(-0.325, 0.217));
-                let x = kreis(w.los.zw(0., TAU)) * w.los.zw(0.045, 0.143);
-                let d = x.kreuz(Y) * 0.76;
-                w.flaeche(0.934, Erde, c, &[q - x, q + d + Y * 0.019, q + x]);
-                w.flaeche(0.934, Erde, c * 0.81, &[q - x, q + x, q - d]);
+            // Chips of stone, like those round the block in work.
+            for _ in 0..if art == Steinbruch { 7 } else { 0 } {
+                let q = p + V(w.los.zw(-0.71, 0.71), 0., w.los.zw(-0.325, 0.217));
+                let r = w.los.zw(0.018, 0.05);
+                gewerbe::bruchstueck(w, 0.934, q, r, V(1.25, 1.15, 1.), true);
             }
         }
     }

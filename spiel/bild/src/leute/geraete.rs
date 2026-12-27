@@ -204,6 +204,8 @@ pub(super) fn geraetewechsel(
                 "fang"
             } else if haelt == "angel" {
                 "angel"
+            } else if haelt == "seilzug" {
+                "krone"
             } else {
                 "brunnen"
             };
@@ -363,9 +365,9 @@ pub(super) fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
         "fass" => Some((0.88, 0.226, -0.085)),
         "mehl" => Some((0.92, 0.20, -0.09)),
         "korn" => Some((0.98, 0.185, -0.07)),
-        "girlande" => Some((1., 0., -0.1)),
+        "girlande" | "tannengirlande" => Some((1., 0., -0.1)),
         "leiter" => Some((1., 1.75, 0.02)),
-        "tannenbaum" => Some((1., 0.62, 0.02)),
+        "tannenbaum" => Some((1., 0.95, 0.02)),
         x if x.starts_with("herrenbanner") => Some((1., 1.05, 0.02)),
         x if x.starts_with("fehdebrief") => Some((1., 0.9, 0.02)),
         _ => None,
@@ -378,10 +380,12 @@ impl Figur {
     /// The other hand, the iron in the tongs and the loaves on the peel.
     pub(super) fn zweite_hand(&mut self, m: &Mensch, welt: &Welt, c: &Clip, clip_neu: bool, haelt: &str, bauernwehr: bool) {
         if clip_neu {
+            let fest = crate::festplatz::zur_hand(welt, m);
+            let leer = fest == Some("");
             // No clod of earth on the lake, and what is planted is a tree of the wood, see setzling.rs.
-            self.ding2.set_visible(c.zusatz.is_some() && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen | Haltung::Setzen));
+            self.ding2.set_visible(c.zusatz.is_some() && !leer && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen | Haltung::Setzen));
             if let Some((h, d)) = &mut self.dritte {
-                d.set_visible(c.dritter.is_some());
+                d.set_visible(c.dritter.is_some() && !leer);
                 if let Some(z) = &c.dritter {
                     h.set_bone_name(&z.knochen);
                     if let Some(x) = geraet(&z.geraet) {
@@ -390,7 +394,7 @@ impl Figur {
                     d.set_transform(griff(z.ort, z.drehung));
                 }
             }
-            if let Some(z) = c.dritter.as_ref().filter(|_| self.dritte.is_none()) {
+            if let Some(z) = c.dritter.as_ref().filter(|_| self.dritte.is_none() && !leer) {
                 let mut h = BoneAttachment3D::new_alloc();
                 self.gestell.add_child(&h);
                 h.set_bone_name(&z.knochen);
@@ -414,6 +418,7 @@ impl Figur {
                     // Not beer but coarse salt comes off this ladle.
                     "bierstrahl" if m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.art == Art::Salzerei) => geraet("salzprise"),
                     _ if ernte => geraet("kohl_hand"),
+                    "kraut" => fest.filter(|x| !x.is_empty()).and_then(geraet),
                     _ => None,
                 };
                 if let Some(x) = alt.or_else(|| geraet(&z.geraet)) {

@@ -88,17 +88,20 @@ pub enum Zier {
     Bude,
     Budenschmuck,
     Erntekrone,
+    /// What hangs from it.
+    Erntekranz,
     Erntegaben,
     Kranzpfahl,
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 76] = [
+    pub const ALLE: [Self; 77] = [
         Tannenbaum,
         Festtanne,
         Bude,
         Budenschmuck,
         Erntekrone,
+        Erntekranz,
         Erntegaben,
         Kranzpfahl,
         Grossfeuer,
@@ -237,8 +240,10 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Gansfluegel => [1.1, 0.5],
         Tannenbaum | Festtanne => [4.4, 4.4],
         Bude => [3.4, 2.6],
-        Budenschmuck => [3.2, 2.1],
-        Erntekrone => [1.5, 1.5],
+        // As large as the stall, so that both stand equally high on a slope.
+        Budenschmuck => [2.4, 1.8],
+        Erntekrone => [0.6, 0.6],
+        Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
         Grossfeuer => [2.3, 2.3],
@@ -311,7 +316,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Bude => festzeit::bude(w, bau, saat),
             Budenschmuck => festzeit::budenschmuck(w, bau),
             Erntekrone => festzeit::erntekrone(w),
-            Erntegaben => festzeit::erntegaben(w),
+            Erntekranz => festzeit::erntekranz(w),
+            Erntegaben => festzeit::erntegaben(w, saat),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
             Blumenzuber => platz::zuber(w, o, true),
@@ -333,7 +339,10 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Maibaum => fest::maibaum(w),
             Lichterkette => fest::kette(w),
             Kettenseil => fest::kettenseil(w, bau),
+            // With another seed what is brought before Christmas.
+            Girlande if saat % 2 == 1 => festzeit::tannenrolle(w),
             Girlande => fest::girlande(w),
+            Kettenkorb if saat % 2 == 1 => festzeit::sternkorb(w),
             Kettenkorb => fest::kettenkorb(w),
             Fasstisch => fest::fasstisch(w),
             Geruest => baustelle::geruest(w, bau, false),

@@ -45,6 +45,36 @@ type Lage = (&'static str, [f32; 3], f32, f32, f32);
 const TISCH: f32 = 0.916;
 /// Beside the crates of the robbers.
 const BEUTE: [Lage; 3] = [("mehl", [-0.86, 0., 0.42], 0.4, 0., 1.42), ("salz", [-0.37, 0., 0.47], 2.3, 0., 1.35), ("mehl", [0.1, 0., 0.42], 3.6, 0.06, 1.34)];
+/// What is given for thanks beside the pumpkins of `zimmerei::erntegaben`, in the order in which it is laid down. Every other
+/// one is mirrored with it.
+const GABEN: [&[Lage]; 2] = [
+    &[
+        ("korn", [-0.3, 0., -0.24], 0.4, 0.05, 1.8),
+        ("korn", [0.27, 0., -0.34], 2.2, -0.05, 1.7),
+        ("apfelkorb", [0.44, 0., 0.2], 0.4, 0., 0.95),
+        ("kohlkopf", [0.16, 0., 0.42], 1.1, 0., 1.15),
+        ("kohlkopf", [0.34, 0., 0.58], 3.4, 0., 1.),
+    ],
+    &[
+        ("korn", [-0.3, 0., -0.24], 1.9, 0.05, 1.7),
+        ("korn", [0.27, 0., -0.34], 3.7, -0.05, 1.8),
+        ("korb_brot", [0.46, 0., 0.14], 0.3, 0., 1.),
+        ("ruebenbund", [0.18, 0., 0.46], 0.9, 0., 1.2),
+        ("apfel", [0.42, 0., 0.5], 0., 0., 1.),
+        ("apfel", [0.52, 0., 0.46], 2., 0., 1.),
+    ],
+];
+/// On the barrels of the harvest feast, between the mugs.
+const ERNTETAFEL: [Lage; 6] = [
+    ("brettchen", [0., 0., -0.42], 0.4, 0., 1.2),
+    ("laib", [0., 0.02, -0.42], 0.7, 0., 1.15),
+    ("kaese", [0.38, 0., 0.22], 2.2, 0., 1.),
+    ("apfel", [-0.36, 0., 0.2], 0.3, 0., 1.),
+    ("apfel", [-0.28, 0., 0.27], 1.7, 0., 1.),
+    ("apfel", [-0.39, 0., 0.31], 4., 0., 0.95),
+];
+/// Height of the lid of a barrel table.
+const FASSTISCH: f32 = 1.087;
 fn auslage(a: Auslage) -> Vec<Lage> {
     let flach = QUER;
     match a {
@@ -297,11 +327,12 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     // In the weeks before Christmas the stalls of the traders are green as well.
     if festzeit(welt.tag()) == Festzeit::Weihnacht {
-        let staende = welt.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(welt.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick)));
-        for (p, b) in staende {
+        let fremd = welt.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick, h.id as u64));
+        let eigen = welt.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick, welt.tag() as u64 + s.ware as u64));
+        for (p, b, saat) in fremd.chain(eigen) {
             let dreh = (b[0] - p[0]).atan2(b[1] - p[1]);
             let nr = (p[0] * 4.).round() as i64 as u64 % 4096 * 4096 + (p[1] * 4.).round() as i64 as u64 % 4096;
-            her(17 << 40 | nr, Was::Zier(Zier::Budenschmuck), 0, [p[0] + 0.372 * dreh.sin(), p[1] + 0.372 * dreh.cos()], dreh, 2. * regeln::markt::STANDBAU, 1.);
+            her(17 << 40 | nr, Was::Zier(Zier::Budenschmuck), saat, [p[0] + 0.372 * dreh.sin(), p[1] + 0.372 * dreh.cos()], dreh, 2. * regeln::markt::STANDBAU, 1.);
         }
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
@@ -408,9 +439,14 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     // As far as the hands of the helpers have got with it.
     for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate().filter(|(_, a)| a.stand > 0.) {
-        her(FEST | k as u64, Was::Zier(festplatz::ziere(a.was)), k as u64, a.ort, a.dreh, 1.2, festplatz::teil(a));
+        // Two heaps of thanks side by side are not the same.
+        let saat = if a.was == Festding::Gaben { k as u64 % 2 } else { k as u64 };
+        her(FEST | k as u64, Was::Zier(festplatz::ziere(a.was)), saat, a.ort, a.dreh, 1.2, festplatz::teil(a));
         if a.was == Festding::Kette && a.stand > 5. / 6. - 0.002 {
             her(FEST | 32 | k as u64, Was::Zier(Zier::Kettenseil), k as u64, a.ort, a.dreh, 0.5, 1.);
+        }
+        if a.was == Festding::Krone && a.stand > 1. / 3. {
+            her(FEST | 32 | k as u64, Was::Zier(Zier::Erntekranz), k as u64, a.welt([zimmerei::KRONENROLLE[0], zimmerei::KRONENROLLE[2]]), a.dreh, 1.2, festplatz::gebunden(a));
         }
     }
     for (k, &o) in welt.eisfeuer().iter().enumerate() {
@@ -578,6 +614,13 @@ impl Aufbauten {
         let (dinge, hoch) = match s.was {
             Was::Stand(_, a) => (auslage(a), TISCH),
             Was::Zier(Zier::Beutehaufen) => (BEUTE.to_vec(), 0.),
+            Was::Zier(Zier::Erntegaben) => {
+                let s = if saat % 2 == 0 { 1. } else { -1. };
+                (GABEN[saat as usize % 2].iter().map(|&(n, [x, y, z], d, k, m)| (n, [x * s, y, z], d, k, m)).collect(), 0.)
+            }
+            Was::Zier(Zier::Fasstisch) if welt.feier.as_ref().is_some_and(|f| f.zeit == Some(Festzeit::Ernte)) => (ERNTETAFEL.to_vec(), FASSTISCH),
+            // Its rope, stretched up to the wheel.
+            Was::Zier(Zier::Erntekranz) => (vec![("strick", [0., zimmerei::KRONENSCHLAUFE, 0.], 0., 0., 1.)], 0.),
             _ => (vec![], 0.),
         };
         for (name, [x, y, z], dreh, kipp, mass) in dinge {
@@ -589,7 +632,11 @@ impl Aufbauten {
             let b = Basis::from_axis_angle(Vector3::UP, dreh) * Basis::from_axis_angle(Vector3::RIGHT, kipp);
             m.set_transform(Transform3D::new(b.scaled(Vector3::ONE * mass), Vector3::new(x, hoch + y, z)));
             sicht(&m, 0., 42.);
-            m.set_instance_shader_parameter("trocken", &f32::from(hoch > 0.).to_variant());
+            m.set_instance_shader_parameter("trocken", &f32::from(hoch > 0. && matches!(s.was, Was::Stand(..))).to_variant());
+            if matches!(s.was, Was::Zier(Zier::Erntegaben | Zier::Fasstisch | Zier::Erntekranz)) {
+                // The far picture casts for them.
+                m.set_cast_shadows_setting(Wurf::OFF);
+            }
             k.add_child(&m);
             waren.push(m);
         }
@@ -598,6 +645,7 @@ impl Aufbauten {
         {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&gruen);
+            m.set_instance_shader_parameter("liegt", &festplatz::am_boden(0.));
             m.set_cast_shadows_setting(Wurf::ON);
             sicht(&m, 0., weit);
             k.add_child(&m);
@@ -671,7 +719,8 @@ impl Aufbauten {
             }
         }
         for p in bau.plaetze.iter().filter(|p| p.name == "dampf") {
-            rauch.push(haeuser.qualm(&mut k, Qualm::Dampf, p.ort));
+            let was = if s.was == Was::Zier(Zier::Bude) { Qualm::Kessel } else { Qualm::Dampf };
+            rauch.push(haeuser.qualm(&mut k, was, p.ort));
         }
         self.wurzel.add_child(&k);
         Stueck {
@@ -695,7 +744,7 @@ impl Aufbauten {
             zuendet: SPAETER,
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, wetter: &landschaft::Wetter, tempo: f32, dt: f32) {
         // As much as there is time in the valley, also when the picture leaps an hour.
         self.voraus += dt * tempo - (welt.zeit - self.uhr).clamp(0., 60.) as f32;
         let spanne = dt * tempo + (-self.voraus - 0.3).max(0.);
@@ -731,12 +780,27 @@ impl Aufbauten {
             }
         }
         for (k, a) in welt.feier.iter().flat_map(|f| &f.dinge).enumerate() {
+            if a.was == Festding::Krone {
+                let rolle = self.alle.get(&(FEST | k as u64)).map(|s| s.lage * Vector3::from_array(zimmerei::KRONENROLLE));
+                if let (Some(rolle), Some(s)) = (rolle, self.alle.get_mut(&(FEST | 32 | k as u64))) {
+                    let (t, lang) = festplatz::krone(a, s.lage, rolle, wetter.wind, self.zeit);
+                    s.knoten.set_transform(t);
+                    if let Some(seil) = s.auslage.first_mut() {
+                        seil.set_scale(Vector3::new(1., lang.max(0.01), 1.));
+                    }
+                }
+                continue;
+            }
             for id in [FEST | k as u64, FEST | 32 | k as u64] {
                 let Some(s) = self.alle.get_mut(&id) else { continue };
                 let Was::Zier(z @ (Zier::Maibaum | Zier::Festtanne | Zier::Kettenseil)) = s.was else { continue };
-                let t = festplatz::stellung(z, a, s.lage);
+                let t = festplatz::wiegt(z, a, festplatz::stellung(z, a, s.lage), wetter.wind, self.zeit);
                 if s.knoten.get_transform() != t {
                     s.knoten.set_transform(t);
+                    if z == Zier::Kettenseil && s.licht > 0. {
+                        // The glow of the lanterns swings along.
+                        s.scheint();
+                    }
                 }
             }
         }
@@ -790,6 +854,8 @@ impl Aufbauten {
                     s.zuendet = abend;
                 }
                 angezuendet(abend, los(s.ort[0], s.ort[1])).max(((abend - s.zuendet) / 0.1).clamp(0., 1.))
+            } else if s.was == Was::Zier(Zier::Festtanne) {
+                festplatz::kerzen_an(welt.stunde(), abend, wetter)
             } else {
                 abend
             };
@@ -803,6 +869,8 @@ impl Aufbauten {
                             8.5
                         } else if s.brennt {
                             9.5
+                        } else if s.was == Was::Zier(Zier::Festtanne) {
+                            4.4
                         } else {
                             6.8
                         } * hell,
@@ -810,6 +878,11 @@ impl Aufbauten {
                 }
                 for t in &mut s.teile {
                     t.set_instance_shader_parameter("licht", &hell.min(1.).to_variant());
+                }
+                if s.was == Was::Zier(Zier::Festtanne)
+                    && let Some(gruen) = s.auslage.first_mut()
+                {
+                    gruen.set_instance_shader_parameter("liegt", &festplatz::am_boden(hell));
                 }
                 s.scheint();
             }
@@ -863,7 +936,17 @@ fn zeige_bis(s: &mut Stueck) {
     }
     let n = s.auslage.len() as f32;
     for (i, t) in s.auslage.iter_mut().enumerate() {
-        // The tree is there before anything is tied to it.
-        t.set_visible(s.steht >= if s.was == Was::Zier(Zier::Festtanne) { 0.03 } else { 0.86 + 0.14 * (i as f32 + 1.) / n });
+        t.set_visible(
+            s.steht
+                >= match s.was {
+                    // The tree is there before anything is tied to it.
+                    Was::Zier(Zier::Festtanne) => 0.03,
+                    // Sheaves first, then what comes out of the basket.
+                    Was::Zier(Zier::Erntegaben) => (i as f32 + 1.) / (n + 1.),
+                    // Nobody has the rope before it goes up.
+                    Was::Zier(Zier::Erntekranz) => 0.96,
+                    _ => 0.86 + 0.14 * (i as f32 + 1.) / n,
+                },
+        );
     }
 }

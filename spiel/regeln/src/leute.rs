@@ -144,6 +144,8 @@ pub enum Haltung {
     /// The yoke on or off, grease on an axle.
     Schirren,
     Schmieren,
+    /// At the wheel of the crane in the quarry.
+    Haspeln,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -351,6 +353,7 @@ impl Wirkung {
             | Festbau(..)
             | Festheben(..)
             | Gespann(_, crate::gespann::Schirr::Zurueck)
+            | Stube(..)
             | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),
             Baum(_) | Setzling(_) => Some(arbeit),
