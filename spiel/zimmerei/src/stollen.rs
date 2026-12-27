@@ -35,7 +35,7 @@ struct Erzart {
 }
 fn erzart(kohle: bool) -> Erzart {
     if kohle {
-        Erzart { brocken: [V(0.155, 0.155, 0.185), V(0.23, 0.225, 0.245), V(0.1, 0.1, 0.12)], ader: V(0.1, 0.1, 0.115) }
+        Erzart { brocken: [V(0.075, 0.075, 0.09), V(0.115, 0.112, 0.122), V(0.05, 0.05, 0.06)], ader: V(0.1, 0.1, 0.115) }
     } else {
         Erzart { brocken: [V(0.88, 0.7, 0.6), V(1.2, 0.56, 0.3), V(0.6, 0.55, 0.56)], ader: V(0.72, 0.29, 0.13) }
     }
@@ -182,7 +182,7 @@ fn portal(w: &mut Werk) {
         for r in [-1., 1.] {
             w.block(0.925, Eisen, METALL * 1.5, m + V(0.36 * r, 0.35, -0.02), V(0.05, 0.2, 0.06));
         }
-        haus::schlaegel_und_eisen(w, m);
+        haus::schlaegel_und_eisen(w, m - Y * 0.04);
     }
 }
 /// Rails of wood with iron on them, from the dark out to the end of the yard. They lie low: whoever pushes walks between them.
