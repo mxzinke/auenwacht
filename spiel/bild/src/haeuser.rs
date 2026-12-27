@@ -540,11 +540,16 @@ impl Haeuser {
                 let raeder: Vec<_> = f
                     .dreht
                     .iter()
-                    .map(|(mesh, ort, achse)| {
+                    .enumerate()
+                    .map(|(nr, (mesh, ort, achse))| {
                         let mut m = MeshInstance3D::new_alloc();
                         m.set_mesh(mesh);
                         m.set_position(*ort);
                         sicht(&m, 0., 260.);
+                        if b.art == Art::Glockenturm && nr != zimmerei::glockenturm::SEIL_NR {
+                            // Under its roof nothing gets wet or white.
+                            m.set_instance_shader_parameter("schirm", &99f32.to_variant());
+                        }
                         k.add_child(&m);
                         teile.push(m.clone());
                         (m, *achse)

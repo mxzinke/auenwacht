@@ -45,7 +45,8 @@ pub fn glockenturm(w: &mut Werk, bau: &mut Bau) {
     turm::buckel_offen(w, 0.33, o, r, 0.9, SCHAFT - 0.5, 18, 0.56);
     pforte(w, bau);
     for (a, y) in [(0f32, 4.2), (2.1, 2.9), (4.2, 3.6)] {
-        rundum(w, o, a, r(y) - 0.03, |w| turm::fenster(w, Y * y, 0.42, 0.78, WERKSTEIN));
+        // As far out that the wall does not bulge into the opening.
+        rundum(w, o, a, r(y) + 0.006, |w| turm::fenster(w, Y * y, 0.42, 0.78, WERKSTEIN));
     }
     let k = r(SCHAFT) + 0.32;
     turm::konsolen(w, 0.37, Y * SCHAFT, r(SCHAFT), k, 14);
