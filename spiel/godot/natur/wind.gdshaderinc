@@ -11,6 +11,8 @@ const float BOENZUG=3.;
 const float WOLKENZUG=1.2;
 const float REGENZUG=2.4;
 const float FLOCKENZUG=1.4;
+// The clouds themselves, in heights of their layer.
+const float HIMMELSZUG=.025;
 // The gusts, patches of some thirty metres: 0 in the lull, 1 where it takes hold. wind.rs reckons the same for what is heard.
 float stoss(vec2 p){
     vec2 q=(p-windweg*BOENZUG)*.11;

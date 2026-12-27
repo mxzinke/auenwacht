@@ -21,7 +21,6 @@ instance uniform vec4 russ : instance_index(7) = vec4(0.);
 // The board on its bracket: where it hangs, centimetres down from there, and metres to each side behind the point (Bau::schild).
 instance uniform vec4 schild : instance_index(9) = vec4(0.);
 
-global uniform float flocken;
 global uniform float jahresgang;
 varying vec3 ort;
 #include "res://natur/wind.gdshaderinc"
