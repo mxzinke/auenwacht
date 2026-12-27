@@ -390,11 +390,13 @@ void fragment(){
         if (tageslicht<.9) EMISSION+=nass*nassstein*(.20+.80*korn.r)*(1.-tageslicht)*.16*lampenlicht((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,normalize(reflect(-auge,vec3(0.,1.,0.))+vec3(0.,.5,0.)));
     }
 #ifndef TROCKEN
-    if (nass>.12 && max(band,hof.r)>.30 && hof.g<.2) {
+    // None on the bed of a brook or the lake: those are under water already.
+    float trocken=(1.-smoothstep(.10,.30,COLOR.r))*smoothstep(.02,.08,hoehe);
+    if (nass>.12 && max(band,hof.r)>.30 && hof.g<.2 && trocken>0.) {
         float rinne=1.-smoothstep(.02,.14,abs(band-.64+rand*.05));
         // How deep the hollow is: it fills from the bottom and dries from the rim.
         float mulde=.62*korn.r+.24*fleck.g+.13*rinne+.13*nass;
-        float da=max(smoothstep(.40,.62,band),smoothstep(.50,.85,hof.r))*(1.-.45*fest)*smoothstep(.10,.30,nass);
+        float da=max(smoothstep(.40,.62,band),smoothstep(.50,.85,hof.r))*(1.-.45*fest)*smoothstep(.10,.30,nass)*trocken;
         float wasser=smoothstep(.735,.775,mulde)*da;
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         vec2 kraus=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
