@@ -23,8 +23,8 @@ impl Welt {
                 let deckel = b.dach.as_ref().filter(|d| b.fortschritt < d.von).map_or(1., |d| d.von).min(b.baubar());
                 let alt = b.fortschritt;
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
-                // The square is dug level in a few goes, before the first stone lies.
-                if (b.art == Marktplatz || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                // A square is dug level in a few goes, before the first stone lies.
+                if (b.art.planiert() || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
                     self.ebne(id, teil);
                 }
@@ -171,6 +171,7 @@ impl Welt {
             Wirkung::Pause => m.tagwerk.pause = true,
             Wirkung::Bahre(_)
             | Wirkung::Ducken(..)
+            | Wirkung::Ausguck(_)
             | Wirkung::Nichts
             | Wirkung::Werkt(_)
             | Wirkung::Bauen(_)

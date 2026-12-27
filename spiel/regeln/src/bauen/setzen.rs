@@ -109,7 +109,7 @@ impl Welt {
             // Whoever lives here already has a fence.
             b.hof_steht = ALLES;
         }
-        let eben = fertig && matches!(art, Marktplatz | Stadtkirche);
+        let eben = fertig && (art.planiert() || art == Stadtkirche);
         if matches!(art, Holzfaeller | Foerster) {
             b.revier = self.waldrand(ort).unwrap_or(ort);
         }
@@ -125,7 +125,7 @@ impl Welt {
         self.hof_geaendert();
         id
     }
-    /// Spades level the ground of a square: what is too high goes where it is too low.
+    /// Spades level the ground of a square or a store: what is too high goes where it is too low.
     pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
         use crate::land::N;
         let Some(b) = self.bau(id) else { return };
@@ -138,7 +138,7 @@ impl Welt {
         if platz.is_empty() || hoch - tief < 0.05 {
             return;
         }
-        let soll = (summe / platz.len() as f32).max(0.6);
+        let soll = (summe / platz.len() as f32).max(0.65);
         // A bank of four metres around it, but never under a neighbour's house.
         let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
             .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))

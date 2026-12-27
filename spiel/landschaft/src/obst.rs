@@ -67,7 +67,9 @@ impl<'a> Umfeld<'a> {
         self.welt.bauten.iter().zip(&self.hoefe).any(|(b, hof)| {
             // Nor in the cabbage, through the hen house or over a bench.
             let im_hof = || abstand(b.ort, o) < 20. && hof.get_or_init(|| self.welt.hof(b)).iter().any(|s| s.drin(o, 1.1));
-            b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || b.im_garten(o, 1.) || im_hof()
+            // The crown needs room beside a turret too.
+            let am_turm = b.eckturm() && abstand(b.welt([3., 4.]), o) < 4.2;
+            b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || am_turm || b.im_garten(o, 1.) || im_hof()
         })
     }
 }

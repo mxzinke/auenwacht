@@ -18,6 +18,8 @@ const VORLAUF: u32 = 4;
 const GEDULD: f32 = 2.5;
 /// Cart and book never hold up a finished valley longer than this.
 const RUNDEN: f32 = 0.9;
+/// Half of the wheel in the picture of the cart, as part of the picture.
+const RAD: f32 = 0.23;
 /// Whoever waits longer than this the first time is told why.
 const ERKLAERT: f32 = 5.;
 
@@ -34,6 +36,8 @@ pub struct Vorhang {
     stoff: Gd<ShaderMaterial>,
     /// The table, the bare sheet and its numbers, painted once: reckoning them in every picture took a weak chip as long as half a village.
     vorlage: Option<Vorlage>,
+    /// While everything falls nobody looks them up any more, but the leaf in the lid still shows them.
+    alt: Option<Vorlage>,
     karre: Option<Gd<TextureRect>>,
     morgen: Option<Morgen>,
     buch: Option<Buch>,
@@ -77,7 +81,7 @@ impl Vorlage {
             let mut b = ColorRect::new_alloc();
             let mut s = ShaderMaterial::new_gd();
             s.set_shader(&stoff.get_shader().expect("the curtain has its shader"));
-            for n in ["mass", "seite", "mitte"] {
+            for n in ["mass", "seite", "mitte", "buch"] {
                 s.set_shader_parameter(n, &stoff.get_shader_parameter(n));
             }
             s.set_shader_parameter("vorlage", &nr.to_variant());
@@ -109,6 +113,7 @@ impl Vorhang {
             flaeche,
             stoff,
             vorlage: None,
+            alt: None,
             karre: None,
             zettel: None,
             morgen: None,
@@ -162,6 +167,7 @@ impl Vorhang {
         }
         k.set_expand_mode(ExpandMode::IGNORE_SIZE);
         k.set_mouse_filter(MouseFilter::IGNORE);
+        k.set_material(&stoff("karre"));
         s.flaeche.add_child(&k);
         s.karre = Some(k);
         let klang = [("karte", 0.7), ("buchauf", 1.)].map(|(n, laut)| {
@@ -177,6 +183,7 @@ impl Vorhang {
         });
         s.klang = Some(klang);
         if buch {
+            s.stoff.set_shader_parameter("buch", &1f32.to_variant());
             s.buch = Some(Buch::neu(&mut s.flaeche));
         }
         s
@@ -238,6 +245,10 @@ impl Vorhang {
         self.stelle();
     }
     pub fn stelle(&mut self) {
+        // Outside the window nothing has a size.
+        if !self.flaeche.is_inside_tree() {
+            return;
+        }
         if let Some(m) = &mut self.morgen {
             return m.stelle(self.flaeche.get_size().coord_max(self.flaeche.get_viewport_rect().size));
         }
@@ -260,7 +271,11 @@ impl Vorhang {
         if let Some(mass) =
             self.flaeche.get_window().map(|f| f.get_size()).filter(|m| self.hebt.is_none() && m.x > 0 && m.y > 0 && self.vorlage.as_ref().is_none_or(|v| v.mass != *m))
         {
-            self.vorlage = Some(Vorlage::neu(&mut self.schicht, s, mass));
+            let v = Vorlage::neu(&mut self.schicht, s, mass);
+            if let (Some(b), Some(t)) = (&mut self.buch, v.fenster[0].get_texture()) {
+                b.bemale(&t.upcast(), mitte / g * mass.to_vector2(), seite / g.y * mass.y as f32);
+            }
+            self.vorlage = Some(v);
         }
         // The same way as in the shader.
         let (a, b, c) = (Vector2::new(0.05, 0.86), Vector2::new(0.52, 0.98), Vector2::new(0.5, 0.5));
@@ -272,7 +287,14 @@ impl Vorhang {
         k.set_size(Vector2::splat(gross));
         k.set_pivot_offset(Vector2::new(gross * 0.38, gross * 0.8));
         k.set_position(p - Vector2::new(gross * 0.38, gross * (0.80 + 0.045 * holpern)));
-        k.set_rotation((self.uhr * 5.5).sin() * 0.05);
+        // Uphill it leans back, and the wheel has turned as far as the track is long.
+        let (davor, danach) = (weg(t - 0.03), weg(t + 0.03));
+        let steigt = (danach.y - davor.y).atan2((danach.x - davor.x).max(0.02)).clamp(-0.55, 0.3);
+        k.set_rotation(steigt + (self.uhr * 5.5).sin() * 0.05);
+        let strecke: f32 = (1..=24).map(|i| weg(t * i as f32 / 24.).distance_to(weg(t * (i - 1) as f32 / 24.))).sum();
+        if let Some(mut m) = k.get_material().and_then(|m| m.try_cast::<ShaderMaterial>().ok()) {
+            m.set_shader_parameter("rollt", &(strecke * seite / (gross * RAD)).to_variant());
+        }
         if let Some(b) = &mut self.buch {
             b.stelle(self.uhr, mitte, seite);
         }
@@ -280,7 +302,8 @@ impl Vorhang {
     /// Down through the paper: 0 still lies the map there, 1 the valley is seen.
     fn stuerze(&mut self, u: f32) {
         self.stoff.set_shader_parameter("sturz", &u.to_variant());
-        if self.vorlage.take().is_some() {
+        if let Some(v) = self.vorlage.take() {
+            self.alt = Some(v);
             self.stoff.set_shader_parameter("vorlage", &0.to_variant());
             ["tisch", "zahlen"].iter().for_each(|n| self.stoff.set_shader_parameter(*n, &Variant::nil()));
         }

@@ -8,34 +8,34 @@ pub(super) enum Rand {
     Unser,
     Feind,
 }
+/// A line round what stands behind something, `luft` metres or more, seen from further off than `ab`, without what is lower than `sohle`: the mask and behind it one line per corner.
+pub(crate) fn strich(farbe: Color, luft: f32, ab: f32, sohle: f32) -> Option<Gd<ShaderMaterial>> {
+    let mut kette = vec![lade::<ShaderMaterial>("res://shader/umriss.tres")?.duplicate_resource()];
+    while let Some(n) = kette[kette.len() - 1].get_next_pass() {
+        kette.push(n.duplicate_resource().cast::<ShaderMaterial>());
+    }
+    for x in &mut kette {
+        x.set_shader_parameter("farbe", &farbe.to_variant());
+        x.set_shader_parameter("luft", &luft.to_variant());
+        x.set_shader_parameter("ab", &ab.to_variant());
+        x.set_shader_parameter("sohle", &sohle.to_variant());
+    }
+    for i in 1..kette.len() {
+        let hinten = kette[i].clone();
+        kette[i - 1].set_next_pass(&hinten);
+    }
+    Some(kette.swap_remove(0))
+}
 /// The lines for the chosen one, for ours and for the robbers. Bushes, and whoever fights in plain sight, hide nobody.
 pub(super) fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
-    [None, Some((Color::from_rgb(0.36, 0.68, 1.), 1.5)), Some((Color::from_rgb(1., 0.2, 0.12), 1.5))].map(|f| {
-        let mut maske = lade::<ShaderMaterial>("res://shader/umriss.tres")?;
-        if let Some((farbe, luft)) = f {
-            // The mask and behind it one line per corner.
-            let mut kette = vec![maske.duplicate_resource()];
-            while let Some(n) = kette[kette.len() - 1].get_next_pass() {
-                kette.push(n.duplicate_resource().cast::<ShaderMaterial>());
-            }
-            for x in &mut kette {
-                x.set_shader_parameter("farbe", &farbe.to_variant());
-                x.set_shader_parameter("luft", &luft.to_variant());
-                x.set_shader_parameter("ab", &15f32.to_variant());
-            }
-            for i in 1..kette.len() {
-                let hinten = kette[i].clone();
-                kette[i - 1].set_next_pass(&hinten);
-            }
-            maske = kette.swap_remove(0);
-            let mut sicht = ShaderMaterial::new_gd();
-            sicht.set_shader(&lade::<Shader>("res://shader/umriss_sicht.gdshader")?);
-            sicht.set_render_priority(19);
-            sicht.set_next_pass(&maske);
-            maske = sicht;
-        }
-        Some(maske)
-    })
+    let kampf = |farbe: Color| {
+        let mut sicht = ShaderMaterial::new_gd();
+        sicht.set_shader(&lade::<Shader>("res://shader/umriss_sicht.gdshader")?);
+        sicht.set_render_priority(19);
+        sicht.set_next_pass(&strich(farbe, 1.5, 15., -1000.)?);
+        Some(sicht)
+    };
+    [lade::<ShaderMaterial>("res://shader/umriss.tres"), kampf(Color::from_rgb(0.36, 0.68, 1.)), kampf(Color::from_rgb(1., 0.2, 0.12))]
 }
 impl Leute {
     /// Hidden behind a house one still sees the rim of the one who is chosen, and of both sides while the horn blows.

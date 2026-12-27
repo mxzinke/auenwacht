@@ -541,8 +541,8 @@ impl Welt {
         }
         // No roof hangs over the walk, whichever of the two stood there first.
         // A tower turns with the walls beside it, which are not settled yet.
-        let probe = |k: i32| Bau { ort: m, dreh: richtung(a, b) + k as f32 * 0.26, wehr: Some(Wehr { a, b, ..Wehr::neu() }), ..self.leer(art) };
-        let proben: Vec<Bau> = (0..if art == Eckturm { 6 } else { 1 }).map(probe).collect();
+        let probe = |k: i32| Bau { ort: m, dreh: richtung(a, b) + k as f32 * 0.131, wehr: Some(Wehr { a, b, ..Wehr::neu() }), ..self.leer(art) };
+        let proben: Vec<Bau> = (0..if art == Eckturm { 12 } else { 1 }).map(probe).collect();
         let weit = abstand(a, b) / 2. + 13.;
         if self.bauten.iter().any(|x| !x.art.wehr() && x.art != Burg && abstand(x.ort, m) < weit && proben.iter().any(|p| x.dach_zu_nah(p))) {
             return Err(Nein::Belegt);
