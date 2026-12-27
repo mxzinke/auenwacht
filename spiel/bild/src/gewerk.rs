@@ -54,9 +54,8 @@ pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
         // The sheaf goes last, after the casks.
         (Art::Braukeller | Art::Muehle, Ware::Korn) => noch(m, Haltung::Heben) == 0 || noch(m, Haltung::Ablegen) == 0 && da && m.seit > 0.4,
         (Art::Schmiede, Ware::Eisen) => noch(m, Haltung::Gluehen) < HITZEN || da,
-        (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Kneten) == 0 || da,
         (Art::Saege, Ware::Stamm) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben,
-        (Art::Salzerei, Ware::Fisch) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben && m.seit > 0.4,
+        (Art::Salzerei, Ware::Fisch) | (Art::Backstube, Ware::Mehl) => noch(m, Haltung::Heben) == 0 || da && m.haltung == Haltung::Heben && m.seit > 0.4,
         _ => false,
     };
     genommen as u16
@@ -143,7 +142,7 @@ impl Backwerk {
                 }
                 Haltung::Aufnehmen => am_tisch = if vorbei { 0 } else { LAIBE },
                 Haltung::Einschiessen => im_ofen = if vorbei { LAIBE } else { 0 },
-                Haltung::Stehen => (im_ofen, braun) = (LAIBE, if s.jetzt { (s.wer.seit / 6.).min(1.) } else { 0. }),
+                Haltung::Stehen if noch(s.wer, Haltung::Ausbacken) > 0 => (im_ofen, braun) = (LAIBE, if s.jetzt { (s.wer.seit / 6.).min(1.) } else { 0. }),
                 Haltung::Ausbacken => (im_ofen, braun) = (if vorbei { 0 } else { LAIBE }, 1.),
                 Haltung::Abschieben => faellt = vorbei.then_some(s.t - UEBER),
                 _ => {}
@@ -193,7 +192,7 @@ impl Backwerk {
                 m.set_instance_shader_parameter("gebacken", &1f32.to_variant());
             }
         }
-        let backt = s.is_some_and(|s| s.was != Haltung::Kneten || s.jetzt);
+        let backt = s.is_some_and(|s| !matches!(s.was, Haltung::Heben | Haltung::Ablegen | Haltung::Kneten) || s.jetzt);
         let soll = if backt { 1. } else { 0.9 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
         self.feuer.zeige(soll, backt as u8 as f32, abend, zeit, dt);
     }
@@ -215,6 +214,10 @@ struct Esse {
 const ZUG: [f32; 4] = [1.35, 0.17, 3.2, 0.62];
 /// Half the pole, and how it lies across the bellows.
 const STANGE: (f32, f32) = (0.92, 0.661);
+/// How hard the bellows blow at this second of the grip: they close while the hand goes up again.
+pub fn blaest(t: f32) -> f32 {
+    (-(TAU * t / ZUG[2]).sin()).max(0.)
+}
 impl Esse {
     fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, platz: impl Fn(&str) -> Vector3) -> Self {
         let glut = platz("esse");
@@ -254,8 +257,7 @@ impl Esse {
         let l = strang.length();
         let b_ = Basis::from_axis_angle(Vector3::RIGHT, (strang.z / l).asin()) * Basis::from_axis_angle(Vector3::BACK, -(strang.x / l).asin());
         self.zug.set_transform(Transform3D::new(b_ * Basis::from_scale(Vector3::new(1., l, 1.)), ring));
-        // It glows up when the bellows close, that is while the hand goes up again.
-        let blaest = if zieht { 0.35 * (-(TAU * s.unwrap().t / takt).sin()).max(0.) } else { 0. };
+        let blaest = if zieht { 0.35 * blaest(s.unwrap().t) } else { 0. };
         let soll = if s.is_some() { 0.8 + blaest } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
         self.feuer.zeige(soll, if zieht { 0.55 + 1.2 * blaest } else { 0. }, abend, zeit, dt * if zieht { 4. } else { 1. });
     }
@@ -341,21 +343,22 @@ impl Sack {
         }
     }
 }
-/// Under the pick a block works loose from the face and falls before the feet. At the heap it is the basket out of the gallery.
+/// Under the pick a block works loose from the face and falls before the feet. At the heap it is the basket out of the gallery that stands beside.
 struct Bruch(Vec<Gd<MeshInstance3D>>, bool);
 impl Bruch {
     fn zeige(&mut self, b: &Bau, alle: &[Schritt]) {
         for (i, m) in self.0.iter_mut().enumerate() {
             let (steht, ziel) = if self.1 { HALDE[i] } else { BRUCHPLATZ[i] };
-            let s = alle.iter().find(|s| s.was == Haltung::Brechen && s.jetzt && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
+            let s = alle.iter().find(|s| s.was == Haltung::Brechen && (s.jetzt || self.1) && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
             zeig(m, s.is_some());
             let Some(s) = s else { continue };
-            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
-            let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             if self.1 {
-                m.set_position(fuss + v * 0.5);
+                let [x, z] = regeln::werk::neben_der_halde(steht);
+                m.set_position(Vector3::new(x, 0.02, z));
                 continue;
             }
+            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
+            let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             let Some(Tun::Tu(_, d, _)) = s.wer.plan.front() else { continue };
             let rest = d - s.wer.seit;
             let los = weich(s.wer.seit / (d - 0.7));

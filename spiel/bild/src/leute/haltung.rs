@@ -121,23 +121,17 @@ impl<'a> Umstand<'a> {
 /// The movement for this picture, and what the right hand holds in it.
 pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zuletzt: &'a str) -> (String, &'a str) {
     let &Umstand { welt, art, wacht, bauernwehr, bank, oben, licht, paar, werk, halt, blut, paarplatz, laedt, fackel, last, beladen, .. } = u;
-    let (mut clip, mut haelt) = bewegung(
-        m,
-        if halt { Haltung::Stehen } else { m.haltung },
-        art,
-        buch,
-        f.folge.1,
-        wacht,
-        paar,
-        welt.ist_dieb(m),
-        oben,
-        bank,
-        licht,
-        werk,
-        welt.not_daheim(m) >= 1.,
-        f.krempe,
-        welt.am_strick(m.id),
-    );
+    let haltung = match m.haltung {
+        _ if halt => Haltung::Stehen,
+        Haltung::Hinsetzen if welt.am_tisch(m.ort) => Haltung::Sitzen,
+        Haltung::Aufstehen if welt.am_tisch(m.ort) => Haltung::Stehen,
+        h => h,
+    };
+    let (mut clip, mut haelt) =
+        bewegung(m, haltung, art, buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe, welt.am_strick(m.id));
+    if matches!(m.plan.front(), Some(Tun::Gang(_))) && m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.schiebt(m).is_some()) {
+        (clip, haelt) = (format!("{art}_schieben"), "");
+    }
     if haelt == "kohle" && beladen {
         haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
     }
@@ -184,6 +178,14 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             clip = x;
             haelt = waffe;
         }
+    }
+    if fackel && regeln::johanni::traegt_feuer(m) {
+        let tut = match m.haltung {
+            Haltung::Gehen | Haltung::Rennen => "gehen",
+            Haltung::Zeigen => "zeigen",
+            _ => "stehen",
+        };
+        (clip, haelt) = (format!("{art}_festfackel_{tut}"), "");
     }
     if m.gegner.is_none() && setzling::traegt(m) {
         clip = format!("{art}_{}", if m.tempo > 0. && !halt { "gehen_arme" } else { "halten" });

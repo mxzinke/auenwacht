@@ -30,11 +30,13 @@ mod gewitter;
 #[cfg(werkzeug)]
 mod gliedmass;
 mod greifen;
+mod grube;
 mod guss;
 mod haeuser;
 mod hausbuchtexte;
 mod hausrat;
 mod heil;
+mod herberge;
 mod hof;
 #[cfg(test)]
 mod jahreslauf;
@@ -130,6 +132,7 @@ struct Teile {
     hoefe: hof::Hoefe,
     eisloecher: eisloch::Eisloecher,
     boote: boote::Boote,
+    gruben: grube::Gruben,
     geraetschaft: geraetschaft::Geraetschaft,
     gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,

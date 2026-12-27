@@ -22,6 +22,8 @@ pub const BETT: [i32; 3] = [3, 4, 5];
 pub const ZEHRUNG: i32 = 2;
 /// The foot of the stair, on the paving and on the street.
 const ANTRITT: [Ort; 2] = [[5.1, MITTE], [5.1, 5.5]];
+/// Before these doors the innkeeper stops to sweep, and to put out the bedding.
+const FEGT: [usize; 3] = [0, 2, 3];
 /// One keeps to the right: up along the rail, down along the wall.
 const AUFWAERTS: f32 = MITTE + 0.2;
 const ABWAERTS: f32 = MITTE - 0.16;
@@ -66,6 +68,10 @@ fn tu(h: Haltung, sek: f32) -> Tun {
     Tun::Tu(h, sek, Wirkung::Nichts)
 }
 impl Bau {
+    /// The outer benches at the tables before the tavern belong to its walls; one looks at the house from them.
+    pub(crate) fn tischbaenke(&self) -> impl Iterator<Item = Ort> + '_ {
+        [-3.13, 3.13].into_iter().filter(|_| self.art == Taverne && self.fertig()).map(|x| self.welt([x, 7.72]))
+    }
     fn hier(&self, p: Ort) -> Ort {
         let (s, c) = self.dreh.sin_cos();
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
@@ -296,9 +302,9 @@ impl Welt {
             return false;
         }
         self.herberge.gefegt = tag;
-        self.hinauf(m, b, 0, p);
-        p.extend([Tun::Schau(b.welt([KAMMERN[0], 12.])), tu(Haltung::Fegen, 9.)]);
-        for k in [2, 3] {
+        self.hinauf(m, b, FEGT[0] as u8, p);
+        p.extend([Tun::Schau(b.welt([KAMMERN[FEGT[0]], 12.])), tu(Haltung::Fegen, 9.)]);
+        for &k in &FEGT[1..] {
             p.extend([Tun::Gang(b.welt([KAMMERN[k], MITTE])), Tun::Schau(b.welt([KAMMERN[k] - 3., 9.])), tu(Haltung::Fegen, 9.)]);
         }
         true
@@ -310,6 +316,17 @@ impl Welt {
         let soll = self.haushalte.len() as u32 + 1;
         let meist = SPEISE.into_iter().map(|w| (w, self.bestand(w), soll)).max_by_key(|x| x.1);
         (da, meist.filter(|x| da == 0 && x.1 < soll))
+    }
+    /// How many quilts hang over the rail: one more at each place where the innkeeper has swept. In again before the dew,
+    /// and when it rains.
+    pub fn bettzeug(&self) -> usize {
+        let Some(b) = self.gasthaus() else { return 0 };
+        if self.herberge.gefegt != self.tag() + 1 || self.stunde() > 15.5 || self.jahreszeit() == 3 || crate::wetter::faellt(self.zeit) {
+            return 0;
+        }
+        let fegt = |m: &Mensch| m.plan.iter().filter(|t| matches!(t, Tun::Tu(Haltung::Fegen, ..))).count();
+        let offen: usize = self.leute.iter().filter(|m| m.arbeit == Some(b.id)).map(fegt).sum();
+        FEGT.len().saturating_sub(offen)
     }
     /// The house comes down: everybody out onto the street.
     pub(crate) fn herberge_raeumen(&mut self, id: u32) {

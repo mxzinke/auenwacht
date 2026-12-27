@@ -299,7 +299,7 @@ impl Welt {
             m.eimer = false;
             if let Some((w, n)) = m.traegt.take() {
                 let o = m.ort;
-                self.lege_hin(o, w, n);
+                self.lege_dazu(o, w, n);
             }
         }
         if ruft {
