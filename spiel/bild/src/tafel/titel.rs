@@ -285,13 +285,6 @@ impl Werk {
         let mut v = self.stapel(18);
         v.set_custom_minimum_size(Vector2::new(BLATTBREITE - ROLLBALKEN, 0.));
         let innen = BLATTBREITE - ROLLBALKEN;
-        let mut oben = self.stapel(2);
-        for (t, px) in [("Auenwacht", 34), ("Ein freies Spiel. Der ganze Quelltext liegt offen auf github.com/mxzinke/auenwacht", 17)] {
-            let mut l = if px > 20 { self.titel(t, px, false) } else { self.text(t, px, false) };
-            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
-            oben.add_child(&l);
-        }
-        v.add_child(&oben);
         let mut g = self.raster(2, 12);
         let breit = (innen - 12.) / 2.;
         for (icon, was, wer, dazu) in [
