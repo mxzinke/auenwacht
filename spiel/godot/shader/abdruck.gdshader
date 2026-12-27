@@ -1,7 +1,8 @@
 // Prints of feet and wheels, thousands in one draw: each multiplies what lies under it by the light and shade of a dent. See abdruck.rs.
 shader_type spatial;
 render_mode unshaded, blend_mul, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-#include "res://natur/kante.gdshaderinc"
+#include "res://natur/fuge.gdshaderinc"
+global uniform sampler2D vorabtiefe : repeat_disable, filter_nearest;
 #include "res://natur/stand.gdshaderinc"
 // Depth, a quarter is even ground. All soles side by side.
 uniform sampler2D bild : filter_linear_mipmap, repeat_disable;
