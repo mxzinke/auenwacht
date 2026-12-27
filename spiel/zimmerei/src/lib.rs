@@ -8,6 +8,7 @@ mod dach;
 mod dachdecker;
 mod dorf;
 mod fachwerk;
+mod fahne;
 mod fest;
 mod festzeit;
 pub mod gasthof;
@@ -203,6 +204,11 @@ pub struct Bau {
 /// Stages above four use the city castle.
 pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
     modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
+}
+
+/// The scaffolds round the towers that grow towards this stage, on their own.
+pub fn burg_geruest(stufe: u8) -> Bau {
+    modell([26., 26.], Los(77), |w, _| burg::geruest(w, stufe.min(4)))
 }
 
 pub fn baue(art: Art, saat: u64) -> Bau {

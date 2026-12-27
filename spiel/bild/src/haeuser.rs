@@ -355,7 +355,7 @@ impl Haeuser {
     fn zusammen(&self, r: Rohform, netze: Vec<Gd<ArrayMesh>>) -> std::rc::Rc<Form> {
         let m = |f: &[Rohflaeche]| einsetzen(f, &self.stoffe);
         let [nah, fern, schatten] = netze.try_into().unwrap();
-        let kirche = r.geruest.is_some() || r.bau.mass == zimmerei::KIRCHENMASS;
+        let kirche = r.bau.mass == zimmerei::KIRCHENMASS;
         std::rc::Rc::new(Form {
             traufe: r.traufe,
             saum: {
@@ -461,9 +461,8 @@ impl Haeuser {
                     m.set_mesh(mesh);
                     m.set_cast_shadows_setting(wurf);
                     sicht(&m, von, bis);
-                    if !b.art.burgteil() {
-                        m.set_instance_shader_parameter("brand_eigen", &brand(b.an.unwrap_or(b.id)).to_variant());
-                    }
+                    // What the masons add comes from the same kiln as the castle it belongs to.
+                    m.set_instance_shader_parameter("brand_eigen", &if b.art == Art::Burg || b.art.burgteil() { BURGBRAND } else { brand(b.an.unwrap_or(b.id)) }.to_variant());
                     k.add_child(&m);
                     teile.push(m);
                 }
@@ -483,7 +482,7 @@ impl Haeuser {
                     })
                     .collect();
                 let mut quellen: Vec<_> =
-                    f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 6 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
+                    f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 8 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
                 // One source per busy frontage, never one per window.
                 if b.art == Art::Taverne {
                     for d in [Vector3::RIGHT, Vector3::LEFT, Vector3::FORWARD, Vector3::BACK] {
@@ -611,21 +610,23 @@ impl Haeuser {
                     l.set_visible(an);
                 }
             }
-            if let Some(kb) = &b.kirche {
+            if b.kirche.is_some() {
                 // Its ground is dug level under it.
                 let y = boden(welt, b.art, b.ort, b.dreh);
                 if b.stufe == 0 && h.lage.origin.y != y {
                     h.lage.origin.y = y;
                     h.knoten.set_position(h.lage.origin);
                 }
-                if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != kb.geruest) {
-                    *da = kb.geruest;
-                    g.set_visible(kb.geruest > 0.);
-                    g.set_instance_shader_parameter("fortschritt", &kb.geruest.clamp(0.02, 1.).to_variant());
-                }
                 if let Some(kran) = &mut h.kran {
                     kran.zeige(&mut h.knoten, b, &self.stoffe, tempo, dt);
                 }
+            }
+            // The masons of the castle put theirs up while the walls rise and take it down again under the last tiles.
+            let ruestung = b.kirche.as_ref().map_or((b.fortschritt / 0.4).min((1. - b.fortschritt) / 0.12), |k| k.geruest).clamp(0., 1.);
+            if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != ruestung) {
+                *da = ruestung;
+                g.set_visible(ruestung > 0.);
+                g.set_instance_shader_parameter("fortschritt", &ruestung.max(0.02).to_variant());
             }
             // Older parts of the church stand from the first moment on.
             let steht = if b.wehr.is_some() && b.fertig() {
@@ -889,6 +890,8 @@ impl Haeuser {
 fn vorbild(art: Art) -> u64 {
     if art == Art::Stadtkirche { regeln::kirche::TEILE as u64 } else { 1 }
 }
+/// The castle keeps its red in every valley, one finds it by that.
+const BURGBRAND: Vector3 = Vector3::new(1.04, 1.12, 1.06);
 /// What the kiln and the years made of the roof: brick, orange, ox blood, straw brown, crimson, moss.
 fn brand(id: u32) -> Vector3 {
     const TON: [[f32; 3]; 7] = [[1., 1., 1.], [1.22, 1.75, 1.25], [0.72, 0.74, 0.95], [1.08, 1.32, 1.], [0.86, 1.72, 1.65], [1.2, 0.84, 0.72], [0.74, 1.32, 1.3]];

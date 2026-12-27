@@ -31,17 +31,7 @@ varying float hoehe;
 #include "res://natur/gestein.gdshaderinc"
 #include "res://natur/sonne.gdshaderinc"
 
-// Gold tower over a silver river, with an embroidered edge.
-vec3 wappen(vec2 uv) {
-	vec2 d=abs(uv-vec2(.41,.5));
-	float tor=step(.045,d.x)+step(uv.y,.46);
-	bool zinnen=d.x<.184 && uv.y>.19 && uv.y<.34 && (uv.y>.26 || d.x<.034 || d.x>.113);
-	bool turm=d.x<.144 && uv.y>=.34 && uv.y<.64 && tor>.5;
-	float saum=min(min(uv.y,1.-uv.y),min(uv.x,1.-uv.x)*1.95);
-	if(zinnen || turm || (saum>.024 && saum<.063)) return vec3(2.42,1.58,.33);
-	if(d.x<.213 && abs(uv.y-.734-.037*sin(uv.x*33.))<.037) return vec3(2.29,2.24,1.69);
-	return vec3(1.48,.055,.048);
-}
+#include "fahne.gdshaderinc"
 void vertex() {
 	ort=VERTEX;
 	if(UV2.y==6. && UV.x<-900.) {
@@ -70,16 +60,7 @@ void vertex() {
 	} else if(UV2.y==6. && UV.x>=300.) {
 		// One plant of a flower box.
 		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
-	} else if(UV2.y==6. && UV.x>=32.) {
-		float u=UV.x-32.;
-		float kraft=clamp(length(wind),.22,1.5);
-		float a=u*9.3-3.5*TIME+UV.y*.82;
-		float b=u*16.5-TIME*5.7-UV.y;
-		VERTEX.z+=u*(.21*sin(a)+.057*sin(b))*kraft;
-		VERTEX.y+=u*(.055*cos(a)+.16*(kraft-.75));
-		NORMAL.x-=NORMAL.z*u*kraft*(.89*cos(a)+.43*cos(b));
-		NORMAL=normalize(NORMAL);
-	}
+	} else if(UV2.y==6. && weht(UV.x)) wehe(UV.x,UV.y,wind,MODEL_MATRIX,VERTEX,NORMAL);
 	if (UV2.x > fortschritt + 0.0005) {
 		VERTEX = vec3(0.0);
 	}
@@ -142,7 +123,7 @@ void fragment() {
 		float nord=smoothstep(.15,.9,-glatt.z);
 		farbe=steinfarbe(p,rau+vec3(0.,.5*nord,0.),.55+.4*nord)*COLOR.rgb*3.;
 	}
-	if (uv.z==6. && UV.x>=32. && UV.x<300.) farbe=texture(bild,uv).rgb*wappen(UV-vec2(32.,0.));
+	if (uv.z==6. && weht(UV.x)) farbe=texture(bild,uv).rgb*fahnenfarbe(UV,COLOR.rgb*3.);
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
 	float frei = step(.475,COLOR.a);

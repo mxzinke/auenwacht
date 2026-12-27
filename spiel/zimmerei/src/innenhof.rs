@@ -45,7 +45,7 @@ const DINGE: &[Ding] = &[
     ding([0, 4], Bei(BRUNNEN.0, BRUNNEN.2, 0.), [2.1, 2.1], brunnen),
     ding([0, 4], Bei(-7.85, 1.9, 0.), [1.5, 1.5], |w, _| dorf::heuhaufen(w, X * 0., 0.933)),
     ding([0, 4], Bei(-9.633, -0.98, -0.19), [1.9, 1.2], |w, _| zier::wagen(w, None, Zier::Handkarren)),
-    ding([0, 3], An(0.86, 9.5), [3., 1.7], waffen),
+    ding([0, 3], An(0.86, 9.3), [3., 1.7], waffen),
     ding([0, 3], An(-0.92, 10.2), [3.8, 1.3], |w, _| faesser(w)),
     ding([0, 3], An(1.62, 10.7), [2.4, 0.8], |w, _| brennholz(w)),
     ding([0, 3], An(-1.95, 10.6), [1.7, 0.5], |w, _| dorf::bank(w, X * 0., 1.7)),
@@ -64,21 +64,21 @@ const DINGE: &[Ding] = &[
 ];
 /// Where goods lie: name, middle and width. Those with a width have a grating; `frei` is for whatever has no place of its own.
 const LAGER: &[(&str, [f32; 2], f32)] = &[
-    ("stamm", [-3.31, 7.36], 2.96),
-    ("stamm", [-3.31, 8.47], 2.96),
-    ("bretter", [-3.31, 5.04], 3.12),
-    ("bretter", [-3.31, 6.15], 3.12),
+    ("stamm", [-3.31, 6.9], 2.96),
+    ("stamm", [-3.31, 7.98], 2.96),
+    ("bretter", [-3.31, 4.75], 3.12),
+    ("bretter", [-3.31, 5.8], 3.12),
     ("stein", [-4.04, 3.43], 1.14),
     ("stein", [-2.63, 3.43], 1.14),
     ("brennholz", [2.5, 7.75], 1.16),
     ("brennholz", [3.86, 7.75], 1.16),
-    ("frei", [2.6, 8.9], 0.),
-    ("frei", [3.8, 8.9], 0.),
-    ("frei", [5., 8.9], 0.),
-    ("frei", [2.6, 10.], 0.),
-    ("frei", [3.8, 10.], 0.),
-    ("frei", [-6., 8.6], 0.),
-    ("frei", [-4.9, 9.7], 0.),
+    ("frei", [1.75, 8.9], 0.),
+    ("frei", [2.85, 8.9], 0.),
+    ("frei", [1.75, 9.95], 0.),
+    ("frei", [2.85, 9.95], 0.),
+    ("frei", [5., 7.75], 0.),
+    ("frei", [-5.4, 7.5], 0.),
+    ("frei", [-3., 9.7], 0.),
 ];
 /// From the gate to a door at `x` whose steps end at `z`: straight in, and a soft bend at the end.
 pub fn gang(x: f32, z: f32) -> Vec<[f32; 3]> {
@@ -89,6 +89,10 @@ const WENDE: f32 = 7.;
 fn hauptweg(x: f32, von: f32, z: f32) -> V {
     let t = ((WENDE - z) / (WENDE - von)).clamp(0., 1.);
     V(x * t * t * (3. - 2. * t), HOCH, z)
+}
+/// How far the way to the chapel goes. In the city castle a storehouse stands at its end.
+fn abzweig(stufe: u8) -> f32 {
+    if stufe == 4 { 5.35 } else { 6.75 }
 }
 /// The door of the hall at a stage, and where its steps end.
 fn haupttuer(stufe: u8) -> (f32, f32) {
@@ -173,7 +177,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     if stufe >= 2 {
         wuerfle(w, 2);
         // The second way leads past the well to the chapel steps.
-        let (a, b) = (halb + 0.1, 6.75);
+        let (a, b) = (halb + 0.1, abzweig(stufe));
         w.zertreten(|w| pflaster(w, 0.124, &|t| V(a + (b - a) * t, HOCH, ABZWEIG), b - a, 0.5));
     }
     wuerfle(w, 3);
@@ -191,7 +195,7 @@ pub fn hof(w: &mut Werk, bau: &mut Bau, stufe: u8) {
             let (r, h) = (w.los.zw(11.55, 11.95), w.los.zw(0.14, 0.36));
             platz::gras(w, kreis(a) * r + Y * HOCH, h);
         }
-        for (x, z) in [(-7.12, 2.75), (-8.7, 1.5), (4.2, 4.75), (4.1, 6.4), (-5.05, 7.7), (-5.1, 5.6), (3.2, 7.1)] {
+        for (x, z) in [(-7.12, 2.75), (-8.7, 1.5), (4.2, 4.75), (4.1, 6.4), (-5.15, 6.6), (-5.1, 5.2), (3.2, 7.1)] {
             for j in 0..2 {
                 let h = w.los.zw(0.12, 0.26);
                 platz::gras(w, V(x, HOCH, z) + kreis(j as f32 * 2.29) * 0.17, h);
@@ -509,11 +513,11 @@ mod tests {
             alle.push(("Weg vom Tor".into(), kasten(V(0., 0., 9.2), 0., [2. * (0.62 + 0.1 * stufe as f32), 4.4])));
             alle.push(("Stufen".into(), kasten(V(x, 0., z - 0.2), 0., [1.4, 1.2])));
             if stufe >= 2 {
-                alle.push(("Weg zur Kapelle".into(), kasten(V(3.8, 0., ABZWEIG), 0., [5.8, 1.])));
+                alle.push(("Weg zur Kapelle".into(), kasten(V((0.9 + abzweig(stufe)) * 0.5, 0., ABZWEIG), 0., [abzweig(stufe) - 0.9, 1.])));
             }
             for (i, (a, k)) in alle.iter().enumerate() {
                 for (b, l) in &alle[..i] {
-                    let bau = |n: &str| ["Palas", "Kapelle", "Halle", "Fried", "Stufen", "Weg vom Tor", "Weg zur Kapelle"].contains(&n);
+                    let bau = |n: &str| ["Palas", "Kapelle", "Halle", "Fried", "Stufen", "Treppe", "Weg vom Tor", "Weg zur Kapelle"].contains(&n);
                     assert!(getrennt(k, l) || bau(a) && bau(b), "{a} steht in {b}, Stufe {stufe}");
                 }
                 assert!(a == "Turm" || k.iter().all(|p| p.lang() < 12.1), "{a} steht in der Mauer, Stufe {stufe}");
