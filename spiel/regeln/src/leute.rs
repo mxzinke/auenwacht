@@ -144,6 +144,8 @@ pub enum Haltung {
     /// The yoke on or off, grease on an axle.
     Schirren,
     Schmieren,
+    /// At the wheel of the crane in the quarry.
+    Haspeln,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {

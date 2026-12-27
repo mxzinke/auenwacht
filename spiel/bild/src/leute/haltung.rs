@@ -534,6 +534,7 @@ pub(super) fn bewegung<'a>(
         Abfuellen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
         Abfuellen => "absacken",
         Brechen => "brechen",
+        Haspeln => "haspeln",
         Dreschen => "dreschen",
         Gabeln => "gabeln",
         Weben => "weben",

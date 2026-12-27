@@ -7,7 +7,6 @@ use std::f32::consts::{PI, TAU};
 
 pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
     match art {
-        Steinbruch => bruch(w, bau),
         Stollen => stollen(w, bau),
         Backstube => backstube(w, bau),
         Schmiede => schmiede(w, bau),
@@ -175,157 +174,12 @@ pub fn wagenrad(w: &mut Werk, p: V, r: f32, zeit: f32) {
         }
     }
 }
-fn bruch(w: &mut Werk, bau: &mut Bau) {
-    let p = V(1.562, 0., -0.913);
-    w.block(0.124, Bruchstein, STEIN, p + Y * 0.132, V(2.754, 0.264, 2.776));
-    w.pfahl(0.243, p + Y * 0.264, 5.406, 0.369);
-    for r in [-1., 1.] {
-        for dir in [X, Z] {
-            w.brett(0.376, EICHE, p + dir * r * 1.203 + Y * 0.265, p + Y * 1.661, 0.188);
-        }
-        w.brett(0.432, HOLZ, p + V(0., 2.55, r * 0.143), p + V(-2.876, 5.389, r * 0.143), 0.17);
-    }
-    let kopf = p + V(-3.854, 5.498, 0.);
-    w.brett(0.384, EICHE, kopf, p + V(0.636, 5.498, 0.), 0.281);
-    w.rund(0.51, Balken, HOLZ, p + Y * 2.121 - Z * 0.688, p + Y * 2.121 + Z * 0.74, 0.278);
-    rad(w, p + Y * 2.121 + Z * 0.793, 1.017);
-    w.brett(0.974, HOLZ, kopf + Z * 0.258, p + Y * 2.121 + Z * 0.261, 0.045);
-    w.brett(0.972, HOLZ, kopf, kopf - Y * 4.366, 0.051);
-    for i in 0..6 {
-        let m = V(-1.35 + 1.316 * (i % 3) as f32, 0.36 + 0.706 * (i / 3) as f32, -3.55);
-        werkstein(w, 0.726, m, V(1.27, 0.68, 1.12), i);
-    }
-    if w.nah {
-        // Split off the face and waiting: a row of holes for the wedges shows where they go apart next.
-        rohblock(w, V(3.62, 0., 0.5), V(0.82, 0.62, 0.62), 0.12);
-        rohblock(w, V(3.72, 0., 1.27), V(0.6, 0.48, 0.55), -0.35);
-        // The one in work lies on two timbers, dressed as far as they got.
-        let m = V(0.1, 0., 3.3);
-        for x in [-0.32, 0.32] {
-            w.block(0.735, Balken, EICHE, m + V(x, 0.07, 0.), V(0.13, 0.14, 0.78));
-        }
-        werkstein(w, 0.74, m + V(-0.2, 0.4, 0.), V(0.56, 0.52, 0.56), 1);
-        rohblock(w, m + V(0.27, 0.14, 0.), V(0.44, 0.56, 0.6), 0.04);
-        for _ in 0..34 {
-            let (a, r) = (kreis(w.los.zw(0., TAU)), w.los.zw(0.3, 1.));
-            let g = w.los.zw(0.018, 0.05);
-            bruchstueck(w, 0.75, m + V(a.0 * r * 0.95, 0.013, a.2 * r * 0.75), g, V(1.25, 1.15, 1.), true);
-        }
-    }
-    // The face itself, in two beds, where the two of them stand and strike.
-    for (x, y, z, b, h, t) in [
-        (-3.78, 0., -1.55, 0.72, 2.3, 0.95),
-        (-3.72, 0., -0.1, 0.78, 1.75, 0.85),
-        (-3.8, 0., 1.05, 0.82, 1.4, 0.85),
-        (-3.75, 0., 2.25, 0.82, 1.15, 0.9),
-        (-3.8, 0., 3.45, 0.7, 0.75, 0.75),
-        (-3.95, 1.2, 0.5, 0.55, 0.85, 0.75),
-        (-3.95, 0.95, 1.9, 0.5, 0.55, 0.6),
-    ] {
-        brocken(w, V(x, y, z), V(b, h, t));
-    }
-    tisch(w, V(2.368, 0., 2.846), 2.521);
-    bau.platz("stein", kopf - Y * 5.49, 0.);
-    bau.platz("werkzeug", V(2.368, 0.937, 2.846), 0.);
-    if w.nah {
-        for j in 0..10 {
-            let m = p + Y * 2.121 + Z * (j as f32 * 0.06 - 0.42);
-            w.rund(0.957, Tuch, HOLZ, m, m + Z * 0.052, 0.304);
-        }
-        // Rubble at the foot of the face.
-        for j in 0..30 {
-            let p = V(w.los.zw(-3.3, -2.75), 0., w.los.zw(-0.4, 3.6));
-            let r = if j % 4 == 0 { w.los.zw(0.12, 0.2) } else { w.los.zw(0.04, 0.1) };
-            bruchstueck(w, 0.164, p, r, V(1.05, 1., 0.94), true);
-        }
-    }
-    w.block(1., Eisen, METALL, kopf - Y * 4.379, V(0.119, 0.282, 0.127));
-}
-/// A dressed block: straight, its edges broken a little, and no two of quite the same tone.
-fn werkstein(w: &mut Werk, f: f32, m: V, d: V, nr: usize) {
-    let c = V(1.3, 1.1, 0.86) * [1., 0.86, 1.08, 0.93, 1.03, 0.82][nr % 6];
-    if !w.nah {
-        w.block(f, Erde, c, m, d);
-        return;
-    }
-    let k = 0.03;
-    let halb = [d.0 * 0.5, d.1 * 0.5, d.2 * 0.5];
-    let achse = [X, Y, Z];
-    let ecke = |s: [f32; 3], vorn: usize| (0..3).fold(m, |p, i| p + achse[i] * (s[i] * (halb[i] - if i == vorn { 0. } else { k })));
-    for i in 0..3 {
-        let (j, l) = ((i + 1) % 3, (i + 2) % 3);
-        for s in [-1., 1.] {
-            let p = |a: f32, b: f32| {
-                let mut q = [0.; 3];
-                (q[i], q[j], q[l]) = (s, a * s, b);
-                ecke(q, i)
-            };
-            w.flaeche(f, Erde, c, &[p(-1., -1.), p(1., -1.), p(1., 1.), p(-1., 1.)]);
-            // Worn towards the lower edge, and paler where the chisel went last.
-            w.toene(Erde, &[c * 0.84, c * 0.93, c * 1.06, c * 0.98]);
-            // The broken edge to the next side.
-            for r in [-1., 1.] {
-                let e = |b: f32, vorn: usize| {
-                    let mut q = [0.; 3];
-                    (q[i], q[j], q[l]) = (s, r, b);
-                    ecke(q, vorn)
-                };
-                let mut v = [e(-1., i), e(-1., j), e(1., j), e(1., i)];
-                if s * r < 0. {
-                    v.reverse();
-                }
-                w.flaeche(f, Erde, c * 1.12, &v);
-            }
-        }
-    }
-    for x in [-1., 1.] {
-        for y in [-1., 1.] {
-            for z in [-1., 1.] {
-                let mut v = [ecke([x, y, z], 0), ecke([x, y, z], 1), ecke([x, y, z], 2)];
-                if x * y * z < 0. {
-                    v.reverse();
-                }
-                w.flaeche(f, Erde, c * 1.12, &v);
-            }
-        }
-    }
-}
-/// A block as it came from the face, standing on the ground at `m`.
-fn rohblock(w: &mut Werk, m: V, d: V, dreh: f32) {
-    w.lokal(m, kreis(PI * 0.5 + dreh), |w| {
-        let e: [V; 8] = std::array::from_fn(|i| {
-            let s = |k: usize| if i >> k & 1 == 1 { 1. } else { -1. };
-            let j = 0.09;
-            V(s(0) * d.0 * (0.5 + w.los.zw(-j, j)), if i & 2 == 0 { -0.04 } else { d.1 * (1. + w.los.zw(-j, j)) }, s(2) * d.2 * (0.5 + w.los.zw(-j, j)))
-        });
-        for q in [[4, 5, 7, 6], [1, 0, 2, 3], [5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2]] {
-            let mitte = q.iter().fold(X * 0., |s, &i| s + e[i]) * 0.25;
-            let quer = (e[q[1]] - e[q[0]]).kreuz(e[q[3]] - e[q[0]]).eins();
-            let mitte = mitte + quer * w.los.zw(-0.03, 0.04);
-            for i in 0..4 {
-                let c = V(1.18, 1.1, 0.98) * w.los.zw(0.88, 1.08);
-                w.flaeche(0.73, Erde, c, &[e[q[i]], e[q[(i + 1) % 4]], mitte]);
-                w.bild(Erde, &[[LEBEND, 0.]; 3]);
-            }
-        }
-        for i in 0..5 {
-            let x = d.0 * (-0.36 + 0.18 * i as f32);
-            w.block(0.731, Eisen, METALL * 0.12, V(x, d.1 * 0.93, d.2 * 0.06), V(0.045, d.1 * 0.2, 0.022));
-        }
-    });
-}
-/// As far as rock may bulge towards the wall round the quarry.
-const HINTEN: f32 = -4.38;
-/// A block of rock: broken in level beds. The shader gives it the stone of the valley, moss and snow.
-fn brocken(w: &mut Werk, p: V, m: V) {
-    berg(w, p, m, false);
-}
 /// How far one looks into the mountain, and how wide and high the way is there.
 const TIEF: f32 = 2.7;
 const GANG: [f32; 2] = [1.72, 3.05];
 type Reihen = Vec<Vec<(V, f32)>>;
 /// Two rows for each bed of a crag, its foot and its upper edge, and its top; how dark a corner is goes with it.
-fn lagen(nah: bool, p: V, m: V) -> (Reihen, V) {
+fn lagen(nah: bool, p: V, m: V, fuss: f32) -> (Reihen, V) {
     let (n, k) = if nah { (17, if m.1 > 2. { 4 } else { 3 }) } else { (7, 2) };
     let mut los = Los(p.0.to_bits() as u64 * 31 + p.2.to_bits() as u64 * 7 + p.1.to_bits() as u64);
     let phase = [los.zw(0., TAU), los.zw(0., TAU), los.zw(0., TAU)];
@@ -368,12 +222,11 @@ fn lagen(nah: bool, p: V, m: V) -> (Reihen, V) {
                         } else {
                             0.9
                         };
-                    let y = if j == 0 && r == 0 { -0.4 } else { m.1 * (u + if r == 1 { kipp + 0.02 * (2. * a + phase[2]).sin() } else { 0. }) };
+                    let y = if j == 0 && r == 0 { fuss } else { m.1 * (u + if r == 1 { kipp + 0.02 * (2. * a + phase[2]).sin() } else { 0. }) };
                     let x = p.0 + m.0 * weit * a.sin() + 0.10 * m.0 * u * phase[0].sin();
                     // The beds of the whole hill dip the same way.
                     let y = y + u * (0.2 * m.0 * weit * a.sin() - 0.1 * m.2 * weit * a.cos());
-                    // Behind it stands the wall of the yard: not through that.
-                    let q = V(x.max(HINTEN + 0.05 * (5. * a + phase[1]).sin()), p.1 + y, p.2 + m.2 * weit * a.cos() - 0.12 * m.2 * u);
+                    let q = V(x, p.1 + y, p.2 + m.2 * weit * a.cos() - 0.12 * m.2 * u);
                     let dunkel = if spalt {
                         0.42
                     } else if r == 0 && j > 0 {
@@ -392,7 +245,8 @@ fn lagen(nah: bool, p: V, m: V) -> (Reihen, V) {
 /// The rock leaves room for the way in, if there is one.
 /// Broken, not ground: every bed is a row of blocks, each split off a little further in or out than the next,
 /// with a steep face, a narrow ledge on top and here and there a cleft between two.
-fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
+/// `fuss`: how deep it goes down into the ground.
+pub fn berg(w: &mut Werk, p: V, m: V, fuss: f32, hohl: bool) {
     let frei = |mut q: V| {
         if hohl && q.1 < GANG[1] + 0.5 {
             // Behind its end and beside it too: from there a face would run slantwise through a corner.
@@ -404,7 +258,7 @@ fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
         }
         q
     };
-    let (mut reihen, mut mitte) = lagen(w.nah, p, m);
+    let (mut reihen, mut mitte) = lagen(w.nah, p, m, fuss);
     if !w.nah {
         // Few corners miss the bulges: stretched to the reach of the near one.
         let weite = |r: &Reihen| {
@@ -412,7 +266,7 @@ fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
                 .flatten()
                 .fold((V(9e9, 9e9, 9e9), V(-9e9, -9e9, -9e9)), |(u, o), (q, _)| (V(u.0.min(q.0), u.1.min(q.1), u.2.min(q.2)), V(o.0.max(q.0), o.1.max(q.1), o.2.max(q.2))))
         };
-        let ((u, o), (nu, no)) = (weite(&reihen), weite(&lagen(true, p, m).0));
+        let ((u, o), (nu, no)) = (weite(&reihen), weite(&lagen(true, p, m, fuss).0));
         let zieh = |q: f32, u: f32, o: f32, nu: f32, no: f32| nu + (q - u) / (o - u) * (no - nu);
         for (q, _) in reihen.iter_mut().flatten() {
             *q = V(zieh(q.0, u.0, o.0, nu.0, no.0), zieh(q.1, u.1, o.1, nu.1, no.1), zieh(q.2, u.2, o.2, nu.2, no.2));
@@ -456,7 +310,7 @@ fn berg(w: &mut Werk, p: V, m: V, hohl: bool) {
     }
 }
 /// A piece that broke off: six sides, none like the other, and an uneven break on top.
-fn bruchstueck(w: &mut Werk, f: f32, p: V, r: f32, c: V, fels: bool) {
+pub fn bruchstueck(w: &mut Werk, f: f32, p: V, r: f32, c: V, fels: bool) {
     let n = 5 + (w.los.zw(0., 1.99) as usize);
     let (h, dreh) = (r * w.los.zw(0.75, 1.15), w.los.zw(0., TAU));
     let neigt = V(w.los.zw(-0.3, 0.3), 0., w.los.zw(-0.3, 0.3));
@@ -488,7 +342,7 @@ fn bruchstueck(w: &mut Werk, f: f32, p: V, r: f32, c: V, fels: bool) {
     }
 }
 /// Marks living rock for the shader.
-const LEBEND: f32 = 1000.;
+pub const LEBEND: f32 = 1000.;
 const ERZ: [V; 3] = [V(0.4, 0.34, 0.31), V(0.52, 0.3, 0.2), V(0.28, 0.27, 0.28)];
 fn stollen(w: &mut Werk, bau: &mut Bau) {
     // A crag of many broken blocks leans over the recessed timber portal.
@@ -505,7 +359,7 @@ fn stollen(w: &mut Werk, bau: &mut Bau) {
         (-2.3, 2.2, -1.6, 0.95, 1.2, 0.95),
         (2.35, 2.0, -1.5, 0.85, 1.25, 0.9),
     ] {
-        berg(w, V(x, y, z), V(b, h, t), true);
+        berg(w, V(x, y, z), V(b, h, t), -0.4, true);
     }
     if w.nah {
         // What broke off lies at the foot.
