@@ -102,6 +102,8 @@ pub enum Befehl {
     /// Wood and soup to this house at once.
     Hilf(u32),
 }
+/// Letters of a name.
+pub const NAMENSLAENGE: usize = 24;
 impl Welt {
     pub fn ortsname(&self) -> &str {
         if self.name.is_empty() { "Auenwacht" } else { &self.name }
@@ -237,7 +239,7 @@ impl Welt {
                 self.bestellt[w as usize] = n;
             }
             Befehl::Fuhre(w) => return self.fuhre_bestellen(w),
-            Befehl::Name(n) => self.name = n.trim().chars().take(24).collect(),
+            Befehl::Name(n) => self.name = n.trim().chars().take(NAMENSLAENGE).collect(),
             Befehl::Leihen(id) => {
                 if !self.leihen(id) {
                     return Err(Nein::Gesperrt);

@@ -37,6 +37,7 @@ mod seite;
 mod titel;
 mod werk;
 pub use self::hausbuch::seite_zu;
+pub use self::titel::taufname;
 pub use self::{bilder::*, karte::*, schweben::*, werk::*};
 use self::{burg::*, land::*, leiste::*, mensch::*};
 

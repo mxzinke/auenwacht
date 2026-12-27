@@ -440,8 +440,8 @@ impl Spiel {
                     let mut welt = self.hole_neues(saat);
                     drop(p);
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
-                    // The menu changes it.
-                    welt.name = texte::ortsname(saat).into();
+                    // As it stood on the card, written or thrown.
+                    welt.name = tafel::taufname(saat);
                     self.beginne(welt, Partie::Eigene, |_| ());
                 }
                 Wunsch::Wuerfeln => {
