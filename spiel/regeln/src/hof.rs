@@ -103,14 +103,16 @@ impl crate::Art {
             Holzfaeller => &[([1.5, -0.75], [0.45, 1.8]), ([-1.5, 1.4], [0.4, 0.6]), ([-1.3, -1.4], [0.95, 0.65]), ([-1.3, 0.4], [0.5, 0.95])],
             // The bench at the back wall.
             Foerster => &[([-0.1, -1.5], [2., 0.5])],
-            // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work.
+            // The foot of the crane, the dressed blocks and the table, the raw ones and the one in work, and the rock on two sides.
             Steinbruch => &[
-                ([1.562, -0.913], [2.75, 2.78]),
-                ([-0.03, -3.55], [3.95, 1.17]),
+                ([1.562, -0.79], [2.3, 2.22]),
+                ([3.72, -0.34], [0.62, 1.66]),
                 ([2.37, 2.85], [2.52, 0.7]),
-                ([3.65, 0.9], [0.9, 1.3]),
+                ([3.65, 1.42], [0.8, 1.3]),
                 ([0.1, 3.3], [1.3, 0.9]),
                 ([3.75, 2.35], [0.5, 0.5]),
+                ([-4.2, 0.8], [1.6, 6.4]),
+                ([-1.2, -4.15], [6.6, 1.3]),
             ],
             // What bild::hausrat puts into the corners, whichever order it is.
             Salzerei => &[([-1.2, -1.7], [1.2, 0.5]), ([1.4, -1.72], [0.6, 0.55]), ([-1.35, 1.65], [0.7, 0.6])],

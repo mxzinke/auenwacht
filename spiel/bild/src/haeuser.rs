@@ -65,6 +65,7 @@ pub struct Haus {
     /// The scaffold round the part of the church that has just been finished, how much of it still stands, and the crane.
     geruest: Option<(Gd<MeshInstance3D>, f32)>,
     kran: Option<crate::kirche::Kran>,
+    bruchkran: Option<crate::bruchkran::Bruchkran>,
     /// How far a little door is open.
     auf: f32,
     /// The damage it had, so that a new blow can be seen.
@@ -107,6 +108,8 @@ pub struct Haeuser {
     /// Gates that began to move or fell shut in this picture.
     pub torlaute: Vec<crate::leute::Schlag>,
     pub schein: crate::schein::Schein,
+    /// As the shaders have it: what hangs free sways in it.
+    pub wind: [f32; 2],
     karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
@@ -282,6 +285,7 @@ impl Haeuser {
         geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
+            wind: [0.; 2],
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
@@ -556,6 +560,7 @@ impl Haeuser {
                     (m, -1.)
                 });
                 let kran = (b.kirche.is_some() && !b.fertig()).then(|| crate::kirche::Kran::neu(&mut k, b, &self.stoffe));
+                let bruchkran = (b.art == Art::Steinbruch).then(|| crate::bruchkran::Bruchkran::neu(&mut k, &f.bau, &self.stoffe));
                 let (mut alt, mut altes_tor) = (vec![], vec![]);
                 if let Some(v) = vorher {
                     for (mesh, von, bis, wurf) in [(&v.nah, 0., FERN, Wurf::OFF), (&v.fern, FERN, 0., Wurf::OFF), (&v.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
@@ -610,6 +615,7 @@ impl Haeuser {
                         torstand: None,
                         geruest,
                         kran,
+                        bruchkran,
                         auf: 0.,
                         wunde: 0.,
                     },
@@ -833,6 +839,8 @@ impl Haeuser {
                         m.set_rotation(Vector3::new(0.36 * h.schwung * (h.auf * std::f32::consts::TAU / 0.8).sin(), 0., 0.));
                     }
                 }
+            } else if let Some(kran) = &mut h.bruchkran {
+                kran.zeige(h.raeder.first_mut().map(|r| &mut r.0), welt, b, self.wind, dt * tempo);
             } else if !h.raeder.is_empty() {
                 let soll = if b.fertig() && b.ruhe < 20. { 0.75 } else { 0.05 * (b.fortschritt >= 1.) as u8 as f32 };
                 h.schwung += (soll - h.schwung) * (dt * 0.35).min(1.);

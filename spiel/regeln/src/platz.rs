@@ -152,6 +152,7 @@ impl Welt {
                             | Einmaischen
                             | Abfuellen
                             | Brechen
+                            | Haspeln
                             | Dreschen
                             | Gabeln
                             | Schirren

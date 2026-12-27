@@ -152,6 +152,7 @@ impl Spiel {
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
+            t.haeuser.wind = t.natur.wetter().wind;
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
         });
         self.bildzahl = self.bildzahl.wrapping_add(1);

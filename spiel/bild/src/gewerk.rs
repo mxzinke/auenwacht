@@ -41,6 +41,9 @@ fn anteil(s: &Schritt) -> f32 {
 }
 /// What the books still have in the house, but the worker already in hand.
 pub fn entnommen(welt: &Welt, b: &Bau, w: Ware) -> u16 {
+    if b.art == Art::Steinbruch {
+        return (w == Ware::Stein && crate::bruchkran::am_haken(welt, b)) as u16;
+    }
     let arbeitet = |m: &&Mensch| m.arbeit == Some(b.id) && m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rezept(x)) if *x == b.id));
     let Some(m) = welt.leute.iter().find(arbeitet) else { return 0 };
     let da = griff_als_naechstes(m) == Some(m.haltung);

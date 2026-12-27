@@ -87,7 +87,7 @@ impl Boden {
             Backstube => (&[&[[0., 4.4], [0., 2.4], [-1.15, 2.36]], &[[0., 2.7], [1.5, 3.3]]], &[([0., 1.9], 0.7, 0.35)]),
             Braukeller => (&[&[[0.5, 3.2], [0.72, 1.8], [0.72, 0.4], [-1.3, 0.28]]], &[([-0.4, 0.9], 0.8, 0.34), ([0.9, 0.1], 0.6, 0.28)]),
             Muehle => (&[&[[0., 4.4], [1.5, 3.7], [2.93, 2.29]], &[[0., 4.4], [-1.56, 3.7]]], &[]),
-            Steinbruch => (&[&[[-1., 4.6], [-1.95, 2.2], [-1.95, 0.7], [-0.6, -1.5]], &[[-1., 4.2], [0.6, 2.2], [-0.4, -1.4]]], &[([1.9, 2.1], 0.9, 0.2), ([-2.3, 1.5], 1.2, 0.2)]),
+            Steinbruch => (&[&[[-1., 4.6], [-1.95, 2.2], [-1.95, 0.7], [-0.6, -1.5]], &[[-1.4, -0.9], [0., 0.9], [1.56, 0.89]]], &[([1.9, 2.1], 0.9, 0.2), ([-2.3, 1.5], 1.2, 0.2)]),
             Foerster => (&[&[[0.2, 3.], [1.04, 2.24]], &[[0.2, 3.], [-0.9, 2.3]]], &[([1.04, 1.9], 0.6, 0.3)]),
             _ => (&[], &[]),
         };
@@ -270,7 +270,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
             w.flaeche(0.02, Erde, farbe * 0.88, &[Y * hoch, a, b]);
         }
         w.flaeche(0.02, Bruchstein, STEIN * 0.95, &[a - tief, b - tief, b, a]);
-        if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) {
+        if !w.nah || (a.2 > 0. && (a.0 + b.0).abs() < 2.26) || art == Steinbruch && bruch::am_fels((a + b) * 0.5) {
             continue;
         }
         let d = (b - a).kreuz(Y).eins();
@@ -305,7 +305,7 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     if w.nah {
         boden.tritte(w, hoch, [b, if art == Backstube { t + 2. * VORPLATZ } else { t }], art == Ochsenstall);
     }
-    if matches!(art, Saege | Holzfaeller | Foerster) {
+    if matches!(art, Saege | Holzfaeller | Foerster | Steinbruch) {
         let (n, h, d, breit) = STUFEN;
         for j in 1..=n {
             // All of them down to the same depth, no hollow under the upper ones.

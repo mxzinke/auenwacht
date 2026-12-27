@@ -33,6 +33,8 @@ ARBEIT = {
     "brechen": (2.6, 0, "spitzhacke", "rechts", [1.12]),
     # The same pick down into the ice before the feet.
     "eishacken": (2.6, 0, "spitzhacke", "rechts", [1.12]),
+    # At the wheel of the crane: half a turn for each hand.
+    "haspeln": (2.8, 0, "", "", [0.0, 1.4]),
     # On the threshing floor. Two of them strike by turns, half a round apart.
     "dreschen": (1.8, 0, "flegel", "rechts", [1.2]),
     "gabeln": (3.4, 0, "mistgabel", "rechts", [0.8]),
@@ -57,6 +59,8 @@ SCHIEBER = {"einschiessen", "ausbacken", "gehen_schieber", "halten_schieber"}
 FORMEN = -0.3, 0.42, 0.62, 0.18
 TISCH = 0.935
 HAMMER = -0.6
+# The wheel of the crane: how high its hub is, how far out the grips, and how far before the one who turns it. Also in zimmerei/src/bruch.rs.
+HASPEL = 1.12, 0.54, 0.36
 # The left hand is off the axe: down to the next log, onto the block with it, back to the handle.
 NACHLEGEN = 1.72, 2.12, 2.62, 3.32, 3.56, 4.16
 KLOTZ = np.array([0.0, 0.601, 1.055])
@@ -386,6 +390,22 @@ def arbeit(f, name, t, u, m, hand):
         axt = np.array([-0.124 + 0.109 * schlag, 1.6 * (1 - schlag) + 0.6 / m * schlag, 0.277 * (1 - schlag) + 0.35 / m * schlag - 0.04 * ruck])
         hand(-1, *axt, r)
         hand(1, *(axt + (r @ Y) * (0.192 - 0.03 * schlag)), r)
+    elif name == "haspeln":
+        # The right hand draws a grip down on its side, the left one pushes one up on its own, always one of them holds the wheel.
+        zug = 0.5 - 0.5 * cos(a)
+        f.stand = (0.24, 0.13)
+        f.becken = (0.05 * cos(a), 0.86 - 0.05 * zug, 0.05 + 0.02 * sin(a))
+        f.rumpf = (-0.1 * cos(a), 0.02 * sin(a), 0.28 + 0.16 * sin(a) ** 2, 0.2 * cos(a), 0)
+        f.kopf = (-0.05 * cos(a), 0.12 + 0.12 * zug)
+        d = ARBEIT[name][0]
+        halb = d / 2
+        for s, v in ((-1, t), (1, (t - halb) % d)):
+            # Down with the wheel at its even pace, then free of it and up in a bow to the next grip.
+            zieht = v < halb
+            u = v / halb if zieht else 1 - weich((v - halb) / halb)
+            w = (1 - 2 * u) * pi / 4 * -s
+            los = 0 if zieht else sin(pi * (v - halb) / halb) ** 2
+            hand(s, s * (HASPEL[1] * cos(w) + 0.03 * los) / m, (HASPEL[0] + HASPEL[1] * sin(w)) / m, (HASPEL[2] - 0.13 * los) / m, rx(1.5) @ ry(1.2 * s))
     elif name == "dreschen":
         # The staff comes down from over the right shoulder, the swipple turns over it once and falls flat on the straw.
         schlag = kurve(t, (0, 0.42), (0.36, 0.1), (0.62, 0), (0.86, 0.12), (1.2, 1), (1.32, 1), (1.8, 0.42))
