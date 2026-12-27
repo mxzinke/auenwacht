@@ -243,12 +243,15 @@ impl Welt {
         // Where the wall is gone it is straight down, not across the fields to the next piece.
         let nah =
             self.bauten.iter().filter(|b| b.wehr.is_some() && b.art != Eckturm && abstand(b.ort, ort) < 6.).min_by(|a, b| abstand(a.ort, ort).total_cmp(&abstand(b.ort, ort)));
-        let ziel = nah.map_or(ort, |b| {
+        let fuss = nah.map(|b| {
             let (s, c) = b.dreh.sin_cos();
             let x = ((ort[0] - b.ort[0]) * c - (ort[1] - b.ort[1]) * s).clamp(-1.8, 1.8);
             b.welt([x, -2.2])
         });
-        if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) }
+        let ziel = fuss.unwrap_or(ort);
+        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) };
+        // No ladder leads that far aside.
+        if abstand(frei, ort) < 3.4 { frei } else { ort }
     }
     /// The boards are gone, or somebody falls: back on the ground at once.
     pub(crate) fn absprung(&self, m: &mut Mensch) {
