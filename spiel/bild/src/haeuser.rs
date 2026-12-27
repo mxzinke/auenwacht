@@ -482,7 +482,7 @@ impl Haeuser {
                     })
                     .collect();
                 let mut quellen: Vec<_> =
-                    f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 6 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
+                    f.bau.lichter.iter().take(if matches!(b.art, Art::Burg | Art::Stadtkirche) { 8 } else { 1 }).map(|&p| Vector3::from_array(p) + Vector3::BACK * 0.62).collect();
                 // One source per busy frontage, never one per window.
                 if b.art == Art::Taverne {
                     for d in [Vector3::RIGHT, Vector3::LEFT, Vector3::FORWARD, Vector3::BACK] {

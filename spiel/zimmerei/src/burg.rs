@@ -88,7 +88,7 @@ pub fn burg(w: &mut Werk, bau: &mut Bau, stufe: u8) {
         w.los.zw(0., 1.);
     };
     teil(w, 1);
-    ring(w, stufe);
+    ring(w, bau, stufe);
     teil(w, 2);
     tor(w, bau, stufe);
     teil(w, 3);
@@ -203,8 +203,20 @@ pub fn strebe(w: &mut Werk, f: f32, a: f32, r: f32, h: f32) {
                     let c = steinton(w);
                     let y = u.max(0.) + (i as f32 + 0.5) * hoch;
                     let z = t0 + (t - t0) * (y - u) / (o - u);
-                    // Round the corner, so that it is one stone from both sides.
-                    w.block(f + 0.001, Erde, c, V(s * (b - lang * 0.5 + 0.02), y, z - 0.09), V(lang, hoch - 0.02, 0.23));
+                    // Round the corner, so that it is one stone from both sides: only the faces one sees.
+                    let (x, tief, u, o) = (b + 0.02, z - 0.2, y - hoch * 0.5 + 0.01, y + hoch * 0.5 - 0.01);
+                    let p = |x: f32, y, z| V(s * x, y, z);
+                    let mut seiten = [
+                        [p(x - lang, u, z + 0.025), p(x, u, z + 0.025), p(x, o, z + 0.025), p(x - lang, o, z + 0.025)],
+                        [p(x, u, z + 0.025), p(x, u, tief), p(x, o, tief), p(x, o, z + 0.025)],
+                        [p(x - lang, o, z + 0.025), p(x, o, z + 0.025), p(x, o, tief), p(x - lang, o, tief)],
+                    ];
+                    for q in &mut seiten {
+                        if s < 0. {
+                            q.reverse();
+                        }
+                        w.flaeche(f + 0.001, Erde, c, q);
+                    }
                 }
             }
             for s in [-0.5, 0.5] {
@@ -216,7 +228,7 @@ pub fn strebe(w: &mut Werk, f: f32, a: f32, r: f32, h: f32) {
     });
 }
 
-fn ring(w: &mut Werk, stufe: u8) {
+fn ring(w: &mut Werk, bau: &mut Bau, stufe: u8) {
     let r = RING;
     let n = if w.nah { 60 } else { 30 };
     let h = MAUER[stufe as usize];
@@ -253,7 +265,7 @@ fn ring(w: &mut Werk, stufe: u8) {
     profil.push((aussen, h));
     mauer(w, (0.08, 0.15), Bruchstein, SAND, &profil, n);
     mauer(w, (0.15, 0.15), Bruchstein, SAND * 0.95, &[(innen, h), (innen, -0.3)], n);
-    turm::buckel_offen(w, 0.152, X * 0., |y| if y < 0.6 { aussen + 0.05 } else { aussen }, 0.2, h - 0.3, (h * 44.) as usize, OFFEN + 0.03);
+    turm::buckel_offen(w, 0.152, X * 0., |y| if y < 0.6 { aussen + 0.05 } else { aussen }, 0.2, h - 0.3, (h * 34.) as usize, OFFEN + 0.03);
     // The ends beside the gate.
     for s in [-1., 1.] {
         let d = radial(s * OFFEN);
@@ -298,10 +310,10 @@ fn ring(w: &mut Werk, stufe: u8) {
             // Every arch is cut from a slab of its own.
             let stein = WERKSTEIN * w.los.zw(0.8, 0.95);
             turm::rundum(w, X * 0., a, aussen, |w| {
-                w.block(0.158, Erde, c, V(-b * 0.5, h - 0.34, 0.07), V(0.16, 0.2, 0.2));
-                for j in 0..4 {
+                w.seiten(0.158, Erde, c, V(-b * 0.5, h - 0.34, 0.07), V(0.16, 0.2, 0.2), &[Z, X, -X, -Y]);
+                for j in 0..3 {
                     let p = |j: i32| {
-                        let (s, c) = (PI * j as f32 / 4.).sin_cos();
+                        let (s, c) = (PI * j as f32 / 3.).sin_cos();
                         V(c * (b * 0.5 - 0.08), h - 0.28 + s * 0.2, 0.16)
                     };
                     let (u, o) = (p(j), p(j + 1));
@@ -328,7 +340,8 @@ fn ring(w: &mut Werk, stufe: u8) {
             let c = steinton(w);
             turm::rundum(w, X * 0., von + (bis - von) * (i as f32 + 0.5) / k, vor - 0.25, |w| {
                 let schmal = if w.nah { 0. } else { 0.03 };
-                w.block(0.179, Bruchstein, SAND, Y * (h + 0.53), V(0.72 - schmal, 0.48, 0.49 - schmal));
+                let (m, d) = (Y * (h + 0.53), V(0.72 - schmal, 0.48, 0.49 - schmal));
+                w.seiten(0.179, Bruchstein, SAND, m, d, &[Z, X, -Z, -X, Y][..if w.nah { 4 } else { 5 }]);
                 if w.nah {
                     w.block(0.182, Erde, c, Y * (h + 0.81), V(0.82, 0.11, 0.6));
                 }
@@ -345,9 +358,20 @@ fn ring(w: &mut Werk, stufe: u8) {
     let tueren = tortuerme(stufe).into_iter().map(|(m, t)| (m, t, [m.0.signum(); 2]));
     for (m, t, seiten) in tueren.chain(wandtuerme(stufe).into_iter().map(|(m, t, _)| (m, t, [-1., 1.]))) {
         let (a, breit) = deckt(m, t.radius(y + 0.8));
-        for s in if seiten[0] == seiten[1] { &seiten[..1] } else { &seiten[..] } {
+        let am_tor = seiten[0] == seiten[1];
+        for s in if am_tor { &seiten[..1] } else { &seiten[..] } {
             let d = radial(a + s * breit) * gang - m;
-            turm::rundum(w, m, d.0.atan2(d.2), t.radius(y + 0.8) - 0.01, |w| bogen(w, Y * (y + 0.02), 0.36, 1.32, true));
+            turm::rundum(w, m, d.0.atan2(d.2), t.radius(y + 0.8) - 0.01, |w| {
+                bogen(w, Y * (y + 0.02), 0.36, 1.32, true);
+                // A lantern for the watch where the stairs come up, above the breastwork, so that one sees it from the village too.
+                if am_tor {
+                    let p = V(-s * 0.6, y + 1.72, 0.26);
+                    dorf::lampe(w, bau, p);
+                    let quer = Y.kreuz(d.eins());
+                    // `lampe` knows its own frame only.
+                    *bau.lichter.last_mut().unwrap() = (m + d.eins() * (t.radius(y) + 0.3) + quer * p.0 + Y * p.1).ort();
+                }
+            });
         }
     }
     for f in felder.iter().filter(|f| verdeckt(stufe, **f)) {
@@ -424,7 +448,9 @@ fn wehrgang(w: &mut Werk, h: f32, innen: f32, n: usize, spanne: f32, frei: &dyn 
             w.flaeche(0.372, Brett, c, &[u * rand + Y * (y + 0.012), u * innen + Y * (y + 0.012), v * innen + Y * (y + 0.012), v * rand + Y * (y + 0.012)]);
         }
         let m = radial(a);
-        w.brett(0.338, EICHE, m * innen + Y * (y - 1.05), m * (rand + 0.07) + Y * (y - 0.04), 0.15);
+        if j % 2 == 0 {
+            w.brett(0.338, EICHE, m * innen + Y * (y - 1.05), m * (rand + 0.07) + Y * (y - 0.04), 0.15);
+        }
         let (hier, da) = (radial(winkel(j)), radial(winkel(j + 1)));
         let pfosten = rand + 0.042;
         w.pfahl(0.405, hier * pfosten + Y * (y - 0.05), 0.995, 0.106);
@@ -480,7 +506,7 @@ fn aufgang(w: &mut Werk, y: f32, rand: f32, n: i32, ort: impl Fn(f32) -> f32) {
 /// Boards and a tiled roof over a stretch of the walk.
 fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
     let (traufe, first) = (h + 1.62, h + 2.62);
-    let n = if w.nah { 9 } else { 5 };
+    let n = if w.nah { 7 } else { 5 };
     let band = |w: &mut Werk, f, s, c, profil: &[(f32, f32)]| ringwand(w, (f, f), s, c, X * 0., profil, von, bis, n);
     band(w, 0.47, Balken, EICHE, &[(vor + 0.1, h + 0.28), (vor + 0.1, h + 0.42), (vor - 0.1, h + 0.42)]);
     band(w, 0.62, Brett, HOLZ * 0.86, &[(vor + 0.03, h + 0.4), (vor + 0.03, traufe)]);
@@ -523,7 +549,7 @@ fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
     }
     let ueber = 0.03;
     for r in [vor + 0.52, rand - 0.42] {
-        turm::haut(w, (0.73, 0.88), Ziegel, DACHROT, X * 0., &|t| kurve(r, t), von - ueber, bis + ueber, 0.4);
+        turm::haut(w, (0.73, 0.88), Ziegel, DACHROT, X * 0., &|t| kurve(r, t), von - ueber, bis + ueber, 0.47);
         // The underside, seen from the yard.
         let mut p: Vec<_> = [1., 0.6, 0.3, 0.].iter().map(|&t| kurve(r, t)).map(|(r, y)| (r, y - 0.05)).collect();
         if r < 12. {
@@ -531,7 +557,7 @@ fn hurdendach(w: &mut Werk, h: f32, innen: f32, vor: f32, von: f32, bis: f32) {
         }
         ringwand(w, (0.527, 0.527), Brett, EICHE, X * 0., &p, von - ueber, bis + ueber, n);
     }
-    let k = if w.nah { 15 } else { 4 };
+    let k = if w.nah { 12 } else { 4 };
     for i in 0..k {
         let d = |i: usize| radial(von - ueber + (bis - von + 2. * ueber) * i as f32 / k as f32) * 12.1 + Y * (first + 0.1);
         let c = DACHROT * w.los.zw(0.95, 1.3);
@@ -970,16 +996,16 @@ pub fn bogen(w: &mut Werk, p: V, r: f32, h: f32, tuer: bool) {
         }
     }
     if !tuer {
-        w.block(0.635, Erde, WERKSTEIN, p, V(r * 2. + 0.46, 0.13, 0.25));
+        w.seiten(0.635, Erde, WERKSTEIN, p, V(r * 2. + 0.46, 0.13, 0.25), &[Z, X, -X, Y, -Y]);
         w.brett(0.954, HOLZ, p + Z * 0.019, m + Y * r + Z * 0.019, 0.05);
         if r > 0.25 {
             w.block(0.956, Balken, HOLZ, m + Z * 0.02, V(2. * r, 0.06, 0.051));
         }
     } else {
         for y in [0.42, h * 0.75] {
-            w.block(0.971, Eisen, METALL, p + Y * y + Z * 0.028, V(2. * r, 0.097, 0.055));
+            w.seiten(0.971, Eisen, METALL, p + Y * y + Z * 0.028, V(2. * r, 0.097, 0.055), &[Z, Y, -Y]);
         }
-        w.rund(0.972, Eisen, METALL * 1.5, p + V(r * 0.6, h * 0.55, 0.), p + V(r * 0.6, h * 0.55, 0.09), 0.07);
+        w.seiten(0.972, Eisen, METALL * 1.5, p + V(r * 0.6, h * 0.55, 0.045), V(0.11, 0.11, 0.09), &[Z, X, -X, Y, -Y]);
     }
 }
 

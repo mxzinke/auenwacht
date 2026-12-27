@@ -237,7 +237,7 @@ pub fn traufkranz(w: &mut Werk, m: V, r: f32) {
     if w.nah {
         let k = (r * 6.).round() as usize;
         for i in 0..k {
-            rundum(w, m, TAU * i as f32 / k as f32, 0., |w| w.block(0.518, Balken, HOLZ * 0.85, V(0., -0.1, r - 0.24), V(0.1, 0.14, 0.44)));
+            rundum(w, m, TAU * i as f32 / k as f32, 0., |w| w.seiten(0.518, Balken, HOLZ * 0.85, V(0., -0.1, r - 0.24), V(0.1, 0.14, 0.44), &[-Y, X, -X, Z]));
         }
     }
 }
@@ -264,9 +264,9 @@ pub fn kegel(w: &mut Werk, m: V, r: f32, h: f32, s: Stoff, c: V) {
     traufkranz(w, m, r);
     sparren(w, m, r, h, 0.97);
     let mass = if r > 2.4 {
-        0.46
+        0.485
     } else if r > 1.3 {
-        0.4
+        0.425
     } else {
         0.32
     };
