@@ -37,7 +37,8 @@ void wehe(float x,float unten,vec2 luft,mat4 lage,inout vec3 p,inout vec3 n) {
 	float falten=(1.-k)*.045*min(u*4.,1.);
 	z+=falten*sin(s*11.+ph); steil+=falten*11.*cos(s*11.+ph);
 	p.xz=mast.xz+hin*s*cf+quer*z;
-	p.y-=s*sin(fall)*(.75+.25*u);
+	// The tip whips up and down.
+	p.y-=s*sin(fall)*(.75+.25*u)+s*u*u*.09*k*sin(s*2.3-TIME*6.7+ph);
 	n=normalize(vec3(quer.x,0.,quer.y)-vec3(hin.x,0.,hin.y)*steil/max(cf,.45))*(n.z<0. ? -1. : 1.);
 }
 // Gold tower over a silver river, with an embroidered edge.
