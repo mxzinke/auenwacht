@@ -52,5 +52,5 @@ Kosten, `passe` auf dem Stand strasse um 22 Uhr, Chip je Bild: vorher 79 ms, nac
 - Hängende Laternen: Schimmer und Lichtfleck bleiben beim Schaukeln stehen. Von nah fällt es im Sturm auf. Vorschlag: `schaukelt` auch in `schein.gdshader`.
 - Straßenlaternen: wer vorbeigeht, zündet an, ohne die Hand zu heben. Vorschlag: eine Haltung mit Span, zusammen mit dem Element Haltungen.
 - Lichterketten hängen im Sturm still.
-- `nacht.rs`: Straßenlaternen halten keine Diebe ab. Das ist eine Spielregel, darum hier nicht geändert.
+- `nacht.rs`: Straßenlaternen und die Laterne am Lager halten keine Diebe ab. Das ist eine Spielregel, darum hier nicht geändert.
 - Titelbild: zeigt noch die alten Laternen und lauter helle Fenster. Vorschlag: `werkzeug/titelbild` nach dem Einfügen.
