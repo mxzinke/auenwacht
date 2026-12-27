@@ -9,7 +9,7 @@ Umfasst: `Art::Tor`, `Teil::{Links, Rechts, Riegel, Gitter}`, `Zier::Torgeruest`
 - Hang: `Wehrbau::hang()` in `zimmerei/src/mauer.rs`. Das Holztor steht zwischen seinen Pfosten waagrecht, das Steintor folgt dem Hang.
 - Bewegung: `bild/src/wehr.rs`. `TEILE` nennt die beweglichen Teile in der Reihenfolge von `Bau.dreht`, `takt()` sagt, wer wann dran ist, `fluegel()` rechnet die Lage, `liegt()` den abgerissenen Flügel, `risse()` den Riss.
 - Fallen und Einhängen: `Torstand` in `bild/src/haeuser.rs`. Klang und Staub: `torlaut()`, dann `ton.rs` und `wirkung.rs` (»torknarrt«, »torzu«, »torstoss«, »torbruch«).
-- Regeln: `regeln/src/ring/tore.rs` (auf, zu, wer klopft), `TORFLUCHT` und `Torzu` in `ring.rs`, Ramme und Wache in `streife.rs`.
+- Regeln: `regeln/src/ring/tore.rs` (auf, zu, wer klopft), `TORFLUCHT` und `Torzu` in `ring.rs` (wer wo hält), Ramme und Wache in `streife.rs`.
 - Dieselbe Stelle zweimal: `TORMASS` in `zimmerei` und `TORFLUCHT`, `PFOSTEN` in `regeln/src/ring.rs`. Zusammen ändern.
 
 ## Weitere Art hinzufügen
@@ -32,7 +32,7 @@ Reihen: `uhr 1 20.75 1`, dann mehrmals `zeichne 1; warte 14; foto …`. Ohne `ze
 
 ## Bewegung
 - Auf geht es in 2,2 s, zu in 5 s, bei Alarm in 2,6 s: erst zieht der Riegel zurück, dann der linke Flügel, dann der rechte, das Gitter hebt sich mit dem linken. Zu geht es rückwärts. Es knarrt, wenn ein Flügel anläuft. Fällt es zu, schlägt es und wirbelt auf, was auf der Schwelle liegt.
-- Wer nachts klopft, bekommt einen Flügel. Karren und Ochsen halten 2,6 m davor und bekommen beide.
+- Wer nachts klopft, bekommt einen Flügel. Karren und Ochsen bekommen beide, fahren erst los, wenn beide offen stehen, und hinter ihnen geht nichts zu, solange der Wagen noch in der Durchfahrt ist. Wie weit davor sie halten, steht in `Torzu::davor`: der Handkarren am weitesten, weil er vor dem Schiebenden rollt und die Flügel nach innen schwenken.
 - Unter der Ramme geben die Flügel bei jedem Stoß nach, der Riss in der Fuge wächst, Späne fliegen. Ist sie durch, kippt der linke Flügel in 0,6 s nach innen und liegt flach auf dem Boden, auch am Hang. Der rechte hängt schief, das Gitter klemmt. Ausgebessert wird er in 1,6 s wieder eingehängt.
 - Die Pforte schwenkt auf, sobald jemand davorsteht.
 - Es steht absichtlich niemand an Riegel oder Winde.
@@ -46,7 +46,7 @@ Reihen: `uhr 1 20.75 1`, dann mehrmals `zeichne 1; warte 14; foto …`. Ohne `ze
 | Uhrzeit | Offen von 5.24 bis 20.48 Uhr, außer bei Alarm. Laternen brennen ab dem Abend | zustaende |
 | Nachbarn | Die Mauer schließt fugenlos an und nimmt den ganzen Knick. Die Wache steht nachmittags und nachts innen zwischen Weg und Bank und sieht in die Durchfahrt. Beim Umbau zu Stein bleibt das Holztor in Betrieb, das Gerüst lässt die Mitte frei | stein-riegel, holz-riegel |
 
-Aufwand: im Mittel 3258 Dreiecke in Holz und 9185 in Stein (vorher 3276 und 9041), von fern 385 und 1283. Je Tor ein Knoten mehr, der Riegel. Keine neue Lampe, kein neuer Schatten.
+Aufwand: im Mittel 3258 Dreiecke in Holz und 9129 in Stein (vorher 3276 und 9041), von fern 385 und 1283. Je Tor ein Knoten mehr, der Riegel. Keine neue Lampe, kein neuer Schatten.
 
 ## Offen
 - Durchfahrt beider Tore im Winter: Der Boden liegt unter dem Dach so weiß wie davor. Der Bodenshader kennt keine Dächer. Vorschlag: In der Karte, aus der `boden.gdshaderinc` den Hof liest, überdachte Felder kennzeichnen und dort den Schnee weglassen. Das hilft auch Schuppen und Markthalle.

@@ -651,7 +651,7 @@ pub fn fallgitter(w: &mut Werk, f: f32, r: f32, kampf: f32, y: f32, z: f32) {
         for i in if w.nah { 0..n } else { 0..0 } {
             let x = r * 1.86 * ((i as f32 + 0.5) / n as f32 - 0.5);
             if x.abs() < b {
-                w.block(f + 0.003, Eisen, METALL * 2.4, V(x, h, z), V(0.05, 0.05, 0.155));
+                w.seiten(f + 0.003, Eisen, METALL * 2.4, V(x, h, z), V(0.05, 0.05, 0.155), &[Z, -Z, X, -X]);
             }
         }
         w.block(f + 0.001, Balken, HOLZ * 0.86, V(0., h, z), V(b * 1.96, 0.1, 0.13));

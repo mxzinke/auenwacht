@@ -8,6 +8,7 @@ mod tore;
 mod vorschlag;
 mod zug;
 use crate::bauen::{Art, Art::*, Bau, Nein};
+use crate::leute::{Fuhre, Mensch};
 use crate::welt::Was;
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use dicht::{nahe, verbaut};
@@ -178,8 +179,8 @@ pub struct Aufgang {
 }
 /// As far as a knocking fist reaches from the middle of its body.
 const ARM: f32 = 0.58;
-/// So far from a shut gate carts come to a stand.
-const WARTET: f32 = 2.6;
+/// So far open, and both leaves are out of the way of wheels and horns.
+const WEIT: f32 = 0.95;
 /// A gate that holds people up right now.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Torzu {
@@ -187,14 +188,30 @@ pub(crate) struct Torzu {
     pub sin: f32,
     pub cos: f32,
     pub stein: bool,
+    /// One leaf is open: whoever walks gets through.
+    pub spalt: bool,
 }
 impl Torzu {
+    pub fn neu(b: &Bau, offen: f32) -> Self {
+        let (sin, cos) = b.dreh.sin_cos();
+        Self { ort: b.ort, sin, cos, stein: b.steht_als() > 0, spalt: offen >= SPALT }
+    }
+    /// Is this one so close that a shut gate brings him to a stand? The leaves swing inwards, and a handcart is 2.2 m ahead of whoever pushes it.
+    pub fn davor(&self, m: &Mensch, luft: f32) -> bool {
+        let [x, z] = self.lokal(m.ort);
+        let [breit, weit] = match m.fuhre {
+            Fuhre::Hand => [2., 1.75],
+            Fuhre::Karre => [3.4, if z < 0. { 3.7 } else { 2.9 }],
+            Fuhre::Ochse => [2., 2.6],
+        };
+        x.abs() <= breit + luft && z.abs() < weit + luft
+    }
     /// The way to look at it from here.
     pub fn blick(&self, p: Ort) -> f32 {
         let s = -self.lokal(p)[1].signum();
         (self.sin * s).atan2(self.cos * s)
     }
-    fn lokal(&self, p: Ort) -> Ort {
+    pub fn lokal(&self, p: Ort) -> Ort {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         [d[0] * self.cos - d[1] * self.sin, d[0] * self.sin + d[1] * self.cos]
     }
@@ -204,14 +221,16 @@ impl Torzu {
         let [x, z] = if self.lokal(p)[1] > 0. { [0., aussen + ARM] } else { [0.45, innen - ARM] };
         [self.ort[0] + x * self.cos + z * self.sin, self.ort[1] - x * self.sin + z * self.cos]
     }
-    /// Would the next step lead against the leaves? A cart stops farther off: both of them swing inwards before it.
-    pub fn haelt_auf(&self, p: Ort, ziel: Ort, fuhre: bool) -> bool {
-        let [x, z] = self.lokal(p);
-        if x.abs() > 2. || !(0.35..if fuhre { WARTET } else { 1.75 }).contains(&z.abs()) {
+    /// Would the next step lead against the leaves? With wheels one looks a few corners ahead.
+    pub fn haelt_auf(&self, m: &Mensch) -> bool {
+        let z = self.lokal(m.ort)[1];
+        if self.spalt && m.fuhre == Fuhre::Hand || z.abs() < 0.35 || !self.davor(m, 0.) {
             return false;
         }
-        let t = self.lokal(ziel);
-        t[1] * z.signum() < 0.35 && t[0].abs() < 6.
+        m.pfad.iter().rev().take(if m.fuhre == Fuhre::Hand { 1 } else { 3 }).any(|&p| {
+            let t = self.lokal(p);
+            t[1] * z.signum() < 0.35 && t[0].abs() < 6.
+        })
     }
 }
 /// What follows from the walls that stand, worked out anew whenever one is done or falls.
