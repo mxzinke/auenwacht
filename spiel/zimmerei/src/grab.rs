@@ -108,7 +108,15 @@ pub fn grube(saat: u64) -> Bau {
                     w.toene(Erde, &[paar[0].1, paar[0].1, paar[1].1, paar[1].1]);
                 }
             }
-            w.flaeche(0.5, Erde, ERDE * 0.12, &zuege[3].0);
+            // In rings, so that it can follow the meadow.
+            let mitte = V(0., 0.08, MITTE);
+            for (a, b) in [(1., 0.6), (0.6, 0.3), (0.3, 0.)] {
+                for i in 0..n {
+                    let [p, q] = [i, (i + 1) % n].map(|i| zuege[3].0[i] - mitte);
+                    let ecken = [mitte + p * a, mitte + q * a, mitte + q * b, mitte + p * b];
+                    w.flaeche(0.5, Erde, ERDE * 0.12, &ecken[..if b > 0. { 4 } else { 3 }]);
+                }
+            }
         });
         if w.nah {
             schollen(w, 8, |l| V(l.zw(0.45, 0.62) * if l.zw(0., 1.) < 0.5 { -1. } else { 1. }, 0., l.zw(0.2, 2.1)));

@@ -3,8 +3,8 @@ use crate::formen::{Stoffe, lage, netz, sicht};
 use crate::hof::{Hoefe, dazu};
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::Welt;
 use regeln::welt::Grab;
+use regeln::{Ort, Welt};
 use std::collections::HashMap;
 use zimmerei::{Netz, Zier, ziere};
 
@@ -107,17 +107,21 @@ impl Graeber {
             let o = self.offen.entry(g.wer).or_insert_with(|| {
                 let mut wurzel = Node3D::new_alloc();
                 let s = g.wer as u64;
-                let teile = [zimmerei::grube(s), zimmerei::aushub(s), zimmerei::grabspaten(), zimmerei::grabhuegel(0, s, 0)].map(|b| {
+                // Tilted with the meadow, so that no end sticks out of it, and bent with it where it is not flat.
+                let hoehe = |p: Ort| welt.land.y(welt.am_kopf(g.ort, p));
+                let [a, z, l, r] = [[0., 0.2], [0., 2.05], [-0.9, 1.1], [0.5, 1.1]].map(hoehe);
+                let (laengs, quer) = ((z - a) / 1.85, (r - l) / 1.4);
+                let teile = [zimmerei::grube(s), zimmerei::aushub(s), zimmerei::grabspaten(), zimmerei::grabhuegel(0, s, 0)].map(|mut b| {
+                    for p in b.nah.iter_mut().flat_map(|n| &mut n.ort) {
+                        p[1] += hoehe([p[0], p[2]]) - (a + quer * p[0] + laengs * (p[2] - 0.2));
+                    }
                     let mut m = MeshInstance3D::new_alloc();
                     m.set_mesh(&netz(&b.nah, stoffe));
                     sicht(&m, 0., GRUBE);
                     wurzel.add_child(&m);
                     m
                 });
-                // Tilted with the meadow, so that no end sticks out of it.
-                let [a, z, l, r] = [[0., 0.2], [0., 2.05], [-0.9, 1.1], [0.5, 1.1]].map(|p| welt.land.y(welt.am_kopf(g.ort, p)));
                 let b = Basis::from_axis_angle(Vector3::UP, welt.bauten[0].dreh);
-                let (laengs, quer) = ((z - a) / 1.85, (r - l) / 1.4);
                 let b = Basis::from_cols(b.col_a() + Vector3::UP * quer, Vector3::UP, b.col_c() + Vector3::UP * laengs);
                 wurzel.set_transform(Transform3D::new(b, Vector3::new(g.ort[0], a - 0.2 * laengs, g.ort[1])));
                 self.wurzel.add_child(&wurzel);

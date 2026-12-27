@@ -20,7 +20,7 @@ struct Krone {
 const KRONEN: [Krone; 3] = [
     Krone { fuss: 1.75, lehnt: 0.25, an: 0.72, hoch: 0.93, mitte: 0., ragt: 0.5 },
     Krone { fuss: 2.05, lehnt: 0.84, an: 0.95, hoch: 0.5, mitte: 0.52, ragt: 0.4 },
-    Krone { fuss: 2.05, lehnt: 0.86, an: 1.1, hoch: 1.25, mitte: 0.55, ragt: 0.15 },
+    Krone { fuss: 2.05, lehnt: 0.86, an: 1.1, hoch: 0.95, mitte: 0.55, ragt: 0.15 },
 ];
 /// How long it takes to raise it, and which part of that he walks under it.
 pub const STELLT: f32 = 3.;

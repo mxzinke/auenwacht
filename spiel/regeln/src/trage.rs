@@ -355,7 +355,7 @@ impl Welt {
         if let Some(plan) = self.grab_offen(Some(wen)).filter(|_| !self.alarm())
             && let Some([wer, _]) = self.zwei_traeger(tuer, Some(wen))
         {
-            self.traeger(wer, plan.into(), t.id);
+            self.traeger(wer, plan, t.id);
         }
         self.tragen.push(t);
     }

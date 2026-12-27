@@ -96,13 +96,18 @@ impl Welt {
         p.extend(plan);
         true
     }
+    /// Done with the spade he makes room at the foot for the two who bring the body.
+    fn vom_grab(&self, grab: Ort) -> Option<Tun> {
+        let platz = [[-1.6, 2.75], [1.6, 2.75], [-2.4, 1.2], [2.4, 1.2]].map(|p| self.am_kopf(grab, p));
+        platz.into_iter().find(|&o| self.karte.frei(o) && !self.am_grab(o, 0.1)).map(Tun::Geh)
+    }
     /// What there is to dig for this one, or for anybody, where nobody is at it yet.
-    pub(crate) fn grab_offen(&self, wen: Option<u32>) -> Option<[Tun; 3]> {
+    pub(crate) fn grab_offen(&self, wen: Option<u32>) -> Option<Vec<Tun>> {
         self.graeber.iter().chain(&self.fremde_graeber).filter(|g| g.offen && g.tiefe < 1. && wen.is_none_or(|w| w == g.wer) && self.wer(g.wer).is_some()).find_map(|g| {
             let was = Wirkung::Grab(g.wer);
             let o = self.am_kopf(g.ort, [0., FUSSENDE]);
             let schon = self.leute.iter().any(|n| n.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, w) if *w == was)));
-            (!schon && self.karte.frei(o)).then_some([Tun::Geh(o), Tun::Schau(g.ort), Tun::Tu(Haltung::Graben, 2. * GRABEN, was)])
+            (!schon && self.karte.frei(o)).then(|| [Tun::Geh(o), Tun::Schau(g.ort), Tun::Tu(Haltung::Graben, 2. * GRABEN, was)].into_iter().chain(self.vom_grab(g.ort)).collect())
         })
     }
     pub(crate) fn grab_graben(&mut self, wer: u32, dt: f32) -> bool {
