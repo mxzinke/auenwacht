@@ -63,7 +63,8 @@ void fragment() {
 			farbe = mix(vec3(.60, .575, .50) * clamp(.62 + hell * 1.4, .7, 1.15), vec3(.055, .05, .045), fleck);
 		}
 	}
-	farbe *= mix(vec3(1.), vec3(.86, .52, .24), gebacken);
+	// First it dries to straw, then the crust gets as brown as the finished loaf.
+	farbe *= mix(mix(vec3(1.), vec3(.9, .6, .3), min(gebacken * 2., 1.)), vec3(.62, .26, .085), max(gebacken * 2. - 1., 0.));
 	vec3 welt = mat3(INV_VIEW_MATRIX) * NORMAL;
 	float weiss = schnee * lager.x * smoothstep(.35, .75, welt.y + .25 * (COLOR.a - .6));
 	float naesse = nass * (1. - max(lager.y, trocken)) * (1. - weiss);

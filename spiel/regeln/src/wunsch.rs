@@ -677,9 +677,10 @@ impl Welt {
     }
     /// Stage, barrels and stalls come and go. Nobody walks through them, and nobody is lifted or dropped by the boards.
     pub(crate) fn gestelle_pruefen(&mut self) {
-        // Boards carry once the last nail is in, and nobody pulls one out while somebody stands on them.
+        // Boards carry once the last nail is in and nobody is where they lie, and nobody pulls one out while somebody stands on them.
         let steht = self.feier.iter().flat_map(|f| f.dinge.iter().map(|a| (a, f.baut_ab()))).any(|(a, ab)| a.was == crate::fest::Festding::Buehne && a.fertig() && !ab);
-        if self.buehne.is_none() == steht && (steht || self.leute.iter().all(|m| m.drin.is_some() || self.bretter(m.ort) <= 0.)) {
+        let platz = self.buehnenplatz();
+        if self.buehne.is_none() == steht && self.leute.iter().all(|m| m.drin.is_some() || platz.is_none_or(|b| bretter(b, m.ort) <= 0.)) {
             self.buehne = steht.then_some(self.zeit);
             // Whoever set out before it stood looks for a way around it.
             if let Some((o, _)) = self.buehne() {
