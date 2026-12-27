@@ -63,7 +63,7 @@ void fragment() {
 		// Red at the rim, yellow inside, nearly white where it is hottest.
 		float heiss = clamp(d * 1.55 + .26 - UV.y * .85 + fein * .75 + grob * .4, 0., 1.);
 		farbe = mix(vec3(1.15, .085, .008), vec3(1.75, .45, .030), smoothstep(.04, .34, heiss));
-		farbe = mix(farbe, vec3(2.0, 1.12, .20), smoothstep(.40, .95, heiss));
+		farbe = mix(farbe, vec3(1.92, .93, .125), smoothstep(.42, 1., heiss));
 	} else {
 		vec2 q = vec2(UV.x, UV.y * 2. - 1.);
 		a = smoothstep(1., .35, dot(q, q));

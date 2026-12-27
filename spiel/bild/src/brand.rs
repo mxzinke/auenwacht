@@ -8,14 +8,16 @@ use regeln::{Bau, Welt};
 use std::collections::HashMap;
 
 /// Where it burns, in halves of the house along and across, in the order in which it spreads: up to the ridge, over it, along it.
-const HERDE: [[f32; 2]; 8] = [[0.3, 0.22], [0.14, 0.36], [0.46, 0.1], [0.12, 0.04], [0.42, 0.42], [0.3, -0.16], [-0.06, 0.2], [0.1, -0.34]];
+/// The third number: how high. Highest in the middle, licking low along the rim.
+const HERDE: [[f32; 3]; 8] =
+    [[0.3, 0.22, 1.15], [0.14, 0.36, 0.8], [0.46, 0.1, 0.9], [0.12, 0.04, 1.2], [0.42, 0.42, 0.6], [0.3, -0.16, 0.95], [-0.06, 0.2, 0.65], [0.1, -0.34, 0.6]];
 /// So long it smoulders after the last flame, in seconds.
 const SCHWELT: f32 = 70.;
 
 struct Brand {
     /// Hangs in the house, so it goes with it.
     knoten: Gd<Node3D>,
-    herde: Vec<Feuer>,
+    herde: Vec<(Feuer, f32)>,
     rauch: Gd<GpuParticles3D>,
     schwaden: Gd<GpuParticles3D>,
     lampe: Gd<OmniLight3D>,
@@ -82,16 +84,16 @@ impl Braende {
                 x.russ = russ;
                 haeuser.russ(*id, x.mitte, russ, if schaden > 0. || x.glut > 0. { glimmt } else { 0. });
             }
-            for (k, f) in x.herde.iter_mut().enumerate() {
+            for (k, (f, hoch)) in x.herde.iter_mut().enumerate() {
                 // One place after the other catches, and each grows.
                 let teil = (x.glut * 1.4 * HERDE.len() as f32 - k as f32).clamp(0., 1.);
                 f.zeige(teil * (0.55 + 0.45 * x.glut), 0.);
-                f.lohe.set_scale(Vector3::ONE * x.gross * (0.75 + 1.05 * x.glut));
+                f.lohe.set_scale(Vector3::ONE * x.gross * *hoch * (0.75 + 1.05 * x.glut));
             }
             schalte(&mut x.rauch, x.glut > 0.03);
             schalte(&mut x.schwaden, x.glut <= 0.03 && schwelt);
             x.lampe.set_visible(x.glut > 0.02);
-            x.lampe.set_param(light_3d::Param::ENERGY, 26. * x.glut.max(0.).sqrt() * flackern(uhr, *id as f32));
+            x.lampe.set_param(light_3d::Param::ENERGY, 38. * x.glut.max(0.).sqrt() * flackern(uhr, *id as f32));
             let bleibt = glut > 0. || schaden > 0. || x.glut > 0. || x.russ > 0.;
             if !bleibt {
                 x.knoten.queue_free();
@@ -114,7 +116,7 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
     let mut knoten = Node3D::new_alloc();
     let mut herde = vec![];
     let mut mitte: Option<Vector3> = None;
-    for [x, z] in HERDE {
+    for [x, z, hoch] in HERDE {
         let (x, z) = (0.5 * x * breit * seite, 0.5 * z * tief * vorn);
         let Some(o) = dach(x, z) else { continue };
         // Its feet stand on the slope. Beside a chimney or an edge the ground of it is not to be trusted.
@@ -126,7 +128,7 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
         mitte.get_or_insert(o);
         let mut f = vorrat.lege(&mut knoten, Brennt::Dach, o - auf * 0.05, Vector3::ONE);
         f.lohe.set_basis(Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, auf)));
-        herde.push(f);
+        herde.push((f, hoch));
     }
     let Some(mitte) = mitte else {
         knoten.free();

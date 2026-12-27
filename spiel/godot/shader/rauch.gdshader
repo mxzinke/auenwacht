@@ -34,11 +34,11 @@ void vertex() {
     POSITION = PROJECTION_MATRIX * vec4(mitte + vec3(p * length(MODEL_MATRIX[0].xyz),0.),1.);
     float glut = 1.-smoothstep(.02,.23,alter);
     // Lit from below by the fire it comes from.
-    float schein = schwarz*(1.-smoothstep(.0,.30,alter));
+    float schein = schwarz*(1.-smoothstep(.0,.42,alter));
     vec3 nacht = mix(mix(vec3(.036,.054,.076),vec3(.130,.165,.215),saeule),vec3(.195,.096,.050)*(1.+.6*saeule),glut);
     nacht = mix(nacht,vec3(.62,.47,.35),dampf);
     nacht = mix(nacht,nacht*.45,schwarz*(1.-glut));
-    vec3 farbe = mix(nacht, COLOR.rgb * .84, tageslicht) + vec3(.42,.12,.02)*pow(schein,4.)*(1.-.7*tageslicht);
+    vec3 farbe = mix(nacht, COLOR.rgb * .84, tageslicht) + vec3(.62,.19,.035)*pow(schein,2.6)*(1.-.75*tageslicht);
     float abend=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht*(1.-.85*schwarz);
     float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
     farbe=mix(farbe,vec3(2.16,1.19,.46),abend*(.24+.75*gegen*gegen));
