@@ -37,6 +37,7 @@ wind        | stand1   | uhr 1 11 1; trocken; wind 2.2 0; warte 40; am burg 7.8 
 - Leute kommen durchs Tor, gehen über den Hof und die Stufen zur Tür. Sie schwingt auf und fällt hinter ihnen zu.
 - Wäsche: Jedes Stück schaukelt für sich, im Sturm weit hinaus. Der Schatten bleibt stehen.
 - Rauch aus dem Kamin.
+- Am Brunnen schwingt der Eimer am Seil, im Winter liegt Eis im Schacht (Blatt brunnen).
 - Still stehen mit Absicht: Brunnenhaspel, Karren, Strohpuppe, Schleifstein. Niemand arbeitet daran.
 
 ## Zusammenspiel
