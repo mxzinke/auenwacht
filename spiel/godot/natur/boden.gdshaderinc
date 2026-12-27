@@ -73,6 +73,9 @@ float furche(vec2 ort,vec2 du,vec2 dv){
 }
 #include "res://natur/luftlicht.gdshaderinc"
 #include "res://natur/spiegel.gdshaderinc"
+#ifndef TROCKEN
+#include "res://natur/tropfen.gdshaderinc"
+#endif
 void fragment(){
     AO=FUGE;
     SPECULAR=0.;
@@ -299,7 +302,9 @@ void fragment(){
         float staub=smoothstep(.20,.62,gehalt+rand*.22)*smoothstep(.0,.32,gehalt);
         c=mix(c,erz*(.5+1.1*schotter.a+.31*fleck.g),staub*.86*(1.-max(hof.r,trampel)));
     }
-    c *= 1.-nass*(.20+.18*korn.r)*(.59+.41*tageslicht);
+    // Bare earth drinks it and goes deep brown, turf hardly.
+    float erdig=max(trampel,smoothstep(.2,.6,hof.r))*(1.-.6*nassstein);
+    c *= 1.-nass*(.20+.18*korn.r+.24*erdig)*(.59+.41*tageslicht);
     if (jahresgang>.48 || weg.b>.30) {
         vec4 streuung=textureGrad(streu,UV*.27,du*.27,dv*.27);
         float herbstlaub=smoothstep(.495,.63,jahresgang);
@@ -381,21 +386,38 @@ void fragment(){
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         float glanz=pow(1.-max(auge.y,0.),3.);
         EMISSION+=nass*nassstein*(.35+.65*korn.r)*glanz*himmelsbild(reflect(-auge,vec3(0.,1.,0.)),sonnenlicht,tageslicht,regen,0.)*.7;
+        // At night the lantern lies on every wet stone.
+        if (tageslicht<.9) EMISSION+=nass*nassstein*(.20+.80*korn.r)*(1.-tageslicht)*.16*lampenlicht((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,normalize(reflect(-auge,vec3(0.,1.,0.))+vec3(0.,.5,0.)));
     }
-    if (nass>.12 && band>.30 && hof.g<.2) {
+#ifndef TROCKEN
+    // None on the bed of a brook or the lake: those are under water already.
+    float trocken=(1.-smoothstep(.10,.30,COLOR.r))*smoothstep(.02,.08,hoehe);
+    if (nass>.12 && max(band,hof.r)>.30 && hof.g<.2 && trocken>0.) {
         float rinne=1.-smoothstep(.02,.14,abs(band-.64+rand*.05));
-        float wasser=smoothstep(.70,.80,.62*korn.r+.24*fleck.g+.13*rinne+.09*nass)*smoothstep(.40,.62,band)*smoothstep(.10,.49,nass)*(1.-.45*fest);
-        vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
-        vec2 ring=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
-        vec3 n=normalize(vec3(ring.x*(.05+regen*.3),1.,ring.y*(.05+regen*.3)));
-        vec3 spiegel=reflect(-auge,n);
-        float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
-        // One looks down on them from above: the sky lies on them, broken by the drops, and more of it the flatter one looks.
-        vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.50+.95*(1.-auge.y))+vec3(1.,.74,.35)*glanz*glanz*(1.-TRUEB);
-        reflex*=mix(1.,.30,texture(grund,ort+spiegel.xz*.012).r);
-        ALBEDO*=1.-wasser*.62;
-        EMISSION+=wasser*reflex*(.62-.42*weg.b);
+        // How deep the hollow is: it fills from the bottom and dries from the rim.
+        float mulde=.62*korn.r+.24*fleck.g+.13*rinne+.13*nass;
+        float da=max(smoothstep(.40,.62,band),smoothstep(.50,.85,hof.r))*(1.-.45*fest)*smoothstep(.10,.30,nass)*trocken;
+        float wasser=smoothstep(.735,.775,mulde)*da;
+        // Around each one a hem of mud.
+        ALBEDO*=(1.-.34*smoothstep(.62,.73,mulde)*da)*(1.-wasser*.55);
+        if (wasser>.004) {
+            vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
+            vec2 kraus=textureGrad(wellen,UV*.63+TIME*.14,du*.63,dv*.63).rg-.5;
+            // Single rings only as long as one can tell them apart.
+            float nahe=1.-smoothstep(.02,.07,max(length(du),length(dv)));
+            float tropft=regen>.015 && nahe>0. ? ringe(UV*1.6,TIME,regen)*nahe : 0.;
+            vec3 n=normalize(vec3(kraus.x*(.05+regen*.3)+tropft*.2,1.,kraus.y*(.05+regen*.3)+tropft*.3));
+            vec3 spiegel=reflect(-auge,n);
+            float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
+            // One looks down on them from above: the sky lies on them, broken by the drops, and more of it the flatter one looks.
+            vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.62+.75*(1.-auge.y))*(1.+.6*regen)+vec3(1.,.74,.35)*glanz*glanz*(1.-TRUEB);
+            reflex=reflex*mix(1.,.45,texture(grund,ort+spiegel.xz*.012).r)+vec3(.30,.34,.36)*tropft*(.12+.88*tageslicht);
+            // Lanterns and lit windows lie in them as well.
+            if (tageslicht<.99) reflex+=lampenlicht((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,normalize(spiegel+vec3(0.,.4,0.)))*.35;
+            EMISSION=EMISSION*(1.-.6*wasser)+wasser*reflex*(.72-.42*weg.b);
+        }
     }
+#endif
 #ifdef GEMALT
     fliesst*=1.-schnee;
     if (fliesst>.01) {
