@@ -65,9 +65,14 @@ func schwimmer(spitze:Vector3)->Vector3:
   return schwimmt+Vector3.UP*(y+.12)
 
 func eisloch(o:Vector3)->Vector3:
+  var bei:=Vector3.INF
+  var weit:=2.
   for l:Node3D in get_tree().get_nodes_in_group("eisloch"):
-    if l.global_position.distance_squared_to(o)<2.: return l.global_position
-  return Vector3.INF
+    var d:=l.global_position.distance_squared_to(o)
+    if d<weit:
+      weit=d
+      bei=l.global_position
+  return bei
 
 func punkt(i:int)->Vector3:
   return skelett.to_global(skelett.get_bone_global_pose(i).origin)

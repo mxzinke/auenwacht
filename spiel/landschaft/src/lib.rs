@@ -153,6 +153,10 @@ impl Landschaft {
         let _p = profil::teil("Land Boden");
         self.boden.zeige(welt, gerodet, self.licht.wetter.schnee, self.licht.schnitt());
     }
+    /// Where a boat lies nothing else does.
+    pub fn boot(&mut self, ort: [f32; 2], dreh: f32, mass: [f32; 2]) {
+        self.kraut.am_boot(Flaeche { ort, dreh, mass, art: Belag::Hof });
+    }
     pub fn flaechen(&mut self, flaechen: &[Flaeche]) {
         if self.flaechen != flaechen {
             self.belegung |= self.flaechen.len() != flaechen.len() || self.flaechen.iter().zip(flaechen).any(|(a, b)| !a.wo(b));

@@ -105,7 +105,8 @@ fn liegeplatz(welt: &Welt, b: &regeln::Bau, steg: Transform3D, belegt: &[Transfo
                 continue;
             }
             let begangen = |q: &Ort| !welt.karte_frei(*q) || welt.land.trampelpfad(*q) || abstand(*q, b.tuer()) < 1.4;
-            if !frei(welt, b.id, belegt, &t, 0.4) || p.iter().any(begangen) {
+            let baum = |q: &Ort| welt.land.baeume.iter().any(|t| t.gefaellt.is_none() && abstand(t.ort, *q) < 0.9);
+            if !frei(welt, b.id, belegt, &t, 0.4) || p.iter().any(|q| begangen(q) || baum(q)) {
                 continue;
             }
             gut = Some((wert, Platz { lage: hang(welt, &t), liegt: Liegt::Winter, seite }));
@@ -188,7 +189,7 @@ impl Boote {
             b.boecke.into_iter().for_each(|mut k| k.queue_free());
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, auge: Vector3, wind: [f32; 2], dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, auge: Vector3, natur: &mut landschaft::Landschaft, dt: f32) {
         use std::hash::{Hash, Hasher};
         self.uhr += dt;
         let gesprungen = (welt.zeit - self.zeit).abs() > 600.;
@@ -218,11 +219,13 @@ impl Boote {
             alt.into_iter().for_each(|id| self.weg(id));
             for (id, (saat, p, steg)) in soll {
                 if !self.alle.contains_key(&id) {
+                    let (o, laengs) = (p.lage.origin, p.lage.basis.col_c());
+                    natur.boot([o.x, o.z], laengs.x.atan2(laengs.z), HALB.map(|h| 2. * h));
                     self.anlegen(id, saat, p, &steg, &haeuser.stoffe);
                 }
             }
         }
-        let wind = Vector2::from_array(wind);
+        let wind = Vector2::from_array(natur.wetter().wind);
         for (id, b) in &mut self.alle {
             let o = b.platz.lage.origin;
             // Frozen in it lies still.

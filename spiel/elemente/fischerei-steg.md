@@ -12,7 +12,7 @@ Umfasst: `Art::{Fischer, Uferhaus}`, `Zier::Ruderboot`, `Haltung::{Angeln, Fang,
 - Wege: `FISCHBANK`, `STEGWEG`, `STIEGE` und `um_die_bank()` in `regeln/src/werk.rs`. Bank und Stufen stehen als `BANK` und `STIEGE` noch einmal in `fischerei.rs`, beide zusammen ändern. Wie hoch der Fuß auf den Stufen steht, sagt `fischerei::stiege()`, gefragt von `leute/klettern.rs`.
 - Handgriffe: `Weise::Angeln` in `regeln/src/leute/arbeit.rs`. Der Hieb ins Eis ist der Clip `eishacken` in `bewegung/arbeit.py`.
 
-Geteilte Stellen, die auch andere treffen: `platz.rs` (`neben_der_bank` hält jeden Gehenden aus der Bank), `feierabend.rs` (niemand isst neben der Bank zu Mittag), `kraut.rs` (Schilf lässt Steg und Liegeplatz frei), `wirkung.rs`, `eis.rs`, `haltung.rs`.
+Geteilte Stellen, die auch andere treffen: `platz.rs` (`neben_der_bank` hält jeden Gehenden aus der Bank), `feierabend.rs` (niemand isst neben der Bank zu Mittag), `kraut.rs` (Schilf lässt Steg und Liegeplatz frei, Steine das Boot an Land), `wirkung.rs`, `eis.rs`, `haltung.rs`.
 
 ## Weitere Art hinzufügen
 - Noch eine Bootsfarbe: eine Zeile mehr in `ANSTRICH`, `fischerei.rs`. Die Nummer des Stegs wählt aus. Danach `nachbarn` ansehen.
@@ -43,11 +43,13 @@ uferhaus   | strasse | uhr 1 10 1; trocken; warte 12; am uferhaus -2.5 4.5 340 6
 |---|---|---|
 | Wetter | Regen macht Holz und Netz dunkler. Schnee liegt auf Bohlen, Bank, Pfahlköpfen, Stufen und Kiel, nicht unter der Bank | sturm, zustaende |
 | Wind | Boot, Leinen und Netz, siehe oben | sturm |
-| Jahreszeit | Im Winter Boot an Land, sobald `Natur::Bootswetter` endet. Es wechselt nachts oder wenn niemand hinsieht. Trägt das Eis, steigt der Fischer morgens die Stufen hinab und hackt sein Loch auf. Offen bleibt es, solange dort jemand angelt | winter |
+| Jahreszeit | Im Winter Boot an Land, sobald `Natur::Bootswetter` endet. Es wechselt nachts oder wenn niemand hinsieht. Wo es liegt, weichen Schilf und Steine (`Kraut::am_boot`), Bäumen und Pfaden geht es selbst aus dem Weg. Trägt das Eis, steigt der Fischer morgens die Stufen hinab und hackt sein Loch auf. Offen bleibt es, solange dort jemand angelt | winter |
 | Uhrzeit | Nur das Licht. Der Steg hat keine eigene Lampe | nacht |
 | Nachbarn | Zwei Stege nebeneinander: Boote suchen die freie Seite. Das Schilf bleibt weg. Volle Körbe holt die Salzerei | nachbarn |
 
 ## Offen
+- Findet sich am Ufer kein Platz zwischen Pfad, Zaun, Haus und Bäumen, liegt im Winter gar kein Boot da (Stand `hand`, Haus 58). Vorschlag: es dann an die Hüttenwand lehnen.
+- Die Regeln kennen das Boot an Land nicht. Wer quer über die Wiese abkürzt, könnte hindurchgehen.
 - Auf dem Eis links vor dem Steg liegt ein kleiner weißer Zackenstrich ohne erkennbaren Sinn (Ansicht winter). Vermutlich kommt er aus dem Eisshader und gehört dann zum Blatt der Seen.
 - Wer mit der Uhr springt, sieht die Angler auch nachts noch stehen, bis ihr Handgriff zu Ende ist.
 - Zwei auf einmal auf den Stufen gehen dicht aneinander vorbei, sie warten nicht. Vorschlag: `eisschritt` wartet wie an der Schlitterbahn.
