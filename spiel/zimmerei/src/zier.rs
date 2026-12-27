@@ -57,8 +57,12 @@ pub enum Zier {
     Sitzstamm,
     Beutehaufen,
     Blumenzuber,
-    /// The same in the cold months: fir twigs.
+    /// The same in autumn.
+    Asternzuber,
+    /// The same in the cold months: a little fir.
     Tannenzuber,
+    /// Hangs in a stall of the market when it gets dark.
+    Standlaterne,
     /// An armful of hay on the snow of the pasture.
     Futterheu,
     Prellstein,
@@ -98,7 +102,7 @@ pub enum Zier {
     Grossasche,
 }
 impl Zier {
-    pub const ALLE: [Self; 79] = [
+    pub const ALLE: [Self; 81] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -173,7 +177,9 @@ impl Zier {
         Sitzstamm,
         Beutehaufen,
         Blumenzuber,
+        Asternzuber,
         Tannenzuber,
+        Standlaterne,
         Futterheu,
         Prellstein,
         Sandhaufen,
@@ -253,7 +259,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Kranzpfahl => [1.3, 0.5],
         Grossfeuer => [2.4, 2.4],
         Grossasche => [2., 2.],
-        Blumenzuber | Tannenzuber => [0.82, 0.82],
+        Blumenzuber | Asternzuber | Tannenzuber => [0.82, 0.82],
+        Standlaterne => [2.4, 1.8],
         Futterheu => [1.5, 1.3],
         Prellstein => [0.4, 0.4],
         Sandhaufen => [1.7, 1.5],
@@ -328,8 +335,13 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
             Grossasche => festzeit::grossasche(w),
-            Blumenzuber => platz::zuber(w, o, true),
-            Tannenzuber => platz::zuber(w, o, false),
+            Blumenzuber => platz::zuber(w, o, platz::Kuebel::Tulpen),
+            Asternzuber => platz::zuber(w, o, platz::Kuebel::Astern),
+            Tannenzuber => platz::zuber(w, o, platz::Kuebel::Tanne),
+            Standlaterne => {
+                let h = markt::masse(w).1;
+                dorf::lampe(w, bau, V(1., h - 0.5, -0.45));
+            }
             Futterheu => dorf::futterheu(w, o),
             Prellstein => {
                 let n = if w.nah { 9 } else { 5 };
