@@ -1,5 +1,6 @@
 //! The scaffold at a site: where it stands, how high its boards are, and where one climbs it. The picture asks here as well.
 use super::{Art, Art::*, Bau};
+use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Ort, Welt, abstand};
 use std::f32::consts::PI;
 
@@ -48,31 +49,41 @@ impl Geruest {
         let x = if self.turm { -0.72 } else { LEITER[0] };
         [[x, LEITER[1]], [x, LEITER[1] - 0.15 * self.boden], [if self.turm { 0. } else { PLATZ[0] }, PLATZ[1]]]
     }
+    /// Whoever wants up there, is up there or on his way down.
+    fn traegt(&self, m: &Mensch, id: u32) -> bool {
+        let will = |t: &Tun| matches!(t, Tun::Tu(Haltung::Decken, _, Wirkung::Bauen(i)) if *i == id);
+        m.plan.iter().any(will) || matches!(m.haltung, Haltung::Decken | Haltung::Absteigen) && abstand(m.ort, self.fuss()) < 0.4
+    }
     pub fn fuss(&self) -> Ort {
         self.welt(self.leiter()[0])
     }
 }
 impl Bau {
+    /// Where the scaffold of this site stands, whether it is up or not.
     pub fn geruest(&self) -> Option<Geruest> {
         let &(_, z, turm) = GERUESTE.iter().find(|g| g.0 == self.art)?;
-        let von = if self.wehr.is_some() { 0.04 } else { STEHT[0] };
-        let ort = self.welt([0., z]);
-        // It makes room for the ladder of the roofer, where that stands behind the house.
-        let bis = if self.dach.as_ref().is_some_and(|d| abstand(d.fuss, ort) < 3.6) { STEHT[1].min(BELEGT[1] - 0.03) } else { STEHT[1] };
-        // A palisade is put up from the ground.
-        if self.abriss || !(von..bis).contains(&self.fortschritt) || self.wehr.is_some() && self.stufe == 0 {
-            return None;
-        }
         // Up with the wall: a tower is as high as its masons have got, a house has two floors.
         let hoch = (self.fortschritt - BELEGT[0]) / (BELEGT[1] - BELEGT[0]) * if turm { 4. } else { 2.4 };
         let boden = LAGEN[(hoch.max(0.) as usize).min(if turm { 3 } else { 1 })];
-        Some(Geruest { ort, dreh: self.dreh + if z < 0. { PI } else { 0. }, turm, boden })
+        Some(Geruest { ort: self.welt([0., z]), dreh: self.dreh + if z < 0. { PI } else { 0. }, turm, boden })
+    }
+    /// From when to when it is up. Of use to the carpenters only for the part between the wall and the roof.
+    fn geruest_zeit(&self, g: &Geruest) -> [f32; 2] {
+        // Behind some houses the roofer sets his ladder: it makes room for him.
+        let dach = self.dach.as_ref().is_some_and(|d| abstand(d.fuss, g.ort) < 3.6);
+        [if self.wehr.is_some() { 0.04 } else { STEHT[0] }, if dach { BELEGT[1] - 0.03 } else { STEHT[1] }]
     }
 }
 impl Welt {
-    /// The scaffold of this site, unless the neighbours leave no room for it.
+    /// The scaffold of this site while it is up. There is none where the neighbours leave no room for it.
     pub fn geruest(&self, b: &Bau) -> Option<Geruest> {
-        let g = b.geruest()?;
+        // A palisade is put up from the ground.
+        let g = b.geruest().filter(|_| !b.abriss && !b.fertig() && (b.wehr.is_none() || b.stufe > 0))?;
+        let [von, bis] = b.geruest_zeit(&g);
+        // Nobody takes it away from under somebody's feet, or before him who is on his way.
+        if b.fortschritt < von || b.fortschritt >= bis && !self.leute.iter().any(|m| g.traegt(m, b.id)) {
+            return None;
+        }
         let breit = if g.turm { 1.5 } else { 2.9 };
         let zu = |p: Ort| self.bauten.iter().any(|h| h.id != b.id && !h.art.reihe() && h.fortschritt > 0. && h.drin(g.welt(p), 0.1));
         let voll = b.wehr.is_none() && [-1., 0., 1.].iter().any(|r| zu([r * breit, 0.6]));
@@ -80,8 +91,7 @@ impl Welt {
     }
     /// The same if there is work on it for one, and its ladder can be reached.
     pub(crate) fn geruest_ruft(&self, b: &Bau) -> Option<Geruest> {
-        let g = self.geruest(b).filter(|_| b.wehr.is_none() && (BELEGT[0]..BELEGT[1]).contains(&b.fortschritt))?;
-        let fuss = g.fuss();
-        self.karte.frei(fuss).then_some(g)
+        let g = self.geruest(b).filter(|_| b.wehr.is_none() && (BELEGT[0]..BELEGT[1] - 0.05).contains(&b.fortschritt))?;
+        self.karte.frei(g.fuss()).then_some(g)
     }
 }

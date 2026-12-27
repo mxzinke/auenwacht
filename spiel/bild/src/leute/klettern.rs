@@ -94,7 +94,8 @@ fn aufstieg(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Tr
         Some((haeuser.alle.get(&b.id)?.lage, [u, o, v(platz, boden), v(wand, 0.)], boden))
     };
     kirche().or_else(|| {
-        let mut g = welt.bauten.iter().filter(|b| b.wehr.is_none() && b.kirche.is_none()).filter_map(|b| b.geruest()).find(|g| regeln::abstand(g.fuss(), m.ort) < 0.6)?;
+        let mut g =
+            welt.bauten.iter().filter(|b| b.wehr.is_none() && b.kirche.is_none() && !b.fertig()).filter_map(|b| b.geruest()).find(|g| regeln::abstand(g.fuss(), m.ort) < 0.4)?;
         g.boden = f.dach.as_ref().map_or(g.boden, |d| d.boden);
         let [fuss, kopf, platz] = g.leiter();
         Some((crate::aufbau::geruest(welt, &g), [v(fuss, 0.), v(kopf, g.boden), v(platz, g.boden), v([platz[0], -5.], 0.)], g.boden))

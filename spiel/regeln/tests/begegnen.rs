@@ -88,7 +88,8 @@ fn wer_sich_trifft_steht_beieinander() {
         assert!(w.wer(v.mensch).unwrap().drin.is_none(), "{was:?} spielt im Bett");
         if was == Sache::Wette {
             let [a, b] = [v.mensch, v.zweiter.unwrap()].map(|i| w.wer(i).unwrap());
-            assert!((0.9..1.7).contains(&abstand(a.ort, b.ort)), "{} m", abstand(a.ort, b.ort));
+            // Whoever finds his spot taken steps aside, but never closer than `platz` lets two stand.
+            assert!((0.72..1.7).contains(&abstand(a.ort, b.ort)), "{} m", abstand(a.ort, b.ort));
             continue;
         }
         w.befehl(Befehl::Entscheide(0)).unwrap();
