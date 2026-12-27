@@ -104,6 +104,8 @@ impl Haus {
 pub struct Haeuser {
     /// The gate under the ram, and the seconds since the last blow.
     pub rammstoss: Option<(u32, f32)>,
+    /// The castle and the church as the rain knows them.
+    hochstand: Vec<(u32, usize)>,
     /// How hard it blows, for the sails of the mill.
     pub wind: f32,
     /// Gates that began to move or fell shut in this picture.
@@ -246,6 +248,41 @@ impl Haeuser {
             .filter_map(|b| self.alle.get(&b.id).map(|h| h.lage.origin.y + h.plan.bau.hoehe))
             .fold(0., f32::max)
     }
+    /// How high castle and church reach over every metre of the valley, as soon as it is different from last time: rain falls into their yards.
+    pub fn hochbauten(&mut self, welt: &Welt) -> Option<Vec<([f32; 2], f32)>> {
+        let da: Vec<_> = welt
+            .bauten
+            .iter()
+            .filter(|b| (b.art == Art::Burg || b.art.burgteil() || b.kirche.is_some()) && b.fortschritt > 0.5)
+            .filter_map(|b| self.alle.get(&b.id).map(|h| (b.id, h)).filter(|h| h.1.plan.hoehen.0 > 0))
+            .collect();
+        let stand: Vec<_> = da.iter().map(|(id, h)| (*id, std::rc::Rc::as_ptr(&h.plan) as usize)).collect();
+        if stand == self.hochstand {
+            return None;
+        }
+        let mut orte = vec![];
+        for (_, h) in &da {
+            let (n, hoch) = &h.plan.hoehen;
+            let [b, t] = h.plan.bau.mass;
+            let (zurueck, r, o) = (h.lage.affine_inverse(), b.hypot(t) / 2. + 1., h.lage.origin);
+            for x in (o.x - r).floor() as i32..=(o.x + r) as i32 {
+                for z in (o.z - r).floor() as i32..=(o.z + r) as i32 {
+                    let p = [x as f32 + 0.5, z as f32 + 0.5];
+                    let q = zurueck * Vector3::new(p[0], 0., p[1]);
+                    let (i, j) = (q.x + b / 2. + 1., q.z + t / 2. + 1.);
+                    if i >= 0.
+                        && j >= 0.
+                        && (i as usize) < *n
+                        && let Some(y) = hoch.get(j as usize * n + i as usize).filter(|y| **y > 2.2)
+                    {
+                        orte.push((p, o.y + y));
+                    }
+                }
+            }
+        }
+        self.hochstand = stand;
+        Some(orte)
+    }
     /// The same with everything the eye itself must stay out of: the towers of the castle and the crags.
     pub fn hindernis(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         let burg = welt
@@ -275,6 +312,7 @@ impl Haeuser {
         geraete_dazu(vec![("plane", planen::tuch())]);
         Self {
             rammstoss: None,
+            hochstand: vec![],
             wind: 0.6,
             torlaute: vec![],
             karte: load("res://natur/lichtkarte.tres"),

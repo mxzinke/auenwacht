@@ -91,6 +91,8 @@ pub struct Boden {
     ufer: Gd<ImageTexture>,
     erze: Gd<ImageTexture>,
     bauten: Vec<(u32, Art, [f32; 2], f32)>,
+    /// Places and tops of castle and church, see `hochbauten`.
+    hoch: Option<Vec<([f32; 2], f32)>>,
     wehen: Gd<MeshInstance3D>,
     pulver: Gd<ShaderMaterial>,
     neu: bool,
@@ -203,6 +205,7 @@ impl Boden {
         let wilde = crate::atem::viele(&wilde, |j| (0..N).map(|i| wild(land, Land::ort(j * N + i))).collect::<Vec<_>>()).concat();
         let mut s = Self {
             bauten: vec![],
+            hoch: None,
             wehen,
             pulver: stoff("pulver", &["windbild"]),
             neu: true,
@@ -399,6 +402,11 @@ impl Boden {
         m.set_shader_parameter("grund", &self.grund.to_variant());
         m.set_shader_parameter("strassen", &self.strassen.bild());
     }
+    /// What castle and church really cover. Until that is known, their whole plot counts as one roof.
+    pub fn hochbauten(&mut self, orte: Vec<([f32; 2], f32)>) {
+        self.hoch = Some(orte);
+        self.bauten.clear();
+    }
     pub fn zeige(&mut self, welt: &Welt, gerodet: bool, schnee: f32, schnitt: usize) {
         let land = &welt.land;
         if schnitt != self.schnitt {
@@ -465,8 +473,18 @@ impl Boden {
                 p[3] = 0;
             }
             for &(_, art, ort, dreh) in &self.bauten {
-                if !matches!(art, Art::Acker | Art::Weide) {
+                let genau = self.hoch.is_some() && (art == Art::Burg || art.burgteil() || art == Art::Stadtkirche);
+                if !matches!(art, Art::Acker | Art::Weide) && !genau {
                     dach(&mut ufer, art, ort, dreh);
+                }
+            }
+            for ([x, z], y) in self.hoch.iter().flatten() {
+                let (i, j) = ((x + 128.) as usize, (z + 128.) as usize);
+                if i < N && j < N {
+                    let p = &mut ufer[4 * (j * N + i)..][..4];
+                    // Two parts of the castle may share a metre.
+                    p[1] = p[1].max(((y - land.y([*x, *z])) * 16.) as u8);
+                    p[3] = p[1];
                 }
             }
             self.ufer.update(&bild(N, &ufer));
