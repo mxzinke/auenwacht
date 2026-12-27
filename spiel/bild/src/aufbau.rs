@@ -649,7 +649,10 @@ impl Aufbauten {
         // What has gone cold shows its own ash.
         let feuer = was_brennt(s.was).filter(|_| brennt).map(|(art, hoch, _)| self.vorrat.lege(&mut k, art, Vector3::UP * hoch, Vector3::ONE));
         if let Some((.., weit)) = was_brennt(s.was).filter(|w| w.2 > 0.) {
-            self.vorrat.brandstelle(&mut k, Transform3D::IDENTITY, weit);
+            // It leans with the slope. Cold ash is pale and lies on top of the soot, not under it.
+            let mut russ = crate::fleck::liegt(welt, s.ort, 0., 1.4);
+            russ.origin -= russ.basis.col_b() * if brennt { 0. } else { 0.38 };
+            self.vorrat.brandstelle(&mut k, wo.affine_inverse() * russ, weit);
         }
         if brennt {
             // Whoever sits in the woods betrays himself, the feast and its neighbours need no column.
