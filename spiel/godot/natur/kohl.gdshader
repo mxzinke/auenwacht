@@ -27,7 +27,7 @@ void vertex(){
         float k=stand.x*grab*(.82+.34*wurf)*mix(.22,1.,da);
         p*=k;
         p.y+=.06;
-        p.xz+=wind*.012*sin(TIME*2.3+wurf*6.3)*p.y*8.*k;
+        p.xz+=brise(fuss.xz)*.012*sin(TIME*2.3+wurf*6.3)*p.y*8.*k;
         COLOR.rgb*=.86+.26*wurf;
     }
     VERTEX=fuss+p;

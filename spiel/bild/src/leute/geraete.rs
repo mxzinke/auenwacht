@@ -350,6 +350,9 @@ pub fn seil(halter: &mut Gd<MeshInstance3D>, aufgabe: &str) {
         seil.set_name("Seil");
         seil.set_script(&script);
         seil.set("gruppe", &StringName::from(aufgabe).to_variant());
+        if aufgabe == "angel" {
+            seil.set("kork", &geraet("schwimmer").to_variant());
+        }
         sicht(&seil, 0., 45.);
         halter.add_child(&seil);
     }

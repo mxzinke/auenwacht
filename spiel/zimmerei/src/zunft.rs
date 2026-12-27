@@ -8,6 +8,15 @@ const BLAU: V = V(0.029, 0.175, 0.359);
 const ROT: V = V(0.82, 0.043, 0.025);
 const GRUEN: V = V(0.026, 0.257, 0.158);
 
+/// Which way it is turned, by the side of the door it hangs on.
+pub fn richtung(x: f32) -> f32 {
+    if x < 0. { 1. } else { -1. }
+}
+/// Along the board. haus.gdshader knows the same two numbers.
+pub fn quer(richtung: f32) -> V {
+    V(0.9563, 0., -0.2924 * richtung)
+}
+
 /// Gives the corners of the board and of the rod it hangs from, mesh by mesh.
 pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)> {
     // Bolt to the street post, clear of the door, loading area and mill sails.
@@ -18,11 +27,12 @@ pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)>
         Taverne => (V(1.953, 3.85, 6.17), GRUEN, 0.74, 0.796),
         Braukeller => (V(-2.275, 2.594, 2.772), V(0.415, 0.094, 0.036), 0.66, 0.683),
         Fischer => {
-            w.pfahl(0.912, V(-1.308, 0.294, 1.405), 2.767, 0.126);
-            (V(-1.308, 2.962, 1.405), V(0.02, 0.284, 0.429), 0.866, 0.515)
+            // High enough for whoever walks to his place with a hat on.
+            w.pfahl(0.912, V(-1.308, 0.294, 1.405), 3.267, 0.126);
+            (V(-1.308, 3.462, 1.405), V(0.02, 0.284, 0.429), 0.866, 0.515)
         }
         Saege => (V(-1.84, 2.531, 2.34), GRUEN, 0.871, 0.539),
-        Muehle => (V(-1.68, 3.483, 2.252), ROT, 0.717, 0.717),
+        Muehle => (V(-1.92, 3.483, 2.052), ROT, 0.717, 0.717),
         Weide => {
             w.pfahl(0.901, V(-2.021, -0.22, 6.804), 3.24, 0.153);
             (V(-2.021, 2.927, 6.804), GRUEN, 0.81, 0.628)
@@ -31,7 +41,7 @@ pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)>
         Tor => (V(1.941, 3.585, 1.173), ROT, 0.575, 0.726),
         _ => return vec![],
     };
-    let richtung = if anker.0 < 0. { 1. } else { -1. };
+    let richtung = richtung(anker.0);
     let ende = anker + V(0.217 * richtung, 0., 1.24);
     let ort = ende - Y * (hoch + 0.211);
     w.brett(0.946, METALL, anker - Z * 0.085, ende + Z * 0.17, 0.081);
@@ -50,8 +60,7 @@ pub fn anbringen(w: &mut Werk, art: Art) -> Vec<(usize, std::ops::Range<usize>)>
     }
     let ab: Vec<_> = w.netze.iter().map(|n| n.ort.len()).collect();
     w.brett(0.962, METALL, ende, ort + Y * (hoch - 0.09), 0.061);
-    let achse = V(0.9563, 0., -0.2924 * richtung);
-    w.lokal(ort, achse, |w| {
+    w.lokal(ort, quer(richtung), |w| {
         let n = if w.nah { 20 } else { 8 };
         let punkt = |j: i32| {
             let t = TAU * j as f32 / n as f32;

@@ -80,6 +80,7 @@ def anschluss(f, name):
     winkel = {
         "schmieden": -1.08,
         "brechen": -1.22,
+        "eishacken": -1.22,
         "dreschen": -1.37,
         "schustern": -1.5,
         "schmieren": -1.2,

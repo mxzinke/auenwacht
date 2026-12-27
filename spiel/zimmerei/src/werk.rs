@@ -260,6 +260,7 @@ pub const BORKE: f32 = 1500.;
 const JUNGHOLZ: f32 = 2000.;
 const IMMERGRUEN: f32 = 3500.;
 const PENDEL: f32 = 3800.;
+const LOSE: f32 = 840.;
 /// Mark in the u of everything that turns with the wind, see `Werk::windfahne`.
 pub const FAHNE: f32 = -4000.;
 impl Netz {
@@ -388,6 +389,22 @@ impl Werk {
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [PENDEL + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
+        }
+    }
+    /// Cloth and straw that are fast at height `fest` and flap below it: the hem of an awning, the skirt of a coat (haus.gdshader).
+    pub fn lose(&mut self, fest: f32, bauen: impl FnOnce(&mut Werk)) {
+        self.lose_ab(LOSE, fest, bauen);
+    }
+    /// The same with a post or a counter behind it: the wind does not press it through, only out to the front, +Z.
+    pub fn lose_vorn(&mut self, fest: f32, bauen: impl FnOnce(&mut Werk)) {
+        self.lose_ab(LOSE + 10., fest, bauen);
+    }
+    fn lose_ab(&mut self, ab: f32, fest: f32, bauen: impl FnOnce(&mut Werk)) {
+        let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
+        let (vorher, oben) = (zahl(self), self.ursprung.1 + fest);
+        bauen(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
+            n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, o)| *u = [ab + u[0].rem_euclid(1.), (oben - o[1]).max(0.)]);
         }
     }
     /// Marks what is built inside as part of a young tree with its root at the height `fuss`: it sways in the wind,

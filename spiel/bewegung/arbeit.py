@@ -34,6 +34,8 @@ ARBEIT = {
     "abfuellen": (5.0, 0, "kelle", "rechts", [1.72, 4.22]),
     "absacken": (5.0, 0, "", "", [1.2, 3.4]),
     "brechen": (2.6, 0, "spitzhacke", "rechts", [1.12]),
+    # The same pick down into the ice before the feet.
+    "eishacken": (2.6, 0, "spitzhacke", "rechts", [1.12]),
     # On the threshing floor. Two of them strike by turns, half a round apart.
     "dreschen": (1.8, 0, "flegel", "rechts", [1.2]),
     "gabeln": (3.4, 0, "mistgabel", "rechts", [0.8]),
@@ -406,6 +408,18 @@ def arbeit(f, name, t, u, m, hand):
         axt = np.array([-0.124 + 0.109 * schlag, 1.635 * (1 - schlag) + 0.79 / m * schlag, 0.277 * (1 - schlag) + 0.36 / m * schlag - 0.04 * ruck])
         hand(-1, *axt, r)
         hand(1, *(axt + (r @ Y) * (0.192 - 0.027 * schlag)), r)
+    elif name == "eishacken":
+        # Bent far down, for the ice lies as low as the soles; then the shaft is pressed down and the point lifts a floe.
+        schlag = kurve(t, (0, 0.42), (0.74, 0.0), (0.94, 0.3), (1.12, 1), (1.4, 1), (1.6, 0.96), (1.95, 0.72), (2.6, 0.42))
+        ruck = weich((t - 1.36) / 0.18) * (1 - weich((t - 1.66) / 0.22))
+        f.stand = (0.24, 0.17)
+        f.becken = (-0.03 + 0.04 * schlag, 0.894 - 0.17 * schlag, 0.05 * schlag - 0.05 - 0.05 * ruck)
+        f.rumpf = (0.07 * (schlag - 0.4), 0.02 * ruck, -0.066 + 0.93 * schlag - 0.07 * ruck, -0.18 + 0.19 * schlag, 0)
+        f.kopf = (-0.08, 0.3 + 0.3 * schlag)
+        r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + 2.62 * schlag - 0.13 * ruck)
+        axt = np.array([-0.124 + 0.109 * schlag, 1.6 * (1 - schlag) + 0.6 / m * schlag, 0.277 * (1 - schlag) + 0.35 / m * schlag - 0.04 * ruck])
+        hand(-1, *axt, r)
+        hand(1, *(axt + (r @ Y) * (0.192 - 0.03 * schlag)), r)
     elif name == "dreschen":
         # The staff comes down from over the right shoulder, the swipple turns over it once and falls flat on the straw.
         schlag = kurve(t, (0, 0.42), (0.36, 0.1), (0.62, 0), (0.86, 0.12), (1.2, 1), (1.32, 1), (1.8, 0.42))

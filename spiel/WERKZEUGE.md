@@ -49,7 +49,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `foto` wartet, bis Häuser, Wege, Beete und Schnee fertig sind, hält die Welt dafür an und schreibt dann. Kein `warte 70` mehr davor.
 - `titel` zeigt den ersten Bildschirm.
 - `auftritt SEK [WIND NASS SCHNEE NACHT]` hält diese Sekunde des langen Auftritts an, ohne Zahl oder mit einem neuen `stand` ist er wieder fort. Vorher `titel; ohne`.
-- `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
+- `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe. Nur in `live`, in einer Spurdatei für `passe` tut es nichts, dort `blick` nehmen.
 - `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front. Bei beiden geht dahinter noch eine Höhe, auf die geblickt wird: Dann weicht die Kamera nicht aus.
 - `burg STUFE [ANTEIL]` stellt die Burg in jede Ausbaustufe (0 bis 4), mit ANTEIL mitten in den Umbau zur nächsten.
 - Wetter: `trocken`, `regen`, `gewitter`, `schneefall` springen zu echtem, `wind STÄRKE WOHIN`, `nebel 0–1`, `schnee LIEGT FÄLLT` stellen nur das Bild um, ohne Zahl entscheidet wieder die Uhr. Ein neuer `stand` nimmt alles zurück.
@@ -99,6 +99,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist für alle Zweige derselbe und liegt mit den Bögen in `~/.cache/auenwacht-ablage/runde/`. Ein Stern heißt: über 1,5 % der Felder anders oder ein Helligkeitswert um mehr als 1 verschoben (p2 und p98 um mehr als 3). Dann zeigt `NAME-anders.jpg` gut, jetzt und wo. Ohne Änderung blieben es höchstens acht von 792 Feldern, meist Leute und Tiere. `runde gut` erst rufen, wenn man die Bilder angesehen hat.
 
 ## Fehlersuche
+
+Hat das Wasser ein Muster aus kleinen Kacheln und keinen Grund, oder steht `named_textures.has(key)` im LOG, dann ist ein Shaderteil noch nicht eingelesen: `live aus; dran bau godot/einlesen.sh`.
 
 `fehler` nennt je Art die Zahl, die häufigsten Fälle und je einen Ort mit Uhrzeit, den `live 'sicht X Z 200 12 .4; foto a.png'` zeigt. Zahlen immer mit dem Lauf vor der eigenen Änderung vergleichen, nicht mit null. Diese Arten sind auch ohne Fehler laut:
 

@@ -1,9 +1,9 @@
 use super::*;
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::FRAC_PI_2;
 
 pub fn hof(w: &mut Werk, bau: &mut Bau, art: Art) {
     if art == Fischer {
-        return steg(w, bau);
+        return fischerei::steg(w, bau);
     }
     let [b, t] = bau.mass;
     let gross = art == Lager;
@@ -203,83 +203,4 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
     }
     bau.platz("stamm", V(0., 0.188, -1.95), 0.);
     bau.platz("bretter", V(1.5, 0.14, 1.3), FRAC_PI_2);
-}
-
-fn steg(w: &mut Werk, bau: &mut Bau) {
-    let [b, t] = bau.mass;
-    let a = b / 2. - 0.192;
-    for r in [-1., 1.] {
-        for i in 0..4 {
-            let p = V(a * r, 0., (t - 0.39) * (i as f32 / 3. - 0.5));
-            // The first pair carries the planks where they meet the bank and stays under them.
-            let h = [0.24, 1.05, 1.05, 0.7][i as usize];
-            w.rund(0.038 + 0.029 * i as f32, Balken, EICHE, p - Y * 0.8, p + Y * h, 0.145);
-            if w.nah && i > 0 {
-                for j in 0..3 {
-                    let q = p + Y * (h - 0.2 + 0.037 * j as f32);
-                    w.rund(0.939, Tuch, HOLZ, q, q + Y * 0.028, 0.155);
-                }
-            }
-        }
-        let p = V(r * (a - 0.154), 0.091, 0.);
-        w.brett(0.187, EICHE, p - Z * t * 0.5, p + Z * t * 0.5, 0.198);
-    }
-    let n = if w.nah { 32 } else { 1 };
-    for j in 0..n {
-        let p = V(0., 0.242, t * ((j as f32 + 0.5) / n as f32 - 0.5));
-        let c = HOLZ * w.los.zw(0.72, 1.21);
-        w.block(0.261 + 0.327 * j as f32 / n as f32, Brett, c, p, V(b, 0.118, t / n as f32 - 0.009));
-    }
-    let p = V(-a, 0.301, 0.);
-    for r in [-1., 1.] {
-        w.brett(0.646, EICHE, p + Z * r * 1.405, p + Z * r * 1.405 + Y * 2.06, 0.095);
-    }
-    let o = p + Y * 1.92;
-    w.brett(0.682, EICHE, o - Z * 1.58, o + Z * 1.58, 0.081);
-    for r in [-1., 1.] {
-        for j in (-5..=11).step_by(if w.nah { 1 } else { 2 }) {
-            let y = (j as f32 * 0.25 - 1.35).max(-1.35);
-            let h = (j as f32 * 0.25).min(1.35);
-            if h <= y {
-                continue;
-            }
-            let knoten = |z: f32| o + Z * z + Y * ((z - j as f32 * 0.25) * 0.925) - X * (r * 0.008);
-            let mut a = knoten(y);
-            let mut b = knoten(h);
-            a.2 *= r;
-            b.2 *= r;
-            w.brett(0.825, HOLZ, a, b, if w.nah { 0.014 } else { 0.027 });
-        }
-    }
-    if w.nah {
-        for j in -5..=5 {
-            let q = o + Z * (j as f32 * 0.25);
-            w.rund(0.863, Tuch, KALK, q - Y * 0.11, q + Y * 0.04, 0.052);
-        }
-    }
-    let korb = V(0.78, 0.301, 2.32);
-    w.rund(0.944, Brett, HOLZ, korb, korb + Y * 0.482, 0.302);
-    if w.nah {
-        for j in 0..21 {
-            let (x, z) = (TAU * j as f32 / 21.).sin_cos();
-            let p = korb + V(x, 0., z) * 0.305;
-            w.brett(0.949, EICHE, p, p + Y * 0.475, 0.025);
-        }
-        for j in 0..5 {
-            let p = korb + Y * (0.046 + 0.102 * j as f32);
-            w.rund(0.965, Brett, HOLZ * 1.16, p, p + Y * 0.029, 0.328);
-        }
-    }
-    w.rund(1., Erde, BODEN * 0.22, korb + Y * 0.482, korb + Y * 0.49, 0.269);
-    bau.platz("korb", korb + Y * 0.49, 0.);
-    bau.platz("angeln", V(-0.55, 0.301, 3.151), 0.);
-    // A forked branch beside each angler holds the rod while the hands are busy.
-    for x in [-0.9, 0.4] {
-        let g = V(x, 0.301 + 0.5, 3.52);
-        w.rund(0.93, Balken, EICHE, V(x, 0.29, 3.52), g - Y * 0.05, 0.042);
-        for r in [-1., 1.] {
-            w.rund(0.95, Balken, EICHE, g - Y * 0.07, g + V(0.058 * r, 0.075, 0.), 0.028);
-        }
-        bau.platz("rute", g, 0.);
-    }
 }

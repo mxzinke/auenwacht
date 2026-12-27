@@ -122,7 +122,7 @@ impl Welt {
         self.tore_schritt(SCHRITT);
         self.hauptweg_weiter();
         self.pforte_waehlen();
-        let buehne = self.buehne();
+        let (buehne, baenke) = (self.buehne(), self.fischbaenke());
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.art == Art::Lager && b.fertig()).map(|b| b.tuer()).collect();
         let regen = self.regnet();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
@@ -146,6 +146,7 @@ impl Welt {
                             nass: self.nass,
                             regen,
                             buehne,
+                            baenke: &baenke,
                             nahe: ([0; crate::platz::UMSTEHENDE], 0),
                         };
                         m.seit += SCHRITT;
