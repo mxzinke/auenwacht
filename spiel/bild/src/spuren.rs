@@ -17,13 +17,11 @@ pub struct Umstand {
     pub zwiebeln: bool,
     /// Whether anything flowers in the open.
     pub blueht: bool,
-    /// Before the lake freezes the boats come ashore.
-    pub zugefroren: bool,
 }
 impl Umstand {
     pub fn neu(welt: &Welt) -> Self {
         let jahreszeit = welt.jahreszeit();
-        Self { jahreszeit, zwiebeln: welt.strenger_winter(), blueht: Natur::Blumen.zeit_im_jahr(welt.zeit), zugefroren: !Natur::Bootswetter.zeit_im_jahr(welt.zeit) }
+        Self { jahreszeit, zwiebeln: welt.strenger_winter(), blueht: Natur::Blumen.zeit_im_jahr(welt.zeit) }
     }
 }
 /// How many of the plants in the flower boxes are out, 0 to 1.

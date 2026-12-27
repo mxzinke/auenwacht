@@ -291,7 +291,7 @@ impl Welt {
         [0., 0.7, -0.7, 1.4, -1.4]
             .map(|q| [ort[0] + 1.15 * (w + q).sin(), ort[1] + 1.15 * (w + q).cos()])
             .into_iter()
-            .find(|o| self.karte.gut(*o) && self.frei_fuer(m.id, *o) && self.karte.sieht(*o, ort))
+            .find(|o| self.karte.gut(*o) && self.frei_fuer(m.id, *o) && !self.am_steg_im_weg(*o) && self.karte.sieht(*o, ort))
     }
     pub(crate) fn setze_hin(&mut self, platz: Option<(Ort, Ort)>, zeit: f32, p: &mut Plan) -> bool {
         let Some((o, blick)) = platz else { return false };

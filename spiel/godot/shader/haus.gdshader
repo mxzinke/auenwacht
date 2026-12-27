@@ -18,10 +18,13 @@ instance uniform vec3 brand_eigen : instance_index(6) = vec3(1.);
 // Where it has burnt, and how far.
 instance uniform vec4 russ : instance_index(7) = vec4(0.);
 
+// The board on its bracket: where it hangs, centimetres down from there, and metres to each side behind the point (Bau::schild).
+instance uniform vec4 schild : instance_index(9) = vec4(0.);
+
 global uniform float flocken;
 global uniform float jahresgang;
 varying vec3 ort;
-global uniform vec2 wind;
+#include "res://natur/wind.gdshaderinc"
 #include "res://natur/stand.gdshaderinc"
 #include "res://natur/schnee.gdshaderinc"
 varying float oben;
@@ -35,11 +38,13 @@ varying float hoehe;
 #include "res://shader/fahne.gdshaderinc"
 void vertex() {
 	ort=VERTEX;
+	// What a gust makes of the wind at this house. Only what moves in it asks.
+	vec2 hier=(UV2.y==6. || UV2.y==7.) && (UV.x<-900. || UV.x>=300.) ? brise(MODEL_MATRIX[3].xz) : wind;
 	if(UV2.y==6. && UV.x<-900.) {
 		// Washing on the line (Werk::haengt). UV.y tells how far below the line, each piece swings for itself.
 		float u=UV.y*2., x=UV.x*2.+4000., nr=floor(x/10.);
-		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
-		float kraft=clamp(length(wind),.25,1.8);
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(hier),.25,1.8);
 		w*=kraft/max(length(w),.001);
 		float a=TIME*(1.9+.23*nr)+nr*2.1+MODEL_MATRIX[3].x, b=(x-nr*10.)*4.4-TIME*5.3+nr;
 		vec2 q=w*u*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
@@ -48,8 +53,8 @@ void vertex() {
 	} else if(UV2.y==6. && UV.x>=1950.) {
 		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
 		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
-		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
-		float kraft=clamp(length(wind),.3,1.6);
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(hier),.3,1.6);
 		w*=kraft/max(length(w),.001);
 		float a=u*3.1-TIME*(2.3+.17*fract(nr*.618))+nr*1.9, b=u*6.7-TIME*4.1+nr*2.7;
 		float boe=.75+.25*sin(TIME*.7+nr*.35);
@@ -61,7 +66,7 @@ void vertex() {
 	} else if(UV2.y==6. && UV.x>=1000. && UV.x<1800.) {
 		// A young tree in the nursery (Werk::jungholz), UV.y tells how high up. Its leaves turn, thin out and fall one by one.
 		float h=UV.y*2., nr=floor((UV.x-997.5)/5.), a=dot(VERTEX.xz,vec2(2.3,1.7));
-		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
 		w*=min(1.,1.6/max(length(w),.001));
 		VERTEX.xz+=h*h*(w*(.07+.05*sin(TIME*1.9+a))+vec2(w.y,-w.x)*.035*sin(TIME*3.1+a*1.7));
 		if(UV.x<1745.) {
@@ -72,26 +77,37 @@ void vertex() {
 	} else if(UV2.y==6. && UV.x>=1900.) {
 		// What hangs on a rope (Werk::pendel). UV.y tells how far below its wheel, two metres and a half swing in three seconds.
 		float t=UV.y*2., ph=MODEL_MATRIX[3].x*.7+floor(UV.x-1900.)*1.7;
-		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
 		w*=min(1.,1.7/max(length(w),.001));
 		vec2 q=t*(w*(.045+.04*sin(TIME*2.+ph))+(vec2(w.y,-w.x)+.12)*.035*sin(TIME*2.17+ph*1.7));
 		VERTEX.xz+=q;
 		VERTEX.y+=dot(q,q)/max(2.*t,.05);
+	} else if(UV2.y==6. && UV.x>=420. && UV.x<430.) {
+		// Loose below a seam (Werk::lose), UV.y tells how far. The hem runs in waves and beats hardest in a gust.
+		float t=UV.y*2.;
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
+		w*=min(1.,2./max(length(w),.001));
+		float a=dot(VERTEX.xz,vec2(1.7,1.5))+MODEL_MATRIX[3].x-TIME*6.1;
+		vec2 q=w*t*(.16+.15*sin(a)+.07*sin(a*1.9-TIME*3.))+vec2(w.y,-w.x)*t*.06*sin(a*.7);
+		// Before a post or a counter it cannot go back.
+		if(UV.x>=425.) q.y=max(q.y,0.)+t*.09;
+		VERTEX.xz+=q;
+		VERTEX.y+=min(dot(q,q)/max(2.*t,.05),t*.5);
 	} else if(UV2.y==6. && UV.x>=1800.) {
 		// Ivy on a wall: gusts run up it, and each leaf lifts on its own.
-		float boe=min(length(wind),1.6);
+		float boe=min(length(hier),1.6);
 		// It always grows on the front, so away from the wall is z.
 		VERTEX.z+=boe*(.018+.014*sin(VERTEX.y*2.3-TIME*2.1))*(.5+.5*sin(TIME*5.3+dot(floor(VERTEX*9.),vec3(1.7,2.3,.9))));
 	} else if(UV2.y==6. && UV.x>=300.) {
 		// One plant of a flower box: it nods from its root, that stands .1 above the box.
 		float nr=floor((UV.x-497.5)/5.);
-		VERTEX.xz+=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz*(.012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
+		VERTEX.xz+=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz*(.012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
 		if(fract(nr*.618+.07)>=bluete) VERTEX=vec3(0.);
 	} else if(UV2.y==6. && weht(UV.x)) wehe(UV.x,UV.y,wind,MODEL_MATRIX,VERTEX,NORMAL);
 	else if(UV2.y==7. && UV.x<-900.) {
 		// A weathercock (Werk::windfahne): u and v say how far this corner is from the pin. He looks into the wind,
 		// jerks in the gusts, and when there is hardly any he does not know where to look.
-		vec2 ab=vec2(UV.x+2000.,UV.y)*2., w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		vec2 ab=vec2(UV.x+2000.,UV.y)*2., w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
 		float kraft=length(w), uhr=TIME+MODEL_MATRIX[3].x*3.7;
 		float a=.30*sin(uhr*.23)/(1.+2.5*kraft*kraft)+(.05+.06*min(kraft,2.2))*(sin(uhr*1.3)*sin(uhr*.41)+.35*sin(uhr*4.7)*sin(uhr*.9));
 		vec2 d=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*(-w/max(kraft,.001));
@@ -99,6 +115,19 @@ void vertex() {
 		VERTEX.xz+=m*ab-ab;
 		NORMAL.xz=m*NORMAL.xz;
 		TANGENT.xz=m*TANGENT.xz;
+	}
+	if (schild.w!=0.) {
+		// Only the flat board, not the stones of the porch beside it.
+		vec3 d=VERTEX-schild.xyz;
+		vec2 quer=vec2(.9563,-.2924*sign(schild.w));
+		if (d.y<.01 && d.y>-.01*floor(abs(schild.w))-.02 && abs(dot(d.xz,quer))<fract(abs(schild.w)) && abs(dot(d.xz,vec2(-quer.y,quer.x)))<.1) {
+			// Swings to and fro on its hook, broadside to the wind the furthest, and squeaks a little askew.
+			vec2 w=(vec4(brise(MODEL_MATRIX[3].xz),0.,0.).xzyw*MODEL_MATRIX).xz;
+			float ph=MODEL_MATRIX[3].x*1.7;
+			vec2 q=-d.y*vec2(w.x*.02*sin(TIME*2.6+ph)+w.y*.012*sin(TIME*1.1+ph),clamp(w.y,-2.6,2.6)*(.05+.055*sin(TIME*2.3+ph)));
+			VERTEX.xz+=q;
+			VERTEX.y+=dot(q,q)/max(-2.*d.y,.05);
+		}
 	}
 	if (UV2.x > fortschritt + 0.0005) {
 		VERTEX = vec3(0.0);

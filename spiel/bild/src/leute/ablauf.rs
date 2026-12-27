@@ -1,8 +1,11 @@
 //! A movement begins, keeps step with the ground, and hits.
 use super::*;
+use regeln::werk::saegt;
 
 /// Where in the run the legs stand farthest apart, for whoever slides on it over the ice.
 pub(super) const GLEITEN: f32 = 0.93;
+/// So fast the sawyer steps aside in his two clips, metres a second. Also in bewegung/arbeit.py.
+const SAEGEGANG: [f32; 2] = [0.0286, 0.2333];
 pub(super) const SCHNEIDE: Vector3 = Vector3::new(-0.105, 0.5, 1.01);
 impl Figur {
     /// From one clip into the next.
@@ -91,6 +94,8 @@ impl Figur {
                 }
                 _ => 1.,
             }
+        } else if let Some((_, zug)) = saegt(m) {
+            zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
             t / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {

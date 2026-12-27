@@ -360,7 +360,7 @@ impl Wald {
         self.stumpf.set_visible_instance_count(j);
     }
     /// Young trees that somebody has in hand: where each stands or is carried, by its foot, and what it will be.
-    pub fn setzlinge(&mut self, land: &Land, jahr: f32, auge: Vector3, junge: &[(Transform3D, Baum)]) {
+    pub fn setzlinge(&mut self, jahr: f32, auge: Vector3, junge: &[(Transform3D, Baum)]) {
         while self.setzlinge.len() < junge.len() {
             let [baum, wurf] = [Wurf::OFF, Wurf::SHADOWS_ONLY].map(|wurf| {
                 let mut n = MeshInstance3D::new_alloc();

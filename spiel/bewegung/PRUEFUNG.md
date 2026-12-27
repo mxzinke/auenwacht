@@ -90,13 +90,15 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | Bewegung | Wo | Bestanden |
 |---|---|---|
 | `faellen`, `hacken`, `entasten` | Wald, Holzplatz | 25.12.2026 |
-| `saegen`, `haemmern` | Säge, Baustelle, Mauer | 25.12.2026 |
+| `saegen`, `saegen_zurueck` | Säge | 27.12.2026 |
+| `haemmern` | Baustelle, Mauer | 25.12.2026 |
 | `steigen`, `steigen_last`, `decken`, `decken_2`, `absteigen` | Dach | 25.12.2026 |
 | `graben`, `pflastern` | Grube, Wege | 26.12.2026 |
 | `schmieden`, `gluehen`, `halten_zange`, `abschrecken` | Schmiede | 25.12.2026 |
 | `ausschlagen`, `abfuellen` | Braukeller | 25.12.2026 |
 | `absacken` | Mühle, unter der Rutsche | 25.12.2026 |
 | `brechen` | Steinbruch, Halde vor dem Stollen | 25.12.2026 |
+| `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 27.12.2026 |
 | `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
 | `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 25.12.2026 |

@@ -1,5 +1,6 @@
 //! Which movement belongs to what somebody does, and what is in the hands with it.
 use super::*;
+use regeln::werk::saegt;
 
 /// What one does on a bench.
 #[derive(Clone, Copy, PartialEq)]
@@ -462,6 +463,7 @@ pub(super) fn bewegung<'a>(
         Hacken if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Entasten(..)))) => "entasten",
         Hacken => "hacken",
         Ramme => "rammen",
+        Saegen if saegt(m).is_some_and(|s| s.1 < 0.) => "saegen_zurueck",
         Saegen => "saegen",
         Haemmern => "haemmern",
         Pflastern => "pflastern",
@@ -511,7 +513,7 @@ pub(super) fn bewegung<'a>(
         Hinfallen => "sturz_2",
         Aufrappeln if m.wer == Wer::Kind => "aufstehen",
         Aufrappeln => "aufrappeln",
-        Eishacken => "graben",
+        Eishacken => "eishacken",
         Einschiessen | Abschieben => "einschiessen",
         Ausbacken | Aufnehmen => "ausbacken",
         Gluehen => "gluehen",
@@ -546,6 +548,7 @@ pub(super) fn bewegung<'a>(
             "gehen"
         }
         "schmieden" => "haemmern",
+        "eishacken" => "brechen",
         "kippen" => "heben",
         "rammen" => "halten",
         "kneten" | "pflastern" => "jaeten",
@@ -573,8 +576,6 @@ pub(super) fn bewegung<'a>(
         "spiess"
     } else if wacht == Wacht::Bogen && name == "jubeln" {
         "bogen"
-    } else if haltung == Eishacken {
-        "hacke"
     } else if matches!(m.rolle, Rolle::Raeuber(_)) && eigen == "schwert" {
         ["keule", "axt", "spiess"][m.id as usize % 3]
     } else {

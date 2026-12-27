@@ -464,6 +464,8 @@ ZUSATZ = {
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "Am Brustbein, diagonal auf dem Rücken",
     "saegestamm": "+X quer auf den Böcken",
+    "saegefuge": "Schnitt in saegestamm, +X ab dem Ende, 1 m, wird gestreckt",
+    "klobsaege": "+Y Holm, zweiter Griff bei +0,34 m, +X unten, +Z Rahmen, Blatt bei Z 0,28, -Y Zähne",
     "scheit_links": "+Y stehend, Schnitt bei X=0",
     "scheit_rechts": "+Y stehend, Schnitt bei X=0",
     "garbe": "+Y Ähren, Ursprung in der Faust",
@@ -981,12 +983,36 @@ def ausruestung(w):
         for x in np.linspace(-1.22, 1.22, 7):
             a = np.array([tau * i / n for i in range(n)])
             v = np.stack([np.full(n, x * 0.8), np.cos(a), np.sin(a)], 1)
-            r = 0.121 * (1 + 0.045 * rauschen(v * 2, 8.0))
+            # Smooth above and below, where the cut lies on it.
+            r = 0.121 * (1 + 0.045 * rauschen(v * 2, 8.0) * np.clip(4 * np.abs(np.sin(a)) - 0.6, 0, 1))
             g.append(x * X + r[:, None] * (np.cos(a)[:, None] * Y + np.sin(a)[:, None] * Z))
         w.haut(g, (112, 76, 51), "rinde", um=3)
         for s, ring in ((-1, g[0][::-1]), (1, g[-1])):
             w.haut([ring, ring * [1, 0.93, 0.93] + s * 0.004 * X], (88, 58, 39), "rinde")
             w.deckel(ring * [1, 0.935, 0.935] + s * 0.0045 * X, (222, 176, 112), "schnitt", s * X)
+    elif name == "saegefuge":
+        # Dark in the middle, fresh wood where the teeth have torn the bark: above, below and down the end.
+        for z0, z1, farbe in ((-0.011, -0.0035, HELL), (-0.0035, 0.0035, (34, 22, 15)), (0.0035, 0.011, HELL)):
+            for y in (0.1235, -0.1235):
+                ecken = [y * Y + z0 * Z, y * Y + z1 * Z, X + y * Y + z1 * Z, X + y * Y + z0 * Z]
+                w.flaeche(ecken if y > 0 else ecken[::-1], farbe, stoff="holz")
+        w.flaeche([y * Y + z * Z for y, z in ((-0.1235, 0.0035), (0.1235, 0.0035), (0.1235, -0.0035), (-0.1235, -0.0035))], (34, 22, 15), stoff="holz")
+    elif name == "klobsaege":
+        m = 0.17
+        stiel(w, -0.07 * Y, 0.41 * Y, 0.0175)
+        for x in (0.0, 0.985):
+            w.brett(x * X + m * Y + (0.245 if x == 0 else 0.28) * Z, [0.046, 0.042, 0.55 if x == 0 else 0.48], HELL, "holz", fase=0.006)
+        for z in (0.08, 0.48):
+            w.brett(0.4925 * X + m * Y + z * Z, [1.03, 0.032, 0.036], HELL, "holz", fase=0.005)
+        # The blade between two irons, the upper one drawn tight with a wedge.
+        blatt = m * Y + 0.28 * Z
+        w.brett(0.49 * X + blatt, [0.9, 0.11, 0.0035], STAHL, "stahl", fase=0.001)
+        for i in range(30):
+            a = (0.045 + 0.03 * i) * X + blatt - 0.054 * Y
+            w.flaeche([a, a + 0.03 * X, a + 0.024 * X - 0.016 * Y], EISEN, stoff="stahl")
+        for x in (0.012, 0.965):
+            w.brett(x * X + blatt, [0.08, 0.05, 0.013], EISEN, "eisen", fase=0.002)
+        w.brett(-0.036 * X + blatt, [0.024, 0.13, 0.02], HOLZ, "holz", fase=0.003)
     elif name.startswith("scheit_"):
         s = 1 if name == "scheit_links" else -1
         n = 11
