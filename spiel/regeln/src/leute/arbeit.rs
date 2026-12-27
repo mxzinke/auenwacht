@@ -352,8 +352,17 @@ impl Welt {
                 return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
-            // Even a fraction of a stroke needs one builder to finish it.
-            let bereit = baeume.is_empty() && b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
+            // Even a fraction of a stroke needs one builder to finish it. Whoever is on the roof comes down a hair before the end
+            // of what lies here, see `Decken`: that is no work left over, then the last board is wanted.
+            let am_dach = b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt));
+            let rest = if bauer > 0 {
+                1e-3
+            } else if am_dach {
+                2e-4
+            } else {
+                0.
+            };
+            let bereit = baeume.is_empty() && b.fortschritt < b.deckel() - rest;
             // Nobody carries trunks to where they still stand.
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
