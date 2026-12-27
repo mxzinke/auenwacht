@@ -87,13 +87,15 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
         for z in [-1.4, 0., 1.2] {
             let soll = aus.grund[0] * (1. - t) + aus.grund[1] * t;
             let ist = welt.land.y(b.welt([(t - 0.5) * l, z])) - y;
-            aus.tief = aus.tief.max(soll - ist + 0.45);
+            // Between the posts of a gate its middle counts, it stands level.
+            aus.tief = aus.tief.max(if b.art == Art::Tor { soll.max(0.) } else { soll } - ist + 0.45);
         }
     }
     for (k, x) in [-0.5, 0.5].into_iter().enumerate() {
         // On the line of the mitre, where the neighbour measures too.
         let g = if b.art == Art::Tor { 0. } else { aus.gehrung[k] };
-        aus.innen[k] = welt.land.y(b.welt([x * l - 1.2 * g, -1.2])) - y;
+        let z = if b.art == Art::Tor { -1.9 } else { -1.2 };
+        aus.innen[k] = welt.land.y(b.welt([x * l - 1.2 * g, z])) - y;
     }
     // The meadow outside in five places: between two corners it may well dip.
     for i in 0..5 {
@@ -214,39 +216,95 @@ pub fn altes(b: &Bau) -> f32 {
         ((1. - b.fortschritt) / 0.25).clamp(0.02, 1.)
     }
 }
-/// How the moving parts hang: the leaves left and right, then the portcullis.
-pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32) -> Transform3D {
-    let weich = |t: f32| {
-        let t = t.clamp(0., 1.);
-        t * t * (3. - 2. * t)
-    };
+/// The parts of a gate that move, in the order of `dreht` (zimmerei/src/mauer/tor.rs).
+#[derive(Clone, Copy, PartialEq)]
+enum Teil {
+    Links,
+    Rechts,
+    Riegel,
+    Gitter,
+}
+const TEILE: [Teil; 4] = [Teil::Links, Teil::Rechts, Teil::Riegel, Teil::Gitter];
+/// When each of them moves while a gate goes from shut to wide open. Shutting runs backwards: the bolt comes last.
+fn takt(t: Teil) -> [f32; 2] {
+    match t {
+        Teil::Riegel => [0., 0.12],
+        Teil::Links => [0.1, 0.5],
+        Teil::Rechts => [0.52, 1.],
+        Teil::Gitter => [0.02, 0.42],
+    }
+}
+/// How the moving parts hang: those of a gate, or the little door of a wall. `auf`: how much it shakes, or how far that door is open. `liegt`: where a torn leaf lies.
+pub fn fluegel(b: &Bau, k: usize, ort: Vector3, auf: f32, liegt: Transform3D) -> Transform3D {
+    let um = |achse: Vector3, w: f32| Basis::from_axis_angle(achse, w);
     let Some(w) = &b.wehr else { return Transform3D::new(Basis::IDENTITY, ort) };
-    if w.bruch && b.art == Art::Tor {
-        // Torn from the hinges, one leaf flat on the ground, the other hanging.
-        return match k {
-            0 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, 0.35) * Basis::from_axis_angle(Vector3::RIGHT, -1.5), Vector3::new(ort.x + 0.25, 0.07, 0.35)),
-            1 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, -1.15) * Basis::from_axis_angle(Vector3::BACK, 0.12), ort),
-            // The grating is jammed crooked in the arch; its lower half lies below.
-            _ => Transform3D::new(Basis::from_axis_angle(Vector3::BACK, 0.07) * Basis::from_axis_angle(Vector3::RIGHT, 0.05), ort + Vector3::UP * 2.12),
-        };
-    }
-    if b.art == Art::Tor && w.offen < 0.02 && (auf > 0. || w.schaden > 0.) {
-        // It gives way a little more with every blow and shakes in the hinges.
-        let gibt = 0.1 * w.schaden + 0.085 * auf * (auf * 14.).cos();
-        return match k {
-            0 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, gibt), ort),
-            1 => Transform3D::new(Basis::from_axis_angle(Vector3::UP, -gibt * 0.8), ort),
-            _ => Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, gibt * 0.35), ort),
-        };
-    }
-    let w = w.offen;
-    match (b.art, k) {
-        (Art::Tor, 0) => Transform3D::new(Basis::from_axis_angle(Vector3::UP, 1.6 * weich(w / 0.5)), ort),
-        (Art::Tor, 1) => Transform3D::new(Basis::from_axis_angle(Vector3::UP, -1.6 * weich((w - 0.5) / 0.5)), ort),
-        (Art::Tor, _) => Transform3D::new(Basis::IDENTITY, ort + Vector3::UP * 2.35 * weich(w / 0.42)),
+    if b.art != Art::Tor {
         // The little door opens for whoever stands before it.
-        _ => Transform3D::new(Basis::from_axis_angle(Vector3::UP, 1.5 * weich(auf)), ort),
+        return Transform3D::new(um(Vector3::UP, 1.5 * weich(auf)), ort);
     }
+    let teil = TEILE[k.min(3)];
+    // How far this one is on its way.
+    let weg = |t: Teil| {
+        let [von, bis] = takt(t);
+        weich((w.offen - von) / (bis - von))
+    };
+    // The bolt lies on the right leaf and goes with it.
+    let schub = if teil == Teil::Riegel { Vector3::RIGHT * zimmerei::RIEGELWEG } else { Vector3::ZERO };
+    let an = |b: Basis, o: Vector3, s: f32| Transform3D::new(b, o + b * (schub * s));
+    if w.bruch {
+        // Torn from the hinges, one leaf flat on the ground, the other hanging, the bolt snapped and dangling from it.
+        return match teil {
+            Teil::Links => liegt,
+            Teil::Rechts => an(um(Vector3::UP, -1.15) * um(Vector3::BACK, 0.028), ort, 0.),
+            Teil::Riegel => an(um(Vector3::UP, -1.15) * um(Vector3::BACK, 0.1), ort, 0.7),
+            // The grating is jammed crooked in the arch; its lower half lies below.
+            Teil::Gitter => an(um(Vector3::BACK, 0.05) * um(Vector3::RIGHT, 0.03), ort + Vector3::UP * 2.12, 0.),
+        };
+    }
+    // Under the ram it gives way a little more with every blow and shakes in the hinges.
+    let gibt = if w.offen < 0.02 && (auf > 0. || w.schaden > 0.) { 0.1 * w.schaden + 0.085 * auf * (auf * 14.).cos() } else { 0. };
+    let auf = FRAC_PI_2;
+    match teil {
+        Teil::Links => an(um(Vector3::UP, gibt + auf * weg(teil)), ort, 0.),
+        Teil::Rechts => an(um(Vector3::UP, -gibt * 0.8 - auf * weg(teil)), ort, 0.),
+        Teil::Riegel => an(um(Vector3::UP, -gibt * 0.8 - auf * weg(Teil::Rechts)), ort, weg(teil)),
+        Teil::Gitter => an(um(Vector3::RIGHT, gibt * 0.35), ort + Vector3::UP * 2.35 * weg(teil), 0.),
+    }
+}
+/// Flat on the ground there, `halb` to both sides and lengthwise. What is stiff lies on the highest bump, a heap sinks into it.
+fn flach(welt: &Welt, o: Ort, dreh: f32, halb: [f32; 2], starr: bool) -> Transform3D {
+    let (s, c) = dreh.sin_cos();
+    let y = |i: f32, k: f32| {
+        let (x, z) = (i * halb[0], k * halb[1]);
+        welt.land.y([o[0] + x * c + z * s, o[1] - x * s + z * c])
+    };
+    let (quer, laengs) = ((y(1., 0.) - y(-1., 0.)) * 0.5, (y(0., 1.) - y(0., -1.)) * 0.5);
+    let proben = [-1., 0., 1.].into_iter().flat_map(|i| [-1., 0., 1.].map(|k| y(i, k) - i * quer - k * laengs));
+    let hoch = if starr { proben.fold(f32::MIN, f32::max) } else { proben.sum::<f32>() / 9. };
+    let vor = crate::formen::richtung(Vector3::new(s * halb[1], laengs, c * halb[1]), Vector3::BACK);
+    let auf = crate::formen::richtung(vor.cross(Vector3::new(c * halb[0], quer, -s * halb[0])), Vector3::UP);
+    Transform3D::new(Basis::from_cols(auf.cross(vor), auf, vor), Vector3::new(o[0], hoch, o[1]))
+}
+/// How the leaf lies that the ram has torn from its hinges.
+pub fn liegt(welt: &Welt, b: &Bau) -> Transform3D {
+    let am_boden = flach(welt, b.welt([-0.45, -2.1]), b.dreh - 0.14, [0.6, 1.6], true);
+    // Its hinge is a corner, the outside faces up.
+    am_boden * Transform3D::new(Basis::from_axis_angle(Vector3::RIGHT, -FRAC_PI_2), Vector3::new(-0.7, 0.08, 1.7))
+}
+/// What there is to hear and see when a gate begins to move or falls shut.
+pub fn torlaut(b: &Bau, vorher: f32, jetzt: f32) -> Option<&'static str> {
+    let ueber = |x: f32| vorher < x && jetzt >= x || vorher > x && jetzt <= x;
+    match () {
+        _ if vorher == jetzt || b.wehr.as_ref().is_none_or(|w| w.bruch) => None,
+        _ if vorher > 0. && jetzt <= 0. => Some("torzu"),
+        // Every leaf creaks as it starts, whichever way it goes.
+        _ if ueber(takt(Teil::Links)[1]) || vorher == 1. || vorher <= 0.1 && jetzt > 0.1 => Some("torknarrt"),
+        _ => None,
+    }
+}
+fn weich(t: f32) -> f32 {
+    let t = t.clamp(0., 1.);
+    t * t * (3. - 2. * t)
 }
 
 /// Ladders, the ram, rubble: single things that come and go with the wall.
@@ -288,7 +346,7 @@ impl Belagerung {
                 200 => zimmerei::ramme(),
                 // By the number of trunks and how far the axes are.
                 n @ 1000.. => zimmerei::hiebe((n - 1000) as usize / 5, (n - 1000) as usize % 5),
-                n @ 400.. => zimmerei::torbruch(n % 2 == 1, (n / 2) as u64),
+                n @ 400.. => zimmerei::torbruch(n % 2 == 1, n >= 500, (n % 100 / 2) as u64),
                 n => zimmerei::truemmer(n % 2 == 1, (n / 2) as u64),
             };
             netz(&bau.nah, stoffe)
@@ -322,7 +380,8 @@ impl Belagerung {
                 r.0.queue_free();
             }
             self.risse.entry(b.id).or_insert_with(|| {
-                let z = if b.steht_als() > 0 { -0.3 } else { 0.06 };
+                // A little behind the leaves, so that it does not reach the grating.
+                let z = zimmerei::TORMASS[b.steht_als().min(1) as usize].blatt - 0.09;
                 let o = b.welt([0., z]);
                 let auf = Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_axis_angle(Vector3::RIGHT, FRAC_PI_2);
                 let wo = Transform3D::new(auf, Vector3::new(o[0], fuss(welt, b) + 1.2, o[1]));
@@ -355,7 +414,8 @@ impl Belagerung {
             soll.insert(6 << 32 | k, (36, balken(t), 130.));
         }
         self.risse(welt);
-        // What was knocked out of a wall lies there until it is mended.
+        // What was knocked out of a wall lies there until it is mended, as flat as the ground there.
+        let liegt = |o: Ort, dreh: f32| flach(welt, o, dreh, [1.2; 2], false);
         for b in &welt.bauten {
             if let Some((form, s)) = hiebe(welt, b) {
                 soll.insert(5 << 32 | b.id as u64, (form, s, 150.));
@@ -373,14 +433,14 @@ impl Belagerung {
                         continue;
                     }
                     let o = b.welt([0.5 - 0.8 * k as f32, s * z]);
-                    let t = lage(o, welt.land.y(o), b.dreh + if s < 0. { PI } else { 0. });
-                    soll.insert(3 << 32 | (b.id as u64) << 4 | k, (400 + viel + 2 * (b.saat % 3) as u32, t, 150.));
+                    let t = liegt(o, b.dreh + if s < 0. { PI } else { 0. });
+                    soll.insert(3 << 32 | (b.id as u64) << 4 | k, (400 + 100 * stein + viel + 2 * (b.saat % 3) as u32, t, 150.));
                 }
                 continue;
             }
             for (k, z) in [1.6, -1.8].into_iter().enumerate() {
                 let o = b.welt([0.4 - 0.8 * k as f32, z]);
-                let t = lage(o, welt.land.y(o) - 0.03, b.dreh + k as f32 * 2. + b.saat as f32);
+                let t = liegt(o, b.dreh + k as f32 * 2. + b.saat as f32);
                 soll.insert(3 << 32 | (b.id as u64) << 4 | k as u64, (300 + stein + 2 * (b.saat % 3) as u32, t, 150.));
             }
         }
@@ -432,7 +492,7 @@ impl Belagerung {
             let s = if welt.drinnen(tor.welt([0., 3.])) { -1. } else { 1. };
             if welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1 {
                 self.schwung = schwung(rammtakt);
-                let o = tor.welt([0., s * (2.75 - 0.42 * self.schwung)]);
+                let o = tor.welt([0., s * (regeln::streife::rammmitte(tor) - 0.42 * self.schwung)]);
                 rammen.insert(b.id, (1, lage(o, welt.land.y(o) + 0.72 + 0.05 * self.schwung.abs(), tor.dreh + if s > 0. { PI } else { 0. })));
             } else if let Some(t) = traeger[0] {
                 rammen.insert(b.id, (2, t));
@@ -528,7 +588,7 @@ pub fn seit_stoss(takt: f32) -> f32 {
 pub fn trefferstelle(welt: &Welt, tor: u32) -> Option<(Vector3, f32)> {
     let b = welt.bau(tor)?;
     let s = if welt.drinnen(b.welt([0., 3.])) { -1. } else { 1. };
-    let o = b.welt([0., s * 0.42]);
+    let o = b.welt([0., s * (regeln::ring::TORFLUCHT[(b.steht_als() > 0) as usize][0] + 0.12)]);
     Some((Vector3::new(o[0], fuss(welt, b) + 0.98, o[1]), b.dreh + if s > 0. { PI } else { 0. }))
 }
 /// Slowly back, fast forward: -1 to 1, the blow falls at 0.62 of the time.

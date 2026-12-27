@@ -8,6 +8,8 @@
 //!                      metres up, from exactly there, even if something stands in the way
 //!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
+//!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
+//!                      tempo 0 before it, or the rules move it on
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
@@ -360,6 +362,10 @@ impl Spiel {
                     }
                 }
             }
+            "tor" => match self.welt.bauten.iter_mut().find(|b| b.id == zahl(1) as u32).and_then(|b| b.wehr.as_mut()) {
+                Some(w) => (w.offen, w.schaden, w.bruch) = (zahl(2), zahl(3), zahl(3) >= 1.),
+                None => godot_print!("SPUR ERROR tor: keines hat die Nummer {rest}"),
+            },
             "wind" | "nebel" | "schnee" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
