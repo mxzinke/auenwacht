@@ -83,7 +83,7 @@ impl Bruchkran {
         let rolle = platz("rolle");
         Self { seile, haken, last, trommel: platz("trommel"), rolle, stapel: platz("stein"), ort: Vector3::new(rolle.x - ROLLE, 1.4, rolle.z), pendel: 0. }
     }
-    /// `rad`: the wheel with its drum. `wind`: how hard it blows.
+    /// `rad`: the wheel with its drum. `wind`: its strength as the shaders have it.
     pub fn zeige(&mut self, rad: Option<&mut Gd<MeshInstance3D>>, welt: &Welt, b: &Bau, wind: f32, dt: f32) {
         let da = b.fertig();
         for s in self.seile.iter_mut().chain([&mut self.haken]).filter(|s| s.is_visible() != da) {

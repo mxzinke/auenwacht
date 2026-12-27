@@ -60,7 +60,7 @@ pub const UNTERSTE: u16 = 4;
 /// Two turns of the wheel, then the brake while the load settles; and with the ways to the wheel and back.
 pub const HUBZEIT: f32 = 5.6;
 const SENKEN: f32 = 1.2;
-const UMWEG: f32 = 5.2;
+const UMWEG: f32 = 9.;
 /// Where the mine car stands on its rails, and how far behind its middle whoever pushes it walks: zimmerei::stollen::SCHUB and the arms of the clip `schieben`.
 pub const LORE: f32 = 1.946;
 pub const LORENWEG: f32 = 1.105;
@@ -261,7 +261,7 @@ impl Bau {
             }
             Steinbruch => {
                 let hub = if self.lager[Stein] >= UNTERSTE { HUBZEIT + SENKEN + UMWEG } else { 0. };
-                vec![Tun::Tu(Haltung::Brechen, (dauer - 6. - hub) * zaeh, fertig)]
+                vec![Tun::Tu(Haltung::Brechen, (dauer - 6.) * zaeh - hub, fertig)]
             }
             Saege => {
                 // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front. It is ripped lengthwise, from its left end.

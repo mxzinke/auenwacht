@@ -44,7 +44,7 @@ void fragment() {
     // No snow lies under running water.
     grund*=mix(vec3(1.),vec3(.16,.17,.15),schnee);
     float netz=1.-abs(w.g-g.b)*5.;
-    grund*=1.+max(netz,0.)*max(netz,0.)*.85*smoothstep(.02,.10,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-regen);
+    grund*=1.+max(netz,0.)*max(netz,0.)*.85*smoothstep(.02,.10,unter)*smoothstep(.05,.35,sonnenlicht.y)*tageslicht*(1.-TRUEB);
     vec3 spiegel=reflect(-auge,n);
     vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.);
     grund*=mix(vec3(1.),vec3(.50,.80,.88),abend*tageslicht);
@@ -64,7 +64,7 @@ void fragment() {
     durch*=1.-eis*.92;
     schaum*=1.-eis;
     vec3 fein=normalize(vec3(-hang.x*.7,1.,-hang.y*.7));
-    float glanz=pow(max(0.,dot(reflect(-auge,fein),sonnenlicht)),180.)*1.1*(1.-regen)*(1.-eis);
+    float glanz=pow(max(0.,dot(reflect(-auge,fein),sonnenlicht)),180.)*1.1*(1.-TRUEB)*(1.-eis);
     vec3 reflex=mix(vec3(.30,.40,.60),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*(.15+.85*tageslicht);
     float haut=smoothstep(0.,.045,dick)*COLOR.a;
     ALBEDO=mix(c,vec3(.72,.80,.78),schaum);

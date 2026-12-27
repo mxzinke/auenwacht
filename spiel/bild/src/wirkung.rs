@@ -62,7 +62,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 18] = [
+const ARTEN: [Art; 19] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -80,7 +80,9 @@ const ARTEN: [Art; 18] = [
     Art { weich: true, ..art("dampf", [0.93, 0.95, 0.97, 0.34], 16, 2.2, 0.42, (0.35, 1.), 42., 0.35) },
     Art { weich: true, ..art("schwaden", [0.9, 0.92, 0.94, 0.42], 12, 3.2, 1.3, (0.5, 1.6), 38., 0.5) },
     art("korn", [0.93, 0.7, 0.3, 1.], 26, 0.55, 0.016, (0.3, 1.1), 85., -7.),
-    art("splitter", [0.62, 0.58, 0.52, 1.], 12, 0.7, 0.036, (0.9, 2.6), 48., -9.),
+    // Fresh from the break stone is paler than the face it comes from.
+    art("splitter", [0.8, 0.76, 0.68, 1.], 14, 0.75, 0.046, (0.9, 2.8), 48., -9.),
+    Art { weich: true, ..art("steinstaub", [0.7, 0.66, 0.58, 0.2], 7, 1.1, 0.26, (0.3, 1.1), 70., 0.02) },
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
     Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 14, 0.7, 0.024, (0.7, 3.1), 32., -9.) },
@@ -182,12 +184,13 @@ impl Wirkung {
                         },
                 ));
                 q.set_material(&s);
-                // Torn wood runs out into a point.
+                // Torn wood runs out into a point, broken stone has three corners.
                 let mut spitz = PrismMesh::new_gd();
-                spitz.set_size(Vector3::new(a.groesse, a.groesse * 7., 0.002));
+                let lang = if a.name == "splitter" { [0.8, 0.5] } else { [7., 0.04] };
+                spitz.set_size(Vector3::new(1., lang[0], lang[1]) * a.groesse);
                 spitz.set_left_to_right(0.2);
                 spitz.set_material(&s);
-                let form: Gd<Mesh> = if a.name == "spreissel" { spitz.upcast() } else { q.upcast() };
+                let form: Gd<Mesh> = if matches!(a.name, "spreissel" | "splitter") { spitz.upcast() } else { q.upcast() };
                 let knoten = (0..5)
                     .map(|i| {
                         let mut k = GpuParticles3D::new_alloc();
@@ -548,8 +551,8 @@ impl Wirkung {
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
-                    self.wirf("splitter", vor(1., 0.56), s.blick + PI);
-                    self.wirf("kehricht", vor(0.95, 0.5), s.blick + PI);
+                    self.wirf("splitter", vor(0.92, 0.6), s.blick + PI);
+                    self.wirf("steinstaub", vor(0.88, 0.56), s.blick + PI);
                 }
                 "zisch" => {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);

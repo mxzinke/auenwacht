@@ -113,6 +113,8 @@ impl crate::Art {
                 ([3.75, 2.35], [0.5, 0.5]),
                 ([-4.2, 0.8], [1.6, 6.4]),
                 ([-1.2, -4.15], [6.6, 1.3]),
+                // The stones under the hook.
+                ([-2.37, -0.83], [1., 0.95]),
             ],
             // What bild::hausrat puts into the corners, whichever order it is.
             Salzerei => &[([-1.2, -1.7], [1.2, 0.5]), ([1.4, -1.72], [0.6, 0.55]), ([-1.35, 1.65], [0.7, 0.6])],
@@ -132,7 +134,7 @@ impl crate::Art {
             // The loom stands across, so its posts are closed one by one.
             Handwerkerhaus => &[(2.8, 5.97, [1.35, 0.85]), (-0.55, 6.02, [0.1, 0.95]), (-0.85, 6.45, [0.5, 0.5]), (-0.2, 5.6, [0.5, 0.5])],
             Bauernhof => &[(0.74, 7.41, [1.5, 1.5])],
-            Berghuette => &[(1.92, 4.45, [1.9, 0.7])],
+            Berghuette => &[(3.95, 2.35, [0.8, 2.1])],
             // The firewood.
             Schmiede | Braukeller => &[(1.7, 3.75, [1.5, 0.5])],
             Lager => &[(2.58, 5.25, [2.2, 0.7])],

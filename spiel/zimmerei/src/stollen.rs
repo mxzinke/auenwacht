@@ -176,23 +176,13 @@ fn portal(w: &mut Werk) {
         w.block(0.347, Balken, HOLZ, p + Y * 3.097, V(4.298, 0.298, 0.326));
     }
     if w.nah {
-        // Hammer and pick, crossed on a board over the way in: whose trade this is.
-        let m = V(0., 3.02, 0.72);
-        w.block(0.93, Brett, HOLZ * 1.7, m, V(0.86, 0.5, 0.05));
+        // The sign of the trade on a board over the way in, or nobody would see it on the timber.
+        let m = V(0., 2.95, 0.72);
+        w.block(0.93, Brett, HOLZ * 1.7, m, V(0.92, 0.8, 0.05));
         for r in [-1., 1.] {
-            w.block(0.925, Eisen, METALL * 1.5, m + V(0.34 * r, 0.2, -0.02), V(0.05, 0.2, 0.06));
-            let (d, quer) = (V(0.83 * r, 0.56, 0.), V(0.56 * r, -0.83, 0.));
-            let q = m + Z * if r > 0. { 0.03 } else { 0.05 };
-            w.brett(0.935, EICHE * 0.8, q - d * 0.3, q + d * 0.27, 0.036);
-            let kopf = q + d * 0.22 + Z * 0.006;
-            if r > 0. {
-                w.brett(0.936, METALL * 1.3, kopf - quer * 0.1, kopf + quer * 0.1, 0.075);
-            } else {
-                for s in [-1., 1.] {
-                    w.brett(0.936, METALL * 1.3, kopf, kopf + quer * (0.15 * s) - d * 0.035, 0.045);
-                }
-            }
+            w.block(0.925, Eisen, METALL * 1.5, m + V(0.36 * r, 0.35, -0.02), V(0.05, 0.2, 0.06));
         }
+        haus::schlaegel_und_eisen(w, m);
     }
 }
 /// Rails of wood with iron on them, from the dark out to the end of the yard. They lie low: whoever pushes walks between them.

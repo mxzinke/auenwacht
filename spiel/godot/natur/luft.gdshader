@@ -1,7 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never;
 #include "res://natur/wind.gdshaderinc"
-global uniform float flocken;
 global uniform float jahresgang;
 #include "res://natur/luftlicht.gdshaderinc"
 uniform int art;

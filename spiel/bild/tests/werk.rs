@@ -1,4 +1,4 @@
-use regeln::werk::{AMBOSS, BACKGANG, BOCK, BRUCHPLATZ, HALDE, LAKE, SACKPLATZ, TROG};
+use regeln::werk::{AMBOSS, BACKGANG, BOCK, BRUCHPLATZ, HALDE, HASPEL, LAKE, SACKPLATZ, TROG};
 use regeln::{Art::*, Ort, Ware::*, Welt, abstand};
 use zimmerei::{Art as Z, Bau};
 
@@ -64,6 +64,7 @@ fn arbeit_am_werkstueck() {
         (Braukeller, Braukeller.werkplatz().unwrap(), "bottich", 0.01),
         (Salzerei, LAKE, "lake", 0.01),
         (Muehle, SACKPLATZ, "sack", 0.01),
+        (Steinbruch, HASPEL, "rad", 0.01),
         (Backstube, ([0., 2.9], korb), "brot", 0.45),
     ] {
         let m = marke(&modell(art), name);

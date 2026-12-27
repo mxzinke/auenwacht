@@ -376,7 +376,7 @@ void fragment(){
             float w=fract(sin(dot(k,vec2(12.9898,78.233)))*43758.5453);
             float blitz=smoothstep(.93,1.,sin(w*628.+dot(VIEW,vec3(31.,23.,17.))*2.));
             blitz*=step(.90,fract(w*17.3))*(1.-smoothstep(.12,.42,length(zelle-k-.5)));
-            funkeln=blitz*nahe*(1.-trampel)*(1.-regen)*smoothstep(.3,1.,tageslicht);
+            funkeln=blitz*nahe*(1.-trampel)*(1.-TRUEB)*smoothstep(.3,1.,tageslicht);
         }
     }
     EMISSION=vec3(.55,.58,.62)*funkeln*wolke;
@@ -410,7 +410,7 @@ void fragment(){
             vec3 spiegel=reflect(-auge,n);
             float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
             // One looks down on them from above: the sky lies on them, broken by the drops, and more of it the flatter one looks.
-            vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.62+.75*(1.-auge.y))*(1.+.6*regen)+vec3(1.,.74,.35)*glanz*glanz*(1.-regen);
+            vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.62+.75*(1.-auge.y))*(1.+.6*regen)+vec3(1.,.74,.35)*glanz*glanz*(1.-TRUEB);
             reflex=reflex*mix(1.,.45,texture(grund,ort+spiegel.xz*.012).r)+vec3(.30,.34,.36)*tropft*(.12+.88*tageslicht);
             // Lanterns and lit windows lie in them as well.
             if (tageslicht<.99) reflex+=lampenlicht((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,normalize(spiegel+vec3(0.,.4,0.)))*.35;
@@ -425,7 +425,7 @@ void fragment(){
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
         vec3 n=normalize(vec3(kraeuseln.x*.55,1.,kraeuseln.y*.55));
         float fresnel=.05+.70*pow(1.-clamp(dot(n,auge),0.,1.),3.);
-        float funke=pow(max(0.,dot(reflect(-auge,n),sonnenlicht)),90.)*(1.-regen)*tageslicht;
+        float funke=pow(max(0.,dot(reflect(-auge,n),sonnenlicht)),90.)*(1.-TRUEB)*tageslicht;
         EMISSION+=fliesst*wolke*(himmelsbild(reflect(-auge,n),sonnenlicht,tageslicht,regen,0.)*fresnel*(.95-.45*weg.b)+vec3(1.,.90,.70)*funke*.55);
     }
 #endif
