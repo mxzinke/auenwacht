@@ -439,7 +439,7 @@ impl Ton {
                 "spalten" => ("chop", 0.7),
                 "saege" => ("saw", 0.4),
                 "hammer" => ("hammer", 0.7),
-                "amboss" => ("anvil", 0.55),
+                "amboss" | "amboss_matt" => ("anvil", 0.55),
                 "stein" => ("stone", 0.4),
                 "fels" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
                 "balg" => ("bellows", 0.45),

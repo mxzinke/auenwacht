@@ -217,7 +217,7 @@ impl Welt {
                 if let Some((w, n)) = m.traegt.take() {
                     // Where the hands put it, not under the own feet.
                     let vorn = [m.ort[0] + 0.5 * m.blick.sin(), m.ort[1] + 0.5 * m.blick.cos()];
-                    self.lege_hin(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
+                    self.lege_dazu(if self.karte.frei(vorn) { vorn } else { m.ort }, w, n);
                 }
             }
             Wirkung::Pfeil(ziel) => self.schiesse(m, ziel),
@@ -238,6 +238,7 @@ impl Welt {
             Wirkung::Gespann(id, s) => self.schirrt(m, id, s),
             Wirkung::Festbau(..) | Wirkung::Festheben(..) | Wirkung::Reigen(..) => {}
             Wirkung::Festleiter(id, k, nr, hin) => return self.leiter_um(m, id, k, nr, hin),
+            Wirkung::Zuenden(id) => self.entzuendet(id),
             Wirkung::Abbauen(id, k) => return self.bau_ab(m, id, k),
             Wirkung::Umarme(id) => self.umarme(m, id),
             Wirkung::Arme(id) => self.arme(m, id),
@@ -395,7 +396,7 @@ impl Welt {
                         }
                     }
                     _ => {
-                        self.lege_hin(m.ort, w, n);
+                        self.lege_dazu(m.ort, w, n);
                         if w == Stamm {
                             self.dinge.last_mut().unwrap().holz = m.holz;
                         }

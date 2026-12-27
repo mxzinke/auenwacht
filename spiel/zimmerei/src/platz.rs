@@ -620,12 +620,13 @@ pub fn markt(w: &mut Werk, bau: &mut Bau) {
     }
 }
 const BAENKE: [(f32, f32, f32); 3] = [(8.4, -4.2, -PI * 0.36), (-0.9, -8.75, 0.), (0.7, 8.75, PI)];
-/// Where a tub of flowers stands and how high. The game puts it there: what grows in it depends on the season.
+/// Where a tub of flowers stands and how high over the floor, 0 for the bare ground. The game puts it there: what grows in it depends on the season.
 pub fn zuberplaetze(art: Art) -> Vec<[f32; 3]> {
     match art {
         // One beside every bench.
         Marktplatz => BAENKE.map(|(x, z, a)| (V(x, 0.03, z) + Y.kreuz(kreis(a)) * 1.32).ort()).to_vec(),
-        Marktkreuz => [-1.28, 1.28].map(|x| [x, 0.2, 0.7]).to_vec(),
+        // On the ground before the steps: no tread is broad enough.
+        Marktkreuz => [-1.72, 1.72].map(|x| [x, 0., 1.]).to_vec(),
         _ => vec![],
     }
 }
@@ -673,7 +674,15 @@ pub enum Kuebel {
 pub fn zuber(w: &mut Werk, p: V, was: Kuebel) {
     w.kranz(0.9, Brett, HOLZ * 0.85, p, &[(0.27, -0.02), (0.33, 0.4), (0.28, 0.4), (0.27, 0.34), (0., 0.34)], if w.nah { 14 } else { 5 });
     if !w.nah {
-        w.pflanze(0, |w| w.kranz(0.99, Pflanze, [GRUEN * 1.4, V(0.55, 0.2, 0.42), V(0.05, 0.13, 0.055)][was as usize], p, &[(0.34, 0.36), (0.345, 0.55), (0., 0.7)], 6));
+        match was {
+            Kuebel::Tanne => w.kranz(0.99, Tuch, fest::TANNE * 1.2, p, &[(0.27, 0.34), (0.36, 0.37), (0., 1.22)], 6),
+            _ => w.pflanze(0, |w| {
+                // Green below, and on top what all the blossoms make together.
+                let bunt = if was == Kuebel::Astern { V(0.55, 0.2, 0.42) } else { V(0.75, 0.42, 0.16) };
+                w.kranz(0.99, Pflanze, GRUEN, p, &[(0.34, 0.36), (0.345, 0.5)], 6);
+                w.kranz(0.99, Pflanze, bunt, p, &[(0.345, 0.5), (0.26, 0.6), (0., 0.66)], 6);
+            }),
+        }
         return;
     }
     for y in [0.07, 0.29] {
@@ -697,12 +706,28 @@ pub fn zuber(w: &mut Werk, p: V, was: Kuebel) {
         return;
     }
     if was == Kuebel::Tanne {
-        for j in 0..30 {
-            let d = kreis(j as f32 * 2.4) * (0.26 * ((j as f32 + 0.5) / 30.).sqrt());
-            let a = p + d + Y * 0.32;
-            let b = a + d * 0.9 + Y * w.los.zw(0.14, 0.36);
-            let gruen = V(0.035, 0.105, 0.045) * w.los.zw(0.7, 1.5);
-            w.laub(a, b, gruen, 0.085);
+        // A little fir, its boughs shorter and steeper from tier to tier.
+        w.kranz(0.95, Balken, V(0.15, 0.1, 0.065), p, &[(0.025, 0.3), (0.008, 0.9)], 5);
+        for i in 0..7 {
+            let (r, y, n) = (0.36 - 0.045 * i as f32, 0.6 + 0.1 * i as f32, 9 - i / 2);
+            for j in 0..n {
+                let d = kreis(TAU * (j as f32 + w.los.zw(-0.15, 0.15)) / n as f32 + i as f32 * 1.1);
+                let (t, r) = (Y.kreuz(d), r * w.los.zw(0.85, 1.12));
+                // The snow lies on the bough and slides off its tip.
+                let innen = p + Y * (y + 0.02);
+                let mitte = p + d * (r * 0.64) + Y * (y - 0.08);
+                let spitze = p + d * r + Y * (y - 0.27 + 0.015 * i as f32);
+                let (l, q) = (mitte - t * (r * 0.38), mitte + t * (r * 0.38));
+                let c = fest::TANNE * w.los.zw(0.55, 1.1);
+                if j % 2 == 0 {
+                    // Needles, or it is folded out of paper.
+                    fest::zweig(w, 0.99, mitte, (spitze - mitte + d * 0.05).eins(), Y, 0.13 + 0.25 * r, c * 1.3);
+                }
+                for ([a, b, e], hell) in [([innen, l, q], 0.85), ([l, spitze, q], 1.15)] {
+                    w.flaeche(0.99, Tuch, c * hell, &[a, b, e]);
+                    w.flaeche(0.99, Tuch, c * 0.5, &[a, e, b]);
+                }
+            }
         }
         return;
     }

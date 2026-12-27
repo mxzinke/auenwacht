@@ -59,7 +59,7 @@ pub enum Zier {
     Blumenzuber,
     /// The same in autumn.
     Asternzuber,
-    /// The same in the cold months: fir twigs.
+    /// The same in the cold months: a little fir.
     Tannenzuber,
     /// Hangs in a stall of the market when it gets dark.
     Standlaterne,
@@ -98,9 +98,11 @@ pub enum Zier {
     Erntegaben,
     Kranzpfahl,
     Grossfeuer,
+    /// What the great fire leaves behind.
+    Grossasche,
 }
 impl Zier {
-    pub const ALLE: [Self; 80] = [
+    pub const ALLE: [Self; 81] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -110,6 +112,7 @@ impl Zier {
         Erntegaben,
         Kranzpfahl,
         Grossfeuer,
+        Grossasche,
         Tenne,
         Misthaufen,
         Herrenbanner,
@@ -254,7 +257,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Erntekranz => [1.5, 1.5],
         Erntegaben => [1.3, 1.2],
         Kranzpfahl => [1.3, 0.5],
-        Grossfeuer => [2.3, 2.3],
+        Grossfeuer => [2.4, 2.4],
+        Grossasche => [2., 2.],
         Blumenzuber | Asternzuber | Tannenzuber => [0.82, 0.82],
         Standlaterne => [2.4, 1.8],
         Futterheu => [1.5, 1.3],
@@ -330,6 +334,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Erntegaben => festzeit::erntegaben(w, saat),
             Kranzpfahl => festzeit::kranzpfahl(w),
             Grossfeuer => festzeit::grossfeuer(w, bau),
+            Grossasche => festzeit::grossasche(w),
             Blumenzuber => platz::zuber(w, o, platz::Kuebel::Tulpen),
             Asternzuber => platz::zuber(w, o, platz::Kuebel::Astern),
             Tannenzuber => platz::zuber(w, o, platz::Kuebel::Tanne),

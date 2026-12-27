@@ -113,6 +113,8 @@ fn stand_auf(p: &mut VecDeque<Tun>) {
 fn stand_nieder(p: &mut VecDeque<Tun>) {
     p.extend([(Haltung::Heben, 1.8), (Haltung::Strecken, 3.7), (Haltung::Klopfen, 4.1)].map(|(h, d)| Tun::Tu(h, d, Wirkung::Nichts)));
 }
+/// The lime tree on the square, seen from the well.
+pub const LINDE: Ort = [-7.8, 6.05];
 /// Where the road comes into the valley.
 pub(crate) const STRASSE: Ort = [-34., 74.];
 /// Loads of cabbage the corn dealer lends each family in winter, and at least so many.
@@ -846,7 +848,7 @@ impl Welt {
         self.buch.rein[w as usize] += n as i64;
         match self.dinge.iter_mut().find(|d| d.ware == w && crate::abstand(d.ort, ort) < 0.1) {
             Some(d) => d.menge += n,
-            None => self.lege_hin(ort, w, n),
+            None => self.lege_dazu(ort, w, n),
         }
         if let Some(m) = self.leute.iter_mut().find(|m| m.rolle == Rolle::Haendler(id) && !matches!(m.haltung, Haltung::Ablegen)) {
             m.plan.clear();

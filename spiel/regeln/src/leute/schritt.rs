@@ -137,6 +137,13 @@ impl Welt {
         match tun {
             Tun::Geh(z) | Tun::Renn(z) => {
                 if m.pfad.is_empty() {
+                    // Out of a mountain nobody finds another way than the one he came in by.
+                    let allein = !self.leute.iter().any(|n| n.id != 0 && n.drin.is_some() && n.drin == m.drin);
+                    if let Some([von, hinaus @ ..]) = self.bauten.iter().find_map(|b| b.aus_dem_berg(m, allein)) {
+                        (m.ort, m.drin) = (von, None);
+                        hinaus.into_iter().rev().for_each(|o| m.plan.push_front(Tun::Gang(o)));
+                        return;
+                    }
                     if m.drin.is_none() && abstand(m.ort, z) < 0.01 {
                         fertig = true;
                     } else {
