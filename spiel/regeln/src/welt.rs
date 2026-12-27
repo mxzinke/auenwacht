@@ -645,13 +645,21 @@ pub fn sonne_am(gang: f32) -> (f32, f32) {
     let s = ((gang - 0.125) * std::f32::consts::TAU).sin();
     (5.9 - s, 18.6 + s)
 }
+/// The hour of the day at this time.
+pub fn stunde_um(zeit: f64) -> f32 {
+    ((zeit / TAG as f64).fract() * 24.) as f32
+}
+/// The point of the year at this time, from nought to one.
+pub fn jahresgang_um(zeit: f64) -> f32 {
+    ((zeit / (TAG as f64 * JAHRESZEIT as f64 * 4.)).fract()) as f32
+}
 impl Welt {
     // Time
     pub fn tag(&self) -> u32 {
         (self.zeit / TAG as f64) as u32
     }
     pub fn stunde(&self) -> f32 {
-        ((self.zeit / TAG as f64).fract() * 24.) as f32
+        stunde_um(self.zeit)
     }
     /// 0 spring, 1 summer, 2 autumn, 3 winter.
     pub fn jahreszeit(&self) -> u32 {
@@ -662,7 +670,7 @@ impl Welt {
     }
     /// 0..1 through the year, the first day of spring is 0.
     pub fn jahresgang(&self) -> f32 {
-        ((self.zeit / (TAG as f64 * JAHRESZEIT as f64 * 4.)).fract()) as f32
+        jahresgang_um(self.zeit)
     }
     /// Hours of sunrise and sunset: six to ten minutes of night.
     pub fn sonne(&self) -> (f32, f32) {
