@@ -73,7 +73,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
     }
     let first = tiefe + 2. * vor;
     let form = dach::Dach::neu(b, first, h, k).weit(0.66, 0.42);
-    let turm = |r: f32| (art == Taverne).then_some(ecke::Durchlass { m: V(b / 2. - 0.08, 0., tiefe / 2. - 0.08) * r, r: 0.94, n: 8 });
+    let turm = |r: f32| (art == Taverne).then_some(ecke::Durchlass { m: V(b / 2. - 0.08, 0., tiefe / 2. - 0.08) * r, r: 0.89, n: 8 });
     ecke::mit_durchlass(w, turm(1.), |w| ecke::mit_durchlass(w, turm(-1.), |w| form.decke(w, s, c)));
     dachdecker::plane(w, bau, X, first, &form);
     if art != Handwerkerhaus && art != Bauernhof {

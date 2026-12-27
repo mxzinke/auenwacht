@@ -110,7 +110,9 @@ pub fn mit_durchlass(w: &mut Werk, d: Option<Durchlass>, bauen: impl FnOnce(&mut
                 Ecke([x, y, z, a, b, c, u, v, f[0], f[1], f[2], f[3]])
             });
             let mut rest = vec![ganz.to_vec()];
-            for linien in &stuecke {
+            // Most of the roof lies beyond one of the lines as a whole.
+            let trifft = |l: &&Vec<[f32; 3]>| !l.iter().any(|[a, b, c]| ganz.iter().all(|e| e.0[0] * a + e.0[2] * b > *c));
+            for linien in stuecke.iter().filter(trifft) {
                 rest = rest.into_iter().flat_map(|p| ohne(p, linien)).filter(|p| p.len() > 2).collect();
             }
             if let [p] = &rest[..]

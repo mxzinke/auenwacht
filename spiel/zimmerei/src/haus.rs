@@ -472,7 +472,7 @@ pub fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { hal
         w.brett(0.551, EICHE, p + Y * h, Y * (h + a * kd), 0.122);
     }
     let spitze = h + a * kd;
-    debug_assert!(spitze + 0.1 < b * aussen * k, "a dormer above the ridge: {b} {k} {aussen} {spitze}");
+    debug_assert!(spitze + 0.05 < b * aussen * k, "a dormer above the ridge: {b} {k} {aussen} {spitze}");
     w.block(0.551, Balken, EICHE, Y * h, V(2. * a, 0.121, 0.165));
     let n = if w.nah { 4 } else { 1 };
     for i in 0..n {

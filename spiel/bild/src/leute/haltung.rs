@@ -127,23 +127,8 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         Haltung::Aufstehen if welt.am_tisch(m.ort) => Haltung::Stehen,
         h => h,
     };
-    let (mut clip, mut haelt) = bewegung(
-        m,
-        haltung,
-        art,
-        buch,
-        f.folge.1,
-        wacht,
-        paar,
-        welt.ist_dieb(m),
-        oben,
-        bank,
-        licht,
-        werk,
-        welt.not_daheim(m) >= 1.,
-        f.krempe,
-        welt.am_strick(m.id),
-    );
+    let (mut clip, mut haelt) =
+        bewegung(m, haltung, art, buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe, welt.am_strick(m.id));
     if haelt == "kohle" && beladen {
         haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
     }

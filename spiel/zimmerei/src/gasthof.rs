@@ -33,12 +33,12 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
     let boden = HOCH - 0.02;
     let k = 0.98;
     // Ground floor of rubble, a paved strip before it.
-    w.block(0.09, Bruchstein, STEIN * 0.92, V(0., -0.2, mitte), V(b - 0.05, 1.2, tiefe - 0.05));
+    w.block(0.09, Bruchstein, STEIN, V(0., -0.2, mitte), V(b - 0.1, 1.2, tiefe - 0.1));
     w.block(0.12, Erde, WERKSTEIN * 0.74, V(0., PFLASTER - 0.4, (WAND + t / 2.) / 2.), V(b, 0.8, t / 2. - WAND));
     let h = boden - 0.12;
     for j in 0..3 {
         let d = (h - 0.4) / 3.;
-        w.block(0.156 + j as f32 * 0.008, Bruchstein, STEIN, V(0., 0.4 + d * (j as f32 + 0.5), mitte), V(b - 0.1, d, tiefe - 0.1));
+        w.block(0.156 + j as f32 * 0.008, Bruchstein, STEIN, V(0., 0.4 + d * (j as f32 + 0.5), mitte), V(b - 0.1, d + 0.02, tiefe - 0.1));
     }
     w.lokal(Z * mitte, X, |w| haus::ecksteine(w, b - 0.06, tiefe - 0.06, h));
     let stein = STEIN * 1.42;
@@ -78,7 +78,7 @@ pub fn gasthof(w: &mut Werk, bau: &mut Bau) {
     let first = b + 0.18;
     let form = dach::Dach::neu(tiefe, first, TRAUFE, k).weit(0.72, 0.4).mit(2);
     let ton = V(ROT.0 * 1.18, ROT.1 * 1.75, ROT.2 * 1.3);
-    let turm = ecke::Durchlass { m: V(b / 2. - 0.08, 0., WAND - 0.08), r: 0.92, n: 8 };
+    let turm = ecke::Durchlass { m: V(b / 2. - 0.08, 0., WAND - 0.08), r: 0.89, n: 8 };
     ecke::mit_durchlass(w, Some(turm), |w| w.lokal(Z * mitte, -Z, |w| form.decke(w, Ziegel, ton)));
     dachdecker::plane(w, bau, -Z, first, &form);
     w.lokal(V(0., TRAUFE - fachwerk::TRAUFE, mitte), -Z, |w| {
@@ -322,7 +322,7 @@ fn decke(w: &mut Werk, b: f32, nr: f32, farben: [V; 2]) {
     };
     for i in 0..STREIFEN {
         let c = farben[i % 2];
-        let mut bahn = |w: &mut Werk, von: usize, bis: usize| {
+        let bahn = |w: &mut Werk, von: usize, bis: usize| {
             for j in von..bis {
                 w.flaeche(1., Tuch, c, &[ecke(i, j), ecke(i + 1, j), ecke(i + 1, j + 1), ecke(i, j + 1)]);
             }

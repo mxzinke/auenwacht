@@ -73,7 +73,7 @@ const VERSTIMMT: u32 = 4;
 pub const VERLASSEN: u32 = 8;
 pub const BLEIBEN: usize = 40;
 /// Then the last guests go home.
-pub(crate) const SPERRSTUNDE: f32 = 23.2;
+pub const SPERRSTUNDE: f32 = 23.2;
 impl Grund {
     /// What it does to the mood: so much at once, and so much for each of `n` days, dishes or parts.
     pub fn wiegt(self, n: f32) -> f32 {
@@ -1065,7 +1065,7 @@ impl Welt {
             h.bier = 1.;
         }
     }
-    /// Who keeps the tavern brings out full mugs, to two guests at a time, as long as there is beer and somebody to drink it.
+    /// Who keeps the tavern spends the evening there as long as there is beer, and brings out full mugs, to two guests at a time.
     pub(crate) fn bewirten(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) else { return false };
         if !(17. ..SPERRSTUNDE).contains(&self.stunde()) {
@@ -1079,7 +1079,12 @@ impl Welt {
         };
         let mut gaeste: Vec<Ort> = self.dorf().filter(gast).map(|x| x.ort).collect();
         if gaeste.is_empty() {
-            return false;
+            // Behind the bar until somebody comes.
+            if m.drin != Some(id) {
+                p.extend([Tun::Geh(tuer), Tun::Schau(mitte), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
+            }
+            p.push_back(Tun::Tu(Haltung::Stehen, 8., Wirkung::Nichts));
+            return true;
         }
         // The one she came to last time comes last.
         gaeste.sort_by(|a, b| abstand(*b, m.ort).total_cmp(&abstand(*a, m.ort)));

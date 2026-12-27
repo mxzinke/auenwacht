@@ -270,7 +270,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
             platz::sockel(w, art, b, t);
         } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen | Glockenturm | Brunnenhaus | Marktkreuz) {
             // Under the flags of the store too, that lie lower than the floor of a house.
-            let vorn = if art == Gaestehaus { gasthof::WAND } else { t / 2. };
+            let vorn = if art == Gaestehaus { gasthof::WAND - 0.12 } else { t / 2. };
             schnur(w, b, [-t / 2., vorn], if art == Lager { 0.13 } else { 0.27 });
         }
         match art {
