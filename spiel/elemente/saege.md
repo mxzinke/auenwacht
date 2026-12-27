@@ -17,24 +17,25 @@ Noch ein Handwerk, bei dem jemand an der Arbeit entlanggeht: eine Funktion wie `
 Ein Gerät, das einen festen Platz hat: Platz in `zimmerei`, Zeile in `geraetschaft.rs`, Name in `am_gurt()`. Holen, Leeren und Zurückstellen gehen von selbst.
 
 ## Ansichten
+Den Stand »saege« macht `cargo run --profile schnell -p regeln --example werkstaetten -- hand.json saege.json`, die Säge ist Haus 822.
 ```
-vorn      | waldhuetten | uhr 1 11 1; trocken; warte 12; bis jemand Saegen 200; lauf 14; trocken; warte 30; am 822 0 0 20 9 .3 1.2
-schnitt   | waldhuetten | uhr 1 8 1; trocken; warte 12; bis jemand Saegen 200; lauf 26; trocken; warte 30; am 822 -.6 -.4 200 3 .7 .9
-bock      | waldhuetten | uhr 1 8 1; trocken; warte 12; am 822 -.2 -.5 165 5.5 .3 .7
-bretter   | waldhuetten | uhr 1 8 1; trocken; warte 12; lauf 67; trocken; warte 12; am 822 0 -.4 165 4.6 .3 .8
-hinten    | waldhuetten | uhr 1 11 1; trocken; warte 12; am 822 0 0 200 12 .3 1.2
-hoch      | waldhuetten | uhr 1 11 1; trocken; warte 12; am 822 0 0 30 34 .75
+vorn      | saege | uhr 1 11 1; trocken; warte 12; bis jemand Saegen 200; lauf 14; trocken; warte 30; am 822 0 0 20 9 .3 1.2
+schnitt   | saege | uhr 1 8 1; trocken; warte 12; bis jemand Saegen 200; lauf 26; trocken; warte 30; am 822 -.6 -.4 200 3 .7 .9
+bock      | saege | uhr 1 8 1; trocken; warte 12; am 822 -.2 -.5 165 5.5 .3 .7
+bretter   | saege | uhr 1 8 1; trocken; warte 12; lauf 67; trocken; warte 12; am 822 0 -.4 165 4.6 .3 .8
+hinten    | saege | uhr 1 11 1; trocken; warte 12; am 822 0 0 200 12 .3 1.2
+hoch      | saege | uhr 1 11 1; trocken; warte 12; am 822 0 0 30 34 .75
 winter    | winter | uhr 3 12 2; trocken; warte 12; am 40 0 0 20 12 .35 1.2
-regen     | waldhuetten | uhr 1 8 1; regen; warte 40; am 822 1.6 1.8 40 5 .5 .3
+regen     | saege | uhr 1 8 1; regen; warte 40; am 822 1.6 1.8 40 5 .5 .3
 ```
 
-`bis jemand Saegen 200` hält am Anfang des Schnitts, er dauert 33 s. `lauf SEK` geht weiter hinein, `warte` zählt nur Bilder. Eine ganze Reihe: `werkstatt 822 38 3 5.2 .25 PFAD 165 -.4 -.2`.
+`bis jemand Saegen 200` hält am Anfang des Schnitts, er dauert 36 s. `lauf SEK` geht weiter hinein, `warte` zählt nur Bilder. Eine ganze Reihe: `werkstatt 822 38 3 5.2 .25 PFAD 165 -.4 -.2`. In beiden stehen die Späne still in der Luft und häufen sich. Wie sie wirklich fallen, zeigt nur `film.sh` mit `blick 23.30 67.83 185 2.6 .25 .5` (die letzte Zahl ist die Höhe, damit bleibt die Kamera unter dem Dach).
 
 ## Bewegung
 | Was | Wie | Dauer |
 |---|---|---|
-| Stamm holen | Heben am Stapel, auf der Schulter um die Böcke, quer ablegen | 13 s mit Säge holen |
-| Sägen | Drei Züge je Durchlauf, ab schnell, auf langsamer, dazwischen ein Seitschritt. Das Blatt bleibt senkrecht im Schnitt | 4,2 s je Durchlauf, zusammen rund 30 s |
+| Stamm holen | Heben am Stapel, auf der Schulter um die Böcke, quer ablegen. In der Hütte immer geradeaus (`Tun::Gang`), der Durchgang ist schmaler als ein Feld | rund 12 s, die Säge holen eingerechnet |
+| Sägen | Drei Züge je Durchlauf, ab schnell, auf langsamer, dazwischen ein Seitschritt. Das Blatt bleibt senkrecht im Schnitt | 4,2 s je Durchlauf, zusammen rund 32 s |
 | Zurück | Säge aus dem Schnitt, zügig zum Anfang | 3,6 s |
 | Schnitt | Helle Fuge mit dunkler Mitte, wächst hinter dem Blatt | mit dem Säger |
 | Späne | Rieseln nur beim Zug nach unten, dort, wo die Zähne sind | mit dem Zug |
@@ -49,6 +50,8 @@ regen     | waldhuetten | uhr 1 8 1; regen; warte 40; am 822 1.6 1.8 40 5 .5 .3
 | Uhrzeit | Gearbeitet wird am Tag. Nachts ist es dunkel, eine Laterne hat sie nicht | zustaende |
 | Nachbarn | Stämme kommen vom Holzfäller, Bretter gehen ins Lager. Wer durchgeht, umgeht Bock und Stapel (`regeln/src/hof.rs`) | hoch |
 
+Ein Stamm dauert 62 bis 70 s, egal wie die Hütte gedreht ist, vorher 62 bis über 90 s. Der Säger suchte sich je nach Drehung einen Weg außen herum. In 40 gewürfelten Dörfern liegen nach 16 Tagen 4 % mehr Bretter als vorher. Wer an den Zeiten oder Plätzen dreht, misst das neu: Einmal nicht aufgepasst, waren es 16 % weniger, und das ganze Dorf wuchs langsamer.
+
 Aufwand: 8663 Dreiecke nah, 1048 fern. Während gesägt wird, ein Knoten mehr für die Fuge. Keine Lampe, kein Schattenwurf dazu.
 
 Was hier geändert wurde und andere mit trifft:
@@ -59,7 +62,7 @@ Was hier geändert wurde und andere mit trifft:
 - `vorrat.rs`: `FASSUNG` 2, `godot/vorrat.sh` muss neu gerechnet werden.
 
 ## Offen
-- Bock, Ansicht schnitt: Gesägt wird nur das freie Drittel des Stamms, dann liegen drei fertige Bretter da. Vorschlag: den Stamm zur Halbzeit einmal wenden und von der anderen Seite sägen.
+- Bock, Ansicht schnitt: Gesägt wird nur das freie Drittel des Stamms, dann liegen drei fertige Bretter da. Vorschlag: den Stamm zur Halbzeit wenden und von der anderen Seite sägen. Das braucht rund 8 s mehr je Stamm oder doppelt so schnelle Züge, ändert also das Spielgleichgewicht oder die Bewegung.
 - Mittelpfosten links: Der Stamm auf der Schulter schwenkt beim Umlaufen der Böcke auf Handbreite an ihm vorbei, ein Ende kann ihn kurz streifen. Vorschlag: beim Tragen langer Lasten die Drehung an der Ecke verteilen, gehört zum Tragen allgemein.
 - Zunftschild aller Betriebe: hängt auch im Sturm starr. Vorschlag: das Schild als eigenes drehendes Stück wie die Wimpel, für alle zusammen.
-- Einfügen: `element/waldhuetten` und `element/lager` ändern ebenfalls `zimmerei/src/hof.rs` und `regeln/src/werk.rs`. Nach dem Zusammenführen die glb neu rechnen.
+- Einfügen: `element/waldhuetten` ändert ebenfalls `zimmerei/src/hof.rs` und `regeln/src/werk.rs`. Nach dem Zusammenführen `werkzeug/figuren`, sonst fehlen »saegen_zurueck« und die Geräte »klobsaege« und »saegefuge«.

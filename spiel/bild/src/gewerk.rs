@@ -608,7 +608,7 @@ impl Gewerke {
                 Stueck::Saege(stamm, fuge) => {
                     // In his first steps away from it the trunk is still on its way down from the shoulder.
                     let liegt =
-                        |s: &&Schritt| s.was == Haltung::Saegen && s.wer.haltung != Haltung::Ablegen && (!matches!(s.wer.plan.front(), Some(Tun::Geh(_))) || s.wer.seit > 0.28);
+                        |s: &&Schritt| s.was == Haltung::Saegen && s.wer.haltung != Haltung::Ablegen && (!matches!(s.wer.plan.front(), Some(Tun::Gang(_))) || s.wer.seit > 0.28);
                     zeig(stamm, s.filter(liegt).is_some());
                     let schnitt = s.filter(|s| s.jetzt).and_then(|s| saegt(s.wer));
                     zeig(fuge, schnitt.is_some());

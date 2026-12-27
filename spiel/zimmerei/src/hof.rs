@@ -136,7 +136,7 @@ fn saege(w: &mut Werk, bau: &mut Bau) {
         // Pegs keep it from rolling.
         for s in [-1., 1.] {
             let q = p + V(0., 0.72, 0.152 * s);
-            w.rund(0.95, Balken, HOLZ, q, q + V(0., 0.16, 0.012 * s), 0.022);
+            w.rund(1., Balken, HOLZ, q, q + V(0., 0.16, 0.012 * s), 0.022);
         }
     }
     for s in [-1., 1.] {

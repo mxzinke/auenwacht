@@ -358,10 +358,10 @@ impl Wirkung {
                                 continue;
                             }
                             let ort = q + h.lage.basis * Vector3::new(0.09, 0.71, -0.68);
-                            for _ in 0..4 {
+                            for _ in 0..9 {
                                 let v = h.lage.basis * Vector3::new(0.35 * self.z() - 0.3, -0.5 * self.z(), 0.5 * self.z() - 0.25);
-                                let o = ort + Vector3::UP * (0.05 * self.z());
-                                self.sende(Staub::Saegemehl, o, v, 0.36, 0.022);
+                                let o = ort + Vector3::UP * (0.12 * self.z() - 0.07);
+                                self.sende(Staub::Saegemehl, o, v, 0.36, 0.015);
                             }
                         }
                         _ => {}

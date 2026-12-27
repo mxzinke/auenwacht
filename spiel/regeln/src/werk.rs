@@ -217,21 +217,22 @@ impl Bau {
                 // The trunk comes from the heap behind the trestle, goes round it on the shoulder and is laid on it from the front. It is ripped lengthwise, from its left end.
                 let (o, z) = self.werk().unwrap();
                 let (heap, sieht) = self.eingabe(Stamm).unwrap();
-                let um = [[-1.3, 0.3], [-1.3, -1.3]];
+                // Narrower than a field: once inside he goes straight, or he would look for a way right round the hut.
+                let um = [[-1.3, 0.3], [-1.3, -1.3]].map(|q| self.welt(q));
                 vec![
-                    geh(um[0]),
-                    geh(um[1]),
-                    Tun::Geh(heap),
+                    Tun::Geh(um[0]),
+                    Tun::Gang(um[1]),
+                    Tun::Gang(heap),
                     Tun::Schau(sieht),
                     tu(Haltung::Heben, 1.4),
-                    geh(um[1]),
-                    geh(um[0]),
-                    geh([BOCK[0], 0.2]),
+                    Tun::Gang(um[1]),
+                    Tun::Gang(um[0]),
+                    Tun::Gang(self.welt([BOCK[0], 0.2])),
                     schau([-2., 0.2]),
                     tu(Haltung::Ablegen, AUF_DEN_BOCK),
-                    Tun::Geh(o),
+                    Tun::Gang(o),
                     Tun::Schau(z),
-                    Tun::Tu(Haltung::Saegen, (dauer - 13.) * zaeh, fertig),
+                    Tun::Tu(Haltung::Saegen, (dauer - 10.) * zaeh, fertig),
                 ]
             }
             _ => vec![Tun::Tu(Haltung::Kneten, dauer * zaeh, fertig)],
@@ -303,6 +304,12 @@ impl Welt {
                 if k > 0 {
                     self.hole(&mut p, Stelle::Ding(id), z_bock, w, k);
                     ablegen(k, &mut p);
+                }
+            }
+            // All of it before the trestle, a step or two apart.
+            for t in &mut p {
+                if let Tun::Geh(o) = *t {
+                    *t = Tun::Gang(o);
                 }
             }
             self.reserviere(m, &mut p);
