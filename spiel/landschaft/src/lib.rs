@@ -17,6 +17,7 @@ mod netz;
 mod obst;
 mod pfade;
 pub mod profil;
+pub mod ruhe;
 mod strasse;
 pub mod vorab;
 mod wald;
