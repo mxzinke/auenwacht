@@ -70,6 +70,37 @@ fn die_beute_liegt_bis_zum_abend_im_wald() {
     }
 }
 
+/// What one puts down lies where his hands were, stays there until somebody shoulders it, and nobody walks through the fire beside it.
+#[test]
+fn jeder_haufen_bleibt_wo_er_liegt() {
+    for saat in 0..3 {
+        let (mut w, id) = nacht(saat, 0, 6);
+        let mut lag: Vec<(Ware, Ort, u16)> = vec![];
+        let (mut meiste, mut gehoben) = (0, 0);
+        let weg = bis(&mut w, 26., |w| {
+            let Some(b) = bande(w, id) else { return true };
+            let liegt = w.hortlage(b);
+            let da = |o: Ort, r: f32| w.leute.iter().any(|m| m.rolle == Rolle::Raeuber(id) && abstand(m.ort, o) < r);
+            for h in liegt.iter().filter(|h| !lag.iter().any(|x| x.0 == h.0 && abstand(x.1, h.1) < 0.01)) {
+                assert!(da(h.1, 0.7), "Saat {saat}: {:?} liegt auf einmal bei {:?}", h.0, h.1);
+            }
+            for (i, a) in liegt.iter().enumerate() {
+                assert!(liegt[..i].iter().all(|x| abstand(x.1, a.1) > 0.4), "Saat {saat}: zwei Haufen an einem Platz");
+            }
+            let hebt = w.leute.iter().filter(|m| m.haltung == Haltung::Heben && w.schultert(m).is_some());
+            for m in hebt {
+                gehoben += 1;
+                assert!(abstand(w.schultert(m).unwrap().1, m.ort) < 0.8, "Saat {saat}: {} steht {:?} und hebt {:?}, {}", m.name, m.ort, w.schultert(m), m.seit);
+            }
+            meiste = meiste.max(liegt.len());
+            lag = liegt;
+            assert!(!b.rast || !da(b.start, 0.55), "Saat {saat}: einer steht im Feuer");
+            false
+        });
+        assert!(weg && meiste >= 4 && gehoben > 0, "Saat {saat}: {meiste} Haufen, {gehoben} mal gehoben");
+    }
+}
+
 /// With spears one goes there in the morning; what lies there is carried home again.
 #[test]
 fn am_morgen_holt_man_sie_zurueck() {

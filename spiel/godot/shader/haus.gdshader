@@ -99,7 +99,7 @@ void vertex() {
 		VERTEX+=t*(vec3(0.,1.,0.)-MODEL_MATRIX[1].y*vec3(0.,1.,0.)-vec3(MODEL_MATRIX[0].y,0.,MODEL_MATRIX[2].y));
 	} else if(UV2.y==6. && UV.x>=420. && UV.x<430.) {
 		// Loose below a seam (Werk::lose), UV.y tells how far. The hem runs in waves and beats hardest in a gust.
-		float t=UV.y*2.;
+		float t=abs(UV.y)*2.;
 		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
 		w*=min(1.,2./max(length(w),.001));
 		float a=dot(VERTEX.xz,vec2(1.7,1.5))+MODEL_MATRIX[3].x-TIME*6.1;
@@ -169,6 +169,7 @@ void fragment() {
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 ton = vec3(1.);
 	if (UV.x<-200.) uv.xy=ort.xy*.5;
+	else if (uv.z==6. && UV.y<0. && UV.x>=420. && UV.x<430.) uv.xy=ort.zy*.5+ort.x*vec2(.15,.25);
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
 		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);

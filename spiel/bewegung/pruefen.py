@@ -142,7 +142,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             print(name, "Sprossen Fuß/Hand [mm]", round(1000 * fuss, 2), round(1000 * hand, 2))
         elif c["tempo"]:
             weg = c["tempo"] * c["dauer"]
-            stand = 0.36 if tat in ("rennen", "fangen") else 0.59
+            stand = 0.36 if tat in ("rennen", "rennen_last", "fangen") else 0.59
             for s, i in [(1, 23), (-1, 27)]:
                 phase = (t / c["dauer"] + (0.5 if s == -1 else 0)) % 1
                 # Check the heel, flat sole and toe against their planted positions.
@@ -203,11 +203,11 @@ def pruefen(pfad, infos, figuren, griff=None):
                 if tat.startswith("sturz"):
                     stand &= np.array([abs(v.fall) < 0.01 for v in folgen])
                 fuss = max(fuss, laenge(p[stand, i] - ziel[stand]).max())
-        elif tat == "erwischt":
+        elif tat in ("erwischt", "erschrecken_last"):
             stand = ((t > 0.205) & (t < 0.27)) | ((t > 0.736) & (t < 0.865))
             for s, i in [(1, 23), (-1, 27)]:
                 fuss = max(fuss, laenge(p[stand, i] - [s * 0.104, f.sohle, s * 0.211]).max())
-        elif tat not in ("liegen", "bahre_liegen", "aufrappeln", "spielen"):
+        elif tat not in ("hinlegen", "hochkommen", "hochstemmen", "liegen", "bahre_liegen", "aufrappeln", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
         if tat == "bahre_liegen":
             netze = [x["primitives"][0]["attributes"] for x in d["meshes"] if x["name"] in (art + "0_0", art + "_k0_0")]
@@ -299,7 +299,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                 hand = max(hand, laenge(p[:, i] + r[:, i] @ griff(f, i)[0] - p[:, j]).max())
             assert p[:, 38, 1].min() < 0.67 and p[:, 38, 2].min() > 0.99
         elif c["geraet"] == "sack":
-            k = t <= 0.35 if tat == "erwischt" else slice(None)
+            k = {"erwischt": t <= 0.35, "einsacken": t >= 4.95}.get(tat, slice(None))
             hand = laenge(p[k, 17] + r[k, 17] @ griff(f, 17)[0] - p[k, 37]).max()
             if tat == "erwischt":
                 from dieb import MITTE

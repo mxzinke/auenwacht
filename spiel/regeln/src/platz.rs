@@ -74,9 +74,13 @@ impl Welt {
     pub(crate) fn fegeplatz(&self, wer: u32, b: &Bau) -> Ort {
         let platz = |k: f32| b.welt([k * b.reihe(), b.art.plan().mass[1] / 2. + 1.4]);
         // A broom needs more room than elbows.
-        let fegt = |x: &&Mensch| x.id != wer && x.drin.is_none() && nah(x.ort, b.ort, 22.) && x.plan.iter().any(|t| matches!(t, Tun::Tu(Fegen, ..)));
-        let besen: Vec<Ort> = self.leute.iter().filter(fegt).map(|x| x.plan.iter().find_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).unwrap_or(x.ort)).collect();
-        let weit = |q: Ort| !besen.iter().any(|&z| nah(z, q, 1.05));
+        let fegt = |x: &Mensch| {
+            let k = x.plan.iter().position(|t| matches!(t, Tun::Tu(Fegen, ..))).filter(|_| x.id != wer && x.drin.is_none() && nah(x.ort, b.ort, 22.))?;
+            // Where he goes before he sweeps, not where he goes afterwards.
+            Some(x.plan.iter().take(k).filter_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).last().unwrap_or(x.ort))
+        };
+        let besen: Vec<Ort> = self.leute.iter().filter_map(fegt).collect();
+        let weit = |q: Ort| !besen.iter().any(|&z| nah(z, q, 1.25));
         [-1.1, -2.4, -3.7, 1.6, 2.9]
             .into_iter()
             .map(platz)

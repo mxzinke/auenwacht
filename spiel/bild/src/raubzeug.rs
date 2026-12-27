@@ -24,6 +24,7 @@ pub fn traegt_waffe(m: &Mensch) -> &'static str {
 /// Both hands are taken, or there is no hand left for a torch.
 fn beschaeftigt(m: &Mensch) -> bool {
     m.traegt.is_some()
+        || matches!(m.haltung, Haltung::Sitzen | Haltung::Liegen)
         || m.drin.is_some()
         || m.hoch > 0.
         || matches!(m.haltung, Haltung::Ramme | Haltung::Steigen | Haltung::Heben | Haltung::Ablegen)
@@ -304,9 +305,28 @@ impl Liegendes {
         self.stuecke.drain(..).for_each(|mut s| s.ding.queue_free());
     }
 }
+/// In one of the tents of his camp, or just going in or out.
+pub fn im_zelt(welt: &Welt, m: &Mensch) -> bool {
+    use regeln::kampf::{ZELTE, ZELTKREIS};
+    let Rolle::Raeuber(id) = m.rolle else { return false };
+    let Some(b) = welt.banden.iter().find(|b| b.id == id && b.lager.is_some()) else { return false };
+    let [x, y] = [m.ort[0] - b.start[0], m.ort[1] - b.start[1]];
+    ZELTE.iter().take(b.zelte() as usize).any(|w| {
+        let (s, c) = w.sin_cos();
+        (x * c - y * s).abs() < 1.1 && (x * s + y * c - ZELTKREIS).abs() < 1.9
+    })
+}
+/// On his feet at the edge of his own camp, with an eye on the wood.
+pub fn wacht_im_lager(welt: &Welt, m: &Mensch) -> bool {
+    let Rolle::Raeuber(id) = m.rolle else { return false };
+    welt.banden.iter().any(|b| b.id == id && b.lager.is_some() && abstand(m.ort, b.start) > 6.)
+}
 /// Whether this one is out to rob right now, with a weapon in hand wherever he goes.
 pub fn unterwegs(welt: &Welt, m: &Mensch) -> bool {
     let Rolle::Raeuber(id) = m.rolle else { return false };
     let Some(b) = welt.banden.iter().find(|b| b.id == id) else { return false };
-    !b.dieb && !welt.ist_dieb(m) && m.tot.is_none() && (b.lager.is_none() && !b.rast && (!b.wartet || abstand(m.ort, b.start) > 9.) || m.gegner.is_some())
+    !b.dieb
+        && !welt.ist_dieb(m)
+        && m.tot.is_none()
+        && (b.lager.is_none() && !b.rast && (!b.wartet || abstand(m.ort, b.start) > 9.) || wacht_im_lager(welt, m) || m.gegner.is_some())
 }

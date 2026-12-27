@@ -143,6 +143,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `bogen_stehen`, `schuss` | Turm, Mauer | 25.12.2026 |
 | `rammen`, `rammen_2` | vier Mann am Tor | 25.12.2026 |
 | `schleichen`, `schleichen_last`, `erwischt` | Dieb | 25.12.2026 |
+| `einsacken`, `erschrecken_last`, `rennen_last`, `hochstemmen`, `kauern` | Dieb: am Lager, auf der Flucht, gestolpert, unterm Tarnsack | 27.12.2026 |
+| `hinlegen`, `hochkommen` | Rast der Bande am Feuer | 27.12.2026 |
 
 ### Tiere
 

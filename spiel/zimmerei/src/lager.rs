@@ -8,7 +8,7 @@ fn leinen(w: &mut Werk, f: f32, c: V, a: V, b: V, d: V) {
 
 pub fn zelt(w: &mut Werk, art: usize) {
     let c = [LEINEN * 0.66, V(0.73, 0.372, 0.192), V(0.471, 0.592, 0.272)][art];
-    let h = [2.19, 2.025, 2.31][art];
+    let h = [2.36, 2.24, 2.46][art];
     let first = Y * (h - 0.06 * ((h - 0.087_f32) / 1.17).hypot(1.));
     for r in [-1., 1.] {
         w.rund(0.13, Balken, EICHE, V(r * 0.902, -0.086, 1.406), first + Z * 1.406, 0.052);
@@ -20,112 +20,116 @@ pub fn zelt(w: &mut Werk, art: usize) {
             w.rund(0.39, Tuch, STROH, first + Z * (r * 1.485), first + Z * (r * 1.538), 0.068);
         }
     }
-    // Three widths of cloth, sewn together, hang from the ridge and are drawn out by the stakes.
-    for r in [-1., 1.] {
-        let punkt = |u: f32, v: f32| {
-            let zwischen = (v * 3. * PI).sin().abs();
-            // Pulled at the pegs, slack between them: the folds run fanwise up from every peg.
-            let falte = 0.034 * (v * 21. + u * 1.7 * (v - 0.5)).sin() * u * (1. - 0.45 * zwischen);
-            let sack = 0.125 * (u * PI).sin().max(0.).powf(1.3) * (0.35 + 0.65 * zwischen);
-            V(
-                r * (1.17 * u.powf(1.06) - sack - falte * 0.6).clamp(0., 1.17),
-                h - (h - 0.087) * u - 0.055 * (u * PI).sin() * zwischen - 0.075 * zwischen * u.powi(3) + falte * 0.4,
-                2.946 * v - 1.473,
-            )
-        };
-        let quer = |u: f32, v: f32| {
-            let e = 0.02;
-            let k = (punkt(u, v + e) - punkt(u, v - e)).kreuz(punkt((u + e).min(1.), v) - punkt((u - e).max(0.), v)).eins();
-            if k.0 * r < 0. { k * -1. } else { k }
-        };
-        let [n, m] = if w.nah { [10, 24] } else { [2, 3] };
-        for i in 0..n {
-            for j in 0..m {
-                let eck = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)].map(|(i, j)| (i as f32 / n as f32, j as f32 / m as f32));
-                let bahn = (3 * j / m) as usize;
-                // Sun has bleached the ridge, mud has climbed up the hem, no two widths come from the same bale.
-                let ton = |(u, v): (f32, f32)| {
-                    let naht = 1. - 0.30 * (1. - ((v * 3.).fract() - 0.5).abs() * 2.).min(0.12) / 0.12;
-                    let naht = 1.30 - naht * 0.6;
-                    let schlamm = ((u - 0.74) / 0.26 + 0.35 * (v * 17.).sin() * u).clamp(0., 1.);
-                    let hell = [1.04, 0.90, 0.97][(bahn + art) % 3] * (1.12 - 0.22 * u) * naht.min(1.02);
-                    let f = c * hell;
-                    let erde = V(0.30, 0.19, 0.11);
-                    V(f.0 + (erde.0 - f.0) * schlamm * 0.62, f.1 + (erde.1 - f.1) * schlamm * 0.62, f.2 + (erde.2 - f.2) * schlamm * 0.62)
-                };
-                for d in [[0usize, 1, 2], [0, 2, 3]] {
-                    let d = if r < 0. { d } else { [d[0], d[2], d[1]] };
-                    let (o, q) = (d.map(|k| punkt(eck[k].0, eck[k].1)), d.map(|k| quer(eck[k].0, eck[k].1)));
-                    w.gebogen(0.56, Tuch, c, &o, &q, 0.);
-                    w.toene(Tuch, &d.map(|k| ton(eck[k])));
-                    w.gebogen(0.56, Tuch, c * 0.42, &[o[2], o[1], o[0]], &[q[2] * -1., q[1] * -1., q[0] * -1.], 0.);
-                }
-            }
-        }
-        if w.nah {
-            // Patches of other cloth, sewn on with big stitches, none of them straight.
-            for (k, (u, v, b, dreh)) in
-                [(0.36 + 0.07 * art as f32, 0.30, 0.17, 0.16), (0.63, 0.79, 0.13, -0.24), (0.24, 0.60, 0.11, 0.33)].into_iter().enumerate().skip((r > 0.) as usize * (art % 2))
-            {
-                let v = if r > 0. { v } else { 1. - v };
-                let (s, co) = f32::sin_cos(dreh);
-                let e = |x: f32, y: f32, hoch: f32| {
-                    let (x, y) = (x * b, y * b * 0.82);
-                    let (uu, vv) = (u + (x * s + y * co) / 2.3, v + (x * co - y * s) / 2.95);
-                    punkt(uu, vv) + quer(uu, vv) * hoch
-                };
-                let f = [V(0.62, 0.20, 0.10), V(0.95, 0.72, 0.42), V(0.24, 0.30, 0.36)][(k + art) % 3];
-                for (x, y) in [(-1., -1.), (0., -1.), (-1., 0.), (0., 0.)] {
-                    let mut p = [e(x, y, 0.012), e(x + 1., y, 0.012), e(x + 1., y + 1., 0.012), e(x, y + 1., 0.012)];
-                    if r < 0. {
-                        p.reverse();
-                    }
-                    let q = quer(u, v);
-                    w.gebogen(0.68, Tuch, f, &p, &[q; 4], 0.);
-                }
-                for i in 0..5 {
-                    let t = i as f32 * 0.44 - 0.88;
-                    for (a, b) in [((t, -1.13), (t, -0.84)), ((t, 0.84), (t, 1.13)), ((-1.13, t), (-0.84, t)), ((0.84, t), (1.13, t))] {
-                        w.brett(0.70, STROH * 0.9, e(a.0, a.1, 0.017), e(b.0, b.1, 0.017), 0.013);
+    // Between ridge and pegs a gust gets hold of it.
+    let spiel = |p: V| 0.24 * (((h - p.1) / h).clamp(0., 1.) * PI).sin() * (0.35 + 0.65 * ((p.2 / 2.946 + 0.5) * 3. * PI).sin().abs());
+    w.bauscht(spiel, |w| {
+        // Three widths of cloth, sewn together, hang from the ridge and are drawn out by the stakes.
+        for r in [-1., 1.] {
+            let punkt = |u: f32, v: f32| {
+                let zwischen = (v * 3. * PI).sin().abs();
+                // Pulled at the pegs, slack between them: the folds run fanwise up from every peg.
+                let falte = 0.034 * (v * 21. + u * 1.7 * (v - 0.5)).sin() * u * (1. - 0.45 * zwischen);
+                let sack = 0.125 * (u * PI).sin().max(0.).powf(1.3) * (0.35 + 0.65 * zwischen);
+                V(
+                    r * (1.17 * u.powf(1.06) - sack - falte * 0.6).clamp(0., 1.17),
+                    h - (h - 0.087) * u - 0.055 * (u * PI).sin() * zwischen - 0.075 * zwischen * u.powi(3) + falte * 0.4,
+                    2.946 * v - 1.473,
+                )
+            };
+            let quer = |u: f32, v: f32| {
+                let e = 0.02;
+                let k = (punkt(u, v + e) - punkt(u, v - e)).kreuz(punkt((u + e).min(1.), v) - punkt((u - e).max(0.), v)).eins();
+                if k.0 * r < 0. { k * -1. } else { k }
+            };
+            let [n, m] = if w.nah { [10, 24] } else { [2, 3] };
+            for i in 0..n {
+                for j in 0..m {
+                    let eck = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)].map(|(i, j)| (i as f32 / n as f32, j as f32 / m as f32));
+                    let bahn = (3 * j / m) as usize;
+                    // Sun has bleached the ridge, mud has climbed up the hem, no two widths come from the same bale.
+                    let ton = |(u, v): (f32, f32)| {
+                        let naht = 1. - 0.30 * (1. - ((v * 3.).fract() - 0.5).abs() * 2.).min(0.12) / 0.12;
+                        let naht = 1.30 - naht * 0.6;
+                        let schlamm = ((u - 0.74) / 0.26 + 0.35 * (v * 17.).sin() * u).clamp(0., 1.);
+                        let hell = [1.04, 0.90, 0.97][(bahn + art) % 3] * (1.12 - 0.22 * u) * naht.min(1.02);
+                        let f = c * hell;
+                        let erde = V(0.30, 0.19, 0.11);
+                        V(f.0 + (erde.0 - f.0) * schlamm * 0.62, f.1 + (erde.1 - f.1) * schlamm * 0.62, f.2 + (erde.2 - f.2) * schlamm * 0.62)
+                    };
+                    for d in [[0usize, 1, 2], [0, 2, 3]] {
+                        let d = if r < 0. { d } else { [d[0], d[2], d[1]] };
+                        let (o, q) = (d.map(|k| punkt(eck[k].0, eck[k].1)), d.map(|k| quer(eck[k].0, eck[k].1)));
+                        w.gebogen(0.56, Tuch, c, &o, &q, 0.);
+                        w.toene(Tuch, &d.map(|k| ton(eck[k])));
+                        w.gebogen(0.56, Tuch, c * 0.42, &[o[2], o[1], o[0]], &[q[2] * -1., q[1] * -1., q[0] * -1.], 0.);
                     }
                 }
             }
-            // The two seams, and the rope in the hem.
-            for v in [1. / 3., 2. / 3.] {
-                for i in 0..8 {
-                    let q = |i: i32| punkt(i as f32 / 8., v) + quer(i as f32 / 8., v) * 0.006;
-                    w.brett(0.58, c * 0.5, q(i), q(i + 1), 0.018);
+            if w.nah {
+                // Patches of other cloth, sewn on with big stitches, none of them straight.
+                for (k, (u, v, b, dreh)) in
+                    [(0.36 + 0.07 * art as f32, 0.30, 0.17, 0.16), (0.63, 0.79, 0.13, -0.24), (0.24, 0.60, 0.11, 0.33)].into_iter().enumerate().skip((r > 0.) as usize * (art % 2))
+                {
+                    let v = if r > 0. { v } else { 1. - v };
+                    let (s, co) = f32::sin_cos(dreh);
+                    let e = |x: f32, y: f32, hoch: f32| {
+                        let (x, y) = (x * b, y * b * 0.82);
+                        let (uu, vv) = (u + (x * s + y * co) / 2.3, v + (x * co - y * s) / 2.95);
+                        punkt(uu, vv) + quer(uu, vv) * hoch
+                    };
+                    let f = [V(0.62, 0.20, 0.10), V(0.95, 0.72, 0.42), V(0.24, 0.30, 0.36)][(k + art) % 3];
+                    for (x, y) in [(-1., -1.), (0., -1.), (-1., 0.), (0., 0.)] {
+                        let mut p = [e(x, y, 0.012), e(x + 1., y, 0.012), e(x + 1., y + 1., 0.012), e(x, y + 1., 0.012)];
+                        if r < 0. {
+                            p.reverse();
+                        }
+                        let q = quer(u, v);
+                        w.gebogen(0.68, Tuch, f, &p, &[q; 4], 0.);
+                    }
+                    for i in 0..5 {
+                        let t = i as f32 * 0.44 - 0.88;
+                        for (a, b) in [((t, -1.13), (t, -0.84)), ((t, 0.84), (t, 1.13)), ((-1.13, t), (-0.84, t)), ((0.84, t), (1.13, t))] {
+                            w.balken(0.70, Tuch, STROH * 0.9, e(a.0, a.1, 0.017), e(b.0, b.1, 0.017), 0.013, 0.013);
+                        }
+                    }
+                }
+                // The two seams, and the rope in the hem.
+                for v in [1. / 3., 2. / 3.] {
+                    for i in 0..8 {
+                        let q = |i: i32| punkt(i as f32 / 8., v) + quer(i as f32 / 8., v) * 0.006;
+                        w.balken(0.58, Tuch, c * 0.5, q(i), q(i + 1), 0.018, 0.018);
+                    }
+                }
+                for j in 0..m {
+                    w.brett(0.6, STROH * 0.62, punkt(1., j as f32 / m as f32), punkt(1., (j + 1) as f32 / m as f32), 0.024);
                 }
             }
-            for j in 0..m {
-                w.brett(0.6, STROH * 0.62, punkt(1., j as f32 / m as f32), punkt(1., (j + 1) as f32 / m as f32), 0.024);
+            // The flap is thrown back and tied, the other half hangs a little open.
+            let a = punkt(0., 1.);
+            let b = punkt(1., 1.);
+            let d = V(r * 0.732, 0.063, 1.485);
+            let e = V(r * 0.038, h * 0.759, 1.497);
+            let mut klappe = |c: V, a: V, b: V, d: V| if r < 0. { leinen(w, 0.62, c, a, b, d) } else { leinen(w, 0.62, c, d, b, a) };
+            klappe(c * 0.81, a, b, e);
+            klappe(c * 0.74, b, d, e);
+            klappe(c * 0.81, a, e, V(0., h * 0.759, 1.497));
+            if w.nah {
+                w.balken(0.66, Tuch, OXID * 0.84, d, e, 0.041, 0.026);
+                for j in 0..4 {
+                    let q = punkt(1., j as f32 / 3.);
+                    let pflock = q + X * (r * 0.073);
+                    w.brett(0.32, HOLZ, pflock - Y * 0.157, pflock + Y * 0.156 + X * (r * 0.026), 0.056);
+                    w.brett(0.72, STROH, q, pflock + Y * 0.083, 0.029);
+                }
             }
         }
-        // The flap is thrown back and tied, the other half hangs a little open.
-        let a = punkt(0., 1.);
-        let b = punkt(1., 1.);
-        let d = V(r * 0.732, 0.063, 1.485);
-        let e = V(r * 0.038, h * 0.759, 1.497);
-        let mut klappe = |c: V, a: V, b: V, d: V| if r < 0. { leinen(w, 0.62, c, a, b, d) } else { leinen(w, 0.62, c, d, b, a) };
-        klappe(c * 0.81, a, b, e);
-        klappe(c * 0.74, b, d, e);
-        klappe(c * 0.81, a, e, V(0., h * 0.759, 1.497));
-        if w.nah {
-            w.balken(0.66, Tuch, OXID * 0.84, d, e, 0.041, 0.026);
-            for j in 0..4 {
-                let q = punkt(1., j as f32 / 3.);
-                let pflock = q + X * (r * 0.073);
-                w.brett(0.32, HOLZ, pflock - Y * 0.157, pflock + Y * 0.156 + X * (r * 0.026), 0.056);
-                w.brett(0.72, STROH, q, pflock + Y * 0.083, 0.029);
-            }
-        }
-    }
+    });
     leinen(w, 0.61, c * 0.82, V(0., h, -1.473), V(-1.17, 0.087, -1.473), V(1.17, 0.087, -1.473));
     w.tafel(0.33, Tuch, ROT, Y * 0.026, X * 1.11, -Z * 1.45);
     if w.nah {
-        for r in [-1., 1.] {
-            w.rund(0.88, Tuch, GRAUHOLZ, V(-0.406, 0.169, r * 0.481), V(0.406, 0.169, r * 0.481), 0.148);
-        }
+        // A roll under the head of whoever sleeps here, and his blanket beside him by day and by night.
+        w.rund(0.88, Tuch, GRAUHOLZ, V(-0.33, 0.11, -0.95), V(0.33, 0.11, -0.95), 0.085);
+        w.rund(0.88, Tuch, GRAUHOLZ, V(0.78, 0.17, -0.44), V(0.78, 0.17, 0.4), 0.148);
     }
 }
 
@@ -239,20 +243,30 @@ pub fn beute(w: &mut Werk) {
             w.kranz(0.56, Tuch, LEINEN * 0.86, p, &[(0.24, 0.), (0.2, 0.4), (0., 0.62)], 4);
         }
     }
-    let schnitt = [(-1.018, 0.521), (-0.842, 1.069), (-0.785, 1.403), (0.372, 1.395), (0.468, 0.956), (0.654, 0.62)];
-    let n = if w.nah { 8 } else { 1 };
-    for (j, paar) in schnitt.windows(2).enumerate() {
-        let punkt = |(x, y): (f32, f32), i: i32| {
-            let t = i as f32 / n as f32;
-            V(x - 0.045 * t, y + 0.014 * (t * 19. + x * 3.).sin(), -0.727 + t * (0.847 + 0.094 * (x * 5.).sin()))
-        };
-        for i in 0..n {
-            let [a, b, d, e] = [punkt(paar[0], i), punkt(paar[1], i), punkt(paar[1], i + 1), punkt(paar[0], i + 1)];
-            let c = if i == 1 && j != 0 { STROH } else { BLAU * 0.752 };
-            leinen(w, 0.973, c, a, d, b);
-            leinen(w, 0.973, c, a, e, d);
-        }
-    }
+    // Thrown over in a hurry: it lies on the crates, falls down between them and hangs over their front.
+    let schnitt = [(-1.12, 0.47), (-1.085, 0.7), (-0.65, 0.76), (-0.6, 1.32), (-0.56, 1.38), (-0.23, 1.363), (0.1, 1.378), (0.145, 1.31), (0.2, 0.78), (0.78, 0.7), (0.86, 0.71), (0.9, 0.5)];
+    let n = if w.nah { 8 } else { 2 };
+    let punkt = |(x, y): (f32, f32), i: i32| {
+        let t = i as f32 / n as f32;
+        let (vorn, haengt) = if y > 1. { (0.23, 0.2) } else { (0.06, 0.24) };
+        let ab = ((t - 0.62) / 0.38).max(0.);
+        let falte = (t * 13. + x * 5.).sin();
+        V(x + 0.012 * falte, y + 0.007 * falte - haengt * ab * (1. + 0.18 * (x * 9.).sin()), -0.76 + (vorn + 0.76) * (t / 0.62).min(1.) + (0.05 + 0.02 * falte) * ab.min(0.5))
+    };
+    w.bauscht(
+        |p| 0.12 * ((p.2 - 0.05) / 0.2).clamp(0., 1.),
+        |w| {
+            for (j, paar) in schnitt.windows(2).enumerate() {
+                for i in 0..n {
+                    let [a, b, d, e] = [punkt(paar[0], i), punkt(paar[1], i), punkt(paar[1], i + 1), punkt(paar[0], i + 1)];
+                    // One light stripe along the hem.
+                    let c = if n > 2 && i == n - 2 || j == 1 { STROH } else { BLAU * 0.752 };
+                    leinen(w, 0.973, c, a, d, b);
+                    leinen(w, 0.973, c, a, e, d);
+                }
+            }
+        },
+    );
 }
 
 /// Stakes cut from thin trunks and driven in aslant, the points outward (+z). A rail holds them together, badly.
