@@ -33,7 +33,7 @@ ofen      | salzerei | uhr 1 11 1; trocken; warte 12; am 810 0 1.2 0 3 .15 1.4
 platz     | salzerei | uhr 1 11 1; trocken; warte 12; am 810 0 1 20 9 .35 1.2
 hinten    | salzerei | uhr 1 11 1; trocken; warte 12; am 810 0.3 -1.3 170 4.5 .5 3
 hoehe     | salzerei | uhr 1 11 1; trocken; warte 12; am 810 0 0 20 35 .7
-nacht     | salzerei | uhr 1 4 1; trocken; bis jemand Einschiessen 900; am 810 0 1 30 12 .4 1.4
+nacht     | salzerei | uhr 3 3 2; trocken; bis jemand Einschiessen 900; uhr 3 14.5 2; trocken; bis jemand Abschieben 400; lauf 170; warte 160; am 810 0 1 30 12 .4 1.4
 frueh     | stadt    | uhr 1 23 1; trocken; bis jemand Einschiessen 500; warte 40; am 419 0 1 30 11 .4 1.4
 schnee    | salzerei | uhr 3 8 1; schneefall; warte 60; bis jemand Einschiessen 900; zeichne 1; warte 200; am 810 0 0 200 10 .45 2
 regen     | salzerei | uhr 1 8 1; regen; warte 60; zeichne 1; warte 100; am 810 0.3 -1.3 170 6 .6 3
@@ -49,7 +49,7 @@ Den Ablauf zeigt `live 'stand salzerei; ohne; trocken; warte 2; werkstatt 810 56
 
 Kosten: 11998 Dreiecke nah (vorher 9987, die Schmiede hat 13291), 1009 fern (949). Kein Durchgang, kein Schatten und kein Knoten mehr. Mit `passe` nicht gemessen.
 
-Gemessen über 200000 Schritte in vier Tälern: 246, 98, 102, 252 Brote, vorher 222, 102, 102, 226.
+Brot über 200000 Schritte in sechs Ständen (fett, hand, kirche-fertig, salzerei, stadt, winter): 36, 38, 196, 130, 156, 54, vorher 32, 44, 174, 130, 146, 54. Bei immer vollem Mehl dauert ein Durchgang 1 bis 3 s länger als vorher.
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
