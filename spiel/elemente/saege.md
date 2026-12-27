@@ -60,11 +60,11 @@ Was hier geändert wurde und andere mit trifft:
 - `wehe()`: runde Haufen statt Stern, auch bei Mehl in der Mühle, Stroh im Stall und Mehl in der Backstube.
 - `geraetewechsel()`: Ein Gerät kehrt an seinen Platz zurück, auch wenn dazwischen die Bewegung wechselt. Trifft Schmiedehammer, Brotschieber, Angel.
 - `schritt.rs`: Zu einer Garbe in einem ringsum zugebauten Feld steigt man über den Zaun, statt sie aus 10 m Entfernung aufzuheben. Fiel beim Prüfen auf (`keine_ware_springt`, Saat 2).
+- `Tun::Gang` in `schritt.rs`: Wer Stamm oder Bretter trägt, dreht sich an jeder Ecke erst um und geht dann weiter (`wendig`), geprüft mit `im_saegewerk_schwenkt_kein_brett`.
 - `hole()` in `leute/plan.rs`: Was auf einem Bock liegt, nimmt man immer von vorn.
 - `pruefbefehle.rs`: `blick` nimmt wie `sicht` eine sechste Zahl für die Höhe, für Filme unter einem Dach.
 - `vorrat.rs`: `FASSUNG` 3, `godot/vorrat.sh` muss neu gerechnet werden.
 
 ## Offen
 - Bock, Ansicht schnitt: Gesägt wird nur das freie Drittel des Stamms, dann liegen drei fertige Bretter da. Vorschlag: den Stamm zur Halbzeit wenden und von der anderen Seite sägen. Das braucht rund 8 s mehr je Stamm oder doppelt so schnelle Züge, ändert also das Spielgleichgewicht oder die Bewegung.
-- Mittelpfosten links: Der Stamm auf der Schulter schwenkt beim Umlaufen der Böcke auf Handbreite an ihm vorbei, ein Ende kann ihn kurz streifen. Vorschlag: beim Tragen langer Lasten die Drehung an der Ecke verteilen, gehört zum Tragen allgemein.
-- Bis der Sammelschritt `werkzeug/figuren` gerechnet hat, fehlen »saegen_zurueck« und die Geräte »klobsaege« und »saegefuge« im Bild.
+- Mittelpfosten links: Der Stamm auf der Schulter kommt beim Umlaufen der Böcke auf Handbreite an ihm vorbei, ein Ende kann ihn kurz streifen.
