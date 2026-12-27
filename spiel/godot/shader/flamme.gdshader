@@ -13,7 +13,8 @@ varying float alter;
 void vertex() {
 	float nr = CUSTOM0.x, hoch = CUSTOM0.y, breit = CUSTOM0.z;
 	float mass = length(MODEL_MATRIX[1].xyz);
-	vec3 o = (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz;
+	// What stands up the poles comes down with them.
+	vec3 o = (MODEL_MATRIX * vec4(VERTEX.x, VERTEX.y * smoothstep(.2, .9, lohe.x), VERTEX.z, 1.)).xyz;
 	vec3 auf = normalize(mix(vec3(0., 1., 0.), MODEL_MATRIX[1].xyz / max(mass, .001), lohe.z));
 	vec2 zug = wind * lohe.y;
 	float kraft = length(zug), nass = regen * lohe.y;

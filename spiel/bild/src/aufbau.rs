@@ -771,6 +771,8 @@ impl Aufbauten {
                 }
                 for r in &mut s.rauch {
                     r.set_amount_ratio(0.2 + 0.8 * s.holz);
+                    // It rises from where the flames end.
+                    r.set_position(Vector3::UP * 2.4 * s.holz);
                 }
             }
             if let Some(f) = &mut s.feuer {
