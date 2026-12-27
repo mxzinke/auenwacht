@@ -419,7 +419,7 @@ impl Welt {
             || self.vergessenes(m, p)
             || self.markt_plan(Ware::last, true, p)
             || self.stand_fuellen(p)
-            || self.holzruecken(m, Stamm.last(), p)
+            || !self.bau_ruht() && self.holzruecken(m, Stamm.last(), p)
             || self.bauhilfe(m, p)
             || self.schuerfer_plan(m, p)
         {
@@ -488,6 +488,13 @@ impl Welt {
         }
         // Fences and the garden bed are for idle hands, one's own yard first.
         heim.is_some() && self.hof_plan(m, p, heim) || self.hof_plan(m, p, None)
+    }
+    /// Everything lies ready at a site and nobody works there. One goes there first, the others may fetch trunks from the far wood.
+    fn bau_ruht(&self) -> bool {
+        let dran = |id: u32| self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id)));
+        self.bauten.iter().any(|b| {
+            !b.fertig() && !b.abriss && !b.art.wehr() && b.kirche.is_none() && b.fortschritt < b.deckel() && !dran(b.id) && self.erreichbar(b) && self.zu_roden(b).next().is_none()
+        })
     }
     /// Some workshop always waits for something, so two logs at the rim of the valley would lie there for ever.
     fn vergessenes(&self, m: &Mensch, p: &mut Plan) -> bool {
