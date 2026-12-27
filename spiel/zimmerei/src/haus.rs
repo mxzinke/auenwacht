@@ -185,6 +185,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     bau.treppe = Some(treppe(w, x, t, sockel));
     let schlot = achse * (if links { -1.15 } else { 1.15 }) + Y * (traufe + spannweite * k * 0.5 + 0.75) - achse.kreuz(Y) * (first * 0.24);
     dorf::kamin(w, bau, schlot, 0.74);
+    w.lokal(X * 0., achse, |w| form.kragen(w, V(schlot.punkt(achse), 0., schlot.punkt(achse.kreuz(Y))), 0.74, s));
     let licht = V(x - x.signum() * 0.74, 2.5 + sockel, t / 2. + 0.16);
     dorf::lampe(w, bau, licht);
     if mit_vordach {
@@ -498,7 +499,9 @@ pub fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { hal
     let tief = (spitze + 0.3) / k + 0.1;
     let mitte = w.ursprung;
     w.ursprung = mitte - w.achse.kreuz(Y) * (tief * 0.5 - 0.08);
-    Dach::neu(a * 2. - 0.06, tief, h + 0.03, kd).weit(0.36, 0.26).gaube().decke(w, s, c);
+    let klein = Dach::neu(a * 2. - 0.06, tief, h + 0.03, kd).weit(0.36, 0.26).gaube();
+    klein.decke(w, s, c);
     w.achse = u;
     w.ursprung = m;
+    Dach::neu(b, 9., TRAUFE, k).weit(0.62, 0.36).kehlen(w, &klein, V(r * b * aussen, TRAUFE + b * (0.5 - aussen) * k + 0.21, laengs), r);
 }

@@ -32,10 +32,20 @@ varying float hoehe;
 #include "res://natur/gestein.gdshaderinc"
 #include "res://natur/sonne.gdshaderinc"
 
-#include "fahne.gdshaderinc"
+#include "res://shader/fahne.gdshaderinc"
 void vertex() {
 	ort=VERTEX;
-	if(UV2.y==6. && UV.x>=1950.) {
+	if(UV2.y==6. && UV.x<-900.) {
+		// Washing on the line (Werk::haengt). UV.y tells how far below the line, each piece swings for itself.
+		float u=UV.y*2., x=UV.x*2.+4000., nr=floor(x/10.);
+		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		float kraft=clamp(length(wind),.25,1.8);
+		w*=kraft/max(length(w),.001);
+		float a=TIME*(1.9+.23*nr)+nr*2.1+MODEL_MATRIX[3].x, b=(x-nr*10.)*4.4-TIME*5.3+nr;
+		vec2 q=w*u*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
+		VERTEX.xz+=q;
+		VERTEX.y+=dot(q,q)/max(2.*u,.05);
+	} else if(UV2.y==6. && UV.x>=1950.) {
 		// A ribbon on the maypole. It hangs by its upper end, UV.y tells how far down.
 		float u=UV.y*2., nr=floor((UV.x-1999.)/5.);
 		vec2 w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
@@ -63,6 +73,18 @@ void vertex() {
 		// One plant of a flower box.
 		if(fract(floor((UV.x-497.5)/5.)*.618+.07)>=bluete) VERTEX=vec3(0.);
 	} else if(UV2.y==6. && weht(UV.x)) wehe(UV.x,UV.y,wind,MODEL_MATRIX,VERTEX,NORMAL);
+	else if(UV2.y==7. && UV.x<-900.) {
+		// A weathercock (Werk::windfahne): u and v say how far this corner is from the pin. He looks into the wind,
+		// jerks in the gusts, and when there is hardly any he does not know where to look.
+		vec2 ab=vec2(UV.x+2000.,UV.y)*2., w=(vec4(wind.x,0.,wind.y,0.)*MODEL_MATRIX).xz;
+		float kraft=length(w), uhr=TIME+MODEL_MATRIX[3].x*3.7;
+		float a=.30*sin(uhr*.23)/(1.+2.5*kraft*kraft)+(.05+.06*min(kraft,2.2))*(sin(uhr*1.3)*sin(uhr*.41)+.35*sin(uhr*4.7)*sin(uhr*.9));
+		vec2 d=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*(-w/max(kraft,.001));
+		mat2 m=mat2(d,vec2(-d.y,d.x));
+		VERTEX.xz+=m*ab-ab;
+		NORMAL.xz=m*NORMAL.xz;
+		TANGENT.xz=m*TANGENT.xz;
+	}
 	if (UV2.x > fortschritt + 0.0005) {
 		VERTEX = vec3(0.0);
 	}
@@ -79,6 +101,7 @@ void fragment() {
 	SEITE
 	vec3 uv = vec3(UV, floor(UV2.y + .5));
 	vec3 ton = vec3(1.);
+	if (UV.x<-900.) uv.xy=ort.xy*.5;
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
 		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);
@@ -145,7 +168,15 @@ void fragment() {
 	if (uv.z==6. && weht(UV.x)) farbe=texture(bild,uv).rgb*fahnenfarbe(UV,COLOR.rgb*3.);
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
-	float frei = step(schirm, ort.y)*step(.475,COLOR.a), feucht = nass * frei;
+	float frei = step(.475,COLOR.a);
+	// Trodden ground (Werk::zertreten) has no hard edge under the eaves: snow and rain drift in a little way.
+	bool getreten = uv.z==7. && UV.y>=450.;
+	if (getreten) {
+		schatten = 1.;
+		frei = nass+schnee>0. ? smoothstep(.25,.55,COLOR.a+.45*(texture(bild,vec3(ort.xz*.31,2.)).r-.5)) : 1.;
+	}
+	frei *= step(schirm, ort.y);
+	float feucht = nass * frei;
 	float weiss = 0.;
 	if (schnee>0.) {
 		weiss = schnee * frei * smoothstep(0.35, 0.6, oben);
@@ -166,7 +197,7 @@ void fragment() {
 			weiss*=clamp(.83+.12*naht+.15*drift,.79,1.);
 			// Even a full cover has slid off here and there: a house stays known by the colour of its roof.
 			float halt=.62*texture(bild,vec3(ort.xz*.052+ort.y*.06,2.)).r+.28*drift+.14*luv+.07*naht+.15*flocken;
-			weiss*=1.-.94*(1.-smoothstep(.42,.445,halt));
+			weiss*=1.-.94*(1.-smoothstep(HALT,HALT+.03,halt));
 			// Under a closed cover there is no rime to work out.
 			if (schnee<.98) {
 				// The first frost is rime: it sits on lips and ridges and on the weather side, in patches with clean tiles between.
@@ -187,7 +218,7 @@ void fragment() {
 			weiss=mix(weiss/schnee*.9*smoothstep(.98-schnee,1.14-schnee,sitz),weiss,smoothstep(.72,.98,schnee));
 		}
 		// Trodden ground (platz::fleck): the hooves bring the earth up through the snow.
-		if (uv.z==7. && UV.y>=450.) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
+		if (getreten) weiss*=.55+.43*smoothstep(.34,.62,texture(bild,vec3(ort.xz*.27,2.)).r);
 	}
 	if (russ.w>.0) {
 		float rand=texture(bild,vec3(ort.xz*.21+ort.y*.13,2.)).r*1.6+texture(bild,vec3(ort.zx*.9+ort.y*.4,2.)).r*.5;

@@ -136,13 +136,22 @@ pub(super) fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser
     } else {
         g.platz
     };
-    let ziel = match naechster {
+    let stelle = |k: i32| match k {
         -2 => fuss,
         -1 => traufe,
         k => plaetze[k as usize].0,
     };
+    let ziel = stelle(naechster);
     let weg = ziel - g.ort;
-    let schritt = if auf { STEIGT } else { KLETTERT } * dt;
+    // The rules know the way down a thatched roof only roughly: a little faster, and he is down when they say so.
+    let eile = match m.plan.front() {
+        Some(Tun::Tu(Haltung::Absteigen, t, _)) if m.seit < *t => {
+            let rest = weg.length() + (-1..=naechster).map(|k| stelle(k).distance_to(stelle(k - 1))).sum::<f32>();
+            (rest / (t - m.seit) / KLETTERT).clamp(1., 1.15)
+        }
+        _ => 1.,
+    };
+    let schritt = if auf { STEIGT } else { KLETTERT * eile } * dt;
     let da = weg.length() <= schritt.max(0.004);
     if da {
         (g.ort, g.platz) = (ziel, naechster);
