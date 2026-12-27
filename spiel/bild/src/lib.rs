@@ -4,6 +4,7 @@
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod abdruck;
 mod ablage;
+mod akku;
 mod aufbau;
 mod auftritt;
 mod beobachten;
@@ -166,8 +167,8 @@ struct Spiel {
     vorhang: Option<vorhang::Vorhang>,
     auftritt: Option<auftritt::Auftritt>,
     dunkel: Option<dunkel::Dunkel>,
-    /// Back at the title evening falls over the village one comes from.
-    abend: bool,
+    /// Back at the title the night runs out over the village one comes from. From then on it stays day.
+    tagt: bool,
     sanft: bool,
     /// What one was at when a slip led away from it.
     rueckweg: Option<spiel::rueckweg::Rueckweg>,
@@ -208,7 +209,6 @@ struct Spiel {
     zeichenfaden: bool,
     /// He reads out the year by himself, and there is one to read.
     jahresblatt: bool,
-    kenner: bool,
     neues_jahr: bool,
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
@@ -293,7 +293,8 @@ struct Spiel {
     will: Option<(tafel::Vorsatz, f32)>,
     /// The game says goodbye, and at what time it closes.
     abschied: Option<f32>,
-    fortgeschritten: bool,
+    /// The page of the settings that was open last.
+    reiter: usize,
     /// The house the axe pointed at last, and when: a double click is one click.
     axt: (u32, f32),
     schrift: usize,
@@ -355,7 +356,7 @@ impl INode3D for Spiel {
             vorhang: None,
             auftritt: None,
             dunkel: None,
-            abend: false,
+            tagt: false,
             sanft: false,
             vorgelesen: None,
             merkzettel: String::new(),
@@ -388,7 +389,6 @@ impl INode3D for Spiel {
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
             zeichenfaden: zeichenfaden::gewaehlt(),
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
-            kenner: false,
             neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
@@ -435,7 +435,7 @@ impl INode3D for Spiel {
             frage: None,
             will: None,
             abschied: None,
-            fortgeschritten: false,
+            reiter: 0,
             axt: (0, -9.),
             schrift: einstellung("bild", "schrift").unwrap_or(0.) as usize,
             grafik: einstellung("bild", "grafik").unwrap_or(2.) as usize,
@@ -593,6 +593,8 @@ impl INode3D for Spiel {
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,
+                    "einstellungen" => Blatt::Einstellungen,
+                    "tal" => Blatt::Tal,
                     "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })
@@ -654,8 +656,6 @@ impl Spiel {
         self.fundbuero.leihe(&mut self.teile)
     }
 }
-/// Who has brought a village to its eighth day may build ahead in the next one.
-const KENNERTAG: u32 = 8;
 
 /// The number of a valley, to the last digit: it goes into the thousands of millions, and the next one is another valley.
 fn saatzahl(s: &str) -> Option<u64> {

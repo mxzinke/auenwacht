@@ -240,7 +240,7 @@ impl Werk {
         v
     }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.
-    pub(super) fn taeler(&self, saat: u64, kenner: bool) -> Gd<VBoxContainer> {
+    pub(super) fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
         let mut z = self.zeile(18);
         for saat in regeln::tal::Talart::angebot(saat) {
@@ -273,19 +273,9 @@ impl Werk {
             z.add_child(&r);
         }
         v.add_child(&z);
-        let mut z = self.zeile(18);
-        z.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-        z.add_child(&self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln));
-        let mut k = self.zeile(8);
-        let hinweis = if kenner {
-            "An: Du baust vom ersten Tag an alles, was der Rang erlaubt. Wendelin rät nur."
-        } else {
-            "Aus: Eins nach dem anderen, Wendelin führt dich. An: gleich alles bauen, was der Rang erlaubt."
-        };
-        k.add_child(&self.knopf(bild("knopf", "bauen"), 46., kenner, hinweis, Wunsch::Kenner));
-        k.add_child(&self.schalter("Ich kenne das", 220., kenner, hinweis, Wunsch::Kenner));
-        z.add_child(&k);
-        v.add_child(&z);
+        let mut b = self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln);
+        b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        v.add_child(&b);
         v
     }
     /// Who made it, and under which licence.
@@ -294,31 +284,94 @@ impl Werk {
         rolle.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
         let mut v = self.stapel(18);
         v.set_custom_minimum_size(Vector2::new(BLATTBREITE - ROLLBALKEN, 0.));
-        let godot = Engine::singleton().get_license_text().to_string();
-        let lies = |n: &str| {
-            godot::tools::GFile::open(&format!("res://lizenzen/{n}.txt"), file_access::ModeFlags::READ)
-                .ok()
-                .and_then(|mut f| f.read_as_gstring_entire().ok())
-                .map_or(String::new(), |t| t.to_string())
-        };
-        let kurz = "Spielwerk: Godot, dazu Rust über gdext (MPL 2.0, github.com/godot-rust/gdext)\nKörper der Menschen: nach MakeHuman, CC0\nInstrumente: Versilian Studios, CC0\nRufe: Qwen3-TTS\nSchriften: Alegreya, Source Sans 3".to_string();
-        for (t, text) in [
-            ("Auenwacht", kurz),
-            ("Klänge", lies("Klang")),
-            ("Godot", godot),
-            ("Auenwacht: Lizenz", lies("Auenwacht")),
-            ("Alegreya", lies("Alegreya")),
-            ("Source Sans 3", lies("SourceSans3")),
-            ("Rust", lies("Rust")),
-        ] {
-            v.add_child(&self.titel(t, 26, false));
-            // One label per paragraph block keeps long texts quick.
-            for stueck in text.split("\n\n") {
-                v.add_child(&self.satz(stueck.trim(), 16, (BLATTBREITE - ROLLBALKEN - 20.) / SCHRIFT.get()));
-            }
+        let innen = BLATTBREITE - ROLLBALKEN;
+        let mut oben = self.stapel(2);
+        for (t, px) in [("Auenwacht", 34), ("Ein freies Spiel. Der ganze Quelltext liegt offen auf github.com/mxzinke/auenwacht", 17)] {
+            let mut l = if px > 20 { self.titel(t, px, false) } else { self.text(t, px, false) };
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            oben.add_child(&l);
         }
+        v.add_child(&oben);
+        let mut g = self.raster(2, 12);
+        let breit = (innen - 12.) / 2.;
+        for (icon, was, wer, dazu) in [
+            ("plausch", "Wendelins Stimme", "ElevenLabs", "Gesprochen von „Callum“, einer künstlichen Stimme. elevenlabs.io"),
+            ("fest", "Rufe und Jubel", "Qwen3-TTS", "Künstliche Stimmen, die keinem Menschen gehören"),
+            ("musik", "Musik", "Eigene Stücke", "Gespielt auf Instrumenten von Versilian Studios"),
+            ("ton", "Klänge", "Gravity Sound, Work With Sounds", "Felix Blume, Diana Tudor, Piotrek Zyla und viele mehr. Alle stehen unten bei den Lizenzen"),
+            ("leute", "Menschen", "MakeHuman", "Ihre Körper sind nach diesem freien Modell geformt"),
+            ("buch", "Schriften", "Alegreya, Source Sans 3", "Von Huerta Tipográfica und von Adobe"),
+            ("bauen", "Technik", "Godot und Rust", "Verbunden durch gdext, godot-rust.github.io"),
+        ] {
+            let mut r = self.rahmen("sprechblase", 12.);
+            r.set_custom_minimum_size(Vector2::new(breit, 0.));
+            let mut z = self.zeile(14);
+            z.add_child(&self.bild(bild("knopf", icon), 44., ""));
+            let mut s = self.stapel(0);
+            s.add_child(&self.text(was, 15, false));
+            s.add_child(&self.titel(wer, 21, false));
+            s.add_child(&self.satz(dazu, 15, (breit - 90.) / SCHRIFT.get()));
+            z.add_child(&s);
+            r.add_child(&z);
+            g.add_child(&r);
+        }
+        v.add_child(&g);
+        let mut l = self.stapel(8);
+        l.add_child(&self.titel("Lizenzen", 24, false));
+        for (t, wie, datei) in [
+            ("Auenwacht", "MIT", "Auenwacht"),
+            ("Klänge und Stimmen", "CC BY, gemeinfrei", "Klang"),
+            ("Godot", "MIT", ""),
+            ("Rust und seine Bausteine", "MIT, Apache 2.0, MPL 2.0", "Rust"),
+            ("Alegreya", "SIL Open Font License", "Alegreya"),
+            ("Source Sans 3", "SIL Open Font License", "SourceSans3"),
+        ] {
+            l.add_child(&self.lizenz(t, wie, datei, innen));
+        }
+        v.add_child(&l);
         rolle.add_child(&v);
         (rolle, v.upcast())
+    }
+    /// One line; a click unrolls the text below it. It is only read then, for some of them are long.
+    fn lizenz(&self, t: &str, wie: &str, datei: &'static str, breit: f32) -> Gd<VBoxContainer> {
+        let mut v = self.stapel(6);
+        let mut z = self.zeile(12);
+        let mut pfeil = self.bild(bild("knopf", "rechts"), 22., "");
+        pfeil.set_pivot_offset(Vector2::splat(11.));
+        z.add_child(&pfeil);
+        let mut l = self.titel(t, 19, false);
+        l.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        z.add_child(&l);
+        z.add_child(&self.text(wie, 15, false));
+        let mut b = self.zeilenknopf(&mut z, breit, Wunsch::Sag(String::new()));
+        b.hinweis("Lizenz lesen");
+        v.add_child(&b);
+        let (werk, mut unten) = (self.clone(), v.clone());
+        b.signals().pressed().connect(move || {
+            if let Some(mut s) = unten.try_get_node_as::<Control>("text") {
+                let zu = s.is_visible();
+                s.set_visible(!zu);
+                pfeil.set_rotation(if zu { 0. } else { std::f32::consts::FRAC_PI_2 });
+                return;
+            }
+            pfeil.set_rotation(std::f32::consts::FRAC_PI_2);
+            let text = if datei.is_empty() {
+                Engine::singleton().get_license_text().to_string()
+            } else {
+                godot::tools::GFile::open(&format!("res://lizenzen/{datei}.txt"), file_access::ModeFlags::READ)
+                    .ok()
+                    .and_then(|mut f| f.read_as_gstring_entire().ok())
+                    .map_or(String::new(), |t| t.to_string())
+            };
+            let mut s = werk.stapel(10);
+            s.set_name("text");
+            // One label per paragraph block keeps long texts quick.
+            for stueck in text.split("\n\n") {
+                s.add_child(&werk.satz(stueck.trim(), 15, (breit - 20.) / SCHRIFT.get()));
+            }
+            unten.add_child(&s);
+        });
+        v
     }
     /// The name in the evening sky and a few boards beside it. The town behind is the picture.
     pub(super) fn titelblatt(&self, gross: Vector2) -> Gd<Control> {

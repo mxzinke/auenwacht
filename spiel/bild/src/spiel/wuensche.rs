@@ -101,11 +101,10 @@ impl Spiel {
                         | Wuerfeln
                         | Ende
                         | Fenster(_)
-                        | Fortgeschritten
+                        | Reiter(_)
                         | Jahresblatt
                         | Vogt
                         | Zeichenfaden
-                        | Kenner
                         | Ton(_)
                         | Musik(_)
                         | Stimmen(_)
@@ -113,6 +112,7 @@ impl Spiel {
                         | Blut
                         | Beben
                         | Wischen
+                        | Akku
                         | Schrift(_)
                 )
             });
@@ -329,18 +329,13 @@ impl Spiel {
                         self.schlage_auf();
                     }
                     self.blatt = if self.blatt == b { None } else { b };
-                    if self.blatt == Some(Blatt::Tal) {
-                        // Whoever has seen a village through a week knows the trade, unless he says otherwise.
-                        let schon = || ablage().belegt().into_iter().filter_map(|i| ablage().kopf(i)).any(|k| k.tag + 1 >= KENNERTAG);
-                        self.kenner = einstellung("spiel", "kenner").map_or_else(schon, |k| k > 0.5);
-                    }
                     self.gruppe = self.gruppe.filter(|_| b.is_none());
                     if b == Some(Blatt::Titel) && self.partie == Partie::Eigene {
                         // From here on it only lives in the picture.
                         (self.partie, self.verzichtet) = (Partie::Abgelegt, false);
-                        self.abend = self.sanft;
-                        // The evening comes down on the village as it is, and brings no weather of its own.
-                        if let Some(t) = self.teile.as_mut().filter(|_| self.abend) {
+                        self.tagt = self.sanft;
+                        // The village stays as it is, and the morning brings no weather of its own.
+                        if let Some(t) = self.teile.as_mut().filter(|_| self.tagt) {
                             t.natur.halte_wetter(Some(&self.welt));
                         }
                     }
@@ -442,15 +437,10 @@ impl Spiel {
                     let p = profil::lade("Tal würfeln");
                     let mut welt = self.hole_neues(saat);
                     drop(p);
-                    welt.kenner = self.kenner;
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
                     // The menu changes it.
                     welt.name = texte::ortsname(saat).into();
                     self.beginne(welt, Partie::Eigene, |_| ());
-                }
-                Wunsch::Kenner => {
-                    self.kenner = !self.kenner;
-                    merke("spiel", "kenner", self.kenner as u8 as f32);
                 }
                 Wunsch::Wuerfeln => {
                     // Seven steps on, still divisible: the gentle valley stays the first.
@@ -535,6 +525,7 @@ impl Spiel {
                     merke("bild", "beben", !will("beben") as u8 as f32);
                     self.einrichten();
                 }
+                Wunsch::Akku => merke("bild", "akku", !akku_schonen() as u8 as f32),
                 Wunsch::Wischen => {
                     merke("bild", "wischt_nah", !wischt_nah() as u8 as f32);
                     self.einrichten();
@@ -558,7 +549,10 @@ impl Spiel {
                     self.stelle_fenster(i);
                     merke("bild", "fenster", i as f32);
                 }
-                Wunsch::Fortgeschritten => self.fortgeschritten = !self.fortgeschritten,
+                Wunsch::Reiter(i) => {
+                    self.reiter = i;
+                    laut = "seite";
+                }
                 Wunsch::Ende => {
                     if !self.verlasse(Anlass::Beenden, &w) {
                         continue;

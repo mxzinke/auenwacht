@@ -46,10 +46,6 @@ impl Spiel {
         let Some(i) = self.tisch().wohin(warum) else { return Ok(false) };
         let schont = if let Anlass::Laden(j) = warum { Some(j) } else { None };
         ablage().sichere(i, &self.welt, &self.blickzettel(), schont)?;
-        // Noted once, for the saves are written over.
-        if self.welt.tag() + 1 >= KENNERTAG && einstellung("spiel", "kenner").is_none() {
-            merke("spiel", "kenner", 1.);
-        }
         Ok(true)
     }
     /// Before anything that takes the village off the table. False: it could not be saved, the player stays in it and is asked.

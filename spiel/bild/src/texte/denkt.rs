@@ -5,7 +5,7 @@ use super::*;
 pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     // What cannot be at this time of the year does not come to anybody's mind.
     let aus = |x: &[&'static str]| {
-        let x = regeln::natur::passende(x, welt.zeit);
+        let x = regeln::natur::passende(x, welt.uhr());
         x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string()
     };
     if m.tot.is_some() {

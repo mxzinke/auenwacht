@@ -279,7 +279,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let was = match z.was {
             Zierde::Laterne => Zier::Laterne,
             Zierde::Bank => Zier::Bank,
-            Zierde::Blumen if Natur::Blumen.zeit_im_jahr(welt.zeit) => Zier::Blumenzuber,
+            Zierde::Blumen if Natur::Blumen.zeit_im_jahr(welt.uhr()) => Zier::Blumenzuber,
             Zierde::Blumen => Zier::Tannenzuber,
             Zierde::Prellstein => Zier::Prellstein,
             Zierde::Zaun => Zier::Flechtzaun,
@@ -629,7 +629,7 @@ impl Aufbauten {
         };
         for (name, [x, y, z], dreh, kipp, mass) in dinge {
             // Apples keep in the straw until the new year. After that there are turnips.
-            let name = if name == "apfelkorb" && !Natur::Apfel.zeit_im_jahr(welt.zeit) { "ruebenbund" } else { name };
+            let name = if name == "apfelkorb" && !Natur::Apfel.zeit_im_jahr(welt.uhr()) { "ruebenbund" } else { name };
             let Some(mesh) = geraet(name) else { continue };
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&mesh);

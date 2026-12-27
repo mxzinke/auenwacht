@@ -25,6 +25,10 @@ pub(crate) fn volle_kanten() -> bool {
 fn vergroessert() -> bool {
     landschaft::vorab::raeumlich_moeglich() && !volle_kanten()
 }
+/// Without a cable half the pictures are enough, and the battery lasts nearly twice as long.
+pub(crate) fn akku_schonen() -> bool {
+    einstellung("bild", "akku").unwrap_or(1.) > 0.5
+}
 /// Two fingers zoom like a wheel instead of moving the map.
 pub(crate) fn wischt_nah() -> bool {
     einstellung("bild", "wischt_nah").unwrap_or(0.) > 0.5

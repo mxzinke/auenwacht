@@ -1,6 +1,8 @@
 //! One picture after the other: wishes, rules, camera, valley, people, panels, in this order.
 use crate::*;
 
+/// The hours at which the title may stay as it is.
+const TITELTAG: std::ops::Range<f32> = 8.5..17.6;
 impl Spiel {
     pub(crate) fn naechstes_bild(&mut self, dt: f64) {
         if self.feierabend {
@@ -77,6 +79,8 @@ impl Spiel {
             12
         } else if !da || tempo == 0. && self.still > 1.5 {
             20
+        } else if akku_schonen() && akku::zehrt() {
+            30
         } else {
             0
         };
@@ -91,13 +95,20 @@ impl Spiel {
         if let Some(b) = &mut self.beobachter {
             b.messen(&self.welt, &t.leute, dt * tempo);
         }
-        if self.abend {
-            // The sun goes down in two breaths, then one window after the other. The village itself lies on the shelf already.
+        if self.tagt {
+            // Whoever leaves by night sees the morning come in two or three breaths. The village itself lies on the shelf already.
             let h = self.welt.stunde();
-            self.abend = titel && (5. ..23.).contains(&h);
-            let je = if h < 20.4 { 7.5 * ((20.9 - h) / 1.8).clamp(0.3, 1.) } else { 0.42 };
-            self.welt.zeit += (dt * je) as f64 * regeln::TAG as f64 / 24.;
-            self.leute_zeit = self.welt.zeit;
+            self.tagt = titel && !TITELTAG.contains(&h);
+            if self.tagt {
+                let noch = (TITELTAG.start - h).rem_euclid(24.);
+                self.welt.zeit += (dt * (noch * 1.6).clamp(0.6, 6.)) as f64 * regeln::TAG as f64 / 24.;
+                self.leute_zeit = self.welt.zeit;
+            }
+        }
+        // Behind the title sun, weather and calendar stand still for as long as somebody looks, and everybody goes on with his work.
+        let steht = titel && self.sanft && !self.tagt && self.vermesser.is_none() && self.partie != ablage::Partie::Eigene;
+        if steht != self.welt.steht.is_some() {
+            self.welt.steht = steht.then_some(self.welt.zeit);
         }
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;

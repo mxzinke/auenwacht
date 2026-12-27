@@ -35,7 +35,7 @@ pub fn hausbild(a: Art) -> Zeichen {
 }
 /// Not the same joke every day.
 fn heute(welt: &Welt, worte: &[&str]) -> String {
-    texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.zeit)).to_string()
+    texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.uhr())).to_string()
 }
 /// Reason and remedy in one bubble. Two punch lines are one too many: a long one loses the weaker.
 fn dazu(grund: &str, r: &Rat) -> String {
