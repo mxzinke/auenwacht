@@ -289,7 +289,8 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         _ => None,
     }) {
         for (k, [x, y, z]) in zimmerei::zuberplaetze(form).into_iter().enumerate() {
-            let hoch = Some(welt.land.y(b.ort) + y);
+            // On the floor of the house, which is not always the ground in its middle.
+            let hoch = Some(crate::haeuser::boden(welt, b.art, b.ort, b.dreh) + y);
             // Whoever plants asters takes the tulips out: another season is another tub.
             let id = 18 << 40 | (b.id as u64) << 8 | (k as u64) << 4 | zuber as u64 % 16;
             v.push((id, Soll { was: Was::Zier(zuber), saat: k as u64, ort: b.welt([x, z]), dreh: b.dreh + k as f32, zeit: 2., bis: 1., hoch }));
