@@ -380,6 +380,8 @@ impl Welt {
         let m = s.was.mass();
         self.land.y(s.ort) > 0.2
             && !self.land.ist_fels(s.ort)
+            // Nobody lays boards over the trough of the pigs.
+            && (s.was != Tenne || !s.drin(b.welt(b.sautrog()), 0.9))
             && Land::feld(s.ort).is_some()
             // Round the well there is room to stand.
             && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
@@ -609,20 +611,23 @@ impl Bau {
                 (s.dreh - dreh).sin().abs() < 0.35 && (d[0] * si + d[1] * c).abs() < 1.15 && (d[0] * c - d[1] * si).abs() < l / 2. + 0.3
             })
     }
-    /// The two missing panels in the front fence form the gate.
+    /// Where the pigs of this farm are fed, before the house.
+    pub fn sautrog(&self) -> Ort {
+        [-2.9, self.art.plan().mass[1] * 0.5 + 1.75]
+    }
+    /// The gate is in the middle of the front and as wide as two panels.
     pub(crate) fn feldzaun(&self) -> [(Ort, f32, Ort); 7] {
         let [w, t] = self.art.plan().mass.map(|x| x * 0.5 - 0.078);
         let quer = self.dreh + std::f32::consts::FRAC_PI_2;
         let n = (self.art.plan().mass[0] / 2.) as u32;
         let feld = 2. * w / n as f32;
-        let versatz = if n % 2 == 0 { 0. } else { feld * 0.5 };
-        let (links, rechts) = (w - feld - versatz, w - feld + versatz);
+        let halb = w - feld;
         [
             (self.welt([0., -t]), self.dreh, [2. * w, 0.16]),
             (self.welt([-w, 0.]), quer, [2. * t, 0.16]),
             (self.welt([w, 0.]), quer, [2. * t, 0.16]),
-            (self.welt([links * 0.5 - w, t]), self.dreh, [links, 0.16]),
-            (self.welt([w - rechts * 0.5, t]), self.dreh, [rechts, 0.16]),
+            (self.welt([halb * 0.5 - w, t]), self.dreh, [halb, 0.16]),
+            (self.welt([w - halb * 0.5, t]), self.dreh, [halb, 0.16]),
             (self.welt([-1.945, t - 0.97]), quer, [1.931, 0.16]),
             (self.welt([1.945, t - 0.97]), quer, [1.931, 0.16]),
         ]

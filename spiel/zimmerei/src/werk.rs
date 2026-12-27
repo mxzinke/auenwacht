@@ -300,6 +300,20 @@ impl Werk {
             n.uv[vorher..].iter_mut().for_each(|u| u[1] += WISCH);
         }
     }
+    /// What holds no snow on its sides: earth that is warm from within melts nearly all of it, loose hay carries it only on top
+    /// and is no roof with courses (haus.gdshader).
+    pub fn geschuettet(&mut self, s: Stoff, was: impl FnOnce(&mut Werk)) {
+        let gleich = |n: &Netz| n.stoff == s || s == Erde && n.stoff == Eisen;
+        let vorher = self.netze.iter().find(|n| gleich(n)).map_or(0, |n| n.uv.len());
+        was(self);
+        if let Some(n) = self.netze.iter_mut().find(|n| gleich(n)) {
+            n.uv[vorher..].iter_mut().for_each(|u| u[1] -= WISCH);
+        }
+    }
+    /// The open water of a trough: it moves (haus.gdshader).
+    pub fn wasser(&mut self, was: impl FnOnce(&mut Werk)) {
+        self.geschuettet(Erde, |w| w.geschuettet(Erde, |w| w.geschuettet(Erde, was)));
+    }
     /// Iron on a pin at `p` that turns into the wind, +X first, whatever stands below it. Each corner carries how far it is
     /// from the pin instead of its place in the picture, haus.gdshader does the rest.
     pub fn windfahne(&mut self, p: V, bauen: impl FnOnce(&mut Werk)) {

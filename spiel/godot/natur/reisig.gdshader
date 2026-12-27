@@ -11,6 +11,7 @@ void fragment() {
     } else {
         vec3 c=COLOR.rgb*texture(borke,UV*vec2(2.,1.)).rgb*1.9;
         if (COLOR.r>.75) c*=.5;
+        c*=1.-.36*nass;
         farbe=vec4(c,1.);
     }
     ALBEDO=mond(farbe.rgb)*einfall;
