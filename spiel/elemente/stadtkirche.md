@@ -59,7 +59,7 @@ Bei der Arbeit zusehen, Stand kirche-frei-turm ohne `uhr`: `bis Kneten @ -88 -14
 | Wind | Fahnen und Wetterhahn, die Last am Seil pendelt von selbst | zustaende |
 | Jahreszeit | Gebaut wird das ganze Jahr. In den Kübeln am Portal blüht es im Sommer | zustaende |
 | Uhrzeit | Nachts leuchten Fenster, Rosette und das Glas über der Tür, vor dem Portal liegt Licht. An der Hütte und am Portal brennen Laternen | zustaende |
-| Nachbarn | Niemand geht durch Hütte, Rad und Kalkgrube. Das Glöckchen löst am Mittag die Glocke der Burg ab | b1, vorn |
+| Nachbarn | Niemand geht durch Hütte, Rad und Kalkgrube. Das Glöckchen löst mittags und abends die Glocke der Burg ab und läutet auch dann, wenn am Glockenturm jemand zieht. Läuten die großen Glocken, bleibt der Glockenturm zu diesen Stunden still | b1, vorn |
 
 ## Offen
 - Während der Turm wächst, verschwinden Besucher im offenen Bogen ohne Tür. Vorschlag: die Bretterwand mit ihrer Tür in den Turmbogen setzen.
