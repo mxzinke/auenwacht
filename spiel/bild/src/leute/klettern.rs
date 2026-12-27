@@ -14,6 +14,8 @@ pub(super) struct Dachgang {
 pub(super) enum Oben {
     Nein,
     Klettert,
+    /// On the ladder of a scaffold with empty hands: the crane brings the stones.
+    Leiter,
     Steht,
     /// On the boards of the scaffold, upright before a wall.
     Mauert,
@@ -117,7 +119,13 @@ pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Hae
     g.blick = if leiter { hin } else { zur };
     let neigt = if leiter { 72f32.to_radians() - (o.y - u.y).atan2(Vector2::new(o.x - u.x, o.z - u.z).length()) } else { 0. };
     f.neigt += (neigt - f.neigt).clamp(-1.8 * schritt / 0.45, 1.8 * schritt / 0.45);
-    Some(if da && naechster == soll && soll == 0 { Oben::Mauert } else { Oben::Klettert })
+    Some(if da && naechster == soll && soll == 0 {
+        Oben::Mauert
+    } else if b.abschnitt() == Some(regeln::kirche::Abschnitt::Dach) {
+        Oben::Klettert
+    } else {
+        Oben::Leiter
+    })
 }
 /// Along the ladder and over the roof, at the pace the movement was made for.
 pub(super) fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) -> Oben {

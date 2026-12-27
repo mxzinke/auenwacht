@@ -10,7 +10,7 @@ mod geruest;
 mod steine;
 pub(crate) use geruest::ruestung;
 use geruest::*;
-pub use geruest::{TRETRAD, TRITT, ausleger, glaskiste, kranlast, kranseil, tretrad};
+pub use geruest::{TRETRAD, TRITT, ausleger, glaskiste, kranlast, kranseil, tretrad, werkstein};
 use steine::*;
 
 pub const MASS: [f32; 2] = [15., 22.];
@@ -41,6 +41,10 @@ const RADIUS: f32 = 1.72;
 const PFORTE: V = V(0.3, 0.08, TH + 0.19);
 /// The west door: half its width and how high its leaves are.
 const TOR: (f32, f32) = (0.98, 1.72);
+/// The gallery of the high tower.
+const GANG: f32 = 9.2;
+/// Middle of the sundial, between two ledges.
+const SONNENUHR: f32 = 6.;
 /// The hat of the tower.
 const HUT: f32 = 4.4;
 /// Dark blue slate for the few roofs that shall be blue.
@@ -281,7 +285,7 @@ fn grundstein(w: &mut Werk, bau: &mut Bau) {
     }
     // The stone itself lies in the corner of the choir, and everybody may touch it.
     w.lokal(V(CS + 0.35, 0.2, LH - 0.45), X, |w| {
-        w.block(0.72, Erde, WERKSTEIN * 1.12, Y * 0.22, V(0.95, 0.6, 0.7));
+        w.block(0.72, Erde, WERKSTEIN * 1.12, Y * 0.02, V(0.95, 1., 0.7));
         if w.nah {
             w.block(0.73, Erde, WERKSTEIN, Y * 0.54, V(1.03, 0.07, 0.78));
             for (m, u) in [(Z * 0.352, X), (X * 0.477, -Z)] {
@@ -350,10 +354,11 @@ fn huette(w: &mut Werk, bau: &mut Bau) {
         }
         for (i, z) in [-1.45, -0.05, 1.35].into_iter().enumerate() {
             let m = V(-0.35, 0., z);
-            w.block(0.93, Balken, EICHE, m + Y * 0.24, V(0.52, 0.5, 0.6));
-            w.block(0.935, Brett, HOLZ * 0.8, m + Y * 0.53, V(0.8, 0.09, 0.84));
+            // Low, so that the top of every stone lies where chisel and mallet meet.
+            w.block(0.93, Balken, EICHE, m + Y * 0.14, V(0.52, 0.32, 0.6));
+            w.block(0.935, Brett, HOLZ * 0.8, m + Y * 0.33, V(0.8, 0.09, 0.84));
             if w.nah {
-                w.lokal(m + Y * 0.575, kreis(1.4 + i as f32 * 0.3), |w| match i {
+                w.lokal(m + Y * 0.375, kreis(1.4 + i as f32 * 0.3), |w| match i {
                     // A block half squared, a capital, the drum of a column.
                     0 => {
                         w.block(0.96, Erde, WERKSTEIN, V(0., 0.17, 0.), V(0.62, 0.34, 0.36));
@@ -364,7 +369,8 @@ fn huette(w: &mut Werk, bau: &mut Bau) {
                 });
             }
         }
-        dorf::lampe(w, bau, V(-0.6, 1.72, t * 0.5 + 0.16));
+        // On the corner post.
+        dorf::lampe(w, bau, V(0.08 - b * 0.5, 1.72, t * 0.5 + 0.4));
     });
     let l = bau.lichter.last_mut().unwrap();
     (l[0], l[2]) = (l[0] + HUETTE.0, l[2] + HUETTE.2);
@@ -430,7 +436,8 @@ fn chor(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
             w.flaeche(0.42, Bruchstein, c, &[V(-CS, CT, 0.), V(CS, CT, 0.), Y * (CT + CS * kk)]);
             w.flaeche(0.42, Bruchstein, c * 0.8, &[V(CS, CT, -0.3), V(-CS, CT, -0.3), V(0., CT + CS * kk, -0.3)]);
             if u < 0. {
-                auge(w, Y * (CT + 1.35), 0.34);
+                // Above the roof of the round end.
+                auge(w, Y * (CT + 2.05), 0.3);
             }
         });
     }
@@ -557,7 +564,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
             for x in fenster_x {
                 nische(w, f(3.4) + 0.01, V(x, 0.3, 0.02), 1.12, 2.3);
             }
-            for x in [-4.75, -1.6, 1.6, 4.75] {
+            for x in [-4.36, -1.6, 1.6, 4.36] {
                 if w.nah {
                     w.kranz(f(2.) + 0.01, Erde, WERKSTEIN, V(x, 0.3, -0.04), &[(0.42, 0.), (0.34, 0.2), (0.3, 0.3), (0.3, 2.1), (0.42, 2.3), (0.42, 2.45), (0., 2.45)], 10);
                 }
@@ -567,7 +574,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
         for (z, u) in [(TH, 1f32), (LH, -1.)] {
             w.lokal(Z * z, X * u, |w| {
                 let x = s * u;
-                let (a, b) = if x > 0. { (MS - 0.65, SS) } else { (-SS, -MS + 0.65) };
+                let (a, b) = if x > 0. { (MS - 0.02, SS) } else { (-SS, -MS + 0.02) };
                 wand(w, &f, c, a, b, dick, unten, ST);
                 let innen = V(x * (MS - 0.05), 0., 0.);
                 let p = [V(x * SS, ST, 0.), innen + Y * ST, innen + Y * (SO - 0.06)];
@@ -635,7 +642,7 @@ fn turm(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
     let f = zeit(0.02, 0.405, 0., oben);
     let gerade = Kirche { krumm: false, ..*k };
     // The ledges tell the storeys apart.
-    let baender: Vec<f32> = if k.hoch { vec![4.3, 7.6, 9.7, stube] } else { vec![4.3, 7.7, stube] };
+    let baender: Vec<f32> = if k.hoch { vec![4.3, 7.6, GANG, stube] } else { vec![4.3, 7.7, stube] };
     w.lokal(m, X, |w| {
         for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
             w.lokal(u.kreuz(Y) * T, u, |w| {
@@ -655,13 +662,16 @@ fn turm(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
                     0 => rosette(w, Y * 6.36, 0.98),
                     2 => {}
                     _ => {
-                        fenster(w, Y * 5.2, 0.32, 1.2);
+                        // Here the wall is kept for the sundial, see `glocken`.
+                        if i != 1 {
+                            fenster(w, Y * 5.2, 0.32, 1.2);
+                        }
                         burg::bogen(w, Y * 2.1, 0.19, 0.8, false);
                     }
                 }
                 if k.hoch && i != 2 {
                     for x in [-0.55, 0.55] {
-                        burg::bogen(w, V(x, 8.05, 0.), 0.27, 0.85, false);
+                        burg::bogen(w, V(x, 7.85, 0.), 0.27, 0.7, false);
                     }
                 }
                 // The belfry: one wide arch on every side, two lights in it.
@@ -720,7 +730,7 @@ fn turm(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
         }
         w.block(f(stube) + 0.005, Brett, HOLZ * 0.8, Y * (stube + 0.35), V(2. * T - 1.2, 0.12, 2. * T - 1.2));
         if k.hoch {
-            turmgang(w, 9.7);
+            turmgang(w, GANG);
         }
         // Two roofs cross, and out of the crossing grows the lantern with its hat.
         let (b, kk) = (T * 2., 1.08);
@@ -742,7 +752,10 @@ fn turmgang(w: &mut Werk, y: f32) {
     for (i, u) in [X, -Z, -X, Z].into_iter().enumerate() {
         w.lokal(u.kreuz(Y) * T, u, |w| {
             let l = aus;
-            w.block(0.412, Brett, HOLZ * 0.85, V(0., y + 0.02, 0.5), V(2. * l, 0.12, 0.95));
+            // The eaves keep the inner boards dry, on the outer ones lies snow.
+            for (z, tief) in [(0.28, 0.51), (0.76, 0.43)] {
+                w.block(0.412, Brett, HOLZ * 0.85, V(0., y + 0.02, z), V(2. * l, 0.12, tief));
+            }
             for (hoch, d) in [(0.95, 0.12), (0.5, 0.08)] {
                 w.block(0.428, Balken, BLAUHOLZ, V(0., y + hoch, 0.89), V(2. * l - 0.1, d, 0.1));
             }
@@ -755,7 +768,7 @@ fn turmgang(w: &mut Werk, y: f32) {
                 }
             }
             if i != 2 {
-                w.block(0.93, Brett, HOLZ * 0.7, V(0., y + 0.95, 0.03), V(0.7, 1.75, 0.08));
+                burg::bogen(w, Y * (y + 0.075), 0.36, 1.2, true);
             }
         });
     }
@@ -968,7 +981,7 @@ fn glocken(w: &mut Werk, bau: &mut Bau, k: &Kirche) {
         burg::langbanner(w, m + V(s * 1.78, 7.45, T + 0.16), 0.72, 2.9, c);
     }
     // The gilded hand of a sundial: it has no works that could be wrong.
-    w.lokal(m + X * (T + 0.02) + Y * (stube - 2.35), Z * -1., |w| {
+    w.lokal(m + X * (T + 0.02) + Y * SONNENUHR, Z * -1., |w| {
         w.kranz_wand(0.8, 0.78);
         for i in if w.nah { 0..9 } else { 0..0 } {
             let a = PI + PI * i as f32 / 8.;

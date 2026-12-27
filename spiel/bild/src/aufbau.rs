@@ -356,9 +356,8 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(3 << 40 | (b.id as u64) << 4 | k, Was::Zier(z), k, b.welt(p), b.dreh + d, 20., (b.deckel().max(b.fortschritt) * 6.).min(1.));
         }
     }
-    // The masons of the church burn their own lime, as long as there is a wall to set.
-    for b in welt.bauten.iter().filter(|b| b.kirche.is_some() && !b.fertig() && !b.abriss && (b.stufe > 0 || b.fortschritt > 0.3)) {
-        her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, b.welt(regeln::kirche::KALKGRUBE), b.dreh + 0.2, 20., 1.);
+    for (b, (ort, dreh)) in welt.bauten.iter().filter_map(|b| b.kalkgrube().map(|k| (b, k))) {
+        her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, ort, dreh, 20., 1.);
     }
     // A scaffold along the back wall of whatever is big enough.
     for b in welt.bauten.iter().filter(|b| b.fortschritt > 0.16 && b.fortschritt < 0.94 && !b.abriss && !b.art.offen() && b.kirche.is_none()) {
