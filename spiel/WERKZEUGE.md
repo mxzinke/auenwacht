@@ -64,7 +64,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Ein Fest an jedem Tag des Jahres stellt `cargo run --profile schnell -p regeln --example festbild -- STAND.json TAG STUNDE AUS.json` auf (TAG 1 bis 16). `SCHLEPPT=1` hält an, sobald die Tanne unterwegs ist.
 - `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
-- `spuren` sagt, wie viele Abdrücke im Tal liegen, wo die letzten zwölf sind und wo die Fährte der Wölfe läuft.
+- `spuren` sagt, wie viele Plätze im Ring der Abdrücke schon vergeben waren (24576 sind es), wo die letzten zwölf sind und wo die Fährte der Wölfe läuft.
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
 
