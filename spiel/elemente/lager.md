@@ -14,6 +14,7 @@ Umfasst: `Art::{Lager, Keller}`, alle Haufen aus `Ware::*`, planen.rs. Die Forme
 | `bild/src/haeuser/waren.rs` | `Waren::zeige` legt jede Ware hin, `eingeraeumt`, `fachhoehe`, `im_fach` füllen die Regale, `in_reihe`, `haufenhoehe` die Haufen |
 | `bild/src/haeuser/planen.rs` | `empfindlich` (Tabelle), `tuch` (Form), `ueber` (Maß nach dem Haufen) |
 | `regeln/src/bauen/art.rs`, `setzen.rs` | `Art::planiert`, `Welt::ebne`: Boden unter Markt und Lager wird eben gegraben |
+| `regeln/src/bauen.rs` | `stapel`, `REIHE`: wo auf dem Markt welche Ware liegt. Langes ans Ende, neben die Bretter nichts mit Plane |
 | `regeln/src/platz.rs` | `RAMPE`, `an_die_rampe`: wo die Träger absetzen |
 
 Gemeinsam genutzt: `Werk::pendel` belegt im Hausshader `UV.x` 1900 bis 1950. Wer dort eine Marke ab 1800 abfragt, muss den Zweig des Pendels davor lassen. `Art::planiert` gilt auch beim Laden, alte Lager am Hang stehen danach eben. `Welt::ebne` gräbt nie tiefer als 0,65 m über den See.
@@ -54,7 +55,7 @@ b[1773]['lager']=[10,8,8,12,8,8,6,6,6,8,8,6,6,6,8,8,6,8,6]; json.dump(w,open('la
 - Regale und Haufen: füllen und leeren sich Stück für Stück, jede Ware behält ihr Fach.
 - Still mit Absicht: Luke und Rad. Niemand zieht am Kran.
 
-Kosten auf dem vollen Markt bei Regen: 8 160 Dreiecke und 2 Aufrufe mehr im Bild (von 115 000 in Waren). Trocken sind die Planen unsichtbar.
+Kosten auf dem vollen Markt bei Regen: 8 160 Dreiecke und 2 Aufrufe mehr im Bild (von 115 000 in Waren). Trocken sind die Planen unsichtbar. Die Zweige in beiden Shadern kosten nichts Messbares: Markt bei Regen in 2560x1664, Chip 164,0 und 163,7 ms gegen 167,9 ms mit den alten Shadern.
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
@@ -68,7 +69,7 @@ Kosten auf dem vollen Markt bei Regen: 8 160 Dreiecke und 2 Aufrufe mehr im Bild
 ## Offen
 - Rampe des Lagers: Der Träger setzt seine Last 1,7 m vor der Halle ab, dort verschwindet sie und liegt im selben Augenblick im Regal. Vorschlag: ein Weg durch die Halle bis ans Fach. Dafür müssen die Regale in die Wegekarte.
 - Planen ziehen sich von selbst auf. Vorschlag: Wer gerade nichts trägt und nahe ist, greift nach dem Saum.
-- Markt: Der Bretterstapel ist länger als sein Platz, sein Ende steckt bei Regen in der Plane über dem Tuch. Vorschlag: in `REIHE` (`regeln/src/bauen.rs`) Bretter und Tuch trennen.
 - Verlorenes auf dem Weg, die Beute der Banden und die Ware für den Herrn vor der Burg bekommen keine Plane.
+- Keller im Schnee: Rund um den Luftschacht bleibt der Rasen in eckigen Zacken grün, weil »unter Dach« je Ecke der Form gilt (`vorrat::gedeckt`). Vorschlag: den Rasen davon ausnehmen.
 - Rasen des Kellers: aus drei Metern sieht man die Dreiecke im Gegenlicht.
 - `auch_kennern_raet_er_eins_nach_dem_andern` (`bild/src/folgsam.rs`) gilt nicht in jedem Tal: vor dieser Änderung wichen von zwölf Tälern 5, 6 und 11 ab, jetzt 1, 3, 4, 6 und 9. Die Probe spielt deshalb Tal 2 statt 3. Vorschlag: im Rat die Ursache suchen.
