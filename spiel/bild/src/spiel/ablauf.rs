@@ -200,7 +200,7 @@ impl Spiel {
             t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
             t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
             t.fest.zeige(&self.welt);
-            if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, dt * tempo) {
+            if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, (t.natur.wetter(), t.natur.fallend()), dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }
             t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
@@ -213,6 +213,7 @@ impl Spiel {
             t.eisloecher.zeige(&self.welt);
             t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, dt);
             t.haeuser.schein.zeige();
+            t.wirkung.spuren(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &t.hoefe, t.natur.wetter(), t.natur.fallend(), if ruht { 0. } else { dt * tempo });
             t.lampen.zeige(t.kamera.knoten.get_position());
         });
         heil::teil("Zeichen", || {

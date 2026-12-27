@@ -1,4 +1,5 @@
-//! A bucket emptied at one go: the gush itself and the wet patch it leaves.
+//! A bucket emptied at one go: the gush itself. The wet patch it leaves is one of the stains in fleck.rs.
+use crate::fleck::{Flecken, Stoff};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::mesh::{ArrayCustomFormat, ArrayFormat, ArrayType, PrimitiveType};
 use godot::classes::*;
@@ -9,22 +10,10 @@ use regeln::leute::Haltung;
 
 /// As long as anything of it is in the air.
 const FLUG: f32 = 1.05;
-const NASS: f32 = 0.4;
-const TROCKNET: (f32, f32) = (25., 70.);
-
-const NASSE_ERDE: Color = Color::from_rgb(0.04, 0.05, 0.06);
-
-struct Fleck {
-    bild: Gd<MeshInstance3D>,
-    alter: f32,
-    dicht: f32,
-}
 pub struct Guesse {
     wurzel: Gd<Node3D>,
     netz: Gd<ArrayMesh>,
     fliegt: Vec<(Gd<MeshInstance3D>, f32)>,
-    flecken: Vec<Fleck>,
-    bild: crate::fleck::Sorte,
 }
 fn netz() -> Gd<ArrayMesh> {
     let mut ort = PackedVector3Array::new();
@@ -92,10 +81,10 @@ fn netz() -> Gd<ArrayMesh> {
     mesh
 }
 impl Guesse {
-    pub fn neu(eltern: &mut Gd<Node3D>, bild: &Gd<ImageTexture>) -> Self {
-        Self { wurzel: eltern.clone(), netz: netz(), fliegt: vec![], flecken: vec![], bild: crate::fleck::Sorte::neu(bild) }
+    pub fn neu(eltern: &Gd<Node3D>) -> Self {
+        Self { wurzel: eltern.clone(), netz: netz(), fliegt: vec![] }
     }
-    pub fn wirf(&mut self, welt: &Welt, ort: Vector3, blick: f32) {
+    pub fn wirf(&mut self, welt: &Welt, flecken: &mut Flecken, ort: Vector3, blick: f32) {
         let (s, c) = blick.sin_cos();
         let da = |vor: f32, quer: f32| [ort.x + vor * s + quer * c, ort.z + vor * c - quer * s];
         // Whoever stands in the way gets it.
@@ -126,15 +115,8 @@ impl Guesse {
         k.set_instance_shader_parameter("steigt", &steigt.to_variant());
         self.wurzel.add_child(&k);
         self.fliegt.push((k, 0.));
-        for (o, gross, dicht, los) in [(nass, 1.75, 0.42, blick), (da(weit * 0.62, 0.02), 0.8, 0.27, blick + 2.)] {
-            let wo = Transform3D::new(Basis::from_axis_angle(Vector3::UP, los), Vector3::new(o[0], welt.land.y(o), o[1]));
-            // On the ground, not up the legs.
-            let mut d = self.bild.lege(&mut self.wurzel, wo, Vector3::new(gross, 0.7, gross * 0.8), NASSE_ERDE, 0.4, 45.);
-            d.set_visible(false);
-            self.flecken.push(Fleck { bild: d, alter: 0., dicht });
-        }
-        while self.flecken.len() > 12 {
-            self.flecken.remove(0).bild.queue_free();
+        for (o, gross, dicht, los) in [(nass, 1.75, 0.7, blick), (da(weit * 0.62, 0.02), 0.8, 0.5, blick + 2.)] {
+            flecken.lege(welt, Stoff::Wasser, o, [gross, gross * 0.8], los, dicht);
         }
     }
     pub fn zeige(&mut self, dt: f32) {
@@ -145,17 +127,6 @@ impl Guesse {
                 k.queue_free();
             }
             *zeit <= FLUG
-        });
-        self.flecken.retain_mut(|f| {
-            f.alter += dt;
-            let an = ((f.alter - NASS) / 0.35).clamp(0., 1.);
-            let ab = ((TROCKNET.1 - f.alter) / (TROCKNET.1 - TROCKNET.0)).clamp(0., 1.);
-            f.bild.set_visible(an > 0.);
-            crate::fleck::faerbe(&mut f.bild, Color { a: f.dicht * an * ab, ..NASSE_ERDE });
-            if ab <= 0. {
-                f.bild.queue_free();
-            }
-            ab > 0.
         });
     }
 }

@@ -569,6 +569,21 @@ impl Hoefe {
         self.wurzel.add_child(&k);
         Karren { joch, knoten: k, ladung: mm, bett: mk, griff: Vector2::ZERO, raeder, geladen: None, ort: start.0, blick: start.1, zier: art, rollt: false }
     }
+    /// The wheels of every cart on its way, each where it touches the ground.
+    pub fn raeder(&self, mut f: impl FnMut(crate::abdruck::Laeufer)) {
+        for (id, k) in &self.karren {
+            let t = k.knoten.get_transform();
+            // Behind an ox the hind wheels run in the tracks of the front ones.
+            let hinten = k.raeder.iter().map(|r| r.0.get_position().z).fold(f32::MAX, f32::min);
+            let Some((r, _, halb)) = k.raeder.iter().find(|r| r.0.get_position().z < hinten + 0.1) else { continue };
+            // Both wheels turn on one axle, and its hubs stand out a little.
+            let quer = r.get_mesh().map_or(0.5, |n| n.get_aabb().end().x - 0.07);
+            for seite in 0..2 {
+                let ort = t * (r.get_position() + Vector3::RIGHT * quer * (1. - 2. * seite as f32)) - Vector3::UP * *halb;
+                f(crate::abdruck::Laeufer { wer: 1 << 40 | (*id as u64) << 1 | seite, sohle: crate::abdruck::Sohle::Rad, gross: 1., ort, blick: k.blick, genau: false });
+            }
+        }
+    }
     /// Carts: pushed by hand, or drawn behind an ox.
     fn fahren(&mut self, welt: &Welt, stoffe: &Stoffe, tiere: &Tiere, leute: &crate::leute::Leute, dt: f32) {
         // Unhitched at the shed the cart stays there until it is wanted again.

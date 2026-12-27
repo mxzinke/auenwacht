@@ -194,6 +194,10 @@ impl Landschaft {
     pub fn wetterzeit(&self, welt: &Welt) -> f64 {
         self.licht.wetterzeit(welt)
     }
+    /// Rain or snow coming down just now, 0 to 1.
+    pub fn fallend(&self) -> f32 {
+        self.licht.niederschlag
+    }
     pub fn wetter(&self) -> Wetter {
         self.licht.wetter
     }

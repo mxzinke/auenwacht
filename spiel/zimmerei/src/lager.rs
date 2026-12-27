@@ -129,9 +129,14 @@ pub fn zelt(w: &mut Werk, art: usize) {
     }
 }
 
-pub fn feuer(w: &mut Werk, bau: &mut Bau) {
-    bau.lichter.push([0., 0.407, 0.]);
-    bau.rauch.push([0., 0.893, 0.]);
+const ASCHE: V = V(0.4, 0.385, 0.37);
+const KOHLE: V = V(0.034, 0.031, 0.03);
+/// `brennt`: or it has gone cold, and only ash and black ends are left between the stones.
+pub fn feuer(w: &mut Werk, bau: &mut Bau, brennt: bool) {
+    if brennt {
+        bau.lichter.push([0., 0.407, 0.]);
+        bau.rauch.push([0., 0.893, 0.]);
+    }
     let null = X * 0.;
     let n = if w.nah { 12 } else { 6 };
     w.kranz(0.082, Erde, METALL, null, &[(0.66, -0.062), (0.574, 0.055), (0., 0.072)], n);
@@ -144,7 +149,10 @@ pub fn feuer(w: &mut Werk, bau: &mut Bau) {
         }
         for i in 0..6 {
             let p = kreis(i as f32 * TAU / 6.);
-            w.rund(0.271, Balken, GRAUHOLZ, p * 0.469 + Y * 0.123, p * 0.067 + Y * 0.244, 0.074);
+            let c = if brennt { GRAUHOLZ } else { KOHLE };
+            // Burnt through, what is left has sunk into the ash.
+            let innen = if brennt { p * 0.067 + Y * 0.244 } else { p * 0.2 + Y * 0.13 };
+            w.rund(0.271, Balken, c, p * 0.469 + Y * 0.123, innen, 0.074);
         }
     } else {
         w.kranz(0.156, Bruchstein, STEIN, null, &[(0.767, 0.), (0.724, 0.164), (0.539, 0.179), (0.482, 0.)], 9);
@@ -168,6 +176,16 @@ pub fn feuer(w: &mut Werk, bau: &mut Bau) {
         w.kranz(0.57, Eisen, GRAUHOLZ, null, &[(0.241, 0.709), (0.259, 0.756), (0.207, 0.752), (0.198, 0.711)], 12);
         w.kranz(0.58, Erde, BODEN, null, &[(0.205, 0.74), (0., 0.743)], 12);
         w.rund(0.484, Balken, STROH, Y * 1.414, Y * 1.531, 0.098);
+    }
+    if !brennt {
+        // The ground around it is black, the heap in the middle pale.
+        w.kranz(0.94, Erde, KOHLE * 1.6, null, &[(0.52, 0.06), (0.36, 0.1), (0., 0.1)], n);
+        w.kranz(0.95, Erde, ASCHE, V(0.03, 0., -0.02), &[(0.37, 0.07), (0.25, 0.145), (0.1, 0.175), (0., 0.18)], n);
+        for i in 0..if w.nah { 7 } else { 0 } {
+            let p = kreis(i as f32 * 2.4) * w.los.zw(0.08, 0.34);
+            w.kranz(0.96, Erde, if i % 3 == 0 { ASCHE * 1.5 } else { KOHLE }, p, &[(0.05, 0.08), (0.04, 0.17), (0., 0.19)], 5);
+        }
+        return;
     }
     let glut = V(2.98, 0.492, 0.026);
     w.kranz(0.94, Erde, glut, null, &[(0.326, 0.066), (0.236, 0.241), (0., 0.402)], n);
@@ -282,8 +300,8 @@ pub fn pfaehle(w: &mut Werk) {
         }
     }
 }
-/// An iron basket on three legs, the fire of whoever is on watch.
-pub fn korb(w: &mut Werk, bau: &mut Bau) {
+/// An iron basket on three legs, the fire of whoever is on watch. `brennt`: or it has gone cold.
+pub fn korb(w: &mut Werk, bau: &mut Bau, brennt: bool) {
     let eisen = METALL * 1.3;
     let nah = w.nah;
     // From afar a stick with four sides will do.
@@ -301,7 +319,10 @@ pub fn korb(w: &mut Werk, bau: &mut Bau) {
     for (r, y) in [(0.232, 1.11), (0.19, 0.95), (0.14, 0.77)].into_iter().take(if nah { 3 } else { 1 }) {
         w.kranz(0.7, Eisen, eisen, V(0., 0., 0.), &[(r - 0.004, y - 0.014), (r + 0.01, y), (r - 0.004, y + 0.014)], if nah { 14 } else { 5 });
     }
-    w.kranz(0.8, Erde, V(0.06, 0.035, 0.03), V(0., 0., 0.), &[(0.13, 0.78), (0.17, 0.9), (0., 0.93)], if nah { 8 } else { 5 });
+    w.kranz(0.8, Erde, if brennt { V(0.06, 0.035, 0.03) } else { ASCHE }, V(0., 0., 0.), &[(0.13, 0.78), (0.17, 0.9), (0., 0.93)], if nah { 8 } else { 5 });
+    if !brennt {
+        return;
+    }
     for k in 0..if nah { 5 } else { 3 } {
         let a = k as f32 * 2.4;
         stab(w, 0.9, Balken, EICHE * 0.5, ort(a, 0.15, 0.86), ort(a + 2.7, 0.13, 1.16), 0.03);

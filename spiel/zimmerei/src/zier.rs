@@ -50,6 +50,9 @@ pub enum Zier {
     Kalkgrube,
     Zelt,
     Lagerfeuer,
+    /// The same gone cold, and the basket of the guard.
+    Asche,
+    Kaltkorb,
     Sitzstamm,
     Beutehaufen,
     Blumenzuber,
@@ -90,7 +93,7 @@ pub enum Zier {
     Grossfeuer,
 }
 impl Zier {
-    pub const ALLE: [Self; 74] = [
+    pub const ALLE: [Self; 76] = [
         Tannenbaum,
         Festtanne,
         Bude,
@@ -157,6 +160,8 @@ impl Zier {
         Kalkgrube,
         Zelt,
         Lagerfeuer,
+        Asche,
+        Kaltkorb,
         Sitzstamm,
         Beutehaufen,
         Blumenzuber,
@@ -218,7 +223,7 @@ pub fn grabhuegel(alter: u8, saat: u64) -> Bau {
 pub fn ziere(art: Zier, saat: u64) -> Bau {
     let mass = match art {
         Zelt => [2.6, 3.2],
-        Lagerfeuer => [1.64, 1.64],
+        Lagerfeuer | Asche => [1.64, 1.64],
         Sitzstamm => [1.9, 0.56],
         Beutehaufen => [2.24, 1.56],
         Zahltisch => [1.7, 0.9],
@@ -266,7 +271,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Tenne => [4.6, 3.8],
         Misthaufen => [2., 1.8],
         Pfahlwerk => [1.9, 1.1],
-        Feuerkorb => [0.7, 0.7],
+        Feuerkorb | Kaltkorb => [0.7, 0.7],
         Holzstoss => [2.11, 0.853],
         Bank => [1.956, 0.528],
         Waescheleine => [4.64, 0.684],
@@ -288,7 +293,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         let farbe = [OXID, BLAU, STROH][(saat % 3) as usize];
         match art {
             Zelt => lager::zelt(w, (saat % 3) as usize),
-            Lagerfeuer => lager::feuer(w, bau),
+            Lagerfeuer | Asche => lager::feuer(w, bau, art == Lagerfeuer),
             Sitzstamm => lager::stamm(w),
             Beutehaufen => lager::beute(w),
             Zahltisch => zahltisch(w),
@@ -319,7 +324,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             }
             Strohmann => strohmann(w),
             Pfahlwerk => lager::pfaehle(w),
-            Feuerkorb => lager::korb(w, bau),
+            Feuerkorb | Kaltkorb => lager::korb(w, bau, art == Feuerkorb),
             Sandhaufen => baustelle::sand(w),
             Steinstapel => baustelle::steine(w),
             Marktglocke => fest::glocke(w),
