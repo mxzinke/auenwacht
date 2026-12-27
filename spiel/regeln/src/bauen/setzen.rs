@@ -225,8 +225,19 @@ impl Welt {
                 }
             }
         }
+        // Where a seller stands was free when he came: his own trestle does not push him out from behind the counter.
+        let buden = self.haendler.iter().filter(|h| h.da).map(|h| h.platz).chain(self.staende.iter().filter(|s| s.da).map(|s| s.platz));
+        let hinter: Vec<usize> = buden.filter_map(Land::feld).filter(|&f| !w[f]).collect();
         for &(ort, dreh, mass) in &self.gestelle {
             wand(w, ort, dreh, mass, 0.4);
+        }
+        for f in hinter {
+            // Closed in on all sides it would be a trap.
+            let [x, z] = [f % N, f / N];
+            let nachbarn = [(x > 0).then(|| f - 1), (x + 1 < N).then_some(f + 1), (z > 0).then(|| f - N), (z + 1 < N).then_some(f + N)];
+            if nachbarn.into_iter().flatten().any(|g| !w[g]) {
+                w[f] = false;
+            }
         }
         self.hofwaende(w);
     }
