@@ -96,10 +96,19 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
             bau.platz("wolle", V(1., 0., z + 0.66), 0.);
         }
         Berghuette => {
-            w.lokal(Y * sockel, X, |w| haus::vordach(w, tuer, z, false));
-            for i in 0..6 {
-                let m = V(-2.64 + (i % 3) as f32 * 0.712, 0.329 + (i / 3) as f32 * 0.551, z + 0.446);
-                w.kranz(0.968, Bruchstein, STEIN * 0.63, m, &[(0.38, -0.292), (0.512, 0.056), (0.284, 0.297), (0., 0.388)], if w.nah { 8 } else { 4 });
+            w.lokal(Y * sockel, X, |w| haus::vordach(w, tuer, z, Some(haus::schlaegel_und_eisen)));
+            // What they brought down for the wall that never gets finished: rough stones beside the house, the large ones below.
+            for (l, y, vor, r) in [
+                (1.55, 0., 0.42, 0.3),
+                (2.1, 0., 0.5, 0.34),
+                (2.7, 0., 0.43, 0.29),
+                (3.18, 0., 0.5, 0.24),
+                (1.82, 0.3, 0.36, 0.25),
+                (2.4, 0.33, 0.38, 0.27),
+                (2.9, 0.27, 0.34, 0.2),
+            ] {
+                let c = V(1.24, 1.1, 0.92) * w.los.zw(0.85, 1.1);
+                gewerbe::bruchstueck(w, 0.968, V(-b / 2. - vor, y, l), r, c, true);
             }
             bau.platz("stein", V(-1.371, 0., z + 1.325), 0.);
             bau.platz("eisen", V(-0.35, 0., z + 0.83), 0.);
@@ -123,7 +132,7 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
             }
             ecke::haengeturm(w, V(b / 2. - 0.52, 0., tiefe / 2. - 0.48), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
             ecke::haengeturm(w, V(0.52 - b / 2., 0., 0.48 - tiefe / 2.), 0.98, sockel + 0.47, h + 2.3, 3., dach::dachton(s, c));
-            haus::vordach(w, 0., z, false);
+            haus::vordach(w, 0., z, None);
             bau.platz("bier", V(3.135, 0.935, z + 0.993), 0.);
             bau.platz("wein", V(-3.135, 0.935, z + 0.993), 0.);
         }

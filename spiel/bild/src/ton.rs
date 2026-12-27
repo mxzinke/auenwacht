@@ -448,6 +448,7 @@ impl Ton {
                 "dreschen" | "gabel" => ("swipe", 0.35),
                 "flegel" => ("thud", 0.3),
                 "webt" => ("thud", 0.12),
+                "haspel" => ("creak", 0.22),
                 "leisten" => ("hammer", 0.18),
                 "teig" => ("dough", 0.35),
                 "schieber" => ("oven", 0.3),

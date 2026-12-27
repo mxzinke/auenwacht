@@ -416,6 +416,7 @@ impl Spiel {
                                 | Abfuellen
                                 | Abschrecken
                                 | Brechen
+                                | Haspeln
                                 | Heben
                                 | Jaeten
                                 | Setzen
