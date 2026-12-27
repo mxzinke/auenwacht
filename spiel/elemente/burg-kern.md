@@ -9,7 +9,7 @@ Umfasst: `Art::{Burg, Palas}`, `Belag::Burghof`
 - Halle, Palas, Kapelle, Speicher: `zimmerei/src/burg.rs` (`halle`, `palas`, `kapelle`, `zwickel`, `wirtschaftsbau`). `PALAS`, `KAPELLE`, `STADEL` sind ihre Plätze. `eingang()` meldet Tür, Stufen und Hofweg an `Bau.treppe` und `Bau.hof`.
 - Laufweg durchs Tor zur Tür: `Gang` in `bild/src/tuer.rs`. Die Tür steht nur offen, solange jemand auf den Stufen ist.
 - Welche Waren im Hof liegen: `bild/src/haeuser/waren.rs`. Auf `frei` kommt, was keinen eigenen Rost hat, der Rest liegt im Keller.
-- Ebener Grund unter der Burg: `Land::burgplatz` in `regeln/src/land.rs`, gilt beim Laden auch für alte Spielstände. Boden drumherum: `landschaft/src/boden.rs`.
+- Ebener Grund unter der Burg: `Land::burgplatz` in `regeln/src/land.rs`, gilt beim Laden auch für alte Spielstände. Ob schon eben ist, misst es nur innerhalb der Mauer, sonst schüttet jedes Laden einen nahen Bach zu. Boden drumherum: `landschaft/src/boden.rs`.
 - Weicher Schneerand auf gestampfter Erde: `Werk::zertreten`, `gedeckt` in `zimmerei/src/lib.rs`, `getreten` in `haus.gdshader`. Gilt auch für die zertretenen Flecken auf der Weide und das Mehl auf dem Backtisch.
 - Wäsche im Wind: `Werk::haengt` und der erste Zweig im Vertex-Shader von `haus.gdshader`. Gilt für jede Wäscheleine im Spiel.
 - Bogentüren: `bogen` in `burg.rs` mit den Brettern aus `fachwerk::fluegel`. Kirche, Mühle, Markt und Tor benutzen sie mit.
@@ -18,6 +18,7 @@ Umfasst: `Art::{Burg, Palas}`, `Belag::Burghof`
 - Ein Ding im Hof: eine Zeile ans Ende von `DINGE` (Stufen, `An(Winkel, Abstand)` an der Mauer oder `Bei(x, z, Blick)`, Grundfläche, Bauer). Ans Ende, weil die Nummer die Würfel bestimmt. Der Test `hof_ist_aufgeraeumt` sagt, wenn es in etwas anderem, auf einem Weg oder unter der Treppe zum Wehrgang steht.
 - Ein Kraut: eine Funktion in `KRAEUTER`. Ein Platz für Waren: eine Zeile in `LAGER`.
 - Aus der Nähe darf Stufe 4 120 000 Dreiecke haben und liegt knapp darunter (Test `burg_waechst_am_selben_ort`).
+- Grafikchip in Stufe 4 bei 2560x1664, `passe` je zweimal, vor dem Umbau | danach: aus 36 m 116 bis 124 | 117 bis 124 ms, aus 17 m 99 bis 104 | 102 bis 109 ms.
 
 ## Ansichten
 ```
