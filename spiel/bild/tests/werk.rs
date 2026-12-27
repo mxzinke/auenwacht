@@ -74,6 +74,7 @@ fn arbeit_am_werkstueck() {
     }
     // Work on something the model has there anyway: tables, the heap of ore, the wall of rock behind the block that falls.
     let bruch = BRUCHPLATZ.map(|(f, z)| [z[0] + 1.2 * (z[0] - f[0]).signum(), z[1]]);
+    // The heap of ore is a piece of its own: a mine that is worked out has none.
     for (art, ziel, von, bis) in [
         (Backstube, Backstube.werkplatz().unwrap().1, 0.8, 1.1),
         (Backstube, laibe, 0.8, 1.1),
@@ -83,7 +84,7 @@ fn arbeit_am_werkstueck() {
         (Steinbruch, bruch[0], 0.6, 1.6),
         (Steinbruch, bruch[1], 0.6, 1.6),
     ] {
-        let h = hoch(&modell(art), ziel);
+        let h = hoch(&if art == Stollen { zimmerei::stollen::erz(false) } else { modell(art) }, ziel);
         if !(von..bis).contains(&h) {
             fehler.push(format!("{art:?}: bei {ziel:?} ist das Modell {h:.2} m hoch statt {von} bis {bis}"));
         }
