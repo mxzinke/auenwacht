@@ -84,7 +84,13 @@ impl Tiere {
                 let dreh = (soll - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh.clamp(-1.7 * dt * tempo, 1.7 * dt * tempo);
             } else if (l > STRICK * 0.9 || m.lose && l > 1.2) && !m.wagen_steht() && abstand(vorher, t.ort) > 0.0005 {
-                let w = d[0].atan2(d[1]);
+                let mut w = d[0].atan2(d[1]);
+                // Between the traces it cannot look back at its wagon, however far round it is led.
+                if let Some([o, z]) = m.zug.filter(|_| !m.lose) {
+                    let vorn = (o[0] - z[0]).atan2(o[1] - z[1]);
+                    let quer = (w - vorn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+                    w = vorn + quer.clamp(-1.1, 1.1);
+                }
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * (7. * dt * tempo).min(1.);
             }

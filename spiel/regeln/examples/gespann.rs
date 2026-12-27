@@ -18,6 +18,12 @@ fn main() {
         }
         for m in w.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.fort) {
             faehrt += 1;
+            // The ox turned back into its own wagon.
+            if let Some([o, z]) = m.zug.filter(|z| m.fuhre == Fuhre::Ochse && !m.lose && abstand(z[0], z[1]) < 1.6) {
+                *zaehlt.entry("Ochse im eigenen Wagen".into()).or_default() += 1;
+                let e = orte.entry(("Ochse im eigenen Wagen".into(), [o[0] as i32 / 3 * 3, o[1] as i32 / 3 * 3])).or_insert((0, 0., w.zeit, String::new()));
+                (e.0, e.1, e.3) = (e.0 + 1, e.1.max(2.2 - abstand(o, z)), format!("{} {:.1?} {:?} {:?} {:.1?}", m.id, m.ort, m.haltung, m.plan.front(), m.zug));
+            }
             // NAH=1: when is a team beside a field, to go and look.
             if std::env::var_os("NAH").is_some()
                 && m.fuhre == Fuhre::Ochse

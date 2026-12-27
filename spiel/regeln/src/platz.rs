@@ -494,6 +494,17 @@ fn nachziehen(o: Ort, hinter: Ort, l: f32, hoechstens: f32) -> Ort {
     let k = if d > l { (d - l).min(hoechstens) / d } else { 0. };
     [o[0] + (hinter[0] - o[0]) * k, o[1] + (hinter[1] - o[1]) * k]
 }
+/// Led back past its own wagon the ox steps round the front of it, instead of walking into it. Jammed between walls it gives up.
+fn wendet([o, w]: [Ort; 2], hand: Ort, weg: f32) -> Option<Ort> {
+    let (h, v, d) = ([hand[0] - o[0], hand[1] - o[1]], [o[0] - w[0], o[1] - w[1]], abstand(o, hand));
+    if d <= STRICK || d > 6. || h[0] * v[0] + h[1] * v[1] >= 0. {
+        return None;
+    }
+    let seite = weg.copysign(h[1] * v[0] - h[0] * v[1]);
+    let p = [v[0] - v[1] * seite / DEICHSEL, v[1] + v[0] * seite / DEICHSEL];
+    let k = DEICHSEL / p[0].hypot(p[1]).max(0.01);
+    Some([w[0] + p[0] * k, w[1] + p[1] * k])
+}
 /// Way out of and distance to the bodies of ox and wagon.
 fn am_zug([o, w]: [Ort; 2], p: Ort) -> [(Ort, f32); 2] {
     let l = abstand(o, w).max(0.01);
@@ -709,7 +720,7 @@ impl Welt {
             let laesst = m.wagen_steht() || m.drin.is_some() || self.haendler.iter().any(|h| m.rolle == Rolle::Haendler(h.id) && abstand(h.platz, m.ort) < 1.6);
             if !laesst {
                 let ab = abstand(o, m.ort) > 9.;
-                o = nachziehen(o, m.ort, STRICK, if ab { f32::MAX } else { 2.6 * dt });
+                o = wendet([o, w], m.ort, 1.5 * dt).filter(|_| !m.lose).unwrap_or_else(|| nachziehen(o, m.ort, STRICK, if ab { f32::MAX } else { 2.6 * dt }));
                 // Unhitched the wagon stays.
                 if m.lose {
                     self.leute[i].zug = Some([o, w]);
