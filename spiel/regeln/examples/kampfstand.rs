@@ -1,6 +1,9 @@
 //! Villages saved a few seconds before something is to be seen in a raid, for pictures.
-//! cargo run --example kampfstand -- offen|jung|STAND.json paare:3|ramme|leiter|pfeile|flucht:3 OUT.json [BEFORE] [SEEDS]
-use regeln::leute::Rolle;
+//! cargo run --example kampfstand -- offen|jung|STAND.json WHAT OUT.json [BEFORE] [SEEDS]
+//! STUNDE=11 before it: by day.
+//! WHAT: paare:3 | ramme | leiter | pfeile:2 | flucht:3 | tote:3, and the morning after: bahre | umbetten | grab | trauert | wrack | flickt
+use regeln::leute::{Rolle, Tun, Wirkung};
+use regeln::trage::{Stufe, Wohin};
 use regeln::*;
 use std::collections::VecDeque;
 
@@ -33,6 +36,13 @@ fn da(w: &Welt, was: &str) -> bool {
             let wache = |o: Ort| w.dorf().any(|m| w.ist_wache(m) && m.drin.is_none() && abstand(m.ort, o) < 14.);
             w.banden.iter().any(|b| b.flieht && !b.dieb) && sie().filter(rennt).any(|m| wache(m.ort) && sie().filter(rennt).filter(|x| abstand(x.ort, m.ort) < 14.).count() >= n)
         }
+        ("tote", n) => w.leute.iter().filter(|m| m.tot.is_some_and(|t| t > 3.) && !m.fort).count() >= n.parse().unwrap(),
+        ("bahre", _) => w.tragen.iter().any(|t| t.auf && matches!(t.stufe, Stufe::Tragen(_))),
+        ("umbetten", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Umbetten(Wohin::Toter)),
+        ("grab", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Senken(Wohin::Grab)),
+        ("trauert", _) => w.tragen.iter().any(|t| t.stufe == Stufe::Trauern),
+        ("wrack", _) => !w.wracks.is_empty() && !w.alarm(),
+        ("flickt", _) => w.leute.iter().any(|m| matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Flicken(_))))),
         _ => panic!("was?"),
     }
 }
@@ -54,7 +64,9 @@ fn main() {
             turm(&mut w, 5);
         }
         if !w.banden.iter().any(|b| b.stuermt()) {
-            while !(21.6..22.1).contains(&w.stunde()) {
+            // STUNDE=11: by day, for pictures of how things are made.
+            let ab = std::env::var("STUNDE").ok().and_then(|x| x.parse().ok()).unwrap_or(21.6f32);
+            while !(ab..ab + 0.5).contains(&w.stunde()) {
                 w.schritt();
             }
             w.vorhaben = None;
@@ -64,7 +76,8 @@ fn main() {
         }
         let mut frueher: VecDeque<String> = VecDeque::new();
         let ab = w.zeit;
-        while w.zeit < ab + 400. {
+        let danach = matches!(a[1].as_str(), "bahre" | "umbetten" | "grab" | "trauert" | "wrack" | "flickt");
+        while w.zeit < ab + if danach { 1500. } else { 400. } {
             for _ in 0..5 {
                 w.schritt();
             }

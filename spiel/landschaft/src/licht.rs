@@ -21,6 +21,8 @@ pub struct Zwang {
     pub nebel: Option<f32>,
     /// What lies, and what falls.
     pub schnee: Option<(f32, f32)>,
+    /// The hour the sky shows, while the village lives on in its own.
+    pub stunde: Option<f32>,
 }
 pub struct Licht {
     pub zwang: Zwang,
@@ -356,7 +358,7 @@ impl Licht {
         self.hoehe = hoehe;
         self.zeit = Some(welt.zeit);
         let (auf, ab) = welt.sonne();
-        let h = welt.stunde();
+        let h = self.zwang.stunde.unwrap_or_else(|| welt.stunde());
         let winkel = if h < auf || h > ab { PI * (1. + (h - ab).rem_euclid(24.) / (24. + auf - ab)) } else { PI * (h - auf) / (ab - auf) };
         let (hoch, ost) = winkel.sin_cos();
         let (_, t, jahr) = self.haelt.unwrap_or_else(|| stand(welt));
