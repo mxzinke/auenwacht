@@ -59,7 +59,7 @@ Was hier geändert wurde und andere mit trifft:
 - `gedeckt()` in `zimmerei/src/lib.rs`: Einzelne Balken zählen für begangenen Boden nicht mehr als Dach.
 - `wehe()`: runde Haufen statt Stern, auch bei Mehl in der Mühle, Stroh im Stall und Mehl in der Backstube.
 - `geraetewechsel()`: Ein Gerät kehrt an seinen Platz zurück, auch wenn dazwischen die Bewegung wechselt. Trifft Schmiedehammer, Brotschieber, Angel.
-- `vorrat.rs`: `FASSUNG` 2, `godot/vorrat.sh` muss neu gerechnet werden.
+- `vorrat.rs`: `FASSUNG` 3, `godot/vorrat.sh` muss neu gerechnet werden.
 
 ## Offen
 - Bock, Ansicht schnitt: Gesägt wird nur das freie Drittel des Stamms, dann liegen drei fertige Bretter da. Vorschlag: den Stamm zur Halbzeit wenden und von der anderen Seite sägen. Das braucht rund 8 s mehr je Stamm oder doppelt so schnelle Züge, ändert also das Spielgleichgewicht oder die Bewegung.

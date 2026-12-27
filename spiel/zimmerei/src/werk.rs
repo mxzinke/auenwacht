@@ -350,11 +350,19 @@ impl Werk {
     /// Marks what is built inside as one plant of a flower box: the shader lets
     /// it bloom, thin out and vanish with the seasons.
     pub fn pflanze(&mut self, nr: usize, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(1000. + 10. * nr as f32, bauen);
+    }
+    /// Leaves on a wall: the wind plays with them, but they stay the whole year.
+    pub fn wehend(&mut self, bauen: impl FnOnce(&mut Werk)) {
+        self.gemerkt(3700., bauen);
+    }
+    /// Tells the shader by its picture coordinate what this is.
+    fn gemerkt(&mut self, weg: f32, bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let vorher = zahl(self);
         bauen(self);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
-            n.uv[vorher..].iter_mut().for_each(|u| u[0] += 1000. + 10. * nr as f32);
+            n.uv[vorher..].iter_mut().for_each(|u| u[0] += weg);
         }
     }
     /// Hangs on a rope from `p` and swings in the wind (haus.gdshader). Only cloth moves, so rope and hook are made of it too.
@@ -419,7 +427,13 @@ impl Werk {
                 } else if r == 0. {
                     self.gebogen(f, s, farbe, &[o, p + b * t, p + a * t], &[n(spitz, u), n(nb, q), n(na, q)], 0.);
                 } else {
-                    self.gebogen(f, s, farbe, &[o + b * r, p + b * t, p + a * t, o + a * r], &[n(nb, u), n(nb, q), n(na, q), n(na, u)], weg);
+                    let (mut p, mut n) = ([o + b * r, p + b * t, p + a * t, o + a * r], [n(nb, u), n(nb, q), n(na, q), n(na, u)]);
+                    // A ring of timber is bent, not turned: its grain runs round.
+                    if s == Balken && r.min(t) > 0.5 && (h - y).abs() < 0.5 {
+                        p.rotate_right(1);
+                        n.rotate_right(1);
+                    }
+                    self.gebogen(f, s, farbe, &p, &n, weg);
                 }
             }
         }
