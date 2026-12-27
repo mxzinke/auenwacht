@@ -204,7 +204,7 @@ impl Spiel {
         heil::regt(ruht, "Aufbau", || {
             let bande = t.truppe.feuer(&self.welt);
             t.leute.lagern(&self.welt, bande, t.kamera.knoten.get_position());
-            t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, tempo, dt);
+            t.aufbau.zeige(&self.welt, &t.haeuser, bande, abend, &t.natur.wetter(), tempo, dt);
             t.braende.zeige(&self.welt, &mut t.haeuser, dt * tempo);
             t.fest.zeige(&self.welt);
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, dt * tempo) {

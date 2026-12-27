@@ -292,11 +292,12 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     }
     // In the weeks before Christmas the stalls of the traders are green as well.
     if festzeit(welt.tag()) == Festzeit::Weihnacht {
-        let staende = welt.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(welt.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick)));
-        for (p, b) in staende {
+        let fremd = welt.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick, h.id as u64));
+        let eigen = welt.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick, welt.tag() as u64 + s.ware as u64));
+        for (p, b, saat) in fremd.chain(eigen) {
             let dreh = (b[0] - p[0]).atan2(b[1] - p[1]);
             let nr = (p[0] * 4.).round() as i64 as u64 % 4096 * 4096 + (p[1] * 4.).round() as i64 as u64 % 4096;
-            her(17 << 40 | nr, Was::Zier(Zier::Budenschmuck), 0, [p[0] + 0.372 * dreh.sin(), p[1] + 0.372 * dreh.cos()], dreh, 2. * regeln::markt::STANDBAU, 1.);
+            her(17 << 40 | nr, Was::Zier(Zier::Budenschmuck), saat, [p[0] + 0.372 * dreh.sin(), p[1] + 0.372 * dreh.cos()], dreh, 2. * regeln::markt::STANDBAU, 1.);
         }
     }
     if let Some(m) = welt.bauten.iter().find(|b| b.art == Art::Marktplatz && b.fertig()) {
@@ -570,6 +571,7 @@ impl Aufbauten {
         {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&gruen);
+            m.set_instance_shader_parameter("liegt", &festplatz::am_boden(0.));
             m.set_cast_shadows_setting(Wurf::ON);
             sicht(&m, 0., weit);
             k.add_child(&m);
@@ -656,7 +658,19 @@ impl Aufbauten {
             }
         }
         for p in bau.plaetze.iter().filter(|p| p.name == "dampf") {
-            feuer.push(haeuser.dampf(&mut k, p.ort));
+            let mut d = haeuser.dampf(&mut k, p.ort);
+            if s.was == Was::Zier(Zier::Bude) {
+                // A pot on a counter, not a boiler: a wisp that is gone before it hides who sells.
+                use particle_process_material::Parameter as P;
+                d.set_amount(12);
+                d.set_lifetime(1.7);
+                if let Some(mut m) = d.get_process_material().and_then(|m| m.try_cast::<ParticleProcessMaterial>().ok()) {
+                    // The scale of the node does not reach what flies already, only this one does.
+                    (m.set_param_min(P::SCALE, 0.2), m.set_param_max(P::SCALE, 0.34));
+                    (m.set_param_min(P::INITIAL_LINEAR_VELOCITY, 0.4), m.set_param_max(P::INITIAL_LINEAR_VELOCITY, 0.6));
+                }
+            }
+            feuer.push(d);
         }
         self.wurzel.add_child(&k);
         Stueck {
@@ -677,7 +691,7 @@ impl Aufbauten {
             zuendet: SPAETER,
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, wetter: &landschaft::Wetter, tempo: f32, dt: f32) {
         // As much as there is time in the valley, also when the picture leaps an hour.
         self.voraus += dt * tempo - (welt.zeit - self.uhr).clamp(0., 60.) as f32;
         let spanne = dt * tempo + (-self.voraus - 0.3).max(0.);
@@ -716,9 +730,13 @@ impl Aufbauten {
             for id in [FEST | k as u64, FEST | 32 | k as u64] {
                 let Some(s) = self.alle.get_mut(&id) else { continue };
                 let Was::Zier(z @ (Zier::Maibaum | Zier::Festtanne | Zier::Kettenseil)) = s.was else { continue };
-                let t = festplatz::stellung(z, a, s.lage);
+                let t = festplatz::wiegt(z, a, festplatz::stellung(z, a, s.lage), wetter.wind, self.zeit);
                 if s.knoten.get_transform() != t {
                     s.knoten.set_transform(t);
+                    if z == Zier::Kettenseil && s.licht > 0. {
+                        // The glow of the lanterns swings along.
+                        s.scheint();
+                    }
                 }
             }
         }
@@ -746,6 +764,8 @@ impl Aufbauten {
                     s.zuendet = abend;
                 }
                 angezuendet(abend, los(s.ort[0], s.ort[1])).max(((abend - s.zuendet) / 0.1).clamp(0., 1.))
+            } else if s.was == Was::Zier(Zier::Festtanne) {
+                festplatz::kerzen_an(welt.stunde(), abend, wetter)
             } else {
                 abend
             };
@@ -759,6 +779,8 @@ impl Aufbauten {
                             8.5
                         } else if s.brennt {
                             9.5
+                        } else if s.was == Was::Zier(Zier::Festtanne) {
+                            4.4
                         } else {
                             6.8
                         } * hell,
@@ -766,6 +788,11 @@ impl Aufbauten {
                 }
                 for t in &mut s.teile {
                     t.set_instance_shader_parameter("licht", &hell.min(1.).to_variant());
+                }
+                if s.was == Was::Zier(Zier::Festtanne)
+                    && let Some(gruen) = s.auslage.first_mut()
+                {
+                    gruen.set_instance_shader_parameter("liegt", &festplatz::am_boden(hell));
                 }
                 s.scheint();
             }
