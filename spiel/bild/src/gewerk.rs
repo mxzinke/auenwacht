@@ -492,7 +492,8 @@ fn halb(m: &Gd<Mesh>, inhalt: bool) -> Option<Gd<ArrayMesh>> {
     let mut felder = m.surface_get_arrays(0);
     let ecken = felder.at(mesh::ArrayType::VERTEX.ord() as usize).try_to::<PackedVector3Array>().ok()?;
     let folge = felder.at(mesh::ArrayType::INDEX.ord() as usize).try_to::<PackedInt32Array>().ok()?;
-    let innen = |d: &[i32]| d.iter().any(|&i| Vector2::new(ecken[i as usize].x, ecken[i as usize].z).length() < 0.137);
+    // The fish look out over the rim, their fins further than the staves are wide.
+    let innen = |d: &[i32]| d.iter().map(|&i| ecken[i as usize]).any(|e| e.y > 0.331 || Vector2::new(e.x, e.z).length() < 0.137);
     let nur: PackedInt32Array = folge.as_slice().chunks(3).filter(|d| innen(d) == inhalt).flatten().copied().collect();
     felder.set(mesh::ArrayType::INDEX.ord() as usize, &nur.to_variant());
     let mut neu = ArrayMesh::new_gd();
