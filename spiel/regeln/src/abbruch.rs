@@ -165,7 +165,7 @@ impl Welt {
             let Some(b) = self.bau(id) else { continue };
             let (tuer, rest) = (b.tuer(), b.lager);
             for (w, n) in rest.paare() {
-                self.lege_hin(tuer, w, n);
+                self.lege_dazu(tuer, w, n);
             }
         }
         self.bauten.retain(|b| !weg.contains(&b.id));
