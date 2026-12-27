@@ -10,6 +10,8 @@ const VERGESSEN: f32 = 4.;
 /// So far before the feet a sapling is planted.
 const SPATENWEIT: f32 = 0.66;
 
+/// From so many on somebody has time for the yards.
+const VIELE: usize = 32;
 impl Welt {
     /// A day at the own workplace.
     pub(crate) fn werktag(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
@@ -322,6 +324,11 @@ impl Welt {
         }
         // Before a house goes, its fences and sheds are cleared.
         if self.bauten.iter().any(|b| b.abriss && b.hof_steht > 0) && self.hof_plan(m, p, None) {
+            return true;
+        }
+        // In a busy village there is always something to carry. So that fences, beds and threshing floors come to be all the same, one at a time sees to them.
+        let am_hof = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(..))));
+        if self.einwohner() >= VIELE && !self.leute.iter().any(am_hof) && self.zufall.zahl() < 0.3 && self.hof_plan(m, p, None) {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.

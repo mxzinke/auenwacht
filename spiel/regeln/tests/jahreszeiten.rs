@@ -58,7 +58,8 @@ impl Kalender {
         for r in &w.requisiten {
             if let Some(n) = r.was.natur() {
                 // Began when it was about: an hour later it may have clouded over, but the season is still the same.
-                self.sieh(w, format!("{:?}", r.was), n.zeit_im_jahr(w.zeit) || n.zeit_im_jahr(w.zeit - 0.25 * TAG as f64));
+                // A snowman built on the last evening of winter outlives the snow around it by a few hours.
+                self.sieh(w, format!("{:?}", r.was), n.zeit_im_jahr(w.zeit) || n.zeit_im_jahr(w.zeit - 0.3 * TAG as f64));
             }
         }
         if w.bauten.iter().any(|b| b.art == Art::Weide && b.fertig() && w.heu_liegt(b)) {
