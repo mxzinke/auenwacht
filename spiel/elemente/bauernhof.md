@@ -11,6 +11,7 @@ Umfasst: `Art::{Bauernhof, Weide, Ochsenstall}`, `Zier::{Heuhaufen, Misthaufen, 
 - Zäune, Haufen und Tenne am Haus: `hof_roh` und `tenne_suchen` in `regeln/src/hof.rs`, gezeichnet in `bild/src/hof.rs`. Das Tor schwingt in `bild/src/haeuser.rs`.
 - Kahler Boden an Trog, Tor und Unterstand: `WEIDE_KAHL` in `landschaft/src/boden.rs`. `kraut.rs` lässt dort die Büschel weg.
 - Trog der Schafe 3,756 | 3,583: in `land.rs`, `TROG` in `bild/src/tiere/futter.rs`, `am_hang` in `bild/src/haeuser/form.rs`, `WEIDE_KAHL`. Trog der Schweine: `Bau::sautrog`. Heu im Winter: `HEUPLATZ` in `regeln/src/tenne.rs`.
+- Heu im Ochsenstall: Wer den Haufen verschiebt, verschiebt den Fressplatz des Ochsen mit (`am_haus` in `futter.rs`).
 - Dreschen, Heu bringen: `regeln/src/tenne.rs`.
 
 ## Weitere Art hinzufügen

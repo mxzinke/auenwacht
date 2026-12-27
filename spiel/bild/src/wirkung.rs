@@ -260,7 +260,16 @@ impl Wirkung {
         let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
         orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
     }
-    pub fn umfeld(&mut self, welt: &Welt, leute: &crate::leute::Leute, haeuser: &crate::haeuser::Haeuser, kamera: &Gd<Camera3D>, wetter: landschaft::Wetter, dt: f32) {
+    pub fn umfeld(
+        &mut self,
+        welt: &Welt,
+        leute: &crate::leute::Leute,
+        tiere: &crate::tiere::Tiere,
+        haeuser: &crate::haeuser::Haeuser,
+        kamera: &Gd<Camera3D>,
+        wetter: landschaft::Wetter,
+        dt: f32,
+    ) {
         use regeln::leute::{Fuhre, Haltung};
         use regeln::natur::Natur;
         self.boden(welt, leute, kamera);
@@ -277,6 +286,15 @@ impl Wirkung {
         // On cold mornings and evenings one sees it from October on.
         let winter = welt.jahreszeit() == 3 || welt.es_gibt(Natur::Frost) && !(9. ..18.).contains(&welt.stunde());
         let falter = welt.nacht() && welt.es_gibt(Natur::Muecke) && wetter.regen < 0.14 && wetter.wind[0].hypot(wetter.wind[1]) < 1.1;
+        if winter {
+            // The larger the beast, the slower it breathes and the bigger the cloud.
+            for (wer, ort, hin, hoch) in tiere.nasen(auge, 39.) {
+                let zug = 16 + (hoch * 14.) as u32;
+                if self.takt.wrapping_add(wer.wrapping_mul(13)) % zug < 2 + (hoch * 2.) as u32 && kamera.is_position_in_frustum(ort) {
+                    self.sende(Staub::Atem, ort + hin * 0.05 * hoch, hin * 0.65 * hoch.min(1.) + Vector3::UP * 0.1, 0.55 + 0.35 * hoch, 0.05 + 0.15 * hoch);
+                }
+            }
+        }
         for m in &welt.leute {
             let Some(p) = leute.ort(m.id).filter(|p| sichtbar(*p)) else { continue };
             let lauf = self.takt.wrapping_add(m.id.wrapping_mul(13));

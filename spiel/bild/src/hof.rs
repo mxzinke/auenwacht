@@ -63,7 +63,7 @@ impl Puppe {
     }
 }
 /// The end of the shaft, seen from the wagon.
-const JOCH: Vector3 = Vector3::new(0., 0.72, 1.36);
+const JOCH: Vector3 = Vector3::new(0., 0.735, 0.86);
 struct Karren {
     knoten: Gd<Node3D>,
     ladung: Gd<MultiMesh>,
@@ -669,6 +669,9 @@ impl Hoefe {
                 Some(b) => {
                     k.ladung.set_instance_count(0);
                     k.geladen = None;
+                    if let Some(mut seil) = k.knoten.try_get_node_as::<Node>("Seil") {
+                        seil.queue_free();
+                    }
                     k.joch.set_visible(true);
                     self.geparkt.insert(b.id, k);
                 }
@@ -715,7 +718,7 @@ impl Hoefe {
             let ochse = tiere.ochse(m.id);
             if !self.karren.contains_key(&m.id) {
                 let nah = |k: &Karren| k.zier == art && abstand(k.ort, m.ort) < 9.;
-                let k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
+                let mut k = match self.geparkt.iter().find(|(_, k)| nah(k)).map(|(id, _)| *id) {
                     Some(id) => Karren { rollt: true, ..self.geparkt.remove(&id).unwrap() },
                     None => {
                         let start =
@@ -723,6 +726,9 @@ impl Hoefe {
                         self.karren_bauen(art, m.id, stoffe, start)
                     }
                 };
+                if m.fuhre == Fuhre::Ochse {
+                    crate::leute::seil(&mut k.knoten, &format!("joch_{}", m.id));
+                }
                 self.karren.insert(m.id, k);
             }
             let k = self.karren.get_mut(&m.id).unwrap();
