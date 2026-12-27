@@ -670,7 +670,9 @@ impl Leute {
                 f.seit = 0.;
                 f.spieler.seek(0.);
             }
-            let wartet = m.haltung == Haltung::Stehen && m.eimer || am_karren;
+            // Also while turning round before the first step: the buckets do not go down once more.
+            let haelt_eimer = m.eimer && !matches!(m.haltung, Haltung::Ablegen | Haltung::Giessen) && ["_eimer_ab", "_giessen"].iter().any(|x| f.clip.ends_with(x));
+            let wartet = haelt_eimer || am_karren;
             // On the ice the run goes on to its longest stride and stays in it.
             let gleitet = m.haltung == Haltung::Schlittern && c.dauer > 0. && ((f.seit / c.dauer).fract() - GLEITEN).abs() < 0.05;
             // Down in a hurry, and hands and feet still find every rung.
