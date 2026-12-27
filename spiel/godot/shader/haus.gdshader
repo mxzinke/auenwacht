@@ -31,7 +31,7 @@ varying float hoehe;
 #include "res://natur/gestein.gdshaderinc"
 #include "res://natur/sonne.gdshaderinc"
 
-#include "fahne.gdshaderinc"
+#include "res://shader/fahne.gdshaderinc"
 void vertex() {
 	ort=VERTEX;
 	if(UV2.y==6. && UV.x>=1950.) {
