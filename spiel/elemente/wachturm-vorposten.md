@@ -29,15 +29,16 @@ wt-nachts   | dorf0 | lauf 177; warte 25; am 336 0 0 330 8 .15 7
 vp-ganz     | dorf0 | uhr 1 11 1; trocken; warte 12; am 328 0 0 90 22 .1 6
 vp-leiter   | dorf0 | uhr 1 11 1; trocken; warte 12; am 328 0 1.6 60 11 .12 3.6
 vp-unten    | dorf0 | uhr 1 11 1; trocken; warte 12; am 328 0 1 0 7 -.6 5
-vp-wache    | dorf0 | lauf 742; warte 25; am 328 0 0 90 10 .12 7.4
+vp-wache    | b4-tag60 | lauf 265; warte 25; am 803 0 0 200 10 .12 7.4
 vp-winter   | dorf0 | uhr 3 11 2; warte 12; am 328 0 0 120 18 .2 6
 ```
-`am 425` ist der Wachturm in `hand`, `am 336` der in `dorf0`, `am 328` ein Vorposten. `lauf` springt, danach steht die Wache schon oben. Wer sie klettern sehen will, lässt die Zeit laufen: `stand dorf0; uhr 1 14 1; lauf 113; tempo 1; warte 330`, dann abwechselnd `foto …; warte 24` mit der Kamera von `wt-luke`. Für den Alarm gibt es keinen Befehl: `Welt::ueberfall` in einem Beispiel von `regeln` rufen, während jemand oben steht, und den Stand davon laden.
+`am 425` ist der Wachturm in `hand`, `am 336` der in `dorf0`, `am 328` ein Vorposten, `am 803` einer in `b4-tag60`. `lauf` springt, danach steht die Wache schon oben. Wer sie klettern sehen will, lässt die Zeit laufen: `stand dorf0; uhr 1 14 1; lauf 113; tempo 1; warte 330`, dann abwechselnd `foto …; warte 24` mit der Kamera von `wt-luke`. Für den Alarm gibt es keinen Befehl: `Welt::ueberfall` in einem Beispiel von `regeln` rufen, während jemand oben steht, und den Stand davon laden.
 
 ## Bewegung
-- Am Wachturm geht die Wache durch die Tür, die sich dafür öffnet, kommt nach der Treppe aus der Luke, geht von Seite zu Seite die Brüstung ab und schaut dort 6 bis 15 Sekunden hinaus. Am Vorposten sieht man die ganze Leiter, Hand über Hand. Hinunter geht es denselben Weg.
+- Am Wachturm geht die Wache durch die Tür, die sich dafür öffnet, kommt nach der Treppe aus der Luke, geht von Seite zu Seite die Brüstung ab und schaut dort 6 bis 15 Sekunden hinaus. Wer beim Laden Wache hat, steht gleich oben. Am Vorposten sieht man die ganze Leiter, Hand über Hand. Hinunter geht es denselben Weg.
 - Gewechselt wird alle anderthalb Stunden, nachmittags von 14 bis 17 Uhr und nachts. Von halb elf bis Mitternacht bleibt der Turm leer, danach ist jeder zweite Wechsel frei, damit unten jemand Streife geht. Eine Wache allein bleibt nachts unten. Hat die Stadtmauer Aufgänge, stehen die Schützen dort und nicht auf dem Turm.
-- Zu einem Vorposten geht an ruhigen Nachmittagen einer für eine Minute. Lagern Räuber in der Nähe, lässt er es.
+- Wer am Strohmann noch zu lernen hat, übt nachmittags zuerst und geht danach hinauf.
+- Zu einem Vorposten geht an ruhigen Nachmittagen einer für eine Minute, wenn er vor der Dunkelheit dort ist. Er bricht spätestens kurz vor vier auf und nur, wenn auf dem Wachturm schon jemand steht. In den Probeständen kam das in acht Tagen ein- bis fünfmal vor. Lagern Räuber in der Nähe, lässt er es.
 - Bei Alarm schwingt und läutet die Glocke 4 Sekunden, und wer oben ist, eilt hinunter und aus der Tür.
 - Wimpel drehen sich in den Wind, siehe `burg-tuerme.md`.
 - Der Strohmann nickt bei jedem Stich nach hinten und kommt nach gut zwei Sekunden zur Ruhe.

@@ -791,12 +791,12 @@ impl Haeuser {
                     }
                 }
             } else if b.art == Art::Wachturm {
-                // Rung in a hurry, one swing for two strokes, then it swings out by itself.
+                // Rung in a hurry, one swing for two strokes, no wider than its posts allow, then it swings out by itself.
                 h.schwung += (laeutet as u8 as f32 - h.schwung) * (dt * tempo * if laeutet { 2.5 } else { 0.9 }).min(1.);
                 if h.schwung > 0.01 {
                     h.auf = (h.auf + dt * tempo) % 1000.;
                     for (m, _) in &mut h.raeder {
-                        m.set_rotation(Vector3::new(0.7 * h.schwung * (h.auf * std::f32::consts::TAU / 0.8).sin(), 0., 0.));
+                        m.set_rotation(Vector3::new(0.36 * h.schwung * (h.auf * std::f32::consts::TAU / 0.8).sin(), 0., 0.));
                     }
                 }
             } else if !h.raeder.is_empty() {
