@@ -3,7 +3,7 @@ use super::*;
 use turm::GOLD;
 
 type P = (f32, f32);
-/// He looks towards +X and stands on zero.
+/// He looks towards +X and stands on zero. haus.gdshader turns him into the wind, see `Werk::windfahne`.
 const LEIB: [P; 17] = [
     (0.31, 0.64),
     (0.35, 0.52),
@@ -67,8 +67,8 @@ fn stueck(w: &mut Werk, s: Stoff, c: V, gross: f32, dick: f32, form: &[P]) {
         }
     }
 }
-/// On top of the rod that ends at `p`, looking along `nach`.
-pub fn wetterhahn(w: &mut Werk, p: V, nach: V, gross: f32) {
+/// On top of the rod that ends at `p`.
+pub fn wetterhahn(w: &mut Werk, p: V, gross: f32) {
     // The four winds stay where they are.
     if w.nah {
         for d in [X, Z] {
@@ -78,9 +78,9 @@ pub fn wetterhahn(w: &mut Werk, p: V, nach: V, gross: f32) {
             }
         }
     }
-    w.lokal(p, nach, |w| {
+    w.windfahne(p, |w| {
         for x in [-0.05, 0.08] {
-            w.brett(0.955, GOLD * 0.8, V(x * 0.4, 0., 0.) * gross, V(x, 0.18, 0.) * gross, 0.03 * gross);
+            w.balken(0.955, Eisen, GOLD * 0.8, V(x * 0.4, 0., 0.) * gross, V(x, 0.18, 0.) * gross, 0.03 * gross, 0.03 * gross);
         }
         for (i, tip) in FEDERN.iter().enumerate().filter(|(i, _)| w.nah || i % 2 == 0).collect::<Vec<_>>() {
             // Each feather rises first and then falls over in a sickle.

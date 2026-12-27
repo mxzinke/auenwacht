@@ -25,6 +25,8 @@ pub struct Gang {
     pub tempo: f32,
     innen: Vector3,
     fuss: Vector3,
+    /// So many of these places lie in the yard, beyond the foot of the steps.
+    hof: usize,
     /// Seconds spent letting others through.
     wartet: f32,
     /// Where the rules went meanwhile: round the corners, not through them.
@@ -53,8 +55,12 @@ fn schwelle(h: &Haus) -> Option<[Vector3; 3]> {
     let [x, z] = h.plan.bau.tuer;
     let z = h.plan.bau.treppe.map_or(z.max(p[2] + 0.9), |t| t[1] + t[2] * 0.277 + 0.14);
     let mut fuss = h.lage * Vector3::new(x, 0., z);
-    fuss.y = h.lage.origin.y - 0.04;
+    fuss.y = h.lage.origin.y + h.plan.bau.hof.first().map_or(-0.04, |p| p[1]);
     Some([fuss, h.lage * Vector3::new(x, p[1], p[2] + 0.3), h.lage * Vector3::new(x, p[1], p[2] - 0.75)])
+}
+/// The way through the yard of the castle, from the steps to the gate. Elsewhere the street begins at the steps.
+fn hofweg(h: &Haus, raus: bool) -> Vec<Vector3> {
+    h.plan.bau.hof.iter().map(|p| rechts(h, h.lage * Vector3::from_array(*p), raus, 0.34)).collect()
 }
 /// The same for the nearest chamber on the gallery of the guest house.
 fn kammer(h: &Haus, ort: Vector3) -> Option<(u8, [Vector3; 3])> {
@@ -88,22 +94,29 @@ pub fn tritt(h: &Haus, ort: regeln::Ort) -> Option<f32> {
     let o = h.lage.affine_inverse() * Vector3::new(ort[0], 0., ort[1]);
     let (p, ..) = bau.blatt?;
     let y = if o.z < p[2] + 0.3 && (o.x - bau.tuer[0]).abs() < 1.2 { Some(p[1]) } else { bau.stufe([o.x, o.z]) };
+    // The yard has a floor of its own.
+    let y = y.or_else(|| bau.hof.last().filter(|t| o.x.hypot(o.z) < t[2]).map(|t| t[1]));
     y.map(|y| h.lage.origin.y + y)
 }
 impl Gang {
     pub fn hinein(id: u32, h: &Haus, von: Vector3, blick: f32, oben: bool) -> Option<Self> {
         let (nr, [fuss, stufe, innen]) = if oben { kammer(h, von)? } else { (0, schwelle(h)?) };
-        let nah = von.distance_to(fuss) < 4.;
+        let hof = if oben { vec![] } else { hofweg(h, false) };
+        let nah = von.distance_to(*hof.last().unwrap_or(&fuss)) < 4.;
         // Whoever has knocked is up there already.
         let mut weg = vec![innen, rechts(h, stufe, false, 0.24), rechts(h, fuss, false, 0.34)];
         weg.truncate(if von.distance_to(innen) < fuss.distance_to(innen) - 0.1 { 1 } else { 3 });
-        nah.then(|| Self { haus: (id, nr), raus: false, weg, ort: von, blick, tempo: SCHRITT, innen, fuss, wartet: 0., spur: VecDeque::new() })
+        let hof = if weg.len() < 3 { 0 } else { hof.into_iter().map(|p| weg.push(p)).count() };
+        nah.then(|| Self { haus: (id, nr), raus: false, weg, ort: von, blick, tempo: SCHRITT, innen, fuss, hof, wartet: 0., spur: VecDeque::new() })
     }
     pub fn hinaus(id: u32, h: &Haus, zu: Vector3, oben: bool) -> Option<Self> {
         let (nr, [fuss, stufe, innen]) = if oben { kammer(h, zu)? } else { (0, schwelle(h)?) };
         let blick = (stufe - innen).x.atan2((stufe - innen).z);
-        let weg = vec![rechts(h, fuss, true, 0.34), rechts(h, stufe, true, 0.24)];
-        (zu.distance_to(fuss) < 4.).then(|| Self { haus: (id, nr), raus: true, weg, ort: innen, blick, tempo: SCHRITT, innen, fuss, wartet: 0., spur: VecDeque::new() })
+        let mut weg = if oben { vec![] } else { hofweg(h, true) };
+        let (hof, tor) = (weg.len(), *weg.last().unwrap_or(&fuss));
+        weg.reverse();
+        weg.extend([rechts(h, fuss, true, 0.34), rechts(h, stufe, true, 0.24)]);
+        (zu.distance_to(tor) < 4.).then(|| Self { haus: (id, nr), raus: true, weg, ort: innen, blick, tempo: SCHRITT, innen, fuss, hof, wartet: 0., spur: VecDeque::new() })
     }
     /// Turned round on the steps: out again from here, not from behind the door.
     pub fn von(mut self, ort: Vector3, blick: f32) -> Self {
@@ -165,8 +178,8 @@ impl Gang {
             return true;
         }
         // A little faster than the rules, to catch up with them, but no quicker than a body gathers way.
-        // On the steps nobody hurries.
-        let soll = if self.draussen() { (schnell * 1.35).max(SCHRITT) } else { SCHRITT };
+        // On the steps nobody hurries, across the yard one may.
+        let soll = if self.raus && self.weg.len() <= self.hof { (schnell * 1.35).max(SCHRITT) } else { SCHRITT };
         self.tempo = soll.clamp(self.tempo - 3. * dt, self.tempo.max(0.6) + 2.5 * dt).min(frei);
         let mut rest = self.tempo * dt;
         loop {
@@ -202,7 +215,7 @@ impl Gang {
     }
     /// The door stays open as long as somebody is on the steps or in the frame.
     fn offen(&self) -> bool {
-        self.weg.len() + self.raus as usize >= 1 + self.raus as usize && (self.raus || self.weg.len() < 3)
+        if self.raus { self.weg.len() > self.hof } else { (1..3).contains(&self.weg.len()) }
     }
 }
 /// What is seen of an open door: the dark of the hall and the leaf that swings into it.
