@@ -25,6 +25,7 @@ pub mod herren;
 pub mod hof;
 mod jagd;
 pub mod jahr;
+pub mod johanni;
 pub mod kampf;
 mod kapelle;
 pub mod kasse;
