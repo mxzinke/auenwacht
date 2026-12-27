@@ -54,7 +54,7 @@ impl Rohform {
         self
     }
     pub(super) fn neu(art: Art, saat: u64) -> Self {
-        let mut weg = None;
+        let (mut weg, mut geruest) = (None, None);
         if art == Art::Stadtkirche {
             let k = crate::kirche::aus_schluessel(saat);
             let bau = zimmerei::kirche(k);
@@ -81,6 +81,7 @@ impl Rohform {
                 weg = Some(schnitt(&neu.nah, alt.nah.clone(), false));
                 (neu.nah, neu.fern) = (schnitt(&alt.nah, neu.nah, false), schnitt(&alt.fern, neu.fern, false));
                 (neu.lichter, neu.rauch, neu.dreht) = (vec![], vec![], vec![]);
+                geruest = Some(rohnetz(&zimmerei::burg_geruest(stufe + 1).nah));
                 neu
             }
             _ => {
@@ -94,7 +95,7 @@ impl Rohform {
             }
         };
         let hoehen = if art == Art::Burg || art.burgteil() { bau.hoehen() } else { Default::default() };
-        Self { hoehen, ..Self::gebaut(bau, weg, true) }
+        Self { hoehen, geruest, ..Self::gebaut(bau, weg, true) }
     }
     /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.
     pub(super) fn am_hang(welt: &Welt, b: &regeln::bauen::Bau, ohne: u32) -> Self {
