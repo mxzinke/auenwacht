@@ -53,7 +53,7 @@ Absichtlich still: die Haspel in der Burg, dort holt niemand Wasser.
 | Uhrzeit | Nachts spiegelt das Wasser den dunklen Himmel, neben dem Dorfbrunnen, am Markt und am Brunnenhaus brennt eine Laterne | zustaende |
 | Nachbarn | An einer Kurbel steht immer nur einer. Ist sie besetzt, geht der Nächste zum anderen Brunnen oder macht etwas anderes | kurbel, markt |
 
-Aufwand: je Brunnen vier bis fünf kleine Netze, kein Durchgang und keine Lampe mehr. Haspel und Eimer verschwinden ab 160 und 70 m, das Wasser ab 120 m.
+Aufwand: je Brunnen vier bis fünf kleine Netze, kein Durchgang und keine Lampe mehr. Haspel und Eimer verschwinden ab 160 und 70 m, das Wasser ab 120 m. Mit `passe` nicht gemessen.
 
 Was hier geändert wurde und andere mit trifft:
 - `haut()` in `turm.rs`: Die Bretter unter runden Dächern sind jetzt so dunkel wie der Schatten zwischen den Schindeln, vorher leuchteten sie orange durch die Ritzen. Gilt für alle runden Dächer.
