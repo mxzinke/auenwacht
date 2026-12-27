@@ -52,7 +52,7 @@ Still stehen Kettfäden, Webgewichte und alles auf dem Tisch.
 | Uhrzeit | Nur in der Arbeitszeit, nicht am Markttag. Nachts ist das Haus dunkel, dort wohnt niemand | |
 | Nachbarn | Kommt, wer im Umkreis von 48 m wohnt. Vor der Front wächst kein Obstbaum | vorn, hoch |
 
-Aufwand: 28482 Dreiecke nah, 3199 fern. Für den Webstuhl drei kleine Netze statt zwei, sie werden nur neu gebaut, wenn eine Bahn dazukommt. Keine Lampe, kein Durchgang dazu.
+Aufwand: 28482 Dreiecke nah, 3199 fern (vor dem Umbau 28283 und 2913), in Millisekunden nicht gemessen. Für den Webstuhl drei kleine Netze statt zwei, sie werden nur neu gebaut, wenn eine Bahn dazukommt. Keine Lampe, kein Durchgang dazu.
 
 Was hier geändert wurde und andere mit trifft:
 - `gedeckt()` in `zimmerei/src/lib.rs`: Eine Markise hält Schnee und Regen auch dann ab, wenn vor ihr ein Blumenkasten gebaut wurde. Vorher galt sie dann als Pflanze. Trifft alle Häuser mit Markise. Runde Dinge in der Ferne zählen als Ganzes.

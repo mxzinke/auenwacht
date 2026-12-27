@@ -226,9 +226,10 @@ fn bahnen(w: &mut Werk, f: f32, b: f32, zahl: usize, m: &Muster, von: i32, seite
         let (oben, unten) = (-(k as f32) * BAND, -(k as f32 + 1.) * BAND);
         let j = von + k as i32;
         for &s in seiten {
-            let d = if j % 2 == 0 { 0.007 } else { 0.009 } * s;
+            // Every other band lies a little further out and laps over its neighbours, or one sees through between them.
+            let (d, u) = if j % 2 == 0 { (0.007 * s, 0.) } else { (0.009 * s, 0.003) };
             let (x, y) = (rand(j), rand(j + 1));
-            let mut p = [V(-y, unten, d), V(y, unten, d), V(x, oben, d), V(-x, oben, d)];
+            let mut p = [V(-y, unten - u, d), V(y, unten - u, d), V(x, oben + u, d), V(-x, oben + u, d)];
             if s < 0. {
                 p.reverse();
             }
