@@ -770,8 +770,6 @@ impl Aufbauten {
         }
         let mut verlassen = vec![];
         let johannis = johannis(welt);
-        // Rain keeps the flames low, and makes them smoke.
-        let regen = 0.2 * regeln::wetter::front((welt.zeit / regeln::TAG as f64 * 24.) as f32);
         self.alle.retain(|_, s| {
             if s.steht != s.ziel {
                 let k = spanne / s.zeit;
@@ -792,7 +790,6 @@ impl Aufbauten {
                 None if gross => (0., 0.),
                 _ => (1., 1.),
             };
-            let soll: f32 = soll * (1. - regen);
             s.glut += (soll - s.glut).clamp(-0.6 * spanne, if gross { 0.07 } else { 0.3 } * spanne);
             if gross && (s.russ > 0. || johannis.is_some()) {
                 verkohle(s, johannis, spanne);
