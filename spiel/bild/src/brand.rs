@@ -164,7 +164,7 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
     // It lights the whole quarter, also for whoever looks from the other end of the valley.
     lampe.set_param(light_3d::Param::ATTENUATION, 1.1);
     lampe.set_distance_fade_begin(150.);
-    let loch = loch.map(|t| {
+    let mut loch = loch.map(|t| {
         zimmerei::brandloch(b.saat).map(|form| {
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&netz(&form.nah, &haeuser.stoffe));
@@ -175,6 +175,10 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
             m
         })
     });
+    // It snows onto the boards, into the hole it falls.
+    if let Some([m, _]) = &mut loch {
+        m.set_instance_shader_parameter("schirm", &99f32.to_variant());
+    }
     h.knoten.clone().add_child(&knoten);
     // Whoever loads a village finds old damage cold.
     Some(Brand {
