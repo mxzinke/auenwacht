@@ -1,5 +1,6 @@
 //! The figures: they follow the rules a tenth of a second behind, smoothly.
 mod ablauf;
+mod ausguck;
 mod auskunft;
 mod blick;
 mod duell;
@@ -13,7 +14,7 @@ mod klettern;
 mod laternen;
 mod paare;
 mod standort;
-mod umriss;
+pub(crate) mod umriss;
 mod vorlagen;
 use crate::blickfeld::Blickfeld;
 use crate::formen::{dazwischen, lade, sicht};
@@ -23,6 +24,7 @@ use crate::requisiten::{Trage, trage};
 use crate::standfuss::Standfuss;
 use crate::tuer::{Durchgang, Gang};
 use ablauf::*;
+use ausguck::Hoch;
 use geraete::*;
 pub use geraete::{Ruhe, seil};
 use godot::classes::animation::LoopMode;
@@ -180,6 +182,7 @@ struct Figur {
     /// Where the rules last had this person indoors, and the way through the door.
     drin: Option<u32>,
     gang: Option<Gang>,
+    ausguck: Option<ausguck::Ausguck>,
 }
 /// A blow, a step, a splash that can be heard and seen.
 pub struct Schlag {
@@ -374,13 +377,16 @@ impl Leute {
             zum_stamm: Vector3::ZERO,
             drin: m.drin,
             gang: None,
+            ausguck: None,
         })
     }
     /// After a leap in time everybody stands where the rules have them, without the way there.
     pub fn nachholen(&mut self, welt: &Welt, haeuser: &Haeuser) {
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
-                (f.gang, f.drin) = (None, m.drin);
+                (f.gang, f.drin, f.ausguck) = (None, m.drin, None);
+                // The same up on a tower.
+                f.lage = f.lage.filter(|_| welt.auf_ausguck(m).is_none());
             }
         }
         (0..2).for_each(|_| self.schritt(welt, haeuser));
@@ -469,7 +475,15 @@ impl Leute {
         let mut tueren: Vec<_> = self.figuren.iter().filter_map(|(id, f)| f.gang.as_ref().map(|g| g.stand(*id))).collect();
         for m in &welt.leute {
             landschaft::atem::atme();
-            let ersatz = self.figuren.get_mut(&m.id).and_then(|f| f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren));
+            let ersatz = self.figuren.get_mut(&m.id).and_then(|f| match f.auf_dem_turm(m, welt, haeuser, dt * tempo) {
+                Hoch::Nein => f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren, None),
+                Hoch::Herunter(spur) => f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren, Some(spur)),
+                Hoch::Drin(id) => {
+                    let drin = Mensch { drin: Some(id), ..m.clone() };
+                    f.schwelle(&drin, haeuser, anteil, dt * tempo, feld, &mut tueren, None).or(Some(drin))
+                }
+                Hoch::Da(da) => Some(da),
+            });
             let m = ersatz.as_ref().unwrap_or(m);
             let beladen = handlast(m).map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
             let m = beladen.as_ref().unwrap_or(m);
@@ -479,6 +493,8 @@ impl Leute {
                 let Some(mut f) = self.figur(m, &tracht) else { continue };
                 f.jetzt.y = hoehe(welt, haeuser, m);
                 f.vorher = f.jetzt;
+                // Whoever is on a tower when the village is opened is up there already.
+                f.auf_dem_turm(m, welt, haeuser, 0.);
                 self.figuren.insert(m.id, f);
             }
             let f = self.figuren.get_mut(&m.id).unwrap();
@@ -493,6 +509,7 @@ impl Leute {
                 && m.bahre.is_none()
                 && m.hoch <= 0.
                 && paarplatz.is_none()
+                && f.ausguck.is_none()
                 && f.versatz.ort == Vector3::ZERO
                 && !Welt::oben(m)
                 && !matches!(m.plan.front(), Some(Tun::Steig(..)));
@@ -514,6 +531,7 @@ impl Leute {
                 liegt = gefecht::lage(f, m, welt, haeuser, blut, anteil, &mut p, &mut blick);
             }
             let wand = matches!(m.plan.front(), Some(Tun::Steig(..)));
+            let neigt = f.neigt;
             let oben = if Welt::oben(m) && m.hoch <= 0. && !wand { klettern(f, m, welt, haeuser, dt * tempo) } else { Oben::Nein };
             if let (Some(g), true) = (&f.dach, oben != Oben::Nein) {
                 (p, blick) = (g.ort, g.blick);
@@ -528,6 +546,12 @@ impl Leute {
                     }
                     _ => liegt,
                 };
+            }
+            // Behind the door of the tower it is the door that says where he is.
+            if let Some(l) = f.ausguck.as_ref().filter(|_| f.gang.is_none()).and_then(|a| a.lage(haeuser)) {
+                (p, blick) = (l.0, l.1);
+                f.neigt = if f.lage.is_some() { neigt + (l.2 - neigt).clamp(-0.6 * dt * tempo, 0.6 * dt * tempo) } else { l.2 };
+                f.nach = Some((p, blick));
             }
             f.lage = Some((p, blick, f.neigt));
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
@@ -555,6 +579,10 @@ impl Leute {
             };
             let zuletzt = f.haelt.clone();
             let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);
+            // Over the parapet nobody keeps an arrow on the string, it would go through the wood.
+            if f.ausguck.is_some() && haelt == "pfeil" {
+                haelt = "";
+            }
             if m.tot.is_some() && am_gurt(&f.haelt) && f.ding.is_visible() && !f.clip.is_empty() {
                 self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, blick);
                 f.ding.hide();
@@ -596,6 +624,8 @@ impl Leute {
             let wartet = m.haltung == Haltung::Stehen && m.eimer || am_karren;
             // On the ice the run goes on to its longest stride and stays in it.
             let gleitet = m.haltung == Haltung::Schlittern && c.dauer > 0. && ((f.seit / c.dauer).fract() - GLEITEN).abs() < 0.05;
+            // Down in a hurry, and hands and feet still find every rung.
+            let lauf = if wand { lauf * f.ausguck.as_ref().map_or(1., |a| a.eile) } else { lauf };
             let lauf = if wartet || gleitet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;

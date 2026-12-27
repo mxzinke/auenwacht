@@ -11,9 +11,12 @@ uniform vec2 ecke = vec2(1.);
 uniform float luft = .12;
 // Closer than this no line runs: right in front of a gate it would only show as loose threads.
 uniform float ab = 0.;
+uniform float sohle = -1000.;
 varying float weit_weg;
+varying float tief;
 
 void vertex() {
+	tief = VERTEX.y - sohle;
 	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.);
 	weit_weg = -v.z;
 	POSITION = PROJECTION_MATRIX * v;
@@ -22,6 +25,7 @@ void vertex() {
 }
 
 void fragment() {
+	if (tief < 0.) discard;
 	vec4 p = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2. - 1., texture(tiefen, SCREEN_UV).r, 1.);
 	float davor = -p.z / p.w;
 	ALBEDO = farbe;

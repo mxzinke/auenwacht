@@ -252,6 +252,10 @@ impl Art {
     pub fn reihe(self) -> bool {
         matches!(self, Mauer | Tor | Weg | Eckturm)
     }
+    /// Open at the sides with a floor of stone: the hill would come up through it, so its ground is dug level first.
+    pub(crate) fn planiert(self) -> bool {
+        matches!(self, Marktplatz | Lager)
+    }
     pub fn lager(self) -> bool {
         matches!(self, Lager | Burg | Keller)
     }

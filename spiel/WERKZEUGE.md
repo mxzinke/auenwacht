@@ -48,6 +48,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Zwischen zwei Aufrufen steht die Welt still und kostet keine Rechenzeit. Zeit vergeht nur durch `warte`, `lauf`, `bis`, `suche`.
 - `foto` wartet, bis Häuser, Wege, Beete und Schnee fertig sind, hält die Welt dafür an und schreibt dann. Kein `warte 70` mehr davor.
 - `titel` zeigt den ersten Bildschirm.
+- `auftritt SEK [WIND NASS SCHNEE NACHT]` hält diese Sekunde des langen Auftritts an, ohne Zahl oder mit einem neuen `stand` ist er wieder fort. Vorher `titel; ohne`.
 - `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe.
 - `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front. Bei beiden geht dahinter noch eine Höhe, auf die geblickt wird: Dann weicht die Kamera nicht aus.
 - `burg STUFE [ANTEIL]` stellt die Burg in jede Ausbaustufe (0 bis 4), mit ANTEIL mitten in den Umbau zur nächsten.
@@ -64,6 +65,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Ein Fest an jedem Tag des Jahres stellt `cargo run --profile schnell -p regeln --example festbild -- STAND.json TAG STUNDE AUS.json` auf (TAG 1 bis 16). `SCHLEPPT=1` hält an, sobald die Tanne unterwegs ist.
 - `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
+- Was die Maus zeigt, ohne zu klicken: `wahl haus ID|mensch WER|platz X Z|gebiet X Z|nichts` wählt aus, `modus bau ART|reihe ART|mauer|wache|abriss|revier HAUS|karte|ware NAME|schau` nimmt etwas in die Hand, `ueber X Z` legt den Zeiger auf diese Stelle, `hand ART` auf den nächsten Platz, der geht. `posten WER X Z` schickt eine Wache hin. Hinter `modus` erst `warte 2`, dann `wahl`.
 - Alle Befehle: Kopf von `bild/src/live.rs` und `bild/src/spur.rs`.
 - Der Anschluss ist eine Datei des Benutzers (Unix-Socket), kein Netzwerk. Der Code steckt nur im Profil `schnell`, nie in `packen.sh`.
 
@@ -96,6 +98,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 Ansichten stehen in `werkzeug/ansichten.txt`, eine je Zeile. Der gute Stand ist für alle Zweige derselbe und liegt mit den Bögen in `~/.cache/auenwacht-ablage/runde/`. Ein Stern heißt: über 1,5 % der Felder anders oder ein Helligkeitswert um mehr als 1 verschoben (p2 und p98 um mehr als 3). Dann zeigt `NAME-anders.jpg` gut, jetzt und wo. Ohne Änderung blieben es höchstens acht von 792 Feldern, meist Leute und Tiere. `runde gut` erst rufen, wenn man die Bilder angesehen hat.
 
 ## Fehlersuche
+
+Hat das Wasser ein Muster aus kleinen Kacheln und keinen Grund, oder steht `named_textures.has(key)` im LOG, dann ist ein Shaderteil noch nicht eingelesen: `live aus; dran bau godot/einlesen.sh`.
 
 `fehler` nennt je Art die Zahl, die häufigsten Fälle und je einen Ort mit Uhrzeit, den `live 'sicht X Z 200 12 .4; foto a.png'` zeigt. Zahlen immer mit dem Lauf vor der eigenen Änderung vergleichen, nicht mit null. Diese Arten sind auch ohne Fehler laut:
 

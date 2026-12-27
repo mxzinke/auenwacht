@@ -1,6 +1,9 @@
 // Sweep snow over the open edges of the finished roof, following every sag.
 use super::*;
 
+/// What falls more than this across its edge is an eaves, the rest a verge. The flattest eaves fall by 0.16.
+const TRAUFE: f32 = -0.1;
+
 struct Kante {
     a: V,
     b: V,
@@ -36,6 +39,17 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
             }
         }
     }
+    // Where a roof ends at a wall there is lead, and nothing hangs over.
+    let blei: Vec<[V; 2]> = (netze.iter())
+        .flat_map(|n| n.index.as_chunks::<3>().0.iter().filter(|d| n.folge[d[0] as usize] == ecke::BLEIZEIT).map(|d| d.map(|i| v(n.ort[i as usize]))))
+        .flat_map(|[a, b, c]| [[a, b], [b, c], [c, a]])
+        .collect();
+    let am_blei = |m: V| {
+        blei.iter().any(|&[a, b]| {
+            let d = b - a;
+            (a + d * ((m - a).punkt(d) / d.punkt(d).max(1e-6)).clamp(0., 1.) - m).lang() < 0.25
+        })
+    };
     // The back end of a dormer sticks in the big roof: just outside of it there is roof again, as high or higher.
     let steckt = |q: V| {
         decken.iter().any(|&[a, b, c]| {
@@ -53,10 +67,13 @@ fn kanten(netze: &[Netz]) -> Vec<Kante> {
         if aus.1 > 0.15 || alle.iter().any(|q| (q.a - k.b).lang() < 0.15 && (q.b - k.a).lang() < 0.15 && (q.a - k.b).punkt(aus) > -0.08) || steckt((k.a + k.b) * 0.5 + aus * 0.1) {
             continue;
         }
+        if am_blei((k.a + k.b) * 0.5) {
+            continue;
+        }
         offen.push(Kante { ..*k });
     }
     // Up the verge each course begins lower than the one above it ends: the snow on it lies in one piece.
-    let steigt = |k: &Kante| (k.b - k.a).eins().kreuz(k.normal).1 > -0.21;
+    let steigt = |k: &Kante| (k.b - k.a).eins().kreuz(k.normal).1 > TRAUFE;
     for i in 0..offen.len() {
         let k = &offen[i];
         let gleich = |q: &Kante| steigt(q) && (q.b - q.a).eins().punkt((k.b - k.a).eins()) > 0.9 && (q.a - k.b).lang() < 0.25;
@@ -171,7 +188,7 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
         // Along the slope and out of it: a cushion with a soft crown that hangs over the edge.
         const KISSEN: [(f32, f32); 6] = [(-0.33, -0.02), (-0.19, 0.07), (-0.05, 0.105), (0.07, 0.075), (0.115, 0.005), (0.06, -0.05)];
         // Up the verge less of it lies on the fat roll of tiles or straw, and nothing of it on the roof inside.
-        let traufe = aus.1 < -0.21;
+        let traufe = aus.1 < TRAUFE;
         let (voll, lang, hub) = if traufe { (1., 1., 0.) } else { (0.62, 0.6, 0.12) };
         let profil = |i: i32| {
             let p = a + d * (i as f32 / anzahl as f32);
@@ -212,6 +229,18 @@ pub fn saum(netze: &[Netz]) -> Option<Netz> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Eaves and verges are told apart by their fall alone, so no roof may come near the bound.
+    #[test]
+    fn traufe_und_ortgang_sind_klar_getrennt() {
+        for art in Art::ALLE {
+            for saat in 0..8 {
+                for k in kanten(&baue(art, saat * 7919 + art as u64).fern) {
+                    let fall = (k.b - k.a).eins().kreuz(k.normal).1;
+                    assert!((fall - TRAUFE).abs() > 0.03, "{art:?} {saat}: {fall}");
+                }
+            }
+        }
+    }
     /// The roll lies outside the near tiles all the way round, on every round roof, and closes without a gap.
     #[test]
     fn um_runde_daecher_liegt_ein_ring() {

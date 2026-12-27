@@ -28,6 +28,7 @@ uniform float dunkel = 0.0;
 uniform float nebel = 0.0;
 uniform vec3 nebelfarbe = vec3(0.6);
 uniform float strahlen = 0.0;
+global uniform vec2 wind;
 /// Where the night watchman stands, how far he has walked, and how bright his lantern is.
 uniform vec3 wer = vec3(0.0);
 uniform float schritte = 0.0;
@@ -35,6 +36,11 @@ uniform float laterne = 0.0;
 
 vec3 hell(vec3 c) {
 	return c * c;
+}
+/// Nothing in the picture stands nearer than twenty metres.
+const float NAH = 1.0 / 20.0;
+float nah(vec2 bei) {
+	return textureLod(karte, bei, 0.0).r / 14.0;
 }
 float strich(vec2 p, vec2 a, vec2 b) {
 	vec2 d = b - a;
@@ -62,13 +68,49 @@ void fragment() {
 	vec2 bei = vec2(n.x / seiten, -n.y) * 0.5 + 0.5;
 	float weit = 14.0 / max(texture(karte, bei).r, 0.02);
 	if (dot(fahrt, fahrt) > 0.00001) {
-		for (int i = 0; i < 7; i++) {
-			vec2 q = (fahrt.xy + strahl * (weit + fahrt.z)) / weit * brenn;
-			bei = vec2(q.x / seiten, -q.y) * 0.5 + 0.5;
-			weit = mix(weit, 14.0 / max(textureLod(karte, bei, 0.0).r, 0.02), 0.7);
+		// From near to far along the look until it meets the town. Counted in nearness (one by the depth) its way over the picture is straight.
+		vec2 fern = bei, zieht = brenn * (fahrt.xy + strahl * fahrt.z) * vec2(0.5 / seiten, -0.5);
+		// So fine that not even the tip of a gable is stepped over.
+		float schritt = 1.6 / max(length(zieht * vec2(textureSize(karte, 0))), 1.6 / NAH * 4.0);
+		float draussen = NAH, drin = NAH;
+		for (int i = 0; i < 100 && drin > 0.0; i++) {
+			drin = NAH - schritt * float(i);
+			if (nah(fern + zieht * drin) >= drin) {
+				break;
+			}
+			draussen = drin;
+		}
+		for (int i = 0; i < 4; i++) {
+			float s = 0.5 * (draussen + drin);
+			if (nah(fern + zieht * s) >= s) {
+				drin = s;
+			} else {
+				draussen = s;
+			}
+		}
+		bei = fern + zieht * drin;
+		weit = 1.0 / max(nah(bei), 0.001);
+		// Behind an edge lies what no picture shows: there comes once more what is seen beside it.
+		float saum = 0.006 / max(length(zieht * vec2(seiten, 1.0)), 0.001);
+		vec2 rand = fern + zieht * (draussen + saum);
+		float grund = nah(rand);
+		float vorn = max(nah(fern + zieht * (drin - 0.4 * saum)), nah(fern + zieht * (drin - saum)));
+		if (vorn > grund * 1.07) {
+			vec2 dort = fern + zieht * vorn;
+			bei = nah(dort) < grund * 1.05 ? dort : rand;
+			weit = 1.0 / max(grund, 0.001);
 		}
 	}
-	vec3 k = texture(karte, bei).rgb;
+	vec4 k = texture(karte, bei);
+	float baum = 1.0 - 2.0 * k.a;
+	if (baum > 0.0) {
+		// Trees sway in the same breeze as the real ones (baum.gdshaderinc), their leaves tremble. A crown is some metres wide and moves as one.
+		vec2 wo = (auge + achsen * vec3(strahl * weit, -weit)).xz;
+		float a = uhr * 1.61 + dot(wo, vec2(0.42, 0.27));
+		vec2 zittert = texture(rausch, wo * 0.31 + uhr * vec2(0.05, 0.036)).rg - 0.5;
+		vec2 weht = (transpose(achsen) * vec3(wind.x, 0.0, wind.y)).xy * (sin(a) + 0.32 * sin(a * 2.77)) * 0.07 + zittert * 0.14 * length(wind);
+		bei += baum * weht / weit * brenn * vec2(-0.5 / seiten, 0.5);
+	}
 	float hoch = k.g * 30.0;
 	vec3 ort = auge + achsen * vec3(strahl * weit, -weit);
 	vec3 c;
@@ -121,7 +163,11 @@ void fragment() {
 		vec3 d = hier - flamme;
 		float w = dot(d, d);
 		if (w < 200.0) {
-			c += hell(texture(gold, bei).rgb) * vec3(1.0, 0.50, 0.17) * f * 5.0 / (1.0 + w * 0.42) * smoothstep(200.0, 20.0, w);
+			// From below it finds walls and lanes, but no roof.
+			float auf = clamp(k.a * 2.0 - 1.0, 0.0, 1.0);
+			vec3 dorthin = -d / sqrt(w + 0.01);
+			float trifft = smoothstep(-0.05, 0.35, auf * dorthin.y + sqrt(1.0 - auf * auf) * 0.7 * length(dorthin.xz));
+			c += hell(texture(gold, bei).rgb) * vec3(1.0, 0.50, 0.17) * f * 5.0 / (1.0 + w * 0.42) * smoothstep(200.0, 20.0, w) * trifft;
 		}
 		float davor = step(-v.z, weit + 2.5);
 		float px = -v.z / brenn * 2.0 * fwidth(n.y);

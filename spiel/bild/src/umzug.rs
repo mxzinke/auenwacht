@@ -398,7 +398,7 @@ impl Spiel {
                 lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute.schlaege));
                 weit(0.92);
                 atme();
-                lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, abend, 0.001));
+                lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, abend, 0., 0.001));
                 weit(0.97);
                 atme();
                 lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, 0., 0.001));
@@ -593,7 +593,9 @@ impl Spiel {
         }
         let Some(mut v) = self.vorhang.take() else { return formen::farbe_nachholen() };
         let h = self.welt.stunde();
-        v.tag = ((h - 5.) / 2.).min((21. - h) / 2.).clamp(0., 1.);
+        // Rain clouds are grey also by day.
+        let trueb = self.teile.as_ref().map_or(0., |t| t.natur.wetter().regen.min(1.));
+        v.tag = ((h - 5.) / 2.).min((21. - h) / 2.).clamp(0., 1.) * (1. - 0.45 * trueb);
         let (zu, ruht) = (v.zu(), self.laderuhe());
         if v.titel && zu && self.auftritt.as_ref().is_some_and(|a| !a.hell()) {
             v.weiter(1., dt);

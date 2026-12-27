@@ -35,6 +35,10 @@ impl Spiel {
             }
             if self.dunkel.as_ref().is_none_or(|d| d.hebt()) {
                 a.redselig = self.vogt;
+                a.luft = self.teile.as_ref().filter(|_| self.vorhang.is_none()).map_or(auftritt::MORGENLUFT, |t| {
+                    let w = t.natur.wetter();
+                    auftritt::Luft { tag: t.natur.tag() * (1. - 0.4 * w.regen), wind: w.wind[0].hypot(w.wind[1]), nass: w.nass, schnee: w.schnee }
+                });
                 a.weiter(g, titel, dt);
             }
         }
@@ -212,9 +216,9 @@ impl Spiel {
         heil::teil("Höfe", || {
             t.eisloecher.zeige(&self.welt);
             t.boote.zeige(&self.welt, &t.haeuser, t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));
-            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, dt);
+            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, tempo, dt);
             t.haeuser.schein.zeige();
-            t.lampen.zeige(t.kamera.knoten.get_position());
+            t.lampen.zeige(t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {

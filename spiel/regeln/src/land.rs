@@ -407,6 +407,11 @@ impl Land {
         let naechstes = |eigen: bool| self.weiten(p).zip(&self.gebiete).filter(|(_, g)| g.eigen == eigen).map(|(d, _)| d).fold(500., f32::min);
         (naechstes(false) - naechstes(true)).min((self.y(p) - 0.15) * 6.)
     }
+    /// The same for one territory, whoever it belongs to.
+    pub fn im_gebiet(&self, p: Ort, g: usize) -> f32 {
+        let (hier, sonst) = self.weiten(p).enumerate().fold((500f32, 500f32), |(h, s), (i, d)| if i == g { (d, s) } else { (h, s.min(d)) });
+        (sonst - hier).min((self.y(p) - 0.15) * 6.)
+    }
     /// Feet wear the grass down.
     pub fn tritt(&mut self, p: Ort, wie: f32) {
         if let Some(f) = Self::feld(p) {

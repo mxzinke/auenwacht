@@ -11,7 +11,12 @@ pub struct Waren {
     stand: u64,
     /// What lies in which compartment of each store. It stays there until it is gone.
     faecher: HashMap<u32, Vec<Option<Ware>>>,
+    /// How far the sheets are pulled over, 0 to 1.
+    planen: Option<f32>,
+    zeit: f64,
 }
+/// The sheets come after the goods.
+const PLANE: usize = regeln::WAREN;
 pub fn warenbild(w: Ware) -> &'static str {
     match w {
         Ware::Stamm => "stamm",
@@ -90,14 +95,28 @@ pub fn holzdick(holz: u8) -> f32 {
 }
 impl Waren {
     pub(super) fn neu(wurzel: &mut Gd<Node3D>) -> Self {
-        Self { haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new() }
+        Self { haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new(), planen: None, zeit: 0. }
     }
-    fn platte(wurzel: &mut Gd<Node3D>, w: Ware) -> Gd<MultiMeshInstance3D> {
+    /// It takes a moment until all is covered, one pile after the other.
+    pub(super) fn deckt(&mut self, zeit: f64, dt: f32) {
+        let ziel = if regeln::wetter::faellt(zeit) { 1. } else { 0. };
+        // Another game, or the hands of the clock were moved: it is done already.
+        let sprung = (zeit - std::mem::replace(&mut self.zeit, zeit)).abs() > 60.;
+        let p = self.planen.filter(|_| !sprung).map_or(ziel, |p| p + (ziel - p).clamp(-dt / 4., dt / 4.));
+        if self.planen.replace(p) != Some(p) {
+            self.haufen.iter_mut().filter(|h| h.0.0 == PLANE).for_each(|h| Self::gezogen(&mut h.1.0, p));
+        }
+    }
+    fn gezogen(k: &mut Gd<MultiMeshInstance3D>, p: f32) {
+        k.set_visible(p > 0.);
+        k.set_instance_shader_parameter("plane", &p.to_variant());
+    }
+    fn platte(wurzel: &mut Gd<Node3D>, w: usize) -> Gd<MultiMeshInstance3D> {
         let mut mm = MultiMesh::new_gd();
         mm.set_transform_format(TransformFormat::TRANSFORM_3D);
         mm.set_use_colors(true);
         mm.set_use_custom_data(true);
-        if let Some(m) = geraet(warenbild(w)) {
+        if let Some(m) = geraet(Ware::ALLE.get(w).map_or("plane", |w| warenbild(*w))) {
             mm.set_mesh(&m);
         }
         let mut k = MultiMeshInstance3D::new_alloc();
@@ -146,7 +165,7 @@ impl Waren {
             return;
         }
         self.stand = neu;
-        let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; Ware::ALLE.len()];
+        let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; PLANE + 1];
         // Trunks that remember their tree: which one, and what it was.
         let mut hoelzer: Vec<(usize, u8)> = vec![];
         for b in &welt.bauten {
@@ -181,8 +200,10 @@ impl Waren {
                             .collect()
                     })
                     .unwrap_or_default();
+                let mut frei = plaetze.is_empty();
                 let boden = match welt.stapel(b, w) {
                     Some((o, dreh)) => {
+                        frei = true;
                         plaetze = vec![([0.; 3], 0.)];
                         lage(o, welt.land.y(o), dreh)
                     }
@@ -227,10 +248,14 @@ impl Waren {
                     _ => w,
                 };
                 let je = haufenhoehe(w);
+                // Sheaves in the field dry where they stand.
+                let bedeckt = frei && planen::empfindlich(w) && b.art != Art::Acker;
+                let kasten = geraet(warenbild(w)).filter(|_| bedeckt).map(|m| m.get_aabb());
                 for (ort, blick) in plaetze.into_iter().take(8) {
                     if rest == 0 {
                         break;
                     }
+                    let ab = orte[w as usize].len();
                     for i in 0..rest.min(je) {
                         let q = in_reihe(w, i);
                         let dreh = Basis::from_axis_angle(Vector3::UP, blick);
@@ -255,7 +280,12 @@ impl Waren {
                         } else if !b.fertig() || stelle > 0 {
                             t.origin.y = t.origin.y.max(y);
                         }
-                        orte[w as usize].push((t, offen || !innen));
+                        orte[w as usize].push((t, (offen || !innen) && !bedeckt));
+                    }
+                    if let Some(k) = kasten {
+                        let haufen: Vec<_> = orte[w as usize][ab..].iter().map(|o| (o.0, k)).collect();
+                        let blick = boden.basis * Basis::from_axis_angle(Vector3::UP, blick);
+                        orte[PLANE].extend(planen::ueber(&haufen, blick, |x, z| welt.land.y([x, z])).map(|t| (t, true)));
                     }
                     rest = rest.saturating_sub(je);
                 }
@@ -335,9 +365,15 @@ impl Waren {
                 zahlen.extend([a.x, a.y, a.z, t.origin.x, b.x, b.y, b.z, t.origin.y, c.x, c.y, c.z, t.origin.z]);
                 zahlen.extend([hell * (1. + warm), hell, hell * (1. - warm), 1.]);
                 // Rain and snow only where the sky is free.
-                zahlen.extend([f32::from(*offen), f32::from(!*offen), holzart(baum), 0.]);
+                zahlen.extend([f32::from(*offen), f32::from(!*offen), holzart(baum), f32::from(w == PLANE)]);
             }
-            let (knoten, alt) = self.haufen.entry(*k).or_insert_with(|| (Self::platte(&mut self.wurzel, Ware::ALLE[w]), vec![]));
+            let (knoten, alt) = self.haufen.entry(*k).or_insert_with(|| {
+                let mut k = Self::platte(&mut self.wurzel, w);
+                if w == PLANE {
+                    Self::gezogen(&mut k, self.planen.unwrap_or(0.));
+                }
+                (k, vec![])
+            });
             if *alt == zahlen {
                 continue;
             }

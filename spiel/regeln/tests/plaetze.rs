@@ -161,9 +161,9 @@ fn fang_und_vlies_erst_in_der_hand() {
 
 #[test]
 fn ein_tag_im_dorf() {
-    // One late evening is chance, so three valleys have to show it.
-    let spaet: Vec<u32> = [1, 2, 3].into_iter().map(ein_tag).collect();
-    assert!(spaet.iter().sum::<u32>() <= 3, "{spaet:?}");
+    // Three late evenings in one valley are still chance, so twenty have to show it: fewer than one in each.
+    let spaet: Vec<u32> = (1..=20).map(ein_tag).collect();
+    assert!(spaet.iter().sum::<u32>() < 20, "{spaet:?}");
 }
 fn ein_tag(saat: u64) -> u32 {
     use Haltung::*;
