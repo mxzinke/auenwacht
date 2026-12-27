@@ -438,7 +438,8 @@ impl Tiere {
             }
             let takt = if schritt > 0. && dt > 0. {
                 // In an arc the outer feet go further than the body: more steps, and shorter ones on the inside.
-                (abstand(von, t.ort) / dt + t.schwung() * tempo) / (t.groesse * schritt)
+                let rueck = t.sorte == Sorte::Ochse && (t.ort[0] - von[0]) * t.blick.sin() + (t.ort[1] - von[1]) * t.blick.cos() < 0.;
+                (abstand(von, t.ort) / dt * if rueck { -1. } else { 1. } + t.schwung() * tempo) / (t.groesse * schritt)
             } else if t.sorte == Sorte::Kraehe {
                 tempo
             } else {

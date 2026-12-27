@@ -398,7 +398,16 @@ impl Tiere {
                 let geholt = welt.leute.iter().any(|m| m.arbeit == Some(t.heim) && m.drin.is_none() && abstand(m.ort, t.ort) < 9.);
                 if let Some(b) = heim {
                     let p = Welt::ochsenplatz(b);
-                    if abstand(p, t.ort) > 0.7 {
+                    // From the hay straight back, there is no room to turn between the mangers.
+                    let (l, zu) = (abstand(p, t.ort), (t.ort[0] - p[0]).atan2(t.ort[1] - p[1]));
+                    if (0.05..2.).contains(&l) && (zu - t.blick).cos() > 0.8 && t.clip != "liegen" {
+                        let k = (0.45 * dt / l).min(1.);
+                        t.ort = [t.ort[0] + (p[0] - t.ort[0]) * k, t.ort[1] + (p[1] - t.ort[1]) * k];
+                        self.stelle(t, "gehen");
+                        return;
+                    }
+                    // Further off than what counts as missed by a step above, or it sets out for ever and never gets there.
+                    if l > 0.85 {
                         self.stelle(t, "stehen");
                         t.ziel = Some(p);
                         return;
