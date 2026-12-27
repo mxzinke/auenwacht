@@ -385,6 +385,8 @@ impl Leute {
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 (f.gang, f.drin, f.ausguck) = (None, m.drin, None);
+                // The same up on a tower.
+                f.lage = f.lage.filter(|_| welt.auf_ausguck(m).is_none());
             }
         }
         (0..2).for_each(|_| self.schritt(welt, haeuser));
@@ -491,6 +493,8 @@ impl Leute {
                 let Some(mut f) = self.figur(m, &tracht) else { continue };
                 f.jetzt.y = hoehe(welt, haeuser, m);
                 f.vorher = f.jetzt;
+                // Whoever is on a tower when the village is opened is up there already.
+                f.auf_dem_turm(m, welt, haeuser, 0.);
                 self.figuren.insert(m.id, f);
             }
             let f = self.figuren.get_mut(&m.id).unwrap();
