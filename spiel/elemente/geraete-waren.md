@@ -91,6 +91,7 @@ json.dump(w,open('waren-boden.json','w'))"
 ## Offen
 - Die Seitenbretter von Hand- und Ochsenkarren zeigen ein Raster wie Mauersteine (`zier.rs::wagen`, gehört zu den Karren).
 - Über die Höhe der Ladewand hinaus wird nicht gestapelt: 16 Brote zeigen im Handkarren sechs. Die Zahl steht nur in der Karte des Trägers.
+- Ein Haufen am Boden zeigt höchstens sechs Stück, auch wenn 23 Körbe Kohl darin liegen.
 - Stämme tief im Wald warten oft Tage auf jemanden, weil die Stapel im Dorf voll sind. Das ist die Regel, nicht die Form.
 - Bei manchem Vorfall geht ein Fass oder Brot im Haus vom Bestand ab, ohne dass jemand danach greift (`nimm_irgendwo`, `vorfall/ausgang.rs`). Zu sehen ist nur, dass im Regal eines fehlt.
 - Schnee liegt nie auf dem, was jemand trägt oder fährt, auch wenn der Karren den ganzen Tag draußen steht.

@@ -190,7 +190,7 @@ impl Welt {
         if ware == Ware::Stamm {
             return self.lege_hin(ort, ware, menge);
         }
-        if let Some(d) = self.dinge.iter_mut().find(|d| d.ware == ware && d.hoch == 0. && abstand(d.ort, ort) < 1.5) {
+        if let Some(d) = self.dinge.iter_mut().find(|d| d.ware == ware && d.hoch == 0. && abstand(d.ort, ort) < 1.5 && self.karte.sieht(ort, d.ort)) {
             d.menge += menge;
             return;
         }
