@@ -460,7 +460,8 @@ pub fn grossfeuer(w: &mut Werk, bau: &mut Bau) {
         let steil = (hin.0 * hin.1 + Y * (STOSSKREUZ + los.zw(-0.05, 0.12))) * (1. / hin.1);
         let kopf = fuss + steil * (hin.1 + los.zw(0.03, 0.2));
         let (c, r) = (EICHE * los.zw(0.65, 1.35), if w.nah { los.zw(0.045, 0.068) } else { 0.075 });
-        w.rund(0.25 + 0.72 * t, Balken, c, fuss - Y * 0.03, kopf, r);
+        // Three hold each other: they are set up, and in the end fall, as one.
+        w.rund(0.25 + 0.72 * t.max(0.12), Balken, c, fuss - Y * 0.03, kopf, r);
     }
 }
 /// What is left of it in the morning: a pale heap, and in a star around it the black ends that stuck out of the flames.

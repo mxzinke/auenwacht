@@ -84,10 +84,15 @@ impl Welt {
             return;
         }
         let (id, o, mitte) = (f.id, a.ort, f.ort);
-        if spaet > SPAETESTENS {
+        let wer = self.leute.iter().find(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuenden(_)))));
+        // Whoever has the torch is waited for a little longer.
+        if spaet > SPAETESTENS + wer.is_some() as u8 as f32 {
             return self.entzuendet(id);
         }
-        if self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Zuenden(_))))) {
+        if let Some(m) = wer {
+            if traegt_feuer(m) {
+                self.gasse(m.id);
+            }
             return;
         }
         let paar = |i: u32| f.paar.is_some_and(|(a, b)| a == i || b == i);
@@ -106,6 +111,7 @@ impl Welt {
         let platz =
             (0..12).map(|k| w + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }).map(|w| [o[0] + ARM * w.sin(), o[1] + ARM * w.cos()]).find(|&p| self.karte.frei(p));
         let Some(platz) = platz else { return self.entzuendet(id) };
+        let zurueck = Some([0, 1].map(|k| o[k] + (platz[k] - o[k]) * (HITZE + 0.7) / ARM)).filter(|&p| self.karte.frei(p)).unwrap_or(platz);
         let haus = self.festlager(o, 0);
         let (tuer, dort) = (haus.tuer(), haus.ort);
         let plan = vec![
@@ -115,8 +121,33 @@ impl Welt {
             Tun::Geh(platz),
             Tun::Schau(o),
             Tun::Tu(Haltung::Zeigen, 3.2, Wirkung::Zuenden(id)),
+            Tun::Geh(zurueck),
+            Tun::Schau(o),
+            Tun::Tu(Haltung::Jubeln, 5., Wirkung::Nichts),
         ];
         self.rufe(wer, plan);
+    }
+    /// They make way for the torch, and look after it.
+    fn gasse(&mut self, wer: u32) {
+        let Some((o, z)) = self.wer(wer).and_then(|m| Some((m.ort, *m.pfad.last()?))) else { return };
+        let l = abstand(o, z).max(0.01);
+        let (x, y) = ((z[0] - o[0]) / l, (z[1] - o[1]) / l);
+        let spielt = self.spielleute();
+        let raus: Vec<(u32, Ort)> = self
+            .dorf()
+            .filter(|m| m.id != wer && m.drin.is_none() && matches!(m.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Tanzen | Haltung::Winken | Haltung::Staunen))
+            .filter(|m| self.gast(m) && !self.erzaehlt(m) && !Self::beauftragt(m) && m.festlast.is_none() && !spielt.contains(&Some(m.id)))
+            .filter_map(|m| {
+                let (a, b) = (m.ort[0] - o[0], m.ort[1] - o[1]);
+                let (vor, quer) = (a * x + b * y, b * x - a * y);
+                let weg = (1.15 - quer.abs()).copysign(quer);
+                let p = [m.ort[0] - y * weg, m.ort[1] + x * weg];
+                ((-0.3..3.).contains(&vor) && quer.abs() < 0.75 && self.karte.frei(p)).then_some((m.id, p))
+            })
+            .collect();
+        for (i, p) in raus {
+            self.rufe(i, vec![Tun::Geh(p), Tun::Schau(o), Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts)]);
+        }
     }
     /// It has caught, and everybody near by turns round to it.
     pub(crate) fn entzuendet(&mut self, id: u32) {

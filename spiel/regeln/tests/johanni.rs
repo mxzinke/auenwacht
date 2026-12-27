@@ -43,7 +43,7 @@ fn nacht(w: &mut Welt, wo: &str) {
         }
     }
     println!("{wo}: Fackel {fackel:?}, brennt {an:?}, {heiss} Takte zu nah getanzt, Asche {asche}, abgeräumt {weg:?}");
-    assert!(an.is_some_and(|h| (19.5..20.9).contains(&h)), "{wo}: {an:?}");
+    assert!(an.is_some_and(|h| (19.5..21.8).contains(&h)), "{wo}: {an:?}");
     assert!(heiss == 0 && holz_heim == 0 && asche > 0, "{wo}: {heiss} im Feuer, {holz_heim} mit Holz, {asche} mit Asche");
     assert!(weg.is_some_and(|h| (6.5..14.).contains(&h)), "{wo}: {weg:?}");
 }

@@ -191,6 +191,7 @@ struct Stueck {
     /// What the fire has left of its poles, and how far they are charred.
     holz: f32,
     russ: f32,
+    glimmt: f32,
     fleck: Option<Gd<MeshInstance3D>>,
     ton: Option<Gd<AudioStreamPlayer3D>>,
     licht: f32,
@@ -711,6 +712,7 @@ impl Aufbauten {
             zeit: s.zeit,
             holz: 1.,
             russ: if sofort && johannis(welt).is_some() { VERKOHLT } else { 0. },
+            glimmt: 0.,
             fleck,
             ton,
             licht: -1.,
@@ -759,11 +761,17 @@ impl Aufbauten {
                 let t = festplatz::stellung(z, a, s.lage);
                 if s.knoten.get_transform() != t {
                     s.knoten.set_transform(t);
+                    // The glow goes up with its lanterns.
+                    if s.licht > 0. {
+                        s.scheint();
+                    }
                 }
             }
         }
         let mut verlassen = vec![];
         let johannis = johannis(welt);
+        // Rain keeps the flames low, and makes them smoke.
+        let regen = 0.2 * regeln::wetter::front((welt.zeit / regeln::TAG as f64 * 24.) as f32);
         self.alle.retain(|_, s| {
             if s.steht != s.ziel {
                 let k = spanne / s.zeit;
@@ -784,6 +792,7 @@ impl Aufbauten {
                 None if gross => (0., 0.),
                 _ => (1., 1.),
             };
+            let soll: f32 = soll * (1. - regen);
             s.glut += (soll - s.glut).clamp(-0.6 * spanne, if gross { 0.07 } else { 0.3 } * spanne);
             if gross && (s.russ > 0. || johannis.is_some()) {
                 verkohle(s, johannis, spanne);
@@ -875,22 +884,24 @@ fn johannis(welt: &Welt) -> Option<f32> {
 /// The poles go black from the inside, then fall in one by one, last come first gone. The ground turns black with them.
 fn verkohle(s: &mut Stueck, johannis: Option<f32>, spanne: f32) {
     let russ = (s.russ + 0.045 * spanne).min(VERKOHLT);
-    if russ != s.russ || s.holz == 1. {
-        s.russ = russ;
-        let wo = Vector4::new(0., 1.25, 0., russ + 10. * 12.);
+    // The rim glows only while there are flames.
+    let glimmt = (12. * s.glut).round();
+    if (russ, glimmt) != (s.russ, s.glimmt) || s.holz == 1. {
+        (s.russ, s.glimmt) = (russ, glimmt);
+        let wo = Vector4::new(0., 1.25, 0., russ + 10. * glimmt);
         s.teile.iter_mut().for_each(|t| t.set_instance_shader_parameter("russ", &wo.to_variant()));
     }
     if let Some(f) = &mut s.fleck {
         verblasst(f, s.russ / VERKOHLT);
     }
     // Only the stones and the lowest logs are left, and those are ash as well before it is light.
-    let holz = 1. - 0.84 * (johannis.unwrap_or(0.) / LODERT).clamp(0., 1.);
+    let holz = 1. - 0.8 * (johannis.unwrap_or(0.) / LODERT).clamp(0., 1.);
     if (s.holz - holz).abs() > 0.004 {
         s.holz = holz;
         for t in &mut s.teile {
             t.set_instance_shader_parameter("fortschritt", &holz.min(s.steht).to_variant());
         }
-        let hoch = (holz - 0.16) / 0.84;
+        let hoch = (holz - 0.2) / 0.8;
         if let Some(r) = s.rauch.first_mut() {
             r.set_amount_ratio(0.25 + 0.75 * hoch);
             // It rises from where the flames end.
