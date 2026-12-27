@@ -53,4 +53,3 @@ Kosten, `passe` auf dem Stand strasse um 22 Uhr, Chip je Bild: vorher 79 ms, nac
 - Straßenlaternen: wer vorbeigeht, zündet an, ohne die Hand zu heben. Vorschlag: eine Haltung mit Span, zusammen mit dem Element Haltungen.
 - Lichterketten hängen im Sturm still.
 - `nacht.rs`: Straßenlaternen und die Laterne am Lager halten keine Diebe ab. Das ist eine Spielregel, darum hier nicht geändert.
-- Titelbild: zeigt noch die alten Laternen und lauter helle Fenster. Vorschlag: `werkzeug/titelbild` nach dem Einfügen.

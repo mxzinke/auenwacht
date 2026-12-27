@@ -55,7 +55,7 @@ Die gemalte Stadt hat immer denselben trockenen Herbstmorgen, wie `titel.json`. 
 Aufwand: Während des Auftritts ruht die 3D-Welt. Das Gemälde kostet in 2560x1664 auf dem Entwicklungsrechner 5 bis 8 ms je Bild, am meisten in den ersten Sekunden, wenn das Auge am nächsten ist.
 
 ## Offen
-- Alle sechs `titel*`-Bilder und `auftritt.json` zeigen den Stand dieses Zweiges. Jedes Element, das danach Häuser, Burg, Bäume oder Boden ändert, macht sie alt. Vorschlag: `werkzeug/titelbild` einmal ganz am Ende rufen, nach dem letzten Einfügen.
+- Alle sechs `titel*`-Bilder und `auftritt.json` zeigen die Stadt vom 27.12. mittags, mit dem neuen Lager und den neuen Laternen. Jedes Element, das danach Häuser, Burg, Bäume oder Boden ändert, macht sie alt. Vorschlag: `werkzeug/titelbild` einmal ganz am Ende rufen, nach dem letzten Einfügen.
 - Kamine im Dorf (`haeuser.rs`, `haeuser/rauch.rs`): Wer hinsieht, findet die ganze Fahne statt des ersten Wölkchens, sonst wäre der Rauch beim Überblenden für Sekunden weg. Zweig `element/feuer-rauch` löst dasselbe selbst. Beim Zusammenführen dessen Fassung nehmen und danach »gemalt« mit »echt« vergleichen.
 - Hinter Dachkanten sieht man in den ersten acht Sekunden doppelte Dinge (ein Fensterladen, ein Blumentopf, die Hühnerleiter links). Vorschlag: eine zweite Aufnahme, in der die vordersten Häuser fehlen.
 - Der gemalte Rauch ist dünner als der echte, beim Überblenden wird die Fahne breiter.

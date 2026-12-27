@@ -8,14 +8,15 @@ PY=${PY:-$HOME/.cache/auenwacht-audio/venv/bin/python}
 [ -n "$A" ] || { A=$(mktemp -d -p "$HOME/.cache"); trap 'rm -rf "$A"' EXIT; }
 mkdir -p "$A"
 # Dieselbe Nacht, aber kein Fenster leuchtet und kein Schein liegt auf dem Boden.
-sed 's/^instance uniform float licht : instance_index(2).*/instance uniform float licht0 : instance_index(2) = 0.0;\n#define licht 0.0/' godot/shader/glas.gdshader > "$A/glas.gdshader"
+sed -E 's/^instance uniform float (licht|laterne) : (instance_index\([28]\)).*/instance uniform float \1_an : \2 = 0.0;\n#define \1 0.0/' godot/shader/glas.gdshader > "$A/glas.gdshader"
 { printf 'shader_type spatial;\n#define TROCKEN\n'; sed '/texture(lichtkarte,ort)/d' godot/natur/boden.gdshaderinc; } > "$A/boden.gdshader"
 # Der Blick aus TITELBLICK in bild/src/lib.rs, 0,52 im Bogenmaß sind 29,79 Grad. Ohne Rauch, der kommt im Auftritt dazu, und ohne Leute und Tiere: Sie stünden fünfzehn Sekunden wie versteinert.
 # kahl: die Tiefe ohne Bäume. Wo sie anders ist, steht einer und wiegt sich nachher im Wind.
 # starr: kein Blatt darf sich zwischen zwei Aufnahmen rühren, sonst flimmern die Bäume, wenn die Lampen angehen.
+# Nacht ist um zehn nach neun: Danach gehen die ersten schlafen, und ihr Fenster ist dunkel.
 # Der Morgen ist der Abend rückwärts: So bleibt die Sonne, wo sie im Titelbild steht.
 printf '%s\n' "tempo 0" "blick -4 0 29.79 60 0.3" "ohne" "warte 40" "fort rauch" "fort Leute" "fort shader/fell" "starr 1" "warte 12" "bild $A/tag.png" \
-  "tiefe 1" "warte 6" "bild $A/tiefe.png" "fort natur/pflanze" "warte 6" "bild $A/kahl.png" "zurueck natur/pflanze" "tiefe 0" "uhr heute 22" "warte 20" "bild $A/nacht_an.png" \
+  "tiefe 1" "warte 6" "bild $A/tiefe.png" "fort natur/pflanze" "warte 6" "bild $A/kahl.png" "zurueck natur/pflanze" "tiefe 0" "uhr heute 21.2" "warte 20" "bild $A/nacht_an.png" \
   "shader shader/glas $A/glas.gdshader" "shader natur/boden_trocken $A/boden.gdshader" "lampen -1" "fort schein" "fort glut" "warte 20" "bild $A/nacht_aus.png" \
   "uhr heute 19.45" "warte 20" "bild $A/blau.png" "uhr heute 18.75" "warte 20" "bild $A/gold.png" "ende" > "$A/spur"
 [ -e ../.local/gpu/node.so ] && haken=$PWD/../.local/gpu/node.so
