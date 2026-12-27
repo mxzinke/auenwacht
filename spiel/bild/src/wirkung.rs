@@ -350,6 +350,7 @@ impl Wirkung {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
                             }
                         }
+                        (regeln::Art::Salzerei, "lake") if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && crate::gewerk::platscht(m, 0.1)) => self.spritze(p),
                         (regeln::Art::Saege, "bock") if self.takt % 3 == 0 && tut(b.id, Haltung::Saegen) => {
                             for _ in 0..5 {
                                 let v = Vector3::new(self.z() - 0.5, self.z() + 0.38, self.z() - 0.5);

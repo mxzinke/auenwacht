@@ -384,6 +384,11 @@ struct Salztisch {
 const FISCHZEIT: f32 = 5.4;
 const WURF: f32 = 4.55;
 const FLUG: f32 = 0.55;
+/// Whether one lands in the tub within these seconds.
+pub fn platscht(m: &Mensch, dt: f32) -> bool {
+    let t = m.seit - WURF - FLUG;
+    m.haltung == Haltung::Kneten && t >= 0. && t % FISCHZEIT < dt
+}
 /// When the ladle is emptied into the casks, and into which one. The clip knows two places, the third cask gets the last of it.
 const KELLE: (f32, f32) = (1.72, 2.5);
 const SCHUETTET: [usize; 6] = [1, 0, 1, 0, 2, 2];
@@ -409,13 +414,19 @@ impl Salztisch {
         let mut neu = |was: &str| stelle(k, was, Transform3D::IDENTITY);
         let mut korb = neu("korb");
         korb.set_position(KORB - KORBMITTE);
-        Self { korb, fische: (0..7).map(|_| neu("fisch")).collect(), faesser, lake, zahl: 6 }
+        let mut fische: Vec<_> = (0..7).map(|_| neu("fisch")).collect();
+        for m in fische.iter_mut().chain(faesser.iter_mut().flatten()).chain([&mut korb]) {
+            m.set_instance_shader_parameter("trocken", &1f32.to_variant());
+        }
+        Self { korb, fische, faesser, lake, zahl: 6 }
     }
     fn zeige(&mut self, welt: &Welt, b: &Bau, s: Option<&Schritt>) {
         let salzt = s.filter(|s| s.was == Haltung::Kneten);
         let fuellt = s.filter(|s| s.was == Haltung::Abfuellen);
         zeig(&mut self.korb, salzt.or(fuellt).is_some());
-        if let Some(d) = salzt.and_then(|s| s.wer.plan.iter().find_map(|t| if let Tun::Tu(Haltung::Kneten, d, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*d) } else { None })) {
+        if let Some(d) =
+            salzt.and_then(|s| s.wer.plan.iter().find_map(|t| if let Tun::Tu(Haltung::Kneten, d, Wirkung::Werkt(_) | Wirkung::Rezept(_)) = t { Some(*d) } else { None }))
+        {
             self.zahl = (((d - 0.4) / FISCHZEIT) as usize).clamp(1, self.fische.len());
         }
         let t = salzt.filter(|s| s.jetzt).map(|s| s.t);

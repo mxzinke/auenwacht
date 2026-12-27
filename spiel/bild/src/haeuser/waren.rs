@@ -293,8 +293,14 @@ impl Waren {
         }
         for d in &welt.dinge {
             let weg: u16 = gehoben.iter().filter(|g| g.0 == d.id).map(|g| g.1).sum();
+            // Under the roof of a workshop it stands on the floor of the house, and dry.
+            let dach = welt
+                .bauten
+                .iter()
+                .filter(|b| b.fertig() && matches!(b.art, Art::Salzerei | Art::Braukeller | Art::Schmiede) && b.drin(d.ort, -0.1))
+                .find_map(|b| haeuser.get(&b.id));
             for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
-                let boden = lage(d.ort, welt.land.y(d.ort) + welt.belaghoehe(d.ort), d.dreh);
+                let boden = lage(d.ort, dach.map_or_else(|| welt.land.y(d.ort) + welt.belaghoehe(d.ort), |h| h.lage.origin.y), d.dreh);
                 if d.hoch > 0. {
                     // Boards on the trestle, as long as the trunk was: two side by side, the third across their middle.
                     let (x, y) = [(-0.09, 0.), (0.09, 0.), (0., 0.1)][i % 3];
@@ -321,7 +327,7 @@ impl Waren {
                     orte[d.ware as usize].push((boden * t, true));
                     continue;
                 }
-                orte[d.ware as usize].push((boden * in_reihe(d.ware, i), true));
+                orte[d.ware as usize].push((boden * in_reihe(d.ware, i), dach.is_none()));
             }
         }
         for (w, o, n) in hort {
