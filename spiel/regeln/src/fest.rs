@@ -284,7 +284,7 @@ impl Welt {
         }
         let ort = self.festmitte();
         // An alarm may have put it off into another season.
-        let zeit = festzeit((self.zeit.max(self.feier.as_ref().map_or(0., |f| f.ab)) / TAG as f64) as u32);
+        let zeit = festzeit((self.uhr().max(self.feier.as_ref().map_or(0., |f| f.ab)) / TAG as f64) as u32);
         let (dinge, musik) = self.festplan(ort, zeit);
         if let Some(f) = &mut self.feier {
             (f.ort, f.dinge, f.musik, f.zeit) = (ort, dinge, musik, Some(zeit));

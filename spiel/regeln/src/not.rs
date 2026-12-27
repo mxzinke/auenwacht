@@ -405,6 +405,10 @@ impl Welt {
     }
     /// Slow, then ill, then packed, then gone, and dead only who stayed: one stage a day, and each house has its own hour between morning and night.
     pub(crate) fn folgen(&mut self) {
+        // Where no day passes nobody packs.
+        if self.steht.is_some() {
+            return;
+        }
         let jetzt = (self.zeit.round() as u64 % TAG as u64) as u32;
         let stunde = TAG as u32 / 24;
         let faellig = |h: &crate::Haushalt| jetzt == 6 * stunde + (h.id.wrapping_mul(2654435761) >> 13) % (16 * stunde);
