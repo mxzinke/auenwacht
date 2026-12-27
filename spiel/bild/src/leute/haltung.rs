@@ -272,8 +272,15 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     if m.fuhre == Fuhre::Ochse && m.haltung == Haltung::Ablegen && m.seit < 0.3 {
         haelt = "";
     }
-    if m.haltung == Haltung::Ramme && welt.rammseite(m) {
-        clip = format!("{art}_rammen_2");
+    // Lifted, carried and swung: the trunk hangs at the right hand of two of them and at the left of the others.
+    if regeln::rammzug::an_der_ramme(m) {
+        let was = match m.haltung {
+            Haltung::Ramme => "rammen",
+            Haltung::Gehen => "ramme_tragen",
+            _ => "ramme_heben",
+        };
+        clip = format!("{art}_{was}{}", if welt.rammseite(m) { "_2" } else { "" });
+        haelt = "";
     }
     if let Some(t) = paarplatz {
         clip = format!("{art}_{}", t.clip);

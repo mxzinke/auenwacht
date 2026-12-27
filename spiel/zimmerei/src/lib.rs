@@ -16,6 +16,7 @@ mod festzeit;
 pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
+mod grab;
 mod haus;
 mod heu;
 mod hof;
@@ -51,6 +52,7 @@ pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
 pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH};
+pub use grab::{aushub, grabgabe, grabhuegel, grabspaten, grube};
 pub use heu::DAMPF as MISTDAMPF;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
@@ -61,7 +63,7 @@ pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
 pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
 use werk::*;
-pub use zier::{Zier, grabhuegel, ziere};
+pub use zier::{Zier, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {

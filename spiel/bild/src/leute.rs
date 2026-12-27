@@ -243,7 +243,10 @@ pub struct Leute {
     pub ruhe: Vec<Ruhe>,
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
-    traegt: [Option<Transform3D>; 3],
+    traegt: [Option<Transform3D>; 2],
+    /// The ram one step ago and now, and how much of the step is over.
+    ramme: [Option<(regeln::Ort, f32, f32)>; 2],
+    anteil: f32,
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
@@ -312,7 +315,9 @@ impl Leute {
             figuren: HashMap::new(),
             ruhe: vec![],
             schlaege: vec![],
-            traegt: [None; 3],
+            traegt: [None; 2],
+            ramme: [None; 2],
+            anteil: 0.,
             nass: false,
             regen: 0.,
             staemme: HashMap::new(),
@@ -513,7 +518,7 @@ impl Leute {
             welt.requisiten.iter().filter_map(|r| if let Bei::Hand(id) = r.bei { Some((id, (r.was, trage(r.was)))) } else { None }).collect();
         let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
         let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
-        self.traegt = [None; 3];
+        (self.traegt, self.anteil) = ([None; 2], anteil);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
@@ -556,6 +561,7 @@ impl Leute {
                 && paarplatz.is_none()
                 && f.ausguck.is_none()
                 && f.versatz.ort == Vector3::ZERO
+                && !regeln::rammzug::an_der_ramme(m)
                 && !Welt::oben(m)
                 && !matches!(m.plan.front(), Some(Tun::Steig(..)));
             f.folge_nach(

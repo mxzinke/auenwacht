@@ -115,9 +115,13 @@ impl Welt {
             }
             Wirkung::Festbau(id, k) => self.festbau(m, id, k, dt),
             Wirkung::Festheben(id, k, platz) => self.festheben(m, id, k, platz, dt),
+            // Standing ready at it or carrying it does no harm.
+            Wirkung::Ramme(_) if m.haltung != Haltung::Ramme => false,
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
+            Wirkung::Grab(wer) => self.grab_graben(wer, dt),
+            Wirkung::Zuschuetten(wer) => self.grab_zuschuetten(wer, dt),
             Wirkung::Hauen(id) => self.beschaedigen(id, dt / ZAUNHAELT),
             Wirkung::Flicken(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
@@ -184,6 +188,8 @@ impl Welt {
             | Wirkung::Decken(_)
             | Wirkung::Abtragen(_)
             | Wirkung::Ramme(_)
+            | Wirkung::Grab(_)
+            | Wirkung::Zuschuetten(_)
             | Wirkung::Hauen(_)
             | Wirkung::Schmuck(_) => {}
             Wirkung::Opfer(id) => self.opfer(id, m.id),

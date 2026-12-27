@@ -57,12 +57,14 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
     // Whoever tends the graves pulls out what grows and rolls away what lies on them.
     let (s, c) = welt.bauten[0].dreh.sin_cos();
-    f.extend(welt.graeber.iter().filter(|g| !g.offen).map(|g| Flaeche {
-        ort: [g.ort[0] + 0.8 * s, g.ort[1] + 0.8 * c],
-        dreh: welt.bauten[0].dreh,
-        mass: [1.5, 3.2],
-        art: Belag::Grab,
-    }));
+    for g in welt.graeber.iter().chain(&welt.fremde_graeber).filter(|g| !g.offen || g.tiefe > 0.) {
+        let platz = |l: f32, mass, art| Flaeche { ort: [g.ort[0] + l * s, g.ort[1] + l * c], dreh: welt.bauten[0].dreh, mass, art };
+        f.push(platz(0.8, [1.5, 3.2], Belag::Grab));
+        // Trodden bare by those who dug.
+        if crate::grab::frisch(welt, g) {
+            f.push(platz(1.2, [2.1, 2.9], Belag::Hof));
+        }
+    }
     f
 }
 impl Spiel {

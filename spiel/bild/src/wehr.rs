@@ -390,7 +390,7 @@ impl Belagerung {
             });
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 3], rammtakt: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, traeger: [Option<Transform3D>; 2], ramme: Option<(Ort, f32, f32)>, rammtakt: f32, dt: f32) {
         let mut soll: HashMap<u64, (u32, Transform3D, f32)> = HashMap::new();
         let mut lehne = |id: u64, u: Vector3, o: Vector3| {
             let hoch = crate::formen::richtung(o - u, Vector3::UP);
@@ -410,7 +410,7 @@ impl Belagerung {
             let (f, o) = (w.welt([0., s * 2.05]), w.welt([0., s * 0.5]));
             lehne(2 << 32 | w.id as u64, Vector3::new(f[0], welt.land.y(f), f[1]), Vector3::new(o[0], welt.gang_y(o) + 0.9, o[1]));
         }
-        for (k, t) in traeger[1..].iter().enumerate().filter_map(|(k, t)| Some((k as u64, (*t)?))) {
+        for (k, t) in traeger.iter().enumerate().filter_map(|(k, t)| Some((k as u64, (*t)?))) {
             soll.insert(6 << 32 | k, (36, balken(t), 130.));
         }
         self.risse(welt);
@@ -467,7 +467,7 @@ impl Belagerung {
                 }
             }
         }
-        // The trunk: on a shoulder, in eight hands, or lying where the rules have it, until somebody takes it apart.
+        // The trunk: swung or carried by four, or lying where the rules have it, until somebody takes it apart.
         self.schwung = 0.;
         let legt = |(o, w): (Ort, f32), ist: Option<Transform3D>, hoch: f32, halb: f32| {
             let (s, c) = w.sin_cos();
@@ -489,13 +489,14 @@ impl Belagerung {
         let mut rammen: HashMap<u32, (u8, Transform3D)> = HashMap::new();
         let ist = |id: u32| self.rammen.get(&id).map(|r| r.0.get_transform());
         if let Some((b, tor)) = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b, welt.bau(b.tor?)?))) {
-            let s = if welt.drinnen(tor.welt([0., 3.])) { -1. } else { 1. };
             if welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1 {
                 self.schwung = schwung(rammtakt);
-                let o = tor.welt([0., s * (regeln::streife::rammmitte(tor) - 0.42 * self.schwung)]);
-                rammen.insert(b.id, (1, lage(o, welt.land.y(o) + 0.72 + 0.05 * self.schwung.abs(), tor.dreh + if s > 0. { PI } else { 0. })));
-            } else if let Some(t) = traeger[0] {
-                rammen.insert(b.id, (2, t));
+                let (o, w) = welt.ramme_am_tor(tor);
+                let o = [o[0] + 0.42 * self.schwung * w.sin(), o[1] + 0.42 * self.schwung * w.cos()];
+                rammen.insert(b.id, (1, lage(o, welt.land.y(o) + 0.72 + 0.05 * self.schwung.abs(), w)));
+            } else if let Some((o, w, hub)) = ramme.filter(|r| r.2 > 0.) {
+                // As high as the ground under the feet of the four; the hands are at the same height in their clips.
+                rammen.insert(b.id, (2, legt((o, w), None, 0.2 + 0.4 * regeln::trage::weich(hub), 0.7)));
             } else if let Some(o) = b.geraet[0] {
                 rammen.insert(b.id, (0, legt(o, ist(b.id), 0.2, 1.8)));
             }
@@ -516,7 +517,7 @@ impl Belagerung {
                     // Lifted and laid down within half a second, never with a jump.
                     if wechsel.0 != art {
                         // Let go, it falls by itself.
-                        *wechsel = (art, (art > 0) as u8 as f32, m.get_transform());
+                        *wechsel = (art, (art == 1 || art == 2 && wechsel.0 == 1) as u8 as f32, m.get_transform());
                     }
                     wechsel.1 = (wechsel.1 - dt / 0.5).max(0.);
                     let u = wechsel.1;
@@ -554,7 +555,7 @@ impl Belagerung {
                 }
             }
         }
-        self.getragen = traeger[1];
+        self.getragen = traeger[0];
     }
 }
 /// The notches of the axes in a palisade, or the stumps once it is broken: which shape, and where. It leans with the ground.

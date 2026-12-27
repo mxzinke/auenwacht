@@ -1,8 +1,8 @@
 //! Life on the wall and before it: the round on the boards, the siege, the mending.
-use crate::bauen::{Art::*, Bau};
+use crate::bauen::Art::*;
 use crate::kampf::{Bande, LOSLASSEN};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
-use crate::ring::{GANG_Z, TORFLUCHT, Wehr};
+use crate::ring::{GANG_Z, Wehr};
 use crate::{Ort, Welt, abstand};
 use std::collections::VecDeque;
 
@@ -286,35 +286,22 @@ impl Welt {
         if let Some(x) = self.banden.iter_mut().find(|x| x.id == b.id) {
             (x.tor, x.zweite) = (Some(id), zweite);
         }
-        let mut alle: Vec<u32> = self.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
+        // He is not in the list himself while he thinks.
+        let mut alle = self.davor(b);
         alle.push(m.id);
         alle.sort_unstable();
         alle.dedup();
-        let k = alle.iter().position(|&i| i == m.id).unwrap_or(0) + if zweite { 4 } else { 0 };
-        let tor = self.bau(id).unwrap().clone();
-        let s = self.aussen(&tor);
-        if k < 4 {
-            let ort = tor.welt(rammplatz(&tor, k, s));
-            if abstand(m.ort, ort) > 0.12 {
-                p.push_back(Tun::Geh(ort));
-            }
-            p.push_back(Tun::Schau([ort[0] + tor.ort[0] - tor.welt([0., s])[0], ort[1] + tor.ort[1] - tor.welt([0., s])[1]]));
-            let da = alle
-                .iter()
-                .take(4)
-                .enumerate()
-                .filter(|&(i, &x)| {
-                    x == m.id && abstand(m.ort, ort) < 0.2 || self.leute.iter().any(|l| l.id == x && l.gegner.is_none() && abstand(l.ort, tor.welt(rammplatz(&tor, i, s))) < 0.25)
-                })
-                .count();
-            // Two can lift it, so nobody waits for the slowest.
-            if da >= 2 && da + 1 >= alle.len().min(4) {
-                p.push_back(Tun::Tu(Haltung::Ramme, 6., Wirkung::Ramme(id)));
-            } else {
-                p.push_back(tu(Haltung::Stehen, 0.7));
-            }
+        self.mannschaft(b.id, &alle);
+        let rammer = self.banden.iter().find(|x| x.id == b.id && !zweite).map_or([0; 4], |x| x.rammer);
+        if let Some(k) = rammer.iter().position(|&i| i == m.id) {
+            let b = self.banden.iter().find(|x| x.id == b.id).unwrap_or(b);
+            self.an_die_ramme(m, b, k, id, p);
             return true;
         }
+        alle.retain(|i| !rammer.contains(i));
+        let k = alle.iter().position(|&i| i == m.id).unwrap_or(0) + 4;
+        let tor = self.bau(id).unwrap().clone();
+        let s = self.aussen(&tor);
         let nachbarn: Vec<u32> = self.gangweite_roh(id);
         let seite = |i: usize| nachbarn.iter().filter_map(|&n| self.bau(n)).filter(|b| b.art == Mauer && b.haelt()).nth(i).cloned();
         if k == 4 {
@@ -473,33 +460,14 @@ impl Welt {
     }
     /// Whether the trunk hangs at his left hand.
     pub fn rammseite(&self, m: &Mensch) -> bool {
-        let Some(t) = self.ramme().and_then(|r| self.bau(r.0)) else { return false };
-        (t.ort[0] - m.ort[0]) * m.blick.cos() - (t.ort[1] - m.ort[1]) * m.blick.sin() > 0.
+        let Some((o, _)) = self.rammbande().and_then(|(k, _)| self.banden[k].geraet[0]) else { return false };
+        (o[0] - m.ort[0]) * m.blick.cos() - (o[1] - m.ort[1]) * m.blick.sin() > 0.
     }
-    /// Who has the trunk on his shoulder on the way to a gate, who the ladder, and who the ladder of the second lot.
-    pub fn lasttraeger(&self) -> [Option<u32>; 3] {
-        let draussen = |b: &Bande| {
-            let mut alle: Vec<u32> =
-                self.leute.iter().filter(|x| x.rolle == Rolle::Raeuber(b.id) && x.tot.is_none() && x.hoch <= 0. && !self.drinnen(x.ort)).map(|x| x.id).collect();
-            alle.sort_unstable();
-            alle
-        };
-        let dort = self.banden.iter().find(|b| b.zweite && b.stuermt() && b.leiter.is_none() && b.tor.is_some()).and_then(|b| draussen(b).first().copied());
-        let [ramme, leiter] = self.rammtraeger(draussen);
-        [ramme, leiter, dort]
-    }
-    fn rammtraeger(&self, draussen: impl Fn(&Bande) -> Vec<u32>) -> [Option<u32>; 2] {
-        let Some((b, tor)) = self.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b, self.bau(b.tor?)?))) else {
-            return [None; 2];
-        };
-        let alle = draussen(b);
-        if !tor.haelt() || self.leute.iter().any(|m| m.haltung == Haltung::Ramme) {
-            return [None, alle.get(4).copied().filter(|_| b.leiter.is_none())];
-        }
-        // At the gate it lies down while they sort themselves out, it does not jump back onto a shoulder.
-        let weg = |&i: &u32| self.leute.iter().any(|x| x.id == i && abstand(x.ort, tor.ort) > 3.7);
-        // Fallen back for a breath: the trunk lies where it was.
-        [alle.first().copied().filter(|i| !b.gesammelt && weg(i)), alle.get(4).copied().filter(|_| b.leiter.is_none())]
+    /// Who has the ladder on his shoulder on the way to the wall, and who the ladder of the second lot.
+    pub fn lasttraeger(&self) -> [Option<u32>; 2] {
+        let erste = self.rammbande().map(|(k, _)| &self.banden[k]).filter(|b| b.leiter.is_none()).and_then(|b| self.davor(b).into_iter().find(|i| !b.rammer.contains(i)));
+        let dort = self.banden.iter().find(|b| b.zweite && b.stuermt() && b.leiter.is_none() && b.tor.is_some()).and_then(|b| self.davor(b).first().copied());
+        [erste, dort]
     }
     /// Somebody at the ram, and where its head swings: for picture and sound.
     pub fn ramme(&self) -> Option<(u32, usize)> {
@@ -507,12 +475,4 @@ impl Welt {
         let n = self.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count();
         Some((t, n))
     }
-}
-/// The middle of the trunk between two blows, before the outer face of this gate.
-pub fn rammmitte(tor: &Bau) -> f32 {
-    2.67 + TORFLUCHT[(tor.steht_als() > 0) as usize][0]
-}
-/// Two on each side of the trunk, in the frame of the gate.
-pub fn rammplatz(tor: &Bau, k: usize, aussen: f32) -> Ort {
-    [[-0.52, 0.52, -0.52, 0.52][k % 4], aussen * (rammmitte(tor) + [-0.65, -0.65, 0.75, 0.75][k % 4])]
 }

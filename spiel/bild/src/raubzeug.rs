@@ -28,6 +28,7 @@ fn beschaeftigt(m: &Mensch) -> bool {
         || m.hoch > 0.
         || matches!(m.haltung, Haltung::Ramme | Haltung::Steigen | Haltung::Heben | Haltung::Ablegen)
         || matches!(m.plan.front(), Some(Tun::Steig(..)))
+        || regeln::rammzug::an_der_ramme(m)
 }
 
 /// About to climb or to push: no use giving him the light.
@@ -67,7 +68,7 @@ impl Fackeln {
             if let Some(o) = her {
                 reihe.sort_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)));
             }
-            reihe.sort_by_key(|m| gleich_beschaeftigt(m));
+            reihe.sort_by_key(|m| b.rammer.contains(&m.id) || gleich_beschaeftigt(m));
             if let Some(m) = reihe.iter().find(|m| !beschaeftigt(m)) {
                 self.traeger.insert(b.id, (m.id, 0.));
             }

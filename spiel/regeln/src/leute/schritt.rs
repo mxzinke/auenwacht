@@ -80,6 +80,13 @@ impl Welt {
         if m.gegner.is_some() {
             return;
         }
+        // The trunk takes him along.
+        if let Some(Tun::Tu(Haltung::Gehen, _, Wirkung::Ramme(_))) = m.plan.front() {
+            if self.rammbande().is_some_and(|(k, _)| self.banden[k].rammhub > 0. && self.banden[k].rammer.contains(&m.id)) {
+                return;
+            }
+            m.plan.pop_front();
+        }
         if let (Wer::Kind, Some(e)) = (m.wer, m.hand) {
             if self.an_der_hand(m, e, dt) {
                 return;

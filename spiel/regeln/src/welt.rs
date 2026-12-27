@@ -292,6 +292,11 @@ pub struct Grab {
     pub wer: u32,
     #[serde(default)]
     pub offen: bool,
+    /// How far it is dug, and how far it is filled again.
+    #[serde(default)]
+    pub tiefe: f32,
+    #[serde(default)]
+    pub zu: f32,
 }
 /// What was stolen from where, and what made it easy.
 #[derive(Clone, Serialize, Deserialize)]
@@ -336,6 +341,9 @@ pub struct Welt {
     #[serde(default)]
     pub reste: Vec<crate::wrack::Rest>,
     pub graeber: Vec<Grab>,
+    /// Robbers lie apart, under a stone without a name.
+    #[serde(default)]
+    pub fremde_graeber: Vec<Grab>,
     pub haendler: Vec<Haendler>,
     #[serde(default)]
     pub staende: Vec<crate::markt::Stand>,
@@ -791,14 +799,13 @@ impl Welt {
         if woran == Tod::Kampf && matches!(m.rolle, Rolle::Raeuber(_)) {
             self.erschrecken(&m);
         }
+        self.grab_bestellen(&m, ort);
         if m.rolle == Rolle::Dorf {
             self.geschichte.tote += 1;
             if woran == Tod::Kampf {
                 self.geschichte.gefallene.push(m.name.clone());
             }
             self.melde(Was::Tot(m.name.clone(), woran), m.ort);
-            let tag = self.tag();
-            self.graeber.push(Grab { ort, name: m.name, tag, wer: id, offen: true });
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == m.haushalt) {
                 h.trauer = if woran == Tod::Alter { 0.7 } else { 1. };
             }

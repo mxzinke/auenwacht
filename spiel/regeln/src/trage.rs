@@ -145,7 +145,7 @@ impl Welt {
                 let Some(m) = t.wen.and_then(|id| self.wer(id)) else { return false };
                 let Some(b) = &m.bahre else { return false };
                 let (o, w) = if wohin == Wohin::Grab {
-                    (b.grab, self.bauten[0].dreh)
+                    (self.am_kopf(b.grab, [0., crate::grab::MITTE]), self.bauten[0].dreh)
                 } else if m.ort == b.ursprung {
                     (b.mitte(), b.blick)
                 } else {
@@ -277,6 +277,7 @@ impl Welt {
     pub(crate) fn tragen_schritt(&mut self) {
         if (self.zeit * 10.).round() as u64 % 20 == 0 {
             self.tragen_besetzen();
+            self.graeber_pflegen();
         }
         let unterwegs: Vec<(u32, bool, Ort)> = self.tragen.iter().filter(|t| t.da && t.helfer.is_some()).map(|t| (t.id, matches!(t.stufe, Stufe::Tragen(_)), t.ort)).collect();
         // The list stays in place meanwhile: each sees whom the others are already fetching.
@@ -342,6 +343,12 @@ impl Welt {
         };
         for id in h {
             self.traeger(id, vec![Tun::Geh(tuer), Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Rein(haus))], t.id);
+        }
+        // Meanwhile a third one digs.
+        if let Some(plan) = self.grab_offen(Some(wen)).filter(|_| !self.alarm())
+            && let Some([wer, _]) = self.zwei_traeger(tuer, Some(wen))
+        {
+            self.traeger(wer, plan.into(), t.id);
         }
         self.tragen.push(t);
     }
@@ -496,6 +503,11 @@ impl Welt {
                         }
                         return false;
                     }
+                    if w == Wohin::Grab
+                        && let Some(g) = t.wen.and_then(|id| self.grab_von(id))
+                    {
+                        g.tiefe = 1.;
+                    }
                     t.weiter(Stufe::Senken(w));
                 }
             }
@@ -569,12 +581,9 @@ impl Welt {
                     } else {
                         let id = self.leute[i].id;
                         self.leute[i].fort = true;
-                        for g in self.graeber.iter_mut().filter(|g| g.wer == id) {
-                            g.offen = false;
-                        }
                         (t.wen, t.auf) = (None, false);
-                        for id in ids {
-                            self.traeger(id, vec![Tun::Tu(Haltung::Trauern, 4.5, Wirkung::Nichts)], t.id);
+                        for (k, plan) in self.am_offenen_grab(id, ids).into_iter().enumerate() {
+                            self.traeger(ids[k], plan, t.id);
                         }
                         t.weiter(Stufe::Trauern);
                     }
