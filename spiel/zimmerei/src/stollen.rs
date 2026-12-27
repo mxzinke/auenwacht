@@ -171,15 +171,22 @@ fn portal(w: &mut Werk) {
         w.block(0.347, Balken, HOLZ, p + Y * 3.097, V(4.298, 0.298, 0.326));
     }
     if w.nah {
-        // Hammer and pick, crossed over the way in: whose trade this is.
-        let m = V(0., 3.1, 0.707);
+        // Hammer and pick, crossed on a board over the way in: whose trade this is.
+        let m = V(0., 3.02, 0.72);
+        w.block(0.93, Brett, HOLZ * 1.7, m, V(0.86, 0.5, 0.05));
         for r in [-1., 1.] {
-            let d = V(0.72 * r, 0.69, 0.);
-            let q = m + Z * if r > 0. { 0.012 } else { 0.03 };
-            w.brett(0.93, HOLZ * 1.25, q - d * 0.2, q + d * 0.17, 0.03);
-            let quer = V(0.69 * r, -0.72, 0.);
-            let kopf = q + d * 0.16 + Z * 0.008;
-            w.brett(0.935, METALL * 1.6, kopf - quer * 0.085, kopf + quer * if r > 0. { 0.085 } else { 0.12 }, 0.05);
+            w.block(0.925, Eisen, METALL * 1.5, m + V(0.34 * r, 0.2, -0.02), V(0.05, 0.2, 0.06));
+            let (d, quer) = (V(0.83 * r, 0.56, 0.), V(0.56 * r, -0.83, 0.));
+            let q = m + Z * if r > 0. { 0.03 } else { 0.05 };
+            w.brett(0.935, EICHE * 0.8, q - d * 0.3, q + d * 0.27, 0.036);
+            let kopf = q + d * 0.22 + Z * 0.006;
+            if r > 0. {
+                w.brett(0.936, METALL * 1.3, kopf - quer * 0.1, kopf + quer * 0.1, 0.075);
+            } else {
+                for s in [-1., 1.] {
+                    w.brett(0.936, METALL * 1.3, kopf, kopf + quer * (0.15 * s) - d * 0.035, 0.045);
+                }
+            }
         }
     }
 }
@@ -223,8 +230,9 @@ fn haspel(w: &mut Werk) {
             w.block(0.3, Balken, c * 0.95, V(x, y, z + r * t), V(2. * b + 0.13 + 2. * e, h - 0.008, 0.13));
         }
     }
+    // Its normal lies flat, or snow would close it.
     let y = Y * SCHWARZ;
-    w.flaeche(0.29, Erde, X * 0., &[V(x - b, 0., z + t) + y, V(x + b, 0., z + t) + y, V(x + b, 0., z - t) + y, V(x - b, 0., z - t) + y]);
+    w.gebogen(0.29, Erde, X * 0., &[V(x - b, 0., z + t) + y, V(x + b, 0., z + t) + y, V(x + b, 0., z - t) + y, V(x - b, 0., z - t) + y], &[Z; 4], 0.);
     let [m, nabe, vorn] = NABE;
     for z in [z - t - 0.13, vorn - 0.135] {
         for r in [-1., 1.] {

@@ -1,6 +1,6 @@
 //! What moves at a gallery (zimmerei::stollen): the mine car that is pushed into the mountain and comes out full, the basket on
 //! the rope in the shaft with the wheel over it, the ore of its vein, and the lamp that burns before the dark while somebody is down there.
-use crate::formen::{Stoffe, eine_mitte, netz, sicht};
+use crate::formen::{Stoffe, eine_mitte, netz, netz_trocken, sicht};
 use crate::haeuser::{Haeuser, geraet};
 use crate::kirche::spanne;
 use godot::classes::{ArrayMesh, MeshInstance3D, Node3D, OmniLight3D, light_3d};
@@ -61,10 +61,11 @@ struct Formen {
 impl Formen {
     fn neu(stoffe: &Stoffe) -> Self {
         let zwei = |b: zimmerei::Bau| [netz(&b.nah, stoffe), netz(&b.fern, stoffe)];
-        let nah = |b: zimmerei::Bau| netz(&b.nah, stoffe);
+        let nah = |b: zimmerei::Bau| netz_trocken(&b.nah, stoffe);
+        let faehrt = |b: zimmerei::Bau| [netz_trocken(&b.nah, stoffe), netz_trocken(&b.fern, stoffe)];
         Self {
-            lore: zwei(stollen::lore()),
-            ladung: [false, true].map(|kohle| zwei(stollen::ladung(kohle))),
+            lore: faehrt(stollen::lore()),
+            ladung: [false, true].map(|kohle| faehrt(stollen::ladung(kohle))),
             erz: [false, true].map(|kohle| zwei(stollen::erz(kohle))),
             licht: zwei(stollen::grubenlicht()),
             radsatz: nah(stollen::radsatz()),
@@ -150,7 +151,7 @@ impl Grube {
         k.add_child(&korb);
         let mut licht = Ding::neu(k, &f.licht);
         let flamme = Vector3::from_array(stollen::GRUBENLICHT);
-        let lampe = crate::formen::laterne(k, flamme + Vector3::new(0.3, -0.25, 0.25), flamme, 5.4);
+        let lampe = crate::formen::laterne(k, flamme + Vector3::new(0.3, -0.25, 0.25), flamme, 3.7);
         wurzel.add_child(&knoten);
         licht.alle(|m| crate::schein::dazu(m, WEIT));
         Self { knoten, lage, kohle, lore, ladung, raeder, erz, rad, seil, haken, korb: [schnur, korb], licht, lampe, wo: LORE, voll: 0., tief: OBEN, hell: -1., uhr: 0. }
@@ -176,7 +177,7 @@ impl Grube {
             self.licht.alle(|m| m.set_instance_shader_parameter("licht", &hell.to_variant()));
             self.licht.alle(|m| crate::schein::neu(m));
             self.lampe.set_visible(hell > 0.02);
-            self.lampe.set_param(light_3d::Param::ENERGY, 4.6 * hell);
+            self.lampe.set_param(light_3d::Param::ENERGY, 6. * hell);
         }
     }
     /// The car goes before whoever pushes it, and stands where he left it.
