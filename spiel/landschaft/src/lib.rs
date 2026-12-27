@@ -110,7 +110,8 @@ impl Landschaft {
             belegung: false,
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, kamera: &Gd<Camera3D>, dt: f32) {
+    /// `zeit`: where this picture stands between the last two steps of the rules.
+    pub fn zeige(&mut self, welt: &Welt, zeit: f64, kamera: &Gd<Camera3D>, dt: f32) {
         let p = profil::teil("Land ebnen");
         let ebnen = self.boden.ebnen(&welt.land);
         if let Some(a) = &ebnen {
@@ -118,7 +119,9 @@ impl Landschaft {
         }
         drop(p);
         let auge = kamera.get_global_position();
-        self.licht.zeige(welt, auge.y - welt.land.y([auge.x, auge.z]));
+        let boden = welt.land.y([auge.x, auge.z]);
+        self.licht.ankere(kamera, boden);
+        self.licht.zeige(welt, zeit, auge.y - boden);
         self.licht.himmel(kamera);
         self.windweg.weiter(self.licht.wetter.wind, dt);
         self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind);
@@ -193,6 +196,14 @@ impl Landschaft {
     }
     /// Tries another value of the light, for tuning it by eye.
     pub fn stelle(&mut self, name: &str, wert: f32) {
+        match name {
+            // The sky so many seconds later, while everything else stands still.
+            "x_sonne" => return self.licht.voraus = wert as f64,
+            "x_weich" => self.licht.weich = wert,
+            "x_raster" => self.licht.raster(wert > 0.),
+            "x_abstand" => self.licht.abstand(wert),
+            _ => (),
+        }
         self.licht.schalte(name, wert > 0.);
         self.licht.nochmal();
     }

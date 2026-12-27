@@ -389,7 +389,7 @@ impl Spiel {
             if let Some(z) = zimmerleute {
                 atme();
                 natur.flaechen(&flaechen(&welt));
-                lade("Erster Boden", || natur.zeige(&welt, &kamera.knoten, 0.001));
+                lade("Erster Boden", || natur.zeige(&welt, welt.uhr(), &kamera.knoten, 0.001));
                 weit(0.60);
                 atme();
                 let abend = abend(&welt);

@@ -364,6 +364,14 @@ impl Spiel {
             Engine::singleton().set_time_scale(1. - z(1).min(1.) as f64);
             return true;
         }
+        // ausschnitt X Y WIDTH HEIGHT FILE: that part of the picture as it was drawn last. Quick enough for sixty in a row.
+        if l[0] == "ausschnitt" {
+            let teil = Rect2i::from_components(z(1) as i32, z(2) as i32, z(3) as i32, z(4) as i32);
+            if let Some(b) = self.base().get_viewport().and_then(|v| v.get_texture()).and_then(|t| t.get_image()).and_then(|b| b.get_region(teil)) {
+                b.save_png(&l[5..].join(" "));
+            }
+            return true;
+        }
         // durchgang [0|1 0|1]: with our own Godot, settle the edges within the pass, and draw everything in one. Without numbers it only tells.
         if l[0] == "durchgang" {
             if l.len() > 2 {

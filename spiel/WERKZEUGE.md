@@ -95,6 +95,8 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
+- `wert x_sonne SEK` stellt nur Sonne, Mond und Sterne um so viele Sekunden vor, auch bei `starr 1`: So sieht man, ob Schatten krabbeln. `wert x_raster 0` lässt ihr Raster dabei laufen, `wert x_weich 1.6` ist die Weichheit der Schattenkante, `wert x_abstand 1.3` ihr Abstand vom Werfenden.
+- `ausschnitt X Y BREIT HOCH DATEI` schreibt ein Stück des zuletzt gemalten Bildes, schnell genug für Reihen. Vorher `zeichne 1`, dazwischen `warte 3`.
 - `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten` schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` nimmt Godots eigenen Durchgang für Himmel und Dunst dazu.
 - Die Karte taktet herunter, wenn wenig zu tun ist: Zahlen aus kleinen Fenstern sind zu hoch.
 

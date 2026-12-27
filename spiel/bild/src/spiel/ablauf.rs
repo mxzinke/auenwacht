@@ -3,6 +3,11 @@ use crate::*;
 
 /// The hours at which the title may stay as it is.
 const TITELTAG: std::ops::Range<f32> = 8.5..17.6;
+/// The time of day this picture shows, between the last step of the rules and the one before, as the people walk.
+fn zwischen(welt: &Welt, rest: f32) -> f64 {
+    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64)
+}
+
 impl Spiel {
     pub(crate) fn naechstes_bild(&mut self, dt: f64) {
         if self.feierabend {
@@ -159,7 +164,7 @@ impl Spiel {
             t.schau.zeige(&self.welt, self.bodenschau, dt);
         });
         heil::teil("Landschaft", || {
-            t.natur.zeige(&self.welt, &t.kamera.knoten, dt * tempo.max(0.25));
+            t.natur.zeige(&self.welt, zwischen(&self.welt, self.rest), &t.kamera.knoten, dt * tempo.max(0.25));
         });
         let abend = abend(&self.welt);
         heil::regt(ruht, "Häuser", || {
