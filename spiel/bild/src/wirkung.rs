@@ -263,12 +263,32 @@ impl Wirkung {
         let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
         orte.map(|o| (Vector3::new(o.x - bei.x, 0., o.z - bei.z).length_squared(), o)).filter(|(weit, _)| *weit < 0.5).min_by(|a, b| a.0.total_cmp(&b.0)).map(|(_, o)| o)
     }
+    /// Off every eave, in strings while it pours, and a drop now and then until all is dry.
+    fn tropfe(&mut self, welt: &Welt, wetter: &landschaft::Wetter, lage: Transform3D, traufe: &[Vector3], sichtbar: &dyn Fn(Vector3) -> bool) {
+        let laeuft = traufe.len() as f32 * (0.05 * wetter.regen + 0.004 * wetter.nass) * (wetter.nass > 0.12) as u8 as f32;
+        for _ in 0..(laeuft + self.z()).min(7.) as usize {
+            let i = (self.z() * traufe.len() as f32) as usize;
+            if let Some(&ort) = traufe.get(i) {
+                let p = lage * ort;
+                if sichtbar(p) {
+                    let unten = welt.land.y([p.x, p.z]);
+                    self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, ((p.y - unten).max(0.1) / 4.91).sqrt(), 0.021 + 0.012 * wetter.regen);
+                    if self.z() < 0.4 {
+                        let v = Vector3::new(self.z() - 0.5, 0.7 + 0.8 * self.z(), self.z() - 0.5);
+                        self.sende(Staub::Spritzer, Vector3::new(p.x, unten + 0.03, p.z), v, v.y * 0.209, 0.026);
+                    }
+                }
+            }
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
     pub fn umfeld(
         &mut self,
         welt: &Welt,
         leute: &crate::leute::Leute,
         tiere: &crate::tiere::Tiere,
         haeuser: &crate::haeuser::Haeuser,
+        aufbau: &crate::aufbau::Aufbauten,
         kamera: &Gd<Camera3D>,
         wetter: landschaft::Wetter,
         dt: f32,
@@ -432,22 +452,10 @@ impl Wirkung {
                     }
                 }
             }
-            // Off every eave, in strings while it pours, and a drop now and then until all is dry.
-            let laeuft = h.plan.traufe.len() as f32 * (0.05 * wetter.regen + 0.004 * wetter.nass) * (wetter.nass > 0.12) as u8 as f32;
-            for _ in 0..(laeuft + self.z()).min(7.) as usize {
-                let i = (self.z() * h.plan.traufe.len() as f32) as usize;
-                if let Some(&ort) = h.plan.traufe.get(i) {
-                    let p = h.lage * ort;
-                    if sichtbar(p) {
-                        let unten = welt.land.y([p.x, p.z]);
-                        self.sende(Staub::Tropfen, p, Vector3::DOWN * 0.2, ((p.y - unten).max(0.1) / 4.91).sqrt(), 0.021 + 0.012 * wetter.regen);
-                        if self.z() < 0.4 {
-                            let v = Vector3::new(self.z() - 0.5, 0.7 + 0.8 * self.z(), self.z() - 0.5);
-                            self.sende(Staub::Spritzer, Vector3::new(p.x, unten + 0.03, p.z), v, v.y * 0.209, 0.026);
-                        }
-                    }
-                }
-            }
+            self.tropfe(welt, &wetter, h.lage, &h.plan.traufe, &sichtbar);
+        }
+        for (lage, traufe) in aufbau.traufen() {
+            self.tropfe(welt, &wetter, lage, traufe, &sichtbar);
         }
         if falter {
             for (i, p) in crate::lampen::kerzen(auge, 39.).into_iter().enumerate() {
@@ -687,7 +695,7 @@ impl Wirkung {
             let a = &mut self.abdruecke;
             leute.laeufer(welt, |l, f| a.geht(welt, haeuser, wetter, l, f));
             tiere.laeufer(|l, f| a.geht(welt, haeuser, wetter, l, f));
-            hoefe.raeder(|l| a.geht(welt, haeuser, wetter, l, &[]));
+            hoefe.wagen.raeder(|l| a.geht(welt, haeuser, wetter, l, &[]));
         }
     }
     /// Blood on the ground; under the fallen a large stain.

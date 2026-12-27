@@ -28,6 +28,7 @@ pub mod jahr;
 pub mod johanni;
 pub mod kampf;
 mod kapelle;
+pub mod karren;
 pub mod kasse;
 pub mod kirche;
 pub mod klein;

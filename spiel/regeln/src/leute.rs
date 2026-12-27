@@ -241,6 +241,8 @@ pub enum Wirkung {
     Schuerfen(u32),
     Rein(u32),
     Karre(Fuhre),
+    /// Backwards to this place with the cart in both hands.
+    Zurueck(Ort),
     Fort,
     Zapfen(u32),
     Pfeil(u32),
@@ -358,6 +360,7 @@ impl Wirkung {
             | Festheben(..)
             | Reigen(..)
             | Gespann(_, crate::gespann::Schirr::Zurueck)
+            | Zurueck(_)
             | Stube(..)
             | Schmuck(_) => None,
             Rezept(id) | Werkt(id) | Spalten(id) | Fang(id) | Brocken(id) | Feld(id) | Zapfen(id) => Some(Some(id)),

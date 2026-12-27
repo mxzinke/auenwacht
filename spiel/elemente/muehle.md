@@ -48,4 +48,3 @@ Bildrate (27.12., `passe`, Stand `stadt`, 2560x1664, drei Runden im Wechsel): Ha
 ## Offen
 - Enge Dörfer: `im_fluegel` hält nur den Platz vor der Tür frei. In `b4-tag60` bleiben der Haube deshalb 0 Grad links und 10 rechts, in `dorf2` 10 und 5, dort mahlt sie oft schräg zum Wind. Vorschlag: neue Mühlen mit einem freien Kreis oder mit der Tür zum Wind setzen. Das ändert die Regeln.
 - Niemand steht am Stert oder rollt das Tuch: Haube und Tuch bewegen sich von allein. Vorschlag: ein Handgriff des Müllers auf dem Umgang.
-- Titelbild: Die Mühle in `titel.json` dreht jetzt mit dem Wind und kann vom gemalten Bild abweichen. Im Sammelschritt `werkzeug/titelbild` laufen lassen, dazu `godot/vorrat.sh`, denn die Form ist neu.

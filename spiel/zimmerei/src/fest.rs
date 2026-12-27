@@ -15,23 +15,36 @@ pub fn glocke(w: &mut Werk) {
     w.block(0.319, Balken, HOLZ, Y * 2.803, V(1.414, 0.151, 0.211));
     w.rund(0.41, Balken, EICHE, V(-0.664, 2.378, 0.), V(0.745, 2.378, 0.), 0.072);
     let p = Y * 1.623;
+    // It is heavy: only a storm moves it, the clapper a little more, and the rope whenever there is wind.
+    let achse = Y * 2.378;
     if w.nah {
-        w.kranz(
-            0.59,
-            Tuch,
-            messing,
-            p,
-            &[(0.333, 0.07), (0.426, 0.), (0.426, 0.084), (0.354, 0.137), (0.25, 0.386), (0.218, 0.583), (0.139, 0.653), (0.071, 0.674), (0.071, 0.793)],
-            16,
-        );
-        for y in [0.163, 0.537] {
-            let r = if y < 0.24 { 0.348 } else { 0.236 };
-            w.kranz(0.626, Tuch, messing * 1.48, p, &[(r - 0.032, y - 0.022), (r, y), (r - 0.032, y + 0.026)], 16);
-        }
-        w.rund(0.771, Balken, METALL, p - Y * 0.112, p + Y * 0.681, 0.042);
-        w.rund(0.775, Balken, METALL, p - Y * 0.188, p + Y * 0.023, 0.105);
+        w.haengend(0, achse, 0.12, |w| {
+            w.kranz(
+                0.59,
+                Tuch,
+                messing,
+                p,
+                &[(0.333, 0.07), (0.426, 0.), (0.426, 0.084), (0.354, 0.137), (0.25, 0.386), (0.218, 0.583), (0.139, 0.653), (0.071, 0.674), (0.071, 0.793)],
+                16,
+            );
+            for y in [0.163, 0.537] {
+                let r = if y < 0.24 { 0.348 } else { 0.236 };
+                w.kranz(0.626, Tuch, messing * 1.48, p, &[(r - 0.032, y - 0.022), (r, y), (r - 0.032, y + 0.026)], 16);
+            }
+        });
+        w.haengend(0, achse, 0.2, |w| {
+            w.rund(0.771, Tuch, METALL, p - Y * 0.112, p + Y * 0.681, 0.042);
+            w.rund(0.775, Tuch, METALL, p - Y * 0.188, p + Y * 0.023, 0.105);
+        });
         w.brett(0.816, HOLZ, V(0.711, 2.378, 0.), V(0.711, 2.303, 0.424), 0.066);
-        w.brett(0.924, STROH, V(0.711, 2.303, 0.424), V(0.711, 0.995, 0.424), 0.034);
+        let seil = V(0.711, 2.303, 0.424);
+        w.pendel(1, seil, |w| {
+            for k in 0..6 {
+                let y = |k: i32| Y * (0.218 * k as f32);
+                w.rund(0.924, Tuch, STROH, seil - y(k), seil - y(k + 1), 0.018);
+            }
+            w.rund(0.925, Tuch, STROH * 0.8, seil - Y * 1.24, seil - Y * 1.33, 0.034);
+        });
     } else {
         w.kranz(0.59, Tuch, messing, p, &[(0.43, 0.), (0.197, 0.613), (0.084, 0.738)], 7);
     }

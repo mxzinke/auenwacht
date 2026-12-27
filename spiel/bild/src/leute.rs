@@ -4,6 +4,7 @@ mod ausguck;
 mod auskunft;
 mod blick;
 mod duell;
+pub(crate) mod fremde;
 mod gefecht;
 mod geraete;
 mod gestalten;
@@ -39,7 +40,8 @@ use handgriffe::*;
 pub use handgriffe::{FORMEN, HITZEN, LAIBE, UEBER, formt, griff_als_naechstes, noch};
 use kleidung::*;
 use klettern::*;
-use laternen::*;
+use laternen::Laterne;
+pub(crate) use laternen::{nachtglas, nachtlaterne};
 use paare::*;
 use regeln::kampf::LOSLASSEN;
 use regeln::leute::{Fuhre, Haltung, Korb, Mensch, Rolle, Tun, Wer, Wirkung};
@@ -722,7 +724,7 @@ impl Leute {
             }
             let nah = f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);
             f.packt_an(m, welt, dt * tempo);
-            if (regt || zeigt && f.frisch) && (f.offen > 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
+            if (regt || zeigt && f.frisch) && (f.offen != 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
                 crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }

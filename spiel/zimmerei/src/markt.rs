@@ -1,6 +1,7 @@
 use super::*;
 
-const TUCH: [V; 6] = [V(0.085, 0.531, 0.903), OXID, V(0.236, 0.541, 0.076), V(1.644, 0.722, 0.062), V(0.692, 0.197, 0.647), V(0.129, 0.232, 0.354)];
+/// Blue, red, green, yellow, violet, slate: by what is sold below it.
+pub(crate) const TUCH: [V; 6] = [V(0.085, 0.531, 0.903), OXID, V(0.236, 0.541, 0.076), V(1.644, 0.722, 0.062), V(0.692, 0.197, 0.647), V(0.129, 0.232, 0.354)];
 
 /// How bright the cloth of a stall is and how high its rear beam lies, the first that is diced for it.
 pub fn masse(w: &mut Werk) -> (f32, f32) {
@@ -15,8 +16,8 @@ pub fn stand(sorte: u8, saat: u64) -> Bau {
         let (hell, h) = masse(w);
         let farbe = TUCH[i] * hell;
         for r in [-1., 1.] {
-            w.pfahl(0.065, V(1.082 * r, -0.13, -0.813), h + 0.192, 0.101);
-            let p = V(0., h - 0.351 * (1. + r), 0.808 * r);
+            w.pfahl(0.065, V(1.082 * r, -0.13, -0.813), h + 0.1, 0.101);
+            let p = V(0., h - 0.05 - 0.326 * (1. + r), 0.808 * r);
             w.block(0.325, Balken, EICHE, p, V(2.373, 0.102, 0.093));
             for j in [-1., 1.] {
                 let p = V(j * 0.916, -0.033, 0.445 + r * 0.283);
@@ -51,6 +52,10 @@ pub fn stand(sorte: u8, saat: u64) -> Bau {
             w.kranz(0.447, Brett, STROH * 0.5, korb, &[(0.25, 0.32), (0.28, 0.35), (0.25, 0.38), (0.22, 0.35)], 12);
         }
         dorf::markise(w, V(0., h, -0.807), 2.396, 1.616, farbe, 0.337);
+        // The rain runs down the stripes and off the tip of each tongue.
+        for j in 0..9 {
+            bau.platz("traufe", V((j as f32 + 0.5) / 9. * 2.396 - 1.198, h - 0.86, 0.88), 0.);
+        }
         // Fringed counter cloth.
         for j in 0..4 {
             w.tafel(0.605 + 0.01 * j as f32, Tuch, farbe, V(0., 0.8455 - 0.141 * j as f32, 0.851), X * 1.036, Y * 0.0705);

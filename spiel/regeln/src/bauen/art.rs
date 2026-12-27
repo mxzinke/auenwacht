@@ -246,7 +246,7 @@ impl Art {
     }
     /// Work goes on inside, on the stage or in the pit: whoever is there steps onto closed ground.
     pub(crate) fn begehbar(self) -> bool {
-        matches!(self, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle)
+        matches!(self, Fischer | Schmiede | Backstube | Salzerei | Braukeller | Steinbruch | Stollen | Muehle | Karrenschuppen)
     }
     /// Built in rows with the mouse held down.
     pub fn reihe(self) -> bool {
