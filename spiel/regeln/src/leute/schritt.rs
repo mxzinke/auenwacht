@@ -175,7 +175,9 @@ impl Welt {
                                 // Into the water it leads only from a stage.
                                 let ende = p[0];
                                 let hin = crate::platz::muessig(m.plan.iter().skip(1)) && self.bretter(z) <= 0.;
-                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < 9. && (!self.land.nass(z) || steg[1].is_some()) {
+                                // A field may be built in all round: over its fence to the last sheaf, rather than lift it from out here.
+                                let nah = if self.bauten.iter().any(|b| b.art == Acker && b.drin(z, 0.)) { 14. } else { 9. };
+                                if !hin && abstand(ende, z) > 0.1 && abstand(ende, z) < nah && (!self.land.nass(z) || steg[1].is_some()) {
                                     p.insert(0, z);
                                     // Turned back at a fence, and this is as near as the way leads: over it, or he would come back here for ever.
                                     if m.rest < 0. && abstand(m.ort, ende) < 1.5 {
