@@ -27,6 +27,8 @@ impl Art {
             Braukeller => (&[[0.72, 1.8], [0.72, 0.4]], &[[0.2, 0.35]]),
             Salzerei => (&[[0.75, 1.5], [0.6, 0.5]], &[[0.4, 0.2]]),
             Stollen => (&[], &[[0.95, 3.15]]),
+            // Round the sawn lengths beside the block.
+            Holzfaeller => (&[], &[[-0.76, 0.36]]),
             _ => (&[], &[]),
         }
     }
@@ -42,7 +44,7 @@ pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
 /// Before the door of the tavern, where it gets swept.
 pub const SCHWELLE: (Ort, Ort) = ([0.9, 7.9], [-0.6, 7.3]);
 /// Kneeling before the seed beds of the forester.
-pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.24], [1.04, 1.4]);
+pub const BAUMSCHULE: (Ort, Ort) = ([1.04, 2.06], [1.04, 1.4]);
 /// The two who break stone, and the two at the heap before the gallery, each with the place they strike.
 pub const BRUCHPLATZ: [(Ort, Ort); 2] = [([-1.95, 0.7], [-2.9, 0.7]), ([-1.95, 2.2], [-2.9, 2.2])];
 pub const HALDE: [(Ort, Ort); 2] = [([1.6, 2.3], [1.6, 3.25]), ([2.65, 2.3], [2.65, 3.25])];
@@ -286,8 +288,10 @@ impl Welt {
             return;
         }
         let mut p = VecDeque::new();
+        // Between trestle and block there is less room than a field: straight through instead of looking for a way.
+        let schritt = if b.art == Holzfaeller { Tun::Gang } else { Tun::Geh };
         let ablegen = |n, p: &mut VecDeque<Tun>| {
-            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| Tun::Geh(b.welt(q))));
+            p.extend(b.art.gang().1.iter().filter(|_| w != Eisen).map(|&q| schritt(b.welt(q))));
             p.push_back(Tun::Geh(o));
             p.push_back(Tun::Schau(z));
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.4, Wirkung::Gib(Stelle::Bau(id), w, n)));
@@ -345,6 +349,9 @@ impl Welt {
             // The rest waits at the workplace for the second trip.
             self.lege_hin(m.ort, w, n - hand);
             let d = self.dinge.last().unwrap();
+            if b.art == Holzfaeller {
+                p.extend(b.art.gang().1.iter().map(|&q| Tun::Gang(b.welt(q))));
+            }
             self.hole(&mut p, Stelle::Ding(d.id), d.ort, w, n - hand);
             ablegen(n - hand, &mut p);
         }
@@ -525,7 +532,7 @@ mod tests {
         let o = [25., 21.];
         w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         let i = w.land.baeume.len();
-        w.land.baeume.push(crate::Baum { ort: o, wuchs: 1., dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+        w.land.baeume.push(crate::Baum::neu(o, 0, 0., 1.));
         let mut p = VecDeque::new();
         assert!(!w.fall_frei(o, 0.));
         assert!(w.faelle(&w.leute[0], i, 26., &mut p));
@@ -553,7 +560,7 @@ mod tests {
         w.leute.truncate(1);
         w.leute[0].ort = [25., 19.];
         let i = w.land.baeume.len();
-        w.land.baeume.push(crate::Baum { ort: [25., 21.], wuchs: 0.12, dreh: 0., form: 0, gefaellt: None, sturz: 0., arbeit: crate::land::laengst() });
+        w.land.baeume.push(crate::Baum::neu([25., 21.], 0, 0., 0.12));
         let mut p = VecDeque::new();
         assert!(w.faelle(&w.leute[0], i, 24., &mut p));
         w.leute[0].plan = p;
@@ -591,7 +598,7 @@ mod tests {
         let mut w = Welt::neu(1);
         let id = w.stelle_hin(Wohnhaus, [25., 28.], 0.);
         w.bau_mut(id).unwrap().fortschritt = 0.2;
-        let baum = |ort| crate::Baum { ort, wuchs: 1., dreh: 0., form: 0, gefaellt: Some(crate::TAG * 6.), sturz: 0., arbeit: crate::land::laengst() };
+        let baum = |ort| crate::Baum { gefaellt: Some(crate::TAG * 6.), ..crate::Baum::neu(ort, 0, 0., 1.) };
         let i = w.land.baeume.len();
         w.land.baeume.extend([baum([25., 28.]), baum([25., 40.])]);
         let bauten = w.bauten.clone();

@@ -30,23 +30,31 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
         return boden + (welt.gang_y(m.ort) - boden) * m.hoch;
     }
     // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
-    for b in welt
-        .bauten
-        .iter()
-        .filter(|b| b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch))
-    {
+    for b in welt.bauten.iter().filter(|b| {
+        b.fertig() && matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster | Art::Schmiede | Art::Braukeller | Art::Backstube | Art::Salzerei | Art::Steinbruch)
+    }) {
         let vorn = if b.art == Art::Backstube { zimmerei::VORPLATZ } else { 0. };
-        if b.drin(m.ort, vorn)
+        let stufen = matches!(b.art, Art::Holzfaeller | Art::Saege | Art::Foerster);
+        if b.drin(m.ort, if stufen { 1.5 } else { vorn })
             && let Some(h) = haeuser.alle.get(&b.id)
         {
             let breite = b.art.plan().mass;
             let lokal = h.lage.affine_inverse() * Vector3::new(m.ort[0], boden, m.ort[1]);
-            let rand = (breite[0] * 0.5 - lokal.x.abs()).min(breite[1] * 0.5 - lokal.z.abs() + if lokal.z > 0. { vorn } else { 0. });
+            if stufen && let Some(y) = zimmerei::werkstufe(lokal.x, lokal.z - breite[1] * 0.5) {
+                return boden.max(h.lage.origin.y + y);
+            }
+            // Whoever comes up the steps is on the floor at once.
+            let vorn = if stufen { 0.8 * ((1. - lokal.x.abs()) * 4.).clamp(0., 1.) } else { vorn };
+            let aussen = breite[1] * 0.5 - lokal.z.abs();
+            if stufen && aussen < 0. {
+                continue;
+            }
+            let rand = (breite[0] * 0.5 - lokal.x.abs()).min(aussen + if lokal.z > 0. { vorn } else { 0. });
             if rand < 0. {
                 continue;
             }
             let y = h.lage.origin.y + if matches!(b.art, Art::Holzfaeller | Art::Saege) { 0.04 } else { 0.013 };
-            return boden + (y - boden) * (rand / if vorn > 0. { 0.5 } else { 0.8 }).clamp(0., 1.);
+            return boden + (y - boden) * (rand / if vorn > 0. && !stufen { 0.5 } else { 0.8 }).clamp(0., 1.);
         }
     }
     if let Some(y) = im_rad(m, welt).and_then(|_| haeuser.alle.get(&welt.kirche()?.id)).map(|h| h.lage.origin.y + zimmerei::TRITT) {

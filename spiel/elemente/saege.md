@@ -68,4 +68,4 @@ Was hier geändert wurde und andere mit trifft:
 - Bock, Ansicht schnitt: Gesägt wird nur das freie Drittel des Stamms, dann liegen drei fertige Bretter da. Vorschlag: den Stamm zur Halbzeit wenden und von der anderen Seite sägen. Das braucht rund 8 s mehr je Stamm oder doppelt so schnelle Züge, ändert also das Spielgleichgewicht oder die Bewegung.
 - Mittelpfosten links: Der Stamm auf der Schulter schwenkt beim Umlaufen der Böcke auf Handbreite an ihm vorbei, ein Ende kann ihn kurz streifen. Vorschlag: beim Tragen langer Lasten die Drehung an der Ecke verteilen, gehört zum Tragen allgemein.
 - Zunftschild aller Betriebe: hängt auch im Sturm starr. Vorschlag: das Schild als eigenes drehendes Stück wie die Wimpel, für alle zusammen.
-- Einfügen: `element/waldhuetten` ändert ebenfalls `zimmerei/src/hof.rs` und `regeln/src/werk.rs`. Nach dem Zusammenführen `werkzeug/figuren`, sonst fehlen »saegen_zurueck« und die Geräte »klobsaege« und »saegefuge«.
+- Bis der Sammelschritt `werkzeug/figuren` gerechnet hat, fehlen »saegen_zurueck« und die Geräte »klobsaege« und »saegefuge« im Bild.

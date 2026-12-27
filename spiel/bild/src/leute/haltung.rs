@@ -185,6 +185,10 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             haelt = waffe;
         }
     }
+    if m.gegner.is_none() && setzling::traegt(m) {
+        clip = format!("{art}_{}", if m.tempo > 0. && !halt { "gehen_arme" } else { "halten" });
+        haelt = "";
+    }
     if let Some((was, art_)) = last {
         let stamm = match (art_, m.haltung) {
             (Trage::Hand, _) => None,

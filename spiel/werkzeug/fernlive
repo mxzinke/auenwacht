@@ -11,7 +11,7 @@ F=${FASSUNG:-haupt}; M=$HOME/.config/auenwacht; hier=$(cd "$(dirname "$0")" && p
 wo=$(cat "$M/fern"); E="ssh -i $M/hetzner -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=20 -o ControlMaster=auto -o ControlPath=$M/fern-%C -o ControlPersist=300"
 case $1 in
   --aufspielen)
-    $E "$wo" "mkdir -p spiel/$F/spiel" && rsync -a --delete -e "$E" "$hier/../godot" "$hier" "$wo:spiel/$F/spiel/" && rsync -az -e "$E" "$HOME/.cache/auenwacht-ablage/briefe/staende/" "$wo:.cache/auenwacht-ablage/briefe/staende/"; exit;;
+    $E "$wo" "mkdir -p spiel/$F/spiel" && rsync -a --copy-dirlinks --delete -e "$E" "$hier/../godot" "$hier" "$wo:spiel/$F/spiel/" && rsync -az -e "$E" "$HOME/.cache/auenwacht-ablage/briefe/staende/" "$wo:.cache/auenwacht-ablage/briefe/staende/"; exit;;
   "") sed -n 2,8p "$0"; exit 2;;
 esac
 name=$1; shift; dort=/root/schau/$name; hol=$HOME/.cache/auenwacht-ablage/fern/$name; mkdir -p "$hol"

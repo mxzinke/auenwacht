@@ -208,6 +208,15 @@ pub fn fleck(w: &mut Werk, p: V, x: V, z: V, c: V) {
 
 /// The baker works before his house, table and oven on one level.
 pub const VORPLATZ: f32 = 1.45;
+/// Steps before an open workshop on a slope: how many, how high, how deep, half their width. On level ground they lie in it.
+/// Steep and short: where the carts are loaded one stands before them.
+const STUFEN: (i32, f32, f32, f32) = (6, 0.24, 0.24, 0.76);
+/// How high the step is, measured from the floor, on which somebody stands `vor` the front edge.
+pub fn werkstufe(x: f32, vor: f32) -> Option<f32> {
+    let (n, hoch, tief, breit) = STUFEN;
+    let j = (vor / tief).floor() as i32 + 1;
+    (x.abs() < breit && (1..=n).contains(&j)).then(|| -hoch * j as f32)
+}
 pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     let saat = w.los;
     let hoch = if matches!(art, Saege | Holzfaeller) { 0.04 } else { 0.013 };
@@ -295,6 +304,14 @@ pub fn sockel(w: &mut Werk, art: Art, b: f32, t: f32) {
     }
     if w.nah {
         w.zertreten(|w| boden.tritte(w, hoch, [b, if art == Backstube { t + 2. * VORPLATZ } else { t }], art == Ochsenstall));
+    }
+    if matches!(art, Saege | Holzfaeller | Foerster) {
+        let (n, h, d, breit) = STUFEN;
+        for j in 1..=n {
+            // All of them down to the same depth, no hollow under the upper ones.
+            let hoch = h * (n - j) as f32 + 0.55;
+            w.block(0.05, Bruchstein, STEIN * 1.25, V(0., hoch * 0.5 - h * n as f32 - 0.55, t * 0.5 + d * (j as f32 - 0.5)), V(2. * breit, hoch, d));
+        }
     }
     if w.nah && matches!(art, Saege | Holzfaeller) {
         w.zertreten(|w| abfall(w, art, hoch, &boden));
