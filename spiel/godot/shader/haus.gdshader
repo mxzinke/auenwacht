@@ -207,8 +207,21 @@ void fragment() {
 		ton=vec3(1.)*(1.+.17*ring*(1.-smoothstep(.25,.9,fwidth(r)*105.)))*mix(.78,1.,smoothstep(.004,.03,r));
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
+	// Polished metal (Werk::blank): hammered, with the light and dark of long use, but without the gravel of the picture for iron.
+	// A surface of its own like living rock, or every wall would pay for it.
+#ifdef BLANK
+	const bool blank=true;
+#else
+	const bool blank=false;
+#endif
+	if (blank) {
+		float beule=texture(bild,vec3(ort.xz*.9+ort.y*vec2(.7,-.4),2.)).r;
+		farbe=COLOR.rgb*3.*(.36+.30*beule);
+		// In the open it goes brown, and green where the water runs off.
+		farbe=mix(farbe,vec3(.17,.33,.25)*(.6+.8*beule),step(4.,hoehe)*smoothstep(.30,.50,.6*beule+.4*texture(bild,vec3(ort.xz*vec2(2.1,1.7),2.)).r)*.8);
+	}
 	// Rain splashes earth against the foot of a rendered wall.
-	if (uv.z==2.) farbe*=mix(vec3(.80,.74,.66),vec3(1.),smoothstep(.25,1.15,hoehe+.5*(texture(bild,vec3(ort.xz*.4+ort.y*.21,2.)).r-.5)));
+	else if (uv.z==2.) farbe*=mix(vec3(.80,.74,.66),vec3(1.),smoothstep(.25,1.15,hoehe+.5*(texture(bild,vec3(ort.xz*.4+ort.y*.21,2.)).r-.5)));
 	if (uv.z==4. || uv.z==5.) {
 		// Sun and moss take the blue ones too, only less, and grey shingles stay grey.
 		vec3 eigen=mix(vec3(1.),brand_eigen,COLOR.b>=COLOR.r ? .3 : uv.z==5. ? .4 : 1.);
@@ -321,7 +334,11 @@ void fragment() {
 	ALBEDO = mix(decke, tonung.rgb, tonung.a);
 	vec3 flach=NORMAL;
 	if (fels) NORMAL=mat3(VIEW_MATRIX)*normalize(mix(rau,glatt,.8*weiss));
-	else {
+	else if (blank) {
+		// The dents of the hammer, the same from sheet to sheet.
+		vec3 q=ort*58., d=cos(q)*cos(q.yzx)-sin(q.zxy)*sin(q);
+		NORMAL=normalize(NORMAL-.13*(1.-smoothstep(6.,24.,-VERTEX.z))*(mat3(VIEW_MATRIX)*(mat3(MODEL_MATRIX)*d)));
+	} else {
 		NORMAL = erhaben(NORMAL,TANGENT,BINORMAL,texture(bild_n,uv).rg,tiefe*(1.-weiss*.7));
 	}
 	float dach=(uv.z==4. || uv.z==5. || uv.z==8.) ? 1. : 0.;
@@ -329,6 +346,7 @@ void fragment() {
 	if (dach>0.) ROUGHNESS=.96;
 	else ROUGHNESS = mix(texture(bild_r, uv).g, 0.45, feucht * 0.6 * (1.0 - weiss));
 	if (fels) ROUGHNESS=.97;
+	if (blank) ROUGHNESS=.34+.3*weiss;
 	float film=feucht*(1.-weiss)*dach*smoothstep(.18,.78,oben);
 	// Rough enough that no single tile flashes like a mirror.
 	ROUGHNESS=mix(ROUGHNESS,.58,film);
@@ -356,7 +374,7 @@ void fragment() {
 	}
 	EMISSION+=glimmt;
 	KANTEN(NORMAL,flach)
-	// Open turf comes with a full alpha (wehr::boeschung): it is ground, not the dark foot of a wall.
+	// Open turf comes with a full alpha (keller::boeschung): it is ground, not the dark foot of a wall.
 	AO = min(FUGE, schatten * (uv.z==7. && COLOR.a>.995 && !getreten ? 1. : mix(.57,1.,sockel)));
 	AO_LIGHT_AFFECT = 0.35;
 	// Dry clay and plaster have no gleam worth reckoning, and what is only smooth throws back the light around it.
@@ -365,6 +383,11 @@ void fragment() {
 		HIMMELSGABE
 		float s=dot(NORMAL,mat3(VIEW_MATRIX)*sonnenlicht);
 		ALBEDO*=max(s,-.55*s);
+	} else if (blank) {
+		// A bright sky above a dark horizon, as on the tools in ding.gdshader, and the lamps near by.
+		vec3 r=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
+		vec3 spiegelt=himmelslicht(r).rgb*(.34+.95*smoothstep(-.12,.62,r.y)+.3*smoothstep(.05,-.75,r.y))+.5*lampenlicht((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,r);
+		BELICHTE_BLANK(.6*(1.-weiss),spiegelt)
 	} else if (ROUGHNESS<.9) BELICHTE_BLANK(0.,feucht>0. ? himmelslicht(mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL)).rgb : matt_)
 	else BELICHTE
 	FOG = dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
