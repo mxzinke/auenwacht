@@ -47,6 +47,7 @@ shader = SubResource("1")
 formen = godot.parent / "bild/src/formen.rs"
 haus = (godot / "shader/haus.gdshader").read_text()
 aus_text("haus_fels", haus.replace("render_mode", "#define FELS\nrender_mode", 1))
+aus_text("haus_blank", haus.replace("render_mode", "#define BLANK\nrender_mode", 1))
 if formen.exists():
     for i, code in enumerate(re.findall(r'set_code\(\s*"(shader_type[^"]*)"', formen.read_text())):
         aus_text(f"formen{i}", code)

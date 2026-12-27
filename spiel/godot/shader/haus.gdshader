@@ -208,7 +208,12 @@ void fragment() {
 	}
 	vec3 farbe = texture(bild, uv).rgb * COLOR.rgb * 3.0 * ton;
 	// Polished metal (Werk::blank): hammered, with the light and dark of long use, but without the gravel of the picture for iron.
-	bool blank=uv.z==7. && UV.x>=300. && UV.x<450.;
+	// A surface of its own like living rock, or every wall would pay for it.
+#ifdef BLANK
+	const bool blank=true;
+#else
+	const bool blank=false;
+#endif
 	if (blank) {
 		float beule=texture(bild,vec3(ort.xz*.9+ort.y*vec2(.7,-.4),2.)).r;
 		farbe=COLOR.rgb*3.*(.36+.30*beule);

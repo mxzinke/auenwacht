@@ -15,7 +15,7 @@ Umfasst: `Art::{Braukeller, Keller}`, `Qualm::Schwaden`, `Haltung::{Einmaischen,
 | `bild/src/tuer.rs` | Ein Tor breiter als `ZWEI` bekommt zwei Flügel |
 | `regeln/src/leute/plan.rs` | `hinunter` und `herauf`: Wer im Keller etwas holt oder ablegt, geht hinein und kommt wieder heraus |
 
-Gemeinsam genutzt: `Werk::blank` belegt im Hausshader `UV.x` 300 bis 450. `keller::OFFEN` als Alpha heißt Rasen unter freiem Himmel: Darauf bleibt der Schnee liegen, auch dicht neben einer Wand.
+Gemeinsam genutzt: `Werk::blank` markiert mit u ab 600, daraus macht `formen.rs` eine eigene Fläche (`Stoffart::Blank`): derselbe Shader mit `#define BLANK`, wie beim Fels, damit keine Wand dafür mitbezahlt. `keller::OFFEN` als Alpha heißt Rasen unter freiem Himmel: Darauf bleibt der Schnee liegen, auch dicht neben einer Wand.
 
 ## Weitere Art hinzufügen
 - Noch etwas aus blankem Kupfer: `w.blank(|w| …)`, die Beulen kommen von selbst. Was höher als 4 m sitzt, setzt Patina an.
@@ -43,7 +43,7 @@ Zusehen, wie jemand hinuntergeht: Stand b4-tag60 ohne `uhr`, `am 797 0 .6 12 7 .
 - Das Tor geht mit beiden Flügeln auf, man sieht Stufen und unten Licht auf Fässern. Hinein geht man mit der Last, heraus ohne. Wer etwas holt, umgekehrt.
 - Still mit Absicht: Lagerfass, Gerät an der Wand, Kellerlaterne (sie ist fest an der Mauer).
 
-Kosten, `passe` in 2560x1664 neben sechs anderen Spielen, Spalte »Chip«, alt und neu: Keller aus 14 m 165,4 und 160,2 ms, Brauhaus beim Brauen aus 14 m 129,4 und 139,4, aus 45 m 124,9 und 130,2. Dieselbe eingefrorene Ansicht schwankte dabei zwischen 132 und 152 ms, der Unterschied liegt also im Rauschen. Mit und ohne Rauch war nichts zu messen. Die nahe Form des Kellers hat 12 000 Dreiecke mehr als zuvor, das meiste davon Halme. Kein Licht mit Schatten, kein Durchgang mehr.
+Kosten, `passe` in 2560x1664 neben sechs anderen Spielen, Spalte »Chip«, alt und neu: Keller aus 14 m 165,4 und 160,2 ms, Brauhaus beim Brauen aus 14 m 129,4 und 139,4, aus 45 m 124,9 und 130,2. Dieselbe eingefrorene Ansicht schwankte dabei zwischen 132 und 152 ms, der Unterschied liegt also im Rauschen. Mit und ohne Rauch war nichts zu messen. Die nahe Form des Kellers hat 12 000 Dreiecke mehr als zuvor, das meiste davon Halme. Kein Licht mit Schatten, kein Durchgang mehr. Den Hausshader allein maß die Abnahme am eingefrorenen Dorf aus 30 m, alt und neu dreimal im Wechsel: Das blanke Kupfer als Zweig kostete jede Wand mit, zusammen 3 von 135 ms Chip. Als eigene Fläche kostet es sie nichts mehr (feste Flächen 63,1 und 62,9 ms).
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
