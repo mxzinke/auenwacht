@@ -715,7 +715,7 @@ fn backstube(w: &mut Werk, bau: &mut Bau) {
     if w.nah {
         // Flour where the dough is worked, a bowl of water, a scraper.
         let k = V(-1.15, 0.937, 3.0);
-        fleck(w, k, X * 0.36, Z * 0.24, V(2.1, 1.95, 1.6) * 0.8);
+        fleck(w, 0.955, k, X * 0.36, Z * 0.24, V(2.1, 1.95, 1.6) * 0.8);
         w.gewischt(|w| w.kranz(0.955, Brett, HOLZ * 1.2, V(-1.72, 0.935, 3.26), &[(0.07, 0.), (0.12, 0.05), (0.13, 0.085), (0.115, 0.085), (0.1, 0.05), (0., 0.045)], 12));
         w.block(0.957, Eisen, METALL * 3., V(-1.42, 0.945, 3.3), V(0.14, 0.012, 0.09));
         w.rund(0.957, Balken, HOLZ, V(-1.49, 0.955, 3.345), V(-1.35, 0.955, 3.345), 0.016);
@@ -856,7 +856,7 @@ fn backofen(w: &mut Werk, m: V) {
         w.bild(Bruchstein, &boden.iter().map(|q| [q.0, -q.2]).collect::<Vec<_>>());
         w.toene(Bruchstein, &boden.iter().map(|q| STEIN * tief(q.2 - m.2)).collect::<Vec<_>>());
     }
-    fleck(w, m + V(0., 0.01, -0.62), X * 0.66, Z * 0.3, V(0.2, 0.185, 0.175));
+    fleck(w, 0.71, m + V(0., 0.01, -0.62), X * 0.66, Z * 0.3, V(0.2, 0.185, 0.175));
     // The front wall round the arch.
     let (breit, hoch) = (1.2, 0.953);
     for x in [-1., 1.] {
