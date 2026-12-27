@@ -35,7 +35,15 @@ pub fn bruch(w: &mut Werk, bau: &mut Bau) {
     }
     if w.nah {
         // Green holds on where nobody strikes, and rubble lies at the foot.
-        for (x, y, z, h) in [(-4.3, 2.42, -1.7, 0.3), (-4.45, 1.86, -0.3, 0.26), (-4.45, 0.7, 3.55, 0.3), (-3.9, 2.9, -3.3, 0.34), (-2.5, 2.36, -4.2, 0.3), (-1., 1.72, -4.2, 0.28), (0.7, 1.16, -4.2, 0.26)] {
+        for (x, y, z, h) in [
+            (-4.3, 2.42, -1.7, 0.3),
+            (-4.45, 1.86, -0.3, 0.26),
+            (-4.45, 0.7, 3.55, 0.3),
+            (-3.9, 2.9, -3.3, 0.34),
+            (-2.5, 2.36, -4.2, 0.3),
+            (-1., 1.72, -4.2, 0.28),
+            (0.7, 1.16, -4.2, 0.26),
+        ] {
             for j in 0..3 {
                 let (dz, h) = (w.los.zw(-0.2, 0.2), h * w.los.zw(0.7, 1.1));
                 platz::gras(w, V(x + 0.22 * (j as f32 - 1.), y - 0.06, z + dz), h);
@@ -139,14 +147,18 @@ fn kran(w: &mut Werk, bau: &mut Bau) {
             w.rund(0.98, Balken, HOLZ, m - Z * 0.07, m + Z * 0.08, 0.13);
         }
     };
-    if w.nah { w.dreh(bau, nabe, Z, |w| rad(w, X * 0.)) } else { rad(w, nabe) }
+    if w.nah {
+        w.dreh(bau, nabe, Z, |w| rad(w, X * 0.))
+    } else {
+        rad(w, nabe)
+    }
     bau.platz("rolle", rolle, 0.);
     bau.platz("trommel", nabe - Z * 0.7, 0.);
     bau.platz("rad", nabe, 0.);
     bau.platz("stein", V(rolle.0 - 0.165, 0., p.2), 0.);
 }
 /// From the hub to the grips on the wheel. Also in bewegung/arbeit.py.
-const GRIFF: f32 = 0.54;
+pub(crate) const GRIFF: f32 = 0.54;
 /// The iron at the end of the rope. The origin is where the rope ends.
 pub fn bruchhaken() -> Bau {
     modell([0.3, 0.3], Los(5), |w, _| {

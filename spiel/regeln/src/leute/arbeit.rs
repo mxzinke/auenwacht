@@ -255,17 +255,8 @@ impl Welt {
                 p.extend(b.griffe(BRECHEN, zaeh, Wirkung::Brocken(id)));
             }
             Weise::Stollen => {
-                p.extend(b.griffe(SCHUERFEN, zaeh, Wirkung::Brocken(id)));
-                let [erste, zweite] = crate::werk::HALDE;
-                if !self.frei_fuer(m.id, platz(erste.0)) {
-                    for t in p.iter_mut() {
-                        match t {
-                            Tun::Geh(o) if *o == platz(erste.0) => *o = platz(zweite.0),
-                            Tun::Schau(o) if *o == platz(erste.1) => *o = platz(zweite.1),
-                            _ => {}
-                        }
-                    }
-                }
+                let zweiter = !self.frei_fuer(m.id, platz(crate::werk::HALDE[0].0));
+                p.extend(b.schicht(m.ort, zweiter, SCHUERFEN, zaeh, Wirkung::Brocken(id)));
             }
             Weise::Acker | Weise::Weide => return self.feldtag(m, b, p),
             Weise::Herberge => return self.herbergsarbeit(m, b, p),

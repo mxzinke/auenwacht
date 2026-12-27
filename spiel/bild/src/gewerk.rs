@@ -340,21 +340,22 @@ impl Sack {
         }
     }
 }
-/// Under the pick a block works loose from the face and falls before the feet. At the heap it is the basket out of the gallery.
+/// Under the pick a block works loose from the face and falls before the feet. At the heap it is the basket out of the gallery that stands beside.
 struct Bruch(Vec<Gd<MeshInstance3D>>, bool);
 impl Bruch {
     fn zeige(&mut self, b: &Bau, alle: &[Schritt]) {
         for (i, m) in self.0.iter_mut().enumerate() {
             let (steht, ziel) = if self.1 { HALDE[i] } else { BRUCHPLATZ[i] };
-            let s = alle.iter().find(|s| s.was == Haltung::Brechen && s.jetzt && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
+            let s = alle.iter().find(|s| s.was == Haltung::Brechen && (s.jetzt || self.1) && regeln::abstand(s.wer.ort, b.welt(steht)) < 0.4);
             zeig(m, s.is_some());
             let Some(s) = s else { continue };
-            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
-            let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             if self.1 {
-                m.set_position(fuss + v * 0.5);
+                let [x, z] = regeln::werk::neben_der_halde(steht);
+                m.set_position(Vector3::new(x, 0.02, z));
                 continue;
             }
+            let v = crate::formen::richtung(Vector3::new(ziel[0] - steht[0], 0., ziel[1] - steht[1]), Vector3::BACK);
+            let fuss = Vector3::new(steht[0], 0.02, steht[1]);
             let Some(Tun::Tu(_, d, _)) = s.wer.plan.front() else { continue };
             let rest = d - s.wer.seit;
             let los = weich(s.wer.seit / (d - 0.7));

@@ -370,6 +370,7 @@ impl Spiel {
             atme();
             let eisloecher = lade("Eislöcher", || eisloch::Eisloecher::neu(&mut b));
             let boote = lade("Boote", || boote::Boote::neu(&mut b, &haeuser.stoffe));
+            let gruben = lade("Gruben", || grube::Gruben::neu(&mut b));
             let geraetschaft = lade("Gerätschaft", || geraetschaft::Geraetschaft::neu(&mut b));
             let gewerke = lade("Gewerke", || gewerk::Gewerke::neu(&mut b));
             atme();
@@ -418,6 +419,7 @@ impl Spiel {
                 hoefe,
                 eisloecher,
                 boote,
+                gruben,
                 geraetschaft,
                 gewerke,
                 aufbau,

@@ -622,7 +622,10 @@ impl Welt {
         let schwatz = self.dorf().any(|a| a.id != m.id && a.arbeit == Some(b.id) && a.tauglich() && abstand(a.ort, b.ort) < 7.);
         let h = if schwatz { Haltung::Reden } else { Haltung::Stehen };
         // Indoor workers rest at the door, where the player can see them.
-        let i = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rein(_)))).unwrap_or(i);
+        let mut i = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rein(_)))).unwrap_or(i);
+        while i > 0 && matches!(p[i - 1], Tun::Gang(_)) {
+            i -= 1;
+        }
         p.insert(i, Tun::Tu(h, pause, Nichts));
     }
     /// Fresh food does not last, except in the cellar. What came in since last midnight is still good.

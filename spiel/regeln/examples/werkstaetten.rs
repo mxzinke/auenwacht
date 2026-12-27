@@ -6,7 +6,24 @@ use regeln::{Art::*, Ware::*, *};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
-    let alle = [Berghuette, Backstube, Schmiede, Braukeller, Muehle, Salzerei, Taverne, Handwerkerhaus, Steinbruch, Stollen, Weide, Ochsenstall, Karrenschuppen, Saege, Holzfaeller, Foerster];
+    let alle = [
+        Berghuette,
+        Backstube,
+        Schmiede,
+        Braukeller,
+        Muehle,
+        Salzerei,
+        Taverne,
+        Handwerkerhaus,
+        Steinbruch,
+        Stollen,
+        Weide,
+        Ochsenstall,
+        Karrenschuppen,
+        Saege,
+        Holzfaeller,
+        Foerster,
+    ];
     let mut neu: Vec<(Art, u32)> = vec![];
     w.bauten.retain(|b| !alle.contains(&b.art));
     w.ohne_vorfaelle = true;

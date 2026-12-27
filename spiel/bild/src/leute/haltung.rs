@@ -138,6 +138,9 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         f.krempe,
         welt.am_strick(m.id),
     );
+    if matches!(m.plan.front(), Some(Tun::Gang(_))) && m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.schiebt(m).is_some()) {
+        (clip, haelt) = (format!("{art}_schieben"), "");
+    }
     if haelt == "kohle" && beladen {
         haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
     }

@@ -113,6 +113,8 @@ pub(super) fn handlast(m: &Mensch) -> Option<Ware> {
         }
         Haltung::Heben if salzt => (m.haltung == Haltung::Heben).then_some(Ware::Fisch),
         Haltung::Ablegen if salzt => Some(Ware::Fisch),
+        // The basket out of the mine car or off the rope.
+        Haltung::Heben if m.haltung == Haltung::Heben && m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Brechen, ..))) => Some(Ware::Kohle),
         Haltung::Heben if m.haltung == Haltung::Heben => Some(if fass { Ware::Bier } else { Ware::Korn }),
         Haltung::Ablegen if geht || m.haltung == Haltung::Ablegen => Some(if noch(m, Haltung::Einmaischen) > 0 { Ware::Bier } else { Ware::Kohle }),
         Haltung::Einmaischen if geht => Some(Ware::Korn),
