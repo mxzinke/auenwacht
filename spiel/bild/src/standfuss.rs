@@ -40,6 +40,8 @@ struct Glied {
     /// Thigh, calf, foot and toes; hock and hoof, cannon and toe, or shank and claw.
     knochen: [i32; 4],
     fuss: Fuss,
+    /// In the last picture it stood.
+    steht: bool,
     /// What is still added to the clip, in the world, and the turn of the foot.
     rest: Vector3,
     gier: f32,
@@ -70,6 +72,8 @@ thread_local! {
     /// modelled on tiptoe. Whoever stands still shows it, for all of its kind.
     /// By number: a name of Godot would still be held here when Godot has already left.
     static SOHLEN: RefCell<HashMap<u32, f32>> = RefCell::default();
+    /// Whether the ground takes prints just now.
+    pub static MERKT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 #[derive(GodotClass)]
 #[class(base=SkeletonModifier3D, init, internal)]
@@ -103,6 +107,8 @@ pub struct Standfuss {
     pub hang: Vec<f32>,
     /// What of it is under each foot in this picture. For the ruler.
     pub grund: Vec<f32>,
+    /// Where feet came down since somebody last asked, and which way they point. Only on soft ground, see abdruck.rs.
+    pub tritte: Vec<(Vector3, f32)>,
     /// So high above the ground sits a child on a bench: its feet dangle. For the ruler, too.
     pub hub: f32,
 }
@@ -135,6 +141,7 @@ impl Standfuss {
                 self.glieder.push(Glied {
                     knochen: k,
                     fuss: Fuss::Frei,
+                    steht: false,
                     rest: Vector3::ZERO,
                     gier: 0.,
                     tief: z.origin.y,
@@ -183,6 +190,7 @@ impl Standfuss {
     /// After a leap in time, or when nobody looked for a while.
     pub fn vergiss(&mut self) {
         self.blick = None;
+        self.tritte.clear();
         self.senke = 0.;
         for g in &mut self.glieder {
             (g.fuss, g.rest, g.gier, g.zuletzt, g.luft, g.auf) = (Fuss::Frei, Vector3::ZERO, 0., None, 0., 0.);
@@ -218,6 +226,10 @@ impl ISkeletonModifier3D for Standfuss {
         }
         let sohle = self.sohle.map(|s| s * gross);
         let n = self.glieder.len();
+        let merkt = MERKT.get();
+        if !merkt {
+            self.tritte.clear();
+        }
         // Ankle, and its turn, for each leg.
         let mut ziele: Vec<(Vector3, f32)> = Vec::with_capacity(n);
         let mut senke = 0f32;
@@ -293,6 +305,11 @@ impl ISkeletonModifier3D for Standfuss {
             }
             if dt > 0. && !matches!(l.fuss, Fuss::Setzt(_, _, t) if t > 0.) {
                 l.von = hoch;
+            }
+            let stand = l.steht;
+            l.steht = matches!(l.fuss, Fuss::Steht(..));
+            if let (Fuss::Steht(o, b), false, true) = (l.fuss, stand, merkt) {
+                self.tritte.push((o, b));
             }
             let mut heben = 0.;
             match l.fuss {

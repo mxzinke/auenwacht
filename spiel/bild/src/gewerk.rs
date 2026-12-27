@@ -576,7 +576,6 @@ impl Drusch {
         }
     }
 }
-/// The cloth on the upright loom hangs down to where the shuttle goes, and the beam winds up what is more.
 /// The cloth on the loom: what is done, the band being woven, and the beam with the rest around it.
 struct Webstuhl {
     tuch: Gd<MeshInstance3D>,

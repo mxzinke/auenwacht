@@ -181,6 +181,9 @@ impl Landschaft {
     pub fn ruht(&self) -> bool {
         !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()
     }
+    pub fn hochbauten(&mut self, orte: Vec<([f32; 2], f32)>) {
+        self.boden.hochbauten(orte);
+    }
     pub fn gluehen(&mut self, an: bool) {
         self.licht.gluehen(an);
     }
@@ -207,6 +210,10 @@ impl Landschaft {
     }
     pub fn wetterzeit(&self, welt: &Welt) -> f64 {
         self.licht.wetterzeit(welt)
+    }
+    /// Rain or snow coming down just now, 0 to 1.
+    pub fn fallend(&self) -> f32 {
+        self.licht.niederschlag
     }
     /// How light it is: 0 at night, 1 by day.
     pub fn tag(&self) -> f32 {

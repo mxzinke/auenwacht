@@ -66,7 +66,7 @@ Kosten, `passe` in 2560x1664 im Gewitter, »Chip« je Bild. Alte und neue Shader
 - Titelbild: Wind und Neigung sind zur Titelstunde anders als auf dem gemalten Bild. Vorschlag: `werkzeug/titelbild` nach dem Einfügen.
 - Schatten von Säumen und Ladenschildern stehen still, der ferne Schattenkörper kennt sie nicht.
 - Markise: das Tuch selbst bauscht sich nicht.
-- Vogelscheuche: Hutkrempe und Strohfinger stehen still.
+- Vogelscheuche: Die Hutkrempe steht still.
 - Lichterketten hängen still. Vorschlag: `pendel` wie bei den Wurstseilen. Die Garnstränge am Handwerkerhaus tun es schon.
 - Schneewehen auf Boden und Eis sind fest nach Westwind gezeichnet. Für den Nordwestwind passt das ungefähr.
 - `TIME` springt nach einer Stunde Spiel auf null, dann zucken Bäume und Tuch ein Bild lang. Was über `windweg` läuft, nicht.

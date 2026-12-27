@@ -12,7 +12,7 @@ var schwimmt:=Vector3.INF
 var uhr:=0.
 
 func _ready() -> void:
-  if not skelett and gruppe in ["fang","brunnen"]:
+  if not skelett and gruppe in ["fang","brunnen","krone"]:
     skelett=get_parent().get_parent().get_parent() as Skeleton3D
   if skelett:
     var art:=skelett.get_bone_name(0).get_slice("_",0)
@@ -20,7 +20,7 @@ func _ready() -> void:
     links=skelett.find_bone(art+"_eimer_l")
   top_level=true
   teile.append(self)
-  var anzahl:=4 if gruppe=="brunnen" else 3 if str(gruppe).begins_with("strick_") else 1
+  var anzahl:=4 if gruppe in ["brunnen","krone"] else 3 if str(gruppe).begins_with("strick_") else 2 if str(gruppe).begins_with("joch_") else 1
   for i in range(1,anzahl):
     var teil:=MeshInstance3D.new()
     teil.mesh=mesh
@@ -89,9 +89,28 @@ func spannen()->void:
     stueck(1,winde,l,1.26)
     stueck(2,l,r,1.26)
     stueck(3,r,r-Vector3.UP*.26,1.26)
+  elif gruppe=="krone":
+    # Over the wheel in the head of the post, see erntekrone() in zimmerei. The end hangs down.
+    var l:=punkt(links)
+    var r:=punkt(rechts)
+    mesh=null
+    stueck(1,skelett.to_global(Vector3(0,3.68,1.53)),l,1.)
+    stueck(2,l,r,1.)
+    stueck(3,r,Vector3(r.x,skelett.global_position.y+.02,r.z),1.)
   elif gruppe in ["angel","fang"]:
     var spitze:=wurzel.to_global(Vector3(0,1.848,.242))
     stueck(0,spitze,schwimmer(spitze) if boje else punkt(rechts),.39)
+  elif str(gruppe).begins_with("joch_"):
+    # From the ends of the yoke along both flanks to the bar of the wagon.
+    var joch:=get_tree().get_first_node_in_group(gruppe) as Node3D
+    var holz:=joch.get_child(0) as Node3D if joch and joch.get_child_count()>0 else null
+    var da:=holz!=null and holz.visible
+    for i in range(teile.size()):
+      var s:=float(i)*2.-1.
+      if da:
+        stueck(i,joch.to_global(Vector3(.515*s,.035,-.075)),wurzel.to_global(Vector3(.405*s,.65,.985)),1.25)
+      else:
+        teile[i].hide()
   else:
     var hand:=get_tree().get_first_node_in_group(gruppe) as Node3D
     if not hand or not hand.is_visible_in_tree():

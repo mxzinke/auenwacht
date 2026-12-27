@@ -31,7 +31,7 @@ void fragment(){
     // Below -7 lies bare wood: -9 is the heart, -8 the rim, rings between.
     vec3 rinde=UV.x<-7. ? COLOR.rgb*(.84+.16*sin((UV.x+9.)*44.)) : COLOR.rgb*(.54+texture(borke,UV).r*1.5);
     float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
-    ALBEDO=mond(mix(rinde,schneeton(),smoothstep(.31,.87,oben)*schnee));
+    ALBEDO=mond(mix(rinde*(1.-.36*nass),schneeton(),smoothstep(.31,.87,oben)*schnee));
     ROUGHNESS=1.;
     BELICHTE
 }

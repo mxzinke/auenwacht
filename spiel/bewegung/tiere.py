@@ -6,7 +6,7 @@ from math import atan2, cos, pi, sin, sqrt, tau
 import numpy as np
 
 from gelenke import kurve, norm, rahmen, rx, ry, rz, weich
-from geraete import Y, Z
+from geraete import X, Y, Z
 from glb import VORLAGE, ZIEL, Datei, animation
 from pruefen import pruefen
 from tierbau import Haltung, Tier
@@ -17,7 +17,7 @@ ARTEN = {
     "fuchs": dict(stehen=3.9, gehen=0.72, rennen=0.42, sitzen=3.6, lesen=5.2),
     "katze": dict(sitzen=3.5, gehen=0.78, traben=0.43, rennen=0.37, liegen=4.3, fressen=3.21),
     "schaf": dict(grasen=4.5, gehen=1.08, traben=0.57, stehen=4.1, geschoren_werden=3.47),
-    "ochse": dict(stehen=5.1, gehen=1.45, grasen=4.85),
+    "ochse": dict(stehen=9.2, gehen=1.45, ziehen=1.45, grasen=15.4, fressen=11.6, liegen=10.4),
     "schwein": dict(stehen=3.41, gehen=0.89, traben=0.47, wuehlen=2.86, grasen=3.3, fressen=3.76),
     "reh": dict(aesen=4.18, aufmerken=2.89, fliehen=0.526, gehen=0.89, stehen=3.82),
     "huhn": dict(stehen=2.7, picken=1.71, gehen=0.73, rennen=0.32, flattern=1.42),
@@ -31,6 +31,7 @@ SCHNAUZE = dict(hund=0.98, fuchs=0.98, katze=0.80, schaf=1.15, ochse=1.10, schwe
 # When each foot comes down (front left and right, hind left and right), and what part of the time it stands.
 GANGARTEN = dict(
     gehen=([0, 0.5, 0.269, 0.769], 0.612),
+    ziehen=([0, 0.5, 0.269, 0.769], 0.612),
     traben=([0.02, 0.52, 0.5, 0], 0.43),
     rennen=([0.03, 0.168, 0.516, 0.657], 0.276),
     fliehen=([0.03, 0.168, 0.516, 0.657], 0.276),
@@ -79,7 +80,7 @@ class Vierbeiner(Tier):
                 self.duck[name] = hi
 
     def weg(self, name):
-        return self.h * {"gehen": 1.17 if self.art == "ochse" else 1.36, "traben": 1.86, "rennen": 3.35, "fliehen": 2.85}.get(
+        return self.h * {"gehen": 1.17 if self.art == "ochse" else 1.36, "ziehen": 1.17, "traben": 1.86, "rennen": 3.35, "fliehen": 2.85}.get(
             name, 0
         )
 
@@ -97,14 +98,25 @@ class Gang(Haltung):
         sitzt = name == "sitzen" or liest
         liegt = name == "liegen"
         katze, fuchs = f.art == "katze", f.art == "fuchs"
+        rind = f.art == "ochse"
         grast = name in ("grasen", "aesen", "wuehlen","fressen")
-        senken = weich(u / 0.235) * weich((1 - u) / 0.211) if grast else 0.0
+        # Cattle keep the head down for a long while: down and up take as long as in a clip of 4.85 s, between them time goes on.
+        w = u
+        if rind and grast:
+            k = ARTEN[f.art][name] / 4.85
+            w = min(u * k, 0.45) if u < 0.5 else max(1 - (1 - u) * k, 0.55)
+        senken = weich(w / 0.235) * weich((1 - w) / 0.211) if grast else 0.0
         weide = senken * (0.98 + 0.019 * sin(4 * a) - 0.108 * max(0, sin(2 * a + 0.41)) ** 6)
         if name == "wuehlen":
             weide = senken * (0.91 + 0.079 * sin(3 * a + 0.26))
         if name=="fressen":
             weide = senken*(.944+.023*sin(5*a)-.074*max(0,sin(2*a+.63))**6)
             if f.art=="schwein": weide*=.684
+        if rind and grast:
+            # A tuft round the tongue, a jerk, a step of the muzzle to the next one. From the heap it eats higher up, and lifts what it has.
+            n = 11 if name == "grasen" else 6
+            ruck = max(0, sin(n * a)) ** 5
+            weide = senken * (0.985 - 0.05 * ruck) if name == "grasen" else senken * (0.70 - 0.17 * max(0, sin(3 * a - 0.6)) ** 2 - 0.03 * ruck)
         if f.probe:
             senken = weide = 1.0
         ruhen = sin(pi * u) ** 2 if liegt else 0.0
@@ -116,7 +128,9 @@ class Gang(Haltung):
         )
         hebt = kurve(u, (0, 0), (0.13, 0), (0.245, 1), (0.68, 0.92), (1, 0)) if name == "aufmerken" else 0
         senk = (0.601 if katze else 0.662) * h * liegt
-        neig = -0.78 * sitzt - 0.07 * liegt - 0.057 * ruf
+        if rind and liegt:
+            senk = 0.485 * h
+        neig = -0.78 * sitzt - 0.07 * liegt * (not rind) - 0.057 * ruf + 0.022 * (name == "ziehen")
         if weg:
             senk += h * (-0.065 * sin(a) if schnell else 0.034 * cos(2 * a - 0.9) if trab else 0.019 * cos(2 * a - 0.52))
             neig += 0.118 * sin(a + 1.02) if schnell else 0.018 * sin(2 * a)
@@ -162,11 +176,22 @@ class Gang(Haltung):
             zeile = 0.30 * (kurve(u, (0, -1), (0.20, 1), (0.25, -1), (0.45, 1), (0.50, -1), (0.70, 1), (0.76, 0), (0.93, 0), (1, -1)))
             nick += 0.62 * (1 - auf) + 0.03 * sin(6 * a) * (1 - auf)
             blick = zeile + 0.38 * auf * sin(a * 4)
-        if grast:
+        if grast and not rind:
             nick -= 0.043 * senken * max(0.0, sin(5 * a))
+        kaut = 0.0
+        if rind:
+            if grast:
+                nick -= 0.05 * senken * ruck
+                blick = 0.17 * sin(2 * a + 0.4) * senken + 0.05 * sin(n * a) * senken
+                kaut = 0.35 * senken
+            elif not weg:
+                # Chewing the cud: some fifty times, then it swallows and the next lot comes up.
+                kaut = weich((u - 0.10) / 0.04) * weich((0.86 - u) / 0.04)
+                blick = 0.20 * sin(a + 0.29) + 0.07 * sin(3 * a)
+                nick = 0.03 * sin(2 * a) - 0.13 * sin(pi * np.clip((u - 0.87) / 0.11, 0, 1)) ** 2
 
         if weg:
-            nick += 0.06 * sin(2 * a) + (0.106 if f.art in ("hund", "ochse", "fuchs") else -0.038)
+            nick += 0.06 * sin(2 * a) + (0.106 if f.art in ("hund", "ochse", "fuchs") else -0.038) + 0.17 * (name == "ziehen")
         if schnell and f.art == "reh":
             nick -= 0.171
         if f.probe:
@@ -174,9 +199,17 @@ class Gang(Haltung):
         for i, q, s in [(5, 0.70 * f.hals, 0.5), (6, 0.30 * f.hals, 0.3), (7, f.kopf - f.hals, 0.2)]:
             # The body has turned already.
             self.fk(i, ry(s * blick) @ rx(q * weide + s * nick - (beuge if i == 5 else 0)))
-        self.fk(8, rx(0.453 * ruf + 0.082 * weide * max(0, sin(6 * a))))
+        if rind:
+            # The lower jaw goes round, not up and down.
+            m = tau * u * round(ARTEN[f.art][name] * (0.95 if not grast else 1.4))
+            self.fk(8, ry(0.085 * kaut * sin(m)) @ rx(kaut * (0.075 + 0.075 * cos(m))))
+        else:
+            self.fk(8, rx(0.453 * ruf + 0.082 * weide * max(0, sin(6 * a))))
         for i, s in [(9, 1), (10, -1)]:
             zuck = 0.29 * max(0, sin(a + s)) ** 16
+            if rind and not weg:
+                # An ear goes at a fly, once left, once right.
+                zuck = 0.55 * (max(0, sin(3 * a + 2 * s)) ** 24 * abs(sin(10 * a)))
             self.fk(i, ry(s * (zuck - (0.25 if fuchs else 0.61) * schnell)) @ rz(s * (0.19 * hebt - 0.2 * schnell)) @ rx(-0.55 * schnell * fuchs))
         for i in [11, 12, 13]:
             if sitzt or liegt:
@@ -195,9 +228,13 @@ class Gang(Haltung):
                 wackel = 0.39 * sin((3 if name == "bellen" else 1) * a - 0.54 * (i - 11))
                 if f.art != "hund":
                     wackel *= 0.30 if fuchs else 0.48
+                if rind and not weg:
+                    # It hangs, and then the brush goes round to one flank and to the other.
+                    schlag = lambda m: np.exp(-(((u - m - 0.012 * (i - 11)) * ARTEN[f.art][name] / 0.36) ** 2))
+                    wackel = 0.05 * sin(a - 0.5 * (i - 11)) + 0.62 * (schlag(0.27) - 0.8 * schlag(0.335) + 0.35 * schlag(0.40) - schlag(0.72) + 0.5 * schlag(0.79))
                 self.fk(
                     i,
-                    rx(((-0.62 if f.art == "hund" else 0.36 if fuchs else 0.83) if i == 11 else -0.1 if f.art == "hund" else 0.12) * schnell + 0.07 * sin(a))
+                    rx(((-0.62 if f.art == "hund" else 0.36 if fuchs else 0.83) if i == 11 else -0.1 if f.art == "hund" else 0.12) * schnell + (0.02 if rind and not weg else 0.07) * sin(a))
                     @ ry(wackel)
                     @ rz(wackel * 0.38),
                 )
@@ -222,8 +259,8 @@ class Gang(Haltung):
                 knick -= 0.37 * dz / h
             zehe = (0.544 if vorn else 0.46) * hub * (1 + 0.76 * cos(pi * q))
             if grast and vorn:
-                tritt = weich((u - (0.028 if s > 0 else 0.114)) / 0.103) * weich(
-                    ((0.959 if s > 0 else 0.867) - u) / 0.108
+                tritt = weich((w - (0.028 if s > 0 else 0.114)) / 0.103) * weich(
+                    ((0.959 if s > 0 else 0.867) - w) / 0.108
                 )
                 ziel[2] += h * (0.167 if s > 0 else -0.094) * tritt
                 ziel[1] += 0.083 * h * sin(pi * tritt)
@@ -239,6 +276,18 @@ class Gang(Haltung):
                 if not vorn:
                     ziel[0] *= 1.53
                 knick, zehe = (-1.14, 0.09) if vorn and katze else (-1.12 if katze else -1.218, 0.114)
+            if liegt and rind:
+                # On its breast: the forelegs folded under it, one hind leg out to the side.
+                if vorn:
+                    ziel = np.array([f.ort[i + 2, 0] * 1.05, 0.075, f.ort[i + 1, 2] + 0.315])
+                    knick, zehe = 1.46, 0.25
+                else:
+                    ziel = np.array([s * (0.30 if s > 0 else 0.20), 0.075, f.ort[i + 1, 2] - 0.02])
+                    knick, zehe = -1.50, -0.1
+                self.bein(i, ziel, (-1 if vorn else 1) * Z + (0.35 * s * X if not vorn else 0 * X) + 0.6 * Y * (not vorn))
+                self.r[i + 2] = ry(-0.22 * s) @ rx(knick) if vorn else ry(0.30 * s) @ rx(knick)
+                self.fk(i + 3, rx(zehe))
+                continue
             if weg:
                 # A leg at its limit rolls over the toe first, as the heel lifts.
                 weit = 0.9985 * (norm(f.lokal[i + 1]) + norm(f.lokal[i + 2]))
@@ -278,6 +327,7 @@ def tiere():
     d = Datei()
     clips = {}
     figuren = {}
+    nasen = {}
     with np.load(VORLAGE / "tiere.npz") as quelle:
         for art, namen in ARTEN.items():
             if art + "_ort" not in quelle:
@@ -285,6 +335,10 @@ def tiere():
             vogel = art in ("huhn", "kraehe")
             f = (Vogel if vogel else Vierbeiner)(d, art, quelle)
             figuren[art] = f
+            # Where the breath comes out, seen from the bone of the head: nase, or nase_VARIANT.
+            for k, ort in f.daten.items():
+                if k.startswith("nase"):
+                    nasen[art + k[4:]] = np.round(ort - f.ort[7], 4).tolist()
             if art == "kraehe":
                 for vorher, nachher in [("sitzen", "auffliegen"), ("auffliegen", "fliegen")]:
                     a, b = Flug(f, vorher, 1), Flug(f, nachher, 0)
@@ -305,12 +359,12 @@ def tiere():
                     ort=[0, 0, 0],
                     drehung=[0, 0, 0, 1],
                 )
-    if "ochse_gehen" in clips:
-        clips["ochse_gehen"].update(geraet="joch", hand="schulter", knochen="ochse_neck1", ort=[0, 0.341, 0.062])
+    for zug in ("ochse_gehen", "ochse_ziehen"):
+        clips[zug].update(geraet="joch", hand="schulter", knochen="ochse_neck1", ort=[0, 0.341, 0.062])
     d.schreiben("tiere.glb", lambda pfad: pruefen(pfad, clips, figuren))
     (ZIEL / "tiere.json").write_text(
         json.dumps(
-            dict(achsen="Meter, +Y oben, +Z vorwärts, +X links.", clips=clips), indent=2, ensure_ascii=False
+            dict(achsen="Meter, +Y oben, +Z vorwärts, +X links.", nasen=nasen, clips=clips), indent=2, ensure_ascii=False
         )
         + "\n"
     )
