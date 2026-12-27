@@ -133,6 +133,7 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
     let vorher = w.alles();
     let b = w.bau(id).unwrap().clone();
     let (mut webt, mut naeht, mut klopft, mut teppich) = (0., 0., 0., false);
+    let mut nass = 0.;
     for _ in 0..(0.4 * TAG / SCHRITT) as u32 {
         w.schritt();
         // Elsewhere somebody may well mend a shirt on the bench before the own door.
@@ -144,8 +145,13 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         webt += da(Haltung::Weben).count() as f32 * SCHRITT;
         naeht += da(Haltung::Naehen).count() as f32 * SCHRITT;
         klopft += da(Haltung::Schustern).count() as f32 * SCHRITT;
+        // The first drops drive everybody in.
+        if regeln::wetter::faellt(w.zeit) {
+            nass += (da(Haltung::Weben).count() + da(Haltung::Schustern).count()) as f32 * SCHRITT;
+        }
         teppich |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Teppich));
     }
+    assert!(nass < 2., "{nass:.1} s im Regen gewebt und geklopft");
     println!("webt {webt:.0} s, näht {naeht:.0} s, klopft {klopft:.0} s, Teppich {teppich}");
     assert!(webt > 60. && naeht > 20. && klopft > 20. && teppich, "webt {webt:.0} s, näht {naeht:.0} s, klopft {klopft:.0} s, Teppich {teppich}");
     // Out of rags for the house itself: no cloth comes from nowhere.

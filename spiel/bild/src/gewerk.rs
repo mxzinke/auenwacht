@@ -596,12 +596,8 @@ impl Webstuhl {
         };
         Self { tuch: je(), bahn: je(), rolle: je(), stand: None, zieht: 0. }
     }
-    fn zeige(&mut self, welt: &Welt, b: &Bau, stoffe: &Stoffe, dt: f32) {
-        let webt = welt.leute.iter().filter(|m| m.haltung == Haltung::Weben).find_map(|m| match m.plan.front() {
-            Some(Tun::Tu(_, d, Wirkung::Stube(i, _))) if *i == b.id => Some(m.seit / d.max(0.1)),
-            _ => None,
-        });
-        let da = b.stube.as_ref().map_or(0, |s| s.bahnen) as f32 + webt.unwrap_or(0.).clamp(0., 0.999);
+    fn zeige(&mut self, b: &Bau, stoffe: &Stoffe, dt: f32) {
+        let da = b.stube.as_ref().map_or(0., |s| s.bahnen as f32 + s.angefangen);
         let u = (da / regeln::stube::TEPPICH as f32).min(1.);
         let fertig = (u * zimmerei::BAHNEN as f32) as usize;
         let neu = (b.teppich(), fertig);
@@ -748,7 +744,7 @@ impl Gewerke {
                     }
                 }
                 Stueck::Salzerei(x) => x.zeige(welt, b, s),
-                Stueck::Webstuhl(x) => x.zeige(welt, b, &haeuser.stoffe, dt),
+                Stueck::Webstuhl(x) => x.zeige(b, &haeuser.stoffe, dt),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),
             }
         }
