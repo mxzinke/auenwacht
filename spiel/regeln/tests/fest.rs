@@ -178,9 +178,19 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
     let (mut baum, mut vorher, mut geist, mut traegt, mut oben, mut hebt, mut um_fuenf, mut beginn, mut buehne) = (false, stand(w), 0, 0, 0, 0, 0f32, 0., false);
     let mut ganz = 0f32;
     let mut leer = None;
+    // Round the maypole: how many dances, how many people at most, how close they came to each other.
+    let (mut reigen, mut am_band, mut eng, mut lief) = (0, 0, 9f32, false);
     for i in 0..(30. / 24. * TAG / SCHRITT) as usize {
         w.schritt();
         let jetzt = stand(w);
+        let dreht = w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.reigen > 1.);
+        if dreht {
+            let orte: Vec<Ort> = w.leute.iter().filter(|m| m.am_band().is_some() && m.seit > 0.2).map(|m| m.ort).collect();
+            am_band = am_band.max(orte.len());
+            eng = orte.iter().enumerate().flat_map(|(i, a)| orte[..i].iter().map(|b| abstand(*a, *b))).fold(eng, f32::min);
+        }
+        reigen += (dreht && !lief) as u32;
+        lief = dreht;
         for ((o, s, n), (o2, s2, n2)) in vorher.iter().zip(&jetzt) {
             if o == o2
                 && (s != s2 || n != n2)
@@ -216,12 +226,13 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
         vorher = jetzt;
     }
     println!(
-        "{wo}: um fünf {um_fuenf:.2}, höchstens {ganz:.2}, {geist} von selbst, {traegt} tragen, {oben} auf der Leiter, {hebt} heben, Beginn {beginn:.2}, leer {leer:?}, Bühne {buehne}"
+        "{wo}: um fünf {um_fuenf:.2}, höchstens {ganz:.2}, {geist} von selbst, {traegt} tragen, {oben} auf der Leiter, {hebt} heben, Beginn {beginn:.2}, leer {leer:?}, Bühne {buehne}, {reigen} Reigen mit bis zu {am_band}, {eng:.2} auseinander"
     );
     assert!(geist == 0, "{wo}: {geist} Mal ohne Hand");
     assert!((16.95..17.2).contains(&beginn), "{wo}: Beginn um {beginn}");
     assert!(um_fuenf >= erwartet && ganz > 0.99, "{wo}: um fünf {um_fuenf}, höchstens {ganz}");
     assert!(baum == (tag == 2) && (hebt >= 2) == baum, "{wo}: Baum {baum}, {hebt} heben");
+    assert!(!baum && reigen == 0 || reigen >= 3 && (5..=8).contains(&am_band) && eng > 1.2, "{wo}: {reigen} Reigen mit {am_band}, {eng} auseinander");
     assert!(traegt > 0 && leer.is_some(), "{wo}: {leer:?}");
     assert!(w.leute.iter().all(|m| m.festlast.is_none() && (m.hoch <= 0. || w.ist_wache(m))), "{wo}: noch etwas in der Hand");
     w.bilanz().unwrap();
@@ -296,7 +307,7 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                 let tannen = |w: &Welt| w.land.baeume.iter().filter(|b| b.form >= 3 && b.reif()).count();
                 let vorher = tannen(&w);
                 let (mut schleift, mut steht, mut abende, mut verkauft, mut am_tag, mut hebt, mut gefaellt) = (0u32, None, 0, [0u32; 3], 0usize, 0, 0);
-                let (mut lief, mut leer) = (false, None);
+                let (mut lief, mut leer, mut quer) = (false, None, 0u32);
                 // The last chain is carried home around noon of the fourth day.
                 for i in 0..(78. / 24. * TAG / SCHRITT) as usize {
                     w.schritt();
@@ -314,6 +325,9 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                     if tag < 3 && w.leute.iter().any(|m| m.haltung == Haltung::Verkaufen && w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.was == Festding::Bude && abstand(m.ort, a.innen()) < 0.9)) {
                         verkauft[tag] += 1;
                     }
+                    // Behind the counter there is room for one, and a short cut does not lead through it.
+                    let buden = w.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.was == Festding::Bude && a.fertig());
+                    quer += buden.map(|a| (w.leute.iter().filter(|m| m.drin.is_none() && abstand(m.ort, a.innen()) < 0.6).count() as u32).saturating_sub(1)).sum::<u32>();
                     if tag == 1 && (10. ..16.).contains(&h) && i % 50 == 0 {
                         assert!(fertig(Festding::Tanne) && fertig(Festding::Bude), "{wo}: am zweiten Tag um {h} steht er nicht");
                         let o = w.feier.as_ref().unwrap().ort;
@@ -323,10 +337,11 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                         leer = Some(h);
                     }
                 }
-                println!("{wo}: Tanne steht {steht:?}, {gefaellt} gefällt, {:.0} s geschleift, {hebt} heben, {abende} Abende, Bude besetzt {:?} s, am zweiten Tag bis zu {am_tag} da, leer {leer:?}", schleift as f32 * SCHRITT, verkauft.map(|n| (n as f32 * SCHRITT) as u32));
+                println!("{wo}: Tanne steht {steht:?}, {gefaellt} gefällt, {:.0} s geschleift, {hebt} heben, {abende} Abende, Bude besetzt {:?} s, am zweiten Tag bis zu {am_tag} da, leer {leer:?}, {:.0} s zu zweit hinter der Theke", schleift as f32 * SCHRITT, verkauft.map(|n| (n as f32 * SCHRITT) as u32), quer as f32 * SCHRITT);
                 assert!(steht.is_some_and(|x| x.0 == 0 && x.1 < 18.5), "{wo}: Tanne {steht:?}");
                 assert!(gefaellt >= 1 && schleift > 30 && hebt >= 2, "{wo}: {gefaellt} gefällt, {schleift} geschleift, {hebt} heben");
                 assert!(abende == 3 && verkauft.iter().all(|n| *n > 500) && am_tag >= 3, "{wo}: {abende} Abende, {verkauft:?}, {am_tag} am Tag");
+                assert!(quer as f32 * SCHRITT < 8., "{wo}: {quer} Schritte lang drängen sich andere hinter der Theke");
                 assert!(leer.is_some(), "{wo}: am vierten Tag steht noch etwas");
                 w.bilanz().unwrap();
             });

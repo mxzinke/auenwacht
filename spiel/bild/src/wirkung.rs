@@ -62,7 +62,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 18] = [
+const ARTEN: [Art; 19] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -70,7 +70,7 @@ const ARTEN: [Art; 18] = [
     art("spreissel", [0.7, 0.47, 0.26, 1.], 12, 1., 0.042, (2., 5.2), 78., -9.),
     art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
-    Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
+    Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.42, 0.08, 1.], 32, 0.4, 0.005, (1.4, 4.8), 58., -7.) },
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
     // Little clouds: before a broom and under a saw.
     Art { weich: true, ..art("kehricht", [0.6, 0.5, 0.36, 0.22], 6, 0.9, 0.24, (0.15, 0.5), 60., 0.05) },
@@ -80,7 +80,9 @@ const ARTEN: [Art; 18] = [
     Art { weich: true, ..art("dampf", [0.93, 0.95, 0.97, 0.34], 16, 2.2, 0.42, (0.35, 1.), 42., 0.35) },
     Art { weich: true, ..art("schwaden", [0.9, 0.92, 0.94, 0.42], 12, 3.2, 1.3, (0.5, 1.6), 38., 0.5) },
     art("korn", [0.93, 0.7, 0.3, 1.], 26, 0.55, 0.016, (0.3, 1.1), 85., -7.),
-    art("splitter", [0.62, 0.58, 0.52, 1.], 12, 0.7, 0.036, (0.9, 2.6), 48., -9.),
+    // Fresh from the break stone is paler than the face it comes from.
+    art("splitter", [0.8, 0.76, 0.68, 1.], 14, 0.75, 0.046, (0.9, 2.8), 48., -9.),
+    Art { weich: true, ..art("steinstaub", [0.7, 0.66, 0.58, 0.2], 7, 1.1, 0.26, (0.3, 1.1), 70., 0.02) },
     Art { nass: true, ..art("wasser", [0.62, 0.76, 0.86, 0.75], 16, 0.6, 0.026, (0.8, 1.9), 45., -9.) },
     art("eis", [0.82, 0.92, 0.97, 0.95], 14, 0.8, 0.045, (1.2, 2.8), 42., -9.),
     Art { nass: true, ..art("blut", [0.34, 0.012, 0.01, 1.], 14, 0.7, 0.024, (0.7, 3.1), 32., -9.) },
@@ -182,12 +184,13 @@ impl Wirkung {
                         },
                 ));
                 q.set_material(&s);
-                // Torn wood runs out into a point.
+                // Torn wood runs out into a point, broken stone has three corners.
                 let mut spitz = PrismMesh::new_gd();
-                spitz.set_size(Vector3::new(a.groesse, a.groesse * 7., 0.002));
+                let lang = if a.name == "splitter" { [0.8, 0.5] } else { [7., 0.04] };
+                spitz.set_size(Vector3::new(1., lang[0], lang[1]) * a.groesse);
                 spitz.set_left_to_right(0.2);
                 spitz.set_material(&s);
-                let form: Gd<Mesh> = if a.name == "spreissel" { spitz.upcast() } else { q.upcast() };
+                let form: Gd<Mesh> = if matches!(a.name, "spreissel" | "splitter") { spitz.upcast() } else { q.upcast() };
                 let knoten = (0..5)
                     .map(|i| {
                         let mut k = GpuParticles3D::new_alloc();
@@ -359,11 +362,33 @@ impl Wirkung {
                             let r = 0.014 + self.z() * 0.012;
                             self.sende(Staub::Glut, ort, v, 0.6, r);
                         }
-                        (regeln::Art::Schmiede, "esse") if self.takt % 2 == 0 => {
-                            let v = Vector3::new(self.z() - 0.5, 0.62 + self.z(), self.z() - 0.5);
-                            let r = 0.014 + self.z() * 0.018;
-                            let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.6, 0.06, (self.z() - 0.5) * 0.3);
-                            self.sende(Staub::Glut, ort, v, 0.84, r);
+                        (regeln::Art::Backstube, "tisch") if self.takt % 2 == 0 => {
+                            // The sack is emptied before the dough lies there.
+                            if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Kneten && m.seit < 0.7) {
+                                let v = h.lage.basis * Vector3::new(0.5 * self.z() - 0.25, 0.1 + 0.25 * self.z(), 0.4 * self.z() - 0.25);
+                                let r = 0.09 + 0.08 * self.z();
+                                self.sende(Staub::Mehl, p, v, 1., r);
+                            }
+                        }
+                        (regeln::Art::Schmiede, "esse") => {
+                            // The bellows drive them up in a bunch, in between one crackles now and then.
+                            let zieht = welt.leute.iter().find(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Gluehen);
+                            let stark = zieht.and_then(|m| leute.zeit(m.id)).map_or(0., crate::gewerk::blaest);
+                            let zahl = if stark > 0.15 { 1 + (3. * stark) as u32 } else { (self.takt % 12 == 0) as u32 };
+                            for _ in 0..zahl {
+                                let v = Vector3::new(self.z() - 0.5, 0.7 + (0.5 + 1.1 * stark) * self.z(), self.z() - 0.5);
+                                let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.5, 0.05, (self.z() - 0.5) * 0.24);
+                                let (dauer, r) = (0.35 + 0.6 * self.z(), 0.006 + 0.008 * self.z());
+                                self.sende(Staub::Glut, ort, v, dauer, r);
+                            }
+                        }
+                        // The trough goes on steaming for a while after the hiss.
+                        (regeln::Art::Schmiede, "trog")
+                            if self.takt % 2 == 0 && welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Abschrecken && (1. ..4.6).contains(&m.seit)) =>
+                        {
+                            let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.26, 0.04, (self.z() - 0.5) * 0.5);
+                            let (v, r) = (Vector3::new(0., 0.35 + 0.3 * self.z(), 0.), 0.1 + 0.1 * self.z());
+                            self.sende(Staub::Atem, ort, v, 1.3, r);
                         }
                         (regeln::Art::Braukeller, "bottich") if self.takt % 5 == 0 => {
                             // Thin wisps over the mash, not a cloud: one still sees who stirs.
@@ -500,6 +525,10 @@ impl Wirkung {
         (self.los >> 8) as f32 / (1u32 << 24) as f32
     }
     fn wirf(&mut self, was: &str, ort: Vector3, blick: f32) {
+        self.wirf_teil(was, ort, blick, 1.);
+    }
+    /// Only this share of what usually flies.
+    fn wirf_teil(&mut self, was: &str, ort: Vector3, blick: f32, teil: f32) {
         let Some(a) = self.arten.iter_mut().find(|a| a.name == was) else { return };
         let n = a.knoten.len();
         a.naechster = (a.naechster + 1) % n;
@@ -507,6 +536,7 @@ impl Wirkung {
         *rest = a.dauer * 1.2;
         k.show();
         k.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick), ort));
+        k.set_amount_ratio(teil);
         k.restart();
         k.set_emitting(true);
     }
@@ -552,11 +582,12 @@ impl Wirkung {
                 "spalten" => self.wirf("span", vor(1.055, 0.601), s.blick),
                 "saege" => self.wirf("saegemehl", vor(0.68, 0.42), s.blick + PI / 2.),
                 "amboss" => self.wirf("funke", vor(0.98, 0.9), s.blick),
+                "amboss_matt" => self.wirf_teil("funke", vor(0.98, 0.9), s.blick, 0.3),
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
-                    self.wirf("splitter", vor(1., 0.56), s.blick + PI);
-                    self.wirf("kehricht", vor(0.95, 0.5), s.blick + PI);
+                    self.wirf("splitter", vor(0.92, 0.6), s.blick + PI);
+                    self.wirf("steinstaub", vor(0.88, 0.56), s.blick + PI);
                 }
                 "zisch" => {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);

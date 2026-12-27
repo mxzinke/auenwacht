@@ -26,7 +26,7 @@ fn v(p: [f32; 3]) -> Vector3 {
     Vector3::from_array(p)
 }
 /// Between two points, with its own y along the way; the mesh is one metre long.
-fn spanne(von: Vector3, nach: Vector3) -> Transform3D {
+pub fn spanne(von: Vector3, nach: Vector3) -> Transform3D {
     let l = (nach - von).length().max(0.01);
     let y = (nach - von) / l;
     let x = if y.y.abs() > 0.99 { Vector3::RIGHT } else { crate::formen::richtung(Vector3::UP.cross(y), Vector3::RIGHT) };

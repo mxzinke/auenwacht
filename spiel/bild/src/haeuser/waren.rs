@@ -56,6 +56,8 @@ pub fn geraete_dazu(neu: Vec<(&'static str, Gd<ArrayMesh>)>) {
 pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
     let mut g = HashMap::new();
     let stoff = lade::<ShaderMaterial>("res://stoffe/ding.tres");
+    let mut heiss = ShaderMaterial::new_gd();
+    heiss.set_shader(&load::<Shader>("res://shader/gluheisen.gdshader"));
     for datei in ["geraete", "waren"] {
         if let Some(s) = crate::formen::szene(datei) {
             let mut wache = crate::formen::Wache::default();
@@ -64,9 +66,11 @@ pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
             for m in k.find_children_ex("*").type_("MeshInstance3D").owned(false).done().iter_shared() {
                 let m = m.cast::<MeshInstance3D>();
                 if let Some(mut x) = m.get_mesh() {
-                    // The glow of the forge keeps its own material.
-                    if x.surface_get_material(0).is_some_and(|m| m.get_name() == "Ding") {
-                        x.surface_set_material(0, stoff.as_ref());
+                    match x.surface_get_material(0).map(|m| m.get_name().to_string()).as_deref() {
+                        Some("Ding") => x.surface_set_material(0, stoff.as_ref()),
+                        // The iron from the forge.
+                        Some("Glut") => x.surface_set_material(0, &heiss),
+                        _ => {}
                     }
                     g.insert(m.get_name().to_string(), x);
                 }
@@ -138,7 +142,7 @@ impl Waren {
         for b in &welt.bauten {
             (b.id, b.fertig(), b.lager.0).hash(&mut h);
             if b.ruhe < 60. && b.fertig() {
-                [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
+                [Ware::Korn, Ware::Eisen, Ware::Fisch, Ware::Mehl, Ware::Stein].map(|w| crate::gewerk::entnommen(welt, b, w)).hash(&mut h);
             }
         }
         // What somebody just picks up is in their hands already.
@@ -488,10 +492,12 @@ pub(super) fn passt(platz: &str, w: Ware) -> bool {
         _ => platz == w.name().to_lowercase(),
     }
 }
-pub(super) fn haufenhoehe(w: Ware) -> usize {
+pub fn haufenhoehe(w: Ware) -> usize {
     match w {
         Ware::Stamm => 6,
-        Ware::Brennholz | Ware::Bretter | Ware::Stein => 6,
+        Ware::Brennholz | Ware::Bretter => 6,
+        // Four, two across them, one on top: as many as a quarry keeps.
+        Ware::Stein => 7,
         _ => 4,
     }
 }
@@ -501,6 +507,7 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
         // Round things stand as they were put down.
         Ware::Korn | Ware::Mehl | Ware::Brot | Ware::Kohl | Ware::Kohle | Ware::Salz | Ware::Salzfisch | Ware::Bier | Ware::Fisch => i as f32 * 2.4 + w as i32 as f32,
         Ware::Stamm | Ware::Bretter | Ware::Brennholz => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.12,
+        Ware::Stein if matches!(i % 7, 4 | 5) => std::f32::consts::FRAC_PI_2 + 0.08 * los(i),
         _ => ((i * 37 % 11) as f32 / 11. - 0.5) * 0.16 + (i % 2) as f32 * std::f32::consts::PI,
     };
     let (x, y, z) = match w {
@@ -517,6 +524,7 @@ pub fn in_reihe(w: Ware, i: usize) -> Transform3D {
         }
         Ware::Bretter => ([-0.2, 0.2][i % 2], 0.06 + 0.13 * (i / 2) as f32, 0.),
         Ware::Brennholz => ([-0.27, 0.27][i % 2], 0.14 + 0.25 * (i / 2) as f32, 0.),
+        Ware::Stein => ([-0.24, 0.24, -0.24, 0.24, -0.17, 0.17, 0.][i % 7], [0.02, 0.02, 0.02, 0.02, 0.255, 0.255, 0.49][i % 7], [0., 0., 0.36, 0.36, 0.18, 0.18, 0.18][i % 7]),
         _ => ([-0.24, 0.24][i % 2], 0.02, [0., 0.45][i / 2 % 2]),
     };
     let dreh = Basis::from_axis_angle(Vector3::UP, if w == Ware::Stamm { schief - std::f32::consts::FRAC_PI_2 } else { schief });

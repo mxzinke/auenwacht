@@ -445,6 +445,12 @@ const STUFEN: [f32; 3] = [0.008, 0.025, 0.045];
 pub fn netz(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
     einsetzen(&rohnetz(netze), stoffe)
 }
+/// For what is moved all day: neither snow nor rain stays on it, as if it stood under a roof (see haus.gdshader).
+pub fn netz_trocken(netze: &[zimmerei::Netz], stoffe: &Stoffe) -> Gd<ArrayMesh> {
+    let mut f = rohnetz(netze);
+    f.iter_mut().flat_map(|f| &mut f.farbe).filter(|c| c.a >= 0.5).for_each(|c| c.a = (c.a - 0.5) * 0.9);
+    einsetzen(&f, stoffe)
+}
 #[derive(Clone, Copy, PartialEq)]
 enum Stoffart {
     Haus,
@@ -685,7 +691,8 @@ fn rohnetz_mit(netze: &[zimmerei::Netz], gesehen: Option<Vec<Vec<u8>>>) -> Vec<R
             let hier = |d: &[u32; 3]| {
                 art == match n.stoff {
                     zimmerei::Stoff::Glas => Stoffart::Glas,
-                    zimmerei::Stoff::Erde if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
+                    // Where iron came first, earth lies in its mesh.
+                    zimmerei::Stoff::Erde | zimmerei::Stoff::Eisen if n.uv[d[0] as usize][0] >= 900. => Stoffart::Fels,
                     _ => Stoffart::Haus,
                 }
             };

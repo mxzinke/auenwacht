@@ -129,6 +129,9 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     };
     let (mut clip, mut haelt) =
         bewegung(m, haltung, art, buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe, welt.am_strick(m.id));
+    if matches!(m.plan.front(), Some(Tun::Gang(_))) && m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.schiebt(m).is_some()) {
+        (clip, haelt) = (format!("{art}_schieben"), "");
+    }
     if haelt == "kohle" && beladen {
         haelt = if bewirtet(m) { "tablett" } else { "erzkorb" };
     }
@@ -175,6 +178,14 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             clip = x;
             haelt = waffe;
         }
+    }
+    if fackel && regeln::johanni::traegt_feuer(m) {
+        let tut = match m.haltung {
+            Haltung::Gehen | Haltung::Rennen => "gehen",
+            Haltung::Zeigen => "zeigen",
+            _ => "stehen",
+        };
+        (clip, haelt) = (format!("{art}_festfackel_{tut}"), "");
     }
     if m.gegner.is_none() && setzling::traegt(m) {
         clip = format!("{art}_{}", if m.tempo > 0. && !halt { "gehen_arme" } else { "halten" });
@@ -244,14 +255,21 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         haelt = "seilzug";
     }
     if let Some(h) = welt.stammhoehe(m) {
-        // Low it lies in the arms, then on the shoulder, at last both hands push.
-        let wie = match h {
-            h if h < 1.2 => ["halten", "halten"],
-            h if h < 2.2 => ["halten_schulter", "gehen_schulter"],
-            _ => ["klopfen", "schieben"],
-        };
-        clip = format!("{art}_{}", wie[(m.tempo > 0.05) as usize]);
+        // Where the hands go, greifen.rs knows.
+        clip = format!(
+            "{art}_{}",
+            if m.tempo <= 0.05 {
+                "stehen"
+            } else if h < 1.2 {
+                "gehen"
+            } else {
+                "schieben"
+            }
+        );
         haelt = "";
+    }
+    if m.am_band().is_some() {
+        clip = format!("{art}_{}", if m.tempo > 0.05 { "reigen" } else { "reigen_steht" });
     }
     // Only a find on the ground makes anybody bend down; the castle or a passer-by is looked up at.
     let fund = |v: &regeln::vorfall::Vorfall| matches!(v.was, regeln::vorfall::Sache::Fund | regeln::vorfall::Sache::Nachtsuche) && regeln::abstand(v.ort, m.ort) < 4.;
@@ -517,6 +535,7 @@ pub(super) fn bewegung<'a>(
         Abfuellen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
         Abfuellen => "absacken",
         Brechen => "brechen",
+        Haspeln => "haspeln",
         Dreschen => "dreschen",
         Gabeln => "gabeln",
         Weben => "weben",

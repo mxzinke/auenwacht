@@ -39,7 +39,7 @@ markt      | feuer-weih | warte 12; sicht -34.6 33.5 200 14 .3 2.5
 | | Antwort | Ansicht |
 |---|---|---|
 | Wetter | Horn hält Regen ab, die Kerze brennt weiter. Schnee liegt auf Dach und Haken. Falter bleiben bei Regen weg | regen, schnee |
-| Wind | Hängende Laternen schaukeln, ab 1,1 fliegen keine Falter | regen |
+| Wind | Hängende Laternen schaukeln, Lichterketten schwingen und ihr Schein mit, ab 1,1 fliegen keine Falter | regen |
 | Jahreszeit | An mit der Dämmerung, im Winter also früher. Falter nur, solange es Mücken gibt. Baum und Ketten zum Weihnachtsmarkt | schnee, markt |
 | Uhrzeit | In der Dämmerung ein Licht nach dem anderen, eine Straßenlaterne auch, sobald jemand vorbeigeht. Ab halb zehn gehen die Fenster aus, um eins brennen nur noch wenige, dazu Tor, Burg, Wirtshaus und Wachen | daemmerung, nacht |
 | Nachbarn | Licht fällt auf Boden, Wand und Leute. Unter einem dunklen Fenster liegt kein Lichtfleck | wache, nacht |
@@ -50,5 +50,4 @@ Kosten, `passe` auf dem Stand strasse um 22 Uhr, Chip je Bild: vorher 79 ms, nac
 - Alle Lampen: kein Schatten, darum scheint eine Laterne durch Palisade und Giebel. Mehr Schatten kosten zu viel. Vorschlag: im Haus eine Seite je Lampe merken, hinter der die Lichtkarte leer bleibt.
 - Hängende Laternen: Schimmer und Lichtfleck bleiben beim Schaukeln stehen. Von nah fällt es im Sturm auf. Vorschlag: `schaukelt` auch in `schein.gdshader`.
 - Straßenlaternen: wer vorbeigeht, zündet an, ohne die Hand zu heben. Vorschlag: eine Haltung mit Span, zusammen mit dem Element Haltungen.
-- Lichterketten hängen im Sturm still.
 - `nacht.rs`: Straßenlaternen und die Laterne am Lager halten keine Diebe ab. Das ist eine Spielregel, darum hier nicht geändert.
