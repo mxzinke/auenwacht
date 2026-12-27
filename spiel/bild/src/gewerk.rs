@@ -1,5 +1,5 @@
 //! What lies about at a workplace while somebody works there: dough, embers, loaves. It follows the hands and the plan of the worker, never a clock of its own.
-use crate::aufbau::{flammen, flammenstoff};
+use crate::feuer::{Brennt, Vorrat, flackern};
 use crate::geraetschaft::stelle;
 use crate::haeuser::{Haeuser, in_reihe};
 use crate::leute::{FORMEN, HITZEN, LAIBE, Leute, UEBER, formt, griff_als_naechstes, noch};
@@ -7,11 +7,13 @@ use godot::classes::*;
 use godot::prelude::*;
 use regeln::leute::{Tun, Wirkung};
 use regeln::tenne::{Griff, Lage, MITTE};
-use regeln::werk::{BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS};
+use regeln::werk::{BOCK, BRUCHPLATZ, FASSPLATZ, HALDE, LEERFASS, SCHNITT, saegt};
 use regeln::{Art, Bau, Haltung, Mensch, Ware, Welt};
 use std::collections::HashMap;
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+/// Half the trunk on the trestle, to just before its sawn face.
+const SAEGESTAMM: f32 = 1.2255;
 /// Further away nobody sees a loaf.
 const WEIT: f32 = 70.;
 
@@ -65,37 +67,29 @@ fn zeig(m: &mut Gd<MeshInstance3D>, an: bool) {
     }
 }
 
-/// Embers with flames and a light over them, which grow and die down slowly.
-struct Feuer {
-    bett: Gd<MeshInstance3D>,
-    lohe: Gd<GpuParticles3D>,
+/// A hearth with a light over it, which grows and dies down slowly.
+struct Herd {
+    feuer: crate::feuer::Feuer,
     licht: Gd<OmniLight3D>,
     glut: f32,
+    lohe: f32,
     hell: f32,
 }
-impl Feuer {
-    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, ort: Vector3, mass: Vector3, licht: Vector3, reichweite: f32) -> Self {
-        let mut bett = stelle(k, "brotglut", Transform3D::new(Basis::from_scale(mass), ort));
-        bett.set_material_override(&stoffe.glut);
-        bett.set_cast_shadows_setting(geometry_instance_3d::ShadowCastingSetting::OFF);
-        let mut lohe = flammen(&stoffe.flamme, k, 0.);
-        lohe.set_transform(Transform3D::new(Basis::from_scale(Vector3::splat(0.55)), ort + Vector3::UP * 0.06));
-        lohe.set_amount(14);
-        Self { bett, lohe, licht: crate::formen::lampe(k, licht, reichweite, true), glut: 0., hell: 1. }
+impl Herd {
+    fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, ort: Vector3, mass: Vector3, licht: Vector3, reichweite: f32) -> Self {
+        Self { feuer: vorrat.lege(k, Brennt::Herd, ort, mass), licht: crate::formen::lampe(k, licht, reichweite, true), glut: 0., lohe: 0., hell: 1. }
     }
-    fn zeige(&mut self, soll: f32, brennt: bool, abend: f32, zeit: f32, dt: f32) {
-        self.glut += (soll - self.glut) * (1. - (-0.7 * dt).exp());
-        self.bett.set_instance_shader_parameter("glut", &self.glut.to_variant());
-        if self.lohe.is_emitting() != brennt {
-            self.lohe.set_emitting(brennt);
-        }
+    /// `glut`: how bright the embers should be, `lohe`: how high the flames.
+    fn zeige(&mut self, glut: f32, lohe: f32, abend: f32, zeit: f32, dt: f32) {
+        self.glut += (glut - self.glut) * (1. - (-0.7 * dt).exp());
+        self.lohe += (lohe - self.lohe) * (1. - (-1.4 * dt).exp());
+        self.feuer.zeige(self.lohe, self.glut);
         let an = self.glut > 0.04;
         if self.licht.is_visible() != an {
             self.licht.set_visible(an);
         }
         if an {
-            let flackern = 0.86 + 0.09 * (zeit * 9.1).sin() * (zeit * 5.3).sin() + 0.05 * (zeit * 23.).sin();
-            self.licht.set_param(light_3d::Param::ENERGY, self.glut * self.hell * flackern * (0.9 + 0.9 * abend));
+            self.licht.set_param(light_3d::Param::ENERGY, 0.86 * self.glut * self.hell * flackern(zeit, self.hell) * (0.9 + 0.9 * abend));
         }
     }
 }
@@ -108,7 +102,7 @@ struct Backwerk {
     koerbe: Vec<Gd<MeshInstance3D>>,
     fallen: Vec<Gd<MeshInstance3D>>,
     korbort: Vector3,
-    feuer: Feuer,
+    feuer: Herd,
 }
 /// Contact of the table: its top, and where in front of the baker the dough lies.
 const TISCH: f32 = 0.935;
@@ -117,12 +111,12 @@ const LAIB: f32 = 0.15;
 const SCHIEBEN: [f32; 4] = [-0.3, 0.42, 0.62, 0.18];
 
 impl Backwerk {
-    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, platz: impl Fn(&str) -> Vector3) -> Self {
+    fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, platz: impl Fn(&str) -> Vector3) -> Self {
         let mut viele = |n: usize, was: &str| (0..n).map(|_| stelle(k, was, Transform3D::IDENTITY)).collect::<Vec<_>>();
         let (tisch, ofen, koerbe, fallen) = (viele(LAIBE, "laib_roh"), viele(LAIBE, "laib_roh"), viele(4, "korb"), viele(LAIBE, "laib_roh"));
         let teig = stelle(k, "teig", Transform3D::IDENTITY);
         let glut = platz("ofen");
-        let mut feuer = Feuer::neu(k, stoffe, glut, Vector3::new(1., 1.2, 1.), glut + Vector3::new(0., 0.35, 0.75), 3.4);
+        let mut feuer = Herd::neu(k, vorrat, glut, Vector3::new(1., 1.2, 1.), glut + Vector3::new(0., 0.35, 0.75), 3.4);
         feuer.hell = 1.3;
         Self { teig, tisch, ofen, koerbe, fallen, korbort: platz("brot"), feuer }
     }
@@ -197,13 +191,13 @@ impl Backwerk {
         }
         let backt = s.is_some_and(|s| s.was != Haltung::Kneten || s.jetzt);
         let soll = if backt { 1. } else { 0.9 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
-        self.feuer.zeige(soll, backt, abend, zeit, dt);
+        self.feuer.zeige(soll, backt as u8 as f32, abend, zeit, dt);
     }
 }
 
 /// The hearth with its bellows. The pole over them follows the smith's hand.
 struct Esse {
-    feuer: Feuer,
+    feuer: Herd,
     deckel: Gd<MeshInstance3D>,
     leder: Gd<MeshInstance3D>,
     stange: Gd<MeshInstance3D>,
@@ -218,9 +212,9 @@ const ZUG: [f32; 4] = [1.35, 0.17, 3.2, 0.62];
 /// Half the pole, and how it lies across the bellows.
 const STANGE: (f32, f32) = (0.92, 0.661);
 impl Esse {
-    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, platz: impl Fn(&str) -> Vector3) -> Self {
+    fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, platz: impl Fn(&str) -> Vector3) -> Self {
         let glut = platz("esse");
-        let mut feuer = Feuer::neu(k, stoffe, glut, Vector3::new(0.92, 1.1, 1.7), glut + Vector3::new(0.1, 0.6, 0.35), 4.6);
+        let mut feuer = Herd::neu(k, vorrat, glut, Vector3::new(0.92, 1.1, 1.7), glut + Vector3::new(0.1, 0.6, 0.35), 4.6);
         feuer.hell = 1.7;
         let mut neu = |was: &str| stelle(k, was, Transform3D::IDENTITY);
         Self {
@@ -259,12 +253,12 @@ impl Esse {
         // It glows up when the bellows close, that is while the hand goes up again.
         let blaest = if zieht { 0.35 * (-(TAU * s.unwrap().t / takt).sin()).max(0.) } else { 0. };
         let soll = if s.is_some() { 0.8 + blaest } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
-        self.feuer.zeige(soll, zieht, abend, zeit, dt * if zieht { 4. } else { 1. });
+        self.feuer.zeige(soll, if zieht { 0.55 + 1.2 * blaest } else { 0. }, abend, zeit, dt * if zieht { 4. } else { 1. });
     }
 }
 /// Kettle fire, mash tun, and the casks before and after they are filled.
 struct Sud {
-    feuer: Feuer,
+    feuer: Herd,
     maische: Gd<MeshInstance3D>,
     bottich: Vector3,
     spiegel: f32,
@@ -273,9 +267,9 @@ struct Sud {
     leer: Vec<Gd<MeshInstance3D>>,
 }
 impl Sud {
-    fn neu(k: &mut Gd<Node3D>, stoffe: &Stoffe, platz: impl Fn(&str) -> Vector3) -> Self {
+    fn neu(k: &mut Gd<Node3D>, vorrat: &mut Vorrat, platz: impl Fn(&str) -> Vector3) -> Self {
         let glut = platz("feuer");
-        let mut feuer = Feuer::neu(k, stoffe, glut, Vector3::new(0.45, 1.2, 0.9), glut + Vector3::new(0., 0.25, 0.45), 3.);
+        let mut feuer = Herd::neu(k, vorrat, glut, Vector3::new(0.45, 1.2, 0.9), glut + Vector3::new(0., 0.25, 0.45), 3.);
         feuer.hell = 1.1;
         let maische = stelle(k, "maische", Transform3D::IDENTITY);
         let mut fass = |i: usize| {
@@ -324,7 +318,7 @@ impl Sud {
             zeig(f, i < n - geholt.min(n));
         }
         let soll = if s.is_some() { 1. } else { 0.8 * (1. - (b.ruhe - 20.) / 240.).clamp(0., 1.) };
-        self.feuer.zeige(soll, s.is_some(), abend, zeit, dt);
+        self.feuer.zeige(soll, s.is_some() as u8 as f32, abend, zeit, dt);
     }
 }
 /// The sack under the slide, open as long as it fills.
@@ -467,10 +461,6 @@ impl Drusch {
         }
     }
 }
-struct Stoffe {
-    glut: Gd<ShaderMaterial>,
-    flamme: Gd<StandardMaterial3D>,
-}
 /// The cloth on the upright loom hangs down to where the shuttle goes, and the beam winds up what is more.
 struct Webstuhl {
     tuch: Gd<MeshInstance3D>,
@@ -504,8 +494,8 @@ enum Stueck {
     Bruch(Bruch),
     Salzerei(Salztisch),
     Tenne(Drusch),
-    /// The trunk on the trestle.
-    Saege(Gd<MeshInstance3D>),
+    /// The trunk on the trestle and the cut in it.
+    Saege(Gd<MeshInstance3D>, Gd<MeshInstance3D>),
 }
 struct Stand {
     knoten: Gd<Node3D>,
@@ -514,7 +504,7 @@ struct Stand {
 }
 pub struct Gewerke {
     wurzel: Gd<Node3D>,
-    stoffe: Stoffe,
+    vorrat: Vorrat,
     alle: HashMap<u32, Stand>,
     zeit: f32,
 }
@@ -523,11 +513,7 @@ impl Gewerke {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Gewerke");
         eltern.add_child(&wurzel);
-        let mut glut = ShaderMaterial::new_gd();
-        glut.set_shader(&load::<Shader>("res://shader/glut.gdshader"));
-        let mut flamme = flammenstoff();
-        flamme.set_albedo(Color::from_rgb(0.42, 0.36, 0.3));
-        Self { wurzel, stoffe: Stoffe { glut, flamme }, alle: HashMap::new(), zeit: 0. }
+        Self { wurzel, vorrat: Vorrat::neu(), alle: HashMap::new(), zeit: 0. }
     }
     #[allow(clippy::too_many_arguments)]
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, leute: &mut Leute, auge: Vector3, abend: f32, tempo: f32, dt: f32) {
@@ -570,12 +556,15 @@ impl Gewerke {
                 let k = &mut knoten;
                 let mut je = |n: usize, was: &str| (0..n).map(|_| stelle(k, was, Transform3D::IDENTITY)).collect::<Vec<_>>();
                 let stueck = match b.art {
-                    Art::Schmiede => Stueck::Schmiede(Esse::neu(k, &self.stoffe, platz)),
-                    Art::Braukeller => Stueck::Braukeller(Sud::neu(k, &self.stoffe, platz)),
+                    Art::Schmiede => Stueck::Schmiede(Esse::neu(k, &mut self.vorrat, platz)),
+                    Art::Braukeller => Stueck::Braukeller(Sud::neu(k, &mut self.vorrat, platz)),
                     Art::Muehle => Stueck::Muehle(Sack(je(1, "mehl").remove(0), platz("sack"))),
                     Art::Steinbruch => Stueck::Bruch(Bruch(je(2, "stein"), false)),
                     Art::Stollen => Stueck::Bruch(Bruch(je(2, "erzkorb"), true)),
-                    Art::Saege => Stueck::Saege(stelle(k, "saegestamm", Transform3D::new(Basis::IDENTITY, platz("bock")))),
+                    Art::Saege => {
+                        let mut neu = |was: &str, x: f32| stelle(k, was, Transform3D::new(Basis::IDENTITY, platz("bock") + Vector3::RIGHT * x));
+                        Stueck::Saege(neu("saegestamm", 0.), neu("saegefuge", -SAEGESTAMM))
+                    }
                     Art::Salzerei => Stueck::Salzerei(Salztisch(je(3, "fisch"))),
                     Art::Handwerkerhaus => Stueck::Webstuhl(Webstuhl { tuch: je(1, "webstueck").remove(0), rolle: je(1, "webrolle").remove(0) }),
                     Art::Bauernhof => Stueck::Tenne(Drusch {
@@ -587,7 +576,7 @@ impl Gewerke {
                         ort: None,
                         schaut: 0.,
                     }),
-                    _ => Stueck::Backstube(Backwerk::neu(k, &self.stoffe, platz)),
+                    _ => Stueck::Backstube(Backwerk::neu(k, &mut self.vorrat, platz)),
                 };
                 self.alle.insert(b.id, Stand { knoten, lage: h.lage, stueck });
             }
@@ -600,7 +589,19 @@ impl Gewerke {
                 Stueck::Muehle(x) => x.zeige(s),
                 Stueck::Bruch(x) => x.zeige(b, &alle),
                 // Until it lies there it is still on the way down from the shoulder.
-                Stueck::Saege(x) => zeig(x, s.is_some_and(|s| s.was == Haltung::Saegen && (s.jetzt || s.wer.haltung != Haltung::Ablegen && s.wer.seit > 0.28))),
+                Stueck::Saege(stamm, fuge) => {
+                    // In his first steps away from it the trunk is still on its way down from the shoulder.
+                    let liegt =
+                        |s: &&Schritt| s.was == Haltung::Saegen && s.wer.haltung != Haltung::Ablegen && (!matches!(s.wer.plan.front(), Some(Tun::Gang(_))) || s.wer.seit > 0.28);
+                    zeig(stamm, s.filter(liegt).is_some());
+                    let schnitt = s.filter(|s| s.jetzt).and_then(|s| saegt(s.wer));
+                    zeig(fuge, schnitt.is_some());
+                    if let Some((u, zug)) = schnitt {
+                        // As far as the teeth are, seven centimetres beside the middle of whoever leads them.
+                        let mann = SCHNITT[0] + (SCHNITT[1] - SCHNITT[0]) * if zug > 0. { u } else { 1. };
+                        fuge.set_scale(Vector3::new(mann + 0.07 + SAEGESTAMM - BOCK[0], 1., 1.));
+                    }
+                }
                 Stueck::Salzerei(x) => x.zeige(s),
                 Stueck::Webstuhl(x) => x.zeige(welt, b),
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),

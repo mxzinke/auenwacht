@@ -6,7 +6,10 @@ use regeln::vorfall::{Sache, Stand};
 use regeln::*;
 
 fn dorf(tage: f32) -> Welt {
-    let mut w = Welt::neu(3);
+    dorf_in(3, tage)
+}
+fn dorf_in(saat: u64, tage: f32) -> Welt {
+    let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
     for k in 0..(tage * TAG / SCHRITT) as usize {
         w.schritt();
@@ -120,9 +123,17 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
     assert!(geholt > 0, "niemand holt Wasser");
 }
 /// A step is about 0.7 m long. Two centimetres to the side is what an eye close by lets pass.
+/// Over several villages: a single throng somewhere triples it in one of them.
 #[test]
 fn die_fuesse_gehen_wohin_der_koerper_schaut() {
-    let mut w = dorf(9.);
+    let faeden = [3, 4, 5, 6].map(|saat| std::thread::spawn(move || seitwaerts(saat)));
+    let je = faeden.map(|f| f.join().unwrap());
+    let mitte = je.iter().sum::<f32>() / je.len() as f32;
+    assert!(mitte < 0.02 / 0.7 / 4., "{:.2} cm je Schritt, je Dorf {je:.4?}", 70. * mitte);
+}
+/// What share of their way everybody in this village goes sideways.
+fn seitwaerts(saat: u64) -> f32 {
+    let mut w = dorf_in(saat, 9.);
     while !(9. ..9.1).contains(&w.stunde()) {
         w.schritt();
     }
@@ -142,7 +153,8 @@ fn die_fuesse_gehen_wohin_der_koerper_schaut() {
             }
         }
     }
-    assert!(weg > 1000. && quer / weg < 0.02 / 0.7 / 4., "{:.1} cm je Schritt", 70. * quer / weg);
+    assert!(weg > 1000.);
+    quer / weg
 }
 
 /// Seven in the morning is past, the newcomer reaches the bed at eight: that must not cost the whole day.

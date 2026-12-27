@@ -52,8 +52,8 @@ impl Satz {
                     let b = dreh(Vector3::RIGHT, 0.82);
                     ("angel", Transform3D::new(b, *ort - b.col_b() * 0.37))
                 }
-                // Hung by its grip, the blade down.
-                "saegenhaken" => ("saege", Transform3D::new(dreh(Vector3::UP, 0.12) * dreh(Vector3::RIGHT, std::f32::consts::FRAC_PI_2 - 0.09), *ort)),
+                // On its lower bar, the grip against the rail, the frame out into the room.
+                "saegenlehne" => ("klobsaege", Transform3D::new(dreh(Vector3::BACK, 0.03) * Basis::from_cols(Vector3::DOWN, Vector3::FORWARD, Vector3::RIGHT), *ort)),
                 // Leaning at the post, the blade up.
                 "schieber" => {
                     let b = dreh(Vector3::BACK, 0.13) * dreh(Vector3::UP, 0.5);
