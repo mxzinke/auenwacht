@@ -174,7 +174,7 @@ impl Spiel {
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
-            t.haeuser.tueren(&t.leute.tueren(&self.welt), dt * tempo);
+            t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
             t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
         });
@@ -360,6 +360,7 @@ impl Spiel {
         if let Some((ort, blick)) = rammt.and_then(|r| wehr::trefferstelle(&self.welt, r.0)) {
             t.leute.schlaege.push(leute::Schlag { was: "torstoss", ort, blick });
         }
+        t.leute.schlaege.append(&mut t.haeuser.torlaute);
         // The gate that was rammed a moment ago gives way.
         if let Some((ort, blick)) = self.gerammt.filter(|id| self.welt.bau(*id).is_some_and(|b| !b.haelt())).and_then(|id| wehr::trefferstelle(&self.welt, id)) {
             t.leute.schlaege.push(leute::Schlag { was: "torbruch", ort, blick });

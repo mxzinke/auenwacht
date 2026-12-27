@@ -1,8 +1,8 @@
 //! Life on the wall and before it: the round on the boards, the siege, the mending.
-use crate::bauen::Art::*;
+use crate::bauen::{Art::*, Bau};
 use crate::kampf::{Bande, LOSLASSEN};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
-use crate::ring::{GANG_Z, Wehr};
+use crate::ring::{GANG_Z, TORFLUCHT, Wehr};
 use crate::{Ort, Welt, abstand};
 use std::collections::VecDeque;
 
@@ -116,11 +116,13 @@ impl Welt {
         let tore: Vec<_> = self.bauten.iter().filter(|b| b.art == Tor && b.haelt()).collect();
         let Some(t) = tore.get((nr / 2 + self.tag() as usize) % tore.len().max(1)) else { return false };
         let s = if nr % 4 == 0 { 1. } else { -1. };
-        let ort = t.welt([s * 1.9, -2.1]);
+        // Between the way and the bench, with an eye on whoever comes in.
+        let aussen = self.aussen(t);
+        let ort = t.welt([s * 1.75, -2.4 * aussen]);
         if abstand(m.ort, ort) > 0.8 {
             p.push_back(Tun::Geh(ort));
         }
-        p.push_back(Tun::Schau(t.welt([s * 1.1, 6.])));
+        p.push_back(Tun::Schau(t.welt([s * -0.9, 1.5 * aussen])));
         p.push_back(tu(Haltung::Stehen, 24.));
         true
     }
@@ -292,7 +294,7 @@ impl Welt {
         let tor = self.bau(id).unwrap().clone();
         let s = self.aussen(&tor);
         if k < 4 {
-            let ort = tor.welt(rammplatz(k, s));
+            let ort = tor.welt(rammplatz(&tor, k, s));
             if abstand(m.ort, ort) > 0.12 {
                 p.push_back(Tun::Geh(ort));
             }
@@ -302,7 +304,7 @@ impl Welt {
                 .take(4)
                 .enumerate()
                 .filter(|&(i, &x)| {
-                    x == m.id && abstand(m.ort, ort) < 0.2 || self.leute.iter().any(|l| l.id == x && l.gegner.is_none() && abstand(l.ort, tor.welt(rammplatz(i, s))) < 0.25)
+                    x == m.id && abstand(m.ort, ort) < 0.2 || self.leute.iter().any(|l| l.id == x && l.gegner.is_none() && abstand(l.ort, tor.welt(rammplatz(&tor, i, s))) < 0.25)
                 })
                 .count();
             // Two can lift it, so nobody waits for the slowest.
@@ -506,7 +508,11 @@ impl Welt {
         Some((t, n))
     }
 }
+/// The middle of the trunk between two blows, before the outer face of this gate.
+pub fn rammmitte(tor: &Bau) -> f32 {
+    2.67 + TORFLUCHT[(tor.steht_als() > 0) as usize][0]
+}
 /// Two on each side of the trunk, in the frame of the gate.
-pub fn rammplatz(k: usize, aussen: f32) -> Ort {
-    [[-0.52, 0.52, -0.52, 0.52][k % 4], aussen * [2.1, 2.1, 3.5, 3.5][k % 4]]
+pub fn rammplatz(tor: &Bau, k: usize, aussen: f32) -> Ort {
+    [[-0.52, 0.52, -0.52, 0.52][k % 4], aussen * (rammmitte(tor) + [-0.65, -0.65, 0.75, 0.75][k % 4])]
 }

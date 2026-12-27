@@ -1,11 +1,13 @@
 use super::*;
 
-pub fn geruest(w: &mut Werk, bau: &mut Bau) {
-    for i in -2..=2 {
-        if !w.nah && i % 2 != 0 {
+/// `tor`: nothing stands or braces across the middle, where people and carts go through.
+pub fn geruest(w: &mut Werk, bau: &mut Bau, tor: bool) {
+    for i in -2i32..=2 {
+        if !w.nah && i % 2 != 0 || tor && i == 0 {
             continue;
         }
-        let x = i as f32 * 1.436;
+        // Of a gate the poles stand clear of the wheels.
+        let x = i as f32 * if tor && i.abs() == 1 { 1.62 } else { 1.436 };
         for r in [-1., 1.] {
             let p = V(x, 0., 0.497 * r);
             w.pfahl(0.113, p - Y * 0.317, 5.538, 0.132);
@@ -36,7 +38,7 @@ pub fn geruest(w: &mut Werk, bau: &mut Bau) {
             w.block(0.551, Balken, HOLZ, V(x, y + 0.919, 0.569), V(l, 0.096, 0.096));
         }
         for r in [-1., 1.] {
-            w.brett(0.346, EICHE, V(r * 2.875, y - 1.957, 0.588), V(0., y - 0.102, 0.588), 0.114);
+            w.brett(0.346, EICHE, V(r * 2.875, y - 1.957, 0.588), V(if tor { r * 1.62 } else { 0. }, y - 0.102, 0.588), 0.114);
         }
         bau.platz("geruest", V(0., y + 0.051, 0.), 0.);
     }

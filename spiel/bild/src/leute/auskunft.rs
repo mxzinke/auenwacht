@@ -8,10 +8,11 @@ impl Leute {
         Some((f.seit / self.buch.clips.get(&f.clip)?.dauer).min(1.))
     }
     /// Houses whose door is open just now.
-    pub fn tueren(&self, welt: &Welt) -> std::collections::HashSet<(u32, u8)> {
+    pub fn tueren(&self, welt: &Welt, haeuser: &Haeuser) -> std::collections::HashSet<(u32, u8)> {
         let mut auf = crate::tuer::offene(self.figuren.values().filter_map(|f| f.gang.as_ref()));
         // A stretcher needs it open until the last hand is through.
         auf.extend(welt.tragen.iter().filter(|t| t.da).filter_map(|t| (regeln::abstand(t.ort, welt.bau(t.haus)?.tuer()) < regeln::trage::HOLM + 0.5).then_some((t.haus, 0))));
+        crate::tuer::im_turm(welt, haeuser, &mut auf);
         auf
     }
     /// Which places of a house are empty, because their tool is in use or on its way.

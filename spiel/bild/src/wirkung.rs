@@ -67,7 +67,7 @@ const ARTEN: [Art; 17] = [
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
     // Long slivers off the planks of a gate, thrown wide past the head of the ram.
-    art("spreissel", [0.86, 0.62, 0.36, 1.], 12, 1., 0.042, (2., 5.2), 78., -9.),
+    art("spreissel", [0.7, 0.47, 0.26, 1.], 12, 1., 0.042, (2., 5.2), 78., -9.),
     art("halm", [0.92, 0.72, 0.32, 1.], 16, 1.1, 0.012, (0.7, 2.1), 62., -5.),
     art("span", [0.8, 0.6, 0.36, 1.], 9, 0.8, 0.036, (0.9, 2.2), 34., -9.),
     Art { leuchtet: 2.6, nass: true, ..art("funke", [1., 0.5, 0.13, 1.], 26, 0.42, 0.008, (1.6, 4.4), 55., -7.) },
@@ -172,8 +172,6 @@ impl Wirkung {
                             8.
                         } else if a.name == "halm" {
                             9.
-                        } else if a.name == "spreissel" {
-                            6.
                         } else if a.nass {
                             2.2
                         } else {
@@ -181,6 +179,12 @@ impl Wirkung {
                         },
                 ));
                 q.set_material(&s);
+                // Torn wood runs out into a point.
+                let mut spitz = PrismMesh::new_gd();
+                spitz.set_size(Vector3::new(a.groesse, a.groesse * 7., 0.002));
+                spitz.set_left_to_right(0.2);
+                spitz.set_material(&s);
+                let form: Gd<Mesh> = if a.name == "spreissel" { spitz.upcast() } else { q.upcast() };
                 let knoten = (0..5)
                     .map(|i| {
                         let mut k = GpuParticles3D::new_alloc();
@@ -191,7 +195,7 @@ impl Wirkung {
                         k.set_one_shot(true);
                         k.set_explosiveness_ratio(0.94);
                         k.set_process_material(&m);
-                        k.set_draw_pass_mesh(0, &q);
+                        k.set_draw_pass_mesh(0, &form);
                         if a.nass {
                             k.set_transform_align(TransformAlign::Z_BILLBOARD_Y_TO_VELOCITY);
                         }
@@ -559,6 +563,8 @@ impl Wirkung {
                     self.wirf("erde", s.ort, s.blick);
                     self.wirbel(s.ort, s.blick, 3, 0.6);
                 }
+                // Shut: what lay on the sill is swept up to both sides.
+                "torzu" => (0..2).for_each(|k| self.wirbel(s.ort, s.blick + PI * k as f32, 4, 0.5)),
                 "ausfall" => self.wirbel(s.ort, s.blick, 5, 0.8),
                 "sturz" => self.wirbel(s.ort, s.blick, 12, 1.5),
                 "klirrt" => self.wirbel(s.ort, s.blick, 3, 0.4),

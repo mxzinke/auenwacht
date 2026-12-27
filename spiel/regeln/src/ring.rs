@@ -8,6 +8,7 @@ mod tore;
 mod vorschlag;
 mod zug;
 use crate::bauen::{Art, Art::*, Bau, Nein};
+use crate::leute::{Fuhre, Mensch};
 use crate::welt::Was;
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use dicht::{nahe, verbaut};
@@ -38,6 +39,8 @@ pub struct Wehr {
 pub const GANG: [f32; 3] = [1.9, 2.983, 2.983];
 /// Over the gate of a palisade one climbs a few steps.
 pub const BRUECKE: f32 = 2.86;
+/// Up to here from its middle that gate stands level, whatever the ground does (`TORMASS` in zimmerei).
+const PFOSTEN: f32 = 1.82;
 /// How far inside the middle of the wall one walks.
 pub const GANG_Z: f32 = -0.95;
 /// Length of a gate from joint to joint, and half of its passage.
@@ -47,6 +50,9 @@ const DURCH: f32 = 1.35;
 const STUECK: f32 = 5.;
 /// So far apart towers may stand.
 const TURMWEIT: f32 = 31.;
+/// By stage, wood and stone: the outer face of a shut gate (leaves, or the grating before them) and its inner one.
+/// The drawing has the leaves in `TORMASS`, zimmerei/src/mauer/tor.rs.
+pub const TORFLUCHT: [[f32; 2]; 2] = [[0.08, -0.14], [0.52, 0.1]];
 /// From here on the leaves let somebody through.
 pub const SPALT: f32 = 0.4;
 /// Sites of a wall that are open at the same time.
@@ -103,7 +109,7 @@ impl Bau {
     pub(crate) fn turmrund(&self) -> [Option<(Ort, f32)>; 2] {
         match self.art {
             Eckturm if self.haelt() => [Some((self.ort, 1.55)), None],
-            Tor if self.steht_als() > 0 => [Some((self.welt([-2.3, 0.33]), 0.95)), Some((self.welt([2.3, 0.33]), 0.95))],
+            Tor if self.steht_als() > 0 => [Some((self.welt([-2.36, 0.33]), 0.9)), Some((self.welt([2.36, 0.33]), 0.9))],
             _ => [None; 2],
         }
     }
@@ -171,36 +177,60 @@ pub struct Aufgang {
     pub fuss: Ort,
     pub oben: Ort,
 }
+/// As far as a knocking fist reaches from the middle of its body.
+const ARM: f32 = 0.58;
+/// So far open, and both leaves are out of the way of wheels and horns.
+const WEIT: f32 = 0.95;
 /// A gate that holds people up right now.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Torzu {
     pub ort: Ort,
     pub sin: f32,
     pub cos: f32,
+    pub stein: bool,
+    /// One leaf is open: whoever walks gets through.
+    pub spalt: bool,
 }
 impl Torzu {
+    pub fn neu(b: &Bau, offen: f32) -> Self {
+        let (sin, cos) = b.dreh.sin_cos();
+        Self { ort: b.ort, sin, cos, stein: b.steht_als() > 0, spalt: offen >= SPALT }
+    }
+    /// Is this one so close that a shut gate brings him to a stand? The leaves swing inwards, and a handcart is 2.2 m ahead of whoever pushes it.
+    pub fn davor(&self, m: &Mensch, luft: f32) -> bool {
+        let [x, z] = self.lokal(m.ort);
+        let [breit, weit] = match m.fuhre {
+            Fuhre::Hand => [2., 1.75],
+            Fuhre::Karre => [3.4, if z < 0. { 3.7 } else { 2.9 }],
+            Fuhre::Ochse => [2., 2.6],
+        };
+        x.abs() <= breit + luft && z.abs() < weit + luft
+    }
     /// The way to look at it from here.
     pub fn blick(&self, p: Ort) -> f32 {
         let s = -self.lokal(p)[1].signum();
         (self.sin * s).atan2(self.cos * s)
     }
-    fn lokal(&self, p: Ort) -> Ort {
+    pub fn lokal(&self, p: Ort) -> Ort {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         [d[0] * self.cos - d[1] * self.sin, d[0] * self.sin + d[1] * self.cos]
     }
-    /// Where a fist reaches the wood: the grating in front, behind it the leaf that stays shut at night.
+    /// Where a fist reaches the wood: the grating or the leaves in front, behind them the leaf that stays shut at night.
     pub fn klopfplatz(&self, p: Ort) -> Ort {
-        let [x, z] = if self.lokal(p)[1] > 0. { [0., 1.06] } else { [0.45, -0.9] };
+        let [aussen, innen] = TORFLUCHT[self.stein as usize];
+        let [x, z] = if self.lokal(p)[1] > 0. { [0., aussen + ARM] } else { [0.45, innen - ARM] };
         [self.ort[0] + x * self.cos + z * self.sin, self.ort[1] - x * self.sin + z * self.cos]
     }
-    /// Would the next step lead against the leaves?
-    pub fn haelt_auf(&self, p: Ort, ziel: Ort) -> bool {
-        let [x, z] = self.lokal(p);
-        if x.abs() > 2. || !(0.35..1.75).contains(&z.abs()) {
+    /// Would the next step lead against the leaves? With wheels one looks a few corners ahead.
+    pub fn haelt_auf(&self, m: &Mensch) -> bool {
+        let z = self.lokal(m.ort)[1];
+        if self.spalt && m.fuhre == Fuhre::Hand || z.abs() < 0.35 || !self.davor(m, 0.) {
             return false;
         }
-        let t = self.lokal(ziel);
-        t[1] * z.signum() < 0.35 && t[0].abs() < 6.
+        m.pfad.iter().rev().take(if m.fuhre == Fuhre::Hand { 1 } else { 3 }).any(|&p| {
+            let t = self.lokal(p);
+            t[1] * z.signum() < 0.35 && t[0].abs() < 6.
+        })
     }
 }
 /// What follows from the walls that stand, worked out anew whenever one is done or falls.
