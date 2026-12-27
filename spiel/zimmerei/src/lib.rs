@@ -466,6 +466,14 @@ impl Bau {
             }
         }
     }
+    /// The painted board on its bracket: where it hangs, how far it reaches down from there and to each side.
+    pub fn schild(&self) -> Option<([f32; 3], f32, f32)> {
+        let orte = || self.schild[0].iter().flat_map(|(i, r)| &self.nah[*i].ort[r.clone()]);
+        let rand = |a: usize| orte().fold((f32::MAX, f32::MIN), |(k, g), p| (k.min(p[a]), g.max(p[a])));
+        orte().next()?;
+        let [x, y, z] = [0, 1, 2].map(rand);
+        Some(([(x.0 + x.1) / 2., y.1, (z.0 + z.1) / 2.], y.1 - y.0, (x.1 - x.0).max(z.1 - z.0) / 2.))
+    }
     /// How high it reaches over each square metre of its plot and one row around, row by row from the back left.
     pub fn hoehen(&self) -> (usize, Vec<f32>) {
         let [n, m] = self.mass.map(|l| l.ceil() as usize + 2);

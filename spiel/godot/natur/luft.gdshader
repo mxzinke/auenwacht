@@ -59,7 +59,7 @@ void vertex() {
         // It sails down, further the harder it blows. In a storm more of them let go, and what has landed is swept along the ground.
         float t=TIME*(.085+.045*k)+k, runde=floor(t), kraft=length(wind);
         t-=runde;
-        float da=step(fract(k*7.3+runde*.618),.35+.45*kraft);
+        float da=step(fract(k*7.3+runde*.618),.15+.38*kraft);
         float f=min(t/.62,1.), feger=smoothstep(.7,1.7,kraft), roll=max(t-.62,0.)/.38;
         p.xz+=wind*(3.6*f+4.2*roll*feger)+vec2(sin(6.*f+k*9.),cos(8.*f-k*9.))*.45*(1.+.4*kraft*f);
         // Lands where the ground is there, not at the foot of its tree. Behind a roof it is gone.

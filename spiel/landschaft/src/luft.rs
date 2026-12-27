@@ -10,6 +10,9 @@ use godot::{
 };
 use regeln::{Welt, Zufall, natur::Natur};
 
+/// Falling leaves at most, eight to a tree.
+const LAUB: i32 = 1024;
+
 pub struct Luft {
     schauer: Gd<MultiMesh>,
     laub: Gd<MultiMesh>,
@@ -88,7 +91,7 @@ impl Luft {
             schwaden,
             splitter: teilchen(eltern, 3, 256),
             schauer,
-            laub: schwebend(eltern, 1, 512, Some(daecher)),
+            laub: schwebend(eltern, 1, LAUB as usize, Some(daecher)),
             staub: teilchen(eltern, 2, 256),
             mitte: Vector3::splat(1000.),
         }
@@ -129,12 +132,12 @@ impl Luft {
                     self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.9)), boden));
                     staub += 1;
                 }
-            } else if neu && b.form < 3 && laub < 512 {
+            } else if neu && b.form < 3 && laub < LAUB {
                 let p = ort(&welt.land, b.ort);
                 if auge.distance_squared_to(p) > 48. * 48. {
                     continue;
                 }
-                for j in 0..4 {
+                for j in 0..8 {
                     let f = p + radial(j as f32 * 2.4 + b.dreh) * b.wuchs * 1.7;
                     self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), f));
                     laub += 1;

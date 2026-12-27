@@ -13,8 +13,10 @@ see-sturm    | wind | uhr 1 8 1; gewitter; wind 2.2 90; warte 60; sicht 60 30 90
 see-ruhig    | wind | uhr 1 11 1; trocken; wind .6 90; warte 60; sicht 60 30 90 45 .35
 seenebel     | wind | uhr 2 6.6 2; trocken; wind .6 90; warte 60; sicht 60 30 90 40 .25
 nebel-sturm  | wind | uhr 1 5 1; gewitter; uhr 2 6.6 2; wind 2.2 90; warte 60; sicht 60 30 90 40 .25
-laub-ruhig   | hand | uhr 2 11 2; trocken; wind .6 90; warte 200; sicht 60 -24 330 14 .2 3
-laub-sturm   | hand | uhr 2 11 2; trocken; wind 2.2 90; warte 200; sicht 60 -24 330 14 .2 3
+laub-ruhig   | hand | uhr 2 11 2; trocken; wind .6 90; warte 200; sicht 63 -30 330 9 .12 2.5
+laub-sturm   | hand | uhr 2 11 2; trocken; wind 2.2 90; warte 200; sicht 63 -30 330 9 .12 2.5
 schnee-sturm | winter | uhr 3 8 1; schneefall; wind 2.2 90; warte 60; sicht 0 0 0 30 .4
 pollen       | wind | uhr 0 17.5 2; trocken; wind .6 90; warte 60; sicht -58 -6 60 9 .06 2
+markise      | stadt | uhr 1 8 1; gewitter; wind 2.2 90; warte 20; am handwerkerhaus -2.8 4.4 20 7 .15 2.4
+scheuche     | hand | uhr 1 8 1; gewitter; wind 2.2 90; warte 12; am 616 3.35 2.47 20 5 .3
 ```

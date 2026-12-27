@@ -157,8 +157,10 @@ fn scheuche(w: &mut Werk, p: V) {
     // Trouser legs hang loose, straw comes out below.
     for r in [-1., 1.] {
         let m = p + X * (r * 0.11);
-        w.kranz(0.5, Tuch, hose, m, &[(0.105, 0.42), (0.125, 0.7), (0.15, 1.), (0., 1.02)], n);
-        w.kranz(0.49, Tuch, STROH, m, &[(0.03, 0.28), (0.085, 0.45)], n);
+        w.lose(p.1 + 1.1, |w| {
+            w.kranz(0.5, Tuch, hose, m, &[(0.105, 0.42), (0.125, 0.7), (0.15, 1.), (0., 1.02)], n);
+            w.kranz(0.49, Tuch, STROH, m, &[(0.03, 0.28), (0.085, 0.45)], n);
+        });
         // Sleeves along the bar, the hands are bundles of straw.
         let a = h + V(r * 0.17, 0.05 - r * 0.02, 0.);
         let e = h + V(r * 0.68, 0.02 - r * 0.07, 0.);
@@ -173,7 +175,7 @@ fn scheuche(w: &mut Werk, p: V) {
             }
         }
     }
-    w.kranz(0.644, Tuch, rock, p, &[(0.27, 0.86), (0.22, 1.1), (0.24, 1.42), (0.21, 1.62), (0.07, 1.7)], n);
+    w.lose(p.1 + 1.1, |w| w.kranz(0.644, Tuch, rock, p, &[(0.27, 0.86), (0.22, 1.1), (0.24, 1.42), (0.21, 1.62), (0.07, 1.7)], n));
     if w.nah {
         w.kranz(0.66, Tuch, STROH, p, &[(0.225, 1.08), (0.245, 1.1), (0.245, 1.15), (0.225, 1.17)], n);
         w.block(0.67, Tuch, V(1.6, 0.62, 0.1), p + V(0.09, 1.38, 0.21), V(0.15, 0.17, 0.06));
