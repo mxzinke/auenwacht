@@ -538,7 +538,7 @@ impl Wagen {
                 let ort = [o[0] + crate::tiere::HEUWEIT * b.sin(), o[1] + crate::tiere::HEUWEIT * b.cos()];
                 let (heu, mut h) = (ziere(Zier::Futterheu, 0), Node3D::new_alloc());
                 Hoefe::paar(&mut h, [&netz(&heu.nah, &haeuser.stoffe), &netz(&heu.fern, &haeuser.stoffe)], FERN);
-                h.set_transform(lage(ort, welt.land.y(ort) + welt.belaghoehe(ort), b));
+                h.set_transform(lage(ort, welt.boden_hoehe(ort), b));
                 self.wurzel.add_child(&h);
                 k.heu = Some(Heu { knoten: h, menge: 0.02, liegt: false });
             }

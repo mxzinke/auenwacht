@@ -1,10 +1,64 @@
-//! cargo run --release --example bruecke -- IN.json OUT.json [days]
-//! Lays a gravel way over the nearest stretch of brook, gives what it takes and lets the village build the bridge.
+//! cargo run --release --example bruecke -- IN.json OUT.json [DAYS] [pflaster] [N]
+//! Lays a gravel way (or a paved one) over the N-th nearest stretch of brook, gives what it takes and lets the village build the bridge.
+//! Without OUT.json it only lists what crosses water there, `bruecke -- IN.json wer HOURS` says who goes over it in that time.
 use regeln::*;
+fn verkehr(w: &mut Welt, stunden: f64) {
+    let mut war = std::collections::HashSet::new();
+    let ende = w.zeit + stunden / 24. * TAG as f64;
+    while w.zeit < ende {
+        w.schritt();
+        for (i, b) in w.bruecken().iter().enumerate() {
+            let m = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
+            for l in w.leute.iter().filter(|l| l.drin.is_none() && l.id != 0) {
+                let weit = abstand(l.ort, m);
+                if weit < 0.8 && war.insert((l.id, i)) {
+                    println!(
+                        "{:.2} Uhr, {:?} {} {:?} {:?}, {:?} bei {:.1} {:.1}, Boden {:.2}",
+                        w.stunde(),
+                        l.wer,
+                        l.id,
+                        l.fuhre,
+                        l.haltung,
+                        b.decke,
+                        m[0],
+                        m[1],
+                        w.boden_hoehe(l.ort)
+                    );
+                } else if weit > 6. {
+                    war.remove(&(l.id, i));
+                }
+            }
+        }
+    }
+}
+fn liste(w: &Welt) {
+    for (b, bis) in w.bruecken().iter().map(|b| (*b, 1.)).chain(w.bruecken_im_bau()) {
+        let m = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
+        let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]).to_degrees();
+        let tief = (0..=20).map(|i| w.land.y([0, 1].map(|k| b.von[k] + (b.nach[k] - b.von[k]) * i as f32 / 20.))).fold(9., f32::min);
+        println!(
+            "{} bei {:.1} {:.1}, längs {dreh:.0} Grad, {:.1} m lang, Ufer {:.2} {:.2}, Grund {tief:.2}, Wasser {:.2?}, fertig {bis:.2}",
+            b.decke.map_or("Furt".into(), |d| format!("{d:?}")),
+            m[0],
+            m[1],
+            b.lang(),
+            b.hoch[0],
+            b.hoch[1],
+            w.land.bachspiegel(m)
+        );
+    }
+}
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
+    if a.len() < 2 {
+        return liste(&w);
+    }
+    if a[1] == "wer" {
+        return verkehr(&mut w, a[2].parse().unwrap());
+    }
     let burg = w.bauten[0].ort;
+    let decke = if a.iter().any(|x| x == "pflaster") { Decke::Pflaster } else { Decke::Kies };
     let mut stellen: Vec<(Ort, Ort)> = w
         .land
         .laeufe
@@ -19,17 +73,18 @@ fn main() {
         w.bau_mut(lager).unwrap().lager[x] += n;
         w.buch.rein[x as usize] += n as i64;
     }
-    let da = stellen.iter().find(|(p, r)| {
+    let zahlen: Vec<f32> = a[2..].iter().filter_map(|x| x.parse().ok()).collect();
+    let da = stellen.iter().skip(zahlen.get(1).map_or(0, |n| *n as usize)).find(|(p, r)| {
         let l = r[0].hypot(r[1]).max(1e-3);
         let quer = [-r[1] / l, r[0] / l];
         let zug = vec![[p[0] - quer[0] * 8., p[1] - quer[1] * 8.], [p[0] + quer[0] * 8., p[1] + quer[1] * 8.]];
-        matches!(w.befehl(Befehl::Strasse { zuege: vec![zug], decke: Decke::Kies }), Ok(()) | Err(regeln::bauen::Nein::Luecke))
+        matches!(w.befehl(Befehl::Strasse { zuege: vec![zug], decke }), Ok(()) | Err(regeln::bauen::Nein::Luecke))
     });
     println!("{} Stellen am Bach auf eigenem Land, Brücke bei {:?}", stellen.len(), da.map(|x| x.0));
-    let ende = w.zeit + a.get(2).and_then(|x| x.parse::<f32>().ok()).unwrap_or(2.) as f64 * TAG as f64;
+    let ende = w.zeit + zahlen.first().copied().unwrap_or(2.) as f64 * TAG as f64;
     while w.zeit < ende {
         w.schritt();
     }
-    println!("fertige Brücken {}, im Bau {}", w.bruecken().len(), w.bruecken_im_bau().len());
+    liste(&w);
     std::fs::write(&a[1], w.speichern()).unwrap();
 }

@@ -25,7 +25,7 @@ pub(super) fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
     Some(k.haken.is_some() as u8 as f32 * 0.7)
 }
 pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
-    let boden = welt.boden_hoehe(m.ort);
+    let boden = welt.tritt_hoehe(m.ort);
     if m.hoch > 0. {
         return boden + (welt.gang_y(m.ort) - boden) * m.hoch;
     }

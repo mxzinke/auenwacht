@@ -93,7 +93,7 @@ impl Figur {
         let mut p = self.vorher.lerp(self.jetzt, anteil);
         if let Some(g) = &self.gang {
             p = g.ort;
-            let y = welt.boden_hoehe([p.x, p.z]);
+            let y = welt.tritt_hoehe([p.x, p.z]);
             if g.draussen() && (y - p.y).abs() < 0.3 {
                 p.y = y;
             }
@@ -140,8 +140,8 @@ impl Figur {
                 0.
             } else {
                 match crate::tuer::stufe(welt, haeuser, o) {
-                    Some(y) => y.max(welt.boden_hoehe(o)) - p.y,
-                    None if crate::tuer::stufe(welt, haeuser, m.ort).is_some() => welt.boden_hoehe(o) - p.y,
+                    Some(y) => y.max(welt.tritt_hoehe(o)) - p.y,
+                    None if crate::tuer::stufe(welt, haeuser, m.ort).is_some() => welt.tritt_hoehe(o) - p.y,
                     None => duell::stufe(welt, m.ort, v),
                 }
             };
@@ -158,7 +158,7 @@ impl Figur {
             let jetzt = self.schwenk.1 + ruck;
             self.schwenk = (self.schwenk.0.move_toward(ort, schritt * 1.5), jetzt + bogen(dreh - jetzt).clamp(-1.9 * schritt, 1.9 * schritt));
             p += self.schwenk.0;
-            p.y += welt.boden_hoehe([p.x, p.z]) - welt.boden_hoehe([p.x - self.schwenk.0.x, p.z - self.schwenk.0.z]);
+            p.y += welt.tritt_hoehe([p.x, p.z]) - welt.tritt_hoehe([p.x - self.schwenk.0.x, p.z - self.schwenk.0.z]);
             blick += self.schwenk.1;
             self.karrenblick = blick;
         } else {
@@ -288,9 +288,9 @@ impl Figur {
             match tuer {
                 // The boards of a gallery are level.
                 Some((1.., _)) => b.auf(|_| p.y, p, true),
-                Some((0, h)) => b.auf(|o| crate::tuer::tritt(h, o).unwrap_or_else(|| welt.boden_hoehe(o)), p, true),
+                Some((0, h)) => b.auf(|o| crate::tuer::tritt(h, o).unwrap_or_else(|| welt.tritt_hoehe(o)), p, true),
                 None if self.ausguck.as_ref().is_some_and(|a| a.auf_brettern()) => b.auf(|_| p.y, p, true),
-                None => b.auf(|o| welt.boden_hoehe(o), p, false),
+                None => b.auf(|o| welt.tritt_hoehe(o), p, false),
             }
         }
         nah

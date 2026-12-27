@@ -86,6 +86,8 @@ pub struct Abdruecke {
     gaenge: HashMap<u64, Gang>,
     uhr: f32,
     neueste: Vec<Ort>,
+    /// Steps into water since the last picture: where, and how hard.
+    pub platscht: Vec<(Vector3, f32)>,
 }
 impl Abdruecke {
     pub fn neu(eltern: &mut Gd<Node3D>, zahl: usize) -> Self {
@@ -112,7 +114,19 @@ impl Abdruecke {
         k.set_custom_aabb(Aabb::new(Vector3::splat(-142.), Vector3::splat(284.)));
         k.set_cast_shadows_setting(Wurf::OFF);
         eltern.add_child(&k);
-        Self { alle, stoff, zahl, nummer: 0, felder: HashMap::new(), wo: vec![Default::default(); zahl], zehrt: [0.; 2], gaenge: HashMap::new(), uhr: 0., neueste: vec![] }
+        Self {
+            alle,
+            stoff,
+            zahl,
+            nummer: 0,
+            felder: HashMap::new(),
+            wo: vec![Default::default(); zahl],
+            zehrt: [0.; 2],
+            gaenge: HashMap::new(),
+            uhr: 0.,
+            neueste: vec![],
+            platscht: vec![],
+        }
     }
     pub fn leeren(&mut self) {
         self.nummer = 0;
@@ -186,7 +200,6 @@ impl Abdruecke {
         self.stoff.set_shader_parameter("dran", &dran.to_variant());
         let weich = wetter.schnee > SCHNEE || wetter.nass > NASS;
         if !weich {
-            self.gaenge.clear();
             if self.nummer > 0 && wetter.schnee < 0.05 && wetter.nass < 0.05 {
                 self.leeren();
             }
@@ -197,7 +210,7 @@ impl Abdruecke {
     pub fn geht(&mut self, welt: &Welt, haeuser: &Haeuser, wetter: Wetter, l: Laeufer, fuesse: &[(Vector3, f32)]) {
         let m = &SOHLEN[l.sohle as usize];
         let uhr = self.uhr;
-        let mut g = self.gaenge.remove(&l.wer).filter(|g| g.ort.distance_squared_to(l.ort) < 4.).unwrap_or(Gang {
+        let mut g = self.gaenge.remove(&l.wer).filter(|g| g.ort.distance_squared_to(l.ort) < 4. && uhr - g.gesehen < 5.).unwrap_or(Gang {
             ort: l.ort,
             weg: 0.,
             fuss: l.wer.is_multiple_of(2),
@@ -253,7 +266,9 @@ impl Abdruecke {
             }
             let (s, c) = l.blick.sin_cos();
             let links = (o[0] - l.ort.x) * c - (o[1] - l.ort.z) * s > 0.;
-            if let Some(grund) = grund(welt, haeuser, wetter, l.ort.y, o) {
+            if let Some(y) = wasser(welt, o).filter(|y| welt.boden_hoehe(o) < y - 0.03 && l.ort.y < y - 0.02) {
+                self.platscht.push((Vector3::new(o[0], y, o[1]), if l.sohle == Sohle::Rad { 0.5 } else { (4. * m.breit * l.gross).min(1.8) }));
+            } else if let Some(grund) = grund(welt, haeuser, wetter, l.ort.y, o) {
                 self.lege(welt, l.sohle, [l.gross, l.gross * lang], o, w, links, 1., grund);
             }
         }
@@ -266,6 +281,10 @@ impl Abdruecke {
 /// From so much snow on the ground a foot leaves a dent, and from so much rain.
 const SCHNEE: f32 = 0.35;
 const NASS: f32 = 0.3;
+/// How high the open water stands here.
+fn wasser(welt: &Welt, o: Ort) -> Option<f32> {
+    welt.land.bachspiegel(o).filter(|_| !welt.land.laeufe.is_empty() || welt.land.y(o) < 0.).filter(|_| welt.land.y(o) > 0. || welt.eisdicke(o) <= 0.)
+}
 /// What a foot steps into here, if it gives way at all.
 fn grund(welt: &Welt, haeuser: &Haeuser, wetter: Wetter, hoch: f32, o: Ort) -> Option<Grund> {
     // On stairs, on the wall, on the ice and in the water there is nothing to see.
