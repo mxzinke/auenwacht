@@ -329,6 +329,37 @@ fn der_saeger_geht_mit_dem_schnitt() {
     let d = w.dinge.iter().find(|d| d.hoch > 0.).expect("keine Bretter auf dem Bock");
     assert!(abstand(d.ort, b.welt(crate::werk::BOCK)) < 0.01, "die Bretter hängen {:.2} m neben dem Bock", abstand(d.ort, b.welt(crate::werk::BOCK)));
 }
+/// Long timber does not whip round at the corners round the trestle, there and back with the boards.
+#[test]
+fn im_saegewerk_schwenkt_kein_brett() {
+    for dreh in [0.4, 1.3, 2.4, 4.] {
+        let mut w = Welt::neu(1);
+        w.zeit = 0.3 * crate::TAG as f64;
+        w.land.baeume.clear();
+        let id = w.stelle_hin(Saege, [25., 26.], dreh);
+        w.bau_mut(id).unwrap().lager[Stamm] = 1;
+        w.nach_dem_laden();
+        let b = w.bau(id).unwrap().clone();
+        let m = &mut w.leute[1];
+        (m.ort, m.drin, m.arbeit, m.plan) = (b.welt([-1.3, 0.3]), None, Some(id), b.griffe(46., 1., Wirkung::Rezept(id)).into());
+        let (wer, ab) = (m.id, w.zeit);
+        let (mut blick, mut weit) = (vec![], 0f32);
+        while w.bau(id).unwrap().lager[Bretter] < 2 && w.zeit < ab + 120. {
+            w.schritt();
+            let m = w.wer(wer).unwrap();
+            if !matches!(m.traegt, Some((Stamm | Bretter, _))) {
+                blick.clear();
+                continue;
+            }
+            blick.push(m.blick);
+            // Five steps are half a second.
+            if let Some(&v) = blick.iter().rev().nth(5) {
+                weit = weit.max((crate::rest(m.blick - v + std::f32::consts::PI, std::f32::consts::TAU) - std::f32::consts::PI).abs());
+            }
+        }
+        assert!(w.zeit < ab + 60. && weit > 0.5 && weit < 0.9, "Drehung {dreh}: {:.1} s, {weit:.2} rad in einer halben Sekunde", w.zeit - ab);
+    }
+}
 /// One piece of a wall is still to be built, and more come to help than have room beside it.
 #[test]
 fn keiner_mauert_im_nachbarstueck() {

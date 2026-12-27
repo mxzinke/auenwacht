@@ -364,8 +364,12 @@ impl Welt {
                 if d <= v * dt {
                     (m.ort, fertig) = (z, true);
                 } else {
-                    drehen(&mut m.blick, (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]), dt * 7.);
-                    let k = v * dt / d;
+                    let ziel = (z[0] - m.ort[0]).atan2(z[1] - m.ort[1]);
+                    // Long timber comes round first, then he walks on.
+                    let lang = matches!(m.traegt, Some((crate::Ware::Stamm | crate::Ware::Bretter, _)));
+                    let weit = dt * if lang { crate::platz::wendig(m) } else { 7. };
+                    drehen(&mut m.blick, ziel, weit);
+                    let k = v * dt / d * if lang { (ziel - m.blick).cos().max(0.) } else { 1. };
                     m.ort = [m.ort[0] + (z[0] - m.ort[0]) * k, m.ort[1] + (z[1] - m.ort[1]) * k];
                 }
                 // Onto the stair of the guest house one simply walks.

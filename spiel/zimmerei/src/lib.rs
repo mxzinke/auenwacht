@@ -57,9 +57,10 @@ pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
+pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
 pub use platz::{VORPLATZ, werkstufe};
 pub use spuren::{Spur, spur};
-pub use weberei::{webrolle, webstueck};
+pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
 use werk::*;
 pub use zier::{Zier, grabhuegel, ziere};
 
@@ -366,11 +367,14 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
     let ecke = |n: &Netz, i: u32| V(n.ort[i as usize][0], n.ort[i as usize][1], n.ort[i as usize][2]);
     let feld = |x: f32| (x * 2.).floor() as i32;
     let mut decken: HashMap<(i32, i32), Vec<([V; 3], bool)>> = HashMap::new();
-    for n in netze.iter().filter(|n| n.stoff != Pflanze) {
+    for n in netze {
+        // An awning may share its mesh with a flower box: cloth is wide and keeps the snow off, leaves are small or carry a mark.
+        let tuch = matches!(n.stoff, Tuch | Pflanze);
         for d in n.index.as_chunks::<3>().0 {
             let p = d.map(|i| ecke(n, i));
             // Upright faces keep nothing off.
-            if ((p[1].0 - p[0].0) * (p[2].2 - p[0].2) - (p[1].2 - p[0].2) * (p[2].0 - p[0].0)).abs() < 1e-3 {
+            let weit = ((p[1].0 - p[0].0) * (p[2].2 - p[0].2) - (p[1].2 - p[0].2) * (p[2].0 - p[0].0)).abs();
+            if weit < if tuch { 0.02 } else { 1e-3 } || tuch && n.uv[d[0] as usize][0] >= 900. {
                 continue;
             }
             let spanne = |a: [f32; 3]| (feld(a[0].min(a[1]).min(a[2])), feld(a[0].max(a[1]).max(a[2])));
@@ -403,7 +407,7 @@ pub fn gedeckt(netze: &[Netz]) -> Vec<Vec<bool>> {
             // A face is a fan around its first corner and is covered as a whole or not at all.
             for f in n.index.as_chunks::<3>().0.chunk_by(|a, b| a[0] == b[0]) {
                 // Thatch begins above the heads, what lies lower is hay.
-                if n.normale[f[0][0] as usize][1] < 0.3 || n.stoff == Stroh && n.ort[f[0][0] as usize][1] > HEUHOCH {
+                if f.iter().flatten().all(|&i| n.normale[i as usize][1] < 0.3) || n.stoff == Stroh && n.ort[f[0][0] as usize][1] > HEUHOCH {
                     continue;
                 }
                 if n.getreten(f[0][0] as usize) {
@@ -617,7 +621,7 @@ mod tests {
     /// What swings in the wind is the whole board and nothing beside it: same bounds as in haus.gdshader.
     #[test]
     fn nur_das_schild_schwingt() {
-        for art in [Backstube, Schmiede, Gaestehaus, Taverne, Braukeller, Fischer, Saege, Muehle, Weide, Salzerei, Tor] {
+        for art in [Backstube, Schmiede, Handwerkerhaus, Gaestehaus, Taverne, Braukeller, Fischer, Saege, Muehle, Weide, Salzerei, Tor] {
             for eng in [None, Some(0.1)] {
                 let mut m = baue(art, 1);
                 m.schmiege([eng, eng, None, None]);
@@ -644,6 +648,18 @@ mod tests {
             let auf = |i: &usize| n.normale[*i][1] > 0.9 && (n.ort[*i][0] + 1.1).abs() < 0.81 && (n.ort[*i][2] - 3.083).abs() < 0.43 && (0.9..0.95).contains(&n.ort[*i][1]);
             let (ja, nein): (Vec<_>, Vec<_>) = (0..n.ort.len()).partition(|&i| n.uv[i][0] > 900.);
             assert!(ja.iter().filter(|i| auf(i)).count() >= 4 && !nein.iter().any(|i| auf(i)));
+        }
+    }
+    /// The goods of the craftsmen lie dry under their awning.
+    #[test]
+    fn unter_der_markise_liegt_kein_schnee() {
+        for netze in [baue(Handwerkerhaus, 1).nah, baue(Handwerkerhaus, 1).fern] {
+            let zu = gedeckt(&netze);
+            let auf = |p: &[f32; 3]| (p[0] + 2.8).abs() < 0.7 && (p[2] - 5.97).abs() < 0.45 && (0.9..1.3).contains(&p[1]);
+            let tisch = || netze.iter().zip(&zu).flat_map(|(n, zu)| n.ort.iter().zip(&n.normale).zip(zu)).filter(|((p, v), _)| auf(p) && v[1] > 0.9);
+            assert!(tisch().count() >= 4);
+            let nass: Vec<_> = tisch().filter(|x| !x.1).collect();
+            assert!(nass.is_empty(), "{nass:?}");
         }
     }
     /// Shelves under a roof stay dry, the roof does not.
@@ -761,13 +777,18 @@ mod tests {
             }
         }
         let m = baue(Muehle, 42);
-        assert_eq!(m.dreht.len(), 1);
+        assert_eq!(m.dreht.len(), 2);
+        // No corner of a wall lies where the cap begins: it would be wrung.
+        for n in m.nah.iter().chain(&m.fern) {
+            assert!(n.ort.iter().zip(&n.folge).all(|(p, &f)| p[1] < KAPPE_AB || f > 0.43), "{:?}", n.stoff);
+        }
         let d = &m.dreht[0];
         assert_eq!(d.achse, Z.ort());
         pruefe_teile(&d.netz);
         for &[x, y, z] in d.netz.iter().flat_map(|n| &n.ort) {
             assert!(d.ort[1] > x.hypot(y));
-            assert!(z + d.ort[2] > 3.95);
+            // All but the shaft stays clear of the gallery and of the sign below it.
+            assert!(z + d.ort[2] > 4.2 || x.hypot(y) < 0.24);
         }
     }
     fn pruefe_teile(netz: &[Netz]) {
