@@ -548,6 +548,7 @@ impl Spiel {
                     self.malweise();
                 }
                 Wunsch::Fenster(i) => {
+                    self.vollbild = None;
                     self.stelle_fenster(i);
                     merke("bild", "fenster", i as f32);
                 }

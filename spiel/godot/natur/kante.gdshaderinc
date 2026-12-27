@@ -7,8 +7,15 @@ global uniform sampler2D vorabnormalen : repeat_disable, filter_linear;
 global uniform float kantenlicht;
 
 float kantenlage(vec2 uv,vec2 weg){
-    vec2 hin=textureLod(vorabnormalen,uv+weg,0.).ra-textureLod(vorabnormalen,uv-weg,0.).ra;
+    // Half a point aside: there the chip hands out the mean of two rows for the price of one.
+    vec2 q=vec2(weg.x>0. ? 0. : .5,weg.x>0. ? .5 : 0.)/vec2(textureSize(vorabnormalen,0));
+    vec2 hin=textureLod(vorabnormalen,uv+weg+q,0.).ra-textureLod(vorabnormalen,uv-weg+q,0.).ra;
     return weg.x>0. ? hin.x : hin.y;
+}
+// The same over two rows. A rim thinner than a point would else be hit by one point and missed by the next, and break into dots.
+float kantenlage2(vec2 uv,vec2 weg){
+    vec2 q=vec2(weg.x>0. ? 0. : 1.,weg.x>0. ? 1. : 0.)/vec2(textureSize(vorabnormalen,0));
+    return .5*(kantenlage(uv,weg)+kantenlage(uv-2.*q,weg));
 }
 float kantensprung(vec2 uv,vec2 weg,vec2 m,float d){
     return abs(m.y/(textureLod(vorabtiefe,uv+weg,0.).r+m.x)+m.y/(textureLod(vorabtiefe,uv-weg,0.).r+m.x)-2.*d);
@@ -29,7 +36,8 @@ vec3 kantenton(vec2 uv,vec2 gross,vec3 ort,vec3 norm,vec3 flach,mat4 linse,mat3 
     float krumm=clamp(rund*3.2,-.8,.8);
     // Between two tiles there is a rim of a point's width: beyond it everything faces the same way again.
     if (abs(breit)>.35 || eng>0.) {
-        float fein=2.*(kantenlage(uv,vec2(px.x,0.))+kantenlage(uv,vec2(0.,px.y)));
+        float fein=2.*(kantenlage2(uv,vec2(px.x,0.))+kantenlage2(uv,vec2(0.,px.y)));
+        breit=2.*(kantenlage2(uv,vec2(b.x,0.))+kantenlage2(uv,vec2(0.,b.y)));
         float bild=clamp(.62*fein+.38*breit,-1.,1.);
         // What is painted round has none between its flat pieces: there it faces another way than the piece itself does.
         // Between two round logs there is a joint all the same, and in it the roundness beside it no longer counts.

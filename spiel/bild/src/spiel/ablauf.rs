@@ -15,6 +15,7 @@ impl Spiel {
         let start = (self.bilder.is_some() || self.messung.is_some()).then(std::time::Instant::now);
         let dt = (dt as f32).min(0.1);
         self.fundbuero.heim(&mut self.teile);
+        self.halte_vollbild(dt);
         if let Some(mut f) = self.base().get_window() {
             let g = f.get_size();
             let k = (g.x as f32 / 1440.).min(g.y as f32 / 900.).clamp(0.7, 4.);

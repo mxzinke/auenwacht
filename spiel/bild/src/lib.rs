@@ -153,6 +153,8 @@ struct Spiel {
     teile: Option<Teile>,
     /// The village that is being built, what hangs before it, and whether somebody is watching at all.
     umzug: Option<umzug::Umzug>,
+    /// Full screen was asked for at the start: seconds since, and how often it was asked for again.
+    vollbild: Option<(f32, u32)>,
     vorhang: Option<vorhang::Vorhang>,
     auftritt: Option<auftritt::Auftritt>,
     dunkel: Option<dunkel::Dunkel>,
@@ -341,6 +343,7 @@ impl INode3D for Spiel {
             welt: nebenan::Nebenan::neu(Welt::neu(1)),
             teile: None,
             umzug: None,
+            vollbild: None,
             vorhang: None,
             auftritt: None,
             dunkel: None,
@@ -516,7 +519,9 @@ impl INode3D for Spiel {
                 // Narrower than this the bars lie on top of each other.
                 f.set_min_size(Vector2i::new(1024, 640));
                 let alt = if einstellung("bild", "vollbild").unwrap_or(1.) > 0.5 { 0. } else { 1. };
-                self.stelle_fenster(einstellung("bild", "fenster").unwrap_or(alt) as usize);
+                let wie = einstellung("bild", "fenster").unwrap_or(alt) as usize;
+                self.stelle_fenster(wie);
+                self.vollbild = (wie == 0).then_some((0., 0));
             }
         }
         drop(_p2);

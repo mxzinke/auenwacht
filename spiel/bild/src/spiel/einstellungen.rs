@@ -36,6 +36,10 @@ pub(crate) fn einstellungen_sichern(eilt: bool) {
         godot_warn!("Einstellungen: {e}");
     }
 }
+/// Whether the full screen has to be asked for again, at most every two seconds. None: long enough after the start, from here the player decides.
+fn nochmal(uhr: f32, mal: u32, voll: bool, vorn: bool) -> Option<bool> {
+    (uhr <= 14.).then_some(!voll && vorn && uhr > 2. * (mal + 1) as f32)
+}
 impl Spiel {
     /// What the player has set, for the village that is there. The menu works before there is one.
     pub(crate) fn einrichten(&mut self) {
@@ -86,6 +90,21 @@ impl Spiel {
         f.set_size(g);
         f.set_position(platz.position + (platz.size - g) / 2);
     }
+    /// A Mac takes the full screen back if something else stood in front of the game at that moment, and leaves a small window behind.
+    /// So it is asked for again as soon as the game is in front. Later it is the player who leaves it.
+    pub(crate) fn halte_vollbild(&mut self, dt: f32) {
+        let Some((uhr, mal)) = self.vollbild else { return };
+        let uhr = uhr + dt;
+        let vorn = self.base().get_window().is_some_and(|f| f.has_focus());
+        self.vollbild = match nochmal(uhr, mal, self.fenster() == 0, vorn) {
+            None => None,
+            Some(false) => Some((uhr, mal)),
+            Some(true) => {
+                self.stelle_fenster(0);
+                Some((uhr, (uhr / 2.) as u32))
+            }
+        };
+    }
     pub(crate) fn fenster(&self) -> usize {
         let Some(f) = self.base().get_window() else { return 0 };
         match f.get_mode() {
@@ -97,4 +116,18 @@ impl Spiel {
             }
         }
     }
+}
+#[test]
+fn ein_verlorenes_vollbild_kommt_wieder_wenn_das_spiel_vorn_ist() {
+    let (mut uhr, mut mal, mut rufe) = (0., 0, vec![]);
+    // Lost at the start, something else is in front for five seconds, and the second call is lost as well.
+    while let Some(ruf) = nochmal(uhr, mal, rufe.len() > 1, uhr > 5.) {
+        if ruf {
+            mal = (uhr / 2.) as u32;
+            rufe.push(uhr as i32);
+        }
+        uhr += 0.1;
+    }
+    assert_eq!(rufe, [5, 6]);
+    assert_eq!(nochmal(3., 0, true, true), Some(false), "das volle Bild bleibt in Ruhe");
 }
