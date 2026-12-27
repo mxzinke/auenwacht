@@ -27,7 +27,7 @@ impl Welt {
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
         let weite = |m: [f32; 2]| crate::laenge(m[0], m[1]) / 2.;
         // Only what stands near can be in the way; its garden reaches a little further.
-        let nahe: Vec<&Bau> = self.bauten.iter().chain(dazu).filter(|b| abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
+        let nahe: Vec<&Bau> = self.bauten.iter().chain(dazu).filter(|b| !b.weicht() && abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
         let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
         // Nothing with a roof stands where sails turn. The new one reaches a hand further than its walls.
         let flach = |a: Art| matches!(a, Acker | Weide | Weg | Marktplatz);
@@ -106,7 +106,7 @@ impl Welt {
         match art {
             Fischer => {
                 // Two side by side look like one gone wrong, and the lines tangle.
-                if self.bauten.iter().chain(dazu).any(|b| b.art == Fischer && abstand(b.ort, ort) < STEGE) {
+                if self.bauten.iter().chain(dazu).any(|b| b.art == Fischer && !b.weicht() && abstand(b.ort, ort) < STEGE) {
                     return Err(Nein::Belegt);
                 }
                 // Bank at one end, deep enough water under most of the stage and past its head.
@@ -185,7 +185,7 @@ impl Welt {
             if d > plan.weit + 3. {
                 break;
             }
-            if self.bauten.iter().filter(|b| b.an == Some(id)).count() < ANBAUTEN {
+            if self.bauten.iter().filter(|b| b.an == Some(id) && !b.weicht()).count() < ANBAUTEN {
                 return Ok(Some(id));
             }
             nein = Nein::Voll;

@@ -1,0 +1,137 @@
+//! What is worth nothing alone calls its other half by itself, and never against the lord.
+use regeln::bauen::Art::*;
+use regeln::*;
+
+/// A valley with a finished hut, no incidents, and somebody who only watches.
+fn mit(haus: Art, saat: u64) -> Welt {
+    let mut w = Welt::neu(saat);
+    (w.ohne_vorfaelle, w.offen) = (true, wunsch::REIHE.len() - 1);
+    let (ort, dreh) = platz(&w, haus);
+    w.stelle_hin(haus, ort, dreh);
+    w
+}
+fn platz(w: &Welt, art: Art) -> (Ort, f32) {
+    (0..6000)
+        .map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4))
+        .map(|(a, r)| ([r * a.sin(), r * a.cos() - 10.], 0.))
+        .find(|&(o, d)| {
+            w.pruefe(art, o, d).is_ok()
+                && match art {
+                    Forsthuette => w.traegt_alle(art, o, d, &[Holzfaeller, Saege]),
+                    Uferhaus => w.traegt_alle(art, o, d, &[Fischer]),
+                    Berghuette => w.taugt(art, o, d, Steinbruch),
+                    _ => true,
+                }
+        })
+        .unwrap()
+}
+fn sekunden(w: &mut Welt, s: u32) {
+    (0..s * 10).for_each(|_| w.schritt());
+}
+fn stehen(w: &Welt, art: Art) -> Vec<&bauen::Bau> {
+    w.bauten.iter().filter(|b| b.art == art).collect()
+}
+
+#[test]
+fn die_andere_haelfte_kommt_von_allein() {
+    for (haus, folgen) in [(Forsthuette, &[Holzfaeller, Saege][..]), (Uferhaus, &[Fischer]), (Berghuette, &[Steinbruch])] {
+        let mut w = mit(haus, 1);
+        assert!(folgen.iter().all(|&a| w.kommt_von_allein(a)));
+        sekunden(&mut w, 11);
+        for &a in folgen {
+            let b = stehen(&w, a);
+            assert_eq!(b.len(), 1, "{a:?} neben {haus:?}");
+            assert!(b[0].selbst && w.bau(b[0].an.unwrap()).unwrap().art == haus);
+        }
+        w.bilanz().unwrap();
+    }
+}
+/// It is wood like any other: carried there, built in, and in the end somebody works there.
+#[test]
+fn ohne_einen_klick_gibt_es_bretter() {
+    let mut w = Welt::neu(2);
+    w.ohne_vorfaelle = true;
+    let (ort, dreh) = platz(&w, Forsthuette);
+    w.befehl(Befehl::Bau { art: Forsthuette, ort, dreh }).unwrap();
+    for _ in 0..4 * 24 {
+        sekunden(&mut w, 45);
+        if w.buch.rein[Ware::Bretter as usize] > 12 {
+            break;
+        }
+    }
+    assert!(w.buch.rein[Ware::Bretter as usize] > 12, "nach {:.1} Tagen kein neues Brett", w.zeit / TAG as f64);
+    w.bilanz().unwrap();
+}
+#[test]
+fn wer_selbst_setzt_geht_vor() {
+    let mut w = mit(Forsthuette, 1);
+    sekunden(&mut w, 6);
+    let alt = stehen(&w, Saege)[0].clone();
+    // The same place, and any other, is free for the lord's own hand.
+    let (ort, dreh) = w.anbauplaetze(Saege).into_iter().find(|p| abstand(p.0, alt.ort) > 3.).unwrap();
+    assert!(w.pruefe(Saege, alt.ort, alt.dreh).is_ok());
+    w.befehl(Befehl::Bau { art: Saege, ort, dreh }).unwrap();
+    let neu = stehen(&w, Saege);
+    assert!(neu.len() == 1 && !neu[0].selbst && neu[0].ort == ort);
+    w.bilanz().unwrap();
+    // Something else on its ground: it looks for another place.
+    let axt = stehen(&w, Holzfaeller)[0].clone();
+    let (ort, dreh) = (axt.ort, axt.dreh);
+    w.befehl(Befehl::Bau { art: Foerster, ort, dreh }).unwrap();
+    assert!(stehen(&w, Holzfaeller).is_empty() && w.kommt_von_allein(Holzfaeller));
+    sekunden(&mut w, 6);
+    if let Some(b) = stehen(&w, Holzfaeller).first() {
+        assert!(abstand(b.ort, ort) > 3.);
+    }
+}
+/// Turned down is turned down.
+#[test]
+fn abgesagt_kommt_nicht_wieder() {
+    let mut w = mit(Uferhaus, 1);
+    sekunden(&mut w, 6);
+    let id = stehen(&w, Fischer)[0].id;
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    sekunden(&mut w, 30);
+    assert!(stehen(&w, Fischer).is_empty() && w.erlaubt(Fischer));
+}
+/// As long as an order of the lord lacks wood, nobody takes any for himself.
+#[test]
+fn nichts_von_allein_wenn_dem_herrn_holz_fehlt() {
+    let mut w = Welt::neu(1);
+    (w.ohne_vorfaelle, w.offen) = (true, wunsch::REIHE.len() - 1);
+    let haus = platz(&w, Wohnhaus);
+    w.befehl(Befehl::Bau { art: Wohnhaus, ort: haus.0, dreh: haus.1 }).unwrap();
+    for b in &mut w.bauten {
+        w.buch.rein[Ware::Stamm as usize] -= b.lager[Ware::Stamm] as i64;
+        b.lager[Ware::Stamm] = 0;
+    }
+    let (ort, dreh) = platz(&w, Forsthuette);
+    w.stelle_hin(Forsthuette, ort, dreh);
+    assert!(w.holz_vergeben(Holzfaeller) && w.kommt_von_allein(Holzfaeller));
+    sekunden(&mut w, 11);
+    assert!(stehen(&w, Holzfaeller).is_empty() && stehen(&w, Saege).is_empty());
+    let lager = w.bauten[1].id;
+    w.bau_mut(lager).unwrap().lager[Ware::Stamm] = 20;
+    w.buch.rein[Ware::Stamm as usize] += 20;
+    sekunden(&mut w, 11);
+    assert_eq!((stehen(&w, Holzfaeller).len(), stehen(&w, Saege).len()), (1, 1));
+}
+/// Whoever does nothing at all hears of one thing after the other all the same.
+#[test]
+fn die_ersten_schritte_gehen_nach_der_uhr() {
+    let mut w = Welt::neu(1);
+    assert!(w.erlaubt(Wohnhaus) && w.fehlt_zum_haus().is_none());
+    sekunden(&mut w, 1200);
+    assert!(w.eingefuehrt(Uferhaus), "nach zwanzig Minuten erst {:?}", wunsch::REIHE[w.offen]);
+}
+/// Firewood is for sale, and it would not last: none of it leaves, and the notch stays for the spring.
+#[test]
+fn im_herbst_bleibt_das_brennholz() {
+    let mut w = Welt::neu(1);
+    w.befehl(Befehl::Kerbe(Ware::Brennholz, Some(0))).unwrap();
+    assert_eq!(w.kerbe_gilt(Ware::Brennholz), Some(0));
+    w.zeit = 8.3 * TAG as f64;
+    sekunden(&mut w, 60);
+    assert!(w.holz_fehlt() > 0 && w.kerbe_gilt(Ware::Brennholz).unwrap() > 1000);
+    assert_eq!(w.kerben[Ware::Brennholz as usize], Some(0));
+}

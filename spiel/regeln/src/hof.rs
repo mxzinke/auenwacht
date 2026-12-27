@@ -193,7 +193,7 @@ impl Welt {
                 && !self.land.im_bach(p)
                 && !self.an_der_kapelle(p, 0.8)
                 && abstand(p, PLATZ) > 4.
-                && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
+                && !self.bauten.iter().any(|h| h.id != b.id && !h.weicht() && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
     /// Everything that stands around a finished house.

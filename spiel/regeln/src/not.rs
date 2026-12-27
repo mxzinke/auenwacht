@@ -58,8 +58,6 @@ pub enum Vorsorge {
     Hand(u32),
     /// One that was told to stop.
     Weiter(u32),
-    /// The dealers carry off what we shall burn.
-    Behalten,
     /// One that has no tree left, while there is wood elsewhere.
     Wald(u32),
     /// One more woodcutter, or a second forester's lodge if there is no room left beside the first.
@@ -130,6 +128,10 @@ impl Welt {
         let staemme = self.land.baeume.iter().filter(reif).filter(steht).count() as f32 + da[Stamm as usize] as f32;
         ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - (KLAFTER * hacken as f32 * tage).min(4. * staemme)) as i32
     }
+    /// Once an hour: whoever would freeze before spring sells no firewood, whatever stands at the shelf.
+    pub(crate) fn holz_behalten(&mut self) {
+        self.holz_bleibt = self.jahresgang() >= 0.375 && self.holz_fehlt() > 0;
+    }
     /// The next step against a cold winter. From the height of summer on, as long as it still helps.
     pub fn vorsorge(&self) -> Option<Vorsorge> {
         if self.jahresgang() < 0.375 || self.holz_fehlt() <= 0 {
@@ -138,9 +140,6 @@ impl Welt {
         let huetten = || self.bauten.iter().filter(|b| b.art == Holzfaeller && !b.abriss);
         if let Some(b) = huetten().find(|b| b.fertig() && b.betrieb == Betrieb::Steht) {
             return Some(Vorsorge::Weiter(b.id));
-        }
-        if self.kerben[Brennholz as usize].is_some() {
-            return Some(Vorsorge::Behalten);
         }
         if let Some(b) = huetten().find(|b| b.fertig() && self.haende(b.id) < b.art.plan().haende as usize) {
             return Some(Vorsorge::Hand(b.id));

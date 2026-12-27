@@ -106,6 +106,9 @@ pub struct Bau {
     pub pflege: u32,
     #[serde(default)]
     pub kirche: Option<crate::kirche::Kirchenbau>,
+    /// Nobody ordered it: it followed its house, see `folgt`.
+    #[serde(default)]
+    pub selbst: bool,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;

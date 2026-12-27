@@ -101,8 +101,6 @@ pub enum Befehl {
     Zuerst(u32),
     /// Wood and soup to this house at once.
     Hilf(u32),
-    /// Whoever has work lays it down and buries the dead.
-    Begraben,
 }
 impl Welt {
     pub fn ortsname(&self) -> &str {
@@ -151,7 +149,8 @@ impl Welt {
                 }
                 let an = self.pruefe(art, ort, dreh)?;
                 self.bucht(crate::kasse::Posten::Bauen, -art.taler());
-                self.setze(art, ort, dreh, an, false);
+                let id = self.setze(art, ort, dreh, an, false);
+                self.ausweichen(id);
             }
             Befehl::Kirche(wahl) => return self.kirche_weiter(wahl),
             Befehl::Strasse { zuege, decke } => return self.strasse_bauen(&zuege, decke),
@@ -166,7 +165,8 @@ impl Welt {
                 for (ort, dreh) in self.reihe(art, &punkte) {
                     match self.pruefe(art, ort, dreh) {
                         Ok(_) => {
-                            self.setze(art, ort, dreh, None, false);
+                            let id = self.setze(art, ort, dreh, None, false);
+                            self.ausweichen(id);
                             steht = true;
                         }
                         Err(n) => luecke = Some(n),
@@ -354,12 +354,6 @@ impl Welt {
                 if !self.hilf(h) {
                     return Err(Nein::Gesperrt);
                 }
-            }
-            Befehl::Begraben => {
-                if self.leute.iter().all(|m| m.tot.is_none()) {
-                    return Err(Nein::Gesperrt);
-                }
-                self.begraben = self.zeit + crate::TAG as f64;
             }
         }
         Ok(())

@@ -26,16 +26,18 @@ Diese Regel geht allen anderen vor.
 
 | Wann | Was geschieht | Neu für den Spieler |
 |---|---|---|
-| Tag 1, morgens | Sechs Familien, eine Burg, ein Lager. Das Brennholz geht zur Neige | Umsehen, Forsthütte mit Holzfäller bauen |
+| Tag 1, morgens | Sechs Familien, eine Burg, ein Lager. Das Brennholz geht zur Neige | Umsehen, Forsthütte bauen, der Holzfäller kommt von allein dazu |
 | Tag 1, tagsüber | Der erste Stamm kommt auf der Schulter ins Lager | Waren haben Wege |
 | Tag 1, abends | Eine Bewohnerin wartet am Burgtor | die Abendrunde, ein Versprechen |
-| Tag 2 | Für das versprochene Dach fehlen Bretter | Säger als erster Anbau |
+| Tag 2 | Für das versprochene Dach fehlen Bretter | Der Säger kommt an die Forsthütte |
 | Tag 3 | Der Vorrat an Essen wird knapp | Uferhaus mit Fischer |
-| Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | Wohnhaus, erster Tausch, Zuzug |
+| Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | erster Tausch, Zuzug. Ein Wohnhaus darf man vom ersten Morgen an bauen |
 
 **Wer etwas will, kommt selbst.** Vor jedem neuen Gewerk steht jemand aus dem Dorf am Burgtor und sagt, warum er es braucht. Ein Klick auf ihn zeigt den Wunsch und das Gebäude, der nächste setzt es. Steht das Haus, bekommt er dort die erste Stelle.
 
 Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
+
+**Nichts steht wegen eines Klicks.** Was jeder gleich machen würde, geschieht von allein: die ersten Anbauten, Holz und Suppe für ein kaltes Haus, ein Begräbnis, das Brennholz, das im Winter vom Markt bleibt. Wendelin sagt dann nur, was los ist. Der Spieler geht immer vor: Setzt er selbst, weicht der Bau, der von allein kam, und fehlt ihm Holz für einen Auftrag, wird nichts von allein begonnen.
 
 ## Drei Täler
 

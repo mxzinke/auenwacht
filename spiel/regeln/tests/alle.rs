@@ -11,6 +11,7 @@ mod dorf;
 mod eis;
 mod fehde;
 mod fest;
+mod folgt;
 mod gasthaus;
 mod gedaechtnis;
 mod gedraenge;

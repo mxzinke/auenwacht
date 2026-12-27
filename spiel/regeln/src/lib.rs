@@ -16,6 +16,7 @@ pub mod fehde;
 pub mod fest;
 pub mod festbau;
 pub mod festzeit;
+pub mod folgt;
 mod fuhre;
 pub mod gasthaus;
 pub mod gebiet;

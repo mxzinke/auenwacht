@@ -117,6 +117,10 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
     if !welt.eingefuehrt(a) || da(a) || a.reihe() {
         return None;
     }
+    // It follows its house as soon as there is wood for it.
+    if welt.kommt_von_allein(a) && hat_platz(welt, a) {
+        return None;
+    }
     let an = a.plan().an;
     if !an.iter().any(|&x| da(x)) || hat_platz(welt, a) {
         return Some(neubau(texte::grundlage(welt, a), false));

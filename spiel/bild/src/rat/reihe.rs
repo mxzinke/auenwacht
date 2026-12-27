@@ -112,15 +112,15 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
     let traeger = welt.dorf().filter(|m| m.tauglich()).count();
     if let Some(m) = toter {
         let n = 1 + liegt.count();
-        if welt.zeit >= welt.begraben && traeger >= 2 {
+        if traeger >= 2 {
             let text = if n == 1 && m.drin.is_some() {
-                format!("{} ist gestorben und liegt noch daheim. Sollen wir die Arbeit ruhen lassen und Abschied nehmen?", m.name)
+                format!("{} ist daheim gestorben. Die Arbeit ruht, wir nehmen gleich Abschied.", m.name)
             } else if n == 1 {
-                format!("{} ist gestorben und liegt noch draußen. Lassen wir die Arbeit für die Beerdigung ruhen?", m.name)
+                format!("{} ist gestorben. Die Arbeit ruht, bis wir Abschied genommen haben.", m.name)
             } else {
-                format!("Wir müssen noch {n} Tote begraben. Sollen wir dazu die Arbeit ruhen lassen?")
+                format!("Wir müssen {n} Tote begraben. So lange ruht die Arbeit.")
             };
-            return rat(text, "trauer", ("knopf", "ja".into()), Wunsch::Tu(Befehl::Begraben));
+            return rat(text, "trauer", suche(), Wunsch::Hin(m.ort));
         }
     }
     // Nobody can get up any more: telling them to work helps nobody.
@@ -141,27 +141,45 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
             return Some(r);
         }
     }
-    let Some(h) = welt.zu_helfen().and_then(|h| welt.haushalt(h)) else {
-        // Nothing the player could do about it, but nobody lies there unseen.
-        let m = toter.filter(|_| traeger < 2)?;
-        let text = if welt.beistand.is_empty() {
-            "Für die Beerdigung fehlen uns Träger. Vielleicht helfen uns die Brüder vom Kloster."
-        } else {
-            "Für die Beerdigung fehlen noch Träger. Die Brüder vom Kloster sind schon da."
-        };
-        return rat(text.into(), "trauer", suche(), Wunsch::Hin(m.ort));
-    };
-    let text = if welt.liegt_danieder(h.id) {
-        heute(welt, &["Bei Familie {n} kann keiner mehr Vorräte holen. Schickt bitte jemanden hin.", "Bei Familie {n} schafft es niemand bis zum Lager. Lasst ihnen Vorräte bringen."])
-    } else if h.kalt >= h.hunger {
-        heute(welt, &["Bei Familie {n} ist es kalt. Lasst ihnen bitte helfen.", "Bei Familie {n} wird es kalt. Schickt ihnen bitte Hilfe."])
+    // Nothing the player could do about it, but nobody lies there unseen.
+    let m = toter.filter(|_| traeger < 2)?;
+    let text = if welt.beistand.is_empty() {
+        "Für die Beerdigung fehlen uns Träger. Vielleicht helfen uns die Brüder vom Kloster."
     } else {
-        heute(welt, &["Bei Familie {n} reicht das Essen nicht. Lasst ihnen bitte helfen."])
+        "Für die Beerdigung fehlen noch Träger. Die Brüder vom Kloster sind schon da."
     };
-    rat(text.replace("{n}", &h.name), if h.kalt >= h.hunger { "eiszapfen" } else { "hunger" }, ("knopf", "ja".into()), Wunsch::Tu(Befehl::Hilf(h.id)))
+    rat(text.into(), "trauer", suche(), Wunsch::Hin(m.ort))
+}
+/// A cold oven beside a full store: somebody is sent there anyway, he only tells of it.
+fn hilfe_geht(welt: &Welt) -> Option<Rat> {
+    let h = welt.zu_helfen().and_then(|h| welt.haushalt(h))?;
+    let text = if welt.liegt_danieder(h.id) {
+        heute(
+            welt,
+            &["Bei Familie {n} kann keiner mehr Vorräte holen. Es bringt gleich jemand Holz und Essen.", "Bei Familie {n} liegen alle im Bett. Holz und Suppe sind unterwegs."],
+        )
+    } else if h.kalt >= h.hunger {
+        heute(welt, &["Bei Familie {n} ist es kalt. Es bringt gleich jemand Holz.", "Bei Familie {n} wird es kalt. Das Holz ist schon unterwegs."])
+    } else {
+        heute(welt, &["Bei Familie {n} reicht das Essen nicht. Es bringt gleich jemand etwas hinüber."])
+    };
+    let ort = h.haus.and_then(|id| welt.bau(id)).unwrap_or(&welt.bauten[0]).tuer();
+    Some(Rat {
+        text: text.replace("{n}", &h.name),
+        warum: ("grund", if h.kalt >= h.hunger { "eiszapfen" } else { "hunger" }.into()),
+        was: ("knopf", "suche".into()),
+        art: None,
+        tu: Wunsch::Hin(ort),
+        eilt: false,
+    })
+}
+/// What followed its house by itself has a place now. Whoever wants it elsewhere can still say so.
+fn von_allein(welt: &Welt) -> Option<Rat> {
+    let b = welt.bauten.iter().find(|b| b.weicht())?;
+    Some(Rat { text: texte::kommt_dazu(b.art).into(), warum: wofuer(b.art), was: hausbild(b.art), art: None, tu: Wunsch::Wahl(Wahl::Bau(b.id)), eilt: false })
 }
 pub(super) fn naechster(welt: &Welt) -> Rat {
-    dringend(welt).or_else(|| zu_tun(welt)).unwrap_or_else(|| zum_rang(welt))
+    dringend(welt).or_else(|| hilfe_geht(welt).filter(|r| !satt(r))).or_else(|| zu_tun(welt)).unwrap_or_else(|| zum_rang(welt))
 }
 /// Empty plates now, or the day after tomorrow.
 fn hungert(welt: &Welt) -> Option<Rat> {
@@ -291,6 +309,9 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     // What was skipped comes before what is new: without an axe the wood runs out first.
     let grund = [Art::Forsthuette, Art::Holzfaeller, Art::Saege, Art::Uferhaus, Art::Fischer];
     if let Some(r) = grund.into_iter().find_map(|a| schritt(welt, a)).filter(|r| !satt(r)) {
+        return Some(r);
+    }
+    if let Some(r) = von_allein(welt).filter(|r| !satt(r)) {
         return Some(r);
     }
     // A site that waits for something nobody brings.
@@ -456,6 +477,20 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     }
     if let Some(r) = kirche(welt).filter(|r| !satt(r)) {
         return Some(r);
+    }
+    if welt.holz_bleibt && welt.kerben[Ware::Brennholz as usize].is_some() {
+        let r = Rat {
+            text: heute(
+                welt,
+                &["Unser Brennholz bleibt jetzt hier. Sonst reicht es nicht bis zum Frühling.", "Die Händler bekommen kein Brennholz mehr. Im Winter brauchen wir es selbst."],
+            ),
+            warum: ("zeit", "winter".into()),
+            was: warenbild(Ware::Brennholz),
+            art: None,
+            tu: Wunsch::Rat,
+            eilt: false,
+        };
+        return Some(r).filter(|r| !satt(r));
     }
     None
 }

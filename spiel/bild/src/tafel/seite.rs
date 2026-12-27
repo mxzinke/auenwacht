@@ -14,7 +14,7 @@ impl Tafel {
                     b.wehr.is_some().then(|| (welt.ring.zu, welt.wehrfortschritt())),
                 )
                     .hash(h);
-                (s.frage == Some(id), welt.wird_abgerissen(id), s.will).hash(h);
+                (s.frage == Some(id), welt.wird_abgerissen(id), s.will, b.weicht()).hash(h);
                 if b.art == Art::Burg {
                     welt.fehlt_zum_haus().map(|a| a as u8).hash(h);
                     welt.bedingungen().iter().for_each(|x| ((x.ist / x.soll * 40.) as i32).hash(h));

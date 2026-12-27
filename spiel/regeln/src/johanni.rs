@@ -40,8 +40,9 @@ impl Welt {
         let f = self.feier.as_ref()?;
         Some((f, f.dinge.iter().find(|a| a.was == Festding::Grossfeuer)?))
     }
+    /// Also before it is lit: whoever dances there when the torch comes would stand in the flames.
     pub(crate) fn zu_heiss(&self, o: Ort) -> bool {
-        self.holzstoss().is_some_and(|(f, a)| abstand(a.ort, o) < HITZE && f.feuer.is_some())
+        self.holzstoss().is_some_and(|(_, a)| abstand(a.ort, o) < HITZE)
     }
     /// On the square: where most room is left between everything else that stands there, and not behind everybody's back.
     pub(crate) fn feuerplatz(&self, markt: &crate::Bau, dinge: &[Aufbau]) -> Ort {

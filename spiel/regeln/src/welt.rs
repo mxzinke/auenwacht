@@ -501,9 +501,12 @@ pub struct Welt {
     pub beistand: Vec<u32>,
     #[serde(default)]
     pub muhme: Option<crate::beistand::Muhme>,
-    /// Until then burying goes before all work.
+    /// What has already come by itself or by hand, see `folgt`: nobody puts it up a second time.
     #[serde(default)]
-    pub begraben: f64,
+    pub gefolgt: Vec<crate::Art>,
+    /// The winter would be too long for the wood that is here: until spring none of it is sold.
+    #[serde(default)]
+    pub holz_bleibt: bool,
     #[serde(default)]
     pub herren: crate::herren::Herren,
     #[serde(default)]

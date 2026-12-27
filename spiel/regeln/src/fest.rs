@@ -663,6 +663,10 @@ impl Welt {
                     p.push_back(Tun::Renn(o));
                 }
             }
+            // No way round: then at least away from the heat.
+            if self.zu_heiss(m.ort) && !p.iter().any(|t| matches!(t, Tun::Renn(_))) {
+                p.push_back(Tun::Renn(ort));
+            }
             p.push_back(Tun::Schau(platz));
             p.push_back(tu([Haltung::Spielen, Haltung::Tanzen, Haltung::Lachen][self.zufall.unter(3)], 5.));
             return;

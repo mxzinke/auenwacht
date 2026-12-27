@@ -95,7 +95,7 @@ impl Werk {
         for a in an {
             let hell = s.modus == Modus::Bau(a);
             let mut k = self.bauknopf(welt, a, 60., hell, Wunsch::Modus(if hell { Modus::Schau } else { Modus::Bau(a) }));
-            if !welt.bauten.iter().any(|x| x.art == a) {
+            if !welt.bauten.iter().any(|x| x.art == a) && !welt.kommt_von_allein(a) {
                 leuchte(&mut k);
             }
             z.add_child(&k);
@@ -262,6 +262,10 @@ impl Werk {
                 t.add_child(&z);
             }
             k.add_child(&self.knopf(bild("knopf", "zuerst"), 48., welt.zuerst == Some(id), "Diese Baustelle zuerst", Wunsch::Tu(Befehl::Zuerst(id))));
+            // Nobody chose this place: it goes into the hand, and where it is put down it stays.
+            if b.weicht() {
+                k.add_child(&self.knopf(bild("knopf", "rechts"), 48., s.modus == Modus::Bau(b.art), "Lieber woanders hinstellen", rat::baue(b.art)));
+            }
             k.add_child(&self.luft());
             k.add_child(&self.knopf(bild("knopf", "abriss"), 48., false, "Bau absagen und Holz retten", Wunsch::Abriss(id)));
             t.add_child(&k);

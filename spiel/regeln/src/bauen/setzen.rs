@@ -51,6 +51,7 @@ impl Welt {
             gespann: None,
             pflege: 0,
             kirche: None,
+            selbst: false,
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.

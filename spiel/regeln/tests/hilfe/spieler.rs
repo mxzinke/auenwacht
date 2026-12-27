@@ -358,9 +358,6 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
         w.befehl(Befehl::Zuerst(b)).unwrap();
     }
     let warnt = suche.hacker.is_some_and(|h| h.1) && w.jahresgang() > 0.375;
-    if warnt && w.vorsorge() == Some(not::Vorsorge::Behalten) {
-        w.befehl(Befehl::Kerbe(Ware::Brennholz, None)).unwrap();
-    }
     if let Some(not::Vorsorge::Hand(b)) = w.vorsorge().filter(|_| warnt) {
         let frei = w
             .dorf()
