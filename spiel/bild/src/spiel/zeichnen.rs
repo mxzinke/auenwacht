@@ -510,7 +510,15 @@ impl Spiel {
                 }
             }
         }
-        for (id, a) in self.frage.map(|f| (f.0, puls)).into_iter().chain(welt.widerruf().map(|w| (w.0, 0.5))) {
+        // Under the axe a house shows its red frame before the first click.
+        let axt = match self.modus {
+            Modus::Abriss => match self.treffer(t) {
+                Wahl::Bau(id) if welt.reissbar(id) && self.frage.is_none_or(|f| f.0 != id) => Some((id, 0.95)),
+                _ => None,
+            },
+            _ => None,
+        };
+        for (id, a) in self.frage.map(|f| (f.0, puls)).into_iter().chain(axt).chain(welt.widerruf().map(|w| (w.0, 0.5))) {
             if let Some(b) = welt.bau(id) {
                 t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.4), Color { a, ..ROT });
             }
