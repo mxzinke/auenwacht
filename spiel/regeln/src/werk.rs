@@ -42,8 +42,8 @@ pub const LEERFASS: (Ort, Ort) = ([-1.3, 0.28], [-1.95, 0.28]);
 /// Where the salter turns to the open tub, and where the small casks stand beside it that he fills out of it.
 pub const LAKE: (Ort, Ort) = ([-0.42, 0.4], [-1.28, 0.4]);
 pub const FAESSCHEN: Ort = [-0.93, -0.18];
-/// So long he bends down until the basket stands on the table.
-pub const AUF_DEN_TISCH: f32 = 0.2;
+/// So long it takes until the basket or the sack stands on the table.
+pub const AUF_DEN_TISCH: f32 = 0.45;
 /// The miller at the end of the slide, and the sack under it.
 pub const SACKPLATZ: (Ort, Ort) = ([2.93, 2.29], [3.29, 1.66]);
 /// Before the door of the tavern, where it gets swept.
