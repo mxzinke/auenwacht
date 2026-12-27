@@ -56,7 +56,6 @@ Aufwand: Während des Auftritts ruht die 3D-Welt. Das Gemälde kostet in 2560x16
 
 ## Offen
 - Alle sechs `titel*`-Bilder und `auftritt.json` zeigen die Stadt vom 27.12. mittags, mit den neuen Wohnhäusern, dem Lager und den Laternen. Jedes Element, das danach Häuser, Burg, Bäume oder Boden ändert, macht sie alt. Vorschlag: `werkzeug/titelbild` einmal ganz am Ende rufen, nach dem letzten Einfügen.
-- Kamine im Dorf (`haeuser.rs`, `haeuser/rauch.rs`): Wer hinsieht, findet die ganze Fahne statt des ersten Wölkchens, sonst wäre der Rauch beim Überblenden für Sekunden weg. Zweig `element/feuer-rauch` löst dasselbe selbst. Beim Zusammenführen dessen Fassung nehmen und danach »gemalt« mit »echt« vergleichen.
 - Hinter Dachkanten sieht man in den ersten acht Sekunden doppelte Dinge (ein Fensterladen, ein Blumentopf, die Hühnerleiter links). Vorschlag: eine zweite Aufnahme, in der die vordersten Häuser fehlen.
 - Der gemalte Rauch ist dünner als der echte, beim Überblenden wird die Fahne breiter.
 - Fahnen an der Burg stehen im Gemälde still, in der echten Stadt wehen sie. Man sieht sie dort nur wenige Punkte groß. Vorschlag: wie die Bäume über eine Aufnahme ohne Fahnen, dafür bräuchten sie einen eigenen Shader statt `haus`.
