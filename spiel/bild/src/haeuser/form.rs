@@ -340,7 +340,7 @@ pub(super) fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
     h.iter().for_each(|h| s.write_i32(*h));
     s.finish() | 1 << 63
 }
-pub(super) fn zart(a: Art) -> Option<zimmerei::Art> {
+pub(crate) fn zart(a: Art) -> Option<zimmerei::Art> {
     use zimmerei::Art as Z;
     Some(match a {
         Art::Burg => Z::Burg,

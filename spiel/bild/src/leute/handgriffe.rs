@@ -79,6 +79,7 @@ pub(super) fn laut(m: &Mensch) -> &'static str {
         Haltung::Abschrecken => "zisch",
         Haltung::Einmaischen => "dreschen",
         Haltung::Abfuellen => "kelle",
+        Haltung::Brechen if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Abtragen(_)))) => "abbruch",
         Haltung::Brechen => "fels",
         Haltung::Haspeln => "haspel",
         Haltung::Dreschen => "flegel",

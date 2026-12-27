@@ -12,8 +12,8 @@ use crate::strasse::{Decke, naechster};
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
-use serde::{Deserialize, Serialize};
 pub use geruest::{Geruest, LAGEN};
+use serde::{Deserialize, Serialize};
 pub use stand::{Rezept, WAFFENREZEPT};
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -111,8 +111,10 @@ pub struct Bau {
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
-/// Until then they only dig.
+/// Until then it is easily given up again.
 pub(crate) const GRUBE: f32 = 0.14;
+/// Until then they dig: the lowest stones lie from there on.
+pub const GRABEN: f32 = 0.085;
 impl Bau {
     /// Whether this good leaves the house as its work.
     pub fn macht(&self, w: Ware) -> bool {

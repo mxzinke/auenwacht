@@ -114,6 +114,184 @@ pub fn geruest(w: &mut Werk, bau: &mut Bau, tor: bool, turm: bool) {
         w.kranz(f + 0.012, Tuch, HOLZ * 0.6, m, &[(0., 0.), (0.12, 0.), (0.16, 0.26), (0.14, 0.26), (0.12, 0.17), (0., 0.19)], if w.nah { 9 } else { 5 });
     });
 }
+/// The trench for the footing, and the earth thrown inwards out of it. It lies on level ground, the slope comes later.
+pub fn grube(w: &mut Werk, b: f32, [hinten, vorn]: [f32; 2]) {
+    // How far inside the line, how high, and how dark.
+    const PROFIL: [(f32, f32, f32); 9] = [
+        (-0.42, 0.01, 0.9),
+        (-0.2, 0.09, 1.),
+        (-0.05, 0.1, 0.85),
+        (0.02, 0.025, 0.3),
+        (0.42, 0.025, 0.24),
+        (0.5, 0.12, 0.7),
+        (0.92, 0.42, 1.05),
+        (1.24, 0.3, 1.),
+        (1.72, 0.01, 0.9),
+    ];
+    let je = if w.nah { 0.42 } else { 1.7 };
+    let (halb, tief, mitte) = (b / 2., (vorn - hinten) / 2., (vorn + hinten) / 2.);
+    let ecken = [[-1., 1.], [1., 1.], [1., -1.], [-1., -1.]];
+    let rund = (4. * (halb + tief)).max(1.);
+    let mut weg = 0.;
+    for s in 0..4 {
+        let (a, z) = (ecken[s], ecken[(s + 1) % 4]);
+        let lang = 2. * if s % 2 == 0 { halb } else { tief };
+        let n = (lang / je).ceil() as usize;
+        let ort = |k: usize, (d, h, _): (f32, f32, f32)| {
+            let t = k as f32 / n as f32;
+            // Nobody throws earth in a straight line. The corners meet.
+            let u = (weg + t * lang) % rund;
+            let wellig = (u * 2.1).sin() * 0.5 + (u * 4.7 + 1.).sin() * 0.3 + (u * 9.3 + 2.).sin() * 0.2;
+            let hoch = if h > 0.05 { h * (1. + 0.42 * wellig) } else { h };
+            let d = d + 0.09 * wellig * if d > 0.45 || d < -0.1 { 1. } else { 0.3 };
+            let p = |i: usize| (a[i] + (z[i] - a[i]) * t) * if i == 0 { halb - d } else { tief - d };
+            V(p(0), hoch, mitte + p(1))
+        };
+        for k in 0..n {
+            let f = 0.02 + 0.93 * (weg + k as f32 / n as f32 * lang) / rund;
+            for q in PROFIL.windows(2) {
+                let ton = |k: usize, t: f32| BODEN * (1.1 * t * (1. + 0.1 * (k as f32 * 2.3 + t * 9.).sin()));
+                let toene = [ton(k, q[0].2), ton(k + 1, q[0].2), ton(k + 1, q[1].2), ton(k, q[1].2)];
+                w.flaeche(f, Erde, V(1., 1., 1.), &[ort(k, q[0]), ort(k + 1, q[0]), ort(k + 1, q[1]), ort(k, q[1])]);
+                w.toene(Erde, &toene);
+            }
+        }
+        weg += lang;
+    }
+    if w.nah {
+        // Stones among it.
+        for _ in 0..14 {
+            let (s, t) = (w.los.zw(0., 4.) as usize % 4, w.los.zw(0.08, 0.92));
+            let d = w.los.zw(0.75, 1.3);
+            let (a, z) = (ecken[s], ecken[(s + 1) % 4]);
+            let p = |i: usize| (a[i] + (z[i] - a[i]) * t) * if i == 0 { halb - d } else { tief - d };
+            let (r, c) = (w.los.zw(0.05, 0.11), STEIN * w.los.zw(0.8, 1.2));
+            let m = V(p(0), 0.34 - (d - 1.).abs() * 0.3, mitte + p(1));
+            w.kranz(0.3 + 0.16 * s as f32, Bruchstein, c, m, &[(0., -r), (r, -r * 0.4), (r * 0.9, r * 0.4), (0., r * 0.8)], 6);
+        }
+    }
+}
+/// Plaster, stones, broken tiles and splintered beams, the higher the more of the house is down. `boden`: its floor, as long as
+/// that is there the heap lies on it.
+pub fn schutt(w: &mut Werk, b: f32, t: f32, boden: f32) {
+    let auf = |a: f32, r: f32, gross: f32| {
+        let k = 0.44 * (1. + 0.09 * (3. * a + 1.).sin() + 0.06 * (5. * a).cos()) * r * gross.sqrt();
+        let (x, z) = (a.sin() * k * b, a.cos() * k * t);
+        let wellig = (x * 2.3 + z).sin() + (z * 2.9 - x * 1.3 + 2.).sin() + 0.6 * (x * 5.1 + 1.).sin() * (z * 4.3).cos();
+        V(x, (boden + (0.12 * b.min(t)).min(0.9) * gross) * (1. - r * r).powf(0.8) * (1. + 0.09 * wellig) - 0.02, z)
+    };
+    // One mound over the other: each hides the one before.
+    const LAGEN: [(f32, f32); 4] = [(0.06, 0.3), (0.3, 0.55), (0.55, 0.78), (0.8, 1.)];
+    let gross = |f: f32| LAGEN.iter().rev().find(|l| l.0 <= f).map_or(0.3, |l| l.1);
+    let (n, m) = if w.nah { (26, 7) } else { (11, 3) };
+    for (f, gross) in LAGEN {
+        for i in 0..m {
+            for k in 0..n {
+                let p = |k: usize, i: usize| auf((k % n) as f32 * std::f32::consts::TAU / n as f32, 1. - i as f32 / m as f32, gross);
+                let ton = |k: usize, i: usize| V(1.02, 0.77, 0.55) * (0.82 + 0.26 * ((k % n) as f32 * 3.7 + i as f32 * 2.1).sin());
+                let ecken = [(k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1)];
+                let ecken = &ecken[..if i + 1 < m { 4 } else { 3 }];
+                let orte: Vec<_> = ecken.iter().map(|&(k, i)| p(k, i)).collect();
+                let weich: Vec<_> = ecken.iter().map(|&(k, i)| if i >= m { Y } else { (p(k + 1, i) - p(k + n - 1, i)).kreuz(p(k, i + 1) - p(k, i.max(1) - 1)).eins() }).collect();
+                w.gebogen(f, Erde, STEIN, &orte, &weich, 0.);
+                w.toene(Erde, &ecken.iter().map(|&(k, i)| ton(k, i)).collect::<Vec<_>>());
+                w.bild(Erde, &orte.iter().map(|o| [o.0, -o.2]).collect::<Vec<_>>());
+            }
+        }
+    }
+    // On the heap, and what fell outside at the foot of the walls.
+    let zahl = (b * t * if w.nah { 5. } else { 0.5 }) as usize;
+    for i in 0..zahl {
+        let f = 0.12 + 0.85 * i as f32 / zahl as f32;
+        let (a, r) = (w.los.zw(0., std::f32::consts::TAU), w.los.zw(0., 0.6).sqrt());
+        let p = if i % 3 == 0 {
+            let (weit, rand) = (w.los.zw(0.12, 0.75), a / std::f32::consts::TAU * 4.);
+            let (q, seite) = (2. * rand.fract() - 1., if (rand as usize) < 2 { 1. } else { -1. });
+            if rand as usize % 2 == 0 { V(q * b / 2., 0.03, seite * (t / 2. + weit)) } else { V(seite * (b / 2. + weit), 0.03, q * t / 2.) }
+        } else {
+            auf(a, r, gross(f)) + Y * 0.03
+        };
+        let (dreh, kipp) = (w.los.zw(0., 6.3), w.los.zw(-0.4, 0.4));
+        let x = V(dreh.cos() * kipp.cos(), kipp.sin(), dreh.sin() * kipp.cos());
+        let z = x.kreuz(Y).eins();
+        let y = z.kreuz(x);
+        let g = w.los.zw(0.75, 1.25);
+        match i % 7 {
+            0 | 1 => w.kasten(f, Bruchstein, STEIN * (1.7 - 0.7 * g), p, x * (0.15 * g), y * 0.085, z * (0.11 * g)),
+            2 => w.kasten(f, Putz, KALK * 0.7, p, x * (0.2 * g), y * 0.03, z * 0.14),
+            3..=5 => w.kasten(f, Bruchstein, V(1.05, 0.4, 0.25) * g, p, x * 0.1, y * 0.022, z * 0.08),
+            _ => w.brett(f, HOLZ * (0.7 * g), p - x * 0.45, p + x * (0.5 * g), 0.06),
+        }
+    }
+    // Beams stick out of it.
+    let zahl = (b * t / 5.) as usize;
+    for i in 0..zahl {
+        let f = 0.2 + 0.75 * i as f32 / zahl as f32;
+        let (a, r, quer, steil, lang) = (w.los.zw(0., std::f32::consts::TAU), w.los.zw(0.1, 0.65), w.los.zw(0., 6.3), w.los.zw(0.08, 0.55), w.los.zw(0.8, 1.7));
+        let (p, c) = (auf(a, r, gross(f)), EICHE * w.los.zw(0.9, 1.5));
+        let d = V(quer.cos() * steil.cos(), steil.sin(), quer.sin() * steil.cos());
+        let kopf = p + d * lang;
+        w.balken(f, Balken, c, p - d * 0.7, kopf, 0.17, 0.15);
+        if w.nah {
+            // Broken, not sawn.
+            for j in [-1., 0., 1.] {
+                w.balken(f, Brett, HOLZ * 1.3, kopf - d * 0.05 + X * (0.04 * j), kopf + d * (0.16 + 0.07 * j) + X * (0.05 * j), 0.035, 0.05);
+            }
+        }
+    }
+}
+/// What the fire has eaten out of a roof. It lies on the slope: up is away from the roof, +z down to the eaves.
+pub fn brandloch(w: &mut Werk) {
+    const SCHWARZ: V = V(0.012, 0.01, 0.01);
+    const KOHLE: V = V(0.06, 0.045, 0.04);
+    let n = 17;
+    let rand: Vec<f32> = (0..n).map(|_| w.los.zw(0.8, 1.12)).collect();
+    for (j, gross) in [0.45, 0.75, 1.].into_iter().enumerate() {
+        let f = 0.1 + 0.3 * j as f32;
+        let p = |k: usize, r: f32, y: f32| {
+            let v = kreis(k as f32 * std::f32::consts::TAU / n as f32);
+            V(v.0 * rand[k % n] * gross * r * 1.12, y, v.2 * rand[k % n] * gross * r * 0.95)
+        };
+        for k in 0..n {
+            w.flaeche(f, Erde, SCHWARZ, &[V(0., 0.1 + 0.004 * j as f32, 0.), p(k + 1, 1., 0.1 + 0.004 * j as f32), p(k, 1., 0.1 + 0.004 * j as f32)]);
+            // What is left of the covering round it, charred and bent up.
+            let (a, b) = (p(k, 0.93, 0.13), p(k + 1, 0.93, 0.13));
+            let m = (a + b) * 0.5;
+            let aus = V(m.0, 0., m.2).eins();
+            let (lang, hebt, c) = (w.los.zw(0.1, 0.2), w.los.zw(-0.02, 0.1), KOHLE * w.los.zw(0.6, 1.6));
+            w.kasten(f, Brett, c, m + aus * (lang - 0.04), aus.kreuz(Y) * ((b - a).lang() * 0.56), Y * 0.018, aus * lang - Y * hebt);
+        }
+        // Rafters down the slope, laths across: burnt through, and the more of them the larger it is.
+        for i in -1..=1 {
+            let x = i as f32 * 0.62 * gross + 0.05;
+            let halb = (1. - (x / (1.1 * gross)).powi(2)).max(0.05).sqrt() * 0.95 * gross;
+            let bis = if i == 0 && j > 0 { w.los.zw(-0.3, 0.1) } else { halb };
+            let c = KOHLE * w.los.zw(0.8, 1.5);
+            w.balken(f + 0.02, Balken, c, V(x, 0.1, -halb), V(x + 0.03, 0.09, bis), 0.09, 0.12);
+        }
+        for i in -2..=2 {
+            let z = i as f32 * 0.34 * gross;
+            let halb = (1. - (z / gross).powi(2)).max(0.05).sqrt() * gross;
+            let (von, bis) = if i % 2 == 0 { (-halb, w.los.zw(-0.3, 0.2) * gross) } else { (w.los.zw(-0.2, 0.3) * gross, halb) };
+            let c = KOHLE * w.los.zw(0.7, 1.4);
+            w.balken(f + 0.03, Balken, c, V(von, 0.15, z), V(bis, 0.14 - if i % 2 == 0 { 0. } else { 0.05 }, z + 0.03), 0.035, 0.055);
+        }
+    }
+}
+/// New boards over it, from the eaves upwards.
+pub fn flicken(w: &mut Werk) {
+    for i in 0..9 {
+        let (z, schief, lang) = (1.02 - 0.245 * i as f32, w.los.zw(-0.035, 0.035), w.los.zw(1.22, 1.45));
+        let c = HOLZ * w.los.zw(1.1, 1.6);
+        let (m, x) = (V(w.los.zw(-0.12, 0.12), 0.2, z), V(1., 0., schief));
+        w.kasten((i as f32 + 0.5) / 9., Brett, c, m, x * lang, V(0., 0.02, -0.004), V(-schief * 0.13, 0.03, 0.13));
+        if w.nah {
+            for r in [-0.7, 0.7] {
+                w.kasten((i as f32 + 0.5) / 9., Eisen, METALL, m + V(r, 0.022, r * schief), X * 0.014, Y * 0.008, Z * 0.014);
+            }
+        }
+    }
+}
 pub fn kran(w: &mut Werk, bau: &mut Bau) {
     let m = X * 1.361;
     let kopf = V(-2.123, 6.677, 0.);

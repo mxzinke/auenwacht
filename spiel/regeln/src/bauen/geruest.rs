@@ -1,6 +1,6 @@
 //! The scaffold at a site: where it stands, how high its boards are, and where one climbs it. The picture asks here as well.
 use super::{Art, Art::*, Bau};
-use crate::{Ort, Welt};
+use crate::{Ort, Welt, abstand};
 use std::f32::consts::PI;
 
 /// Which sites get one, and how far its middle stands from theirs: behind the house, or before a wall that grows to stone.
@@ -56,14 +56,17 @@ impl Bau {
     pub fn geruest(&self) -> Option<Geruest> {
         let &(_, z, turm) = GERUESTE.iter().find(|g| g.0 == self.art)?;
         let von = if self.wehr.is_some() { 0.04 } else { STEHT[0] };
+        let ort = self.welt([0., z]);
+        // It makes room for the ladder of the roofer, where that stands behind the house.
+        let bis = if self.dach.as_ref().is_some_and(|d| abstand(d.fuss, ort) < 3.6) { STEHT[1].min(BELEGT[1] - 0.03) } else { STEHT[1] };
         // A palisade is put up from the ground.
-        if self.abriss || !(von..STEHT[1]).contains(&self.fortschritt) || self.wehr.is_some() && self.stufe == 0 {
+        if self.abriss || !(von..bis).contains(&self.fortschritt) || self.wehr.is_some() && self.stufe == 0 {
             return None;
         }
         // Up with the wall: a tower is as high as its masons have got, a house has two floors.
         let hoch = (self.fortschritt - BELEGT[0]) / (BELEGT[1] - BELEGT[0]) * if turm { 4. } else { 2.4 };
         let boden = LAGEN[(hoch.max(0.) as usize).min(if turm { 3 } else { 1 })];
-        Some(Geruest { ort: self.welt([0., z]), dreh: self.dreh + if z < 0. { PI } else { 0. }, turm, boden })
+        Some(Geruest { ort, dreh: self.dreh + if z < 0. { PI } else { 0. }, turm, boden })
     }
 }
 impl Welt {
