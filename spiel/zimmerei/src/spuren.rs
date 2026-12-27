@@ -584,9 +584,19 @@ fn baue(w: &mut Werk, was: Spur) {
             w.brett(0.5, EICHE, V(-0.85, 0.42, 0.3), V(0.62, 0.3, 0.3), 0.1);
             w.kasten(0.7, Eisen, METALL * 4., V(0.42, 0.13, 0.3), V(0.2, 0.09, 0.03), V(-0.07, 0.13, 0.04), Z * 0.02);
             for r in [-1., 1.] {
-                stab(w, HOLZ, V(0.35, 0.18, 0.3 + 0.05 * r), V(1.02, 0.92, 0.3 + 0.2 * r), 0.028);
+                stab(w, HOLZ, V(0.45, 0.29, 0.3 + 0.045 * r), V(1.02, 0.92, 0.3 + 0.2 * r), 0.028);
             }
             w.brett(0.6, HOLZ, V(0.76, 0.61, 0.17), V(0.76, 0.61, 0.43), 0.04);
+            // The knife that cuts the sod before the share, the post that carries it, and the board that turns the sod over.
+            w.kasten(0.7, Eisen, METALL * 4., V(-0.13, 0.27, 0.3), V(-0.02, 0.27, 0.0), V(0.035, 0.005, 0.0), Z * 0.011);
+            w.brett(0.6, EICHE, V(0.36, 0.1, 0.3), V(0.32, 0.36, 0.3), 0.07);
+            let brett = |t: f32, h: f32| V(0.25 + 0.52 * t, 0.07 + h * (0.27 + 0.08 * t), 0.335 + t * t * (0.10 + 0.17 * h));
+            let n = if w.nah { 5 } else { 2 };
+            for i in 0..n {
+                let (a, b) = (i as f32 / n as f32, (i + 1) as f32 / n as f32);
+                w.flaeche(0.6, Brett, HOLZ, &[brett(a, 0.), brett(b, 0.), brett(b, 1.), brett(a, 1.)]);
+                w.flaeche(0.6, Brett, HOLZ * 0.8, &[brett(a, 1.), brett(b, 1.), brett(b, 0.), brett(a, 0.)]);
+            }
             for r in [-1., 1.] {
                 w.rund(0.8, Balken, HOLZ, V(-0.72, 0.21, 0.3 + 0.2 * r - 0.025), V(-0.72, 0.21, 0.3 + 0.2 * r + 0.025), 0.21);
             }
