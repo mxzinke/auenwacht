@@ -610,7 +610,7 @@ impl Haeuser {
                     l.set_visible(an);
                 }
             }
-            if let Some(kb) = &b.kirche {
+            if b.kirche.is_some() {
                 // Its ground is dug level under it.
                 let y = boden(welt, b.art, b.ort, b.dreh);
                 if b.stufe == 0 && h.lage.origin.y != y {
