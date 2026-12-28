@@ -289,6 +289,8 @@ pub struct Leute {
     ramme: [Option<(regeln::Ort, f32, f32)>; 2],
     anteil: f32,
     raender: [Option<Gd<ShaderMaterial>>; 3],
+    /// For looking at them: everybody in the colour of this lord.
+    pub probe_rock: Option<u8>,
     /// Nobody sits down in wet grass.
     pub nass: bool,
     /// How hard it rains.
@@ -367,6 +369,7 @@ impl Leute {
             stellt: [None, None],
             ramme: [None; 2],
             anteil: 0.,
+            probe_rock: None,
             nass: false,
             regen: 0.,
             schnee: false,

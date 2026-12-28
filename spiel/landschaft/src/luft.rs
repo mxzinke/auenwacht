@@ -4,10 +4,7 @@ use crate::{
     stoff,
     wald::{ort, satz},
 };
-use godot::{
-    classes::MultiMesh,
-    prelude::*,
-};
+use godot::{classes::MultiMesh, prelude::*};
 use regeln::{Welt, Zufall, natur::Natur};
 use std::collections::BTreeSet;
 
@@ -64,9 +61,10 @@ impl Luft {
         }
         let mut ufer = Vec::new();
         let mut tal = Vec::new();
-        let n = crate::karte::weite(&welt.land);
+        let gegend = crate::karte::Gegend::von(&welt.land);
+        let n = gegend.n;
         for i in 0..n * n {
-            let [x, z] = crate::karte::mitte(n, i);
+            let [x, z] = gegend.ort(i);
             let h = welt.land.y([x, z]);
             if (-0.68..0.42).contains(&h) {
                 ufer.push(Vector3::new(x, h.max(0.), z));

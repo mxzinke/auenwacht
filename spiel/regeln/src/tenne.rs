@@ -136,7 +136,7 @@ impl Welt {
     /// The next thing to do in the yard.
     pub(crate) fn hoftag(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         // On market day whoever is free belongs on the square.
-        if m.wer == Wer::Kind || m.traegt.is_some() || m.arbeit.is_none() && self.markttag() {
+        if m.wer == Wer::Kind || m.traegt.is_some() || m.arbeit.is_none() && self.fremder_markt() {
             return false;
         }
         let Some(b) = self.eigener_hof(m).cloned() else { return false };
@@ -178,7 +178,7 @@ impl Welt {
     }
     /// Nothing else to do: then the yard is swept, the hay is turned, or the hens get another handful.
     pub(crate) fn hofrunde(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.traegt.is_some() || self.markttag() || self.himmel().faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
+        if m.wer == Wer::Kind || m.traegt.is_some() || self.fremder_markt() || self.himmel().faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
             return false;
         }
         let Some(b) = self.eigener_hof(m) else { return false };

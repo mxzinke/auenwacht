@@ -172,9 +172,13 @@ impl Welt {
             Rolle::Haendler(id) => return self.haendler_plan(m, id),
             Rolle::Raeuber(id) => return self.raeuber_plan(m, id),
             Rolle::Fremder => return self.fremder_plan(m),
+            Rolle::Nachbar(h) => return self.nachbar_plan(m, h),
             Rolle::Dorf => {}
         }
         if self.muhme.is_some() && m.traegt.is_none() && self.zur_muhme(m, &mut p) {
+            return p;
+        }
+        if m.rotte.is_some() && self.rotten_plan(m, &mut p) {
             return p;
         }
         // The horn: the load down, then off. Supper has to wait.
@@ -325,7 +329,8 @@ impl Welt {
         // Everybody has a while off to go to the market.
         // Carters see to the dealers first and buy for themselves in the afternoon.
         let ab = if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art.weise(), Weise::Fuhre)) { 13. } else { 9.2 };
-        if self.markttag()
+        // On a day without a stranger's wagon each goes only now and then.
+        if (self.fremder_markt() || (m.id + self.tag()).is_multiple_of(crate::markt::SPANNE))
             && m.fuhre == Fuhre::Hand
             && m.tagwerk.markt < if self.markt_trocken() { 3 } else { 2 }
             && (ab + (m.id * 5 % 13) as f32 * if ab > 10. { 0.15 } else { 0.4 }..15.6).contains(&h)
@@ -413,7 +418,7 @@ impl Welt {
         let vorrat = if self.jahreszeit() >= 2 { 5 } else { 3 };
         let mut wunsch: Vec<Ware> = vec![];
         // On market day the basket waits for the stalls, as long as there is supper in the house.
-        let wartet = self.markttag() && (6. ..15.).contains(&self.stunde()) && essen >= viele && self.staende.iter().any(|s| s.ware.essbar());
+        let wartet = self.fremder_markt() && (6. ..15.).contains(&self.stunde()) && essen >= viele && self.staende.iter().any(|s| s.ware.essbar());
         if essen < 3 * viele && !wartet {
             // What spoils comes first, unless it was on the table twice already.
             let zuletzt = self.haushalt(m.haushalt).and_then(|h| h.speisen.last().copied().filter(|w| w.haltbar().is_none() || h.speisen.iter().rev().nth(1) == Some(w)));

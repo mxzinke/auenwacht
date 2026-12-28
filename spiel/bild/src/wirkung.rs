@@ -5,7 +5,7 @@ use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::particle_process_material::Parameter as P;
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::{Land, Welt};
+use regeln::Welt;
 
 // Shared with flug.gdshader and stieben.gdshader.
 enum Staub {
@@ -497,7 +497,7 @@ impl Wirkung {
     /// What a hard step or a fall throws up: dust, or water and snow where it lies.
     fn wirbel(&mut self, welt: &Welt, o: Vector3, blick: f32, zahl: u32, wucht: f32) {
         // Grass holds the ground together: over a meadow hangs no cloud.
-        let wiese = !welt.land.trampelpfad([o.x, o.z]) && Land::feld([o.x, o.z]).is_some_and(|f| welt.land.belag[f] == 0);
+        let wiese = !welt.land.trampelpfad([o.x, o.z]) && landschaft::karte::Gegend::von(&welt.land).feld([o.x, o.z]).is_some_and(|f| welt.land.belag[f] == 0);
         let [nass, schnee] = self.boden;
         for i in 0..zahl {
             let w = blick + (i as f32 / zahl as f32 - 0.5) * if zahl > 6 { 6.28 } else { 2.4 } + 0.5 * (self.z() - 0.5);
@@ -588,6 +588,18 @@ impl Wirkung {
                 "fels" => {
                     self.wirf("splitter", vor(0.92, 0.6), s.blick + PI);
                     self.wirf("steinstaub", vor(0.88, 0.56), s.blick + PI);
+                }
+                // Plaster and splinters come down from higher up.
+                "abbruch" => {
+                    self.wirf("steinstaub", vor(0.88, 0.7), s.blick + PI);
+                    let hoch = 0.2 + self.z();
+                    self.wirf("spreissel", vor(1., hoch), s.blick + PI);
+                    for _ in 0..5 {
+                        let (quer, hoch) = (1.6 * (self.z() - 0.5), 0.9 + 1.5 * self.z());
+                        let p = vor(1.05, hoch) + Vector3::new(s.blick.cos(), 0., -s.blick.sin()) * quer;
+                        let v = Vector3::new(-s.blick.sin() * 0.35, -0.5, -s.blick.cos() * 0.35);
+                        self.sende(Staub::Kampf, p, v, 1.5, 0.45);
+                    }
                 }
                 "zisch" => {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);

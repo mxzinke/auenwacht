@@ -38,7 +38,7 @@ impl Kurbel {
 impl Welt {
     /// The fields round the well of a market are closed: the last step leads in from the open one beside it.
     pub(crate) fn an_die_kurbel(&self, k: &Kurbel) -> bool {
-        self.karte.nah(k.stand).is_some_and(|f| crate::abstand(crate::Land::ort(f), k.stand) < 1.4)
+        self.karte.nah(k.stand).is_some_and(|f| crate::abstand(self.land.ort(f), k.stand) < 1.4)
     }
     /// All that are there: the one of the village, then those of the markets.
     pub fn kurbeln(&self) -> impl Iterator<Item = Kurbel> + '_ {

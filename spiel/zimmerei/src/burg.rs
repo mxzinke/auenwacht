@@ -764,10 +764,11 @@ fn tor(w: &mut Werk, bau: &mut Bau, stufe: u8) {
 /// The half-timbered room over a gate, `b` wide and `t` deep. Its roof spans from tower to tower.
 pub fn torstube(w: &mut Werk, m: V, b: f32, t: f32, lang: f32) {
     let h = 1.62;
+    let Farben { laden, putz, dach: (stoff, farbe), .. } = w.farben;
     let feld = b / 5.;
     for s in [1., -1.] {
         w.lokal(m + Z * (s * t * 0.5), X * s, |w| {
-            w.tafel(0.6, Putz, HONIG, Y * (h * 0.5), X * (b * 0.5), Y * (h * 0.5));
+            w.tafel(0.6, Putz, putz, Y * (h * 0.5), X * (b * 0.5), Y * (h * 0.5));
             for (u, o) in [(0., 0.18), (h - 0.16, h)] {
                 w.block(if u == 0. { 0.43 } else { 0.445 }, Balken, EICHE, Y * ((u + o) * 0.5) + Z * 0.02, V(b, o - u, 0.2));
             }
@@ -777,7 +778,7 @@ pub fn torstube(w: &mut Werk, m: V, b: f32, t: f32, lang: f32) {
             for i in [-1.5f32, -0.5, 0.5, 1.5] {
                 let x = i * feld;
                 if i.abs() < 1. {
-                    turm::fenster(w, V(x, 0.46, 0.01), feld * 0.56, 0.88, BLAUHOLZ);
+                    turm::fenster(w, V(x, 0.46, 0.01), feld * 0.56, 0.88, laden);
                 } else {
                     w.balken(0.459, Balken, EICHE, V(x - i.signum() * feld * 0.4, 0.2, 0.02), V(x + i.signum() * feld * 0.4, h - 0.18, 0.02), 0.13, 0.13);
                 }
@@ -787,7 +788,7 @@ pub fn torstube(w: &mut Werk, m: V, b: f32, t: f32, lang: f32) {
     w.lokal(m, Z, |w| {
         w.block(0.446, Balken, EICHE, Y * (h - 0.08), V(t, 0.16, 0.2));
         w.pfahl(0.448, Y * h, t * 0.51, 0.15);
-        dach::dach(w, t, lang, h, 1.02, Ziegel, ROT);
+        dach::dach(w, t, lang, h, 1.02, stoff, farbe);
     });
 }
 
@@ -1164,7 +1165,7 @@ fn zwickel(w: &mut Werk) {
 }
 
 /// Dressed steps before a wall at `z`, `hoch` altogether. As deep as those of the houses, so that the feet find them (`Bau::stufe`).
-fn stufen(w: &mut Werk, x: f32, z: f32, n: i32, hoch: f32, breit: f32) -> [f32; 4] {
+pub(super) fn stufen(w: &mut Werk, x: f32, z: f32, n: i32, hoch: f32, breit: f32) -> [f32; 4] {
     for j in 1..=n {
         let h = hoch * j as f32 / n as f32;
         w.block(0.193, Erde, WERKSTEIN * if j % 2 == 0 { 0.9 } else { 1. }, V(x, h * 0.5 - 0.05, z + 0.277 * (n - j) as f32 + 0.138), V(breit, h + 0.1, 0.282));

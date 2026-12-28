@@ -6,11 +6,13 @@ use regeln::bauen::{Bau, Betrieb, Lage, Weise};
 use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ware, Welt};
 
+mod handgriff;
 mod lehre;
 mod reihe;
 mod vorhaben;
 mod waren;
 mod wehr;
+pub use self::handgriff::{griffe, griffzeichen};
 pub use self::wehr::auf_dem_weg;
 use self::{reihe::*, wehr::*};
 pub use self::{vorhaben::*, waren::*};

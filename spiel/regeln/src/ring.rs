@@ -11,7 +11,6 @@ use crate::bauen::{Art, Art::*, Bau, Nein};
 use crate::leute::{Fuhre, Mensch};
 use crate::welt::Was;
 use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
-use dicht::{nahe, verbaut};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::f32::consts::FRAC_PI_2;

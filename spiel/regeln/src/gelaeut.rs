@@ -18,7 +18,7 @@ impl Welt {
     /// Opens the market and closes it, else noon and the end of the day. Those belong to the church once it has bells.
     fn gelaeut(&self) -> &'static [f32] {
         let kirche = self.kirche().is_some_and(|b| b.fertig());
-        match (self.markttag() && self.hat(Marktplatz), kirche) {
+        match (self.hat(Marktplatz), kirche) {
             (true, false) => &[8., 12., 17.],
             (true, true) => &[8., 17.],
             (false, false) => &[12., 18.],

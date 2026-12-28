@@ -1,6 +1,5 @@
 //! Land that was paid for becomes ours when our own people have staked it out: three pennants, carried there and rammed in.
 use crate::festbau::Festlast;
-use crate::land::Land;
 use crate::leute::{Haltung, Tun, Wirkung};
 use crate::welt::Was;
 use crate::{Ort, TAG, Welt, abstand};
@@ -38,9 +37,9 @@ impl Welt {
         let hin = self.karte.von_hier(burg);
         let mitte = self.land.gebiete[g].mitte;
         let frei = |f: usize| {
-            let p = Land::ort(f);
+            let p = self.land.ort(f);
             hin[f]
-                && p[0].abs().max(p[1].abs()) < 116.
+                && self.land.raster.zum_rand(p) > 12.
                 && self.karte.gut(p)
                 && self.land.gebiet(p) == g
                 && self.land.y(p) > 0.5
@@ -50,7 +49,7 @@ impl Welt {
                 && self.bauten.iter().all(|b| !b.drin(p, 2.5))
         };
         // Every third field is close enough.
-        let alle: Vec<Ort> = (0..hin.len()).filter(|f| f % crate::land::N % 3 == 0 && f / crate::land::N % 3 == 0 && frei(*f)).map(Land::ort).collect();
+        let alle: Vec<Ort> = (0..hin.len()).filter(|f| self.land.raster.xz(*f).iter().all(|k| k % 3 == 0) && frei(*f)).map(|f| self.land.ort(f)).collect();
         let rand: Vec<Ort> =
             alle.iter().copied().filter(|p| [[5., 0.], [-5., 0.], [0., 5.], [0., -5.]].iter().any(|d| self.land.gebiet([p[0] + d[0], p[1] + d[1]]) != g)).collect();
         // A pennant is there to be seen: every tree close by counts like a detour.

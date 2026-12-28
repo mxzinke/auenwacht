@@ -53,7 +53,7 @@ impl Welt {
                     for r in [26., 13.] {
                         let w = self.zufall.zwischen(0., 6.28);
                         let o = [v.ort[0] + r * w.sin(), v.ort[1] + r * w.cos()];
-                        if let Some(o) = self.karte.nah(o).map(crate::Land::ort) {
+                        if let Some(o) = self.karte.nah_ort(o) {
                             plan.extend([Tun::Geh(o), Tun::Tu(Haltung::Suchen, 4.5, Wirkung::Nichts)]);
                         }
                     }
@@ -348,8 +348,28 @@ impl Welt {
         let Some(alt) = self.wer(a).and_then(|m| self.haushalt(m.haushalt)).cloned() else { return };
         self.naechste += 1;
         let id = self.naechste;
-        // Two begin with nothing but a wish for a house.
-        let neu = Haushalt { id, haus: None, seit: self.tag(), zank: 0., versprechen: 0., abgewiesen: 0., koffer: false, trauer: 0., dank: 0.6, tuch: 0., bier: 0., ..alt };
+        // Two begin with a wish for a house and a part of what the parents have.
+        let beutel = alt.beutel / 3;
+        self.haushalte.iter_mut().filter(|h| h.id == alt.id).for_each(|h| h.beutel -= beutel);
+        let neu = Haushalt {
+            id,
+            haus: None,
+            seit: self.tag(),
+            zank: 0.,
+            versprechen: 0.,
+            abgewiesen: 0.,
+            koffer: false,
+            trauer: 0.,
+            dank: 0.6,
+            tuch: 0.,
+            bier: 0.,
+            beutel,
+            verdient: 0,
+            schuldet: 0,
+            saeumig: 0,
+            gestundet: 0,
+            ..alt
+        };
         self.haushalte.push(neu);
         for m in self.leute.iter_mut().filter(|m| m.id == a || m.id == z) {
             m.haushalt = id;

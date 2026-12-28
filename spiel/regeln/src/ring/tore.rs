@@ -1,7 +1,6 @@
 //! Gates and posterns, and who gets through.
 use super::{TORWEIT, Torzu, WEIT, mitte, zur_strecke, zwischen};
 use crate::bauen::{Art::*, Bau, Nein};
-use crate::land::Land;
 use crate::leute::{Fuhre, Haltung, Rolle};
 use crate::{Ort, Welt, abstand};
 
@@ -141,13 +140,13 @@ impl Welt {
             let innen = self.karte.erreicht(&w, self.bauten[0].tuer(), ziele[0]).0;
             let abseits = ziele.iter().filter_map(|&z| self.karte.nah_in(&ohne, z)).find(|&f| !innen[f] && !w[f]);
             let Some(f) = abseits else { break };
-            let dort = self.karte.erreicht(&w, Land::ort(f), ziele[0]).0;
+            let dort = self.karte.erreicht(&w, self.land.ort(f), ziele[0]).0;
             // The piece with us on one side and them on the other, an old door first.
-            let seite = |b: &Bau, s: f32, feld: &[bool]| (2..5).any(|r| Land::feld(b.welt([0., s * r as f32 * 0.6])).is_some_and(|f| feld[f]));
+            let seite = |b: &Bau, s: f32, feld: &[bool]| (2..5).any(|r| self.land.feld(b.welt([0., s * r as f32 * 0.6])).is_some_and(|f| feld[f]));
             let gut = |b: &&Bau| b.art == Mauer && b.haelt() && !b.wehr.as_ref().unwrap().pforte;
             let trennt = |b: &&Bau| gut(b) && (seite(b, 1., &innen) && seite(b, -1., &dort) || seite(b, -1., &innen) && seite(b, 1., &dort));
             let rand = |b: &&Bau| gut(b) && (seite(b, 1., &dort) || seite(b, -1., &dort));
-            let wert = |b: &&Bau| (!vorher.contains(&b.id), (abstand(b.ort, Land::ort(f)) * 10.) as u32);
+            let wert = |b: &&Bau| (!vorher.contains(&b.id), (abstand(b.ort, self.land.ort(f)) * 10.) as u32);
             let id = self.bauten.iter().filter(trennt).min_by_key(wert).or_else(|| self.bauten.iter().filter(rand).min_by_key(wert)).map(|b| b.id);
             let Some(id) = id else { break };
             self.bau_mut(id).unwrap().wehr.as_mut().unwrap().pforte = true;
@@ -161,7 +160,7 @@ impl Welt {
         }
     }
     pub fn drinnen(&self, p: Ort) -> bool {
-        self.ring.zu && Land::feld(p).is_some_and(|f| self.ring.innen[f])
+        self.ring.zu && self.land.feld(p).is_some_and(|f| self.ring.innen[f])
     }
     /// Gates open and shut by themselves, and for whoever knocks.
     pub(crate) fn tore_schritt(&mut self, dt: f32) {

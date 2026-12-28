@@ -1,7 +1,7 @@
 //! Whether people can live in a freshly thrown valley, and what there is plenty of.
 use crate::bauen::{Nein, STEGE};
 use crate::hof::PLATZ;
-use crate::{Art, Art::*, Land, N, Ort, Ware, Welt, abstand, tal::Talart};
+use crate::{Art, Art::*, Ort, Ware, Welt, abstand, tal::Talart};
 
 /// What one finds within reach of the first houses.
 #[derive(Clone, Debug, Default)]
@@ -55,7 +55,7 @@ impl Welt {
     /// Why nobody could live here, if so.
     pub fn unbewohnbar(&self) -> Option<&'static str> {
         let (l, k) = (&self.land, &self.karte);
-        let nah = |p: Ort, weit: f32| k.nah(p).is_some_and(|f| abstand(Land::ort(f), p) < weit);
+        let nah = |p: Ort, weit: f32| k.nah(p).is_some_and(|f| abstand(l.ort(f), p) < weit);
         let Some(ein) = l.wesen.einfahrt else { return None };
         let burg = self.bauten[0].tuer();
         if !nah(burg, 3.) || !self.bauten.iter().all(|b| nah(b.tuer(), 3.)) {
@@ -71,14 +71,14 @@ impl Welt {
             return Some("Straße krumm");
         }
         let tor = l.wesen.paesse.first().map_or(0., |w| *w);
-        let rand = (0..40).map(|k| [116. + 0.3 * k as f32, tor]).map(|[r, w]| [r * w.sin(), r * w.cos()]).filter(|p| Land::feld(*p).is_some()).last();
+        let rand = (0..40).map(|k| [116. + 0.3 * k as f32, tor]).map(|[r, w]| [r * w.sin(), r * w.cos()]).filter(|p| l.feld(*p).is_some()).last();
         if !rand.is_some_and(|p| nah(p, 9.) && k.suche(p, ein).is_some_and(|w| w.windows(2).map(|w| abstand(w[0], w[1])).sum::<f32>() < 90.)) {
             return Some("Pass zu");
         }
         // Everybody gets everywhere, wading if need be.
         let mut feld = vec![[0u32; 2]; l.gebiete.len()];
-        for f in (0..N * N).filter(|f| f % 2 == 0 && f / N % 2 == 0) {
-            let p = Land::ort(f);
+        for f in (0..l.felder()).filter(|&f| l.raster.xz(f).iter().all(|k| k % 2 == 0)) {
+            let p = l.ort(f);
             let g = &mut feld[l.gebiet(p)];
             g[0] += (k.kosten[f] > 0) as u32;
             g[1] += (!l.nass(p) && !l.fels[f] && l.steil(p) < 0.6) as u32;
@@ -101,7 +101,7 @@ impl Welt {
             // Nothing but gravel and shallow water from bank to bank.
             if (2..=8).map(|k| k as f32 / 10.).any(|t| {
                 let p = [f[0] + (f[2] - f[0]) * t, f[1] + (f[3] - f[1]) * t];
-                Land::feld(p).is_none_or(|i| l.sperrt(p, i))
+                l.feld(p).is_none_or(|i| l.sperrt(p, i))
             }) {
                 return Some("Furt zu");
             }
@@ -139,8 +139,8 @@ impl Welt {
             b.erz[!unser as usize] += a.menge as u32;
             b.stollen += (unser && self.stollenplatz(a.ort)) as usize;
         }
-        for f in (0..N * N).filter(|f| f % 3 == 0 && f / N % 3 == 0) {
-            let p = Land::ort(f);
+        for f in (0..l.felder()).filter(|&f| l.raster.xz(f).iter().all(|k| k % 3 == 0)) {
+            let p = l.ort(f);
             let g = l.gebiet(p);
             let eigen = l.gebiete[g].eigen;
             if !eigen && g != l.wesen.kornkammer || l.steil(p) > 0.25 || l.y(p) < 0.6 {
@@ -148,7 +148,7 @@ impl Welt {
             }
             b.korn[!eigen as usize] += 9. * self.boden(p).max(0.);
         }
-        let mut ufer: Vec<Ort> = (0..N * N).map(Land::ort).filter(|&p| (-0.75..-0.25).contains(&l.y(p)) && abstand(p, PLATZ) < 84. && eigen(p)).collect();
+        let mut ufer: Vec<Ort> = (0..l.felder()).map(|f| l.ort(f)).filter(|&p| (-0.75..-0.25).contains(&l.y(p)) && abstand(p, PLATZ) < 84. && eigen(p)).collect();
         ufer.sort_by(|a, b| abstand(*a, PLATZ).total_cmp(&abstand(*b, PLATZ)));
         b.ufer = ufer.len();
         b.stege = self.plaetze(Fischer, STEGE + 1., 8, ufer.into_iter().step_by(2));

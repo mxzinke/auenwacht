@@ -4,7 +4,11 @@ use crate::fest::Festding;
 use serde::{Deserialize, Serialize};
 
 pub const JAHR: u32 = 16;
-
+/// The great fair on the last day of autumn, and the one in spring for whoever has the right to it.
+pub fn jahrmarkt_am(tag: u32, fruehling: bool) -> bool {
+    let tag = tag % JAHR + 1;
+    tag == 3 * crate::JAHRESZEIT || fruehling && tag == crate::JAHRESZEIT
+}
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
 pub enum Festzeit {
     /// The first leaves are out: the tree with its wreath and ribbons.

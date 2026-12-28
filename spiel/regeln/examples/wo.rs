@@ -64,7 +64,7 @@ fn main() {
             while w.stunde() > 1. {
                 w.schritt();
             }
-            println!("Tag {} Jahreszeit {}{}", w.tag() + 1, w.jahreszeit(), if w.markttag() { " MARKT" } else { "" });
+            println!("Tag {} Jahreszeit {}{}", w.tag() + 1, w.jahreszeit(), if w.fremder_markt() { " MARKT" } else { "" });
             for h in 6..22 {
                 while (w.stunde() as i32) < h {
                     w.schritt();
