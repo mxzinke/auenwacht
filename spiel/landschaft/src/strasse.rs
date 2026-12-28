@@ -73,6 +73,7 @@ impl Lage {
                 l.decks.push((b.von, b.nach, breit));
             }
         }
+        l.offen.extend(w.land.orte.engen.iter().filter_map(|e| e.bruecke(&w.land).map(|b| (b.von, b.nach, e.breite))));
         l.maerkte = w.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, b.dreh)).collect();
         l.gaerten = w.bauten.iter().filter(|b| b.hat_garten()).map(|b| (b.garten([0., 0.]), b.dreh)).collect();
         l

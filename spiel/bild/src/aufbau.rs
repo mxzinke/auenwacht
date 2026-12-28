@@ -287,10 +287,11 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     let mitte = |b: &Bruecke| [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
     // As long as the old one carries everybody the masons keep what they have ready beside it.
     let alt = |b: &Bruecke| welt.bruecken().iter().any(|a| a.decke.is_some() && abstand(mitte(a), mitte(b)) < 3.);
-    for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau().into_iter().filter(|(b, _)| !alt(b))) {
+    let von_je = welt.land.orte.engen.iter().filter_map(|e| Some((e.bruecke(&welt.land)?, 1.)));
+    for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau().into_iter().filter(|(b, _)| !alt(b))).chain(von_je) {
         let ort = mitte(&b);
         let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]);
-        let id = 9 << 40 | (ort[0] * 2.) as u64 * 4096 | (ort[1] * 2.) as u64;
+        let id = 9 << 40 | ort.iter().fold(0, |h, v| h << 16 | (v * 2.) as i16 as u16 as u64);
         v.push((
             id << 2 | b.decke.map_or(0, |d| d.stufe()) as u64,
             Soll { was: uebergang(&b), saat: 0, ort, dreh, zeit: 14., bis, hoch: Some((b.hoch[0] + b.hoch[1]) / 2.), bruecke: Some(b) },
@@ -601,7 +602,8 @@ impl Aufbauten {
                 Was::Bruecke(art, _, wo) => {
                     let b = s.bruecke.unwrap();
                     let mitte = (b.hoch[0] + b.hoch[1]) / 2.;
-                    let breit = b.decke.map_or(2., Decke::breite);
+                    // Those from before our time are as wide as an army wants them.
+                    let breit = welt.land.enge(s.ort).map_or(b.decke.map_or(2., Decke::breite), |e| e.breite);
                     let bahn = |t: f32, q: f32| if b.decke.is_some() { b.bahn(t, q) } else { welt.land.trittstein(&b, t * b.lang()) } - mitte;
                     zimmerei::uebergang(art, b.lang(), breit, wo as u64, bahn)
                 }

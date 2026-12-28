@@ -1,6 +1,7 @@
 //! What a whole land holds besides its ground: whose is what, the seats of the lords, hamlets, narrows, roads and finds.
 //! The small valleys of older games have none of this, there all the lists are empty.
 use crate::land::rauschen;
+use crate::strasse::{Bruecke, Decke};
 use crate::{Land, Ort, Ware, abstand};
 use serde::{Deserialize, Serialize};
 
@@ -136,6 +137,12 @@ impl Enge {
     pub fn drin(&self, p: Ort) -> bool {
         let [l, q] = self.lage(p);
         l.abs() <= self.lang / 2. && q.abs() <= self.breite / 2.
+    }
+    /// A bridge from before our time as one sees it and walks on it. The other ways through have none.
+    pub fn bruecke(&self, land: &Land) -> Option<Bruecke> {
+        let [von, nach] = self.enden();
+        let decke = if self.name.starts_with("Knüppel") { Decke::Kies } else { Decke::Pflaster };
+        (self.art == Engenart::Bruecke).then(|| Bruecke { von, nach, decke: Some(decke), hoch: [land.y(von), land.y(nach)], quer: [0.; 2] })
     }
     /// Both ends of the way through.
     pub fn enden(&self) -> [Ort; 2] {
