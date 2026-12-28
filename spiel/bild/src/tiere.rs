@@ -505,10 +505,10 @@ impl Tiere {
                     self.stelle(t, clip);
                 } else {
                     t.ziel = Some(ziel);
-                    self.lebe(t, welt, &leute, nacht, zeit, schlaege, true);
+                    self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, true);
                 }
             } else {
-                self.lebe(t, welt, &leute, nacht, zeit, schlaege, false);
+                self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, false);
             }
             if !t.sichtbar {
                 continue;
