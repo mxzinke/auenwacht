@@ -515,6 +515,10 @@ impl Figur {
         let bock = bock.or(gestell.filter(|_| m.haltung == Haltung::Heben).map(|g| g.0));
         let hin = gestell.filter(|_| noch(m, Haltung::Ablegen) == 0).map(|g| g.1);
         geraetewechsel(self, haelt, holz, c, clip_neu, uebernommen, dt, ruhe, m.arbeit, bock, hin);
+        // The blade turns over into the grip of the next clip, and the loaves with it.
+        if haelt == "schieber" {
+            self.ding2.set_transform(self.ding.get_transform());
+        }
     }
     /// The fleece grows beside whoever shears.
     pub(super) fn ballen(&mut self, m: &Mensch) {
