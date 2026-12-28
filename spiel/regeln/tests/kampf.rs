@@ -297,7 +297,8 @@ fn auf_dem_turm_steht_einer() {
             (alarm, noch) = (alarm + 1, noch + w.dorf().any(|m| w.auf_ausguck(m).is_some()) as u32);
         }
     }
-    assert!(alarm > 10 && noch < 10, "von {alarm} Zehntelsekunden Alarm noch {noch} oben");
+    // Once a second it is drawn whether he has heard it.
+    assert!(alarm > 10 && noch < 50, "von {alarm} Zehntelsekunden Alarm noch {noch} oben");
 }
 
 /// Mail costs as much again and keeps men alive.

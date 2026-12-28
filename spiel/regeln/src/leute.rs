@@ -147,6 +147,8 @@ pub enum Haltung {
     Schmieren,
     /// At the wheel of the crane in the quarry.
     Haspeln,
+    /// At the crank of a well.
+    Kurbeln,
     /// On the rope of the bell.
     Laeuten,
 }

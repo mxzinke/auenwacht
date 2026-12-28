@@ -100,6 +100,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `brechen` | Steinbruch, Halde vor dem Stollen | 25.12.2026 |
 | `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 27.12.2026 |
 | `haspeln` | Rad am Kran im Steinbruch, Rad und Haken im Takt der Hände | 27.12.2026 |
+| `kurbeln` | Kurbel am Dorfbrunnen und am Marktbrunnen, Eimer und Welle im Takt der Fäuste | 27.12.2026 |
 | `laeuten` | Seil am Glockenturm, Fäuste im Takt von Seil und Glocke | 27.12.2026 |
 | `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
