@@ -177,6 +177,9 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Tor => "Ohne Tor kommt niemand mehr hinaus. Es setzt sich selbst dorthin, wo die Leute laufen. Räuber gehen meistens aufs Tor los, eines zwischen Steinmauern hält länger.".into(),
         Eckturm => "Setzt sich von selbst an die Ecken der Mauer und wird mit ihr zu Stein.".into(),
         Weg => "Klick auf einen Trampelpfad, dann leuchtet das Stück und zeigt, was es kostet. Oder zieh selbst eine Linie. Über einen Bach gehört die Brücke gleich dazu.".into(),
+        Garten => "Mittags ruhen die Leute im Garten. Du wirst gütiger und beliebter, die Arbeit geht gemütlicher voran.".into(),
+        Pranger => "Der Pranger macht dich strenger. Es wird mehr gearbeitet und weniger gestohlen, doch die Beliebtheit sinkt.".into(),
+        Festplatz => "Nach der Arbeit wird hier getanzt. Du wirst gütiger und Freiwillige halten im Kampf länger durch.".into(),
         Brunnenhaus => format!("Backstube und Braukeller arbeiten {} schneller. Wer Not leidet, wird nur halb so oft krank. Außerdem sind alle ein wenig stolz.", viertel(AM_BRUNNEN)),
         Glockenturm => "Die Glocke läutet zum Markt, und man hört sie bis ins nächste Tal. So kommen mehr Käufer, und jeder Händler nimmt zwei Ladungen mehr ab, bevor der Preis fällt.".into(),
         Marktkreuz => "Damit gibt es auch im Frühling einen Jahrmarkt und nicht nur im Herbst. Außerdem sind alle ein wenig stolz.".into(),
@@ -228,6 +231,9 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Brunnenhaus => "Seit es ein Dach hat, falle ich nur noch von vorne hinein.",
         Glockenturm => "Beim ersten Schlag fällt mir ein, was ich vergessen hab, und beim zweiten ist’s schon wieder fort.",
         Marktkreuz => "Sind die Leute vom Jahrmarkt wieder fort, zähl ich erst mal meine Hühner und Löffel.",
+        Garten => "Auf der Bank ist noch ein Platz frei, wenn Ihr Euch ein wenig ausruhen wollt.",
+        Pranger => "Wenn Ihr mich fragt, wär mir eine Geldbuße lieber.",
+        Festplatz => "Auf dem neuen Boden kann ich tanzen, ohne dass mir die Schuhe im Schlamm stecken bleiben.",
         Stadtkirche => "Der Baumeister sagt, sie wird höher als mein längster Satz.",
     };
     let ab = Some(a.ab()).filter(|r| *r > Rang::Weiler);

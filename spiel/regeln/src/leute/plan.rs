@@ -231,6 +231,9 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
+        if self.gassen_leeren(m, &mut p) {
+            return p;
+        }
         if self.stand_ab(m, &mut p) || self.fang_plan(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
             return p;
         }

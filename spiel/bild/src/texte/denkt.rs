@@ -11,6 +11,9 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if m.tot.is_some() {
         return "...".into();
     }
+    if welt.wankelmuetig() && welt.sicher_am_platz() && m.rolle == regeln::leute::Rolle::Dorf && m.id % 3 == 0 && !m.krank && m.gegner.is_none() {
+        return "Könnt Ihr uns noch einmal sagen, was von gestern noch gilt?".into();
+    }
     if let Some(s) = welt.szene.as_ref().filter(|s| s.mensch == m.id || s.zweiter == Some(m.id)) {
         let name = |id: u32| welt.wer(id).map_or(String::new(), |m| m.name.clone());
         let t = geschichten::szene_denkt(s.nr, s.fassung, &s.zweiter.map_or(name(s.mensch), |z| format!("{}|{}", name(s.mensch), name(z))), s.zweiter == Some(m.id));

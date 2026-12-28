@@ -10,6 +10,7 @@ mod burg;
 mod dach;
 mod dachdecker;
 mod dorf;
+mod dorfplatz;
 mod ecke;
 mod fachwerk;
 mod fahne;
@@ -138,9 +139,15 @@ pub enum Art {
     Uferhaus,
     Fischer,
     Burg,
+    Pranger,
+    Garten,
+    Festplatz,
 }
 impl Art {
-    pub const ALLE: [Art; 36] = [
+    pub const ALLE: [Art; 39] = [
+        Pranger,
+        Garten,
+        Festplatz,
         Gaestehaus,
         Glockenturm,
         Brunnenhaus,
@@ -286,6 +293,7 @@ fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch => bruch::bruch(w, bau),
             Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Pranger | Garten | Festplatz => dorfplatz::baue(w, bau, art),
             Gaestehaus => gasthof::gasthof(w, bau),
             Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
             Keller => keller::keller(w, bau),
@@ -299,6 +307,9 @@ fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
 /// Width and depth. No two houses are quite the same.
 fn mass(art: Art, zufall: &mut Los) -> (f32, f32) {
     match art {
+        Pranger => (3.2, 2.8),
+        Garten => (6., 5.),
+        Festplatz => (7., 7.),
         Gaestehaus => gasthof::MASS.into(),
         Glockenturm => (4.6f32, 4.6f32),
         Brunnenhaus => (5.2f32, 5.2f32),
@@ -810,7 +821,7 @@ mod tests {
             for lod in [&bau.nah, &bau.fern] {
                 let deckung = lod.iter().filter(|n| matches!(n.stoff, Ziegel | Schindel | Stroh)).flat_map(|n| n.folge.iter().copied()).reduce(f32::min);
                 if deckung.is_none() {
-                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer | Marktkreuz));
+                    assert!(matches!(art, Fischer | Marktplatz | Acker | Steinbruch | Stollen | Keller | Mauer | Marktkreuz | Pranger | Garten | Festplatz));
                     continue;
                 }
                 let tragwerk = lod.iter().filter(|n| matches!(n.stoff, Balken | Brett)).flat_map(|n| n.folge.iter().copied()).filter(|f| (0.44..0.57).contains(f)).reduce(f32::max);

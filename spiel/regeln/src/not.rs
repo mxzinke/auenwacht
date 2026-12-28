@@ -103,7 +103,7 @@ impl Grund {
             Grund::Eintoenig | Grund::KeinBier | Grund::KeinTuch | Grund::Matsch => (0., -0.1),
             Grund::Angst | Grund::Zank => (-0.2, 0.),
             // By how much: see `steuerlaune`.
-            Grund::Steuer | Grund::Milde => (0., 1.),
+            Grund::Steuer | Grund::Milde | Grund::Erlass | Grund::Fuehrung => (0., 1.),
         };
         fest + je * n
     }
@@ -379,7 +379,7 @@ impl Welt {
             self.verbrauche(Tuch, 1);
         }
         let heute = self.tag() + 1;
-        let ration = self.winter.ordnung.ration;
+        let ration = self.ration();
         let h = &mut self.haushalte[i];
         h.gegessen = heute;
         h.speisen.extend(speise);
@@ -576,8 +576,16 @@ impl Welt {
         let ohne_sold: std::collections::HashMap<u32, u8> = self.leute.iter().filter(|m| m.offen > 0 && self.im_sold(m)).map(|m| (m.haushalt, m.offen)).collect();
         // Between tents nobody envies anybody a roof.
         let laengst = if self.zelt_genuegt() { 1 } else { 4 };
+        let (zeit, fuehrung) = (self.uhr(), self.fuehrung());
         for (h, matsch) in self.haushalte.iter_mut().zip(matsch) {
             let mut g = vec![];
+            let erlass = self.erlasse.laune(h, tag, zeit);
+            if erlass != 0. {
+                g.push((Grund::Erlass, erlass));
+            }
+            if fuehrung != 0. {
+                g.push((Grund::Fuehrung, -0.085 * fuehrung));
+            }
             // Most things simply are so: once.
             let w = |g: Grund, n: f32| (g, g.wiegt(n));
             g.push(if h.hunger > 0. { w(Grund::Hunger, h.hunger) } else { w(Grund::Satt, 1.) });
@@ -665,7 +673,7 @@ impl Welt {
     }
     /// Relative output per working second. Walking and individual gestures keep their pace.
     pub fn arbeitslust(&self, m: &Mensch) -> f32 {
-        1. + LUST * self.haushalt(m.haushalt).map_or(0., |h| h.laune.clamp(-1., 1.))
+        (1. + LUST * self.haushalt(m.haushalt).map_or(0., |h| h.laune.clamp(-1., 1.))) * self.arbeitserlass()
     }
     pub(crate) fn arbeitspause(&self, m: &Mensch, b: &Bau, p: &mut VecDeque<Tun>) {
         use Wirkung::*;
@@ -1124,6 +1132,7 @@ impl Welt {
         }
         let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
         let h = self.haushalte.remove(i);
+        self.steuerfreiheit_beenden(h.id);
         self.fremdes_geld(-h.beutel);
         if h.koffer {
             if h.hunger.max(h.kalt) >= 1. {
@@ -1136,7 +1145,7 @@ impl Welt {
     /// When the next family could stand at the edge of the valley: days from now, and the hour.
     pub fn naechster_zuzug(&self) -> (u32, u32) {
         let jetzt = self.stunde();
-        ANKUNFT[..1 + self.klein() as usize].iter().find(|&&h| jetzt < h as f32).map_or((1, ANKUNFT[0]), |&h| (0, h))
+        ANKUNFT[..1 + (self.klein() || self.zuzug_extra() > 0) as usize].iter().find(|&&h| jetzt < h as f32).map_or((1, ANKUNFT[0]), |&h| (0, h))
     }
     fn klein(&self) -> bool {
         self.rang < crate::wunsch::Rang::Dorf
@@ -1158,7 +1167,7 @@ impl Welt {
         // Around the fire there is always room for one more tent, as long as they are few.
         let frei = self.leere_haeuser().max(self.platz_am_feuer() as usize);
         if !self.zugtag() {
-            return frei.min(1);
+            return frei.min(1 + self.zuzug_extra());
         }
         let froh = self.frohe();
         if self.steuer_schreckt() < 0.5 {
@@ -1166,6 +1175,7 @@ impl Welt {
         }
         // Whoever has a good word from the neighbours comes besides.
         let n = 1
+            + self.zuzug_extra()
             + self.herren.siedler.min(2) as usize
             + (froh > 0.5) as usize
             + (froh > 0.75) as usize
@@ -1190,7 +1200,7 @@ impl Welt {
     }
     pub(crate) fn zuzug(&mut self, h: u32) {
         // Nobody settles where nobody is left to greet them.
-        if !ANKUNFT[..1 + self.klein() as usize].contains(&h) || self.einwohner() == 0 {
+        if !ANKUNFT[..1 + (self.klein() || self.zuzug_extra() > 0) as usize].contains(&h) || self.einwohner() == 0 {
             return;
         }
         let n = self.platz_fuer_zuzug();
@@ -1225,7 +1235,7 @@ impl Welt {
     /// Who keeps the tavern spends the evening there as long as there is beer, and brings out full mugs, to two guests at a time.
     pub(crate) fn bewirten(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(b) = m.arbeit.and_then(|a| self.bau(a)).filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0) else { return false };
-        if !(17. ..SPERRSTUNDE).contains(&self.stunde()) {
+        if self.sperrstunde() || !(17. ..SPERRSTUNDE).contains(&self.stunde()) {
             return false;
         }
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
@@ -1274,7 +1284,7 @@ impl Welt {
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind {
+        if self.sperrstunde() || !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind {
             return false;
         }
         let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))

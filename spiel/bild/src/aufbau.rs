@@ -337,6 +337,9 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         }
     }
     let mut her = |id: u64, was: Was, saat: u64, ort: Ort, dreh: f32, zeit: f32, bis: f32| v.push((id, Soll { was, saat, ort, dreh, zeit, bis, hoch: None, bruecke: None }));
+    if let Some((ort, dreh)) = welt.kleine_glocke() {
+        her(20 << 40, Was::Zier(Zier::Marktglocke), 0, ort, dreh, 0.6, 1.);
+    }
     for z in zierde {
         let was = match z.was {
             Zierde::Laterne => Zier::Laterne,

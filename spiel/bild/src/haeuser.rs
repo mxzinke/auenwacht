@@ -615,6 +615,8 @@ impl Haeuser {
                     .collect();
                 let laternen = match b.art {
                     Art::Burg | Art::Stadtkirche => 8,
+                    Art::Festplatz => 4,
+                    Art::Garten => 2,
                     Art::Tor => 3,
                     _ => 1,
                 };
@@ -833,7 +835,7 @@ impl Haeuser {
             // Lights go out when people sleep; a lantern at the castle stays.
             let stunde = welt.stunde();
             // At the tavern they do when it closes.
-            let (ab, dauer) = if b.art == Art::Taverne { (regeln::not::SPERRSTUNDE, 0.7) } else { (21.3, 1.6) };
+            let (ab, dauer) = if b.art == Art::Taverne { (if welt.sperrstunde() { 19. } else { regeln::not::SPERRSTUNDE }, 0.7) } else { (21.3, 1.6) };
             let ruhe = ((stunde - ab) / dauer).max((5.3 - stunde) / 1.6).clamp(0., 1.);
             // What of the windows and of the lantern at the door is left then. Where the rules see a dark door at night, it is dark.
             let (wach, laterne) = match b.art {
@@ -851,7 +853,7 @@ impl Haeuser {
                 _ => (0.02, 0.),
             };
             // Nobody lives there, but the lantern belongs to everybody and burns until the last ones go home.
-            let platz = matches!(b.art, Art::Glockenturm | Art::Brunnenhaus | Art::Marktkreuz);
+            let platz = matches!(b.art, Art::Glockenturm | Art::Brunnenhaus | Art::Marktkreuz | Art::Garten | Art::Festplatz | Art::Pranger);
             let [licht, laterne] = if (bewohnt || platz) && (b.fertig() || b.nutzt()) {
                 [(if platz { 0. } else { abend }, wach), (crate::lampen::angezuendet(abend, crate::lampen::los(b.ort[0], b.ort[1])), laterne)]
                     .map(|(an, bleibt)| an * (1. - ruhe * (1. - bleibt)))

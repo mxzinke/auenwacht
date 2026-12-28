@@ -459,7 +459,7 @@ impl Tafel {
             let platz = |n: usize| Vector2::new(n as f32 * (px + 5.) - 5. + 18., 0.);
             let mut oben: Option<Gd<MarginContainer>> = None;
             let mut z = w.zeile(5);
-            let da: Vec<Art> = REIHE.into_iter().filter(|&a| welt.erlaubt(a)).collect();
+            let da: Vec<Art> = [Art::Pranger, Art::Garten, Art::Festplatz].into_iter().chain(REIHE).filter(|&a| welt.erlaubt(a)).collect();
             let neu = if welt.kenner { REIHE[welt.offen.min(REIHE.len() - 1)] } else { *da.last().unwrap_or(&Art::Lager) };
             let frisch = welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET && !welt.bauten.iter().any(|b| b.art == neu);
             let an = |a: Art| s.modus == Modus::Bau(a) || s.modus == Modus::Reihe(a) || a == Art::Mauer && s.modus == Modus::Zug;

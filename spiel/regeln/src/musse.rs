@@ -102,12 +102,12 @@ impl Welt {
                     0.
                 },
             ),
-            (Garten, if tag && !nass && daheim && self.jahreszeit() < 3 { 3. } else { 0. }),
+            (Zeitvertreib::Garten, if tag && !nass && daheim && self.jahreszeit() < 3 { 3. } else { 0. }),
             (Zaun, if tag && !nass && daheim && m.wer == Wer::Mann { 1.2 } else { 0. }),
             (Stoss, if tag && !nass && daheim { if winter { 2. } else { 0.8 } } else { 0. }),
         ];
         if eilt {
-            lust.retain(|l| matches!(l.0, Bank | Zuschauen | Fegen | Garten | Stoss));
+            lust.retain(|l| matches!(l.0, Bank | Zuschauen | Fegen | Zeitvertreib::Garten | Stoss));
         }
         // Whatever turns out to be taken or not at hand is struck off.
         while !lust.is_empty() {
@@ -128,7 +128,7 @@ impl Welt {
                 Waesche => self.waesche(m, p),
                 Fegen => self.schwelle(m, p),
                 Wasser => self.wasser_holen(m, p),
-                Garten => self.im_garten_werken(m, p),
+                Zeitvertreib::Garten => self.im_garten_werken(m, p),
                 Zaun => self.zaun_flicken(m, p),
                 Stoss => self.holz_stapeln(m, p),
             };

@@ -562,6 +562,7 @@ impl Welt {
             Wirkung::Beule(d) => self.beule(m, d),
             Wirkung::Beutel(id) => self.beutel_auf(id, m.ort),
             Wirkung::Uebung => {
+                self.ausgebildet(m.id);
                 m.geuebt = (m.geuebt + 1).min(crate::truppe::GEUEBT);
                 m.uebung = self.tag() + 1;
             }

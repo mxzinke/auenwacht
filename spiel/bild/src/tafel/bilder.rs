@@ -56,6 +56,8 @@ pub(super) fn ware(w: Ware) -> Option<Gd<Texture2D>> {
 pub fn grund(g: regeln::welt::Grund) -> String {
     use regeln::welt::Grund as G;
     match g {
+        G::Erlass => "wort".into(),
+        G::Fuehrung => "stolz".into(),
         G::Abgewiesen => "wortbruch".into(),
         G::Schoen => "schoen".into(),
         G::Allein => "groll".into(),
