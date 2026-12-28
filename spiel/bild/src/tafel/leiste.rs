@@ -435,7 +435,9 @@ impl Tafel {
     }
     pub(super) fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
+        let tempo_zeigen = welt.wendelin_bemerkt() == Some(regeln::einleitung::Lehre::Tempo);
         let st = stempel(|h| {
+            tempo_zeigen.hash(h);
             (welt.tag(), welt.termine(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h);
             if winter::sorgt(welt) {
                 let a = welt.winteraussicht();
@@ -508,7 +510,11 @@ impl Tafel {
             }
             let mut t = w.zeile(4);
             for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (2., "tempo15", "Zügig"), (4., "tempo2", "Schnell")] {
-                t.add_child(&w.knopf(bild("knopf", n), if eng { 33. } else { 38. }, s.tempo == v, wort, Wunsch::Tempo(v)));
+                let mut knopf = w.knopf(bild("knopf", n), if eng { 33. } else { 38. }, s.tempo == v, wort, Wunsch::Tempo(v));
+                if tempo_zeigen {
+                    leuchte(&mut knopf);
+                }
+                t.add_child(&knopf);
             }
             match &mut rechts {
                 Some(r) => {

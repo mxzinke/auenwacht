@@ -17,6 +17,7 @@ pub(super) fn lehre(welt: &Welt) -> Option<Rat> {
         Lehre::Holz => bau(Art::Forsthuette),
         Lehre::Essen | Lehre::Zweites => bau(if gibt(Art::Uferhaus) { Art::Uferhaus } else { Art::Bauernhof }),
         Lehre::Haus => bau(Art::Wohnhaus),
+        Lehre::Tempo => r(("knopf", "tempo1".into()), ("knopf", "tempo15".into()), Wunsch::Tempo(2.)),
         Lehre::Vergabe => r(("knopf", "frage".into()), hausbild(Art::Wohnhaus), wer),
         Lehre::Dach => r(("grund", "keindach".into()), ("grund", "wort".into()), wer),
         Lehre::Burgplatz => r(("rang", schluessel(regeln::wunsch::Rang::Dorf.name())), hausbild(Art::Burg), Wunsch::Tu(Befehl::Burg)),
@@ -40,6 +41,7 @@ fn beobachtet(welt: &Welt, l: Lehre) -> String {
         Lehre::Essen if gibt(Art::Uferhaus) && gibt(Art::Bauernhof) => "Die einen reden vom Fischen, die andern vom Säen. Satt würden wir wohl von beidem.".into(),
         Lehre::Essen => "Der Kohl auf dem Karren reicht noch ein paar Tage. Danach müssen wir uns selbst ernähren.".into(),
         Lehre::Haus => "Die Balken für unser erstes Haus haben wir schon zugeschnitten. Wo sollen wir sie hintragen?".into(),
+        Lehre::Tempo => "Wenn Euch das Zuschauen zu lang wird, könnt Ihr oben rechts die Zeit schneller laufen lassen.".into(),
         Lehre::Vergabe => match (name(0), name(1)) {
             (Some(a), Some(b)) => format!("{a} und {b} haben mich beide schon nach dem neuen Haus gefragt. Aber so viele Bretter gibt es nicht …"),
             _ => "Zwei Familien haben mich nach dem neuen Haus gefragt. Dabei ist nur Platz für eine.".into(),

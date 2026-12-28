@@ -136,6 +136,10 @@ impl Spiel {
         if self.modus.baut() && r.warum.1 != "raeuber" {
             return;
         }
+        // Only one remark while the first house goes up, even if it was built from his advice.
+        if self.welt.wendelin_bemerkt() == Some(regeln::einleitung::Lehre::Tempo) && self.gelehrt != self.welt.wendelin_bemerkt() {
+            t.tafel.vogt_sagt.take_if(|v| matches!(v.0, Spruch::Rat | Spruch::Baustelle(Art::Wohnhaus, _)));
+        }
         // A step that is done takes its words along.
         if self.welt.wendelin_bemerkt().is_none() && self.gelehrt.take().is_some() {
             t.tafel.vogt_sagt.take_if(|v| matches!(v.0, Spruch::Rat));

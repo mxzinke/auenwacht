@@ -42,13 +42,16 @@ pub enum Lehre {
     Steuer,
     /// In so many days it snows. Said once, on the first morning of autumn, long after the first hour.
     Winter,
+    /// Appended for the bits of earlier saves. Offered while the first house goes up.
+    Tempo,
 }
 impl Lehre {
-    pub const ALLE: [Lehre; 16] = [
+    pub const ALLE: [Lehre; 17] = [
         Lehre::Feuer,
         Lehre::Holz,
         Lehre::Essen,
         Lehre::Haus,
+        Lehre::Tempo,
         Lehre::Vergabe,
         Lehre::Dach,
         Lehre::Burgplatz,
@@ -76,7 +79,7 @@ pub const GEDULD: f64 = 240.;
 pub fn geduld(l: Lehre) -> f64 {
     match l {
         // The word about winter is all there is to it.
-        Lehre::Winter => 0.,
+        Lehre::Winter | Lehre::Tempo => 0.,
         // He says good morning at once, and in the very beginning nobody searches for long.
         Lehre::Feuer => 3.,
         Lehre::Holz | Lehre::Essen | Lehre::Haus => 30.,
@@ -146,6 +149,21 @@ impl Welt {
         // Behind the title the clock stands, and somebody may have lit it all the same.
         self.gruendung.as_ref().and_then(|g| g.lehren.dran.filter(|&l| l != Lehre::Feuer || !g.angezuendet))
     }
+    /// The player may already have discovered the fast buttons while the cart was arriving.
+    pub fn tempo_gewaehlt(&mut self, tempo: f32) {
+        if tempo > 1. {
+            self.lehre_gelernt(Lehre::Tempo);
+        }
+    }
+    fn zeit_zum_zuschauen(&self) -> bool {
+        self.zimmern()
+            && !self.baut
+            && !self.alarm()
+            && !self.bauten.iter().any(|b| b.brand > 0.)
+            && self.offene_fragen() == 0
+            && self.vorfall.is_none()
+            && self.hausfrage().is_none()
+    }
     /// How many are learned.
     pub fn gelernt(&self) -> usize {
         self.gruendung.as_ref().map_or(Lehre::ALLE.len(), |g| Lehre::ALLE.into_iter().filter(|&l| g.lehren.kann(l)).count())
@@ -184,7 +202,7 @@ impl Welt {
             Lehre::Dieb => self.leute.iter().filter(|m| self.gehoerter_dieb(m)).filter_map(|m| wer(m.id)).collect(),
             Lehre::Tausch | Lehre::Bote => self.besucher(l).and_then(wer).into_iter().collect(),
             Lehre::Turm => self.burgturm().map_or(vec![], |t| hier(t.0)),
-            Lehre::Steuer | Lehre::Winter => vec![],
+            Lehre::Steuer | Lehre::Winter | Lehre::Tempo => vec![],
         }
     }
     /// Whoever speaks for a household: somebody who could also be working.
@@ -249,6 +267,7 @@ impl Welt {
             Lehre::Holz => da(Forsthuette),
             Lehre::Essen => da(Uferhaus) || da(Bauernhof),
             Lehre::Haus => da(Wohnhaus),
+            Lehre::Tempo => !self.zimmern() && (g.lehren.kann(Lehre::Haus) || self.hat(Wohnhaus)) || alt(l) || g.lehren.seit(l).is_some() && !self.zeit_zum_zuschauen(),
             Lehre::Vergabe => self.haushalte.iter().any(|h| h.haus.is_some()),
             // Whoever says nothing has said nothing: the evening is over, and nobody is asked again.
             Lehre::Dach => self.dachbitte().is_none() && (g.lehren.seit(l).is_some() || self.tag() >= 2),
@@ -275,6 +294,7 @@ impl Welt {
             Lehre::Holz => kann(Lehre::Feuer) && kann(Lehre::Haus) && !self.zimmern(),
             Lehre::Essen => kann(Lehre::Holz) && hell,
             Lehre::Haus => kann(Lehre::Feuer) && hell,
+            Lehre::Tempo => kann(Lehre::Feuer) && self.zeit_zum_zuschauen(),
             Lehre::Vergabe => self.hausfrage().is_some(),
             Lehre::Dach => self.dachbitte().is_some(),
             Lehre::Burgplatz => tag >= 1 && hell && self.burg_naechstes() == Some(Burg),
@@ -313,6 +333,11 @@ impl Welt {
         let erstmals = g.lehren.seit(l).is_none();
         if erstmals {
             g.lehren.seit.push((l, zeit));
+        }
+        if l == Lehre::Tempo {
+            g.lehren.orte.clear();
+            g.lehren.winkt.clear();
+            return self.wendelin_wartet();
         }
         let orte = self.lehrorte(l);
         // Whoever has waved once does not come again.

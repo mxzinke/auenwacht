@@ -869,3 +869,37 @@ fn baustufen_bei_hunger_frost_und_raeubern() {
         w.bilanz().unwrap();
     }
 }
+
+#[test]
+fn tempo_zeigt_wendelin_beim_ersten_haus_nur_einmal() {
+    for schnell in [0., 1., 2., 4.] {
+        let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+        w.tempo_gewaehlt(schnell);
+        w.befehl(Befehl::Anzuenden).unwrap();
+        for _ in 0..180 {
+            w.schritt();
+        }
+        assert_eq!(w.lehre(), Some(Lehre::Haus));
+        let ort = w.gemeint()[0].ort;
+        assert!(baue(&mut w, Art::Wohnhaus, ort));
+        for _ in 0..20 {
+            w.schritt();
+        }
+        if schnell <= 1. {
+            assert_eq!(w.wendelin_bemerkt(), Some(Lehre::Tempo));
+            foto(&w, "8-tempo");
+            if schnell == 0. {
+                w.befehl(Befehl::Lehre { alle: false }).unwrap();
+            } else {
+                w.tempo_gewaehlt(2.);
+            }
+        }
+        assert_ne!(w.lehre(), Some(Lehre::Tempo));
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        for _ in 0..1200 {
+            w.schritt();
+            assert_ne!(w.lehre(), Some(Lehre::Tempo));
+        }
+        assert_eq!(w.lehre(), Some(Lehre::Vergabe));
+    }
+}

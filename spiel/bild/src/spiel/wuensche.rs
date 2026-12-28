@@ -346,7 +346,11 @@ impl Spiel {
                     self.wahl = Wahl::Nichts;
                     self.modus = Modus::Schau;
                 }
-                Wunsch::Tempo(v) => self.tempo = v,
+                Wunsch::Tempo(v) => {
+                    self.tempo = v;
+                    self.welt.tempo_gewaehlt(v);
+                    self.mahnuhr = 0.;
+                }
                 Wunsch::Luecke => {
                     if let (Some(o), Some(t)) = (self.welt.luecke(), &mut self.teile) {
                         t.kamera.springe(o[0], o[1]);
@@ -648,7 +652,7 @@ impl Spiel {
                 Wunsch::Gelesen => {
                     // Read is not done: the step stays, only he is silent. What asks for nothing is over with it.
                     use regeln::einleitung::Lehre;
-                    if matches!(self.welt.lehre(), Some(Lehre::Winter | Lehre::Steuer)) {
+                    if matches!(self.welt.lehre(), Some(Lehre::Winter | Lehre::Steuer | Lehre::Tempo)) {
                         let _ = self.welt.befehl(Befehl::Lehre { alle: false });
                     }
                     if let Some(t) = &mut self.teile {
