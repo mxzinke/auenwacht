@@ -303,7 +303,9 @@ impl Land {
         for p in orte.strassen.iter().flat_map(|s| &s.punkte).filter(|p| abstand(**p, crate::hof::PLATZ) > 60.) {
             for d in [[0., 0.], [0.9, 0.], [-0.9, 0.], [0., 0.9], [0., -0.9]] {
                 if let Some(f) = raster.feld([p[0] + d[0], p[1] + d[1]]) {
-                    pfad[f] = pfad[f].max(0.7);
+                    if pfad[f] < 0.7 {
+                        pfad[f] = 0.7;
+                    }
                 }
             }
         }

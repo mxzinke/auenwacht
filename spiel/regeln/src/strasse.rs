@@ -1,10 +1,11 @@
 //! Roads: the trails that feet have found, laid out in gravel or stone, and the bridges on them.
 use crate::Raster;
 use crate::bauen::Nein;
+use crate::bestand::Geteilt;
 use crate::hof::{BEET, PLATZ};
 use crate::land::Land;
 use crate::{Art::*, Bau, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
@@ -210,40 +211,37 @@ fn ohne(z: &[Ort], da: impl Fn(Ort) -> bool) -> Vec<Vec<Ort>> {
     aus.retain(|l| l.len() > 1 && laenge(l) > 1.2);
     aus
 }
-/// Saves from before the gravel know only paved or not.
-pub(crate) fn belag_lesen<'de, D: Deserializer<'de>>(d: D) -> Result<crate::bestand::Geteilt<u8>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Feld {
-        Alt(bool),
-        Neu(u8),
-    }
-    let felder: Vec<u8> = Vec::<Feld>::deserialize(d)?
-        .into_iter()
-        .map(|f| match f {
-            Feld::Alt(b) => b as u8 * 2,
-            Feld::Neu(n) => n,
-        })
-        .collect();
-    Ok(felder.into())
-}
 fn weich(a: &[f32], n: usize) -> Vec<f32> {
-    let k = [0.06, 0.24, 0.4, 0.24, 0.06];
-    let mut quer = vec![0f32; n * n];
     let mut aus = vec![0f32; n * n];
-    for y in 2..n - 2 {
-        for x in 2..n - 2 {
-            let i = y * n + x;
-            quer[i] = (0..5).map(|j| k[j] * a[i + j - 2]).sum();
-        }
-    }
-    for y in 2..n - 2 {
-        for x in 2..n - 2 {
-            let i = y * n + x;
-            aus[i] = (0..5).map(|j| k[j] * quer[i + j * n - 2 * n]).sum();
-        }
-    }
+    weich_um(a, n, |i, v| aus[i] = v);
     aus
+}
+/// Tells the softened value of every field with something near it, in order. Most of a land nobody has ever trodden.
+fn weich_um(a: &[f32], n: usize, mut sag: impl FnMut(usize, f32)) {
+    const TEIL: usize = 32;
+    let k = [0.06, 0.24, 0.4, 0.24, 0.06];
+    let b = n / TEIL;
+    let voll: Vec<bool> = a.chunks(TEIL).map(|t| t.iter().fold(false, |x, v| x | (*v != 0.))).collect();
+    // With the pieces to the left and to the right.
+    let breit: Vec<bool> = (0..voll.len()).map(|i| voll[i] || i % b > 0 && voll[i - 1] || i % b + 1 < b && voll[i + 1]).collect();
+    let spanne = |i: usize| (i % b * TEIL)..(i % b + 1) * TEIL;
+    let innen = |x: usize| (2..n - 2).contains(&x);
+    let mut quer = vec![0f32; n * n];
+    for i in (0..voll.len()).filter(|&i| breit[i] && innen(i / b)) {
+        for f in spanne(i).filter(|&x| innen(x)).map(|x| i / b * n + x) {
+            quer[f] = (0..5).map(|j| k[j] * a[f + j - 2]).sum();
+        }
+    }
+    for i in 0..voll.len() {
+        let y = i / b;
+        if !(y.saturating_sub(2)..=(y + 2).min(n - 1)).any(|y| breit[y * b + i % b]) {
+            continue;
+        }
+        for x in spanne(i) {
+            let f = y * n + x;
+            sag(f, if innen(x) && innen(y) { (0..5).map(|j| k[j] * quer[f + j * n - 2 * n]).sum() } else { 0. });
+        }
+    }
 }
 /// The eight fields around one, turning clockwise from the one above.
 fn ring(n: usize) -> [isize; 8] {
@@ -251,10 +249,10 @@ fn ring(n: usize) -> [isize; 8] {
     [-n, 1 - n, 1, n + 1, n, n - 1, -1, -1 - n]
 }
 /// Wears a band down to its middle line, one field wide.
-fn ausduennen(m: &mut [bool], raster: Raster) {
+fn ausduennen(da: Vec<usize>, raster: Raster) -> (Vec<usize>, Vec<bool>) {
     let ring = ring(raster.n());
-    let mut da: Vec<usize> = (0..raster.felder()).filter(|&f| m[f] && raster.xz(f).iter().all(|k| (1..raster.n() - 1).contains(k))).collect();
-    m.iter_mut().for_each(|x| *x = false);
+    let mut da: Vec<usize> = da.into_iter().filter(|&f| raster.xz(f).iter().all(|k| (1..raster.n() - 1).contains(k))).collect();
+    let mut m = vec![false; raster.felder()];
     da.iter().for_each(|&f| m[f] = true);
     loop {
         let vorher = da.len();
@@ -274,7 +272,7 @@ fn ausduennen(m: &mut [bool], raster: Raster) {
             da.retain(|&f| m[f]);
         }
         if da.len() == vorher {
-            return;
+            return (da, m);
         }
     }
 }
@@ -287,24 +285,31 @@ pub struct Wegenetz {
 }
 pub struct Wegegrund {
     raster: Raster,
-    roh: Vec<f32>,
-    frei: Vec<bool>,
+    pfad: Geteilt<f32>,
+    belag: Geteilt<u8>,
+    kosten: Geteilt<u8>,
     tueren: Vec<Ort>,
 }
 impl Wegegrund {
     pub fn netz(self) -> Wegenetz {
-        let m = weich(&self.roh, self.raster.n()).into_iter().enumerate().map(|(f, v)| v.max(self.roh[f] - 0.06) > 0.24 && self.frei[f]).collect();
-        Wegenetz::aus(m, &self.tueren, self.raster)
+        let roh: Vec<f32> = self.pfad.iter().zip(&self.belag).map(|(p, b)| if *b > 0 { 1. } else { *p }).collect();
+        let mut da = vec![];
+        weich_um(&roh, self.raster.n(), |f, v| {
+            if v.max(roh[f] - 0.06) > 0.24 && self.kosten[f] > 0 {
+                da.push(f);
+            }
+        });
+        Wegenetz::aus(da, &self.tueren, self.raster)
     }
 }
 impl Wegenetz {
-    fn aus(mut m: Vec<bool>, tueren: &[Ort], raster: Raster) -> Self {
-        ausduennen(&mut m, raster);
+    /// `da`: the trodden fields, in order.
+    fn aus(da: Vec<usize>, tueren: &[Ort], raster: Raster) -> Self {
+        let (felder, m) = ausduennen(da, raster);
         let ring = ring(raster.n());
         let nachbarn = |f: usize, m: &[bool]| ring.map(|r| f.wrapping_add_signed(r)).into_iter().filter(|&g| m[g]).collect::<Vec<_>>();
         // Crossings and ends; neighbouring ones are one.
-        let mut nr = vec![usize::MAX; raster.felder()];
-        let felder: Vec<usize> = (0..raster.felder()).filter(|&f| m[f]).collect();
+        let mut nr: std::collections::HashMap<usize, usize> = Default::default();
         let ist = |f: usize| {
             let p = ring.map(|r| m[f.wrapping_add_signed(r)]);
             let wechsel = (0..8).filter(|&i| !p[i] && p[(i + 1) % 8]).count();
@@ -312,19 +317,19 @@ impl Wegenetz {
         };
         let mut netz = Wegenetz::default();
         for &f in &felder {
-            if nr[f] != usize::MAX || !ist(f) {
+            if nr.contains_key(&f) || !ist(f) {
                 continue;
             }
             let k = netz.knoten.len();
             let (mut stapel, mut summe, mut n) = (vec![f], [0f32; 2], 0.);
-            nr[f] = k;
+            nr.insert(f, k);
             while let Some(g) = stapel.pop() {
                 let o = raster.ort(g);
                 summe = [summe[0] + o[0], summe[1] + o[1]];
                 n += 1.;
                 for h in nachbarn(g, &m) {
-                    if nr[h] == usize::MAX && ist(h) {
-                        nr[h] = k;
+                    if !nr.contains_key(&h) && ist(h) {
+                        nr.insert(h, k);
                         stapel.push(h);
                     }
                 }
@@ -333,23 +338,21 @@ impl Wegenetz {
         }
         let mut frei = m.clone();
         for &f in &felder {
-            if nr[f] == usize::MAX {
-                continue;
-            }
+            let Some(&ab) = nr.get(&f) else { continue };
             for g in nachbarn(f, &m) {
-                if nr[g] != usize::MAX || !frei[g] {
+                if nr.contains_key(&g) || !frei[g] {
                     continue;
                 }
-                let mut linie = vec![netz.knoten[nr[f]], raster.ort(g)];
+                let mut linie = vec![netz.knoten[ab], raster.ort(g)];
                 frei[g] = false;
                 let (mut hier, mut ende) = (g, None);
                 loop {
                     let n = nachbarn(hier, &m);
-                    if let Some(&k) = n.iter().find(|&&h| nr[h] != usize::MAX && (linie.len() > 3 || nr[h] != nr[f])) {
-                        ende = Some(nr[k]);
+                    if let Some(&k) = n.iter().filter_map(|h| nr.get(h)).find(|&&k| linie.len() > 3 || k != ab) {
+                        ende = Some(k);
                         break;
                     }
-                    let Some(&h) = n.iter().find(|&&h| nr[h] == usize::MAX && frei[h]) else { break };
+                    let Some(&h) = n.iter().find(|&&h| !nr.contains_key(&h) && frei[h]) else { break };
                     frei[h] = false;
                     linie.push(raster.ort(h));
                     hier = h;
@@ -359,7 +362,7 @@ impl Wegenetz {
                     netz.knoten.len() - 1
                 });
                 linie.push(netz.knoten[k]);
-                netz.kanten.push((nr[f], k, linie));
+                netz.kanten.push((ab, k, linie));
             }
         }
         // Short links between crossings are the breadth of the band, short spurs its fringe.
@@ -496,8 +499,9 @@ impl Land {
     }
     /// The fields under the roads.
     pub(crate) fn belag_neu(&mut self) {
-        let vorher = (self.pfad.clone(), std::mem::take(&mut self.belag));
-        self.belag = vec![0; self.felder()].into();
+        let vorher = self.belag.clone();
+        let mut belag = vec![0; self.felder()];
+        let mut neu = vec![];
         for s in &self.strassen {
             let r = s.decke.breite() / 2.;
             for p in gleichmaessig(&s.punkte, 0.5) {
@@ -505,14 +509,23 @@ impl Land {
                     for i in -2..=2 {
                         let q = [p[0] + i as f32, p[1] + j as f32];
                         if let Some(f) = self.feld(q).filter(|&f| abstand(self.ort(f), p) <= r) {
-                            self.belag[f] = self.belag[f].max(s.decke.stufe());
-                            self.pfad[f] = 1.;
+                            belag[f] = s.decke.stufe().max(belag[f]);
+                            if self.pfad[f] != 1. {
+                                self.pfad[f] = 1.;
+                                neu.push(f);
+                            }
                         }
                     }
                 }
             }
         }
-        self.pfade_verglichen(&vorher.0, &vorher.1);
+        self.belag = belag.into();
+        neu.into_iter().for_each(|f| self.pfad_neu(f));
+        for ab in (0..self.felder()).step_by(crate::bestand::FLAECHE) {
+            if vorher[ab..ab + crate::bestand::FLAECHE] != self.belag[ab..ab + crate::bestand::FLAECHE] {
+                self.pfad_neu(ab);
+            }
+        }
         self.stand += 1;
         self.belegt += 1;
     }
@@ -521,7 +534,7 @@ impl Land {
         if !self.strassen.is_empty() || !self.belag.iter().any(|b| *b > 0) {
             return;
         }
-        let m = self.belag.iter().map(|b| *b > 0).collect();
+        let m = (0..self.belag.len()).filter(|&f| self.belag[f] > 0).collect();
         for (_, _, z) in Wegenetz::aus(m, &[], self.raster).kanten {
             self.strassen.push(Strasse { punkte: rund(&z, 12, |_| true), decke: Decke::Pflaster });
         }
@@ -689,9 +702,8 @@ impl Welt {
     }
     /// All the net of ways depends on, quickly copied, so that it can be worked out beside the game.
     pub fn wegegrund(&self) -> Wegegrund {
-        let roh: Vec<f32> = (0..self.land.felder()).map(|f| if self.land.belag[f] > 0 { 1. } else { self.land.pfad[f] }).collect();
-        let frei = (0..self.land.felder()).map(|f| self.karte.frei(self.land.ort(f))).collect();
-        Wegegrund { raster: self.land.raster, roh, frei, tueren: self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.tuer()).collect() }
+        let (pfad, belag, kosten) = (self.land.pfad.clone(), self.land.belag.clone(), self.karte.kosten.clone());
+        Wegegrund { raster: self.land.raster, pfad, belag, kosten, tueren: self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.tuer()).collect() }
     }
     /// The stretch of trail or road under a point, from crossing to crossing.
     pub fn wegstueck(&self, netz: &Wegenetz, o: Ort) -> Option<Vec<Ort>> {

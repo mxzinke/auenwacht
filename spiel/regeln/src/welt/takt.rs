@@ -7,6 +7,8 @@ use crate::{Ort, SCHRITT, abstand};
 
 /// How many make up their minds in one step.
 const BEDACHT: u32 = 12;
+/// How many fields may be looked at for ways in one step, before the rest have to wait for the next. In a small valley nobody waits.
+const GESUCHT: usize = 40_000;
 impl Welt {
     pub(crate) fn hof_geaendert(&mut self) {
         self.baenke = None;
@@ -140,6 +142,7 @@ impl Welt {
         let regen = self.regnet();
         let kommt_an = |m: &Mensch, z: Ort| lager.iter().any(|&t| crate::platz::nah(t, z, 0.01) && crate::platz::nah(t, m.ort, crate::platz::ANKUNFT));
         let mut bedacht = 0;
+        crate::weg::gesucht(true);
         for i in 0..self.leute.len() {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &self.leute[i];
@@ -190,6 +193,14 @@ impl Welt {
                 };
                 if wartet {
                     m.seit += SCHRITT;
+                    m.tempo = 0.;
+                    continue;
+                }
+            }
+            // Whoever has yet to look for a way waits a moment when many do.
+            if m.rolle == Rolle::Dorf && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && m.pfad.is_empty() && !self.land.raster.klein() {
+                let will = matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_)));
+                if will && crate::weg::gesucht(false) > GESUCHT {
                     m.tempo = 0.;
                     continue;
                 }
