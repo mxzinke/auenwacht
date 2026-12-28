@@ -404,7 +404,7 @@ impl Spiel {
                 lade("Erste Tiere", || tiere.zeige(&welt, &haeuser, &feld, 0., 0.001, &mut leute.schlaege));
                 weit(0.92);
                 atme();
-                lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, abend, 0., 0.001));
+                lade("Erste Höfe", || hoefe.zeige(&welt, &mut haeuser, &tiere, &leute, natur.obst(), abend, 0., 0.001));
                 weit(0.97);
                 atme();
                 lade("Erster Aufbau", || aufbau.zeige(&welt, &haeuser, truppe.feuer(&welt), abend, &Default::default(), 0., 0.001));

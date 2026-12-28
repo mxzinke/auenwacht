@@ -96,7 +96,7 @@ impl Luft {
             mitte: Vector3::splat(1000.),
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32, wind: [f32; 2]) {
+    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32, wind: [f32; 2], obst: &[(u32, regeln::Ort)]) {
         self.schauer.set_visible_instance_count((8300. * niederschlag) as i32);
         let tag = welt.stunde();
         let (auf, ab) = welt.sonne();
@@ -112,7 +112,9 @@ impl Luft {
             let mut m = self.schwaden.get_mesh().unwrap().surface_get_material(0).unwrap().cast::<godot::classes::ShaderMaterial>();
             m.set_shader_parameter("tau", &tau.to_variant());
         }
-        let herbst = jetzt(Natur::Laubfall);
+        // In May it is the petals of the fruit trees that come down, luft.gdshader paints them white.
+        let bluete = jetzt(Natur::Baumbluete);
+        let herbst = bluete || jetzt(Natur::Laubfall);
         if !herbst {
             self.laub.set_visible_instance_count(0);
         }
@@ -132,7 +134,7 @@ impl Luft {
                     self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.9)), boden));
                     staub += 1;
                 }
-            } else if neu && b.form < 3 && laub < LAUB {
+            } else if neu && !bluete && b.form < 3 && laub < LAUB {
                 let p = ort(&welt.land, b.ort);
                 if auge.distance_squared_to(p) > 48. * 48. {
                     continue;
@@ -142,6 +144,18 @@ impl Luft {
                     self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), f));
                     laub += 1;
                 }
+            }
+        }
+        for (_, b) in obst.iter().filter(|_| neu) {
+            let p = ort(&welt.land, *b);
+            if laub + 8 > LAUB || auge.distance_squared_to(p) > 48. * 48. {
+                continue;
+            }
+            for j in 0..8 {
+                // Half as high as the trees of the wood.
+                let f = Transform3D::new(Basis::from_scale(Vector3::splat(0.5)), p + radial(j as f32 * 2.4 + b[0]) * 1.5);
+                self.laub.set_instance_transform(laub, f);
+                laub += 1;
             }
         }
         if neu {

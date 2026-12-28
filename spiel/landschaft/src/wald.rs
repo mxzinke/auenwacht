@@ -329,6 +329,9 @@ impl Wald {
         let dick = crate::form::staerke(self.form(b) / 3, 0, 0.).1 / (0.29 * 1.27);
         Transform3D::new(Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_scale(Vector3::new(r * dick, k, r * dick)), ort(land, b.ort))
     }
+    pub fn obst(&self) -> &[(u32, regeln::Ort)] {
+        self.obst.grosse()
+    }
     pub fn kronen(&self, welt: &regeln::Welt, mitte: [f32; 2], weit: f32) -> Vec<([f32; 2], f32, f32)> {
         let nahe = welt.land.baeume.iter().chain(self.obst.baeume()).filter(|b| b.gefaellt.is_none() && regeln::abstand(b.ort, mitte) < weit);
         nahe.map(|b| {

@@ -94,6 +94,8 @@ void vertex() {
         float fern=smoothstep(2.85,6.45,distance(CAMERA_POSITION_WORLD,p));
         p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)));
         farbe=vec4(.76,.19+.35*k,.019,fern*da*smoothstep(1.,.93,t)*smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
+        // The petals of the fruit trees in May.
+        if (jahresgang<.3) farbe=vec4(.88,.74+.10*k,.74+.08*k,fern*da*smoothstep(1.,.93,t)*smoothstep(.115,.14,jahresgang));
     } else if (art==2) {
         float t=clamp((MODEL_MATRIX[0].x-k*.16)*1.35,0.,1.);
         p.xz+=vec2(cos(k*71.),sin(k*71.))*(1.-(1.-t)*(1.-t))*.7+wind*t*.3;

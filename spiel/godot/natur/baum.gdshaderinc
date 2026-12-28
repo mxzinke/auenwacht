@@ -90,6 +90,11 @@ void vertex() {
         COLOR.rgb*=mix(vec3(.66,.86,.98),vec3(1.14,1.04,.84),t);
         float herbst = smoothstep(.47,.555,jahresgang+.05*(t-.5)+.03*los);
         vec3 bunt = t<.36 ? vec3(.74,.17,.038) : t<.70 ? vec3(.74,.33,.036) : vec3(.70,.50,.050);
+        // A fruit tree is still green when its apples are red. It turns late, and yellow rather than red.
+        if (art<.25) {
+            herbst=smoothstep(.545,.64,jahresgang+.03*(t-.5)+.03*los);
+            bunt=t<.36 ? vec3(.44,.34,.052) : t<.70 ? vec3(.62,.38,.044) : vec3(.56,.25,.042);
+        }
         float hell=COLOR.g/.23;
         COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
         // Leaves unfold in spring and drop one after the other.

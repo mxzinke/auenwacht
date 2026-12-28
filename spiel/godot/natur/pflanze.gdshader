@@ -32,16 +32,26 @@ void fragment() {
         }
         c*=blattlicht;
         if (bluete>0.) {
-            float blume=smoothstep(.10,.50,texture(streu,UV*3.1).r);
-            c=mix(c,vec3(.80,.60,.58)*(.55+.9*w),bluete*blume*.85);
+            // Pink where the petals are still folded and at their hem.
+            float blume=texture(streu,UV*3.1).r;
+            c=mix(c,mix(vec3(.78,.42,.44),vec3(.86,.74,.68),smoothstep(.25,.75,blume))*(.55+.9*w),bluete*smoothstep(.10,.50,blume)*.85);
         }
         if (apfel>0.) {
-            // Two apples to a card, round and with a light cheek.
-            for (int i=0;i<2;i++) {
-                float w=float(i)*2.1+floor(COLOR.g*400.);
-                vec2 e=fract(UV*4.)-.5-vec2(sin(w),cos(w))*.22;
-                float r=length(e)/(.050*clamp(apfel,.3,1.));
-                if (r<1. && f.a>.3) c=mix(vec3(.105,.125,.034),vec3(.40,.050,.026),clamp(apfel-1.,0.,1.))*(1.25-.75*r);
+            // Three apples to a card. Each hangs under its leaf: dark around it, a red cheek to the sky, green or yellow below.
+            vec2 oben=-dFdy(UV);
+            oben/=max(length(oben),1e-6);
+            for (int i=0;i<3;i++) {
+                float los=float(i)*2.1+floor(COLOR.g*400.);
+                vec2 e=(fract(UV*4.)-.5-vec2(sin(los),cos(los))*(.13+.05*float(i)))/(.040*clamp(apfel,.3,1.));
+                float r=dot(e,e), h=dot(e,oben);
+                if (r<1.9 && f.a>.3) {
+                    vec3 haut=mix(vec3(.115,.165,.034),mix(vec3(.46,.052,.024),vec3(.50,.30,.040),smoothstep(-.1,.8,-h+.35*sin(los*3.))),clamp(apfel-1.,0.,1.));
+                    float rund=sqrt(max(0.,1.-r));
+                    haut*=.42+.55*rund+.42*h*(1.-.5*rund);
+                    haut+=vec3(.30,.26,.22)*smoothstep(.10,.0,dot(e-oben*.42,e-oben*.42));
+                    haut*=1.-.8*smoothstep(.03,.0,dot(e-oben*.80,e-oben*.80));
+                    c=mix(c*mix(.45,1.,smoothstep(1.,1.9,r)),haut,1.-smoothstep(.86,1.,r));
+                }
             }
         }
         a=f.a;

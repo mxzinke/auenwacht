@@ -19,6 +19,7 @@ mod pfade;
 pub mod profil;
 pub mod ruhe;
 mod strasse;
+mod streuobst;
 pub mod vorab;
 mod wald;
 pub use wald::GRENZEN;
@@ -67,6 +68,7 @@ pub struct Landschaft {
     kraut: kraut::Kraut,
     korn: korn::Korn,
     beete: beet::Beete,
+    streuobst: streuobst::Streuobst,
     flaechen: Vec<Flaeche>,
     stege: Vec<Flaeche>,
     tennen: Vec<Flaeche>,
@@ -94,6 +96,7 @@ impl Landschaft {
         let wald = lade("Wald", || wald::Wald::neu(&mut gruppe("Wald"), welt));
         let korn = lade("Korn", || korn::Korn::neu(eltern, &boden));
         let beete = lade("Beete", || beet::Beete::neu(eltern, &boden));
+        let streuobst = lade("Streuobst", || streuobst::Streuobst::neu(eltern, &boden));
         // Last of all: until then it is sown.
         let kraut = lade("Kraut", || kraut::Kraut::neu(&mut wiese, &mut boden, saat));
         Self {
@@ -105,6 +108,7 @@ impl Landschaft {
             kraut,
             korn,
             beete,
+            streuobst,
             flaechen: vec![],
             stege: vec![],
             tennen: vec![],
@@ -126,7 +130,7 @@ impl Landschaft {
         self.licht.zeige(welt, zeit, auge.y - boden);
         self.licht.himmel(kamera);
         self.windweg.weiter(self.licht.wetter.wind, dt);
-        self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind);
+        self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind, self.wald.obst());
         self.boden.licht(&self.licht);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche { ort: b.ort, mass: b.art.plan().mass, dreh: b.dreh, art: Belag::Hof });
         if !self.stege.iter().copied().eq(stege.clone()) {
@@ -156,6 +160,7 @@ impl Landschaft {
         self.korn.zeige(welt, ebnen.as_ref(), dt);
         let [x, z] = self.licht.wetter.wind;
         self.beete.zeige(welt, ebnen.as_ref(), x.hypot(z), dt);
+        self.streuobst.zeige(&welt.land, welt.uhr(), auge, self.wald.obst());
         drop(p);
         let p = profil::teil("Land Wald");
         let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
@@ -187,6 +192,10 @@ impl Landschaft {
     /// The trees within `weit` metres, of the wood and in the gardens: where they stand, how far their boughs reach and up to what height.
     pub fn kronen(&self, welt: &Welt, mitte: [f32; 2], weit: f32) -> Vec<([f32; 2], f32, f32)> {
         self.wald.kronen(welt, mitte, weit)
+    }
+    /// The fruit trees that bear, and which house each belongs to.
+    pub fn obst(&self) -> &[(u32, regeln::Ort)] {
+        self.wald.obst()
     }
     pub fn ruht(&self) -> bool {
         !self.neu && !self.belegung && self.boden.ruht() && self.kraut.ruht()

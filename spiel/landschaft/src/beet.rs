@@ -9,11 +9,11 @@ use crate::{
     wald::ort,
 };
 use godot::{
-    classes::{ArrayMesh, ImageTexture, MultiMesh, MultiMeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
+    classes::{ArrayMesh, ImageTexture, MultiMesh, MultiMeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
     prelude::*,
 };
 use regeln::{Bau, Land, Welt, Zufall, hof::Zeug, natur::Natur};
-use std::f32::consts::TAU;
+use std::{f32::consts::TAU, ops::Range};
 
 const NAH: f32 = 46.;
 const FERN: f32 = 260.;
@@ -26,7 +26,7 @@ struct Beet {
     id: u32,
     ort: [f32; 2],
     knoten: Vec<Gd<MultiMeshInstance3D>>,
-    sorten: Vec<(Gd<MultiMesh>, std::ops::Range<usize>)>,
+    sorten: Vec<(Gd<MultiMesh>, Range<usize>)>,
     /// See `soll`.
     ist: Vector4,
     kacheln: u64,
@@ -137,12 +137,12 @@ fn kohl_fern() -> Netz {
 }
 
 /// What stands in the rows beside the cabbage. One more kind is one more line here, and its number in `REIHEN`.
-struct Sorte {
-    /// `nah` or from afar. The colours come from `Teil`: which of the four `zeiten` a piece follows.
-    form: fn(&mut Pflanze, bool),
+pub struct Sorte {
+    /// Draws it, `nah` or from afar. Every piece says which of the four `zeiten` it follows.
+    pub form: fn(&mut Pflanze, bool),
     /// Days of the year, 0 the first of March, 8 the first of autumn: comes out, is full, fades, is gone. Beyond 16 it goes
     /// on into the next year. The first is the plant itself and withers brown, `HOLZ` stands from the digging on.
-    zeiten: [[f32; 4]; 4],
+    pub zeiten: [[f32; 4]; 4],
 }
 const HOLZ: [f32; 4] = [-1., -0.9, 40., 41.];
 const IMMER: [f32; 4] = [-0.4, -0.3, 40., 41.];
@@ -171,18 +171,27 @@ const REIHEN: [[usize; 5]; 5] = [
     [LAUCH, KOHL, ERBSE, KOHL, LAVENDEL],
 ];
 /// Draws a kind. A piece says to which of its `zeiten` it belongs, everything is one colour or comes from the sheet of leaves.
-struct Pflanze {
+pub struct Pflanze {
     n: Netz,
-    z: Zufall,
+    pub z: Zufall,
     sorte: usize,
 }
 const GLATT: Vector2 = Vector2::new(-1., 0.);
 impl Pflanze {
+    /// One kind from close by, or several in one, each instance shows its own.
+    pub fn netz(alle: &[Sorte], welche: Range<usize>, nah: bool) -> Netz {
+        let mut p = Self { n: Netz::default(), z: Zufall(0x51f3 + 17), sorte: 0 };
+        for s in welche {
+            p.sorte = s;
+            (alle[s].form)(&mut p, nah);
+        }
+        p.n
+    }
     fn ton(&self, c: [f32; 3], teil: usize) -> Color {
         Color::from_rgba(c[0], c[1], c[2], (self.sorte * 4 + teil) as f32 / 32. + 1. / 64.)
     }
     /// A blade from `a` to `e`, broadest in between, folded along its middle and hanging by `beugt`.
-    fn halm(&mut self, teil: usize, a: Vector3, e: Vector3, breit: f32, beugt: f32, c: [f32; 3]) {
+    pub fn halm(&mut self, teil: usize, a: Vector3, e: Vector3, breit: f32, beugt: f32, c: [f32; 3]) {
         let weg = e - a;
         let quer = Vector3::new(weg.z, 0., -weg.x);
         let quer = if quer.length() < 0.01 { Vector3::RIGHT } else { quer.normalized() } * breit;
@@ -193,7 +202,7 @@ impl Pflanze {
         self.n.viereck(p[0], p[1], p[2], p[3]);
     }
     /// A ball that always faces the eye.
-    fn kugel(&mut self, teil: usize, m: Vector3, r: f32, c: [f32; 3]) {
+    pub fn kugel(&mut self, teil: usize, m: Vector3, r: f32, c: [f32; 3]) {
         let c = self.ton(c, teil);
         let k = [(-1., 1.), (1., 1.), (1., -1.), (-1., -1.)].map(|(x, y)| self.n.ecke(m, Vector3::UP, c, Vector2::new(x - 4., y), Vector2::new(x, y) * r));
         self.n.viereck(k[0], k[1], k[2], k[3]);
@@ -323,14 +332,14 @@ fn lauch(p: &mut Pflanze, nah: bool) {
         p.halm(0, m - (m - a) * 0.35, m + d * 0.17 + y * (0.02 - 0.10 * (1. - t)), breit * 0.9, 0.03, [0.105, 0.185, 0.125]);
     }
 }
-/// One kind from close by, or all of them in one, each instance shows its own.
-fn pflanze(sorten: std::ops::Range<usize>, nah: bool) -> Netz {
-    let mut p = Pflanze { n: Netz::default(), z: Zufall(0x51f3 + 17), sorte: 0 };
-    for s in sorten {
-        p.sorte = s;
-        (SORTEN[s].form)(&mut p, nah);
-    }
-    p.n
+/// What paints these kinds, each piece in its time.
+pub fn rankenstoff(boden: &Boden, sorten: &[Sorte]) -> Gd<ShaderMaterial> {
+    let mut m = stoff("ranke", &["blatt"]);
+    boden.binde(&mut m);
+    let zeiten: Vec<Vector4> = sorten.iter().flat_map(|s| s.zeiten).map(|[a, b, c, d]| Vector4::new(a, b, c, d)).collect();
+    m.set_shader_parameter("zeiten", &PackedVector4Array::from(zeiten).to_variant());
+    m.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
+    m
 }
 /// What stands at this place of the bed.
 fn sorte(b: &Bau, i: usize) -> usize {
@@ -352,13 +361,13 @@ fn pflanzen(b: &Bau) -> Vec<[f32; 2]> {
     v
 }
 /// One net and what it is planted with: from where to where it shows, and the kinds. Only what grows in this garden gets one.
-fn stufen(b: &Bau) -> Vec<(usize, f32, f32, std::ops::Range<usize>)> {
+fn stufen(b: &Bau) -> Vec<(usize, f32, f32, Range<usize>)> {
     let reihen = REIHEN[b.saat as usize % 5];
     let mut v = vec![(0, 0., NAH, KOHL..KOHL + 1), (1, NAH, FERN, KOHL..KOHL + 1), (2, NAH, FERN, 0..SORTEN.len())];
     v.extend((0..SORTEN.len()).filter(|s| reihen.contains(s)).map(|s| (3 + s, 0., NAH, s..s + 1)));
     v
 }
-fn puffer(b: &Bau, land: &Land, mitte: Vector3, was: &std::ops::Range<usize>) -> PackedFloat32Array {
+fn puffer(b: &Bau, land: &Land, mitte: Vector3, was: &Range<usize>) -> PackedFloat32Array {
     let mut z = Zufall(0x7b ^ b.saat);
     let orte = pflanzen(b);
     // Nobody plants where the bees stand.
@@ -404,15 +413,10 @@ impl Beete {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Beete");
         eltern.add_child(&wurzel);
-        let mut r = stoff("ranke", &["blatt"]);
-        boden.binde(&mut r);
-        let zeiten: Vec<Vector4> = SORTEN.iter().flat_map(|s| s.zeiten).map(|[a, b, c, d]| Vector4::new(a, b, c, d)).collect();
-        r.set_shader_parameter("zeiten", &PackedVector4Array::from(zeiten).to_variant());
-        for x in [&mut m, &mut r] {
-            x.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
-        }
-        let mut formen = vec![kohl().fertig(&m), kohl_fern().fertig(&m), pflanze(0..SORTEN.len(), false).fertig(&r)];
-        formen.extend((0..SORTEN.len()).map(|s| pflanze(s..s + 1, true).fertig(&r)));
+        m.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
+        let r = rankenstoff(boden, &SORTEN);
+        let mut formen = vec![kohl().fertig(&m), kohl_fern().fertig(&m), Pflanze::netz(&SORTEN, 0..SORTEN.len(), false).fertig(&r)];
+        formen.extend((0..SORTEN.len()).map(|s| Pflanze::netz(&SORTEN, s..s + 1, true).fertig(&r)));
         Self { wurzel, formen, biene: biene().fertig(&stoff("biene", &[])), alle: vec![], offen: 0., zeit: f64::MIN }
     }
     fn neues(&mut self, b: &Bau, land: &Land, ist: Vector4) -> Beet {
@@ -542,8 +546,8 @@ mod tests {
         let b = w.bau(id).unwrap();
         assert!(pflanzen(b).iter().all(|p| b.im_garten(*p, -0.2)));
         assert!(kohl().dreiecke() < 220 && kohl_fern().dreiecke() < 40);
-        let nah = (0..SORTEN.len()).map(|s| pflanze(s..s + 1, true).dreiecke()).max().unwrap();
-        assert!(nah < 420 && pflanze(0..SORTEN.len(), false).dreiecke() < 160, "{nah} {}", pflanze(0..SORTEN.len(), false).dreiecke());
+        let nah = (0..SORTEN.len()).map(|s| Pflanze::netz(&SORTEN, s..s + 1, true).dreiecke()).max().unwrap();
+        assert!(nah < 420 && Pflanze::netz(&SORTEN, 0..SORTEN.len(), false).dreiecke() < 160, "{nah} {}", Pflanze::netz(&SORTEN, 0..SORTEN.len(), false).dreiecke());
     }
     #[test]
     fn jeder_garten_hat_kohl_und_blueten_fuer_die_bienen() {
