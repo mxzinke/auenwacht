@@ -290,9 +290,10 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
     }
     assert_eq!(fall, Some(h), "niemand merkt es");
     assert!(w.steuerschuld(h) > 0);
-    // During the day, with nothing else going on.
-    w.vorfall = None;
-    bis(&mut w, 1.5, |w| (9. ..10.).contains(&w.stunde()) && w.vorfall.is_none() && w.steuer.fall.is_some());
+    // During the day, with nothing else going on: at night nobody stands before the castle.
+    (w.vorfall, w.ohne_vorfaelle) = (None, true);
+    assert!(bis(&mut w, 1.5, |w| (9. ..10.).contains(&w.stunde())) && w.steuer.fall.is_some());
+    w.ohne_vorfaelle = false;
     let mensch = |w: &Welt, v: &vorfall::Vorfall| w.wer(v.mensch).map(|m| m.haushalt);
     let was = (0..40u8).find_map(|_| {
         let mut v = w.clone();

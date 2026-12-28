@@ -182,6 +182,9 @@ fn bestellt_ist_nicht_bezahlt() {
     let mut w = Welt::neu(1);
     w.zeit = 3.2 * TAG as f64;
     (w.taler, w.steuer.von_hand, w.steuer.satz) = (12, true, 0);
+    // A sleepwalker may find a coin somebody has lost.
+    w.ohne_vorfaelle = true;
+    w.geld_zaehlen();
     w.bestellt[Ware::Waffen as usize] = 3;
     let tag = w.bringt_wann(Ware::Waffen).unwrap().0;
     while w.tag() < tag || w.stunde() < 16. {
@@ -189,6 +192,7 @@ fn bestellt_ist_nicht_bezahlt() {
     }
     assert_eq!((w.bestellt[Ware::Waffen as usize], w.taler), (2, 2));
     w.bilanz().unwrap();
+    w.geldbilanz().unwrap();
 }
 
 /// The morning after one can still ask why just this shelf.
