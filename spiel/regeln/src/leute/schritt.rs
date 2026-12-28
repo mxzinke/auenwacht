@@ -121,6 +121,13 @@ impl Welt {
             if let Some(i) = neu.iter().position(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))) {
                 neu.insert(i + 1, Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
                 neu.insert(i, Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts));
+                // Nor does he get up only to sit down again.
+                if m.haltung == Haltung::Sitzen && neu.iter().take(i).all(|t| matches!(t, Tun::Schau(_)) || matches!(t, Tun::Geh(z) if abstand(*z, m.ort) < 0.3)) {
+                    neu.drain(..=i);
+                }
+            }
+            if m.haltung == Haltung::Sitzen && !matches!(neu.front(), Some(Tun::Tu(Haltung::Sitzen, ..)) | None) && !self.alarm() && !self.verfolgung() {
+                neu.push_front(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
             }
             self.merke(&neu, 1);
             m.plan = neu;
@@ -278,10 +285,13 @@ impl Welt {
                     m.seit = 0.;
                     return;
                 }
+                if wirkung == Wirkung::Nichts && self.gegenueber_sucht(m, h, dauer, dt) {
+                    return;
+                }
                 // Nobody passes the time with his nose to a wall.
                 if m.haltung != h
                     && dauer > 4.
-                    && matches!(h, Haltung::Stehen | Haltung::Reden | Haltung::Spielen | Haltung::Trinken | Haltung::Essen)
+                    && matches!(h, Haltung::Stehen | Haltung::Spielen | Haltung::Trinken | Haltung::Essen)
                     && matches!(wirkung, Wirkung::Nichts | Wirkung::Mittag)
                     && let Some(z) = self.freie_sicht(m, m.blick)
                 {
@@ -332,6 +342,10 @@ impl Welt {
                 if fertig && !self.wirke(m, wirkung) {
                     self.verwerfen(m);
                     return;
+                }
+                // What comes next is thought of while one still sits.
+                if fertig && h == Haltung::Sitzen && m.plan.len() == 2 && matches!(m.plan[1], Tun::Tu(Haltung::Aufstehen, ..)) {
+                    m.plan.pop_back();
                 }
                 if fertig && matches!(wirkung, Wirkung::Baum(_) | Wirkung::Brocken(_) | Wirkung::Fang(_)) {
                     self.vorfall_zaehlt(m.id);

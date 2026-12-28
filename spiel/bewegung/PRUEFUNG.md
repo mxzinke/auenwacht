@@ -69,7 +69,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `gehen_matt`, `stehen_matt` | Hungrige und Frierende: hängende Schultern, runder Rücken | 25.12.2026 |
 | `hinsetzen`, `sitzen`, `aufstehen` | Bank, Fest, Feierabend | 25.12.2026 |
 | `liegen` | im Haus, nur bei offenem Dach zu sehen | 25.12.2026 |
-| `strecken`, `frieren` | Morgen, Winter | 25.12.2026 |
+| `strecken`, `frieren` | Morgen, Winter | 25.12.2026, `frieren` auch bei Kindern 27.12.2026 |
 
 ### Tragen
 
@@ -120,7 +120,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 
 | Bewegung | Wo | Bestanden |
 |---|---|---|
-| `reden`, `reden_2`, `sitzen_reden`, `lachen`, `zeigen`, `winken` | Schwatz, Gruß | 25.12.2026 |
+| `reden`, `reden_2`, `sitzen_reden`, `lachen`, `zeigen`, `winken` | Schwatz, Gruß | 25.12.2026, `reden` und `lachen` auch bei Kindern 27.12.2026 |
 | `essen`, `essen_boden`, `essen_stehen` | Mittag, Fest | 25.12.2026 |
 | `trinken`, `sitzen_trinken`, `anstossen` | Schenke, Fest | 25.12.2026 |
 | `tanzen`, `tanzen_2`, `paartanz`, `paartanz_2` | Fest, Hochzeit | 25.12.2026 |
