@@ -8,6 +8,9 @@
 //!                      metres up, from exactly there, even if something stands in the way
 //!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
+//!   kirche STAGE [SHARE] [hoch] [krumm] [vogt|meister] [geruest]   the church with that many parts done (0-6); with SHARE (0-1) the
+//!                      masons are that far with the next one. The words are what was decided on the way; geruest: the scaffold of
+//!                      the part before still stands. Needs a village with a church
 //!   lagerplatz TENTS [LOAD] [CASTLE]   the camp of the first days before the gate, the castle only as far as that (0-1); without a number
 //!                      the castle stands and the camp is taken away piece by piece
 //!   leg NAME,NAME… X Z TURN [GAP] [HIGH]   lays out shapes of geraete.glb and waren.glb by name, side by side on the ground, their
@@ -414,6 +417,28 @@ impl Spiel {
                         Ok(()) => w.bauten.iter_mut().filter(|b| b.art.burgteil()).for_each(|b| b.fortschritt = zahl(2)),
                         Err(_) => godot_print!("SPUR ERROR burg: hier ist kein Platz für die Steinmetze"),
                     }
+                }
+            }
+            "kirche" => {
+                let wort = |w: &str| z.iter().any(|x| x == w);
+                let teil = z.get(2).and_then(|x| x.parse::<f32>().ok());
+                let Some(b) = self.welt.bauten.iter_mut().find(|b| b.kirche.is_some()) else {
+                    godot_print!("SPUR ERROR kirche: hier steht keine");
+                    return true;
+                };
+                b.stufe = zahl(1).clamp(0., 6.) as u8;
+                let fertig = b.stufe >= regeln::kirche::TEILE;
+                b.fortschritt = if fertig { 1. } else { teil.unwrap_or(0.) };
+                let k = b.kirche.as_mut().unwrap();
+                (k.hoch, k.krumm) = (wort("hoch"), wort("krumm"));
+                k.gesicht = wort("meister") as u8 + 2 * wort("vogt") as u8;
+                k.bezahlt = b.stufe + (teil.is_some() && !fertig) as u8;
+                (k.oben, k.hub, k.haken) = (b.fortschritt, 0., None);
+                k.geruest = wort("geruest") as u8 as f32;
+                (b.lager, b.verbaut) = Default::default();
+                for (w, n) in b.posten().into_owned() {
+                    b.verbaut[w] = (n as f32 * b.fortschritt).ceil() as u16;
+                    b.lager[w] = n - b.verbaut[w];
                 }
             }
             "lagerplatz" => {

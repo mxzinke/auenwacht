@@ -53,13 +53,18 @@ pub(super) fn koerner(w: &mut Werk, k: &Kirche, f: &dyn Fn(f32) -> f32, von: f32
 /// Long and short stones up a corner. `x` and `z` say which way the walls run away from it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn kante(w: &mut Werk, f: &dyn Fn(f32) -> f32, m: V, x: f32, z: f32, unten: f32, oben: f32) {
+    kante_schmal(w, f, m, x, z, unten, oben, 0.62);
+}
+/// The same on a slim pier: no stone longer than `lang`, or those of two corners would lie in one another and flicker.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn kante_schmal(w: &mut Werk, f: &dyn Fn(f32) -> f32, m: V, x: f32, z: f32, unten: f32, oben: f32, lang: f32) {
     if !w.nah {
         return;
     }
     let n = ((oben - unten) / 0.4).round().max(1.) as i32;
     let h = (oben - unten) / n as f32;
     for i in 0..n {
-        let (l, q) = if i % 2 == 0 { (0.62, 0.36) } else { (0.36, 0.62) };
+        let (l, q) = if i % 2 == 0 { (lang.min(0.62), 0.36) } else { (0.36, lang.min(0.62)) };
         let y = unten + h * (i as f32 + 0.5);
         let c = steinton(w);
         w.block(f(y) + 0.003, Erde, c, V(m.0 + x * (l * 0.5 - 0.05), y, m.2 + z * (q * 0.5 - 0.05)), V(l, h - 0.025, q));

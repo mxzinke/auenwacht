@@ -370,5 +370,6 @@ pub fn eigenes(stoffe: &Stoffe) -> Vec<(&'static str, Gd<ArrayMesh>)> {
         ("seilzug", ArrayMesh::new_gd()),
         ("leiter", netz(&zimmerei::leiter(3.8).nah, stoffe)),
         ("glaskiste", netz(&zimmerei::glaskiste().nah, stoffe)),
+        ("werkstein", netz(&zimmerei::werkstein().nah, stoffe)),
     ]
 }
