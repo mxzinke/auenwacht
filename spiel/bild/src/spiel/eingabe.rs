@@ -180,6 +180,7 @@ impl Spiel {
             return Wahl::Mensch(id);
         }
         let haus = durch(von, richtung, true);
+        let am_feuer = || self.unter.is_some_and(|u| self.welt.feuerstelle().is_some_and(|f| abstand(f.ort, [u.x, u.z]) < 2.4));
         if let Some(name) = name {
             let familie = strahl.familie;
             *name = strahl.vor(haus.0);
@@ -187,7 +188,8 @@ impl Spiel {
                 return Wahl::Zelt(id);
             }
             if name.is_some() && !haus.1.and_then(|id| self.welt.bau(id)).is_some_and(|b| !b.fertig()) {
-                return Wahl::Nichts;
+                // The fire itself belongs to the camp as much as the ground around it.
+                return if am_feuer() { Wahl::Bau(self.welt.bauten[0].id) } else { Wahl::Nichts };
             }
         }
         let wessen = |id| if self.welt.bau(id).is_some() { Wahl::Bau(id) } else { Wahl::Nachbar(id) };
@@ -196,7 +198,7 @@ impl Spiel {
         }
         let Some(u) = self.unter else { return Wahl::Nichts };
         let o = [u.x, u.z];
-        if self.welt.feuerstelle().is_some_and(|f| abstand(f.ort, o) < 2.4) {
+        if am_feuer() {
             return Wahl::Bau(self.welt.bauten[0].id);
         }
         // The yard belongs to the house, and so does a site where nothing stands yet.
