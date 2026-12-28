@@ -289,6 +289,9 @@ impl Welt {
             // must not take all the boards before the field is sown.
             .or_else(|| wenn(!self.hat(Fischer) && !self.hat(Acker), &[Uferhaus, Fischer, Bauernhof, Acker]))
             .or_else(|| wenn(!self.hat(Fischer), &[Uferhaus, Fischer]))
+            // Loose stones by the path do not last through a castle.
+            // Finish its quarry even if a few stones have already been found.
+            .or_else(|| wenn(!self.hat(Steinbruch) && self.burgbaustelle().is_some_and(|b| b.fehlt(Stein) > 0), &[Steinbruch]))
             .or_else(|| wenn(haeuser == 1, &[Wohnhaus]))
             .or_else(turm)
     }

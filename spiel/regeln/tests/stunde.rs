@@ -306,8 +306,8 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             steinlos += a.stein.is_none_or(|t| t > 42.) as usize;
             spaet += a.turm.is_none_or(|t| t > 61.) as usize;
             assert!(a.turm.is_none_or(|t| t >= 35.), "{wie:?} {k}: Turm um {:?}", a.turm);
-            // Fish on the table, or a field that is sown: by the third morning the village has a way of its own.
-            um("Eigener Weg", if wie == Wie::Fisch { a.essen } else { a.feld }, 10., 40.);
+            // Fish on the table, or a field that is sown: before the second night the village has a way of its own.
+            um("Eigener Weg", if wie == Wie::Fisch { a.essen } else { a.feld }, 10., 33.);
             um("Eigenes Essen", a.essen, 10., 60.);
             // For the first steps he takes one by the hand, afterwards he only speaks up when nothing happens.
             assert!(a.geredet.iter().all(|(l, _)| geduld(*l) <= 30.), "{wie:?} {k}: Wer den Zeichen folgt, hört Wendelin nicht: {:?}", a.geredet);
@@ -797,7 +797,9 @@ fn baustufen_geduld_auch_nach_dem_laden() {
     assert!(w.gelegenheiten().iter().all(|g| g.was != KRAEMER));
     w.baut = false;
     for fall in [KRAEMER, GRUSS] {
-        for _ in 0..1200 {
+        // After eight minutes reading, the next visitor may need to
+        // travel by daylight the following morning.
+        for _ in 0..(TAG as usize * 10) {
             w.schritt();
             if w.gelegenheiten().iter().any(|g| g.was == fall) {
                 break;
@@ -805,12 +807,15 @@ fn baustufen_geduld_auch_nach_dem_laden() {
             if let Some(b) = w.bitten.iter().find(|b| b.stand == Stand::Offen).map(|b| b.id) {
                 let _ = w.befehl(Befehl::Versprich(b));
             }
+            if w.vorfall_offen().is_some() {
+                let _ = (0..3).find(|&k| w.wahl_moeglich(k)).map(|k| w.befehl(Befehl::Entscheide(k)));
+            }
             if let Some(g) = w.gelegenheiten().first() {
                 let id = g.id;
                 let _ = (0..3).find(|&weg| w.befehl(Befehl::Urteil { frage: id, weg }).is_ok());
             }
         }
-        let g = w.gelegenheiten().iter().find(|g| g.was == fall).unwrap().clone();
+        let g = w.gelegenheiten().iter().find(|g| g.was == fall).unwrap_or_else(|| panic!("{fall:?} fehlt an Tag {} um {} Uhr, {:?}", w.tag(), w.stunde(), w.lehre())).clone();
         for _ in 0..4900 {
             w.schritt();
         }
