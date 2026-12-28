@@ -1,6 +1,6 @@
 # Das große Land: erste Stunde, Spielfluss, Karte, Gegner
 
-**Stand: 28.12.2026.** Der gemeinsame Plan für den Umbau des Spiels. Wo er dem [Spielkonzept](SPIELKONZEPT.md) widerspricht, gilt dieser hier. Was noch offen ist, steht in der [Liste](ALPHA.md). Wie Beliebtheit, Steuern, Truppen und Land zusammenspielen und wie das Spiel beginnt, steht neu in der [Spiellogik](SPIELLOGIK.md). Sie ist noch ein Entwurf, nach der Freigabe geht sie vor.
+**Stand: 28.12.2026.** Der gemeinsame Plan für den Umbau des Spiels. Wo er dem [Spielkonzept](SPIELKONZEPT.md) widerspricht, gilt dieser hier. Was noch offen ist, steht in der [Liste](ALPHA.md). Wie Beliebtheit, Steuern, Truppen und Land zusammenspielen und wie das Spiel beginnt, steht neu in der [Spiellogik](SPIELLOGIK.md). Sie geht vor.
 
 ## 1. Was der Spieler tut
 

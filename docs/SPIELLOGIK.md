@@ -1,6 +1,6 @@
 # Wie in Auenwacht alles zusammenhängt
 
-**Entwurf vom 28.12.2026, dritte Fassung, wartet auf Freigabe.** Hier steht, wo wir hinwollen. Erst wenn das passt, wird umgebaut. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
+**Entwurf vom 28.12.2026, vierte Fassung.** Hier steht, wo wir hinwollen. Umgebaut wird Schritt für Schritt nach Abschnitt 11. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
 
 ## 1. Der Kern
 
@@ -16,36 +16,38 @@
 - Kann man etwas dagegen oder damit tun?
 - Macht es das Spiel spannender, lustiger oder schöner?
 
-## 2. Was wehtun darf und was wegfällt
+## 2. Fehler haben Folgen
 
-**Fehler haben echte Folgen.** Ohne Gefahr zählt keine Entscheidung. Deshalb bleibt:
+Ohne Gefahr zählt keine Entscheidung. Deshalb gilt:
 
 - **Hunger und Kälte können töten.** Wer im Herbst zu wenig Essen und Holz hat, verliert im Winter Leute.
 - **Menschen sterben auch im Kampf und im Alter.** Ihre Familie trauert, und ihre Arbeit fehlt. Kinder ohne Eltern nimmt eine andere Familie auf.
 - **Vorräte können verderben.** Keller und Salz helfen dagegen.
 - **Ein Dorf kann untergehen,** wenn man lange genug alles falsch macht.
 
-**Man sieht es aber kommen.** Bevor jemand stirbt, gibt es deutliche Zeichen und genug Zeit zum Handeln: leere Regale, frierende Leute, der Vogt schlägt Alarm. Danach steht dabei, woran es lag, damit man es beim nächsten Mal besser macht.
+**Man merkt es vorher, aber kein Schild verrät es.** Die Zeichen kommen aus dem Dorf selbst:
 
-**Weg fällt nur, was bloß lästig ist und keine Entscheidung bringt:**
+- Beliebtheit und Gesundheit sinken.
+- Man sieht es den Leuten an: Sie husten, frieren, sitzen herum, die Regale sind leer.
+- Wendelin macht sich Sorgen und sagt es, und die Leute reden darüber.
 
-| Fliegt raus | Stattdessen |
-|---|---|
-| Ärger über nasse Schuhe, alte Mäntel oder eintöniges Essen | Gute Wege, neues Tuch und Abwechslung machen nur noch froh |
-| eigene Kinder großziehen, um sie zu verheiraten | Sohn oder Tochter ist einfach da, siehe Abschnitt 6 |
+**Kleine Mängel sind ein leiser Druck,** wie in City Skylines. Schlammige Wege, alte Mäntel oder jeden Tag dasselbe Essen bringen niemanden um und melden sich nicht einzeln. Sie ziehen die Beliebtheit langsam nach unten. Je größer das Dorf, desto mehr erwarten die Leute. Bleibt es lange so, ziehen die Ersten weg. Wird es besser, steigt die Beliebtheit wieder.
+
+**Einfach gehalten ist das Heiraten:** Niemand muss Kinder großziehen, Sohn oder Tochter ist einfach da, siehe Abschnitt 6.
 
 ## 3. Der Kreislauf
 
 **Entscheiden → Beliebtheit → Steuern, Arbeit, Zuzug, Ordnung, Truppen → mehr Dorf und mehr Land → neue Entscheidungen**
 
-Zwei Werte tragen das ganze Spiel:
+Drei Werte tragen das ganze Spiel:
 
-| Wert | Wer denkt so über dich? | Was ihn verändert |
+| Wert | Bei wem | Was ihn verändert |
 |---|---|---|
 | **Beliebtheit** | deine eigenen Leute, jede Familie für sich | Essen, Wärme, Dach, Steuer, Urteile, gehaltene Versprechen, Feste, Siege, Tote |
+| **Gesundheit** | jede Familie für sich | Essen, Wärme, sauberes Wasser, Enge, Winter |
 | **Ansehen** | jeder Nachbar für sich | Hilfe, Handel, Heirat, gehaltene Verträge, Überfälle, deine Stärke |
 
-Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine dritte Zahl. Er sagt, *wofür* du bekannt bist, und bestimmt, wer kommt: Familien ziehen zu einem gerechten Herrn, Söldner eher zu einem strengen.
+Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine eigene Zahl. Er sagt, *wofür* du bekannt bist, und bestimmt, wer kommt: Familien ziehen zu einem gerechten Herrn, Söldner eher zu einem strengen.
 
 ## 4. Was Beliebtheit bewirkt
 
@@ -172,7 +174,7 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 ## 10. Was man dafür auf dem Bildschirm braucht
 
-- **Beliebtheit oben links als Zahl mit Pfeil.** Ein Klick zeigt die fünf wichtigsten Gründe, jeder mit der Entscheidung dahinter: „Bertold ärgert sich noch über den Uferplatz“.
+- **Beliebtheit und Gesundheit oben links, mit Pfeil.** Ein Klick zeigt die fünf wichtigsten Gründe, jeder mit dem, was dahintersteckt: „Bertold ärgert sich noch über den Uferplatz“.
 - **Folgen direkt an den Leuten:** kleine Herzen und Wolken über den Köpfen, wenn du entschieden hast.
 - **Spuren in der Welt:** Bei einem Vergehen leuchtet nichts auf, aber wer hinschaut, findet Fußspuren und ein schlechtes Gewissen.
 - **Was noch kommt:** eine kurze Reihe von Zeichen für alles, was aussteht. Der Bote ist morgen zurück, die Hochzeit in drei Tagen, dein Versprechen gilt noch zwei Tage.
@@ -180,7 +182,7 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 ## 11. Reihenfolge beim Umbau
 
-1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Der lästige Kleinkram aus Abschnitt 2 fliegt raus
+1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Kleine Mängel drücken nur noch leise
 2. Streits und Vergehen mit sichtbaren und späteren Folgen
 3. Die ersten drei Minuten, alle Gebäude in der Leiste
 4. Heiraten, und die Wege Bauen und Handeln bringen Land
