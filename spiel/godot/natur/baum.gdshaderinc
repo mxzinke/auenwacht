@@ -11,6 +11,8 @@ uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
 // rotted, the slope it lies on. And how long the timber is; below zero it has been taken out as goods.
 instance uniform vec4 liegt=vec4(0.);
 instance uniform float holzlang=0.;
+// Its number, 0 to 1. Whoever stands takes it from his place; one that falls or is carried is told the number it stands with.
+instance uniform float eigen=-1.;
 uniform vec3 streulicht;
 uniform vec3 strahl;
 varying vec3 einfall;
@@ -37,10 +39,13 @@ vec4 trieb(vec2 uv,vec3 farbe) {
     vec2 stoff=daten.gb/max(.015,daten.r);
     // Snow lies on top of the twigs, their underside stays dark: that is what makes them read as wood.
     float reif=schnee*smoothstep(.34,.70,stoff.y);
-    vec3 g=vec3(.74,.75,.78)*(.31+stoff.x*stoff.x*1.43)*mix(1.,.60,schnee);
+    vec3 g=vec3(.80,.755,.72)*(.31+stoff.x*stoff.x*1.43)*mix(1.,.60,schnee);
     // Far off a card is mostly air. It thins out instead of closing to a solid fan.
     return vec4(mix(g*farbe,vec3(.86,.92,1.),reif*.92),daten.r*mix(1.55,2.29,smoothstep(.25,.7,daten.r)));
 }
+// What the leaves turn to: beech, oak, birch, fruit, two colours each, in between lie the single trees.
+const vec3 HERBSTFARBEN[8]=vec3[8](vec3(.74,.43,.040),vec3(.74,.17,.036), vec3(.60,.34,.055),vec3(.52,.21,.045),
+    vec3(.76,.54,.045),vec3(.74,.43,.035), vec3(.72,.46,.045),vec3(.74,.25,.038));
 void vertex() {
     vec3 fuss = MODEL_MATRIX[3].xyz;
     vec3 oben = MODEL_MATRIX[1].xyz;
@@ -48,10 +53,11 @@ void vertex() {
     float art = COLOR.a;
     // A cut one, dressed or on a shoulder: stiff, and of one colour wherever it is carried.
     bool steif=art>.93 && art<.97;
-    float t = steif ? .5 : fract(dot(fuss.xz,vec2(.361,.713)));
+    float t = steif ? .5 : eigen<0. ? fract(dot(fuss.xz,vec2(.361,.713))) : eigen;
     float jahr = jahresgang + .023*t;
     // The whole leaf card shares this number, so it opens and closes as one.
-    float los=fract(sin(dot(VERTEX-fuss,vec3(12.99,78.23,37.72)))*4375.85);
+    // Reckoned in the tree and not in the world: it keeps its leaves while it falls.
+    float los=fract(dot((VERTEX-fuss)*mat3(MODEL_MATRIX),vec3(12.99,78.23,37.72))+t*7.);
     if (UV2.x>9.) los=fract(UV2.x);
     float offen=1.;
 #ifndef SCHATTEN
@@ -98,29 +104,38 @@ void vertex() {
     durch=0.;
     bauch=0.;
     // From full leaves no twig sticks out, however close one is.
-    welk=UV.x>1. && jahresgang>.5 ? 1.-smoothstep(.672,.728,jahresgang) : 0.;
+    welk=UV.x<=1. ? 0. : jahresgang>.5 ? 1.-smoothstep(.672,.728,jahresgang) : smoothstep(.075,.12,jahresgang);
     if (welk>=1.) VERTEX=fuss;
     bool laub=art<.45;
     if (laub) {
         float frueh = 1.-smoothstep(.055,.20,jahr);
-        bluete=(1.-smoothstep(.10,.20,jahr))*smoothstep(.50,.72,t);
+        // Among the beeches stands a wild cherry here and there: white in spring, red in autumn.
+        float kirsche=art<.30 ? smoothstep(.80,.84,t) : 0.;
+        bluete=(1.-smoothstep(.10,.18,jahr))*kirsche;
         if (art<.25) {
             bluete=1.-smoothstep(.13,.21,jahr);
             apfel=smoothstep(.30,.40,jahr)*(1.-smoothstep(.60,.64,jahr))*(1.+smoothstep(.36,.47,jahr));
         }
         COLOR.rgb*=mix(vec3(1.),vec3(1.20,1.26,.98),frueh);
         COLOR.rgb*=mix(vec3(.66,.86,.98),vec3(1.14,1.04,.84),t);
-        float herbst = smoothstep(.47,.555,jahresgang+.05*(t-.5)+.03*los);
-        vec3 bunt = t<.36 ? vec3(.74,.17,.038) : t<.70 ? vec3(.74,.33,.036) : vec3(.70,.50,.050);
+        // One tree begins as summer ends, the next two weeks later, and each with single tufts.
+        float herbst = smoothstep(.505,.585,jahresgang+.055*(fract(t*5.3)-.5)+.03*(los-.5));
+        int wer=art<.25 ? 6 : 2*int((art-.26)*25.);
+        vec3 bunt = mix(mix(HERBSTFARBEN[wer],HERBSTFARBEN[wer+1],smoothstep(.2,.8,fract(t*3.7))),vec3(.70,.13,.035),kirsche);
         float hell=COLOR.g/.23;
         COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
-        // Leaves unfold in spring and drop one after the other.
-        offen*=smoothstep(.040,.105,jahr-.012*los);
+        // Leaves unfold in spring, small at first and one after the other, and drop the same way.
+        float auf=smoothstep(.040,.105,jahr-.012*los);
+#ifdef SCHATTEN
+        offen*=auf*auf;
+#else
+        offen*=auf>0. ? .4+.6*auf : 0.;
+#endif
 #ifdef SCHATTEN
         offen*=1.-smoothstep(.69,.757,jahresgang+.022*los);
 #else
         // The tufts grow thin leaf by leaf, and only the last wisps go as a whole.
-        welk=smoothstep(.685,.755,jahresgang+.03*los);
+        welk=jahresgang<.5 ? 1.-smoothstep(0.,.8,auf) : smoothstep(.685,.755,jahresgang+.03*los);
         offen*=1.-smoothstep(.733,.756,jahresgang+.012*los);
 #endif
     }
@@ -133,13 +148,14 @@ void vertex() {
         vec3 quer=VERTEX-fuss-achse*s*lang;
         float an=UV2.x>9. ? UV2.y : s;
         float ab=smoothstep(0.,1.3,liegt.x-an);
-        bool mitte=UV2==vec2(0.) && length(quer)<.60*lang;
+        bool mitte=UV2==vec2(0.) && UV.x<0.;
         bool stamm=mitte && s<abs(holzlang);
         if (stamm) {
-            // The axe takes off the thick bark and the knots, what is left is straight timber.
+            // The axe takes off the thick bark and the knots, what is left is straight timber. The cut shrinks with it.
             vec3 n=NORMAL-achse*dot(NORMAL,achse);
+            if (dot(n,n)<.04) n=quer;
             vec3 z=fuss+achse*s*lang+n/max(.01,length(n))*liegt.y*(1.-.05*s);
-            VERTEX=mix(VERTEX,z,ab*step(.2,length(n)));
+            VERTEX=mix(VERTEX,z,ab);
             if (holzlang<0.) VERTEX=fuss-vec3(0.,1.,0.);
         } else if (mitte) {
             // The thin top is brushwood like the rest.
@@ -155,9 +171,11 @@ void vertex() {
             // A bough of a spruce is one piece and falls to one side.
             float wo=UV2.x>9. ? (los>.5 ? 1. : -1.)*(.75+.5*fract(los*7.))-neben*.62 : sign(neben)*.55-neben*.42;
             VERTEX+=seite*wo*ab;
-            NORMAL=mix(NORMAL,vec3(0.,1.,0.),.8*ab);
+            // Wood stays round, twigs and leaves lie flat.
+            bool rund=UV.x<0.;
+            VERTEX.y=mix(VERTEX.y,boden+.03+.17*los*los+(rund ? .05+.05*NORMAL.y : 0.),ab);
+            if (!rund) NORMAL=mix(NORMAL,vec3(0.,1.,0.),.8*ab);
             NORMAL/=max(length(NORMAL),.001);
-            VERTEX.y=mix(VERTEX.y,boden+.03+.17*los*los,ab);
             if (kippt>0.) VERTEX.y=max(VERTEX.y,mix(VERTEX.y,boden+.05+.22*los,kippt));
             VERTEX.y-=faul*(UV2==vec2(0.) ? .9 : .12);
             gross*=mix(1.,.44+.16*los,ab)*(1.-faul);
@@ -189,6 +207,13 @@ void vertex() {
         weg-=achse*dot(weg,achse);
         VERTEX+=achse*length(weg)*.95-weg*.7;
     }
+#ifndef SCHATTEN
+    if (INSTANCE_CUSTOM.r+INSTANCE_CUSTOM.g>0.) {
+        // A stump: how grey its cut has become, and whether it was a birch.
+        if (UV.x<-3.) COLOR.rgb=mix(min(COLOR.rgb,vec3(.74,.55,.33)),vec3(.15,.132,.108),INSTANCE_CUSTOM.r*.85);
+        else COLOR.rgb*=mix(1.,.12+.88*smoothstep(.10,.60,(VERTEX.y-fuss.y)/gross),INSTANCE_CUSTOM.g);
+    }
+#endif
     float h = max(0.,VERTEX.y-fuss.y);
     if (!steif && (art<.72 || liegt.y<=0.)) {
         // Trunk and crown give way to the gust as one, the more the higher up. A storm bends what the breeze only stirs.

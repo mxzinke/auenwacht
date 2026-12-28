@@ -100,19 +100,23 @@ void vertex() {
         farbe=vec4(.76,.19+.35*k,.019,fern*da*smoothstep(1.,.93,t)*smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
     } else if (art==2) {
         float t=clamp((MODEL_MATRIX[0].x-k*.16)*1.35,0.,1.);
-        p.xz+=vec2(cos(k*71.),sin(k*71.))*(1.-(1.-t)*(1.-t))*.7+wind*t*.3;
+        p.xz+=vec2(cos(k*71.),sin(k*71.))*(1.-(1.-t)*(1.-t))*1.1+wind*t*.5;
         p.y+=.05+t*(.12+.34*k);
-        p+=(rechts*uv.x+hoch*uv.y)*(.12+t*.55);
-        farbe=vec4(.72,.60,.42,smoothstep(0.,.08,t)*(1.-t)*(1.-t)*.20);
+        p+=(rechts*uv.x+hoch*uv.y)*(.25+t*1.1);
+        farbe=vec4(mix(vec3(.72,.60,.42),vec3(.94,.97,1.),schnee),smoothstep(0.,.08,t)*(1.-t)*(1.-t)*mix(.42,.55,schnee));
     } else if(art==3){
         float t=clamp((MODEL_MATRIX[0].x-.12-k*.24)*.95,0.,1.);
         vec3 richtung=vec3(cos(k*56.),0.,sin(k*56.));
-        p+=richtung*t*(1.+k)+vec3(0.,.14+4.*t*(1.-t)*(.56+k),0.);
+        // From the back of the crown they fly up and sink to the ground.
+        p+=richtung*t*(1.+k)+vec3(wind.x*t*.8,.06+(abs(MODEL_MATRIX[1].y)-1.)*(1.-t*t)+4.*t*(1.-t)*(.7+1.3*k),wind.y*t*.8);
         float a=k*45.+t*9.;
         vec2 q=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*uv;
         float fern=smoothstep(2.85,6.45,distance(CAMERA_POSITION_WORLD,p));
-        p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)));
-        farbe=vec4(mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.48,.66,jahresgang)),fern*sin(3.14159*t));
+        // Without leaves there are only bits of twig to break off, and snow.
+        bool nadel=MODEL_MATRIX[1].y<0., kahl=jahresgang>.74 || jahresgang<.03;
+        p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)))*(nadel || kahl ? .35 : 1.);
+        vec3 ton=nadel ? vec3(.11,.20,.08) : kahl ? vec3(.24,.17,.12) : mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.50,.60,jahresgang));
+        farbe=vec4(mix(ton,vec3(.92,.96,1.),schnee*step(.4,fract(k*13.))),fern*sin(3.14159*t));
     } else if(art==4){
         vec3 aug=CAMERA_POSITION_WORLD-INV_VIEW_MATRIX[2].xyz*8.;
         p=mod(p+vec3(windweg.x*.5,-.08*TIME,windweg.y*.5)-aug,19.)+aug-9.5;
