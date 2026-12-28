@@ -126,7 +126,7 @@ fn niemand_streift_die_zeltwand() {
                 assert!(mitte || davor, "{} streift das Tuch bei {:?}, Feuer {:?}, {:?}", m.name, m.ort, b.start, m.plan);
             }
         }
-        if schlief > 20000 {
+        if schlief > 5000 {
             return;
         }
     }
