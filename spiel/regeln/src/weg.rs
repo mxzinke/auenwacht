@@ -1,5 +1,7 @@
 //! Finding the way: over grass, better over paths, never through walls or water.
+use crate::bestand::{FLAECHE, Geteilt};
 use crate::land::Land;
+use crate::teile::Teile;
 use crate::{Ort, Raster, abstand};
 use std::collections::{HashMap, HashSet};
 
@@ -9,14 +11,18 @@ pub struct Karte {
     pub raster: Raster,
     /// Counts up with every change.
     pub(crate) stand: u32,
-    pub kosten: Vec<u8>,
+    pub kosten: Geteilt<u8>,
     /// Slope and water only change where somebody digs, so they are looked up once: 255 is closed.
-    grund: Vec<u8>,
-    fels: crate::bestand::Geteilt<bool>,
+    grund: Geteilt<u8>,
+    /// The brooks, as wide as they are and not only down their middle.
+    bach: Geteilt<bool>,
+    fels: Geteilt<bool>,
+    /// Where no wall, no rock and no water is, and how that hangs together.
+    teile: Teile,
     /// Fields with cabbages on them: nobody lingers there, and it takes some hurry to cross one.
     pub(crate) beet: Vec<usize>,
     /// One bit per open direction, including the two corners of a diagonal.
-    offen: Vec<u8>,
+    offen: Geteilt<u8>,
     /// The same ground for a cart, that keeps clear of walls and trunks where there is room. Made when the first one sets out.
     wagen: Option<Box<Karte>>,
     /// Little doors in the wall: wide enough for somebody with a basket, not for a wagon.
@@ -28,26 +34,13 @@ pub struct Karte {
     /// Those of them nobody steps over from field to field either.
     sperren: std::sync::Arc<Vec<Zaun>>,
     /// Closed only because nobody gets on from there. No wall stands on them.
-    tasche: HashSet<usize>,
+    tasche: Geteilt<bool>,
     /// The town wall as lines. The free field nearest to a spot deep in the corn may lie behind it.
     mauern: std::sync::Arc<Zaeune>,
     /// Share grid routes as long as no cost changes where the search looked. The exact endpoints still vary.
     spuren: HashMap<(usize, usize), (Spur, Kacheln)>,
-}
-/// The map in a save: two hex digits a field.
-pub(crate) mod gemerkt {
-    use super::Karte;
-    use serde::{Deserialize, Deserializer, Serializer};
-
-    pub fn serialize<S: Serializer>(k: &Karte, s: S) -> Result<S::Ok, S::Error> {
-        let ziffer = |z: u8| char::from_digit(z as u32, 16).unwrap();
-        s.serialize_str(&k.kosten.iter().flat_map(|k| [ziffer(k >> 4), ziffer(k & 15)]).collect::<String>())
-    }
-    pub fn deserialize<'d, D: Deserializer<'d>>(d: D) -> Result<Karte, D::Error> {
-        let t = String::deserialize(d)?;
-        let z = |b: u8| (b as char).to_digit(16).unwrap_or(0) as u8;
-        Ok(Karte { kosten: t.as_bytes().chunks(2).map(|p| z(p[0]) << 4 | p.get(1).map_or(0, |b| z(*b))).collect(), ..Karte::default() })
-    }
+    /// Where one gets to from the place that was asked for first. Nearly always that is all there is.
+    hin: std::sync::OnceLock<Geteilt<bool>>,
 }
 /// A trunk is worth a detour of several fields.
 const BAUM: u8 = 100;
@@ -92,12 +85,19 @@ struct Tafel {
     nr: u32,
     /// Where the last search looked.
     gesehen: Kacheln,
+    /// How many fields have been looked at since somebody last asked.
+    felder: usize,
+}
+/// How much has been searched since the last time this was asked with `neu`.
+pub(crate) fn gesucht(neu: bool) -> usize {
+    TAFEL.with_borrow_mut(|t| if neu { std::mem::take(&mut t.felder) } else { t.felder })
 }
 thread_local!(static TAFEL: std::cell::RefCell<Tafel> = std::cell::RefCell::new(Tafel {
     feld: vec![],
     faecher: vec![],
     nr: 0,
     gesehen: Kacheln::default(),
+    felder: 0,
 }));
 /// What a diagonal step costs.
 const SCHRAEG: [u16; 256] = {
@@ -111,7 +111,7 @@ const SCHRAEG: [u16; 256] = {
     t
 };
 /// Everything open around `a`, a whole horizontal span at a time.
-fn fluten(frei: &[bool], n: usize, a: usize) -> Vec<bool> {
+pub(crate) fn fluten(frei: &[bool], n: usize, a: usize) -> Vec<bool> {
     let mut da = vec![false; frei.len()];
     let mut stapel = vec![a];
     while let Some(f) = stapel.pop() {
@@ -134,6 +134,18 @@ fn fluten(frei: &[bool], n: usize, a: usize) -> Vec<bool> {
         }
     }
     da
+}
+/// The highest value of each field and the eight around it.
+fn um_eins(v: &[u8], n: usize) -> Vec<u8> {
+    let mut quer = v.to_vec();
+    for (q, v) in quer.chunks_mut(n).zip(v.chunks(n)) {
+        q[1..].iter_mut().zip(v).for_each(|(q, v)| *q = (*q).max(*v));
+        q.iter_mut().zip(&v[1..]).for_each(|(q, v)| *q = (*q).max(*v));
+    }
+    let mut aus = quer.clone();
+    aus[n..].iter_mut().zip(&quer).for_each(|(a, q)| *a = (*a).max(*q));
+    aus.iter_mut().zip(&quer[n..]).for_each(|(a, q)| *a = (*a).max(*q));
+    aus
 }
 type Zaun = (Ort, f32, Ort);
 /// Fences by the squares of 8 m they touch.
@@ -205,86 +217,60 @@ fn quer_zuerst(a: Ort, b: Ort) -> bool {
     bis(0) < bis(1)
 }
 impl Karte {
+    /// Only what a save remembers of it.
+    pub(crate) fn gemerkt(kosten: Vec<u8>) -> Self {
+        Self { kosten: kosten.into(), ..Self::default() }
+    }
     pub fn neu(land: &Land, wand: &[bool], alt: Karte) -> Self {
         let (raster, n, felder) = (land.raster, land.n(), land.felder());
-        let (vorher, spuren) = (alt.kosten, alt.spuren);
-        let mut grund = alt.grund;
+        let vorher = alt.kosten.clone();
+        let (mut grund, mut bach) = (alt.grund, alt.bach);
         if grund.is_empty() {
-            grund = (0..felder).map(|f| Self::boden(land, f)).collect();
+            grund = crate::raster::verteilt(felder, |f| Self::boden(land, f)).into();
+            bach = Self::baeche(land).into();
         }
-        let mut kosten: Vec<u8> = (0..felder).map(|f| (!wand[f] && !land.fels[f] && grund[f] != 255) as u8).collect();
+        let frei: Vec<bool> = wand.iter().zip(&grund).zip(&land.fels).map(|((&w, &g), &x)| !w & (g != 255) & !x).collect();
         // Pockets nobody can leave or reach do not count as ground.
-        let mut teil = vec![0u32; felder];
-        let (mut nr, mut groesste, mut stapel) = (0, (0, 0), vec![]);
-        for f in 0..felder {
-            if kosten[f] == 0 || teil[f] != 0 {
-                continue;
-            }
-            nr += 1;
-            let mut zahl = 0;
-            stapel.push(f);
-            // Flood a whole horizontal span at once. Above and below it,
-            // a single seed per connected stretch suffices.
-            while let Some(f) = stapel.pop() {
-                if teil[f] != 0 {
-                    continue;
-                }
-                let (mut l, mut r) = (f, f + 1);
-                while l % n > 0 && kosten[l - 1] != 0 {
-                    l -= 1;
-                }
-                while r % n > 0 && kosten[r] != 0 {
-                    r += 1;
-                }
-                zahl += r - l;
-                teil[l..r].fill(nr);
-                for a in [l.wrapping_sub(n), l + n] {
-                    if a >= felder {
-                        continue;
-                    }
-                    let mut offen = false;
-                    for k in a..a + (r - l) {
-                        let frei = kosten[k] != 0 && teil[k] == 0;
-                        if frei && !offen {
-                            stapel.push(k);
-                        }
-                        offen = frei;
-                    }
-                }
-            }
-            if zahl > groesste.0 {
-                groesste = (zahl, nr);
-            }
-        }
-        let mut tasche = HashSet::new();
-        for f in 0..felder {
-            if teil[f] != groesste.1 {
-                if kosten[f] != 0 {
-                    tasche.insert(f);
-                }
-                kosten[f] = 0;
-            }
-        }
+        let teile = alt.teile.mit(raster, frei);
+        let v = teile.verbunden();
+        let da = v.groesstes().map_or_else(|| vec![false; felder], |k| teile.felder(&v, k));
+        let tasche: Vec<bool> = teile.frei().iter().zip(&da).map(|(&f, &d)| f & !d).collect();
+        let kosten: Vec<u8> = da.into_iter().map(|d| d as u8).collect();
         let mut karte = Self {
             raster,
             stand: alt.stand,
-            offen: Self::richtungen(&kosten, n),
-            kosten,
-            fels: land.fels.clone(),
+            offen: Self::richtungen(&kosten, n).into(),
+            kosten: kosten.into(),
             beet: alt.beet,
+            fels: land.fels.clone(),
             grund,
-            spuren,
+            bach,
+            teile,
+            spuren: alt.spuren,
             wagen: None,
             eng: alt.eng,
             gelaender: alt.gelaender,
             zaeune: alt.zaeune,
             sperren: alt.sperren,
-            tasche,
+            tasche: tasche.into(),
             mauern: alt.mauern,
+            hin: Default::default(),
         };
         karte.kosten_neu(land);
         karte.spuren_pruefen(&vorher);
         karte
+    }
+    fn baeche(land: &Land) -> Vec<bool> {
+        let raster = land.raster;
+        let mut bach: Vec<bool> = if land.bach.is_empty() { vec![false; raster.felder()] } else { land.bach.iter().map(|b| *b > 100).collect() };
+        for &[x, z, _, r] in land.laeufe.iter().flatten() {
+            for p in (-1..=1).flat_map(|i| (-1..=1).map(move |j| [x + i as f32, z + j as f32])) {
+                if let Some(f) = raster.feld(p).filter(|&f| abstand(raster.ort(f), [x, z]) < r) {
+                    bach[f] = true;
+                }
+            }
+        }
+        bach
     }
     fn boden(land: &Land, f: usize) -> u8 {
         let p = land.ort(f);
@@ -296,8 +282,11 @@ impl Karte {
     }
     /// The ground has been dug up around here: slope and water once more, as a loaded save finds them.
     pub(crate) fn umgegraben(&mut self, land: &Land, mitte: Ort, weit: f32) {
-        for f in (0..self.grund.len()).filter(|&f| abstand(land.ort(f), mitte) < weit) {
-            self.grund[f] = Self::boden(land, f);
+        let [x, z] = land.raster.ab_ecke(mitte).map(|v| land.raster.spanne(v - weit, v + weit));
+        for f in z.flat_map(|z| x.clone().map(move |x| z * land.n() + x)) {
+            if f < self.grund.len() && abstand(land.ort(f), mitte) < weit {
+                self.grund[f] = Self::boden(land, f);
+            }
         }
     }
     fn richtungen(kosten: &[u8], n: usize) -> Vec<u8> {
@@ -338,6 +327,8 @@ impl Karte {
             kosten: self.kosten.clone(),
             fels: self.fels.clone(),
             grund: self.grund.clone(),
+            bach: self.bach.clone(),
+            teile: self.teile.clone(),
             spuren: HashMap::new(),
             eng: self.eng.clone(),
             gelaender: self.gelaender.clone(),
@@ -345,47 +336,38 @@ impl Karte {
             sperren: self.sperren.clone(),
             tasche: self.tasche.clone(),
             mauern: self.mauern.clone(),
+            hin: Default::default(),
         }
     }
     /// The same map with these fields closed as well.
     pub(crate) fn ohne(&self, zu: &[bool]) -> Self {
-        let mut kosten = self.kosten.clone();
-        kosten.iter_mut().zip(zu).filter(|x| *x.1).for_each(|x| *x.0 = 0);
-        let mut k = Self {
-            raster: self.raster,
-            stand: self.stand,
-            offen: Self::richtungen(&kosten, self.raster.n()),
-            kosten,
-            fels: self.fels.clone(),
-            beet: self.beet.clone(),
-            grund: self.grund.clone(),
-            spuren: HashMap::new(),
-            wagen: None,
-            eng: self.eng.clone(),
-            gelaender: self.gelaender.clone(),
-            zaeune: self.zaeune.clone(),
-            sperren: self.sperren.clone(),
-            tasche: self.tasche.clone(),
-            mauern: self.mauern.clone(),
-        };
+        let kosten: Vec<u8> = self.kosten.iter().zip(zu).map(|(&k, &zu)| if zu { 0 } else { k }).collect();
+        let mut k = Self { offen: Self::richtungen(&kosten, self.raster.n()).into(), kosten: kosten.into(), ..self.nackt() };
         k.uebergaenge();
         k
     }
     /// All fields one gets to from here if these are walls, and whether that goal is among them.
     pub(crate) fn erreicht(&self, wand: &[bool], von: Ort, nach: Ort) -> (Vec<bool>, bool) {
-        if self.grund.len() < self.raster.felder() || self.fels.len() < self.raster.felder() {
-            return (vec![false; self.raster.felder()], false);
+        let nichts = || (vec![false; self.raster.felder()], false);
+        if self.teile.leer() {
+            return nichts();
         }
-        let frei: Vec<bool> = wand.iter().zip(&self.grund).zip(&self.fels).map(|((&w, &g), &x)| !w & (g != 255) & !x).collect();
-        let (Some(a), z) = (self.nah_in(&frei, von), self.nah_in(&frei, nach)) else { return (vec![false; self.raster.felder()], false) };
-        let da = fluten(&frei, self.raster.n(), a);
-        let gut = z.is_some_and(|z| da[z]);
-        (da, gut)
+        let teile = self.teile.clone().mit(self.raster, self.unverbaut(wand));
+        let (Some(a), z) = (self.nah_in(teile.frei(), von), self.nah_in(teile.frei(), nach)) else { return nichts() };
+        let v = teile.verbunden();
+        let Some(a) = teile.kopf(&v, a) else { return nichts() };
+        (teile.felder(&v, a), z.is_some_and(|z| teile.kopf(&v, z) == Some(a)))
+    }
+    /// Neither walled up like that, nor rock, nor water.
+    fn unverbaut(&self, wand: &[bool]) -> Vec<bool> {
+        wand.iter().zip(&self.grund).zip(&self.fels).map(|((&w, &g), &x)| !w & (g != 255) & !x).collect()
     }
     /// The way through, field by field, if there is one: for whoever looks for the hole in a wall.
     pub(crate) fn schlupf(&self, wand: &[bool], von: Ort, nach: Ort) -> Option<Vec<Ort>> {
-        let geht = |f: usize| !wand[f] && self.grund.get(f).is_some_and(|&g| g != 255) && !self.fels.get(f).is_some_and(|&x| x);
-        let frei: Vec<bool> = (0..self.raster.felder()).map(geht).collect();
+        let frei = self.unverbaut(wand);
+        if frei.len() < self.raster.felder() {
+            return None;
+        }
         let (a, z) = (self.nah_in(&frei, von)?, self.nah_in(&frei, nach)?);
         let n = self.raster.n();
         let mut her = vec![usize::MAX; self.raster.felder()];
@@ -409,9 +391,12 @@ impl Karte {
         Some(weg.into_iter().map(|f| self.raster.ort(f)).collect())
     }
     /// All fields somebody gets to on this map.
-    pub(crate) fn von_hier(&self, von: Ort) -> Vec<bool> {
+    pub(crate) fn von_hier(&self, von: Ort) -> Geteilt<bool> {
         let frei: Vec<bool> = self.kosten.iter().map(|&k| k > 0).collect();
-        self.nah_in(&frei, von).map_or_else(|| vec![false; self.raster.felder()], |a| fluten(&frei, self.raster.n(), a))
+        let Some(a) = self.nah_in(&frei, von) else { return vec![false; self.raster.felder()].into() };
+        let neu = || fluten(&frei, self.raster.n(), a).into();
+        let da = self.hin.get_or_init(neu);
+        if da[a] { da.clone() } else { neu() }
     }
     /// The nearest of these fields.
     pub(crate) fn nah_in(&self, frei: &[bool], p: Ort) -> Option<usize> {
@@ -435,7 +420,7 @@ impl Karte {
         self.spuren_pruefen(&vorher);
     }
     /// Takes over the costs from a save, if the same fields are open.
-    pub(crate) fn erinnern(&mut self, kosten: Vec<u8>) {
+    pub(crate) fn erinnern(&mut self, kosten: Geteilt<u8>) {
         if kosten.len() == self.kosten.len() && kosten.iter().zip(&self.kosten).all(|(a, b)| (*a == 0) == (*b == 0)) {
             self.kosten = kosten;
             self.wagen = None;
@@ -447,9 +432,9 @@ impl Karte {
             return;
         }
         let mut anders = Kacheln::default();
-        for (f, (a, b)) in vorher.iter().zip(&self.kosten).enumerate() {
-            if a != b {
-                anders.umkreis(self.raster, f);
+        for (k, (a, b)) in vorher.chunks(FLAECHE).zip(self.kosten.chunks(FLAECHE)).enumerate().filter(|(_, (a, b))| a != b) {
+            for f in (0..a.len()).filter(|&f| a[f] != b[f]) {
+                anders.umkreis(self.raster, k * FLAECHE + f);
             }
         }
         self.spuren.retain(|_, s| !s.1.trifft(&anders));
@@ -458,30 +443,24 @@ impl Karte {
         self.stand += 1;
         self.wagen = None;
         let (raster, n) = (land.raster, land.n());
-        let Self { kosten, grund, beet, .. } = self;
-        let boden = grund.iter().zip(&land.pfad).zip(&land.belag);
-        // As wide as the brook is, not only down its middle.
-        let nass: HashSet<usize> = land
-            .laeufe
-            .iter()
-            .flatten()
-            .flat_map(|&[x, z, _, r]| {
-                (-1..=1)
-                    .flat_map(move |i| (-1..=1).map(move |j| [x + i as f32, z + j as f32]))
-                    .filter_map(move |p| raster.feld(p))
-                    .filter(move |&f| abstand(raster.ort(f), [x, z]) < r)
-            })
-            .collect();
-        for (f, (k, ((&g, &pfad), &belag))) in kosten.iter_mut().zip(boden).enumerate() {
-            if *k == 0 {
-                continue;
-            }
-            let bach = belag == 0 && (nass.contains(&f) || land.bach.get(f).is_some_and(|b| *b > 100));
+        // Without a path it only depends on the slope.
+        let preis = |g: u8, pfad: f32, belag: u8, bach: bool| {
             // Across a brook, yes, but nobody walks along in it. Above 50 it would count as overgrown.
             let trocken = 15. + g as f32 * 0.1 - 4. * pfad - [0., 1.5, 3.][belag as usize];
-            *k = if bach { (trocken + 26.).min(50.) } else { trocken } as u8;
-        }
-        for &f in beet.iter() {
+            if bach && belag == 0 { (trocken + 26.).min(50.) as u8 } else { trocken as u8 }
+        };
+        let wild: [[u8; 256]; 2] = [false, true].map(|b| std::array::from_fn(|g| preis(g as u8, 0., 0, b)));
+        let kosten: &mut [u8] = &mut self.kosten;
+        let (alle_gruende, alle_baeche): (&[u8], &[bool]) = (&self.grund, &self.bach);
+        crate::raster::zerlegt(kosten, FLAECHE, |ab, kosten| {
+            let (pfad, belag, grund, bach) = (&land.pfad[ab..ab + FLAECHE], &land.belag[ab..ab + FLAECHE], &alle_gruende[ab..ab + FLAECHE], &alle_baeche[ab..ab + FLAECHE]);
+            let begangen = pfad.iter().fold(false, |x, p| x | (*p != 0.)) || belag.iter().fold(0, |x, b| x | *b) > 0;
+            for (f, k) in kosten.iter_mut().enumerate() {
+                let neu = if begangen { preis(grund[f], pfad[f], belag[f], bach[f]) } else { wild[bach[f] as usize][grund[f] as usize] };
+                *k = if *k == 0 { 0 } else { neu };
+            }
+        });
+        for &f in &self.beet {
             if kosten[f] > 0 {
                 kosten[f] = kosten[f].saturating_add(BEET);
             }
@@ -551,7 +530,7 @@ impl Karte {
         let mut zahl = 0;
         for i in 1..=n as usize {
             let f = self.raster.feld([0, 1].map(|k| a[k] + (b[k] - a[k]) * i as f32 / n));
-            zahl += (f != alt && f.is_some_and(|f| self.kosten[f] == 0 && !self.tasche.contains(&f))) as usize;
+            zahl += (f != alt && f.is_some_and(|f| self.kosten[f] == 0 && !self.tasche[f])) as usize;
             alt = f;
         }
         zahl
@@ -641,6 +620,9 @@ impl Karte {
     pub(crate) fn umzaeunt(&mut self, zaeune: &[Zaun], orte: &[Ort]) {
         self.zaeune = std::sync::Arc::new(Zaeune::neu(self.raster, zaeune));
         self.sperren = std::sync::Arc::new(zaeune.to_vec());
+        // As it was without any fence, for one try after the other.
+        let mut roh = vec![];
+        zaeune.iter().for_each(|z| self.um_zaun(z, |f| roh.push((f, self.offen[f]))));
         let rand = self.uebergaenge();
         let mut taschen = self.taschen(rand);
         let zu: Vec<Ort> = orte.iter().copied().filter(|&o| self.abgeschnitten(o, &taschen)).collect();
@@ -653,7 +635,7 @@ impl Karte {
             }
             let nah = |z: &Zaun| zu.iter().any(|&o| kreuzt(o, o, &(z.0, z.1, z.2.map(|l| l + weit))));
             let (mut probe, mut bleibt): (Vec<Zaun>, Vec<Zaun>) = zaeune.iter().partition(|z| nah(z));
-            let ohne = self.versuche(&bleibt);
+            let ohne = self.versuche(&bleibt, &roh);
             // What no fence shuts off no missing fence opens.
             let hilft: Vec<Ort> = zu.iter().copied().filter(|&o| !self.abgeschnitten(o, &ohne)).collect();
             if hilft.len() <= frei {
@@ -662,7 +644,7 @@ impl Karte {
             probe.sort_by(|a, b| b.2[0].min(b.2[1]).total_cmp(&a.2[0].min(a.2[1])));
             for z in probe {
                 bleibt.push(z);
-                let taschen = self.versuche(&bleibt);
+                let taschen = self.versuche(&bleibt, &roh);
                 if hilft.iter().any(|&o| self.abgeschnitten(o, &taschen)) {
                     bleibt.pop();
                 }
@@ -670,16 +652,17 @@ impl Karte {
             (stehen, frei) = (bleibt, hilft.len());
         }
         if !zu.is_empty() {
-            taschen = self.versuche(&stehen);
+            taschen = self.versuche(&stehen, &roh);
         }
         self.zumachen(&taschen);
     }
     pub(crate) fn ummauert(&mut self, mauern: &[Zaun]) {
         self.mauern = std::sync::Arc::new(Zaeune::neu(self.raster, mauern));
     }
-    fn versuche(&mut self, zaeune: &[Zaun]) -> HashSet<usize> {
+    fn versuche(&mut self, zaeune: &[Zaun], roh: &[(usize, u8)]) -> HashSet<usize> {
         self.sperren = std::sync::Arc::new(zaeune.to_vec());
-        self.offen = Self::richtungen(&self.kosten, self.raster.n());
+        let offen: &mut [u8] = &mut self.offen;
+        roh.iter().for_each(|&(f, o)| offen[f] = o);
         let rand = self.uebergaenge();
         self.taschen(rand)
     }
@@ -692,9 +675,9 @@ impl Karte {
     /// Nobody gets in or out, so nobody is sent there.
     fn zumachen(&mut self, taschen: &HashSet<usize>) {
         for &f in taschen {
-            (self.kosten[f], self.offen[f]) = (0, 0);
+            (self.kosten[f], self.offen[f], self.tasche[f]) = (0, 0, true);
         }
-        self.tasche.extend(taschen);
+        self.hin.take();
     }
     fn abgeschnitten(&self, o: Ort, taschen: &HashSet<usize>) -> bool {
         let mut da = false;
@@ -737,11 +720,9 @@ impl Karte {
         let mut rand = vec![];
         let sperren = self.sperren.clone();
         for z in sperren.iter() {
-            let r = z.2[0].hypot(z.2[1]) * 0.5 + 1.6;
-            let von = [z.0[0] - r, z.0[1] - r];
-            let n = (2. * r).ceil() as usize;
-            for (i, j) in (0..=n).flat_map(|j| (0..=n).map(move |i| (i, j))) {
-                let Some(f) = self.raster.feld([von[0] + i as f32, von[1] + j as f32]).filter(|&f| self.offen[f] != 0) else { continue };
+            let mut hier = vec![];
+            self.um_zaun(z, |f| hier.push(f));
+            for f in hier {
                 let a = self.raster.ort(f);
                 let vorher = self.offen[f];
                 for (k, [x, y]) in RICHTUNG.into_iter().enumerate() {
@@ -756,58 +737,42 @@ impl Karte {
         }
         rand
     }
+    /// Every field a fence may take a way from.
+    fn um_zaun(&self, z: &Zaun, mut was: impl FnMut(usize)) {
+        let r = z.2[0].hypot(z.2[1]) * 0.5 + 1.6;
+        let von = [z.0[0] - r, z.0[1] - r];
+        let n = (2. * r).ceil() as usize;
+        (0..=n).flat_map(|j| (0..=n).map(move |i| (i, j))).filter_map(|(i, j)| self.raster.feld([von[0] + i as f32, von[1] + j as f32])).for_each(&mut was);
+    }
     pub(crate) fn pforten(&mut self, eng: Vec<Ort>, gelaender: Vec<Zaun>) {
         if self.eng != eng || self.gelaender != gelaender {
             (self.eng, self.gelaender, self.wagen) = (eng, gelaender, None);
         }
     }
     pub(crate) fn fuer_wagen(&mut self) -> &mut Self {
-        let Self { raster, kosten, offen, grund, fels, beet, wagen, eng, gelaender, zaeune, sperren, .. } = self;
-        let (raster, n) = (*raster, raster.n());
-        wagen.get_or_insert_with(|| {
-            let mut teuer = vec![0u8; raster.felder()];
-            for f in 0..raster.felder() {
-                // Water, cliff and wall alike: a wheel has no business next to them.
-                let (eng, weit) = if kosten[f] == 0 {
-                    (70, 14)
-                } else if kosten[f] > BAUM {
-                    (45, 0)
-                } else if kosten[f] > 50 {
-                    (24, 0)
-                } else {
-                    continue;
-                };
-                let [x, y] = raster.xz(f);
-                // Amid water or rock its neighbours say it all.
-                if weit > 0 && x > 0 && y > 0 && x + 1 < n && y + 1 < n && raster.nachbarn(f).iter().all(|&g| kosten[g] == 0) {
-                    continue;
-                }
-                // The wagon cuts the corners its ox goes round.
-                let r = if weit > 0 { 3 } else { 1 };
-                for j in y.saturating_sub(r)..(y + r + 1).min(n) {
-                    for i in x.saturating_sub(r)..(x + r + 1).min(n) {
-                        let t = &mut teuer[j * n + i];
-                        *t = (*t).max([eng, eng, weit, weit * 3 / 4][i.abs_diff(x).max(j.abs_diff(y))]);
-                    }
-                }
+        if self.wagen.is_none() {
+            let (raster, n) = (self.raster, self.raster.n());
+            // Water, cliff and wall alike: a wheel has no business next to them. The wagon cuts the corners its ox goes round.
+            let nah: Vec<u8> = self.kosten.iter().map(|&k| if k == 0 { 70 } else { (k > 50) as u8 * 24 + (k > BAUM) as u8 * 21 }).collect();
+            let zu: Vec<u8> = self.kosten.iter().map(|&k| (k == 0) as u8 * 14).collect();
+            let knapp = um_eins(&zu, n);
+            let knapp = um_eins(&knapp, n);
+            let fern: Vec<u8> = um_eins(&knapp, n).into_iter().map(|w| w * 3 / 4).collect();
+            let mut teuer: Vec<u8> = um_eins(&nah, n).into_iter().zip(knapp).zip(fern).map(|((a, b), c)| a.max(b).max(c)).collect();
+            let um = |p: Ort, r: i32| (-r..=r).flat_map(move |j| (-r..=r).filter_map(move |i| raster.feld([p[0] + i as f32, p[1] + j as f32])));
+            for &p in &self.eng {
+                um(p, 3).filter(|&f| abstand(raster.ort(f), p) < 2.6).for_each(|f| teuer[f] = u8::MAX);
             }
-            for f in (0..raster.felder()).filter(|&f| eng.iter().any(|&p| abstand(raster.ort(f), p) < 2.6)) {
-                teuer[f] = u8::MAX;
-            }
-            for z in gelaender.iter() {
-                let r = (z.2[0] / 2.).ceil() as i32 + 1;
-                for f in (-r..=r).flat_map(|j| (-r..=r).filter_map(move |i| raster.feld([z.0[0] + i as f32, z.0[1] + j as f32]))) {
-                    if kreuzt(raster.ort(f), raster.ort(f), z) {
-                        teuer[f] = teuer[f].max(30);
-                    }
+            for z in &self.gelaender {
+                for f in um(z.0, (z.2[0] / 2.).ceil() as i32 + 1).filter(|&f| kreuzt(raster.ort(f), raster.ort(f), z)) {
+                    teuer[f] = teuer[f].max(30);
                 }
             }
             // To a wagon the parapet itself is as thick as a wheel is wide. Beside water every field is dear: only the dearest of all keeps it in the middle.
-            let pfeiler: Vec<Zaun> = gelaender.iter().map(|z| (z.0, z.1, [z.2[0] - VOR_DER_BRUECKE + 0.2, 0.8])).collect();
-            let mut offen = offen.clone();
+            let pfeiler: Vec<Zaun> = self.gelaender.iter().map(|z| (z.0, z.1, [z.2[0] - VOR_DER_BRUECKE + 0.2, 0.8])).collect();
+            let mut offen = self.offen.clone();
             for z in &pfeiler {
-                let r = (z.2[0] / 2.).ceil() as i32 + 2;
-                for f in (-r..=r).flat_map(|j| (-r..=r).filter_map(move |i| raster.feld([z.0[0] + i as f32, z.0[1] + j as f32]))) {
+                for f in um(z.0, (z.2[0] / 2.).ceil() as i32 + 2) {
                     let a = raster.ort(f);
                     if kreuzt(a, a, z) {
                         teuer[f] = u8::MAX;
@@ -821,25 +786,11 @@ impl Karte {
                     }
                 }
             }
-            let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
-            Box::new(Self {
-                raster,
-                stand: 0,
-                kosten,
-                offen,
-                grund: grund.clone(),
-                fels: fels.clone(),
-                beet: beet.clone(),
-                tasche: self.tasche.clone(),
-                mauern: self.mauern.clone(),
-                spuren: HashMap::new(),
-                wagen: None,
-                eng: vec![],
-                gelaender: vec![],
-                zaeune: std::sync::Arc::new(zaeune.mit(raster, &pfeiler)),
-                sperren: sperren.clone(),
-            })
-        })
+            let kosten: Vec<u8> = self.kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
+            let zaeune = std::sync::Arc::new(self.zaeune.mit(raster, &pfeiler));
+            self.wagen = Some(Box::new(Self { stand: 0, kosten: kosten.into(), offen, zaeune, eng: vec![], gelaender: vec![], ..self.nackt() }));
+        }
+        self.wagen.as_mut().unwrap()
     }
     pub(crate) fn vormerken(&mut self, von: Ort, nach: Ort) {
         if let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) {
@@ -873,7 +824,7 @@ impl Karte {
             t.faecher.clear();
             t.nr = 1;
         }
-        let Tafel { feld, faecher, nr, gesehen } = t;
+        let Tafel { feld, faecher, nr, gesehen, felder: zahl } = t;
         let feld = &mut feld[..felder];
         let nr = *nr;
         *gesehen = Kacheln::default();
@@ -903,6 +854,7 @@ impl Karte {
             if wert as u32 > feld[f].wert {
                 continue;
             }
+            *zahl += 1;
             let mut offen = richtungen[f];
             while offen != 0 {
                 let i = offen.trailing_zeros() as usize;
@@ -1081,7 +1033,7 @@ fn am_zaun_beginnt_der_weg_nicht_hinter_der_mauer() {
     for j in -20..20 {
         k.kosten[k.raster.feld([56.5, j as f32 + 0.5]).unwrap()] = 0;
     }
-    k.offen = Karte::richtungen(&k.kosten, 256);
+    k.offen = Karte::richtungen(&k.kosten, 256).into();
     k.umzaeunt(&[([55.5, 0.], std::f32::consts::FRAC_PI_2, [6., 0.12])], &[]);
     for (x, z) in (0..10).flat_map(|i| (0..20).map(move |j| (55.02 + 0.1 * i as f32, 0.05 * j as f32))) {
         let f = k.raster.ort(k.nah([x, z]).unwrap());
@@ -1099,7 +1051,7 @@ fn aus_der_tasche_geht_es_ueber_den_zaun() {
         k.kosten[k.raster.feld([56.5, j as f32 + 0.5]).unwrap()] = 0;
         for f in [57.5, 58.5].map(|x| k.raster.feld([x, j as f32 + 0.5]).unwrap()) {
             k.kosten[f] = 0;
-            k.tasche.insert(f);
+            k.tasche[f] = true;
         }
     }
     k.zaeune = std::sync::Arc::new(Zaeune::neu(k.raster, &[([59.1, 0.], std::f32::consts::FRAC_PI_2, [30., 0.12])]));

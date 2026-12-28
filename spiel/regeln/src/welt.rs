@@ -592,7 +592,7 @@ pub struct Welt {
     #[serde(skip)]
     pub(crate) grund: std::sync::OnceLock<Vec<crate::ring::Grund>>,
     /// Saved with what each field cost when somebody last looked: a loaded village goes on along the same ways.
-    #[serde(default, with = "crate::weg::gemerkt")]
+    #[serde(default, with = "crate::knapp::karte")]
     pub(crate) karte: Karte,
     #[serde(skip, default)]
     pub(crate) verkehr: crate::platz::Verkehr,

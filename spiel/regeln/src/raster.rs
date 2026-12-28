@@ -112,15 +112,47 @@ impl Raster {
 }
 /// The same as `(0..zahl).map(f).collect()`, on several cores when it is as much as a whole land.
 pub(crate) fn verteilt<T: Send>(zahl: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
-    let faeden = if zahl < 1 << 18 { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) };
+    verteilt_ab(zahl, 1 << 18, f)
+}
+/// The same for fewer that take longer each.
+pub(crate) fn verteilt_ab<T: Send>(zahl: usize, ab: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let faeden = if zahl < ab { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) };
     if faeden < 2 {
         return (0..zahl).map(f).collect();
     }
-    let (teil, f) = (zahl.div_ceil(faeden), &f);
+    // In small helpings: a core that others use as well does not hold up the rest.
+    let (teil, dran) = (zahl.div_ceil(faeden * 4), std::sync::atomic::AtomicUsize::new(0));
+    let mut teile: Vec<(usize, Vec<T>)> = std::thread::scope(|s| {
+        let faden = || {
+            let mut fertig = vec![];
+            loop {
+                let k = dran.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                if k * teil >= zahl {
+                    return fertig;
+                }
+                fertig.push((k, (k * teil..((k + 1) * teil).min(zahl)).map(&f).collect()));
+            }
+        };
+        let faeden: Vec<_> = (0..faeden).map(|_| s.spawn(faden)).collect();
+        faeden.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    });
+    teile.sort_unstable_by_key(|t| t.0);
+    teile.into_iter().flat_map(|t| t.1).collect()
+}
+/// Tells every piece of `stueck` fields to `f`, with the number of its first one, on several cores when it is as much as a whole land.
+pub(crate) fn zerlegt<T: Send>(v: &mut [T], stueck: usize, f: impl Fn(usize, &mut [T]) + Sync) {
+    let faeden = if v.len() < 1 << 18 { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) };
+    let je = v.len().div_ceil(stueck).div_ceil(faeden).max(1) * stueck;
+    let lauf = |k: usize, teil: &mut [T]| teil.chunks_mut(stueck).enumerate().for_each(|(i, s)| f(k * je + i * stueck, s));
+    if faeden < 2 {
+        return lauf(0, v);
+    }
     std::thread::scope(|s| {
-        let teile: Vec<_> = (0..faeden).map(|k| s.spawn(move || (k * teil..((k + 1) * teil).min(zahl)).map(f).collect::<Vec<T>>())).collect();
-        teile.into_iter().flat_map(|t| t.join().unwrap()).collect()
-    })
+        for (k, teil) in v.chunks_mut(je).enumerate() {
+            let lauf = &lauf;
+            s.spawn(move || lauf(k, teil));
+        }
+    });
 }
 #[cfg(test)]
 mod proben {

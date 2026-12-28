@@ -1,6 +1,5 @@
 //! What a land has a million of, kept so that a copy of it costs nothing, and what has changed on it since somebody last looked.
 use crate::{Baum, Land, Ort, Raster};
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::ops::{Deref, DerefMut, Index, IndexMut};
 use std::slice::SliceIndex;
 use std::sync::Arc;
@@ -8,6 +7,12 @@ use std::sync::Arc;
 /// A list that copies share until one of them writes into it.
 #[derive(Debug, PartialEq, Eq, Hash)]
 pub struct Geteilt<T>(Arc<Vec<T>>);
+impl<T> Geteilt<T> {
+    /// Nobody has written into either since they were one.
+    pub(crate) fn dasselbe(&self, o: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &o.0)
+    }
+}
 impl<T> Clone for Geteilt<T> {
     fn clone(&self) -> Self {
         Self(self.0.clone())
@@ -41,16 +46,6 @@ impl<'a, T> IntoIterator for &'a Geteilt<T> {
     type IntoIter = std::slice::Iter<'a, T>;
     fn into_iter(self) -> Self::IntoIter {
         self.0.iter()
-    }
-}
-impl<T: Serialize> Serialize for Geteilt<T> {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.0.serialize(s)
-    }
-}
-impl<'d, T: Deserialize<'d>> Deserialize<'d> for Geteilt<T> {
-    fn deserialize<D: Deserializer<'d>>(d: D) -> Result<Self, D::Error> {
-        Vec::deserialize(d).map(Self::from)
     }
 }
 
@@ -99,16 +94,6 @@ impl<'a> IntoIterator for &'a Baeume {
 impl Extend<Baum> for Baeume {
     fn extend<I: IntoIterator<Item = Baum>>(&mut self, neu: I) {
         neu.into_iter().for_each(|b| self.push(b));
-    }
-}
-impl Serialize for Baeume {
-    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        self.alle.serialize(s)
-    }
-}
-impl<'d> Deserialize<'d> for Baeume {
-    fn deserialize<D: Deserializer<'d>>(d: D) -> Result<Self, D::Error> {
-        Vec::deserialize(d).map(Self::from)
     }
 }
 impl Baeume {
@@ -173,6 +158,12 @@ pub(crate) struct Flaechen {
     erde: Vec<u32>,
 }
 impl Raster {
+    /// The first field of a row in a square.
+    #[inline]
+    pub(crate) fn flaechenreihe(&self, k: usize, reihe: usize) -> usize {
+        let b = self.flaechen();
+        (k / b * FLAECHE + reihe) * self.n() + k % b * FLAECHE
+    }
     /// Squares of `FLAECHE` metres a side of the land.
     pub fn flaechen(&self) -> usize {
         self.n() / FLAECHE
@@ -207,15 +198,11 @@ impl Land {
         self.flaechen.pfade.resize(r.flaechen().pow(2), 0);
         self.flaechen.pfade[r.flaeche(feld)] = self.stand + 1;
     }
-    /// The same for all fields that look different from how they did.
-    pub(crate) fn pfade_verglichen(&mut self, pfad: &Geteilt<f32>, belag: &Geteilt<u8>) {
-        let r = self.raster;
-        self.flaechen.pfade.resize(r.flaechen().pow(2), 0);
-        // One row of a square at a time.
-        let reihen = pfad.chunks(FLAECHE).zip(self.pfad.chunks(FLAECHE)).zip(belag.chunks(FLAECHE).zip(self.belag.chunks(FLAECHE)));
-        for (k, ((a, b), (c, d))) in reihen.enumerate() {
-            if c != d || a.iter().zip(b).fold(false, |x, (a, b)| x | (tritthell(*a) != tritthell(*b))) {
-                self.flaechen.pfade[r.flaeche(k * FLAECHE)] = self.stand + 1;
+    /// The same for these rows, if they look different from how they did.
+    pub(crate) fn pfade_verglichen(&mut self, hell: &[(usize, [u8; FLAECHE])]) {
+        for (ab, vorher) in hell {
+            if self.pfad[*ab..ab + FLAECHE].iter().zip(vorher).any(|(p, v)| tritthell(*p) != *v) {
+                self.pfad_neu(*ab);
             }
         }
     }

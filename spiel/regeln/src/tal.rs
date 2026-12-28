@@ -109,7 +109,7 @@ fn an_der_furt([ax, az, bx, bz, breit]: [f32; 5], p: Ort) -> (f32, f32, f32, f32
     let d = [p[0] - ax, p[1] - az];
     (d[0] * v[0] + d[1] * v[1], d[0] * v[1] - d[1] * v[0], l, breit)
 }
-fn zum_fluss(fluss: &[[f32; 3]], p: Ort) -> f32 {
+pub(crate) fn zum_fluss(fluss: &[[f32; 3]], p: Ort) -> f32 {
     let nah = |w: &&[[f32; 3]]| (w[0][0] - p[0]).abs().max((w[0][1] - p[1]).abs()) < 70.;
     fluss
         .windows(2)
@@ -721,6 +721,10 @@ impl Riss {
         if let Some(u) = self.weit.as_ref().and_then(|w| w.fern_vom_wasser(p)) {
             return u;
         }
+        if let Some(w) = &self.weit {
+            // Of so many lakes most are too far off to matter.
+            return self.seen.iter().fold(w.zum_fluss(&self.wesen.fluss, p), |u, s| if abstand(s.mitte, p) - 1.5 * s.r - 6. > u { u } else { u.min(s.ufer(p)) });
+        }
         self.seen.iter().map(|s| s.ufer(p)).fold(zum_fluss(&self.wesen.fluss, p), f32::min)
     }
     /// Metres to the nearest outcrop, and how high it stands.
@@ -735,30 +739,30 @@ impl Riss {
         let ([innen, aussen], gipfel) = self.berge;
         let r = p[0].hypot(p[1]);
         let flach = rauschen(p[0] / 42., p[1] / 42., s) * 3.2 + rauschen(p[0] / 13., p[1] / 13., s + 1) * 0.55;
-        let unruhig = 14. * (rauschen(p[0] / 30., p[1] / 30., s + 2) - 0.5);
-        let zacken = 9. + gipfel * rauschen(p[0] / 24., p[1] / 24., s + 3);
+        let unruhig = || 14. * (rauschen(p[0] / 30., p[1] / 30., s + 2) - 0.5);
+        let zacken = || 9. + gipfel * rauschen(p[0] / 24., p[1] / 24., s + 3);
         let u = self.ufer(p);
         if self.hand.is_some() {
-            let berg = stufe(innen, aussen, r + unruhig) * zacken;
+            let berg = stufe(innen, aussen, r + unruhig()) * zacken();
             let huegel = 4.6 * (1. - stufe(15., 40., abstand(p, BURG)));
             let land = 1.1 + flach * stufe(8., 40., u) + berg * stufe(2., 30., u) + huegel + 3.4 * (1. - stufe(2., 9., self.klippe(p).0));
             return if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land };
         }
-        let w = winkel(p);
-        // Longer one way than the other, wide where the corn grows, open where the road comes in.
-        let korn = self.nachbarn.iter().filter(|n| n.fund == Korn).map(|n| 1. - stufe(0., 0.7, zwischen(winkel(n.mitte), w))).fold(0., f32::max);
-        let r =
-            r * (1. - self.lang[1] * (2. * (w - self.lang[0])).cos()) - 13. * korn + 26. * (rauschen(w.sin() * 2.3 + 50., w.cos() * 2.3 + 50., s + 4) - 0.5) * stufe(40., 80., r);
-        // Every neighbour lives in a hollow of his own, or nobody would get there.
-        let mulde =
-            self.nachbarn.iter().skip(1).map(|n| (if matches!(n.fund, Erz | Raeuber) { 0.7 } else { 0.8 }) * (1. - stufe(11., 40., abstand(n.mitte, p)))).fold(0., f32::max);
-        let berg = match &self.weit {
-            Some(w) => w.hoehe(p, s),
-            None => stufe(innen, aussen, r + unruhig) * zacken * (1. - 0.93 * self.wesen.pass(p)).min(1. - mulde),
+        let tal = || {
+            let w = winkel(p);
+            // Longer one way than the other, wide where the corn grows, open where the road comes in.
+            let korn = self.nachbarn.iter().filter(|n| n.fund == Korn).map(|n| 1. - stufe(0., 0.7, zwischen(winkel(n.mitte), w))).fold(0., f32::max);
+            let r = r * (1. - self.lang[1] * (2. * (w - self.lang[0])).cos()) - 13. * korn
+                + 26. * (rauschen(w.sin() * 2.3 + 50., w.cos() * 2.3 + 50., s + 4) - 0.5) * stufe(40., 80., r);
+            // Every neighbour lives in a hollow of his own, or nobody would get there.
+            let mulde =
+                self.nachbarn.iter().skip(1).map(|n| (if matches!(n.fund, Erz | Raeuber) { 0.7 } else { 0.8 }) * (1. - stufe(11., 40., abstand(n.mitte, p)))).fold(0., f32::max);
+            stufe(innen, aussen, r + unruhig()) * zacken() * (1. - 0.93 * self.wesen.pass(p)).min(1. - mulde)
         };
+        let berg = self.weit.as_ref().map_or_else(tal, |w| w.hoehe(p, s));
         let [hoch, dreh, oval] = self.burgberg;
         let b = [p[0] - BURG[0], p[1] - BURG[1]];
-        let huegel = hoch * (1. - stufe(15., 40., b[0].hypot(b[1]) * (1. + oval * (2. * (winkel(b) - dreh)).cos())));
+        let huegel = if b[0].hypot(b[1]) > 60. { 0. } else { hoch * (1. - stufe(15., 40., b[0].hypot(b[1]) * (1. + oval * (2. * (winkel(b) - dreh)).cos()))) };
         let kuppen: f32 = self.kuppen.iter().map(|&(o, r, h)| h * (1. - stufe(0.1 * r, r, abstand(o, p)))).sum();
         let (weit, stein) = self.klippe(p);
         let land = self.grund
