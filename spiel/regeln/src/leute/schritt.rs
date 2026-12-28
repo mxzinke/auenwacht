@@ -25,6 +25,7 @@ impl Welt {
                             | Haltung::Kneten
                             | Haltung::Angeln
                             | Haltung::Schoepfen
+                            | Haltung::Kurbeln
                             | Haltung::Kaufen
                             | Haltung::Jaeten,
                         ..
@@ -318,6 +319,7 @@ impl Welt {
                         | Haltung::Schmieden
                         | Haltung::Brechen
                         | Haltung::Haspeln
+                        | Haltung::Kurbeln
                         | Haltung::Dreschen
                         | Haltung::Gabeln
                         | Haltung::Weben

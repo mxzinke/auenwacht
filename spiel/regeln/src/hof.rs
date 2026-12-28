@@ -369,7 +369,7 @@ impl Welt {
                 her(Bank, if b.art == Handwerkerhaus { -1.05 } else { -w + 1.2 }, t + 0.36, 0.);
             }
             Burg => {
-                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
+                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: crate::brunnen::DREH });
                 // An old well is why they stopped here. Everything else comes with the castle.
                 if b.zeltlager {
                     return v;
