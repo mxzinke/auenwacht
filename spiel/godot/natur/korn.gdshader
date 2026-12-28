@@ -52,7 +52,7 @@ void vertex(){
         // Out there the cards carry on alone.
         q.y-=smoothstep(.70,.98,fern+.12*wurf)*1.25;
         // Young corn looks out of the snow only with its tips.
-        q.y-=schnee*.09;
+        q.y-=schnee*.09+smoothstep(.60,.95,schnee)*.018;
         VERTEX=fuss+wurzel+q;
         vec3 c=kornton(hoch,float(teil==1. || teil==3.));
         c*=mix(mix(.95,.36,stand.x),1.02,smoothstep(.1,.85,hoch))*(1.+.20*wogen.y*(1.-um));

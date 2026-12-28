@@ -27,8 +27,10 @@ void vertex(){
     p.y-=min(dot(bieg,bieg),.6)*p.y*.45;
     float fern=distance(CAMERA_POSITION_WORLD,fuss);
     bis=mix(.60,1.1,smoothstep(nah*.62,nah*.95,fern+nah*.12*wurf))+.06*wurf;
+    // Between the stalks the cards need not be as wide as where they carry the field alone.
+    if (bunt<.5) p.xz*=mix(.80,1.,smoothstep(nah*.5,nah*.95,fern));
     p.y-=smoothstep(.86,1.,fern/reicht)*1.2;
-    p.y-=schnee*.09;
+    p.y-=schnee*.09+smoothstep(.60,.95,schnee)*.018;
     VERTEX=fuss+p;
     welle=wogen.y;
     NORMAL=sonnenlicht;

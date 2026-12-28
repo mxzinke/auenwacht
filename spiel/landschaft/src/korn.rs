@@ -181,12 +181,12 @@ fn schollen() -> Netz {
     let mut z = Zufall(0x5c01);
     let y = Vector3::UP;
     let ton = |t: f32| Color::from_rgba(ERDE.r * t, ERDE.g * t, ERDE.b * t, 0.);
-    const QUER: [(f32, f32); 5] = [(-0.27, -0.05), (-0.14, 0.055), (0.01, 0.085), (0.15, 0.05), (0.27, -0.05)];
+    const QUER: [(f32, f32); 5] = [(-0.29, -0.045), (-0.15, 0.036), (0.01, 0.068), (0.16, 0.032), (0.29, -0.045)];
     for i in 0..3 {
         for (j, (x, h)) in QUER.into_iter().enumerate() {
             let p = Vector3::new(x + z.zwischen(-0.03, 0.03), h + z.zwischen(-0.02, 0.025), (i as f32 - 1.) * 0.18 + z.zwischen(-0.03, 0.03));
             let am_rand = if j % 4 == 0 { 1. } else { 0.35 };
-            let k = n.punkt(p, (y + Vector3::RIGHT * x * 5.).normalized(), ton(0.72 + 2.8 * h.max(0.)), Vector2::new(am_rand, 0.));
+            let k = n.punkt(p, (y + Vector3::RIGHT * x * 5.).normalized(), ton(0.76 + 3.2 * h.max(0.)), Vector2::new(am_rand, 0.));
             if i > 0 && j > 0 {
                 n.viereck(k - 6, k - 5, k, k - 1);
             }
@@ -195,7 +195,7 @@ fn schollen() -> Netz {
     // Lumps with a flat back, no two sides alike.
     for (x, v) in [(-0.14, -0.09), (0.08, 0.0), (-0.04, 0.11)] {
         let (r, h) = (z.zwischen(0.06, 0.09), z.zwischen(0.03, 0.05));
-        let mitte = Vector3::new(x, 0.07, v);
+        let mitte = Vector3::new(x, 0.052, v);
         let (a0, schief) = (z.zahl() * TAU, radial(z.zahl() * TAU) * 0.25);
         let mut k = 0;
         for j in 0..=4 {
@@ -264,14 +264,8 @@ fn puffer(b: &Bau, land: &Land, mitte: Vector3) -> Vec<f32> {
     }
     daten
 }
-/// Which of the forms is the turned earth.
-const SCHOLLEN: usize = 3;
-/// For the shader of the garden the place on the way counts from nought to one.
-fn auswahl(daten: &[f32], wer: &[usize], form: usize) -> PackedFloat32Array {
-    let mut v: Vec<f32> = wer.iter().flat_map(|i| daten[i * 16..][..16].iter().copied()).collect();
-    if form == SCHOLLEN {
-        v.chunks_exact_mut(16).for_each(|t| t[12] /= MAHD);
-    }
+fn auswahl(daten: &[f32], wer: &[usize]) -> PackedFloat32Array {
+    let v: Vec<f32> = wer.iter().flat_map(|i| daten[i * 16..][..16].iter().copied()).collect();
     PackedFloat32Array::from(v.as_slice())
 }
 fn beete(daten: &[f32]) -> Vec<Vec<usize>> {
@@ -344,11 +338,9 @@ impl Korn {
         boden.binde(&mut bunt);
         bunt.set_shader_parameter("reicht", &FERN.to_variant());
         bunt.set_shader_parameter("bunt", &1f32.to_variant());
-        let mut erde = stoff("kohl", &["blatt", "erde", "wiese"]);
+        let mut erde = stoff("scholle", &["erde", "wiese"]);
         boden.binde(&mut erde);
         erde.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
-        erde.set_shader_parameter("kante", &0.02f32.to_variant());
-        erde.set_shader_parameter("erdrund", &0.75f32.to_variant());
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Korn");
         eltern.add_child(&wurzel);
@@ -361,7 +353,8 @@ impl Korn {
         let alle = 0..daten.len() / 16;
         let bunt = alle.clone().filter(|i| blueht(b, [daten[i * 16 + 3] + mitte.x, daten[i * 16 + 11] + mitte.z], daten[i * 16 + 14])).collect();
         // The field is as wide as it is, its last corner must be out of reach too.
-        let formen = [(vec![alle.clone().collect()], FERN + 10.), (beete(&daten), NAH + BEET * 0.75), (vec![alle.clone().collect()], 100.), (vec![alle.collect()], 130.), (vec![bunt], 90.)];
+        let formen =
+            [(vec![alle.clone().collect()], FERN + 10.), (beete(&daten), NAH + BEET * 0.75), (vec![alle.clone().collect()], 100.), (vec![alle.collect()], 130.), (vec![bunt], 90.)];
         for (form, (stuecke, bis)) in formen.into_iter().enumerate() {
             for wer in stuecke {
                 let mut m = MultiMesh::new_gd();
@@ -369,7 +362,7 @@ impl Korn {
                 m.set_use_custom_data(true);
                 m.set_mesh(&self.formen[form]);
                 m.set_instance_count(wer.len() as i32);
-                m.set_buffer(&auswahl(&daten, &wer, form));
+                m.set_buffer(&auswahl(&daten, &wer));
                 let mut k = MultiMeshInstance3D::new_alloc();
                 k.set_multimesh(&m);
                 k.set_position(mitte);
@@ -402,7 +395,7 @@ impl Korn {
             let f = &mut self.felder[i];
             if ebnen.is_some_and(|a| a.kacheln & f.kacheln != 0) {
                 let daten = puffer(b, &w.land, f.teile[0].knoten.get_position());
-                f.teile.iter_mut().for_each(|t| t.satz.set_buffer(&auswahl(&daten, &t.wer, t.form)));
+                f.teile.iter_mut().for_each(|t| t.satz.set_buffer(&auswahl(&daten, &t.wer)));
             }
             let ziel = soll(w, b, f.da.then_some(&f.ist));
             let alt = f.ist;
@@ -422,11 +415,9 @@ impl Korn {
                 let s = f.ist;
                 let wert = Vector4::new(s.hoch, s.gold, s.schnitt, s.grube).to_variant();
                 let steht = s.hoch > 0.004 && s.schnitt < MAHD + 3.;
-                // The clods share their stoff with the garden: growth, what is cut, what is dug, each from nought to one.
-                let erde = Vector3::new(0., 0., (s.grube / MAHD).clamp(0., 1.)).to_variant();
                 let kahl = s.grube > 0. && (s.hoch < 0.6 || s.schnitt > MAHD);
                 for t in &mut f.teile {
-                    t.knoten.set_instance_shader_parameter("stand", if t.form == SCHOLLEN { &erde } else { &wert });
+                    t.knoten.set_instance_shader_parameter("stand", &wert);
                     t.knoten.set_visible([steht, steht, s.schnitt > -0.5 && s.grube < MAHD, kahl, steht && s.hoch > 0.3][t.form]);
                 }
             }
