@@ -28,7 +28,7 @@ impl Befund {
 }
 impl Welt {
     fn stuende(&self, art: Art, o: Ort, dreh: f32) -> bool {
-        matches!(self.grund_passt(art, o, dreh), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
+        matches!(self.grund_passt(art, o, dreh), Ok(_) | Err(Nein::OhneHaus | Nein::Voll))
     }
     /// Downhill from here.
     fn hang(&self, o: Ort) -> f32 {

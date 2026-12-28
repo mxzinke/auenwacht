@@ -104,7 +104,6 @@ use godot::prelude::*;
 use hausbuchtexte::{Kapitel, Seite};
 use landschaft::profil;
 use landschaft::{Belag, Flaeche, Landschaft};
-use platzsuche::Frage;
 use regeln::bauen::REVIER as WEITE;
 use regeln::leute::Rolle;
 use regeln::tal::ARTEN;
@@ -275,6 +274,8 @@ struct Spiel {
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
+    #[allow(clippy::type_complexity)]
+    auskunft: std::cell::RefCell<Option<((Art, [u32; 2], u32, bool, usize, u32), std::rc::Rc<Auskunft>)>>,
     /// The save that is being written right now.
     schreibt: Option<std::thread::JoinHandle<Result<(), ablage::Fehler>>>,
     bilder: Option<Bild>,
@@ -432,6 +433,7 @@ impl INode3D for Spiel {
             bruch_gesagt: -99.,
             vermesser: None,
             handmerk: Default::default(),
+            auskunft: Default::default(),
             schreibt: None,
             bilder: None,
             uhr: 0.,

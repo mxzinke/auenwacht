@@ -1,9 +1,19 @@
 //! Where a house may stand.
 use super::Art::*;
-use super::{ANBAUTEN, Art, Bau, Nein, STEGE};
+use super::{ANBAUTEN, Art, Bau, Hindernis, Nein, STEGE};
 use crate::land::Land;
 use crate::{Ort, Welt, abstand};
 
+/// Why not, and the spot on the ground it is about.
+type Stoss = (Nein, Ort);
+/// Slope under a house that spades can still level.
+const HANG: f32 = 3.;
+/// So near to a door somebody has to be able to stand.
+const TUERWEIT: f32 = 1.3;
+/// Nobody builds a roof over these: sails may turn and doors open above them.
+fn flach(a: Art) -> bool {
+    matches!(a, Acker | Weide | Weg | Marktplatz)
+}
 impl Welt {
     /// Does any path lead there? The map only knows ground that hangs together.
     pub(crate) fn erreichbar(&self, b: &Bau) -> bool {
@@ -18,32 +28,73 @@ impl Welt {
     }
     /// The ground alone, whether somebody knows how to build it yet or not.
     pub(crate) fn grund_passt(&self, art: Art, ort: Ort, dreh: f32) -> Result<Option<u32>, Nein> {
-        self.grund_passt_mit(art, ort, dreh, None)
+        self.grund_passt_mit(art, ort, dreh, None).map_err(|e| e.0)
+    }
+    /// What keeps a house from standing here, for the picture: every spot that is wet, too steep or not ours, and the house that is in the way.
+    pub fn hindernis_bei(&self, art: Art, ort: Ort, dreh: f32) -> Option<Hindernis> {
+        if !self.erlaubt(art) {
+            return Some(Hindernis { nein: Nein::Gesperrt, stellen: vec![], bau: None });
+        }
+        let (nein, wo) = self.grund_passt_mit(art, ort, dreh, None).err()?;
+        let probe = Bau { ort, dreh, ..self.leer(art) };
+        let [w, t] = art.plan().mass;
+        let (a, b) = (w.ceil() as i32, t.ceil() as i32);
+        let netz: Vec<Ort> = (0..=b).flat_map(|j| (0..=a).map(move |i| [w * (i as f32 / a as f32 - 0.5), t * (j as f32 / b as f32 - 0.5)])).map(|p| probe.welt(p)).collect();
+        let h = netz.iter().map(|&p| self.land.y(p));
+        let (tief, hoch) = h.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+        let trifft = |p: &Ort| match nein {
+            Nein::Fremd => Land::feld(*p).is_none() || self.land.gebiete[self.land.gebiet(*p)].eigen == (art == Vorposten),
+            Nein::Wasser => self.land.y(*p) < 0.2 || self.land.im_bach(*p),
+            Nein::Fels => self.land.ist_fels(*p),
+            // Where it has to be dug away and where it has to be filled up.
+            Nein::Hang => (self.land.y(*p) - (tief + hoch) / 2.).abs() > (hoch - tief) * 0.3,
+            _ => false,
+        };
+        let mut stellen: Vec<Ort> = netz.into_iter().filter(trifft).collect();
+        if stellen.is_empty() {
+            stellen.push(wo);
+        }
+        let schuld = matches!(nein, Nein::Haus | Nein::Dach | Nein::Garten | Nein::Fluegel | Nein::Tuer | Nein::Steg);
+        let bau = self.bauten.iter().filter(|b| schuld && !b.art.reihe()).min_by(|a, b| abstand(a.am_rand(wo), wo).total_cmp(&abstand(b.am_rand(wo), wo))).map(|b| b.id);
+        Some(Hindernis { nein, stellen, bau })
+    }
+    /// The way from here to the house it belongs to, as somebody would walk it.
+    pub fn verbindung(&self, art: Art, ort: Ort, dreh: f32) -> Option<(u32, Vec<Ort>)> {
+        let id = self.pruefe(art, ort, dreh).ok().flatten()?;
+        let (von, nach) = (Bau { ort, dreh, ..self.leer(art) }.tuer(), self.bau(id)?.tuer());
+        let mut weg = vec![von];
+        weg.extend(self.karte.suche(von, nach).unwrap_or_else(|| vec![nach]));
+        Some((id, weg))
     }
     /// The same, as if one more house already stood there.
-    fn grund_passt_mit(&self, art: Art, ort: Ort, dreh: f32, dazu: Option<&Bau>) -> Result<Option<u32>, Nein> {
+    fn grund_passt_mit(&self, art: Art, ort: Ort, dreh: f32, dazu: Option<&Bau>) -> Result<Option<u32>, Stoss> {
         let plan = art.plan();
         let probe = Bau { ort, dreh, ..self.leer(art) };
         let (w, t) = (plan.mass[0] / 2., plan.mass[1] / 2.);
         let weite = |m: [f32; 2]| crate::laenge(m[0], m[1]) / 2.;
         // Only what stands near can be in the way; its garden reaches a little further.
         let nahe: Vec<&Bau> = self.bauten.iter().chain(dazu).filter(|b| !b.weicht() && abstand(b.ort, ort) < weite(plan.mass) + weite(b.mass()) + 10.).collect();
-        let zusatz = if art.anbau() || art.reihe() { 0.1 } else { 1.2 };
+        // Wall to wall, as far as the roofs allow it.
+        const ZUSATZ: f32 = 0.1;
         // Nothing with a roof stands where sails turn. The new one reaches a hand further than its walls.
-        let flach = |a: Art| matches!(a, Acker | Weide | Weg | Marktplatz);
-        if art == Muehle && (-6..=6).any(|k| nahe.iter().any(|b| !flach(b.art) && b.drin(probe.welt([k as f32, 4.3]), 1.4))) {
-            return Err(Nein::Belegt);
+        if art == Muehle
+            && let Some(p) = (-6..=6).map(|k| probe.welt([k as f32, 4.3])).find(|&p| nahe.iter().any(|b| !flach(b.art) && b.drin(p, 1.4)))
+        {
+            return Err((Nein::Fluegel, p));
         }
         // Between the lowest sail and the ground a man with a sack on his shoulders walks upright.
         if art == Muehle {
             let hof = self.land.boden_unter(art, ort, dreh);
-            if (-8..=8).map(|k| k as f32 * 0.5).any(|x| self.land.y(probe.welt([x, 4.4])) - hof > crate::bauen::fluegel_tief(x) - 2.2) {
-                return Err(Nein::Hang);
+            if let Some(x) = (-8..=8).map(|k| k as f32 * 0.5).find(|&x| self.land.y(probe.welt([x, 4.4])) - hof > crate::bauen::fluegel_tief(x) - 2.2) {
+                return Err((Nein::Hang, probe.welt([x, 4.4])));
             }
         }
         // Roofs keep clear of each other, and of the walk along the wall.
-        if !art.reihe() && nahe.iter().any(|b| b.dach_zu_nah(&probe)) {
-            return Err(Nein::Belegt);
+        if !art.reihe()
+            && let Some(b) = nahe.iter().find(|b| b.dach_zu_nah(&probe))
+        {
+            let p = b.am_rand(ort);
+            return Err((if probe.drin(p, ZUSATZ) || b.drin(probe.am_rand(b.ort), ZUSATZ) { Nein::Haus } else { Nein::Dach }, p));
         }
         // Carts turn before the castle gate.
         let vor_dem_tor = |p: Ort| {
@@ -52,19 +103,34 @@ impl Welt {
             let (x, z) = (p[0] - b.ort[0], p[1] - b.ort[1]);
             (x * c - z * s).abs() < 3.2 && (0. ..b.mass()[1] / 2. + 8.).contains(&(x * s + z * c))
         };
-        let fuss = |p: Ort| -> Result<f32, Nein> {
+        let fuss = |p: Ort| -> Result<f32, Stoss> {
+            let nein = |n: Nein| Err((n, p));
             if Land::feld(p).is_none() {
-                return Err(Nein::Fremd);
+                return nein(Nein::Fremd);
             }
-            if nahe.iter().any(|b| b.drin(p, zusatz) && !(art.reihe() && b.art.reihe())) || self.im_weg(art, p, &nahe) || !flach(art) && nahe.iter().any(|b| b.im_fluegel(p, 0.5)) {
-                return Err(Nein::Belegt);
+            if let Some(b) = nahe.iter().find(|b| b.drin(p, ZUSATZ) && !(art.reihe() && b.art.reihe())) {
+                return nein(if b.art == Weg { Nein::Strasse } else { Nein::Haus });
             }
-            if (self.land.fest(p) > 0 || vor_dem_tor(p) || self.im_lager(p)) && !art.reihe() {
-                return Err(Nein::Belegt);
+            if let Some(n) = self.im_weg(art, p, &nahe) {
+                return nein(n);
+            }
+            if !flach(art) && nahe.iter().any(|b| b.im_fluegel(p, 0.5)) {
+                return nein(Nein::Fluegel);
+            }
+            if !art.reihe() {
+                if self.land.fest(p) > 0 {
+                    return nein(Nein::Strasse);
+                }
+                if self.im_lager(p) {
+                    return nein(Nein::Lager);
+                }
+                if vor_dem_tor(p) {
+                    return nein(Nein::Burgtor);
+                }
             }
             let g = &self.land.gebiete[self.land.gebiet(p)];
             if g.eigen == (art == Vorposten) || art == Vorposten && g.lager.is_some() {
-                return Err(Nein::Fremd);
+                return nein(Nein::Fremd);
             }
             Ok(self.land.y(p))
         };
@@ -95,27 +161,24 @@ impl Welt {
             let (seiten, weit) = if art == Wohnhaus { ([-1.25, 1.25], t + 2.3) } else { ([d[0]; 2], d[1] + 0.6) };
             let schwelle = seiten.iter().flat_map(|x| [-0.8, 0.8].map(|q| x + q)).flat_map(|x| [t + 0.4, (t + weit) / 2., weit].map(|z| [x, z]));
             let ecken = [[-w, -t], [w, -t], [-w, t], [w, t], [-w, 0.], [w, 0.], [0., -t]];
-            if schwelle.chain(ecken).map(|p| probe.welt(p)).any(|p| self.land.y(p) < 0.2 || self.land.am_bach(p, 0.35)) {
-                return Err(Nein::Wasser);
+            if let Some(p) = schwelle.chain(ecken).map(|p| probe.welt(p)).find(|&p| self.land.y(p) < 0.2 || self.land.am_bach(p, 0.35)) {
+                return Err((Nein::Wasser, p));
             }
         }
-        // A house comes with its garden, on one side or the other.
-        if art == Wohnhaus && !(0..2).any(|k| self.garten_passt(&Bau { saat: k, ..probe.clone() })) {
-            return Err(Nein::Belegt);
-        }
+        self.tueren_frei(&probe, &nahe)?;
         match art {
             Fischer => {
                 // Two side by side look like one gone wrong, and the lines tangle.
-                if self.bauten.iter().chain(dazu).any(|b| b.art == Fischer && !b.weicht() && abstand(b.ort, ort) < STEGE) {
-                    return Err(Nein::Belegt);
+                if let Some(b) = self.bauten.iter().chain(dazu).find(|b| b.art == Fischer && !b.weicht() && abstand(b.ort, ort) < STEGE) {
+                    return Err((Nein::Steg, b.ort));
                 }
                 // Bank at one end, deep enough water under most of the stage and past its head.
                 let nass = [[-1.2, t], [1.2, t], [0., t + 1.5], [0., t * 0.5], [0., 0.]].iter().all(|p| self.land.nass(probe.welt(*p)));
                 if !nass || self.land.nass(probe.welt([0., -t])) {
-                    return Err(Nein::KeinWasser);
+                    return Err((Nein::KeinWasser, ort));
                 }
             }
-            Steinbruch if fels * 6 < n => return Err(Nein::KeinFels),
+            Steinbruch if fels * 6 < n => return Err((Nein::KeinFels, ort)),
             // The hill begins behind the yard and does not swell through it, and the way in stays open.
             Steinbruch
                 if {
@@ -123,7 +186,7 @@ impl Welt {
                     (0..54).any(|k| self.land.y(probe.welt([(k % 9) as f32 - 4., (k / 9) as f32 * 0.95 - 0.95])) > boden)
                 } =>
             {
-                return Err(Nein::Hang);
+                return Err((Nein::Hang, ort));
             }
             Steinbruch
                 if (-2..=2)
@@ -134,9 +197,9 @@ impl Welt {
                     .count()
                     < 4 =>
             {
-                return Err(Nein::Belegt);
+                return Err((Nein::Tuer, probe.welt([0., t + 1.6])));
             }
-            Stollen if self.ader_bei(ort).is_none() => return Err(Nein::KeinFels),
+            Stollen if self.ader_bei(ort).is_none() => return Err((Nein::KeineAder, ort)),
             // The rails and the heap need dry ground before the mouth.
             Stollen
                 if (0..15).any(|k| {
@@ -144,53 +207,105 @@ impl Welt {
                     self.land.nass(p) || self.land.im_bach(p) || self.land.am_bach(p, 0.5)
                 }) =>
             {
-                return Err(Nein::Wasser);
+                return Err((Nein::Wasser, probe.welt([0., t + 2.4])));
             }
-            _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err(Nein::Wasser),
+            _ if nass > 0 || art == Uferhaus && tief < 0.45 => return Err((Nein::Wasser, ort)),
             Steinbruch | Stollen => {}
             // A boulder under a corner goes into the foundation.
             Stadtkirche if fels * 2 <= n => {}
-            _ if fels * 12 > n => return Err(Nein::Fels),
+            _ if fels * 12 > n => return Err((Nein::Fels, ort)),
             _ => {}
         }
         if art == Uferhaus && !(0..16).any(|k| self.land.nass([ort[0] + 13. * (k as f32 * 0.393).sin(), ort[1] + 13. * (k as f32 * 0.393).cos()])) {
-            return Err(Nein::KeinWasser);
+            return Err((Nein::KeinWasser, ort));
         }
         // A mountain hut without rock or ore helps nobody.
         if art == Berghuette && !self.fels_nah(ort, 26.) && !self.adern.iter().any(|a| abstand(a.ort, ort) < 26.) {
-            return Err(Nein::KeinFels);
+            return Err((Nein::KeinFels, ort));
         }
         let zuviel = match art {
             Acker | Weide => 4.2,
             Steinbruch | Stollen | Fischer => 9.,
-            Marktplatz => 2.8,
+            // Dug level, or given a terrace.
+            Marktplatz | Lager => HANG,
+            _ if art.am_hang() => HANG,
             // Dug level before the first stone is laid.
             Stadtkirche => 4.,
             Mauer | Tor | Weg | Eckturm => 5.,
             _ => 1.9,
         };
         if hoch - tief > zuviel {
-            return Err(Nein::Hang);
+            return Err((Nein::Hang, ort));
         }
         if !self.erreichbar(&probe) {
-            return Err(Nein::KeinWeg);
+            return Err((Nein::KeinWeg, probe.tuer()));
         }
         if !art.anbau() {
             return Ok(None);
         }
-        let mut nein = Nein::ZuWeit;
+        // Beside it or at the other end of the valley: only the way is longer then. The nearest one that still takes something on.
         let mut eltern: Vec<_> = self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig() && !b.abriss).map(|b| (abstand(b.ort, ort), b.id)).collect();
         eltern.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (d, id) in eltern {
-            if d > plan.weit + 3. {
-                break;
-            }
-            if self.bauten.iter().filter(|b| b.an == Some(id) && !b.weicht()).count() < ANBAUTEN {
-                return Ok(Some(id));
-            }
-            nein = Nein::Voll;
+        let frei = eltern.iter().find(|(_, id)| self.bauten.iter().filter(|b| b.an == Some(*id) && !b.weicht()).count() < ANBAUTEN);
+        match frei {
+            Some(&(_, id)) => Ok(Some(id)),
+            None => Err((if eltern.is_empty() { Nein::OhneHaus } else { Nein::Voll }, ort)),
         }
-        Err(nein)
+    }
+    /// Is there a house this one could belong to, with room for one more?
+    pub fn nimmt_auf(&self, art: Art) -> bool {
+        self.bauten.iter().any(|b| art.plan().an.contains(&b.art) && b.fertig() && !b.abriss && self.bauten.iter().filter(|x| x.an == Some(b.id) && !x.weicht()).count() < ANBAUTEN)
+    }
+    /// Houses may stand wall to wall, but every door stays one: not into a wall, and nobody is built in behind.
+    fn tueren_frei(&self, neu: &Bau, nahe: &[&Bau]) -> Result<(), Stoss> {
+        if flach(neu.art) || neu.art.reihe() {
+            return Ok(());
+        }
+        let zu = |b: &Bau| !flach(b.art) && !b.art.burgteil() && b.art != Fischer;
+        let mein = neu.tuer();
+        if zu(neu) && nahe.iter().any(|b| zu(b) && b.drin(mein, 0.35)) {
+            return Err((Nein::Tuer, mein));
+        }
+        let eng: Vec<&&Bau> = nahe.iter().filter(|b| zu(b) && b.art != Burg && !b.art.reihe()).collect();
+        if let Some(b) = eng.iter().find(|b| neu.drin(b.tuer(), 0.35)) {
+            return Err((Nein::Tuer, b.tuer()));
+        }
+        // Only a gap nobody gets through can shut something in.
+        let [w, t] = neu.mass();
+        let weit = w.hypot(t) / 2. + 2.5;
+        if !eng.iter().any(|b| (0..16).map(|k| neu.umriss(k as f32 / 16.)).any(|p| b.drin(p, 1.6))) {
+            return Ok(());
+        }
+        const R: i32 = 22;
+        let breit = (2 * R + 1) as usize;
+        let mitte = [neu.ort[0].floor() + 0.5, neu.ort[1].floor() + 0.5];
+        let ort = |k: usize| [mitte[0] + (k % breit) as f32 - R as f32, mitte[1] + (k / breit) as f32 - R as f32];
+        // Sites whose walls are still to come count as well.
+        let kommt: Vec<&&&Bau> = eng.iter().filter(|b| !b.fertig() && !b.art.offen()).collect();
+        let vorher: Vec<bool> = (0..breit * breit).map(|k| self.karte.frei(ort(k)) && !kommt.iter().any(|b| b.drin(ort(k), 0.15))).collect();
+        let frei: Vec<bool> = vorher.iter().enumerate().map(|(k, &f)| f && (neu.art.offen() || !neu.drin(ort(k), 0.15))).collect();
+        let mut da = vec![false; frei.len()];
+        let am_rand = |k: usize| k % breit == 0 || k % breit == breit - 1 || k / breit == 0 || k / breit == breit - 1;
+        let mut reihe: Vec<usize> = (0..frei.len()).filter(|&k| frei[k] && am_rand(k)).collect();
+        reihe.iter().for_each(|&k| da[k] = true);
+        while let Some(k) = reihe.pop() {
+            let (x, z) = (k % breit, k / breit);
+            for h in [(x > 0).then(|| k - 1), (x + 1 < breit).then_some(k + 1), (z > 0).then(|| k - breit), (z + 1 < breit).then_some(k + breit)].into_iter().flatten() {
+                if frei[h] && !da[h] {
+                    da[h] = true;
+                    reihe.push(h);
+                }
+            }
+        }
+        let nah = |wo: &[bool], p: Ort| (0..wo.len()).any(|k| wo[k] && abstand(ort(k), p) < TUERWEIT);
+        let geht = |p: Ort| !nah(&vorher, p) || nah(&da, p);
+        if !neu.art.offen() && !geht(mein) {
+            return Err((Nein::Tuer, mein));
+        }
+        match eng.iter().filter(|b| abstand(b.tuer(), neu.ort) < weit + 9.).find(|b| !geht(b.tuer())) {
+            Some(b) => Err((Nein::Tuer, b.tuer())),
+            None => Ok(()),
+        }
     }
     fn fels_nah(&self, ort: Ort, weit: f32) -> bool {
         (0..160).any(|k| {
@@ -205,7 +320,7 @@ impl Welt {
         (0..700).any(|k| {
             let (o, hang) = self.rundum(art, ort, k);
             // The house itself is not there yet, so nothing is near enough.
-            [hang, hang + 0.6].iter().any(|&d| matches!(self.grund_passt_mit(art, o, d, Some(&steht)), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)))
+            [hang, hang + 0.6].iter().any(|&d| matches!(self.grund_passt_mit(art, o, d, Some(&steht)), Ok(_) | Err((Nein::OhneHaus | Nein::Voll, _))))
         })
     }
     /// Would all of these find room beside it, one after the other? What is still to be learned counts as well.
@@ -234,7 +349,7 @@ impl Welt {
             let o = [a[0] + r * v.sin(), a[1] + r * v.cos()];
             let y = |x: f32, z: f32| self.land.y([o[0] + x, o[1] + z]);
             let hang = (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
-            matches!(self.grund_passt(Stollen, o, hang), Ok(_) | Err(Nein::ZuWeit | Nein::Voll))
+            matches!(self.grund_passt(Stollen, o, hang), Ok(_) | Err(Nein::OhneHaus | Nein::Voll))
         })
     }
     pub(crate) fn adern_erreichbar(&mut self) {

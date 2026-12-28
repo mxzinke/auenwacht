@@ -312,24 +312,6 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     };
     Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)).replace("{d}", &welt.gezaehlt(w)[0].to_string()))
 }
-/// Too far off for something that leans on a house: which house it leans on is worth more than that it is far.
-pub fn zu_weit(a: Art) -> Option<String> {
-    let an = a.plan().an;
-    a.anbau().then(|| an.first().map(|h| format!("Bau den Anbau direkt neben „{}“.", h.name()))).flatten()
-}
-/// Why an annexe finds no room anywhere: its house is not there, not done, or hemmed in.
-pub fn kein_platz(welt: &Welt, a: Art) -> String {
-    let an = a.plan().an;
-    let haus = |b: &&regeln::Bau| an.contains(&b.art) && !b.abriss;
-    let Some(n) = an.first().map(|x| x.name()) else { return nein(Nein::Belegt).into() };
-    if let Some(b) = welt.bauten.iter().filter(haus).find(|b| b.fertig()) {
-        return format!("Neben „{}“ ist kein Platz mehr.", b.art.name());
-    }
-    match welt.bauten.iter().find(haus) {
-        Some(b) => format!("Warte, bis „{}“ fertig ist. Der Bau steht bei {} Prozent.", b.art.name(), (b.fortschritt * 100.) as i32),
-        None => format!("Bau zuerst „{n}“, dann kannst du hier anbauen."),
-    }
-}
 /// Before the axe falls on something that is lived in, worked in or full.
 pub fn abriss_frage(welt: &Welt, id: u32) -> String {
     let f = welt.abriss_folgen(id);

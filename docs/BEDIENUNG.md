@@ -8,7 +8,7 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 |---|---|
 | Klick auf freien Boden öffnet das Baumenü | genauso, das Haus steht dann schon an dieser Stelle |
 | Klick auf einen Rohstoff oder eine Straße zeigt nur, was dort passt | genauso: Klick auf den Wald bietet die Forsthütte an, Klick auf den Fels die Berghütte |
-| Grundhaus mit Anbauplätzen für Werkstätten | genauso, freie Plätze leuchten beim Darüberfahren |
+| Grundhaus mit Anbauplätzen für Werkstätten | genauso, die nächsten guten Plätze leuchten als Vorschlag; stehen darf die Werkstatt überall im eigenen Land |
 | Straße: klicken, ziehen, klicken, weiterziehen, Rechtsklick beendet | genauso. Der Weg findet selbst um Hindernisse herum |
 | Betrieb steht, arbeitet bei Bedarf oder arbeitet immer | drei Zustände, ein Klick schaltet weiter |
 | Arbeitsort eines Holzfällers mit der Maus versetzen | genauso, am Kreis ziehen |
@@ -50,7 +50,7 @@ Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Kno
 
 **Meldungen** hängen über der Karte, höchstens drei. Blau mit Gesicht ist eine Frage und bleibt, bis sie beantwortet ist. Rot ist Gefahr und verdrängt Unwichtiges. Pergament ist eine Nachricht und geht nach 14 Sekunden. Kleinkram (fertig, verkauft, reif) teilt sich einen Streifen aus Symbolen und Zahlen und geht nach 9 Sekunden. Jede behält ihren Platz. Solange die Maus in der Nähe ist, verschwindet und verrutscht nichts.
 
-**Werkzeug in der Hand:** Wo ein Haus nicht stehen kann, zeigt nur roter Boden das an, kein Haus verdeckt die Leute. Ein Klick auf jemanden, auf ein Haus oder eine Meldung legt das Werkzeug weg. Der Bauvorschlag auf freiem Boden geht, wenn man weiterfährt.
+**Werkzeug in der Hand:** Der Bau steht, wo geklickt wird. Nichts rastet ein, nichts rutscht weg, golden leuchtende Plätze sind nur ein Vorschlag. Wo ein Haus nicht stehen kann, ist die störende Stelle am Boden rot, und an der Maus stehen ein Symbol und zwei, drei Worte dazu („zu steil“, „Tür versperrt“). Kein Haus verdeckt dabei die Leute. Eine Werkstatt in der Hand zieht eine goldene Linie zu ihrem Haus, daneben steht die Länge des Weges. Ein Klick auf jemanden, auf ein Haus oder eine Meldung legt das Werkzeug weg. Der Bauvorschlag auf freiem Boden geht, wenn man weiterfährt.
 
 **Zahlen:** Oben und im Vorratsfenster zählt alles im Dorf, auch was gerade getragen wird. Darunter steht mit Lager und Haus, was wo liegt. Beim Verkauf ist die Zahl neben dem Lager die Grenze für Händler, der Hammer daneben zeigt, was die Baustellen noch holen.
 
