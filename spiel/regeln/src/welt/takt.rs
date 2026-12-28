@@ -295,6 +295,7 @@ impl Welt {
             self.stunde_sekunde();
             self.einleitung_sekunde();
             self.zelte_pruefen();
+            self.vormerkungen_bauen();
             if takt % 50 == 0 {
                 self.pflegen();
                 self.anbauen();

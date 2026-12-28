@@ -60,6 +60,12 @@ impl Welt {
         sonst(!self.bauten.is_empty() && einmalig(self.bauten.iter().map(|b| b.id)), "Die Bauten im Stand sind durcheinander")?;
         sonst(self.bauten.iter().min_by_key(|b| b.id).is_some_and(|b| b.art == Art::Burg), "Dem Stand fehlt die Burg")?;
         sonst(self.bauten.iter().all(|b| da(b.ort) && b.zug.iter().all(|p| da(*p))), "Von den Bauten im Stand steht einer im Nirgendwo")?;
+        sonst(
+            self.bauten
+                .iter()
+                .all(|b| b.vorgemerkt.len() <= 2 && b.vorgemerkt.iter().all(|&(a, o, d)| crate::bauen::anbauten::daneben(b.art).contains(&a) && da(o) && d.is_finite())),
+            "Ein vorgemerkter Anbau passt nicht zum Haus",
+        )?;
         // The oldest walls get theirs only from `alte_mauern`.
         let mauer = |b: &crate::Bau| b.wehr.is_some() || !b.art.wehr();
         sonst(self.fassung == 0 || self.bauten.iter().all(mauer), "Der Mauer im Stand fehlt ein Stück")?;

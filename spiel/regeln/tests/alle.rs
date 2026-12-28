@@ -1,6 +1,7 @@
 //! All tests of the rules in one program: werkzeug/proben [WORD …], the slow ones only with werkzeug/proben voll.
 mod abbruch;
 mod alarm;
+mod anbauten;
 mod anfang;
 mod anlaesse;
 mod baenke;

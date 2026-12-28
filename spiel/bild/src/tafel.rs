@@ -23,6 +23,7 @@ use std::cell::RefCell;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
+mod anbauten;
 mod aufstieg;
 mod beliebt;
 mod bilder;

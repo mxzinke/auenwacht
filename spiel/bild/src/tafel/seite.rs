@@ -8,6 +8,7 @@ impl Tafel {
         let st = match s.wahl {
             Wahl::Bau(id) => stempel(|h| {
                 let Some(b) = welt.bau(id) else { return };
+                welt.bauten.iter().filter(|x| x.an == Some(id)).for_each(|x| (x.art, x.fertig(), x.abriss).hash(h));
                 (1, id, b.lager.0, b.betrieb as u8, b.waffen, b.abriss, (b.fortschritt * 40.) as i32, format!("{:?}{:?}", welt.lage(id), s.modus)).hash(h);
                 (
                     b.wehr.as_ref().map(|x| ((x.schaden * 20.) as i32, x.bruch)),

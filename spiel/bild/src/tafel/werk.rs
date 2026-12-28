@@ -377,6 +377,7 @@ impl Werk {
         let zettel: Zettel = Rc::new(move || {
             let mut s = w.stapel(5);
             s.add_child(&w.titel(a.name(), 21, false));
+            w.anbaukarte(&mut s, a, false);
             s.add_child(&w.text(&umbrich(texte::wozu(a)), 17, false));
             let mut z = w.zeile(12);
             for &(x, n, fehlt) in &preis {
@@ -411,6 +412,9 @@ impl Werk {
         });
         let zeichen = if a == Art::Mauer { wehrbild(a, welt.neue_stufe()) } else { baubild(a) };
         let b = self.knopf_mit(zeichen, px, an, a.name(), zettel, tu);
+        if welt.haupthaus_fehlt(a).is_some() {
+            fehlzeichen(&b.clone().upcast(), px);
+        }
         if let Some((ordner, name)) = gibt(a) {
             let g = (px * 0.44).round();
             let mut z = self.bild(bild(ordner, name), g, "");

@@ -213,6 +213,8 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 **Die Bewohner steigen auf.** Eine Familie, die lange zufrieden ist und ein gutes Haus hat, wird vom Knecht zum Handwerker und dann zum Bürger. Ihr Haus wird sichtbar schöner. Sie zahlt mehr, will aber auch mehr: erst Bier und Tuch, später Wein und Glas. Geht es ihr lange schlecht, zieht sie eher weg, zurückgestuft wird niemand.
 
+*Heute im Spiel:* Bei Forsthütte, Uferhaus, Bauernhof, Berghütte und Handwerkerhaus zeigen kleine Bilder, welcher Anbau welche Ware liefert. Beim Setzen siehst du, was daneben passt. Danach markieren Pflöcke und Schnur bis zu zwei Plätze. Ein Klick baut dort oder merkt den Platz vor, bis das Haus steht. Das Kreuz blendet den Vorschlag für dieses Haus dauerhaft aus. Holzfäller, Säge, Fischer und Steinbruch kommen beim ersten Mal weiterhin von allein. In der Haustafel zeigt „Gehört daneben“, was schon steht.
+
 ## 9. Die Welt
 
 - **Jedes Gebiet bringt etwas und hat einen Haken.** Erz, aber Räuber. Gute Äcker, aber Hochwasser. Eine Furt mit Zoll, die auch der Nachbar will.

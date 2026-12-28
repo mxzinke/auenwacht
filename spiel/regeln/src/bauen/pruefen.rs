@@ -417,9 +417,12 @@ impl Welt {
     }
     /// Places around a house where this could lean: the picture lights them up.
     pub fn anbauplaetze(&self, art: Art) -> Vec<(Ort, f32)> {
+        self.anbauplaetze_am(art, None)
+    }
+    pub(crate) fn anbauplaetze_am(&self, art: Art, haus: Option<u32>) -> Vec<(Ort, f32)> {
         let plan = art.plan();
         let mut aus = Vec::new();
-        for b in self.bauten.iter().filter(|b| plan.an.contains(&b.art) && b.fertig()) {
+        for b in self.bauten.iter().filter(|b| haus.is_none_or(|id| id == b.id) && plan.an.contains(&b.art) && b.fertig()) {
             let m = b.mass();
             let [w, t] = plan.mass;
             let viertel = std::f32::consts::FRAC_PI_2;
