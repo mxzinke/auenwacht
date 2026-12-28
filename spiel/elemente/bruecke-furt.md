@@ -51,6 +51,7 @@ cargo run --release -p regeln --example bruecke -- raeuber-eingemauert.json rbog
 ## Bewegung
 - Die Brücke steht still. Im Bau wächst sie mit der Arbeit: erst der Bogen, dann die Mauern von den Ufern zur Mitte, dann Belag und Brüstung. Beim Steg erst Pfosten und Balken, dann Bohlen, zuletzt der Handlauf.
 - Fußgänger setzen in der Furt den Fuß auf die Steine. Hufe, Räder und wer einen Ochsen führt gehen durchs Bett und spritzen.
+- Bildrate: kein Unterschied über das Rauschen hinaus. `passe` in 2560x1664 vor dem Bogen, Summe der Schritte vorher 110,2 und 113,9 ms, danach 111,2 und 112,9 ms.
 - Absichtlich still: Bohlen federn nicht, Geländer wackeln nicht.
 
 ## Zusammenspiel
