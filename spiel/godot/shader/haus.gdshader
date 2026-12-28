@@ -267,8 +267,8 @@ void fragment() {
 	if (uv.z==6. && weht(UV.x)) farbe=texture(bild,uv).rgb*fahnenfarbe(UV,COLOR.rgb*3.);
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
-	// As long as the roof is not boarded it rains and snows in.
-	float frei = max(step(.475,COLOR.a), step(fortschritt,.55));
+	// As long as the roof is not boarded it rains and snows in. What an older stage of the church has finished keeps its own roof (kirche::FERTIG).
+	float frei = max(step(.475,COLOR.a), step(fortschritt,.55)*step(.00075,UV2.x));
 	// Trodden ground (Werk::zertreten) has no hard edge under the eaves: snow and rain drift in a little way.
 	bool getreten = uv.z==7. && UV.y>=450.;
 	if (getreten) {

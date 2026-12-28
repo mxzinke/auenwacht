@@ -147,12 +147,29 @@ pub fn grube(w: &mut Werk, b: f32, [hinten, vorn]: [f32; 2]) {
             let p = |i: usize| (a[i] + (z[i] - a[i]) * t) * if i == 0 { halb - d } else { tief - d };
             V(p(0), hoch, mitte + p(1))
         };
+        // Loose earth is round, only the spade leaves an edge. Two sides meet in a corner with the same normal.
+        let ecke = |i: usize| V(ecken[(i + 1) % 4][0] - ecken[i % 4][0], 0., ecken[(i + 1) % 4][1] - ecken[i % 4][1]).eins();
+        let rundung = |k: usize, i: usize, von: usize, bis: usize| {
+            let quer = ort(k, PROFIL[(i + 1).min(bis)]) - ort(k, PROFIL[i.max(von + 1) - 1]);
+            let laengs = if k == 0 {
+                ecke(s + 3) + ecke(s)
+            } else if k == n {
+                ecke(s) + ecke(s + 1)
+            } else {
+                ort(k + 1, PROFIL[i]) - ort(k - 1, PROFIL[i])
+            };
+            laengs.kreuz(quer).eins()
+        };
         for k in 0..n {
             let f = 0.02 + 0.93 * (weg + k as f32 / n as f32 * lang) / rund;
-            for q in PROFIL.windows(2) {
+            for (i, q) in PROFIL.windows(2).enumerate() {
                 let ton = |k: usize, t: f32| BODEN * (1.1 * t * (1. + 0.1 * (k as f32 * 2.3 + t * 9.).sin()));
                 let toene = [ton(k, q[0].2), ton(k + 1, q[0].2), ton(k + 1, q[1].2), ton(k, q[1].2)];
-                w.flaeche(f, Erde, V(1., 1., 1.), &[ort(k, q[0]), ort(k + 1, q[0]), ort(k + 1, q[1]), ort(k, q[1])]);
+                let orte = [ort(k, q[0]), ort(k + 1, q[0]), ort(k + 1, q[1]), ort(k, q[1])];
+                match [(0, 2), (5, 8)].into_iter().find(|&(von, bis)| (von..bis).contains(&i)) {
+                    Some((von, bis)) => w.gebogen(f, Erde, V(1., 1., 1.), &orte, &[(k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1)].map(|(k, i)| rundung(k, i, von, bis)), 0.),
+                    None => w.flaeche(f, Erde, V(1., 1., 1.), &orte),
+                }
                 w.toene(Erde, &toene);
             }
         }
@@ -181,14 +198,14 @@ pub fn schutt(w: &mut Werk, b: f32, t: f32, boden: f32) {
         V(x, (boden + (0.12 * b.min(t)).min(0.9) * gross) * (1. - r * r).powf(0.8) * (1. + 0.09 * wellig) - 0.02, z)
     };
     // One mound over the other: each hides the one before.
-    const LAGEN: [(f32, f32); 4] = [(0.06, 0.3), (0.3, 0.55), (0.55, 0.78), (0.8, 1.)];
+    const LAGEN: [(f32, f32); 4] = [(0.06, 0.3), (0.3, 0.55), (0.55, 0.78), (0.76, 1.)];
     let gross = |f: f32| LAGEN.iter().rev().find(|l| l.0 <= f).map_or(0.3, |l| l.1);
     let (n, m) = if w.nah { (26, 7) } else { (11, 3) };
     for (f, gross) in LAGEN {
         for i in 0..m {
             for k in 0..n {
                 let p = |k: usize, i: usize| auf((k % n) as f32 * std::f32::consts::TAU / n as f32, 1. - i as f32 / m as f32, gross);
-                let ton = |k: usize, i: usize| V(1.02, 0.77, 0.55) * (0.82 + 0.26 * ((k % n) as f32 * 3.7 + i as f32 * 2.1).sin());
+                let ton = |k: usize, i: usize| V(0.86, 0.68, 0.52) * (0.8 + 0.28 * ((k % n) as f32 * 3.7 + i as f32 * 2.1).sin());
                 let ecken = [(k, i), (k + 1, i), (k + 1, i + 1), (k, i + 1)];
                 let ecken = &ecken[..if i + 1 < m { 4 } else { 3 }];
                 let orte: Vec<_> = ecken.iter().map(|&(k, i)| p(k, i)).collect();
@@ -200,10 +217,12 @@ pub fn schutt(w: &mut Werk, b: f32, t: f32, boden: f32) {
         }
     }
     // On the heap, and what fell outside at the foot of the walls.
-    let zahl = (b * t * if w.nah { 5. } else { 0.5 }) as usize;
+    let zahl = (b * t * if w.nah { 8. } else { 0.8 }) as usize;
     for i in 0..zahl {
-        let f = 0.12 + 0.85 * i as f32 / zahl as f32;
-        let (a, r) = (w.los.zw(0., std::f32::consts::TAU), w.los.zw(0., 0.6).sqrt());
+        let t0 = i as f32 / zahl as f32;
+        // Each mound comes with its own stones: the next one buries them.
+        let f = if i % 3 == 0 { 0.12 + 0.85 * t0 } else { LAGEN[(t0.sqrt() * 4.) as usize].0 + w.los.zw(0.002, 0.03) };
+        let (a, r) = (w.los.zw(0., std::f32::consts::TAU), w.los.zw(0., 0.8).sqrt());
         let p = if i % 3 == 0 {
             let (weit, rand) = (w.los.zw(0.12, 0.75), a / std::f32::consts::TAU * 4.);
             let (q, seite) = (2. * rand.fract() - 1., if (rand as usize) < 2 { 1. } else { -1. });
