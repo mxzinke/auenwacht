@@ -1,8 +1,8 @@
 # Gärten und Obstbäume
 
 ## Was es ist
-Neben jedem Wohnhaus liegen fünf Reihen Kohl, Erbsen, Lauch, Blumen und Lavendel hinterm Zaun, bei jedem vierten steht eine Bank mit Bienenkörben darin. Rund um Höfe und Häuser stehen Obstbäume, die im Mai blühen und im Herbst tragen, am Haus trocknen Kräuterbündel, im Burghof wachsen Kräuter in Kästen. Jedes hat seine Zeit im Jahr.
-Umfasst: `Zier::Bienenkorb`, `Zeug::Bienenkorb`, `Spur::{Kraeuter, Apfelernte}`, `kohl.gdshader`, `ranke.gdshader`, `biene.gdshader`.
+Neben jedem Wohnhaus liegen fünf Reihen Kohl, Erbsen, Lauch, Blumen und Lavendel hinterm Zaun, bei jedem vierten steht eine Bank mit Bienenkörben darin. Rund um Höfe und Häuser stehen Obstbäume, die im Mai blühen und im Herbst tragen, im Burghof wachsen Kräuter in Kästen. Jedes hat seine Zeit im Jahr.
+Umfasst: `Zier::Bienenkorb`, `Zeug::Bienenkorb`, `Spur::Apfelernte`, `kohl.gdshader`, `ranke.gdshader`, `biene.gdshader`.
 
 ## Wo im Code
 | Datei | Was |
@@ -14,7 +14,7 @@ Umfasst: `Zier::Bienenkorb`, `Zeug::Bienenkorb`, `Spur::{Kraeuter, Apfelernte}`,
 | `godot/natur/kohl.gdshader` | Kohl und Pflanzhügel. `stand`: Größe, geerntet, gegraben, Alter |
 | `godot/natur/biene.gdshader` | der ganze Flug im Vertex-Shader, ein Aufruf je Volk |
 | `zimmerei/src/zier.rs` | `bienenbank` (drei Arten), `bienenkorb` |
-| `zimmerei/src/spuren.rs` | `Apfelernte`: Leiter und zwei Körbe. `Kraeuter`: fünf Bündel an der Stange |
+| `zimmerei/src/spuren.rs` | `Apfelernte`: Leiter und zwei Körbe. Die Kräuterbündel unter der Traufe gehören zu `zierrat.md` |
 | `zimmerei/src/innenhof.rs` | `beet`, `KRAEUTER`: die Kästen der Burg |
 | `regeln/src/hof.rs` | `bienenbank`: wer Bienen hat und wo sie stehen. Bild und Regeln nehmen denselben Platz |
 | `regeln/src/not.rs` | `garten_plan`: wer jätet und erntet, und auf welchem Weg zwischen den Reihen er kniet |
@@ -29,7 +29,6 @@ Gemeinsam genutzt:
 ## Weitere Art hinzufügen
 - Gemüse oder Blume im Garten: eine Zeile in `SORTEN` mit Form und bis zu vier Zeiten (kommt, voll, wird fahl, weg, in Tagen ab 1. März, der Herbst beginnt bei 8), dann ihre Nummer in `REIHEN`. Jede Reihenfolge braucht zweimal Kohl und eine Blüte für die Bienen. Ansehen: `beet`, `maerz`, `herbst`, `winter`.
 - Kraut in der Burg: eine Funktion in `KRAEUTER`. Was im Winter bleibt, in `jungholz(None, …)`, was vergeht, in `pflanze(nr, …)`.
-- Kräuterbündel: ein Paar aus Stiel- und Blütenfarbe bei `Kraeuter`.
 - Bienenbank: ein Zweig in `bienenbank`, dazu die Zahl der Arten bei `Zier::Bienenkorb`. Das linke Flugloch bleibt, wo es ist (`FLUGLOCH` in `beet.rs`).
 
 ## Ansichten
@@ -52,7 +51,6 @@ winterbaum | garten-winter   | trocken; warte 12; sicht -64 -11 40 15 .4 2
 schnee    | garten-winter    | schnee 1 .5; warte 30; am 831 7.1 -2.2 60 5 .35 0
 kraeuter  | garten-sommer    | burg 0; trocken; warte 12; am burg 6.9 2.8 90 4.5 .7 0
 kraeuter-winter | garten-winter | burg 0; trocken; warte 20; am burg 6.9 2.8 90 4.5 .7 0
-buendel   | garten-sommer    | trocken; warte 12; am 831 -2.9 .35 -60 3 .1 2.9
 ```
 
 Die Stände macht das Beispiel `gaerten` aus `hand.json`, der Hof ist 810, die Häuser 811, 816, 821, 826 und 831, jedes mit Bienen und einer anderen Folge der Reihen:
@@ -60,12 +58,12 @@ Die Stände macht das Beispiel `gaerten` aus `hand.json`, der Hof ist 810, die H
 Einen beim Ernten sieht man mit `live 'stand garten-herbst; ohne; trocken; bis jemand Jaeten 400; sicht -14.2 -18.4 60 6 .7'`.
 
 ## Bewegung
-- Kohl, Ranken, Blüten und Kräuter wiegen sich mit dem Wind aus der Wurzel heraus, je höher, desto mehr. Bündel an der Stange nicken nur, dahinter ist die Wand.
+- Kohl, Ranken, Blüten und Kräuter wiegen sich mit dem Wind aus der Wurzel heraus, je höher, desto mehr.
 - Je Volk 26 Bienen. Ein Viertel tanzt vor dem Loch, die anderen fliegen im Bogen zu einer Blüte in ihrem Garten, versuchen dort fünf und kehren nach 11 bis 20 s heim. Zu sehen bis 30 m. Näher als 1,4 m vor der Kamera verblassen sie, sonst wären es schwarze Flecke.
 - Im Mai fallen Blütenblätter, im Herbst gelbe Blätter aus den Obstbäumen.
 - Still mit Absicht: Reiser der Erbsen, Leiter, Körbe, Fallobst.
 
-Kosten: mit `passe` bei 2560x1664 vorher und jetzt, Spalte Chip in ms, vor den Beeten (9 m), Garten aus Spielhöhe (36 m), Hof mit Obst (15 m), Dorf (80 m). Sommer vorher 111, 116, 114, 127, jetzt 105, 110, 111, 126. Herbst vorher 120, 129, 124, 142, jetzt 118, 132, 126, 142. Das liegt in der Streuung. Kein Durchgang, keine Lampe, kein Schatten mehr.
+Kosten: mit `passe` bei 2560x1664 vorher und jetzt, Spalte Chip in ms, vor den Beeten (9 m), Garten aus Spielhöhe (36 m), Hof mit Obst (15 m), Dorf (80 m). Sommer vorher 111, 116, 114, 127, jetzt 105, 110, 111, 126. Herbst vorher 120, 129, 124, 142, jetzt 118, 132, 126, 142. Das liegt in der Streuung. Auf dem zusammengeführten Stand vor dem Beet (`fort biene`, `fort ranke`): 110, ohne Bienen 111, ohne Bienen und Ranken 110. Kein Durchgang, keine Lampe, kein Schatten mehr.
 
 ## Zusammenspiel
 | | Antwort | Ansicht |

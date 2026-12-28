@@ -330,8 +330,8 @@ fn lauch(p: &mut Pflanze, nah: bool) {
         let a = y * (0.10 + 0.12 * t);
         let m = a + d * (0.15 - 0.08 * t) + y * (0.20 + 0.12 * t);
         let breit = if nah { 0.022 } else { 0.04 };
-        p.halm(0, a, m, breit, 0., [0.090, 0.165, 0.105]);
-        p.halm(0, m - (m - a) * 0.35, m + d * 0.17 + y * (0.02 - 0.10 * (1. - t)), breit * 0.9, 0.03, [0.105, 0.185, 0.125]);
+        p.halm(0, a, m, breit, 0., [0.097, 0.162, 0.080]);
+        p.halm(0, m - (m - a) * 0.35, m + d * 0.17 + y * (0.02 - 0.10 * (1. - t)), breit * 0.9, 0.03, [0.112, 0.182, 0.095]);
     }
 }
 /// What paints these kinds, each piece in its time.
