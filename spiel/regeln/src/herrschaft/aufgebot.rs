@@ -254,6 +254,8 @@ impl Welt {
         }
         let a = if a == Auftrag::Zurueck && wache && self.rotte(id).is_some_and(|r| abstand(self.rottenmitte(r), self.bauten[0].ort) < 40.) { Auftrag::Bereit } else { a };
         let platz = match a {
+            // In a yard there is no hill.
+            Auftrag::Halten(o) if self.herrschaften.liste.iter().any(|h| self.in_der_burg(h.nr, o)) => o,
             Auftrag::Halten(o) => self.kuppe(o),
             Auftrag::Bereit | Auftrag::Zurueck => self.rotte(id).unwrap().sammelplatz,
             _ => self.rottenmitte(self.rotte(id).unwrap()),

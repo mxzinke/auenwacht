@@ -2,6 +2,7 @@
 use crate::bauen::Art::*;
 use crate::kampf::{Bande, LOSLASSEN};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
+use crate::rammzug::Ramme;
 use crate::ring::{GANG_Z, Wehr};
 use crate::sturmleiter::STELLT;
 use crate::{Ort, Welt, abstand};
@@ -302,7 +303,7 @@ impl Welt {
         let rammer = self.banden.iter().find(|x| x.id == b.id && !zweite).map_or([0; 4], |x| x.rammer);
         if let Some(k) = rammer.iter().position(|&i| i == m.id) {
             let b = self.banden.iter().find(|x| x.id == b.id).unwrap_or(b);
-            self.an_die_ramme(m, b, k, id, p);
+            self.an_die_ramme(m, &Ramme::von(b), k, id, p);
             return true;
         }
         alle.retain(|i| !rammer.contains(i));
@@ -472,7 +473,7 @@ impl Welt {
     }
     /// Whether the trunk hangs at his left hand.
     pub fn rammseite(&self, m: &Mensch) -> bool {
-        let Some((o, _)) = self.rammbande().and_then(|(k, _)| self.banden[k].geraet[0]) else { return false };
+        let Some((o, ..)) = self.ramme_lage() else { return false };
         (o[0] - m.ort[0]) * m.blick.cos() - (o[1] - m.ort[1]) * m.blick.sin() > 0.
     }
     /// Who has the ladder on his shoulder on the way to the wall, and who the ladder of the second lot.
@@ -483,7 +484,8 @@ impl Welt {
     }
     /// Somebody at the ram, and where its head swings: for picture and sound.
     pub fn ramme(&self) -> Option<(u32, usize)> {
-        let t = self.banden.iter().find_map(|b| b.tor.filter(|_| b.lager.is_none() && !b.zweite))?;
+        let dort = || self.herrschaften.liste.iter().find(|h| h.dorf.ramme.is_some()).and_then(|h| self.burgtor(h.nr)).map(|t| t.id);
+        let t = self.banden.iter().find_map(|b| b.tor.filter(|_| b.lager.is_none() && !b.zweite)).or_else(dort)?;
         let n = self.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count();
         Some((t, n))
     }

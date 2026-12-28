@@ -19,6 +19,7 @@ mod raubzug;
 pub mod rotte;
 pub mod schutz;
 pub mod sinn;
+pub mod tor;
 mod tritte;
 mod ueberfall;
 pub mod vertrag;

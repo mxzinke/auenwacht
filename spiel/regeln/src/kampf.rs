@@ -794,6 +794,10 @@ impl Welt {
             // Leaves that are shut stop a blade as well.
             let zu = b.art == Tor && b.haelt() && b.wehr.as_ref().is_some_and(|w| w.offen < 0.5);
             let steht = b.fortschritt > 0.3 || b.haelt();
+            // Before the gate of a castle they fight right up to the leaves.
+            if zu && self.bau(b.id).is_none() {
+                return kreuzt(b.ort, b.dreh, [b.mass()[0], 1.]);
+            }
             if (steht && !b.art.offen() && b.wehr.as_ref().is_none_or(|w| !w.bruch) || zu) && b.kaesten().into_iter().any(|(o, w, m)| kreuzt(o, w, m)) {
                 return true;
             }
@@ -990,6 +994,7 @@ impl Welt {
             m.loest -= dt;
         }
         self.geraet_merken();
+        self.unsere_rammen();
         // Look up the towers once, not every workplace for every passer-by.
         let tuerme: Vec<_> = self.bauten.iter().filter(|b| b.art == Wachturm).map(|b| b.id).collect();
         let horn = self.alarm() || self.verfolgung();

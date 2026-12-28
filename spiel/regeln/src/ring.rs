@@ -179,7 +179,7 @@ pub struct Aufgang {
 /// As far as a knocking fist reaches from the middle of its body.
 const ARM: f32 = 0.58;
 /// So far open, and both leaves are out of the way of wheels and horns.
-const WEIT: f32 = 0.95;
+pub(crate) const WEIT: f32 = 0.95;
 /// A gate that holds people up right now.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Torzu {
@@ -459,7 +459,8 @@ impl Welt {
     // Fight
     /// Somebody batters it.
     pub(crate) fn beschaedigen(&mut self, id: u32, n: f32) -> bool {
-        let Some(b) = self.bau_mut(id) else { return true };
+        let fremd = self.herrschaften.liste.iter_mut().flat_map(|h| &mut h.dorf.bauten);
+        let Some(b) = self.bauten.iter_mut().chain(fremd).find(|b| b.id == id) else { return true };
         let (art, ort) = (b.art, b.ort);
         let Some(w) = &mut b.wehr else { return true };
         if w.bruch {
