@@ -112,6 +112,9 @@ pub struct Rotte {
     /// A target they picked themselves. The post remains their way back.
     #[serde(default)]
     pub verfolgt: Option<u32>,
+    /// Patrol in walking order, next waypoint first. The post stays at first contact during pursuit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub runde: Vec<Ort>,
     pub auftrag: Auftrag,
     pub stand: Stand,
     /// Courage, 0 to 1. Below `BRICHT` they run.
@@ -241,6 +244,7 @@ pub enum Rottenbefehl {
     Weg(Vec<u32>),
     Ziel(u32, Klick),
     Linie(Vec<u32>, Ort, Ort),
+    Patrouille(Vec<u32>, Vec<Ort>),
     Haltung(u32, Kampfart),
     Formation(u32, Formation),
     Zurueck(u32),

@@ -1037,7 +1037,7 @@ impl Welt {
         for &(i, a, _) in frei.iter().filter(|x| !x.2 && steht(x.0)) {
             let r = self.leute[i].rotte.and_then(|id| self.rotte(id));
             // Do not start a fresh duel on the way home, or lose an explicit target in the crowd.
-            if r.is_some_and(|r| r.auftrag == Auftrag::Zurueck || r.stand == Stand::Marschiert && matches!(r.auftrag, Auftrag::Halten(_))) {
+            if r.is_some_and(|r| r.auftrag == Auftrag::Zurueck || r.stand == Stand::Marschiert && r.runde.is_empty() && matches!(r.auftrag, Auftrag::Halten(_))) {
                 continue;
             }
             let nur = r.and_then(|r| self.angriffsziel(r)).or(self.leute[i].ziel);

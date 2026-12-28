@@ -206,7 +206,8 @@ impl Welt {
             *r = Rotte { leute: std::mem::take(&mut r.leute), ..neu };
         }
         let gedreht = abstand(platz, r.platz) > 0.5 || (blick - r.blick).abs() > 0.3;
-        if r.angriffsort.is_some() && self.rotte(id).is_some_and(|r| r.angriffsort.is_none()) {
+        let weiter = !r.runde.is_empty() && self.rotte(id).is_some_and(|neu| neu.auftrag != r.auftrag || neu.stand != r.stand || neu.verfolgt != r.verfolgt);
+        if weiter || r.angriffsort.is_some() && self.rotte(id).is_some_and(|r| r.angriffsort.is_none()) {
             self.rottenruf(id, false);
         } else {
             self.wecke(id, &da, &sie, gedreht);
@@ -350,6 +351,9 @@ impl Welt {
                     }
                 }
                 if r.seite == Seite::Wir && self.im_raub(r.id).is_none() {
+                    if r.runde.len() >= 2 {
+                        return self.runde_gehen(r, mitte, sie, kampf);
+                    }
                     if r.stand == Stand::Marschiert && !dort(r.platz, (r.breite() * 0.5).max(5.5)) {
                         return;
                     }
@@ -372,6 +376,31 @@ impl Welt {
             }
             Auftrag::Angreifen(_) | Auftrag::Belagern(_) | Auftrag::Pluendern(_) => self.greife(r, da, mitte, sie, kampf),
         }
+    }
+    /// Keep the route while fighting. The leash starts here, never at the next waypoint.
+    fn runde_gehen(&self, r: &mut Rotte, mitte: Ort, sie: &[Feind], kampf: bool) {
+        let unterwegs = r.stand == Stand::Marschiert;
+        if unterwegs {
+            r.platz = mitte;
+        }
+        r.verfolgt = self.verfolgungsziel(r, mitte, sie);
+        let bogen = r.art == Truppenart::Bogen && sie.iter().any(|f| (4.5..18.).contains(&abstand(mitte, f.ort)) && self.sicht(mitte, f.ort));
+        if kampf || r.verfolgt.is_some() || bogen {
+            r.stand(Stand::Kaempft);
+            r.weg.clear();
+            return;
+        }
+        let dort = abstand(mitte, r.runde[0]) < 1.8;
+        if dort {
+            r.runde.rotate_left(1);
+        }
+        r.platz = r.runde[0];
+        r.auftrag = Auftrag::Halten(r.platz);
+        if dort || !unterwegs {
+            r.blick = winkel(mitte, r.platz);
+            r.weg = if abstand(mitte, r.platz) > super::heerweg::WEIT { self.fernweg(mitte, r.platz).unwrap_or_default() } else { vec![] };
+        }
+        r.stand(Stand::Marschiert);
     }
     /// One target for the whole troop. Measure from the post, never from a moving pursuer.
     fn verfolgungsziel(&self, r: &Rotte, mitte: Ort, sie: &[Feind]) -> Option<u32> {
@@ -728,7 +757,7 @@ impl Welt {
         if wir && raub.is_none() && (matches!(r.auftrag, Auftrag::Halten(_)) || r.auftrag == Auftrag::Zurueck) {
             if r.auftrag != Auftrag::Zurueck && r.stand != Stand::Marschiert {
                 let bogen = self.schuetze(m);
-                if bogen && abstand(m.ort, platz) < 1. {
+                if bogen && (!r.runde.is_empty() || abstand(m.ort, platz) < 1.) {
                     let ziel = self
                         .gegner_fuer(m)
                         .filter(|f| (4.5..19.).contains(&abstand(f.ort, m.ort)) && self.schusssicht(m, f))
@@ -742,7 +771,7 @@ impl Welt {
                     return self.auf_den_feind(m, p, (f.gegner.is_some(), f.ort, f.id));
                 }
             }
-            return self.einruecken(&r, m, p, platz, true);
+            return self.einruecken(&r, m, p, platz, r.runde.is_empty());
         }
         let weit = Self::greifweite(&r);
         let leine = matches!(r.auftrag, Auftrag::Halten(_) | Auftrag::Belagern(_));

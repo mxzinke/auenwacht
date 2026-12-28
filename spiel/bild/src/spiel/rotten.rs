@@ -34,6 +34,7 @@ pub(crate) struct Fuehrung {
     pub rahmen: Option<Vector2>,
     pub hand: Rottenhand,
     pub anfang: Option<Ort>,
+    punkte: Vec<Ort>,
     pub doppelt: bool,
     antwort: Option<f32>,
     /// The first blow against somebody at peace wants a second click: against whom, and since when.
@@ -143,6 +144,7 @@ impl Spiel {
         if f.hand == Rottenhand::Wahl {
             return false;
         }
+        f.punkte.clear();
         (f.hand, f.anfang, f.rahmen, f.ernst) = (Rottenhand::Wahl, None, None, None);
         self.links = false;
         self.klick("swipe");
@@ -165,6 +167,26 @@ impl Spiel {
             match self.fuehrung.hand {
                 Rottenhand::Wahl => {}
                 Rottenhand::Ziel => return self.rottenklick(),
+                Rottenhand::Patrouille => {
+                    let Some(u) = self.unter else { return true };
+                    match self.welt.postenplatz([u.x, u.z]) {
+                        Ok(o) if self.fuehrung.punkte.len() >= 2 && abstand(self.fuehrung.punkte[0], o) < 1.4 => {
+                            let ton = self.rottenwunsch(Rottenwunsch::Hand(Rottenhand::Patrouille));
+                            self.klick(ton);
+                        }
+                        Ok(o) => {
+                            if self.fuehrung.punkte.last().is_none_or(|&p| abstand(p, o) >= 1.) {
+                                self.fuehrung.punkte.push(o);
+                                self.klick("knopf");
+                            }
+                        }
+                        Err(n) => {
+                            self.rufe(texte::nein(n));
+                            self.klick("fehler");
+                        }
+                    }
+                    return true;
+                }
                 Rottenhand::Linie => {
                     let (Some(a), Some(u)) = (self.fuehrung.anfang.take(), self.unter) else {
                         return true;
@@ -286,7 +308,16 @@ impl Spiel {
         let vorher = std::mem::take(&mut self.fuehrung.hand);
         (self.fuehrung.anfang, self.fuehrung.rahmen, self.fuehrung.ernst) = (None, None, None);
         self.fuehrung.werbung = None;
+        let punkte = std::mem::take(&mut self.fuehrung.punkte);
         let geht = match w {
+            Rottenwunsch::Hand(Rottenhand::Patrouille) if vorher == Rottenhand::Patrouille && punkte.len() >= 2 => {
+                let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Patrouille(self.fuehrung.wahl.clone(), punkte)));
+                if geht.is_ok() {
+                    self.antwort();
+                    return "command";
+                }
+                geht
+            }
             Rottenwunsch::Hand(hand) => {
                 if vorher != hand {
                     self.fuehrung.hand = hand;
@@ -402,9 +433,10 @@ impl Spiel {
             self.fuehrung.wahl.retain(|i| welt.rotte(*i).is_some_and(|r| r.seite == Seite::Wir));
             if self.fuehrung.wahl.is_empty() {
                 self.fuehrung.hand = Rottenhand::Wahl;
+                self.fuehrung.punkte.clear();
                 self.fuehrung.anfang = None;
             }
-            if self.fuehrung.wahl.is_empty() || self.blatt.is_some() || self.fuehrung.hand == Rottenhand::Linie || self.ueber_tafel() {
+            if self.fuehrung.wahl.is_empty() || self.blatt.is_some() || matches!(self.fuehrung.hand, Rottenhand::Linie | Rottenhand::Patrouille) || self.ueber_tafel() {
                 self.fuehrung.ziel = None;
             } else if self.bildzahl.is_multiple_of(4) || self.fuehrung.ziel.is_none() {
                 // Whether one gets there is asked of the whole map: a few times a second is enough, the ring follows the mouse anyway.
@@ -418,6 +450,7 @@ impl Spiel {
             let f = &mut self.fuehrung;
             f.wahl.clear();
             f.werbung = None;
+            f.punkte.clear();
             (f.hand, f.anfang, f.antwort) = (Rottenhand::Wahl, None, None);
             (f.ziel, f.rahmen, f.ernst) = (None, None, None);
         }
@@ -484,12 +517,23 @@ impl Spiel {
         let hell = |c: Color| Color { a: c.a * puls, ..c };
         let mut mitten = vec![];
         let zieht = self.fuehrung.hand == Rottenhand::Linie;
+        let legt = self.fuehrung.hand == Rottenhand::Patrouille;
+        let weg = |t: &mut Teile, punkte: &[Ort], fertig: bool| {
+            t.zeichen.band(welt, punkte, 0.22, Color { a: 0.84, ..GOLD }, fertig && punkte.len() > 2);
+            for (i, &o) in punkte.iter().enumerate() {
+                t.zeichen.ring(welt, o, if i == 0 { 1.4 } else { 0.8 }, 0.22, GOLD);
+            }
+        };
         let frisch = self.fuehrung.antwort.is_some_and(|zeit| self.uhr - zeit < 1.6);
         for r in self.fuehrung.wahl.iter().filter_map(|&i| welt.rotte(i)) {
             for p in welt.rottenleute(r).filter_map(|m| t.leute.ort(m.id)) {
                 t.zeichen.fussring(welt, p, 0.5, 0.08, GOLD);
             }
-            if zieht {
+            if zieht || legt {
+                continue;
+            }
+            if !r.runde.is_empty() {
+                weg(t, &r.runde, true);
                 continue;
             }
             let mitte = welt.rottenmitte(r);
@@ -513,6 +557,18 @@ impl Spiel {
             } else if feind || abstand(mitte, o) > 4. {
                 t.zeichen.ring(welt, o, 1.7, 0.18, Color { a: 0.8, ..farbe });
             }
+        }
+        if legt {
+            let punkte = &self.fuehrung.punkte;
+            weg(t, punkte, false);
+            if let Some(u) = self.unter.filter(|_| !self.ueber_tafel()) {
+                let o = [u.x, u.z];
+                if let Some(&p) = punkte.last() {
+                    t.zeichen.band(welt, &[p, o], 0.16, hell(GOLD), false);
+                }
+                t.zeichen.ring(welt, o, 0.8, 0.18, hell(GOLD));
+            }
+            return;
         }
         if zieht {
             if let (Some(a), Some(u)) = (self.fuehrung.anfang, self.unter) {

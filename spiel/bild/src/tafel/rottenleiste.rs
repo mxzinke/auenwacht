@@ -11,6 +11,7 @@ pub enum Rottenhand {
     Wahl,
     Ziel,
     Linie,
+    Patrouille,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -61,6 +62,9 @@ fn standwort(r: &Rotte) -> &'static str {
     use regeln::herrschaft::rotte::Stand as S;
     if r.auftrag == regeln::herrschaft::rotte::Auftrag::Zurueck {
         return "zieht sich zurück";
+    }
+    if !r.runde.is_empty() && r.stand == S::Marschiert {
+        return "geht auf Streife";
     }
     match r.stand {
         S::Bereit => "steht bereit",
@@ -118,7 +122,12 @@ impl Werk {
         let mut aufloesen = self.knopf(bild("knopf", "leute"), 46., false, "Rotte auflösen. Alle gehen wieder an die Arbeit.", Wunsch::Rotte(W::Loese));
         aufloesen.set_disabled(gewaehlt.iter().all(|r| r.art == Truppenart::Wache));
         raster.add_child(&aufloesen);
-        raster.add_child(&self.spalt(4.));
+        raster.add_child(&knopf(
+            Z::Patrouille,
+            hand == Rottenhand::Patrouille,
+            "Patrouille. Klick die Punkte an, zuletzt den ersten oder wieder hier.",
+            W::Hand(Rottenhand::Patrouille),
+        ));
         for (zeichen, aktiv, wort, tu) in [
             (Z::Reihe, steht(Formation::Reihe), "Reihe. Sie stehen in zwei Reihen.", W::Formation(Formation::Reihe)),
             (Z::Block, steht(Formation::Block), "Dichter Block. Hält einem Sturm besser stand. Pfeile treffen öfter.", W::Formation(Formation::Block)),
@@ -147,7 +156,8 @@ impl Tafel {
             if !s.gefahr && s.freiwillig < s.zahl as usize {
                 (welt.handgeld(), welt.taler).hash(h);
             }
-            welt.unsere_rotten().for_each(|r| (r.id, r.leute.len(), r.start, standzeichen(r) as u8, (r.herz * 14.) as i32, r.haltung as u8, r.formation as u8).hash(h));
+            welt.unsere_rotten()
+                .for_each(|r| (r.id, r.leute.len(), r.start, standzeichen(r) as u8, (r.herz * 14.) as i32, r.haltung as u8, r.formation as u8, r.runde.is_empty()).hash(h));
         });
         if self.trupp.stempel == st | 1 {
             return;

@@ -114,6 +114,24 @@ impl Welt {
                 self.beauftrage(id, a);
                 Ok(())
             }
+            Rottenbefehl::Patrouille(ids, mut punkte) => {
+                if ids.is_empty() || ids.iter().any(|&id| self.rotte(id).is_none_or(|r| r.seite != Seite::Wir)) {
+                    return Err(Nein::Gesperrt);
+                }
+                for p in &mut punkte {
+                    *p = self.postenplatz(*p)?;
+                }
+                if punkte.len() < 2 || punkte.iter().all(|&o| abstand(o, punkte[0]) < 1.) {
+                    return Err(Nein::KeinWeg);
+                }
+                for id in ids {
+                    self.aus_dem_zug(id);
+                    self.dienst(id, Auftrag::Halten(punkte[0]), punkte[0]);
+                    self.rotte_mut(id).unwrap().runde = punkte.clone();
+                    self.rottenruf(id, true);
+                }
+                Ok(())
+            }
             Rottenbefehl::Linie(ids, a, b) => {
                 let mut reihe = self.rottenlinie(&ids, a, b);
                 if reihe.is_empty() {
@@ -363,6 +381,7 @@ impl Welt {
         let weg = if abstand(mitte, platz) > super::heerweg::WEIT { self.fernweg(mitte, platz).unwrap_or_default() } else { vec![] };
         if let Some(r) = self.rotte_mut(id) {
             (r.auftrag, r.platz, r.anlauf, r.seit, r.weg) = (a, platz, None, 0., weg);
+            r.runde.clear();
             r.angriffsort = None;
             r.verfolgt = None;
             if r.seite != Seite::Wir {
