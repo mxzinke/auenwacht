@@ -64,6 +64,8 @@ Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein
 
 **Andere Herrschaften:** Ein Klick auf eines ihrer Häuser öffnet das Blatt des Hauses, zu dem es gehört: Wappen und Familie, was sie vom Leben wollen, was sie reichlich haben und was ihnen fehlt, wie sie zu uns stehen mit dem Grund als Bild davor, ungefähr wie viele Waffen tragen und was um ihre Burg steht. Wer einen ihrer Leute anklickt, kommt über das Wappen dorthin.
 
+**Überfall:** Auf dem Blatt der Herrschaft führen die gekreuzten Schwerter zum Plan. Das angeklickte Haus ist das Ziel, ein Klick auf ein anderes ihrer Häuser ändert es. Dazu kommen die Rotten, eine von vier Tageszeiten, was mitkommen soll und ob es hinterher brennt. Darunter steht, wann sie aufbrechen, wie lange sie gehen, wie die Aussichten sind, wie leicht man sie bemerkt und was die Beute gegen einen Tag Arbeit daheim wert ist. Unterwegs hängt eine Karte mit dem Wappen am linken Rand. Wenn die Leute etwas wissen wollen, stehen darauf zwei oder drei Antworten und ein Balken, der abläuft. Wer nichts sagt, überlässt es dem Ältesten. Dieselbe Karte in Rot zeigt jeden Zug, der gegen das eigene Dorf gerichtet ist.
+
 Was hier niemand macht, bringt der Händler: am Haus oder im Marktblatt bestellen, bezahlt wird am Markttag.
 
 Wer Wendelin nicht braucht, stellt ihn im Menü auf „nur auf Zuruf“. Er antwortet dann nur noch, wenn man sein Bild anklickt.

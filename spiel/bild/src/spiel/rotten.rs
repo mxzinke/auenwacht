@@ -4,7 +4,7 @@ use crate::*;
 use regeln::bauen::Nein;
 use regeln::herrschaft::Seite;
 use regeln::herrschaft::rotte::{Auftrag, GROESSTE, KLEINSTE, Klick, Rotte, Rottenbefehl, Truppenart};
-use tafel::{Rottenwunsch, Vorhaben};
+use tafel::{Raubentwurf, Raubwunsch, Rottenwunsch, Vorhaben};
 use zimmerei::heraldik::Rottenzeichen;
 
 /// So far apart several of them line up, in metres.
@@ -247,6 +247,45 @@ impl Spiel {
                 "fehler"
             }
         }
+    }
+    /// What the sheet of a raid asks for. The order itself goes to the rules only with the last click.
+    pub(crate) fn raubwunsch(&mut self, w: Raubwunsch) -> &'static str {
+        if let Raubwunsch::Heer = w {
+            // The house stays chosen, and with it the plan.
+            self.modus = Modus::Heer;
+            return "knopf";
+        }
+        let Some(t) = &mut self.teile else { return "knopf" };
+        let raub = &mut t.tafel.raub;
+        match (w, raub.as_mut()) {
+            (Raubwunsch::Auf(id), _) => *raub = Raubentwurf::neu(&self.welt, id),
+            (Raubwunsch::Zu, _) => *raub = None,
+            (Raubwunsch::Rotte(id), Some(e)) => {
+                if e.anders.contains(&id) {
+                    e.anders.retain(|i| *i != id)
+                } else {
+                    e.anders.push(id)
+                }
+            }
+            (Raubwunsch::Zeit(x), Some(e)) => e.tageszeit = x,
+            (Raubwunsch::Was(x), Some(e)) => e.wunsch = x,
+            (Raubwunsch::Brand, Some(e)) => e.brand = !e.brand,
+            (Raubwunsch::Los, Some(e)) => {
+                let p = e.plan(&self.welt);
+                return match self.welt.befehl(Befehl::Raubzug(p)) {
+                    Ok(()) => {
+                        t.tafel.raub = None;
+                        "command"
+                    }
+                    Err(n) => {
+                        self.rufe(texte::nein(n));
+                        "fehler"
+                    }
+                };
+            }
+            _ => {}
+        }
+        "knopf"
     }
     fn jeder(&mut self, wer: impl Fn(&Rotte) -> bool, was: fn(u32) -> Rottenbefehl) -> Result<(), Nein> {
         let ids: Vec<u32> = self.fuehrung.wahl.iter().copied().filter(|&i| self.welt.rotte(i).is_some_and(&wer)).collect();
