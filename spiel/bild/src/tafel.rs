@@ -49,6 +49,7 @@ mod titel;
 mod urkunde;
 mod werk;
 pub use werk::vermiss;
+mod chronik;
 mod winter;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
@@ -134,6 +135,8 @@ pub enum Blatt {
     Urkunde,
     /// How far things reach, what is ordered and what stands open in the cold.
     Winter,
+    /// What was decided, and what became of it.
+    Chronik,
 }
 impl Blatt {
     /// The sheet of that name, for the tools that look at one after the other.
@@ -144,6 +147,7 @@ impl Blatt {
             "markt" | "beutel" => Blatt::Markt,
             "leute" => Blatt::Leute,
             "winter" => Blatt::Winter,
+            "chronik" => Blatt::Chronik,
             "jahr" => Blatt::Jahr,
             "menue" => Blatt::Menue,
             "titel" => Blatt::Titel,
@@ -1048,6 +1052,7 @@ impl Tafel {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), if karte::weit(&welt.land) { 0 } else { welt.stunde() as i32 }).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Winter) => winter::stempeln(welt, h),
+                Some(Blatt::Chronik) => chronik::stempeln(welt, h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
                     (s.blut, s.wischt_nah, s.akku, s.strom),
@@ -1087,6 +1092,11 @@ impl Tafel {
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
                 Blatt::Winter => w.winterblatt(welt).upcast(),
+                Blatt::Chronik => {
+                    let (l, v) = w.chronikblatt(welt);
+                    *rolle = Some((l.clone(), v));
+                    l.upcast()
+                }
                 Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
@@ -1121,6 +1131,7 @@ impl Werk {
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
             Blatt::Winter => "Winter",
+            Blatt::Chronik => "Dorfchronik",
             Blatt::Menue => "Pause",
             Blatt::Einstellungen => "Einstellungen",
             Blatt::Hausbuch => "Wendelins Hausbuch",

@@ -298,6 +298,7 @@ pub enum Was {
     Nachspiel(crate::gelegenheit::Fall, crate::nachspiel::Wo, String, bool),
     /// The grudge is forgotten, and why.
     Vergessen(crate::gelegenheit::Fall, String, crate::nachspiel::Ausweg),
+    Vergehen(crate::vergehen::Kunde, String),
     /// Something to look at in the night: which, and who.
     Szene(u8, String),
     /// What the plan of last evening has brought by noon.
@@ -599,6 +600,12 @@ pub struct Welt {
     /// What waits for a word of the lord, what was decided, and what people say of him.
     #[serde(default)]
     pub regie: crate::regisseur::Regie,
+    /// What our own people get up to, see vergehen.rs.
+    #[serde(default)]
+    pub vergehen: crate::vergehen::Buch,
+    /// What the lord has decided, for leafing back.
+    #[serde(default)]
+    pub dorfchronik: Vec<crate::chronik::Eintrag>,
     /// The lord has a house in his hands: nobody comes with a question. The picture sets it.
     #[serde(skip)]
     pub baut: bool,
@@ -806,7 +813,7 @@ impl Welt {
             || !(1. ..12.).contains(&self.stunde()) && self.feier.as_ref().is_some_and(|f| f.raeumt)
             || self.alarm()
             || self.raub_vor_ort()
-            || self.banden.iter().any(|b| b.lager.is_none() && b.herr.is_none() && (!b.rast || b.gemeldet))
+            || self.banden.iter().any(|b| b.lager.is_none() && b.herr.is_none() && !b.haust() && (!b.rast || b.gemeldet))
             || self.vorfall.as_ref().is_some_and(|v| v.was.nachts())
     }
     pub fn tag(&self) -> u32 {

@@ -18,6 +18,22 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             return t;
         }
     }
+    if welt.schlechtes_gewissen(m.id) {
+        return aus(&[
+            "Einfach freundlich winken, dann merkt es bestimmt keiner.",
+            "Warum schauen mich heut bloß alle so an?",
+            "Ich war die ganze Nacht daheim. Ja, das sag ich. Die ganze Nacht daheim.",
+            "Wenn mich jemand fragt, dann war es der Fuchs.",
+        ]);
+    }
+    // What the lord has just decided, or what they have just come back to.
+    if let Some(r) = welt.regungen().find(|r| r.mensch == m.id) {
+        return aus(if r.froh {
+            &["Der Herr hat zu uns gehalten, das vergess ich ihm so schnell nicht.", "Heut könnt ich die ganze Welt umarmen, sogar die Nachbarn."]
+        } else {
+            &["Mit dem Herrn red ich heut kein Wort mehr, und morgen wahrscheinlich auch nicht.", "Soll der Herr seine Balken doch einmal selber schleppen!"]
+        });
+    }
     if let Some(b) = welt.vieh.bulle.as_ref().filter(|b| b.faenger.contains(&m.id)) {
         let n = regeln::bulle::NAMEN[b.name as usize % regeln::bulle::NAMEN.len()];
         return if welt.am_strick(m.id) {

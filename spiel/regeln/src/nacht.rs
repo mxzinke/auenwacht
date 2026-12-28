@@ -140,6 +140,7 @@ impl Welt {
                 let dort = if self.ring.zu && v.koepfe >= 8 { self.andere_seite(v.start) } else { None };
                 let leise = if dort.is_some() { v.koepfe.div_ceil(3) } else { 0 };
                 self.bande(v.start, v.koepfe - leise, None);
+                self.verbannte_dabei();
                 if let Some(o) = dort {
                     self.zweite_bande(o, leise);
                 }

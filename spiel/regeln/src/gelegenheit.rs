@@ -16,6 +16,8 @@ pub enum Fall {
     Land(u8),
     Herrschaft(u8),
     Einleitung(u8),
+    /// What our own people get up to, see vergehen.rs.
+    Vergehen(u8),
 }
 /// How much it hurries. The later ones come first.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug, Default, Serialize, Deserialize)]
@@ -281,7 +283,11 @@ impl Welt {
         let eins = |wer: Wen, x: f32| Nachhall { wer, wie: [x, x] };
         let mut v = vec![eins(Wen::Mensch(g.mensch), summe(Some(Seite::Er)))];
         v.extend(g.zweiter.map(|z| eins(Wen::Mensch(z), summe(Some(Seite::Sie)))));
-        v.push(eins(Wen::Dorf, summe(None)));
+        v.push(match summe(None) {
+            // It was him, or it was not.
+            x if self.urteil_wackelt(g, k) => Nachhall { wer: Wen::Dorf, wie: [crate::vergehen::IRRTUM, 0.04f32.max(x)] },
+            x => eins(Wen::Dorf, x),
+        });
         v.retain(|n| n.wie[0].abs() >= UNSICHTBAR);
         v
     }
@@ -294,7 +300,7 @@ impl Welt {
         if let Some(q) = g.quelle {
             return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
         }
-        g.wege.get(k as usize).is_some_and(|w| w.taler <= self.taler.max(0) && w.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32))
+        self.vergehen_moeglich(g, k) && g.wege.get(k as usize).is_some_and(|w| w.taler <= self.taler.max(0) && w.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32))
     }
     pub(crate) fn richte(&mut self, id: u32, k: u8) -> bool {
         let Some(i) = self.regie.offen.iter().position(|g| g.id == id) else { return false };
@@ -351,6 +357,7 @@ impl Welt {
     fn eigene_folge(&mut self, g: &Gelegenheit, n: u16) {
         match g.was {
             Fall::Herrschaft(_) => self.nachbar_merkt(g, n),
+            Fall::Vergehen(_) => self.vergehen_folge(g, n),
             Fall::Dorf(_) | Fall::Markt(_) | Fall::Winter(_) | Fall::Land(_) | Fall::Einleitung(_) => {}
         }
     }

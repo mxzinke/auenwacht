@@ -550,6 +550,8 @@ impl Aushang {
                 t.set_modulate(Color::from_rgba(1., 1., 1., if leute == l { 1. } else { 0.75 }));
                 reiter.add_child(&t);
             }
+            // Further back than a few days: what was decided, in a sheet of its own.
+            reiter.add_child(&w.knopf(bild("knopf", "buch"), 34., false, "Dorfchronik: deine Entscheidungen und was daraus wurde", Wunsch::Blatt(Some(Blatt::Chronik))));
             let mut ganz = w.stapel(8);
             ganz.add_child(&reiter);
             ganz.add_child(&s);

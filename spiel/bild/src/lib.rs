@@ -17,6 +17,7 @@ mod buch;
 mod dunkel;
 mod einfarbig;
 mod eisloch;
+mod faehrte;
 mod fenster;
 mod festplatz;
 mod feuer;

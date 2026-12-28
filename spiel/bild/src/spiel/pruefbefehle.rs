@@ -725,6 +725,68 @@ impl Spiel {
                 }
                 return;
             }
+            // streit: until the next two have something to settle, and opens it. streit WEG: answers that, and stays with them.
+            "streit" => {
+                let ist = |g: &&regeln::gelegenheit::Gelegenheit| matches!(g.was, regeln::gelegenheit::Fall::Dorf(_)) && g.zweiter.is_some();
+                for _ in 0..40_000 {
+                    if self.welt.gelegenheiten().iter().any(|g| ist(&g)) {
+                        break;
+                    }
+                    if let Some(g) = self.welt.gelegenheiten().first().map(|g| g.id) {
+                        let _ = self.welt.befehl(Befehl::Urteil { frage: g, weg: 0 });
+                    }
+                    self.welt.schritt();
+                }
+                let Some(g) = self.welt.gelegenheiten().iter().find(ist).cloned() else { return };
+                self.nah = Some(g.mensch);
+                godot_print!("SPUR streit {:?} {} woran {:?} bei {:?}", g.was, g.namen, g.woran, g.ort);
+                if l.len() > 1 {
+                    godot_print!("SPUR antwort {:?}", self.welt.befehl(Befehl::Urteil { frage: g.id, weg: z(1) as u8 }));
+                } else {
+                    self.post.borrow_mut().push(Wunsch::Wahl(Wahl::Mensch(g.mensch)));
+                }
+                return;
+            }
+            // wieder: until an old verdict comes up again, and looks there.
+            "wieder" => {
+                let zahl = |w: &regeln::Welt| w.regie.nachspiele.iter().filter(|n| n.kam.is_some()).count();
+                let vorher = zahl(&self.welt);
+                for _ in 0..60_000 {
+                    self.welt.schritt();
+                    if zahl(&self.welt) > vorher {
+                        break;
+                    }
+                }
+                let Some(n) = self.welt.regie.nachspiele.iter().rfind(|n| n.kam.is_some()).cloned() else { return };
+                self.nah = Some(n.mensch);
+                godot_print!("SPUR wieder {:?} {:?} {} froh {} bei {:?}", n.was, n.kam, n.namen, n.froh, self.welt.wer(n.mensch).map(|m| m.ort));
+                self.post.borrow_mut().push(Wunsch::Wahl(Wahl::Mensch(n.mensch)));
+                return;
+            }
+            // vergehen NR WEG WEG …: one of the six happens, and the questions about it are answered like this. The next one stays open.
+            "vergehen" => {
+                let tat = regeln::vergehen::Untat::ALLE[z(1) as usize % 6];
+                if self.welt.vergehen.offen.is_none() {
+                    godot_print!("SPUR vergehen {tat:?}: {}", self.welt.begehen(tat));
+                }
+                for k in 2..=l.len() {
+                    let ist = |g: &&regeln::gelegenheit::Gelegenheit| matches!(g.was, regeln::gelegenheit::Fall::Vergehen(_));
+                    for _ in 0..12_000 {
+                        if self.welt.vergehen.offen.is_none() || self.welt.gelegenheiten().iter().any(|g| ist(&g)) {
+                            break;
+                        }
+                        self.welt.schritt();
+                    }
+                    let Some(g) = self.welt.gelegenheiten().iter().find(ist).cloned() else { break };
+                    self.nah = Some(g.mensch);
+                    self.post.borrow_mut().push(Wunsch::Wahl(Wahl::Mensch(g.mensch)));
+                    godot_print!("SPUR frage {:?} {} bei {:?}, {:?}", g.was, g.namen, g.ort, self.welt.vergehen.offen.as_ref().map(|v| (v.taeter, v.stand)));
+                    if k < l.len() {
+                        godot_print!("SPUR antwort {:?}", self.welt.befehl(Befehl::Urteil { frage: g.id, weg: z(k) as u8 }));
+                    }
+                }
+                return;
+            }
             // ueberfall X Z N: a raid from there, and nobody is put anywhere.
             "ueberfall" => {
                 self.welt.ueberfall([z(1), z(2)], z(3) as u16);

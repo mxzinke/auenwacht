@@ -266,6 +266,8 @@ impl Welt {
             herren: Default::default(),
             herrschaften: Default::default(),
             regie: Default::default(),
+            vergehen: Default::default(),
+            dorfchronik: vec![],
             baut: false,
             zuerst: None,
             naechste: 0,

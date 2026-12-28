@@ -127,7 +127,7 @@ impl Welt {
             || self.baut
             || self.alarm()
             || self.bauten.iter().any(|b| b.brand > 0.)
-            || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb)
+            || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb && !b.haust())
     }
     fn regie_seit(&self) -> f32 {
         self.takt.saturating_sub(self.regie.letzte) as f32 * SCHRITT
@@ -215,6 +215,7 @@ impl Welt {
             && (m.haltung != Haltung::Liegen || !TAGS.contains(&self.stunde()))
             && !schon
             && !self.am_tor(m)
+            && !self.hat_urteil(m.id)
             && !self.liegt_im_sterben(m)
     }
     fn regie_frei(&self, g: &Gelegenheit) -> bool {
@@ -342,6 +343,7 @@ impl Welt {
         let bund = folgen.iter().map(|f| if let Folge::Bund(n) = f { *n } else { 0. }).sum();
         self.nach_dem_urteil(g, wege, bund);
         self.nachspiel_beginnt(g, wege);
+        self.chronik_schreibt(g, weg);
     }
     /// What comes of it later waits in the queue with everything else.
     pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, was: Fall, tage: f32) {

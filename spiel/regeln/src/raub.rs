@@ -63,6 +63,10 @@ impl Bande {
     pub fn ruht(&self) -> bool {
         self.lager.is_some() || self.rast || self.wartet
     }
+    /// Lives in the wood and is no danger to anybody's life, as long as nobody goes there.
+    pub fn haust(&self) -> bool {
+        self.bleibt && !self.verfolgt && !self.verjagt
+    }
 }
 impl Bau {
     /// Neither burning nor burnt.
@@ -152,7 +156,7 @@ impl Welt {
         self.eingang()
     }
     /// Out of the valley, the short way.
-    fn talrand(&self, von: Ort) -> Ort {
+    pub(crate) fn talrand(&self, von: Ort) -> Ort {
         let hin = self.karte.von_hier(von);
         let rand = |o: &Ort| self.land.raster.zum_rand(*o) < 6.;
         (0..self.land.felder()).filter(|&f| hin[f]).map(|f| self.land.ort(f)).filter(rand).min_by(|a, b| abstand(*a, von).total_cmp(&abstand(*b, von))).unwrap_or(self.eingang())
@@ -301,7 +305,7 @@ impl Welt {
             return;
         }
         let h = self.stunde();
-        if b.gemeldet && (b.entlassen && !b.verfolgt || !(4. ..if b.verfolgt { 20. } else { 18.3 }).contains(&h)) {
+        if b.gemeldet && !b.bleibt && (b.entlassen && !b.verfolgt || !(4. ..if b.verfolgt { 20. } else { 18.3 }).contains(&h)) {
             if m.traegt.is_none() && b.hort.summe() > 0 {
                 // The dearest first, and nobody bends down where another one does already.
                 let vergeben = self.haufen_vergeben(m);
@@ -449,7 +453,7 @@ impl Welt {
     }
     /// Not worth a sore head: they shoulder it and are gone.
     pub(crate) fn ziehen_lassen(&mut self, id: u32) -> bool {
-        let Some(b) = self.banden.iter_mut().find(|b| b.id == id && b.rast && !b.verfolgt && !b.verjagt && !b.entlassen) else { return false };
+        let Some(b) = self.banden.iter_mut().find(|b| b.id == id && b.rast && !b.bleibt && !b.verfolgt && !b.verjagt && !b.entlassen) else { return false };
         (b.entlassen, b.gemeldet) = (true, true);
         true
     }

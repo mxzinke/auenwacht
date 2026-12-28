@@ -209,7 +209,7 @@ impl Welt {
             return p;
         }
         // Cart and ox go back to their shed before supper, not along to the dance.
-        if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || m.krank || self.feiert().is_some()) {
+        if m.fuhre != Fuhre::Hand && (!self.arbeitszeit() || self.hat_urteil(m.id) || m.krank || self.feiert().is_some()) {
             return self.wagen_heim(m);
         }
         if self.haushalt(m.haushalt).is_some_and(|h| h.koffer) && self.auszug(m, &mut p) {
@@ -231,7 +231,13 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Liegen, 60., Wirkung::Nichts));
             return p;
         }
-        if self.stand_ab(m, &mut p) || self.fang_plan(m, &mut p) || self.vorfall_plan(m, &mut p) || self.fest_plan(m, &mut p) || self.dank_plan(m, &mut p) {
+        if self.urteil_plan(m, &mut p)
+            || self.stand_ab(m, &mut p)
+            || self.fang_plan(m, &mut p)
+            || self.vorfall_plan(m, &mut p)
+            || self.fest_plan(m, &mut p)
+            || self.dank_plan(m, &mut p)
+        {
             return p;
         }
         let h = self.stunde();

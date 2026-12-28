@@ -453,6 +453,10 @@ impl Werk {
             }
             s.add_child(&b);
             let mut z = self.zeile(8);
+            // Whom the lord could point at: a click goes there, for a look at how they behave.
+            if let Some(m) = welt.verdaechtig(g, k) {
+                z.add_child(&self.kopfknopf(m, 42., false, &m.name));
+            }
             for zug in g.wege[k].zuege() {
                 self.zugzeichen(&mut z, zug, true);
             }

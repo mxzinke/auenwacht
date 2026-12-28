@@ -2,6 +2,7 @@
 //! at the door of the collector, when the lord calls people up, at work, or between the two houses. It always says what it goes back to, and
 //! there is a way out: help them the next time, see to what was behind it, or give a feast.
 use crate::bauen::Art;
+use crate::chronik::Danach;
 use crate::faelle::Woran;
 use crate::gelegenheit::{Fall, Gelegenheit};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
@@ -78,7 +79,7 @@ impl Welt {
     }
     /// Right after the verdict.
     pub(crate) fn nachspiel_beginnt(&mut self, g: &Gelegenheit, wege: [f32; 2]) {
-        if !matches!(g.was, Fall::Dorf(_)) {
+        if !matches!(g.was, Fall::Dorf(_) | Fall::Vergehen(_)) {
             return;
         }
         let haus = |w: &Self, id: Option<u32>| id.and_then(|i| w.wer(i)).map(|m| (m.haushalt, m.id));
@@ -102,6 +103,7 @@ impl Welt {
         let Some(er) = name(self, n.mensch) else { return };
         let ort = self.wer(n.mensch).map_or([0.; 2], |m| m.ort);
         self.rege(haus, n.froh);
+        self.chronik_danach(|e| e.was == n.was && e.namen == n.namen, Danach::Wieder(wo, er.clone(), n.froh));
         self.melde(Was::Nachspiel(n.was, wo, format!("{er}|{}", n.namen), n.froh), ort);
     }
     fn nachspiel_offen(&self, haus: u32) -> Option<bool> {
@@ -203,6 +205,7 @@ impl Welt {
         self.rege(haus, true);
         let name = self.wer(n.mensch).map(|m| (m.name.clone(), m.ort));
         if let Some((name, ort)) = name {
+            self.chronik_danach(|e| e.was == n.was && e.namen == n.namen, Danach::Vergessen(name.clone(), wie));
             self.melde(Was::Vergessen(n.was, name, wie), ort);
         }
     }
