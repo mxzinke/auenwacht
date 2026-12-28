@@ -73,6 +73,24 @@ impl Welt {
                 self.land.baeume.retain(|b| strasse::naechster(&weg, b.ort).0 > 1.8);
                 self.land.zufahrt = weg;
             }
+            // Keep the familiar paths between the stores, the gate and the square.
+            self.austreten();
+        } else {
+            // The old road predates the camp. Where a tent or the cart now stands
+            // in its path, join the free sections by the way a traveller can take.
+            let mut weg = vec![PLATZ];
+            for &p in &self.land.zufahrt {
+                if !self.karte.frei(p) {
+                    continue;
+                }
+                let von = *weg.last().unwrap();
+                if strasse::gleichmaessig(&[von, p], 0.4).iter().all(|&q| self.karte.frei(q)) {
+                    weg.push(p);
+                } else if let Some(umweg) = self.karte.suche(von, p) {
+                    weg.extend(umweg.into_iter().skip(1));
+                }
+            }
+            self.land.zufahrt = weg;
         }
         self.land.zufahrt_eintreten();
         // Leave room to pass the well whichever side the road and the camp are on.
