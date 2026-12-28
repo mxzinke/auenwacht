@@ -30,6 +30,8 @@ Aus den gemalten Rahmen abgeleitet: knopf_an (gewählt), knopf_matt (geht gerade
 
 Das Buch (knopf/buch) ist eine eigene Zeichnung, Vorlage werkzeug/buch.svg.
 
-Ring, Palisade, Eckturm und Ausbau (knopf/ring, knopf/ausbau, bau/palisade, bau/eckturm) sind per Skript aus den vorhandenen gemalten Symbolen zusammengesetzt.
+Am 28.12.2026 mit dem Bildgenerator von OpenAI neu gemalt, damit alles aus einem Guss ist: die Kirche in allen Bauabschnitten, Glockenturm, Marktkreuz, Brunnenhaus, Gästehaus, Eckturm, Pflaster, Kiesweg, Hauptstraße und die drei Zierden (bau), strasse_weg, schuh, rechts, musik, laden und speichern (knopf), steigt, faellt, keindach, hunger, stolz und gesund (grund).
+
+Ring, Palisade und Ausbau (knopf/ring, knopf/ausbau, bau/palisade) sind per Skript aus den vorhandenen gemalten Symbolen zusammengesetzt.
 
 Die rote Tafel für Gefahr (rahmen/schild_rot) ist der blaue Anstrich in Rot, die Schriftrolle (knopf/nachlese) die gemalte Rolle aus knopf/wunsch mit Zeilen statt Haus.
