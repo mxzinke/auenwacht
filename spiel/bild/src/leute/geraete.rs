@@ -95,7 +95,7 @@ pub(super) const ARMWEIT: f32 = 0.36;
 pub(super) const IM_ARM: [&str; 17] =
     ["stein", "korn", "mehl", "korb_brot", "kohl", "salzfisch", "fass", "wolle", "eisen", "werkzeug", "waffen", "salz", "tuch", "wein", "kohle", "glaskiste", "erzkorb"];
 /// What pulls the arms down: whoever carries it leans back and takes short steps.
-pub(super) const SCHWER: [&str; 9] = ["stein", "eisen", "erzkorb", "salz", "salzfisch", "wein", "werkzeug", "waffen", "brennholz"];
+pub(super) const SCHWER: [&str; 8] = ["stein", "eisen", "erzkorb", "salz", "salzfisch", "wein", "werkzeug", "brennholz"];
 pub(super) fn flach_ein(v: Vector3) -> Vector3 {
     crate::formen::richtung(Vector3::new(v.x, 0., v.z), Vector3::BACK)
 }
