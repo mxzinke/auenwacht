@@ -41,17 +41,8 @@ void vertex() {
 	ort=VERTEX;
 	// What a gust makes of the wind at this house. Only what moves in it asks.
 	vec2 hier=(UV2.y==6. || UV2.y==7.) && (UV.x<-900. || UV.x>=300.) ? brise(MODEL_MATRIX[3].xz) : wind;
-	if(UV2.y==6. && UV.x<-900.) {
-		// Washing on the line (Werk::haengt). UV.y tells how far below the line, each piece swings for itself.
-		float u=UV.y*2., x=UV.x*2.+4000., nr=floor(x/10.);
-		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
-		float kraft=clamp(length(hier),.25,1.8);
-		w*=kraft/max(length(w),.001);
-		float a=TIME*(1.9+.23*nr)+nr*2.1+MODEL_MATRIX[3].x, b=(x-nr*10.)*4.4-TIME*5.3+nr;
-		vec2 q=w*u*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
-		VERTEX.xz+=q;
-		VERTEX.y+=dot(q,q)/max(2.*u,.05);
-	} else if(UV2.y==6. && UV.x<-200.) {
+	if(UV2.y==6. && lose(UV.x)) schlage(UV,hier,MODEL_MATRIX,VERTEX);
+	else if(UV2.y==6. && UV.x<-200.) {
 		// The sail of a mill (Werk::segel), UV.x tells how far this corner lies from its stock. It is let out one after the other (bluete),
 		// and rolled up it is a rope along the stock.
 		float q=(UV.x+300.)*2.;
@@ -97,17 +88,6 @@ void vertex() {
 		VERTEX.y+=dot(q,q)/max(2.*t,.05);
 		// On a tree that lies or leans it hangs down all the same.
 		VERTEX+=t*(vec3(0.,1.,0.)-MODEL_MATRIX[1].y*vec3(0.,1.,0.)-vec3(MODEL_MATRIX[0].y,0.,MODEL_MATRIX[2].y));
-	} else if(UV2.y==6. && UV.x>=420. && UV.x<430.) {
-		// Loose below a seam (Werk::lose), UV.y tells how far. The hem runs in waves and beats hardest in a gust.
-		float t=UV.y*2.;
-		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
-		w*=min(1.,2./max(length(w),.001));
-		float a=dot(VERTEX.xz,vec2(1.7,1.5))+MODEL_MATRIX[3].x-TIME*6.1;
-		vec2 q=w*t*(.16+.15*sin(a)+.07*sin(a*1.9-TIME*3.))+vec2(w.y,-w.x)*t*.06*sin(a*.7);
-		// Before a post or a counter it cannot go back.
-		if(UV.x>=425.) q.y=max(q.y,0.)+t*.09;
-		VERTEX.xz+=q;
-		VERTEX.y+=min(dot(q,q)/max(2.*t,.05),t*.5);
 	} else if(UV2.y==6. && UV.x>=440. && UV.x<442.) {
 		// An awning (Werk::gespannt): UV.x tells how far from the upper pole to the lower one, UV.y how deep it is. The wind lifts it
 		// between them, and waves run down it. While it is put up it hangs as a roll where it has got to.
@@ -129,10 +109,22 @@ void vertex() {
 		// It always grows on the front, so away from the wall is z.
 		VERTEX.z+=boe*(.018+.014*sin(VERTEX.y*2.3-TIME*2.1))*(.5+.5*sin(TIME*5.3+dot(floor(VERTEX*9.),vec3(1.7,2.3,.9))));
 	} else if(UV2.y==6. && UV.x>=300.) {
-		// One plant of a flower box: it nods from its root, that stands .1 above the box.
-		float nr=floor((UV.x-497.5)/5.);
-		VERTEX.xz+=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz*(.012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
-		if(fract(nr*.618+.07)>=bluete) VERTEX=vec3(0.);
+		// One plant of a flower box. Older ones nod as a whole, those in a pot (Werk::topf) bend from their root: UV.y tells
+		// which part this is and how far from the root.
+		float nr=floor((UV.x-497.5)/5.), los=fract(nr*.618+.07), teil=floor(UV.y*.01);
+		vec2 w=(vec4(hier.x,0.,hier.y,0.)*MODEL_MATRIX).xz;
+		VERTEX.xz+=w*(teil>0. ? (UV.y-100.*teil)*2.*(.05+.07*sin(TIME*3.1+nr*1.3+UV.y*6.)) : .012+.014*sin(TIME*3.1+nr*1.3+VERTEX.x*2.));
+		if(teil==3.) {
+			// Fir for the cold months, where somebody looks after the box.
+			if(bluete<0. || jahresgang>.02+.03*los && jahresgang<.67+.02*los) VERTEX=vec3(0.);
+		} else if(los>=bluete) VERTEX=vec3(0.);
+		else if(teil==2.) {
+			// Primroses and violets in spring, asters and heather in autumn, in between what the house has chosen.
+			vec3 frueh=los<.45 ? vec3(.68,.47,.05) : los<.75 ? vec3(.68,.64,.52) : vec3(.24,.17,.60);
+			vec3 spaet=los<.35 ? vec3(.46,.13,.03) : los<.7 ? vec3(.33,.09,.42) : vec3(.55,.30,.46);
+			float hell=max(COLOR.r,max(COLOR.g,COLOR.b))*1.5;
+			COLOR.rgb=mix(mix(frueh*hell,COLOR.rgb,smoothstep(.15,.22,jahresgang+.03*los)),spaet*hell,smoothstep(.48,.55,jahresgang+.04*los));
+		}
 	} else if(UV2.y==6. && weht(UV.x)) wehe(UV.x,UV.y,wind,MODEL_MATRIX,VERTEX,NORMAL);
 	else if(UV2.y==7. && UV.x<-900.) {
 		// A weathercock (Werk::windfahne): u and v say how far this corner is from the pin. He looks into the wind,

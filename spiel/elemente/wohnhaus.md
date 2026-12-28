@@ -7,7 +7,7 @@ Umfasst: `Art::Wohnhaus`, `Zier::{Huehnerstall, Hundehuette}`, `Zeug::{Huehnerst
 ## Wo im Code
 - Gesichter: Tabelle `plan()` in `zimmerei/src/haus.rs`, `haus()` darunter baut danach. Welches ein Haus bekommt, rechnet `Bau::gesicht()` in `regeln/src/bauen.rs` aus `saat`: Es ist nicht `saat % 8`.
 - Türme: `zimmerei/src/ecke.rs`. `mit_durchlass` schneidet das Dach dort aus, wo der Turm steht, `Durchlass::traufe` hebt den Kegel über die Dachschräge, `bleikragen` schließt die Fuge. Das Blei am Schornstein kommt vom Dach (`dach.rs`). `treppenturm` steht am Boden, `haengend` hängt an der Ecke. Die Stuben darin sind `turm::stube`, wie an Burg, Kirche und Mauer.
-- Wände, Fenster, Läden, Balkon, Blumenkasten, Türblatt, Flur: `zimmerei/src/fachwerk.rs`. Eine Wand neben einem Turm heißt `wand.turm(seite)` und lässt dort den Laden weg.
+- Wände, Fenster, Läden, Balkon, Türblatt, Flur: `zimmerei/src/fachwerk.rs`. Eine Wand neben einem Turm heißt `wand.turm(seite)` und lässt dort den Laden weg.
 - Dach: `zimmerei/src/dach.rs`, Leiter und Dachdecker `dachdecker.rs` und Tabelle `DAECHER` in `regeln/src/bauen/dach.rs`. Wer die Dachform ändert, macht `das_dach_steht_wie_gezeichnet` in `bild` rot und trägt die neuen Zahlen ein.
 - Schneerollen an der Traufe: `zimmerei/src/schnee.rs`. Am Eckturm hören sie auf, weil `Durchlass::davor` dort auch den schmalen Streifen Dach vor den Außenseiten wegnimmt.
 - Efeu: `efeu()` in `haus.rs`, seine Bewegung im Vertex-Teil von `godot/shader/haus.gdshader` (`UV.x` ab 1800, markiert von `Werk::wehend`).
