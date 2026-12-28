@@ -47,5 +47,15 @@ Arbeiten sehen: `rohbau 815 .3; warte 900; bis jemand Steigen 900; beobachte Ste
 | Wind | nur Eimer und Seil | geruest |
 | Jahreszeit | keine eigene, gebaut wird das ganze Jahr | schnee |
 | Uhrzeit | nachts ruht die Arbeit, kein Licht am Gerüst | nacht |
+| Garten | Die Wiese ist vom ersten Spatenstich bis zum letzten Stein so kurz getreten wie am fertigen Haus (`haeuser` in `landschaft/src/boden.rs`). Obstbaum und Birke bleiben stehen, wenn das Haus geht, und weichen nur, wo etwas gebaut wird (`landschaft/src/obst.rs`) | abriss |
 | Nachbarn | Kein Gerüst, wo ein Haus dahinter keinen Platz lässt. Der Haufen liegt neben der Tür, vor einem Eckturm einen Meter weiter draußen, und niemand arbeitet darin | geruest |
 
+## Offen
+- Das verbrannte Dach wird vom Boden aus geflickt. Einen Platz auf der Leiter gibt es nur für den Dachdecker beim Bau (`Bau.dach`). Vorschlag: `Wirkung::Ausbessern` geht denselben Weg wie `Wirkung::Decken`.
+- Ein Loch gibt es nur, wo ein ebenes Stück Dach groß genug ist. Kegel, Strohdach und kleine Gauben werden nur schwarz.
+- Am Gerüst der Burg, der Mauer und des Tors klettert niemand, dort wird vom Boden aus gebaut (`geruest_ruft` lässt `wehr` aus).
+- An einer Mauerecke stehen zwei Gerüste durcheinander, wenn beide Stücke zugleich gebaut werden.
+- In einem engen Dorf haben viele Häuser hinten keine 3 m Platz. Dort gibt es kein Gerüst, und alle arbeiten vom Boden.
+- Muss ein Obstbaum einem neuen Haus weichen, kippt er von selbst um, ohne dass jemand ihn fällt, und der Stamm der Birke bricht dabei in schwebende Stücke. Das gehört zum Fall der Bäume (`landschaft/src/wald.rs`).
+- Ist das abgerissene Haus ganz fort, wächst die Wiese dort in einem Bild auf volle Höhe. Vorschlag: die Karte `garten` in `boden.rs` über einige Sekunden überblenden.
+- Nach jeder Änderung an `haus.gdshader` müssen die vorgebackenen Shader neu gebacken werden, sonst lädt das Spiel beim ersten Mal nach.

@@ -90,7 +90,7 @@ pub struct Boden {
     waldgrund: Option<Arc<Vec<[u8; 2]>>>,
     ufer: Gd<ImageTexture>,
     erze: Gd<ImageTexture>,
-    bauten: Vec<(u32, Art, [f32; 2], f32)>,
+    bauten: Vec<(u32, Art, [f32; 2], f32, bool)>,
     /// Places and tops of castle and church, see `hochbauten`.
     hoch: Option<Vec<([f32; 2], f32)>>,
     wehen: Gd<MeshInstance3D>,
@@ -434,8 +434,8 @@ impl Boden {
             let anfang = crate::profil::faden();
             let bereit = self.gezeigt < 2 || *i == self.bauten.len() && !crate::profil::genug();
             while *i < self.bauten.len() && (self.gezeigt < 2 || crate::profil::faden() - anfang < 1.) {
-                let (_, art, ort, dreh) = self.bauten[*i];
-                if matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
+                let (_, art, ort, dreh, fertig) = self.bauten[*i];
+                if fertig && matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
                     wehe(n, land, art, ort, dreh);
                 }
                 *i += 1;
@@ -472,7 +472,7 @@ impl Boden {
                 p[1] = 0;
                 p[3] = 0;
             }
-            for &(_, art, ort, dreh) in &self.bauten {
+            for &(_, art, ort, dreh, _) in self.bauten.iter().filter(|b| b.4) {
                 let genau = self.hoch.is_some() && (art == Art::Burg || art.burgteil() || art == Art::Stadtkirche);
                 if !matches!(art, Art::Acker | Art::Weide) && !genau {
                     dach(&mut ufer, art, ort, dreh);
@@ -953,8 +953,10 @@ fn berge(eltern: &mut Gd<Node3D>, land: &Land, boden: &Boden) -> Vec<Gd<MeshInst
     fluesse
 }
 
-fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ {
-    welt.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen)).map(|b| (b.id, b.art, b.ort, b.dreh))
+/// From the first spade on: the meadow around a site is as trodden as around a house. The last word says whether it is finished.
+fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32, bool)> + '_ {
+    let zaehlt = |b: &&regeln::Bau| b.fortschritt > 0. && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen);
+    welt.bauten.iter().filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
 }
 
 // Store the eaves and pitched roofs beside the terrain and crown heights.
