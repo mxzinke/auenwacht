@@ -107,8 +107,8 @@ impl Waren {
         Self { haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new(), planen: None, zeit: 0. }
     }
     /// It takes a moment until all is covered, one pile after the other.
-    pub(super) fn deckt(&mut self, zeit: f64, dt: f32) {
-        let ziel = if regeln::wetter::faellt(zeit) { 1. } else { 0. };
+    pub(super) fn deckt(&mut self, nass: bool, zeit: f64, dt: f32) {
+        let ziel = if nass { 1. } else { 0. };
         // Another game, or the hands of the clock were moved: it is done already.
         let sprung = (zeit - std::mem::replace(&mut self.zeit, zeit)).abs() > 60.;
         let p = self.planen.filter(|_| !sprung).map_or(ziel, |p| p + (ziel - p).clamp(-dt / 4., dt / 4.));

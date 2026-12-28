@@ -160,7 +160,7 @@ impl Welt {
                         continue;
                     }
                     // He does not come out right in front of them.
-                    if sitzt && d < 8. && b.seit + GEDULD > self.zeit {
+                    if sitzt && d < 8. && self.her(b.seit) < GEDULD {
                         self.leute[i].seit = self.leute[i].seit.min(8.);
                     }
                 }
@@ -171,7 +171,7 @@ impl Welt {
             let greift = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) && (m.haltung == Haltung::Heben || m.plan.iter().any(nah));
             // Nobody about with a lantern: he has all night.
             let eile = self.dorf().any(|x| self.ist_wache(x) && x.drin.is_none() && abstand(x.ort, ort) < 60.);
-            if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.zeit > b.seit + if eile { GEDULD } else { 4. * GEDULD } {
+            if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.her(b.seit) > if eile { GEDULD } else { 4. * GEDULD } {
                 self.auf_und_davon(id, false);
             }
         }

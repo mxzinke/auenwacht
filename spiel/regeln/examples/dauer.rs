@@ -55,7 +55,7 @@ fn lauf(l: &mut Lauf, jahre: u32) {
                     f.0.push(wer);
                 }
             }
-            if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
                 wache.befohlen(&w);
             }

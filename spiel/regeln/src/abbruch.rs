@@ -71,7 +71,7 @@ impl Welt {
     /// The last house to go that can still be kept as it is, and how much of the time is left.
     pub fn widerruf(&self) -> Option<(u32, f32)> {
         let a = self.abbrueche.iter().rfind(|a| !a.laeuft)?;
-        Some((a.bau, (1. - (self.zeit - a.seit) / BEDENKZEIT).clamp(0., 1.) as f32))
+        Some((a.bau, (1. - self.her(a.seit) / BEDENKZEIT).clamp(0., 1.) as f32))
     }
     /// Marked, but nobody has touched it yet.
     pub fn wird_abgerissen(&self, id: u32) -> bool {
@@ -196,7 +196,7 @@ impl Welt {
         }
         let bauten = &self.bauten;
         self.abbrueche.retain(|a| bauten.binary_search_by_key(&a.bau, |b| b.id).is_ok());
-        let faellig: Vec<u32> = self.abbrueche.iter().filter(|a| !a.laeuft && self.zeit - a.seit >= BEDENKZEIT).map(|a| a.bau).collect();
+        let faellig: Vec<u32> = self.abbrueche.iter().filter(|a| !a.laeuft && self.her(a.seit) >= BEDENKZEIT).map(|a| a.bau).collect();
         faellig.into_iter().for_each(|id| self.abbruch_beginnt(id));
     }
 }

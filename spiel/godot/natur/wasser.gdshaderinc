@@ -10,6 +10,7 @@ uniform vec3 strahl;
 #define SCHIRM
 #include "res://natur/vorab.gdshaderinc"
 varying vec3 ort;
+#include "res://natur/seiten.gdshaderinc"
 #ifdef EIS
 #include "eis.gdshaderinc"
 #endif
@@ -113,7 +114,7 @@ void fragment() {
     // Sample the height and crown maps along the reflected ray.
     for (int i=0;i<5;i++){
         float weg=(1.1+float(i*i)*.96)*(.86+.28*f.b);
-        vec4 h=texture(ufer,(p+sicht.xz*weg+hang*.7)/256.+.5);
+        vec4 h=texture(ufer,LANDORT(p+sicht.xz*weg+hang*.7));
         float y=weg*sicht.y-h.r*8.+1.;
         float decke=smoothstep(.028,.24,h.b)*8.6;
         float hit=smoothstep(.03,.20,h.g)*smoothstep(-1.42,.84,h.a*16.-y);

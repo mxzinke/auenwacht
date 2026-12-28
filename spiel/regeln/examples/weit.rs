@@ -14,7 +14,7 @@ fn main() {
     let mut voll = 0;
     while w.tag() < 4 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 10 == 0 {
+        if w.takt % 10 == 0 {
             voll += (w.lage(id) == Lage::Voll) as u32;
         }
         for m in w.dorf() {

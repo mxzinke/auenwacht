@@ -4,7 +4,6 @@ use super::*;
 /// The valley from above, painted from the rules.
 pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
     let st = kartenstempel(welt);
-    let haeuser = |w: &Welt| w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>();
     // A new sheet is painted beside the game, the old one hangs until it is dry.
     let mut maler = maler();
     let neu = maler.fertig.take();
@@ -22,7 +21,7 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         };
         if x.1 != st && !maler.malt {
             maler.malt = true;
-            let (partie, saat, land, haeuser, zeit) = (maler.partie, welt.saat, welt.land.clone(), haeuser(welt), welt.jahreszeit());
+            let (partie, saat, land, haeuser, zeit) = (maler.partie, welt.saat, welt.land.clone(), daecher(welt), welt.jahreszeit());
             std::thread::spawn(move || {
                 let d = im_jahr(male_karte(&land, &haeuser), zeit);
                 self::maler().bringt(partie, (saat, st, d));
@@ -48,7 +47,7 @@ pub fn halte_bereit(welt: &Welt, d: &[u8]) {
 }
 /// The map of a village that is about to be built, for the curtain before it.
 pub fn karte_von(welt: &Welt) -> Vec<u8> {
-    im_jahr(male_karte(&welt.land, &welt.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>()), welt.jahreszeit())
+    im_jahr(male_karte(&welt.land, &daecher(welt)), welt.jahreszeit())
 }
 /// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
 fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
@@ -171,14 +170,28 @@ pub fn taeler_malen(saat: u64) -> usize {
     f.fertig.len()
 }
 fn male_fernes_tal(saat: u64) -> FernesTal {
-    let w = Welt::neu(saat);
-    let karte = male_karte(&w.land, &w.bauten.iter().map(|b| (b.ort, b.art)).collect::<Vec<_>>());
+    let w = Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat));
+    let karte = male_karte(&w.land, &daecher(&w));
     FernesTal { karte, name: w.land.gebiete[0].name.clone(), gaben: w.gaben() }
 }
 pub(super) fn fernes_tal(saat: u64) -> Option<FernesTal> {
     ferne().fertig.iter().find(|x| x.0 == saat).map(|x| x.1.clone())
 }
-fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
+/// What people have put up, as dots: where, how big, which colour.
+type Dach = (Ort, f32, [f32; 3]);
+fn daecher(w: &Welt) -> Vec<Dach> {
+    let haus = w.bauten.iter().filter(|b| !b.zeltlager).map(|b| match b.art {
+        Art::Burg => (b.ort, 21., [138., 128., 118.]),
+        a if a.reihe() => (b.ort, 3., [150., 140., 128.]),
+        _ => (b.ort, 7.5, [190., 88., 56.]),
+    });
+    // A camp is a few tents around a fire.
+    haus.chain(w.zelte().iter().map(|z| (z.ort, 6.5, [236., 214., 172.])))
+        .chain(w.schlafplatz().map(|z| (z.0, 7.5, [204., 74., 52.])))
+        .chain(w.feuerstelle().map(|f| (f.ort, 4., [244., 156., 52.])))
+        .collect()
+}
+fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
     let n = regeln::land::N;
     let mut d = vec![[0u8; 3]; n * n];
     use regeln::tal::Talart::*;
@@ -253,27 +266,9 @@ fn male_karte(l: &regeln::Land, haeuser: &[(Ort, Art)]) -> Vec<u8> {
     for b in l.baeume.iter().filter(|b| b.reif()) {
         punkt(b.ort, if b.form > 2 { [62., 94., 60.] } else { [98., 128., 62.] }, 4.6);
     }
-    for &(ort, art) in haeuser {
-        let burg = art == Art::Burg;
-        let r = if burg {
-            21.
-        } else if art.reihe() {
-            3.
-        } else {
-            7.5
-        };
+    for &(ort, r, farbe) in haeuser {
         punkt(ort, [70., 38., 24.], r + 1.6);
-        punkt(
-            ort,
-            if burg {
-                [138., 128., 118.]
-            } else if art.reihe() {
-                [150., 140., 128.]
-            } else {
-                [190., 88., 56.]
-            },
-            r,
-        );
+        punkt(ort, farbe, r);
     }
     mit_stufen(&d, seite as usize)
 }

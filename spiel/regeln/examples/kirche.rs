@@ -48,7 +48,7 @@ fn main() {
         if w.rang != rang {
             println!("Tag {:>3}: {:?}, {} Leute, {} Taler", w.tag(), w.rang, w.dorf().count(), w.taler);
         }
-        let takt = (w.zeit * 10.).round() as u64;
+        let takt = w.takt;
         if takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }

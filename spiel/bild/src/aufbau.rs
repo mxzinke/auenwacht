@@ -255,6 +255,7 @@ pub struct Aufbauten {
     zierde_takt: f32,
     /// When the world was last looked at.
     uhr: f64,
+    takte: u64,
     /// How far the pictures are ahead of it.
     voraus: f32,
     /// Fire, logs and wood of the first camp, and how strong it burns, see lagerplatz.rs.
@@ -465,7 +466,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     // Those who mean to come tonight have only a fire and two logs, and that is where they sit with the loot.
     let unterwegs = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && welt.rastbar(b.start)).map(|b| (b.start, true));
     for (o, brennt) in bande.map(|b| (b.0, true)).into_iter().chain(unterwegs).chain(welt.reste.iter().filter(|r| r.zelte == 0).map(|r| (r.ort, false))) {
-        let id = 12 << 40 | ((o[0] + 128.) * 8.) as u64 * 16384 | (((o[1] + 128.) * 8.) as u64) << 2;
+        let id = 12 << 40 | o.iter().fold(0, |n, v| n << 14 | ((v + 1024.) * 8.) as u64) << 2;
         her(id | if brennt { 0 } else { 3 }, Was::Zier(if brennt { Zier::Lagerfeuer } else { Zier::Asche }), 0, o, 0., 6., 1.);
         for (k, (w, p)) in staemme(o).into_iter().enumerate() {
             her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
@@ -600,6 +601,7 @@ impl Aufbauten {
             zierde: vec![],
             zierde_takt: 0.,
             uhr: f64::MAX,
+            takte: u64::MAX,
             voraus: 0.,
             lager: vec![],
             lagerglut: 0.,
@@ -850,10 +852,13 @@ impl Aufbauten {
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, wetter: &landschaft::Wetter, tempo: f32, dt: f32) {
         // As much as there is time in the valley, also when the picture leaps an hour.
-        self.voraus += dt * tempo - (welt.zeit - self.uhr).clamp(0., 60.) as f32;
+        // By the steps, for the calendar has its own pace; by the calendar only where somebody has put it forward.
+        let schritte = welt.takt.saturating_sub(self.takte).min(600) as f32 * regeln::SCHRITT;
+        let sprung = (welt.zeit - self.uhr) as f32;
+        self.voraus += dt * tempo - if sprung > schritte * 5. + 1. { sprung.min(60.) } else { schritte };
         let spanne = dt * tempo + (-self.voraus - 0.3).max(0.);
         self.voraus = self.voraus.clamp(-0.3, 0.3);
-        self.uhr = welt.zeit;
+        (self.uhr, self.takte) = (welt.zeit, welt.takt);
         self.takt -= dt;
         self.zeit += dt;
         if self.takt <= 0. {

@@ -80,13 +80,13 @@ impl Welt {
             return;
         }
         let (h, tag, jahreszeit, zeit) = (self.stunde(), self.tag(), self.jahreszeit(), self.zeit);
-        if !g.angezuendet && (zeit > BEGINN + VON_ALLEIN || self.nacht()) {
+        if !g.angezuendet && (self.her(BEGINN) > VON_ALLEIN || self.nacht()) {
             self.anzuenden();
         }
         let Some(g) = &self.gruendung else { return };
         let da = |a| self.bauten.iter().any(|b| b.art == a);
         let trug = self.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(_)))));
-        let seit = |l: Lehre| g.lehren.dran.filter(|d| d.0 == l).map_or(0., |d| zeit - d.1);
+        let seit = |l: Lehre| g.lehren.dran.filter(|d| d.0 == l).map_or(0., |d| self.her(d.1));
         // Learned by what stands in the village, however it came about.
         let gelernt = |l: Lehre| match l {
             Lehre::Feuer => g.angezuendet,

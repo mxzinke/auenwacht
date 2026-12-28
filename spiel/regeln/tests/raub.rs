@@ -32,7 +32,11 @@ fn nacht(saat: u64, wachen: usize, koepfe: u16) -> (Welt, u32) {
     (w, id)
 }
 fn bis(w: &mut Welt, stunden: f32, mut f: impl FnMut(&Welt) -> bool) -> bool {
-    for k in 0..(stunden * 45. / SCHRITT) as usize {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    for k in 0u32.. {
+        if w.zeit >= ende {
+            break;
+        }
         w.schritt();
         if k % 600 == 0 {
             w.bilanz().unwrap();
