@@ -363,7 +363,7 @@ fn das_dorf_lebt_im_ring_weiter() {
     // The same week with and without a ring: nobody is locked out, no work stands still.
     let woche = |mut w: Welt| {
         let mut spaet = 0;
-        while w.tag() < 3 {
+        while w.tag() < 7 {
             w.schritt();
             // The night is short: whoever talked till eleven is only on his way to bed at two.
             if w.stunde() > 3. && w.stunde() < 3.01 {

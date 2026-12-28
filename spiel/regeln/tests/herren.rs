@@ -45,7 +45,8 @@ fn mit(ziel: impl Fn(&Ziel) -> bool) -> Welt {
 /// Whoever freezes asks for wood: from late autumn to the end of winter, never in the sun, and never where it would cost our own fires.
 #[test]
 fn um_brennholz_bittet_nur_wer_friert() {
-    for (tag, holz, soll) in [(2, 400, false), (6, 400, false), (9, 400, false), (10, 400, true), (13, 400, true), (15, 400, true), (12, 10, false)] {
+    for (monat, holz, soll) in [(5, 400, false), (7, 400, false), (9, 400, false), (10, 400, true), (12, 400, true), (2, 400, true), (12, 10, false)] {
+        let tag = kalender::im_jahre(0, kalender::am(monat, 31));
         let da = (0..60).any(|saat| {
             let mut w = stadt(saat);
             let lager = w.bauten.iter().rposition(|b| b.art == Art::Lager).unwrap();
@@ -53,7 +54,7 @@ fn um_brennholz_bittet_nur_wer_friert() {
             w.zeit = tag as f64 * TAG as f64 + 9. * 45.;
             w.herold() && w.herren.angebot.as_ref().is_some_and(|a| matches!(a.ziel, Ziel::Waren(Ware::Brennholz, _)))
         });
-        assert_eq!(da, soll, "Tag {tag}, {holz} Bündel");
+        assert_eq!(da, soll, "{}, {holz} Bündel", kalender::Datum::von(tag));
     }
 }
 

@@ -14,7 +14,7 @@ pub const PFENNIG: i32 = 100;
 pub const ZEHNT: u8 = 10;
 pub const HOECHSTSATZ: u8 = 50;
 /// Every house is visited once in so many days.
-pub const STEUERTAGE: u32 = 4;
+pub const STEUERTAGE: u32 = crate::kalender::RUNDE;
 /// Thalers that stay in the chest before the village buys anything out of it, unless the player says otherwise.
 pub const RUECKLAGE: i32 = 20;
 /// Pennies a head spends in a day if the purse bears it, and what part of the purse at most leaves the house on one day.

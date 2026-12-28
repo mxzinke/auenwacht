@@ -15,7 +15,7 @@ pub(super) fn lehre(welt: &Welt) -> Option<Rat> {
         Lehre::Abend => r("Feierabend. Nachts baut bei uns keiner.", ("zeit", "sonnenuhr".into()), ("lage", "feierabend".into()), Wunsch::Rat),
         Lehre::Vorrat => r("Abendessen! Der Vorrat wird kleiner.", ("grund", "satt".into()), warenbild(Ware::Kohl), Wunsch::Blatt(Some(Blatt::Regal))),
         Lehre::Winter => {
-            let n = 3 * regeln::JAHRESZEIT - (welt.tag() % (4 * regeln::JAHRESZEIT)).min(3 * regeln::JAHRESZEIT);
+            let n = regeln::kalender::naechster(welt.tag(), regeln::kalender::WINTER) - welt.tag();
             r(&format!("In {n} Tagen schneit es. Bis dahin: Vorräte!"), ("zeit", "winter".into()), ("grund", "vollesregal".into()), Wunsch::Rat)
         }
         Lehre::Einzug => r("Rauch aus dem Kamin! Ab jetzt rate ich nur.", hausbild(Art::Wohnhaus), ("grund", "dach".into()), Wunsch::Rat),

@@ -4,7 +4,7 @@ use crate::kasse::Posten;
 use crate::leute::{Fuhre, Haltung, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{JAHRESZEIT, Mensch, Ort, Ware, Ware::*, Welt, abstand};
+use crate::{Mensch, Ort, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -37,11 +37,15 @@ impl Welt {
     pub fn fuhre_geht(&self) -> bool {
         self.rang >= Rang::Dorf && self.nachbarfuhre.da.is_none()
     }
+    /// Seasons since the founding, counted from one.
+    fn fuhrsaison(&self) -> u32 {
+        4 * self.jahr() + self.jahreszeit() + 1
+    }
     /// More than three times what it is worth, and dearer each time within a season: the own quarry stays the better one.
     pub fn fuhrpreis(&self, w: Ware) -> Option<i32> {
         let n = LADUNG.iter().find(|x| x.0 == w)?.1 as i32;
         let f = &self.nachbarfuhre;
-        let schon = if f.saison == self.tag() / JAHRESZEIT + 1 { f.zahl as i32 } else { 0 };
+        let schon = if f.saison == self.fuhrsaison() { f.zahl as i32 } else { 0 };
         Some(w.wert() * n * (4 + schon) / 12 * 10)
     }
     pub(crate) fn fuhre_bestellen(&mut self, w: Ware) -> Result<(), crate::bauen::Nein> {
@@ -51,7 +55,7 @@ impl Welt {
             return Err(Nein::Taler);
         }
         self.bucht(Posten::Einkauf, -preis);
-        let (tag, saison) = (self.tag(), self.tag() / JAHRESZEIT + 1);
+        let (tag, saison) = (self.tag(), self.fuhrsaison());
         let f = &mut self.nachbarfuhre;
         f.zahl = if f.saison == saison { f.zahl + 1 } else { 1 };
         f.saison = saison;

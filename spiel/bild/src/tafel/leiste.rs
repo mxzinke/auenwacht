@@ -70,7 +70,11 @@ impl Tafel {
         self.rang.setze(st, || {
             let mut r = w.rahmen("schild", 12.);
             let mut z = w.zeile(12);
-            z.add_child(&w.bild(bild("rang", &schluessel(welt.rang.name())), 78., &format!("{} ist {}.", welt.ortsname(), texte::rangwort(welt.rang))));
+            z.add_child(&w.bild(
+                bild("rang", &schluessel(welt.rang.name())),
+                78.,
+                &format!("{} ist {}.\nGegründet am {}.", welt.ortsname(), texte::rangwort(welt.rang), texte::datum(0)),
+            ));
             let mut s = w.stapel(5);
             let mut k = w.zeile(8);
             let mut n = w.titel(welt.ortsname(), 25, true);
@@ -314,7 +318,7 @@ impl Tafel {
     }
     pub(super) fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
-        let st = stempel(|h| (welt.tag(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h));
+        let st = stempel(|h| (welt.tag(), welt.termine(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h));
         let w = self.werk.clone();
         let steht = s.tempo == 0. && s.blatt.is_none();
         // Below the bar over a fight, never on it.
@@ -337,21 +341,12 @@ impl Tafel {
                 s.upcast()
             })
         });
-        let zeiger = &mut self.zeiger;
+        let (zeiger, nadel, datum) = (&mut self.zeiger, &mut self.nadel, &mut self.datum);
         self.uhr.setze(st, || {
             let mut r = w.rahmen("leiste", 10.);
             let mut z = w.zeile(10);
-            let mut blatt = w.bild(
-                bild("zeit", "sonnenuhr"),
-                92.,
-                &format!(
-                    "Jahr {}, {}, Tag {}{}",
-                    welt.jahr() + 1,
-                    texte::JAHRESZEIT[jz],
-                    welt.tag() % 4 + 1,
-                    if welt.strenger_winter() { "\nIm strengen Winter brauchst du mehr Brennholz." } else { "" }
-                ),
-            );
+            let streng = if welt.strenger_winter() { "\nIm strengen Winter brauchst du mehr Brennholz." } else { "" };
+            let mut blatt = w.bild(bild("zeit", "sonnenuhr"), 92., &format!("Oben steht die Sonne am Mittag, unten der Mond um Mitternacht.{streng}"));
             let mut n = w.bild(bild("zeit", "zeiger"), 92., "");
             blatt.add_child(&n);
             n.set_size(Vector2::new(92., 92.));
@@ -365,34 +360,18 @@ impl Tafel {
                 e.set_position(Vector2::new(-8., 80.));
             }
             z.add_child(&blatt);
-            let mut sp = w.stapel(6);
-            let mut t = w.zeile(5);
+            let mut sp = w.stapel(3);
+            let mut t = w.zeile(6);
             t.add_child(&w.bild(bild("zeit", ["fruehling", "sommer", "herbst", "winter"][jz]), 32., ""));
-            t.add_child(&w.titel(texte::JAHRESZEIT[jz], 21, true));
-            for k in 0..4 {
-                // Four days, the fourth is market day.
-                let heute = welt.tag() % 4;
-                // Once a year the fourth is more than that.
-                let reichstag = k == 3 && jz as u32 == regeln::kirche::REICHSTAG / 4 && welt.rang >= regeln::wunsch::Rang::Reichsstadt;
-                let mut p = if reichstag {
-                    w.bild(bild("rang", "reichsstadt"), 29., "Zum Reichstag findet auch ein Markt statt.")
-                } else {
-                    w.bild(if k == 3 { bild("knopf", "markt") } else { bild("rahmen", "balken_voll") }, if k == 3 { 25. } else { 12. }, if k == 3 { "Markttag" } else { "" })
-                };
-                p.set_modulate(if k == heute {
-                    Color::from_rgb(1., 1., 1.)
-                } else if k < heute {
-                    Color::from_rgba(0.5, 0.45, 0.4, 0.8)
-                } else {
-                    Color::from_rgba(0.75, 0.7, 0.6, 0.5)
-                });
-                t.add_child(&p);
-            }
+            t.add_child(&w.datumsblatt(welt, std::mem::replace(datum, welt.tag()) + 1 == welt.tag()));
             if welt.jahrbuch.gelesen.is_some() {
                 w.sag(&t.clone().upcast(), "Das alte Jahr");
                 w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Jahr)));
             }
             sp.add_child(&t);
+            let (band, spitze) = w.jahresband(welt);
+            *nadel = Some(spitze);
+            sp.add_child(&band);
             let mut t = w.zeile(4);
             for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (2., "tempo15", "Zügig"), (4., "tempo2", "Schnell")] {
                 t.add_child(&w.knopf(bild("knopf", n), 38., s.tempo == v, wort, Wunsch::Tempo(v)));
@@ -407,8 +386,10 @@ impl Tafel {
     pub(super) fn leiste(&mut self, welt: &Welt, s: Stand2) {
         let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && !welt.fest_steht_an();
         let wache = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
+        // Whoever has troops, could have them, or has made an enemy.
+        let heer = wache || welt.unsere_rotten().next().is_some() || welt.herrschaften.liste.iter().any(|h| welt.feindlich(h.nr));
         let st = stempel(|h| {
-            (welt.offen, welt.rang as u8, wein, wache, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
+            (welt.offen, welt.rang as u8, wein, wache, heer, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
             let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
             (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
             // The slips colour what is missing.
@@ -464,7 +445,7 @@ impl Tafel {
                 if offen {
                     // Open only while one chooses, so it may be large: picture, name and price at a glance.
                     let (karte, luft) = (104., 6);
-                    let (viele, ganz) = (meine.len() as f32, platz(GRUPPEN.len()).x + 8. + platz(3).x);
+                    let (viele, ganz) = (meine.len() as f32, platz(GRUPPEN.len()).x + 8. + platz(4).x);
                     let breit = (122. * SCHRIFT.get()).min((ganz - 28.) / viele - luft as f32);
                     let mut r = w.rahmen("leiste", 14.);
                     let mut z = w.zeile(luft);
@@ -526,11 +507,20 @@ impl Tafel {
                     Wunsch::Modus(if s.modus == Modus::Wache { Modus::Schau } else { Modus::Wache }),
                 ));
             }
+            if heer {
+                werkzeug.add_child(&w.knopf(
+                    wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Spiess, px),
+                    px,
+                    s.modus == Modus::Heer,
+                    "Rotten aufstellen und führen. Links wählst du sie aus oder ziehst einen Rahmen um sie, rechts schickst du sie los.",
+                    Wunsch::Modus(if s.modus == Modus::Heer { Modus::Schau } else { Modus::Heer }),
+                ));
+            }
             if wein {
                 werkzeug.add_child(&w.knopf(bild("knopf", "fest"), px, false, "Ein Fass Wein für alle", Wunsch::Tu(Befehl::Fest)));
             }
             let mut unten = w.zeile(8);
-            for (inhalt, n) in [(z, GRUPPEN.len()), (werkzeug, 3)] {
+            for (inhalt, n) in [(z, GRUPPEN.len()), (werkzeug, 4)] {
                 let mut r = w.rahmen("leiste", 9.);
                 r.add_child(&inhalt);
                 r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
