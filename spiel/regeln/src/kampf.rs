@@ -1275,10 +1275,10 @@ impl Welt {
     }
     /// Where a guard can really stand when sent to this spot: there, or on the nearest ground people can walk to.
     pub fn postenplatz(&self, ort: Ort) -> Result<Ort, bauen::Nein> {
-        let hin = self.karte.von_hier(self.bauten[0].tuer());
+        // The map keeps one connected piece and closes the rest: open means one gets there. The pointer asks this many times a second.
         let nah = |weit: i32| {
             let felder = (-weit..=weit).flat_map(|j| (-weit..=weit).map(move |i| [ort[0] + i as f32, ort[1] + j as f32]));
-            felder.filter_map(|p| self.land.feld(p)).filter(|&f| hin[f]).map(|f| self.land.ort(f)).min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort)))
+            felder.filter_map(|p| self.land.feld(p)).filter(|&f| self.karte.kosten[f] > 0).map(|f| self.land.ort(f)).min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort)))
         };
         // On arrival a few steps more or less do not matter, and a camp keeps its own spot.
         match nah(2).filter(|&p| abstand(p, ort) < 2.4).map(|_| ort).or_else(|| nah(UMWEG)) {
