@@ -60,7 +60,7 @@ impl Werk {
         }
         self.streifen(&z, true)
     }
-    /// Two families want the one house: whoever is chosen moves in, the others pitch their tent beside it.
+    /// Two families want the one house: whoever is chosen moves in, the others may have to wait.
     pub(super) fn vergabe(&self, welt: &Welt, familien: &[u32]) -> Gd<VBoxContainer> {
         let mut s = self.stapel(8);
         for h in familien.iter().filter_map(|&h| welt.haushalt(h)) {
@@ -70,7 +70,7 @@ impl Werk {
             }
             s.add_child(&z);
             let mut b = self.wortknopf(&format!("Das Haus bekommt Familie {}", h.name), 290., Wunsch::Tu(Befehl::Vergib(h.id)));
-            self.sag(&b.clone().upcast(), "Diese Familie freut sich. Die andere ärgert sich und muss noch im Zelt schlafen.");
+            self.sag(&b.clone().upcast(), "Diese Familie zieht hier ein. Ist kein zweites Haus frei, bleibt die andere verärgert im Zelt.");
             b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
             s.add_child(&b);
         }

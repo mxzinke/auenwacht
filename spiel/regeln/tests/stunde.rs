@@ -946,3 +946,31 @@ fn der_bauhinweis_weicht_einer_anderen_baustelle() {
     assert_eq!(w.lehre(), Some(Lehre::Haus));
     assert!(geht(w.gemeint()[0].ort));
 }
+
+#[test]
+fn zwei_fertige_haeuser_freuen_beide_familien() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    w.befehl(Befehl::Anzuenden).unwrap();
+    let um = w.beim_herrn();
+    for _ in 0..2 {
+        assert!(baue(&mut w, Art::Wohnhaus, um));
+    }
+    for _ in 0..6000 {
+        w.schritt();
+        if w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && b.fertig()).count() == 2 {
+            break;
+        }
+    }
+    assert_eq!(w.bauten.iter().filter(|b| b.art == Art::Wohnhaus && b.fertig()).count(), 2);
+    let f = w.hausfrage().unwrap();
+    let laune = f.paar.map(|h| w.haushalt(h).unwrap().laune);
+    w.befehl(Befehl::Vergib(f.paar[1])).unwrap();
+    assert_eq!(w.haushalt(f.paar[1]).unwrap().haus, Some(f.haus));
+    assert!(w.zelte().is_empty());
+    for (i, h) in f.paar.into_iter().enumerate() {
+        let person = w.wer(w.sprecher(h).unwrap()).unwrap();
+        assert_eq!(w.einzug_freut(person), Some(true));
+        assert!(w.haushalt(h).unwrap().laune >= laune[i]);
+    }
+    w.bilanz().unwrap();
+}

@@ -43,8 +43,8 @@ fn beobachtet(welt: &Welt, l: Lehre) -> String {
         Lehre::Haus => "Die Balken für unser erstes Haus haben wir schon zugeschnitten. Wo sollen wir sie hintragen?".into(),
         Lehre::Tempo => "Wenn Euch das Zuschauen zu lang wird, könnt Ihr oben rechts die Zeit schneller laufen lassen.".into(),
         Lehre::Vergabe => match (name(0), name(1)) {
-            (Some(a), Some(b)) => format!("{a} und {b} haben mich beide schon nach dem neuen Haus gefragt. Aber so viele Bretter gibt es nicht …"),
-            _ => "Zwei Familien haben mich nach dem neuen Haus gefragt. Dabei ist nur Platz für eine.".into(),
+            (Some(a), Some(b)) => format!("{a} und {b} haben mich beide schon nach dem neuen Haus gefragt. Wer soll dort einziehen?"),
+            _ => "Zwei Familien haben mich nach dem neuen Haus gefragt. Wer soll dort einziehen?".into(),
         },
         Lehre::Dach => match name(0) {
             Some(n) => format!("{n} wartet noch am Feuer auf Euch und hätt so gern ein eigenes Dach überm Kopf."),
