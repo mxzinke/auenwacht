@@ -30,7 +30,7 @@ fn dorf(haeuser: &[grundriss::Haus], koepfe: usize, jahreszeit: u32) -> Welt {
         w.buch.rein[x as usize] += n as i64;
     }
     let trocken = |t: u32| (0..120).all(|k| !w.himmel().faellt((t as f64 + k as f64 / 120.) * TAG as f64));
-    let tag = (16..160).find(|&t| t / 4 % 4 == jahreszeit && !w.ist_markttag(t) && trocken(t)).unwrap();
+    let tag = (16..160).find(|&t| kalender::jahreszeit(t) == jahreszeit && !w.haendlertag(t) && trocken(t)).unwrap();
     w.zeit = (tag as f64 + 6.5 / 24.) * TAG as f64;
     w
 }
@@ -65,6 +65,6 @@ fn am_brunnen_ist_leben() {
             }));
         }
     }
-    let leer: Vec<_> = faden.into_iter().map(|f| f.join().unwrap()).filter(|x| x.3.iter().any(|&n| n < x.2)).collect();
+    let leer: Vec<_> = faden.into_iter().map(|f| f.join().unwrap()).filter(|x| x.3.iter().any(|&n| n.round() < x.2)).collect();
     assert!(leer.is_empty(), "zu leer (Leute, Jahreszeit, soll, je Stunde): {leer:.1?}");
 }

@@ -4,7 +4,7 @@ use crate::bauen::{Betrieb, KLETTERT, STEIGT};
 use crate::leute::{Fuhre, Haltung, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{Art::*, Bau, Land, Mensch, Ort, Welt, abstand};
+use crate::{Art::*, Bau, Mensch, Ort, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -173,7 +173,7 @@ impl Welt {
         let [x, z] = b.art.plan().mass;
         let r = (x / 2. / s.abs().max(0.01)).min(z / 2. / k.abs().max(0.01)) + weit;
         let o = b.welt([r * s, r * k]);
-        self.karte.nah(o).map(Land::ort).filter(|p| abstand(*p, o) < 3. && !self.bauten.iter().any(|x| abstand(x.ort, *p) < 25. && x.drin(*p, 0.6)))
+        self.karte.nah_ort(o).filter(|p| abstand(*p, o) < 3. && !self.bauten.iter().any(|x| abstand(x.ort, *p) < 25. && x.drin(*p, 0.6)))
     }
     pub(crate) fn baumeister_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {
         let g = self.baumeister.da.clone().filter(|g| g.mensch == m.id)?;

@@ -14,11 +14,13 @@ use regeln::{Art, Ware, Welt};
 
 mod denkt;
 mod handel;
+mod handgriff;
 mod haus;
 mod kirche;
 mod meldung;
+mod tut;
 mod vorfall;
-pub use self::{denkt::*, handel::*, haus::*, kirche::*, meldung::*, vorfall::*};
+pub use self::{denkt::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, tut::*, vorfall::*};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 
@@ -103,6 +105,8 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Taler => &["Dafür hast du zu wenig Taler.", "Dafür reicht dein Geld nicht.", "Dir fehlen Taler."],
         Nein::Mauer => &["Hier brauchst du ein Tor.", "Setz zuerst ein Tor in die Mauer.", "Durch die Mauer kommst du nur am Tor."],
         Nein::Ausverkauft => &["Der Händler hat zu wenig davon dabei.", "So viel ist nicht mehr auf dem Wagen."],
+        Nein::Waffen => &["Dafür liegen zu wenig Waffen im Lager.", "Dir fehlen Waffen.", "Lass erst mehr Waffen schmieden."],
+        Nein::Leute => &["So viele Leute hast du nicht frei.", "Dafür fehlen dir Leute."],
         Nein::Luecke => &["Hier bleibt eine Lücke.", "An dieser Stelle lässt sich der Ring nicht schließen."],
         n => return kurz(n),
     };
@@ -131,6 +135,8 @@ pub fn kurz(n: Nein) -> &'static str {
         Nein::KeinFels => "braucht Fels",
         Nein::KeineAder => "braucht eine Ader",
         Nein::OhneHaus => "Haupthaus fehlt",
+        Nein::Waffen => "zu wenig Waffen",
+        Nein::Leute => "zu wenig Leute",
         Nein::Voll => "Haupthaus voll",
         Nein::ZuWeit => "zu weit",
         Nein::Gesperrt => "noch nicht",
@@ -273,9 +279,44 @@ pub fn talspruch(tal: regeln::tal::Talart) -> &'static str {
         Moor => "Im Moor gibt es viel Fisch. Such nach festem Boden zum Bauen.",
     }
 }
-/// "Sommer 2, Jahr 1", as on the sundial.
 /// The day every village begins, on the deed and before setting out. The calendar has it from here.
 pub const GRUENDUNGSTAG: &str = "1. April 1404";
-pub fn datum(tag: u32, jahr: u32) -> String {
-    format!("{} {}, Jahr {jahr}", JAHRESZEIT[(tag / 4 % 4) as usize], tag % 4 + 1)
+/// „1. April 1404“, as in the bar at the top.
+pub fn datum(tag: u32) -> String {
+    regeln::kalender::Datum::von(tag).to_string()
+}
+
+/// What waits for its date.
+pub fn termin(t: regeln::termine::Termin) -> &'static str {
+    use regeln::termine::Termin::*;
+    match t {
+        Fruehling => "Frühlingsanfang",
+        Maitanz => "Maitanz",
+        Maimarkt => "Maimarkt",
+        Schur => "Schafschur",
+        Johanni => "Johannisfeuer",
+        Saat => "Letzte Saat",
+        Reichstag => "Reichstag",
+        Ernte => "Kornernte",
+        Kohl => "Kohlernte",
+        Erntedank => "Erntedank",
+        Jahrmarkt => "Jahrmarkt",
+        Weihnachtsmarkt => "Weihnachtsmarkt",
+        Winter => "Winter",
+    }
+}
+/// How long until winter, or how much of it is left.
+pub fn winterfrist(welt: &Welt) -> String {
+    use regeln::kalender::{Datum, WINTER, naechster};
+    let bis = |im: u32| {
+        let tag = naechster(welt.tag() + 1, im);
+        (Datum::von(tag).kurz(), in_tagen(tag - welt.tag()))
+    };
+    if welt.jahreszeit() == 3 {
+        let (am, wann) = bis(0);
+        format!("Der Frühling beginnt am {am}, {wann}.")
+    } else {
+        let (am, wann) = bis(WINTER);
+        format!("Der Winter beginnt am {am}, {wann}.")
+    }
 }

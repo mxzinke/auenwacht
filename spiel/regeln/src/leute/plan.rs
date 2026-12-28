@@ -172,9 +172,13 @@ impl Welt {
             Rolle::Haendler(id) => return self.haendler_plan(m, id),
             Rolle::Raeuber(id) => return self.raeuber_plan(m, id),
             Rolle::Fremder => return self.fremder_plan(m),
+            Rolle::Nachbar(h) => return self.nachbar_plan(m, h),
             Rolle::Dorf => {}
         }
         if self.muhme.is_some() && m.traegt.is_none() && self.zur_muhme(m, &mut p) {
+            return p;
+        }
+        if m.rotte.is_some() && self.rotten_plan(m, &mut p) {
             return p;
         }
         // The horn: the load down, then off. Supper has to wait.
@@ -265,7 +269,9 @@ impl Welt {
                 p.push_back(if art % 2 == 1 { Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts) } else { Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts) });
                 return p;
             }
-            if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
+            // At a site they eat one after the other: somebody always holds the hammer.
+            let schicht = if m.arbeit.is_none() && self.baustelle() { (m.id % 3) as f32 * 0.7 } else { 0. };
+            if (12. + laune * 0.4 + schicht..18.).contains(&h) && !m.tagwerk.mittag {
                 // Whoever would sit down to it takes a bench, if one is near. The others stand.
                 let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && self.himmel().nass(self.uhr()) < 0.1 && m.id % 4 != 0;
                 if let Some((o, blick)) = setzt.then(|| self.sitzplatz(m.id, m.ort, BANKNAH)).flatten() {
@@ -306,6 +312,10 @@ impl Welt {
                 return p;
             }
         }
+        // As long as one sees the nail, those without a workshop go on after supper.
+        if m.arbeit.is_none() && m.wer != Wer::Kind && m.tagwerk.abend && self.bauhell() && self.baustelle() && self.bauhilfe(m, &mut p) {
+            return p;
+        }
         if self.spaetschicht(m, &mut p) || self.am_feuer(m, nacht, &mut p) {
             return p;
         }
@@ -325,7 +335,8 @@ impl Welt {
         // Everybody has a while off to go to the market.
         // Carters see to the dealers first and buy for themselves in the afternoon.
         let ab = if m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| matches!(b.art.weise(), Weise::Fuhre)) { 13. } else { 9.2 };
-        if self.markttag()
+        // On a day without a stranger's wagon each goes only now and then.
+        if (self.fremder_markt() || (m.id + self.tag()).is_multiple_of(crate::markt::SPANNE))
             && m.fuhre == Fuhre::Hand
             && m.tagwerk.markt < if self.markt_trocken() { 3 } else { 2 }
             && (ab + (m.id * 5 % 13) as f32 * if ab > 10. { 0.15 } else { 0.4 }..15.6).contains(&h)
@@ -381,11 +392,11 @@ impl Welt {
         if m.fuhre == Fuhre::Hand && self.arbeitszeit() && (self.hoftag(m, &mut p) || self.stubentag(m, &mut p)) {
             return p;
         }
-        if frei && h < 12. && self.bauschwung() && self.bauhilfe(m, &mut p) {
+        if frei && h < 12. && (self.bauschwung() || self.bauhell() && self.baustelle()) && self.bauhilfe(m, &mut p) {
             return p;
         }
         // A last load and the last nails before supper, even at dusk.
-        if frei && (17. ..18.9).contains(&h) && !self.arbeitszeit() && self.bauhilfe(m, &mut p) {
+        if frei && ((17. ..18.9).contains(&h) || h > 12. && self.bauhell()) && !self.arbeitszeit() && self.bauhilfe(m, &mut p) {
             return p;
         }
         if !m.tagwerk.arbeit && h >= 8. {
@@ -413,7 +424,7 @@ impl Welt {
         let vorrat = if self.jahreszeit() >= 2 { 5 } else { 3 };
         let mut wunsch: Vec<Ware> = vec![];
         // On market day the basket waits for the stalls, as long as there is supper in the house.
-        let wartet = self.markttag() && (6. ..15.).contains(&self.stunde()) && essen >= viele && self.staende.iter().any(|s| s.ware.essbar());
+        let wartet = self.fremder_markt() && (6. ..15.).contains(&self.stunde()) && essen >= viele && self.staende.iter().any(|s| s.ware.essbar());
         if essen < 3 * viele && !wartet {
             // What spoils comes first, unless it was on the table twice already.
             let zuletzt = self.haushalt(m.haushalt).and_then(|h| h.speisen.last().copied().filter(|w| w.haltbar().is_none() || h.speisen.iter().rev().nth(1) == Some(w)));

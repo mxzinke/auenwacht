@@ -67,7 +67,7 @@ impl Spiel {
     pub(crate) fn befehl(&mut self, l: &[String]) {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
-        if self.messbefehl(l) {
+        if self.messbefehl(l) || self.heerbefehl(l) {
             return;
         }
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {
@@ -154,7 +154,7 @@ impl Spiel {
             self.begleitet = wer.map(|m| (m.id, None));
             return;
         }
-        // uhr SEASON(0-3) HOUR [DAY 0-3]: forward to that moment without living through it.
+        // uhr SEASON(0-3) HOUR [DAY OF THE SEASON 0-5]: forward to that moment without living through it.
         if l[0] == "uhr" {
             let tag = regeln::TAG as f64;
             // uhr heute HOUR: the same day, and the same weather front.
@@ -162,9 +162,9 @@ impl Spiel {
                 self.welt.zeit = tag * (self.welt.tag() as f64 + z(2) as f64 / 24.);
                 return;
             }
-            let jahr = tag * regeln::JAHRESZEIT as f64 * 4.;
-            let ziel = tag * (z(1) as f64 * regeln::JAHRESZEIT as f64 + z(3) as f64 + z(2) as f64 / 24.);
-            self.welt.zeit = (self.welt.zeit / jahr).floor() * jahr + jahr + ziel;
+            let im = z(1) as u32 * regeln::JAHRESZEIT + z(3) as u32;
+            let ziel = regeln::kalender::im_jahre(self.welt.jahr() + 1, im);
+            self.welt.zeit = tag * (ziel as f64 + z(2) as f64 / 24.);
             self.welt.eis = self.welt.eis_um(self.welt.zeit);
             if let Some(t) = &mut self.teile {
                 t.leute.neu_ankleiden();
@@ -190,13 +190,12 @@ impl Spiel {
         // regen: forward to the next hour with heavy rain.
         if l[0] == "regen" {
             let h = regeln::TAG as f64 / 24.;
-            let jahr = regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.;
             let k = (1..4000).map(|k| self.welt.zeit + k as f64 * h * 0.5).find(|z| {
                 let stunde = (z / h) % 24.;
                 // regen abend: it lasts until after supper.
                 let abend = rest == "abend";
                 self.welt.himmel().front(z / h + if abend { 3. } else { 0. }) > 0.9
-                    && regeln::wetter::winter((z / jahr).fract() as f32) == 0.
+                    && regeln::wetter::winter(regeln::kalender::gang(*z)) == 0.
                     && if abend { 15.5..16.5 } else { 9. ..16. }.contains(&stunde)
             });
             self.welt.zeit = k.unwrap_or(self.welt.zeit);

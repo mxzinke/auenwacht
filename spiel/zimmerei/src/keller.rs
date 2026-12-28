@@ -205,7 +205,7 @@ fn fluegel(w: &mut Werk, p: V, s: f32) {
 }
 /// The gate open: the stairs behind it, painted on the opening, and both leaves with their hinges at the origin, the left one first.
 pub fn kellertor() -> (Vec<Netz>, Vec<Vec<Netz>>) {
-    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+    let neu = || Werk::neu(true, Los(17));
     let mut treppe = neu();
     stiege(&mut treppe);
     let blaetter = [-1., 1.].map(|s| {

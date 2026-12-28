@@ -57,7 +57,7 @@ Vor jedem neuen Dorf wählt man eines von drei Tälern. Eine Karte zeigt es von 
 
 Der Boden entscheidet über die Ernte: Ein gewöhnlicher Acker trägt rund 28 Garben, auf schlechtem Grund etwa 20, in der Kornkammer eines Tals bis zu 40. Die Kornkammer liegt immer im Nachbarland.
 
-Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der Erde ist, wird am ersten Herbstmorgen geschnitten. Wintersaat kommt im Herbst in den Boden, schläft unter dem Schnee und ist mitten im Sommer reif. Ein Acker trägt also einmal im Jahr, und wer den Frühling verpasst, verliert kein ganzes Jahr. Die Tafel am Acker sagt, wie viele Garben in wie vielen Tagen zu erwarten sind.
+Gesät wird zweimal im Jahr. Was bis zum 24. Juni in der Erde ist, wird am 10. August geschnitten. Wintersaat kommt im Herbst in den Boden, schläft unter dem Schnee und ist am 8. Juli reif. Ein Acker trägt also einmal im Jahr, und wer den Frühling verpasst, verliert kein ganzes Jahr. Die Tafel am Acker sagt, wie viele Garben in wie vielen Tagen zu erwarten sind.
 
 ## Wer was entscheidet
 
@@ -70,8 +70,24 @@ Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der E
 | | Dauer | Was man tut |
 |---|---|---|
 | Tag | 18 min, davon 2 Nacht | ein bis zwei Bauten, ein Engpass, abends ein Versprechen |
-| Jahreszeit | 4 Tage, 72 min | ein Markttag, neue Wünsche, dazwischen kleine Geschichten |
-| Jahr | 16 Tage, 288 min | Saat, Ernte, Jahrmarkt, Winter |
+| Monat | 2 Tage, 36 min | ein Fest oder eine Arbeit, die in diesen Monat gehört |
+| Jahreszeit | 6 Tage, 108 min | drei bis fünf fremde Händler, neue Wünsche, dazwischen kleine Geschichten |
+| Jahr | 24 Tage, 432 min | Saat, Ernte, Jahrmarkt, Winter |
+
+**Der Kalender** (`regeln/src/kalender.rs`, die einzige Stelle, die ihn kennt). Das Dorf wird am **1. April 1404** gegründet. Aus jedem Monat erlebt man zwei Tage, und jeder hat sein festes Datum, damit Feste und Arbeiten auf ihrem wahren Tag liegen. In der kurzen Nacht springt das Datum weiter. Wochentage und Sonntage gibt es nicht.
+
+| Frühling | Sommer | Herbst | Winter |
+|---|---|---|---|
+| 3. und 20. März | 8. und 24. Juni (Johanni, letzte Saat) | 8. und 29. September (Kohl, Michaeli) | 6. und 24. Dezember |
+| 1. und 16. April | 8. und 25. Juli (Wintersaat reif) | 10. und 28. Oktober | 6. und 20. Januar |
+| 1. und 16. Mai (Maibaum, Schafschur) | 10. und 24. August (Ernte) | 11. und 28. November (Martini, Jahrmarkt) | 2. und 17. Februar (Lichtmess, Fastnacht) |
+
+- Die Jahreszeiten gehen nach Monaten. Der erste Winter beginnt am 17. Tag, nach knapp fünf Stunden.
+- Wie viele Tage ein Monat hat, steht in einer Zahl (`JE_MONAT`, eins bis vier). Alles andere rechnet sich daraus: Jahreszeit, Reife, Fristen des Jahres, Licht, Laub, Schnee und Eis.
+- Was unabhängig vom Monat alle vier Tage wiederkehrt, heißt im Code `RUNDE`: Zahltag, Steuerrunde, Wünsche.
+- **Alte Spielstände** hatten 16 Tage im Jahr. Beim Laden wachen sie in derselben Jahreszeit auf, gleich weit darin und zur selben Stunde. Fristen bleiben gleich viele Tage entfernt, wer zwei Jahre alt ist, bleibt zwei Jahre alt (`kalender/alt.rs`).
+- **Die Kopfleiste** zeigt das Datum groß und darunter das Jahr als Band in vier Farben: Vergangenes ist dunkler, eine Nadel steht auf heute, kleine Zeichen stehen auf den nächsten Festen und großen Arbeiten. Wer mit der Maus darauf zeigt, liest die nächsten drei Termine und wann der Winter beginnt (`regeln/src/termine.rs`).
+- Maitanz, Johanni und Erntedank feiert ein Dorf ab 16 Leuten von selbst auf ihrem Tag, solange niemand hungert.
 
 - Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit **beschleunigen**: normal, doppelt, vierfach. Dazu gibt es eine Pause.
 - **Die Nacht ist kurz und dient der Stimmung.** Von Sonnenuntergang bis Sonnenaufgang vergehen zu jeder Jahreszeit zwei Minuten, bei vierfacher Zeit eine halbe. Der Kalender eilt dann, Beine und Hände bleiben gleich schnell. Niemand muss sie überspringen.
@@ -92,7 +108,7 @@ Ein Schornstein ohne Rauch heißt kalt, ein dunkles Fenster heißt leer.
 | Man hört | Es nützt |
 |---|---|
 | Farbe im Fels | Eine vermutete Ader wird wahrscheinlich |
-| Ein Händler sucht eine Ware | Er zahlt am nächsten Markttag zwei Taler mehr dafür |
+| Ein Händler sucht eine Ware | Er zahlt bei seinem nächsten Besuch zwei Taler mehr dafür |
 | Licht im Wald | Heute Nacht kommen Räuber |
 | Einer schaut das Lager zu lange an | Heute Nacht kommt ein Dieb |
 | Zwei Familien streiten | Man schlichtet mit einer Runde Bier oder gibt einer recht. Sonst sinkt bei beiden drei Tage die Laune |
@@ -287,36 +303,53 @@ Tore stehen, wo der Weg durchgeht. Nachts sind sie zu, wer zu spät kommt, klopf
 
 ## Markt und Händler
 
-Eine Spielwoche hat vier Tage, der vierte ist Markttag. Das passt zum Mittelalter: Laut dem [Historischen Lexikon der Schweiz](https://hls-dhs-dss.ch/de/articles/013739/) gab es Wochenmärkte an ein bis drei festen Tagen und dazu Jahrmärkte, die einen bis mehrere Tage dauerten. Gehandelt werden durfte nur auf dem Marktplatz und nur in der Zeit, die Glocke und Fähnchen anzeigten. Das übernehmen wir: Die Glocke eröffnet, das Fähnchen hängt, solange gehandelt wird.
+**Markt ist jeden Tag**, einfach tagsüber: Die Glocke eröffnet ihn um acht und schließt ihn um fünf. Er läuft von allein. Das Dorf verkauft, was übrig ist, und kauft, was fehlt. Der Spieler steckt nicht in jeder Ware, er hat drei Hebel: den **Steuersatz**, die **Rücklage** in der Truhe und **gesperrte Waren**.
 
-1. **Kerbe:** Am Marktstand oder am Regal setzt man je Ware eine Marke, „so viel bleibt hier“. Alles darüber geht von selbst an den Stand. Am Vorabend steht auf dem Marktblatt, was das morgen einbringt und was die Bestellung kostet. Unter Wert geht nichts weg, außer man erlaubt es für diese Ware. Was eine Baustelle braucht, bleibt hier, bei Hunger auch das Essen und bei Frost das Brennholz.
-2. **Preis:** Hat ein Händler für etwa 24 Taler von einer Ware genommen, sinkt sein Preis um einen Taler: nach zwölf Stämmen, acht Lasten Bretter oder vier Fass Bier. Beim Einkaufen steigt er genauso. Beim nächsten Markt gilt wieder der Grundwert. Wer viel mit einem Händler umsetzt, wird **Stammkunde**: Dann hält der Preis zwei, vier oder sechs Lasten länger, und sein Beutel ist voller.
-3. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
-4. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
-5. **Taler** liegen in einer Truhe, die man sieht. Es gibt keine Steuern und keine privaten Geldbeutel.
-6. **Standgeld:** Hat ein Händler auf dem Marktplatz aufgebaut, legt er hin, was der Platz kostet: im Hofdorf drei Taler, im Dorf sechs, im Marktflecken neun, in der Stadt zwölf, am Jahrmarkt das Doppelte. Er zahlt aus seinem Beutel, hat danach also weniger zum Einkaufen. Am Burgtor kostet es nichts.
+**Privat und öffentlich sind getrennt.** Jeder Haushalt hat einen kleinen Beutel, das Dorf eine gemeinsame Kasse, der Spieler die Truhe.
 
-**Eigene Stände:** Hat das Dorf von etwas reichlich, baut am Markttag jemand ohne feste Arbeit selbst einen Stand auf. Verkauft wird, was viel da und nah ist: Brot, Fisch, Bier. Andere tragen nach, und jeder nimmt sich eine Weile frei und geht hin.
+1. **Verdienst:** Was Händler für unsere Waren zahlen, kommt in die gemeinsame Kasse. Abends wird daraus bezahlt, wer gearbeitet hat. Wer Arbeit hat, bekommt am meisten, Kranke werden nicht vergessen, und die Wache hat ihren Sold.
+2. **Ausgaben:** Jeder Haushalt kauft täglich auf dem Markt ein. Essen, Holz, Salz, Tuch und Wein von fremden Händlern zahlt die gemeinsame Kasse, und wenn die leer ist, legen die Familien zusammen, die am meisten haben.
+3. **Die Truhe** zahlt nur Öffentliches: Burg, Mauern, Vorhaben, Sold, Land, Waffen und was Baustellen fehlt. Unter die Rücklage geht sie dafür nicht.
+4. **Kein Absturz:** Fehlt Essen oder Brennholz und die Leute können es nicht zahlen, hilft die Truhe bis zur Rücklage, bei Hunger und Frost bis zum letzten Taler.
+5. **Kein Pfennig entsteht aus dem Nichts.** Gerechnet wird in Pfennigen, hundert sind ein Taler.
 
-**Alltagsbude:** Auch an den drei Tagen dazwischen steht am Brunnen des Marktplatzes von sieben Uhr bis zum Nachmittag eine Bude, ab 100 Leuten sind es zwei, aber nur, wenn von einer Speise mehr da ist, als das Dorf braucht. Hier holt man das Brot für heute und morgen. Geld fließt keines, und die Vorräte für die Woche gibt es weiter nur am Markttag.
+**Die Steuer** ist ein Satz von 0 bis 50 Prozent, anfangs der Zehnt. Er gilt für Verdienst und für jeden Handel, auch untereinander und mit Fremden. Am Markt geht der Anteil gleich in eine Kasse, die abends jemand zur Burg trägt. Für den Verdienst geht jemand mit Beutel und Kerbholz von Tür zu Tür, jedes Haus ist alle vier Tage dran. Das Geld zählt erst, wenn es in der Burg ist. Räuber, die ihn unterwegs erwischen, haben den Beutel.
 
-Am letzten Herbsttag, Ende November, ist **Jahrmarkt**: Alle Händler kommen, und Preise halten doppelt so lange. Es ist der letzte Einkauf vor dem Winter. Am selben Tag beginnt der **Weihnachtsmarkt**. Einer schlägt im Wald eine Tanne und zieht sie her, andere bauen Buden auf und hängen Strohsterne, Äpfel und Kerzen in den Baum. Er bleibt bis zum zweiten Wintertag stehen, tagsüber mit Betrieb an den Buden, abends mit dem ganzen Dorf. Auch Dörfer ohne Marktplatz haben einen, sobald 16 Leute da sind.
+- Bis zum Zehnt murrt niemand, darunter freuen sich die Leute, darüber wird es immer schlechter. Die Laune folgt über Tage.
+- Ab etwa 15 Prozent verstecken die Leute einen Teil. Ab etwa 20 kommen weniger neue Familien, ab etwa 30 packen die ersten.
+- Weil versteckt und weniger gehandelt wird, bringt ein hoher Satz bald nicht mehr als ein mäßiger. Beim Schieben sieht man vorher, was am Tag zu erwarten ist und was es mit der Stimmung macht.
+- Wer zweimal nicht zahlen konnte, steht vor der Burg, höchstens alle sechs Tage einer. Erlassen freut ihn und die anderen, stunden gibt ihm acht Tage, eintreiben nimmt das Letzte und wird nicht vergessen. Allen anderen wird still die Hälfte nachgelassen.
 
-**Festschmuck nach dem Kalender** (`regeln/src/festzeit.rs`, gilt für jeden Anlass): Maibaum an Frühlingstag 3 und 4, im Sommer Johannisfeuer mit Blumenkränzen, an Herbsttag 1 bis 3 Erntekrone mit Garben und Kürbissen, vom letzten Herbsttag bis Wintertag 2 der Weihnachtsmarkt, sonst ein schlichtes Fest am Feuer. Was steht, behält seinen Schmuck bis zum Abbau.
+**Was verkauft wird:** alles über dem eigenen Bedarf der nächsten Zeit. Es bleiben Vorräte für den Winter, Saatgut, was Baustellen brauchen und was einem Nachbarn zugesagt ist. Nichts geht unter Wert weg, außer es liegt haufenweise herum. Eine gesperrte Ware bekommt kein Händler.
+
+**Was eingekauft wird:** Essen, wenn es keine drei Tage mehr reicht, Eisen und Salz für die Werkstätten, Tuch und Wein, wenn die Beutel voll sind. Im Herbst kauft das Dorf für den Winter ein, auf jedem Wagen einen Teil.
+
+**Preise**
+
+1. Hat ein Händler für etwa 24 Taler von einer Ware genommen, sinkt sein Preis um einen Taler: nach zwölf Stämmen, acht Lasten Bretter oder vier Fass Bier. Beim Einkaufen steigt er genauso, nur was vor seiner Abfahrt auf dem Zettel stand, kostet je Last dasselbe. Beim nächsten Besuch gilt wieder der Grundwert. Wer viel mit einem Händler umsetzt, wird **Stammkunde**: Dann hält der Preis zwei, vier oder sechs Lasten länger, und sein Beutel ist voller.
+2. **Jahreszeit:** Knappes kostet einen Taler mehr, Überfluss einen weniger.
+3. **Der Wagen ist das Preisschild:** voll heißt billig, fast leer heißt teuer.
+4. **Standgeld:** Hat ein Händler auf dem Marktplatz aufgebaut, legt er hin, was der Platz kostet: im Hofdorf drei Taler, im Dorf sechs, im Marktflecken neun, in der Stadt zwölf, am Jahrmarkt das Doppelte. Er zahlt aus seinem Beutel, hat danach also weniger zum Einkaufen. Am Burgtor kostet es nichts.
+
+**Eigene Stände** stehen jeden Tag um den Brunnen, einer und je 50 Leute einer mehr, bis zu vier, wenn von einer Ware mehr da ist, als das Dorf braucht, und jemand frei ist. Kommt ein fremder Händler, werden es mehr. Verkauft wird, was viel da und nah ist: Brot, Fisch, Bier. Andere tragen nach, und jeder nimmt sich eine Weile frei und geht hin.
+
+**Fremde Händler kommen, wie es ihnen passt**, nach der Saat des Tals: an manchen Tagen keiner, an manchen zwei. In vier Tagen sind es im Schnitt zwei, ab dem Marktflecken drei. Einer mit Eisen oder Salz ist immer dabei, darauf kann man sich verlassen. Man sieht sie die Straße heraufkommen.
+
+Am 28. November, dem letzten Herbsttag, ist **Jahrmarkt**: Alle Händler kommen, und Preise halten doppelt so lange. Es ist der letzte Einkauf vor dem Winter. Am selben Tag beginnt der **Weihnachtsmarkt**. Einer schlägt im Wald eine Tanne und zieht sie her, andere bauen Buden auf und hängen Strohsterne, Äpfel und Kerzen in den Baum. Er bleibt bis Heiligabend stehen, tagsüber mit Betrieb an den Buden, abends mit dem ganzen Dorf. Auch Dörfer ohne Marktplatz haben einen, sobald 16 Leute da sind.
+
+**Festschmuck nach dem Kalender** (`regeln/src/festzeit.rs`, gilt für jeden Anlass): Maibaum im Mai, Johannisfeuer mit Blumenkränzen im Juni und Juli, Erntekrone mit Garben und Kürbissen von August bis Oktober, vom 28. November bis Heiligabend der Weihnachtsmarkt, sonst ein schlichtes Fest am Feuer. Was steht, behält seinen Schmuck bis zum Abbau.
 
 - **Salzfuhrmann:** bringt Salz und Eisen, will Bretter und Bier. Misstraut jedem, der lächelt.
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.
 - **Kornhändler:** kauft und verkauft Korn, nimmt auch Werkzeug. Jammert über jeden Preis, auch über seinen eigenen.
 
-**Bestellen lohnt sich.** Was vor dem Markttag bestellt ist, kostet je Last denselben Preis, egal wie viel. Ab zehn bestellten Lasten kommt ein Händler auch, wenn er gerade nicht an der Reihe wäre.
+**Für eine große Bestellung kommt einer extra.** Braucht das Dorf zehn Lasten von etwas, das in den nächsten Tagen niemand bringt, macht sich am nächsten Tag ein Händler dafür auf den Weg.
 
-**Handel geht durch Hände.** Gekauftes liegt beim Händler, bis jemand aus dem Dorf es holt, Verkauftes trägt jemand zu ihm hin. Am Markttag geht das vor allem anderen: zuerst die Fuhre, die am meisten bringt, mit Karren und Ochse, wenn es welche gibt. Für weniger als den halben Wert trägt niemand etwas hin. Mit einer **Gästekammer** bleiben die Händler nach dem Markt über Nacht und handeln am nächsten Vormittag weiter.
+**Handel geht durch Hände.** Gekauftes liegt beim Händler, bis jemand aus dem Dorf es holt, Verkauftes trägt jemand zu ihm hin. Das geht vor allem anderen: zuerst die Fuhre, die am meisten bringt, mit Karren und Ochse, wenn es welche gibt. Für weniger als den halben Wert trägt niemand etwas hin. Mit einer **Gästekammer** bleiben die Händler über Nacht und handeln am nächsten Vormittag weiter.
 
-Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit festen Tauschpreisen ans Burgtor. Ist der Nachmittag davor still, schreibt jemand einen Zettel und fragt, was er mitbringen soll.
+Solange es keinen Marktplatz gibt, kommt etwa alle vier Tage ein **Krämer** mit festen Preisen ans Burgtor. Ist der Nachmittag davor still, schreibt jemand einen Zettel und fragt, was er mitbringen soll.
 
-**Zwei Wege:** Das eine Dorf baut Korn, fischt und backt für sich. Das andere lebt vom Verkauf: Bretter, Bier, Werkzeug und Salzfisch gegen Korn, Eisen und Salz. Es braucht weniger Felder und mehr Werkstätten, Karren und Öfen, und es muss vor jedem Markttag bestellen, denn sein Brot steht auf dem Wagen eines anderen.
-
-**Beispiel:** Jahrmarkt, 16 Haushalte, sechs davon ohne Tuch. In der Truhe liegen 10 Taler. 12 Bretter (32) und 5 Wolle (30) bringen sie auf 72. Weg gehen 3 Salz (12), 3 Eisen (18) und 5 Tuch (40), 2 Taler bleiben. Ein Haus friert. Wer nur 2 Eisen nimmt, kann alle sechs einkleiden, dafür wird im Winter das Werkzeug knapp.
+**Zwei Wege:** Das eine Dorf baut Korn, fischt und backt für sich. Das andere lebt vom Verkauf: Bretter, Bier, Werkzeug und Salzfisch gegen Korn, Eisen und Salz. Es braucht weniger Felder Es braucht weniger Felder und mehr Werkstätten, Karren und Öfen, denn sein Brot steht auf dem Wagen eines anderen.
 
 ## Zufriedenheit
 
@@ -324,17 +357,17 @@ Solange es keinen Marktplatz gibt, kommt am vierten Tag ein **Krämer** mit fest
 2. Ein Haushalt ist froh, geht so oder unzufrieden. Ein Klick zeigt höchstens drei Gründe als Symbole.
 3. Neue Wünsche kündigen sich einen Markt vorher an: ab 40 Leuten zweierlei Essen und Bier, ab 60 Tuch, ab 100 Wachschutz und ein Fest mit Wein.
 4. **Bitten haben eine Zahl.** Am Zettel stehen Menge, Frist und Lohn. Wer sein Wort hält, bekommt die Taler ans Tor gelegt, wer es bricht, hört das Geschrei vor der Burg und behält eine Weile schlechtere Laune im Haus. Antworten auf Geschichten zeigen am Knopf, was sie kosten oder bringen.
-5. **Zuzug** kommt, wenn ein Haus leer steht: jeden Morgen höchstens eine Familie, bis zum Rang Dorf auch eine am Nachmittag, am Markttag mehr, je froher die Haushalte sind. Davor steht genau eines von vier Dingen, und das leere Haus, das Blatt „Leute“ und die Kopfleiste zeigen es mit Gesicht oder Balken: Jemand schläft noch in der Halle, eine Familie war zwei Abende hintereinander ohne Essen, die Kammer ist zu leer (1,5 Lasten je Familie, vor und im Winter 4), oder die Stimmung ist im Schnitt schlecht. Ein einzelnes verpasstes Abendessen schreckt keinen ab.
+5. **Zuzug** kommt, wenn ein Haus leer steht: jeden Morgen höchstens eine Familie, bis zum Rang Dorf auch eine am Nachmittag, etwa alle vier Tage mit einem Händlerwagen mehr, je froher die Haushalte sind. Hohe Steuern sprechen sich herum und halten sie fern. Davor steht genau eines von vier Dingen, und das leere Haus, das Blatt „Leute“ und die Kopfleiste zeigen es mit Gesicht oder Balken: Jemand schläft noch in der Halle, eine Familie war zwei Abende hintereinander ohne Essen, die Kammer ist zu leer (1,5 Lasten je Familie, vor und im Winter 4), oder die Stimmung ist im Schnitt schlecht. Ein einzelnes verpasstes Abendessen schreckt keinen ab.
 6. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach fünf Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür, am vierten hilft es noch, danach zieht die Familie weg, auch krank. Hunger gibt es nur, wenn wirklich nichts mehr da ist: Wer ein leeres Regal hat, isst aus dem nächsten Lager. Ein Dorf kann untergehen.
 7. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter Kohl, 3 je Familie und mindestens 10, und will am Jahrmarkt ein Fünftel mehr zurück.
-8. **Laufende Kosten** gibt es erst ab dem Marktflecken, und sie sind angesagt: Alle vier Tage steht vor der Burg ein Tisch mit Truhe, jede Wache holt 7 Taler, der Maurer bekommt Geld für Ziegel und Mörtel. Das ist der Freundschaftspreis für das erste Jahr, danach kostet beides das Doppelte, und auch das wird vier Tage vorher gesagt. Schulden wachsen höchstens auf zwei Wochen. Reicht der Beutel nicht, murrt die Wache, beim zweiten Mal kündigt einer an, dass er geht, und legt am Tag darauf den Spieß vors Tor. Von der Burg fallen Ziegel. Ein Klick auf den Beutel zeigt, was am Tag kommt und geht. Ist die Woche rot und liegt eine Ware ungenutzt im Lager, rät Wendelin zum Verkauf.
+8. **Laufende Kosten** gibt es erst ab dem Marktflecken, und sie sind angesagt: Alle vier Tage steht vor der Burg ein Tisch mit Truhe, jede Wache holt 7 Taler, der Maurer bekommt Geld für Ziegel und Mörtel. Das ist der Freundschaftspreis für das erste Jahr, danach kostet beides das Doppelte, und auch das wird vier Tage vorher gesagt. Schulden wachsen höchstens auf zwei Wochen. Reicht der Beutel nicht, murrt die Wache, beim zweiten Mal kündigt einer an, dass er geht, und legt am Tag darauf den Spieß vors Tor. Von der Burg fallen Ziegel. Ein Klick auf den Beutel zeigt, was am Tag kommt und geht. Der Sold landet im Beutel der Familie und wird dort wieder ausgegeben.
 9. **Die Täler werden satt.** Ab dem Marktflecken sinkt der Preis für jede Ware, die jede Woche in Massen kommt, und erholt sich, wenn man sie eine Weile behält. Je größer der Ort, desto weiter spricht es sich herum und desto mehr nehmen die Täler ab. Mehrere Sorten, Gesuchtes und die Aufträge der Herren bringen mehr als ein Berg Bretter.
-10. **Leben.** Ab dem Marktflecken vergehen die Jahre auch an den Leuten. Ein zufriedenes Paar mit freiem Bett baut vor der Tür eine Wiege, am Morgen darauf ist das Kind da, ein Jahr lang hängt es im Tuch auf dem Rücken der Mutter, dann läuft es. Wer zwei Jahre im Dorf Kind war, wacht am Neujahrstag groß auf und sucht eine Lehre. Von den Alten mit weißem Haar geht höchstens einer im Jahr, friedlich im eigenen Bett und zwei Tage vorher angesagt. Zusammen hält das Dorf ungefähr, was es hat; größer wird es durch Zuzug. **Wer nichts zu tun hat, ist draußen.** Er sitzt auf der Bank vor dem Haus, steht im Kreis am Brunnen, sieht einem Handwerker zu, kehrt, holt Wasser, hackt Kleinholz, füttert Hühner, hängt Wäsche auf. Die Kinder spielen am Brunnen oder auf dem Markt, je nachdem, was näher an der Haustür liegt. Alte sitzen öfter, im Winter hackt man mehr und sitzt weniger, bei Regen gehen alle unter Dach. Zwischen neun und fünf sieht man über dem Brunnen im Mittel aller Richtungen aus 60 m mindestens 8 von 30, 15 von 70 und 25 von 140 Leuten, das prüft `belebt.rs`.
-11. **Strenger Winter.** Ab dem Marktflecken wird etwa jeder dritte Winter hart, nie der erste und nie zwei hintereinander. Der Herbst sagt ihn an: Die Gänse ziehen schon am ersten Herbsttag über das Dorf, an den Häusern hängen dicke Zwiebelzöpfe, an der Sonnenuhr wachsen Eiszapfen, und Wendelins linkes Knie meldet sich. Dann brauchen die Öfen zwei Fünftel mehr Holz, und der See trägt länger. Nachts heult es im Wald, am Morgen führt eine Fährte einmal um das letzte Haus. Es bleibt bei Klang und Spuren, die Wölfe selbst kommen nicht. Wer im Herbst Holz stapelt, merkt vom Rest wenig.
+10. **Leben.** Ab dem Marktflecken vergehen die Jahre auch an den Leuten. Ein zufriedenes Paar mit freiem Bett baut vor der Tür eine Wiege, am Morgen darauf ist das Kind da, ein Jahr lang hängt es im Tuch auf dem Rücken der Mutter, dann läuft es. Wer zwei Jahre im Dorf Kind war, wacht am ersten Frühlingstag groß auf und sucht eine Lehre. Von den Alten mit weißem Haar geht höchstens einer im Jahr, friedlich im eigenen Bett und zwei Tage vorher angesagt. Zusammen hält das Dorf ungefähr, was es hat; größer wird es durch Zuzug. **Wer nichts zu tun hat, ist draußen.** Er sitzt auf der Bank vor dem Haus, steht im Kreis am Brunnen, sieht einem Handwerker zu, kehrt, holt Wasser, hackt Kleinholz, füttert Hühner, hängt Wäsche auf. Die Kinder spielen am Brunnen oder auf dem Markt, je nachdem, was näher an der Haustür liegt. Alte sitzen öfter, im Winter hackt man mehr und sitzt weniger, bei Regen gehen alle unter Dach. Zwischen neun und fünf sieht man über dem Brunnen im Mittel aller Richtungen aus 60 m mindestens 8 von 30, 15 von 70 und 25 von 140 Leuten, das prüft `belebt.rs`.
+11. **Strenger Winter.** Ab dem Marktflecken wird etwa jeder dritte Winter hart, nie der erste und nie zwei hintereinander. Der Herbst sagt ihn an: Die Gänse ziehen schon im September über das Dorf, an den Häusern hängen dicke Zwiebelzöpfe, an der Sonnenuhr wachsen Eiszapfen, und Wendelins linkes Knie meldet sich. Dann brauchen die Öfen zwei Fünftel mehr Holz, und der See trägt länger. Nachts heult es im Wald, am Morgen führt eine Fährte einmal um das letzte Haus. Es bleibt bei Klang und Spuren, die Wölfe selbst kommen nicht. Wer im Herbst Holz stapelt, merkt vom Rest wenig.
 12. **Fehde.** Ab der Stadt schickt höchstens einmal im Jahr ein Herr einen Fehdebrief: einer, dessen Gunst am Boden ist, oder einer, dem der Erfolg stinkt. Sein Herold schlägt am Vormittag einen Pfahl mit Wappen und Brief vor die Burg. Vier Tage bleiben, dann kommen seine Leute. Sühne zahlen: Eine Truhe wird hinausgetragen, und Ruhe ist. Um Leute bitten: Fünf Mann eines befreundeten Herrn kommen zu Fuß, sitzen vor der Burg am Feuer und wollen essen, sonst gehen sie wieder. Oder standhalten. Die Belagerer schlagen am Rand des Tals ein Lager mit Banner auf und kommen in derselben Nacht, geführt von Hauptmann Zwickel, Hauptfrau Hilde oder Bruder Ingbert. Nach einem Sieg fegt der Anführer den Hof, bis die Seinen ihn auslösen, und ihr Banner hängt kopfüber im Dorf. Nach einer Niederlage steht ihres vor der Burg, der Beutel ist leichter und die Laune auch. Am Ende sitzen beide am selben Tisch.
 13. **Das alte Jahr.** Am ersten Frühlingsmorgen um zehn, wenn die Großgewordenen ihre neuen Kleider gezeigt haben, schlägt Wendelin sein Buch auf: geboren, gestorben, gebaut, verdient, wie viele wir waren und sind, und worüber am meisten gelacht wurde. Solange das Blatt offen ist, steht die Zeit. Ein Klick stellt das Vorlesen ab, ein Klick auf die Jahreszeit schlägt das Buch wieder auf. Vor dem Marktflecken kennt man sein Jahr auswendig.
-14. **Gedächtnis.** Ab dem Marktflecken geht jede Familie höchstens einmal in der Woche mit einer Bitte ans Burgtor, nur Hunger, Kälte und ein fehlendes Dach warten nicht. Wer mit demselben wiederkommt, weiß das selbst, und Wendelin auch. Kleine Geschichten kommen nach zwei Jahren ein zweites Mal und werden dann auch so erzählt: „Schon wieder“, „Zum dritten Mal“, „Wie immer“. Elf Geschichten hat erst eine Stadt: Einer findet das eigene Haus nicht mehr, einer verteilt Hausnummern, alle die Eins, und einer steht als Denkmal am Brunnen, bis eine Krähe Platz nimmt.
+14. **Gedächtnis.** Ab dem Marktflecken geht jede Familie höchstens alle vier Tage mit einer Bitte ans Burgtor, nur Hunger, Kälte und ein fehlendes Dach warten nicht. Wer mit demselben wiederkommt, weiß das selbst, und Wendelin auch. Kleine Geschichten kommen nach zwei Jahren ein zweites Mal und werden dann auch so erzählt: „Schon wieder“, „Zum dritten Mal“, „Wie immer“. Elf Geschichten hat erst eine Stadt: Einer findet das eigene Haus nicht mehr, einer verteilt Hausnummern, alle die Eins, und einer steht als Denkmal am Brunnen, bis eine Krähe Platz nimmt.
 
 ## Nicht in der ersten Version
 
-Die Pakete D und E, Pulver, Weinbau, Zünfte, Steuern, Feuer, das sich ausbreitet, Krankheiten, Wetter mit Folgen, mehrere Gegner und Erbfolge.
+Die Pakete D und E, Pulver, Weinbau, Zünfte, Feuer, das sich ausbreitet, Krankheiten, Wetter mit Folgen, mehrere Gegner und Erbfolge.

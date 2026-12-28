@@ -51,7 +51,7 @@ impl Spiel {
     pub(crate) fn durch(&self, t: &Teile, a: Vector3, r: Vector3, felder: bool) -> (f32, Option<u32>) {
         let mut haus = (f32::MAX, None);
         let mut reihe = vec![];
-        for b in &self.welt.bauten {
+        for b in haeuser::nachbarn::alle(&self.welt) {
             let form = t.haeuser.alle.get(&b.id);
             // Corn hides nobody.
             if !felder && (form.is_none() || matches!(b.art, Art::Acker | Art::Weide)) {
@@ -152,19 +152,20 @@ impl Spiel {
         }
         let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), true);
         let boden = self.unter.map_or(f32::MAX, |u| u.distance_to(auge));
+        let wessen = |id| if self.welt.bau(id).is_some() { Wahl::Bau(id) } else { Wahl::Nachbar(id) };
         if let Some(id) = haus.1.filter(|_| haus.0 < boden + 1.) {
-            return Wahl::Bau(id);
+            return wessen(id);
         }
         let Some(u) = self.unter else { return Wahl::Nichts };
         let o = [u.x, u.z];
         // The yard belongs to the house, and so does a site where nothing stands yet.
-        let hof = self.welt.bauten.iter().find(|b| {
+        let hof = haeuser::nachbarn::alle(&self.welt).find(|b| {
             let (m, (s, c)) = (b.art.plan().mass, b.dreh.sin_cos());
             let (x, z) = (o[0] - b.ort[0], o[1] - b.ort[1]);
             (x * c - z * s).abs() < m[0] / 2. && (x * s + z * c).abs() < m[1] / 2.
         });
         if let Some(b) = hof {
-            return Wahl::Bau(b.id);
+            return wessen(b.id);
         }
         if let Some(i) = self.welt.ader_bei(o).filter(|&i| abstand(self.welt.adern[i].ort, o) < 3.5) {
             return Wahl::Ader(i);
@@ -230,7 +231,7 @@ impl Spiel {
                 (MouseButton::LEFT, true) => self.links = welt,
                 (MouseButton::RIGHT, true) => self.rechts = welt,
                 (MouseButton::LEFT, false) if !std::mem::take(&mut self.links) => {
-                    self.gedrueckt = None;
+                    (self.gedrueckt, self.fuehrung.rahmen) = (None, None);
                     if let Some(t) = &mut self.teile {
                         t.kamera.zieht = false;
                     }
@@ -243,7 +244,10 @@ impl Spiel {
         if self.bilder.is_some() || self.blatt.is_some_and(|b| b == Blatt::Titel || b.vorn()) {
             return;
         }
-        let malt = matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) && self.gedrueckt.is_some() || !self.pinsel.is_empty() || self.entwurf.greift.is_some();
+        let malt = matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) && self.gedrueckt.is_some()
+            || !self.pinsel.is_empty()
+            || self.entwurf.greift.is_some()
+            || self.fuehrung.rahmen.is_some();
         let unter = self.unter;
         let Some(t) = &mut self.teile else { return };
         t.kamera.ereignis(&e, unter, malt);
@@ -268,6 +272,9 @@ impl Spiel {
             (MouseButton::LEFT, true) => {
                 if matches!(self.modus, Modus::Bau(_) | Modus::Reihe(_) | Modus::Revier(_)) {
                     self.gedrueckt = ort;
+                }
+                if self.modus == Modus::Heer {
+                    self.fuehrung.rahmen = Some(self.maus);
                 }
                 if let (Modus::Zug, Some(o)) = (self.modus, ort) {
                     self.entwurf.fasse(o);
@@ -300,6 +307,9 @@ impl Spiel {
     }
     /// Right click with somebody chosen: a guard goes there, everybody else works there.
     fn befiehl(&mut self, ort: Option<Ort>) -> bool {
+        if self.rottenklick() {
+            return true;
+        }
         // Pointed at a robber it is an attack, not a walk.
         if matches!(self.modus, Modus::Schau | Modus::Wache)
             && let Some(z) = self.feind_unter_maus()

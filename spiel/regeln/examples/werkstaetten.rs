@@ -95,9 +95,8 @@ fn main() {
         }
     }
     // A summer morning without a market.
-    let jahr = TAG as f64 * JAHRESZEIT as f64 * 4.;
-    w.zeit = (w.zeit / jahr).ceil() * jahr + TAG as f64 * (JAHRESZEIT as f64 + 1. + 7.2 / 24.);
-    while w.markttag() {
+    w.zeit = kalender::im_jahre(w.jahr() + 1, 0) as f64 * TAG as f64 + TAG as f64 * (JAHRESZEIT as f64 + 1. + 7.2 / 24.);
+    while w.haendlertag(w.tag()) {
         w.zeit += TAG as f64;
     }
     w.leute.iter_mut().for_each(|m| {

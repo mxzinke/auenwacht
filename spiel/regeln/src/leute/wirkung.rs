@@ -14,7 +14,9 @@ impl Welt {
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Gelaeut(_) => self.wartet_auf_die_stunde(m),
             Wirkung::Bauen(id) => {
-                let dt = dt * self.meister_treibt(id);
+                // The way up and down the ladder is not lost: from the boards the work goes quicker.
+                let oben = if m.haltung == Haltung::Decken && self.bau(id).is_some_and(|b| b.kirche.is_none()) { 1.4 } else { 1. };
+                let dt = dt * oben * self.meister_treibt(id);
                 use crate::bauen::UNTER_BAEUMEN;
                 if self.bau(id).is_some_and(|b| b.fortschritt < UNTER_BAEUMEN && b.fortschritt + dt / b.muehe() >= UNTER_BAEUMEN && self.zu_roden(b).next().is_some()) {
                     return true;
@@ -273,6 +275,9 @@ impl Welt {
             Wirkung::Lohn(id) => self.lohn(id),
             Wirkung::Sold => self.auszahlen(m),
             Wirkung::Unterhalt => self.unterhalten(),
+            Wirkung::Steuer(h) => self.einfordern(m.id, h),
+            Wirkung::Marktkasse => self.marktkasse(m.id),
+            Wirkung::Steuerbeutel => self.steuerbeutel(m.id, m.ort),
             Wirkung::Wiege(k) => self.wiege_steht(m, k),
             Wirkung::Fehde(a) => self.fehde_akt(m, a),
             Wirkung::Zahltisch => self.kasse.tisch = true,
@@ -307,6 +312,16 @@ impl Welt {
                 k.hand = Some(m.id);
                 m.hand = Some(id);
                 self.leute[i] = k;
+            }
+            Wirkung::Zusehen(id) => {
+                if self.wer(id).is_some_and(|x| x.drin.is_none() && crate::zweck::sehenswert(x.haltung) && abstand(x.ort, m.ort) < 4.5) {
+                    return true;
+                }
+                // The axe rests, so there is nothing to stay for.
+                while matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Nichts))) {
+                    m.plan.remove(1);
+                }
+                return false;
             }
             Wirkung::Anrede(id, zeit) => {
                 let ort = m.ort;
@@ -501,14 +516,20 @@ impl Welt {
                     return false;
                 }
                 let jung = crate::Baum::setzling_fuer(ort);
-                match self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
-                    Some(b) => b.beerben(jung),
+                match self.land.baeume.iter().position(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
+                    Some(i) => self.land.baeume[i].beerben(jung),
                     None => self.land.baeume.push(jung),
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
             Wirkung::Marke(g, k) => self.marke_steht(g, k),
+            Wirkung::Ruesten => {
+                if matches!(m.traegt, Some((Waffen, 1))) && m.rotte.is_some() {
+                    (m.traegt, m.waffe) = (None, true);
+                }
+            }
+            Wirkung::Beute(z) => self.beute_nehmen(m, z),
             Wirkung::Rein(id) => {
                 m.drin = Some(id);
                 m.buendel = false;

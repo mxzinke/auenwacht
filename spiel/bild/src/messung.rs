@@ -45,7 +45,7 @@ const KURZ: [Etappe; 8] = [
     etappe("Nacht", 14., 4., Auge::Flug, &["uhr 1 22 1"]),
     etappe("Regen", 14., 4., Auge::Flug, &["regen"]),
     etappe("30 gegen 30", 26., 2., Auge::Kampf, &["uhr 1 11 1", "raub 0 24 30"]),
-    etappe("Winteranfang", 12., 4., Auge::Steht, &["uhr 2 23.88 3"]),
+    etappe("Winteranfang", 12., 4., Auge::Steht, &["uhr 2 23.88 5"]),
     etappe("Festaufbau", 12., 3., Auge::Steht, &["uhr 1 16 1", "fest rang"]),
     etappe("Häuser bauen", 10., 3., Auge::Bauen, &["uhr 1 11 1"]),
     etappe("Klicks", 9., 2., Auge::Klick, &[]),

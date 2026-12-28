@@ -1,7 +1,6 @@
 //! Saving, loading, and what older saves need.
 use super::Welt;
 use crate::bauen::Art::*;
-use crate::land::Land;
 use crate::leute::{Haltung, Rolle, Tun, Wirkung};
 use crate::{Ort, abstand};
 
@@ -29,8 +28,8 @@ impl Welt {
                 }
             }
         }
-        for f in 0..crate::land::N * crate::land::N {
-            let o = Land::ort(f);
+        for f in 0..self.land.felder() {
+            let o = self.land.ort(f);
             let r = abstand(o, mitte);
             if r < 5.5 {
                 self.land.tritt(o, 0.75 * (1. - r / 6.5));
@@ -80,7 +79,15 @@ impl Welt {
     /// Whatever is wrong with a save comes back as a reason, in words the player can read.
     pub fn laden(text: &str) -> Result<Self, String> {
         super::pruefung::neuer(text)?;
-        let w: Welt = serde_json::from_str(text).map_err(|e| format!("Der Stand ist nicht lesbar ({e})"))?;
+        let unlesbar = |e| format!("Der Stand ist nicht lesbar ({e})");
+        let w: Welt = if super::pruefung::vor_dem_kalender(text) {
+            let mut v = serde_json::from_str(text).map_err(unlesbar)?;
+            crate::kalender::umrechnen(&mut v);
+            serde_json::from_value(v)
+        } else {
+            serde_json::from_str(text)
+        }
+        .map_err(unlesbar)?;
         // What the check does not know of must not take the other saves along.
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.aufbauen())).unwrap_or_else(|_| Err("Der Stand lässt sich nicht aufbauen".into()))
     }
@@ -110,6 +117,7 @@ impl Welt {
             w.alte_lager();
             w.stuempfe_weg();
         }
+        w.fassung = super::pruefung::FASSUNG;
         w.alte_stege();
         w.alte_schmiede();
         w.daecher_planen();
@@ -135,6 +143,7 @@ impl Welt {
             w.kapelle_setzen();
             w.nach_dem_laden();
         }
+        w.alte_beutel();
         Ok(w)
     }
     /// A piece begun before there were three heats, at a place where the anvil stands by now: the smith steps to where he works today and turns to the anvil.

@@ -51,7 +51,7 @@ pub(super) fn knapp(p: &Gd<HBoxContainer>) {
     }
 }
 /// A small picture `g` wide on another, with its upper left corner at `wo`.
-fn eckzeichen(auf: &Gd<Control>, t: Option<Gd<Texture2D>>, g: f32, wo: Vector2) {
+pub(super) fn eckzeichen(auf: &Gd<Control>, t: Option<Gd<Texture2D>>, g: f32, wo: Vector2) {
     let mut z = TextureRect::new_alloc();
     if let Some(t) = t {
         z.set_texture(&t);
@@ -256,6 +256,10 @@ impl Werk {
         let mut r = TextureRect::new_alloc();
         if let Some(t) = t {
             r.set_texture(&t);
+            // Painted by code, with smaller copies of itself for smaller places.
+            if t.is_class("ImageTexture") {
+                r.set_texture_filter(canvas_item::TextureFilter::LINEAR_WITH_MIPMAPS);
+            }
         }
         r.set_expand_mode(texture_rect::ExpandMode::IGNORE_SIZE);
         r.set_stretch_mode(texture_rect::StretchMode::KEEP_ASPECT_CENTERED);

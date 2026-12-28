@@ -1,18 +1,19 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 mod art;
 mod dach;
+mod geruest;
 mod pruefen;
 mod setzen;
 mod stand;
 #[cfg(test)]
 mod tests;
-use crate::land::{Land, N};
 use crate::strasse::{Decke, naechster};
-use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
+use crate::{Land, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
+pub use geruest::{Geruest, LAGEN};
 use serde::{Deserialize, Serialize};
-pub use stand::{Rezept, WAFFENREZEPT};
+pub use stand::{Rezept, WAFFENREZEPT, Warten};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Bau {
@@ -121,8 +122,10 @@ pub struct Bau {
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
-/// Until then they only dig.
+/// Until then it is easily given up again.
 pub(crate) const GRUBE: f32 = 0.14;
+/// Until then they dig, and that takes no goods: the lowest stones lie from there on.
+pub const GRABEN: f32 = 0.085;
 /// So far the spades get while the last trees still stand on the plot.
 pub(crate) const UNTER_BAEUMEN: f32 = 0.1;
 impl Bau {
@@ -346,8 +349,12 @@ impl Bau {
     pub fn preis(&self) -> Vorrat {
         Vorrat::von(&self.posten())
     }
-    /// How far the walls could rise with what lies here.
+    /// How far the walls could rise with what lies here. A hole in the ground needs nothing but spades, so they dig before the first trunk is there.
     pub fn deckel(&self) -> f32 {
+        let grube = self.stufe == 0 && self.kirche.is_none() && self.wehr.is_none() && !self.art.burgteil() && !matches!(self.art, Weg | Acker | Weide) && !self.abriss;
+        self.gedeckt().max(if grube { GRABEN } else { 0. })
+    }
+    fn gedeckt(&self) -> f32 {
         let (mut da, mut ganz) = (0, 0);
         let mut luecke = false;
         for &(w, n) in self.posten().iter() {
@@ -489,6 +496,9 @@ pub enum Nein {
     Luecke,
     /// A road meets a wall where there is no gate.
     Mauer,
+    /// Not enough weapons in the store, or nobody left who could carry them.
+    Waffen,
+    Leute,
 }
 /// What is in the way, where on the ground, and whose fault it is.
 #[derive(Clone, PartialEq, Debug)]
@@ -651,19 +661,22 @@ impl Welt {
 pub(crate) fn davor((p, v): (Ort, f32)) -> Ort {
     [p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()]
 }
-/// Rasterise a rotated rectangle. Compute the axes once per wall.
-pub(crate) fn wand(felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
-    let (s, c) = dreh.sin_cos();
-    let [x, y] = mass.map(|l| l * 0.5 + rand);
-    let [u, v] = ort.map(|a| a + (N / 2) as f32 - 0.5);
-    let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(N)..((a + r).ceil() as usize + 1).min(N);
-    let spalten = bereich(u, x * c.abs() + y * s.abs());
-    for j in bereich(v, x * s.abs() + y * c.abs()) {
-        let dz = Land::ort(j * N)[1] - ort[1];
-        for i in spalten.clone() {
-            let dx = Land::ort(i)[0] - ort[0];
-            if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
-                felder[j * N + i] = true;
+impl crate::Raster {
+    /// Rasterise a rotated rectangle. Compute the axes once per wall.
+    pub(crate) fn wand(&self, felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
+        let n = self.n();
+        let (s, c) = dreh.sin_cos();
+        let [x, y] = mass.map(|l| l * 0.5 + rand);
+        let [u, v] = self.ab_ecke(ort).map(|a| a - 0.5);
+        let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(n)..((a + r).ceil() as usize + 1).min(n);
+        let spalten = bereich(u, x * c.abs() + y * s.abs());
+        for j in bereich(v, x * s.abs() + y * c.abs()) {
+            let dz = self.ort(j * n)[1] - ort[1];
+            for i in spalten.clone() {
+                let dx = self.ort(i)[0] - ort[0];
+                if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
+                    felder[j * n + i] = true;
+                }
             }
         }
     }

@@ -484,6 +484,10 @@ pub struct Rohflaeche {
     grob: [Vec<i32>; 3],
 }
 impl Rohflaeche {
+    #[cfg(test)]
+    pub fn dreiecke(&self) -> usize {
+        self.index.len() / 3
+    }
     fn neu(art: Stoffart) -> Self {
         Self { art, ort: vec![], normal: vec![], tangent: vec![], uv: vec![], folge: vec![], farbe: vec![], index: vec![], grob: Default::default() }
     }
@@ -824,6 +828,10 @@ impl Stoffe {
             FERTIG.set(Some(neu.clone()));
             neu
         })
+    }
+    /// The painted flags of this valley, see `wappen`.
+    pub fn wappentuch(&self, t: &Gd<Texture2DArray>) {
+        self.haus.clone().set_shader_parameter("wappentuch", &t.to_variant());
     }
     /// The layers of the houses, for others who paint what lies on them.
     pub fn bild(&self) -> Variant {

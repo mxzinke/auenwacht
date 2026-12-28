@@ -1,5 +1,6 @@
 //! The lands around the valley, and the veins in the rock.
 use super::*;
+use regeln::orte::Kenntnis;
 
 /// What is still to come on the map sheet.
 pub(super) struct Nachzug {
@@ -10,12 +11,18 @@ pub(super) struct Nachzug {
     pub(super) naechstes: usize,
     /// How many of the list are still to be had.
     pub(super) offen: i32,
+    pub(super) schritte: usize,
+    /// Where names and shields hang already.
+    pub(super) belegt: Vec<Rect2>,
 }
 /// Everything the sheets about territories show.
 pub(super) fn landstempel(welt: &Welt) -> u64 {
     stempel(|h| {
-        (welt.taler, welt.bauten.len(), welt.erlaubt(Art::Vorposten)).hash(h);
-        welt.land.gebiete.iter().for_each(|g| (g.eigen, g.lager.is_some(), g.kauf.is_some(), g.marken.iter().filter(|m| m.steht).count()).hash(h));
+        // On the sheet of a wide land nothing but what one can afford depends on the purse.
+        let beutel = if karte::weit(&welt.land) { welt.land.gebiete.iter().filter(|g| g.preis <= welt.taler).count() as i32 } else { welt.taler };
+        (beutel, welt.bauten.len(), welt.erlaubt(Art::Vorposten)).hash(h);
+        welt.land.gebiete.iter().for_each(|g| (g.eigen, g.herr, g.kenntnis, g.name.as_str()).hash(h));
+        welt.land.gebiete.iter().for_each(|g| (g.lager.is_some(), g.kauf.is_some(), g.marken.iter().filter(|m| m.steht).count()).hash(h));
         welt.adern.iter().for_each(|a| (a.menge > 0, a.auftrag, a.wissen as u8, a.was as u8).hash(h));
         welt.banden.iter().for_each(|b| (b.lager, b.koepfe).hash(h));
         welt.dorf().filter(|m| welt.ist_wache(m)).count().hash(h);
@@ -72,20 +79,31 @@ impl Werk {
         t
     }
     /// What a territory yields, as pictures; ore only as far as one knows.
-    fn ertrag(&self, welt: &Welt, i: usize, px: f32) -> Gd<HBoxContainer> {
+    pub(super) fn ertrag(&self, welt: &Welt, i: usize, px: f32) -> Gd<HBoxContainer> {
         let g = &welt.land.gebiete[i];
         let mut z = self.zeile(8);
+        if g.kenntnis == Kenntnis::Unbekannt {
+            return z;
+        }
+        if let Some((ordner, name, sagt)) = g.reiz.map(landtafel::reizbild) {
+            let mut b = self.bild(bild(ordner, name), px, if g.kenntnis == Kenntnis::Erkundet { sagt } else { "Das erzählt man sich, gesehen hat es noch keiner." });
+            if g.kenntnis != Kenntnis::Erkundet {
+                b.set_modulate(Color::from_rgba(1., 1., 1., 0.6));
+            }
+            z.add_child(&b);
+        }
+        // What draws people here says it already, in a picture of its own.
         for (wort, w, sagt) in [
             ("Wald", Ware::Stamm, "Viel Wald"),
             ("Fels", Ware::Stein, "Guter Fels"),
             ("Fisch", Ware::Fisch, "Fischreiches Wasser"),
             ("cker", Ware::Korn, "Der beste Ackerboden im Tal"),
         ] {
-            if g.schatz.contains(wort) {
+            if g.reiz.is_none() && g.schatz.contains(wort) {
                 z.add_child(&self.bild(ware(w), px, sagt));
             }
         }
-        for a in welt.adern.iter().filter(|a| a.menge > 0 && welt.land.gebiet(a.ort) == i) {
+        for a in welt.adern.iter().filter(|a| a.menge > 0 && g.kenntnis == Kenntnis::Erkundet && welt.land.gebiet(a.ort) == i) {
             let wie = a.wissen as usize;
             let mut b = self.bild(ware(a.was), px, &format!("{}, {}", a.was.name(), ["vielleicht", "wahrscheinlich", "ganz sicher"][wie]));
             b.set_modulate(Color::from_rgba(1., 1., 1., [0.5, 0.75, 1.][wie]));
@@ -94,10 +112,22 @@ impl Werk {
         z
     }
     /// How it becomes ours: buy it, settle it, or drive the robbers out.
-    fn erwerb(&self, welt: &Welt, i: usize) -> Gd<HBoxContainer> {
+    pub(super) fn erwerb(&self, welt: &Welt, i: usize) -> Gd<HBoxContainer> {
         let g = &welt.land.gebiete[i];
         let mut z = self.zeile(9);
-        if g.eigen {
+        if let Some(w) = crate::wappen::des_besitzers(welt, welt.land.besitzer(i)).filter(|_| g.kenntnis > Kenntnis::Unbekannt) {
+            z.add_child(&self.bild(crate::wappen::schild(w, 44.), 44., ""));
+            if let Some((wer, gesicht, name)) = landtafel::hausherr(welt, i) {
+                z.add_child(&self.bild(bildnis(wer, gesicht), 44., ""));
+                z.add_child(&self.text(&format!("Hier wohnt {name}."), 18, false));
+            } else {
+                let sitz = landtafel::herrensitz(welt, welt.land.besitzer(i));
+                let sagt = if sitz == landtafel::gebietsname(welt, i) { "Hier hat ein Nachbar seine Burg.".to_string() } else { format!("Gehört zu {sitz}") };
+                z.add_child(&self.text(&sagt, 18, false));
+            }
+        } else if g.kenntnis == Kenntnis::Unbekannt {
+            z.add_child(&self.text("Hier war noch niemand von uns.", 18, false));
+        } else if g.eigen {
             z.add_child(&self.bild(bild("knopf", "ja"), 34., ""));
             z.add_child(&self.text("Gehört uns", 18, false));
         } else if welt.zieht_aus(i) {
@@ -195,6 +225,11 @@ impl Werk {
         let mut r = self.stapel(8);
         r.add_child(&self.ertrag(welt, i, 36.));
         t.add_child(&self.kopf(bild("knopf", "karte"), &r));
+        // Nothing to be bought where nobody has been, or where a lord sits.
+        if welt.land.besitzer(i) > regeln::orte::SPIELER || welt.land.gebiete[i].kenntnis == Kenntnis::Unbekannt {
+            t.add_child(&self.erwerb(welt, i));
+            return t;
+        }
         // As long as neither coins nor an outpost could win it, it is simply somebody else's.
         if welt.taler < welt.land.gebiete[i].preis && !welt.erlaubt(Art::Vorposten) && !welt.land.gebiete[i].eigen {
             t.add_child(&self.satz("Dieses Gebiet gehört dir noch nicht.", 17, 230.));
@@ -209,7 +244,8 @@ impl Werk {
         let mut r = self.bild(Some(landkarte(welt)), px, "");
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
-        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
+        let gegend = Gegend::von(&welt.land);
+        let zu = move |p: Ort| Vector2::from_array(gegend.auf_der_karte(p)) * px;
         let adern: Vec<_> = welt.adern.iter().enumerate().filter(|(_, a)| a.menge > 0).collect();
         for (i, a) in adern {
             let wie = a.wissen as usize;
@@ -245,8 +281,8 @@ impl Werk {
         r.signals().gui_input().connect(move |e| {
             if let Ok(e) = e.try_cast::<InputEventMouseButton>() {
                 if e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT {
-                    let p = e.get_position() / px - Vector2::new(0.5, 0.5);
-                    post.borrow_mut().push(Wunsch::Hin([p.x * 256., p.y * 256.]));
+                    let p = e.get_position() / px;
+                    post.borrow_mut().push(Wunsch::Hin(gegend.im_land([p.x, p.y])));
                 }
             }
         });
@@ -258,14 +294,17 @@ impl Werk {
         l.set_horizontal_scroll_mode(scroll_container::ScrollMode::DISABLED);
         l.add_child(&s);
         z.add_child(&l);
-        (z, l, Nachzug { px, karte: r, liste: s, naechstes: 0, offen: 0 })
+        (z, l, Nachzug { px, karte: r, liste: s, naechstes: 0, offen: 0, schritte: welt.land.gebiete.len(), belegt: vec![] })
     }
     /// Name, camp and offer of one territory.
     pub(super) fn landzeile(&self, welt: &Welt, n: &mut Nachzug, i: usize) {
         let g = &welt.land.gebiete[i];
         let (px, r) = (n.px, &mut n.karte);
-        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
-        let orte: Vec<Rect2> = welt.adern.iter().filter(|a| a.menge > 0).map(|a| Rect2::new(zu(a.ort) - Vector2::new(18., 18.), Vector2::new(36., 36.))).collect();
+        let gegend = Gegend::von(&welt.land);
+        let zu = move |p: Ort| Vector2::from_array(gegend.auf_der_karte(p)) * px;
+        // What hangs there already: veins, camps and the names before this one.
+        let orte: Vec<Rect2> =
+            r.get_children().iter_shared().filter_map(|k| k.try_cast::<Control>().ok()).map(|k| Rect2::new(k.get_position(), k.get_combined_minimum_size())).collect();
         let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
         b.add_theme_font_size_override("font_size", gross(17));
         for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
@@ -291,7 +330,7 @@ impl Werk {
             "Noch zu haben"
         });
         r.add_child(&b);
-        // Never on top of a vein, never beyond the edge.
+        // Never on top of any of it, never beyond the edge.
         let gr = b.get_combined_minimum_size();
         let m = zu(g.mitte) - gr / 2.;
         let m = Vector2::new(m.x.clamp(4., px - gr.x - 4.), m.y);

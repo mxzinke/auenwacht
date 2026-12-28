@@ -19,9 +19,10 @@ fn stadt(tuerme: usize, taler: i32) -> Welt {
         w.stelle_hin(Art::Wachturm, ort, 0.);
     }
     (w.rang, w.taler) = (Rang::Stadt, taler);
-    w.zeit = 16. * TAG as f64 + 8. * 45.;
+    let ab = kalender::im_jahre(1, 0);
+    w.zeit = ab as f64 * TAG as f64 + 8. * 45.;
     // What they think of us they think since this morning.
-    w.herren.seit = [16; 3];
+    w.herren.seit = [ab; 3];
     w
 }
 fn bis(w: &mut Welt, tag: u32, stunde: f32, mut schau: impl FnMut(&Welt)) -> Vec<Was> {
@@ -135,7 +136,7 @@ fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
         w.fehden.stadt = 1;
         let mut briefe = vec![];
         // Robbers in the valley keep the herald at home, and here nobody guards it: a second summer, in case they fill the first.
-        while w.tag() < 3 * 4 * JAHRESZEIT {
+        while w.tag() < kalender::im_jahre(2, 0) {
             w.schritt();
             // Whoever leaves every question open has no quiet hour in which a letter could come.
             if w.vorfall_offen().is_some() {
@@ -148,8 +149,8 @@ fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
             }
         }
         assert!((soll..=2 * soll).contains(&briefe.len()), "{rang:?}: {briefe:?}");
-        assert!(briefe.windows(2).all(|t| t[0] / (4 * JAHRESZEIT) < t[1] / (4 * JAHRESZEIT)), "zwei in einem Jahr: {briefe:?}");
-        assert!(briefe.iter().all(|t| t / JAHRESZEIT % 4 < 2), "nicht im Schnee: {briefe:?}");
+        assert!(briefe.windows(2).all(|t| kalender::jahr(t[0]) < kalender::jahr(t[1])), "zwei in einem Jahr: {briefe:?}");
+        assert!(briefe.iter().all(|t| kalender::im_jahr(*t) < kalender::HERBST), "nicht im Schnee: {briefe:?}");
     }
 }
 /// `SPAET=stand.json`: where would they camp in this town?

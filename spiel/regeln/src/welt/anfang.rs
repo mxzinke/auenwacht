@@ -163,17 +163,17 @@ impl Welt {
         if saat >= GRUNDTAELER {
             // Thrown again until people can live there. The seed decides every throw, so it always ends with the same valley.
             for k in 0..400 {
-                let w = Self::mit(Riss::wuerfeln(saat, k), saat);
+                let w = Self::mit(&Riss::wuerfeln(saat, k), saat);
                 match w.unbewohnbar() {
                     None => return (w, warum, Some(k)),
                     Some(m) => warum.push(m),
                 }
             }
         }
-        (Self::mit(Riss::grundtal((saat % 3) as u8, saat), saat), warum, None)
+        (Self::mit(&Riss::grundtal((saat % 3) as u8, saat), saat), warum, None)
     }
     /// The valley with its castle and nothing else, or with the camp where the castle will stand.
-    pub(crate) fn leeres_tal(riss: crate::tal::Riss, saat: u64, zeltlager: bool) -> Self {
+    pub(crate) fn leeres_tal(riss: &crate::tal::Riss, saat: u64, zeltlager: bool) -> Self {
         let adern = riss.adern.clone();
         let land = Land::aus(riss, saat);
         let mut w = Welt {
@@ -234,6 +234,7 @@ impl Welt {
             jahrbuch: Default::default(),
             pegel: Default::default(),
             kasse: Default::default(),
+            steuer: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
             absatz: [0.; WAREN],
@@ -261,6 +262,7 @@ impl Welt {
             schonen: false,
             abbrueche: vec![],
             herren: Default::default(),
+            herrschaften: Default::default(),
             zuerst: None,
             naechste: 0,
             requisiten: vec![],
@@ -298,12 +300,13 @@ impl Welt {
             verplant: Default::default(),
         };
         w.adern_verteilen(&adern);
+        w.geld_zaehlen();
         w.setze(Burg, BURG, 0.12, None, true);
         w.bauten[0].zeltlager = zeltlager;
         w
     }
     /// A village at the start of its days, in the valley that was planned.
-    pub(crate) fn mit(riss: crate::tal::Riss, saat: u64) -> Self {
+    pub(crate) fn mit(riss: &crate::tal::Riss, saat: u64) -> Self {
         let mut w = Self::leeres_tal(riss, saat, false);
         // The same few houses around the well, in half of the valleys the other way round.
         let seite = |[x, z]: Ort, dreh: f32| if w.land.wesen.spiegel { ([2. * crate::hof::PLATZ[0] - x, z], -dreh) } else { ([x, z], dreh) };
@@ -404,7 +407,7 @@ impl Welt {
             let p = [mitte[0] + i as f32, mitte[1] + j as f32];
             let rand = 0.6 * (p[0] * 0.9 + p[1] * 0.5).sin() + 0.5 * (p[0] * 0.7 - p[1] * 1.3).sin();
             let soll = wie * ((weit + rand - abstand(p, mitte)) / (weit * 0.45)).clamp(0., 1.);
-            let da = Land::feld(p).map_or(1., |f| self.land.pfad[f]);
+            let da = self.land.feld(p).map_or(1., |f| self.land.pfad[f]);
             if soll > da {
                 self.land.tritt(p, (soll - da) / (1. - da));
             }
@@ -461,6 +464,12 @@ impl Welt {
             kind: None,
             geburt: 0,
             gebeten: vec![],
+            beutel: 0,
+            verdient: 0,
+            schuldet: 0,
+            saeumig: 0,
+            besteuert: 0,
+            gestundet: 0,
         });
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
@@ -496,6 +505,7 @@ impl Welt {
                 m.buendel = true;
             }
         }
+        self.mitgift(id, koepfe);
         id
     }
     pub(crate) fn mensch(&mut self, name: &str, wer: Wer, haushalt: u32, rolle: Rolle, ort: Ort, gesicht: u8) -> u32 {

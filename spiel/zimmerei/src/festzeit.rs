@@ -168,15 +168,20 @@ pub fn bude(w: &mut Werk, bau: &mut Bau, saat: u64) {
     }
     let n = if w.nah { 15 } else { 1 };
     let b = 2.8 / n as f32;
+    // Upright boards, grain and all, every other one a little proud and over its neighbours: no light comes through.
+    let wand = |w: &mut Werk, f: f32, c: V, i: i32, h: [f32; 2], z: f32| {
+        let p = V((i as f32 + 0.5) * b - 1.4, 0., z + 0.012 * (i % 2) as f32);
+        w.balken(f, Brett, c, p + Y * h[0], p + Y * h[1], b + 0.012 * (i % 2) as f32, 0.035);
+    };
     for i in 0..n {
         let c = HOLZ * w.los.zw(0.75, 1.2);
-        w.block(0.4, Brett, c, V((i as f32 + 0.5) * b - 1.4, 1.2, -0.86), V(b - 0.006, 2.3, 0.035));
+        wand(w, 0.4, c, i, [0.05, 2.35], -0.86);
     }
     // The other side stays open: that is the way in, in `Aufbau::bretterwaende` too.
     w.block(0.42, Brett, HOLZ * 0.9, V(-1.43, 0.52, -0.05), V(0.035, 1.0, 1.5));
     for i in 0..n {
         let c = HOLZ * w.los.zw(0.8, 1.2);
-        w.block(0.45, Brett, c, V((i as f32 + 0.5) * b - 1.4, 0.45, 0.86), V(b - 0.006, 0.9, 0.04));
+        wand(w, 0.45, c, i, [0., 0.9], 0.86);
     }
     w.block(0.5, Balken, EICHE, V(0., 0.93, 0.68), V(3., 0.07, 0.56));
     for r in [-1., 1.] {

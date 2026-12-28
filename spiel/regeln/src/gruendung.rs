@@ -2,7 +2,6 @@
 //! camp until the lord has his castle built on the spot, see `burg_ausbauen`.
 use crate::bauen::{Art::*, Bau};
 use crate::lagerstapel::{HERRENZELT, Kasten, ZELT, auf_dem_karren, drin, getrennt, ladeplatz, von};
-use crate::land::Land;
 use crate::leute::{Mensch, Tun};
 use crate::{Ort, Ware, Ware::*, Welt, Zufall, abstand};
 use serde::{Deserialize, Serialize};
@@ -49,9 +48,9 @@ impl Aufbruch {
 }
 /// What everybody takes along: enough for a forester's hut with its woodcutter and saw, and one house.
 const LADUNG: [[(Ware, u16); 5]; 3] = [
-    [(Stamm, 12), (Bretter, 12), (Brennholz, 6), (Kohl, 16), (Werkzeug, 2)],
-    [(Stamm, 14), (Bretter, 10), (Brennholz, 6), (Kohl, 15), (Werkzeug, 2)],
-    [(Stamm, 12), (Bretter, 11), (Brennholz, 8), (Kohl, 17), (Werkzeug, 2)],
+    [(Stamm, 12), (Bretter, 12), (Brennholz, 8), (Kohl, 16), (Werkzeug, 2)],
+    [(Stamm, 14), (Bretter, 10), (Brennholz, 8), (Kohl, 15), (Werkzeug, 2)],
+    [(Stamm, 12), (Bretter, 11), (Brennholz, 11), (Kohl, 17), (Werkzeug, 2)],
 ];
 const FAMILIEN: [[usize; 2]; 3] = [[4, 4], [5, 3], [3, 5]];
 /// So many families live around the fire at most, and so many of a small camp may still wait for a roof when the next one comes.
@@ -156,7 +155,7 @@ impl Welt {
             return false;
         }
         let mitte = self.feuerstelle().map(|f| f.ort);
-        let hin = |o: Ort| self.karte.nah(o).is_some_and(|f| abstand(Land::ort(f), o) < 2.);
+        let hin = |o: Ort| self.karte.nah_ort(o).is_some_and(|f| abstand(f, o) < 2.);
         let frei = |o: &Ort| self.frei_fuer(m.id, *o) && hin(*o);
         let platz = self.feuersitze().into_iter().map(|s| s.0).filter(frei).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
         self.setze_hin(platz.zip(mitte), 20., p)
@@ -219,7 +218,7 @@ impl Welt {
             for p in rund {
                 let y = self.land.y(p);
                 (tief, hoch) = (tief.min(y), hoch.max(y));
-                frei &= Land::feld(p).is_some() && y > 0.5 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.8) && self.land.fest(p) == 0;
+                frei &= self.land.feld(p).is_some() && y > 0.5 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.8) && self.land.fest(p) == 0;
             }
             frei && hoch - tief < 0.55 * r
         };
@@ -227,7 +226,7 @@ impl Welt {
             let punkt = |i: usize| von((k.0, k.1), [((i % 6) as f32 / 5. - 0.5) * k.2[0], ((i / 6) as f32 / 5. - 0.5) * k.2[1]]);
             (0..36)
                 .map(punkt)
-                .filter(|&p| Land::feld(p).is_some() && self.land.y(p) > 0.4 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.6) && self.land.fest(p) == 0)
+                .filter(|&p| self.land.feld(p).is_some() && self.land.y(p) > 0.4 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.6) && self.land.fest(p) == 0)
                 .count()
                 >= 34
         };
@@ -258,8 +257,12 @@ impl Welt {
     }
     /// A village that begins with nothing but what a cart holds. The valley is the same as in `neu`.
     pub fn gegruendet(saat: u64, wie: &Aufbruch) -> Self {
-        let mut w = Self::leeres_tal(Self::riss(saat), saat, true);
-        let mut wahl = Zufall(wie.gruppe.wrapping_mul(0x9e3779b97f4a7c15).wrapping_add(saat) | 1);
+        Self::leeres_tal(&Self::riss(saat), saat, true).gruenden(wie)
+    }
+    /// The cart arrives in an empty land.
+    pub(crate) fn gruenden(self, wie: &Aufbruch) -> Self {
+        let mut w = self;
+        let mut wahl = Zufall(wie.gruppe.wrapping_mul(0x9e3779b97f4a7c15).wrapping_add(w.saat) | 1);
         for _ in 0..3 {
             wahl.zahl();
         }

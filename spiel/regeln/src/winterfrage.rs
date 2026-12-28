@@ -20,8 +20,9 @@ pub const LICHT: f32 = 0.55;
 const HANDGRIFFE: f32 = 23.;
 const AM_WASSER: f32 = 0.83;
 /// Nobody is told of fish that then does not come. With luck, ways and full baskets the same fire brought 0.25 to 0.85 of the reckoning in eighteen
-/// played winters, half of it on average: so much is certain.
-const SICHER: f32 = 0.25;
+/// played winters, half of it on average, and half of that is certain.
+const MEIST: f32 = 0.5;
+const SICHER: f32 = 0.5;
 /// Whoever comes through the snow. The next winter another one.
 const WANDERER: [&str; 5] = ["Wastl Weitweg", "Korbinian Kaltfuß", "Schorsch Schneeschuh", "Ignaz Irrweg", "Loisl Langbart"];
 
@@ -55,6 +56,9 @@ impl Welt {
     }
     /// Whether the winter has this question today: one every other day, each once a winter, the one about the ice every other winter, and only where there is a choice.
     pub(crate) fn frage_moeglich(&self, f: Frage) -> bool {
+        if f == Frage::Steuer {
+            return self.schuldner().is_some();
+        }
         let tag = self.tag();
         let ruht = |g: Frage| match f {
             _ if g != f => TAGE,
@@ -70,6 +74,7 @@ impl Welt {
             Frage::Holz => self.holz_uebrig(2),
             Frage::Quartier => self.nachtgast.is_none() && self.freies_bett().is_some() && self.essen() >= 2 * self.haushalte.len() as u32,
             Frage::Eis => self.feuer_bringt() > 0,
+            Frage::Steuer => false,
         }
     }
     /// Fish that comes in more in these days beside a fire. Only where the ice carries: at open water they fish as in summer, and a fire draws nothing.
@@ -85,15 +90,16 @@ impl Welt {
             n += self.haende(b.id) as f32 * haelt(b);
             bedarf |= b.betrieb == crate::bauen::Betrieb::Bedarf;
         }
-        let n = (n * self.mehr_am_feuer() * SICHER) as i32;
-        if bedarf { n.min(self.ziel(Fisch) as i32 - self.bestand(Fisch) as i32).max(0) } else { n }
+        // On long days the store may be full without any fire: that part it does not bring.
+        let platz = if bedarf { self.ziel(Fisch) as f32 - self.bestand(Fisch) as f32 } else { f32::MAX };
+        let fang = |geduld: f32| (n * self.fang(geduld) * MEIST).min(platz);
+        ((fang(LICHT) - fang(WINTERGEDULD)) * SICHER) as i32
     }
-    /// Fish that one pair of hands lands more in these days beside a fire.
-    fn mehr_am_feuer(&self) -> f32 {
+    /// Fish that one pair of hands lands in these days, the longer they wait for a bite the less.
+    fn fang(&self, geduld: f32) -> f32 {
         let (auf, ab) = self.sonne();
         let zeit = TAGE as f32 * (ab - auf - 0.55) / (ab - auf) * (TAG - crate::welt::NACHT as f32) * AM_WASSER;
-        let fang = |geduld: f32| zeit / ((ANGELN[0] + ANGELN[1] / 2.) * geduld / KORBVOLL as f32 + HANDGRIFFE);
-        fang(LICHT) - fang(WINTERGEDULD)
+        zeit / ((ANGELN[0] + ANGELN[1] / 2.) * geduld / KORBVOLL as f32 + HANDGRIFFE)
     }
     /// One of them could be asked today.
     pub(crate) fn winter_fragt(&self) -> bool {
@@ -126,6 +132,9 @@ impl Welt {
                 (n > 0).then_some((Last(Fisch, n), false)).into_iter().collect()
             }
             Frage::Eis => vec![],
+            // What they have at home is known only at the door.
+            Frage::Steuer if k == 2 => vec![(crate::dank::Zug::Taler(self.steuer.fall.map_or(0, |h| self.pfaendbar(h))), true)],
+            Frage::Steuer => vec![],
         }
     }
     /// The one who comes up the road through the snow.
@@ -161,6 +170,7 @@ impl Welt {
                 self.winter.feuer = (stege.into_iter().map(|o| self.im_freien([o[0] + 1.6, o[1] + 1.6], 2.2)).collect(), bis);
             }
             (Frage::Eis, _) => self.winter.rutsch = bis,
+            (Frage::Steuer, k) => self.schuldspruch(v.mensch, k),
         }
     }
     /// The question behind a story, if the winter asks it.

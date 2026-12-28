@@ -13,6 +13,8 @@ pub enum Hand {
     /// The same for a workshop: the house it belongs to and how many metres it is to there.
     Anbau(&'static str, Vec<(u8, u16, bool)>, Art, u32, Option<u16>),
     Kopf(u32),
+    /// What somebody is doing, for which house or with whom.
+    Tut(rat::Zeichen, String, Option<Art>, Option<u32>),
     /// Somebody chosen and a house under the mouse: the right button sends them there, perhaps in exchange for another.
     Umsetzen(u32, u32, bool),
     /// A road: metres, price, how much faster on foot and on wheels.
@@ -20,19 +22,24 @@ pub enum Hand {
     Zug(Zugstand),
     /// The house under the axe, and whether it was asked already.
     Abriss(u32, bool),
+    /// What the chosen troops would do here, against whom and how that would end in per cent, and whether one more click starts a feud.
+    Rotte(Vorhaben, Option<(u8, u8)>, bool),
+    /// Why they do not go there.
+    Verwehrt(&'static str),
 }
 /// What belongs on this spot, the houses still missing first.
 /// What one has clicked on where nothing stands, and whether it is a way.
 pub(super) fn boden(welt: &Welt, o: Ort) -> (rat::Zeichen, String, bool) {
     let ringsum = |r: f32, was: &dyn Fn(Ort) -> bool| was(o) || (0..12).any(|k| was([o[0] + r * (k as f32 * 0.5236).sin(), o[1] + r * (k as f32 * 0.5236).cos()]));
     let baeume = |r: f32| welt.land.baeume.iter().filter(move |b| b.gefaellt.is_none() && regeln::abstand(b.ort, o) < r);
+    let gegend = Gegend::von(&welt.land);
     if welt.land.trampelpfad(o) {
         return (("knopf", "schuh".into()), "Trampelpfad".into(), true);
     }
-    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
+    if gegend.feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
         return (("bau", "weg".into()), "Weg".into(), true);
     }
-    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
+    if gegend.feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
         return (("knopf", "schuh".into()), "Platz".into(), false);
     }
     if ringsum(1.5, &|p| welt.land.ist_fels(p)) {
@@ -286,7 +293,40 @@ impl Tafel {
                     z.add_child(&w.text(if *voll { "↔" } else { "→" }, 22, true));
                     z.add_child(&w.bild(baubild(welt.bau(*b)?.art), 46., ""));
                 }
+                Hand::Rotte(was, gegen, ernst) => {
+                    use zimmerei::heraldik::Rottenzeichen as Z;
+                    let (zeichen, wort) = match was {
+                        Vorhaben::Halten => (wappen::zeichen(Z::Haelt, 34.), "Hier aufstellen"),
+                        Vorhaben::Angreifen => (wappen::zeichen(Z::Kaempft, 34.), "Angreifen"),
+                        Vorhaben::Belagern => (wappen::zeichen(Z::Stellung, 34.), "Belagern"),
+                        Vorhaben::Pluendern => (bild("knopf", "karre"), "Plündern"),
+                    };
+                    z.add_child(&w.bild(zeichen, 34., ""));
+                    z.add_child(&w.text(wort, 18, true));
+                    if let Some((h, prozent)) = gegen.and_then(|(nr, p)| Some((welt.herrschaft(nr)?, p))) {
+                        z.add_child(&w.bild(wappen::schild(wappen::von(&h.wappen), 34.), 34., ""));
+                        let p = prozent as f32 / 100.;
+                        let mut k = w.balken(p, 90., 12., if p < 0.45 { KNAPP } else { WEISS });
+                        k.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+                        z.add_child(&k);
+                    }
+                    if *ernst {
+                        z.add_child(&w.text("Noch ein Klick, und ihr seid Feinde", 18, true));
+                    }
+                }
+                Hand::Verwehrt(wort) => {
+                    z.add_child(&w.bild(bild("knopf", "nein"), 30., ""));
+                    z.add_child(&w.text(wort, 17, true));
+                }
                 Hand::Kopf(id) => z.add_child(&w.bild(gesicht(welt.wer(*id)?), 50., "")),
+                Hand::Tut((ordner, name), wort, haus, wen) => {
+                    z.add_child(&w.bild(bild(ordner, name), 34., ""));
+                    z.add_child(&w.text(wort, 17, true));
+                    if let Some(p) = haus.map(baubild).or_else(|| Some(gesicht(welt.wer((*wen)?)?))) {
+                        z.add_child(&w.text("→", 19, true));
+                        z.add_child(&w.bild(p, 38., ""));
+                    }
+                }
             }
             let mut r = PanelContainer::new_alloc();
             r.add_theme_stylebox_override("panel", &schildchen());

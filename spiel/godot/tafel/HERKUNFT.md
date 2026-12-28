@@ -19,6 +19,7 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 | Straßen | bau/kiesweg, bau/pflaster, bau/hauptstrasse, grund/strasse: das Wegbild mit den eigenen Bodenbildern aus natur/ belegt. grund/matsch, knopf/schuh, knopf/karre: per Skript gezeichnet. |
 | Eiszapfen | grund/eiszapfen: per Skript gemalt (werkzeug/eiszapfen.py). |
 | Wappen der Herren | grund/wappen0 bis wappen2: per Skript gemalt (werkzeug/wappen.py). |
+| Wappen der Nachbarn, Rottenzeichen | keine Dateien: Das Spiel malt sie beim Laden selbst (zimmerei/src/heraldik.rs). |
 | Anwendungssymbol | bild.png und bild.icns: Wappen mit Burg, Fluss und Fachwerkhaus, Malvorlage ebenfalls aus dem Bildgenerator von OpenAI. |
 | gesicht | 35 gemalte Bildnisse: je acht Männer und Frauen, sechs Kinder, vier Händler, sechs Fremde, Räuber, Dieb und Wache. Kleidung und Kopfbedeckung folgen den Figuren im Dorf. |
 | Zuchtbulle | gesicht/bulle, gesicht/kalb: Aufnahmen aus dem Spiel, geglättet und in den Rahmen der Bildnisse gesetzt. |

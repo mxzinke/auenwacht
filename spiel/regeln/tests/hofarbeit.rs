@@ -154,8 +154,9 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         (m.arbeit, m.fest, m.ort) = (None, true, [HOF[0], HOF[1] + 9.]);
     }
     // Dry, no market day, and nothing else to do in the village.
-    let tag =
-        (12..90).find(|&t| t / JAHRESZEIT % 4 == 3 && !w.ist_markttag(t) && (0..60).all(|k| !w.himmel().faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
+    let tag = (12..90)
+        .find(|&t| kalender::jahreszeit(t) == 3 && !w.haendlertag(t) && (0..60).all(|k| !w.himmel().faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64)))
+        .unwrap();
     w.zeit = ((tag as f32 + 7.5 / 24.) * TAG) as f64;
     let vorher = w.alles();
     let b = w.bau(id).unwrap().clone();
@@ -276,7 +277,10 @@ fn der_baecker_ist_ab_vier_am_ofen() {
 #[test]
 fn vor_dem_markttag_brennt_beim_schmied_licht() {
     let schmied = |tag: f32| werkstunden(Art::Schmiede, &[(Ware::Eisen, 5), (Ware::Brennholz, 6)], tag + 17. / 24., 6.8, &[Haltung::Schmieden, Haltung::Gluehen]);
-    let (vor, sonst) = (schmied(2.), schmied(1.));
+    // The evening before a wagon comes, and one before a day without.
+    let w = Welt::neu(1);
+    let abend = |kommt: bool| (1..9).find(|&t| w.haendlertag(t + 1) == kommt).unwrap() as f32;
+    let (vor, sonst) = (schmied(abend(true)), schmied(abend(false)));
     // One piece and no more.
     assert!(vor[20..].iter().sum::<f32>() > 15. && vor[20..].iter().sum::<f32>() < 115., "{vor:?}");
     // On other evenings he only finishes what is in the fire.
@@ -285,7 +289,7 @@ fn vor_dem_markttag_brennt_beim_schmied_licht() {
 /// Nobody grazes on snow: the shepherd brings an armful from the farm every winter morning, and none in summer.
 #[test]
 fn im_schnee_bekommen_die_schafe_heu() {
-    for (tag, liegt) in [(13, true), (14, true), (5, false)] {
+    for (tag, liegt) in [(kalender::im_jahre(0, kalender::am(12, 24)), true), (kalender::im_jahre(0, kalender::am(1, 6)), true), (5, false)] {
         let (mut w, id, felder) = hof(tag, 7.2, 0);
         w.bau_mut(felder[0]).unwrap().art = Art::Weide;
         let mut da = false;
@@ -302,11 +306,11 @@ fn geschoren_wird_im_mai() {
     let (mut w, _, felder) = hof(0, 5.5, 0);
     let id = felder[0];
     w.bau_mut(id).unwrap().art = Art::Weide;
-    let mut wolle = [0.; 16];
-    let (mut dick, mut zuletzt) = ([0f32; 16], 0);
-    while w.tag() < 16 {
+    let mut wolle = [0.; kalender::JAHR as usize];
+    let (mut dick, mut zuletzt) = ([0f32; kalender::JAHR as usize], 0);
+    while w.tag() < kalender::JAHR {
         w.schritt();
-        let (t, b) = (w.tag().min(15) as usize, w.bau(id).unwrap());
+        let (t, b) = (w.tag().min(kalender::JAHR - 1) as usize, w.bau(id).unwrap());
         dick[t] = (0..6).map(|i| w.wolle(b, i)).sum::<f32>() / 6.;
         assert!(t == 3 || t == 4 || b.reif == 0, "Tag {t}: {} Schafe warten auf die Schere", b.reif);
         let da = w.buch.rein[Ware::Wolle as usize];
@@ -315,5 +319,5 @@ fn geschoren_wird_im_mai() {
     }
     assert_eq!(wolle[3] + wolle[4], regeln::not::SCHUR as f32, "{wolle:?}");
     assert_eq!(wolle.iter().sum::<f32>(), regeln::not::SCHUR as f32, "{wolle:?}");
-    assert!(dick[2] > 0.9 && dick[5] < 0.3 && dick[13] > 0.75, "{dick:?}");
+    assert!(dick[2] > 0.9 && dick[5] < 0.3 && dick[19] > 0.75, "{dick:?}");
 }

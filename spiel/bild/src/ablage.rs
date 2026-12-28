@@ -108,6 +108,8 @@ fn stempel(p: &Path) -> Option<Stempel> {
     let m = fs::metadata(p).ok()?;
     Some((m.modified().ok()?.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64), m.len()))
 }
+/// Last line of a note. One without it still counts the days of the old, shorter year, so the village itself is read again.
+const KALENDER: &str = "1404";
 /// What there is to know about a saved village without reading all of it.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Kopf {
@@ -143,12 +145,12 @@ impl Kopf {
     }
     fn zettel(&self, st: Stempel) -> String {
         let Self { name, rang, leute, jahr, blick, saat, tag, kennung, zeit, bauten } = self;
-        format!("{name}\n{rang}\n{leute}\n{jahr}\n{blick}\n{saat}\n{tag}\n{kennung}\n{zeit}\n{bauten}\n{} {}\n", st.0, st.1)
+        format!("{name}\n{rang}\n{leute}\n{jahr}\n{blick}\n{saat}\n{tag}\n{kennung}\n{zeit}\n{bauten}\n{} {}\n{KALENDER}\n", st.0, st.1)
     }
     /// None if the note is torn, from an older game, or made for another file.
     fn lies(zettel: &str, st: Stempel) -> Option<Self> {
         let z: Vec<&str> = zettel.lines().collect();
-        let [name, rang, leute, jahr, blick, saat, tag, kennung, zeit, bauten, fuer] = z[..] else { return None };
+        let [name, rang, leute, jahr, blick, saat, tag, kennung, zeit, bauten, fuer, KALENDER] = z[..] else { return None };
         (fuer == format!("{} {}", st.0, st.1)).then_some(())?;
         Some(Self {
             name: name.into(),

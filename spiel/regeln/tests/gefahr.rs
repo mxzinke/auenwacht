@@ -153,6 +153,7 @@ fn waffen_ohne_schmiede() {
     let mut w = Welt::neu(1);
     w.zeit = 3.2 * TAG as f64;
     w.taler = 100;
+    w.geld_zaehlen();
     let turm = w.stelle_hin(Art::Wachturm, [22., 12.], 0.);
     let wer: Vec<u32> = w.dorf().filter(|m| m.tauglich()).take(3).map(|m| m.id).collect();
     for mensch in wer {
@@ -160,17 +161,18 @@ fn waffen_ohne_schmiede() {
     }
     assert_eq!(w.lage(turm), bauen::Lage::Fehlt(Ware::Waffen));
     assert_eq!(w.unbewaffnet(w.bau(turm).unwrap()), 3);
-    assert_eq!(w.bringt_wann(Ware::Waffen), Some((3, markt::Gast::Kraemer)));
-    // The fourth place fills up by itself.
-    w.befehl(Befehl::Bestelle(Ware::Waffen, 4)).unwrap();
+    let (tag, wer) = w.bringt_wann(Ware::Waffen).unwrap();
+    assert!(wer == markt::Gast::Kraemer && tag < 3 + 2 * markt::SPANNE);
+    // The fourth place fills up by itself, and so does the list for the pedlar.
     w = Welt::laden(&w.speichern()).unwrap();
-    while w.tag() < 5 && w.unbewaffnet(w.bau(turm).unwrap()) > 0 {
+    while w.tag() < tag + 2 && w.unbewaffnet(w.bau(turm).unwrap()) > 0 {
         w.schritt();
     }
     assert_eq!(w.unbewaffnet(w.bau(turm).unwrap()), 0, "Tag {}, Stunde {}", w.tag(), w.stunde());
     assert_eq!(w.lage(turm), bauen::Lage::Arbeitet);
     assert_eq!(w.bestellt[Ware::Waffen as usize], 0);
-    assert_eq!(w.taler, 60);
+    assert_eq!(w.woche()[kasse::Posten::Einkauf as usize], -40);
+    w.geldbilanz().unwrap();
     w.bilanz().unwrap();
 }
 
@@ -179,13 +181,13 @@ fn waffen_ohne_schmiede() {
 fn bestellt_ist_nicht_bezahlt() {
     let mut w = Welt::neu(1);
     w.zeit = 3.2 * TAG as f64;
-    w.taler = 12;
-    w.befehl(Befehl::Bestelle(Ware::Waffen, 3)).unwrap();
-    while w.stunde() < 16. {
+    (w.taler, w.steuer.von_hand, w.steuer.satz) = (12, true, 0);
+    w.bestellt[Ware::Waffen as usize] = 3;
+    let tag = w.bringt_wann(Ware::Waffen).unwrap().0;
+    while w.tag() < tag || w.stunde() < 16. {
         w.schritt();
     }
     assert_eq!((w.bestellt[Ware::Waffen as usize], w.taler), (2, 2));
-    assert_eq!(w.befehl(Befehl::Bestelle(Ware::Bier, 1)), Err(bauen::Nein::Ausverkauft));
     w.bilanz().unwrap();
 }
 

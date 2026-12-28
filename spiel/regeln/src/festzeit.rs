@@ -1,10 +1,13 @@
-//! What a feast is about at this time of the year. A year has sixteen days, each a good three weeks: the first is in March,
-//! the last in February. Every feast asks here what is put up for it, whatever it is held for.
+//! What a feast is about at this time of the year. Every feast asks here what is put up for it, whatever it is held for.
 use crate::fest::Festding;
+use crate::kalender::{Datum, JAHRMARKT, MAIMARKT, am, im_jahr};
 use serde::{Deserialize, Serialize};
 
-pub const JAHR: u32 = 16;
-
+/// The great fair on the last day of autumn, and the one in spring for whoever has the right to it.
+pub fn jahrmarkt_am(tag: u32, fruehling: bool) -> bool {
+    let im = im_jahr(tag);
+    im == JAHRMARKT || fruehling && im == MAIMARKT
+}
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash, Serialize, Deserialize)]
 pub enum Festzeit {
     /// The first leaves are out: the tree with its wreath and ribbons.
@@ -13,18 +16,20 @@ pub enum Festzeit {
     Johanni,
     /// The corn is in.
     Ernte,
-    /// From the end of November until the darkest days are over.
+    /// From the end of November until Christmas Eve.
     Weihnacht,
     /// Deep winter and mud: a fire, lanterns, and whoever comes.
     Schlicht,
 }
 /// `tag` counts from nought, like `Welt::tag`.
 pub fn festzeit(tag: u32) -> Festzeit {
-    match tag % JAHR {
-        2..=3 => Festzeit::Mai,
-        4..=7 => Festzeit::Johanni,
-        8..=10 => Festzeit::Ernte,
-        11..=13 => Festzeit::Weihnacht,
+    const HEILIGABEND: u32 = am(12, 24);
+    match (Datum::von(tag).monat, im_jahr(tag)) {
+        (_, JAHRMARKT..=HEILIGABEND) => Festzeit::Weihnacht,
+        (5, _) => Festzeit::Mai,
+        (6 | 7, _) => Festzeit::Johanni,
+        (8..=10, _) => Festzeit::Ernte,
+        // Saint Martin goes with lanterns.
         _ => Festzeit::Schlicht,
     }
 }
@@ -66,11 +71,16 @@ impl Festzeit {
 #[test]
 fn jeder_tag_hat_seinen_schmuck() {
     use Festzeit::*;
-    let jahr = [Schlicht, Schlicht, Mai, Mai, Johanni, Johanni, Johanni, Johanni, Ernte, Ernte, Ernte, Weihnacht, Weihnacht, Weihnacht, Schlicht, Schlicht];
-    for (tag, soll) in jahr.into_iter().enumerate() {
-        for j in [0, 1, 7] {
-            assert_eq!(festzeit(tag as u32 + j * JAHR), soll, "Tag {} im Jahr {j}", tag + 1);
-        }
-        assert_eq!(soll.mitte() == Festding::Maibaum, (2..=3).contains(&tag), "ein Maibaum gehört in den Mai, nicht an Tag {}", tag + 1);
+    for tag in 0..4 * crate::kalender::JAHR {
+        let (d, z) = (Datum::von(tag), festzeit(tag));
+        let soll = match (d.monat, d.tag) {
+            (5, _) => Mai,
+            (6 | 7, _) => Johanni,
+            (8..=10, _) => Ernte,
+            (11, 25..) | (12, ..=24) => Weihnacht,
+            _ => Schlicht,
+        };
+        assert_eq!(z, soll, "{d}");
+        assert_eq!(z.mitte() == Festding::Maibaum, d.monat == 5, "ein Maibaum gehört in den Mai, nicht auf den {d}");
     }
 }

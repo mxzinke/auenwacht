@@ -4,12 +4,13 @@ use crate::bauen::Art::*;
 use crate::fest::Anlass;
 use crate::festbau::Festlast;
 use crate::herren::{Herr, SCHICKT};
+use crate::kalender::{self, RUNDE};
 use crate::kampf::Bande;
 use crate::kasse::Posten;
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{JAHRESZEIT, Ort, Ware, Welt, abstand};
+use crate::{Ort, Ware, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -17,7 +18,7 @@ type Plan = VecDeque<Tun>;
 /// Days between the letter and the drums.
 pub const FRIST: u32 = 4;
 /// A young town is left in peace for so long.
-const SCHONZEIT: u32 = 2 * JAHRESZEIT;
+const SCHONZEIT: u32 = 2 * RUNDE;
 /// So many come when a friend is asked, and what they eat at one meal.
 pub const HELFER: usize = 5;
 /// They make their camp in the afternoon, for everybody to see, and come when it is dark.
@@ -240,7 +241,7 @@ impl Welt {
     }
     fn vor(&self, (o, d): (Ort, f32), r: f32) -> Ort {
         let v = [o[0] + r * d.sin(), o[1] + r * d.cos()];
-        if self.karte.gut(v) { v } else { self.karte.nah(v).map_or(o, crate::Land::ort) }
+        if self.karte.gut(v) { v } else { self.karte.nah_ort(v).unwrap_or(o) }
     }
     pub fn truhenplatz(&self) -> Ort {
         let (o, d) = self.pfahlplatz();
@@ -270,11 +271,7 @@ impl Welt {
         let hin = self.karte.von_hier(von);
         let w = (von[0] - mitte[0]).atan2(von[1] - mitte[1]);
         let grund = |p: Ort| {
-            crate::Land::feld(p).is_some_and(|f| hin[f])
-                && !self.drinnen(p)
-                && [6.5, 4.5, 2.5].iter().all(|r| self.weite(p, *r))
-                && self.land.y(p) > 0.4
-                && self.land.steil(p) < 0.35
+            self.land.feld(p).is_some_and(|f| hin[f]) && !self.drinnen(p) && [6.5, 4.5, 2.5].iter().all(|r| self.weite(p, *r)) && self.land.y(p) > 0.4 && self.land.steil(p) < 0.35
         };
         // Nobody pitches a tent in the corn or against a wall. If the wood is dense, they squeeze in between the trees.
         let frei = |p: Ort, luft: f32, wald: f32| self.bauten.iter().all(|b| !b.drin(p, luft)) && self.land.baeume.iter().all(|b| b.gefaellt.is_some() || abstand(b.ort, p) > wald);
@@ -289,7 +286,7 @@ impl Welt {
                 }
             }
         }
-        self.karte.nah([von[0] * 0.8, von[1] * 0.8]).map_or(von, crate::Land::ort)
+        self.karte.nah_ort([von[0] * 0.8, von[1] * 0.8]).unwrap_or(von)
     }
 
     // The hours
@@ -314,7 +311,7 @@ impl Welt {
         let tag = self.tag();
         let Some(f) = self.fehden.laeuft.clone() else {
             // Not in the snow, not in one of the bad years, and not while something else is on.
-            let warm = tag % (4 * JAHRESZEIT) + FRIST + 1 < 3 * JAHRESZEIT;
+            let warm = self.im_jahr() + FRIST + 1 < kalender::WINTER;
             let ruhig = self.vorfall.is_none() && self.fest <= 0. && self.banden.iter().all(|b| b.lager.is_some()) && self.vorhaben.is_none();
             if (9..13).contains(&h)
                 && warm
@@ -596,7 +593,7 @@ impl Welt {
             let (feld, spitze) = (f.feld_banner(), self.fahnenplatz().0);
             let davor = self.vor(self.fahnenplatz(), 0.8);
             if let Some(id) = self.helfer(feld, &[]).into_iter().next() {
-                let hin = self.karte.nah([feld[0] + 0.8, feld[1]]).map_or(feld, crate::Land::ort);
+                let hin = self.karte.nah_ort([feld[0] + 0.8, feld[1]]).unwrap_or(feld);
                 self.rufe(
                     id,
                     vec![
@@ -798,7 +795,7 @@ impl Welt {
         let mitte = self.festplatz();
         let w = m.id as f32 * 2.4;
         let ort = [mitte[0] + 2.4 * w.sin(), mitte[1] + 2.4 * w.cos()];
-        let ort = if self.karte.gut(ort) { ort } else { self.karte.nah(ort).map_or(mitte, crate::Land::ort) };
+        let ort = if self.karte.gut(ort) { ort } else { self.karte.nah_ort(ort).unwrap_or(mitte) };
         if abstand(m.ort, ort) > 1. {
             p.extend([Tun::Geh(ort), Tun::Schau(mitte), tu(Haltung::Verbeugen, 2.4)]);
         }
@@ -833,7 +830,7 @@ impl Welt {
     fn hauptmann_plan(&mut self, m: &mut Mensch, f: &Fehde, p: &mut Plan) {
         match f.stand {
             Stand::Lager | Stand::Sturm => {
-                let platz = self.karte.nah([f.feld_banner()[0] + 0.8, f.feld_banner()[1]]).map_or(f.feld, crate::Land::ort);
+                let platz = self.karte.nah_ort([f.feld_banner()[0] + 0.8, f.feld_banner()[1]]).unwrap_or(f.feld);
                 m.festlast = (abstand(m.ort, platz) > 1.2).then_some(Festlast::Banner);
                 if abstand(m.ort, platz) > 1.2 {
                     p.extend([Tun::Geh(platz), Tun::Schau(f.feld_banner()), Tun::Tu(Haltung::Haemmern, 5., Wirkung::Festweg)]);
@@ -874,7 +871,7 @@ impl Welt {
                 let b = &self.bauten[0];
                 let l = b.art.plan().mass[1] / 2.;
                 let o = b.welt([self.zufall.zwischen(-4.5, 4.5), l + self.zufall.zwischen(3., 7.5)]);
-                let o = self.karte.nah(o).map_or(o, crate::Land::ort);
+                let o = self.karte.nah_ort(o).unwrap_or(o);
                 p.extend([Tun::Geh(o), tu(Haltung::Fegen, 9.)]);
                 if self.zufall.zahl() < 0.3 {
                     p.push_back(tu(Haltung::Strecken, 3.7));
@@ -904,7 +901,7 @@ impl Welt {
         if abstand(m.ort, b.start) > 11. && self.zufall.zahl() < 0.8 {
             let w = m.id as f32 * 2.4;
             let o = [b.start[0] + 3.4 * w.sin(), b.start[1] + 3.4 * w.cos()];
-            p.extend([Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)), Tun::Schau(b.start)]);
+            p.extend([Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)), Tun::Schau(b.start)]);
             return;
         }
         let vorn = self.leute.iter().filter(|x| x.rolle == m.rolle && x.id != m.id && abstand(x.ort, b.start) > 11.).count();

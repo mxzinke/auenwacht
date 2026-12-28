@@ -12,7 +12,7 @@ Umfasst: `Modus::*`, `Wahl::*`, `zeichen.gdshader`, `vorschau.gdshader`, `vorsch
 - Grenze: `vermessen()` und `grenze()` in `zeichen.rs`, gerechnet nebenher und nur neu, wenn Land dazukommt. Wessen Land wo liegt, sagt `Land::im_gebiet()` in `regeln/src/land.rs`.
 - Haus in der Hand: `Haeuser::halte()` in `bild/src/haeuser.rs`. Erst schreibt `vorschau_tiefe` nur die Tiefe, dann malt `vorschau` darauf. So sieht man vom ganzen Gebälk nur das Vorderste.
 - Umriss: `strich()` in `bild/src/leute/umriss.rs`. Er gilt für Leute und für das Haus in der Hand. `sohle` lässt weg, was im Boden steckt, bei Leuten steht sie aus.
-- Wimpel: `faehnchen()` und `wimpel()` in `bild/src/truppe.rs`, der Wind kommt aus `fahne.gdshaderinc` wie bei allen Fahnen.
+- Wimpel: `faehnchen()` und `wimpel()` in `bild/src/truppe.rs`, der Wind kommt aus `fahne.gdshaderinc` wie bei allen Fahnen. Die Fahne einer Rotte steht in `bild/src/wappen.rs` (`rottenfahne`), aus demselben Stoff und mit gemaltem Tuch.
 
 ## Weitere Art hinzufügen
 Eine neue Farbe ist eine Zeile in `ton`. Eine neue Bedeutung ist ein Zweig in `zeichnen.rs`, der eine der Formen oben mit dieser Farbe ruft. Ein neues Muster (etwa gepunktet) bekommt eine Nummer in `zeichen.rs` und einen Zweig in `zeichen.gdshader`. Danach `nah`, `nacht` und `schnee` ansehen: Was dort lesbar ist, ist es überall.

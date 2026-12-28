@@ -1,6 +1,7 @@
 //! People: what they do all day, and every hand that moves a load.
 mod arbeit;
 mod bahre;
+mod beiladung;
 mod feierabend;
 mod gang;
 mod gegenueber;
@@ -34,6 +35,8 @@ pub enum Rolle {
     Raeuber(u32),
     /// Somebody from elsewhere with a wish of their own.
     Fremder,
+    /// Lives with another lordship, see herrschaft.rs.
+    Nachbar(u8),
 }
 /// What the body does; the picture has a movement for each.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
@@ -196,6 +199,10 @@ pub enum Wirkung {
     /// The pay table is nailed together; the chest comes on it or off again.
     Zahltisch,
     Zahltruhe(bool),
+    /// Asks for the tax at this door, takes the till from the market, brings the purse to the castle.
+    Steuer(u32),
+    Marktkasse,
+    Steuerbeutel,
     /// So far is the cradle; 0 takes it up and carries it in.
     Wiege(f32),
     /// A step in a feud.
@@ -259,6 +266,8 @@ pub enum Wirkung {
     Prost(u32),
     /// A word to this one, who turns round and answers for so many seconds.
     Anrede(u32, f32),
+    /// Has come to watch this one at work, as long as there is something to see.
+    Zusehen(u32),
     /// Takes this child by the hand until the errand is done.
     AnHand(u32),
     /// The other child is caught.
@@ -334,6 +343,10 @@ pub enum Wirkung {
     /// Digs the grave of this one, and shovels it shut.
     Grab(u32),
     Zuschuetten(u32),
+    /// The spear on the shoulder becomes his own, until he is sent home.
+    Ruesten,
+    /// Takes his share of what this raid is after.
+    Beute(u32),
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.
@@ -405,7 +418,7 @@ pub struct Tagwerk {
     pub(crate) tag: u32,
     auf: bool,
     pub arbeit: bool,
-    mittag: bool,
+    pub(crate) mittag: bool,
     pause: bool,
     pub(crate) abend: bool,
     /// How often at the market today; whoever has bought something is done.
@@ -531,6 +544,14 @@ pub struct Mensch {
     /// Takes up a pitchfork when the horn blows this night: 0 for no.
     #[serde(default)]
     pub miliz: u32,
+    /// The Rotte they belong to, and whether they carry a weapon of their own there.
+    #[serde(default)]
+    pub rotte: Option<u32>,
+    #[serde(default)]
+    pub waffe: bool,
+    /// Leads a beast on a rope.
+    #[serde(default)]
+    pub treibt: bool,
     /// 0 on the ground, 1 on top of the wall, in between on a ladder.
     #[serde(default)]
     pub hoch: f32,

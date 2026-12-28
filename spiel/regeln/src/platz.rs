@@ -10,7 +10,7 @@ fn weilt(t: &Tun) -> bool {
         Tun::Tu(
             Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen,
             _,
-            Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..)
+            Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..) | Wirkung::Zusehen(_)
         )
     )
 }
@@ -1220,7 +1220,7 @@ fn vor_dem_lager_gilt_auch_der_platz_im_winkel() {
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).collect();
     let vorn = b.mass()[1] / 2.;
     for k in 0..20 {
-        let f = crate::Land::feld(b.welt([-0.3 - 0.2 * k as f32, vorn + 3.2])).unwrap();
+        let f = w.land.feld(b.welt([-0.3 - 0.2 * k as f32, vorn + 3.2])).unwrap();
         w.karte.kosten[f] = 0;
     }
     for &i in &v {

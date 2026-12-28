@@ -264,6 +264,8 @@ impl Welt {
             .iter()
             .filter(|m| {
                 m.tot.is_some_and(|t| t > 4.)
+                    // Their own people see to those who lie before their own doors.
+                    && !(matches!(m.rolle, Rolle::Nachbar(_)) && self.herrschaften.liste.iter().any(|h| abstand(h.platz.ort, m.ort) < 90.))
                     && m.bahre.is_some()
                     && !m.fort
                     && (drinnen || m.drin.is_none())

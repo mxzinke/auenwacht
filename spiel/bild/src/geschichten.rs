@@ -68,7 +68,7 @@ pub const ALTE: &[Worte] = &[
     (7, 0, "{n} sucht im Dunkeln die Zähne.", "Helft Ihr mir meine Zähne suchen? Ich weiß noch genau, dass ich hier vorhin gelacht hab.", "",
         "Beim Suchen helfen|Suche beenden", "Zum Glück sind die Zähne im Bier wieder aufgetaucht.|Ohne Zähne wünscht {n} allen eine „Gufe Nafft“ und geht ins Bett.", "{n} hat die Suche aufgegeben und will morgen lieber Brei essen."),
     (7, 1, "{n} hat einen Ring verloren.", "Habt Ihr meinen Ring gesehen? Ich glaub, die Hühner haben ihn, eins von denen glitzert so verdächtig.", "",
-        "Helft {n}|Allein suchen lassen", "Der Ring war am Finger|{n} findet den Ring nicht und schläft vorsichtshalber bei den Hühnern.", "{n} hofft, dass der neue Ring aus Stroh wenigstens bis Sonntag hält."),
+        "Helft {n}|Allein suchen lassen", "Der Ring war am Finger|{n} findet den Ring nicht und schläft vorsichtshalber bei den Hühnern.", "{n} hofft, dass der neue Ring aus Stroh wenigstens bis zum nächsten Fest hält."),
     (7, 2, "{n} vermisst ein Schaf namens Wolf.", "Könnt Ihr mir helfen, mein Schaf zu rufen? Ich trau mich nicht, weil es Wolf heißt.", "",
         "Mitsuchen lassen|Bis morgen warten", "Das Schaf stand die ganze Zeit hinter {n}.|{n} kommt ohne Schaf heim und nennt das nächste lieber Schaf.", "Bis Wolf von allein wiederkam, war schon das halbe Dorf wach."),
     (7, 3, "{n} sucht nach einem vergessenen Wort.", "Eben lag mir das Wort noch auf der Zunge, jetzt muss es mir doch irgendwo runtergefallen sein.", "",
@@ -201,8 +201,8 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     ("{n} vermutet eine Maus im Brot.", "Im Teig war heut früh eine Maus. Jetzt ist der Teig ein Brot, aber wo ist die Maus?", "",
         "Schau ins Brot|Sag es keinem", "Die Maus hat sich im Brot satt gefressen und ist längst wieder weg.|{n} hat die ganze Backstube vor der Maus gewarnt. Man hat’s bis zum Brunnen gehört.", "{n} isst heute lieber Suppe und überlässt das Brot der Maus."),
     // 9 The beard.
-    ("{n} hat noch Eintopf im Bart.", "Wenn {a} meinen Eintopf noch im Bart riechen kann, hab ich wohl beim Abwischen was übersehen.", "Ich würd den Eintopf von Sonntag überall wiedererkennen!",
-        "Wasch den Bart|Iss den Bart leer", "Jetzt riecht der frisch gewaschene Bart nur noch nach Brunnenwasser.|{n} hat den Bart leer gegessen und ist satt bis Mittwoch.", "{n} hebt den Rest im Bart für später auf."),
+    ("{n} hat noch Eintopf im Bart.", "Wenn {a} meinen Eintopf noch im Bart riechen kann, hab ich wohl beim Abwischen was übersehen.", "Ich würd den Eintopf von vorgestern überall wiedererkennen!",
+        "Wasch den Bart|Iss den Bart leer", "Jetzt riecht der frisch gewaschene Bart nur noch nach Brunnenwasser.|{n} hat den Bart leer gegessen und ist satt bis übermorgen.", "{n} hebt den Rest im Bart für später auf."),
     // 10 The weather frog.
     ("{n} hat einen Frosch nach dem Wetter gefragt.", "Als ich den Frosch gefragt hab, ob es regnet, hat er gequakt. Das heißt doch bestimmt ja?", "",
         "Vorhersage aushängen|Zweiten Frosch fragen", "Wer den Frosch jetzt nach dem Wetter fragt, bekommt immer dasselbe Quaken zu hören.|Weil der zweite Frosch genauso quakt, sind sich jetzt alle sicher, wie das Wetter wird.", "Als der Frosch baden geht, ist sich {n} sicher, dass es regnen wird."),
@@ -286,7 +286,7 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Säg am anderen Ende|Verkauf es als Löffel", "Jetzt ist das Brett an beiden Enden zu kurz.|Der neue Löffel für den Vogt ist so groß geworden, dass er durch keine Tür passt.", "Für den Ofen war das Brett von {n} gerade lang genug."),
     // 37 The scarecrow.
     ("Die Vogelscheuche lockt Krähen an.", "Die Krähen finden meine Vogelscheuche so dünn, dass sie ihr jetzt Futter bringen!", "Mir haben sie noch nie was gebracht.",
-        "Stell dich daneben|Mach ihr ein böses Gesicht", "Zum ersten Mal haben die Krähen auch {n} zwei Körner abgegeben.|Seit die Vogelscheuche so mürrisch schaut wie {a} am Montagmorgen, bleiben die Krähen weg.", "Die Krähen haben die Vogelscheuche so gut gefüttert, dass sie jetzt dicker ist als {n}."),
+        "Stell dich daneben|Mach ihr ein böses Gesicht", "Zum ersten Mal haben die Krähen auch {n} zwei Körner abgegeben.|Seit die Vogelscheuche so mürrisch schaut wie {a} am frühen Morgen, bleiben die Krähen weg.", "Die Krähen haben die Vogelscheuche so gut gefüttert, dass sie jetzt dicker ist als {n}."),
     // 38 The stone.
     ("Ein Stein hat ein Gesicht", "Der Stein sieht aus wie meine Schwiegermutter. Ich hab mich schon entschuldigt.", "",
         "Dreh ihn um|Stell ihn vor die Tür", "Dreht man den Stein um, schaut einen der Schwiegervater an.|Seit der Stein vor der Tür von {n} steht, hat sich kein Einbrecher mehr blicken lassen.", "{n} hat den Stein gegrüßt und haut woanders weiter."),
@@ -354,7 +354,7 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     ("{n} hat einen Schemel mit fünf Beinen gebaut.", "Ich hab meinem neuen Schemel gleich ein Bein mehr gegönnt, falls mal eins abbricht.", "Ich setz mich erst, wenn {n} gesessen hat.",
         "Bau noch einen|Schenk ihn {a}", "Ausgerechnet der zweite Schemel, den {n} mit vier Beinen gebaut hat, wackelt.|{a} hat sich auf den neuen Schemel gesetzt und bisher hält er.", "Schon beim ersten Probesitzen hat {n} das Ersatzbein gebraucht."),
     // 60 Who greets first.
-    ("{n} und {a} warten darauf, dass der andere zuerst grüßt.", "Seit Dienstag warten {a} und ich darauf, dass der andere zuerst grüßt. Wer soll denn anfangen?", "Ich hab dir doch zugenickt, jedenfalls hab ich’s mir ganz fest vorgenommen.",
+    ("{n} und {a} warten darauf, dass der andere zuerst grüßt.", "Seit vorgestern warten {a} und ich darauf, dass der andere zuerst grüßt. Wer soll denn anfangen?", "Ich hab dir doch zugenickt, jedenfalls hab ich’s mir ganz fest vorgenommen.",
         "Gleichzeitig grüßen|Lauter grüßen", "Weil {a} zuerst gegrüßt hat, kann {n} jetzt endlich zurückgrüßen.|Sie grüßen jetzt so laut, dass alle antworten", "Jetzt grüßen beide den Brunnen und hoffen, dass er den Gruß weitergibt."),
     // 61 The cat.
     ("{n} und {a} streiten darüber, wem die Katze gehört.", "Meine Katze heißt Mieze und bei {a} heißt sie Gertrud. Wo wohnt sie denn nun?", "Bei mir zu Hause rührt Gertrud jedenfalls keinen Fisch an.",
@@ -401,6 +401,9 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     // 75 The ice holds.
     ("{n} fragt, ob wir lieber angeln oder übers Eis rutschen wollen.", "Mit Feuer am Ufer beißen sie schneller. Oder soll das Dorf zwei Tage lang auf dem Eis rutschen?", "",
         "Feuer zum Eisangeln anzünden|Auf dem Eis rutschen", "Zwei Tage lang hilft uns das Feuer am Ufer beim Eisangeln.|{n} zeigt dem ganzen Dorf, wie man übers Eis rutscht, und zwei Tage lang machen alle mit.", "Ohne Feuer am Ufer hüpft {n} vor Kälte von einem Fuß auf den anderen."),
+    // 76 The purse is empty, and the tax is due.
+    ("{n} kann die Steuer nicht bezahlen.", "Ihr wart jetzt schon zweimal wegen der Steuer bei uns, und unser Beutel ist immer noch leer. Was machen wir denn jetzt?", "",
+        "Die Schuld erlassen|Mehr Zeit geben|Trotzdem eintreiben", "{n} schuldet Euch nichts mehr und erzählt es schon im ganzen Dorf.|{n} hat acht Tage mehr Zeit und will bis dahin alles zusammenhaben.|{n} hat das letzte Geld hergegeben und ist weinend nach Hause gegangen.", "{n} hat vergeblich auf Eure Antwort gewartet und bleibt die Steuer weiter schuldig."),
 ];
 
 /// Scenes of the night, in the order of szene.rs: the slip, what is on the mind of the first, and of the second; and again.

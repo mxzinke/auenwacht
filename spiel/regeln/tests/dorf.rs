@@ -55,6 +55,8 @@ fn gespeichert_ist_gespeichert() {
 #[test]
 fn ohne_nahrung_stirbt_das_dorf() {
     let mut w = Welt::neu(2);
+    // Out of their purses they would buy some.
+    w.steuer.von_hand = true;
     // How long they hold out hangs on the weather too: the first go between the thirteenth and the sixteenth day.
     schritte(&mut w, 16. * TAG, false);
     assert!(w.dorf().count() < 24, "Niemand ging oder starb");
@@ -228,7 +230,8 @@ fn die_burg_waechst() {
 fn korn_auf_pump() {
     let mut w = Welt::neu(5);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
-    w.zeit = (14. * TAG + 0.25 * TAG) as f64;
+    let winter = kalender::im_jahre(0, kalender::WINTER);
+    w.zeit = (winter as f32 + 2.25) as f64 * TAG as f64;
     while !w.haendler.iter().any(|h| w.leiht(h)) {
         // Hungry enough to ask.
         for b in &mut w.bauten {
@@ -238,7 +241,7 @@ fn korn_auf_pump() {
             }
         }
         w.schritt();
-        assert!(w.tag() < 16, "the corn dealer did not come");
+        assert!(w.tag() < winter + 4, "the corn dealer did not come");
     }
     let id = w.haendler.iter().find(|h| w.leiht(h)).unwrap().id;
     assert!(w.befehl(Befehl::Leihen(id)).is_ok());
@@ -251,49 +254,59 @@ fn korn_auf_pump() {
     w.bauten[0].lager[Ware::Brennholz] += 60;
     w.buch.rein[Ware::Kohl as usize] += 60;
     w.buch.rein[Ware::Brennholz as usize] += 60;
-    w.zeit = (27. * TAG + 0.28 * TAG) as f64;
-    while w.tag() < 28 && w.schuld > 0 {
+    let jahrmarkt = kalender::im_jahre(1, kalender::JAHRMARKT);
+    w.zeit = (jahrmarkt as f64 + 0.28) * TAG as f64;
+    while w.tag() == jahrmarkt && w.schuld > 0 {
         w.schritt();
     }
     assert_eq!(w.schuld, 0, "he did not get his cabbage back");
     w.bilanz().unwrap();
 }
-/// A purchase goes through as a whole or not at all, and people carry it.
+/// What is ordered is paid load by load as far as the purse goes, and people carry it. So they do with what is sold.
 #[test]
 fn handel_geht_durch_haende() {
     let mut w = Welt::neu(7);
-    // No story pays in between.
-    w.ohne_vorfaelle = true;
+    // No story pays in between, and nobody but us writes the list.
+    (w.ohne_vorfaelle, w.steuer.von_hand) = (true, true);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
-    w.zeit = (11. * TAG + 0.28 * TAG) as f64;
+    // The annual fair: the salt carter is there for certain.
+    let jahrmarkt = kalender::im_jahre(0, kalender::JAHRMARKT);
+    w.zeit = (jahrmarkt as f64 + 0.1) * TAG as f64;
+    w.bestellt[Ware::Eisen as usize] = 5;
+    w.taler = 0;
     while !w.haendler.iter().any(|h| h.da && h.gast == markt::Gast::Salzfuhrmann) {
         w.schritt();
     }
     let da = |w: &Welt| w.haendler.iter().find(|h| h.gast == markt::Gast::Salzfuhrmann).unwrap().clone();
     let h = da(&w);
-    // One thaler short of five loads.
-    let summe = w.gesamtpreis(&h, Ware::Eisen, 5);
-    w.taler = summe - 1;
-    assert_eq!(w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Eisen, menge: 5 }), Err(bauen::Nein::Taler));
-    assert_eq!((w.taler, da(&w).wagen[Ware::Eisen]), (summe - 1, h.wagen[Ware::Eisen]), "nothing happened");
-    w.taler = summe;
-    assert!(w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Eisen, menge: 5 }).is_ok());
-    assert_eq!(w.taler, 0);
+    assert_eq!(w.bestellt[Ware::Eisen as usize], 5, "nothing without money");
+    // One thaler short of five loads: four of them come.
+    let preis = w.festpreis(&h, Ware::Eisen);
     let vorher = w.bestand(Ware::Eisen);
-    assert!(w.dinge.iter().any(|d| d.ware == Ware::Eisen && d.menge == 5 && abstand(d.ort, h.platz) < 4.));
+    w.taler = 5 * preis - 1;
+    w.geld_zaehlen();
+    while w.bestellt[Ware::Eisen as usize] > 1 {
+        w.schritt();
+    }
+    assert_eq!((w.taler, da(&w).wagen[Ware::Eisen]), (preis - 1, h.wagen[Ware::Eisen] - 4));
+    assert!(w.dinge.iter().any(|d| d.ware == Ware::Eisen && d.menge == 4 && abstand(d.ort, h.platz) < 4.));
     // Boards for sale are only paid when somebody has brought them.
+    w.bestellt = [0; WAREN];
     w.bauten[0].lager[Ware::Bretter] += 20;
     w.buch.rein[Ware::Bretter as usize] += 20;
-    let _ = w.befehl(Befehl::Kerbe(Ware::Bretter, Some(4)));
-    let (mut getragen, mut alt) = (false, 0);
-    while w.stunde() < 16.5 && w.tag() == 11 {
+    w.kerben[Ware::Bretter as usize] = Some(4);
+    // The village's part of a sale. What the dealers pay for their place goes elsewhere.
+    let geld = |w: &Welt| w.steuer.kasten;
+    let (mut getragen, mut alt, start) = (false, geld(&w), geld(&w));
+    while w.stunde() < 16.5 && w.tag() == jahrmarkt {
         w.schritt();
-        getragen |= w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == Ware::Bretter) && abstand(m.ort, da(&w).platz) < 3.);
-        assert!(w.taler == alt || getragen, "paid before anybody came");
-        alt = w.taler;
+        getragen |= w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == Ware::Bretter) && w.haendler.iter().any(|h| abstand(m.ort, h.platz) < 3.));
+        assert!(geld(&w) == alt || getragen, "paid before anybody came");
+        alt = geld(&w);
         w.bilanz().unwrap();
+        w.geldbilanz().unwrap();
     }
-    assert!(w.taler > 0 && w.bestand(Ware::Eisen) == vorher + 5, "{} Taler, {} Eisen", w.taler, w.bestand(Ware::Eisen));
+    assert!(geld(&w) > start && w.bestand(Ware::Eisen) == vorher + 4, "{} Pfennige, {} Eisen", geld(&w) - start, w.bestand(Ware::Eisen));
 }
 /// The trestle that has just gone up does not push the dealer out from behind it: he drives in his posts within the stall.
 #[test]
@@ -301,7 +314,8 @@ fn wer_seinen_stand_aufbaut_bleibt_dahinter() {
     for dreh in [0., 0.7, 2.55] {
         let mut w = Welt::neu(7);
         w.stelle_hin(Art::Marktplatz, [-34., 26.], dreh);
-        w.zeit = (7. * TAG + 0.28 * TAG) as f64;
+        let tag = (4..20).find(|&t| w.haendlertag(t)).unwrap();
+        w.zeit = ((tag as f32 + 0.28) * TAG) as f64;
         let (mut seit, mut zahl) = (std::collections::HashMap::new(), 0);
         while w.stunde() < 11. {
             w.schritt();
@@ -323,9 +337,11 @@ fn die_gaestekammer_haelt_haendler() {
     let mut w = Welt::neu(7);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     let k = w.stelle_hin(Art::Gaestekammer, [-20., 12.], 0.);
-    w.zeit = (7. * TAG + 0.28 * TAG) as f64;
+    // The annual fair, for there are three of them.
+    let tag = 11;
+    w.zeit = ((tag as f32 + 0.28) * TAG) as f64;
     let mut schlief = 0;
-    while w.tag() < 8 || w.stunde() < 9. {
+    while w.tag() < tag + 1 || w.stunde() < 9. {
         w.schritt();
         schlief = schlief.max(w.leute.iter().filter(|m| matches!(m.rolle, leute::Rolle::Haendler(_)) && m.drin == Some(k)).count());
     }
@@ -541,8 +557,11 @@ fn leeres_lager_im_winter() {
 fn leerer_winter(k: usize) -> bool {
     use bauen::Betrieb;
     let mut w = Welt::neu(2);
+    // Only the baskets count here, not what the purses would buy.
+    w.steuer.von_hand = true;
     (0..k).for_each(|_| w.schritt());
-    w.zeit = 12. * TAG as f64;
+    let winter = kalender::im_jahre(0, kalender::WINTER);
+    w.zeit = winter as f64 * TAG as f64;
     let mut betriebe = vec![];
     for (art, ort) in [(Art::Fischer, [29., 13.]), (Art::Fischer, [27., 22.]), (Art::Holzfaeller, [-22., 12.]), (Art::Holzfaeller, [-30., 8.])] {
         let id = w.stelle_hin(art, ort, 0.);
@@ -565,7 +584,7 @@ fn leerer_winter(k: usize) -> bool {
     let mut vor_dem_tod = 0;
     let anfangs = w.dorf().count();
     for dorf in [&mut w, &mut hilfe] {
-        while dorf.tag() < 17 {
+        while dorf.tag() < winter + 5 {
             schritte(dorf, 20., false);
             dorf.bilanz().unwrap();
             if dorf.geschichte.tote == 0 {
@@ -721,10 +740,10 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     use welt::Was;
     use wunsch::Rang;
     let von: u64 = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
-    // Two days before winter. The bread is due then, and in nine of ten valleys half an hour before.
+    // In the middle of September. The bread is due then, and in nine of ten valleys half an hour before.
     const ENDE: f64 = 205.;
     // A village whose bread is late or whose fields are thin is watched until the winter is over: nobody may starve or move away for it.
-    const FRUEHLING: f64 = 16. * TAG as f64 / 60.;
+    const FRUEHLING: f64 = kalender::im_jahre(1, 0) as f64 * TAG as f64 / 60.;
     let tal = |saat: u64| {
         let mut w = Welt::neu(saat);
         let start = w.zeit;
@@ -759,7 +778,7 @@ fn vom_ersten_stamm_zum_ersten_brot() {
                         assert!(w.feier.as_ref().is_some_and(|f| f.laeuft && w.fest > 0. || f.ab < w.zeit + 1.), "Saat {saat}: {:?}", w.feier);
                     }
                     Was::Rang(Rang::Dorf) => dorf = dorf.or(Some(minute)),
-                    Was::Ernte(Ware::Korn, _) if w.tag() == 8 => {
+                    Was::Ernte(Ware::Korn, _) if w.im_jahr() == kalender::ERNTE => {
                         ernte = w.bauten.iter().filter(|b| b.art == Acker && b.wuchs >= 0.25).map(|b| b.reif).collect();
                     }
                     _ => {}
@@ -974,7 +993,7 @@ fn die_spur_folgt_den_fuessen() {
     l.pfad.iter_mut().for_each(|p| *p = 0.);
     let bogen = |k: i32| [k as f32 * 0.5, 6. * (k as f32 * 0.06).sin()];
     for k in -40..=40 {
-        let f = Land::feld(bogen(k)).unwrap();
+        let f = w.land.feld(bogen(k)).unwrap();
         [l.pfad[f], l.pfad[f + 1]] = [0.9; 2];
     }
     w.land = l;

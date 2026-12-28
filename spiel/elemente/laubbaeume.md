@@ -17,17 +17,17 @@ Eine Farbe: zwei Einträge in `HERBSTFARBEN`. Eine Art: Höhe und Breite in `HOC
 ## Ansichten
 ```
 fuss      | baeume | uhr 1 11 1; trocken; warte 30; sicht -63 -10 26 9 .25
-austrieb  | baeume | uhr 0 13 0; trocken; warte 30; sicht -63 -10 26 26 .3
-bluete    | baeume | uhr 0 12 1; trocken; warte 30; sicht -63 -10 26 26 .3
-herbst    | baeume | uhr 2 10 1; trocken; warte 30; sicht -63 -10 26 26 .3
-laubfall  | baeume | uhr 2 12 3; trocken; warte 60; sicht -63 -10 26 20 .3
+austrieb  | baeume | uhr 0 13 1; trocken; warte 30; sicht -63 -10 26 26 .3
+bluete    | baeume | uhr 0 12 2; trocken; warte 30; sicht -63 -10 26 26 .3
+herbst    | baeume | uhr 2 10 3; trocken; warte 30; sicht -63 -10 26 26 .3
+laubfall  | baeume | uhr 2 12 5; trocken; warte 60; sicht -63 -10 26 20 .3
 winter    | baeume | uhr 3 11 1; warte 30; sicht -63 -10 26 20 .3
 regen     | baeume | uhr 1 8 1; regen; warte 40; sicht -63 -10 26 14 .3
 nacht     | baeume | uhr 1 23.5 1; trocken; warte 30; sicht -63 -10 26 26 .3
 gefaellt  | baeume | uhr 3 11 1; warte 30; sicht -66 -38 10 24 .35
 stuempfe  | baeume | uhr 1 11 1; trocken; warte 30; sicht -61 -50 10 8 .5
-wald      | baeume | uhr 2 12 1; trocken; warte 60; sicht -30 -60 160 50 .5
-land      | baeume | uhr 0 13 0; trocken; warte 60; sicht -30 -60 160 275 .5
+wald      | baeume | uhr 2 12 3; trocken; warte 60; sicht -30 -60 160 50 .5
+land      | baeume | uhr 0 13 1; trocken; warte 60; sicht -30 -60 160 275 .5
 ```
 Den Stand macht `python3 baeume.py` in `~/.cache/auenwacht-ablage/briefe/staende`: eine freie Wiese mit jeder Art, jedem Alter, jedem Schritt des Fällens. `baeume-fall` daneben ist dieselbe Wiese, in der drei Bäume gerade zu kippen anfangen.
 Ferne: `starr 1; foto a.png; baeume 40 90; foto b.png` (dazu weit weg `baeume 22 58 900 990`) muss zweimal dasselbe Bild geben.

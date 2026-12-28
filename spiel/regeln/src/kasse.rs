@@ -1,10 +1,11 @@
 //! The purse: every thaler in and out under its own sign, pay for the guards and masons for the castle.
 //! None of it before the place holds a market, and never without a warning.
 use crate::festbau::Festlast;
+use crate::kalender::{JAHR, RUNDE};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{Art::*, JAHRESZEIT, Ort, Ware::*, Welt, abstand};
+use crate::{Art::*, Ort, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -21,14 +22,20 @@ pub enum Posten {
     Bauen,
     Sold,
     Burg,
+    /// The tax from the doors, and the lord's part of every trade.
+    Zehnt,
+    Markt,
+    /// Bread and wood the village could not pay for itself.
+    Hilfe,
 }
-pub const POSTEN: usize = 7;
+pub const POSTEN: usize = 10;
 impl Posten {
-    pub const ALLE: [Posten; POSTEN] = [Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg];
+    pub const ALLE: [Posten; POSTEN] =
+        [Posten::Zehnt, Posten::Markt, Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg, Posten::Hilfe];
 }
 /// Thalers a guard gets on each pay day, for the four days since the last. In the first year guards and masons do it for half, among friends.
 pub const SOLD: i32 = 14;
-pub const FREUNDSCHAFT: u32 = 4 * JAHRESZEIT;
+pub const FREUNDSCHAFT: u32 = JAHR;
 /// Mortar and tiles: for the castle as it stands, for each step of it, and so many pieces of wall for a thaler.
 pub const UNTERHALT: [i32; 3] = [12, 11, 4];
 /// Nobody remembers more than so many weeks that he is still owed: a debt that only grows is never paid.
@@ -50,6 +57,7 @@ pub struct Kasse {
     pub ab: u32,
     /// In and out, day by day, today last.
     #[serde(default)]
+    #[serde(deserialize_with = "tage")]
     tage: VecDeque<[i32; POSTEN]>,
     #[serde(default)]
     tag: u32,
@@ -70,9 +78,23 @@ pub struct Kasse {
     #[serde(default)]
     pub truhe: bool,
 }
+/// A page from before there was a tax has fewer columns.
+fn tage<'de, D: serde::Deserializer<'de>>(d: D) -> Result<VecDeque<[i32; POSTEN]>, D::Error> {
+    let zeile = |v: Vec<i32>| {
+        let mut r = [0; POSTEN];
+        r.iter_mut().zip(v).for_each(|(a, b)| *a = b);
+        r
+    };
+    Ok(Vec::<Vec<i32>>::deserialize(d)?.into_iter().map(zeile).collect())
+}
 impl Welt {
-    /// The only way in or out of the purse.
+    /// The only way in or out of the chest for thalers that come from outside or go there.
     pub(crate) fn bucht(&mut self, was: Posten, n: i32) {
+        self.fremdes_geld(n * crate::steuer::PFENNIG);
+        self.bucht_innen(was, n);
+    }
+    /// The same where they stay in the valley: the other hand is one of ours.
+    pub(crate) fn bucht_innen(&mut self, was: Posten, n: i32) {
         if n == 0 {
             return;
         }
@@ -101,7 +123,7 @@ impl Welt {
     pub fn woche(&self) -> [i32; POSTEN] {
         let mut s = [0; POSTEN];
         let alt = (self.tag() - self.kasse.tag.min(self.tag())) as usize;
-        for t in self.kasse.tage.iter().rev().take((JAHRESZEIT as usize).saturating_sub(alt)) {
+        for t in self.kasse.tage.iter().rev().take((RUNDE as usize).saturating_sub(alt)) {
             s.iter_mut().zip(t).for_each(|(s, t)| *s += t);
         }
         s
@@ -144,7 +166,7 @@ impl Welt {
         let fertig = self.kasse.maurer == t + 1 && self.heute_zahltag() && self.dorf().all(|m| m.sold == t + 1 || !self.im_sold(m));
         let vorbei = self.stunde() >= ZU as f32 || fertig;
         let ab = (t + vorbei as u32).max(self.kasse.ab.saturating_sub(1));
-        (ab.div_ceil(JAHRESZEIT) * JAHRESZEIT) - t
+        (ab.div_ceil(RUNDE) * RUNDE) - t
     }
     /// What a careful lord leaves in the purse before he begins something big: all of the pay when it is due tomorrow,
     /// half of it as long as a market comes first.
@@ -157,7 +179,7 @@ impl Welt {
         if self.zahlt_sold() { (self.sold_gesamt() + self.unterhalt() - self.taler).max(0) } else { 0 }
     }
     fn heute_zahltag(&self) -> bool {
-        self.kasse.ab > 0 && self.tag() + 1 >= self.kasse.ab && self.tag() % JAHRESZEIT == 0
+        self.kasse.ab > 0 && self.tag() + 1 >= self.kasse.ab && self.tag() % RUNDE == 0
     }
     pub(crate) fn im_sold(&self, m: &Mensch) -> bool {
         m.tot.is_none() && !m.fort && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
@@ -172,7 +194,7 @@ impl Welt {
     }
     /// How many days the book goes back, four at most.
     pub fn kassentage(&self) -> i32 {
-        (self.kasse.tage.len() as u32).clamp(1, JAHRESZEIT) as i32
+        (self.kasse.tage.len() as u32).clamp(1, RUNDE) as i32
     }
     /// Where the pay lies out, and which way whoever counts it looks.
     pub fn zahltisch(&self) -> (Ort, f32) {
@@ -192,7 +214,7 @@ impl Welt {
         if self.kasse.ab == 0 {
             // The first guard under market rights: from the pay day after the next one on.
             if h == 9 && wachen {
-                self.kasse.ab = (tag / JAHRESZEIT + 1) * JAHRESZEIT + 1;
+                self.kasse.ab = (tag / RUNDE + 1) * RUNDE + 1;
                 self.kasse.maurer = tag + 1;
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Soldbeginn(SOLD / 2), ort);
@@ -200,7 +222,7 @@ impl Welt {
             return;
         }
         // The year among friends is over, and that is said four days before.
-        if h == 9 && wachen && tag + 1 + JAHRESZEIT == self.kasse.ab + FREUNDSCHAFT {
+        if h == 9 && wachen && tag + 1 + RUNDE == self.kasse.ab + FREUNDSCHAFT {
             let ort = self.bauten[0].tuer();
             self.melde(Was::Soldbeginn(SOLD), ort);
         }
@@ -256,7 +278,8 @@ impl Welt {
         m.sold = tag;
         let n = self.lohn_von(m, self.tag());
         if self.taler >= n {
-            self.bucht(Posten::Sold, -n);
+            self.bucht_innen(Posten::Sold, -n);
+            self.in_den_beutel(m.haushalt, n);
             m.offen = 0;
             if self.kasse.geht.is_some_and(|g| g.0 == m.id) {
                 self.kasse.geht = None;
@@ -282,7 +305,8 @@ impl Welt {
         };
         let n = self.lohn_am(self.tag()) * self.leute[i].offen.min(GEDENKT + 1) as i32;
         if self.taler >= n {
-            self.bucht(Posten::Sold, -n);
+            self.bucht_innen(Posten::Sold, -n);
+            self.in_den_beutel(self.leute[i].haushalt, n);
             self.leute[i].offen = 0;
             self.kasse.geht = None;
             return;

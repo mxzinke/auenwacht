@@ -1,7 +1,6 @@
 //! The world moves on by a tenth of a second.
 use super::Welt;
 use crate::bauen::{Art, Art::*, Bau};
-use crate::land::Land;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::weg::Karte;
 use crate::{Ort, SCHRITT, abstand};
@@ -29,11 +28,12 @@ impl Welt {
                 self.land.dickicht_pruefen();
                 let mut alt = std::mem::take(&mut self.karte);
                 alt.beet = self.beete();
-                let mut wand = vec![false; crate::land::N * crate::land::N];
+                let mut wand = vec![false; self.land.felder()];
                 self.waende_haeuser(&mut wand);
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
                 self.pfahl_waende(&mut wand);
+                self.fremde_waende(&mut wand);
                 let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.karte.umzaeunt(&self.zaeune(), &self.arbeitsorte());
@@ -60,7 +60,11 @@ impl Welt {
                     }
                 }
                 let eng = self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
-                let gelaender = self.bruecken().iter().flat_map(|b| b.decke.map(|d| b.gelaender().map(move |(o, dreh, [l, _])| (o, dreh, [l + 4., d.breite() - 1.1])))).flatten();
+                let gelaender = self
+                    .bruecken()
+                    .iter()
+                    .flat_map(|b| b.decke.map(|d| b.gelaender().map(move |(o, dreh, [l, _])| (o, dreh, [l + crate::weg::VOR_DER_BRUECKE, d.breite() - 1.1]))))
+                    .flatten();
                 let gelaender = gelaender.collect();
                 self.karte.pforten(eng, gelaender);
             } else {
@@ -82,14 +86,15 @@ impl Welt {
         if !zu.contains(&true) && gelaender.is_empty() {
             return;
         }
-        let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
+        let raster = self.land.raster;
+        let versperrt = |p: Ort| raster.feld(p).is_some_and(|f| zu.get(f) == Some(&true));
         // Who stands or works right there steps out first.
         for m in
             self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
         {
             let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
             if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
-                m.plan.push_front(Tun::Geh(Land::ort(o)));
+                m.plan.push_front(Tun::Geh(raster.ort(o)));
                 m.seit = 0.;
             }
         }
@@ -116,9 +121,10 @@ impl Welt {
             b.ruhe += SCHRITT;
         }
         self.stuempfe.retain(|&i| {
-            let b = &mut self.land.baeume[i];
-            let Some(t) = &mut b.gefaellt else { return false };
-            *t += SCHRITT;
+            let Some(t) = self.land.baeume[i].gefaellt else { return false };
+            // While it still topples the picture has to follow.
+            let b = if t < 1. { &mut self.land.baeume[i] } else { self.land.baeume.still(i) };
+            b.gefaellt = Some(t + SCHRITT);
             if b.arbeit <= 0. {
                 b.arbeit = (b.arbeit - SCHRITT).max(crate::land::laengst());
             }
@@ -207,6 +213,7 @@ impl Welt {
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
+        self.handgriff_schritt();
         if self.takt % 4 == 0 {
             self.platz_machen();
         }
@@ -214,6 +221,9 @@ impl Welt {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
                 self.mit_leeren_haenden(&m);
+                if m.waffe && m.rolle == Rolle::Dorf {
+                    self.verbrauche(crate::Ware::Waffen, 1);
+                }
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
@@ -254,9 +264,13 @@ impl Welt {
             self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
+            self.steuer_sekunde();
             self.herren_sekunde();
             self.fuhre_sekunde();
             self.fehde_sekunde();
+            self.rotten_sekunde();
+            self.doerfer_sekunde();
+            self.zuege_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
@@ -287,6 +301,7 @@ impl Welt {
             }
             5 => {
                 self.arbeitspforte();
+                self.herrschaften_tag();
                 for id in self.bauten.iter().filter(|b| b.art == crate::Art::Bauernhof).map(|b| b.id).collect::<Vec<_>>() {
                     self.tenne_suchen(id);
                 }
@@ -305,7 +320,9 @@ impl Welt {
         self.zuzug(h);
         self.beistand_stunde(h);
         self.wuensche_stunde(h);
+        self.vorrat_stunde(h);
         self.markt_stunde(h);
+        self.termin_stunde(h);
         self.gefahr_stunde();
         self.wunden_heilen();
         if h == 6 {
@@ -317,6 +334,7 @@ impl Welt {
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
         self.kasse_stunde(h);
+        self.steuer_stunde(h);
         self.leben_stunde(h);
         self.winter_stunde(h);
         self.fehde_stunde(h);

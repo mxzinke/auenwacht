@@ -101,7 +101,7 @@ const ABBAU: f32 = 420.;
 /// The rate for the first stone; the master comes for it.
 pub const GRUNDSTEIN: i32 = 100;
 /// The day of the year on which an imperial town keeps its feast: the last of summer.
-pub const REICHSTAG: u32 = 7;
+pub const REICHSTAG: u32 = crate::kalender::am(8, 24);
 
 /// What the master wants for the next part, and what there is to choose.
 pub fn raten(teil: Option<Abschnitt>, stufe: u8) -> Vec<(Wahl, i32)> {
@@ -576,7 +576,7 @@ impl Welt {
     }
     /// Once a year an imperial town celebrates that it is one.
     pub fn reichstag(&self) -> bool {
-        self.rang >= Rang::Reichsstadt && self.tag() % 16 == REICHSTAG
+        self.rang >= Rang::Reichsstadt && self.im_jahr() == REICHSTAG
     }
     /// What the master and the pilgrims do.
     pub(crate) fn kirchengast_plan(&mut self, m: &Mensch) -> Option<VecDeque<Tun>> {
@@ -592,7 +592,7 @@ impl Welt {
                     return None;
                 }
                 p.extend([
-                    Tun::Geh(self.karte.nah(weit).map_or(weit, crate::Land::ort)),
+                    Tun::Geh(self.karte.nah_ort(weit).unwrap_or(weit)),
                     Tun::Schau(b.ort),
                     tu(Haltung::Staunen, 5.),
                     tu(Haltung::Verbeugen, 2.4),
@@ -625,7 +625,7 @@ impl Welt {
             // From one corner to the other, and nowhere is it straight enough.
             let orte = [[-3.2, 12.6], [3.4, 14.6], [9., 4.], [8.9, -5.], [2., -13.], [-8.8, -5.], [-9., 5.5]];
             let o = b.welt(orte[self.zufall.unter(orte.len())]);
-            let o = self.karte.nah(o).map_or(o, crate::Land::ort);
+            let o = self.karte.nah_ort(o).unwrap_or(o);
             let was = [Haltung::Zeigen, Haltung::Suchen, Haltung::Rufen, Haltung::Zeigen, Haltung::Staunen, Haltung::Reden][self.zufall.unter(6)];
             p.extend([Tun::Geh(o), Tun::Schau(b.ort), tu(was, if was == Haltung::Rufen { 1.8 } else { 6. }), tu(Haltung::Stehen, 3.)]);
             return Some(p);
@@ -714,7 +714,7 @@ impl Welt {
         for k in 0..6000 {
             let (a, r) = (k as f32 * 2.399, 16. + (k as f32).sqrt() * 2.6);
             let o = [m[0] + r * a.sin(), m[1] + r * a.cos()];
-            let unser = |p: Ort| crate::land::Land::feld(p).is_some() && self.land.gebiete[self.land.gebiet(p)].eigen;
+            let unser = |p: Ort| self.land.feld(p).is_some() && self.land.gebiete[self.land.gebiet(p)].eigen;
             if !unser(o) {
                 continue;
             }

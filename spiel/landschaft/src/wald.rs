@@ -48,6 +48,20 @@ pub struct Wald {
     stumpf: Gd<MultiMesh>,
     adern: Vec<[f32; 2]>,
 }
+/// The trees of the wood and behind them those of the gardens, by one number. A wide land has thousands: nobody writes them down anew
+/// for every picture.
+struct Alle<'a> {
+    wald: &'a [Baum],
+    obst: Vec<&'a Baum>,
+}
+impl<'a> Alle<'a> {
+    fn len(&self) -> usize {
+        self.wald.len() + self.obst.len()
+    }
+    fn bei(&self, i: usize) -> &'a Baum {
+        self.wald.get(i).unwrap_or_else(|| self.obst[i - self.wald.len()])
+    }
+}
 /// What the picture knows of a tree.
 #[derive(Clone, Copy, PartialEq)]
 struct Da {
@@ -165,6 +179,10 @@ fn mass(ort: [f32; 2], wuchs: f32, adern: &[[f32; 2]]) -> (f32, f32) {
     let k = (0.16 + 0.84 * wuchs) * (0.27 + 0.73 * jung) * (0.58 + 0.42 * karg);
     (k * (0.54 + 0.46 * karg), k)
 }
+/// From the ground to the topmost bough.
+pub fn baumhoehe(b: &Baum) -> f32 {
+    crate::form::HOCH[(b.form as usize).min(crate::form::OBST)] * mass(b.ort, b.wuchs, &[]).1
+}
 /// What still shows of the last tree there, and how far that has rotted away, 0 to 1.
 fn stumpf(b: &Baum) -> Option<(&Baum, f32)> {
     let morsch = |s| (s, ((b.wuchs - 0.27) / (regeln::land::STUMPF_WEG - 0.27)).clamp(0., 1.));
@@ -233,10 +251,17 @@ pub static GRENZEN: std::sync::Mutex<[f32; 4]> = std::sync::Mutex::new([WANDEL[0
 fn stufe(d: f32) -> usize {
     GRENZEN.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|&&g| d >= g).count()
 }
+/// The dead birches of the moor: the forms of the living ones, bare all the year.
+const TOT: usize = 18;
+/// Which kind of tree a form is of.
+fn art(form: usize) -> usize {
+    if form >= TOT { 2 } else { form / 3 }
+}
 /// What a tree wears at this time of the year: 0 leaves alone, 1 nothing, 2 leaves on their twigs, as long as one can see through them.
 /// `eigen`, 0 to 1: some are earlier than others. The times are those of `offen` and `welk` in baum.gdshaderinc.
 fn zustand(form: usize, jahr: f32, eigen: f32) -> usize {
     match laub(form) {
+        _ if form >= TOT => 1,
         true if !(0.010 + eigen * 0.006..0.736 + eigen * 0.012).contains(&jahr) => 1,
         true if !(0.125..0.655).contains(&jahr) => 2,
         _ => 0,
@@ -274,12 +299,12 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
     let mut z = Zufall(0x7a11e5);
     let mut gruppen: BTreeMap<(i32, i32, usize), Vec<Transform3D>> = BTreeMap::new();
     let schritt = 4.6;
-    let halb = crate::karte::weite(land) as f32 / 2.;
-    let zahl = (2. * (halb + 108.) / schritt) as i32;
+    let gegend = crate::karte::Gegend::von(land);
+    let zahl = ((gegend.n as f32 + 216.) / schritt) as i32;
     for j in 0..zahl {
         for i in 0..zahl {
-            let [x, v] = [i, j].map(|k| -108. - halb + k as f32 * schritt + z.zwischen(-1.7, 1.7));
-            let d = x.abs().max(v.abs()) - halb + 2.;
+            let [x, v] = [0, 1].map(|a| gegend.ecke[a] - 108. + [i, j][a] as f32 * schritt + z.zwischen(-1.7, 1.7));
+            let d = gegend.jenseits([x, v]) + 2.;
             if d < 0. || z.zahl() > wildnis(x + ferne, v) * 1.15 {
                 continue;
             }
@@ -331,7 +356,7 @@ impl Wald {
             let alle: Vec<_> = (0..18).flat_map(|i| (0..FORMEN_JE).map(move |s| (i, stufe(i, s)))).collect();
             let _ = FORMEN.set(crate::atem::viele(&alle, |&(i, s)| baum(i / 3, i % 3, s)));
         }
-        let holz: Vec<Vec<_>> = (0..18)
+        let mut holz: Vec<Vec<_>> = (0..18)
             .map(|i| {
                 (0..FORMEN_JE)
                     .map(|s| {
@@ -345,6 +370,7 @@ impl Wald {
                     .collect()
             })
             .collect();
+        holz.extend_from_within(6..9);
         let mut n = Netz::default();
         wurzelfuss(&mut n, 0.29, 0, Color::from_rgb(0.32, 0.21, 0.13), 0.7, 5, true);
         crate::atem::atme();
@@ -382,6 +408,7 @@ impl Wald {
     /// Trees stand in groups by square and form. Only where some have come or gone are they planted anew. Gives the places of those.
     fn gruppiere(&mut self, land: &Land, alle: &[&Baum]) -> Vec<[f32; 2]> {
         let schluessel = |o: [f32; 2]| o.map(f32::to_bits);
+        let weit = crate::karte::Gegend::von(land) != crate::karte::Gegend::TAL;
         let feld_von = |o: [f32; 2]| o.map(|v| (v / GRUPPE).floor() as i32);
         let wege = wohin(&self.stand, alle);
         let mut anders = vec![];
@@ -409,6 +436,8 @@ impl Wald {
                 let birke = (land.wesen.einfahrt.is_some() || land.tal == 0 && b.ort[0] > 18.) && b.form < 2 && land.y(b.ort) < 1.6 && i % 4 != 0;
                 let art = if birke { 2 } else { b.form as usize };
                 // Two of the three variants to a tile: half the draw calls, and turned as they are nobody sees it.
+                let ertrunken = weit && b.form == 2 && land.landstrich(b.ort) == regeln::orte::Landstrich::Moor && rauschen(b.ort[0] * 3.7, b.ort[1] * 3.7, 6154) > 0.54;
+                let art = if ertrunken { TOT / 3 } else { art };
                 art * 3 + ((x + 2 * z).rem_euclid(3) as usize + if i < land.baeume.len() { i % 2 } else { 0 }) % 3
             });
             self.formen.insert(schluessel(b.ort), (b.form, form));
@@ -479,7 +508,7 @@ impl Wald {
     /// As thick as the tree that stood on it, and cut where the axe went in.
     fn stumpf_lage(&self, land: &Land, b: &Baum) -> Transform3D {
         let (r, k) = mass(b.ort, b.wuchs, &self.adern);
-        let dick = crate::form::staerke(self.form(b) / 3, 0, 0.).1 / (0.29 * 1.27);
+        let dick = crate::form::staerke(art(self.form(b)), 0, 0.).1 / (0.29 * 1.27);
         Transform3D::new(Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_scale(Vector3::new(r * dick, k, r * dick)), ort(land, b.ort))
     }
     pub fn kronen(&self, welt: &regeln::Welt, mitte: [f32; 2], weit: f32) -> Vec<([f32; 2], f32, f32)> {
@@ -495,7 +524,7 @@ impl Wald {
     pub fn stamm(&self, land: &Land, b: &Baum, hoch: f32) -> (Vector3, f32) {
         let (r, k) = mass(b.ort, b.wuchs, &self.adern);
         let form = self.form(b);
-        let (m, dick) = crate::form::staerke(form / 3, form % 3, hoch / k);
+        let (m, dick) = crate::form::staerke(art(form), form % 3, hoch / k);
         (ort(land, b.ort) + (m * Vector3::new(r, k, r)).rotated(Vector3::UP, b.dreh), dick * r)
     }
     fn stuempfe(&mut self, land: &Land) {
@@ -546,9 +575,9 @@ impl Wald {
             knoten.iter_mut().for_each(|n| n.set_transform(Transform3D::new(t.basis * Basis::from_scale(Vector3::new(r, k, r)), t.origin)));
         }
     }
-    fn liegende_zeigen(&mut self, land: &Land, alle: &[&Baum], jahr: f32, auge: Vector3, dt: f32) {
+    fn liegende_zeigen(&mut self, land: &Land, alle: &Alle, jahr: f32, auge: Vector3, dt: f32) {
         let mut da = std::mem::take(&mut self.liegende);
-        for b in self.gefaellt.iter().map(|&i| alle[i]) {
+        for b in self.gefaellt.iter().map(|&i| alle.bei(i)) {
             let Some(zeit) = b.gefaellt.filter(|&t| t < 2.5 || b.arbeit > -45.) else { continue };
             let k = b.ort.map(f32::to_bits);
             let Some(&(_, form)) = self.formen.get(&k) else { continue };
@@ -576,7 +605,7 @@ impl Wald {
             l.ab += (soll - l.ab).clamp(0., dt * 0.55);
             let (_, hoch) = mass(b.ort, b.wuchs, &self.adern);
             // The first stroke bites where the crown begins.
-            let h = [9.3, 8.6, 10.2, 12.8, 14.0, 5.1][form / 3];
+            let h = [9.3, 8.6, 10.2, 12.8, 14.0, 5.1][art(form)];
             let frei = h * (0.24 * (l.ab * 9.).min(1.) + 0.86 * l.ab);
             let t = sturz(b, land, l.zeit, &self.adern);
             let fort = ((-b.arbeit - 10.) / 34.).clamp(0., 1.);
@@ -596,7 +625,7 @@ impl Wald {
         let land = &welt.land;
         let mut obst = std::mem::take(&mut self.obst);
         obst.zeige(welt, dt);
-        let alle: Vec<_> = land.baeume.iter().chain(obst.baeume()).collect();
+        let alle = Alle { wald: &land.baeume, obst: obst.baeume().collect() };
         self.stoff.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
         self.stoff.set_shader_parameter("strahl", &licht.strahl.to_variant());
         // Every tree near the eye is looked over in each picture, those further off in turn: nobody sees one of them grow a moment later.
@@ -611,10 +640,10 @@ impl Wald {
                 dran.push(*wo);
             }
         }
-        let gleich = |i: usize| self.stand[i].selbst(alle[i]);
+        let gleich = |i: usize| self.stand[i].selbst(alle.bei(i));
         let mut anders = vec![];
         if self.stand.len() != alle.len() || !dran.iter().flat_map(|w| self.felder[w].fern.values()).flat_map(|g| &g.nummern).all(|&i| gleich(i)) {
-            anders = self.gruppiere(land, &alle);
+            anders = self.gruppiere(land, &(0..alle.len()).map(|i| alle.bei(i)).collect::<Vec<_>>());
             dran = self.felder.keys().copied().collect();
         }
         for h in &mut self.berge {
@@ -631,7 +660,7 @@ impl Wald {
             // What has changed on them, for both ways they are drawn.
             let mut geaendert = BTreeSet::new();
             for &i in f.fern.values().flat_map(|g| &g.nummern) {
-                let (b, a) = (alle[i], &mut self.stand[i]);
+                let (b, a) = (alle.bei(i), &mut self.stand[i]);
                 let (alt, zeit) = (a.gefaellt.unwrap_or(-1.), b.gefaellt.unwrap_or(-1.));
                 if zeit > 0.5 && alt > 0.5 {
                     continue;

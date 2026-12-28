@@ -167,7 +167,8 @@ pub(super) fn steintor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             for y in [2., 4.55] {
                 rundum(w, X * 0., s * 0.7, r(y) - 0.01, |w| burg::bogen(w, Y * y, 0.13, 0.6, false));
             }
-            turm::kegel(w, Y * h, 1.03, if schlank { 2.7 } else { 2.1 }, Ziegel, DACHROT);
+            let (stoff, farbe) = w.deckung(Ziegel, DACHROT);
+            turm::kegel(w, Y * h, 1.03, if schlank { 2.7 } else { 2.1 }, stoff, farbe);
             let p = Y * (h + if schlank { 3. } else { 2.4 });
             w.pfahl(0.963, p, 1.2, 0.06);
             burg::wimpel(w, p + Y * 1.15, 1.1, if s < 0. { OXID } else { BLAU });

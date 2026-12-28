@@ -1,5 +1,6 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
 use crate::bauen::{Art::*, Bau, Betrieb};
+use crate::kalender::{self, ERNTE, JAHR, KOHL, ROGGEN, SAATSCHLUSS, SCHUR as SCHURTAG, WINTER};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Stelle, Tod, Was};
 use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -15,13 +16,11 @@ pub const LUST: f32 = 0.15;
 /// Loads of cabbage a garden bears in a year, and of wool a pasture.
 pub const BEET: u16 = 10;
 pub const SCHUR: u16 = 5;
-/// The day of the year on which the shears come out: the last of spring, in May.
-pub const SCHURTAG: u32 = 3;
 /// How long the wool is by the calendar, 1 on the morning of the shearing.
 fn schurlang(tag: u32) -> f32 {
-    match (tag + 16 - SCHURTAG) % 16 {
+    match (kalender::im_jahr(tag) + JAHR - SCHURTAG) % JAHR {
         0 => 1.,
-        n => (0.08 * n as f32).min(0.95),
+        n => (1.28 * n as f32 / JAHR as f32).min(0.95),
     }
 }
 /// The hours at which strangers arrive; small villages see them twice a day.
@@ -39,6 +38,8 @@ pub const JE_LAST: f32 = 4.;
 /// Loads of firewood for a family and a day in the middle of each season, and how cold a day without bites.
 pub const HEIZT: [f32; 4] = [0.75, 0.27, 0.8, 2.7];
 pub const BISS: [f32; 4] = [0.5, 0., 0.5, 1.];
+/// Days a new coat keeps warm.
+pub const TUCH: u32 = 2 * JAHR;
 /// Above this mood a family counts as glad.
 pub const FROH: f32 = 0.3;
 /// Loads of food there have to be for every family before a new one comes, in the warm and in the cold half of the year, in halves.
@@ -94,6 +95,8 @@ impl Grund {
             Grund::Fest | Grund::Stolz => (0.25, 0.),
             Grund::Eintoenig | Grund::KeinBier | Grund::KeinTuch | Grund::Matsch => (-0.1, 0.),
             Grund::Angst | Grund::Zank => (-0.2, 0.),
+            // By how much: see `steuerlaune`.
+            Grund::Steuer | Grund::Milde => (0., 1.),
         };
         fest + je * n
     }
@@ -113,7 +116,7 @@ impl Welt {
     }
     /// Loads of firewood that will be missing before spring if everybody goes on as today.
     pub fn holz_fehlt(&self) -> i32 {
-        let ende = 4. * JAHRESZEIT as f32;
+        let ende = JAHR as f32;
         let tage = ende * (1. - self.jahresgang());
         // The fires of a household from now to the first day of spring, a tenth of a day at a time.
         let n = (tage * 10.).ceil().max(1.);
@@ -180,7 +183,7 @@ impl Welt {
                 }
             }
             let h = &mut self.haushalte[i];
-            h.tuch = (h.tuch - 1. / (24. * 32.)).max(0.);
+            h.tuch = (h.tuch - 1. / (24. * TUCH as f32)).max(0.);
             h.glut = glut.max(0.);
             h.kalt = if glut > 0. { (h.kalt - TAUT / 24.).max(0.) } else { h.kalt + biss };
             if h.kalt >= 1. && self.jahreszeit() == 3 {
@@ -454,10 +457,11 @@ impl Welt {
         // A few families pack on the same day, but the last two hold out.
         let packen = self.haushalte.iter().filter(|h| h.gepackt == heute).count();
         let platz = packen < 1 + self.haushalte.len() / 4 && self.haushalte.iter().filter(|h| !h.koffer).count() > 2;
-        if (not >= FOLGEN[1] || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
+        let flieht = self.geht_wegen_steuer(&self.haushalte[i]);
+        if (not >= FOLGEN[1] || flieht || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
             (self.haushalte[i].koffer, self.haushalte[i].gepackt) = (true, heute);
             self.melde(Was::Koffer(name), ort);
-        } else if gut && koffer && !self.verlassen() {
+        } else if gut && koffer && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) {
             self.haushalte[i].koffer = false;
             self.melde(Was::Bleibt(name), ort);
         }
@@ -478,7 +482,7 @@ impl Welt {
     /// and never so many that the village dies of it.
     fn geht_aus_verdruss(&self, id: u32) -> bool {
         self.verlassen()
-            && self.tag() % crate::JAHRESZEIT == 1
+            && self.im_jahr() % JAHRESZEIT == 1
             && self.einwohner() > BLEIBEN
             && self.haushalte.iter().all(|h| !h.koffer)
             && self.haushalte.iter().filter(|h| !self.nur_kinder(h.id)).min_by(|a, b| a.laune.total_cmp(&b.laune)).is_some_and(|h| h.id == id)
@@ -499,6 +503,7 @@ impl Welt {
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
         let allein = self.allein();
+        let steuer = crate::steuer::steuerlaune(self.steuer.gefuehlt);
         let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32)
             + self.kirche().map_or(0., |b| b.kirchenglanz())
             + crate::meister::ZIERDE * self.geschmueckt().min(crate::meister::ZIERDEN) as f32;
@@ -534,7 +539,7 @@ impl Welt {
                 g.push(w(Grund::KeinBier, 1.));
             }
             // The coat is new for a season, warm for two years.
-            if h.tuch > 1. - crate::JAHRESZEIT as f32 / 32. {
+            if h.tuch > 1. - JAHRESZEIT as f32 / TUCH as f32 {
                 g.push(w(Grund::Tuch, 1.));
             } else if h.tuch <= 0. && leute >= 60 {
                 g.push(w(Grund::KeinTuch, 1.));
@@ -546,6 +551,9 @@ impl Welt {
             }
             if h.abgewiesen > crate::wunsch::ABSAGE.1 {
                 g.push(w(Grund::Abgewiesen, h.abgewiesen));
+            }
+            if steuer.abs() >= 0.02 {
+                g.push((if steuer < 0. { Grund::Steuer } else { Grund::Milde }, steuer));
             }
             if allein >= VERSTIMMT {
                 g.push(w(Grund::Allein, (allein / VERSTIMMT).min(6) as f32));
@@ -685,51 +693,52 @@ impl Welt {
     }
     /// Days until a fresh field can be sown; 0 while there is still time.
     pub fn saat_in(&self) -> u32 {
-        match self.tag() % 16 {
-            t @ 6..8 => 8 - t,
-            t @ 12.. => 16 - t,
+        match self.im_jahr() {
+            t if t > SAATSCHLUSS && t < ERNTE => ERNTE - t,
+            t @ WINTER.. => JAHR - t,
             _ => 0,
         }
     }
     /// The same for this field. One that has never borne anything has a day of grace: its fence was finished in the last afternoon,
     /// and a year's bread must not hang on an hour. It stands thinner for it.
     pub fn saat_fuer(&self, b: &Bau) -> u32 {
-        if self.tag() % 16 == 6 && b.garben == 0 { 0 } else { self.saat_in() }
+        if self.im_jahr() == SAATSCHLUSS + 1 && b.garben == 0 { 0 } else { self.saat_in() }
     }
     /// Days until what is sown now can be cut.
     pub fn ernte_in(&self) -> u32 {
-        match self.tag() % 16 {
-            t @ ..8 => 8 - t,
-            t => 16 + 6 - t,
+        match self.im_jahr() {
+            t @ ..ERNTE => ERNTE - t,
+            t => JAHR + ROGGEN - t,
         }
     }
     pub(crate) fn felder_wachsen(&mut self) {
-        let (j, tag) = (self.jahreszeit(), self.tag());
+        let (im, tag, winter) = (self.im_jahr(), self.tag(), self.jahreszeit() == 3);
         for b in &mut self.bauten {
             match b.art {
-                Acker if j < 2 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
+                Acker if im < ERNTE && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
-                Acker if j == 3 => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
-                Wohnhaus if j < 2 && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
-                Wohnhaus if j == 3 => (b.wuchs, b.reif) = (0., 0),
+                Acker if winter => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
+                Wohnhaus if im < KOHL && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
+                Wohnhaus if winter => (b.wuchs, b.reif) = (0., 0),
                 Weide => b.wuchs = b.wuchs.max(schurlang(tag)),
                 _ => {}
             }
         }
-        // Winter corn stands ripe in the middle of summer, all the rest on the first morning of autumn.
-        let (sommer, herbst) = (self.tag() % 16 == 6, self.tag() % 16 == 8);
-        if sommer || herbst {
+        if im == KOHL {
+            self.bauten.iter_mut().filter(|b| b.art == Wohnhaus).for_each(|b| b.reif = (BEET as f32 * b.wuchs + 0.3) as u16);
+        }
+        // Winter corn stands ripe in July, all the rest in August.
+        if im == ROGGEN || im == ERNTE {
             let garben: Vec<f32> = self.bauten.iter().map(|b| if b.art == Acker { self.garben(b.ort) } else { 0. }).collect();
             for (b, garben) in self.bauten.iter_mut().zip(garben) {
                 match b.art {
-                    Acker if b.reif == 0 && (herbst || b.wuchs > 0.95) => {
+                    Acker if b.reif == 0 && (im == ERNTE || b.wuchs > 0.95) => {
                         b.reif = (garben * b.wuchs + 0.3) as u16;
                         if b.reif > 0 {
                             b.garben = b.reif;
                             b.tenne = Some(Default::default());
                         }
                     }
-                    Wohnhaus if herbst => b.reif = (BEET as f32 * b.wuchs + 0.3) as u16,
                     _ => {}
                 }
             }
@@ -740,7 +749,7 @@ impl Welt {
             }
         }
         // Not before the nights are mild: nobody sends a naked sheep out into the last snow.
-        if tag % 16 == SCHURTAG {
+        if im == SCHURTAG {
             let bulle = self.vieh.bulle.as_ref().map(|b| b.weide);
             for b in self.bauten.iter_mut().filter(|b| b.art == Weide && b.fertig()) {
                 b.reif = if bulle == Some(b.id) { crate::bulle::WOLLE } else { SCHUR };
@@ -748,7 +757,7 @@ impl Welt {
         }
     }
     pub(crate) fn feldarbeit(&mut self, m: &mut Mensch, id: u32) {
-        let j = self.jahreszeit();
+        let waechst = self.im_jahr() < ERNTE;
         let Some(b) = self.bau_mut(id) else { return };
         b.geschirr -= 0.008;
         if b.reif > 0 {
@@ -768,7 +777,7 @@ impl Welt {
                 b.wuchs = 0.;
             }
             self.ertrag(m, id, w, 1);
-        } else if b.art == Acker && j < 2 {
+        } else if b.art == Acker && waechst {
             b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
             b.umgraben();
         } else if b.art == Acker {
@@ -782,7 +791,7 @@ impl Welt {
     pub fn wolle(&self, b: &Bau, nr: u32) -> f32 {
         match b.reif {
             // Bought in between, they bring their coat along.
-            0 => b.wuchs.max(if self.tag() % 16 == SCHURTAG { 0. } else { schurlang(self.tag()) }),
+            0 => b.wuchs.max(if self.im_jahr() == SCHURTAG { 0. } else { schurlang(self.tag()) }),
             n => (nr < n as u32 || nr as u16 >= SCHUR) as u32 as f32,
         }
     }
@@ -816,11 +825,10 @@ impl Welt {
     }
     /// Whether there is anything to dig, sow, weed or cut.
     pub(crate) fn acker_ruft(&self, b: &Bau) -> bool {
-        let j = self.jahreszeit();
         b.reif > 0
             || match b.wuchs {
                 w if w < 0.25 => self.saat_fuer(b) == 0,
-                w => j < 2 && w < 1.,
+                w => self.im_jahr() < ERNTE && w < 1.,
             }
     }
     // When the harvest begins, meet the first load instead of starting another job across the village.
@@ -929,9 +937,8 @@ impl Welt {
         if !b.hat_garten() {
             return false;
         }
-        let j = self.jahreszeit();
         let (stunde, tag) = (self.stunde(), self.tag());
-        let pflege = j < 2 && b.wuchs < 1. && (stunde as u32 + tag + m.id) % 5 == 0;
+        let pflege = self.im_jahr() < KOHL && b.wuchs < 1. && (stunde as u32 + tag + m.id) % 5 == 0;
         if !(b.reif > 0 && b.frei() > 1 || pflege) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == b.id))) {
             return false;
         }
@@ -944,7 +951,7 @@ impl Welt {
     // Coming and going
     /// Where the road leaves the valley.
     pub fn eingang(&self) -> Ort {
-        let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
+        let nah = |p: Ort| self.karte.nah_ort(p);
         nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {
@@ -989,6 +996,8 @@ impl Welt {
         }
         // Whoever still waits for a grave eats nothing, needs no fire and no roof.
         let da: Vec<u32> = self.leute.iter().filter(|m| m.tot.is_none()).map(|m| m.haushalt).collect();
+        // What the last of a family leaves behind belongs to everybody.
+        self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
     }
     /// The last of a family has left the valley on their own feet.
@@ -998,6 +1007,7 @@ impl Welt {
         }
         let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
         let h = self.haushalte.remove(i);
+        self.fremdes_geld(-h.beutel);
         if h.koffer {
             let ort = self.eingang();
             self.melde(Was::Wegzug(h.name), ort);
@@ -1011,19 +1021,29 @@ impl Welt {
     fn klein(&self) -> bool {
         self.rang < crate::wunsch::Rang::Dorf
     }
+    /// The first of these days on which a stranger's wagon comes, the last of them if none does.
+    fn zugtag(&self) -> bool {
+        let t = self.tag();
+        let ab = t - t % crate::markt::SPANNE;
+        let kommt = |t: u32| self.haendlertag(t) || t % crate::markt::SPANNE == crate::markt::SPANNE - 1;
+        kommt(t) && !(ab..t).any(kommt)
+    }
     fn platz_fuer_zuzug(&self) -> usize {
-        // The crowd comes along with the traders. One family finds its way on any day,
+        // The crowd comes along with a wagon, once in so many days. One family finds its way on any day,
         // to a small village one in the morning and one in the afternoon.
         let klein = self.klein();
-        if self.zuzug_scheut().is_some() {
+        if self.zuzug_scheut().is_some() || self.steuer_schreckt() <= 0. {
             return 0;
         }
         // Around the fire there is always room for one more tent, as long as they are few.
         let frei = self.leere_haeuser().max(self.platz_am_feuer() as usize);
-        if !self.markttag() {
+        if !self.zugtag() {
             return frei.min(1);
         }
         let froh = self.frohe();
+        if self.steuer_schreckt() < 0.5 {
+            return frei.min(1);
+        }
         // Whoever has a good word from the neighbours comes besides.
         let n = 1
             + self.herren.siedler.min(2) as usize
@@ -1069,7 +1089,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() || self.nacht() || h.gepackt > self.tag() {
+        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() && !self.steuer_verleidet(h) || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();

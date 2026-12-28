@@ -1,5 +1,7 @@
 //! Paints the map of a valley, beside the game.
+use super::landbild::{self, Dach};
 use super::*;
+use crate::wappen;
 
 /// The valley from above, painted from the rules.
 pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
@@ -21,9 +23,9 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         };
         if x.1 != st && !maler.malt {
             maler.malt = true;
-            let (partie, saat, land, haeuser, zeit) = (maler.partie, welt.saat, welt.land.clone(), daecher(welt), welt.jahreszeit());
+            let (partie, saat, land, haeuser, zeit, tuch) = (maler.partie, welt.saat, welt.land.clone(), daecher(welt), welt.jahreszeit(), wappen::farben(welt));
             std::thread::spawn(move || {
-                let d = im_jahr(male_karte(&land, &haeuser), zeit);
+                let d = blatt(&land, &haeuser, zeit, &tuch);
                 self::maler().bringt(partie, (saat, st, d));
                 KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
@@ -33,9 +35,12 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
 }
 fn kartenstempel(welt: &Welt) -> u64 {
     stempel(|h| {
-        (welt.stunde() as i32 / 3, welt.tag()).hash(h);
+        // Paths and clearings: in a valley one sees them grow, on a wide land only the season and what somebody did count.
+        let wann = if weit(&welt.land) { (0, welt.jahreszeit()) } else { (welt.stunde() as i32 / 3, welt.tag()) };
+        wann.hash(h);
+        (wappen::farben(welt), welt.land.orte.fundorte.iter().filter(|f| f.stand != regeln::orte::Fundstand::Verborgen).count()).hash(h);
         welt.bauten.iter().for_each(|b| (b.id, b.art as u32, b.ort.map(f32::to_bits)).hash(h));
-        welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
+        welt.land.gebiete.iter().for_each(|g| (g.eigen, g.herr, g.kenntnis).hash(h));
     })
 }
 thread_local! {
@@ -47,7 +52,14 @@ pub fn halte_bereit(welt: &Welt, d: &[u8]) {
 }
 /// The map of a village that is about to be built, for the curtain before it.
 pub fn karte_von(welt: &Welt) -> Vec<u8> {
-    im_jahr(male_karte(&welt.land, &daecher(welt)), welt.jahreszeit())
+    blatt(&welt.land, &daecher(welt), welt.jahreszeit(), &wappen::farben(welt))
+}
+/// The lands with other lords in them have a sheet of their own kind.
+pub(super) fn weit(l: &regeln::Land) -> bool {
+    !l.orte.sitze.is_empty()
+}
+fn blatt(l: &regeln::Land, haeuser: &[Dach], zeit: u32, tuch: &[[u8; 3]]) -> Vec<u8> {
+    if weit(l) { mit_stufen(&landbild::male(l, haeuser, tuch, zeit), l.n()) } else { im_jahr(male_karte(l, haeuser), zeit) }
 }
 /// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
 fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
@@ -101,10 +113,15 @@ static KARTENSTAND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 pub(super) fn kartenstand() -> u32 {
     KARTENSTAND.load(std::sync::atomic::Ordering::Relaxed)
 }
-/// Side of the painted map in points, three for each field.
-const KARTENSEITE: i32 = regeln::land::N as i32 * 3;
+/// Points to a field: three in a valley. A wide land gets fewer: no sheet is so big that one could see more, and hanging up a new map must not
+/// cost a picture.
+fn feinheit(n: usize) -> f32 {
+    (1024. / n as f32).min(3.)
+}
 pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
-    let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
+    // With all its smaller sizes it takes a third more than by itself.
+    let seite = (d.len() as f32 / 4. * 0.75).sqrt().round() as i32;
+    let b = Image::create_from_data(seite, seite, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
 #[derive(Clone)]
@@ -177,14 +194,17 @@ fn male_fernes_tal(saat: u64) -> FernesTal {
 pub(super) fn fernes_tal(saat: u64) -> Option<FernesTal> {
     ferne().fertig.iter().find(|x| x.0 == saat).map(|x| x.1.clone())
 }
-/// What people have put up, as dots: where, how big, which colour.
-type Dach = (Ort, f32, [f32; 3]);
 fn daecher(w: &Welt) -> Vec<Dach> {
-    let haus = w.bauten.iter().filter(|b| !b.zeltlager).map(|b| match b.art {
-        Art::Burg => (b.ort, 21., [138., 128., 118.]),
-        a if a.reihe() => (b.ort, 3., [150., 140., 128.]),
-        _ => (b.ort, 7.5, [190., 88., 56.]),
-    });
+    let haus = w
+        .bauten
+        .iter()
+        .chain(w.fremde_bauten().filter(|b| b.art != Art::Burg && w.land.gebiete[w.land.gebiet(b.ort)].kenntnis == regeln::orte::Kenntnis::Erkundet))
+        .filter(|b| !b.zeltlager)
+        .map(|b| match b.art {
+            Art::Burg => (b.ort, 21., [138., 128., 118.]),
+            a if a.reihe() => (b.ort, 3., [150., 140., 128.]),
+            _ => (b.ort, 7.5, [190., 88., 56.]),
+        });
     // A camp is a few tents around a fire.
     haus.chain(w.zelte().iter().map(|z| (z.ort, 6.5, [236., 214., 172.])))
         .chain(w.schlafplatz().map(|z| (z.0, 7.5, [204., 74., 52.])))
@@ -192,7 +212,11 @@ fn daecher(w: &Welt) -> Vec<Dach> {
         .collect()
 }
 fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
-    let n = regeln::land::N;
+    let gegend = Gegend::von(l);
+    let n = gegend.n;
+    let gebiet: Vec<_> = (0..n * n).map(|i| l.gebiet(gegend.ort(i)) as u16).collect();
+    // As thin as a pen on either sheet.
+    let strich = (n / 256).max(1);
     let mut d = vec![[0u8; 3]; n * n];
     use regeln::tal::Talart::*;
     let (wiese, wasser) = match l.talart() {
@@ -202,7 +226,7 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
         _ => ([166., 178., 110.], [92., 140., 156.]),
     };
     for (i, p) in d.iter_mut().enumerate() {
-        let o = regeln::Land::ort(i);
+        let o = gegend.ort(i);
         let (y, r) = (l.y(o), l.y([o[0] + 1.5, o[1] + 1.5]));
         let licht = 1. + (y - r) * 0.28;
         let c = if l.furt(o) {
@@ -218,11 +242,12 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
         } else {
             wiese
         };
-        let g = l.gebiet(o);
-        let rand = y >= 0. && [[1., 0.], [0., 1.]].iter().any(|d| l.gebiet([o[0] + d[0], o[1] + d[1]]) != g);
+        let g = gebiet[i];
+        let daneben = [i % n + strich < n, i / n + strich < n];
+        let rand = y >= 0. && (daneben[0] && gebiet[i + strich] != g || daneben[1] && gebiet[i + strich * n] != g);
         let f = if rand {
             0.55
-        } else if l.gebiete[g].eigen {
+        } else if l.gebiete[g as usize].eigen {
             1.06
         } else {
             0.8
@@ -230,12 +255,12 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
         *p = c.map(|x: f32| (x * f).clamp(0., 255.) as u8);
     }
     // The ground is drawn soft, trees and roofs on top of it round and sharp.
-    const G: usize = 3;
-    let seite = KARTENSEITE;
+    let fein = feinheit(n);
+    let seite = (n as f32 * fein) as i32;
     let feld = |i: i32, j: i32| d[(j.clamp(0, n as i32 - 1) as usize) * n + i.clamp(0, n as i32 - 1) as usize];
     let mut weich = vec![0u8; (seite * seite * 3) as usize];
     for (k, p) in weich.chunks_exact_mut(3).enumerate() {
-        let (x, y) = (((k as i32 % seite) as f32 + 0.5) / G as f32 - 0.5, ((k as i32 / seite) as f32 + 0.5) / G as f32 - 0.5);
+        let (x, y) = (((k as i32 % seite) as f32 + 0.5) / fein - 0.5, ((k as i32 / seite) as f32 + 0.5) / fein - 0.5);
         let (i, j) = (x.floor(), y.floor());
         let (u, v) = (x - i, y - j);
         let e = [feld(i as i32, j as i32), feld(i as i32 + 1, j as i32), feld(i as i32, j as i32 + 1), feld(i as i32 + 1, j as i32 + 1)];
@@ -246,7 +271,7 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
     }
     let mut d = weich;
     let mut punkt = |o: Ort, c: [f32; 3], r: f32| {
-        let (x, y) = ((o[0] + n as f32 / 2.) * G as f32, (o[1] + n as f32 / 2.) * G as f32);
+        let ([x, y], r) = (gegend.auf_der_karte(o).map(|v| v * seite as f32), r * fein / 3.);
         let w = r.ceil() as i32 + 1;
         for j in (y as i32 - w).max(0)..(y as i32 + w + 1).min(seite) {
             for i in (x as i32 - w).max(0)..(x as i32 + w + 1).min(seite) {

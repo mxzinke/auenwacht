@@ -15,6 +15,8 @@ varying float seehoehe;
 varying float tief;
 varying flat float krone;
 varying flat float reif;
+// The ground under a bank of mist over the moor, below zero for all others.
+varying flat float moor;
 // What lanterns and fires throw on a drop.
 varying vec3 schein;
 vec3 beschienen(vec3 p) {
@@ -28,6 +30,7 @@ void vertex() {
     vec3 hoch=INV_VIEW_MATRIX[1].xyz;
     vec2 uv=UV-.5;
     krone=0.;
+    moor=-1.;
     schein=vec3(0.);
     reif=0.;
     if (art==0) {
@@ -136,14 +139,16 @@ void vertex() {
         float t=fract(TIME*.017+k*7.);
         p.xz+=wind*(t-.5)*26.+vec2(cos(k*39.+TIME*.10),sin(k*49.+TIME*.13))*1.8;
         krone=k;
+        float flach=step(1.5,MODEL_MATRIX[0].x);
+        if (flach>.5) moor=boden;
         float d=distance(CAMERA_POSITION_WORLD,p);
-        float ferne=smoothstep(4.,15.,d)*(1.-smoothstep(68.,100.,d));
+        float ferne=smoothstep(4.,15.,d)*(1.-smoothstep(mix(68.,150.,flach),mix(100.,210.,flach),d));
         float sonne=smoothstep(.35,.99,dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz));
-        p+=rechts*uv.x*(15.+k*12.)+hoch*uv.y*(7.+k*4.)+vec3(0.,1.6,0.);
-        float mulde=1.-.52*smoothstep(1.38,4.,boden);
+        p+=rechts*uv.x*(15.+k*12.)+hoch*uv.y*mix(7.+k*4.,3.6+k*2.,flach)+vec3(0.,mix(1.6,.7,flach),0.);
+        float mulde=1.-.52*smoothstep(1.38,4.,boden)*(1.-flach);
         float abend=smoothstep(.01,.49,-sonnenlicht.x);
         // From above one looks through the thin layer, only along the ground it gathers.
-        ferne*=mix(1.,.22,smoothstep(.30,.72,INV_VIEW_MATRIX[2].y));
+        ferne*=mix(1.+.9*flach,mix(.22,1.5,flach),smoothstep(.30,.72,INV_VIEW_MATRIX[2].y));
         vec3 streu=mix(vec3(.66,.74,.80),vec3(1.,.72,.44),sonne);
         farbe=vec4(mix(streu,vec3(1.,.70,.46),abend),.17*tau*ferne*mulde*smoothstep(0.,.25,t)*smoothstep(1.,.75,t)*(.65+.35*k));
     }
@@ -185,7 +190,7 @@ void fragment(){
         // Pale as milk, never the blue of the lake, or the lake seems to stand on the shore.
         ALBEDO=farbe.rgb*mix(vec3(.20,.24,.29),vec3(1.),tageslicht);
         vec3 grund=(INV_VIEW_MATRIX*vec4(q,1.)).xyz;
-        ALPHA*=mix(1.,.45,smoothstep(.05,.7,grund.y));
+        ALPHA*=mix(1.,.45,smoothstep(.05,.7,grund.y-max(moor,0.)));
         float weg=tief-q.z;
         ALPHA*=smoothstep(.0,1.5,seehoehe)*(.17+1.12*schicht)*smoothstep(0.,5.,weg);
     }

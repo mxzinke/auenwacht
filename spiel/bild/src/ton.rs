@@ -5,6 +5,7 @@ use crate::leute::Schlag;
 
 use godot::classes::*;
 use godot::prelude::*;
+use regeln::kalender::um;
 use regeln::natur::kurve;
 use regeln::{Art, Welt};
 use serde::Deserialize;
@@ -446,7 +447,7 @@ impl Ton {
                 "hammer" => ("hammer", 0.7),
                 "amboss" | "amboss_matt" => ("anvil", 0.55),
                 "stein" => ("stone", 0.4),
-                "fels" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
+                "fels" | "abbruch" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
                 "balg" => ("bellows", 0.45),
                 "zisch" => ("quench", 0.6),
                 "loescht" => ("quench", 0.9),
@@ -506,7 +507,7 @@ impl Ton {
         let frueh = (1. - ((h - auf - 0.7) / 1.6).abs()).clamp(0., 1.);
         let hoch = ((b.weit - 12.) / 90.).clamp(0., 1.);
         let j = welt.jahreszeit() as usize;
-        let tag = regeln::natur::jahrestag(welt.uhr());
+        let gang = welt.jahresgang();
         let wald = (welt.land.baeume.iter().filter(|x| regeln::abstand(x.ort, [b.x, b.z]) < 26.).count() as f32 / 40.).min(1.);
         let wasser = (0..16).filter(|k| welt.land.nass([b.x + 18. * (*k as f32 * 0.39).sin(), b.z + 18. * (*k as f32 * 0.39).cos()])).count() as f32 / 16.;
         // A brook is heard before it is seen, but only close by.
@@ -558,7 +559,7 @@ impl Ton {
             let (w, r) = (self.zufall() * 6.28, 22. + 20. * self.zufall());
             let ort = Vector3::new(b.x + r * w.sin(), 9., b.z + r * w.cos());
             let ruf = if nacht > 0.7 {
-                if (2. ..5.).contains(&tag) && z < 0.4 {
+                if (um(4, 16)..um(6, 10)).contains(&gang) && z < 0.4 {
                     "nightingale"
                 } else if j == 3 && z < if heult { 0.75 } else { 0.2 } {
                     "howl"
@@ -573,7 +574,7 @@ impl Ton {
                     (_, 3) => "woodpecker",
                     // Nobody sings in the rain.
                     _ if wetter.regen > 0.4 => "crow",
-                    (_, 0 | 1) if tag < 6. => "blackbird",
+                    (_, 0 | 1) if gang < um(7, 16) => "blackbird",
                     _ => "songbird",
                 }
             };
@@ -601,7 +602,7 @@ impl Ton {
             // The market is opened and closed by a bell: whoever is at the rope of the tower rings it, that one sounds as it swings.
             // Else the church strikes, else the small one on the market, which stands there only as long as there is no bigger one.
             let turm = welt.glockenlaeuter().is_some();
-            let markt = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && welt.markttag() && matches!(self.stunde, 8 | 17)).filter(|_| !turm);
+            let markt = welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && matches!(self.stunde, 8 | 17)).filter(|_| !turm);
             if let Some(m) = markt {
                 let kirche = welt.kirche().filter(|b| b.fertig()).map(|b| (b.welt([0., 7.6]), 12., 1.));
                 if let Some((o, y, laut)) = kirche.or_else(|| (!welt.hat(Art::Glockenturm)).then(|| (m.welt([7.8, -7.6]), 3., 0.7))) {

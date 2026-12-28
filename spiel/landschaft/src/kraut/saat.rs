@@ -3,8 +3,10 @@
 use super::*;
 use crate::{
     boden::{abdunkeln, rinne, wald},
-    karte::{kachel, weite},
+    karte::Gegend,
+    strich::{Tuempel, WASSER},
 };
+use regeln::orte::Landstrich;
 use std::{collections::HashMap, sync::Arc};
 
 /// Under way, see `hole`.
@@ -20,8 +22,22 @@ pub(super) struct Ernte {
 }
 /// Metres to a square of blades.
 pub(super) const QUADRAT: f32 = 16.;
+/// The brooks as far as they touch one square: a wide land has thousands of points along them, and every throw asks.
+struct Baeche(Vec<[f32; 4]>);
+impl Baeche {
+    /// `rand`: the most anybody will ask for.
+    fn neu(land: &Land, ecke: [f32; 2], rand: f32) -> Self {
+        let nah = |q: &&[f32; 4]| [0, 1].iter().all(|&a| q[a] > ecke[a] - q[3] - rand && q[a] < ecke[a] + QUADRAT + q[3] + rand);
+        Self(land.laeufe.iter().flatten().filter(nah).copied().collect())
+    }
+    /// The same as `Land::am_bach`.
+    fn am(&self, p: [f32; 2], rand: f32) -> bool {
+        self.0.iter().any(|q| (q[0] - p[0]).abs() < q[3] + rand && (q[1] - p[1]).abs() < q[3] + rand && regeln::abstand([q[0], q[1]], p) < q[3] + rand)
+    }
+}
 /// All blades of the square at this corner.
-pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8]) -> Vec<Transform3D> {
+pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8], tuempel: &Tuempel) -> Vec<Transform3D> {
+    let g = Gegend::von(land);
     let bach = crate::boden::hat_bach(land);
     let mut orte = vec![];
     for _ in 0..1500 {
@@ -29,11 +45,20 @@ pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8])
         // Tussocks stand together, between them the grass is short.
         let horst = ((rauschen(p[0] / 2.3, p[1] / 2.3, 9107) - 0.5) * 4.).clamp(0., 1.);
         let pos = ort(land, p);
-        if pos.y > 0.62 && !land.ist_fels(p) && wald(daten, p) < 0.5 && !(bach && (rinne(daten, p) || land.im_bach(p))) {
+        if pos.y > 0.62 && !land.ist_fels(p) && wald(g, daten, p) < 0.5 && !(bach && (rinne(g, daten, p) || land.im_bach(p))) && tuempel.bei(p) < WASSER {
             orte.push(halm(pos, z.zahl() * TAU, z.zwischen(0.95, 1.5) + 0.5 * horst, z.zwischen(0.8, 1.3) + 0.85 * horst));
         }
     }
     orte
+}
+/// The bushes of the country: junipers stand like columns, on the heath and the high pastures everything cowers. None is wider than the rules know it.
+fn gestalt(s: Landstrich, k: f32, hoch: f32) -> (f32, f32) {
+    match s {
+        Landstrich::Wacholder => (0.56 * k, 3.7 * hoch),
+        Landstrich::Heide => (0.9 * k, 0.62 * hoch),
+        Landstrich::Hochalm | Landstrich::Karst => (0.8 * k, 0.7 * hoch),
+        _ => (k, hoch),
+    }
 }
 /// What grew in one square.
 struct Quadrat {
@@ -47,10 +72,16 @@ struct Grund<'a> {
     daten: &'a [u8],
     gruen: &'a [u8],
     lager: Vec<[f32; 2]>,
+    tuempel: &'a Tuempel,
     bach: bool,
     geroell: bool,
     /// The trees by squares of eight metres.
     staemme: HashMap<[i32; 2], Vec<[f32; 2]>>,
+    /// The bushes by the squares they are sown in, in their old order.
+    buesche: HashMap<[i32; 2], Vec<&'a regeln::dickicht::Busch>>,
+}
+fn quadrat_von(p: [f32; 2]) -> [i32; 2] {
+    p.map(|v| (v / QUADRAT).floor() as i32)
 }
 fn acht(p: [f32; 2]) -> [i32; 2] {
     p.map(|v| (v / 8.).floor() as i32)
@@ -80,7 +111,7 @@ pub(super) fn saee(land: &Land, mitte: Vector3, sorten: &[Sorte]) -> Gesaet {
     let bunt = sorten.iter().any(|s| s.0 != 0);
     let zahlen = if bunt { 16 } else { 12 };
     let mut daten = Vec::with_capacity(zahl * zahlen);
-    let (n, mut kacheln) = (weite(land), Kacheln::new());
+    let (g, mut kacheln) = (Gegend::von(land), Kacheln::new());
     for (bild, orte) in sorten {
         for o in *orte {
             for j in 0..3 {
@@ -90,7 +121,7 @@ pub(super) fn saee(land: &Land, mitte: Vector3, sorten: &[Sorte]) -> Gesaet {
             if bunt {
                 daten.extend([*bild as f32, 0., 0., 0.]);
             }
-            kacheln.extend(kachel(n, [o.origin.x, o.origin.z]));
+            kacheln.extend(g.kachel([o.origin.x, o.origin.z]));
         }
     }
     Gesaet { mitte, zahlen, kacheln, daten }
@@ -123,16 +154,19 @@ impl Grund<'_> {
         (0..9).filter_map(da).flatten().any(|&b| regeln::abstand(b, p) < weit)
     }
     fn quadrat(&self, [x, v]: [f32; 2], z: &mut Zufall) -> Quadrat {
-        let (land, daten) = (self.land, self.daten);
+        let (land, daten, g) = (self.land, self.daten, Gegend::von(self.land));
         let (mut orte, mut schatten): ([Vec<Transform3D>; ARTEN], _) = (Default::default(), vec![]);
+        let baeche = Baeche::neu(land, [x, v], 1.);
         for _ in 0..490 {
             let p = [x + z.zahl() * 16., v + z.zahl() * 16.];
             let mut pos = ort(land, p);
             let y = pos.y;
             let insel = rauschen(p[0] * 0.28, p[1] * 0.28, 417);
             let wurf = z.zahl();
-            let wald = wald(daten, p);
-            let [blume, hoch] = wild(land, p);
+            let wald = wald(g, daten, p);
+            let [blume, hoch, platte] = wild(land, p);
+            let nass = self.tuempel.bei(p);
+            let trift = if nass > 0. { rauschen(p[0] / 6.5, p[1] / 6.5, 420) } else { 0. };
             let (art, k) = if y < -0.40 {
                 // Whole carpets of lilies in a sheltered corner, and a boulder that once rolled down the bank.
                 if y > -0.75 && rauschen(p[0] / 6., p[1] / 6., 419) > 0.62 && wurf > 0.985 && self.frei(p) {
@@ -179,8 +213,18 @@ impl Grund<'_> {
                 } else {
                     continue;
                 }
+            } else if nass > WASSER {
+                // Rushes stand in the shallow of a pool, further in the water is black and bare.
+                if nass < WASSER + 0.12 && trift > 0.45 && wurf < 0.6 {
+                    (SCHILF, z.zwischen(0.38, 0.62))
+                } else {
+                    continue;
+                }
+            } else if nass > 0.08 && trift > 0.52 && wurf < 0.30 {
+                // Around it tussocks of them, and cotton grass in whole drifts.
+                if trift > 0.60 || nass < WASSER - 0.2 { (RISPEN, z.zwischen(0.30, 0.62)) } else { (SCHILF, z.zwischen(0.34, 0.62)) }
             // What has leaves keeps its whole width out of the water.
-            } else if self.bach && (rinne(daten, p) || land.am_bach(p, 0.6)) {
+            } else if self.bach && (rinne(g, daten, p) || baeche.am(p, 0.6)) {
                 if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
             } else if wald > 0.45 {
                 if wurf < 0.003 && land.steil(p) < 0.19 {
@@ -198,6 +242,13 @@ impl Grund<'_> {
                     continue;
                 }
                 (FARN, z.zwischen(0.6, 1.1))
+            } else if platte > 0.3 && wurf < 0.07 {
+                // Between the slabs lie what the frost has split off, now and then a block, and tufts in the clefts.
+                match wurf {
+                    ..0.006 => (if insel > 0.5 { FELS } else { BLOCK }, z.zwischen(0.5, 1.5)),
+                    ..0.04 => (STEIN, z.zwischen(0.15, 0.7)),
+                    _ => (GRAS, z.zwischen(0.35, 0.7)),
+                }
             } else if wurf < 0.0018 && insel > 0.55 {
                 (if insel > 0.68 { FELS } else { BLOCK }, z.zwischen(0.7, 1.7))
             } else if self.geroell && y > 4. && wurf < 0.02 && insel > 0.37 {
@@ -274,8 +325,9 @@ impl Grund<'_> {
                 schatten.push((q, k * 1.25, 0.6));
             }
         }
-        for b in land.buesche.iter().filter(|b| b.0[0] >= x && b.0[0] < x + 16. && b.0[1] >= v && b.0[1] < v + 16.) {
-            let &regeln::dickicht::Busch(p, k, hoch, dreh) = b;
+        for b in self.buesche.get(&quadrat_von([x, v])).into_iter().flatten() {
+            let &&regeln::dickicht::Busch(p, k, hoch, dreh) = b;
+            let (k, hoch) = if g == Gegend::TAL { (k, hoch) } else { gestalt(land.landstrich(p), k, hoch) };
             orte[BUSCH].push(halm(ort(land, p), dreh, k, k * hoch));
             schatten.push((ort(land, p), k * 1.1, 0.56));
         }
@@ -291,18 +343,33 @@ impl Ernte {
     fn neu(land: &Land, adern: &[[f32; 2]], daten: &[u8], mut schatten: Arc<Vec<u8>>, gruen: &[u8]) -> Self {
         let mut staemme = HashMap::<_, Vec<_>>::new();
         land.baeume.iter().for_each(|b| staemme.entry(acht(b.ort)).or_default().push(b.ort));
+        let mut buesche = HashMap::<_, Vec<_>>::new();
+        land.buesche.iter().for_each(|b| buesche.entry(quadrat_von(b.0)).or_default().push(b));
         let geroell = land.talart() == regeln::tal::Talart::Steingrund;
-        let grund = Grund { land, daten, gruen, lager: land.gebiete.iter().filter_map(|g| g.lager).collect(), bach: crate::boden::hat_bach(land), geroell, staemme };
-        let n = weite(land);
+        let tuempel = Tuempel::neu(land);
+        let grund = Grund {
+            tuempel: &tuempel,
+            land,
+            daten,
+            gruen,
+            lager: land.gebiete.iter().filter_map(|g| g.lager).collect(),
+            bach: crate::boden::hat_bach(land),
+            geroell,
+            buesche,
+            staemme,
+        };
+        let g = Gegend::von(land);
+        let n = g.n;
         let zahl = n / QUADRAT as usize;
-        let ecke = |k: usize| [k / zahl, k % zahl].map(|i| i as f32 * QUADRAT - n as f32 / 2.);
+        // The columns run along z, as they always have: the dice are thrown in this order.
+        let ecke = |k: usize| [0, 1].map(|a| [k / zahl, k % zahl][a] as f32 * QUADRAT + g.ecke[a]);
         let mut z = Zufall(0x82e713fee14177);
         let mut quadrate = vec![];
-        if n == 256 {
+        if g == Gegend::TAL {
             // One pair of dice for all of it, as ever: nothing in a known valley moves.
             for k in 0..zahl * zahl {
                 let samen = Zufall(z.0);
-                halme(ecke(k), &mut z, land, daten);
+                halme(ecke(k), &mut z, land, daten, &tuempel);
                 quadrate.push((samen, grund.quadrat(ecke(k), &mut z)));
             }
         } else {
@@ -311,7 +378,10 @@ impl Ernte {
             let alle: Vec<_> = (0..zahl * zahl).collect();
             let haende = std::thread::available_parallelism().map_or(2, |k| k.get() / 2).clamp(1, 6);
             std::thread::scope(|s| {
-                let faeden: Vec<_> = alle.chunks(alle.len().div_ceil(haende)).map(|teil| s.spawn(|| teil.iter().map(|&k| (eigen(!k), grund.quadrat(ecke(k), &mut eigen(k)))).collect::<Vec<_>>())).collect();
+                let faeden: Vec<_> = alle
+                    .chunks(alle.len().div_ceil(haende))
+                    .map(|teil| s.spawn(|| teil.iter().map(|&k| (eigen(!k), grund.quadrat(ecke(k), &mut eigen(k)))).collect::<Vec<_>>()))
+                    .collect();
                 faeden.into_iter().for_each(|f| quadrate.extend(f.join().unwrap_or_else(|e| std::panic::resume_unwind(e))));
             });
         }
@@ -320,7 +390,7 @@ impl Ernte {
         let mut samen = vec![];
         for (k, (s, mut q)) in quadrate.into_iter().enumerate() {
             samen.push((ecke(k), s));
-            q.schatten.iter().for_each(|&(o, weit, stark)| abdunkeln(&mut schatten, o, weit, stark));
+            q.schatten.iter().for_each(|&(o, weit, stark)| abdunkeln(g, &mut schatten, o, weit, stark));
             let [a, b] = [k / zahl, k % zahl].map(|i| i / 2);
             for (alle, neu) in gross[a * breit + b].iter_mut().zip(&mut q.orte) {
                 alle.append(neu);
@@ -328,8 +398,7 @@ impl Ernte {
         }
         let mut arten = vec![];
         for (i, orte) in gross.iter().enumerate() {
-            let [x, v] = [i / breit, i % breit].map(|k| (k as f32 + 0.5) * KACHEL - n as f32 / 2.);
-            let mitte = ort(land, [x, v]);
+            let mitte = ort(land, [0, 1].map(|a| ([i / breit, i % breit][a] as f32 + 0.5) * KACHEL + g.ecke[a]));
             arten.push((WIESE, 101., saee(land, mitte, &wiese(orte))));
             for (a, bis) in [(FELS, 271.), (BLOCK, 271.), (BUSCH, BUSCH_NAH), (SCHILF, 201.), (SEEROSE, 201.), (STEIN, 96.), (FARN, 89.), (HOLZ, 89.)] {
                 arten.push((a, bis, saee(land, mitte, &[(0, &orte[a])])));
@@ -353,5 +422,30 @@ impl Ernte {
             haufen.push(saee(land, mitte, &[(0, &brocken)]));
         }
         Self { halme: samen, gross: arten, adern: haufen, schatten }
+    }
+}
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    #[test]
+    fn vorsortiert_waechst_dasselbe() {
+        // The first small valley with brooks of its own, a wide land takes minutes to throw.
+        let welt = (5000..5040).map(Welt::neu).find(|w| w.land.laeufe.iter().flatten().count() > 200).unwrap();
+        let land = &welt.land;
+        let (mut z, mut nass) = (Zufall(77), 0);
+        let innen = |ecke: [f32; 2], p: [f32; 2]| [0, 1].iter().all(|&a| p[a] >= ecke[a] && p[a] < ecke[a] + QUADRAT);
+        // Around the brooks, where it matters.
+        for q in land.laeufe.iter().flatten().step_by(3) {
+            let ecke = quadrat_von([q[0] + z.zwischen(-6., 6.), q[1] + z.zwischen(-6., 6.)]).map(|k| k as f32 * QUADRAT);
+            let baeche = Baeche::neu(land, ecke, 1.);
+            for _ in 0..24 {
+                let p = [ecke[0] + z.zahl() * QUADRAT, ecke[1] + z.zahl() * QUADRAT];
+                assert_eq!(baeche.am(p, 0.6), land.am_bach(p, 0.6), "{p:?}");
+                nass += baeche.am(p, 0.6) as usize;
+            }
+        }
+        assert!(nass > 50);
+        assert!(land.buesche.iter().all(|b| innen(quadrat_von(b.0).map(|k| k as f32 * QUADRAT), b.0)));
     }
 }

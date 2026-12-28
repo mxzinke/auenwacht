@@ -1,6 +1,6 @@
 //! cargo run --release --example geld -- [days] [seeds] [first seed]
 //! Where the thalers come from and where they go, season by season, and when each of the big things was on offer,
-//! could be paid, was begun and stood. EINFACH=1 the plain stand-in, TAUB=1 who does not save when Wendelin names something, FADEN=n threads (6), ABENDE=1 one line a day.
+//! could be paid, was begun and stood. EINFACH=1 the plain stand-in, SATZ=n per cent of tax, FADEN=n threads (6), ABENDE=1 one line a day.
 #[path = "../tests/hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
@@ -30,7 +30,7 @@ struct Lauf {
     /// On market days at three: loads left over that nobody pays for, and thalers the dealers take home again.
     uebrig: Vec<[i32; 3]>,
     /// Heads, guards, what the next pay day takes, purse, idle hands, suppers in store for each head.
-    stand: Vec<[i32; 6]>,
+    stand: Vec<[i32; 9]>,
     bauten: Vec<(Art, Daten)>,
     bulle: Daten,
     kirchweih: Vec<f32>,
@@ -45,7 +45,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
     s.tuechtig = std::env::var_os("EINFACH").is_none();
-    s.hoert = std::env::var_os("TAUB").is_none();
+    s.satz = std::env::var("SATZ").ok().and_then(|x| x.parse().ok());
     let abende = std::env::var_os("ABENDE").is_some();
     let mut l = Lauf {
         saat,
@@ -68,7 +68,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
     let (mut lehrt, mut gestern) = (vec![], [0; WAREN]);
     while w.tag() < tage {
         w.schritt();
-        let woche = (w.tag() / JAHRESZEIT) as usize;
+        let woche = (w.tag() / kalender::RUNDE) as usize;
         if woche >= l.verkauft.len() {
             l.verkauft.push(Default::default());
             l.gekauft.push(Default::default());
@@ -147,7 +147,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
         if w.kirche().is_some_and(|b| b.stufe as usize > l.kirche.len()) {
             l.kirche.push(jetzt);
         }
-        if h == 15 && w.markttag() {
+        if h == 15 {
             for h in &w.haendler {
                 l.uebrig[woche][0] += h.taler;
                 for &x in h.gast.will() {
@@ -188,15 +188,17 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
             }
             if abende {
                 lehrt.push(format!(
-                    "{saat:>3} T{:>2} {:?} L{} frei {} W{} Kasse {} Zahltag in {} kostet {} | {:?} | {} | {}",
+                    "{saat:>3} T{:>2} {:?} L{} frei {} W{} Kasse {} Beutel {} Kasten {} leer {} hält {:?} | {:?} | {} | {}",
                     w.tag(),
                     w.rang,
                     w.einwohner(),
                     w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count(),
                     w.dorf().filter(|m| w.ist_wache(m)).count(),
                     w.taler,
-                    w.zahltag_in(),
-                    if w.zahlt_sold() { w.sold_gesamt() + w.unterhalt() } else { 0 },
+                    w.volksvermoegen(),
+                    w.steuer.kasten / steuer::PFENNIG,
+                    w.leere_haeuser(),
+                    w.zuzug_haelt().map(|h| h.grund()),
                     w.woche(),
                     Ware::ALLE.iter().filter(|&&x| w.bestand(x) > 0).map(|&x| format!("{} {}", x.name(), w.bestand(x))).collect::<Vec<_>>().join(", "),
                     w.bauten.iter().filter(|b| !b.fertig() && !b.art.wehr()).map(|b| format!("{:?}", b.art)).collect::<Vec<_>>().join(",")
@@ -224,7 +226,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
                 lehrt.push(format!("      {} | heute gemacht: {}", zahl.join(", "), neu.join(", ")));
             }
         }
-        if h == 23 && w.tag() % JAHRESZEIT == JAHRESZEIT - 1 {
+        if h == 23 && w.tag() % kalender::RUNDE == kalender::RUNDE - 1 {
             l.posten.push(w.woche());
             l.stand.push([
                 w.einwohner() as i32,
@@ -233,6 +235,9 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
                 w.taler,
                 w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count() as i32,
                 (10 * Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum::<u32>() / (w.einwohner() as u32).max(1)) as i32,
+                w.volksvermoegen() + w.steuer.kasten / steuer::PFENNIG,
+                (100. * w.haushalte.iter().map(|h| h.laune).sum::<f32>() / w.haushalte.len().max(1) as f32) as i32,
+                w.haushalte.iter().filter(|h| h.saeumig > 0).count() as i32,
             ]);
         }
     }
@@ -340,17 +345,17 @@ fn bericht(mut alle: Vec<Lauf>, tage: u32) {
         println!("  {a:13} {:5.1?}", [0, 1, 2, 3].map(|k| mitte(alle.iter().map(|l| l.bauten.get(i).map_or(l.bulle, |b| b.1)[k]).collect(), 0.5)));
     }
     println!(
-        "Je vier Tage und Dorf: {:?}, Summe | Leute, Wachen, nächster Zahltag, Kasse Mitte (80 %), freie Hände, Zehntel Essen je Kopf | Händler nehmen Taler wieder mit, Ladungen über dem Preis, zu billig liegen geblieben",
+        "Je vier Tage und Dorf: {:?}, Summe | Leute, Wachen, nächster Zahltag, Kasse Mitte (80 %), freie Hände, Zehntel Essen je Kopf | Händler nehmen Taler wieder mit, Ladungen über dem Preis, zu billig liegen geblieben | Beutel aller Familien, Laune in Hundertsteln, säumige Familien",
         Posten::ALLE
     );
-    let wochen = tage as usize / JAHRESZEIT as usize;
+    let wochen = tage as usize / kalender::RUNDE as usize;
     for t in 0..wochen {
-        let p: Vec<f32> = (0..POSTEN).map(|k| alle.iter().map(|l| l.posten[t][k]).sum::<i32>() as f32 / m).collect();
-        let s: Vec<f32> = (0..6).map(|k| alle.iter().map(|l| l.stand[t][k]).sum::<i32>() as f32 / m).collect();
+        let p: Vec<f32> = Posten::ALLE.into_iter().map(|k| k as usize).map(|k| alle.iter().map(|l| l.posten[t][k]).sum::<i32>() as f32 / m).collect();
+        let s: Vec<f32> = (0..9).map(|k| alle.iter().map(|l| l.stand[t][k]).sum::<i32>() as f32 / m).collect();
         let kasse: Vec<f32> = alle.iter().map(|l| l.stand[t][3] as f32).collect();
         let u: Vec<f32> = [0, 2, 1].iter().map(|&k| alle.iter().map(|l| l.uebrig[t][k]).sum::<i32>() as f32 / m).collect();
         println!(
-            "  bis {:>2} {} {:5.0} | {:4.0} {:4.1} {:4.0} {:5.0} ({:.0}) {:3.0} {:3.0} | {:4.0} {:4.0} {:4.0}",
+            "  bis {:>2} {} {:5.0} | {:4.0} {:4.1} {:4.0} {:5.0} ({:.0}) {:3.0} {:3.0} | {:4.0} {:4.0} {:4.0} | {:4.0} {:4.0} {:4.1}",
             (t + 1) * 4,
             p.iter().map(|x| format!("{x:5.0}")).collect::<String>(),
             p.iter().sum::<f32>(),
@@ -363,7 +368,10 @@ fn bericht(mut alle: Vec<Lauf>, tage: u32) {
             s[5],
             u[0],
             u[1],
-            u[2]
+            u[2],
+            s[6],
+            s[7],
+            s[8]
         );
     }
     for (name, f) in [("Verkauft", (|l: &Lauf| &l.verkauft) as fn(&Lauf) -> &Vec<[[i32; 2]; WAREN]>), ("Gekauft", |l: &Lauf| &l.gekauft)] {

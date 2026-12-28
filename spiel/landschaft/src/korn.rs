@@ -3,7 +3,7 @@
 use crate::{
     boden::{Aenderung, Boden},
     form::{feld, karte, radial},
-    karte::{Kacheln, kachel, weite},
+    karte::{Gegend, Kacheln},
     netz::Netz,
     stoff,
     wald::ort,
@@ -217,6 +217,9 @@ fn beete(daten: &[f32]) -> Vec<Vec<usize>> {
 }
 
 fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
+    if w.bau(b.id).is_none() {
+        return nebenan(w.jahresgang());
+    }
     let voll = |wuchs: f32| ((wuchs - 0.24) / 0.76).clamp(0., 1.);
     let jahr = w.jahresgang();
     let stoppeln = b.reif == 0 && b.garben > 0;
@@ -246,6 +249,16 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
         schnitt = schnitt.max(i.schnitt.min(bis));
     }
     Stand { hoch, gold, schnitt, grube: -4. }
+}
+/// On the fields of the others it stands as it does everywhere at this time of the year: up in spring, cut in autumn.
+fn nebenan(jahr: f32) -> Stand {
+    let hoch = if jahr < 0.5 { (jahr / 0.24).clamp(0.05, 1.) } else { 1. };
+    let gold = ((jahr - 0.24) / 0.2).clamp(0., 1.);
+    match jahr {
+        _ if jahr < 0.52 => Stand { hoch, gold, schnitt: -2., grube: MAHD * 1.1 },
+        _ if jahr < 0.74 => Stand { hoch, gold, schnitt: MAHD + 4., grube: 0. },
+        _ => Stand { hoch: 0., gold: 0., schnitt: -2., grube: MAHD * 1.1 },
+    }
 }
 /// Never faster than the eye can follow, and never late by more than a few seconds.
 fn naeher(ist: f32, soll: f32, rate: f32, dt: f32) -> f32 {
@@ -293,18 +306,18 @@ impl Korn {
                 teile.push(Teil { form, knoten: k, satz: m, wer });
             }
         }
-        let kacheln = bueschel(b).iter().filter_map(|t| kachel(weite(land), t.0)).collect();
+        let kacheln = bueschel(b).iter().filter_map(|t| Gegend::von(land).kachel(t.0)).collect();
         Feld { id: b.id, ort: b.ort, teile, ist: Stand { hoch: 0., gold: 0., schnitt: 0., grube: 0. }, kacheln, da: false }
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {
         self.felder.retain_mut(|f| {
-            let da = w.bauten.iter().any(|b| b.id == f.id && b.ort == f.ort && b.fertig());
+            let da = w.bauten.iter().chain(w.fremde_bauten()).any(|b| b.id == f.id && b.ort == f.ort && b.fertig());
             if !da {
                 f.teile.iter_mut().for_each(|t| t.knoten.queue_free());
             }
             da
         });
-        for b in w.bauten.iter().filter(|b| b.art == Art::Acker && b.fertig()) {
+        for b in w.bauten.iter().chain(w.fremde_bauten()).filter(|b| b.art == Art::Acker && b.fertig()) {
             let i = self.felder.iter().position(|f| f.id == b.id).unwrap_or_else(|| {
                 let f = self.saeen(b, &w.land);
                 self.felder.push(f);

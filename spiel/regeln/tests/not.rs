@@ -4,11 +4,13 @@ use regeln::welt::Was;
 use regeln::wunsch::{Anliegen, Bitte, Stand};
 use regeln::*;
 
-/// The second winter day, two families under their own roofs, the others in the hall, and nothing left anywhere.
+/// The second winter day.
+const ZWEITER: f64 = kalender::im_jahre(0, kalender::WINTER + 1) as f64;
+/// Two families under their own roofs, the others in the hall, and nothing left anywhere.
 fn winter(saat: u64) -> (Welt, Vec<u32>) {
     let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
-    w.zeit = (13. + 9. / 24.) * TAG as f64;
+    w.zeit = (ZWEITER + 9. / 24.) * TAG as f64;
     leeren(&mut w);
     let ids: Vec<u32> = w.haushalte.iter().map(|h| h.id).collect();
     for m in &mut w.leute {
@@ -221,7 +223,8 @@ fn der_haendler_bringt_bestelltes_brennholz() {
     fuelle(&mut w, Ware::Kohl, 80);
     let (tag, _) = w.bringt_wann(Ware::Brennholz).expect("nobody brings any");
     assert!(tag <= w.tag() + 4);
-    w.befehl(Befehl::Bestelle(Ware::Brennholz, 40)).unwrap();
+    w.steuer.von_hand = true;
+    w.bestellt[Ware::Brennholz as usize] = 40;
     let vorher = w.buch.rein[Ware::Brennholz as usize];
     let lang = 24. * (tag - w.tag() + 1) as f32;
     stunden(&mut w, lang, |_| {});
@@ -234,8 +237,9 @@ fn der_haendler_bringt_bestelltes_brennholz() {
 fn erst_das_essen_dann_das_holz() {
     let (mut w, _) = winter(7);
     w.taler = 30;
-    w.befehl(Befehl::Bestelle(Ware::Brennholz, 40)).unwrap();
-    w.befehl(Befehl::Bestelle(Ware::Kohl, 40)).unwrap();
+    w.steuer.von_hand = true;
+    w.bestellt[Ware::Brennholz as usize] = 40;
+    w.bestellt[Ware::Kohl as usize] = 40;
     let holz = w.buch.rein[Ware::Brennholz as usize];
     let kohl = w.buch.rein[Ware::Kohl as usize];
     let ende = w.zeit + 5. * TAG as f64;
@@ -268,12 +272,12 @@ fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
     let n = w.einwohner();
     let packt = |w: &Welt| w.haushalte.iter().filter(|h| h.koffer).count();
     while packt(&w) == 0 {
-        assert!(w.tag() < 22, "nach {} Tagen packt keiner", w.allein());
+        assert!(w.tag() < 24, "nach {} Tagen packt keiner", w.allein());
         w.schritt();
     }
-    assert!(w.verlassen() && w.tag() == 21, "schon am Tag {}", w.tag());
+    assert!(w.verlassen() && w.tag() == 23, "schon am Tag {}", w.tag());
     let mut da = w.clone();
-    da.befehl(Befehl::Billig(Ware::Bier, true)).unwrap();
+    da.befehl(Befehl::Steuersatz(9)).unwrap();
     for _ in 0..(20. * TAG) as u32 {
         w.schritt();
         da.schritt();
@@ -323,7 +327,7 @@ fn der_nachbar_gibt_ab_ehe_jemand_verhungert() {
 /// One family in bed in winter, with nothing in the house and nobody else in the valley.
 fn alle_im_bett(not: f32) -> Welt {
     let (mut w, ids) = winter(7);
-    w.zeit = (13. + 5. / 24.) * TAG as f64;
+    w.zeit = (ZWEITER + 5. / 24.) * TAG as f64;
     let h = ids[0];
     let id = haus(&mut w, h, [-18., 18.]);
     w.leute.retain(|m| m.haushalt == h);
@@ -339,7 +343,7 @@ fn alle_im_bett(not: f32) -> Welt {
 fn die_brueder_kommen_ehe_jemand_stirbt() {
     let mut w = alle_im_bett(2.);
     let (koepfe, wann) = (w.einwohner(), w.brueder_kommen());
-    assert_eq!(wann, Some(14));
+    assert_eq!(wann, Some(ZWEITER as u32 + 1));
     let mut da = None;
     stunden(&mut w, 40., |w| {
         da = da.or(w.meldungen.iter().any(|m| matches!(m.was, Was::Brueder)).then(|| w.tag()));
@@ -365,7 +369,7 @@ fn wer_nie_etwas_tut_verliert_sein_dorf() {
         gaben += w.meldungen.iter().rev().take(neu).filter(|m| matches!(m.was, Was::Brueder)).count();
         gesehen = w.gemeldet;
         if w.geschichte.tote > 0 && toter.is_none() {
-            toter = Some(w.zeit / TAG as f64 - 13.);
+            toter = Some(w.zeit / TAG as f64 - ZWEITER);
         }
         // Whatever somebody might still find or earn: here nothing ever gets into the stores.
         w.bauten.iter_mut().filter(|b| b.art != Art::Wohnhaus).for_each(|b| b.lager = Default::default());

@@ -122,22 +122,26 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
     }
     assert!(geholt > 0, "niemand holt Wasser");
 }
-/// A step is about 0.7 m long. Two centimetres to the side is what an eye close by lets pass.
-/// Over several villages: a single throng somewhere triples it in one of them.
+/// A step is about 0.7 m long. Whoever walks freely sets his feet where his trunk looks: a third of a centimetre to the side is all.
+/// In a throng one squeezes past sideways, and is meant to: that is counted for itself, or one throng somewhere drowns what this is about.
 #[test]
 fn die_fuesse_gehen_wohin_der_koerper_schaut() {
-    let faeden = [3, 4, 5, 6].map(|saat| std::thread::spawn(move || seitwaerts(saat)));
+    let faeden = [3, 4, 5, 6, 7, 8].map(|saat| std::thread::spawn(move || seitwaerts(saat)));
     let je = faeden.map(|f| f.join().unwrap());
-    let mitte = je.iter().sum::<f32>() / je.len() as f32;
-    assert!(mitte < 0.02 / 0.7 / 4., "{:.2} cm je Schritt, je Dorf {je:.4?}", 70. * mitte);
+    let mitte = |k: usize| je.iter().map(|x| x[k]).sum::<f32>() / je.len() as f32;
+    println!("{:.2} cm je Schritt, {:.1} % des Wegs im Gedränge, je Dorf {je:.4?}", 70. * mitte(0), 100. * mitte(1));
+    assert!(mitte(0) < 0.0035 / 0.7, "{:.2} cm je Schritt, je Dorf {je:.4?}", 70. * mitte(0));
+    assert!(mitte(1) < 0.03, "{:.1} % des Wegs im Gedränge, je Dorf {je:.4?}", 100. * mitte(1));
 }
-/// What share of their way everybody in this village goes sideways.
-fn seitwaerts(saat: u64) -> f32 {
+/// What share of their way those who walk freely go sideways in this village, and what share of all ways leads through a throng.
+fn seitwaerts(saat: u64) -> [f32; 2] {
+    /// So many steps without getting nearer, and one begins to squeeze through.
+    const GEDRAENGE: u16 = 6;
     let mut w = dorf_in(saat, 9.);
     while !(9. ..9.1).contains(&w.stunde()) {
         w.schritt();
     }
-    let (mut quer, mut weg) = (0f32, 0f32);
+    let (mut quer, mut frei, mut eng) = (0f32, 0f32, 0f32);
     for _ in 0..3000 {
         let vor: Vec<_> = w.leute.iter().map(|m| (m.id, m.ort, m.drin)).collect();
         w.schritt();
@@ -145,16 +149,18 @@ fn seitwaerts(saat: u64) -> f32 {
             let Some(v) = vor.iter().find(|v| v.0 == m.id && v.2.is_none()) else { continue };
             let d = abstand(v.1, m.ort);
             assert!(d < 0.48, "{} springt {d} m", m.name);
-            if matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
-                quer += (d * ((m.ort[0] - v.1[0]).atan2(m.ort[1] - v.1[1]) - m.blick).sin()).abs();
-                weg += d;
-            } else {
+            if !matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) {
                 assert!(d < 0.16, "{} gleitet {d} m: {:?} {:?}", m.name, m.haltung, m.plan);
+            } else if m.stau >= GEDRAENGE {
+                eng += d;
+            } else {
+                quer += (d * ((m.ort[0] - v.1[0]).atan2(m.ort[1] - v.1[1]) - m.blick).sin()).abs();
+                frei += d;
             }
         }
     }
-    assert!(weg > 1000.);
-    quer / weg
+    assert!(frei > 1000.);
+    [quer / frei, eng / (frei + eng)]
 }
 
 /// Seven in the morning is past, the newcomer reaches the bed at eight: that must not cost the whole day.

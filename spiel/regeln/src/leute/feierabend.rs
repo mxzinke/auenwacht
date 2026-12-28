@@ -35,7 +35,7 @@ impl Welt {
                             .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art != Schmiede))
                 }
                 // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
-                _ if !self.markttag() => w.essbar() && essen < 3 * viele,
+                _ if !self.fremder_markt() => w.essbar() && essen < 3 * viele,
                 _ => w.essbar() && essen < if heim.lager[w] == 0 { 2 * KORB } else { KORB } * viele,
             }
         };
@@ -50,7 +50,7 @@ impl Welt {
             .collect();
         if buden.iter().any(|b| b.2.is_some()) {
             buden.retain(|b| b.2.is_some())
-        } else if !self.markttag() && !self.am_markt_daheim(m) {
+        } else if !self.fremder_markt() && !self.am_markt_daheim(m) {
             // Just to look, nobody crosses the village on a day like any other.
             return false;
         } else {
@@ -150,39 +150,24 @@ impl Welt {
             }
         }
         // Where a stall is up one looks what there is.
-        if self.zufall.zahl() < if self.markttag() { 0.5 } else { 0.28 } && self.marktgang(m, p) {
+        if self.zufall.zahl() < if self.fremder_markt() { 0.5 } else { 0.28 } && self.marktgang(m, p) {
             return;
         }
-        if self.zufall.zahl() < 0.9 && self.zeitvertreib(m, p) {
+        if self.zeitvertreib(m, p) {
             return;
         }
-        // The well is where one meets, then the own door, the store, the castle.
-        let ziele = [self.bauten[0].id, self.heim(m.haushalt), self.bauten[1.min(self.bauten.len() - 1)].id];
-        // On days without a market its square belongs to whoever has time: the bench, the well, a chat.
-        let markt = self.marktleben(m.ort);
-        let mitte = match (self.zufall.unter(6), markt) {
-            (3 | 4, Some(o)) => o,
-            (k @ 0..=2, _) => self.bau(ziele[k]).unwrap().tuer(),
-            _ => crate::hof::PLATZ,
-        };
-        if m.id % 3 != 0 || abends {
-            let platz = if Some(mitte) == markt { self.sitzplatz(m.id, mitte, 11.) } else { None }.or_else(|| self.sitzplatz(m.id, m.ort, 24.));
-            if self.setze_hin(platz, 21., p) {
-                return;
-            }
+        // Nothing of all that is at hand: a seat, the own doorstep, and at last the own room. Nobody stands about.
+        let wohin = self.marktleben(m.ort).and_then(|o| self.sitzplatz(m.id, o, 11.)).or_else(|| self.sitzplatz(m.id, m.ort, 24.));
+        if m.fuhre == Fuhre::Hand && self.setze_hin(wohin, 21., p) || !abends && !self.himmel().faellt(self.uhr()) && self.zufall.zahl() < 0.5 && self.schwelle(m, p) {
+            return;
         }
-        let r = 5.;
-        // Not into the well.
-        let innen = if mitte == crate::hof::PLATZ || Some(mitte) == markt { 2.3 } else { 1. };
-        let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(innen, r));
-        let o = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
-        p.push_back(Tun::Geh(o));
-        let t = self.zufall.zwischen(8., 20.);
-        self.umsehen(m, o, mitte, t, p);
+        self.heimwaerts(m, p);
+        let t = self.zufall.zwischen(14., 26.);
+        p.push_back(Tun::Tu(Haltung::Stehen, t, Wirkung::Nichts));
     }
     /// The middle of the market square, for whoever lives within a short walk, on a day without strangers and by daylight.
     pub(crate) fn marktleben(&self, von: Ort) -> Option<Ort> {
-        let frei = !self.markttag() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.haendler.iter().any(|h| h.da);
+        let frei = !self.fremder_markt() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.haendler.iter().any(|h| h.da);
         self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig() && frei && abstand(b.ort, von) < 70.).map(|b| b.ort)
     }
     pub fn regnet(&self) -> bool {
@@ -375,14 +360,14 @@ impl Welt {
         };
         // Nothing is as good as market day.
         let mitte = match self.haendler.iter().find(|h| h.da).map(|h| h.blick).or_else(|| self.staende.iter().find(|s| s.da).map(|s| s.blick)) {
-            Some(o) if (self.markttag() || self.am_markt_daheim(m)) && self.zufall.zahl() < 0.6 => o,
+            Some(o) if (self.fremder_markt() || self.am_markt_daheim(m)) && self.zufall.zahl() < 0.6 => o,
             _ => mitte,
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         // Not out onto the lake, whether it is water or ice.
         // And not into a wall, or the round begins on whichever side one comes out.
-        let ziel = if !self.karte.frei(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
+        let ziel = if !self.karte.frei(ziel) { self.karte.nah_ort(ziel).unwrap_or(heim) } else { ziel };
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
         match self.zufall.unter(4) {

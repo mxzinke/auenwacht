@@ -117,6 +117,11 @@ impl Rohform {
             let geruest = zimmerei::kirche_geruest(k).map(|g| rohnetz(&g.nah));
             return Self { hoehen, geruest, ..Self::gebaut(bau, zimmerei::kirche_notwand(k).map(|n| n.nah), true) };
         }
+        if let Some(b) = nachbarn::burg(saat).filter(|_| art == Art::Burg) {
+            let bau = b.baue();
+            let hoehen = bau.hoehen();
+            return Self { hoehen, ..Self::gebaut(bau, None, true) };
+        }
         let bau = match art {
             // While the masons are at work only what the next stage keeps.
             Art::Burg if saat >= UMBAU => {
@@ -144,7 +149,7 @@ impl Rohform {
                 if matches!(art, zimmerei::Art::Acker | zimmerei::Art::Weide) {
                     return Self::aus(zimmerei::baue_ohne(art, los, (saat >> 8) as u32), weg);
                 }
-                let mut bau = zimmerei::baue(art, los);
+                let mut bau = nachbarn::strich(saat).map_or_else(|| zimmerei::baue(art, los), |s| zimmerei::baue_dort(art, los, s));
                 bau.schmiege(schmal(saat >> 8));
                 bau
             }
@@ -216,7 +221,8 @@ impl Rohform {
 /// What decides about the shapes of houses besides their kind.
 #[derive(Default)]
 pub(super) struct Plan {
-    pub(super) wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64)>),
+    /// Of the others only where the eye is near, with the number of their landscape.
+    pub(super) wehr: (u64, HashMap<u32, (zimmerei::Wehrbau, u64, Option<u8>)>),
     /// Where everything stands, whose roof has to be narrower for a neighbour and which field shares a fence.
     pub(super) eng: (u64, HashMap<u32, u64>),
     /// Fields and pastures on uneven ground, and how it lies there. Asked again when the ground has moved.
@@ -230,19 +236,22 @@ impl Plan {
     }
     /// Such a shape.
     pub(super) fn forme(&self, welt: &Welt, b: &regeln::bauen::Bau) -> Rohform {
-        if let Some((g, _)) = self.wehr.1.get(&b.id) {
+        if let Some((g, _, strich)) = self.wehr.1.get(&b.id) {
             let pfloecke = (b.fortschritt < 0.33 && b.wehr.as_ref().is_some_and(|w| w.steht.is_none())).then(|| g.absteckung().nah);
-            return Rohform::aus(g.baue(), pfloecke);
+            return Rohform::aus(g.baue_dort(*strich), pfloecke);
         }
         Rohform::am_hang(welt, b, self.eng.1.get(&b.id).copied().unwrap_or(0) as u32)
     }
-    pub(super) fn frisch(&mut self, welt: &Welt) {
-        let stempel = crate::wehr::stempel(welt);
+    /// `nahe`: the lords whose villages are put up house by house.
+    pub(super) fn frisch(&mut self, welt: &Welt, nahe: &[u8]) {
+        let dort = || welt.herrschaften.liste.iter().filter(|h| nahe.contains(&h.nr)).flat_map(|h| h.dorf.bauten.iter().map(|b| (Some(h.platz.strich as u8), b)));
+        let stempel = nahe.iter().fold(crate::wehr::stempel(welt), |s, nr| s.wrapping_mul(31) ^ (*nr as u64 + 1));
         if self.wehr.0 != stempel {
             let _p = landschaft::profil::teil("Haus Gestalt");
-            let karte = welt.bauten.iter().filter(|b| b.wehr.is_some()).map(|b| {
+            let karte = welt.bauten.iter().map(|b| (None, b)).chain(dort()).filter(|(_, b)| b.wehr.is_some()).map(|(strich, b)| {
                 let g = crate::wehr::gestalt(welt, b, b.stufe);
-                (b.id, (g, crate::wehr::schluessel(&g, b.wehr.as_ref().and_then(|w| w.steht))))
+                let s = crate::wehr::schluessel(&g, b.wehr.as_ref().and_then(|w| w.steht));
+                (b.id, (g, strich.map_or(s, |n| s ^ nachbarn::dort(n)), strich))
             });
             self.wehr = (stempel, karte.collect());
         }
@@ -254,9 +263,9 @@ impl Plan {
             let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
             self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
         }
-        let gelaende = (welt.land.gestalt, welt.bauten.len());
+        let gelaende = (welt.land.gestalt, welt.bauten.len() + dort().count() * 1000);
         if self.haenge.0 != gelaende {
-            let zaeune = welt.bauten.iter().filter(|b| matches!(b.art, Art::Acker | Art::Weide));
+            let zaeune = welt.bauten.iter().chain(dort().map(|b| b.1)).filter(|b| matches!(b.art, Art::Acker | Art::Weide));
             self.haenge = (gelaende, zaeune.map(|b| (b.id, hang(welt, b))).filter(|h| h.1 > 0).collect());
         }
     }
@@ -287,7 +296,7 @@ pub fn vorarbeit(welt: &Welt) -> Vorarbeit {
     Vorarbeit(crate::vorgriff::Vorgriff::neu(move |ab| {
         let ab = || ab.load(std::sync::atomic::Ordering::Relaxed);
         let mut plan = Plan::default();
-        plan.frisch(&welt);
+        plan.frisch(&welt, &[]);
         let mut wer = verschieden(&welt, &plan);
         let kirchen: std::collections::BTreeSet<_> = welt.bauten.iter().filter(|b| b.kirche.is_some()).map(|b| crate::kirche::schluessel(crate::kirche::modell(b))).collect();
         wer.extend(kirchen.into_iter().map(|k| (Art::Stadtkirche, k)));
@@ -308,7 +317,7 @@ pub fn vorrat_anlegen(titel: &str) {
     wer.extend((0..=Art::BURG.len() as u64).map(|s| schluessel(Art::Burg, s)));
     for w in Welt::laden(titel).into_iter().chain((0..3).map(Welt::neu)) {
         let mut plan = Plan::default();
-        plan.frisch(&w);
+        plan.frisch(&w, &[]);
         wer.extend(verschieden(&w, &plan));
     }
     let mut da = std::collections::HashSet::new();
@@ -340,7 +349,7 @@ pub(super) fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
     h.iter().for_each(|h| s.write_i32(*h));
     s.finish() | 1 << 63
 }
-pub(super) fn zart(a: Art) -> Option<zimmerei::Art> {
+pub(crate) fn zart(a: Art) -> Option<zimmerei::Art> {
     use zimmerei::Art as Z;
     Some(match a {
         Art::Burg => Z::Burg,
