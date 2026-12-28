@@ -1,7 +1,7 @@
 //! Contact with the bench is measured from the exported motions, in metres.
 use regeln::{
     Art, Haltung, TAG, Welt, Wer,
-    fest::Anlass,
+    fest::{Anlass, Festding},
     sitz::{Bank, Holz, sitzend},
 };
 use serde_json::Value;
@@ -69,9 +69,36 @@ fn auf_dem_holz_auch_am_hang() {
     println!("{varianten} Körper, {n} Sitzproben, größte Abweichung {:.2} cm", max * 100.);
 }
 
+/// The guest in green in the midsummer save. Before the first tick he
+/// already has his supper, 1.35 m from the barrel and right beside a bench.
+#[test]
+fn am_fasstisch_isst_man_im_stehen() {
+    let mut w = Welt::neu(2);
+    w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    w.zeit = (5.0 + 17.5 / 24.) * TAG as f64;
+    w.feste(Anlass::Rang);
+    let t = w.feier.as_mut().unwrap().dinge.iter_mut().find(|a| a.was == Festding::Tisch).unwrap();
+    t.stand = 1.;
+    let o = t.ort;
+    let mut m = w.leute[0].clone();
+    m.id = 125;
+    m.haltung = Haltung::Essen;
+    m.fuhre = regeln::leute::Fuhre::Hand;
+    m.plan.clear();
+    m.drin = None;
+    m.ort = [o[0] - 1.048, o[1] + 0.851];
+    assert!(!w.isst_am_boden(&m, false));
+    let bank = Bank::neu(Holz::Markt, [o[0] - 0.477, o[1] + 1.563], 2.5475, 0.);
+    for p in [m.ort, o, [o[0], o[1] + 0.7]] {
+        let q = regeln::sitz::draussen(&[bank], p, m.haltung, w.feier.as_ref());
+        assert!(regeln::abstand(q, o) >= 1.03 && bank.abstand(q) > 0.18);
+    }
+}
+
 #[test]
 fn niemand_steht_am_fest_in_einer_bank() {
     let (mut sitzt, mut tanzt, mut fehler, mut proben) = (0, 0, 0, 0);
+    let (mut am_tisch, mut im_tisch, mut ohne_sitz) = (0, 0, 0);
     for (saat, tag) in [(1, 1), (2, 5), (3, 9), (4, 3), (5, 16)] {
         let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
@@ -84,7 +111,25 @@ fn niemand_steht_am_fest_in_einer_bank() {
         while w.zeit < ende {
             w.schritt();
             let holz = w.sitzbaenke();
+            let tische: Vec<_> = w.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.was == Festding::Tisch && a.stand > 0.).map(|a| a.ort).collect();
             for m in w.leute.iter().filter(|m| m.drin.is_none() && m.tot.is_none() && m.hoch <= 0. && m.bahre.is_none()) {
+                for &t in &tische {
+                    let d = regeln::abstand(m.ort, t);
+                    // The edge of the tabletop plus 27 cm for the body.
+                    im_tisch += (d < 1.03) as usize;
+                    if d < 1.9 {
+                        am_tisch += 1;
+                        if m.haltung == Haltung::Essen && !m.auf_bank() {
+                            ohne_sitz += w.isst_am_boden(m, false) as usize;
+                        } else if sitzend(m) {
+                            if let Some((b, x)) = regeln::sitz::platz(&holz, m.ort) {
+                                im_tisch += (regeln::abstand(b.sitz(x, m.wer, 0., 0.).0, t) < 1.03) as usize;
+                            } else {
+                                ohne_sitz += 1;
+                            }
+                        }
+                    }
+                }
                 if sitzend(m) {
                     if m.haltung == Haltung::Sitzen {
                         assert!(regeln::sitz::platz(&holz, m.ort).is_some(), "{} sitzt ohne Holz", m.id);
@@ -109,7 +154,9 @@ fn niemand_steht_am_fest_in_einer_bank() {
         }
     }
     println!("{proben} Positionen, {sitzt} sitzend, {tanzt} tanzend, {fehler} im Holz");
-    assert!(sitzt > 0 && tanzt > 0);
+    println!("{am_tisch} am Fasstisch, {im_tisch} im Tisch, {ohne_sitz} ohne Sitzmöbel");
+    assert!(sitzt > 0 && tanzt > 0 && am_tisch > 0);
+    assert_eq!((im_tisch, ohne_sitz), (0, 0));
     assert_eq!(fehler, 0);
 }
 

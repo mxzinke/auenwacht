@@ -321,14 +321,14 @@ pub(super) fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
 impl Figur {
     /// Last of all, after smoothing the walk and the turns of a dancing pair.
     /// Use the clip phase even on the first frame of a paused save.
-    pub(super) fn an_der_bank(&mut self, m: &Mensch, holz: &[regeln::sitz::Bank], p: &mut Vector3, blick: &mut f32, anteil: f32) {
-        use regeln::sitz::{draussen, platz, sitzend};
+    pub(super) fn an_der_bank(&mut self, m: &Mensch, welt: &Welt, holz: &[regeln::sitz::Bank], p: &mut Vector3, blick: &mut f32, anteil: f32) {
+        use regeln::sitz::{draussen, sitz_am_fest, sitzend};
         self.hub = 0.;
         if m.drin.is_some() || m.hoch > 0. || m.tot.is_some() || self.ausguck.is_some() || self.gang.is_some() {
             return;
         }
         if sitzend(m)
-            && let Some((b, x)) = platz(holz, m.ort)
+            && let Some((b, x)) = sitz_am_fest(holz, m, welt.feier.as_ref())
         {
             let t = regeln::sitz::phase(m, anteil);
             let q = match m.haltung {
@@ -342,7 +342,7 @@ impl Figur {
             *blick = b.dreh;
             return;
         }
-        let [x, z] = draussen(holz, [p.x, p.z], m.haltung);
+        let [x, z] = draussen(holz, [p.x, p.z], m.haltung, welt.feier.as_ref());
         (p.x, p.z) = (x, z);
     }
 }

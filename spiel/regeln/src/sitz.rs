@@ -1,7 +1,12 @@
 //! Where the wood actually stands. The destination of a walk is in front of it.
 //! Only the sitting animation moves the hips back over the board.
 use crate::nachtleben::{STAEMME, STAMMKREIS};
-use crate::{Art, Bau, Haltung, Mensch, Ort, Welt, Wer, Zierde, abstand, fest::Festding, hof::Zeug, leute::Tun};
+use crate::{
+    Art, Bau, Haltung, Mensch, Ort, Welt, Wer, Zierde, abstand,
+    fest::{Feier, Festding},
+    hof::Zeug,
+    leute::Tun,
+};
 use std::f32::consts::PI;
 
 pub const MARKT: [(f32, f32, f32); 3] = [(8.4, -4.2, -PI * 0.36), (-0.9, -8.75, 0.), (0.7, 8.75, PI)];
@@ -95,18 +100,51 @@ impl Bank {
         if d >= rand { p } else { [p[0] + n[0] * (rand - d), p[1] + n[1] * (rand - d)] }
     }
 }
-fn freiraum(h: Haltung) -> f32 {
+// The top of the barrel table has a radius of 76.3 cm. Allow room
+// for the torso as well, including on the first frame of an older save.
+const TISCHRAND: f32 = 1.04;
+fn fasstische(f: Option<&Feier>) -> impl Iterator<Item = Ort> + '_ {
+    f.into_iter().flat_map(|f| &f.dinge).filter(|a| a.was == Festding::Tisch && a.stand > 0.).map(|a| a.ort)
+}
+
+impl Welt {
+    pub fn isst_am_boden(&self, m: &Mensch, nass: bool) -> bool {
+        m.fuhre == crate::leute::Fuhre::Hand && self.jahreszeit() != 3 && m.id % 4 != 0 && !nass && !am_fasstisch(self.feier.as_ref(), m.ort)
+    }
+}
+fn am_fasstisch(f: Option<&Feier>, p: Ort) -> bool {
+    fasstische(f).any(|o| abstand(o, p) < 1.9)
+}
+fn freiraum(h: Haltung, f: Option<&Feier>, p: Ort) -> f32 {
     match h {
-        Haltung::Essen => 0.55,
+        Haltung::Essen if !am_fasstisch(f, p) => 0.55,
         Haltung::Tanzen | Haltung::Spielen => 0.38,
         _ => 0.19,
     }
 }
-pub fn draussen(baenke: &[Bank], mut p: Ort, h: Haltung) -> Ort {
-    for b in baenke {
-        p = b.ausweichen(p, freiraum(h));
+fn neben_dem_tisch(f: Option<&Feier>, baenke: &[Bank], p: Ort) -> Option<(Ort, Ort)> {
+    let o = fasstische(f).find(|&o| abstand(o, p) < TISCHRAND)?;
+    // In the narrow gap between table and bench, move round the rim
+    // instead of pushing the guest back into the plank.
+    let w = (p[0] - o[0]).atan2(p[1] - o[1]);
+    for i in 0..24 {
+        let a = w + ((i + 1) / 2) as f32 * (PI / 12.).copysign(if i % 2 == 0 { 1. } else { -1. });
+        let q = [o[0] + 1.05 * a.sin(), o[1] + 1.05 * a.cos()];
+        if baenke.iter().all(|b| b.abstand(q) >= 0.19) && fasstische(f).all(|t| abstand(t, q) >= TISCHRAND) {
+            return Some((q, o));
+        }
     }
-    p
+    None
+}
+pub fn sitz_am_fest<'a>(holz: &'a [Bank], m: &Mensch, f: Option<&Feier>) -> Option<(&'a Bank, f32)> {
+    platz(holz, m.ort).filter(|(b, x)| fasstische(f).all(|o| abstand(o, b.stand(*x)) >= TISCHRAND && abstand(o, b.sitz(*x, m.wer, 0., 0.).0) >= TISCHRAND))
+}
+pub fn draussen(baenke: &[Bank], mut p: Ort, h: Haltung, f: Option<&Feier>) -> Ort {
+    let rand = freiraum(h, f, p);
+    for b in baenke {
+        p = b.ausweichen(p, rand);
+    }
+    neben_dem_tisch(f, baenke, p).map_or(p, |x| x.0)
 }
 pub fn phase(m: &Mensch, anteil: f32) -> f32 {
     let t = (m.seit - (1. - anteil) * crate::SCHRITT).max(0.);
@@ -260,7 +298,7 @@ impl Welt {
                 continue;
             }
             if sitzend(m) {
-                if let Some((b, x)) = platz(&holz, m.ort) {
+                if let Some((b, x)) = sitz_am_fest(&holz, m, self.feier.as_ref()) {
                     let p = b.stand(x);
                     if !besetzt.iter().any(|&a| abstand(a, p) < 0.56) {
                         besetzt.push(p);
@@ -292,8 +330,9 @@ impl Welt {
                     m.seit = 0.;
                 }
             }
+            let rand = freiraum(m.haltung, self.feier.as_ref(), m.ort);
             for b in &holz {
-                let p = b.ausweichen(m.ort, freiraum(m.haltung));
+                let p = b.ausweichen(m.ort, rand);
                 if p == m.ort {
                     continue;
                 }
@@ -312,6 +351,22 @@ impl Welt {
                             if self.karte.frei(o) {
                                 m.pfad.push(o);
                             }
+                        }
+                    }
+                }
+            }
+            if let Some((frei, o)) = neben_dem_tisch(self.feier.as_ref(), &holz, m.ort) {
+                m.ort = frei;
+                if let Some(z) = m.pfad.last_mut() {
+                    if abstand(*z, o) < TISCHRAND {
+                        *z = frei;
+                    } else {
+                        // Walk round the barrel even on a path straight through its centre.
+                        let [x, y] = [frei[0] - o[0], frei[1] - o[1]];
+                        let seite = 0.63f32.copysign(y * (z[0] - o[0]) - x * (z[1] - o[1]));
+                        let q = [frei[0] + y * seite, frei[1] - x * seite];
+                        if self.karte.frei(q) && holz.iter().all(|b| b.abstand(q) > 0.19) {
+                            m.pfad.push(q);
                         }
                     }
                 }

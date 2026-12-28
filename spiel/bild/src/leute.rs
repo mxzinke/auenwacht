@@ -691,7 +691,7 @@ impl Leute {
                 f.neigt = if f.lage.is_some() { neigt + (l.2 - neigt).clamp(-0.6 * dt * tempo, 0.6 * dt * tempo) } else { l.2 };
                 f.nach = Some((p, blick));
             }
-            f.an_der_bank(m, &self.baenke.as_ref().unwrap().1, &mut p, &mut blick, anteil);
+            f.an_der_bank(m, welt, &self.baenke.as_ref().unwrap().1, &mut p, &mut blick, anteil);
             f.lage = Some((p, blick, f.neigt));
             if let Some(k) = traeger.iter().position(|t| *t == Some(m.id)) {
                 self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
