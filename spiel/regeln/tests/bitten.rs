@@ -249,6 +249,11 @@ fn wort_wache() {
 #[test]
 fn wort_fest() {
     let mut w = dorf();
+    // Today is Midsummer, and nobody calls a second feast on that day.
+    while w.tag() < 6 || w.stunde() < 8.5 {
+        w.schritt();
+    }
+    w.bitten.clear();
     bittet(&mut w, Anliegen::Fest);
     leg_hin(&mut w, 1, Ware::Wein, 1);
     w.befehl(Befehl::Fest).unwrap();
