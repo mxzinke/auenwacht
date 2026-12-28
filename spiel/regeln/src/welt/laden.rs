@@ -37,17 +37,6 @@ impl Welt {
         self.gelaende_neu = true;
         self.karte_pruefen();
     }
-    /// Older saves have graves in the middle of a boulder.
-    fn graeber_umbetten(&mut self) {
-        for i in 0..self.graeber.len() {
-            if !self.graeber[i].offen
-                && self.land.ist_fels(self.graeber[i].ort)
-                && let Some(o) = self.grabplatz()
-            {
-                self.graeber[i].ort = o;
-            }
-        }
-    }
     /// Rebuilds what is not written into the save.
     pub fn nach_dem_laden(&mut self) {
         let faellig = std::mem::replace(&mut self.gelaende_neu, true);
@@ -62,13 +51,13 @@ impl Welt {
             self.merke(&plan, 1);
         }
         self.land.baeche();
-        self.graeber_umbetten();
         self.land.eis_neu();
         self.land.strassen_nachtragen();
         let gemerkt = std::mem::take(&mut self.karte.kosten);
         let zertreten = (!self.land.buesche.is_empty()).then(|| std::mem::take(&mut self.land.zertreten));
         self.gestelle_pruefen();
         self.karte_pruefen();
+        self.graeber_umbetten();
         if faellig {
             self.wege_neu(&gemerkt);
         } else {
@@ -78,7 +67,7 @@ impl Welt {
             }
         }
         if self.nass < 0. {
-            self.nass = crate::wetter::nass(self.zeit);
+            self.nass = crate::wetter::nass(self.uhr());
             self.bruecken_neu();
             self.hauptweg_neu();
         }

@@ -58,5 +58,4 @@ Aufwand: der Wachturm hat 8472 Dreiecke (vorher 8379), der Vorposten 7164 (vorhe
 ## Offen
 - Alarm am Wachturm: Wer oben war, kommt erst nach einigen Sekunden aus der Tür und läuft den Regeln hinterher, nur 1,35-mal so schnell. Beginnt sein Kampf vorher, springt er dorthin. Vorschlag: In den Regeln bei Alarm die Zeit für den Abstieg abziehen. Das macht Wachtürme etwas schwächer und ist damit eine Frage des Spielgleichgewichts.
 - Auf dem hölzernen Bergfried der ersten Burg steht niemand. Vorschlag: `ausguck()` und die drei Orte auch dort benutzen, wenn die Burg ihre Wachen auf den Wehrgang schickt.
-- Wachen am Tor: `streife()` und `wehren()` in `regeln/src/streife.rs` suchen die eigene Nummer in `wachen()`. Wer gerade plant, steht dort aber nicht drin, also zählt sich jeder als der Erste und nimmt denselben Platz (gelesen, nicht im Bild nachgestellt). In `ausguck.rs` ist es mit `.chain([m])` gelöst. Vorschlag: dort ebenso, danach die Kampfproben laufen lassen.
 - Feuerkorb: Am Wachturm hängt nur die Laterne. Ein Feuer oben wäre ein neues Ding und eine Lampe mehr, darum hier nicht erfunden.

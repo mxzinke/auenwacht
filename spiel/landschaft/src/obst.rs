@@ -71,13 +71,15 @@ impl<'a> Umfeld<'a> {
             && !self.verbaut(o)
     }
     fn verbaut(&self, o: Ort) -> bool {
-        self.welt.bauten.iter().zip(&self.hoefe).any(|(b, hof)| {
-            // Nor in the cabbage, through the hen house or over a bench.
-            let im_hof = || abstand(b.ort, o) < 20. && hof.get_or_init(|| self.welt.hof(b)).iter().any(|s| s.drin(o, 1.1));
-            // The crown needs room beside a turret too.
-            let am_turm = b.eckturm() && abstand(b.welt([3., 4.]), o) < 4.2;
-            b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || am_turm || vor_der_front(b, o) || b.im_garten(o, 1.) || im_hof()
-        })
+        // Nor with its roots in a grave.
+        self.welt.am_grab(o, 0.9)
+            || self.welt.bauten.iter().zip(&self.hoefe).any(|(b, hof)| {
+                // Nor in the cabbage, through the hen house or over a bench.
+                let im_hof = || abstand(b.ort, o) < 20. && hof.get_or_init(|| self.welt.hof(b)).iter().any(|s| s.drin(o, 1.1));
+                // The crown needs room beside a turret too.
+                let am_turm = b.eckturm() && abstand(b.welt([3., 4.]), o) < 4.2;
+                b.drin(o, if b.art == Art::Weg { 0.9 } else { 2.2 }) || am_turm || vor_der_front(b, o) || b.im_garten(o, 1.) || im_hof()
+            })
     }
 }
 
@@ -87,7 +89,9 @@ impl Obst {
         self.baeume.iter().map(|b| &b.baum)
     }
     pub fn zeige(&mut self, welt: &Welt, dt: f32) {
-        let kennung = welt.bauten.iter().fold(welt.bauten.len() as u64, |k, b| k.wrapping_mul(1099511628211) ^ (b.id as u64 * 2 + b.fertig() as u64));
+        let kennung = welt.bauten.iter().fold((welt.bauten.len() + (welt.graeber.len() + welt.fremde_graeber.len() << 20)) as u64, |k, b| {
+            k.wrapping_mul(1099511628211) ^ (b.id as u64 * 2 + b.fertig() as u64)
+        });
         let anfang = self.kennung.is_none();
         if self.kennung != Some(kennung) {
             self.kennung = Some(kennung);

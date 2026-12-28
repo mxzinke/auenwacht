@@ -55,10 +55,17 @@ impl Figur {
             let zu = spur.as_ref().and_then(|s| s.front().copied()).unwrap_or(jetzt);
             let geht = m.tot.is_none() && m.bahre.is_none() && m.gegner.is_none() && m.fuhre == Fuhre::Hand && feld.sieht(zu, 3., 70.);
             self.gang = match (war, m.drin, self.lage) {
-                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
+                (_, Some(id), Some((p, blick, _))) if geht && self.sichtbar => match haeuser.zelt(m.haushalt) {
+                    Some((nr, t)) if !haeuser.alle.contains_key(&id) => Gang::zelt(id, nr, t, p, blick, false),
+                    _ => haeuser.alle.get(&id).and_then(|h| Gang::hinein(id, h, p, blick, m.hoch > 0.5)),
+                },
                 // Who carries a stretcher keeps step with it.
                 (Some(id), None, _) if geht && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Bahre(_)))) => {
-                    let g = haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, zu, m.hoch > 0.5)).map(|g| g.nach(spur));
+                    let g = match haeuser.zelt(m.haushalt) {
+                        Some((nr, t)) if !haeuser.alle.contains_key(&id) => Gang::zelt(id, nr, t, zu, 0., true),
+                        _ => haeuser.alle.get(&id).and_then(|h| Gang::hinaus(id, h, zu, m.hoch > 0.5)),
+                    };
+                    let g = g.map(|g| g.nach(spur));
                     match self.lage {
                         Some((p, blick, _)) if self.sichtbar => g.map(|g| g.von(p, blick)),
                         _ => g,
@@ -201,13 +208,13 @@ impl Figur {
     /// Puts the body there, limping if it has to.
     pub(super) fn stelle(&mut self, m: &Mensch, (p, blick): (Vector3, f32), dt: f32) {
         // Over the bandaged leg the body sinks to that side, and the step is over quickly.
-        let lahm = m.wund > 0 && m.haltung == Haltung::Gehen && m.fuhre == Fuhre::Hand;
+        let lahm = m.wund > 0 && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen) && m.fuhre == Fuhre::Hand;
         if lahm || self.hinkt != 0. {
             let (links, rechts) = {
                 let b = self.fuesse.bind();
                 (b.zehen[0], b.zehen[1])
             };
-            let soll = if lahm { ((rechts.y - links.y) / 0.07).clamp(-1., 1.) } else { 0. };
+            let soll = if lahm { ((rechts.y - links.y) / if m.haltung == Haltung::Rennen { 0.12 } else { 0.07 }).clamp(-1., 1.) } else { 0. };
             self.hinkt += (soll - self.hinkt) * (1. - (-11. * dt).exp());
             if !lahm && self.hinkt.abs() < 0.01 {
                 self.hinkt = 0.;

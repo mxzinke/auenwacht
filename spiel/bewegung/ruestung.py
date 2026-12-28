@@ -8,11 +8,13 @@ from scipy.sparse.csgraph import connected_components
 from scipy.spatial import ConvexHull
 
 KETTE, STREIFEN, BINDE, BAND, HELM = 24, 25, 26, 27, 21
-STREIFEN_ORT = ((.36, .45, .0035), (.55, .64, .0035))
+STREIFEN_ORT = ((.36, .45, .0026), (.55, .64, .0026))
 # Wound three times round, each turn over the last.
 BINDE_ORT = ((.20, .42, .003), (.37, .59, .0048), (.54, .77, .0036))
 # Middle of the skull in z, half width, half depth, brow, nape, crown, end of the mail at the neck.
-KOPF = {"mann": (0.056, 0.121, 0.137, 1.676, 1.628, 1.792, 1.475), "frau": (0.046, 0.113, 0.126, 1.504, 1.452, 1.629, 1.325)}
+KOPF = {"mann": (0.056, 0.121, 0.137, 1.676, 1.628, 1.792, 1.475), "frau": (0.046, 0.113, 0.126, 1.504, 1.452, 1.629, 1.265)}
+# Where a neck stands bare between chin and collar: height under the chin, at the jaw, how far in front.
+KEHLE = {"frau": (1.322, 1.40, .118)}
 
 
 def gitter(p, zu):
@@ -77,6 +79,16 @@ def helm(art, form, stufe, kopf=None):
         q = np.stack([np.sin(v) * (bx + weit), nv + .006 + (ende - nv - .006) * h, z + np.cos(v) * (bz + weit) - .012 * h], -1) / 2
         n, dreiecke = gitter(q, False)
         aus.append((q.reshape(-1, 3), n, dreiecke, KETTE))
+        if art in KEHLE:
+            kinn, kiefer, weit = KEHLE[art]
+            v = np.linspace(-1.2, 1.2, 13 if stufe == 0 else 7)
+            aussen, seite = np.array([np.sin(1.2) * bx, z + np.cos(1.2) * bz]), v / 1.2
+            h = np.linspace(0, 1, 4 if stufe == 0 else 2)[:, None]
+            auf = kinn + (kiefer - kinn) * seite ** 2
+            vor = weit - .016 + .02 * h + (aussen[1] - weit) * seite ** 4
+            q = np.stack([aussen[0] * seite * (1 + .04 * h), auf + (hals + .01 - auf) * h, vor], -1) / 2
+            n, dreiecke = gitter(q, False)
+            aus.append((q.reshape(-1, 3), n, dreiecke, KETTE))
     # Out is where the head is not.
     fertig = []
     for p, n, d, t in aus:
@@ -266,14 +278,29 @@ def kinnband(art, stufe, kopf):
     return fertig
 
 
-def saum(p, dreiecke):
+def kante(p, dreiecke, hoehe):
+    """Cuts cloth level: whatever hangs below slides up along the edge to its highest neighbour."""
+    q = p.copy()
+    e = np.concatenate([dreiecke[:, [i, j]] for i in range(3) for j in range(3) if i != j])
+    e = e[(p[e[:, 0], 1] < hoehe) & (p[e[:, 1], 1] >= hoehe)]
+    e = e[np.argsort(p[e[:, 1], 1], kind="stable")]
+    a, b = p[e[:, 0]], p[e[:, 1]]
+    q[e[:, 0]] = a + (b - a) * ((hoehe - a[:, 1]) / (b[:, 1] - a[:, 1]))[:, None]
+    return q
+
+
+# How far the mail shows below the tabard.
+SAUM = .027
+
+
+def saum(p, normal, dreiecke):
     """The hem once more, a hand lower and closer to the leg: mail under the tabard."""
     ids, d = np.unique(dreiecke.ravel(), return_inverse=True)
-    q = p[ids].copy()
+    q = p[ids] - normal[ids] * .005
     m = (q[:, 2].min() + q[:, 2].max()) / 2
-    q[:, 0] *= .955
-    q[:, 2] = m + (q[:, 2] - m) * .955
-    q[:, 1] -= .027
+    q[:, 0] *= .97
+    q[:, 2] = m + (q[:, 2] - m) * .97
+    q[:, 1] -= SAUM
     return ids, q, d.reshape(-1, 3)
 
 

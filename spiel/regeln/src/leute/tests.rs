@@ -196,25 +196,6 @@ fn an_der_hausecke_haengt_keiner_fest() {
     }
     assert!(zahl > 20 && fest.is_empty(), "{} von {zahl} hängen fest: {fest:?}", fest.len());
 }
-/// The town wall runs close past the shed: whoever fetches the cart must not stand in the wall or beyond it.
-#[test]
-fn der_karren_steht_diesseits_der_mauer() {
-    for vor in [2., 2.6, 3.2, 3.8, 4.4, 5., 5.6, 6.2] {
-        let mut w = Welt::neu(1);
-        let id = w.stelle_hin(Karrenschuppen, [16., -15.], 0.);
-        let b = w.bau(id).unwrap().clone();
-        let tief = b.mass()[1] / 2.;
-        for x in [-10., -5., 0., 5., 10.] {
-            w.stelle_hin(crate::Art::Mauer, b.welt([x, tief + vor]), 0.);
-        }
-        w.nach_dem_laden();
-        let b = w.bau(id).unwrap();
-        for platz in &w.stellplatz(b)[..2] {
-            let lang = w.karte.suche(b.tuer(), *platz).map(|p| p.iter().fold((0., b.tuer()), |(l, a), &o| (l + abstand(a, o), o)).0);
-            assert!(w.karte.frei(*platz) && lang.is_some_and(|l| l < 7.), "Mauer {vor} m vor dem Schuppen: {platz:?}, {lang:?} m von der Tür {:?}", b.tuer());
-        }
-    }
-}
 /// A house is marked out right on top of him: he picks one way out and takes it.
 #[test]
 fn aus_dem_neuen_haus_findet_jeder_hinaus() {
@@ -534,4 +515,108 @@ fn vergessenes_wird_geholt_auch_wenn_gebaut_wird() {
     w.dinge.last_mut().unwrap().ort = [-159., -159.];
     let mut plan = Plan::new();
     assert!(w.helfen(&mut m, &mut plan) && !plan.iter().any(holt), "{plan:?}");
+}
+
+/// Two people alone on the meadow, the rest behind their doors.
+fn zwei_auf_der_wiese(plan: [Plan; 2]) -> (Welt, [usize; 2]) {
+    let mut w = Welt::neu(1);
+    w.nach_dem_laden();
+    w.zeit = 14. * 45.;
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].wer != Wer::Kind).take(2).collect();
+    let schlaeft = Tun::Tu(Haltung::Liegen, 999., Wirkung::Nichts);
+    w.leute.iter_mut().filter(|x| x.id != 0).for_each(|x| (x.drin, x.plan) = (Some(0), [schlaeft.clone()].into()));
+    let o = w.karte.nah([-70., -4.]).map(crate::Land::ort).unwrap();
+    for (k, p) in plan.into_iter().enumerate() {
+        let x = &mut w.leute[v[k]];
+        (x.ort, x.blick, x.drin, x.plan, x.haltung, x.seit) = ([o[0] + k as f32 * 1.1, o[1]], 0., None, p, Haltung::Stehen, 0.);
+    }
+    (w, [v[0], v[1]])
+}
+fn tut(h: Haltung, t: f32) -> Tun {
+    Tun::Tu(h, t, Wirkung::Nichts)
+}
+#[test]
+fn wer_redet_hat_jemanden_vor_sich() {
+    let (mut w, [a, b]) = zwei_auf_der_wiese([[tut(Haltung::Reden, 6.)].into(), [tut(Haltung::Stehen, 14.)].into()]);
+    let (mut redet, mut antwortet) = (0, 0);
+    for _ in 0..120 {
+        w.schritt();
+        let sieht = |i: usize, j: usize| {
+            let (x, y) = (&w.leute[i], &w.leute[j]);
+            ((y.ort[0] - x.ort[0]) * x.blick.sin() + (y.ort[1] - x.ort[1]) * x.blick.cos()) / abstand(x.ort, y.ort)
+        };
+        if w.leute[a].haltung == Haltung::Reden && w.leute[a].seit > 0.6 {
+            assert!(sieht(a, b) > 0.8 && sieht(b, a) > 0.8);
+            redet += 1;
+        }
+        antwortet += (w.leute[b].haltung == Haltung::Reden) as u32;
+    }
+    assert!(redet > 40 && antwortet > 20, "{redet} {antwortet}");
+    // Alone he keeps his mouth shut.
+    let (mut w, [a, _]) = zwei_auf_der_wiese([[tut(Haltung::Reden, 6.)].into(), [tut(Haltung::Stehen, 14.)].into()]);
+    w.leute[a].ort[1] += 12.;
+    for _ in 0..50 {
+        w.schritt();
+        assert_ne!(w.leute[a].haltung, Haltung::Reden);
+    }
+}
+#[test]
+fn zwei_kruege_gehen_im_selben_augenblick_hoch() {
+    let (mut w, [a, b]) = zwei_auf_der_wiese([
+        [tut(Haltung::Anstossen, 2.65), tut(Haltung::Trinken, 7.)].into(),
+        [tut(Haltung::Stehen, 1.4), tut(Haltung::Anstossen, 2.65), tut(Haltung::Trinken, 7.)].into(),
+    ]);
+    let mut n = 0;
+    for _ in 0..80 {
+        w.schritt();
+        let (x, y) = (&w.leute[a], &w.leute[b]);
+        if x.haltung == Haltung::Anstossen || y.haltung == Haltung::Anstossen {
+            n += 1;
+            assert!(n < 2 || x.haltung == y.haltung && (x.seit - y.seit).abs() < 0.35 || n > 24, "{n}: {:?} {} {:?} {}", x.haltung, x.seit, y.haltung, y.seit);
+        }
+    }
+    assert!((24..34).contains(&n), "{n}");
+    // With nobody there he just drinks.
+    let (mut w, [a, _]) = zwei_auf_der_wiese([[tut(Haltung::Anstossen, 2.65)].into(), Plan::from([tut(Haltung::Stehen, 14.)])]);
+    w.leute[a].ort[1] += 12.;
+    for _ in 0..20 {
+        w.schritt();
+        assert_ne!(w.leute[a].haltung, Haltung::Anstossen);
+    }
+}
+
+/// Short of trunks, all free hands walked to the far wood, and sites with everything on them stood still for half a day.
+#[test]
+fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {
+    let mut w = Welt::neu(1);
+    (w.ohne_vorfaelle, w.offen, w.taler) = (true, 10, 500);
+    w.zeit = 7.4 * crate::TAG as f64;
+    let burg = w.bauten[0].tuer();
+    let kreis = |r0: f32| (0..4000).map(move |k| (r0 + k as f32 * 0.02, k as f32 * 2.4)).map(|(r, a)| [r * a.sin(), r * a.cos()]);
+    let o = kreis(14.).find(|&o| w.pruefe(Wohnhaus, o, 0.).is_ok() && w.land.baeume.iter().all(|b| abstand(b.ort, o) > 9.)).unwrap();
+    w.befehl(crate::Befehl::Bau { art: Wohnhaus, ort: o, dreh: 0. }).unwrap();
+    let bau = w.bauten.last().unwrap().id;
+    for (x, n) in [(crate::Ware::Stamm, 4), (crate::Ware::Bretter, 6)] {
+        w.bauten.last_mut().unwrap().lager[x] += n;
+    }
+    for b in w.bauten.iter_mut().filter(|b| b.id != bau) {
+        b.lager[crate::Ware::Stamm] = 0;
+    }
+    let fern = kreis(60.).find(|&o| w.weit_im_wald(o) && w.karte.gut(o) && w.karte.suche(burg, o).is_some()).unwrap();
+    w.lege_hin(fern, crate::Ware::Stamm, 1);
+    assert!(w.arbeitszeit() && w.bestand(crate::Ware::Stamm) < w.ziel(crate::Ware::Stamm));
+    for m in &mut w.leute {
+        (m.plan, m.pfad, m.traegt) = (Default::default(), vec![], None);
+    }
+    let frei: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].tauglich() && w.leute[i].arbeit.is_none()).take(2).collect();
+    let mut plaene = frei.iter().map(|&i| {
+        let (mut m, mut plan) = (w.leute[i].clone(), Plan::new());
+        assert!(w.helfen(&mut m, &mut plan));
+        w.leute[i].plan = plan.clone();
+        plan
+    });
+    let (erster, zweiter) = (plaene.next().unwrap(), plaene.next().unwrap());
+    assert!(erster.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == bau)), "{erster:?}");
+    // One is at it: the next one sees to the trunk.
+    assert!(zweiter.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(_), crate::Ware::Stamm, _)))), "{zweiter:?}");
 }

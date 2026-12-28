@@ -15,6 +15,8 @@ pub(super) struct Dachgang {
 pub(super) enum Oben {
     Nein,
     Klettert,
+    /// On the ladder of a scaffold with empty hands: the crane brings the stones.
+    Leiter,
     Steht,
     /// On the boards of the scaffold, upright before a wall.
     Mauert,
@@ -28,7 +30,7 @@ pub(super) fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
 pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     let boden = welt.boden_hoehe(m.ort);
     if m.hoch > 0. {
-        return boden + (welt.gang_y(m.ort) - boden) * m.hoch;
+        return boden + (welt.gang_y(m.ort) - boden) * m.hoch + welt.ueber_die_krone(m).map_or(0., |k| k.1);
     }
     // Feet and tools use the same level foundation, including on slopes; the rim blends into the ground.
     for b in welt.bauten.iter().filter(|b| {
@@ -58,6 +60,10 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
             return boden + (y - boden) * (rand / if vorn > 0. && !stufen { 0.5 } else { 0.8 }).clamp(0., 1.);
         }
     }
+    let schuppen = crate::karren::grund(welt, haeuser, m.ort);
+    if schuppen > boden {
+        return schuppen;
+    }
     if let Some(y) = im_rad(m, welt).and_then(|_| haeuser.alle.get(&welt.kirche()?.id)).map(|h| h.lage.origin.y + zimmerei::TRITT) {
         return y;
     }
@@ -84,7 +90,8 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     boden
 }
 /// The way up at the church or at any other site: the frame it is told in, foot and head of the ladder, the place on the boards, and the wall.
-fn aufstieg(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Transform3D, [Vector3; 4], f32)> {
+/// Then the floor, and whether one carries up what one needs.
+fn aufstieg(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Transform3D, [Vector3; 4], f32, bool)> {
     let v = |p: [f32; 2], y: f32| Vector3::new(p[0], y, p[1]);
     let kirche = || {
         let b = welt.kirche()?;
@@ -92,19 +99,19 @@ fn aufstieg(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Tr
         let (fuss, platz, wand) = *teil.iter().find(|l| regeln::abstand(b.welt(l.0), m.ort) < 0.6)?;
         let boden = f.dach.as_ref().map(|g| g.boden).or_else(|| b.kirchenboden())?;
         let (u, o) = crate::kirche::leiter(fuss, platz, boden);
-        Some((haeuser.alle.get(&b.id)?.lage, [u, o, v(platz, boden), v(wand, 0.)], boden))
+        Some((haeuser.alle.get(&b.id)?.lage, [u, o, v(platz, boden), v(wand, 0.)], boden, b.abschnitt() == Some(regeln::kirche::Abschnitt::Dach)))
     };
     kirche().or_else(|| {
         let g =
             welt.bauten.iter().filter(|b| b.wehr.is_none() && b.kirche.is_none() && !b.fertig()).filter_map(|b| b.geruest()).find(|g| regeln::abstand(g.fuss(), m.ort) < 0.4)?;
         let g = f.dach.as_ref().map_or_else(|| g.sein(m), |d| Geruest { boden: d.boden, ..g });
         let [fuss, kopf, platz] = g.leiter();
-        Some((crate::aufbau::geruest(welt, &g), [v(fuss, 0.), v(kopf, g.boden), v(platz, g.boden), v([platz[0], -5.], 0.)], g.boden))
+        Some((crate::aufbau::geruest(welt, &g), [v(fuss, 0.), v(kopf, g.boden), v(platz, g.boden), v([platz[0], -5.], 0.)], g.boden, true))
     })
 }
 /// Up the ladder and onto the boards of a scaffold. Whoever is up there stays on his lift when the wall grows past it.
 pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schritt: f32) -> Option<Oben> {
-    let (lage, [mut u, o, oben, wand], boden) = aufstieg(f, m, welt, haeuser)?;
+    let (lage, [mut u, o, oben, wand], boden, traegt) = aufstieg(f, m, welt, haeuser)?;
     let hier = m.haltung == Haltung::Decken;
     u.y = welt.land.y(m.ort) - lage.origin.y;
     let dreh = lage.basis.col_c().x.atan2(lage.basis.col_c().z);
@@ -128,7 +135,13 @@ pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Hae
     g.blick = if leiter { hin } else { zur };
     let neigt = if leiter { 72f32.to_radians() - (o.y - u.y).atan2(Vector2::new(o.x - u.x, o.z - u.z).length()) } else { 0. };
     f.neigt += (neigt - f.neigt).clamp(-1.8 * schritt / 0.45, 1.8 * schritt / 0.45);
-    Some(if da && naechster == soll && soll == 0 { Oben::Mauert } else { Oben::Klettert })
+    Some(if da && naechster == soll && soll == 0 {
+        Oben::Mauert
+    } else if traegt {
+        Oben::Klettert
+    } else {
+        Oben::Leiter
+    })
 }
 /// Along the ladder and over the roof, at the pace the movement was made for.
 pub(super) fn klettern(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, dt: f32) -> Oben {

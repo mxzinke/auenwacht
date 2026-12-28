@@ -10,7 +10,8 @@ pub(crate) fn anfangsbauten() -> usize {
 /// What lies on the ground: yards, fields, gardens, lanes.
 pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     let mut f = vec![];
-    for b in &welt.bauten {
+    f.extend(crate::lagerplatz::hoefe(welt));
+    for b in welt.bauten.iter().filter(|b| !crate::lagerplatz::statt_burg(welt, b)) {
         let mass = b.art.plan().mass;
         let art = match b.art {
             Art::Acker if b.fortschritt >= 1. => Belag::Acker,
@@ -57,12 +58,14 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
     // Whoever tends the graves pulls out what grows and rolls away what lies on them.
     let (s, c) = welt.bauten[0].dreh.sin_cos();
-    f.extend(welt.graeber.iter().filter(|g| !g.offen).map(|g| Flaeche {
-        ort: [g.ort[0] + 0.8 * s, g.ort[1] + 0.8 * c],
-        dreh: welt.bauten[0].dreh,
-        mass: [1.5, 3.2],
-        art: Belag::Grab,
-    }));
+    for g in welt.graeber.iter().chain(&welt.fremde_graeber).filter(|g| !g.offen || g.tiefe > 0.) {
+        let platz = |l: f32, mass, art| Flaeche { ort: [g.ort[0] + l * s, g.ort[1] + l * c], dreh: welt.bauten[0].dreh, mass, art };
+        f.push(platz(0.8, [1.5, 3.2], Belag::Grab));
+        // Trodden bare by those who dug.
+        if crate::grab::frisch(welt, g) {
+            f.push(platz(1.2, [2.1, 2.9], Belag::Hof));
+        }
+    }
     f
 }
 impl Spiel {
@@ -81,11 +84,12 @@ impl Spiel {
             blut: t.map_or_else(|| will("blut"), |t| t.wirkung.blut),
             beben: t.map_or_else(|| will("beben"), |t| t.kamera.bebt),
             wischt_nah: t.map_or_else(wischt_nah, |t| t.kamera.wischt_nah),
+            akku: akku::da(),
+            strom: strom_sparen(),
             schein: self.schein,
             vogt: self.vogt,
             zeichenfaden: self.zeichenfaden,
             jahr: self.jahresblatt,
-            kenner: self.kenner,
             regen: t.is_some_and(|t| t.natur.wetter().regen > 0.3),
             saat: self.saat,
             frage: self.frage.map(|f| f.0),
@@ -93,11 +97,12 @@ impl Spiel {
             stimmen: t.map_or_else(|| ton::lautstaerken()[2], |t| t.ton.stimmen_laut),
             // To ask the system for it takes a while, and only these two sheets show it.
             fenster: if matches!(self.blatt, Some(Blatt::Menue | Blatt::Einstellungen)) { self.fenster() } else { 0 },
-            fortgeschritten: self.fortgeschritten,
+            reiter: self.reiter,
             sicher: self.sicher.filter(|s| self.uhr - s.1 < 7.).map(|s| s.0),
             ungesichert: self.ungesichert.as_ref().map(|u| u.grund),
             schrift: self.schrift,
             grafik: self.grafik,
+            volle_kanten: volle_kanten(),
             rueckweg: self.rueckweg.as_ref().map(|r| r.zeichen()),
         }
     }

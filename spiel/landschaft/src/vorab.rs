@@ -6,9 +6,10 @@ use godot::classes::{
     Texture2Drd, Viewport,
     compositor_effect::EffectCallbackType,
     image::Format,
+    rendering_device::Features,
     rendering_device::{DataFormat, TextureSamples, TextureUsageBits},
     rendering_server::ViewportMsaa,
-    viewport::Msaa,
+    viewport::{Msaa, Scaling3DMode},
 };
 use godot::prelude::*;
 use std::cell::RefCell;
@@ -66,6 +67,7 @@ impl ICompositorEffect for Vorab {
                 BILD => festes(&mut puffer),
                 TIEFE => puffer.get_texture(fugen::ORT, fugen::TIEFE),
                 NORMALEN => puffer.get_texture(fugen::ORT, fugen::NORMALEN),
+                KANTEN => puffer.get_texture(fugen::ORT, fugen::KANTEN),
                 _ => puffer.get_texture(fugen::ORT, fugen::SCHATTEN),
             };
             if b.bild.as_ref().is_none_or(|b| b.get_texture_rd_rid() != fertig) {
@@ -144,6 +146,7 @@ const TIEFE: &str = "vorabtiefe";
 const NORMALEN: &str = "vorabnormalen";
 const BILD: &str = "vorabbild";
 const SCHATTEN: &str = "vorabschatten";
+const KANTEN: &str = "vorabkanten";
 
 impl Vorab {
     /// Until there is something to hand on everything behind the water is dark and far away.
@@ -151,9 +154,12 @@ impl Vorab {
         for b in &self.blaetter {
             let bild = b.bild.as_ref().map(|b| b.to_variant()).unwrap_or_else(|| {
                 let mut leer = Image::create_empty(4, 4, false, Format::RGBA8);
-                if b.name == SCHATTEN {
-                    leer.iter_mut().for_each(|l| l.fill(Color::WHITE));
-                }
+                let nichts = match b.name {
+                    SCHATTEN => Color::WHITE,
+                    KANTEN => Color::from_rgb(0.5, 0., 0.),
+                    _ => Color::TRANSPARENT_BLACK,
+                };
+                leer.iter_mut().for_each(|l| l.fill(nichts));
                 leer.and_then(|b| ImageTexture::create_from_image(&b)).to_variant()
             });
             RenderingServer::singleton().global_shader_parameter_set(b.name, &bild);
@@ -203,7 +209,7 @@ pub fn haken() -> Array<Gd<CompositorEffect>> {
     use EffectCallbackType as W;
     let uhr = [W::PRE_OPAQUE, W::POST_OPAQUE, W::POST_SKY, W::PRE_TRANSPARENT, W::POST_TRANSPARENT].into_iter().zip(STUFEN).map(|(w, s)| (&[][..], w, s));
     let neu: Vec<_> = uhr
-        .chain([(&[TIEFE, NORMALEN, SCHATTEN, BILD][..], W::PRE_OPAQUE, ""), (&[], W::PRE_TRANSPARENT, "")])
+        .chain([(&[TIEFE, NORMALEN, SCHATTEN, KANTEN, BILD][..], W::PRE_OPAQUE, ""), (&[], W::PRE_TRANSPARENT, "")])
         .map(|(namen, wann, stufe)| {
             let mut v = Vorab::new_gd();
             v.set_effect_callback_type(wann);
@@ -256,6 +262,71 @@ fn vergiss() {
         v.zeigt();
         drop(alt);
     });
+}
+
+/// How much of the width and the height is painted while the chip puts the picture together from several.
+pub const TEIL: f32 = 0.67;
+/// Whether the chip can put a picture together from several, each painted smaller and a little beside the last one. Only a Mac has that built in.
+/// With ZEITLICH set the way that every chip knows takes its place, to look at it here.
+pub fn zeitlich_moeglich() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(|| metallisch() || godot::classes::Os::singleton().has_environment("ZEITLICH"))
+}
+fn metallisch() -> bool {
+    RenderingServer::singleton().get_rendering_device().is_some_and(|c| c.has_feature(Features::METALFX_TEMPORAL))
+}
+/// Paints two thirds and lets the chip make the full size out of it, or paints every point. That smooths the edges as well, so `glaette` has nothing to do then.
+pub fn zeitlich(fenster: &mut Gd<Viewport>, an: bool) {
+    let (wie, teil) = match an {
+        false => (Scaling3DMode::BILINEAR, 1.),
+        true if metallisch() => (Scaling3DMode::METALFX_TEMPORAL, TEIL),
+        true => (Scaling3DMode::FSR2, TEIL),
+    };
+    if fenster.get_scaling_3d_mode() != wie {
+        vergiss();
+        fenster.set_scaling_3d_mode(wie);
+        fenster.set_scaling_3d_scale(teil);
+        fenster.set_texture_mipmap_bias(0.);
+    }
+}
+
+/// Whether the chip can enlarge a single picture well by itself. Only a Mac has that built in.
+pub fn raeumlich_moeglich() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(|| RenderingServer::singleton().get_rendering_device().is_some_and(|c| c.has_feature(Features::METALFX_SPATIAL)))
+}
+/// Paints `teil` of the size and enlarges each picture on its own, without a look at the last one: rain and snow stay whole.
+/// Godot sharpens the textures for a smaller picture. That is meant for several laid over each other, here it is taken back.
+pub fn raeumlich(fenster: &mut Gd<Viewport>, teil: f32) {
+    let wie = if raeumlich_moeglich() { Scaling3DMode::METALFX_SPATIAL } else { Scaling3DMode::FSR };
+    if fenster.get_scaling_3d_mode() != wie || fenster.get_scaling_3d_scale() != teil {
+        vergiss();
+        fenster.set_scaling_3d_mode(wie);
+        fenster.set_scaling_3d_scale(teil);
+        fenster.set_texture_mipmap_bias(-teil.log2());
+    }
+}
+
+/// Whether the chip can work out a picture between two painted ones. That takes our own Godot, and a Mac with macOS 26.
+/// With GODOT_FRAME_INTERPOLATION_PROBE set to "warp" every chip can, badly, to try out everything around it.
+pub fn zwischenbilder_moeglich() -> bool {
+    static DA: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *DA.get_or_init(|| {
+        let mut r = RenderingServer::singleton();
+        r.has_method("is_frame_interpolation_supported") && r.call("is_frame_interpolation_supported", &[]).try_to().unwrap_or(false)
+    })
+}
+/// Every other picture is worked out by the chip. The game runs at half the pace then, the sheets and the mouse at the full one.
+pub fn zwischenbilder(fenster: &Gd<Viewport>, an: bool) {
+    if zwischenbilder_moeglich() {
+        RenderingServer::singleton().call("viewport_set_frame_interpolation", vslice![fenster.get_viewport_rid(), an]);
+    }
+}
+/// The next picture shows another place. Nothing lies between it and the last one.
+pub fn schnitt(fenster: &Gd<Viewport>) {
+    if zwischenbilder_moeglich() {
+        RenderingServer::singleton().call("viewport_reset_frame_interpolation", vslice![fenster.get_viewport_rid()]);
+    }
 }
 
 /// Smooths the edges. With `kopie` the shaders look at the depth and the picture the way Godot hands them out.

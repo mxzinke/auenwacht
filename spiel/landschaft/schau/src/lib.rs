@@ -130,7 +130,7 @@ impl INode3D for Schau {
             let ziel = Vector3::new(x, welt.land.y([x, z]).max(0.) + 0.6, z);
             let auge = ziel + Vector3::new(winkel.sin() * neig.cos(), neig.sin(), winkel.cos() * neig.cos()) * weit;
             k.look_at_from_position(auge, ziel);
-            natur.zeige(welt, k, dt as f32);
+            natur.zeige(welt, welt.zeit, k, dt as f32);
             self.bild += 1;
             if self.bild.is_multiple_of(7) {
                 let bild = self.base().get_viewport().unwrap().get_texture().unwrap().get_image().unwrap();
@@ -160,7 +160,7 @@ impl INode3D for Schau {
             welt.land.gestalt += 1;
         }
         let start = std::time::Instant::now();
-        natur.zeige(welt, k, dt as f32);
+        natur.zeige(welt, welt.zeit, k, dt as f32);
         if anheben {
             godot_print!("EBNEN,{},{} us", self.bild, start.elapsed().as_micros());
         }

@@ -14,7 +14,8 @@ impl Figur {
         let c = buch.clips.get(&clip).unwrap_or(&leer);
         let alt = buch.clips.get(&self.clip).unwrap_or(&leer);
         if alt.zusatz.as_ref().map(|z| &z.geraet) != c.zusatz.as_ref().map(|z| &z.geraet) || alt.dritter.as_ref().map(|z| &z.geraet) != c.dritter.as_ref().map(|z| &z.geraet) {
-            if let Some(z) = &alt.zusatz {
+            // Shield and bow of a guard go to his back, see wehrzeug.rs.
+            if let Some(z) = alt.zusatz.as_ref().filter(|z| self.haengt(&z.geraet).is_none()) {
                 verstauen(&mut self.knoten, &mut self.ablegen, &self.ding2, am_gurt(&z.geraet));
             }
             if let Some((_, d)) = &self.dritte {
@@ -54,7 +55,7 @@ impl Figur {
                     } else if m.haltung == Haltung::Dreschen {
                         // Two flails, one beat: the other one falls while this one rises.
                         ((welt.zeit % c.dauer as f64) as f32 + if welt.drischt_dagegen(m) { c.dauer / 2. } else { 0. }) % c.dauer
-                    } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme) || clip.ends_with("_entasten") {
+                    } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme | Haltung::Laeuten) || clip.ends_with("_entasten") {
                         m.seit % c.dauer
                     } else {
                         (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
@@ -76,8 +77,9 @@ impl Figur {
         }
         // Lips move only while there is something to say.
         let redet = ["_reden", "_reden_2", "_sitzen_reden", "_rufen", "_verkaufen", "_kaufen", "_lachen", "_jubeln", "_musizieren", "_singen"].iter().any(|x| clip.ends_with(x));
+        let zu = ["_sturz", "_sturz_2", "_bahre_liegen", "_liegen", "_nickerchen"].iter().any(|x| clip.ends_with(x));
         for mut x in self.gestell.get_children().iter_shared().filter(|x| x.is_in_group("kopf")).filter_map(|x| x.try_cast::<MeshInstance3D>().ok()) {
-            x.set_instance_shader_parameter("spricht", &(redet as u8 as f32).to_variant());
+            x.set_instance_shader_parameter("spricht", &(if zu { -1. } else { redet as u8 as f32 }).to_variant());
         }
         self.clip = clip;
     }
@@ -100,6 +102,9 @@ impl Figur {
             zug.abs() / SAEGEGANG[(zug < 0.) as usize]
         } else if let Some(t) = tritt.filter(|_| c.tempo > 0.) {
             t / c.tempo
+        } else if c.tempo > 0. && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Zurueck(_)))) {
+            // Foot behind foot.
+            -m.tempo / c.tempo
         } else if c.tempo > 0. && m.tempo > 0. {
             if eigen { self.fahrt / c.tempo } else { m.tempo / c.tempo }
         } else if m.gegner.is_some()

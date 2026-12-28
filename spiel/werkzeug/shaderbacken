@@ -2,7 +2,8 @@
 # Has the Godot editor translate every shader of the game, for one kind of machine:  shaderbacken Mac|Linux DATEI.zip
 # For Mac this needs a Mac with Xcode and its Metal toolchain, for Linux any screen (xvfb-run will do). No templates, no
 # library of the game, no pictures: only the shaders go into the little project that is packed here.
-# GODOT: the editor. It has to be the version the templates say they are, see GODOT_VERSION_HASH in the engine.
+# GODOT: the editor. It has to come from the same source as the templates: The shader texts of the engine are part of every key.
+# GODOT_SHADERS: which those are, see eigenes-godot/SHADER. Empty means the engine off the shelf.
 # The archive holds .godot/shader_cache as it goes into the game (packen.sh, addons/farben) and stand.txt: what it was made from.
 set -e
 wie=$1; ziel=$2
@@ -51,6 +52,7 @@ eigen=$(find "$o/aus" -path "*SceneForwardClustered*" -name "*.$treiber.cache" |
 {
   echo "editor $("$G" --version 2>/dev/null | tail -1)"
   echo "fuer $wie $treiber"
+  echo "godot ${GODOT_SHADERS:-stange}"
   if [ "$wie" = Mac ]; then xcrun -sdk macosx metal --version 2>/dev/null | head -1; fi
   werkzeug/shaderstand
 } > "$o/aus/stand.txt"

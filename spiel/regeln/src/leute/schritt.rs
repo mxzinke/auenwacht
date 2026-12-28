@@ -80,6 +80,13 @@ impl Welt {
         if m.gegner.is_some() {
             return;
         }
+        // The trunk takes him along.
+        if let Some(Tun::Tu(Haltung::Gehen, _, Wirkung::Ramme(_))) = m.plan.front() {
+            if self.rammbande().is_some_and(|(k, _)| self.banden[k].rammhub > 0. && self.banden[k].rammer.contains(&m.id)) {
+                return;
+            }
+            m.plan.pop_front();
+        }
         if let (Wer::Kind, Some(e)) = (m.wer, m.hand) {
             if self.an_der_hand(m, e, dt) {
                 return;
@@ -113,6 +120,13 @@ impl Welt {
             if let Some(i) = neu.iter().position(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))) {
                 neu.insert(i + 1, Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
                 neu.insert(i, Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts));
+                // Nor does he get up only to sit down again.
+                if m.haltung == Haltung::Sitzen && neu.iter().take(i).all(|t| matches!(t, Tun::Schau(_)) || matches!(t, Tun::Geh(z) if abstand(*z, m.ort) < 0.3)) {
+                    neu.drain(..=i);
+                }
+            }
+            if m.haltung == Haltung::Sitzen && !matches!(neu.front(), Some(Tun::Tu(Haltung::Sitzen, ..)) | None) && !self.alarm() && !self.verfolgung() {
+                neu.push_front(Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
             }
             self.merke(&neu, 1);
             m.plan = neu;
@@ -161,7 +175,7 @@ impl Welt {
                             [m.ort, z].map(|p| self.bauten.iter().find(|b| b.art == Fischer && b.drin(p, 0.3) && (b.fertig() || self.land.nass(p))).map(|b| (b.id, b.tuer())));
                         let um = |a: crate::Ort, z: crate::Ort, i: usize| steg[i].and_then(|s| self.bau(s.0)).map_or(vec![], |b| b.um_die_bank(a, z));
                         let (hinab, hinaus) = (um(m.ort, steg[0].map_or(z, |s| s.1), 0), um(steg[1].map_or(m.ort, |s| s.1), z, 1));
-                        let direkt = self.bretter(z) <= 0. && self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.) && b.drin(z, 1.)) && steg[0] == steg[1];
+                        let direkt = self.bretter(z) <= 0. && self.offen_dazwischen(m.ort, z) && steg[0] == steg[1];
                         match if direkt {
                             Some([m.ort].into_iter().chain(um(m.ort, z, 0)).chain([z]).collect())
                         } else if self.ist_dieb(m) && !matches!(tun, Tun::Renn(_)) {
@@ -270,10 +284,13 @@ impl Welt {
                     m.seit = 0.;
                     return;
                 }
+                if wirkung == Wirkung::Nichts && self.gegenueber_sucht(m, h, dauer, dt) {
+                    return;
+                }
                 // Nobody passes the time with his nose to a wall.
                 if m.haltung != h
                     && dauer > 4.
-                    && matches!(h, Haltung::Stehen | Haltung::Reden | Haltung::Spielen | Haltung::Trinken | Haltung::Essen)
+                    && matches!(h, Haltung::Stehen | Haltung::Spielen | Haltung::Trinken | Haltung::Essen)
                     && matches!(wirkung, Wirkung::Nichts | Wirkung::Mittag)
                     && let Some(z) = self.freie_sicht(m, m.blick)
                 {
@@ -324,6 +341,10 @@ impl Welt {
                     self.verwerfen(m);
                     return;
                 }
+                // What comes next is thought of while one still sits.
+                if fertig && h == Haltung::Sitzen && m.plan.len() == 2 && matches!(m.plan[1], Tun::Tu(Haltung::Aufstehen, ..)) {
+                    m.plan.pop_back();
+                }
                 if fertig && matches!(wirkung, Wirkung::Baum(_) | Wirkung::Brocken(_) | Wirkung::Fang(_)) {
                     self.vorfall_zaehlt(m.id);
                 }
@@ -361,7 +382,7 @@ impl Welt {
                 let eilt = self.alarm();
                 Self::haltung(m, if eilt { Haltung::Rennen } else { Haltung::Gehen });
                 let d = abstand(m.ort, z);
-                let v = if eilt { 2.4 } else { 1.25 };
+                let v = self.kronentempo(m).unwrap_or(if eilt { 2.4 } else { 1.25 });
                 m.tempo = v;
                 if d <= v * dt {
                     (m.ort, fertig) = (z, true);

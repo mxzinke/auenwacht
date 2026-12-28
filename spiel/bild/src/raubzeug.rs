@@ -28,6 +28,7 @@ fn beschaeftigt(m: &Mensch) -> bool {
         || m.hoch > 0.
         || matches!(m.haltung, Haltung::Ramme | Haltung::Steigen | Haltung::Heben | Haltung::Ablegen)
         || matches!(m.plan.front(), Some(Tun::Steig(..)))
+        || regeln::rammzug::an_der_ramme(m)
 }
 
 /// About to climb or to push: no use giving him the light.
@@ -70,7 +71,7 @@ impl Fackeln {
             if let Some(o) = her {
                 reihe.sort_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)));
             }
-            reihe.sort_by_key(|m| gleich_beschaeftigt(m));
+            reihe.sort_by_key(|m| b.rammer.contains(&m.id) || gleich_beschaeftigt(m));
             if let Some(m) = reihe.iter().find(|m| !beschaeftigt(m)) {
                 self.traeger.insert(b.id, (m.id, 0.));
             }
@@ -242,7 +243,7 @@ struct Stueck {
 }
 impl Liegendes {
     /// It leaves the hand here and comes to rest on the ground a step aside.
-    pub fn faellt(&mut self, welt: &Welt, wurzel: &mut Gd<Node3D>, ding: &Gd<MeshInstance3D>, name: &str, blick: f32) {
+    pub fn faellt(&mut self, welt: &Welt, wurzel: &mut Gd<Node3D>, ding: &Gd<MeshInstance3D>, name: &str, m: &Mensch) {
         let Some(mesh) = ding.get_mesh() else { return };
         if self.stuecke.len() >= MEISTE {
             self.stuecke.remove(0).ding.queue_free();
@@ -251,24 +252,30 @@ impl Liegendes {
         let zufall = |k: u32| ((self.los >> k) & 255) as f32 / 255.;
         let von = ding.get_global_transform();
         let schild = name.starts_with("schild") || name == "fassdeckel";
-        let w = blick + if schild { 1.25 } else { -1.3 } + 0.9 * (zufall(8) - 0.5);
-        let weit = 0.45 + 0.35 * zufall(16);
-        let o = [von.origin.x + weit * w.sin(), von.origin.z + weit * w.cos()];
-        let liegt = blick + 6.28 * zufall(24);
-        let (s, c) = liegt.sin_cos();
+        // By where the body will lie and not by where the hand was: weapon on his right, purse on his left, the shield before his feet.
+        let (blick, fuss) = m.bahre.as_ref().map_or((m.blick, m.ort), |b| (b.blick, b.ursprung));
+        let (s, c) = blick.sin_cos();
+        let (quer, hin) = if schild { (0.75 + 0.2 * zufall(8), -0.45 - 0.2 * zufall(16)) } else { (-0.85 - 0.25 * zufall(8), 0.75 + 0.35 * zufall(16)) };
+        let o = [fuss[0] + quer * c - hin * s, fuss[1] - quer * s - hin * c];
+        // Every tool stands on its lower end in the hand, it is its middle that comes to lie here.
+        let kasten = mesh.get_aabb();
+        let (halb, mitte) = if schild { (0.3, 0.) } else { (0.5 * kasten.size.y, kasten.center().y) };
+        // The longer the shaft, the closer along the body, or it would lie across his legs.
+        let (s, c) = (blick + if zufall(24) < 0.5 { 0. } else { std::f32::consts::PI } + (zufall(12) - 0.5) * (0.6 / halb.max(0.5)).min(1.)).sin_cos();
         // Along the slope, not through it.
-        let halb = if schild { 0.3 } else { 0.5 };
         let y = |t: f32| welt.boden_hoehe([o[0] + t * s, o[1] + t * c]);
         let lang = richtung(Vector3::new(2. * halb * s, y(halb) - y(-halb), 2. * halb * c), Vector3::BACK);
         let quer = richtung(Vector3::UP.cross(lang), Vector3::RIGHT);
         // The shaft is the upright of every tool, the face of a shield looks forward.
         let dreh = Basis::from_cols(-quer, lang, lang.cross(quer));
-        let nach = Transform3D::new(dreh, Vector3::new(o[0], welt.boden_hoehe(o) + if schild { 0.055 } else { 0.04 }, o[1]));
+        let nach = Transform3D::new(dreh, Vector3::new(o[0], welt.boden_hoehe(o) + if schild { 0.055 } else { 0.04 }, o[1]) - lang * mitte);
         let mut neu = MeshInstance3D::new_alloc();
         neu.set_mesh(&mesh);
         sicht(&neu, 0., 70.);
         wurzel.add_child(&neu);
         neu.set_global_transform(von);
+        // A bow keeps its string.
+        ding.get_children().iter_shared().map(|k| k.duplicate_node()).for_each(|k| neu.add_child(&k));
         self.stuecke.push(Stueck { ding: neu, von, nach, seit: 0., schwer: schild });
     }
     /// Gives back what comes down in this picture.

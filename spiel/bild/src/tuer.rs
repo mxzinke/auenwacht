@@ -126,6 +126,12 @@ impl Gang {
         weg.extend([rechts(h, fuss, true, 0.34), rechts(h, stufe, true, 0.24)]);
         (zu.distance_to(tor) < 4.).then(|| Self { haus: (id, nr), raus: true, weg, ort: innen, blick, tempo: SCHRITT, innen, fuss, hof, wartet: 0., spur: VecDeque::new() })
     }
+    /// Into a tent and out of it: no step and no frame, only the doorway between two flaps. `nr` keeps the tents apart.
+    pub fn zelt(id: u32, nr: u8, [tor, innen]: [Vector3; 2], hier: Vector3, blick: f32, raus: bool) -> Option<Self> {
+        let nah = Vector2::new(hier.x - tor.x, hier.z - tor.z).length() < 6.;
+        let (weg, ort, blick) = if raus { (vec![tor], innen, (tor - innen).x.atan2((tor - innen).z)) } else { (vec![innen, tor], hier, blick) };
+        nah.then(|| Self { haus: (id, nr), raus, weg, ort, blick, tempo: SCHRITT, innen, fuss: tor, hof: 0, wartet: 0., spur: VecDeque::new() })
+    }
     /// In the street already, some way behind where the rules went.
     pub fn hinterher(ort: Vector3, blick: f32, spur: VecDeque<Vector3>) -> Self {
         Self { haus: (0, 0), raus: true, weg: vec![], ort, blick, tempo: 0., innen: ort, fuss: ort, hof: 0, wartet: 0., spur }
@@ -324,6 +330,8 @@ pub fn zeige(alle: &mut std::collections::HashMap<u32, Haus>, offen: &HashSet<(u
                 let haus = (0., [0.105, 0.075]);
                 let eine = |[loch, blatt]: [Vec<zimmerei::Netz>; 2]| (loch, vec![blatt]);
                 let neu = match k {
+                    // Blue leaves in the stones of the portal, or the small door in the boards. In front of the knobs.
+                    0 if h.plan.bau.mass == zimmerei::KIRCHENMASS => h.plan.bau.blatt.map(|b| ((b.0, b.1), (0., [0.185, 0.205]), zimmerei::kirchentor(b.1))),
                     0 => h.plan.bau.blatt.map(|b| ((b.0, b.1), haus, if b.1 > ZWEI { zimmerei::kellertor() } else { eine(zimmerei::tuerfluegel(b.1, b.2)) })),
                     TURM.. => turmtueren(h).nth((k - TURM) as usize).map(|p| {
                         // The leaf keeps this much of a frame all round.
