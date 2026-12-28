@@ -97,6 +97,10 @@ impl Welt {
         };
         plaetze(w).into_iter().map(lege).collect()
     }
+    /// The ground on which the load is put down, however much of it is there: middle, turn and size.
+    pub fn ladehof(&self) -> Option<(Ort, f32, Ort)> {
+        self.lager_da().map(|g| ladeplatz(g.karren))
+    }
     /// What lies beside the cart. What finds no place there any more is not shown.
     pub fn lagerstapel(&self) -> Vec<Stapel> {
         Ware::ALLE.into_iter().flat_map(|w| self.stapelplaetze(w)).filter(|s| s.menge > 0).collect()

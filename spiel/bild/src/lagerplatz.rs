@@ -74,7 +74,10 @@ fn hof(l: &Lager) -> Vec<Hof> {
 pub fn hoefe(welt: &Welt) -> Vec<Flaeche> {
     let mut v = lager(welt).map_or(vec![], |l| hof(&l));
     v.extend(REST.with_borrow(Clone::clone));
-    v.into_iter().map(|(ort, dreh, mass)| Flaeche { ort, dreh, mass, art: Belag::Hof }).collect()
+    let mut v: Vec<_> = v.into_iter().map(|(ort, dreh, mass)| Flaeche { ort, dreh, mass, art: Belag::Hof }).collect();
+    // Bushes and boulders were cleared before anybody unloaded there, the grass stayed.
+    v.extend(welt.ladehof().map(|(ort, dreh, mass)| Flaeche { ort, dreh, mass, art: Belag::Grab }));
+    v
 }
 /// Whether the camera sees anything within `weit` of there.
 fn gesehen(k: Option<&Gd<Camera3D>>, p: Vector3, weit: f32) -> bool {
