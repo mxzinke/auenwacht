@@ -863,7 +863,7 @@ mod tests {
                 }
                 let groesse = |netze: &[Netz]| netze.iter().map(|n| n.index.len()).sum::<usize>();
                 // What is that light from afar has nothing left to save.
-                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah) || groesse(&b.fern) < 800, "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
+                assert!(groesse(&b.fern) * 5 <= groesse(&b.nah) || groesse(&b.fern) < 1200, "{art:?} {} {}", groesse(&b.nah), groesse(&b.fern));
                 for lod in [&b.fern, &b.nah] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));

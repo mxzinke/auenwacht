@@ -1,8 +1,19 @@
 //! What the messengers of the other lords say before our castle.
 use regeln::herrschaft::Herrschaft;
 use regeln::herrschaft::vertrag::Angebot;
+use regeln::leute::Wer;
 
 pub fn spruch(h: &Herrschaft, was: &Angebot) -> String {
+    let t = worte(h, was);
+    if h.haus.herr.wer != Wer::Frau {
+        return t;
+    }
+    // Where a lady rules.
+    [("ein Herr ", "eine Herrin "), ("ein Herr,", "eine Herrin,"), (" Er möcht", " Sie möcht"), ("lässt er ", "lässt sie "), ("soll ich ihm", "soll ich ihr")]
+        .iter()
+        .fold(t, |t, (a, b)| t.replace(a, b))
+}
+fn worte(h: &Herrschaft, was: &Angebot) -> String {
     match *was {
         Angebot::Geschenk(n) => format!("Die {n} Taler schickt Euch mein Herr, einfach so. Er möcht gern gut mit Euch auskommen."),
         Angebot::Handel(w, n, t) => format!("Wir haben dies Jahr mehr {} als wir brauchen. Wollt Ihr {n} Lasten für {t} Taler haben? Ich hab sie gleich dabei.", w.name()),
@@ -20,7 +31,7 @@ pub fn spruch(h: &Herrschaft, was: &Angebot) -> String {
 /// The two answers, as one would call them down from the gate.
 pub fn ja(was: &Angebot) -> &'static str {
     match was {
-        Angebot::Geschenk(_) => "Sag ihm schönen Dank!",
+        Angebot::Geschenk(_) => "Richte schönen Dank aus!",
         Angebot::Handel(..) => "Ja, lad gleich hier ab",
         Angebot::Frieden(_) => "Gut, vertragen wir uns",
         Angebot::Bund => "Ja, wir halten zusammen",
@@ -35,7 +46,7 @@ pub fn nein(was: &Angebot) -> &'static str {
         Angebot::Handel(..) => "Nein danke, wir haben genug",
         Angebot::Frieden(_) => "Nein, dafür ist zu viel passiert",
         Angebot::Bund => "Lieber nicht, wir bleiben für uns",
-        Angebot::Tribut(_) => "Von uns bekommt er keinen Taler",
+        Angebot::Tribut(_) => "Von uns gibt es keinen Taler",
         Angebot::Heirat(_) => "Nein, daraus wird leider nichts",
         Angebot::Abgabe(..) => "Behaltet es dieses Mal",
     }

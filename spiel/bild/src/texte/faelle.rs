@@ -148,7 +148,7 @@ pub const FAELLE: &[Wort] = &[
         "{n} bellt inzwischen nachts zurück."),
     // 35
     ("{a} übt nachts auf der Fiedel", "{a} übt jeden Abend dasselbe Lied auf der Fiedel und verspielt sich immer an derselben Stelle. Könnt Ihr da etwas machen?", "Wenn ich nicht üben darf, wird die Stelle doch nie besser! Und beim nächsten Fest wollen alle tanzen.",
-        &[("Abends ist Ruhe", "Die Fiedel hängt an der Wand. {n} schläft gut, aber beim nächsten Fest wird wohl nur geklatscht."), ("Üb ruhig weiter", "{a} übt weiter, und gestern hat die Stelle zum ersten Mal geklappt. {n} hat trotzdem nicht geklatscht."), ("Üb draußen am Feld", "{a} übt jetzt draußen am Feld. Von weitem klingt es sogar schön, sagt {n}.")],
+        &[("Abends ist Ruhe", "Die Fiedel hängt jetzt am Nagel. {n} schläft gut, aber beim nächsten Fest wird wohl nur geklatscht."), ("Üb ruhig weiter", "{a} übt weiter, und gestern hat die Stelle zum ersten Mal geklappt. {n} hat trotzdem nicht geklatscht."), ("Üb draußen am Feld", "{a} übt jetzt draußen am Feld. Von weitem klingt es sogar schön, sagt {n}.")],
         "{n} hat eine Saite versteckt. {a} übt jetzt eben auf den anderen."),
     // 36
     ("Andacht oder Wirtshaus?", "Bei der Andacht waren wir gestern zu dritt, alle anderen saßen im Wirtshaus. Könnt Ihr es so lange zusperren?", "Die Leute schuften die ganze Woche. Darf man da nicht mal in Ruhe ein Bier trinken?",
@@ -213,7 +213,7 @@ pub const FAELLE: &[Wort] = &[
     // 51
     ("Heute Abend tanzen?", "Es ist so ein schöner Abend! Dürfen wir ein großes Feuer machen und ein bisschen tanzen?", "Morgen müssen wir doch wieder früh raus. Wer soll denn da schlafen, wenn alle singen?",
         &[("Macht ein Feuer!", "Bis spät wurde getanzt. {a} hat erst geschimpft und am Ende doch mit dem Fuß gewippt."), ("Heute wird geschlafen", "Alle sind früh ins Bett gegangen. {n} hat noch eine Weile allein vor sich hin gesummt.")],
-        "Ein paar haben ohne Feuer getanzt, bis {a} aus dem Fenster gerufen hat."),
+        "Ein paar haben ohne Feuer getanzt, bis {a} gerufen hat, dass jetzt endlich Ruhe sein soll."),
     // 52
     ("Wie soll der Bach heißen?", "Ich hab den Bach doch als Erstes gefunden. Darf er nach mir heißen?", "Gefunden! Hineingefallen ist {n}! Ich hab hier den Steg gelegt, also müsste er nach mir heißen.",
         &[("Nach {n}", "Der Bach heißt jetzt nach {n}. {a} sagt weiter nur „das Wasser da“."), ("Nach {a}", "Der Bach heißt jetzt nach {a}. {n} findet, er klingt seitdem anders."), ("Wir feiern eine Taufe", "Alle durften einen Namen rufen, und die Kinder waren am lautesten. Jetzt heißt er Plitschbach.")],

@@ -602,6 +602,7 @@ pub(super) const KNOEPFE: Liste = &[
     ("knopf", "karte", "Ländereien"),
     ("knopf", "boden", "Bodenschau"),
     ("knopf", "markt", "Markt und Truhe"),
+    ("knopf", "truhe", "Deine Truhe"),
     ("knopf", "leute", "Leute"),
     ("knopf", "nachlese", "Was war los?"),
     ("knopf", "anliegen", "Eilt. Da braucht dich jemand"),
@@ -637,6 +638,8 @@ pub(super) const KNOEPFE: Liste = &[
     ("knopf", "wuerfel", "Würfeln"),
 ];
 pub(super) const GRUENDE: Liste = &[
+    ("grund", "steuer", "Steuer"),
+    ("grund", "milde", "Nachsicht bei der Steuer"),
     ("grund", "dank", "Gut gelaunt, dankbar"),
     ("grund", "groll", "Schlecht gelaunt, nimmt etwas übel"),
     ("grund", "satt", "Satt"),

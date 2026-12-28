@@ -187,7 +187,8 @@ impl Welt {
         // One at a time, and none that would only be ready for the thaw.
         match self.bauten.iter().find(|b| matches!(b.art, Holzfaeller | Forsthuette) && !b.fertig() && !b.abriss) {
             Some(b) => (self.zuerst != Some(b.id)).then_some(Vorsorge::Zuerst(b.id)),
-            None => (self.jahresgang() < 0.94).then_some(Vorsorge::Huette),
+            // With an axe for every third hearth it is the trunks that run short, and every further hut takes some more of them.
+            None => (self.jahresgang() < 0.94 && huetten().count() <= self.haushalte.len() / 3).then_some(Vorsorge::Huette),
         }
     }
     /// Where a woodcutter without a tree finds the next ones.
