@@ -9103,6 +9103,26 @@
         1.0
       ]
     },
+    "kind_frieren": {
+      "dauer": 2.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "kind_gehen_matt": {
       "dauer": 0.963,
       "schleife": true,
@@ -9145,6 +9165,26 @@
     },
     "kind_stehen": {
       "dauer": 4.8,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_reden": {
+      "dauer": 3.9,
       "schleife": true,
       "tempo": 0,
       "treffer": [],
@@ -9247,6 +9287,66 @@
       "dauer": 1.03,
       "schleife": true,
       "tempo": 1.02,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_lachen": {
+      "dauer": 1.84,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_zeigen": {
+      "dauer": 3.26,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_suchen": {
+      "dauer": 4.38,
+      "schleife": true,
+      "tempo": 0,
       "treffer": [],
       "geraet": "",
       "hand": "",

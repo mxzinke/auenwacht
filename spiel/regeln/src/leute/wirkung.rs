@@ -339,7 +339,7 @@ impl Welt {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
                 let d = abstand(z.ort, m.ort);
-                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3;
+                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3 && !z.auf_bank();
                 if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                     return false;
                 }

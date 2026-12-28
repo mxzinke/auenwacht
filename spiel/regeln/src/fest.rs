@@ -663,6 +663,9 @@ impl Welt {
                     p.push_back(Tun::Renn(o));
                 }
             }
+            if p.is_empty() && self.zu_heiss(m.ort) {
+                p.push_back(Tun::Renn(ort));
+            }
             p.push_back(Tun::Schau(platz));
             p.push_back(tu([Haltung::Spielen, Haltung::Tanzen, Haltung::Lachen][self.zufall.unter(3)], 5.));
             return;

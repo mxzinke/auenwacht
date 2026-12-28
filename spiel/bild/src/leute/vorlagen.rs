@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
-pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 48] = [
+/// ~ before the body: the whole of it to the other side.
+pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 63] = [
     // The levelled spear between two thrusts at the straw, the knees at work.
     ("uebung", "kampf_stehen", "stoss", "stoss"),
     // Bow on the back, thumb in the belt; at night the lantern.
@@ -58,11 +59,60 @@ pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 48] = [
     ("festfackel_gehen", "gehen", "", "leuchten"),
     ("festfackel_stehen", "stehen", "", "leuchten"),
     ("festfackel_zeigen", "zeigen", "stehen", "~"),
+    // To the neighbour on the other side of the bench.
+    ("sitzen_reden_2", "~sitzen_reden", "", ""),
+    // The mug stays in the hand between two gulps. Which postures know it, haltung.rs finds here.
+    ("krug_stehen", "stehen", "trinken", ""),
+    ("krug_stehen_2", "stehen_2", "trinken", ""),
+    ("krug_gehen", "gehen", "trinken", ""),
+    ("krug_reden", "reden", "trinken", ""),
+    ("krug_reden_2", "reden_2", "trinken", ""),
+    ("krug_lachen", "lachen", "trinken", ""),
+    ("krug_staunen", "staunen", "trinken", ""),
+    ("krug_bestaunen", "bestaunen", "trinken", ""),
+    ("krug_singen", "singen", "trinken", ""),
+    ("krug_zeigen", "zeigen", "trinken", "~"),
+    ("krug_winken", "winken", "trinken", "~"),
+    ("krug_sitzen", "sitzen", "sitzen_trinken", ""),
+    ("krug_sitzen_reden", "sitzen_reden", "sitzen_trinken", ""),
+    ("krug_sitzen_reden_2", "sitzen_reden_2", "sitzen_trinken", ""),
 ];
+/// Left for right. The rest of every bone is the world's: across the body only the signs change.
+fn gespiegelt(von: &Gd<Animation>) -> Option<Gd<Animation>> {
+    let mut a = von.duplicate_resource().try_cast::<Animation>().ok()?;
+    for t in 0..a.get_track_count() {
+        let pfad = a.track_get_path(t).to_string();
+        let andere = pfad.strip_suffix("_l").map(|p| format!("{p}_r")).or_else(|| pfad.strip_suffix("_r").map(|p| format!("{p}_l")));
+        let art = a.track_get_type(t);
+        let q = von.find_track(&NodePath::from(&andere.unwrap_or(pfad)), art);
+        if q < 0 {
+            continue;
+        }
+        (0..a.track_get_key_count(t)).rev().for_each(|k| a.track_remove_key(t, k));
+        for k in 0..von.track_get_key_count(q) {
+            let zeit = von.track_get_key_time(q, k);
+            match art {
+                animation::TrackType::ROTATION_3D => {
+                    let r = von.rotation_track_interpolate(q, zeit);
+                    a.rotation_track_insert_key(t, zeit, Quaternion::new(r.x, -r.y, -r.z, r.w));
+                }
+                animation::TrackType::POSITION_3D => {
+                    let p = von.position_track_interpolate(q, zeit);
+                    a.position_track_insert_key(t, zeit, Vector3::new(-p.x, p.y, p.z));
+                }
+                _ => {}
+            }
+        }
+    }
+    Some(a)
+}
 pub(super) fn mit_armen(alle: &Gd<AnimationLibrary>, art: &str, leib: &str, rechts: &str, links: &str) -> Option<Gd<Animation>> {
     let hol = |n: &str| alle.get_animation(&StringName::from(&format!("{art}_{n}")));
-    let mut a = hol(leib)?.duplicate_resource().try_cast::<Animation>().ok()?;
-    let eigen = hol(leib)?;
+    let eigen = match leib.strip_prefix('~') {
+        Some(n) => gespiegelt(&hol(n)?)?,
+        None => hol(leib)?,
+    };
+    let mut a = eigen.duplicate_resource().try_cast::<Animation>().ok()?;
     for (seite, von) in [("_r", rechts), ("_l", links)] {
         // Named like the body the arm keeps its own movement, and what it holds.
         if von.is_empty() || von == leib {

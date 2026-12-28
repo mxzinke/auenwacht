@@ -157,7 +157,8 @@ impl Welt {
                 }
             }
             (Sache::Schlafwandler | Sache::Nachtsuche, 0) => {
-                laeuft(self, 3.);
+                // Whoever comes to help may have the whole village to walk round, and then has to search as well.
+                laeuft(self, if v.was == Sache::Nachtsuche { 5. } else { 3. });
                 let Some(ort) = self.wer(v.mensch).map(|m| m.ort) else { return true };
                 if v.was == Sache::Schlafwandler {
                     // There stands a sleeper, waiting to be fetched.
