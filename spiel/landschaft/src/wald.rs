@@ -854,3 +854,26 @@ mod tests {
         assert_eq!(alt, 1.);
     }
 }
+
+impl Wald {
+    /// Use the stands as drawn, including the birches at the shore and the trees behind the houses.
+    pub(super) fn baeume_am_strahl(&self, land: &Land, nah: &impl Fn([f32; 2], f32) -> bool, zeig: &mut impl FnMut(Vector3, crate::Bewuchs, f32, f32)) {
+        for f in self.felder.values().filter(|f| nah([f.mitte.x, f.mitte.z], GRUPPE * FELD as f32 * 0.72 + 5.)) {
+            for g in f.gruppen.values().filter(|g| nah([g.mitte.x, g.mitte.z], GRUPPE * 0.72 + 5.)) {
+                let art = g.form / 3;
+                let form = art.min(crate::form::OBST);
+                for &i in &g.nummern {
+                    let b = &self.stand[i];
+                    if b.gefaellt.is_some() || !nah(b.ort, 5.) {
+                        continue;
+                    }
+                    let (r, k) = mass(b.ort, b.wuchs, &self.adern);
+                    let h = crate::form::HOCH[form] * k * [1., 0.91, 1.08][g.form % 3];
+                    let breit = crate::form::BREIT[form] * r * [1., 1.13, 0.94][g.form % 3];
+                    let was = if art == TOT / 3 { crate::Bewuchs::Duerr } else { crate::Bewuchs::Baum(art, b.wuchs > regeln::land::REIF) };
+                    zeig(ort(land, b.ort), was, breit, h);
+                }
+            }
+        }
+    }
+}

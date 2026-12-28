@@ -1,5 +1,7 @@
 //! What moves at the wells: drum, rope and bucket under the hands of whoever turns the crank, the water with its rings, its skin of ice
 //! and the four jets of the well house. The still parts are in zimmerei/src/brunnen.rs, the water paints godot/shader/brunnen.gdshader.
+mod namen;
+
 use crate::formen::{Stoffe, eine_mitte, netz, sicht};
 use crate::haeuser::{Haeuser, geraet, geraete_dazu};
 use crate::leute::{Leute, Schlag};

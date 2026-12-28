@@ -114,3 +114,14 @@ fn gans(wurzel: &mut Gd<Node3D>) -> Option<Gans> {
     wurzel.add_child(&leib);
     Some(Gans { leib, fluegel })
 }
+
+impl Winterzeichen {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl, w: &Welt) {
+        for g in self.zuege.iter().flat_map(|z| &z.1) {
+            r.ding(Transform3D::new(Basis::IDENTITY, g.leib.get_position() - Vector3::UP * 0.35), [2., 0.7, 1.6], || crate::benennen::zier(zimmerei::Zier::Gans));
+        }
+        for p in self.fuer.windows(2) {
+            r.faehrte(p[0], p[1], |o| w.land.y(o));
+        }
+    }
+}

@@ -1,5 +1,7 @@
 //! What stands only for a while: market stalls, the feast, masons' yards, robbers' camps.
 //! It is put up piece by piece and taken down the same way.
+mod namen;
+
 use crate::festplatz;
 use crate::feuer::{Brennt, Feuer, Vorrat, flackern, verblasst};
 use crate::formen::{Stoffe, lage, netz, sicht};
@@ -209,6 +211,7 @@ struct Soll {
     bruecke: Option<Bruecke>,
 }
 struct Stueck {
+    kasten: Aabb,
     was: Was,
     ort: Ort,
     /// Where it stands when it stands upright.
@@ -836,6 +839,7 @@ impl Aufbauten {
             traufe,
             was: s.was,
             ort: s.ort,
+            kasten: nah.get_aabb(),
             lage: wo,
             knoten: k,
             teile,

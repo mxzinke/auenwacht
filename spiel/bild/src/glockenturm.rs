@@ -27,7 +27,7 @@ pub struct Glockenturm {
     griff: f32,
     liegt_an: bool,
     seit_schlag: f32,
-    tauben: Tauben,
+    pub(crate) tauben: Tauben,
 }
 type Teil = (Gd<MeshInstance3D>, Vector3);
 fn stelle(teile: &mut [Teil], nr: usize, ort: Vector3, winkel: f32) {

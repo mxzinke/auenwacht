@@ -385,3 +385,12 @@ mod proben {
         }
     }
 }
+
+impl Tauben {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl, t: Transform3D) {
+        for x in &self.alle {
+            let p = x.fliegt.filter(|&s| s >= 0.).map_or(x.sitz, |s| Self::bahn(s, x));
+            r.ding(Transform3D::new(t.basis, t * p), [0.48, 0.38, 0.5], || crate::benennen::wort("Taube", "weide"));
+        }
+    }
+}

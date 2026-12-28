@@ -604,3 +604,20 @@ mod proben {
         assert_eq!([nah, fern, form(BUSCH_LAND)].map(|n| n.dreiecke()), [84, 24, 4]);
     }
 }
+
+impl Kraut {
+    pub(super) fn am_strahl(&self, nah: &impl Fn([f32; 2], f32) -> bool, zeig: &mut impl FnMut(Vector3, crate::Bewuchs, f32, f32)) {
+        for g in self.gruppen.iter().filter(|g| (g.steine || g.busch) && g.anzeigen.is_some() && nah([g.mitte.x, g.mitte.z], 27.)) {
+            for t in g.daten.as_slice().chunks_exact(g.zahlen) {
+                let p = g.mitte + Vector3::new(t[3], t[7], t[11]);
+                if !nah([p.x, p.z], 4.) || t[5] <= 0. {
+                    continue;
+                }
+                let breit = t[0].hypot(t[8]);
+                if breit > 0.15 {
+                    zeig(p, if g.busch { crate::Bewuchs::Busch } else { crate::Bewuchs::Fels }, breit * 0.8, t[5])
+                }
+            }
+        }
+    }
+}

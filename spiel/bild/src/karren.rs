@@ -655,3 +655,19 @@ fn die_buchten_passen_zum_schuppen() {
     assert_eq!((regeln::karren::BUCHT, regeln::karren::EINGESTELLT), (zimmerei::BUCHT, zimmerei::EINGESTELLT));
     assert!((regeln::karren::RAD - VORAUS + ACHSE.z).abs() < 0.01);
 }
+
+impl Wagen {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl) {
+        for k in self.unterwegs.values().chain(self.steht.values()) {
+            let mut t = k.knoten.get_transform();
+            let klein = k.zier == Zier::Handkarren;
+            t.origin -= t.basis * Vector3::BACK * if klein { 0.72 } else { 0.85 };
+            let (name, m) = match k.zier {
+                Zier::Handkarren => ("Handkarren", [1.25, 1.05, 1.45]),
+                Zier::Haendlerwagen => ("Händlerwagen", [1.95, 2.5, 2.7]),
+                _ => ("Ochsenkarren", [1.95, 1.55, 2.55]),
+            };
+            r.ding(t, m, || crate::benennen::wort(name, "karre"));
+        }
+    }
+}

@@ -688,10 +688,11 @@ impl Spiel {
                     let _ = self.welt.befehl(regeln::befehl::Befehl::Wache(vec![id], Some([zahl(2), zahl(3)])));
                 }
             }
+            "namenprobe" => self.namenprobe(),
             "ueber" => {
                 if let Some(t) = &self.teile {
                     let o = [zahl(1), zahl(2)];
-                    self.maus = t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o).max(0.), o[1]));
+                    self.maus = t.kamera.knoten.unproject_position(Vector3::new(o[0], self.welt.land.y(o).max(0.) + zahl(3), o[1]));
                 }
             }
             // The same picture in a window of another shape, or in larger letters.

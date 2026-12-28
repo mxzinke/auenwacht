@@ -1166,3 +1166,14 @@ fn brand(id: u32) -> Vector3 {
     // Every third number is next door, so neighbours differ.
     Vector3::from_array(TON[(id as usize * 3 + (los & 1) as usize) % TON.len()]) * hell
 }
+
+impl Haeuser {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl) {
+        self.waren.benenne(r);
+        for h in self.alle.values() {
+            if let Some(g) = &h.glocke {
+                g.tauben.benenne(r, h.lage)
+            }
+        }
+    }
+}

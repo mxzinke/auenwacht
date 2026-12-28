@@ -112,12 +112,15 @@ impl Spiel {
         Some(Ziel { klick, was, gegen })
     }
     /// Which of ours the mouse is on: the sign over it, its flag, or one of its people.
-    pub(crate) fn rotte_unter_maus(&self, t: &Teile) -> Option<u32> {
+    pub(crate) fn rottenzeichen_unter_maus(&self, t: &Teile) -> Option<u32> {
         let marke = |m: &&(Vector2, f32, u32)| (self.maus.x - m.0.x).abs() < m.1 * 0.6 && (0. ..m.1 * 1.1).contains(&(m.0.y - self.maus.y));
         if let Some(m) = self.fuehrung.marken.iter().find(marke) {
             return Some(m.2);
         }
-        if let Some(r) = t.truppe.feldzeichen_bei(&t.kamera.knoten, self.maus) {
+        t.truppe.feldzeichen_bei(&t.kamera.knoten, self.maus)
+    }
+    pub(crate) fn rotte_unter_maus(&self, t: &Teile) -> Option<u32> {
+        if let Some(r) = self.rottenzeichen_unter_maus(t) {
             return Some(r);
         }
         let Wahl::Mensch(id) = self.treffer(t) else { return None };

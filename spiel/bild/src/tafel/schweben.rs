@@ -8,6 +8,7 @@ pub type Einwand = (rat::Zeichen, String);
 pub enum Hand {
     #[default]
     Leer,
+    Name(crate::benennen::Name),
     /// What it is, the price, why not, and what a field would bear.
     Preis(&'static str, Vec<(u8, u16, bool)>, Option<Einwand>, Option<u16>),
     /// The same for a workshop: the house it belongs to and how many metres it is to there.
@@ -232,6 +233,10 @@ impl Tafel {
             let mut z = w.zeile(10);
             match was {
                 Hand::Leer => {}
+                Hand::Name(((ordner, bildname), was)) => {
+                    z.add_child(&w.bild(bild(ordner, bildname), 26., ""));
+                    z.add_child(&w.text(was, 17, true));
+                }
                 Hand::Preis(name, preis, ..) | Hand::Anbau(name, preis, ..) => {
                     z.add_child(&w.titel(name, 19, true));
                     for &(x, n, fehlt) in preis {

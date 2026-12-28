@@ -244,3 +244,11 @@ impl Boote {
         }
     }
 }
+
+impl Boote {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl) {
+        for b in self.alle.values() {
+            r.ding(b.knoten.get_transform(), [2. * HALB[0], 0.85, 2. * HALB[1]], || crate::benennen::zier(Zier::Ruderboot));
+        }
+    }
+}

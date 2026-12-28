@@ -1,6 +1,8 @@
 //! The camp of the first days: tents, the wagon with what is left on it, the fire with its logs. As long as it stands there is no castle.
 //! The forms are in zimmerei::lagerplatz, the linen moves in godot/shader/zelt.gdshader. Nothing vanishes at once: a tent comes down,
 //! is folded and rolled up, and somebody of the family carries it away.
+mod namen;
+
 use crate::formen::{Stoffe, eine_mitte, lage, netz, richtung, sicht};
 use crate::haeuser::{Haeuser, auf_dem_wagen, geraet, in_reihe, warenbild};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
@@ -165,6 +167,7 @@ struct Zelt {
     buendel: Buendel,
 }
 struct Wagen {
+    waren: HashMap<Ware, Vec<(Transform3D, Aabb, u16)>>,
     knoten: Gd<Node3D>,
     teile: Vec<Gd<MeshInstance3D>>,
     haufen: HashMap<Ware, (Gd<MultiMeshInstance3D>, u16)>,
@@ -522,9 +525,10 @@ impl Wagen {
             .collect();
         eine_mitte(&mut teile[..2]);
         wurzel.add_child(&knoten);
-        Self { knoten, teile, haufen: HashMap::new(), lage: wo, steht: 1. }
+        Self { waren: HashMap::new(), knoten, teile, haufen: HashMap::new(), lage: wo, steht: 1. }
     }
     fn lade(&mut self, welt: &Welt, ladung: &[(Ware, u16)], stapel: &[Stapel]) {
+        self.waren.retain(|w, _| ladung.iter().any(|l| l.0 == *w && l.1 > 0));
         self.haufen.retain(|w, h| {
             let da = ladung.iter().any(|l| l.0 == *w && l.1 > 0);
             if !da {
@@ -552,7 +556,16 @@ impl Wagen {
             *alt = n;
             let zurueck = self.lage.affine_inverse();
             let mut zahlen: Vec<f32> = vec![];
-            for (i, (t, oben)) in plaetze(w, n as usize, mesh.get_aabb(), stapel).into_iter().enumerate() {
+            let waren = self.waren.entry(w).or_default();
+            waren.clear();
+            let kasten = mesh.get_aabb();
+            let mut uebrig = n;
+            let mut mengen = std::iter::once(auf_dem_karren(w)).chain(stapel.iter().filter(|s| s.ware == w).map(|s| s.menge)).flat_map(|zahl| {
+                let z = zahl.min(uebrig);
+                uebrig -= z;
+                std::iter::repeat_n(z, z as usize)
+            });
+            for (i, (t, oben)) in plaetze(w, n as usize, kasten, stapel).into_iter().enumerate() {
                 let t = if oben {
                     t
                 } else {
@@ -561,6 +574,7 @@ impl Wagen {
                     t.origin.y += welt.land.y([t.origin.x, t.origin.z]);
                     zurueck * t
                 };
+                waren.push((self.lage * t, kasten, mengen.next().unwrap_or(1)));
                 let los = |k: f32| ((i as f32 * 12.9898 + w as u8 as f32 * 37.7 + k).sin() * 43758.547).rem_euclid(1.);
                 let (hell, warm) = (0.86 + 0.2 * los(0.), 0.05 * los(1.7) - 0.025);
                 let [a, b, c] = t.basis.rows;

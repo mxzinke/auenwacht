@@ -56,6 +56,9 @@ impl Spiel {
         let mut reihe = vec![];
         for b in haeuser::nachbarn::alle(&self.welt) {
             let form = t.haeuser.alle.get(&b.id);
+            if b.zeltlager && form.is_none() {
+                continue;
+            }
             // Corn hides nobody.
             if !felder && (form.is_none() || matches!(b.art, Art::Acker | Art::Weide)) {
                 continue;
@@ -94,6 +97,9 @@ impl Spiel {
     }
     /// Which person or house is under the mouse.
     pub(crate) fn treffer(&self, t: &Teile) -> Wahl {
+        self.ziel(t, None)
+    }
+    pub(crate) fn ziel(&self, t: &Teile, name: Option<&mut Option<benennen::Name>>) -> Wahl {
         let blase = |b: &&(Vector2, f32, u32)| (self.maus.x - b.0.x).abs() < b.1 * 0.5 && (0. ..b.1).contains(&(b.0.y - self.maus.y));
         if let Some(b) = self.blasen.iter().filter(blase).min_by(|a, b| (a.0.x - self.maus.x).abs().total_cmp(&(b.0.x - self.maus.x).abs())) {
             return Wahl::Mensch(b.2);
@@ -101,6 +107,12 @@ impl Spiel {
         let k = &t.kamera.knoten;
         let auge = k.get_position();
         let durch = |a, r, felder| self.durch(t, a, r, felder);
+        let (von, richtung) = (k.project_ray_origin(self.maus), k.project_ray_normal(self.maus));
+        let boden = self.unter.map_or(f32::MAX, |u| u.distance_to(von));
+        let mut strahl = benennen::Strahl::neu(von, richtung, boden + 0.15);
+        if name.is_some() {
+            strahl.suche(&self.welt, t);
+        }
         // While the horn blows, both sides are outlined through the roofs, and what one sees one can point at.
         let horn = self.welt.gefecht();
         let kampf = |m: &regeln::Mensch| self.welt.gehoerter_dieb(m) || horn && m.drin.is_none() && (matches!(m.rolle, Rolle::Raeuber(_)) || self.welt.ist_wache(m));
@@ -111,7 +123,7 @@ impl Spiel {
             .filter_map(|m| {
                 let p = t.leute.ort(m.id)? + Vector3::new(0., 0.95, 0.);
                 // Beside the eye the projection blows up, such a person is not on the screen.
-                if !k.is_position_in_frustum(p) || p.distance_to(auge) > 95. {
+                if p.distance_squared_to(auge) > 95. * 95. || !strahl.am_menschen(p) || !k.is_position_in_frustum(p) {
                     return None;
                 }
                 let halb = (k.unproject_position(p + Vector3::new(0., 0.85, 0.)) - k.unproject_position(p)).length().max(11.);
@@ -124,7 +136,7 @@ impl Spiel {
                 // In the corn half of somebody is hidden, there a near miss counts too.
                 let feld = || self.welt.bauten.iter().any(|b| matches!(b.art, Art::Acker | Art::Weide) && b.drin(m.ort, 0.));
                 let d = d.length();
-                (d < 1.6 && (d < 1. || feld() || matches!(m.rolle, Rolle::Raeuber(_)) && kampf(m)) && (kampf(m) || frei())).then_some((d, m.id))
+                (d < 1.6 && (kampf(m) || strahl.davor(p)) && (d < 1. || feld() || matches!(m.rolle, Rolle::Raeuber(_)) && kampf(m)) && (kampf(m) || frei())).then_some((d, m.id))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, id)) = nah {
@@ -147,14 +159,22 @@ impl Spiel {
                 let halb = (k.unproject_position(p + Vector3::new(0., r, 0.)) - k.unproject_position(p)).length().max(12.);
                 let d = (k.unproject_position(p) - self.maus).length();
                 let s = p - auge;
-                (d < halb && durch(auge, formen::richtung(s, Vector3::UP), false).0 > s.length() - r).then_some((d, id))
+                (d < halb && durch(auge, formen::richtung(s, Vector3::UP), false).0 > s.length() - r).then_some((d, id, r))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((_, id)) = getroffen {
+        if let Some((_, id, r)) = getroffen {
+            if let Some(name) = name {
+                *name = Some(if r < 1.5 { benennen::wort("Ochse", "weide") } else { benennen::wort("Händlerwagen", "karre") });
+            }
             return Wahl::Mensch(id);
         }
-        let haus = durch(k.project_ray_origin(self.maus), k.project_ray_normal(self.maus), true);
-        let boden = self.unter.map_or(f32::MAX, |u| u.distance_to(auge));
+        let haus = durch(von, richtung, true);
+        if let Some(name) = name {
+            *name = strahl.vor(haus.0);
+            if name.is_some() && !haus.1.and_then(|id| self.welt.bau(id)).is_some_and(|b| !b.fertig()) {
+                return Wahl::Nichts;
+            }
+        }
         let wessen = |id| if self.welt.bau(id).is_some() { Wahl::Bau(id) } else { Wahl::Nachbar(id) };
         if let Some(id) = haus.1.filter(|_| haus.0 < boden + 1.) {
             return wessen(id);
