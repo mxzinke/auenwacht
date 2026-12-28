@@ -628,7 +628,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let fuss = neigung(&mut z, art);
     // A broadleaved trunk loses itself in the crown: it bends, thins and ends among the boughs.
     let quer = Vector3::new(fuss.z, 0., -fuss.x);
-    let laubstamm = [(y * h * 0.30 + fuss, r * 0.8), (y * h * 0.50 + quer * 0.55, r * 0.50), (y * h * 0.66 - fuss * 0.7, r * 0.27), (y * h * 0.79 + quer * 0.5, 0.02)];
+    let laubstamm = [(y * h * 0.30 + fuss, r * 0.86), (y * h * 0.50 + quer * 0.55, r * 0.58), (y * h * 0.66 - fuss * 0.7, r * 0.33), (y * h * 0.79 + quer * 0.5, 0.02)];
     let nadelstamm = [(y * h * 0.30 + fuss, r * 0.8), (y * h * 0.62 + fuss * 0.4, r * 0.42), (y * h * 0.93, 0.02)];
     let zug: &[(Vector3, f32)] = if art == 3 || art == 4 { &nadelstamm } else { &laubstamm };
     if matches!(stufe, 3 | 4 | FERNE) {
