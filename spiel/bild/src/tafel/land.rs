@@ -92,13 +92,14 @@ impl Werk {
             }
             z.add_child(&b);
         }
+        // What draws people here says it already, in a picture of its own.
         for (wort, w, sagt) in [
             ("Wald", Ware::Stamm, "Viel Wald"),
             ("Fels", Ware::Stein, "Guter Fels"),
             ("Fisch", Ware::Fisch, "Fischreiches Wasser"),
             ("cker", Ware::Korn, "Der beste Ackerboden im Tal"),
         ] {
-            if g.schatz.contains(wort) {
+            if g.reiz.is_none() && g.schatz.contains(wort) {
                 z.add_child(&self.bild(ware(w), px, sagt));
             }
         }
@@ -116,7 +117,14 @@ impl Werk {
         let mut z = self.zeile(9);
         if let Some(w) = crate::wappen::von(welt, welt.land.besitzer(i)).filter(|_| g.kenntnis > Kenntnis::Unbekannt) {
             z.add_child(&self.bild(crate::wappen::schild(w, 44.), 44., ""));
-            z.add_child(&self.text(&format!("Gehört {}", landtafel::herrensitz(welt, welt.land.besitzer(i))), 18, false));
+            if let Some((wer, gesicht, name)) = landtafel::hausherr(welt, i) {
+                z.add_child(&self.bild(bildnis(wer, gesicht), 44., ""));
+                z.add_child(&self.text(&format!("Hier wohnt {name}."), 18, false));
+            } else {
+                let sitz = landtafel::herrensitz(welt, welt.land.besitzer(i));
+                let sagt = if sitz == landtafel::gebietsname(welt, i) { "Hier hat ein Nachbar seine Burg.".to_string() } else { format!("Gehört zu {sitz}") };
+                z.add_child(&self.text(&sagt, 18, false));
+            }
         } else if g.kenntnis == Kenntnis::Unbekannt {
             z.add_child(&self.text("Hier war noch niemand von uns.", 18, false));
         } else if g.eigen {

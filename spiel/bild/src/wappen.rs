@@ -50,8 +50,13 @@ fn gemalt(was: Bild, px: f32) -> Option<Gd<Texture2D>> {
     Some(t)
 }
 /// The arms of whoever owns a territory, 2 is the first lord. Nobody and we ourselves have none here.
-pub fn von(_welt: &regeln::Welt, besitzer: regeln::orte::Besitzer) -> Option<Wappen> {
-    besitzer.checked_sub(2).map(vorgabe)
+pub fn von(welt: &regeln::Welt, besitzer: regeln::orte::Besitzer) -> Option<Wappen> {
+    let nr = besitzer.checked_sub(2)?;
+    Some(welt.herrschaft(nr).map_or(vorgabe(nr), |h| gezeichnet(&h.wappen)))
+}
+/// The rules say what is on the shield, the painter wants it in numbers.
+fn gezeichnet(w: &regeln::herrschaft::wesen::Wappen) -> Wappen {
+    Wappen { figur: w.figur as u8, teilung: w.teilung as u8, tuch: w.tuch }
 }
 /// As long as nobody has said what a lord wears.
 fn vorgabe(nr: u8) -> Wappen {

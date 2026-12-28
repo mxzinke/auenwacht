@@ -394,8 +394,11 @@ pub fn male(l: &Land, haeuser: &[Dach], tuch: &[[u8; 3]], zeit: u32) -> Vec<u8> 
             let (d, c) = (zum_herrn[i], farbe(herr));
             let nass = if grund[i].nass { 0.5 } else { 1. };
             let kante = 0.9 + 0.2 * rauschen((i % n) as f32 / 6., (i / n) as f32 / 6., 46);
-            let band = (0.66 * (1. - stufe(9., 15., d * kante))).max(0.1) * nass;
+            // White cloth would be lost on the parchment: it lies thicker, and ink holds it in on the other side as well.
+            let blass = stufe(150., 210., (c[0] + c[1] + c[2]) / 3.);
+            let band = ((0.66 + 0.24 * blass) * (1. - stufe(9., 15., d * kante))).max(0.1) * nass;
             b.p[i] = misch(b.p[i], mal(c, 0.72 + b.p[i][1] / 640.), band);
+            b.p[i] = misch(b.p[i], TINTE, 0.6 * blass * nass * (1. - ((d * kante - 11.5).abs() / 1.2).min(1.)));
             if d < 1.5 {
                 b.p[i] = misch(b.p[i], mal(c, 0.42), 0.85);
             }
@@ -462,7 +465,9 @@ pub fn male(l: &Land, haeuser: &[Dach], tuch: &[[u8; 3]], zeit: u32) -> Vec<u8> 
         if kennt(s.gebiet) >= Kenntnis::Gesehen {
             dinge.push((auf(s.burg.ort), Ding::Burg(11., farbe(wem(s.gebiet)))));
             let k = [0.25, 0.4, 1.][kennt(s.gebiet) as usize];
-            for i in 0..6 {
+            // His real houses if somebody has seen them, else what one imagines from afar.
+            let echt = haeuser.iter().any(|h| abstand(h.0, s.burg.ort) < 90.);
+            for i in 0..if echt { 0 } else { 6 } {
                 let (sn, cs) = (i as f32 * 1.05 + s.dorf.dreh).sin_cos();
                 let r = if i % 2 == 0 { 11. } else { 17. };
                 let p = auf(s.dorf.ort);

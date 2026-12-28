@@ -18,6 +18,13 @@ pub(super) fn gebietsname(welt: &Welt, i: usize) -> &str {
 pub(super) fn herrensitz(welt: &Welt, b: Besitzer) -> &str {
     welt.land.orte.sitze.iter().find(|s| s.besitzer == b).map_or("", |s| &s.name)
 }
+/// Who sits in this territory, if somebody of ours was there: his face and what he is called.
+pub(super) fn hausherr(welt: &Welt, i: usize) -> Option<(regeln::leute::Wer, u8, String)> {
+    let g = welt.land.gebiete.get(i).filter(|g| g.kenntnis == Kenntnis::Erkundet && g.herr > SPIELER)?;
+    welt.land.orte.sitze.iter().find(|s| s.gebiet == i && s.besitzer == g.herr)?;
+    let p = &welt.herrschaft(g.herr - 2)?.haus.herr;
+    Some((p.wer, p.gesicht, p.name.clone()))
+}
 /// The picture of why one would want it, and in words.
 pub(super) fn reizbild(r: Reiz) -> (&'static str, &'static str, &'static str) {
     match r {
@@ -211,8 +218,9 @@ impl Werk {
             NIEMAND if welt.zieht_aus(i) => "Wird gerade abgesteckt".into(),
             NIEMAND => String::new(),
             _ if welt.land.orte.sitze.iter().any(|s| s.gebiet == i) => String::new(),
-            _ => format!("Gehört {}", herrensitz(welt, herr)),
+            _ => format!("Gehört zu {}", herrensitz(welt, herr)),
         };
+        let person = hausherr(welt, i);
         let preis = (herr == NIEMAND && x.lager.is_none() && !welt.zieht_aus(i)).then_some((x.preis, x.preis <= welt.taler));
         let (name, reiz, sicher) = (gebietsname(welt, i).to_string(), x.reiz, x.kenntnis == Kenntnis::Erkundet);
         Rc::new(move || {
@@ -223,6 +231,12 @@ impl Werk {
             }
             k.add_child(&w.titel(&name, 21, false));
             s.add_child(&k);
+            if let Some((wer, gesicht, name)) = &person {
+                let mut z = w.zeile(8);
+                z.add_child(&w.bild(bildnis(*wer, *gesicht), 40., ""));
+                z.add_child(&w.text(name, 18, false));
+                s.add_child(&z);
+            }
             if !stand.is_empty() {
                 s.add_child(&w.text(&stand, 17, false));
             }

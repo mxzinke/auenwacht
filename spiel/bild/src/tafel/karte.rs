@@ -195,11 +195,16 @@ pub(super) fn fernes_tal(saat: u64) -> Option<FernesTal> {
     ferne().fertig.iter().find(|x| x.0 == saat).map(|x| x.1.clone())
 }
 fn daecher(w: &Welt) -> Vec<Dach> {
-    let haus = w.bauten.iter().filter(|b| !b.zeltlager).map(|b| match b.art {
-        Art::Burg => (b.ort, 21., [138., 128., 118.]),
-        a if a.reihe() => (b.ort, 3., [150., 140., 128.]),
-        _ => (b.ort, 7.5, [190., 88., 56.]),
-    });
+    let haus = w
+        .bauten
+        .iter()
+        .chain(w.fremde_bauten().filter(|b| b.art != Art::Burg && w.land.gebiete[w.land.gebiet(b.ort)].kenntnis == regeln::orte::Kenntnis::Erkundet))
+        .filter(|b| !b.zeltlager)
+        .map(|b| match b.art {
+            Art::Burg => (b.ort, 21., [138., 128., 118.]),
+            a if a.reihe() => (b.ort, 3., [150., 140., 128.]),
+            _ => (b.ort, 7.5, [190., 88., 56.]),
+        });
     // A camp is a few tents around a fire.
     haus.chain(w.zelte().iter().map(|z| (z.ort, 6.5, [236., 214., 172.])))
         .chain(w.schlafplatz().map(|z| (z.0, 7.5, [204., 74., 52.])))
