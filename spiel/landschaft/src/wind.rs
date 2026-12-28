@@ -1,14 +1,15 @@
 //! The one wind of the valley: where it blows, how far it has come, and its gusts. natur/wind.gdshaderinc hands it to all that moves in it.
 use godot::classes::RenderingServer;
 use godot::prelude::*;
-use regeln::wetter;
+use regeln::wetter::Himmel;
 
 /// The storms come from the north west, so do rain and snow: haus.gdshader weathers the walls on that side (`luv`).
 const WOHIN: f32 = 0.99;
 
 /// Where it blows and how hard at this hour: 0.6 a breeze, 2.2 a storm. It freshens before the rain is there and veers around the north west.
-pub fn weht(t: f32) -> [f32; 2] {
-    let front = wetter::front(t).max(0.8 * wetter::front(t + 0.7));
+pub fn weht(himmel: Himmel, t: f64) -> [f32; 2] {
+    let front = himmel.front(t).max(0.8 * himmel.front(t + 0.7));
+    let t = (t + himmel.versatz()) as f32;
     let kraft = 0.6 + 0.24 * (t * 0.63).sin() + 1.4 * front;
     let dreht = 1.05 * (t * 0.069).sin() + 0.45 * (t * 0.173 + 1.).sin();
     let (z, x) = (WOHIN + dreht * (1. - 0.6 * front)).sin_cos();
@@ -35,6 +36,7 @@ impl Weg {
 #[cfg(test)]
 mod tests {
     use super::*;
+    const H: Himmel = Himmel(1);
     fn staerke([x, z]: [f32; 2]) -> f32 {
         x.hypot(z)
     }
@@ -42,8 +44,8 @@ mod tests {
     #[test]
     fn dreht_und_frischt_sachte() {
         for i in 0..40_000 {
-            let t = i as f32 * 0.02;
-            let (a, b) = (weht(t), weht(t + 0.02));
+            let t = i as f64 * 0.02;
+            let (a, b) = (weht(H, t), weht(H, t + 0.02));
             assert!((0.3..2.3).contains(&staerke(a)), "{t}: {a:?}");
             assert!((a[0] - b[0]).hypot(a[1] - b[1]) < 0.12, "{t}: {a:?} {b:?}");
         }
@@ -52,12 +54,12 @@ mod tests {
     #[test]
     fn regen_kommt_von_der_wetterseite() {
         for i in 1..20_000 {
-            let t = i as f32 * 0.05;
-            let w = weht(t);
-            if wetter::front(t) > 0.9 {
+            let t = i as f64 * 0.05;
+            let w = weht(H, t);
+            if H.front(t) > 0.9 {
                 assert!(staerke(w) > 1.6 && w[0] * 0.62 + w[1] * 0.94 > 0.3 * staerke(w), "{t}: {w:?}");
             }
-            if wetter::front(t) == 0. && wetter::front(t + 0.7) > 0.8 {
+            if H.front(t) == 0. && H.front(t + 0.7) > 0.8 {
                 assert!(staerke(w) > 1.2, "{t}: {w:?}");
             }
         }

@@ -6,8 +6,42 @@ use regeln::werk::saegt;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Bank {
     Still,
-    Redet,
+    /// To the neighbour on the left, or to the one on the right.
+    Redet(bool),
     Trinkt,
+}
+/// By turns with the nearest neighbour: while one talks the other listens.
+fn auf_der_bank(m: &Mensch, welt: &Welt, sitzen: &[(u32, Ort)]) -> Bank {
+    if m.haltung != Haltung::Sitzen || m.wer == Wer::Kind {
+        return Bank::Still;
+    }
+    let nachbar = sitzen.iter().filter(|s| s.0 != m.id).map(|s| (regeln::abstand(s.1, m.ort), s)).filter(|s| s.0 < 1.5).min_by(|a, b| a.0.total_cmp(&b.0));
+    match nachbar {
+        Some((_, &(id, o))) if ((welt.stunde() / 0.2) as u32).is_multiple_of(2) == (m.id < id) => {
+            Bank::Redet((o[0] - m.ort[0]) * m.blick.cos() - (o[1] - m.ort[1]) * m.blick.sin() > 0.)
+        }
+        _ if abends_bier(m, welt) => Bank::Trinkt,
+        _ => Bank::Still,
+    }
+}
+/// Two in three have a mug along when the day is done.
+fn abends_bier(m: &Mensch, welt: &Welt) -> bool {
+    welt.stunde() > 17. && !m.id.is_multiple_of(3)
+}
+/// The mug comes along on the way to the drinking, and is in the hand as long as one stays there.
+pub(super) fn hat_krug(hatte: bool, m: &Mensch, u: &Umstand) -> bool {
+    use Haltung::*;
+    let trinkt = |h: &Haltung| matches!(h, Trinken | Anstossen);
+    let frei = u.art != "kind" && u.wacht == Wacht::Keine && !u.licht && m.gegner.is_none() && m.tot.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && u.last.is_none();
+    let bald = || m.plan.iter().take(4).any(|t| matches!(t, Tun::Tu(h, ..) if trinkt(h)));
+    frei && match m.haltung {
+        h if trinkt(&h) => true,
+        Sitzen => hatte || abends_bier(m, u.welt),
+        Stehen | Reden | Lachen | Zeigen | Winken | Staunen | Singen => hatte || bald(),
+        // Out of the tavern with a full one.
+        Gehen => bald() && (hatte || u.welt.bauten.iter().any(|b| b.art == Art::Taverne && regeln::abstand(b.tuer(), m.ort) < 1.5)),
+        _ => false,
+    }
 }
 /// Who stands guard, and with what.
 #[derive(Clone, Copy, PartialEq)]
@@ -64,15 +98,7 @@ impl<'a> Umstand<'a> {
             true if ernst() => Wacht::Bogen,
             true => Wacht::Locker,
         };
-        let bank = if m.haltung != Haltung::Sitzen || m.wer == regeln::Wer::Kind {
-            Bank::Still
-        } else if (welt.stunde() / 0.1) as u32 / 2 % 2 == m.id % 2 && sitzen.iter().any(|s| s.0 != m.id && regeln::abstand(s.1, m.ort) < 1.5) {
-            Bank::Redet
-        } else if welt.stunde() > 17. && m.id % 3 != 0 {
-            Bank::Trinkt
-        } else {
-            Bank::Still
-        };
+        let bank = auf_der_bank(m, welt, sitzen);
         // By day the watch leaves the lantern at home. Whoever searches at night takes one.
         let sucht = welt.vorfall.as_ref().is_some_and(|v| {
             v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
@@ -181,6 +207,11 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     }
     if u.schippt && clip.ends_with("_fegen") {
         (clip, haelt) = (format!("{art}_schippen"), "schneeschippe");
+    }
+    if f.krug
+        && let Some((x, k)) = Some(format!("{art}_krug{}", &clip[art.len()..])).and_then(|x| buch.clips.get(&x).map(|c| (x, c)))
+    {
+        (clip, haelt) = (x, &k.geraet);
     }
     // The staff of a pilgrim comes along wherever a spear would, and that of a shepherd to the flock and home.
     let stab = if f.tracht.kleid == "pilger" {
@@ -460,9 +491,10 @@ pub(super) fn bewegung<'a>(
         Erwischt => "erwischt",
         Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
         Steigen if matches!(oben, Oben::Mauert) => "stehen",
+        Steigen if matches!(oben, Oben::Leiter) => "steigen",
         Steigen => "steigen_last",
         Absteigen => "absteigen",
-        Decken if oben == Oben::Klettert => "steigen",
+        Decken if matches!(oben, Oben::Klettert | Oben::Leiter) => "steigen",
         Decken if oben == Oben::Mauert => "haemmern",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
         Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
@@ -527,6 +559,8 @@ pub(super) fn bewegung<'a>(
         Stehen if (m.traegt.is_some() || korb.is_some()) && m.fuhre == Fuhre::Hand => "halten",
         Stehen => ["stehen", "stehen_2"][zwei as usize],
         Lachen if m.guss && m.eimer => "lachen_eimer",
+        // Whoever cannot stop has to get his breath back between two fits.
+        Lachen if m.seit % 2.9 > 1.95 => ["stehen", "stehen_2"][zwei as usize],
         Lachen => "lachen",
         Zeigen => "zeigen",
         // Only a hat with a brim is lifted.
@@ -566,7 +600,8 @@ pub(super) fn bewegung<'a>(
         Kneten if werk == Some(Art::Backstube) && formt(m).is_some() => "formen",
         Kneten => "kneten",
         // On the bench one looks, drinks at the end of the day, or tells the neighbour.
-        Sitzen if bank == Bank::Redet => "sitzen_reden",
+        Sitzen if bank == Bank::Redet(true) => "sitzen_reden",
+        Sitzen if bank == Bank::Redet(false) => "sitzen_reden_2",
         Sitzen if bank == Bank::Trinkt => "sitzen_trinken",
         Sitzen => "sitzen",
         Essen => "essen",

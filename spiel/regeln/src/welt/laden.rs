@@ -7,10 +7,12 @@ use crate::{Ort, abstand};
 
 impl Welt {
     /// The village has stood for years: its ways are worn already.
-    pub(super) fn austreten(&mut self) {
+    pub(crate) fn austreten(&mut self) {
         let mitte = crate::hof::PLATZ;
         let mut wege: Vec<(Ort, Ort, f32)> = self.bauten.iter().map(|b| (b.tuer(), mitte, if b.art == Wohnhaus { 0.8 } else { 1.25 })).collect();
-        wege.push((self.bauten[0].tuer(), self.bauten[1].tuer(), 1.));
+        if let Some(b) = self.bauten.get(1) {
+            wege.push((self.bauten[0].tuer(), b.tuer(), 1.));
+        }
         wege.push((mitte, self.eingang(), 1.));
         for (a, b, breit) in wege {
             let Some(p) = self.karte.suche(a, b) else {
@@ -67,7 +69,7 @@ impl Welt {
             }
         }
         if self.nass < 0. {
-            self.nass = crate::wetter::nass(self.uhr());
+            self.nass = self.himmel().nass(self.uhr());
             self.bruecken_neu();
             self.hauptweg_neu();
         }
@@ -91,6 +93,10 @@ impl Welt {
             w.land.wesen = crate::tal::Wesen::grundtal(w.land.tal);
         }
         w.bauten.sort_by_key(|b| b.id);
+        // From before the nights were short: every step was a tenth of a second by the calendar too.
+        if w.takt == 0 {
+            w.takt = (w.zeit * 10.).round() as u64;
+        }
         for b in w.bauten.iter_mut().filter(|b| b.art == Weg && b.zug.is_empty()) {
             (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], crate::Decke::Pflaster);
         }

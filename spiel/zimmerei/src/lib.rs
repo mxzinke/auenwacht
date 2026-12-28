@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod blumen;
 mod brauhaus;
 mod bruch;
 mod bruecke;
@@ -33,6 +34,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+mod scheite;
 mod scheuche;
 pub mod schmuck;
 pub mod schnee;
@@ -41,6 +43,7 @@ pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
+mod waesche;
 pub mod wald;
 mod wappen;
 mod weberei;
@@ -64,7 +67,7 @@ pub use heu::DAMPF as MISTDAMPF;
 pub use hof::{STEINBODEN, STUFE};
 pub use keller::kellertor;
 pub use kirche::MASS as KIRCHENMASS;
-pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
+pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kirchentor, kranlast, kranseil, tretrad, werkstein};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
 pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
@@ -727,7 +730,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28700, "{saat} {n}");
+                    assert!(n <= 29400, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);

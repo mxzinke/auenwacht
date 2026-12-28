@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Auenwacht"
-config/version="0.0.1-Build.6"
+config/version="0.0.1-Build.7"
 config/project_settings_override="user://zeichenfaden.cfg"
 run/main_scene="res://spiel.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
@@ -93,6 +93,18 @@ lampen={
 lampenkarte={
 "type": "sampler2D",
 "value": ""
+}
+seitentafel={
+"type": "sampler2D",
+"value": ""
+}
+landweite={
+"type": "float",
+"value": 256.0
+}
+seitenmass={
+"type": "vec2",
+"value": Vector2(0, 0)
 }
 lampenzahl={
 "type": "float",

@@ -143,12 +143,12 @@ pub(super) fn bau(a: Art) -> Eintrag {
     }
     let viertel = |x: f32| prozent(1. - x);
     let text = match a {
-        Burg => format!("Familien ohne Haus schlafen in der Burghalle. Klick auf die Burg für Bitten, Vorhaben und Ausbau. Jede Stufe bringt {BURGKELLER} Lagerplätze. Bis zum Baubeginn kannst du den Ausbau absagen."),
+        Burg => format!("Ab dem Hofdorf wird aus dem Lagerplatz die Burg. Familien ohne Haus schlafen dann in der Burghalle. Klick auf die Burg für Bitten, Vorhaben und Ausbau. Jede Stufe bringt {BURGKELLER} Lagerplätze. Bis zum Baubeginn kannst du den Ausbau absagen."),
         Lager => "Hierhin kommt, was übrig ist, und hier holt jeder, was er braucht. Kurze Wege zählen: Bau das Lager neben die Werkstätten. Ist es übervoll, lockt das Diebe.".into(),
         Wohnhaus => "Jedes Haus nimmt eine Familie auf. Ein leeres Haus ist die Einladung für die nächste. Im Garten wächst Kohl, geerntet wird im Herbst.".into(),
         Forsthuette => format!("Allein tut sie nichts. Sie trägt bis zu {ANBAUTEN} Anbauten, und die machen die Arbeit. Bau sie an den Waldrand."),
         Uferhaus => format!("Allein tut es nichts. Es muss nah am Wasser stehen und trägt bis zu {ANBAUTEN} Anbauten."),
-        Bauernhof => format!("Acker und Weide dürfen höchstens {:.0} m vom Hof liegen. Mit Stall sind bis zu {ANBAUTEN} Anbauten möglich.", Acker.plan().weit),
+        Bauernhof => format!("Acker und Weide dürfen überall auf deinem Land liegen. Nah am Hof müssen deine Leute aber weniger laufen. Zusammen mit dem Stall gehören bis zu {ANBAUTEN} davon zu einem Hof."),
         Berghuette => format!("Allein tut sie nichts. Sie muss nah an Fels oder an einer Ader stehen und trägt bis zu {ANBAUTEN} Anbauten."),
         Handwerkerhaus => format!("Allein tut es nichts. Bis zu {ANBAUTEN} Werkstätten lehnen sich daran."),
         Holzfaeller => format!("Fällt Bäume im Umkreis von {REVIER:.0} m und hackt Brennholz, je nachdem, was gerade fehlt. Den Kreis ziehst du mit der Maus in einen anderen Wald. Liegen {STAPEL} Stämme im Hof, wartet er, bis jemand abholt."),
@@ -260,6 +260,7 @@ fn bedingung(was: &str) -> (Stueck, &'static str) {
         "strasse" => (t(T::Strassen), "der Hauptstraße fest"),
         "ring" => (t(T::Ring), "ein geschlossener Mauerring"),
         "vorhaben" => (t(T::Vorhaben), "große Vorhaben fertig"),
+        "herrensitz" => (b(Art::Burg), "eine Burg"),
         "burg" => (b(Art::Burg), "Stufen an der Burg"),
         "land" => (t(T::Gebiete), "Gebiete, also das ganze Tal"),
         "ansehen" => (t(T::Nachbarn), "Ansehen bei den Nachbarn zusammen"),
@@ -276,7 +277,7 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
         let mut v = vec![];
         for x in welt.bedingungen_fuer(r, frei) {
             let (bild, text) = bedingung(x.was);
-            let ganz = matches!(x.was, "satt" | "warm" | "dach" | "winter" | "ring");
+            let ganz = matches!(x.was, "satt" | "warm" | "dach" | "winter" | "ring" | "herrensitz");
             let teil = matches!(x.was, "froh" | "strasse");
             if !v.is_empty() {
                 v.push(Zeile);
@@ -320,7 +321,7 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
     let (text, wendelin) = match r {
         Rang::Weiler => (
             "So fängt es an. Neue Meister kommen einer nach dem anderen ans Tor, nie alle auf einmal. Bau, was der letzte wollte, dann kommt bald der nächste.",
-            "Vier Häuser und ein Huhn. Das Huhn hat das Sagen.",
+            "Ein paar Dächer und ein Huhn. Das Huhn hat das Sagen.",
         ),
         Rang::Hofdorf => (
             "Für die ersten Taler gibt es jetzt das Brunnenhaus. Geprüft wird jeden Tag um 17 Uhr, frühestens am dritten. Es müssen alle Punkte zugleich stimmen. Nur eine kalte Stube, und es wird morgen.",

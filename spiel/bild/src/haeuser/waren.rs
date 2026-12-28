@@ -107,8 +107,8 @@ impl Waren {
         Self { haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new(), planen: None, zeit: 0. }
     }
     /// It takes a moment until all is covered, one pile after the other.
-    pub(super) fn deckt(&mut self, zeit: f64, dt: f32) {
-        let ziel = if regeln::wetter::faellt(zeit) { 1. } else { 0. };
+    pub(super) fn deckt(&mut self, nass: bool, zeit: f64, dt: f32) {
+        let ziel = if nass { 1. } else { 0. };
         // Another game, or the hands of the clock were moved: it is done already.
         let sprung = (zeit - std::mem::replace(&mut self.zeit, zeit)).abs() > 60.;
         let p = self.planen.filter(|_| !sprung).map_or(ziel, |p| p + (ziel - p).clamp(-dt / 4., dt / 4.));
@@ -309,7 +309,7 @@ impl Waren {
                 .filter(|b| b.fertig() && matches!(b.art, Art::Salzerei | Art::Braukeller | Art::Schmiede) && b.drin(d.ort, -0.1))
                 .find_map(|b| haeuser.get(&b.id));
             for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
-                let boden = lage(d.ort, dach.map_or_else(|| welt.land.y(d.ort) + welt.belaghoehe(d.ort), |h| h.lage.origin.y), d.dreh);
+                let boden = lage(d.ort, dach.map_or_else(|| welt.boden_hoehe(d.ort), |h| h.lage.origin.y), d.dreh);
                 if d.hoch > 0. {
                     let boden = lage(d.ort, unterm_bock(welt, haeuser, d.ort), d.dreh);
                     // Boards on the trestle, as long as they go on the shoulder: one upon the other between the pegs, as they lay in the trunk.

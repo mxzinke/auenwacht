@@ -75,5 +75,5 @@ pub(super) fn tanzpaare(welt: &Welt) -> HashMap<u32, Tanz> {
 }
 
 pub(super) fn hoehe_tanz(welt: &Welt, m: &Mensch) -> f32 {
-    welt.land.y(m.ort) + welt.belaghoehe(m.ort)
+    welt.boden_hoehe(m.ort)
 }

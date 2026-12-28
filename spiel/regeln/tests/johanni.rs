@@ -15,7 +15,8 @@ fn nacht(w: &mut Welt, wo: &str) {
     }
     w.feste(Anlass::Wein);
     let (mut fackel, mut an, mut heiss, mut holz_heim, mut asche, mut weg) = (None, None, 0, 0, 0, None);
-    for _ in 0..(28. / 24. * TAG / SCHRITT) as usize {
+    let ende = w.zeit + 28. / 24. * TAG as f64;
+    while w.zeit < ende {
         w.schritt();
         let (h, brennt) = (w.stunde(), w.feier.as_ref().and_then(|f| f.abgebrannt(w.zeit)));
         if let Some(m) = w.leute.iter().find(|m| traegt_feuer(m)) {

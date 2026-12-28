@@ -22,7 +22,7 @@ fn spiele(saat: u64) -> Ergebnis {
     let (start, mut gelesen, mut neu) = (w.zeit, 0, vec![]);
     while w.zeit < start + 7205. {
         w.schritt();
-        let takt = (w.zeit * 10.).round() as u64;
+        let takt = w.takt;
         if w.stunde() > 19.01 && w.stunde() < 19.013 && std::env::var_os("BITTEN").is_some() && w.tag() < 8 {
             println!(
                 "{saat} Tag {} {:?} Laune {:.1?}",
@@ -68,11 +68,13 @@ fn main() {
         );
         for l in &e.luecken {
             println!("    {}", l.ort());
-            *stunden.entry((l.ab / 45.) as u32 % 24).or_insert(0) += 1;
+            *stunden.entry((l.ab / 3600.) as u32).or_insert(0) += 1;
         }
     }
     let ohne = alle.iter().filter(|e| e.luecken.is_empty()).count();
     let max = alle.iter().map(|e| e.laengste.dauer).fold(0., f64::max);
     let viel = alle.iter().map(|e| e.neu.iter().filter(|x| x.0 < 3600.).count()).max().unwrap_or(0);
-    println!("{ohne} von {n} Saaten ohne Lücke über drei Minuten, die längste {max:.0} s, Lücken nach Tagesstunde {stunden:?}, höchstens {viel} neue Bauten in der ersten Stunde");
+    println!(
+        "{ohne} von {n} Saaten ohne Lücke über drei Minuten, die längste {max:.0} s, Lücken nach Spielstunde vor dem Bildschirm {stunden:?}, höchstens {viel} neue Bauten in der ersten Stunde"
+    );
 }

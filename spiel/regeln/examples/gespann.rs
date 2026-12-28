@@ -13,7 +13,7 @@ fn main() {
     let (mut zaehlt, mut faehrt) = (BTreeMap::<String, u32>::new(), 0u32);
     while w.zeit < bis {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 5 > 0 {
+        if w.takt % 5 > 0 {
             continue;
         }
         for m in w.leute.iter().filter(|m| m.fuhre != Fuhre::Hand && !m.fort) {

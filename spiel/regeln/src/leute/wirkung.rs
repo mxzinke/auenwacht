@@ -15,6 +15,10 @@ impl Welt {
             Wirkung::Gelaeut(_) => self.wartet_auf_die_stunde(m),
             Wirkung::Bauen(id) => {
                 let dt = dt * self.meister_treibt(id);
+                use crate::bauen::UNTER_BAEUMEN;
+                if self.bau(id).is_some_and(|b| b.fortschritt < UNTER_BAEUMEN && b.fortschritt + dt / b.muehe() >= UNTER_BAEUMEN && self.zu_roden(b).next().is_some()) {
+                    return true;
+                }
                 let Some(b) = self.bau_mut(id) else { return true };
                 if b.fortschritt >= 1. {
                     return true;
@@ -27,9 +31,9 @@ impl Welt {
                 let alt = b.fortschritt;
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
                 // A square is dug level in a few goes, before the first stone lies.
-                if (b.art.planiert() || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                if (b.art.planiert() || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
-                    self.ebne(id, teil);
+                    if b.am_hang { self.ebne_hang(id, teil) } else { self.ebne(id, teil) }
                 }
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
@@ -61,9 +65,14 @@ impl Welt {
                 } else if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
                     self.andere_haelfte(art);
+                    self.anhaengen();
                     self.meister_einsetzen(m, id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();
+                    if art == Burg {
+                        self.bauten_fort(&[id]);
+                        self.burg_steht();
+                    }
                     if art.burgteil() {
                         // The yard is cleared, its stones stand in the castle.
                         self.bauten_fort(&[id]);
@@ -339,7 +348,7 @@ impl Welt {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
                 let d = abstand(z.ort, m.ort);
-                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3;
+                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3 && !z.auf_bank();
                 if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                     return false;
                 }

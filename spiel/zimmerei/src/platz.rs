@@ -475,7 +475,9 @@ const TON: V = V(0.71, 0.74, 0.80);
 fn getreten(c: V) -> V {
     V(c.0 * TON.0, c.1 * TON.1, c.2 * TON.2)
 }
-/// Flagstones laid in rings round the well, warm and uneven, with sand and grass in the joints.
+/// How broad the row of border stones is that holds the paving together.
+const BORD: f32 = 0.32;
+/// Flagstones laid in rings round the well, warm and uneven, with sand and grass in the joints. The last ring is cut to the border.
 fn pflaster(w: &mut Werk) {
     let sand = V(0.55, 0.39, 0.24);
     let unten = 0.028;
@@ -509,6 +511,10 @@ fn pflaster(w: &mut Werk) {
                 w.flaeche(0.06, Erde, grund * 0.55, &[kreis(a) * (r - 0.045) + y, kreis(a) * r + y, kreis(b) * r + y, kreis(b) * (r - 0.045) + y]);
             }
         }
+        for i in 0..n {
+            let y = unten + 0.02;
+            w.flaeche(0.06, Erde, getreten(V(1.06, 0.84, 0.6)), &[p(i, -BORD, y), p(i, 0.04, y), p(i + 1, 0.04, y), p(i + 1, -BORD, y)]);
+        }
         for r in [r0 + 0.02, r0 + 6. * breit] {
             for i in 0..20 {
                 let (a, b) = (kreis(TAU * i as f32 / 20.), kreis(TAU * (i + 1) as f32 / 20.));
@@ -526,32 +532,65 @@ fn pflaster(w: &mut Werk) {
         for i in 0..zahl as i32 {
             let a = TAU * (i as f32 + dreh) / zahl;
             let m = kreis(a) * (r + breit * 0.5);
+            let halb = TAU / zahl * 0.5;
+            // How much of this ring there is before the border, at both ends of the stone.
+            let innen = |a: f32| pflasterrand(a) - BORD - 0.03;
+            let bleibt = [-halb, halb].map(|s| innen(a + s) - r);
             let d = pflasterrand(a) - r - breit;
-            // The last ones have wandered off.
-            let fehlt = w.los.zw(0., 1.) < 0.55 * (1. - d / 1.1);
-            if d < -0.08 || fehlt || (m.punkt(quer).abs() < 0.72 && m.punkt(kreis(RINNE)) > 0.) {
-                if d > -0.3 && w.los.zw(0., 1.) < 0.55 {
-                    let h = w.los.zw(0.12, 0.27);
-                    gras(w, m + Y * 0.02, h);
+            if (m.punkt(quer).abs() < 0.72 && m.punkt(kreis(RINNE)) > 0.) || bleibt[0].max(bleibt[1]) < 0.1 {
+                continue;
+            }
+            // Here and there one is gone, or was never cut.
+            if bleibt[0].min(bleibt[1]) < 0.05 || w.los.zw(0., 1.) < 0.10 * (1. - d / 1.6) {
+                if w.los.zw(0., 1.) < 0.7 {
+                    let (h, q) = (w.los.zw(0.09, 0.2), r + 0.5 * bleibt[0].max(bleibt[1]).min(breit));
+                    gras(w, kreis(a) * q.min(innen(a)) + Y * 0.02, h);
                 }
                 continue;
             }
-            let halb = TAU / zahl * 0.5;
             let c = if rot.contains(&ring) {
                 V(1.16, 0.62, 0.39) * w.los.zw(0.85, 1.12)
             } else {
                 [V(1.62, 1.2, 0.78), V(1.46, 1.02, 0.63), V(1.3, 1.02, 0.74), V(1.58, 1.08, 0.62), V(1.22, 0.82, 0.54), V(1.12, 0.94, 0.76)][w.los.zw(0., 5.99) as usize]
                     * w.los.zw(0.84, 1.06)
             };
-            stein_platte(w, getreten(c), unten, |s, t| kreis(a + s * halb) * (r + breit * (0.5 + 0.5 * t)));
+            // Half the town walks here: the snow lies whole only in the joints.
+            w.zertreten(|w| stein_platte(w, getreten(c), unten, |s, t| kreis(a + s * halb) * (r + breit.min(innen(a + s * halb) - r) * (0.5 + 0.5 * t))));
             if w.los.zw(0., 1.) < if d < 1.2 { 0.4 } else { 0.05 } {
                 let h = w.los.zw(0.07, 0.16);
-                let weit = r + breit * w.los.zw(0.1, 0.9);
+                let weit = r + breit.min(bleibt[1]) * w.los.zw(0.1, 0.9);
                 gras(w, kreis(a + halb) * weit + Y * 0.02, h);
             }
         }
     }
     rinne(w, quer, unten);
+    // The border, stone by stone along the ragged edge.
+    let mut a = 0f32;
+    while a < TAU - 0.02 {
+        let b = (a + w.los.zw(0.42, 0.74) / pflasterrand(a)).min(TAU);
+        let b = if TAU - b < 0.03 { TAU } else { b };
+        let c = getreten(V(1.16, 0.93, 0.68) * w.los.zw(0.8, 1.08));
+        w.zertreten(|w| bordstein(w, c, unten, [a + 0.0015, b - 0.0015]));
+        a = b;
+    }
+}
+/// One stone of the border, from the angle `a` to `b`: it reaches down into the ground outside.
+fn bordstein(w: &mut Werk, c: V, unten: f32, [a, b]: [f32; 2]) {
+    let hoch = unten + w.los.zw(0.03, 0.05);
+    let kipp = w.los.zw(-0.006, 0.006);
+    let aus = 0.05 + w.los.zw(-0.02, 0.03);
+    let p = |a: f32, r: f32, y: f32| kreis(a) * (pflasterrand(a) + r) + Y * y;
+    let f = 0.055 + 0.03 * w.los.zw(0., 1.);
+    let kante = 0.022;
+    let (h, g) = (hoch + kipp, hoch - kipp);
+    let i = kante / pflasterrand(a);
+    // Its top, then the worn rim all round and the sides below it.
+    w.flaeche(f, Erde, c, &[p(a + i, -BORD + kante, h), p(a + i, aus - kante, h), p(b - i, aus - kante, g), p(b - i, -BORD + kante, g)]);
+    w.flaeche(f, Erde, c * 0.84, &[p(a + i, aus - kante, h), p(a, aus, h - kante), p(b, aus, g - kante), p(b - i, aus - kante, g)]);
+    w.flaeche(f, Erde, c * 0.66, &[p(a, aus, h - kante), p(a, aus, -0.2), p(b, aus, -0.2), p(b, aus, g - kante)]);
+    w.flaeche(f, Erde, c * 0.72, &[p(b - i, -BORD + kante, g), p(b, -BORD, unten), p(a, -BORD, unten), p(a + i, -BORD + kante, h)]);
+    w.flaeche(f, Erde, c * 0.74, &[p(a + i, -BORD + kante, h), p(a, -BORD, unten), p(a, aus, h - kante), p(a + i, aus - kante, h)]);
+    w.flaeche(f, Erde, c * 0.74, &[p(b - i, aus - kante, g), p(b, aus, g - kante), p(b, -BORD, unten), p(b - i, -BORD + kante, g)]);
 }
 
 /// One worn flagstone. `ort` maps the square from -1 to 1 to the ground.
@@ -584,7 +623,7 @@ fn rinne(w: &mut Werk, quer: V, unten: f32) {
         let m = 1.74 + (i as f32 + 0.5) * schritt;
         for s in [-1., 1.] {
             let c = V(1.4, 1.02, 0.66) * w.los.zw(0.82, 1.1);
-            stein_platte(w, getreten(c), unten, |x, y| lang * (m + x * schritt * 0.5) + quer * (s * 0.4 + y * 0.22));
+            w.zertreten(|w| stein_platte(w, getreten(c), unten, |x, y| lang * (m + x * schritt * 0.5) + quer * (s * 0.4 + y * 0.22)));
             // The bed falls towards the middle.
             let p = |x: f32, q: f32, y: f32| lang * (m + x * schritt * 0.49) + quer * (s * q) + Y * (unten + y);
             let c = getreten(V(0.98, 0.76, 0.54)) * w.los.zw(0.86, 1.08);

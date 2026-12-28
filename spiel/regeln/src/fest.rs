@@ -411,7 +411,7 @@ impl Welt {
             return;
         }
         self.fest = ((f.bis - self.zeit) / TAG as f64 * 24.) as f32;
-        let seit = self.zeit - f.ab;
+        let seit = self.her(f.ab);
         if f.hoch.is_none() && !self.alarm() {
             let (da, alle) = self.festgaeste();
             let paar = f.paar.is_none_or(|(a, b)| [a, b].iter().all(|&i| self.wer(i).is_some_and(|m| m.pfad.is_empty() && m.drin.is_none() && abstand(m.ort, f.ort) < 1.)));
@@ -514,7 +514,7 @@ impl Welt {
         p.push_back(Tun::Schau(platz(-seite, weit)));
         let da = self.wer(wer).is_some_and(|x| abstand(x.ort, f.ort) < 1.5);
         match f.hoch {
-            Some(t) if self.zeit - t < 95. => p.push_back(tu(if da { Haltung::Tanzen } else { Haltung::Winken }, if da { 14. } else { 2. })),
+            Some(t) if self.her(t) < 95. => p.push_back(tu(if da { Haltung::Tanzen } else { Haltung::Winken }, if da { 14. } else { 2. })),
             Some(_) => {
                 p.clear();
                 self.feiern(m, f, p);
@@ -636,7 +636,7 @@ impl Welt {
             ort = um(platz, w, r + 0.85 * (k / 16) as f32);
         }
         let fern = abstand(m.ort, platz) > KREIS + 2.5;
-        let paar = f.paar.filter(|_| f.hoch.is_none_or(|t| self.zeit - t < 95.));
+        let paar = f.paar.filter(|_| f.hoch.is_none_or(|t| self.her(t) < 95.));
         // Until the great moment one stands around the middle and looks.
         if f.hoch.is_none() {
             if fern || abstand(m.ort, platz) < 2.2 || !luftig(self, m.ort) {
@@ -662,6 +662,10 @@ impl Welt {
                 if self.karte.frei(o) && !bude(o) && !self.zu_heiss(o) {
                     p.push_back(Tun::Renn(o));
                 }
+            }
+            // No way round: then at least away from the heat.
+            if self.zu_heiss(m.ort) && !p.iter().any(|t| matches!(t, Tun::Renn(_))) {
+                p.push_back(Tun::Renn(ort));
             }
             p.push_back(Tun::Schau(platz));
             p.push_back(tu([Haltung::Spielen, Haltung::Tanzen, Haltung::Lachen][self.zufall.unter(3)], 5.));

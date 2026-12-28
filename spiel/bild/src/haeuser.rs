@@ -5,6 +5,7 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
 use godot::prelude::*;
+use landschaft::karte::Raster;
 use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
@@ -115,7 +116,6 @@ pub struct Haeuser {
     pub schein: crate::schein::Schein,
     /// How hard it blows, for the hook in the quarry and the basket at the gallery.
     pub wind: f32,
-    karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
     formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
@@ -143,34 +143,26 @@ pub struct Haeuser {
     /// Seconds since the horn was blown.
     horn: f32,
     /// The next map of the light on the ground, and whether it is out of date again.
-    maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
+    maler: (Option<std::sync::mpsc::Receiver<Raster<[u8; 1]>>>, bool),
     plan: Plan,
 }
 // Low windows cast their long pools into the same map, including the mullions.
-fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Vec<u8> {
-    let r = n as f32 / regeln::N as f32;
-    let rand = 4.75 * r;
-    let mut karte = vec![0u8; n * n];
+fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Raster<[u8; 1]> {
+    let mut karte = Raster::neu(n, [0u8]);
     for &(p, d, hell) in fenster {
-        let x = p.x * r + 0.5 * n as f32 - 0.5;
-        let y = p.z * r + 0.5 * n as f32 - 0.5;
-        for j in (y - rand) as usize..=((y + rand) as usize).min(n - 1) {
-            for i in (x - rand) as usize..=((x + rand) as usize).min(n - 1) {
-                let u = (i as f32 - x) / r;
-                let v = (j as f32 - y) / r;
-                let z = d.x * u + d.z * v;
-                if !(0. ..4.6).contains(&z) {
-                    continue;
-                }
-                let q = (d.z * u - d.x * v + 0.11 * z).abs() / (0.48 + 0.18 * z);
-                let kern = (1. - (z - 1.96).powi(2) * 0.20).max(0.);
-                let licht = (1. - q * q * 0.38).max(0.) * kern;
-                let quer = ((z - 1.83).abs() * 4.8).min(1.);
-                let kreuz = 0.45 + 0.55 * quer * (q * 5.).min(1.);
-                let a = &mut karte[j * n + i];
-                *a = a.saturating_add((licht * licht * kreuz * hell * 196.) as u8);
+        karte.kasten([p.x - 4.75, p.z - 4.75], [p.x + 4.75, p.z + 4.75], |o, a| {
+            let (u, v) = (o[0] - p.x, o[1] - p.z);
+            let z = d.x * u + d.z * v;
+            if !(0. ..4.6).contains(&z) {
+                return;
             }
-        }
+            let q = (d.z * u - d.x * v + 0.11 * z).abs() / (0.48 + 0.18 * z);
+            let kern = (1. - (z - 1.96).powi(2) * 0.20).max(0.);
+            let licht = (1. - q * q * 0.38).max(0.) * kern;
+            let quer = ((z - 1.83).abs() * 4.8).min(1.);
+            let kreuz = 0.45 + 0.55 * quer * (q * 5.).min(1.);
+            a[0] = a[0].saturating_add((licht * licht * kreuz * hell * 196.) as u8);
+        });
     }
     karte
 }
@@ -322,7 +314,6 @@ impl Haeuser {
             wind: 0.6,
             hochstand: vec![],
             torlaute: vec![],
-            karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             hausrat: Default::default(),
             schein: crate::schein::Schein::neu(&mut wurzel, &stoffe),
@@ -534,7 +525,7 @@ impl Haeuser {
                     // and the long roof over all the pieces of a wall from one of its own.
                     let ofen = match b.art {
                         Art::Mauer => brand(0),
-                        a if a == Art::Burg || a.burgteil() => BURGBRAND,
+                        a if a == Art::Burg || a == Art::Stadtkirche || a.burgteil() => BURGBRAND,
                         _ => brand(b.an.unwrap_or(b.id)),
                     };
                     m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
@@ -881,11 +872,15 @@ impl Haeuser {
                 // Rung up slowly, and they swing out by themselves.
                 let soll = welt.laeutet() as u8 as f32;
                 h.schwung += (soll - h.schwung) * (dt * tempo * if soll > 0. { 0.8 } else { 0.35 }).min(1.);
-                if h.schwung > 0.004 {
+                let klein = crate::kirche::kleine_glocke(b, stunde).max(h.schwung);
+                if klein > 0.004 {
                     h.auf = (h.auf + dt * tempo) % 1000.;
-                    for (nr, (m, _)) in h.raeder.iter_mut().enumerate() {
-                        m.set_rotation(Vector3::new(crate::kirche::glocke(nr, h.schwung, h.auf), 0., 0.));
+                    for ((m, _), (_, ort, _)) in h.raeder.iter_mut().zip(&h.plan.dreht) {
+                        let schwung = if ort.z < 0. { klein } else { h.schwung };
+                        m.set_rotation(Vector3::new(crate::kirche::glocke(*ort, schwung, h.auf), 0., 0.));
                     }
+                } else {
+                    h.auf = 0.;
                 }
             } else if b.art == Art::Wachturm {
                 // Rung in a hurry, one swing for two strokes, no wider than its posts allow, then it swings out by itself.
@@ -955,8 +950,7 @@ impl Haeuser {
         self.maler.1 |= neu;
         if let Some(karte) = self.maler.0.as_ref().and_then(|m| m.try_recv().ok()) {
             self.maler.0 = None;
-            let n = self.karte.get_width();
-            self.karte.update(&Image::create_from_data(n, n, false, image::Format::R8, &PackedByteArray::from(&karte[..])).unwrap());
+            landschaft::karte::fenster_werfen(karte);
         }
         if self.maler.1 && self.maler.0.is_none() {
             // Painted beside the game: at dusk it changes from picture to picture.
@@ -966,12 +960,12 @@ impl Haeuser {
                 let hell = h.plan.scheiben.iter().map(|s| (h.lage * s.mitte, h.lage.basis * s.aussen, s.licht(h.licht, h.lage.origin)));
                 fenster.extend(hell.filter(|f| f.2 > 0.));
             }
-            let n = self.karte.get_width() as usize;
+            let n = landschaft::karte::weite(&welt.land);
             let (hin, her) = std::sync::mpsc::channel();
             self.maler.0 = Some(her);
             std::thread::spawn(move || hin.send(lichtkarte(&fenster, n)));
         }
-        self.waren.deckt(welt.zeit, dt);
+        self.waren.deckt(welt.himmel().faellt(welt.zeit), welt.zeit, dt);
         self.takt -= dt;
         if self.takt <= 0. {
             self.takt = 0.2;
@@ -1071,7 +1065,7 @@ fn vorbild(art: Art) -> u64 {
 }
 /// How long the bell on the watchtower is rung when the horn blows, as long as one hears it (sturmglocke in ton.rs).
 const STURMLAEUTEN: f32 = 4.;
-/// The castle keeps its red in every valley, one finds it by that.
+/// The castle and the church keep their red in every valley, one finds them by that.
 const BURGBRAND: Vector3 = Vector3::new(1.04, 1.12, 1.06);
 /// What the kiln and the years made of the roof: brick, orange, ox blood, straw brown, crimson, moss.
 fn brand(id: u32) -> Vector3 {

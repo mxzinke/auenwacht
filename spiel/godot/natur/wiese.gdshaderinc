@@ -1,5 +1,6 @@
 // The colours of the open country. Ground, blades and the hills beyond the map share them.
 #include "mond.gdshaderinc"
+#include "res://natur/seiten.gdshaderinc"
 global uniform float jahresgang;
 #include "res://natur/wind.gdshaderinc"
 // What the character of the valley does to the grass; alpha: how much of it is peat and heather.
@@ -49,7 +50,7 @@ vec3 wiesenton(vec2 p,vec4 g){
 }
 vec3 geschaut(vec3 c,vec2 p){
     if (bodenschau<.01) return c;
-    vec4 s=textureLod(schaubild,p/256.+.5,0.);
+    vec4 s=textureLod(schaubild,LANDORT(p),0.);
     vec3 f=pow(s.rgb,vec3(2.2));
     return mix(c,f*(.22+3.2*dot(c,vec3(.27,.59,.14))),s.a*bodenschau*.82);
 }

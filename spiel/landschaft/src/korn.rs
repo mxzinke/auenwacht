@@ -3,6 +3,7 @@
 use crate::{
     boden::{Aenderung, Boden},
     form::{feld, karte, radial},
+    karte::{Kacheln, kachel, weite},
     netz::Netz,
     stoff,
     wald::ort,
@@ -40,7 +41,7 @@ struct Feld {
     ort: [f32; 2],
     teile: Vec<Teil>,
     ist: Stand,
-    kacheln: u64,
+    kacheln: Kacheln,
     /// Alive in the picture before this one.
     da: bool,
 }
@@ -301,7 +302,7 @@ impl Korn {
                 teile.push(Teil { form, knoten: k, satz: m, wer });
             }
         }
-        let kacheln = bueschel(b).iter().fold(0, |bits, t| bits | Aenderung::kachel(t.0));
+        let kacheln = bueschel(b).iter().filter_map(|t| kachel(weite(land), t.0)).collect();
         Feld { id: b.id, ort: b.ort, teile, ist: Stand { hoch: 0., gold: 0., schnitt: 0., grube: 0. }, kacheln, da: false }
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {
@@ -319,7 +320,7 @@ impl Korn {
                 self.felder.len() - 1
             });
             let f = &mut self.felder[i];
-            if ebnen.is_some_and(|a| a.kacheln & f.kacheln != 0) {
+            if ebnen.is_some_and(|a| !a.kacheln.is_disjoint(&f.kacheln)) {
                 let daten = puffer(b, &w.land, f.teile[0].knoten.get_position());
                 f.teile.iter_mut().for_each(|t| t.satz.set_buffer(&auswahl(&daten, &t.wer)));
             }

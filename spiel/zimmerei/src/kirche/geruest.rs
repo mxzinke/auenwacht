@@ -240,6 +240,23 @@ pub fn kranlast(sorte: u8) -> Bau {
         }
     })
 }
+/// What a mason on the scaffold dresses: a block on a low stand, its top where chisel and mallet meet.
+pub fn werkstein() -> Bau {
+    modell([0.6, 0.5], Los(31), |w, _| {
+        w.block(1., Brett, HOLZ * 0.85, Y * 0.375, V(0.56, 0.05, 0.42));
+        for x in [-1., 1.] {
+            for z in [-1., 1.] {
+                w.brett(1., EICHE, V(x * 0.24, 0., z * 0.17), V(x * 0.19, 0.36, z * 0.12), 0.055);
+            }
+        }
+        w.block(1., Erde, WERKSTEIN, V(0.02, 0.54, 0.), V(0.48, 0.28, 0.32));
+        w.block(1., Bruchstein, SAND, V(-0.03, 0.725, 0.), V(0.36, 0.11, 0.28));
+        for i in 0..7 {
+            let d = kreis(i as f32 * 2.4) * (0.16 + 0.03 * i as f32);
+            w.lokal(d + Y * 0.012, kreis(i as f32), |w| w.block(1., Erde, WERKSTEIN, X * 0., V(0.05, 0.025, 0.035)));
+        }
+    })
+}
 /// Coloured panes on their long way, standing in a crate full of straw. It rests on the ground like all goods.
 pub fn glaskiste() -> Bau {
     modell([0.5, 0.4], Los(21), |w, _| {

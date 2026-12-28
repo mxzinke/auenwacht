@@ -51,7 +51,7 @@ impl Welt {
         if m.wer == Wer::Kind || m.fuhre != Fuhre::Hand {
             return false;
         }
-        let (h, winter, nass) = (self.stunde(), self.jahreszeit() == 3, crate::wetter::faellt(self.uhr()));
+        let (h, winter, nass) = (self.stunde(), self.jahreszeit() == 3, self.himmel().faellt(self.uhr()));
         if !nass && self.noch_ein_weilchen(m, p) {
             return true;
         }
@@ -63,6 +63,9 @@ impl Welt {
         let daheim = m.drin.is_some() || abstand(self.zuhause(m), m.ort) < 14.;
         // As long as the hamlet builds for its first bread, nobody begins in working hours what takes long.
         let eilt = self.rang < crate::wunsch::Rang::Dorf && self.arbeitszeit();
+        if abends && !nass && self.ans_feuer(m, p) {
+            return true;
+        }
         // How much each of them is in favour at this hour, by age and by weather. Old bones like the sun.
         let mut lust = vec![
             (
@@ -354,7 +357,7 @@ impl Welt {
     /// Out to the line in the morning, and in again before the dew, or when the first drops fall.
     pub(crate) fn waesche(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, s)) = self.vom_haus(m, Zeug::Waescheleine) else { return false };
-        let (h, nass) = (self.stunde(), crate::wetter::faellt(self.uhr()));
+        let (h, nass) = (self.stunde(), self.himmel().faellt(self.uhr()));
         let haengt = self.bau(id).is_some_and(|b| b.waesche);
         let dran = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Waesche(i, _)) if *i == id)));
         let zeit = if haengt { nass || h > 15.5 } else { !nass && (7. ..12.).contains(&h) };

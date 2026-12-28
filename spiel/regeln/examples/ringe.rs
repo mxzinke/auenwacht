@@ -24,7 +24,7 @@ fn main() {
                     (sp.tuechtig, sp.mauern) = (true, 0);
                     while w.tag() < tage && !w.bauten.iter().any(|b| b.art.wehr()) {
                         w.schritt();
-                        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+                        if w.takt % 100 == 0 {
                             spieler::regiere(&mut w, &mut sp);
                         }
                     }
