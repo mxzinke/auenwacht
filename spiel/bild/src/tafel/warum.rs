@@ -52,7 +52,7 @@ impl Ankunft {
             Some((gesicht(m), format!("{}: {wort}", h.name), tu))
         };
         let wer = match &halt {
-            Some(Haelt::Dach(v)) => v.iter().filter_map(|&id| kopf(id, "schläft in der Halle")).collect(),
+            Some(Haelt::Dach(v)) => v.iter().filter_map(|&id| kopf(id, if welt.lagerplatz() { "schläft im Zelt" } else { "schläft in der Halle" })).collect(),
             Some(Haelt::Hunger(v)) => v.iter().filter_map(|&id| kopf(id, "hat schon länger Hunger")).collect(),
             Some(Haelt::Groll(id)) => kopf(*id, "schaut am finstersten").into_iter().collect(),
             _ => vec![],
@@ -105,7 +105,7 @@ impl Werk {
                 z.add_child(&self.zahl(&a.wann, 18, false, was));
             }
             Some(Haelt::Dach(_)) => {
-                halt(&mut z, "keindach", "Zuerst braucht jede Familie in der Burghalle ein Haus. Danach können neue Familien zuziehen.");
+                halt(&mut z, "keindach", "Zuerst braucht jede Familie hier ein Haus. Danach können neue Familien zuziehen.");
                 self.koepfe(&mut z, &a.wer, 46.);
             }
             Some(Haelt::Hunger(_)) => {

@@ -63,7 +63,7 @@ impl Spiel {
         heil::teil("Wünsche", || self.wuensche());
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch) || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch | Blatt::Urkunde) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht || zu {

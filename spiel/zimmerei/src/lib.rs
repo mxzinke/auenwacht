@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod blumen;
 mod brauhaus;
 mod bruch;
 mod bruecke;
@@ -33,6 +34,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+mod scheite;
 mod scheuche;
 pub mod schmuck;
 pub mod schnee;
@@ -41,6 +43,7 @@ pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
+mod waesche;
 pub mod wald;
 mod wappen;
 mod weberei;
@@ -730,7 +733,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28700, "{saat} {n}");
+                    assert!(n <= 29400, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);

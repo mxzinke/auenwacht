@@ -151,8 +151,6 @@ const ERSTE_STUNDE: f64 = 3600. + BEGINN;
 /// Time to look at one new thing before the next.
 const ATEM: f64 = 80.;
 const ABSTAND: f64 = 0.15 * TAG as f64;
-/// So long a stuck site may hold up the next lesson.
-const GEDULD: f64 = 240.;
 /// So long nothing has happened that a new trade may come early.
 const RUHIG: f64 = 30.;
 /// Every new trade comes with somebody who wants it, and gets the work when it stands.
@@ -188,9 +186,10 @@ impl Welt {
         let voraus = |a: Art| a != Burg && REIHE[..self.rang.reicht()].contains(&a);
         self.eingefuehrt(art) || self.kenner && voraus(if art.wehr() { Mauer } else { art })
     }
-    /// What has to stand before anybody can build a house, one after the other.
+    /// A house may be built from the first day on. Only when the boards are gone, what makes new ones is missing, one after the other.
     pub fn fehlt_zum_haus(&self) -> Option<Art> {
-        [Forsthuette, Holzfaeller, Saege].into_iter().find(|&a| !self.eingefuehrt(Wohnhaus) && !self.hat(a))
+        let reicht = Wohnhaus.plan().preis.iter().all(|&(w, n)| w != Bretter || self.bestand(w) >= n as u32);
+        [Forsthuette, Holzfaeller, Saege].into_iter().find(|&a| !reicht && !self.hat(a))
     }
     /// Whether somebody has asked for it by now. The steward and the people at the gate talk about nothing else, also to one who may build ahead.
     pub fn eingefuehrt(&self, art: Art) -> bool {
@@ -199,6 +198,10 @@ impl Welt {
         }
         // Gates and towers come with the wall.
         let art = if art.wehr() { Mauer } else { art };
+        // A roof is nobody's lesson, and what follows a house by itself is known with it.
+        if art == Wohnhaus || crate::folgt::eltern(art).is_some_and(|h| self.eingefuehrt(h)) {
+            return true;
+        }
         art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei || self.vorgebaut(art))
     }
     /// Built before anybody asked. Houses and a store stand from the first day on.
@@ -223,7 +226,14 @@ impl Welt {
                 b("warm", teil(self.haushalte.iter().filter(|h| h.kalt < 0.3).count()), 1.),
                 b("dach", teil(self.haushalte.iter().filter(|h| h.haus.is_some()).count()), 1.),
             ],
-            Rang::Dorf => vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)],
+            Rang::Dorf => {
+                let mut v = vec![b("leute", leute, 40.), b("gewerke", self.gewerke() as f32, 6.), b("froh", self.frohe(), 0.5)];
+                // Nobody calls it a village as long as its lord sleeps in a tent.
+                if self.gruendung.is_some() {
+                    v.push(b("herrensitz", !self.lagerplatz() as u8 as f32, 1.));
+                }
+                v
+            }
             Rang::Marktflecken => vec![b("leute", leute, 55.), b("winter", self.geschichte.winter_ohne_not as u8 as f32, 1.), b("strasse", self.hauptstrasse_fest(), 0.8)],
             Rang::Stadt => vec![b("leute", leute, 110.), b("froh", self.frohe(), 0.75), b("ring", self.ring.zu as u8 as f32, 1.), b("vorhaben", self.vorhaben_fertig() as f32, 1.)],
             Rang::Reichsstadt if !frei => {
@@ -246,6 +256,7 @@ impl Welt {
     }
     pub(crate) fn wuensche_stunde(&mut self, h: u32) {
         self.heizen();
+        self.holz_behalten();
         self.fest = (self.fest - 1.).max(0.);
         // A save from before anybody counted.
         if self.geschichte.befohlen == 0 {
@@ -259,7 +270,7 @@ impl Welt {
             self.geschichte.winter_ohne_not = true;
         }
         // A farm without a field is a dead end: what leans on the house just finished is asked for the same evening.
-        let anbau = REIHE.get(self.offen + 1).is_some_and(|a| a.plan().an.contains(&REIHE[self.offen]));
+        let anbau = self.naechste_lehre().is_some_and(|k| REIHE[k].plan().an.contains(&REIHE[self.offen]));
         if (7..19).contains(&h) || (19..22).contains(&h) && (self.rang == Rang::Weiler || anbau) {
             self.wehr_einfuehren();
             self.naechstes_gewerk();
@@ -295,19 +306,17 @@ impl Welt {
     }
     /// The next master comes when the last trade stands, or when patience runs out.
     fn naechstes_gewerk(&mut self) {
-        if self.offen + 1 >= REIHE.len() || self.offen >= self.rang.reicht() - 1 {
-            return;
-        }
+        let Some(k) = self.naechste_lehre() else { return };
         let wartet = self.zeit - self.geschichte.gewerk_seit;
         // One new thing at a time, and only a handful before the first market. Later a good while lies between two trades,
         // but what leans on a new house follows it at once.
-        let anbau = REIHE[self.offen + 1].plan().an.contains(&REIHE[self.offen]);
+        let anbau = REIHE[k].plan().an.contains(&REIHE[self.offen]);
         let atem = if self.offen >= ERSTE && !anbau { ABSTAND } else { ATEM };
         if self.gefuehrt && (wartet < atem || self.offen >= ERSTE && self.zeit < ERSTE_STUNDE) {
             return;
         }
         let steht = |a: Art| self.bauten.iter().any(|b| b.art == a && b.fertig());
-        let (jetzt, dann) = (REIHE[self.offen], REIHE[self.offen + 1]);
+        let (jetzt, dann) = (REIHE[self.offen], REIHE[k]);
         // Nobody asks for a workshop before the house it leans on.
         let an = dann.plan().an;
         if self.gefuehrt && !an.is_empty() && !an.iter().any(|&a| a == Burg || steht(a)) && wartet < TAG as f64 {
@@ -322,7 +331,8 @@ impl Welt {
         let lief = jetzt == Weg || steht(jetzt) && (jetzt != Wohnhaus || !self.gefuehrt || wartet > 0.2 * TAG as f64);
         let geduld = match self.rang {
             _ if !self.gefuehrt => 0.02,
-            Rang::Weiler if self.offen < ERSTE => 2.,
+            // The first lessons go on by the clock: nothing ever stands still for want of a click.
+            Rang::Weiler if self.offen < ERSTE => 0.25,
             Rang::Dorf | Rang::Marktflecken | Rang::Stadt | Rang::Reichsstadt => 0.4,
             _ => 0.25,
         };
@@ -331,9 +341,7 @@ impl Welt {
         // No wall left where it could lean: then the next house is wanted at once, for it may have one.
         let an = jetzt.plan().an;
         let eng = !steht(jetzt) && an.iter().any(|&a| steht(a)) && self.anbauplaetze(jetzt).is_empty();
-        // In the first lessons the frame has to stand; only a site that gets no further does not hold up the next one.
-        let begonnen = self.offen <= 3 && self.bauten.iter().any(|b| b.art == jetzt && (b.fortschritt > 0.5 || wartet > GEDULD));
-        if lief || still || begonnen || eng || wartet > geduld * TAG as f64 && self.offen > 3 {
+        if lief || still || eng || wartet > geduld * TAG as f64 {
             self.oeffne();
         }
     }
@@ -354,20 +362,26 @@ impl Welt {
     }
     /// A house that is useless alone calls for its other half the moment it stands: a hut for an axe, a bank for a fisher.
     pub(crate) fn andere_haelfte(&mut self, art: Art) {
-        let folgt = REIHE[self.offen] == art && self.offen + 1 < self.rang.reicht() && REIHE[self.offen + 1].plan().an.contains(&art);
+        let folgt = REIHE[self.offen] == art && self.naechste_lehre().is_some_and(|k| REIHE[k].plan().an.contains(&art));
         if self.gefuehrt && folgt {
             self.oeffne();
         }
     }
+    /// Which trade is spoken of next. What follows its house by itself needs no lesson.
+    fn naechste_lehre(&self) -> Option<usize> {
+        (self.offen + 1..self.rang.reicht().min(REIHE.len())).find(|&k| crate::folgt::eltern(REIHE[k]).is_none())
+    }
     fn oeffne(&mut self) {
-        self.offen += 1;
+        self.offen = self.naechste_lehre().unwrap_or(self.offen + 1);
         // Whoever has a wall has its gate, and perhaps had both already.
         while self.offen + 1 < REIHE.len() && (REIHE[self.offen] == Tor || REIHE[self.offen] == Mauer && self.wehr_frei) {
             self.offen += 1;
         }
         // Nobody asks for what the lord has long built ahead.
-        while self.offen + 1 < self.rang.reicht() && self.vorgebaut(REIHE[self.offen]) {
-            self.offen += 1;
+        while self.vorgebaut(REIHE[self.offen])
+            && let Some(k) = self.naechste_lehre()
+        {
+            self.offen = k;
         }
         self.geschichte.gewerk_seit = self.zeit;
         let ort = self.bauten[0].tuer();
@@ -570,7 +584,8 @@ impl Welt {
     /// The time runs from the moment the word is given.
     pub(crate) fn versprich(&mut self, id: u32, ja: bool) {
         let jetzt = self.zeit;
-        let zimmermann = self.eingefuehrt(Wohnhaus);
+        // The boards from the wagon may go elsewhere: only a saw makes the time short.
+        let zimmermann = self.hat(Saege);
         if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
             let frist = x.was.frist(zimmermann);
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
@@ -695,6 +710,7 @@ impl Welt {
         let mut neu = vec![];
         let staende = self.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.blick));
         neu.extend(self.festgestelle());
+        neu.extend(self.lagergestelle());
         for (p, z) in self.haendler.iter().filter(|h| h.da).map(|h| (h.platz, h.blick)).chain(staende) {
             let w = (z[0] - p[0]).atan2(z[1] - p[1]);
             neu.push(([p[0] + 0.82 * w.sin(), p[1] + 0.82 * w.cos()], w, [2.1, 0.7]));

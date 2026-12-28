@@ -353,17 +353,18 @@ impl Wagen {
     pub fn raeder(&self, mut f: impl FnMut(crate::abdruck::Laeufer)) {
         for (id, k) in &self.unterwegs {
             let t = k.knoten.get_transform();
-            // Behind an ox the hind wheels run in the tracks of the front ones.
+            // Behind an ox the hind wheels run in the tracks of the front ones: those only splash.
             let hinten = k.raeder.iter().map(|r| r.ort.z).fold(f32::MAX, f32::min);
-            for r in k.raeder.iter().filter(|r| r.ort.z < hinten + 0.1) {
+            for r in &k.raeder {
+                let vorn = r.ort.z >= hinten + 0.1;
                 let ort = t * r.ort - Vector3::UP * r.ort.y;
                 f(crate::abdruck::Laeufer {
-                    wer: 1 << 40 | (*id as u64) << 1 | (r.ort.x < 0.) as u64,
+                    wer: 1 << 40 | (*id as u64) << 2 | (vorn as u64) << 1 | (r.ort.x < 0.) as u64,
                     sohle: crate::abdruck::Sohle::Rad,
                     gross: 1.,
                     ort,
                     blick: k.blick,
-                    genau: false,
+                    genau: vorn,
                 });
             }
         }
@@ -542,7 +543,7 @@ impl Wagen {
                 let ort = [o[0] + crate::tiere::HEUWEIT * b.sin(), o[1] + crate::tiere::HEUWEIT * b.cos()];
                 let (heu, mut h) = (ziere(Zier::Futterheu, 0), Node3D::new_alloc());
                 Hoefe::paar(&mut h, [&netz(&heu.nah, &haeuser.stoffe), &netz(&heu.fern, &haeuser.stoffe)], FERN);
-                h.set_transform(lage(ort, welt.land.y(ort) + welt.belaghoehe(ort), b));
+                h.set_transform(lage(ort, welt.boden_hoehe(ort), b));
                 self.wurzel.add_child(&h);
                 k.heu = Some(Heu { knoten: h, menge: 0.02, liegt: false });
             }

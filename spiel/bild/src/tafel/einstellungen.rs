@@ -16,33 +16,12 @@ impl Werk {
         let mut beide = self.zeile(24);
         let mut v = self.stapel(12);
         v.set_custom_minimum_size(Vector2::new(breit, 0.));
-        // What the place is called: typed, or thrown with a die.
+        // What the place is called, and the way to the deed that changes it.
         let mut z = self.zeile(8);
-        let mut feld = LineEdit::new_alloc();
-        feld.set_text(welt.ortsname());
-        feld.set_max_length(24);
-        feld.set_h_size_flags(SizeFlags::EXPAND_FILL);
-        feld.hinweis("Hier kannst du den Namen deines Dorfes ändern.");
-        feld.add_theme_font_override("font", &self.fett);
-        feld.add_theme_font_size_override("font_size", gross(23));
-        for c in ["font_color", "caret_color"] {
-            feld.add_theme_color_override(c, TINTE);
-        }
-        for art in ["normal", "focus"] {
-            feld.add_theme_stylebox_override(art, &kasten("sprechblase", 9.));
-        }
-        let post = self.post.clone();
-        feld.signals().text_changed().connect(move |t| post.borrow_mut().push(Wunsch::Name(t.to_string())));
-        z.add_child(&feld);
-        let w = self.knopf(bild("knopf", "wuerfel"), 50., false, "Einen Namen würfeln", Wunsch::Sag(String::new()));
-        let (post, mut f, mut n) = (self.post.clone(), feld.clone(), welt.saat as usize + welt.tag() as usize);
-        w.signals().pressed().connect(move || {
-            n += 7;
-            let t = texte::ORTE[n % texte::ORTE.len()];
-            f.set_text(t);
-            post.borrow_mut().push(Wunsch::Name(t.into()));
-        });
-        z.add_child(&w);
+        let mut n = self.titel(welt.ortsname(), 26, false);
+        n.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        z.add_child(&n);
+        z.add_child(&self.knopf(crate::auftritt::malerei("feder"), 50., false, "Einen anderen Namen geben", Wunsch::Blatt(Some(Blatt::Urkunde))));
         v.add_child(&z);
         let mut plaetze = self.stapel(5);
         plaetze.add_child(&self.titel("Speichern", 21, false));

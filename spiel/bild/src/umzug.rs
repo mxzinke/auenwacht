@@ -685,12 +685,15 @@ impl Spiel {
                     Vorgelesen { stand, neu: None, karte }
                 }))
             }
-            Wunsch::Neu(saat) => Some(std::thread::spawn(move || {
-                let welt = profil::nebenher("Tal würfeln", || Welt::neu(saat));
-                let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
-                ablage().kopf(LAUFENDES);
-                Vorgelesen { stand: None, neu: Some((saat, welt)), karte }
-            })),
+            Wunsch::Neu(saat) => {
+                let wie = tafel::aufbruch(saat);
+                Some(std::thread::spawn(move || {
+                    let welt = profil::nebenher("Tal würfeln", || Welt::gegruendet(saat, &wie));
+                    let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
+                    ablage().kopf(LAUFENDES);
+                    Vorgelesen { stand: None, neu: Some((saat, welt)), karte }
+                }))
+            }
             // The big town to measure in lies in the parcel. Only Godot can open that, the rest goes beside the game.
             Wunsch::Messen(_) => {
                 let text = FileAccess::get_file_as_string(messung::DORF).to_string();
@@ -713,7 +716,7 @@ impl Spiel {
     pub(crate) fn hole_neues(&mut self, saat: u64) -> Welt {
         match self.gelesen.neu.take() {
             Some((s, w)) if s == saat => w,
-            _ => Welt::neu(saat),
+            _ => Welt::gegruendet(saat, &tafel::aufbruch(saat)),
         }
     }
     /// Whether the thread that reads is through; then what it found is at hand, and the map on the table.

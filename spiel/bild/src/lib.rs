@@ -294,6 +294,8 @@ struct Spiel {
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
+    /// Which lesson he has begun already.
+    gelehrt: Option<regeln::einleitung::Lehre>,
     /// How fast it went before the steward pushed the clock.
     vor_der_nacht: Option<f32>,
     /// The evening on which he last spoke of the night.
@@ -444,6 +446,7 @@ impl INode3D for Spiel {
             filmzeiger: None,
             zeiger: "",
             gemahnt: String::new(),
+            gelehrt: None,
             vor_der_nacht: None,
             nachtwort: None,
             nachtfrage: None,
@@ -506,7 +509,8 @@ impl INode3D for Spiel {
         drop(_p2);
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
-            *self.welt = Welt::neu(s);
+            // --gruendung: begins as a new game does, with the camp.
+            *self.welt = if args.iter().any(|a| a == "--gruendung") { Welt::gegruendet(s, &regeln::gruendung::Aufbruch::vorschlag(s)) } else { Welt::neu(s) };
             // The three valleys to choose from are then the same every time as well.
             self.saat = if s < regeln::tal::GRUNDTAELER { s / 3 * 3 } else { s / ARTEN * ARTEN };
         }
@@ -611,6 +615,7 @@ impl INode3D for Spiel {
                     "namen" => Blatt::Namen,
                     "einstellungen" => Blatt::Einstellungen,
                     "tal" => Blatt::Tal,
+                    "urkunde" => Blatt::Urkunde,
                     "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })

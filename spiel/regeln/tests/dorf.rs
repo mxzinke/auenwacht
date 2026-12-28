@@ -657,7 +657,8 @@ fn das_erste_dach_kann_man_am_ersten_abend_versprechen() {
     use wunsch::{Anliegen, Stand};
     let mut w = Welt::neu(1);
     schritte(&mut w, 530., false);
-    assert!(!w.erlaubt(Art::Wohnhaus));
+    // A roof is nobody's lesson: it may be built from the first morning on, and so it may be promised.
+    assert!(w.erlaubt(Art::Wohnhaus));
     let id = w.bitten.iter().find(|b| b.was == Anliegen::Dach).unwrap().id;
     w.befehl(Befehl::Versprich(id)).unwrap();
     schritte(&mut w, 3. * TAG, false);

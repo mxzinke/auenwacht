@@ -11,7 +11,7 @@ Umfasst: `Art::{Burg, Palas}`, `Belag::Burghof`
 - Welche Waren im Hof liegen: `bild/src/haeuser/waren.rs`. Auf `frei` kommt, was keinen eigenen Rost hat, der Rest liegt im Keller.
 - Ebener Grund unter der Burg: `Land::burgplatz` in `regeln/src/land.rs`, gilt beim Laden auch für alte Spielstände. Ob schon eben ist, misst es nur innerhalb der Mauer, sonst hebt das erste Laden das Ufer eines nahen Baches (Tal 5052, 36 cm). Boden drumherum: `landschaft/src/boden.rs`.
 - Weicher Schneerand auf gestampfter Erde: `Werk::zertreten`, `gedeckt` in `zimmerei/src/lib.rs`, `getreten` in `haus.gdshader`. Gilt auch für die zertretenen Flecken auf der Weide und das Mehl auf dem Backtisch.
-- Wäsche im Wind: `Werk::haengt` und der erste Zweig im Vertex-Shader von `haus.gdshader`. Gilt für jede Wäscheleine im Spiel.
+- Wäsche im Wind: `Werk::haengt` und `schlage` in `fahne.gdshaderinc`. Gilt für jede Wäscheleine im Spiel.
 - Bogentüren: `bogen` in `burg.rs` mit den Brettern aus `fachwerk::fluegel`. Kirche, Mühle, Markt und Tor benutzen sie mit.
 
 ## Weitere Art hinzufügen
@@ -35,7 +35,7 @@ wind        | stand1   | uhr 1 11 1; trocken; wind 2.2 0; warte 40; am burg 7.8 
 
 ## Bewegung
 - Leute kommen durchs Tor, gehen über den Hof und die Stufen zur Tür. Sie schwingt auf und fällt hinter ihnen zu.
-- Wäsche: Jedes Stück schaukelt für sich, im Sturm weit hinaus. Der Schatten bleibt stehen.
+- Wäsche: Jedes Stück schaukelt für sich, im Sturm weit hinaus. Der Schatten geht mit (Blatt `zierrat`).
 - Rauch aus dem Kamin.
 - Am Brunnen schwingt der Eimer am Seil, im Winter liegt Eis im Schacht (Blatt brunnen).
 - Still stehen mit Absicht: Brunnenhaspel, Karren, Strohpuppe, Schleifstein. Niemand arbeitet daran.
@@ -51,6 +51,5 @@ wind        | stand1   | uhr 1 11 1; trocken; wind 2.2 0; warte 40; am burg 7.8 
 
 ## Offen
 - Im Hof arbeitet niemand. Die Leute gehen nur hindurch, zum Brunnen, Schleifstein und zur Strohpuppe geht keiner. Vorschlag: eine Wache übt morgens an der Puppe, jemand schöpft am Brunnen, Plätze wie `bau.platz("hof", …)`. Das braucht Regeln.
-- Schatten der Wäsche steht still. Der Schattenshader in `bild/src/formen.rs` kennt nur Fahnen. Vorschlag: `weht` und `wehe` in `fahne.gdshaderinc` um die Wäsche erweitern.
 - Links vor dem Tor liegt im Tal von `b1-tag26` ein Felsblock dicht an der Mauer (Ansicht s2-spiel). Vorschlag: `landschaft` hält um die Burg mehr Abstand.
 - Offene Türen zeigen bei Tag ein schwarzes Loch wie an allen Häusern.

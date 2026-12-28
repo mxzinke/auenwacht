@@ -771,7 +771,9 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
         s.ort.extend(n.ort.iter().map(|p| Vector3::from_array(*p)));
         // Plants throw no shadow while they are gone. The same share as in haus.gdshader.
         // Flags carry their mark below zero, so that their shadow turns with the wind too.
-        let pflanze = |u: f32| match u * 0.5 {
+        // Fir that is only there in winter throws none: it would lie there all summer.
+        let pflanze = |u: f32, v: f32| match u * 0.5 {
+            _ if u >= 600. && v >= 600. => 2.,
             // Young trees: what is green in winter never goes.
             u if (1000. ..1800.).contains(&u) => {
                 if u < 1745. {
@@ -780,17 +782,25 @@ pub fn rohschatten(netze: &[zimmerei::Netz]) -> Vec<Rohflaeche> {
                     -1.
                 }
             }
-            u if u >= 300. => (((u - 497.5) / 5.).floor() * 0.618 + 0.07).fract(),
+            u if (300. ..1000.).contains(&u) => (((u - 497.5) / 5.).floor() * 0.618 + 0.07).fract(),
             u if (32. ..272.).contains(&u) => -u,
             _ => -1.,
         };
         s.folge.extend(
-            n.folge.iter().zip(&n.uv).map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0]) } else { -1. })),
+            n.folge
+                .iter()
+                .zip(&n.uv)
+                .map(|(&f, uv)| Vector2::new(f, if n.stoff == zimmerei::Stoff::Tuch || n.stoff == zimmerei::Stoff::Pflanze { pflanze(uv[0], uv[1]) } else { -1. })),
         );
         s.index.extend(n.index.chunks_exact(3).flat_map(|d| [start + d[0] as i32, start + d[2] as i32, start + d[1] as i32]));
         if n.stoff == zimmerei::Stoff::Glas {
             s.index.extend(n.index.iter().map(|&i| start + i as i32));
         }
+    }
+    // Washing and hems need their picture coordinates to move their shadow along, all other houses do without.
+    let tuch = |n: &zimmerei::Netz| matches!(n.stoff, zimmerei::Stoff::Tuch | zimmerei::Stoff::Pflanze);
+    if netze.iter().any(|n| tuch(n) && n.uv.iter().any(|u| u[0] < -1800. || (840. ..860.).contains(&u[0]))) {
+        s.uv = netze.iter().filter(|n| !n.index.is_empty()).flat_map(|n| n.uv.iter().map(move |u| if tuch(n) { Vector2::new(u[0], u[1]) * 0.5 } else { Vector2::ZERO })).collect();
     }
     if s.index.is_empty() { vec![] } else { vec![s] }
 }
@@ -866,7 +876,8 @@ impl Stoffe {
             instance uniform vec2 kappe : instance_index(10) = vec2(0.0);
             #include \"res://shader/fahne.gdshaderinc\"
             void vertex() {
-                if (weht(-UV2.y)) wehe(-UV2.y, 0.0, wind, MODEL_MATRIX, VERTEX, NORMAL);
+                if (lose(UV.x)) schlage(UV, brise(MODEL_MATRIX[3].xz), MODEL_MATRIX, VERTEX);
+                else if (weht(-UV2.y)) wehe(-UV2.y, 0.0, wind, MODEL_MATRIX, VERTEX, NORMAL);
                 if (kappe.x > 0.0 && VERTEX.y > kappe.x) VERTEX.xz = mat2(vec2(cos(kappe.y), -sin(kappe.y)), vec2(sin(kappe.y), cos(kappe.y))) * VERTEX.xz;
                 if (UV2.x > fortschritt + 0.0005 || UV2.y >= bluete) VERTEX = vec3(0.0);
             }",

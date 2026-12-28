@@ -59,7 +59,10 @@ impl Welt {
                         self.dinge[i].ort = self.legeplatz(ort);
                     }
                 }
-                self.karte.pforten(self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect());
+                let eng = self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
+                let gelaender = self.bruecken().iter().flat_map(|b| b.decke.map(|d| b.gelaender().map(move |(o, dreh, [l, _])| (o, dreh, [l + 4., d.breite() - 1.1])))).flatten();
+                let gelaender = gelaender.collect();
+                self.karte.pforten(eng, gelaender);
             } else {
                 self.dickicht_neu();
                 self.land.dickicht_pruefen();
@@ -74,7 +77,9 @@ impl Welt {
     /// Whoever is on a way that has just been built over looks for another one.
     pub(super) fn wege_neu(&mut self, vorher: &[u8]) {
         let zu: Vec<bool> = vorher.iter().zip(&self.karte.kosten).map(|(a, b)| *a > 0 && *b == 0).collect();
-        if !zu.contains(&true) {
+        // A parapet is thinner than a field, no field is closed for it.
+        let gelaender: Vec<_> = self.bruecken().iter().flat_map(|b| b.gelaender()).collect();
+        if !zu.contains(&true) && gelaender.is_empty() {
             return;
         }
         let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
@@ -92,7 +97,8 @@ impl Welt {
             pfad.iter().rev().any(|&z| {
                 let n = (abstand(von, z) / 0.4).ceil().max(1.);
                 let (a, b) = (std::mem::replace(&mut von, z), z);
-                (1..=n as u32).any(|k| versperrt([a[0] + (b[0] - a[0]) * k as f32 / n, a[1] + (b[1] - a[1]) * k as f32 / n]))
+                gelaender.iter().any(|g| crate::weg::kreuzt(a, b, g))
+                    || (1..=n as u32).any(|k| versperrt([a[0] + (b[0] - a[0]) * k as f32 / n, a[1] + (b[1] - a[1]) * k as f32 / n]))
             })
         };
         self.leute.iter_mut().filter(|m| quer(m.ort, &m.pfad)).for_each(|m| m.pfad.clear());
@@ -253,8 +259,11 @@ impl Welt {
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
+            self.einleitung_sekunde();
+            self.zelte_pruefen();
             if takt % 50 == 0 {
                 self.pflegen();
+                self.anbauen();
             }
         }
         if jetzt.1 as u32 != vorher.1 as u32 {

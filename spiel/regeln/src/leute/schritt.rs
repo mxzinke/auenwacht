@@ -114,6 +114,7 @@ impl Welt {
                     p
                 }
             };
+            self.ins_zelt(m, &mut neu);
             if m.hoch <= 0. {
                 self.reserviere(m, &mut neu);
             }
