@@ -67,10 +67,9 @@ fn taler_brauchen_weniger_ansehen_als_land() {
 }
 
 fn mit_weiler() -> Welt {
-    let mut w = nachbarn();
-    let g = (1..w.land.gebiete.len()).find(|&g| w.land.besitzer(g) == orte::NIEMAND).unwrap();
-    let platz = orte::Bauplatz { ort: w.land.gebiete[g].mitte, dreh: 0., weit: 9. };
-    w.land.orte.weiler.push(orte::Weiler { name: "Linden".into(), gebiet: g, platz, hoefe: vec![] });
+    // Only the wide map persists its hamlets. The small test valley has no territory grid.
+    let mut w = Welt::gross(5001);
+    w.sitze_beziehen(true);
     w.taler = 100;
     for h in &mut w.haushalte {
         h.laune = 0.8;
@@ -86,6 +85,7 @@ fn weiler_schliesst_sich_nach_vier_guten_tagen_an() {
     w.herren_allein(3);
     assert_eq!(w.weiler_aussicht(0).unwrap().tage, 3);
     let mut w = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(w.weiler_aussicht(0).unwrap().tage, 3);
     w.herren_allein(1);
     assert_eq!(w.land.besitzer(g), orte::SPIELER);
     assert!(!w.weiler_frei(0));
