@@ -617,6 +617,7 @@ impl Spiel {
                     _ if z[0] == "wahl" => None,
                     "schau" => Some(Modus::Schau),
                     "wache" => Some(Modus::Wache),
+                    "heer" => Some(Modus::Heer),
                     "abriss" => Some(Modus::Abriss),
                     "mauer" => Some(Modus::Zug),
                     "bau" => art(&wort).map(Modus::Bau),

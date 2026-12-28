@@ -170,6 +170,7 @@ impl Spiel {
                     };
                 }
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
+                Wunsch::Rotte(w) => laut = self.rottenwunsch(w),
                 Wunsch::Modus(m) => {
                     self.modus = m;
                     // He has said his piece, and the good places may lie behind it.

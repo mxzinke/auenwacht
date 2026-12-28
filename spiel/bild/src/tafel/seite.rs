@@ -176,6 +176,7 @@ impl Tafel {
                 (Modus::Zug, _) => (baubild(Art::Mauer), Art::Mauer.name().to_string()),
                 (Modus::Abriss, _) => (bild("knopf", "abriss"), "Abreißen".into()),
                 (Modus::Wache | Modus::Posten(_), _) => (bild("knopf", "wache"), "Wache".into()),
+                (Modus::Heer, _) => (crate::wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Spiess, 46.), "Rotten".into()),
                 (Modus::Versetzen(id), _) | (Modus::Schau, Wahl::Mensch(id)) => mensch(id)?,
                 (Modus::Revier(id), _) | (Modus::Schau, Wahl::Bau(id)) => bau(id)?,
                 _ => (bild("knopf", "karte"), String::new()),

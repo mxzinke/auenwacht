@@ -252,6 +252,7 @@ struct Spiel {
     /// Whether the chip works out every other picture right now.
     zwischen: bool,
     gruppe: Option<usize>,
+    fuehrung: spiel::rotten::Fuehrung,
     maus: Vector2,
     /// Where it was when it last looked what lies under it.
     zuletzt: Vector2,
@@ -423,6 +424,7 @@ impl INode3D for Spiel {
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
             neues_jahr: false,
             gruppe: None,
+            fuehrung: Default::default(),
             maus: Vector2::new(-1., -1.),
             zuletzt: Vector2::ZERO,
             blasen: vec![],
