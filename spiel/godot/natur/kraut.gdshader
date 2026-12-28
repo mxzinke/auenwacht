@@ -77,6 +77,8 @@ void vertex(){
     rose=float(nr==15.);
     float h=max(0.,VERTEX.y-fuss.y);
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
+    // Of a bush each tuft for itself: its leaves unfold and fall with those of the trees. All four corners still stand in its middle.
+    float los=UV2==vec2(0.) ? .5 : fract(dot(VERTEX-fuss,vec3(7.3,5.7,9.1))+wurf*7.);
     vec2 ader=textureLod(erze,p,0.).ga;
     float k=1.;
     {
@@ -122,8 +124,11 @@ void vertex(){
         VERTEX.y=mix(VERTEX.y,fuss.y+.06*h,min(.8,t.z*1.4));
     }
     vec3 hoch=vec3(0.,1.,0.);
+    if (art==3) bluht=max(smoothstep(.690,.760,jahresgang+.03*los),1.-smoothstep(.030,.100,jahresgang-.02*los));
     if (UV2!=vec2(0.)) {
         float gross=length(MODEL_MATRIX[0].xyz)*k;
+        // A bare bush is thinner: some tufts go with their last leaves, the others spread their twigs.
+        gross*=1.-bluht*(COLOR.a<.6 ? step(.42,los) : -.12);
         // From afar a few tufts stand for all: most of them close, the others grow over their places. See BUSCH_FERN.
         gross*=COLOR.a<.6 ? 1.-fern : 1.+.32*fern;
         // From across the land two for these. See BUSCH_LAND.
@@ -157,10 +162,7 @@ void vertex(){
         vec3 bunt=mix(vec3(.42,.085,.022),vec3(.50,.27,.035),wurf);
         COLOR.rgb=mix(COLOR.rgb,bunt*(COLOR.g*7.),herbst*.8);
         COLOR.rgb=mix(COLOR.rgb,vec3(.105,.092,.066),smoothstep(.69,.77,jahresgang)*.85);
-        // Each tuft for itself: its leaves unfold and fall with those of the trees.
-        float los=UV2==vec2(0.) ? .5 : fract(dot(abs(UV2),vec2(37.3,53.7))+wurf*7.);
-        zweig=los;
-        bluht=max(smoothstep(.690,.760,jahresgang+.03*los),1.-smoothstep(.030,.100,jahresgang-.02*los));
+        zweig=fract(los*2.);
         float frueh=1.-smoothstep(.08,.22,jahresgang);
         COLOR.rgb*=mix(vec3(1.),vec3(1.25,1.30,.95),frueh);
         weissdorn=step(.62,fract(wurf*5.3))*smoothstep(.07,.13,jahresgang)*(1.-smoothstep(.19,.26,jahresgang));
@@ -225,6 +227,8 @@ void fragment(){
         c=z.rgb;
         kahl=1.;
     }
+    // Mostly holes, these need no light.
+    if (f.a<.12) discard;
     NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
     if (art==1) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;

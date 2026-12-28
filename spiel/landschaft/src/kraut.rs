@@ -133,7 +133,14 @@ fn pilze(n: &mut Netz) {
             erster
         };
         // From the ground up: foot, neck, gills, rim, shoulder, crown.
-        let ringe = [ring(-0.02, r * 0.42, 0., 1.), ring(h * 0.9, r * 0.27, 0., 1.), ring(h * 0.86, r * 0.98, -1.5, 0.8), ring(h * 0.93, r, 0.25, 0.), ring(h + r * 0.38, r * 0.72, 1.2, 0.), ring(h + r * 0.62, r * 0.12, 6., 0.)];
+        let ringe = [
+            ring(-0.02, r * 0.42, 0., 1.),
+            ring(h * 0.9, r * 0.27, 0., 1.),
+            ring(h * 0.86, r * 0.98, -1.5, 0.8),
+            ring(h * 0.93, r, 0.25, 0.),
+            ring(h + r * 0.38, r * 0.72, 1.2, 0.),
+            ring(h + r * 0.62, r * 0.12, 6., 0.),
+        ];
         for (a, b) in ringe.iter().zip(&ringe[1..]) {
             (0..8).for_each(|k| n.viereck(a + k, a + (k + 1) % 8, b + (k + 1) % 8, b + k));
         }
