@@ -139,7 +139,6 @@ fn stuhl(w: &mut Werk) {
     w.balken(0.947, Balken, EICHE * 0.8, V(-b, 0.16, -0.05), V(b, 0.16, -0.05), 0.06, 0.08);
     w.balken(0.947, Balken, EICHE * 0.8, V(-b, 1.96, -0.05), V(b, 1.96, -0.05), 0.07, 0.06);
     w.rund(0.95, Balken, HOLZ * 0.9, V(-b - 0.12, 1.86, 0.), V(b + 0.12, 1.86, 0.), 0.045);
-    w.rund(0.951, Balken, HOLZ, V(-b - 0.05, 0.97, 0.06), V(b + 0.05, 0.97, 0.06), 0.018);
     let faeden = if w.nah { 34 } else { 8 };
     for i in 0..faeden {
         let x = ((i as f32 + 0.5) / faeden as f32 * 2. - 1.) * HALB;
@@ -148,10 +147,6 @@ fn stuhl(w: &mut Werk) {
         let (o, u, d) = (V(x, 1.84, 0.), V(x, 0.36, z), if w.nah { 0.0045 } else { 0.016 });
         for r in [-1., 1.] {
             w.flaeche(0.957, Tuch, NATUR, &[u - X * (d * r), u + X * (d * r), o + X * (d * r), o - X * (d * r)]);
-        }
-        if w.nah && i % 2 == 0 {
-            // Drawn forward by its loop on the rod.
-            w.tafel(0.957, Tuch, NATUR * 0.8, V(x, 0.985, 0.036), X * 0.003, V(0., 0.012, 0.026));
         }
     }
     let ringe = if w.nah { 12 } else { 5 };
@@ -271,10 +266,21 @@ pub fn webstueck(muster: usize, fertig: usize) -> Bau {
     let m = &MUSTER[muster % MUSTER.len()];
     modell([1., 0.1], Los(3), |w, _| bahnen(w, 1., HALB, SICHTBAR, m, fertig as i32 - SICHTBAR as i32, &[1., -1.]))
 }
-/// The band being woven below it, whole.
-pub fn webbahn(muster: usize, fertig: usize) -> Bau {
+/// A single band, whole: the one being woven below it, or the last one on its way up to the beam.
+pub fn webbahn(muster: usize, nummer: i32) -> Bau {
     let m = &MUSTER[muster % MUSTER.len()];
-    modell([1., 0.1], Los(3), |w, _| bahnen(w, 1., HALB, 1, m, fertig as i32, &[1., -1.]))
+    modell([1., 0.1], Los(3), |w, _| bahnen(w, 1., HALB, 1, m, nummer, &[1., -1.]))
+}
+/// The heddle rod with its loops round every other thread. It opens the shed for the shuttle, so it moves, and is drawn where the cloth is.
+pub fn litzenstab() -> Bau {
+    modell([1.4, 0.2], Los(6), |w, _| {
+        let b = HALB + 0.18;
+        w.rund(1., Balken, HOLZ, X * -b, X * b, 0.018);
+        for i in 0..17 {
+            let x = ((i as f32 + 0.25) / 17. * 2. - 1.) * HALB;
+            w.tafel(1., Tuch, NATUR * 0.8, V(x, 0.015, -0.04), X * 0.003, V(0., 0.012, 0.042));
+        }
+    })
 }
 /// What the beam has wound up of it, the last bands outside.
 pub fn webrolle(muster: usize, fertig: usize) -> Bau {

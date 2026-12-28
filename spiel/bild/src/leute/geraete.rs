@@ -488,6 +488,13 @@ impl Figur {
                 d.set_mesh(&x);
             }
             d.set_instance_shader_parameter("hitze", &hitze.to_variant());
+            // Its own bone goes the straight way from one clip into the next, while the tongs swing round with the arm:
+            // so it hangs on their hand, between the jaws, and only turns with its bone.
+            if let (Some(z), Some(e), Some((h, d))) = (&c.zusatz, &c.dritter, &mut self.dritte) {
+                let lage = |i: &str| self.gestell.get_bone_global_pose(self.gestell.find_bone(i)).basis;
+                h.set_bone_name(&z.knochen);
+                d.set_transform(Transform3D::new(lage(&z.knochen).inverse() * lage(&e.knochen), self.ding2.get_transform() * Vector3::new(0., 0., 0.454)));
+            }
         }
         // The dough stays in the oven, the loaves come out of it.
         if haelt == "schieber" && c.dauer > 0. {
@@ -518,6 +525,10 @@ impl Figur {
         let bock = bock.or(gestell.filter(|_| m.haltung == Haltung::Heben).map(|g| g.0));
         let hin = gestell.filter(|_| noch(m, Haltung::Ablegen) == 0).map(|g| g.1);
         geraetewechsel(self, haelt, holz, c, clip_neu, uebernommen, dt, ruhe, m.arbeit, bock, hin);
+        // The blade turns over into the grip of the next clip, and the loaves with it.
+        if haelt == "schieber" {
+            self.ding2.set_transform(self.ding.get_transform());
+        }
     }
     /// The fleece grows beside whoever shears.
     pub(super) fn ballen(&mut self, m: &Mensch) {

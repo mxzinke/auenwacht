@@ -16,7 +16,7 @@ const WUERFE: f32 = 8.;
 pub const WEBSTUHL: Ort = [0.55, 6.02];
 /// Where the cloth looks, so that one sees it from the street past the weaver's shoulder.
 pub const WEBBLICK: f32 = -50. * std::f32::consts::PI / 180.;
-const WEBER: Ort = [0.13, 6.37];
+pub const WEBER: Ort = [0.13, 6.37];
 /// As far as somebody walks from home to work here.
 const NACHBAR: f32 = 48.;
 

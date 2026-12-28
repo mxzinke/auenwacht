@@ -639,7 +639,8 @@ impl Welt {
         let h = if schwatz { Haltung::Reden } else { Haltung::Stehen };
         // Indoor workers rest at the door, where the player can see them.
         let mut i = p.iter().position(|t| matches!(t, Tun::Tu(_, _, Rein(_)))).unwrap_or(i);
-        while i > 0 && matches!(p[i - 1], Tun::Gang(_)) {
+        // Whoever talks turns to the other one. Only then does he face his work, or he would strike at the air beside it.
+        while i > 0 && matches!(p[i - 1], Tun::Gang(_) | Tun::Schau(_)) {
             i -= 1;
         }
         p.insert(i, Tun::Tu(h, pause, Nichts));
@@ -1334,4 +1335,14 @@ fn arbeitslust_aendert_die_pause_und_nicht_den_schlag() {
         };
         assert!((78. / (dauer + pause) - faktor).abs() < 0.001);
     }
+}
+
+#[test]
+fn nach_dem_schwatz_steht_er_wieder_vor_seiner_arbeit() {
+    let mut w = Welt::neu(2);
+    let id = w.stelle_hin(Steinbruch, [19., 12.], 0.);
+    let m = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+    let mut p = VecDeque::from([Tun::Geh([17., 12.]), Tun::Schau([16., 12.]), Tun::Tu(Haltung::Brechen, 78., Wirkung::Brocken(id))]);
+    w.arbeitspause(&m, w.bau(id).unwrap(), &mut p);
+    assert!(matches!(p.make_contiguous(), [Tun::Geh(_), Tun::Tu(Haltung::Reden | Haltung::Stehen, _, Wirkung::Nichts), Tun::Schau(_), Tun::Tu(Haltung::Brechen, ..)]), "{p:?}");
 }

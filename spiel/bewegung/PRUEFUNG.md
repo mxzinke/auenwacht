@@ -97,7 +97,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `schmieden`, `gluehen`, `halten_zange`, `abschrecken` | Schmiede | 25.12.2026 |
 | `ausschlagen`, `abfuellen` | Braukeller | 25.12.2026 |
 | `absacken` | Mühle, unter der Rutsche | 25.12.2026 |
-| `brechen` | Steinbruch, Halde vor dem Stollen | 25.12.2026 |
+| `brechen` | Steinbruch | 25.12.2026 |
+| `brechen_halde` | Erzhaufen vor dem Stollen | 28.12.2026 |
 | `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 27.12.2026 |
 | `haspeln` | Rad am Kran im Steinbruch, Rad und Haken im Takt der Hände | 27.12.2026 |
 | `kurbeln` | Kurbel am Dorfbrunnen und am Marktbrunnen, Eimer und Welle im Takt der Fäuste | 27.12.2026 |
@@ -105,7 +106,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
 | `kneten`, `formen`, `ruehren` | Bäcker, Brauer | 25.12.2026 |
-| `einschiessen`, `ausbacken`, `gehen_schieber`, `halten_schieber` | Backofen | 25.12.2026 |
+| `einschiessen`, `ausbacken`, `abschieben`, `gehen_schieber`, `halten_schieber` | Backofen | 28.12.2026 |
 | `salzen` | Fischer | 25.12.2026 |
 | `jaeten`, `saeen`, `sicheln` | Acker, Garten | 25.12.2026 |
 | `gehen_saat`, `binden` | Acker | 28.12.2026 |

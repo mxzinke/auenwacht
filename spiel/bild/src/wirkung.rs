@@ -19,6 +19,9 @@ enum Staub {
     Falter,
     Saegemehl,
     Kampf,
+    Dampf,
+    /// Falls out of a slide, close enough for one stream.
+    Mehlfall,
 }
 
 struct Stoss {
@@ -410,23 +413,27 @@ impl Wirkung {
                         }
                         // The trough goes on steaming for a while after the hiss.
                         (regeln::Art::Schmiede, "trog")
-                            if self.takt % 2 == 0 && welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Abschrecken && (1. ..4.6).contains(&m.seit)) =>
+                            if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Abschrecken && (1. ..4.6).contains(&m.seit)) =>
                         {
                             let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.26, 0.04, (self.z() - 0.5) * 0.5);
-                            let (v, r) = (Vector3::new(0., 0.35 + 0.3 * self.z(), 0.), 0.1 + 0.1 * self.z());
-                            self.sende(Staub::Atem, ort, v, 1.3, r);
+                            let (v, r) = (Vector3::new(0., 0.35 + 0.3 * self.z(), 0.), 0.12 + 0.1 * self.z());
+                            self.sende(Staub::Dampf, ort, v, 1.6, r);
                         }
-                        (regeln::Art::Braukeller, "bottich") if self.takt % 5 == 0 => {
+                        (regeln::Art::Braukeller, "bottich") if self.z() < 0.6 => {
                             // Thin wisps over the mash, not a cloud: one still sees who stirs.
                             let ort = p + Vector3::new((self.z() - 0.5) * 0.5, 0.55, (self.z() - 0.5) * 0.5);
-                            let (v, r) = (Vector3::new(0.05, 0.42 + 0.2 * self.z(), 0.), 0.12 + 0.08 * self.z());
-                            self.sende(Staub::Atem, ort, v, 1.4, r);
+                            let (v, r) = (Vector3::new(0.05, 0.3 + 0.2 * self.z(), 0.), 0.13 + 0.1 * self.z());
+                            self.sende(Staub::Dampf, ort, v, 1.9, r);
                         }
                         (regeln::Art::Muehle, "rutsche") if tut(b.id, Haltung::Abfuellen) => {
                             let zum = h.lage.basis * Vector3::new(0.32, -0.5, 0.15);
-                            for _ in 0..3 {
-                                let w = Vector3::new(self.z() - 0.5, 0., self.z() - 0.5) * 0.12;
-                                self.sende(Staub::Saegemehl, p + w, zum + w, 0.24, 0.05);
+                            for i in 0..36 {
+                                // What has left the slide since the last time is already that far down.
+                                let t = 0.1 * (i as f32 + self.z()) / 36.;
+                                let w = Vector3::new(self.z() - 0.5, 0., self.z() - 0.5) * 0.07;
+                                let v = zum + w * 0.6;
+                                let r = 0.016 + 0.014 * self.z();
+                                self.sende(Staub::Mehlfall, p + Vector3::UP * 0.05 + w + v * t - Vector3::UP * 4.9 * t * t, v - Vector3::UP * 9.8 * t, 0.34 - t, r);
                             }
                             if self.takt % 6 == 0 {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
@@ -586,8 +593,8 @@ impl Wirkung {
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
-                    self.wirf("splitter", vor(0.92, 0.6), s.blick + PI);
-                    self.wirf("steinstaub", vor(0.88, 0.56), s.blick + PI);
+                    self.wirf("splitter", vor(1., 0.56), s.blick + PI);
+                    self.wirf("steinstaub", vor(0.98, 0.54), s.blick + PI);
                 }
                 // Plaster and splinters come down from higher up.
                 "abbruch" => {
