@@ -428,6 +428,15 @@ mod tests {
             brand: None,
             truhe: None,
             verfolgt,
+            hirte: Default::default(),
+            gesehen: Default::default(),
+            gewarnt: Default::default(),
+            strecke: Default::default(),
+            gelaufen: Default::default(),
+            wo: Default::default(),
+            bande: Default::default(),
+            heim: Default::default(),
+            weiler: Default::default(),
         };
         let mut w = land();
         for (stand, verfolgt) in [
