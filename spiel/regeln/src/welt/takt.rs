@@ -60,7 +60,11 @@ impl Welt {
                     }
                 }
                 let eng = self.bauten.iter().filter(|b| b.haelt() && b.wehr.as_ref().is_some_and(|w| w.pforte)).map(|b| b.ort).collect();
-                let gelaender = self.bruecken().iter().flat_map(|b| b.decke.map(|d| b.gelaender().map(move |(o, dreh, [l, _])| (o, dreh, [l + 4., d.breite() - 1.1])))).flatten();
+                let gelaender = self
+                    .bruecken()
+                    .iter()
+                    .flat_map(|b| b.decke.map(|d| b.gelaender().map(move |(o, dreh, [l, _])| (o, dreh, [l + crate::weg::VOR_DER_BRUECKE, d.breite() - 1.1]))))
+                    .flatten();
                 let gelaender = gelaender.collect();
                 self.karte.pforten(eng, gelaender);
             } else {

@@ -65,7 +65,21 @@ impl Welt {
             let neu = Bau { ort, dreh, ..self.leer(art) };
             !self.bauten.iter().any(|b| b.weicht() && b.beruehrt(&neu))
         };
-        self.anbauplaetze(art).into_iter().filter(frei).min_by(|a, b| weg(a.0).total_cmp(&weg(b.0)))
+        let daneben = self.anbauplaetze(art).into_iter().filter(frei).min_by(|a, b| weg(a.0).total_cmp(&weg(b.0)));
+        daneben.or_else(|| self.in_der_naehe(art, frei))
+    }
+    /// No wall of the house is left for a workshop: then it stands as near to it as the ground allows.
+    fn in_der_naehe(&self, art: Art, frei: impl Fn(&(Ort, f32)) -> bool) -> Option<(Ort, f32)> {
+        if !matches!(art, Holzfaeller | Saege) {
+            return None;
+        }
+        self.bauten.iter().filter(|b| art.plan().an.contains(&b.art) && b.fertig()).find_map(|b| {
+            (0..400).find_map(|k| {
+                let (r, a) = (5. + (k as f32 / 400.).sqrt() * 25., k as f32 * 2.399);
+                let o = [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()];
+                [b.dreh, a].map(|d| (o, d)).into_iter().find(|x| self.pruefe(art, x.0, x.1).is_ok_and(|an| an.is_some()) && frei(x))
+            })
+        })
     }
     /// The lord has put something down: what came by itself and is in its way, or is the same, gives way.
     pub(crate) fn ausweichen(&mut self, id: u32) {
