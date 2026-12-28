@@ -20,7 +20,17 @@ impl Tiere {
         self.stelle(t, if matches!(t.sorte, Sorte::Katze | Sorte::Kraehe) { "sitzen" } else { "stehen" });
         true
     }
-    pub(super) fn lebe(&mut self, t: &mut Tier, welt: &Welt, leute: &[(Ort, f32, Wer, u32, bool)], nacht: bool, dt: f32, schlaege: &mut Vec<Schlag>, schur: bool) {
+    pub(super) fn lebe(
+        &mut self,
+        t: &mut Tier,
+        welt: &Welt,
+        haeuser: &crate::haeuser::Haeuser,
+        leute: &[(Ort, f32, Wer, u32, bool)],
+        nacht: bool,
+        dt: f32,
+        schlaege: &mut Vec<Schlag>,
+        schur: bool,
+    ) {
         if dt <= 0. {
             return;
         }
@@ -91,13 +101,13 @@ impl Tiere {
                         t.hunger.weg.clear();
                         (t.ziel, t.eilig) = (ziel, true);
                     }
-                    return self.lebe(t, welt, &[], nacht, dt, schlaege, false);
+                    return self.lebe(t, welt, haeuser, &[], nacht, dt, schlaege, false);
                 }
                 // A deer with its back to the thicket looks for a way past, and without one it freezes.
                 let frei = |w: f32| t.sorte != Sorte::Reh || (1..=6).all(|k| tritt(welt, mauern, t, [t.ort[0] + k as f32 * w.sin(), t.ort[1] + k as f32 * w.cos()]));
                 let Some(w) = [0., 0.5, -0.5, 1., -1., 1.5, -1.5].into_iter().map(|d| w + d).find(|w| frei(*w)) else {
                     t.schreck = 2.;
-                    return self.lebe(t, welt, &[], nacht, dt, schlaege, schur);
+                    return self.lebe(t, welt, haeuser, &[], nacht, dt, schlaege, schur);
                 };
                 let r = match t.sorte {
                     Sorte::Reh => 26.,
@@ -124,7 +134,20 @@ impl Tiere {
         if !nacht && !schur && t.anreise.is_empty() && t.schreck <= 0. && gefahr.is_none() && self.mahlzeit(t, welt, dt) {
             return;
         }
+        if t.sorte == Sorte::Kraehe
+            && let Some(z) = t.ziel
+            && t.wipfel.is_none_or(|w| w.0 != z)
+        {
+            t.ziel = mauern.landung(welt, t.ort, z);
+        }
         if let Some(z) = t.ziel {
+            // Plant the paws and get up before turning towards the first step.
+            if t.sorte == Sorte::Hund && matches!(t.clip, "sitzen" | "liegen") {
+                self.stelle(t, "stehen");
+                t.v = 0.;
+                t.steif = t.sinkt / t.ruhetakt();
+                return;
+            }
             let d = [z[0] - t.ort[0], z[1] - t.ort[1]];
             let l = d[0].hypot(d[1]);
             let (geh, renn) = t.sorte.tempo();
@@ -132,7 +155,7 @@ impl Tiere {
                 t.flug += dt;
             }
             let start = t.sorte == Sorte::Kraehe && t.flug < 1.15;
-            let v = if start {
+            let mut v = if start {
                 geh
             } else if t.eilig || t.sorte == Sorte::Kraehe {
                 renn
@@ -143,7 +166,28 @@ impl Tiere {
             // Crows take to the air and come down again.
             if t.sorte == Sorte::Kraehe && !start {
                 t.ast = 0.;
-                let soll = (l * 0.47 - 0.716 * t.groesse).min(5.8).max(oben);
+                let mut soll = (l * 0.47 - 0.716 * t.groesse).min(5.8).max(oben);
+                // Look ahead along the approach. Slow down when a steep roof leaves little room to climb.
+                let grund = welt.land.y(t.ort);
+                for i in 0..=6 {
+                    let weit = 2. * i as f32;
+                    if weit > l {
+                        break;
+                    }
+                    let p = [0, 1].map(|k| t.ort[k] + d[k] * (weit / l.max(0.01)));
+                    for b in mauern.um(welt, p).filter(|b| b.drin(p, 1.2)) {
+                        if let Some(h) = haeuser.alle.get(&b.id) {
+                            let dach = h.lage.origin.y + h.plan.bau.hoehe + 0.8 - grund;
+                            soll = soll.max(dach);
+                            if dach > t.hoch {
+                                v = v.min(3.4 * (weit - 1.5).max(0.) / (dach - t.hoch));
+                            }
+                        }
+                    }
+                }
+                if t.hoch > oben + 0.2 {
+                    v = v.min(2.2 * (l - 0.08).max(0.01) / (t.hoch - oben));
+                }
                 t.hoch += (soll - t.hoch).clamp(-2.2 * dt, 3.4 * dt);
             }
             // As steep as the wings manage: it is up there when it is there.
@@ -211,7 +255,8 @@ impl Tiere {
             let c = match t.sorte {
                 Sorte::Huhn if t.eilig && t.flattert => "flattern",
                 Sorte::Huhn if t.v > schnell("rennen") * if t.clip == "rennen" { 0.45 } else { 0.6 } => "rennen",
-                Sorte::Reh if t.eilig => "fliehen",
+                // Turn on planted hooves before bounding away. A bound has no ground contact correction.
+                Sorte::Reh if t.eilig && t.v > geh * t.groesse => "fliehen",
                 Sorte::Kraehe if start => "auffliegen",
                 Sorte::Kraehe => "fliegen",
                 _ if t.v > lauf => "rennen",

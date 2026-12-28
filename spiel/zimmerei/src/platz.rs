@@ -471,6 +471,15 @@ fn pflasterrand(a: f32) -> f32 {
     let d = kreis(a);
     8.75 * (d.0.abs().powi(5) + d.2.abs().powi(5)).powf(-0.2) + 0.17 * (5. * a + 1.).sin() + 0.12 * (11. * a).sin() + 0.07 * (23. * a + 2.).sin()
 }
+/// Height under a hoof, including the raised border. Ease down across the width of the hoof.
+pub fn markttritt([x, z]: [f32; 2]) -> f32 {
+    let r = x.hypot(z);
+    if r < 8. {
+        return 0.06;
+    }
+    let bis = pflasterrand(x.atan2(z)) - r;
+    0.064 * ((bis + 0.12) / 0.16).clamp(0., 1.)
+}
 /// The drain leaves the well between two pitches.
 const RINNE: f32 = 1.1236;
 

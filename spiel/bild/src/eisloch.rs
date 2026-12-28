@@ -144,7 +144,14 @@ impl Eisloecher {
                 _ => None,
             })
             .collect();
-        let mut soll: Vec<_> = welt.eisloecher().map(|(o, offen, brocken)| (feld(o), offen, brocken)).filter(|l| !wird.iter().any(|w| w.0 == l.0)).collect();
+        // A fishing line keeps its place even in the thaw. Once the thin ice breaks into
+        // drifting floes (see Welt::eisloecher), a fixed dark rim would sit on open water.
+        let mut soll: Vec<_> = welt
+            .eisloecher()
+            .filter(|(o, _, _)| welt.eis.tau <= 0.45 || welt.eisdicke(*o) >= regeln::eis::TRAEGT)
+            .map(|(o, offen, brocken)| (feld(o), offen, brocken))
+            .filter(|l| !wird.iter().any(|w| w.0 == l.0))
+            .collect();
         soll.extend(wird.iter().map(|w| (w.0, true, true)));
         self.alle.retain_mut(|(o, offen, brocken, k)| {
             let bleibt = soll.contains(&(*o, *offen, *brocken));

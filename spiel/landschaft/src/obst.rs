@@ -68,6 +68,9 @@ impl<'a> Umfeld<'a> {
             && land.y(o) > 1.1
             && land.steil(o) < 0.4
             && !land.ist_fels(o)
+            // High up the valley a brook can still run through the orchard. Leave the roots on the bank.
+            && !land.im_bach(o)
+            && !land.am_bach(o, 0.6)
             && ![(0., 0.), (1.2, 0.), (-1.2, 0.), (0., 1.2), (0., -1.2)].into_iter().any(|(x, z)| pfad(x, z))
             && nachbarn.iter().all(|&b| abstand(b, o) > NAH)
             && !self.verbaut(o)
@@ -176,6 +179,7 @@ mod tests {
         let mut o = Obst::default();
         o.zeige(&w, 0.);
         assert!(!o.baeume.is_empty() && o.baeume.iter().all(|b| b.baum.wuchs == b.reif && !Umfeld::neu(&w).verbaut(b.baum.ort)));
+        assert!(o.baeume.iter().all(|b| b.baum.form == LINDE || !w.land.im_bach(b.baum.ort) && !w.land.am_bach(b.baum.ort, 0.6)));
         // A new house gets saplings, and they need their days.
         let alt = o.baeume.len();
         let weide = |p: &Ort| {

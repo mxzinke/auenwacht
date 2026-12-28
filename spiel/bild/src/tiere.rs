@@ -162,6 +162,9 @@ impl Tier {
         }
         self.umweg.pop()
     }
+    fn ruhetakt(&self) -> f32 {
+        (0.92 + 0.03 * (self.nr % 5) as f32) / self.groesse.sqrt()
+    }
     /// How fast the feet go round while the body turns, metres a second.
     fn schwung(&self) -> f32 {
         // Two legs are close together, four are a body apart.
@@ -203,12 +206,16 @@ impl Tier {
             let stufe = self.grund.and_then(|g| g.2).is_some();
             // The small ones take the stepping stones.
             let klein = self.sorte.hoch() < 0.7;
+            // The broad road height fades before the last ring of market stones.
+            let markt = (self.sorte == Sorte::Ochse).then(|| welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && abstand(m.ort, self.ort) < 13.)).flatten();
             b.auf(
                 |p| {
                     if stufe {
                         o.y
                     } else if klein {
                         welt.tritt_hoehe(p)
+                    } else if let Some(m) = markt {
+                        welt.boden_hoehe(p).max(welt.land.y(p) + zimmerei::markttritt(m.lokal(p)))
                     } else {
                         welt.boden_hoehe(p)
                     }
@@ -498,10 +505,10 @@ impl Tiere {
                     self.stelle(t, clip);
                 } else {
                     t.ziel = Some(ziel);
-                    self.lebe(t, welt, &leute, nacht, zeit, schlaege, true);
+                    self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, true);
                 }
             } else {
-                self.lebe(t, welt, &leute, nacht, zeit, schlaege, false);
+                self.lebe(t, welt, haeuser, &leute, nacht, zeit, schlaege, false);
             }
             if !t.sichtbar {
                 continue;
@@ -542,7 +549,7 @@ impl Tiere {
             } else if t.sorte == Sorte::Kraehe {
                 tempo
             } else {
-                tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt()
+                tempo * t.ruhetakt()
             };
             t.tritt(welt, feld, zeit);
             t.bewege(takt * dt, zeigt && (t.frisch || feld.regt(t.heim * 5 + t.nr, p, t.sorte.hoch() * t.groesse)));

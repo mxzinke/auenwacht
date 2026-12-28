@@ -91,7 +91,29 @@ impl Tiere {
                 let trupp = self.herde.iter().filter(|t| t.sorte == s).nth((n / 3 * 3) as usize).filter(|_| s == Sorte::Reh && n % 3 > 0).map(|t| t.ort);
                 let o = (0..40).map(|_| [self.z() * 190. - 95., self.z() * 190. - 95.]).find(|&o| welt.karte_frei(o) && welt.bauten.iter().all(|b| abstand(b.ort, o) > 40.));
                 let o = trupp.map(|o| [o[0] + self.z() * 5. - 2.5, o[1] + self.z() * 5. - 2.5]).or(o);
-                if let Some(t) = o.and_then(|o| self.tier(s, None, 0, n, o)) {
+                if let Some(mut t) = o.and_then(|o| self.tier(s, None, 0, n, o)) {
+                    if s == Sorte::Reh {
+                        // The map of paths allows passing a tree. A whole deer needs room to stand and turn.
+                        let frei = |p: Ort| {
+                            welt.karte_frei(p)
+                                && self.herde.iter().filter(|a| a.sorte == s).all(|a| abstand(a.ort, p) > 1.6)
+                                && welt.land.baeume.iter().all(|b| b.gefaellt.is_some() || b.wuchs < 0.3 || (b.ort[0] - p[0]).abs() > 1.4 || abstand(b.ort, p) > 1.4)
+                        };
+                        if !frei(t.ort) {
+                            let [x, z] = t.ort;
+                            t.ort = (1..=24)
+                                .map(|i| {
+                                    let (sin, cos) = (2.4 * i as f32).sin_cos();
+                                    let r = (i as f32).sqrt();
+                                    [x + r * sin, z + r * cos]
+                                })
+                                .find(|&p| frei(p))
+                                .unwrap_or(t.ort);
+                        }
+                        // Until the first decision, stand on all four hooves instead of holding the rig pose.
+                        t.clip = "stehen";
+                        t.spieler.play_ex().name(t.clip).done();
+                    }
                     self.herde.push(t);
                     if eins(self) {
                         return;
@@ -148,6 +170,19 @@ impl Tiere {
         // After dark hens and pigs are in already, whoever loads a village at midnight finds none about.
         let zu_haus = schluepft(s) && (self.da || zieht_sich_zurueck(s, Wetter::von(welt)));
         let mut p = if zu_haus { nachtlager(welt, b, s, n) } else { p };
+        // Sit clear of the last step. Spread the litter out when they come out together.
+        let ferkel = s == Sorte::Schwein && n >= FERKEL;
+        if zu_haus && ferkel || s == Sorte::Katze && abstand(p, b.tuer()) < 1.2 {
+            let [x, z] = b.lokal(if ferkel { b.tuer() } else { p });
+            let seite = if ferkel { (n - FERKEL) as f32 - 1. } else { 0. };
+            p = [0.72, 1.15, 1.6]
+                .into_iter()
+                .map(|vor| b.welt([x + seite * 0.78, z + vor]))
+                // In a narrow alley the opposite wall leaves room only beside the stairs.
+                .chain([1.7, -1.7, 2.2, -2.2].into_iter().filter(|_| !ferkel).map(|quer| b.welt([x + quer, z - 0.15])))
+                .find(|&q| !welt.land.nass(q) && !mit_vieh(welt).any(|h| h.id != b.id && h.drin(q, 0.3)))
+                .unwrap_or(p);
+        }
         let mut anreise = vec![];
         if self.da && !zu_haus {
             // While the game runs a dog comes out at the door, and the herd from the farm it was bought at. Else it waits until nobody looks.

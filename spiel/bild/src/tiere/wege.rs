@@ -109,7 +109,16 @@ impl Mauern {
             }
         }
     }
-    fn um<'a>(&self, welt: &'a Welt, p: Ort) -> impl Iterator<Item = &'a regeln::Bau> {
+    /// A crow startled into flight may have aimed straight at a house. Land in the open just short of it.
+    pub(super) fn landung(&self, welt: &Welt, von: Ort, ziel: Ort) -> Option<Ort> {
+        let frei = |p: Ort| !self.um(welt, p).any(|b| b.drin(p, 1.5));
+        if frei(ziel) {
+            return Some(ziel);
+        }
+        let weit = abstand(von, ziel);
+        (1..weit.ceil() as usize).map(|k| [0, 1].map(|i| ziel[i] + (von[i] - ziel[i]) * (k as f32 / weit))).find(|&p| frei(p) && !welt.land.nass(p))
+    }
+    pub(super) fn um<'a>(&self, welt: &'a Welt, p: Ort) -> impl Iterator<Item = &'a regeln::Bau> {
         let [x, z] = [0, 1].map(|k| Self::feld(p)[k] - self.ab[k]);
         let drin = (0..self.reihe).contains(&x) && z >= 0;
         let da = move |i: usize| welt.bauten.get(i).or_else(|| mit_vieh(welt).nth(i));
@@ -216,6 +225,18 @@ pub(super) fn am_trog(b: &regeln::Bau, von: Ort, nach: Ort) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn kraehen_landen_vor_dem_haus() {
+        let mut welt = Welt::neu(1);
+        let ziel = [-55., -30.];
+        let id = welt.stelle_hin(Art::Wohnhaus, ziel, 0.6);
+        let mut mauern = Mauern::default();
+        mauern.merke(&welt);
+        let von = [-80., -30.];
+        let p = mauern.landung(&welt, von, ziel).unwrap();
+        assert!(!welt.bau(id).unwrap().drin(p, 1.5));
+        assert_eq!(mauern.landung(&welt, von, p), Some(p));
+    }
     #[test]
     fn das_raster_kennt_jede_wand() {
         let mut welt = Welt::neu(1);
