@@ -508,7 +508,7 @@ impl Welt {
             let hin = b.ziel.and_then(|t| self.bau(t)).map_or(b.start, |t| t.ort);
             // A lord has himself announced.
             let was = if b.zweite { Was::Leiter(b.koepfe) } else { Was::Raeuber(alle) };
-            let stumm = b.herr.is_some();
+            let stumm = b.herr.is_some() || b.land.is_some();
             self.banden[k].verkuendet = true;
             if !stumm {
                 self.melde(was, hin);
@@ -548,7 +548,7 @@ impl Welt {
     fn tagscheu(&mut self, k: usize) -> bool {
         let b = &self.banden[k];
         let rolle = Rolle::Raeuber(b.id);
-        if !(5. ..20.).contains(&self.stunde()) || !b.stuermt() || b.herr.is_some() || b.beute > 0 || b.truhe > 0 || b.hort.summe() > 0 {
+        if !(5. ..20.).contains(&self.stunde()) || !b.stuermt() || b.herr.is_some() || b.land.is_some() || b.beute > 0 || b.truhe > 0 || b.hort.summe() > 0 {
             return false;
         }
         let sie: Vec<usize> = (0..self.leute.len()).filter(|&i| self.leute[i].rolle == rolle && self.leute[i].tot.is_none()).collect();

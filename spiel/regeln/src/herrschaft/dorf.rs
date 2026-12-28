@@ -321,7 +321,7 @@ impl Welt {
         for (w, n) in self.leute.iter().filter(|m| m.rolle == rolle).filter_map(|m| m.traegt).collect::<Vec<_>>() {
             self.verbrauche(w, n);
         }
-        self.leute.retain(|m| m.rolle != rolle);
+        self.leute.retain(|m| m.rolle != rolle || m.auswaerts);
         self.herrschaften.rotten.retain(|r| r.seite != Seite::Herr(nr as u8));
         let h = &mut self.herrschaften.liste[nr];
         h.buch.wunde += matt;
@@ -342,6 +342,11 @@ impl Welt {
     pub(crate) fn nachbar_plan(&mut self, m: &mut Mensch, nr: u8) -> VecDeque<Tun> {
         let mut p = VecDeque::new();
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
+        if m.auswaerts {
+            // Done what he was sent for, and out of sight.
+            m.fort = true;
+            return p;
+        }
         if m.rotte.is_some() && self.rotten_plan(m, &mut p) {
             return p;
         }

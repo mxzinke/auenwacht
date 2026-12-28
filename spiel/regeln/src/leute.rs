@@ -555,6 +555,9 @@ pub struct Mensch {
     /// Has a long way before him and steps out, one of many.
     #[serde(default)]
     pub marschiert: bool,
+    /// Belongs to another lord and is on an errand of his.
+    #[serde(default)]
+    pub auswaerts: bool,
     /// 0 on the ground, 1 on top of the wall, in between on a ladder.
     #[serde(default)]
     pub hoch: f32,

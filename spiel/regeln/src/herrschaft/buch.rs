@@ -53,6 +53,9 @@ pub struct Kontobuch {
     pub vieh: f32,
     #[serde(default)]
     pub waren: f32,
+    /// Under arms and somewhere else.
+    #[serde(default)]
+    pub fort: u16,
 }
 /// What a day is like out there.
 #[derive(Clone, Copy, Debug)]
@@ -84,7 +87,7 @@ impl Kontobuch {
     }
     /// How many they can send: as many as have a weapon, and never more than the fields can spare. It has nothing to do with us.
     pub fn heer(&self) -> u16 {
-        ((self.erwachsene() * HEER - self.wunde).max(0.).round() as u16).min(self.waffen)
+        ((self.erwachsene() * HEER - self.wunde).max(0.).round() as u16).min(self.waffen).saturating_sub(self.fort)
     }
     /// How many days the barn lasts.
     pub fn vorrat_tage(&self) -> f32 {

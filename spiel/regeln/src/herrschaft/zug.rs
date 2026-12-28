@@ -108,6 +108,18 @@ pub struct Zug {
     /// Seconds with somebody at their heels.
     #[serde(default)]
     pub verfolgt: f32,
+    /// An army of somebody else: the road it takes, how many metres of it lie behind it, and where that is. Near us these are people.
+    #[serde(default)]
+    pub strecke: Vec<Ort>,
+    #[serde(default)]
+    pub gelaufen: f32,
+    #[serde(default)]
+    pub wo: Ort,
+    /// The band they are here, and how many of it are on their way home again.
+    #[serde(default)]
+    pub bande: Option<u32>,
+    #[serde(default)]
+    pub heim: u16,
 }
 impl Zug {
     pub(super) fn neu(id: u32, von: Seite, gegen: Seite, art: Zugart, seit: f64, tageszeit: Tageszeit, wunsch: Beutewunsch) -> Self {
@@ -140,6 +152,11 @@ impl Zug {
             gesehen: None,
             gewarnt: false,
             verfolgt: 0.,
+            strecke: vec![],
+            gelaufen: 0.,
+            wo: [0.; 2],
+            bande: None,
+            heim: 0,
         }
     }
     pub fn im_gang(&self) -> bool {

@@ -10,6 +10,8 @@ mod hirn;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
+pub mod sinn;
+mod ueberfall;
 pub mod wesen;
 pub mod ziele;
 pub mod zug;
@@ -44,6 +46,13 @@ pub enum Kunde {
     Bemerkt,
     Verfolgt,
     Heimgekehrt(i32),
+    /// They get ready to come to us, at about this hour; they have thought better of it; they are here, so many; they have gone with
+    /// goods for so many thalers, or with nothing and so many dead.
+    Ruestet(u8),
+    Abgesagt,
+    Angriff(u16),
+    Beraubt(i32),
+    Abgewehrt(u16),
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }
@@ -63,6 +72,9 @@ pub struct Herrschaft {
     /// Until then, in seconds of the world, their people and ours go for each other on sight.
     #[serde(default)]
     pub offen_bis: f64,
+    /// Before this day he does nothing hostile.
+    #[serde(default)]
+    pub naechste_tat: u32,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -81,6 +93,8 @@ pub struct Herrschaften {
     /// Their own dice and numbers: a land without them plays exactly as it did before there were any.
     zufall: Zufall,
     naechste: u32,
+    /// Who has done us wrong, and until which day nobody would blame us for taking land for it.
+    pub ansprueche: Vec<(u8, u32)>,
     /// The way from our gate to each of them, see `heerweg`.
     #[serde(skip)]
     pub(crate) wege: Vec<Vec<Ort>>,
@@ -101,6 +115,7 @@ impl Default for Herrschaften {
             erreicht: vec![],
             zufall: Zufall(1),
             naechste: 0,
+            ansprueche: vec![],
             wege: vec![],
             schaut: None,
         }
@@ -109,6 +124,10 @@ impl Default for Herrschaften {
 impl Herrschaften {
     pub(crate) fn wuerfel(&mut self) -> &mut Zufall {
         &mut self.zufall
+    }
+    /// 0 to 1: what a treaty between these two is worth, apart from the word of whoever gave it.
+    pub(crate) fn bindung(&self, _nr: u8, _mit: Seite) -> f32 {
+        0.
     }
     fn nummer(&mut self) -> u32 {
         self.naechste += 1;
@@ -145,6 +164,7 @@ impl Welt {
                 gedaechtnis,
                 dorf: Default::default(),
                 offen_bis: 0.,
+                naechste_tat: tag + 2 + z.unter(4) as u32,
             });
         }
         self.herrschaften.zufall = z;
@@ -225,6 +245,9 @@ impl Welt {
             self.dorf_waechst(nr, false);
         }
         self.wege_merken(Some(tag as usize % self.herrschaften.liste.len()));
+        for nr in 0..self.herrschaften.liste.len() {
+            self.sinnen(nr as u8);
+        }
         self.grosse_ziele_pruefen();
     }
 }

@@ -208,7 +208,7 @@ impl Welt {
         }
         let mut zuege = std::mem::take(&mut self.herrschaften.zuege);
         for z in zuege.iter_mut().filter(|z| z.im_gang()) {
-            self.raub_sekunde(z);
+            if z.von == Seite::Wir { self.raub_sekunde(z) } else { self.herrenzug_sekunde(z) }
         }
         // For half a day one can still read how it ended.
         zuege.retain(|z| z.stand != Zugstand::Daheim || self.zeit - z.seit < TAG as f64 / 2.);
