@@ -35,6 +35,7 @@ mod land;
 mod leiste;
 mod markt;
 mod mensch;
+mod nachbartafel;
 mod rottenleiste;
 mod schweben;
 mod seite;

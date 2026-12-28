@@ -62,6 +62,8 @@ Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein
 
 **Rotten:** Ein Klick auf Leute, Fahne oder Karte am unteren Rand wählt eine Rotte, ein weiterer Klick auf eine Karte nimmt sie dazu oder heraus. Solange man führt, zieht die linke Taste einen Rahmen um mehrere. Verschieben geht dann über den Bildschirmrand, die mittlere Taste oder zwei Finger. Rechts schickt sie los, und der Zeiger zeigt vorher, was passiert: Fahne am Boden heißt aufstellen, Schwert heißt angreifen, belagern oder plündern, daneben hängen das Wappen des Gegners und die Aussicht als Balken. Mehrere Rotten stellen sich nebeneinander auf. Gegen jemanden, mit dem Frieden ist, braucht es einen zweiten Klick. Linie und Ring im Gelände zeigen, wohin sie unterwegs sind, die Zeichen über ihnen, was sie tun. Links daneben klicken oder Esc legt die Führung weg. Aufgestellt wird mit einer Zahl und einem Bild: Spieß, Bogen oder Landsturm.
 
+**Andere Herrschaften:** Ein Klick auf eines ihrer Häuser öffnet das Blatt des Hauses, zu dem es gehört: Wappen und Familie, was sie vom Leben wollen, was sie reichlich haben und was ihnen fehlt, wie sie zu uns stehen mit dem Grund als Bild davor, ungefähr wie viele Waffen tragen und was um ihre Burg steht. Wer einen ihrer Leute anklickt, kommt über das Wappen dorthin.
+
 Was hier niemand macht, bringt der Händler: am Haus oder im Marktblatt bestellen, bezahlt wird am Markttag.
 
 Wer Wendelin nicht braucht, stellt ihn im Menü auf „nur auf Zuruf“. Er antwortet dann nur noch, wenn man sein Bild anklickt.

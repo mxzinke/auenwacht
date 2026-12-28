@@ -609,6 +609,7 @@ impl Spiel {
                     "mensch" => self.wen(&wort).map(Wahl::Mensch),
                     "platz" => Some(Wahl::Platz([zahl(2), zahl(3)])),
                     "ader" => Some(Wahl::Ader(zahl(2) as usize)),
+                    "nachbar" => self.welt.herrschaft(zahl(2) as u8).and_then(|h| h.dorf.bauten.first()).map(|b| Wahl::Nachbar(b.id)),
                     "gebiet" => Some(Wahl::Gebiet(self.welt.land.gebiet([zahl(2), zahl(3)]))),
                     "nichts" => Some(Wahl::Nichts),
                     _ => None,

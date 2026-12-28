@@ -15,12 +15,13 @@ impl Spiel {
     /// dorfhaus KIND LANDSCAPE X Z TURN [SEED]. fremddorf PLAN STAGE LANDSCAPE X Z [SEED] [LORD]: such a castle with its village around.
     /// nachbar [NR] [WALL] [SHARE]: where the real lords live and what they are drawn with; WALL 0 to 3 for the castle of NR, SHARE 0 to 1 for his last home.
     /// rotte KIND NUMBER [X Z]: calls one up with its weapons in store, chooses it, sends it there. feind NR: this lord is at war with us for four days.
+    /// gunst NR DEED [MASS]: we did this to that lord today, by the name of the deed in the rules (handel, geschenk, brand …).
     pub(crate) fn heerbefehl(&mut self, l: &[String]) -> bool {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let zahl = |i: usize| z(i).max(0.) as u8;
         if !matches!(
             l[0].as_str(),
-            "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf" | "nachbar" | "rotte" | "feind"
+            "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf" | "nachbar" | "rotte" | "feind" | "gunst"
         ) {
             return false;
         }
@@ -125,6 +126,15 @@ impl Spiel {
                 self.welt.herrschaften.liste.iter_mut().filter(|h| h.nr == zahl(1)).for_each(|h| h.offen_bis = bis);
                 let alle: Vec<u32> = self.welt.unsere_rotten().map(|r| r.id).collect();
                 godot_print!("SPUR Feind {}, Aussicht mit allen {:.2}", zahl(1), self.welt.aussicht_gegen(&alle, zahl(1)));
+            }
+            "gunst" => {
+                use regeln::herrschaft::{Seite, gedaechtnis::Tat};
+                let tag = self.welt.tag();
+                let tat = Tat::ALLE.into_iter().find(|t| format!("{t:?}").eq_ignore_ascii_case(l.get(2).map_or("", |w| w)));
+                if let (Some(t), Some(h)) = (tat, self.welt.herrschaften.liste.iter_mut().find(|h| h.nr == zahl(1))) {
+                    h.gedaechtnis.merke(Seite::Wir, t, if l.len() > 3 { z(3) } else { 1. }, tag, h.wesen.gedaechtnis);
+                }
+                godot_print!("SPUR Gunst {}: {:.1}, {:?}", zahl(1), self.welt.gunst_von(zahl(1), Seite::Wir), self.welt.gunst_grund(zahl(1), Seite::Wir));
             }
             "nachbar" => {
                 let liste = &mut self.welt.herrschaften.liste;

@@ -73,6 +73,7 @@ impl Tafel {
             }),
             Wahl::Ader(i) => stempel(|h| (3, i, welt.adern[i].auftrag, welt.adern[i].wissen as u8, welt.adern[i].menge / 10).hash(h)),
             Wahl::Gebiet(i) => stempel(|h| (4, i, landstempel(welt)).hash(h)),
+            Wahl::Nachbar(id) => stempel(|h| nachbartafel::nachbarstempel(welt, id, h)),
             _ => 1,
         };
         let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}", s.wahl));
@@ -85,6 +86,7 @@ impl Tafel {
                 Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
                 Wahl::Ader(i) => (welt.adern[i].was.name().into(), w.adertafel(welt, i).upcast()),
                 Wahl::Gebiet(i) => (welt.land.gebiete[i].name.clone(), w.gebietstafel(welt, i).upcast()),
+                Wahl::Nachbar(id) => (welt.herrschaft(welt.fremder_bau(id)?.0)?.name.clone(), w.nachbartafel(welt, id)?.upcast()),
                 _ => return None,
             };
             let (kopf, _) = w.kopfbrett(&name, false, Some(Wunsch::Wahl(Wahl::Nichts)));

@@ -24,6 +24,22 @@ pub enum Tat {
     Erbfeind,
 }
 impl Tat {
+    pub const ALLE: [Tat; 14] = [
+        Tat::Handel,
+        Tat::Geschenk,
+        Tat::Hilfe,
+        Tat::Heirat,
+        Tat::Wort,
+        Tat::Wortbruch,
+        Tat::Drohung,
+        Tat::Ueberfall,
+        Tat::Brand,
+        Tat::Tote,
+        Tat::Eroberung,
+        Tat::Unrecht,
+        Tat::Neid,
+        Tat::Erbfeind,
+    ];
     /// What it weighs on the day itself, and after how many days half of it is forgotten.
     pub fn gewicht(self) -> (f32, f32) {
         match self {
