@@ -750,6 +750,7 @@ impl Welt {
         self.fest > 0.
             || !(1. ..12.).contains(&self.stunde()) && self.feier.as_ref().is_some_and(|f| f.raeumt)
             || self.alarm()
+            || self.raub_vor_ort()
             || self.banden.iter().any(|b| b.lager.is_none() && b.herr.is_none() && (!b.rast || b.gemeldet))
             || self.vorfall.as_ref().is_some_and(|v| v.was.nachts())
     }

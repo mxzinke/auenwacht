@@ -5,7 +5,7 @@ use regeln::*;
 
 fn main() {
     let jahre: u32 = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(4);
-    let platz = |strich| Platz { ort: [66., -52.], dreh: -0.8, strich, gebiete: vec![2] };
+    let platz = |strich| Platz { ort: [66., -52.], dreh: -0.8, strich, gebiete: vec![2], dorf: None };
     println!("{:<12}{:>6}{:>7}{:>7}{:>7}{:>7}{:>7}{:>7}{:>8}{:>8}", "", "Jahr", "Köpfe", "Häuser", "Essen", "Holz", "Taler", "Heer", "Mauer", "Hunger");
     for strich in Landstrich::ALLE {
         let mut buecher: Vec<_> = (0..12)

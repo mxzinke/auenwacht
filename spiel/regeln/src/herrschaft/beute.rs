@@ -176,9 +176,9 @@ impl Welt {
     /// Goods in the grass and beasts without a rope near a village are theirs again.
     pub(super) fn liegengebliebenes(&mut self, nr: u8, tiere: &mut Vec<u32>) {
         let Some(h) = self.herrschaft(nr) else { return };
-        let (mitte, ueberfluss) = (h.platz.ort, h.wesen.ueberfluss);
+        let (platz, ueberfluss) = (h.platz.clone(), h.wesen.ueberfluss);
         let burg = self.bauten[0].ort;
-        let dort = |o: Ort| abstand(o, mitte) < abstand(o, burg);
+        let dort = |o: Ort| platz.fern(o) < abstand(o, burg);
         let mut korn = 0.;
         let mut waren = 0.;
         let mut raus = vec![];

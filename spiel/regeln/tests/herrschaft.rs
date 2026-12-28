@@ -8,8 +8,8 @@ use regeln::*;
 
 fn plaetze() -> Vec<Platz> {
     vec![
-        Platz { ort: [-66., -62.], dreh: 0.8, strich: Landstrich::Flussaue, gebiete: vec![2] },
-        Platz { ort: [68., -58.], dreh: -0.8, strich: Landstrich::Karst, gebiete: vec![3] },
+        Platz { ort: [-66., -62.], dreh: 0.8, strich: Landstrich::Flussaue, gebiete: vec![2], dorf: None },
+        Platz { ort: [68., -58.], dreh: -0.8, strich: Landstrich::Karst, gebiete: vec![3], dorf: None },
     ]
 }
 fn land(saat: u64, huegel: Option<Ort>) -> Welt {

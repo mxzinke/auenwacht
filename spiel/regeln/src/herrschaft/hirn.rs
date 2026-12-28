@@ -127,7 +127,7 @@ impl Welt {
             let mitte = self.rottenmitte(r);
             for h in &self.herrschaften.liste {
                 let will = self.gegen(r.auftrag) == Some(h.nr);
-                if (will || self.feindlich(h.nr)) && r.auftrag != Auftrag::Zurueck && abstand(mitte, h.platz.ort) < 58. {
+                if (will || self.feindlich(h.nr)) && r.auftrag != Auftrag::Zurueck && h.platz.fern(mitte) < 58. {
                     neu.push((h.nr, mitte));
                 }
             }
@@ -211,7 +211,7 @@ impl Welt {
         let andere: f32 = dort.iter().map(|f| f.kraft).sum();
         let hoehe = dort.iter().map(|f| self.land.y(f.ort)).sum::<f32>() / dort.len() as f32;
         let fehlt = 1. - (da.len() as f32 / r.start.max(1) as f32).min(1.);
-        let daheim = matches!(r.seite, Seite::Herr(h) if self.herrschaft(h).is_some_and(|h| abstand(h.platz.ort, mitte) < 45.)) as u8 as f32;
+        let daheim = matches!(r.seite, Seite::Herr(h) if self.herrschaft(h).is_some_and(|h| h.platz.fern(mitte) < 45.)) as u8 as f32;
         let soll = grund + 0.9 * (wir / (wir + andere).max(0.01) - 0.5) - 1.1 * fehlt + 0.05 * (self.land.y(mitte) - hoehe).clamp(-2., 2.) + 0.08 * daheim;
         let soll = soll.clamp(0., 1.);
         // Fear is quicker than courage.
@@ -456,7 +456,7 @@ impl Welt {
                 Some(Tun::Geh(o) | Tun::Renn(o)) => {
                     let zum_feind = sie.iter().any(|f| abstand(f.ort, *o) < 3.);
                     let soll = self.rottenplatz(&r, m.id);
-                    !zum_feind && (nah.is_some_and(|f| abstand(f.ort, m.ort) < weit) || abstand(soll, *o) > 3.)
+                    !zum_feind && (nah.is_some_and(|f| abstand(f.ort, m.ort) < weit) || !self.leute[i].marschiert && abstand(soll, *o) > 3.)
                 }
                 Some(Tun::Tu(Haltung::Stehen, ..)) => gedreht || nah.is_some_and(|f| abstand(f.ort, m.ort) < weit),
                 _ => false,
@@ -473,6 +473,7 @@ impl Welt {
         if wir && r.art == Truppenart::Wache && !r.im_dienst() {
             return false;
         }
+        m.marschiert = false;
         if wir && self.waffe_holen(m, p) {
             return true;
         }
@@ -491,8 +492,9 @@ impl Welt {
             if wir && (!tag || h > 12. && !m.tagwerk.mittag) {
                 return false;
             }
-            // Of theirs two keep watch at night.
-            let wacht = r.leute.iter().take(2).any(|&i| i == m.id);
+            // Of theirs two keep watch at night, and more where one has been robbed.
+            let wachen = if let Seite::Herr(h) = r.seite { self.nachtwache(h) } else { 0 };
+            let wacht = r.leute.iter().take(wachen).any(|&i| i == m.id);
             if !wir && !tag && !wacht {
                 let burg = if let Seite::Herr(h) = r.seite { self.herrschaft(h).and_then(|h| h.dorf.bauten.first()).map(|b| (b.id, b.tuer())) } else { None };
                 if let Some((id, t)) = burg {
@@ -593,7 +595,10 @@ impl Welt {
             return true;
         }
         if abstand(m.ort, platz) > 0.8 {
-            p.push_back(if eilig || r.stand == Stand::Kaempft { Tun::Renn(platz) } else { Tun::Geh(platz) });
+            let stueck = self.heerstueck(&r, m, platz);
+            m.marschiert = stueck.is_some() || abstand(m.ort, platz) > 30.;
+            let hin = stueck.unwrap_or(platz);
+            p.push_back(if eilig || r.stand == Stand::Kaempft { Tun::Renn(hin) } else { Tun::Geh(hin) });
         } else {
             p.push_back(Tun::Schau([platz[0] + 6. * r.blick.sin(), platz[1] + 6. * r.blick.cos()]));
             p.push_back(tu(Haltung::Stehen, 1.2));
@@ -610,8 +615,8 @@ impl Welt {
         if !h.dorf.da {
             return;
         }
-        let (mitte, wagemut, ruhe) = (h.platz.ort, h.wesen.wagemut, h.dorf.ruhe_bis > self.zeit);
-        let vor = h.platz.welt([0., 18.5]);
+        let (platz, wagemut, ruhe) = (h.platz.clone(), h.wesen.wagemut, h.dorf.ruhe_bis > self.zeit);
+        let (mitte, vor) = (platz.mitte(), platz.wachplatz(0., 1.5));
         // Whoever has been here with a sack is followed a good way.
         let jagd: Vec<u32> = self
             .herrschaften
@@ -625,7 +630,7 @@ impl Welt {
             .unsere_rotten()
             .filter(|r| !self.heimlich(r.id))
             .map(|r| (r.id, self.rottenmitte(r), self.rottenmacht(r)))
-            .filter(|r| r.2.koepfe > 0. && abstand(r.1, mitte) < weit(r.0))
+            .filter(|r| r.2.koepfe > 0. && platz.fern(r.1) < weit(r.0))
             .collect();
         let stehen: Vec<u32> = self.unsere_oder_ihre(seite).filter(|r| r.stand != Stand::Flieht && self.rottenleute(r).any(|m| m.drin.is_none())).map(|r| r.id).collect();
         if !self.feindlich(nr as u8) || unsere.is_empty() {
@@ -656,7 +661,7 @@ impl Welt {
         // One after the other is easier than all at once: whom of them could we have before the rest is there?
         let ziel = unsere
             .iter()
-            .filter(|u| abstand(u.1, mitte) < weit(u.0) - 13.)
+            .filter(|u| platz.fern(u.1) < weit(u.0) - 13.)
             .map(|u| {
                 let dabei = unsere.iter().filter(|x| abstand(x.1, u.1) < 26.).map(|x| x.2);
                 (aussicht(wir, Macht::zusammen(dabei)) - 0.002 * abstand(u.1, mitte), u.0, u.1)
@@ -709,7 +714,7 @@ impl Welt {
             return;
         }
         let id = self.herrschaften.nummer();
-        let ort = self.herrschaften.liste[nr].platz.welt([5., 18.5]);
+        let ort = self.herrschaften.liste[nr].platz.wachplatz(5., 1.5);
         let dreh = self.herrschaften.liste[nr].platz.dreh;
         let ids: Vec<u32> = kann.into_iter().take(n).collect();
         self.herrschaften.rotten.push(Rotte {

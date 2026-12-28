@@ -3,6 +3,9 @@ use super::Seite;
 use crate::{Ort, Welt};
 use serde::{Deserialize, Serialize};
 
+/// How much faster they get on when the way is long and everybody keeps in step.
+pub(crate) const MARSCH: f32 = 1.9;
+pub(crate) const BELADEN: f32 = 1.35;
 /// Fewer than that is no Rotte, more do not hear each other.
 pub const KLEINSTE: usize = 4;
 pub const GROESSTE: usize = 10;
@@ -68,6 +71,9 @@ pub struct Rotte {
     /// They have been told where they come from: from this side they go in.
     #[serde(default)]
     pub anlauf: Option<Ort>,
+    /// A long way they all walk along.
+    #[serde(default)]
+    pub weg: Vec<Ort>,
 }
 pub const BRICHT: f32 = 0.33;
 pub const FASST_SICH: f32 = 0.5;

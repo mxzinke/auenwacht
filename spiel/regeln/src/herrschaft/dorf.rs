@@ -26,6 +26,8 @@ const SICHTBAR: usize = 24;
 /// The stakes round the castle, and where the first house may stand.
 const ZAUN: f32 = 22.;
 const HAEUSER_AB: f32 = 29.;
+/// And from the middle of a square of their own.
+const PLATZ: f32 = 11.;
 const DORF: f32 = 74.;
 
 fn kasten(art: Art, ort: Ort, dreh: f32, luft: f32) -> impl Iterator<Item = Ort> {
@@ -82,6 +84,25 @@ impl Welt {
         }
         self.land.baeume.retain(|b| abstand(b.ort, p.ort) > 34. && (abstand(b.ort, p.ort) > 62. || b.form % 3 == 0));
         self.land.buesche.retain(|b| abstand(b.0, p.ort) > 30.);
+        if let Some(d) = p.dorf {
+            // The way down is trodden, and there is room for roofs round the square.
+            self.land.baeume.retain(|b| abstand(b.ort, d) > 26. && (abstand(b.ort, d) > 48. || b.form % 3 == 0));
+            self.land.buesche.retain(|b| abstand(b.0, d) > 26.);
+            if let Some(weg) = self.karte.suche(p.welt([0., 14.]), d) {
+                self.karte.umgegraben(&self.land, p.ort, 30.);
+                for w in weg.windows(2) {
+                    let n = abstand(w[0], w[1]).ceil().max(1.);
+                    for k in 0..=n as i32 {
+                        let o = [0, 1].map(|i| w[0][i] + (w[1][i] - w[0][i]) * k as f32 / n);
+                        for q in [[0., 0.], [0.8, 0.], [-0.8, 0.], [0., 0.8], [0., -0.8]] {
+                            if let Some(f) = raster.feld([o[0] + q[0], o[1] + q[1]]) {
+                                self.land.pfad[f] = self.land.pfad[f].max(0.7);
+                            }
+                        }
+                    }
+                }
+            }
+        }
         self.land.gestalt += 1;
         self.karte.umgegraben(&self.land, p.ort, 30.);
     }
@@ -99,17 +120,24 @@ impl Welt {
     /// The nearest spot round the castle where this fits: dry, level, off the road and off everybody else.
     fn fremder_bauplatz(&self, nr: usize, art: Art) -> Option<(Ort, f32)> {
         let h = &self.herrschaften.liste[nr];
-        let (p, vor) = (&h.platz, h.platz.welt([0., 24.]));
-        let ab = HAEUSER_AB + if matches!(art, Acker | Weide) { 11. } else { 0. };
+        let p = &h.platz;
+        let feld = matches!(art, Acker | Weide);
+        // Round the castle, or round the square below it. The houses look at the square, and nobody builds on a road.
+        let (um, vor, ab) = match p.dorf {
+            Some(d) => (d, d, if feld { PLATZ + 12. } else { PLATZ }),
+            None => (p.ort, p.welt([0., 24.]), HAEUSER_AB + if feld { 11. } else { 0. }),
+        };
+        let strassen: Vec<Ort> = self.land.orte.strassen.iter().flat_map(|s| &s.punkte).copied().filter(|o| abstand(*o, um) < DORF + 8.).collect();
         // Rather steep than nowhere.
         (0..1400).find_map(|k| {
             let (k, steil) = (k % 700, k / 700);
             let (r, w) = (ab + (k as f32 * 0.066), k as f32 * 2.399 + nr as f32);
-            let lokal = [r * w.sin(), r * w.cos()];
-            if r > DORF || lokal[1] > 0. && lokal[0].abs() < 5. + art.plan().mass[0] / 2. {
+            let ort = [um[0] + r * w.sin(), um[1] + r * w.cos()];
+            let (lokal, breit) = (p.lokal(ort), art.plan().mass[0] / 2.);
+            let am_weg = lokal[1] > 0. && lokal[0].abs() < 5. + breit && p.dorf.is_none_or(|d| lokal[1] < abstand(d, p.ort));
+            if r > DORF || am_weg || abstand(ort, p.ort) < HAEUSER_AB || strassen.iter().any(|&s| abstand(s, ort) < breit + 2.6) {
                 return None;
             }
-            let ort = p.welt(lokal);
             let dreh = (vor[0] - ort[0]).atan2(vor[1] - ort[1]);
             let (mut tief, mut hoch) = (f32::MAX, f32::MIN);
             for q in kasten(art, ort, dreh, 1.) {
@@ -119,7 +147,7 @@ impl Welt {
                 }
                 (tief, hoch) = (tief.min(y), hoch.max(y));
             }
-            if hoch - tief > if matches!(art, Acker | Weide) { 2.6 } else { 1.5 } + steil as f32 * 1.4 {
+            if hoch - tief > if feld { 2.6 } else { 1.5 } + steil as f32 * 1.4 {
                 return None;
             }
             let eng = |b: &Bau| kasten(art, ort, dreh, 1.8).any(|q| b.drin(q, 0.)) || kasten(b.art, b.ort, b.dreh, 0.).any(|q| innen(art, ort, dreh, q, 1.8));
@@ -202,12 +230,13 @@ impl Welt {
     /// Once a second: whoever comes near meets people, whoever leaves takes no notice of them any more.
     pub(crate) fn doerfer_sekunde(&mut self) {
         self.fremde_braende();
+        self.wege_merken(None);
         for nr in 0..self.herrschaften.liste.len() {
             let h = &self.herrschaften.liste[nr];
-            let (mitte, da) = (h.platz.ort, h.dorf.da);
+            let (platz, da) = (h.platz.clone(), h.dorf.da);
             let weit = if da { FERN } else { NAH };
-            let nah = self.herrschaften.schaut.is_some_and(|o| abstand(o, mitte) < weit)
-                || self.leute.iter().any(|m| m.rolle == Rolle::Dorf && m.id != 0 && m.tot.is_none() && crate::platz::nah(m.ort, mitte, weit));
+            let nah = self.herrschaften.schaut.is_some_and(|o| platz.fern(o) < weit)
+                || self.leute.iter().any(|m| m.rolle == Rolle::Dorf && m.id != 0 && m.tot.is_none() && platz.fern(m.ort) < weit);
             if nah && !da {
                 self.dorf_auf(nr);
             } else if !nah && da {
@@ -225,6 +254,7 @@ impl Welt {
         let rolle = Rolle::Nachbar(nr as u8);
         let zivil = koepfe.saturating_sub(heer).min(SICHTBAR);
         let nachts = !(6. ..20.).contains(&self.stunde());
+        let wache = self.nachtwache(nr as u8);
         let mut soldaten = vec![];
         for k in 0..zivil + heer {
             let (haus, ort) = if k < heer { burg } else { haeuser.get(k % haeuser.len().max(1)).copied().unwrap_or(burg) };
@@ -248,7 +278,7 @@ impl Welt {
                 m.geuebt = 2;
                 soldaten.push(id);
             }
-            if k >= heer || nachts && k > 1 {
+            if k >= heer || nachts && k >= wache {
                 (m.drin, m.ort) = (Some(haus), ort);
             }
         }
@@ -260,7 +290,7 @@ impl Welt {
                 continue;
             }
             let quer = if art == Truppenart::Bogen { -4. } else { 0. };
-            let ort = platz.welt([quer, 17.]);
+            let ort = platz.wachplatz(quer, 0.);
             let id = self.herrschaften.nummer();
             self.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| m.rotte = Some(id));
             let start = ids.len() as u16;

@@ -552,6 +552,9 @@ pub struct Mensch {
     /// Leads a beast on a rope.
     #[serde(default)]
     pub treibt: bool,
+    /// Has a long way before him and steps out, one of many.
+    #[serde(default)]
+    pub marschiert: bool,
     /// 0 on the ground, 1 on top of the wall, in between on a ladder.
     #[serde(default)]
     pub hoch: f32,

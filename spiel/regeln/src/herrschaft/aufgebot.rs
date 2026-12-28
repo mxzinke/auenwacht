@@ -277,8 +277,9 @@ impl Welt {
     fn dienst(&mut self, id: u32, a: Auftrag, platz: Ort) {
         let lebt = self.rotte(id).map_or(0, |r| self.rottenleute(r).count());
         let mitte = self.rotte(id).map(|r| self.rottenmitte(r)).unwrap_or(platz);
+        let weg = if abstand(mitte, platz) > super::heerweg::WEIT { self.fernweg(mitte, platz).unwrap_or_default() } else { vec![] };
         if let Some(r) = self.rotte_mut(id) {
-            (r.auftrag, r.platz, r.anlauf, r.seit) = (a, platz, None, 0.);
+            (r.auftrag, r.platz, r.anlauf, r.seit, r.weg) = (a, platz, None, 0., weg);
             r.start = lebt as u16;
             r.stand = if a == Auftrag::Bereit { Stand::Bereit } else { Stand::Marschiert };
             if abstand(mitte, platz) > 1. {

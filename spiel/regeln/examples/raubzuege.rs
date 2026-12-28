@@ -4,12 +4,13 @@ use regeln::herrschaft::rotte::{Rottenbefehl, Stand, Truppenart};
 use regeln::herrschaft::zug::*;
 use regeln::*;
 
-type Fall = (&'static str, u8, u8, u16, Art, Tageszeit, Beutewunsch);
+/// Name, spears, bows, soldiers over there, goal, hour, wish, and how often one after the other; the last one counts.
+type Fall = (&'static str, u8, u8, u16, Art, Tageszeit, Beutewunsch, u8);
 /// Won, promised odds, seen, promised, worth, promised, a day's work, dead of ours and theirs, seconds from the door to home, never ended.
 const SPALTEN: usize = 12;
 
 fn raub(f: &Fall, saat: u64) -> [f32; SPALTEN] {
-    let &(_, spiess, bogen, heer, art, tageszeit, wunsch) = f;
+    let &(_, spiess, bogen, heer, _, _, _, mal) = f;
     let mut w = Welt::probeland(saat, None);
     let burg = w.bauten[0].id;
     (0..8).for_each(|_| w.familie_hin(3, burg));
@@ -28,15 +29,27 @@ fn raub(f: &Fall, saat: u64) -> [f32; SPALTEN] {
             rotten.push(w.unsere_rotten().last().unwrap().id);
         }
     }
+    sammeln(&mut w, &rotten);
+    for _ in 1..mal {
+        einmal(&mut w, f, &rotten, saat);
+        sammeln(&mut w, &rotten);
+    }
+    einmal(&mut w, f, &rotten, saat)
+}
+fn sammeln(w: &mut Welt, rotten: &[u32]) {
     for _ in 0..3000 {
         w.schritt();
-        if rotten.iter().all(|&r| w.rotte(r).unwrap().stand == Stand::Bereit) {
+        if rotten.iter().all(|&r| w.rotte(r).is_none_or(|r| r.stand == Stand::Bereit)) {
             break;
         }
     }
+}
+fn einmal(w: &mut Welt, f: &Fall, rotten: &[u32], saat: u64) -> [f32; SPALTEN] {
+    let &(_, _, _, _, art, tageszeit, wunsch, _) = f;
+    let rotten: Vec<u32> = rotten.iter().copied().filter(|&r| w.rotte(r).is_some()).collect();
     let ziel = w.herrschaften.liste[0].dorf.bauten.iter().find(|b| b.art == art).map(|b| b.id).unwrap();
     let plan = Raubplan { rotten, ziel, tageszeit, wunsch, brand: false };
-    let rat = w.raubrat(&plan).unwrap();
+    let Ok(rat) = w.raubrat(&plan) else { return [0.; SPALTEN] };
     w.befehl(Befehl::Raubzug(plan)).unwrap();
     let (wir, sie) = (w.dorf().filter(|m| m.tot.is_none()).count() as f32, w.herrschaften.liste[0].buch.einwohner);
     let (mut los, mut t, mut vorher) = (0, 0, false);
@@ -84,19 +97,21 @@ fn main() {
     use Beutewunsch::*;
     use Tageszeit::*;
     let n: u64 = std::env::args().nth(1).and_then(|n| n.parse().ok()).unwrap_or(24);
-    let faelle: [Fall; 9] = [
-        ("6 Spieße, 3 Wachen, nachts, Vieh", 6, 0, 3, Art::Bauernhof, Nacht, Vieh),
-        ("6 Spieße, 3 Wachen, mittags, Vieh", 6, 0, 3, Art::Bauernhof, Mittag, Vieh),
-        ("8 Spieße, 3 Wachen, nachts, Alles", 8, 0, 3, Art::Bauernhof, Nacht, Alles),
-        ("8 Spieße, 3 Wachen, mittags, Lager", 8, 0, 3, Art::Lager, Mittag, Vorraete),
-        ("8 Spieße, 3 Wachen, nachts, Lager", 8, 0, 3, Art::Lager, Nacht, Vorraete),
-        ("8 Spieße, 5 Wachen, nachts, Lager", 8, 0, 5, Art::Lager, Nacht, Vorraete),
-        ("8 Spieße, 4 Bogen, 4 Wachen, abends, Truhe", 8, 4, 4, Art::Burg, Abend, Taler),
-        ("8 Spieße, 4 Bogen, 4 Wachen, nachts, Truhe", 8, 4, 4, Art::Burg, Nacht, Taler),
-        ("4 Spieße, 3 Wachen, nachts, Vieh", 4, 0, 3, Art::Bauernhof, Nacht, Vieh),
+    let faelle: [Fall; 11] = [
+        ("6 Spieße, 3 Wachen, nachts, Vieh", 6, 0, 3, Art::Bauernhof, Nacht, Vieh, 1),
+        ("6 Spieße, 3 Wachen, mittags, Vieh", 6, 0, 3, Art::Bauernhof, Mittag, Vieh, 1),
+        ("8 Spieße, 3 Wachen, nachts, Alles", 8, 0, 3, Art::Bauernhof, Nacht, Alles, 1),
+        ("8 Spieße, 3 Wachen, mittags, Lager", 8, 0, 3, Art::Lager, Mittag, Vorraete, 1),
+        ("8 Spieße, 3 Wachen, nachts, Lager", 8, 0, 3, Art::Lager, Nacht, Vorraete, 1),
+        ("8 Spieße, 5 Wachen, nachts, Lager", 8, 0, 5, Art::Lager, Nacht, Vorraete, 1),
+        ("8 Spieße, 4 Bogen, 4 Wachen, abends, Truhe", 8, 4, 4, Art::Burg, Abend, Taler, 1),
+        ("8 Spieße, 4 Bogen, 4 Wachen, nachts, Truhe", 8, 4, 4, Art::Burg, Nacht, Taler, 1),
+        ("4 Spieße, 3 Wachen, nachts, Vieh", 4, 0, 3, Art::Bauernhof, Nacht, Vieh, 1),
+        ("6 Spieße, 3 Wachen, nachts, Vieh, zweites Mal", 6, 0, 3, Art::Bauernhof, Nacht, Vieh, 2),
+        ("8 Spieße, 6 Wachen, nachts, Alles", 8, 0, 6, Art::Bauernhof, Nacht, Alles, 1),
     ];
     println!(
-        "{:<44}{:>7}{:>7}{:>8}{:>7}{:>7}{:>7}{:>9}{:>8}{:>7}{:>8}{:>7}{:>7}",
+        "{:<48}{:>7}{:>7}{:>8}{:>7}{:>7}{:>7}{:>9}{:>8}{:>7}{:>8}{:>7}{:>7}",
         "", "Erfolg", "Rat", "gesehen", "Rat", "Wert", "Rat", "Tagwerk", "unsere", "ihre", "Dauer", "offen", "Gunst"
     );
     let kerne = std::thread::available_parallelism().map_or(4, |k| k.get().min(12)) as u64;
@@ -107,7 +122,7 @@ fn main() {
         });
         let e = s.map(|x| x / n as f32);
         println!(
-            "{:<44}{:>6.0}%{:>6.0}%{:>7.0}%{:>6.0}%{:>7.0}{:>7.0}{:>9.0}{:>8.1}{:>7.1}{:>7.0}s{:>7.0}{:>7.1}",
+            "{:<48}{:>6.0}%{:>6.0}%{:>7.0}%{:>6.0}%{:>7.0}{:>7.0}{:>9.0}{:>8.1}{:>7.1}{:>7.0}s{:>7.0}{:>7.1}",
             f.0,
             e[0] * 100.,
             e[1] * 100.,

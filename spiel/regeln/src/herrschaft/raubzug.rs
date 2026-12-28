@@ -1,6 +1,7 @@
 //! A raid of ours. The lord says where, who, when and for what; the way there goes by itself. In sight of the goal they ask once,
 //! and once more when somebody is at their heels.
 use super::beute::wert;
+use super::heerweg::{laenge, punkt};
 use super::rotte::{Auftrag, Stand};
 use super::zug::{Ausgang, Beutewunsch, Rat, Raubplan, Tageszeit, Zug, Zugart, Zugstand, Zugwort};
 use super::{Kunde, Seite, Tat};
@@ -18,8 +19,12 @@ const HETZT: f32 = 12.;
 /// Seconds before setting out in which they come together.
 const SAMMELT: f64 = 40.;
 /// Metres a second on the way, over meadows and with something on the back.
-const HIN: f32 = 1.4;
-const HEIM: f32 = 1.1;
+const HIN: f32 = 2.7;
+const HEIM: f32 = 1.6;
+/// From so many metres on one meets somebody on the way; he looks at them for so many seconds, and forgets it for so many thalers.
+const LANG: f32 = 150.;
+const HIRTE: f64 = 15.;
+const SCHWEIGEN: i32 = 6;
 /// Thalers one of them earns for us in a day at home.
 const TAGWERK: i32 = 3;
 /// So far the pursuers go before they turn round, seen from their own castle.
@@ -27,7 +32,15 @@ pub(super) const VERFOLGEN: f32 = 120.;
 /// How far a guard sees by day, and somebody at work, and how near a dog lets one come at any hour.
 const WACHE: f32 = 56.;
 const LEUTE: f32 = 34.;
-const HUND: f32 = 15.;
+/// What is left of that at night, and in rain; and how fast one gets on for the last bit.
+const NACHTSICHT: f32 = 0.24;
+const TRUEB: f32 = 0.65;
+const SCHLEICHT: f32 = 2.;
+const HUND: f32 = 17.;
+/// Seconds until those who slept stand outside.
+const STIEFEL: f32 = 11.;
+/// So many of theirs stay awake at night, and so many more where one has been robbed.
+pub(super) const NACHTWACHE: usize = 2;
 
 impl Tageszeit {
     /// The hours in which they come: from, to.
@@ -44,13 +57,14 @@ impl Tageszeit {
         if a < b { (a..b).contains(&h) } else { h >= a || h < b }
     }
 }
-fn laenge(weg: &[Ort]) -> f32 {
-    weg.windows(2).map(|w| abstand(w[0], w[1])).sum()
-}
 impl Welt {
+    /// Some of ours stand before somebody's door right now: that night takes as long as it takes.
+    pub(crate) fn raub_vor_ort(&self) -> bool {
+        self.herrschaften.zuege.iter().any(|z| matches!(z.stand, Zugstand::InSicht | Zugstand::Kampf | Zugstand::Beute) || z.verfolgt > 0. && z.stand == Zugstand::Rueckweg)
+    }
     /// The raid this Rotte is on.
     pub fn im_raub(&self, rotte: u32) -> Option<&Zug> {
-        self.herrschaften.zuege.iter().find(|z| z.stand != Zugstand::Daheim && z.rotten.contains(&rotte))
+        self.herrschaften.zuege.iter().find(|z| z.im_gang() && z.rotten.contains(&rotte))
     }
     /// On its way and not seen by anybody yet.
     pub(super) fn heimlich(&self, rotte: u32) -> bool {
@@ -64,8 +78,7 @@ impl Welt {
         let (nr, b) = self.fremder_bau(p.ziel).filter(|(_, b)| b.wehr.is_none() && b.fertig()).ok_or(Nein::Gesperrt)?;
         let von = self.rotte(p.rotten[0]).unwrap().sammelplatz;
         let hin = self.karte.nah(b.tuer()).map(|f| self.land.ort(f)).ok_or(Nein::KeinWeg)?;
-        let mut weg = self.karte.suche(von, hin).ok_or(Nein::KeinWeg)?;
-        weg.insert(0, von);
+        let weg = self.fernweg(von, hin).ok_or(Nein::KeinWeg)?;
         Ok((nr, hin, weg))
     }
     /// What can be said before anybody has put on a shoe.
@@ -76,16 +89,22 @@ impl Welt {
         let (beute, taler, tiere) = h.beute_fuer(self.fremder_bau(p.ziel).unwrap().1.art, p.wunsch, koepfe);
         let hin = laenge(&weg) / HIN;
         let ab = self.aufbruch(p.tageszeit, hin);
-        let licht = match p.tageszeit {
-            Tageszeit::Morgen => 0.8,
-            Tageszeit::Mittag => 0.95,
-            Tageszeit::Abend => 0.8,
-            Tageszeit::Nacht => 0.4,
-        };
-        let bemerkt = (licht + 0.015 * (koepfe as f32 - 6.) - if self.himmel().faellt(ab) { 0.1 } else { 0. }).clamp(0.05, 0.98);
+        let bemerkt = self.wird_bemerkt(nr, &weg, p.tageszeit, self.himmel().faellt(ab));
         let nacht = p.tageszeit == Tageszeit::Nacht;
         let aussicht = bemerkt * self.aussicht_bei(&p.rotten, nr, false, false) + (1. - bemerkt) * self.aussicht_bei(&p.rotten, nr, nacht, true);
-        Ok(Rat { ab: stunde_um(ab), hin, heim: laenge(&weg) / HEIM, aussicht, bemerkt, beute, taler, tiere, wert: wert(&beute, taler, tiere), tagwerk: koepfe as i32 * TAGWERK })
+        Ok(Rat {
+            ab: stunde_um(ab),
+            wartet: (-self.her(ab)).max(0.) as f32,
+            hin,
+            heim: laenge(&weg) / HEIM,
+            aussicht,
+            bemerkt,
+            beute,
+            taler,
+            tiere,
+            wert: wert(&beute, taler, tiere),
+            tagwerk: koepfe as i32 * TAGWERK,
+        })
     }
     /// When to go so as to be there in those hours: at once, if that fits.
     fn aufbruch(&self, t: Tageszeit, hin: f32) -> f64 {
@@ -99,6 +118,33 @@ impl Welt {
             an += tag;
         }
         verschoben(an, -hin as f64)
+    }
+    /// The middle of a long way, where one meets people. A short one leads through our own meadows.
+    fn halb(weg: &[Ort]) -> Option<Ort> {
+        let ganz = laenge(weg);
+        (ganz > LANG).then(|| punkt(weg, ganz / 2.))
+    }
+    /// The herdsman beside the road. True while they lie in the bushes because of him.
+    fn hirte(&mut self, z: &mut Zug, mitte: Ort) -> bool {
+        if z.hirte.is_some_and(|o| abstand(o, mitte) < 14.) {
+            z.hirte = None;
+            (z.gesehen, z.wort) = (Some(self.zeit), None);
+            self.zug_meldet(z, Kunde::Hirte);
+        }
+        let Some(seit) = z.gesehen else { return false };
+        let lange = self.her(seit);
+        match z.wort.or((lange > HIRTE).then_some(Zugwort::Weiter)) {
+            Some(Zugwort::Verstecken) if lange < 2. * HIRTE => return true,
+            Some(Zugwort::Schweigegeld) if self.taler >= SCHWEIGEN => {
+                self.bucht(Posten::Einkauf, -SCHWEIGEN);
+                z.gewarnt = self.herrschaften.wuerfel().zahl() < 0.1;
+            }
+            Some(Zugwort::Verstecken) => {}
+            Some(_) => z.gewarnt = self.herrschaften.wuerfel().zahl() < 0.5,
+            None => return false,
+        }
+        (z.gesehen, z.wort) = (None, None);
+        false
     }
     pub(crate) fn raubzug_schicken(&mut self, p: &Raubplan) -> Result<(), Nein> {
         let rat = self.raubrat(p)?;
@@ -115,38 +161,26 @@ impl Welt {
         let ab = self.aufbruch(p.tageszeit, rat.hin);
         let id = self.herrschaften.nummer();
         self.herrschaften.zuege.push(Zug {
-            id,
-            von: Seite::Wir,
-            gegen: Seite::Herr(nr),
-            art: Zugart::Raub,
-            stand: Zugstand::Ruestet,
-            seit: self.zeit,
             rotten: p.rotten.clone(),
-            tageszeit: p.tageszeit,
-            wunsch: p.wunsch,
             ziel: Some(p.ziel),
             ort: ziel,
             aussicht: rat.aussicht,
-            bemerkt: false,
-            beute: Default::default(),
-            taler: 0,
-            ausgang: Ausgang::Offen,
+            hirte: Self::halb(&weg),
             ab: ab.max(verschoben(self.zeit, 5.)),
             weg: rat.hin,
             sicht,
-            wort: None,
-            koepfe: 0,
-            tiere: vec![],
             brand: p.brand.then_some(false),
-            truhe: None,
-            verfolgt: 0.,
+            ..Zug::neu(id, Seite::Wir, Seite::Herr(nr), Zugart::Raub, self.zeit, p.tageszeit, p.wunsch)
         });
         Ok(())
     }
     pub(crate) fn zugwort(&mut self, id: u32, w: Zugwort) -> Result<(), Nein> {
-        let z = self.herrschaften.zuege.iter_mut().find(|z| z.id == id && z.von == Seite::Wir).ok_or(Nein::Gesperrt)?;
+        let z = self.herrschaften.zuege.iter().find(|z| z.id == id && z.von == Seite::Wir).ok_or(Nein::Gesperrt)?;
         let passt = match w {
-            Zugwort::Weiter | Zugwort::NurVieh => z.stand == Zugstand::InSicht,
+            Zugwort::Weiter => z.stand == Zugstand::InSicht || z.gesehen.is_some(),
+            Zugwort::NurVieh => z.stand == Zugstand::InSicht,
+            Zugwort::Schweigegeld => z.gesehen.is_some() && self.taler >= SCHWEIGEN,
+            Zugwort::Verstecken => z.gesehen.is_some(),
             // One can always call them back, as long as there is something to call back from.
             Zugwort::Umkehren => !matches!(z.stand, Zugstand::Rueckweg | Zugstand::Daheim),
             Zugwort::Fallenlassen | Zugwort::Festhalten => z.stand == Zugstand::Rueckweg,
@@ -154,13 +188,13 @@ impl Welt {
         if !passt {
             return Err(Nein::Gesperrt);
         }
-        z.wort = Some(w);
+        self.herrschaften.zuege.iter_mut().filter(|z| z.id == id).for_each(|z| z.wort = Some(w));
         Ok(())
     }
     /// The lord has other plans with this one: the raid goes on without it, and if it was the only one the raid is over.
     pub(super) fn aus_dem_zug(&mut self, rotte: u32) {
         let mut zuege = std::mem::take(&mut self.herrschaften.zuege);
-        for z in zuege.iter_mut().filter(|z| z.stand != Zugstand::Daheim && z.rotten.contains(&rotte)) {
+        for z in zuege.iter_mut().filter(|z| z.im_gang() && z.rotten.contains(&rotte)) {
             if z.rotten.len() == 1 {
                 self.zug_daheim(z);
             }
@@ -173,7 +207,7 @@ impl Welt {
             return;
         }
         let mut zuege = std::mem::take(&mut self.herrschaften.zuege);
-        for z in zuege.iter_mut().filter(|z| z.von == Seite::Wir && z.stand != Zugstand::Daheim) {
+        for z in zuege.iter_mut().filter(|z| z.im_gang()) {
             self.raub_sekunde(z);
         }
         // For half a day one can still read how it ended.
@@ -197,6 +231,15 @@ impl Welt {
         let ort = self.zugleute(z).next().map_or(self.bauten[0].tuer(), |m| m.ort);
         let name = self.herrschaft(nr).map_or(String::new(), |h| h.name.clone());
         self.melde(Was::Herrschaft(nr, name, k), ort);
+    }
+    /// To the place from which one sees the goal, side by side.
+    fn zug_vor(&mut self, z: &Zug) {
+        let quer = |k: usize| k as f32 * 5. - (z.rotten.len() as f32 - 1.) * 2.5;
+        let w = (z.ort[0] - z.sicht[0]).atan2(z.ort[1] - z.sicht[1]);
+        self.zug_schickt(z, |k, s| {
+            let o = [z.sicht[0] + quer(k) * w.cos(), z.sicht[1] - quer(k) * w.sin()];
+            Auftrag::Halten(s.karte.nah(o).map_or(z.sicht, |f| s.land.ort(f)))
+        });
     }
     fn zug_kehrt(&mut self, z: &mut Zug, ausgang: Ausgang) {
         z.ausgang = ausgang;
@@ -223,12 +266,13 @@ impl Welt {
             if z.wort == Some(Zugwort::Umkehren) {
                 return self.zug_kehrt(z, Ausgang::Umgekehrt);
             }
-            if !z.bemerkt && self.zug_entdeckt(z, nr) {
+            let vorgewarnt = z.gewarnt && z.gesehen.is_none() && self.herrschaft(nr).is_some_and(|h| h.platz.fern(mitte) < 75.);
+            if !z.bemerkt && (vorgewarnt || self.zug_entdeckt(z, nr)) {
                 z.bemerkt = true;
                 self.zug_meldet(z, Kunde::Bemerkt);
                 if !(6. ..19.).contains(&self.stunde()) {
                     // It takes a while to find a boot in the dark.
-                    let ruhe = self.spaeter(12.);
+                    let ruhe = self.spaeter((STIEFEL * (1. - 0.6 * self.wachsam(nr))) as f64);
                     let h = &mut self.herrschaften.liste[nr as usize];
                     h.dorf.ruhe_bis = h.dorf.ruhe_bis.max(ruhe);
                 }
@@ -255,16 +299,21 @@ impl Welt {
                 let bereit = z.rotten.iter().all(|&r| self.rotte(r).is_some_and(|r| r.stand == Stand::Haelt));
                 if self.zeit >= z.ab && da > 0 && (bereit || self.her(z.ab) > 60.) {
                     z.koepfe = da as u16;
-                    let quer = |k: usize| k as f32 * 5. - (z.rotten.len() as f32 - 1.) * 2.5;
-                    let w = (z.ort[0] - z.sicht[0]).atan2(z.ort[1] - z.sicht[1]);
-                    self.zug_schickt(z, |k, s| {
-                        let o = [z.sicht[0] + quer(k) * w.cos(), z.sicht[1] - quer(k) * w.sin()];
-                        Auftrag::Halten(s.karte.nah(o).map_or(z.sicht, |f| s.land.ort(f)))
-                    });
+                    self.zug_vor(z);
                     self.zug_stand(z, Zugstand::Marsch);
                 }
             }
             Zugstand::Aufbruch | Zugstand::Marsch => {
+                let hier = z.rotten.iter().all(|&r| self.rotte(r).is_some_and(|r| matches!(r.auftrag, Auftrag::Halten(o) if abstand(o, z.sicht) > 20.)));
+                if self.hirte(z, mitte) {
+                    if !hier {
+                        self.zug_schickt(z, |_, w| Auftrag::Halten(w.karte.nah(mitte).map_or(mitte, |f| w.land.ort(f))));
+                    }
+                    return;
+                }
+                if hier {
+                    self.zug_vor(z);
+                }
                 let dort = self.zugleute(z).filter(|m| abstand(m.ort, z.sicht) < 11.).count();
                 if dort * 10 >= da * 7 || z.bemerkt || lange > z.weg as f64 * 2. + 60. {
                     let nacht = !(5.5..20.).contains(&self.stunde());
@@ -404,27 +453,64 @@ impl Welt {
         }
         self.zug_stand(z, Zugstand::Daheim);
     }
+    /// 0 to 1: how much they look out over there, because we have been there with sacks or torches before.
+    pub(super) fn wachsam(&self, nr: u8) -> f32 {
+        let Some(h) = self.herrschaft(nr) else { return 0. };
+        let taten = h.gedaechtnis.0.iter().filter(|e| e.von == Seite::Wir && matches!(e.was, Tat::Ueberfall | Tat::Brand));
+        (-taten.map(|e| e.wiegt(self.tag(), h.wesen.gedaechtnis)).sum::<f32>() / 3.).clamp(0., 1.)
+    }
+    /// How likely it is in this second that a dog barks at one of these.
+    fn hunde(&self, nr: u8, wir: &[Ort]) -> f32 {
+        let weit = HUND * (1. + 0.4 * self.wachsam(nr));
+        let hoefe = self.herrschaft(nr).into_iter().flat_map(|h| &h.dorf.bauten).filter(|b| matches!(b.art, Wohnhaus | Bauernhof) && b.id % 2 == 0);
+        hoefe.filter(|b| wir.iter().any(|&o| abstand(o, b.ort) < weit)).count() as f32 * 0.045
+    }
+    /// The same for one pair of eyes that sees so far.
+    fn auge(&self, von: Ort, wir: &[Ort], weit: f32) -> f32 {
+        let Some((d, o)) = wir.iter().map(|&o| (abstand(o, von), o)).min_by(|a, b| a.0.total_cmp(&b.0)) else { return 0. };
+        if d < weit && (d < 15. || self.sicht(von, o)) { 0.02 + 0.13 * (1. - d / weit) } else { 0. }
+    }
+    /// Walks the last part of the way in thought, past the guards, the doors and the dogs.
+    fn wird_bemerkt(&self, nr: u8, weg: &[Ort], t: Tageszeit, regen: bool) -> f32 {
+        let Some(h) = self.herrschaft(nr) else { return 0. };
+        let nacht = t == Tageszeit::Nacht;
+        let sicht = if nacht { NACHTSICHT } else { 1. } * if regen { TRUEB } else { 1. };
+        let heer = h.buch.heer() as usize;
+        // From six on they have bows as well, and those keep a watch of their own.
+        let wachen = if nacht { (self.nachtwache(nr) * (1 + (heer >= 6) as usize)).min(heer) } else { heer };
+        let tor = h.platz.wachplatz(0., 0.);
+        let leute: Vec<Ort> = h.dorf.bauten.iter().filter(|b| !nacht && b.wehr.is_none() && b.id % 2 == 0).map(|b| b.tuer()).collect();
+        let sekunde = |o: Ort| {
+            let p = self.hunde(nr, &[o]) + wachen as f32 * self.auge(tor, &[o], WACHE * sicht) + leute.iter().map(|&l| self.auge(l, &[o], LEUTE * sicht)).sum::<f32>();
+            1. - p.min(0.6)
+        };
+        let ziel = *weg.last().unwrap();
+        // Before a door that is not open yet they stand a good while.
+        let mut still = sekunde(ziel).powi(9);
+        for w in weg.windows(2) {
+            let n = (abstand(w[0], w[1]) / SCHLEICHT).ceil().max(1.);
+            for k in 0..n as i32 {
+                let o = [w[0][0] + (w[1][0] - w[0][0]) * k as f32 / n, w[0][1] + (w[1][1] - w[0][1]) * k as f32 / n];
+                if abstand(o, ziel) < IN_SICHT {
+                    still *= sekunde(o).powf(abstand(w[0], w[1]) / n / SCHLEICHT);
+                }
+            }
+        }
+        (1. - still).clamp(0.05, 0.98)
+    }
+    pub(super) fn nachtwache(&self, nr: u8) -> usize {
+        NACHTWACHE + (2. * self.wachsam(nr)).round() as usize
+    }
     /// Whether somebody over there lifts the head this second. By night the guards see little, but no dog sleeps that well.
     fn zug_entdeckt(&mut self, z: &Zug, nr: u8) -> bool {
         let wir: Vec<Ort> = self.zugleute(z).map(|m| m.ort).collect();
         let h = self.stunde();
         let (auf, ab) = self.sonne();
         let hell = ((h - auf + 0.5).min(ab + 0.5 - h)).clamp(0., 1.);
-        let sicht = (0.24 + 0.76 * hell) * if self.himmel().faellt(self.uhr()) { 0.65 } else { 1. };
-        let mut p = 0.;
-        for m in self.leute.iter().filter(|m| m.rolle == Rolle::Nachbar(nr) && m.drin.is_none() && m.tauglich() && m.haltung != Haltung::Liegen) {
-            let weit = if m.waffe { WACHE } else { LEUTE } * sicht;
-            let Some((d, o)) = wir.iter().map(|&o| (abstand(o, m.ort), o)).min_by(|a, b| a.0.total_cmp(&b.0)) else { continue };
-            if d < weit && (d < 15. || self.sicht(m.ort, o)) {
-                p += 0.02 + 0.13 * (1. - d / weit);
-            }
-        }
-        let hoefe = self.herrschaft(nr).into_iter().flat_map(|h| &h.dorf.bauten).filter(|b| matches!(b.art, Wohnhaus | Bauernhof) && b.id % 2 == 0);
-        for b in hoefe {
-            if wir.iter().any(|&o| abstand(o, b.ort) < HUND) {
-                p += 0.035;
-            }
-        }
+        let sicht = (NACHTSICHT + (1. - NACHTSICHT) * hell) * if self.himmel().faellt(self.uhr()) { TRUEB } else { 1. };
+        let wach = |m: &&Mensch| m.rolle == Rolle::Nachbar(nr) && m.drin.is_none() && m.tauglich() && m.haltung != Haltung::Liegen;
+        let augen = self.leute.iter().filter(wach).map(|m| self.auge(m.ort, &wir, if m.waffe { WACHE } else { LEUTE } * sicht)).sum::<f32>();
+        let p = augen + self.hunde(nr, &wir);
         p > 0. && self.herrschaften.wuerfel().zahl() < p.min(0.6)
     }
 }

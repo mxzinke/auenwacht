@@ -5,6 +5,7 @@ mod beute;
 pub mod buch;
 pub mod dorf;
 pub mod gedaechtnis;
+mod heerweg;
 mod hirn;
 pub mod platz;
 mod raubzug;
@@ -38,6 +39,8 @@ pub enum Kunde {
     /// A raid of ours stands within sight and waits for a word; has been seen; has them at its heels; is home with goods for so many
     /// thalers, or without.
     InSicht,
+    /// Somebody on the way has seen them and does not know yet what to think of it.
+    Hirte,
     Bemerkt,
     Verfolgt,
     Heimgekehrt(i32),
@@ -78,6 +81,9 @@ pub struct Herrschaften {
     /// Their own dice and numbers: a land without them plays exactly as it did before there were any.
     zufall: Zufall,
     naechste: u32,
+    /// The way from our gate to each of them, see `heerweg`.
+    #[serde(skip)]
+    pub(crate) wege: Vec<Vec<Ort>>,
     /// Where the player looks. The picture says so; there the people are real.
     #[serde(skip)]
     pub schaut: Option<Ort>,
@@ -95,6 +101,7 @@ impl Default for Herrschaften {
             erreicht: vec![],
             zufall: Zufall(1),
             naechste: 0,
+            wege: vec![],
             schaut: None,
         }
     }
@@ -153,7 +160,8 @@ impl Welt {
     pub fn sitze_beziehen(&mut self, friedlich: bool) {
         let sitze: Vec<_> = self.land.orte.sitze.iter().skip(1).take(MEISTE).cloned().collect();
         let gebiete = |b| (0..self.land.gebiete.len()).filter(|&g| self.land.besitzer(g) == b).collect();
-        let plaetze: Vec<Platz> = sitze.iter().map(|s| Platz { ort: s.burg.ort, dreh: s.burg.dreh, strich: s.boden, gebiete: gebiete(s.besitzer) }).collect();
+        let plaetze: Vec<Platz> =
+            sitze.iter().map(|s| Platz { ort: s.burg.ort, dreh: s.burg.dreh, strich: s.boden, gebiete: gebiete(s.besitzer), dorf: Some(s.dorf.ort) }).collect();
         self.herrschaften_gruenden(&plaetze, friedlich);
         for (h, s) in self.herrschaften.liste.iter_mut().zip(sitze) {
             (h.name, h.wesen.mangel, h.wesen.ueberfluss) = (s.name, s.mangel, s.ueberfluss);
@@ -216,6 +224,7 @@ impl Welt {
             h.gedaechtnis.vergiss(tag, h.wesen.gedaechtnis);
             self.dorf_waechst(nr, false);
         }
+        self.wege_merken(Some(tag as usize % self.herrschaften.liste.len()));
         self.grosse_ziele_pruefen();
     }
 }
