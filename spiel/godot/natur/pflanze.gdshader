@@ -63,6 +63,8 @@ void fragment() {
         // On the broad boughs of the tree of the feast it lies in cushions, whichever side of the card one sees.
         if (COLOR.a>.93 && COLOR.a<.97) weiss=max(weiss,smoothstep(.45,.62,texture(feld,UV*5.+COLOR.g*7.).r)*smoothstep(.35,.7,abs(oben)));
         c=mix(c*(1.-.2*nass),schneeton(),schnee*weiss);
+        // From below a crown is not black: day shines through it, and leaves that hang down take it from the side.
+        n+=VIEW_MATRIX[1].xyz*max(0.,.35-oben);
         // The candles on it, all together: no lamp could light it from everywhere at once.
         if (COLOR.a>.93 && COLOR.a<.97) EMISSION+=c*vec3(.34,.165,.03)*liegt.z*(.15+1.1*pow(fract(COLOR.g*13.7),2.));
         ROUGHNESS=.55;
@@ -70,13 +72,19 @@ void fragment() {
         float r=length(UV+vec2(4.,0.));
         c=min(c,vec3(.74,.55,.33));
         c*=mix(1.-.33*smoothstep(.57,.98,sin(r*156.)),.24,smoothstep(.276,.31,r));
+        c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,(INV_VIEW_MATRIX*vec4(n,0.)).y));
     } else {
         vec3 rinde=texture(borke,UV*vec2(2.,1.)).rgb;
-        // Birch: white bark with dark bands across.
-        if (c.r>.80 || (COLOR.a>.72 && c.b>c.r*.75)) {
+        // Birch: white bark with dark bands across, brown and furrowed where it is not white yet or no more.
+        float birke=smoothstep(.45,.95,c.r);
+        vec3 braun=c*mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
+        if (birke>0.) {
             float ring=smoothstep(.60,.70,texture(feld,vec2(UV.x*.23,UV.y*1.7)).g);
-            c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
-        } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
+            c=mix(braun,mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g),birke);
+        } else c=braun;
+        // Dark bark in the shade is brown and not black: grass and leaves around it throw some light back.
+        EMISSION=c*vec3(.105,.10,.085)*tageslicht;
+        ROUGHNESS=.12;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
         c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,oben));
     }

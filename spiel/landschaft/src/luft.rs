@@ -4,10 +4,7 @@ use crate::{
     stoff,
     wald::{ort, satz},
 };
-use godot::{
-    classes::MultiMesh,
-    prelude::*,
-};
+use godot::{classes::MultiMesh, prelude::*};
 use regeln::{Welt, Zufall, natur::Natur};
 use std::collections::BTreeSet;
 
@@ -130,11 +127,22 @@ impl Luft {
                 break;
             }
             let mut z = Zufall(i as u64 + 3712046);
-            for _ in 0..32 {
-                let p = ort(&welt.land, b.ort) + radial(b.sturz) * z.zwischen(1.3, 6.2) * b.wuchs + radial(z.zahl() * std::f32::consts::TAU) * z.zahl();
-                let boden = ort(&welt.land, [p.x, p.z]);
-                self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.89)), boden));
-                self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.9)), boden));
+            // Dust rolls out from under the crown on both sides, and from its back leaves fly, or needles (below zero).
+            let quer = radial(b.sturz + std::f32::consts::FRAC_PI_2);
+            let breit = crate::form::BREIT[b.form.min(4) as usize] * b.wuchs;
+            for _ in 0..48 {
+                if staub >= 256 {
+                    break;
+                }
+                let (laengs, seite) = (z.zwischen(2., 7.) * b.wuchs, z.zwischen(-1., 1.));
+                let auf = |quer_weit: f32| {
+                    let p = ort(&welt.land, b.ort) + radial(b.sturz) * laengs + quer * quer_weit;
+                    ort(&welt.land, [p.x, p.z])
+                };
+                let hoch = 1. + breit * 0.95 * (1. - seite * seite).sqrt();
+                let laub = Vector3::new(t - 1.9, if b.form < 3 { hoch } else { -hoch }, 1.);
+                self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(laub), auf(seite * breit)));
+                self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.89)), auf(seite.signum() * breit * (0.75 + 0.4 * seite.abs()))));
                 staub += 1;
             }
         }
