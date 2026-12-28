@@ -51,6 +51,7 @@ impl Werk {
         let mut r = self.bild(Some(landkarte(welt)), px, "");
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
+        karte::leuchten(welt, &r, px);
         let gegend = Gegend::von(&welt.land);
         let post = self.post.clone();
         r.signals().gui_input().connect(move |e| {

@@ -33,6 +33,62 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         x.2.clone()
     })
 }
+/// The territory a lord wants from us glows on every map until it is settled.
+pub(super) fn gefordert(welt: &Welt) -> Option<usize> {
+    welt.herrschaften.forderung.and_then(|f| f.gebiet).filter(|g| *g < welt.land.gebiete.len())
+}
+/// Points to a side of the glowing sheet, and how far the light reaches beyond the border.
+const SCHEIN: usize = 256;
+const HOF: i32 = 9;
+/// A pale rim, orange inside and a glow around it: none of the lords has these colours on his land.
+fn schein(land: &regeln::Land, g: usize) -> Vec<u8> {
+    let gegend = Gegend::von(land);
+    let punkt = |i: usize| (i as f32 + 0.5) / SCHEIN as f32;
+    let innen: Vec<bool> = (0..SCHEIN * SCHEIN).map(|k| land.gebiet(gegend.im_land([punkt(k % SCHEIN), punkt(k / SCHEIN)])) == g).collect();
+    // How far it is to the other side of the border.
+    let weit = |k: usize| {
+        let (x, y) = ((k % SCHEIN) as i32, (k / SCHEIN) as i32);
+        let feld = |i: i32, j: i32| (0..SCHEIN as i32).contains(&i) && (0..SCHEIN as i32).contains(&j) && innen[j as usize * SCHEIN + i as usize];
+        let nah = (-HOF..=HOF).flat_map(|j| (-HOF..=HOF).map(move |i| (i, j))).filter(|(i, j)| feld(x + i, y + j) != innen[k]);
+        nah.map(|(i, j)| ((i * i + j * j) as f32).sqrt()).fold(HOF as f32 + 1., f32::min)
+    };
+    (0..SCHEIN * SCHEIN)
+        .flat_map(|k| match (innen[k], weit(k)) {
+            (true, ..3.5) => [255, 244, 190, 255],
+            (true, _) => [255, 122, 16, 205],
+            (false, d) => [255, 96, 8, (255. * (1. - d / (HOF as f32 + 1.)).max(0.)) as u8],
+        })
+        .collect()
+}
+/// Hangs the glow over a map this wide.
+pub(super) fn leuchten(welt: &Welt, auf: &Gd<TextureRect>, px: f32) {
+    thread_local! {
+        static SCHON: RefCell<Option<(u64, usize, Gd<Texture2D>)>> = const { RefCell::new(None) };
+    }
+    let Some(g) = gefordert(welt) else { return };
+    let t = SCHON.with_borrow_mut(|s| {
+        if s.as_ref().is_none_or(|s| (s.0, s.1) != (welt.saat, g)) {
+            let d = PackedByteArray::from(schein(&welt.land, g).as_slice());
+            let b = Image::create_from_data(SCHEIN as i32, SCHEIN as i32, false, image::Format::RGBA8, &d)?;
+            *s = Some((welt.saat, g, ImageTexture::create_from_image(&b)?.upcast()));
+        }
+        s.as_ref().map(|s| s.2.clone())
+    });
+    let Some(t) = t else { return };
+    let mut r = TextureRect::new_alloc();
+    r.set_texture(&t);
+    r.set_expand_mode(texture_rect::ExpandMode::IGNORE_SIZE);
+    r.set_mouse_filter(MouseFilter::IGNORE);
+    let mut k = r.clone();
+    r.signals().tree_entered().connect(move || {
+        let mut t = k.create_tween();
+        t.set_loops();
+        t.tween_property(&k, "self_modulate", &Color::from_rgba(1., 1., 1., 0.55).to_variant(), 0.8);
+        t.tween_property(&k, "self_modulate", &Color::from_rgb(1., 1., 1.).to_variant(), 0.8);
+    });
+    auf.clone().add_child(&r);
+    r.set_size(Vector2::splat(px));
+}
 fn kartenstempel(welt: &Welt) -> u64 {
     stempel(|h| {
         // Paths and clearings: in a valley one sees them grow, on a wide land only the season and what somebody did count.

@@ -20,7 +20,7 @@ pub(super) fn landstempel(welt: &Welt) -> u64 {
     stempel(|h| {
         // On the sheet of a wide land nothing but what one can afford depends on the purse.
         let beutel = if karte::weit(&welt.land) { welt.land.gebiete.iter().filter(|g| g.preis <= welt.taler).count() as i32 } else { welt.taler };
-        (beutel, welt.bauten.len(), welt.erlaubt(Art::Vorposten)).hash(h);
+        (beutel, welt.bauten.len(), welt.erlaubt(Art::Vorposten), karte::gefordert(welt)).hash(h);
         welt.land.gebiete.iter().for_each(|g| (g.eigen, g.herr, g.kenntnis, g.name.as_str()).hash(h));
         welt.land.gebiete.iter().for_each(|g| (g.lager.is_some(), g.kauf.is_some(), g.marken.iter().filter(|m| m.steht).count()).hash(h));
         welt.adern.iter().for_each(|a| (a.menge > 0, a.auftrag, a.wissen as u8, a.was as u8).hash(h));
@@ -244,6 +244,7 @@ impl Werk {
         let mut r = self.bild(Some(landkarte(welt)), px, "");
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
+        karte::leuchten(welt, &r, px);
         let gegend = Gegend::von(&welt.land);
         let zu = move |p: Ort| Vector2::from_array(gegend.auf_der_karte(p)) * px;
         let adern: Vec<_> = welt.adern.iter().enumerate().filter(|(_, a)| a.menge > 0).collect();
