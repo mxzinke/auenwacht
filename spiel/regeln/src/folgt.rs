@@ -60,7 +60,7 @@ impl Welt {
             if !self.kommt_von_allein(art) || self.alarm() || self.holz_vergeben(art) {
                 continue;
             }
-            let Some((ort, dreh)) = self.bester_anbau(art) else { continue };
+            let Some((ort, dreh)) = self.bester_anbau(art, None) else { continue };
             let Ok(an) = self.grund_passt(art, ort, dreh) else { continue };
             let id = self.setze(art, ort, dreh, an, false);
             self.bau_mut(id).unwrap().selbst = true;
@@ -68,7 +68,7 @@ impl Welt {
         }
     }
     /// The axe near its trees, everything else near the store.
-    fn bester_anbau(&self, art: Art) -> Option<(Ort, f32)> {
+    pub(crate) fn bester_anbau(&self, art: Art, haus: Option<u32>) -> Option<(Ort, f32)> {
         let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.fertig() && b.art.lager()).map(Bau::tuer).collect();
         let weg = |o: Ort| match art {
             Holzfaeller => self.waldrand(o).map_or(f32::MAX, |w| abstand(o, w)),
@@ -81,23 +81,25 @@ impl Welt {
         };
         // At the wall of its house, or as near as the ground allows, and in the main street only if there is no other place at all.
         let weg_frei = |x: &(Ort, f32)| !self.auf_dem_hauptweg(art, x.0, x.1);
-        let daneben: Vec<_> = self.anbauplaetze(art).into_iter().filter(frei).collect();
-        let bester = |v: &mut dyn Iterator<Item = &(Ort, f32)>| v.min_by(|a, b| weg(a.0).total_cmp(&weg(b.0))).copied();
+        let daneben: Vec<_> = self.anbauplaetze_am(art, haus).into_iter().filter(frei).filter(|p| haus.is_none_or(|id| self.grund_passt(art, p.0, p.1) == Ok(Some(id)))).collect();
+        let bester = |v: &mut dyn Iterator<Item = &(Ort, f32)>| {
+            v.min_by(|a, b| if art == Acker { self.garben(b.0).total_cmp(&self.garben(a.0)) } else { weg(a.0).total_cmp(&weg(b.0)) }).copied()
+        };
         bester(&mut daneben.iter().filter(|x| weg_frei(x)))
-            .or_else(|| self.in_der_naehe(art, |x| frei(x) && weg_frei(x)))
+            .or_else(|| self.in_der_naehe(art, haus, |x| frei(x) && weg_frei(x)))
             .or_else(|| bester(&mut daneben.iter()))
-            .or_else(|| self.in_der_naehe(art, frei))
+            .or_else(|| self.in_der_naehe(art, haus, frei))
     }
     /// No wall of the house is left for a workshop: then it stands as near to it as the ground allows.
-    fn in_der_naehe(&self, art: Art, frei: impl Fn(&(Ort, f32)) -> bool) -> Option<(Ort, f32)> {
+    fn in_der_naehe(&self, art: Art, haus: Option<u32>, frei: impl Fn(&(Ort, f32)) -> bool) -> Option<(Ort, f32)> {
         if !matches!(art, Holzfaeller | Saege) {
             return None;
         }
-        self.bauten.iter().filter(|b| art.plan().an.contains(&b.art) && b.fertig()).find_map(|b| {
+        self.bauten.iter().filter(|b| haus.is_none_or(|id| id == b.id) && art.plan().an.contains(&b.art) && b.fertig()).find_map(|b| {
             (0..400).find_map(|k| {
                 let (r, a) = (5. + (k as f32 / 400.).sqrt() * 25., k as f32 * 2.399);
                 let o = [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()];
-                [b.dreh, a].map(|d| (o, d)).into_iter().find(|x| self.pruefe(art, x.0, x.1).is_ok_and(|an| an.is_some()) && frei(x))
+                [b.dreh, a].map(|d| (o, d)).into_iter().find(|x| self.pruefe(art, x.0, x.1).is_ok_and(|an| an.is_some() && (haus.is_none() || an == haus)) && frei(x))
             })
         })
     }

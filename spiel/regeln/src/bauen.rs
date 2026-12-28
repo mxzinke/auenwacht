@@ -1,4 +1,5 @@
 //! What can be built: sizes, prices, places for hands and what they make.
+pub mod anbauten;
 mod art;
 mod dach;
 mod geruest;
@@ -122,6 +123,11 @@ pub struct Bau {
     /// Stands on a slope: its ground is dug level with the first spades.
     #[serde(default)]
     pub am_hang: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ausgeblendet: Vec<Art>,
+    /// A click while the main house is still under construction.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub vorgemerkt: Vec<(Art, Ort, f32)>,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;

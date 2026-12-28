@@ -59,6 +59,8 @@ impl Welt {
             zeltlager: false,
             gartenlos: false,
             am_hang: false,
+            ausgeblendet: vec![],
+            vorgemerkt: vec![],
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
