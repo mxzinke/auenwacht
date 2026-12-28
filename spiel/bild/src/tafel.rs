@@ -28,6 +28,7 @@ mod burg;
 mod einstellungen;
 mod haus;
 mod heer;
+mod jahresband;
 mod karte;
 mod kirche;
 mod land;
@@ -501,6 +502,9 @@ pub struct Tafel {
     passend: Passend,
     schleier: Gd<ColorRect>,
     zeiger: Option<Gd<TextureRect>>,
+    /// Points at today on the ribbon of the year, and the day that stood there last.
+    nadel: Option<Gd<Control>>,
+    datum: u32,
     takt: f32,
     /// The part that had to wait last time: it does not wait twice, or a slow machine never sees it.
     dran: usize,
@@ -675,6 +679,8 @@ impl Tafel {
             passend: Passend::default(),
             schleier,
             zeiger: None,
+            nadel: None,
+            datum: u32::MAX - 1,
             takt: 0.,
             dran: 0,
             schwebe,
@@ -848,6 +854,9 @@ impl Tafel {
         if let Some(z) = &mut self.zeiger {
             // Noon stands above, midnight below with the moon.
             z.set_rotation((welt.stunde() / 24. + 0.5) * std::f32::consts::TAU);
+        }
+        if let Some(n) = &mut self.nadel {
+            jahresband::stecke(n, welt);
         }
         if s.blatt.is_none() {
             self.boegen_fuellen(welt);

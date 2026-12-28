@@ -86,6 +86,8 @@ Gesät wird zweimal im Jahr. Was bis zum 24. Juni in der Erde ist, wird am 10. A
 - Wie viele Tage ein Monat hat, steht in einer Zahl (`JE_MONAT`, eins bis vier). Alles andere rechnet sich daraus: Jahreszeit, Reife, Fristen des Jahres, Licht, Laub, Schnee und Eis.
 - Was unabhängig vom Monat alle vier Tage wiederkehrt, heißt im Code `RUNDE`: Zahltag, Steuerrunde, Wünsche.
 - **Alte Spielstände** hatten 16 Tage im Jahr. Beim Laden wachen sie in derselben Jahreszeit auf, gleich weit darin und zur selben Stunde. Fristen bleiben gleich viele Tage entfernt, wer zwei Jahre alt ist, bleibt zwei Jahre alt (`kalender/alt.rs`).
+- **Die Kopfleiste** zeigt das Datum groß und darunter das Jahr als Band in vier Farben: Vergangenes ist dunkler, eine Nadel steht auf heute, kleine Zeichen stehen auf den nächsten Festen und großen Arbeiten. Wer mit der Maus darauf zeigt, liest die nächsten drei Termine und wann der Winter beginnt (`regeln/src/termine.rs`).
+- Maitanz, Johanni und Erntedank feiert ein Dorf ab 16 Leuten von selbst auf ihrem Tag, solange niemand hungert.
 
 - Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit **beschleunigen**: normal, doppelt, vierfach. Dazu gibt es eine Pause.
 - **Die Nacht ist kurz und dient der Stimmung.** Von Sonnenuntergang bis Sonnenaufgang vergehen zu jeder Jahreszeit zwei Minuten, bei vierfacher Zeit eine halbe. Der Kalender eilt dann, Beine und Hände bleiben gleich schnell. Niemand muss sie überspringen.

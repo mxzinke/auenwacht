@@ -108,8 +108,11 @@ impl Werk {
         let mut z = self.zeile(14);
         let (miene, spruch) = texte::jahresspruch(j);
         z.add_child(&self.bild(vogtbild(miene), 74., "Wendelin"));
-        let mut t = self.satz(spruch, 19, 430.);
+        let mut t = self.stapel(2);
         t.set_v_size_flags(SizeFlags::SHRINK_CENTER);
+        let letzter = regeln::kalender::im_jahre(j.jahr, 0).saturating_sub(1);
+        t.add_child(&self.text(&format!("{} bis {}", texte::datum(j.seit), texte::datum(letzter)), 16, false));
+        t.add_child(&self.satz(spruch, 19, 430.));
         z.add_child(&t);
         v.add_child(&z);
         let mut z = self.zeile(12);
@@ -190,7 +193,7 @@ impl Werk {
             s.add_child(&self.satz(&t, 20, 400.));
             z.add_child(&s);
             let zeit = ["fruehling", "sommer", "herbst", "winter"][regeln::kalender::jahreszeit(k.tag) as usize];
-            let mut b = self.bild(bild("zeit", zeit), 34., "Da war das");
+            let mut b = self.bild(bild("zeit", zeit), 34., &format!("Das war am {}.", regeln::kalender::Datum::von(k.tag).kurz()));
             b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
             z.add_child(&b);
             r.add_child(&z);
@@ -242,7 +245,7 @@ impl Werk {
         v.add_child(&z);
         let mut z = self.zeile(26);
         for (o, n, zahl, wort) in [
-            ("zeit", "sommer", welt.jahr() + 1, "Jahre"),
+            ("zeit", "sommer", welt.jahr() + 1, "Jahre seit dem 1. April 1404"),
             ("knopf", "bauen", welt.bauten.iter().filter(|b| b.fertig() && !b.art.wehr() && !b.art.reihe()).count() as u32, "Häuser"),
             ("grund", "fest", welt.geschichte.feste, "Feste"),
             ("grund", "trauer", welt.geschichte.tote, "Gräber"),
