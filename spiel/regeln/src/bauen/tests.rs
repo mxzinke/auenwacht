@@ -1,4 +1,5 @@
 use super::*;
+use crate::leute::Tun;
 
 /// Before the woodcutter's hut lies a row of trunks: carts drove right over it. The door stays free, whichever way it faces.
 #[test]
@@ -134,4 +135,31 @@ fn das_letzte_brett_kommt_aufs_dach() {
     }
     let b = w.bau(id).unwrap();
     assert!(b.fertig(), "steht bei {}, es fehlen {} Bretter", b.fortschritt, b.fehlt(Bretter));
+}
+
+/// Whoever brings something to a building site puts it on the heap of its kind, not before the door, and every kind keeps its place.
+#[test]
+fn am_bau_kommt_alles_auf_seinen_stapel() {
+    for (art, k) in [(Wohnhaus, 0), (Wohnhaus, 5), (Saege, 2), (Backstube, 7), (Lager, 3)] {
+        let mut w = crate::Welt::neu(1);
+        (w.ohne_vorfaelle, w.offen) = (true, 10);
+        let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+        let o = o.into_iter().find(|&[x, y]| (-10..=10).all(|k| (-10..=10).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+        let id = w.stelle_hin(art, o, k as f32 * 0.7);
+        w.bau_mut(id).unwrap().fortschritt = 0.1;
+        w.nach_dem_laden();
+        let platz = |w: &crate::Welt, g| w.bau(id).unwrap().baustapel(g).unwrap();
+        let (stamm, bretter) = (platz(&w, Stamm), platz(&w, Bretter));
+        for n in 0..4 {
+            w.bau_mut(id).unwrap().lager[Stamm] = n;
+            assert_eq!((platz(&w, Stamm), platz(&w, Bretter)), (stamm, bretter), "{art:?}: a heap has moved");
+            for g in [Stamm, Bretter, Stein] {
+                let mut p = crate::leute::Plan::new();
+                w.bringe(&mut p, id, g, 1);
+                let Some(Tun::Geh(hier)) = p.front() else { panic!("{p:?}") };
+                let weit = crate::abstand(*hier, w.bau(id).unwrap().welt(platz(&w, g)));
+                assert!(weit < 1., "{art:?}: {g:?} is put down {weit} from its heap");
+            }
+        }
+    }
 }

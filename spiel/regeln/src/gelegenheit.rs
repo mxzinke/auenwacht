@@ -352,6 +352,15 @@ impl Welt {
     fn eigene_folge(&mut self, g: &Gelegenheit, n: u16) {
         match g.was {
             Fall::Herrschaft(_) => self.nachbar_merkt(g, n),
+            Fall::Dorf(crate::faelle::KRAEHEN) => {
+                // On the field of whoever asked, or on the nearest one if they have changed their trade since.
+                let acker = |b: &&crate::Bau| b.art == crate::Art::Acker && b.fertig();
+                let seiner = self.wer(g.mensch).and_then(|m| m.arbeit).and_then(|id| self.bau(id)).filter(acker);
+                let nah = || self.bauten.iter().filter(acker).min_by(|a, b| crate::abstand(a.ort, g.ort).total_cmp(&crate::abstand(b.ort, g.ort)));
+                if let Some(id) = seiner.or_else(nah).map(|b| b.id) {
+                    self.bau_mut(id).unwrap().scheuche = true;
+                }
+            }
             Fall::Dorf(_) | Fall::Markt(_) | Fall::Winter(_) | Fall::Land(_) | Fall::Einleitung(_) => {}
         }
     }

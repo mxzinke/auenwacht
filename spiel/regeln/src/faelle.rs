@@ -72,6 +72,8 @@ pub enum Wenn {
     /// There is a child in the first house, or in the other one.
     Kind,
     Kind2,
+    /// No scarecrow stands yet on the field where the one who comes works.
+    OhneScheuche,
     /// The two houses do not talk to each other, or are friends.
     Feinde,
     Freunde,
@@ -136,6 +138,8 @@ pub const HONIG: u8 = 28;
 pub const BECHER: u8 = 60;
 pub const SPOTT: u8 = 71;
 pub const WIEGE: u8 = 72;
+/// The third answer puts up a scarecrow, and with one on the field nobody asks any more.
+pub const KRAEHEN: u8 = 84;
 
 pub const FAELLE: &[Klage] = &[
     // 0 Both want their tent by the fire.
@@ -1020,8 +1024,8 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Land,
         wer: Wer::In(Acker),
         wo: Wo::Beet,
-        wenn: &[Hat(Acker), Kind2, Jahr(0)],
-        wege: &[w(&[er(0.25), sie(-0.2), G(Kohl, 3), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), gibt(Brennholz, 2, w(&[er(0.15), sie(0.1), Bund(0.1)]))],
+        wenn: &[Hat(Acker), Kind2, Jahr(0), OhneScheuche],
+        wege: &[w(&[er(0.25), sie(-0.2), G(Kohl, 3), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), gibt(Brennholz, 2, w(&[er(0.15), sie(0.1), Bund(0.1), Folge::Eigen(0)]))],
         sonst: &[Bund(-0.05)],
         ..K
     },
@@ -1583,7 +1587,7 @@ impl Welt {
             Ruf(r) => self.regie.leumund.gilt(r),
             ImLager => self.lagerplatz(),
             ImDorf => !self.lagerplatz(),
-            Haeuser | Zelt | Zelt2 | Kind | Kind2 | Feinde | Freunde => true,
+            Haeuser | Zelt | Zelt2 | Kind | Kind2 | OhneScheuche | Feinde | Freunde => true,
         })
     }
     fn paar_passt(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>) -> bool {
@@ -1596,6 +1600,7 @@ impl Welt {
             Zelt2 => b.is_some_and(|b| !haus(b)),
             Kind => kind(a),
             Kind2 => b.is_some_and(kind),
+            OhneScheuche => !a.arbeit.and_then(|id| self.bau(id)).is_some_and(|b| b.scheuche),
             Feinde => bund <= -crate::gelegenheit::FREUNDE,
             Freunde => bund >= crate::gelegenheit::FREUNDE,
             _ => true,
@@ -1655,5 +1660,34 @@ impl Welt {
         g.frist = (f.frist > 0.).then_some(f.frist);
         g.wege = f.wege.iter().map(|w| Weg { taler: w.taler, ware: w.ware, folgen: w.folgen.to_vec() }).collect();
         Some(g)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::regisseur::Fall;
+    /// A scarecrow stands on the field if the lord said so, and only then.
+    #[test]
+    fn die_vogelscheuche_steht_nur_nach_der_antwort() {
+        for k in 0..3 {
+            let mut w = Welt::neu(1);
+            (w.ohne_vorfaelle, w.offen) = (true, 10);
+            let o = (0..6000).map(|i| (22. + (i as f32).sqrt(), i as f32 * 2.399)).map(|(r, v)| [r * v.sin(), r * v.cos()]);
+            let o = o.into_iter().find(|&[x, y]| (-10..=10).all(|k| (-10..=10).all(|q| w.karte_frei([x + q as f32, y + k as f32])))).unwrap();
+            let acker = w.stelle_hin(Acker, o, 0.);
+            w.nach_dem_laden();
+            assert!(!w.bau(acker).unwrap().scheuche);
+            let a = w.dorf().find(|m| m.tauglich()).unwrap().clone();
+            let b = w.dorf().find(|m| m.haushalt != a.haushalt).unwrap().id;
+            w.leute.iter_mut().find(|m| m.id == a.id).unwrap().arbeit = Some(acker);
+            w.mache(Brennholz, 5);
+            let mut g = w.fall_mit(KRAEHEN, a.id, Some(b)).unwrap();
+            assert_eq!(g.was, Fall::Dorf(KRAEHEN));
+            g.id = 1;
+            w.regie.offen = vec![g];
+            assert!(w.richte(1, k), "answer {k}");
+            assert_eq!(w.bau(acker).unwrap().scheuche, k == 2, "answer {k}");
+        }
     }
 }

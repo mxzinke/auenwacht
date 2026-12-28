@@ -57,6 +57,9 @@ pub struct Bau {
     /// The guard has empty hands: weapons first, whatever the switch says.
     #[serde(default)]
     pub eilig: bool,
+    /// On a field: somebody has been told to put up a scarecrow, see `faelle::KRAEHEN`.
+    #[serde(default)]
+    pub scheuche: bool,
     pub abriss: bool,
     #[serde(default)]
     pub dach: Option<Dach>,
@@ -245,6 +248,36 @@ impl Bau {
         let (entlang, aussen) = (8.1 - [0., 1.7, 3.4, 5.4][k % 4], 9.75 + 1.7 * (k / 8) as f32);
         let (p, w) = if k / 4 % 2 == 0 { ([entlang, aussen], 0.) } else { ([aussen, entlang], std::f32::consts::FRAC_PI_2) };
         Some((self.welt(p), self.dreh + w))
+    }
+    /// Where a good lies while the house is going up, seen from its middle: every kind on one heap in the row beside the entrance.
+    /// Each kind keeps its place whatever else is brought. Those who carry and the picture both ask here.
+    pub fn baustapel(&self, w: Ware) -> Option<Ort> {
+        if self.fertig() || self.wehr.is_some() || matches!(self.art, Burg | Weg) {
+            return None;
+        }
+        // What it is built of comes first, anything else behind that.
+        let preis = self.preis();
+        let k = Ware::ALLE.into_iter().filter(|&x| (preis[x] == 0, x as usize) < (preis[w] == 0, w as usize)).count();
+        let (m, r) = (self.art.plan().mass, self.reihe());
+        let je = if r < 0. || self.art == Wohnhaus { 3 } else { 4 };
+        // Trunks are longer than their place: past the corner is room, over the boards is none.
+        let x = m[0] / 2. - 0.4 - (k % je) as f32 * 1.25 + if w == Stamm { 0.6 } else { 0. };
+        // The second row before a church lies nearer to the crane, not further out in the grass.
+        let tief = (k / je) as f32 * if self.kirche.is_some() { -1.1 } else { 0.9 };
+        // Round a turret, not through it.
+        let turm = if self.eckturm() { 1. } else { 0. };
+        Some([x * r, m[1] / 2. + 0.75 + tief + turm])
+    }
+    /// Where one stands to put it on that heap, best first. Timber lies along the wall: one stands beside it and looks along it.
+    fn am_baustapel(&self, w: Ware) -> Option<[(Ort, Ort); 2]> {
+        let [x, z] = self.baustapel(w)?;
+        if matches!(w, Stamm | Bretter) {
+            // The trunk comes down where the next one is due: the first beside the wall, the others further out.
+            let (hin, reihe) = if w == Stamm { (-0.29, [-0.28, 0., 0.28][self.lager[Stamm].min(2) as usize]) } else { (0., 0.) };
+            let [o, u] = [x + hin, z + reihe + 0.41];
+            return Some([(self.welt([o, u]), self.welt([o - 2., u])), (self.welt([x, z + 0.95]), self.welt([x, z]))]);
+        }
+        Some([(self.welt([x, z + 0.95]), self.welt([x, z])), (self.welt([x, z + 0.65]), self.welt([x, z]))])
     }
     pub fn drin(&self, p: Ort, rand: f32) -> bool {
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
@@ -657,6 +690,9 @@ impl Welt {
     }
     /// Where one stands to put a good down or to pick it up, and where it lies.
     pub(crate) fn griff(&self, b: &Bau, w: Ware) -> (Ort, Ort) {
+        if let Some(g) = b.am_baustapel(w).and_then(|g| g.into_iter().find(|g| self.karte.frei(g.0) && !self.land.nass(g.0))) {
+            return g;
+        }
         match self.stapel(b, w) {
             Some(s) => (davor(s), s.0),
             // A wall is served from our side of it, unless only the other one can be reached.

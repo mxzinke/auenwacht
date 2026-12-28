@@ -840,6 +840,29 @@ impl Spiel {
                         }
                         Some(Wahl::Bau(self.welt.bauten[0].id))
                     }
+                    // Lives on until somebody puts timber down at a building site where some lies already, and looks there.
+                    "ablegen" => {
+                        let legt = |w: &Welt| {
+                            w.leute.iter().filter(|m| m.haltung == regeln::Haltung::Ablegen && m.seit > 0.8).find_map(|m| match m.plan.front() {
+                                Some(regeln::leute::Tun::Tu(
+                                    _,
+                                    _,
+                                    regeln::leute::Wirkung::Gib(regeln::welt::Stelle::Bau(b), g @ (regeln::Ware::Stamm | regeln::Ware::Bretter), _),
+                                )) => w.bau(*b).filter(|b| !b.fertig() && b.lager[*g] > 0).map(|_| m.ort),
+                                _ => None,
+                            })
+                        };
+                        for _ in 0..200_000 {
+                            if legt(&self.welt).is_some() {
+                                break;
+                            }
+                            self.welt.schritt();
+                        }
+                        if let (Some(o), Some(t)) = (legt(&self.welt), &mut self.teile) {
+                            t.kamera.springe(o[0], o[1]);
+                        }
+                        return;
+                    }
                     // Lives on until two of them fall out and want to hear what the lord says.
                     "frage" => {
                         for _ in 0..200_000 {

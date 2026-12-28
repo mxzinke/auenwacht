@@ -32,6 +32,7 @@ impl Welt {
             schatz: None,
             waffen: false,
             eilig: false,
+            scheuche: false,
             abriss: false,
             dach: None,
             schmuck: None,

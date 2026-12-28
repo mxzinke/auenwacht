@@ -238,7 +238,7 @@ impl Waren {
                     let m = b.art.plan().mass;
                     let je = if b.reihe() < 0. || b.art == Art::Wohnhaus { 3 } else { 4 };
                     let x = (m[0] / 2. - 0.8 - (stelle % je) as f32 * 1.25) * b.reihe();
-                    let mut p = [if b.fertig() { x } else { x + 0.4 * b.reihe() }, 0., m[1] / 2. + 0.75 + (stelle / je) as f32 * 0.9];
+                    let mut p = [x, 0., m[1] / 2. + 0.75 + (stelle / je) as f32 * 0.9];
                     if b.eckturm() {
                         // Round the turret, not through it.
                         p[2] += 1.;
@@ -259,6 +259,9 @@ impl Waren {
                     if w == Ware::Stamm && b.wehr.is_none() && b.art != Art::Burg {
                         // Longer than its place: past the corner is room, over the boards is none.
                         p[0] += 0.6 * b.reihe();
+                    }
+                    if let Some([x, z]) = b.baustapel(w) {
+                        p = [x, 0., z];
                     }
                     plaetze.push((p, 0.));
                     stelle += 1;

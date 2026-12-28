@@ -22,7 +22,8 @@ impl Welt {
         if let Stelle::Bau(id) = von
             && let Some(b) = self.bau(id)
         {
-            let (o, z) = b.ausgabe(w).filter(|_| b.fertig()).unwrap_or((ort, self.stapel(b, w).map_or(b.ort, |s| s.0)));
+            let z = if b.baustapel(w).is_some() { self.griff(b, w).1 } else { self.stapel(b, w).map_or(b.ort, |s| s.0) };
+            let (o, z) = b.ausgabe(w).filter(|_| b.fertig()).unwrap_or((ort, z));
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau(z));
         } else if let Stelle::Ding(id) = von
@@ -112,6 +113,17 @@ impl Welt {
         let mut i = 0;
         while i < p.len() {
             if matches!(p[i], Tun::Geh(x) if self.bauten.iter().any(|b| b.art == Karrenschuppen && b.fertig() && b.drin(x, 1.))) {
+                i += 1;
+                continue;
+            }
+            // At a building site the load comes off before the heap it belongs to, and the wheels stay clear of it.
+            if let (Some(Tun::Schau(_)), Some(Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(id), w, _) | Wirkung::Nimm(Stelle::Bau(id), w, _)))) = (p.get(i + 1), p.get(i + 2))
+                && matches!(p[i], Tun::Geh(_))
+                && let Some((b, [x, z])) = self.bau(*id).and_then(|b| Some((b, b.baustapel(*w)?)))
+                && let Some(a) = (if m.fuhre == Fuhre::Karre { [2.6, 2.2, 1.9] } else { [2., 1.7, 1.4] }).map(|r| b.welt([x, z + r])).into_iter().find(|&a| self.karte.frei(a))
+            {
+                let hin = b.welt([x, z]);
+                (p[i], p[i + 1]) = (Tun::Geh(a), Tun::Schau(hin));
                 i += 1;
                 continue;
             }

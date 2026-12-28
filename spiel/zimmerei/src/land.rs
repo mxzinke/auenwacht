@@ -89,7 +89,9 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
                 }
             }
             if art == Acker {
-                scheuche::scheuche(w, V(3.347, 0., 2.473), los);
+                if bau.ohne & crate::OHNE_SCHEUCHE == 0 {
+                    scheuche::scheuche(w, V(3.347, 0., 2.473), los);
+                }
                 bau.platz("korn", Z * (t / 2. - 0.93), 0.);
             } else {
                 w.lokal(V(-3.514, 0., -4.044), X, |w| unterstand(w, 4.836, 3.317, 2.47, Stroh, reet::REET));

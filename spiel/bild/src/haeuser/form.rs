@@ -257,11 +257,20 @@ impl Plan {
         }
         // Whoever gets a close neighbour shortens the roof on that side.
         let orte = welt.bauten.iter().fold(welt.bauten.len() as u64, |h, b| {
-            (h ^ b.id as u64).wrapping_mul(0x100000001b3) ^ (b.ort[0].to_bits() as u64) << 16 ^ b.ort[1].to_bits() as u64 ^ (b.dreh.to_bits() as u64) << 24 ^ b.fertig() as u64
+            (h ^ b.id as u64).wrapping_mul(0x100000001b3)
+                ^ (b.ort[0].to_bits() as u64) << 16
+                ^ b.ort[1].to_bits() as u64
+                ^ (b.dreh.to_bits() as u64) << 24
+                ^ b.fertig() as u64
+                ^ (b.scheuche as u64) << 1
         });
         if self.eng.0 != orte {
             let daecher = welt.enge_dachraender().into_iter().map(|(id, u)| (id, packe(u)));
             self.eng = (orte, daecher.chain(welt.doppelte_zaeune().into_iter().map(|(id, z)| (id, z as u64))).collect());
+            // A scarecrow only where somebody has put one up.
+            for b in welt.bauten.iter().filter(|b| b.art == Art::Acker && !b.scheuche) {
+                *self.eng.1.entry(b.id).or_default() |= zimmerei::OHNE_SCHEUCHE as u64;
+            }
         }
         let gelaende = (welt.land.gestalt, welt.bauten.len() + dort().count() * 1000);
         if self.haenge.0 != gelaende {

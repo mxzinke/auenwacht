@@ -519,6 +519,11 @@ impl Spiel {
                 }
                 self.teile.iter_mut().for_each(|t| t.natur.neu_bestellt());
             }
+            // scheuche 0|1: on every field.
+            "scheuche" => {
+                let steht = zahl(1) > 0.;
+                self.welt.bauten.iter_mut().filter(|b| b.art == Art::Acker).for_each(|b| b.scheuche = steht);
+            }
             "leg" => {
                 let mut n = Node3D::new_alloc();
                 self.base_mut().add_child(&n);

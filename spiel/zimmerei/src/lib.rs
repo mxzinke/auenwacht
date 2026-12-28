@@ -264,6 +264,8 @@ pub fn burg_geruest(stufe: u8) -> Bau {
 pub fn baue(art: Art, saat: u64) -> Bau {
     baue_ohne(art, saat, 0)
 }
+/// The bit in `ohne` for a field without a scarecrow, far above those of the fence.
+pub const OHNE_SCHEUCHE: u32 = 1 << 31;
 /// A field or a meadow without the stretches of fence that are set in `ohne`, counted front, back, left, right.
 /// Where two of them touch one fence is enough.
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {

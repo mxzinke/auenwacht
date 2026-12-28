@@ -443,8 +443,9 @@ impl Welt {
         let erster = orte.next();
         erster.into_iter().chain(orte).find(|p| !self.bauten.iter().any(|b| b.vor_der_wand(*p))).or(erster).unwrap_or(da(0., weit))
     }
-    fn scheuche(&self, o: Ort) -> Option<Ort> {
-        let b = self.bauten.iter().filter(|b| b.fertig() && b.art == crate::Art::Acker).min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)))?;
+    /// The nearest field where somebody has put up a scarecrow.
+    pub(crate) fn scheuche(&self, o: Ort) -> Option<Ort> {
+        let b = self.bauten.iter().filter(|b| b.fertig() && b.scheuche).min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)))?;
         Some(b.welt([3.347, 2.473]))
     }
     /// Where it belongs, how high, and in or on whom.

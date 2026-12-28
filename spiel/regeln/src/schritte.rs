@@ -148,6 +148,10 @@ impl Welt {
         }
         // Where the way really ends: before some doors stands a barrel.
         let ort = self.karte.suche(self.wer(a)?.ort, ort)?.last().copied().unwrap_or(ort);
+        // No story about a scarecrow where none stands.
+        if x.dinge.iter().any(|d| matches!(d.platz, crate::requisit::Platz::Scheuche(_))) && self.scheuche(ort).is_none_or(|s| abstand(s, ort) > 12.) {
+            return None;
+        }
         let mut v = leer(self.wer(a)?, ort);
         v.zweiter = z;
         v.bis = self.zeit + 0.12 * TAG as f64;
