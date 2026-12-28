@@ -135,6 +135,25 @@ pub enum Blatt {
     Winter,
 }
 impl Blatt {
+    /// The sheet of that name, for the tools that look at one after the other.
+    pub fn nach(name: &str) -> Option<Blatt> {
+        Some(match name {
+            "regal" => Blatt::Regal,
+            "karte" => Blatt::Karte,
+            "markt" | "beutel" => Blatt::Markt,
+            "leute" => Blatt::Leute,
+            "winter" => Blatt::Winter,
+            "jahr" => Blatt::Jahr,
+            "menue" => Blatt::Menue,
+            "titel" => Blatt::Titel,
+            "namen" => Blatt::Namen,
+            "einstellungen" => Blatt::Einstellungen,
+            "tal" => Blatt::Tal,
+            "urkunde" => Blatt::Urkunde,
+            "hausbuch" => Blatt::Hausbuch,
+            _ => return None,
+        })
+    }
     /// Sheets that open from the title as well.
     pub fn vorn(self) -> bool {
         matches!(self, Blatt::Laden | Blatt::Namen | Blatt::Tal | Blatt::Messung | Blatt::Einstellungen | Blatt::Ungesichert)

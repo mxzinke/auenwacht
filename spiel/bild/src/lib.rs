@@ -623,24 +623,7 @@ impl INode3D for Spiel {
                 _ => Wahl::Nichts,
             };
             self.gruppe = zahl("--gruppe").map(|g| g as usize);
-            self.blatt = nach("--blatt").and_then(|b| {
-                Some(match b.as_str() {
-                    "regal" => Blatt::Regal,
-                    "karte" => Blatt::Karte,
-                    "markt" | "beutel" => Blatt::Markt,
-                    "leute" => Blatt::Leute,
-                    "winter" => Blatt::Winter,
-                    "jahr" => Blatt::Jahr,
-                    "menue" => Blatt::Menue,
-                    "titel" => Blatt::Titel,
-                    "namen" => Blatt::Namen,
-                    "einstellungen" => Blatt::Einstellungen,
-                    "tal" => Blatt::Tal,
-                    "urkunde" => Blatt::Urkunde,
-                    "hausbuch" => Blatt::Hausbuch,
-                    _ => return None,
-                })
-            });
+            self.blatt = nach("--blatt").and_then(|b| Blatt::nach(&b));
             self.bilder = Some(Bild { aus, noch: zahl("--bilder").unwrap_or(90.) as i32, zeiten: vec![], cpu: vec![] });
         }
     }

@@ -11,7 +11,6 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
 - [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Ab dem fertigen Dorf ist das weitgehend erreicht, im frischen Lager gibt es noch Lücken. *In Arbeit*
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
-- [ ] **Andere Herren im Bild geprüft.** Boten, Heirat, Nachbarblatt, der Sturm auf eine Burg und die Vogtei nach dem Sieg sind im Spiel angesehen. Offen: ein Viehraub und die Wahl beim Gründen zwischen Gegnern und friedlich.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Die Leute reden dezent altdeutsch.** Eine Tonprobe mit 99 Sätzen liegt beim Auftraggeber. Nach seinem Ja folgen alle gesprochenen Sätze und eine zweite Tabelle. Elf Zeilen von Wendelin müssen dann neu gesprochen werden.

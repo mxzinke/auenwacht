@@ -18,6 +18,7 @@ impl Spiel {
     /// after the colon the dress from bewegung/tracht.py. WORD: winter, regen, arm, barhaupt, rang, verband, buendel, kind, or a posture.
     /// nachbar [NR] [WALL] [SHARE]: where the real lords live and what they are drawn with; WALL 0 to 3 for the castle of NR, SHARE 0 to 1 for his last home.
     /// rotte KIND NUMBER [X Z]: calls one up with its weapons in store, chooses it, sends it there. feind NR: this lord is at war with us for four days.
+    /// kommen NR HEADS: so many of his people are nearly here, to rob us.
     /// gunst NR DEED [MASS]: we did this to that lord today, by the name of the deed in the rules (handel, geschenk, brand …).
     /// raub NR [KIND]: the sheet of a raid on that lord, on his first house of this kind. raub NR KIND los: six people are ready at once and set out with it.
     /// raub frage|hetze: the raid lies in sight, or has somebody at its heels, and asks. Stand the time still to read it.
@@ -39,6 +40,7 @@ impl Spiel {
                 | "nachbar"
                 | "rotte"
                 | "feind"
+                | "kommen"
                 | "sturm"
                 | "gunst"
                 | "raub"
@@ -171,6 +173,12 @@ impl Spiel {
                 self.welt.herrschaften.liste.iter_mut().filter(|h| h.nr == zahl(1)).for_each(|h| h.offen_bis = bis);
                 let alle: Vec<u32> = self.welt.unsere_rotten().map(|r| r.id).collect();
                 godot_print!("SPUR Feind {}, Aussicht mit allen {:.2}", zahl(1), self.welt.aussicht_gegen(&alle, zahl(1)));
+            }
+            "kommen" => {
+                self.welt.sie_kommen(zahl(1), z(2).max(3.) as u16);
+                if let Some(z) = self.welt.herrschaften.zuege.last() {
+                    godot_print!("SPUR Zug von {} mit {} bei {:.0?}", zahl(1), z.koepfe, z.wo);
+                }
             }
             "raub" if matches!(l.get(1).map_or("", |w| w), "frage" | "hetze") => {
                 use regeln::herrschaft::zug::Zugstand;

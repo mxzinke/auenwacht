@@ -60,6 +60,15 @@ impl Welt {
         self.spaeher(nr);
         self.helfer_rufen(nr, an);
     }
+    /// For looking at it: so many of this lord's people are on the road already, and nearly here.
+    pub fn sie_kommen(&mut self, nr: u8, koepfe: u16) {
+        let Some(mut strecke) = self.weg_zu(nr) else { return };
+        strecke.reverse();
+        let (id, gelaufen) = (self.herrschaften.nummer(), (laenge(&strecke) - NAH * 1.5).max(0.));
+        let wo = punkt(&strecke, gelaufen);
+        let z = Zug::neu(id, Seite::Herr(nr), Seite::Wir, Zugart::Raub, self.zeit, Tageszeit::Abend, super::zug::Beutewunsch::Alles);
+        self.herrschaften.zuege.push(Zug { stand: Zugstand::Marsch, seit: self.zeit, koepfe, strecke, gelaufen, wo, ..z });
+    }
     /// One of theirs stands at the edge of the fields for a while and counts.
     fn spaeher(&mut self, nr: u8) {
         let Some(weg) = self.weg_zu(nr).filter(|_| (7. ..18.).contains(&self.stunde())) else { return };

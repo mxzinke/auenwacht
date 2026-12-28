@@ -376,6 +376,8 @@ impl Spiel {
                 // Godot keeps what nobody holds only for a moment.
                 self.live.iter_mut().for_each(|l| l.halt.extend(r.clone()));
             }
+            // blatt NAME: that sheet, without a name none.
+            "blatt" => self.blatt = z.get(1).and_then(|b| tafel::Blatt::nach(b)),
             "hunde" => {
                 if let Some(t) = &mut self.teile {
                     t.tiere.hunde_zeigen(&self.welt, [zahl(1), zahl(2)], zahl(3).to_radians());
