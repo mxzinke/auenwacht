@@ -5,7 +5,7 @@ Ein eingezäunter Acker mit fünf Bahnen Korn, das keimt, wogt, reif wird und B�
 Umfasst: `Art::Acker`, `Haltung::{Saeen, Sicheln, Jaeten}`, `korn.gdshader`, `aehren.gdshader`, `scholle.gdshader`, `kohl.gdshader`, `ranke.gdshader`.
 
 ## Wo im Code
-- Korn: `landschaft/src/korn.rs`. Fünf Formen: `waende` (Ährenkarten, tragen das Feld von fern), `halme` (bis 34 m), `stoppeln`, `schollen`, `blumen`. Gepflanzt wird einmal (`bueschel`), danach ändern sich nur vier Zahlen, `Stand`: Höhe, Gold, wie weit geschnitten, wie weit umgegraben. `soll` rechnet sie aus den Regeln.
+- Korn: `landschaft/src/korn.rs`. Fünf Formen: `waende` (Ährenkarten, tragen das Feld von fern), `halme` (bis 34 m), `stoppeln`, `schollen`, `blumen`. Gepflanzt wird einmal (`bueschel`), danach ändern sich nur vier Zahlen, `Stand`: Höhe, Gold, wie weit geschnitten, wie weit umgegraben. `soll` rechnet sie aus den Regeln, für die Äcker der Nachbarherren `nebenan` aus dem Tag im Jahr.
 - Beet: `landschaft/src/beet.rs`, genauso. `sorte` sagt, welche Reihe was trägt.
 - Shader: `korn`, `aehren`, beide mit `korn.gdshaderinc` (Farbe, Wachsen, Wogen), `scholle`, `kohl`, `ranke`. Erde und Reif darauf für Schollen und Kohlhügel: `krume.gdshaderinc`.
 - Furchen im Boden: `furche()` und der Zweig für den Acker in `boden.gdshaderinc`. Ihre Lage malt `boden.rs` nach `korn::REIHE` und `beet::REIHE`, sonst stehen die Reihen neben den Furchen.
@@ -49,7 +49,7 @@ Eine Ernte von Anfang an: Stand `b1-tag26`, Acker 191, `uhr 1 9 1; acker 191 1 2
 | Uhrzeit | nur das Licht, nachts der Schein der Fenster | |
 | Nachbarn | Wo die Torflügel stehen, wächst nichts. Krähen picken auf frischer Erde | schnitt |
 
-Kosten, `passe` 2560x1664 aus 20 m, Arbeit des Chips vorher und jetzt: umgegraben 109 und 105 ms, hohes Korn 128 und 128 ms. Die Schollen sind mit Absicht nicht ausgeschnitten (kein ALPHA): Mit dem Shader des Kohls kosteten sie 10 ms mehr.
+Kosten, `passe` 2560x1664 aus 20 m, Arbeit des Chips vorher und jetzt: umgegraben 109 und 105 ms, hohes Korn 128 und 128 ms. Die Schollen sind mit Absicht nicht ausgeschnitten (kein ALPHA) und nur von vorn gemalt: Mit dem Shader des Kohls kosteten sie 10 ms mehr.
 
 ## Offen
 - Wer gräbt oder sät, steht irgendwo im Feld statt an der Kante. Das löst `element/feld-waldarbeit`. Beim Zusammenführen gibt es in `korn.rs` eine Stelle zu klären: `umbruch` ist auf beiden Seiten gleich, sonst gilt die Fassung mit `naeher(…, eile, …)`.
