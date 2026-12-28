@@ -413,3 +413,23 @@ impl Kamera {
         None
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// From end to end of a wide land takes a breath, in one's own village nobody waits.
+    #[test]
+    fn eine_reise_dauert_und_ein_schritt_nicht() {
+        let dauer = |fern: f32, weit: f32| {
+            let soll = Blick { x: fern, z: 0., weit, dreh: 0., neig: 0.7 };
+            let (mut ist, mut t) = (Blick { x: 0., ..soll }, 0f32);
+            while soll.x - ist.x > 2. {
+                ist.x += (soll.x - ist.x) * (1. - (-GELASSEN.min(reise(&ist, &soll)) / 60.).exp());
+                t += 1. / 60.;
+            }
+            t
+        };
+        assert!((1.2..3.).contains(&dauer(1000., 40.)), "{}", dauer(1000., 40.));
+        assert!(dauer(60., 40.) < 0.4);
+    }
+}

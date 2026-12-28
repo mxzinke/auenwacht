@@ -33,7 +33,9 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
 }
 fn kartenstempel(welt: &Welt) -> u64 {
     stempel(|h| {
-        (welt.stunde() as i32 / 3, welt.tag()).hash(h);
+        // Paths and clearings: in a valley one sees them grow, on a wide land once a day is enough.
+        let wann = if Gegend::von(&welt.land).n > 256 { 0 } else { welt.stunde() as i32 / 3 };
+        (wann, welt.tag()).hash(h);
         welt.bauten.iter().for_each(|b| (b.id, b.art as u32, b.ort.map(f32::to_bits)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
     })
@@ -101,9 +103,10 @@ static KARTENSTAND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 pub(super) fn kartenstand() -> u32 {
     KARTENSTAND.load(std::sync::atomic::Ordering::Relaxed)
 }
-/// Points to a field: three in a valley. A wide land gets fewer, no sheet is so big that one could see more.
+/// Points to a field: three in a valley. A wide land gets fewer: no sheet is so big that one could see more, and hanging up a new map must not
+/// cost a picture.
 fn feinheit(n: usize) -> f32 {
-    (1536. / n as f32).min(3.)
+    (1024. / n as f32).min(3.)
 }
 pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
     // With all its smaller sizes it takes a third more than by itself.
