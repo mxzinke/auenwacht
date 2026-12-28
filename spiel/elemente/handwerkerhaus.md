@@ -35,7 +35,7 @@ Die siebte Zahl zählt hier rund einen Meter tiefer als der Boden des Hauses. Ei
 ## Bewegung
 | Was | Wie | Dauer |
 |---|---|---|
-| Weben | Das Schiffchen geht achtmal hin und her. Unten wächst eine Bahn, ist sie fertig, rückt das Tuch hoch und die Rolle dreht mit | eine Bahn 5,5 s, das Hochrücken 0,8 s |
+| Weben | Das Schiffchen geht achtmal hin und her. Unten wächst eine Bahn, ist sie fertig, rückt das Tuch hoch und die Rolle dreht mit. Der Litzenstab geht bei jedem Wurf 6 cm vor oder zurück | eine Bahn 5,5 s, das Hochrücken 0,8 s |
 | Teppich | 32 Bahnen. Sichtbar sind die letzten zehn, davor das helle Vortuch | fünfmal 35 s, meist von mehreren Leuten |
 | Fertig | Abnehmen, unterm Arm ins Haus. An der Stange wechselt er, während sie drinnen ist | rund 10 s |
 | Nähen, Schustern | Hinsetzen, zweimal arbeiten, aufstehen | 52 und 48 s |
@@ -52,7 +52,7 @@ Still stehen Kettfäden, Webgewichte und alles auf dem Tisch.
 | Uhrzeit | Nur in der Arbeitszeit, nicht am Markttag. Nachts ist das Haus dunkel, dort wohnt niemand | |
 | Nachbarn | Kommt, wer im Umkreis von 48 m wohnt. Vor der Front wächst kein Obstbaum | vorn, hoch |
 
-Aufwand: 28482 Dreiecke nah, 3199 fern (vor dem Umbau 28283 und 2913), in Millisekunden nicht gemessen. Für den Webstuhl drei kleine Netze statt zwei, sie werden nur neu gebaut, wenn eine Bahn dazukommt. Keine Lampe, kein Durchgang dazu.
+Aufwand: 28482 Dreiecke nah, 3199 fern (vor dem Umbau 28283 und 2913), in Millisekunden nicht gemessen. Für den Webstuhl fünf kleine Netze statt zwei (Tuch, neue Bahn, Bahn unterm Baum, Rolle, Litzenstab), sie werden nur neu gebaut, wenn eine Bahn dazukommt. Keine Lampe, kein Durchgang dazu.
 
 Was hier geändert wurde und andere mit trifft:
 - `gedeckt()` in `zimmerei/src/lib.rs`: Eine Markise hält Schnee und Regen auch dann ab, wenn vor ihr ein Blumenkasten gebaut wurde. Vorher galt sie dann als Pflanze. Trifft alle Häuser mit Markise. Runde Dinge in der Ferne zählen als Ganzes.
@@ -64,7 +64,6 @@ Was hier geändert wurde und andere mit trifft:
 
 ## Offen
 - Teppich unterm Arm: Er ist immer rot-weiß-blau gestreift, egal welches Muster auf dem Stuhl war. Vorschlag: `Geraet::teppich` je Muster färben.
-- Webstuhl: Der Litzenstab steht still, während das Schiffchen läuft. Vorschlag: im Takt der Würfe 6 cm vor und zurück, `Webstuhl` kennt den Takt.
 - Teppich an der Stange: Er hängt auch nachts und im Regen draußen. Vorschlag: bei Regen hereinholen, dafür braucht jemand den Weg zur Stange.
 - Blumenkasten (gehört zu `fachwerk.rs`, trifft alle Häuser): Einige Blüten schweben über den Blättern, sie haben keinen Stiel.
 - Webstuhl ab 70 m: Nur Rahmen und Kette, das Tuch fehlt. In Spielhöhe (45 m) ist es da.
