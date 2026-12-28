@@ -111,7 +111,12 @@ impl Welt {
     }
     /// A fight, a fire, or the lord has a house in his hands: nobody comes with anything, and no clock runs.
     pub fn regie_ruht(&self) -> bool {
-        self.baut || self.alarm() || self.bauten.iter().any(|b| b.brand > 0.) || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb)
+        // One thing after the other: first the fire.
+        self.lehre() == Some(crate::einleitung::Lehre::Feuer)
+            || self.baut
+            || self.alarm()
+            || self.bauten.iter().any(|b| b.brand > 0.)
+            || self.banden.iter().any(|b| b.lager.is_none() && !b.dieb)
     }
     fn regie_seit(&self) -> f32 {
         self.takt.saturating_sub(self.regie.letzte) as f32 * SCHRITT

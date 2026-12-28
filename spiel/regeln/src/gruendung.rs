@@ -278,7 +278,7 @@ impl Welt {
                     ringe.iter().map(|&(r, w)| burg.welt([f[0] + (r + rand) * w.sin(), f[1] + (r + rand) * w.cos()])).map(|o| (o, (feuer[0] - o[0]).atan2(feuer[1] - o[1])));
                 let (o, d) = platz
                     .into_iter()
-                    .find(|&(o, d)| belegt.iter().all(|&b| getrennt((o, d, mass), b, GASSE)) && gut(o, mass[1] / 2.) && gang.iter().all(|&p| !drin((o, d, mass), p, 1.6)))?;
+                    .find(|&(o, d)| belegt.iter().all(|&b| getrennt((o, d, mass), b, GASSE)) && gut(o, mass[1] / 2.) && gang.iter().all(|&p| !drin((o, d, mass), p, 2.6)))?;
                 belegt.push((o, d, mass));
                 Some((o, d))
             };

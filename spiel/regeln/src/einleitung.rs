@@ -76,6 +76,16 @@ impl Lehre {
 const VON_ALLEIN: f64 = 60.;
 /// So long a step stands before the steward says a word about it, in real seconds at the plain pace.
 pub const GEDULD: f64 = 240.;
+pub fn geduld(l: Lehre) -> f64 {
+    match l {
+        // The word about winter is all there is to it.
+        Lehre::Winter => 0.,
+        // He says good morning at once, and in the very beginning nobody searches for long.
+        Lehre::Feuer => 3.,
+        Lehre::Holz | Lehre::Essen | Lehre::Haus => 30.,
+        _ => GEDULD,
+    }
+}
 /// So long a sentence that asks for nothing stays.
 const LESEZEIT: f64 = 25.;
 /// So long the jetty or the field may wait before the house is shown: at minute eight there shall be smoke from it.
@@ -158,9 +168,7 @@ impl Welt {
     /// Only what has been open for so long without a break counts: whoever has just answered somebody gets his time again.
     fn wendelin_wartet(&mut self) {
         let Some((g, l)) = self.gruendung.as_ref().and_then(|g| Some((g, g.lehren.dran?))) else { return };
-        // The word about winter is all there is to it.
-        let geduld = if l == Lehre::Winter { 0. } else { GEDULD };
-        if g.lehren.gesagt >> l as u8 & 1 == 0 && self.her(g.lehren.offen) >= geduld {
+        if g.lehren.gesagt >> l as u8 & 1 == 0 && self.her(g.lehren.offen) >= geduld(l) {
             let g = self.gruendung.as_mut().unwrap();
             g.lehren.gesagt |= 1 << l as u8;
             g.lehren.bemerkt = true;
