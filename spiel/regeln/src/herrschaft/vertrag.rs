@@ -162,6 +162,16 @@ impl Welt {
             }
         }
     }
+    /// Also used for letters which were already on their way when an older game was saved.
+    pub fn angebot_gesperrt(&self, nr: u8, was: Angebot) -> Option<&'static str> {
+        match was {
+            Angebot::Handel(..) if self.bindung_an_uns(nr).gesperrt => Some("Du hast den Handel mit diesem Haus gesperrt."),
+            Angebot::Heirat(_) if self.herrschaften.ehen.contains(&nr) => Some("Eure Häuser sind schon verwandt."),
+            Angebot::Heirat(_) if self.hochzeiten_frei() == 0 => Some("Du hast keine Hochzeit mehr frei."),
+            Angebot::Heirat(_) | Angebot::Handel(..) if self.herrschaft(nr).is_none_or(|h| h.vogtei.is_some()) => Some("Dieses Haus ist nicht mehr frei."),
+            _ => None,
+        }
+    }
     /// What comes of it as soon as somebody has said yes or no.
     pub(super) fn gilt(&mut self, von: Seite, an: Seite, was: Angebot, ja: bool) {
         let merkt = |w: &mut Welt, wer: Seite, ueber: Seite, t: Tat, mass: f32| {
@@ -251,7 +261,7 @@ impl Welt {
         } else {
             return;
         };
-        if wohin == Seite::Wir && (self.hochzeiten_frei() == 0 || self.herrschaften.ehen.contains(&kind)) {
+        if wohin == Seite::Wir && self.angebot_gesperrt(kind, Angebot::Heirat(mitgift)).is_some() {
             return;
         }
         if let Some(k) = self.herrschaft(kind).and_then(|h| h.heiratsfaehig()) {

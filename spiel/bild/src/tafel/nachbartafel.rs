@@ -201,7 +201,7 @@ impl Werk {
         let grund = if a.waechst() {
             format!("Halte 70 Beliebtheit und {} Taler. Das letzte Fest darf höchstens sieben Tage her sein.", a.taler)
         } else {
-            format!("Noch fehlt für den Anschluss von {}: {}.", w.name, fehlt.join(", "))
+            format!("Für den Anschluss von {} brauchst du noch {}.", w.name, fehlt.join(", "))
         };
         z.add_child(&self.knopf(baubild(Art::Wohnhaus), 32., false, &format!("Zum Weiler {}", w.name), Wunsch::Zeig(w.platz.ort)));
         z.add_child(&self.zahl(&w.name, 15, false, &grund));
@@ -240,7 +240,11 @@ impl Werk {
                 z.add_child(&knopf(Handel::Verkaufen, "ware", "taler", format!("{LAST} {} für {} Taler verkaufen", w.name(), w.wert() * LAST as i32)));
                 z.add_child(&knopf(Handel::Schenken, "grund", "dank", format!("{LAST} {} schenken", w.name())));
             }
-            z.add_child(&knopf(Handel::Sperren, "grund", "wortbruch", format!("Handel sperren. Du verlierst Ansehen. Ersatz kostet sie morgen bis zu {} Taler.", b.tage)));
+            let mut hinweis = String::from("Handel sperren. Du verlierst Ansehen.");
+            if b.tage > 0 {
+                hinweis.push_str(&format!(" Ersatz kostet sie morgen bis zu {} Taler.", b.tage));
+            }
+            z.add_child(&knopf(Handel::Sperren, "grund", "wortbruch", hinweis));
         }
         z
     }
@@ -299,7 +303,7 @@ impl Werk {
     pub(super) fn nachbartafel(&self, welt: &Welt, id: u32) -> Option<Gd<VBoxContainer>> {
         let (nr, _) = welt.fremder_bau(id)?;
         let h: &Herrschaft = welt.herrschaft(nr)?;
-        let mut t = self.stapel(6);
+        let mut t = self.stapel(4);
         // The arms, and the people behind them.
         let mut z = self.zeile(12);
         z.add_child(&self.bild(wappen::schild(wappen::von(&h.wappen), 88.), 88., &format!("Das Wappen von {}", h.name)));
@@ -358,6 +362,11 @@ impl Werk {
         if h.vogtei.is_none() && !h.besiegt {
             t.add_child(&self.hochzeitszeile(welt, nr));
             t.add_child(&self.handelszeile(welt, h));
+        }
+        for k in 0..welt.land.orte.weiler.len() {
+            if let Some(z) = self.weilerzeile(welt, k) {
+                t.add_child(&z);
+            }
         }
         // How strong, as far as one can see it from outside.
         let mut z = self.zeile(8);
@@ -421,11 +430,6 @@ impl Werk {
             z.add_child(&k);
         }
         t.add_child(&z);
-        for k in 0..welt.land.orte.weiler.len() {
-            if let Some(z) = self.weilerzeile(welt, k) {
-                t.add_child(&z);
-            }
-        }
         Some(t)
     }
 }

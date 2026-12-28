@@ -115,9 +115,8 @@ impl Welt {
             _ => 0,
         };
         if ja
-            && matches!(b.was, Angebot::Handel(..))
             && let Seite::Herr(nr) = b.von
-            && self.bindung_an_uns(nr).gesperrt
+            && self.angebot_gesperrt(nr, b.was).is_some()
         {
             return Err(Nein::Gesperrt);
         }
@@ -214,6 +213,7 @@ impl Welt {
         let b = self.herrschaften.boten[k].clone();
         let Seite::Herr(nr) = b.an else { return };
         let ja = self.bedenkt(nr, b.von, b.was) > 0.
+            && (b.von != Seite::Wir || self.angebot_gesperrt(nr, b.was).is_none())
             && !(b.von == Seite::Wir && self.taler < if let Angebot::Geschenk(t) | Angebot::Frieden(t) | Angebot::Heirat(t) = b.was { t } else { 0 });
         self.gilt(b.von, b.an, b.was, ja);
         self.bote_kehrt(b.id, Some(ja));
