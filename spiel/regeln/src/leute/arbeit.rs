@@ -12,6 +12,9 @@ const SPATENWEIT: f32 = 0.66;
 
 /// From so many on somebody has time for the yards.
 const VIELE: usize = 32;
+/// So many at one site, then the next one gets its share.
+const GENUG_AM_BAU: usize = 3;
+
 impl Welt {
     /// A day at the own workplace.
     pub(crate) fn werktag(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
@@ -332,7 +335,12 @@ impl Welt {
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
         // What came by itself takes what the lord's own sites leave.
-        let (selbst, haus): (Vec<_>, Vec<_>) = haus.partition(|b| b.selbst);
+        let (selbst, mut haus): (Vec<_>, Vec<_>) = haus.partition(|b| b.selbst);
+        // Where three are busy already, the next one goes to the younger site. Nobody waits for his first beam until the neighbour has a roof.
+        if haus.len() > 1 {
+            let dran = |t: &Tun, id: u32| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i) | Wirkung::Gib(Stelle::Bau(i), ..)) if *i == id);
+            haus.sort_by_cached_key(|b| self.leute.iter().filter(|x| x.plan.iter().any(|t| dran(t, b.id))).count() >= GENUG_AM_BAU);
+        }
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
         // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
