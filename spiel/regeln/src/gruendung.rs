@@ -325,7 +325,22 @@ impl Welt {
             w.buch.rein[ware as usize] += n as i64;
         }
         w.gestelle_pruefen();
-        w.austreten();
+        if w.land.raster.klein() {
+            w.austreten();
+            return w;
+        }
+        // The roads of a whole land meet on the square, and the wagon has come up from there to the camp. Nothing else is worn yet: a way to
+        // the castle would end in the grass where it is to stand.
+        if let Some(weg) = w.gruendung.as_ref().map(|g| g.feuer).and_then(|f| w.karte.suche(crate::hof::PLATZ, f)) {
+            for p in crate::strasse::gleichmaessig(&weg, 0.5) {
+                for d in [[0., 0.], [0.9, 0.], [-0.9, 0.], [0., 0.9], [0., -0.9]] {
+                    w.land.tritt([p[0] + d[0], p[1] + d[1]], 0.3);
+                }
+            }
+        }
+        w.gelaende_neu = true;
+        w.hof_geaendert();
+        w.karte_pruefen();
         w
     }
 }

@@ -295,6 +295,15 @@ impl Welt {
         self.herrschaften.liste[nr as usize].naechster_bote = tag + PAUSE + nr as u32 % 2;
         self.bote_neu(Seite::Herr(nr), Seite::Wir, was, strecke);
     }
+    /// For looking at it: this lord sends us somebody right now, who has most of the way behind him.
+    pub fn bote_kommt(&mut self, nr: u8, was: Angebot) -> bool {
+        let Some(mut strecke) = self.weg_zu(nr).filter(|w| w.len() > 1) else { return false };
+        strecke.reverse();
+        let ganz = laenge(&strecke);
+        self.bote_neu(Seite::Herr(nr), Seite::Wir, was, strecke);
+        self.herrschaften.boten.last_mut().unwrap().gelaufen = (ganz - 60.).max(0.);
+        true
+    }
     /// From a village of ours to us.
     pub(super) fn karren_schicken(&mut self, nr: u8, was: Angebot) {
         if let Some(mut strecke) = self.weg_zu(nr).filter(|w| w.len() > 1) {

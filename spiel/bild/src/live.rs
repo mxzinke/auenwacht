@@ -270,6 +270,28 @@ impl Spiel {
                     godot_print!("SPUR Mündungen {:.0?}", self.welt.land.laeufe.iter().filter_map(ende).collect::<Vec<_>>());
                 }
             }
+            // Another lord has something to say to us: bote NR geschenk|handel|frieden|bund|tribut|heirat, or forderung.
+            "bote" => {
+                use regeln::herrschaft::vertrag::Angebot as A;
+                let nr = zahl(1) as u8;
+                let was = match z.get(2).map(|s| s.as_str()).unwrap_or("bund") {
+                    "geschenk" => Some(A::Geschenk(12)),
+                    "handel" => Some(A::Handel(Ware::Tuch, 8, 40)),
+                    "frieden" => Some(A::Frieden(0)),
+                    "tribut" => Some(A::Tribut(9)),
+                    "heirat" => Some(A::Heirat(30)),
+                    "forderung" => None,
+                    _ => Some(A::Bund),
+                };
+                let Some(was) = was else {
+                    let gebiet = self.welt.land.gebiete.iter().position(|g| g.eigen);
+                    self.welt.herrschaften.forderung = Some(regeln::herrschaft::eroberung::Forderung { nr, taler: 25, gebiet, bis: self.welt.zeit + 900. });
+                    return true;
+                };
+                if !self.welt.bote_kommt(nr, was) {
+                    godot_print!("SPUR ERROR bote: von dort führt kein Weg her");
+                }
+            }
             // Somebody has been everywhere so many metres around the village: kunde 330
             "kunde" => {
                 use regeln::orte::Kenntnis;
