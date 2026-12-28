@@ -877,6 +877,10 @@ impl Welt {
     pub(crate) fn verkaufe(&mut self, id: u32, w: Ware, n: u16) -> u16 {
         let Some(i) = self.haendler.iter().position(|h| h.id == id && h.da) else { return 0 };
         let zahltag = w == self.schuldware && self.haendler[i].gast == Kornhaendler && self.zahltag();
+        // A load on the way is still ours. Paying a debt is not a sale.
+        if !zahltag && self.steuer.gesperrt[w as usize] {
+            return 0;
+        }
         let (mut ab, mut taler) = (0, 0);
         while ab < n {
             let preis = self.erloes(&self.haendler[i], w);
