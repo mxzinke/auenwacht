@@ -4,7 +4,6 @@
 //! the steward says one sentence about it, and never a second one. It ends with the first neighbour, an hour from the start.
 use crate::bauen::Art::{self, *};
 use crate::stunde::{STUNDE, WINKT};
-use crate::vorfall::Sache;
 use crate::welt::BEGINN;
 use crate::wunsch::{Anliegen, Stand as Wort};
 use crate::{Ort, Welt, abstand};
@@ -55,8 +54,8 @@ impl Lehre {
         Lehre::Burgplatz,
         Lehre::Dieb,
         Lehre::Stein,
-        Lehre::Zweites,
         Lehre::Saat,
+        Lehre::Zweites,
         Lehre::Tausch,
         Lehre::Turm,
         Lehre::Bote,
@@ -72,8 +71,6 @@ impl Lehre {
         matches!(self, Lehre::Vergabe | Lehre::Dach | Lehre::Dieb | Lehre::Tausch | Lehre::Turm | Lehre::Bote | Lehre::Winter)
     }
 }
-/// If nobody lights it, one of them does it himself, seconds after the start.
-const VON_ALLEIN: f64 = 60.;
 /// So long a step stands before the steward says a word about it, in real seconds at the plain pace.
 pub const GEDULD: f64 = 240.;
 pub fn geduld(l: Lehre) -> f64 {
@@ -88,9 +85,6 @@ pub fn geduld(l: Lehre) -> f64 {
 }
 /// So long a sentence that asks for nothing stays.
 const LESEZEIT: f64 = 25.;
-/// So long the jetty or the field may wait before the house is shown: at minute eight there shall be smoke from it.
-const ZUERST: f64 = 80.;
-
 /// Which of them are learned, and since when each has been open.
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub struct Lehren {
@@ -188,7 +182,7 @@ impl Welt {
             Lehre::Vergabe => self.hausfrage().map_or(vec![], |f| f.paar.into_iter().filter_map(|h| self.sprecher(h)).filter_map(wer).collect()),
             Lehre::Dach => self.dachbitte().and_then(wer).into_iter().collect(),
             Lehre::Dieb => self.leute.iter().filter(|m| self.gehoerter_dieb(m)).filter_map(|m| wer(m.id)).collect(),
-            Lehre::Tausch | Lehre::Bote => self.vorfall_offen().and_then(|v| wer(v.mensch)).into_iter().collect(),
+            Lehre::Tausch | Lehre::Bote => self.besucher(l).and_then(wer).into_iter().collect(),
             Lehre::Turm => self.burgturm().map_or(vec![], |t| hier(t.0)),
             Lehre::Steuer | Lehre::Winter => vec![],
         }
@@ -213,12 +207,13 @@ impl Welt {
             return false;
         }
         if dran == Some(Lehre::Feuer) || alle {
-            self.anzuenden();
+            g.angezuendet = true;
         }
         true
     }
     /// A village from before the village itself did the teaching: what is done is learned by itself, and switched off stays switched off.
     pub(crate) fn alte_lehren(&mut self) {
+        self.alte_baurechte();
         if let Some(g) = &mut self.gruendung
             && std::mem::take(&mut g.lehren.frueher) == u16::MAX
         {
@@ -254,7 +249,7 @@ impl Welt {
             Lehre::Holz => da(Forsthuette),
             Lehre::Essen => da(Uferhaus) || da(Bauernhof),
             Lehre::Haus => da(Wohnhaus),
-            Lehre::Vergabe => self.haushalte.iter().any(|h| h.haus.is_some()) || self.hausfrage().is_none() && g.lehren.seit(l).is_some(),
+            Lehre::Vergabe => self.haushalte.iter().any(|h| h.haus.is_some()),
             // Whoever says nothing has said nothing: the evening is over, and nobody is asked again.
             Lehre::Dach => self.dachbitte().is_none() && (g.lehren.seit(l).is_some() || self.tag() >= 2),
             Lehre::Burgplatz => self.burgbaustelle().is_some() || !self.lagerplatz(),
@@ -262,9 +257,9 @@ impl Welt {
             Lehre::Stein => da(Berghuette),
             Lehre::Zweites => da(Uferhaus) && da(Bauernhof) || self.her(BEGINN) > 1.5 * STUNDE,
             Lehre::Saat => da(Acker) || self.her(BEGINN) > 1.5 * STUNDE,
-            Lehre::Tausch => self.haendler_war_da() || self.tag() > 4,
+            Lehre::Tausch => self.haendler_war_da(),
             Lehre::Turm => !self.lagerplatz() || self.turm_seit().is_some_and(|t| self.zeit - t > 0.5 * crate::TAG as f64),
-            Lehre::Bote => self.bote_war_da() || self.tag() > 6,
+            Lehre::Bote => self.bote_war_da(),
             Lehre::Steuer => false,
             Lehre::Winter => self.jahreszeit() > 2 || alt(l),
         }
@@ -277,29 +272,25 @@ impl Welt {
         let hell = (5.8..19.).contains(&h);
         match l {
             Lehre::Feuer => true,
-            Lehre::Holz => kann(Lehre::Feuer),
+            Lehre::Holz => kann(Lehre::Feuer) && kann(Lehre::Haus) && !self.zimmern(),
             Lehre::Essen => kann(Lehre::Holz) && hell,
-            Lehre::Haus => kann(Lehre::Holz) && hell && (kann(Lehre::Essen) || g.lehren.seit(Lehre::Essen).is_some_and(|t| self.her(t) > ZUERST)),
+            Lehre::Haus => kann(Lehre::Feuer) && hell,
             Lehre::Vergabe => self.hausfrage().is_some(),
             Lehre::Dach => self.dachbitte().is_some(),
             Lehre::Burgplatz => tag >= 1 && hell && self.burg_naechstes() == Some(Burg),
             Lehre::Dieb => self.leute.iter().any(|m| self.gehoerter_dieb(m)),
-            Lehre::Stein => kann(Lehre::Burgplatz) && hell,
+            Lehre::Stein => self.erlaubt(Berghuette) && kann(Lehre::Essen) && hell,
             Lehre::Zweites => tag >= 1 && kann(Lehre::Stein) && hell,
             Lehre::Saat => hell && self.hat(Bauernhof),
-            Lehre::Tausch => self.vorfall_offen().is_some_and(|v| v.was == Sache::Tausch),
+            Lehre::Tausch => self.besucher(l).is_some(),
             Lehre::Turm => self.turm_seit().is_some(),
-            Lehre::Bote => self.vorfall_offen().is_some_and(|v| v.was == Sache::Nachbar),
+            Lehre::Bote => self.besucher(l).is_some(),
             Lehre::Steuer => g.lehren.seit(l).is_some(),
             Lehre::Winter => self.jahreszeit() == 2 && (6. ..12.).contains(&h),
         }
     }
     /// Once a second: what has happened is learned, and the next thing gets its turn.
     pub(crate) fn einleitung_sekunde(&mut self) {
-        let Some(g) = &self.gruendung else { return };
-        if !g.angezuendet && (self.her(BEGINN) > VON_ALLEIN || self.nacht()) {
-            self.anzuenden();
-        }
         let Some(g) = &self.gruendung else { return };
         if g.lehren.aus || Lehre::ALLE.into_iter().all(|l| g.lehren.kann(l)) {
             return;
@@ -325,7 +316,7 @@ impl Welt {
         }
         let orte = self.lehrorte(l);
         // Whoever has waved once does not come again.
-        let winkt = if erstmals { self.winker(l, &orte) } else { vec![] };
+        let winkt = if erstmals && l != Lehre::Haus { self.winker(l, &orte) } else { vec![] };
         let g = self.gruendung.as_mut().unwrap();
         (g.lehren.orte, g.lehren.winkt) = (orte, winkt.clone());
         for (id, ..) in winkt {
@@ -348,7 +339,7 @@ impl Welt {
     }
     /// The nearest place before the gate where this house may stand, and where it is of use.
     fn guter_platz(&self, art: Art) -> Option<Ort> {
-        let tor = self.bauten[0].welt([0., 22.]);
+        let tor = if art == Wohnhaus { self.karren().map_or(self.beim_herrn(), |k| k.ort) } else { self.bauten[0].welt([0., 22.]) };
         let baum = |o: Ort| self.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 14.).count();
         let weit = if matches!(art, Berghuette | Uferhaus) { 2600 } else { 1400 };
         let sucht = |streng: bool| {
@@ -356,13 +347,14 @@ impl Welt {
                 .map(|k| (k as f32 * 2.399, 8. + (k as f32).sqrt() * 2.1))
                 .map(|(w, r)| [tor[0] + r * w.sin(), tor[1] + r * w.cos()])
                 .filter(|&o| art != Forsthuette || baum(o) > 8)
+                .filter(|&o| art != Wohnhaus || !streng || !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, o) < 6.8))
                 .find(|&o| {
                     let dreht = |k: i32| k as f32 * std::f32::consts::FRAC_PI_4;
                     // A hut in the hills is there for the quarry beside it.
-                    (0..4).map(dreht).any(|d| self.grund_passt(art, o, d).is_ok() && (!streng || self.taugt(art, o, d, Steinbruch)))
+                    (0..4).map(dreht).any(|d| self.grund_passt(art, o, d).is_ok() && (!streng || art != Berghuette || self.taugt(art, o, d, Steinbruch)))
                 })
         };
-        if art == Berghuette { sucht(true).or_else(|| sucht(false)) } else { sucht(false) }
+        if matches!(art, Berghuette | Wohnhaus) { sucht(true).or_else(|| sucht(false)) } else { sucht(false) }
     }
     /// Who waves for it: one with free hands, at the place itself. For the house one of each family stands before it.
     fn winker(&self, l: Lehre, orte: &[(Art, Ort)]) -> Vec<(u32, Ort, Ort)> {
@@ -383,7 +375,11 @@ impl Welt {
                 // On the side of the village, not in the middle of what is to be built.
                 let d = abstand(z, dorf).max(1.);
                 let ort = frei([z[0] + (dorf[0] - z[0]) / d * 5., z[1] + (dorf[1] - z[1]) / d * 5.])?;
-                let id = self.helfer(ort, &weg).into_iter().find(|id| self.wer(*id).is_some_and(|m| m.traegt.is_none()))?;
+                let id = self.helfer(ort, &weg).into_iter().find(|id| {
+                    self.wer(*id).is_some_and(|m| {
+                        m.traegt.is_none() && !m.plan.iter().any(|t| matches!(t, crate::leute::Tun::Tu(crate::leute::Haltung::Jubeln | crate::leute::Haltung::OhrenZu, _, _)))
+                    })
+                })?;
                 weg.push(id);
                 Some((id, ort, dorf))
             })

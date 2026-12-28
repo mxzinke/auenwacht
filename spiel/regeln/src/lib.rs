@@ -24,6 +24,7 @@ pub mod fest;
 pub mod festbau;
 pub mod festzeit;
 pub mod folgt;
+pub mod freischalten;
 mod fuhre;
 pub mod gasthaus;
 pub mod gebiet;

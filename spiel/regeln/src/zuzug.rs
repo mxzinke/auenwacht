@@ -31,6 +31,21 @@ impl Haelt {
     }
 }
 impl Welt {
+    pub(crate) fn zuzug_am_feuer(&mut self) -> bool {
+        if self.zuzug_haelt().is_some() || self.steuer_schreckt() <= 0. || self.einwohner() == 0 || !self.platz_am_feuer() && self.leere_haeuser() == 0 {
+            return false;
+        }
+        let von = self.am_weg(self.beim_herrn(), 20.);
+        if self.leute.iter().any(|m| m.rolle == crate::leute::Rolle::Fremder && (self.reitet(m.id) || m.fuhre != crate::leute::Fuhre::Hand) && crate::abstand(m.ort, von) < 5.) {
+            return false;
+        }
+        let id = self.familie(4, None, Some(von));
+        self.herren.siedler = self.herren.siedler.saturating_sub(1);
+        let name = self.haushalt(id).unwrap().name.clone();
+        self.melde(crate::welt::Was::Zuzug(name, 4), von);
+        self.freischalten();
+        true
+    }
     /// Loads of food there are for every family, and how many strangers want to see before they come.
     pub fn essen_je_familie(&self) -> (f32, f32) {
         let essen: u32 = self.bauten.iter().map(|b| b.lager.essen() as u32).sum();
@@ -69,6 +84,6 @@ impl Welt {
         self.zuzug_haelt().map(|h| h.grund())
     }
     pub fn leere_haeuser(&self) -> usize {
-        self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count()
+        self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.vergabefrei_halten(b.id) && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).count()
     }
 }

@@ -36,7 +36,9 @@ impl Welt {
                 && x.hoch <= 0.
                 && x.tot.is_none()
                 && zaehlt(x)
-                && (x.drin.is_none() && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_))) && trifft(x.ort, 0.72)
+                && (x.drin.is_none()
+                    && !matches!(x.plan.front(), Some(Tun::Geh(_) | Tun::Renn(_)))
+                    && trifft(x.ort, if x.rolle == Rolle::Fremder && self.reitet(x.id) { 1.8 } else { 0.72 })
                     || x.fuhre != Fuhre::Hand && x.tempo <= 0. && umriss(x).any(|(o, r)| trifft(o, 0.72f32.max(r + 0.25)))
                     || x.plan.iter().any(|t| matches!(t,Tun::Geh(z)|Tun::Renn(z) if trifft(*z, 0.72))))
         })

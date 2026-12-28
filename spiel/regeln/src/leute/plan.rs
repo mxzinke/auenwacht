@@ -180,7 +180,7 @@ impl Welt {
         match m.rolle {
             Rolle::Haendler(id) => return self.haendler_plan(m, id),
             Rolle::Raeuber(id) => return self.raeuber_plan(m, id),
-            Rolle::Fremder => return self.fremder_plan(m),
+            Rolle::Fremder => return self.gast_am_feuer(m).unwrap_or_else(|| self.fremder_plan(m)),
             Rolle::Nachbar(h) => return self.nachbar_plan(m, h),
             Rolle::Dorf => {}
         }

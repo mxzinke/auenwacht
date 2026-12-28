@@ -290,7 +290,9 @@ impl Welt {
         if let Some(q) = g.quelle {
             return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
         }
-        g.wege.get(k as usize).is_some_and(|w| w.taler <= self.taler.max(0) && w.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32))
+        g.wege.get(k as usize).is_some_and(|w| {
+            w.taler <= self.taler.max(0) && w.ware.is_none_or(|(w, n)| if g.was == crate::stunde::KRAEMER { self.verkaufbar(w, n) } else { self.bestand(w) >= n as u32 })
+        })
     }
     pub(crate) fn richte(&mut self, id: u32, k: u8) -> bool {
         let Some(i) = self.regie.offen.iter().position(|g| g.id == id) else { return false };
@@ -309,6 +311,9 @@ impl Welt {
             self.nimm_irgendwo(w, n);
         }
         self.folgen_tragen(&g, &w.folgen);
+        if matches!(g.was, crate::stunde::KRAEMER | crate::stunde::GRUSS) {
+            self.gast_verabschieden(&g, k);
+        }
         self.beschlossen(&g, Some(k));
         true
     }

@@ -66,7 +66,7 @@ impl Welt {
         // First of all the castle itself, in place of the camp, as soon as one family has a roof.
         if self.lagerplatz() {
             let wohnt = self.haushalte.iter().any(|h| h.haus.is_some());
-            return ((wohnt || self.rang >= crate::wunsch::Rang::Hofdorf) && self.burgbaustelle().is_none()).then_some(Burg);
+            return (self.bau_frei(Burg) && (wohnt || self.rang >= crate::wunsch::Rang::Hofdorf) && self.burgbaustelle().is_none()).then_some(Burg);
         }
         let stufe = self.bauten[0].stufe as usize;
         let art = *Art::BURG.get(stufe)?;
@@ -140,6 +140,9 @@ impl Welt {
         b.am_hang = art.am_hang() && self.gefaelle(&b) > KRUMM;
         b.dach = b.dachplan();
         self.bauten.push(b);
+        if art == Wohnhaus && !fertig {
+            self.erster_bau(id);
+        }
         if eben {
             self.ebne(id, 1.);
         } else if hang && self.bauten.last().is_some_and(|b| b.am_hang) {

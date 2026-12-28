@@ -1072,12 +1072,17 @@ impl Welt {
     }
     /// Families without a roof move into finished houses.
     pub(crate) fn einziehen(&mut self) {
-        let leer: Vec<u32> = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig() && !self.haushalte.iter().any(|h| h.haus == Some(b.id))).map(|b| b.id).collect();
+        let leer: Vec<u32> = self
+            .bauten
+            .iter()
+            .filter(|b| b.art == Wohnhaus && b.fertig() && !self.vergabefrei_halten(b.id) && !self.haushalte.iter().any(|h| h.haus == Some(b.id)))
+            .map(|b| b.id)
+            .collect();
         // Whoever has the lord's word for a roof goes first, then whoever has waited longest.
         let wort: Vec<u32> = self.bitten.iter().filter(|b| b.was == crate::wunsch::Anliegen::Dach && b.stand == crate::wunsch::Stand::Versprochen).map(|b| b.haushalt).collect();
         for haus in leer {
             let Some(i) = (0..self.haushalte.len())
-                .filter(|&i| self.haushalte[i].sucht_dach() && !self.nur_kinder(self.haushalte[i].id))
+                .filter(|&i| self.haushalte[i].sucht_dach() && !self.wartet_auf_haus(self.haushalte[i].id) && !self.nur_kinder(self.haushalte[i].id))
                 .min_by_key(|&i| (self.vergeben_an(haus) != Some(self.haushalte[i].id), !wort.contains(&self.haushalte[i].id), self.haushalte[i].seit))
             else {
                 break;
@@ -1149,6 +1154,9 @@ impl Welt {
         kommt(t) && !(ab..t).any(kommt)
     }
     fn platz_fuer_zuzug(&self) -> usize {
+        if self.erster_zug_unterwegs() {
+            return 0;
+        }
         // The crowd comes along with a wagon, once in so many days. One family finds its way on any day,
         // to a small village one in the morning and one in the afternoon.
         let klein = self.klein();
@@ -1197,7 +1205,7 @@ impl Welt {
         self.herren.siedler = self.herren.siedler.saturating_sub(n as u32);
         for _ in 0..n {
             let k = 3 + self.zufall.unter(3);
-            self.familie_kommt(k);
+            self.familie_kommt(self.koepfe_am_feuer(k));
         }
     }
     pub fn familie_kommt(&mut self, koepfe: usize) {
@@ -1205,6 +1213,7 @@ impl Welt {
         let id = self.familie(koepfe, None, Some(von));
         let name = self.haushalt(id).unwrap().name.clone();
         self.melde(Was::Zuzug(name, koepfe as u32), von);
+        self.freischalten();
     }
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {

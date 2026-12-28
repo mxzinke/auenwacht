@@ -1,9 +1,13 @@
 //! What happens in the first hour of a village that begins with a cart, whether anybody is being taught or not: two families
 //! want the one house, somebody rustles at the cart in the second night, a stranger halts at the fire with an offer, the first
-//! tower of the castle stands, and a neighbour sends word. Every one of these can be left alone: then only the chance is gone.
+//! tower of the castle stands, and a neighbour sends word. The first house and the two visitors wait for the player.
 use crate::bauen::Art::*;
+use crate::einleitung::Lehre;
+use crate::gelegenheit::{Drang, Fall, Folge, Gelegenheit, Weg as Wahl};
 use crate::gruendung::Gruendung;
+use crate::herren::Herr;
 use crate::lagerstapel::{ZELT, von};
+use crate::leute::{Fuhre, Rolle, Wer};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::vorfall::{Sache, Vorfall};
 use crate::welt::{BEGINN, Was};
@@ -49,6 +53,8 @@ pub enum Tat {
 #[derive(Clone, Default, Debug, Serialize, Deserialize)]
 pub struct Stunde {
     haus: Option<Hausfrage>,
+    #[serde(default)]
+    anfang: Option<Anfang>,
     /// Since when the first tower of the castle stands.
     turm: Option<f64>,
     dieb: bool,
@@ -57,6 +63,26 @@ pub struct Stunde {
     geschichten: u8,
     taten: Vec<(u32, Tat, Ort)>,
 }
+/// No rewards are inferred from the current buildings. Removing the first site,
+/// switching the hints off and loading a save all leave its number intact.
+#[derive(Clone, Default, Debug, Serialize, Deserialize)]
+#[serde(default)]
+struct Anfang {
+    zuschnitt: Option<u32>,
+    gast: Option<(u32, Ort)>,
+    reiter: Option<(u32, Herr)>,
+    ab: u64,
+    angekommen: Option<f64>,
+    wiederkehr: Option<u32>,
+}
+impl Stunde {
+    pub(crate) fn neu() -> Self {
+        Self { anfang: Some(Anfang::default()), ..Self::default() }
+    }
+}
+pub const KRAEMER: Fall = Fall::Einleitung(0);
+pub const GRUSS: Fall = Fall::Einleitung(1);
+
 impl Welt {
     /// The first hour of a village that began with a cart.
     pub fn erste_stunde(&self) -> bool {
@@ -87,6 +113,7 @@ impl Welt {
         if self.gruendung.is_none() {
             return;
         }
+        self.freischalten();
         self.hausfrage_stellen();
         self.turm_steht();
         self.besuch();
@@ -94,18 +121,82 @@ impl Welt {
 
     // Who gets the house
 
-    /// Two families want the same house, and nobody has said yet whose it is.
-    pub fn hausfrage(&self) -> Option<Hausfrage> {
+    fn anfang(&self) -> Option<&Anfang> {
+        self.erstes()?.anfang.as_ref()
+    }
+    fn anfang_mut(&mut self) -> Option<&mut Anfang> {
+        self.erstes_mut()?.anfang.as_mut()
+    }
+    pub(crate) fn zugeschnitten(&self, id: u32) -> bool {
+        self.anfang().is_some_and(|a| a.zuschnitt == Some(id))
+    }
+    pub(crate) fn zimmern(&self) -> bool {
+        self.anfang().and_then(|a| self.bau(a.zuschnitt?)).is_some_and(|b| !b.fertig() && !b.abriss)
+    }
+    pub(crate) fn erster_bau(&mut self, id: u32) {
+        let Some(a) = self.anfang_mut().filter(|a| a.zuschnitt.is_none()) else { return };
+        a.zuschnitt = Some(id);
+        if self.alarm() || !self.lagerplatz() || self.bauten.iter().any(|b| b.brand > 0.) {
+            return;
+        }
+        // They lift the prefitted roof trusses from the ground with the walls.
+        // Leave the ladder plan in the save so loading it cannot add another roof job.
+        if let Some(d) = self.bau_mut(id).and_then(|b| b.dach.as_mut()) {
+            (d.von, d.bis) = (1., 1.);
+        }
+        // The beams are cut and tied in pairs. Four hands carry the four bundles
+        // from the cart in one trip, the others dig. Normal claims and losses apply.
+        let karren = self.bauten[0].id;
+        let ort = self.bauten[0].tuer();
+        let mut lasten = [(Stamm, 2), (Bretter, 3), (Stamm, 2), (Bretter, 3)].into_iter();
+        for wer in self.helfer(ort, &[]) {
+            let mut plan = VecDeque::new();
+            if let Some((w, n)) = lasten.next()
+                && self.uebrig(&self.bauten[0], w) >= n
+            {
+                self.hole(&mut plan, crate::welt::Stelle::Bau(karren), self.griff(&self.bauten[0], w).0, w, n);
+                // Hurry to the cart empty-handed, carry the load at a walk.
+                if let Some(&Tun::Geh(z)) = plan.front() {
+                    plan[0] = Tun::Renn(z);
+                }
+                // Carry each bundle to the stretch of wall where it goes. Otherwise
+                // all four wait at the door, then walk around the house a second time.
+                let hier = Mensch { id: wer, ort: self.griff(&self.bauten[0], w).0, ..Default::default() };
+                if self.bau(id).is_some_and(|b| self.baue(&hier, b, &mut plan, Wirkung::Bauen(id))) {
+                    let ablegen = Tun::Tu(Haltung::Ablegen, crate::leute::zeit_fuer(w), Wirkung::Gib(crate::welt::Stelle::Bau(id), w, n));
+                    plan.insert(plan.len() - 1, ablegen);
+                    if let Some(Tun::Tu(h, dauer, Wirkung::Bauen(_))) = plan.back_mut() {
+                        // Stay through the last beam. As usual the job ends early
+                        // if they run out of material or the house is finished.
+                        (*h, *dauer) = (Haltung::Haemmern, 48.);
+                    }
+                } else {
+                    self.bringe(&mut plan, id, w, n);
+                }
+            }
+            self.rufe(wer, plan.into());
+        }
+    }
+    fn anwaerter(&self) -> Option<Hausfrage> {
         let f = self.erstes()?.haus.filter(|f| f.wer.is_none())?;
-        let ohne = |h: u32| self.haushalt(h).is_some_and(|h| h.haus.is_none() && !h.koffer);
+        let ohne = |h: u32| self.haushalt(h).is_some_and(|h| h.haus.is_none() && !h.koffer && !self.nur_kinder(h.id));
         (self.bau(f.haus).is_some_and(|b| !b.abriss) && f.paar.iter().all(|&h| ohne(h))).then_some(f)
+    }
+    pub fn hausfrage(&self) -> Option<Hausfrage> {
+        self.anwaerter().filter(|f| self.bau(f.haus).is_some_and(|b| b.fertig()))
+    }
+    pub(crate) fn vergabefrei_halten(&self, haus: u32) -> bool {
+        self.anwaerter().is_some_and(|f| f.haus == haus)
+    }
+    pub(crate) fn wartet_auf_haus(&self, h: u32) -> bool {
+        self.anwaerter().is_some_and(|f| f.paar.contains(&h))
     }
     /// To whom this house was promised.
     pub(crate) fn vergeben_an(&self, haus: u32) -> Option<u32> {
         self.erstes()?.haus.filter(|f| f.haus == haus)?.wer
     }
     fn hausfrage_stellen(&mut self) {
-        if !self.lagerplatz() || self.erstes().is_none_or(|s| s.haus.is_some_and(|f| self.bau(f.haus).is_some())) {
+        if !self.lagerplatz() || self.erstes().is_none_or(|s| s.haus.is_some_and(|f| f.wer.is_some() || self.bau(f.haus).is_some())) {
             return;
         }
         let Some(haus) = self.bauten.iter().find(|b| b.art == Wohnhaus && !b.fertig() && !b.abriss).map(|b| b.id) else { return };
@@ -118,12 +209,31 @@ impl Welt {
         self.anlass();
         self.erstes_mut().unwrap().haus = Some(Hausfrage { haus, paar: [a, b], wer: None });
     }
-    /// This family gets it. The other one is not angry, but it wants to be near: it moves its tent beside the house.
+    /// Only the two speakers show their household's reaction, until the trader sets out.
+    pub fn einzug_freut(&self, m: &Mensch) -> Option<bool> {
+        let s = self.erstes()?;
+        let f = s.haus?;
+        let wer = f.wer?;
+        (!s.tausch && self.takt < s.anfang.as_ref()?.ab && f.paar.contains(&m.haushalt) && self.sprecher(m.haushalt) == Some(m.id)).then_some(wer == m.haushalt)
+    }
+    /// One family moves in. The other moves its tent beside the house.
     pub(crate) fn vergib(&mut self, haushalt: u32) -> bool {
         let Some(f) = self.hausfrage().filter(|f| f.paar.contains(&haushalt)) else { return false };
         let andere = if f.paar[0] == haushalt { f.paar[1] } else { f.paar[0] };
         self.erstes_mut().unwrap().haus = Some(Hausfrage { wer: Some(haushalt), ..f });
         self.danke(haushalt, 0.5);
+        self.danke(andere, -0.55);
+        self.einziehen();
+        self.zelte_pruefen();
+        let jetzt = self.takt;
+        if let Some(a) = self.anfang_mut() {
+            a.ab = jetzt + 80;
+        }
+        for (h, haltung) in [(haushalt, Haltung::Jubeln), (andere, Haltung::OhrenZu)] {
+            if let Some(id) = self.sprecher(h) {
+                self.rufe(id, vec![Tun::Tu(haltung, 4., Wirkung::Nichts), Tun::Tu(if h == andere { Haltung::Trauern } else { Haltung::Winken }, 3., Wirkung::Nichts)]);
+            }
+        }
         let ort = self.bau(f.haus).map_or([0.; 2], |b| b.tuer());
         self.merke_entschieden(Tat::Haus, ort);
         if let Some(o) = self.zelt_neben(andere, f.haus) {
@@ -171,13 +281,14 @@ impl Welt {
         }
         let offen = |arten: &[crate::Art]| self.bauten.iter().find(|b| arten.contains(&b.art) && !b.fertig() && !b.abriss).map(|b| b.id);
         let haeuser = self.bauten.iter().filter(|b| b.art == Wohnhaus && b.fertig()).count();
-        let turm = || self.burgbaustelle().filter(|_| self.tag() >= 2 && self.turm_seit().is_none()).map(|b| b.id);
+        let turm = || self.burgbaustelle().filter(|_| self.tag() >= 2 && (self.turm_seit().is_none() || self.hat(Steinbruch))).map(|b| b.id);
         let wenn = |ja: bool, arten: &[crate::Art]| if ja { offen(arten) } else { None };
         wenn(haeuser == 0, &[Wohnhaus])
             .or_else(|| offen(&[Forsthuette, Holzfaeller, Saege]))
-            // The field feeds nobody before autumn, the jetty does so the next day.
+            // Finish the first food supply the player chose. A later jetty
+            // must not take all the boards before the field is sown.
+            .or_else(|| wenn(!self.hat(Fischer) && !self.hat(Acker), &[Uferhaus, Fischer, Bauernhof, Acker]))
             .or_else(|| wenn(!self.hat(Fischer), &[Uferhaus, Fischer]))
-            .or_else(|| wenn(!self.hat(Fischer) && !self.hat(Acker), &[Bauernhof, Acker]))
             .or_else(|| wenn(haeuser == 1, &[Wohnhaus]))
             .or_else(turm)
     }
@@ -240,8 +351,168 @@ impl Welt {
     pub(crate) fn dieb_war_da(&self) -> bool {
         self.erstes().is_some_and(|s| s.dieb) && !self.leute.iter().any(|m| self.ist_dieb(m)) && self.vorhaben.is_none()
     }
+    pub(crate) fn besucher(&self, l: Lehre) -> Option<u32> {
+        let (fall, sache) = if l == Lehre::Tausch { (KRAEMER, Sache::Tausch) } else { (GRUSS, Sache::Nachbar) };
+        self.gelegenheiten().iter().find(|g| g.was == fall).map(|g| g.mensch).or_else(|| self.vorfall_offen().filter(|v| v.was == sache).map(|v| v.mensch))
+    }
+    pub fn vom_dorf_gehoert(&self, zeit: f64) -> bool {
+        self.anfang().is_some_and(|a| a.angekommen == Some(zeit))
+    }
+    pub(crate) fn erster_zug_unterwegs(&self) -> bool {
+        self.tag() == 0 && self.stunde() < 9. && self.anfang().is_some() && !self.ohne_vorfaelle
+    }
+    // The fourth tent fills the camp to sixteen. Otherwise a single missing
+    // person can put the first watchtower off for another two days.
+    pub(crate) fn koepfe_am_feuer(&self, k: usize) -> usize {
+        if self.tag() == 0 && self.einwohner() == 12 && self.anfang().is_some_and(|a| a.angekommen.is_some()) { k.max(4) } else { k }
+    }
+    pub fn reitet(&self, wer: u32) -> bool {
+        self.anfang().and_then(|a| a.reiter).is_some_and(|(id, _)| id == wer)
+    }
+    /// The last bend in the road leading to the camp.
+    pub(crate) fn am_weg(&self, ziel: Ort, meter: f32) -> Ort {
+        self.karte.suche(ziel, self.eingang()).filter(|p| p.len() > 1).and_then(|p| self.karte.nah_ort(crate::strasse::punkt(&p, meter).0)).unwrap_or_else(|| self.eingang())
+    }
+    pub(crate) fn gast_am_feuer(&self, m: &Mensch) -> Option<VecDeque<Tun>> {
+        let a = self.anfang()?;
+        if self.reitet(m.id) && a.gast.is_none() {
+            return Some(VecDeque::from([Tun::Renn(self.eingang()), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]));
+        }
+        let (_, ort) = a.gast.filter(|g| g.0 == m.id)?;
+        let mut p = VecDeque::new();
+        if abstand(m.ort, ort) > 1.2 {
+            p.push_back(if self.reitet(m.id) { Tun::Renn(ort) } else { Tun::Geh(ort) });
+        }
+        p.push_back(Tun::Schau(self.beim_herrn()));
+        p.push_back(Tun::Tu(Haltung::Stehen, 3., Wirkung::Nichts));
+        Some(p)
+    }
+    fn gastplatz(&self, bote: bool) -> Ort {
+        // The cart is pushed, so the space in front of its owner belongs to it.
+        // Leave the seats on the inner ring free, including the ends of the logs.
+        for k in 0..16 {
+            let Some((o, f)) = self.wartet_am_feuer(k + if bote { 10 } else { 6 }) else { break };
+            let r = if bote { 5.6 } else { 6.5 };
+            let d = abstand(o, f).max(0.01);
+            let platz = |t: f32| [f[0] + (o[0] - f[0]) * t / d, f[1] + (o[1] - f[1]) * t / d];
+            if [r - 1., r, r + 1.].into_iter().map(platz).all(|p| self.karte.frei(p) && self.frei_fuer(0, p) && !self.im_lager(p)) {
+                return platz(r);
+            }
+        }
+        self.vor_der_burg(0.8).0
+    }
+    fn erstbesuch(&mut self) {
+        let Some(s) = self.erstes() else { return };
+        let Some(a) = s.anfang.as_ref() else { return };
+        if a.angekommen.is_some()
+            || self.ohne_vorfaelle
+            || self.takt < a.ab
+            || self.baut
+            || self.alarm()
+            || self.bauten.iter().any(|b| b.brand > 0.)
+            || self.banden.iter().any(|b| b.lager.is_none())
+            || !self.gruendung.as_ref().is_some_and(|g| g.angezuendet)
+            || self.anwaerter().is_some()
+            || !self.haushalte.iter().any(|h| h.haus.is_some())
+        {
+            return;
+        }
+        if a.gast.is_none() && !(5.7..20.).contains(&self.stunde()) {
+            return;
+        }
+        if s.bote {
+            if self.zuzug_am_feuer() {
+                self.anfang_mut().unwrap().angekommen = Some(self.zeit);
+            }
+            return;
+        }
+        let bote = s.tausch;
+        let fall = if bote { GRUSS } else { KRAEMER };
+        if let Some((id, ziel)) = a.gast {
+            let Some(m) = self.wer(id).filter(|m| !m.fort && m.tot.is_none()) else {
+                self.frage_zurueck(fall);
+                self.anfang_mut().unwrap().gast = None;
+                return;
+            };
+            if abstand(m.ort, ziel) > 2. || self.gelegenheit_von(id).is_some() || !self.frage_passt(false) || self.vorfall.is_some() {
+                return;
+            }
+            let mut g = Gelegenheit::neu(fall, id).bei(m.ort).drang(Drang::Jetzt);
+            if let Some((_, herr)) = a.reiter.filter(|_| bote) {
+                g.namen = format!("{}|{}", m.name, self.herr_haus(herr));
+                g.wege = (0..3).map(|k| Wahl::neu(&[Folge::Eigen(k)])).collect();
+            } else {
+                // A sale, not a gift. Check the unclaimed stock again when the player agrees.
+                let ware = [Stamm, Kohl, Brennholz, Fisch, Korn].into_iter().find(|&w| self.verkaufbar(w, 2)).unwrap_or(Stamm);
+                let preis = 2 * ware.wert();
+                g.namen = format!("{}||{}|2|{preis}|", m.name, ware as u8);
+                g.wege = vec![Wahl::neu(&[Folge::Taler(preis)]).gibt(ware, 2), Wahl::default()];
+            }
+            self.regie_zeigt(g);
+        } else if self.vorfall.is_none() && self.frage_passt(false) {
+            let ziel = self.gastplatz(bote);
+            let von = self.am_weg(ziel, if bote { 26. } else { 12. });
+            let id = self.mensch(if bote { "Bote" } else { "Krämer Knut" }, Wer::Mann, 0, Rolle::Fremder, von, if bote { 200 } else { 210 });
+            if bote {
+                let herr = self.herren_da().into_iter().find(|&h| !self.echte_nachbarn() || !self.feindlich(h as u8)).unwrap_or(Herr::Kuno);
+                self.anfang_mut().unwrap().reiter = Some((id, herr));
+            } else {
+                self.leute.last_mut().unwrap().fuhre = Fuhre::Karre;
+            }
+            self.anfang_mut().unwrap().gast = Some((id, ziel));
+        }
+    }
+    pub(crate) fn verkaufbar(&self, w: Ware, n: u16) -> bool {
+        self.bauten.iter().filter(|b| b.fertig() && b.art.lager()).map(|b| self.uebrig(b, w) as u32).sum::<u32>() >= n as u32
+    }
+    pub(crate) fn gast_verabschieden(&mut self, g: &Gelegenheit, weg: u8) {
+        let Some(a) = self.anfang().filter(|a| a.gast.is_some_and(|x| x.0 == g.mensch)) else { return };
+        let bote = g.was == GRUSS;
+        if let Some((_, herr)) = a.reiter.filter(|_| bote) {
+            if self.echte_nachbarn() {
+                use crate::herrschaft::{Seite, gedaechtnis::Tat};
+                let (tat, mass) = [(Tat::Wort, 2.), (Tat::Wort, 1.), (Tat::Drohung, 1.)][weg as usize];
+                self.tat_merken(herr as u8, Seite::Wir, tat, mass);
+            } else {
+                self.gunst(herr, [2, 1, -1][weg as usize]);
+            }
+        } else if weg == 0 {
+            self.merke_entschieden(Tat::Getauscht, g.ort);
+            self.anfang_mut().unwrap().wiederkehr = Some(self.tag() + 1);
+        }
+        let ab = self.takt + if bote { 215 } else { 90 };
+        let s = self.erstes_mut().unwrap();
+        if bote {
+            s.bote = true;
+        } else {
+            s.tausch = true;
+        }
+        let a = s.anfang.as_mut().unwrap();
+        (a.ab, a.gast) = (ab, None);
+    }
+
     /// The trader at the fire on the third day, and the neighbour's messenger at the end of the hour.
     fn besuch(&mut self) {
+        if let Some(a) = self.anfang() {
+            if a.angekommen.is_none() {
+                return self.erstbesuch();
+            }
+            // A good sale today brings the same dealer back with goods to barter
+            // tomorrow. He does not cut across an unfinished conversation.
+            if a.wiederkehr.is_some_and(|tag| self.tag() >= tag)
+                && self.takt % 50 == 0
+                && (7.0..16.).contains(&self.stunde())
+                && !self.ohne_vorfaelle
+                && !self.regie_ruht()
+                && self.vorfall.is_none()
+                && self.frage_passt(false)
+                && self.tauschangebot().is_some()
+                && self.beginne(Sache::Tausch)
+            {
+                self.anfang_mut().unwrap().wiederkehr = None;
+            }
+            return;
+        }
         let (tag, h) = (self.tag(), self.stunde());
         if tag < 2 || self.ohne_vorfaelle || self.vorfall.is_some() || self.banden.iter().any(|b| b.lager.is_none()) || !(self.takt / 10).is_multiple_of(5) {
             return;
@@ -263,7 +534,13 @@ impl Welt {
         self.erstes().is_some_and(|s| s.bote) && self.vorfall.as_ref().is_none_or(|v| v.was != Sache::Nachbar)
     }
     /// In the first hour only stories that go on another day, few of them, and none while somebody is due.
+    pub(crate) fn besuch_hat_vorrang(&self) -> bool {
+        self.anfang().is_some_and(|a| a.angekommen.is_none() && (self.her(BEGINN) < 300. || a.gast.is_some()))
+    }
     pub(crate) fn passt_in_die_stunde(&self, s: Sache) -> bool {
+        if self.besuch_hat_vorrang() {
+            return false;
+        }
         if !self.erste_stunde() {
             return true;
         }
@@ -372,10 +649,10 @@ mod tests {
                 .map(|(a, r)| [tor[0] + r * a.sin(), tor[1] + r * a.cos()])
                 .find(|&o| w.pruefe(Wohnhaus, o, 0.4).is_ok());
             let haus = w.setze(Wohnhaus, platz.unwrap(), 0.4, None, false);
-            for _ in 0..30 {
+            while w.hausfrage().is_none() && minuten(&w) < 12. {
                 w.schritt();
             }
-            let f = w.hausfrage().unwrap();
+            let f = w.anwaerter().unwrap();
             assert_eq!(f.haus, haus);
             let vorher = w.zelte();
             assert!(w.vergib(f.paar[0]));

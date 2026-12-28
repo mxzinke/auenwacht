@@ -139,7 +139,7 @@ impl Welt {
         }
         self.regie_fristen();
         self.regie_winken();
-        if self.ohne_vorfaelle || self.nur_kinder_da() || self.spielzeit() < crate::welt::BEGINN + ANKUNFT || self.takt < self.regie.versuch {
+        if self.ohne_vorfaelle || self.besuch_hat_vorrang() || self.nur_kinder_da() || self.spielzeit() < crate::welt::BEGINN + ANKUNFT || self.takt < self.regie.versuch {
             return;
         }
         let seit = self.regie_seit();
@@ -152,6 +152,8 @@ impl Welt {
             MITTEN_IN_DER_NACHT
         } else if leer && self.stunde() > ABENDS {
             VOR_DER_NACHT
+        } else if leer && self.baustufe().is_some() && self.her(crate::welt::BEGINN) < 900. {
+            60.
         } else if leer {
             ATEM
         } else {
@@ -260,7 +262,7 @@ impl Welt {
             g.namen = g.zweiter.map_or_else(|| name(g.mensch), |z| format!("{}|{}", name(g.mensch), name(z)));
         }
     }
-    fn regie_zeigt(&mut self, mut g: Gelegenheit) {
+    pub(crate) fn regie_zeigt(&mut self, mut g: Gelegenheit) {
         self.regie_nennt(&mut g);
         self.regie.letzte = self.takt;
         if g.id == 0 {
@@ -297,7 +299,7 @@ impl Welt {
         let mut um = vec![];
         for g in &mut self.regie.offen {
             let gelesen = liest.is_some_and(|m| m == g.mensch || Some(m) == g.zweiter);
-            if !gelesen {
+            if !gelesen && !matches!(g.was, crate::stunde::GRUSS | crate::stunde::KRAEMER) {
                 g.steht += 1.;
                 if g.steht >= g.frist.unwrap_or(GEDULDIG) {
                     um.push(g.id);

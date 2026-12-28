@@ -94,6 +94,7 @@ impl Welt {
         if v.len() < platz && da(Art::VORHABEN[0]) && self.kirchweih_geht() {
             v.push(Vorhaben::Kirchweih);
         }
+        v.retain(|p| !matches!(p, Vorhaben::Bau(a) if !self.bau_frei(*a)));
         v
     }
     pub fn vorhaben_preis(&self, v: Vorhaben) -> i32 {
