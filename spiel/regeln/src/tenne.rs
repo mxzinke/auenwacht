@@ -85,7 +85,7 @@ impl Welt {
     }
     /// Old games have brought in their harvest already.
     pub(crate) fn alte_tennen(&mut self) {
-        let voll = self.jahreszeit() >= 2;
+        let voll = self.im_jahr() >= crate::kalender::ERNTE;
         for i in 0..self.bauten.len() {
             if self.bauten[i].tenne.is_some() {
                 continue;
@@ -159,7 +159,7 @@ impl Welt {
                 return true;
             }
         }
-        if !self.himmel().faellt(self.uhr()) && self.jahreszeit() >= 2 && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
+        if !self.himmel().faellt(self.uhr()) && self.im_jahr() >= crate::kalender::ERNTE && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
             return true;
         }
         let hof = self.hof(&b);
@@ -232,10 +232,10 @@ impl Welt {
         let id = b.id;
         let tu = |h, d, g| Tun::Tu(h, d, Wirkung::Hofwerk(id, g));
         let mitte = s.welt(MITTE);
-        if self.hofwerkt(id, &[Drisch]).is_some() {
-            // Two make the beat.
+        if let Some(x) = self.hofwerkt(id, &[Drisch]) {
+            // Two make the beat. While the first is still on the way there is nothing to wait for.
             let o = s.welt(DRESCHER[1]);
-            if self.hofwerkt(id, &[Dazu]).is_some() || !self.karte.frei(o) || !self.frei_fuer(m.id, o) {
+            if abstand(x.ort, mitte) > 6. || self.hofwerkt(id, &[Dazu]).is_some() || !self.karte.frei(o) || !self.frei_fuer(m.id, o) {
                 return false;
             }
             p.extend([Tun::Geh(o), Tun::Schau(mitte), tu(Haltung::Stehen, 1., Dazu)]);

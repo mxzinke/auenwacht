@@ -43,7 +43,6 @@ Einer keilt den Pfosten kniend fest, dann wird die Krone darunter am Boden gebun
 Gemeinsames, das sich mit ändert: Kürbisse vor den Türen (`spuren`), Krüge und Plätze der Ketten bei allen Festen, das Keilen kniend an Laterne, Fähnchen und Kranzpfahl.
 
 ## Offen
-- Die Lichterkette hängt im Sturm still. `wiegt()` in element/fest-winter lässt sie schwingen, das kommt mit dem Einfügen.
 - Das Ende einer Kette auf dem Markt hängt im Laub der Linde. Vorschlag: die Kette kürzer bauen, heute ist ihre Länge fest.
 - An der Bühne hämmert man noch an einer Werkbank, die aus dem Nichts kommt (`Haemmern`). Vorschlag: `Pflastern` oder `Klopfen`.
 - Die Bänder hängen bis auf Kopfhöhe, kleine Kinder stehen am Rand mit dem Kopf dazwischen.

@@ -10,7 +10,7 @@ fn weilt(t: &Tun) -> bool {
         Tun::Tu(
             Stehen | Strecken | Reden | Lachen | Zeigen | Winken | Rufen | Trinken | Essen | Staunen | Suchen | Trauern | Frieren | Verbeugen,
             _,
-            Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..)
+            Wirkung::Nichts | Wirkung::Mittag | Wirkung::Pause | Wirkung::Anrede(..) | Wirkung::Zusehen(_)
         )
     )
 }

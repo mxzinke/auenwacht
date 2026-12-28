@@ -13,7 +13,7 @@ use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
 pub use geruest::{Geruest, LAGEN};
 use serde::{Deserialize, Serialize};
-pub use stand::{Rezept, WAFFENREZEPT};
+pub use stand::{Rezept, WAFFENREZEPT, Warten};
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Bau {
@@ -124,7 +124,7 @@ pub struct Bau {
 pub(crate) const HOFMAUER: f32 = 0.07;
 /// Until then it is easily given up again.
 pub(crate) const GRUBE: f32 = 0.14;
-/// Until then they dig: the lowest stones lie from there on.
+/// Until then they dig, and that takes no goods: the lowest stones lie from there on.
 pub const GRABEN: f32 = 0.085;
 /// So far the spades get while the last trees still stand on the plot.
 pub(crate) const UNTER_BAEUMEN: f32 = 0.1;
@@ -349,8 +349,12 @@ impl Bau {
     pub fn preis(&self) -> Vorrat {
         Vorrat::von(&self.posten())
     }
-    /// How far the walls could rise with what lies here.
+    /// How far the walls could rise with what lies here. A hole in the ground needs nothing but spades, so they dig before the first trunk is there.
     pub fn deckel(&self) -> f32 {
+        let grube = self.stufe == 0 && self.kirche.is_none() && self.wehr.is_none() && !self.art.burgteil() && !matches!(self.art, Weg | Acker | Weide) && !self.abriss;
+        self.gedeckt().max(if grube { GRABEN } else { 0. })
+    }
+    fn gedeckt(&self) -> f32 {
         let (mut da, mut ganz) = (0, 0);
         let mut luecke = false;
         for &(w, n) in self.posten().iter() {

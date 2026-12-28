@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Mutex, atomic::AtomicU64, atomic::Ordering::Relaxed};
 
-const JAHR: u32 = 4 * JAHRESZEIT;
+const JAHR: u32 = kalender::JAHR;
 type Teile = BTreeMap<String, usize>;
 
 #[derive(Default)]

@@ -26,7 +26,7 @@ impl Uhr {
     }
 }
 
-const TAGE_IM_JAHR: usize = JAHRESZEIT as usize * 4;
+const TAGE_IM_JAHR: usize = kalender::JAHR as usize;
 
 #[derive(Default)]
 struct Lauf {

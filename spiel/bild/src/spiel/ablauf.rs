@@ -135,6 +135,9 @@ impl Spiel {
         let mut n = 0;
         // Whoever is being read to waits with the end of the story.
         self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
+        // Where he looks the other villages are full of people.
+        let blick = t.kamera.ist;
+        self.welt.herrschaften.schaut = (blick.weit < 150.).then_some([blick.x, blick.z]);
         // The step that ran beside the last picture counts even if that picture was a little shorter than expected.
         let mut voraus = self.welt.voraus();
         while (self.rest >= 1. || voraus) && self.vermesser.is_none() {
@@ -196,6 +199,7 @@ impl Spiel {
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
             t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
+            t.haeuser.auge = t.kamera.knoten.get_global_position();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
             t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
             if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
@@ -234,7 +238,8 @@ impl Spiel {
             t.gruben.zeige(&self.welt, &t.haeuser, &t.leute, t.kamera.knoten.get_position(), dt * tempo);
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
-            t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
+            let (wahl, rotten) = (self.wahl, &self.fuehrung.wahl);
+            t.leute.umreisse(&self.welt, |m| wahl == Wahl::Mensch(m.id) || m.rotte.is_some_and(|r| rotten.contains(&r)));
         });
         heil::regt(ruht, "Tiere", || {
             t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
@@ -279,6 +284,9 @@ impl Spiel {
             t.haeuser.schein.zeige();
             t.wirkung.spuren(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &t.hoefe, t.natur.wetter(), t.natur.fallend(), if ruht { 0. } else { dt * tempo });
             t.lampen.zeige(t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));
+        });
+        heil::teil("Rotten", || {
+            self.heer_pflegen(t, dt);
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {

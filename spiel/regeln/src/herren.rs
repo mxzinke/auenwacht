@@ -130,7 +130,7 @@ impl Welt {
                     .filter(|&w| self.bestand(w) as usize >= self.bleibt(w) + 6)
                     .filter(|&w| self.herren.letzte != Some(w))
                     // They ask for wood when they freeze, from late autumn on, and only where the biggest wish leaves our own fires alone.
-                    .filter(|&w| w != Brennholz || self.tag() % 16 >= 10 && self.holz_fehlt() + 36 <= 0)
+                    .filter(|&w| w != Brennholz || self.im_jahr() >= crate::kalender::am(10, 10) && self.holz_fehlt() + 36 <= 0)
                     .collect();
                 let w = *kann.get(los / 5 % kann.len().max(1))?;
                 self.herren.letzte = Some(w);
@@ -156,7 +156,7 @@ impl Welt {
         // Regard wants to be kept up: after a year without a good deed it fades.
         if h == 6 {
             for i in 0..3 {
-                if self.herren.gunst[i] > 0 && tag >= self.herren.seit[i] + crate::JAHRESZEIT * 4 {
+                if self.herren.gunst[i] > 0 && tag >= self.herren.seit[i] + crate::kalender::JAHR {
                     self.herren.gunst[i] -= 1;
                     self.herren.seit[i] = tag;
                 }

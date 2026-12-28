@@ -12,7 +12,7 @@ use crate::leute::{Fuhre, Haltung, Mensch, Rolle};
 use crate::markt::Haendler;
 use crate::weg::Karte;
 use crate::wunsch::{Bitte, Rang};
-use crate::{JAHRESZEIT, Ort, TAG, Vorrat, WAREN, Ware, Zufall};
+use crate::{Ort, TAG, Vorrat, WAREN, Ware, Zufall, kalender};
 pub use anfang::{FAMILIEN, NAMEN_F, NAMEN_M};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -722,7 +722,7 @@ pub fn stunde_um(zeit: f64) -> f32 {
 }
 /// The point of the year at this time, from nought to one.
 pub fn jahresgang_um(zeit: f64) -> f32 {
-    ((zeit / (TAG as f64 * JAHRESZEIT as f64 * 4.)).fract()) as f32
+    kalender::gang(zeit)
 }
 impl Welt {
     // Time
@@ -761,12 +761,20 @@ impl Welt {
     }
     /// 0 spring, 1 summer, 2 autumn, 3 winter.
     pub fn jahreszeit(&self) -> u32 {
-        self.tag() / JAHRESZEIT % 4
+        kalender::jahreszeit(self.tag())
     }
+    /// Years since the founding. A new one begins with spring.
     pub fn jahr(&self) -> u32 {
-        self.tag() / (JAHRESZEIT * 4)
+        kalender::jahr(self.tag())
     }
-    /// 0..1 through the year, the first day of spring is 0.
+    pub fn datum(&self) -> kalender::Datum {
+        kalender::Datum::von(self.tag())
+    }
+    /// Day of the year, 0 on the first of spring.
+    pub fn im_jahr(&self) -> u32 {
+        kalender::im_jahr(self.tag())
+    }
+    /// 0..1 through the year, the first of March is 0.
     pub fn jahresgang(&self) -> f32 {
         jahresgang_um(self.uhr())
     }

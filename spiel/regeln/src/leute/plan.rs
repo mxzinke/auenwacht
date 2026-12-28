@@ -269,7 +269,9 @@ impl Welt {
                 p.push_back(if art % 2 == 1 { Tun::Tu(Haltung::Staunen, 2.5, Wirkung::Nichts) } else { Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts) });
                 return p;
             }
-            if (12. + laune * 0.4..18.).contains(&h) && !m.tagwerk.mittag {
+            // At a site they eat one after the other: somebody always holds the hammer.
+            let schicht = if m.arbeit.is_none() && self.baustelle() { (m.id % 3) as f32 * 0.7 } else { 0. };
+            if (12. + laune * 0.4 + schicht..18.).contains(&h) && !m.tagwerk.mittag {
                 // Whoever would sit down to it takes a bench, if one is near. The others stand.
                 let setzt = m.fuhre == Fuhre::Hand && m.traegt.is_none() && m.drin.is_none() && self.jahreszeit() != 3 && self.himmel().nass(self.uhr()) < 0.1 && m.id % 4 != 0;
                 if let Some((o, blick)) = setzt.then(|| self.sitzplatz(m.id, m.ort, BANKNAH)).flatten() {
@@ -309,6 +311,10 @@ impl Welt {
             if wache && self.wach_plan(m, &mut p) {
                 return p;
             }
+        }
+        // As long as one sees the nail, those without a workshop go on after supper.
+        if m.arbeit.is_none() && m.wer != Wer::Kind && m.tagwerk.abend && self.bauhell() && self.baustelle() && self.bauhilfe(m, &mut p) {
+            return p;
         }
         if self.spaetschicht(m, &mut p) || self.am_feuer(m, nacht, &mut p) {
             return p;
@@ -386,11 +392,11 @@ impl Welt {
         if m.fuhre == Fuhre::Hand && self.arbeitszeit() && (self.hoftag(m, &mut p) || self.stubentag(m, &mut p)) {
             return p;
         }
-        if frei && h < 12. && self.bauschwung() && self.bauhilfe(m, &mut p) {
+        if frei && h < 12. && (self.bauschwung() || self.bauhell() && self.baustelle()) && self.bauhilfe(m, &mut p) {
             return p;
         }
         // A last load and the last nails before supper, even at dusk.
-        if frei && (17. ..18.9).contains(&h) && !self.arbeitszeit() && self.bauhilfe(m, &mut p) {
+        if frei && ((17. ..18.9).contains(&h) || h > 12. && self.bauhell()) && !self.arbeitszeit() && self.bauhilfe(m, &mut p) {
             return p;
         }
         if !m.tagwerk.arbeit && h >= 8. {

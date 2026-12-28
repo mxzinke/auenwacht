@@ -33,14 +33,29 @@ pub(super) fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     }
     v
 }
+/// Whether somebody still keeps it. The crows on the square belong to it as long as there is one.
+fn gehoert_her(welt: &Welt, v: &[(u32, Sorte, u32)], sorte: Sorte, heim: u32, nr: u32) -> bool {
+    heim == 0 || if sorte == Sorte::Kraehe { welt.bau(heim).is_some() } else { v.contains(&(heim, sorte, nr)) }
+}
+/// The yard a new beast is led from: the nearest farm, else the castle.
+fn herkunft(welt: &Welt, b: &regeln::Bau) -> Option<Ort> {
+    let hof = welt.bauten.iter().filter(|h| h.art == Art::Bauernhof && h.fertig()).min_by(|p, q| abstand(p.ort, b.ort).total_cmp(&abstand(q.ort, b.ort)));
+    hof.or(welt.bauten.first()).map(|h| h.tuer()).filter(|o| welt.karte_frei(*o))
+}
+/// The middle of the side that looks towards where they come from, a step before it.
+fn eingang(b: &regeln::Bau, von: Ort) -> Ort {
+    let m = b.art.plan().mass;
+    let seiten = [[0., m[1] / 2. + 1.2], [0., -m[1] / 2. - 1.2], [m[0] / 2. + 1.2, 0.], [-m[0] / 2. - 1.2, 0.]].map(|p| b.welt(p));
+    seiten.into_iter().min_by(|p, q| abstand(*p, von).total_cmp(&abstand(*q, von))).unwrap()
+}
 impl Tiere {
     /// Who is missing comes out of the house, who has no house any more goes.
-    pub(super) fn zaehle(&mut self, welt: &Welt) {
+    pub(super) fn zaehle(&mut self, welt: &Welt, feld: &Blickfeld) {
         let v = soll(welt);
-        self.herde.retain(|t| {
-            let bleibt = t.heim == 0 || v.iter().any(|(h, s, n)| *h == t.heim && *s == t.sorte && *n == t.nr)
-                // A lamb does not vanish while somebody looks at it.
-                || t.zeigt && t.sichtbar && Wuchs::von(t.sorte, welt.bau(t.heim).map(|b| b.art), t.nr) == Wuchs::Jung && welt.bau(t.heim).is_some();
+        self.herde.retain_mut(|t| {
+            t.scheidet = !gehoert_her(welt, &v, t.sorte, t.heim, t.nr);
+            // Nobody vanishes while somebody looks. The ox does not go, it stands before the cart.
+            let bleibt = !t.scheidet || t.zeigt && t.sichtbar && (t.sorte != Sorte::Ochse || welt.bau(t.heim).is_none());
             if !bleibt {
                 if let Some(mut ding) = t.napf.clone() {
                     ding.queue_free();
@@ -75,10 +90,29 @@ impl Tiere {
             };
             let p = if s == Sorte::Ochse { Welt::ochsenplatz(b) } else { p };
             // After dark hens and pigs are in already, whoever loads a village at midnight finds none about.
-            let schlaeft = matches!(s, Sorte::Huhn | Sorte::Schwein) && welt.nacht();
-            let p = if schlaeft { nachtlager(welt, b, s, n) } else { p };
+            let zu_haus = schluepft(s) && (self.da || zieht_sich_zurueck(s, Wetter::von(welt)));
+            let mut p = if zu_haus { nachtlager(welt, b, s, n) } else { p };
+            let mut anreise = vec![];
+            if self.da && !zu_haus {
+                // While the game runs a dog comes out at the door, and the herd from the farm it was bought at. Else it waits until nobody looks.
+                let sieht = |o: Ort| feld.sieht(Vector3::new(o[0], welt.land.y(o), o[1]), 1.6, 160.);
+                let von = herkunft(welt, b);
+                if s == Sorte::Hund {
+                    p = b.tuer();
+                } else if sieht(p) {
+                    let Some(von) = von else { continue };
+                    let frei = |q: Ort| welt.karte_frei(q);
+                    anreise = futterweg(von, eingang(b, von), frei);
+                    if anreise.is_empty() {
+                        continue;
+                    }
+                    anreise.insert(0, p);
+                    p = von;
+                }
+            }
             if let Some(mut t) = self.tier(s, Some(b.art), heim, n, p) {
-                if schlaeft {
+                t.anreise = anreise;
+                if zu_haus {
                     t.noch = 200.;
                 }
                 if s == Sorte::Ochse {
@@ -116,10 +150,49 @@ impl Tiere {
                 // Around the well, not in it.
                 let (w, r) = (self.z() * 6.283, 2.6 + 4. * self.z());
                 let o = m.welt([r * w.sin(), r * w.cos()]);
-                if let Some(t) = self.tier(Sorte::Kraehe, None, m.id, 100 + n, o) {
+                // They fly in from the wood.
+                let wald = self.herde.iter().filter(|t| t.sorte == Sorte::Kraehe && t.heim == 0).map(|t| t.ort).nth(n as usize).filter(|_| self.da);
+                if let Some(mut t) = self.tier(Sorte::Kraehe, None, m.id, 100 + n, wald.unwrap_or(o)) {
+                    if wald.is_some() {
+                        (t.ziel, t.eilig) = (Some(o), true);
+                    }
                     self.herde.push(t);
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// They were counted out every four seconds and set down again somewhere else.
+    #[test]
+    fn die_kraehen_vom_markt_bleiben() {
+        let mut w = Welt::neu(1);
+        let markt = w.stelle_hin(Art::Marktplatz, [40., 40.], 0.);
+        let v = soll(&w);
+        assert!(gehoert_her(&w, &v, Sorte::Kraehe, markt, 101));
+        assert!(gehoert_her(&w, &v, Sorte::Reh, 0, 3));
+        assert!(!gehoert_her(&w, &v, Sorte::Huhn, markt, 0));
+        assert!(v.iter().all(|x| gehoert_her(&w, &v, x.1, x.0, x.2)));
+    }
+    /// The herd finds its way from the farm into the pasture on open ground.
+    #[test]
+    fn neue_schafe_kommen_vom_hof() {
+        let mut w = Welt::neu(1);
+        let frei = |w: &Welt, o: Ort| {
+            (0..12).all(|k| w.karte_frei([o[0] + 9. * (k as f32 * 0.52).sin(), o[1] + 9. * (k as f32 * 0.52).cos()])) && w.bauten.iter().all(|b| abstand(b.ort, o) > 20.)
+        };
+        let orte: Vec<Ort> = (0..900).map(|k| [(k % 30) as f32 * 7. - 105., (k / 30) as f32 * 7. - 105.]).filter(|o| frei(&w, *o)).collect();
+        let (hof, weide) = orte.iter().flat_map(|a| orte.iter().map(move |b| (*a, *b))).find(|(a, b)| (24. ..40.).contains(&abstand(*a, *b))).unwrap();
+        w.stelle_hin(Art::Bauernhof, hof, 0.);
+        let id = w.stelle_hin(Art::Weide, weide, 0.4);
+        w.nach_dem_laden();
+        let b = w.bau(id).unwrap();
+        let von = herkunft(&w, b).unwrap();
+        assert!(abstand(von, hof) < 12., "{von:?} {hof:?}");
+        let weg = futterweg(von, eingang(b, von), |p| w.karte_frei(p));
+        assert!(!weg.is_empty(), "kein Weg von {von:?} nach {:?}", eingang(b, von));
     }
 }

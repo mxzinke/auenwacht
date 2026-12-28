@@ -131,7 +131,7 @@ pub struct Boden {
     /// Fields under the stretches that are being laid.
     frisch: Vec<usize>,
     /// The roads of a wide land, see strich.rs.
-    strassen_von_je: Vec<(usize, f32)>,
+    strassen_von_je: Vec<(usize, f32, bool)>,
     /// The faces of its countrysides. Only held here, the shaders look at them.
     _striche: Option<crate::strich::Bilder>,
 }
@@ -590,7 +590,10 @@ impl Boden {
         let mut getreten = std::borrow::Cow::from(&land.pfad[..]);
         if !self.strassen_von_je.is_empty() {
             let g = getreten.to_mut();
-            self.strassen_von_je.iter().for_each(|&(f, k)| g[f] = g[f].max(k));
+            for &(f, k, pfad) in &self.strassen_von_je {
+                // Out there only what goes beyond the tread of the rules comes from our own feet.
+                g[f] = if pfad { k.max(k + (g[f] - k) * ((g[f] - 0.7) / 0.15).clamp(0., 1.)) } else { g[f].max(k) };
+            }
         }
         let (pfad, lag) = &mut self.gemalt;
         let mut anders = Kacheln::new();
@@ -901,7 +904,7 @@ pub fn wildnis(x: f32, z: f32) -> f32 {
 /// From the first spade on: the meadow around a site is as trodden as around a house. The last word says whether it is finished.
 fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32, bool)> + '_ {
     let zaehlt = |b: &&regeln::Bau| b.fortschritt > 0. && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen);
-    welt.bauten.iter().filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
+    welt.bauten.iter().chain(welt.fremde_bauten()).filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
 }
 
 // Store the eaves and pitched roofs beside the terrain and crown heights.

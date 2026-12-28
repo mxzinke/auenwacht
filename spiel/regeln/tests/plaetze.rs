@@ -758,7 +758,7 @@ fn zwei_angler_stehen_nebeneinander() {
         let mut w = Welt::neu(saat);
         w.ohne_vorfaelle = true;
         if frost {
-            w.zeit = 29.4 * TAG as f64;
+            w.zeit = (kalender::im_jahre(1, kalender::WINTER + 1) as f64 + 0.4) * TAG as f64;
         }
         // Its foot on dry land, the rest over the lake and not at the mouth of a brook, where no ice holds.
         let fest = |w: &Welt, o: Ort, d: f32| w.land.eisverzug([o[0] + 5.3 * d.sin(), o[1] + 5.3 * d.cos()]) < 3.;

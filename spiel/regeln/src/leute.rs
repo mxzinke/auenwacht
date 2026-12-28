@@ -1,6 +1,7 @@
 //! People: what they do all day, and every hand that moves a load.
 mod arbeit;
 mod bahre;
+mod beiladung;
 mod feierabend;
 mod gang;
 mod gegenueber;
@@ -272,6 +273,8 @@ pub enum Wirkung {
     Prost(u32),
     /// A word to this one, who turns round and answers for so many seconds.
     Anrede(u32, f32),
+    /// Has come to watch this one at work, as long as there is something to see.
+    Zusehen(u32),
     /// Takes this child by the hand until the errand is done.
     AnHand(u32),
     /// The other child is caught.
