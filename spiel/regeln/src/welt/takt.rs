@@ -1,7 +1,6 @@
 //! The world moves on by a tenth of a second.
 use super::Welt;
 use crate::bauen::{Art, Art::*, Bau};
-use crate::land::Land;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::weg::Karte;
 use crate::{Ort, SCHRITT, abstand};
@@ -29,7 +28,7 @@ impl Welt {
                 self.land.dickicht_pruefen();
                 let mut alt = std::mem::take(&mut self.karte);
                 alt.beet = self.beete();
-                let mut wand = vec![false; crate::land::N * crate::land::N];
+                let mut wand = vec![false; self.land.felder()];
                 self.waende_haeuser(&mut wand);
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
@@ -82,14 +81,15 @@ impl Welt {
         if !zu.contains(&true) && gelaender.is_empty() {
             return;
         }
-        let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
+        let raster = self.land.raster;
+        let versperrt = |p: Ort| raster.feld(p).is_some_and(|f| zu.get(f) == Some(&true));
         // Who stands or works right there steps out first.
         for m in
             self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
         {
             let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
             if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
-                m.plan.push_front(Tun::Geh(Land::ort(o)));
+                m.plan.push_front(Tun::Geh(raster.ort(o)));
                 m.seit = 0.;
             }
         }

@@ -13,7 +13,7 @@ fn zur_strasse(welt: &Welt, ort: Ort) -> (f32, f32) {
         for r in 0..6 {
             let r = 5. + r as f32 * 2.;
             let p = [ort[0] + r * w.sin(), ort[1] + r * w.cos()];
-            if regeln::Land::feld(p).is_some_and(|f| welt.land.pfad[f] > 0.35 || welt.land.belag[f] > 0) && r < gut.1 {
+            if welt.land.feld(p).is_some_and(|f| welt.land.pfad[f] > 0.35 || welt.land.belag[f] > 0) && r < gut.1 {
                 gut = (w, r);
             }
         }

@@ -548,7 +548,7 @@ impl Welt {
     }
     /// Something may have gone up over the place behind the counter since: then beside it, or the stall never opens and never closes.
     fn vor_dem_stand(&self, platz: Ort) -> Ort {
-        if self.karte.frei(platz) { platz } else { self.karte.nah(platz).map_or(platz, crate::Land::ort) }
+        if self.karte.frei(platz) { platz } else { self.karte.nah_ort(platz).unwrap_or(platz) }
     }
     fn packe_ein(&mut self, m: &Mensch, i: usize, p: &mut VecDeque<Tun>) {
         let Stand { platz, blick, .. } = self.staende[i];

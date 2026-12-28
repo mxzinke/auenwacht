@@ -1,6 +1,5 @@
 //! What gathers along a paved road by itself: lanterns, benches, flowers, guard stones, a bit of fence.
 //! It follows from the roads and houses alone, so nothing of it is saved.
-use crate::land::Land;
 use crate::strasse::{Decke, laenge, naechster, punkt};
 use crate::{Art, Ort, Welt, abstand};
 
@@ -32,7 +31,7 @@ impl Welt {
     /// Is there room for something `r` wide beside the road?
     fn am_rand_frei(&self, p: Ort, r: f32) -> bool {
         let rund = [[0., 0.], [r, 0.], [-r, 0.], [0., r], [0., -r]].map(|d: Ort| [p[0] + d[0], p[1] + d[1]]);
-        rund.iter().all(|&q| self.strasse_frei(q).is_ok() && self.land.fest(q) == 0 && !self.land.im_bach(q) && Land::feld(q).is_some_and(|f| self.land.pfad[f] < 0.38))
+        rund.iter().all(|&q| self.strasse_frei(q).is_ok() && self.land.fest(q) == 0 && !self.land.im_bach(q) && self.land.feld(q).is_some_and(|f| self.land.pfad[f] < 0.38))
             && !self
                 .bauten
                 .iter()

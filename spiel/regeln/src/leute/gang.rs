@@ -171,7 +171,7 @@ impl Welt {
             Wer::Frau => 1.5,
             Wer::Kind => 1.35,
         };
-        let (pfad, hang, fest) = crate::Land::feld(m.ort).map_or((0., 1., 0), |f| (weg.land.pfad[f], 1. / (1. + 0.9 * weg.karte.steigung(f)), weg.land.belag[f]));
+        let (pfad, hang, fest) = weg.land.feld(m.ort).map_or((0., 1., 0), |f| (weg.land.pfad[f], 1. / (1. + 0.9 * weg.karte.steigung(f)), weg.land.belag[f]));
         let karre = m.fuhre != Fuhre::Hand;
         let mut v = grund * if karre { 0.86 } else { last } * hang * crate::strasse::schwung(pfad, fest, karre, weg.nass);
         // Shoulders up and through.
@@ -308,7 +308,7 @@ impl Welt {
             // Squeezed over the corner of a house by the crowd, one gets out again step by step instead of ever deeper in.
             let drin = kind.is_none() && !weg.offen && !weg.karte.frei(m.ort) && !weg.karte.frei(p) && weg.karte.frei(z);
             // Deep inside, every step makes another field the nearest: whoever chose anew each time added one way out to the other and stood there.
-            let raus = if drin && m.ausgang == Some(z) { Some(z) } else { drin.then(|| weg.karte.nah(m.ort)).flatten().map(crate::land::Land::ort) };
+            let raus = if drin && m.ausgang == Some(z) { Some(z) } else { drin.then(|| weg.karte.nah(m.ort)).flatten().map(|f| weg.land.ort(f)) };
             // The corner itself is in the way: straight on leads right through the house. A mere brush does not count, or one goes to and fro between the same two spots.
             let quer = || (1..=(d / 0.2) as usize).filter(|&k| !weg.karte.frei([0, 1].map(|i| m.ort[i] + (z[i] - m.ort[i]) * 0.2 * k as f32 / d))).count() > 7;
             if let Some(o) = raus.filter(|&o| !gesucht && !steg && m.stau <= crate::platz::DURCH && !weg.karte.sieht(o, z) && quer()) {

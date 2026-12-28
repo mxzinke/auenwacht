@@ -29,10 +29,10 @@ pub(super) fn boden(welt: &Welt, o: Ort) -> (rat::Zeichen, String, bool) {
     if welt.land.trampelpfad(o) {
         return (("knopf", "schuh".into()), "Trampelpfad".into(), true);
     }
-    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
+    if welt.land.feld(o).is_some_and(|f| welt.land.belag[f] != 0) {
         return (("bau", "weg".into()), "Weg".into(), true);
     }
-    if regeln::land::Land::feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
+    if welt.land.feld(o).is_some_and(|f| welt.land.pfad[f] > 0.3) && baeume(2.2).next().is_none() {
         return (("knopf", "schuh".into()), "Platz".into(), false);
     }
     if ringsum(1.5, &|p| welt.land.ist_fels(p)) {

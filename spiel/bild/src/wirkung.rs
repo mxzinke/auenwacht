@@ -5,7 +5,7 @@ use godot::classes::gpu_particles_3d::TransformAlign;
 use godot::classes::particle_process_material::Parameter as P;
 use godot::classes::*;
 use godot::prelude::*;
-use regeln::{Land, Welt};
+use regeln::Welt;
 
 // Shared with flug.gdshader and stieben.gdshader.
 enum Staub {
@@ -496,7 +496,7 @@ impl Wirkung {
     /// What a hard step or a fall throws up: dust, or water and snow where it lies.
     fn wirbel(&mut self, welt: &Welt, o: Vector3, blick: f32, zahl: u32, wucht: f32) {
         // Grass holds the ground together: over a meadow hangs no cloud.
-        let wiese = !welt.land.trampelpfad([o.x, o.z]) && Land::feld([o.x, o.z]).is_some_and(|f| welt.land.belag[f] == 0);
+        let wiese = !welt.land.trampelpfad([o.x, o.z]) && welt.land.feld([o.x, o.z]).is_some_and(|f| welt.land.belag[f] == 0);
         let [nass, schnee] = self.boden;
         for i in 0..zahl {
             let w = blick + (i as f32 / zahl as f32 - 0.5) * if zahl > 6 { 6.28 } else { 2.4 } + 0.5 * (self.z() - 0.5);

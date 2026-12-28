@@ -135,14 +135,14 @@ pub(super) fn gerade(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> bool {
     })
 }
 // Only look for a detour when the direct return is blocked.
-pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<Ort> {
+pub(super) fn futterweg(raster: regeln::Raster, von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<Ort> {
     if gerade(von, ziel, &frei) {
         return vec![ziel];
     }
-    let (Some(start), Some(ende)) = (regeln::Land::feld(von), regeln::Land::feld(ziel)) else { return vec![] };
+    let (Some(start), Some(ende)) = (raster.feld(von), raster.feld(ziel)) else { return vec![] };
     // Where each spot was reached from. Several beasts get hungry in the same picture, and a table with hashing took milliseconds each.
     const LEER: u32 = u32::MAX;
-    let mut her = vec![LEER; regeln::land::N * regeln::land::N];
+    let mut her = vec![LEER; raster.felder()];
     her[start] = start as u32;
     let mut zahl = 1;
     let mut offen = std::collections::VecDeque::from([start]);
@@ -151,7 +151,7 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
             let mut weg = vec![ziel];
             let mut j = her[i] as usize;
             while j != start {
-                weg.push(regeln::Land::ort(j));
+                weg.push(raster.ort(j));
                 j = her[j] as usize;
             }
             return weg;
@@ -159,9 +159,9 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
         if zahl > 4096 {
             break;
         }
-        let [x, z] = regeln::Land::ort(i);
+        let [x, z] = raster.ort(i);
         for p in [[x + 1., z], [x - 1., z], [x, z + 1.], [x, z - 1.]] {
-            let Some(j) = regeln::Land::feld(p) else { continue };
+            let Some(j) = raster.feld(p) else { continue };
             if her[j] == LEER && frei(p) {
                 her[j] = i as u32;
                 zahl += 1;

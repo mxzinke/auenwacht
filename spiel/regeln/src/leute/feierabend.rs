@@ -382,7 +382,7 @@ impl Welt {
         let ziel = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
         // Not out onto the lake, whether it is water or ice.
         // And not into a wall, or the round begins on whichever side one comes out.
-        let ziel = if !self.karte.frei(ziel) { self.karte.nah(ziel).map_or(heim, crate::Land::ort) } else { ziel };
+        let ziel = if !self.karte.frei(ziel) { self.karte.nah_ort(ziel).unwrap_or(heim) } else { ziel };
         p.push_back(if self.zufall.zahl() < 0.5 { Tun::Renn(ziel) } else { Tun::Geh(ziel) });
         let t = self.zufall.zwischen(5., 16.);
         match self.zufall.unter(4) {

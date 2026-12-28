@@ -141,7 +141,7 @@ impl Tiere {
                 if t.hunger.weg.is_empty() {
                     t.hunger.weg = match t.sorte {
                         Sorte::Kraehe | Sorte::Schaf | Sorte::Ochse => vec![futter.stand],
-                        _ => futterweg(t.ort, futter.stand, |p| welt.karte_frei(p)),
+                        _ => futterweg(welt.land.raster, t.ort, futter.stand, |p| welt.karte_frei(p)),
                     };
                 }
                 t.ziel = t.hunger.weg.pop();

@@ -2,7 +2,7 @@
 //! It is in the way like everything else, so the rules know it.
 use crate::bauen::{ALLES, Art, Art::*, Bau, Nein};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
-use crate::{Land, N, Ort, Welt, abstand};
+use crate::{Ort, Welt, abstand};
 use std::collections::VecDeque;
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -183,13 +183,13 @@ impl Welt {
             let m = b.garten([0., 0.]);
             (0..100).map(move |k| [m[0] + (k % 10) as f32 - 4.5, m[1] + (k / 10) as f32 - 4.5])
         };
-        self.bauten.iter().filter(|b| b.hat_garten()).flat_map(|b| nah(b).filter_map(Land::feld).filter(|&f| b.im_garten(Land::ort(f), 0.2))).collect()
+        self.bauten.iter().filter(|b| b.hat_garten()).flat_map(|b| nah(b).filter_map(|p| self.land.feld(p)).filter(|&f| b.im_garten(self.land.ort(f), 0.2))).collect()
     }
     /// Is there room for the garden on the side the house has it?
     pub(crate) fn garten_passt(&self, b: &Bau) -> bool {
         (0..35).map(|k| ((k % 5) as f32 / 4. - 0.5, (k / 5) as f32 / 6. - 0.5)).all(|(x, z)| {
             let p = b.garten([x, z]);
-            Land::feld(p).is_some()
+            self.land.feld(p).is_some()
                 && self.land.y(p) > 0.25
                 && !self.land.ist_fels(p)
                 && self.land.fest(p) == 0
@@ -393,7 +393,7 @@ impl Welt {
             && !self.land.ist_fels(s.ort)
             // Nobody lays boards over the trough of the pigs.
             && (s.was != Tenne || !s.drin(b.welt(b.sautrog()), 0.9))
-            && Land::feld(s.ort).is_some()
+            && self.land.feld(s.ort).is_some()
             // Round the well there is room to stand.
             && (b.art == Burg || abstand(s.ort, PLATZ) > m[0] / 2. + 1.9)
             && [[0., 0.], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].iter().all(|k| self.land.fest(s.welt([k[0] * m[0], k[1] * m[1]])) == 0)
@@ -546,7 +546,7 @@ impl Welt {
         for p in plaetze {
             let d = abstand(p.0, um);
             // In an alley between two houses a bench may be walled in by the loom: nobody climbs over it to sit down.
-            let hin = || self.karte.nah(p.0).map(Land::ort).is_some_and(|f| abstand(f, p.0) < 2. && !self.karte.am_zaun(p.0, f));
+            let hin = || self.karte.nah_ort(p.0).is_some_and(|f| abstand(f, p.0) < 2. && !self.karte.am_zaun(p.0, f));
             if d < bis && self.frei_fuer(wer, p.0) && hin() {
                 nah = Some(p);
                 bis = d;
@@ -571,40 +571,40 @@ impl Welt {
         for b in &self.bauten {
             if b.fertig() && matches!(b.art, Acker | Weide) {
                 for (o, winkel, mass) in b.feldzaun() {
-                    crate::bauen::wand(w, o, winkel, mass, 0.45);
+                    self.land.raster.wand(w, o, winkel, mass, 0.45);
                 }
             }
             for &(x, z, mass) in b.fertig().then(|| b.art.vorbau()).unwrap_or_default() {
-                crate::bauen::wand(w, b.welt([x * b.reihe(), z]), b.dreh, mass, 0.36);
+                self.land.raster.wand(w, b.welt([x * b.reihe(), z]), b.dreh, mass, 0.36);
             }
             if let Some((o, mass)) = b.lange_treppe() {
-                crate::bauen::wand(w, b.welt(o), b.dreh, mass, 0.05);
+                self.land.raster.wand(w, b.welt(o), b.dreh, mass, 0.05);
             }
             // The tub of flowers or the pumpkins on the inner side of the door (bild::spuren).
             if b.art == Wohnhaus && b.fertig() {
                 let (t, (s, c)) = (b.tuer(), b.dreh.sin_cos());
                 let x = (t[0] - b.ort[0]) * c - (t[1] - b.ort[1]) * s;
-                crate::bauen::wand(w, b.welt([x - x.signum() * 1.13, b.mass()[1] / 2. + 0.32]), b.dreh, [0.6, 0.6], 0.2);
+                self.land.raster.wand(w, b.welt([x - x.signum() * 1.13, b.mass()[1] / 2. + 0.32]), b.dreh, [0.6, 0.6], 0.2);
             }
             for &(seite, z, mass) in b.fertig().then(|| b.art.angelehnt()).unwrap_or_default() {
-                crate::bauen::wand(w, b.welt([seite * (b.mass()[0] / 2. + 0.28), z]), b.dreh, mass, 0.2);
+                self.land.raster.wand(w, b.welt([seite * (b.mass()[0] / 2. + 0.28), z]), b.dreh, mass, 0.2);
             }
             for &(o, mass) in b.fertig().then(|| b.art.gestelle()).unwrap_or_default() {
                 // The ways between them are narrower than a field: only what is covered by it is closed.
-                crate::bauen::wand(w, b.welt(o), b.dreh, mass, 0.05);
+                self.land.raster.wand(w, b.welt(o), b.dreh, mass, 0.05);
             }
             for s in self.hof(b) {
                 if s.was == Tenne {
                     // One walks over the floor, but not through the sheaves.
                     let (z, tief) = crate::tenne::REIHE;
-                    crate::bauen::wand(w, s.welt([0., z]), s.dreh, [s.was.mass()[0], tief], 0.36);
+                    self.land.raster.wand(w, s.welt([0., z]), s.dreh, [s.was.mass()[0], tief], 0.36);
                     continue;
                 }
                 // Half a field and a bit: along the seam of two rows of fields a fence would close none of them.
-                crate::bauen::wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.51 - s.was.mass()[1] * 0.5 } else { 0.36 });
+                self.land.raster.wand(w, s.ort, s.dreh, s.was.mass(), if matches!(s.was, Lattenzaun | Flechtzaun) { 0.51 - s.was.mass()[1] * 0.5 } else { 0.36 });
             }
         }
-        debug_assert!(w.len() == N * N);
+        debug_assert!(w.len() == self.land.felder());
     }
     /// Would a new house stand in a garden, on the square or on a yard?
     pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> Option<Nein> {

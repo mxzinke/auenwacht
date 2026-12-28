@@ -2,7 +2,6 @@
 //! camp until the lord has his castle built on the spot, see `burg_ausbauen`.
 use crate::bauen::{Art::*, Bau};
 use crate::lagerstapel::{HERRENZELT, Kasten, ZELT, auf_dem_karren, drin, getrennt, ladeplatz, von};
-use crate::land::Land;
 use crate::leute::{Mensch, Tun};
 use crate::{Ort, Ware, Ware::*, Welt, Zufall, abstand};
 use serde::{Deserialize, Serialize};
@@ -156,7 +155,7 @@ impl Welt {
             return false;
         }
         let mitte = self.feuerstelle().map(|f| f.ort);
-        let hin = |o: Ort| self.karte.nah(o).is_some_and(|f| abstand(Land::ort(f), o) < 2.);
+        let hin = |o: Ort| self.karte.nah_ort(o).is_some_and(|f| abstand(f, o) < 2.);
         let frei = |o: &Ort| self.frei_fuer(m.id, *o) && hin(*o);
         let platz = self.feuersitze().into_iter().map(|s| s.0).filter(frei).min_by(|a, b| abstand(*a, m.ort).total_cmp(&abstand(*b, m.ort)));
         self.setze_hin(platz.zip(mitte), 20., p)
@@ -219,7 +218,7 @@ impl Welt {
             for p in rund {
                 let y = self.land.y(p);
                 (tief, hoch) = (tief.min(y), hoch.max(y));
-                frei &= Land::feld(p).is_some() && y > 0.5 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.8) && self.land.fest(p) == 0;
+                frei &= self.land.feld(p).is_some() && y > 0.5 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.8) && self.land.fest(p) == 0;
             }
             frei && hoch - tief < 0.55 * r
         };
@@ -227,7 +226,7 @@ impl Welt {
             let punkt = |i: usize| von((k.0, k.1), [((i % 6) as f32 / 5. - 0.5) * k.2[0], ((i / 6) as f32 / 5. - 0.5) * k.2[1]]);
             (0..36)
                 .map(punkt)
-                .filter(|&p| Land::feld(p).is_some() && self.land.y(p) > 0.4 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.6) && self.land.fest(p) == 0)
+                .filter(|&p| self.land.feld(p).is_some() && self.land.y(p) > 0.4 && !self.land.ist_fels(p) && !self.land.am_bach(p, 0.6) && self.land.fest(p) == 0)
                 .count()
                 >= 34
         };

@@ -53,7 +53,7 @@ impl Welt {
                     for r in [26., 13.] {
                         let w = self.zufall.zwischen(0., 6.28);
                         let o = [v.ort[0] + r * w.sin(), v.ort[1] + r * w.cos()];
-                        if let Some(o) = self.karte.nah(o).map(crate::Land::ort) {
+                        if let Some(o) = self.karte.nah_ort(o) {
                             plan.extend([Tun::Geh(o), Tun::Tu(Haltung::Suchen, 4.5, Wirkung::Nichts)]);
                         }
                     }

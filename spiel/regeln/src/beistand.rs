@@ -278,7 +278,7 @@ impl Welt {
             };
             let w = m.id as f32 * 2.4;
             let platz = [o[0] + 2.4 * w.sin(), o[1] + 2.4 * w.cos()];
-            let platz = self.karte.nah(platz).map_or(platz, crate::Land::ort);
+            let platz = self.karte.nah_ort(platz).unwrap_or(platz);
             let weit = abstand(m.ort, platz) > 1.2;
             return Some(weit.then_some(Tun::Geh(platz)).into_iter().chain([Tun::Schau(o), tu(Haltung::Trauern, 4.5)]).collect());
         }
@@ -333,7 +333,7 @@ impl Welt {
         }
         let w = m.id as f32 * 2.4;
         let platz = [sie[0] + 1.5 * w.sin(), sie[1] + 1.5 * w.cos()];
-        let platz = self.karte.nah(platz).map_or(platz, crate::Land::ort);
+        let platz = self.karte.nah_ort(platz).unwrap_or(platz);
         let weit = abstand(m.ort, platz);
         if weit > 1.2 {
             p.push_back(if weit > 5. && !m.krank { Tun::Renn(platz) } else { Tun::Geh(platz) });

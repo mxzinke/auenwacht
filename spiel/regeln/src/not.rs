@@ -944,7 +944,7 @@ impl Welt {
     // Coming and going
     /// Where the road leaves the valley.
     pub fn eingang(&self) -> Ort {
-        let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
+        let nah = |p: Ort| self.karte.nah_ort(p);
         nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {

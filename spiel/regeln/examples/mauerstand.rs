@@ -60,7 +60,7 @@ fn main() {
                 merke("Knick", knick(x.dreh));
                 continue;
             }
-            let wo = |q: Ort| match land::Land::feld(q) {
+            let wo = |q: Ort| match w.land.feld(q) {
                 None => "endet am Rand",
                 Some(_) if w.land.nass(q) => "endet im Wasser",
                 Some(f) if w.land.fels[f] => "endet am Fels",

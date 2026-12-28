@@ -202,7 +202,7 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
         _ => ([166., 178., 110.], [92., 140., 156.]),
     };
     for (i, p) in d.iter_mut().enumerate() {
-        let o = regeln::Land::ort(i);
+        let o = l.ort(i);
         let (y, r) = (l.y(o), l.y([o[0] + 1.5, o[1] + 1.5]));
         let licht = 1. + (y - r) * 0.28;
         let c = if l.furt(o) {

@@ -3,7 +3,7 @@ use crate::bauen::Art::*;
 use crate::kampf::{HIEB, SCHNEID, TREFFER};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::welt::{Stelle, Was};
-use crate::{Land, Ort, Ware::*, Welt, abstand};
+use crate::{Ort, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -279,7 +279,7 @@ impl Welt {
         let (s, c) = liegt.blick.sin_cos();
         let neben = |quer: f32, hin: f32| [liegt.ursprung[0] + quer * c - hin * s, liegt.ursprung[1] - quer * s - hin * c];
         let ort = [[0.95, 0.35], [0.95, 1.], [-1., 0.35], [-1., 1.], [0., -0.8]].map(|[q, h]| neben(q, h)).into_iter().find(|&o| self.karte.gut(o));
-        let ort = ort.or_else(|| self.karte.nah(m.ort).map(Land::ort)).unwrap_or(m.ort);
+        let ort = ort.or_else(|| self.karte.nah_ort(m.ort)).unwrap_or(m.ort);
         self.beutel.push(Beutel { id: self.naechste, ort, taler });
         if m.id % 2 == 0 {
             self.buch.rein[Waffen as usize] += 1;
@@ -296,7 +296,7 @@ impl Welt {
             }
             // Fallen into a bed or against a trunk, it is still within reach from beside it.
             let ringsum = (0..16).map(|k| (0.6 + 0.4 * (k / 8) as f32, k as f32 * std::f32::consts::FRAC_PI_4)).map(|(r, a)| [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()]);
-            let nah = || self.karte.nah(b.ort).map(Land::ort).filter(|&o| abstand(o, b.ort) < 6.);
+            let nah = || self.karte.nah_ort(b.ort).filter(|&o| abstand(o, b.ort) < 6.);
             let Some(o) = std::iter::once(b.ort).chain(ringsum).find(|&o| self.karte.ohne_beet(o)).or_else(nah) else { continue };
             p.push_back(Tun::Geh(o));
             p.extend((o != b.ort).then_some(Tun::Schau(b.ort)));

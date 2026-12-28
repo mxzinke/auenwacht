@@ -37,8 +37,8 @@ fn main() {
                 bild[y][x] = c;
             }
         };
-        for f in 0..N * N {
-            let o = Land::ort(f);
+        for f in 0..w.land.felder() {
+            let o = w.land.ort(f);
             if w.land.nass(o) {
                 setz(o, '~')
             } else if w.land.fels[f] {
@@ -48,8 +48,8 @@ fn main() {
             }
         }
         if std::env::var("GRUND").is_ok() {
-            for f in 0..N * N {
-                let o = Land::ort(f);
+            for f in 0..w.land.felder() {
+                let o = w.land.ort(f);
                 match w.wehrgrund(o) {
                     Some(bauen::Nein::Fremd) => setz(o, '%'),
                     Some(_) => setz(o, 'x'),

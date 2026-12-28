@@ -522,7 +522,7 @@ impl Welt {
                 } else if self.zufall.zahl() < 0.4 {
                     let w = self.zufall.zwischen(0., 6.28);
                     let o = [mitte[0] + 2.4 * w.sin(), mitte[1] + 2.4 * w.cos()];
-                    p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
+                    p.push_back(Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)));
                 }
                 // Nine verses, and a sip between them.
                 p.push_back([tu(Haltung::Singen, 9.), tu(Haltung::Singen, 7.), tu(Haltung::Trinken, 4.), tu(Haltung::Tanzen, 6.)][self.zufall.unter(4)].clone());
@@ -611,7 +611,7 @@ impl Welt {
         let w = m.id as f32 * 2.399;
         let ort = [o[0] + 3.3 * w.sin(), o[1] + 3.3 * w.cos()];
         if abstand(m.ort, ort) > 0.8 {
-            p.push_back(Tun::Geh(self.karte.nah(ort).map_or(ort, crate::Land::ort)));
+            p.push_back(Tun::Geh(self.karte.nah_ort(ort).unwrap_or(ort)));
         }
         p.push_back(Tun::Schau(o));
         let h = if singt { [Haltung::OhrenZu, Haltung::Tanzen, Haltung::Lachen] } else { [Haltung::Stehen, Haltung::Lachen, Haltung::Staunen] }[self.zufall.unter(3)];

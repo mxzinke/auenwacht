@@ -240,7 +240,7 @@ impl Tiere {
         match t.sorte {
             Sorte::Huhn | Sorte::Schwein if nacht => {
                 let lager = heim.map_or(t.ort, |b| nachtlager(welt, b, t.sorte, t.nr));
-                let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
+                let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(welt.land.raster, t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
                 if weg.is_some() {
                     t.ziel = weg;
                 } else {
@@ -254,7 +254,7 @@ impl Tiere {
             {
                 if abstand(p, t.ort) > 2.6 {
                     let w = t.nr as f32 * 2.4 + z;
-                    t.ziel = futterweg(t.ort, [p[0] + 1.7 * w.sin(), p[1] + 1.7 * w.cos()], |p| tritt(welt, mauern, t, p)).pop();
+                    t.ziel = futterweg(welt.land.raster, t.ort, [p[0] + 1.7 * w.sin(), p[1] + 1.7 * w.cos()], |p| tritt(welt, mauern, t, p)).pop();
                     t.noch = 0.5;
                 } else {
                     self.stelle(t, "picken");
@@ -290,7 +290,7 @@ impl Tiere {
                 }
                 let lager = heim.map_or(t.ort, |b| nachtlager(welt, b, t.sorte, t.nr));
                 if nacht {
-                    let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
+                    let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(welt.land.raster, t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
                     if weg.is_some() {
                         t.ziel = weg;
                     } else {
@@ -309,7 +309,7 @@ impl Tiere {
                     Some(l) if abstand(l.0, t.ort) > 2.6 => {
                         let seite = if t.nr % 2 == 0 { 1.1 } else { -1.1 };
                         let frei = |p| tritt(welt, mauern, t, p);
-                        let weg = futterweg(t.ort, [l.0[0] + seite, l.0[1] + 0.6], frei);
+                        let weg = futterweg(welt.land.raster, t.ort, [l.0[0] + seite, l.0[1] + 0.6], frei);
                         // Round the houses, each time as far as the eye reaches.
                         t.ziel = weg.iter().copied().find(|&p| gerade(t.ort, p, frei)).or(weg.last().copied());
                         t.eilig = abstand(l.0, t.ort) > 4.5 || l.1 > 1.1;
@@ -328,7 +328,7 @@ impl Tiere {
                         t.noch = rast(1.5, 3.5);
                     }
                     None if abstand(lager, t.ort) > 7. => {
-                        t.ziel = futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop();
+                        t.ziel = futterweg(welt.land.raster, t.ort, lager, |p| welt.karte_frei(p)).pop();
                         t.noch = 0.3;
                     }
                     None => {
@@ -344,8 +344,9 @@ impl Tiere {
                     && let Some(p) = reiz(welt, t.ort, 14., |m| m.haltung == Haltung::Angeln || m.traegt.is_some_and(|x| x.0 == Ware::Fisch)) =>
             {
                 let l = abstand(p, t.ort);
-                let hin =
-                    (l > 2.).then(|| futterweg(t.ort, [p[0] + (t.ort[0] - p[0]) * 1.3 / l, p[1] + (t.ort[1] - p[1]) * 1.3 / l], |p| tritt(welt, mauern, t, p)).pop()).flatten();
+                let hin = (l > 2.)
+                    .then(|| futterweg(welt.land.raster, t.ort, [p[0] + (t.ort[0] - p[0]) * 1.3 / l, p[1] + (t.ort[1] - p[1]) * 1.3 / l], |p| tritt(welt, mauern, t, p)).pop())
+                    .flatten();
                 if hin.is_some() {
                     (t.ziel, t.noch) = (hin, 0.2);
                 } else if !self.wendet(t, p, dt) {
