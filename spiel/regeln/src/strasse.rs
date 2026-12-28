@@ -158,7 +158,24 @@ pub fn naechster(z: &[Ort], p: Ort) -> (f32, f32) {
 pub fn gleichmaessig(z: &[Ort], schritt: f32) -> Vec<Ort> {
     let l = laenge(z);
     let n = (l / schritt).round().max(1.) as usize;
-    (0..=n).map(|i| punkt(z, l * i as f32 / n as f32).0).collect()
+    entlang(z, (0..=n).map(|i| l * i as f32 / n as f32))
+}
+/// The spots so many metres along the line, each further on than the one before.
+fn entlang(z: &[Ort], orte: impl Iterator<Item = f32>) -> Vec<Ort> {
+    // Longer ones only run through a whole land: go along with them instead of starting anew for every spot.
+    if z.len() < 300 {
+        return orte.map(|s| punkt(z, s).0).collect();
+    }
+    let (mut k, mut ab, mut l) = (0, 0., abstand(z[0], z[1]));
+    let weiter = |s: f32| {
+        while k + 2 < z.len() && s - ab > l {
+            (k, ab) = (k + 1, ab + l);
+            l = abstand(z[k], z[k + 1]);
+        }
+        let t = ((s - ab) / l.max(1e-3)).clamp(0., 1.);
+        [0, 1].map(|a| z[k][a] + (z[k + 1][a] - z[k][a]) * t)
+    };
+    orte.map(weiter).collect()
 }
 /// Takes the corners out of a line. The ends stay, and it never cuts through what `frei` forbids.
 fn rund(z: &[Ort], weich: usize, frei: impl Fn(Ort) -> bool) -> Vec<Ort> {
@@ -211,15 +228,18 @@ fn ohne(z: &[Ort], da: impl Fn(Ort) -> bool) -> Vec<Vec<Ort>> {
     aus.retain(|l| l.len() > 1 && laenge(l) > 1.2);
     aus
 }
-fn weich(a: &[f32], n: usize) -> Vec<f32> {
-    let mut aus = vec![0f32; n * n];
-    weich_um(a, n, |i, v| aus[i] = v);
-    aus
+/// How trodden the ground is around a field.
+fn weich(a: &[f32], n: usize, f: usize) -> f32 {
+    if ![f % n, f / n].iter().all(|k| (2..n - 2).contains(k)) {
+        return 0.;
+    }
+    let quer = |f: usize| -> f32 { (0..5).map(|j| WEICH[j] * a[f + j - 2]).sum() };
+    (0..5).map(|j| WEICH[j] * quer(f + j * n - 2 * n)).sum()
 }
+const WEICH: [f32; 5] = [0.06, 0.24, 0.4, 0.24, 0.06];
 /// Tells the softened value of every field with something near it, in order. Most of a land nobody has ever trodden.
 fn weich_um(a: &[f32], n: usize, mut sag: impl FnMut(usize, f32)) {
     const TEIL: usize = 32;
-    let k = [0.06, 0.24, 0.4, 0.24, 0.06];
     let b = n / TEIL;
     let voll: Vec<bool> = a.chunks(TEIL).map(|t| t.iter().fold(false, |x, v| x | (*v != 0.))).collect();
     // With the pieces to the left and to the right.
@@ -229,7 +249,7 @@ fn weich_um(a: &[f32], n: usize, mut sag: impl FnMut(usize, f32)) {
     let mut quer = vec![0f32; n * n];
     for i in (0..voll.len()).filter(|&i| breit[i] && innen(i / b)) {
         for f in spanne(i).filter(|&x| innen(x)).map(|x| i / b * n + x) {
-            quer[f] = (0..5).map(|j| k[j] * a[f + j - 2]).sum();
+            quer[f] = (0..5).map(|j| WEICH[j] * a[f + j - 2]).sum();
         }
     }
     for i in 0..voll.len() {
@@ -239,7 +259,7 @@ fn weich_um(a: &[f32], n: usize, mut sag: impl FnMut(usize, f32)) {
         }
         for x in spanne(i) {
             let f = y * n + x;
-            sag(f, if innen(x) && innen(y) { (0..5).map(|j| k[j] * quer[f + j * n - 2 * n]).sum() } else { 0. });
+            sag(f, if innen(x) && innen(y) { (0..5).map(|j| WEICH[j] * quer[f + j * n - 2 * n]).sum() } else { 0. });
         }
     }
 }
@@ -548,7 +568,7 @@ impl Land {
     /// The runs of a line through brooks, with a step of bank on either side.
     fn querungen(&self, z: &[Ort], decke: Option<Decke>, aus: &mut Vec<Bruecke>) {
         let l = laenge(z);
-        let nass: Vec<bool> = (0..=(l * 4.) as usize).map(|i| self.im_bach(punkt(z, i as f32 / 4.).0)).collect();
+        let nass: Vec<bool> = entlang(z, (0..=(l * 4.) as usize).map(|i| i as f32 / 4.)).into_iter().map(|p| self.im_bach(p)).collect();
         let mut i = 0;
         while i < nass.len() {
             if !nass[i] {
@@ -685,7 +705,6 @@ fn belegt(sperren: &Sperren, p: Ort, rand: f32) -> bool {
 /// What a search for a way looks up again and again; the prices of the fields stay from one search to the next.
 struct Gelaende<'a> {
     sperren: Sperren<'a>,
-    tritt: Vec<f32>,
     zu: Vec<bool>,
     wert: Vec<u32>,
 }
@@ -981,18 +1000,19 @@ impl Welt {
                 zu[g as usize] |= self.geweiht(self.land.ort(g as usize), 1.15);
             }
         }
-        Gelaende { sperren, tritt: weich(&self.land.pfad, self.land.n()), zu, wert: vec![0; self.land.felder()] }
+        Gelaende { sperren, zu, wert: vec![0; self.land.felder()] }
     }
     fn trasse_mit(&self, g: &mut Gelaende, von: Ort, ziele: &[Ort]) -> Option<Vec<Ort>> {
         let start = self.karte.nah(von)?;
         let mut ziel = vec![false; self.land.felder()];
         ziele.iter().filter_map(|z| self.karte.nah(*z)).for_each(|f| ziel[f] = true);
-        let mut gut = vec![u32::MAX; self.land.felder()];
+        // Kept upside down, so that a fresh field needs no writing.
+        let mut gut = vec![0u32; self.land.felder()];
         let mut her = vec![0u32; self.land.felder()];
         let mut haufen = BinaryHeap::from([Reverse((0u32, start))]);
-        let Gelaende { sperren, tritt, zu, wert } = g;
+        let Gelaende { sperren, zu, wert } = g;
         let ring = ring(self.land.n());
-        gut[start] = 0;
+        gut[start] = !0;
         let preis = |f: usize| {
             let p = self.land.ort(f);
             if zu[f] || !self.karte.frei(p) || abstand(p, PLATZ) < 1.4 || self.strassengrund(p).is_err() {
@@ -1004,14 +1024,15 @@ impl Welt {
             // Room to both sides, as far as there is any.
             let nah = |w: isize| ring.iter().filter(|r| zu.get(f.wrapping_add_signed(**r * w)).is_none_or(|z| *z)).count() as f32;
             let eng = nah(1) + 0.4 * nah(2);
-            (100. * (0.9 + 1.2 * (1. - tritt[f].min(1.)) + 0.35 * eng + 2.5 * self.karte.steigung(f)) + if self.land.im_bach(p) { 600. } else { 0. }) as u32
+            (100. * (0.9 + 1.2 * (1. - weich(&self.land.pfad, self.land.n(), f).min(1.)) + 0.35 * eng + 2.5 * self.karte.steigung(f))
+                + if self.land.im_bach(p) { 600. } else { 0. }) as u32
         };
         let ende = loop {
             let Reverse((g, f)) = haufen.pop()?;
             if ziel[f] {
                 break f;
             }
-            if g > gut[f] || self.land.raster.xz(f).iter().any(|&k| k < 2 || k > self.land.n() - 3) {
+            if g > !gut[f] || self.land.raster.xz(f).iter().any(|&k| k < 2 || k > self.land.n() - 3) {
                 continue;
             }
             for (i, r) in ring.iter().enumerate() {
@@ -1029,8 +1050,8 @@ impl Welt {
                     }
                 }
                 let neu = g + if i % 2 == 1 { k * 14 / 10 } else { k };
-                if neu < gut[h] {
-                    (gut[h], her[h]) = (neu, f as u32);
+                if neu < !gut[h] {
+                    (gut[h], her[h]) = (!neu, f as u32);
                     haufen.push(Reverse((neu, h)));
                 }
             }
