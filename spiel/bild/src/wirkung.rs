@@ -609,6 +609,8 @@ impl Wirkung {
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
+                // The bucket of a windlass on the water.
+                "platsch" => self.wirf("wasser", s.ort, s.blick),
                 "guss" => self.guesse.wirf(welt, &mut self.flecken, s.ort, s.blick),
                 // Nothing dusts in the wet.
                 "besen" if self.boden.iter().any(|b| *b > 0.3) && !welt.bauten.iter().any(|b| !b.art.offen() && b.drin([s.ort.x, s.ort.z], 0.4)) => {}

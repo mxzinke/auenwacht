@@ -420,6 +420,7 @@ impl Spiel {
                                 | Abschrecken
                                 | Brechen
                                 | Haspeln
+                                | Kurbeln
                                 | Heben
                                 | Jaeten
                                 | Setzen

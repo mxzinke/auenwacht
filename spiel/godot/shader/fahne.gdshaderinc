@@ -16,6 +16,8 @@ void schlage(vec2 uv,vec2 hier,mat4 lage,inout vec3 p) {
 		p.y+=dot(q,q)/max(2.*t,.05);
 	} else {
 		// Loose below a seam (Werk::lose), t is how far. The hem runs in waves and beats hardest in a gust.
+		// Below zero for cloth that is fast all round (Werk::bauscht).
+		t=abs(t);
 		w*=min(1.,2./max(length(w),.001));
 		float a=dot(p.xz,vec2(1.7,1.5))+lage[3].x-TIME*6.1;
 		q=w*t*(.16+.15*sin(a)+.07*sin(a*1.9-TIME*3.))+vec2(w.y,-w.x)*t*.06*sin(a*.7);

@@ -369,7 +369,7 @@ impl Welt {
                 her(Bank, if b.art == Handwerkerhaus { -1.05 } else { -w + 1.2 }, t + 0.36, 0.);
             }
             Burg => {
-                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
+                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: crate::brunnen::DREH });
                 // An old well is why they stopped here. Everything else comes with the castle.
                 if b.zeltlager {
                     return v;
@@ -564,7 +564,7 @@ impl Welt {
         let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
         let buden = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da).flat_map(|a| a.bretterwaende());
         let gelaender = self.bruecken().iter().flat_map(|b| b.gelaender());
-        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).chain(gelaender).collect()
+        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).chain(gelaender).chain(self.lagerzaeune()).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {

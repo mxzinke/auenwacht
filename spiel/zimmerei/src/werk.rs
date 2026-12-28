@@ -493,19 +493,26 @@ impl Werk {
             n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| *u = [SEGEL + V(p[0], p[1], p[2]).punkt(quer), 0.]);
         }
     }
-    /// Straw and ears that tremble: `kraft` says how far each corner goes with the wind, 0.45 as far as an ear does.
-    pub fn wiegend(&mut self, kraft: impl Fn(V) -> f32, bauen: impl FnOnce(&mut Werk)) {
+    /// Cloth fast on all sides and slack between them, a tent or a cover: `spiel` says how far each corner gives in a gust.
+    /// It is handed over below zero, so haus.gdshader weaves the cloth by its place.
+    pub fn bauscht(&mut self, spiel: impl Fn(V) -> f32, bauen: impl FnOnce(&mut Werk)) {
+        self.nach_ort(|_, p| [LOSE, -0.002 - spiel(p)], bauen);
+    }
+    fn nach_ort(&mut self, marke: impl Fn(f32, V) -> [f32; 2], bauen: impl FnOnce(&mut Werk)) {
         let zahl = |w: &Werk| w.netze.iter().find(|n| matches!(n.stoff, Tuch | Pflanze)).map_or(0, |n| n.uv.len());
         let vorher = zahl(self);
         bauen(self);
-        let o = self.ursprung;
-        let x = self.achse;
+        let (o, x) = (self.ursprung, self.achse);
         if let Some(n) = self.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)) {
             n.uv[vorher..].iter_mut().zip(&n.ort[vorher..]).for_each(|(u, p)| {
                 let d = V(p[0], p[1], p[2]) - o;
-                *u = [IMMERGRUEN + u[0].clamp(-4., 4.), kraft(V(d.punkt(x), d.1, d.punkt(x.kreuz(Y))))];
+                *u = marke(u[0], V(d.punkt(x), d.1, d.punkt(x.kreuz(Y))));
             });
         }
+    }
+    /// Straw and ears that tremble: `kraft` says how far each corner goes with the wind, 0.45 as far as an ear does.
+    pub fn wiegend(&mut self, kraft: impl Fn(V) -> f32, bauen: impl FnOnce(&mut Werk)) {
+        self.nach_ort(|u, p| [IMMERGRUEN + u.clamp(-4., 4.), kraft(p)], bauen);
     }
     /// Piece `nr` of the washing: how far each corner lies across it and below the line. The wind takes it from there (haus.gdshader).
     pub fn haengt<const N: usize>(&mut self, nr: usize, wo: [[f32; 2]; N], bauen: impl FnOnce(&mut Werk)) {

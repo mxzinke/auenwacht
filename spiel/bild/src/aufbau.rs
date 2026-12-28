@@ -44,8 +44,8 @@ enum Auslage {
 /// Shape, place on the counter, turn, tilt and size.
 type Lage = (&'static str, [f32; 3], f32, f32, f32);
 const TISCH: f32 = 0.916;
-/// Beside the crates of the robbers.
-const BEUTE: [Lage; 3] = [("mehl", [-0.86, 0., 0.42], 0.4, 0., 1.42), ("salz", [-0.37, 0., 0.47], 2.3, 0., 1.35), ("mehl", [0.1, 0., 0.42], 3.6, 0.06, 1.34)];
+/// Beside the crates of the robbers: tied up, it may rain on them.
+const BEUTE: [Lage; 3] = [("sack", [-0.86, 0.77, 0.44], 0.4, -1.52, 1.1), ("sack", [-0.37, 0.69, 0.5], 2.3, -1.62, 0.98), ("sack", [0.12, 0.73, 0.44], 3.6, -1.5, 1.04)];
 /// What is given for thanks beside the pumpkins of `zimmerei::erntegaben`, in the order in which it is laid down. Every other
 /// one is mirrored with it.
 const GABEN: [&[Lage]; 2] = [
@@ -433,10 +433,10 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(zelte) {
             um(4 + k as u64, Was::Zier(Zier::Zelt), w, regeln::kampf::ZELTKREIS);
         }
+        um(8, Was::Zier(Zier::Beutehaufen), regeln::kampf::BEUTEPLATZ.0, regeln::kampf::BEUTEPLATZ.1);
         for (k, (o, w)) in welt.pfahlring(start).into_iter().enumerate() {
             her(13 << 40 | (id as u64) << 4 | k as u64, Was::Zier(Zier::Pfahlwerk), k as u64, o, w, 8., 1.);
         }
-        her(5 << 40 | (id as u64) << 4 | 8, Was::Zier(Zier::Beutehaufen), 8, [start[0] + 4.4 * 4.7f32.sin(), start[1] + 4.4 * 4.7f32.cos()], 4.7 + std::f32::consts::PI, 8., 1.);
         let (o, w) = welt.pfahltor(start);
         her(13 << 40 | (id as u64) << 4 | 14 + wach as u64, Was::Zier(if wach { Zier::Feuerkorb } else { Zier::Kaltkorb }), 0, o, w, 6., 1.);
     }

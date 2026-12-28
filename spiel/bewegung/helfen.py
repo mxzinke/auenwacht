@@ -31,7 +31,9 @@ HELFEN_EINMAL = {"umarmen_paar", "eimer_ab", "eimer_auf", "giessen", "lachen_eim
 # One arm or both swing as in walking and hang as in standing.
 FREI = {"gehen_eimer", "gehen_laterne", "gehen_stab", "gehen_saat", "wachgang_tag", "ramme_tragen", "ramme_tragen_2"}
 HAENGT = {"wache_stehen_tag"}
-EIMER = {"gehen_eimer", "gehen_eimer2", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "schoepfen"}
+EIMER = {"gehen_eimer", "gehen_eimer2", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "schoepfen", "kurbeln"}
+# They stand beside the feet meanwhile.
+EIMER_STEHT = {"schoepfen", "kurbeln"}
 LATERNE = {"gehen_laterne", "leuchten"}
 ARMABSTAND = 0.53
 # Side, way and height of the body between the bearers, as in regeln/src/trage.rs.
@@ -220,7 +222,7 @@ def eimer(b, f, name, clip, folge, u):
     for s, i, h in [(-1, 31, 17), (1, 32, 10)]:
         haengt = b.p[h] + b.r[h] @ griff(f, h)[0]
         steht = STEHT * [s, 1, 1]
-        if name == "schoepfen":
+        if name in EIMER_STEHT:
             b.p[i], b.r[i] = steht, ry(pi / 2)
         elif name in ("eimer_ab", "eimer_auf"):
             q = u if name == "eimer_ab" else 1 - u
