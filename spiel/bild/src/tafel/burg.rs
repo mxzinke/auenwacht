@@ -359,7 +359,10 @@ impl Werk {
                             ("grund", "sicher", "Zuflucht für die Kinder"),
                             ("rang", "reichsstadt", "Für den Rang „Reichsstadt“ brauchst du die Stadtkirche."),
                         ],
-                        Art::Glockenturm => &[("knopf", "markt", "Händler kaufen zwei Fuhren mehr, bevor der Preis fällt."), ("ware", "taler", "Du verdienst am Markt mehr.")],
+                        Art::Glockenturm => &[
+                            ("knopf", "markt", "Das Läuten lockt mehr Käufer zum Markt. Der Preis fällt erst zwei Fuhren später."),
+                            ("ware", "taler", "Du verdienst am Markt mehr."),
+                        ],
                         Art::Gaestehaus => &[
                             ("ware", "taler", "Gäste zahlen für die Übernachtung und geben mehr, wenn sie Abendessen bekommen."),
                             ("knopf", "markt", "Händler bleiben einen zweiten Tag zum Handeln."),

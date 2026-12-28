@@ -7,27 +7,27 @@ pub type Wort = (&'static str, &'static str, &'static str, &'static [(&'static s
 #[rustfmt::skip]
 pub const FAELLE: &[Wort] = &[
     // 0
-    ("{n} möchte mit dem Zelt näher ans Feuer", "Darf unser Zelt näher ans Feuer? Unser Kleines hustet die ganze Nacht, und drüben bei {a} ist es so schön warm.", "Wir haben hier als Erste aufgebaut. Müssen wir jetzt wirklich in den Wind umziehen?",
-        &[("Ans Feuer mit euch", "{n} schläft jetzt am Feuer. {a} ist umgezogen und sagt den beiden seither nicht mehr guten Morgen."), ("Bleibt, wo ihr seid", "{a} darf am Feuer bleiben. {n} stopft das Zelt mit Moos aus und ist enttäuscht."), ("Zweites Feuer anzünden", "Jetzt brennen zwei Feuer, und abends besuchen {n} und {a} sich gegenseitig.")],
+    ("{n} möchte mit dem Zelt näher ans Feuer", "Dürften wir mit dem Zelt näher ans Feuer? Unser Kleines schnarcht die ganze Nacht, und drüben bei {a} ist es so schön warm.", "Wir waren doch als Erste hier. Müssen wir nun wirklich hinüber in den Wind?",
+        &[("Ans Feuer mit euch", "{n} schläft nun am Feuer. {a} ist hinübergezogen und wünscht den beiden seither keinen guten Morgen mehr."), ("Bleibt, wo ihr seid", "{a} darf am Feuer bleiben. {n} stopft das Zelt mit Moos aus und ist enttäuscht."), ("Zweites Feuer anzünden", "Jetzt brennen zwei Feuer, und abends besuchen {n} und {a} sich gegenseitig.")],
         "{n} und {a} haben sich um den Platz am Feuer gestritten. Am Ende sind beide sitzen geblieben."),
     // 1
-    ("{a} hackt schon vor Sonnenaufgang Holz", "Könnt Ihr {a} sagen, dass das Holzhacken erst nach Sonnenaufgang losgeht? Ich hab seit Tagen nicht mehr ausgeschlafen.", "Wenn ich später anfange, werd ich bis zum Abend nicht fertig. Und frieren will ja auch keiner, oder?",
+    ("{a} hackt schon vor Sonnenaufgang Holz", "Sagt Ihr {a} bitte, dass vor Sonnenaufgang keiner Holz zu hacken braucht? Ich hab seit Tagen kein Auge mehr zugetan.", "Fang ich später an, so werd ich bis zum Abend nicht fertig. Und frieren will doch gewiss auch keiner!",
         &[("Erst ausschlafen lassen", "{n} hat endlich wieder ausgeschlafen. Dafür liegt am Abend etwas weniger Brennholz da."), ("Lass {a} hacken", "{a} hackt weiter in aller Frühe. {n} zieht sich die Decke über die Ohren und schimpft."), ("Hackplatz verlegen", "{a} hackt jetzt hinten am Waldrand, und {n} bringt morgens sogar einen Becher Milch vorbei.")],
         "{n} hat {a} die Axt versteckt. Seitdem reden sie nicht mehr viel miteinander."),
     // 2
-    ("{n} hat einen riesigen Hecht gefangen", "Schaut mal, was für ein Hecht! Darf ich den heute mit heimnehmen? So einen hab ich noch nie gefangen.", "Von dem Fisch würden heute drei Familien satt. Wollen wir ihn nicht lieber alle zusammen essen?",
-        &[("Nimm ihn mit heim", "{n} hat den Hecht daheim gebraten und erzählt noch tagelang davon."), ("In den großen Topf", "Der Hecht hat für alle gereicht. {n} hätte ihn schon gern selbst behalten, hat aber auch zwei Teller gegessen.")],
+    ("{n} hat einen riesigen Hecht gefangen", "Seht nur, was für ein Hecht! Darf ich den heut mit heimnehmen? So einen hab ich mein Lebtag nicht gefangen.", "Von dem Fisch würden heut drei Familien satt. Wollen wir ihn nicht lieber miteinander essen?",
+        &[("Nimm ihn mit heim", "{n} hat den Hecht daheim gebraten und erzählt noch Tage danach davon."), ("In den großen Topf", "Der Hecht hat für alle gereicht. {n} hätte ihn schon gern selbst behalten, hat aber auch zwei Teller gegessen.")],
         "{n} hat den Kopf behalten und den Rest verteilt. So ganz zufrieden war damit keiner."),
     // 3
-    ("{n} und {a} streiten um den Zaun", "Seit heute früh steht der Zaun von {a} einen Schritt weit in unserem Garten. Könnt Ihr mal schauen kommen?", "Der Pfosten stand schon immer da! Man hat ihn bloß vor lauter Brennnesseln nicht gesehen.",
-        &[("Zaun zurücksetzen", "{a} hat den Zaun zurückgesetzt und dabei jeden einzelnen Pfosten verflucht."), ("Der Zaun bleibt", "Der Zaun bleibt stehen. {n} misst jetzt jeden Abend mit Schritten nach."), ("Mit der Schnur ausmessen", "Ihr habt mit der Schnur nachgemessen, und beide haben am Ende dieselbe Zahl gerufen.")],
+    ("{n} und {a} streiten um den Zaun", "Seit heut früh steht der Zaun von {a} einen Schritt weit in unserm Garten. Kommt Ihr und seht es Euch an?", "Der Pfosten steht da seit Menschengedenken! Man hat ihn bloß vor lauter Brennnesseln nicht gesehen.",
+        &[("Zaun zurücksetzen", "{a} hat den Zaun zurückgesetzt und dabei jeden Pfosten einzeln verflucht."), ("Der Zaun bleibt", "Der Zaun bleibt stehen. {n} misst jetzt jeden Abend mit Schritten nach."), ("Mit der Schnur ausmessen", "Ihr habt mit der Schnur nachgemessen, und beide haben am Ende dieselbe Zahl gerufen.")],
         "Über den Zaun wurde bis in die Nacht gestritten. Er steht jetzt irgendwo in der Mitte."),
     // 4
     ("Der Zaun ist über Nacht gewandert", "Der Zaun stand heute früh schon wieder woanders! Könnt Ihr dem endlich ein Ende machen?", "Ich hab ihn nur ein kleines bisschen gerade gerückt. Das hätte doch jeder so gemacht.",
         &[("{a} zahlt Strafe", "{a} hat drei Taler gezahlt. Der Zaun steht jetzt fest, aber gegrüßt wird nicht mehr."), ("Pflanzt eine Hecke", "{n} und {a} haben zusammen eine Hecke gepflanzt. Die läuft nachts niemandem davon."), ("Lass es gut sein", "{n} hat nachgegeben und stellt nun Kübel vor den Zaun, damit er nicht noch einmal wandert.")],
         "Jetzt rückt jede Nacht ein anderer den Zaun. Die Familien schauen sich nicht mehr an."),
     // 5
-    ("Am Brunnen geht es morgens nicht voran", "Können wir ausmachen, wer morgens zuerst Wasser holt? {a} füllt vor mir immer erst vier Eimer.", "Ich steh dafür auch als Erstes auf! Wer früher kommt, darf doch auch früher schöpfen?",
+    ("Am Brunnen geht es morgens nicht voran", "Können wir ausmachen, wer morgens zuerst Wasser holt? {a} füllt vor mir immer erst vier Eimer.", "Dafür steh ich auch vor allen andern auf! Wer zuerst kommt, der darf doch wohl auch zuerst schöpfen?",
         &[("Zwei Eimer für jeden", "Jeder holt jetzt zwei Eimer auf einmal. {a} läuft dafür zweimal und seufzt sehr laut."), ("Wer kommt, der schöpft", "Wer zuerst kommt, darf zuerst schöpfen. {n} stellt den Eimer jetzt schon am Abend hin."), ("Zweite Bank bauen", "Am Brunnen steht jetzt eine zweite Bank. Beim Warten wird dort so viel geredet, dass keiner mehr drängelt.")],
         "Am Brunnen wird weiter gedrängelt, und einmal ist ein Eimer übergelaufen. {n} hatte nasse Füße."),
     // 6
@@ -35,7 +35,7 @@ pub const FAELLE: &[Wort] = &[
         &[("Unten waschen", "Die Fische sind wieder da. {a} schleppt die Wäsche jetzt bis hinter die Biegung."), ("Wäsche geht vor", "{a} darf hier weiter waschen. {n} muss zum Angeln ein ganzes Stück laufen."), ("Waschsteg bauen", "{a} hat jetzt einen eigenen Waschsteg, und {n} hat gleich am ersten Abend Fisch vorbeigebracht.")],
         "{a} wäscht weiter an derselben Stelle, und {n} kommt mit halb leerem Korb heim."),
     // 7
-    ("Darf {n} die alte Eiche fällen?", "Darf ich die alte Eiche umlegen? Allein aus der bekommen wir Balken für ein halbes Haus.", "Unter der Eiche haben wir uns am ersten Abend alle untergestellt. Bitte lasst sie doch stehen!",
+    ("Darf {n} die alte Eiche fällen?", "Darf ich die alte Eiche umlegen? Allein aus der bekommen wir Balken für ein halbes Haus.", "Unter der Eiche haben wir am ersten Abend alle Schutz gefunden. Ich bitt Euch, lasst sie stehen!",
         &[("Fäll sie", "Die Eiche ist gefallen. {n} hat vier Stämme daraus gemacht, und {a} hat sich ein Blatt aufgehoben."), ("Die Eiche bleibt", "Die Eiche darf stehen bleiben. {a} hat gleich den Kindern gezeigt, wo man am besten hinaufklettert.")],
         "{n} hat dann doch einen anderen Baum genommen, mit {a} aber den ganzen Tag kein Wort geredet."),
     // 8
@@ -51,15 +51,15 @@ pub const FAELLE: &[Wort] = &[
         &[("Bleib bei {a}", "Die beiden arbeiten weiter zusammen, und {a} hat dem jungen Menschen die gute Säge überlassen."), ("Eigene Werkbank", "Die neue Werkbank steht. {n} platzt fast vor Stolz und zeigt sie jedem, der vorbeikommt.")],
         "Es bleibt fürs Erste bei {a}. Die Werkbank ist jetzt ein Wunsch für später."),
     // 11
-    ("{n} und {a} treffen sich heimlich", "{a} und ich treffen uns jeden Abend hier am Wasser. Unsere Eltern dürfen das nicht wissen. Könnt Ihr ein gutes Wort für uns einlegen?", "Bitte sagt nicht nein! Ich hab den ganzen Tag geübt, was ich Euch sagen wollte, und jetzt ist es weg.",
+    ("{n} und {a} treffen sich heimlich", "{a} und ich treffen uns jeden Abend hier am Wasser. Unsere Eltern dürfen es nicht wissen. Legt Ihr ein gutes Wort für uns ein?", "Ich bitt Euch, sagt nicht nein! Den ganzen Tag hab ich geübt, was ich Euch sagen wollt, und nun ist es mir entfallen.",
         &[("Ich rede mit ihnen", "Die Eltern haben zugehört und am Ende sogar gelacht. {n} und {a} dürfen sich jetzt am Tag treffen."), ("Sagt es ihnen selbst", "{n} und {a} haben ihren ganzen Mut zusammengenommen. Die Eltern wollen noch darüber schlafen."), ("Schluss damit", "{n} und {a} dürfen sich nicht mehr treffen. Beide Familien geben nun einander die Schuld.")],
         "Die Eltern haben es selbst herausgefunden. {n} und {a} mussten viel erklären."),
     // 12
-    ("Für {n} und {a} fehlt noch die Mitgift", "Wir möchten heiraten! Aber meine Eltern verlangen eine Mitgift, und {a} hat doch nichts. Könnt Ihr uns helfen?", "Ich könnte höchstens meine gute Decke mitbringen. Meint Ihr, das reicht ihnen?",
-        &[("Die Burg zahlt", "Die Burg hat die Mitgift bezahlt. {n} und {a} haben Euch vor Freude beide gleichzeitig umarmt."), ("Heiratet ohne Mitgift", "{n} und {a} heiraten auch ohne Mitgift. Die Eltern mussten erst einmal schlucken."), ("Spart noch ein Jahr", "{n} und {a} wollen noch ein Jahr sparen. {n} hat auf dem Heimweg geweint.")],
+    ("Für {n} und {a} fehlt noch die Mitgift", "Wir möchten Hochzeit halten! Doch meine Eltern verlangen eine Mitgift, und {a} hat ja nichts. Könnt Ihr uns nicht helfen?", "Ich könnte höchstens meine gute Decke mitbringen. Meint Ihr, das reicht ihnen?",
+        &[("Die Burg zahlt", "Die Burg hat die Mitgift bezahlt. {n} und {a} sind Euch vor lauter Freude beide um den Hals gefallen."), ("Heiratet ohne Mitgift", "{n} und {a} heiraten auch ohne Mitgift. Die Eltern mussten erst einmal schlucken."), ("Spart noch ein Jahr", "{n} und {a} wollen noch ein Jahr sparen. {n} hat auf dem Heimweg geweint.")],
         "Die beiden sparen jetzt gemeinsam und zählen jeden Abend, wie viel noch fehlt."),
     // 13
-    ("Bei {n} verschwindet nachts Brennholz", "Jede Nacht fehlen bei uns ein paar Scheite, und bei {a} raucht es den ganzen Tag. Könnt Ihr mal nachsehen?", "Ich wollte es ja zurücklegen! Aber daheim war es so kalt, und die Kleine hat gezittert.",
+    ("Bei {n} verschwindet nachts Brennholz", "Jede Nacht fehlen bei uns ein paar Scheite, und bei {a} raucht es den ganzen Tag. Könnt Ihr mal nachsehen?", "Ich wollt es ja wieder hinlegen! Doch daheim war es so bitterkalt, und meine Kleine hat gezittert.",
         &[("Zurück damit, und Strafe", "{a} hat alles zurückgebracht und zwei Taler gezahlt. Die Leute tuscheln."), ("Nehmt Holz von der Burg", "{a} hat Holz von der Burg bekommen und Euch lange die Hand geschüttelt."), ("{a} hackt es nach", "{a} hackt für {n} das fehlende Holz nach. Beim dritten Stapel haben sie wieder miteinander geredet.")],
         "{n} schläft jetzt neben dem Holzstapel und schaut {a} böse an."),
     // 14
@@ -67,7 +67,7 @@ pub const FAELLE: &[Wort] = &[
         &[("Vor allen rügen", "{a} musste es vor allen zugeben. Seither fehlt nichts mehr, aber {a} geht jedem aus dem Weg."), ("Winterholz schenken", "{a} hat genug Holz für den ganzen Winter bekommen und konnte vor Rührung nichts sagen."), ("Eine Woche Holz machen", "{a} macht eine Woche lang Holz für alle. {n} hat am zweiten Tag Suppe hingebracht.")],
         "Im Lager fehlt wieder etwas Holz. {n} hat jetzt ein Glöckchen an die Tür gehängt."),
     // 15
-    ("{a} hat bei {n} Schulden", "Ich hab {a} drei Taler geliehen, und jetzt bekomm ich sie einfach nicht zurück. Könnt Ihr mir helfen?", "{n} kriegt das Geld ja! Aber doch nicht heute, erst muss ich den Zaun bezahlen.",
+    ("{a} hat bei {n} Schulden", "Ich hab {a} drei Taler geliehen, und jetzt bekomm ich sie einfach nicht zurück. Könnt Ihr mir helfen?", "{n} bekommt die Taler ja! Nur heut noch nicht, zuvor muss ich den Zaun bezahlen.",
         &[("Zahl jetzt gleich", "{a} hat gezahlt und dafür den guten Mantel hergegeben. {n} hat jetzt drei Taler und einen Nachbarn weniger."), ("Lass {a} mehr Zeit", "{n} wartet noch ein paar Tage und schreibt sich das Datum an die Tür."), ("Ich leg es aus", "Ihr habt die drei Taler ausgelegt. {a} hat versprochen, dass Ihr sie wiederbekommt.")],
         "{n} fragt jetzt jeden Morgen nach dem Geld. {a} geht deshalb hinten herum aus dem Haus."),
     // 16
@@ -91,16 +91,16 @@ pub const FAELLE: &[Wort] = &[
         &[("Entschuldige dich", "{a} hat sich vor allen entschuldigt, aber man hat die Zähne dabei knirschen hören."), ("Redet unter vier Augen", "{n} und {a} haben sich ausgesprochen. Es war wohl wirklich nur ein Missverständnis."), ("Hör einfach weg", "{n} versucht wegzuhören, aber am Brunnen wird weiter gekichert.")],
         "Aus dem einen Fisch sind beim Weitererzählen inzwischen drei geworden."),
     // 21
-    ("Die Hühner von {a} waren im Beet", "Die Hühner von {a} haben unsere ganzen Setzlinge ausgescharrt! Bekommen wir dafür etwas zurück?", "Hühner können doch nicht lesen, wem das Beet gehört. Und die Eier habt ihr letzte Woche gern genommen.",
+    ("Die Hühner von {a} waren im Beet", "Die Hühner von {a} haben uns alle Setzlinge ausgescharrt! Bekommen wir dafür etwas zurück?", "Hühner können doch nicht lesen, wem das Beet gehört. Und die Eier habt ihr letzte Woche gern genommen.",
         &[("Ersetz den Kohl", "{a} hat zwei Köpfe Kohl hergegeben, und die Hühner müssen erst einmal drinbleiben."), ("Gehege bauen", "Die Hühner haben jetzt ein Gehege. {n} füttert sie manchmal sogar durch den Zaun."), ("So sind Hühner eben", "Die Hühner laufen weiter frei herum. {n} bewacht das Beet jetzt mit dem Besen.")],
-        "{n} hat ein Huhn eingefangen und gibt es nicht mehr her."),
+        "{n} hat ein Huhn eingefangen und gibt es nimmer her."),
     // 22
-    ("Dürfen heute alle früher heim?", "Wir sind heute alle so müde. Dürfen wir eine Stunde früher heim?", "",
+    ("Dürfen heute alle früher heim?", "Wir sind heut alle rechtschaffen müde. Dürfen wir ein Stündlein früher heim?", "",
         &[("Geht ruhig", "Heute war früher Schluss. Vor den Häusern sitzen die Leute und strecken die Beine aus."), ("Heute noch nicht", "Alle haben bis zum Schluss gearbeitet. Es liegt mehr Holz da, aber gesungen hat heute keiner.")],
         "Die einen sind früher gegangen, die anderen geblieben. Morgen fragen sie Euch wieder."),
     // 23
     ("Ein Kreuz am Weg oder ein Dach überm Backtrog?", "Wir hätten so gern ein kleines Kreuz am Weg, wo man kurz stehen bleiben kann. Bekommen wir zwei Bretter dafür?", "Beten kann ich überall, aber der Teig wird nass. Könnten wir nicht erst ein Dach über den Backtrog bauen?",
-        &[("Das Kreuz", "Am Weg steht jetzt ein Kreuz, und jemand hat schon Blumen hingestellt. {a} backt weiter unter einem Tuch."), ("Das Dach", "Über dem Backtrog ist jetzt ein Dach. {n} hat sich trotzdem ein kleines Kreuz aus Zweigen gebunden."), ("Beides zu teuer", "Beide sind leer ausgegangen und haben sich auf dem Heimweg gemeinsam über Euch beschwert.")],
+        &[("Das Kreuz", "Am Weg steht jetzt ein Kreuz, und jemand hat schon Blumen hingestellt. {a} backt weiter unter einem Tuch."), ("Das Dach", "Über dem Backtrog ist jetzt ein Dach. {n} hat sich trotzdem ein kleines Kreuz aus Zweigen gebunden."), ("Beides zu teuer", "Beide sind leer ausgegangen und haben auf dem Heimweg einträchtig über Euch geschimpft.")],
         "{n} hat ein Kreuz aus Ästen aufgestellt. Beim ersten Wind ist es umgefallen."),
     // 24
     ("Eine nasse Familie sitzt am Weg", "Unten am Weg sitzt eine Familie, ganz durchnässt. Dürfen sie bei uns essen, bevor es dunkel wird?", "Wir haben doch selber gerade so genug im Topf. Was machen wir denn, wenn morgen die nächsten kommen?",
@@ -123,7 +123,7 @@ pub const FAELLE: &[Wort] = &[
         &[("Verkaufen", "Der Honig hat acht Taler gebracht. Die Kinder haben wenigstens die Töpfe auslecken dürfen."), ("Für jeden einen Topf", "In jedem Haus steht jetzt ein Topf Honig, und alle haben klebrige Finger."), ("Den verkauft {n}", "{n} hat den Honig verkauft und Euch drei Taler gegeben. {a} hätte gern auch etwas davon gehabt.")],
         "{a} hat den Honig verteilt, so gut es ging. Für die Burg war leider nichts mehr übrig."),
     // 29
-    ("Die Kinder wollen drüben Beeren pflücken", "Hinter der Grenze hängt alles voller Beeren. Dürfen unsere Kinder da hinüber? Es sieht sie doch keiner.", "Und wenn der Nachbar sie erwischt? Dann haben wir den Ärger, und das wegen ein paar Beeren.",
+    ("Die Kinder wollen drüben Beeren pflücken", "Hinter der Grenze hängt alles voller Beeren. Dürfen unsere Kinder da hinüber? Es sieht sie doch keiner.", "Und wenn der Nachbar sie erwischt? Dann haben wir den Verdruss, und das um ein paar Beeren.",
         &[("Lasst sie pflücken", "Die Kinder kamen mit vollen Körben und blauen Mündern zurück. Der Nachbar hat zum Glück nichts gemerkt."), ("Wir bleiben hier", "Die Kinder haben auf unserer Seite gesucht und nur eine Handvoll gefunden."), ("Fragt drüben und zahlt", "Der Nachbar hat zwei Taler genommen und den Kindern noch die besten Stellen gezeigt.")],
         "Die Kinder waren längst drüben. {n} hat so getan, als wüsste niemand davon."),
     // 30

@@ -12,7 +12,7 @@ pub(super) fn geld(welt: &Welt) -> Option<Rat> {
         let text = heute(
             welt,
             &[
-                "Uns geht das Geld aus, und bei uns liegt noch so viel „{w}“ herum. Wollt Ihr den Verkauf wieder erlauben?",
+                "Die Truhe wird leer, und bei uns liegt noch so viel „{w}“ herum. Wollt Ihr den Verkauf wieder erlauben?",
                 "Von „{w}“ haben wir mehr als genug. Dürfen wir wieder etwas davon verkaufen? Dann käme auch wieder Geld in die Truhe.",
             ],
         )
@@ -27,7 +27,7 @@ pub(super) fn geld(welt: &Welt) -> Option<Rat> {
         &[
             "Wollt Ihr mit mir mal nachschauen, wie viel Steuer die Leute zahlen? In der Truhe liegt nicht mehr viel.",
             "Schaut Euch doch bitte mal die Steuer an, uns geht langsam das Geld aus.",
-            "Vielleicht sollten die Leute ein bisschen mehr Steuer zahlen, unsere Truhe ist bald leer.",
+            "Vielleicht sollten die Leute ein wenig mehr Steuer geben, unsere Truhe ist bald leer.",
         ],
     );
     Some(Rat { text: text.into(), warum: ("ware", "taler".into()), was: ("grund", "steuer".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Markt)), eilt: false })
@@ -166,7 +166,7 @@ fn hungert(welt: &Welt) -> Option<Rat> {
     // The last supper but one is the time to speak up, not the first without.
     if hungrig == 0 && essen * 2 < welt.einwohner() as u32 {
         if let Some(r) = essen_her(welt) {
-            let text = heute(welt, &["Das Essen wird knapp, Herrschaft.", "Wir haben kaum noch was zu essen.", "Wir haben bald nichts mehr zu essen."]);
+            let text = heute(welt, &["Das Essen wird uns knapp, Herrschaft.", "Wir haben kaum noch was zu essen.", "Wir haben bald nichts mehr zu essen."]);
             let r = Rat { text: dazu(&text, &r), warum: ("grund", "hunger".into()), eilt: essen * 4 < welt.einwohner() as u32, ..r };
             if !satt(&r) {
                 return Some(r);
@@ -185,7 +185,7 @@ fn friert(welt: &Welt) -> Option<Rat> {
                     &heute(
                         welt,
                         &[
-                            "Die Leute frieren und das Brennholz wird knapp.",
+                            "Die Leute frieren, und das Brennholz geht zur Neige.",
                             "In den Häusern ist’s kalt und uns geht das Brennholz aus.",
                             "Für die kalten Stuben haben wir zu wenig Holz.",
                         ],
@@ -214,12 +214,12 @@ fn dringend(welt: &Welt) -> Option<Rat> {
     if let Some(r) = winterholz(welt) {
         // The other knee knows nothing about wood.
         let hart: &[&str] =
-            &["Uns fehlt noch Brennholz für den strengen Winter.", "Für so einen Winter reicht unser Brennholz kaum.", "Der Winter wird streng und wir haben zu wenig Holz."];
+            &["Uns fehlt noch Brennholz für den strengen Winter.", "Für solch einen Winter reicht unser Brennholz kaum.", "Der Winter wird streng und wir haben zu wenig Holz."];
         let text = if welt.strenger_winter() { heute(welt, hart) } else { String::new() };
         let text = if !text.is_empty() {
             text
         } else {
-            heute(welt, &["Für den Winter brauchen wir noch mehr Brennholz.", "Herrschaft, uns geht das Brennholz aus.", "Wir brauchen mehr Holz zum Heizen."])
+            heute(welt, &["Für den Winter brauchen wir noch mehr Brennholz.", "Herrschaft, das Brennholz geht uns zur Neige.", "Wir brauchen mehr Holz zum Heizen."])
         };
         let r = Rat { text: dazu(&text, &r), warum: ("grund", "kalt".into()), eilt: welt.jahreszeit() >= 2, ..r };
         if !satt(&r) {

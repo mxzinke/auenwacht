@@ -5,10 +5,10 @@ use super::*;
 pub fn moment(w: &regeln::welt::Was) -> Option<&'static str> {
     use regeln::{welt::Was, wunsch::Rang::*};
     Some(match w {
-        Was::Rang(Hofdorf) => "Wir sind jetzt ein Hofdorf! Ich freu mich schon drauf, den ersten Brief mit der neuen Anschrift zu schreiben.",
+        Was::Rang(Hofdorf) => "Nun sind wir ein Hofdorf! Den ersten Brief, auf dem das steht, schreib ich gleich heut Abend.",
         Was::Rang(Dorf) => "Aus uns ist tatsächlich ein richtiges Dorf geworden! Das muss ich gleich meiner Mutter erzählen.",
         Was::Rang(_) => "Wir sind im Rang aufgestiegen! Ob ich mich jetzt wohl Obervogt nennen darf?",
-        Was::Ernte(..) => "Kommt mal schauen, unser erstes Korn ist reif!",
+        Was::Ernte(..) => "Kommt und seht, unser erstes Korn ist reif!",
         _ => return None,
     })
 }
@@ -88,7 +88,7 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
                 .clone()
         }
         Klatsch::Raeuber(..) => {
-            ["Im Wald haben sie Räuber gesehen. Vielleicht kommen sie heute Nacht.", "Ich hab von Räubern im Wald gehört. Trefft Vorsorge für die Nacht."][nr % 2].into()
+            ["Im Wald haben sie Räuber gesehen. Vielleicht kommen sie heute Nacht.", "Im Wald sollen Räuber umgehen. Seht Euch vor, heut Nacht."][nr % 2].into()
         }
         Klatsch::Dieb => ["Vermutlich hat ein Dieb unser Lager ausgekundschaftet.", "Im Dorf schleicht wahrscheinlich ein Dieb herum."][nr % 2].into(),
         Klatsch::Zank(a, b, was) => {

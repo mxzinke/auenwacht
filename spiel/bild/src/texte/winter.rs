@@ -9,9 +9,9 @@ pub fn winterlage(welt: &Welt, o: &Offen) -> String {
     match o.lage {
         Lage::Schneelast => "Auf dem Dach liegt so viel nasser Schnee, dass die Balken schon knarren.".into(),
         Lage::Brunnen => "Der Brunnen ist zugefroren, und der Eimer kommt nicht mehr bis ans Wasser.".into(),
-        Lage::Woelfe => "Heute Nacht sind Wölfe um die letzten Häuser gelaufen. Die Holzfäller möchten so nicht in den Wald gehen.".into(),
+        Lage::Woelfe => "Heut Nacht sind Wölfe um die letzten Häuser geschlichen. Die Holzfäller trauen sich so nicht in den Wald.".into(),
         Lage::Holz => "Das Brennholz reicht nicht mehr bis zum Frühling.".into(),
-        Lage::Stube => "Zwei Familien wohnen gerade in einer Stube, und seit heute früh reden sie nicht mehr miteinander.".into(),
+        Lage::Stube => "Zwei Familien teilen sich eine Stube, und seit heut früh reden sie kein Wort mehr miteinander.".into(),
         Lage::Krank => format!("{} liegt krank im Bett, und im selben Haus schlafen noch andere.", person()),
         Lage::Nachbar => "Unser Essen reicht nicht bis zum Frühling. Im Nachbardorf ist die Scheune noch voll.".into(),
         Lage::Schneewege => "Zwischen den Häusern liegt der Schnee kniehoch, und alle kommen nur langsam voran.".into(),

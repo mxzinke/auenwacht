@@ -35,32 +35,32 @@ fn beobachtet(welt: &Welt, l: Lehre) -> String {
     let gibt = |a: Art| welt.gemeint().iter().any(|g| g.art == Some(a));
     let name = |k: usize| welt.gemeint().get(k).and_then(|g| g.mensch).and_then(|id| welt.wer(id)).map(|m| m.name.clone());
     match l {
-        Lehre::Feuer => "Willkommen, Herrschaft! Das Holz liegt schon bereit, alle warten nur noch auf das Feuer.".into(),
-        Lehre::Holz => "Am Waldrand stehen lauter gerade Stämme. Eine Forsthütte hätte dort viel zu tun.".into(),
-        Lehre::Essen if gibt(Art::Uferhaus) && gibt(Art::Bauernhof) => "Die einen reden vom Fischen, die anderen vom Säen. Beides würde uns satt machen.".into(),
-        Lehre::Essen => "Auf dem Karren liegt noch Kohl für ein paar Tage. Danach brauchen wir etwas Eigenes.".into(),
-        Lehre::Haus => "Die Bretter auf dem Karren reichen genau für ein Haus. Heute Nacht wäre es darin schön warm.".into(),
+        Lehre::Feuer => "Seid willkommen, Herrschaft! Das Holz ist schon geschichtet, nun warten alle nur noch aufs Feuer.".into(),
+        Lehre::Holz => "Am Waldrand steht gar prächtiges Holz, gerade wie die Kerzen. Eine Forsthütte täte dort gut.".into(),
+        Lehre::Essen if gibt(Art::Uferhaus) && gibt(Art::Bauernhof) => "Die einen reden vom Fischen, die andern vom Säen. Satt würden wir wohl von beidem.".into(),
+        Lehre::Essen => "Der Kohl auf dem Karren reicht noch ein paar Tage. Danach müssen wir uns selbst ernähren.".into(),
+        Lehre::Haus => "Die Bretter auf dem Karren reichen just für ein Haus. Da hätt’s eine Familie heut Nacht schön warm.".into(),
         Lehre::Vergabe => match (name(0), name(1)) {
-            (Some(a), Some(b)) => format!("{a} und {b} haben beide schon nach dem neuen Haus gefragt. Es reicht aber nur für eine Familie."),
+            (Some(a), Some(b)) => format!("{a} und {b} haben mich beide schon nach dem neuen Haus gefragt. Aber so viele Bretter gibt es nicht …"),
             _ => "Zwei Familien haben schon nach dem neuen Haus gefragt. Es reicht aber nur für eine.".into(),
         },
         Lehre::Dach => match name(0) {
             Some(n) => format!("{n} wartet noch am Feuer und schaut zu Euch herüber. Es geht um ein eigenes Dach."),
-            None => "Am Feuer wartet jemand und schaut zu Euch herüber. Es geht um ein eigenes Dach.".into(),
+            None => "Am Feuer sitzt jemand und schaut immerzu zu Euch herüber. Hat der einen Dachschaden?".into(),
         },
-        Lehre::Burgplatz => "Hinter dem Lager ist der schönste Platz im Tal noch frei. Dort könnte einmal unsere Burg stehen.".into(),
-        Lehre::Dieb => "Am Karren raschelt es, und von uns ist es keiner.".into(),
-        Lehre::Stein => "Holz haben wir, aber für die Burg fehlt uns der Stein. Am Hang schaut der blanke Fels heraus.".into(),
-        Lehre::Zweites if gibt(Art::Uferhaus) => "Am Ufer springen die Fische. Bis jetzt fängt sie nur keiner.".into(),
+        Lehre::Burgplatz => "Der schönste Fleck im ganzen Tal liegt gleich hinter dem Lager. Dort könnt einmal Eure Burg stehen.".into(),
+        Lehre::Dieb => "Am Karren raschelt es, und von den Unsern ist es keiner.".into(),
+        Lehre::Stein => "Holz haben wir, doch für die Burg fehlt uns der Stein. Schaut, am Hang drüben schaut der blanke Fels heraus.".into(),
+        Lehre::Zweites if gibt(Art::Uferhaus) => "Am Ufer springen die Fische, dass es eine Freude ist. Nur fangen tut sie keiner.".into(),
         Lehre::Zweites => "Der Boden vor dem Lager ist gut. Dort könnte ein Hof stehen.".into(),
-        Lehre::Saat => "Der Hof steht, aber um ihn herum wächst nur Gras. Noch ist Zeit zum Säen.".into(),
-        Lehre::Tausch => "Der fremde Händler steht immer noch bei uns am Feuer. Umsonst ist er sicher nicht gekommen.".into(),
-        Lehre::Turm => "Vom neuen Turm aus sieht man weit übers Tal hinaus. Am Horizont steigt Rauch auf, der nicht von uns ist.".into(),
-        Lehre::Bote => "Der Bote vom Nachbarn wartet noch auf eine Antwort.".into(),
-        Lehre::Steuer => "Auf dem Markt wird jetzt gehandelt. Wie viel davon in die Kasse kommt, bestimmt Ihr.".into(),
+        Lehre::Saat => "Der Hof steht, doch ringsum wächst nur Gras. Noch steht der Mond gut zum Säen.".into(),
+        Lehre::Tausch => "Der fremde Händler steht noch immer bei uns am Feuer. Nur zum Wärmen ist der gewiss nicht gekommen.".into(),
+        Lehre::Turm => "Vom neuen Turm sieht man weit übers Tal. Fern hinter den Hügeln steigt Rauch auf. Schauen wir es uns doch mal von Nahem an.".into(),
+        Lehre::Bote => "Ein Bote wartet noch auf Eure Antwort!".into(),
+        Lehre::Steuer => "Auf dem Markt wird nun gehandelt. Wie viel davon in Eure Truhe kommt, bestimmt Ihr.".into(),
         Lehre::Winter => {
             let n = regeln::kalender::naechster(welt.tag(), regeln::kalender::WINTER) - welt.tag();
-            format!("In {n} Tagen fällt der erste Schnee. Dann braucht jeder Ofen Holz, und auf den Äckern wächst nichts mehr.")
+            format!("In {n} Tagen fällt der erste Schnee. Dann braucht jeder Ofen sein Holz, und auf den Äckern wächst nichts mehr.")
         }
     }
 }

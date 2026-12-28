@@ -13,9 +13,9 @@ pub fn handelsanlass(welt: &regeln::Welt, a: &regeln::anlass::Anlass) -> String 
         Posten { ware, menge, preis, .. } => fassung(
             a.id as u64,
             &[
-                "Ich hab hier noch {m} auf dem Wagen, und mein Ochse zieht das nur ungern wieder heim. Nehmt Ihr mir alles für {n} Taler ab?",
-                "Für {n} Taler könnt Ihr {m} haben, dann muss ich das nicht den ganzen Weg zurückfahren. Na, wie wär’s?",
-                "Weil Ihr’s seid: {m} für {n} Taler, wenn Ihr mir gleich alles abnehmt. So billig bekommt Ihr das nicht noch mal.",
+                "Ich hab noch {m} auf dem Wagen, und mein Ochse zieht das nur ungern wieder heim. Nehmt Ihr mir alles für {n} Taler ab?",
+                "Für {n} Taler sollt Ihr {m} haben, dann muss ich das nicht den weiten Weg zurückfahren. Nun, was sagt Ihr?",
+                "Weil Ihr es seid: {m} für {n} Taler, wenn Ihr mir alles auf einmal abnehmt. So wohlfeil bekommt Ihr das nimmer.",
             ],
         )
         .replace("{m}", &stueck(*menge as u32, *ware))

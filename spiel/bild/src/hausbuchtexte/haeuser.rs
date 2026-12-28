@@ -178,7 +178,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Eckturm => "Setzt sich von selbst an die Ecken der Mauer und wird mit ihr zu Stein.".into(),
         Weg => "Klick auf einen Trampelpfad, dann leuchtet das Stück und zeigt, was es kostet. Oder zieh selbst eine Linie. Über einen Bach gehört die Brücke gleich dazu.".into(),
         Brunnenhaus => format!("Backstube und Braukeller arbeiten {} schneller. Wer Not leidet, wird nur halb so oft krank. Außerdem sind alle ein wenig stolz.", viertel(AM_BRUNNEN)),
-        Glockenturm => "Jeder Händler nimmt zwei Ladungen mehr ab, bevor der Preis fällt. Außerdem sind alle ein wenig stolz.".into(),
+        Glockenturm => "Die Glocke läutet zum Markt, und man hört sie bis ins nächste Tal. So kommen mehr Käufer, und jeder Händler nimmt zwei Ladungen mehr ab, bevor der Preis fällt.".into(),
         Marktkreuz => "Damit gibt es auch im Frühling einen Jahrmarkt und nicht nur im Herbst. Außerdem sind alle ein wenig stolz.".into(),
         Stadtkirche => "Gebaut wird Stück für Stück, und jedes Stück bezahlst du einzeln. Die Leute sammeln mit. Wer sonst keine Arbeit hat, hilft in der Bauhütte. Fertig macht sie das ganze Dorf froher.".into(),
         Bergfried | Palas | Rundtuerme | Stadtburg => {

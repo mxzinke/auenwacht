@@ -128,7 +128,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
                 "Setzt euch alle die Mützen auf, damit euch die Ohren warm bleiben.",
                 "Der Ofen daheim ist schon an.",
                 "Sie haben die Augen von meiner Schwester.",
-                "Wir haben’s bald geschafft und zu Hause wartet schon die Suppe.",
+                "Wir haben’s bald geschafft, und daheim wartet schon die kalte Suppe.",
             ],
             n if n.starts_with("Bruder") => &["Wir bringen dich jetzt zur Ruhe.", "Wir sagen jeden Namen einmal laut.", "Wir bleiben, bis die Erde wieder glatt ist."],
             n if n.contains("Hans") => {
@@ -138,7 +138,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
                 "Mein Pferd wollte lieber oben auf dem Hügel auf mich warten.",
                 "Wenn drüben wirklich alles besser ist, warum will dann keiner dort wohnen?",
                 "Schlechte Nachrichten sing ich lieber, dann fällt mir das Überbringen leichter.",
-                "Mein Herr hat mich zur Eile angetrieben und jetzt warte ich hier auf Antwort.",
+                "Zur Eile hat mich mein Herr getrieben, und nun steh ich hier und wart auf Antwort.",
             ],
         });
     }
@@ -160,23 +160,23 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             ]),
             _ if welt.banden.iter().any(|x| x.id == b && x.rast) => aus(&[
                 "Wie soll ich denn leise singen, wenn ich nur die lauten Stellen kenn?",
-                "Jetzt hätt ich endlich Feierabend und einer hat das Bier verschüttet!",
+                "Nun ist das Tagwerk endlich getan, und da verschüttet mir einer das Bier!",
                 "Das Fass schlepp ich keinen Schritt weiter, wir trinken es hier aus.",
                 "Wenn wir heut Abend teilen, hätt ich meinen Anteil gern zuerst.",
                 "Hoffentlich sieht keiner den Rauch, sonst finden sie uns noch.",
             ]),
             _ => aus(&[
-                "Wie bringt man denn jemanden dazu, mir seine Taler zu geben, ohne bitte zu sagen?",
+                "Wie bringt man einen bloß dazu, seine Taler herzugeben, ohne bitte zu sagen?",
                 "Wer hat gesagt, hier wäre keine Wache?",
                 "Mutter wollte, dass ich Müller werde.",
-                "Meine Schicht geht noch bis Sonnenaufgang.",
+                "Meine Wache geht noch bis Sonnenaufgang.",
             ]),
         };
     }
     let h = welt.haushalt(m.haushalt);
     // Somewhere the joking stops.
     if m.wer == Wer::Kind && welt.muhme.is_some() {
-        return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab heute Papas Mütze auf.", "Ist es weit?"]);
+        return aus(&["Die Muhme riecht nach Brot.", "Darf der Frosch mit?", "Ich hab heut Vaters Mütze auf.", "Ist es weit?"]);
     }
     if welt.liegt_im_sterben(m) {
         return aus(&[
@@ -199,7 +199,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             aus(&[
                 "Als draußen der Wolf geheult hat, hat unser Hund unterm Bett ganz leise mitgeheult.",
                 "Draußen heult was. Hoffentlich ist das nur der Wind.",
-                "Oma hat mir erzählt, dass sie als Kind noch viel kältere Winter erlebt hat.",
+                "Die Großmutter sagt, als sie klein war, sind die Winter noch viel kälter gewesen.",
             ])
         } else {
             aus(&[
@@ -221,7 +221,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
         return aus(&[
             "Ich bin krank und brauche Ruhe.",
             "Mir ist so schwindlig, dass ich mich kaum auf den Beinen halten kann.",
-            "Ich hab Bauchweh und Oma will mir schon wieder Zwiebeln aufs Ohr legen.",
+            "Ich hab Bauchweh, und die Großmutter will mir schon wieder Zwiebeln aufs Ohr legen.",
             "Ich bin krank und hätt so gern eine heiße Suppe.",
         ]);
     }
@@ -236,7 +236,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     if h.is_some_and(|h| h.kalt > 0.3) {
         return aus(&[
             "Wir frieren und brauchen dringend Holz zum Heizen.",
-            "Bei uns ist es so kalt, dass sich sogar der Hund an mich kuschelt.",
+            "Bei uns ist es so kalt, dass sogar der Hund zu mir unter die Decke kriecht.",
             "Bei uns in der Stube ist es genauso kalt wie draußen.",
             "Hätten wir doch endlich wieder Brennholz für den Ofen!",
         ]);

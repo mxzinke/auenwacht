@@ -242,7 +242,7 @@ fn ofenrat(welt: &Welt) -> Option<&'static str> {
     if welt.jahreszeit() != 3 || nah.max(kuehl) < 0.1 {
         None
     } else if nah >= kuehl {
-        Some("Das Holz reicht nicht bis zum Frühling. Sollen die Nachbarn abends zusammenrücken und sich einen Ofen teilen?")
+        Some("Das Holz reicht nicht bis zum Frühling. Sollen die Nachbarn des Abends zusammenrücken und sich einen Ofen teilen?")
     } else {
         Some("Das Holz reicht nicht bis zum Frühling. Sollen alle ohne kleine Kinder etwas sparsamer heizen?")
     }
