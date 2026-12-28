@@ -76,6 +76,7 @@ pub mod reigen;
 pub mod requisit;
 pub mod ring;
 pub mod schritte;
+pub mod sitz;
 pub mod steuer;
 pub mod strasse;
 pub mod streife;

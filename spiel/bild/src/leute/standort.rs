@@ -7,8 +7,6 @@ pub(super) const TRAEGE: f32 = 0.11;
 pub(super) const WENDIG: f32 = 0.085;
 /// The furthest anybody gets in one step of the rules, in metres: a sprint and a bit.
 pub(super) const SATZ: f32 = 0.45;
-/// A woman sits so much higher than her legs would have it, or the board of the bench comes up through her lap.
-const FRAUENHUB: f32 = 0.11;
 impl Figur {
     /// From where the rules have somebody to where they are seen.
     pub(super) fn folge_nach(&mut self, p: &mut Vector3, blick: &mut f32, traege: f32, sofort: bool, dt: f32) {
@@ -105,27 +103,10 @@ impl Figur {
                 p.y = y;
             }
         }
-        // Benches are as high as a man sits. Whoever is smaller sits on them all the same, not in them.
-        let bank = matches!(m.haltung, Haltung::Naehen | Haltung::Schustern) || m.haltung != Haltung::Aufstehen && m.auf_bank();
-        let (ziel, je) = match m.wer {
-            Wer::Kind => (0.18, 0.14),
-            Wer::Frau => (FRAUENHUB, 0.09),
-            _ => (0., 0.05),
-        };
-        self.hub += (if bank { ziel } else { 0. } - self.hub).clamp(-je * dt, je * dt);
-        p.y += self.hub;
         let d = (self.blick[1] - self.blick[0] + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         let mut blick = self.blick[0] + d * anteil;
         if let Some(g) = &self.gang {
             blick = g.blick;
-        }
-        if m.wer == Wer::Frau {
-            // With shorter legs one sits further towards the edge, that the skirt falls before it.
-            // Up again, one stays there until one walks off, or the bench would be in the calves.
-            if m.haltung != Haltung::Aufstehen {
-                self.vor += (if bank { 0.1 } else { 0. } - self.vor).clamp(-0.09 * dt, 0.09 * dt);
-            }
-            p += Vector3::new(blick.sin(), 0., blick.cos()) * self.vor;
         }
         if paarplatz.is_some() || self.tanz != Vector3::ZERO || self.dreh != 0. {
             let (versatz, winkel) = paarplatz.map_or((Vector3::ZERO, 0.), |t| (t.ort, t.blick - blick));
@@ -275,7 +256,7 @@ impl Figur {
                     | Haltung::Decken
                     | Haltung::Schlittern
                     | Haltung::Aufschrecken
-            ) && self.hub <= FRAUENHUB
+            ) && !regeln::sitz::sitzend(m)
                 && !self.clip.ends_with("_essen_boden");
             // Down onto the ground or up onto the bench one last step brings the feet under the body.
             let loest = !steht
@@ -335,4 +316,33 @@ pub(super) fn schwenk(m: &Mensch, p: Vector3, blick: f32) -> (Vector3, f32) {
     let w = hin[0].atan2(hin[1]);
     let dreh = (w - blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
     (Vector3::new(hin[0] - RAD * w.sin(), 0., hin[1] - RAD * w.cos()).limit_length(Some(0.8)), dreh)
+}
+
+impl Figur {
+    /// Last of all, after smoothing the walk and the turns of a dancing pair.
+    /// Use the clip phase even on the first frame of a paused save.
+    pub(super) fn an_der_bank(&mut self, m: &Mensch, holz: &[regeln::sitz::Bank], p: &mut Vector3, blick: &mut f32, anteil: f32) {
+        use regeln::sitz::{draussen, platz, sitzend};
+        self.hub = 0.;
+        if m.drin.is_some() || m.hoch > 0. || m.tot.is_some() || self.ausguck.is_some() || self.gang.is_some() {
+            return;
+        }
+        if sitzend(m)
+            && let Some((b, x)) = platz(holz, m.ort)
+        {
+            let t = regeln::sitz::phase(m, anteil);
+            let q = match m.haltung {
+                Haltung::Hinsetzen => 1. - t,
+                Haltung::Aufstehen => t,
+                _ => 0.,
+            };
+            let (o, y) = b.sitz(x, m.wer, p.y, q);
+            self.hub = y - p.y;
+            *p = Vector3::new(o[0], y, o[1]);
+            *blick = b.dreh;
+            return;
+        }
+        let [x, z] = draussen(holz, [p.x, p.z], m.haltung);
+        (p.x, p.z) = (x, z);
+    }
 }

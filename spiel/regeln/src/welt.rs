@@ -639,8 +639,8 @@ pub struct Welt {
     /// The map as robbers see it, as long as no wall changes.
     #[serde(skip)]
     pub(crate) raub: std::sync::OnceLock<(u64, std::sync::Arc<Karte>)>,
-    #[serde(skip, default)]
-    pub(crate) baenke: Option<Vec<(Ort, crate::hof::Stueck)>>,
+    #[serde(skip)]
+    pub(crate) sitzholz: std::sync::OnceLock<Vec<crate::sitz::Bank>>,
     #[serde(skip, default)]
     waende_neu: bool,
     /// What stands on the square only now and then: place, turn, size.

@@ -295,7 +295,7 @@ impl Welt {
             hauptweg: Default::default(),
             hauptplan: None,
             pfortenwahl: None,
-            baenke: None,
+            sitzholz: Default::default(),
             herberge: Default::default(),
             baumeister: Default::default(),
             vieh: Default::default(),

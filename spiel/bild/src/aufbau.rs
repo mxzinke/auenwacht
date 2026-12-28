@@ -272,10 +272,7 @@ const QUER: f32 = std::f32::consts::FRAC_PI_2;
 
 /// How high something so large stands on this ground: level, so that no post hangs in the air.
 fn eben(welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2]) -> f32 {
-    let [a, b] = mass.map(|m| m * 0.45);
-    let (si, c) = dreh.sin_cos();
-    let ecken = [[0., 0.], [a, b], [-a, b], [a, -b], [-a, -b]];
-    ecken.iter().map(|[x, z]| welt.land.y([ort[0] + x * c + z * si, ort[1] - x * si + z * c]) / 5.).sum::<f32>() + 0.02
+    welt.ebene(ort, dreh, mass)
 }
 /// The scaffold at a site, as it stands in the valley.
 pub fn geruest(welt: &Welt, g: &regeln::bauen::Geruest) -> Transform3D {

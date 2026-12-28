@@ -11,7 +11,7 @@ const BEDACHT: u32 = 12;
 const GESUCHT: usize = 40_000;
 impl Welt {
     pub(crate) fn hof_geaendert(&mut self) {
-        self.baenke = None;
+        self.sitzholz.take();
         self.grund.take();
         self.waende_neu = true;
         self.gelaende_neu = true;
@@ -299,6 +299,7 @@ impl Welt {
         if jetzt.1 as u32 != vorher.1 as u32 {
             self.stundenschlag(jetzt.1 as u32);
         }
+        self.neben_die_bank();
     }
     fn stundenschlag(&mut self, h: u32) {
         // Paths and trees change slowly.
