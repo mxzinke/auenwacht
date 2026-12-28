@@ -338,7 +338,10 @@ impl Tafel {
     /// The valley in the corner with what one looks at, and the buttons for overviews.
     pub(super) fn eckkarte(&mut self, welt: &Welt, s: Stand2) {
         let liest = self.aushang.liest();
+        // Before the first house there is nothing to look up there yet.
+        let anfang = welt.vor_dem_ersten_haus();
         let st = stempel(|h| {
+            anfang.hash(h);
             (liest, kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count())
                 .hash(h)
         });
@@ -352,10 +355,12 @@ impl Tafel {
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
             sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
             sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, if welt.lagerplatz() { "Zum Lagerplatz" } else { "Zur Burg" }, Wunsch::Burg));
-            sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
-            sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Die Bodenschau zeigt bekannte Vorkommen. Grün markiert guten Ackerboden.", Wunsch::Bodenschau));
-            sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
-            sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            if !anfang {
+                sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
+                sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Die Bodenschau zeigt bekannte Vorkommen. Grün markiert guten Ackerboden.", Wunsch::Bodenschau));
+                sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
+                sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
+            }
             sp.add_child(&w.knopf(
                 bild("knopf", "buch"),
                 38.,

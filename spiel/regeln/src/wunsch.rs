@@ -203,6 +203,11 @@ impl Welt {
         }
         // Gates and towers come with the wall.
         let art = if art.wehr() { Mauer } else { art };
+        // First the house: with axe and saw beside it nobody would find it on the first day. Unless the boards are gone.
+        let spaeter = matches!(art, Holzfaeller | Saege) && self.vor_dem_ersten_haus() && self.fehlt_zum_haus().is_none();
+        if spaeter && self.bauten.iter().all(|b| b.art != art) {
+            return false;
+        }
         // A roof is nobody's lesson, and what follows a house by itself is known with it.
         if art == Wohnhaus || crate::folgt::eltern(art).is_some_and(|h| self.eingefuehrt(h)) {
             return true;
@@ -210,6 +215,10 @@ impl Welt {
         // Who begins with a cart chooses what to live on, and looks for stone when the time has come: nothing of that is locked.
         let frei = self.gruendung.is_some() && matches!(art, Forsthuette | Uferhaus | Bauernhof | Acker | Berghuette);
         frei || art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei || self.vorgebaut(art))
+    }
+    /// The first day of a camp, as long as nobody has staked out a house.
+    pub fn vor_dem_ersten_haus(&self) -> bool {
+        self.gruendung.is_some() && self.wird_gelehrt() && self.tag() == 0 && self.bauten.iter().all(|b| b.art != Wohnhaus)
     }
     /// Built before anybody asked. Houses and a store stand from the first day on.
     fn vorgebaut(&self, art: Art) -> bool {

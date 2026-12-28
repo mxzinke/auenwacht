@@ -84,6 +84,27 @@ impl Werk {
         }
         t
     }
+    /// How much longer it would last, ordered like this. What is ordered already shows until when.
+    fn dann(&self, welt: &Welt, o: Ordnung, was: fn(&Aussicht) -> f32, ding: &str) -> Gd<Label> {
+        let (a, jetzt) = (welt.winteraussicht_bei(o), welt.winteraussicht());
+        let (wort, gut) = bis(welt, was(&a), &a);
+        let mehr = was(&a) - was(&jetzt);
+        let (wort, sinn, gut) = if gut {
+            ("reicht".into(), format!("Damit reicht {ding} über den Winter."), true)
+        } else if o == welt.winterordnung() {
+            (wort.clone(), format!("Damit reicht {ding} {wort}."), false)
+        } else if mehr < 1. / 48. {
+            ("+0 h".into(), "Das hilft uns zurzeit nicht.".into(), false)
+        } else if mehr < 1. {
+            (format!("+{:.0} h", mehr * 24.), format!("Damit reicht {ding} ein paar Stunden länger."), true)
+        } else {
+            let n = mehr.round();
+            (format!("+{n} {}", if n < 2. { "Tag" } else { "Tage" }), format!("Damit reicht {ding} länger, nämlich {wort}."), true)
+        };
+        let mut l = self.zahl(&wort, 16, false, &sinn);
+        l.add_theme_color_override("font_color", if gut { GUT } else { SCHLECHT });
+        l
+    }
     fn ordnungszeilen(&self, welt: &Welt) -> Gd<VBoxContainer> {
         let o = welt.winterordnung();
         let tu = |o: Ordnung| Wunsch::Tu(Befehl::Winterordnung(o));
@@ -92,7 +113,13 @@ impl Werk {
         z.add_child(&self.bild(bild("grund", "satt"), 38., "So viel bekommt jeder zu essen."));
         for r in [Ration::Voll, Ration::Knapp, Ration::Not] {
             let (wort, sinn) = texte::ration(r);
-            z.add_child(&self.schalter(wort, 118., o.ration == r, sinn, tu(Ordnung { ration: r, ..o })));
+            let neu = Ordnung { ration: r, ..o };
+            let mut s = self.stapel(2);
+            s.add_child(&self.schalter(wort, 118., o.ration == r, sinn, tu(neu)));
+            let mut l = self.dann(welt, neu, |a| a.essen, "das Essen");
+            l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
+            s.add_child(&l);
+            z.add_child(&s);
         }
         t.add_child(&z);
         if welt.jahreszeit() == 3 {
@@ -108,6 +135,12 @@ impl Werk {
                 let mut z = self.zeile(8);
                 z.add_child(&self.bild(zeichen, 38., sinn));
                 z.add_child(&self.schalter(wort, 240., an, sinn, tu(neu)));
+                // The hall saves no wood.
+                if wort != texte::HALLE.0 {
+                    let mit = if an { o } else { neu };
+                    z.add_child(&self.bild(ware(Ware::Brennholz), 26., "So lange reicht das Brennholz damit."));
+                    z.add_child(&self.dann(welt, mit, |a| a.holz, "das Brennholz"));
+                }
                 t.add_child(&z);
             }
         }

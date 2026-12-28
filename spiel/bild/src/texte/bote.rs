@@ -24,7 +24,9 @@ fn worte(h: &Herrschaft, was: &Angebot) -> String {
         Angebot::Abgabe(..) => "Hier sind die Abgaben. Wo soll ich abladen?".into(),
         Angebot::Heirat(n) => {
             let wer = h.heiratsfaehig().map_or("eins der Kinder", |k| h.haus.kinder[k].name.as_str());
-            format!("Mein Herr lässt fragen, ob {wer} bei Euch einheiraten darf. {n} Taler kommen als Mitgift mit. Was meint Ihr?")
+            format!(
+                "Mein Herr würde {wer} gern in Euer Haus verheiraten und gibt {n} Taler Mitgift dazu. Vier Jahre lang stehen wir uns dann bei, wenn jemand angreift. Wärt Ihr dazu bereit?"
+            )
         }
     }
 }

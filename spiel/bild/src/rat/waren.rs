@@ -1,5 +1,6 @@
 //! How a store gets full again: who makes it, what brings it, what keeps it from arriving.
 use super::*;
+use regeln::winterlage::Ordnung;
 
 /// Whether a house needs this good at its bench, and whether it makes it.
 pub fn kette(b: &regeln::bauen::Bau, w: Ware) -> (bool, bool) {
@@ -233,6 +234,19 @@ pub(super) fn stau(welt: &Welt) -> Option<Rat> {
     }
     rat(&["{Der} ist voll, könnt Ihr in der Nähe ein Lager bauen?", "{Bei} ist alles voll, baut doch in der Nähe ein Lager."], neubau(Lager, false))
 }
+/// What saves the most firewood in this very village, if anything does.
+fn ofenrat(welt: &Welt) -> Option<&'static str> {
+    let (o, jetzt) = (welt.winterordnung(), welt.winteraussicht().holz);
+    let mehr = |o: Ordnung| welt.winteraussicht_bei(o).holz - jetzt;
+    let (nah, kuehl) = (mehr(Ordnung { zusammen: true, ..o }), mehr(Ordnung { kinder_zuerst: true, ..o }));
+    if welt.jahreszeit() != 3 || nah.max(kuehl) < 0.1 {
+        None
+    } else if nah >= kuehl {
+        Some("Das Holz reicht nicht bis zum Frühling. Sollen die Nachbarn abends zusammenrücken und sich einen Ofen teilen?")
+    } else {
+        Some("Das Holz reicht nicht bis zum Frühling. Sollen alle ohne kleine Kinder etwas sparsamer heizen?")
+    }
+}
 /// Wood for the winter, while there is still time to split it.
 pub(super) fn winterholz(welt: &Welt) -> Option<Rat> {
     use regeln::not::Vorsorge::*;
@@ -246,6 +260,8 @@ pub(super) fn winterholz(welt: &Welt) -> Option<Rat> {
             Wunsch::Tu(Befehl::Revier(b, welt.anderer_wald(b)?)),
         ),
         Zuerst(b) => rat("Lasst die Leute zuerst die Hütte für die Holzernte fertigbauen.", hausbild(welt.bau(b)?.art), Wunsch::Tu(Befehl::Zuerst(b))),
+        // In deep winter no hut helps any more, but there may be something the lord can order tonight.
+        _ if let Some(text) = ofenrat(welt) => rat(text, ("grund", "warm".into()), Wunsch::Blatt(Some(Blatt::Winter))),
         Huette if !hat_platz(welt, Art::Holzfaeller) => {
             Some(Rat { text: texte::kein_anbau(Art::Holzfaeller, Art::Forsthuette), warum: warenbild(Ware::Brennholz), ..neubau(Art::Forsthuette, false) })
         }

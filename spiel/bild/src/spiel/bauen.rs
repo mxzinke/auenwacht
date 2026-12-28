@@ -94,8 +94,10 @@ impl Spiel {
                     return self.klick("fehler");
                 }
                 self.klick("bauplatz");
-                // Of fields and houses one wants several: they stay in the hand until the right button.
-                if !matches!(art, Art::Acker | Art::Wohnhaus) {
+                // Of fields and houses one wants several: they stay in the hand until the right button. Not the very first one:
+                // whoever is still learning wants to see it being built.
+                let erstes = self.welt.wird_gelehrt() && self.welt.bauten.iter().filter(|b| b.art == art).count() < 2;
+                if erstes || !matches!(art, Art::Acker | Art::Wohnhaus) {
                     self.modus = Modus::Schau;
                 }
                 // The open row would lie over the new site.

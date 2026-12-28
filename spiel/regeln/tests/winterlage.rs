@@ -120,6 +120,10 @@ fn offene_anlaesse_ueberstehen_das_speichern() {
 fn zusammenruecken_spart_holz_und_endet_im_fruehling() {
     let mut w = stadt();
     let allein = w.heizbedarf();
+    // The sheet promises something for it beforehand, as long as there is too little.
+    let (jetzt, dann) = (w.winteraussicht(), w.winteraussicht_bei(Ordnung { zusammen: true, ..Default::default() }));
+    println!("Holz {:.2} d, zusammen {:.2} d von {:.2}", jetzt.holz, dann.holz, jetzt.winter);
+    assert!(dann.holz > jetzt.holz || jetzt.holz >= jetzt.winter);
     w.befehl(Befehl::Winterordnung(Ordnung { zusammen: true, ration: Ration::Knapp, ..Default::default() })).unwrap();
     while w.stunde() < 17. {
         stunde(&mut w);

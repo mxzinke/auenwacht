@@ -265,7 +265,7 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             um("Burgplatz", a.burg, 14., 24.);
             um("Dieb", a.dieb, 26., 36.);
             um("Händler", a.haendler, 34., 46.);
-            um("Bote", a.bote, 52., 61.);
+            um("Bote", a.bote, 52., 62.);
             // Where hands are short it comes a little later, but not in every valley.
             spaet += a.turm.is_none_or(|t| t > 61.) as usize;
             assert!(a.turm.is_none_or(|t| t >= 35.), "{wie:?} {k}: Turm um {:?}", a.turm);

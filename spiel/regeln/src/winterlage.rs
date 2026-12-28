@@ -345,13 +345,21 @@ impl Welt {
     }
     /// How much of the usual this family burns.
     pub(crate) fn sparfeuer(&self, h: &crate::Haushalt) -> f32 {
-        let teilt = if h.unter.is_some() || self.haushalte.iter().any(|x| x.unter.is_some() && x.unter == h.haus) { GETEILT } else { 1. };
+        self.sparfeuer_bei(h, &self.winter.ordnung, &[])
+    }
+    /// The same if the lord ordered it like this and these families moved to those houses.
+    fn sparfeuer_bei(&self, h: &crate::Haushalt, o: &Ordnung, paare: &[(u32, u32)]) -> f32 {
+        let zieht = paare.iter().any(|p| p.0 == h.id || Some(p.1) == h.haus);
+        let teilt = if zieht || h.unter.is_some() || self.haushalte.iter().any(|x| x.unter.is_some() && x.unter == h.haus) { GETEILT } else { 1. };
         let hat = |id: u32| self.leute.iter().any(|m| m.haushalt == id && m.tot.is_none() && (m.wer == Wer::Kind || m.krank));
         let leck = if h.unter.is_none() && h.haus.and_then(|b| self.bau(b)).is_some_and(|b| b.schaden > 0.) { 1.5 } else { 1. };
-        teilt * leck * if self.kuehl(h) && !hat(h.id) { SPARSAM } else { 1. }
+        teilt * leck * if self.kuehl_bei(h, o) && !hat(h.id) { SPARSAM } else { 1. }
     }
     fn kuehl(&self, h: &crate::Haushalt) -> bool {
-        self.winter.ordnung.kinder_zuerst && self.jahreszeit() == 3 && h.kind.is_none()
+        self.kuehl_bei(h, &self.winter.ordnung)
+    }
+    fn kuehl_bei(&self, h: &crate::Haushalt, o: &Ordnung) -> bool {
+        o.kinder_zuerst && self.jahreszeit() == 3 && h.kind.is_none()
     }
     /// It is cool there, but nobody freezes.
     pub(crate) fn bleibt_kuehl(&self, h: &crate::Haushalt) -> bool {
@@ -811,21 +819,29 @@ impl Welt {
         if self.tag() < self.winter.getrennt {
             return;
         }
-        // The smallest families first, each to the nearest one that has room and has not moved itself.
-        let kopf = |w: &Welt, h: u32| w.dorf().filter(|m| m.haushalt == h && m.tot.is_none()).count();
-        let mut klein: Vec<(usize, u32, u32)> = self.haushalte.iter().filter(|h| h.unter.is_none() && !h.koffer).filter_map(|h| Some((kopf(self, h.id), h.id, h.haus?))).collect();
+        for (h, haus) in self.zusammenziehen() {
+            self.umquartieren(h, haus);
+        }
+    }
+    /// Who would move to whom: the smallest families first, each to the nearest one that has room and has not moved itself.
+    fn zusammenziehen(&self) -> Vec<(u32, u32)> {
+        let kopf = |h: u32| self.dorf().filter(|m| m.haushalt == h && m.tot.is_none()).count();
+        let mut klein: Vec<(usize, u32, u32)> = self.haushalte.iter().filter(|h| h.unter.is_none() && !h.koffer).filter_map(|h| Some((kopf(h.id), h.id, h.haus?))).collect();
         klein.sort();
-        for (n, h, haus) in klein.clone() {
-            let voll = |b: u32| self.haushalte.iter().any(|x| x.unter == Some(b));
-            if voll(haus) || self.haushalt(h).is_none_or(|x| x.unter.is_some()) {
+        let mut v: Vec<(u32, u32)> = vec![];
+        for &(n, h, haus) in &klein {
+            let voll = |b: u32| self.haushalte.iter().any(|x| x.unter == Some(b)) || v.iter().any(|p| p.1 == b);
+            let fort = |h: u32| v.iter().any(|p| p.0 == h);
+            if voll(haus) || fort(h) {
                 continue;
             }
             let Some(ort) = self.bau(haus).map(|b| b.ort) else { continue };
-            let frei = |x: &&(usize, u32, u32)| x.1 != h && x.0 + n <= BETTEN + 2 && !voll(x.2) && self.haushalt(x.1).is_some_and(|y| y.unter.is_none());
+            let frei = |x: &&(usize, u32, u32)| x.1 != h && x.0 + n <= BETTEN + 2 && !voll(x.2) && !fort(x.1);
             let nah = |x: &(usize, u32, u32)| self.bau(x.2).map_or(f32::MAX, |b| abstand(b.ort, ort));
             let wirt = klein.iter().filter(frei).filter(|x| nah(x) < NAH).min_by(|a, b| nah(a).total_cmp(&nah(b))).map(|x| x.2);
-            wirt.into_iter().for_each(|z| self.umquartieren(h, z));
+            v.extend(wirt.map(|z| (h, z)));
         }
+        v
     }
 }
 /// How long it lasts, in days from now, against how long the winter does.
@@ -844,8 +860,12 @@ const WEIT: f32 = crate::kalender::JAHR as f32;
 impl Welt {
     /// The one picture of the winter: food and firewood last until then, the winter until then.
     pub fn winteraussicht(&self) -> Aussicht {
+        self.winteraussicht_bei(self.winter.ordnung)
+    }
+    /// The same if the lord ordered it like this.
+    pub fn winteraussicht_bei(&self, o: Ordnung) -> Aussicht {
         let winter = crate::kalender::JAHR as f32 * (1. - self.jahresgang());
-        let teil = self.winter.ordnung.ration.teil();
+        let teil = o.ration.teil();
         let isst: f32 = self.haushalte.iter().map(|h| self.portion(h.id) as f32).sum::<f32>() * teil;
         let angler: usize = self.bauten.iter().filter(|b| b.art == Fischer && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht).map(|b| self.haende(b.id)).sum();
         let backt = self.bauten.iter().any(|b| b.art == Backstube && b.fertig() && self.haende(b.id) > 0);
@@ -853,6 +873,8 @@ impl Welt {
         let da = self.vorrat(crate::pegel::Fach::Essen) as f32 + korn;
         let weg = isst - angler as f32 * FANG;
         let essen = if weg <= 0. { WEIT } else { (da / weg).min(WEIT) };
-        Aussicht { essen, holz: self.brennt_noch(winter), winter }
+        let paare = if o.zusammen && !self.winter.ordnung.zusammen { self.zusammenziehen() } else { vec![] };
+        let feuer = self.haushalte.iter().map(|h| self.sparfeuer_bei(h, &o, &paare) * if h.tuch > 0. { 0.5 } else { 1. }).sum();
+        Aussicht { essen, holz: self.brennt_noch(winter, feuer), winter }
     }
 }

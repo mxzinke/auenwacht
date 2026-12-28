@@ -149,21 +149,23 @@ impl Welt {
         self.land.baeume.iter().filter(reif).filter(steht).count() as f32 + self.alles()[Stamm as usize] as f32
     }
     /// Days the firewood lasts if everybody goes on as today, looking so many days ahead; all of them if it does.
-    pub fn brennt_noch(&self, tage: f32) -> f32 {
+    pub(crate) fn brennt_noch(&self, tage: f32, feuer: f32) -> f32 {
         const SCHRITT: f32 = 0.25;
         let da = self.alles();
         let hacken: usize = self.hacker().map(|b| b.1).sum();
         let mut wald = 4. * self.greifbar(tage);
         let mut rest = da[Brennholz as usize] as f32 + 3. * da[Kohle as usize] as f32;
-        let brennt: f32 = self.haushalte.iter().map(|h| self.sparfeuer(h) * if h.tuch > 0. { 0.5 } else { 1. }).sum::<f32>() * self.stuben();
+        let brennt = feuer * self.stuben();
         let mut t = 0.;
         while t < tage {
             let gang = self.jahresgang() + (t + SCHRITT / 2.) / JAHR as f32;
             let gehackt = (KLAFTER * hacken as f32 * SCHRITT).min(wald);
             wald -= gehackt;
-            rest += gehackt - self.heizbedarf_am(gang.min(1.)) * brennt * SCHRITT;
+            let mehr = gehackt - self.heizbedarf_am(gang.min(1.)) * brennt * SCHRITT;
+            rest += mehr;
             if rest < 0. {
-                return t;
+                // To the hour: whoever saves a little wants to see it.
+                return t + SCHRITT * (1. - rest / mehr);
             }
             t += SCHRITT;
         }

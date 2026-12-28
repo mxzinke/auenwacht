@@ -224,7 +224,13 @@ pub fn kommt_dazu(a: Art) -> &'static str {
 }
 /// The first one stands where nothing fits beside it.
 pub fn kein_anbau(a: Art, an: Art) -> String {
-    format!("Für den Anbau „{}“ ist’s hier zu eng. Baut woanders erst {} und daneben {}.", a.name(), den(an), den(a))
+    let (dem, eine) = match geschlecht(an) {
+        'f' => ("der", "eine"),
+        'm' => ("dem", "einen"),
+        _ => ("dem", "ein"),
+    };
+    let (dem, eine) = (format!("{dem} {}", an.name()), format!("{eine} {}", an.name()));
+    format!("Neben {} ist kein Platz mehr für {}. Baut bitte woanders noch {}.", dem, den(a), eine)
 }
 /// How a site gets on, in the words of the steward: what is really the matter there, and not twice the same.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {

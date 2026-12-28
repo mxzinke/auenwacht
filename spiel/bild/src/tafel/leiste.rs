@@ -193,7 +193,9 @@ impl Tafel {
         let not = [(Ware::Werkzeug, stumpf, 0), (Ware::Waffen, ohne, weg)].map(|(w, n, weg)| (w, n, welt.bestellt[w as usize] + weg));
         // Only what comes due soon is worth a red number.
         let sold = if welt.zahltag_in() <= 2 { welt.sold_fehlt() } else { 0 };
+        let anfang = welt.vor_dem_ersten_haus();
         let st = stempel(|h| {
+            anfang.hash(h);
             zahlen.iter().for_each(|z| z.1.hash(h));
             (sold, welt.zahltag_in(), welt.rang as u8).hash(h);
             zahlen.iter().map(|z| Fach::Ware(z.0)).chain([Fach::Essen]).for_each(|f| (welt.richtung(f), welt.reicht_tage(f)).hash(h));
@@ -204,6 +206,10 @@ impl Tafel {
             let mut r = w.rahmen("leiste", 9.);
             let mut z = w.zeile(if SCHRIFT.get() > 1. { 9 } else { 14 });
             for ((x, n), (bau, still)) in zahlen.into_iter().zip(fehlt) {
+                // Nobody asks for stone before there is a use for it.
+                if x == Ware::Stein && n == 0 && bau == 0 && anfang {
+                    continue;
+                }
                 let mut p = w.posten_still(x, n, 36., true);
                 let wo = if x == Ware::Brennholz {
                     {

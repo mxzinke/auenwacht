@@ -347,6 +347,10 @@ impl Welt {
     }
     /// The thing that lies nearest to his heart, if there is one.
     pub fn will_sagen(&self, nr: u8) -> Option<Angebot> {
+        // He who stands before our gate with a demand sends nobody with something else.
+        if self.herrschaften.forderung.is_some_and(|f| f.nr == nr) {
+            return None;
+        }
         let (h, gunst, tag) = (self.herrschaft(nr)?, self.gunst_von(nr, Seite::Wir), self.tag());
         let bund = self.herrschaften.verbuendet(Seite::Wir, Seite::Herr(nr));
         let bindung = self.herrschaften.bindung(Seite::Herr(nr), Seite::Wir);

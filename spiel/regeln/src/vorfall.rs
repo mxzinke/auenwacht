@@ -504,6 +504,12 @@ impl Welt {
         if self.vorfall.is_some() {
             return Some("laufende Geschichte");
         }
+        if self.vor_dem_ersten_haus() {
+            return Some("erstes Haus");
+        }
+        if self.wird_gelehrt() && self.offene_fragen() > 0 {
+            return Some("offene Frage");
+        }
         let nacht = !(7.2..19.6).contains(&self.stunde());
         // Even the first day has its moment, once the hut is staked out and everybody waits for it.
         if self.zeit <= 0.8 * TAG as f64 && !(self.zeit > crate::welt::BEGINN + 90. && self.zu_still()) {

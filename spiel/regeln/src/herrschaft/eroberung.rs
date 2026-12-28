@@ -256,7 +256,9 @@ impl Welt {
         let angrenzt = |g: usize| sein.iter().any(|&m| self.land.angrenzend(m).contains(&g));
         let mut geht: Vec<usize> = (0..self.land.gebiete.len()).filter(|&g| self.land.gebiete[g].eigen && !self.bebaut(g)).collect();
         geht.sort_by_key(|&g| !angrenzt(g));
-        let taler = (self.taler / 2).clamp(30, 40 + 10 * z.heim as i32);
+        // Not every one of them asks for the same: the bold want more, and a full chest tempts them all.
+        let mindestens = 20 + (25. * self.herrschaften.liste[nr as usize].wesen.wagemut) as i32;
+        let taler = (self.taler / 2).clamp(mindestens, 40 + 10 * z.heim as i32);
         let f = Forderung { nr, taler, gebiet: geht.first().copied(), bis: self.spaeter(TAG as f64) };
         self.herrschaften.forderung = Some(f);
         let name = self.herrschaften.liste[nr as usize].name.clone();

@@ -49,12 +49,12 @@ impl Aufbruch {
         }
     }
 }
-/// What everybody takes along: enough for a forester's hut with its woodcutter and saw. With the crate of boards there is just
-/// enough for a farm or a jetty and one house, not for two.
+/// What everybody takes along: trunks for a forester's hut with its woodcutter and saw, for a first house, for what they want to live on
+/// and for one more site of the player's own choice. The boards, even with the crate of them, are only just enough for that and one house.
 const LADUNG: [[(Ware, u16); 5]; 3] = [
-    [(Stamm, 16), (Bretter, 6), (Brennholz, 8), (Kohl, 16), (Werkzeug, 2)],
-    [(Stamm, 17), (Bretter, 6), (Brennholz, 8), (Kohl, 15), (Werkzeug, 2)],
-    [(Stamm, 16), (Bretter, 6), (Brennholz, 11), (Kohl, 17), (Werkzeug, 2)],
+    [(Stamm, 24), (Bretter, 6), (Brennholz, 8), (Kohl, 16), (Werkzeug, 2)],
+    [(Stamm, 26), (Bretter, 6), (Brennholz, 8), (Kohl, 15), (Werkzeug, 2)],
+    [(Stamm, 24), (Bretter, 6), (Brennholz, 11), (Kohl, 17), (Werkzeug, 2)],
 ];
 const FAMILIEN: [[usize; 2]; 3] = [[4, 4], [5, 3], [3, 5]];
 /// So many families live around the fire at most, and so many of a small camp may still wait for a roof when the next one comes.

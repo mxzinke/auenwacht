@@ -107,12 +107,16 @@ impl Welt {
     }
     /// Room for one more question, with a clock or without.
     pub(crate) fn frage_passt(&self, mit_frist: bool) -> bool {
-        self.offene_fragen() < OFFEN && (!mit_frist || self.laufende_fristen() < MIT_FRIST)
+        // Whoever is still learning gets one after the other.
+        let hoechstens = if self.wird_gelehrt() { 1 } else { OFFEN };
+        self.offene_fragen() < hoechstens && (!mit_frist || self.laufende_fristen() < MIT_FRIST)
     }
     /// A fight, a fire, or the lord has a house in his hands: nobody comes with anything, and no clock runs.
     pub fn regie_ruht(&self) -> bool {
         // One thing after the other: first the fire.
         self.lehre() == Some(crate::einleitung::Lehre::Feuer)
+            // Nor with small matters before the first house is staked out.
+            || self.vor_dem_ersten_haus()
             || self.baut
             || self.alarm()
             || self.bauten.iter().any(|b| b.brand > 0.)
