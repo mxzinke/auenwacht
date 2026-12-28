@@ -253,8 +253,11 @@ impl Welt {
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
+            self.einleitung_sekunde();
+            self.zelte_pruefen();
             if takt % 50 == 0 {
                 self.pflegen();
+                self.anbauen();
             }
         }
         if jetzt.1 as u32 != vorher.1 as u32 {

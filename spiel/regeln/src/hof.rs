@@ -193,7 +193,7 @@ impl Welt {
                 && !self.land.im_bach(p)
                 && !self.geweiht(p, 0.8)
                 && abstand(p, PLATZ) > 4.
-                && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
+                && !self.bauten.iter().any(|h| h.id != b.id && !h.weicht() && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
     /// Everything that stands around a finished house.
@@ -367,6 +367,10 @@ impl Welt {
             }
             Burg => {
                 v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
+                // An old well is why they stopped here. Everything else comes with the castle.
+                if b.zeltlager {
+                    return v;
+                }
                 v.push(Stueck { was: Laterne, ort: [PLATZ[0] + 2.6, PLATZ[1] + 1.6], dreh: 0.9 });
                 for w in [2.35f32, 3.75, 5.3] {
                     let o = [PLATZ[0] + 3.7 * w.sin(), PLATZ[1] + 3.7 * w.cos()];

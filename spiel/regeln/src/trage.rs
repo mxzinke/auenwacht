@@ -14,6 +14,8 @@ const HEBEN: f32 = 1.4;
 const TEMPO: f32 = 0.95;
 /// Seconds until those with work come as well: two hours of the village.
 const NOTFALLS: f32 = 90.;
+/// So long the dead lie in peace. Then burying goes before all work, and nobody has to order it.
+const RUHE: f32 = 60.;
 /// How high the cloth lies above the ground, down and up.
 pub const LIEGT: f32 = 0.06;
 pub const TRAEGT: f32 = 0.8;
@@ -230,7 +232,7 @@ impl Welt {
         let toter = wen.and_then(|id| self.wer(id));
         // An empty stretcher in the grass has waited long enough.
         let (familie, wartet) = toter.map_or((0, 2. * NOTFALLS), |m| (m.haushalt, m.tot.unwrap_or(0.)));
-        let wartet = if self.zeit < self.begraben { wartet.max(3. * NOTFALLS + 1.) } else { wartet };
+        let wartet = if toter.is_some() && wartet > RUHE { wartet.max(3. * NOTFALLS + 1.) } else { wartet };
         let erzaehlt = |id: u32| {
             self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id))
         };
