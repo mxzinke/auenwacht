@@ -269,13 +269,14 @@ impl Bau {
         Some([x * r, m[1] / 2. + 0.75 + tief + turm])
     }
     /// Where one stands to put it on that heap, best first. Timber lies along the wall: one stands beside it and looks along it.
+    /// Far along: whoever has to stand aside for another carrier still lays it down parallel.
     fn am_baustapel(&self, w: Ware) -> Option<[(Ort, Ort); 2]> {
         let [x, z] = self.baustapel(w)?;
         if matches!(w, Stamm | Bretter) {
             // The trunk comes down where the next one is due: the first beside the wall, the others further out.
             let (hin, reihe) = if w == Stamm { (-0.29, [-0.28, 0., 0.28][self.lager[Stamm].min(2) as usize]) } else { (0., 0.) };
             let [o, u] = [x + hin, z + reihe + 0.41];
-            return Some([(self.welt([o, u]), self.welt([o - 2., u])), (self.welt([x, z + 0.95]), self.welt([x, z]))]);
+            return Some([(self.welt([o, u]), self.welt([o - 40., u])), (self.welt([x, z + 0.95]), self.welt([x, z]))]);
         }
         Some([(self.welt([x, z + 0.95]), self.welt([x, z])), (self.welt([x, z + 0.65]), self.welt([x, z]))])
     }

@@ -62,6 +62,8 @@ Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein
 
 **Mauer:** Ecke für Ecke klicken, der letzte Klick auf die erste Ecke schließt den Ring. Danach lassen sich die Ecken noch ziehen. Türme setzen sich an die Ecken, Tore dorthin, wo die Leute gehen. Nimmt die Linie einem Hof den Platz für seine zwei Äcker, zeigt ein Ackerbild mit roter Zahl am Zeiger, wie viele ihm bleiben. „Ring vorschlagen“ zeichnet eine passende Linie um das ganze Dorf.
 
+**Mitgehen:** Klickst du jemanden an oder die Blase über seinem Kopf, geht die Kamera mit. Sie bleibt dabei, bis du die Karte verschiebst oder etwas anderes wählst. Im Gefecht bleibt sie stehen.
+
 **Rotten auswählen.** Klick auf Leute, Fahne oder Karte. Ein weiterer Klick auf eine Karte nimmt die Rotte dazu oder heraus. Mit links ziehst du einen Rahmen. Ein Doppelklick auf eine Rotte oder ihre Karte wählt alle derselben Art im Bild. „Alle“ nimmt auch die außerhalb des Bilds dazu. Verschieben geht über den Bildschirmrand, die mittlere Taste oder zwei Finger.
 
 **Befehle geben.** Klick auf den Pfeil für „Hingehen / Angreifen“, dann mit links auf Boden, Gegner oder Haus. Ein Rechtsklick aufs Ziel geht auch. Am Zeiger siehst du vorher den Befehl, das Wappen des Gegners und die Aussicht als Balken. Gegen jemanden, mit dem Frieden ist, brauchst du einen zweiten Klick. Für eine Linie klickst du auf „Linie“ und ziehst mit links. Die Ringe zeigen die Plätze, die Pfeile die Blickrichtung. Zieh andersherum, um sie umzudrehen. Rechtsklick bricht ab, rechts ziehen dreht die Kamera.

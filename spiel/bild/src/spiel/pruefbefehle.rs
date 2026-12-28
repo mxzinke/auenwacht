@@ -234,7 +234,10 @@ impl Spiel {
             godot_print!("SPUR Tipp {p:?}");
             if let (Some(p), Some(s)) = (p, &mut self.spur) {
                 let p = p / s.mass;
+                // The mouse has to be there for a moment, as with a hand: what lies under it is looked up once a picture.
                 s.zeilen.push_front(vec!["klick".into(), p.x.to_string(), p.y.to_string()]);
+                s.zeilen.push_front(vec!["warte".into(), "2".into()]);
+                s.zeilen.push_front(vec!["zeiger".into(), p.x.to_string(), p.y.to_string()]);
             }
             return;
         }
