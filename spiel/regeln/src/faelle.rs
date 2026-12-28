@@ -382,7 +382,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Vieh,
         wo: Wo::Tuer,
-        wenn: &[Haeuser, NichtWinter],
+        wenn: &[Haeuser, Jahr(0)],
         wege: &[
             w(&[er(0.25), sie(-0.2), G(Kohl, 2), Bund(-0.1), R(Gerecht)]),
             gibt(Bretter, 2, w(&[er(0.2), sie(0.2), Bund(0.2), R(Freigebig)])),
@@ -625,7 +625,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Grenze,
         wer: Wer::In(Acker),
         wo: Wo::Arbeit,
-        wenn: &[Hat(Acker), NichtWinter],
+        wenn: &[Hat(Acker), Jahr(1)],
         wege: &[w(&[er(0.25), sie(-0.2), G(Korn, 2), R(Streng)]), w(&[er(-0.25), sie(0.2), G(Korn, -1), R(Mild)]), gibt(Bretter, 2, w(&[er(0.15), sie(0.15), Bund(0.2)]))],
         sonst: &[G(Korn, -1), Bund(-0.2)],
         ..K
@@ -650,7 +650,7 @@ pub const FAELLE: &[Klage] = &[
         wer: Wer::In(Foerster),
         mit: Mit::Nachbar,
         wo: Wo::Wald,
-        wenn: &[Hat(Foerster)],
+        wenn: &[Hat(Foerster), Jahr(1)],
         wege: &[w(&[er(0.3), sie(-0.3), T(2), R(Streng)]), w(&[er(-0.3), sie(0.2), G(Brennholz, 2), R(Mild)]), w(&[er(0.15), sie(-0.05), Bund(0.15), R(Gerecht)])],
         sonst: &[Bund(-0.25)],
         ..K
@@ -692,7 +692,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Fest,
         wo: Wo::Burg,
-        wenn: &[Uhr(15., 20.), Da(Brennholz, 5)],
+        wenn: &[Uhr(15., 20.), Da(Brennholz, 5), NichtWinter],
         frist: 200.,
         wege: &[gibt(Brennholz, 3, w(&[er(0.3), sie(-0.2), Alle(0.1), R(Freigebig)])), w(&[er(-0.2), sie(0.25), G(Brennholz, 2), R(Streng)])],
         sonst: &[Bund(-0.1)],
@@ -710,7 +710,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Haus,
         wo: Wo::Tuer,
-        wenn: &[Haeuser, Da(Bretter, 4)],
+        wenn: &[Haeuser, Da(Bretter, 4), Jahr(1)],
         wege: &[
             gibt(Bretter, 2, w(&[er(0.3), sie(-0.2), Bund(-0.15)])),
             gibt(Bretter, 2, w(&[er(-0.2), sie(0.3), Bund(-0.15)])),
@@ -1015,7 +1015,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Land,
         wer: Wer::In(Acker),
         wo: Wo::Beet,
-        wenn: &[Hat(Acker), Kind2, NichtWinter],
+        wenn: &[Hat(Acker), Kind2, Jahr(0)],
         wege: &[w(&[er(0.25), sie(-0.2), G(Kohl, 3), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), gibt(Brennholz, 2, w(&[er(0.15), sie(0.1), Bund(0.1)]))],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1111,7 +1111,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wald,
         wo: Wo::Hier,
-        wenn: &[NichtWinter, Uhr(5.6, 13.)],
+        wenn: &[Jahr(2), Uhr(5.6, 13.)],
         wege: &[w(&[er(0.2), sie(-0.2), Alle(0.05), G(Kohl, 3), G(Stamm, -2), R(Mild)]), w(&[er(-0.2), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.05), G(Kohl, 1), Bund(0.05)])],
         sonst: &[Bund(-0.05)],
         ..K

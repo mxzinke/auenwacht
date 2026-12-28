@@ -28,6 +28,10 @@ fn zwei_familien_ein_karren_ein_feuer() {
         assert_eq!((w.bauten.len(), w.einwohner(), w.haushalte.len()), (1, 8, 2), "Saat {saat}");
         let zelte = w.zelte();
         assert_eq!(zelte.len(), 2, "Saat {saat}: je Familie ein Zelt");
+        for z in &zelte {
+            let f = w.land.feld(z.ort).unwrap();
+            assert!(w.land.pfad[f] < 0.5, "Saat {saat}: ein Zelt steht auf dem Weg");
+        }
         let (feuer, karren, schlaf) = (w.feuerstelle().unwrap(), w.karren().unwrap(), w.schlafplatz().unwrap());
         assert!(!feuer.brennt, "Saat {saat}: Das Feuer zündet der Spieler an");
         // Nothing stands in anything else, in the water, or where the castle will be.

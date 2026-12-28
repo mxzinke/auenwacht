@@ -253,6 +253,17 @@ impl Welt {
                 .count()
                 >= 34
         };
+        // Where everybody will walk: from the gate to the green, and on to the road.
+        let gang: Vec<Ort> = [(burg.tuer(), crate::hof::PLATZ), (crate::hof::PLATZ, self.eingang())]
+            .into_iter()
+            .filter_map(|(a, b)| self.karte.suche(a, b))
+            .flat_map(|p| {
+                p.windows(2)
+                    .flat_map(|q| (0..=8).map(|i| i as f32 / 8.).map(|t| [q[0][0] + (q[1][0] - q[0][0]) * t, q[0][1] + (q[1][1] - q[0][1]) * t]).collect::<Vec<_>>())
+                    .collect::<Vec<_>>()
+            })
+            .filter(|&o| abstand(o, burg.ort) < 60.)
+            .collect();
         let bauplan = |k: usize| {
             let f = FEUER[k];
             let feuer = burg.welt(f);
@@ -265,7 +276,9 @@ impl Welt {
             let mut stelle = |mass: Ort, rand: f32| {
                 let platz =
                     ringe.iter().map(|&(r, w)| burg.welt([f[0] + (r + rand) * w.sin(), f[1] + (r + rand) * w.cos()])).map(|o| (o, (feuer[0] - o[0]).atan2(feuer[1] - o[1])));
-                let (o, d) = platz.into_iter().find(|&(o, d)| belegt.iter().all(|&b| getrennt((o, d, mass), b, GASSE)) && gut(o, mass[1] / 2.))?;
+                let (o, d) = platz
+                    .into_iter()
+                    .find(|&(o, d)| belegt.iter().all(|&b| getrennt((o, d, mass), b, GASSE)) && gut(o, mass[1] / 2.) && gang.iter().all(|&p| !drin((o, d, mass), p, 1.6)))?;
                 belegt.push((o, d, mass));
                 Some((o, d))
             };
@@ -289,6 +302,7 @@ impl Welt {
         for _ in 0..3 {
             wahl.zahl();
         }
+        w.karte_pruefen();
         let g = w.lager_waehlen(wahl.unter(3));
         w.land.baeume.retain(|b| !g.kaesten().any(|k| drin(k, b.ort, 1.5)) && abstand(b.ort, g.feuer) > 6.);
         w.gruendung = Some(g);
