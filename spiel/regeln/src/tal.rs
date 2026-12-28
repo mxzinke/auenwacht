@@ -133,7 +133,7 @@ fn richtung(w: f32, r: f32) -> Ort {
     [r * w.sin(), r * w.cos()]
 }
 /// The smaller way round between two angles.
-fn zwischen(a: f32, b: f32) -> f32 {
+pub(crate) fn zwischen(a: f32, b: f32) -> f32 {
     ((a - b + PI).rem_euclid(TAU) - PI).abs()
 }
 fn pass(paesse: &[f32], p: Ort) -> f32 {
@@ -253,9 +253,9 @@ pub const TAELER: [Tal; 3] = [
 ];
 
 /// A lake: middle, radius, how much it is squeezed across the direction it lies in, and the waves of its shore.
-struct See {
-    mitte: Ort,
-    r: f32,
+pub(crate) struct See {
+    pub mitte: Ort,
+    pub r: f32,
     streck: f32,
     dreh: f32,
     wellen: [f32; 3],
@@ -263,6 +263,16 @@ struct See {
     buchten: [f32; 3],
 }
 impl See {
+    pub fn wuerfeln(z: &mut Zufall, mitte: Ort, r: f32) -> Self {
+        Self {
+            mitte,
+            r,
+            streck: z.zwischen(1., 1.7),
+            dreh: z.zwischen(0., PI),
+            wellen: [0.; 3].map(|_| z.zwischen(0., TAU)),
+            buchten: [z.zwischen(0., 0.12), z.zwischen(0.06, 0.18), z.zwischen(0.03, 0.12)],
+        }
+    }
     fn ufer(&self, p: Ort) -> f32 {
         let (s, c) = self.dreh.sin_cos();
         let d = [p[0] - self.mitte[0], p[1] - self.mitte[1]];
@@ -274,10 +284,10 @@ impl See {
     }
 }
 /// A ridge of rock from one end to the other, and how high it stands out.
-struct Klippe {
-    von: Ort,
-    nach: Ort,
-    hoch: f32,
+pub(crate) struct Klippe {
+    pub von: Ort,
+    pub nach: Ort,
+    pub hoch: f32,
 }
 /// What the neighbours have that we want.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -302,15 +312,15 @@ pub(crate) struct Riss {
     /// Which noise shapes the ground.
     pub rausch: u32,
     hand: Option<&'static Tal>,
-    seen: Vec<See>,
-    klippen: Vec<Klippe>,
+    pub seen: Vec<See>,
+    pub klippen: Vec<Klippe>,
     berge: ([f32; 2], f32),
     /// Which way the valley is long, and how much.
     lang: [f32; 2],
     grund: f32,
     wellig: f32,
     burgberg: [f32; 3],
-    kuppen: Vec<(Ort, f32, f32)>,
+    pub kuppen: Vec<(Ort, f32, f32)>,
     pub wald: f32,
     pub lichtungen: Vec<(Ort, f32)>,
     /// From where on, seen from the village, the wood begins and where it is thick.
@@ -319,6 +329,8 @@ pub(crate) struct Riss {
     pub laub: [u8; 4],
     pub nachbarn: Vec<Nachbar>,
     pub adern: Vec<(Ort, Ware, u16)>,
+    /// The whole land around it, if there is more than the valley.
+    pub weit: Option<Box<crate::gross::Weit>>,
 }
 impl Riss {
     /// One of the three made by hand.
@@ -343,6 +355,7 @@ impl Riss {
             laub: [0, 0, 1, 2],
             nachbarn: vec![],
             adern: t.adern.to_vec(),
+            weit: None,
         }
     }
     pub fn hand(&self) -> Option<&'static Tal> {
@@ -350,6 +363,10 @@ impl Riss {
     }
     /// Throws a valley. The same seed and the same try give the same one for ever.
     pub fn wuerfeln(saat: u64, versuch: u64) -> Self {
+        Self::wuerfeln_weit(saat, versuch, 85)
+    }
+    /// The same valley with so many stretches of its river to either side.
+    pub fn wuerfeln_weit(saat: u64, versuch: u64, flussweit: i32) -> Self {
         let art = Talart::aus_saat(saat);
         let mut z = {
             let mut n = saat.wrapping_mul(0x9e3779b97f4a7c15) ^ (versuch + 1).wrapping_mul(0xd1b54a32d192ed03);
@@ -363,14 +380,7 @@ impl Riss {
         // Water lies anywhere but behind the castle.
         let wasser = z.zwischen(-1.95, 1.95);
         let (mut seen, mut fluss, mut furten, mut weiten) = (vec![], vec![], vec![], vec![]);
-        let see = |z: &mut Zufall, mitte: Ort, r: f32| See {
-            mitte,
-            r,
-            streck: z.zwischen(1., 1.7),
-            dreh: z.zwischen(0., PI),
-            wellen: [0.; 3].map(|_| z.zwischen(0., TAU)),
-            buchten: [z.zwischen(0., 0.12), z.zwischen(0.06, 0.18), z.zwischen(0.03, 0.12)],
-        };
+        let see = See::wuerfeln;
         // Out in this direction, so far that it leaves the houses and the castle hill alone.
         let hin = |w: f32, r: f32, luft: f32| {
             (0..80)
@@ -449,7 +459,7 @@ impl Riss {
                     let b = breit + 1.1 * (l / 9. + p2).sin() + tief * rund(kolk, 11.) + mehr * rund(kolk + 74. * seite, 16.);
                     b + (4.1 - b) * rund(f1, 9.).max(rund(f2, 9.))
                 };
-                fluss = (-85..=85).map(|k| k as f32 * 4.).map(|l| (ort(weit, l), halb(l))).map(|(o, b)| [o[0], o[1], b]).collect::<Vec<_>>();
+                fluss = (-flussweit..=flussweit).map(|k| k as f32 * 4.).map(|l| (ort(weit, l), halb(l))).map(|(o, b)| [o[0], o[1], b]).collect::<Vec<_>>();
                 for f in [f1, f2] {
                     let (o, v) = (ort(weit, f), [ort(weit, f - 1.), ort(weit, f + 1.)]);
                     let t = [v[1][0] - v[0][0], v[1][1] - v[0][1]];
@@ -692,6 +702,7 @@ impl Riss {
             },
             nachbarn,
             adern,
+            weit: None,
         }
     }
     /// Metres to the nearest shore, negative in the water.
@@ -706,6 +717,9 @@ impl Riss {
                     abstand([p[0], m[1] + (p[1] - m[1]) * 1.25], m) - r
                 })
                 .fold(f32::MAX, f32::min);
+        }
+        if let Some(u) = self.weit.as_ref().and_then(|w| w.fern_vom_wasser(p)) {
+            return u;
         }
         self.seen.iter().map(|s| s.ufer(p)).fold(zum_fluss(&self.wesen.fluss, p), f32::min)
     }
@@ -738,7 +752,10 @@ impl Riss {
         // Every neighbour lives in a hollow of his own, or nobody would get there.
         let mulde =
             self.nachbarn.iter().skip(1).map(|n| (if matches!(n.fund, Erz | Raeuber) { 0.7 } else { 0.8 }) * (1. - stufe(11., 40., abstand(n.mitte, p)))).fold(0., f32::max);
-        let berg = stufe(innen, aussen, r + unruhig) * zacken * (1. - 0.93 * self.wesen.pass(p)).min(1. - mulde);
+        let berg = match &self.weit {
+            Some(w) => w.hoehe(p, s),
+            None => stufe(innen, aussen, r + unruhig) * zacken * (1. - 0.93 * self.wesen.pass(p)).min(1. - mulde),
+        };
         let [hoch, dreh, oval] = self.burgberg;
         let b = [p[0] - BURG[0], p[1] - BURG[1]];
         let huegel = hoch * (1. - stufe(15., 40., b[0].hypot(b[1]) * (1. + oval * (2. * (winkel(b) - dreh)).cos())));
@@ -763,6 +780,9 @@ impl Riss {
     }
     /// Rock that sticks out besides the outcrops and the steep.
     pub fn schrofen(&self, p: Ort, g: f32) -> bool {
+        if let Some(w) = &self.weit {
+            return w.fels(p) || g > 0.80 && w.boden_hier(p) == crate::orte::Landstrich::Karst && p[0].hypot(p[1]) > 90.;
+        }
         match self.hand {
             Some(t) => p[1] < -48. && p[0] * t.klippen[0][0] > 1000. && g > 0.72,
             None => g > 0.70 && p[0].hypot(p[1]) > 60. && self.wesen.pass(p) < 0.2 && self.nachbarn.iter().any(|n| matches!(n.fund, Erz | Raeuber) && abstand(n.mitte, p) < 38.),
@@ -788,7 +808,9 @@ impl Riss {
             alle += nah;
         }
         let licht = self.lichtungen.iter().map(|&(o, r)| stufe(r * 0.7, r * 1.2, abstand(o, p) + 3. * (rauschen(p[0] / 5., p[1] / 5., 77) - 0.5))).fold(1., f32::min);
-        summe / alle * licht * (1. - 0.75 * self.wesen.pass(p) * stufe(55., 80., p[0].hypot(p[1])))
+        let r = p[0].hypot(p[1]);
+        let strasse = 1. - 0.75 * self.wesen.pass(p) * stufe(55., 80., r) * if self.weit.is_some() { 1. - stufe(95., 130., r) } else { 1. };
+        summe / alle * licht * strasse
     }
     /// Alders and birches along the water, 0 to 1.
     pub fn auwald(&self, p: Ort) -> f32 {

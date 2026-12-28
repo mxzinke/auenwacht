@@ -282,6 +282,9 @@ impl Karte {
     fn boden(land: &Land, f: usize) -> u8 {
         let p = land.ort(f);
         let steil = land.steil(p);
+        if land.alte_bruecke(p).is_some() {
+            return 0;
+        }
         if land.nass(p) && !land.furt(p) || steil > 0.95 { 255 } else { (steil * 260.) as u8 }
     }
     /// The ground has been dug up around here: slope and water once more, as a loaded save finds them.

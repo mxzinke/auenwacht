@@ -6,7 +6,9 @@ use serde::Deserialize;
 use std::collections::HashSet;
 
 /// What this game writes. Counts up when an older game would misread a save.
-pub(super) const FASSUNG: u8 = 2;
+pub(super) const FASSUNG: u8 = 3;
+/// The small valleys are written as before, older games can still read them.
+pub(super) const FASSUNG_TAL: u8 = 2;
 /// The widest land has 1024 metres a side, and nothing gets far beyond its rim.
 const WEIT: f32 = 2000.;
 
@@ -39,6 +41,13 @@ impl Land {
         sonst(felder && zahlen && self.hoehe.len() == (self.n() + 1).pow(2) && self.belag.iter().all(|b| *b < 3), "Der Boden im Stand ist unvollständig")?;
         sonst(self.buesche.is_empty() || self.zertreten.iter().all(|&i| (i as usize) < self.buesche.len()), "Das Gebüsch im Stand passt nicht zusammen")?;
         sonst(!self.gebiete.is_empty() && self.gebiete.iter().all(|g| da(g.mitte)), "Dem Stand fehlt das Land")?;
+        let (g, zellen) = (self.gebiete.len(), self.zellen().pow(2));
+        let o = &self.orte;
+        let da_oder_leer = |n: usize| n == zellen || n == 0 && self.raster.klein();
+        sonst(da_oder_leer(o.gebiete.0.len()) && da_oder_leer(o.striche.0.len()) && o.gebiete.0.iter().all(|&k| (k as usize) < g), "Die Karte im Stand ist unvollständig")?;
+        let nummern =
+            o.sitze.iter().map(|s| s.gebiet).chain(o.weiler.iter().map(|w| w.gebiet)).chain(o.fundorte.iter().map(|f| f.gebiet)).chain(o.engen.iter().flat_map(|e| e.gebiete));
+        sonst(nummern.into_iter().all(|k| k < g), "Den Orten im Stand fehlt ihr Land")?;
         sonst(self.baeume.iter().all(|b| da(b.ort)), "Im Stand steht ein Baum im Nirgendwo")
     }
 }

@@ -1,4 +1,5 @@
 //! The valley: heights, water, rock, trees, and how worn the grass is.
+use crate::raster::verteilt;
 use crate::tal::{GRUNDTAELER, Riss, Talart, Wesen};
 use crate::{Ort, Raster, Zufall, abstand};
 use serde::{Deserialize, Serialize};
@@ -131,6 +132,16 @@ pub struct Gebiet {
     pub kauf: Option<f64>,
     #[serde(default)]
     pub marken: Vec<crate::auszug::Marke>,
+    /// The lord it belongs to if it is not ours, from 2 on. Ask `Land::besitzer`.
+    #[serde(default, skip_serializing_if = "herrenlos")]
+    pub herr: crate::orte::Besitzer,
+    #[serde(default, skip_serializing_if = "crate::orte::Kenntnis::alles")]
+    pub kenntnis: crate::orte::Kenntnis,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reiz: Option<crate::orte::Reiz>,
+}
+fn herrenlos(h: &crate::orte::Besitzer) -> bool {
+    *h == crate::orte::NIEMAND
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Land {
@@ -161,6 +172,9 @@ pub struct Land {
     pub laeufe: Vec<Vec<[f32; 4]>>,
     pub baeume: Vec<Baum>,
     pub gebiete: Vec<Gebiet>,
+    /// Lords, hamlets, narrows and finds of a whole land.
+    #[serde(default, skip_serializing_if = "crate::orte::Orte::leer")]
+    pub orte: crate::orte::Orte,
     /// Once grown they stay for good.
     #[serde(default)]
     pub buesche: Vec<crate::dickicht::Busch>,
@@ -203,7 +217,7 @@ pub(crate) fn stufe(a: f32, b: f32, x: f32) -> f32 {
 pub const BURG: Ort = [-6., -46.];
 impl Land {
     pub fn neu(saat: u64) -> Self {
-        if saat < GRUNDTAELER { Self::aus(Riss::grundtal((saat % 3) as u8, saat), saat) } else { crate::Welt::neu(saat).land }
+        if saat < GRUNDTAELER { Self::aus(&Riss::grundtal((saat % 3) as u8, saat), saat) } else { crate::Welt::neu(saat).land }
     }
     /// Where the road comes into the valley.
     pub fn strasse(&self) -> Ort {
@@ -213,12 +227,12 @@ impl Land {
         Talart::von(self.tal)
     }
     /// Shapes the ground after the plan, and lets the wood grow on it.
-    pub(crate) fn aus(riss: Riss, saat: u64) -> Self {
+    pub(crate) fn aus(riss: &Riss, saat: u64) -> Self {
         let mut z = Zufall(saat.wrapping_mul(0x9e3779b97f4a7c15) | 1);
         let s = riss.rausch;
-        let raster = Raster::KLEIN;
+        let raster = riss.weit.as_ref().map_or(Raster::KLEIN, |w| w.raster);
         let (n, felder) = (raster.n(), raster.felder());
-        let hoehe = (0..(n + 1) * (n + 1)).map(|k| riss.hoehe(raster.eckpunkt(k), s)).collect();
+        let hoehe = verteilt((n + 1) * (n + 1), |k| riss.hoehe(raster.eckpunkt(k), s));
         let mut land = Land {
             raster,
             hoehe,
@@ -232,6 +246,7 @@ impl Land {
             laeufe: vec![],
             baeume: vec![],
             gebiete: vec![],
+            orte: Default::default(),
             buesche: vec![],
             zertreten: vec![],
             dickicht: Default::default(),
@@ -247,30 +262,37 @@ impl Land {
         }
         land.baeche();
         land.eis_neu();
-        for f in 0..felder {
+        land.fels = verteilt(felder, |f| {
             let p = land.ort(f);
             let g = rauschen(p[0] / 9., p[1] / 9., s + 5);
-            land.fels[f] = land.steil(p) > 0.75 || riss.schrofen(p, g) || riss.klippe(p).0 < 4.5 + 4. * g;
-        }
+            land.steil(p) > 0.75 || riss.schrofen(p, g) || riss.klippe(p).0 < 4.5 + 4. * g
+        });
+        land.striche_setzen(riss);
         // Forest where the noise is high, thinner towards the clearing of the village.
         let [licht, dunkel] = riss.waldrand;
-        let halb = n as f32 / 2.;
-        let mut j = -halb + 3.;
-        while j < halb - 3. {
-            let mut i = -halb + 3.;
-            while i < halb - 3. {
+        let ([west, nord], weit) = (raster.ecke(), n as f32);
+        let mut j = nord + 3.;
+        while j < nord + weit - 3. {
+            let mut i = west + 3.;
+            while i < west + weit - 3. {
                 let p = [i + z.zwischen(-1.3, 1.3), j + z.zwischen(-1.3, 1.3)];
                 let wuerf = z.zahl();
                 i += 3.4;
                 let frei = p[0].hypot((p[1] + 8.) * 0.95);
                 let wald = rauschen(p[0] / 26., p[1] / 26., s + 7) * 0.75 + rauschen(p[0] / 9., p[1] / 9., s + 8) * 0.25;
                 let dicht = stufe(licht, dunkel, frei) * stufe(0.28, 0.6, wald) + 0.03 * stufe(12., 26., frei);
+                // Beyond the home the country decides.
+                let (viel, nadeln, laub) = if riss.weit.is_some() && frei > 80. { crate::gross::wald(land.landstrich(p)) } else { (1., 0., riss.laub) };
                 let au = 0.42 * riss.auwald(p) * stufe(26., 44., frei);
-                if wuerf > (dicht * 0.9 * riss.wald * riss.waldig(p)).max(au) || land.y(p) < 0.75 || land.ist_fels(p) || abstand(p, BURG) < 21. {
+                if wuerf > (dicht * 0.9 * if frei > 80. && riss.weit.is_some() { viel } else { riss.wald } * riss.waldig(p)).max(au)
+                    || land.y(p) < 0.75
+                    || land.ist_fels(p)
+                    || abstand(p, BURG) < 21.
+                {
                     continue;
                 }
-                let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + land.wesen.nadel - au;
-                let form = if nadel > 0.62 { 3 + z.unter(2) } else { riss.laub[z.unter(4)] as usize };
+                let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + land.wesen.nadel + nadeln - au;
+                let form = if nadel > 0.62 { 3 + z.unter(2) } else { laub[z.unter(4)] as usize };
                 let baum = Baum::neu(p, form as u8, z.zwischen(0., 6.28), z.zwischen(0.55, 1.));
                 // No trunk stands in running water.
                 if !land.am_bach(p, 0.9) {
@@ -288,13 +310,18 @@ impl Land {
             schatz: schatz.into(),
             kauf: None,
             marken: vec![],
+            herr: 0,
+            kenntnis: Default::default(),
+            reiz: None,
         };
-        if let Some(t) = riss.hand() {
+        if riss.weit.is_some() {
+            land.gebiete_setzen(riss, &mut z);
+        } else if let Some(t) = riss.hand() {
             land.gebiete = t.gebiete.iter().enumerate().map(|(i, &g)| gebiet(g, i == 0)).collect();
         } else {
-            let namen = crate::tal::taufen(&riss, &mut z);
+            let namen = crate::tal::taufen(riss, &mut z);
             land.gebiete = riss.nachbarn.iter().zip(namen).enumerate().map(|(i, (n, name))| gebiet((name, n.mitte, 1, ""), i == 0)).collect();
-            land.schaetzen(&riss);
+            land.schaetzen(riss);
         }
         for g in 0..land.gebiete.len() {
             land.gebiete[g].lager = land.gebiete[g].lager.map(|l| land.lagerplatz(l));
@@ -424,7 +451,7 @@ impl Land {
     }
     /// Water and rock keep strangers out like a wall. A ford does not.
     pub(crate) fn sperrt(&self, p: Ort, feld: usize) -> bool {
-        self.fels[feld] || self.nass(p) && !self.furt(p)
+        self.fels[feld] || self.nass(p) && !self.furt(p) && self.alte_bruecke(p).is_none()
     }
     pub fn ist_fels(&self, p: Ort) -> bool {
         self.feld(p).is_none_or(|f| self.fels[f])
@@ -436,15 +463,24 @@ impl Land {
     }
     /// Which territory a place belongs to.
     pub fn gebiet(&self, p: Ort) -> usize {
+        if !self.orte.leer() {
+            return self.zellgebiet(p);
+        }
         self.weiten(p).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |g| g.0)
     }
     /// Above zero on our own dry land, zero right on the border.
     pub fn eigenes(&self, p: Ort) -> f32 {
+        if !self.orte.leer() {
+            return self.hinein(p, |g| self.gebiete[g].eigen).min((self.y(p) - 0.15) * 6.);
+        }
         let naechstes = |eigen: bool| self.weiten(p).zip(&self.gebiete).filter(|(_, g)| g.eigen == eigen).map(|(d, _)| d).fold(500., f32::min);
         (naechstes(false) - naechstes(true)).min((self.y(p) - 0.15) * 6.)
     }
     /// The same for one territory, whoever it belongs to.
     pub fn im_gebiet(&self, p: Ort, g: usize) -> f32 {
+        if !self.orte.leer() {
+            return self.hinein(p, |h| h == g).min((self.y(p) - 0.15) * 6.);
+        }
         let (hier, sonst) = self.weiten(p).enumerate().fold((500f32, 500f32), |(h, s), (i, d)| if i == g { (d, s) } else { (h, s.min(d)) });
         (sonst - hier).min((self.y(p) - 0.15) * 6.)
     }
@@ -663,8 +699,19 @@ impl Land {
         }
         let mut nah = vec![false; self.felder()];
         let mut alle: Vec<Vec<usize>> = vec![];
-        for _ in 0..if self.wesen.einfahrt.is_some() { 3 } else { 4 } {
-            let (ordnung, menge, wohin) = self.abfluss(&hoehe, echt);
+        let mut abfluss: (Vec<usize>, Vec<u32>, Vec<usize>) = Default::default();
+        for _ in 0..if !raster.klein() {
+            7
+        } else if self.wesen.einfahrt.is_some() {
+            3
+        } else {
+            4
+        } {
+            // In a whole land the first look has to do for all of them.
+            if raster.klein() || abfluss.0.is_empty() {
+                abfluss = self.abfluss(&hoehe, echt);
+            }
+            let (ordnung, menge, wohin) = &abfluss;
             // The strongest that comes down to the lake, or into the hollow of another.
             let muendet = |i: usize| !nah[i] && echt[i] >= 1.1 && (nah[wohin[i]] || echt[wohin[i]] < 1.1);
             let Some(ende) = ordnung.iter().copied().filter(|&i| muendet(i) && menge[i] > 260).max_by_key(|&i| (menge[i], i)) else { break };
@@ -743,6 +790,7 @@ impl Land {
                 *p = (*p * 0.94 - 0.004).max(0.);
             }
         }
+        self.strassen_eintreten();
         self.stand += 1;
         for b in &mut self.baeume {
             match b.gefaellt {

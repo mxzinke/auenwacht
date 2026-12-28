@@ -257,8 +257,12 @@ impl Welt {
     }
     /// A village that begins with nothing but what a cart holds. The valley is the same as in `neu`.
     pub fn gegruendet(saat: u64, wie: &Aufbruch) -> Self {
-        let mut w = Self::leeres_tal(Self::riss(saat), saat, true);
-        let mut wahl = Zufall(wie.gruppe.wrapping_mul(0x9e3779b97f4a7c15).wrapping_add(saat) | 1);
+        Self::leeres_tal(&Self::riss(saat), saat, true).gruenden(wie)
+    }
+    /// The cart arrives in an empty land.
+    pub(crate) fn gruenden(self, wie: &Aufbruch) -> Self {
+        let mut w = self;
+        let mut wahl = Zufall(wie.gruppe.wrapping_mul(0x9e3779b97f4a7c15).wrapping_add(w.saat) | 1);
         for _ in 0..3 {
             wahl.zahl();
         }

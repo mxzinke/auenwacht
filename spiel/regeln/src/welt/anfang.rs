@@ -163,17 +163,17 @@ impl Welt {
         if saat >= GRUNDTAELER {
             // Thrown again until people can live there. The seed decides every throw, so it always ends with the same valley.
             for k in 0..400 {
-                let w = Self::mit(Riss::wuerfeln(saat, k), saat);
+                let w = Self::mit(&Riss::wuerfeln(saat, k), saat);
                 match w.unbewohnbar() {
                     None => return (w, warum, Some(k)),
                     Some(m) => warum.push(m),
                 }
             }
         }
-        (Self::mit(Riss::grundtal((saat % 3) as u8, saat), saat), warum, None)
+        (Self::mit(&Riss::grundtal((saat % 3) as u8, saat), saat), warum, None)
     }
     /// The valley with its castle and nothing else, or with the camp where the castle will stand.
-    pub(crate) fn leeres_tal(riss: crate::tal::Riss, saat: u64, zeltlager: bool) -> Self {
+    pub(crate) fn leeres_tal(riss: &crate::tal::Riss, saat: u64, zeltlager: bool) -> Self {
         let adern = riss.adern.clone();
         let land = Land::aus(riss, saat);
         let mut w = Welt {
@@ -268,7 +268,7 @@ impl Welt {
             gespielt: None,
             wehrziel: 0,
             wehr_frei: false,
-            fassung: super::pruefung::FASSUNG,
+            fassung: if riss.weit.is_some() { super::pruefung::FASSUNG } else { super::pruefung::FASSUNG_TAL },
             kapelle: None,
             einfahrt: None,
             ring: Default::default(),
@@ -303,7 +303,7 @@ impl Welt {
         w
     }
     /// A village at the start of its days, in the valley that was planned.
-    pub(crate) fn mit(riss: crate::tal::Riss, saat: u64) -> Self {
+    pub(crate) fn mit(riss: &crate::tal::Riss, saat: u64) -> Self {
         let mut w = Self::leeres_tal(riss, saat, false);
         // The same few houses around the well, in half of the valleys the other way round.
         let seite = |[x, z]: Ort, dreh: f32| if w.land.wesen.spiegel { ([2. * crate::hof::PLATZ[0] - x, z], -dreh) } else { ([x, z], dreh) };

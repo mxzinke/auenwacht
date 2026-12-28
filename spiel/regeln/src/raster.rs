@@ -33,7 +33,7 @@ impl Raster {
     pub const KLEIN: Self = Self { stellen: 8, ecke: [-128.; 2] };
     /// A whole land, 1024 metres a side.
     pub const GROSS: Self = Self { stellen: 10, ecke: [-512.; 2] };
-    /// The same size with its corner elsewhere, in whole metres.
+    /// The same size with its corner elsewhere, in whole metres. The picture wants multiples of 32.
     pub fn ab(self, ecke: [i32; 2]) -> Self {
         Self { ecke: ecke.map(|k| k as f32), ..self }
     }
@@ -109,6 +109,18 @@ impl Raster {
         let letzte = self.n() as f32 - 1.;
         a.clamp(0., letzte) as usize..=b.clamp(0., letzte) as usize
     }
+}
+/// The same as `(0..zahl).map(f).collect()`, on several cores when it is as much as a whole land.
+pub(crate) fn verteilt<T: Send>(zahl: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let faeden = if zahl < 1 << 18 { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get().min(8)) };
+    if faeden < 2 {
+        return (0..zahl).map(f).collect();
+    }
+    let (teil, f) = (zahl.div_ceil(faeden), &f);
+    std::thread::scope(|s| {
+        let teile: Vec<_> = (0..faeden).map(|k| s.spawn(move || (k * teil..((k + 1) * teil).min(zahl)).map(f).collect::<Vec<T>>())).collect();
+        teile.into_iter().flat_map(|t| t.join().unwrap()).collect()
+    })
 }
 #[cfg(test)]
 mod proben {
