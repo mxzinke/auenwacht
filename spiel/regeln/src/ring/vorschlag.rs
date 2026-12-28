@@ -1,7 +1,6 @@
 //! The ring the steward proposes.
 use super::{Grund, mitte, zur_strecke};
 use crate::bauen::{Art, Art::*, Bau};
-use crate::land::{Land, N};
 use crate::{Ort, Welt, abstand};
 use std::f32::consts::{PI, TAU};
 
@@ -90,7 +89,7 @@ impl Welt {
                         }
                         for n in &neins {
                             for (i, j) in (-5..=5).flat_map(|i| (-5..=5).map(move |j| (i, j))).filter(|(i, j)| i * i + j * j < 26) {
-                                if let Some(f) = Land::feld([n[0] + i as f32, n[1] + j as f32]) {
+                                if let Some(f) = self.land.feld([n[0] + i as f32, n[1] + j as f32]) {
                                     dorn[f] += 900.;
                                 }
                             }
@@ -107,9 +106,9 @@ impl Welt {
     }
     /// What a wall on each field would cost us.
     fn dornen(&self) -> Vec<f32> {
-        let mut dorn = vec![0f32; N * N];
-        for f in 0..N * N {
-            let p = Land::ort(f);
+        let mut dorn = vec![0f32; self.land.felder()];
+        for f in 0..self.land.felder() {
+            let p = self.land.ort(f);
             if self.baugrund()[f] == Grund::Fremd {
                 dorn[f] = 4000.;
             } else if self.land.nass(p) || self.land.fels[f] {
@@ -125,7 +124,7 @@ impl Welt {
             for i in -n..=n {
                 for j in -n..=n {
                     let p = [b.ort[0] + i as f32, b.ort[1] + j as f32];
-                    let Some(f) = Land::feld(p) else { continue };
+                    let Some(f) = self.land.feld(p) else { continue };
                     let dach = b.art.traufe().map_or(0., |t| t.into_iter().fold(0., f32::max));
                     if b.drin(p, 2.2 + 0.5 * dach) || b.im_garten(p, 1.6) || b.im_fluegel(p, 1.5) {
                         dorn[f] = dorn[f].max(if matches!(b.art, Acker | Weide) { 1200. } else { 2400. });
@@ -134,7 +133,7 @@ impl Welt {
             }
         }
         for t in self.land.baeume.iter().filter(|t| t.gefaellt.is_none()) {
-            if let Some(f) = Land::feld(t.ort) {
+            if let Some(f) = self.land.feld(t.ort) {
                 dorn[f] += 1.6;
             }
         }
@@ -196,7 +195,7 @@ impl Welt {
                 for d in [-0.7, 0., 0.7] {
                     for t in [-1.8f32, 0., 1.8] {
                         let p = [m[0] + s * (r + d) + c * t, m[1] + c * (r + d) - s * t];
-                        sum += Land::feld(p).map_or(4000., |f| dorn[f]) / 9.;
+                        sum += self.land.feld(p).map_or(4000., |f| dorn[f]) / 9.;
                     }
                 }
                 *x = sum + if r > halt[k] { 4000. } else { 0. } + if r < innen[k] { (innen[k] - r) * 1.6 } else { (r - innen[k]) * 0.6 };

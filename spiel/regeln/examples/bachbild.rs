@@ -10,7 +10,7 @@ fn main() {
     let n = 256;
     let mut v = format!("P5 {n} {n} 255\n").into_bytes();
     v.extend((0..n * n).map(|i| {
-        let h = l.y(Land::ort(i));
+        let h = l.y(l.ort(i));
         if h < 0. {
             0
         } else if l.bach[i] > 40 {

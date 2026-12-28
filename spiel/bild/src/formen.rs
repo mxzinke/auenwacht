@@ -825,6 +825,10 @@ impl Stoffe {
             neu
         })
     }
+    /// The painted flags of this valley, see `wappen`.
+    pub fn wappentuch(&self, t: &Gd<Texture2DArray>) {
+        self.haus.clone().set_shader_parameter("wappentuch", &t.to_variant());
+    }
     /// The layers of the houses, for others who paint what lies on them.
     pub fn bild(&self) -> Variant {
         self.haus.get_shader_parameter("bild")

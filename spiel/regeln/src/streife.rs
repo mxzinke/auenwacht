@@ -254,7 +254,7 @@ impl Welt {
             b.welt([x, if z > 0.3 { 2.2 } else { -2.2 }])
         });
         let ziel = fuss.unwrap_or(ort);
-        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) };
+        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah_ort(ziel).unwrap_or(ziel) };
         // No ladder leads that far aside.
         if abstand(frei, ort) < 3.4 { frei } else { ort }
     }
@@ -379,8 +379,10 @@ impl Welt {
     }
     /// Robbers know no gatekeeper: they go round, or not at all.
     pub(crate) fn raeuberweg(&self, m: &Mensch, z: Ort) -> Option<Vec<Ort>> {
-        if !matches!(m.rolle, Rolle::Raeuber(_)) {
-            return None;
+        let Rolle::Raeuber(b) = m.rolle else { return None };
+        // Straight in and out of a tent, or the shoulders would come through its cloth.
+        if abstand(m.ort, z) < 2.5 && self.banden.iter().any(|x| x.id == b && (x.im_zelt(m.ort) || x.im_zelt(z))) {
+            return Some(vec![m.ort, z]);
         }
         self.raeuberkarte()?.suche(m.ort, z)
     }

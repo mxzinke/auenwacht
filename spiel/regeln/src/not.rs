@@ -94,6 +94,8 @@ impl Grund {
             Grund::Fest | Grund::Stolz => (0.25, 0.),
             Grund::Eintoenig | Grund::KeinBier | Grund::KeinTuch | Grund::Matsch => (-0.1, 0.),
             Grund::Angst | Grund::Zank => (-0.2, 0.),
+            // By how much: see `steuerlaune`.
+            Grund::Steuer | Grund::Milde => (0., 1.),
         };
         fest + je * n
     }
@@ -454,10 +456,11 @@ impl Welt {
         // A few families pack on the same day, but the last two hold out.
         let packen = self.haushalte.iter().filter(|h| h.gepackt == heute).count();
         let platz = packen < 1 + self.haushalte.len() / 4 && self.haushalte.iter().filter(|h| !h.koffer).count() > 2;
-        if (not >= FOLGEN[1] || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
+        let flieht = self.geht_wegen_steuer(&self.haushalte[i]);
+        if (not >= FOLGEN[1] || flieht || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
             (self.haushalte[i].koffer, self.haushalte[i].gepackt) = (true, heute);
             self.melde(Was::Koffer(name), ort);
-        } else if gut && koffer && !self.verlassen() {
+        } else if gut && koffer && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) {
             self.haushalte[i].koffer = false;
             self.melde(Was::Bleibt(name), ort);
         }
@@ -499,6 +502,7 @@ impl Welt {
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
         let allein = self.allein();
+        let steuer = crate::steuer::steuerlaune(self.steuer.gefuehlt);
         let schoen = Grund::Schoen.wiegt(self.vorhaben_fertig() as f32)
             + self.kirche().map_or(0., |b| b.kirchenglanz())
             + crate::meister::ZIERDE * self.geschmueckt().min(crate::meister::ZIERDEN) as f32;
@@ -546,6 +550,9 @@ impl Welt {
             }
             if h.abgewiesen > crate::wunsch::ABSAGE.1 {
                 g.push(w(Grund::Abgewiesen, h.abgewiesen));
+            }
+            if steuer.abs() >= 0.02 {
+                g.push((if steuer < 0. { Grund::Steuer } else { Grund::Milde }, steuer));
             }
             if allein >= VERSTIMMT {
                 g.push(w(Grund::Allein, (allein / VERSTIMMT).min(6) as f32));
@@ -944,7 +951,7 @@ impl Welt {
     // Coming and going
     /// Where the road leaves the valley.
     pub fn eingang(&self) -> Ort {
-        let nah = |p: Ort| self.karte.nah(p).map(crate::Land::ort);
+        let nah = |p: Ort| self.karte.nah_ort(p);
         nah(self.eingang_roh()).unwrap_or([0., 40.])
     }
     pub(crate) fn eingang_roh(&self) -> Ort {
@@ -989,6 +996,8 @@ impl Welt {
         }
         // Whoever still waits for a grave eats nothing, needs no fire and no roof.
         let da: Vec<u32> = self.leute.iter().filter(|m| m.tot.is_none()).map(|m| m.haushalt).collect();
+        // What the last of a family leaves behind belongs to everybody.
+        self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
     }
     /// The last of a family has left the valley on their own feet.
@@ -998,6 +1007,7 @@ impl Welt {
         }
         let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
         let h = self.haushalte.remove(i);
+        self.fremdes_geld(-h.beutel);
         if h.koffer {
             let ort = self.eingang();
             self.melde(Was::Wegzug(h.name), ort);
@@ -1011,19 +1021,29 @@ impl Welt {
     fn klein(&self) -> bool {
         self.rang < crate::wunsch::Rang::Dorf
     }
+    /// The first of these days on which a stranger's wagon comes, the last of them if none does.
+    fn zugtag(&self) -> bool {
+        let t = self.tag();
+        let ab = t - t % crate::markt::SPANNE;
+        let kommt = |t: u32| self.haendlertag(t) || t % crate::markt::SPANNE == crate::markt::SPANNE - 1;
+        kommt(t) && !(ab..t).any(kommt)
+    }
     fn platz_fuer_zuzug(&self) -> usize {
-        // The crowd comes along with the traders. One family finds its way on any day,
+        // The crowd comes along with a wagon, once in so many days. One family finds its way on any day,
         // to a small village one in the morning and one in the afternoon.
         let klein = self.klein();
-        if self.zuzug_scheut().is_some() {
+        if self.zuzug_scheut().is_some() || self.steuer_schreckt() <= 0. {
             return 0;
         }
         // Around the fire there is always room for one more tent, as long as they are few.
         let frei = self.leere_haeuser().max(self.platz_am_feuer() as usize);
-        if !self.markttag() {
+        if !self.zugtag() {
             return frei.min(1);
         }
         let froh = self.frohe();
+        if self.steuer_schreckt() < 0.5 {
+            return frei.min(1);
+        }
         // Whoever has a good word from the neighbours comes besides.
         let n = 1
             + self.herren.siedler.min(2) as usize
@@ -1069,7 +1089,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() || self.nacht() || h.gepackt > self.tag() {
+        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() && !self.steuer_verleidet(h) || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();

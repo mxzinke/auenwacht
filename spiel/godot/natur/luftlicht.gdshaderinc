@@ -30,7 +30,7 @@ global uniform float lampenzahl;
 #endif
 vec3 lampenlicht(vec3 p,vec3 n) {
     vec3 s=vec3(0.);
-    ivec2 k=ivec2(floor(p.xz*.25+landweite*.125));
+    ivec2 k=ivec2(floor((p.xz-landecke)*.25));
     if (lampenzahl<.5 || any(lessThan(k,ivec2(0))) || any(greaterThanEqual(k,ivec2(int(landweite*.25))))) return s;
     vec4 reihe=texelFetch(lampenkarte,k*ivec2(2,1),0)*255.;
     // Ends after eight by itself. Said aloud, the compiler would write the same lines eight times over.

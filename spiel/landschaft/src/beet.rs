@@ -2,8 +2,8 @@
 //! As with the corn a bed is planted once, everything that changes is a number for the shader.
 use crate::{
     boden::{Aenderung, Boden},
-    karte::{Kacheln, kachel, weite},
     form::{busch, feld, karte, radial},
+    karte::{Gegend, Kacheln},
     netz::Netz,
     stoff,
     wald::ort,
@@ -229,7 +229,7 @@ impl Beete {
             knoten.push(k);
             sorten.push(m);
         }
-        let kacheln = pflanzen(b).iter().filter_map(|p| kachel(weite(land), *p)).collect();
+        let kacheln = pflanzen(b).iter().filter_map(|p| Gegend::von(land).kachel(*p)).collect();
         Beet { id: b.id, ort: b.ort, knoten, sorten, ist, kacheln }
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {

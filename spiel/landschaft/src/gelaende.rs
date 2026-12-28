@@ -2,7 +2,7 @@
 //! No tile jumps from one to the next: see gelaende.gdshaderinc.
 use crate::{
     boden::{hat_bach, sohle, stroemung, wildnis},
-    karte::{KACHEL, weite},
+    karte::{Gegend, KACHEL},
     netz::Netz,
 };
 use godot::classes::{
@@ -92,6 +92,7 @@ fn nass(daten: &[u8], n: usize, x: usize, z: usize) -> f32 {
 /// Heights and brooks around one tile, a few corners beyond its rim.
 struct Ausschnitt {
     n: i32,
+    gegend: Gegend,
     von: [i32; 2],
     hoch: Vec<f32>,
     bach: Vec<f32>,
@@ -101,13 +102,14 @@ pub const SAUM: i32 = 1 << (STUFEN - 1);
 const SEITE: i32 = KACHEL as i32 + 2 * SAUM + 1;
 impl Ausschnitt {
     fn neu(daten: &[u8], land: &Land, von: [i32; 2]) -> Self {
-        let n = weite(land) as i32;
-        let mut a = Self { n, von, hoch: vec![], bach: vec![] };
+        let gegend = Gegend::von(land);
+        let n = gegend.n as i32;
+        let mut a = Self { n, gegend, von, hoch: vec![], bach: vec![] };
         let fliesst = hat_bach(land);
         for z in 0..SEITE {
             for x in 0..SEITE {
                 let [x, z] = [x + von[0] - SAUM, z + von[1] - SAUM].map(|v| v.clamp(0, n) as usize);
-                a.hoch.push(sohle([x, z].map(|v| v as f32 - n as f32 / 2.), land.hoehe[z * (n as usize + 1) + x]));
+                a.hoch.push(sohle(gegend.eckpunkt(x, z), land.hoehe[z * (n as usize + 1) + x]));
                 a.bach.push(if fliesst { nass(daten, n as usize, x, z) } else { 0. });
             }
         }
@@ -135,8 +137,8 @@ impl Ausschnitt {
         }
         let s = schritt;
         let normale = Vector3::new(h(x - s, z) - h(x + s, z), 2. * s as f32, h(x, z - s) - h(x, z + s)).normalized();
-        let halb = self.n as f32 / 2.;
-        Ecke { ort: Vector3::new(x as f32 - halb, hoch, z as f32 - halb), normale, rot: bach }
+        let o = self.gegend.ecke;
+        Ecke { ort: Vector3::new(x as f32 + o[0], hoch, z as f32 + o[1]), normale, rot: bach }
     }
     fn netz(&self, stufe: usize) -> Gitter {
         let mut g = Gitter { kachel: self.von.map(|v| v / KACHEL as i32), ..Default::default() };
@@ -160,7 +162,8 @@ impl Ausschnitt {
 }
 /// Water of one tile. It can only show where a corner of the ground meets it.
 fn see(land: &Land, von: [usize; 2]) -> Netz {
-    let n = weite(land);
+    let gegend = Gegend::von(land);
+    let n = gegend.n;
     let (mut wasser, mut nass) = (Netz::default(), HashMap::new());
     for z in von[1] + 1..=von[1] + KACHEL {
         for x in von[0] + 1..=von[0] + KACHEL {
@@ -169,7 +172,7 @@ fn see(land: &Land, von: [usize; 2]) -> Netz {
             if ecken.iter().any(|&e| hoch(e) <= 0.) {
                 // Only corners it needs: while water is in sight, or its box is, the chip copies the whole picture for it.
                 let e = ecken.map(|e| {
-                    let (p, h) = (e.map(|v| v as f32 - n as f32 / 2.), hoch(e));
+                    let (p, h) = (gegend.eckpunkt(e[0], e[1]), hoch(e));
                     *nass.entry(e).or_insert_with(|| wasser.punkt(Vector3::new(p[0], 0., p[1]), Vector3::UP, stroemung(land, p, h), Vector2::new(h, sohle(p, h))))
                 });
                 wasser.viereck(e[0], e[1], e[2], e[3]);
@@ -209,7 +212,7 @@ impl Stueck {
 /// Ground and water of one tile in plain numbers.
 type Rohling = ([Gitter; STUFEN], Netz);
 fn kachel(daten: &[u8], land: &Land, nr: usize) -> Rohling {
-    let breit = weite(land) / KACHEL;
+    let breit = land.n() / KACHEL;
     let von = [nr % breit * KACHEL, nr / breit * KACHEL];
     let a = Ausschnitt::neu(daten, land, von.map(|v| v as i32));
     (std::array::from_fn(|s| a.netz(s)), see(land, von))
@@ -225,7 +228,7 @@ pub struct Gelaende {
 impl Gelaende {
     pub fn neu(eltern: &mut Gd<Node3D>, land: &Land, daten: &[u8], erde: &Gd<ShaderMaterial>, berg: &Gd<ShaderMaterial>, see: &Gd<ShaderMaterial>) -> Self {
         let mut s = Self { kacheln: vec![], berge: vec![], draussen: vec![], erde: erde.clone() };
-        let zahl = (weite(land) / KACHEL).pow(2);
+        let zahl = (land.n() / KACHEL).pow(2);
         let alle = crate::atem::viele(&(0..zahl).collect::<Vec<_>>(), |i| kachel(daten, land, *i));
         for (i, k) in alle.iter().enumerate() {
             let mut fluss = MeshInstance3D::new_alloc();
@@ -261,7 +264,7 @@ impl Gelaende {
     /// The hills beyond the map. The first ring shares every corner with the last tiles, in each of the meshes.
     fn berge(&mut self, eltern: &mut Gd<Node3D>, land: &Land, stoff: &Gd<ShaderMaterial>, see: &Gd<ShaderMaterial>) {
         let achsen = [Vector3::RIGHT, Vector3::BACK, Vector3::LEFT, Vector3::FORWARD];
-        let breit = (weite(land) / KACHEL / 2) as i32;
+        let breit = (land.n() / KACHEL / 2) as i32;
         let stuecke: Vec<_> = achsen.into_iter().flat_map(|a| (-breit..breit).map(move |k| (a, k))).collect();
         let netze = crate::atem::viele(&stuecke, |&(achse, k)| berg(land, achse, k));
         for (netze, wasser, nass) in netze {
@@ -282,9 +285,11 @@ impl Gelaende {
 /// How far the rings of the hills lie outside.
 const RINGE: [f32; 23] = [0., 1., 2., 4., 6., 8., 11., 14., 17., 20., 24., 29., 35., 42., 51., 62., 76., 94., 116., 149., 190., 245., 315.];
 fn berg(land: &Land, achse: Vector3, k: i32) -> ([Gitter; STUFEN], Netz, bool) {
-    let halb = weite(land) as f32 / 2.;
+    let halb = land.n() as f32 / 2.;
+    let [x, z] = land.raster.mitte();
+    let mitte = Vector3::new(x, 0., z);
     let seite = achse.cross(Vector3::UP);
-    let ort = |i: i32, d: f32| (achse + seite * ((k * 32 + i) as f32 / halb)) * (halb + d);
+    let ort = |i: i32, d: f32| mitte + (achse + seite * ((k * 32 + i) as f32 / halb)) * (halb + d);
     let fluss = !land.wesen.fluss.is_empty();
     let ecke = |i: i32, d: f32, s: f32| {
         let p = ort(i, d);
@@ -335,7 +340,7 @@ fn berg(land: &Land, achse: Vector3, k: i32) -> ([Gitter; STUFEN], Netz, bool) {
 /// The height of the hills beyond the map. At its rim they are as high as the land itself.
 pub fn draussen(land: &Land, x: f32, z: f32) -> f32 {
     let stein = (land.talart() == Talart::Steingrund) as u8 as f32;
-    let d = (x.abs().max(z.abs()) - weite(land) as f32 / 2.).max(0.);
+    let d = Gegend::von(land).jenseits([x, z]).max(0.);
     let nah = land.y([x, z]);
     let w = &land.wesen;
     let kamm = rauschen((x + w.ferne) / 34., z / 34., 511) + 0.36 * rauschen((x + w.ferne) / 13., z / 13., 739);
@@ -400,8 +405,8 @@ mod proben {
     #[test]
     fn der_rand_der_berge_liegt_auf_dem_rand_der_kacheln() {
         let land = Land::neu(3);
-        let halb = weite(&land) as f32 / 2.;
-        let breit = weite(&land) / KACHEL;
+        let halb = land.n() as f32 / 2.;
+        let breit = land.n() / KACHEL;
         let daten = vec![0; land.fels.len() * 4];
         for (achse, nr) in [(Vector3::RIGHT, breit - 1), (Vector3::LEFT, 0)] {
             let innen = kachel(&daten, &land, nr).0;

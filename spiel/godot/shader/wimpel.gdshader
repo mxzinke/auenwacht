@@ -7,7 +7,8 @@ void vertex() {
 	wehe(UV.x, UV.y, wind, MODEL_MATRIX, VERTEX, NORMAL);
 }
 void fragment() {
-	vec3 tuch = pow(COLOR.rgb, vec3(2.4));
+	// Of one colour, or painted with the arms of whose troop it is.
+	vec3 tuch = UV.y>=10. ? fahnenfarbe(UV, vec3(0.))/2.9 : pow(COLOR.rgb, vec3(2.4));
 	ALBEDO = tuch;
 	ROUGHNESS = .9;
 	// Glows a little, so that it is found at night.

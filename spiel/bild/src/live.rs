@@ -19,6 +19,8 @@
 //!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
 //!                      tempo 0 before it, or the rules move it on
 //!   brand ID|KIND FIRE [DAMAGE]   sets a roof on fire (0-1), or puts it out; DAMAGE (0-1): what has burnt already
+//!   rohbau ID|KIND SHARE [weg|leer]   the house is built so far (0-1), the rest of what it needs lies before it, and whoever is idle goes on.
+//!                      weg: it is being torn down. leer: nothing lies there, so it stays as it is
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wahl haus ID|KIND, wahl mensch WHO, wahl platz X Z, wahl ader N, wahl gebiet X Z, wahl nichts     chosen without a click
 //!   modus schau|wache|abriss|mauer|karte, modus bau|reihe KIND, modus revier HOUSE, modus versetzen WHO, modus ware NAME   what the
@@ -237,9 +239,14 @@ impl Spiel {
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
             // A fresh valley by its number, as the tests know it or as a new game begins: tal 5003, gruendung 5003
-            "tal" | "gruendung" => {
+            // The whole wide land begins with the fire as well, with its village: gross 5003 dorf
+            "tal" | "gruendung" | "gross" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
-                    *self.welt = if z[0] == "gruendung" { Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat)) } else { Welt::neu(saat) };
+                    let gross = z[0] == "gross";
+                    *self.welt = crate::frisches_land(saat, z[0] == "gruendung" || gross && z.len() < 3, gross);
+                    if gross {
+                        sehenswert(&self.welt.land);
+                    }
                     self.saat = saat / ARTEN * ARTEN;
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
@@ -512,6 +519,23 @@ impl Spiel {
                     None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
                 }
             }
+            "rohbau" => {
+                let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
+                match self.welt.bauten.iter_mut().find(gleich) {
+                    Some(b) => {
+                        (b.fortschritt, b.abriss, b.verbaut) = (zahl(2).clamp(0., 1.), z.get(3).is_some_and(|w| w == "weg"), Default::default());
+                        let posten = b.posten().into_owned();
+                        let mut drin = (b.fortschritt * posten.iter().map(|p| p.1).sum::<u16>() as f32).ceil() as u16;
+                        for (w, n) in posten {
+                            let k = n.min(drin);
+                            drin -= k;
+                            b.verbaut[w] = k;
+                            b.lager[w] = if z.len() > 3 { 0 } else { n - k };
+                        }
+                    }
+                    None => godot_print!("SPUR ERROR rohbau: kein Haus {rest}"),
+                }
+            }
             "wind" | "nebel" | "schnee" | "licht" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
@@ -745,5 +769,28 @@ impl Spiel {
             godot_print!("SPUR foto {wohin} {}", if gut { "gut" } else { "ERROR nicht geschrieben" });
         }
         true
+    }
+}
+
+/// Where there is something to look at in a wide land: the seats, the ways through, the finds, and the broadest spot of every countryside.
+fn sehenswert(land: &regeln::Land) {
+    let o = &land.orte;
+    godot_print!("SPUR Ecke {:?}", land.raster.ecke());
+    o.sitze.iter().for_each(|s| godot_print!("SPUR Sitz {} {:.0?}, Burg {:.0?}", s.name, s.dorf.ort, s.burg.ort));
+    o.engen
+        .iter()
+        .for_each(|e| godot_print!("SPUR {:?} {} {:.0?} dreh {:.0} breit {:.0} lang {:.0} hoch {:.1}", e.art, e.name, e.ort, e.dreh.to_degrees(), e.breite, e.lang, e.hoehe));
+    o.strassen.iter().for_each(|s| {
+        let mitte = s.punkte.get(s.punkte.len() / 2);
+        godot_print!("SPUR Straße {} breit, {} Punkte, mitten {mitte:.0?}", s.breite, s.punkte.len());
+    });
+    o.fundorte.iter().for_each(|f| godot_print!("SPUR {} {:.0?}", f.art.name(), f.ort));
+    let (m, zellen) = (land.zellen(), land.zellen().pow(2));
+    let strich: Vec<_> = (0..zellen).map(|z| land.landstrich(land.zellort(z))).collect();
+    for s in regeln::orte::Landstrich::ALLE {
+        let rein = |z: usize| (0..81).filter(|k| strich.get((z + k / 9 * m + k % 9).wrapping_sub(4 * m + 4)) == Some(&s)).count();
+        if let Some(z) = (0..zellen).step_by(3).filter(|&z| land.raster.zum_rand(land.zellort(z)) > 50.).max_by_key(|&z| rein(z)) {
+            godot_print!("SPUR {} {:.0?}, {} von hundert", s.name(), land.zellort(z), strich.iter().filter(|&&t| t == s).count() * 100 / zellen);
+        }
     }
 }

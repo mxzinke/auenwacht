@@ -6,6 +6,8 @@ use regeln::*;
 fn still(saat: u64, tag: f64) -> Welt {
     let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
+    // What is ordered here is ordered by hand.
+    w.steuer.von_hand = true;
     w.zeit = tag * TAG as f64;
     w
 }
@@ -30,8 +32,8 @@ fn was_zuerst_ausgeht_kommt_zuerst() {
     assert!(w.feuer_reicht() < 0.5 && w.essen_reicht() > 5., "{} und {}", w.feuer_reicht(), w.essen_reicht());
     assert!(w.holz_vor_essen());
     w.taler = 20;
-    w.befehl(Befehl::Bestelle(Ware::Kohl, 40)).unwrap();
-    w.befehl(Befehl::Bestelle(Ware::Brennholz, 40)).unwrap();
+    w.bestellt[Ware::Kohl as usize] = 40;
+    w.bestellt[Ware::Brennholz as usize] = 40;
     let rein = |w: &Welt, x: Ware| w.buch.rein[x as usize];
     let (holz, kohl) = (rein(&w, Ware::Brennholz), rein(&w, Ware::Kohl));
     let tag = w.bringt_wann(Ware::Brennholz).unwrap().0;
@@ -51,7 +53,7 @@ fn der_beutel_setzt_die_menge() {
     let preis = w.bestellpreis(Ware::Kohl);
     w.taler = 3 * preis + preis - 1;
     assert_eq!(w.bezahlbar(Ware::Kohl), 3);
-    w.befehl(Befehl::Bestelle(Ware::Kohl, 2)).unwrap();
+    w.bestellt[Ware::Kohl as usize] = 2;
     assert_eq!(w.bezahlbar(Ware::Kohl), 1);
     w.taler = 0;
     assert_eq!(w.bezahlbar(Ware::Kohl), 0);
@@ -81,7 +83,7 @@ fn bestellte_waffen_zaehlen_bis_auf_den_turm() {
     let plaetze = Art::Wachturm.plan().haende as u16;
     assert_eq!(w.spiesse_fehlen(), plaetze);
     w.taler = 400;
-    w.befehl(Befehl::Bestelle(Ware::Waffen, plaetze)).unwrap();
+    w.bestellt[Ware::Waffen as usize] = plaetze;
     let wachen: Vec<u32> = w.dorf().filter(|m| m.wer != Wer::Kind && m.id != 0).map(|m| m.id).take(plaetze as usize).collect();
     for id in wachen {
         w.befehl(Befehl::Umsetzen { mensch: id, bau: Some(turm) }).unwrap();

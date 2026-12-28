@@ -3,7 +3,7 @@
 use crate::{
     boden::{Aenderung, Boden},
     form::{feld, karte, radial},
-    karte::{Kacheln, kachel, weite},
+    karte::{Gegend, Kacheln},
     netz::Netz,
     stoff,
     wald::ort,
@@ -293,7 +293,7 @@ impl Korn {
                 teile.push(Teil { form, knoten: k, satz: m, wer });
             }
         }
-        let kacheln = bueschel(b).iter().filter_map(|t| kachel(weite(land), t.0)).collect();
+        let kacheln = bueschel(b).iter().filter_map(|t| Gegend::von(land).kachel(t.0)).collect();
         Feld { id: b.id, ort: b.ort, teile, ist: Stand { hoch: 0., gold: 0., schnitt: 0., grube: 0. }, kacheln, da: false }
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {

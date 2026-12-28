@@ -21,6 +21,7 @@ mod pfade;
 pub mod profil;
 pub mod ruhe;
 mod strasse;
+mod strich;
 pub mod vorab;
 mod wald;
 pub use wald::GRENZEN;
@@ -121,7 +122,7 @@ impl Landschaft {
     }
     /// `zeit`: where this picture stands between the last two steps of the rules.
     pub fn zeige(&mut self, welt: &Welt, zeit: f64, kamera: &Gd<Camera3D>, dt: f32) {
-        if karte::weite(&welt.land) != self.boden.weite() {
+        if karte::Gegend::von(&welt.land) != self.boden.gegend() {
             // Another game has been opened, and its land is still being built.
             return;
         }
@@ -135,7 +136,7 @@ impl Landschaft {
         let boden = welt.land.y([auge.x, auge.z]);
         self.licht.ankere(kamera, boden);
         self.licht.zeige(welt, zeit, auge.y - boden, self.blickweite);
-        self.licht.himmel(kamera, karte::weite(&welt.land) as f32 / 2.);
+        self.licht.himmel(kamera, self.boden.gegend());
         self.windweg.weiter(self.licht.wetter.wind, dt);
         self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind, self.wald.gefaellt());
         self.boden.licht(&self.licht);

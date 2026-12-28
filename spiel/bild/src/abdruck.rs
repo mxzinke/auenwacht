@@ -302,7 +302,7 @@ fn grund(welt: &Welt, haeuser: &Haeuser, wetter: Wetter, hoch: f32, o: Ort) -> O
     if welt.land.y(o) < 0.03 || welt.land.im_bach(o) || (welt.boden_hoehe(o) - hoch).abs() > 0.3 || welt.land.ist_fels(o) {
         return None;
     }
-    let pfad = regeln::Land::feld(o).map_or(0., |f| welt.land.pfad[f]);
+    let pfad = landschaft::karte::Gegend::von(&welt.land).feld(o).map_or(0., |f| welt.land.pfad[f]);
     let trampelt = welt.land.trampelpfad(o);
     if wetter.schnee > SCHNEE {
         // On the ways it is trodden down to the ground long ago.

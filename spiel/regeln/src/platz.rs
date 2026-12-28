@@ -74,9 +74,13 @@ impl Welt {
     pub(crate) fn fegeplatz(&self, wer: u32, b: &Bau) -> Ort {
         let platz = |k: f32| b.welt([k * b.reihe(), b.art.plan().mass[1] / 2. + 1.4]);
         // A broom needs more room than elbows.
-        let fegt = |x: &&Mensch| x.id != wer && x.drin.is_none() && nah(x.ort, b.ort, 22.) && x.plan.iter().any(|t| matches!(t, Tun::Tu(Fegen, ..)));
-        let besen: Vec<Ort> = self.leute.iter().filter(fegt).map(|x| x.plan.iter().find_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).unwrap_or(x.ort)).collect();
-        let weit = |q: Ort| !besen.iter().any(|&z| nah(z, q, 1.05));
+        let fegt = |x: &Mensch| {
+            let k = x.plan.iter().position(|t| matches!(t, Tun::Tu(Fegen, ..))).filter(|_| x.id != wer && x.drin.is_none() && nah(x.ort, b.ort, 22.))?;
+            // Where he goes before he sweeps, not where he goes afterwards.
+            Some(x.plan.iter().take(k).filter_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).last().unwrap_or(x.ort))
+        };
+        let besen: Vec<Ort> = self.leute.iter().filter_map(fegt).collect();
+        let weit = |q: Ort| !besen.iter().any(|&z| nah(z, q, 1.25));
         [-1.1, -2.4, -3.7, 1.6, 2.9]
             .into_iter()
             .map(platz)
@@ -125,6 +129,12 @@ impl Welt {
             if p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Umarme(_)))) {
                 continue;
             }
+            // The way in and out of a tent leads through its middle, whoever stands before it.
+            if let Rolle::Raeuber(r) = m.rolle
+                && (matches!(p.get(i + 1), Some(Tun::Geh(z)) if self.banden.iter().any(|b| b.id == r && b.im_zelt(*z))) || i > 0 && matches!(p[i - 1], Tun::Tu(Liegen, ..)))
+            {
+                continue;
+            }
             // A bench, tool or ladder cannot move with the worker.
             let danach = p.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_)) && !weilt(t));
             let fest = danach.is_some_and(|t| {
@@ -166,6 +176,8 @@ impl Welt {
                     )
                 )
             });
+            // A heap of loot lies where it lies.
+            let fest = fest || matches!(danach, Some(Tun::Tu(_, _, Wirkung::Schultern | Wirkung::Beiseite)));
             // Within his own workshop he works round whoever only brings something.
             if matches!(danach, Some(Tun::Tu(Heben | Ablegen, _, Wirkung::Werkt(_)))) {
                 continue;
@@ -1208,7 +1220,7 @@ fn vor_dem_lager_gilt_auch_der_platz_im_winkel() {
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0).collect();
     let vorn = b.mass()[1] / 2.;
     for k in 0..20 {
-        let f = crate::Land::feld(b.welt([-0.3 - 0.2 * k as f32, vorn + 3.2])).unwrap();
+        let f = w.land.feld(b.welt([-0.3 - 0.2 * k as f32, vorn + 3.2])).unwrap();
         w.karte.kosten[f] = 0;
     }
     for &i in &v {

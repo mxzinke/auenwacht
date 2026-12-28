@@ -1,7 +1,7 @@
 //! The tower mill: stone foot, gallery, honey plaster, a helmet of tiles that turns, and sails with cloth on a lattice.
 use super::*;
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
-use turm::{BLAUHOLZ, DACHROT, HONIG, SAND, WERKSTEIN, rundum};
+use turm::{DACHROT, SAND, WERKSTEIN, rundum};
 
 /// Level of the gallery and of the eaves. The tower is as high as the sails need to pass over people's heads:
 /// hub and reach are the ones the rules count with (`bauen::NABE`, `bauen::RUTE`).
@@ -26,7 +26,7 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
     let profil = |h: &[f32]| h.iter().map(|&y| (wand(y), y)).collect::<Vec<_>>();
     turm::schaft(w, (0.09, 0.2), Bruchstein, SAND, &profil(if w.nah { &[-0.8, 0.12, 0.55, 1.1, 2.6, 4.5] } else { &[-0.8, 1.1, 4.5] }), n);
     turm::buckel_offen(w, 0.21, o, wand, 0.4, 3.7, 38, 0.45);
-    turm::schaft(w, (0.42, 0.42), Putz, HONIG, &profil(&[4.45, 5.9, KAPPE_AB - 0.01]), n);
+    turm::schaft(w, (0.42, 0.42), Putz, w.farben.putz, &profil(&[4.45, 5.9, KAPPE_AB - 0.01]), n);
     // Where the plaster has come off, the wall shows.
     turm::buckel_offen(w, 0.43, o, wand, 5.1, 6.9, 11, 0.3);
     // The door stands in a straight doorcase, further out than the foot of the wall.
@@ -41,7 +41,7 @@ pub fn muehle(w: &mut Werk, bau: &mut Bau) {
         rundum(w, o, a, wand(y) - 0.03, |w| burg::bogen(w, Y * y, 0.26, 0.6, false));
     }
     for a in [0.95, 2.2, -2.2, -0.95] {
-        rundum(w, o, a, wand(5.6) + 0.03, |w| turm::fenster(w, Y * 5.5, 0.62, 1.05, BLAUHOLZ));
+        rundum(w, o, a, wand(5.6) + 0.03, |w| turm::fenster(w, Y * 5.5, 0.62, 1.05, w.farben.laden));
     }
     rundum(w, o, PI, wand(5.) - 0.02, |w| burg::bogen(w, Y * GALERIE, 0.36, 1.35, true));
     kappe(w);
@@ -93,7 +93,7 @@ fn galerie(w: &mut Werk) {
     for j in 0..k {
         let (a, b) = (kreis(TAU * j as f32 / k as f32), kreis(TAU * (j + 1) as f32 / k as f32));
         w.pfahl(0.93, a * r + Y * (y - 0.1), 1.05, 0.1);
-        w.brett(0.934, BLAUHOLZ * 1.1, a * r + Y * (y + 0.95), b * r + Y * (y + 0.95), 0.1);
+        w.brett(0.934, w.farben.laden * 1.1, a * r + Y * (y + 0.95), b * r + Y * (y + 0.95), 0.1);
         if w.nah {
             w.brett(0.932, EICHE, a * r + Y * (y + 0.2), b * r + Y * (y + 0.2), 0.07);
             for i in 1..5 {
@@ -126,7 +126,8 @@ fn kappe(w: &mut Werk) {
             }
         }
     }
-    turm::haut(w, (0.725, 0.885), Ziegel, DACHROT, m, &helm, 0., TAU, 0.42);
+    let (s, c) = w.deckung(Ziegel, DACHROT);
+    turm::haut(w, (0.725, 0.885), s, c, m, &helm, 0., TAU, 0.42);
     let spitze = m + Y * h;
     turm::knauf(w, spitze, 0.95);
     // A weather cock of sheet copper looks into the wind.
@@ -152,7 +153,8 @@ fn kappe(w: &mut Werk) {
         });
     }
     w.lokal(Z * z, X, |w| {
-        dach::dach(w, b, t, KAPPE + 1.4, 1., Ziegel, ROT);
+        let (s, c) = w.deckung(Ziegel, ROT);
+        dach::dach(w, b, t, KAPPE + 1.4, 1., s, c);
     });
 }
 

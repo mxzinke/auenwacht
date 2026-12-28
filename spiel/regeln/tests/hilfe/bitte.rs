@@ -47,26 +47,14 @@ pub fn hauptstrasse(w: &Welt) -> Option<Befehl> {
 pub fn moeglich(w: &Welt, b: &Bitte) -> bool {
     match b.was {
         Anliegen::Weg => w.bestand(Ware::Stein) > 0 && weg(w, b).is_some(),
-        Anliegen::Fest => w.bestand(Ware::Wein) > 0 || wein(w).is_some(),
+        Anliegen::Fest => w.bestand(Ware::Wein) > 0,
         _ => false,
     }
-}
-fn wein(w: &Welt) -> Option<Befehl> {
-    let h = w.haendler.iter().find(|h| h.da && h.wagen[Ware::Wein] > 0 && w.taler >= w.kaufpreis(h, Ware::Wein) && w.bau(w.marktort()).unwrap().frei() > 0)?;
-    Some(Befehl::Kaufe { haendler: h.id, ware: Ware::Wein, menge: 1 })
 }
 pub fn einloesen(w: &Welt) -> Option<Befehl> {
     w.bitten.iter().filter(|b| b.stand == Stand::Versprochen).find_map(|b| match b.was {
         Anliegen::Weg if (w.zeit / 20.).round() as u64 % 3 == 0 => weg(w, b),
-        Anliegen::Fest if w.fest <= 0. => {
-            if w.bestand(Ware::Wein) > 0 {
-                Some(Befehl::Fest)
-            } else if w.bau(w.marktort()).unwrap().lager[Ware::Wein] == 0 {
-                wein(w)
-            } else {
-                None
-            }
-        }
+        Anliegen::Fest if w.fest <= 0. => (w.bestand(Ware::Wein) > 0).then_some(Befehl::Fest),
         _ => None,
     })
 }

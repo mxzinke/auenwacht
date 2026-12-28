@@ -180,6 +180,7 @@ void fragment() {
 	if (plane) uv.xy=ort.xz*.5;
 	// What hangs carries its rope in there, not its weave.
 	else if (uv.z==6. && UV.x>=1900. && UV.x<1950.) uv.xy=vec2(ort.x+ort.z,ort.y)*.5;
+	else if (uv.z==6. && UV.y<0. && UV.x>=420. && UV.x<430.) uv.xy=ort.zy*.5+ort.x*vec2(.15,.25);
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
 		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);
@@ -259,7 +260,8 @@ void fragment() {
 	if (uv.z==6. && weht(UV.x)) farbe=texture(bild,uv).rgb*fahnenfarbe(UV,COLOR.rgb*3.);
 	// The lower half of the channel means: under a roof.
 	float schatten = COLOR.a<.475 ? COLOR.a/.45 : COLOR.a*2.-1.;
-	float frei = step(.475,COLOR.a);
+	// As long as the roof is not boarded it rains and snows in. What an older stage of the church has finished keeps its own roof (kirche::FERTIG).
+	float frei = max(step(.475,COLOR.a), step(fortschritt,.55)*step(.00075,UV2.x));
 	// Trodden ground (Werk::zertreten) has no hard edge under the eaves: snow and rain drift in a little way.
 	bool getreten = uv.z==7. && UV.y>=450.;
 	if (getreten) {

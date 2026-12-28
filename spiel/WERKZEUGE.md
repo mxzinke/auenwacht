@@ -53,7 +53,11 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `sicht X Z DREH WEIT NEIG` ist `blick`, nur kommt die Kamera sofort zur Ruhe. Nur in `live`, in einer Spurdatei für `passe` tut es nichts, dort `blick` nehmen.
 - `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front. Bei beiden geht dahinter noch eine Höhe, auf die geblickt wird: Dann weicht die Kamera nicht aus.
 - `leg NAME,NAME… X Z DREH [LÜCKE] [HÖHE]` legt Formen aus geraete.glb und waren.glb nebeneinander hin, mit der Vorderseite zur Kamera, die bei DREH steht. HÖHE 0.9 stellt sie auf einen Tisch, genau dorthin blickt `sicht X Z DREH WEIT NEIG`. Ab HÖHE 2 schweben sie, für die Unterseite. `leg` allein räumt sie weg. Mit großem Anfangsbuchstaben sind es Dinge aus dem Hof (`Zier`, `Spur`): `Bank`, `Waescheleine:2` mit anderer Saat, `Kuebel(1)`, `Stockrosen(1-1)`, `Holz(6)!` für die Form aus der Ferne.
+- `rohbau HAUS ANTEIL [weg|leer]` baut ein Haus so weit (0 bis 1). `weg`: Es wird abgerissen. `leer`: Es liegt nichts da, also baut niemand weiter.
 - `burg STUFE [ANTEIL]` stellt die Burg in jede Ausbaustufe (0 bis 4), mit ANTEIL mitten in den Umbau zur nächsten.
+- `musterbogen [N]` zeigt alle Wappen und Rottenzeichen in den Größen, in denen das Spiel sie benutzt, N von 0 bis 5 mischt andere Tücher. `wappen FIGUR TEILUNG TUCH TUCH` (für den nächsten Nachbarn vier Zahlen mehr) legt fest, was auf ihren Fahnen ist, `mast NACHBAR X Z DREH [HOCH]` stellt Fahne und Wandtuch auf, `rottenfahne wache|spiess|bogen|landsturm|herr X Z [NACHBAR]` das Feldzeichen einer Rotte, `roecke TUCH|aus` zieht allen Röcke in dieser Farbe an. `ablegen` räumt alles wieder weg. Zählung wie in den Regeln: Figur 0 Hirsch bis 7 Turm, Teilung 0 ganz bis 3 schräg, Tuch 0 rot, grün, gelb, violett, schwarz, 5 weiß.
+- `fremddorf PLAN STUFE STRICH X Z [SAAT] [NACHBAR]` stellt eine fremde Burg mit zwölf Häusern darum auf, `fremdburg PLAN STUFE X Z DREH [STRICH] [SAAT] [NACHBAR] [GEMÜT]` nur die Burg, `dorfhaus ART STRICH X Z DREH [SAAT]` ein Haus. PLAN ist `turmhuegel`, `rundling`, `wasserburg`, `hoehenburg` oder `gutshof`, STUFE 0 Hecke bis 3 Wehrgang, GEMÜT 0 ruhig, 1 wehrhaft, 2 prunkvoll. STRICH: 0 Auwald, Heide, Moor, Nadelwald, Hügel, Flussaue, Hochalm, Eichenhain, Karst, 9 Rodung. Die Konsole sagt, wie viele Flächen das nah und fern sind. Einen flachen, freien Platz nehmen, `ablegen` räumt weg.
+- Ohne Godot malt `cargo run --example wappen` in `zimmerei` dieselben Bögen als PNG, `cargo run --release --example ansicht -- burg|haus|dorf|fremd [SAAT]` Bauten aus drei Richtungen.
 - `kirche STUFE [ANTEIL] [hoch] [krumm] [vogt|meister] [geruest]` macht dasselbe mit der Stadtkirche (0 bis 6), Stand mit Kirche: `kirche-frei`.
 - Wetter: `trocken`, `regen`, `gewitter`, `schneefall`, `regenbogen` springen zu echtem, `wind STÄRKE WOHIN`, `nebel 0–1`, `schnee LIEGT FÄLLT`, `licht STUNDE` (Himmel dieser Stunde, das Dorf lebt weiter in seiner) stellen nur das Bild um, ohne Zahl entscheidet wieder die Uhr. Ein neuer `stand` nimmt alles zurück.
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
@@ -126,7 +130,7 @@ Ohne Bild und genauer sucht `cargo run --release -p regeln --example beobachte -
 
 ## Regeltests
 
-Alle Tests sind ein Programm. Eine neue Datei in `regeln/tests` muss in `tests/alle.rs` stehen, sonst wird `keine_datei_fehlt` rot. Einzeln: `proben strasse::` oder `proben am_markttag`. Was `proben` weglässt, steht in `werkzeug/langsam.txt`. Vor dem Zusammenführen `proben voll`.
+Alle Tests sind ein Programm. Eine neue Datei in `regeln/tests` muss in `tests/alle.rs` stehen, sonst wird `keine_datei_fehlt` rot. Einzeln: `proben strasse::` oder `proben auf_dem_markt`. Was `proben` weglässt, steht in `werkzeug/langsam.txt`. Vor dem Zusammenführen `proben voll`.
 
 ## Figuren
 
