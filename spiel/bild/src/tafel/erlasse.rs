@@ -112,34 +112,44 @@ impl Werk {
             z.add_child(&self.bild(bild(k.bild.0, k.bild.1), 54., ""));
             let mut v = self.stapel(4);
             let mut oben = self.zeile(5);
-            oben.add_child(&self.text(e.name(), 18, !an));
+            let mut titel = self.text(e.name(), 20, !an);
+            if an {
+                titel.add_theme_color_override("font_color", Color::from_rgb(0.13, 0.055, 0.018));
+            }
+            oben.add_child(&titel);
             if an {
                 oben.add_child(&self.luft());
                 let rest = w.wartezeit(e);
                 if rest == 0 {
-                    oben.add_child(&self.bild(bild("knopf", "ja"), 22., ""));
+                    oben.add_child(&self.bild(bild("knopf", "ja"), 28., ""));
                 } else {
                     oben.add_child(&self.text(&format!("{rest} h"), 16, !an));
                 }
             }
             v.add_child(&oben);
-            let mut eff = self.zeile(3);
+            let mut eff = self.zeile(5);
             for (gut, motive) in [(true, k.gut), (false, k.schlecht)] {
                 if !gut {
                     eff.add_child(&self.luft());
                 }
-                let mut l = self.text(if gut { "+" } else { "−" }, 23, true);
+                let mut l = self.text(if gut { "+" } else { "−" }, 27, true);
                 l.add_theme_color_override("font_color", if gut { Color::from_rgb(0.65, 1., 0.46) } else { Color::from_rgb(1., 0.55, 0.36) });
                 eff.add_child(&l);
                 for &(o, b) in motive {
-                    eff.add_child(&self.bild(bild(o, b), 29., ""));
+                    eff.add_child(&self.bild(bild(o, b), 37., ""));
                 }
             }
-            v.add_child(&eff);
+            if an {
+                let mut grund = self.rahmen("knopf", 5.);
+                grund.add_child(&eff);
+                v.add_child(&grund);
+            } else {
+                v.add_child(&eff);
+            }
             v.set_h_size_flags(SizeFlags::EXPAND_FILL);
             z.add_child(&v);
             stumm(&z.clone().upcast());
-            let mut b = self.zeilenknopf(&mut z, 314., wunsch);
+            let mut b = self.zeilenknopf(&mut z, 350., wunsch);
             if an {
                 b.set_theme_type_variation("KnopfAn");
             }
