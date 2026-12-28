@@ -1,6 +1,7 @@
 //! The other lordships, and what a Rotte does when one clicks somewhere.
+use regeln::gefecht::Kampfart;
 use regeln::herrschaft::platz::{Landstrich, Platz};
-use regeln::herrschaft::rotte::{Auftrag, Klick, Macht, Rottenbefehl, Stand, Truppenart, aussicht};
+use regeln::herrschaft::rotte::{Auftrag, Formation, Klick, Macht, Rottenbefehl, Stand, Truppenart, aussicht};
 use regeln::herrschaft::ziele::Grossziel;
 use regeln::herrschaft::{Herrschaften, Seite};
 use regeln::leute::Rolle;
@@ -345,4 +346,155 @@ fn nachbarn_fragen_und_merken_sich_die_antwort() {
     }
     println!("{gefragt:?}, gemerkt {gemerkt}");
     assert!(gefragt.len() >= 2 && gemerkt >= 1, "{gefragt:?}, gemerkt {gemerkt}");
+}
+
+fn im_glied(w: &Welt, id: u32) -> bool {
+    let r = w.rotte(id).unwrap();
+    r.leute.iter().enumerate().all(|(k, &i)| {
+        let m = w.wer(i).unwrap();
+        let soll = r.formation.platz(r.platz, r.blick, k, r.leute.len());
+        abstand(m.ort, soll) < 0.6 && (m.blick - r.blick).cos() > 0.98 && m.tempo == 0.
+    })
+}
+fn angetreten(art: Truppenart) -> (Welt, u32) {
+    let mut w = Welt::probeland(4, None);
+    volk(&mut w, 5);
+    waffen(&mut w, 10);
+    stunde(&mut w, 8.);
+    let r = stelle_auf(&mut w, art, 6);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Linie(vec![r], [-18., 45.], [-30., 45.]))).unwrap();
+    assert!(bis(&mut w, 110., |w| im_glied(w, r)), "{:?}", w.rottenleute(w.rotte(r).unwrap()).map(|m| (m.ort, m.blick, &m.plan)).collect::<Vec<_>>());
+    (w, r)
+}
+
+#[test]
+fn rotten_kehren_sofort_um_und_finden_ihren_platz() {
+    let (mut w, r) = angetreten(Truppenart::Spiess);
+    let ort = |w: &Welt| w.rottenleute(w.rotte(r).unwrap()).map(|m| m.ort).collect::<Vec<_>>();
+    let vorher = ort(&w);
+    ziel(&mut w, r, Klick::Boden([-24., 70.]));
+    (0..5).for_each(|_| w.schritt());
+    assert!(ort(&w).iter().zip(vorher).all(|(o, a)| o[1] > a[1] + 0.1));
+    let jetzt = ort(&w);
+    ziel(&mut w, r, Klick::Boden([-24., 25.]));
+    assert!(w.rottenleute(w.rotte(r).unwrap()).all(|m| m.plan.is_empty() && m.pfad.is_empty()));
+    (0..5).for_each(|_| w.schritt());
+    assert!(w.rottenleute(w.rotte(r).unwrap()).zip(jetzt).all(|(m, a)| m.blick.cos() < 0. && m.ort[1] < a[1] - 0.1), "{:?}", ort(&w));
+    for f in [Formation::Reihe, Formation::Locker, Formation::Block] {
+        w.befehl(Befehl::Rotte(Rottenbefehl::Formation(r, f))).unwrap();
+        assert_eq!(w.rotte(r).unwrap().platz, [-24., 25.]);
+        assert!(bis(&mut w, 60., |w| im_glied(w, r)), "{f:?} {:?}", ort(&w));
+        (0..60).for_each(|_| {
+            w.schritt();
+            assert!(im_glied(&w, r), "{f:?} {:?}", ort(&w));
+        });
+    }
+}
+#[test]
+fn rotten_linie_und_alter_stand() {
+    let (mut w, r) = angetreten(Truppenart::Spiess);
+    let b = stelle_auf(&mut w, Truppenart::Landsturm, 4);
+    let (von, bis) = ([-40., 40.], [10., 40.]);
+    let v = w.rottenlinie(&[b, r], von, bis);
+    let anders = w.rottenlinie(&[r, b], bis, von);
+    assert!(v.len() == 2 && v[0].ort[0] + 30. < v[1].ort[0] && (v[0].blick - anders[0].blick).cos() < -0.99);
+    assert!(w.befehl(Befehl::Rotte(Rottenbefehl::Linie(vec![r, b], von, [f32::NAN, 0.]))).is_err());
+    w.befehl(Befehl::Rotte(Rottenbefehl::Linie(vec![r, b], von, bis))).unwrap();
+    for p in v {
+        let r = w.rotte(p.id).unwrap();
+        assert_eq!((r.platz, r.blick), (p.ort, p.blick));
+    }
+    w.befehl(Befehl::Rotte(Rottenbefehl::Haltung(r, Kampfart::Halten))).unwrap();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Formation(r, Formation::Block))).unwrap();
+    let mut wert: serde_json::Value = serde_json::from_str(&w.speichern()).unwrap();
+    assert_eq!(Welt::laden(&wert.to_string()).unwrap().rotte(r).unwrap().haltung, Kampfart::Halten);
+    for rotte in wert["herrschaften"]["rotten"].as_array_mut().unwrap() {
+        for feld in ["haltung", "formation", "angriffsort", "verfolgt"] {
+            rotte.as_object_mut().unwrap().remove(feld);
+        }
+    }
+    let alt = Welt::laden(&wert.to_string()).unwrap();
+    let r = alt.rotte(r).unwrap();
+    assert_eq!((r.haltung, r.formation), (Kampfart::Frei, Formation::Reihe));
+}
+
+fn lockvogel(w: &mut Welt, ort: Ort) -> u32 {
+    use regeln::leute::{Tun, Wirkung};
+    w.geschichte.ueberfaelle = 3;
+    w.ueberfall(ort, 1);
+    let m = w.leute.last_mut().unwrap();
+    m.ort = ort;
+    m.plan = [Tun::Tu(Haltung::Stehen, 150., Wirkung::Nichts)].into();
+    m.id
+}
+#[test]
+fn rotten_halten_verteidigen_verfolgen_und_kehren_um() {
+    let (mut w, r) = angetreten(Truppenart::Spiess);
+    stunde(&mut w, 21.);
+    let h = |w: &mut Welt, a| w.befehl(Befehl::Rotte(Rottenbefehl::Haltung(r, a))).unwrap();
+    h(&mut w, Kampfart::Halten);
+    let f = lockvogel(&mut w, [-24., 55.]);
+    let fort = |w: &mut Welt, z| w.leute.iter_mut().find(|m| m.id == f).unwrap().ort = [-24., z];
+    (0..30).for_each(|_| w.schritt());
+    assert!(im_glied(&w, r));
+    let vor = |w: &Welt| w.rottenmitte(w.rotte(r).unwrap())[1];
+    h(&mut w, Kampfart::Frei);
+    assert!(bis(&mut w, 4., |w| vor(w) > 48.));
+    fort(&mut w, 69.);
+    assert!(bis(&mut w, 20., |w| im_glied(w, r)));
+    h(&mut w, Kampfart::Drauf);
+    assert!(bis(&mut w, 10., |w| vor(w) > 58.));
+    fort(&mut w, 108.);
+    assert!(bis(&mut w, 30., |w| im_glied(w, r)));
+    h(&mut w, Kampfart::Halten);
+    fort(&mut w, 61.);
+    ziel(&mut w, r, Klick::Mensch(f));
+    assert!(bis(&mut w, 15., |w| w.wer(f).is_some_and(|m| m.gegner.is_some())));
+    let duell = w.wer(f).unwrap().gegner;
+    ziel(&mut w, r, Klick::Mensch(f));
+    assert_eq!(w.wer(f).unwrap().gegner, duell);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Zurueck(r))).unwrap();
+    assert!(w.wer(f).unwrap().gegner.is_none());
+    assert!(bis(&mut w, 100., |w| {
+        let r = w.rotte(r).unwrap();
+        assert!(w.rottenleute(r).all(|m| m.gegner.is_none()));
+        !r.im_dienst() && abstand(w.rottenmitte(r), r.sammelplatz) < 8.
+    }));
+}
+#[test]
+fn rotten_bogen_schiessen_auch_im_stehen() {
+    let (mut w, r) = angetreten(Truppenart::Bogen);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Haltung(r, Kampfart::Halten))).unwrap();
+    lockvogel(&mut w, [-24., 60.]);
+    assert!(bis(&mut w, 5., |w| w.rottenleute(w.rotte(r).unwrap()).any(|m| m.haltung == Haltung::Schuss)));
+    assert!(w.rottenleute(w.rotte(r).unwrap()).all(|m| abstand(m.ort, [-24., 45.]) < 3.));
+}
+
+#[test]
+fn rotten_zu_zehnt_auch_locker_am_platz() {
+    let mut w = Welt::probeland(4, None);
+    volk(&mut w, 8);
+    waffen(&mut w, 10);
+    stunde(&mut w, 8.);
+    let r = stelle_auf(&mut w, Truppenart::Spiess, 10);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Formation(r, Formation::Locker))).unwrap();
+    ziel(&mut w, r, Klick::Boden([-24., 45.]));
+    assert!(bis(&mut w, 100., |w| im_glied(w, r) && w.rotte(r).unwrap().stand == Stand::Haelt));
+}
+
+#[test]
+fn rotten_stehen_auch_im_zweikampf_und_lassen_sich_wegschicken() {
+    let (mut w, r) = angetreten(Truppenart::Spiess);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Haltung(r, Kampfart::Halten))).unwrap();
+    let f = lockvogel(&mut w, [-24., 47.6]);
+    assert!(bis(&mut w, 2., |w| w.wer(f).is_some_and(|m| m.gegner.is_some())));
+    let id = w.wer(f).unwrap().gegner.unwrap();
+    let o = w.wer(id).unwrap().ort;
+    for _ in 0..6 {
+        w.schritt();
+        assert_eq!(w.wer(id).unwrap().ort, o);
+    }
+    ziel(&mut w, r, Klick::Boden([-24., 25.]));
+    assert!(w.wer(id).unwrap().gegner.is_none());
+    assert!(bis(&mut w, 25., |w| im_glied(w, r)));
 }

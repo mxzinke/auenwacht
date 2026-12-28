@@ -163,6 +163,7 @@ impl Welt {
             Befehl::Wache(ids, o) => ids.iter().all(wer) && o.as_ref().is_none_or(ort),
             Befehl::Versprich(id) | Befehl::Ablehnen(id) => self.bitten.iter().any(|b| b.id == *id),
             Befehl::Rotte(crate::herrschaft::rotte::Rottenbefehl::Ziel(_, crate::herrschaft::rotte::Klick::Boden(o))) => ort(o),
+            Befehl::Rotte(crate::herrschaft::rotte::Rottenbefehl::Linie(_, a, b)) => ort(a) && ort(b),
             Befehl::Schuerfen(i) => (*i as usize) < self.adern.len(),
             _ => true,
         }

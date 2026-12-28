@@ -274,9 +274,16 @@ pub enum Rottenzeichen {
     Mittag,
     Abend,
     Nacht,
+    Alle,
+    Linie,
+    Reihe,
+    Block,
+    Locker,
+    Rueckzug,
+    Ziel,
 }
 impl Rottenzeichen {
-    pub const ALLE: [(&'static str, Self); 16] = [
+    pub const ALLE: [(&'static str, Self); 23] = [
         ("wache", Self::Wache),
         ("spiess", Self::Spiess),
         ("bogen", Self::Bogen),
@@ -293,6 +300,13 @@ impl Rottenzeichen {
         ("mittag", Self::Mittag),
         ("abend", Self::Abend),
         ("nacht", Self::Nacht),
+        ("alle", Self::Alle),
+        ("linie", Self::Linie),
+        ("reihe", Self::Reihe),
+        ("block", Self::Block),
+        ("locker", Self::Locker),
+        ("rueckzug", Self::Rueckzug),
+        ("ziel", Self::Ziel),
     ];
     /// A state is a round badge in the colour of its mood, a kind of troop is the thing itself.
     fn scheibe(self) -> Option<[u8; 3]> {
@@ -300,7 +314,9 @@ impl Rottenzeichen {
             Self::Wache | Self::Spiess | Self::Bogen | Self::Landsturm => return None,
             Self::Bereit | Self::Fertig => [70, 128, 52],
             Self::Sammelt | Self::Marschiert => [206, 128, 42],
-            Self::Stellung | Self::Haelt => BLAU,
+            Self::Stellung | Self::Haelt | Self::Reihe | Self::Block | Self::Locker => BLAU,
+            Self::Alle | Self::Ziel | Self::Linie => [58, 112, 82],
+            Self::Rueckzug => [142, 64, 28],
             Self::Kaempft => [172, 40, 26],
             Self::Flieht => [92, 74, 68],
             Self::Morgen => [112, 124, 156],
@@ -349,6 +365,31 @@ impl Rottenzeichen {
                 Teil(Flaeche("M -7 -7 L 7 -7 L 7 7 L -7 7 Z"), Haupt, false),
                 Teil(Flaeche("M -12 0 L -26 -14 L -26 -5 L -41 -5 L -41 5 L -26 5 L -26 14 Z"), Haupt, true),
                 Teil(Flaeche("M 0 -12 L -14 -26 L -5 -26 L -5 -41 L 5 -41 L 5 -26 L 14 -26 Z M 0 12 L -14 26 L -5 26 L -5 41 L 5 41 L 5 26 L 14 26 Z"), Haupt, false),
+            ],
+            Self::Alle => vec![
+                Teil(Strich("M -29 30 L -29 -16 M 0 30 L 0 -35 M 26 30 L 26 -6", 6., 6.), Haupt, false),
+                Teil(Flaeche("M -26 -18 L -8 -9 L -26 0 Z M 2 -36 L 27 -26 L 2 -15 Z M 28 -7 L 44 2 L 28 11 Z"), Haupt, false),
+            ],
+            Self::Linie => vec![
+                Teil(Strich("M -37 18 L 37 18 M -37 7 L -37 29 M 37 7 L 37 29 M 0 14 L 0 -24", 8., 8.), Haupt, false),
+                Teil(Flaeche("M -18 -14 L 0 -38 L 18 -14 Z"), Haupt, false),
+            ],
+            Self::Ziel => vec![Teil(Strich("M -29 30 L 17 -16", 12., 12.), Haupt, false), Teil(Flaeche("M -7 -28 L 31 -32 L 26 7 Z"), Haupt, false)],
+            Self::Rueckzug => {
+                vec![Teil(Strich("M -23 -12 L 14 -12 C 40 -12 40 25 14 25 L -8 25", 10., 10.), Haupt, false), Teil(Flaeche("M -13 -33 L -41 -12 L -13 9 Z"), Haupt, false)]
+            }
+            Self::Reihe => vec![Teil(
+                Flaeche("M -38 -18 L -26 -18 L -26 -6 L -38 -6 Z M -38 6 L -26 6 L -26 18 L -38 18 Z M -17 -18 L -5 -18 L -5 -6 L -17 -6 Z M -17 6 L -5 6 L -5 18 L -17 18 Z"),
+                Haupt,
+                true,
+            )],
+            Self::Block => vec![
+                Teil(Flaeche("M -29 -29 L -17 -29 L -17 -17 L -29 -17 Z M -29 -6 L -17 -6 L -17 6 L -29 6 Z M -29 17 L -17 17 L -17 29 L -29 29 Z"), Haupt, true),
+                Teil(Flaeche("M -6 -29 L 6 -29 L 6 -17 L -6 -17 Z M -6 -6 L 6 -6 L 6 6 L -6 6 Z M -6 17 L 6 17 L 6 29 L -6 29 Z"), Haupt, false),
+            ],
+            Self::Locker => vec![
+                Teil(Flaeche("M -38 -16 L -26 -16 L -26 -4 L -38 -4 Z M -24 17 L -12 17 L -12 29 L -24 29 Z"), Haupt, true),
+                Teil(Flaeche("M -6 -34 L 6 -34 L 6 -22 L -6 -22 Z"), Haupt, false),
             ],
             // Two soles.
             Self::Marschiert => vec![

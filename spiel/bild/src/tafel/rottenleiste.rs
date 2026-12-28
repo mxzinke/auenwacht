@@ -1,7 +1,17 @@
 //! The troops at the lower edge: a card for each, the two pictures and the number that raise a new one, and what one can tell the chosen ones.
 use super::*;
 use crate::spiel::rotten::{standzeichen, truppenzeichen};
-use regeln::herrschaft::rotte::{Rotte, Truppenart};
+use regeln::gefecht::Kampfart;
+use regeln::herrschaft::rotte::{Formation, Rotte, Truppenart};
+use zimmerei::heraldik::Rottenzeichen as Z;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Default, Debug)]
+pub enum Rottenhand {
+    #[default]
+    Wahl,
+    Ziel,
+    Linie,
+}
 
 #[derive(Clone, Copy, Debug)]
 pub enum Rottenwunsch {
@@ -10,7 +20,11 @@ pub enum Rottenwunsch {
     /// One more or one fewer for the next.
     Zahl(i8),
     Stell(Truppenart, u8),
-    Heim,
+    Alle,
+    Hand(Rottenhand),
+    Haltung(Kampfart),
+    Formation(Formation),
+    Rueckzug,
     Loese,
 }
 /// What a click would tell them.
@@ -25,6 +39,7 @@ pub enum Vorhaben {
 #[derive(Clone, Copy)]
 pub struct Heerstand<'a> {
     pub wahl: &'a [u32],
+    pub hand: Rottenhand,
     pub zahl: u8,
     /// Weapons in store, and people who would come.
     pub waffen: u16,
@@ -42,6 +57,9 @@ fn artwort(a: Truppenart) -> &'static str {
 }
 fn standwort(r: &Rotte) -> &'static str {
     use regeln::herrschaft::rotte::Stand as S;
+    if r.auftrag == regeln::herrschaft::rotte::Auftrag::Zurueck {
+        return "zieht sich zurück";
+    }
     match r.stand {
         S::Bereit => "steht bereit",
         S::Sammelt => "sammelt sich",
@@ -57,7 +75,7 @@ impl Werk {
     fn rottenkarte(&self, r: &Rotte, an: bool) -> Gd<VBoxContainer> {
         const PX: f32 = 62.;
         let mut s = self.stapel(3);
-        let wort = format!("{}: {} Leute. Die Rotte {}. Der Balken zeigt ihren Mut.", artwort(r.art), r.leute.len(), standwort(r));
+        let wort = format!("{}: {} Leute. Die Rotte {}. Der Balken zeigt ihren Mut. Doppelklick wählt alle dieser Art im Bild.", artwort(r.art), r.leute.len(), standwort(r));
         let b = self.knopf(wappen::zeichen(truppenzeichen(r.art), PX), PX, an, &wort, Wunsch::Rotte(Rottenwunsch::Waehle(r.id)));
         eckzeichen(&b.clone().upcast(), wappen::zeichen(standzeichen(r), 24.), 24., Vector2::new(PX - 23., -3.));
         s.add_child(&b);
@@ -74,6 +92,40 @@ impl Werk {
         s.add_child(&z);
         s
     }
+    fn rottenbefehle(&self, gewaehlt: &[&Rotte], hand: Rottenhand) -> Gd<GridContainer> {
+        use Rottenwunsch as W;
+        let mut raster = self.raster(6, 4);
+        let an = |h| !gewaehlt.is_empty() && gewaehlt.iter().all(|r| r.haltung == h);
+        let steht = |f| !gewaehlt.is_empty() && gewaehlt.iter().all(|r| r.formation == f);
+        let knopf = |zeichen, aktiv, wort: &str, tu| {
+            let mut k = self.knopf(wappen::zeichen(zeichen, 46.), 46., aktiv, wort, Wunsch::Rotte(tu));
+            k.set_disabled(gewaehlt.is_empty() && !matches!(tu, W::Alle));
+            k
+        };
+        for (zeichen, aktiv, wort, tu) in [
+            (Z::Alle, false, "Alle deine Rotten auswählen", W::Alle),
+            (Z::Ziel, hand == Rottenhand::Ziel, "Hingehen / Angreifen. Klick links auf den Boden, einen Gegner oder ein Haus.", W::Hand(Rottenhand::Ziel)),
+            (Z::Linie, hand == Rottenhand::Linie, "Linie. Zieh mit links. Der Pfeil zeigt, wohin sie schauen.", W::Hand(Rottenhand::Linie)),
+            (Z::Stellung, an(Kampfart::Halten), "Stehen bleiben. Sie wehren sich am Platz. Bogenschützen schießen weiter.", W::Haltung(Kampfart::Halten)),
+            (Z::Haelt, an(Kampfart::Frei), "Verteidigen. Sie gehen Feinden bis zu zwölf Meter entgegen und kommen zurück.", W::Haltung(Kampfart::Frei)),
+            (Z::Kaempft, an(Kampfart::Drauf), "Angreifen. Sie verfolgen Feinde bis zu sechzig Meter und kommen zurück.", W::Haltung(Kampfart::Drauf)),
+            (Z::Rueckzug, false, "Rückzug. Sie lösen sich aus dem Kampf und gehen heim.", W::Rueckzug),
+        ] {
+            raster.add_child(&knopf(zeichen, aktiv, wort, tu));
+        }
+        let mut aufloesen = self.knopf(bild("knopf", "leute"), 46., false, "Rotte auflösen. Alle gehen wieder an die Arbeit.", Wunsch::Rotte(W::Loese));
+        aufloesen.set_disabled(gewaehlt.iter().all(|r| r.art == Truppenart::Wache));
+        raster.add_child(&aufloesen);
+        raster.add_child(&self.spalt(4.));
+        for (zeichen, aktiv, wort, tu) in [
+            (Z::Reihe, steht(Formation::Reihe), "Reihe. Sie stehen in zwei Reihen.", W::Formation(Formation::Reihe)),
+            (Z::Block, steht(Formation::Block), "Dichter Block. Hält einem Sturm besser stand. Pfeile treffen öfter.", W::Formation(Formation::Block)),
+            (Z::Locker, steht(Formation::Locker), "Locker. Pfeile treffen seltener. Im Nahkampf sind sie schwächer.", W::Formation(Formation::Locker)),
+        ] {
+            raster.add_child(&knopf(zeichen, aktiv, wort, tu));
+        }
+        raster
+    }
     /// So many of these are there, and red if that is not enough.
     fn vorrat_an(&self, t: Option<Gd<Texture2D>>, zahl: &str, fehlt: bool, wort: &str) -> Gd<HBoxContainer> {
         let mut z = self.zeile(4);
@@ -87,33 +139,48 @@ impl Werk {
 }
 impl Tafel {
     pub fn rottenleiste(&mut self, welt: &Welt, s: Option<Heerstand>) {
-        let w = self.werk.clone();
         let st = stempel(|h| {
             let Some(s) = s else { return };
-            (s.wahl, s.zahl, s.waffen, s.leute, s.freiwillig, s.gefahr).hash(h);
-            welt.unsere_rotten().for_each(|r| (r.id, r.leute.len(), r.start, r.stand as u8, (r.herz * 14.) as i32, r.im_dienst()).hash(h));
+            (s.wahl, s.hand, s.zahl, s.waffen, s.leute, s.freiwillig, s.gefahr).hash(h);
+            welt.unsere_rotten().for_each(|r| (r.id, r.leute.len(), r.start, standzeichen(r) as u8, (r.herz * 14.) as i32, r.haltung as u8, r.formation as u8).hash(h));
         });
+        if self.trupp.stempel == st | 1 {
+            return;
+        }
+        let w = self.werk.clone();
+        let links = self.trupp.knoten.find_child_ex("Rottenkarten").owned(false).done().and_then(|k| k.try_cast::<ScrollContainer>().ok()).map_or(0, |k| k.get_h_scroll());
         self.trupp.setze(st | 1, || {
             let s = s?;
             let mut rahmen = w.rahmen("schild", 12.);
             let mut z = w.zeile(8);
+            let mut karten = w.zeile(5);
+            let mut gewaehlt = vec![];
+            let mut zahl = 0;
             for r in welt.unsere_rotten() {
-                z.add_child(&w.rottenkarte(r, s.wahl.contains(&r.id)));
+                let an = s.wahl.contains(&r.id);
+                if an {
+                    gewaehlt.push(r);
+                }
+                karten.add_child(&w.rottenkarte(r, an));
+                zahl += 1;
             }
-            let gewaehlt = || welt.unsere_rotten().filter(|r| s.wahl.contains(&r.id));
-            if gewaehlt().any(|r| r.im_dienst()) {
-                z.add_child(&w.knopf(bild("knopf", "zurueck"), 50., false, "Zurück zum Sammelplatz", Wunsch::Rotte(Rottenwunsch::Heim)));
+            if zahl > 5 {
+                let mut rolle = ScrollContainer::new_alloc();
+                rolle.set_name("Rottenkarten");
+                if links > 0 {
+                    rolle.set_deferred("scroll_horizontal", &links.to_variant());
+                }
+                rolle.set_vertical_scroll_mode(scroll_container::ScrollMode::DISABLED);
+                rolle.set_custom_minimum_size(Vector2::new(340., 110.));
+                rolle.add_child(&karten);
+                z.add_child(&rolle);
+            } else {
+                z.add_child(&karten);
             }
-            if gewaehlt().any(|r| r.art != Truppenart::Wache) {
-                z.add_child(&w.knopf(
-                    bild("knopf", "leute"),
-                    50.,
-                    false,
-                    "Rotte auflösen. Die Waffen kommen ins Lager, und alle gehen wieder an ihre Arbeit.",
-                    Wunsch::Rotte(Rottenwunsch::Loese),
-                ));
+            if zahl > 0 {
+                z.add_child(&w.rottenbefehle(&gewaehlt, s.hand));
+                z.add_child(&w.spalt(5.));
             }
-            z.add_child(&w.spalt(14.));
             // Raising one: how many, and with what.
             let zahl = s.zahl as usize;
             let mut wie_viele = w.stapel(4);

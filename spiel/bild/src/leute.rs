@@ -128,6 +128,7 @@ struct Figur {
     hinkt: f32,
     /// He has hit the ground.
     liegt: bool,
+    gruss: f32,
     wechselzeit: f32,
     /// Where it was in the hand before the movement changed: it turns there along with the arm.
     umgriff: Option<Transform3D>,
@@ -332,6 +333,11 @@ fn sorte(m: &Mensch) -> &'static str {
 /// Where the edge of the axe is when it meets the trunk, seen from who fells it.
 pub const HIEBHOCH: f32 = 0.52;
 impl Leute {
+    pub fn gruss(&mut self, id: u32) {
+        if let Some(f) = self.figuren.get_mut(&id) {
+            f.gruss = 0.36;
+        }
+    }
     /// After a leap through the year everybody is dressed anew.
     pub fn neu_ankleiden(&mut self) {
         for (_, mut f) in self.figuren.drain() {
@@ -452,6 +458,7 @@ impl Leute {
             dreh: 0.,
             schwenk: (Vector3::ZERO, 0.),
             karrenblick: f32::NAN,
+            gruss: 0.,
             wechselzeit: 1.,
             umgriff: None,
             blende: 0.,
@@ -721,6 +728,7 @@ impl Leute {
                 ..Umstand::neu(m, welt, oben, nacht, &sitzen, (&mut f.stockt, &mut f.laterne_mit), dt * tempo)
             };
             f.krug = hat_krug(f.krug, m, &u);
+            f.gruss = (f.gruss - dt).max(0.);
             let zuletzt = f.haelt.clone();
             let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);
             // Over the parapet nobody keeps an arrow on the string, it would go through the wood.

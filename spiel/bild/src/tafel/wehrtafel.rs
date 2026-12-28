@@ -322,15 +322,15 @@ impl Tafel {
                 for (b, an, text, tu) in [
                     (bild("knopf", "wache"), sammelt, "Klick auf eine Stelle, um dort alle Wachen zu sammeln.", Wunsch::Modus(if sammelt { Modus::Schau } else { Modus::Wache })),
                     (
-                        bild("knopf", "mauer"),
+                        wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Stellung, 54.),
                         welt.kampfart == Kampfart::Halten,
-                        "Die Wachen halten ihre Stellung. Sie verfolgen keine Angreifer, die weiter entfernt plündern.",
+                        "Stehen bleiben. Gilt für Wachen ohne eigenen Befehl. Noch ein Klick lässt sie wieder verteidigen.",
                         Wunsch::Tu(Befehl::Kampfart(Kampfart::Halten)),
                     ),
                     (
-                        bild("ware", "waffen"),
+                        wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Kaempft, 54.),
                         welt.kampfart == Kampfart::Drauf,
-                        "Die Wachen greifen direkt an. Dabei steigt das Verletzungsrisiko.",
+                        "Angreifen. Wachen ohne eigenen Befehl schlagen kräftiger zu und stecken mehr ein.",
                         Wunsch::Tu(Befehl::Kampfart(Kampfart::Drauf)),
                     ),
                     (bild("grund", "krank"), welt.schonen, "Verwundete ziehen sich zurück, solange jemand ihren Platz einnehmen kann.", Wunsch::Tu(Befehl::Schonen)),

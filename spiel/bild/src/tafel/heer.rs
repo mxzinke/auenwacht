@@ -15,7 +15,7 @@ pub fn musterbogen(w: &Werk, ab: u8) -> Gd<PanelContainer> {
         bogen.add_child(&z);
     }
     for px in [48., 24.] {
-        let mut z = w.zeile(4);
+        let mut z = w.raster(16, 4);
         Rottenzeichen::ALLE.iter().for_each(|(_, r)| z.add_child(&w.bild(wappen::zeichen(*r, px), px, "")));
         bogen.add_child(&z);
     }

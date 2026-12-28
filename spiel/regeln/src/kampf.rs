@@ -1,5 +1,6 @@
 //! Robbers, guards and the few minutes in which they meet.
 use crate::bauen::Art::*;
+use crate::herrschaft::rotte::{Auftrag, Stand};
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Stelle, Tod, Was};
 use crate::{Ort, Ware::*, Welt, abstand, bauen};
@@ -619,7 +620,7 @@ impl Welt {
         let mitte = halt.map(|h| h.0).or(m.posten).unwrap_or(hier);
         let blick = if let Some((_, r)) = halt {
             r
-        } else if self.kampfart == crate::gefecht::Kampfart::Drauf {
+        } else if self.haltung_im_kampf(m) == crate::gefecht::Kampfart::Drauf {
             250.
         } else if m.posten.is_some() {
             16.
@@ -636,7 +637,7 @@ impl Welt {
         }
         let feind = self
             .feinde()
-            .filter(|f| !self.laesst(f) || abstand(f.ort, m.ort) < 7.)
+            .filter(|f| !self.laesst(m, f) || abstand(f.ort, m.ort) < 7.)
             .filter(|f| !(self.ring.zu && m.posten.is_none()) || self.drinnen(f.ort))
             .filter(|f| abstand(f.ort, mitte) < blick || abstand(f.ort, m.ort) < 14.)
             .map(|f| (f.gegner.is_some(), f.ort, f.id))
@@ -701,7 +702,7 @@ impl Welt {
             if let Some((id, ort)) = ziel {
                 // No bow is drawn in the middle of other people's blades.
                 let klingen: Vec<Ort> = self.leute.iter().filter(|x| x.gegner.is_some() && x.hoch <= 0. && abstand(x.ort, m.ort) < 5.).map(|x| x.ort).collect();
-                if m.hoch <= 0. && klingen.iter().any(|&o| abstand(o, m.ort) < 1.5) {
+                if self.haltung_im_kampf(m) != crate::gefecht::Kampfart::Halten && m.hoch <= 0. && klingen.iter().any(|&o| abstand(o, m.ort) < 1.5) {
                     let w = (m.ort[0] - ort[0]).atan2(m.ort[1] - ort[1]);
                     let platz = (0..18)
                         .map(|k| (w + ((k % 6 + 1) / 2) as f32 * if k % 2 == 0 { 0.6 } else { -0.6 }, 1.8 + (k / 6) as f32 * 0.8))
@@ -1034,7 +1035,12 @@ impl Welt {
         let steht = |i: usize| self.leute[i].hoch <= 0. || self.leute[i].hoch >= 1.;
         let mut paare = vec![];
         for &(i, a, _) in frei.iter().filter(|x| !x.2 && steht(x.0)) {
-            let nur = self.leute[i].ziel;
+            let r = self.leute[i].rotte.and_then(|id| self.rotte(id));
+            // Do not start a fresh duel on the way home, or lose an explicit target in the crowd.
+            if r.is_some_and(|r| r.auftrag == Auftrag::Zurueck || r.stand == Stand::Marschiert && matches!(r.auftrag, Auftrag::Halten(_))) {
+                continue;
+            }
+            let nur = r.and_then(|r| self.angriffsziel(r)).or(self.leute[i].ziel);
             let g = frei
                 .iter()
                 .filter(|x| nur.is_none_or(|z| self.leute[x.0].id == z))
@@ -1075,7 +1081,12 @@ impl Welt {
         let klingen: Vec<Ort> = self.leute.iter().filter(|m| m.gegner.is_some() && m.hoch <= 0.).map(|m| m.ort).collect();
         for i in 0..self.leute.len() {
             let m = &self.leute[i];
-            if m.haltung == Haltung::Schuss && m.gegner.is_none() && m.hoch <= 0. && klingen.iter().any(|&o| abstand(o, m.ort) < 1.2) {
+            if m.haltung == Haltung::Schuss
+                && m.gegner.is_none()
+                && m.hoch <= 0.
+                && self.haltung_im_kampf(m) != crate::gefecht::Kampfart::Halten
+                && klingen.iter().any(|&o| abstand(o, m.ort) < 1.2)
+            {
                 self.neu_planen(i);
             }
         }
@@ -1084,14 +1095,20 @@ impl Welt {
             let Some(j) = self.leute[i].gegner.and_then(|g| self.leute.iter().position(|m| m.id == g && m.tot.is_none())).filter(|j| *j > i) else { continue };
             let (a, b) = (self.leute[i].ort, self.leute[j].ort);
             let d = abstand(a, b);
-            if let Some(v) = self.aus_dem_tor(a, b).filter(|_| self.leute[i].hoch < 0.5) {
+            // At a fixed post the opponent takes the last step. The duel must not drag the line along.
+            let fest = [i, j].map(|k| {
+                self.leute[k].rotte.and_then(|id| self.rotte(id)).is_some_and(|r| r.haltung == crate::gefecht::Kampfart::Halten && matches!(r.auftrag, Auftrag::Halten(_)))
+            });
+            if fest == [false, false]
+                && let Some(v) = self.aus_dem_tor(a, b).filter(|_| self.leute[i].hoch < 0.5)
+            {
                 let p = |o: Ort| [o[0] + v[0] * dt, o[1] + v[1] * dt];
                 if self.schlagbahn(p(a), p(b)) {
                     (self.leute[i].ort, self.leute[j].ort) = (p(a), p(b));
                     continue;
                 }
             }
-            let v = self.kampfplatz(i, j);
+            let v = if fest == [false, false] { self.kampfplatz(i, j) } else { None };
             if v.is_some() || (d - ABSTAND).abs() > 0.2 {
                 let v = v.unwrap_or_default();
                 for k in [i, j] {
@@ -1109,12 +1126,17 @@ impl Welt {
             // Two on the same spot part to either side.
             let (rx, rz) = if d > 0.05 { ((b[0] - a[0]) / d, (b[1] - a[1]) / d) } else { (1., 0.) };
             let weit = ((d - ABSTAND) / 2.).clamp(-0.9 * dt, 0.9 * dt);
-            let mut schritte = [weit, -weit];
+            let mut schritte = match fest {
+                [true, false] => [0., -2. * weit],
+                [false, true] => [2. * weit, 0.],
+                [true, true] => [0., 0.],
+                _ => [weit, -weit],
+            };
             if weit < 0. {
                 let p = |o: Ort, t: f32| [o[0] + rx * t, o[1] + rz * t];
                 let hoch = self.leute[i].hoch > 0.5;
                 let frei = |x: f32, y: f32| hoch || self.schlagbahn(p(a, x), p(b, y));
-                if !frei(weit, -weit) {
+                if !frei(schritte[0], schritte[1]) {
                     if frei(weit * 2., 0.) {
                         schritte = [weit * 2., 0.]
                     } else if frei(0., -weit * 2.) {

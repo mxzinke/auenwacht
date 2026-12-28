@@ -1,6 +1,7 @@
 //! Four to ten people under one sign. One picks a Rotte and clicks: what is clicked decides what they do.
 use super::Seite;
-use crate::{Ort, Welt};
+use crate::gefecht::Kampfart;
+use crate::{Ort, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
 /// How much faster they get on when the way is long and everybody keeps in step.
@@ -20,6 +21,52 @@ pub enum Truppenart {
     Bogen,
     /// Called up with what hangs in the barn.
     Landsturm,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
+pub enum Formation {
+    #[default]
+    Reihe,
+    Block,
+    Locker,
+}
+impl Formation {
+    /// The pointer and the people use the very same places. Centre an incomplete last rank as well.
+    pub fn platz(self, mitte: Ort, blick: f32, k: usize, n: usize) -> Ort {
+        let vorn = match self {
+            Self::Block => {
+                if n <= 4 {
+                    2
+                } else {
+                    3
+                }
+            }
+            _ => n.div_ceil(2).max(1),
+        };
+        let (glied, i) = (k / vorn, k % vorn);
+        let breit = vorn.min(n.saturating_sub(glied * vorn));
+        let (quer, z) = match self {
+            Self::Reihe => (1.35, if glied == 0 { 0.6 } else { -0.9 }),
+            Self::Block => (1., (n.div_ceil(vorn) as f32 - 1.) * 0.5 - glied as f32),
+            Self::Locker => (2.65, if glied == 0 { 1.55 } else { -1.55 }),
+        };
+        let x = (i as f32 - (breit as f32 - 1.) / 2.) * quer;
+        let (s, c) = blick.sin_cos();
+        [mitte[0] + x * c + z * s, mitte[1] - x * s + z * c]
+    }
+    pub(super) fn nahkampf(self) -> f32 {
+        match self {
+            Self::Reihe => 1.,
+            Self::Block => 0.92,
+            Self::Locker => 1.08,
+        }
+    }
+    pub(super) fn pfeil(self) -> f32 {
+        match self {
+            Self::Reihe => 0.,
+            Self::Block => 0.06,
+            Self::Locker => -0.06,
+        }
+    }
 }
 /// What the lord has told them. The number is that of a person or of a house.
 #[derive(Clone, Copy, PartialEq, Default, Debug, Serialize, Deserialize)]
@@ -55,6 +102,16 @@ pub struct Rotte {
     pub seite: Seite,
     pub art: Truppenart,
     pub leute: Vec<u32>,
+    #[serde(default)]
+    pub haltung: Kampfart,
+    #[serde(default)]
+    pub formation: Formation,
+    /// Where the person was when pointed at. A moving target cannot pull them across the country.
+    #[serde(default)]
+    pub angriffsort: Option<Ort>,
+    /// A target they picked themselves. The post remains their way back.
+    #[serde(default)]
+    pub verfolgt: Option<u32>,
     pub auftrag: Auftrag,
     pub stand: Stand,
     /// Courage, 0 to 1. Below `BRICHT` they run.
@@ -103,15 +160,55 @@ impl Rotte {
             (self.stand, self.seit) = (s, 0.);
         }
     }
-    /// The place of number `k` of `n` in two ranks, seen from the middle of the line.
-    pub(super) fn reihe(&self, k: usize, n: usize) -> Ort {
-        let vorn = n.div_ceil(2).max(1);
-        let (glied, i) = (k / vorn, k % vorn);
-        let breit = if glied == 0 { vorn } else { n - vorn };
-        let x = (i as f32 - (breit as f32 - 1.) / 2.) * 1.35;
-        let z = if glied == 0 { 0.6 } else { -0.9 };
-        let (s, c) = self.blick.sin_cos();
-        [self.platz[0] + x * c + z * s, self.platz[1] - x * s + z * c]
+    pub fn breite(&self) -> f32 {
+        let n = self.leute.len().div_ceil(2) as f32;
+        match self.formation {
+            Formation::Reihe => n * 1.35,
+            Formation::Block => 3.,
+            Formation::Locker => n * 2.65,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Linienplatz {
+    pub id: u32,
+    pub ort: Ort,
+    pub blick: f32,
+}
+impl Welt {
+    /// The drag runs along the front. Reversing it turns everybody round, without crossing paths.
+    pub fn rottenlinie(&self, ids: &[u32], a: Ort, b: Ort) -> Vec<Linienplatz> {
+        let d = abstand(a, b);
+        if d < 0.5 || !d.is_finite() || ids.is_empty() {
+            return vec![];
+        }
+        let [x, z] = [0, 1].map(|i| (b[i] - a[i]) / d);
+        let blick = z.atan2(-x);
+        let mut reihe: Vec<_> = self
+            .unsere_rotten()
+            .filter(|r| ids.contains(&r.id))
+            .map(|r| {
+                let o = self.rottenmitte(r);
+                (o[0] * x + o[1] * z, r.id, r.breite())
+            })
+            .collect();
+        if reihe.len() != ids.len() {
+            return vec![];
+        }
+        reihe.sort_by(|l, r| l.0.total_cmp(&r.0));
+        let n = reihe.len() as f32;
+        let breit = reihe.iter().map(|r| r.2).sum::<f32>();
+        let luft = ((d - breit) / (n - 1.).max(1.)).max(1.);
+        let mut ab = (d - breit - (n - 1.) * luft) * 0.5;
+        reihe
+            .into_iter()
+            .map(|(_, id, w)| {
+                let s = ab + w * 0.5;
+                ab += w + luft;
+                Linienplatz { id, ort: [a[0] + x * s, a[1] + z * s], blick }
+            })
+            .collect()
     }
 }
 /// What was clicked on.
@@ -137,6 +234,9 @@ pub enum Rottenbefehl {
     Dazu(u32, Vec<u32>, u8),
     Weg(Vec<u32>),
     Ziel(u32, Klick),
+    Linie(Vec<u32>, Ort, Ort),
+    Haltung(u32, Kampfart),
+    Formation(u32, Formation),
     Zurueck(u32),
 }
 /// One side as it is reckoned with: heads, how hard each hits, and what the place does for them.

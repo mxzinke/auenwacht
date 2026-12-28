@@ -1,4 +1,5 @@
 //! Plays back mouse work from a file, for tests: one order a line.
+//!   ziehhalt X Y X2 Y2 | lasslos X2 Y2 (a picture mid-drag)
 //!   warte N | klick X Y | doppel X Y | rechts X Y | zeiger X Y | zieh X Y X2 Y2 | dreh X Y X2 Y2 | rad N X Y
 //!   welt X Z (click on a spot of the valley) | malt X Z X Z … (draws a line over these spots) | haus NAME | knopf TEXT | bild FILE | tempo V | ende
 //! For films: film (gliding, visible mouse) | still | ohne | los (the film begins) | fahrt SECONDS X Z TURN DISTANCE TILT [X Z TURN DISTANCE TILT …] | begleite WORD N (_ for a space) | bis WORD [@ X Z RADIUS] | vor SECONDS WORD [@ X Z RADIUS]
@@ -63,8 +64,9 @@ impl Spur {
                     e.set_double_click(true);
                 }
             }
-            "zieh" | "dreh" => {
-                let (knopf, maske) = if l[0] == "zieh" { (MouseButton::LEFT, MouseButtonMask::LEFT) } else { (MouseButton::RIGHT, MouseButtonMask::RIGHT) };
+            "lasslos" => self.taste(p, MouseButton::LEFT, false),
+            "zieh" | "ziehhalt" | "dreh" => {
+                let (knopf, maske) = if l[0] != "dreh" { (MouseButton::LEFT, MouseButtonMask::LEFT) } else { (MouseButton::RIGHT, MouseButtonMask::RIGHT) };
                 let q = Vector2::new(z(3), z(4));
                 if self.film {
                     self.gleite(p);
@@ -76,7 +78,9 @@ impl Spur {
                 for k in 1..=n {
                     self.bewege(weich(k), weich(k) - weich(k - 1), maske);
                 }
-                self.taste(q, knopf, false);
+                if l[0] != "ziehhalt" {
+                    self.taste(q, knopf, false);
+                }
             }
             // wisch X Y DX DY [N]: two fingers, this far in points. spreiz X Y FACTOR [N]: apart or together. In N bits.
             "wisch" | "spreiz" => {

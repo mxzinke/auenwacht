@@ -214,14 +214,30 @@ impl Zeichen {
     pub fn ring(&mut self, welt: &Welt, ort: Ort, r: f32, breit: f32, farbe: Color) {
         self.band(welt, &kreis(ort, r), breit, farbe, true);
     }
-    /// Round the feet of somebody, also on a wall, a ladder or a cart, where there is no ground to follow.
-    pub fn fussring(&mut self, welt: &Welt, fuss: Vector3, r: f32, breit: f32, farbe: Color) {
-        let (ort, start) = ([fuss.x, fuss.z], self.netz.ort.len());
-        self.ring(welt, ort, r, breit, farbe);
-        if fuss.y - hoch(welt, ort) > 0.12 {
-            self.netz.ort[start..].iter_mut().for_each(|p| p.y = fuss.y + 0.06);
-            self.netz.quer[start..].iter_mut().for_each(|q| *q = crate::formen::richtung(Vector3::new(q.x, 0., q.z), Vector3::RIGHT));
+    /// Small circles for a whole troop. One ground sample per spoke gives both edges and the slope.
+    /// On a wall or a ladder the feet give the height instead.
+    pub fn platzring(&mut self, welt: &Welt, ort: Ort, fuss: Option<f32>, r: f32, breit: f32, farbe: Color) {
+        const N: i32 = 18;
+        let start = self.netz.ort.len() as i32;
+        let mut mitte = auf(welt, ort);
+        let oben = fuss.filter(|&y| y > mitte.y + 0.06);
+        if let Some(y) = oben {
+            mitte.y = y + 0.06;
         }
+        for i in 0..N {
+            let (s, c) = (TAU * i as f32 / N as f32).sin_cos();
+            let rand = [ort[0] + r * s, ort[1] + r * c];
+            let dy = if oben.is_some() { 0. } else { (auf(welt, rand).y - mitte.y) / r };
+            let quer = Vector3::new(s, dy, c);
+            let aus = crate::formen::richtung(quer, Vector3::RIGHT);
+            for seite in [-1., 1.] {
+                self.netz.punkt(mitte + quer * (r + seite * breit * 0.5), aus * seite, farbe, Vector2::new(seite, 0.), Vector2::new(breit * 0.5, LINIE));
+            }
+        }
+        self.netz.haut(start, N, 2, true);
+    }
+    pub fn fussring(&mut self, welt: &Welt, fuss: Vector3, r: f32, breit: f32, farbe: Color) {
+        self.platzring(welt, [fuss.x, fuss.z], Some(fuss.y), r, breit, farbe);
     }
     /// A veil that stands on the ground from a to b, thinner towards the top.
     pub fn vorhang(&mut self, welt: &Welt, a: Ort, b: Ort, hoch: f32, farbe: Color) {

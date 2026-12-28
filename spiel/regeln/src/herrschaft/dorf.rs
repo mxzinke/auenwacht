@@ -323,6 +323,7 @@ impl Welt {
                 blick: platz.dreh,
                 start,
                 torwache,
+                haltung: if torwache { crate::gefecht::Kampfart::Halten } else { crate::gefecht::Kampfart::Frei },
                 ..Default::default()
             });
         }

@@ -158,7 +158,7 @@ Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber ganz ohne Ta
 | Was du willst | So geht es |
 |---|---|
 | **Auswählen** | Klick auf die Truppe oder ihre Karte, Rahmen ziehen, Doppelklick nimmt alle derselben Art im Bild, ein Knopf nimmt alle |
-| **Schicken** | Rechtsklick auf Boden oder Gegner |
+| **Schicken** | Pfeil anklicken, dann mit links auf Boden, Gegner oder Haus. Rechtsklick aufs Ziel geht auch. |
 | **Linie ziehen** | Knopf „Linie“, dann mit links ziehen. Dort stellen sie sich auf und schauen nach vorn |
 | **Haltung** | *Stehen bleiben:* verlässt den Platz nicht, wehrt sich aber. *Verteidigen:* geht nahen Feinden ein Stück entgegen und kommt zurück. *Angreifen:* sucht und verfolgt Feinde |
 | **Aufstellung** | *Reihe* gegen Fußvolk, *dichter Block* gegen einen Sturm, *locker* gegen Pfeile |
@@ -170,7 +170,7 @@ Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber ganz ohne Ta
 - **Der Mut bleibt.** Wer schlecht gelaunt, umzingelt oder in Unterzahl ist, läuft irgendwann weg. Eine gute Aufstellung und Beliebtheit halten sie zusammen.
 - **Vorher weiß man, woran man ist:** Beim Zeigen auf einen Gegner steht, wie es wohl ausgeht.
 
-*Heute im Spiel:* Auswählen mit Klick und Rahmen, Ziele mit der rechten Taste, Mut, Flucht und die Aussicht gibt es. Haltung, Aufstellung, Linie, Patrouille und das Besetzen der Mauern fehlen.
+*Heute im Spiel:* Auswahl, Befehle mit beiden Maustasten, Linie, Haltung, Aufstellung, Rückzug, Mut, Flucht und die Aussicht gibt es. Patrouille und das Besetzen der Mauern fehlen.
 
 ## 7. Die ersten drei Minuten
 

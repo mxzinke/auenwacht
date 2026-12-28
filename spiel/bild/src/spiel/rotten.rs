@@ -4,7 +4,7 @@ use crate::*;
 use regeln::bauen::Nein;
 use regeln::herrschaft::Seite;
 use regeln::herrschaft::rotte::{Auftrag, GROESSTE, KLEINSTE, Klick, Rotte, Rottenbefehl, Truppenart};
-use tafel::{Raubentwurf, Raubwunsch, Rottenwunsch, Vorhaben};
+use tafel::{Raubentwurf, Raubwunsch, Rottenhand, Rottenwunsch, Vorhaben};
 use zimmerei::heraldik::Rottenzeichen;
 
 /// So far apart several of them line up, in metres.
@@ -31,6 +31,10 @@ pub(crate) struct Fuehrung {
     pub ziel: Option<Ziel>,
     /// Where on the screen the frame began.
     pub rahmen: Option<Vector2>,
+    pub hand: Rottenhand,
+    pub anfang: Option<Ort>,
+    pub doppelt: bool,
+    antwort: Option<f32>,
     /// The first blow against somebody at peace wants a second click: against whom, and since when.
     pub ernst: Option<(u8, f32)>,
     /// The signs over them on the screen: where the tip is, how large, whose.
@@ -48,7 +52,7 @@ pub(crate) fn truppenzeichen(a: Truppenart) -> Rottenzeichen {
 }
 /// The states of the rules, in the same order as their signs.
 pub(crate) fn standzeichen(r: &Rotte) -> Rottenzeichen {
-    Rottenzeichen::ALLE[4 + r.stand as usize].1
+    if r.auftrag == Auftrag::Zurueck { Rottenzeichen::Rueckzug } else { Rottenzeichen::ALLE[4 + r.stand as usize].1 }
 }
 fn vorhaben(a: Auftrag) -> Vorhaben {
     match a {
@@ -121,9 +125,68 @@ impl Spiel {
         // While nobody leads, a guard is somebody one talks to.
         (r.seite == Seite::Wir && (self.modus == Modus::Heer || r.art != Truppenart::Wache)).then_some(r.id)
     }
+    /// Both a card and a flag refer to the people actually in view, even at the edge of the picture.
+    fn gleiche_art(&mut self, id: u32) {
+        let Some(art) = self.welt.rotte(id).map(|r| r.art) else { return };
+        let Some(t) = self.teile.as_ref() else { return };
+        let k = &t.kamera.knoten;
+        self.fuehrung.wahl = self
+            .welt
+            .unsere_rotten()
+            .filter(|r| r.art == art && self.welt.rottenleute(r).filter_map(|m| t.leute.ort(m.id)).any(|p| k.is_position_in_frustum(p + Vector3::UP * 0.9)))
+            .map(|r| r.id)
+            .collect();
+    }
+    pub(crate) fn hand_weg(&mut self) -> bool {
+        let f = &mut self.fuehrung;
+        if f.hand == Rottenhand::Wahl {
+            return false;
+        }
+        (f.hand, f.anfang, f.rahmen, f.ernst) = (Rottenhand::Wahl, None, None, None);
+        self.links = false;
+        self.klick("swipe");
+        true
+    }
+    fn antwort(&mut self) {
+        self.fuehrung.antwort = Some(self.uhr);
+        if let Some(t) = &mut self.teile {
+            for r in self.fuehrung.wahl.iter().filter_map(|&i| self.welt.rotte(i)) {
+                if let Some(m) = self.welt.rottenleute(r).find(|m| m.gegner.is_none() && t.leute.ort(m.id).is_some()) {
+                    t.leute.gruss(m.id);
+                }
+            }
+        }
+    }
     /// The left button came up while one leads or only looks. True if that was all it meant.
     pub(crate) fn heerklick(&mut self) -> bool {
         let Some(von) = self.fuehrung.rahmen.take().or((self.modus == Modus::Schau).then_some(self.maus)) else { return false };
+        if self.modus == Modus::Heer {
+            match self.fuehrung.hand {
+                Rottenhand::Wahl => {}
+                Rottenhand::Ziel => return self.rottenklick(),
+                Rottenhand::Linie => {
+                    let (Some(a), Some(u)) = (self.fuehrung.anfang.take(), self.unter) else {
+                        return true;
+                    };
+                    let b = [u.x, u.z];
+                    if abstand(a, b) < 0.5 {
+                        return true;
+                    }
+                    match self.welt.befehl(Befehl::Rotte(Rottenbefehl::Linie(self.fuehrung.wahl.clone(), a, b))) {
+                        Ok(()) => {
+                            self.fuehrung.hand = Rottenhand::Wahl;
+                            self.antwort();
+                            self.klick("command");
+                        }
+                        Err(n) => {
+                            self.rufe(texte::nein(n));
+                            self.klick("fehler");
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
         let Some(t) = self.leihe() else { return false };
         let wen = self.rotte_unter_maus(&t);
         let gerahmt = (von.distance_to(self.maus) > 8.).then(|| self.im_rahmen(&t, von));
@@ -134,7 +197,11 @@ impl Spiel {
             self.fuehrung.wahl = v;
         } else if let Some(r) = wen {
             (self.modus, self.wahl, self.gruppe) = (Modus::Heer, Wahl::Nichts, None);
-            self.fuehrung.wahl = vec![r];
+            if self.fuehrung.doppelt {
+                self.gleiche_art(r);
+            } else {
+                self.fuehrung.wahl = vec![r];
+            }
             self.klick("knopf");
         } else if self.modus == Modus::Heer {
             // Beside them one lets go of them. Somebody else, or a house, is looked at instead.
@@ -201,6 +268,8 @@ impl Spiel {
         }
         match geht {
             Ok(()) => {
+                self.fuehrung.hand = Rottenhand::Wahl;
+                self.antwort();
                 self.ziel = ort.map(|o| (o, self.uhr));
                 self.klick("command");
             }
@@ -213,9 +282,27 @@ impl Spiel {
     }
     /// What the bar of the troops asks for, and how it sounds.
     pub(crate) fn rottenwunsch(&mut self, w: Rottenwunsch) -> &'static str {
+        let vorher = std::mem::take(&mut self.fuehrung.hand);
+        (self.fuehrung.anfang, self.fuehrung.rahmen, self.fuehrung.ernst) = (None, None, None);
         let geht = match w {
+            Rottenwunsch::Hand(hand) => {
+                if vorher != hand {
+                    self.fuehrung.hand = hand;
+                }
+                Ok(())
+            }
+            Rottenwunsch::Alle => {
+                self.fuehrung.wahl = self.welt.unsere_rotten().map(|r| r.id).collect();
+                Ok(())
+            }
+            Rottenwunsch::Haltung(h) => self.jeder(|_| true, |id| Rottenbefehl::Haltung(id, h)),
+            Rottenwunsch::Formation(f) => self.jeder(|_| true, |id| Rottenbefehl::Formation(id, f)),
             Rottenwunsch::Waehle(id) => {
                 self.modus = Modus::Heer;
+                if self.fuehrung.doppelt {
+                    self.gleiche_art(id);
+                    return "knopf";
+                }
                 let v = &mut self.fuehrung.wahl;
                 if v.contains(&id) {
                     v.retain(|i| *i != id)
@@ -236,12 +323,16 @@ impl Spiel {
                 }
                 geht
             }
-            Rottenwunsch::Heim => self.jeder(|r| r.im_dienst(), Rottenbefehl::Zurueck),
+            Rottenwunsch::Rueckzug => self.jeder(|_| true, Rottenbefehl::Zurueck),
             Rottenwunsch::Loese => self.jeder(|r| r.art != Truppenart::Wache, Rottenbefehl::Aufloesen),
         };
         let (da, gern) = self.welt.aufgebotszahlen();
         self.fuehrung.vorrat = (self.welt.freie_waffen(), da, gern, self.welt.alle_wehren_sich());
         match geht {
+            Ok(()) if matches!(w, Rottenwunsch::Haltung(_) | Rottenwunsch::Formation(_) | Rottenwunsch::Rueckzug) => {
+                self.antwort();
+                "command"
+            }
             Ok(()) => "knopf",
             Err(n) => {
                 self.rufe(texte::nein(n));
@@ -288,7 +379,7 @@ impl Spiel {
         }
         "knopf"
     }
-    fn jeder(&mut self, wer: impl Fn(&Rotte) -> bool, was: fn(u32) -> Rottenbefehl) -> Result<(), Nein> {
+    fn jeder(&mut self, wer: impl Fn(&Rotte) -> bool, was: impl Fn(u32) -> Rottenbefehl) -> Result<(), Nein> {
         let ids: Vec<u32> = self.fuehrung.wahl.iter().copied().filter(|&i| self.welt.rotte(i).is_some_and(&wer)).collect();
         ids.into_iter().try_for_each(|i| self.welt.befehl(Befehl::Rotte(was(i))))
     }
@@ -298,7 +389,11 @@ impl Spiel {
         if heer {
             let welt = &self.welt;
             self.fuehrung.wahl.retain(|i| welt.rotte(*i).is_some_and(|r| r.seite == Seite::Wir));
-            if self.fuehrung.wahl.is_empty() || self.blatt.is_some() {
+            if self.fuehrung.wahl.is_empty() {
+                self.fuehrung.hand = Rottenhand::Wahl;
+                self.fuehrung.anfang = None;
+            }
+            if self.fuehrung.wahl.is_empty() || self.blatt.is_some() || self.fuehrung.hand == Rottenhand::Linie || self.ueber_tafel() {
                 self.fuehrung.ziel = None;
             } else if self.bildzahl.is_multiple_of(4) || self.fuehrung.ziel.is_none() {
                 // Whether one gets there is asked of the whole map: a few times a second is enough, the ring follows the mouse anyway.
@@ -311,6 +406,7 @@ impl Spiel {
         } else {
             let f = &mut self.fuehrung;
             f.wahl.clear();
+            (f.hand, f.anfang, f.antwort) = (Rottenhand::Wahl, None, None);
             (f.ziel, f.rahmen, f.ernst) = (None, None, None);
         }
         let zeigt = heer || self.welt.gefecht();
@@ -320,13 +416,13 @@ impl Spiel {
     pub(crate) fn heer_zeigen(&self, t: &mut Teile) {
         let f = &self.fuehrung;
         let da = self.modus == Modus::Heer && self.blatt.is_none() && self.bilder.is_none();
-        let stand = da.then(|| tafel::Heerstand { wahl: &f.wahl, zahl: f.zahl(), waffen: f.vorrat.0, leute: f.vorrat.1, freiwillig: f.vorrat.2, gefahr: f.vorrat.3 });
+        let stand = da.then(|| tafel::Heerstand { hand: f.hand, wahl: &f.wahl, zahl: f.zahl(), waffen: f.vorrat.0, leute: f.vorrat.1, freiwillig: f.vorrat.2, gefahr: f.vorrat.3 });
         t.tafel.rottenleiste(&self.welt, stand);
-        t.tafel.ziehrahmen(f.rahmen.filter(|a| da && a.distance_to(self.maus) > 8.).map(|a| Rect2::new(a, Vector2::ZERO).expand(self.maus)));
+        t.tafel.ziehrahmen(f.rahmen.filter(|a| da && f.hand == Rottenhand::Wahl && a.distance_to(self.maus) > 8.).map(|a| Rect2::new(a, Vector2::ZERO).expand(self.maus)));
     }
     /// The picture of the mouse and the slip beside it.
     pub(crate) fn heerzeiger(&self, t: &Teile) -> (&'static str, f32, f32) {
-        if self.fuehrung.rahmen.is_none() && self.rotte_unter_maus(t).is_some() {
+        if self.fuehrung.hand == Rottenhand::Wahl && self.fuehrung.rahmen.is_none() && self.rotte_unter_maus(t).is_some() {
             return ("greifen", 16., 16.);
         }
         match self.fuehrung.ziel.map(|z| z.was) {
@@ -345,6 +441,19 @@ impl Spiel {
             Err(n) => tafel::Hand::Verwehrt(texte::kurz(n)),
         }
     }
+    /// Only while the front is being drawn and for a moment after the order.
+    fn aufstellung(&self, t: &mut Teile, r: &Rotte, o: Ort, blick: f32, farbe: Color) {
+        let welt = &self.welt;
+        let n = welt.rottenleute(r).count();
+        let (s, c) = blick.sin_cos();
+        let vor = |x: f32, z: f32| [o[0] + x * c + z * s, o[1] - x * s + z * c];
+        for i in 0..n {
+            let p = r.formation.platz(o, blick, i, n);
+            t.zeichen.platzring(welt, p, None, 0.36, 0.2, farbe);
+        }
+        t.zeichen.band(welt, &[vor(0., 2.), vor(0., 4.7)], 0.31, farbe, false);
+        t.zeichen.band(welt, &[vor(-1.1, 3.55), vor(0., 4.7), vor(1.1, 3.55)], 0.34, farbe, false);
+    }
     /// On the ground: who is chosen, where they are going, and where the next click would send them.
     pub(crate) fn heerzeichen(&self, t: &mut Teile, puls: f32) {
         if self.modus != Modus::Heer {
@@ -353,9 +462,14 @@ impl Spiel {
         let welt = &self.welt;
         let hell = |c: Color| Color { a: c.a * puls, ..c };
         let mut mitten = vec![];
+        let zieht = self.fuehrung.hand == Rottenhand::Linie;
+        let frisch = self.fuehrung.antwort.is_some_and(|zeit| self.uhr - zeit < 1.6);
         for r in self.fuehrung.wahl.iter().filter_map(|&i| welt.rotte(i)) {
             for p in welt.rottenleute(r).filter_map(|m| t.leute.ort(m.id)) {
                 t.zeichen.fussring(welt, p, 0.5, 0.08, GOLD);
+            }
+            if zieht {
+                continue;
             }
             let mitte = welt.rottenmitte(r);
             mitten.push(mitte);
@@ -373,7 +487,30 @@ impl Spiel {
                     t.zeichen.band(welt, &s, 0.16, Color { a: 0.55, ..farbe }, false);
                 }
             }
-            t.zeichen.ring(welt, o, 1.7, 0.18, Color { a: 0.8, ..farbe });
+            if frisch && !feind {
+                self.aufstellung(t, r, o, r.blick, farbe);
+            } else if feind || abstand(mitte, o) > 4. {
+                t.zeichen.ring(welt, o, 1.7, 0.18, Color { a: 0.8, ..farbe });
+            }
+        }
+        if zieht {
+            if let (Some(a), Some(u)) = (self.fuehrung.anfang, self.unter) {
+                let b = [u.x, u.z];
+                if abstand(a, b) >= 0.5 {
+                    for teil in strecken(a, b) {
+                        t.zeichen.band(welt, &teil, 0.13, hell(GOLD), false);
+                    }
+                    for p in welt.rottenlinie(&self.fuehrung.wahl, a, b) {
+                        if let Some(r) = welt.rotte(p.id) {
+                            match welt.postenplatz(p.ort) {
+                                Ok(o) => self.aufstellung(t, r, o, p.blick, GOLD),
+                                Err(_) => self.aufstellung(t, r, p.ort, p.blick, ROT),
+                            }
+                        }
+                    }
+                }
+            }
+            return;
         }
         let Some(z) = self.fuehrung.ziel.filter(|z| z.was.is_ok() && self.fuehrung.rahmen.is_none()) else { return };
         match z.klick {

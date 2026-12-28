@@ -168,6 +168,7 @@ fn huetet(m: &Mensch, welt: &Welt) -> bool {
 pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zuletzt: &'a str) -> (String, &'a str) {
     let &Umstand { welt, art, wacht, bauernwehr, bank, oben, licht, paar, werk, halt, blut, paarplatz, laedt, fackel, last, beladen, .. } = u;
     let haltung = match m.haltung {
+        Haltung::Stehen | Haltung::Gehen | Haltung::Rennen if f.gruss > 0. && wacht == Wacht::Spiess && m.gegner.is_none() => Haltung::Jubeln,
         _ if halt => Haltung::Stehen,
         Haltung::Hinsetzen if welt.am_tisch(m.ort) => Haltung::Sitzen,
         Haltung::Aufstehen if welt.am_tisch(m.ort) => Haltung::Stehen,

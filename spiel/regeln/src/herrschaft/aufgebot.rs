@@ -2,12 +2,15 @@
 use super::rotte::{Auftrag, GROESSTE, KLEINSTE, Klick, Rotte, Rottenbefehl, Stand, Truppenart};
 use super::{Seite, Tat};
 use crate::bauen::{Art::*, Nein};
+use crate::gefecht::Kampfart;
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::{Ort, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
 /// Seconds to take the shield off the wall and tie the belt.
 const RUESTEN: f32 = 3.;
+/// Time to turn from one opponent to the next.
+const ZIELWECHSEL: f32 = 0.5;
 /// They look for the highest ground this near to the click.
 const KUPPE: i32 = 6;
 
@@ -110,17 +113,53 @@ impl Welt {
                 self.beauftrage(id, a);
                 Ok(())
             }
+            Rottenbefehl::Linie(ids, a, b) => {
+                let mut reihe = self.rottenlinie(&ids, a, b);
+                if reihe.is_empty() {
+                    return Err(Nein::Gesperrt);
+                }
+                // Validate the entire front before moving anyone.
+                for p in &mut reihe {
+                    p.ort = self.postenplatz(p.ort)?;
+                }
+                for p in reihe {
+                    self.aus_dem_zug(p.id);
+                    self.dienst(p.id, Auftrag::Halten(p.ort), p.ort);
+                    self.rotte_mut(p.id).unwrap().blick = p.blick;
+                    self.rottenruf(p.id, true);
+                }
+                Ok(())
+            }
+            Rottenbefehl::Haltung(id, art) => {
+                self.rotte_mut(id).filter(|r| r.seite == Seite::Wir).ok_or(Nein::Gesperrt)?.haltung = art;
+                self.umstellen(id);
+                Ok(())
+            }
+            Rottenbefehl::Formation(id, art) => {
+                self.rotte_mut(id).filter(|r| r.seite == Seite::Wir).ok_or(Nein::Gesperrt)?.formation = art;
+                self.umstellen(id);
+                Ok(())
+            }
             Rottenbefehl::Zurueck(id) => {
-                self.rotte(id).filter(|r| r.seite == Seite::Wir && r.im_dienst()).ok_or(Nein::Gesperrt)?;
+                self.rotte(id).filter(|r| r.seite == Seite::Wir).ok_or(Nein::Gesperrt)?;
                 if let Some(z) = self.im_raub(id).map(|z| z.id) {
-                    // Called back is called back; on the way home already there is nothing more to say.
                     let _ = self.zugwort(z, super::zug::Zugwort::Umkehren);
-                    return Ok(());
                 }
                 self.beauftrage(id, Auftrag::Zurueck);
                 Ok(())
             }
         }
+    }
+    /// Changing ranks does not cancel an attack, break off a duel or recall somebody on the way home.
+    fn umstellen(&mut self, id: u32) {
+        let Some(r) = self.rotte(id) else { return };
+        if !r.im_dienst() {
+            let ort = if r.stand == Stand::Sammelt { r.sammelplatz } else { self.rottenmitte(r) };
+            self.dienst(id, Auftrag::Halten(ort), ort);
+        } else {
+            self.rotte_mut(id).unwrap().verfolgt = None;
+        }
+        self.rottenruf(id, false);
     }
     fn aufstellen(&mut self, art: Truppenart, zahl: usize, zwang: u8) -> Result<(), Nein> {
         if art == Truppenart::Wache || !(KLEINSTE..=GROESSTE).contains(&zahl) {
@@ -275,41 +314,44 @@ impl Welt {
     }
     pub(super) fn beauftrage(&mut self, id: u32, a: Auftrag) {
         let Some(r) = self.rotte(id) else { return };
-        let (ids, wir, wache) = (r.leute.clone(), r.seite == Seite::Wir, r.art == Truppenart::Wache);
-        // Against robbers, and while the horn blows, they do what guards have always done: ladders, gates, walls and all.
-        let raeuber = matches!(a, Auftrag::Angreifen(z) if self.wer(z).is_some_and(|z| matches!(z.rolle, Rolle::Raeuber(_))));
-        let alarm = wir && (self.alarm() || self.verfolgung());
-        if raeuber || alarm && matches!(a, Auftrag::Halten(_)) {
-            self.dienst(id, Auftrag::Bereit, self.rotte(id).unwrap().sammelplatz);
-            match a {
-                Auftrag::Angreifen(z) => {
-                    self.greife_an(&ids, z);
-                }
-                Auftrag::Halten(o) => self.wache_senden(&ids, Some(o)),
-                _ => {}
-            }
-            return;
-        }
-        let a = if a == Auftrag::Zurueck && wache && self.rotte(id).is_some_and(|r| abstand(self.rottenmitte(r), self.bauten[0].ort) < 40.) { Auftrag::Bereit } else { a };
+        let wir = r.seite == Seite::Wir;
+        let ziel = if wir && let Auftrag::Angreifen(z) = a { self.wer(z).map(|m| m.ort) } else { None };
         let platz = match a {
             // In a yard there is no hill.
             Auftrag::Halten(o) if self.herrschaften.liste.iter().any(|h| self.in_der_burg(h.nr, o)) => o,
             Auftrag::Halten(o) => self.kuppe(o),
             Auftrag::Bereit | Auftrag::Zurueck => self.rotte(id).unwrap().sammelplatz,
-            _ => self.rottenmitte(self.rotte(id).unwrap()),
+            _ => ziel.unwrap_or_else(|| self.rottenmitte(r)),
         };
         self.dienst(id, a, platz);
-        // Orders from before count no longer, for each of them.
+        if let Some(o) = ziel {
+            self.rotte_mut(id).unwrap().angriffsort = Some(o);
+        }
+        if wir && matches!(a, Auftrag::Belagern(_) | Auftrag::Pluendern(_) | Auftrag::Angreifen(_)) && ziel.is_none() {
+            self.rottenanmarsch(id);
+        }
+        self.rottenruf(id, true);
+    }
+    /// One order replaces all earlier individual errands, including those given during an alarm.
+    pub(super) fn rottenruf(&mut self, id: u32, abloesen: bool) {
+        let Some(r) = self.rotte(id) else { return };
+        let wir = r.seite == Seite::Wir;
+        let ziel = self.angriffsziel(r);
         for i in 0..self.leute.len() {
-            if !ids.contains(&self.leute[i].id) || self.leute[i].tot.is_some() {
+            let m = &self.leute[i];
+            if m.rotte != Some(id) || !m.tauglich() || self.holt_waffe(m) {
                 continue;
             }
-            if self.leute[i].gegner.is_some() && wir {
+            // Repeating the order must not expose somebody already fighting that very opponent.
+            if abloesen && wir && m.gegner.is_some() && m.gegner != ziel {
                 self.loesen(i);
+                if ziel.is_some() {
+                    self.leute[i].loest = self.leute[i].loest.min(ZIELWECHSEL);
+                }
             }
             let m = &mut self.leute[i];
-            (m.ziel, m.posten, m.marsch) = (None, None, false);
-            if m.gegner.is_none() && (m.waffe || !self.holt_waffe(&self.leute[i])) {
+            (m.ziel, m.posten, m.marsch, m.marschiert) = (None, None, false, false);
+            if m.gegner.is_none() {
                 self.neu_planen(i);
             }
         }
@@ -320,6 +362,17 @@ impl Welt {
         let weg = if abstand(mitte, platz) > super::heerweg::WEIT { self.fernweg(mitte, platz).unwrap_or_default() } else { vec![] };
         if let Some(r) = self.rotte_mut(id) {
             (r.auftrag, r.platz, r.anlauf, r.seit, r.weg) = (a, platz, None, 0., weg);
+            r.angriffsort = None;
+            r.verfolgt = None;
+            if r.seite != Seite::Wir {
+                r.haltung = if r.torwache {
+                    Kampfart::Halten
+                } else if matches!(a, Auftrag::Angreifen(_)) {
+                    Kampfart::Drauf
+                } else {
+                    Kampfart::Frei
+                };
+            }
             r.start = lebt as u16;
             r.stand = if a == Auftrag::Bereit { Stand::Bereit } else { Stand::Marschiert };
             if abstand(mitte, platz) > 1. {

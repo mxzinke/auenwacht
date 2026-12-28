@@ -566,7 +566,7 @@ impl Tafel {
                     wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Spiess, px),
                     px,
                     s.modus == Modus::Heer,
-                    "Rotten aufstellen und führen. Links wählst du sie aus oder ziehst einen Rahmen um sie, rechts schickst du sie los.",
+                    "Rotten aufstellen und führen. Wähle sie mit Klick oder Rahmen. Der Pfeil schickt sie los.",
                     Wunsch::Modus(if s.modus == Modus::Heer { Modus::Schau } else { Modus::Heer }),
                 ));
             }

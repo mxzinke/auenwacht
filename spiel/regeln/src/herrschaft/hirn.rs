@@ -3,6 +3,7 @@ use super::raubzug::VERFOLGEN;
 use super::rotte::{Auftrag, BRICHT, FASST_SICH, KLEINSTE, Klick, LANDSTURM, Macht, RUFT, Rotte, Stand, Truppenart, aussicht};
 use super::zug::Zugstand;
 use super::{Kunde, Seite};
+use crate::gefecht::Kampfart;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
 use crate::{Ort, Welt, abstand};
@@ -24,6 +25,7 @@ const GEDULD: f32 = 45.;
 const IM_WEG: f32 = 25.;
 /// Whoever holds a place lets them come this near, and does not run after them further than that.
 const HERAN: f32 = 9.;
+const VERTEIDIGEN: f32 = 12.;
 const LEINE: f32 = 14.;
 
 #[derive(Clone, Copy)]
@@ -80,17 +82,18 @@ impl Welt {
         };
         let schulter = if bei(z, rz, 2.6) { 0.88 } else { 1. };
         let herz = ra.map_or(1., |r| 0.8 + 0.3 * r.herz);
-        hoch * nass * flanke * schulter * herz
+        hoch * nass * flanke * schulter * herz * rz.map_or(1., |r| r.formation.nahkampf())
     }
     /// How much worse one hits from here: trunks in between, and the night.
     pub(crate) fn schusslage(&self, a: &Mensch, z: &Mensch) -> f32 {
+        let reihen = z.rotte.and_then(|id| self.rotte(id)).map_or(0., |r| r.formation.pfeil());
         if a.rotte.and_then(|r| self.rotte(r)).is_none_or(|r| !r.im_dienst() && r.seite == Seite::Wir) {
-            return 0.;
+            return reihen;
         }
         let wald = self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && crate::platz::nah(b.ort, z.ort, 4.)).count().min(3) as f32;
         let nacht = if (5.5..20.5).contains(&self.stunde()) { 0. } else { 0.2 };
         let hoch = (self.land.y(a.ort) - self.land.y(z.ort)).clamp(-2., 2.) * 0.04;
-        hoch - 0.08 * wald - nacht
+        hoch - 0.08 * wald - nacht + reihen
     }
     /// One of a Rotte has fallen, and the others have seen it.
     pub(crate) fn rotte_verliert(&mut self, m: &Mensch) {
@@ -174,9 +177,10 @@ impl Welt {
         if da.is_empty() {
             // Behind the door of the castle they get their breath back. Ours lie in bed, and their order is over.
             let grund = self.grundmut(&r);
+            let lebt = self.rottenleute(&r).count();
             let r = self.rotte_mut(id).unwrap();
             (r.seit, r.herz) = (r.seit + TAKT, r.herz + (grund - r.herz) * 0.01);
-            if r.seite == Seite::Wir && r.stand != Stand::Sammelt {
+            if r.seite == Seite::Wir && r.stand != Stand::Sammelt && lebt == 0 {
                 r.auftrag = Auftrag::Bereit;
                 r.stand(Stand::Bereit);
             }
@@ -202,7 +206,11 @@ impl Welt {
             *r = Rotte { leute: std::mem::take(&mut r.leute), ..neu };
         }
         let gedreht = abstand(platz, r.platz) > 0.5 || (blick - r.blick).abs() > 0.3;
-        self.wecke(id, &da, &sie, gedreht);
+        if r.angriffsort.is_some() && self.rotte(id).is_some_and(|r| r.angriffsort.is_none()) {
+            self.rottenruf(id, false);
+        } else {
+            self.wecke(id, &da, &sie, gedreht);
+        }
     }
     /// Courage goes towards what they see: how many we are here, how many they are, how many are missing already, who stands higher.
     fn fuehle(&self, r: &mut Rotte, da: &[(usize, Ort)], mitte: Ort, sie: &[Feind]) {
@@ -279,12 +287,23 @@ impl Welt {
             r.start = da.len() as u16;
             r.anlauf = None;
             r.stand(Stand::Marschiert);
+            if let Auftrag::Halten(o) = r.auftrag {
+                r.platz = o;
+                r.weg.clear();
+                r.verfolgt = None;
+            }
         }
         if let Some(x) = self.rotte_mut(id) {
             *x = r;
         }
-        if gefasst && (!genug || !wir) {
-            self.beauftrage(id, Auftrag::Zurueck);
+        if gefasst {
+            if !genug || !wir {
+                self.beauftrage(id, Auftrag::Zurueck);
+            } else if self.rotte(id).is_some_and(|r| matches!(r.auftrag, Auftrag::Halten(_))) {
+                for &(i, _) in da {
+                    self.neu_planen(i);
+                }
+            }
         }
     }
     /// Where the goal of an order is now. None if there is nothing left to do.
@@ -316,18 +335,30 @@ impl Welt {
             Auftrag::Zurueck => {
                 r.platz = r.sammelplatz;
                 r.stand(Stand::Marschiert);
-                if dort(r.sammelplatz, 7.) {
+                if if r.seite == Seite::Wir { da.iter().all(|x| abstand(x.1, r.sammelplatz) < 8.) } else { dort(r.sammelplatz, 7.) } {
                     (r.auftrag, r.start) = (Auftrag::Bereit, r.leute.len() as u16);
                     r.stand(Stand::Bereit);
                 }
             }
             Auftrag::Halten(_) => {
-                if let Some(f) = nah {
-                    r.blick = winkel(r.platz, f.ort);
-                } else if let Seite::Herr(h) = r.seite
-                    && self.in_der_burg(h, r.platz)
-                {
-                    r.blick = self.herrschaft(h).map_or(r.blick, |h| h.platz.dreh);
+                // A drawn front keeps its bearing, even when somebody passes behind it.
+                if let Seite::Herr(h) = r.seite {
+                    if let Some(f) = nah {
+                        r.blick = winkel(r.platz, f.ort);
+                    } else if self.in_der_burg(h, r.platz) {
+                        r.blick = self.herrschaft(h).map_or(r.blick, |h| h.platz.dreh);
+                    }
+                }
+                if r.seite == Seite::Wir && self.im_raub(r.id).is_none() {
+                    if r.stand == Stand::Marschiert && !dort(r.platz, (r.breite() * 0.5).max(5.5)) {
+                        return;
+                    }
+                    r.weg.clear();
+                    r.verfolgt = self.verfolgungsziel(r, mitte, sie);
+                    if kampf || r.stand != Stand::Fertig {
+                        r.stand(if kampf { Stand::Kaempft } else { Stand::Haelt });
+                    }
+                    return;
                 }
                 if kampf {
                     r.stand(Stand::Kaempft);
@@ -342,9 +373,54 @@ impl Welt {
             Auftrag::Angreifen(_) | Auftrag::Belagern(_) | Auftrag::Pluendern(_) => self.greife(r, da, mitte, sie, kampf),
         }
     }
+    /// One target for the whole troop. Measure from the post, never from a moving pursuer.
+    fn verfolgungsziel(&self, r: &Rotte, mitte: Ort, sie: &[Feind]) -> Option<u32> {
+        let weit = match r.haltung {
+            Kampfart::Halten => return None,
+            Kampfart::Frei => VERTEIDIGEN,
+            Kampfart::Drauf => BLICK,
+        };
+        let mut ziel = None;
+        let mut ab = f32::MAX;
+        for f in sie.iter().filter(|f| crate::platz::nah(f.ort, r.platz, weit)) {
+            if Some(f.id) == r.verfolgt {
+                return r.verfolgt;
+            }
+            let d = abstand(mitte, f.ort);
+            if d < ab && (r.haltung != Kampfart::Drauf || self.sicht(mitte, f.ort)) {
+                (ziel, ab) = (Some(f.id), d);
+            }
+        }
+        ziel
+    }
+    /// Set the shared approach before the first walker plans, even between two half-second ticks.
+    pub(super) fn rottenanmarsch(&mut self, id: u32) {
+        let Some(mut r) = self.rotte(id).cloned() else { return };
+        let Some(z) = self.tor_im_weg(&r).map(|t| t.welt([0., 1.6])).or_else(|| self.auftragsort(r.auftrag)) else { return };
+        let mitte = self.rottenmitte(&r);
+        let weit = if r.art == Truppenart::Bogen { SCHUSS } else { ANLAUF };
+        r.anlauf = self.anlauf(&r, mitte, z, weit);
+        r.platz = r.anlauf.unwrap_or(z);
+        r.blick = winkel(r.platz, z);
+        *self.rotte_mut(id).unwrap() = r;
+    }
     fn greife(&mut self, r: &mut Rotte, da: &[(usize, Ort)], mitte: Ort, sie: &[Feind], kampf: bool) {
         let nah = naechster(sie, mitte);
         let (rammt, gebrochen) = (self.tor_im_weg(r).map(|t| (t.welt([0., 1.6]), self.neben_der_ramme(r, t))), self.tor_gebrochen(r));
+        if let Some(anker) = r.angriffsort
+            && rammt.is_none()
+        {
+            if let Some(z) = self.auftragsort(r.auftrag).filter(|&z| abstand(z, anker) <= BLICK) {
+                r.platz = z;
+                r.blick = winkel(mitte, z);
+                r.stand(if kampf || abstand(mitte, z) < 12. { Stand::Kaempft } else { Stand::Marschiert });
+            } else {
+                (r.auftrag, r.platz, r.angriffsort) = (Auftrag::Halten(anker), anker, None);
+                r.stand(Stand::Haelt);
+                r.weg.clear();
+            }
+            return;
+        }
         let Some(z) = rammt.map(|t| t.0).or(self.auftragsort(r.auftrag)) else {
             // This one is done with. Whoever else still stands there comes next.
             match nah.filter(|f| abstand(f.ort, mitte) < 40.) {
@@ -481,12 +557,23 @@ impl Welt {
         v.into_iter().take(5).map(|x| x.1).find(|&q| self.karte.suche(mitte, q).is_some())
     }
     fn rottenplatz(&self, r: &Rotte, id: u32) -> Ort {
-        let da: Vec<u32> = r.leute.iter().copied().filter(|&i| self.wer(i).is_some_and(|m| m.tauglich())).collect();
-        let k = da.iter().position(|&i| i == id).unwrap_or(0);
-        let o = r.reihe(k, da.len());
+        // While planning, the walker himself is out of self.leute. He still counts, including for his own rank.
+        let (mut k, mut n) = (0, 0);
+        for &i in &r.leute {
+            if i == id {
+                k = n;
+                n += 1;
+            } else if self.wer(i).is_some_and(|m| m.tauglich()) {
+                n += 1;
+            }
+        }
+        let o = r.formation.platz(r.platz, r.blick, k, n);
         if self.karte.gut(o) { o } else { self.karte.nah(o).map(|f| self.land.ort(f)).filter(|&q| abstand(q, r.platz) < 9.).unwrap_or(r.platz) }
     }
     fn greifweite(r: &Rotte) -> f32 {
+        if r.auftrag == Auftrag::Zurueck || matches!(r.auftrag, Auftrag::Halten(_)) && r.haltung == Kampfart::Halten {
+            return 0.;
+        }
         match r.stand {
             Stand::Kaempft if !matches!(r.auftrag, Auftrag::Halten(_)) => 30.,
             Stand::Marschiert => 7.,
@@ -496,10 +583,39 @@ impl Welt {
     /// Whoever walks where nobody is any more, or past somebody who has come near, thinks again.
     fn wecke(&mut self, id: u32, da: &[(usize, Ort)], sie: &[Feind], gedreht: bool) {
         let Some(r) = self.rotte(id).cloned() else { return };
+        if r.auftrag == Auftrag::Zurueck {
+            return;
+        }
         let weit = Self::greifweite(&r);
+        let posten = r.seite == Seite::Wir && matches!(r.auftrag, Auftrag::Halten(_)) && self.im_raub(id).is_none();
+        let ziel = r.verfolgt.and_then(|id| self.wer(id)).map(|m| m.ort);
         for &(i, _) in da {
             let m = &self.leute[i];
             if m.gegner.is_some() || m.hoch > 0. || m.traegt.is_some() || matches!(m.haltung, Haltung::Schuss | Haltung::Getroffen) {
+                continue;
+            }
+            if posten {
+                if r.stand == Stand::Marschiert {
+                    continue;
+                }
+                let neu = match m.plan.front() {
+                    Some(Tun::Geh(o) | Tun::Renn(o)) => match ziel {
+                        Some(z) => abstand(*o, z) > 3.,
+                        None => !m.marschiert && abstand(*o, self.rottenplatz(&r, m.id)) > 1.,
+                    },
+                    Some(Tun::Tu(Haltung::Stehen, ..)) => ziel.is_some() || gedreht,
+                    _ => false,
+                };
+                if neu {
+                    self.neu_planen(i);
+                }
+                continue;
+            }
+            if self.angriffsziel(&r).is_some() {
+                // In striking distance hinterher() follows the individual target.
+                if m.ziel.is_none() && abstand(m.ort, r.platz) < 35. {
+                    self.neu_planen(i);
+                }
                 continue;
             }
             let nah = naechster(sie, m.ort);
@@ -516,6 +632,13 @@ impl Welt {
             if neu {
                 self.neu_planen(i);
             }
+        }
+    }
+    /// An explicit target takes precedence, unless they still have to get through the gate.
+    pub(crate) fn angriffsziel(&self, r: &Rotte) -> Option<u32> {
+        match r.auftrag {
+            Auftrag::Angreifen(id) if r.angriffsort.is_some() && self.tor_im_weg(r).is_none() => Some(id),
+            _ => None,
         }
     }
     /// What one of them does next. False: nothing out of the ordinary, they live like everybody else.
@@ -592,6 +715,35 @@ impl Welt {
             }
             return true;
         }
+        if let Some(z) = self.angriffsziel(&r) {
+            if abstand(m.ort, r.platz) < 35. {
+                m.ziel = Some(z);
+                if self.auf_ihn(m, p) {
+                    return true;
+                }
+            }
+            m.ziel = None;
+            return self.einruecken(&r, m, p, platz, true);
+        }
+        if wir && raub.is_none() && (matches!(r.auftrag, Auftrag::Halten(_)) || r.auftrag == Auftrag::Zurueck) {
+            if r.auftrag != Auftrag::Zurueck && r.stand != Stand::Marschiert {
+                let bogen = self.schuetze(m);
+                if bogen && abstand(m.ort, platz) < 1. {
+                    let ziel = self
+                        .gegner_fuer(m)
+                        .filter(|f| (4.5..19.).contains(&abstand(f.ort, m.ort)) && self.schusssicht(m, f))
+                        .min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
+                        .map(|f| (f.gegner.is_some(), f.ort, f.id));
+                    if let Some(f) = ziel {
+                        return self.auf_den_feind(m, p, f);
+                    }
+                }
+                if let Some(f) = r.verfolgt.and_then(|id| self.wer(id)).filter(|m| m.tot.is_none()) {
+                    return self.auf_den_feind(m, p, (f.gegner.is_some(), f.ort, f.id));
+                }
+            }
+            return self.einruecken(&r, m, p, platz, true);
+        }
         let weit = Self::greifweite(&r);
         let leine = matches!(r.auftrag, Auftrag::Halten(_) | Auftrag::Belagern(_));
         let nah: Vec<(bool, Ort, u32)> = self
@@ -607,7 +759,7 @@ impl Welt {
         if r.art == Truppenart::Bogen && m.waffe {
             // Too close for a bow: behind the spears, if there are any.
             let dicht = nah.iter().filter(|f| !f.0 && abstand(f.1, m.ort) < 6.).min_by(|a, b| abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort)));
-            if let Some(f) = dicht {
+            if let Some(f) = dicht.filter(|_| r.haltung != Kampfart::Halten || !matches!(r.auftrag, Auftrag::Halten(_))) {
                 let w = winkel(f.1, m.ort);
                 let zurueck = (0..7).map(|k| w + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.4 } else { -0.4 }).map(|w| [m.ort[0] + 7. * w.sin(), m.ort[1] + 7. * w.cos()]);
                 let platz = zurueck.into_iter().find(|&q| self.karte.gut(q) && self.karte.sieht(m.ort, q) && nah.iter().all(|f| abstand(f.1, q) > 6.));
@@ -657,15 +809,21 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Heben, 3. + (m.id % 4) as f32 * 0.5, Wirkung::Beute(z.id)));
             return true;
         }
-        if abstand(m.ort, platz) > 0.8 {
-            let stueck = self.heerstueck(&r, m, platz);
+        self.einruecken(&r, m, p, platz, eilig || r.stand == Stand::Kaempft)
+    }
+    fn einruecken(&self, r: &Rotte, m: &mut Mensch, p: &mut VecDeque<Tun>, platz: Ort, eilig: bool) -> bool {
+        // Close ranks at a post. On the way into a fight a step either way is fine.
+        let genau = r.seite == Seite::Wir && matches!(r.auftrag, Auftrag::Halten(_));
+        if abstand(m.ort, platz) > if genau { 0.45 } else { 0.8 } {
+            let stueck = self.heerstueck(r, m, platz);
             m.marschiert = stueck.is_some() || abstand(m.ort, platz) > 30.;
             let hin = stueck.unwrap_or(platz);
             let heim = matches!(r.seite, Seite::Herr(h) if self.in_der_burg(h, r.platz));
-            p.push_back(if eilig || heim || r.stand == Stand::Kaempft { Tun::Renn(hin) } else { Tun::Geh(hin) });
+            p.push_back(if eilig || heim { Tun::Renn(hin) } else { Tun::Geh(hin) });
         } else {
-            p.push_back(Tun::Schau([platz[0] + 6. * r.blick.sin(), platz[1] + 6. * r.blick.cos()]));
-            p.push_back(tu(Haltung::Stehen, 1.2));
+            let o = if genau { m.ort } else { platz };
+            p.push_back(Tun::Schau([o[0] + 6. * r.blick.sin(), o[1] + 6. * r.blick.cos()]));
+            p.push_back(Tun::Tu(Haltung::Stehen, 1.2, Wirkung::Nichts));
         }
         true
     }
@@ -830,5 +988,30 @@ impl Mensch {
     /// Of a lordship: under arms, or called out with a fork.
     pub(crate) fn waffe_oder_gabel(&self) -> bool {
         self.waffe || self.rotte.is_some()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::rotte::Formation;
+    use super::*;
+
+    #[test]
+    fn aufstellung_schuetzt_vor_klingen_oder_pfeilen() {
+        let mut w = Welt::probeland(4, None);
+        let a = Mensch { id: 501, ort: [-35., 30.], ..Default::default() };
+        let z = Mensch { id: 502, ort: [-34., 30.], rotte: Some(5), ..Default::default() };
+        w.herrschaften.rotten.push(Rotte { id: 5, auftrag: Auftrag::Halten(z.ort), ..Default::default() });
+        let mut schutz = |formation| {
+            w.rotte_mut(5).unwrap().formation = formation;
+            (w.kampflage(&a, &z), w.schusslage(&a, &z))
+        };
+        let (k, p) = schutz(Formation::Reihe);
+        assert_eq!((k, p), (1., 0.));
+        for (f, faktor) in [(Formation::Block, -1.), (Formation::Locker, 1.)] {
+            let (nah, fern) = schutz(f);
+            assert!((0.05..0.1).contains(&((nah / k - 1.) * faktor)));
+            assert!((0.04..0.08).contains(&((p - fern) * faktor)));
+        }
     }
 }

@@ -25,6 +25,9 @@ impl Spiel {
                 return;
             }
         }
+        if self.modus == Modus::Heer && self.hand_weg() {
+            return;
+        }
         if self.modus == Modus::Zug && self.entwurf.zurueck() {
             return self.klick("swipe");
         }
@@ -275,6 +278,7 @@ impl Spiel {
                 }
                 if self.modus == Modus::Heer {
                     self.fuehrung.rahmen = Some(self.maus);
+                    self.fuehrung.anfang = ort.filter(|_| self.fuehrung.hand == tafel::Rottenhand::Linie);
                 }
                 if let (Modus::Zug, Some(o)) = (self.modus, ort) {
                     self.entwurf.fasse(o);
@@ -301,13 +305,13 @@ impl Spiel {
         }
     }
     /// Whether the mouse is on a panel. The slips above the houses belong to the world.
-    fn ueber_tafel(&self) -> bool {
+    pub(crate) fn ueber_tafel(&self) -> bool {
         let Some(k) = self.base().get_viewport().and_then(|v| v.gui_get_hovered_control()) else { return false };
         self.teile.as_ref().is_none_or(|t| !t.tafel.schwebe.is_ancestor_of(&k) && !t.tafel.platz.is_ancestor_of(&k))
     }
     /// Right click with somebody chosen: a guard goes there, everybody else works there.
     fn befiehl(&mut self, ort: Option<Ort>) -> bool {
-        if self.rottenklick() {
+        if self.modus == Modus::Heer && self.hand_weg() || self.rottenklick() {
             return true;
         }
         // Pointed at a robber it is an attack, not a walk.
@@ -544,6 +548,13 @@ impl Spiel {
                 v.set_input_as_handled();
             }
             return;
+        }
+        // The second press may land on a newly built card. Keep Godot's double click across that rebuild.
+        if let Ok(b) = e.clone().try_cast::<InputEventMouseButton>()
+            && b.is_pressed()
+            && b.get_button_index() == MouseButton::LEFT
+        {
+            self.fuehrung.doppelt = b.is_double_click();
         }
         if self.spur.is_some() && e.clone().try_cast::<InputEventMouseButton>().is_ok() {
             self.klick_um = Some((std::time::Instant::now(), profil::faden()));

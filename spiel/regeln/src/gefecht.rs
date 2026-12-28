@@ -19,6 +19,7 @@ const SPRUNG: f32 = 14.;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Kampfart {
+    /// Defend the post, then come back to it.
     #[default]
     Frei,
     /// Shield to shield: they stay where they stand and take less.
@@ -44,6 +45,7 @@ impl Welt {
         self.kampfart = if self.kampfart == art { Kampfart::Frei } else { art };
         for i in 0..self.leute.len() {
             if self.ist_wache(&self.leute[i])
+                && !self.leute[i].rotte.and_then(|id| self.rotte(id)).is_some_and(|r| r.im_dienst())
                 && self.leute[i].gegner.is_none()
                 && !schnauft(&self.leute[i])
                 && !matches!(self.leute[i].plan.front(), Some(Tun::Tu(Haltung::Schuss, ..)))
@@ -109,9 +111,13 @@ impl Welt {
         self.leute[i] = m;
         true
     }
+    /// The horn speaks for the guards on their rounds. A troop with its own orders keeps its own stance.
+    pub(crate) fn haltung_im_kampf(&self, m: &Mensch) -> Kampfart {
+        m.rotte.and_then(|id| self.rotte(id)).filter(|r| r.im_dienst()).map_or(self.kampfart, |r| r.haltung)
+    }
     /// How hard this one hits, and how much of a blow gets through to them.
     pub(crate) fn wucht(&self, m: &Mensch) -> f32 {
-        match self.kampfart {
+        match self.haltung_im_kampf(m) {
             _ if m.rolle != Rolle::Dorf => 1.,
             Kampfart::Frei => 1.,
             Kampfart::Halten => 0.92,
@@ -119,7 +125,7 @@ impl Welt {
         }
     }
     pub(crate) fn deckung(&self, m: &Mensch) -> f32 {
-        match self.kampfart {
+        match self.haltung_im_kampf(m) {
             _ if m.rolle != Rolle::Dorf => 1.,
             Kampfart::Frei => 1.,
             // A shield counts for as much as the one beside it.
@@ -134,7 +140,7 @@ impl Welt {
     }
     /// Where they hold: where the lord has sent them, else behind the gate, else at the door of the castle.
     pub fn halteplatz(&self, m: &Mensch) -> Option<(Ort, f32)> {
-        if self.kampfart != Kampfart::Halten || self.verfolgung() {
+        if self.haltung_im_kampf(m) != Kampfart::Halten || self.verfolgung() {
             return None;
         }
         let tor = || {
@@ -149,9 +155,10 @@ impl Welt {
         Some((o, HALTEN))
     }
     /// Which robbers a guard leaves alone for now: those who sit at their fire, those who only shout, and those who have turned round.
-    pub(crate) fn laesst(&self, f: &Mensch) -> bool {
+    pub(crate) fn laesst(&self, m: &Mensch, f: &Mensch) -> bool {
         let Rolle::Raeuber(b) = f.rolle else { return false };
-        f.gegner.is_none() && self.banden.iter().any(|x| x.id == b && (x.rast && !x.verfolgt || x.wartet || (x.atem > 0. || x.umgekehrt) && self.kampfart != Kampfart::Drauf))
+        f.gegner.is_none()
+            && self.banden.iter().any(|x| x.id == b && (x.rast && !x.verfolgt || x.wartet || (x.atem > 0. || x.umgekehrt) && self.haltung_im_kampf(m) != Kampfart::Drauf))
     }
     /// A third of them down: they fall back once, count heads, and come again.
     pub(crate) fn zweite_welle(&mut self, dt: f32) {
