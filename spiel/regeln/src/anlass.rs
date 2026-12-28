@@ -1,6 +1,6 @@
 //! What the market gives the player to decide, as data: what it is, where, how much it presses, until when, and every way out with its
-//! price and what comes of it. Nothing here opens a window or asks anybody. Whoever hands such things out reads `anlaesse`, and the
-//! answer comes back as `Befehl::Anlass`. An occasion that is left alone passes, and the village does the usual thing.
+//! price and what comes of it. Nothing here opens a window or asks anybody: the director does, see handelsfrage.rs, and the answer comes
+//! back as `Befehl::Anlass`. An occasion that is left alone passes, and the village does the usual thing.
 use crate::dank::Zug;
 use crate::herren::Herr;
 use crate::kasse::Posten;
@@ -125,7 +125,12 @@ impl Welt {
             let seit = self.steuer.fall_seit;
             v.push(Anlass { id: SCHULD, was: Geschaeft::Schuld { haushalt: h, taler: self.steuerschuld(h) }, ort, seit, bis: seit + SCHULDFRIST });
         }
-        v.retain(|a| self.anlass_wege(a).iter().filter(|w| w.geht).count() > 1);
+        // The dealer may have packed up, or somebody has bought it off the wagon.
+        let steht_da = |a: &Anlass| match a.was {
+            Geschaeft::Posten { haendler, ware, menge, .. } => self.haendler.iter().any(|h| h.id == haendler && h.da && h.wagen[ware] >= menge),
+            _ => true,
+        };
+        v.retain(|a| steht_da(a) && self.anlass_wege(a).iter().filter(|w| w.geht).count() > 1);
         v
     }
     pub fn anlass_wege(&self, a: &Anlass) -> Vec<Weg> {
@@ -149,17 +154,29 @@ impl Welt {
             ],
         }
     }
-    /// False if it has passed, or this way is barred.
+    /// False if it has passed, or this way is barred. The one answer to it, whether it was given to somebody's face or not.
     pub(crate) fn anlass_antwort(&mut self, id: u32, k: u8) -> bool {
         let Some(a) = self.anlaesse().into_iter().find(|a| a.id == id) else { return false };
         let Some(weg) = self.anlass_wege(&a).into_iter().nth(k as usize).filter(|w| w.geht) else { return false };
+        if let Geschaeft::Posten { preis, .. } = a.was
+            && k == 1
+            && !self.dorf_zahlt(preis)
+        {
+            return false;
+        }
         self.handel.offen.retain(|x| x.id != id);
+        let frage = self.frage_zu(id);
+        self.anlass_geschieht(&a, k, &weg);
+        if let Some(g) = frage {
+            self.beschlossen(&g, Some(k));
+        }
+        true
+    }
+    fn anlass_geschieht(&mut self, a: &Anlass, k: u8, weg: &Weg) {
         match a.was {
             Geschaeft::Posten { haendler, ware, menge, preis } if k < 2 => {
                 if k == 0 {
                     self.bucht(Posten::Einkauf, -preis);
-                } else if !self.dorf_zahlt(preis) {
-                    return false;
                 }
                 self.posten_abladen(haendler, ware, menge, preis);
             }
@@ -173,21 +190,37 @@ impl Welt {
                 // They may be standing before the castle with it already, or be on the way.
                 if self.vorfall.as_ref().is_some_and(|v| Welt::winterfrage(v.was) == Some(crate::klein::Frage::Steuer)) {
                     if self.entscheide(k) {
-                        return true;
+                        return;
                     }
                     self.ende();
                 }
                 self.schuldspruch(haushalt, k);
             }
         }
-        for f in weg.folgen {
-            match f {
+        for f in &weg.folgen {
+            match *f {
                 Folge::Gunst(wer, n) => self.gunst_bei(wer, n),
-                Folge::Laune(n) if n != 0 => self.haushalte.iter_mut().for_each(|h| h.laune = (h.laune + 0.06 * n as f32).clamp(-1., 1.)),
+                Folge::Laune(n) if n != 0 => self.haushalte.iter_mut().for_each(|h| h.laune = (h.laune + LAUNE * n as f32).clamp(-1., 1.)),
                 _ => {}
             }
         }
-        true
+    }
+    /// Nobody has said anything: the village does the usual thing.
+    pub(crate) fn anlass_vorbei(&mut self, id: u32) {
+        self.handel.offen.retain(|a| a.id != id);
+        if id == SCHULD {
+            self.schuld_halb();
+        }
+    }
+    /// The half of it is let go, and they pay the rest when they can.
+    fn schuld_halb(&mut self) {
+        let Some(haushalt) = self.steuer.fall else { return };
+        let halb = self.haushalt(haushalt).map_or(0, |h| h.schuldet / 2);
+        let leumund = self.regie.leumund;
+        self.schuldspruch(haushalt, 1);
+        // The lord has said nothing, so nobody has anything to say about him.
+        self.regie.leumund = leumund;
+        self.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.schuldet = halb);
     }
     fn gunst_bei(&mut self, wer: u32, n: i32) {
         let Some(p) = self.handel.partner.iter_mut().find(|p| p.id == wer) else { return };
@@ -209,16 +242,15 @@ impl Welt {
     }
     pub(crate) fn anlass_stunde(&mut self, h: u32) {
         let jetzt = self.zeit;
-        self.handel.offen.retain(|a| a.bis > jetzt);
+        // What is on the table stays until it is answered, or until the director takes it away.
+        let gefragt: Vec<u32> = self.gelegenheiten().iter().filter_map(|g| g.quelle).collect();
+        self.handel.offen.retain(|a| a.bis > jetzt || gefragt.contains(&a.id));
         let tag = self.tag();
         if self.handel.teuerung.as_ref().is_some_and(|t| t.bis <= tag) {
             self.handel.teuerung = None;
         }
-        // Nobody has said anything: the half of it is let go, and they pay the rest when they can.
-        if let Some(haushalt) = self.steuer.fall.filter(|_| self.vorfall.is_none() && jetzt > self.steuer.fall_seit + SCHULDFRIST) {
-            let halb = self.haushalt(haushalt).map_or(0, |h| h.schuldet / 2);
-            self.schuldspruch(haushalt, 1);
-            self.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.schuldet = halb);
+        if self.steuer.fall.is_some() && self.vorfall.is_none() && !gefragt.contains(&SCHULD) && jetzt > self.steuer.fall_seit + SCHULDFRIST {
+            self.schuld_halb();
         }
         if h == 5 {
             self.handel.partner.iter_mut().for_each(|p| p.offen += p.abgabe);
@@ -286,6 +318,8 @@ impl Welt {
         self.steuer.kasten + self.haushalte.iter().map(|h| h.beutel / 3).sum::<i32>() >= taler * PFENNIG * 5 / 4
     }
 }
+/// How much gladder one step makes every family.
+pub(crate) const LAUNE: f32 = 0.06;
 /// So long a family waits for an answer.
 const SCHULDFRIST: f64 = STEUERTAGE as f64 * crate::TAG as f64;
 /// There is only one of these at a time.

@@ -143,8 +143,10 @@ fn wegbilanz(w: &Weg) -> [f32; 6] {
 pub fn frage(g: &Gelegenheit) -> Wert {
     let b: Vec<_> = g.wege.iter().map(wegbilanz).collect();
     let schlaegt = |a: &[f32; 6], x: &[f32; 6]| a != x && a.iter().zip(x).all(|(a, x)| a >= x);
-    let wege = b.iter().filter(|x| !b.iter().any(|a| schlaegt(a, x))).count() > 1;
-    let preis = b.iter().any(|b| b[0] < 0. || b[1] < 0. || b[2..].iter().any(|x| *x < -MERKLICH));
-    let folge = g.wege.iter().flat_map(|w| &w.folgen).any(|f| matches!(f, Folge::Bund(_) | Folge::Ruf(_) | Folge::Spaeter(..) | Folge::Eigen(_)));
+    // Two neighbours remember it, and no thaler shows that.
+    let gunst = g.was == regeln::handelsfrage::NACHFRAGE;
+    let wege = gunst || b.iter().filter(|x| !b.iter().any(|a| schlaegt(a, x))).count() > 1;
+    let preis = gunst || b.iter().any(|b| b[0] < 0. || b[1] < 0. || b[2..].iter().any(|x| *x < -MERKLICH));
+    let folge = g.wege.iter().flat_map(|w| &w.folgen).any(|f| matches!(f, Folge::Bund(_) | Folge::Ruf(_) | Folge::Spaeter(..) | Folge::Eigen(_))) || gunst;
     Wert { wege, preis, folge, klasse: if g.zweiter.is_some() { Klasse::Konflikt } else { Klasse::Abwaegen } }
 }

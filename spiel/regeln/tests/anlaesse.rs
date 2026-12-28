@@ -5,7 +5,7 @@ mod spieler;
 use anlass::*;
 use dank::Zug;
 use kasse::Posten;
-use regeln::{herren::Herr, *};
+use regeln::{gelegenheit::Fall, handelsfrage, herren::Herr, *};
 
 fn bis(w: &mut Welt, tage: f32, mut f: impl FnMut(&Welt) -> bool) -> bool {
     for _ in 0..(tage * TAG / SCHRITT) as u32 {
@@ -126,6 +126,60 @@ fn wer_nicht_zahlt_ist_auch_ein_anlass() {
         (x.schuldet, x.beutel, x.gestundet > 0)
     };
     assert_eq!([nach(0), nach(1), nach(2)], [(0, 300, false), (500, 300, true), (0, 0, false)]);
+}
+/// All of it comes as a question of the director, from somebody who is there, once, and one answer is enough whichever way it is given.
+#[test]
+fn alles_kommt_als_frage() {
+    let mut w = dorf(1, 9);
+    let gezeigt = |w: &Welt, was: Fall| w.gelegenheiten().iter().find(|g| g.was == was).cloned();
+    // The lot of a dealer: he asks himself, and the clock runs.
+    let mut g = None;
+    assert!(
+        bis(&mut w, 12., |w| {
+            g = gezeigt(w, handelsfrage::POSTEN);
+            g.is_some()
+        }),
+        "der Händler fragt nicht"
+    );
+    let g = g.unwrap();
+    let a = w.anlaesse().into_iter().find(|a| Some(a.id) == g.quelle).unwrap();
+    let Geschaeft::Posten { haendler, ware, menge, preis } = a.was else { unreachable!() };
+    assert!(w.wer(g.mensch).unwrap().rolle == leute::Rolle::Haendler(haendler) && g.rest().is_some() && g.wege.len() == 3);
+    w.taler = preis + 40;
+    w.geld_zaehlen();
+    assert!(w.weg_moeglich(&g, 0) && g.wege[0].zuege() == [Zug::Taler(-preis), Zug::Ware(ware, menge as i32)]);
+    for befehl in [Befehl::Urteil { frage: g.id, weg: 0 }, Befehl::Anlass(a.id, 0)] {
+        let mut w = w.clone();
+        w.befehl(befehl).unwrap();
+        stimmt(&w);
+        assert_eq!((w.taler, w.urteil(g.was).unwrap().weg), (40, Some(0)), "doppelt gebucht oder nicht vermerkt");
+        assert!(w.gelegenheit(g.id).is_none() && w.befehl(Befehl::Urteil { frage: g.id, weg: 0 }).is_err() && w.befehl(Befehl::Anlass(a.id, 0)).is_err());
+        assert!(!bis(&mut w, 0.05, |w| w.gelegenheiten().iter().any(|x| x.quelle == Some(a.id))), "noch einmal dasselbe");
+    }
+    // Nobody answers: he takes it home, and that is the end of it.
+    let mut stumm = w.clone();
+    assert!(bis(&mut stumm, 0.5, |w| w.gelegenheit(g.id).is_none()));
+    assert!(stumm.taler >= preis + 40 - 1 && stumm.urteil(g.was).unwrap().weg.is_none() && stumm.anlaesse().iter().all(|x| x.id != a.id));
+    stimmt(&stumm);
+    // A family that cannot pay stands before the castle, and silence costs them half of it.
+    let mut w = dorf(1, 6);
+    while !(9. ..10.).contains(&w.stunde()) {
+        w.schritt();
+    }
+    let h = w.haushalte[2].id;
+    let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
+    (x.schuldet, x.beutel) = (500, 0);
+    (w.steuer.fall, w.steuer.fall_seit) = (Some(h), w.zeit);
+    w.geld_zaehlen();
+    assert!(bis(&mut w, 1., |w| gezeigt(w, handelsfrage::SCHULD).is_some()), "niemand kommt");
+    let g = gezeigt(&w, handelsfrage::SCHULD).unwrap();
+    assert!(w.wer(g.mensch).unwrap().haushalt == h && w.weg_moeglich(&g, 0) && !w.weg_moeglich(&g, 2), "aus einem leeren Beutel ist nichts zu holen");
+    let ruf = w.leumund();
+    let mut mild = w.clone();
+    mild.befehl(Befehl::Urteil { frage: g.id, weg: 0 }).unwrap();
+    assert!(mild.haushalt(h).unwrap().schuldet == 0 && mild.leumund() != ruf);
+    assert!(bis(&mut w, 1., |w| w.gelegenheit(g.id).is_none()));
+    assert_eq!((w.haushalt(h).unwrap().schuldet, w.steuer.fall), (250, None));
 }
 /// More than the three old neighbours fit into the list, and what somebody owes us every day comes along with the next wagon.
 #[test]

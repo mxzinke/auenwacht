@@ -189,6 +189,10 @@ impl Werk {
         }
         if let Some(g) = welt.gelegenheit_von(id) {
             t.add_child(&self.frage(welt, g, id));
+            // One can still trade with a dealer who has a question.
+            if matches!(m.rolle, Rolle::Haendler(_)) {
+                t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
+            }
             return Some(t);
         }
         if welt.hausfrage().is_some_and(|f| f.paar.contains(&m.haushalt)) && m.rolle == Rolle::Dorf {
@@ -425,6 +429,7 @@ impl Werk {
             z.add_child(&self.luft());
             self.nachhallzeichen(welt, &welt.weg_nachhall(g, k), k as u8, &mut z);
             self.bandzeichen(&g.wege[k], &mut z);
+            self.handelszeichen(welt, g, k, &mut z);
             t.add_child(&z);
         }
         if let Some((rest, ganz)) = g.rest() {

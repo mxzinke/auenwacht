@@ -1,12 +1,22 @@
 //! The words for everything the director shows. Every module writes its own under its own number.
 use super::faelle::{FAELLE, Wort};
 use crate::geschichten::setze;
+use regeln::Ware;
 use regeln::gelegenheit::{Fall, Gelegenheit, Ruf};
 
 /// Cases that do not come from the village: number and words, as in faelle.rs. Put yours here.
-/// For the lordships {a} is the name of their seat.
+/// For the lordships {a} is the name of their seat. In trade there is more to name, see `namen`.
 #[rustfmt::skip]
 const ANDERE: &[(Fall, Wort)] = &[
+    (Fall::Markt(0), ("{n} will {m} loswerden", "Ich hab noch {m} auf dem Wagen und möchte das alles nicht wieder heimfahren. Für {t} Taler könnt Ihr es haben, wollt Ihr?", "",
+        &[("Kauf alles", "{m} gehören jetzt uns, und mit {t} Talern waren sie richtig günstig."), ("Das Dorf legt zusammen", "Jede Familie hat etwas dazugegeben, und jetzt gehören {m} dem ganzen Dorf. Ein paar brummen noch wegen des Geldes."), ("Heute nicht", "{n} lädt alles wieder auf und versucht es im nächsten Dorf noch einmal.")],
+        "{n} hat vergeblich auf eine Antwort gewartet und alles wieder aufgeladen.")),
+    (Fall::Markt(1), ("{a} zahlt jetzt mehr für {w}", "{a} und {f} führen Krieg gegeneinander! Für {w} zahlt {a} uns deshalb {t} Taler mehr als sonst. Wie viel sollen wir davon verkaufen?", "",
+        &[("Verkauft, so viel es geht", "Wir verkaufen alles davon, was wir irgendwie entbehren können. {a} freut sich, und {f} ist sauer auf uns."), ("Verkauft wie immer", "Wir verkaufen wie immer nur, was übrig ist, und freuen uns über den guten Preis."), ("Verkauft nichts davon", "Davon verkaufen wir erst einmal nichts mehr. {f} rechnet uns das hoch an, {a} leider auch.")],
+        "Wir verkaufen weiter wie immer und halten uns aus dem Streit heraus.")),
+    (Fall::Markt(2), ("{n} kann die Steuer nicht bezahlen", "Ihr wart jetzt schon zweimal wegen der Steuer bei uns, und wir schulden Euch immer noch {t} Taler. Unser Beutel ist leer. Was machen wir denn jetzt?", "",
+        &[("Die Schuld erlassen", "{n} schuldet Euch nichts mehr und erzählt es schon im ganzen Dorf."), ("Mehr Zeit geben", "{n} hat acht Tage mehr Zeit und will bis dahin alles zusammenhaben."), ("Trotzdem eintreiben", "{n} hat das letzte Geld hergegeben und ist weinend nach Hause gegangen.")],
+        "Die halbe Schuld ist vergessen. Den Rest bringt {n}, sobald wieder Geld im Haus ist.")),
     (Fall::Herrschaft(0), ("In {a} geht das Brennholz aus", "Die Leute aus {a} haben kaum noch Holz für ihre Öfen. Sollen wir ihnen etwas schicken?", "",
         &[("Schenkt es ihnen", "Der Karren ist voll nach {a} gefahren und mit einem Korb Äpfel zurückgekommen."), ("Verkauft es ihnen", "{a} hat sieben Taler für das Holz bezahlt und war froh, dass überhaupt welches da war."), ("Wir brauchen es selbst", "Das Holz bleibt hier. In {a} werden sie sich das wohl merken.")],
         "{a} hat sich das Holz woanders geholt.")),
@@ -33,6 +43,19 @@ const ANDERE: &[(Fall, Wort)] = &[
         "{n} hat das Lied nur leise gesummt, und niemand hat den Text verstanden.")),
 ];
 
+/// Puts the names in. Trade says more than two of them: the good, how much of it, a number of thalers, and the other neighbour.
+fn namen(text: &str, namen: &str) -> String {
+    let v: Vec<&str> = namen.split('|').collect();
+    let &[n, a, w, m, t, f] = v.as_slice() else { return setze(text, namen, 0) };
+    let zahl = |x: &str| x.parse::<i32>().unwrap_or(0);
+    let w = Ware::ALLE[zahl(w) as usize % Ware::ALLE.len()];
+    let ware = match w {
+        Ware::Stamm => "Baumstämme",
+        Ware::Stein => "Steine",
+        w => w.name(),
+    };
+    setze(&text.replace("{w}", ware).replace("{m}", &super::stueck(zahl(m) as u32, w)).replace("{f}", f), &format!("{n}|{a}"), zahl(t))
+}
 fn worte(was: Fall) -> Option<&'static Wort> {
     match was {
         Fall::Dorf(k) => FAELLE.get(k as usize),
@@ -40,19 +63,19 @@ fn worte(was: Fall) -> Option<&'static Wort> {
     }
 }
 /// The slip at the edge.
-pub fn frage(was: Fall, namen: &str) -> String {
-    setze(worte(was).map_or("{n} möchte dich etwas fragen", |w| w.0), namen, 0)
+pub fn frage(was: Fall, wer: &str) -> String {
+    namen(worte(was).map_or("{n} möchte dich etwas fragen", |w| w.0), wer)
 }
 /// What the one or the other one says. The other one says nothing if it is not their matter.
 pub fn frage_sagt(g: &Gelegenheit, zweiter: bool) -> String {
-    setze(worte(g.was).map_or("", |w| if zweiter { w.2 } else { w.1 }), &g.namen, 0)
+    namen(worte(g.was).map_or("", |w| if zweiter { w.2 } else { w.1 }), &g.namen)
 }
 pub fn wegwort(g: &Gelegenheit, k: usize) -> String {
-    setze(worte(g.was).and_then(|w| w.3.get(k)).map_or("", |w| w.0), &g.namen, 0)
+    namen(worte(g.was).and_then(|w| w.3.get(k)).map_or("", |w| w.0), &g.namen)
 }
 /// How it went, also if nobody answered.
-pub fn beschluss(was: Fall, namen: &str, weg: Option<u8>) -> String {
-    setze(worte(was).map_or("", |w| weg.map_or(w.4, |k| w.3.get(k as usize).map_or("", |w| w.1))), namen, 0)
+pub fn beschluss(was: Fall, wer: &str, weg: Option<u8>) -> String {
+    namen(worte(was).map_or("", |w| weg.map_or(w.4, |k| w.3.get(k as usize).map_or("", |w| w.1))), wer)
 }
 /// What people say of the lord.
 pub fn ruf(r: Ruf) -> &'static str {
@@ -73,5 +96,22 @@ fn nachbarn_haben_fuer_alles_worte() {
         assert!(w.0.chars().count() <= 62 && w.1.chars().count() <= 190 && w.3.iter().all(|x| x.0.chars().count() <= 34 && x.1.chars().count() <= 140), "Fall {k} ist zu lang");
         // What is dear and what pleases them is not the same way for everybody.
         assert!(s.wege.iter().any(|w| w.taler == 0 && w.ware.is_none()), "Fall {k} sperrt arme Herren aus");
+    }
+}
+/// With the longest names there are, and nothing left between braces.
+#[test]
+fn der_handel_hat_worte() {
+    for (k, wege) in [(0, 3), (1, 3), (2, 3)] {
+        for w in 0..Ware::ALLE.len() {
+            let n = format!("Tuchhändlerin Seidel|Frau Walburga|{w}|13|27|Abt Ambros");
+            let (was, mut g) = (Fall::Markt(k), Gelegenheit::neu(Fall::Markt(k), 1));
+            g.namen = n.clone();
+            let mut alle = vec![(frage(was, &n), 62), (frage_sagt(&g, false), 190), (beschluss(was, &n, None), 140)];
+            (0..wege).for_each(|i| alle.extend([(wegwort(&g, i), 34), (beschluss(was, &n, Some(i as u8)), 150)]));
+            assert!(frage_sagt(&g, true).is_empty() && wegwort(&g, wege).is_empty());
+            for (t, lang) in alle {
+                assert!(!t.is_empty() && !t.contains('{') && t.chars().count() <= lang, "Fall {k}, {} ({}): {t}", Ware::ALLE[w].name(), t.chars().count());
+            }
+        }
     }
 }
