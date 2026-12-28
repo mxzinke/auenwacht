@@ -272,8 +272,10 @@ impl Hebel {
                 &[(
                     0,
                     stempel(|h| {
-                        (s.satz, welt.tag()).hash(h);
-                        welt.verschweigen().for_each(|f| f.id.hash(h));
+                        (s.satz, s.gefuehlt.to_bits(), welt.steuerbasis(), welt.einwohner()).hash(h);
+                        for f in &welt.haushalte {
+                            (f.id, &f.name, f.laune.to_bits(), f.dank.to_bits()).hash(h);
+                        }
                     }),
                 )],
                 noch,
@@ -312,9 +314,110 @@ impl Hebel {
         self.anlaesse.richte(&soll, noch, |id| w.anlass(welt, alle.iter().find(|a| a.id as u64 == id).unwrap()).upcast());
     }
 }
+/// The same scroll as the occupations. The two ways in choose which households come first.
+struct Familien {
+    krank: Option<bool>,
+    arbeit: Gd<VBoxContainer>,
+    ganz: Gd<VBoxContainer>,
+    titel: Gd<Label>,
+    liste: Liste,
+}
+impl Familien {
+    fn neu(w: &Werk, arbeit: Gd<VBoxContainer>) -> (Gd<Control>, Box<Self>) {
+        let mut innen = w.stapel(0);
+        let mut ganz = w.stapel(12);
+        let mut kopf = w.zeile(10);
+        let titel = w.titel("", 22, false);
+        kopf.add_child(&titel);
+        kopf.add_child(&w.luft());
+        kopf.add_child(&w.wortknopf("Beliebtheit", 150., Wunsch::Familien(false)));
+        kopf.add_child(&w.wortknopf("Gesundheit", 150., Wunsch::Familien(true)));
+        ganz.add_child(&kopf);
+        let g = w.raster(if SCHRIFT.get() > 1.1 { 2 } else { 3 }, BOGENLUFT);
+        ganz.add_child(&g);
+        ganz.set_visible(false);
+        innen.add_child(&arbeit);
+        innen.add_child(&ganz);
+        (innen.upcast(), Box::new(Self { krank: None, arbeit, ganz, titel, liste: Liste::neu(g.upcast()) }))
+    }
+    fn zeige(&mut self, krank: Option<bool>) {
+        self.krank = krank;
+        self.arbeit.set_visible(krank.is_none());
+        self.ganz.set_visible(krank.is_some());
+    }
+    fn richte(&mut self, w: &Werk, welt: &Welt, krank: bool, noch: &mut i32) {
+        let d = welt.dorfstand();
+        self.titel.set_text(if d.familien == 0 {
+            "Hier wohnt noch keine Familie."
+        } else if krank {
+            "Familien mit der niedrigsten Gesundheit zuerst"
+        } else {
+            "Unzufriedene Familien zuerst"
+        });
+        let mut reihe: Vec<_> = welt.haushalte.iter().collect();
+        let wert = |f: &regeln::Haushalt| if krank { d.haeuser[&f.id].gesundheit } else { f.laune };
+        reihe.sort_by(|a, b| wert(a).total_cmp(&wert(b)));
+        let mut namen = std::collections::HashMap::new();
+        for m in welt.dorf().filter(|m| m.tot.is_none()) {
+            namen.entry(m.haushalt).or_insert_with(Vec::new).push(m);
+        }
+        let soll: Vec<_> = reihe
+            .iter()
+            .map(|f| {
+                let b = &d.haeuser[&f.id];
+                (
+                    f.id as u64,
+                    stempel(|h| {
+                        beliebt::familie(f, h);
+                        (b.gesundheit.round() as i32, b.krank, b.wund, f.hunger > 0., f.kalt > 0.3, d.brunnen_fehlt, f.zahlt() < regeln::beliebt::VERSTECKT).hash(h);
+                        for m in namen.get(&f.id).into_iter().flatten() {
+                            (m.id, &m.name, m.gesicht, m.wer as u8).hash(h);
+                        }
+                    }),
+                )
+            })
+            .collect();
+        self.liste.richte(&soll, noch, |id| {
+            let f = welt.haushalt(id as u32).unwrap();
+            let b = &d.haeuser[&f.id];
+            let mut r = w.rahmen("sprechblase", 8.);
+            r.set_h_size_flags(SizeFlags::EXPAND_FILL);
+            let mut s = w.familienansicht(f, namen.get(&f.id).map(Vec::as_slice).unwrap_or_default());
+            let mut z = w.zeile(4);
+            let mag = regeln::beliebt::punkte(f.laune);
+            for (zeichen, n, wort) in [(if mag < 40. { "groll" } else { "dank" }, mag, "Beliebtheit"), ("gesund", b.gesundheit, "Gesundheit")] {
+                z.add_child(&w.bild(bild("grund", zeichen), 21., wort));
+                z.add_child(&w.zahl(&format!("{n:.0}"), 17, false, wort));
+            }
+            if f.zahlt() < regeln::beliebt::VERSTECKT {
+                z.add_child(&w.bild(bild("ware", "taler"), 21., "Die Familie versteckt Geld vor dem Eintreiber."));
+            }
+            for (ja, zeichen, wort) in [
+                (b.krank > 0, "krank", "Jemand ist krank."),
+                (b.wund > 0, "krank", "Jemand ist verwundet."),
+                (f.hunger > 0., "hunger", "Die Familie hungert."),
+                (f.kalt > 0.3, "kalt", "Die Familie friert."),
+            ] {
+                if ja {
+                    z.add_child(&w.bild(bild("grund", zeichen), 21., wort));
+                }
+            }
+            if d.brunnen_fehlt {
+                z.add_child(&w.bild(bild("bau", "brunnenhaus"), 21., "Ein Brunnenhaus schützt vor Krankheiten."));
+            }
+            if let Some(id) = f.haus {
+                z.add_child(&w.luft());
+                z.add_child(&w.knopf(bild("bau", "wohnhaus"), 31., false, "Zum Wohnhaus", Wunsch::Wahl(Wahl::Bau(id))));
+            }
+            s.add_child(&z);
+            r.add_child(&s);
+            r.upcast()
+        });
+    }
+}
 enum Inhalt {
     Markt { taler: Gd<Label>, hebel: Box<Hebel>, ort: Gd<VBoxContainer>, staende: Vec<Stand>, fuhre: Liste },
-    Leute { zuzug: Liste, krank: Gruppe, frei: Gruppe, sinn: Liste, betriebe: Liste, kinder: Gruppe },
+    Leute { familien: Box<Familien>, zuzug: Liste, krank: Gruppe, frei: Gruppe, sinn: Liste, betriebe: Liste, kinder: Gruppe },
     Regal { taler: Gd<Label>, waren: Liste },
 }
 pub(super) struct Bogen {
@@ -352,7 +455,8 @@ impl Bogen {
             s.add_child(&frei.ganz);
             s.add_child(&g);
             s.add_child(&kinder.ganz);
-            (s.upcast(), Inhalt::Leute { zuzug: Liste::neu(zuzug.upcast()), krank, frei, sinn: Liste::neu(sinn.upcast()), betriebe: Liste::neu(g.upcast()), kinder })
+            let (innen, familien) = Familien::neu(w, s);
+            (innen, Inhalt::Leute { familien, zuzug: Liste::neu(zuzug.upcast()), krank, frei, sinn: Liste::neu(sinn.upcast()), betriebe: Liste::neu(g.upcast()), kinder })
         } else if blatt == Blatt::Markt {
             let mut ganz = w.stapel(18);
             let hebel = Box::new(Hebel::neu(w, &mut ganz));
@@ -386,7 +490,12 @@ impl Bogen {
         use regeln::leute::Wer;
         let noch = &mut noch;
         match &mut self.inhalt {
-            Inhalt::Leute { zuzug, krank, frei, sinn, betriebe, kinder } => {
+            Inhalt::Leute { familien, zuzug, krank, frei, sinn, betriebe, kinder } => {
+                if let Some(gesund) = familien.krank {
+                    familien.richte(w, welt, gesund, noch);
+                    self.voll = *noch >= 0;
+                    return;
+                }
                 zuzug.richte(&[(0, warum::zuzugstempel(welt))], noch, |_| w.zuzug(&warum::Ankunft::neu(welt)).upcast());
                 sinn.richte(&[(0, stempel(|h| (warum::freie(welt), welt.haushalte.len()).hash(h)))], noch, |_| w.haendefrei(welt).upcast());
                 // Who needs help and who has time come first.
@@ -463,6 +572,17 @@ fn gefragt(welt: &Welt, w: Ware) -> bool {
     w != Ware::Glas || welt.kirche().is_some() || welt.bestand(w) > 0
 }
 impl Tafel {
+    pub(crate) fn familien(&mut self, gesund: Option<bool>) {
+        for b in &mut self.boegen {
+            if let Inhalt::Leute { familien, .. } = &mut b.inhalt {
+                if familien.krank != gesund {
+                    b.voll = false;
+                }
+                familien.zeige(gesund);
+                b.rolle.0.set_v_scroll(0);
+            }
+        }
+    }
     pub(super) fn boegen_neu(&mut self) {
         self.boegen.drain(..).for_each(|mut b| b.ganz.queue_free());
         // It may still point into a sheet that has just gone.

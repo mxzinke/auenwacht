@@ -218,6 +218,8 @@ fn faellt_der_baecker_bleibt_der_ofen_kalt() {
 /// False if the dice let him limp home.
 fn der_baecker_faellt(saat: u64) -> bool {
     let mut w = dorf(saat, None, 1, 14.);
+    // Keep newcomers away for the day too. A new family would put someone else at the oven.
+    w.steuer.gefuehlt = regeln::steuer::HOECHSTSATZ as f32;
     // Children only besides: with idle hands about, one of them would take over.
     let alt = w.leute.iter().find(|m| w.ist_wache(m)).unwrap().id;
     w.leute.retain(|m| m.id == alt || m.wer == Wer::Kind);

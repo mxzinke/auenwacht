@@ -365,6 +365,7 @@ impl Welt {
             versprechen: 0.,
             abgewiesen: 0.,
             koffer: false,
+            zieht_fort: false,
             trauer: 0.,
             dank: 0.6,
             tuch: 0.,

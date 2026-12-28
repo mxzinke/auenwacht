@@ -287,7 +287,18 @@ impl Spiel {
                 // The second click of a double click: the sheet is there already.
                 Wunsch::Blatt(Some(b)) if self.blatt == Some(b) && b.vorn() => continue,
                 Wunsch::Blatt(Some(Blatt::Titel)) if self.blatt != Some(Blatt::Titel) && !self.verlasse(Anlass::ZumAnfang, &w) => continue,
-                Wunsch::Blatt(b) => {
+                Wunsch::Familien(_) | Wunsch::Blatt(_) => {
+                    let (b, sortierung) = match w {
+                        Wunsch::Familien(krank) => (Some(Blatt::Leute), Some(krank)),
+                        Wunsch::Blatt(b) => (b, None),
+                        _ => unreachable!(),
+                    };
+                    if let Some(t) = &mut self.teile {
+                        t.tafel.familien(sortierung);
+                    }
+                    if sortierung.is_some() && self.blatt == b {
+                        self.blatt = None;
+                    }
                     laut = if self.blatt == Some(Blatt::Hausbuch) {
                         "buchZu"
                     } else if b.is_none() || b == self.blatt {

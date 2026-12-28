@@ -38,7 +38,7 @@ fn schlacht(f: &Fall, saat: u64, e: &mut Ergebnis) {
     let mut ids = vec![];
     for (art, zahl) in [(Truppenart::Spiess, f.spiess), (Truppenart::Bogen, f.bogen)] {
         if zahl > 0 {
-            w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl })).unwrap();
+            w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl, zwang: u8::MAX })).unwrap();
             ids.push(w.unsere_rotten().last().unwrap().id);
         }
     }

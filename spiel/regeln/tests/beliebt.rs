@@ -12,7 +12,7 @@ fn dorf(laune: f32) -> Welt {
 #[test]
 fn wer_mag_der_zahlt() {
     let zahlt = |l: f32| dorf(l).haushalte[0].zahlt();
-    assert!(zahlt(0.5) == 1. && (0.6..0.8).contains(&zahlt(-0.2)) && zahlt(-1.) < 0.2);
+    assert!(zahlt(0.5) == 1. && (0.6..0.8).contains(&zahlt(-0.2)) && zahlt(-1.) == 0.);
     assert!((-10..10).all(|i| zahlt(i as f32 / 10.) <= zahlt((i + 1) as f32 / 10.)));
     // What is owed for one good deed or one bad one counts more than the weather of the day.
     let mut w = dorf(-0.5);
@@ -30,10 +30,10 @@ fn wer_mag_der_zahlt() {
 fn freiwillige_und_gezwungene() {
     let gern = |l| dorf(l).freiwillige();
     let alle = dorf(0.).aufgebot().len();
-    assert!(gern(0.5) == alle && gern(-1.) == 0 && gern(-0.2) < alle, "{alle}: {} {} {}", gern(0.5), gern(-0.2), gern(-1.));
+    assert!(gern(0.5) == alle && gern(-0.61) == 0 && gern(-0.2) < alle, "{alle}: {} {} {}", gern(0.5), gern(-0.2), gern(-1.));
     let ruf = |l| {
         let mut w = dorf(l);
-        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 4 })).unwrap();
+        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 4, zwang: u8::MAX })).unwrap();
         let (herz, groll) = (w.unsere_rotten().last().unwrap().herz, w.haushalte.iter().filter(|h| h.dank < 0.).count());
         (herz, groll)
     };

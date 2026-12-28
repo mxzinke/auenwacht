@@ -42,7 +42,7 @@ fn stunde(w: &mut Welt, h: f32) {
     }
 }
 fn stelle_auf(w: &mut Welt, art: Truppenart, zahl: u8) -> u32 {
-    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl })).unwrap();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl, zwang: u8::MAX })).unwrap();
     let id = w.unsere_rotten().last().unwrap().id;
     assert!(bis(w, 300., |w| w.rotte(id).unwrap().stand == Stand::Bereit), "{art:?} steht nicht: {:?}", w.rotte(id).unwrap().stand);
     id
@@ -116,7 +116,7 @@ fn aufstellen_und_aufloesen() {
     let mut w = land(4, None);
     volk(&mut w, 4);
     stunde(&mut w, 8.);
-    let auf = |art, zahl| Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl });
+    let auf = |art, zahl| Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl, zwang: u8::MAX });
     assert_eq!(w.befehl(auf(Truppenart::Spiess, 5)), Err(bauen::Nein::Waffen));
     assert_eq!(w.befehl(auf(Truppenart::Spiess, 3)), Err(bauen::Nein::Gesperrt));
     waffen(&mut w, 5);

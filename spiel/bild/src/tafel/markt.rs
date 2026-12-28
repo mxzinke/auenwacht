@@ -106,7 +106,7 @@ impl Werk {
         s.set_default_cursor_shape(control::CursorShape::POINTING_HAND);
         s.set_focus_mode(control::FocusMode::NONE);
         z.add_child(&s);
-        z.add_child(&self.bild(bild("knopf", "truhe"), 46., "Je weiter der Regler rechts steht, desto mehr kommt von jedem Verdienst und jedem Handel in deine Truhe."));
+        z.add_child(&self.bild(bild("knopf", "truhe"), 46., "Bei hohen Steuern verstecken die Leute Geld. Dann kann trotz höherem Satz weniger in die Truhe kommen."));
         let mut prozent = self.titel("", 30, false);
         prozent.set_custom_minimum_size(Vector2::new(76. * SCHRIFT.get(), 0.));
         prozent.set_horizontal_alignment(godot::global::HorizontalAlignment::RIGHT);
@@ -122,7 +122,7 @@ impl Werk {
         z.add_child(&taler);
         z.add_child(&self.text("am Tag", 17, false));
         z.add_child(&self.luft());
-        const SAGT: &str = "So werden die Leute über die Steuer denken, wenn sie sich ein paar Tage daran gewöhnt haben.";
+        const SAGT: &str = "Der neue Satz gilt sofort. Für die Stimmung zählt jeden Morgen der höchste Satz seit dem letzten Morgen.";
         z.add_child(&self.bild(bild("grund", "groll"), 30., SAGT));
         let mut laune = self.messer(0., 90., 14., WEISS, SAGT);
         z.add_child(&laune);

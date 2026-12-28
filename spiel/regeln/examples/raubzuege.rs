@@ -25,7 +25,7 @@ fn raub(f: &Fall, saat: u64) -> [f32; SPALTEN] {
     let mut rotten = vec![];
     for (art, zahl) in [(Truppenart::Spiess, spiess), (Truppenart::Bogen, bogen)] {
         if zahl > 0 {
-            w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl })).unwrap();
+            w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl, zwang: u8::MAX })).unwrap();
             rotten.push(w.unsere_rotten().last().unwrap().id);
         }
     }

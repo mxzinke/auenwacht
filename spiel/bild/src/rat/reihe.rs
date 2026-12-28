@@ -56,7 +56,8 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
     }
     if let Some(h) = welt.haushalte.iter().find(|h| h.koffer && h.hat_genug()) {
         let text = format!("Familie {} ist schon lange unzufrieden. Nun hat sie gepackt und will fort. Schaut Ihr nach, was ihr fehlt?", h.name);
-        return rat(text, "koffer", ("knopf", "leute".into()), Wunsch::Blatt(Some(Blatt::Leute)));
+        let tu = h.haus.map_or(Wunsch::Familien(false), |id| Wunsch::Wahl(Wahl::Bau(id)));
+        return rat(text, "koffer", if h.haus.is_some() { hausbild(Art::Wohnhaus) } else { ("knopf", "leute".into()) }, tu);
     }
     // Fed, warm and on their way all the same: they do not know whether anybody is at home.
     if let Some(h) = welt.haushalte.iter().find(|h| h.koffer).filter(|h| welt.verlassen() && h.hunger.max(h.kalt) < 1.) {
@@ -179,8 +180,14 @@ fn unmut(welt: &Welt) -> Option<Rat> {
         Allein => "Die Leute warten schon lange darauf, dass Ihr ihnen wieder Arbeit gebt.",
         _ => return None,
     };
-    let mut r =
-        Rat { text: text.into(), warum: ("grund", crate::tafel::grund(grund)), was: ("knopf", "leute".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Leute)), eilt: false };
+    let mut r = Rat {
+        text: text.into(),
+        warum: ("grund", crate::tafel::grund(grund)),
+        was: ("knopf", "leute".into()),
+        art: None,
+        tu: Wunsch::Familien(matches!(grund, Hunger | Kalt)),
+        eilt: false,
+    };
     let bau = match grund {
         Steuer => {
             r.was = ("grund", "steuer".into());
@@ -924,8 +931,9 @@ fn unmut_nennt_den_grund_und_eilt_erst_beim_packen() {
     let r = unmut(&welt).unwrap();
     assert!(!r.eilt && r.text.contains("Steuer") && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Markt))));
     let h = &mut welt.haushalte[0];
+    h.haus = Some(42);
     h.koffer = true;
     h.verdrossen = 8;
     let r = not_zuerst(&welt).unwrap();
-    assert!(r.eilt && r.text.contains(&welt.haushalte[0].name) && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Leute))));
+    assert!(r.eilt && r.text.contains(&welt.haushalte[0].name) && matches!(r.tu, Wunsch::Wahl(Wahl::Bau(42))));
 }

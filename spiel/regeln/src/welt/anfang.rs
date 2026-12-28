@@ -463,6 +463,7 @@ impl Welt {
             abgewiesen: 0.,
             trauer: 0.,
             koffer: false,
+            zieht_fort: false,
             gepackt: 0,
             seit: self.tag(),
             zank: 0.,

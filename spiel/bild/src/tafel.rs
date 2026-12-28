@@ -181,6 +181,8 @@ pub enum Wunsch {
     Luecke,
     Wahl(Wahl),
     Blatt(Option<Blatt>),
+    /// Open the household list, least healthy first when true.
+    Familien(bool),
     /// Opens the house book at this page, or turns to it.
     Buch(crate::hausbuchtexte::Seite),
     BuchZurueck,
@@ -572,7 +574,7 @@ pub struct Tafel {
     /// The common upper edge of the sheets and the steward, right below the bars at the top.
     oben: f32,
     /// The slip that explains what the mouse rests on: its words, how long it has rested, the slip itself.
-    hinweis: (String, f32, Option<Gd<Control>>),
+    hinweis: (String, f32, Option<Gd<Control>>, Option<InstanceId>),
     /// A short word beside the mouse, and how long it stays.
     ruf: Option<(Gd<PanelContainer>, f32)>,
     /// The scrolled inside of the side panel.

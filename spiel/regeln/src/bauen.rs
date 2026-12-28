@@ -508,6 +508,7 @@ pub enum Nein {
     Mauer,
     /// Not enough weapons in the store, or nobody left who could carry them.
     Waffen,
+    MehrZwang,
     Leute,
 }
 /// What is in the way, where on the ground, and whose fault it is.

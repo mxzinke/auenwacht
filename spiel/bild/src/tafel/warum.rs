@@ -12,7 +12,7 @@ const GELB: Color = Color::from_rgb(1.1, 0.95, 0.6);
 pub(super) fn zuzugstempel(welt: &Welt) -> u64 {
     stempel(|h| {
         let (da, soll) = welt.essen_je_familie();
-        let laune = welt.haushalte.iter().map(|x| x.laune).sum::<f32>() / welt.haushalte.len().max(1) as f32;
+        let laune = welt.beliebtheit() / 50. - 1.;
         (welt.leere_haeuser(), welt.naechster_zuzug(), format!("{:?}", welt.zuzug_haelt())).hash(h);
         ((da * 10.) as i32, (soll * 10.) as i32, (laune * 20.) as i32).hash(h);
     })
@@ -63,7 +63,7 @@ impl Ankunft {
             halt,
             essen: welt.essen_je_familie(),
             winter: welt.jahreszeit() >= 2,
-            laune: welt.haushalte.iter().map(|x| x.laune).sum::<f32>() / welt.haushalte.len().max(1) as f32,
+            laune: welt.beliebtheit() / 50. - 1.,
             wer,
         }
     }

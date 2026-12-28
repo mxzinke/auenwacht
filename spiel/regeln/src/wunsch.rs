@@ -619,7 +619,8 @@ impl Welt {
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
             let (haushalt, dach) = (x.haushalt, x.was == Anliegen::Dach);
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt && !ja) {
-                h.abgewiesen = 1.;
+                h.entscheidung(|h| h.abgewiesen = 1.);
+                self.launen();
             }
             if let Some((_, zelt)) = self.zelteingang(haushalt).filter(|_| ja && dach) {
                 self.merke_entschieden(crate::stunde::Tat::Wort, zelt);
@@ -691,7 +692,7 @@ impl Welt {
             }
             self.bitten[i].stand = if gut { Stand::Gehalten } else { Stand::Gebrochen };
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == b.haushalt) {
-                h.versprechen = if gut { 1. } else { -1. };
+                h.entscheidung(|h| h.versprechen = if gut { 1. } else { -1. });
             }
             let ort = self.wer(b.mensch).map_or(self.bauten[0].tuer(), |m| m.ort);
             // Whoever brings thalers says thank you when they are there.

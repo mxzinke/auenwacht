@@ -114,13 +114,13 @@ impl Welt {
                 Some(v)
             }
             Sache::Nachbar => {
-                let ware = [Brennholz, Bretter, Fisch, Brot, Kohl, Korn].into_iter().max_by_key(|&w| self.bestand(w) as i32 - self.ziel(w) as i32 / 2)?;
                 // Of a small camp he asks less, but never half of what there is.
                 let klein = self.erste_stunde() || self.lagerplatz();
                 let n = if klein { 4 } else { 6 };
-                if self.bestand(ware) < if klein { 8 } else { 16 } {
-                    return None;
-                }
+                let ware = [Brennholz, Bretter, Fisch, Brot, Kohl, Korn]
+                    .into_iter()
+                    .filter(|&w| self.bestand(w) >= if klein { 8 } else { 16 })
+                    .max_by_key(|&w| self.bestand(w) as i32 - self.ziel(w) as i32 / 2)?;
                 let mut v = self.fremder(was, "Bote von nebenan", Wer::Mann, 200)?;
                 v.ware = Some((ware, n));
                 Some(v)

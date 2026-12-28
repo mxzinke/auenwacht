@@ -138,7 +138,9 @@ impl Tafel {
             self.hinweis.0.clear();
             return;
         };
-        if self.hinweis.0 != wort {
+        // A newly drawn number can have the same title but different reasons.
+        if self.hinweis.0 != wort || self.hinweis.3 != Some(k.instance_id()) {
+            self.hinweis.3 = Some(k.instance_id());
             // From one to the next it goes on without a pause.
             let offen = self.hinweis.2.is_some();
             self.hinweis_weg();

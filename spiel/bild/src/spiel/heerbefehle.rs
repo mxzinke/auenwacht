@@ -138,7 +138,7 @@ impl Spiel {
                 if art != Truppenart::Landsturm {
                     self.welt.bauten[0].lager[Ware::Waffen] += n as u16;
                 }
-                let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: n }));
+                let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: n, zwang: u8::MAX }));
                 let id = self.welt.unsere_rotten().map(|r| r.id).max();
                 if let (Ok(()), Some(id)) = (&geht, id) {
                     (self.modus, self.wahl) = (Modus::Heer, Wahl::Nichts);
@@ -199,7 +199,7 @@ impl Spiel {
                     return true;
                 };
                 if l.get(3).is_some_and(|w| w == "los") {
-                    let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 6 }));
+                    let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 6, zwang: u8::MAX }));
                     for r in self.welt.herrschaften.rotten.iter_mut().filter(|r| r.stand == regeln::herrschaft::rotte::Stand::Sammelt) {
                         r.stand = regeln::herrschaft::rotte::Stand::Bereit;
                     }

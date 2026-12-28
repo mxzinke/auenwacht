@@ -50,16 +50,15 @@ impl Welt {
         !m.waffe && m.rolle == Rolle::Dorf && m.rotte.and_then(|r| self.rotte(r)).is_some_and(|r| matches!(r.art, Truppenart::Spiess | Truppenart::Bogen))
     }
     /// Who could come if one called: grown, whole, with free hands. Those who like to first, then those without a trade.
-    /// The rest has to be made to: see `zwingen`.
+    /// The rest has to be made to: see `dienstpflicht`.
     pub fn aufgebot(&self) -> Vec<u32> {
-        let mut v: Vec<_> = self.mutige(usize::MAX).into_iter().filter_map(|i| self.wer(i)).filter(|m| m.rotte.is_none() && !m.buendel && m.hand.is_none()).collect();
-        let alle = self.alle_wehren_sich();
-        v.sort_by_cached_key(|m| (!alle && !self.kommt_gern(m), m.arbeit.is_some(), m.fest));
+        let mut v: Vec<_> = self.dorf().filter(|m| self.kann_dienen(m, self.haushalt(m.haushalt))).collect();
+        v.sort_by_cached_key(|m| (!self.kommt_gern(m), m.arbeit.is_some(), m.fest, m.siege == 0, m.id.wrapping_mul(7919) % 1009, m.id));
         v.into_iter().map(|m| m.id).collect()
     }
     pub(crate) fn rottenbefehl(&mut self, b: Rottenbefehl) -> Result<(), Nein> {
         match b {
-            Rottenbefehl::Aufstellen { art, zahl } => self.aufstellen(art, zahl as usize),
+            Rottenbefehl::Aufstellen { art, zahl, zwang } => self.aufstellen(art, zahl as usize, zwang),
             Rottenbefehl::Aufloesen(id) => {
                 let r = self.rotte(id).filter(|r| r.seite == Seite::Wir && r.art != Truppenart::Wache).ok_or(Nein::Gesperrt)?;
                 let ids: Vec<u32> = r.leute.clone();
@@ -67,7 +66,7 @@ impl Welt {
                 self.entlasse(&ids);
                 Ok(())
             }
-            Rottenbefehl::Dazu(id, ids) => {
+            Rottenbefehl::Dazu(id, ids, zwang) => {
                 let r = self.rotte(id).filter(|r| r.seite == Seite::Wir).ok_or(Nein::Gesperrt)?;
                 let (art, da) = (r.art, r.leute.len());
                 let frei = self.aufgebot();
@@ -75,7 +74,7 @@ impl Welt {
                 let passt = |w: &Welt, i: u32| {
                     if art == Truppenart::Wache { w.wer(i).is_some_and(|m| m.rotte != Some(id) && w.turmwache(m)) } else { frei.contains(&i) }
                 };
-                if ids.is_empty() || !ids.iter().all(|&i| passt(self, i)) {
+                if ids.is_empty() || ids.iter().enumerate().any(|(i, id)| ids[..i].contains(id)) || !ids.iter().all(|&i| passt(self, i)) {
                     return Err(Nein::Gesperrt);
                 }
                 if da + ids.len() > GROESSTE {
@@ -85,9 +84,10 @@ impl Welt {
                     return Err(Nein::Waffen);
                 }
                 if art != Truppenart::Wache {
-                    let teil = Self::unwillig(self.zwingen(&ids)) * ids.len() as f32 / (da + ids.len()) as f32;
+                    let (gezwungen, nothelfer) = self.dienstpflicht(&ids, zwang)?;
                     if let Some(r) = self.rotte_mut(id) {
-                        r.herz = (r.herz - teil).max(0.1);
+                        r.gezwungen.extend(gezwungen);
+                        r.nothelfer.extend(nothelfer);
                     }
                 }
                 self.rotten_austragen(&ids);
@@ -95,7 +95,10 @@ impl Welt {
                 Ok(())
             }
             Rottenbefehl::Weg(ids) => {
-                if ids.is_empty() || !ids.iter().all(|&i| self.wer(i).is_some_and(|m| m.rolle == Rolle::Dorf && m.rotte.is_some() && !self.turmwache(m))) {
+                if ids.is_empty()
+                    || ids.iter().enumerate().any(|(i, id)| ids[..i].contains(id))
+                    || !ids.iter().all(|&i| self.wer(i).is_some_and(|m| m.rolle == Rolle::Dorf && m.rotte.is_some() && !self.turmwache(m)))
+                {
                     return Err(Nein::Gesperrt);
                 }
                 self.entlasse(&ids);
@@ -119,7 +122,7 @@ impl Welt {
             }
         }
     }
-    fn aufstellen(&mut self, art: Truppenart, zahl: usize) -> Result<(), Nein> {
+    fn aufstellen(&mut self, art: Truppenart, zahl: usize, zwang: u8) -> Result<(), Nein> {
         if art == Truppenart::Wache || !(KLEINSTE..=GROESSTE).contains(&zahl) {
             return Err(Nein::Gesperrt);
         }
@@ -130,14 +133,20 @@ impl Welt {
         if ids.len() < zahl {
             return Err(Nein::Leute);
         }
-        let unwillig = Self::unwillig(self.zwingen(&ids));
+        let (gezwungen, nothelfer) = self.dienstpflicht(&ids, zwang)?;
         let platz = self.sammelplatz();
         let id = self.herrschaften.nummer();
         self.herrschaften.rotten.push(Rotte {
             id,
             art,
             stand: Stand::Sammelt,
-            herz: if art == Truppenart::Landsturm { 0.55 } else { 0.75 } - unwillig,
+            herz: match art {
+                Truppenart::Landsturm => 0.55,
+                Truppenart::Bogen => 0.7,
+                _ => 0.75,
+            },
+            gezwungen,
+            nothelfer,
             sammelplatz: platz,
             platz,
             blick: self.bauten[0].dreh,
@@ -172,14 +181,29 @@ impl Welt {
         }
         if let Some(r) = self.rotte_mut(id) {
             r.leute.extend(ids);
+            Self::zwangsanteil(r);
             r.start = r.start.max(r.leute.len() as u16);
         }
     }
+    fn zwangsanteil(r: &mut Rotte) {
+        r.gezwungen.retain(|i| r.leute.contains(i));
+        r.nothelfer.retain(|i| r.leute.contains(i));
+        let neu = r.gezwungen.len() as f32 / r.leute.len().max(1) as f32;
+        if neu > r.zwang {
+            r.herz = (r.herz - Self::unwillig(neu - r.zwang)).max(0.);
+        }
+        r.zwang = neu;
+    }
     fn rotten_austragen(&mut self, ids: &[u32]) {
-        self.herrschaften.rotten.iter_mut().for_each(|r| r.leute.retain(|i| !ids.contains(i)));
+        for r in &mut self.herrschaften.rotten {
+            if r.leute.iter().any(|i| ids.contains(i)) {
+                r.leute.retain(|i| !ids.contains(i));
+                Self::zwangsanteil(r);
+            }
+        }
     }
     /// The spear goes back to the store on their shoulder, then everybody goes about their work again.
-    fn entlasse(&mut self, ids: &[u32]) {
+    pub(crate) fn entlasse(&mut self, ids: &[u32]) {
         self.rotten_austragen(ids);
         for i in 0..self.leute.len() {
             if !ids.contains(&self.leute[i].id) {
@@ -203,7 +227,7 @@ impl Welt {
         self.herrschaften.rotten.retain(|r| r.seite != Seite::Wir || !r.leute.is_empty());
     }
     pub(crate) fn turmwache(&self, m: &Mensch) -> bool {
-        m.rolle == Rolle::Dorf && m.tot.is_none() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
+        m.rolle == Rolle::Dorf && m.tot.is_none() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) && self.haushalt(m.haushalt).is_none_or(|h| !h.koffer)
     }
     /// Once a second: the guards of the towers are a Rotte of their own accord, and who is dead or gone is in none.
     pub(crate) fn rotten_sekunde(&mut self) {
@@ -211,6 +235,10 @@ impl Welt {
         let tuerme = self.bauten.iter().any(|b| b.art == Wachturm);
         if !tuerme && self.herrschaften.rotten.is_empty() {
             return;
+        }
+        if self.unsere_rotten().any(|r| !r.nothelfer.is_empty()) && !self.alle_wehren_sich() {
+            let ids: Vec<_> = self.unsere_rotten().flat_map(|r| r.nothelfer.iter().copied()).collect();
+            self.entlasse(&ids);
         }
         let mut raus = vec![];
         for m in self.leute.iter().filter(|m| m.rolle == Rolle::Dorf) {
@@ -238,6 +266,7 @@ impl Welt {
         let da: std::collections::HashMap<u32, u32> = self.leute.iter().filter_map(|m| Some((m.id, m.rotte?))).collect();
         for r in &mut self.herrschaften.rotten {
             r.leute.retain(|i| da.get(i) == Some(&r.id));
+            Self::zwangsanteil(r);
             if !r.im_dienst() {
                 r.start = r.leute.len() as u16;
             }

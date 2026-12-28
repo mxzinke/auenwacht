@@ -59,6 +59,13 @@ pub struct Rotte {
     pub stand: Stand,
     /// Courage, 0 to 1. Below `BRICHT` they run.
     pub herz: f32,
+    /// Who came under duress, and who only came to defend the village.
+    #[serde(default)]
+    pub gezwungen: Vec<u32>,
+    #[serde(default)]
+    pub nothelfer: Vec<u32>,
+    #[serde(default)]
+    pub zwang: f32,
     pub sammelplatz: Ort,
     /// Where the middle of the line is meant to be, and the way it looks.
     pub platz: Ort,
@@ -121,11 +128,13 @@ pub enum Rottenbefehl {
     Aufstellen {
         art: Truppenart,
         zahl: u8,
+        /// At most as many as the player was warned about.
+        zwang: u8,
     },
     /// Weapons back to the store, people back to work.
     Aufloesen(u32),
     /// These join, or leave whatever Rotte they are in.
-    Dazu(u32, Vec<u32>),
+    Dazu(u32, Vec<u32>, u8),
     Weg(Vec<u32>),
     Ziel(u32, Klick),
     Zurueck(u32),

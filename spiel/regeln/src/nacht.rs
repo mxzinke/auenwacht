@@ -413,7 +413,7 @@ impl Welt {
         };
         for (id, z) in ziel {
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == id) {
-                h.zank = z;
+                h.entscheidung(|h| h.zank = z);
             }
         }
         if let Some(g) = &mut self.geruecht {

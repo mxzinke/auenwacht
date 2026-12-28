@@ -30,7 +30,7 @@ fn land(saat: u64) {
             h.buch.haeuser as usize + 3 + (h.buch.einwohner > 26.) as usize + (h.buch.einwohner > 30.) as usize + 1 + (h.buch.einwohner / 30.) as usize - b.len()
         );
     }
-    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 6 })).unwrap();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 6, zwang: u8::MAX })).unwrap();
     let r = w.unsere_rotten().last().unwrap().id;
     let t = (0..6000).find(|_| {
         w.schritt();

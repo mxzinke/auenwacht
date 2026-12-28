@@ -224,14 +224,20 @@ impl Werk {
         r
     }
     pub(super) fn haushalt(&self, welt: &Welt, h: &regeln::welt::Haushalt) -> Gd<VBoxContainer> {
+        let leute: Vec<_> = welt.dorf().filter(|m| m.haushalt == h.id && m.tot.is_none()).collect();
+        self.familienansicht(h, &leute)
+    }
+    pub(super) fn familienansicht(&self, h: &regeln::Haushalt, leute: &[&regeln::Mensch]) -> Gd<VBoxContainer> {
         let mut s = self.stapel(6);
         s.add_child(&self.familienkopf(h));
         let mut z = self.zeile(3);
-        for m in welt.leute.iter().filter(|m| m.haushalt == h.id && m.tot.is_none()) {
-            z.add_child(&self.kopfknopf(m, 43., false, &m.name));
+        let n = (leute.len() + usize::from(h.kind.is_some())).max(1);
+        let px = (255. / n as f32 - 3.).min(43.);
+        for &m in leute {
+            z.add_child(&self.kopfknopf(m, px, false, &m.name));
         }
         if let Some(k) = &h.kind {
-            z.add_child(&self.bild(bild("grund", "wiege"), 40., &format!("{} ist noch ein Baby.", k.name)));
+            z.add_child(&self.bild(bild("grund", "wiege"), px.min(40.), &format!("{} ist noch ein Baby.", k.name)));
         }
         s.add_child(&z);
         s.add_child(&self.gruende(h));

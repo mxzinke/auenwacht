@@ -44,8 +44,7 @@ impl Welt {
     /// Why nobody new comes, and whose fault it is.
     pub fn zuzug_haelt(&self) -> Option<Haelt> {
         let wer = |f: &dyn Fn(&&Haushalt) -> bool| self.haushalte.iter().filter(f).map(|h| h.id).collect::<Vec<_>>();
-        // Whoever has packed looks for no house here any more.
-        let ohne = wer(&|h| h.haus.is_none() && !h.koffer && !self.nur_kinder(h.id));
+        let ohne = wer(&|h| h.sucht_dach() && !self.nur_kinder(h.id));
         if !ohne.is_empty() && !self.zelt_genuegt() {
             return Some(Haelt::Dach(ohne));
         }

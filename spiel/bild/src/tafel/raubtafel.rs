@@ -86,7 +86,7 @@ impl Raubentwurf {
 /// Whoever carries a spear, and those who could take one out of the store.
 pub(super) fn unsere_spiesse(welt: &Welt) -> u16 {
     let traegt = welt.dorf().filter(|m| m.waffe && m.tauglich()).count();
-    (traegt + welt.aufgebot().len().min(welt.freie_waffen() as usize)) as u16
+    (traegt + welt.aufgebotszahlen().0.min(welt.freie_waffen() as usize)) as u16
 }
 fn kraeftewort(sie: u16, wir: u16) -> String {
     let s = match sie {

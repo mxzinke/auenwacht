@@ -42,7 +42,7 @@ fn lauf(saat: u64, tag: u32) -> (String, [f32; 5]) {
     let mut rotten = vec![];
     for k in 0..da / 4 {
         let zahl = (da - 10 * k).min(10);
-        if zahl >= 4 && 10 * k < da && w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: zahl as u8 })).is_ok() {
+        if zahl >= 4 && 10 * k < da && w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: zahl as u8, zwang: u8::MAX })).is_ok() {
             rotten.push(w.unsere_rotten().last().unwrap().id);
         }
     }

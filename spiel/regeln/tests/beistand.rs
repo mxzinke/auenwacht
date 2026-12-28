@@ -60,7 +60,7 @@ fn helfer_kommen_vor_dem_feind() {
 #[test]
 fn wir_stehen_ihnen_bei() {
     let mut w = land(2);
-    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 8 })).unwrap();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 8, zwang: u8::MAX })).unwrap();
     let r = w.unsere_rotten().last().unwrap().id;
     assert!(bis(&mut w, 0.6, |w| w.rotte(r).unwrap().stand == Stand::Bereit));
     let dort = w.herrschaften.liste[1].platz.mitte();
@@ -99,7 +99,7 @@ fn ein_weiler_schliesst_sich_an() {
         w.land.orte.weiler.push(orte::Weiler { name: "Dreihöfe".into(), gebiet: g, platz: hof, hoefe: vec![] });
         let mut raub = 0;
         if da {
-            w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 10 })).unwrap();
+            w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 10, zwang: u8::MAX })).unwrap();
             let r = w.unsere_rotten().last().unwrap().id;
             assert!(bis(&mut w, 0.6, |w| w.rotte(r).unwrap().stand == Stand::Bereit));
             w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Boden([platz[0] + 5., platz[1] + 8.])))).unwrap();

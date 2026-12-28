@@ -50,7 +50,7 @@ impl Tafel {
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
                 (welt.leumund().vor_allem(), welt.hausfrage().map(|f| f.paar), welt.burgturm().is_some_and(|t| t.1 >= 1.)).hash(h);
                 klatschstempel(welt, h);
-                welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len(), x.trauer > 0.1, x.koffer, x.hat_genug(), x.kind.is_some()).hash(h));
+                welt.haushalte.iter().for_each(|x| beliebt::familie(x, h));
                 (b.lehre, welt.bestohlen(id).map(|x| (x.ware as u8, x.menge)), welt.unbewaffnet(b), rat::auf_dem_weg(welt), welt.bestellt, welt.taler, welt.stunde() as i32)
                     .hash(h);
                 (
@@ -71,7 +71,9 @@ impl Tafel {
                 wehrtafel::raeuberstempel(welt, m, h);
                 welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
                 (2, id, (m.arbeit, welt.traegt_kind(m), welt.liegt_im_sterben(m)), m.krank, m.traegt, m.fest, format!("{:?}{:?}", m.haltung, s.modus)).hash(h);
-                welt.haushalt(m.haushalt).map(|x| ((x.laune * 10.) as i32, x.gruende.len(), x.haus, x.trauer > 0.1, x.koffer, x.hat_genug())).hash(h);
+                if let Some(f) = welt.haushalt(m.haushalt) {
+                    beliebt::familie(f, h);
+                }
                 (m.posten.is_some(), welt.tag(), m.arbeit.and_then(|a| welt.bau(a)).map(|b| (b.lehre, b.lager[Ware::Waffen]))).hash(h);
             }),
             Wahl::Ader(i) => stempel(|h| (3, i, welt.adern[i].auftrag, welt.adern[i].wissen as u8, welt.adern[i].menge / 10).hash(h)),

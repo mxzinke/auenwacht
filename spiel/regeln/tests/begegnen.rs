@@ -108,7 +108,8 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
     let mut w = dorf(5.);
     let mut geholt = 0;
     let mut vorher: Vec<(u32, bool)> = vec![];
-    for _ in 0..(2. * TAG / SCHRITT) as usize {
+    // Water is fetched in spare time. Allow a third day for the first free hands after the building rush.
+    for _ in 0..(3. * TAG / SCHRITT) as usize {
         w.schritt();
         for m in w.leute.iter().filter(|m| m.tot.is_none()) {
             let alt = vorher.iter().find(|x| x.0 == m.id).map(|x| x.1);

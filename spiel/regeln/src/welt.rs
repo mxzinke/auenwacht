@@ -72,6 +72,9 @@ pub struct Haushalt {
     pub abgewiesen: f32,
     pub trauer: f32,
     pub koffer: bool,
+    /// Once the first has left, the others follow even if the mood turns.
+    #[serde(default)]
+    pub zieht_fort: bool,
     /// The day the suitcase was packed, counted from one.
     #[serde(default)]
     pub gepackt: u32,

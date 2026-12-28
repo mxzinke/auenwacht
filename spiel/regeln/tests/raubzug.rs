@@ -24,7 +24,7 @@ fn trupp(w: &mut Welt, zahl: u8) -> u32 {
     while w.stunde() < 7. {
         w.schritt();
     }
-    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl })).unwrap();
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl, zwang: u8::MAX })).unwrap();
     let r = w.unsere_rotten().last().unwrap().id;
     assert!(bis(w, 300., |w| w.rotte(r).unwrap().stand == Stand::Bereit));
     r

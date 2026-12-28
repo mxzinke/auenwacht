@@ -36,7 +36,7 @@ pub(crate) struct Fuehrung {
     /// The signs over them on the screen: where the tip is, how large, whose.
     pub marken: Vec<(Vector2, f32, u32)>,
     /// Weapons in store and people who would come, looked up now and then.
-    vorrat: (u16, usize, usize),
+    vorrat: (u16, usize, usize, bool),
 }
 impl Fuehrung {
     pub fn zahl(&self) -> u8 {
@@ -228,8 +228,8 @@ impl Spiel {
                 self.fuehrung.zahl = self.fuehrung.zahl().saturating_add_signed(n).clamp(KLEINSTE as u8, GROESSTE as u8);
                 Ok(())
             }
-            Rottenwunsch::Stell(art) => {
-                let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: self.fuehrung.zahl() }));
+            Rottenwunsch::Stell(art, zwang) => {
+                let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: self.fuehrung.zahl(), zwang }));
                 if geht.is_ok() {
                     // The new one is the one meant next.
                     self.fuehrung.wahl = self.welt.unsere_rotten().map(|r| r.id).max().into_iter().collect();
@@ -239,7 +239,8 @@ impl Spiel {
             Rottenwunsch::Heim => self.jeder(|r| r.im_dienst(), Rottenbefehl::Zurueck),
             Rottenwunsch::Loese => self.jeder(|r| r.art != Truppenart::Wache, Rottenbefehl::Aufloesen),
         };
-        self.fuehrung.vorrat = (self.welt.freie_waffen(), self.welt.aufgebot().len(), self.welt.freiwillige());
+        let (da, gern) = self.welt.aufgebotszahlen();
+        self.fuehrung.vorrat = (self.welt.freie_waffen(), da, gern, self.welt.alle_wehren_sich());
         match geht {
             Ok(()) => "knopf",
             Err(n) => {
@@ -303,8 +304,9 @@ impl Spiel {
                 // Whether one gets there is asked of the whole map: a few times a second is enough, the ring follows the mouse anyway.
                 self.fuehrung.ziel = self.ziele(t);
             }
-            if self.bildzahl.is_multiple_of(20) || self.fuehrung.vorrat == (0, 0, 0) {
-                self.fuehrung.vorrat = (self.welt.freie_waffen(), self.welt.aufgebot().len(), self.welt.freiwillige());
+            if self.bildzahl.is_multiple_of(20) || self.fuehrung.vorrat == (0, 0, 0, false) {
+                let (da, gern) = self.welt.aufgebotszahlen();
+                self.fuehrung.vorrat = (self.welt.freie_waffen(), da, gern, self.welt.alle_wehren_sich());
             }
         } else {
             let f = &mut self.fuehrung;
@@ -318,7 +320,7 @@ impl Spiel {
     pub(crate) fn heer_zeigen(&self, t: &mut Teile) {
         let f = &self.fuehrung;
         let da = self.modus == Modus::Heer && self.blatt.is_none() && self.bilder.is_none();
-        let stand = da.then(|| tafel::Heerstand { wahl: &f.wahl, zahl: f.zahl(), waffen: f.vorrat.0, leute: f.vorrat.1, freiwillig: f.vorrat.2 });
+        let stand = da.then(|| tafel::Heerstand { wahl: &f.wahl, zahl: f.zahl(), waffen: f.vorrat.0, leute: f.vorrat.1, freiwillig: f.vorrat.2, gefahr: f.vorrat.3 });
         t.tafel.rottenleiste(&self.welt, stand);
         t.tafel.ziehrahmen(f.rahmen.filter(|a| da && a.distance_to(self.maus) > 8.).map(|a| Rect2::new(a, Vector2::ZERO).expand(self.maus)));
     }

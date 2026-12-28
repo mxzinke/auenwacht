@@ -80,7 +80,7 @@ impl Welt {
             self.herren.auftrag.as_ref().map_or(0, |a| if let Ziel::Waren(x, _) = a.ziel { if x == w { a.menge().saturating_sub(a.gebracht) } else { 0 } } else { 0 });
         // Where the tax is too high some of it never gets to the stall.
         let ueber = self.bestand(w).saturating_sub((n + versprochen) as u32) as f32;
-        let versteckt = ueber * (1. - crate::steuer::ehrlich(self.steuer.gefuehlt));
+        let versteckt = ueber * (1. - self.zahlt_im_schnitt(0.));
         Some(n + versprochen + versteckt as u16)
     }
     /// The list for the next wagon: `bestellt` in all, `amt` the part of it the chest pays.

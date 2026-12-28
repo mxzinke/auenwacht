@@ -158,7 +158,7 @@ impl Welt {
             Truppenart::Landsturm => 0.55,
         };
         match r.seite {
-            Seite::Wir => art,
+            Seite::Wir => art - Self::unwillig(r.zwang),
             Seite::Herr(h) => art - 0.15 + 0.25 * self.herrschaft(h).map_or(0.5, |h| h.wesen.wagemut),
         }
     }

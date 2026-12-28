@@ -219,6 +219,8 @@ fn der_markt_laeuft_von_allein() {
     let laeuft = |sperre: bool| {
         let mut w = Welt::neu(2);
         let mut s = spieler::Suche::default();
+        // Give both villages a surplus before the first wagon. The day of the first shearing depends on the workers' mood.
+        hinein(&mut w, Ware::Wolle, 12);
         if sperre {
             Ware::ALLE.into_iter().for_each(|x| w.befehl(Befehl::Sperre(x, true)).unwrap());
         }

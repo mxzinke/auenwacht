@@ -55,13 +55,14 @@ impl Tafel {
         self.widerruf.knoten.set_visible(self.zug.knoten.get_child_count() == 0);
     }
     pub(super) fn rang(&mut self, welt: &Welt) {
-        let koepfe = welt.einwohner();
+        let dorf = welt.dorfstand();
+        let koepfe = dorf.einwohner;
         let bed = welt.bedingungen();
         // All ticks are green, and still nothing happens: the feast is in the evening.
         let aufstieg = welt.rang_steht_an().map(|h| ((welt.stunde() + h) / 24.) as u32);
         let st = stempel(|h| {
             (welt.geschichte.frei > 0).hash(h);
-            (koepfe, welt.rang as u8, beliebt::gunststempel(welt), welt.ortsname(), warum::zuzugstempel(welt)).hash(h);
+            (koepfe, welt.rang as u8, beliebt::gunststempel(&dorf), welt.ortsname(), warum::zuzugstempel(welt)).hash(h);
             bed.iter().for_each(|b| ((b.ist / b.soll * 40.) as i32).hash(h));
             aufstieg.hash(h);
         });
@@ -90,7 +91,7 @@ impl Tafel {
             };
             k.add_child(&w.leutezahl(welt, &zahl, &wort));
             s.add_child(&k);
-            let mut zweite = w.gunst(welt, eng);
+            let mut zweite = w.gunst(dorf, eng);
             s.add_child(&zweite);
             if aufstieg.is_some() || bed.iter().any(|b| b.was != "leute") {
                 let mut k = w.zeile(8);

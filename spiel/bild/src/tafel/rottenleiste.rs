@@ -9,7 +9,7 @@ pub enum Rottenwunsch {
     Waehle(u32),
     /// One more or one fewer for the next.
     Zahl(i8),
-    Stell(Truppenart),
+    Stell(Truppenart, u8),
     Heim,
     Loese,
 }
@@ -30,6 +30,7 @@ pub struct Heerstand<'a> {
     pub waffen: u16,
     pub leute: usize,
     pub freiwillig: usize,
+    pub gefahr: bool,
 }
 fn artwort(a: Truppenart) -> &'static str {
     match a {
@@ -89,7 +90,7 @@ impl Tafel {
         let w = self.werk.clone();
         let st = stempel(|h| {
             let Some(s) = s else { return };
-            (s.wahl, s.zahl, s.waffen, s.leute, s.freiwillig).hash(h);
+            (s.wahl, s.zahl, s.waffen, s.leute, s.freiwillig, s.gefahr).hash(h);
             welt.unsere_rotten().for_each(|r| (r.id, r.leute.len(), r.start, r.stand as u8, (r.herz * 14.) as i32, r.im_dienst()).hash(h));
         });
         self.trupp.setze(st | 1, || {
@@ -127,7 +128,11 @@ impl Tafel {
                 bild("knopf", "leute"),
                 &format!("{}/{}", s.freiwillig, s.leute),
                 s.leute < zahl,
-                "Freiwillige von allen, die du rufen kannst. Wer mitgeht, fehlt bei der Arbeit.",
+                if s.gefahr {
+                    "Freiwillige von allen, die du rufen kannst. Wer nur bei Gefahr hilft, geht danach heim."
+                } else {
+                    "Freiwillige von allen, die du rufen kannst. Wer mitgeht, fehlt bei der Arbeit."
+                },
             ));
             n.add_child(&w.vorrat_an(bild("ware", "waffen"), &s.waffen.to_string(), (s.waffen as usize) < zahl, "So viele Waffen liegen im Lager."));
             wie_viele.add_child(&n);
@@ -138,15 +143,17 @@ impl Tafel {
                 (Truppenart::Landsturm, "Den Landsturm mit Gabeln und Flegeln rufen. Du brauchst keine Waffen aus dem Lager."),
             ] {
                 let fehlt = s.leute < zahl || art != Truppenart::Landsturm && (s.waffen as usize) < zahl;
-                let zwang = zahl.saturating_sub(s.freiwillig);
+                let zwang = if s.gefahr { 0 } else { zahl.saturating_sub(s.freiwillig) };
                 let mut hinweis = wort.to_string();
-                if !fehlt && zwang > 0 {
+                if !fehlt && s.gefahr && zahl > s.freiwillig {
+                    hinweis.push_str(" Wer nur bei Gefahr hilft, geht danach heim.");
+                } else if !fehlt && zwang > 0 {
                     let wen = if zwang == 1 { "eine Person".into() } else { format!("{zwang} Leute") };
                     hinweis.push_str(&format!(" Du zwingst {wen} zum Dienst. Das nehmen dir die Familien übel. Die Rotte verliert schneller den Mut."));
                 } else if art == Truppenart::Landsturm {
                     hinweis.push_str(" Der Landsturm verliert schnell den Mut.");
                 }
-                let mut b = w.knopf(wappen::zeichen(truppenzeichen(art), 58.), 58., false, &hinweis, Wunsch::Rotte(Rottenwunsch::Stell(art)));
+                let mut b = w.knopf(wappen::zeichen(truppenzeichen(art), 58.), 58., false, &hinweis, Wunsch::Rotte(Rottenwunsch::Stell(art, zwang as u8)));
                 if fehlt {
                     w.matt(&mut b);
                 } else if zwang > 0 {

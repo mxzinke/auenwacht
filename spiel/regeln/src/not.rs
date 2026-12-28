@@ -261,7 +261,7 @@ impl Welt {
     }
     /// Children without parents do not stay alone: the neighbours take them in.
     fn waisen(&mut self) {
-        let allein: Vec<u32> = self.haushalte.iter().map(|h| h.id).filter(|&h| self.nur_kinder(h)).collect();
+        let allein: Vec<u32> = self.haushalte.iter().filter(|h| !h.zieht_fort).map(|h| h.id).filter(|&h| self.nur_kinder(h)).collect();
         for h in allein {
             let ort = self.bau(self.heim(h)).map_or([0.; 2], |b| b.ort);
             let neu = self
@@ -320,6 +320,10 @@ impl Welt {
             let v: Vec<u32> = self.haushalte.iter().zip(vorher).filter(|(h, alt)| h.hunger > *alt).map(|(h, _)| h.id).collect();
             self.mangel_melden(Brot, &v);
             self.launen();
+            for h in &mut self.haushalte {
+                let ziel = h.gruende.iter().map(|g| g.1).sum::<f32>();
+                h.laune = (h.laune + (ziel - h.laune) * 0.6).clamp(-1., 1.);
+            }
             self.verdruss();
         }
     }
@@ -510,8 +514,12 @@ impl Welt {
         let unmut = self.geht_aus_unmut(&self.haushalte[i]);
         if (not >= FOLGEN[1] || flieht || unmut || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
             (self.haushalte[i].koffer, self.haushalte[i].gepackt) = (true, heute);
+            let ids: Vec<_> = self.dorf().filter(|m| m.haushalt == id && m.rotte.is_some()).map(|m| m.id).collect();
+            if !ids.is_empty() {
+                self.entlasse(&ids);
+            }
             self.melde(Was::Koffer(name), ort);
-        } else if gut && koffer && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) && !self.haushalte[i].hat_genug() {
+        } else if gut && koffer && !self.haushalte[i].zieht_fort && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) && !self.haushalte[i].hat_genug() {
             self.haushalte[i].koffer = false;
             self.melde(Was::Bleibt(name), ort);
         }
@@ -549,6 +557,7 @@ impl Welt {
             self.melde(Was::Mangel(w, v.len() as u32), ort);
         }
     }
+    /// Refresh the reasons for the display. Only supper advances the mood.
     pub(crate) fn launen(&mut self) {
         let leute = self.einwohner();
         // The bigger the village, the more they expect.
@@ -648,8 +657,6 @@ impl Welt {
                 g.push(w(Grund::Strasse, 1.));
             }
             g.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
-            let ziel: f32 = g.iter().map(|x| x.1).sum();
-            h.laune = (h.laune + (ziel - h.laune) * 0.6).clamp(-1., 1.);
             h.gruende = g;
         }
     }
@@ -1070,16 +1077,27 @@ impl Welt {
         let wort: Vec<u32> = self.bitten.iter().filter(|b| b.was == crate::wunsch::Anliegen::Dach && b.stand == crate::wunsch::Stand::Versprochen).map(|b| b.haushalt).collect();
         for haus in leer {
             let Some(i) = (0..self.haushalte.len())
-                .filter(|&i| self.haushalte[i].haus.is_none() && !self.haushalte[i].koffer && !self.nur_kinder(self.haushalte[i].id))
+                .filter(|&i| self.haushalte[i].sucht_dach() && !self.nur_kinder(self.haushalte[i].id))
                 .min_by_key(|&i| (self.vergeben_an(haus) != Some(self.haushalte[i].id), !wort.contains(&self.haushalte[i].id), self.haushalte[i].seit))
             else {
                 break;
             };
             let h = &mut self.haushalte[i];
+            if h.koffer && h.hat_genug() {
+                let druck = h.gruende.iter().find(|g| g.0 == Grund::KeinDach).map_or(0., |g| g.1);
+                h.laune = (h.laune + Grund::Dach.wiegt(1.) - druck).min(1.);
+                if !h.hat_genug() && h.hunger.max(h.kalt) < 1. && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) {
+                    self.haushalte[i].koffer = false;
+                    self.haushalte[i].verdrossen = 0;
+                    self.melde(Was::Bleibt(self.haushalte[i].name.clone()), self.bau(haus).unwrap().tuer());
+                }
+            }
+            let h = &mut self.haushalte[i];
             h.haus = Some(haus);
             h.glut = h.glut.max(0.5);
             let (id, name) = (h.id, h.name.clone());
             self.umzug(id);
+            self.launen();
             // Those from the road were announced when they came.
             if self.haushalt(id).is_some_and(|h| h.seit < self.tag()) || self.tag() == 0 {
                 let ort = self.bau(haus).unwrap().tuer();
@@ -1098,6 +1116,9 @@ impl Welt {
     }
     /// The last of a family has left the valley on their own feet.
     pub(crate) fn weggezogen(&mut self, h: u32) {
+        if let Some(f) = self.haushalte.iter_mut().find(|f| f.id == h && f.koffer) {
+            f.zieht_fort = true;
+        }
         if self.leute.iter().any(|m| m.haushalt == h && m.tot.is_none()) {
             return;
         }
@@ -1188,7 +1209,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() && !self.steuer_verleidet(h) && !h.hat_genug() || self.nacht() || h.gepackt > self.tag() {
+        if !h.zieht_fort && h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() && !self.steuer_verleidet(h) && !h.hat_genug() || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();
@@ -1406,4 +1427,63 @@ fn nach_dem_schwatz_steht_er_wieder_vor_seiner_arbeit() {
     let mut p = VecDeque::from([Tun::Geh([17., 12.]), Tun::Schau([16., 12.]), Tun::Tu(Haltung::Brechen, 78., Wirkung::Brocken(id))]);
     w.arbeitspause(&m, w.bau(id).unwrap(), &mut p);
     assert!(matches!(p.make_contiguous(), [Tun::Geh(_), Tun::Tu(Haltung::Reden | Haltung::Stehen, _, Wirkung::Nichts), Tun::Schau(_), Tun::Tu(Haltung::Brechen, ..)]), "{p:?}");
+}
+
+#[cfg(test)]
+mod unmut_proben {
+    use super::*;
+    use crate::{
+        Befehl,
+        herrschaft::rotte::{Rottenbefehl, Truppenart},
+    };
+    fn gepackt() -> (Welt, u32) {
+        let mut w = Welt::neu(3);
+        w.ohne_vorfaelle = true;
+        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 4, zwang: 4 })).unwrap();
+        let id = w.wer(w.unsere_rotten().next().unwrap().leute[0]).unwrap().haushalt;
+        let h = w.haushalte.iter_mut().find(|h| h.id == id).unwrap();
+        h.verdrossen = 5;
+        h.laune = -0.7;
+        w.folge(id);
+        assert!(w.haushalt(id).unwrap().koffer);
+        (w, id)
+    }
+    #[test]
+    fn die_ganze_familie_geht_auch_aus_der_rotte() {
+        let (mut w, id) = gepackt();
+        assert!(w.dorf().filter(|m| m.haushalt == id).all(|m| m.rotte.is_none()));
+        let name = w.haushalt(id).unwrap().name.clone();
+        let ende = w.tag() + 4;
+        while w.tag() < ende && w.haushalt(id).is_some() {
+            if let Some(h) = w.haushalte.iter_mut().find(|h| h.id == id) {
+                (h.versprechen, h.hunger, h.kalt, h.dank) = (-1., 0., 0., -1.);
+            }
+            w.schritt();
+        }
+        assert!(w.haushalt(id).is_none() && w.dorf().all(|m| m.haushalt != id));
+        assert!(w.meldungen.iter().any(|m| matches!(&m.was,Was::Wegzug(n) if *n==name)));
+    }
+    #[test]
+    fn rechtzeitig_versoehnt_packt_wieder_aus() {
+        let (mut w, id) = gepackt();
+        w.haushalte.iter_mut().find(|h| h.id == id).unwrap().laune = 0.1;
+        w.folge(id);
+        assert!(!w.haushalt(id).unwrap().koffer);
+        assert!(w.meldungen.iter().any(|m| matches!(m.was, Was::Bleibt(_))));
+    }
+    #[test]
+    fn ein_dach_trotz_koffer() {
+        let mut w = Welt::neu(3);
+        let h = &mut w.haushalte[0];
+        let id = h.id;
+        h.haus = None;
+        h.koffer = true;
+        h.laune = -0.3;
+        h.verdrossen = 5;
+        h.gruende = vec![(Grund::KeinDach, -0.48)];
+        w.stelle_hin(Wohnhaus, [20., 20.], 0.);
+        w.einziehen();
+        let h = w.haushalt(id).unwrap();
+        assert!(h.haus.is_some() && !h.koffer);
+    }
 }

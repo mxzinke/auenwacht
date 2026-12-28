@@ -117,7 +117,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 }
                 v
             })],
-            format!("Jeder Abend ohne Essen zählt einen Tag Hunger, ein sattes Abendessen nimmt {ERHOLT:.0} wieder weg. Kranke arbeiten nicht. Sind Hunger und Kälte unter einem Tag, werden alle gesund, und die Koffer werden wieder ausgepackt."),
+            format!("Jeder Abend ohne Essen zählt einen Tag Hunger, ein sattes Abendessen nimmt {ERHOLT:.0} wieder weg. Kranke arbeiten nicht. Sind Hunger und Kälte unter einem Tag, werden alle gesund. Wer nur deshalb fortwollte, packt wieder aus."),
             "Als ich neulich zwei Tage krank im Bett lag, ging im Dorf alles ein wenig besser als sonst.",
         ),
         T::Laune => {
@@ -129,7 +129,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                     reihe("Drückt", gruende(&[(Hunger, 1.), (Kalt, 1.), (Trauer, 1.), (Wortbruch, -1.), (Groll, -1.), (KeinDach, 2.), (Angst, 1.), (Zank, 1.), (Abgewiesen, 1.), (Allein, 2.), (Matsch, 1.), (KeinSold, 1.), (KeinBier, 1.), (KeinTuch, 1.), (Eintoenig, 1.)])),
                     reihe("Schönes Dorf", vec![t(T::Vorhaben), b(Art::Stadtkirche), t(T::Meister)]),
                 ],
-                format!("Jede Familie zählt zusammen, was sie freut und ärgert. Ab {} von 1 gilt sie als froh. Frohe Leute arbeiten schneller, locken neue Familien an und zählen für den nächsten Rang. Wer dich mag, zahlt ehrlich Steuern und meldet sich freiwillig zum Dienst.", komma(FROH)),
+                format!("Jede Familie zählt zusammen, was sie freut und ärgert. Bei mehr als {:.0} von 100 Punkten gilt sie als froh. Frohe Leute arbeiten schneller, locken neue Familien an und zählen für den nächsten Rang. Wer dich mag, zahlt ehrlich Steuern und meldet sich freiwillig zum Dienst.", regeln::beliebt::punkte(FROH)),
                 "Ich bin eigentlich immer guter Dinge, auch wenn man mir’s seit Jahren nicht mehr ansieht.",
             )
         }
@@ -262,7 +262,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Zu Fuß", vec![Bild(z("knopf", "schuh"), String::new(), "Jemand geht von Tür zu Tür"), wort(format!("jedes Haus alle {STEUERTAGE} Tage")), Pfeil, b(Art::Burg)]),
                 reihe("Rücklage", vec![b(Art::Burg), taler(RUECKLAGE), wort("bleiben am Anfang immer liegen")]),
             ],
-            "Jede Familie verdient ihr eigenes Geld mit Arbeit und mit dem, was wir verkaufen, und gibt es auf dem Markt wieder aus. Dein Anteil zählt erst, wenn er in der Burg ankommt, und das wissen leider auch die Räuber. Ist die Steuer sehr hoch, verstecken die Leute ihre Waren und packen irgendwann die Koffer. Fehlt jemandem das Geld für Essen oder Holz, hilft deine Truhe aus.".into(),
+            "Jede Familie verdient ihr eigenes Geld mit Arbeit und mit dem, was wir verkaufen, und gibt es auf dem Markt wieder aus. Dein Anteil zählt erst, wenn er in der Burg ankommt, und das wissen leider auch die Räuber. Für die Stimmung zählt morgens der höchste Satz seit dem letzten Morgen. Unzufriedene Familien verstecken Geld und Waren. Fehlt jemandem das Geld für Essen oder Holz, hilft deine Truhe aus.".into(),
             "Darf ich beim Zählen helfen? Ich pass auch auf, dass kein Taler unter den Tisch rollt, und wenn doch, such ich ihn gern.",
         ),
         T::Markttag => (

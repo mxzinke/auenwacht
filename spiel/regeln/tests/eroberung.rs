@@ -38,7 +38,7 @@ fn heer(saat: u64, rotten: &[(Truppenart, u8)], spiesse: u16, mauer: u8, strich:
     }
     let mut ids = vec![];
     for &(art, zahl) in rotten {
-        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl })).unwrap();
+        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl, zwang: u8::MAX })).unwrap();
         ids.push(w.unsere_rotten().last().unwrap().id);
     }
     assert!(bis(&mut w, 0.6, |w| ids.iter().all(|&r| w.rotte(r).unwrap().stand == Stand::Bereit)), "sie holen ihre Spieße nicht");

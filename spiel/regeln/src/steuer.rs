@@ -65,6 +65,9 @@ pub struct Steuer {
     /// Per cent of everything earned and everything traded, and what it feels like: people get used to it over days.
     pub satz: u8,
     pub gefuehlt: f32,
+    /// Highest rate since the last morning, including the rate before the first change.
+    #[serde(default)]
+    pub spitze: u8,
     /// Below this the chest buys nothing by itself.
     pub ruecklage: i32,
     /// Goods the player keeps from every dealer.
@@ -86,7 +89,9 @@ pub struct Steuer {
     pub sammler: Vec<Sammler>,
     /// The day of the last round, counted from one.
     pub runde: u32,
-    /// Pennies the tax was reckoned on, day by day, at the door and at the stall.
+    /// Gross pennies before concealment, separately for households and foreign trade.
+    /// Old saves only recorded what was declared. Start a fresh forecast for those.
+    #[serde(default, rename = "brutto")]
     tage: VecDeque<[i32; 2]>,
     tag: u32,
     /// Pennies that came into the valley and left it. None in a save from before anybody had a purse.
@@ -103,6 +108,7 @@ impl Default for Steuer {
         Self {
             satz: ZEHNT,
             gefuehlt: ZEHNT as f32,
+            spitze: ZEHNT,
             ruecklage: RUECKLAGE,
             gesperrt: [false; WAREN],
             kasten: 0,
@@ -134,12 +140,7 @@ pub struct Vorschau {
 /// Less than the tithe makes glad, a little more is grumbled at, much more is not borne.
 pub fn steuerlaune(satz: f32) -> f32 {
     let x = (satz - ZEHNT as f32) / 10.;
-    if x <= 0. { -0.15 * x } else { -0.1 * x - 0.055 * x * x }
-}
-/// How much of what they earn and trade people still show. The rest goes behind the oven.
-pub fn ehrlich(satz: f32) -> f32 {
-    let x = ((satz - 15.) / 35.).clamp(0., 1.);
-    1. - 0.75 * x.powf(1.3)
+    if x <= 0. { -0.15 * x } else { -0.1 * x - 0.085 * x * x }
 }
 fn anteil(pfennig: i32, satz: u8) -> i32 {
     (pfennig as i64 * satz as i64 / 100) as i32
@@ -223,20 +224,23 @@ impl Welt {
     }
     // The levers
     pub(crate) fn steuersatz(&mut self, satz: u8) {
-        self.steuer.satz = satz.min(HOECHSTSATZ);
+        let s = &mut self.steuer;
+        s.spitze = s.spitze.max(s.satz).max(satz.min(HOECHSTSATZ));
+        s.satz = satz.min(HOECHSTSATZ);
+    }
+    /// Gross amounts used for the slider, including trade that needs no collector.
+    pub fn steuerbasis(&self) -> (usize, i64, i64) {
+        let tage = &self.steuer.tage;
+        (tage.len(), tage.iter().map(|t| t[0] as i64).sum(), tage.iter().map(|t| t[1] as i64).sum())
     }
     /// What this rate will bring a day, and what people will say.
     pub fn steuer_vorschau(&self, satz: u8) -> Vorschau {
         let satz = satz.min(HOECHSTSATZ);
         let s = &self.steuer;
-        let summe: i64 = s.tage.iter().map(|t| t[0] as i64 + t[1] as i64).sum();
-        // Before anything is written down: what so many heads earn and spend.
-        let am_tag =
-            if s.tage.len() > STEUERTAGE as usize { summe as f32 / (s.tage.len() - 1).max(1) as f32 / ehrlich(s.gefuehlt) } else { 2. * (LEBEN * self.einwohner() as i32) as f32 };
-        // Who is annoyed by the tax shows less of it, on top of everything else.
-        let jetzt = if s.tage.len() > STEUERTAGE as usize { self.zahlt_im_schnitt(0.).max(0.05) } else { 1. };
-        let wille = self.zahlt_im_schnitt(steuerlaune(satz as f32) - steuerlaune(s.gefuehlt)) / jetzt;
-        Vorschau { taler: am_tag * wille * ehrlich(satz as f32) * satz as f32 / 100. / PFENNIG as f32, laune: steuerlaune(satz as f32) }
+        let wille = self.zahlt_im_schnitt(steuerlaune(satz as f32) - steuerlaune(s.gefuehlt));
+        let (tage, heim, handel) = self.steuerbasis();
+        let am_tag = if tage > STEUERTAGE as usize { (heim as f32 * wille + handel as f32) / (tage - 1) as f32 } else { 2. * (LEBEN * self.einwohner() as i32) as f32 * wille };
+        Vorschau { taler: am_tag * satz as f32 / 100. / PFENNIG as f32, laune: steuerlaune(satz as f32) }
     }
     /// Thalers all families have together.
     pub fn volksvermoegen(&self) -> i32 {
@@ -274,7 +278,11 @@ impl Welt {
     }
     pub(crate) fn steuer_stunde(&mut self, h: u32) {
         match h {
-            6 => self.steuer.gefuehlt += (self.steuer.satz as f32 - self.steuer.gefuehlt) * GEWOEHNT,
+            6 => {
+                let s = &mut self.steuer;
+                s.gefuehlt += (s.spitze.max(s.satz) as f32 - s.gefuehlt) * GEWOEHNT;
+                s.spitze = s.satz;
+            }
             18 => self.tagesgeld(),
             // Whatever is still at somebody's belt or on the square is brought in before the lights go out.
             21 if !self.alarm() => {
@@ -287,17 +295,16 @@ impl Welt {
     /// The market closes: what everybody has bought today of everybody else, and what the box pays for the work.
     fn tagesgeld(&mut self) {
         let (koepfe, teile) = self.koepfe_und_haende();
-        let offen = ehrlich(self.steuer.gefuehlt);
         let (mut handel, mut gezeigt) = (0, 0);
         for h in &mut self.haushalte {
             let n = koepfe.get(&h.id).copied().unwrap_or(0).max(1);
             let kauf = (n * LEBEN + h.beutel / WOHLLEBEN).min(h.beutel / HOECHSTENS);
             h.beutel -= kauf;
             handel += kauf;
-            gezeigt += mal(kauf, offen * h.zahlt());
+            gezeigt += mal(kauf, h.zahlt());
         }
         let abgabe = anteil(gezeigt, self.steuer.satz);
-        self.steuergrund(1, gezeigt);
+        self.steuergrund(0, handel);
         self.steuer.kasten += handel - abgabe;
         self.marktanteil(abgabe);
         let alle: i32 = koepfe.values().sum();
@@ -476,7 +483,7 @@ impl Welt {
     }
     /// At the door: what is due, as far as the purse bears it.
     pub(crate) fn einfordern(&mut self, sammler: u32, haushalt: u32) {
-        let (tag, satz, offen) = (self.tag() + 1, self.steuer.satz, ehrlich(self.steuer.gefuehlt));
+        let (tag, satz) = (self.tag() + 1, self.steuer.satz);
         let koepfe = self.dorf().filter(|m| m.haushalt == haushalt && m.tot.is_none()).count() as i32;
         let Some(i) = self.haushalte.iter().position(|h| h.id == haushalt) else { return };
         let Some(s) = self.steuer.sammler.iter_mut().find(|s| s.mensch == sammler) else { return };
@@ -485,7 +492,8 @@ impl Welt {
         if h.besteuert == tag {
             return;
         }
-        let gezeigt = mal(h.verdient, offen * h.zahlt());
+        let brutto = h.verdient;
+        let gezeigt = mal(brutto, h.zahlt());
         let wartet = tag < h.gestundet;
         let soll = anteil(gezeigt, satz) + if wartet { 0 } else { h.schuldet };
         let n = soll.min(h.beutel - NOTGROSCHEN * koepfe).max(0);
@@ -510,7 +518,7 @@ impl Welt {
                 h.schuldet /= 2;
             }
         }
-        self.steuergrund(0, gezeigt);
+        self.steuergrund(0, brutto);
     }
     /// A robber who gets hold of him has the purse.
     fn sammler_beraubt(&mut self) {
@@ -571,7 +579,7 @@ impl Welt {
     }
     /// The tax alone drives them out: so many days they have looked for something better.
     pub(crate) fn geht_wegen_steuer(&self, h: &Haushalt) -> bool {
-        self.steuer_verleidet(h) && self.haushalte.iter().filter(|x| x.koffer).count() < 1 + self.haushalte.len() / 15
+        self.steuer_verleidet(h) && self.haushalte.iter().filter(|x| x.koffer && x.gepackt >= self.tag()).count() < 1 + self.haushalte.len() / 15
     }
     /// Word gets round on the road: how many of those who would come still do.
     pub(crate) fn steuer_schreckt(&self) -> f32 {
@@ -580,3 +588,23 @@ impl Welt {
 }
 /// From this rate on families pack.
 const FLUCHT: f32 = 27.;
+
+#[test]
+fn groll_aendert_die_vorschau_auch_mit_vollen_buechern() {
+    let mut w = Welt::neu(3);
+    w.steuer.tage = vec![[10000, 0]; STEUERTAGE as usize + 1].into();
+    for h in &mut w.haushalte {
+        (h.laune, h.dank) = (0.5, 0.5);
+    }
+    let ganz = w.steuer_vorschau(ZEHNT).taler;
+    for h in &mut w.haushalte {
+        h.dank = -0.5;
+    }
+    assert!(ganz > 0. && w.steuer_vorschau(ZEHNT).taler <= ganz * 0.5);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(w.steuer.tage.len(), STEUERTAGE as usize + 1);
+    for h in &mut w.haushalte {
+        h.laune = -1.;
+    }
+    assert_eq!(w.steuer_vorschau(ZEHNT).taler, 0.);
+}
