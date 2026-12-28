@@ -12,6 +12,8 @@ use regeln::welt::{Grund, Tod, Was};
 use regeln::wunsch::Anliegen;
 use regeln::{Art, Ware, Welt};
 
+#[expect(dead_code, reason = "the panel in which the messenger speaks comes with the map")]
+pub mod bote;
 mod denkt;
 mod handel;
 mod handgriff;

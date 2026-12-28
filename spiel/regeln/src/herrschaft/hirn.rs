@@ -225,6 +225,8 @@ impl Welt {
             Seite::Wir => r.sammelplatz,
             Seite::Herr(h) => self.herrschaft(h).and_then(|h| h.dorf.bauten.first()).map_or(r.sammelplatz, |b| b.tuer()),
         };
+        // One way home for all of them.
+        r.weg = if abstand(mitte, r.platz) > super::heerweg::WEIT { self.fernweg(mitte, r.platz).unwrap_or_default() } else { vec![] };
         if let Some(x) = self.rotte_mut(id) {
             *x = r;
         }
@@ -529,7 +531,7 @@ impl Welt {
                 }
                 Seite::Wir => {
                     if abstand(m.ort, platz) > 1. {
-                        p.push_back(Tun::Renn(platz));
+                        p.push_back(Tun::Renn(self.heerstueck(&r, m, platz).unwrap_or(platz)));
                     }
                     p.push_back(tu(Haltung::Stehen, 1.));
                 }

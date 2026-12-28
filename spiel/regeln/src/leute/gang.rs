@@ -191,7 +191,7 @@ impl Welt {
         if weg.regen && !karre && !rennt && kind.is_none() && m.rolle == Rolle::Dorf {
             v *= 1.16;
         }
-        let trab = m.marschiert && !rennt && m.rotte.is_some();
+        let trab = m.marschiert && !rennt && (m.rotte.is_some() || m.bote.is_some());
         if trab {
             v *= if m.traegt.is_some() || m.treibt { crate::herrschaft::rotte::BELADEN } else { crate::herrschaft::rotte::MARSCH };
         }

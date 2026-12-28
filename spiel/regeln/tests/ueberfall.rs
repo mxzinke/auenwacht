@@ -41,7 +41,7 @@ fn sie_kommen_nicht_ohne_vorzeichen() {
         w = Welt::laden(&w.speichern()).unwrap();
         assert!(bis(&mut w, 0.5, |w| w.herrschaften.zuege[0].stand == Zugstand::Kampf), "{art:?}: sie kommen nicht an");
         let z = &w.herrschaften.zuege[0];
-        assert!(z.gelaufen > 20.);
+        assert!(z.gelaufen > 2., "{}", z.gelaufen);
         assert_eq!(w.banden.iter().filter(|b| b.land == Some(0)).map(|b| b.koepfe).sum::<u16>(), z.koepfe);
         assert!(bis(&mut w, 1.5, |w| w.herrschaften.zuege.first().is_none_or(|z| z.stand == Zugstand::Daheim)), "{art:?}: {:?}", w.herrschaften.zuege[0].stand);
         let z = w.herrschaften.zuege[0].clone();

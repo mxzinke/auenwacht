@@ -64,16 +64,20 @@ impl Welt {
         let p = heimlich + (1. - heimlich) * feld;
         let gunst = self.gunst_von(nr, Seite::Wir);
         let beute = (self.verlockung() * GREIFBAR).min(koepfe as f32 * LAST) * (1. + 0.8 * h.not());
+        // Who has been robbed the other day has hidden what is left and sleeps with one eye open.
+        let ruhig = if self.geschichte.ueberfaelle > 0 { ((self.tag() - self.geschichte.letzter_ueberfall) as f32 / 8.).min(1.) } else { 1. };
+        let beute = beute * (0.4 + 0.6 * ruhig);
         let mut hemmt = 10.
             + 7. * gunst.max(0.)
             + match h.wesen.ziel {
-                Trachten::Ruhe => 14.,
-                Trachten::Ansehen => 6.,
+                // Only for bread, or because of something he cannot forgive.
+                Trachten::Ruhe => 30.,
+                Trachten::Ansehen => 14.,
                 Trachten::Land => 0.,
                 Trachten::Taler => -3.,
             }
             - 8. * h.wesen.wagemut;
-        hemmt += self.herrschaften.bindung(nr, Seite::Wir) * 60. * h.wesen.wort;
+        hemmt += self.herrschaften.bindung(Seite::Herr(nr), Seite::Wir) * 60. * h.wesen.wort;
         let wert = p * beute + p * 6. * (-gunst).max(0.) - (1. - p) * koepfe as f32 * MANN * (1.4 - 0.8 * h.wesen.wagemut) - hemmt;
         let wunsch = if h.buch.vorrat_tage() < 6. { Beutewunsch::Vorraete } else { Beutewunsch::Alles };
         Some(Erwaegung { gegen: Seite::Wir, koepfe, tageszeit, wunsch, aussicht: feld, wert })

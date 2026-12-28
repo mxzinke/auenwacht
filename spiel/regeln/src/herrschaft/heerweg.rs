@@ -78,16 +78,19 @@ impl Welt {
     }
     /// The next bit of a long way for one of them, a little to the side of the others.
     pub(super) fn heerstueck(&self, r: &Rotte, m: &Mensch, platz: Ort) -> Option<Ort> {
-        let ende = *r.weg.last()?;
+        self.stueck_davon(&r.weg, m, platz)
+    }
+    pub(super) fn stueck_davon(&self, weg: &[Ort], m: &Mensch, platz: Ort) -> Option<Ort> {
+        let ende = *weg.last()?;
         if abstand(m.ort, platz) < 1.5 * VORAUS || abstand(ende, platz) > WEIT {
             return None;
         }
-        let k = naechster(&r.weg, m.ort).1;
-        let z = (k + (VORAUS / STUECK) as usize + 1).min(r.weg.len() - 1);
-        if abstand(r.weg[z], m.ort) < 8. {
+        let k = naechster(weg, m.ort).1;
+        let z = (k + (VORAUS / STUECK) as usize + 1).min(weg.len() - 1);
+        if abstand(weg[z], m.ort) < 8. {
             return None;
         }
-        let (a, o) = (r.weg[z - 1], r.weg[z]);
+        let (a, o) = (weg[z - 1], weg[z]);
         let (d, quer) = (abstand(a, o).max(0.1), (m.id % 3) as f32 - 1.);
         let q = [o[0] + quer * (o[1] - a[1]) / d, o[1] - quer * (o[0] - a[0]) / d];
         if self.karte.gut(q) { Some(q) } else { self.karte.nah(o).map(|f| self.land.ort(f)) }

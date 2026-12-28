@@ -8,6 +8,7 @@ mod baustelle;
 mod begegnen;
 mod belebt;
 mod bitten;
+mod boten;
 mod dorf;
 mod eis;
 mod fehde;

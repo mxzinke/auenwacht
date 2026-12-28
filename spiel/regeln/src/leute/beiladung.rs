@@ -21,7 +21,7 @@ impl Welt {
         if m.fuhre != Fuhre::Hand || m.rolle != Rolle::Dorf || m.wer == Wer::Kind || m.drin.is_some() || m.traegt.is_some() || m.festlast.is_some() || m.eimer || m.buendel {
             return;
         }
-        if abstand(m.ort, ziel) < LOHNT || !m.tauglich() || !self.arbeitszeit() || self.alarm() || self.ist_wache(m) || self.erzaehlt(m) {
+        if abstand(m.ort, ziel) < LOHNT || !m.tauglich() || !self.arbeitszeit() || self.alarm() || self.ist_wache(m) || m.bote.is_some() || self.erzaehlt(m) {
             return;
         }
         // Whoever has a trade is not slowed down by a trunk.
@@ -94,7 +94,9 @@ impl Welt {
     /// Far to go, and somebody idle stands nearly beside it: then it is his. True if he has it.
     /// In a Rotte everybody fetches the own spear.
     pub(super) fn gibt_weiter(&mut self, m: &Mensch, p: &mut Plan) -> bool {
-        let (Some(&Tun::Geh(ziel)), true) = (p.front(), m.arbeit.is_none() && m.rotte.is_none() && m.fuhre == Fuhre::Hand && m.rolle == Rolle::Dorf && m.traegt.is_none()) else {
+        let (Some(&Tun::Geh(ziel)), true) =
+            (p.front(), m.arbeit.is_none() && m.rotte.is_none() && m.bote.is_none() && m.fuhre == Fuhre::Hand && m.rolle == Rolle::Dorf && m.traegt.is_none())
+        else {
             return false;
         };
         let traegt = p.iter().find_map(|t| match t {
@@ -114,6 +116,7 @@ impl Welt {
                 && x.rolle == Rolle::Dorf
                 && x.arbeit.is_none()
                 && x.rotte.is_none()
+                && x.bote.is_none()
                 && x.fuhre == Fuhre::Hand
                 && x.tauglich()
                 && Self::rufbar(x)

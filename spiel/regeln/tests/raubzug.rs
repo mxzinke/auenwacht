@@ -144,8 +144,14 @@ fn eine_fackel_wird_nicht_vergessen() {
         let r = trupp(&mut w, 8);
         let p = Raubplan { brand, ..plan(&w, r, Art::Bauernhof, Tageszeit::Nacht, Beutewunsch::Alles) };
         w.befehl(Befehl::Raubzug(p)).unwrap();
-        assert!(bis(&mut w, 2200., |w| zug(w).stand == Zugstand::Daheim), "{:?}", zug(&w).stand);
-        let hof = w.fremder_bau(haus(&w, Art::Bauernhof)).unwrap().1.schaden;
+        // They mend it again within a day or two.
+        let mut hof = 0f32;
+        let hier = haus(&w, Art::Bauernhof);
+        let ende = bis(&mut w, 2200., |w| {
+            hof = hof.max(w.fremder_bau(hier).unwrap().1.schaden);
+            zug(w).stand == Zugstand::Daheim
+        });
+        assert!(ende, "{:?}", zug(&w).stand);
         (
             zug(&w).brand == Some(true),
             hof > 0.,

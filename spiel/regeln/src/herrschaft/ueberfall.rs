@@ -87,6 +87,7 @@ impl Welt {
                 let h = &mut self.herrschaften.liste[nr as usize];
                 z.koepfe = z.koepfe.min(h.buch.heer()).max(1);
                 h.buch.fort = z.koepfe;
+                self.wort_brechen(Seite::Herr(nr), Seite::Wir);
                 self.heer_zieht_aus(nr, z.koepfe);
                 (z.stand, z.seit) = (Zugstand::Marsch, self.zeit);
             }

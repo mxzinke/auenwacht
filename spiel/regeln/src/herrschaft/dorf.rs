@@ -231,6 +231,7 @@ impl Welt {
     pub(crate) fn doerfer_sekunde(&mut self) {
         self.fremde_braende();
         self.wege_merken(None);
+        self.boten_sekunde();
         for nr in 0..self.herrschaften.liste.len() {
             let h = &self.herrschaften.liste[nr];
             let (platz, da) = (h.platz.clone(), h.dorf.da);
@@ -343,6 +344,9 @@ impl Welt {
         let mut p = VecDeque::new();
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         if m.auswaerts {
+            if self.bote_plan(m, &mut p) {
+                return p;
+            }
             // Done what he was sent for, and out of sight.
             m.fort = true;
             return p;

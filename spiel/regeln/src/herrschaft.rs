@@ -2,6 +2,7 @@
 //! Far away a village is a page of numbers, written once a day. Near us it is made of the same houses and people as ours.
 mod aufgebot;
 mod beute;
+pub mod boten;
 pub mod buch;
 pub mod dorf;
 pub mod gedaechtnis;
@@ -12,6 +13,7 @@ mod raubzug;
 pub mod rotte;
 pub mod sinn;
 mod ueberfall;
+pub mod vertrag;
 pub mod wesen;
 pub mod ziele;
 pub mod zug;
@@ -53,6 +55,12 @@ pub enum Kunde {
     Angriff(u16),
     Beraubt(i32),
     Abgewehrt(u16),
+    /// One of their messengers stands before the castle with this; one of ours is back, and they have said yes or no.
+    Bote(vertrag::Angebot),
+    Antwort(vertrag::Angebot, bool),
+    /// The tribute of this season, below zero if it was ours; and that we could not pay it.
+    Tribut(i32),
+    Zahlungslos,
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }
@@ -75,6 +83,9 @@ pub struct Herrschaft {
     /// Before this day he does nothing hostile.
     #[serde(default)]
     pub naechste_tat: u32,
+    /// And before this one he sends nobody to us.
+    #[serde(default)]
+    pub naechster_bote: u32,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -95,6 +106,8 @@ pub struct Herrschaften {
     naechste: u32,
     /// Who has done us wrong, and until which day nobody would blame us for taking land for it.
     pub ansprueche: Vec<(u8, u32)>,
+    pub vertraege: Vec<vertrag::Vertrag>,
+    pub boten: Vec<boten::Bote>,
     /// The way from our gate to each of them, see `heerweg`.
     #[serde(skip)]
     pub(crate) wege: Vec<Vec<Ort>>,
@@ -116,6 +129,8 @@ impl Default for Herrschaften {
             zufall: Zufall(1),
             naechste: 0,
             ansprueche: vec![],
+            vertraege: vec![],
+            boten: vec![],
             wege: vec![],
             schaut: None,
         }
@@ -124,10 +139,6 @@ impl Default for Herrschaften {
 impl Herrschaften {
     pub(crate) fn wuerfel(&mut self) -> &mut Zufall {
         &mut self.zufall
-    }
-    /// 0 to 1: what a treaty between these two is worth, apart from the word of whoever gave it.
-    pub(crate) fn bindung(&self, _nr: u8, _mit: Seite) -> f32 {
-        0.
     }
     fn nummer(&mut self) -> u32 {
         self.naechste += 1;
@@ -165,6 +176,7 @@ impl Welt {
                 dorf: Default::default(),
                 offen_bis: 0.,
                 naechste_tat: tag + 2 + z.unter(4) as u32,
+                naechster_bote: tag + 1 + z.unter(4) as u32,
             });
         }
         self.herrschaften.zufall = z;
@@ -244,9 +256,11 @@ impl Welt {
             h.gedaechtnis.vergiss(tag, h.wesen.gedaechtnis);
             self.dorf_waechst(nr, false);
         }
+        self.vertraege_tag();
         self.wege_merken(Some(tag as usize % self.herrschaften.liste.len()));
         for nr in 0..self.herrschaften.liste.len() {
             self.sinnen(nr as u8);
+            self.boten_sinnen(nr as u8);
         }
         self.grosse_ziele_pruefen();
     }

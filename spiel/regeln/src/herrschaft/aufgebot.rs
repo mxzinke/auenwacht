@@ -325,6 +325,7 @@ impl Welt {
         }
         if neu {
             self.tat_merken(nr, Seite::Wir, Tat::Ueberfall, 0.5);
+            self.wort_brechen(Seite::Wir, Seite::Herr(nr));
             let name = self.herrschaft(nr).map_or(String::new(), |h| h.name.clone());
             self.melde(crate::welt::Was::Herrschaft(nr, name, super::Kunde::Feindlich), ort);
         }
