@@ -268,12 +268,12 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
     let mut z = Zufall(0x7a11e5);
     let mut gruppen: BTreeMap<(i32, i32, usize), Vec<Transform3D>> = BTreeMap::new();
     let schritt = 4.6;
-    let halb = crate::karte::weite(land) as f32 / 2.;
-    let zahl = (2. * (halb + 108.) / schritt) as i32;
+    let gegend = crate::karte::Gegend::von(land);
+    let zahl = ((gegend.n as f32 + 216.) / schritt) as i32;
     for j in 0..zahl {
         for i in 0..zahl {
-            let [x, v] = [i, j].map(|k| -108. - halb + k as f32 * schritt + z.zwischen(-1.7, 1.7));
-            let d = x.abs().max(v.abs()) - halb + 2.;
+            let [x, v] = [0, 1].map(|a| gegend.ecke[a] - 108. + [i, j][a] as f32 * schritt + z.zwischen(-1.7, 1.7));
+            let d = gegend.jenseits([x, v]) + 2.;
             if d < 0. || z.zahl() > wildnis(x + ferne, v) * 1.15 {
                 continue;
             }

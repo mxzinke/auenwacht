@@ -1,5 +1,5 @@
 //! From footsteps on single fields to winding bands of sand: smooths the trodden map along its own course.
-use crate::karte::{KACHEL, kachelmitte};
+use crate::karte::{Gegend, KACHEL};
 
 /// The map of the ways has two points a metre.
 pub const M: usize = 2;
@@ -11,8 +11,8 @@ pub type Haus = ([f32; 2], f32, [f32; 2]);
 /// Some tiles that lie together, and everything around them that shows on them.
 pub struct Fenster {
     kacheln: Vec<usize>,
-    /// Metres each way of the land, the first field of the window and how many it has.
-    n: usize,
+    gegend: Gegend,
+    /// The first field of the window and how many it has.
     von: [usize; 2],
     mass: [usize; 2],
     pfad: Vec<f32>,
@@ -38,7 +38,8 @@ pub struct Teil {
 }
 impl Fenster {
     #[allow(clippy::too_many_arguments)]
-    pub fn neu(n: usize, kacheln: Vec<usize>, pfad: &[f32], belag: &[u8], daten: &[u8], haeuser: &[Haus], wild: &[[f32; 2]], schatten: &[u8]) -> Self {
+    pub fn neu(gegend: Gegend, kacheln: Vec<usize>, pfad: &[f32], belag: &[u8], daten: &[u8], haeuser: &[Haus], wild: &[[f32; 2]], schatten: &[u8]) -> Self {
+        let n = gegend.n;
         let breit = n / KACHEL;
         let spanne = |k: fn(usize, usize) -> usize| {
             let l = kacheln.iter().map(|&i| k(i, breit));
@@ -51,13 +52,12 @@ impl Fenster {
         }
         let hier = [x0, x1, z0, z1];
         let kanal = |k: usize| (z0..z1).flat_map(|z| (x0..x1).map(move |x| f32::from(daten[4 * (z * n + x) + k]))).collect();
-        let h = n as f32 / 2.;
         let nah = |(o, _, m): &&Haus| {
-            let r = m[0].hypot(m[1]) / 2. + 16.;
-            o[0] + r + h > x0 as f32 && o[0] - r + h < x1 as f32 && o[1] + r + h > z0 as f32 && o[1] - r + h < z1 as f32
+            let (r, [x, z]) = (m[0].hypot(m[1]) / 2. + 16., gegend.ab_ecke(*o));
+            x + r > x0 as f32 && x - r < x1 as f32 && z + r > z0 as f32 && z - r < z1 as f32
         };
         Self {
-            n,
+            gegend,
             von: [x0, z0],
             mass: [x1 - x0, z1 - z0],
             pfad: aus(pfad, n, hier),
@@ -180,7 +180,8 @@ pub fn male(q: &Fenster) -> Vec<Teil> {
     let mut nah = vec![0f32; n * hoch];
     for (ort, dreh, mass) in &q.haeuser {
         let (s, c) = dreh.sin_cos();
-        let [x, z] = [0, 1].map(|k| ort[k] + q.n as f32 * 0.5 - 0.5 - q.von[k] as f32);
+        let o = q.gegend.in_feldern(*ort);
+        let [x, z] = [0, 1].map(|k| o[k] - q.von[k] as f32);
         let r = mass[0].hypot(mass[1]) * 0.5 + 15.;
         for j in (z - r).max(0.) as usize..=((z + r).max(0.) as usize).min(hoch - 1) {
             for i in (x - r).max(0.) as usize..=((x + r).max(0.) as usize).min(n - 1) {
@@ -205,8 +206,8 @@ pub fn male(q: &Fenster) -> Vec<Teil> {
     q.kacheln
         .iter()
         .map(|&k| {
-            let m = kachelmitte(q.n, k);
-            let [x, z] = [0, 1].map(|i| (m[i] + q.n as f32 / 2.) as usize - KACHEL / 2 - q.von[i]);
+            let b = q.gegend.n / KACHEL;
+            let [x, z] = [0, 1].map(|i| [k % b, k / b][i] * KACHEL - q.von[i]);
             let feld =
                 |mal: usize, tu: &dyn Fn(usize, usize) -> [u8; 4]| (z * mal..(z + KACHEL) * mal).flat_map(|j| (x * mal..(x + KACHEL) * mal).flat_map(move |i| tu(i, j))).collect();
             Teil { kachel: k, wege: feld(M, &weg), garten: feld(1, &garten) }
@@ -217,8 +218,9 @@ pub fn male(q: &Fenster) -> Vec<Teil> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::karte::{alle, um};
-    const N: usize = 256;
+    use crate::karte::alle;
+    const TAL: Gegend = Gegend::TAL;
+    const N: usize = TAL.n;
     struct Quelle {
         pfad: Vec<f32>,
         belag: Vec<u8>,
@@ -231,7 +233,7 @@ mod tests {
     }
     impl Quelle {
         fn fenster(&self, kacheln: Vec<usize>) -> Fenster {
-            Fenster::neu(N, kacheln, &self.pfad, &self.belag, &self.daten, &self.haeuser, &vec![[1., 1.]; N * N], &self.schatten)
+            Fenster::neu(TAL, kacheln, &self.pfad, &self.belag, &self.daten, &self.haeuser, &vec![[1., 1.]; N * N], &self.schatten)
         }
         fn ganz(&self) -> [Vec<u8>; 2] {
             let (mut wege, mut garten) = (vec![0; N * N * M * M * 4], vec![0; N * N * 4]);
@@ -282,7 +284,7 @@ mod tests {
         q.pfad[100 * N + 100] += 0.3;
         let neu = male(&q.fenster(alle(N).into_iter().collect()));
         let anders: Vec<_> = neu.iter().zip(&ganz).filter(|(a, b)| a.wege != b.wege || a.garten != b.garten).map(|(a, _)| a.kachel).collect();
-        let gemalt: Vec<_> = um(N, kachelmitte(N, 27), KACHEL as f32 / 2. + RAND as f32 - 1.).collect();
+        let gemalt: Vec<_> = TAL.um(TAL.kachelmitte(27), KACHEL as f32 / 2. + RAND as f32 - 1.).collect();
         assert!(!anders.is_empty() && anders.iter().all(|k| gemalt.contains(k)), "{anders:?}");
     }
     #[test]

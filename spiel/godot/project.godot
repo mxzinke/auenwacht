@@ -102,6 +102,10 @@ landweite={
 "type": "float",
 "value": 256.0
 }
+landecke={
+"type": "vec2",
+"value": Vector2(-128, -128)
+}
 seitenmass={
 "type": "vec2",
 "value": Vector2(0, 0)

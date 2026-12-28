@@ -237,9 +237,14 @@ impl Spiel {
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
             // A fresh valley by its number, as the tests know it or as a new game begins: tal 5003, gruendung 5003
-            "tal" | "gruendung" => {
+            // The whole wide land begins with the fire as well, with its village: gross 5003 dorf
+            "tal" | "gruendung" | "gross" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
-                    *self.welt = if z[0] == "gruendung" { Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat)) } else { Welt::neu(saat) };
+                    let gross = z[0] == "gross";
+                    *self.welt = crate::frisches_land(saat, z[0] == "gruendung" || gross && z.len() < 3, gross);
+                    if gross {
+                        sehenswert(&self.welt.land);
+                    }
                     self.saat = saat / ARTEN * ARTEN;
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
@@ -745,5 +750,24 @@ impl Spiel {
             godot_print!("SPUR foto {wohin} {}", if gut { "gut" } else { "ERROR nicht geschrieben" });
         }
         true
+    }
+}
+
+/// Where there is something to look at in a wide land: the seats, the ways through, the finds, and the broadest spot of every countryside.
+fn sehenswert(land: &regeln::Land) {
+    let o = &land.orte;
+    godot_print!("SPUR Ecke {:?}", land.raster.ecke());
+    o.sitze.iter().for_each(|s| godot_print!("SPUR Sitz {} {:.0?}, Burg {:.0?}", s.name, s.dorf.ort, s.burg.ort));
+    o.engen
+        .iter()
+        .for_each(|e| godot_print!("SPUR {:?} {} {:.0?} dreh {:.0} breit {:.0} lang {:.0} hoch {:.1}", e.art, e.name, e.ort, e.dreh.to_degrees(), e.breite, e.lang, e.hoehe));
+    o.fundorte.iter().for_each(|f| godot_print!("SPUR {} {:.0?}", f.art.name(), f.ort));
+    let (m, zellen) = (land.zellen(), land.zellen().pow(2));
+    let strich: Vec<_> = (0..zellen).map(|z| land.landstrich(land.zellort(z))).collect();
+    for s in regeln::orte::Landstrich::ALLE {
+        let rein = |z: usize| (0..81).filter(|k| strich.get((z + k / 9 * m + k % 9).wrapping_sub(4 * m + 4)) == Some(&s)).count();
+        if let Some(z) = (0..zellen).step_by(3).max_by_key(|&z| rein(z)) {
+            godot_print!("SPUR {} {:.0?}, {} von hundert", s.name(), land.zellort(z), strich.iter().filter(|&&t| t == s).count() * 100 / zellen);
+        }
     }
 }

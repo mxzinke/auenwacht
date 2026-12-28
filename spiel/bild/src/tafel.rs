@@ -668,7 +668,7 @@ impl Tafel {
             karte,
             kampf,
             rahmen: None,
-            gegend: Gegend { n: 256, ecke: [-128.; 2] },
+            gegend: Gegend::TAL,
             streiter: None,
             platz,
             platz_stempel: 0,

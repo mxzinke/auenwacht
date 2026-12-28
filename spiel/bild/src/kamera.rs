@@ -280,14 +280,13 @@ impl Kamera {
                 self.schiebe(dx * 775. * dt, dy * 775. * dt);
             }
         }
-        let halb = landschaft::karte::weite(&welt.land) as f32 / 2.;
+        let halb = welt.land.n() as f32 / 2.;
         if halb != self.halb {
             self.halb = halb;
             self.knoten.set_far(sicht(halb));
         }
         self.soll.weit = self.soll.weit.min(weitest(halb));
-        self.soll.x = self.soll.x.clamp(16. - halb, halb - 16.);
-        self.soll.z = self.soll.z.clamp(16. - halb, halb - 16.);
+        [self.soll.x, self.soll.z] = welt.land.raster.klemme([self.soll.x, self.soll.z], 16.);
         self.flug = (self.flug - dt).max(0.);
         self.gefuehrt -= dt;
         self.folgt += (if self.gefuehrt > 0. { FEST } else { GELASSEN } - self.folgt) * (1. - (-12. * dt).exp());
@@ -315,7 +314,7 @@ impl Kamera {
         }
         self.vorher = ort;
         // Beyond the map the hills rise steeply: the eye stays above them too.
-        let berg = |p: Vector3| if p.x.abs().max(p.z.abs()) > halb - 2. { landschaft::draussen(&welt.land, p.x, p.z) + 3. } else { 0. };
+        let berg = |p: Vector3| if welt.land.raster.zum_rand([p.x, p.z]) < 2. { landschaft::draussen(&welt.land, p.x, p.z) + 3. } else { 0. };
         let hoch_ueber = |ort: Vector3| {
             (0..9)
                 .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
