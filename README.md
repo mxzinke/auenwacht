@@ -1,6 +1,6 @@
 # Auenwacht
 
-**Ein mittelalterliches Aufbauspiel in einem gemalten Tal.** Eine alte Burg, sechs Familien und ein Lager, in dem das Brennholz zur Neige geht. Daraus wird ein Hofdorf, ein Marktflecken und mit etwas Geschick eine Stadt mit Mauer und Kirche.
+**Ein mittelalterliches Aufbauspiel in einem gemalten Tal.** Zwei Familien, ein Karren und ein Feuer. Daraus wird ein Hofdorf, dann eine Burg, ein Marktflecken und mit etwas Geschick eine Stadt mit Mauer und Kirche.
 
 ![Die Stadt unter der Burg](docs/bilder/stadt.jpg)
 

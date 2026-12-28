@@ -153,11 +153,14 @@ pub(super) fn holz_her(welt: &Welt) -> Option<Rat> {
     let menge = 2 * welt.haushalte.len() as u16;
     let bald = |r: &Rat| !zu_spaet(welt, r);
     let bestellen = || wagen(welt, Ware::Brennholz, menge).filter(|_| welt.bestellt[Ware::Brennholz as usize] == 0);
-    abhilfe(welt, Ware::Brennholz, menge, 0)
-        .filter(bald)
+    let hier = || abhilfe(welt, Ware::Brennholz, menge, 0).filter(bald);
+    // By a cold stove nobody waits for a hut either, as long as a dealer comes in time.
+    hier()
+        .filter(|r| r.art.is_none())
         .or_else(|| winterholz(welt).filter(|r| r.art.is_none()))
         .or_else(|| bestellen().filter(bald))
         .or_else(|| kloster(welt))
+        .or_else(hier)
         .or_else(|| winterholz(welt))
         .or_else(bestellen)
 }
@@ -276,7 +279,6 @@ pub(super) fn winterholz(welt: &Welt) -> Option<Rat> {
             ("lage", "keinbaum".into()),
             Wunsch::Tu(Befehl::Revier(b, welt.anderer_wald(b)?)),
         ),
-        Behalten => rat("Behaltet das Brennholz, statt es den Händlern mitzugeben.", warenbild(Ware::Brennholz), Wunsch::Tu(Befehl::Kerbe(Ware::Brennholz, None))),
         Zuerst(b) => rat("Lasst die Leute zuerst die Hütte für die Holzernte fertigbauen.", hausbild(welt.bau(b)?.art), Wunsch::Tu(Befehl::Zuerst(b))),
         Huette if !hat_platz(welt, Art::Holzfaeller) => {
             Some(Rat { text: texte::kein_anbau(Art::Holzfaeller, Art::Forsthuette), warum: warenbild(Ware::Brennholz), ..neubau(Art::Forsthuette, false) })

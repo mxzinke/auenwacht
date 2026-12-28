@@ -187,6 +187,34 @@ mod probe {
             assert_eq!(m.tote.iter().sum::<u32>() + m.weg, 0, "Saat {saat}: Tote {:?}, weggezogen {}", m.tote, m.weg);
         }
     }
+    /// The same from the camp on: whoever only listens has a roof for everybody and a castle, and nobody dies of it.
+    #[test]
+    fn wer_dem_vogt_folgt_baut_aus_dem_lager_eine_burg() {
+        let von = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
+        let laut = std::env::var_os("LAUT").is_some();
+        let lauf = |saat: u64| {
+            platzsuche::sofort(true);
+            let mut w = Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat));
+            w.kenner = true;
+            let (start, mut buch, mut wann) = (w.zeit, vec![], [None::<f64>; 4]);
+            tage(&mut w, 16, false, 15., &mut |z| buch.push(z), &mut |w| {
+                let min = (w.zeit - start) / 60.;
+                let da = [w.haushalte.iter().any(|h| h.haus.is_some()), w.rang >= regeln::wunsch::Rang::Hofdorf, w.burgbaustelle().is_some(), !w.lagerplatz()];
+                wann.iter_mut().zip(da).filter(|x| x.1).for_each(|(t, _)| *t = t.or(Some(min)));
+            });
+            (buch, wann, w.einwohner(), w.geschichte.tote, w.gelernt())
+        };
+        let alle: Vec<_> = std::thread::scope(|s| {
+            let faeden: Vec<_> = (von..von + 6).map(|saat| s.spawn(move || lauf(saat))).collect();
+            faeden.into_iter().map(|f| f.join().unwrap()).collect()
+        });
+        for (saat, (buch, wann, leute, tote, gelernt)) in (von..).zip(&alle) {
+            println!("{saat}: Einzug, Hofdorf, Baustelle, Burg nach {wann:.0?} min, {leute} Leute, {tote} Tote");
+            buch.iter().filter(|z| laut || z.contains("GEHT NICHT")).for_each(|z| println!("{saat}: {z}"));
+            assert_eq!((*tote, *gelernt), (0, 8), "Saat {saat}");
+            assert!(wann.iter().all(|t| t.is_some()), "Saat {saat}: {wann:?}");
+        }
+    }
     /// VON, TAGE and LAUT for a closer look, STAND to go on from a saved village.
     #[test]
     fn wer_auf_den_vogt_hoert_sitzt_nicht_fest() {

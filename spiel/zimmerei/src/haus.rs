@@ -127,6 +127,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     bau.tuer = [x, t / 2. + if sockel > 0.5 { 1.997 } else { 0.98 }];
     // Where wreaths hang and boards are nailed.
     bau.platz("schwelle", V(x, UNTEN + sockel, t / 2. - 0.04), 0.);
+    bau.platz("kranz", V(x, UNTEN + sockel + 2.2, t / 2. + kragt + 0.015), 0.);
     let fx = front.fenster().unwrap_or(-x);
     bau.platz("scheibe", V(fx, 2.12 + sockel, t / 2. - if zwei { -0.03 } else { 0.06 }), 0.);
     if zwei {

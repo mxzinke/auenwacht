@@ -65,7 +65,7 @@ impl Welt {
     }
     /// The castle stays, and so does a church once people pray in it.
     pub fn reissbar(&self, id: u32) -> bool {
-        self.bau(id).is_some_and(|b| b.art != Burg && (b.kirche.is_none() || b.stufe == 0))
+        self.bau(id).is_some_and(|b| (b.art != Burg || b.id != self.bauten[0].id) && (b.kirche.is_none() || b.stufe == 0))
     }
     /// Down with it, or back again.
     pub(crate) fn abreissen(&mut self, id: u32) -> Result<(), bauen::Nein> {

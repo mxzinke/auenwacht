@@ -98,7 +98,7 @@ pub(crate) fn stempel(welt: &Welt) -> u64 {
         use std::hash::Hash;
         (PARTIE.get(), welt.saat, welt.offen, welt.kenner, welt.rang).hash(h);
         let lage = |b: &regeln::Bau| (b.art as u32, [b.ort[0], b.ort[1], b.dreh].map(f32::to_bits));
-        welt.bauten.iter().for_each(|b| (b.id, lage(b), b.fertig(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
+        welt.bauten.iter().for_each(|b| (b.id, lage(b), b.fertig(), b.weicht(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
         crate::rat::ueberlauf(welt).map(|b| b.id).hash(h);
     })

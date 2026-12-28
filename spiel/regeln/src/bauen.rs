@@ -106,6 +106,12 @@ pub struct Bau {
     pub pflege: u32,
     #[serde(default)]
     pub kirche: Option<crate::kirche::Kirchenbau>,
+    /// Nobody ordered it: it followed its house, see `folgt`.
+    #[serde(default)]
+    pub selbst: bool,
+    /// The first building of a village without a castle: fire, tents and cart, see `gruendung`.
+    #[serde(default)]
+    pub zeltlager: bool,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
@@ -554,6 +560,9 @@ impl Welt {
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
     /// Before a dwelling nothing stands on the road, in somebody's cabbage or in the wet: then it goes inside.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
+        if b.zeltlager {
+            return self.lagergriff(w);
+        }
         let platz = b.stapel(w)?;
         let p = platz.0;
         let im_weg = |h: &Bau| h.id != b.id && !matches!(h.art, Weg | Marktplatz) && (h.drin(p, 0.4) || h.im_garten(p, 0.4));
@@ -587,7 +596,7 @@ impl Welt {
     }
 }
 /// Where one stands to lift what is stacked at this spot, seen in this direction.
-fn davor((p, v): (Ort, f32)) -> Ort {
+pub(crate) fn davor((p, v): (Ort, f32)) -> Ort {
     [p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()]
 }
 /// Rasterise a rotated rectangle. Compute the axes once per wall.

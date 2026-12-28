@@ -223,8 +223,14 @@ impl Welt {
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let am_weg = self.zierde();
-        let frei =
-            |o: &Ort| self.karte_frei(*o) && am_weg.iter().all(|z| abstand(z.ort, *o) > 1.8) && abstand(*o, self.zahltisch().0) > 2.2 && nicht.is_none_or(|n| abstand(*o, n) > 4.);
+        // An open shed is free to walk in, but nobody plants a pole under its roof.
+        let frei = |o: &Ort| {
+            self.karte_frei(*o)
+                && self.bauten.iter().all(|b| !b.drin(*o, 0.8))
+                && am_weg.iter().all(|z| abstand(z.ort, *o) > 1.8)
+                && abstand(*o, self.zahltisch().0) > 2.2
+                && nicht.is_none_or(|n| abstand(*o, n) > 4.)
+        };
         let o = [3.6f32, -3.6, 5., -5., 6.4, -6.4, 8., -8.].into_iter().map(|x| b.welt([x, l + 5.6])).find(frei);
         (o.unwrap_or_else(|| self.vor_der_burg(2.4).0), b.dreh)
     }
