@@ -88,12 +88,18 @@ const TEILE: [(&str, &[&str], &[&str]); 25] = [
     ("Eigenes Godot: Festes und Laub getrennt", &["durchgang 1 0"], &["durchgang 1 1"]),
     ("Eigenes Godot: wie von der Stange", &["durchgang 0 0"], &["durchgang 1 1"]),
 ];
+/// Orders that give the shaders another text or ask for a kind of them that is not baked. Then this machine translates more than a hundred of them,
+/// with every core busy and the picture standing still for minutes. Only for whoever sets MESSEN_ALLES.
+fn uebersetzt(befehl: &str) -> bool {
+    ["einfarbig 1", "zeitlich 1", "msaa 0", "msaa 2 1"].contains(&befehl)
+}
 /// Only what this machine and this Godot can do. „Eigenes Godot“ needs the changes from spiel/eigenes-godot.
 fn teile() -> &'static [(&'static str, &'static [&'static str], &'static [&'static str])] {
     static DA: std::sync::OnceLock<Vec<(&str, &[&str], &[&str])>> = std::sync::OnceLock::new();
     DA.get_or_init(|| {
+        let alles = std::env::var_os("MESSEN_ALLES").is_some();
         let geht = |n: &str| (landschaft::vorab::eigenes() || !n.starts_with("Eigenes")) && (landschaft::vorab::zeitlich_moeglich() || !n.starts_with("Aus mehreren"));
-        TEILE.into_iter().filter(|t| geht(t.0)).collect()
+        TEILE.into_iter().filter(|t| geht(t.0) && (alles || !t.1.iter().any(|b| uebersetzt(b)))).collect()
     })
 }
 /// Seconds: every part once in passing, so that its shaders are there, then to come to rest and to count.
