@@ -445,20 +445,25 @@ fn bienenbank(w: &mut Werk, art: u64) {
 }
 /// A rope of straw, coiled and sewn, with a hole at its foot and a doorstep before it.
 fn bienenkorb(w: &mut Werk, m: V, hoch: f32) {
-    let (n, seiten) = if w.nah { (9, 14) } else { (3, 6) };
+    let (n, seiten) = (9, 14);
     let r = |t: f32| 0.2 * (1. - t.powf(2.6)).max(0.).sqrt();
     let h = 0.42 * hoch;
+    if !w.nah {
+        w.kranz(0.6, Tuch, STROH * 0.8, m, &[0., 0.4, 0.75, 1.].map(|t| (r(t), t * h)), 6);
+        w.block(0.9, Eisen, METALL * 0.4, m + V(0., 0.1, 0.205), V(0.055, 0.05, 0.02));
+        return;
+    }
     for j in 0..n {
         let [a, b] = [j as f32 / n as f32, (j + 1) as f32 / n as f32];
         let c = (a + b) * 0.5;
         let hell = 0.92 + 0.1 * (j % 2) as f32;
-        let bauch = if w.nah { 0.013 } else { 0. };
+        let bauch = 0.013;
         // Lit from above every coil shades the one below.
         w.kranz(0.4 + a * 0.4, Tuch, STROH * 0.62 * hell, m, &[(r(a), a * h), (r(c) + bauch, c * h)], seiten);
         w.kranz(0.4 + a * 0.4, Tuch, STROH * 0.98 * hell, m, &[(r(c) + bauch, c * h), (r(b), b * h)], seiten);
     }
     let z = r(0.25) + 0.012;
-    w.kranz(0.85, Tuch, STROH * 0.5, m + V(0., 0.1, z - 0.015), &[(0.045, -0.02), (0.045, 0.02)], if w.nah { 8 } else { 4 });
+    w.kranz(0.85, Tuch, STROH * 0.5, m + V(0., 0.1, z - 0.015), &[(0.045, -0.02), (0.045, 0.02)], 8);
     w.block(0.9, Eisen, METALL * 0.4, m + V(0., 0.1, z), V(0.055, 0.05, 0.012));
     w.block(0.92, Brett, HOLZ * 0.9, m + V(0., 0.062, z + 0.045), V(0.12, 0.014, 0.10));
 }

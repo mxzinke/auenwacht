@@ -117,7 +117,7 @@ fn kohl() -> Netz {
 /// The same from afar: the wreath as a dish, the head as a cap.
 fn kohl_fern() -> Netz {
     let mut n = Netz::default();
-    huegel(&mut n, 5);
+    huegel(&mut n, 4);
     let uv = Vector2::new(0.332, 0.345);
     let blatt = |t: f32| Color::from_rgba(t * 0.88, t, t * 1.12, 0.7);
     let kopf = |t: f32| Color::from_rgba(t * 1.16, t * 1.05, t * 0.9, 1.);
@@ -370,15 +370,16 @@ fn stufen(b: &Bau) -> Vec<(usize, f32, f32, Range<usize>)> {
 fn puffer(b: &Bau, land: &Land, mitte: Vector3, was: &Range<usize>) -> PackedFloat32Array {
     let mut z = Zufall(0x7b ^ b.saat);
     let orte = pflanzen(b);
-    // Nobody plants where the bees stand.
-    let korb = b.bienenbank();
+    // Nobody plants where the bees stand, nor over the roots of a tree that was there before the house.
+    let mut besetzt: Vec<([f32; 2], f32)> = land.baeume.iter().filter(|t| b.im_garten(t.ort, 0.6)).map(|t| (t.ort, 0.35 + t.dicke())).collect();
+    besetzt.extend(b.bienenbank().map(|k| (k, 0.75)));
     let mut daten = Vec::new();
     for (i, p) in orte.iter().enumerate() {
         let o = ort(land, *p) - mitte;
         let k = Basis::from_axis_angle(Vector3::UP, z.zahl() * TAU);
         let (a, c) = (z.zahl(), z.zahl());
         let s = sorte(b, i);
-        if !was.contains(&s) || korb.is_some_and(|k| regeln::abstand(k, *p) < 0.75) {
+        if !was.contains(&s) || besetzt.iter().any(|&(o, weit)| regeln::abstand(o, *p) < weit) {
             continue;
         }
         for j in 0..3 {
@@ -545,7 +546,7 @@ mod tests {
         let id = w.stelle_hin(regeln::Art::Wohnhaus, [40., 10.], 0.7);
         let b = w.bau(id).unwrap();
         assert!(pflanzen(b).iter().all(|p| b.im_garten(*p, -0.2)));
-        assert!(kohl().dreiecke() < 220 && kohl_fern().dreiecke() < 40);
+        assert!(kohl().dreiecke() < 220 && kohl_fern().dreiecke() < 40, "{} {}", kohl().dreiecke(), kohl_fern().dreiecke());
         let nah = (0..SORTEN.len()).map(|s| Pflanze::netz(&SORTEN, s..s + 1, true).dreiecke()).max().unwrap();
         assert!(nah < 420 && Pflanze::netz(&SORTEN, 0..SORTEN.len(), false).dreiecke() < 160, "{nah} {}", Pflanze::netz(&SORTEN, 0..SORTEN.len(), false).dreiecke());
     }

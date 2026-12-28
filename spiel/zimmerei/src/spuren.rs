@@ -371,8 +371,12 @@ fn baue(w: &mut Werk, was: Spur) {
                     let (r, hoch) = (0.2 * (i as f32 / 15.).sqrt(), if i < 4 { 0.055 } else { 0. });
                     let o = m + werk::kreis(i as f32 * 2.4) * r + Y * (0.30 * voll + hoch - 0.02);
                     let c = [V(0.95, 0.10, 0.045), V(1.05, 0.22, 0.05), V(0.92, 0.62, 0.10)][[0, 0, 1, 0, 2][i % 5]];
-                    let r = if w.nah { 0.047 } else { 0.08 };
-                    w.kranz(0.9, Tuch, c, o, &[(0., -r), (r * 0.9, -r * 0.45), (r, r * 0.2), (r * 0.6, r * 0.85), (0., r * 0.75)], if w.nah { 7 } else { 4 });
+                    if w.nah {
+                        let r = 0.047;
+                        w.kranz(0.9, Tuch, c, o, &[(0., -r), (r * 0.9, -r * 0.45), (r, r * 0.2), (r * 0.6, r * 0.85), (0., r * 0.75)], 7);
+                    } else {
+                        w.kranz(0.9, Tuch, c, o, &[(0.08, 0.), (0., 0.06)], 4);
+                    }
                 }
             }
         }
