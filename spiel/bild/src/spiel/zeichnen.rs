@@ -768,7 +768,7 @@ impl Spiel {
             }
             if let Some(a) = anbauumriss::fehlt(&self.welt, b) {
                 setze(p, "bau", &tafel::schluessel(a.name()), 44.);
-                setze(p + k.get_global_basis().col_a() * 0.60 + Vector3::UP * 0.82, "grund", "fehlt", 22.);
+                setze(p, "grund", "anbau_fehlt", 44.);
                 continue;
             }
             // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.

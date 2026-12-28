@@ -412,8 +412,8 @@ impl Werk {
         });
         let zeichen = if a == Art::Mauer { wehrbild(a, welt.neue_stufe()) } else { baubild(a) };
         let b = self.knopf_mit(zeichen, px, an, a.name(), zettel, tu);
-        if welt.haupthaus_fehlt(a).is_some() {
-            fehlzeichen(&b.clone().upcast(), px);
+        if welt.haupthaus_fehlt(a) == Some(regeln::bauen::Nein::OhneHaus) {
+            eckzeichen(&b.clone().upcast(), bild("grund", "anbau_fehlt"), px * 0.76, Vector2::splat(px * 0.12));
         }
         if let Some((ordner, name)) = gibt(a) {
             let g = (px * 0.44).round();

@@ -46,3 +46,28 @@ impl Werk {
         Some(tafel)
     }
 }
+
+/// A single red brush stroke. The dark edge keeps it visible over straw and snow.
+pub(super) fn fehlstrich() -> Option<Gd<Texture2D>> {
+    let mut d = PackedByteArray::new();
+    d.resize(64 * 64 * 4);
+    for (i, p) in d.as_mut_slice().chunks_exact_mut(4).enumerate() {
+        let (x, y) = ((i % 64) as f32 - 31.5, (i / 64) as f32 - 31.5);
+        let quer = (x + y) * 0.707;
+        let ende = ((x - y).abs() * 0.707 - 33.).max(0.);
+        let rand = quer.hypot(ende);
+        let farbe = if rand > 6. {
+            [0, 0, 0, 0]
+        } else if rand > 4. {
+            [69, 23, 10, 245]
+        } else if quer < -2. {
+            [255, 163, 92, 255]
+        } else {
+            [208, 39, 19, 255]
+        };
+        p.copy_from_slice(&farbe);
+    }
+    let mut b = Image::create_from_data(64, 64, false, image::Format::RGBA8, &d)?;
+    b.generate_mipmaps();
+    Some(ImageTexture::create_from_image(&b)?.upcast())
+}
