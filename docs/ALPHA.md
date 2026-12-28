@@ -1,6 +1,6 @@
 # Was für die Alpha noch sitzen muss
 
-Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, vormittags. Der Plan für Spielfluss, Karte und Gegner steht in [HERRSCHAFT.md](HERRSCHAFT.md).
+Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittags. Der Plan für Spielfluss, Karte und Gegner steht in [HERRSCHAFT.md](HERRSCHAFT.md).
 
 **Die Alpha ist fertig, wenn** jemand Fremdes auf Mac oder Windows ohne Hilfe und ohne Absturz eine Stunde spielt und danach weiterspielen will.
 
@@ -15,12 +15,13 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, vormit
 - [ ] **Andere Herren im Bild geprüft.** Boten, Heirat, Nachbarblatt und der Sturm auf eine Burg sind im Spiel angesehen. Offen: die Vogtei nach dem Sieg, ein Viehraub und die Wahl beim Gründen zwischen Gegnern und friedlich.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
-- [ ] **Alle Sätze passen.** Neue Texte sind eingebaut, es fehlen noch die Anmerkungen aus der Tabelle.
+- [ ] **Die Leute reden dezent altdeutsch.** Eine Tonprobe mit 99 Sätzen liegt beim Auftraggeber. Nach seinem Ja folgen alle gesprochenen Sätze und eine zweite Tabelle. Elf Zeilen von Wendelin müssen dann neu gesprochen werden.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.
 
 ## Aussehen
 
 - [ ] **Alle 3D-Elemente einzeln geprüft.** 58 von 70 sind eingefügt. Der Rest kommt in einem kurzen Durchgang, nur sichtbare Fehler.
+- [ ] **Obere Leiste auf 13 Zoll bestätigt.** Sie ist dort jetzt etwa halb so hoch.
 - [ ] **Durchgang durch das Jahr.** Alles passt zu Jahreszeit, Tag und Wetter, auch Waren und Sprüche.
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
 - [ ] **Ruhiges Bild auf dem Mac bestätigt.** Eingebaut ist es, ob die Schärfe so passt, zeigt der nächste Build.
@@ -29,7 +30,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, vormit
 ## Technik
 
 - [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
-- [ ] **„Strom sparen“ auf dem Mac geprüft** (Build.6).
+- [ ] **„Strom sparen“ auf dem Mac geprüft** (ab Build.6).
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
 - [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Die Lösung ist gebaut, das Paket fehlt noch.
 - [ ] **Alte Spielstände laden** auch nach den großen Änderungen am Anfang.

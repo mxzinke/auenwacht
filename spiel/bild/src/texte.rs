@@ -283,9 +283,9 @@ pub fn talspruch(tal: regeln::tal::Talart) -> &'static str {
 }
 /// The day every village begins, on the deed and before setting out. The calendar has it from here.
 pub const GRUENDUNGSTAG: &str = "1. April 1404";
-/// „1. April 1404“, as in the bar at the top.
+/// „April 1404“, as in the bar at the top.
 pub fn datum(tag: u32) -> String {
-    regeln::kalender::Datum::von(tag).to_string()
+    regeln::kalender::Datum::von(tag).im_kalender()
 }
 
 /// What waits for its date.
@@ -316,9 +316,9 @@ pub fn winterfrist(welt: &Welt) -> String {
     };
     if welt.jahreszeit() == 3 {
         let (am, wann) = bis(0);
-        format!("Der Frühling beginnt am {am}, {wann}.")
+        format!("Der Frühling beginnt {am}, {wann}.")
     } else {
         let (am, wann) = bis(WINTER);
-        format!("Der Winter beginnt am {am}, {wann}.")
+        format!("Der Winter beginnt {am}, {wann}.")
     }
 }

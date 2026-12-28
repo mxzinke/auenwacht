@@ -195,7 +195,7 @@ impl Werk {
             s.add_child(&self.satz(&t, 20, 400.));
             z.add_child(&s);
             let zeit = ["fruehling", "sommer", "herbst", "winter"][regeln::kalender::jahreszeit(k.tag) as usize];
-            let mut b = self.bild(bild("zeit", zeit), 34., &format!("Das war am {}.", regeln::kalender::Datum::von(k.tag).kurz()));
+            let mut b = self.bild(bild("zeit", zeit), 34., &format!("Das war {}.", regeln::kalender::Datum::von(k.tag).kurz()));
             b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
             z.add_child(&b);
             r.add_child(&z);

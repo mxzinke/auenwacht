@@ -47,6 +47,7 @@ mod seite;
 mod titel;
 mod urkunde;
 mod werk;
+pub use werk::vermiss;
 mod winter;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
@@ -760,6 +761,10 @@ impl Tafel {
             t.set_default_font_size(gross(18));
             t.set_font_size("font_size", "Wortknopf", gross(21));
         }
+        self.neu_schreiben();
+    }
+    /// Every panel is made again at the next look.
+    pub fn neu_schreiben(&mut self) {
         for e in [
             &mut self.hand,
             &mut self.rang,
@@ -813,6 +818,14 @@ impl Tafel {
         if self.rang.knoten.is_visible() {
             let unten = |e: &Ecke| e.knoten.get_position().y + e.knoten.get_combined_minimum_size().y;
             self.oben = unten(&self.rang).max(unten(&self.uhr)).max(unten(&self.vorrat)) + LUFT;
+            // What hangs in the middle hangs right below the stores.
+            let y = unten(&self.vorrat) + LUFT;
+            for e in [&mut self.halt, &mut self.kampf] {
+                if e.knoten.get_offset(Side::BOTTOM) != y {
+                    e.knoten.set_offset(Side::TOP, y);
+                    e.knoten.set_offset(Side::BOTTOM, y);
+                }
+            }
         }
         // The stores hang in the middle, but between the two others.
         let breit = |e: &Ecke| e.knoten.get_combined_minimum_size().x;

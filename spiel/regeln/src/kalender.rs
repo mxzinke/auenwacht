@@ -38,7 +38,9 @@ const DATEN: [[u8; 4]; 12] = [
     // Candlemas, Shrovetide.
     [2, 17, 9, 24],
 ];
-pub const MONATE: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+/// As the people of the valley say it, and what we call it today.
+pub const MONATE: [&str; 12] = ["Jänner", "Hornung", "März", "April", "Mai", "Brachmond", "Heumond", "Erntemond", "Herbstmond", "Weinmond", "Wintermond", "Christmond"];
+pub const HEUTE: [&str; 12] = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 
 /// Months since March.
 const fn seit_maerz(monat: u32) -> u32 {
@@ -113,15 +115,28 @@ impl Datum {
     pub fn monatsname(self) -> &'static str {
         MONATE[self.monat as usize - 1]
     }
-    /// „1. April“
+    /// What the month is called today, where its old name is another one.
+    pub fn heute(self) -> Option<&'static str> {
+        Some(HEUTE[self.monat as usize - 1]).filter(|h| *h != self.monatsname())
+    }
+    /// „Anfang April“: nobody in the valley counts the days of a month.
     pub fn kurz(self) -> String {
-        format!("{}. {}", self.tag, self.monatsname())
+        let teil = match self.tag {
+            0..=11 => "Anfang",
+            12..=19 => "Mitte",
+            _ => "Ende",
+        };
+        format!("{teil} {}", self.monatsname())
+    }
+    /// „April 1404“
+    pub fn im_kalender(self) -> String {
+        format!("{} {}", self.monatsname(), self.jahr)
     }
 }
-/// „1. April 1404“
+/// „1. April 1404“, to the day and in the names of today: for deeds and tests.
 impl std::fmt::Display for Datum {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}. {} {}", self.tag, self.monatsname(), self.jahr)
+        write!(f, "{}. {} {}", self.tag, HEUTE[self.monat as usize - 1], self.jahr)
     }
 }
 /// Day of the year, 0 on the first of spring.
@@ -165,6 +180,8 @@ mod tests {
             assert_eq!(v.join(", "), soll);
         }
         assert_eq!(v[0], "1. April 1404");
+        assert_eq!([0, 1, 5, 16].map(|t| Datum::von(t).kurz()).join(", "), "Anfang April, Mitte April, Ende Brachmond, Anfang Christmond");
+        assert_eq!((Datum::von(16).im_kalender().as_str(), Datum::von(16).heute(), Datum::von(0).heute()), ("Christmond 1404", Some("Dezember"), None));
         assert!((0..5 * JAHR).all(|t| Datum::von(t) < Datum::von(t + 1)), "kein Tag kommt zweimal");
     }
     /// The season by the month, for every day.

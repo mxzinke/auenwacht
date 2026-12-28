@@ -32,9 +32,10 @@ fn z(ordner: &'static str, name: &str) -> Zeichen {
     (ordner, name.into())
 }
 
-/// „28. November“, for a day of the year.
+/// „Ende Wintermond (November)“, for a day of the year.
 fn am(im: u32) -> String {
-    Datum::im(im).kurz()
+    let d = Datum::im(im);
+    d.heute().map_or(d.kurz(), |h| format!("{} ({h})", d.kurz()))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -499,7 +500,7 @@ mod proben {
     fn worte_im_text_gelten_noch() {
         assert_eq!(regeln::TAG, 18. * 60., "Ein Tag dauert 18 Minuten");
         assert_eq!(regeln::welt::NACHT, 2. * 60., "Dunkel sind davon zwei");
-        assert_eq!(texte::datum(0), texte::GRUENDUNGSTAG);
+        assert_eq!(Datum::von(0).to_string(), texte::GRUENDUNGSTAG);
         assert_eq!((regeln::kalender::JE_MONAT, regeln::kalender::RUNDE), (2, 4), "Zwei Tage aus jedem Monat, alle vier Tage Zahltag");
         assert_eq!(Art::Wachturm.plan().haende, 4, "Vier Wachen");
         assert_eq!((Art::Fischer.plan().haende, Art::Karrenschuppen.plan().haende), (2, 2), "Zwei Leute");

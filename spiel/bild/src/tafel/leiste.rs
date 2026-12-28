@@ -68,16 +68,18 @@ impl Tafel {
         });
         let w = self.werk.clone();
         self.rang.setze(st, || {
-            let mut r = w.rahmen("schild", 12.);
-            let mut z = w.zeile(12);
+            // Two low lines on a small screen: the terms of the next rank are then one bar, and stand on the slip.
+            let eng = schmal();
+            let mut r = w.rahmen("schild", if eng { 8. } else { 12. });
+            let mut z = w.zeile(if eng { 9 } else { 12 });
             z.add_child(&w.bild(
                 bild("rang", &schluessel(welt.rang.name())),
-                78.,
-                &format!("{} ist {}.\nGegründet am {}.", welt.ortsname(), texte::rangwort(welt.rang), texte::datum(0)),
+                if eng { 50. } else { 78. },
+                &format!("{} ist {}.\nGegründet am {}.", welt.ortsname(), texte::rangwort(welt.rang), texte::GRUENDUNGSTAG),
             ));
-            let mut s = w.stapel(5);
+            let mut s = w.stapel(if eng { 2 } else { 5 });
             let mut k = w.zeile(8);
-            let mut n = w.titel(welt.ortsname(), 25, true);
+            let mut n = w.titel(welt.ortsname(), if eng { 21 } else { 25 }, true);
             n.set_h_size_flags(SizeFlags::EXPAND_FILL);
             k.add_child(&n);
             // Heads are counted once, with what the next rank asks for.
@@ -90,10 +92,12 @@ impl Tafel {
             k.add_child(&w.leutezahl(welt, &zahl, &wort));
             s.add_child(&k);
             let mut k = w.zeile(8);
-            k.add_child(&w.bild(bild("grund", if laune > 0. { "dank" } else { "groll" }), 26., ""));
-            k.add_child(&w.balken((laune + 1.) / 2., 150., 13., launenfarbe(laune)));
+            k.add_child(&w.bild(bild("grund", if laune > 0. { "dank" } else { "groll" }), if eng { 21. } else { 26. }, ""));
+            k.add_child(&w.balken((laune + 1.) / 2., if eng { 78. } else { 150. }, if eng { 9. } else { 13. }, launenfarbe(laune)));
             w.sag(&k.clone().upcast(), "Der Balken zeigt die Stimmung im Dorf. Genug Essen und warme Häuser helfen.");
-            s.add_child(&k);
+            let mut zweite = w.zeile(12);
+            zweite.add_child(&k);
+            s.add_child(&zweite);
             if aufstieg.is_some() || bed.iter().any(|b| b.was != "leute") {
                 let mut k = w.zeile(8);
                 let mut alle = vec![];
@@ -133,13 +137,26 @@ impl Tafel {
                         Color::from_rgb(1., 0.95, 0.75),
                     ));
                     stumm(&sp.clone().upcast());
-                    k.add_child(&sp);
+                    if eng {
+                        sp.queue_free();
+                    } else {
+                        k.add_child(&sp);
+                    }
+                }
+                if eng {
+                    let weit = bed.iter().map(|b| (b.ist / b.soll).clamp(0., 1.)).sum::<f32>() / bed.len().max(1) as f32;
+                    let mut b = w.bild(bild("rang", &schluessel(ziel)), 22., "");
+                    let mut l = w.balken(weit, 78., 9., Color::from_rgb(1., 0.95, 0.75));
+                    b.set_mouse_filter(MouseFilter::IGNORE);
+                    l.set_mouse_filter(MouseFilter::IGNORE);
+                    k.add_child(&b);
+                    k.add_child(&l);
                 }
                 // Everything done, and the feast is in the evening.
                 if let Some(tage) = aufstieg {
                     let wort = format!("Sind die Bedingungen um 17 Uhr noch erfüllt, feiern die Leute den Aufstieg zum Rang „{}“.", texte::in_tagen(tage));
                     let mut u = w.zeile(3);
-                    u.add_child(&w.bild(bild("lage", "wartet"), 30., ""));
+                    u.add_child(&w.bild(bild("lage", "wartet"), if eng { 21. } else { 30. }, ""));
                     u.add_child(&w.text("17 Uhr", 16, true));
                     stumm(&u.clone().upcast());
                     k.add_child(&u);
@@ -163,9 +180,12 @@ impl Tafel {
                         s.upcast()
                     }),
                 );
-                s.add_child(&k);
+                if eng { zweite.add_child(&k) } else { s.add_child(&k) }
             }
             z.add_child(&s);
+            if eng {
+                z.add_child(&w.spalt(1.));
+            }
             r.add_child(&z);
             Some(r.upcast())
         });
@@ -203,14 +223,17 @@ impl Tafel {
         });
         let w = self.werk.clone();
         self.vorrat.setze(st, || {
-            let mut r = w.rahmen("leiste", 9.);
-            let mut z = w.zeile(if SCHRIFT.get() > 1. { 9 } else { 14 });
+            // Smaller signs on a small screen, the numbers stay easy to read.
+            let eng = schmal();
+            let (px, taste) = if eng { (30., 36.) } else { (36., 44.) };
+            let mut r = w.rahmen("leiste", if eng { 6. } else { 9. });
+            let mut z = w.zeile(if SCHRIFT.get() > 1. || eng { 9 } else { 14 });
             for ((x, n), (bau, still)) in zahlen.into_iter().zip(fehlt) {
                 // Nobody asks for stone before there is a use for it.
                 if x == Ware::Stein && n == 0 && bau == 0 && anfang {
                     continue;
                 }
-                let mut p = w.posten_still(x, n, 36., true);
+                let mut p = w.posten_still(x, n, px, true);
                 let wo = if x == Ware::Brennholz {
                     {
                         let [lager, haus] = welt.gezaehlt(x);
@@ -236,7 +259,7 @@ impl Tafel {
                     }
                 }
                 if let Some(b) = p.get_child(0).and_then(|k| k.try_cast::<Control>().ok()) {
-                    pfeil(&b, 36., welt.richtung(Fach::Ware(x)));
+                    pfeil(&b, px, welt.richtung(Fach::Ware(x)));
                 }
                 let geht = pfeilwort(welt, Fach::Ware(x)).map_or(String::new(), |t| format!("\n{}.", gross_anfang(&t)));
                 p.hinweis(&umbrich(&format!("{}{geht}{wo}{not}\nKlick zeigt, wo es liegt.", texte::ware(x))));
@@ -246,9 +269,9 @@ impl Tafel {
                 }
                 z.add_child(&p);
             }
-            let mut e = w.posten_still(Ware::Brot, essen, 36., true);
+            let mut e = w.posten_still(Ware::Brot, essen, px, true);
             if let Some(b) = e.get_child(0).and_then(|k| k.try_cast::<Control>().ok()) {
-                pfeil(&b, 36., welt.richtung(Fach::Essen));
+                pfeil(&b, px, welt.richtung(Fach::Essen));
             }
             let geht = pfeilwort(welt, Fach::Essen).map_or(String::new(), |t| format!("\n{}.", gross_anfang(&t)));
             e.hinweis(&format!(
@@ -264,8 +287,8 @@ impl Tafel {
             }
             z.add_child(&e);
             let mut t = w.zeile(3);
-            t.add_child(&w.bild(bild("ware", "taler"), 36., ""));
-            t.add_child(&w.text(&welt.taler.to_string(), 22, true));
+            t.add_child(&w.bild(bild("ware", "taler"), px, ""));
+            t.add_child(&w.text(&welt.taler.to_string(), (px * 0.62) as i32, true));
             if sold > 0 {
                 knapp(&t);
             }
@@ -297,17 +320,17 @@ impl Tafel {
                     (Some(r), _) => (format!("{wer}.\nKlick: Abhilfe"), r.tu),
                     _ => (format!("{wer}. Klick hier, um die Vorräte zu prüfen."), Wunsch::Blatt(Some(Blatt::Regal))),
                 };
-                let mut b = w.knopf(ware(x), 44., false, &wort, tu);
+                let mut b = w.knopf(ware(x), taste, false, &wort, tu);
                 if kommt == 0 {
-                    fehlzeichen(&b.clone().upcast(), 44.);
+                    fehlzeichen(&b.clone().upcast(), taste);
                     leuchte(&mut b);
                 }
                 z.add_child(&b);
             }
-            z.add_child(&w.knopf(bild("bau", "lager"), 44., s.blatt == Some(Blatt::Regal), "Alle Vorräte", Wunsch::Blatt(Some(Blatt::Regal))));
+            z.add_child(&w.knopf(bild("bau", "lager"), taste, s.blatt == Some(Blatt::Regal), "Alle Vorräte", Wunsch::Blatt(Some(Blatt::Regal))));
             if markt || fragt {
                 let wort = if fragt { "Auf dem Markt wartet eine Entscheidung auf dich" } else { "Heute ist ein Händler da" };
-                let mut b = w.knopf(bild("knopf", "markt"), 44., true, wort, Wunsch::Blatt(Some(Blatt::Markt)));
+                let mut b = w.knopf(bild("knopf", "markt"), taste, true, wort, Wunsch::Blatt(Some(Blatt::Markt)));
                 if fragt {
                     leuchte(&mut b);
                 }
@@ -337,11 +360,12 @@ impl Tafel {
                 luft.set_custom_minimum_size(Vector2::new(0., if kampf { 88. } else { 0. }));
                 s.add_child(&luft);
                 stumm(&s.clone().upcast());
-                let mut r = w.rahmen("schild", 9.);
-                let mut z = w.zeile(12);
-                z.add_child(&w.bild(bild("knopf", "pause"), 34., ""));
-                z.add_child(&w.titel("Die Zeit steht", 23, true));
-                z.add_child(&w.knopf(bild("knopf", "tempo1"), 40., false, "Weiter", Wunsch::Tempo(1.)));
+                let eng = schmal();
+                let mut r = w.rahmen("schild", if eng { 6. } else { 9. });
+                let mut z = w.zeile(if eng { 9 } else { 12 });
+                z.add_child(&w.bild(bild("knopf", "pause"), if eng { 26. } else { 34. }, ""));
+                z.add_child(&w.titel("Die Zeit steht", if eng { 19 } else { 23 }, true));
+                z.add_child(&w.knopf(bild("knopf", "tempo1"), if eng { 32. } else { 40. }, false, "Weiter", Wunsch::Tempo(1.)));
                 r.add_child(&z);
                 r.set_h_size_flags(SizeFlags::SHRINK_CENTER);
                 s.add_child(&r);
@@ -350,26 +374,28 @@ impl Tafel {
         });
         let (zeiger, nadel, datum) = (&mut self.zeiger, &mut self.nadel, &mut self.datum);
         self.uhr.setze(st, || {
-            let mut r = w.rahmen("leiste", 10.);
-            let mut z = w.zeile(10);
+            let eng = schmal();
+            let px = if eng { 58. } else { 92. };
+            let mut r = w.rahmen("leiste", if eng { 7. } else { 10. });
+            let mut z = w.zeile(if eng { 9 } else { 10 });
             let streng = if welt.strenger_winter() { "\nIm strengen Winter brauchst du mehr Brennholz." } else { "" };
-            let mut blatt = w.bild(bild("zeit", "sonnenuhr"), 92., &format!("Oben steht die Sonne am Mittag, unten der Mond um Mitternacht.{streng}"));
-            let mut n = w.bild(bild("zeit", "zeiger"), 92., "");
+            let mut blatt = w.bild(bild("zeit", "sonnenuhr"), px, &format!("Oben steht die Sonne am Mittag, unten der Mond um Mitternacht.{streng}"));
+            let mut n = w.bild(bild("zeit", "zeiger"), px, "");
             blatt.add_child(&n);
-            n.set_size(Vector2::new(92., 92.));
-            n.set_pivot_offset(Vector2::new(46., 46.));
+            n.set_size(Vector2::new(px, px));
+            n.set_pivot_offset(Vector2::new(px / 2., px / 2.));
             *zeiger = Some(n);
             if welt.strenger_winter() {
                 // They hang from the dial long before the first one hangs from a roof.
                 let mut e = w.bild(bild("zeit", "zapfen"), 40., "");
                 blatt.add_child(&e);
-                e.set_size(Vector2::new(108., 36.));
-                e.set_position(Vector2::new(-8., 80.));
+                e.set_size(Vector2::new(108., 36.) * (px / 92.));
+                e.set_position(Vector2::new(-8., 80.) * (px / 92.));
             }
             z.add_child(&blatt);
-            let mut sp = w.stapel(3);
+            let mut sp = w.stapel(if eng { 0 } else { 3 });
             let mut t = w.zeile(6);
-            t.add_child(&w.bild(bild("zeit", ["fruehling", "sommer", "herbst", "winter"][jz]), 32., ""));
+            t.add_child(&w.bild(bild("zeit", ["fruehling", "sommer", "herbst", "winter"][jz]), if eng { 24. } else { 32. }, ""));
             t.add_child(&w.datumsblatt(welt, std::mem::replace(datum, welt.tag()) + 1 == welt.tag()));
             if welt.jahrbuch.gelesen.is_some() {
                 w.sag(&t.clone().upcast(), "Das alte Jahr");
@@ -379,16 +405,30 @@ impl Tafel {
             let (band, spitze) = w.jahresband(welt);
             *nadel = Some(spitze);
             sp.add_child(&band);
+            // On a small screen the buttons stand beside the ribbon and not under it.
+            let mut rechts = eng.then(|| w.stapel(3));
+            if let Some(r) = &mut rechts {
+                r.set_alignment(box_container::AlignmentMode::CENTER);
+            }
             if winter::sorgt(welt) {
-                sp.add_child(&w.winterzeile(welt));
+                rechts.as_mut().unwrap_or(&mut sp).add_child(&w.winterzeile(welt));
             }
             let mut t = w.zeile(4);
             for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (2., "tempo15", "Zügig"), (4., "tempo2", "Schnell")] {
-                t.add_child(&w.knopf(bild("knopf", n), 38., s.tempo == v, wort, Wunsch::Tempo(v)));
+                t.add_child(&w.knopf(bild("knopf", n), if eng { 33. } else { 38. }, s.tempo == v, wort, Wunsch::Tempo(v)));
             }
-            sp.add_child(&t);
+            match &mut rechts {
+                Some(r) => {
+                    r.add_child(&t);
+                    r.move_child(&t, 0);
+                }
+                None => sp.add_child(&t),
+            }
             z.add_child(&sp);
-            z.add_child(&w.knopf(bild("knopf", "einstellungen"), 42., false, "Menü", Wunsch::Blatt(Some(Blatt::Menue))));
+            if let Some(r) = rechts {
+                z.add_child(&r);
+            }
+            z.add_child(&w.knopf(bild("knopf", "einstellungen"), if eng { 36. } else { 42. }, false, "Menü", Wunsch::Blatt(Some(Blatt::Menue))));
             r.add_child(&z);
             Some(r.upcast())
         });

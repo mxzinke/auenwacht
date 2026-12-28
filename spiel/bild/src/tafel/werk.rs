@@ -5,6 +5,21 @@ thread_local! {
     /// How large all letters are, chosen by hand.
     pub(super) static SCHRIFT: std::cell::Cell<f32> = const { std::cell::Cell::new(1.) };
 }
+thread_local! {
+    /// The picture is small in the hand: whatever hangs at its upper edge keeps to one or two low rows.
+    static SCHMAL: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Up to this size, in inches from corner to corner, a window counts as small: the notebooks, not the screens on a desk.
+const KLEIN: f32 = 17.;
+pub(super) fn schmal() -> bool {
+    SCHMAL.get()
+}
+/// Looks at the window anew. True when the edges have to be written again.
+pub fn vermiss(punkte: godot::builtin::Vector2i, je_zoll: i32) -> bool {
+    let zoll = (punkte.x as f32).hypot(punkte.y as f32) / je_zoll.max(1) as f32;
+    let klein = punkte.x <= 1500 || je_zoll > 0 && zoll < KLEIN;
+    SCHMAL.replace(klein) != klein
+}
 pub const SCHRIFTEN: [f32; 3] = [1., 1.16, 1.32];
 pub fn schriftgroesse(stufe: usize) {
     SCHRIFT.set(SCHRIFTEN[stufe.min(2)]);

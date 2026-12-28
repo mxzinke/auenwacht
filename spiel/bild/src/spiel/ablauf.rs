@@ -30,6 +30,13 @@ impl Spiel {
                 f.set_content_scale_factor(k);
                 self.feinheit();
             }
+            // Carried to another screen, or made smaller: now and then is soon enough.
+            if self.bildzahl.is_multiple_of(30) {
+                let je_zoll = DisplayServer::singleton().screen_get_dpi_ex().screen(f.get_current_screen()).done();
+                if crate::tafel::vermiss(g, je_zoll) {
+                    self.auf_dem_tisch(|t| t.neu_schreiben());
+                }
+            }
         }
         let g = self.base().get_viewport().map_or(Vector2::new(1440., 900.), |v| v.get_visible_rect().size);
         let titel = self.blatt == Some(Blatt::Titel) && self.vorhang.as_ref().is_none_or(|v| v.titel);

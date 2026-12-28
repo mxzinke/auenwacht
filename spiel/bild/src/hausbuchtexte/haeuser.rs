@@ -156,7 +156,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Foerster => format!("Setzt junge Bäume, zuerst wo gefällt wurde. Nach etwa {:.0} Tagen sind sie groß genug für die Axt.", ((regeln::land::REIF - regeln::land::SETZLING) / regeln::land::ZUWACHS).round()),
         Fischer => format!("Zwei Leute angeln vom Steg, ein Korb fasst drei Fische. Auf dem Eis hacken sie sich ein Loch. Dort dauert es {}-mal so lange.", komma(WINTERGEDULD)),
         Salzerei => "Macht aus Fisch etwas, das nie verdirbt. Salz gibt es nur vom Händler. Wir sagen ihm Bescheid, wenn es knapp wird.".into(),
-        Acker => format!("Gesät wird im Frühling bis zum {} und dann wieder im Herbst. Auf einem neuen Acker geht es noch bis zum {}. Herbstsaat ist schon am {} reif, alles andere am {}. Was im Winter noch steht, ist verloren. Wie viel wächst, hängt vom Boden ab.", am(SAATSCHLUSS), am(SAATSCHLUSS + 1), am(ROGGEN), am(ERNTE)),
+        Acker => format!("Gesät wird im Frühling bis {} und dann wieder im Herbst. Auf einem neuen Acker geht es noch bis {}. Herbstsaat ist schon {} reif, alles andere {}. Was im Winter noch steht, ist verloren. Wie viel wächst, hängt vom Boden ab.", am(SAATSCHLUSS), am(SAATSCHLUSS + 1), am(ROGGEN), am(ERNTE)),
         Weide => format!("Im Mai scheren wir die Schafe. Das gibt {SCHUR} Wolle. Dann wächst sie wieder nach."),
         Ochsenstall => "Ein Ochse mit Wagen schleppt vor allem Schweres: Stämme, Stein und Korn. Auf fester Straße geht es noch einmal deutlich schneller.".into(),
         Steinbruch => format!("Muss am Fels stehen. Der Fels geht nie aus. Liegen {STAPEL} Steine im Hof, wartet er, bis jemand abholt."),

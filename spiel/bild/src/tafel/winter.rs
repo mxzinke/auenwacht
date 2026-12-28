@@ -34,9 +34,17 @@ impl Werk {
         let a = welt.winteraussicht();
         let mut z = self.zeile(6);
         for (w, tage) in [(Ware::Brot, a.essen), (Ware::Brennholz, a.holz)] {
-            let (wort, gut) = bis(welt, tage, &a);
-            z.add_child(&self.bild(ware(w), 24., ""));
-            let mut l = self.text(if gut { "reicht" } else { &wort }, 15, true);
+            let gut = tage >= a.winter;
+            z.add_child(&self.bild(ware(w), if schmal() { 20. } else { 24. }, ""));
+            // Days are shorter than a month, and easier to weigh.
+            let tage = tage.floor() as i32;
+            let wort = match tage {
+                _ if gut => "reicht".into(),
+                0 => "bis heute".into(),
+                1 => "1 Tag".into(),
+                n => format!("{n} Tage"),
+            };
+            let mut l = self.text(&wort, 15, true);
             if !gut {
                 l.add_theme_color_override("font_color", KNAPP);
             }

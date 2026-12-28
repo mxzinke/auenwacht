@@ -6,10 +6,15 @@ use godot::classes::Polygon2D;
 use regeln::kalender::{self, Datum, JAHR};
 use regeln::termine::Termin;
 
-const BREIT: f32 = 268.;
-const HOCH: f32 = 12.;
-/// Room above for the signs.
-const ZEICHEN: f32 = 24.;
+/// How wide and high it is, and the room above for the signs.
+struct Mass {
+    breit: f32,
+    hoch: f32,
+    zeichen: f32,
+}
+fn mass() -> Mass {
+    if schmal() { Mass { breit: 196., hoch: 9., zeichen: 19. } } else { Mass { breit: 268., hoch: 12., zeichen: 24. } }
+}
 /// So many of the next dates have a sign on the ribbon and a line on the slip.
 const VORAUS: usize = 3;
 const FARBEN: [(f32, f32, f32); 4] = [(0.53, 0.71, 0.33), (0.94, 0.77, 0.28), (0.79, 0.43, 0.17), (0.75, 0.86, 0.94)];
@@ -31,7 +36,7 @@ fn zeichen(t: Termin) -> (&'static str, &'static str) {
 }
 /// Where a moment of the year lies on the ribbon.
 fn stelle(gang: f32) -> f32 {
-    gang * BREIT
+    gang * mass().breit
 }
 fn flaeche(auf: &mut Gd<Control>, x: f32, breit: f32, farbe: Color, ecken: [i32; 2]) {
     let mut f = StyleBoxFlat::new_gd();
@@ -44,25 +49,27 @@ fn flaeche(auf: &mut Gd<Control>, x: f32, breit: f32, farbe: Color, ecken: [i32;
     p.add_theme_stylebox_override("panel", &f);
     p.set_mouse_filter(MouseFilter::IGNORE);
     auf.add_child(&p);
-    p.set_position(Vector2::new(x, ZEICHEN));
-    p.set_size(Vector2::new(breit, HOCH));
+    let m = mass();
+    p.set_position(Vector2::new(x, m.zeichen));
+    p.set_size(Vector2::new(breit, m.hoch));
 }
 impl Werk {
     /// The ribbon and its pin, which `stecke` moves on.
     pub(super) fn jahresband(&self, welt: &Welt) -> (Gd<Control>, Gd<Control>) {
         let mut band = Control::new_alloc();
-        band.set_custom_minimum_size(Vector2::new(BREIT, ZEICHEN + HOCH + 5.));
+        let Mass { breit, hoch, zeichen: platz } = mass();
+        band.set_custom_minimum_size(Vector2::new(breit, platz + hoch + 5.));
         band.set_mouse_filter(MouseFilter::STOP);
-        let teil = BREIT / 4.;
+        let teil = breit / 4.;
         for (i, (r, g, b)) in FARBEN.into_iter().enumerate() {
             let ecken = [if i == 0 { 6 } else { 0 }, if i == 3 { 6 } else { 0 }];
             flaeche(&mut band, i as f32 * teil, teil, Color::from_rgb(r, g, b), ecken);
         }
         for m in 1..12 {
-            flaeche(&mut band, m as f32 * BREIT / 12. - 0.5, 1., Color::from_rgba(0.15, 0.08, 0.03, 0.4), [0, 0]);
+            flaeche(&mut band, m as f32 * breit / 12. - 0.5, 1., Color::from_rgba(0.15, 0.08, 0.03, 0.4), [0, 0]);
         }
         // What is over lies in the shade.
-        let vorbei = welt.im_jahr() as f32 / JAHR as f32 * BREIT;
+        let vorbei = welt.im_jahr() as f32 / JAHR as f32 * breit;
         if vorbei > 0. {
             flaeche(&mut band, 0., vorbei, Color::from_rgba(0.1, 0.05, 0.02, 0.5), [6, 0]);
         }
@@ -70,10 +77,10 @@ impl Werk {
         let mut frei = f32::MIN;
         for (tag, t) in termine.iter().take(VORAUS) {
             let (ordner, name) = zeichen(*t);
-            let px = 22.;
+            let px = platz - 2.;
             // The middle of its day. Two on the same one stand side by side.
-            let x = (stelle((kalender::im_jahr(*tag) as f32 + 0.5) / JAHR as f32) - px / 2.).clamp(0., BREIT - px);
-            let x = if (x - frei).abs() < px { (frei + px).min(BREIT - px) } else { x };
+            let x = (stelle((kalender::im_jahr(*tag) as f32 + 0.5) / JAHR as f32) - px / 2.).clamp(0., breit - px);
+            let x = if (x - frei).abs() < px { (frei + px).min(breit - px) } else { x };
             frei = x;
             let mut b = self.bild(bild(ordner, name), px, "");
             band.add_child(&b);
@@ -98,12 +105,13 @@ impl Werk {
             .take(VORAUS)
             .map(|&(tag, t)| {
                 let (ordner, name) = zeichen(t);
-                let wann = if tag == welt.tag() { "heute".into() } else { format!("am {}, {}", Datum::von(tag).kurz(), texte::in_tagen(tag - welt.tag())) };
+                let wann = if tag == welt.tag() { "heute".into() } else { format!("{}, {}", Datum::von(tag).kurz(), texte::in_tagen(tag - welt.tag())) };
                 Zusatz::neu(ordner, name, format!("{}: {wann}", texte::termin(t)))
             })
             .chain([Zusatz::neu("zeit", "winter", texte::winterfrist(welt))])
             .collect();
-        let titel = format!("{}, {} im {}. Jahr", Datum::von(welt.tag()), texte::JAHRESZEIT[welt.jahreszeit() as usize], welt.jahr() + 1);
+        let heute = Datum::von(welt.tag()).heute().map_or(String::new(), |h| format!(" ({h})"));
+        let titel = format!("{}{heute}, {} im {}. Jahr", texte::datum(welt.tag()), texte::JAHRESZEIT[welt.jahreszeit() as usize], welt.jahr() + 1);
         let (ich, kopf) = (self.clone(), titel.clone());
         band.zettel(
             &titel,
@@ -116,12 +124,13 @@ impl Werk {
         );
         (band, nadel)
     }
-    /// The date. When a new day begins, yesterday's leaf lifts off it and is gone.
+    /// The month. When a new one begins, the leaf of the old one lifts off it and is gone.
     pub(super) fn datumsblatt(&self, welt: &Welt, gestern: bool) -> Gd<Label> {
-        let mut heute = self.titel(&texte::datum(welt.tag()), 24, true);
-        heute.set_custom_minimum_size(Vector2::new(BREIT - 40., 0.));
-        if gestern && welt.tag() > 0 {
-            let alt = self.titel(&texte::datum(welt.tag() - 1), 24, true);
+        let gross = if schmal() { 20 } else { 24 };
+        let mut heute = self.titel(&texte::datum(welt.tag()), gross, true);
+        heute.set_custom_minimum_size(Vector2::new(mass().breit - if schmal() { 28. } else { 40. }, 0.));
+        if gestern && welt.tag() > 0 && texte::datum(welt.tag() - 1) != texte::datum(welt.tag()) {
+            let alt = self.titel(&texte::datum(welt.tag() - 1), gross, true);
             heute.add_child(&alt);
             let (mut k, mut h) = (alt.clone(), heute.clone());
             h.set_self_modulate(Color::from_rgba(1., 1., 1., 0.));
@@ -139,5 +148,5 @@ impl Werk {
 }
 /// The pin stands where the year is now, without a jump at midnight.
 pub(super) fn stecke(nadel: &mut Gd<Control>, welt: &Welt) {
-    nadel.set_position(Vector2::new(stelle(welt.jahresgang()), ZEICHEN + HOCH + 1.));
+    nadel.set_position(Vector2::new(stelle(welt.jahresgang()), mass().zeichen + mass().hoch + 1.));
 }
