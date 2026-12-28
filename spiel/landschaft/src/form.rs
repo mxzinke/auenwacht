@@ -535,9 +535,10 @@ fn astspitze(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, holz: Color) {
 }
 
 /// The bare boughs, 0 from close by and 1 from further off, held as those of `haltung` are: what those lack is drawn in to where it grows from.
-/// `weit`: from very far off, where forks are thinner than a point.
+/// `weit`: from very far off, where forks are thinner than a point. `land`: from across the land, where two of three boughs with one broad
+/// spray each stand for all of them. The others draw back to where they grow from.
 #[allow(clippy::too_many_arguments)]
-fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vector3, mass: Vector3, z: &mut Zufall, holz: Color, weit: bool) {
+fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vector3, mass: Vector3, z: &mut Zufall, holz: Color, weit: bool, land: bool) {
     let (b, h, r) = (mass.x, mass.y, mass.z);
     let y = Vector3::UP;
     let knorrig = art == 1;
@@ -556,6 +557,23 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vec
     };
     for j in 0..[15, 12][stufe] {
         let da = if j < [15, 12][haltung] { 1. } else { 0.001 };
+        let bleibt = j % 3 != 2;
+        // How long and how broad a spray gets across the land.
+        let buschig = |n: &mut Netz, fuss: Vector3, lang: Vector3, quer: Vector3, normal: Vector3, waechst: [f32; 2]| {
+            let so = |[l, q]: [f32; 2]| {
+                let mut n = Netz::default();
+                // It grows downwards too: the tree gets no higher.
+                reis(&mut n, art, fuss - lang * ((l - 1.).max(0.) * 0.8), lang * l, quer * q, normal, licht);
+                n
+            };
+            match (weit, land, waechst[0] > 0.1) {
+                (false, ..) => n.dazu(so([1.; 2])),
+                (_, false, _) => n.wandel(&so([1.; 2]), &so(waechst), Stelle::Weiter, false),
+                (_, true, true) => n.dazu(so(waechst)),
+                _ => (),
+            }
+        };
+        const FORT: [f32; 2] = [0.001; 2];
         let f = ((j * 7) % 15) as f32 / 14.;
         let a = j as f32 * 2.4 + z.zwischen(-0.21, 0.21);
         let d = radial(a);
@@ -571,18 +589,27 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vec
         if stufe == 0 {
             rohr(n, &[(start, dick), (knick, dick * 0.65), (arm, dick * 0.43), (ziel, 0.018)], 5, holz);
         } else if weit {
-            astspitze(n, start, ziel, dick * 0.9, holz);
+            let arm = |k: f32| {
+                let mut n = Netz::default();
+                astspitze(&mut n, start, start.lerp(ziel, k), dick * 0.9 * k, holz);
+                n
+            };
+            match (bleibt, land) {
+                (true, _) => n.dazu(arm(1.)),
+                (false, true) => (),
+                (false, false) => n.wandel(&arm(1.), &arm(0.001), Stelle::Weiter, false),
+            }
         } else {
             rohr(n, &[(start, dick), (knick, dick * 0.65), (ziel, 0.018)], 3, holz);
         }
         let laenge = [1.73, 2.1][haltung] * klein * z.zwischen(0.82, 1.11) * da;
         let w = (d * if hang { 0.2 } else { 0.42 } + y + q * z.zwischen(-0.49, 0.49)).normalized();
-        reis(n, art, ziel, w * laenge * 0.86, (q - y * 0.24 + a.sin() * d * 0.31) * laenge, (d + y * 0.4).normalized(), licht);
+        buschig(n, ziel, w * laenge * 0.86, (q - y * 0.24 + a.sin() * d * 0.31) * laenge, (d + y * 0.4).normalized(), if bleibt { [1.25, 1.6] } else { FORT });
         for s in [-1., 1.] {
             let gabel = knick + (q * s * weite * 0.38 + d * 0.31 + y * klein * zweig.zwischen(0.31, 1.14)) * da;
             spitz(n, knick, gabel, dick * 0.46, 0.014 * da);
             let richtung = (q * s * 0.52 + y + d * 0.35).normalized();
-            reis(n, art, gabel, richtung * laenge * 0.79, (d - q * s * 0.46) * laenge * 0.84, q * s + y * 0.56, licht);
+            buschig(n, gabel, richtung * laenge * 0.79, (d - q * s * 0.46) * laenge * 0.84, q * s + y * 0.56, FORT);
             if stufe == 0 {
                 let mitte = knick.lerp(gabel, 0.48);
                 let klein = klein * if haltung == 0 { 1. } else { 0.001 };
@@ -656,7 +683,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         let krone = |haltung: usize| {
             let (mut n, mut z) = (Netz::default(), Zufall(0x51f0a9 + (variante * 1532 + art * 18) as u64));
             // The twigs among the leaves come out as those fall, see baum.gdshaderinc.
-            winterkrone(&mut n, if art == OBST { 1 } else { art }, nah.min(1), haltung, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }), weit);
+            winterkrone(&mut n, if art == OBST { 1 } else { art }, nah.min(1), haltung, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }), weit, land);
             n
         };
         if nah == 0 { n.wandel(&krone(1), &krone(0), Stelle::Nah, false) } else { n.dazu(krone(1)) }
