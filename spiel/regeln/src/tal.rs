@@ -772,13 +772,13 @@ impl Riss {
             + kuppen * stufe(4., 20., u)
             + stein * (1. - stufe(1.5, 6. + stein, weit)) * stufe(0., 6., u);
         let h = if u < 6. { (-3.2 + (land + 3.2) * stufe(-13., 6., u)).min(land) } else { land };
-        // Where one wades the bed is gravel, a hand under the water.
+        // Where one wades the bed is gravel, two hands under the water: with less the river looks dammed up.
         self.wesen.furten.iter().fold(h, |h, &f| {
             let (l, q, lang, breit) = an_der_furt(f, p);
             if !(-3. ..lang + 3.).contains(&l) {
                 return h;
             }
-            let kies = -0.13 + 0.07 * (rauschen(p[0] * 0.8, p[1] * 0.8, 4021) - 0.5);
+            let kies = -0.23 + 0.05 * (rauschen(p[0] * 0.8, p[1] * 0.8, 4021) - 0.5);
             h + (h.max(kies) - h) * (1. - stufe(breit, breit + 4., q.abs()))
         })
     }

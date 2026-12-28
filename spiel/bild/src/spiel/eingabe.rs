@@ -563,7 +563,7 @@ impl Spiel {
             self.klick_um = Some((std::time::Instant::now(), profil::faden()));
         }
         if let Ok(m) = e.clone().try_cast::<InputEventMouse>() {
-            self.maus = m.get_position();
+            (self.maus, self.maus_fort) = (m.get_position(), false);
         }
         if e.clone().try_cast::<InputEventGesture>().is_ok() {
             return self.geste(e);

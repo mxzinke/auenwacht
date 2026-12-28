@@ -1,6 +1,6 @@
 use crate::{
     boden::wildnis,
-    form::{FEST, HERBST, KAHL, LAND, WANDEL, WEIT, WEITAB, WEITER, baum, laub, wurzelfuss},
+    form::{FEST, HERBST, KAHL, LAND, WANDEL, WEIT, WEITAB, WEITER, baum, laub, rohr, wurzelfuss},
     gelaende::draussen,
     netz::Netz,
     obst::Obst,
@@ -23,6 +23,18 @@ pub fn festtanne(hoch: f32, breit: f32) -> Gd<ArrayMesh> {
     // Grown in the open it is denser than those in the wood: shorter boughs, darker, between the others.
     n.dazu(wuchs.zweige(breit * 0.8, hoch / 13. * 0.97, 0.39, 0.8));
     n.dazu(wuchs.zweige(breit * 0.55, hoch / 13. * 0.95, 0.2, 0.6));
+    n.fertig(&stoff("pflanze", &["blatt", "borke", "feld", "streu", "reisig"]))
+}
+
+/// The young birch on top of the maypole, with its white stem down to where it is tied on.
+pub fn maibirke(hoch: f32, breit: f32) -> Gd<ArrayMesh> {
+    let klein = hoch / crate::form::HOCH[2];
+    let (wuchs, r) = (baum(2, 0, 3), breit / crate::form::BREIT[2]);
+    let mut n = wuchs.zweige(r, klein, 0., 1.15);
+    // Fresh out of the wood in May: twice as many leaves, or one sees through it.
+    n.dazu(wuchs.zweige(r * 0.8, klein * 0.98, 1.9, 0.95));
+    let y = Vector3::UP * hoch;
+    rohr(&mut n, &[(y * -0.08, 0.05), (y * 0.3, 0.038), (y * 0.6, 0.022), (y * 0.86, 0.006)], 6, Color::from_rgb(1.35, 1.30, 1.18));
     n.fertig(&stoff("pflanze", &["blatt", "borke", "feld", "streu", "reisig"]))
 }
 

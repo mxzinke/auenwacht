@@ -167,6 +167,26 @@ impl Spiel {
             self.stelle_fenster(0);
         }
     }
+    /// In the full screen the upper edge moves the map. A Mac has a strip of its own above the window there, beside the camera, and
+    /// a bar that would come down: that one is sent away, and who pushes into the strip still pushes the map.
+    pub(crate) fn oberer_rand(&mut self) {
+        let vorn = self.base().get_window().filter(|f| self.fenster() == 0 && f.has_focus());
+        #[cfg(target_os = "macos")]
+        if vorn.is_some() && self.bildzahl.is_multiple_of(20) && crate::mac::leiste_fort() {
+            godot_print!("Menüleiste ausgeblendet");
+        }
+        if !self.maus_fort {
+            return;
+        }
+        let oben = vorn.and_then(|f| {
+            let ds = DisplayServer::singleton();
+            let (m, f0, g) = (ds.mouse_get_position(), f.get_position(), f.get_size());
+            let schirm = ds.screen_get_position_ex().screen(f.get_current_screen()).done();
+            let x = (m.x - f0.x) as f32 / g.x.max(1) as f32;
+            (m.y <= f0.y + 4 && m.y >= schirm.y - 2 && (0. ..1.).contains(&x)).then(|| Vector2::new(x * f.get_visible_rect().size.x, 0.))
+        });
+        self.maus = oben.unwrap_or(Vector2::new(-1., -1.));
+    }
     pub(crate) fn fenster(&self) -> usize {
         let Some(f) = self.base().get_window() else { return 0 };
         match f.get_mode() {

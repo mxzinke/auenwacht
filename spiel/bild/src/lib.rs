@@ -57,6 +57,8 @@ mod leerlauf;
 mod leute;
 #[cfg(werkzeug)]
 mod live;
+#[cfg(target_os = "macos")]
+mod mac;
 mod maibaum;
 mod merkblatt;
 mod messung;
@@ -256,6 +258,8 @@ struct Spiel {
     gruppe: Option<usize>,
     fuehrung: spiel::rotten::Fuehrung,
     maus: Vector2,
+    /// It has left the window.
+    maus_fort: bool,
     /// Where it was when it last looked what lies under it.
     zuletzt: Vector2,
     /// The signs over people: where the tip is, how big, whose.
@@ -431,6 +435,7 @@ impl INode3D for Spiel {
             gruppe: None,
             fuehrung: Default::default(),
             maus: Vector2::new(-1., -1.),
+            maus_fort: false,
             zuletzt: Vector2::ZERO,
             blasen: vec![],
             anbauten: Default::default(),
@@ -637,6 +642,7 @@ impl INode3D for Spiel {
     fn on_notification(&mut self, was: Node3DNotification) {
         // Outside the window the mouse no longer pushes the picture.
         if was == Node3DNotification::WM_MOUSE_EXIT {
+            self.maus_fort = true;
             self.maus = Vector2::new(-1., -1.);
         }
         if was == Node3DNotification::WM_CLOSE_REQUEST {

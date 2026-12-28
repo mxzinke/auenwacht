@@ -15,9 +15,9 @@ use std::collections::HashMap;
 use std::f32::consts::TAU;
 use zimmerei::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, Zier};
 
-/// Height and breadth of the green that was left at the top.
-const WIPFEL: [f32; 2] = [2.2, 0.28];
-/// From here on one sees neither needles nor folds.
+/// Height and breadth of the birch at the top.
+const WIPFEL: [f32; 2] = [3.4, 1.25];
+/// From here on one sees neither leaves nor folds.
 const NAH: f32 = 46.;
 const WEIT: f32 = 170.;
 /// How fast a ribbon is taken or let go, and how fast it drops, in parts a second.
@@ -99,7 +99,7 @@ impl Steht {
             .collect();
         crate::formen::eine_mitte(&mut teile[..2]);
         let mut wipfel = MeshInstance3D::new_alloc();
-        wipfel.set_mesh(&landschaft::festtanne(WIPFEL[0], WIPFEL[1]));
+        wipfel.set_mesh(&landschaft::maibirke(WIPFEL[0], WIPFEL[1]));
         wipfel.set_cast_shadows_setting(Wurf::ON);
         // Cut and tied to a pole: it does not sway by itself like one with roots.
         wipfel.set_instance_shader_parameter("liegt", &Vector4::new(1., 0., 0., 0.).to_variant());
