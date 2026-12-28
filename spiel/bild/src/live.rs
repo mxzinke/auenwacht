@@ -117,6 +117,23 @@ impl Live {
         None
     }
 }
+impl Spiel {
+    /// A `Zier` or `Spur` by the name it has in the code, for `leg`.
+    fn hofding(&self, name: &str) -> Option<Gd<Mesh>> {
+        let (name, fern) = name.strip_suffix('!').map_or((name, false), |n| (n, true));
+        let (name, saat) = name.split_once(':').map_or((name, 0), |(n, s)| (n, s.parse().unwrap_or(0)));
+        let heisst = |d: String| d.replace(", ", "-") == name;
+        let bau = zimmerei::Zier::ALLE
+            .into_iter()
+            .find(|z| heisst(format!("{z:?}")))
+            .map(|z| zimmerei::ziere(z, saat))
+            .or_else(|| zimmerei::Spur::ALLE.into_iter().find(|s| heisst(format!("{s:?}"))).map(|s| zimmerei::spur(s, saat)));
+        if bau.is_none() {
+            godot_print!("SPUR ERROR leg: {name} gibt es nicht");
+        }
+        Some(formen::netz(if fern { &bau.as_ref()?.fern } else { &bau.as_ref()?.nah }, &self.teile.as_ref()?.haeuser.stoffe).upcast())
+    }
+}
 /// Every text file of the shaders.
 fn schattierer() -> Vec<String> {
     ["shader", "natur"]
@@ -457,7 +474,8 @@ impl Spiel {
                 let dreh = Basis::from_axis_angle(Vector3::UP, zahl(4).to_radians());
                 let namen: Vec<_> = z.get(1).map_or(vec![], |n| n.split(',').collect());
                 let luecke = z.get(5).map_or(0.15, |_| zahl(5));
-                let mut formen: Vec<_> = namen.iter().filter_map(|n| haeuser::geraet(n)).map(|m| (m.get_aabb(), m)).collect();
+                let mut formen: Vec<_> =
+                    namen.iter().filter_map(|n| if n.starts_with(char::is_uppercase) { self.hofding(n) } else { haeuser::geraet(n) }).map(|m| (m.get_aabb(), m)).collect();
                 let lang = formen.iter().map(|f| f.0.size.x + luecke).sum::<f32>() - luecke;
                 let (hoch, mitte) = (zahl(6), Vector3::new(zahl(2), 0., zahl(3)));
                 let y = |o: Vector3| self.welt.land.y([o.x, o.z]);

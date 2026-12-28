@@ -2,6 +2,29 @@
 // 32 + 4 * kind + how far along the cloth. Kinds 0-29: with the lord's arms, a kind for every ten centimetres of length.
 // 30-59: the same in one colour. 60-66: hangs on a wall, a kind for every ten centimetres of width from half a metre on.
 #include "res://natur/wind.gdshaderinc"
+// Washing and whatever is loose below a seam, for the cloth and for its shadow (Stoffe::neu). `hier` is the wind at this place.
+bool lose(float x) { return x<-900. || x>=420. && x<430.; }
+void schlage(vec2 uv,vec2 hier,mat4 lage,inout vec3 p) {
+	float t=uv.y*2.;
+	vec2 w=(vec4(hier.x,0.,hier.y,0.)*lage).xz, q;
+	if (uv.x<-900.) {
+		// Washing on the line (Werk::haengt). t is how far below the line, each piece swings for itself.
+		float x=uv.x*2.+4000., nr=floor(x/10.);
+		w*=clamp(length(hier),.25,1.8)/max(length(w),.001);
+		float a=TIME*(1.9+.23*nr)+nr*2.1+lage[3].x, b=(x-nr*10.)*4.4-TIME*5.3+nr;
+		q=w*t*(.15+.10*sin(TIME*.6+nr*.4)+.09*sin(a)+.05*sin(b));
+		p.y+=dot(q,q)/max(2.*t,.05);
+	} else {
+		// Loose below a seam (Werk::lose), t is how far. The hem runs in waves and beats hardest in a gust.
+		w*=min(1.,2./max(length(w),.001));
+		float a=dot(p.xz,vec2(1.7,1.5))+lage[3].x-TIME*6.1;
+		q=w*t*(.16+.15*sin(a)+.07*sin(a*1.9-TIME*3.))+vec2(w.y,-w.x)*t*.06*sin(a*.7);
+		// Before a post or a counter it cannot go back.
+		if (uv.x>=425.) q.y=max(q.y,0.)+t*.09;
+		p.y+=min(dot(q,q)/max(2.*t,.05),t*.5);
+	}
+	p.xz+=q;
+}
 bool weht(float x) { return x>=32. && x<300.; }
 void wehe(float x,float unten,vec2 luft,mat4 lage,inout vec3 p,inout vec3 n) {
 	float art=floor((x-32.)*.25), u=x-32.-4.*art;

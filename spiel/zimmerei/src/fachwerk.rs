@@ -1,5 +1,5 @@
 use super::*;
-use std::f32::consts::{PI, TAU};
+use blumen::blumenkasten;
 
 pub const SOHLE: f32 = 0.46;
 pub const UNTEN: f32 = SOHLE + 0.18;
@@ -430,7 +430,7 @@ pub fn brettergiebel(w: &mut Werk, a: f32, k: f32, vor: f32, balkon: bool, pfost
     let (von, lang) = if balkon { (0.1, platz - 0.36 - r) } else { (0.44, (platz - 0.7 - r).max(0.4)) };
     rundfenster(w, V(0., h + von, vor + 0.1), r, lang, HOLZ * 0.72, false);
     if !balkon && w.nah {
-        blumenkasten(w, V(0., h + von - 0.16, vor + 0.3), 1.0);
+        blumenkasten(w, V(0., h + von - 0.16, vor + 0.3), 1.0, None);
     }
 }
 /// The boards alone. Tells how high the room between wall plate and collar is, if anything fits in there.
@@ -543,31 +543,7 @@ pub fn balkon(w: &mut Werk, p: V, breit: f32, tief: f32, vor: f32) {
             }
         }
     }
-    blumenkasten(w, p + V(0., 0.62, tief + 0.1), breit * 0.55);
-}
-/// Everything that blooms in it knows the seasons.
-pub fn blumenkasten(w: &mut Werk, p: V, breite: f32) {
-    if !w.nah {
-        w.block(0.971, Brett, EICHE * 1.42, p - Z * 0.05, V(breite, 0.19, 0.4));
-        w.pflanze(0, |w| {
-            w.tafel(0.98, Pflanze, V(0.17, 0.3, 0.035), p + V(0., 0.17, 0.16), X * (breite * 0.5), Y * 0.1);
-            w.tafel(0.98, Pflanze, V(0.6, 0.3, 0.03), p + V(0., 0.21, 0.165), X * (breite * 0.42), Y * 0.03);
-        });
-        return;
-    }
-    w.block(0.971, Brett, EICHE * 1.42, p, V(breite, 0.194, 0.25));
-    w.block(0.975, Balken, HOLZ, p + Y * 0.077, V(breite + 0.034, 0.043, 0.28));
-    for j in 0..13 {
-        let a = p + X * ((breite - 0.17) * (j as f32 / 12. - 0.5)) + Y * 0.1 + Z * w.los.zw(-0.08, 0.095);
-        let b = a + Y * w.los.zw(0.045, 0.23) + Z * w.los.zw(0.03, 0.14);
-        let gruen = V(0.137, 0.297, 0.024) * w.los.zw(0.55, 1.34);
-        w.pflanze(j, |w| {
-            w.laub(a, b, gruen, 0.094);
-            if j % 3 != 0 {
-                w.laub(b - Y * 0.033, b + Y * 0.054, if j % 4 == 0 { V(1., 0.64, 0.04) } else { V(0.98, 0.095, 0.027) }, 0.056);
-            }
-        });
-    }
+    blumenkasten(w, p + V(0., 0.62, tief + 0.1), breit * 0.55, None);
 }
 /// `eng`: on this side stands a turret, so shutter, sill and box stay clear of it.
 #[allow(clippy::too_many_arguments)]
@@ -588,73 +564,30 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<
         }
         w.block(0.95, Brett, HOLZ, V(x - eng * 0.05, b - 0.022, 0.14), V(breite + 0.21 - eng.abs() * 0.1, 0.075, 0.23));
     }
-    if let Some(ton) = laden {
-        for r in [-1., 1.].into_iter().filter(|r| r * eng <= 0.) {
-            let p = m + X * ((dx * 1.5 + 0.055) * r) + Z * 0.121;
-            if !w.nah {
-                w.tafel(0.96, Brett, ton, p, Y * dy, -X * (dx * 0.48));
-                continue;
-            }
-            w.kasten(0.956, Brett, ton, p, Y * dy, -X * (dx * 0.48), Z * 0.034);
-            for j in [-1., 1.] {
-                let scharnier = p + Y * ((dy - 0.135) * j) - X * (r * dx * 0.37);
-                w.block(0.962, Eisen, METALL * 2.6, scharnier + Z * 0.085, V(0.168, 0.038, 0.022));
-                w.block(0.961, Balken, ton * 1.36, p + Y * ((dy - 0.135) * j) + Z * 0.056, V(dx, 0.093, 0.044));
+    let laden_und_blumen = |w: &mut Werk| {
+        if let Some(ton) = laden {
+            for r in [-1., 1.].into_iter().filter(|r| r * eng <= 0.) {
+                let p = m + X * ((dx * 1.5 + 0.055) * r) + Z * 0.121;
+                if !w.nah {
+                    w.tafel(0.96, Brett, ton, p, Y * dy, -X * (dx * 0.48));
+                    continue;
+                }
+                w.kasten(0.956, Brett, ton, p, Y * dy, -X * (dx * 0.48), Z * 0.034);
+                for j in [-1., 1.] {
+                    let scharnier = p + Y * ((dy - 0.135) * j) - X * (r * dx * 0.37);
+                    w.block(0.962, Eisen, METALL * 2.6, scharnier + Z * 0.085, V(0.168, 0.038, 0.022));
+                    w.block(0.961, Balken, ton * 1.36, p + Y * ((dy - 0.135) * j) + Z * 0.056, V(dx, 0.093, 0.044));
+                }
             }
         }
-    }
-    if blumen {
-        blumenkasten(w, V(x - eng * 0.11, b - 0.082, 0.286), breite + 0.17 - eng.abs() * 0.22);
-    }
+        if blumen {
+            // Below the sill, so that the earth in it stays free and the flowers do not hide the window.
+            blumenkasten(w, V(x - eng * 0.11, b - 0.162, 0.3), breite + 0.17 - eng.abs() * 0.22, laden);
+        }
+    };
+    // On the ground floor head height runs right through them: `Bau::schmiege` would push back their upper half and tear them.
+    if w.ursprung.1 + b < 1.6 { w.eigen(laden_und_blumen) } else { laden_und_blumen(w) }
 }
-impl Werk {
-    /// A tuft from `a` to `b`: leaves if it is green, a blossom if not. Far away and very small a plain bud will do.
-    pub fn laub(&mut self, a: V, b: V, c: V, r: f32) {
-        if self.nah && r > 0.045 {
-            let u = (b - a).eins();
-            let e = u.kreuz(if u.0.abs() > 0.8 { Z } else { X }).eins();
-            let g = u.kreuz(e);
-            let lang = (b - a).lang();
-            let gruen = c.1 > c.0 * 1.15;
-            // From the place itself, so that nothing built afterwards changes.
-            let dreh = (a.0 * 37. + a.2 * 53. + a.1 * 17.).rem_euclid(TAU);
-            for k in 0..5 {
-                let w = dreh + k as f32 * TAU / 5.;
-                let d = e * w.cos() + g * w.sin();
-                let t = u.kreuz(d);
-                let wuchs = 0.8 + 0.35 * ((dreh * 7. + k as f32 * 2.3).sin() * 0.5 + 0.5);
-                let c = c * (0.8 + 0.45 * ((dreh * 3. + k as f32 * 1.7).sin() * 0.5 + 0.5));
-                let q = if gruen {
-                    let m = a + u * (lang * 0.55 * wuchs) + d * (r * 0.62);
-                    [a + d * (r * 0.06), m + t * (r * 0.4), a + u * (lang * wuchs) + d * (r * 1.3), m - t * (r * 0.4)]
-                } else {
-                    let m = b + d * (r * 0.72) + u * (r * 0.16);
-                    [b, m + t * (r * 0.52), b + d * (r * 1.25 * wuchs) + u * (r * 0.3), m - t * (r * 0.52)]
-                };
-                self.flaeche(0.99, Pflanze, c, &q);
-                self.flaeche(0.99, Pflanze, c * 0.8, &[q[3], q[2], q[1], q[0]]);
-            }
-            if gruen {
-                return;
-            }
-            let (mitte, r) = (V(1.3, 0.75, 0.1), r * 0.3);
-            for k in 0..4 {
-                let p = |k: i32| b + (e * (k as f32 * PI * 0.5).cos() + g * (k as f32 * PI * 0.5).sin()) * r + u * (r * 0.3);
-                self.flaeche(0.99, Pflanze, mitte, &[p(k), p(k + 1), b + u * (r * 1.3)]);
-            }
-            return;
-        }
-        let m = (a + b) * 0.5;
-        let ring = [m + X * r, m - Z * r, m - X * r, m + Z * r];
-        for i in 0..4 {
-            let p = ring[i];
-            let q = ring[(i + 1) % 4];
-            self.flaeche(0.99, Pflanze, c, &[p, q, b]);
-            self.flaeche(0.99, Pflanze, c, &[q, p, a]);
-        }
-    }
-}
-
 #[cfg(test)]
 const OBEN: f32 = TRAUFE - 0.18;
 #[test]

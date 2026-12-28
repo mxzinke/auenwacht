@@ -115,6 +115,7 @@ impl Spiel {
         (self.vor_der_nacht, self.nachtwort) = (None, None);
         (self.plaetze, self.plaetze_fuer) = (vec![], (None, 0));
         self.handmerk.set(None);
+        *self.auskunft.borrow_mut() = None;
         tafel::neues_dorf();
         platzsuche::neues_dorf();
     }
