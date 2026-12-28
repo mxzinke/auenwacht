@@ -31,6 +31,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, abends
 ## Technik
 
 - [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
+- [ ] **Die Straße führt vom Dorf in die Welt**, bis zur Landstraße oder an den Kartenrand, und wer kommt, kommt auf ihr.
+- [ ] **Alles heißt, wie es ist**: Name und Zeichen beim Darüberfahren und beim Klick, auch bei Feuer, Bank, Zelt, Beet und Tier.
 - [ ] **Berechnete Zwischenbilder auf dem Mac**: abgeschaltet, bis ihre Shader vorgebacken sind (Gruppe ADVANCED, eigenes Godot und Backen auf dem Mac). Vorher stand der Startbildschirm auf Akku eine Minute still. Danach „Strom sparen“ prüfen.
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
 - [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Ab Build.9 liegen die fertigen Shader für den Mac bei, zu prüfen ist der erste Start.
