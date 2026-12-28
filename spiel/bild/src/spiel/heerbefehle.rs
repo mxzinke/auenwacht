@@ -11,10 +11,11 @@ impl Spiel {
     /// roecke CLOTH|aus: everybody wears this colour, 0 red to 5 white. musterbogen [N]: all shields and signs. ablegen: all of it goes away.
     /// fremdburg PLAN STAGE X Z TURN [LANDSCAPE] [SEED] [LORD] [TEMPER]: PLAN is turmhuegel, rundling, wasserburg, hoehenburg or gutshof.
     /// dorfhaus KIND LANDSCAPE X Z TURN [SEED]. fremddorf PLAN STAGE LANDSCAPE X Z [SEED] [LORD]: such a castle with its village around.
+    /// nachbar [NR] [WALL] [SHARE]: where the real lords live and what they are drawn with; WALL 0 to 3 for the castle of NR, SHARE 0 to 1 for his last home.
     pub(crate) fn heerbefehl(&mut self, l: &[String]) -> bool {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let zahl = |i: usize| z(i).max(0.) as u8;
-        if !matches!(l[0].as_str(), "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf") {
+        if !matches!(l[0].as_str(), "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf" | "nachbar") {
             return false;
         }
         let ort = [z(2), z(3)];
@@ -87,6 +88,31 @@ impl Spiel {
                     stelle(&k);
                 }
                 godot_print!("SPUR {was}: {} Flächen nah, {} fern", flaechen[0], flaechen[1]);
+            }
+            "nachbar" => {
+                let liste = &mut self.welt.herrschaften.liste;
+                if let Some(h) = l.get(1).and_then(|n| n.parse::<usize>().ok()).and_then(|n| liste.get_mut(n)) {
+                    h.buch.mauer = l.get(2).and_then(|n| n.parse().ok()).unwrap_or(h.buch.mauer).min(3);
+                    if let (Some(n), Some(b)) = (l.get(3).and_then(|n| n.parse().ok()), h.dorf.bauten.iter_mut().rfind(|b| b.art == Art::Wohnhaus)) {
+                        b.fortschritt = n;
+                    }
+                }
+                for h in &self.welt.herrschaften.liste {
+                    let o = h.platz.ort;
+                    let plan = h.dorf.bauten.first().map(|b| haeuser::nachbarn::burg_von(&self.welt, h, b).plan);
+                    let (dreh, bauten) = (h.platz.dreh.to_degrees() + 25., h.dorf.bauten.len());
+                    godot_print!(
+                        "SPUR Nachbar {} {}: {:?} in {:?}, Mauer {}, {bauten} Bauten; sicht {:.0} {:.0} {dreh:.0} 75 .5",
+                        h.nr,
+                        h.name,
+                        plan,
+                        h.platz.strich,
+                        h.buch.mauer,
+                        o[0],
+                        o[1]
+                    );
+                }
+                godot_print!("SPUR {}", t.haeuser.doerfer_zaehlen());
             }
             "roecke" => {
                 t.leute.probe_rock = l.get(1).and_then(|w| w.parse().ok());

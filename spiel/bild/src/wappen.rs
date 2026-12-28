@@ -67,6 +67,10 @@ pub fn behang(nr: u8) -> u8 {
 pub fn eigene(z: Rottenzeichen) -> u8 {
     (HERREN * 2 + UNSERE.iter().position(|u| *u == z).unwrap_or(0)) as u8
 }
+/// The arms of the rules as the painter knows them.
+pub fn von(w: &regeln::herrschaft::wesen::Wappen) -> Wappen {
+    Wappen { figur: w.figur as u8, teilung: w.teilung as u8, tuch: w.tuch }
+}
 /// The first colour of a lord, as his flag has it now: 0 red to 5 white.
 pub fn farbe(nr: u8) -> u8 {
     TUECHER.with_borrow(|t| t.as_ref().map_or(nr, |t| t.0[nr as usize % HERREN].tuch[0]))

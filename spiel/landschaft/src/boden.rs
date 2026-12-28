@@ -901,7 +901,7 @@ pub fn wildnis(x: f32, z: f32) -> f32 {
 /// From the first spade on: the meadow around a site is as trodden as around a house. The last word says whether it is finished.
 fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32, bool)> + '_ {
     let zaehlt = |b: &&regeln::Bau| b.fortschritt > 0. && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen);
-    welt.bauten.iter().filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
+    welt.bauten.iter().chain(welt.fremde_bauten()).filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
 }
 
 // Store the eaves and pitched roofs beside the terrain and crown heights.
