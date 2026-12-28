@@ -309,6 +309,13 @@ impl Welt {
             Lehre::Winter => self.jahreszeit() == 2 && (6. ..12.).contains(&h),
         }
     }
+    /// Even with the clock stopped, a fulfilled request and its sign go away at once.
+    pub(crate) fn lehre_pruefen(&mut self) {
+        let Some(l) = self.gruendung.as_ref().and_then(|g| g.lehren.dran) else { return };
+        if self.getan(l) {
+            self.lehre_gelernt(l);
+        }
+    }
     /// Once a second: what has happened is learned, and the next thing gets its turn.
     pub(crate) fn einleitung_sekunde(&mut self) {
         let Some(g) = &self.gruendung else { return };

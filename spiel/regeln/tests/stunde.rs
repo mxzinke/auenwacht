@@ -897,3 +897,31 @@ fn tempo_zeigt_wendelin_beim_ersten_haus_nur_einmal() {
         assert_eq!(w.lehre(), Some(Lehre::Vergabe));
     }
 }
+
+#[test]
+fn erledigte_schritte_verschwinden_auch_in_der_pause() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    for _ in 0..50 {
+        w.schritt();
+    }
+    assert_eq!(w.wendelin_bemerkt(), Some(Lehre::Feuer));
+    w.befehl(Befehl::Anzuenden).unwrap();
+    assert_eq!(w.lehre(), None);
+    assert!(w.gemeint().is_empty());
+    assert_eq!(w.wendelin_bemerkt(), None);
+    for _ in 0..330 {
+        w.schritt();
+    }
+    assert_eq!(w.wendelin_bemerkt(), Some(Lehre::Haus));
+    let ort = w.gemeint()[0].ort;
+    assert!(baue(&mut w, Art::Wohnhaus, ort));
+    assert_ne!(w.lehre(), Some(Lehre::Haus));
+    assert!(w.gemeint().is_empty());
+    assert_eq!(w.wendelin_bemerkt(), None);
+    for _ in 0..1200 {
+        w.schritt();
+    }
+    assert_eq!(w.lehre(), Some(Lehre::Vergabe));
+    w.befehl(Befehl::Vergib(w.hausfrage().unwrap().paar[0])).unwrap();
+    assert_ne!(w.lehre(), Some(Lehre::Vergabe));
+}
