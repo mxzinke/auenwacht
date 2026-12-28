@@ -108,7 +108,8 @@ impl Land {
             let furt = self.wesen.furten.iter().map(|&f| strom_der_furt(f, p)).fold(99., f32::min) + 7. * (rauschen(p[0] / 5., p[1] / 5., 913) - 0.5);
             let offen = (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5))).max(1. - stufe(3.5, 9., furt));
             still.max(0.) + OFFEN * offen
-        });
+        })
+        .into();
     }
     pub fn eisverzug(&self, p: Ort) -> f32 {
         let q = self.raster.ab_ecke(p).map(|k| k - 0.5);

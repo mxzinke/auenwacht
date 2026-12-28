@@ -55,6 +55,8 @@ fn gespeichert_ist_gespeichert() {
 #[test]
 fn ohne_nahrung_stirbt_das_dorf() {
     let mut w = Welt::neu(2);
+    // Out of their purses they would buy some.
+    w.steuer.von_hand = true;
     // How long they hold out hangs on the weather too: the first go between the thirteenth and the sixteenth day.
     schritte(&mut w, 16. * TAG, false);
     assert!(w.dorf().count() < 24, "Niemand ging oder starb");
@@ -258,42 +260,50 @@ fn korn_auf_pump() {
     assert_eq!(w.schuld, 0, "he did not get his cabbage back");
     w.bilanz().unwrap();
 }
-/// A purchase goes through as a whole or not at all, and people carry it.
+/// What is ordered is paid load by load as far as the purse goes, and people carry it. So they do with what is sold.
 #[test]
 fn handel_geht_durch_haende() {
     let mut w = Welt::neu(7);
-    // No story pays in between.
-    w.ohne_vorfaelle = true;
+    // No story pays in between, and nobody but us writes the list.
+    (w.ohne_vorfaelle, w.steuer.von_hand) = (true, true);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
-    w.zeit = (11. * TAG + 0.28 * TAG) as f64;
+    // The annual fair: the salt carter is there for certain.
+    w.zeit = (11. * TAG + 0.1 * TAG) as f64;
+    w.bestellt[Ware::Eisen as usize] = 5;
+    w.taler = 0;
     while !w.haendler.iter().any(|h| h.da && h.gast == markt::Gast::Salzfuhrmann) {
         w.schritt();
     }
     let da = |w: &Welt| w.haendler.iter().find(|h| h.gast == markt::Gast::Salzfuhrmann).unwrap().clone();
     let h = da(&w);
-    // One thaler short of five loads.
-    let summe = w.gesamtpreis(&h, Ware::Eisen, 5);
-    w.taler = summe - 1;
-    assert_eq!(w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Eisen, menge: 5 }), Err(bauen::Nein::Taler));
-    assert_eq!((w.taler, da(&w).wagen[Ware::Eisen]), (summe - 1, h.wagen[Ware::Eisen]), "nothing happened");
-    w.taler = summe;
-    assert!(w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Eisen, menge: 5 }).is_ok());
-    assert_eq!(w.taler, 0);
+    assert_eq!(w.bestellt[Ware::Eisen as usize], 5, "nothing without money");
+    // One thaler short of five loads: four of them come.
+    let preis = w.festpreis(&h, Ware::Eisen);
     let vorher = w.bestand(Ware::Eisen);
-    assert!(w.dinge.iter().any(|d| d.ware == Ware::Eisen && d.menge == 5 && abstand(d.ort, h.platz) < 4.));
+    w.taler = 5 * preis - 1;
+    w.geld_zaehlen();
+    while w.bestellt[Ware::Eisen as usize] > 1 {
+        w.schritt();
+    }
+    assert_eq!((w.taler, da(&w).wagen[Ware::Eisen]), (preis - 1, h.wagen[Ware::Eisen] - 4));
+    assert!(w.dinge.iter().any(|d| d.ware == Ware::Eisen && d.menge == 4 && abstand(d.ort, h.platz) < 4.));
     // Boards for sale are only paid when somebody has brought them.
+    w.bestellt = [0; WAREN];
     w.bauten[0].lager[Ware::Bretter] += 20;
     w.buch.rein[Ware::Bretter as usize] += 20;
-    let _ = w.befehl(Befehl::Kerbe(Ware::Bretter, Some(4)));
-    let (mut getragen, mut alt) = (false, 0);
+    w.kerben[Ware::Bretter as usize] = Some(4);
+    // The village's part of a sale. What the dealers pay for their place goes elsewhere.
+    let geld = |w: &Welt| w.steuer.kasten;
+    let (mut getragen, mut alt, start) = (false, geld(&w), geld(&w));
     while w.stunde() < 16.5 && w.tag() == 11 {
         w.schritt();
-        getragen |= w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == Ware::Bretter) && abstand(m.ort, da(&w).platz) < 3.);
-        assert!(w.taler == alt || getragen, "paid before anybody came");
-        alt = w.taler;
+        getragen |= w.leute.iter().any(|m| m.traegt.is_some_and(|t| t.0 == Ware::Bretter) && w.haendler.iter().any(|h| abstand(m.ort, h.platz) < 3.));
+        assert!(geld(&w) == alt || getragen, "paid before anybody came");
+        alt = geld(&w);
         w.bilanz().unwrap();
+        w.geldbilanz().unwrap();
     }
-    assert!(w.taler > 0 && w.bestand(Ware::Eisen) == vorher + 5, "{} Taler, {} Eisen", w.taler, w.bestand(Ware::Eisen));
+    assert!(geld(&w) > start && w.bestand(Ware::Eisen) == vorher + 4, "{} Pfennige, {} Eisen", geld(&w) - start, w.bestand(Ware::Eisen));
 }
 /// The trestle that has just gone up does not push the dealer out from behind it: he drives in his posts within the stall.
 #[test]
@@ -301,7 +311,8 @@ fn wer_seinen_stand_aufbaut_bleibt_dahinter() {
     for dreh in [0., 0.7, 2.55] {
         let mut w = Welt::neu(7);
         w.stelle_hin(Art::Marktplatz, [-34., 26.], dreh);
-        w.zeit = (7. * TAG + 0.28 * TAG) as f64;
+        let tag = (4..20).find(|&t| w.haendlertag(t)).unwrap();
+        w.zeit = ((tag as f32 + 0.28) * TAG) as f64;
         let (mut seit, mut zahl) = (std::collections::HashMap::new(), 0);
         while w.stunde() < 11. {
             w.schritt();
@@ -323,9 +334,11 @@ fn die_gaestekammer_haelt_haendler() {
     let mut w = Welt::neu(7);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     let k = w.stelle_hin(Art::Gaestekammer, [-20., 12.], 0.);
-    w.zeit = (7. * TAG + 0.28 * TAG) as f64;
+    // The annual fair, for there are three of them.
+    let tag = 11;
+    w.zeit = ((tag as f32 + 0.28) * TAG) as f64;
     let mut schlief = 0;
-    while w.tag() < 8 || w.stunde() < 9. {
+    while w.tag() < tag + 1 || w.stunde() < 9. {
         w.schritt();
         schlief = schlief.max(w.leute.iter().filter(|m| matches!(m.rolle, leute::Rolle::Haendler(_)) && m.drin == Some(k)).count());
     }
@@ -541,6 +554,8 @@ fn leeres_lager_im_winter() {
 fn leerer_winter(k: usize) -> bool {
     use bauen::Betrieb;
     let mut w = Welt::neu(2);
+    // Only the baskets count here, not what the purses would buy.
+    w.steuer.von_hand = true;
     (0..k).for_each(|_| w.schritt());
     w.zeit = 12. * TAG as f64;
     let mut betriebe = vec![];

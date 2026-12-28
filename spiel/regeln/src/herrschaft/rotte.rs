@@ -1,0 +1,189 @@
+//! Four to ten people under one sign. One picks a Rotte and clicks: what is clicked decides what they do.
+use super::Seite;
+use crate::{Ort, Welt};
+use serde::{Deserialize, Serialize};
+
+/// Fewer than that is no Rotte, more do not hear each other.
+pub const KLEINSTE: usize = 4;
+pub const GROESSTE: usize = 10;
+
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
+pub enum Truppenart {
+    /// The guards of the towers. They are always there and keep doing what guards do.
+    #[default]
+    Wache,
+    /// Called up, with a spear or a bow out of the store.
+    Spiess,
+    Bogen,
+    /// Called up with what hangs in the barn.
+    Landsturm,
+}
+/// What the lord has told them. The number is that of a person or of a house.
+#[derive(Clone, Copy, PartialEq, Default, Debug, Serialize, Deserialize)]
+pub enum Auftrag {
+    /// Together at their place by day, at home by night.
+    #[default]
+    Bereit,
+    Halten(Ort),
+    Angreifen(u32),
+    /// Before a gate or a castle, out of reach, and nobody comes out.
+    Belagern(u32),
+    Pluendern(u32),
+    Zurueck,
+}
+#[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
+pub enum Stand {
+    #[default]
+    Bereit,
+    /// Fetching weapons, coming together.
+    Sammelt,
+    Marschiert,
+    /// In line before the attack, until the others are there as well.
+    Stellung,
+    Haelt,
+    Kaempft,
+    Flieht,
+    /// The order is done, they wait for the next.
+    Fertig,
+}
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Rotte {
+    pub id: u32,
+    pub seite: Seite,
+    pub art: Truppenart,
+    pub leute: Vec<u32>,
+    pub auftrag: Auftrag,
+    pub stand: Stand,
+    /// Courage, 0 to 1. Below `BRICHT` they run.
+    pub herz: f32,
+    pub sammelplatz: Ort,
+    /// Where the middle of the line is meant to be, and the way it looks.
+    pub platz: Ort,
+    pub blick: f32,
+    /// How many they were when the order came.
+    pub start: u16,
+    /// Seconds in this state.
+    #[serde(default)]
+    pub seit: f32,
+    /// They have been told where they come from: from this side they go in.
+    #[serde(default)]
+    pub anlauf: Option<Ort>,
+}
+pub const BRICHT: f32 = 0.33;
+pub const FASST_SICH: f32 = 0.5;
+/// With worse odds than that a village calls up its forks, and never more than so many.
+pub const RUFT: f32 = 0.6;
+pub const LANDSTURM: usize = 8;
+
+impl Rotte {
+    /// Has something to do that guards and carriers have not.
+    pub fn im_dienst(&self) -> bool {
+        self.auftrag != Auftrag::Bereit
+    }
+    pub(super) fn stand(&mut self, s: Stand) {
+        if self.stand != s {
+            (self.stand, self.seit) = (s, 0.);
+        }
+    }
+    /// The place of number `k` of `n` in two ranks, seen from the middle of the line.
+    pub(super) fn reihe(&self, k: usize, n: usize) -> Ort {
+        let vorn = n.div_ceil(2).max(1);
+        let (glied, i) = (k / vorn, k % vorn);
+        let breit = if glied == 0 { vorn } else { n - vorn };
+        let x = (i as f32 - (breit as f32 - 1.) / 2.) * 1.35;
+        let z = if glied == 0 { 0.6 } else { -0.9 };
+        let (s, c) = self.blick.sin_cos();
+        [self.platz[0] + x * c + z * s, self.platz[1] - x * s + z * c]
+    }
+}
+/// What was clicked on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Klick {
+    Mensch(u32),
+    Bau(u32),
+    Boden(Ort),
+}
+/// Everything one can tell them.
+#[derive(Clone, PartialEq, Debug)]
+pub enum Rottenbefehl {
+    /// Calls up so many. Spears and bows are fetched from the store, one by one.
+    Aufstellen {
+        art: Truppenart,
+        zahl: u8,
+    },
+    /// Weapons back to the store, people back to work.
+    Aufloesen(u32),
+    /// These join, or leave whatever Rotte they are in.
+    Dazu(u32, Vec<u32>),
+    Weg(Vec<u32>),
+    Ziel(u32, Klick),
+    Zurueck(u32),
+}
+/// One side as it is reckoned with: heads, how hard each hits, and what the place does for them.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Macht {
+    pub koepfe: f32,
+    pub kraft: f32,
+    /// 1 on open ground; a hill, a gate, the night in one's own streets.
+    pub lage: f32,
+}
+impl Macht {
+    pub fn zusammen(v: impl Iterator<Item = Macht>) -> Self {
+        let (n, k) = v.fold((0., 0.), |(n, k), m| (n + m.koepfe, k + m.koepfe * m.kraft));
+        Self { koepfe: n, kraft: k / f32::max(n, 1.), lage: 1. }
+    }
+}
+/// How it would probably end, from 0 to 1. Twice as many are four times as strong, for they can take turns, and a small lead soon
+/// becomes a big one. Measured with examples/schlachten.rs.
+pub fn aussicht(wir: Macht, sie: Macht) -> f32 {
+    let w = |m: Macht| m.koepfe * m.koepfe * m.kraft * m.lage;
+    let (a, b) = (w(wir).powi(3), w(sie).powi(3));
+    if a + b <= 0. { 0. } else { a / (a + b) }
+}
+impl Welt {
+    pub fn rotte(&self, id: u32) -> Option<&Rotte> {
+        self.herrschaften.rotten.iter().find(|r| r.id == id)
+    }
+    pub(super) fn rotte_mut(&mut self, id: u32) -> Option<&mut Rotte> {
+        self.herrschaften.rotten.iter_mut().find(|r| r.id == id)
+    }
+    /// Ours, in the order in which they were called up.
+    pub fn unsere_rotten(&self) -> impl Iterator<Item = &Rotte> {
+        self.herrschaften.rotten.iter().filter(|r| r.seite == Seite::Wir)
+    }
+    /// Those of them who can stand up to somebody right now.
+    pub fn rottenleute<'a>(&'a self, r: &'a Rotte) -> impl Iterator<Item = &'a crate::leute::Mensch> {
+        self.leute.iter().filter(move |m| m.rotte == Some(r.id) && m.tauglich())
+    }
+    pub fn rottenmitte(&self, r: &Rotte) -> Ort {
+        let da: Vec<Ort> = self.rottenleute(r).filter(|m| m.drin.is_none()).map(|m| m.ort).collect();
+        if da.is_empty() { r.sammelplatz } else { da.iter().fold([0.; 2], |s, o| [s[0] + o[0] / da.len() as f32, s[1] + o[1] / da.len() as f32]) }
+    }
+    /// Forks are the first to run, and an arrow asks for no answer.
+    fn zaehlt(art: Truppenart) -> (f32, f32) {
+        match art {
+            Truppenart::Landsturm => (0.5, 1.),
+            Truppenart::Bogen => (1., 1.2),
+            _ => (1., 1.),
+        }
+    }
+    pub fn rottenmacht(&self, r: &Rotte) -> Macht {
+        let (n, k) = self.rottenleute(r).fold((0., 0.), |(n, k), m| (n + 1., k + self.staerke(m) * m.leben * self.treffsicher(m) / self.treffsicher(&Default::default())));
+        let (koepfe, kraft) = Self::zaehlt(r.art);
+        Macht { koepfe: n * koepfe, kraft: k / f32::max(n, 1.) * kraft, lage: 1. }
+    }
+    /// How a fight of these of ours against the soldiers of a lordship would end, as far as one can count them.
+    pub fn aussicht_gegen(&self, rotten: &[u32], nr: u8) -> f32 {
+        let wir = Macht::zusammen(rotten.iter().filter_map(|&id| self.rotte(id)).map(|r| self.rottenmacht(r)));
+        let Some(h) = self.herrschaft(nr) else { return 0. };
+        // At home, and behind stakes: that is worth something.
+        let lage = 1.15 + 0.35 * h.buch.mauer as f32;
+        let ihre = || self.herrschaften.rotten.iter().filter(|r| r.seite == Seite::Herr(nr));
+        let heer = if h.dorf.da { Macht::zusammen(ihre().map(|r| self.rottenmacht(r))) } else { Macht { koepfe: h.buch.heer() as f32, kraft: 1.05, lage: 1. } };
+        // If it looks bad for them, the forks come out as well.
+        let gabeln = ((h.buch.erwachsene() - heer.koepfe) / 2.).clamp(0., LANDSTURM as f32).floor();
+        let ruft = aussicht(wir, heer) > 1. - RUFT && !ihre().any(|r| r.art == Truppenart::Landsturm);
+        let sie = Macht::zusammen([heer, Macht { koepfe: if ruft { gabeln * Self::zaehlt(Truppenart::Landsturm).0 } else { 0. }, kraft: 0.45, lage: 1. }].into_iter());
+        aussicht(wir, Macht { lage, ..sie })
+    }
+}

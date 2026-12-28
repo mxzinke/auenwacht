@@ -128,7 +128,7 @@ fn die_ersten_schritte_gehen_nach_der_uhr() {
 #[test]
 fn im_herbst_bleibt_das_brennholz() {
     let mut w = Welt::neu(1);
-    w.befehl(Befehl::Kerbe(Ware::Brennholz, Some(0))).unwrap();
+    (w.steuer.von_hand, w.kerben[Ware::Brennholz as usize]) = (true, Some(0));
     assert_eq!(w.kerbe_gilt(Ware::Brennholz), Some(0));
     w.zeit = 8.3 * TAG as f64;
     sekunden(&mut w, 60);

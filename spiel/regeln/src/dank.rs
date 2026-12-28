@@ -125,8 +125,9 @@ impl Welt {
     pub(crate) fn lohn(&mut self, id: u32) {
         let Some(b) = self.bitten.iter_mut().find(|b| b.id == id && b.dank) else { return };
         b.dank = false;
-        let (name, n) = (b.name.clone(), b.lohn);
-        self.bucht(crate::kasse::Posten::Dank, n);
+        let (name, n, haushalt) = (b.name.clone(), b.lohn, b.haushalt);
+        // Out of their own purse, and as much as is in it.
+        let n = self.aus_dem_beutel(crate::kasse::Posten::Dank, haushalt, n);
         let ort = self.bauten[0].tuer();
         self.melde(Was::Lohn(name, n), ort);
     }

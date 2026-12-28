@@ -111,7 +111,7 @@ impl Welt {
     /// Two things worth asking for that come on tomorrow's wagons: what breaks, and what is eaten.
     pub fn zettel(&self) -> Vec<(Ware, u16)> {
         let morgen = self.tag() + 1;
-        if !self.ist_markttag(morgen) {
+        if !self.haendlertag(morgen) {
             return vec![];
         }
         let gaeste = self.gaeste(morgen);
@@ -318,6 +318,7 @@ impl Welt {
             (Sache::Einkauf, _) => {
                 let was = self.zettel().get(k as usize).copied().filter(|_| k < 2);
                 if let Some((w, n)) = was {
+                    self.steuer.zusatz[w as usize] = n;
                     self.bestellt[w as usize] = n;
                 }
                 self.ausgang(v.was, v.name.clone(), was.map_or(-1, |x| x.0 as i32), v.ort);
@@ -569,7 +570,7 @@ impl Welt {
     /// On the eve of a market one smith does not put the hammer down when it gets dark, as long as there is iron on the pile.
     pub(crate) fn spaetschicht(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(19.2..22.2).contains(&h) || !self.ist_markttag(self.tag() + 1) || self.alarm() {
+        if !(19.2..22.2).contains(&h) || !self.haendlertag(self.tag() + 1) || self.alarm() {
             return false;
         }
         let Some(b) = m

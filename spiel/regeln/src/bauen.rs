@@ -488,6 +488,9 @@ pub enum Nein {
     Luecke,
     /// A road meets a wall where there is no gate.
     Mauer,
+    /// Not enough weapons in the store, or nobody left who could carry them.
+    Waffen,
+    Leute,
 }
 /// What is in the way, where on the ground, and whose fault it is.
 #[derive(Clone, PartialEq, Debug)]

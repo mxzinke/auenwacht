@@ -13,9 +13,10 @@ pub const SPIELER: Besitzer = 1;
 pub const ZELLE: usize = 4;
 
 /// The face of the country around a place.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Landstrich {
     /// Wet wood along the water: alder, willow, birch.
+    #[default]
     Auwald,
     Heide,
     Moor,

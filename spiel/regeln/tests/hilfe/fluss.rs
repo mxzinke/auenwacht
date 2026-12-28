@@ -277,7 +277,7 @@ fn schliesse(seit: &mut f64, warum: &mut HashMap<String, f64>, liste: &mut Vec<L
 /// The other one does all that out of his own head and lets everybody wave.
 pub fn spiele(mut w: Welt, sekunden: f64, uebergeht: bool) -> (Welt, Fluss) {
     let mut s = Suche::default();
-    (s.tuechtig, s.hoert, s.bedenkt, s.uebergeht) = (true, !uebergeht, BEDENKT, uebergeht);
+    (s.tuechtig, s.bedenkt, s.uebergeht) = (true, BEDENKT, uebergeht);
     let mut f = Fluss::neu(&w);
     let ende = echt(&w) + sekunden;
     let mut hoert = None;

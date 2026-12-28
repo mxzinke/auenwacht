@@ -349,7 +349,7 @@ impl Welt {
     }
     /// The next dealer and what he would pay more for, if we have it.
     fn dringend(&self) -> Option<Klatsch> {
-        let tag = (self.tag() + 1..).find(|t| self.ist_markttag(*t))?;
+        let tag = (self.tag() + 1..=self.tag() + crate::markt::SPANNE).find(|t| self.haendlertag(*t))?;
         let gibt = |w: &Ware| self.bestand(*w) >= 4 || self.bauten.iter().any(|b| b.rezept().is_some_and(|r| r.2.iter().any(|x| x.0 == *w)));
         let mut v: Vec<(Gast, Ware)> =
             self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(move |w| g.bringt().iter().all(|b| b.0 != *w)).filter(gibt).map(move |w| (g, w))).collect();

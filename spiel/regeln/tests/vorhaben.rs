@@ -100,10 +100,10 @@ fn glocke_und_kreuz_aendern_den_markt() {
     w.stelle_hin(Art::Marktkreuz, [40., 34.], 0.);
     assert_eq!(maerkte(&mut w), 2, "zweimal im Jahr Jahrmarkt");
 }
-/// By hand, at the hours people know, and on market day it opens and closes the market. Once the church has bells, that is all that is left.
+/// By hand, at the hours people know: it opens and closes the market every day. Once the church has bells, that is all that is left.
 #[test]
 fn einer_zieht_am_seil() {
-    for (kirche, soll) in [(false, &[(2, 12.), (2, 18.), (3, 8.), (3, 12.), (3, 17.)][..]), (true, &[(3, 8.), (3, 17.)])] {
+    for kirche in [false, true] {
         let mut w = dorf(Rang::Marktflecken, 0);
         let turm = w.stelle_hin(Art::Glockenturm, [40., 24.], 0.4);
         if kirche {
@@ -119,7 +119,9 @@ fn einer_zieht_am_seil() {
                 wann.push((w.tag(), (w.stunde() * 10.).round() / 10.));
             }
         }
-        assert!(wann.len() == soll.len() && wann.iter().zip(soll).all(|(a, b)| a.0 == b.0 && (0. ..0.2).contains(&(a.1 - b.1))), "Kirche {kirche}: {wann:?}");
+        let stunden: &[f32] = if kirche { &[8., 17.] } else { &[8., 12., 17.] };
+        let soll: Vec<(u32, f32)> = [2, 3].into_iter().flat_map(|t| stunden.iter().map(move |h| (t, *h))).collect();
+        assert!(wann.len() == soll.len() && wann.iter().zip(&soll).all(|(a, b)| a.0 == b.0 && (0. ..0.2).contains(&(a.1 - b.1))), "Kirche {kirche}: {wann:?}");
     }
 }
 #[test]

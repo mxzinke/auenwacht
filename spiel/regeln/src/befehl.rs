@@ -48,6 +48,10 @@ pub enum Befehl {
     Versprich(u32),
     Ablehnen(u32),
     Kerbe(Ware, Option<u16>),
+    /// Per cent of everything earned and traded, thalers the chest keeps back, and a good that is not for sale.
+    Steuersatz(u8),
+    Ruecklage(i32),
+    Sperre(Ware, bool),
     /// May this go to a dealer below its value?
     Billig(Ware, bool),
     /// Players, guests and dancing for thalers.
@@ -76,6 +80,8 @@ pub enum Befehl {
     Schuerfen(u32),
     Gebiet(usize),
     Wache(Vec<u32>, Option<Ort>),
+    /// Calls up a Rotte, sends it where one has clicked, sends it home.
+    Rotte(crate::herrschaft::rotte::Rottenbefehl),
     /// These guards go for this robber.
     Greif(Vec<u32>, u32),
     /// What the village does before the band comes.
@@ -141,6 +147,7 @@ impl Welt {
             Befehl::Umsetzen { mensch, bau: b } => wer(mensch) && b.as_ref().is_none_or(bau),
             Befehl::Wache(ids, o) => ids.iter().all(wer) && o.as_ref().is_none_or(ort),
             Befehl::Versprich(id) | Befehl::Ablehnen(id) => self.bitten.iter().any(|b| b.id == *id),
+            Befehl::Rotte(crate::herrschaft::rotte::Rottenbefehl::Ziel(_, crate::herrschaft::rotte::Klick::Boden(o))) => ort(o),
             Befehl::Schuerfen(i) => (*i as usize) < self.adern.len(),
             _ => true,
         }
@@ -248,7 +255,18 @@ impl Welt {
             Befehl::Versprich(id) | Befehl::Ablehnen(id) => {
                 self.versprich(id, matches!(b, Befehl::Versprich(_)));
             }
-            Befehl::Kerbe(w, n) => self.kerben[w as usize] = n,
+            Befehl::Steuersatz(n) => self.steuersatz(n),
+            Befehl::Ruecklage(n) => self.steuer.ruecklage = n.clamp(0, 9999),
+            Befehl::Sperre(w, ja) => {
+                self.steuer.gesperrt[w as usize] = ja;
+                if ja {
+                    self.kerben[w as usize] = None;
+                }
+            }
+            Befehl::Kerbe(w, n) => {
+                self.kerben[w as usize] = n;
+                self.steuer.gesperrt[w as usize] = n.is_none();
+            }
             Befehl::Billig(w, ja) => self.billig[w as usize] = ja,
             Befehl::Kaufe { haendler, ware, menge } => {
                 return self.kaufe(haendler, ware, menge);
@@ -257,6 +275,7 @@ impl Welt {
                 if n > 0 && self.bringt_wann(w).is_none() {
                     return Err(Nein::Ausverkauft);
                 }
+                self.steuer.zusatz[w as usize] = n;
                 self.bestellt[w as usize] = n;
             }
             Befehl::Fuhre(w) => return self.fuhre_bestellen(w),
@@ -292,6 +311,7 @@ impl Welt {
                 let ort = ort.map(|o| self.postenplatz(o)).transpose()?;
                 self.wache_senden(&ids, ort);
             }
+            Befehl::Rotte(b) => self.rottenbefehl(b)?,
             Befehl::Greif(ids, ziel) => {
                 if !self.greife_an(&ids, ziel) {
                     return Err(Nein::Gesperrt);

@@ -33,6 +33,7 @@ impl Welt {
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
                 self.pfahl_waende(&mut wand);
+                self.fremde_waende(&mut wand);
                 let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.karte.umzaeunt(&self.zaeune(), &self.arbeitsorte());
@@ -116,9 +117,10 @@ impl Welt {
             b.ruhe += SCHRITT;
         }
         self.stuempfe.retain(|&i| {
-            let b = &mut self.land.baeume[i];
-            let Some(t) = &mut b.gefaellt else { return false };
-            *t += SCHRITT;
+            let Some(t) = self.land.baeume[i].gefaellt else { return false };
+            // While it still topples the picture has to follow.
+            let b = if t < 1. { &mut self.land.baeume[i] } else { self.land.baeume.still(i) };
+            b.gefaellt = Some(t + SCHRITT);
             if b.arbeit <= 0. {
                 b.arbeit = (b.arbeit - SCHRITT).max(crate::land::laengst());
             }
@@ -215,6 +217,9 @@ impl Welt {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
                 self.mit_leeren_haenden(&m);
+                if m.waffe && m.rolle == Rolle::Dorf {
+                    self.verbrauche(crate::Ware::Waffen, 1);
+                }
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
@@ -255,9 +260,12 @@ impl Welt {
             self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
+            self.steuer_sekunde();
             self.herren_sekunde();
             self.fuhre_sekunde();
             self.fehde_sekunde();
+            self.rotten_sekunde();
+            self.doerfer_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
@@ -288,6 +296,7 @@ impl Welt {
             }
             5 => {
                 self.arbeitspforte();
+                self.herrschaften_tag();
                 for id in self.bauten.iter().filter(|b| b.art == crate::Art::Bauernhof).map(|b| b.id).collect::<Vec<_>>() {
                     self.tenne_suchen(id);
                 }
@@ -306,6 +315,7 @@ impl Welt {
         self.zuzug(h);
         self.beistand_stunde(h);
         self.wuensche_stunde(h);
+        self.vorrat_stunde(h);
         self.markt_stunde(h);
         self.gefahr_stunde();
         self.wunden_heilen();
@@ -318,6 +328,7 @@ impl Welt {
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
         self.kasse_stunde(h);
+        self.steuer_stunde(h);
         self.leben_stunde(h);
         self.winter_stunde(h);
         self.fehde_stunde(h);

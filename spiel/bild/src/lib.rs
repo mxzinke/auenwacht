@@ -168,12 +168,16 @@ impl Teile {
 /// A land nobody has played yet, with a village on it or only with the first camp, and either the valley of old or a whole wide land.
 fn frisches_land(saat: u64, gruendung: bool, gross: bool) -> Welt {
     let wie = regeln::gruendung::Aufbruch::vorschlag(saat);
-    match (gruendung, gross) {
+    let mut w = match (gruendung, gross) {
         (true, true) => Welt::gross_gegruendet(saat, &wie),
         (true, false) => Welt::gegruendet(saat, &wie),
         (false, true) => Welt::gross(saat),
         (false, false) => Welt::neu(saat),
+    };
+    if gross {
+        w.sitze_beziehen(false);
     }
+    w
 }
 #[derive(GodotClass)]
 #[class(base=Node3D)]

@@ -5,7 +5,7 @@ mod spieler;
 use markt::Gast;
 use regeln::{welt::Was, *};
 
-/// A village of twelve days with a market, on the morning of the day the dealers come.
+/// A village of so many days with a market square. Nobody but the test writes the list and sets the notches.
 fn dorf(tag: u32) -> Welt {
     let mut w = Welt::neu(3);
     let mut s = spieler::Suche::default();
@@ -16,7 +16,7 @@ fn dorf(tag: u32) -> Welt {
             spieler::regiere(&mut w, &mut s);
         }
     }
-    w.ohne_vorfaelle = true;
+    (w.ohne_vorfaelle, w.steuer.von_hand, w.kerben) = (true, true, [None; WAREN]);
     if !w.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig()) {
         w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     }
@@ -32,9 +32,9 @@ fn bestelltes_hat_einen_festen_preis() {
     let mut w = dorf(11);
     w.taler = 4000;
     w.bestellt = [0; WAREN];
-    let tag = (0..4).map(|k| 11 + 4 * k).find(|&t| w.gaeste(t).contains(&Gast::Kornhaendler)).unwrap();
+    let tag = (11..40).find(|&t| w.gaeste(t).contains(&Gast::Kornhaendler)).unwrap();
     w.zeit += (tag - 11) as f64 * TAG as f64;
-    w.befehl(Befehl::Bestelle(Ware::Korn, 60)).unwrap();
+    w.bestellt[Ware::Korn as usize] = 60;
     while !w.haendler.iter().any(|h| h.da && h.gast == Gast::Kornhaendler) {
         w.schritt();
     }
@@ -56,13 +56,17 @@ fn bestelltes_hat_einen_festen_preis() {
     let (teuer, mehl) = (w.gesamtpreis(&h, Ware::Mehl, n), w.festpreis(&h, Ware::Mehl) * n as i32);
     assert!(teuer > mehl, "{n} Mehl für {teuer}, bestellt {mehl}");
     let vorher = w.taler;
-    w.befehl(Befehl::Kaufe { haendler: h.id, ware: Ware::Mehl, menge: n }).unwrap();
+    w.bestellt[Ware::Mehl as usize] = n;
+    while w.bestellt[Ware::Mehl as usize] > 0 {
+        w.schritt();
+        assert!(w.tag() == tag);
+    }
     assert_eq!(vorher - w.taler, teuer);
     w.bilanz().unwrap();
 }
 /// Goods for the dealers go by cart and before anything that can wait until tomorrow.
 #[test]
-fn am_markttag_faehrt_der_karren_zum_haendler() {
+fn der_karren_faehrt_zum_haendler() {
     use leute::{Fuhre, Tun, Wirkung};
     let mut w = dorf(15);
     if !w.bauten.iter().any(|b| b.art == Art::Karrenschuppen && b.fertig()) {
@@ -93,7 +97,7 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
     // More than bare hands get there in a morning, and dealers who never have enough.
     for x in [Ware::Bier, Ware::Fisch, Ware::Korn, Ware::Bretter] {
         hinein(&mut w, x, 90);
-        w.befehl(Befehl::Kerbe(x, Some(4))).unwrap();
+        w.kerben[x as usize] = Some(4);
     }
     let (mut verkauft, mut karren, mut gelesen) = (0, false, w.gemeldet);
     while w.stunde() < 17. {
@@ -125,25 +129,28 @@ fn am_markttag_faehrt_der_karren_zum_haendler() {
 fn fuer_eine_grosse_bestellung_kommt_er_extra() {
     let mut w = dorf(5);
     w.bestellt = [0; WAREN];
-    let ohne = (w.tag()..w.tag() + 16).find(|&t| w.ist_markttag(t) && t % 16 / 4 != 3 && !w.gaeste(t).contains(&Gast::Kornhaendler)).unwrap();
+    let bald = |w: &Welt, t: u32| (t..t + markt::SPANNE).any(|t| w.gaeste(t).contains(&Gast::Kornhaendler));
+    let ohne = (w.tag() + 1..60).find(|&t| w.gaeste(t).len() < 2 && !bald(&w, t)).unwrap();
     w.zeit = (ohne as f64 - 1. + 0.5) * TAG as f64;
     w.haendler.clear();
-    w.befehl(Befehl::Bestelle(Ware::Korn, 4)).unwrap();
+    w.bestellt[Ware::Korn as usize] = 4;
     assert!(!w.gaeste(ohne).contains(&Gast::Kornhaendler));
-    w.befehl(Befehl::Bestelle(Ware::Korn, 30)).unwrap();
-    let (vorher, n) = (w.gaeste(ohne + 4), w.gaeste(ohne).len());
+    let (vorher, n) = (w.gaeste(ohne + 1), w.gaeste(ohne).len());
+    w.bestellt[Ware::Korn as usize] = 30;
     assert!(w.gaeste(ohne).contains(&Gast::Kornhaendler), "{:?}", w.gaeste(ohne));
     assert_eq!(w.bringt_wann(Ware::Korn), Some((ohne, Gast::Kornhaendler)));
-    w.befehl(Befehl::Bestelle(Ware::Korn, 0)).unwrap();
-    assert_eq!((w.gaeste(ohne + 4), w.gaeste(ohne).len()), (vorher, n), "nur der nächste Markt ändert sich");
+    assert_eq!(w.gaeste(ohne + 1), vorher, "nur der nächste Tag ändert sich");
+    w.bestellt[Ware::Korn as usize] = 0;
+    assert_eq!(w.gaeste(ohne).len(), n);
 }
 /// The pedlar at the gate opens in every valley, whatever has been built where he wanted to stand.
 #[test]
-fn der_kraemer_macht_am_ersten_markttag_auf() {
+fn der_kraemer_macht_am_tor_auf() {
     for saat in [1, 6, 13] {
         let mut w = Welt::neu(saat);
         let mut s = spieler::Suche::default();
-        while w.tag() < 3 || w.stunde() < 10. {
+        let tag = (0..markt::SPANNE).find(|&t| w.haendlertag(t)).expect("einmal in vier Tagen");
+        while w.tag() < tag || w.stunde() < 10. {
             w.schritt();
             if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);

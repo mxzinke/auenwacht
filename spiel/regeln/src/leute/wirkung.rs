@@ -273,6 +273,9 @@ impl Welt {
             Wirkung::Lohn(id) => self.lohn(id),
             Wirkung::Sold => self.auszahlen(m),
             Wirkung::Unterhalt => self.unterhalten(),
+            Wirkung::Steuer(h) => self.einfordern(m.id, h),
+            Wirkung::Marktkasse => self.marktkasse(m.id),
+            Wirkung::Steuerbeutel => self.steuerbeutel(m.id, m.ort),
             Wirkung::Wiege(k) => self.wiege_steht(m, k),
             Wirkung::Fehde(a) => self.fehde_akt(m, a),
             Wirkung::Zahltisch => self.kasse.tisch = true,
@@ -501,14 +504,19 @@ impl Welt {
                     return false;
                 }
                 let jung = crate::Baum::setzling_fuer(ort);
-                match self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
-                    Some(b) => b.beerben(jung),
+                match self.land.baeume.iter().position(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
+                    Some(i) => self.land.baeume[i].beerben(jung),
                     None => self.land.baeume.push(jung),
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
             Wirkung::Marke(g, k) => self.marke_steht(g, k),
+            Wirkung::Ruesten => {
+                if matches!(m.traegt, Some((Waffen, 1))) && m.rotte.is_some() {
+                    (m.traegt, m.waffe) = (None, true);
+                }
+            }
             Wirkung::Rein(id) => {
                 m.drin = Some(id);
                 m.buendel = false;

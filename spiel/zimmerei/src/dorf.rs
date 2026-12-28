@@ -19,6 +19,14 @@ fn langhaus(w: &mut Werk, bau: &mut Bau, art: Art) {
         Taverne => (Ziegel, rot(0.92, 0.85), 1.04, 2.794, (Putz, haus::CREME), haus::ROST),
         _ => (Ziegel, rot(1.1, 1.4), 1.06, 0., (Putz, haus::ROSE), haus::TANNE),
     };
+    let (s, c, k, putz, laden) = match w.mundart {
+        // The tavern has turrets, no thatcher goes near them.
+        Some(m) => {
+            let (dach, wand, laden) = (0..4).map(|i| m.wahl(w.los.0 % 8 + i)).find(|x| art != Taverne || x.0.0 != Stroh).unwrap_or(m.wahl(0));
+            (dach.0, dach.1, m.steil(k), wand, laden)
+        }
+        None => (s, c, k, putz, laden),
+    };
     let k = k * w.los.zw(0.97, 1.03);
     let z = t / 2.;
     let h = TRAUFE + sockel;

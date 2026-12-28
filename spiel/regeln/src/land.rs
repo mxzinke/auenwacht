@@ -1,4 +1,5 @@
 //! The valley: heights, water, rock, trees, and how worn the grass is.
+use crate::bestand::{Baeume, Flaechen, Geteilt, tritthell};
 use crate::raster::verteilt;
 use crate::tal::{GRUNDTAELER, Riss, Talart, Wesen};
 use crate::{Ort, Raster, Zufall, abstand};
@@ -149,35 +150,35 @@ pub struct Land {
     #[serde(default, skip_serializing_if = "Raster::klein")]
     pub raster: Raster,
     /// Heights at the corners of the fields, (n + 1)².
-    pub hoehe: Vec<f32>,
-    pub fels: Vec<bool>,
+    pub hoehe: Geteilt<f32>,
+    pub fels: Geteilt<bool>,
     /// 0 grass, 1 a bare path.
-    pub pfad: Vec<f32>,
+    pub pfad: Geteilt<f32>,
     /// What lies on the ground: 0 nothing, 1 gravel, 2 paving.
     #[serde(deserialize_with = "crate::strasse::belag_lesen")]
-    pub belag: Vec<u8>,
+    pub belag: Geteilt<u8>,
     #[serde(default)]
     pub strassen: Vec<crate::strasse::Strasse>,
     /// How deep the brooks run, follows from the heights.
     #[serde(skip)]
-    pub bach: Vec<u8>,
+    pub bach: Geteilt<u8>,
     /// Centimetres by which the ice of each field lags behind a quiet bay, follows from heights and brooks.
     #[serde(skip)]
-    pub eis: Vec<f32>,
+    pub eis: Geteilt<f32>,
     /// Lands of older games keep the brooks their bridges were built over.
     #[serde(default)]
     pub bachlauf: u8,
     /// The brooks from spring to lake, point by point: place, height of the water, half its width.
     #[serde(default)]
     pub laeufe: Vec<Vec<[f32; 4]>>,
-    pub baeume: Vec<Baum>,
+    pub baeume: Baeume,
     pub gebiete: Vec<Gebiet>,
     /// Lords, hamlets, narrows and finds of a whole land.
     #[serde(default, skip_serializing_if = "crate::orte::Orte::leer")]
     pub orte: crate::orte::Orte,
     /// Once grown they stay for good.
     #[serde(default)]
-    pub buesche: Vec<crate::dickicht::Busch>,
+    pub buesche: Geteilt<crate::dickicht::Busch>,
     /// Which of the bushes left were trodden down when somebody last looked, for the same reason as the costs of the map.
     #[serde(default)]
     pub(crate) zertreten: Vec<u32>,
@@ -197,6 +198,9 @@ pub struct Land {
     /// Counts up when gravel or paving is laid or lifted.
     #[serde(skip)]
     pub(crate) belegt: u32,
+    /// Where all that was.
+    #[serde(skip)]
+    pub(crate) flaechen: Flaechen,
 }
 fn wuerfel(x: i32, y: i32, s: u32) -> f32 {
     let n = (x as u32).wrapping_mul(374761393).wrapping_add((y as u32).wrapping_mul(668265263)).wrapping_add(s.wrapping_mul(2147483647));
@@ -235,19 +239,19 @@ impl Land {
         let hoehe = verteilt((n + 1) * (n + 1), |k| riss.hoehe(raster.eckpunkt(k), s));
         let mut land = Land {
             raster,
-            hoehe,
-            fels: vec![false; felder],
-            pfad: vec![0.; felder],
-            belag: vec![0; felder],
+            hoehe: hoehe.into(),
+            fels: vec![false; felder].into(),
+            pfad: vec![0.; felder].into(),
+            belag: vec![0; felder].into(),
             strassen: vec![],
-            bach: vec![],
-            eis: vec![],
+            bach: Default::default(),
+            eis: Default::default(),
             bachlauf: 2,
             laeufe: vec![],
-            baeume: vec![],
+            baeume: Default::default(),
             gebiete: vec![],
             orte: Default::default(),
-            buesche: vec![],
+            buesche: Default::default(),
             zertreten: vec![],
             dickicht: Default::default(),
             tal: riss.art as u8,
@@ -255,6 +259,7 @@ impl Land {
             stand: 0,
             gestalt: 0,
             belegt: 0,
+            flaechen: Default::default(),
         };
         land.burgplatz();
         if land.wesen.baeche {
@@ -266,7 +271,8 @@ impl Land {
             let p = land.ort(f);
             let g = rauschen(p[0] / 9., p[1] / 9., s + 5);
             land.steil(p) > 0.75 || riss.schrofen(p, g) || riss.klippe(p).0 < 4.5 + 4. * g
-        });
+        })
+        .into();
         land.striche_setzen(riss);
         // Forest where the noise is high, thinner towards the clearing of the village.
         let [licht, dunkel] = riss.waldrand;
@@ -489,7 +495,8 @@ impl Land {
         if let Some(f) = self.feld(p) {
             let alt = self.pfad[f];
             self.pfad[f] = (alt + wie * (1. - alt)).min(1.);
-            if (alt * 12.) as u32 != (self.pfad[f] * 12.) as u32 {
+            if tritthell(alt) != tritthell(self.pfad[f]) {
+                self.pfad_neu(f);
                 self.stand += 1;
             }
         }
@@ -497,8 +504,7 @@ impl Land {
     /// Rain from the heights gathers into shallow brooks. Not every valley has them.
     pub fn baeche(&mut self) {
         let (raster, n) = (self.raster, self.n());
-        self.bach.clear();
-        self.bach.resize(self.felder(), 0);
+        self.bach = vec![0; self.felder()].into();
         // Where one wades through the river the water runs like in a brook.
         if !self.wesen.furten.is_empty() {
             for f in 0..self.felder() {
@@ -785,22 +791,27 @@ impl Land {
     }
     /// Once a day grass comes back, saplings grow, stumps rot and seed anew.
     pub fn ein_tag(&mut self, z: &mut Zufall, bauten: &[crate::Bau]) {
+        let vorher = self.pfad.clone();
         for (p, fest) in self.pfad.iter_mut().zip(&self.belag) {
             if *fest == 0 {
                 *p = (*p * 0.94 - 0.004).max(0.);
             }
         }
         self.strassen_eintreten();
+        self.pfade_verglichen(&vorher, &self.belag.clone());
         self.stand += 1;
-        for b in &mut self.baeume {
+        for i in 0..self.baeume.len() {
+            let b = &self.baeume[i];
             match b.gefaellt {
                 // Nothing sprouts through a floor or between the posts of a building site.
                 Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
                     let dreh: f32 = z.zwischen(0., 6.28);
                     let ort = [b.ort[0] + b.daneben() * dreh.sin(), b.ort[1] + b.daneben() * dreh.cos()];
-                    b.beerben(Baum::neu(ort, b.form, dreh, 0.12));
+                    let jung = Baum::neu(ort, b.form, dreh, 0.12);
+                    self.baeume[i].beerben(jung);
                 }
-                None => {
+                None if b.wuchs < 1. || b.stumpf.is_some() => {
+                    let b = &mut self.baeume[i];
                     b.wuchs = (b.wuchs + ZUWACHS).min(1.);
                     b.stumpf.take_if(|_| b.wuchs > STUMPF_WEG);
                 }
