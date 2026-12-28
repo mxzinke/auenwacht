@@ -264,6 +264,8 @@ impl Welt {
         let (heer, koepfe, wagemut) = (h.buch.heer() as usize, h.buch.einwohner as usize, h.wesen.wagemut);
         let platz = h.platz.clone();
         let rolle = Rolle::Nachbar(nr as u8);
+        // The watch at the gate comes on top of the soldiers.
+        let (heer, tor) = (heer + self.torwache(nr as u8) as usize, self.torwache(nr as u8) as usize);
         let zivil = koepfe.saturating_sub(heer).min(SICHTBAR);
         let nachts = !(6. ..20.).contains(&self.stunde());
         let wache = self.nachtwache(nr as u8);
@@ -295,14 +297,16 @@ impl Welt {
             }
         }
         // Spears in front, and from six on some bows behind them.
-        let bogen = if heer >= 6 { heer / 3 } else { 0 };
+        let am_tor = soldaten.split_off(heer - tor);
+        let bogen = if heer - tor >= 6 { (heer - tor) / 3 } else { 0 };
         let vorn = soldaten.split_off(bogen);
-        for (art, ids) in [(Truppenart::Bogen, soldaten)].into_iter().chain(vorn.chunks(10).map(|c| (Truppenart::Spiess, c.to_vec()))) {
+        for (art, ids) in [(Truppenart::Bogen, am_tor.clone()), (Truppenart::Bogen, soldaten)].into_iter().chain(vorn.chunks(10).map(|c| (Truppenart::Spiess, c.to_vec()))) {
             if ids.is_empty() {
                 continue;
             }
+            let torwache = tor > 0 && ids == am_tor;
             let quer = if art == Truppenart::Bogen { -4. } else { 0. };
-            let ort = platz.wachplatz(quer, 0.);
+            let ort = if torwache { platz.welt(super::burgplan::HOF) } else { platz.wachplatz(quer, 0.) };
             let id = self.herrschaften.nummer();
             self.leute.iter_mut().filter(|m| ids.contains(&m.id)).for_each(|m| m.rotte = Some(id));
             let start = ids.len() as u16;
@@ -318,6 +322,7 @@ impl Welt {
                 platz: ort,
                 blick: platz.dreh,
                 start,
+                torwache,
                 ..Default::default()
             });
         }
@@ -342,9 +347,10 @@ impl Welt {
     /// One of theirs is dead: the book knows it at once.
     pub(crate) fn fremder_tot(&mut self, m: &Mensch) {
         let Rolle::Nachbar(h) = m.rolle else { return };
+        let tor = m.rotte.and_then(|r| self.rotte(r)).is_some_and(|r| r.torwache);
         let Some(h) = self.herrschaften.liste.get_mut(h as usize) else { return };
         h.buch.einwohner = (h.buch.einwohner - 1.).max(0.);
-        if m.waffe {
+        if m.waffe && !tor {
             h.buch.waffen = h.buch.waffen.saturating_sub(1);
         }
         let nr = h.nr;

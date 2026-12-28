@@ -10,18 +10,19 @@ use regeln::*;
 
 /// Ten spears of ours, two of theirs, and somebody else who hears about it.
 fn land(saat: u64) -> (Welt, u32) {
-    let (w, r) = heer(saat, 1, 2, 0, Default::default());
+    let (w, r) = heer(saat, &[(Truppenart::Spiess, 10)], 2, 0, Default::default());
     (w, r[0])
 }
-/// So many times ten spears of ours, so many of theirs, and how far their wall is.
-fn heer(saat: u64, rotten: u16, spiesse: u16, mauer: u8, strich: regeln::herrschaft::platz::Landstrich) -> (Welt, Vec<u32>) {
+/// These of ours, so many of theirs, and how far their wall is.
+fn heer(saat: u64, rotten: &[(Truppenart, u8)], spiesse: u16, mauer: u8, strich: regeln::herrschaft::platz::Landstrich) -> (Welt, Vec<u32>) {
+    let zahl = rotten.len() as u16;
     let mut w = Welt::probeland(saat, None);
     w.taler = 80;
     let burg = w.bauten[0].id;
-    (0..8 * rotten).for_each(|_| w.familie_hin(3, burg));
+    (0..8 * zahl).for_each(|_| w.familie_hin(3, burg));
     let b = w.bau_mut(burg).unwrap();
-    (b.lager[Ware::Waffen], b.lager[Ware::Korn], b.lager[Ware::Brot]) = (b.lager[Ware::Waffen] + 12 * rotten, b.lager[Ware::Korn] + 60, b.lager[Ware::Brot] + 60);
-    for (x, n) in [(Ware::Waffen, 12 * rotten as i64), (Ware::Korn, 60), (Ware::Brot, 60)] {
+    (b.lager[Ware::Waffen], b.lager[Ware::Korn], b.lager[Ware::Brot]) = (b.lager[Ware::Waffen] + 12 * zahl, b.lager[Ware::Korn] + 60, b.lager[Ware::Brot] + 60);
+    for (x, n) in [(Ware::Waffen, 12 * zahl as i64), (Ware::Korn, 60), (Ware::Brot, 60)] {
         w.buch.rein[x as usize] += n;
     }
     let platz = |ort| Platz { ort, dreh: -0.8, strich, ..Default::default() };
@@ -36,8 +37,8 @@ fn heer(saat: u64, rotten: u16, spiesse: u16, mauer: u8, strich: regeln::herrsch
         w.schritt();
     }
     let mut ids = vec![];
-    for _ in 0..rotten {
-        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 10 })).unwrap();
+    for &(art, zahl) in rotten {
+        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl })).unwrap();
         ids.push(w.unsere_rotten().last().unwrap().id);
     }
     assert!(bis(&mut w, 0.6, |w| ids.iter().all(|&r| w.rotte(r).unwrap().stand == Stand::Bereit)), "sie holen ihre Spieße nicht");
@@ -72,7 +73,7 @@ fn durchs_tor_in_den_hof() {
     });
 }
 fn erstuermt(strich: regeln::herrschaft::platz::Landstrich, mauer: u8) {
-    let (mut w, rotten) = heer(1, 2, 6, mauer, strich);
+    let (mut w, rotten) = heer(1, &[(Truppenart::Spiess, 10); 2], 6, mauer, strich);
     let burg = w.herrschaften.liste[0].dorf.bauten[0].id;
     for &r in &rotten {
         w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(burg)))).unwrap();
@@ -122,6 +123,54 @@ fn erstuermt(strich: regeln::herrschaft::platz::Landstrich, mauer: u8) {
     rotten.iter().for_each(|&r| w.befehl(Befehl::Rotte(Rottenbefehl::Zurueck(r))).unwrap());
     assert!(bis(&mut w, 1.5, |w| w.burgtor(0).unwrap().haelt()), "niemand flickt das Tor");
     assert!(w.burgtor(0).unwrap().wehr.as_ref().unwrap().offen >= 1.);
+}
+/// Won or not, what was promised, and how many stood on the wall.
+fn sturm(saat: u64, wir: &[(Truppenart, u8)], mauer: u8) -> (bool, f32, usize) {
+    use regeln::herrschaft::platz::Landstrich::*;
+    let (mut w, rotten) = heer(saat, wir, 6, mauer, [Auwald, Heide, Nadelwald, Hochalm, Rodung][saat as usize % 5]);
+    let aussicht = w.aussicht_gegen(&rotten, 0);
+    let burg = w.herrschaften.liste[0].dorf.bauten[0].id;
+    for &r in &rotten {
+        w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(burg)))).unwrap();
+    }
+    let unsere = |w: &Welt| w.leute.iter().filter(|m| m.tot.is_some() && m.rolle == leute::Rolle::Dorf).count();
+    let (ab, dort) = (w.zeit, w.herrschaften.liste[0].buch.einwohner);
+    let [mut oben, mut bruch, mut am_tor] = [0, 0, 0];
+    bis(&mut w, 0.9, |w| {
+        oben = oben.max(w.leute.iter().filter(|m| m.rolle == leute::Rolle::Nachbar(0) && m.hoch >= 1.).count());
+        if bruch == 0 && !w.burgtor(0).unwrap().haelt() {
+            (bruch, am_tor) = ((w.zeit - ab) as usize, unsere(w));
+        }
+        w.herrschaften.liste[0].besiegt || rotten.iter().filter_map(|&r| w.rotte(r)).all(|r| !r.im_dienst())
+    });
+    let sieg = w.herrschaften.liste[0].besiegt;
+    println!(
+        "STURM {wir:?} Mauer {mauer} {:?} Saat {saat}: Aussicht {aussicht:.2}, {} nach {:.0} s, oben {oben}, Tor nach {bruch} s mit {am_tor} Toten, {} Tote bei uns, {:.0} drüben",
+        w.burgplan(0),
+        if sieg { "SIEG" } else { "verloren" },
+        w.zeit - ab,
+        unsere(&w),
+        dort - w.herrschaften.liste[0].buch.einwohner
+    );
+    w.bilanz().unwrap();
+    (sieg, aussicht, oben)
+}
+/// Ten spears are not enough for a stone wall with archers on it, two dozen with bows are, and one is told so before.
+#[test]
+fn eine_steinmauer_wehrt_sich() {
+    use Truppenart::{Bogen, Spiess};
+    let faelle: [(&[(Truppenart, u8)], bool); 2] = [(&[(Spiess, 10)], false), (&[(Spiess, 10), (Spiess, 6), (Bogen, 8)], true)];
+    std::thread::scope(|s| {
+        let laeufe: Vec<Vec<_>> = faelle.iter().map(|f| (0..8).map(|k| s.spawn(move || sturm(k, f.0, 2))).collect()).collect();
+        for ((wir, gewinnt), v) in faelle.iter().zip(laeufe) {
+            let erg: Vec<_> = v.into_iter().map(|t| t.join().unwrap()).collect();
+            let siege = erg.iter().filter(|x| x.0).count();
+            let aussicht = erg.iter().map(|x| x.1).sum::<f32>() / 8.;
+            assert!(if *gewinnt { siege >= 6 } else { siege <= 2 }, "{wir:?}: {siege} von 8");
+            assert!((aussicht - siege as f32 / 8.).abs() < 0.35, "{wir:?}: {siege} von 8, versprochen {aussicht:.2}");
+            assert!(erg.iter().all(|x| x.2 > 0), "niemand auf der Mauer: {erg:?}");
+        }
+    });
 }
 #[test]
 fn ein_lehnsmann_zahlt() {

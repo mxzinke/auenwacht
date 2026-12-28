@@ -188,7 +188,7 @@ impl Welt {
         let mut neu = r.clone();
         neu.seit += TAKT;
         self.fuehle(&mut neu, &da, mitte, &sie);
-        if neu.stand != Stand::Flieht && neu.herz < BRICHT && !sie.is_empty() {
+        if neu.stand != Stand::Flieht && neu.herz < BRICHT && (!sie.is_empty() || r.seite == Seite::Wir && self.unter_pfeilen(mitte)) {
             self.brich(neu, &da, mitte);
             return;
         }
@@ -208,6 +208,12 @@ impl Welt {
     fn fuehle(&self, r: &mut Rotte, da: &[(usize, Ort)], mitte: Ort, sie: &[Feind]) {
         let grund = self.grundmut(r);
         let dort: Vec<&Feind> = sie.iter().filter(|f| abstand(f.ort, mitte) < RUND + 6.).collect();
+        if dort.is_empty() && r.seite == Seite::Wir && self.unter_pfeilen(mitte) {
+            // Nobody to strike at, and one after the other falls.
+            let fehlt = 1. - (da.len() as f32 / r.start.max(1) as f32).min(1.);
+            r.herz += ((grund - 1.1 * fehlt).max(0.) - r.herz) * 0.06;
+            return;
+        }
         if dort.is_empty() {
             r.herz += (grund.max(FASST_SICH + 0.05) - r.herz) * 0.03;
             return;
@@ -265,6 +271,10 @@ impl Welt {
         }
         let gefasst = frei && r.herz > FASST_SICH;
         let (genug, wir) = (da.len() * 2 > r.start as usize && da.len() >= 2, r.seite == Seite::Wir);
+        // Not a second time under the same arrows, unless there are enough of us.
+        let sturm = || self.gegen(r.auftrag).filter(|&nr| self.burgtor(nr).is_some_and(|t| t.haelt()));
+        let genug =
+            genug && sturm().is_none_or(|nr| self.aussicht_gegen(&self.unsere_rotten().filter(|x| self.gegen(x.auftrag) == Some(nr)).map(|x| x.id).collect::<Vec<_>>(), nr) > 0.4);
         if gefasst {
             r.start = da.len() as u16;
             r.anlauf = None;
@@ -591,6 +601,9 @@ impl Welt {
             .map(|f| (f.gegner.is_some(), f.ort, f.id))
             .collect();
         let eilig = nah.iter().any(|f| abstand(f.1, m.ort) < 30.);
+        if self.auf_den_wall(m, &r, p) {
+            return true;
+        }
         if r.art == Truppenart::Bogen && m.waffe {
             // Too close for a bow: behind the spears, if there are any.
             let dicht = nah.iter().filter(|f| !f.0 && abstand(f.1, m.ort) < 6.).min_by(|a, b| abstand(a.1, m.ort).total_cmp(&abstand(b.1, m.ort)));
@@ -604,7 +617,7 @@ impl Welt {
                 }
                 return self.auf_den_feind(m, p, *f);
             }
-            let schuss = self.gegner_fuer(m).filter(|f| (4.5..19.).contains(&abstand(f.ort, m.ort)) && self.sicht(m.ort, f.ort)).map(|f| (f.gegner.is_some(), f.ort, f.id)).next();
+            let schuss = self.gegner_fuer(m).filter(|f| (4.5..19.).contains(&abstand(f.ort, m.ort)) && self.schusssicht(m, f)).map(|f| (f.gegner.is_some(), f.ort, f.id)).next();
             if let Some(f) = schuss {
                 return self.auf_den_feind(m, p, f);
             }
@@ -685,8 +698,10 @@ impl Welt {
             .filter(|r| r.2.koepfe > 0. && platz.fern(r.1) < weit(r.0))
             .collect();
         let stehen: Vec<u32> = self.unsere_oder_ihre(seite).filter(|r| r.stand != Stand::Flieht && self.rottenleute(r).any(|m| m.drin.is_none())).map(|r| r.id).collect();
+        // The watch at the gate only knows the castle.
+        let (tor, stehen): (Vec<u32>, Vec<u32>) = stehen.into_iter().partition(|&r| self.rotte(r).is_some_and(|r| r.torwache));
         if !self.feindlich(nr as u8) || unsere.is_empty() {
-            for id in stehen {
+            for id in stehen.into_iter().chain(tor) {
                 if self.rotte(id).is_some_and(|r| r.im_dienst() && r.auftrag != Auftrag::Zurueck) {
                     self.beauftrage(id, Auftrag::Zurueck);
                 }
@@ -727,6 +742,11 @@ impl Welt {
         let hof = self.burghof(nr as u8).filter(|_| self.belagert(nr as u8));
         let (heil, offen) = self.burgtor(nr as u8).and_then(|t| Some((t.haelt(), t.wehr.as_ref()?.offen > 0.5))).unwrap_or((false, true));
         let greift = ziel.filter(|z| z.0 > 0.68 - 0.3 * wagemut + if hof.is_some() { 0.2 } else { 0. } && (hof.is_none() || heil));
+        for id in tor {
+            if let Some(o) = hof.filter(|&o| self.rotte(id).is_some_and(|r| r.auftrag != Auftrag::Halten(o))) {
+                self.beauftrage(id, Auftrag::Halten(o));
+            }
+        }
         for id in stehen {
             let Some(r) = self.rotte(id) else { continue };
             // An order stands for a while, or they would only run to and fro.

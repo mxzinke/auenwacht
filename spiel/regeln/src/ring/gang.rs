@@ -16,7 +16,13 @@ impl Welt {
             return y;
         }
         let boden = self.land.y(p);
-        let nah = self.bauten.iter().filter(|b| b.art != Eckturm).filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b), b, w))).min_by(|a, b| a.0.0.total_cmp(&b.0.0));
+        let nah = self
+            .bauten
+            .iter()
+            .chain(self.fremdes_stueck(p))
+            .filter(|b| b.art != Eckturm)
+            .filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b), b, w)))
+            .min_by(|a, b| a.0.0.total_cmp(&b.0.0));
         let Some(((d, t), b, w)) = nah else { return boden };
         if d > 3.2 {
             return boden;
@@ -36,7 +42,7 @@ impl Welt {
     /// Behind stone, in a tower or the room over a gate.
     pub fn verborgen(&self, m: &Mensch) -> bool {
         m.hoch > 0.9
-            && self.bauten.iter().any(|b| match b.art {
+            && self.bauten.iter().chain(self.burgtore()).any(|b| match b.art {
                 Eckturm => b.steht_als() > 0 && b.haelt() && abstand(b.ort, m.ort) < 1.75,
                 Tor => b.steht_als() > 0 && b.haelt() && b.drin(m.ort, 0.1),
                 _ => false,
@@ -122,6 +128,9 @@ impl Welt {
     pub(crate) fn hinab(&self, ort: Ort) -> Option<Vec<crate::leute::Tun>> {
         use crate::leute::Tun;
         if let Some((fuss, _)) = self.festleiter(ort) {
+            return Some(vec![Tun::Steig(fuss, false)]);
+        }
+        if let Some(fuss) = self.fremder_fuss(ort) {
             return Some(vec![Tun::Steig(fuss, false)]);
         }
         let hier = self.unter_fuss(ort)?;

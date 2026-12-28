@@ -152,6 +152,9 @@ impl Welt {
             Some(v) => p.extend(v),
             None => p.push_back(Tun::Steig(w.innenfuss(m.ort), false)),
         };
+        if let Rolle::Nachbar(nr) = m.rolle {
+            return self.schuetze_oben(m, nr, p);
+        }
         if matches!(m.rolle, Rolle::Raeuber(_)) {
             p.push_back(Tun::Steig(self.innenfuss(m.ort), false));
             return;
@@ -242,6 +245,9 @@ impl Welt {
     /// The foot of the wall on our side, right below.
     pub(crate) fn innenfuss(&self, ort: Ort) -> Ort {
         if let Some((fuss, _)) = self.festleiter(ort) {
+            return fuss;
+        }
+        if let Some(fuss) = self.fremder_fuss(ort) {
             return fuss;
         }
         // Where the wall is gone it is straight down, not across the fields to the next piece.

@@ -17,6 +17,7 @@ mod nachbar;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
+mod schuetzen;
 pub mod schutz;
 pub mod sinn;
 pub mod tor;

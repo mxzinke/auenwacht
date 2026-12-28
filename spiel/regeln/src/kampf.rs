@@ -184,6 +184,8 @@ pub struct Pfeil {
 /// So long arrows lie about, and so many of them.
 const LIEGEZEIT: f32 = 240.;
 pub const PFEILE: usize = 96;
+/// How much worse one hits somebody on a wall from below.
+const DECKUNG: f32 = 0.38;
 /// Seconds from drawing the bow until the string is let go.
 pub const LOSLASSEN: f32 = 1.5;
 /// Seconds from the start of a blow until it lands; the picture swings in time.
@@ -694,7 +696,7 @@ impl Welt {
     /// At this one: an arrow if there is a bow and room, else the blade, on a side that is still free.
     pub(crate) fn auf_den_feind(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>, (belegt, f, fid): (bool, Ort, u32)) -> bool {
         if self.schuetze(m) {
-            let gut = |x: &&Mensch| (4.5..19.).contains(&abstand(x.ort, m.ort)) && self.sicht(m.ort, x.ort);
+            let gut = |x: &&Mensch| (4.5..19.).contains(&abstand(x.ort, m.ort)) && self.schusssicht(m, x);
             let ziel = self.gegner_fuer(m).filter(gut).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))).map(|x| (x.id, x.ort));
             if let Some((id, ort)) = ziel {
                 // No bow is drawn in the middle of other people's blades.
@@ -854,7 +856,7 @@ impl Welt {
     }
     /// Whoever aims from the wall leans out between the points, a step before the walk.
     fn an_den_zinnen(&self, a: Ort) -> Ort {
-        let Some(b) = self.unter_fuss(a).and_then(|i| self.bau(i)).filter(|b| b.art == Mauer) else { return a };
+        let Some(b) = self.unter_fuss(a).and_then(|i| self.bau(i)).or_else(|| self.fremdes_stueck(a)).filter(|b| b.art == Mauer) else { return a };
         let (s, c) = b.dreh.sin_cos();
         let x = (a[0] - b.ort[0]) * c - (a[1] - b.ort[1]) * s;
         b.welt([x, 0.1])
@@ -863,7 +865,7 @@ impl Welt {
     pub(crate) fn sicht_von(&self, a: Ort, b: Ort, hoch: bool) -> bool {
         let a = if hoch { self.an_den_zinnen(a) } else { a };
         // The towers rise above it.
-        if hoch && self.bauten.iter().any(|t| t.turmrund().into_iter().flatten().any(|(o, r)| abstand(a, o) > r && zum_weg(a, b, o) < r)) {
+        if hoch && self.bauten.iter().chain(self.burgtore()).any(|t| t.turmrund().into_iter().flatten().any(|(o, r)| abstand(a, o) > r && zum_weg(a, b, o) < r)) {
             return false;
         }
         let n = abstand(a, b).ceil().max(1.);
@@ -879,14 +881,23 @@ impl Welt {
     pub(crate) fn schiesse(&mut self, m: &Mensch, ziel: u32) {
         let Some(z) = self.leute.iter().find(|x| x.id == ziel && x.tot.is_none()) else { return };
         let (d, im_kampf, tempo, blick, ort, haltung) = (abstand(z.ort, m.ort), z.gegner.is_some(), z.tempo, z.blick, z.ort, z.haltung);
-        if d < 0.5 || !self.sicht_von(m.ort, ort, m.hoch > 0.5) {
+        if d < 0.5 || !self.schusssicht(m, z) {
             return;
         }
         let flug = (d / (26. * crate::SCHRITT)).ceil() * crate::SCHRITT;
         let lage = self.schusslage(m, z);
         // From above one aims better. Whoever stands under the trunk has a roof of a kind.
+        // Behind the points of a wall there is little of him to be seen.
+        let deckung = if z.hoch > 0.5 {
+            DECKUNG
+        } else if m.hoch > 0.5 && matches!(m.rolle, Rolle::Nachbar(_)) && haltung != Haltung::Ramme {
+            // Before a wall everybody holds his shield over his head.
+            0.1
+        } else {
+            0.
+        };
         let sitzt = self.zufall.zahl()
-            < 0.75 + if m.hoch > 0.5 { 0.1 } else { 0. } - 0.02 * d - if im_kampf { 0.15 } else { 0. } - if haltung == Haltung::Ramme { 0.25 } else { 0. } + lage;
+            < 0.75 + if m.hoch > 0.5 { 0.1 } else { 0. } - 0.02 * d - if im_kampf { 0.15 } else { 0. } - if haltung == Haltung::Ramme { 0.25 } else { 0. } - deckung + lage;
         let mut nach = [ort[0] + tempo * flug * blick.sin(), ort[1] + tempo * flug * blick.cos()];
         if !sitzt {
             // Past the man and into the ground.
