@@ -50,7 +50,9 @@ void vertex(){
     vec2 hoch=vec2(-hin.y,hin.x)*sign(hin.x);
     karte=UV;
     // Twice as big as they are, or nobody saw them.
-    float gross=.021*step(los.x,wach-.001)*smoothstep(0.,.03,t)*(1.-smoothstep(.89,.92,t));
+    float gross=.021*step(los.x,wach-.001)*smoothstep(0.,.03,t)*(1.-smoothstep(.89,.92,t))
+        // One before the lens is a black blot.
+        *smoothstep(.7,1.4,distance(ort,CAMERA_POSITION_WORLD));
     vec2 e=(hin*UV.x+hoch*UV.y)*gross;
     VERTEX=ort+INV_VIEW_MATRIX[0].xyz*e.x+INV_VIEW_MATRIX[1].xyz*e.y;
     NORMAL=vec3(0.,1.,0.);

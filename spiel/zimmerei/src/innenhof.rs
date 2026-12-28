@@ -394,7 +394,23 @@ fn schleifstein(w: &mut Werk) {
 
 /// The castle grows its own herbs.
 fn beet(w: &mut Werk, _: u8) {
-    w.block(0.094, Erde, BODEN * 0.56, Y * 0.079, V(2.42, 0.158, 1.008));
+    if w.nah {
+        // Raked up in two ridges, dark and damp between them.
+        let (hoch, lang) = (|k: i32| [0.12, 0.15, 0.168, 0.118, 0.168, 0.15, 0.12][k as usize], |i: i32| 1.2 * (i as f32 / 5. - 1.));
+        let p = |i: i32, k: i32| V(lang(i), hoch(k) + 0.009 * ((i * 7 + k * 5) as f32).sin(), 0.5 * (k as f32 / 3. - 1.));
+        let ton = |k: i32| BODEN * if k % 3 == 0 { 0.3 } else { 0.52 };
+        // As trodden earth it lets the snow drift in softly where a roof hangs over it.
+        w.zertreten(|w| {
+            for i in 0..10 {
+                for k in 0..6 {
+                    w.flaeche(0.094, Erde, BODEN, &[p(i, k + 1), p(i + 1, k + 1), p(i + 1, k), p(i, k)]);
+                    w.toene(Erde, &[ton(k + 1), ton(k + 1), ton(k), ton(k)]);
+                }
+            }
+        });
+    } else {
+        w.block(0.094, Erde, BODEN * 0.46, Y * 0.079, V(2.42, 0.158, 1.008));
+    }
     for r in [-1., 1.] {
         w.block(0.213, Brett, HOLZ, V(1.202 * r, 0.105, 0.), V(0.084, 0.211, 1.057));
         w.block(0.213, Brett, HOLZ, V(0., 0.105, 0.511 * r), V(2.425, 0.211, 0.072));
@@ -403,7 +419,7 @@ fn beet(w: &mut Werk, _: u8) {
     let anfang = w.los.zw(0., 2.99) as usize;
     for j in 0..5 {
         for r in [-1., 1.] {
-            let m = V((j as f32 - 2.) * 0.45, 0.15, r * 0.23);
+            let m = V((j as f32 - 2.) * 0.45 + w.los.zw(-0.03, 0.03), 0.155, r * 0.2);
             if w.nah {
                 KRAEUTER[(anfang + j / 2) % KRAEUTER.len()](w, m, j);
             } else {
@@ -412,7 +428,8 @@ fn beet(w: &mut Werk, _: u8) {
         }
     }
 }
-/// What grows in the beds: every kind has its leaves all year and its flowers in their time (`Werk::pflanze`).
+/// What grows in the beds. Sage and lavender keep their leaves all year and sway from the root (`Werk::jungholz`), what blooms
+/// or dies in winter has a number of `Werk::pflanze`. One more kind is one more line here.
 const KRAEUTER: [fn(&mut Werk, V, usize); 3] = [salbei, lavendel, ringelblume];
 /// A leaf from both sides, folded a little along its middle.
 fn blatt(w: &mut Werk, c: V, a: V, e: V, breit: f32) {
@@ -423,25 +440,37 @@ fn blatt(w: &mut Werk, c: V, a: V, e: V, breit: f32) {
         w.flaeche(0.96, Pflanze, c * 0.88, &[a, e, m + r]);
     }
 }
+/// A bush of shoots, each with its grey leaves in pairs, crosswise and smaller towards the tip.
 fn salbei(w: &mut Werk, m: V, _: usize) {
-    for k in 0..12 {
-        let d = kreis(k as f32 * 2.4);
-        let t = k as f32 / 12.;
-        let a = m + d * (0.03 + 0.07 * t) + Y * (0.2 * (1. - t));
-        let e = a + d * w.los.zw(0.09, 0.15) + Y * w.los.zw(0.03, 0.1);
-        let c = V(0.42, 0.56, 0.36) * w.los.zw(0.75, 1.15);
-        blatt(w, c, a, e, 0.034);
-    }
+    w.jungholz(None, m.1, |w| {
+        for k in 0..7 {
+            let d = kreis(k as f32 * 2.4) * if k == 0 { 0.02 } else { w.los.zw(0.09, 0.13) };
+            let (a, e) = (m + d * 0.2, m + d + Y * w.los.zw(0.17, 0.27));
+            blatt(w, V(0.36, 0.33, 0.2), a, e, 0.006);
+            for i in 0..5 {
+                let t = 0.3 + 0.175 * i as f32;
+                let q = kreis(k as f32 * 1.3 + i as f32 * 1.57);
+                let c = V(0.40, 0.52, 0.36) * (w.los.zw(0.72, 1.) + 0.3 * t);
+                for r in [-1., 1.] {
+                    let b = a + (e - a) * t;
+                    let e = b + q * (r * (0.115 - 0.055 * t)) + Y * w.los.zw(0.015, 0.05);
+                    blatt(w, c, b, e, 0.026 - 0.008 * t);
+                }
+            }
+        }
+    });
 }
 fn lavendel(w: &mut Werk, m: V, nr: usize) {
-    for k in 0..12 {
-        let d = kreis(k as f32 * 2.4);
-        let e = m + d * w.los.zw(0.08, 0.17) + Y * w.los.zw(0.12, 0.22);
-        let c = V(0.32, 0.42, 0.27) * w.los.zw(0.8, 1.2);
-        blatt(w, c, m + d * 0.03, e, 0.012);
-    }
+    w.jungholz(None, m.1, |w| {
+        for k in 0..22 {
+            let d = kreis(k as f32 * 2.4);
+            let e = m + d * w.los.zw(0.05, 0.19) + Y * w.los.zw(0.12, 0.24);
+            let c = V(0.36, 0.45, 0.32) * w.los.zw(0.75, 1.2);
+            blatt(w, c, m + d * 0.03, e, 0.012);
+        }
+    });
     w.pflanze(nr, |w| {
-        for k in 0..9 {
+        for k in 0..13 {
             let d = kreis(k as f32 * 2.4 + 0.7);
             let a = m + d * 0.03 + Y * 0.1;
             let e = m + d * w.los.zw(0.07, 0.2) + Y * w.los.zw(0.3, 0.42);
@@ -456,16 +485,17 @@ fn lavendel(w: &mut Werk, m: V, nr: usize) {
         }
     });
 }
+/// Sown every spring, so all of it goes in winter.
 fn ringelblume(w: &mut Werk, m: V, nr: usize) {
-    for k in 0..11 {
-        let d = kreis(k as f32 * 2.4);
-        let e = m + d * w.los.zw(0.1, 0.17) + Y * w.los.zw(0.05, 0.17);
-        let c = V(0.24, 0.47, 0.11) * w.los.zw(0.75, 1.15);
-        blatt(w, c, m + d * 0.02 + Y * 0.02, e, 0.028);
-    }
     w.pflanze(nr, |w| {
-        for k in 0..4 {
-            let d = kreis(k as f32 * 1.7 + m.0 * 3.);
+        for k in 0..18 {
+            let d = kreis(k as f32 * 2.4);
+            let e = m + d * w.los.zw(0.1, 0.19) + Y * w.los.zw(0.05, 0.19);
+            let c = V(0.24, 0.47, 0.11) * w.los.zw(0.7, 1.15);
+            blatt(w, c, m + d * 0.02 + Y * 0.01, e, 0.03);
+        }
+        for k in 0..6 {
+            let d = kreis(k as f32 * 2.4 + m.0 * 3.);
             let o = m + d * w.los.zw(0.04, 0.13) + Y * w.los.zw(0.2, 0.28);
             blatt(w, V(0.24, 0.47, 0.11), m, o, 0.007);
             let c = if (k + nr) % 3 == 0 { V(1.6, 1.02, 0.1) } else { V(1.6, 0.55, 0.05) };
