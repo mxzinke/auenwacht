@@ -37,7 +37,7 @@ fn spiele(saat: u64, tage: u32) -> Vec<Stand> {
             s.tot += matches!(m.was, Was::Tot(..)) as u32;
             s.weg += matches!(m.was, Was::Wegzug(_)) as u32;
         }
-        if (w.zeit * 10.) as u64 % 200 == 0 {
+        if w.takt % 200 == 0 {
             antworte(w);
             s.hunger |= w.haushalte.iter().any(|h| h.hunger >= 1.);
         }

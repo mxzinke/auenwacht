@@ -74,7 +74,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
             l.gekauft.push(Default::default());
             l.uebrig.push([0; 3]);
         }
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         for h in &w.haendler {

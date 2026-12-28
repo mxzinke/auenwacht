@@ -220,7 +220,7 @@ impl Welt {
         };
         let tuer = |h: u32| Some((self.vor_der_tuer(h), heim(h)?.ort));
         let beet = |h: u32| {
-            let b = heim(h)?;
+            let b = heim(h).filter(|b| b.hat_garten())?;
             let o = b.garten([0., 0.]);
             Some((self.im_freien(o, 0.7), b.garten([0., -2.])))
         };
@@ -511,7 +511,7 @@ impl Welt {
         }
         // Whoever fetches something may have a long way home and back.
         let holt = a.a.iter().chain(a.b).any(|s| matches!(s, S::Hol(..)));
-        let bis = self.zeit + if holt { 240. } else { 110. };
+        let bis = self.spaeter(if holt { 240. } else { 110. });
         // How it ends is settled now: one sees it happen before one reads it.
         let wie = self.zufall.unter(a.aus.len()) as u16;
         if let Some(v) = &mut self.vorfall {

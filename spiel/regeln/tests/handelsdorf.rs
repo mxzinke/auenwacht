@@ -12,7 +12,7 @@ fn dorf(tag: u32) -> Welt {
     s.tuechtig = true;
     while w.tag() < tag || w.stunde() < 2. {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
@@ -145,7 +145,7 @@ fn der_kraemer_macht_am_ersten_markttag_auf() {
         let mut s = spieler::Suche::default();
         while w.tag() < 3 || w.stunde() < 10. {
             w.schritt();
-            if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
         }
@@ -174,7 +174,7 @@ fn ein_dorf_lebt_vom_handel() {
         let (mut hunger, mut stunde) = (0, 99);
         while w.tag() < 40 {
             w.schritt();
-            if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
             if w.stunde() as u32 != stunde {

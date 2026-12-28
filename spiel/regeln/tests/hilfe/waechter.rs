@@ -76,10 +76,14 @@ fn wer(m: &Mensch) -> String {
 fn was(b: &Bau) -> String {
     format!("{} {} {:.1?} fertig {:.2} abriss {} lager {:?} ruhe {:.0}", b.id, b.art.name(), b.ort, b.fortschritt, b.abriss, b.lager.paare().collect::<Vec<_>>(), b.ruhe)
 }
+/// Seconds of steps: at night the clock goes faster than legs do.
+fn echt(w: &Welt) -> f64 {
+    w.takt as f64 * SCHRITT as f64
+}
 impl Waechter {
     pub fn neu(w: &Welt) -> Self {
         // What stands in a loaded village has stood for long: nobody gets through it from the first second on.
-        let lange = |b: &Bau| (b.id, Ruhe { da: w.zeit, fertig: if b.fertig() { w.zeit - 1000. } else { f64::MAX }, ..Default::default() });
+        let lange = |b: &Bau| (b.id, Ruhe { da: echt(w), fertig: if b.fertig() { echt(w) - 1000. } else { f64::MAX }, ..Default::default() });
         Self {
             griffe: Griffe::neu(w),
             leute: HashMap::new(),
@@ -130,7 +134,7 @@ impl Waechter {
         let bruch = w.bauten.iter().any(|b| b.art == Steinbruch && !b.abriss);
         // The first quarry may lie beyond the first border; an outpost takes no stone.
         if tage(1) > 0. && w.tag() > 6 && !bruch && self.n % 10000 == 7 {
-            let geht = |o: Ort| (0..8).any(|k| matches!(w.pruefe(Steinbruch, o, k as f32 * 0.785), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)));
+            let geht = |o: Ort| (0..8).any(|k| matches!(w.pruefe(Steinbruch, o, k as f32 * 0.785), Ok(_) | Err(Nein::OhneHaus | Nein::Voll)));
             if !(-60..60).any(|x| (-60..60).any(|z| geht([x as f32 * 2., z as f32 * 2.]))) {
                 aus.push(("Sackgasse: kein Stein und kein Platz für einen Bruch".into(), format!("{} Häuser", w.bauten.len())));
             }
@@ -139,7 +143,7 @@ impl Waechter {
     fn gaenge(&mut self, w: &Welt, aus: &mut Vec<Fund>) {
         let halb = self.n % 5 == 0;
         for m in &w.leute {
-            let g = self.leute.entry(m.id).or_insert(Gang { ort: m.ort, anker: m.ort, seit: w.zeit, da: w.zeit, ..Default::default() });
+            let g = self.leute.entry(m.id).or_insert(Gang { ort: m.ort, anker: m.ort, seit: echt(w), da: echt(w), ..Default::default() });
             let frei = m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && m.bahre.is_none();
             let d = abstand(g.ort, m.ort);
             if !(m.ort[0].is_finite() && m.ort[1].is_finite()) {
@@ -165,11 +169,11 @@ impl Waechter {
                 && [p, [(p[0] + q[0]) / 2., (p[1] + q[1]) / 2.], q].iter().any(|&o| !w.karte_frei(o))
             {
                 // Whoever stood on closed ground before, say behind a door that was walled up, has to come out somewhere.
-                aus.push((if w.zeit - g.offen < 3. { "läuft durch die Mauer" } else { "kommt aus der Mauer" }.into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
+                aus.push((if echt(w) - g.offen < 3. { "läuft durch die Mauer" } else { "kommt aus der Mauer" }.into(), format!("{:?} {}", w.bau(x.0).map(was), wer(m))));
             }
             g.halb = hier;
             if w.karte_frei(m.ort) {
-                g.offen = w.zeit;
+                g.offen = echt(w);
             }
         }
     }
@@ -178,10 +182,10 @@ impl Waechter {
         self.leute.retain(|id, _| lebt.contains(id));
         self.bauten.retain(|id, _| w.bau(*id).is_some());
         for b in &w.bauten {
-            let r = self.bauten.entry(b.id).or_insert(Ruhe { da: w.zeit, fertig: f64::MAX, ..Default::default() });
-            r.fertig = if b.fertig() { r.fertig.min(w.zeit) } else { f64::MAX };
+            let r = self.bauten.entry(b.id).or_insert(Ruhe { da: echt(w), fertig: f64::MAX, ..Default::default() });
+            r.fertig = if b.fertig() { r.fertig.min(echt(w)) } else { f64::MAX };
         }
-        let alt = |id: u32, s: f64| self.bauten.get(&id).is_some_and(|r| w.zeit - r.fertig > s || r.fertig == f64::MAX && w.zeit - r.da > 60. + s);
+        let alt = |id: u32, s: f64| self.bauten.get(&id).is_some_and(|r| echt(w) - r.fertig > s || r.fertig == f64::MAX && echt(w) - r.da > 60. + s);
         self.mauern = w
             .bauten
             .iter()
@@ -203,7 +207,7 @@ impl Waechter {
         for m in w.leute.iter().filter(|m| m.tot.is_none()) {
             let g = self.leute.get_mut(&m.id).unwrap();
             // The master builder stays as long as the church takes.
-            if m.rolle != Rolle::Dorf && !matches!(m.rolle, Rolle::Raeuber(_)) && m.name != kirche::BAUMEISTER && w.zeit - g.da > 3. * TAG as f64 {
+            if m.rolle != Rolle::Dorf && !matches!(m.rolle, Rolle::Raeuber(_)) && m.name != kirche::BAUMEISTER && echt(w) - g.da > 3. * TAG as f64 {
                 aus.push(("Gast bleibt für immer".into(), wer(m)));
             }
             let frei = m.drin.is_none() && m.gegner.is_none() && !Welt::oben(m);
@@ -218,7 +222,7 @@ impl Waechter {
                     && m.arbeit != Some(b.id)
                     && !b.art.wehr()
                     && b.drin(m.ort, if b.art == Burg { -1.5 } else { -0.7 })
-                    && w.zeit - self.bauten[&b.id].fertig > 40.
+                    && echt(w) - self.bauten[&b.id].fertig > 40.
             });
             g.im_haus = if frei && haus.is_some() { g.im_haus + 1 } else { 0 };
             if g.im_haus == 4 {
@@ -238,23 +242,23 @@ impl Waechter {
                 _ => [f32::NAN; 2],
             };
             if !(abstand(g.ziel, ziel) < 0.01) {
-                (g.ziel, g.ziel_seit) = (ziel, w.zeit);
+                (g.ziel, g.ziel_seit) = (ziel, echt(w));
             }
             let tut = !matches!(m.haltung, Haltung::Stehen | Haltung::Gehen | Haltung::Rennen | Haltung::Klopfen | Haltung::Frieren);
             let darf = !frei || m.krank || m.wund > 0 || w.ist_wache(m) || m.hand.is_some() || m.rolle != Rolle::Dorf;
             if abstand(g.anker, m.ort) > 4. || tut || darf {
-                (g.anker, g.seit, g.lauf) = (m.ort, w.zeit, 0.);
+                (g.anker, g.seit, g.lauf) = (m.ort, echt(w), 0.);
                 continue;
             }
-            let da = w.zeit - g.seit;
+            let da = echt(w) - g.seit;
             if da > HALBER_TAG {
                 aus.push(("steht einen halben Tag".into(), wer(m)));
             }
             if da > 150. && g.lauf > 100. && m.wer != Wer::Kind {
                 aus.push(("kreist auf der Stelle".into(), format!("{:.0} m in {da:.0} s: {}", g.lauf, wer(m))));
             }
-            if da > 100. && w.zeit - g.ziel_seit > 180. && m.haltung != Haltung::Klopfen {
-                aus.push(("kommt nicht an".into(), format!("seit {:.0} s: {}", w.zeit - g.ziel_seit, wer(m))));
+            if da > 100. && echt(w) - g.ziel_seit > 180. && m.haltung != Haltung::Klopfen {
+                aus.push(("kommt nicht an".into(), format!("seit {:.0} s: {}", echt(w) - g.ziel_seit, wer(m))));
             }
         }
         self.arbeit(w, aus);

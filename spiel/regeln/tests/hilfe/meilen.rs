@@ -61,7 +61,7 @@ impl Meilen {
     }
     /// After every step.
     pub fn schau(&mut self, w: &Welt) {
-        let t = (w.zeit - self.start) / 60.;
+        let t = w.her(self.start) / 60.;
         let neu = (w.gemeldet - self.gelesen).min(w.meldungen.len() as u64) as usize;
         self.gelesen = w.gemeldet;
         for m in w.meldungen.iter().rev().take(neu) {
@@ -81,10 +81,10 @@ impl Meilen {
                 _ => {}
             }
         }
-        if (w.zeit * 10.).round() as u64 % 10 != 0 {
+        if w.takt % 10 != 0 {
             return;
         }
-        if (w.zeit * 10.).round() as u64 % 50 == 0 {
+        if w.takt % 50 == 0 {
             self.wahl.schau(w);
         }
         for x in Ware::ALLE {

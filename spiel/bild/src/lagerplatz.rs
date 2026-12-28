@@ -17,7 +17,7 @@ use regeln::nachtleben::STAEMME;
 use regeln::{Ort, Ware, Welt};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::PI;
 use zimmerei::Zier;
 use zimmerei::lagerplatz::{SEILE, STANGEN, Zelttuch};
 

@@ -26,7 +26,7 @@ fn lauf(saat: u64) -> [f64; 7] {
     while w.zeit - start < 190. * 60. {
         let vorher = w.gemeldet;
         w.schritt();
-        if (w.zeit * 10.) as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         let t = (w.zeit - start) / 60.;

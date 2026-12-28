@@ -104,7 +104,6 @@ use godot::prelude::*;
 use hausbuchtexte::{Kapitel, Seite};
 use landschaft::profil;
 use landschaft::{Belag, Flaeche, Landschaft};
-use platzsuche::Frage;
 use regeln::bauen::REVIER as WEITE;
 use regeln::leute::Rolle;
 use regeln::tal::ARTEN;
@@ -275,6 +274,8 @@ struct Spiel {
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
+    #[allow(clippy::type_complexity)]
+    auskunft: std::cell::RefCell<Option<((Art, [u32; 2], u32, bool, usize, u32), std::rc::Rc<Auskunft>)>>,
     /// The save that is being written right now.
     schreibt: Option<std::thread::JoinHandle<Result<(), ablage::Fehler>>>,
     bilder: Option<Bild>,
@@ -294,12 +295,8 @@ struct Spiel {
     gemahnt: String,
     /// Which lesson he has begun already.
     gelehrt: Option<regeln::einleitung::Lehre>,
-    /// How fast it went before the steward pushed the clock.
-    vor_der_nacht: Option<f32>,
     /// The evening on which he last spoke of the night.
-    nachtwort: Option<(u32, bool)>,
-    /// The night runs fast until somebody asks something: the question that was open already.
-    nachtfrage: Option<u32>,
+    nachtwort: Option<u32>,
     /// Seconds left of a moment one should see: the village gets a new name, the first corn is ripe.
     moment: f32,
     /// The house that waits for the second click of the axe, and since when.
@@ -432,6 +429,7 @@ impl INode3D for Spiel {
             bruch_gesagt: -99.,
             vermesser: None,
             handmerk: Default::default(),
+            auskunft: Default::default(),
             schreibt: None,
             bilder: None,
             uhr: 0.,
@@ -445,9 +443,7 @@ impl INode3D for Spiel {
             zeiger: "",
             gemahnt: String::new(),
             gelehrt: None,
-            vor_der_nacht: None,
             nachtwort: None,
-            nachtfrage: None,
             moment: 0.,
             frage: None,
             will: None,

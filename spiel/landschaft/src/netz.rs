@@ -24,6 +24,10 @@ pub struct Netz {
 pub enum Stelle {
     Nah = 1,
     Fern = 3,
+    /// Not from closer by but from much further off: a few pieces grow over the places of the others.
+    Weit = 5,
+    /// The same once more, from across the land.
+    Weiter = 9,
 }
 impl Netz {
     pub fn punkt(&mut self, p: Vector3, n: Vector3, c: Color, uv: Vector2) -> i32 {
@@ -55,6 +59,10 @@ impl Netz {
         self.uv.extend(&fern.uv);
         self.ecken.extend(&fern.ecken);
     }
+    /// These cards as they are, and from very far off gone: another one has grown over their place.
+    pub fn weicht(&mut self, was: &Self, wo: Stelle) {
+        self.wandel(was, was, wo, true);
+    }
     pub fn dreieck(&mut self, a: i32, b: i32, c: i32) {
         self.kanten.extend([a, b, c]);
     }
@@ -73,9 +81,43 @@ impl Netz {
     pub fn deckung_ab(&mut self, punkt: usize, a: f32) {
         self.farben.iter_mut().skip(punkt).for_each(|f| f.a = a);
     }
+    /// These corners alone, and what is drawn between them.
+    pub fn nur(self, wer: std::ops::Range<usize>) -> Self {
+        let ab = wer.start as i32;
+        Self {
+            kanten: self.kanten.chunks_exact(3).filter(|k| wer.contains(&(k[0] as usize))).flatten().map(|k| k - ab).collect(),
+            orte: self.orte[wer.clone()].to_vec(),
+            normalen: self.normalen[wer.clone()].to_vec(),
+            farben: self.farben[wer.clone()].to_vec(),
+            uv: self.uv[wer.clone()].to_vec(),
+            ecken: self.ecken[wer].to_vec(),
+            ziele: vec![],
+        }
+    }
     #[cfg(test)]
     pub fn beginnt_mit(&self, b: &Self) -> bool {
         self.orte.starts_with(&b.orte) && self.farben.starts_with(&b.farben) && self.uv.starts_with(&b.uv) && self.ecken.starts_with(&b.ecken)
+    }
+    /// The leaves and boughs as the shader has them, once `nach` lies behind it: where each corner is, and how far it stands out to the side.
+    #[cfg(test)]
+    pub fn karten(&self, nach: Option<Stelle>) -> Vec<[i32; 5]> {
+        let mut aus = vec![];
+        for (i, (p, e)) in self.orte.iter().zip(&self.ecken).enumerate().filter(|(_, (_, e))| **e != Vector2::ZERO) {
+            let z = self.ziele.get(i).copied().unwrap_or_default();
+            let wo = nach.filter(|&s| (z.w.abs() - s as i32 as f32).abs() < 0.6);
+            if wo.is_some() && z.w < 0. {
+                continue;
+            }
+            let q = if wo.is_some() { *p + Vector3::new(z.x, z.y, z.z) } else { *p };
+            let k = match wo {
+                Some(Stelle::Weit) if e.x < 9. => crate::form::GROSS,
+                Some(Stelle::Weiter) if e.x < 9. => crate::form::RIESIG,
+                _ => 1.,
+            };
+            aus.push([q.x, q.y, q.z, e.x * k, e.y * k].map(|v| (v * 1000.).round() as i32));
+        }
+        aus.sort();
+        aus
     }
     #[cfg(test)]
     pub fn dreiecke(&self) -> usize {
@@ -92,8 +134,11 @@ impl Netz {
         n
     }
     pub fn dazu(&mut self, b: Self) {
-        debug_assert!(b.ziele.is_empty());
         let ab = self.orte.len() as i32;
+        if !b.ziele.is_empty() {
+            self.ziele.resize(self.orte.len(), Vector4::ZERO);
+            self.ziele.extend(&b.ziele);
+        }
         self.kanten.extend(b.kanten.iter().map(|k| k + ab));
         self.orte.extend(b.orte);
         self.normalen.extend(b.normalen);

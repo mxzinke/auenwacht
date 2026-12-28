@@ -148,7 +148,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Wohnhaus => "Jedes Haus nimmt eine Familie auf. Ein leeres Haus ist die Einladung für die nächste. Im Garten wächst Kohl, geerntet wird im Herbst.".into(),
         Forsthuette => format!("Allein tut sie nichts. Sie trägt bis zu {ANBAUTEN} Anbauten, und die machen die Arbeit. Bau sie an den Waldrand."),
         Uferhaus => format!("Allein tut es nichts. Es muss nah am Wasser stehen und trägt bis zu {ANBAUTEN} Anbauten."),
-        Bauernhof => format!("Acker und Weide dürfen höchstens {:.0} m vom Hof liegen. Mit Stall sind bis zu {ANBAUTEN} Anbauten möglich.", Acker.plan().weit),
+        Bauernhof => format!("Acker und Weide dürfen überall auf deinem Land liegen. Nah am Hof müssen deine Leute aber weniger laufen. Zusammen mit dem Stall gehören bis zu {ANBAUTEN} davon zu einem Hof."),
         Berghuette => format!("Allein tut sie nichts. Sie muss nah an Fels oder an einer Ader stehen und trägt bis zu {ANBAUTEN} Anbauten."),
         Handwerkerhaus => format!("Allein tut es nichts. Bis zu {ANBAUTEN} Werkstätten lehnen sich daran."),
         Holzfaeller => format!("Fällt Bäume im Umkreis von {REVIER:.0} m und hackt Brennholz, je nachdem, was gerade fehlt. Den Kreis ziehst du mit der Maus in einen anderen Wald. Liegen {STAPEL} Stämme im Hof, wartet er, bis jemand abholt."),
