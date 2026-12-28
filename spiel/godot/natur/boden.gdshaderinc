@@ -159,10 +159,11 @@ void fragment(){
     c=mix(c,staub,smoothstep(.46,1.02,g.r+rand*.17-halme.a*.18)*.58);
     float fels=weg.a;
     if (fels>.03) {
-        vec4 platte=texture(gestein,UV*.071);
-        vec3 stein=mix(vec3(.190,.175,.168),vec3(.335,.300,.262),platte.r)*(.86+.22*schotter.a)*(1.-.35*platte.g);
+        // On a steep face the height counts as well, or everything would be drawn out down the slope.
+        vec2 schicht=mat2(vec2(.76,.65),vec2(-.65,.76))*UV+vec2(0.,1.15)*hoehe;
+        vec4 platte=texture(gestein,schicht*vec2(.025,.037));
+        vec3 stein=mix(vec3(.190,.175,.168),vec3(.335,.300,.262),platte.r)*(.86+.22*schotter.a);
         // Close by it lies in ledges: light along the upper rim, dark where the next slab rests on it.
-        vec2 schicht=mat2(vec2(.76,.65),vec2(-.65,.76))*UV;
         vec4 gross=texture(gestein,schicht*vec2(.062,.10));
         vec4 scholle=texture(gestein,schicht*vec2(.21,.34)+.4);
         // Beds dip one way and are only bent by the noise: taken from the noise alone they drew the contour lines of a map.
@@ -179,11 +180,9 @@ void fragment(){
         stein*=(1.-.55*scholle.g)*(.86+.28*scholle.b);
         stein=mix(stein,stein*vec3(.80,.94,.52),smoothstep(.50,.72,fleck.g+.25*korn.r-.12)*.7);
         stein=mix(stein,schotter.rgb*.95,smoothstep(.50,.72,korn.g)*.8*(1.-smoothstep(.06,.22,steil)));
-        // Seen from afar: long slabs, light on their backs and dark in the clefts between, with grass in the hollows.
-        vec2 lang=mat2(vec2(.76,.65),vec2(-.65,.76))*UV;
-        float bank=texture(gestein,lang*vec2(.019,.047)).r;
-        stein*=mix(.52,1.34,smoothstep(.34,.66,bank));
-        float mulde=smoothstep(.50,.36,bank+.10*rand)*(1.-smoothstep(.10,.3,steil));
+        // Seen from afar: slabs, light on their backs, with dark clefts between and grass in the hollows.
+        stein*=mix(.62,1.28,smoothstep(.32,.68,.40*platte.a+.35*gross.a+.25*scholle.a))*(1.-.5*smoothstep(.05,.45,platte.g));
+        float mulde=smoothstep(.50,.36,platte.r+.10*rand)*(1.-smoothstep(.10,.3,steil));
         stein=mix(stein,gruen*.82,mulde*.72);
         c=mix(c,stein,smoothstep(.34,.60,fels+rand*.19));
     }
