@@ -64,7 +64,7 @@ def anschluss(f, name):
         return
     if name not in KIND and f.art == "kind":
         return
-    if name in ("huepfen", "fangen", "abschlagen") and f.art != "kind":
+    if name in ("huepfen", "fangen", "abschlagen", "aufheben") and f.art != "kind":
         return
     dauer, tempo, *last = CLIPS[name]
     if tempo and name not in ("kind_an_hand", "schlafwandeln", "bahre") and name not in LEITER:

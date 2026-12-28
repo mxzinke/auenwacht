@@ -70,7 +70,8 @@ impl Welt {
             m.plan.pop_front();
         }
         if let Some(&Tun::Tu(_, _, Wirkung::Ducken(h, seit))) = m.plan.front() {
-            if self.bedroht(m.ort, 4.).is_some() {
+            // Whoever was running lets him get well ahead first, else he is on his heels again after two steps.
+            if self.bedroht(m.ort, if h == Haltung::Rennen { 8. } else { 5. }).is_some() {
                 m.seit += dt;
                 return;
             }

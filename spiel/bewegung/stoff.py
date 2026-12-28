@@ -40,6 +40,8 @@ def glatt(punkte, schritte=8):
 
 def gesicht(n, korn):
     frau, kind = 8 <= n < 16, n >= 16
+    # The last two are strangers with a mask and with spectacles.
+    jung = kind and n < 22
     i = n % 8
     alt = (i in (2,4,7) if frau else i in (3,4,7)) and not kind
     # Brow tilt, lid depth, smile, asymmetry, gaze.
@@ -51,19 +53,27 @@ def gesicht(n, korn):
         (-1, 5, 26, 6, 3), (-11, 0, 3, -3, -6), (0, 4, 13, -5, 3), (6, 9, 28, -4, 1),
         (16, 2, -15, 2, -2), (1, 7, 11, 9, 8), (9, 3, 14, 2, -3), (0, 5, -6, -3, 4),
     ][n]
-    # Most villagers mean well. Only the two sulking children keep the full frown.
-    if neig > 3 and n not in (13, 20):
+    # Most villagers mean well. Only two of them sulk, and a child that sulks is no villain.
+    if n==20:
+        neig,schief=8,0
+    elif neig > 3 and n!=13:
         neig = 3 + (neig - 3) * .25
     bild = np.full((512,512,3),[218,153,110],dtype="f")
     bild += korn[:,:,None]*3
     mischen(bild,fleck(256,210,157,179)*.66,[255,204,147])
-    mischen(bild,np.clip((Y-345)/135,0,.54),[102,51,39])
+    mischen(bild,np.clip((Y-345)/135,0,.1 if jung else .54),[102,51,39])
     for s in (-1,1):
-        mischen(bild,fleck(256+s*83,252,51,38)*(.64 if kind else .48),[209,72,48])
-        mischen(bild,fleck(256+s*61,184,48,30)*.68,[107,57,39])
+        mischen(bild,fleck(256+s*78,262,38,32)*.5 if jung else fleck(256+s*83,252,51,38)*(.64 if kind else .48),[224,92,66] if jung else [209,72,48])
+        mischen(bild,fleck(256+s*61,184,48,30)*(.42 if jung else .68),[107,57,39])
         mischen(bild,fleck(256+s*24,246,12,42)*.34,[121,55,37])
     mischen(bild,fleck(256,264,31,24)*.73,[186,70,47])
     mischen(bild,fleck(254,248,14,24)*.8,[255,216,155])
+    if jung:
+        # Freckles, thick over the nose and thinner out to the cheeks. Whoever has red hair has more of them.
+        zufall=np.random.default_rng(n)
+        for _ in range(64 if n in (20,16) else 34):
+            x,y=zufall.normal(256,58),zufall.normal(247,13)
+            mischen(bild,fleck(x,y,2.6,3.2)*zufall.uniform(.35,.75),[166,84,44])
     bild=Image.fromarray(bild.clip(0,255).astype('B'))
     stift=ImageDraw.Draw(bild)
     for s in (-1,1):
@@ -71,10 +81,15 @@ def gesicht(n, korn):
         def bogen(p,f,d):
             linien(bild,[(x+s*a,b) for a,b in p],f,d)
         h=156+s*schief
-        bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#4a2719",8 if kind else 11 if frau else 17)
-        bogen([(-32,h+neig),(4,h-8),(23,h-neig-3)],"#bc8055",3)
+        if jung:
+            # Short, soft and high up: a child has more forehead below the hair than brow.
+            h-=6
+            bogen(glatt([(-27,h+neig+2),(-12,h-4+neig*.5),(8,h-7-neig*.4),(29,h+1-neig*.7)]),"#8a5230" if n in (16,20) else "#5d3520",9)
+        else:
+            bogen([(-39,h+neig+6),(-25,h+neig),(8,h-5),(28,h+2-neig),(43,h+13-neig)],"#795544" if alt else "#4a2719",8 if kind else 11 if frau else 17)
+            bogen([(-32,h+neig),(4,h-8),(23,h-neig-3)],"#bc8055",3)
         # Large, clear eyes: they must still be seen from ten metres away.
-        r=21 if kind else 18
+        r=23 if jung else 21 if kind else 18
         ober=184+lid*.55
         stift.ellipse((x-32,202-r,x+32,202+r),"#fff3dc")
         stift.ellipse((x+blick-r,202-r,x+blick+r,202+r),"#2f1d18")
@@ -95,10 +110,11 @@ def gesicht(n, korn):
             stift.ellipse((x-29,192,x+29,211),"#eed1a1")
             stift.ellipse((x-10,191,x+10,211),"#25181a")
     if n==17:
-        stift.ellipse((236,301,276,345),"#6c2f25")
+        stift.ellipse((239,303,273,339),"#a5503d")
+        stift.ellipse((243,308,269,335),"#5a221c")
     else:
         # The corners go up or down, the middle stays where the mouth opens when one talks.
-        w,hub=(35 if kind else 43 if frau else 47),min(lach,20)*.55
+        w,hub=(39 if jung else 35 if kind else 43 if frau else 47),min(lach,20)*(.72 if jung else .55)
         t=np.linspace(-1,1,25)
         oben=313+hub*.25-hub*abs(t)**1.7+schief*t*.8
         lippe="#b8483f" if frau else "#a5503d" if kind else "#94472f"

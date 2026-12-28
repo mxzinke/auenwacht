@@ -205,7 +205,7 @@ impl Leute {
         } else if !kind && !t.kleid.is_empty() && da(&beruf) && berufshut {
             // Under the mail there is no room for a braid.
             Some((beruf, t.kleid == "baecker" || t.kleid == "ruestung" && m.wer == Wer::Frau))
-        } else if t.winter {
+        } else if t.winter || kind && t.regen {
             Some((format!("{art}_hut_winter{}", (m.id / 3) % 3), true))
         } else {
             None

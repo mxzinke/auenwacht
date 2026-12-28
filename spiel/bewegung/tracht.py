@@ -155,7 +155,8 @@ def stuecke(art, basis):
         # A coif or a hood hides the hair, a braid hangs out behind.
         zopf = ["braid"] if art == "frau" and person in ZOPF else []
         kahl = art == "mann" and person in KAHL
-        return ([] if hut in HAUBEN or kahl else ["hair"]) + zopf
+        # On a child it looks out over the brow.
+        return ([] if hut in HAUBEN and art != "kind" or kahl else ["hair"]) + zopf
 
     def bart(person):
         return ["beard"] if art == "mann" and person in BART else []
@@ -324,7 +325,8 @@ def ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte):
             w = np.arctan2(pos[k, 0], pos[k, 2] - m[1])
             nah = (abs((wo - w + np.pi) % (2 * np.pi) - np.pi) < 0.4) & (abs(r[:, 1] - pos[k, 1]) < 0.05 * mass)
             a = weite[nah].max() if nah.any() else weite[np.argsort(abs((wo - w + np.pi) % (2 * np.pi) - np.pi))[:6]].max()
-            a += (0.012 if art == "frau" else 0.007) * mass
+            # From afar the body has few corners, and its faces lie further out than they tell.
+            a += (0.012 if art == "frau" else 0.028 if art == "kind" and len(r) < 260 else 0.007) * mass
             pos[k, 0], pos[k, 2] = np.sin(w) * a, m[1] + np.cos(w) * a
             # It bends with the cloth below, or it would stand off from a bowed back.
             nah = np.flatnonzero(rumpf)[np.argsort(np.linalg.norm(r - pos[k], axis=1))[:5]]
@@ -338,6 +340,10 @@ def ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte):
         # Roomy breeches, tucked into the boots.
         s = np.isin(teil, [0, 18]) & (y > 0.40) & (y < 0.8) & (abs(x) < 0.25)
         weit = 0.034 * np.sin(np.clip((y[s] - 0.40) / 0.38, 0, 1) * np.pi) ** 0.7 * mass
+        if art == "kind":
+            # Below the skirt there is no room for it.
+            saum = mitte - (mitte - y[teil == 23].min(initial=mitte)) * 0.54
+            weit = weit * np.clip((saum - 0.01 - y[s]) / 0.07, 0, 1) - 0.012 * np.clip((y[s] - saum + 0.05) / 0.07, 0, 1)
         for seite in (-1, 1):
             b = x[s] * seite > 0
             m = np.array([0.098 * seite, z[s][b].mean()])
@@ -364,6 +370,7 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     frau = art == "frau"
     x, y, z = ort.T
     person=tracht["person"]
+    armteil = daten.pop("ARM", None)
     formen(art,person,ort,teil,daten,tracht["bauch"],tracht["schulter"])
     if HAUBEN.intersection(tracht["teile"]):
         # Tuck the ears under the cloth.
@@ -451,6 +458,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     gesicht = (t == 0) & (h > (1.31 if frau else 1.47)) & (vor > (0.07 if frau else 0.09))
     bein = np.isin(t, [0, 18]) & (ton[tri[:, 0]] == 8)
     arm = (ax > (0.203 if frau else 0.245)) & (h > mitte - 0.038)
+    if armteil is not None:
+        arm = armteil[tri].mean(1) > 0.5
     rumpf = np.isin(t, [4, 5, 20, 22, 23]) & ~arm
     leder = np.isin(t, [2, 7])
     haut = np.isin(t, [0, 18]) & ~bein & ~gesicht

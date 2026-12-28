@@ -502,7 +502,8 @@ impl Welt {
             let gesicht = {
                 let (g, n) = (self.zufall.unter(64) as u8, crate::leute::koepfe(wer));
                 let hat = |f: u8| self.leute.iter().filter(|m| m.wer == wer && m.gesicht % n == f % n).map(|m| 1 + 64 * (m.gesicht / n % 4 == f / n % 4) as u32).sum::<u32>();
-                (0..4 * n).map(|k| (g + k) % (4 * n)).min_by_key(|&f| hat(f)).unwrap_or(g)
+                let passt = |f: &u8| wer != Wer::Kind || crate::leben::kindskoepfe(vorname).contains(&(f % n));
+                (0..4 * n).map(|k| (g + k) % (4 * n)).filter(passt).min_by_key(|&f| hat(f)).unwrap_or(g)
             };
             let neu = self.mensch(vorname, wer, id, Rolle::Dorf, ort, gesicht);
             if let Some(m) = self.leute.last_mut().filter(|m| von.is_some() && m.id == neu) {
