@@ -28,6 +28,46 @@ fn worte(h: &Herrschaft, was: &Angebot) -> String {
         }
     }
 }
+/// What a lord wants who has beaten us, how much of it we do not have, and until when he waits.
+pub fn forderung(h: &Herrschaft, taler: i32, gebiet: Option<&str>, hat: i32, frist: &str) -> String {
+    let (er, ihre) = if h.haus.herr.wer == Wer::Frau { ("sie", "ihre") } else { ("er", "seine") };
+    let oder = gebiet.map_or(String::new(), |g| format!(" oder {g} hergebt"));
+    let fehlt = match taler - hat {
+        ..=0 => "So viel habt Ihr,".to_string(),
+        1 => "Es fehlt noch 1 Taler,".into(),
+        n => format!("Es fehlen noch {n} Taler,"),
+    };
+    let sonst = if gebiet.is_none() && hat < taler { format!(" Habt Ihr nicht genug, nimmt {er}, was da ist.") } else { String::new() };
+    format!("{} zieht {ihre} Leute ab, wenn Ihr {taler} Taler zahlt{oder}. {fehlt} Ihr habt Zeit bis {frist}.{sonst}", h.haus.herr.name)
+}
+/// What happens if nobody answers and the thalers do not suffice.
+pub fn sonst(h: &Herrschaft, gebiet: &str, fehlt: i32, frist: &str) -> String {
+    let er = if h.haus.herr.wer == Wer::Frau { "sie" } else { "er" };
+    format!("Uns fehlen noch {fehlt} Taler. Haben wir sie bis {frist} nicht beisammen, nimmt {er} sich {gebiet}.")
+}
+/// A moment of today or tomorrow, as people say it who have no clock.
+pub fn frist(jetzt: f64, bis: f64) -> String {
+    let tag = |z: f64| (z / regeln::TAG as f64) as u32;
+    let wann = match regeln::welt::stunde_um(bis) {
+        ..10. => "früh",
+        10. ..14. => "Mittag",
+        14. ..18. => "Nachmittag",
+        18. ..22. => "Abend",
+        _ => "Nacht",
+    };
+    match tag(bis).saturating_sub(tag(jetzt)) {
+        0 => format!("heute {wann}"),
+        1 => format!("morgen {wann}"),
+        n => format!("in {n} Tagen"),
+    }
+}
+#[test]
+fn eine_frist_ist_heute_oder_morgen() {
+    let um = |tag: f64, h: f64| (tag + h / 24.) * regeln::TAG as f64;
+    assert_eq!(frist(um(3., 8.), um(4., 8.)), "morgen früh");
+    assert_eq!(frist(um(3., 20.), um(4., 19.)), "morgen Abend");
+    assert_eq!(frist(um(4., 7.), um(4., 12.)), "heute Mittag");
+}
 /// The two answers, as one would call them down from the gate.
 pub fn ja(was: &Angebot) -> &'static str {
     match was {

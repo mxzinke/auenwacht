@@ -36,6 +36,9 @@ impl Zusatz {
     pub(super) fn neu(ordner: &'static str, name: &'static str, wort: impl Into<String>) -> Self {
         Self { bild: (ordner, name), wort: wort.into(), gut: None }
     }
+    pub(super) fn wie(self, gut: bool) -> Self {
+        Self { gut: Some(gut), ..self }
+    }
     /// What one piece costs and why it costs that today.
     pub(super) fn preis(preis: i32, gruende: &[(regeln::markt::Preisgrund, i32)], kauf: bool) -> Vec<Self> {
         let mut alle = vec![Self::neu("ware", "taler", if preis > 0 { format!("{preis} je Stück") } else { "Davon hat er genug".into() })];
@@ -524,10 +527,20 @@ impl Werk {
             s.upcast()
         })
     }
+    /// What a choice means in a sentence, and below it what it brings, costs and needs.
+    pub(super) fn wahlzettel(&self, satz: &str, zeilen: Vec<Zusatz>) -> Zettel {
+        let (ich, satz) = (self.clone(), umbrich(satz));
+        Rc::new(move || {
+            let mut s = ich.stapel(6);
+            s.add_child(&ich.text(&satz, 18, false));
+            zeilen.iter().for_each(|x| s.add_child(&ich.zusatz(x)));
+            s.upcast()
+        })
+    }
     pub(super) fn zusatz(&self, x: &Zusatz) -> Gd<HBoxContainer> {
         let mut z = self.zeile(7);
         z.add_child(&self.bild(bild(x.bild.0, x.bild.1), 26., ""));
-        let mut l = self.text(&x.wort, 17, false);
+        let mut l = self.text(&umbrich(&x.wort), 17, false);
         if let Some(gut) = x.gut {
             l.add_theme_color_override("font_color", if gut { GUT } else { SCHLECHT });
         }

@@ -5,6 +5,7 @@ use regeln::herrschaft::gedaechtnis::Tat;
 use regeln::herrschaft::wesen::{Person, Trachten};
 use regeln::herrschaft::{Herrschaft, Seite};
 use regeln::leute::{Mensch, Wer};
+use regeln::orte::Kenntnis;
 
 /// The sign and the sentence for the deed that weighs most.
 fn grund(t: Tat) -> (&'static str, &'static str, &'static str) {
@@ -50,7 +51,7 @@ fn stimmung(g: f32, feind: bool) -> &'static str {
     }
 }
 /// Nobody counts them exactly from over here.
-fn etwa(n: u16) -> u16 {
+pub(super) fn etwa(n: u16) -> u16 {
     if n < 3 { n } else { (n + 2) / 5 * 5 }.max(n.min(3))
 }
 pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
@@ -60,6 +61,7 @@ pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
     botentafel::stempel(welt, h);
     welt.siegwahlen(nr).iter().for_each(|w| format!("{w:?}").hash(h));
     (x.besiegt, x.vogtei.as_ref().map(|v| (v.gaerung * 20.) as u8), welt.besatzung(nr)).hash(h);
+    (raubtafel::unsere_spiesse(welt), welt.anspruch_auf(nr), x.buch.haeuser).hash(h);
     (etwa(x.buch.heer()), x.buch.mauer, x.buch.einwohner as i32, x.haus.kinder.len(), x.haus.herr.name.as_str(), welt.tag()).hash(h);
 }
 impl Werk {
@@ -78,19 +80,91 @@ impl Werk {
         self.sag(&z.clone().upcast(), wort);
         z
     }
-    /// They have given up: what we may ask for, the least first.
+    /// They have given up: what we may ask for, the least first. Under each what it brings and what it costs.
     fn siegzeile(&self, welt: &Welt, nr: u8) -> Option<Gd<HBoxContainer>> {
-        let wahlen = welt.siegwahlen(nr);
-        let mut z = self.zeile(10);
-        for w in &wahlen {
-            let (b, wort) = match w {
-                Siegwahl::Abziehen => (bild("knopf", "schuh"), "Ohne Forderung heimgehen".to_string()),
-                Siegwahl::Loesegeld(t) => (bild("ware", "taler"), format!("{t} Taler verlangen und Frieden schließen")),
-                Siegwahl::Gebiet(g) => (bild("knopf", "karte"), format!("Das Gebiet „{}“ verlangen", welt.land.gebiete[*g].name)),
-                Siegwahl::Lehen(t) => (bild("grund", "wort"), format!("Treue verlangen: {t} Taler jede Jahreszeit und Hilfe im Kampf")),
-                Siegwahl::Einnehmen => (wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Wache, 56.), "Das Dorf übernehmen".to_string()),
+        let (wahlen, h) = (welt.siegwahlen(nr), welt.herrschaft(nr)?);
+        // Without a right to it the others mind as well.
+        let boese = 1 + if welt.anspruch_auf(nr) { 0 } else { welt.herrschaften.liste.iter().filter(|x| x.nr != nr && x.vogtei.is_none()).count() };
+        let groll = || {
+            let wort = if boese == 1 {
+                format!("Nur {} nimmt uns das übel. Die anderen wissen, dass wir ein Recht darauf haben.", h.name)
+            } else {
+                format!("{boese} Nachbarn nehmen uns das übel.")
             };
-            z.add_child(&self.knopf(b, 56., false, &wort, Wunsch::Tu(Befehl::Siegwort(nr, *w))));
+            Zusatz::neu("grund", "groll", wort).wie(false)
+        };
+        let mut z = self.zeile(8);
+        for w in &wahlen {
+            // What stands under it: sign, number and whether it is good for us.
+            let mut kurz: Vec<((&str, &str), String, bool)> = vec![];
+            let (b, wort, lang) = match w {
+                Siegwahl::Abziehen => (
+                    bild("knopf", "schuh"),
+                    "Ohne Forderung heimgehen".to_string(),
+                    vec![Zusatz::neu("grund", "dank", "Bringt nichts ein, aber sie mögen uns danach lieber.").wie(true)],
+                ),
+                Siegwahl::Loesegeld(t) => {
+                    kurz.push((("ware", "taler"), format!("+{t}"), true));
+                    let v = vec![
+                        Zusatz::neu("ware", "taler", format!("Bringt {t} Taler, und zwar gleich.")).wie(true),
+                        Zusatz::neu("grund", "sicher", "Danach ist zwei Jahreszeiten lang Frieden."),
+                    ];
+                    (bild("ware", "taler"), format!("{t} Taler verlangen und Frieden schließen"), v)
+                }
+                Siegwahl::Gebiet(g) => {
+                    let g = &welt.land.gebiete[*g];
+                    let mut v = vec![];
+                    if let Some((ordner, name, wort)) = g.reiz.filter(|_| g.kenntnis > Kenntnis::Unbekannt).map(landtafel::reizbild) {
+                        v.push(Zusatz::neu(ordner, name, wort).wie(true));
+                        kurz.push(((ordner, name), "+1".into(), true));
+                    }
+                    // What one would have to pay for it if it were free.
+                    if g.preis > 0 {
+                        v.push(Zusatz::neu("ware", "taler", format!("So ein Stück Land kostet sonst {} Taler.", g.preis)).wie(true));
+                        if kurz.is_empty() {
+                            kurz.push((("ware", "taler"), g.preis.to_string(), true));
+                        }
+                    }
+                    v.push(groll());
+                    kurz.push((("grund", "groll"), boese.to_string(), false));
+                    (bild("knopf", "karte"), format!("Das Gebiet „{}“ verlangen", g.name), v)
+                }
+                Siegwahl::Lehen(t) => {
+                    kurz.extend([(("ware", "taler"), format!("+{t}"), true), (("grund", "groll"), boese.to_string(), false)]);
+                    let v = vec![
+                        Zusatz::neu("ware", "taler", format!("Bringt jede Jahreszeit {t} Taler.")).wie(true),
+                        Zusatz::neu("ware", "waffen", "Wird einer von uns angegriffen, hilft der andere."),
+                        groll(),
+                    ];
+                    (bild("grund", "wort"), "Treue verlangen".into(), v)
+                }
+                Siegwahl::Einnehmen => {
+                    let (haeuser, soll) = (h.buch.haeuser, welt.besatzung(nr).1);
+                    kurz.extend([
+                        (("bau", "wohnhaus"), format!("+{haeuser}"), true),
+                        (("knopf", "wache"), soll.to_string(), false),
+                        (("grund", "groll"), boese.to_string(), false),
+                    ]);
+                    let v = vec![
+                        Zusatz::neu("bau", "wohnhaus", format!("{haeuser} Haushalte gehören dann zu uns und schicken Abgaben.")).wie(true),
+                        Zusatz::neu("knopf", "wache", format!("{soll} von unseren Leuten müssen dort bleiben, sonst jagen sie den Vogt davon.")).wie(false),
+                        groll(),
+                    ];
+                    (wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Wache, 56.), "Das Dorf übernehmen".to_string(), v)
+                }
+            };
+            let mut s = self.stapel(2);
+            s.add_child(&self.knopf_mit(b, 56., false, &wort, self.wahlzettel(&wort, lang), Wunsch::Tu(Befehl::Siegwort(nr, *w))));
+            for ((ordner, name), n, gut) in kurz {
+                let mut k = self.zeile(3);
+                k.set_alignment(box_container::AlignmentMode::CENTER);
+                k.add_child(&self.bild(bild(ordner, name), 22., ""));
+                let mut l = self.text(&n, 16, false);
+                l.add_theme_color_override("font_color", if gut { GUT } else { SCHLECHT });
+                k.add_child(&l);
+                s.add_child(&k);
+            }
+            z.add_child(&s);
         }
         (!wahlen.is_empty()).then_some(z)
     }
@@ -130,12 +204,16 @@ impl Werk {
         z.add_child(&self.bild(bild(ordner, name), 44., wort));
         z.add_child(&self.luft());
         let (viel, fehlt) = (h.wesen.ueberfluss, h.wesen.mangel);
-        let b = self.bild(ware(viel), 40., &format!("Davon haben sie reichlich: {}", viel.name()));
-        pfeil(&b.clone().upcast(), 40., 1);
+        let wort = format!("{} haben sie mehr, als sie selbst brauchen.", viel.name());
+        let b = self.bild(ware(viel), 36., &wort);
+        pfeil(&b.clone().upcast(), 36., 1);
         z.add_child(&b);
-        let b = self.bild(ware(fehlt), 40., &format!("Das fehlt ihnen: {}", fehlt.name()));
-        fehlzeichen(&b.clone().upcast(), 40.);
+        z.add_child(&self.zahl(viel.name(), 16, false, &wort));
+        let wort = format!("{} fehlt ihnen am meisten.", fehlt.name());
+        let b = self.bild(ware(fehlt), 36., &wort);
+        fehlzeichen(&b.clone().upcast(), 36.);
         z.add_child(&b);
+        z.add_child(&self.zahl(fehlt.name(), 16, false, &wort));
         t.add_child(&self.streifen(&z, false));
         // How they stand with us, and why.
         let (g, feind) = (welt.gunst_von(nr, Seite::Wir), welt.feindlich(nr));

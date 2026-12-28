@@ -339,7 +339,16 @@ impl Tafel {
     pub(super) fn eckkarte(&mut self, welt: &Welt, s: Stand2) {
         let liest = self.aushang.liest();
         let st = stempel(|h| {
-            (liest, kartenstand(), welt.bauten.len(), welt.stunde() as i32 / 3, s.bodenschau, format!("{:?}", s.blatt), welt.land.gebiete.iter().filter(|g| g.eigen).count())
+            (
+                liest,
+                kartenstand(),
+                welt.bauten.len(),
+                welt.stunde() as i32 / 3,
+                s.bodenschau,
+                format!("{:?}", s.blatt),
+                welt.land.gebiete.iter().filter(|g| g.eigen).count(),
+                karte::gefordert(welt),
+            )
                 .hash(h)
         });
         let w = self.werk.clone();
@@ -368,6 +377,7 @@ impl Tafel {
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
             b.set_mouse_filter(MouseFilter::STOP);
             b.set_clip_contents(true);
+            karte::leuchten(welt, &b, KARTE);
             // Whose castle stands where, as far as somebody has seen it.
             for s in welt.land.orte.sitze.iter().filter(|s| welt.land.gebiete[s.gebiet].kenntnis > regeln::orte::Kenntnis::Unbekannt) {
                 let Some(a) = crate::wappen::des_besitzers(welt, welt.land.besitzer(s.gebiet)) else { continue };

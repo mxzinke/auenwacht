@@ -83,6 +83,30 @@ impl Raubentwurf {
         }
     }
 }
+/// Whoever carries a spear, and those who could take one out of the store.
+pub(super) fn unsere_spiesse(welt: &Welt) -> u16 {
+    let traegt = welt.dorf().filter(|m| m.waffe && m.tauglich()).count();
+    (traegt + welt.aufgebot().len().min(welt.freie_waffen() as usize)) as u16
+}
+fn kraeftewort(sie: u16, wir: u16) -> String {
+    let s = match sie {
+        0 => "Sie haben keinen Spieß".to_string(),
+        1 => "Sie haben einen Spieß".into(),
+        2 => "Sie haben zwei Spieße".into(),
+        n => format!("Sie haben etwa {n} Spieße"),
+    };
+    let w = match wir {
+        0 => if sie == 0 { "wir auch nicht" } else { "wir haben keinen" }.to_string(),
+        1 => "wir haben einen".into(),
+        n => format!("wir haben {n}"),
+    };
+    format!("{s}, {w}.")
+}
+#[test]
+fn man_hoert_wer_mehr_spiesse_hat() {
+    assert_eq!(kraeftewort(5, 10), "Sie haben etwa 5 Spieße, wir haben 10.");
+    assert_eq!(kraeftewort(1, 0), "Sie haben einen Spieß, wir haben keinen.");
+}
 /// Seconds of walking as hours of the dial.
 fn stunden(s: f32) -> f32 {
     s / regeln::TAG * 24.
@@ -181,8 +205,24 @@ impl Werk {
     }
     /// The way onto the sheet, on that of the lord.
     pub(super) fn raubknopf(&self, welt: &Welt, id: u32) -> Option<Gd<Button>> {
-        raubziel(welt, id)?;
-        Some(self.knopf(wappen::zeichen(Rottenzeichen::Kaempft, 56.), 56., false, "Einen Überfall planen", Wunsch::Raub(Raubwunsch::Auf(id))))
+        let nr = welt.fremder_bau(raubziel(welt, id)?)?.0;
+        let h = welt.herrschaft(nr)?;
+        let (sie, wir) = (nachbartafel::etwa(h.buch.heer()), unsere_spiesse(welt));
+        let mut v = vec![Zusatz::neu("ware", "waffen", kraeftewort(sie, wir)).wie(wir > sie)];
+        if h.buch.mauer > 0 {
+            v.push(Zusatz {
+                bild: ("bau", if h.buch.mauer > 1 { "mauer" } else { "palisade" }),
+                wort: format!("Hinter {} wehren sie sich leichter.", if h.buch.mauer > 1 { "ihrer Mauer" } else { "ihren Pfählen" }),
+                gut: Some(false),
+            });
+        }
+        if welt.herrschaften.bindung(Seite::Wir, Seite::Herr(nr)) > 0. {
+            v.push(Zusatz::neu("grund", "wortbruch", "Wir haben ihnen unser Wort gegeben. Brechen wir es, trauen uns auch die anderen Nachbarn weniger.").wie(false));
+        } else if !welt.feindlich(nr) {
+            v.push(Zusatz::neu("grund", "groll", "Noch ist Frieden. Einen Überfall tragen sie uns lange nach.").wie(false));
+        }
+        let name = "Einen Überfall planen";
+        Some(self.knopf_mit(wappen::zeichen(Rottenzeichen::Kaempft, 56.), 56., false, name, self.wahlzettel(name, v), Wunsch::Raub(Raubwunsch::Auf(id))))
     }
     pub(super) fn raubtafel(&self, welt: &Welt, e: &Raubentwurf) -> Option<Gd<VBoxContainer>> {
         let (nr, b) = welt.fremder_bau(e.ziel)?;
