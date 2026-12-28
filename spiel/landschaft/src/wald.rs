@@ -231,10 +231,17 @@ pub static GRENZEN: std::sync::Mutex<[f32; 4]> = std::sync::Mutex::new([WANDEL[0
 fn stufe(d: f32) -> usize {
     GRENZEN.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|&&g| d >= g).count()
 }
+/// The dead birches of the moor: the forms of the living ones, bare all the year.
+const TOT: usize = 18;
+/// Which kind of tree a form is of.
+fn art(form: usize) -> usize {
+    if form >= TOT { 2 } else { form / 3 }
+}
 /// Where in the sky of its year a tree stands: 0 green, 1 bare, 2 the first yellow leaf is there, from then on the boughs behind the
 /// leaves are the real ones. `wechsel`: groups go one after the other.
 fn zustand(form: usize, jahr: f32, wechsel: f32) -> usize {
     match laub(form) {
+        _ if form >= TOT => 1,
         true if !(0.004 + wechsel * 0.022..0.736 + wechsel * 0.012).contains(&jahr) => 1,
         true if jahr > 0.60 => 2,
         _ => 0,
@@ -325,7 +332,7 @@ impl Wald {
             let alle: Vec<_> = (0..18).flat_map(|i| (0..FORMEN_JE).map(move |s| (i, stufe(i, s)))).collect();
             let _ = FORMEN.set(crate::atem::viele(&alle, |&(i, s)| baum(i / 3, i % 3, s)));
         }
-        let holz: Vec<Vec<_>> = (0..18)
+        let mut holz: Vec<Vec<_>> = (0..18)
             .map(|i| {
                 (0..FORMEN_JE)
                     .map(|s| {
@@ -339,6 +346,7 @@ impl Wald {
                     .collect()
             })
             .collect();
+        holz.extend_from_within(6..9);
         let mut n = Netz::default();
         wurzelfuss(&mut n, 0.29, 0, Color::from_rgb(0.32, 0.21, 0.13), 0.7, 5, true);
         crate::atem::atme();
@@ -377,6 +385,7 @@ impl Wald {
     /// Trees stand in groups by square and form. Only where some have come or gone are they planted anew. Gives the places of those.
     fn gruppiere(&mut self, land: &Land, alle: &[&Baum]) -> Vec<[f32; 2]> {
         let schluessel = |o: [f32; 2]| o.map(f32::to_bits);
+        let weit = crate::karte::Gegend::von(land) != crate::karte::Gegend::TAL;
         let feld_von = |o: [f32; 2]| o.map(|v| (v / GRUPPE).floor() as i32);
         let wege = wohin(&self.stand, alle);
         let mut anders = vec![];
@@ -404,6 +413,8 @@ impl Wald {
                 let birke = (land.wesen.einfahrt.is_some() || land.tal == 0 && b.ort[0] > 18.) && b.form < 2 && land.y(b.ort) < 1.6 && i % 4 != 0;
                 let art = if birke { 2 } else { b.form as usize };
                 // Two of the three variants to a tile: half the draw calls, and turned as they are nobody sees it.
+                let ertrunken = weit && b.form == 2 && land.landstrich(b.ort) == regeln::orte::Landstrich::Moor && rauschen(b.ort[0] * 3.7, b.ort[1] * 3.7, 6154) > 0.54;
+                let art = if ertrunken { TOT / 3 } else { art };
                 art * 3 + ((x + 2 * z).rem_euclid(3) as usize + if i < land.baeume.len() { i % 2 } else { 0 }) % 3
             });
             self.formen.insert(schluessel(b.ort), (b.form, form));
@@ -474,7 +485,7 @@ impl Wald {
     /// As thick as the tree that stood on it, and cut where the axe went in.
     fn stumpf_lage(&self, land: &Land, b: &Baum) -> Transform3D {
         let (r, k) = mass(b.ort, b.wuchs, &self.adern);
-        let dick = crate::form::staerke(self.form(b) / 3, 0, 0.).1 / (0.29 * 1.27);
+        let dick = crate::form::staerke(art(self.form(b)), 0, 0.).1 / (0.29 * 1.27);
         Transform3D::new(Basis::from_axis_angle(Vector3::UP, b.dreh) * Basis::from_scale(Vector3::new(r * dick, k, r * dick)), ort(land, b.ort))
     }
     pub fn kronen(&self, welt: &regeln::Welt, mitte: [f32; 2], weit: f32) -> Vec<([f32; 2], f32, f32)> {
@@ -490,7 +501,7 @@ impl Wald {
     pub fn stamm(&self, land: &Land, b: &Baum, hoch: f32) -> (Vector3, f32) {
         let (r, k) = mass(b.ort, b.wuchs, &self.adern);
         let form = self.form(b);
-        let (m, dick) = crate::form::staerke(form / 3, form % 3, hoch / k);
+        let (m, dick) = crate::form::staerke(art(form), form % 3, hoch / k);
         (ort(land, b.ort) + (m * Vector3::new(r, k, r)).rotated(Vector3::UP, b.dreh), dick * r)
     }
     fn stuempfe(&mut self, land: &Land) {
@@ -565,7 +576,7 @@ impl Wald {
             l.ab += (soll - l.ab).clamp(0., dt * 0.55);
             let (_, hoch) = mass(b.ort, b.wuchs, &self.adern);
             // The first stroke bites where the crown begins.
-            let h = [9.3, 8.6, 10.2, 12.8, 14.0, 5.1][form / 3];
+            let h = [9.3, 8.6, 10.2, 12.8, 14.0, 5.1][art(form)];
             let frei = h * (0.24 * (l.ab * 9.).min(1.) + 0.86 * l.ab);
             let t = sturz(b, land, l.zeit, &self.adern);
             let fort = ((-b.arbeit - 10.) / 34.).clamp(0., 1.);
