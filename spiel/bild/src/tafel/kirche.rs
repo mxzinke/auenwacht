@@ -199,7 +199,12 @@ impl Werk {
             z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel hat sie bisher gekostet"));
             z.add_child(&self.zahl(&k.gekostet.to_string(), 17, false, "So viel hat sie bisher gekostet"));
             if b.stufe == 0 {
-                z.add_child(&self.knopf(bild("knopf", "abriss"), 46., false, "Bei einer Absage bekommst du Taler und Holz zurück.", Wunsch::Abriss(b.id)));
+                let hinweis = if b.fortschritt <= 0. {
+                    "Wenn du jetzt absagst, bekommst du die Taler zurück."
+                } else {
+                    "Der Grundstein ist schon in Arbeit. Bei einer Absage bekommst du keine Taler zurück."
+                };
+                z.add_child(&self.knopf(bild("knopf", "abriss"), 46., false, hinweis, Wunsch::Abriss(b.id)));
             }
             t.add_child(&z);
         }
