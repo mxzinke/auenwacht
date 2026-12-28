@@ -56,6 +56,7 @@ impl Land {
 impl Welt {
     pub(super) fn pruefen(&self) -> Result<(), String> {
         self.land.pruefen()?;
+        sonst(self.kapelle.is_none_or(|(ort, dreh)| da(ort) && dreh.is_finite()), "Die Kapelle steht im Nirgendwo")?;
         sonst((0. ..1e9).contains(&self.zeit), "Die Zeit im Stand stimmt nicht")?;
         sonst(!self.bauten.is_empty() && einmalig(self.bauten.iter().map(|b| b.id)), "Die Bauten im Stand sind durcheinander")?;
         sonst(self.bauten.iter().min_by_key(|b| b.id).is_some_and(|b| b.art == Art::Burg), "Dem Stand fehlt die Burg")?;

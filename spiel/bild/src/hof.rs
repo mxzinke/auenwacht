@@ -152,7 +152,6 @@ pub(crate) fn zier(z: Zeug) -> Zier {
         Zeug::Heuhaufen => Zier::Heuhaufen,
         Zeug::Laterne => Zier::Laterne,
         Zeug::Wegweiser => Zier::Wegweiser,
-        Zeug::Kapellchen => Zier::Kapellchen,
         Zeug::Strohmann => Zier::Strohmann,
         Zeug::Tenne => Zier::Tenne,
         Zeug::Misthaufen => Zier::Misthaufen,
@@ -492,8 +491,7 @@ impl Hoefe {
                 }
                 if b.art == Art::Burg {
                     // What belongs to the castle stands all over the village: each thing is far or near for itself.
-                    let grenze = if s.was == Zeug::Kapellchen { 2. * FERN } else { FERN };
-                    eigen.push(Haufen { dinge: vec![(bau.clone(), Transform3D::IDENTITY, folge)], wo: t, grenze });
+                    eigen.push(Haufen { dinge: vec![(bau.clone(), Transform3D::IDENTITY, folge)], wo: t, grenze: FERN });
                 } else if s.was == Zeug::Strohmann {
                     eigen.push(Haufen { dinge: vec![(bau.clone(), Transform3D::IDENTITY, folge)], wo: t, grenze: FERN });
                     // The rest of the yard goes before them.

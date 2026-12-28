@@ -179,6 +179,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Weg => "Klick auf einen Trampelpfad, dann leuchtet das Stück und zeigt, was es kostet. Oder zieh selbst eine Linie. Über einen Bach gehört die Brücke gleich dazu.".into(),
         Garten => "Mittags ruhen die Leute im Garten. Du wirst gütiger und beliebter, die Arbeit geht gemütlicher voran.".into(),
         Pranger => "Der Pranger macht dich strenger. Es wird mehr gearbeitet und weniger gestohlen, doch die Beliebtheit sinkt.".into(),
+        Kapelle => "Ab 22 Einwohnern kannst du eine Kapelle im Dorf bauen. Wer trauert, geht tagsüber einmal dorthin. Die Trauer der Familie klingt schneller ab.".into(),
         Festplatz => "Nach der Arbeit wird hier getanzt. Du wirst gütiger und Freiwillige halten im Kampf länger durch.".into(),
         Brunnenhaus => format!("Backstube und Braukeller arbeiten {} schneller. Wer Not leidet, wird nur halb so oft krank. Außerdem sind alle ein wenig stolz.", viertel(AM_BRUNNEN)),
         Glockenturm => "Die Glocke läutet zum Markt, und man hört sie bis ins nächste Tal. So kommen mehr Käufer, und jeder Händler nimmt zwei Ladungen mehr ab, bevor der Preis fällt.".into(),
@@ -233,6 +234,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Marktkreuz => "Sind die Leute vom Jahrmarkt wieder fort, zähl ich erst mal meine Hühner und Löffel.",
         Garten => "Auf der Bank ist noch ein Platz frei, wenn Ihr Euch ein wenig ausruhen wollt.",
         Pranger => "Wenn Ihr mich fragt, wär mir eine Geldbuße lieber.",
+        Kapelle => "Manchmal tut es gut, eine Weile still vor der Kapelle zu stehen.",
         Festplatz => "Auf dem neuen Boden kann ich tanzen, ohne dass mir die Schuhe im Schlamm stecken bleiben.",
         Stadtkirche => "Der Baumeister sagt, sie wird höher als mein längster Satz.",
     };

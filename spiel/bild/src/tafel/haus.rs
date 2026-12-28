@@ -257,6 +257,9 @@ impl Werk {
             t.add_child(&k);
             return Some(t);
         }
+        if b.art == Art::Kapelle {
+            r.add_child(&self.satz(texte::wozu(b.art), 17, 290.));
+        }
         // Who lives here and how they are, or who works here, or what could lean here.
         let mut familien = welt.haushalte.iter().filter(|h| if b.art == Art::Burg { h.haus.is_none() } else { h.haus == Some(id) }).peekable();
         let mut anbau = self.anbaureihe(welt, b, s);
@@ -481,6 +484,9 @@ impl Werk {
             let an = s.modus == Modus::Revier(id);
             z.add_child(&self.spalt(8.));
             z.add_child(&self.knopf(bild("knopf", "karte"), 46., an, "Woanders im Wald arbeiten", Wunsch::Modus(if an { Modus::Schau } else { Modus::Revier(id) })));
+        }
+        if b.art == Art::Kapelle && welt.versetzbare_kapelle() == Some(id) {
+            z.add_child(&self.knopf(bild("knopf", "rechts"), 46., s.modus == Modus::Bau(b.art), "Kapelle versetzen und am neuen Platz wieder aufbauen", rat::baue(b.art)));
         }
         if b.art != Art::Burg {
             z.add_child(&self.luft());

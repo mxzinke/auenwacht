@@ -109,6 +109,7 @@ fn aus_dem_lagerplatz_wird_die_burg() {
     }
     assert!(turm && gemeldet && !w.lagerplatz(), "Nach drei Tagen steht keine Burg: {:?}", w.burgstand());
     assert_eq!(w.burgstand(), Burgstand::Steht(0));
+    assert!(w.bauten.iter().all(|b| b.art != Art::Kapelle));
     assert!(w.bauten[0].id == id && w.burgbaustelle().is_none() && w.bauten.iter().filter(|b| b.art == Art::Burg).count() == 1);
     assert!(w.karren().is_none() && w.zelte().is_empty() && w.feuerstelle().is_none() && w.schlafplatz().is_none());
     // Nobody is walled in.
@@ -122,8 +123,7 @@ fn ein_stand_mit_lagerplatz_laedt_wieder() {
     stunden(&mut w, 5.);
     let mut v = Welt::laden(&w.speichern()).unwrap();
     assert_eq!((v.lagerplatz(), v.zelte(), v.karren(), v.lehre()), (true, w.zelte(), w.karren(), w.lehre()));
-    let kapelle = |w: &Welt| w.hof(&w.bauten[0]).iter().any(|s| s.was == hof::Zeug::Kapellchen);
-    assert!(!kapelle(&v) && kapelle(&Welt::neu(5)), "Die Kapelle kommt mit der Burg");
+    assert!(v.bauten.iter().chain(&Welt::neu(5).bauten).all(|b| b.art != Art::Kapelle));
     stunden(&mut w, 3.);
     stunden(&mut v, 3.);
     assert_eq!(v.einwohner(), w.einwohner());

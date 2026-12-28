@@ -202,21 +202,17 @@ fn unter_den_fluegeln_geht_man_aufrecht() {
 #[test]
 fn die_kapelle_gehoert_zum_dorf() {
     for saat in 0..12 {
-        let w = reif(saat);
-        let burg = w.bauten[0].clone();
-        let k = |w: &Welt| w.hof(&w.bauten[0]).into_iter().find(|s| s.was == Zeug::Kapellchen);
-        let da = k(&w).unwrap_or_else(|| panic!("Tal {saat}: keine Kapelle"));
-        assert!(abstand(da.ort, burg.ort) < 40.);
-        assert!(w.pruefe(Art::Wohnhaus, da.ort, 0.).is_err(), "man baut auf die Kapelle");
-        // Saved and read again it stands where it stood.
-        assert_eq!(k(&Welt::laden(&w.speichern()).unwrap()).unwrap().ort, da.ort);
+        let mut w = reif(saat);
+        let ort = rund(w.bauten[0].ort, 1500).find(|&o| w.pruefe(Art::Kapelle, o, 0.).is_ok()).unwrap();
+        let id = w.stelle_hin(Art::Kapelle, ort, 0.);
+        assert!(w.pruefe(Art::Wohnhaus, ort, 0.).is_err(), "man baut auf die Kapelle");
+        assert_eq!(Welt::laden(&w.speichern()).unwrap().bau(id).unwrap().ort, ort);
         if saat < 3 {
-            let mut v = w.clone();
-            let p = v.ring_vorschlag().expect("kein Ring");
-            v.zug_hin(&p, true, 1);
-            v.schritt();
-            assert!(v.ring.zu && v.drinnen(da.welt([0., 4.])), "Tal {saat}: die Kapelle steht vor der Mauer");
-            assert!(v.bauten.iter().filter(|b| b.wehr.is_some()).all(|b| (0..9).all(|i| !b.drin(da.welt([(i % 3) as f32 * 1.7 - 1.7, (i / 3) as f32 * 2.4 - 2.4]), 0.2))));
+            let p = w.ring_vorschlag().expect("kein Ring");
+            w.zug_hin(&p, true, 1);
+            w.schritt();
+            let da = w.bau(id).unwrap();
+            assert!(w.bauten.iter().filter(|b| b.wehr.is_some()).all(|b| (0..9).all(|i| !b.drin(da.welt([(i % 3) as f32 * 1.7 - 1.7, (i / 3) as f32 * 2.4 - 2.4]), 0.2))));
         }
     }
 }

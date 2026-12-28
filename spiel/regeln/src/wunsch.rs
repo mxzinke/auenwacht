@@ -201,6 +201,10 @@ impl Welt {
     }
     /// Whether somebody has asked for it by now. The steward and the people at the gate talk about nothing else, also to one who may build ahead.
     pub fn eingefuehrt(&self, art: Art) -> bool {
+        if art == Kapelle {
+            let frei = self.baustufe().map_or_else(|| self.einwohner() >= art.ab_einwohnern(), |_| self.bau_frei(art));
+            return frei && !self.bauten.iter().any(|b| b.art == art);
+        }
         if self.baustufe().is_some() {
             return art != Burg && !art.burgteil() && self.bau_frei(art) && (!art.vorhaben() || !self.bauten.iter().any(|b| b.art == art));
         }

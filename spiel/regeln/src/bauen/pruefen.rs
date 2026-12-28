@@ -31,7 +31,7 @@ impl Welt {
     }
     /// What keeps a house from standing here, for the picture: every spot that is wet, too steep or not ours, and the house that is in the way.
     pub fn hindernis_bei(&self, art: Art, ort: Ort, dreh: f32) -> Option<Hindernis> {
-        if !self.erlaubt(art) {
+        if !self.erlaubt(art) && !(art == Kapelle && self.versetzbare_kapelle().is_some()) {
             return Some(Hindernis { nein: Nein::Gesperrt, stellen: vec![], bau: None });
         }
         // No other spot would help here, so that is said first.

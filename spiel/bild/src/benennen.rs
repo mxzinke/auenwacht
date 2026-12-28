@@ -398,7 +398,6 @@ pub fn zier(z: Zier) -> Name {
         Ruderboot => ("Fischerboot", "fisch"),
         Grabkreuz => ("Grab", "stadtkirche"),
         Wegweiser => ("Wegweiser", "weg"),
-        Kapellchen => ("Kapelle", "stadtkirche"),
         Bildstock => ("Bildstock", "stadtkirche"),
         Hundehuette => ("Hundehütte", "wohnhaus"),
         Huehnerstall => ("Hühnerstall", "bauernhof"),

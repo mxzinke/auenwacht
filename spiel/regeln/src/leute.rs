@@ -439,6 +439,8 @@ pub struct Mensch {
     #[serde(default)]
     pub tagwerk: Tagwerk,
     #[serde(default)]
+    pub kapellentag: u32,
+    #[serde(default)]
     pub bahre: Option<Box<Bahre>>,
     pub id: u32,
     pub name: String,

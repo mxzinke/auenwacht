@@ -44,11 +44,11 @@ pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort, leuchtet: &[(Ort, f32)]) 
         }
         _ => blickrichtung(welt, o),
     });
-    let gut = (0..16).map(|k| d + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 16.).find(|&d| welt.pruefe(art, o, d).is_ok());
+    let gut = (0..16).map(|k| d + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 16.).find(|&d| welt.platz_in_der_hand(art, o, d));
     if gut.is_none() {
         let reicht = art.plan().mass.into_iter().fold(0., f32::max) / 2. + 1.;
         let platz = leuchtet.iter().filter(|p| abstand(p.0, o) < reicht).min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
-        if let Some(&(p, d)) = platz.filter(|p| welt.pruefe(art, p.0, p.1).is_ok()) {
+        if let Some(&(p, d)) = platz.filter(|p| welt.platz_in_der_hand(art, p.0, p.1)) {
             return (p, d, true);
         }
     }

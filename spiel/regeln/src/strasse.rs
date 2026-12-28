@@ -1002,11 +1002,6 @@ impl Welt {
                 }
             }
         }
-        if let Some(f) = self.kapelle.and_then(|k| self.land.feld(k.0)) {
-            for g in (-6..=6isize).flat_map(|d| (-6..=6isize).map(move |x| f as isize + d * n + x)).filter(|g| (0..(self.land.felder()) as isize).contains(g)) {
-                zu[g as usize] |= self.geweiht(self.land.ort(g as usize), 1.15);
-            }
-        }
         Gelaende { sperren, zu, wert: vec![0; self.land.felder()] }
     }
     fn trasse_mit(&self, g: &mut Gelaende, von: Ort, ziele: &[Ort]) -> Option<Vec<Ort>> {

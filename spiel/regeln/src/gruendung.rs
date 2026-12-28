@@ -247,7 +247,6 @@ impl Welt {
         let burg = &mut self.bauten[0];
         burg.zeltlager = false;
         burg.verbaut = burg.preis();
-        self.kapelle_setzen();
         self.gestelle_pruefen();
         self.hof_geaendert();
     }

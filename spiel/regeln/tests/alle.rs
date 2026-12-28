@@ -39,6 +39,7 @@ mod jahr;
 mod jahreszeiten;
 mod johanni;
 mod kampf;
+mod kapelle;
 mod kasse;
 mod kenner;
 mod kirche;

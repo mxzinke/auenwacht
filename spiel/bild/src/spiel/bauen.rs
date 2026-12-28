@@ -79,7 +79,8 @@ impl Spiel {
                 let Some(p) = gedrueckt else { return };
                 let (o, d, gut) = self.hand(art, p);
                 let gedreht = self.dreh.take().is_some();
-                if !gut || self.welt.befehl(Befehl::Bau { art, ort: o, dreh: d }).is_err() {
+                let befehl = if art == Art::Kapelle && self.welt.versetzbare_kapelle().is_some() { Befehl::KapelleVersetzen(o, d) } else { Befehl::Bau { art, ort: o, dreh: d } };
+                if !gut || self.welt.befehl(befehl).is_err() {
                     // A click on somebody, or on a house, wants them and not the tool.
                     let Some(t) = self.leihe() else { return };
                     let wen = self.treffer(&t);
@@ -466,7 +467,7 @@ impl Spiel {
     }
     fn hand_neu(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
         if let Some(d) = self.dreh {
-            return (o, d, self.welt.pruefe(art, o, d).is_ok());
+            return (o, d, self.welt.platz_in_der_hand(art, o, d));
         }
         if art == Art::Tor {
             return match self.welt.tor_moeglich(o) {

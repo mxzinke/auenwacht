@@ -832,7 +832,7 @@ impl Haeuser {
                 _ => (0.02, 0.),
             };
             // Nobody lives there, but the lantern belongs to everybody and burns until the last ones go home.
-            let platz = matches!(b.art, Art::Glockenturm | Art::Brunnenhaus | Art::Marktkreuz | Art::Garten | Art::Festplatz | Art::Pranger);
+            let platz = matches!(b.art, Art::Glockenturm | Art::Brunnenhaus | Art::Marktkreuz | Art::Garten | Art::Festplatz | Art::Pranger | Art::Kapelle);
             let [licht, laterne] = if (bewohnt || platz) && (b.fertig() || b.nutzt()) {
                 [(if platz { 0. } else { abend }, wach), (crate::lampen::angezuendet(abend, crate::lampen::los(b.ort[0], b.ort[1])), laterne)]
                     .map(|(an, bleibt)| an * (1. - ruhe * (1. - bleibt)))

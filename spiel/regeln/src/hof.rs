@@ -21,7 +21,6 @@ pub enum Zeug {
     Heuhaufen,
     Laterne,
     Wegweiser,
-    Kapellchen,
     Strohmann,
     /// The threshing floor, with the sheaves along its back, and the dung heap.
     Tenne,
@@ -47,7 +46,6 @@ impl Zeug {
             Heuhaufen => [1.8, 1.8],
             Laterne => [0.5, 0.5],
             Wegweiser => [0.6, 0.6],
-            Kapellchen => [3.5, 4.9],
             Strohmann => [0.7, 0.6],
             Tenne => [4.6, 3.8],
             Misthaufen => [2., 1.8],
@@ -489,10 +487,7 @@ impl Welt {
                     true
                 }
         };
-        if b.art == Burg {
-            v.extend(self.kapelle());
-        }
-        v.retain(|s| s.was == Kapellchen || self.steht_frei(b, s, nahe.iter().copied()) && einmal(s));
+        v.retain(|s| self.steht_frei(b, s, nahe.iter().copied()) && einmal(s));
         // The hens' ladder leads into the open, not through a fence or against a wall: the coop turns until it does.
         for s in v.iter_mut().filter(|s| s.was == Huehnerstall) {
             let frei = |s: &Stueck| {
@@ -595,7 +590,7 @@ impl Welt {
         if abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } {
             Some(Nein::Brunnen)
         } else if self.geweiht(p, 0.9) {
-            Some(Nein::Kapelle)
+            Some(Nein::Grab)
         } else {
             nahe.iter().any(|b| b.im_garten(p, 0.05)).then_some(Nein::Garten)
         }
