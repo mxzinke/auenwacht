@@ -36,8 +36,19 @@ void fragment(){
         vec3 nadeln=vec3(.078,.047,.021)*(.45+1.1*texture(feld,UV*1.7).a);
         c=mix(c,mix(moos,nadeln,smoothstep(.40,.60,.45*k.r+.55*korn.g)),wald*.90);
     }
-    float klippe=smoothstep(.20,.36,1.-n.y+.16*(k.g-.5)+.05*fels);
-    if (klippe>0.) c=mix(c,steinfarbe(ort,n,.8),klippe);
+    float klippe=smoothstep(.24,.32,1.-n.y+.16*(k.g-.5)+.14*(korn.r-.5)+.05*fels);
+    if (klippe>0.) {
+        vec3 stein=steinfarbe(ort,n,.8);
+        // Seen across the land its own pattern is all there is to see of it: clefts darker, faces lighter.
+        stein*=clamp(.22+3.1*dot(stein,vec3(.3,.5,.2)),.45,1.35);
+        // Beds that dip one way, light along the upper rim and dark below it, and no ledge runs through the whole cliff.
+        float hoch=ort.y*.40+dot(ort.xz,vec2(.055,-.034))+(k.r-.5)*.75+(korn.r-.5)*.22;
+        float lage=fract(hoch), breit=clamp(fwidth(hoch)*1.4,.05,.5);
+        float da=(1.-smoothstep(.15,.5,breit))*smoothstep(.38,.60,k.b+.3*(korn.g-.5))*smoothstep(.95,.70,n.y);
+        stein*=1.+da*(.34*smoothstep(.26+breit,.0,1.-lage)-.52*smoothstep(.22+breit,.0,lage));
+        stein*=.86+.28*fract(sin(floor(hoch)*41.7)*17.3);
+        c=mix(c,stein,klippe);
+    }
     float eis=max(schnee,smoothstep(44.,60.,ort.y+16.*(k.r-.5)));
     c=mix(c,schneeton(),eis*smoothstep(.55,.82,n.y+.1*(k.g-.5)));
     ALBEDO=mond(c*wolkenschatten(UV)*(.93+.14*k.r));
