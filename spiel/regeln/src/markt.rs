@@ -704,7 +704,7 @@ impl Welt {
     fn ankunft(&self, k: usize, egal: bool) -> Option<Ort> {
         let (tor, burg) = (self.eingang(), self.bauten[0].ort);
         let l = crate::abstand(tor, burg).max(1.);
-        let hinten = |r: f32| [tor[0] + (tor[0] - burg[0]) / l * r, tor[1] + (tor[1] - burg[1]) / l * r];
+        let hinten = |r: f32| self.hinter_der_einfahrt(tor, r).unwrap_or([tor[0] + (tor[0] - burg[0]) / l * r, tor[1] + (tor[1] - burg[1]) / l * r]);
         let leer =
             |o: &Ort| egal || !self.leute.iter().any(|m| m.fuhre == crate::leute::Fuhre::Ochse && m.zug.into_iter().flatten().chain([m.ort]).any(|z| crate::abstand(z, *o) < 8.));
         [8.5 * k as f32, 4. * k as f32].map(hinten).into_iter().filter(|&o| self.karte_frei(o)).chain([tor]).find(leer)

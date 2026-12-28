@@ -39,7 +39,7 @@ fn sonst(gut: bool, grund: &str) -> Result<(), String> {
 impl Land {
     fn pruefen(&self) -> Result<(), String> {
         let felder = [self.fels.len(), self.pfad.len(), self.belag.len()].iter().all(|&n| n == self.felder());
-        let zahlen = self.hoehe.iter().chain(&self.pfad).all(|x| x.is_finite());
+        let zahlen = self.zufahrt.iter().all(|&p| da(p)) && self.hoehe.iter().chain(&self.pfad).all(|x| x.is_finite());
         sonst(felder && zahlen && self.hoehe.len() == (self.n() + 1).pow(2) && self.belag.iter().all(|b| *b < 3), "Der Boden im Stand ist unvollständig")?;
         sonst(self.buesche.is_empty() || self.zertreten.iter().all(|&i| (i as usize) < self.buesche.len()), "Das Gebüsch im Stand passt nicht zusammen")?;
         sonst(!self.gebiete.is_empty() && self.gebiete.iter().all(|g| da(g.mitte)), "Dem Stand fehlt das Land")?;

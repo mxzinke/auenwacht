@@ -170,7 +170,9 @@ impl Welt {
         if self.vorhaben.is_none()
             && let Some(koepfe) = self.ueberfall_heute(wachen)
         {
-            self.vorhaben = Some(Vorhaben { start: start(self), koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
+            let ein = self.eingang();
+            let von = if !self.land.zufahrt.is_empty() && self.rastbar(ein) && !self.drinnen(ein) { ein } else { start(self) };
+            self.vorhaben = Some(Vorhaben { start: von, koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
         }
         if self.vorhaben.is_none() && self.nacht_am_karren() {
             self.vorhaben = Some(Vorhaben { start: start(self), koepfe: 0, frueh: false });

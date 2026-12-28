@@ -159,6 +159,9 @@ pub struct Land {
     /// 0 grass, 1 a bare path.
     #[serde(with = "crate::knapp::felder")]
     pub pfad: Geteilt<f32>,
+    /// From the village square out to the pass or the old highway, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) zufahrt: Vec<Ort>,
     /// What lies on the ground: 0 nothing, 1 gravel, 2 paving.
     #[serde(with = "crate::knapp::belag")]
     pub belag: Geteilt<u8>,
@@ -250,6 +253,7 @@ impl Land {
             hoehe: hoehe.into(),
             fels: vec![false; felder].into(),
             pfad: vec![0.; felder].into(),
+            zufahrt: vec![],
             belag: vec![0; felder].into(),
             strassen: vec![],
             bach: Default::default(),

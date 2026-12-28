@@ -197,7 +197,7 @@ impl Welt {
                             Some(p)
                         } else {
                             let [ab, auf] = steg.map(|s| s.map(|s| s.1));
-                            self.treppenweg(ab.unwrap_or(m.ort), auf.unwrap_or(z), m.fuhre != Fuhre::Hand).map(|mut p| {
+                            self.anreiseweg(m, ab.unwrap_or(m.ort), auf.unwrap_or(z)).map(|mut p| {
                                 if ab.is_some() {
                                     p.splice(0..0, [m.ort].into_iter().chain(hinab));
                                 }

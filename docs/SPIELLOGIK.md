@@ -214,7 +214,7 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 - **Jeder Gegner ist anders zu nehmen.** Den einen gewinnt man mit Korn, den anderen beeindruckt nur Stärke, der dritte bricht jedes Wort. Man merkt es an dem, was er tut.
 - **Die Welt endet nicht.** Gehört dir alles, erkunden deine Leute den Weg hinter den Bergen. Dort liegt neues Land mit neuen Herren, die schon von dir gehört haben.
 
-*Heute im Spiel:* Große Karte, eigene Landstriche und Herren mit eigenem Wesen gibt es. Das Weiterwachsen fehlt.
+*Heute im Spiel:* Vom Lager führt ein Fahrweg über den Dorfplatz zum Talrand oder auf die alte Landstraße zum Nachbarn. Händler, neue Familien und Räuber kommen auf diesem Weg ins Dorf. Große Karte, eigene Landstriche und Herren mit eigenem Wesen gibt es. Das Weiterwachsen fehlt.
 
 ## 10. Was man dafür auf dem Bildschirm braucht
 
