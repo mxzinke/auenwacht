@@ -9,13 +9,11 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, vormit
 ## Spielspaß
 
 - [ ] **Stein in der ersten Stunde.** Er kommt oft erst nach 45 bis 60 Minuten. *Beim Durchspielen prüfen*
-- [ ] **Der Winter im Bild geprüft.** Die Gefahr und die Entscheidungen sind im Spiel, das Blatt „Winter“ und die Zeichen an den Häusern hat noch niemand angesehen.
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
 - [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Ab dem fertigen Dorf ist das weitgehend erreicht, im frischen Lager gibt es noch Lücken. *In Arbeit*
-- [ ] **Erste Stunde als Anfänger durchgespielt.** Das Dorf lehrt eine Sache nach der anderen. Zu prüfen ist, ob man immer sieht, was als Nächstes geht. *In Arbeit*
-- [ ] **Andere Herren im Bild geprüft.** Raubzüge, Kriege, Boten, Frieden, Bund, Heirat und Forderungen nach dem Sieg sind gebaut. Offen: jedes Blatt einmal im Spiel gesehen, Wahl beim Gründen zwischen Gegnern und friedlich.
-- [ ] **Ein Angriff ohne Bruch.** Abmarsch, Sieg und eigene Fahne auf der fremden Burg stehen, es fehlt der Kampf durch das Tor. *In Arbeit*
-- [ ] **Markt und Steuern angesehen.** Alles ist gebaut, das Blatt „Markt und Truhe“ und der Steuerbeutel sind noch im Spiel zu prüfen.
+- [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
+- [ ] **Andere Herren im Bild geprüft.** Boten, Heirat, Nachbarblatt und der Sturm auf eine Burg sind im Spiel angesehen. Offen: die Vogtei nach dem Sieg, ein Viehraub und die Wahl beim Gründen zwischen Gegnern und friedlich.
+- [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Alle Sätze passen.** Neue Texte sind eingebaut, es fehlen noch die Anmerkungen aus der Tabelle.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.

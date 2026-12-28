@@ -230,7 +230,7 @@ pub fn kein_anbau(a: Art, an: Art) -> String {
         _ => ("dem", "ein"),
     };
     let (dem, eine) = (format!("{dem} {}", an.name()), format!("{eine} {}", an.name()));
-    format!("Neben {} ist kein Platz mehr für {}. Baut bitte woanders noch {}.", dem, den(a), eine)
+    format!("Neben {} ist kein Platz mehr für {}, baut bitte woanders noch {}.", dem, den(a), eine)
 }
 /// How a site gets on, in the words of the steward: what is really the matter there, and not twice the same.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
