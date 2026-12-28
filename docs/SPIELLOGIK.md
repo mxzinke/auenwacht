@@ -187,7 +187,7 @@ Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich daf
 
 **So geht es weiter:** In der ersten Viertelstunde kommt etwa jede Minute ein Erfolg, danach alle paar Minuten. Immer laufen drei Dinge zugleich: eines ist in Sekunden fertig, eines in Minuten, eines erst morgen. So gibt es stets einen Grund, noch kurz zu bleiben.
 
-*Heute im Spiel:* Das erste Haus steht nach etwa drei Minuten, der erste Händler kommt nach gut einer halben Stunde, der Bote noch später.
+*Heute im Spiel:* Am Karren liegen die Balken für ein Haus zugeschnitten bereit. Sobald es steht, kannst du am Haus oder bei den Leuten entscheiden, wer einzieht. Der Krämer kauft dir etwas vom Vorrat ab und kommt am nächsten Tag zum Tauschen wieder. Der Gruß an den Reiter verändert das Ansehen beim Nachbarn. Danach kommt eine Familie mit vier Leuten, wenn Platz und Essen reichen. Die Entscheidung über das Haus und die beiden Besucher warten auch über das Speichern hinaus.
 
 ## 8. Alles sehen, nach und nach bauen
 
@@ -207,6 +207,8 @@ Alle Gebäude stehen von Anfang an in der Leiste. Was noch nicht geht, ist grau 
 Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch das Freischalten am Kreislauf. Der Trupp kommt früh, damit auch Kämpfer schnell loslegen können.
 
 **Die Bewohner steigen auf.** Eine Familie, die lange zufrieden ist und ein gutes Haus hat, wird vom Knecht zum Handwerker und dann zum Bürger. Ihr Haus wird sichtbar schöner. Sie zahlt mehr, will aber auch mehr: erst Bier und Tuch, später Wein und Glas. Geht es ihr lange schlecht, zieht sie eher weg, zurückgestuft wird niemand.
+
+*Heute im Spiel:* Bei einer Gründung zeigt die Bauleiste die Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
 
 ## 9. Die Welt
 

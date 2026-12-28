@@ -70,7 +70,7 @@ impl Werk {
             }
             s.add_child(&z);
             let mut b = self.wortknopf(&format!("Das Haus bekommt Familie {}", h.name), 290., Wunsch::Tu(Befehl::Vergib(h.id)));
-            self.sag(&b.clone().upcast(), "Die andere Familie ist nicht böse. Sie stellt ihr Zelt gleich daneben auf.");
+            self.sag(&b.clone().upcast(), "Diese Familie freut sich. Die andere ärgert sich und muss noch im Zelt schlafen.");
             b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
             s.add_child(&b);
         }
@@ -200,9 +200,9 @@ impl Werk {
             }
             return Some(t);
         }
-        if welt.hausfrage().is_some_and(|f| f.paar.contains(&m.haushalt)) && m.rolle == Rolle::Dorf {
+        if let Some(f) = welt.hausfrage().filter(|f| f.paar.contains(&m.haushalt) && m.rolle == Rolle::Dorf) {
             t.add_child(&self.satz(texte::hauswunsch(m.id), 17, 290.));
-            t.add_child(&self.vergabe(welt, &[m.haushalt]));
+            t.add_child(&self.vergabe(welt, &f.paar));
             return Some(t);
         }
         // At the fire one asks the lord himself, not the castle.

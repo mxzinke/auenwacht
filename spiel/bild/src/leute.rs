@@ -14,6 +14,7 @@ mod kleidung;
 mod klettern;
 mod laternen;
 mod paare;
+mod reiter;
 mod setzling;
 mod standort;
 pub(crate) mod umriss;
@@ -96,6 +97,7 @@ const RAEUBERKLEID: [&str; 5] = ["raeuber", "raufbold", "strolch", "fuchs", "ble
 /// Hats with a brim to take hold of, see LEUTE and BERUFE in bewegung/tracht.py.
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
+    pferd: Option<reiter::Pferd>,
     trieft: Trieft,
     blutig: Blutig,
     sehne: Option<crate::sehne::Sehne>,
@@ -434,6 +436,7 @@ impl Leute {
         self.wurzel.add_child(&k);
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
+            pferd: None,
             trieft: Default::default(),
             blutig: Default::default(),
             sehne: None,
@@ -689,6 +692,9 @@ impl Leute {
                 f.neigt = if f.lage.is_some() { neigt + (l.2 - neigt).clamp(-0.6 * dt * tempo, 0.6 * dt * tempo) } else { l.2 };
                 f.nach = Some((p, blick));
             }
+            if welt.reitet(m.id) {
+                f.reite(&mut p, dt * tempo);
+            }
             f.lage = Some((p, blick, f.neigt));
             if let Some(k) = traeger.iter().position(|t| *t == Some(m.id)) {
                 self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
@@ -730,7 +736,7 @@ impl Leute {
             f.krug = hat_krug(f.krug, m, &u);
             f.gruss = (f.gruss - dt).max(0.);
             let zuletzt = f.haelt.clone();
-            let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);
+            let (clip, mut haelt) = if f.pferd.is_some() { (format!("{}_stehen", u.art), "") } else { waehle(f, m, &u, &self.buch, &zuletzt) };
             // Over the parapet nobody keeps an arrow on the string, it would go through the wood.
             if f.ausguck.is_some() && haelt == "pfeil" {
                 haelt = "";
@@ -824,7 +830,7 @@ impl Leute {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
             uhr.bis("L Greifen");
-            let nah = f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);
+            let nah = f.pferd.is_none() && f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);
             uhr.bis("L Füße setzen");
             f.packt_an(m, welt, dt * tempo);
             if (regt || zeigt && f.frisch) && (f.offen != 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {

@@ -8,6 +8,12 @@ use regeln::gelegenheit::{Fall, Gelegenheit, Ruf};
 /// For the lordships {a} is the name of their seat. In trade there is more to name, see `namen`.
 #[rustfmt::skip]
 const ANDERE: &[(Fall, Wort)] = &[
+    (regeln::stunde::KRAEMER, ("{n} bietet dir {t} Taler", "Ich hab noch Platz auf meiner Karre. Gebt Ihr mir {m} für {t} Taler mit?", "",
+        &[("Für {t} Taler verkaufen", "{n} hat uns {t} Taler für {m} gegeben. Morgen will er wiederkommen und mit uns tauschen."), ("Wir brauchen das selbst", "{n} ist weitergezogen. Vielleicht kommen wir beim nächsten Mal ins Geschäft.")], "")),
+    (regeln::stunde::GRUSS, ("{a} schickt einen Reiter", "Wir haben drüben den Rauch von Eurem Feuer gesehen. Wer seid Ihr denn? Was soll ich daheim erzählen?", "",
+        &[("Freundlich · Setz dich zu uns!", "{a} hat von unserem freundlichen Empfang gehört. Unser Ansehen steigt um zwei."),
+          ("Stolz · Wir bauen hier eine Burg!", "{a} traut uns einiges zu. Unser Ansehen steigt um eins."),
+          ("Frech · Das wüsstest du gern!", "{a} hat sich über die Antwort geärgert. Unser Ansehen sinkt um eins.")], "")),
     (Fall::Markt(0), ("{n} will {m} loswerden", "Ich hab noch {m} auf dem Wagen. Nehmt Ihr mir alles für {t} Taler ab? Dann spar ich meinem Ochsen die Last auf dem Heimweg.", "",
         &[("Kauf alles", "{m} gehören jetzt uns, und mit {t} Talern waren sie richtig günstig."), ("Das Dorf legt zusammen", "Jede Familie hat etwas dazugegeben, und jetzt gehören {m} dem ganzen Dorf. Ein paar brummen noch wegen des Geldes."), ("Heute nicht", "{n} lädt alles wieder auf und versucht es im nächsten Dorf noch einmal.")],
         "{n} hat vergeblich auf eine Antwort gewartet und alles wieder aufgeladen.")),

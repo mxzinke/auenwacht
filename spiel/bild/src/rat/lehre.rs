@@ -39,7 +39,7 @@ fn beobachtet(welt: &Welt, l: Lehre) -> String {
         Lehre::Holz => "Am Waldrand steht gar prächtiges Holz, gerade wie die Kerzen. Eine Forsthütte täte dort gut.".into(),
         Lehre::Essen if gibt(Art::Uferhaus) && gibt(Art::Bauernhof) => "Die einen reden vom Fischen, die andern vom Säen. Satt würden wir wohl von beidem.".into(),
         Lehre::Essen => "Der Kohl auf dem Karren reicht noch ein paar Tage. Danach müssen wir uns selbst ernähren.".into(),
-        Lehre::Haus => "Die Bretter auf dem Karren reichen just für ein Haus. Da hätt’s eine Familie heut Nacht schön warm.".into(),
+        Lehre::Haus => "Die Balken für unser erstes Haus haben wir schon zugeschnitten. Wo sollen wir sie hintragen?".into(),
         Lehre::Vergabe => match (name(0), name(1)) {
             (Some(a), Some(b)) => format!("{a} und {b} haben mich beide schon nach dem neuen Haus gefragt. Aber so viele Bretter gibt es nicht …"),
             _ => "Zwei Familien haben mich nach dem neuen Haus gefragt. Dabei ist nur Platz für eine.".into(),

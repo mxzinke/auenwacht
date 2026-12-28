@@ -627,7 +627,11 @@ impl Spiel {
             }
             Wahl::Mensch(id) => {
                 if let Some(p) = t.leute.ort(id) {
-                    t.zeichen.fussring(welt, p, 0.55, 0.09, GOLD);
+                    if welt.reitet(id) {
+                        t.zeichen.fussring(welt, Vector3::new(p.x, welt.land.y([p.x, p.z]), p.z), 1.15, 0.09, GOLD);
+                    } else {
+                        t.zeichen.fussring(welt, p, 0.55, 0.09, GOLD);
+                    }
                     if let Some(b) = welt.wer(id).and_then(|m| m.arbeit).and_then(|a| welt.bau(a)) {
                         t.zeichen.umriss(welt, b, 0.9, Color { a: 0.5, ..GOLD });
                     }
@@ -828,6 +832,8 @@ impl Spiel {
             let griff;
             let zeichen = if let Some(g) = &gewerk {
                 ("bau", g.as_str(), 46.)
+            } else if let Some(froh) = self.welt.einzug_freut(m) {
+                ("grund", if froh { "dank" } else { "groll" }, 42.)
             } else if self.welt.hausfrage().is_some_and(|f| f.paar.contains(&m.haushalt)) && self.welt.sprecher(m.haushalt) == Some(m.id) {
                 ("bau", "wohnhaus", 44.)
             } else if (abend || self.welt.lagerplatz()) && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {

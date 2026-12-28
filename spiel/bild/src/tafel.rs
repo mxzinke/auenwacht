@@ -588,8 +588,6 @@ pub struct Tafel {
     lesestand: [(u64, i32, u8); 2],
     /// For so many pictures nothing has been under a mouse that rests on the side panel.
     verdutzt: u8,
-    /// The build bar shows its second row.
-    gruppe_offen: bool,
     /// The way back to what one was at.
     rueck: Ecke,
     /// A new rank that nobody has seen yet, and the board that shows it.
@@ -757,7 +755,6 @@ impl Tafel {
             messuhr: None,
             nachzug: None,
             lesestand: [(0, 0, 0); 2],
-            gruppe_offen: false,
             rueck,
             steigt: None,
             aufstieg: None,
@@ -820,7 +817,7 @@ impl Tafel {
         let bild = self.wurzel.get_size();
         // An open group of the build bar stands on it as a row of cards: what hangs above the bar makes room for them.
         let gross = |e: &Ecke| e.knoten.get_combined_minimum_size();
-        let reihe = if self.gruppe_offen { (gross(&self.leiste).y - 86.).max(0.) } else { 0. };
+        let reihe = (gross(&self.leiste).y - 86.).max(0.);
         let zug = if reihe > 0. && self.zug.knoten.get_child_count() > 0 { 72. } else { 0. };
         // The panel at the side only where the window is so narrow that they would meet.
         let eng = (bild.x - gross(&self.leiste).x) / 2. < gross(&self.seite).x + 24.;
@@ -900,7 +897,6 @@ impl Tafel {
     }
     pub fn zeige(&mut self, welt: &Welt, s: Stand2, gemessen: &str, dt: f32) {
         self.takt -= dt;
-        self.gruppe_offen = s.gruppe.is_some();
         self.aufsteigen(welt, s.blatt.is_some(), dt);
         // Whoever takes up a tool has heard him: the sign beside him is enough. Asked again he speaks again.
         if s.modus.baut() && !self.baut {

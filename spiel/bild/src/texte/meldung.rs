@@ -142,7 +142,11 @@ pub fn meldung_hier(m: &regeln::welt::Meldung, welt: &regeln::Welt) -> Option<(&
         && welt.lagerplatz()
         && welt.haushalte.iter().rev().find(|h| h.name == *n).is_some_and(|h| h.haus.is_none())
     {
-        x.2 = format!("Familie {n} ist da und schlägt am Feuer ihr Zelt auf. Das Dorf wächst um {k}.");
+        x.2 = if welt.vom_dorf_gehoert(m.zeit) {
+            format!("Familie {n} hat von dir gehört und schlägt am Feuer ihr Zelt auf. Das Dorf wächst um {k}.")
+        } else {
+            format!("Familie {n} ist da und schlägt am Feuer ihr Zelt auf. Das Dorf wächst um {k}.")
+        };
     }
     Some(x)
 }
