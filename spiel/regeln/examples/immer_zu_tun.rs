@@ -1,6 +1,7 @@
 //! cargo run --profile proben --example immer_zu_tun -- [valleys] [first seed]
 //! Three real hours at the plain speed: is there something worth deciding in every minute, how much presses at once, and what comes twice?
 //! ALLEIN=1 plays the one who lets everybody wave and only follows his own plans. WERT=1 only prints what every story and every request is worth, LISTE=1 every single thing, FADEN=n threads (2), STUNDEN=n (3).
+//! LAND=gross takes the wide land with neighbours, as a new game begins, LAND=lager only the camp in the small valley. MINUTEN=1 goes through the first hour minute by minute.
 #[path = "../tests/hilfe/fluss.rs"]
 #[allow(dead_code)]
 mod fluss;
@@ -25,6 +26,18 @@ use std::{
 
 fn env(k: &str, sonst: f64) -> f64 {
     std::env::var(k).ok().and_then(|x| x.parse().ok()).unwrap_or(sonst)
+}
+fn land(saat: u64) -> Welt {
+    let wie = gruendung::Aufbruch::vorschlag(saat);
+    match std::env::var("LAND").as_deref() {
+        Ok("gross") => {
+            let mut w = Welt::gross_gegruendet(saat, &wie);
+            w.sitze_beziehen(false);
+            w
+        }
+        Ok("lager") => Welt::gegruendet(saat, &wie),
+        _ => Welt::neu(saat),
+    }
 }
 fn werte() {
     let ja = |b| if b { "ja" } else { "–" };
@@ -58,7 +71,7 @@ fn main() {
                     if i >= n {
                         break;
                     }
-                    let (w, f) = fluss::spiele(Welt::neu(erste + i), sekunden, allein);
+                    let (w, f) = fluss::spiele(land(erste + i), sekunden, allein);
                     fertig.lock().unwrap().push((erste + i, w, f));
                 }
             });
@@ -101,12 +114,55 @@ fn main() {
     );
     viertel(&fl);
     ereignisse(&fl);
+    stunden(&fl);
+    if std::env::var_os("MINUTEN").is_some() {
+        minuten(&fl);
+    }
     if std::env::var_os("LISTE").is_some() {
         for (saat, _, f) in &v {
             for e in &f.ereignisse {
                 println!("{saat} {:>5.1} min {:?} {} {}{}", e.zeit / 60., e.klasse, if e.lohnt { "lohnt" } else { "-" }, e.was, if e.wieder { " (wieder)" } else { "" });
             }
         }
+    }
+}
+/// Of all minutes of an hour: a small question, a big decision, something to plan, and none of them.
+fn stunden(fl: &[&Fluss]) {
+    println!("\nStunde  kleine Frage  große Entscheidung  Plan   nichts davon   große Dinge je Tal");
+    for h in 0..fl.iter().map(|f| f.minuten.len().div_ceil(60)).max().unwrap_or(0) {
+        let m: Vec<_> = fl.iter().flat_map(|f| f.minuten.iter().skip(h * 60).take(60)).collect();
+        let p = |g: &dyn Fn(&fluss::Minute) -> bool| 100. * m.iter().filter(|x| g(x)).count() as f64 / m.len().max(1) as f64;
+        let mut was: BTreeMap<&str, usize> = BTreeMap::new();
+        fl.iter().flat_map(|f| &f.ereignisse).filter(|e| e.gross && e.lohnt && (e.zeit / 3600.) as usize == h).for_each(|e| *was.entry(&e.was).or_default() += 1);
+        let was: Vec<_> = was.iter().map(|(k, n)| format!("{k} {:.1}", *n as f64 / fl.len() as f64)).collect();
+        println!(
+            "{:>6}  {:>10.0} %  {:>16.0} %  {:>3.0} %  {:>10.0} %   {}",
+            h + 1,
+            p(&|x| x.klein),
+            p(&|x| x.gross),
+            p(&|x| x.plan),
+            p(&|x| !x.klein && !x.gross && !x.plan),
+            was.join(", ")
+        );
+    }
+}
+/// The first hour, minute by minute: in how many of the valleys, and what begins in the first of them.
+fn minuten(fl: &[&Fluss]) {
+    println!("\nMinute  Lehre  kleine Frage  große  Plan  nichts  höchstens offen  im ersten Tal beginnt");
+    for k in 0..60 {
+        let m: Vec<_> = fl.iter().filter_map(|f| f.minuten.get(k)).collect();
+        let p = |g: &dyn Fn(&fluss::Minute) -> bool| 100 * m.iter().filter(|x| g(x)).count() / m.len().max(1);
+        let neu: Vec<_> = fl[0].ereignisse.iter().filter(|e| (e.zeit / 60.) as usize == k).map(|e| e.was.as_str()).collect();
+        println!(
+            "{k:>6} {:>4} % {:>11} % {:>4} % {:>3} % {:>5} %  {:>15}  {}",
+            p(&|x| x.lehre),
+            p(&|x| x.klein),
+            p(&|x| x.gross),
+            p(&|x| x.plan),
+            p(&|x| !x.klein && !x.gross && !x.plan && !x.lehre),
+            m.iter().map(|x| x.fragen).max().unwrap_or(0),
+            neu.join(", ")
+        );
     }
 }
 fn viertel(fl: &[&Fluss]) {
