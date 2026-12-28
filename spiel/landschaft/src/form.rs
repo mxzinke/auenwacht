@@ -63,9 +63,15 @@ pub fn karte(n: &mut Netz, art: usize, mitte: Vector3, quer: Vector3, hoch: Vect
 
 /// A tuft of foliage that turns to the eye. It is lit as a piece of the round crown it sits on.
 pub fn busch(n: &mut Netz, art: usize, mitte: Vector3, normal: Vector3, gross: f32, roll: f32, ton: Color) {
+    streif(n, art, mitte, normal, gross, roll, ton, 1.);
+}
+/// Only the middle of one, of this share of its width.
+#[allow(clippy::too_many_arguments)]
+fn streif(n: &mut Netz, art: usize, mitte: Vector3, normal: Vector3, gross: f32, roll: f32, ton: Color, anteil: f32) {
     let (s, c) = roll.sin_cos();
     let mut i = 0;
     let [l, u, r, o] = BEMALT[art];
+    let (l, r) = (l * anteil, r * anteil);
     for (x, y) in [(l, o), (r, o), (r, u), (l, u)] {
         let ecke = Vector2::new(x * c - y * s, x * s + y * c) * gross;
         i = n.ecke(mitte, normal, ton, uv(art, x, y), ecke);
@@ -882,10 +888,10 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                     n
                 };
                 let ast = |dreht, hoeher, breit, kippt, heller| gebogen(dreht, hoeher, breit, kippt, heller, 1., 2);
-                let [breit, breite] = [if fest { 0.62 } else { 0.74 }, 1.05].map(|k| lang * k + 0.22);
+                let [breit, breite] = [if fest { 0.62 } else { 0.74 }, 0.97].map(|k| lang * k + 0.22);
                 // The twigs that hang from it close the tree to the side.
                 let hin = if j % 2 == 0 { 1.15 } else { -1.15 };
-                let haengt = || ast(0., 0., breit * 0.8, kippt + hin, 0.74);
+                let haengt = || ast(0., 0., breit * if fest { 0.8 } else { 0.7 }, kippt + hin, 0.74);
                 let mitte = ast(0., 0., breit, kippt, 1.);
                 match (nah, fest) {
                     (_, true) => {
@@ -920,14 +926,20 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             }
         }
         // The dark inside: old twigs around the trunk. The boughs hang in front of it, and nowhere does one look through the tree.
-        if !fest && !land {
-            let mut kern = Netz::default();
+        // Further off every other one is enough, and far away the wide boughs close it alone.
+        if !fest && !weit && stufe != 3 {
             for (i, (hoch, gross)) in [(0.24, 1.5), (0.37, 1.75), (0.5, 1.9), (0.64, 1.9), (0.79, 1.9)].into_iter().enumerate() {
                 let weit = b * (1f32 - hoch).powf(0.75) + 0.3;
                 let seite = (radial(i as f32 * 2.4) * 0.9 + y * 0.45).normalized();
-                busch(&mut kern, feld::FICHTE, y * h * hoch, seite, weit * gross, 0., dunkler(ton, 0.55));
+                let mut kern = Netz::default();
+                streif(&mut kern, feld::FICHTE, y * h * hoch, seite, weit * gross, 0., dunkler(ton, 0.55), 0.6);
+                match (nah, i % 2) {
+                    (0, _) | (1, 0) => n.dazu(kern),
+                    (1, _) => n.weicht(&kern, Stelle::Fern),
+                    (_, 0) => n.weicht(&kern, Stelle::Weit),
+                    _ => (),
+                }
             }
-            if weit { n.weicht(&kern, Stelle::Weiter) } else { n.dazu(kern) }
         }
         // The leading shoot.
         busch(&mut n, feld::FICHTE, y * h * 0.95, y, h * 0.05, 0., ton);

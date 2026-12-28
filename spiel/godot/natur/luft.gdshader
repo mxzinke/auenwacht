@@ -158,6 +158,8 @@ void vertex() {
         vec3 streu=mix(vec3(.66,.74,.80),vec3(1.,.72,.44),sonne);
         farbe=vec4(mix(streu,vec3(1.,.70,.46),abend),.17*tau*ferne*mulde*smoothstep(0.,.25,t)*smoothstep(1.,.75,t)*(.65+.35*k));
     }
+    // What cannot be seen costs nothing.
+    if (farbe.a<=0.) p.y=-999.;
     seehoehe=p.y-boden+.34;
     tief=(VIEW_MATRIX*vec4(p,1.)).z;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);

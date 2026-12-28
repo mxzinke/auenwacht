@@ -68,8 +68,9 @@ void fragment() {
             vec3 fl=cross(dFdx(VERTEX),dFdy(VERTEX));
             float flach=abs(dot(fl,VIEW_MATRIX[1].xyz))/max(length(fl),1e-9);
             // Where the axe has been most of it was shaken off.
+            // From afar the dark between the boughs is thinner than a point: it goes into the white, or the wood would fade away.
             float polster=smoothstep(.34,.60,texture(feld,UV*4.+COLOR.g*7.).r+.25*(w-.1)-(liegt.x>0. ? .17 : 0.));
-            weiss=max(weiss,polster*smoothstep(.12,.5,flach)*smoothstep(0.,.3,1.-fract(UV.y*4.))*.92);
+            weiss=max(weiss,polster*smoothstep(.12,.5,flach)*smoothstep(0.,.3,1.-fract(UV.y*4.))*mix(.92,.58,smoothstep(45.,120.,-VERTEX.z)));
             // Under it one still sees the twigs.
             schneelicht*=mix(.70,1.08,smoothstep(.02,.24,w));
         }
