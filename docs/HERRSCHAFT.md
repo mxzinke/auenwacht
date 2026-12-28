@@ -22,7 +22,7 @@ Vier Schichten laufen gleichzeitig. Ist eine still, trägt die nächste.
 | Geschehen | kommt von selbst | Streit, fremder Händler, Sturm, Bote eines Nachbarn, Diebe, Krankheit, Hochzeit |
 | Ziel | Stunde und mehr | nächster Rang, Nachbartal, Bündnis, Belagerung, gut durch den Winter |
 
-Ein **Regisseur** in den Regeln wacht darüber. Er kennt die Zahl der offenen Entscheidungen, die Zeit seit der letzten und was der Spieler gerade tut. Wird es still, zieht er etwas vor, das ohnehin aus der Lage folgt. Drängt es sich, hält er zurück: höchstens drei dringende Dinge zugleich, im Kampf nur der Kampf. Er erfindet nichts, was keinen Grund im Dorf, im Wetter, im Kalender oder bei den Nachbarn hat, und er wiederholt sich nicht.
+Ein **Regisseur** in den Regeln wacht darüber. Er kennt die Zahl der offenen Entscheidungen, die Zeit seit der letzten und was der Spieler gerade tut. Wird es still, zieht er etwas vor, das ohnehin aus der Lage folgt. Zuerst sind das Handgriffe in der Welt (einen Dieb anhalten, jemandem zuhören, eine Baustelle vorziehen), dann erst Fragen. Drängt es sich, hält er zurück: höchstens drei dringende Dinge zugleich, im Kampf nur der Kampf. Er erfindet nichts, was keinen Grund im Dorf, im Wetter, im Kalender oder bei den Nachbarn hat, und er wiederholt sich nicht.
 
 **Die Schichten greifen ineinander.** Der Weg zur Mühle ist gebaut, da bietet der Nachbar an, sein Korn hier mahlen zu lassen, und plötzlich ist der Weg zu schmal. Entscheidungen entstehen, wo zwei Vorhaben um dieselben Hände, denselben Platz oder denselben Vorrat ringen.
 
@@ -36,20 +36,25 @@ Ein **Regisseur** in den Regeln wacht darüber. Er kennt die Zahl der offenen En
 
 ## 3. Die erste Stunde
 
-Der Spieler wird an die Hand genommen und merkt es kaum. Jeder Schritt zeigt genau eine Sache, und immer am eigenen Dorf. Wendelin sagt höchstens zwei Sätze, daneben glimmt das, was gemeint ist. Wer schneller ist, überholt die Einleitung, sie erkennt das und schweigt. Wer trödelt, bekommt keinen zweiten Satz, nur ein Zeichen. Man kann sie abschalten.
+Der Spieler wird an die Hand genommen und merkt es kaum. **Nicht Wendelin ist der Lehrer, sondern das Dorf:** Einer steht mit der Axt am Waldrand und winkt, eine Familie stellt ihr Bündel vor das halbe Haus. Jeder Schritt zeigt genau eine Sache. Wendelin meldet sich erst, wenn ein Schritt vier Minuten steht, mit einem Satz und als Beobachtung, nie als Befehl. Wer schneller ist, überholt die Einleitung, sie erkennt das und schweigt. Man kann sie abschalten.
 
-| Echte Minute, Tempo 1 | Was geschieht | Was man lernt |
-|---|---|---|
-| 0 bis 2 | Name, Zelt, Karren. Feuer anzünden, Kamera bewegen | Klicken, Drehen, Zoomen |
-| 2 bis 6 | Holz und Essen: Forsthütte setzen, und schon hier wählen, wovon man lebt: Fischsteg oder Acker | Bauen, Vorrat lesen, eigener Weg |
-| 6 bis 12 | Erstes Haus. Zwei Familien wollen dasselbe | Leute haben Wünsche, Entscheiden |
-| 12 bis 20 | Burg abstecken, dazwischen Säge und Steinbruch. Erste Nacht am Feuer | Warenkette, großes Bauwerk |
-| 20 bis 30 | Bauernhof und Aussaat. Der erste fremde Händler | Jahreszeit, Handel |
-| 30 bis 40 | Burg steht: Fest, erster Steuersatz. Späher auf den Turm: Man sieht das Land | Steuern, die große Karte |
-| 40 bis 50 | Rauch im Wald: ein paar Räuber, zwei Wachen reichen | Truppen führen |
-| 50 bis 60 | Bote des nächsten Nachbarn: Man lernt ihn kennen. Der Winter kündigt sich an | Nachbarn, Vorsorge, das nächste Ziel |
+| Echte Minute, Tempo 1 | Was geschieht | Was man tut | Was man lernt | Was die Welt zeigt |
+|---|---|---|---|---|
+| 0 bis 1 | Der Karren hält, Leute steigen ab, einer kniet vor Holz | Feuer anzünden | Ein Klick wirkt | Rauch, alle rücken heran |
+| 1 bis 4 | Einer winkt am Waldrand | Forsthütte setzen, Fischsteg oder Acker abstecken | Bauen, Drehen, eigener Weg | Der erste Stamm auf der Schulter |
+| 4 bis 9 | Die Bretter vom Karren reichen für genau ein Haus. Zwei Familien wollen es | Einer das Haus geben | Leute wollen etwas, ich entscheide | Die andere schlägt ihr Zelt daneben auf |
+| 9 bis 16 | Abend am Feuer. Die Familie im Zelt bittet um ein Dach | Versprechen oder nicht | Ein Wort gilt | Ein Kind schläft im Zelt |
+| 16 bis 26 | Morgen. Säge und zweites Haus | Den Burgplatz abstecken | Warenkette, großes Bauwerk | Pflöcke und Schnur, der Stein fehlt sichtbar |
+| 26 bis 36 | Nachts raschelt es am Karren. Morgens Steinbruch, Hof und Saat | Den Dieb anhalten | Man kann selbst eingreifen | Der Beutel fällt |
+| 36 bis 46 | Dank für das gehaltene Wort. Ein fremder Händler hält am Feuer | Ein Tausch | Handel | Sein Karren fährt schwerer weg |
+| 46 bis 56 | Der erste Turm der Burg steht, es gibt ein Fest. Einer steigt hinauf | Mit hinaufsehen | Das Land ist groß | Rauch eines fremden Dorfs am Horizont |
+| 56 bis 60 | Ein Bote des Nachbarn: Dort fehlt etwas | Schicken oder nicht | Nachbarn erinnern sich | Der Bote geht, die Antwort steht aus |
 
-Die Zeiten sind Richtwerte, der Ablauf hängt daran, was der Spieler schon kann und hat. Am Ende der Stunde weiß er, was er als Nächstes will.
+- **Bei Minute 8 raucht das erste eigene Haus.** Wer dann noch nichts Eigenes hat, hört auf.
+- **Die Stunde endet mit offenen Fäden:** die Gegengabe des Nachbarn, die Saat, der nächste Teil der Burg.
+- **Erst in der zweiten Stunde** kommen Steuersatz (bis dahin gilt still der Zehnt), Rotten, die große Karte und der Gedanke an den Winter.
+- **Mit Gegnern oder friedlich** ist beim Gründen ein kleiner Schalter, der schon steht. Gefragt wird erst, wenn der erste Fehdebrief käme, und das nie im ersten halben Jahr.
+- Höchstens sechs Geschichten in der ersten Stunde, alle mit Fortsetzung.
 
 ## 4. Das große Land
 
