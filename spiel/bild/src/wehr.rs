@@ -383,13 +383,13 @@ impl Belagerung {
     fn risse(&mut self, welt: &Welt) {
         let reisst = |b: &Bau| b.wehr.as_ref().filter(|w| b.art == Art::Tor && !w.bruch && w.schaden > 0.02).map(|w| ((w.schaden * RISSE as f32) as usize).min(RISSE - 1));
         self.risse.retain(|id, r| {
-            let da = welt.bau(*id).and_then(reisst).is_some();
+            let da = welt.tor(*id).and_then(reisst).is_some();
             if !da {
                 r.0.queue_free();
             }
             da
         });
-        for b in &welt.bauten {
+        for b in welt.bauten.iter().chain(welt.burgtore()) {
             let Some(n) = reisst(b) else { continue };
             if self.rissbilder.is_empty() {
                 self.rissbilder = (0..RISSE).map(|n| crate::fleck::Sorte::neu(&riss(n))).collect();
@@ -454,7 +454,7 @@ impl Belagerung {
         self.risse(welt);
         // What was knocked out of a wall lies there until it is mended, as flat as the ground there.
         let liegt = |o: Ort, dreh: f32| flach(welt, o, dreh, [1.2; 2], false);
-        for b in &welt.bauten {
+        for b in welt.bauten.iter().chain(welt.burgtore()) {
             if let Some((form, s)) = hiebe(welt, b) {
                 soll.insert(5 << 32 | b.id as u64, (form, s, 150.));
             }
@@ -526,7 +526,10 @@ impl Belagerung {
         };
         let mut rammen: HashMap<u32, (u8, Transform3D)> = HashMap::new();
         let ist = |id: u32| self.rammen.get(&id).map(|r| r.0.get_transform());
-        if let Some((b, tor)) = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b, welt.bau(b.tor?)?))) {
+        let banden = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && !b.flieht && !b.zweite).find_map(|b| Some((b.id, welt.bau(b.tor?)?, b.geraet[0])));
+        // Ours before the gate of another lord.
+        let unsere = || welt.herrschaften.liste.iter().find_map(|h| Some((1 << 31 | h.nr as u32, welt.burgtor(h.nr)?, h.dorf.ramme.as_ref()?.lage)));
+        if let Some((nr, tor, liegt)) = banden.or_else(unsere) {
             if welt.leute.iter().filter(|m| m.haltung == Haltung::Ramme).count() > 1 {
                 self.schwung = schwung(rammtakt);
                 let (o, w) = welt.ramme_am_tor(tor);
@@ -538,12 +541,12 @@ impl Belagerung {
                 let vor = crate::formen::richtung(Vector3::new(w.sin(), (kopf - t.origin.y) / 2.3, w.cos()), vor);
                 let quer = crate::formen::richtung(Vector3::UP.cross(vor), Vector3::RIGHT);
                 t.basis = Basis::from_cols(quer, vor.cross(quer), vor);
-                rammen.insert(b.id, (1, t));
+                rammen.insert(nr, (1, t));
             } else if let Some((o, w, hub)) = ramme.filter(|r| r.2 > 0.) {
                 // As high as the ground under the feet of the four; the hands are at the same height in their clips.
-                rammen.insert(b.id, (2, legt((o, w), None, 0.2 + 0.4 * regeln::trage::weich(hub), 0.7)));
-            } else if let Some(o) = b.geraet[0] {
-                rammen.insert(b.id, (0, legt(o, ist(b.id), 0.2, 1.8)));
+                rammen.insert(nr, (2, legt((o, w), None, 0.2 + 0.4 * regeln::trage::weich(hub), 0.7)));
+            } else if let Some(o) = liegt {
+                rammen.insert(nr, (0, legt(o, ist(nr), 0.2, 1.8)));
             }
         }
         for x in welt.wracks.iter().filter(|x| x.ramme) {
@@ -644,7 +647,7 @@ pub fn seit_stoss(takt: f32) -> f32 {
 }
 /// Where the head of the ram meets the leaves, and which way it goes.
 pub fn trefferstelle(welt: &Welt, tor: u32) -> Option<(Vector3, f32)> {
-    let b = welt.bau(tor)?;
+    let b = welt.tor(tor)?;
     let s = if welt.drinnen(b.welt([0., 3.])) { -1. } else { 1. };
     let o = b.welt([0., s * (regeln::ring::TORFLUCHT[(b.steht_als() > 0) as usize][0] + 0.12)]);
     Some((Vector3::new(o[0], fuss(welt, b) + 0.98, o[1]), b.dreh + if s > 0. { PI } else { 0. }))

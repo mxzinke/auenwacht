@@ -10,26 +10,38 @@ use regeln::*;
 
 /// Ten spears of ours, two of theirs, and somebody else who hears about it.
 fn land(saat: u64) -> (Welt, u32) {
+    let (w, r) = heer(saat, 1, 2, 0, Default::default());
+    (w, r[0])
+}
+/// So many times ten spears of ours, so many of theirs, and how far their wall is.
+fn heer(saat: u64, rotten: u16, spiesse: u16, mauer: u8, strich: regeln::herrschaft::platz::Landstrich) -> (Welt, Vec<u32>) {
     let mut w = Welt::probeland(saat, None);
     w.taler = 80;
     let burg = w.bauten[0].id;
-    (0..8).for_each(|_| w.familie_hin(3, burg));
+    (0..8 * rotten).for_each(|_| w.familie_hin(3, burg));
     let b = w.bau_mut(burg).unwrap();
-    (b.lager[Ware::Waffen], b.lager[Ware::Korn], b.lager[Ware::Brot]) = (b.lager[Ware::Waffen] + 12, b.lager[Ware::Korn] + 60, b.lager[Ware::Brot] + 60);
-    for (x, n) in [(Ware::Waffen, 12), (Ware::Korn, 60), (Ware::Brot, 60)] {
+    (b.lager[Ware::Waffen], b.lager[Ware::Korn], b.lager[Ware::Brot]) = (b.lager[Ware::Waffen] + 12 * rotten, b.lager[Ware::Korn] + 60, b.lager[Ware::Brot] + 60);
+    for (x, n) in [(Ware::Waffen, 12 * rotten as i64), (Ware::Korn, 60), (Ware::Brot, 60)] {
         w.buch.rein[x as usize] += n;
     }
-    let platz = |ort| Platz { ort, dreh: -0.8, ..Default::default() };
+    let platz = |ort| Platz { ort, dreh: -0.8, strich, ..Default::default() };
     w.herrschaften_gruenden(&[platz([104., -100.]), platz([-104., -100.])], true);
     w.herrschaften.liste.iter_mut().for_each(|h| h.naechster_bote = 999);
-    w.herrschaften.liste[0].buch.waffen = 2;
+    w.herrschaften.liste[0].buch.waffen = spiesse;
+    if mauer > 0 {
+        w.herrschaften.liste[0].buch.mauer = mauer;
+        w.burgen_ausrichten();
+    }
     while w.stunde() < 7. {
         w.schritt();
     }
-    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 10 })).unwrap();
-    let r = w.unsere_rotten().last().unwrap().id;
-    assert!(bis(&mut w, 0.6, |w| w.rotte(r).unwrap().stand == Stand::Bereit), "sie holen ihre Spieße nicht");
-    (w, r)
+    let mut ids = vec![];
+    for _ in 0..rotten {
+        w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 10 })).unwrap();
+        ids.push(w.unsere_rotten().last().unwrap().id);
+    }
+    assert!(bis(&mut w, 0.6, |w| ids.iter().all(|&r| w.rotte(r).unwrap().stand == Stand::Bereit)), "sie holen ihre Spieße nicht");
+    (w, ids)
 }
 fn bis(w: &mut Welt, tage: f32, mut fertig: impl FnMut(&Welt) -> bool) -> bool {
     (0..(tage * TAG / SCHRITT) as usize).any(|_| {
@@ -48,6 +60,68 @@ fn besiegt(saat: u64) -> (Welt, u32) {
     assert!(bis(&mut w, 1., |w| w.herrschaften.liste[0].besiegt), "sie geben nicht auf: {:?} {:?}", w.rotte(r).map(|r| (r.stand, r.auftrag)), w.besatzung(0));
     assert!(kunde(&w, |k| *k == Kunde::Besiegt));
     (Welt::laden(&w.speichern()).unwrap(), r)
+}
+/// Twenty spears before a stone wall: the gate shuts, it is rammed, in the yard they fight, and only then the lord gives in. At every kind of castle.
+#[test]
+fn durchs_tor_in_den_hof() {
+    use regeln::herrschaft::platz::Landstrich::*;
+    std::thread::scope(|s| {
+        for (strich, mauer) in [(Auwald, 2), (Heide, 2), (Nadelwald, 2), (Hochalm, 2), (Rodung, 2), (Heide, 1)] {
+            s.spawn(move || erstuermt(strich, mauer));
+        }
+    });
+}
+fn erstuermt(strich: regeln::herrschaft::platz::Landstrich, mauer: u8) {
+    let (mut w, rotten) = heer(1, 2, 6, mauer, strich);
+    let burg = w.herrschaften.liste[0].dorf.bauten[0].id;
+    for &r in &rotten {
+        w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(burg)))).unwrap();
+    }
+    let ab = w.zeit;
+    let [mut zu, mut gerammt, mut bruch, mut hof, mut leer, mut sieg] = [None::<f64>; 6];
+    let mut geladen = false;
+    for _ in 0..(0.8 * TAG / SCHRITT) as usize {
+        w.schritt();
+        let t = w.zeit - ab;
+        let x = w.burgtor(0).unwrap().wehr.clone().unwrap();
+        let (sie, wir) = w.im_burghof(0);
+        // Nobody of ours is in before the leaves have given way, and theirs wait behind them.
+        assert!(x.bruch || wir == 0, "{:?}: {wir} von uns sind bei heilem Tor im Hof", w.burgplan(0));
+        if x.offen <= 0. {
+            zu.get_or_insert(t);
+        }
+        if x.schaden > 0. {
+            gerammt.get_or_insert(t);
+        }
+        if x.schaden > 0.5 && !std::mem::replace(&mut geladen, true) {
+            assert!(w.ramme_lage().is_some_and(|r| r.2 >= 1.) && sie > 0, "{sie} im Hof");
+            w = Welt::laden(&w.speichern()).unwrap();
+        }
+        if x.bruch {
+            bruch.get_or_insert(t);
+            if w.leute.iter().any(|m| m.gegner.is_some() && m.rolle == leute::Rolle::Nachbar(0) && w.in_der_burg(0, m.ort)) {
+                hof.get_or_insert(t);
+            }
+            if sie == 0 && wir >= 4 {
+                leer.get_or_insert(t);
+            }
+        }
+        if w.herrschaften.liste[0].besiegt {
+            sieg.get_or_insert(t);
+        }
+        if sieg.is_some() {
+            break;
+        }
+    }
+    let folge = [zu, gerammt, bruch, hof, leer, sieg];
+    println!("{:?}, Mauer {mauer}: Tor zu, gerammt, durchbrochen, Kampf im Hof, Hof leer, Übergabe nach {folge:.0?} s", w.burgplan(0));
+    assert!(folge.iter().all(|t| t.is_some()) && folge.windows(2).all(|p| p[0] <= p[1]), "{:?}: {folge:?}, {:?}", w.burgplan(0), w.im_burghof(0));
+    w.bilanz().unwrap();
+    // When it is over somebody mends the gate, and it stands open again.
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Abziehen)).unwrap();
+    rotten.iter().for_each(|&r| w.befehl(Befehl::Rotte(Rottenbefehl::Zurueck(r))).unwrap());
+    assert!(bis(&mut w, 1.5, |w| w.burgtor(0).unwrap().haelt()), "niemand flickt das Tor");
+    assert!(w.burgtor(0).unwrap().wehr.as_ref().unwrap().offen >= 1.);
 }
 #[test]
 fn ein_lehnsmann_zahlt() {

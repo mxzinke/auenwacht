@@ -84,7 +84,8 @@ impl Welt {
         }
         // The trunk takes him along.
         if let Some(Tun::Tu(Haltung::Gehen, _, Wirkung::Ramme(_))) = m.plan.front() {
-            if self.rammbande().is_some_and(|(k, _)| self.banden[k].rammhub > 0. && self.banden[k].rammer.contains(&m.id)) {
+            let dort = || self.rammhand(m.id).is_some_and(|r| r.0.hub > 0.);
+            if self.rammbande().is_some_and(|(k, _)| self.banden[k].rammhub > 0. && self.banden[k].rammer.contains(&m.id)) || dort() {
                 return;
             }
             m.plan.pop_front();

@@ -271,6 +271,8 @@ pub enum Was {
     Ring(u8),
     /// A gate or a piece of palisade gives way.
     Bruch(Art),
+    /// The gate of another lord is broken.
+    Hofoffen,
     /// So many stood before the wall and went home.
     Abgezogen(u16),
     /// So many robbers turned round with nothing: why, and who tells it.

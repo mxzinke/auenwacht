@@ -165,6 +165,7 @@ impl Welt {
     /// Gates open and shut by themselves, and for whoever knocks.
     pub(crate) fn tore_schritt(&mut self, dt: f32) {
         self.ring.tore.clear();
+        self.fremde_tore(dt);
         if !self.ring.gibt_es {
             return;
         }

@@ -42,6 +42,7 @@ fn rang(w: &Was) -> Rang {
         | Was::Brand(_)
         | Was::Verloren(..)
         | Was::Bruch(_)
+        | Was::Hofoffen
         | Was::Diebstahl(..)
         | Was::Tot(..)
         | Was::Abschied(_) => Rang::Gefahr,

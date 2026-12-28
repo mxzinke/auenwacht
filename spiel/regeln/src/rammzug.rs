@@ -4,6 +4,7 @@ use crate::kampf::Bande;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung, drehen};
 use crate::ring::TORFLUCHT;
 use crate::{Ort, SCHRITT, Welt, abstand};
+use serde::{Deserialize, Serialize};
 use std::f32::consts::PI;
 
 /// Beside the trunk, and along it from its middle: two in front, two behind.
@@ -40,6 +41,27 @@ pub fn an_der_ramme(m: &Mensch) -> bool {
     m.gegner.is_none() && hier
 }
 
+/// A trunk on its way: who has which corner of it, how far it is lifted, the way it still has to go, the next point last, and where it is.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Ramme {
+    pub rammer: [u32; 4],
+    pub hub: f32,
+    pub weg: Vec<Ort>,
+    pub lage: Option<(Ort, f32)>,
+}
+impl Ramme {
+    pub(crate) fn von(b: &Bande) -> Self {
+        Self { rammer: b.rammer, hub: b.rammhub, weg: b.rammweg.clone(), lage: b.geraet[0] }
+    }
+    /// The first four take the trunk; each keeps his side of it, and only who falls is replaced.
+    pub(crate) fn mannschaft(&mut self, davor: &[u32]) {
+        for k in 0..4 {
+            if !davor.contains(&self.rammer[k]) {
+                self.rammer[k] = davor.iter().copied().find(|i| !self.rammer.contains(i)).unwrap_or(0);
+            }
+        }
+    }
+}
 impl Welt {
     /// Where the trunk hangs while they swing it at this gate.
     pub fn ramme_am_tor(&self, tor: &Bau) -> (Ort, f32) {
@@ -48,8 +70,11 @@ impl Welt {
     }
     /// Where the trunk is, which way it points and how far it is lifted.
     pub fn ramme_lage(&self) -> Option<(Ort, f32, f32)> {
-        let b = &self.banden[self.rammbande()?.0];
-        b.geraet[0].map(|(o, w)| (o, w, b.rammhub))
+        let r = match self.rammbande() {
+            Some((k, _)) => Ramme::von(&self.banden[k]),
+            None => self.herrschaften.liste.iter().find_map(|h| h.dorf.ramme.clone())?,
+        };
+        r.lage.map(|(o, w)| (o, w, r.hub))
     }
     /// The band that has the trunk. Only one at a time brings one.
     pub(crate) fn rammbande(&self) -> Option<(usize, &Bau)> {
@@ -62,27 +87,28 @@ impl Welt {
         v.sort_unstable();
         v
     }
-    /// The first four take the trunk; each keeps his side of it, and only who falls is replaced.
     pub(crate) fn mannschaft(&mut self, bande: u32, davor: &[u32]) {
         let Some(b) = self.banden.iter_mut().find(|b| b.id == bande && !b.zweite) else { return };
-        for k in 0..4 {
-            if !davor.contains(&b.rammer[k]) {
-                b.rammer[k] = davor.iter().copied().find(|i| !b.rammer.contains(i)).unwrap_or(0);
-            }
-        }
+        let mut r = Ramme { rammer: b.rammer, ..Default::default() };
+        r.mannschaft(davor);
+        b.rammer = r.rammer;
     }
-    /// One step of the trunk: it lies until enough of them stand around it, then it goes with them.
     pub(crate) fn rammzug(&mut self) {
         let Some((k, tor)) = self.rammbande() else { return };
         let (haelt, id, ziel) = (tor.haelt(), tor.id, self.ramme_am_tor(tor));
         let davor = self.davor(&self.banden[k]);
         let bande = self.banden[k].id;
         self.mannschaft(bande, &davor);
-        let b = &self.banden[k];
-        let (rammer, hub, mut weg) = (b.rammer, b.rammhub, b.rammweg.clone());
+        let r = self.rammschritt(Ramme::von(&self.banden[k]), id, haelt, ziel);
+        let b = &mut self.banden[k];
+        (b.geraet[0], b.rammhub, b.rammweg) = (r.lage, r.hub, r.weg);
+    }
+    /// One step of a trunk: it lies until enough of them stand around it, then it goes with them.
+    pub(crate) fn rammschritt(&mut self, r: Ramme, id: u32, haelt: bool, ziel: (Ort, f32)) -> Ramme {
+        let Ramme { rammer, hub, mut weg, lage } = r;
         let wo = |i: u32| self.leute.iter().position(|m| m.id == i && i != 0);
         // Once they have it before them. In a village from before it is at the gate already.
-        let mut ort = b.geraet[0].unwrap_or_else(|| {
+        let mut ort = lage.unwrap_or_else(|| {
             let Some(m) = wo(rammer[0]).map(|i| &self.leute[i]) else { return ziel };
             let w = (ziel.0[0] - m.ort[0]).atan2(ziel.0[1] - m.ort[1]);
             // Clear of the logs around their fire.
@@ -105,10 +131,7 @@ impl Welt {
             if self.takt % 5 == 0 {
                 ort.0 = self.liegeplatz(ort.0, ort.1);
             }
-            let b = &mut self.banden[k];
-            (b.geraet[0], b.rammhub) = (Some(ort), 0.);
-            b.rammweg.clear();
-            return;
+            return Ramme { rammer, hub: 0., weg: vec![], lage: Some(ort) };
         }
         let dt = SCHRITT;
         let hub = (hub + dt / 0.9).min(1.);
@@ -181,20 +204,19 @@ impl Welt {
                 m.tempo = v / dt;
             }
         }
-        let b = &mut self.banden[k];
-        (b.geraet[0], b.rammhub, b.rammweg) = (Some(ort), hub, weg);
+        Ramme { rammer, hub, weg, lage: Some(ort) }
     }
     /// What one of the four does next: to his place at the trunk, wherever that is now, and hands on it.
-    pub(crate) fn an_die_ramme(&self, m: &Mensch, b: &Bande, k: usize, tor: u32, p: &mut std::collections::VecDeque<Tun>) {
-        let Some(ramme) = b.geraet[0] else {
+    pub(crate) fn an_die_ramme(&self, m: &Mensch, b: &Ramme, k: usize, tor: u32, p: &mut std::collections::VecDeque<Tun>) {
+        let Some(ramme) = b.lage else {
             p.push_back(Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Nichts));
             return;
         };
         let ort = rammplatz(ramme, k);
         // It is on its way: towards where it will be, and the last step beside it.
-        let rollt = !b.rammweg.is_empty();
+        let rollt = !b.weg.is_empty();
         let weit = abstand(m.ort, ort);
-        if weit > if b.rammhub > 0. { 0.9 } else { 0.15 } {
+        if weit > if b.hub > 0. { 0.9 } else { 0.15 } {
             // Ahead of it he waits until it comes by.
             let voraus = (m.ort[0] - ort[0]) * ramme.1.sin() + (m.ort[1] - ort[1]) * ramme.1.cos();
             match () {
@@ -210,8 +232,8 @@ impl Welt {
             p.push_back(Tun::Tu(Haltung::Ramme, 6., Wirkung::Ramme(tor)));
             return;
         }
-        if weit > 0.15 && b.rammhub <= 0. || bogen(m.blick - ramme.1).abs() > 0.01 {
-            p.push_back(Tun::Schau(vor(if b.rammhub > 0. { m.ort } else { ort }, ramme.1, 4.)));
+        if weit > 0.15 && b.hub <= 0. || bogen(m.blick - ramme.1).abs() > 0.01 {
+            p.push_back(Tun::Schau(vor(if b.hub > 0. { m.ort } else { ort }, ramme.1, 4.)));
         }
         p.push_back(Tun::Tu(Haltung::Stehen, 0.7, Wirkung::Ramme(tor)));
     }

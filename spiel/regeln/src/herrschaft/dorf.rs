@@ -17,6 +17,9 @@ pub struct Dorf {
     /// Broken into so far they need a rest: until then nobody calls them together again.
     #[serde(default)]
     pub ruhe_bis: f64,
+    /// The trunk we have brought against the gate.
+    #[serde(default)]
+    pub ramme: Option<crate::rammzug::Ramme>,
 }
 /// Near enough for real people, and far enough to send them home again.
 const NAH: f32 = 90.;
@@ -50,7 +53,7 @@ impl Welt {
             _ => None,
         }
     }
-    /// Walls and stakes of the others are as hard as ours. Their gates stand open.
+    /// Walls and stakes of the others are as hard as ours. A gate of theirs that is shut stops people, not the search for a way.
     pub(crate) fn fremde_waende(&self, w: &mut [bool]) {
         let raster = self.land.raster;
         for h in &self.herrschaften.liste {
@@ -200,6 +203,7 @@ impl Welt {
             self.hof_geaendert();
         }
         self.zaun_waechst(nr, b.mauer);
+        self.tor_flicken(nr);
     }
     /// Wall and gate stand on the line one sees. Whatever is elsewhere, from an older save, is replaced.
     pub(super) fn zaun_waechst(&mut self, nr: usize, stufe: u8) {

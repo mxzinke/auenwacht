@@ -450,10 +450,10 @@ impl Spiel {
         }
         t.leute.schlaege.append(&mut t.haeuser.torlaute);
         // The gate that was rammed a moment ago gives way.
-        if let Some((ort, blick)) = self.gerammt.filter(|id| self.welt.bau(*id).is_some_and(|b| !b.haelt())).and_then(|id| wehr::trefferstelle(&self.welt, id)) {
+        if let Some((ort, blick)) = self.gerammt.filter(|id| self.welt.tor(*id).is_some_and(|b| !b.haelt())).and_then(|id| wehr::trefferstelle(&self.welt, id)) {
             t.leute.schlaege.push(leute::Schlag { was: "torbruch", ort, blick });
         }
-        self.gerammt = self.welt.ramme().filter(|r| r.1 > 0 && self.welt.bau(r.0).is_some_and(|b| b.haelt())).map(|r| r.0);
+        self.gerammt = self.welt.ramme().filter(|r| r.1 > 0 && self.welt.tor(r.0).is_some_and(|b| b.haelt())).map(|r| r.0);
         for s in &t.leute.schlaege {
             let kraft = match s.was {
                 "torbruch" => 2.,

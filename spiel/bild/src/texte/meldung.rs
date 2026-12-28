@@ -384,6 +384,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Ring(0) => gut("bau", "mauer", "Die Mauer um dein Dorf ist geschlossen.".into()),
         Was::Ring(1) => gut("bau", "mauer", "Die ganze Mauer ist jetzt aus Stein.".into()),
         Was::Ring(_) => gut("bau", "mauer", "Der Wehrgang ist fertig.".into()),
+        Was::Hofoffen => gut("bau", "tor", "Das Burgtor ist offen, unsere Leute laufen in den Hof!".into()),
         Was::Bruch(Art::Tor) => schlecht("bau", "tor", "Das Tor ist durchbrochen!".into()),
         Was::Bruch(_) => schlecht("bau", "mauer", "Die Mauer hat eine Bresche!".into()),
         Was::Umgekehrt(n, warum, wer) => gut("knopf", "wache", umgekehrt(*n, *warum, wer, m.zeit)),

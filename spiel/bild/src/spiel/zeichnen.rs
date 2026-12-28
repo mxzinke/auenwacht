@@ -260,7 +260,7 @@ impl Spiel {
                 Was::Verkauf(..) | Was::Standgeld(_) | Was::Abgabe(_) => t.ton.bei("taler", p, 0.33),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
-                Was::Bruch(_) => t.ton.bei("thud", p, 1.),
+                Was::Bruch(_) | Was::Hofoffen => t.ton.bei("thud", p, 1.),
                 Was::Abgezogen(_) | Was::Umgekehrt(..) => t.ton.klick("hurray", 0.5),
                 Was::Erwischt(..) => t.ton.bei("alarmdog", p, 1.),
                 _ => {}

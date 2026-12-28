@@ -73,6 +73,8 @@ impl Welt {
             let p = if da.is_empty() { 0. } else { self.aussicht_gegen(&da, nr) };
             let steht = |r: &&super::rotte::Rotte| r.seite == Seite::Herr(nr) && r.stand != Stand::Flieht;
             let sie: usize = self.herrschaften.rotten.iter().filter(steht).map(|r| self.rottenleute(r).filter(|m| m.drin.is_none()).count()).sum();
+            // With a wall it is the yard that counts.
+            let hof = self.burgtor(nr).map(|t| (t.haelt(), self.im_burghof(nr)));
             let h = &mut self.herrschaften.liste[nr as usize];
             if h.besiegt {
                 // Whoever goes away without a word wanted nothing.
@@ -83,11 +85,13 @@ impl Welt {
             }
             h.bedraengt += if wir < KLEINSTE {
                 -2.
+            } else if let Some((heil, (dort, drin))) = hof {
+                if !heil && drin >= KLEINSTE && dort == 0 && sie * 4 <= wir { 1. } else { -0.5 }
             } else if sie * 4 <= wir {
                 1.
             } else if p > 0.55 {
-                // Shut in and with no hope of getting out: a wall buys time, an empty barn costs it.
-                0.35 * (p - 0.4) / 0.6 / (1. + h.buch.mauer as f32) * if h.buch.vorrat_tage() < 4. { 2. } else { 1. }
+                // No hope of getting out, and an empty barn makes it shorter.
+                0.35 * (p - 0.4) / 0.6 * if h.buch.vorrat_tage() < 4. { 2. } else { 1. }
             } else {
                 -0.5
             };

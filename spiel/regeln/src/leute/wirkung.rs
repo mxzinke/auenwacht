@@ -150,7 +150,7 @@ impl Welt {
             Wirkung::Reigen(id, k, nr) => self.reigen(m, id, k, nr, dt),
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
-            Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
+            Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).or(self.fremder_bau(id).map(|b| b.1)).map_or(0, |b| b.steht_als().min(1)) as usize])),
             Wirkung::Grab(wer) => self.grab_graben(wer, dt),
             Wirkung::Zuschuetten(wer) => self.grab_zuschuetten(wer, dt),
             Wirkung::Hauen(id) => self.beschaedigen(id, dt / ZAUNHAELT),
