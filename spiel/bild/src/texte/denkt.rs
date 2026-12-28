@@ -41,6 +41,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     // Whoever is only passing through has no job here and no plans for tomorrow.
     if m.rolle == regeln::leute::Rolle::Fremder {
         return aus(match m.name.as_str() {
+            "Krämer Knut" => &["Wenn ich wieder durchs Tal komm, schau ich gern bei Euch vorbei."],
             n if n.contains("Frieder") => &[
                 "So aufmerksam wie Eure Hühner hat mir auf der ganzen Reise noch keiner zugehört.",
                 "Meine Fiedel nimmt’s mir immer noch übel, dass ich gestern so mit ihr geschimpft hab.",
