@@ -11,11 +11,12 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
 - [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Ab dem fertigen Dorf ist das weitgehend erreicht, im frischen Lager gibt es noch Lücken. *In Arbeit*
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
-- [ ] **Entscheidungen, die zählen.** Eine fremde Prüfung zählte 31 Fragen in einer Stunde, davon neun mit sichtbarer Folge. Vorgeschlagen sind weniger und wichtigere Fragen, spätere Folgen und ein sichtbares nächstes Ziel; der Auftraggeber entscheidet.
+- [ ] **Alles hängt logisch zusammen.** Urteile machen beliebt oder unbeliebt, und davon hängen Steuern, Truppen, Arbeit und Zuzug ab. Auch kleine Streits bleiben, jeder mit Folge. Der Entwurf steht in der [Spiellogik](SPIELLOGIK.md) und wartet auf Freigabe.
+- [ ] **Die ersten drei Minuten fesseln.** Bauen, entscheiden, handeln, ein Nachbar: Alles kommt einmal vor. Alle Gebäude sind von Anfang an zu sehen und kommen mit der Einwohnerzahl dazu.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
-- [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber. Neun Zeilen von Wendelin müssen neu gesprochen werden.
-- [ ] **Auch die Dorfleute haben Stimmen.** Neun Probestimmen aus einem freien Modell liegen vor, nach dem Anhören entscheidet der Auftraggeber.
+- [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
+- [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.
 
 ## Aussehen
