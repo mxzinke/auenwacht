@@ -232,7 +232,7 @@ Bei einer Gründung zeigt die Bauleiste die Häuser und ihre Anbauten von Anfang
 - **Jeder Gegner ist anders zu nehmen.** Den einen gewinnt man mit Korn, den anderen beeindruckt nur Stärke, der dritte bricht jedes Wort. Man merkt es an dem, was er tut.
 - **Die Welt endet nicht.** Gehört dir alles, erkunden deine Leute den Weg hinter den Bergen. Dort liegt neues Land mit neuen Herren, die schon von dir gehört haben.
 
-*Heute im Spiel:* Große Karte, eigene Landstriche und Herren mit eigenem Wesen gibt es. Das Weiterwachsen fehlt.
+*Heute im Spiel:* Vom Lager führt ein Fahrweg über den Dorfplatz zum Talrand oder auf die alte Landstraße zum Nachbarn. Händler, neue Familien und Räuber kommen auf diesem Weg ins Dorf. Bei den Wegen kannst du einen Holzsteg oder eine Steinbrücke wählen. Die Vorschau legt die Brücke quer über den Bach und zeigt den Preis samt Uferwegen. Ein Klick gibt den Bau in Auftrag. Du kannst auch wie bisher einen Weg über den Bach ziehen. Große Karte, eigene Landstriche und Herren mit eigenem Wesen gibt es. Das Weiterwachsen fehlt.
 
 ## 10. Was man dafür auf dem Bildschirm braucht
 

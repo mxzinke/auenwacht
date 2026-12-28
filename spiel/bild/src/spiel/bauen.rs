@@ -65,6 +65,11 @@ impl Spiel {
             return self.klick("knopf");
         }
         match self.modus {
+            Modus::Bruecke(decke) if !zieht => {
+                if let Some(p) = ort {
+                    self.bruecke_bauen(p, decke);
+                }
+            }
             Modus::Reihe(Art::Weg) => {
                 let Some(o) = ort else { return };
                 if let Some(z) = self.vorschau() {

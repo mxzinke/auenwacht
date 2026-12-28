@@ -106,6 +106,7 @@ pub mod wirkt;
 pub mod wrack;
 pub mod wunsch;
 mod zierde;
+mod zufahrt;
 pub mod zuzug;
 pub mod zweck;
 

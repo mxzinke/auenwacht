@@ -312,6 +312,7 @@ impl Land {
     }
     /// The roads from before our time are trodden every day by people nobody sees. In the village our own feet decide.
     pub(crate) fn strassen_eintreten(&mut self) {
+        self.zufahrt_eintreten();
         let Self { orte, pfad, raster, .. } = self;
         for p in orte.strassen.iter().flat_map(|s| &s.punkte).filter(|p| abstand(**p, crate::hof::PLATZ) > 60.) {
             for d in [[0., 0.], [0.9, 0.], [-0.9, 0.], [0., 0.9], [0., -0.9]] {

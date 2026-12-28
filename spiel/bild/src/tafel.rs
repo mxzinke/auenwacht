@@ -28,6 +28,7 @@ mod aufstieg;
 mod beliebt;
 mod bilder;
 mod botentafel;
+mod bruecken;
 mod burg;
 mod einstellungen;
 mod haus;
@@ -86,6 +87,7 @@ pub enum Modus {
     Schau,
     Bau(Art),
     Reihe(Art),
+    Bruecke(Decke),
     /// Corner after corner of a wall.
     Zug,
     Revier(u32),

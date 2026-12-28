@@ -586,7 +586,7 @@ impl Tafel {
                     z.add_child(&leer);
                     continue;
                 };
-                if meine.len() == 1 {
+                if meine.len() == 1 && kopf != Art::Weg {
                     z.add_child(&knopf(kopf));
                     continue;
                 }
@@ -599,10 +599,11 @@ impl Tafel {
                 if offen {
                     // Open only while one chooses, so it may be large: picture, name and price at a glance.
                     let (karte, luft) = (104., 6);
-                    let (viele, ganz) = (meine.len() as f32, platz(GRUPPEN.len()).x + 8. + platz(4).x);
+                    let (viele, ganz) = ((meine.len() + usize::from(meine.contains(&Art::Weg))) as f32, platz(GRUPPEN.len()).x + 8. + platz(4).x);
                     let breit = (122. * SCHRIFT.get()).min((ganz - 28.) / viele - luft as f32);
                     let mut r = w.rahmen("leiste", 14.);
                     let mut z = w.zeile(luft);
+                    let s_modus = s.modus;
                     for a in meine {
                         let mut s = w.stapel(3);
                         s.set_custom_minimum_size(Vector2::new(breit, 0.));
@@ -639,6 +640,9 @@ impl Tafel {
                         s.add_child(&p);
                         w.anbaukarte(&mut s, a, true);
                         z.add_child(&s);
+                        if a == Art::Weg {
+                            z.add_child(&w.brueckenkarte(s_modus, breit, karte));
+                        }
                     }
                     r.add_child(&z);
                     r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);

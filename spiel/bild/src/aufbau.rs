@@ -301,6 +301,14 @@ fn uebergang(b: &Bruecke) -> Was {
     let wo = [b.von[0], b.von[1], b.nach[0], b.nach[1]].map(|v| (v * 20.).round() as i32 as u32);
     Was::Bruecke(art, (b.lang() * 10.).round() as u16, wo.into_iter().fold(0, |h, v| h.wrapping_mul(0x9e37_79b1) ^ v))
 }
+pub(crate) fn brueckenform(welt: &Welt, b: Bruecke, ort: Ort) -> zimmerei::Bau {
+    let Was::Bruecke(art, _, wo) = uebergang(&b) else { unreachable!() };
+    let mitte = (b.hoch[0] + b.hoch[1]) / 2.;
+    // Those from before our time are as wide as an army wants them.
+    let breit = welt.land.enge(ort).map_or(b.decke.map_or(2., Decke::breite), |e| e.breite);
+    let bahn = |t: f32, q: f32| if b.decke.is_some() { b.bahn(t, q) } else { welt.land.trittstein(&b, t * b.lang()) } - mitte;
+    zimmerei::uebergang(art, b.lang(), breit, wo as u64, bahn)
+}
 fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, Soll)> {
     let mut v = vec![];
     let mitte = |b: &Bruecke| [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
@@ -632,14 +640,7 @@ impl Aufbauten {
                 Was::Zier(z) => zimmerei::ziere(z, saat),
                 Was::Grube(art, n) => zimmerei::baugrube(crate::haeuser::zart(art).unwrap(), n as u64 * 7919 + art as u64),
                 Was::Schutt(art, n) => zimmerei::schutt(crate::haeuser::zart(art).unwrap(), n as u64 * 7919 + art as u64),
-                Was::Bruecke(art, _, wo) => {
-                    let b = s.bruecke.unwrap();
-                    let mitte = (b.hoch[0] + b.hoch[1]) / 2.;
-                    // Those from before our time are as wide as an army wants them.
-                    let breit = welt.land.enge(s.ort).map_or(b.decke.map_or(2., Decke::breite), |e| e.breite);
-                    let bahn = |t: f32, q: f32| if b.decke.is_some() { b.bahn(t, q) } else { welt.land.trittstein(&b, t * b.lang()) } - mitte;
-                    zimmerei::uebergang(art, b.lang(), breit, wo as u64, bahn)
-                }
+                Was::Bruecke(..) => brueckenform(welt, s.bruecke.unwrap(), s.ort),
             };
             if let Was::Grube(..) | Was::Schutt(..) = s.was {
                 let ([si, c], null) = ([s.dreh.sin(), s.dreh.cos()], eben(welt, s.ort, s.dreh, bau.mass));

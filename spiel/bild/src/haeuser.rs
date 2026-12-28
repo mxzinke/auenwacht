@@ -9,6 +9,7 @@ use landschaft::karte::Raster;
 use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
+mod bruecke;
 mod burgturm;
 mod form;
 mod muehle;
@@ -122,6 +123,7 @@ pub struct Haeuser {
     schneestoff: Gd<ShaderMaterial>,
     turm: burgturm::Burgturm,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
+    steg: Option<(regeln::strasse::Bruecke, Gd<MeshInstance3D>)>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
     takt: f32,
     /// Seconds since the horn was blown.
@@ -355,6 +357,7 @@ impl Haeuser {
             gestapelt: Default::default(),
             turm: Default::default(),
             vorschau: None,
+            steg: None,
             vorschaurand: crate::leute::umriss::strich(Color::from_rgb(0.62, 1.7, 0.2), 0.5, 0., 0.6),
             takt: 0.,
             horn: 0.,
@@ -1064,15 +1067,7 @@ impl Haeuser {
         if self.vorschau.as_ref().is_none_or(|v| v.0 != art) {
             self.halte(welt, None);
             let Some(f) = self.form(art, vorbild(art), false) else { return };
-            let mut m = ShaderMaterial::new_gd();
-            m.set_shader(&load::<Shader>("res://shader/vorschau.gdshader"));
-            m.set_shader_parameter("bild", &self.stoffe.bild());
-            let mut tiefe = ShaderMaterial::new_gd();
-            tiefe.set_shader(&load::<Shader>("res://shader/vorschau_tiefe.gdshader"));
-            // Over the lines on the ground, see zeichen.rs.
-            tiefe.set_render_priority(4);
-            m.set_render_priority(5);
-            tiefe.set_next_pass(&m);
+            let [tiefe, m] = self.vorschaustoff();
             let mut k = MeshInstance3D::new_alloc();
             k.set_mesh(&f.nah);
             k.set_material_override(&tiefe);
