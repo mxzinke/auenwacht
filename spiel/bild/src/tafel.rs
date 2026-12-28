@@ -100,8 +100,6 @@ pub enum Blatt {
     Karte,
     Markt,
     Leute,
-    /// What comes and goes in a day.
-    Beutel,
     Menue,
     Laden,
     Namen,
@@ -209,8 +207,6 @@ pub enum Wunsch {
     Nachlese,
     /// Only what the people were up to, or only what became of the village.
     Nachlesen(bool),
-    /// The market with this order laid out ready, for a second click.
-    Vorschlag(Ware, u16),
     Gruppe(Option<usize>),
     Gelesen,
     /// Asks the steward what to do next.
@@ -983,7 +979,6 @@ impl Tafel {
             match s.blatt {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), if karte::weit(&welt.land) { 0 } else { welt.stunde() as i32 }).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
-                Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
                     (s.blut, s.wischt_nah, s.akku, s.strom),
@@ -1022,7 +1017,6 @@ impl Tafel {
                     k.upcast()
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
-                Blatt::Beutel => w.beutel(welt).upcast(),
                 Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
@@ -1053,10 +1047,9 @@ impl Werk {
     fn blattkopf(&self, blatt: Blatt, geborgen: bool) -> (Gd<PanelContainer>, Option<Gd<Label>>) {
         let titel = match blatt {
             Blatt::Regal => "Vorräte",
-            Blatt::Markt => "Markt",
+            Blatt::Markt => "Markt und Truhe",
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
-            Blatt::Beutel => "Beutel",
             Blatt::Menue => "Pause",
             Blatt::Einstellungen => "Einstellungen",
             Blatt::Hausbuch => "Wendelins Hausbuch",
@@ -1071,7 +1064,7 @@ impl Werk {
             Blatt::Ende => "Gut aufgehoben",
             Blatt::Jahr => "Das alte Jahr",
         };
-        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal | Blatt::Beutel), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
+        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
     }
     /// The blue board on top of every panel: the name in the middle, at the right the purse where one pays, and the way out.
     fn kopfbrett(&self, titel: &str, beutel: bool, zu: Option<Wunsch>) -> (Gd<PanelContainer>, Option<Gd<Label>>) {

@@ -163,7 +163,7 @@ impl Werk {
             self.baustoffe(&z, welt, b, 32.);
             t.add_child(&z);
             if let Lage::WartetBau(w) = welt.lage(b.id)
-                && let Some(h) = rat::abhilfe(welt, w, 4, 2).filter(|_| welt.baustoff_fehlt(b))
+                && let Some(h) = rat::abhilfe(welt, w, 2).filter(|_| welt.baustoff_fehlt(b))
             {
                 let mut z = self.zeile(8);
                 z.add_child(&self.bild(ware(w), 34., &texte::ware(w)));

@@ -1,5 +1,5 @@
 //! A market every day, with our own stalls. Strangers with wagons come as the seed of the valley has it.
-use crate::bauen::{Art::*, Nein};
+use crate::bauen::Art::*;
 use crate::festzeit::{Festzeit, festzeit, jahrmarkt_am};
 use crate::kalender::{self, JAHR, RUNDE};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
@@ -953,20 +953,6 @@ impl Welt {
         (self.schuld, self.schuldware) = (schuld, Kohl);
         self.geliehen = Some(self.jahr());
         true
-    }
-    pub(crate) fn kaufe(&mut self, id: u32, w: Ware, menge: u16) -> Result<(), Nein> {
-        let i = self.haendler.iter().position(|h| h.id == id && h.da).ok_or(Nein::Gesperrt)?;
-        if self.haendler[i].wagen[w] < menge {
-            return Err(Nein::Ausverkauft);
-        }
-        let preis = self.gesamtpreis(&self.haendler[i], w, menge);
-        if self.taler < preis {
-            return Err(Nein::Taler);
-        }
-        self.bucht(crate::kasse::Posten::Einkauf, -preis);
-        self.haendler[i].gehandelt[w as usize] -= menge as i32;
-        self.uebergib(i, w, menge, preis);
-        Ok(())
     }
     /// A whole lot has been paid for.
     pub(crate) fn posten_abladen(&mut self, id: u32, w: Ware, menge: u16, preis: i32) {

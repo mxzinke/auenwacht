@@ -1,8 +1,7 @@
 //! What the steward goes by: how long things last, what the purse bears, what is on its way, and when the feast is.
 use crate::fest::BEGINN;
-use crate::not::{BISS, FOLGEN};
 use crate::wunsch::Rang;
-use crate::{Art, TAG, Ware, Ware::*, Welt};
+use crate::{Art, Ware::*, Welt};
 
 impl Welt {
     /// Suppers left in stores and homes if everybody eats his fill and nothing comes in.
@@ -22,24 +21,6 @@ impl Welt {
     /// Is there an end to the firewood before there is one to the food?
     pub fn holz_vor_essen(&self) -> bool {
         self.feuer_reicht() < self.essen_reicht()
-    }
-    /// Whether what a dealer brings on that day finds everybody alive who wants for it now.
-    pub fn kommt_rechtzeitig(&self, w: Ware, tag: u32) -> bool {
-        let arg = |f: fn(&crate::Haushalt) -> f32| self.haushalte.iter().map(f).fold(0., f32::max);
-        let frist = if w.essbar() {
-            self.essen_reicht().floor() + FOLGEN[3] - arg(|h| h.hunger)
-        } else if matches!(w, Brennholz | Kohle) {
-            self.feuer_reicht() + (FOLGEN[3] - arg(|h| h.kalt)) / BISS[self.jahreszeit() as usize].max(0.1)
-        } else {
-            return true;
-        };
-        // They are on the square from the morning on, and by noon it is carried home.
-        tag as f32 + 0.5 - (self.zeit / TAG as f64) as f32 <= frist
-    }
-    /// So many more of them the purse pays for, beside what is ordered from the same dealer already.
-    pub fn bezahlbar(&self, w: Ware) -> u16 {
-        let schon = self.bringt_wann(w).map_or(0, |x| self.bestellsumme(x.1));
-        ((self.taler - schon).max(0) / self.bestellpreis(w).max(1)).min(u16::MAX as i32) as u16
     }
     /// Ordered, unloaded on the square, in somebody's arms, or in a rack that is not a tower's.
     pub fn waffen_unterwegs(&self) -> u16 {

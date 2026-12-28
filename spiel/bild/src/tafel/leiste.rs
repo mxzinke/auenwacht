@@ -185,7 +185,7 @@ impl Tafel {
             let still = welt.bauten.iter().filter(|b| b.fertig() && !b.art.reihe() && welt.lage(b.id) == Lage::Fehlt(x)).count() as u32;
             ((welt.am_bau_fehlt(x) as u32).saturating_sub(welt.gezaehlt(x)[0]), still)
         });
-        let markt = !welt.haendler.is_empty();
+        let (markt, fragt) = (!welt.haendler.is_empty(), !welt.anlaesse().is_empty());
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
         let ohne: u16 = welt.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| welt.unbewaffnet(b)).sum();
@@ -197,7 +197,7 @@ impl Tafel {
             zahlen.iter().for_each(|z| z.1.hash(h));
             (sold, welt.zahltag_in(), welt.rang as u8).hash(h);
             zahlen.iter().map(|z| Fach::Ware(z.0)).chain([Fach::Essen]).for_each(|f| (welt.richtung(f), welt.reicht_tage(f)).hash(h));
-            (essen, reicht, frost, welt.taler, markt, s.blatt == Some(Blatt::Regal), not, fehlt, welt.tag()).hash(h);
+            (essen, reicht, frost, welt.taler, (markt, fragt), s.blatt == Some(Blatt::Regal), not, fehlt, welt.tag()).hash(h);
         });
         let w = self.werk.clone();
         self.vorrat.setze(st, || {
@@ -260,20 +260,16 @@ impl Tafel {
             let mut t = w.zeile(3);
             t.add_child(&w.bild(bild("ware", "taler"), 36., ""));
             t.add_child(&w.text(&welt.taler.to_string(), 22, true));
-            if welt.rang >= regeln::wunsch::Rang::Marktflecken {
-                if sold > 0 {
-                    knapp(&t);
-                }
-                let wann = texte::in_tagen(welt.zahltag_in());
-                t.hinweis(&umbrich(&if sold > 0 {
-                    format!("Der Sold ist {wann} fällig. Klick für die Abrechnung, uns fehlen noch {sold} Taler.")
-                } else {
-                    "Klick hier, um deine Einnahmen und Ausgaben zu sehen.".into()
-                }));
-                w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Beutel)));
-            } else {
-                w.sag(&t.clone().upcast(), "Auf dem Markt kannst du Waren verkaufen, um Taler einzunehmen.");
+            if sold > 0 {
+                knapp(&t);
             }
+            let wann = texte::in_tagen(welt.zahltag_in());
+            t.hinweis(&umbrich(&if sold > 0 {
+                format!("Der Sold ist {wann} fällig. Klick hier für Steuer und Geld, uns fehlen noch {sold} Taler.")
+            } else {
+                "Klick hier für Steuer, Einnahmen und Ausgaben.".into()
+            }));
+            w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Markt)));
             z.add_child(&t);
             for (x, n, kommt) in not.into_iter().filter(|x| x.1 > 0) {
                 let wer = match (x, n) {
@@ -284,21 +280,15 @@ impl Tafel {
                 };
                 // Some on their way do not arm all of them.
                 let versorgt = x != Ware::Waffen || welt.spiesse_fehlen() == 0;
-                let hilfe = rat::abhilfe(welt, x, if x == Ware::Waffen { welt.spiesse_fehlen() } else { n.min(6) }, 2);
+                let hilfe = rat::abhilfe(welt, x, 2);
                 let (wort, tu) = match (hilfe, welt.bringt_wann(x)) {
                     _ if x == Ware::Waffen && weg > 0 && versorgt => {
                         (format!("Für die Wache gibt es noch {weg} Stück im Vorrat oder in Lieferungen."), Wunsch::Blatt(Some(Blatt::Regal)))
                     }
                     (_, Some((tag, _))) if kommt > 0 && versorgt => {
-                        (format!("{wer}. Die Bestellung kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal)))
+                        (format!("{wer}. Der Händler bringt etwas mit, er kommt {}.", texte::in_tagen(tag.saturating_sub(welt.tag()))), Wunsch::Blatt(Some(Blatt::Regal)))
                     }
-                    (Some(r), _) => {
-                        let klick = match &r.tu {
-                            Wunsch::Tu(Befehl::Bestelle(w, n)) => format!("{n} bestellen, {} Taler", welt.bestellpreis(*w) * *n as i32),
-                            _ => "Abhilfe".into(),
-                        };
-                        (format!("{wer}.\nKlick: {klick}"), r.tu)
-                    }
+                    (Some(r), _) => (format!("{wer}.\nKlick: Abhilfe"), r.tu),
                     _ => (format!("{wer}. Klick hier, um die Vorräte zu prüfen."), Wunsch::Blatt(Some(Blatt::Regal))),
                 };
                 let mut b = w.knopf(ware(x), 44., false, &wort, tu);
@@ -309,8 +299,13 @@ impl Tafel {
                 z.add_child(&b);
             }
             z.add_child(&w.knopf(bild("bau", "lager"), 44., s.blatt == Some(Blatt::Regal), "Alle Vorräte", Wunsch::Blatt(Some(Blatt::Regal))));
-            if markt {
-                z.add_child(&w.knopf(bild("knopf", "markt"), 44., true, "Heute ist Markt", Wunsch::Blatt(Some(Blatt::Markt))));
+            if markt || fragt {
+                let wort = if fragt { "Auf dem Markt wartet eine Entscheidung auf dich" } else { "Heute ist ein Händler da" };
+                let mut b = w.knopf(bild("knopf", "markt"), 44., true, wort, Wunsch::Blatt(Some(Blatt::Markt)));
+                if fragt {
+                    leuchte(&mut b);
+                }
+                z.add_child(&b);
             }
             r.add_child(&z);
             Some(r.upcast())

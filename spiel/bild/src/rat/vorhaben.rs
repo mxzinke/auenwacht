@@ -94,13 +94,11 @@ pub(super) fn haelt_auf(welt: &Welt) -> Option<Rat> {
         return Some(r);
     }
     let grund = format!("Für „{}“ brauchen wir noch Stein für die Hauptstraße.", rang.name());
-    let nah = welt.bringt_wann(Ware::Stein).is_some_and(|(t, _)| t <= welt.tag() + regeln::nachbarfuhre::TAGE);
-    let her = abhilfe(welt, Ware::Stein, fehlt, 2);
-    let kauft = her.as_ref().is_some_and(|r| matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))));
-    if her.is_none() || kauft && !nah {
-        if let Some(f) = fuhre(welt, Ware::Stein) {
-            return Some(Rat { text: dazu(&grund, &f), warum: r.warum, ..f });
-        }
+    let her = abhilfe(welt, Ware::Stein, 2);
+    if her.is_none()
+        && let Some(f) = fuhre(welt, Ware::Stein)
+    {
+        return Some(Rat { text: dazu(&grund, &f), warum: r.warum, ..f });
     }
     her.map(|h| Rat { text: dazu(&grund, &h), warum: r.warum, ..h })
 }
@@ -175,8 +173,8 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
             heute(
                 welt,
                 &[
-                    "Lotrecht braucht {n} Taler zum Weiterbauen. Was können wir denn auf dem Markt verkaufen?",
-                    "Zum Weiterbauen an der Kirche brauchen wir {n} Taler. Verkauft den Händlern was.",
+                    "Lotrecht braucht {n} Taler zum Weiterbauen. Wollen wir mal schauen, was gerade in die Truhe kommt?",
+                    "An der Kirche ginge es weiter, wenn wir {n} Taler hätten. Habt Ihr eine Idee, wo wir den Rest noch herbekommen?",
                 ],
             )
             .replace("{n}", &preis.to_string())
@@ -191,7 +189,7 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
         });
     }
     let Lage::WartetBau(w) = welt.lage(b.id) else { return None };
-    let r = abhilfe(welt, w, b.fehlt(w), 2).filter(|_| welt.baustoff_fehlt(b))?;
+    let r = abhilfe(welt, w, 2).filter(|_| welt.baustoff_fehlt(b))?;
     Some(Rat { text: dazu(&format!("Auf der Kirchenbaustelle fehlt uns {}.", w.name()), &r), ..r })
 }
 /// The word given to a lord, and what still stands between us and it.
@@ -203,7 +201,7 @@ pub(super) fn auftrag(welt: &Welt) -> Option<Rat> {
     let r = |text: String, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: ("grund", "wort".into()), was, art: None, tu, eilt: false });
     match a.ziel {
         Ziel::Waren(w, n) if a.gebracht < n && welt.bestand(w) == 0 => {
-            let hilft = abhilfe(welt, w, n - a.gebracht, 2)?;
+            let hilft = abhilfe(welt, w, 2)?;
             Some(Rat { text: dazu(&format!("{h} wartet auf {}.", w.name()), &hilft), warum: ("grund", "wort".into()), ..hilft })
         }
         Ziel::Waren(..) => None,
@@ -211,7 +209,7 @@ pub(super) fn auftrag(welt: &Welt) -> Option<Rat> {
             if welt.bestand(Ware::Wein) > 0 {
                 return r(format!("{h} erwartet {wann} ein Fest. Der Wein ist schon da, wollen wir gleich eins ansetzen?"), ("knopf", "fest".into()), Wunsch::Tu(Befehl::Fest));
             }
-            abhilfe(welt, Ware::Wein, 1, 0).map(|x| Rat { text: dazu(&format!("{h} will ein Fest, und wir haben keinen Wein."), &x), warum: ("grund", "wort".into()), ..x })
+            abhilfe(welt, Ware::Wein, 0).map(|x| Rat { text: dazu(&format!("{h} will ein Fest, und wir haben keinen Wein."), &x), warum: ("grund", "wort".into()), ..x })
         }
         Ziel::Fest => None,
         Ziel::Lager(_) => {
@@ -228,12 +226,12 @@ pub fn fuer_anliegen(welt: &Welt, a: Anliegen, haushalt: u32) -> Option<Rat> {
     let da = |x: Art| welt.bauten.iter().any(|b| b.art == x);
     match a {
         Anliegen::Dach => welt.eingefuehrt(Art::Wohnhaus).then(|| neubau(Art::Wohnhaus, false)),
-        Anliegen::Holz => abhilfe(welt, Ware::Brennholz, 0, 0),
-        Anliegen::Essen => [Ware::Fisch, Ware::Brot, Ware::Kohl].into_iter().find_map(|w| abhilfe(welt, w, 12, 1)),
-        Anliegen::Speise(w) => abhilfe(welt, w, 4, 2),
-        Anliegen::Bier => (welt.eingefuehrt(Art::Taverne) && !da(Art::Taverne)).then(|| neubau(Art::Taverne, false)).or_else(|| abhilfe(welt, Ware::Bier, 0, 2)),
-        Anliegen::Tuch => abhilfe(welt, Ware::Tuch, 2, 0),
-        Anliegen::Werkzeug => abhilfe(welt, Ware::Werkzeug, 2, 2),
+        Anliegen::Holz => abhilfe(welt, Ware::Brennholz, 0),
+        Anliegen::Essen => [Ware::Fisch, Ware::Brot, Ware::Kohl].into_iter().find_map(|w| abhilfe(welt, w, 1)),
+        Anliegen::Speise(w) => abhilfe(welt, w, 2),
+        Anliegen::Bier => (welt.eingefuehrt(Art::Taverne) && !da(Art::Taverne)).then(|| neubau(Art::Taverne, false)).or_else(|| abhilfe(welt, Ware::Bier, 2)),
+        Anliegen::Tuch => abhilfe(welt, Ware::Tuch, 0),
+        Anliegen::Werkzeug => abhilfe(welt, Ware::Werkzeug, 2),
         Anliegen::Wache => (welt.eingefuehrt(Art::Wachturm) && !da(Art::Wachturm)).then(|| neubau(Art::Wachturm, false)),
         // The path before that very door lights up.
         Anliegen::Weg => {
@@ -243,6 +241,6 @@ pub fn fuer_anliegen(welt: &Welt, a: Anliegen, haushalt: u32) -> Option<Rat> {
         Anliegen::Fest if welt.bestand(Ware::Wein) > 0 => {
             Some(Rat { text: String::new(), warum: warenbild(Ware::Wein), was: ("knopf", "fest".into()), art: None, tu: Wunsch::Tu(Befehl::Fest), eilt: false })
         }
-        Anliegen::Fest => abhilfe(welt, Ware::Wein, 1, 0),
+        Anliegen::Fest => abhilfe(welt, Ware::Wein, 0),
     }
 }

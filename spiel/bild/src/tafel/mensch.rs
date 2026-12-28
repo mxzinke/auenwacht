@@ -14,7 +14,7 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     (welt.vorsorge.map(|v| v as u8), welt.vorsorge_moeglich(), welt.vorhaben.is_some(), wachen().count(), wachen().any(|m| m.posten.is_some())).hash(h);
     match g.was {
         regeln::nacht::Klatsch::Ader(i) => welt.adern[i as usize].auftrag.hash(h),
-        regeln::nacht::Klatsch::Markt(_, w, _) => welt.kerben[w as usize].hash(h),
+        regeln::nacht::Klatsch::Markt(_, w, _) => welt.steuer.gesperrt[w as usize].hash(h),
         _ => {}
     }
 }
@@ -192,7 +192,7 @@ impl Werk {
                 }
                 t.add_child(&z);
             }
-            t.add_child(&self.wortknopf("Handeln", 260., Wunsch::Blatt(Some(Blatt::Markt))));
+            t.add_child(&self.wortknopf("Zum Markt", 260., Wunsch::Blatt(Some(Blatt::Markt))));
             return Some(t);
         }
         if let Some(z) = self.diebestafel(welt, m) {
@@ -457,12 +457,12 @@ impl Werk {
                 z.add_child(&self.knopf(bild("knopf", "schuerfer"), 46., a.auftrag, "Schürfer schicken", Wunsch::Tu(Befehl::Schuerfen(*i))));
             }
             K::Markt(_, w, _) => {
-                let k = welt.kerben[*w as usize];
                 z.add_child(&self.bild(ware(*w), 40., w.name()));
                 z.add_child(&self.bild(bild("ware", "taler"), 26., ""));
                 z.add_child(&self.text(&format!("+{}", regeln::nacht::DRINGEND), 20, false));
-                let neu = if k.is_some() { None } else { Some((welt.ziel(*w) as u16).min(welt.bestand(*w) as u16 / 2)) };
-                z.add_child(&self.knopf(bild("knopf", "markt"), 46., k.is_some(), if k.is_some() { "Wird verkauft" } else { "Verkaufen" }, Wunsch::Tu(Befehl::Kerbe(*w, neu))));
+                let zu = welt.steuer.gesperrt[*w as usize];
+                let wort = if zu { "Verkauf erlauben" } else { "Was wir übrig haben, wird verkauft" };
+                z.add_child(&self.knopf(bild("knopf", "markt"), 46., !zu, wort, Wunsch::Tu(Befehl::Sperre(*w, !zu))));
             }
             K::Raeuber(ort, n) => {
                 z.add_child(&self.bild(bild("gesicht", "raeuber"), 42., "Räuber"));

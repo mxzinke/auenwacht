@@ -28,7 +28,7 @@ pub(super) fn sold(welt: &Welt) -> Option<Rat> {
         return Some(Rat { text: dazu(&text, &r), warum, eilt: in_ == 0, ..r });
     }
     // Nothing to sell: he says so in the morning, and then there is other work. To repeat it all day brings no thaler.
-    (welt.stunde() < 10.).then(|| Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Beutel)), eilt: false })
+    (welt.stunde() < 10.).then(|| Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Markt)), eilt: false })
 }
 /// A letter hangs before the castle. He says what he would do, and the choice is somebody else's.
 pub(super) fn fehde(welt: &Welt) -> Option<Rat> {
@@ -83,7 +83,7 @@ pub(super) fn mauer(welt: &Welt) -> Option<Rat> {
     if let Some(b) = welt.bauten.iter().find(|b| b.wehr.as_ref().is_some_and(|w| w.bruch)) {
         let stoff = if b.stufe == 0 { Ware::Stamm } else { Ware::Stein };
         if welt.bestand(stoff) == 0 {
-            return abhilfe(welt, stoff, 4, 1).map(|r| Rat {
+            return abhilfe(welt, stoff, 1).map(|r| Rat {
                 text: dazu(&format!("In der Mauer ist ein Loch, und zum Flicken fehlt {}.", stoff.name()), &r),
                 warum: angst.clone(),
                 eilt: true,

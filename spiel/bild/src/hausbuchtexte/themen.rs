@@ -141,7 +141,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Uhrzeit", vec![Bild(z("zeit", "sonnenuhr"), format!("{} Uhr", ANKUNFT[0]), "Jeden Morgen"), Bild(z("rang", "hofdorf"), format!("auch {} Uhr", ANKUNFT[1]), "Bis zum Hofdorf")]),
                 reihe("Noch mehr", vec![t(T::Markttag), t(T::Laune), b(Art::Gaestekammer), t(T::Nachbarn)]),
             ],
-            "Alle Punkte müssen stimmen. Ein verpasstes Abendessen verzeihen Fremde, zwei hintereinander nicht. Wer oder was gerade aufhält, siehst du am leeren Haus und oben auf dem Blatt „Leute“. Sonst kommt eine Familie auf einmal, an Markttagen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
+            "Alle Punkte müssen stimmen. Ein verpasstes Abendessen verzeihen Fremde, zwei hintereinander nicht. Wer oder was gerade aufhält, siehst du am leeren Haus und oben auf dem Blatt „Leute“. Sonst kommt eine Familie auf einmal. Ist ein Händler da, kommen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
             "Neue Leute! Bitte welche, die meine Witze noch nicht kennen.",
         ),
         T::Arbeit => (
@@ -254,18 +254,29 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 "Ich hab den Boden probiert. Für dich. Schmeckt nach Boden.",
             )
         }
-        T::Markttag => (
-            "Jeden Tag, solange es hell ist.",
+        T::Steuer => (
+            "Was die Leute an dich zahlen.",
             vec![
-                reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort("Händler")]),
+                reihe("Steuer", vec![Bild(z("grund", "steuer"), format!("0 bis {HOECHSTSATZ} %"), "Du stellst sie auf dem Markt ein"), wort("vom Verdienst und von jedem Handel")]),
+                reihe("Die Leute", vec![Bild(z("grund", "dank"), format!("unter {ZEHNT} %"), "Niedrige Steuer"), wort("sind froh"), Zeile, Bild(z("grund", "groll"), format!("über {ZEHNT} %"), "Hohe Steuer"), wort("murren, jeden Tag ein bisschen mehr")]),
+                reihe("Zu Fuß", vec![Bild(z("knopf", "schuh"), String::new(), "Jemand geht von Tür zu Tür"), wort(format!("jedes Haus alle {STEUERTAGE} Tage")), Pfeil, b(Art::Burg)]),
+                reihe("Rücklage", vec![b(Art::Burg), taler(RUECKLAGE), wort("bleiben am Anfang immer liegen")]),
+            ],
+            "Jede Familie verdient ihr eigenes Geld mit Arbeit und mit dem, was wir verkaufen, und gibt es auf dem Markt wieder aus. Dein Anteil zählt erst, wenn er in der Burg ankommt, und das wissen leider auch die Räuber. Ist die Steuer sehr hoch, verstecken die Leute ihre Waren und packen irgendwann die Koffer. Fehlt jemandem das Geld für Essen oder Holz, hilft deine Truhe aus.".into(),
+            "Darf ich beim Zählen helfen? Ich pass auch auf, dass kein Taler unter den Tisch rollt, und wenn doch, such ich ihn gern.",
+        ),
+        T::Markttag => (
+            "Jeden Tag, und ganz von allein.",
+            vec![
+                reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort(format!("Händler in {} Tagen, mal keiner, mal zwei", regeln::markt::SPANNE))]),
                 reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er, am Burgtor")]),
-                reihe("Dazwischen", vec![b(Art::Marktplatz), wort("eine eigene Bude, wenn Essen übrig ist")]),
+                reihe("Jeden Tag", vec![b(Art::Marktplatz), wort("unsere eigenen Stände, wenn etwas übrig ist")]),
                 reihe("Standgeld", vec![Bild(z("rang", "dorf"), (STANDGELD * Rang::Dorf as i32).to_string(), "Im Dorf"), Bild(z("rang", "marktflecken"), (STANDGELD * Rang::Marktflecken as i32).to_string(), "Im Marktflecken"), Bild(z("rang", "stadt"), (STANDGELD * Rang::Stadt as i32).to_string(), "In der Stadt"), wort("Taler von jedem Händler")]),
                 reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag"), Zeile, b(Art::Gaestehaus), wort("bis zum nächsten Abend")]),
                 reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort(format!("am {}, und mit", am(JAHRMARKT))), b(Art::Marktkreuz), wort(format!("auch am {}", am(MAIMARKT)))]),
             ],
             format!("Händler bleiben bis zum Abend, gebracht wird aber nur bis gegen {} Uhr. Auf dem Jahrmarkt nehmen und bringen sie mehr, ehe sich der Preis bewegt.", stunde((SCHLUSS * 2.).round() / 2.)),
-            "Markttag! Ich halte die Taler fest. Sie halten mich nicht.",
+            "Kommst du nachher mit rüber auf den Markt? Allein kauf ich immer nur Honigkuchen und bring wieder kein Brot mit.",
         ),
         T::Preise => (
             "Was den Preis bewegt.",
@@ -276,26 +287,27 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Sinkt", vec![Bild(z("lage", "voll"), String::new(), "Die Täler sind satt"), wort("um 1 je"), Bild(z("rang", "marktflecken"), format!("{SATT_AB:.0}"), "Im Marktflecken"), Bild(z("rang", "stadt"), format!("{:.0}", SATT_AB + RUF), "In der Stadt"), wort("Ladungen einer Ware"), Zeile, b(Art::Glockenturm), wort(format!("+{GELAEUT:.0}"))]),
                 reihe("Billiger", vec![t(T::Strassen), wort("feste Hauptstraße: Waren von weit her −1")]),
             ],
-            "Verkauf jedem Händler ein bisschen statt einem alles. Nach der Ernte ist Korn billig, im Winter sind Korn, Kohl, Fisch und Brennholz teurer. Ab dem Marktflecken wird jede Ware billiger, die du dauernd in Massen verkaufst, und erholt sich, wenn du sie behältst.".into(),
+            "Nach der Ernte ist Korn billig, im Winter sind Korn, Kohl, Fisch und Brennholz teurer. Ab dem Marktflecken wird jede Ware billiger, die wir dauernd in Massen verkaufen, und erholt sich, wenn wir sie behalten. Haben zwei Nachbarn Streit, zahlt man für manche Ware ein paar Tage lang mehr.".into(),
             "Ich kann rechnen. Bis zwölf. Dann zieh ich die Schuhe aus.",
         ),
         T::Verkaufen => (
-            "Du sagst, wie viel hier bleibt.",
+            "Verkauft wird, was übrig ist.",
             vec![
-                reihe("So geht es", vec![Bild(z("knopf", "markt"), String::new(), "Marktknopf unter der Ware"), Pfeil, wort("Zahl einstellen"), Pfeil, wort("darüber wird verkauft")]),
+                reihe("Behalten", vec![Bild(z("knopf", "markt"), String::new(), "Marktknopf unter der Ware"), Pfeil, wort("ein Klick, und davon wird nichts verkauft")]),
                 reihe("Bleibt immer", vec![Bild(z("knopf", "bauen"), String::new(), "Was Baustellen noch brauchen"), wort("für Baustellen"), Zeile, Bild(z("grund", "hunger"), String::new(), "Essen, solange jemand hungert"), wort("Essen, wenn jemand hungert"), Zeile, Bild(z("grund", "kalt"), String::new(), "Brennholz, solange jemand friert"), wort("Brennholz, wenn jemand friert")]),
             ],
-            "So viel, wie du einstellst, bleibt fürs Dorf. Am Marktstand kannst du den Verkauf unter Wert erlauben. Dann ist der halbe Wert das Mindeste.".into(),
+            "Zuerst kommt, was das Dorf in der nächsten Zeit selbst braucht: Essen und Holz für den Winter, Korn für die Saat, Holz und Stein für die Baustellen. Den Rest bringen die Leute zum Händler. Nur wenn sich etwas in Bergen stapelt, geht es auch unter Wert weg.".into(),
             "Wir verkaufen nur, was wir nicht brauchen. Ich hab mich versteckt.",
         ),
         T::Bestellen => (
             "Was hier niemand macht.",
             vec![
-                reihe("So geht es", vec![Bild(z("knopf", "wunsch"), String::new(), "Bestellen"), Pfeil, t(T::Markttag), Pfeil, taler("")]),
-                reihe("Eigene Fahrt", vec![wort(format!("ab {LOHNT_DEN_WEG} bestellten Ladungen"))]),
+                reihe("Das Dorf zahlt", vec![w(Ware::Kohl, ""), w(Ware::Brennholz, ""), w(Ware::Salz, ""), w(Ware::Tuch, ""), wort("aus eigenem Geld")]),
+                reihe("Du zahlst", vec![w(Ware::Waffen, ""), w(Ware::Stein, ""), w(Ware::Glas, ""), wort("für Wachen und Baustellen, aus der Truhe")]),
+                reihe("Eigene Fahrt", vec![wort(format!("ab {LOHNT_DEN_WEG} Ladungen, die uns fehlen"))]),
                 reihe("Fuhre vom Nachbarn", vec![geh(Seite::Rang(Rang::Dorf)), w(Ware::Stein, regeln::nachbarfuhre::LADUNG[0].1), Pfeil, taler(200), wort(format!("nach {} Tagen", regeln::nachbarfuhre::TAGE))]),
             ],
-            format!("Bestell im Vorrat oder am Markt. Rät Wendelin zum Kauf, schickst du die Bestellung mit dem Haken ab. Am Wagen zahlst du den festen Stückpreis. Ab {LOHNT_DEN_WEG} Ladungen kommt der Händler auch zwischen Markttagen. Die Fuhre vom Nachbarn bezahlst du sofort. Sie kommt vor die Burg. Jede weitere kostet in derselben Jahreszeit mehr."),
+            format!("Was fehlt, sagen wir den Händlern, bevor sie losfahren. Dann haben sie es dabei, zu einem festen Preis. Fehlen uns {LOHNT_DEN_WEG} Ladungen oder mehr, kommt einer am nächsten Tag extra dafür. Im Herbst kaufen die Leute schon für den Winter ein. Die Fuhre vom Nachbarn bezahlst du sofort. Sie kommt vor die Burg. Jede weitere kostet in derselben Jahreszeit mehr."),
             "Ich schrieb „Beeren“. Wer hat den Bären angenommen?",
         ),
         T::Winterkohl => (
@@ -359,7 +371,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             "Ich hab den Brief dreimal gelesen. Er wird davon nicht netter.",
         ),
         T::Haendler(g) => {
-            let bringt = g.bringt().iter().map(|&(x, n)| if n > 0 { w(x, format!("bis {n}")) } else { w(x, "auf Bestellung") }).collect();
+            let bringt = g.bringt().iter().map(|&(x, n)| if n > 0 { w(x, format!("bis {n}")) } else { w(x, "wenn wir es brauchen") }).collect();
             let mut reihen = vec![reihe("Bringt", bringt), reihe("Kauft", g.will().iter().map(|&x| w(x, "")).collect())];
             reihen.push(reihe("Wann", if g == Gast::Kraemer { vec![b(Art::Burg), wort("ans Burgtor, solange es keinen Marktplatz gibt")] } else { vec![b(Art::Marktplatz), t(T::Markttag)] }));
             let text = match g {
@@ -589,13 +601,13 @@ pub(super) const KNOEPFE: Liste = &[
     ("knopf", "buch", "Dieses Buch"),
     ("knopf", "karte", "Ländereien"),
     ("knopf", "boden", "Bodenschau"),
-    ("knopf", "markt", "Markt und Verkaufen"),
+    ("knopf", "markt", "Markt und Truhe"),
     ("knopf", "leute", "Leute"),
     ("knopf", "nachlese", "Was war los?"),
     ("knopf", "anliegen", "Eilt. Da braucht dich jemand"),
     ("knopf", "frage", "Jemand fragt dich etwas"),
     ("knopf", "plausch", "Nur eine Geschichte"),
-    ("knopf", "wunsch", "Eine Bitte oder Bestellung"),
+    ("knopf", "wunsch", "Eine Bitte"),
     ("knopf", "klatsch", "Getuschel, hör zu"),
     ("knopf", "schuerfer", "Schürfer schicken"),
     ("knopf", "karre", "Schwer, oder mit Rädern"),

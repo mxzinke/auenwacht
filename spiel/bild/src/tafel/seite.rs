@@ -58,7 +58,7 @@ impl Tafel {
                 )
                     .hash(h);
                 if let Lage::Fehlt(w) | Lage::WartetBau(w) = welt.lage(id) {
-                    rat::abhilfe(welt, w, 4, 2).map(|r| r.text).hash(h);
+                    rat::abhilfe(welt, w, 2).map(|r| r.text).hash(h);
                 }
             }),
             Wahl::Mensch(id) => stempel(|h| {
@@ -124,23 +124,14 @@ impl Tafel {
         let miene = wendelin::miene(spruch, &faden, welt.nacht(), welt.jahreszeit() == 3);
         let w = self.werk.clone();
         // Nothing slips away under the mouse, unless the click itself asked for it. A mouse left lying there does not silence him.
-        // Beside an open sheet there is no room for the price.
-        let kosten = if let (false, Wunsch::Tu(Befehl::Bestelle(x, n))) = (blatt, &faden.tu) {
-            {
-                let n = bogen::reicht(welt, *x, *n).max(1);
-                Some((*x, n, welt.bestellpreis(*x) * n as i32, welt.taler))
-            }
-        } else {
-            None
-        };
         if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
             self.rede = sagt.map_or(80., |t| 110. + 40. * welt.lehre().is_some() as u8 as f32 + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
             // While he teaches it says how far one is, and how to be done with it.
             let lehre = welt.lehre().filter(|_| sagt.is_some() && !faden.eilt).map(|_| welt.gelernt());
-            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten, lehre).hash(h));
+            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, lehre).hash(h));
             // Beside other words the next step would pass for the answer to them.
             let mit = sagt.is_none_or(|t| t == faden.text);
-            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten, lehre).upcast()));
+            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), lehre).upcast()));
         }
         let g = self.wurzel.get_size();
         self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 264. - self.rede, self.baut || self.aufstieg.is_some());
@@ -462,7 +453,7 @@ impl Tafel {
 }
 impl Werk {
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>, lehre: Option<usize>) -> Gd<HBoxContainer> {
+    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, lehre: Option<usize>) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -484,21 +475,7 @@ impl Werk {
                     if faden.eilt {
                         k.set_modulate(Color::from_rgb(1.25, 0.85, 0.72));
                     }
-                    // How much it would be, and what it will cost.
-                    if let Some((x, n, preis, taler)) = kosten {
-                        weg.add_child(&k);
-                        weg.add_child(&self.posten_still(x, n, 30., false));
-                        let mut p = self.zeile(3);
-                        p.add_child(&self.bild(bild("ware", "taler"), 26., ""));
-                        let mut l = self.text(&format!("−{preis}"), 18, false);
-                        if preis > taler {
-                            l.add_theme_color_override("font_color", SCHLECHT);
-                        }
-                        p.add_child(&l);
-                        weg.add_child(&p);
-                    } else {
-                        weg.add_child(&k);
-                    }
+                    weg.add_child(&k);
                 } else {
                     weg.add_child(&self.bild(bild(faden.was.0, &faden.was.1), px, &faden.text));
                 }
@@ -541,8 +518,6 @@ impl Werk {
     }
     /// The first step out of a shortage, as one button.
     pub(super) fn hilfe(&self, r: &rat::Rat, px: f32) -> Gd<Button> {
-        // Money goes out only with a second click, on the market.
-        let r = &rat::Rat { tu: if let Wunsch::Tu(Befehl::Bestelle(w, n)) = r.tu { Wunsch::Vorschlag(w, n) } else { r.tu.clone() }, ..r.clone() };
         // On a sheet full of heads the dealer's would pass for one of the hands: there the stall stands for him.
         let mut b = if r.was.0 != "gesicht" {
             self.knopf(bild(r.was.0, &r.was.1), px, false, &r.text, r.tu.clone())

@@ -623,9 +623,8 @@ impl INode3D for Spiel {
                 Some(match b.as_str() {
                     "regal" => Blatt::Regal,
                     "karte" => Blatt::Karte,
-                    "markt" => Blatt::Markt,
+                    "markt" | "beutel" => Blatt::Markt,
                     "leute" => Blatt::Leute,
-                    "beutel" => Blatt::Beutel,
                     "jahr" => Blatt::Jahr,
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,

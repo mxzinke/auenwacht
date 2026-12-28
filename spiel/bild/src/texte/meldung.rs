@@ -189,7 +189,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Haendler(n) => gut("knopf", "markt", format!("{n} kommt zum Handel ins Dorf.")),
         Was::HaendlerWeg(_) => None,
         Was::Lohn(n, t) => gut("ware", "taler", format!("{n} zahlt dir {t} Taler.")),
-        Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("Du hast {} für {t} Taler abgegeben.", stueck(*n as u32, *x))),
+        Was::Verkauf(x, n, t) => gut("ware", &s(x.name()), format!("Das Dorf hat {} für {t} Taler verkauft.", stueck(*n as u32, *x))),
         Was::Ernte(x, n) => gut("ware", &s(x.name()), format!("Auf den Feldern kannst du {} ernten.", stueck(*n as u32, *x))),
         Was::Raeuber(n) => schlecht("knopf", "wache", if *n == 1 { "Ein Räuber greift an!".into() } else { format!("{n} Räuber greifen an!") }),
         Was::Leiter(n) => schlecht("knopf", "wache", format!("Eine Gruppe greift mit einer Leiter an. Sie ist {n} Mann stark.")),

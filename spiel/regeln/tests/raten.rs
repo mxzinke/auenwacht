@@ -45,33 +45,6 @@ fn was_zuerst_ausgeht_kommt_zuerst() {
     // In summer nobody asks after firewood.
     assert!(!still(7, 5.).holz_vor_essen());
 }
-/// Of what the purse does not bear nothing is suggested, and what is on order with the same dealer is paid first.
-#[test]
-fn der_beutel_setzt_die_menge() {
-    let mut w = still(7, 13. + 9. / 24.);
-    w.bestellt = [0; WAREN];
-    let preis = w.bestellpreis(Ware::Kohl);
-    w.taler = 3 * preis + preis - 1;
-    assert_eq!(w.bezahlbar(Ware::Kohl), 3);
-    w.bestellt[Ware::Kohl as usize] = 2;
-    assert_eq!(w.bezahlbar(Ware::Kohl), 1);
-    w.taler = 0;
-    assert_eq!(w.bezahlbar(Ware::Kohl), 0);
-}
-/// A house at the end of its strength does not wait four days for a cart.
-#[test]
-fn ein_wagen_kommt_rechtzeitig_oder_nicht() {
-    let mut w = still(7, 13. + 9. / 24.);
-    for x in [Ware::Kohle, Ware::Brennholz] {
-        setze(&mut w, x, 0);
-    }
-    w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (0., 0.));
-    assert!(w.kommt_rechtzeitig(Ware::Brennholz, w.tag() + 4));
-    w.haushalte[0].kalt = 3.;
-    assert!(w.kommt_rechtzeitig(Ware::Brennholz, w.tag() + 1));
-    assert!(!w.kommt_rechtzeitig(Ware::Brennholz, w.tag() + 4));
-    assert!(w.kommt_rechtzeitig(Ware::Waffen, w.tag() + 9), "auf Spieße wartet man");
-}
 /// Three spears ordered are three that nobody has to buy again: not on the wagon, not on the square, not in somebody's arms.
 #[test]
 fn bestellte_waffen_zaehlen_bis_auf_den_turm() {
