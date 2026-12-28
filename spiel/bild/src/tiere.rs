@@ -162,6 +162,9 @@ impl Tier {
         }
         self.umweg.pop()
     }
+    fn ruhetakt(&self) -> f32 {
+        (0.92 + 0.03 * (self.nr % 5) as f32) / self.groesse.sqrt()
+    }
     /// How fast the feet go round while the body turns, metres a second.
     fn schwung(&self) -> f32 {
         // Two legs are close together, four are a body apart.
@@ -546,7 +549,7 @@ impl Tiere {
             } else if t.sorte == Sorte::Kraehe {
                 tempo
             } else {
-                tempo * (0.92 + 0.03 * (t.nr % 5) as f32) / t.groesse.sqrt()
+                tempo * t.ruhetakt()
             };
             t.tritt(welt, feld, zeit);
             t.bewege(takt * dt, zeigt && (t.frisch || feld.regt(t.heim * 5 + t.nr, p, t.sorte.hoch() * t.groesse)));

@@ -125,6 +125,13 @@ impl Tiere {
             return;
         }
         if let Some(z) = t.ziel {
+            // Plant the paws and get up before turning towards the first step.
+            if t.sorte == Sorte::Hund && matches!(t.clip, "sitzen" | "liegen") {
+                self.stelle(t, "stehen");
+                t.v = 0.;
+                t.steif = t.sinkt / t.ruhetakt();
+                return;
+            }
             let d = [z[0] - t.ort[0], z[1] - t.ort[1]];
             let l = d[0].hypot(d[1]);
             let (geh, renn) = t.sorte.tempo();

@@ -148,13 +148,16 @@ impl Tiere {
         // After dark hens and pigs are in already, whoever loads a village at midnight finds none about.
         let zu_haus = schluepft(s) && (self.da || zieht_sich_zurueck(s, Wetter::von(welt)));
         let mut p = if zu_haus { nachtlager(welt, b, s, n) } else { p };
-        // When the litter comes out together, leave a piglet's breadth between them at the foot of the steps.
-        if zu_haus && s == Sorte::Schwein && n >= FERKEL {
-            let [x, z] = b.lokal(b.tuer());
-            let seite = (n - FERKEL) as f32 - 1.;
+        // Sit clear of the last step. Spread the litter out when they come out together.
+        let ferkel = s == Sorte::Schwein && n >= FERKEL;
+        if zu_haus && ferkel || s == Sorte::Katze && abstand(p, b.tuer()) < 1.2 {
+            let [x, z] = b.lokal(if ferkel { b.tuer() } else { p });
+            let seite = if ferkel { (n - FERKEL) as f32 - 1. } else { 0. };
             p = [0.72, 1.15, 1.6]
                 .into_iter()
                 .map(|vor| b.welt([x + seite * 0.78, z + vor]))
+                // In a narrow alley the opposite wall leaves room only beside the stairs.
+                .chain([1.7, -1.7, 2.2, -2.2].into_iter().filter(|_| !ferkel).map(|quer| b.welt([x + quer, z - 0.15])))
                 .find(|&q| !welt.land.nass(q) && !mit_vieh(welt).any(|h| h.id != b.id && h.drin(q, 0.3)))
                 .unwrap_or(p);
         }
