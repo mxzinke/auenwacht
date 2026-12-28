@@ -1,10 +1,12 @@
 //! Roads: the trails that feet have found, laid out in gravel or stone, and the bridges on them.
+mod brueckenbau;
 use crate::Raster;
 use crate::bauen::Nein;
 use crate::bestand::Geteilt;
 use crate::hof::{BEET, PLATZ};
 use crate::land::Land;
 use crate::{Art::*, Bau, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
+pub use brueckenbau::Brueckenfehler;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;

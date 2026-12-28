@@ -283,6 +283,7 @@ impl Spiel {
         // Over a panel the hand holds nothing.
         let frei =
             self.blatt.is_none() && self.bilder.is_none() && self.base().get_viewport().is_some_and(|v| v.gui_get_hovered_control().is_none()) && !t.tafel.auf_leiste(self.maus);
+        let bruecke = self.bruecke_zeigen(t, frei && !zieht);
         let (name, x, y) = match self.modus {
             _ if zieht => ("greifen", 16., 16.),
             _ if !frei && self.gedrueckt.is_none() => ("hand", 3., 3.),
@@ -291,7 +292,8 @@ impl Spiel {
                 _ => ("bauen", 6., 11.),
             },
             Modus::Zug if self.unter.is_some_and(|u| self.entwurf.greifbar([u.x, u.z])) => ("greifen", 16., 16.),
-            Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
+            Modus::Bruecke(_) if matches!(bruecke, tafel::Hand::Strasse(..)) => ("nein", 16., 16.),
+            Modus::Bruecke(_) | Modus::Reihe(_) | Modus::Zug => ("bauen", 6., 11.),
             Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
@@ -321,6 +323,7 @@ impl Spiel {
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
             Modus::Heer => self.heerhand(),
+            Modus::Bruecke(_) => bruecke,
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let hand = ort.map(|o| self.hand(a, o));
@@ -386,7 +389,13 @@ impl Spiel {
             self.ring_ins_bild(&mut t.kamera);
         }
         let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
-        t.tafel.zugleiste(leiste.as_ref());
+        if let Modus::Bruecke(d) = self.modus
+            && self.blatt.is_none()
+        {
+            t.tafel.brueckenleiste(d, self.welt.pflaster_erlaubt());
+        } else {
+            t.tafel.zugleiste(leiste.as_ref());
+        }
         self.heer_zeigen(t);
         if name == self.zeiger {
             return;

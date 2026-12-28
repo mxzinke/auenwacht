@@ -1,6 +1,7 @@
 //! The game itself, by what it does. Its state stands in `lib.rs`.
 pub(crate) mod ablauf;
 pub(crate) mod bauen;
+mod bruecken;
 pub(crate) mod eingabe;
 pub(crate) mod einstellungen;
 pub(crate) mod heerbefehle;
