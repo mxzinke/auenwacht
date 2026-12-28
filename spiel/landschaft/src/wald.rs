@@ -163,6 +163,10 @@ fn mass(ort: [f32; 2], wuchs: f32, adern: &[[f32; 2]]) -> (f32, f32) {
     let k = (0.16 + 0.84 * wuchs) * (0.27 + 0.73 * jung) * (0.58 + 0.42 * karg);
     (k * (0.54 + 0.46 * karg), k)
 }
+/// From the ground to the topmost bough.
+pub fn baumhoehe(b: &Baum) -> f32 {
+    crate::form::HOCH[(b.form as usize).min(crate::form::OBST)] * mass(b.ort, b.wuchs, &[]).1
+}
 /// What still shows of the last tree there, and how far that has rotted away, 0 to 1.
 fn stumpf(b: &Baum) -> Option<(&Baum, f32)> {
     let morsch = |s| (s, ((b.wuchs - 0.27) / (regeln::land::STUMPF_WEG - 0.27)).clamp(0., 1.));
