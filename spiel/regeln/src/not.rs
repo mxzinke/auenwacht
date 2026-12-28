@@ -794,8 +794,8 @@ impl Welt {
         // Where he has tied it (BINDET in bewegung/arbeit.py), and never beyond the fence.
         let b = self.bau(id).unwrap();
         let (s, c) = m.blick.sin_cos();
-        let ort = [0.5, 0.].map(|z| [m.ort[0] + z * s, m.ort[1] + z * c]);
-        let ort = ort.into_iter().find(|&p| b.drin(p, -0.4) && self.karte.frei(p)).unwrap_or(m.ort);
+        let vor = [m.ort[0] + 0.5 * s, m.ort[1] + 0.5 * c];
+        let ort = if b.drin(vor, -0.4) { vor } else { m.ort };
         self.lege_hin(ort, Korn, 1);
         self.dinge.last_mut().unwrap().dreh = m.blick;
         let b = self.bau(id).unwrap();
@@ -884,8 +884,11 @@ impl Welt {
                 p.push_back(Tun::Schau([o[0] + blick.sin(), o[1] + blick.cos()]));
                 p.push_back(Tun::Tu(Haltung::Sicheln, 22. / schritte as f32, Wirkung::Nichts));
                 if k + 1 == schritte {
-                    // Tied where there is room for it, on the stubble behind him.
-                    p.push_back(Tun::Schau([o[0] - blick.sin(), o[1] - blick.cos()]));
+                    // Tied where there is room for it: on the stubble behind him, and at the turn, where the fence is, on the swath before.
+                    let vor = |w: f32| [o[0] + 0.5 * w.sin(), o[1] + 0.5 * w.cos()];
+                    let hinten = blick + std::f32::consts::PI;
+                    let w = if b.drin(vor(hinten), -0.4) { hinten } else { b.dreh - std::f32::consts::FRAC_PI_2 };
+                    p.push_back(Tun::Schau(vor(w)));
                     p.push_back(Tun::Tu(Haltung::Binden, 4., Wirkung::Feld(b.id)));
                 }
             }

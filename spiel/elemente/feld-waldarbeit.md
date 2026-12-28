@@ -17,19 +17,21 @@ Eine neue Handarbeit ist eine Zeile in `ARBEIT` (`arbeit.py`: Dauer, Tempo, Ger�
 
 ## Ansichten
 ```
-saeen     | ring     | uhr 0 7 1; trocken; warte 12; bis jemand Saeen 400; lauf 6; warte 20; nah nochmal 7 60 .3
-graben    | ring     | uhr 0 7 1; trocken; warte 12; bis jemand Graben 400; warte 28; nah nochmal 6 60 .3
-binden    | b1-tag26 | trocken; warte 12; bis jemand Binden 300; warte 60; nah nochmal 5 50 .3
-sicheln   | b1-tag26 | trocken; warte 12; bis jemand Sicheln 300; warte 34; nah nochmal 6 60 .3
-schippen  | winter   | warte 12; bis jemand Fegen 400; warte 42; nah nochmal 6 50 .3
+saeen     | ring     | warte 12; bis jemand Saeen 400; warte 40; nah nochmal 7 60 .35
+graben    | ring     | warte 12; bis jemand Graben 400; warte 28; nah nochmal 6 60 .35
+binden    | b1-tag26 | trocken; warte 12; bis jemand Binden 300; warte 60; nah nochmal 5 230 .5
+sicheln   | b1-tag26 | trocken; warte 12; bis jemand Sicheln 300; warte 34; nah nochmal 6 200 .5
+schippen  | hof      | uhr 3 11 1; trocken; schnee 1 0; warte 12; tu 35 Fegen 60 -5.5 22 60; warte 42; nah 35 5 50 .35
 hueten    | hof      | uhr 1 9 1; trocken; warte 12; lauf 70; warte 30; nah 35 8 40 .35
-dreschen  | winter   | warte 12; bis jemand Dreschen 400; warte 40; nah nochmal 6 60 .35
+dreschen  | winter   | warte 12; bis jemand Dreschen 400; warte 40; nah nochmal 6 200 .5
+scheren   | hof      | uhr 0 22 2; warte 2; lauf 428; bis jemand Scheren 200; warte 50; nah nochmal 4 60 .5
 ```
 
 ## Bewegung
 - Acker: Einmal graben sind fünf Stellen im Abstand von 2 m, einmal jäten drei. Beim Säen geht er 25 m mit 0,78 m/s und wirft mit jedem zweiten Schritt. Die Stoppeln verschwinden hinter dem Gräber, höchstens 1,6 m je Sekunde.
-- Ernte: 22 Sekunden sicheln in zwei bis fünf Schritten, umdrehen, 4 Sekunden binden. Die Garbe bleibt genau dort stehen, wo sie gebunden wurde (`BINDET` 0,5 m, auch in `garbe`).
+- Ernte: 22 Sekunden sicheln in zwei bis fünf Schritten, umdrehen, 4 Sekunden binden. Die Garbe bleibt genau dort stehen, wo sie gebunden wurde (`BINDET` 0,5 m, auch in `garbe`). Am Anfang einer Schwade steht hinter ihm der Zaun, dann bindet er auf der gemähten daneben.
 - Schippen: flach über den Boden schieben, heben, nach links werfen, 3,2 Sekunden. Der Schnee sammelt sich auf dem Blatt und fliegt als Klumpen weg.
+- Zwischen zwei Stellen trägt der Gräber den Spaten in der Hand, das Blatt nach oben.
 - Gejätet wird mit leeren Händen begonnen, erst dann kommt das Kraut.
 - Hirten gehen und stehen mit dem Stab. Zum Streuen und Scheren legen sie ihn weg.
 

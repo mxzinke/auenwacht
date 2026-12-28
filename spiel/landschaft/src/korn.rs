@@ -245,6 +245,10 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
         let hier = b.mahd_bei(m.ort) + 0.35 + 1.1 * (m.seit / 7.).min(1.);
         schnitt = schnitt.max(hier.clamp(von, bis));
     }
+    // Who ties has cut all of it.
+    if w.leute.iter().any(|m| m.haltung == Haltung::Binden && b.drin(m.ort, 0.4)) {
+        schnitt = bis;
+    }
     // Between two steps of the reaper the edge stays where it is.
     if let Some(i) = ist {
         schnitt = schnitt.max(i.schnitt.min(bis));
