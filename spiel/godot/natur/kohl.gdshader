@@ -9,6 +9,8 @@ uniform sampler2D erde : source_color,filter_linear_mipmap_anisotropic,repeat_en
 uniform sampler2D wiese : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 // How round the mounds take the light; the ploughed field is all ridges and clods.
 uniform float erdrund=.25;
+// What share of the bed rises at once behind the spade.
+uniform float kante=.10;
 // Growth, how much is cut, how much is dug.
 instance uniform vec3 stand=vec3(1.,0.,1.);
 varying float fenster;
@@ -19,14 +21,21 @@ void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
     float wurf=INSTANCE_CUSTOM.y;
     vec3 p=VERTEX-fuss;
-    float grab=smoothstep(.0,.10,stand.z-INSTANCE_CUSTOM.x*.9);
+    float grab=smoothstep(.0,kante,stand.z-INSTANCE_CUSTOM.x*(1.-kante));
     if (COLOR.a<.5) {
         p*=vec3(.4+.6*grab,grab,.4+.6*grab);
         p.y-=(1.-grab)*.08;
     } else {
         // One head after the other, but not in a row.
         float da=1.-smoothstep(.0,.08,stand.y*1.08-INSTANCE_CUSTOM.z);
-        float k=stand.x*grab*(.82+.34*wurf)*mix(.22,1.,da);
+        float k=stand.x*grab*(.82+.34*wurf);
+        // The head swells late, and the knife takes it. The wreath of leaves stays, falls flat and fades.
+        if (UV2.x>.5) k*=mix(.45,1.,smoothstep(.40,.95,stand.x))*da;
+        else {
+            p.y*=mix(.35,1.,da);
+            p.xz*=mix(.86,1.,da);
+            COLOR.rgb*=mix(vec3(.80,.66,.42),vec3(1.),da);
+        }
         p*=k;
         p.y+=.06;
         p.xz+=brise(fuss.xz)*.012*sin(TIME*2.3+wurf*6.3)*p.y*8.*k;

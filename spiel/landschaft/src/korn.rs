@@ -14,9 +14,8 @@ use godot::{
 };
 use regeln::{
     Art, Bau, Haltung, Land, Welt, Zufall,
-    bauen::{BAHN, FELD, FURCHE, MAHD, SCHWAD},
+    bauen::{BAHN, FELD, MAHD, SCHWAD},
     land::rauschen,
-    leute::Tun,
 };
 use std::f32::consts::{PI, TAU};
 
@@ -261,7 +260,7 @@ fn puffer(b: &Bau, land: &Land, mitte: Vector3) -> Vec<f32> {
             daten.extend(k.rows[j].to_array());
             daten.push(o.to_array()[j]);
         }
-        daten.extend([s, z.zahl(), z.zahl(), b.furche_bei(p)]);
+        daten.extend([s, z.zahl(), z.zahl(), 0.]);
     }
     daten
 }
@@ -271,7 +270,7 @@ const SCHOLLEN: usize = 3;
 fn auswahl(daten: &[f32], wer: &[usize], form: usize) -> PackedFloat32Array {
     let mut v: Vec<f32> = wer.iter().flat_map(|i| daten[i * 16..][..16].iter().copied()).collect();
     if form == SCHOLLEN {
-        v.chunks_exact_mut(16).for_each(|t| t[12] = t[15] / FURCHE);
+        v.chunks_exact_mut(16).for_each(|t| t[12] /= MAHD);
     }
     PackedFloat32Array::from(v.as_slice())
 }
@@ -283,6 +282,11 @@ fn beete(daten: &[f32]) -> Vec<Vec<usize>> {
     m.into_values().collect()
 }
 
+/// The edge of the stubble goes with the one who digs it in.
+fn umbruch(w: &Welt, b: &Bau, ist: Option<&Stand>) -> f32 {
+    let hier = w.leute.iter().filter(|m| m.haltung == Haltung::Graben && b.drin(m.ort, 0.4)).map(|m| b.mahd_bei(m.ort) + 0.9).fold(b.umbruch(), f32::max);
+    if hier < MAHD { hier.max(ist.map_or(0., |i| i.grube.min(MAHD - 0.1))) } else { MAHD }
+}
 fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     let voll = |wuchs: f32| ((wuchs - 0.24) / 0.76).clamp(0., 1.);
     let jahr = w.jahresgang();
@@ -294,22 +298,11 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     } else {
         0.
     };
+    if stoppeln {
+        return Stand { hoch: ist.map_or(1., |i| i.hoch), gold, schnitt: MAHD + 4., grube: umbruch(w, b, ist) };
+    }
     if b.reif == 0 {
-        let (von, bis) = b.umbruch();
-        // Each of the four places he digs from is a quarter of the round.
-        let mut grube = if von > 0. { von + (von / FURCHE).floor() } else { -1. };
-        for m in w.leute.iter().filter(|m| m.haltung == Haltung::Graben && b.drin(m.ort, 0.4)) {
-            let teil = (bis - von) / 4.;
-            let Some(Tun::Tu(_, dauer, _)) = m.plan.front() else { continue };
-            grube = grube.max((b.furche_bei(m.ort) + teil * ((m.seit / dauer).min(1.) - 0.5)).clamp(von, bis));
-        }
-        if let Some(i) = ist.filter(|_| bis > von) {
-            grube = grube.max(i.grube.min(bis));
-        }
-        if stoppeln {
-            return Stand { hoch: ist.map_or(1., |i| i.hoch), gold, schnitt: MAHD + 4., grube };
-        }
-        return Stand { hoch: voll(b.wuchs), gold, schnitt: -2., grube };
+        return Stand { hoch: voll(b.wuchs), gold, schnitt: -2., grube: umbruch(w, b, ist) };
     }
     // What was there before the first cut, for the rules count the sheaves down in the height.
     let hoch = voll(b.wuchs + (b.ernte() - b.reif) as f32 / 30.);
@@ -325,11 +318,15 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     }
     Stand { hoch, gold, schnitt, grube: -4. }
 }
-/// Never faster than the eye can follow, and never late by more than a few seconds.
-fn naeher(ist: f32, soll: f32, rate: f32, dt: f32) -> f32 {
+/// Never faster than the eye can follow, and never late by more than a few seconds. `eile`: what share of the way it makes in one.
+pub fn naeher(ist: f32, soll: f32, rate: f32, eile: f32, dt: f32) -> f32 {
     let d = soll - ist;
-    let r = rate.max(d.abs() * 0.6) * dt;
+    let r = rate.max(d.abs() * eile) * dt;
     ist + d.clamp(-r, r)
+}
+/// The rules let everything grow at midnight. One sees it come up in the course of the morning, never in a jerk.
+pub fn waechst(ist: f32, soll: f32, dt: f32) -> f32 {
+    naeher(ist, soll, 0.0004, 0.01, dt)
 }
 
 impl Korn {
@@ -350,6 +347,7 @@ impl Korn {
         let mut erde = stoff("kohl", &["blatt", "erde", "wiese"]);
         boden.binde(&mut erde);
         erde.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
+        erde.set_shader_parameter("kante", &0.02f32.to_variant());
         erde.set_shader_parameter("erdrund", &0.75f32.to_variant());
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Korn");
@@ -414,10 +412,10 @@ impl Korn {
                 Stand { hoch: if f.da { ziel.hoch.min(0.1) } else { ziel.hoch }, ..ziel }
             } else {
                 Stand {
-                    hoch: naeher(f.ist.hoch, ziel.hoch, 0.04, dt),
-                    gold: naeher(f.ist.gold, ziel.gold, 0.06, dt),
-                    schnitt: naeher(f.ist.schnitt, ziel.schnitt, 0.7, dt),
-                    grube: naeher(f.ist.grube, ziel.grube, 0.9, dt),
+                    hoch: if ziel.hoch > f.ist.hoch { waechst(f.ist.hoch, ziel.hoch, dt) } else { naeher(f.ist.hoch, ziel.hoch, 0.04, 0.6, dt) },
+                    gold: naeher(f.ist.gold, ziel.gold, 0.06, 0.6, dt),
+                    schnitt: naeher(f.ist.schnitt, ziel.schnitt, 0.7, 0.6, dt),
+                    grube: naeher(f.ist.grube, ziel.grube, 0.9, 0.6, dt).min(f.ist.grube + 1.6 * dt),
                 }
             };
             if !f.da || f.ist != alt {
@@ -425,11 +423,11 @@ impl Korn {
                 let wert = Vector4::new(s.hoch, s.gold, s.schnitt, s.grube).to_variant();
                 let steht = s.hoch > 0.004 && s.schnitt < MAHD + 3.;
                 // The clods share their stoff with the garden: growth, what is cut, what is dug, each from nought to one.
-                let erde = Vector3::new(0., 0., (s.grube / FURCHE).clamp(0., 1.)).to_variant();
+                let erde = Vector3::new(0., 0., (s.grube / MAHD).clamp(0., 1.)).to_variant();
                 let kahl = s.grube > 0. && (s.hoch < 0.6 || s.schnitt > MAHD);
                 for t in &mut f.teile {
                     t.knoten.set_instance_shader_parameter("stand", if t.form == SCHOLLEN { &erde } else { &wert });
-                    t.knoten.set_visible([steht, steht, s.schnitt > -0.5 && s.grube < FURCHE + 0.9, kahl, steht && s.hoch > 0.3][t.form]);
+                    t.knoten.set_visible([steht, steht, s.schnitt > -0.5 && s.grube < MAHD, kahl, steht && s.hoch > 0.3][t.form]);
                 }
             }
             f.da = true;

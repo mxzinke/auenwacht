@@ -18,7 +18,7 @@ void vertex(){
     float schatten=wolkenschatten(fuss.xz)*(1.-.24*nass);
     if (teil==4.) {
         // Stubble shows where the corn has gone, and goes under with the spade.
-        float da=smoothstep(.1,.7,stand.z-s+wurf*.3)*(1.-smoothstep(-.2,.5,stand.w-INSTANCE_CUSTOM.w+wurf*.4));
+        float da=smoothstep(.1,.7,stand.z-s+wurf*.3)*(1.-smoothstep(-.2,.5,stand.w-s+wurf*.4));
         p.y=p.y*da-(1.-da)*.12-smoothstep(.75,1.,fern)*.2;
         VERTEX=fuss+p;
         VERTEX.y-=schnee*.06;

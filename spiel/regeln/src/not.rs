@@ -1,5 +1,5 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
-use crate::bauen::{Art::*, Bau, Betrieb, FURCHE, SPATEN, UMGEGRABEN};
+use crate::bauen::{Art::*, Bau, Betrieb};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Stelle, Tod, Was};
 use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -24,8 +24,6 @@ fn schurlang(tag: u32) -> f32 {
         n => (0.08 * n as f32).min(0.95),
     }
 }
-/// How long the spade stays in one place, four times a round.
-pub const GRABT: f32 = 7.2;
 /// The hours at which strangers arrive; small villages see them twice a day.
 pub const ANKUNFT: [u32; 2] = [8, 15];
 /// From this need on they fall ill, pack, leave; from the last on they die.
@@ -770,10 +768,10 @@ impl Welt {
             }
             self.ertrag(m, id, w, 1);
         } else if b.art == Acker && j < 2 {
-            b.wuchs = (b.wuchs + if b.wuchs < 0.25 { SPATEN } else { 0.015 }).min(1.);
+            b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
             b.umgraben();
         } else if b.art == Acker {
-            b.wuchs = (b.wuchs + SPATEN).min(0.3);
+            b.wuchs = (b.wuchs + 0.05).min(0.3);
             b.umgraben();
         } else {
             b.wuchs = (b.wuchs + 0.005).min(0.95);
@@ -889,24 +887,6 @@ impl Welt {
         if b.art == Weide && b.an.and_then(|id| self.bau(id)).filter(|h| h.fertig()).is_some_and(|h| self.heu_bringen(m, h, p)) {
             return true;
         }
-        if b.art == Acker && b.wuchs < 0.25 {
-            // Up one half of the field and down the other: first the spade, then the same way with the seed. All together as long as
-            // one spot of weeding takes.
-            let (was, von, bis) = if b.wuchs < UMGEGRABEN {
-                let (von, bis) = b.umbruch();
-                (Haltung::Graben, von, bis)
-            } else {
-                let bis = |w: f32| FURCHE * ((w - UMGEGRABEN) / (0.25 - UMGEGRABEN)).min(1.);
-                (Haltung::Saeen, bis(b.wuchs), bis(b.wuchs + SPATEN))
-            };
-            for k in 1..=4 {
-                let (o, blick) = b.furche(von + (bis - von) * (k as f32 - 0.5) / 4.);
-                p.push_back(Tun::Geh(o));
-                p.push_back(Tun::Schau([o[0] + blick.sin(), o[1] + blick.cos()]));
-                p.push_back(Tun::Tu(was, GRABT, if k == 4 { Wirkung::Feld(b.id) } else { Wirkung::Nichts }));
-            }
-            return true;
-        }
         let mass = b.art.plan().mass;
         if b.art == Weide && b.reif == 0 {
             // From sheep to sheep: a look at each, a call, a handful of something good.
@@ -931,7 +911,12 @@ impl Welt {
         if b.reif > 0 {
             p.push_back(Tun::Tu(Haltung::Jaeten, 26., Wirkung::Feld(id)));
         } else if b.art == Acker {
-            p.push_back(Tun::Tu(Haltung::Jaeten, 38., Wirkung::Feld(id)));
+            let was = match b.wuchs {
+                w if w < 0.12 => Haltung::Graben,
+                w if w < 0.25 => Haltung::Saeen,
+                _ => Haltung::Jaeten,
+            };
+            p.push_back(Tun::Tu(was, 38., Wirkung::Feld(id)));
         } else {
             p.push_back(Tun::Tu(Haltung::Stehen, 30., Wirkung::Feld(id)));
         }
@@ -1139,7 +1124,7 @@ impl Welt {
     /// An evening at the tavern.
     pub(crate) fn schankplatz(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind || self.zufall.zahl() > 0.6 && !self.wort_bier(m) {
+        if !(17. ..SPERRSTUNDE).contains(&h) || m.wer == Wer::Kind {
             return false;
         }
         let Some(b) = self.bauten.iter().filter(|b| b.art == Taverne && b.fertig() && b.lager[Bier] > 0).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort)))
@@ -1147,6 +1132,13 @@ impl Welt {
             return false;
         };
         let (id, tuer, mitte) = (b.id, b.tuer(), b.ort);
+        let redet = |x: &Mensch| matches!(x.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Trinken | Haltung::Lachen);
+        // In company nobody goes home after the first mug.
+        let schon = m.haltung == Haltung::Trinken && m.drin.is_none() && abstand(m.ort, tuer) < 9.;
+        let bleibt = redet(m) && abstand(m.ort, tuer) < 9. && self.dorf().any(|x| x.id != m.id && x.drin.is_none() && abstand(x.ort, m.ort) < 1.6 && redet(x));
+        if self.zufall.zahl() > if bleibt || schon { 0.88 } else { 0.6 } && !self.wort_bier(m) {
+            return false;
+        }
         self.tuscheln(m);
         let durstig = self.haushalt(m.haushalt).is_some_and(|h| h.bier < 0.5);
         let zapfen = if durstig { Wirkung::Zapfen(id) } else { Wirkung::Nichts };
@@ -1157,37 +1149,59 @@ impl Welt {
             let w = k as f32 * 0.898;
             [c[0] + 1.25 * w.sin(), c[1] + 1.25 * w.cos()]
         };
-        let kreis = [(3.1, 0.6), (2.5, 2.9), (2.5, -2.9), (5.2, 0.), (4., 3.6), (4., -3.6)]
+        let kreise = [(3.1, 0.6), (2.5, 2.9), (2.5, -2.9), (5.2, 0.), (4., 3.6), (4., -3.6)]
             .into_iter()
             .map(|(a, q)| [tuer[0] + v[0] * a - v[1] * q, tuer[1] + v[1] * a + v[0] * q])
-            .find(|c| (0..7).map(|k| ring(*c, k)).all(|p| self.karte_frei(p) && !self.bauten.iter().any(|b| b.im_garten(p, 0.3))));
+            .filter(|c| (0..7).map(|k| ring(*c, k)).all(|p| self.karte_frei(p) && !self.bauten.iter().any(|b| b.im_garten(p, 0.3))));
+        // Nobody drinks up to the knees in a bush if there is a clear spot.
+        let kreis = kreise.min_by_key(|c| (0..7).filter(|&k| !self.karte.gut(ring(*c, k))).count());
         // As long as it is not freezing the fun is in front of the door.
-        if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 3) {
+        if let (Some(c), true) = (kreis, m.drin != Some(id) && self.jahreszeit() != 3 && (m.id + self.tag()) % 5 < 4) {
             if durstig || abstand(m.ort, tuer) > 9. {
                 // In to the barrel, and out again with a full mug.
                 p.push_back(Tun::Geh(tuer));
                 p.push_back(Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)));
                 p.push_back(Tun::Tu(Haltung::Stehen, 3.5, zapfen));
             }
-            if self.zufall.zahl() < 0.4 {
+            if !bleibt && !schon && self.zufall.zahl() < 0.4 {
                 let platz = self.sitzplatz(m.id, tuer, 8.);
                 if self.setze_hin(platz, 26., p) {
                     return true;
                 }
             }
-            let ort = (0..7).map(|k| ring(c, (m.id + k) % 7)).find(|&o| self.frei_fuer(m.id, o)).unwrap_or_else(|| ring(c, m.id % 7));
+            // Beside somebody who has a mug already, and the one who comes first begins the ring where he likes.
+            let trinkt = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Trinken, ..)));
+            let zecher: Vec<Ort> = self
+                .dorf()
+                .filter(|x| x.id != m.id && (x.drin.is_none() && redet(x) || trinkt(x)))
+                .map(|x| x.plan.iter().find_map(|t| if let Tun::Geh(z) = t { Some(*z) } else { None }).unwrap_or(x.ort))
+                .filter(|x| abstand(*x, c) < 1.6)
+                .collect();
+            let nah = |o: Ort| zecher.iter().map(|z| abstand(*z, o)).fold(f32::MAX, f32::min);
+            let hier = abstand(m.ort, c) < 1.6 && nah(m.ort) < 1.5;
+            let ort = if hier {
+                m.ort
+            } else {
+                let frei = (0..7).map(|k| ring(c, (m.id + k) % 7)).filter(|&o| self.frei_fuer(m.id, o));
+                frei.min_by(|a, b| (!self.karte.gut(*a)).cmp(&!self.karte.gut(*b)).then(nah(*a).total_cmp(&nah(*b)))).unwrap_or_else(|| ring(c, m.id % 7))
+            };
             if abstand(m.ort, ort) > 0.4 {
                 p.push_back(Tun::Geh(ort));
             }
             p.push_back(Tun::Schau(c));
-            let mal = self.zufall.unter(3);
-            for k in 0..3 {
-                p.push_back(match (k + mal) % 3 {
-                    0 => Tun::Tu(Haltung::Trinken, 7., Wirkung::Nichts),
-                    1 => Tun::Tu(Haltung::Reden, 8., Wirkung::Nichts),
-                    _ => Tun::Tu(Haltung::Anstossen, 2.65, Wirkung::Nichts),
-                });
-            }
+            let tu = |h: Haltung, t: f32| Tun::Tu(h, t, Wirkung::Nichts);
+            // A long evening. Whether there is somebody to talk and to drink to shows when it comes to that, see gegenueber.rs.
+            let runde = [
+                tu(Haltung::Trinken, 7.),
+                tu(Haltung::Reden, 7.),
+                tu(Haltung::Anstossen, 2.65),
+                tu(Haltung::Trinken, 5.),
+                tu(Haltung::Stehen, 4.),
+                tu(Haltung::Reden, 6.),
+                tu(Haltung::Lachen, 1.84),
+            ];
+            let mal = self.zufall.unter(runde.len());
+            p.extend(runde.iter().cycle().skip(mal).take(runde.len()).cloned());
             return true;
         }
         if m.drin != Some(id) {

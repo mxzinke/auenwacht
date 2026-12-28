@@ -378,49 +378,34 @@ impl Bau {
             self.garben = 0;
         }
     }
-    /// Up one lane of this breadth and down the next: where one is after so many metres, and which way he looks.
-    fn auf_der_bahn(&self, breit: f32, s: f32) -> (Ort, f32) {
-        let s = s.clamp(0.3, 2. * FELD[0] / breit * BAHN - 0.3);
+    /// The reapers' way through the field, in metres from the first stalk: up one swath and down the next.
+    pub fn mahd(&self, s: f32) -> (Ort, f32) {
+        let s = s.clamp(0.3, MAHD - 0.3);
         let k = (s / BAHN).floor();
         let (rest, hin) = (s - k * BAHN, if k as i32 % 2 == 0 { 1. } else { -1. });
-        (self.welt([(k + 0.5) * breit - FELD[0], hin * (rest - BAHN / 2.)]), self.dreh + if hin > 0. { 0. } else { std::f32::consts::PI })
-    }
-    fn bahn_bei(&self, breit: f32, ort: Ort) -> f32 {
-        let (s, c) = self.dreh.sin_cos();
-        let d = [ort[0] - self.ort[0], ort[1] - self.ort[1]];
-        let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
-        let k = ((x + FELD[0]) / breit).floor().clamp(0., 2. * FELD[0] / breit - 1.);
-        k * BAHN + BAHN / 2. + if k as i32 % 2 == 0 { z } else { -z }
-    }
-    /// The reapers' way through the field, in metres from the first stalk.
-    pub fn mahd(&self, s: f32) -> (Ort, f32) {
-        self.auf_der_bahn(SCHWAD, s)
-    }
-    /// Where on that way a place is.
-    pub fn mahd_bei(&self, ort: Ort) -> f32 {
-        self.bahn_bei(SCHWAD, ort)
-    }
-    /// The way of the spade and of the seed: up one half of the field and down the other.
-    pub fn furche(&self, s: f32) -> (Ort, f32) {
-        self.auf_der_bahn(FELD[0], s)
-    }
-    pub fn furche_bei(&self, ort: Ort) -> f32 {
-        self.bahn_bei(FELD[0], ort)
-    }
-    /// How far along that way the earth is turned, and how far it will be with the next round. After that it is sown.
-    pub fn umbruch(&self) -> (f32, f32) {
-        let bis = |w: f32| FURCHE * ((w - 0.02) / 0.1).clamp(0., 1.);
-        (bis(self.wuchs), bis(self.wuchs + SPATEN))
+        (self.welt([(k + 0.5) * SCHWAD - FELD[0], hin * (rest - BAHN / 2.)]), self.dreh + if hin > 0. { 0. } else { std::f32::consts::PI })
     }
     /// The sheaves of this year. Older saves do not know them, but how low the field is.
     pub fn ernte(&self) -> u16 {
         if self.garben > 0 || self.reif == 0 { self.garben } else { self.reif + (30. * (0.97 - self.wuchs)).max(0.) as u16 }
     }
-    /// How far along the reapers' way the corn has been cut, and how far it will be with the next sheaf.
+    /// Where on that way a place is.
+    pub fn mahd_bei(&self, ort: Ort) -> f32 {
+        let (s, c) = self.dreh.sin_cos();
+        let d = [ort[0] - self.ort[0], ort[1] - self.ort[1]];
+        let (x, z) = (d[0] * c - d[1] * s, d[0] * s + d[1] * c);
+        let k = ((x + FELD[0]) / SCHWAD).floor().clamp(0., 4.);
+        k * BAHN + BAHN / 2. + if k as i32 % 2 == 0 { z } else { -z }
+    }
+    /// How far along that way the corn has been cut, and how far it will be with the next sheaf.
     pub fn schnitt(&self) -> (f32, f32) {
         let ganz = self.ernte().max(1) as f32;
         let ab = ganz - self.reif as f32;
         (ab / ganz * MAHD, (ab + 1.).min(ganz) / ganz * MAHD)
+    }
+    /// How far along that way the stubble is dug in. What comes after is sowing.
+    pub fn umbruch(&self) -> f32 {
+        MAHD * ((self.wuchs - 0.02) / (GEGRABEN - 0.02)).clamp(0., 1.)
     }
     pub fn frei(&self) -> u16 {
         self.raum().saturating_sub(self.lager.summe())
@@ -436,12 +421,8 @@ pub const FELD: [f32; 2] = [5.5, 7.5];
 pub const SCHWAD: f32 = 2.2;
 pub const BAHN: f32 = 2. * FELD[1];
 pub const MAHD: f32 = 5. * BAHN;
-/// All of the way of the spade.
-pub const FURCHE: f32 = 2. * BAHN;
-/// What a round of digging or sowing brings a field on.
-pub(crate) const SPATEN: f32 = 0.05;
-/// Dug from end to end; from here on it is sown.
-pub(crate) const UMGEGRABEN: f32 = 0.119;
+/// The field is dug over and waits for the seed.
+pub const GEGRABEN: f32 = 0.12;
 /// Why a house cannot stand here.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Nein {

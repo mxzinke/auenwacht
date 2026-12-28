@@ -3,6 +3,7 @@
 use crate::{
     boden::{Aenderung, Boden},
     form::{busch, feld, karte, radial},
+    korn::{naeher, waechst},
     netz::Netz,
     stoff,
     wald::ort,
@@ -65,6 +66,9 @@ fn huegel(n: &mut Netz, ecken: usize) {
         n.dreieck(kuppe, ring[2][j + 1], ring[2][j]);
     }
 }
+/// What the knife takes: the head and the leaves around it. The wreath stays in the bed. For the shader.
+const KOPF: Vector2 = Vector2::new(1., 0.);
+const KRANZ: Vector2 = Vector2::ZERO;
 /// A cabbage: a firm round head in a wreath of open leaves.
 fn kohl() -> Netz {
     let mut n = Netz::default();
@@ -81,7 +85,8 @@ fn kohl() -> Netz {
             for s in [-0.5, 0.5] {
                 let p = d * weit * u + y * (hoch * h + 0.02) + quer * s * breit * b;
                 let ton = if innen { 1.18 } else { 0.86 } * (0.74 + 0.4 * (t + 0.46));
-                k = n.punkt(p, (y + d * 0.5 + quer * s).normalized(), Color::from_rgb(ton, ton, ton), Vector2::new(0.375 + s * b * 0.235, 0.375 - t * 0.25));
+                let uv = Vector2::new(0.375 + s * b * 0.235, 0.375 - t * 0.25);
+                k = n.ecke(p, (y + d * 0.5 + quer * s).normalized(), Color::from_rgb(ton, ton, ton), uv, if innen { KOPF } else { KRANZ });
             }
             if t > -0.4 {
                 n.viereck(k - 3, k - 2, k, k - 1);
@@ -95,7 +100,7 @@ fn kohl() -> Netz {
             let (w, h) = (j as f32 / 8. * std::f32::consts::TAU, i as f32 / 3. * 1.75);
             let d = radial(w) * h.sin() + y * h.cos();
             let ton = 0.95 + 0.42 * d.y;
-            let k = n.punkt(mitte + d * r, d, Color::from_rgb(ton, ton * 1.02, ton * 0.96), Vector2::new(0.375 + d.x * 0.09, 0.40 + d.z * 0.09));
+            let k = n.ecke(mitte + d * r, d, Color::from_rgb(ton, ton * 1.02, ton * 0.96), Vector2::new(0.375 + d.x * 0.09, 0.40 + d.z * 0.09), KOPF);
             if i > 0 && j > 0 {
                 n.viereck(k - 10, k - 9, k, k - 1);
             }
@@ -103,18 +108,20 @@ fn kohl() -> Netz {
     }
     n
 }
+/// In the picture of the leaves a place that is leaf all around.
+const BLATTMITTE: Vector2 = Vector2::new(0.332, 0.345);
 /// The same from afar: the wreath as a dish, the head as a cap.
 fn kohl_fern() -> Netz {
     let mut n = Netz::default();
     huegel(&mut n, 5);
-    let uv = Vector2::new(0.332, 0.345);
+    let uv = BLATTMITTE;
     let mitte = n.punkt(Vector3::UP * 0.05, Vector3::UP, Color::from_rgb(0.45, 0.45, 0.45), uv);
-    let kappe = n.punkt(Vector3::UP * 0.32, Vector3::UP, Color::from_rgb(1.12, 1.14, 1.08), uv);
+    let kappe = n.ecke(Vector3::UP * 0.32, Vector3::UP, Color::from_rgb(1.12, 1.14, 1.08), uv, KOPF);
     for j in 0..=6 {
         let d = radial(j as f32 * TAU / 6.);
         let r = if j % 2 == 0 { 0.40 } else { 0.33 };
         let a = n.punkt(d * r + Vector3::UP * 0.15, (Vector3::UP + d * 0.5).normalized(), Color::from_rgb(0.86, 0.86, 0.86), uv);
-        n.punkt(d * 0.155 + Vector3::UP * 0.17, (Vector3::UP * 0.6 + d).normalized(), Color::from_rgb(0.72, 0.73, 0.7), uv);
+        n.ecke(d * 0.155 + Vector3::UP * 0.17, (Vector3::UP * 0.6 + d).normalized(), Color::from_rgb(0.72, 0.73, 0.7), uv, KOPF);
         if j > 0 {
             n.dreieck(mitte, a - 2, a);
             n.dreieck(kappe, a - 1, a + 1);
@@ -127,6 +134,17 @@ fn bohne() -> Netz {
     let mut n = Netz::default();
     let mut w = Zufall(0x51f3 + 17);
     let gruen = Color::from_rgb(0.105, 0.185, 0.036);
+    // The pole. It has the stoff of the leaves, so its brown is reckoned out of their green. Alpha 0: it does not grow.
+    let holz = |hell: f32| Color::from_rgba(0.62 * hell, 0.22 * hell, 0.36 * hell, 0.);
+    for (i, hell) in [1.15, 0.8, 0.6].into_iter().enumerate() {
+        let [a, b] = [i, i + 1].map(|j| radial(j as f32 * TAU / 3.));
+        let oben = Vector3::new(0.03, 1.58, 0.02);
+        let k = n.punkt(a * 0.028, a, holz(hell * 0.8), BLATTMITTE);
+        n.punkt(b * 0.028, b, holz(hell * 0.8), BLATTMITTE);
+        n.punkt(oben + b * 0.019, b, holz(hell), BLATTMITTE);
+        n.punkt(oben + a * 0.019, a, holz(hell), BLATTMITTE);
+        n.viereck(k, k + 1, k + 2, k + 3);
+    }
     for i in 0..6 {
         let t = i as f32 / 5.;
         let d = radial(i as f32 * 2.4);
@@ -262,8 +280,8 @@ impl Beete {
             }
             let ziel = b.map_or(Vector3::ZERO, |b| soll(w, b));
             let alt = x.ist;
-            let hin = |a: f32, b: f32, r: f32| a + (b - a).clamp(-r.max((b - a).abs() * 0.4) * dt, r.max((b - a).abs() * 0.4) * dt);
-            x.ist = Vector3::new(hin(alt.x, ziel.x, if ziel.x < alt.x { 0.3 } else { 0.05 }), hin(alt.y, ziel.y, 0.03), hin(alt.z, ziel.z, 0.12));
+            let hoch = if ziel.x < alt.x { naeher(alt.x, ziel.x, 0.3, 0.4, dt) } else { waechst(alt.x, ziel.x, dt) };
+            x.ist = Vector3::new(hoch, naeher(alt.y, ziel.y, 0.03, 0.4, dt), naeher(alt.z, ziel.z, 0.12, 0.4, dt));
             if x.ist != alt {
                 x.knoten.iter_mut().for_each(|k| k.set_instance_shader_parameter("stand", &x.ist.to_variant()));
             }
