@@ -203,12 +203,16 @@ impl Tier {
             let stufe = self.grund.and_then(|g| g.2).is_some();
             // The small ones take the stepping stones.
             let klein = self.sorte.hoch() < 0.7;
+            // The broad road height fades before the last ring of market stones.
+            let markt = (self.sorte == Sorte::Ochse).then(|| welt.bauten.iter().find(|m| m.art == Art::Marktplatz && m.fertig() && abstand(m.ort, self.ort) < 13.)).flatten();
             b.auf(
                 |p| {
                     if stufe {
                         o.y
                     } else if klein {
                         welt.tritt_hoehe(p)
+                    } else if let Some(m) = markt {
+                        welt.boden_hoehe(p).max(welt.land.y(p) + zimmerei::markttritt(m.lokal(p)))
                     } else {
                         welt.boden_hoehe(p)
                     }
