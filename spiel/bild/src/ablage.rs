@@ -137,7 +137,8 @@ impl Kopf {
             tag: w.tag(),
             kennung: w.kennung,
             zeit: w.zeit,
-            bauten: w.bauten.len(),
+            // A camp counts like the few houses of older villages, so that `begonnen` means the same for both.
+            bauten: w.bauten.len() + if w.gruendung.is_some() { crate::anfangsbauten() - 1 } else { 0 },
         }
     }
     fn zettel(&self, st: Stempel) -> String {

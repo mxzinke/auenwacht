@@ -114,3 +114,24 @@ fn auf_der_verstellten_bank_sitzt_niemand() {
     }
     assert!(frei > 5 && zu > 0, "{frei} open, {zu} shut");
 }
+/// One board is missing, and the one on the roof has stopped a hair before it: it is brought, and the house gets done.
+#[test]
+fn das_letzte_brett_kommt_aufs_dach() {
+    let mut w = crate::Welt::neu(3);
+    w.ohne_vorfaelle = true;
+    // Trees on the plot would call for the rest of the wood in another way.
+    w.land.baeume.retain(|b| crate::abstand(b.ort, [40.2, 3.3]) > 14.);
+    let id = w.stelle_hin(Wohnhaus, [40.2, 3.3], -1.8);
+    let b = w.bau_mut(id).unwrap();
+    b.verbaut = b.preis();
+    b.verbaut[Bretter] -= 1;
+    b.lager = Default::default();
+    b.fortschritt = b.deckel() - 5e-5;
+    assert!(b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)), "{} ist nicht am Dach", b.fortschritt);
+    w.bauten[0].lager[Bretter] += 5;
+    for _ in 0..(0.4 * crate::TAG / crate::SCHRITT) as usize {
+        w.schritt();
+    }
+    let b = w.bau(id).unwrap();
+    assert!(b.fertig(), "steht bei {}, es fehlen {} Bretter", b.fortschritt, b.fehlt(Bretter));
+}

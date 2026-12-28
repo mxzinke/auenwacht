@@ -15,6 +15,10 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
         w.schritt();
         if (w.zeit * 10.).round() as u64 % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
+            // One comes with the forester's hut by itself: who wants to be cold has to send it away.
+            for b in w.bauten.iter().filter(|b| hacker == 0 && b.art == Art::Holzfaeller && !b.abriss).map(|b| b.id).collect::<Vec<_>>() {
+                w.befehl(Befehl::Abriss(b)).unwrap();
+            }
         }
         let neu = (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize;
         gelesen = w.gemeldet;

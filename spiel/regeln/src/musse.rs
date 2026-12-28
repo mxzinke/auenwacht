@@ -63,6 +63,9 @@ impl Welt {
         let daheim = m.drin.is_some() || abstand(self.zuhause(m), m.ort) < 14.;
         // As long as the hamlet builds for its first bread, nobody begins in working hours what takes long.
         let eilt = self.rang < crate::wunsch::Rang::Dorf && self.arbeitszeit();
+        if abends && !nass && self.ans_feuer(m, p) {
+            return true;
+        }
         // How much each of them is in favour at this hour, by age and by weather. Old bones like the sun.
         let mut lust = vec![
             (

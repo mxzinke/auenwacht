@@ -2,7 +2,7 @@
 use crate::zeichen::ton::*;
 use crate::*;
 
-/// So many buildings every village starts with.
+/// So many buildings the oldest villages started with.
 pub(crate) fn anfangsbauten() -> usize {
     static ZAHL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *ZAHL.get_or_init(|| Welt::neu(1).bauten.len())
@@ -127,6 +127,14 @@ impl Spiel {
         // For robbers he interrupts himself, for nothing else.
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
+        }
+        // Every lesson he begins by himself.
+        let lehre = self.welt.lehre();
+        if lehre != self.gelehrt {
+            self.gelehrt = lehre;
+            if lehre.is_some() && !r.eilt {
+                t.tafel.vogt_sagt = Some((Spruch::Rat, 60.));
+            }
         }
         // One evening, one word about the place and one about the clock. That he only offers to whoever waits.
         let abend = self.welt.tag() + (self.welt.stunde() > 12.) as u32;

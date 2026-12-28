@@ -663,7 +663,8 @@ impl Welt {
                     p.push_back(Tun::Renn(o));
                 }
             }
-            if p.is_empty() && self.zu_heiss(m.ort) {
+            // No way round: then at least away from the heat.
+            if self.zu_heiss(m.ort) && !p.iter().any(|t| matches!(t, Tun::Renn(_))) {
                 p.push_back(Tun::Renn(ort));
             }
             p.push_back(Tun::Schau(platz));
