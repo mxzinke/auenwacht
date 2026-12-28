@@ -324,10 +324,10 @@ impl Wirkung {
                 let (gross, dreh, quer) = (0.3 + 0.3 * self.z(), self.z() * 6.28, 0.3 * (self.z() - 0.5));
                 self.flecken.lege(welt, crate::fleck::Stoff::Tropfblut, [p.x + quer * c, p.z - quer * s], [gross; 2], dreh, 0.9);
             }
-            // Hot wine, from the first evening of the market on.
+            // Hot wine, from the first evening of the market on. Beer does not steam because the evening is cold.
             if m.haltung == Haltung::Trinken
                 && lauf % 4 == 0
-                && (winter || welt.feier.as_ref().is_some_and(|f| f.zeit == Some(regeln::festzeit::Festzeit::Weihnacht)))
+                && (welt.jahreszeit() == 3 || welt.feier.as_ref().is_some_and(|f| f.zeit == Some(regeln::festzeit::Festzeit::Weihnacht)))
                 && let Some(k) = leute.kopf(m.id)
             {
                 let (r, hoch) = (0.1 + 0.05 * self.z(), 0.34 + 0.12 * self.z());
