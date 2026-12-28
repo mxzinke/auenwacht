@@ -47,8 +47,7 @@ pub struct Gegend {
 }
 impl Gegend {
     pub fn von(land: &Land) -> Self {
-        let n = weite(land);
-        Self { n, ecke: [-(n as f32) / 2.; 2] }
+        Self { n: land.n(), ecke: land.raster.ecke() }
     }
     pub fn feld(&self, p: [f32; 2]) -> Option<usize> {
         let [i, j] = [0, 1].map(|k| p[k] - self.ecke[k]);
@@ -210,9 +209,12 @@ impl Drop for Karte {
         let baum = godot::classes::Engine::singleton().get_main_loop().and_then(|l| l.try_cast::<godot::classes::SceneTree>().ok());
         if let Some(mut wecker) = baum.map(|mut b| b.create_timer(0.5)) {
             // The clock lets go of it when it rings, or when the game ends before.
-            wecker.connect("timeout", &Callable::from_fn("rest", move |_| {
-                let _ = &rest;
-            }));
+            wecker.connect(
+                "timeout",
+                &Callable::from_fn("rest", move |_| {
+                    let _ = &rest;
+                }),
+            );
         }
     }
 }

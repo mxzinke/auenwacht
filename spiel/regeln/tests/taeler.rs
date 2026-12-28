@@ -38,28 +38,29 @@ fn fehler(saat: u64) -> Vec<String> {
     soll(l.wesen.einfahrt.is_some(), "nach allen Würfen nur ein altes Tal".into());
     soll(wuerfe.len() < 40, format!("{} Würfe", wuerfe.len()));
     // One great piece of ground, flooded from the castle gate over everything one can walk on.
-    let frei: Vec<bool> = (0..N * N).map(|f| w.karte_frei(Land::ort(f))).collect();
-    let mut da = vec![false; N * N];
-    let start = (0..N * N).filter(|&f| frei[f]).min_by(|&a, &b| abstand(Land::ort(a), w.bauten[0].tuer()).total_cmp(&abstand(Land::ort(b), w.bauten[0].tuer()))).unwrap();
-    let mut stapel = vec![start];
+    let frei: Vec<bool> = (0..w.land.felder()).map(|f| w.karte_frei(w.land.ort(f))).collect();
+    let mut da = vec![false; w.land.felder()];
+    let start =
+        (0..w.land.felder()).filter(|&f| frei[f]).min_by(|&a, &b| abstand(w.land.ort(a), w.bauten[0].tuer()).total_cmp(&abstand(w.land.ort(b), w.bauten[0].tuer()))).unwrap();
+    let (n, mut stapel) = (w.land.n(), vec![start]);
     da[start] = true;
     while let Some(f) = stapel.pop() {
-        for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
-            if h < N * N && (h / N == f / N || h % N == f % N) && frei[h] && !da[h] {
+        for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(n), f + n] {
+            if h < w.land.felder() && (h / n == f / n || h % n == f % n) && frei[h] && !da[h] {
                 da[h] = true;
                 stapel.push(h);
             }
         }
     }
-    let hin = |o: Ort, weit: f32| (0..N * N).any(|f| da[f] && abstand(Land::ort(f), o) < weit);
+    let hin = |o: Ort, weit: f32| (0..w.land.felder()).any(|f| da[f] && abstand(w.land.ort(f), o) < weit);
     let ein = l.wesen.einfahrt.unwrap_or_default();
     soll(hin(ein, 1.5), "Straße nicht erreichbar".into());
-    let pass = l.wesen.pass(ein) > 0.9 && (0..N * N).any(|f| da[f] && l.wesen.pass(Land::ort(f)) > 0.8 && Land::ort(f).iter().any(|v| v.abs() > 122.));
+    let pass = l.wesen.pass(ein) > 0.9 && (0..w.land.felder()).any(|f| da[f] && l.wesen.pass(w.land.ort(f)) > 0.8 && w.land.ort(f).iter().any(|v| v.abs() > 122.));
     soll(pass, "die Straße hat keinen Pass bis zum Kartenrand".into());
     soll((5..=8).contains(&l.gebiete.len()), format!("{} Gebiete", l.gebiete.len()));
     soll(l.gebiete.iter().map(|g| &g.name).collect::<HashSet<_>>().len() == l.gebiete.len(), "zwei Gebiete heißen gleich".into());
     for (i, g) in l.gebiete.iter().enumerate() {
-        let felder = (0..N * N).filter(|&f| da[f] && l.gebiet(Land::ort(f)) == i).count();
+        let felder = (0..w.land.felder()).filter(|&f| da[f] && l.gebiet(w.land.ort(f)) == i).count();
         soll(felder > 800 && hin(g.mitte, 9.), format!("{} abgeschnitten, {felder} Felder", g.name));
         soll((g.preis > 0) == (i > 0 && g.lager.is_none()) && g.preis <= 120, format!("{} kostet {}", g.name, g.preis));
         if let Some(o) = g.lager {
@@ -92,7 +93,7 @@ fn fehler(saat: u64) -> Vec<String> {
     }
     // The river is one, from rim to rim, and only the fords lead over it.
     if l.talart() == Talart::Flusstal {
-        let tief = |o: &&[f32; 3]| Land::feld([o[0], o[1]]).is_some() && !l.wesen.furten.iter().any(|f| abstand([(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.], [o[0], o[1]]) < 9.);
+        let tief = |o: &&[f32; 3]| w.land.feld([o[0], o[1]]).is_some() && !l.wesen.furten.iter().any(|f| abstand([(f[0] + f[2]) / 2., (f[1] + f[3]) / 2.], [o[0], o[1]]) < 9.);
         soll(
             l.wesen.fluss.iter().filter(tief).all(|o| l.y([o[0], o[1]]) < -0.6 && !w.karte_frei([o[0], o[1]])),
             format!(
@@ -136,7 +137,7 @@ fn dieselbe_saat_gibt_dasselbe_tal_und_jede_andere_ein_anderes() {
         for (i, a) in v.iter().enumerate() {
             assert_eq!(a.land.talart(), Talart::ALLE[art as usize]);
             for b in &v[i + 1..] {
-                let nass = |w: &Welt| (0..N * N).map(|f| w.land.y(Land::ort(f)) < 0.).collect::<Vec<_>>();
+                let nass = |w: &Welt| (0..w.land.felder()).map(|f| w.land.y(w.land.ort(f)) < 0.).collect::<Vec<_>>();
                 let (x, y) = (nass(a), nass(b));
                 let beide = x.iter().zip(&y).filter(|p| *p.0 && *p.1).count();
                 let eins = x.iter().zip(&y).filter(|p| *p.0 || *p.1).count();
@@ -216,7 +217,7 @@ fn an_einer_furt_endet_keine_mauer() {
             assert_eq!(r, Ok(false), "Saat {saat}, Furt bei {m:?}");
             gefragt += 1;
         }
-        let tief = w.land.wesen.fluss.iter().map(|o| [o[0], o[1]]).filter(|&o| Land::feld(o).is_some()).min_by(|a, b| w.land.y(*a).total_cmp(&w.land.y(*b))).unwrap();
+        let tief = w.land.wesen.fluss.iter().map(|o| [o[0], o[1]]).filter(|&o| w.land.feld(o).is_some()).min_by(|a, b| w.land.y(*a).total_cmp(&w.land.y(*b))).unwrap();
         assert_eq!(w.pruefe_wehr(Art::Mauer, [tief[0] - 1., tief[1]], [tief[0] + 1., tief[1]]), Ok(true));
     }
     assert_eq!(gefragt, 10);

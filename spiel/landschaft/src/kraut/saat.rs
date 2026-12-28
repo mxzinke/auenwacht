@@ -311,7 +311,10 @@ impl Ernte {
             let alle: Vec<_> = (0..zahl * zahl).collect();
             let haende = std::thread::available_parallelism().map_or(2, |k| k.get() / 2).clamp(1, 6);
             std::thread::scope(|s| {
-                let faeden: Vec<_> = alle.chunks(alle.len().div_ceil(haende)).map(|teil| s.spawn(|| teil.iter().map(|&k| (eigen(!k), grund.quadrat(ecke(k), &mut eigen(k)))).collect::<Vec<_>>())).collect();
+                let faeden: Vec<_> = alle
+                    .chunks(alle.len().div_ceil(haende))
+                    .map(|teil| s.spawn(|| teil.iter().map(|&k| (eigen(!k), grund.quadrat(ecke(k), &mut eigen(k)))).collect::<Vec<_>>()))
+                    .collect();
                 faeden.into_iter().for_each(|f| quadrate.extend(f.join().unwrap_or_else(|e| std::panic::resume_unwind(e))));
             });
         }

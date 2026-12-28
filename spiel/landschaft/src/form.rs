@@ -167,7 +167,11 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
             }
             Dichte::Ferner => {
                 let g = so_gross(1.);
-                if k <= BLEIBT { n.wandel(&g, &g, Stelle::Weit, false) } else { n.weicht(&g, Stelle::Weit) }
+                if k <= BLEIBT {
+                    n.wandel(&g, &g, Stelle::Weit, false)
+                } else {
+                    n.weicht(&g, Stelle::Weit)
+                }
                 continue;
             }
         }
@@ -683,7 +687,18 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         let krone = |haltung: usize| {
             let (mut n, mut z) = (Netz::default(), Zufall(0x51f0a9 + (variante * 1532 + art * 18) as u64));
             // The twigs among the leaves come out as those fall, see baum.gdshaderinc.
-            winterkrone(&mut n, if art == OBST { 1 } else { art }, nah.min(1), haltung, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }), weit, land);
+            winterkrone(
+                &mut n,
+                if art == OBST { 1 } else { art },
+                nah.min(1),
+                haltung,
+                fuss,
+                Vector3::new(b, h, r),
+                &mut z,
+                dunkler(holz, if art == 2 { 0.6 } else { 0.62 }),
+                weit,
+                land,
+            );
             n
         };
         if nah == 0 { n.wandel(&krone(1), &krone(0), Stelle::Nah, false) } else { n.dazu(krone(1)) }

@@ -430,7 +430,11 @@ impl Boden {
         }
         let vorrat = welt.adern.iter().map(|a| a.menge);
         if !self.vorrat.iter().copied().eq(vorrat.clone()) {
-            let anders: Kacheln = if self.vorrat.len() != welt.adern.len() { karte::alle(self.n) } else { welt.adern.iter().enumerate().filter(|(i, a)| self.vorrat.get(*i) != Some(&a.menge)).flat_map(|(_, a)| karte::um(self.n, a.ort, 10.)).collect() };
+            let anders: Kacheln = if self.vorrat.len() != welt.adern.len() {
+                karte::alle(self.n)
+            } else {
+                welt.adern.iter().enumerate().filter(|(i, a)| self.vorrat.get(*i) != Some(&a.menge)).flat_map(|(_, a)| karte::um(self.n, a.ort, 10.)).collect()
+            };
             self.vorrat.clear();
             self.vorrat.extend(vorrat);
             self.schuerfe(welt, &anders);
@@ -757,7 +761,10 @@ pub(crate) fn abdunkeln(schatten: &mut Arc<Vec<u8>>, ort: Vector3, radius: f32, 
     let r = radius * M as f32;
     for j in (z - r - 0.5).max(0.) as usize..=((z + r + 1.) as usize).min(b - 1) {
         for i in (x - r - 0.5).max(0.) as usize..=((x + r + 1.) as usize).min(b - 1) {
-            let t: f32 = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)].iter().map(|(u, v)| (1. - ((x - i as f32 - u).powi(2) + (z - j as f32 - v).powi(2)) / (r * r)).max(0.)).sum();
+            let t: f32 = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)]
+                .iter()
+                .map(|(u, v)| (1. - ((x - i as f32 - u).powi(2) + (z - j as f32 - v).powi(2)) / (r * r)).max(0.))
+                .sum();
             let a = &mut schatten[j * b + i];
             *a = (*a).max((t / 4. * kraft * 255.) as u8);
         }

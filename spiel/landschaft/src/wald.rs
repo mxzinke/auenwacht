@@ -1,7 +1,7 @@
 use crate::{
     boden::wildnis,
-    gelaende::draussen,
     form::{FEST, HERBST, LAND, WANDEL, WEIT, WEITAB, WEITER, baum, laub, wurzelfuss},
+    gelaende::draussen,
     netz::Netz,
     obst::Obst,
     stoff,
@@ -632,7 +632,11 @@ impl Wald {
                         anders.push(b.ort);
                     }
                     *a = Da::neu(b);
-                    if b.gefaellt.is_some() { self.gefaellt.insert(i) } else { self.gefaellt.remove(&i) };
+                    if b.gefaellt.is_some() {
+                        self.gefaellt.insert(i)
+                    } else {
+                        self.gefaellt.remove(&i)
+                    };
                     geaendert.insert(i);
                 }
             }

@@ -16,7 +16,7 @@ fn ueber_die_staemme_vor_der_huette_fuehrt_kein_weg() {
         for x in [1.4, 2., 2.6] {
             assert!(!w.karte.sieht(p(x, 5.5), p(x, 2.2)), "turned {k}: across the trunks at {x}");
         }
-        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(Land::ort(f), b.tuer()) < 0.8), "turned {k}: the door is blocked");
+        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(w.land.ort(f), b.tuer()) < 0.8), "turned {k}: the door is blocked");
         assert!(w.karte.sieht(p(-1., 6.), p(-0.4, 3.2)), "turned {k}: no way to the door");
     }
 }
@@ -39,7 +39,7 @@ fn quer_ueber_die_lange_haustreppe_fuehrt_kein_weg() {
         let b = w.bau(id).unwrap();
         let vorn = b.mass()[1] / 2.;
         lang += !w.karte.sieht(b.welt([-3.2, vorn + 0.9]), b.welt([0.8, vorn + 0.9])) as u32;
-        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(Land::ort(f), b.tuer()) < 1.), "turned {k}: the door is blocked");
+        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(w.land.ort(f), b.tuer()) < 1.), "turned {k}: the door is blocked");
         assert!(w.karte.sieht(b.welt([-1.25, vorn + 4.5]), b.welt([-1.25, vorn + 2.4])), "turned {k}: no way to the steps");
     }
     assert_eq!(lang, 24);

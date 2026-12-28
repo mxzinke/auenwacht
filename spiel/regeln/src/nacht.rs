@@ -165,7 +165,7 @@ impl Welt {
     fn dunkle_plaene(&mut self) {
         let wurf = self.zufall.zahl();
         // The whole valley is searched for it, so only when somebody comes.
-        let start = |w: &Self| w.karte.nah(w.versteck_nach(wurf)).map(crate::Land::ort).filter(|&o| !w.drinnen(o)).unwrap_or_else(|| w.eingang());
+        let start = |w: &Self| w.karte.nah_ort(w.versteck_nach(wurf)).filter(|&o| !w.drinnen(o)).unwrap_or_else(|| w.eingang());
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
         if self.vorhaben.is_none()
             && let Some(koepfe) = self.ueberfall_heute(wachen)
@@ -225,9 +225,9 @@ impl Welt {
             let n = r.ceil() as i32;
             for x in -n..=n {
                 for z in -n..=n {
-                    let Some(f) = crate::Land::feld([o[0] + x as f32, o[1] + z as f32]) else { continue };
+                    let Some(f) = self.land.feld([o[0] + x as f32, o[1] + z as f32]) else { continue };
                     if k.kosten[f] > 0 {
-                        let hell = (1. - abstand(o, crate::Land::ort(f)) / r).max(0.);
+                        let hell = (1. - abstand(o, self.land.ort(f)) / r).max(0.);
                         k.kosten[f] = k.kosten[f].saturating_add((hell * 90.) as u8);
                     }
                 }

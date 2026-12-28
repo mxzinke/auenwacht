@@ -199,7 +199,7 @@ impl Welt {
         let platz = wirt.unwrap_or(b.welt([-1.2, 7.4]));
         let w = self.zufall.zwischen(0., 6.28);
         let o = [platz[0] + 2.6 * w.sin(), platz[1] + 2.6 * w.cos()];
-        p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
+        p.push_back(Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)));
         p.push_back(if essen { Tun::Tu(Haltung::Essen, 15., Wirkung::Abendbrot) } else { tu([Haltung::Reden, Haltung::Staunen, Haltung::Stehen][self.zufall.unter(3)], 12.) });
         Some(p)
     }

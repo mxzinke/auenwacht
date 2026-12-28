@@ -100,7 +100,7 @@ fn der_vorschlag_reicht_von_kreuzung_zu_kreuzung() {
     let mut w = Welt::neu(1);
     w.land.pfad.iter_mut().for_each(|p| *p = 0.);
     let mut spur = |p: Ort| {
-        let f = Land::feld(p).unwrap();
+        let f = w.land.feld(p).unwrap();
         for g in [f, f + 1] {
             w.land.pfad[g] = 0.9;
         }
@@ -213,7 +213,7 @@ fn an_der_strasse_steht_etwas_und_nichts_im_weg() {
 #[test]
 fn ueber_den_bach_fuehrt_eine_bruecke() {
     let mut w = (0..12).map(reich).find(|w| w.land.tal == 2).expect("kein Tal mit Bach");
-    let nah = (0..w.land.bach.len()).map(Land::ort).filter(|p| w.land.im_bach(*p) && w.strasse_frei(*p).is_ok());
+    let nah = (0..w.land.bach.len()).map(|f| w.land.ort(f)).filter(|p| w.land.im_bach(*p) && w.strasse_frei(*p).is_ok());
     let tor = w.bauten[0].tuer();
     let mut orte: Vec<Ort> = nah.collect();
     orte.sort_by(|a, b| abstand(*a, tor).total_cmp(&abstand(*b, tor)));

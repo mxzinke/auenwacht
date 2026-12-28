@@ -254,7 +254,7 @@ impl Welt {
             b.welt([x, if z > 0.3 { 2.2 } else { -2.2 }])
         });
         let ziel = fuss.unwrap_or(ort);
-        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) };
+        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah_ort(ziel).unwrap_or(ziel) };
         // No ladder leads that far aside.
         if abstand(frei, ort) < 3.4 { frei } else { ort }
     }

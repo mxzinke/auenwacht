@@ -1,6 +1,6 @@
 //! The lake in winter: where it freezes first, whom it carries, and what people do on it.
 use crate::bauen::Art::*;
-use crate::land::{BURG, Land, N, rauschen};
+use crate::land::{BURG, Land, rauschen};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::{Ort, SCHRITT, TAG, Welt, abstand, wetter};
 use serde::{Deserialize, Serialize};
@@ -63,19 +63,20 @@ impl Land {
     /// By how many centimetres the ice of every field lags behind that of a quiet bay.
     /// It starts at the bank, bays come first, the middle last. Where a brook runs in, or a spring rises, it stays open.
     pub(crate) fn eis_neu(&mut self) {
-        let see: Vec<bool> = (0..N * N).map(|i| self.y(Land::ort(i)) < 0.).collect();
+        let n = self.n();
+        let see: Vec<bool> = (0..self.felder()).map(|i| self.y(self.ort(i)) < 0.).collect();
         let mut weit: Vec<f32> = see.iter().map(|&s| if s { 99. } else { 0. }).collect();
         let mut zieh = |i: usize, vor: [(isize, f32); 4]| {
-            if (1..N - 1).contains(&(i % N)) && (1..N - 1).contains(&(i / N)) {
+            if (1..n - 1).contains(&(i % n)) && (1..n - 1).contains(&(i / n)) {
                 weit[i] = vor.iter().map(|&(d, l)| weit[(i as isize + d) as usize] + l).fold(weit[i], f32::min);
             }
         };
-        let n = N as isize;
-        (0..N * N).for_each(|i| zieh(i, [(-1, 1.), (-n, 1.), (-n - 1, 1.414), (-n + 1, 1.414)]));
-        (0..N * N).rev().for_each(|i| zieh(i, [(1, 1.), (n, 1.), (n + 1, 1.414), (n - 1, 1.414)]));
-        let mut quellen: Vec<Ort> = (0..N * N)
+        let n = n as isize;
+        (0..self.felder()).for_each(|i| zieh(i, [(-1, 1.), (-n, 1.), (-n - 1, 1.414), (-n + 1, 1.414)]));
+        (0..self.felder()).rev().for_each(|i| zieh(i, [(1, 1.), (n, 1.), (n + 1, 1.414), (n - 1, 1.414)]));
+        let mut quellen: Vec<Ort> = (0..self.felder())
             .filter(|&i| see[i] && weit[i] < 1.5 && (-2..=2).any(|a: isize| (-2..=2).any(|b: isize| self.bach.get((i as isize + a * n + b) as usize).is_some_and(|b| *b > 100))))
-            .map(Land::ort)
+            .map(|f| self.ort(f))
             .collect();
         if self.bachlauf > 1 {
             // The bed itself lies below the lake near its mouth: only where it ends does it run in.
@@ -83,39 +84,39 @@ impl Land {
         }
         if quellen.is_empty() && self.wesen.furten.is_empty() {
             // No brook in sight: a spring, on the far side from the castle.
-            quellen.extend((0..N * N).filter(|&i| see[i] && (5. ..7.5).contains(&weit[i])).map(Land::ort).max_by(|a, b| abstand(*a, BURG).total_cmp(&abstand(*b, BURG))));
+            quellen.extend(
+                (0..self.felder()).filter(|&i| see[i] && (5. ..7.5).contains(&weit[i])).map(|f| self.ort(f)).max_by(|a, b| abstand(*a, BURG).total_cmp(&abstand(*b, BURG))),
+            );
         }
         // The small round ponds of a thrown valley would show how the distance is counted.
         let wild = if self.wesen.einfahrt.is_some() { 6.5 } else { 2.4 };
-        self.eis = (0..N * N)
-            .map(|i| {
-                if !see[i] {
-                    return 0.;
-                }
-                let p = Land::ort(i);
-                let ufer = (0..24).filter(|k| {
-                    let (w, r) = (*k as f32 * 0.785, 5. * (1 + k / 8) as f32);
-                    Land::feld([p[0] + r * w.sin(), p[1] + r * w.cos()]).is_none_or(|f| !see[f])
-                });
-                let bucht = stufe(0.25, 0.7, ufer.count() as f32 / 24.);
-                let still = 17.5 * stufe(2.5, 18., weit[i]) * (1.12 - 0.6 * bucht) + wild * (rauschen(p[0] / 8., p[1] / 8., 911) - 0.4);
-                // In a thrown valley the open water frays out, a round hole would look punched.
-                let fransen = if self.wesen.einfahrt.is_some() { 5.5 * (rauschen(p[0] / 4., p[1] / 4., 914) - 0.45) } else { 0. };
-                let strom = fransen + quellen.iter().map(|q| abstand(*q, p)).fold(99., f32::min);
-                // The current over a ford never freezes over, it keeps a ragged tongue open up and down the river.
-                let furt = self.wesen.furten.iter().map(|&f| strom_der_furt(f, p)).fold(99., f32::min) + 7. * (rauschen(p[0] / 5., p[1] / 5., 913) - 0.5);
-                let offen = (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5))).max(1. - stufe(3.5, 9., furt));
-                still.max(0.) + OFFEN * offen
-            })
-            .collect();
+        self.eis = crate::raster::verteilt(self.felder(), |i| {
+            if !see[i] {
+                return 0.;
+            }
+            let p = self.ort(i);
+            let ufer = (0..24).filter(|k| {
+                let (w, r) = (*k as f32 * 0.785, 5. * (1 + k / 8) as f32);
+                self.feld([p[0] + r * w.sin(), p[1] + r * w.cos()]).is_none_or(|f| !see[f])
+            });
+            let bucht = stufe(0.25, 0.7, ufer.count() as f32 / 24.);
+            let still = 17.5 * stufe(2.5, 18., weit[i]) * (1.12 - 0.6 * bucht) + wild * (rauschen(p[0] / 8., p[1] / 8., 911) - 0.4);
+            // In a thrown valley the open water frays out, a round hole would look punched.
+            let fransen = if self.wesen.einfahrt.is_some() { 5.5 * (rauschen(p[0] / 4., p[1] / 4., 914) - 0.45) } else { 0. };
+            let strom = fransen + quellen.iter().map(|q| abstand(*q, p)).fold(99., f32::min);
+            // The current over a ford never freezes over, it keeps a ragged tongue open up and down the river.
+            let furt = self.wesen.furten.iter().map(|&f| strom_der_furt(f, p)).fold(99., f32::min) + 7. * (rauschen(p[0] / 5., p[1] / 5., 913) - 0.5);
+            let offen = (1. - stufe(1.5, if self.bachlauf > 1 { 5.5 } else { 7.5 }, strom + 1.5 * (rauschen(p[0] / 3., p[1] / 3., 912) - 0.5))).max(1. - stufe(3.5, 9., furt));
+            still.max(0.) + OFFEN * offen
+        });
     }
     pub fn eisverzug(&self, p: Ort) -> f32 {
-        let q = [p[0] + N as f32 / 2. - 0.5, p[1] + N as f32 / 2. - 0.5];
+        let q = self.raster.ab_ecke(p).map(|k| k - 0.5);
         let (i, j) = (q[0].floor(), q[1].floor());
         let (a, b) = (q[0] - i, q[1] - j);
         let h = |x: f32, y: f32| {
-            let k = |v: f32| v.clamp(0., N as f32 - 1.) as usize;
-            self.eis.get(k(j + y) * N + k(i + x)).copied().unwrap_or(0.)
+            let k = |v: f32| v.clamp(0., self.n() as f32 - 1.) as usize;
+            self.eis.get(k(j + y) * self.n() + k(i + x)).copied().unwrap_or(0.)
         };
         (h(0., 0.) * (1. - a) + h(1., 0.) * a) * (1. - b) + (h(0., 1.) * (1. - a) + h(1., 1.) * a) * b
     }
@@ -187,7 +188,7 @@ impl Welt {
             if self.eis_haelt(m.ort, 25.) && !self.alarm() || geht && self.eisdicke(m.ort) > 0. {
                 continue;
             }
-            let Some(ufer) = self.karte.nah(m.ort).map(Land::ort) else { continue };
+            let Some(ufer) = self.karte.nah_ort(m.ort) else { continue };
             let weg = self.eisdicke(m.ort) <= 0.;
             if weg && !m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) {
                 continue;
@@ -208,7 +209,8 @@ impl Welt {
         // The bank only changes with the shape of the ground.
         if self.ufer.1.is_empty() || self.ufer.0 != self.land.gestalt {
             let nah = |o: Ort| (o, abstand(o, crate::hof::PLATZ));
-            self.ufer = (self.land.gestalt, (0..N * N).map(|f| nah(Land::ort(f))).filter(|&(o, weit)| weit <= 95. && (0.15..0.9).contains(&self.land.y(o))).collect());
+            self.ufer =
+                (self.land.gestalt, (0..self.land.felder()).map(|f| nah(self.land.ort(f))).filter(|&(o, weit)| weit <= 95. && (0.15..0.9).contains(&self.land.y(o))).collect());
         }
         let ufer: Vec<(Ort, f32)> = self.ufer.1.iter().copied().filter(|u| self.karte.gut(u.0)).collect();
         // Where there was no room and nothing has changed there is none now.

@@ -2,7 +2,7 @@
 use crate::bauen::Art::*;
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Stelle, Tod, Was};
-use crate::{Ort, Ware::*, Welt, abstand, bauen, land::Land};
+use crate::{Ort, Ware::*, Welt, abstand, bauen};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -332,7 +332,7 @@ impl Welt {
     /// Firm ground without a road, a house or a trunk this near.
     fn pfahlgrund(&self, p: Ort, luft: f32) -> bool {
         let l = &self.land;
-        crate::Land::feld(p).is_some()
+        self.land.feld(p).is_some()
             && l.y(p) > 0.2
             && !l.ist_fels(p)
             && !l.nass(p)
@@ -345,7 +345,7 @@ impl Welt {
             for (o, w) in self.pfahlring(b.start) {
                 let (s, c) = w.sin_cos();
                 for q in [-0.7f32, 0., 0.7] {
-                    if let Some(f) = crate::Land::feld([o[0] + q * c, o[1] - q * s]) {
+                    if let Some(f) = self.land.feld([o[0] + q * c, o[1] - q * s]) {
                         wand[f] = true;
                     }
                 }
@@ -1194,7 +1194,7 @@ impl Welt {
         let hin = self.karte.von_hier(self.bauten[0].tuer());
         let nah = |weit: i32| {
             let felder = (-weit..=weit).flat_map(|j| (-weit..=weit).map(move |i| [ort[0] + i as f32, ort[1] + j as f32]));
-            felder.filter_map(Land::feld).filter(|&f| hin[f]).map(Land::ort).min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort)))
+            felder.filter_map(|p| self.land.feld(p)).filter(|&f| hin[f]).map(|f| self.land.ort(f)).min_by(|a, b| abstand(*a, ort).total_cmp(&abstand(*b, ort)))
         };
         // On arrival a few steps more or less do not matter, and a camp keeps its own spot.
         match nah(2).filter(|&p| abstand(p, ort) < 2.4).map(|_| ort).or_else(|| nah(UMWEG)) {

@@ -1,7 +1,7 @@
 //! Where the walls stand, and whether they keep anybody out.
 use super::{Aufgang, DURCH, GANG_Z, Ring, mitte};
-use crate::bauen::{Art, Art::*, wand};
-use crate::land::{Land, N};
+use crate::Raster;
+use crate::bauen::{Art, Art::*};
 use crate::weg::Karte;
 use crate::welt::Was;
 use crate::{Ort, Welt, abstand};
@@ -19,7 +19,7 @@ impl Welt {
             for b in self.bauten.iter().filter(|b| b.haelt()) {
                 let x = b.wehr.as_ref().unwrap();
                 if b.art == Tor || x.pforte {
-                    verbaut(&mut w, Tor, x.a, x.b, b.dreh, true);
+                    self.land.raster.verbaut(&mut w, Tor, x.a, x.b, b.dreh, true);
                 }
             }
         }
@@ -28,7 +28,7 @@ impl Welt {
     pub(crate) fn wehr_waende(&self, w: &mut [bool]) {
         for b in self.bauten.iter().filter(|b| b.haelt()) {
             let x = b.wehr.as_ref().unwrap();
-            verbaut(w, if x.pforte { Tor } else { b.art }, x.a, x.b, b.dreh, false);
+            self.land.raster.verbaut(w, if x.pforte { Tor } else { b.art }, x.a, x.b, b.dreh, false);
         }
     }
     /// After every change of the walls: who is inside, and can everybody still get everywhere?
@@ -46,13 +46,14 @@ impl Welt {
         let w = self.waende_auf(w, true);
         let (mut innen, dicht) = self.haelt_dicht(&w);
         // A house belongs to the side it stands on, and so do its steps and the tub beside the door, although nobody walks there.
-        let mut wehr = vec![false; N * N];
+        let mut wehr = vec![false; self.land.felder()];
         self.wehr_waende(&mut wehr);
         let wehr = self.waende_auf(wehr, true);
-        let mut reihe: Vec<usize> = (0..N * N).filter(|&f| innen[f]).collect();
+        let mut reihe: Vec<usize> = (0..self.land.felder()).filter(|&f| innen[f]).collect();
+        let n = self.land.n();
         while let Some(f) = reihe.pop() {
-            for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(N), f + N] {
-                if h < N * N && (h / N == f / N || h % N == f % N) && haeuser[h] && !wehr[h] && !innen[h] {
+            for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(n), f + n] {
+                if h < self.land.felder() && (h / n == f / n || h % n == f % n) && haeuser[h] && !wehr[h] && !innen[h] {
                     innen[h] = true;
                     reihe.push(h);
                 }
@@ -106,7 +107,7 @@ impl Welt {
         let (b, e) = (self.bauten[0].ort, self.eingang_roh());
         let l = abstand(b, e).max(1.);
         let weiter = (0..200).map(|k| k as f32).map(|k| [e[0] + (e[0] - b[0]) / l * k, e[1] + (e[1] - b[1]) / l * k]);
-        let draussen = |p: &Ort| Land::feld(*p).is_some_and(|f| !innen[f] && !w[f] && self.karte.kosten[f] > 0);
+        let draussen = |p: &Ort| self.land.feld(*p).is_some_and(|f| !innen[f] && !w[f] && self.karte.kosten[f] > 0);
         let vorn: Vec<Ort> = weiter.filter(draussen).collect();
         let Some(&p) = vorn.get(14).or(vorn.last()) else { return (innen, Err(())) };
         // Not some corner behind a hedge: the valley itself lies out there, and a gate leads to it.
@@ -162,36 +163,39 @@ impl Welt {
         h.finish()
     }
 }
-/// Fields under a piece. A gate leaves its passage free unless it is shut.
-/// Is one of these fields no further off than `r` fields either way?
-pub(super) fn nahe(felder: &[bool], r: usize) -> Vec<bool> {
-    let mut quer = vec![false; N * N];
-    for f in (0..N * N).filter(|&f| felder[f]) {
-        let (x, y) = (f % N, f / N);
-        quer[y * N + x.saturating_sub(r)..=y * N + (x + r).min(N - 1)].fill(true);
-    }
-    let mut aus = vec![false; N * N];
-    for y in 0..N {
-        for z in y.saturating_sub(r)..=(y + r).min(N - 1) {
-            for x in 0..N {
-                aus[y * N + x] |= quer[z * N + x];
+impl Raster {
+    /// Is one of these fields no further off than `r` fields either way?
+    pub(super) fn nahe(&self, felder: &[bool], r: usize) -> Vec<bool> {
+        let n = self.n();
+        let mut quer = vec![false; self.felder()];
+        for f in (0..self.felder()).filter(|&f| felder[f]) {
+            let [x, y] = self.xz(f);
+            quer[y * n + x.saturating_sub(r)..=y * n + (x + r).min(n - 1)].fill(true);
+        }
+        let mut aus = vec![false; self.felder()];
+        for y in 0..n {
+            for z in y.saturating_sub(r)..=(y + r).min(n - 1) {
+                for x in 0..n {
+                    aus[y * n + x] |= quer[z * n + x];
+                }
             }
         }
+        aus
     }
-    aus
-}
-pub(super) fn verbaut(felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
-    let (m, l) = (mitte(a, b), abstand(a, b));
-    match art {
-        Eckturm => wand(felder, m, dreh, [2.9, 2.9], 0.15),
-        Tor if !dicht => {
-            let (s, c) = dreh.sin_cos();
-            let weit = (l / 2. + 0.4 - DURCH).max(0.6);
-            for q in [-1., 1.] {
-                let x = q * (DURCH + weit / 2.);
-                wand(felder, [m[0] + x * c, m[1] - x * s], dreh, [weit - 0.3, 1.2], 0.15);
+    /// Fields under a piece. A gate leaves its passage free unless it is shut.
+    pub(super) fn verbaut(&self, felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
+        let (m, l) = (mitte(a, b), abstand(a, b));
+        match art {
+            Eckturm => self.wand(felder, m, dreh, [2.9, 2.9], 0.15),
+            Tor if !dicht => {
+                let (s, c) = dreh.sin_cos();
+                let weit = (l / 2. + 0.4 - DURCH).max(0.6);
+                for q in [-1., 1.] {
+                    let x = q * (DURCH + weit / 2.);
+                    self.wand(felder, [m[0] + x * c, m[1] - x * s], dreh, [weit - 0.3, 1.2], 0.15);
+                }
             }
+            _ => self.wand(felder, m, dreh, [l + 0.4, 1.2], 0.15),
         }
-        _ => wand(felder, m, dreh, [l + 0.4, 1.2], 0.15),
     }
 }

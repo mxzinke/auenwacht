@@ -973,7 +973,7 @@ fn die_spur_folgt_den_fuessen() {
     l.pfad.iter_mut().for_each(|p| *p = 0.);
     let bogen = |k: i32| [k as f32 * 0.5, 6. * (k as f32 * 0.06).sin()];
     for k in -40..=40 {
-        let f = Land::feld(bogen(k)).unwrap();
+        let f = w.land.feld(bogen(k)).unwrap();
         [l.pfad[f], l.pfad[f + 1]] = [0.9; 2];
     }
     w.land = l;

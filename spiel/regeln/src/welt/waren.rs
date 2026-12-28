@@ -1,7 +1,6 @@
 //! Goods: what is there, what is promised, where it goes.
 use super::{Ding, Stelle, Welt};
 use crate::bauen::{Art, Art::*, Bau, Weise};
-use crate::land::Land;
 use crate::leute::{Tun, Wirkung};
 use crate::{Ort, WAREN, Ware, Ware::*, abstand};
 use std::collections::VecDeque;
@@ -172,7 +171,7 @@ impl Welt {
         if gut(&ort) {
             return ort;
         }
-        let nah = self.karte.nah(ort).map_or(ort, Land::ort);
+        let nah = self.karte.nah_ort(ort).unwrap_or(ort);
         // On this side of walls and fences, a few steps up the bank.
         let rings =
             (1..=16).flat_map(|r| (0..16).map(move |k| (r as f32 * 0.5, k as f32 * std::f32::consts::TAU / 16.))).map(|(r, w)| [nah[0] + r * w.sin(), nah[1] + r * w.cos()]);
@@ -236,7 +235,7 @@ fn abgelegtes_liegt_nicht_ineinander() {
 fn unter_keinem_haus_liegt_ware() {
     let mut w = Welt::neu(4);
     let ort = w.bauten.iter().find(|b| b.art == Burg).unwrap().welt([0., 30.]);
-    let ort = w.karte.nah(ort).map(Land::ort).unwrap();
+    let ort = w.karte.nah_ort(ort).unwrap();
     w.lege_hin(ort, Ware::Waffen, 1);
     let id = w.setze(Wohnhaus, ort, 0., None, true);
     w.hof_geaendert();

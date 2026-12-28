@@ -4,10 +4,7 @@ use crate::{
     stoff,
     wald::{ort, satz},
 };
-use godot::{
-    classes::MultiMesh,
-    prelude::*,
-};
+use godot::{classes::MultiMesh, prelude::*};
 use regeln::{Welt, Zufall, natur::Natur};
 use std::collections::BTreeSet;
 
