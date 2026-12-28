@@ -107,7 +107,9 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `einschiessen`, `ausbacken`, `gehen_schieber`, `halten_schieber` | Backofen | 25.12.2026 |
 | `salzen` | Fischer | 25.12.2026 |
 | `jaeten`, `saeen`, `sicheln` | Acker, Garten | 25.12.2026 |
+| `gehen_saat`, `binden` | Acker | 28.12.2026 |
 | `fegen` | Höfe, Markt | 25.12.2026 |
+| `schippen` | Vor der Haustür im Schnee | 28.12.2026 |
 | `schirren`, `schmieren` | Ochse ins Joch, Fett an die Nabe | 26.12.2026 |
 | `weben`, `naehen`, `schustern` | Vor dem Handwerkerhaus | 25.12.2026 |
 | `dreschen`, `gabeln` | Tenne, Misthaufen | 25.12.2026 |

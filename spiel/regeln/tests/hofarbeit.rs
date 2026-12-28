@@ -312,3 +312,40 @@ fn geschoren_wird_im_mai() {
     assert_eq!(wolle.iter().sum::<f32>(), regeln::not::SCHUR as f32, "{wolle:?}");
     assert!(dick[2] > 0.9 && dick[5] < 0.3 && dick[13] > 0.75, "{dick:?}");
 }
+/// Nobody digs or sows a whole field from one spot, and the sheaf lies where it was tied.
+#[test]
+fn feldarbeit_geht_ueber_den_acker() {
+    for (wuchs, reif, was, weit) in [(0.02, 0, Haltung::Graben, 5.), (0.12, 0, Haltung::Saeen, 12.), (0.5, 0, Haltung::Jaeten, 2.), (0.97, 25, Haltung::Binden, 0.)] {
+        let (mut w, _, felder) = hof(trocken(if reif > 0 { 7..9 } else { 0..3 }), 8., 0);
+        for f in felder {
+            let b = w.bau_mut(f).unwrap();
+            (b.wuchs, b.reif, b.garben) = (wuchs, reif, reif);
+        }
+        let (mut orte, mut saet, mut garbe): (Vec<Ort>, f32, Option<Ort>) = (vec![], 0., None);
+        let id = w.leute.iter().find(|m| m.arbeit == Some(felder[0])).unwrap().id;
+        for _ in 0..(200. / SCHRITT) as u32 {
+            w.schritt();
+            let m = w.wer(id).unwrap();
+            if m.saet() {
+                saet += SCHRITT;
+                assert!(w.bau(felder[0]).unwrap().drin(m.ort, 0.3) && m.tempo < 0.9, "{:?} {} {:?} {:?}", m.ort, m.tempo, m.haltung, m.pfad);
+            }
+            if m.haltung == was {
+                orte.push(m.ort);
+            }
+            if m.haltung == Haltung::Binden {
+                garbe = Some([m.ort[0] + 0.5 * m.blick.sin(), m.ort[1] + 0.5 * m.blick.cos()]);
+            } else if let Some(o) = garbe.take() {
+                assert!(
+                    w.dinge.iter().any(|d| d.ware == Ware::Korn && abstand(d.ort, o) < 0.1),
+                    "keine Garbe bei {o:?}: {:?}",
+                    w.dinge.iter().map(|d| (d.ware, d.ort)).collect::<Vec<_>>()
+                );
+            }
+        }
+        let quer = orte.iter().map(|o| abstand(*o, orte[0])).fold(0., f32::max);
+        assert!(!orte.is_empty() && quer >= weit, "{was:?}: nur {quer} m");
+        assert!(saet > 15. || was != Haltung::Saeen, "sät nur {saet} s im Gehen");
+        w.bilanz().unwrap();
+    }
+}

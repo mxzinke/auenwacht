@@ -1,5 +1,5 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
-use crate::bauen::{Art::*, Bau, Betrieb, GEGRABEN, MAHD};
+use crate::bauen::{Art::*, BAHN, Bau, Betrieb, GEGRABEN, MAHD};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Stelle, Tod, Was};
 use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -797,6 +797,7 @@ impl Welt {
         let ort = [0.5, 0.].map(|z| [m.ort[0] + z * s, m.ort[1] + z * c]);
         let ort = ort.into_iter().find(|&p| b.drin(p, -0.4) && self.karte.frei(p)).unwrap_or(m.ort);
         self.lege_hin(ort, Korn, 1);
+        self.dinge.last_mut().unwrap().dreh = m.blick;
         let b = self.bau(id).unwrap();
         let mut da: Vec<_> = self.dinge.iter().filter(|d| d.ware == Korn && d.menge > d.verplant && b.drin(d.ort, 0.)).map(|d| (d.id, d.ort)).collect();
         if !feierabend && da.len() < 5 {
@@ -933,16 +934,21 @@ impl Welt {
             w if w < 0.25 => (Haltung::Saeen, MAHD * ((w - GEGRABEN) / 0.15).max(0.), 10, 2.5),
             _ => (Haltung::Jaeten, self.zufall.zwischen(0.3, MAHD - 5.), 3, 1.6),
         };
-        let start = b.mahd(von);
+        // Round to the next swath before the fence.
+        let mahd = |k: i32| {
+            let s = (von + weit * k as f32).min(MAHD - 1.);
+            b.mahd((s / BAHN).floor() * BAHN + (s % BAHN).clamp(1.3, BAHN - 1.3))
+        };
+        let start = mahd(0);
         p.extend([Tun::Geh(start.0), vor(start)]);
         if was == Haltung::Saeen {
             p.push_back(Tun::Tu(was, 2.07, Wirkung::Nichts));
-            p.extend((1..=n).map(|k| Tun::Geh(b.mahd(von + weit * k as f32).0)));
+            p.extend((1..=n).map(|k| Tun::Geh(mahd(k).0)));
             p.push_back(Tun::Tu(was, 4.14, Wirkung::Feld(b.id)));
             return;
         }
         for k in 0..n {
-            let hier = b.mahd(von + weit * k as f32);
+            let hier = mahd(k);
             if k > 0 {
                 p.extend([Tun::Geh(hier.0), vor(hier)]);
             }

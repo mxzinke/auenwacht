@@ -172,6 +172,13 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             clip = mit;
         }
     }
+    // From one hole to the next the spade stays in the hand, its blade up.
+    if zuletzt == "spaten" && last.is_none() && matches!(m.plan.iter().find(|t| !matches!(t, Tun::Geh(_) | Tun::Schau(_))), Some(Tun::Tu(Haltung::Graben, ..))) {
+        let mit = [("_gehen", "gehen_stab"), ("_stehen", "wache_stehen_tag"), ("_stehen_2", "wache_stehen_tag")];
+        if let Some((_, mit)) = mit.iter().find(|x| clip.strip_prefix(art) == Some(x.0)) {
+            (clip, haelt) = (format!("{art}_{mit}"), "spaten");
+        }
+    }
     if u.schippt && clip.ends_with("_fegen") {
         (clip, haelt) = (format!("{art}_schippen"), "schneeschippe");
     }

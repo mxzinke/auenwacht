@@ -86,7 +86,7 @@ def anschluss(f, name):
         "schmieren": -1.2,
         "naehen": -1.3,
         "gabeln": -1.92,
-        "schippen": -1.92,
+        "schippen": -2.7,
         "abfuellen": 0.8,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
@@ -129,6 +129,9 @@ def anschluss(f, name):
         "pflastern": HAMMER,
     }.get(name, winkel)
     drehung = rx(winkel) @ basis.T
+    if name == "schippen":
+        # The fist lies round the shaft in line with the forearm.
+        drehung = ry(0.75) @ drehung
     if name in ESSEN:
         drehung = ry(pi) @ ry(-0.37) @ basis.T
     if not geraet:

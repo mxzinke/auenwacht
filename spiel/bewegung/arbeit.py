@@ -58,7 +58,7 @@ ARBEIT = {
 # Between the hands on the flail and on the fork, the length of the staff to its strap, and when the straw leaves the tines.
 FLEGEL = 0.24, 1.22
 GABEL = 0.36, 1.92
-SCHIPPE = 0.38, 1.62
+SCHIPPE = 0.34, 1.62
 # The sheaf stands so far before the one who ties it. Also in regeln/src/not.rs.
 BINDET = 0.5
 ZANGE = {"schmieden", "gluehen", "halten_zange", "abschrecken"}
@@ -126,12 +126,12 @@ def schippe(t):
     schub = kurve(t, (0, 0.1), (0.25, 0), (0.95, 1), (1.9, 1), (3.2, 0.1))
     hoch = kurve(t, (0, 0.06), (0.25, 0), (0.95, 0), (1.55, 1), (1.72, 0.94), (2.5, 0.3), (3.2, 0.06))
     wurf = kurve(t, (0, 0), (1.15, 0), (1.62, 1), (1.85, 1), (2.7, 0), (3.2, 0))
-    ort = np.array([-0.25 + 0.06 * wurf, 0.74 + 0.18 * hoch, -0.03 + 0.17 * schub - 0.02 * hoch])
-    spitze = np.array([0.08 + 0.55 * wurf, 0.02 + 0.52 * hoch, 0.9 + 0.3 * schub - 0.14 * wurf])
+    ort = np.array([-0.27 + 0.02 * wurf, 0.72 + 0.1 * hoch, -0.02 + 0.14 * schub])
+    spitze = np.array([0.08 + 0.55 * wurf, 0.02 + 0.44 * hoch, 0.92 + 0.3 * schub - 0.14 * wurf])
     achse = einheit(spitze - ort)
     quer = einheit(np.cross(achse, Y))
     r = np.column_stack((quer, achse, np.cross(quer, achse)))
-    return ort, r @ ry(-0.7 * wurf * weich((t - 1.35) / 0.3)), schub, hoch, wurf
+    return ort, r @ ry(-0.45 * wurf * weich((t - 1.35) / 0.3)), schub, hoch, wurf
 
 
 def arbeit(f, name, t, u, m, hand):
