@@ -64,6 +64,10 @@ impl Tafel {
                     rat::abhilfe(welt, w, 2).map(|r| r.text).hash(h);
                 }
             }),
+            Wahl::Zelt(id) => stempel(|h| {
+                (6, id).hash(h);
+                welt.dorf().filter(|m| m.haushalt == id && m.tot.is_none()).for_each(|m| m.id.hash(h));
+            }),
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
                 klatschstempel(welt, h);
@@ -98,6 +102,7 @@ impl Tafel {
         let baue = || {
             let (name, innen): (String, Gd<Control>) = match s.wahl {
                 Wahl::Bau(id) => (texte::bauname(welt.bau(id)?).into(), w.bautafel(welt, id, s)?.upcast()),
+                Wahl::Zelt(id) => (format!("Familie {}", welt.haushalt(id)?.name), w.zeltfamilie(welt, id).upcast()),
                 Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
                 Wahl::Ader(i) => (welt.adern[i].was.name().into(), w.adertafel(welt, i).upcast()),
                 Wahl::Gebiet(i) => (landtafel::gebietsname(welt, i).into(), w.gebietstafel(welt, i).upcast()),

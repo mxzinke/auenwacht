@@ -7,6 +7,7 @@ use regeln::welt::Stelle;
 pub(super) const HAUFENFELD: f32 = 48.;
 /// All loads of one good are drawn in one go.
 pub struct Waren {
+    stapel: Vec<(Transform3D, Aabb, Ware, u16)>,
     /// By goods and square of the valley, with the numbers it was last given: what is out of sight is not drawn, and what is far off gets by with fewer corners.
     haufen: HashMap<(usize, i32, i32), (Gd<MultiMeshInstance3D>, Vec<f32>)>,
     wurzel: Gd<Node3D>,
@@ -106,7 +107,7 @@ pub fn holzdick(holz: u8) -> f32 {
 }
 impl Waren {
     pub(super) fn neu(wurzel: &mut Gd<Node3D>) -> Self {
-        Self { haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new(), planen: None, zeit: 0. }
+        Self { stapel: vec![], haufen: HashMap::new(), wurzel: wurzel.clone(), stand: 0, faecher: HashMap::new(), planen: None, zeit: 0. }
     }
     /// It takes a moment until all is covered, one pile after the other.
     pub(super) fn deckt(&mut self, nass: bool, zeit: f64, dt: f32) {
@@ -179,6 +180,7 @@ impl Waren {
             return;
         }
         self.stand = neu;
+        self.stapel.clear();
         let mut orte: Vec<Vec<(Transform3D, bool)>> = vec![vec![]; PLANE + 1];
         // Trunks that remember their tree: which one, and what it was.
         let mut hoelzer: Vec<(usize, u8)> = vec![];
@@ -307,6 +309,7 @@ impl Waren {
                         }
                         orte[w as usize].push((t, (offen || !innen) && !bedeckt));
                     }
+                    self.merke(w, &orte[w as usize][ab..], rest.min(je) as u16);
                     if let Some(k) = kasten {
                         let haufen: Vec<_> = orte[w as usize][ab..].iter().map(|o| (o.0, k)).collect();
                         let blick = boden.basis * Basis::from_axis_angle(Vector3::UP, blick);
@@ -324,6 +327,7 @@ impl Waren {
                 .iter()
                 .filter(|b| b.fertig() && matches!(b.art, Art::Salzerei | Art::Braukeller | Art::Schmiede) && b.drin(d.ort, -0.1))
                 .find_map(|b| haeuser.get(&b.id));
+            let ab = orte[d.ware as usize].len();
             for i in 0..(d.menge.saturating_sub(weg) as usize).min(6) {
                 let boden = lage(d.ort, dach.map_or_else(|| welt.boden_hoehe(d.ort), |h| h.lage.origin.y), d.dreh);
                 if d.hoch > 0. {
@@ -359,20 +363,25 @@ impl Waren {
                 }
                 orte[d.ware as usize].push((boden * in_reihe(d.ware, i), dach.is_none()));
             }
+            self.merke(d.ware, &orte[d.ware as usize][ab..], d.menge.saturating_sub(weg));
         }
         for (w, o, n) in hort {
+            let ab = orte[w as usize].len();
             for i in 0..(n as usize).min(6) {
                 orte[w as usize].push((lage(o, welt.land.y(o), o[0] * 3.) * in_reihe(w, i), true));
             }
+            self.merke(w, &orte[w as usize][ab..], n);
         }
         if let Some((ort, w, n)) = auftrag {
             let dreh = welt.bauten[0].dreh;
             for k in 0..n.div_ceil(6) {
                 let x = (k as f32 % 3. - 1.) * if w == Ware::Stamm { 2.7 } else { 1.5 };
                 let o = [ort[0] + x * dreh.cos() - (k / 3) as f32 * 1.4 * dreh.sin(), ort[1] - x * dreh.sin() - (k / 3) as f32 * 1.4 * dreh.cos()];
+                let ab = orte[w as usize].len();
                 for i in 0..(n - 6 * k).min(6) {
                     orte[w as usize].push((lage(o, welt.land.y(o), dreh) * in_reihe(w, i), true));
                 }
+                self.merke(w, &orte[w as usize][ab..], (n - 6 * k).min(6) as u16);
             }
         }
         let mut felder: HashMap<(usize, i32, i32), Vec<(usize, Transform3D, bool)>> = HashMap::new();
@@ -673,6 +682,26 @@ mod proben {
             let m = mitten(&(0..6).map(|i| in_reihe(w, i)).collect::<Vec<_>>(), Aabb::new(Vector3::ZERO, Vector3::ZERO));
             for i in 1..6 {
                 assert!(m[..i].iter().all(|b| m[i].distance_to(*b) > 0.09), "{w:?} {i}");
+            }
+        }
+    }
+}
+
+impl Waren {
+    fn merke(&mut self, w: Ware, orte: &[(Transform3D, bool)], n: u16) {
+        if orte.is_empty() {
+            return;
+        }
+        let Some(mesh) = geraet(warenbild(w)) else { return };
+        let k = mesh.get_aabb();
+        for &(t, _) in orte {
+            self.stapel.push((t, k, w, n));
+        }
+    }
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl) {
+        for &(t, k, w, n) in &self.stapel {
+            if r.nah(t.origin, 4.) {
+                r.kasten(t, k, || crate::benennen::ware(w, n))
             }
         }
     }

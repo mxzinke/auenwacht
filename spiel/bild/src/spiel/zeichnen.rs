@@ -313,10 +313,27 @@ impl Spiel {
         };
         // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
         let maus = std::mem::replace(&mut self.zuletzt, self.maus);
-        if name != "hand" || self.blatt.is_some() || self.modus == Modus::Heer {
+        let ruhig = frei
+            && self.modus == Modus::Schau
+            && !self.rechts
+            && !zieht
+            && !self.auf_strecke()
+            && !Input::singleton().is_mouse_button_pressed(MouseButton::MIDDLE)
+            && benennen::steht(&t.kamera);
+        if !ruhig {
+            self.hinweis = Default::default();
+        }
+        if !ruhig && (name != "hand" || self.blatt.is_some() || self.modus == Modus::Heer || self.modus == Modus::Schau) {
             (self.ueber, self.ueber_wem) = (None, None);
         } else if maus != self.maus || self.bildzahl % 6 == 0 {
-            (self.ueber, self.ueber_wem) = match self.treffer(t) {
+            let wahl = if ruhig {
+                let (wahl, name) = self.benannt(t);
+                self.hinweis.ruht(self.maus, self.uhr, name);
+                wahl
+            } else {
+                self.treffer(t)
+            };
+            (self.ueber, self.ueber_wem) = match wahl {
                 Wahl::Bau(b) => (Some(b), None),
                 Wahl::Mensch(m) => (None, Some(m)),
                 _ => (None, None),
@@ -384,6 +401,7 @@ impl Spiel {
             },
             Modus::Schau => match self.umsetzbar() {
                 Some((m, b, voll)) => tafel::Hand::Umsetzen(m, b, voll),
+                None if self.hinweis.wartet() => self.hinweis.hand(self.uhr).unwrap_or_default(),
                 None => self.tut_gerade(),
             },
             _ => tafel::Hand::Leer,

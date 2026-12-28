@@ -58,6 +58,7 @@ pub struct Wald {
     /// Tree and shadow, and the form and detail they show.
     setzlinge: Vec<([Gd<MeshInstance3D>; 2], (usize, usize))>,
     stumpf: Gd<MultiMesh>,
+    schnitte: Vec<(Vector3, f32, f32)>,
     adern: Vec<[f32; 2]>,
 }
 /// The trees of the wood and behind them those of the gardens, by one number. A wide land has thousands: nobody writes them down anew
@@ -406,6 +407,7 @@ impl Wald {
             holz,
             berge,
             stumpf,
+            schnitte: vec![],
             felder: BTreeMap::new(),
             laubschatten,
             formen: HashMap::new(),
@@ -548,12 +550,14 @@ impl Wald {
         (ort(land, b.ort) + (m * Vector3::new(r, k, r)).rotated(Vector3::UP, b.dreh), dick * r)
     }
     fn stuempfe(&mut self, land: &Land) {
+        self.schnitte.clear();
         let mut j = 0;
         for (b, morsch) in land.baeume.iter().filter_map(stumpf) {
             let mut t = self.stumpf_lage(land, b);
             // Rotten through it settles into the ground.
             t.origin.y -= (SCHNITT + 0.1) * t.basis.col_b().y * morsch;
             self.stumpf.set_instance_transform(j, t);
+            self.schnitte.push((t.origin, 0.37 * t.basis.col_a().length(), SCHNITT * t.basis.col_b().y));
             // The bark of the tree that stood there.
             self.stumpf.set_instance_color(
                 j,
@@ -864,5 +868,33 @@ mod tests {
             alt = entastet(&b);
         }
         assert_eq!(alt, 1.);
+    }
+}
+
+impl Wald {
+    /// Use the stands as drawn, including the birches at the shore and the trees behind the houses.
+    pub(super) fn baeume_am_strahl(&self, land: &Land, nah: &impl Fn([f32; 2], f32) -> bool, zeig: &mut impl FnMut(Vector3, crate::Bewuchs, f32, f32)) {
+        for &(p, r, h) in &self.schnitte {
+            if nah([p.x, p.z], 1.) {
+                zeig(p, crate::Bewuchs::Stumpf, r, h);
+            }
+        }
+        for f in self.felder.values().filter(|f| nah([f.mitte.x, f.mitte.z], GRUPPE * FELD as f32 * 0.72 + 5.)) {
+            for g in f.gruppen.values().filter(|g| nah([g.mitte.x, g.mitte.z], GRUPPE * 0.72 + 5.)) {
+                let art = g.form / 3;
+                let form = if g.form >= TOT { 2 } else { art };
+                for &i in &g.nummern {
+                    let b = &self.stand[i];
+                    if b.gefaellt.is_some() || !nah(b.ort, 5.) {
+                        continue;
+                    }
+                    let (r, k) = mass(b.ort, b.wuchs, &self.adern);
+                    let h = crate::form::HOCH[form] * k * [1., 0.91, 1.08][g.form % 3];
+                    let breit = crate::form::BREIT[form] * r * [1., 1.13, 0.94][g.form % 3];
+                    let was = if g.form >= TOT { crate::Bewuchs::Duerr } else { crate::Bewuchs::Baum(art, b.wuchs > regeln::land::REIF) };
+                    zeig(ort(land, b.ort), was, breit, h);
+                }
+            }
+        }
     }
 }

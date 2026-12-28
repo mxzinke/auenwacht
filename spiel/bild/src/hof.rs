@@ -14,6 +14,9 @@ use zimmerei::{Netz, Spur, Zier, spur, ziere};
 pub const FERN: f32 = 38.;
 
 struct Hof {
+    mitte: Vector3,
+    radius: f32,
+    dinge: Vec<crate::benennen::Hofteil>,
     knoten: Gd<Node3D>,
     stand: u64,
     /// The traces of the residents that went into this yard.
@@ -101,6 +104,7 @@ fn rechne(haufen: Vec<Haufen>) -> Gerechnet {
 }
 /// A yard on the way: worked out beside the game, then handed to Godot piece by piece.
 struct Kommt {
+    dinge: Vec<crate::benennen::Hofteil>,
     her: mpsc::Receiver<Gerechnet>,
     da: Option<Gerechnet>,
     einsatz: Einsaetze,
@@ -132,7 +136,7 @@ pub struct Hoefe {
     /// Seconds until the paved fields are counted again: in a wide land there are a million to ask.
     zaehlt: f32,
 }
-fn zier(z: Zeug) -> Zier {
+pub(crate) fn zier(z: Zeug) -> Zier {
     match z {
         Zeug::Brunnen => Zier::Brunnen,
         Zeug::Flechtzaun => Zier::Flechtfeld,
@@ -418,7 +422,9 @@ impl Hoefe {
             let lampen = k.lichter.into_iter().map(|p| crate::formen::laterne(&mut knoten, p, p, 7.5)).collect();
             let dampf = k.dampf.iter().map(|p| haeuser.qualm(&mut knoten, Qualm::Mist, p.to_array())).collect();
             self.wurzel.add_child(&knoten);
-            self.alle.insert(id, Hof { knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
+            let mitte = k.null.origin;
+            let radius = k.dinge.iter().map(|d| d.reichweite(mitte)).fold(0., f32::max);
+            self.alle.insert(id, Hof { mitte, radius, dinge: k.dinge, knoten, stand: k.stand, spur: k.spur, lampen, netze, licht: -1., steht, von, puppen, dampf });
         }
     }
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
@@ -445,6 +451,7 @@ impl Hoefe {
             let zurueck = null.affine_inverse();
             let (mut dinge, mut lichter, mut haengt, mut eigen, mut puppen) = (vec![], vec![], vec![], vec![], vec![]);
             let mut dampf = vec![];
+            let mut teile = Vec::with_capacity(v.len());
             // Where two lengths of fence meet stands one post, not two.
             let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
@@ -472,6 +479,7 @@ impl Hoefe {
                     // Two stacks side by side are never the same.
                     None => self.stueck(z, b.saat + if s.was == Zeug::Heuhaufen { i as u64 } else { i as u64 / 3 }),
                 };
+                teile.push(crate::benennen::Hofteil::neu(s.was, null * t, &bau));
                 let folge = (i as f32 / von as f32, (i + 1) as f32 / von as f32);
                 if matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun) {
                     for r in [-1., 1.] {
@@ -521,12 +529,13 @@ impl Hoefe {
                 let bau = self.rest(s, b.saat);
                 // The yard hangs on the ground at its middle, the house a little above.
                 let t = zurueck * haeuser.alle[&b.id].lage * t;
+                teile.push(crate::benennen::Hofteil::spur(s, null * t, &bau));
                 dinge.push((bau, t, (0.5, 0.95)));
             }
             eigen.insert(0, Haufen { dinge, wo: Transform3D::IDENTITY, grenze: FERN });
             let (hin, her) = mpsc::channel();
             FAEDEN.with(|f| f.los(move || drop(hin.send(rechne(eigen)))));
-            self.kommt.insert(b.id, Kommt { her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter, dampf, haengt, puppen });
+            self.kommt.insert(b.id, Kommt { dinge: teile, her, da: None, einsatz: Einsaetze::default(), stand: neu, spur: abdruck, null, lichter, dampf, haengt, puppen });
         }
         if anfang {
             self.nimm(welt, haeuser, true);
@@ -534,5 +543,21 @@ impl Hoefe {
     }
     fn rest(&mut self, s: Spur, saat: u64) -> Arc<zimmerei::Bau> {
         self.spuren.entry((s, saat % 3)).or_insert_with(|| Arc::new(spur(s, saat % 3))).clone()
+    }
+}
+
+impl Hoefe {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl, w: &Welt) {
+        for (id, h) in &self.alle {
+            if !r.nah(h.mitte, h.radius) {
+                continue;
+            }
+            for (i, s) in h.dinge.iter().enumerate() {
+                if !s.sichtbar(i, h.steht, h.von as f32) {
+                    continue;
+                }
+                s.benenne(r, || w.bau(*id));
+            }
+        }
     }
 }

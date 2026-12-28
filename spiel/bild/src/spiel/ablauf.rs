@@ -315,8 +315,11 @@ impl Spiel {
             }
             self.zeichne(t);
         });
+        if matches!(self.wahl, Wahl::Zelt(id) if !self.welt.zelte().iter().any(|z| z.haushalt == id)) {
+            self.wahl = Wahl::Nichts;
+        }
         // A panel at the left and the open row would lie on top of each other.
-        if self.modus == Modus::Schau && matches!(self.wahl, Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Ader(_) | Wahl::Gebiet(_)) {
+        if self.modus == Modus::Schau && matches!(self.wahl, Wahl::Bau(_) | Wahl::Zelt(_) | Wahl::Mensch(_) | Wahl::Ader(_) | Wahl::Gebiet(_)) {
             self.gruppe = None;
         }
         self.rueckweg_gilt(t);

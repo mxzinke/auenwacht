@@ -19,6 +19,7 @@ mod bestand;
 mod futter;
 mod gast;
 mod gespann;
+mod namen;
 mod sorte;
 mod vieh;
 mod vorlagen;

@@ -8,6 +8,7 @@ mod akku;
 mod anbauumriss;
 mod aufbau;
 mod auftritt;
+mod benennen;
 mod beobachten;
 mod blickfeld;
 mod boote;
@@ -274,6 +275,7 @@ struct Spiel {
     /// The house under the mouse while the hand is empty; it says how it goes.
     ueber: Option<u32>,
     /// The same for a person: what they do stands beside the mouse, their way on the ground.
+    hinweis: benennen::Hinweis,
     ueber_wem: Option<u32>,
     /// The point of the house in the hand while the button is down.
     gedrueckt: Option<Ort>,
@@ -443,6 +445,7 @@ impl INode3D for Spiel {
             schild: vec![],
             unter: None,
             ueber: None,
+            hinweis: Default::default(),
             ueber_wem: None,
             gedrueckt: None,
             dreh: None,

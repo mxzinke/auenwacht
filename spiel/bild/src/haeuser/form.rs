@@ -19,6 +19,7 @@ pub(super) fn saum_nebenher(netze: Vec<zimmerei::Netz>) -> std::sync::mpsc::Rece
     her
 }
 pub struct Form {
+    pub(super) treffer: treffer::Grenzen,
     pub(super) scheiben: Vec<crate::formen::Scheibe>,
     pub bau: zimmerei::Bau,
     /// For a castle: how high it is over each metre of its ground.
@@ -34,6 +35,7 @@ pub struct Form {
 }
 /// All of a shape that can be worked out without Godot.
 pub(super) struct Rohform {
+    pub(super) treffer: treffer::Grenzen,
     pub(super) scheiben: Vec<crate::formen::Scheibe>,
     pub(super) traufe: Vec<Vector3>,
     pub(super) nah: Vec<Rohflaeche>,
@@ -204,6 +206,7 @@ impl Rohform {
         let scheiben = bau.nah.iter().filter(|n| n.stoff == zimmerei::Stoff::Glas).flat_map(crate::formen::scheiben).filter(|s| s.mitte.y < 3.25).collect();
         let traufe = traufen(&bau.fern);
         Self {
+            treffer: treffer::Grenzen::neu(&bau.fern),
             scheiben,
             traufe,
             nah: if fest { crate::formen::rohnetz_haus(&bau.nah) } else { rohnetz(&bau.nah) },

@@ -71,6 +71,7 @@ pub enum Wahl {
     #[default]
     Nichts,
     Bau(u32),
+    Zelt(u32),
     Mensch(u32),
     Ader(usize),
     Gebiet(usize),

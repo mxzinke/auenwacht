@@ -577,3 +577,26 @@ mod tests {
         }
     }
 }
+
+impl Beete {
+    pub(super) fn reihen(&self, w: &Welt, nah: impl Fn([f32; 2], f32) -> bool, mut zeig: impl FnMut(Transform3D, Option<&'static str>)) {
+        for x in self.alle.iter().filter(|x| nah(x.ort, 16.)) {
+            let Some(b) = w.bau(x.id) else { continue };
+            for i in 0..5 {
+                if x.ist.z * 5. <= i as f32 {
+                    continue;
+                }
+                let o = b.garten([(i as f32 - 2.) * REIHE / 3.6, 0.]);
+                let art = match sorte(b, i * 10) {
+                    KOHL if x.ist.x > 0. && x.ist.y < 1. => Some("Kohl"),
+                    ERBSE if x.ist.w > 0. => Some("Erbsen"),
+                    BLUMEN if x.ist.w > 0. => Some("Blumen"),
+                    LAVENDEL if x.ist.w > 0. => Some("Lavendel"),
+                    LAUCH if x.ist.w > 0. => Some("Lauch"),
+                    _ => None,
+                };
+                zeig(Transform3D::new(Basis::from_axis_angle(Vector3::UP, b.dreh), ort(&w.land, o)), art);
+            }
+        }
+    }
+}

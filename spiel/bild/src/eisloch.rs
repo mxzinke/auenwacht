@@ -182,3 +182,11 @@ impl Eisloecher {
         }
     }
 }
+
+impl Eisloecher {
+    pub fn benenne(&self, r: &mut crate::benennen::Strahl) {
+        for (_, offen, _, k) in &self.alle {
+            r.eisloch(k.get_position(), k.get_scale().x, *offen);
+        }
+    }
+}

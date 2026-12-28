@@ -171,7 +171,13 @@ impl Spiel {
                     return;
                 }
                 let Some(t) = self.leihe() else { return };
-                let wahl = self.treffer(&t);
+                let wahl = if modus == Modus::Schau && !self.auf_strecke() {
+                    let (wahl, name) = self.benannt(&t);
+                    self.hinweis.klick(self.maus, name);
+                    wahl
+                } else {
+                    self.treffer(&t)
+                };
                 self.teile = t.zurueck();
                 // Whoever happens to walk along the glowing road does not catch the click meant for it.
                 if modus == Modus::Schau && matches!(wahl, Wahl::Platz(_) | Wahl::Mensch(_)) && self.auf_strecke() {
@@ -212,7 +218,8 @@ impl Spiel {
                     (Modus::Versetzen(_), _) => self.klick("fehler"),
                     (_, w) => {
                         self.zuhoeren(w);
-                        self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_))) {
+                        self.wahl = if matches!((w, self.wahl), (Wahl::Platz(_), Wahl::Bau(_) | Wahl::Mensch(_) | Wahl::Zelt(_) | Wahl::Platz(_) | Wahl::Ader(_) | Wahl::Gebiet(_)))
+                        {
                             Wahl::Nichts
                         } else {
                             w

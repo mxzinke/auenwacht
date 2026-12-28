@@ -287,3 +287,22 @@ fn stoff(name: &str, bilder: &[&str]) -> Gd<ShaderMaterial> {
     }
     m
 }
+
+/// The form is the one actually drawn, including the birches and the dead trees by the water.
+#[derive(Clone, Copy)]
+pub enum Bewuchs {
+    Baum(usize, bool),
+    Duerr,
+    Stumpf,
+    Busch,
+    Fels,
+}
+impl Landschaft {
+    pub fn gewaechse(&self, w: &Welt, nah: impl Fn([f32; 2], f32) -> bool, mut zeig: impl FnMut(Vector3, crate::Bewuchs, f32, f32)) {
+        self.wald.baeume_am_strahl(&w.land, &nah, &mut zeig);
+        self.kraut.am_strahl(&nah, &mut zeig);
+    }
+    pub fn gartenreihen(&self, w: &Welt, nah: impl Fn([f32; 2], f32) -> bool, zeig: impl FnMut(Transform3D, Option<&'static str>)) {
+        self.beete.reihen(w, nah, zeig);
+    }
+}
