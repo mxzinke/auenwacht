@@ -26,6 +26,11 @@ void vertex(){
         float gold=(1.-smoothstep(.15,.55,sonnenlicht.y))*tageslicht;
         vec3 c=art==0 ? vec3(.71,.49,.25) : (art==1 ? vec3(1.,.84,.53) : vec3(.78,.89,1.));
         ton=vec4(c*licht+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen),a*smoothstep(0.,.11,t)*(art==2 ? .19 : .46)); // Breath is a haze, not a ball of wool.
+        if(art==2){
+            // Breath has no colour of its own: grey in the dark, and warm before a lantern.
+            faengt=vec3(.62,.60,.58);
+            ton.rgb=c*trueb+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen);
+        }
         if(art==9){
             // Kicked up in a fight: a low burst that hides the foot for a moment.
             d.y*=.86;

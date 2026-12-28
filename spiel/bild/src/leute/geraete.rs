@@ -64,6 +64,7 @@ pub(super) fn am_gurt(name: &str) -> bool {
             | "bogen"
             | "laterne"
             | "schieber"
+            | "krug"
     )
 }
 
