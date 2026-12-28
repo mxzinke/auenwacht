@@ -1,6 +1,6 @@
 shader_type spatial;
 // Ridges and clods of the ploughed field. Not cut out like the garden's mounds: they go under the ground at the edge, and a whole field of them must cost little.
-render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disabled,specular_disabled;
+render_mode world_vertex_coords,vertex_lighting,ambient_light_disabled,specular_disabled;
 #include "wiese.gdshaderinc"
 #include "krume.gdshaderinc"
 // Light from the windows, as it falls on the ground.

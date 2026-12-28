@@ -185,7 +185,7 @@ fn schollen() -> Netz {
     const QUER: [(f32, f32); 5] = [(-0.29, -0.045), (-0.15, 0.036), (0.01, 0.068), (0.16, 0.032), (0.29, -0.045)];
     for i in 0..3 {
         for (j, (x, h)) in QUER.into_iter().enumerate() {
-            let p = Vector3::new(x + z.zwischen(-0.03, 0.03), h + z.zwischen(-0.02, 0.025), (i as f32 - 1.) * 0.18 + z.zwischen(-0.03, 0.03));
+            let p = Vector3::new(x + z.zwischen(-0.03, 0.03), h + z.zwischen(-0.02, 0.025), (i as f32 - 1.) * 0.21 + z.zwischen(-0.03, 0.03));
             let am_rand = if j % 4 == 0 { 1. } else { 0.35 };
             let k = n.punkt(p, (y + Vector3::RIGHT * x * 5.).normalized(), ton(0.76 + 3.2 * h.max(0.)), Vector2::new(am_rand, 0.));
             if i > 0 && j > 0 {
@@ -208,7 +208,7 @@ fn schollen() -> Netz {
                 n.viereck(k - 3, k - 2, k, k - 1);
             }
         }
-        n.viereck(k - 8, k - 6, k - 4, k - 2);
+        n.viereck(k - 2, k - 4, k - 6, k - 8);
     }
     n
 }
