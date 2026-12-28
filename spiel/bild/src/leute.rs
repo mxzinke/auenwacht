@@ -499,8 +499,8 @@ impl Leute {
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
         self.betten(welt, haeuser);
-        // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the step of a well.
-        let brunnen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, 1.87)).chain([(regeln::hof::PLATZ, 1.5)]).collect();
+        // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the shaft of a well.
+        let brunnen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, 1.75)).chain([(regeln::hof::PLATZ, 1.5)]).collect();
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;
@@ -733,7 +733,9 @@ impl Leute {
                 f.seit = 0.;
                 f.spieler.seek(0.);
             }
-            let wartet = m.haltung == Haltung::Stehen && m.eimer || am_karren;
+            // Also while turning round before the first step: the buckets do not go down once more.
+            let haelt_eimer = m.eimer && !matches!(m.haltung, Haltung::Ablegen | Haltung::Giessen) && ["_eimer_ab", "_giessen"].iter().any(|x| f.clip.ends_with(x));
+            let wartet = haelt_eimer || am_karren;
             // On the ice the run goes on to its longest stride and stays in it.
             let gleitet = m.haltung == Haltung::Schlittern && c.dauer > 0. && ((f.seit / c.dauer).fract() - GLEITEN).abs() < 0.05;
             // Down in a hurry, and hands and feet still find every rung.

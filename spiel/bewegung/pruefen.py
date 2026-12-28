@@ -9,14 +9,17 @@ import numpy as np
 from scipy.spatial.transform import Rotation, Slerp
 
 from anliegen import ABSTAND
-from arbeit import KLOTZ, MEISSEL, NACHLEGEN, SAEGEGANG, SAEGEHOLM, SCHIEBER
+from arbeit import KLOTZ, KURBEL, MEISSEL, NACHLEGEN, SAEGEGANG, SAEGEHOLM, SCHIEBER
 from bau import DACH, HOLM, LEITER, NORMAL
 from folgen import Folge
+from gelenke import weich
 from geraete import LOECHER, ausruestung
 from werk import Werk
-from helfen import EIMER
+from helfen import EIMER, EIMER_STEHT
 from kampf import VOR
 from tragen import ARME, LANG, STUETZE, TRAGEN, WECHSEL, kante
+
+HIER = Path(__file__).resolve().parent.parent
 
 
 def laenge(a):
@@ -142,7 +145,7 @@ def pruefen(pfad, infos, figuren, griff=None):
             print(name, "Sprossen Fuß/Hand [mm]", round(1000 * fuss, 2), round(1000 * hand, 2))
         elif c["tempo"]:
             weg = c["tempo"] * c["dauer"]
-            stand = 0.36 if tat in ("rennen", "fangen") else 0.59
+            stand = 0.36 if tat in ("rennen", "rennen_last", "fangen") else 0.59
             for s, i in [(1, 23), (-1, 27)]:
                 phase = (t / c["dauer"] + (0.5 if s == -1 else 0)) % 1
                 # Check the heel, flat sole and toe against their planted positions.
@@ -204,11 +207,11 @@ def pruefen(pfad, infos, figuren, griff=None):
                 if tat.startswith("sturz"):
                     stand &= np.array([abs(v.fall) < 0.01 for v in folgen])
                 fuss = max(fuss, laenge(p[stand, i] - ziel[stand]).max())
-        elif tat == "erwischt":
+        elif tat in ("erwischt", "erschrecken_last"):
             stand = ((t > 0.205) & (t < 0.27)) | ((t > 0.736) & (t < 0.865))
             for s, i in [(1, 23), (-1, 27)]:
                 fuss = max(fuss, laenge(p[stand, i] - [s * 0.104, f.sohle, s * 0.211]).max())
-        elif tat not in ("liegen", "bahre_liegen", "aufrappeln", "spielen"):
+        elif tat not in ("hinlegen", "hochkommen", "hochstemmen", "liegen", "bahre_liegen", "aufrappeln", "spielen"):
             fuss = max(laenge(p[:, i] - p[0, i]).max() for i in [23, 27])
         if tat == "bahre_liegen":
             netze = [x["primitives"][0]["attributes"] for x in d["meshes"] if x["name"] in (art + "0_0", art + "_k0_0")]
@@ -239,7 +242,7 @@ def pruefen(pfad, infos, figuren, griff=None):
                 ) * [-1, 1, -1] + [0, 0, ABSTAND]
             else:
                 umarmung[art] = np.array([p[fest, j] + r[fest, j] @ griff(f, j)[0] for j in (17, 10)])
-        if tat in EIMER - {"schoepfen"}:
+        if tat in EIMER - EIMER_STEHT:
             for i, h in [(31, 17), (32, 10)][: 1 if tat in ("gehen_eimer", "giessen", "lachen_eimer") else 2]:
                 q = {"eimer_ab": t, "eimer_auf": c["dauer"] - t}.get(tat, 0 * t)
                 k = q < 0.6 * c["dauer"]
@@ -295,12 +298,21 @@ def pruefen(pfad, infos, figuren, griff=None):
                     assert handwurzel[:, 0].max() < -0.119
                 else:
                     assert laenge(handwurzel[:, :2] + [0.015, 0.118]).min() > 0.149
+        elif tat == "kurbeln":
+            # Crank, rope and bucket go by the numbers of the model and of the rules.
+            quelle = "".join((HIER / x).read_text() for x in ("zimmerei/src/brunnen.rs", "regeln/src/brunnen.rs"))
+            zahl = lambda name: float(quelle.split(f"const {name}: f32 = ")[1].split(";")[0])
+            assert KURBEL == (zahl("ACHSE"), zahl("ARM"), zahl("VOR")) and c["dauer"] == zahl("UMLAUF"), KURBEL
+            w = -2 * np.pi * zahl("GAENGE") * np.array([weich((x - 0.25) / 2.2) - weich((x - 2.75) / 2.8) for x in t])
+            for h, s in [(10, 1), (17, -1)]:
+                stange = np.column_stack([0 * t + 0.1 * s, KURBEL[0] - KURBEL[1] * np.cos(w), KURBEL[2] - KURBEL[1] * np.sin(w)])
+                hand = max(hand, laenge(p[:, h] + r[:, h] @ griff(f, h)[0] - stange).max())
         elif tat == "schoepfen":
             for i, j in [(17, 34), (10, 35)]:
                 hand = max(hand, laenge(p[:, i] + r[:, i] @ griff(f, i)[0] - p[:, j]).max())
             assert p[:, 38, 1].min() < 0.67 and p[:, 38, 2].min() > 0.99
         elif c["geraet"] == "sack":
-            k = t <= 0.35 if tat == "erwischt" else slice(None)
+            k = {"erwischt": t <= 0.35, "einsacken": t >= 4.95}.get(tat, slice(None))
             hand = laenge(p[k, 17] + r[k, 17] @ griff(f, 17)[0] - p[k, 37]).max()
             if tat == "erwischt":
                 from dieb import MITTE

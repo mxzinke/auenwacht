@@ -15,6 +15,7 @@ pub mod nachbarn;
 mod planen;
 mod rauch;
 mod waren;
+pub(crate) use form::zart;
 use form::*;
 pub use form::{Vorarbeit, boden, vorarbeit, vorrat_anlegen};
 pub use rauch::{Qualm, qualme, rausch, schlieren, wolke};
@@ -228,6 +229,13 @@ impl Haeuser {
     }
     pub fn tueren(&mut self, offen: &std::collections::HashSet<(u32, u8)>, dt: f32) {
         crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
+    }
+    /// Every house whose shape has a place of that name: where it lies, and how much of the house is built.
+    pub fn stellen<'a>(&'a self, name: &'a str) -> impl Iterator<Item = (u32, Transform3D, f32)> + 'a {
+        self.alle.iter().filter_map(move |(id, h)| {
+            let p = h.plan.bau.plaetze.iter().find(|p| p.name == name)?;
+            Some((*id, h.lage * Transform3D::new(Basis::IDENTITY, Vector3::from_array(p.ort)), h.fortschritt))
+        })
     }
     /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
     pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
@@ -717,6 +725,9 @@ impl Haeuser {
                 crate::wehr::rest(b)
             } else if b.kirche.is_some() {
                 b.fortschritt.max(0.001)
+            } else if b.abriss && b.fortschritt < regeln::bauen::GRABEN {
+                // No pegs and strings where something has gone.
+                0.
             } else {
                 b.fortschritt
             };

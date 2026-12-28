@@ -446,7 +446,7 @@ impl Ton {
                 "hammer" => ("hammer", 0.7),
                 "amboss" | "amboss_matt" => ("anvil", 0.55),
                 "stein" => ("stone", 0.4),
-                "fels" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
+                "fels" | "abbruch" => (["stoneCut", "stone"][(self.zufall() * 1.6) as usize % 2], 0.45),
                 "balg" => ("bellows", 0.45),
                 "zisch" => ("quench", 0.6),
                 "loescht" => ("quench", 0.9),
@@ -488,6 +488,7 @@ impl Ton {
                     ("thud", 1.6)
                 }
                 "eimer" => ("splash", 0.3),
+                "platsch" => ("splash", 0.35),
                 "guss" => ("splash", 0.9),
                 "sichel" | "besen" => ("swipe", 0.12),
                 "ruf" => ("babble", 0.6),

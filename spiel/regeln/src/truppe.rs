@@ -237,7 +237,7 @@ impl Welt {
         let Rolle::Raeuber(b) = m.rolle else { return };
         let Some((w, n)) = m.traegt.take() else { return };
         if self.banden.iter().any(|x| x.id == b && self.rastbar(x.start)) {
-            return self.zum_hort(b, w, n);
+            return self.zum_hort(m, b, w, n);
         }
         self.verbrauche(w, n);
         self.gestohlen(m.id, m.ort, w, n, true);

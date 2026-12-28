@@ -59,7 +59,7 @@ fern       | stufe4 | uhr 1 10 1; trocken; warte 12; am 1 0 0 30 110 .5 5
 | Nachbarn | Palas und Kapelle stehen frei neben den Türmen, das Dach auf dem Wehrgang läuft in beide Türme hinein, das Treppentürmchen wächst aus dem Dach des Bergfrieds | hurde, krone |
 
 ## Offen
-- Auf dem Wehrgang geht niemand, und am Gerüst klettert niemand. An der Kirche tun sie es (`aufs_geruest` in `bild/src/leute/klettern.rs`). Vorschlag: eine Wache je Nacht auf dem Wehrgang, Wege und Höhen aus `GANG` und `aufgang`.
+- Auf dem Wehrgang geht niemand, und am Gerüst der Burg klettert niemand. An der Kirche und an Häusern und Türmen tun sie es (`aufstieg` in `bild/src/leute/klettern.rs`). Vorschlag: eine Wache je Nacht auf dem Wehrgang, Wege und Höhen aus `GANG` und `aufgang`.
 - Turm rechts vorn: Im Winter rutscht der Schnee auf einem Viertel des Kegels ab, der Rand folgt den Ziegeln und nicht der Neigung. Das ist die Regel »Even a full cover has slid off« in `haus.gdshader`, sie gilt für alle Dächer.
 - Türen und Schießscharten sind dunkle Flächen hinter einem Blatt, sie gehen nicht auf.
 - Stufe 4 hat fast keinen Platz mehr im Dreiecksmaß. Der Palas allein braucht 31 000.

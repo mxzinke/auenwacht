@@ -12,6 +12,7 @@ mod blickfeld;
 mod boote;
 mod brand;
 mod bruchkran;
+mod brunnen;
 mod buch;
 mod dunkel;
 mod einfarbig;
@@ -137,6 +138,7 @@ struct Teile {
     tiere: tiere::Tiere,
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
+    brunnen: brunnen::Brunnenwerk,
     eisloecher: eisloch::Eisloecher,
     boote: boote::Boote,
     gruben: grube::Gruben,

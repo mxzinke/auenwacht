@@ -23,6 +23,7 @@ fn main() {
         Saege,
         Holzfaeller,
         Foerster,
+        Brunnenhaus,
         Gaestehaus,
         Gaestekammer,
         Glockenturm,

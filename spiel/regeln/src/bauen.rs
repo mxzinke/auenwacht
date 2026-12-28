@@ -1,6 +1,7 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 mod art;
 mod dach;
+mod geruest;
 mod pruefen;
 mod setzen;
 mod stand;
@@ -10,6 +11,7 @@ use crate::strasse::{Decke, naechster};
 use crate::{Land, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
+pub use geruest::{Geruest, LAGEN};
 use serde::{Deserialize, Serialize};
 pub use stand::{Rezept, WAFFENREZEPT};
 
@@ -120,8 +122,10 @@ pub struct Bau {
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
-/// Until then they only dig.
+/// Until then it is easily given up again.
 pub(crate) const GRUBE: f32 = 0.14;
+/// Until then they dig: the lowest stones lie from there on.
+pub const GRABEN: f32 = 0.085;
 /// So far the spades get while the last trees still stand on the plot.
 pub(crate) const UNTER_BAEUMEN: f32 = 0.1;
 impl Bau {

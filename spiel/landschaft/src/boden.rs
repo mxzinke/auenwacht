@@ -107,7 +107,7 @@ pub struct Boden {
     gemalt: (Vec<f32>, Vec<u8>),
     ufer: Flur,
     erze: Flur,
-    bauten: Vec<(u32, Art, [f32; 2], f32)>,
+    bauten: Vec<(u32, Art, [f32; 2], f32, bool)>,
     /// Places and tops of castle and church, see `hochbauten`.
     hoch: Option<Vec<([f32; 2], f32)>>,
     /// Those have changed.
@@ -377,7 +377,7 @@ impl Boden {
         let mut dachlos = Kacheln::new();
         if !self.bauten.iter().copied().eq(haeuser(welt)) {
             let neu: Vec<_> = haeuser(welt).collect();
-            let schluessel = |b: &(u32, Art, [f32; 2], f32)| (b.0, b.1 as u32, b.2.map(f32::to_bits), b.3.to_bits());
+            let schluessel = |b: &(u32, Art, [f32; 2], f32, bool)| (b.0, b.1 as u32, b.2.map(f32::to_bits), b.3.to_bits(), b.4);
             let [vor, nach] = [&self.bauten, &neu].map(|l| l.iter().map(schluessel).collect::<BTreeSet<_>>());
             for b in self.bauten.iter().filter(|b| !nach.contains(&schluessel(b))).chain(neu.iter().filter(|b| !vor.contains(&schluessel(b)))) {
                 let [x, z] = b.1.plan().mass;
@@ -402,8 +402,8 @@ impl Boden {
             let anfang = crate::profil::faden();
             let bereit = self.gezeigt < 2 || *i == self.bauten.len() && !crate::profil::genug();
             while *i < self.bauten.len() && (self.gezeigt < 2 || crate::profil::faden() - anfang < 1.) {
-                let (_, art, ort, dreh) = self.bauten[*i];
-                if matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
+                let (_, art, ort, dreh, fertig) = self.bauten[*i];
+                if fertig && matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
                     wehe(n, land, art, ort, dreh);
                 }
                 *i += 1;
@@ -411,7 +411,7 @@ impl Boden {
             // Handing them over gets a picture of its own.
             if bereit {
                 let (_, n) = self.wehenbau.take().unwrap();
-                if self.bauten.iter().any(|b| matches!(b.1, Art::Mauer | Art::Acker | Art::Weide)) {
+                if self.bauten.iter().any(|b| b.4 && matches!(b.1, Art::Mauer | Art::Acker | Art::Weide)) {
                     self.wehen.set_mesh(&n.fertig(&self.pulver));
                 } else {
                     self.wehen.set_mesh(godot::obj::Gd::null_arg());
@@ -464,7 +464,7 @@ impl Boden {
             });
         }
         let hier = |i: usize| kacheln.contains(&(i / n / KACHEL * (n / KACHEL) + i % n / KACHEL));
-        for &(_, art, ort, dreh) in &self.bauten {
+        for &(_, art, ort, dreh, _) in self.bauten.iter().filter(|b| b.4) {
             let genau = self.hoch.is_some() && (art == Art::Burg || art.burgteil() || art == Art::Stadtkirche);
             if !matches!(art, Art::Acker | Art::Weide) && !genau {
                 dach(&mut self.ufer.daten, g, art, ort, dreh, hier);
@@ -898,8 +898,10 @@ pub fn wildnis(x: f32, z: f32) -> f32 {
     let w = 0.7 * rauschen(x / 29., z / 29., 4711) + 0.3 * rauschen(x / 9., z / 9., 4712);
     ((w - 0.22) * 3.4).clamp(0., 1.)
 }
-fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ {
-    welt.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen)).map(|b| (b.id, b.art, b.ort, b.dreh))
+/// From the first spade on: the meadow around a site is as trodden as around a house. The last word says whether it is finished.
+fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32, bool)> + '_ {
+    let zaehlt = |b: &&regeln::Bau| b.fortschritt > 0. && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen);
+    welt.bauten.iter().filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
 }
 
 // Store the eaves and pitched roofs beside the terrain and crown heights.

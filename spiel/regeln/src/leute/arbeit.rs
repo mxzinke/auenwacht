@@ -543,15 +543,32 @@ impl Welt {
             return self.pflastere(m, b, p, was);
         }
         // Dig at the edge; beams are cut on trestles beside it, never under the scaffold behind the house.
-        let graben = b.fortschritt < crate::bauen::GRUBE && !b.abriss;
-        let weg = if graben { 0.55 } else { 1.2 };
-        let geruest = !graben && !b.art.offen() && b.art.plan().mass.iter().product::<f32>() >= 60.;
+        // A house comes down under the pick, and the rubble is shovelled away.
+        let (haltung, weg) = match (b.abriss, b.fortschritt < crate::bauen::GRABEN) {
+            (true, false) => (Haltung::Brechen, 0.85),
+            (false, false) => (Haltung::Haemmern, 1.2),
+            (_, true) => (Haltung::Graben, 0.55),
+        };
+        let geruest = self.geruest(b).filter(|_| b.wehr.is_none());
+        // Every other one climbs, as long as nobody is up there. He gets there late and stays longer.
+        if was == Wirkung::Bauen(b.id)
+            && let Some(g) = self.geruest_ruft(b)
+            && self.umkreis(m.id, g.ort, 3.)(g.fuss())
+            && ((self.zeit / 60.) as u32 + m.id).is_multiple_of(2)
+        {
+            let hoch = g.zeit();
+            p.extend([Tun::Geh(g.fuss()), Tun::Schau(b.ort), Tun::Tu(Haltung::Steigen, hoch, Wirkung::Nichts)]);
+            p.extend([Tun::Tu(Haltung::Decken, 30. + (m.id % 9) as f32, was), Tun::Tu(Haltung::Absteigen, hoch, Wirkung::Nichts)]);
+            return true;
+        }
         let [x, z] = b.mass().map(|d| d / 2.);
         let frei = self.umkreis(m.id, b.ort, x.hypot(z) + weg);
         let mut plaetze: Vec<(Ort, Ort)> = [-0.62, 0., 0.62]
             .into_iter()
             .flat_map(|q| [([x + weg, q * z], [x, q * z]), ([-x - weg, q * z], [-x, q * z]), ([q * x, z + weg], [q * x, z]), ([q * x, -z - weg], [q * x, -z])])
-            .filter(|(o, _)| !geruest || o[1] > -z)
+            .filter(|(o, _)| geruest.is_none() || o[1] > -z)
+            // Beside the door lies what is built in.
+            .filter(|(o, _)| b.wehr.is_some() || b.lager.summe() == 0 || o[1] < z || o[0] * b.reihe() < -0.1)
             .map(|(o, z)| (b.welt(o), b.welt(z)))
             .collect();
         // A stage is built from the bank.
@@ -571,7 +588,7 @@ impl Welt {
         };
         p.push_back(Tun::Geh(steht));
         p.push_back(Tun::Schau(ziel));
-        p.push_back(Tun::Tu(if graben { Haltung::Graben } else { Haltung::Haemmern }, 14. + (m.id % 9) as f32, was));
+        p.push_back(Tun::Tu(haltung, 14. + (m.id % 9) as f32, was));
         true
     }
     /// At the end of the road that grows: one on the knees sets the stones, one with the spade makes the bed for them.

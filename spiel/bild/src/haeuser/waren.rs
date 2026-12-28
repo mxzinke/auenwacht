@@ -160,6 +160,8 @@ impl Waren {
         }
         // Beside the fire of those who were here last night.
         let hort: Vec<_> = welt.banden.iter().filter(|b| b.hort.summe() > 0).flat_map(|b| welt.hortlage(b)).collect();
+        let geschultert: Vec<_> = welt.leute.iter().filter(|m| m.haltung == regeln::Haltung::Heben).filter_map(|m| welt.schultert(m)).collect();
+        let hort: Vec<_> = hort.into_iter().filter(|x| !geschultert.iter().any(|g| g.0 == x.0 && regeln::abstand(g.1, x.1) < 0.1)).collect();
         for (w, o, n) in &hort {
             (*w as u8, o[0].to_bits(), n).hash(&mut h);
         }
@@ -230,6 +232,10 @@ impl Waren {
                     let je = if b.reihe() < 0. || b.art == Art::Wohnhaus { 3 } else { 4 };
                     let x = (m[0] / 2. - 0.8 - (stelle % je) as f32 * 1.25) * b.reihe();
                     let mut p = [if b.fertig() { x } else { x + 0.4 * b.reihe() }, 0., m[1] / 2. + 0.75 + (stelle / je) as f32 * 0.9];
+                    if b.eckturm() {
+                        // Round the turret, not through it.
+                        p[2] += 1.;
+                    }
                     if b.wehr.is_some() {
                         // On the side of the village.
                         p = [x, 0., -m[1] / 2. - 1.5 - (stelle / 4) as f32 * 0.9];

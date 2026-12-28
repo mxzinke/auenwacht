@@ -104,6 +104,10 @@ impl Plan {
     }
 }
 
+/// How high its floor lies.
+pub fn boden(art: Art, typ: u8) -> f32 {
+    0.46 + plan(art, typ).sockel
+}
 pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let [b, t] = bau.mass;
     let Plan { quer, zwei, sockel, k, dach: (s, c), wand: (stoff, putz), laden, putzgiebel, balkon, eck, gaube: mit_gaube, zwerch, vordach: mit_vordach, zierde } =
