@@ -323,6 +323,9 @@ impl Welt {
         }
         w.roden_ringsum();
         w.nach_dem_laden();
+        w.stuempfe_weg();
+        w.hof_geaendert();
+        w.karte_pruefen();
         w.adern_erreichbar();
         for (k, n) in [4, 4, 5, 4, 3, 4].into_iter().enumerate() {
             let haus = w.bauten.get(k + 2).filter(|b| b.art == Wohnhaus).map(|b| b.id);
