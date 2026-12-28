@@ -284,6 +284,17 @@ impl Welt {
                     m.plan.push_back(Tun::Tu(Haltung::Reden, 5., Wirkung::Nichts));
                     return;
                 }
+                // Somebody else was quicker: nobody lifts what is not there any more.
+                if let (Haltung::Heben, Wirkung::Nimm(s, w, _)) = (h, wirkung)
+                    && m.haltung != h
+                    && !match s {
+                        Stelle::Bau(id) => self.bau(id).is_some_and(|b| b.lager[w] > 0),
+                        Stelle::Ding(id) => self.dinge.iter().any(|d| d.id == id && d.ware == w),
+                    }
+                {
+                    self.verwerfen(m);
+                    return;
+                }
                 // A stall has gone up or come down on the way: the pile lies elsewhere now.
                 if let (Haltung::Ablegen, Wirkung::Gib(Stelle::Bau(id), w, _)) = (h, wirkung)
                     && m.haltung != h

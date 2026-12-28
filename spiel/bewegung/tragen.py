@@ -19,6 +19,9 @@ for art, geraet, dauer in [("schulter", "stamm", 1.8), ("bretter", "tragbretter"
 ARME = {
     "gehen_arme": (1.16, 1.02, "korb", "arme"),
     "halten": (3.34, 0, "korb", "arme"),
+    # Stone, iron, a full cask: leaning back under it, with short steps and soft knees.
+    "gehen_schwer": (1.10, 0.95, "korb", "arme"),
+    "halten_schwer": (2.94, 0, "korb", "arme"),
     "heben": (1.2, 0, "brennholz", "arme"),
     "ablegen": (1.2, 0, "brennholz", "arme"),
 }
@@ -67,8 +70,13 @@ def last(f, name, u, a, geht):
         f.ladung = p, r
         f.hoch = hoch
         return p + r @ kante(name) + frei * (0.111 * Y - 0.039 * X), r
+    schwer = name.endswith("_schwer")
     p = np.array(
-        [-0.18 + f.p[1, 0] * 0.47, (0.985 * m if name in WECHSEL else f.p[1, 1] + 0.087 * m), 0.371 * m]
+        [
+            -0.18 + f.p[1, 0] * 0.47,
+            0.985 * m if name in WECHSEL else f.p[1, 1] + (0.052 if schwer else 0.087) * m,
+            (0.302 if schwer else 0.371) * m,
+        ]
     )
     boden = np.array([-0.18, 0.104, 0.482 * m])
     p = boden + (p - boden) * hoch**0.79

@@ -269,6 +269,9 @@ class Pose:
         last = name in ARME
         laufen = name in ("rennen", "rennen_last", "fangen")
         schwer = name in LANG
+        # The head keeps clear of what lies on the shoulder.
+        weicht = 0.2 if schwer else 0
+        gewicht = name.endswith("_schwer")
         krank, matt = name == "krank", name.endswith("_matt")
         if schritt:
             x = (0.019 if laufen else 0.043) * sin(a - 0.2)
@@ -288,6 +291,10 @@ class Pose:
             if last:
                 y += 0.008
                 beuge, dreh = -0.043, dreh * 0.61
+            if gewicht:
+                x, y = 1.5 * x, y - 0.034 - 0.006 * cos(2 * a - 0.55)
+                beuge, roll, dreh = -0.128 + 0.024 * cos(2 * a - 0.6), roll * 1.4, dreh * 0.7
+                blick, nick = 0.03 * sin(a), 0.03 + 0.03 * cos(2 * a - 0.8)
             if krank:
                 y -= 0.042 + 0.028 * sin(a)
                 beuge, neige, nick = 0.39 + 0.07 * sin(a), 0.105, 0.59 + 0.09 * sin(a)
@@ -332,6 +339,8 @@ class Pose:
             if schwer:
                 neige, beuge = -0.121 + 0.012 * sin(a), 0.136 + 0.018 * cos(a)
                 x += 0.023
+            elif gewicht:
+                y, beuge = y - 0.026, -0.112 + 0.013 * cos(a)
             else:
                 beuge = -0.036
         if name in WECHSEL:
@@ -340,6 +349,7 @@ class Pose:
             breit, versatz = 0.217, 0.017
             x, y, z = 0.012 * sin(a), 0.384 + 0.514 * heben, -0.129 * (1 - heben)
             beuge, nick = 1.31 * (1 - heben) + 0.02, 1.22 - 0.92 * heben
+            weicht *= heben
             if schwer:
                 x = -0.091 + 0.115 * heben
                 neige = -0.113 * heben
@@ -467,7 +477,7 @@ class Pose:
         for i in [2, 3, 4]:
             self.fk(i, ry((dreh - huefte) / 3) @ rx(beuge / 3) @ rz((neige - roll) / 3))
         for i in [5, 6]:
-            self.fk(i, rx((nick - beuge) / 2) @ ry((blick - dreh) / 2) @ rz(-neige * 0.36))
+            self.fk(i, rx((nick - beuge) / 2) @ ry((blick - dreh) / 2) @ rz(-neige * 0.36 - weicht / 2))
         if f.art != "kind":
             self.fk(39)
             if name == "verbeugen":
