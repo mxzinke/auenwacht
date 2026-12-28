@@ -19,7 +19,7 @@ fn gewachsen() -> Welt {
     let mut s = spieler::Suche::default();
     while w.tag() < 5 || w.stunde() < 8.5 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
@@ -286,7 +286,7 @@ fn dieselbe_bitte_kommt_nicht_zweimal_hintereinander() {
     let mut alle: Vec<Bitte> = vec![];
     while w.tag() < 16 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         let neu: Vec<Bitte> = w.bitten.iter().filter(|b| alle.iter().all(|a| a.id != b.id)).cloned().collect();

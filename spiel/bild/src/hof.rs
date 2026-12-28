@@ -422,7 +422,7 @@ impl Hoefe {
             let mut h = std::hash::DefaultHasher::new();
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
-            let reste = haeuser.alle.get(&b.id).map_or(vec![], |h| spuren(welt, b, h, um, &self.obst));
+            let reste = haeuser.alle.get(&b.id).filter(|_| b.fertig()).map_or(vec![], |h| spuren(welt, b, h, um, &self.obst));
             let abdruck = abdruck(&reste, b);
             let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
             if schon == Some((neu, abdruck)) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) {

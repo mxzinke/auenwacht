@@ -3,7 +3,7 @@
 use super::*;
 use dach::Dach;
 use ecke::{Decke, Durchlass};
-use fachwerk::{GIEBEL, TRAUFE, UNTEN, Wand};
+use fachwerk::{TRAUFE, UNTEN, Wand};
 
 /// Top of a stone ground floor.
 const DECKE: f32 = 2.74;
@@ -80,9 +80,38 @@ fn plan(art: Art, typ: u8) -> Plan {
     }
 }
 
+impl Plan {
+    /// The same house with what they have elsewhere.
+    fn dort(self, m: Option<&mundart::Mundart>, art: Art, typ: u8) -> Self {
+        let Some(m) = m else { return self };
+        let (dach, wand, laden) = m.wahl(typ as u64 + art as u64);
+        // Thatch goes over no dormers and round no turrets.
+        let glatt = m.schlicht || dach.0 == Stroh;
+        let zwei = if art == Wohnhaus { m.zwei.unwrap_or(self.zwei) } else { self.zwei };
+        Self {
+            dach,
+            wand,
+            laden,
+            zwei,
+            k: m.steil(self.k),
+            balkon: m.balkon.unwrap_or(self.balkon),
+            // The room on the corner hangs from an upper floor.
+            eck: if glatt || self.eck == Eck::Erker && !zwei { Eck::Ohne } else { self.eck },
+            gaube: self.gaube && !glatt,
+            zwerch: self.zwerch && !glatt,
+            ..self
+        }
+    }
+}
+
+/// How high its floor lies.
+pub fn boden(art: Art, typ: u8) -> f32 {
+    0.46 + plan(art, typ).sockel
+}
 pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     let [b, t] = bau.mass;
-    let Plan { quer, zwei, sockel, k, dach: (s, c), wand: (stoff, putz), laden, putzgiebel, balkon, eck, gaube: mit_gaube, zwerch, vordach: mit_vordach, zierde } = plan(art, typ);
+    let Plan { quer, zwei, sockel, k, dach: (s, c), wand: (stoff, putz), laden, putzgiebel, balkon, eck, gaube: mit_gaube, zwerch, vordach: mit_vordach, zierde } =
+        plan(art, typ).dort(w.mundart, art, typ);
     let k = k * w.los.zw(0.96, 1.04);
     let c = c * w.los.zw(0.95, 1.06);
     let putz = putz * w.los.zw(0.95, 1.04);
@@ -127,6 +156,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
     bau.tuer = [x, t / 2. + if sockel > 0.5 { 1.997 } else { 0.98 }];
     // Where wreaths hang and boards are nailed.
     bau.platz("schwelle", V(x, UNTEN + sockel, t / 2. - 0.04), 0.);
+    bau.platz("kranz", V(x, UNTEN + sockel + 2.2, t / 2. + kragt + 0.015), 0.);
     let fx = front.fenster().unwrap_or(-x);
     bau.platz("scheibe", V(fx, 2.12 + sockel, t / 2. - if zwei { -0.03 } else { 0.06 }), 0.);
     if zwei {
@@ -179,6 +209,7 @@ pub fn haus(w: &mut Werk, bau: &mut Bau, art: Art, typ: u8) {
             let rand = 0.22;
             let oben = d.traufe(decke, d.r + rand);
             let hut = match s {
+                _ if w.mundart.is_some() => (s, dach::dachton(s, c)),
                 _ if zwerch => (Schindel, V(0.1, 0.25, 0.5)),
                 Ziegel => (s, dach::dachton(s, c)),
                 _ => (Ziegel, dach::dachton(Ziegel, ROT)),
@@ -325,10 +356,12 @@ fn anbau(w: &mut Werk, b: f32, t: f32) {
         let fall = V(0., -0.491, 1.069);
         let oben = fall.kreuz(X).eins();
         w.kasten(0.56, Brett, EICHE, a + fall * 0.5 + oben * 0.087, X * 1.985, oben * 0.053, fall * 0.5);
+        let (s, c) = w.deckung(Ziegel, ROT);
+        let c = dach::dachton(s, c);
         if w.nah {
-            dach::deckung(w, a + oben * 0.163, fall, X * 1.985, Ziegel, dach::dachton(Ziegel, ROT));
+            dach::deckung(w, a + oben * 0.163, fall, X * 1.985, s, c);
         } else {
-            w.tafel(0.848, Ziegel, dach::dachton(Ziegel, ROT), a + fall * 0.5 + oben * 0.17, fall * 0.5, X * 1.985);
+            w.tafel(0.848, s, c, a + fall * 0.5 + oben * 0.17, fall * 0.5, X * 1.985);
         }
     });
 }
@@ -483,7 +516,7 @@ pub fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { hal
         if j < 0. {
             q.reverse();
         }
-        w.flaeche(0.67, Brett, GIEBEL * 0.75, &q);
+        w.flaeche(0.67, Brett, w.farben.giebel * 0.75, &q);
         w.brett(0.551, EICHE, p + Y * h, Y * (h + a * kd), 0.122);
     }
     let spitze = h + a * kd;
@@ -494,7 +527,7 @@ pub fn giebel(w: &mut Werk, b: f32, k: f32, r: f32, s: Stoff, c: V, Giebel { hal
         let x = |i: i32| a * (2. * i as f32 / n as f32 - 1.);
         let oben = |x: f32| spitze - x.abs() * kd;
         let (l, r) = (x(i), x(i + 1));
-        let ton = GIEBEL * w.los.zw(0.78, 1.08);
+        let ton = w.farben.giebel * w.los.zw(0.78, 1.08);
         let mut ecken = vec![V(l, oben(l), 0.075), V(l, -0.1, 0.075), V(r, -0.1, 0.075), V(r, oben(r), 0.075)];
         if !w.nah {
             ecken.push(V(0., spitze, 0.075));

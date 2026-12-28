@@ -43,7 +43,7 @@ impl Streuobst {
         let (mut satz, mut knoten) = pflanzung(eltern, &formen[0], Vector3::ZERO, 0, false, 0.);
         satz.set_transform_format(TransformFormat::TRANSFORM_3D);
         satz.set_use_custom_data(true);
-        knoten.set_custom_aabb(Aabb::new(Vector3::splat(-200.), Vector3::splat(400.)));
+        knoten.set_custom_aabb(Aabb::new(Vector3::splat(-900.), Vector3::splat(1800.)));
         Self { formen, satz, mitte: Vector3::splat(1000.), was: None, baeume: 0 }
     }
     /// `baeume`: the grown ones, see `Obst::grosse`.

@@ -110,7 +110,7 @@ fn main() {
                 }
             };
             for f in 0..n * n {
-                let o = Land::ort(f);
+                let o = w.land.ort(f);
                 let y = l.y(o);
                 let licht = (1. + (y - l.y([o[0] + 1.5, o[1] + 1.5])) * 0.28).clamp(0.6, 1.4);
                 let g = l.gebiet(o);

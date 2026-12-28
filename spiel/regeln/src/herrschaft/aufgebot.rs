@@ -1,0 +1,331 @@
+//! Calling people up, sending them somewhere, sending them home.
+use super::rotte::{Auftrag, GROESSTE, KLEINSTE, Klick, Rotte, Rottenbefehl, Stand, Truppenart};
+use super::{Seite, Tat};
+use crate::bauen::{Art::*, Nein};
+use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::{Ort, Ware::*, Welt, abstand};
+use std::collections::VecDeque;
+
+/// Seconds to take the shield off the wall and tie the belt.
+const RUESTEN: f32 = 3.;
+/// They look for the highest ground this near to the click.
+const KUPPE: i32 = 6;
+
+impl Welt {
+    /// What they would do if one clicked here, or why they would not. The picture asks for the pointer, the order for itself.
+    pub fn rottenziel(&self, id: u32, k: Klick) -> Result<Auftrag, Nein> {
+        self.rotte(id).filter(|r| r.seite == Seite::Wir).ok_or(Nein::Gesperrt)?;
+        match k {
+            Klick::Mensch(m) => {
+                let m = self.wer(m).filter(|m| m.tot.is_none() && !m.fort).ok_or(Nein::Gesperrt)?;
+                match m.rolle {
+                    Rolle::Raeuber(_) if !self.ist_dieb(m) => Ok(Auftrag::Angreifen(m.id)),
+                    Rolle::Nachbar(_) if m.wer != Wer::Kind => Ok(Auftrag::Angreifen(m.id)),
+                    _ => Err(Nein::Gesperrt),
+                }
+            }
+            Klick::Bau(b) => {
+                if let Some((_, b)) = self.fremder_bau(b) {
+                    return Ok(match b.art {
+                        Tor | Mauer | Eckturm | Burg => Auftrag::Belagern(b.id),
+                        Wachturm => Auftrag::Angreifen(b.id),
+                        _ => Auftrag::Pluendern(b.id),
+                    });
+                }
+                let b = self.bau(b).ok_or(Nein::Gesperrt)?;
+                self.postenplatz(b.tuer()).map(Auftrag::Halten)
+            }
+            Klick::Boden(o) => self.postenplatz(o).map(Auftrag::Halten),
+        }
+    }
+    /// Weapons that lie in a store and are not promised to a tower.
+    pub fn freie_waffen(&self) -> u16 {
+        let lager: u16 = self.bauten.iter().filter(|b| b.lager[Waffen] > 0 && b.art != Wachturm && self.abgabe(b, Waffen)).map(|b| self.uebrig(b, Waffen)).sum();
+        let liegt: u16 = self.dinge.iter().filter(|d| d.ware == Waffen).map(|d| d.menge.saturating_sub(d.verplant)).sum();
+        let holt =
+            self.leute.iter().filter(|m| self.holt_waffe(m) && !m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(_, Waffen, _)))) && m.traegt.is_none()).count();
+        (lager + liegt).saturating_sub(holt as u16)
+    }
+    fn holt_waffe(&self, m: &Mensch) -> bool {
+        !m.waffe && m.rolle == Rolle::Dorf && m.rotte.and_then(|r| self.rotte(r)).is_some_and(|r| matches!(r.art, Truppenart::Spiess | Truppenart::Bogen))
+    }
+    /// Who would come if one called: grown, whole, with free hands. Those without a trade first, then the strongest names.
+    pub fn aufgebot(&self) -> Vec<u32> {
+        let mut v: Vec<_> = self.mutige(usize::MAX).into_iter().filter_map(|i| self.wer(i)).filter(|m| m.rotte.is_none() && !m.buendel && m.hand.is_none()).collect();
+        v.sort_by_key(|m| (m.arbeit.is_some(), m.fest));
+        v.into_iter().map(|m| m.id).collect()
+    }
+    pub(crate) fn rottenbefehl(&mut self, b: Rottenbefehl) -> Result<(), Nein> {
+        match b {
+            Rottenbefehl::Aufstellen { art, zahl } => self.aufstellen(art, zahl as usize),
+            Rottenbefehl::Aufloesen(id) => {
+                let r = self.rotte(id).filter(|r| r.seite == Seite::Wir && r.art != Truppenart::Wache).ok_or(Nein::Gesperrt)?;
+                let ids: Vec<u32> = r.leute.clone();
+                self.aus_dem_zug(id);
+                self.entlasse(&ids);
+                Ok(())
+            }
+            Rottenbefehl::Dazu(id, ids) => {
+                let r = self.rotte(id).filter(|r| r.seite == Seite::Wir).ok_or(Nein::Gesperrt)?;
+                let (art, da) = (r.art, r.leute.len());
+                let frei = self.aufgebot();
+                // Guards only change among themselves, for their spears belong to the tower.
+                let passt = |w: &Welt, i: u32| {
+                    if art == Truppenart::Wache { w.wer(i).is_some_and(|m| m.rotte != Some(id) && w.turmwache(m)) } else { frei.contains(&i) }
+                };
+                if ids.is_empty() || !ids.iter().all(|&i| passt(self, i)) {
+                    return Err(Nein::Gesperrt);
+                }
+                if da + ids.len() > GROESSTE {
+                    return Err(Nein::Voll);
+                }
+                if matches!(art, Truppenart::Spiess | Truppenart::Bogen) && (self.freie_waffen() as usize) < ids.len() {
+                    return Err(Nein::Waffen);
+                }
+                self.rotten_austragen(&ids);
+                self.einreihen(id, &ids);
+                Ok(())
+            }
+            Rottenbefehl::Weg(ids) => {
+                if ids.is_empty() || !ids.iter().all(|&i| self.wer(i).is_some_and(|m| m.rolle == Rolle::Dorf && m.rotte.is_some() && !self.turmwache(m))) {
+                    return Err(Nein::Gesperrt);
+                }
+                self.entlasse(&ids);
+                Ok(())
+            }
+            Rottenbefehl::Ziel(id, k) => {
+                let a = self.rottenziel(id, k)?;
+                self.aus_dem_zug(id);
+                self.beauftrage(id, a);
+                Ok(())
+            }
+            Rottenbefehl::Zurueck(id) => {
+                self.rotte(id).filter(|r| r.seite == Seite::Wir && r.im_dienst()).ok_or(Nein::Gesperrt)?;
+                if let Some(z) = self.im_raub(id).map(|z| z.id) {
+                    // Called back is called back; on the way home already there is nothing more to say.
+                    let _ = self.zugwort(z, super::zug::Zugwort::Umkehren);
+                    return Ok(());
+                }
+                self.beauftrage(id, Auftrag::Zurueck);
+                Ok(())
+            }
+        }
+    }
+    fn aufstellen(&mut self, art: Truppenart, zahl: usize) -> Result<(), Nein> {
+        if art == Truppenart::Wache || !(KLEINSTE..=GROESSTE).contains(&zahl) {
+            return Err(Nein::Gesperrt);
+        }
+        if art != Truppenart::Landsturm && (self.freie_waffen() as usize) < zahl {
+            return Err(Nein::Waffen);
+        }
+        let ids: Vec<u32> = self.aufgebot().into_iter().take(zahl).collect();
+        if ids.len() < zahl {
+            return Err(Nein::Leute);
+        }
+        let platz = self.sammelplatz();
+        let id = self.herrschaften.nummer();
+        self.herrschaften.rotten.push(Rotte {
+            id,
+            art,
+            stand: Stand::Sammelt,
+            herz: if art == Truppenart::Landsturm { 0.55 } else { 0.75 },
+            sammelplatz: platz,
+            platz,
+            blick: self.bauten[0].dreh,
+            start: zahl as u16,
+            ..Default::default()
+        });
+        self.einreihen(id, &ids);
+        Ok(())
+    }
+    /// Before the castle, beside those who stand there already.
+    fn sammelplatz(&self) -> Ort {
+        let b = &self.bauten[0];
+        let weit = |o: Ort| self.unsere_rotten().filter(|r| r.art != Truppenart::Wache).all(|r| abstand(r.sammelplatz, o) > 6.5);
+        (0..60)
+            .map(|k| (b.mass()[1] / 2. + 6. + (k / 6) as f32 * 3., ((k % 6) as f32 - 2.5) * 7.))
+            .map(|(z, x)| b.welt([x, z]))
+            .find(|&o| weit(o) && self.karte.gut(o) && self.land.fest(o) == 0 && !self.bauten.iter().any(|b| b.drin(o, 1.5)))
+            .unwrap_or(b.tuer())
+    }
+    fn einreihen(&mut self, id: u32, ids: &[u32]) {
+        let wache = self.rotte(id).is_some_and(|r| r.art == Truppenart::Wache);
+        for i in 0..self.leute.len() {
+            if !ids.contains(&self.leute[i].id) {
+                continue;
+            }
+            self.leute[i].rotte = Some(id);
+            if !wache {
+                let m = &mut self.leute[i];
+                (m.arbeit, m.fest) = (None, true);
+                self.neu_planen(i);
+            }
+        }
+        if let Some(r) = self.rotte_mut(id) {
+            r.leute.extend(ids);
+            r.start = r.start.max(r.leute.len() as u16);
+        }
+    }
+    fn rotten_austragen(&mut self, ids: &[u32]) {
+        self.herrschaften.rotten.iter_mut().for_each(|r| r.leute.retain(|i| !ids.contains(i)));
+    }
+    /// The spear goes back to the store on their shoulder, then everybody goes about their work again.
+    fn entlasse(&mut self, ids: &[u32]) {
+        self.rotten_austragen(ids);
+        for i in 0..self.leute.len() {
+            if !ids.contains(&self.leute[i].id) {
+                continue;
+            }
+            if self.leute[i].gegner.is_some() {
+                self.loesen(i);
+            }
+            self.neu_planen(i);
+            let m = &mut self.leute[i];
+            (m.rotte, m.fest, m.ziel, m.posten, m.marsch) = (None, false, None, None, false);
+            if std::mem::take(&mut m.waffe) {
+                if m.traegt.is_none() {
+                    m.traegt = Some((Waffen, 1));
+                } else {
+                    let o = m.ort;
+                    self.lege_dazu(o, Waffen, 1);
+                }
+            }
+        }
+        self.herrschaften.rotten.retain(|r| r.seite != Seite::Wir || !r.leute.is_empty());
+    }
+    pub(crate) fn turmwache(&self, m: &Mensch) -> bool {
+        m.rolle == Rolle::Dorf && m.tot.is_none() && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
+    }
+    /// Once a second: the guards of the towers are a Rotte of their own accord, and who is dead or gone is in none.
+    pub(crate) fn rotten_sekunde(&mut self) {
+        let mut frei: Vec<u32> = vec![];
+        let tuerme = self.bauten.iter().any(|b| b.art == Wachturm);
+        if !tuerme && self.herrschaften.rotten.is_empty() {
+            return;
+        }
+        let mut raus = vec![];
+        for m in self.leute.iter().filter(|m| m.rolle == Rolle::Dorf) {
+            let art = m.rotte.and_then(|r| self.rotte(r)).map(|r| r.art);
+            match (art, self.turmwache(m)) {
+                (None, true) => frei.push(m.id),
+                (Some(Truppenart::Wache), false) => raus.push(m.id),
+                _ if m.rotte.is_some() && (art.is_none() || m.tot.is_some()) => raus.push(m.id),
+                _ => {}
+            }
+        }
+        if !raus.is_empty() {
+            self.leute.iter_mut().filter(|m| raus.contains(&m.id)).for_each(|m| m.rotte = None);
+        }
+        for id in frei {
+            let platz = self.herrschaften.rotten.iter().find(|r| r.seite == Seite::Wir && r.art == Truppenart::Wache && r.leute.len() < GROESSTE).map(|r| r.id);
+            let r = platz.unwrap_or_else(|| {
+                let id = self.herrschaften.nummer();
+                let ort = self.bauten[0].tuer();
+                self.herrschaften.rotten.push(Rotte { id, herz: 0.8, sammelplatz: ort, platz: ort, blick: self.bauten[0].dreh, ..Default::default() });
+                id
+            });
+            self.einreihen(r, &[id]);
+        }
+        let da: std::collections::HashMap<u32, u32> = self.leute.iter().filter_map(|m| Some((m.id, m.rotte?))).collect();
+        for r in &mut self.herrschaften.rotten {
+            r.leute.retain(|i| da.get(i) == Some(&r.id));
+            if !r.im_dienst() {
+                r.start = r.leute.len() as u16;
+            }
+        }
+        self.herrschaften.rotten.retain(|r| r.seite != Seite::Wir || !r.leute.is_empty());
+    }
+    pub(super) fn beauftrage(&mut self, id: u32, a: Auftrag) {
+        let Some(r) = self.rotte(id) else { return };
+        let (ids, wir, wache) = (r.leute.clone(), r.seite == Seite::Wir, r.art == Truppenart::Wache);
+        // Against robbers, and while the horn blows, they do what guards have always done: ladders, gates, walls and all.
+        let raeuber = matches!(a, Auftrag::Angreifen(z) if self.wer(z).is_some_and(|z| matches!(z.rolle, Rolle::Raeuber(_))));
+        let alarm = wir && (self.alarm() || self.verfolgung());
+        if raeuber || alarm && matches!(a, Auftrag::Halten(_)) {
+            self.dienst(id, Auftrag::Bereit, self.rotte(id).unwrap().sammelplatz);
+            match a {
+                Auftrag::Angreifen(z) => {
+                    self.greife_an(&ids, z);
+                }
+                Auftrag::Halten(o) => self.wache_senden(&ids, Some(o)),
+                _ => {}
+            }
+            return;
+        }
+        let a = if a == Auftrag::Zurueck && wache && self.rotte(id).is_some_and(|r| abstand(self.rottenmitte(r), self.bauten[0].ort) < 40.) { Auftrag::Bereit } else { a };
+        let platz = match a {
+            Auftrag::Halten(o) => self.kuppe(o),
+            Auftrag::Bereit | Auftrag::Zurueck => self.rotte(id).unwrap().sammelplatz,
+            _ => self.rottenmitte(self.rotte(id).unwrap()),
+        };
+        self.dienst(id, a, platz);
+        // Orders from before count no longer, for each of them.
+        for i in 0..self.leute.len() {
+            if !ids.contains(&self.leute[i].id) || self.leute[i].tot.is_some() {
+                continue;
+            }
+            if self.leute[i].gegner.is_some() && wir {
+                self.loesen(i);
+            }
+            let m = &mut self.leute[i];
+            (m.ziel, m.posten, m.marsch) = (None, None, false);
+            if m.gegner.is_none() && (m.waffe || !self.holt_waffe(&self.leute[i])) {
+                self.neu_planen(i);
+            }
+        }
+    }
+    fn dienst(&mut self, id: u32, a: Auftrag, platz: Ort) {
+        let lebt = self.rotte(id).map_or(0, |r| self.rottenleute(r).count());
+        let mitte = self.rotte(id).map(|r| self.rottenmitte(r)).unwrap_or(platz);
+        if let Some(r) = self.rotte_mut(id) {
+            (r.auftrag, r.platz, r.anlauf, r.seit) = (a, platz, None, 0.);
+            r.start = lebt as u16;
+            r.stand = if a == Auftrag::Bereit { Stand::Bereit } else { Stand::Marschiert };
+            if abstand(mitte, platz) > 1. {
+                r.blick = (platz[0] - mitte[0]).atan2(platz[1] - mitte[1]);
+            }
+        }
+    }
+    /// Told to hold a hill, nobody stands at its foot.
+    fn kuppe(&self, o: Ort) -> Ort {
+        let hier = self.land.y(o);
+        let felder = (-KUPPE..=KUPPE).flat_map(|j| (-KUPPE..=KUPPE).map(move |i| [o[0] + i as f32, o[1] + j as f32]));
+        let gut = |q: &Ort| abstand(*q, o) <= KUPPE as f32 && self.karte.gut(*q) && self.karte.sieht(o, *q);
+        // Only where it is worth the steps.
+        felder.filter(gut).map(|q| (self.land.y(q) - 0.05 * abstand(q, o), q)).max_by(|a, b| a.0.total_cmp(&b.0)).filter(|x| x.0 > hier + 0.3).map_or(o, |x| x.1)
+    }
+    /// Called up, but without a weapon yet: to the store, take one, put it on. False if there is none for them.
+    pub(super) fn waffe_holen(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
+        if !self.holt_waffe(m) || m.fuhre != Fuhre::Hand {
+            return false;
+        }
+        let anlegen = Tun::Tu(Haltung::Strecken, RUESTEN, Wirkung::Ruesten);
+        if let Some((w, n)) = m.traegt {
+            if w == Waffen {
+                p.push_back(anlegen);
+            } else if let Some((id, _)) = self.senke(m.ort, w, n) {
+                self.bringe(p, id, w, n);
+            } else {
+                p.push_back(Tun::Tu(Haltung::Ablegen, 1.2, Wirkung::Gib(crate::welt::Stelle::Ding(0), w, n)));
+            }
+            return true;
+        }
+        let Some((s, ort, _)) = self.quelle(m.ort, Waffen, 1, None) else { return false };
+        self.hole(p, s, ort, Waffen, 1);
+        p.push_back(anlegen);
+        true
+    }
+    /// The first blow is a deed they will remember.
+    pub(super) fn werde_feind(&mut self, nr: u8, ort: Ort) {
+        let neu = !self.feindlich(nr);
+        let bis = self.spaeter(60.);
+        if let Some(h) = self.herrschaften.liste.get_mut(nr as usize) {
+            h.offen_bis = h.offen_bis.max(bis);
+        }
+        if neu {
+            self.tat_merken(nr, Seite::Wir, Tat::Ueberfall, 0.5);
+            let name = self.herrschaft(nr).map_or(String::new(), |h| h.name.clone());
+            self.melde(crate::welt::Was::Herrschaft(nr, name, super::Kunde::Feindlich), ort);
+        }
+    }
+}

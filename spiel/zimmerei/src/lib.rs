@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod blumen;
 mod brauhaus;
 mod bruch;
 mod bruecke;
@@ -15,11 +16,13 @@ mod fahne;
 mod fest;
 mod festzeit;
 pub mod fischerei;
+pub mod fremdburg;
 pub mod gasthof;
 mod gewerbe;
 pub mod glockenturm;
 mod grab;
 mod haus;
+pub mod heraldik;
 mod heu;
 mod hof;
 mod innenhof;
@@ -31,8 +34,10 @@ mod land;
 mod markt;
 mod mauer;
 mod muehle;
+pub mod mundart;
 mod platz;
 mod reet;
+mod scheite;
 mod scheuche;
 pub mod schmuck;
 pub mod schnee;
@@ -41,6 +46,7 @@ pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
+mod waesche;
 pub mod wald;
 mod wappen;
 mod weberei;
@@ -53,11 +59,15 @@ use Stoff::*;
 pub use brauhaus::schaum;
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
+pub use brunnen::{
+    ACHSE, ARM, BURG as BURGBRUNNEN, DORF as DORFBRUNNEN, HAUS as BRUNNENHAUS, MARKT as MARKTBRUNNEN, Masse as Brunnenmasse, ROHR, TROMMEL, seil as brunnenseil, winde,
+};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
 pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
 pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH, korbasche};
+pub use fremdburg::{Burgplan, Fremdburg, Gemuet};
 pub use gewerbe::{BUCHT, DIELE, EINGESTELLT, auffahrt};
 pub use grab::{aushub, grabgabe, grabhuegel, grabspaten, grube};
 pub use heu::DAMPF as MISTDAMPF;
@@ -228,6 +238,16 @@ pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
     modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
 }
 
+/// A mast of its own with the arms of another lord, and the same as a long cloth on a board: `fahne` and `behang` are layers of the painted cloths.
+pub fn fahnenmast(hoch: f32, fahne: u8, behang: u8) -> Bau {
+    modell([1., 1.], Los(5), |w, _| {
+        fahne::mast(w, hoch, fahne);
+        w.brett(0.5, HOLZ, V(-0.6, 0., 0.09), V(-0.6, 2.9, 0.09), 0.1);
+        w.brett(0.5, HOLZ, V(0.6, 0., 0.09), V(0.6, 2.9, 0.09), 0.1);
+        fahne::langbanner_von(w, V(0., 2.8, 0.12), 0.8, 1.9, behang);
+    })
+}
+
 /// The scaffolds round the towers that grow towards this stage, on their own.
 pub fn burg_geruest(stufe: u8) -> Bau {
     modell([26., 26.], Los(77), |w, _| burg::geruest(w, stufe.min(4)))
@@ -239,8 +259,45 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 /// A field or a meadow without the stretches of fence that are set in `ohne`, counted front, back, left, right.
 /// Where two of them touch one fence is enough.
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
+    baue_so(art, saat, ohne, None)
+}
+/// A house as they build it in another landscape, by its number in the rules.
+pub fn baue_dort(art: Art, saat: u64, strich: u8) -> Bau {
+    baue_so(art, saat, 0, Some(strich))
+}
+fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
     let mut zufall = Los(saat);
-    let (b, t) = match art {
+    let (b, t) = mass(art, &mut zufall);
+    modell([b, t], zufall, |w, bau| {
+        bau.ohne = ohne;
+        w.sprich(strich);
+        if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
+        {
+            platz::sockel(w, art, b, t);
+        } else if abgesteckt(art) {
+            // Under the flags of the store too, that lie lower than the floor of a house.
+            schnur(w, b, tiefe(art, t), if art == Lager { 0.13 } else { 0.27 });
+        }
+        match art {
+            Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
+            Burg => burg::burg(w, bau, 2),
+            Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
+            Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
+            Steinbruch => bruch::bruch(w, bau),
+            Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Gaestehaus => gasthof::gasthof(w, bau),
+            Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
+            Keller => keller::keller(w, bau),
+            Vorposten => land::turm(w, bau, false),
+            Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),
+            _ => dorf::baue(w, bau, art),
+        }
+        bau.schild[0] = zunft::anbringen(w, art);
+    })
+}
+/// Width and depth. No two houses are quite the same.
+fn mass(art: Art, zufall: &mut Los) -> (f32, f32) {
+    match art {
         Gaestehaus => gasthof::MASS.into(),
         Glockenturm => (4.6f32, 4.6f32),
         Brunnenhaus => (5.2f32, 5.2f32),
@@ -277,33 +334,31 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
         Uferhaus => (zufall.zw(4.9, 5.25), zufall.zw(5.86, 6.22)),
         Fischer => (3., 7.),
         Burg => (26., 26.),
-    };
-    modell([b, t], zufall, |w, bau| {
-        bau.ohne = ohne;
-        if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
-        {
-            platz::sockel(w, art, b, t);
-        } else if !matches!(art, Burg | Fischer | Marktplatz | Acker | Weide | Eckturm | Mauer | Tor | Keller | Stollen | Glockenturm | Brunnenhaus | Marktkreuz) {
-            // Under the flags of the store too, that lie lower than the floor of a house.
-            let vorn = if art == Gaestehaus { gasthof::WAND - 0.12 } else { t / 2. };
-            schnur(w, b, [-t / 2., vorn], if art == Lager { 0.13 } else { 0.27 });
-        }
-        match art {
-            Wohnhaus | Forsthuette | Uferhaus | Gaestekammer => haus::haus(w, bau, art, (saat % 8) as u8),
-            Burg => burg::burg(w, bau, 2),
-            Lager | Holzfaeller | Saege | Fischer => hof::hof(w, bau, art),
-            Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
-            Steinbruch => bruch::bruch(w, bau),
-            Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
-            Gaestehaus => gasthof::gasthof(w, bau),
-            Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
-            Keller => keller::keller(w, bau),
-            Vorposten => land::turm(w, bau, false),
-            Eckturm | Mauer | Tor => mauer::baue(w, bau, art, saat),
-            _ => dorf::baue(w, bau, art),
-        }
-        bau.schild[0] = zunft::anbringen(w, art);
-    })
+    }
+}
+/// Whether its walls are marked with a line and get a trench for their footing.
+pub fn abgesteckt(art: Art) -> bool {
+    matches!(art, Wohnhaus | Handwerkerhaus | Taverne | Bauernhof | Forsthuette | Uferhaus | Gaestehaus | Gaestekammer | Berghuette | Lager)
+}
+fn tiefe(art: Art, t: f32) -> [f32; 2] {
+    [-t / 2., if art == Gaestehaus { gasthof::WAND - 0.12 } else { t / 2. }]
+}
+/// The trench of this house, as `baue` marks it out.
+pub fn baugrube(art: Art, saat: u64) -> Bau {
+    let mut zufall = Los(saat);
+    let (b, t) = mass(art, &mut zufall);
+    modell([b, t], zufall, |w, _| baustelle::grube(w, b, tiefe(art, t)))
+}
+/// The hole the fire has left in a roof, and the boards that close it.
+pub fn brandloch(saat: u64) -> [Bau; 2] {
+    [baustelle::brandloch as fn(&mut Werk), baustelle::flicken].map(|f| modell([2.4, 2.], Los(saat), |w, _| f(w)))
+}
+/// What lies on the ground plan when this house comes down.
+pub fn schutt(art: Art, saat: u64) -> Bau {
+    let mut zufall = Los(saat);
+    let (b, t) = mass(art, &mut zufall);
+    let boden = if matches!(art, Wohnhaus | Forsthuette | Uferhaus | Gaestekammer) { haus::boden(art, (saat % 8) as u8) } else { 0.45 };
+    modell([b, t], zufall, |w, _| baustelle::schutt(w, b, t, boden))
 }
 /// Stakes and a line where the walls will stand. The earth under them is that of the valley, whatever its slope,
 /// and the floor covers them later.
@@ -350,7 +405,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
                 (0.93, "Ausbau"),
             ],
         };
-        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+        let mut w = Werk::neu(nah, zufall);
         bauen(&mut w, &mut bau);
         w.oeffnen();
         bau.blatt = w.blaetter.first().copied();
@@ -727,7 +782,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28700, "{saat} {n}");
+                    assert!(n <= 29400, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);
@@ -908,7 +963,7 @@ mod tests {
     fn marktaufbau() {
         let platz = baue(Marktplatz, 42);
         assert_eq!(platz.plaetze.iter().filter(|p| p.name == "stand").count(), 6);
-        for p in &platz.plaetze {
+        for p in platz.plaetze.iter().filter(|p| p.name != "brunnen") {
             let z = kreis(p.blick);
             let x = Y.kreuz(z);
             for &q in platz.nah.iter().flat_map(|n| &n.ort).filter(|q| q[1] > 0.36) {

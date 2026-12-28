@@ -146,7 +146,7 @@ impl Art {
         let p = |name, mass, preis, muehe, haende, weise, an: &'static [Art], weit| Plan { name, mass, preis, muehe, haende, weise, an, weit };
         use Weise as W;
         match self {
-            Burg => p("Burg", [26., 26.], &[], 0., 0, W::Keine, &[], 0.),
+            Burg => p("Burg", [26., 26.], &[(Stein, 20), (Stamm, 24), (Bretter, 16)], 1200., 0, W::Keine, &[], 0.),
             Lager => p("Lager", [8., 10.], &[(Stamm, 5), (Bretter, 6)], 300., 0, W::Keine, &[], 0.),
             Wohnhaus => p("Wohnhaus", [7., 9.], &[(Stamm, 4), (Bretter, 6)], 360., 0, W::Keine, &[], 0.),
             Forsthuette => p("Forsthütte", [7., 8.], &[(Stamm, 4)], 160., 0, W::Keine, &[], 0.),
@@ -255,6 +255,10 @@ impl Art {
     /// Open at the sides with a floor of stone: the hill would come up through it, so its ground is dug level first.
     pub(crate) fn planiert(self) -> bool {
         matches!(self, Marktplatz | Lager)
+    }
+    /// Finds room on a slope, because its ground is dug level: whatever has walls and a floor. The sails of a mill need the ground as it is.
+    pub(crate) fn am_hang(self) -> bool {
+        self.traufe().is_some() && !self.planiert() && !self.reihe() && !self.burgteil() && !matches!(self, Burg | Muehle | Stollen | Stadtkirche)
     }
     pub fn lager(self) -> bool {
         matches!(self, Lager | Burg | Keller)

@@ -15,7 +15,7 @@ from kampf import VOR
 from gelenke import E, einheit, griff, kurve, norm, rahmen, rx, ry, rz, weich
 from geraete import AUSLAGE, ZUSATZ, X, Y, Z, geraete
 from glb import ZIEL, Figur, animation, leute
-from helfen import EIMER, FREI, HAENGT, LATERNE, eimer, faust, flach
+from helfen import EIMER, EIMER_STEHT, FREI, HAENGT, LATERNE, eimer, faust, flach
 from pruefen import pruefen
 from ramme import RAMME
 from tracht import grundfarben
@@ -254,7 +254,7 @@ class Pose:
         schritt = 0 if name in LEITER else clip["tempo"] * clip["dauer"]
         sitzen = name in ("essen", "sitzen", "sitzen_trinken", "sitzen_reden", "naehen", "schustern")
         last = name in ARME
-        laufen = name in ("rennen", "fangen")
+        laufen = name in ("rennen", "rennen_last", "fangen")
         schwer = name in LANG
         krank, matt = name == "krank", name.endswith("_matt")
         if schritt:
@@ -404,7 +404,7 @@ class Pose:
             nick = 0.185 + 0.041 * sin(a - 0.21)
         folge = Folge(name, t, u, m) if name in NEU else None
         if folge:
-            if not schritt or name in DIEB:
+            if not schritt or name in DIEB and name != "rennen_last":
                 x, y, z = folge.becken
                 if f.art == "kind":
                     y -= 0.047
@@ -507,7 +507,7 @@ class Pose:
                     )
                     r = self.r[0] @ rz(-s * 0.37) @ rx(0.44)
             pol = self.r[0] @ np.array([s * (0.55 if breit > 0.2 else 0.13), 0.0, 1.0])
-            if name in ("weinen", "nickerchen", "aufschrecken") or name == "essen_boden" and f.art == "frau":
+            if name in ("weinen", "nickerchen", "aufschrecken", "hinlegen", "hochkommen") or name == "essen_boden" and f.art == "frau":
                 _, dy, dz = ziel - self.p[b]
                 pol = np.array([0.032 * s, max(0.0, dz), max(0.05, -dy)])
             if name == "essen_boden" and f.art != "frau":
@@ -586,7 +586,7 @@ class Pose:
                 ziel = np.array([s * 0.222 + x * 0.75, y - 0.086 + 0.02 * arm**2, 0.118 - 0.105 * arm])
             elif name == "stehen_matt":
                 ziel = np.array([s * 0.216 + x * 0.7, y - 0.088 + 0.01 * seufzer, 0.128 + 0.012 * sin(a + s)])
-            elif name == "rennen":
+            elif name in ("rennen", "rennen_last"):
                 ziel = np.array([s * 0.231, y + 0.166 - 0.086 * arm, 0.159 - 0.266 * arm])
             if f.art == "mann" and name in LOSE:
                 # Clear of the skirt of the tunic.
@@ -707,6 +707,10 @@ class Pose:
                 anteil, punkt = folge.gesicht[s]
                 ziel = ziel * (1 - anteil) + (self.p[6] + self.r[6] @ (np.array(punkt) * m)) * anteil
                 ziel += np.array([s * 0.128, 0.0, 0.27]) * sin(pi * anteil) * m
+            if folge and s in getattr(folge, "boden", {}):
+                anteil, punkt = folge.boden[s]
+                ziel = ziel * (1 - anteil) + np.array(punkt) * m * anteil
+            self.offen = getattr(folge, "offen", 0.0)
             self.hin, self.fest = getattr(folge, "hin", 0.0), getattr(folge, "fest", 0.0)
             self.frei = getattr(folge, "frei", 0.0)
             if name in ("eimer_ab", "eimer_auf"):
@@ -728,9 +732,12 @@ class Pose:
         if clip["geraet"] == "sack":
             if name == "erwischt" and t > 0.35:
                 self.p[37], self.r[37] = beute(t)
+            elif name == "einsacken":
+                self.p[37], self.r[37] = folge.sack
+                self.groesse[37] = np.array([0.55 + 0.45 * folge.voll, 0.55 + 0.45 * folge.voll, folge.voll])
             else:
                 self.p[37] = self.p[17] + self.r[17] @ griff(f, 17)[0]
-                self.r[37] = rx(0.065 * sin(a - 0.53)) if name == "schleichen_last" else E
+                self.r[37] = rx(0.065 * sin(a - 0.53)) if name in ("schleichen_last", "rennen_last") else E
         if name == "decken_2":
             self.p[36] = folge.schindel
             self.r[36] = folge.hand[1][1]
@@ -800,7 +807,7 @@ class Pose:
             ):
                 self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
                 hand = rahmen(ziel - self.p[b + 1], Y) @ basis.T
-            if self.name in ("bahre", "bahre_heben") or self.name in EIMER and self.name != "schoepfen":
+            if self.name in ("bahre", "bahre_heben") or self.name in EIMER - EIMER_STEHT:
                 hand = faust(self.name, s) @ basis.T
             if self.name in ARME:
                 hand = rx(0.93 if self.name in WECHSEL else 0.0) @ basis.T
@@ -830,7 +837,7 @@ class Pose:
                 hand = ry(0.63 * s) @ rx(1.07 if s > 0 else -0.28) @ basis.T
             ende = ziel - hand @ ort
             pol = np.array([s * 0.82, -1.0, -0.45])
-            if self.name in ("bahre", "bahre_heben") or self.name in EIMER and self.name != "schoepfen":
+            if self.name in ("bahre", "bahre_heben") or self.name in EIMER - EIMER_STEHT:
                 pol = np.array([0.54 * s, -0.69, -1.23])
             if self.name == "decken_2" and s > 0:
                 pol = np.array([1.0, -0.51, -1.0])
@@ -855,6 +862,8 @@ class Pose:
                 pol = np.array([s * 1.3, -0.5 - 0.3 * (s > 0), -0.3 + 0.35 * self.hin])
             if self.name in ("aufschrecken", "nickerchen"):
                 pol = np.array([s * 1.04, -0.82, -0.19])
+            if self.name in ("hinlegen", "hochkommen"):
+                pol = self.r[0] @ np.array([s * 1.3, -0.1, -0.35])
             if self.name == "suchen":
                 pol = self.r[4] @ np.array([s * 1.26, -0.77, -0.32])
             if self.name.startswith("sturz") or self.name == "aufrappeln":
@@ -871,6 +880,13 @@ class Pose:
             for _ in range(6):
                 self.ik(b, ende, pol)
                 hand = rahmen(self.p[h] - self.p[b + 1], Z - s * 0.6 * X) @ basis.T
+                ende = ziel - hand @ ort
+        if self.name == "kurbeln":
+            # The bar lies across: thumbs inwards, the fists follow the forearms round.
+            pol = np.array([s * 1.2, -0.9, -0.5])
+            for _ in range(6):
+                self.ik(b, ende, pol)
+                hand = rahmen(self.p[h] - self.p[b + 1], -s * X) @ basis.T
                 ende = ziel - hand @ ort
         self.ik(b, ende, pol)
         if r is None:
@@ -914,6 +930,8 @@ class Pose:
             curl -= self.frei * 0.62
         if self.name == "erwischt":
             curl = 0.156 if s > 0 else 1.4 - 1.244 * weich((self.zeit - 0.251) / 0.221)
+        if self.name == "einsacken" and s < 0:
+            curl -= 0.8 * self.offen
         if self.name in ("stehen", "stehen_2", "gehen", "rennen", "gehen_matt", "stehen_matt"):
             curl = 0.36 if self.name != "rennen" else 0.86
         if self.name in FREI | HAENGT and r is None:
@@ -968,7 +986,7 @@ class Pose:
             (0.94, -0.155),
             (1, -0.17),
         )
-        if self.name in DIEB:
+        if self.name in DIEB and not laufen:
             winkel = kurve(
                 u, (0, 0.398), (0.194, 0.247), (0.42, 0.287), (0.616, 0.59), (0.841, 0.538), (1, 0.398)
             )

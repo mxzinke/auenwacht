@@ -32,7 +32,11 @@ fn nacht(saat: u64, wachen: usize, koepfe: u16) -> (Welt, u32) {
     (w, id)
 }
 fn bis(w: &mut Welt, stunden: f32, mut f: impl FnMut(&Welt) -> bool) -> bool {
-    for k in 0..(stunden * 45. / SCHRITT) as usize {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    for k in 0u32.. {
+        if w.zeit >= ende {
+            break;
+        }
         w.schritt();
         if k % 600 == 0 {
             w.bilanz().unwrap();
@@ -68,6 +72,65 @@ fn die_beute_liegt_bis_zum_abend_im_wald() {
         assert!(w.taler <= taler + 20);
         w.bilanz().unwrap();
     }
+}
+
+/// What one puts down lies where his hands were, stays there until somebody shoulders it, and nobody walks through the fire beside it.
+#[test]
+fn jeder_haufen_bleibt_wo_er_liegt() {
+    for saat in 0..6 {
+        let (mut w, id) = nacht(saat, 0, 6);
+        let mut lag: Vec<(Ware, Ort, u16)> = vec![];
+        let (mut meiste, mut gehoben) = (0, 0);
+        let weg = bis(&mut w, 26., |w| {
+            let Some(b) = bande(w, id) else { return true };
+            let liegt = w.hortlage(b);
+            let da = |o: Ort, r: f32| w.leute.iter().any(|m| m.rolle == Rolle::Raeuber(id) && abstand(m.ort, o) < r);
+            for h in liegt.iter().filter(|h| !lag.iter().any(|x| x.0 == h.0 && abstand(x.1, h.1) < 0.01)) {
+                assert!(da(h.1, 0.7), "Saat {saat}: {:?} liegt auf einmal bei {:?}", h.0, h.1);
+            }
+            for (i, a) in liegt.iter().enumerate() {
+                assert!(liegt[..i].iter().all(|x| abstand(x.1, a.1) > 0.4), "Saat {saat}: zwei Haufen an einem Platz");
+            }
+            let hebt = w.leute.iter().filter(|m| m.haltung == Haltung::Heben && w.schultert(m).is_some());
+            for m in hebt {
+                gehoben += 1;
+                assert!(abstand(w.schultert(m).unwrap().1, m.ort) < 0.8, "Saat {saat}: {} steht {:?} und hebt {:?}, {}", m.name, m.ort, w.schultert(m), m.seit);
+            }
+            meiste = meiste.max(liegt.len());
+            lag = liegt;
+            let brennt =
+                w.leute.iter().find(|m| b.rast && m.rolle == Rolle::Raeuber(id) && abstand(m.ort, b.start) < 0.45).map(|m| (m.ort, m.haltung, m.plan.clone(), m.pfad.clone()));
+            assert!(brennt.is_none(), "Saat {saat}: einer steht im Feuer bei {:?}, {brennt:?}", b.start);
+            false
+        });
+        assert!(weg && meiste >= 4 && gehoben > 0, "Saat {saat}: {meiste} Haufen, {gehoben} mal gehoben");
+    }
+}
+
+/// In and out of a tent leads straight down its middle: beside it the cloth is lower than a man.
+#[test]
+fn niemand_streift_die_zeltwand() {
+    use regeln::kampf::{ZELTE, ZELTKREIS};
+    let mut w = Welt::neu(0);
+    w.ohne_vorfaelle = true;
+    let mut schlief = 0;
+    while w.tag() < 4 {
+        w.rang = wunsch::Rang::Dorf;
+        w.schritt();
+        for b in w.banden.iter().filter(|b| b.lager.is_some()) {
+            for m in w.leute.iter().filter(|m| m.rolle == Rolle::Raeuber(b.id) && m.gegner.is_none() && b.im_zelt(m.ort)) {
+                schlief += (m.haltung == Haltung::Liegen) as u32;
+                let [x, y] = [m.ort[0] - b.start[0], m.ort[1] - b.start[1]];
+                let mitte = ZELTE.iter().any(|z| (x * z.cos() - y * z.sin()).abs() < 0.2 && x * z.sin() + y * z.cos() > 0.);
+                let davor = x.hypot(y) < ZELTKREIS - 1.;
+                assert!(mitte || davor, "{} streift das Tuch bei {:?}, Feuer {:?}, {:?}", m.name, m.ort, b.start, m.plan);
+            }
+        }
+        if schlief > 5000 {
+            return;
+        }
+    }
+    panic!("nur {schlief} mal schlief dort einer");
 }
 
 /// With spears one goes there in the morning; what lies there is carried home again.

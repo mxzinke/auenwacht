@@ -204,7 +204,7 @@ impl Welt {
                             || self.bauten.iter().any(|h| h.drin(o, 4.))
                             || self.land.am_bach(o, 0.9)
                             || self.geweiht(o, 3.);
-                        (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
+                        (!eng && self.karte.frei(o) && self.land.pfad[self.land.feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
                     })
                 });
                 let Some((ort, [vx, vz])) = ort else { return false };
@@ -331,11 +331,13 @@ impl Welt {
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
         let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
         let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
+        // What came by itself takes what the lord's own sites leave.
+        let (selbst, haus): (Vec<_>, Vec<_>) = haus.partition(|b| b.selbst);
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
         // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
         let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != self.zuerst);
-        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(kirche).filter(|b| self.erreichbar(b)) {
+        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(selbst).chain(kirche).filter(|b| self.erreichbar(b)) {
             if b.abriss {
                 if b.fortschritt > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {
@@ -351,14 +353,23 @@ impl Welt {
                 }
                 continue;
             }
-            // Trees on the plot come down first and become part of the house. Meanwhile the others bring the rest.
+            // Trees on the plot come down first and become part of the house. Meanwhile the others bring the rest and begin to dig.
             let baeume: Vec<usize> = self.zu_roden(b).collect();
-            if baeume.iter().any(|&i| !self.belegt(i as u32) && self.faelle(m, i, 24., p)) {
+            if baeume.iter().any(|&i| !self.belegt(i as u32) && self.faelle(m, i, crate::leute::RODEN, p)) {
                 return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
-            // Even a fraction of a stroke needs one builder to finish it.
-            let bereit = baeume.is_empty() && b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
+            // Even a fraction of a stroke needs one builder to finish it. Whoever is on the roof comes down a hair before the end
+            // of what lies here, see `Decken`: that is no work left over, then the last board is wanted.
+            let am_dach = b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt));
+            let rest = if bauer > 0 {
+                1e-3
+            } else if am_dach {
+                2e-4
+            } else {
+                0.
+            };
+            let bereit = b.fortschritt < b.deckel().min(if baeume.is_empty() { 1. } else { crate::bauen::UNTER_BAEUMEN }) - rest;
             // Nobody carries trunks to where they still stand.
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
@@ -498,7 +509,14 @@ impl Welt {
     fn bau_ruht(&self) -> bool {
         let dran = |id: u32| self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id)));
         self.bauten.iter().any(|b| {
-            !b.fertig() && !b.abriss && !b.art.wehr() && b.kirche.is_none() && b.fortschritt < b.deckel() && !dran(b.id) && self.erreichbar(b) && self.zu_roden(b).next().is_none()
+            !b.fertig()
+                && !b.abriss
+                && !b.art.wehr()
+                && b.kirche.is_none()
+                && b.fortschritt < b.deckel()
+                && !dran(b.id)
+                && self.erreichbar(b)
+                && (b.fortschritt < crate::bauen::UNTER_BAEUMEN || self.zu_roden(b).next().is_none())
         })
     }
     /// Some workshop always waits for something, so two logs at the rim of the valley would lie there for ever.
@@ -525,15 +543,32 @@ impl Welt {
             return self.pflastere(m, b, p, was);
         }
         // Dig at the edge; beams are cut on trestles beside it, never under the scaffold behind the house.
-        let graben = b.fortschritt < crate::bauen::GRUBE && !b.abriss;
-        let weg = if graben { 0.55 } else { 1.2 };
-        let geruest = !graben && !b.art.offen() && b.art.plan().mass.iter().product::<f32>() >= 60.;
+        // A house comes down under the pick, and the rubble is shovelled away.
+        let (haltung, weg) = match (b.abriss, b.fortschritt < crate::bauen::GRABEN) {
+            (true, false) => (Haltung::Brechen, 0.85),
+            (false, false) => (Haltung::Haemmern, 1.2),
+            (_, true) => (Haltung::Graben, 0.55),
+        };
+        let geruest = self.geruest(b).filter(|_| b.wehr.is_none());
+        // Every other one climbs, as long as nobody is up there. He gets there late and stays longer.
+        if was == Wirkung::Bauen(b.id)
+            && let Some(g) = self.geruest_ruft(b)
+            && self.umkreis(m.id, g.ort, 3.)(g.fuss())
+            && ((self.zeit / 60.) as u32 + m.id).is_multiple_of(2)
+        {
+            let hoch = g.zeit();
+            p.extend([Tun::Geh(g.fuss()), Tun::Schau(b.ort), Tun::Tu(Haltung::Steigen, hoch, Wirkung::Nichts)]);
+            p.extend([Tun::Tu(Haltung::Decken, 30. + (m.id % 9) as f32, was), Tun::Tu(Haltung::Absteigen, hoch, Wirkung::Nichts)]);
+            return true;
+        }
         let [x, z] = b.mass().map(|d| d / 2.);
         let frei = self.umkreis(m.id, b.ort, x.hypot(z) + weg);
         let mut plaetze: Vec<(Ort, Ort)> = [-0.62, 0., 0.62]
             .into_iter()
             .flat_map(|q| [([x + weg, q * z], [x, q * z]), ([-x - weg, q * z], [-x, q * z]), ([q * x, z + weg], [q * x, z]), ([q * x, -z - weg], [q * x, -z])])
-            .filter(|(o, _)| !geruest || o[1] > -z)
+            .filter(|(o, _)| geruest.is_none() || o[1] > -z)
+            // Beside the door lies what is built in.
+            .filter(|(o, _)| b.wehr.is_some() || b.lager.summe() == 0 || o[1] < z || o[0] * b.reihe() < -0.1)
             .map(|(o, z)| (b.welt(o), b.welt(z)))
             .collect();
         // A stage is built from the bank.
@@ -553,7 +588,7 @@ impl Welt {
         };
         p.push_back(Tun::Geh(steht));
         p.push_back(Tun::Schau(ziel));
-        p.push_back(Tun::Tu(if graben { Haltung::Graben } else { Haltung::Haemmern }, 14. + (m.id % 9) as f32, was));
+        p.push_back(Tun::Tu(haltung, 14. + (m.id % 9) as f32, was));
         true
     }
     /// At the end of the road that grows: one on the knees sets the stones, one with the spade makes the bed for them.

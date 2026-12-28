@@ -5,7 +5,7 @@ use super::*;
 pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
     // What cannot be at this time of the year does not come to anybody's mind.
     let aus = |x: &[&'static str]| {
-        let x = regeln::natur::passende(x, welt.uhr());
+        let x = regeln::natur::passende(x, welt.himmel(), welt.uhr());
         x[(m.id as usize * 7 + welt.tag() as usize) % x.len()].to_string()
     };
     if m.tot.is_some() {
@@ -349,7 +349,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Wer fegt eigentlich beim Vogt?",
             "Seit einer Stunde fegen der Nachbar und ich uns den Dreck gegenseitig vor die Tür.",
         ],
-        Haltung::Schoepfen => &[
+        Haltung::Schoepfen | Haltung::Kurbeln => &[
             "Ich möcht lieber gar nicht wissen, was da unten im Wasser schwimmt.",
             "Seit Ostern will ich schon das Loch in dem Eimer flicken.",
             "Wenn ich in den Brunnen rufe, krieg ich wenigstens Antwort.",

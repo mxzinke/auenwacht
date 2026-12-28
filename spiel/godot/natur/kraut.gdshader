@@ -29,10 +29,10 @@ vec2 weicht(vec2 p,vec2 wer){
 #include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
-    vec2 p=fuss.xz/256.+.5;
+    vec2 p=LANDORT(fuss.xz), q=FEINORT(fuss.xz,seite_bei(fuss.xz));
     vec4 weg=textureLod(wege,p,0.);
-    vec4 hof=textureLod(grund,p,0.);
-    vec4 bau=textureLod(strassen,p,0.);
+    vec4 hof=textureLod(grund,q,0.);
+    vec4 bau=textureLod(strassen,q,0.);
     // Metres inside of a road; under a bridge nothing big grows either.
     float strasse=(max(bau.r,max(bau.g,bau.b))-.5)*5.;
     vec4 g=textureLod(garten,p,0.);
@@ -67,20 +67,21 @@ void vertex(){
             // No bush grows into a wall or before a door.
             float eng=0.;
             for (int i=0;i<4;i++) {
-                vec2 d=vec2(float(i%2*2-1),float(i/2*2-1))*1.35/256.;
-                vec4 nah=textureLod(grund,p+d,0.);
-                eng=max(eng,max(max(nah.r,step(.008,nah.b)),textureLod(wege,p+d*.55,0.).r*.6));
+                vec2 d=vec2(float(i%2*2-1),float(i/2*2-1))*1.35;
+                vec4 nah=textureLod(grund,FEINORT(fuss.xz+d,seite_bei(fuss.xz+d)),0.);
+                eng=max(eng,max(max(nah.r,step(.008,nah.b)),textureLod(wege,LANDORT(fuss.xz+d*.55),0.).r*.6));
             }
             k*=1.-smoothstep(.25,.45,eng);
         }
-        if (art!=3) k*=1.-textureLod(liegt,p,0.).r;
+        if (art!=3) k*=1.-textureLod(liegt,q,0.).r;
         if (nr>=8. && nr<=12.) {
             // Flowers wither, tall grass stays short between the houses.
             k*=1.-.45*g.g;
             if (nr>=10.) k*=smoothstep(.0,.10,jahresgang)*(1.-smoothstep(.60,.72,jahresgang));
         }
     }
-    float fern=art==3 ? smoothstep(70.,100.,distance(fuss,CAMERA_POSITION_WORLD)) : 0.;
+    float weg_da=art==3 ? distance(fuss,CAMERA_POSITION_WORLD) : 0.;
+    float fern=smoothstep(70.,100.,weg_da);
     if (art==3 && fern<1.) {
         vec2 weg2=vec2(0.);
         for (int i=0;i<4;i++) weg2+=weicht(VERTEX.xz,gaenger[i].xy)+weicht(VERTEX.xz,gaenger[i].zw)+weicht(VERTEX.xz,gaenger2[i].xy)+weicht(VERTEX.xz,gaenger2[i].zw);
@@ -91,7 +92,10 @@ void vertex(){
     if (UV2!=vec2(0.)) {
         float gross=length(MODEL_MATRIX[0].xyz)*k;
         // From afar a few tufts stand for all: most of them close, the others grow over their places. See BUSCH_FERN.
-        gross*=COLOR.a<.9 ? 1.-fern : 1.+.32*fern;
+        gross*=COLOR.a<.6 ? 1.-fern : 1.+.32*fern;
+        // From across the land two for these. See BUSCH_LAND.
+        float land=smoothstep(330.,390.,weg_da);
+        gross*=COLOR.a<.9 ? 1.-land : 1.+.80*land;
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross;
         h=max(0.,VERTEX.y-fuss.y);
     }
@@ -106,6 +110,8 @@ void vertex(){
     } else ton=vec3(0.);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
+        // From across the land a bush is two or three points: there its own shade would leave nothing but a black dot.
+        COLOR.rgb=mix(COLOR.rgb,max(COLOR.rgb*1.2,vec3(.125,.200,.043)),smoothstep(240.,400.,weg_da));
         float herbst=smoothstep(.48,.64,jahresgang);
         vec3 bunt=mix(vec3(.42,.085,.022),vec3(.50,.27,.035),wurf);
         COLOR.rgb=mix(COLOR.rgb,bunt*(COLOR.g*7.),herbst*.8);

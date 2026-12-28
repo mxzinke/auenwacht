@@ -57,9 +57,9 @@ impl Kalender {
         }
         for r in &w.requisiten {
             if let Some(n) = r.was.natur() {
-                // Began when it was about: an hour later it may have clouded over, but the season is still the same.
+                // Began when it was about: later it may have clouded over, but the season is still the same. The hedgehog walks slowly home to the wood.
                 // A snowman stands for half a day and more, so he outlives the last snow around him.
-                let seit = if n == Natur::Schnee { 0.7 } else { 0.25 };
+                let seit = if n == Natur::Schnee { 0.7 } else { 0.4 };
                 self.sieh(w, format!("{:?}", r.was), n.zeit_im_jahr(w.zeit) || n.zeit_im_jahr(w.zeit - seit * TAG as f64));
             }
         }
@@ -83,7 +83,7 @@ fn ein_dorf_lebt_nach_dem_kalender() {
                 let mut gefeiert = 0;
                 while w.tag() < 32 {
                     w.schritt();
-                    let takt = (w.zeit * 10.).round() as u64;
+                    let takt = w.takt;
                     if takt % 100 == 0 {
                         spieler::regiere(&mut w, &mut spieler);
                     }

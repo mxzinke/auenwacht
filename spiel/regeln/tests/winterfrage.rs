@@ -23,7 +23,7 @@ fn winterdorf() -> &'static Welt {
 fn spielen(w: &mut Welt, s: &mut spieler::Suche, bis: f64, mut sieh: impl FnMut(&Welt)) {
     while w.zeit < bis * TAG as f64 {
         w.schritt();
-        if (w.zeit * 10.) as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(w, s);
         }
         sieh(w);

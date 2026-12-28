@@ -1,7 +1,6 @@
 //! The world moves on by a tenth of a second.
 use super::Welt;
 use crate::bauen::{Art, Art::*, Bau};
-use crate::land::Land;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::weg::Karte;
 use crate::{Ort, SCHRITT, abstand};
@@ -29,11 +28,12 @@ impl Welt {
                 self.land.dickicht_pruefen();
                 let mut alt = std::mem::take(&mut self.karte);
                 alt.beet = self.beete();
-                let mut wand = vec![false; crate::land::N * crate::land::N];
+                let mut wand = vec![false; self.land.felder()];
                 self.waende_haeuser(&mut wand);
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
                 self.pfahl_waende(&mut wand);
+                self.fremde_waende(&mut wand);
                 let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.karte.umzaeunt(&self.zaeune(), &self.arbeitsorte());
@@ -70,7 +70,7 @@ impl Welt {
             }
         }
         // Whoever asks looks whether it still fits; here it only makes room for a new one.
-        if self.raub.get().is_some_and(|r| self.banden.is_empty() || (self.zeit * 10.).round() as u64 % 10 == 0 && r.0 != self.waende_wie()) {
+        if self.raub.get().is_some_and(|r| self.banden.is_empty() || self.takt % 10 == 0 && r.0 != self.waende_wie()) {
             self.raub.take();
         }
     }
@@ -82,14 +82,15 @@ impl Welt {
         if !zu.contains(&true) && gelaender.is_empty() {
             return;
         }
-        let versperrt = |p: Ort| Land::feld(p).is_some_and(|f| zu.get(f) == Some(&true));
+        let raster = self.land.raster;
+        let versperrt = |p: Ort| raster.feld(p).is_some_and(|f| zu.get(f) == Some(&true));
         // Who stands or works right there steps out first.
         for m in
             self.leute.iter_mut().filter(|m| m.pfad.is_empty() && m.drin.is_none() && m.hoch <= 0. && m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() && versperrt(m.ort))
         {
             let frei = !matches!(m.plan.front(), None | Some(Tun::Geh(_) | Tun::Renn(_) | Tun::Tu(_, _, Wirkung::Bahre(_))));
             if let Some(o) = self.karte.nah(m.ort).filter(|_| frei && !self.bauten.iter().any(|b| b.art.begehbar() && b.drin(m.ort, 1.))) {
-                m.plan.push_front(Tun::Geh(Land::ort(o)));
+                m.plan.push_front(Tun::Geh(raster.ort(o)));
                 m.seit = 0.;
             }
         }
@@ -107,7 +108,8 @@ impl Welt {
     /// A tenth of a second.
     pub fn schritt(&mut self) {
         let vorher = (self.tag(), self.stunde());
-        self.zeit += SCHRITT as f64;
+        self.takt += 1;
+        self.zeit += SCHRITT as f64 * self.uhrgang();
         self.abbruch_schritt();
         self.gestelle_pruefen();
         self.karte_pruefen();
@@ -115,9 +117,10 @@ impl Welt {
             b.ruhe += SCHRITT;
         }
         self.stuempfe.retain(|&i| {
-            let b = &mut self.land.baeume[i];
-            let Some(t) = &mut b.gefaellt else { return false };
-            *t += SCHRITT;
+            let Some(t) = self.land.baeume[i].gefaellt else { return false };
+            // While it still topples the picture has to follow.
+            let b = if t < 1. { &mut self.land.baeume[i] } else { self.land.baeume.still(i) };
+            b.gefaellt = Some(t + SCHRITT);
             if b.arbeit <= 0. {
                 b.arbeit = (b.arbeit - SCHRITT).max(crate::land::laengst());
             }
@@ -206,13 +209,17 @@ impl Welt {
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
-        if (self.zeit * 10.).round() as u64 % 4 == 0 {
+        self.handgriff_schritt();
+        if self.takt % 4 == 0 {
             self.platz_machen();
         }
         if self.leute.iter().any(|m| m.fort) {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
                 self.mit_leeren_haenden(&m);
+                if m.waffe && m.rolle == Rolle::Dorf {
+                    self.verbrauche(crate::Ware::Waffen, 1);
+                }
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
@@ -237,11 +244,11 @@ impl Welt {
         }
         let jetzt = (self.tag(), self.stunde());
         // Once a second, once an hour, once a day.
-        let takt = (self.zeit * 10.).round() as u64;
-        self.ankunft_vorbereiten(takt);
+        let takt = self.takt;
+        self.ankunft_vorbereiten();
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
-            self.nass = crate::wetter::nass(self.uhr());
+            self.nass = self.himmel().nass(self.uhr());
             self.eis_sekunde(takt);
             self.verteile_arbeit();
             self.fertige_melden();
@@ -253,14 +260,21 @@ impl Welt {
             self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
+            self.steuer_sekunde();
             self.herren_sekunde();
             self.fuhre_sekunde();
             self.fehde_sekunde();
+            self.rotten_sekunde();
+            self.doerfer_sekunde();
+            self.zuege_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
+            self.einleitung_sekunde();
+            self.zelte_pruefen();
             if takt % 50 == 0 {
                 self.pflegen();
+                self.anbauen();
             }
         }
         if jetzt.1 as u32 != vorher.1 as u32 {
@@ -283,6 +297,7 @@ impl Welt {
             }
             5 => {
                 self.arbeitspforte();
+                self.herrschaften_tag();
                 for id in self.bauten.iter().filter(|b| b.art == crate::Art::Bauernhof).map(|b| b.id).collect::<Vec<_>>() {
                     self.tenne_suchen(id);
                 }
@@ -301,6 +316,7 @@ impl Welt {
         self.zuzug(h);
         self.beistand_stunde(h);
         self.wuensche_stunde(h);
+        self.vorrat_stunde(h);
         self.markt_stunde(h);
         self.gefahr_stunde();
         self.wunden_heilen();
@@ -313,6 +329,7 @@ impl Welt {
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
         self.kasse_stunde(h);
+        self.steuer_stunde(h);
         self.leben_stunde(h);
         self.winter_stunde(h);
         self.fehde_stunde(h);

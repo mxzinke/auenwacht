@@ -45,7 +45,7 @@ void vertex(){
     p.xz+=(wiegt(fuss.xz,1.72,1.43)+wind*.21*sin(TIME*5.3+wurf*6.3))*.06*max(p.y,0.);
     VERTEX=fuss+p;
     VERTEX.y-=schnee*.05+(k<=0. ? .3 : 0.);
-    fenster=tageslicht<1. ? textureLod(lichtkarte,VERTEX.xz/256.+.5,0.).r : 0.;
+    fenster=tageslicht<1. ? textureLod(lichtkarte,FEINORT(VERTEX.xz,seite_bei(VERTEX.xz)),0.).r : 0.;
     COLOR.rgb*=(.86+.26*wurf)*wolkenschatten(fuss.xz)*(1.-.22*nass);
     SONNENWAERTS_WELT
 }

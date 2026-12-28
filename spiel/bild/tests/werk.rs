@@ -163,3 +163,17 @@ fn angelplatz_auf_dem_steg() {
     }
     panic!("Niemand am Steg");
 }
+
+/// The rules and the model have to mean the same well. That the clip does too is seen to by bewegung/pruefen.py.
+#[test]
+fn an_der_kurbel() {
+    use regeln::brunnen::{DORF, GAENGE, MARKT, UMLAUF, VOR, tief};
+    for (steht, m) in [(DORF, zimmerei::DORFBRUNNEN), (MARKT, zimmerei::MARKTBRUNNEN)] {
+        assert!((steht[0] - m.kurbel).abs() < 0.01 && steht[1] == -VOR, "{m:?}: die Hände greifen bei {steht:?}");
+        // The bucket hangs in the shaft, not in the rim, and gets under water.
+        assert!(m.innen() - zimmerei::TROMMEL > 0.17);
+        // Between the posts and the hands there is room for an arm.
+        assert!(m.kurbel - m.pfosten > 0.4);
+    }
+    assert!(tief(0.) == 0. && tief(UMLAUF).abs() < 1e-6 && (tief(2.6) - GAENGE).abs() < 1e-3);
+}

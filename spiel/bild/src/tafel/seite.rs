@@ -14,7 +14,7 @@ impl Tafel {
                     b.wehr.is_some().then(|| (welt.ring.zu, welt.wehrfortschritt())),
                 )
                     .hash(h);
-                (s.frage == Some(id), welt.wird_abgerissen(id), s.will).hash(h);
+                (s.frage == Some(id), welt.wird_abgerissen(id), s.will, b.weicht()).hash(h);
                 if b.art == Art::Burg {
                     welt.fehlt_zum_haus().map(|a| a as u8).hash(h);
                     welt.bedingungen().iter().for_each(|x| ((x.ist / x.soll * 40.) as i32).hash(h));
@@ -132,11 +132,13 @@ impl Tafel {
             None
         };
         if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
-            self.rede = sagt.map_or(80., |t| 110. + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
-            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten).hash(h));
+            self.rede = sagt.map_or(80., |t| 110. + 40. * welt.lehre().is_some() as u8 as f32 + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
+            // While he teaches it says how far one is, and how to be done with it.
+            let lehre = welt.lehre().filter(|_| sagt.is_some() && !faden.eilt).map(|_| welt.gelernt());
+            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten, lehre).hash(h));
             // Beside other words the next step would pass for the answer to them.
             let mit = sagt.is_none_or(|t| t == faden.text);
-            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten).upcast()));
+            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten, lehre).upcast()));
         }
         let g = self.wurzel.get_size();
         self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 264. - self.rede, self.baut || self.aufstieg.is_some());
@@ -327,13 +329,15 @@ impl Tafel {
                 .hash(h)
         });
         let w = self.werk.clone();
+        let gegend = Gegend::von(&welt.land);
+        self.gegend = gegend;
         let (rahmen, streiter) = (&mut self.rahmen, &mut self.streiter);
         self.karte.setze(st, || {
             let mut z = w.zeile(5);
             let mut sp = w.stapel(1);
             sp.set_v_size_flags(SizeFlags::SHRINK_END);
             sp.add_child(&w.knopf(bild("knopf", "nachlese"), 38., liest, "Was war los?", Wunsch::Nachlese));
-            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, "Zur Burg", Wunsch::Burg));
+            sp.add_child(&w.knopf(bild("bau", "burg"), 38., false, if welt.lagerplatz() { "Zum Lagerplatz" } else { "Zur Burg" }, Wunsch::Burg));
             sp.add_child(&w.knopf(bild("knopf", "karte"), 38., s.blatt == Some(Blatt::Karte), "Ländereien", Wunsch::Blatt(Some(Blatt::Karte))));
             sp.add_child(&w.knopf(bild("knopf", "boden"), 38., s.bodenschau, "Die Bodenschau zeigt bekannte Vorkommen. Grün markiert guten Ackerboden.", Wunsch::Bodenschau));
             sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
@@ -372,8 +376,8 @@ impl Tafel {
                     .try_cast::<InputEventMouseButton>()
                     .map_or_else(|e| e.try_cast::<InputEventMouse>().is_ok_and(|m| m.get_button_mask().is_set(godot::global::MouseButtonMask::LEFT)), links);
                 if let (true, Ok(e)) = (gedrueckt, e.try_cast::<InputEventMouse>()) {
-                    let p = e.get_position() / KARTE - Vector2::new(0.5, 0.5);
-                    post.borrow_mut().push(Wunsch::Schwenk([p.x * 256., p.y * 256.]));
+                    let p = e.get_position() / KARTE;
+                    post.borrow_mut().push(Wunsch::Schwenk(gegend.im_land([p.x, p.y])));
                 }
             });
             r.add_child(&b);
@@ -385,6 +389,7 @@ impl Tafel {
     /// where the fires burn at which our things lie.
     pub fn streiter(&mut self, welt: &Welt) {
         let Some(k) = &mut self.streiter else { return };
+        let gegend = self.gegend;
         let puls = 0.5 + 0.5 * (Time::singleton().get_ticks_msec() as f32 * 0.005).sin();
         let mut wer: Vec<(Ort, Punkt)> = vec![];
         // Also whoever is already making off again: one wants to see that he goes.
@@ -438,14 +443,14 @@ impl Tafel {
             p.set_visible(true);
             p.set_size(Vector2::splat(gross));
             // Whoever comes over the rim of the map is seen at its rim.
-            let q = Vector2::new(o[0] / 256. + 0.5, o[1] / 256. + 0.5) * KARTE;
+            let q = Vector2::from_array(gegend.auf_der_karte(o)) * KARTE;
             p.set_position(Vector2::new(q.x.clamp(6., KARTE - 6.), q.y.clamp(6., KARTE - 6.)) - Vector2::splat(gross * 0.5));
         }
     }
 }
 impl Werk {
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>) -> Gd<HBoxContainer> {
+    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>, lehre: Option<usize>) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -487,6 +492,18 @@ impl Werk {
                 }
             }
             v.add_child(&weg);
+        }
+        if let Some(n) = lehre {
+            let mut l = self.zeile(6);
+            for i in 0..regeln::einleitung::Lehre::ALLE.len() {
+                let mut p = self.text("●", 13, false);
+                p.set_modulate(Color::from_rgba(1., 1., 1., if i < n { 0.95 } else { 0.3 }));
+                l.add_child(&p);
+            }
+            l.add_child(&self.luft());
+            l.add_child(&self.knopf(bild("knopf", "rechts"), 32., false, "Weiter", Wunsch::Tu(Befehl::Lehre { alle: false })));
+            l.add_child(&self.knopf(bild("knopf", "schliessen"), 32., false, "Ich kenne mich aus", Wunsch::Tu(Befehl::Lehre { alle: true })));
+            v.add_child(&l);
         }
         b.add_child(&v);
         if sagt.is_some() {

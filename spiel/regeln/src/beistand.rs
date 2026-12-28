@@ -49,11 +49,16 @@ impl Welt {
     pub(crate) fn ohne_feuer(&self, h: &Haushalt) -> bool {
         h.glut <= 0. && self.holz_im_haus(h.id) == 0 && !self.gibt_es(h.id, &[Kohle, Brennholz])
     }
-    /// A house where it freezes or where nobody can get up, and what lies in store for it: the player may send somebody.
+    /// A house where it freezes or where nobody can get up, and what lies in store for it: somebody will go there.
     pub fn zu_helfen(&self) -> Option<u32> {
         let mut v: Vec<&Haushalt> = self.haushalte.iter().filter(|h| (h.kalt > 0.3 || h.hunger >= 1. || self.liegt_danieder(h.id)) && !self.mangel(h).is_empty()).collect();
         v.sort_by(|a, b| b.hunger.max(b.kalt).total_cmp(&a.hunger.max(a.kalt)));
         v.into_iter().find(|h| self.mangel(h).iter().any(|w| self.gibt_es(h.id, w)) && self.dorf().any(|m| m.id != 0 && m.tauglich() && m.wer != Wer::Kind)).map(|h| h.id)
+    }
+    /// Something is missing in this house, a store has it, and somebody could go.
+    pub(crate) fn hilfe_liegt_bereit(&self, h: &Haushalt) -> bool {
+        let von = self.bau(self.heim(h.id)).map_or([0.; 2], |b| b.tuer());
+        self.mangel(h).iter().any(|w| self.gibt_es(h.id, w)) && self.wer_hilft(h.id, von).is_some()
     }
     /// What has to be carried into this house, the more urgent first.
     fn mangel(&self, h: &Haushalt) -> Vec<&'static [Ware]> {
@@ -81,9 +86,8 @@ impl Welt {
             .haushalte
             .iter()
             .filter(|h| {
-                let arg = h.hunger.max(h.kalt);
                 // By night only where it is a matter of life and death.
-                if nachts { h.kalt >= 3. && h.glut <= 0. } else { arg >= 1. || self.liegt_danieder(h.id) }
+                if nachts { h.kalt >= 3. && h.glut <= 0. } else { h.kalt > 0.3 || h.hunger >= 1. || self.liegt_danieder(h.id) }
             })
             .map(|h| (h.hunger.max(h.kalt), h.id))
             .collect();
@@ -279,7 +283,7 @@ impl Welt {
             };
             let w = m.id as f32 * 2.4;
             let platz = [o[0] + 2.4 * w.sin(), o[1] + 2.4 * w.cos()];
-            let platz = self.karte.nah(platz).map_or(platz, crate::Land::ort);
+            let platz = self.karte.nah_ort(platz).unwrap_or(platz);
             let weit = abstand(m.ort, platz) > 1.2;
             return Some(weit.then_some(Tun::Geh(platz)).into_iter().chain([Tun::Schau(o), tu(Haltung::Trauern, 4.5)]).collect());
         }
@@ -334,7 +338,7 @@ impl Welt {
         }
         let w = m.id as f32 * 2.4;
         let platz = [sie[0] + 1.5 * w.sin(), sie[1] + 1.5 * w.cos()];
-        let platz = self.karte.nah(platz).map_or(platz, crate::Land::ort);
+        let platz = self.karte.nah_ort(platz).unwrap_or(platz);
         let weit = abstand(m.ort, platz);
         if weit > 1.2 {
             p.push_back(if weit > 5. && !m.krank { Tun::Renn(platz) } else { Tun::Geh(platz) });

@@ -4,12 +4,13 @@
 use crate::{
     boden::{Aenderung, Boden},
     form::{busch, feld, radial},
+    karte::{Gegend, Kacheln},
     netz::Netz,
     stoff,
     wald::ort,
 };
 use godot::{
-    classes::{ArrayMesh, ImageTexture, MultiMesh, MultiMeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
+    classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
     prelude::*,
 };
 use regeln::{Bau, Land, Welt, Zufall, hof::Zeug, natur::Natur};
@@ -29,7 +30,7 @@ struct Beet {
     sorten: Vec<(Gd<MultiMesh>, Range<usize>)>,
     /// See `soll`.
     ist: Vector4,
-    kacheln: u64,
+    kacheln: Kacheln,
     volk: Option<Volk>,
     /// How many houses stood when the hive was looked for.
     bauten: usize,
@@ -198,7 +199,8 @@ impl Pflanze {
         let m = a + weg * 0.55 + Vector3::UP * beugt;
         let normal = (Vector3::UP * 0.8 + weg.normalized() * 0.4).normalized();
         let [dunkel, hell] = [0.72, 1.1].map(|k| self.ton(c.map(|x| x * k), teil));
-        let p = [(a, dunkel, 0.), (m, hell, 1.), (e, hell, 0.), (m, hell, -1.)].map(|(p, c, s)| self.n.punkt(p + quer * s, (normal + quer.normalized() * s * 0.5).normalized(), c, GLATT));
+        let p = [(a, dunkel, 0.), (m, hell, 1.), (e, hell, 0.), (m, hell, -1.)]
+            .map(|(p, c, s)| self.n.punkt(p + quer * s, (normal + quer.normalized() * s * 0.5).normalized(), c, GLATT));
         self.n.viereck(p[0], p[1], p[2], p[3]);
     }
     /// A ball that always faces the eye.
@@ -338,7 +340,6 @@ pub fn rankenstoff(boden: &Boden, sorten: &[Sorte]) -> Gd<ShaderMaterial> {
     boden.binde(&mut m);
     let zeiten: Vec<Vector4> = sorten.iter().flat_map(|s| s.zeiten).map(|[a, b, c, d]| Vector4::new(a, b, c, d)).collect();
     m.set_shader_parameter("zeiten", &PackedVector4Array::from(zeiten).to_variant());
-    m.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
     m
 }
 /// What stands at this place of the bed.
@@ -414,7 +415,6 @@ impl Beete {
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Beete");
         eltern.add_child(&wurzel);
-        m.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
         let r = rankenstoff(boden, &SORTEN);
         let mut formen = vec![kohl().fertig(&m), kohl_fern().fertig(&m), Pflanze::netz(&SORTEN, 0..SORTEN.len(), false).fertig(&r)];
         formen.extend((0..SORTEN.len()).map(|s| Pflanze::netz(&SORTEN, s..s + 1, true).fertig(&r)));
@@ -433,7 +433,7 @@ impl Beete {
             knoten.push(k);
             sorten.push((m, was));
         }
-        let kacheln = pflanzen(b).iter().fold(0, |bits, p| bits | Aenderung::kachel(*p));
+        let kacheln = pflanzen(b).iter().filter_map(|p| Gegend::von(land).kachel(*p)).collect();
         Beet { id: b.id, ort: b.ort, knoten, sorten, ist, kacheln, volk: None, bauten: 0 }
     }
     /// The bees of this garden: each has its flower among those of the bed, and all the same hole in the straw.
@@ -481,11 +481,11 @@ impl Beete {
             }
         }
         // They stay at home in the rain, in the dark, in the cold and in a storm.
-        let fliegt = if wind < 1.5 && Natur::Biene.da(w.uhr()) { 1. } else { 0. };
+        let fliegt = if wind < 1.5 && Natur::Biene.da(w.himmel(), w.uhr()) { 1. } else { 0. };
         let mut alle = std::mem::take(&mut self.alle);
         alle.retain_mut(|x| {
             let b = w.bau(x.id).filter(|b| b.ort == x.ort);
-            if let Some(b) = b.filter(|_| ebnen.is_some_and(|a| a.kacheln & x.kacheln != 0)) {
+            if let Some(b) = b.filter(|_| ebnen.is_some_and(|a| !a.kacheln.is_disjoint(&x.kacheln))) {
                 let mitte = x.knoten[0].get_position();
                 x.sorten.iter_mut().for_each(|(m, was)| m.set_buffer(&puffer(b, &w.land, mitte, was)));
             }

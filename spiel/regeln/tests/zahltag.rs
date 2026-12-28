@@ -1,23 +1,22 @@
-//! Market day pays: nothing goes below its value unasked, sites and empty stomachs come first, and one sees who arrives.
+//! The market pays: nothing goes below its value unasked, sites and empty stomachs come first, and one sees who arrives.
 #[path = "hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
 use markt::{Bleibt, Gast};
 use regeln::{welt::Was, *};
 
-/// A village on the morning of a market day, long before anybody drives up.
+/// A village on the morning of a day on which a dealer comes, long before anybody drives up. Notches and list are the test's own.
 fn dorf(tag: u32) -> Welt {
     let mut w = Welt::neu(3);
     let mut s = spieler::Suche::default();
     s.tuechtig = true;
-    while w.tag() < tag || w.stunde() < 2. {
+    while w.tag() < tag || !w.haendlertag(w.tag()) || w.stunde() < 2. {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
-    w.ohne_vorfaelle = true;
-    w.kerben = [None; WAREN];
+    (w.ohne_vorfaelle, w.steuer.von_hand, w.kerben, w.bestellt) = (true, true, [None; WAREN], [0; WAREN]);
     if tag > 7 && !w.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig()) {
         w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     }
@@ -44,7 +43,7 @@ fn verkauft(w: &mut Welt) -> Vec<(u16, i32)> {
 }
 #[test]
 fn nichts_geht_unter_wert_ohne_erlaubnis() {
-    let mut start = dorf(15);
+    let mut start = dorf(11);
     // Nobody has whispered that beer is wanted today.
     start.gesucht = None;
     // This is about the price. Bare hands would leave the beer to a cart until noon, wherever its carter is just then.
@@ -52,8 +51,7 @@ fn nichts_geht_unter_wert_ohne_erlaubnis() {
     let tag = |billig: bool, satt: bool| {
         let mut w = start.clone();
         hinein(&mut w, BIER, 80);
-        w.befehl(Befehl::Kerbe(BIER, Some(4))).unwrap();
-        w.befehl(Befehl::Billig(BIER, billig)).unwrap();
+        (w.kerben[BIER as usize], w.billig[BIER as usize]) = (Some(4), billig);
         // Those who drive up later have bought nothing yet.
         while w.haendler.len() < w.gaeste(w.tag()).len() {
             w.schritt();
@@ -84,14 +82,15 @@ fn baustellen_und_hungrige_kommen_vor_dem_haendler() {
     for b in &mut w.bauten {
         b.abriss = false;
     }
-    w.befehl(Befehl::Kerbe(Ware::Bretter, Some(4))).unwrap();
+    w.kerben[Ware::Bretter as usize] = Some(4);
+    w.steuer.knapp = [false; 2];
     let vorher = w.am_bau_fehlt(Ware::Bretter) as u32;
     let ort = (0..800).map(|k| (k as f32 * 2.4, 14. + 0.05 * k as f32)).map(|(a, r)| [r * a.sin(), r * a.cos()]).find(|&p| w.pruefe(Art::Wohnhaus, p, 0.).is_ok()).unwrap();
     w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh: 0. }).unwrap();
     assert_eq!(w.bleibt_hier(Ware::Bretter), Some((Bleibt::Bau, vorher + 6)));
     assert_eq!(w.kerbe_gilt(Ware::Bretter), Some((vorher + 6).max(4)));
     assert_eq!(w.kerbe_gilt(Ware::Fisch), None, "was nicht verkauft wird, hat keine Marke");
-    w.befehl(Befehl::Kerbe(Ware::Fisch, Some(0))).unwrap();
+    w.kerben[Ware::Fisch as usize] = Some(0);
     w.haushalte.iter_mut().for_each(|h| h.hunger = 0.);
     assert_eq!(w.kerbe_gilt(Ware::Fisch), Some(0));
     w.haushalte[0].hunger = 1.;
@@ -120,13 +119,13 @@ fn haendler_melden_sich_bei_der_ankunft() {
 #[test]
 fn die_bestellung_hat_eine_summe() {
     let mut w = dorf(7);
-    w.bestellt = [0; WAREN];
-    w.befehl(Befehl::Bestelle(Ware::Eisen, 3)).unwrap();
-    w.befehl(Befehl::Bestelle(Ware::Werkzeug, 2)).unwrap();
+    (w.bestellt[Ware::Eisen as usize], w.bestellt[Ware::Werkzeug as usize]) = (3, 2);
+    w.bauten.retain(|b| b.art != Art::Marktplatz);
     assert_eq!(w.bestellsumme(Gast::Kraemer), 3 * w.bestellpreis(Ware::Eisen) + 2 * w.bestellpreis(Ware::Werkzeug));
     assert_eq!(w.bestellsumme(Gast::Tuchhaendlerin), 0);
 }
 /// A place on the square costs every dealer something, out of his own purse and once a visit. Before the gate nobody asks for it.
+/// It goes into the till on the square, and in the evening somebody brings that to the castle.
 #[test]
 fn haendler_zahlen_ihren_platz() {
     let mut w = Welt::neu(3);
@@ -134,10 +133,14 @@ fn haendler_zahlen_ihren_platz() {
     w.zeit = (3. + 2. / 24.) * TAG as f64;
     assert_eq!(w.standgeld(), 0, "vor dem Tor fragt keiner");
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
+    (w.steuer.von_hand, w.kerben) = (true, [None; WAREN]);
+    let tag = (3..20).find(|&t| w.gaeste(t).len() == 2).unwrap();
+    w.zeit = (tag as f64 + 2. / 24.) * TAG as f64;
     let gaeste = w.gaeste(w.tag()).len() as i32;
     let soll = w.standgeld();
-    assert_eq!((gaeste, soll), (3, 3 * markt::STANDGELD));
-    let (mut gezahlt, mut gelesen, mut beutel) = (0, w.gemeldet, w.taler);
+    assert_eq!((gaeste, soll), (2, 3 * markt::STANDGELD));
+    let (mut gezahlt, mut gelesen, mut beutel) = (0, w.gemeldet, w.steuer.stand);
+    let vorher = w.taler;
     while w.stunde() < 23. {
         let da: i32 = w.haendler.iter().map(|h| h.taler).sum();
         w.schritt();
@@ -146,12 +149,13 @@ fn haendler_zahlen_ihren_platz() {
                 assert_eq!(n, soll);
                 gezahlt += n;
                 let jetzt: i32 = w.haendler.iter().map(|h| h.taler).sum();
-                assert!(jetzt <= da - n && w.taler >= beutel + n, "aus seinem Beutel in unseren");
+                assert!(jetzt <= da - n && w.steuer.stand >= beutel + n * steuer::PFENNIG, "aus seinem Beutel in unsere Kasse");
             }
         }
-        (gelesen, beutel) = (w.gemeldet, w.taler);
+        (gelesen, beutel) = (w.gemeldet, w.steuer.stand);
     }
     assert_eq!(gezahlt, soll * gaeste);
+    assert!(w.steuer.stand == 0 && w.taler >= vorher + gezahlt, "abends liegt es in der Truhe");
     w.zeit = 11.5 * TAG as f64;
     assert_eq!(w.standgeld(), 2 * soll, "zum Jahrmarkt will jeder her");
 }

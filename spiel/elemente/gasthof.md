@@ -50,7 +50,7 @@ Still stehen Tische, Bänke, Becher und die Blumen im Kasten.
 |---|---|---|
 | Wetter | Bei Regen und Schnee kommt das Bettzeug herein, und es geht niemand mehr zum Trinken vor die Tür. Unter der Laube bleibt es trocken und schneefrei | winter |
 | Wind | siehe Bewegung | sturm |
-| Jahreszeit | Im Winter wird drinnen getrunken, das Bettzeug bleibt drin, der Blumenkasten ist leer. Es kommen weniger Reisende | winter |
+| Jahreszeit | Im Winter wird drinnen getrunken, das Bettzeug bleibt drin, im Blumenkasten steckt Tanne. Es kommen weniger Reisende | winter |
 | Uhrzeit | Reisende kommen zwischen 14 und 18 Uhr. Getrunken wird ab 17 Uhr, solange Bier da ist. Abends leuchten die Fenster und in jeder bewohnten Kammer das Herz. In der Taverne bleibt es hell bis zur Sperrstunde (`SPERRSTUNDE` in `not.rs`, 23,2 Uhr), dann geht ein Fenster nach dem anderen aus. Im Gästehaus brennt nachts nur noch im Türmchen Licht. Das Bettzeug hängt bis halb vier nachmittags | zecher, nacht |
 | Nachbarn | Vor der Front beider Häuser wächst kein Obstbaum. Andere Häuser dürfen dicht davor stehen, dann sieht man die Tische nicht | taverne |
 

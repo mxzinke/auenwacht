@@ -1,16 +1,17 @@
 //! What can be built: sizes, prices, places for hands and what they make.
 mod art;
 mod dach;
+mod geruest;
 mod pruefen;
 mod setzen;
 mod stand;
 #[cfg(test)]
 mod tests;
-use crate::land::{Land, N};
 use crate::strasse::{Decke, naechster};
-use crate::{Ort, Vorrat, Ware, Ware::*, Welt, abstand};
+use crate::{Land, Ort, Vorrat, Ware, Ware::*, Welt, abstand};
 use Art::*;
 pub use art::{ANBAUTEN, Art, BURGKELLER, Betrieb, Dach, KLETTERT, Lage, NABE, Plan, REVIER, RUTE, STEGE, STEIGT, Weise, fluegel_tief};
+pub use geruest::{Geruest, LAGEN};
 use serde::{Deserialize, Serialize};
 pub use stand::{Rezept, WAFFENREZEPT};
 
@@ -106,11 +107,27 @@ pub struct Bau {
     pub pflege: u32,
     #[serde(default)]
     pub kirche: Option<crate::kirche::Kirchenbau>,
+    /// Nobody ordered it: it followed its house, see `folgt`.
+    #[serde(default)]
+    pub selbst: bool,
+    /// The first building of a village without a castle: fire, tents and cart, see `gruendung`.
+    #[serde(default)]
+    pub zeltlager: bool,
+    /// Squeezed in where no bed finds room.
+    #[serde(default)]
+    pub gartenlos: bool,
+    /// Stands on a slope: its ground is dug level with the first spades.
+    #[serde(default)]
+    pub am_hang: bool,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
-/// Until then they only dig.
+/// Until then it is easily given up again.
 pub(crate) const GRUBE: f32 = 0.14;
+/// Until then they dig: the lowest stones lie from there on.
+pub const GRABEN: f32 = 0.085;
+/// So far the spades get while the last trees still stand on the plot.
+pub(crate) const UNTER_BAEUMEN: f32 = 0.1;
 impl Bau {
     /// Whether this good leaves the house as its work.
     pub fn macht(&self, w: Ware) -> bool {
@@ -230,6 +247,25 @@ impl Bau {
         let (s, c) = self.dreh.sin_cos();
         let m = self.mass();
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
+    }
+    /// The point of its plot nearest to another place.
+    pub(crate) fn am_rand(&self, p: Ort) -> Ort {
+        let (s, c) = self.dreh.sin_cos();
+        let (d, m) = ([p[0] - self.ort[0], p[1] - self.ort[1]], self.mass());
+        let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+        self.welt([0, 1].map(|k| q[k].clamp(-m[k] / 2., m[k] / 2.)))
+    }
+    /// Once round the walls, 0 to 1.
+    pub(crate) fn umriss(&self, t: f32) -> Ort {
+        let [x, z] = self.mass().map(|m| m / 2.);
+        let t = t.fract() * 4.;
+        let u = t.fract() * 2. - 1.;
+        self.welt(match t as u32 {
+            0 => [u * x, -z],
+            1 => [x, u * z],
+            2 => [-u * x, z],
+            _ => [-x, -u * z],
+        })
     }
     /// A line that runs between two houses without touching their walls: its direction from this one to the other,
     /// the room between the walls, and how far either roof reaches into it. The line with the most room for the roofs.
@@ -424,11 +460,29 @@ pub enum Nein {
     Wasser,
     Hang,
     Belegt,
+    /// A house stands there already.
+    Haus,
+    /// The walls would find room, the roofs would not.
+    Dach,
+    Garten,
+    Fluegel,
+    Strasse,
+    Burgtor,
+    Brunnen,
+    Kapelle,
+    /// Tents, fire and cart of the first days.
+    Lager,
+    /// Nobody would get in at this door, or at that of a neighbour any more.
+    Tuer,
+    Steg,
     Fels,
     /// Across the water or behind the cliff: nobody gets there.
     KeinWeg,
     KeinWasser,
     KeinFels,
+    KeineAder,
+    /// The house it belongs to is missing.
+    OhneHaus,
     ZuWeit,
     Voll,
     Gesperrt,
@@ -438,6 +492,16 @@ pub enum Nein {
     Luecke,
     /// A road meets a wall where there is no gate.
     Mauer,
+    /// Not enough weapons in the store, or nobody left who could carry them.
+    Waffen,
+    Leute,
+}
+/// What is in the way, where on the ground, and whose fault it is.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Hindernis {
+    pub nein: Nein,
+    pub stellen: Vec<Ort>,
+    pub bau: Option<u32>,
 }
 impl Land {
     /// The floor of a house: high enough that no grass grows through it.
@@ -554,6 +618,9 @@ impl Welt {
     /// Where a good lies on the square: beside the stall that sells it, or in its own spot.
     /// Before a dwelling nothing stands on the road, in somebody's cabbage or in the wet: then it goes inside.
     pub fn stapel(&self, b: &Bau, w: Ware) -> Option<(Ort, f32)> {
+        if b.zeltlager {
+            return self.lagergriff(w);
+        }
         let platz = b.stapel(w)?;
         let p = platz.0;
         let im_weg = |h: &Bau| h.id != b.id && !matches!(h.art, Weg | Marktplatz) && (h.drin(p, 0.4) || h.im_garten(p, 0.4));
@@ -587,22 +654,25 @@ impl Welt {
     }
 }
 /// Where one stands to lift what is stacked at this spot, seen in this direction.
-fn davor((p, v): (Ort, f32)) -> Ort {
+pub(crate) fn davor((p, v): (Ort, f32)) -> Ort {
     [p[0] - 0.95 * v.sin(), p[1] - 0.95 * v.cos()]
 }
-/// Rasterise a rotated rectangle. Compute the axes once per wall.
-pub(crate) fn wand(felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
-    let (s, c) = dreh.sin_cos();
-    let [x, y] = mass.map(|l| l * 0.5 + rand);
-    let [u, v] = ort.map(|a| a + (N / 2) as f32 - 0.5);
-    let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(N)..((a + r).ceil() as usize + 1).min(N);
-    let spalten = bereich(u, x * c.abs() + y * s.abs());
-    for j in bereich(v, x * s.abs() + y * c.abs()) {
-        let dz = Land::ort(j * N)[1] - ort[1];
-        for i in spalten.clone() {
-            let dx = Land::ort(i)[0] - ort[0];
-            if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
-                felder[j * N + i] = true;
+impl crate::Raster {
+    /// Rasterise a rotated rectangle. Compute the axes once per wall.
+    pub(crate) fn wand(&self, felder: &mut [bool], ort: Ort, dreh: f32, mass: Ort, rand: f32) {
+        let n = self.n();
+        let (s, c) = dreh.sin_cos();
+        let [x, y] = mass.map(|l| l * 0.5 + rand);
+        let [u, v] = self.ab_ecke(ort).map(|a| a - 0.5);
+        let bereich = |a: f32, r: f32| ((a - r).floor() as usize).min(n)..((a + r).ceil() as usize + 1).min(n);
+        let spalten = bereich(u, x * c.abs() + y * s.abs());
+        for j in bereich(v, x * s.abs() + y * c.abs()) {
+            let dz = self.ort(j * n)[1] - ort[1];
+            for i in spalten.clone() {
+                let dx = self.ort(i)[0] - ort[0];
+                if (dx * c - dz * s).abs() <= x && (dx * s + dz * c).abs() <= y {
+                    felder[j * n + i] = true;
+                }
             }
         }
     }

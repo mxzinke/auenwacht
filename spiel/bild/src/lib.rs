@@ -12,6 +12,7 @@ mod blickfeld;
 mod boote;
 mod brand;
 mod bruchkran;
+mod brunnen;
 mod buch;
 mod dunkel;
 mod einfarbig;
@@ -86,6 +87,7 @@ mod tuer;
 mod umzug;
 mod vorgriff;
 mod vorhang;
+mod wappen;
 mod wehr;
 mod wendelin;
 mod winterzeichen;
@@ -104,7 +106,6 @@ use godot::prelude::*;
 use hausbuchtexte::{Kapitel, Seite};
 use landschaft::profil;
 use landschaft::{Belag, Flaeche, Landschaft};
-use platzsuche::Frage;
 use regeln::bauen::REVIER as WEITE;
 use regeln::leute::Rolle;
 use regeln::tal::ARTEN;
@@ -137,6 +138,7 @@ struct Teile {
     tiere: tiere::Tiere,
     requisiten: requisiten::Requisiten,
     hoefe: hof::Hoefe,
+    brunnen: brunnen::Brunnenwerk,
     eisloecher: eisloch::Eisloecher,
     boote: boote::Boote,
     gruben: grube::Gruben,
@@ -164,6 +166,20 @@ impl Teile {
     fn ruht(&self) -> bool {
         self.natur.ruht() && self.haeuser.ruht(self.natur.wetter().schnee > 0.)
     }
+}
+/// A land nobody has played yet, with a village on it or only with the first camp, and either the valley of old or a whole wide land.
+fn frisches_land(saat: u64, gruendung: bool, gross: bool) -> Welt {
+    let wie = regeln::gruendung::Aufbruch::vorschlag(saat);
+    let mut w = match (gruendung, gross) {
+        (true, true) => Welt::gross_gegruendet(saat, &wie),
+        (true, false) => Welt::gegruendet(saat, &wie),
+        (false, true) => Welt::gross(saat),
+        (false, false) => Welt::neu(saat),
+    };
+    if gross {
+        w.sitze_beziehen(false);
+    }
+    w
 }
 #[derive(GodotClass)]
 #[class(base=Node3D)]
@@ -275,6 +291,8 @@ struct Spiel {
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
+    #[allow(clippy::type_complexity)]
+    auskunft: std::cell::RefCell<Option<((Art, [u32; 2], u32, bool, usize, u32), std::rc::Rc<Auskunft>)>>,
     /// The save that is being written right now.
     schreibt: Option<std::thread::JoinHandle<Result<(), ablage::Fehler>>>,
     bilder: Option<Bild>,
@@ -292,12 +310,10 @@ struct Spiel {
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
-    /// How fast it went before the steward pushed the clock.
-    vor_der_nacht: Option<f32>,
+    /// Which lesson he has begun already.
+    gelehrt: Option<regeln::einleitung::Lehre>,
     /// The evening on which he last spoke of the night.
-    nachtwort: Option<(u32, bool)>,
-    /// The night runs fast until somebody asks something: the question that was open already.
-    nachtfrage: Option<u32>,
+    nachtwort: Option<u32>,
     /// Seconds left of a moment one should see: the village gets a new name, the first corn is ripe.
     moment: f32,
     /// The house that waits for the second click of the axe, and since when.
@@ -430,6 +446,7 @@ impl INode3D for Spiel {
             bruch_gesagt: -99.,
             vermesser: None,
             handmerk: Default::default(),
+            auskunft: Default::default(),
             schreibt: None,
             bilder: None,
             uhr: 0.,
@@ -442,9 +459,8 @@ impl INode3D for Spiel {
             filmzeiger: None,
             zeiger: "",
             gemahnt: String::new(),
-            vor_der_nacht: None,
+            gelehrt: None,
             nachtwort: None,
-            nachtfrage: None,
             moment: 0.,
             frage: None,
             will: None,
@@ -504,7 +520,9 @@ impl INode3D for Spiel {
         drop(_p2);
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
-            *self.welt = Welt::neu(s);
+            // --gruendung: begins as a new game does, with the camp. --gross: on a whole wide land.
+            let mit = |was: &str| args.iter().any(|a| a == was);
+            *self.welt = frisches_land(s, mit("--gruendung"), mit("--gross"));
             // The three valleys to choose from are then the same every time as well.
             self.saat = if s < regeln::tal::GRUNDTAELER { s / 3 * 3 } else { s / ARTEN * ARTEN };
         }
@@ -609,6 +627,7 @@ impl INode3D for Spiel {
                     "namen" => Blatt::Namen,
                     "einstellungen" => Blatt::Einstellungen,
                     "tal" => Blatt::Tal,
+                    "urkunde" => Blatt::Urkunde,
                     "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })
@@ -644,6 +663,7 @@ impl INode3D for Spiel {
         vorgriff::ruhe();
         formen::speicher_lassen();
         formen::vergiss();
+        wappen::vergiss();
         haeuser::vergiss();
         leute::vergiss();
         tiere::vergiss();

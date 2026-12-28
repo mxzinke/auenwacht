@@ -14,11 +14,12 @@ use regeln::{Art, Ware, Welt};
 
 mod denkt;
 mod handel;
+mod handgriff;
 mod haus;
 mod kirche;
 mod meldung;
 mod vorfall;
-pub use self::{denkt::*, handel::*, haus::*, kirche::*, meldung::*, vorfall::*};
+pub use self::{denkt::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, vorfall::*};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 
@@ -103,9 +104,73 @@ pub fn nein(n: Nein) -> &'static str {
         Nein::Taler => &["Dafür hast du zu wenig Taler.", "Dafür reicht dein Geld nicht.", "Dir fehlen Taler."],
         Nein::Mauer => &["Hier brauchst du ein Tor.", "Setz zuerst ein Tor in die Mauer.", "Durch die Mauer kommst du nur am Tor."],
         Nein::Ausverkauft => &["Der Händler hat zu wenig davon dabei.", "So viel ist nicht mehr auf dem Wagen."],
+        Nein::Waffen => &["Dafür liegen zu wenig Waffen im Lager.", "Dir fehlen Waffen.", "Lass erst mehr Waffen schmieden."],
+        Nein::Leute => &["So viele Leute hast du nicht frei.", "Dafür fehlen dir Leute."],
         Nein::Luecke => &["Hier bleibt eine Lücke.", "An dieser Stelle lässt sich der Ring nicht schließen."],
+        n => return kurz(n),
     };
     fassung(VERSUCH.get(), w)
+}
+/// The same in two or three words, beside a sign: what is wrong with the spot under the mouse.
+pub fn kurz(n: Nein) -> &'static str {
+    match n {
+        Nein::Fremd => "nicht dein Land",
+        Nein::Wasser => "am Wasser",
+        Nein::Hang => "zu steil",
+        Nein::Haus => "Haus im Weg",
+        Nein::Dach => "Dach stößt an",
+        Nein::Garten => "Garten im Weg",
+        Nein::Fluegel => "Flügel im Weg",
+        Nein::Strasse => "auf der Straße",
+        Nein::Burgtor => "vor dem Burgtor",
+        Nein::Brunnen => "am Brunnen",
+        Nein::Kapelle => "an der Kapelle",
+        Nein::Lager => "hier stehen die Zelte",
+        Nein::Tuer => "Tür versperrt",
+        Nein::Steg => "Steg zu nah",
+        Nein::Fels => "auf Fels",
+        Nein::KeinWeg => "kein Weg hin",
+        Nein::KeinWasser => "braucht Wasser",
+        Nein::KeinFels => "braucht Fels",
+        Nein::KeineAder => "braucht eine Ader",
+        Nein::OhneHaus => "Haupthaus fehlt",
+        Nein::Waffen => "zu wenig Waffen",
+        Nein::Leute => "zu wenig Leute",
+        Nein::Voll => "Haupthaus voll",
+        Nein::ZuWeit => "zu weit",
+        Nein::Gesperrt => "noch nicht",
+        Nein::Taler => "zu teuer",
+        Nein::Ausverkauft => "nicht genug",
+        Nein::Luecke => "mit Lücke",
+        Nein::Mauer => "nur durchs Tor",
+        Nein::Belegt => "kein Platz",
+    }
+}
+/// The sign to it. A house that is in the way shows itself.
+pub fn grundzeichen(n: Nein, a: Art, schuld: Option<Art>) -> crate::rat::Zeichen {
+    use crate::rat::hausbild;
+    match n {
+        Nein::Fremd => ("knopf", "karte".into()),
+        Nein::Wasser => ("grund", "matsch".into()),
+        Nein::Hang => ("platz", "hang".into()),
+        Nein::Dach => ("grund", "dach".into()),
+        Nein::Garten => ("ware", "kohl".into()),
+        Nein::Fluegel => hausbild(Art::Muehle),
+        Nein::Haus | Nein::Tuer | Nein::Steg => schuld.map_or(("knopf", "nein".into()), hausbild),
+        Nein::Strasse => hausbild(Art::Weg),
+        Nein::Burgtor => hausbild(Art::Burg),
+        Nein::Brunnen => hausbild(Art::Brunnenhaus),
+        Nein::Kapelle => hausbild(Art::Stadtkirche),
+        Nein::Lager => ("grund", "warm".into()),
+        Nein::Fels => ("ware", "stein".into()),
+        Nein::KeinWeg => ("knopf", "weg".into()),
+        Nein::KeinWasser => ("ware", "fisch".into()),
+        Nein::KeinFels => hausbild(Art::Steinbruch),
+        Nein::KeineAder => ("knopf", "schuerfer".into()),
+        Nein::OhneHaus | Nein::Voll => a.plan().an.first().map_or(("knopf", "nein".into()), |h| hausbild(*h)),
+        Nein::Taler => ("ware", "taler".into()),
+        _ => ("knopf", "nein".into()),
+    }
 }
 /// What the place has become.
 pub fn rangwort(r: regeln::wunsch::Rang) -> &'static str {
@@ -214,6 +279,8 @@ pub fn talspruch(tal: regeln::tal::Talart) -> &'static str {
     }
 }
 /// "Sommer 2, Jahr 1", as on the sundial.
+/// The day every village begins, on the deed and before setting out. The calendar has it from here.
+pub const GRUENDUNGSTAG: &str = "1. April 1404";
 pub fn datum(tag: u32, jahr: u32) -> String {
     format!("{} {}, Jahr {jahr}", JAHRESZEIT[(tag / 4 % 4) as usize], tag % 4 + 1)
 }

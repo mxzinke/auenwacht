@@ -5,14 +5,17 @@ use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::multi_mesh::TransformFormat;
 use godot::classes::*;
 use godot::prelude::*;
+use landschaft::karte::Raster;
 use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
 mod form;
 mod muehle;
+pub mod nachbarn;
 mod planen;
 mod rauch;
 mod waren;
+pub(crate) use form::zart;
 use form::*;
 pub use form::{Vorarbeit, boden, vorarbeit, vorrat_anlegen};
 pub use rauch::{Qualm, qualme, rausch, schlieren, wolke};
@@ -115,7 +118,6 @@ pub struct Haeuser {
     pub schein: crate::schein::Schein,
     /// How hard it blows, for the hook in the quarry and the basket at the gallery.
     pub wind: f32,
-    karte: Gd<ImageTexture>,
     wurzel: Gd<Node3D>,
     pub stoffe: Stoffe,
     formen: HashMap<(Art, u64), std::rc::Rc<Form>>,
@@ -143,34 +145,26 @@ pub struct Haeuser {
     /// Seconds since the horn was blown.
     horn: f32,
     /// The next map of the light on the ground, and whether it is out of date again.
-    maler: (Option<std::sync::mpsc::Receiver<Vec<u8>>>, bool),
+    maler: (Option<std::sync::mpsc::Receiver<Raster<[u8; 1]>>>, bool),
     plan: Plan,
 }
 // Low windows cast their long pools into the same map, including the mullions.
-fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], n: usize) -> Vec<u8> {
-    let r = n as f32 / regeln::N as f32;
-    let rand = 4.75 * r;
-    let mut karte = vec![0u8; n * n];
+fn lichtkarte(fenster: &[(Vector3, Vector3, f32)], g: landschaft::karte::Gegend) -> Raster<[u8; 1]> {
+    let mut karte = Raster::neu(g, [0u8]);
     for &(p, d, hell) in fenster {
-        let x = p.x * r + 0.5 * n as f32 - 0.5;
-        let y = p.z * r + 0.5 * n as f32 - 0.5;
-        for j in (y - rand) as usize..=((y + rand) as usize).min(n - 1) {
-            for i in (x - rand) as usize..=((x + rand) as usize).min(n - 1) {
-                let u = (i as f32 - x) / r;
-                let v = (j as f32 - y) / r;
-                let z = d.x * u + d.z * v;
-                if !(0. ..4.6).contains(&z) {
-                    continue;
-                }
-                let q = (d.z * u - d.x * v + 0.11 * z).abs() / (0.48 + 0.18 * z);
-                let kern = (1. - (z - 1.96).powi(2) * 0.20).max(0.);
-                let licht = (1. - q * q * 0.38).max(0.) * kern;
-                let quer = ((z - 1.83).abs() * 4.8).min(1.);
-                let kreuz = 0.45 + 0.55 * quer * (q * 5.).min(1.);
-                let a = &mut karte[j * n + i];
-                *a = a.saturating_add((licht * licht * kreuz * hell * 196.) as u8);
+        karte.kasten([p.x - 4.75, p.z - 4.75], [p.x + 4.75, p.z + 4.75], |o, a| {
+            let (u, v) = (o[0] - p.x, o[1] - p.z);
+            let z = d.x * u + d.z * v;
+            if !(0. ..4.6).contains(&z) {
+                return;
             }
-        }
+            let q = (d.z * u - d.x * v + 0.11 * z).abs() / (0.48 + 0.18 * z);
+            let kern = (1. - (z - 1.96).powi(2) * 0.20).max(0.);
+            let licht = (1. - q * q * 0.38).max(0.) * kern;
+            let quer = ((z - 1.83).abs() * 4.8).min(1.);
+            let kreuz = 0.45 + 0.55 * quer * (q * 5.).min(1.);
+            a[0] = a[0].saturating_add((licht * licht * kreuz * hell * 196.) as u8);
+        });
     }
     karte
 }
@@ -235,6 +229,13 @@ impl Haeuser {
     }
     pub fn tueren(&mut self, offen: &std::collections::HashSet<(u32, u8)>, dt: f32) {
         crate::tuer::zeige(&mut self.alle, offen, &self.stoffe, dt);
+    }
+    /// Every house whose shape has a place of that name: where it lies, and how much of the house is built.
+    pub fn stellen<'a>(&'a self, name: &'a str) -> impl Iterator<Item = (u32, Transform3D, f32)> + 'a {
+        self.alle.iter().filter_map(move |(id, h)| {
+            let p = h.plan.bau.plaetze.iter().find(|p| p.name == name)?;
+            Some((*id, h.lage * Transform3D::new(Basis::IDENTITY, Vector3::from_array(p.ort)), h.fortschritt))
+        })
     }
     /// What stands in the way of a sound: where it stands, how wide and deep it is, how high.
     pub fn kloetze<'a>(&'a self, welt: &'a Welt) -> impl Iterator<Item = (Transform3D, [f32; 2], f32)> + 'a {
@@ -322,7 +323,6 @@ impl Haeuser {
             wind: 0.6,
             hochstand: vec![],
             torlaute: vec![],
-            karte: load("res://natur/lichtkarte.tres"),
             waren: Waren::neu(&mut wurzel),
             hausrat: Default::default(),
             schein: crate::schein::Schein::neu(&mut wurzel, &stoffe),
@@ -524,28 +524,14 @@ impl Haeuser {
                 let l = lage(wo.ort, if b.wehr.is_some() { crate::wehr::fuss(welt, b) } else { boden(welt, wo.art, wo.ort, wo.dreh) }, wo.dreh);
                 let mut k = Node3D::new_alloc();
                 k.set_transform(l);
-                let mut teile = vec![];
-                for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
-                    let mut m = MeshInstance3D::new_alloc();
-                    m.set_mesh(mesh);
-                    m.set_cast_shadows_setting(wurf);
-                    sicht(&m, von, bis);
-                    // What the masons add comes from the same kiln as the castle it belongs to,
-                    // and the long roof over all the pieces of a wall from one of its own.
-                    let ofen = match b.art {
-                        Art::Mauer => brand(0),
-                        a if a == Art::Burg || a == Art::Stadtkirche || a.burgteil() => BURGBRAND,
-                        _ => brand(b.an.unwrap_or(b.id)),
-                    };
-                    m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
-                    if let Some(s) = f.bau.schild() {
-                        m.set_instance_shader_parameter("schild", &Vector4::from_array(s).to_variant());
-                    }
-                    k.add_child(&m);
-                    teile.push(m);
-                }
-                crate::formen::eine_mitte(&mut teile[..2]);
-                crate::schein::dazu(&teile[0], 0.);
+                // What the masons add comes from the same kiln as the castle it belongs to,
+                // and the long roof over all the pieces of a wall from one of its own.
+                let ofen = match b.art {
+                    Art::Mauer => brand(0),
+                    a if a == Art::Burg || a == Art::Stadtkirche || a.burgteil() => BURGBRAND,
+                    _ => brand(b.an.unwrap_or(b.id)),
+                };
+                let mut teile = huelle(&mut k, &f, ofen);
                 let raeder: Vec<_> = f
                     .dreht
                     .iter()
@@ -739,6 +725,9 @@ impl Haeuser {
                 crate::wehr::rest(b)
             } else if b.kirche.is_some() {
                 b.fortschritt.max(0.001)
+            } else if b.abriss && b.fortschritt < regeln::bauen::GRABEN {
+                // No pegs and strings where something has gone.
+                0.
             } else {
                 b.fortschritt
             };
@@ -959,8 +948,7 @@ impl Haeuser {
         self.maler.1 |= neu;
         if let Some(karte) = self.maler.0.as_ref().and_then(|m| m.try_recv().ok()) {
             self.maler.0 = None;
-            let n = self.karte.get_width();
-            self.karte.update(&Image::create_from_data(n, n, false, image::Format::R8, &PackedByteArray::from(&karte[..])).unwrap());
+            landschaft::karte::fenster_werfen(karte);
         }
         if self.maler.1 && self.maler.0.is_none() {
             // Painted beside the game: at dusk it changes from picture to picture.
@@ -970,12 +958,12 @@ impl Haeuser {
                 let hell = h.plan.scheiben.iter().map(|s| (h.lage * s.mitte, h.lage.basis * s.aussen, s.licht(h.licht, h.lage.origin)));
                 fenster.extend(hell.filter(|f| f.2 > 0.));
             }
-            let n = self.karte.get_width() as usize;
+            let g = landschaft::karte::Gegend::von(&welt.land);
             let (hin, her) = std::sync::mpsc::channel();
             self.maler.0 = Some(her);
-            std::thread::spawn(move || hin.send(lichtkarte(&fenster, n)));
+            std::thread::spawn(move || hin.send(lichtkarte(&fenster, g)));
         }
-        self.waren.deckt(welt.zeit, dt);
+        self.waren.deckt(welt.himmel().faellt(welt.zeit), welt.zeit, dt);
         self.takt -= dt;
         if self.takt <= 0. {
             self.takt = 0.2;
@@ -1068,6 +1056,25 @@ impl Haeuser {
             m.set_shader_parameter("mass", &Vector2::new(mass[0], mass[1]).to_variant());
         }
     }
+}
+/// Near, far and shade of a house under `k`.
+fn huelle(k: &mut Gd<Node3D>, f: &Form, ofen: Vector3) -> Vec<Gd<MeshInstance3D>> {
+    let mut teile = vec![];
+    for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
+        let mut m = MeshInstance3D::new_alloc();
+        m.set_mesh(mesh);
+        m.set_cast_shadows_setting(wurf);
+        sicht(&m, von, bis);
+        m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
+        if let Some(s) = f.bau.schild() {
+            m.set_instance_shader_parameter("schild", &Vector4::from_array(s).to_variant());
+        }
+        k.add_child(&m);
+        teile.push(m);
+    }
+    crate::formen::eine_mitte(&mut teile[..2]);
+    crate::schein::dazu(&teile[0], 0.);
+    teile
 }
 /// Which of its shapes a house has in the hand: the church the finished one.
 fn vorbild(art: Art) -> u64 {

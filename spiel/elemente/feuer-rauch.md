@@ -55,5 +55,5 @@ Aufwand, mit `passe` in 2560x1664 auf dem Entwicklungsrechner neben anderen Spie
 ## Offen
 - Brandflecken im Gras stehen nicht im Spielstand. Nach dem Laden sind Flecken verlassener Feuer weg, die unter Asche und brennenden Feuern nicht.
 - Ein Dach brennt immer an denselben acht Stellen, je nach Haus gespiegelt. Feuer springt nie auf ein Nachbarhaus über. Das zweite wäre eine Spielregel.
-- Ein Loch im verkohlten Dach gibt es nicht, nur Ruß. Vorschlag: im schwärzesten Teil Ziegel weglassen und Sparren zeigen, das braucht je Dach eine Lage darunter.
+- Auf dem gewölbten Dach des Turms, am Gaubenrand und an der Backstube gibt es kein Loch, nur Ruß: Dort fehlt eine ebene Fläche (`eben` in `lege()`).
 - Die Herde haben keinen Rauch unter der Esse, nur oben am Kamin.

@@ -65,7 +65,7 @@ void fragment(){
     float leib=length((karte+vec2(0.,.28))/vec2(.92,.42));
     vec2 f=karte-vec2(.05,.42);
     float schlag=.75+.25*sin(TIME*61.);
-    float fluegel=min(length((f+vec2(.25,0.)*1.)/vec2(.34,.5*schlag)),length((f-vec2(.2,0.))/vec2(.3,.44*schlag)));
+    float fluegel=min(length((f+vec2(.25,0.))/vec2(.34,.5*schlag)),length((f-vec2(.2,0.))/vec2(.3,.44*schlag)));
     vec3 c=mix(vec3(.42,.22,.035),vec3(.045,.028,.016),smoothstep(-.25,.25,sin(karte.x*9.+2.)));
     c=mix(c,vec3(.16,.085,.03),smoothstep(.25,.45,karte.x));
     if (leib>1.) c=vec3(.50,.52,.50);

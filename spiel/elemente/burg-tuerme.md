@@ -16,6 +16,7 @@ Umfasst: `Art::{Bergfried, Rundtuerme, Stadtburg}`, fahne.gdshaderinc. Palas, Ka
 ## Weitere Art hinzufügen
 - Ein Turm mehr: eine Zeile in `wandtuerme` (Ort, Halbmesser, Höhe, Kopf, Fahne). Mauer, Wehrgang, Türen und Gerüst finden ihn selbst. Danach `rund` und `bau4` ansehen.
 - Eine andere Fahne: `Fahne { … }.haenge(…)` in `fahne.rs`, ein neues Bild darauf in `Zeichen` und `fahnenfarbe`.
+- Das Wappen eines Nachbarn: `banner_von` und `langbanner_von` mit einer Lage aus `bild/src/wappen.rs` (`fahne(nr)`, `behang(nr)`). Gemalt wird es in `zimmerei/src/heraldik.rs`, ansehen mit `mast` und `musterbogen` (WERKZEUGE.md).
 - Danach `cargo test` in `zimmerei`: Stufe 4 darf aus der Nähe 114 000 Dreiecke haben und liegt dicht darunter. Wer etwas dazusetzt, spart an anderer Stelle. `Werk::seiten` baut Steine ohne die Seiten, die in der Wand stecken.
 
 ## Ansichten
@@ -58,7 +59,7 @@ fern       | stufe4 | uhr 1 10 1; trocken; warte 12; am 1 0 0 30 110 .5 5
 | Nachbarn | Palas und Kapelle stehen frei neben den Türmen, das Dach auf dem Wehrgang läuft in beide Türme hinein, das Treppentürmchen wächst aus dem Dach des Bergfrieds | hurde, krone |
 
 ## Offen
-- Auf dem Wehrgang geht niemand, und am Gerüst klettert niemand. An der Kirche tun sie es (`aufs_geruest` in `bild/src/leute/klettern.rs`). Vorschlag: eine Wache je Nacht auf dem Wehrgang, Wege und Höhen aus `GANG` und `aufgang`.
+- Auf dem Wehrgang geht niemand, und am Gerüst der Burg klettert niemand. An der Kirche und an Häusern und Türmen tun sie es (`aufstieg` in `bild/src/leute/klettern.rs`). Vorschlag: eine Wache je Nacht auf dem Wehrgang, Wege und Höhen aus `GANG` und `aufgang`.
 - Turm rechts vorn: Im Winter rutscht der Schnee auf einem Viertel des Kegels ab, der Rand folgt den Ziegeln und nicht der Neigung. Das ist die Regel »Even a full cover has slid off« in `haus.gdshader`, sie gilt für alle Dächer.
 - Türen und Schießscharten sind dunkle Flächen hinter einem Blatt, sie gehen nicht auf.
 - Stufe 4 hat fast keinen Platz mehr im Dreiecksmaß. Der Palas allein braucht 31 000.

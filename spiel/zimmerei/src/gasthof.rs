@@ -167,7 +167,7 @@ pub fn herzlicht() -> Vec<Netz> {
     w.netze
 }
 pub(super) fn lose() -> Werk {
-    Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] }
+    Werk::neu(true, Los(17))
 }
 /// The dark behind the open door of chamber `k`, its middle at the sill, and the leaf with its hinges at the origin.
 pub fn kammerfluegel(k: usize) -> [Vec<Netz>; 2] {
@@ -244,7 +244,7 @@ fn laube(w: &mut Werk) {
     }
     w.lokal(V(m, HOCH, VORN), X, |w| gelaender(w, lang));
     w.lokal(V(LINKS, HOCH, (WAND + VORN) / 2.), -Z, |w| gelaender(w, VORN - WAND - 0.1));
-    fachwerk::blumenkasten(w, V(feld(2), HOCH + 0.72, VORN + 0.2), 1.2);
+    blumen::blumenkasten(w, V(feld(2), HOCH + 0.72, VORN + 0.2), 1.2, None);
     // Somewhere to sit below, and what the innkeeper pours.
     let p = V(feld(0) + 0.1, PFLASTER, MITTE + 0.05);
     dorf::tisch(w, p, 1.9);

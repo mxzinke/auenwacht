@@ -165,7 +165,7 @@ impl Welt {
     fn dunkle_plaene(&mut self) {
         let wurf = self.zufall.zahl();
         // The whole valley is searched for it, so only when somebody comes.
-        let start = |w: &Self| w.karte.nah(w.versteck_nach(wurf)).map(crate::Land::ort).filter(|&o| !w.drinnen(o)).unwrap_or_else(|| w.eingang());
+        let start = |w: &Self| w.karte.nah_ort(w.versteck_nach(wurf)).filter(|&o| !w.drinnen(o)).unwrap_or_else(|| w.eingang());
         let wachen = self.dorf().filter(|m| self.ist_wache(m)).count() as f32;
         if self.vorhaben.is_none()
             && let Some(koepfe) = self.ueberfall_heute(wachen)
@@ -225,9 +225,9 @@ impl Welt {
             let n = r.ceil() as i32;
             for x in -n..=n {
                 for z in -n..=n {
-                    let Some(f) = crate::Land::feld([o[0] + x as f32, o[1] + z as f32]) else { continue };
+                    let Some(f) = self.land.feld([o[0] + x as f32, o[1] + z as f32]) else { continue };
                     if k.kosten[f] > 0 {
-                        let hell = (1. - abstand(o, crate::Land::ort(f)) / r).max(0.);
+                        let hell = (1. - abstand(o, self.land.ort(f)) / r).max(0.);
                         k.kosten[f] = k.kosten[f].saturating_add((hell * 90.) as u8);
                     }
                 }
@@ -301,7 +301,7 @@ impl Welt {
     }
     /// A guest at the tavern knows something, once an evening.
     pub(crate) fn tuscheln(&mut self, m: &Mensch) {
-        if self.stunde() < 19.9 || self.stunde() > 22.4 || m.rolle != Rolle::Dorf {
+        if self.stunde() < 18.6 || self.stunde() > 22.4 || m.rolle != Rolle::Dorf {
             return;
         }
         self.erzaehlen(m);
@@ -349,7 +349,7 @@ impl Welt {
     }
     /// The next dealer and what he would pay more for, if we have it.
     fn dringend(&self) -> Option<Klatsch> {
-        let tag = (self.tag() + 1..).find(|t| self.ist_markttag(*t))?;
+        let tag = (self.tag() + 1..=self.tag() + crate::markt::SPANNE).find(|t| self.haendlertag(*t))?;
         let gibt = |w: &Ware| self.bestand(*w) >= 4 || self.bauten.iter().any(|b| b.rezept().is_some_and(|r| r.2.iter().any(|x| x.0 == *w)));
         let mut v: Vec<(Gast, Ware)> =
             self.gaeste(tag).into_iter().flat_map(|g| g.will().iter().copied().filter(move |w| g.bringt().iter().all(|b| b.0 != *w)).filter(gibt).map(move |w| (g, w))).collect();

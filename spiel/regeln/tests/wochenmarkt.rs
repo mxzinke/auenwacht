@@ -1,11 +1,11 @@
-//! On market day the square is full, and people really buy.
+//! There is a market every day, and people really buy.
 #[path = "hilfe/spieler.rs"]
 #[allow(dead_code)]
 mod spieler;
 use regeln::{Art::Marktplatz, *};
 
 #[test]
-fn am_markttag_wird_gekauft_geschaut_und_geredet() {
+fn auf_dem_markt_wird_gekauft_geschaut_und_geredet() {
     // The valleys know nothing of each other, so each has a thread of its own. From one to the next it is 15 to 58 purchases
     // for a hundred families: three of them say little.
     let taeler = 1..=std::env::var("GENAU").ok().and_then(|x| x.parse().ok()).unwrap_or(7);
@@ -38,7 +38,10 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
     let (mut stehen, mut gepackt, mut weg): (Vec<(Ort, Option<u32>)>, _, _) = (vec![], 0, 0);
     let mut eigen: Vec<bool> = vec![];
     while w.zeit < 60. * TAG as f64 {
+        let zuvor = w.stunde();
         w.schritt();
+        let nun = w.stunde();
+        let schlaegt = |h: f32| zuvor < h && nun >= h;
         // A stall goes with the one who sold there, never by itself.
         let jetzt: Vec<_> = w.staende.iter().filter(|s| s.da).map(|s| (s.platz, s.wer)).collect();
         for (platz, wer) in stehen.iter().filter(|x| !jetzt.iter().any(|y| y.0 == x.0)) {
@@ -46,16 +49,16 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
             *(if da { &mut gepackt } else { &mut weg }) += 1;
         }
         stehen = jetzt;
-        if (w.zeit * 10.) as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         let Some(m) = w.bauten.iter().find(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort) else { continue };
-        if w.ist_markttag(w.tag()) && (w.zeit * 10.) as u64 % 20 == 0 && (9. ..16.).contains(&w.stunde()) {
+        if w.takt % 20 == 0 && (9. ..16.).contains(&w.stunde()) {
             let da: Vec<_> = w.dorf().filter(|x| abstand(x.ort, m) < 11. && x.drin.is_none()).collect();
             meiste = meiste.max(da.len());
             worte += da.iter().filter(|x| matches!(x.haltung, Haltung::Reden | Haltung::Lachen | Haltung::Zeigen)).count();
         }
-        if w.ist_markttag(w.tag()) && w.stunde() >= 11. && w.stunde() < 11. + 24. * SCHRITT / TAG {
+        if schlaegt(11.) {
             for s in w.staende.iter() {
                 let Some(m) = s.wer.and_then(|i| w.wer(i)) else { continue };
                 let macht = |h| w.leute.iter().any(|x| x.haushalt == h && x.arbeit.and_then(|a| w.bau(a)).is_some_and(|b| b.macht(s.ware)));
@@ -65,13 +68,13 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
                 }
             }
         }
-        if std::env::var_os("GENAU").is_some() && w.ist_markttag(w.tag()) && (w.zeit * 10.).round() as u64 % 900 == 0 && (8. ..17.).contains(&w.stunde()) {
+        if std::env::var_os("GENAU").is_some() && w.takt % 900 == 0 && (8. ..17.).contains(&w.stunde()) {
             let markt = w.bau(w.marktort()).unwrap();
             let voll: Vec<u16> = w.haushalte.iter().filter_map(|h| h.haus).filter_map(|h| w.bau(h)).map(|b| b.lager.essen()).collect();
             let da: Vec<_> = w.staende.iter().map(|s| (s.ware, s.da, s.wer.is_some(), markt.lager[s.ware], w.bestand(s.ware))).collect();
             println!("  {:.1} h {da:?}, daheim {voll:?}, ohne Arbeit {}", w.stunde(), w.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count());
         }
-        if w.ist_markttag(w.tag()) && w.stunde() >= 17. && w.stunde() < 17. + 24. * SCHRITT / TAG {
+        if schlaegt(17.) {
             let n = w.geschichte.marktkauf;
             println!(
                 "Saat {saat} Tag {} {:?}: {} Käufe, {} Haushalte, Stände {:?}, höchstens {meiste} auf dem Platz",
@@ -95,7 +98,7 @@ fn sechzig_tage(saat: u64) -> (Vec<u32>, usize, usize, Vec<usize>, usize, usize,
     (kaeufe, tage, haushalte, voll, redet, gepackt, eigen)
 }
 
-/// On a day without a market the square is not empty: whoever has time comes by, sits, talks or draws water, and children run there.
+/// On a day without a stall the square is not empty: whoever has time comes by, sits, talks or draws water, and children run there.
 #[test]
 fn ohne_markt_ist_der_platz_nicht_leer() {
     let (mut proben, mut da, mut kinder, mut still) = (0, 0, 0, 0);
@@ -105,7 +108,6 @@ fn ohne_markt_ist_der_platz_nicht_leer() {
         let id = w.stelle_hin(Marktplatz, [22., 24.], 0.);
         let mitte = w.bau(id).unwrap().ort;
         let mut k = 0;
-        // The first three days have no market.
         while w.zeit < 3. * TAG as f64 {
             w.schritt();
             k += 1;

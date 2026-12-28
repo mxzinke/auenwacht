@@ -21,7 +21,8 @@ fn auf(w: &mut Welt, tag: u32, stunde: f64) {
     w.zeit = (tag as f64 + stunde / 24.) * TAG as f64;
 }
 fn bis(w: &mut Welt, stunden: f32, mut fertig: impl FnMut(&Welt) -> bool) -> bool {
-    for _ in 0..(stunden / 24. * TAG * 10.) as usize {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    while w.zeit < ende {
         w.schritt();
         if fertig(w) {
             return true;
@@ -102,15 +103,17 @@ fn ein_reisender_schlaeft_oben_und_zahlt() {
     assert!(w.in_kammer(w.zimmer(gast).unwrap().kammer));
     assert!(w.zimmer(gast).unwrap().satt, "ohne Abendbrot ins Bett");
     let (vorher, zeche) = (w.taler, w.zeche(w.wer(gast).unwrap()));
-    // Another guest may get up before him, so only what comes in with his own leaving counts.
-    let mut bisher = 0;
-    let zahlt = |w: &Welt| {
-        let weg = w.zimmer(gast).is_none();
-        bisher = if weg { bisher } else { w.herberge.verdient };
-        weg
-    };
-    assert!(bis(&mut w, 12., zahlt), "geht nicht aus dem Zimmer");
-    assert_eq!(w.herberge.verdient - bisher, zeche, "geht, ohne zu zahlen");
+    let mut sonst = 0;
+    assert!(
+        bis(&mut w, 12., |w| {
+            let da = w.zimmer(gast).is_some();
+            // Somebody else may get up before him.
+            sonst = if da { w.herberge.verdient } else { sonst };
+            !da
+        }),
+        "geht nicht aus dem Zimmer"
+    );
+    assert_eq!(w.herberge.verdient, sonst + zeche, "geht, ohne zu zahlen");
     // Somebody else may have paid for something in the same night.
     assert!(w.taler >= vorher + zeche);
     let m = w.wer(gast).unwrap();

@@ -62,7 +62,8 @@ impl<'a> Umfeld<'a> {
         // Not before the door, and never on the way to it.
         let weit = vorn[0].hypot(vorn[1]).max(0.1);
         let (vor, quer) = ((d[0] * vorn[0] + d[1] * vorn[1]) / weit, (d[0] * vorn[1] - d[1] * vorn[0]) / weit);
-        let pfad = |x: f32, z: f32| regeln::Land::feld([o[0] + x, o[1] + z]).is_none_or(|f| land.pfad[f] > 0.22 || land.belag[f] > 0);
+        let gegend = crate::karte::Gegend::von(land);
+        let pfad = |x: f32, z: f32| gegend.feld([o[0] + x, o[1] + z]).is_none_or(|f| land.pfad[f] > 0.22 || land.belag[f] > 0);
         !(vor > 0. && quer.abs() < 3.2)
             && land.y(o) > 1.1
             && land.steil(o) < 0.4
@@ -123,8 +124,9 @@ impl Obst {
     fn pflanze(&mut self, welt: &Welt, gross: bool) {
         let um = Umfeld::neu(welt);
         for b in &mut self.baeume {
+            // When the house goes, its trees stay: nobody fells what is in nobody's way.
             let haus = welt.bauten.iter().any(|h| h.id == b.haus && !h.abriss);
-            if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE && um.verbaut(b.baum.ort)) {
+            if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE) && um.verbaut(b.baum.ort) {
                 (b.baum.gefaellt, b.baum.sturz) = (Some(0.), b.baum.dreh);
             }
         }

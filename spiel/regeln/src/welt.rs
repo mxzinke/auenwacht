@@ -84,6 +84,21 @@ pub struct Haushalt {
     /// What they have asked for at the gate, and how often.
     #[serde(default)]
     pub gebeten: Vec<(crate::wunsch::Anliegen, u8)>,
+    /// What is in the purse, in pennies: a hundred to the thaler. See steuer.rs.
+    #[serde(default)]
+    pub beutel: i32,
+    /// Earned since somebody last came for the tax, what of it is still owed, and how often it was not there.
+    #[serde(default)]
+    pub verdient: i32,
+    #[serde(default)]
+    pub schuldet: i32,
+    #[serde(default)]
+    pub saeumig: u8,
+    /// The day the tax was last collected here, counted from one, and until when it may wait.
+    #[serde(default)]
+    pub besteuert: u32,
+    #[serde(default)]
+    pub gestundet: u32,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Grund {
@@ -117,6 +132,9 @@ pub enum Grund {
     Schoen,
     /// Nobody has heard a word from the lord for days.
     Allein,
+    /// The tax takes more than the tithe, or less.
+    Steuer,
+    Milde,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -130,6 +148,8 @@ pub struct Meldung {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Was {
+    /// Of the lordship with this number and name; `u8::MAX` and none where it is about nobody but us.
+    Herrschaft(u8, String, crate::herrschaft::Kunde),
     Fertig(Art),
     Zuzug(String, u32),
     /// Out of the hall into a house of their own.
@@ -156,6 +176,10 @@ pub enum Was {
     Zeche(String, i32),
     /// A dealer has paid for his place on the square.
     Standgeld(i32),
+    /// The purse from the doors, or the till from the market, has come to the castle.
+    Abgabe(i32),
+    /// Robbers have taken it off whoever carried it.
+    Beutelraub(String, i32),
     /// Which travelling master, and: 0 here, 1 something is on a roof, 2 off again, 3 off without wages.
     Meister(u8, u8),
     /// Which bull, and: 0 on the pasture, 1 off, 2 caught, 3 a calf; or 4 and how many calves are sold.
@@ -328,6 +352,9 @@ pub struct Welt {
     #[serde(default)]
     pub kennung: u64,
     pub zeit: f64,
+    /// Steps made so far. Legs and hands go by them, the calendar goes by `zeit`, which hurries at night: see `uhrgang`.
+    #[serde(default)]
+    pub takt: u64,
     pub zufall: Zufall,
     pub land: Land,
     pub adern: Vec<Ader>,
@@ -389,6 +416,8 @@ pub struct Welt {
     pub pegel: crate::pegel::Pegel,
     #[serde(default)]
     pub kasse: crate::kasse::Kasse,
+    #[serde(default)]
+    pub steuer: crate::steuer::Steuer,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
@@ -509,11 +538,20 @@ pub struct Welt {
     pub beistand: Vec<u32>,
     #[serde(default)]
     pub muhme: Option<crate::beistand::Muhme>,
-    /// Until then burying goes before all work.
+    /// How it began, if it began with a camp.
     #[serde(default)]
-    pub begraben: f64,
+    pub gruendung: Option<crate::gruendung::Gruendung>,
+    /// What has already come by itself or by hand, see `folgt`: nobody puts it up a second time.
+    #[serde(default)]
+    pub gefolgt: Vec<crate::Art>,
+    /// The winter would be too long for the wood that is here: until spring none of it is sold.
+    #[serde(default)]
+    pub holz_bleibt: bool,
     #[serde(default)]
     pub herren: crate::herren::Herren,
+    /// The other lordships and every Rotte, ours too. Empty in saves from before there were any.
+    #[serde(default)]
+    pub herrschaften: crate::herrschaft::Herrschaften,
     #[serde(default)]
     pub(crate) abbrueche: Vec<crate::abbruch::Abbruch>,
     /// The site the player wants first.
@@ -651,10 +689,32 @@ pub struct Geschichte {
     #[serde(default)]
     pub gaben: u32,
 }
-/// Hours of sunrise and sunset at this point of the year, from nought to one.
+/// Hours of sunrise and sunset at this point of the year, from nought to one. Supper falls into the last light.
 pub fn sonne_am(gang: f32) -> (f32, f32) {
     let s = ((gang - 0.125) * std::f32::consts::TAU).sin();
-    (5.9 - s, 18.6 + s)
+    (5.4 - s, 19.8 + s)
+}
+/// Seconds in front of the screen from sunset to sunrise, in every season. The rest of the eighteen minutes is daylight.
+pub const NACHT: f64 = 120.;
+/// How many seconds the calendar goes on in one second of steps: faster than the legs by night, slower by day.
+pub fn gang_um(zeit: f64) -> f64 {
+    let (auf, ab) = sonne_am(jahresgang_um(zeit));
+    let h = stunde_um(zeit);
+    let dunkel = (24. - ab + auf) as f64 / 24.;
+    let tag = TAG as f64;
+    if h < auf || h > ab { dunkel * tag / NACHT } else { (1. - dunkel) * tag / (tag - NACHT) }
+}
+/// The same moment counted in seconds of steps. Whole days are equally long either way.
+fn echt_um(zeit: f64) -> f64 {
+    let (auf, ab) = sonne_am(jahresgang_um(zeit));
+    let (auf, ab, h) = (auf as f64, ab as f64, (zeit / TAG as f64).fract() * 24.);
+    let (nachts, tags) = (NACHT / (24. - ab + auf), (TAG as f64 - NACHT) / (ab - auf));
+    (zeit / TAG as f64).floor() * TAG as f64 + h.min(auf) * nachts + (h.min(ab) - auf).max(0.) * tags + (h - ab).max(0.) * nachts
+}
+/// The time by the calendar so many seconds of steps after this one, or before it.
+pub fn verschoben(zeit: f64, sekunden: f64) -> f64 {
+    let n = sekunden.abs().ceil().max(1.);
+    (0..n as u32).fold(zeit, |z, _| z + sekunden / n * gang_um(z))
 }
 /// The hour of the day at this time.
 pub fn stunde_um(zeit: f64) -> f32 {
@@ -669,6 +729,29 @@ impl Welt {
     /// The clock of sun, weather and calendar. Behind the title it stands, while everybody goes on with what they do.
     pub fn uhr(&self) -> f64 {
         self.steht.unwrap_or(self.zeit)
+    }
+    /// How fast the calendar goes just now. A night in which something happens takes as long as that needs: robbers have to walk
+    /// here, and a feast is danced to its end.
+    pub fn uhrgang(&self) -> f64 {
+        let g = gang_um(self.zeit);
+        if g > 1. && self.wach() { 1. } else { g }
+    }
+    /// Seconds of steps since then. Whatever measures patience asks here: the player's does not hurry with the moon.
+    pub fn her(&self, seit: f64) -> f64 {
+        echt_um(self.zeit) - echt_um(seit)
+    }
+    /// The time by the calendar in so many seconds of steps.
+    pub(crate) fn spaeter(&self, sekunden: f64) -> f64 {
+        verschoben(self.zeit, sekunden)
+    }
+    /// Something goes on in the dark that nobody should miss.
+    pub fn wach(&self) -> bool {
+        // They dance, and afterwards carry everything home: until one in the night, what lies about then waits for the morning.
+        self.fest > 0.
+            || !(1. ..12.).contains(&self.stunde()) && self.feier.as_ref().is_some_and(|f| f.raeumt)
+            || self.alarm()
+            || self.banden.iter().any(|b| b.lager.is_none() && b.herr.is_none() && (!b.rast || b.gemeldet))
+            || self.vorfall.as_ref().is_some_and(|v| v.was.nachts())
     }
     pub fn tag(&self) -> u32 {
         (self.uhr() / TAG as f64) as u32
@@ -687,7 +770,7 @@ impl Welt {
     pub fn jahresgang(&self) -> f32 {
         jahresgang_um(self.uhr())
     }
-    /// Hours of sunrise and sunset: six to ten minutes of night.
+    /// Hours of sunrise and sunset.
     pub fn sonne(&self) -> (f32, f32) {
         sonne_am(self.jahresgang())
     }
@@ -696,16 +779,23 @@ impl Welt {
         let h = self.stunde();
         h < auf || h > ab
     }
-    pub fn arbeitszeit(&self) -> bool {
+    /// From when to when they work. The evening light is their own, and in winter they stop an hour earlier.
+    pub fn werkstunden(&self) -> (f32, f32) {
         let (auf, ab) = self.sonne();
+        (auf.max(5.6) + 0.35, (ab - 1.4).min(18.4))
+    }
+    pub fn arbeitszeit(&self) -> bool {
+        let (ab, bis) = self.werkstunden();
         let h = self.stunde();
-        h > auf.max(5.6) + 0.35 && h < ab.min(18.6) - 0.2
+        h > ab && h < bis
     }
-    pub fn markttag(&self) -> bool {
-        self.ist_markttag(self.tag())
+    /// One of them is here, or on the way since daybreak. A market there is every day.
+    pub fn fremder_markt(&self) -> bool {
+        !self.haendler.is_empty() || !self.anreise.is_empty()
     }
-    pub fn ist_markttag(&self, tag: u32) -> bool {
-        tag % 4 == 3
+    /// A stranger's wagon comes on that day.
+    pub fn haendlertag(&self, tag: u32) -> bool {
+        !self.gaeste(tag).is_empty()
     }
     pub fn dorf(&self) -> impl Iterator<Item = &Mensch> {
         self.leute.iter().filter(|m| m.rolle == Rolle::Dorf)
@@ -792,6 +882,14 @@ impl Welt {
         let m = self.leute[i].clone();
         let bahre = self.fall(&m);
         self.hinterlaesst(&m, &bahre);
+        self.rotte_verliert(&m);
+        self.fremder_tot(&m);
+        if m.waffe {
+            // A spear in the grass belongs to whoever picks it up.
+            self.buch.rein[Ware::Waffen as usize] += (m.rolle != Rolle::Dorf) as i64;
+            self.lege_dazu(m.ort, Ware::Waffen, 1);
+            self.leute[i].waffe = false;
+        }
         self.nachfolge(&m);
         let im_haus = m.drin.and_then(|h| self.bau(h)).filter(|b| b.fertig() && !b.abriss).map(|b| b.id);
         let ort = bahre.grab;

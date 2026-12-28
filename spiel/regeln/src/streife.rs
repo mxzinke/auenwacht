@@ -10,6 +10,8 @@ use std::collections::VecDeque;
 type Plan = VecDeque<Tun>;
 /// So few do not even try a gate that is shut.
 pub(crate) const KLEIN: u16 = 3;
+/// The night watch: up while it is still light, for the hours of the dark are short and robbers come at eight.
+pub(crate) const NACHTWACHE: [f32; 2] = [18., 5.5];
 /// How far an arrow carries from up there.
 const SCHUSSWEITE: f32 = 24.;
 
@@ -94,7 +96,7 @@ impl Welt {
     /// Bows walk the boards, spears stand at the gate and go round the houses in turn.
     pub(crate) fn streife(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let h = self.stunde();
-        let nachts = !(5.5..19.5).contains(&h);
+        let nachts = !(NACHTWACHE[1]..NACHTWACHE[0]).contains(&h);
         if !self.ring.gibt_es || !nachts && !(14. ..17.).contains(&h) {
             return false;
         }
@@ -154,7 +156,7 @@ impl Welt {
             return;
         }
         let h = self.stunde();
-        let dienst = !(5.5..19.5).contains(&h) || (14. ..17.).contains(&h);
+        let dienst = !(NACHTWACHE[1]..NACHTWACHE[0]).contains(&h) || (14. ..17.).contains(&h);
         if !self.ist_wache(m) || m.posten.is_some() || m.ziel.is_some() || !dienst && !self.alarm() || m.hoch < 1. {
             return hinab(self, p);
         }
@@ -252,7 +254,7 @@ impl Welt {
             b.welt([x, if z > 0.3 { 2.2 } else { -2.2 }])
         });
         let ziel = fuss.unwrap_or(ort);
-        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah(ziel).map_or(ziel, crate::Land::ort) };
+        let frei = if self.karte.frei(ziel) { ziel } else { self.karte.nah_ort(ziel).unwrap_or(ziel) };
         // No ladder leads that far aside.
         if abstand(frei, ort) < 3.4 { frei } else { ort }
     }
@@ -377,8 +379,10 @@ impl Welt {
     }
     /// Robbers know no gatekeeper: they go round, or not at all.
     pub(crate) fn raeuberweg(&self, m: &Mensch, z: Ort) -> Option<Vec<Ort>> {
-        if !matches!(m.rolle, Rolle::Raeuber(_)) {
-            return None;
+        let Rolle::Raeuber(b) = m.rolle else { return None };
+        // Straight in and out of a tent, or the shoulders would come through its cloth.
+        if abstand(m.ort, z) < 2.5 && self.banden.iter().any(|x| x.id == b && (x.im_zelt(m.ort) || x.im_zelt(z))) {
+            return Some(vec![m.ort, z]);
         }
         self.raeuberkarte()?.suche(m.ort, z)
     }

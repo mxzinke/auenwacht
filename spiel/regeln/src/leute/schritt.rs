@@ -25,6 +25,7 @@ impl Welt {
                             | Haltung::Kneten
                             | Haltung::Angeln
                             | Haltung::Schoepfen
+                            | Haltung::Kurbeln
                             | Haltung::Kaufen
                             | Haltung::Jaeten,
                         ..
@@ -113,6 +114,7 @@ impl Welt {
                     p
                 }
             };
+            self.ins_zelt(m, &mut neu);
             if m.hoch <= 0. {
                 self.reserviere(m, &mut neu);
             }
@@ -316,6 +318,7 @@ impl Welt {
                         | Haltung::Schmieden
                         | Haltung::Brechen
                         | Haltung::Haspeln
+                        | Haltung::Kurbeln
                         | Haltung::Dreschen
                         | Haltung::Gabeln
                         | Haltung::Weben

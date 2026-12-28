@@ -192,7 +192,7 @@ impl Welt {
             let d = abstand(b.start, mitte).max(1.);
             let r = ABSTAND.min(d);
             let platz = [mitte[0] + (b.start[0] - mitte[0]) / d * r, mitte[1] + (b.start[1] - mitte[1]) / d * r];
-            let platz = self.karte.nah(platz).map_or(platz, crate::Land::ort);
+            let platz = self.karte.nah_ort(platz).unwrap_or(platz);
             let b = &mut self.banden[k];
             (b.gesammelt, b.atem, b.sammelplatz) = (true, ATEM, platz);
             self.neu_bande(rolle);

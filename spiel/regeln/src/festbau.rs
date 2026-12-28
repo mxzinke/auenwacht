@@ -381,7 +381,7 @@ impl Welt {
                 if f.baut_ab() { a.stand * a.was.muehe() * 0.6 + a.geholt as f32 * gang } else { (1. - a.stand) * a.was.muehe() + (n - a.geholt as f32) * gang }
             })
             .sum();
-        let zeit = if f.baut_ab() { 30. } else { (f.ab - self.zeit) as f32 * 0.7 };
+        let zeit = if f.baut_ab() { 30. } else { -self.her(f.ab) as f32 * 0.7 };
         let gross = self.dorf().filter(|m| m.tauglich()).count();
         let will = (offen / zeit.max(30.)).ceil().clamp(2., 14.) as usize;
         // In the evening whoever is still there takes something along, by day the village has other work too.

@@ -117,6 +117,11 @@ impl Rohform {
             let geruest = zimmerei::kirche_geruest(k).map(|g| rohnetz(&g.nah));
             return Self { hoehen, geruest, ..Self::gebaut(bau, zimmerei::kirche_notwand(k).map(|n| n.nah), true) };
         }
+        if let Some(b) = nachbarn::burg(saat).filter(|_| art == Art::Burg) {
+            let bau = b.baue();
+            let hoehen = bau.hoehen();
+            return Self { hoehen, ..Self::gebaut(bau, None, true) };
+        }
         let bau = match art {
             // While the masons are at work only what the next stage keeps.
             Art::Burg if saat >= UMBAU => {
@@ -144,7 +149,7 @@ impl Rohform {
                 if matches!(art, zimmerei::Art::Acker | zimmerei::Art::Weide) {
                     return Self::aus(zimmerei::baue_ohne(art, los, (saat >> 8) as u32), weg);
                 }
-                let mut bau = zimmerei::baue(art, los);
+                let mut bau = nachbarn::strich(saat).map_or_else(|| zimmerei::baue(art, los), |s| zimmerei::baue_dort(art, los, s));
                 bau.schmiege(schmal(saat >> 8));
                 bau
             }
@@ -340,7 +345,7 @@ pub(super) fn hang(welt: &Welt, b: &regeln::bauen::Bau) -> u64 {
     h.iter().for_each(|h| s.write_i32(*h));
     s.finish() | 1 << 63
 }
-pub(super) fn zart(a: Art) -> Option<zimmerei::Art> {
+pub(crate) fn zart(a: Art) -> Option<zimmerei::Art> {
     use zimmerei::Art as Z;
     Some(match a {
         Art::Burg => Z::Burg,

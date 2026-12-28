@@ -8,8 +8,8 @@ fn main() {
         let mut vorher = w.geschichte.marktkauf;
         while tage.len() < 3 {
             w.schritt();
-            let markt = w.ist_markttag(w.tag()) && (8. ..17.).contains(&w.stunde());
-            if markt && (w.zeit * 10.).round() as u64 % 50 == 0 {
+            let markt = w.haendlertag(w.tag()) && (8. ..17.).contains(&w.stunde());
+            if markt && w.takt % 50 == 0 {
                 da += w.dorf().filter(|x| abstand(x.ort, m) < 11. && x.drin.is_none()).count();
                 stand += w.staende.iter().filter(|s| s.da).count() + w.haendler.iter().filter(|h| h.da).count();
                 soll += w.staende.len() + w.haendler.len();

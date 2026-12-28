@@ -1,16 +1,17 @@
 //! The valley: heights, water, rock, trees, and how worn the grass is.
+use crate::bestand::{Baeume, Flaechen, Geteilt, tritthell};
+use crate::raster::verteilt;
 use crate::tal::{GRUNDTAELER, Riss, Talart, Wesen};
-use crate::{Ort, Zufall, abstand};
+use crate::{Ort, Raster, Zufall, abstand};
 use serde::{Deserialize, Serialize};
 
-/// Fields a side, one metre each. The middle of the valley is the origin.
+/// Fields a side of the small valleys. How wide a land really is it says itself, see `Land::n`.
 pub const N: usize = 256;
 /// What a tree grows in a day; from 0.6 on it is ripe.
 pub const ZUWACHS: f32 = 0.035;
 /// How big a tree must be for the axe, and how big a sapling is.
 pub const REIF: f32 = 0.6;
 pub const SETZLING: f32 = 0.25;
-const H: f32 = N as f32 / 2.;
 
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Baum {
@@ -132,36 +133,52 @@ pub struct Gebiet {
     pub kauf: Option<f64>,
     #[serde(default)]
     pub marken: Vec<crate::auszug::Marke>,
+    /// The lord it belongs to if it is not ours, from 2 on. Ask `Land::besitzer`.
+    #[serde(default, skip_serializing_if = "herrenlos")]
+    pub herr: crate::orte::Besitzer,
+    #[serde(default, skip_serializing_if = "crate::orte::Kenntnis::alles")]
+    pub kenntnis: crate::orte::Kenntnis,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reiz: Option<crate::orte::Reiz>,
+}
+fn herrenlos(h: &crate::orte::Besitzer) -> bool {
+    *h == crate::orte::NIEMAND
 }
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Land {
-    /// Heights at the corners of the fields, (N+1)².
-    pub hoehe: Vec<f32>,
-    pub fels: Vec<bool>,
+    /// How wide it is and where it lies around the village. What older saves do not say is small.
+    #[serde(default, skip_serializing_if = "Raster::klein")]
+    pub raster: Raster,
+    /// Heights at the corners of the fields, (n + 1)².
+    pub hoehe: Geteilt<f32>,
+    pub fels: Geteilt<bool>,
     /// 0 grass, 1 a bare path.
-    pub pfad: Vec<f32>,
+    pub pfad: Geteilt<f32>,
     /// What lies on the ground: 0 nothing, 1 gravel, 2 paving.
     #[serde(deserialize_with = "crate::strasse::belag_lesen")]
-    pub belag: Vec<u8>,
+    pub belag: Geteilt<u8>,
     #[serde(default)]
     pub strassen: Vec<crate::strasse::Strasse>,
     /// How deep the brooks run, follows from the heights.
     #[serde(skip)]
-    pub bach: Vec<u8>,
+    pub bach: Geteilt<u8>,
     /// Centimetres by which the ice of each field lags behind a quiet bay, follows from heights and brooks.
     #[serde(skip)]
-    pub eis: Vec<f32>,
+    pub eis: Geteilt<f32>,
     /// Lands of older games keep the brooks their bridges were built over.
     #[serde(default)]
     pub bachlauf: u8,
     /// The brooks from spring to lake, point by point: place, height of the water, half its width.
     #[serde(default)]
     pub laeufe: Vec<Vec<[f32; 4]>>,
-    pub baeume: Vec<Baum>,
+    pub baeume: Baeume,
     pub gebiete: Vec<Gebiet>,
+    /// Lords, hamlets, narrows and finds of a whole land.
+    #[serde(default, skip_serializing_if = "crate::orte::Orte::leer")]
+    pub orte: crate::orte::Orte,
     /// Once grown they stay for good.
     #[serde(default)]
-    pub buesche: Vec<crate::dickicht::Busch>,
+    pub buesche: Geteilt<crate::dickicht::Busch>,
     /// Which of the bushes left were trodden down when somebody last looked, for the same reason as the costs of the map.
     #[serde(default)]
     pub(crate) zertreten: Vec<u32>,
@@ -181,6 +198,9 @@ pub struct Land {
     /// Counts up when gravel or paving is laid or lifted.
     #[serde(skip)]
     pub(crate) belegt: u32,
+    /// Where all that was.
+    #[serde(skip)]
+    pub(crate) flaechen: Flaechen,
 }
 fn wuerfel(x: i32, y: i32, s: u32) -> f32 {
     let n = (x as u32).wrapping_mul(374761393).wrapping_add((y as u32).wrapping_mul(668265263)).wrapping_add(s.wrapping_mul(2147483647));
@@ -201,7 +221,7 @@ pub(crate) fn stufe(a: f32, b: f32, x: f32) -> f32 {
 pub const BURG: Ort = [-6., -46.];
 impl Land {
     pub fn neu(saat: u64) -> Self {
-        if saat < GRUNDTAELER { Self::aus(Riss::grundtal((saat % 3) as u8, saat), saat) } else { crate::Welt::neu(saat).land }
+        if saat < GRUNDTAELER { Self::aus(&Riss::grundtal((saat % 3) as u8, saat), saat) } else { crate::Welt::neu(saat).land }
     }
     /// Where the road comes into the valley.
     pub fn strasse(&self) -> Ort {
@@ -211,28 +231,27 @@ impl Land {
         Talart::von(self.tal)
     }
     /// Shapes the ground after the plan, and lets the wood grow on it.
-    pub(crate) fn aus(riss: Riss, saat: u64) -> Self {
+    pub(crate) fn aus(riss: &Riss, saat: u64) -> Self {
         let mut z = Zufall(saat.wrapping_mul(0x9e3779b97f4a7c15) | 1);
         let s = riss.rausch;
-        let mut hoehe = Vec::with_capacity((N + 1) * (N + 1));
-        for j in 0..=N {
-            for i in 0..=N {
-                hoehe.push(riss.hoehe([i as f32 - H, j as f32 - H], s));
-            }
-        }
+        let raster = riss.weit.as_ref().map_or(Raster::KLEIN, |w| w.raster);
+        let (n, felder) = (raster.n(), raster.felder());
+        let hoehe = verteilt((n + 1) * (n + 1), |k| riss.hoehe(raster.eckpunkt(k), s));
         let mut land = Land {
-            hoehe,
-            fels: vec![false; N * N],
-            pfad: vec![0.; N * N],
-            belag: vec![0; N * N],
+            raster,
+            hoehe: hoehe.into(),
+            fels: vec![false; felder].into(),
+            pfad: vec![0.; felder].into(),
+            belag: vec![0; felder].into(),
             strassen: vec![],
-            bach: vec![],
-            eis: vec![],
+            bach: Default::default(),
+            eis: Default::default(),
             bachlauf: 2,
             laeufe: vec![],
-            baeume: vec![],
+            baeume: Default::default(),
             gebiete: vec![],
-            buesche: vec![],
+            orte: Default::default(),
+            buesche: Default::default(),
             zertreten: vec![],
             dickicht: Default::default(),
             tal: riss.art as u8,
@@ -240,6 +259,7 @@ impl Land {
             stand: 0,
             gestalt: 0,
             belegt: 0,
+            flaechen: Default::default(),
         };
         land.burgplatz();
         if land.wesen.baeche {
@@ -247,31 +267,38 @@ impl Land {
         }
         land.baeche();
         land.eis_neu();
-        for j in 0..N {
-            for i in 0..N {
-                let p = [i as f32 - H + 0.5, j as f32 - H + 0.5];
-                let g = rauschen(p[0] / 9., p[1] / 9., s + 5);
-                land.fels[j * N + i] = land.steil(p) > 0.75 || riss.schrofen(p, g) || riss.klippe(p).0 < 4.5 + 4. * g;
-            }
-        }
+        land.fels = verteilt(felder, |f| {
+            let p = land.ort(f);
+            let g = rauschen(p[0] / 9., p[1] / 9., s + 5);
+            land.steil(p) > 0.75 || riss.schrofen(p, g) || riss.klippe(p).0 < 4.5 + 4. * g
+        })
+        .into();
+        land.striche_setzen(riss);
         // Forest where the noise is high, thinner towards the clearing of the village.
         let [licht, dunkel] = riss.waldrand;
-        let mut j = -H + 3.;
-        while j < H - 3. {
-            let mut i = -H + 3.;
-            while i < H - 3. {
+        let ([west, nord], weit) = (raster.ecke(), n as f32);
+        let mut j = nord + 3.;
+        while j < nord + weit - 3. {
+            let mut i = west + 3.;
+            while i < west + weit - 3. {
                 let p = [i + z.zwischen(-1.3, 1.3), j + z.zwischen(-1.3, 1.3)];
                 let wuerf = z.zahl();
                 i += 3.4;
                 let frei = p[0].hypot((p[1] + 8.) * 0.95);
                 let wald = rauschen(p[0] / 26., p[1] / 26., s + 7) * 0.75 + rauschen(p[0] / 9., p[1] / 9., s + 8) * 0.25;
                 let dicht = stufe(licht, dunkel, frei) * stufe(0.28, 0.6, wald) + 0.03 * stufe(12., 26., frei);
+                // Beyond the home the country decides.
+                let (viel, nadeln, laub) = if riss.weit.is_some() && frei > 80. { crate::gross::wald(land.landstrich(p)) } else { (1., 0., riss.laub) };
                 let au = 0.42 * riss.auwald(p) * stufe(26., 44., frei);
-                if wuerf > (dicht * 0.9 * riss.wald * riss.waldig(p)).max(au) || land.y(p) < 0.75 || land.ist_fels(p) || abstand(p, BURG) < 21. {
+                if wuerf > (dicht * 0.9 * if frei > 80. && riss.weit.is_some() { viel } else { riss.wald } * riss.waldig(p)).max(au)
+                    || land.y(p) < 0.75
+                    || land.ist_fels(p)
+                    || abstand(p, BURG) < 21.
+                {
                     continue;
                 }
-                let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + land.wesen.nadel - au;
-                let form = if nadel > 0.62 { 3 + z.unter(2) } else { riss.laub[z.unter(4)] as usize };
+                let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + land.wesen.nadel + nadeln - au;
+                let form = if nadel > 0.62 { 3 + z.unter(2) } else { laub[z.unter(4)] as usize };
                 let baum = Baum::neu(p, form as u8, z.zwischen(0., 6.28), z.zwischen(0.55, 1.));
                 // No trunk stands in running water.
                 if !land.am_bach(p, 0.9) {
@@ -289,13 +316,18 @@ impl Land {
             schatz: schatz.into(),
             kauf: None,
             marken: vec![],
+            herr: 0,
+            kenntnis: Default::default(),
+            reiz: None,
         };
-        if let Some(t) = riss.hand() {
+        if riss.weit.is_some() {
+            land.gebiete_setzen(riss, &mut z);
+        } else if let Some(t) = riss.hand() {
             land.gebiete = t.gebiete.iter().enumerate().map(|(i, &g)| gebiet(g, i == 0)).collect();
         } else {
-            let namen = crate::tal::taufen(&riss, &mut z);
+            let namen = crate::tal::taufen(riss, &mut z);
             land.gebiete = riss.nachbarn.iter().zip(namen).enumerate().map(|(i, (n, name))| gebiet((name, n.mitte, 1, ""), i == 0)).collect();
-            land.schaetzen(&riss);
+            land.schaetzen(riss);
         }
         for g in 0..land.gebiete.len() {
             land.gebiete[g].lager = land.gebiete[g].lager.map(|l| land.lagerplatz(l));
@@ -310,7 +342,8 @@ impl Land {
     pub(crate) fn burgplatz(&mut self) {
         const RAND: f32 = 13.6;
         const WEIT: f32 = 20.;
-        let ecke = |k: usize| [(k % (N + 1)) as f32 - H, (k / (N + 1)) as f32 - H];
+        let raster = self.raster;
+        let ecke = |k: usize| raster.eckpunkt(k);
         let nah = (0..self.hoehe.len()).map(|k| (k, abstand(ecke(k), BURG))).filter(|k| k.1 < WEIT);
         // A brook beside it keeps its bed.
         let nah: Vec<(usize, f32)> = nah.filter(|&(k, weit)| weit < RAND || !self.am_bach(ecke(k), 1.2)).collect();
@@ -328,13 +361,13 @@ impl Land {
     /// What each neighbour asks for his land, after what is really on it.
     fn schaetzen(&mut self, riss: &Riss) {
         use crate::tal::Fund;
-        let n = self.gebiete.len();
+        let (n, raster) = (self.gebiete.len(), self.raster);
         let (mut holz, mut flach, mut ufer) = (vec![0f32; n], vec![0f32; n], vec![0f32; n]);
         for b in &self.baeume {
             holz[self.gebiet(b.ort)] += 1.;
         }
-        for f in (0..N * N).filter(|f| f % 2 == 0 && f / N % 2 == 0) {
-            let p = Self::ort(f);
+        for f in (0..self.felder()).filter(|&f| raster.xz(f).iter().all(|k| k % 2 == 0)) {
+            let p = self.ort(f);
             let g = self.gebiet(p);
             let y = self.y(p);
             ufer[g] += (-1.2..0.15).contains(&y) as u8 as f32;
@@ -379,21 +412,35 @@ impl Land {
     }
     /// People walk here so often that the grass is gone, and nobody has paved it yet.
     pub fn trampelpfad(&self, p: Ort) -> bool {
-        Self::feld(p).is_some_and(|f| self.pfad[f] > 0.45 && self.belag[f] == 0)
+        self.feld(p).is_some_and(|f| self.pfad[f] > 0.45 && self.belag[f] == 0)
     }
-    pub fn feld(p: Ort) -> Option<usize> {
-        let (i, j) = (p[0] + H, p[1] + H);
-        (i >= 0. && j >= 0. && i < N as f32 && j < N as f32).then(|| j as u32 as usize * N + i as u32 as usize)
+    /// Fields a side, one metre each.
+    #[inline]
+    pub fn n(&self) -> usize {
+        self.raster.n()
     }
-    pub fn ort(feld: usize) -> Ort {
-        [(feld % N) as f32 - H + 0.5, (feld / N) as f32 - H + 0.5]
+    /// All its fields.
+    #[inline]
+    pub fn felder(&self) -> usize {
+        self.raster.felder()
+    }
+    /// The field a place lies in, if it lies in the land at all.
+    #[inline]
+    pub fn feld(&self, p: Ort) -> Option<usize> {
+        self.raster.feld(p)
+    }
+    /// The middle of a field.
+    #[inline]
+    pub fn ort(&self, feld: usize) -> Ort {
+        self.raster.ort(feld)
     }
     #[inline]
     pub fn y(&self, p: Ort) -> f32 {
-        let (u, v) = ((p[0] + H).clamp(0., N as f32 - 0.001), (p[1] + H).clamp(0., N as f32 - 0.001));
+        let n = self.n();
+        let [u, v] = self.raster.ab_ecke(p).map(|k| k.clamp(0., n as f32 - 0.001));
         let (i, j) = (u as u32, v as u32);
         let (a, b) = (u - i as f32, v - j as f32);
-        let h = |i: u32, j: u32| self.hoehe[j as usize * (N + 1) + i as usize];
+        let h = |i: u32, j: u32| self.hoehe[j as usize * (n + 1) + i as usize];
         (h(i, j) * (1. - a) + h(i + 1, j) * a) * (1. - b) + (h(i, j + 1) * (1. - a) + h(i + 1, j + 1) * a) * b
     }
     /// Rise over one metre.
@@ -410,10 +457,10 @@ impl Land {
     }
     /// Water and rock keep strangers out like a wall. A ford does not.
     pub(crate) fn sperrt(&self, p: Ort, feld: usize) -> bool {
-        self.fels[feld] || self.nass(p) && !self.furt(p)
+        self.fels[feld] || self.nass(p) && !self.furt(p) && self.alte_bruecke(p).is_none()
     }
     pub fn ist_fels(&self, p: Ort) -> bool {
-        Self::feld(p).is_none_or(|f| self.fels[f])
+        self.feld(p).is_none_or(|f| self.fels[f])
     }
     /// How far each territory is from here. The borders waver a little.
     fn weiten(&self, p: Ort) -> impl Iterator<Item = f32> + '_ {
@@ -422,36 +469,46 @@ impl Land {
     }
     /// Which territory a place belongs to.
     pub fn gebiet(&self, p: Ort) -> usize {
+        if !self.orte.leer() {
+            return self.zellgebiet(p);
+        }
         self.weiten(p).enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).map_or(0, |g| g.0)
     }
     /// Above zero on our own dry land, zero right on the border.
     pub fn eigenes(&self, p: Ort) -> f32 {
+        if !self.orte.leer() {
+            return self.hinein(p, |g| self.gebiete[g].eigen).min((self.y(p) - 0.15) * 6.);
+        }
         let naechstes = |eigen: bool| self.weiten(p).zip(&self.gebiete).filter(|(_, g)| g.eigen == eigen).map(|(d, _)| d).fold(500., f32::min);
         (naechstes(false) - naechstes(true)).min((self.y(p) - 0.15) * 6.)
     }
     /// The same for one territory, whoever it belongs to.
     pub fn im_gebiet(&self, p: Ort, g: usize) -> f32 {
+        if !self.orte.leer() {
+            return self.hinein(p, |h| h == g).min((self.y(p) - 0.15) * 6.);
+        }
         let (hier, sonst) = self.weiten(p).enumerate().fold((500f32, 500f32), |(h, s), (i, d)| if i == g { (d, s) } else { (h, s.min(d)) });
         (sonst - hier).min((self.y(p) - 0.15) * 6.)
     }
     /// Feet wear the grass down.
     pub fn tritt(&mut self, p: Ort, wie: f32) {
-        if let Some(f) = Self::feld(p) {
+        if let Some(f) = self.feld(p) {
             let alt = self.pfad[f];
             self.pfad[f] = (alt + wie * (1. - alt)).min(1.);
-            if (alt * 12.) as u32 != (self.pfad[f] * 12.) as u32 {
+            if tritthell(alt) != tritthell(self.pfad[f]) {
+                self.pfad_neu(f);
                 self.stand += 1;
             }
         }
     }
     /// Rain from the heights gathers into shallow brooks. Not every valley has them.
     pub fn baeche(&mut self) {
-        self.bach.clear();
-        self.bach.resize(N * N, 0);
+        let (raster, n) = (self.raster, self.n());
+        self.bach = vec![0; self.felder()].into();
         // Where one wades through the river the water runs like in a brook.
         if !self.wesen.furten.is_empty() {
-            for f in 0..N * N {
-                let p = Land::ort(f);
+            for f in 0..self.felder() {
+                let p = self.ort(f);
                 if self.y(p) < 0. && self.wesen.auf_der_furt(p) {
                     self.bach[f] = 172;
                 }
@@ -468,7 +525,7 @@ impl Land {
                     let n = (l * 4.).ceil().max(1.);
                     for t in 0..n as usize {
                         let t = t as f32 / n;
-                        if let Some(f) = Land::feld([w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]) {
+                        if let Some(f) = self.feld([w[0][0] + (w[1][0] - w[0][0]) * t, w[0][1] + (w[1][1] - w[0][1]) * t]) {
                             self.bach[f] = self.bach[f].max((30. + 4. * (weit + l * t)).min(172.) as u8);
                         }
                     }
@@ -477,7 +534,7 @@ impl Land {
             }
             return;
         }
-        let hoehe: Vec<_> = (0..N * N).map(|i| self.y(Land::ort(i))).collect();
+        let hoehe: Vec<_> = (0..self.felder()).map(|i| self.y(self.ort(i))).collect();
         let bett = |menge: u32, vorher: f32| ((menge as f32 - 34.) * 2.).clamp(0., vorher + 13.).min(172.);
         if self.bachlauf > 0 {
             for lauf in self.bachlaeufe(&hoehe) {
@@ -485,14 +542,14 @@ impl Land {
                 let n = lauf.len();
                 let weich = |k: usize| {
                     let r = 5.min(k).min(n - 1 - k);
-                    let q = lauf[k - r..=k + r].iter().map(|&i| Land::ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
+                    let q = lauf[k - r..=k + r].iter().map(|&i| raster.ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
                     q.map(|x| x / (2 * r + 1) as f32)
                 };
                 for k in 0..n - 1 {
                     let (a, b) = (weich(k), weich(k + 1));
                     for t in 0..4 {
                         let t = t as f32 / 4.;
-                        if let Some(f) = Land::feld([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) {
+                        if let Some(f) = raster.feld([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]) {
                             self.bach[f] = self.bach[f].max((30. + 4. * k as f32).min(172.) as u8);
                         }
                     }
@@ -500,12 +557,12 @@ impl Land {
             }
             return;
         }
-        let mut ordnung: Vec<_> = (0..N * N).collect();
+        let mut ordnung: Vec<_> = (0..self.felder()).collect();
         ordnung.sort_unstable_by(|&a, &b| hoehe[b].total_cmp(&hoehe[a]));
-        let mut wasser = vec![0u32; N * N];
-        let mut breit = vec![0f32; N * N];
+        let mut wasser = vec![0u32; self.felder()];
+        let mut breit = vec![0f32; self.felder()];
         for i in ordnung {
-            if i < N || i >= N * N - N || i % N == 0 || i % N == N - 1 || hoehe[i] < 1.1 {
+            if raster.xz(i).iter().any(|&k| k == 0 || k == n - 1) || hoehe[i] < 1.1 {
                 continue;
             }
             if hoehe[i] > 9. {
@@ -514,7 +571,7 @@ impl Land {
             if wasser[i] == 0 {
                 continue;
             }
-            let j = Self::nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+            let j = raster.nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
             breit[i] = bett(wasser[i], breit[i]);
             if hoehe[j] < hoehe[i] {
                 wasser[j] += wasser[i];
@@ -553,23 +610,24 @@ impl Land {
     }
     /// Digs the brooks into a fresh valley: a bed that only ever goes down, with banks one can walk down, from the springs into the lake.
     fn graben(&mut self) {
-        let hoehe: Vec<_> = (0..N * N).map(|i| self.y(Land::ort(i))).collect();
+        let (raster, n) = (self.raster, self.n());
+        let hoehe: Vec<_> = (0..self.felder()).map(|i| self.y(self.ort(i))).collect();
         let mut laeufe: Vec<Vec<[f32; 4]>> = vec![];
         for mut lauf in self.bachlaeufe(&hoehe) {
             // Across the beach and a little way out.
-            while let Some(&i) = lauf.last().filter(|&&i| [i % N, i / N].iter().all(|k| (2..N - 2).contains(k))) {
-                let j = Self::nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+            while let Some(&i) = lauf.last().filter(|&&i| raster.xz(i).iter().all(|k| (2..n - 2).contains(k))) {
+                let j = raster.nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
                 if hoehe[i] < -0.6 || hoehe[j] >= hoehe[i] {
                     break;
                 }
                 lauf.push(j);
             }
-            let n = lauf.len();
+            let l = lauf.len();
             let mut weg: Vec<[f32; 4]> = vec![];
             let mut stand = f32::MAX;
-            for k in 0..n {
-                let r = 5.min(k).min(n - 1 - k);
-                let q = lauf[k - r..=k + r].iter().map(|&i| Land::ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
+            for k in 0..l {
+                let r = 5.min(k).min(l - 1 - k);
+                let q = lauf[k - r..=k + r].iter().map(|&i| self.ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
                 let p = q.map(|x| x / (2 * r + 1) as f32);
                 // It joins the one that was there before.
                 let bei = laeufe.iter().flatten().filter(|q| abstand([q[0], q[1]], p) < 1.3).min_by(|a, b| abstand([a[0], a[1]], p).total_cmp(&abstand([b[0], b[1]], p)));
@@ -591,21 +649,21 @@ impl Land {
             }
             laeufe.push(weg);
         }
-        let halb = N as f32 / 2.;
         // Every corner listens to the stretch nearest to it: how far, how high the water, how wide.
         let mut naechste = vec![[f32::MAX, 0., 0.]; self.hoehe.len()];
         for w in laeufe.iter().flat_map(|l| l.windows(2)) {
             let (a, b) = (w[0], w[1]);
             let d = [b[0] - a[0], b[1] - a[1]];
             let l = (d[0] * d[0] + d[1] * d[1]).max(1e-6);
-            let von = |k: usize| (a[k].min(b[k]) + halb - 8.).max(0.) as usize;
-            let bis = |k: usize| ((a[k].max(b[k]) + halb + 9.) as usize).min(N);
+            let ecke = raster.ecke();
+            let von = |k: usize| (a[k].min(b[k]) - ecke[k] - 8.).max(0.) as usize;
+            let bis = |k: usize| ((a[k].max(b[k]) - ecke[k] + 9.) as usize).min(n);
             for j in von(1)..=bis(1) {
                 for i in von(0)..=bis(0) {
-                    let p = [i as f32 - halb, j as f32 - halb];
+                    let p = [i as f32 + ecke[0], j as f32 + ecke[1]];
                     let t = (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / l).clamp(0., 1.);
                     let weit = abstand(p, [a[0] + d[0] * t, a[1] + d[1] * t]);
-                    let n = &mut naechste[j * (N + 1) + i];
+                    let n = &mut naechste[j * (n + 1) + i];
                     if weit < n[0] {
                         *n = [weit, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t];
                     }
@@ -624,16 +682,14 @@ impl Land {
         }
         self.laeufe = laeufe;
     }
-    fn nachbarn(i: usize) -> [usize; 8] {
-        [i - N - 1, i - N, i - N + 1, i - 1, i + 1, i + N - 1, i + N, i + N + 1]
-    }
     /// Water does not run in straight lines, and two brooks side by side find together: each gets a hollow that draws in what runs beside it. From the springs to the lake or into an earlier one.
     fn bachlaeufe(&self, echt: &[f32]) -> Vec<Vec<usize>> {
+        let (raster, n) = (self.raster, self.n() as i32);
         let mut hoehe: Vec<f32> = echt
             .iter()
             .enumerate()
             .map(|(i, h)| {
-                let [x, y] = Land::ort(i);
+                let [x, y] = self.ort(i);
                 // Not over the hill where the castle and its village stand.
                 h + 1.3 * rauschen(x / 11., y / 11., 7701)
                     + 0.4 * rauschen(x / 4., y / 4., 7702)
@@ -643,20 +699,31 @@ impl Land {
         // Round the outcrops, not over them.
         if self.wesen.einfahrt.is_some() {
             for (i, h) in hoehe.iter_mut().enumerate() {
-                let p = Land::ort(i);
+                let p = self.ort(i);
                 *h += 6. * self.wesen.klippen.iter().map(|k| 1. - stufe(9., 21., abstand(*k, p))).fold(0., f32::max);
             }
         }
-        let mut nah = vec![false; N * N];
+        let mut nah = vec![false; self.felder()];
         let mut alle: Vec<Vec<usize>> = vec![];
-        for _ in 0..if self.wesen.einfahrt.is_some() { 3 } else { 4 } {
-            let (ordnung, menge, wohin) = Self::abfluss(&hoehe, echt);
+        let mut abfluss: (Vec<usize>, Vec<u32>, Vec<usize>) = Default::default();
+        for _ in 0..if !raster.klein() {
+            7
+        } else if self.wesen.einfahrt.is_some() {
+            3
+        } else {
+            4
+        } {
+            // In a whole land the first look has to do for all of them.
+            if raster.klein() || abfluss.0.is_empty() {
+                abfluss = self.abfluss(&hoehe, echt);
+            }
+            let (ordnung, menge, wohin) = &abfluss;
             // The strongest that comes down to the lake, or into the hollow of another.
             let muendet = |i: usize| !nah[i] && echt[i] >= 1.1 && (nah[wohin[i]] || echt[wohin[i]] < 1.1);
             let Some(ende) = ordnung.iter().copied().filter(|&i| muendet(i) && menge[i] > 260).max_by_key(|&i| (menge[i], i)) else { break };
             let mut lauf = vec![ende];
             let mut i = ende;
-            while let Some(h) = Self::nachbarn(i).into_iter().filter(|&h| wohin[h] == i && menge[h] > 90).max_by_key(|&h| (menge[h], h)) {
+            while let Some(h) = raster.nachbarn(i).into_iter().filter(|&h| wohin[h] == i && menge[h] > 90).max_by_key(|&h| (menge[h], h)) {
                 lauf.push(h);
                 i = h;
             }
@@ -670,12 +737,12 @@ impl Land {
             if lauf.len() < 24 {
                 break;
             }
-            let mut tief = vec![0f32; N * N];
+            let mut tief = vec![0f32; self.felder()];
             for &i in &lauf {
-                let (x, y) = ((i % N) as i32, (i / N) as i32);
+                let [x, y] = raster.xz(i).map(|k| k as i32);
                 for (dx, dy) in (-10..=10).flat_map(|a| (-10..=10).map(move |b| (a, b))) {
-                    if (0..N as i32).contains(&(x + dx)) && (0..N as i32).contains(&(y + dy)) {
-                        let k = ((y + dy) * N as i32 + x + dx) as usize;
+                    if (0..n).contains(&(x + dx)) && (0..n).contains(&(y + dy)) {
+                        let k = ((y + dy) * n + x + dx) as usize;
                         let r = (dx as f32).hypot(dy as f32);
                         tief[k] = tief[k].max(3.6 * (1. - stufe(0., 10., r)));
                         nah[k] |= r < 10.;
@@ -688,13 +755,14 @@ impl Land {
         alle
     }
     /// Where the rain of every field runs to, from the springs down: flooded from the lakes and the rim upwards, so that no brook ends in a hollow.
-    fn abfluss(hoehe: &[f32], echt: &[f32]) -> (Vec<usize>, Vec<u32>, Vec<usize>) {
+    fn abfluss(&self, hoehe: &[f32], echt: &[f32]) -> (Vec<usize>, Vec<u32>, Vec<usize>) {
         use std::cmp::Reverse;
+        let (raster, n) = (self.raster, self.n());
         let stufe = |h: f32| (h * 1000.) as i64;
-        let (mut wohin, mut ordnung) = (vec![usize::MAX; N * N], vec![]);
+        let (mut wohin, mut ordnung) = (vec![usize::MAX; self.felder()], vec![]);
         let mut rand = std::collections::BinaryHeap::new();
-        let innen = |i: usize| [i % N, i / N].iter().all(|k| (6..N - 6).contains(k));
-        for i in 0..N * N {
+        let innen = |i: usize| raster.xz(i).iter().all(|k| (6..n - 6).contains(k));
+        for i in 0..self.felder() {
             if !innen(i) || echt[i] < 1.1 {
                 wohin[i] = i;
                 rand.push(Reverse((stufe(hoehe[i]), i)));
@@ -707,7 +775,7 @@ impl Land {
             if !innen(i) {
                 continue;
             }
-            for j in Self::nachbarn(i) {
+            for j in raster.nachbarn(i) {
                 if wohin[j] == usize::MAX {
                     wohin[j] = i;
                     rand.push(Reverse((h.max(stufe(hoehe[j])), j)));
@@ -715,7 +783,7 @@ impl Land {
             }
         }
         ordnung.reverse();
-        let mut menge: Vec<u32> = (0..N * N).map(|i| (echt[i] > 9. && wohin[i] != i) as u32).collect();
+        let mut menge: Vec<u32> = (0..self.felder()).map(|i| (echt[i] > 9. && wohin[i] != i) as u32).collect();
         for &i in &ordnung {
             menge[wohin[i]] += menge[i];
         }
@@ -723,21 +791,27 @@ impl Land {
     }
     /// Once a day grass comes back, saplings grow, stumps rot and seed anew.
     pub fn ein_tag(&mut self, z: &mut Zufall, bauten: &[crate::Bau]) {
+        let vorher = self.pfad.clone();
         for (p, fest) in self.pfad.iter_mut().zip(&self.belag) {
             if *fest == 0 {
                 *p = (*p * 0.94 - 0.004).max(0.);
             }
         }
+        self.strassen_eintreten();
+        self.pfade_verglichen(&vorher, &self.belag.clone());
         self.stand += 1;
-        for b in &mut self.baeume {
+        for i in 0..self.baeume.len() {
+            let b = &self.baeume[i];
             match b.gefaellt {
                 // Nothing sprouts through a floor or between the posts of a building site.
                 Some(t) if t > crate::TAG * 5. && b.arbeit <= 0. && !bauten.iter().any(|h| h.drin(b.ort, 1.5)) => {
                     let dreh: f32 = z.zwischen(0., 6.28);
                     let ort = [b.ort[0] + b.daneben() * dreh.sin(), b.ort[1] + b.daneben() * dreh.cos()];
-                    b.beerben(Baum::neu(ort, b.form, dreh, 0.12));
+                    let jung = Baum::neu(ort, b.form, dreh, 0.12);
+                    self.baeume[i].beerben(jung);
                 }
-                None => {
+                None if b.wuchs < 1. || b.stumpf.is_some() => {
+                    let b = &mut self.baeume[i];
                     b.wuchs = (b.wuchs + ZUWACHS).min(1.);
                     b.stumpf.take_if(|_| b.wuchs > STUMPF_WEG);
                 }

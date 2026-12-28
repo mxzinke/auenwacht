@@ -19,6 +19,8 @@
 //!   tor ID OPEN [DAMAGE]   how far a gate stands open (0-1) and what the ram has done to it (1: broken), for one picture:
 //!                      tempo 0 before it, or the rules move it on
 //!   brand ID|KIND FIRE [DAMAGE]   sets a roof on fire (0-1), or puts it out; DAMAGE (0-1): what has burnt already
+//!   rohbau ID|KIND SHARE [weg|leer]   the house is built so far (0-1), the rest of what it needs lies before it, and whoever is idle goes on.
+//!                      weg: it is being torn down. leer: nothing lies there, so it stays as it is
 //!   mensch WHO, bau ID|KIND, lager, zeit       what the rules know, as JSON
 //!   wahl haus ID|KIND, wahl mensch WHO, wahl platz X Z, wahl ader N, wahl gebiet X Z, wahl nichts     chosen without a click
 //!   modus schau|wache|abriss|mauer|karte, modus bau|reihe KIND, modus revier HOUSE, modus versetzen WHO, modus ware NAME   what the
@@ -115,6 +117,23 @@ impl Live {
             std::thread::sleep(Duration::from_millis(15));
         }
         None
+    }
+}
+impl Spiel {
+    /// A `Zier` or `Spur` by the name it has in the code, for `leg`.
+    fn hofding(&self, name: &str) -> Option<Gd<Mesh>> {
+        let (name, fern) = name.strip_suffix('!').map_or((name, false), |n| (n, true));
+        let (name, saat) = name.split_once(':').map_or((name, 0), |(n, s)| (n, s.parse().unwrap_or(0)));
+        let heisst = |d: String| d.replace(", ", "-") == name;
+        let bau = zimmerei::Zier::ALLE
+            .into_iter()
+            .find(|z| heisst(format!("{z:?}")))
+            .map(|z| zimmerei::ziere(z, saat))
+            .or_else(|| zimmerei::Spur::ALLE.into_iter().find(|s| heisst(format!("{s:?}"))).map(|s| zimmerei::spur(s, saat)));
+        if bau.is_none() {
+            godot_print!("SPUR ERROR leg: {name} gibt es nicht");
+        }
+        Some(formen::netz(if fern { &bau.as_ref()?.fern } else { &bau.as_ref()?.nah }, &self.teile.as_ref()?.haeuser.stoffe).upcast())
     }
 }
 /// Every text file of the shaders.
@@ -219,10 +238,15 @@ impl Spiel {
                 }
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
-            // A fresh valley by its number: tal 5003
-            "tal" => {
+            // A fresh valley by its number, as the tests know it or as a new game begins: tal 5003, gruendung 5003
+            // The whole wide land begins with the fire as well, with its village: gross 5003 dorf
+            "tal" | "gruendung" | "gross" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
-                    *self.welt = Welt::neu(saat);
+                    let gross = z[0] == "gross";
+                    *self.welt = crate::frisches_land(saat, z[0] == "gruendung" || gross && z.len() < 3, gross);
+                    if gross {
+                        sehenswert(&self.welt.land);
+                    }
                     self.saat = saat / ARTEN * ARTEN;
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
@@ -425,11 +449,28 @@ impl Spiel {
                 }
             }
             "lagerplatz" => {
-                // A camp before the gate though the castle stands: so many tents, so much of the load, the castle built so far.
+                // In a valley of `gruendung`: so much of the load left, the castle built so far, so many families gone into a house.
+                use regeln::{befehl::Befehl, wunsch::Rang};
                 let w = &mut self.welt;
-                let da = z.len() > 1;
-                w.bauten[0].fortschritt = if da { zahl(3).clamp(0., 1.) } else { 1. };
-                lagerplatz::stelle_probe(da.then(|| lagerplatz::probe(w, zahl(1) as usize, z.get(2).map_or(1., |_| zahl(2)))));
+                if !w.lagerplatz() {
+                    godot_print!("SPUR ERROR lagerplatz: hier steht schon eine Burg");
+                    return true;
+                }
+                Ware::ALLE.into_iter().for_each(|x| w.bauten[0].lager[x] = (w.bauten[0].lager[x] as f32 * zahl(1)).ceil() as u16);
+                let burg = zahl(2);
+                if burg > 0. && w.burgbaustelle().is_none() {
+                    w.rang = w.rang.max(Rang::Hofdorf);
+                    let _ = w.befehl(Befehl::Burg);
+                }
+                if burg >= 1. {
+                    let erste = w.bauten[0].id;
+                    w.bauten.retain(|b| b.art != Art::Burg || b.id == erste);
+                    w.bauten[0].zeltlager = false;
+                } else if let Some(b) = w.bauten.iter_mut().skip(1).find(|b| b.art == Art::Burg) {
+                    b.fortschritt = burg;
+                }
+                let burg = w.bauten[0].id;
+                w.haushalte.iter_mut().filter(|h| h.haus.is_none()).take(zahl(3) as usize).for_each(|h| h.haus = Some(burg));
             }
             "leg" => {
                 let mut n = Node3D::new_alloc();
@@ -440,7 +481,8 @@ impl Spiel {
                 let dreh = Basis::from_axis_angle(Vector3::UP, zahl(4).to_radians());
                 let namen: Vec<_> = z.get(1).map_or(vec![], |n| n.split(',').collect());
                 let luecke = z.get(5).map_or(0.15, |_| zahl(5));
-                let mut formen: Vec<_> = namen.iter().filter_map(|n| haeuser::geraet(n)).map(|m| (m.get_aabb(), m)).collect();
+                let mut formen: Vec<_> =
+                    namen.iter().filter_map(|n| if n.starts_with(char::is_uppercase) { self.hofding(n) } else { haeuser::geraet(n) }).map(|m| (m.get_aabb(), m)).collect();
                 let lang = formen.iter().map(|f| f.0.size.x + luecke).sum::<f32>() - luecke;
                 let (hoch, mitte) = (zahl(6), Vector3::new(zahl(2), 0., zahl(3)));
                 let y = |o: Vector3| self.welt.land.y([o.x, o.z]);
@@ -477,6 +519,23 @@ impl Spiel {
                     None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
                 }
             }
+            "rohbau" => {
+                let gleich = |b: &&mut regeln::Bau| z.get(1).is_some_and(|n| n.parse() == Ok(b.id) || tafel::schluessel(b.art.name()) == *n);
+                match self.welt.bauten.iter_mut().find(gleich) {
+                    Some(b) => {
+                        (b.fortschritt, b.abriss, b.verbaut) = (zahl(2).clamp(0., 1.), z.get(3).is_some_and(|w| w == "weg"), Default::default());
+                        let posten = b.posten().into_owned();
+                        let mut drin = (b.fortschritt * posten.iter().map(|p| p.1).sum::<u16>() as f32).ceil() as u16;
+                        for (w, n) in posten {
+                            let k = n.min(drin);
+                            drin -= k;
+                            b.verbaut[w] = k;
+                            b.lager[w] = if z.len() > 3 { 0 } else { n - k };
+                        }
+                    }
+                    None => godot_print!("SPUR ERROR rohbau: kein Haus {rest}"),
+                }
+            }
             "wind" | "nebel" | "schnee" | "licht" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
@@ -489,18 +548,22 @@ impl Spiel {
                 });
             }
             "trocken" | "gewitter" | "schneefall" | "regenbogen" => {
-                use regeln::wetter::{feucht, front, winter};
+                use regeln::wetter::winter;
+                let himmel = self.welt.himmel();
                 let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.);
                 let gut = |t: &f64| match z[0].as_str() {
-                    "trocken" => feucht((t / stunde) as f32) < 0.02,
+                    "trocken" => himmel.feucht(t / stunde) < 0.02,
                     // Half an hour after a shower, with a low sun.
                     "regenbogen" => {
-                        let (h, tag) = ((t / stunde) as f32, t / stunde % 24.);
-                        front(h) < 0.05 && front(h - 0.5) > 0.3 && winter((t / jahr).fract() as f32) == 0. && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
+                        let (h, tag) = (t / stunde, t / stunde % 24.);
+                        himmel.front(h) < 0.05
+                            && himmel.front(h - 0.5) > 0.3
+                            && winter((t / jahr).fract() as f32) == 0.
+                            && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
                     }
                     _ if !(9. ..16.).contains(&(t / stunde % 24.)) => false,
-                    "gewitter" => regeln::wetter::gewitter(*t) > 0.6,
-                    _ => front((t / stunde) as f32) > 0.9 && winter((t / jahr).fract() as f32) == 1.,
+                    "gewitter" => himmel.gewitter(*t) > 0.6,
+                    _ => himmel.front(t / stunde) > 0.9 && winter((t / jahr).fract() as f32) == 1.,
                 };
                 let schritt = if z[0] == "trocken" { jahr } else { stunde * 0.5 };
                 match (0..40_000).map(|k| self.welt.zeit + k as f64 * schritt).find(gut) {
@@ -706,5 +769,28 @@ impl Spiel {
             godot_print!("SPUR foto {wohin} {}", if gut { "gut" } else { "ERROR nicht geschrieben" });
         }
         true
+    }
+}
+
+/// Where there is something to look at in a wide land: the seats, the ways through, the finds, and the broadest spot of every countryside.
+fn sehenswert(land: &regeln::Land) {
+    let o = &land.orte;
+    godot_print!("SPUR Ecke {:?}", land.raster.ecke());
+    o.sitze.iter().for_each(|s| godot_print!("SPUR Sitz {} {:.0?}, Burg {:.0?}", s.name, s.dorf.ort, s.burg.ort));
+    o.engen
+        .iter()
+        .for_each(|e| godot_print!("SPUR {:?} {} {:.0?} dreh {:.0} breit {:.0} lang {:.0} hoch {:.1}", e.art, e.name, e.ort, e.dreh.to_degrees(), e.breite, e.lang, e.hoehe));
+    o.strassen.iter().for_each(|s| {
+        let mitte = s.punkte.get(s.punkte.len() / 2);
+        godot_print!("SPUR Straße {} breit, {} Punkte, mitten {mitte:.0?}", s.breite, s.punkte.len());
+    });
+    o.fundorte.iter().for_each(|f| godot_print!("SPUR {} {:.0?}", f.art.name(), f.ort));
+    let (m, zellen) = (land.zellen(), land.zellen().pow(2));
+    let strich: Vec<_> = (0..zellen).map(|z| land.landstrich(land.zellort(z))).collect();
+    for s in regeln::orte::Landstrich::ALLE {
+        let rein = |z: usize| (0..81).filter(|k| strich.get((z + k / 9 * m + k % 9).wrapping_sub(4 * m + 4)) == Some(&s)).count();
+        if let Some(z) = (0..zellen).step_by(3).filter(|&z| land.raster.zum_rand(land.zellort(z)) > 50.).max_by_key(|&z| rein(z)) {
+            godot_print!("SPUR {} {:.0?}, {} von hundert", s.name(), land.zellort(z), strich.iter().filter(|&&t| t == s).count() * 100 / zellen);
+        }
     }
 }
