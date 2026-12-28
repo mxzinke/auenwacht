@@ -1,18 +1,19 @@
 //! The pictures of the panels, each read once, and what belongs to which thing.
 use super::*;
+use crate::merk::{Merk, Merken as _};
 
 thread_local! {
     /// Every sign stays in memory, or each opened sheet would read its pictures from the disk again.
-    static BILDER: RefCell<std::collections::HashMap<String, Option<Gd<Texture2D>>>> = RefCell::default();
+    static BILDER: Merk<std::collections::HashMap<String, Option<Gd<Texture2D>>>> = Merk::default();
     /// The valley from above, as long as nothing on it has changed.
-    static KAESTEN: RefCell<std::collections::HashMap<(String, u32), Gd<StyleBoxTexture>>> = RefCell::default();
-    pub(super) static KARTE_HIER: RefCell<Option<(u64, u64, Gd<Texture2D>)>> = RefCell::default();
+    static KAESTEN: Merk<std::collections::HashMap<(String, u32), Gd<StyleBoxTexture>>> = Merk::default();
+    pub(super) static KARTE_HIER: Merk<Option<(u64, u64, Gd<Texture2D>)>> = Merk::default();
 }
 pub fn vergiss() {
-    super::leiste::GRAU.with_borrow_mut(|b| b.clear());
-    BILDER.with(|b| b.borrow_mut().clear());
-    KARTE_HIER.with(|b| b.borrow_mut().take());
-    KAESTEN.with(|b| b.borrow_mut().clear());
+    super::leiste::GRAU.take();
+    BILDER.take();
+    KARTE_HIER.take();
+    KAESTEN.take();
 }
 pub fn bild(ordner: &str, name: &str) -> Option<Gd<Texture2D>> {
     gemerkt(format!("res://tafel/{ordner}/{name}.png"))
@@ -170,7 +171,7 @@ pub(super) fn schildchen() -> Gd<StyleBoxTexture> {
 }
 /// The same frame for everybody; nobody may change it.
 pub(super) fn rahmenkasten(name: &str, luft: f32) -> Gd<StyleBoxTexture> {
-    KAESTEN.with(|k| k.borrow_mut().entry((name.into(), luft.to_bits())).or_insert_with(|| kasten(name, luft)).clone())
+    KAESTEN.with_borrow_mut(|k| k.entry((name.into(), luft.to_bits())).or_insert_with(|| kasten(name, luft)).clone())
 }
 pub fn kasten(name: &str, luft: f32) -> Gd<StyleBoxTexture> {
     let mut s = StyleBoxTexture::new_gd();

@@ -1,6 +1,7 @@
 //! Paints the map of a valley, beside the game.
 use super::landbild::{self, Dach};
 use super::*;
+use crate::merk::{Merk, Merken as _};
 use crate::wappen;
 
 /// The valley from above, painted from the rules.
@@ -63,7 +64,7 @@ fn schein(land: &regeln::Land, g: usize) -> Vec<u8> {
 /// Hangs the glow over a map this wide.
 pub(super) fn leuchten(welt: &Welt, auf: &Gd<TextureRect>, px: f32) {
     thread_local! {
-        static SCHON: RefCell<Option<(u64, usize, Gd<Texture2D>)>> = const { RefCell::new(None) };
+        static SCHON: Merk<Option<(u64, usize, Gd<Texture2D>)>> = const { Merk::neu(None) };
     }
     let Some(g) = gefordert(welt) else { return };
     let t = SCHON.with_borrow_mut(|s| {

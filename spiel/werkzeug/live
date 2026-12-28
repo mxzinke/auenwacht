@@ -170,7 +170,23 @@ def sag(zeilen, frist=900, still=False):
 
 
 def aus():
+    """Beendet es wie ein Spieler, damit auffällt, wenn dabei etwas abstürzt. Erst wer nicht hört, wird geschlossen."""
     SCHLAEFT.unlink(missing_ok=True)
+    if lebt():
+        try:
+            with socket.socket(socket.AF_UNIX) as s:
+                s.settimeout(5)
+                s.connect(str(OHR))
+                s.sendall(b"ende")
+                s.shutdown(socket.SHUT_WR)
+                s.recv(64)
+        except OSError:
+            pass
+        ab = time.time()
+        while lebt() and time.time() - ab < 15:
+            time.sleep(0.05)
+        if not lebt() and re.search(r"fatal runtime error|deinitialization|signal \d+", LOG.read_text(errors="replace")):
+            print(f"Beim Beenden abgestürzt, siehe {LOG}", file=sys.stderr)
     schliesse(HEIM)
 
 

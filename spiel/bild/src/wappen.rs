@@ -1,6 +1,7 @@
 //! The arms of the other lords and the signs of a troop, as Godot shows them: on the sheets and on every cloth in the wind.
 //! What they look like is worked out in zimmerei/src/heraldik.rs, here each is painted once and kept.
 use crate::formen::Stoffe;
+use crate::merk::{Merk, Merken as _};
 use godot::classes::*;
 use godot::prelude::*;
 use std::cell::RefCell;
@@ -20,8 +21,8 @@ enum Bild {
     Zeichen(Rottenzeichen),
 }
 thread_local! {
-    static BILDER: RefCell<HashMap<(Bild, bool), Gd<Texture2D>>> = RefCell::default();
-    static TUECHER: RefCell<Option<([Wappen; HERREN], Gd<Texture2DArray>)>> = const { RefCell::new(None) };
+    static BILDER: Merk<HashMap<(Bild, bool), Gd<Texture2D>>> = Merk::default();
+    static TUECHER: Merk<Option<([Wappen; HERREN], Gd<Texture2DArray>)>> = const { Merk::neu(None) };
 }
 /// When the game ends.
 pub fn vergiss() {
@@ -129,7 +130,7 @@ pub fn aufziehen_wenn_leer(stoffe: &Stoffe) {
         aufziehen(&[], stoffe);
     }
 }
-thread_local!(static FAHNENSTOFF: RefCell<Option<Gd<ShaderMaterial>>> = const { RefCell::new(None) });
+thread_local!(static FAHNENSTOFF: Merk<Option<Gd<ShaderMaterial>>> = const { Merk::neu(None) });
 /// What the little flags of guards and troops are made of.
 pub fn fahnenstoff() -> Gd<ShaderMaterial> {
     if let Some(s) = FAHNENSTOFF.with_borrow(Clone::clone) {

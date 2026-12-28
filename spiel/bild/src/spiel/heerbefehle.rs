@@ -1,4 +1,5 @@
 //! The orders of a trace about other lords and troops: they put into the picture what would take long to play for.
+use crate::merk::{Merk, Merken as _};
 use crate::*;
 use regeln::Ware;
 use regeln::herrschaft::rotte::{Klick, Rottenbefehl, Truppenart};
@@ -6,7 +7,7 @@ use tafel::Raubentwurf;
 use zimmerei::heraldik::{Rottenzeichen, Wappen};
 use zimmerei::{Burgplan, Fremdburg, Gemuet};
 
-thread_local!(static PROBE: std::cell::RefCell<Vec<Gd<Node3D>>> = const { std::cell::RefCell::new(vec![]) });
+thread_local!(static PROBE: Merk<Vec<Gd<Node3D>>> = const { Merk::neu(vec![]) });
 
 impl Spiel {
     /// wappen FIGURE DIVISION CLOTH CLOTH [the next lord …]: these arms are on the cloths of lord 0, 1 …
@@ -298,4 +299,4 @@ impl Spiel {
         true
     }
 }
-thread_local!(static BOGEN: std::cell::RefCell<Option<Gd<PanelContainer>>> = const { std::cell::RefCell::new(None) });
+thread_local!(static BOGEN: Merk<Option<Gd<PanelContainer>>> = const { Merk::neu(None) });

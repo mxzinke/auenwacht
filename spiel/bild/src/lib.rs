@@ -61,6 +61,7 @@ mod live;
 #[cfg(target_os = "macos")]
 mod mac;
 mod maibaum;
+mod merk;
 mod merkblatt;
 mod messung;
 mod naht;
@@ -673,7 +674,7 @@ impl INode3D for Spiel {
         leute::vergiss();
         tiere::vergiss();
         tafel::vergiss();
-        formen::FERTIG.take();
+        merk::alles_zurueck();
         // The mixer lets go of a sound only in its next round, and Godot does not wait for it.
         let rest = std::time::Duration::from_millis(60).saturating_sub(self.verstummt.map_or(Default::default(), |v| v.elapsed()));
         std::thread::sleep(rest);

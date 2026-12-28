@@ -1,5 +1,6 @@
 //! The edges of the picture: rank and stores, the sundial, the row of buildings.
 use super::*;
+use crate::merk::{Merk, Merken as _};
 
 /// A button that asks to be pressed.
 pub(super) fn leuchte(b: &mut Gd<Button>) {
@@ -57,20 +58,18 @@ const BAUTEN: [Art; 37] = {
 };
 
 thread_local! {
-    pub(super) static GRAU: RefCell<std::collections::HashMap<Art,Gd<Texture2D>>> = RefCell::new(Default::default());
+    pub(super) static GRAU: Merk<std::collections::HashMap<Art,Gd<Texture2D>>> = Merk::neu(Default::default());
 }
 
 fn bau_grau(a: Art) -> Option<Gd<Texture2D>> {
-    GRAU.with(|cache| {
-        if let Some(t) = cache.borrow().get(&a) {
-            return Some(t.clone());
-        }
-        let mut i = baubild(a)?.get_image()?;
-        i.adjust_bcs(1.05, 0.9, 0.);
-        let t = ImageTexture::create_from_image(&i)?.upcast::<Texture2D>();
-        cache.borrow_mut().insert(a, t.clone());
-        Some(t)
-    })
+    if let Some(t) = GRAU.with_borrow(|g| g.get(&a).cloned()) {
+        return Some(t);
+    }
+    let mut i = baubild(a)?.get_image()?;
+    i.adjust_bcs(1.05, 0.9, 0.);
+    let t = ImageTexture::create_from_image(&i)?.upcast::<Texture2D>();
+    GRAU.with_borrow_mut(|g| g.insert(a, t.clone()));
+    Some(t)
 }
 
 impl Werk {

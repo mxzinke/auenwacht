@@ -1,7 +1,8 @@
 //! One of each kind, for every village the same.
 use super::*;
+use crate::merk::{Merk, Merken as _};
 
-thread_local!(pub(super) static VORLAGEN: std::cell::RefCell<Option<HashMap<(Sorte, Wuchs), Gd<Node3D>>>> = const { std::cell::RefCell::new(None) });
+thread_local!(pub(super) static VORLAGEN: Merk<Option<HashMap<(Sorte, Wuchs), Gd<Node3D>>>> = const { Merk::neu(None) });
 pub fn vergiss() {
     for (_, k) in VORLAGEN.take().into_iter().flatten() {
         k.free();

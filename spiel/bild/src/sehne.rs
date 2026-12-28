@@ -1,4 +1,5 @@
 //! The string of a bow, from notch to notch and over the nock of the arrow that is being drawn.
+use crate::merk::{Merk, Merken as _};
 use godot::classes::*;
 use godot::prelude::*;
 
@@ -11,7 +12,7 @@ pub struct Sehne {
     knoten: Gd<MeshInstance3D>,
     zug: Vector3,
 }
-thread_local!(static FORM: std::cell::RefCell<Option<Gd<QuadMesh>>> = const { std::cell::RefCell::new(None) });
+thread_local!(static FORM: Merk<Option<Gd<QuadMesh>>> = const { Merk::neu(None) });
 fn form() -> Gd<QuadMesh> {
     FORM.with_borrow_mut(|f| {
         f.take_if(|m| !m.is_instance_valid());

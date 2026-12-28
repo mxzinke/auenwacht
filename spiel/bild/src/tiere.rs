@@ -4,6 +4,7 @@ use crate::blickfeld::Blickfeld;
 use crate::formen::sicht;
 use crate::haeuser::nachbarn::{haus, mit_vieh};
 use crate::leute::Schlag;
+use crate::merk::Merken as _;
 use godot::classes::animation::LoopMode;
 use godot::classes::animation_mixer::AnimationCallbackModeProcess;
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;

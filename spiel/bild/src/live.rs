@@ -47,6 +47,7 @@
 //!                      suche SECONDS regeln: without the picture, a day in seconds
 //! Between two batches the world stands still and costs nothing. Whatever is not looked at is not drawn.
 use crate::beobachten::zeichnen;
+use crate::merk::Merken as _;
 use crate::*;
 #[path = "../../regeln/pruefer.rs"]
 mod pruefer;

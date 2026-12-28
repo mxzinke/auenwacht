@@ -23,6 +23,7 @@ mod wehrzeug;
 use crate::blickfeld::Blickfeld;
 use crate::formen::{dazwischen, lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
+use crate::merk::Merken as _;
 use crate::naht::Naht;
 use crate::requisiten::{Trage, trage};
 use crate::standfuss::Standfuss;

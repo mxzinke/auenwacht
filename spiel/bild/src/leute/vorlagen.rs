@@ -1,5 +1,6 @@
 //! One figure each of man, woman and child, their wardrobe, and the movements put together from two.
 use super::*;
+use crate::merk::{Merk, Merken as _};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
@@ -243,7 +244,7 @@ fn lies(szene: Option<Gd<PackedScene>>, ab: &AtomicBool) -> Alles {
     let v = vorlagen(&buch, szene, ab);
     (buch, v)
 }
-thread_local!(static VORGRIFF: std::cell::RefCell<Option<crate::vorgriff::Vorgriff<Alles>>> = const { std::cell::RefCell::new(None) });
+thread_local!(static VORGRIFF: Merk<Option<crate::vorgriff::Vorgriff<Alles>>> = const { Merk::neu(None) });
 thread_local!(static GEWOLLT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 /// Has them put together beside the game, as soon as their file is read. For whoever builds a village a little later.
 pub fn vorarbeit() {
@@ -275,7 +276,7 @@ pub(super) fn hole() -> (Buch, Vorlagen) {
 }
 type Vorlagen = (HashMap<&'static str, Gd<Node3D>>, Schrank, std::rc::Rc<Naht>, Option<Gd<ShaderMaterial>>);
 // The three figures and their wardrobe are the same in every village.
-thread_local!(pub(super) static VORLAGEN: std::cell::RefCell<Option<Vorlagen>> = const { std::cell::RefCell::new(None) });
+thread_local!(pub(super) static VORLAGEN: Merk<Option<Vorlagen>> = const { Merk::neu(None) });
 pub fn vergiss() {
     TUCH.take();
     // Whoever is still at it brings what has to be freed.

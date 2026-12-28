@@ -1,5 +1,6 @@
 //! What everybody has on: chosen by trade, rank and season, dyed, and changed behind a door.
 use super::*;
+use crate::merk::{Merk, Merken as _};
 
 /// What somebody has on. The face stays, the clothes follow the trade and the season.
 #[derive(Clone, PartialEq, Default)]
@@ -65,13 +66,12 @@ pub(super) struct Umkleide {
 pub(super) fn getragen(gestell: &Gd<Skeleton3D>) -> Vec<Gd<Node>> {
     gestell.get_children().iter_shared().filter(|x| x.is_in_group("kleid")).collect()
 }
-thread_local!(pub(super) static TUCH: std::cell::RefCell<Option<Gd<ArrayMesh>>> = const { std::cell::RefCell::new(None) });
+thread_local!(pub(super) static TUCH: Merk<Option<Gd<ArrayMesh>>> = const { Merk::neu(None) });
 /// The red cloth of the robbers round the neck.
 pub(super) fn halstuch(m: &Mensch, gestell: &mut Gd<Skeleton3D>) {
     let brust = format!("{}_chest", sorte(m));
     let (knochen, hals) = (gestell.find_bone(&brust), gestell.find_bone(&format!("{}_head", sorte(m))));
-    let mesh = TUCH.with(|t| {
-        let mut t = t.borrow_mut();
+    let mesh = TUCH.with_borrow_mut(|t| {
         if t.as_ref().is_none_or(|m| !m.is_instance_valid()) {
             *t = crate::raubzeug::halstuch();
         }

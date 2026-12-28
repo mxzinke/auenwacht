@@ -1,5 +1,6 @@
 //! Lamps and fires for our shaders: where each stands and which of them reach a cell of the valley, see luftlicht.gdshaderinc.
 //! Godot asks at every point of the picture for lamps of every kind; ours look up one cell, and by day not even that.
+use crate::merk::{Merk, Merken as _};
 use godot::classes::{Image, ImageTexture, MeshInstance3D, OmniLight3D, RenderingServer, image, light_3d::Param};
 use godot::prelude::*;
 use landschaft::karte::Gegend;
@@ -20,7 +21,7 @@ struct Lampe {
     flamme: Option<Vector3>,
 }
 thread_local!(static ALLE: RefCell<Vec<Lampe>> = const { RefCell::new(Vec::new()) });
-thread_local!(static HAENGT: RefCell<Vec<Gd<MeshInstance3D>>> = const { RefCell::new(Vec::new()) });
+thread_local!(static HAENGT: Merk<Vec<Gd<MeshInstance3D>>> = const { Merk::neu(Vec::new()) });
 
 /// Every lamp has to be named once.
 pub fn melde(lampe: &mut Gd<OmniLight3D>) {

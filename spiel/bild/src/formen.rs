@@ -1,4 +1,5 @@
 //! From plain numbers to shapes and materials of Godot.
+use crate::merk::{Merk, Merken as _};
 use godot::classes::mesh::{ArrayType, PrimitiveType};
 use godot::classes::*;
 use godot::prelude::*;
@@ -65,7 +66,7 @@ pub fn gelesen(name: &str) -> bool {
 pub fn szene(name: &str) -> Option<Gd<PackedScene>> {
     hole(&format!("res://leute/{name}.glb"))
 }
-thread_local!(static FARBEN: std::cell::RefCell<Vec<Gd<Shader>>> = const { std::cell::RefCell::new(vec![]) });
+thread_local!(static FARBEN: Merk<Vec<Gd<Shader>>> = const { Merk::neu(vec![]) });
 /// What nobody needs before the first village: the town behind the title is painted without them.
 const SPAETER: [&str; 6] = ["shader/vorhang", "shader/vorschau", "shader/vorschau_tiefe", "shader/zeichen", "shader/wimpel", "natur/boden_gemalt"];
 thread_local!(static FEHLT: std::cell::RefCell<Option<Vec<String>>> = const { std::cell::RefCell::new(None) });
@@ -820,7 +821,7 @@ pub struct Stoffe {
     pub schein: Gd<ShaderMaterial>,
 }
 // Putting the layers together takes long. They stay for the next village.
-thread_local!(pub static FERTIG: std::cell::RefCell<Option<Stoffe>> = const { std::cell::RefCell::new(None) });
+thread_local!(pub static FERTIG: Merk<Option<Stoffe>> = const { Merk::neu(None) });
 impl Stoffe {
     pub fn gemerkt() -> Self {
         FERTIG.with_borrow(Clone::clone).unwrap_or_else(|| {

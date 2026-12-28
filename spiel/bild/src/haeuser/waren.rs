@@ -1,5 +1,6 @@
 //! Every good that lies in or before the houses, and the shapes of tools.
 use super::*;
+use crate::merk::{Merk, Merken as _};
 use regeln::leute::{Fuhre, Tun, Wirkung};
 use regeln::welt::Stelle;
 
@@ -44,16 +45,16 @@ pub fn warenbild(w: Ware) -> &'static str {
         Ware::Glas => "glaskiste",
     }
 }
-thread_local!(static GERAETE: std::cell::RefCell<HashMap<String, Gd<Mesh>>> = Default::default());
+thread_local!(static GERAETE: Merk<HashMap<String, Gd<Mesh>>> = Default::default());
 /// Godot wants everything back before it ends.
 pub fn vergiss() {
-    GERAETE.with(|g| g.borrow_mut().clear());
+    GERAETE.take();
 }
 /// The shapes of tools and goods by name, with a basket for what is missing.
 /// More shapes to be carried, made on the spot.
 pub fn geraete_dazu(neu: Vec<(&'static str, Gd<ArrayMesh>)>) {
     geraet("korb");
-    GERAETE.with(|g| g.borrow_mut().extend(neu.into_iter().map(|(n, m)| (n.to_string(), m.upcast()))));
+    GERAETE.with_borrow_mut(|g| g.extend(neu.into_iter().map(|(n, m)| (n.to_string(), m.upcast()))));
 }
 /// All of them or none: whoever breaks off in between begins anew the next time.
 pub(super) fn geraete() -> HashMap<String, Gd<Mesh>> {
