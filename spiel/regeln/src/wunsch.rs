@@ -264,10 +264,10 @@ impl Welt {
             self.geschichte.befohlen = self.tag() + 1;
         }
         // A winter from its first to its last day.
-        if h == 0 && self.tag() % 16 == 12 {
+        if h == 0 && self.im_jahr() == crate::kalender::WINTER {
             self.geschichte.not_im_winter = false;
         }
-        if h == 0 && self.tag() % 16 == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
+        if h == 0 && self.im_jahr() == 0 && self.tag() > 0 && !self.geschichte.not_im_winter {
             self.geschichte.winter_ohne_not = true;
         }
         // A farm without a field is a dead end: what leans on the house just finished is asked for the same evening.

@@ -255,7 +255,7 @@ impl Welt {
             return None;
         }
         let winter = self.land.wesen.raeuber_ab_winter;
-        if self.tag() < (4 * winter - 1) * crate::JAHRESZEIT || self.rang < crate::wunsch::Rang::Dorf {
+        if self.tag() < crate::kalender::im_jahre(winter.saturating_sub(1), crate::kalender::WINTER) || self.rang < crate::wunsch::Rang::Dorf {
             return None;
         }
         // Friends of those from the camp.

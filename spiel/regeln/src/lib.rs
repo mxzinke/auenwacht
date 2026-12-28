@@ -37,6 +37,7 @@ pub mod hof;
 mod jagd;
 pub mod jahr;
 pub mod johanni;
+pub mod kalender;
 pub mod kampf;
 mod kapelle;
 pub mod karren;
@@ -104,9 +105,9 @@ pub use zierde::{AmWeg, Zierde};
 use serde::{Deserialize, Serialize};
 
 pub type Ort = [f32; 2];
-/// Seconds of a day, days of a season, seasons of a year.
+/// Seconds of a day. How many of them make a season, `kalender` knows.
 pub const TAG: f32 = 1080.;
-pub const JAHRESZEIT: u32 = 4;
+pub use kalender::JAHRESZEIT;
 pub const SCHRITT: f32 = 0.1;
 
 pub const WAREN: usize = 20;

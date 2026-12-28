@@ -28,8 +28,7 @@ fn main() {
     // MESSEN=1: the way the game goes when it measures itself, ten seconds a line.
     if std::env::var_os("MESSEN").is_some() {
         let uhr = |w: &mut Welt, j: f64, h: f64, t: f64| {
-            let jahr = TAG as f64 * JAHRESZEIT as f64 * 4.;
-            w.zeit = (w.zeit / jahr).floor() * jahr + jahr + TAG as f64 * (j * JAHRESZEIT as f64 + t + h / 24.);
+            w.zeit = kalender::im_jahre(w.jahr() + 1, 0) as f64 * TAG as f64 + TAG as f64 * (j * JAHRESZEIT as f64 + t + h / 24.);
             w.eis = w.eis_um(w.zeit);
         };
         let lauf = |w: &mut Welt, was: &str, sek: usize| {

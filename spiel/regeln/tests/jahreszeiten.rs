@@ -18,12 +18,12 @@ struct Kalender {
 impl Kalender {
     fn sieh(&mut self, w: &Welt, was: String, passt: bool) {
         if !passt {
-            *self.falsch.entry(format!("Tag {} um {:.0} Uhr: {was}", w.tag() % 16 + 1, w.stunde())).or_default() += 1;
+            *self.falsch.entry(format!("{} um {:.0} Uhr: {was}", w.datum().kurz(), w.stunde())).or_default() += 1;
         }
         self.gesehen.insert(was);
     }
     fn blick(&mut self, w: &Welt) {
-        let tag = w.tag() % 16;
+        let (tag, monat) = (w.im_jahr(), w.datum().monat);
         if let Some(f) = w.feier.as_ref().filter(|f| !f.altes) {
             // What stands there belongs to the day it was begun on.
             let zeit = festzeit((f.ab / TAG as f64) as u32);
@@ -45,13 +45,13 @@ impl Kalender {
             };
             match (m.haltung, feld) {
                 // The last hours of a day may run over into the next one.
-                (Haltung::Scheren, _) => self.sieh(w, "Schafschur".into(), (2..=4).contains(&tag)),
-                (Haltung::Saeen, Some(Art::Acker)) => self.sieh(w, "Aussaat".into(), !(7..8).contains(&tag) && tag < 13),
+                (Haltung::Scheren, _) => self.sieh(w, "Schafschur".into(), (5..=6).contains(&monat)),
+                (Haltung::Saeen, Some(Art::Acker)) => self.sieh(w, "Aussaat".into(), !(kalender::SAATSCHLUSS + 2..kalender::ERNTE).contains(&tag) && tag <= kalender::WINTER),
                 // Rye is ripe from the second half of July.
-                (Haltung::Sicheln, _) => self.sieh(w, "Kornernte".into(), (6..12).contains(&tag)),
-                (Haltung::Dreschen, _) => self.sieh(w, "Dreschen".into(), tag >= 8),
-                (Haltung::Jaeten, Some(Art::Acker)) => self.sieh(w, "Feldarbeit".into(), tag < 13),
-                (Haltung::Schlittern | Haltung::Eishacken, _) => self.sieh(w, "Eisvergnügen".into(), w.eis.dick > 0. && !(3..11).contains(&tag)),
+                (Haltung::Sicheln, _) => self.sieh(w, "Kornernte".into(), (7..=11).contains(&monat)),
+                (Haltung::Dreschen, _) => self.sieh(w, "Dreschen".into(), tag >= kalender::ERNTE),
+                (Haltung::Jaeten, Some(Art::Acker)) => self.sieh(w, "Feldarbeit".into(), tag <= kalender::WINTER),
+                (Haltung::Schlittern | Haltung::Eishacken, _) => self.sieh(w, "Eisvergnügen".into(), w.eis.dick > 0. && !(4..=11).contains(&monat)),
                 _ => {}
             }
         }
@@ -67,7 +67,7 @@ impl Kalender {
             self.sieh(w, "Heu auf der Weide".into(), !Natur::Weidegras.zeit_im_jahr(w.zeit));
         }
         if w.jahrmarkt() {
-            self.sieh(w, "Jahrmarkt".into(), tag == 11 || tag == 3);
+            self.sieh(w, "Jahrmarkt".into(), tag == kalender::JAHRMARKT || tag == kalender::MAIMARKT);
         }
     }
 }
@@ -81,7 +81,7 @@ fn ein_dorf_lebt_nach_dem_kalender() {
                 let (mut w, mut spieler, mut k) = (Welt::neu(saat), spieler::Suche::default(), Kalender::default());
                 spieler.tuechtig = true;
                 let mut gefeiert = 0;
-                while w.tag() < 32 {
+                while w.tag() < 2 * kalender::JAHR {
                     w.schritt();
                     let takt = w.takt;
                     if takt % 100 == 0 {
@@ -112,9 +112,9 @@ fn ein_dorf_lebt_nach_dem_kalender() {
         assert!(k.gesehen.contains(was), "nie gesehen: {was}, nur {:?}", k.gesehen);
     }
 }
-/// A feast late in autumn, and the next morning the traders are there: down comes the crown of ears, and then a fir goes up.
+/// A feast at Saint Martin's, and the next morning the traders are there: the tables are carried off, and then a fir goes up.
 #[test]
-fn die_erntekrone_geht_ehe_die_tanne_kommt() {
+fn die_tische_gehen_ehe_die_tanne_kommt() {
     std::thread::scope(|s| {
         for (saat, markt) in [(1, true), (2, true), (3, false)] {
             s.spawn(move || {
@@ -123,15 +123,15 @@ fn die_erntekrone_geht_ehe_die_tanne_kommt() {
                 if markt {
                     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
                 }
-                w.zeit = (10. + 14. / 24.) * TAG as f64;
+                w.zeit = (kalender::im_jahre(0, kalender::JAHRMARKT) as f64 - 1. + 14. / 24.) * TAG as f64;
                 w.feste(fest::Anlass::Rang);
                 let da = |w: &Welt, was| w.feier.iter().flat_map(|f| &f.dinge).any(|d| d.was == was && d.stand > 0.);
-                let (mut krone, mut tanne, mut beide) = (false, None, false);
-                while w.tag() < 12 {
+                let (mut tisch, mut tanne, mut beide) = (false, None, false);
+                while w.tag() < kalender::im_jahre(0, kalender::JAHRMARKT) + 1 {
                     w.schritt();
-                    krone |= da(&w, Festding::Krone);
-                    beide |= da(&w, Festding::Krone) && da(&w, Festding::Tanne);
-                    // The moment the crown lies on the ground somebody plans the next feast.
+                    tisch |= da(&w, Festding::Tisch);
+                    beide |= da(&w, Festding::Tisch) && da(&w, Festding::Tanne);
+                    // The moment the first piece is taken down somebody plans the next feast.
                     if w.feier.as_ref().is_some_and(|f| f.raeumt) && w.feier.as_ref().unwrap().dinge.iter().any(|d| d.geholt > 0) && w.stunde() < 10. {
                         w.feste(fest::Anlass::Markt);
                     }
@@ -139,9 +139,13 @@ fn die_erntekrone_geht_ehe_die_tanne_kommt() {
                         tanne = Some(w.stunde());
                     }
                 }
-                println!("Saat {saat}: Krone {krone}, Tanne ab {tanne:?}");
-                assert!(krone && !beide && tanne.is_some_and(|h| h < 18.), "Saat {saat}: Krone {krone}, Tanne {tanne:?}, beide {beide}");
-                assert!(!da(&w, Festding::Krone) && w.geschichte.letztes_fest == 11, "Saat {saat}: letztes Fest an Tag {}", w.geschichte.letztes_fest);
+                println!("Saat {saat}: Tisch {tisch}, Tanne ab {tanne:?}");
+                assert!(tisch && !beide && tanne.is_some_and(|h| h < 18.), "Saat {saat}: Tisch {tisch}, Tanne {tanne:?}, beide {beide}");
+                assert!(
+                    !da(&w, Festding::Tisch) && w.geschichte.letztes_fest == kalender::im_jahre(0, kalender::JAHRMARKT),
+                    "Saat {saat}: letztes Fest an Tag {}",
+                    w.geschichte.letztes_fest
+                );
                 w.bilanz().unwrap();
             });
         }

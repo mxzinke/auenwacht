@@ -296,11 +296,11 @@ fn die_letzte_glocke_macht_die_reichsstadt() {
     w.geschichte.frei = 1;
     assert!(w.bedingungen().iter().any(|b| b.was == "kirche" && b.ist >= b.soll));
     w.rang = Rang::Reichsstadt;
-    let tag = (0..16).find(|t| {
+    let tag = (0..kalender::JAHR).find(|t| {
         w.zeit = (*t as f64 + 0.5) * TAG as f64;
         w.reichstag()
     });
-    assert_eq!(tag, Some(kirche::REICHSTAG));
+    assert_eq!(tag.map(kalender::im_jahr), Some(kirche::REICHSTAG));
     assert!(w.bedingungen().is_empty() && w.naechster_rang().is_none());
 }
 #[test]

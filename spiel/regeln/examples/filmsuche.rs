@@ -6,9 +6,8 @@ fn main() {
     let z = |i: usize| a[i].parse::<f64>().unwrap();
     let mut w = Welt::laden(&std::fs::read_to_string(&a[1]).unwrap()).unwrap();
     let tag = TAG as f64;
-    let jahr = tag * JAHRESZEIT as f64 * 4.;
     if z(2) >= 0. {
-        w.zeit = (w.zeit / jahr).floor() * jahr + jahr + tag * (z(2) * JAHRESZEIT as f64 + z(4) + z(3) / 24.);
+        w.zeit = kalender::im_jahre(w.jahr() + 1, 0) as f64 * tag + tag * (z(2) * JAHRESZEIT as f64 + z(4) + z(3) / 24.);
     }
     let mut t = 0.;
     while t < z(5) {

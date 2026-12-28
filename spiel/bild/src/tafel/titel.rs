@@ -35,7 +35,7 @@ impl Werk {
                 let mut n = self.passend(self.titel(&k.name, 20, true), platz);
                 n.set_custom_minimum_size(Vector2::new(platz, 0.));
                 z.add_child(&n);
-                z.add_child(&self.text(&texte::datum(k.tag, k.jahr), 17, true));
+                z.add_child(&self.text(&texte::datum(k.tag), 17, true));
                 format!("Willst du Platz {i} überschreiben? Dort liegt ein Dorf mit {} Einwohnern vom {}.", k.leute, crate::wann(i))
             }
             None if crate::ablage().gibt_es(i) => {
@@ -92,7 +92,7 @@ impl Werk {
             let mut l = self.text(&k.leute.to_string(), 20, true);
             l.set_custom_minimum_size(Vector2::new(36., 0.));
             z.add_child(&l);
-            z.add_child(&self.text(&texte::datum(k.tag, k.jahr), 19, true));
+            z.add_child(&self.text(&texte::datum(k.tag), 19, true));
             z.add_child(&self.luft());
             z.add_child(&self.text(&crate::wann(i), 17, true));
             stumm(&z.clone().upcast());
@@ -189,7 +189,7 @@ impl Werk {
             s.set_v_size_flags(SizeFlags::SHRINK_CENTER);
             s.add_child(&self.satz(&t, 20, 400.));
             z.add_child(&s);
-            let zeit = ["fruehling", "sommer", "herbst", "winter"][(k.tag / regeln::JAHRESZEIT % 4) as usize];
+            let zeit = ["fruehling", "sommer", "herbst", "winter"][regeln::kalender::jahreszeit(k.tag) as usize];
             let mut b = self.bild(bild("zeit", zeit), 34., "Da war das");
             b.set_v_size_flags(SizeFlags::SHRINK_CENTER);
             z.add_child(&b);
@@ -219,7 +219,7 @@ impl Werk {
         s.add_child(&self.satz(grund.wort(), 21, 400.));
         let da = crate::ablage().kopf(crate::ablage::LAUFENDES).filter(|k| (k.saat, k.kennung) == (welt.saat, welt.kennung));
         if let Some(k) = da {
-            s.add_child(&self.text(&format!("Zuletzt gesichert: {}", texte::datum(k.tag, k.jahr)), 17, false));
+            s.add_child(&self.text(&format!("Zuletzt gesichert: {}", texte::datum(k.tag)), 17, false));
         }
         z.add_child(&s);
         v.add_child(&z);

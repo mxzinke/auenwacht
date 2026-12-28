@@ -11,7 +11,7 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
     let mut s = spieler::Suche::default();
     s.hacker = Some((hacker, folgt));
     let (mut warnung, mut stunden, mut fort, mut h, mut gelesen) = (None, 0, 0, 99, 0);
-    while w.tag() < 16 {
+    while w.tag() < kalender::JAHR {
         w.schritt();
         if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
@@ -44,7 +44,7 @@ fn wer_auf_die_warnung_hoert_friert_nicht() {
     println!("{laeufe:?}");
     for (saat, [taub, hoert]) in laeufe.iter().enumerate() {
         // Before the first snow, with days left to split wood.
-        assert!(taub.0.is_some_and(|t| t < 3 * JAHRESZEIT), "Saat {saat}: keine Warnung vor dem Winter, {taub:?}");
+        assert!(taub.0.is_some_and(|t| t < kalender::im_jahre(0, kalender::WINTER)), "Saat {saat}: keine Warnung vor dem Winter, {taub:?}");
         // One hearth that goes out for an hour because the log is still on its way is no want.
         assert!(hoert.1 <= 2 && hoert.2 == 0, "Saat {saat}: trotz Vorsorge {hoert:?}");
     }
@@ -98,7 +98,7 @@ fn der_ofen_kommt_vor_der_mauer() {
 fn bei_leerem_holzstapel_wird_erst_gehackt() {
     let mut w = Welt::neu(2);
     (w.ohne_vorfaelle, w.wehr_frei) = (true, true);
-    w.zeit += 9. * TAG as f64;
+    w.zeit += kalender::im_jahre(0, kalender::am(9, 8)) as f64 * TAG as f64;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     w.stelle_hin(Art::Holzfaeller, platz, 0.);
     let p = w.ring_vorschlag().unwrap();
@@ -126,7 +126,7 @@ fn bei_leerem_holzstapel_hacken_beide() {
 fn hacktag(saat: u64) -> i64 {
     let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
-    w.zeit += 13. * TAG as f64;
+    w.zeit += kalender::im_jahre(0, kalender::am(12, 24)) as f64 * TAG as f64;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     w.stelle_hin(Art::Holzfaeller, platz, 0.);
     holz(&mut w, 12);
@@ -142,7 +142,7 @@ fn ohne_baum_zaehlt_keine_axt() {
     let mut w = Welt::neu(2);
     w.ohne_vorfaelle = true;
     w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
-    w.zeit += 7. * TAG as f64;
+    w.zeit += kalender::im_jahre(0, kalender::am(7, 25)) as f64 * TAG as f64;
     holz(&mut w, 0);
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     let huetten = [0., 6.].map(|x| w.stelle_hin(Art::Holzfaeller, [platz[0] + x, platz[1]], 0.));
@@ -209,7 +209,7 @@ fn vor_dem_herbst(rang: wunsch::Rang) -> Welt {
     w.ohne_vorfaelle = true;
     let jahr = (1..4).find(|&j| regeln::winter::faellig(w.saat, j)).unwrap();
     w.rang = rang;
-    w.zeit = (16 * jahr) as f64 * TAG as f64 + 9. * 45.;
+    w.zeit = kalender::im_jahre(jahr, 0) as f64 * TAG as f64 + 9. * 45.;
     let voll = |w: &mut Welt| {
         for (x, n) in [(Ware::Brot, 60), (Ware::Fisch, 40), (Ware::Kohl, 40), (Ware::Brennholz, 80)] {
             w.bauten[0].lager[x] += n;
@@ -217,7 +217,7 @@ fn vor_dem_herbst(rang: wunsch::Rang) -> Welt {
         }
     };
     voll(&mut w);
-    let ende = w.tag() + 7;
+    let ende = kalender::naechster(w.tag(), kalender::HERBST) - 1;
     while w.tag() < ende {
         w.schritt();
     }
@@ -227,11 +227,11 @@ fn vor_dem_herbst(rang: wunsch::Rang) -> Welt {
 #[test]
 fn der_herbst_sagt_den_strengen_winter_an() {
     let mut w = vor_dem_herbst(wunsch::Rang::Marktflecken);
-    let herbst = w.tag() / 16 * 16 + 8;
+    let herbst = kalender::im_jahre(w.jahr(), kalender::HERBST);
     assert!(!w.strenger_winter() && w.gaensezug().next().is_none());
     let (mut ziehen, mut gesagt, mut holz, mut spur, mut eis) = (0, None, [0f32; 2], 0, 0f32);
     let mut mild = 0f32;
-    while w.tag() < herbst + 8 {
+    while w.tag() < herbst + 2 * JAHRESZEIT {
         w.schritt();
         if w.zeit as u64 % 45 != 0 {
             continue;
@@ -240,7 +240,7 @@ fn der_herbst_sagt_den_strengen_winter_an() {
         if w.meldungen.iter().any(|m| m.was == Was::Gaense) {
             gesagt = gesagt.or(Some(w.tag()));
         }
-        if w.tag() == herbst + 6 {
+        if w.tag() == herbst + JAHRESZEIT + JAHRESZEIT / 2 {
             (holz[0], eis) = (holz[0].max(w.heizbedarf()), eis.max(w.eis.dick));
             mild = mild.max(w.himmel().eis(w.zeit, 1.).dick);
         }
@@ -253,7 +253,7 @@ fn der_herbst_sagt_den_strengen_winter_an() {
     assert!(eis > mild + 5., "dickeres Eis: {eis} gegen {mild}");
     assert!(spur >= 20, "keine Fährte");
     // Spring comes all the same.
-    let mai = w.tag() + 5;
+    let mai = w.tag() + JAHRESZEIT;
     while w.tag() < mai {
         w.schritt();
     }
@@ -262,7 +262,7 @@ fn der_herbst_sagt_den_strengen_winter_an() {
 #[test]
 fn ein_dorf_bleibt_verschont() {
     let mut w = vor_dem_herbst(wunsch::Rang::Dorf);
-    while w.tag() % 16 < 13 {
+    while w.im_jahr() < kalender::WINTER + 1 {
         w.schritt();
         assert!(!w.strenger_winter() && w.gaensezug().next().is_none());
     }

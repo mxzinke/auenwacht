@@ -717,13 +717,13 @@ fn jede_geschichte_passt_in_ihre_jahreszeit() {
     let mut w = Welt::neu(7);
     let (mut klein, mut szenen, mut gross) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
     let mut falsch = BTreeSet::new();
-    for h in 0..3 * 16 * 24 {
+    for h in 0..3 * kalender::JAHR * 24 {
         w.zeit = (h as f64 + 0.6) / 24. * TAG as f64;
         w.eis = w.eis_um(w.zeit);
         w.nass = w.himmel().nass(w.zeit);
         let mut lies = |wo: String, t: String| {
             if !passt(&t, w.himmel(), w.zeit) {
-                falsch.insert(format!("Tag {} {wo}: {t}", w.tag() % 16));
+                falsch.insert(format!("{} {wo}: {t}", w.datum().kurz()));
             }
         };
         for (s, f) in w.jetzt_erzaehlbar() {

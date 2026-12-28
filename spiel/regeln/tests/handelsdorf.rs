@@ -171,7 +171,7 @@ fn stammkunden_werden_mehr_los() {
 }
 /// Two years by trade: bought bread on the table and nobody hungry. A single valley says little: between every eighth and every
 /// third one needs longer or has bad luck, under any rules. So it takes six: four have to do well, and two of those become a town.
-/// A few suppers late in forty days are bad luck, not famine.
+/// A few suppers late in two years are bad luck, not famine.
 #[test]
 fn ein_dorf_lebt_vom_handel() {
     let lebt = |saat| {
@@ -179,7 +179,7 @@ fn ein_dorf_lebt_vom_handel() {
         let mut s = spieler::Suche::default();
         (s.tuechtig, s.handel) = (true, true);
         let (mut hunger, mut stunde) = (0, 99);
-        while w.tag() < 40 {
+        while w.tag() < 2 * kalender::JAHR {
             w.schritt();
             if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);

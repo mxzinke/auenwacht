@@ -345,10 +345,9 @@ impl Tafel {
                 bild("zeit", "sonnenuhr"),
                 92.,
                 &format!(
-                    "Jahr {}, {}, Tag {}{}",
-                    welt.jahr() + 1,
+                    "{} im {}. Jahr unseres Dorfes{}",
                     texte::JAHRESZEIT[jz],
-                    welt.tag() % 4 + 1,
+                    welt.jahr() + 1,
                     if welt.strenger_winter() { "\nIm strengen Winter brauchst du mehr Brennholz." } else { "" }
                 ),
             );
@@ -368,26 +367,7 @@ impl Tafel {
             let mut sp = w.stapel(6);
             let mut t = w.zeile(5);
             t.add_child(&w.bild(bild("zeit", ["fruehling", "sommer", "herbst", "winter"][jz]), 32., ""));
-            t.add_child(&w.titel(texte::JAHRESZEIT[jz], 21, true));
-            for k in 0..4 {
-                // Four days, the fourth is market day.
-                let heute = welt.tag() % 4;
-                // Once a year the fourth is more than that.
-                let reichstag = k == 3 && jz as u32 == regeln::kirche::REICHSTAG / 4 && welt.rang >= regeln::wunsch::Rang::Reichsstadt;
-                let mut p = if reichstag {
-                    w.bild(bild("rang", "reichsstadt"), 29., "Zum Reichstag findet auch ein Markt statt.")
-                } else {
-                    w.bild(if k == 3 { bild("knopf", "markt") } else { bild("rahmen", "balken_voll") }, if k == 3 { 25. } else { 12. }, if k == 3 { "Markttag" } else { "" })
-                };
-                p.set_modulate(if k == heute {
-                    Color::from_rgb(1., 1., 1.)
-                } else if k < heute {
-                    Color::from_rgba(0.5, 0.45, 0.4, 0.8)
-                } else {
-                    Color::from_rgba(0.75, 0.7, 0.6, 0.5)
-                });
-                t.add_child(&p);
-            }
+            t.add_child(&w.titel(&texte::datum(welt.tag()), 21, true));
             if welt.jahrbuch.gelesen.is_some() {
                 w.sag(&t.clone().upcast(), "Das alte Jahr");
                 w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Jahr)));

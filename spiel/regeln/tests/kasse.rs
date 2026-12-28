@@ -73,6 +73,8 @@ fn erst_gesagt_dann_am_tisch_gezahlt() {
 #[test]
 fn ohne_sold_murrt_die_wache_und_einer_geht_erst_nach_ansage() {
     let mut w = stadt(Rang::Marktflecken, 0);
+    // Not a thaler comes in between, the tax would pay the guards.
+    w.steuer.satz = 0;
     bis(&mut w, 8, 12.);
     let erster = w.tag() + w.zahltag_in();
     let n = {
@@ -95,10 +97,12 @@ fn ohne_sold_murrt_die_wache_und_einer_geht_erst_nach_ansage() {
     assert_eq!(wachen(&w), n - 1, "einer, nicht alle, und keiner rückt nach");
     // Paid at last: everybody gets what is still owed, and the castle is whole again.
     w.taler = 900;
-    // With an empty table nobody would sign on, and that is not the question here.
+    // With an empty table or a cold hearth nobody would sign on, and that is not the question here: the winter lies in between.
     let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
-    w.bau_mut(lager).unwrap().lager[Ware::Brot] += 300;
-    w.buch.rein[Ware::Brot as usize] += 300;
+    for x in [Ware::Brot, Ware::Kohl, Ware::Brennholz] {
+        w.bau_mut(lager).unwrap().lager[x] += 500;
+        w.buch.rein[x as usize] += 500;
+    }
     bis(&mut w, erster + 8, 20.);
     assert!(w.leute.iter().all(|m| m.offen == 0) && w.kasse.bruechig == 0);
     bis(&mut w, erster + 15, 12.);
@@ -128,14 +132,14 @@ fn nach_einem_jahr_kostet_es_das_doppelte_aber_erst_nach_ansage() {
     let mut w = stadt(Rang::Marktflecken, 3000);
     bis(&mut w, 8, 12.);
     let ab = w.tag() + w.zahltag_in();
-    bis(&mut w, ab + 11, 20.);
+    bis(&mut w, ab + kalender::JAHR - 5, 20.);
     let burg = w.unterhalt();
     assert_eq!(w.sold_gesamt(), HALB * wachen(&w));
-    let v = bis(&mut w, ab + 12, 20.);
+    let v = bis(&mut w, ab + kalender::JAHR - 4, 20.);
     assert_eq!(v.iter().filter(|x| matches!(x, Was::Soldbeginn(SOLD))).count(), 1, "{v:?}");
     assert_eq!(w.woche()[Posten::Sold as usize], -HALB * wachen(&w));
     assert!(w.zahltag_in() == 4 && w.sold_gesamt() == SOLD * wachen(&w) && w.unterhalt() >= 2 * burg);
-    let v = bis(&mut w, ab + 16, 20.);
+    let v = bis(&mut w, ab + kalender::JAHR, 20.);
     assert!(!v.iter().any(|x| matches!(x, Was::Soldbeginn(_))));
     assert_eq!(w.woche()[Posten::Sold as usize], -SOLD * wachen(&w));
 }

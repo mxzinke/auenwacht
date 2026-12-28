@@ -328,7 +328,8 @@ fn neue_familien_kommen_mit_dem_markt() {
 fn neben_vollem_holzlager_friert_niemand() {
     let mut w = Welt::neu(3);
     w.ohne_vorfaelle = true;
-    w.zeit = (12. + 7. / 24.) * TAG as f64;
+    let winter = kalender::im_jahre(0, kalender::WINTER) as f64;
+    w.zeit = (winter + 7. / 24.) * TAG as f64;
     let haus = w.stelle_hin(Art::Wohnhaus, [-22., 12.], 0.);
     let h = w.haushalte[0].id;
     w.haushalte[0].haus = Some(haus);
@@ -343,13 +344,13 @@ fn neben_vollem_holzlager_friert_niemand() {
         w.buch.rein[x as usize] += n as i64;
     }
     let ofen = |w: &Welt| w.haushalt(h).unwrap().glut + w.bau(haus).unwrap().lager.waerme() as f32;
-    while w.zeit < (12. + 8.5 / 24.) * TAG as f64 {
+    while w.zeit < (winter + 8.5 / 24.) * TAG as f64 {
         w.schritt();
     }
     let da = std::mem::take(&mut w.bau_mut(haus).unwrap().lager[Ware::Brennholz]);
     w.buch.raus[Ware::Brennholz as usize] += da as i64;
     w.haushalte[0].glut = 0.;
-    while w.zeit < (12. + 14. / 24.) * TAG as f64 && ofen(&w) == 0. {
+    while w.zeit < (winter + 14. / 24.) * TAG as f64 && ofen(&w) == 0. {
         w.schritt();
     }
     assert!(ofen(&w) > 0., "um {:.1} Uhr noch kein Holz im Haus, im Dorf {}", w.stunde(), w.bestand(Ware::Brennholz));
@@ -368,7 +369,7 @@ fn kalender_und_sonne_gehen_gleich() {
             ganz += echt;
             nacht += if w.nacht() { echt } else { 0. };
         }
-        assert_eq!((w.tag(), w.jahreszeit(), w.jahr()), (tag, tag / 4 % 4, tag / 16));
+        assert_eq!((w.tag(), w.jahreszeit(), w.jahr()), (tag, kalender::jahreszeit(tag), kalender::jahr(tag)));
         assert!((ganz - 18.).abs() < 0.05 && (nacht - 2.).abs() < 0.05, "Tag {tag}: {nacht} von {ganz} Minuten Nacht");
     }
 }

@@ -3,6 +3,10 @@ use regeln::welt::{Tod, Was};
 use regeln::wunsch::Rang;
 use regeln::*;
 
+/// First days of the second and the third year.
+const FRUEHLING: u32 = kalender::im_jahre(1, 0);
+const NEUJAHR: u32 = kalender::im_jahre(2, 0);
+
 /// Families under their own roofs, fed and warm.
 fn ort(rang: Rang, tag: u32) -> Welt {
     let mut w = Welt::neu(7);
@@ -43,14 +47,14 @@ fn leben(x: &Was) -> bool {
 }
 #[test]
 fn vor_dem_markt_bleibt_jeder_wie_er_ist() {
-    let mut w = ort(Rang::Dorf, 29);
-    let v = bis(&mut w, 33, 12.);
+    let mut w = ort(Rang::Dorf, NEUJAHR - 3);
+    let v = bis(&mut w, NEUJAHR + 1, 12.);
     assert!(!v.iter().any(|x| leben(&x.1)), "{v:?}");
     assert!(w.haushalte.iter().all(|h| h.kind.is_none()));
 }
 #[test]
 fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
-    let mut w = ort(Rang::Marktflecken, 17);
+    let mut w = ort(Rang::Marktflecken, FRUEHLING + 1);
     let (mut wiege, mut fern) = (None, 0);
     while wiege.is_none() || w.leben.wiege.as_ref().is_some_and(|x| x.stand < 1.) {
         let vorher = w.leben.wiege.as_ref().map_or(0., |x| x.stand);
@@ -59,7 +63,7 @@ fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
             wiege = Some(x.haushalt);
             fern += (x.stand > vorher && !w.leute.iter().any(|m| m.haushalt == x.haushalt && abstand(m.ort, x.ort) < 1.6)) as u32;
         }
-        assert!(w.tag() < 24, "in einer Woche keine Wiege");
+        assert!(w.tag() < FRUEHLING + 8, "in einer Woche keine Wiege");
     }
     assert_eq!(fern, 0, "eine Wiege baut sich nicht selbst");
     let (h, tag) = (wiege.unwrap(), w.tag());
@@ -72,9 +76,9 @@ fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
     assert_eq!(w.leute.iter().filter(|m| w.traegt_kind(m)).count(), 1, "eine trägt es");
     // Somebody else in the village may have the same name.
     assert!(!w.leute.iter().any(|m| m.name == name && m.haushalt == h), "noch läuft es nicht");
-    let v = bis(&mut w, tag + 16, 20.);
+    let v = bis(&mut w, tag + kalender::JAHR, 20.);
     assert!(!v.iter().any(|x| x.1 == Was::Laeuft(name.clone())), "{v:?}");
-    let v = bis(&mut w, tag + 17, 9.);
+    let v = bis(&mut w, tag + kalender::JAHR + 1, 9.);
     assert!(v.iter().any(|x| x.1 == Was::Laeuft(name.clone())), "{v:?}");
     let k = w.leute.iter().find(|m| m.name == name && m.haushalt == h).unwrap();
     assert!(k.wer == Wer::Kind && k.haushalt == h);
@@ -82,26 +86,26 @@ fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
 }
 #[test]
 fn am_neujahrsmorgen_sind_kinder_gross_und_lernen_etwas() {
-    let mut w = ort(Rang::Marktflecken, 31);
+    let mut w = ort(Rang::Marktflecken, NEUJAHR - 1);
     let kinder: Vec<u32> = w.leute.iter().filter(|m| m.wer == Wer::Kind).map(|m| m.id).collect();
-    let v = bis(&mut w, 31, 23.);
+    let v = bis(&mut w, NEUJAHR - 1, 23.);
     assert!(!v.iter().any(|x| matches!(x.1, Was::Erwachsen(..))), "{v:?}");
-    let v = bis(&mut w, 32, 9.);
+    let v = bis(&mut w, NEUJAHR, 9.);
     let sagt = v.iter().filter(|x| matches!(x.1, Was::Erwachsen(..))).count();
     assert_eq!(sagt, 1, "{v:?}");
     let gross: Vec<u32> = kinder.iter().copied().filter(|&k| w.wer(k).unwrap().wer != Wer::Kind).collect();
     assert!(!gross.is_empty() && gross.len() < kinder.len(), "nicht alle auf einmal: {} von {}", gross.len(), kinder.len());
     w.stelle_hin(Art::Holzfaeller, [40., 40.], 0.);
-    bis(&mut w, 33, 12.);
+    bis(&mut w, NEUJAHR + 1, 12.);
     assert!(w.bauten.iter().any(|b| b.lehre.is_some_and(|l| gross.contains(&l.0))), "eine Lehrstelle war frei");
 }
 #[test]
 fn die_alten_gehen_im_schlaf_und_nie_ohne_ein_wort() {
-    let mut w = ort(Rang::Marktflecken, 17);
+    let mut w = ort(Rang::Marktflecken, FRUEHLING + 1);
     for m in w.leute.iter_mut().filter(|m| m.wer == Wer::Mann && m.id != 0) {
         m.gesicht = 3;
     }
-    let (n, v) = (w.leute.len(), bis(&mut w, 49, 5.));
+    let (n, v) = (w.leute.len(), bis(&mut w, FRUEHLING + 1 + 2 * kalender::JAHR, 5.));
     let muede: Vec<_> = v.iter().filter_map(|(t, x)| if let Was::Muede(n) = x { Some((*t, n.clone())) } else { None }).collect();
     let tot: Vec<_> = v.iter().filter_map(|(t, x)| if let Was::Tot(n, Tod::Alter) = x { Some((*t, n.clone())) } else { None }).collect();
     assert!(!tot.is_empty() && tot.len() <= 2, "höchstens einer im Jahr: {tot:?} von {n}");
@@ -109,7 +113,7 @@ fn die_alten_gehen_im_schlaf_und_nie_ohne_ein_wort() {
     for ((t, a), (u, b)) in muede.iter().zip(&tot) {
         assert!(a == b && u - t >= 2, "{a} am {t}, {b} am {u}");
     }
-    assert!(tot.windows(2).all(|x| x[0].0 / 16 != x[1].0 / 16));
+    assert!(tot.windows(2).all(|x| kalender::jahr(x[0].0) != kalender::jahr(x[1].0)));
     assert!(!v.iter().any(|x| matches!(x.1, Was::Wegzug(_))), "Trauer vertreibt keinen");
     w.bilanz().unwrap();
 }
