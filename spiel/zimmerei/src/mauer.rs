@@ -24,6 +24,14 @@ const RAND: f32 = -1.46;
 /// Half the opening of a little door.
 const PFORTE: f32 = 0.62;
 
+/// What is different where the piece belongs to another lord.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fremdwehr {
+    /// There is a walk along the inside. Their yards are narrow: mostly houses lean against the wall there.
+    pub gang: bool,
+    /// The first cloth of their arms, see `heraldik`.
+    pub tuch: u8,
+}
 /// What the game knows about one piece of fortification.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wehrbau {
@@ -60,6 +68,8 @@ pub struct Wehrbau {
     pub innen: [f32; 2],
     /// The same on the outer side, where the bank of a palisade runs down into the meadow.
     pub vorn: [f32; 5],
+    /// Of another lord.
+    pub fremd: Option<Fremdwehr>,
 }
 /// What lies beyond the last piece, along its line.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,7 +119,19 @@ impl Wehrbau {
             durchlass: None,
             innen: [0.; 2],
             vorn: [0.; 5],
+            fremd: None,
         }
+    }
+    /// Nothing but the wall itself: no boards, and nothing that leans against it inside.
+    fn kahl(&self) -> bool {
+        self.fremd.is_some_and(|f| !f.gang)
+    }
+    /// The paint and the cloth of whoever stands on it.
+    fn tuch(&self, unseres: V) -> V {
+        self.fremd.map_or(unseres, |f| {
+            let [r, g, b] = heraldik::rock(f.tuch);
+            V(r, g, b)
+        })
     }
     /// The ground on the village side, measured from the foot of this piece.
     fn boden(&self, x: f32) -> f32 {
@@ -578,9 +600,10 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     let brust = 3.42;
     w.block(0.4, Bruchstein, SAND, V(0., (unten + brust) * 0.5, (vorn + 0.28) * 0.5), V(l, brust - unten, vorn - 0.28));
     let g = GANG[1];
-    let gang = b.bretter();
-    bohlen(w, 0.56, gang, g, 0.3, false, !gedeckt, b.luecke);
-    quergelaender(w, 0.59, b, g, 0.3);
+    if !b.kahl() {
+        bohlen(w, 0.56, b.bretter(), g, 0.3, false, !gedeckt, b.luecke);
+        quergelaender(w, 0.59, b, g, 0.3);
+    }
     for j in 0..n {
         let x = -h + feld * (j as f32 + 0.5);
         w.block(0.771, Bruchstein, SAND, V(x, brust + 0.3, 0.52), V(feld * 0.56, 0.62, 0.46));
@@ -603,7 +626,7 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         let hoch = w.los.zw(1.3, 2.6);
         w.lokal(Z * (va + 0.02), X, |w| bewuchs(w, x, breit, hoch));
     }
-    if saat % 4 == 2 && bach.is_none() {
+    if saat % 4 == 2 && bach.is_none() && !b.kahl() {
         let x = w.los.zw(-1.2, 1.2);
         let hoch = w.los.zw(1.2, 2.3);
         if let Some(x) = b.neben_pforte(x, 0.8) {
@@ -619,7 +642,7 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
         }
     }
     if saat % 5 == 3 && !b.pforte && bach.is_none_or(|g| !g.bei(0., 0.5)) {
-        w.lokal(V(0., 2.36, va + 0.02), X, |w| burg::langbanner(w, X * 0., 0.62, 1.5, if saat % 2 == 0 { BLAU } else { OXID }));
+        w.lokal(V(0., 2.36, va + 0.02), X, |w| burg::langbanner(w, X * 0., 0.62, 1.5, b.tuch(if saat % 2 == 0 { BLAU } else { OXID })));
     }
     if w.nah {
         for _ in 0..(l * 2.6) as usize {
@@ -630,6 +653,9 @@ fn mauer(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             }
             platz::gras(w, V(x, -0.02, z), hoch);
         }
+    }
+    if b.kahl() {
+        return;
     }
     if saat % 3 == 0 {
         w.pfahl(0.9, V(0.5, g, RAND + 0.09), if gedeckt { 2. } else { 1.7 }, 0.1);
@@ -825,6 +851,21 @@ fn steinturm(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Theirs are the same pieces with less on them: nothing reaches further into the yard than the wall is thick.
+    #[test]
+    fn im_fremden_hof_bleibt_platz() {
+        for k in 0..30 {
+            for stufe in 0..2 {
+                let fremd = Some(Fremdwehr { gang: false, tuch: k as u8 % 6 });
+                let b = Wehrbau { laenge: 3.4 + 0.1 * k as f32, fremd, ..Wehrbau::neu(Mauer, stufe, k) };
+                let bau = b.baue();
+                for n in bau.nah.iter().chain(&bau.fern) {
+                    assert!(n.ort.iter().all(|p| p[2] > -0.95), "{b:?} {:?} {:?}", n.stoff, n.ort.iter().map(|p| p[2]).fold(0., f32::min));
+                }
+                assert!(bau.lichter.is_empty(), "{b:?}");
+            }
+        }
+    }
     fn alle() -> impl Iterator<Item = Wehrbau> {
         [(Mauer, 0), (Mauer, 1), (Mauer, 2), (Tor, 0), (Tor, 1), (Eckturm, 0), (Eckturm, 1)].into_iter().flat_map(|(t, s)| {
             (0..17).map(move |k| Wehrbau {

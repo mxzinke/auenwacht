@@ -77,7 +77,7 @@ pub use keller::kellertor;
 pub use kirche::MASS as KIRCHENMASS;
 pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kirchentor, kranlast, kranseil, tretrad, werkstein};
 pub use markt::stand;
-pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
+pub use mauer::{Auslauf, Fremdwehr, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
 pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
 pub use platz::{VORPLATZ, werkstufe, zuberplaetze};
 pub use spuren::{Spur, spur};

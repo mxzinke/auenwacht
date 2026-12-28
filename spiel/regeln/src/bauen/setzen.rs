@@ -46,6 +46,7 @@ impl Welt {
             decke: Decke::Kies,
             bruecke: false,
             wehr: None,
+            burg: None,
             loch: [0; 2],
             hoelzer: vec![],
             tenne: Some(Default::default()),

@@ -30,12 +30,23 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
         crate::haeuser::nachbarn::alle(welt)
             .filter(move |x| x.id != b.id && x.art != Art::Eckturm && x.wehr.as_ref().is_some_and(|v| abstand(v.a, p) < 0.25 || abstand(v.b, p) < 0.25))
     };
+    // Theirs is stone at most, with a walk only from the last stage on, and never where the houses lean against it.
+    let fremd = crate::haeuser::nachbarn::herr_der_mauer(welt, b);
+    let gang = stufe > 1;
+    let hoechstens = if fremd.is_some() { 1 } else { u8::MAX };
+    let stufe = stufe.min(hoechstens);
+    let gleich = |s: u8| s.min(hoechstens) == stufe;
     let zart = match b.art {
         Art::Tor => zimmerei::Art::Tor,
         Art::Eckturm => zimmerei::Art::Eckturm,
         _ => zimmerei::Art::Mauer,
     };
-    let mut aus = Wehrbau { laenge: abstand(w.a, w.b).max(0.5), pforte: w.pforte, ..Wehrbau::neu(zart, stufe, b.saat) };
+    let mut aus = Wehrbau {
+        laenge: abstand(w.a, w.b).max(0.5),
+        pforte: w.pforte,
+        fremd: fremd.map(|(h, plan)| zimmerei::Fremdwehr { gang: gang && plan != regeln::herrschaft::burgplan::Burgplan::Rundling, tuch: h.wappen.tuch[0] }),
+        ..Wehrbau::neu(zart, stufe, b.saat)
+    };
     if b.art == Art::Eckturm {
         aus.laenge = 3.4;
         let (mut arme, mut neige, mut normale) = (vec![], vec![], [0f32; 2]);
@@ -78,7 +89,7 @@ pub fn gestalt(welt: &Welt, b: &Bau, stufe: u8) -> Wehrbau {
             // Gates are not mitred, so the wall takes the whole bend.
             let anteil = if x.art == Art::Tor { 1. } else { 0.5 };
             aus.gehrung[k] = (knick * anteil).clamp(-0.95, 0.95).tan();
-            aus.frei[k] = x.art != Art::Tor && x.steht_als() != stufe && x.stufe != stufe;
+            aus.frei[k] = x.art != Art::Tor && !gleich(x.steht_als()) && !gleich(x.stufe);
         } else if !aus.turm[k] && b.art == Art::Mauer {
             aus.auslauf[k] = auslauf(welt, b, p, k);
         }
@@ -197,6 +208,7 @@ pub fn schluessel(b: &Wehrbau, steht: Option<u8>) -> u64 {
     (b.stufe, steht, b.saat, b.pforte, b.frei, b.gehrung.map(r), b.grund.map(r), b.arme.map(r), r(b.laenge), r(b.tief), (r(b.aussen), b.neige.map(r)), b.luecke.map(r))
         .hash(&mut h);
     (b.durchlass.map(|d| d.map(r)), b.innen.map(|x| (x * 10.).round() as i32), b.vorn.map(|x| (x * 10.).round() as i32)).hash(&mut h);
+    b.fremd.map(|f| (f.gang, f.tuch)).hash(&mut h);
     (b.turm, b.auslauf.map(|a| a.map(|a| (a.grund.map(r), a.wasser.map(r), r(a.weit))))).hash(&mut h);
     h.finish() | 1
 }

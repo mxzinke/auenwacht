@@ -80,6 +80,9 @@ pub struct Bau {
     pub bruecke: bool,
     #[serde(default)]
     pub wehr: Option<crate::ring::Wehr>,
+    /// The castle of another lord: which one it is.
+    #[serde(default)]
+    pub burg: Option<crate::herrschaft::burgplan::Fremdburg>,
     /// The day, counted from one, on which each angler last chopped his hole.
     #[serde(default)]
     pub loch: [u32; 2],
@@ -168,6 +171,8 @@ impl Bau {
     pub fn tuer(&self) -> Ort {
         let m = self.mass();
         self.welt(match self.art {
+            // Within the wall: whoever goes there goes through the gate.
+            Burg if self.burg.is_some() => crate::herrschaft::burgplan::HOF,
             // Loads for a wall are laid down on our side of it.
             Mauer | Tor | Eckturm if self.wehr.is_some() => [0., -m[1] / 2. - 0.9],
             Marktplatz => [0., 2.8],

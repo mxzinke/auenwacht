@@ -23,8 +23,7 @@ const NAH: f32 = 90.;
 const FERN: f32 = 110.;
 /// So many of them are drawn; the others are at work somewhere.
 const SICHTBAR: usize = 24;
-/// The stakes round the castle, and where the first house may stand.
-const ZAUN: f32 = 22.;
+/// Where the first house may stand.
 const HAEUSER_AB: f32 = 29.;
 /// And from the middle of a square of their own.
 const PLATZ: f32 = 11.;
@@ -54,6 +53,11 @@ impl Welt {
     /// Walls and stakes of the others are as hard as ours. Their gates stand open.
     pub(crate) fn fremde_waende(&self, w: &mut [bool]) {
         let raster = self.land.raster;
+        for h in &self.herrschaften.liste {
+            if let Some(b) = h.dorf.bauten.first().and_then(|b| b.burg) {
+                self.graben_sperren(&h.platz, b.plan, w);
+            }
+        }
         for b in self.fremde_bauten() {
             match &b.wehr {
                 Some(x) if b.haelt() => raster.verbaut(w, b.art, x.a, x.b, b.dreh, false),
@@ -197,35 +201,36 @@ impl Welt {
         }
         self.zaun_waechst(nr, b.mauer);
     }
-    fn zaun_waechst(&mut self, nr: usize, stufe: u8) {
+    /// Wall and gate stand on the line one sees. Whatever is elsewhere, from an older save, is replaced.
+    pub(super) fn zaun_waechst(&mut self, nr: usize, stufe: u8) {
+        let plan = self.burgplan(nr as u8);
         let h = &mut self.herrschaften.liste[nr];
-        let ist = h.dorf.bauten.iter().find(|b| b.art == Tor).map(|b| b.stufe + 1).unwrap_or(0);
-        if ist == stufe {
-            return;
-        }
-        if ist > 0 {
-            h.dorf.bauten.iter_mut().filter(|b| b.wehr.is_some()).for_each(|b| b.stufe = stufe - 1);
-            self.hof_geaendert();
-            return;
-        }
-        // A ring with its gate where the castle looks. In the water there is none, nobody comes from there.
         let p = h.platz.clone();
-        let torwinkel = (crate::ring::TORWEIT / 2. / ZAUN).asin();
-        let n = 26;
-        let ecke = |k: usize| {
-            let w = torwinkel + (std::f32::consts::TAU - 2. * torwinkel) * k as f32 / n as f32;
-            p.welt([ZAUN * w.sin(), ZAUN * w.cos()])
-        };
-        let stuecke = (0..n).map(|k| (Mauer, ecke(k), ecke(k + 1))).chain([(Tor, ecke(n), ecke(0))]).collect::<Vec<_>>();
-        for (art, a, b) in stuecke {
-            let mitte = [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
-            if [a, mitte, b].iter().any(|&o| self.land.feld(o).is_none() || self.land.nass(o)) {
-                continue;
+        let burg = Some(super::burgplan::Fremdburg { plan, stufe });
+        let gleich = h.dorf.bauten[0].burg == burg;
+        h.dorf.bauten[0].burg = burg;
+        let soll: Vec<(Ort, Ort)> = if stufe > 0 { plan.stuecke().into_iter().map(|(a, b)| (p.welt(a), p.welt(b))).collect() } else { vec![] };
+        let steht = |b: &Bau| b.wehr.as_ref().is_none_or(|w| soll.iter().any(|s| abstand(s.0, w.a) < 0.05 && abstand(s.1, w.b) < 0.05));
+        let da = h.dorf.bauten.iter().filter(|b| b.wehr.is_some()).count();
+        if da == soll.len() && h.dorf.bauten.iter().all(steht) {
+            let mut neu = !gleich;
+            for b in h.dorf.bauten.iter_mut().filter(|b| b.wehr.is_some() && b.stufe != stufe - 1) {
+                (b.stufe, neu) = (stufe - 1, true);
             }
-            let i = self.fremd_setzen(nr, art, mitte, (a[1] - b[1]).atan2(b[0] - a[0]), 1.);
+            if neu {
+                self.hof_geaendert();
+            }
+            return;
+        }
+        h.dorf.bauten.retain(|b| b.wehr.is_none());
+        let tor = soll.len().saturating_sub(1);
+        for (k, (a, b)) in soll.into_iter().enumerate() {
+            let mitte = [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
+            let i = self.fremd_setzen(nr, if k == tor { Tor } else { Mauer }, mitte, crate::ring::richtung(a, b), 1.);
             let x = &mut self.herrschaften.liste[nr].dorf.bauten[i];
             (x.wehr, x.stufe) = (Some(Wehr { a, b, ..Wehr::neu() }), stufe - 1);
         }
+        self.hof_geaendert();
     }
     /// Once a second: whoever comes near meets people, whoever leaves takes no notice of them any more.
     pub(crate) fn doerfer_sekunde(&mut self) {

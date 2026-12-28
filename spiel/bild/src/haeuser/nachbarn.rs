@@ -22,10 +22,10 @@ pub(super) fn strich(saat: u64) -> Option<u8> {
 pub fn burgschluessel(b: &Fremdburg) -> u64 {
     let plan = Burgplan::ALLE.iter().position(|p| p.1 == b.plan).unwrap_or(0) as u64;
     let gemuet = GEMUETER.iter().position(|g| *g == b.gemuet).unwrap_or(0) as u64;
-    [(b.saat, 16), (plan, 4), (gemuet, 4), (b.stufe as u64, 4), (b.strich as u64, 4), (b.tuch as u64, 4), (b.fahne as u64, 8), (b.behang as u64, 8)]
+    [(b.saat, 16), (plan, 4), (gemuet, 4), (b.stufe as u64, 4), (b.strich as u64, 4), (b.tuch as u64, 4), (b.fahne as u64, 8), (b.behang as u64, 8), (b.ohne_ring as u64, 4)]
         .iter()
         .rev()
-        .fold(FREMD >> 52, |k, (wert, bits)| k << bits | wert & ((1 << bits) - 1))
+        .fold(FREMD >> 56, |k, (wert, bits)| k << bits | wert & ((1 << bits) - 1))
 }
 pub(super) fn burg(schluessel: u64) -> Option<Fremdburg> {
     (schluessel & FREMD > 0).then(|| {
@@ -44,6 +44,7 @@ pub(super) fn burg(schluessel: u64) -> Option<Fremdburg> {
             tuch: nimm(4) as u8,
             fahne: nimm(8) as u8,
             behang: nimm(8) as u8,
+            ohne_ring: nimm(4) > 0,
         }
     })
 }
@@ -57,10 +58,9 @@ fn gemuet(w: &wesen::Wesen) -> Gemuet {
 }
 /// What the castle of this lord looks like today.
 pub fn burg_von(welt: &Welt, h: &Herrschaft, b: &Bau) -> Fremdburg {
-    let striche: Vec<u8> = welt.herrschaften.liste.iter().map(|h| h.platz.strich as u8).collect();
     let nr = h.nr;
     Fremdburg {
-        plan: Burgplan::verteilt(&striche)[nr as usize],
+        plan: Burgplan::ALLE[welt.burgplan(nr) as usize].1,
         gemuet: gemuet(&h.wesen),
         stufe: h.buch.mauer.min(3),
         saat: b.saat & 0xffff,
@@ -68,6 +68,8 @@ pub fn burg_von(welt: &Welt, h: &Herrschaft, b: &Bau) -> Fremdburg {
         tuch: h.wappen.tuch[0],
         fahne: crate::wappen::fahne(nr),
         behang: crate::wappen::behang(nr),
+        // Its wall is made of pieces of its own, so that one can break them.
+        ohne_ring: h.dorf.bauten.iter().any(|b| b.wehr.is_some()),
     }
 }
 /// The key of one of their houses that others may share. Walls have their own, see `Plan`.
@@ -84,6 +86,11 @@ const VIEH: f32 = 150.;
 pub fn mit_vieh(welt: &Welt) -> impl Iterator<Item = &Bau> + Clone {
     let nah = |h: &&Herrschaft| welt.herrschaften.schaut.is_some_and(|o| regeln::abstand(o, h.platz.ort) < VIEH);
     welt.bauten.iter().chain(welt.herrschaften.liste.iter().filter(nah).flat_map(|h| &h.dorf.bauten).filter(|b| b.wehr.is_none()))
+}
+/// Whose wall this is, if it is not ours, and which castle it belongs to.
+pub fn herr_der_mauer<'a>(welt: &'a Welt, b: &Bau) -> Option<(&'a Herrschaft, regeln::herrschaft::burgplan::Burgplan)> {
+    let h = welt.herrschaften.liste.iter().find(|h| h.dorf.bauten.iter().any(|x| x.id == b.id))?;
+    Some((h, h.dorf.bauten[0].burg?.plan))
 }
 /// Ours and theirs.
 pub fn alle(welt: &Welt) -> impl Iterator<Item = &Bau> + Clone {
@@ -268,8 +275,17 @@ mod proben {
     fn der_schluessel_sagt_alles() {
         for (i, (_, plan)) in Burgplan::ALLE.into_iter().enumerate() {
             for stufe in 0..4 {
-                let b =
-                    Fremdburg { plan, gemuet: GEMUETER[i % 3], stufe, saat: 65_535 - i as u64, strich: 9 - i as u8, tuch: i as u8, fahne: 2 * i as u8, behang: 2 * i as u8 + 1 };
+                let b = Fremdburg {
+                    plan,
+                    gemuet: GEMUETER[i % 3],
+                    stufe,
+                    saat: 65_535 - i as u64,
+                    strich: 9 - i as u8,
+                    tuch: i as u8,
+                    fahne: 2 * i as u8,
+                    behang: 2 * i as u8 + 1,
+                    ohne_ring: i % 2 == 0,
+                };
                 assert_eq!(burg(burgschluessel(&b)), Some(b));
             }
         }

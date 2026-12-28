@@ -5,6 +5,7 @@ mod beistand;
 mod beute;
 pub mod boten;
 pub mod buch;
+pub mod burgplan;
 pub mod dorf;
 pub mod eroberung;
 pub mod gedaechtnis;

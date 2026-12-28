@@ -124,6 +124,7 @@ impl Welt {
         w.daecher_planen();
         // Castles, squares and stores from before anybody thought of levelling them.
         w.land.burgplatz();
+        w.burgen_ausrichten();
         for id in w.bauten.iter().filter(|b| b.art.planiert() && b.fortschritt >= 0.125).map(|b| b.id).collect::<Vec<_>>() {
             w.ebne(id, 1.);
         }

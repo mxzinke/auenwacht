@@ -43,10 +43,9 @@ fn brunnen(w: &mut Werk, b: &Bauherr, x: f32, z: f32) {
 /// A mound beside the yard. First a watchtower of boards stands on it, then one of stone; the lord lives in the hall below.
 pub fn turmhuegel(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
     let s = b.hand;
-    let rand = Umriss::rund(12., 2., 2., 22);
+    let rand = b.rand();
     boden(w, &rand, Z * 1.5);
-    wehr(w, &rand, b.stufe, [0., 0., 2.4, 3.3][b.stufe as usize] * b.hoch());
-    tor(w, bau, &b, 11.7);
+    b.ring(w, bau, &rand, [2.4, 3.3], 11.8);
     let hoch = b.zw(3.1, 3.9);
     let m = V(s * 3.7, 0., -4.7);
     let oben = 3.35;
@@ -96,11 +95,9 @@ pub fn turmhuegel(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
 pub fn rundling(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
     let s = b.hand;
     let (aussen, innen) = (11.7, b.zw(7.2, 7.7));
-    let rand = Umriss::rund(aussen, 2., 2., 24);
+    let rand = b.rand();
     boden(w, &rand, Z * 3.2);
-    let hoch = [0., 0., 2.9, 3.7][b.stufe as usize] * b.hoch();
-    wehr(w, &rand, b.stufe, hoch);
-    tor(w, bau, &b, 11.3);
+    b.ring(w, bau, &rand, [2.9, 3.7], 11.5);
     // Bays of the ring, one has an eleventh of it. The gate has the first and the last half.
     let n = 11;
     let feld = TAU / n as f32;
@@ -218,15 +215,13 @@ pub fn wasserburg(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
     let a = 8.1;
     let n = if w.nah { 40 } else { 24 };
     graben(w, &Umriss::rund(a - 0.3, 12., 0., n), &Umriss::rund(12.35, 4., 0., n));
-    let insel = Umriss::neu(&[[1.6, a], [a, a], [a, 0.], [a, -a], [0., -a], [-a, -a], [-a, 0.], [-a, a], [-1.6, a]]);
+    let insel = b.rand();
     boden(w, &insel, Z * 1.2);
     if b.stufe < 2 {
         // The bank of the island is held by a low wall, whatever stands on it.
         insel.band(w, 0.07, Bruchstein, SAND * 0.9, &[(0.35, -0.8), (0.3, 0.2), (-0.35, 0.2), (-0.35, -0.2)]);
     }
-    let hoch = [0., 0., 3., 3.9][b.stufe as usize] * b.hoch();
-    wehr(w, &insel, b.stufe, hoch);
-    tor(w, bau, &b, a + if b.stufe < 2 { 0. } else { 0.1 });
+    b.ring(w, bau, &insel, [3., 3.9], a);
     bruecke(w, a + if b.stufe < 2 { 0.2 } else { 1.3 });
     let putz = w.farben.putz;
     let dach = w.farben.dach;
@@ -269,22 +264,8 @@ pub fn wasserburg(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
 pub fn hoehenburg(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
     let s = b.hand;
     let fels = 2.75;
-    let rand = [
-        [1.7, 11.4],
-        [6.6, 10.4],
-        [10.3, 6.1],
-        [11.3, 0.6],
-        [10.4, -5.4],
-        [6.4, -10.1],
-        [0.6, -11.7],
-        [-5.6, -10.6],
-        [-10., -6.2],
-        [-11.4, -0.4],
-        [-10.6, 5.7],
-        [-6.8, 10.3],
-        [-1.7, 11.4],
-    ];
-    let ganz = Umriss::neu(&rand);
+    let rand = b.von.plan.umriss();
+    let ganz = b.rand();
     boden(w, &ganz, Z * 2.6);
     // The rock: blocks round its edge, and what lies between them filled up and trodden flat.
     let kante = [
@@ -319,21 +300,22 @@ pub fn hoehenburg(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
     stiege(w, V(0., HOF, 2.1), V(0., fels, -1.9), 1.7);
     let hoch = [0., 0., 3.1, 5.][b.stufe as usize] * b.hoch();
     // Before the yard the wall stands on the meadow, behind on the rock.
-    let vorn = |r: &[[f32; 2]]| Umriss::neu(r);
-    let links = vorn(&[[-10.5, -2.8], rand[9], rand[10], rand[11], rand[12]]);
-    let rechts = vorn(&[rand[0], rand[1], rand[2], rand[3], [10.5, -2.8]]);
-    wehr(w, &rechts, b.stufe, hoch);
-    wehr(w, &links, b.stufe, hoch);
-    let grat = vorn(&[[10.3, -1.7], [9.5, -5.2], [5.8, -9.4], [0.5, -10.7], [-5., -9.8], [-8.9, -6.], [-10.3, -1.7]]);
+    let fest = b.von.plan.fels();
+    if !b.von.ohne_ring {
+        wehr(w, &Umriss::neu(&rand[..=fest.start]), b.stufe, hoch);
+        wehr(w, &Umriss::neu(&rand[fest.end..]), b.stufe, hoch);
+        tor(w, bau, &b, 11.3);
+    }
+    b.torschmuck(w, 11.3);
+    let grat = Umriss::neu(&[[10.3, -1.7], [9.5, -5.2], [5.8, -9.4], [0.5, -10.7], [-5., -9.8], [-8.9, -6.], [-10.3, -1.7]]);
     w.lokal(Y * (fels - 0.05), X, |w| match b.stufe {
         0 => wehr(w, &grat, 0, 0.),
         1 => pfaehle(w, &grat, 1.5),
         n => wehr(w, &grat, n, 1.9),
     });
-    tor(w, bau, &b, 11.2);
     if b.stufe == 3 {
         // Two turrets on the shield.
-        for (x, z) in [(rand[1][0], rand[1][1]), (-rand[1][0] - 0.1, rand[1][1])] {
+        for [x, z] in [rand[1], rand[rand.len() - 2]] {
             rundturm(w, V(x, 0., z), 1.3, hoch + 1.2, Kopf::Stube(1.5), 3.4);
         }
     } else if b.stufe == 2 {
@@ -370,16 +352,15 @@ pub fn hoehenburg(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
 /// The manor: wide and low, more farm than castle, with a ditch and a hedge before it could pay for a wall.
 pub fn gutshof(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
     let s = b.hand;
-    let rand = Umriss::rund(10.9, 5., 1.9, 24);
+    let rand = b.rand();
     let n = if w.nah { 40 } else { 24 };
-    graben(w, &Umriss::rund(11.05, 5., 0., n), &Umriss::rund(12.35, 4., 0., n));
+    graben(w, &Umriss::rund(10.75, 5., 0., n), &Umriss::rund(12.35, 4., 0., n));
     boden(w, &rand, Z * -0.6);
     if b.stufe < 2 {
         rand.band(w, 0.07, Bruchstein, SAND * 0.9, &[(0.42, -0.8), (0.36, 0.16), (-0.3, 0.16), (-0.3, -0.2)]);
     }
-    wehr(w, &rand, b.stufe, [0., 0., 2., 2.8][b.stufe as usize] * b.hoch());
-    tor(w, bau, &b, 10.8);
-    natur(w, |w| w.block(0.12, Bruchstein, SAND * 0.95, V(0., -0.38, 12.1), V(3.4, 0.84, 2.)));
+    b.ring(w, bau, &rand, [2., 2.8], 10.6);
+    natur(w, |w| w.block(0.12, Bruchstein, SAND * 0.95, V(0., -0.38, 11.85), V(3.4, 0.84, 2.5)));
     let putz = w.farben.putz;
     let dach = w.farben.dach;
     let haus = match b.stufe {
@@ -414,7 +395,7 @@ pub fn gutshof(w: &mut Werk, bau: &mut Bau, mut b: Bauherr) {
     }
     if b.stufe == 3 {
         for x in [-1., 1.] {
-            rundturm(w, V(x * 9.5, 0., 9.5), 1.35, 4.6 * b.hoch(), Kopf::Schlicht, 2.9);
+            rundturm(w, V(x * 9.23, 0., 9.23), 1.35, 4.6 * b.hoch(), Kopf::Schlicht, 2.9);
         }
     }
     brunnen(w, &b, s * 3.2, 5.2);
