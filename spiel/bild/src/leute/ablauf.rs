@@ -182,10 +182,10 @@ impl Figur {
                     Haltung::Hacken if self.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                     Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
                     Haltung::Saegen => ort += Vector3::UP * 0.358,
-                    // Where the hammer meets the iron, a hand to the right of the middle.
                     // The tongs go in left of the middle of the trough.
                     Haltung::Abschrecken => ort += Vector3::new(blick.cos(), 0., -blick.sin()) * 0.11 - vor * 0.06,
                     Haltung::Brechen if self.clip.ends_with("_halde") => ort -= Vector3::UP * 0.2,
+                    // Where the hammer meets the iron, a hand to the right of the middle.
                     Haltung::Schmieden => ort += vor * 0.02 - Vector3::UP * 0.119 - Vector3::new(blick.cos(), 0., -blick.sin()) * 0.084,
                     _ => {}
                 }
