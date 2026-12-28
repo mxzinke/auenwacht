@@ -397,9 +397,27 @@ impl Welt {
         self.stuempfe.retain(|&i| i != u32::MAX as usize);
         self.gelaende_neu = true;
     }
+    /// Grass trodden down around a fire, bare in the middle, ragged at the rim.
+    pub(crate) fn niedertreten(&mut self, mitte: Ort, weit: f32, wie: f32) {
+        let r = weit.ceil() as i32;
+        for (i, j) in (-r..=r).flat_map(|i| (-r..=r).map(move |j| (i, j))) {
+            let p = [mitte[0] + i as f32, mitte[1] + j as f32];
+            let rand = 0.6 * (p[0] * 0.9 + p[1] * 0.5).sin() + 0.5 * (p[0] * 0.7 - p[1] * 1.3).sin();
+            let soll = wie * ((weit + rand - abstand(p, mitte)) / (weit * 0.45)).clamp(0., 1.);
+            let da = Land::feld(p).map_or(1., |f| self.land.pfad[f]);
+            if soll > da {
+                self.land.tritt(p, (soll - da) / (1. - da));
+            }
+        }
+    }
+    /// They have lived there for years: round the fire no grass is left.
+    pub(crate) fn lagerboden(&mut self, feuer: Ort) {
+        self.niedertreten(feuer, 7.8, 0.92);
+    }
     /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
     pub(super) fn lager_lichten(&mut self) {
         let lager: Vec<Ort> = self.land.gebiete.iter().filter_map(|g| g.lager).chain(self.banden.iter().filter_map(|b| b.lager.map(|_| b.start))).collect();
+        lager.iter().for_each(|&l| self.lagerboden(l));
         if self.leute.iter().flat_map(|m| m.plan.iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_) | crate::leute::Wirkung::Festtanne(_)))) {
             // Somebody has a tree in mind, by its number. Next time.
             return;

@@ -27,9 +27,12 @@ impl Figur {
         if let Some(c) = buch.clips.get(&clip) {
             if self.spieler.has_animation(&clip) {
                 // Down to the ground and up again takes longer than a change of hands.
-                let boden = |c: &str| ["_nickerchen", "_weinen", "_liegen", "_essen_boden"].iter().any(|x| c.ends_with(x));
+                let boden = |c: &str| ["_nickerchen", "_weinen", "_liegen", "_essen_boden", "_kauern"].iter().any(|x| c.ends_with(x));
                 let weich = if self.clip.is_empty() || m.haltung == Haltung::Tot && m.seit > 1. {
                     0.
+                } else if clip.ends_with("_hinlegen") || self.clip.ends_with("_hinlegen") || self.clip.ends_with("_liegen") && clip.ends_with("_hochkommen") {
+                    // They are made to meet.
+                    0.28
                 } else if boden(&clip) != boden(&self.clip) && m.haltung != Haltung::Aufschrecken {
                     0.85
                 } else if matches!(m.haltung, Haltung::Hinsetzen | Haltung::Aufstehen) && welt.am_tisch(m.ort) {
@@ -41,6 +44,11 @@ impl Figur {
                 self.spieler.play_ex().name(&clip).custom_blend(weich).done();
                 self.seit = 0.;
                 (self.offen, self.frisch) = (0., true);
+                if self.clip.ends_with("_kauern") && clip.ends_with("_hinlegen") {
+                    // He is halfway down already.
+                    self.seit = 0.7;
+                    self.spieler.seek(self.seit as f64);
+                }
                 if vom_bock(m, welt).is_some() && clip.ends_with("_heben_bretter") {
                     self.seit = BOCKZEIT;
                     self.spieler.seek(self.seit as f64);

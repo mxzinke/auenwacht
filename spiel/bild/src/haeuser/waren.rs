@@ -160,6 +160,8 @@ impl Waren {
         }
         // Beside the fire of those who were here last night.
         let hort: Vec<_> = welt.banden.iter().filter(|b| b.hort.summe() > 0).flat_map(|b| welt.hortlage(b)).collect();
+        let geschultert: Vec<_> = welt.leute.iter().filter(|m| m.haltung == regeln::Haltung::Heben).filter_map(|m| welt.schultert(m)).collect();
+        let hort: Vec<_> = hort.into_iter().filter(|x| !geschultert.iter().any(|g| g.0 == x.0 && regeln::abstand(g.1, x.1) < 0.1)).collect();
         for (w, o, n) in &hort {
             (*w as u8, o[0].to_bits(), n).hash(&mut h);
         }
