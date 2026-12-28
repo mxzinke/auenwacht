@@ -20,6 +20,8 @@ pub struct Karte {
     wagen: Option<Box<Karte>>,
     /// Little doors in the wall: wide enough for somebody with a basket, not for a wagon.
     eng: Vec<Ort>,
+    /// Along the parapets of the bridges and a little beyond: a wagon comes straight on and off, or it takes the pillar along.
+    gelaender: Vec<Zaun>,
     /// Fences thinner than a field: whoever stands close to one does not set out from its other side.
     zaeune: std::sync::Arc<Zaeune>,
     /// Those of them nobody steps over from field to field either.
@@ -263,6 +265,7 @@ impl Karte {
             spuren,
             wagen: None,
             eng: alt.eng,
+            gelaender: alt.gelaender,
             zaeune: alt.zaeune,
             sperren: alt.sperren,
             tasche,
@@ -322,6 +325,7 @@ impl Karte {
             grund: self.grund.clone(),
             spuren: HashMap::new(),
             eng: self.eng.clone(),
+            gelaender: self.gelaender.clone(),
             zaeune: self.zaeune.clone(),
             sperren: self.sperren.clone(),
             tasche: self.tasche.clone(),
@@ -342,6 +346,7 @@ impl Karte {
             spuren: HashMap::new(),
             wagen: None,
             eng: self.eng.clone(),
+            gelaender: self.gelaender.clone(),
             zaeune: self.zaeune.clone(),
             sperren: self.sperren.clone(),
             tasche: self.tasche.clone(),
@@ -726,13 +731,13 @@ impl Karte {
         }
         rand
     }
-    pub(crate) fn pforten(&mut self, eng: Vec<Ort>) {
-        if self.eng != eng {
-            (self.eng, self.wagen) = (eng, None);
+    pub(crate) fn pforten(&mut self, eng: Vec<Ort>, gelaender: Vec<Zaun>) {
+        if self.eng != eng || self.gelaender != gelaender {
+            (self.eng, self.gelaender, self.wagen) = (eng, gelaender, None);
         }
     }
     pub(crate) fn fuer_wagen(&mut self) -> &mut Self {
-        let Self { kosten, offen, grund, fels, beet, wagen, eng, zaeune, sperren, .. } = self;
+        let Self { kosten, offen, grund, fels, beet, wagen, eng, gelaender, zaeune, sperren, .. } = self;
         wagen.get_or_insert_with(|| {
             let mut teuer = vec![0u8; N * N];
             for f in 0..N * N {
@@ -764,6 +769,14 @@ impl Karte {
             for f in (0..N * N).filter(|&f| eng.iter().any(|&p| abstand(Land::ort(f), p) < 2.6)) {
                 teuer[f] = u8::MAX;
             }
+            for z in gelaender.iter() {
+                let r = (z.2[0] / 2.).ceil() as i32 + 1;
+                for f in (-r..=r).flat_map(|j| (-r..=r).filter_map(move |i| Land::feld([z.0[0] + i as f32, z.0[1] + j as f32]))) {
+                    if kreuzt(Land::ort(f), Land::ort(f), z) {
+                        teuer[f] = teuer[f].max(30);
+                    }
+                }
+            }
             let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
             Box::new(Self {
                 stand: 0,
@@ -777,6 +790,7 @@ impl Karte {
                 spuren: HashMap::new(),
                 wagen: None,
                 eng: vec![],
+                gelaender: vec![],
                 zaeune: zaeune.clone(),
                 sperren: sperren.clone(),
             })

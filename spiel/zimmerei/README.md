@@ -22,7 +22,7 @@
 
 ## Übergänge
 
-`uebergang(Uebergang, lang, breit, gefaelle, saat, bahn)` baut Furt, Steg oder Bogenbrücke entlang +Z um die Mitte. `bahn` nennt die Gehhöhe über der Uferlinie von 0 bis 1.
+`uebergang(Uebergang, lang, breit, saat, bahn)` baut Furt, Steg oder Bogenbrücke entlang +Z um die Mitte. `bahn(t, x)` nennt die Gehhöhe über der mittleren Uferhöhe, `t` von 0 bis 1 längs, `x` in Metern quer. Bei der Furt ist es die Oberkante der Steine.
 
 ## Burg, Markt und Lager
 
