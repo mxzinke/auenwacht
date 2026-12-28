@@ -265,7 +265,7 @@ impl Werk {
             for (was, ordner, zeichen, wort) in [
                 (Mitgift::Taler, "ware", "taler", "30 Taler für deine Truhe".to_owned()),
                 (Mitgift::Truppen, "ware", "waffen", "Vier Spießleute ziehen mit ein. Sie brauchen Wohnraum und Sold.".to_owned()),
-                (Mitgift::Land, "knopf", "karte", welt.hochzeitsland(nr).map_or("Ein Gebiet".into(), |g| format!("Das Gebiet „{}“ gehört dir.", welt.land.gebiete[g].name))),
+                (Mitgift::Land, "knopf", "karte", welt.hochzeitsland(nr).map_or("Ein Gebiet".into(), |g| format!("Das Gebiet „{}“ als Mitgift", welt.land.gebiete[g].name))),
             ] {
                 let fehlt = welt.hochzeit_fehlt(nr, was);
                 let mut info = vec![Zusatz::neu("grund", "wort", pflicht)];

@@ -71,7 +71,9 @@ impl Welt {
         }
         let gunst = self.gunst_von(nr, Seite::Wir);
         if gunst < was.ansehen() as f32 {
-            return Some(format!("Du brauchst {} Ansehen. Du hast {:.1}.", was.ansehen(), (gunst * 10.).floor() / 10.));
+            let fehlt = ((was.ansehen() as f32 - gunst) * 10.).ceil() as i32;
+            let zahl = if fehlt % 10 == 0 { (fehlt / 10).to_string() } else { format!("{},{}", fehlt / 10, fehlt % 10) };
+            return Some(format!("Dir fehlen noch {zahl} Ansehen."));
         }
         match was {
             Mitgift::Taler if h.buch.taler < was.menge() as f32 => Some("In ihrer Truhe liegen noch keine 30 Taler.".into()),

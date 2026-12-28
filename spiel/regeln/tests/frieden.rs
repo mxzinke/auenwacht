@@ -59,6 +59,8 @@ fn taler_brauchen_weniger_ansehen_als_land() {
     let tag = w.tag();
     let h = &mut w.herrschaften.liste[0];
     h.gedaechtnis.0.clear();
+    assert_eq!(w.hochzeit_fehlt(0, Mitgift::Land).as_deref(), Some("Dir fehlen noch 4 Ansehen."));
+    let h = &mut w.herrschaften.liste[0];
     h.gedaechtnis.merke(Seite::Wir, Tat::Geschenk, 1., tag, h.wesen.gedaechtnis);
     let taler = w.taler;
     assert!(w.befehl(Befehl::Hochzeit(0, Mitgift::Land)).is_err());
