@@ -178,32 +178,26 @@ impl Kirchenbau {
     }
 }
 /// Where a mason climbs: the foot of the ladder, his place on the boards, and where he looks. In the frame of the church.
+/// He looks along the boards: they are too narrow for the stone he dresses to lie between him and the wall.
 pub fn leitern(a: Abschnitt) -> [(Ort, Ort, Ort); 4] {
-    let vier = |x: f32, o: f32, z: [f32; 2], w: f32| {
-        [1., -1., 1., -1.]
-            .map(|s| s * x)
-            .into_iter()
-            .zip([z[0], z[0], z[1], z[1]])
-            .map(|(x, z)| ([x, z], [x.signum() * o, z], [x.signum() * w, z]))
-            .collect::<Vec<_>>()
-            .try_into()
-            .unwrap()
-    };
+    let vier = |x: f32, o: f32, z: [f32; 2]| [(1., z[0]), (-1., z[0]), (1., z[1]), (-1., z[1])].map(|(s, z)| ([s * x, z], [s * o, z], [s * o, z + 3.]));
     match a {
         A::Chor => {
-            let [a, b, ..]: [(Ort, Ort, Ort); 4] = vier(5., 3.5, [-6.3, -6.3], 0.);
-            let rund = |s: f32| ([4.7 * s, -11.1], [3.1 * s, -10.05], [0., -8.]);
+            let [a, b, ..] = vier(5., 3.5, [-6.3, -6.3]);
+            let rund = |s: f32| ([4.7 * s, -11.1], [3.1 * s, -10.05], [4.75 * s, -7.55]);
             [a, b, rund(1.), rund(-1.)]
         }
-        A::Langhaus => vier(8., 6.5, [-2.4, 1.2], 0.),
-        A::Dach => vier(8., 3.8, [-2.4, 1.2], 0.),
-        _ => [-3.2, -1.6, 1.6, 3.2].map(|x: f32| ([x, 13.5], [x.clamp(-2.6, 2.6), 11.95], [x.clamp(-2.6, 2.6), 9.])),
+        A::Langhaus => vier(8., 6.5, [-2.4, 1.2]),
+        A::Dach => vier(8., 3.8, [-2.4, 1.2]),
+        // The door stays free, and so do the ladders at both ends of the boards.
+        _ => [(-3., -2.3), (-1.6, -1.), (1.6, 0.6), (3., 2.)].map(|(u, o)| ([u, 13.5], [o, 11.95], [o + 3., 11.95])),
     }
 }
 /// The benches of the masons, the lime pit, and the two treads in the wheel, each with where one looks.
 pub const BANKEISEN: [(Ort, Ort); 3] = [([-7., 6.75], [-5., 6.75]), ([-7., 8.15], [-5., 8.15]), ([-7., 9.55], [-5., 9.55])];
 pub const KALKGRUBE: Ort = [-5.6, -8.4];
-const RUEHRT: (Ort, Ort) = ([-5.6, -6.7], KALKGRUBE);
+/// Close to the edge, so that the rake reaches into the lime.
+const RUEHRT: (Ort, Ort) = ([-5.39, -7.34], KALKGRUBE);
 pub const TRITTE: [(Ort, Ort); 2] = [([5.67, 7.3], [5.67, 11.]), ([6.23, 7.3], [6.23, 11.])];
 
 impl Bau {
@@ -291,13 +285,20 @@ impl Bau {
             _ => 0,
         }
     }
+    /// The masons burn their own lime as long as there is a wall to set: where, and how it is turned.
+    pub fn kalkgrube(&self) -> Option<(Ort, f32)> {
+        (self.kirche.is_some() && self.stufe > 0 && !self.fertig() && !self.abriss).then(|| (self.welt(KALKGRUBE), self.dreh + 0.2))
+    }
     /// Walls nobody walks through: the middle, the turn and the size of each box. A church is no box.
     pub fn kaesten(&self) -> Vec<(Ort, f32, Ort)> {
         let Some(_) = self.kirche else { return vec![(self.ort, self.dreh, self.mass())] };
         let mut v = vec![([0., 0.2], [11.6, 9.8]), ([0., -7.6], [6.2, 5.8]), ([-5.55, 8.2], [1.9, 4.7])];
         v.extend(self.im_turm().then_some(([0., 7.7], [6.2, 5.4])));
         v.extend((!self.fertig()).then_some(([5.95, 7.3], [2.2, 3.7])));
-        v.into_iter().map(|(o, m)| (self.welt(o), self.dreh, m)).collect()
+        let mut v: Vec<_> = v.into_iter().map(|(o, m)| (self.welt(o), self.dreh, m)).collect();
+        // Nobody walks through the lime.
+        v.extend(self.kalkgrube().map(|(o, dreh)| (o, dreh, [2.2, 1.6])));
+        v
     }
     /// In its walls, not only on its plot.
     pub fn in_der_wand(&self, p: Ort, rand: f32) -> bool {
@@ -529,7 +530,7 @@ impl Welt {
                 return true;
             };
             let zeit = (boden.hypot(1.) + abstand(fuss, platz)) / KLETTERT;
-            p.extend([Tun::Geh(fuss), Tun::Schau(wand), tu(Haltung::Steigen, zeit), Tun::Tu(Haltung::Decken, 45. + dauer, werk), tu(Haltung::Absteigen, zeit)]);
+            p.extend([Tun::Geh(fuss), Tun::Schau(platz), tu(Haltung::Steigen, zeit), Tun::Tu(Haltung::Decken, 45. + dauer, werk), tu(Haltung::Absteigen, zeit)]);
             return true;
         }
         false

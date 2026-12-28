@@ -155,7 +155,19 @@ impl Welt {
         f.feuer = Some(f.bis);
         let Some(o) = self.holzstoss().map(|x| x.1.ort) else { return };
         let frei = |m: &&Mensch| {
-            matches!(m.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Tanzen | Haltung::Winken | Haltung::Gehen | Haltung::Spielen | Haltung::Zeigen | Haltung::Jubeln)
+            matches!(
+                m.haltung,
+                Haltung::Stehen
+                    | Haltung::Reden
+                    | Haltung::Lachen
+                    | Haltung::Tanzen
+                    | Haltung::Winken
+                    | Haltung::Gehen
+                    | Haltung::Rennen
+                    | Haltung::Spielen
+                    | Haltung::Zeigen
+                    | Haltung::Jubeln
+            )
         };
         let alle: Vec<u32> = self
             .dorf()

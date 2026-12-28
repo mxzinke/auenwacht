@@ -8,6 +8,7 @@ use godot::prelude::*;
 /// Whoever waits longer than this the first time is told why.
 const ERKLAERT: f32 = 6.;
 const HEBEN: f32 = 0.9;
+const RUHIG: u32 = 8;
 /// From the back to the front: left edge, width, height up to the eaves and up to the ridge, the window from the left and from the ground, and how much of the wall one sees in the dark.
 const HAEUSER: [[f32; 7]; 7] = [
     [-34., 34., 98., 146., 11., 70., 0.6],
@@ -28,12 +29,16 @@ pub struct Dunkel {
     gasse: Gd<Node2D>,
     scheiben: Vec<Gd<Polygon2D>>,
     zettel: Option<Gd<Label>>,
+    /// Hardly more than one held note, so that nobody waits in silence. It goes with the dark.
+    klang: Gd<AudioStreamPlayer>,
     uhr: f32,
     /// Somebody has clicked already: then the opening is skipped as soon as there is one.
     pub eilig: bool,
     /// Pictures since everything stands, and how long the last stragglers have been waited for.
     pub bilder: u32,
     pub gewartet: f32,
+    /// What had been worked out at the last picture, and for how many pictures nothing has been added.
+    stand: (u64, u32),
     hebt: Option<f32>,
 }
 fn vieleck(ecken: &[[f32; 2]], farbe: Color) -> Gd<Polygon2D> {
@@ -81,7 +86,16 @@ impl Dunkel {
             flaeche.add_child(&z);
             z
         });
-        Self { schicht, flaeche, gasse, scheiben, zettel, uhr: 0., eilig: false, bilder: 0, gewartet: 0., hebt: None }
+        let mut klang = AudioStreamPlayer::new_alloc();
+        klang.set_bus("Musik");
+        klang.set_volume_db(crate::ton::db(0.));
+        if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/warten.mp3") {
+            s.set_loop(true);
+            klang.set_stream(&s);
+            klang.set_autoplay(true);
+        }
+        schicht.add_child(&klang);
+        Self { schicht, flaeche, gasse, scheiben, zettel, klang, uhr: 0., eilig: false, bilder: 0, gewartet: 0., stand: (0, 0), hebt: None }
     }
     pub fn schicht(&self) -> Gd<Node> {
         self.schicht.clone().upcast()
@@ -89,6 +103,7 @@ impl Dunkel {
     /// One picture of waiting: so much of all there is to do is done.
     pub fn weiter(&mut self, g: Vector2, anteil: f32, dt: f32) {
         self.uhr += dt;
+        self.klang.set_volume_db(crate::ton::db((self.uhr / 1.5).min(1.)));
         let k = (g.y / 900.).max(0.6);
         self.gasse.set_position(Vector2::new(g.x * 0.5 + 18. * k, g.y * 0.56).round());
         self.gasse.set_scale(Vector2::splat(k));
@@ -103,6 +118,11 @@ impl Dunkel {
             z.set_position(Vector2::new(0., g.y * 0.56 + 46. * k));
         }
     }
+    /// Whether the machine has had nothing new to work out for some pictures.
+    pub fn ruhig(&mut self, stand: u64) -> bool {
+        self.stand = if stand == self.stand.0 { (stand, self.stand.1 + 1) } else { (stand, 0) };
+        self.stand.1 >= RUHIG
+    }
     pub fn hebe(&mut self) {
         self.hebt.get_or_insert(0.);
     }
@@ -116,6 +136,7 @@ impl Dunkel {
         *h += dt;
         let u = (*h / HEBEN).min(1.);
         self.flaeche.set_modulate(Color::from_rgba(1., 1., 1., 1. - u * u * (3. - 2. * u)));
+        self.klang.set_volume_db(crate::ton::db(1. - u));
         u < 1.
     }
 }

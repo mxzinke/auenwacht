@@ -4,10 +4,10 @@ use super::*;
 /// A part of the church, and what is said when it stands.
 pub fn kirchenteil(a: Abschnitt) -> (&'static str, &'static str) {
     match a {
-        Abschnitt::Grundstein => ("Grundstein", "Der Grundstein liegt. Fast gerade."),
+        Abschnitt::Grundstein => ("Grundstein", "Der Grundstein der Kirche liegt."),
         Abschnitt::Chor => ("Chor", "Der Chor steht. Gesungen wird schon."),
         Abschnitt::Langhaus => ("Langhaus", "Das Langhaus steht. Es zieht noch von oben."),
-        Abschnitt::Turm => ("Turm", "Der Turm steht. Auch bei Wind."),
+        Abschnitt::Turm => ("Turm", "Der Kirchturm steht. Er hält auch bei Wind."),
         Abschnitt::Dach => ("Dach", "Das Dach ist drauf. Jetzt darf es regnen."),
         Abschnitt::Glocken => ("Glocken", "Die Glocken hängen. Ausschlafen ist vorbei."),
     }
@@ -15,12 +15,12 @@ pub fn kirchenteil(a: Abschnitt) -> (&'static str, &'static str) {
 /// What the master wants to know before he goes on.
 pub fn baumeister(b: &regeln::bauen::Bau) -> &'static str {
     match b.abschnitt() {
-        Some(Abschnitt::Chor) => "Jetzt der Chor. Guter Stein von weit her? Oder der krumme vom Feld? Man sieht es kaum. Man fühlt es nur, wenn man darunter steht.",
-        Some(Abschnitt::Langhaus) => "An die Traufe kommt ein Wasserspeier. Mit Gesicht. Ich hätte zufällig eins dabei. Euer Vogt sagt, er auch.",
-        _ if b.stufe == 3 => "Zuerst das Dach? Oder zuerst der Turm, ein Stockwerk höher? Dann regnet es halt noch hinein. Von oben sieht man es nicht.",
-        Some(Abschnitt::Dach) => "Fehlt das Dach. Der Pfarrer predigt schon mit Hut.",
-        Some(Abschnitt::Turm) => "Jetzt der Turm. Er wird gerade. Schaut dabei bitte nicht mich an.",
-        Some(Abschnitt::Glocken) => "Fehlen die Glocken. Drei Stück. Mich stört der Lärm nicht. Was?",
+        Some(Abschnitt::Chor) => "Für den Chor brauchen wir Stein. Wollt Ihr guten Stein oder krummen Feldstein nehmen?",
+        Some(Abschnitt::Langhaus) => "Der Wasserspeier am Langhaus braucht ein Gesicht. Nehmen wir meines oder Wendelins?",
+        _ if b.stufe == 3 => "Sollen wir erst das Dach decken oder zuerst einen höheren Turm bauen?",
+        Some(Abschnitt::Dach) => "Als Nächstes decken wir das Dach. Der Pfarrer predigt schon mit Hut.",
+        Some(Abschnitt::Turm) => "Nun können wir den Kirchturm bauen. Soll ich anfangen?",
+        Some(Abschnitt::Glocken) => "Jetzt fehlen noch die Glocken. Sollen wir sie aufhängen?",
         _ => "",
     }
 }
@@ -29,15 +29,15 @@ pub fn kirchenwahl(w: regeln::kirche::Wahl) -> (&'static str, &'static [(&'stati
     use regeln::kirche::Wahl::*;
     match w {
         Weiter => ("Fang an!", &[]),
-        GuterStein => ("Guter Stein", &[("grund", "stolz", "Glatt, hell und gerade. Die nächsten sechshundert Jahre")]),
+        GuterStein => ("Guter Stein", &[("grund", "stolz", "Der Chor bekommt glatte, gleichmäßige Steine.")]),
         KrummerStein => (
             "Krummer Stein",
-            &[("ware", "stein", "Ein Viertel kommt vom Feld, der Bruch hat weniger zu tun"), ("gesicht", "fremd_pilger", "Eine krumme Kirche lockt mehr Pilger an")],
+            &[("ware", "stein", "Feldsteine ersetzen ein Viertel der Steine aus dem Bruch."), ("gesicht", "fremd_pilger", "Die krumme Kirche lockt mehr Pilger an.")],
         ),
-        MeinGesicht => ("Sein Gesicht", &[("knopf", "tempo2", "Er baut den Rest schneller. Und singt dabei")]),
-        Vogtgesicht => ("Wendelins", &[("grund", "dank", "Wenn es regnet, lachen die Leute")]),
-        HoherTurm => ("Hoher Turm", &[("gesicht", "fremd_pilger", "Man sieht ihn vom Nachbartal, es kommen mehr Pilger"), ("ware", "stein", "Braucht viel mehr Stein")]),
-        ErstDach => ("Erst das Dach", &[("grund", "dach", "Drinnen bleibt es trocken")]),
+        MeinGesicht => ("Sein Gesicht", &[("knopf", "tempo2", "Der Baumeister arbeitet danach schneller.")]),
+        Vogtgesicht => ("Wendelins", &[("grund", "dank", "Bei Regen bringt Wendelins Gesicht die Leute zum Lachen.")]),
+        HoherTurm => ("Hoher Turm", &[("gesicht", "fremd_pilger", "Der hohe Turm lockt mehr Pilger an."), ("ware", "stein", "Der hohe Turm braucht mehr Stein.")]),
+        ErstDach => ("Erst das Dach", &[("grund", "dach", "In der Kirche bleibt es trocken.")]),
     }
 }
 /// The file with the face of a travelling master.

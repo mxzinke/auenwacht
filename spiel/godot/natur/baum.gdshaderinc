@@ -11,11 +11,6 @@ uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
 // rotted, the slope it lies on. And how long the timber is; below zero it has been taken out as goods.
 instance uniform vec4 liegt=vec4(0.);
 instance uniform float holzlang=0.;
-#ifdef SCHATTEN
-const float schnitt=0.;
-#else
-instance uniform float schnitt = 0.;
-#endif
 uniform vec3 streulicht;
 uniform vec3 strahl;
 varying vec3 einfall;
@@ -23,17 +18,15 @@ varying float bluete;
 // Apples: 0 none, 1 small and green, up to 2 ripe.
 varying float apfel;
 varying float durch;
-// 0 to 1: how many leaves of this tuft lie on the ground.
+// 0 to 1: how many leaves of this tuft lie on the ground. On a twig: how much of it still hides among the leaves.
 varying float welk;
 // Half the width of a card, to give it a belly.
 varying float bauch;
 
-// Two forms share a tree while the distance changes. Leaves open and close one by one, see vertex().
-float maske(vec2 pixel){
-    if (schnitt==0.) return 1.;
-    float k=texelFetch(reisig,ivec2(pixel)%64,0).a;
-    return (schnitt>0. ? k<schnitt : k>=-schnitt) ? 0. : 1.;
-}
+// Near, middle and far form are one tree: where they change places each already has the shape of the next one. Until then
+// the points wander from one to the other, by how far the tree itself is away. The numbers are WANDEL and TEIL in form.rs.
+const vec4 WANDEL=vec4(13.,22.,40.,58.);
+const float TEIL=.76;
 // The mip levels of fine twigs have low mean coverage but carry their own light.
 vec4 trieb(vec2 uv,vec3 farbe) {
     vec3 daten=texture(reisig,uv-vec2(1.,0.)).rgb;
@@ -57,15 +50,34 @@ void vertex() {
     float los=fract(sin(dot(VERTEX-fuss,vec3(12.99,78.23,37.72)))*4375.85);
     if (UV2.x>9.) los=fract(UV2.x);
     float offen=1.;
-    // First the new leaves unfold, then the old ones close.
-    if (schnitt>0.) offen*=smoothstep(0.,.3,(2.-2.*schnitt)*1.3-los);
-    if (schnitt<0.) offen*=smoothstep(0.,.3,-2.*schnitt*1.3-los);
+#ifndef SCHATTEN
+    if (CUSTOM0.w!=0.) {
+        // 1 from close by, 2 less. Below zero it is the twin that vanishes under the other once both are the same.
+        float was=abs(CUSTOM0.w);
+        vec2 von=was>2. ? WANDEL.zw : WANDEL.xy;
+        float nah=1.-smoothstep(von.x,von.y,distance(fuss,CAMERA_POSITION_WORLD));
+        float heller=was-(was>2. ? 3. : 1.);
+        VERTEX+=mat3(MODEL_MATRIX)*CUSTOM0.xyz*nah;
+        COLOR.rgb*=1.+heller*nah;
+        if (UV2!=vec2(0.) && UV2.x<9.) {
+            float w=heller*4.*nah, s=sin(w), c=cos(w);
+            UV2=mat2(vec2(c,s),vec2(-s,c))*UV2*mix(1.,TEIL,nah);
+        }
+        if (CUSTOM0.w<0. && nah<=0.) {
+            if (UV2.x<9.) UV2=vec2(0.);
+            VERTEX=fuss;
+            offen=0.;
+        }
+    }
+#endif
     if (art > .72 && art < .9 && dot(oben.xz,oben.xz)>.0001) VERTEX=fuss;
     bluete=0.;
     apfel=0.;
     durch=0.;
     bauch=0.;
-    welk=0.;
+    // From full leaves no twig sticks out, however close one is.
+    welk=UV.x>1. && jahresgang>.5 ? 1.-smoothstep(.672,.728,jahresgang) : 0.;
+    if (welk>=1.) VERTEX=fuss;
     bool laub=art<.45;
     if (laub) {
         float frueh = 1.-smoothstep(.055,.20,jahr);

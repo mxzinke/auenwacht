@@ -183,7 +183,11 @@ def bahn(n, zufall):
         for x in (132, 380):
             hell -= 60 * fleck(x, 87, 30, 56)
         if n == 4:
-            relief = 1.8 * abs(sin((a + welle) * 0.11) * sin((a - welle) * 0.11))
+            # Everything repeats after 440, where the back closes.
+            k = np.pi / 220
+            a = X + 4 * sin(Y * 0.036 + X * 5 * k) + 1.6 * wolken
+            welle = Y + 8 * cos(X * 2 * k) + 13 * sin(X * k + Y * 0.018)
+            relief = 1.8 * abs(sin((a + welle) * 7.5 * k) * sin((a - welle) * 7.5 * k))
             hell = 134 + 43 * relief + 7 * korn
     if n == 8:
         relief = (2 * sin(welle * 0.14) + sin(welle * 0.31))*exp(-((Y-325)/52)**2)
@@ -229,7 +233,7 @@ def bahn(n, zufall):
                 naht(bild, [(256 + s * 52, 4), (256 + s * 13, 135), (256 + s * 12, 185)], True)
                 naht(bild, [(256 + s * 12, 200), (256 + s * 34, 488)], True)
         if n == 4:
-            for x in (0, 256, 512):
+            for x in (36, 256, 476):
                 stift.polygon([(x - 39, 69), (x + 39, 69), (x + 34, 131), (x, 155), (x - 34, 131)], "#f0d7a1")
                 stift.polygon(
                     [

@@ -12,8 +12,6 @@ use std::sync::{Arc, mpsc};
 use zimmerei::{Netz, Spur, Zier, spur, ziere};
 
 pub const FERN: f32 = 38.;
-/// The tufts on the graves show further than anything in a yard.
-const GRASIG: f32 = 65.;
 
 struct Hof {
     knoten: Gd<Node3D>,
@@ -116,6 +114,7 @@ struct Kommt {
     haengt: Vec<(Arc<zimmerei::Bau>, Transform3D)>,
 }
 pub struct Hoefe {
+    graeber: crate::grab::Graeber,
     wurzel: Gd<Node3D>,
     kommt: HashMap<u32, Kommt>,
     bau: HashMap<(Zier, u64), Arc<zimmerei::Bau>>,
@@ -127,7 +126,6 @@ pub struct Hoefe {
     takt: f32,
     alle: HashMap<u32, Hof>,
     pub wagen: crate::karren::Wagen,
-    graeber: Option<(usize, Gd<Node3D>)>,
     stand: (usize, usize, u32),
 }
 fn zier(z: Zeug) -> Zier {
@@ -156,7 +154,7 @@ fn zier(z: Zeug) -> Zier {
 }
 /// Adds a piece, turned and moved, to a heap of plain numbers: one yard, one draw.
 /// Between `folge.0` and `folge.1` it goes up part by part.
-fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D, folge: (f32, f32)) {
+pub(crate) fn dazu(haufen: &mut Vec<Netz>, teile: &[Netz], t: Transform3D, folge: (f32, f32)) {
     for n in teile.iter().filter(|n| !n.index.is_empty()) {
         let i = haufen.iter().position(|h| h.stoff == n.stoff).unwrap_or_else(|| {
             haufen.push(Netz { stoff: n.stoff, ort: vec![], normale: vec![], uv: vec![], farbe: vec![], folge: vec![], index: vec![] });
@@ -187,6 +185,7 @@ impl Hoefe {
         wurzel.set_name("Hoefe");
         eltern.add_child(&wurzel);
         Self {
+            graeber: crate::grab::Graeber::neu(&mut wurzel),
             wagen: crate::karren::Wagen::neu(&wurzel),
             wurzel,
             kommt: HashMap::new(),
@@ -196,7 +195,6 @@ impl Hoefe {
             offen: vec![],
             takt: 0.,
             alle: HashMap::new(),
-            graeber: None,
             stand: (0, 0, 0),
         }
     }
@@ -309,42 +307,7 @@ impl Hoefe {
                 }
             }
         }
-        // Who is still on the way has no cross yet.
-        let alter = |g: &regeln::welt::Grab| match welt.tag().saturating_sub(g.tag) {
-            0..3 => 0u8,
-            3..7 => 1,
-            7..12 => 2,
-            _ => 3,
-        };
-        // It is all made anew when one of the mounds has got a little greener.
-        let zu = welt.graeber.iter().filter(|g| !g.offen).map(|g| 4 + alter(g) as usize).sum::<usize>();
-        if self.graeber.as_ref().map_or(0, |g| g.0) != zu {
-            if let Some((_, mut k)) = self.graeber.take() {
-                k.queue_free();
-            }
-            let netze = [true, false].map(|nah| {
-                let form = |b: &zimmerei::Bau| if nah { b.nah.clone() } else { b.fern.clone() };
-                let mut n = vec![];
-                for (i, g) in welt.graeber.iter().enumerate().filter(|g| !g.1.offen) {
-                    let t = lage(g.ort, welt.land.y(g.ort) - 0.03 * (i % 3) as f32, welt.bauten[0].dreh + 0.08 * ((i * 7 % 5) as f32 - 2.));
-                    let b = self.stueck(Zier::Grabkreuz, i as u64);
-                    dazu(&mut n, &form(&b), t, (0., 0.));
-                    // The mound lies on the slope as it is.
-                    let von: Vec<usize> = n.iter().map(|x: &Netz| x.ort.len()).collect();
-                    dazu(&mut n, &form(&zimmerei::grabhuegel(alter(g), i as u64)), t, (0., 0.));
-                    for (k, x) in n.iter_mut().enumerate() {
-                        for p in &mut x.ort[von.get(k).copied().unwrap_or(0)..] {
-                            p[1] += welt.land.y([p[0], p[2]]) - t.origin.y;
-                        }
-                    }
-                }
-                netz(&n, stoffe)
-            });
-            let mut m = Node3D::new_alloc();
-            Self::paar(&mut m, [&netze[0], &netze[1]], GRASIG);
-            self.wurzel.add_child(&m);
-            self.graeber = Some((zu, m));
-        }
+        self.graeber.zeige(welt, stoffe);
         self.wagen.zeige(welt, haeuser, tiere, leute, abend, tempo * dt, dt);
     }
     /// The yards of houses that are gone go too.

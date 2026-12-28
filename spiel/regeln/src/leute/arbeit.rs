@@ -10,6 +10,8 @@ const VERGESSEN: f32 = 4.;
 /// So far before the feet a sapling is planted.
 const SPATENWEIT: f32 = 0.66;
 
+/// From so many on somebody has time for the yards.
+const VIELE: usize = 32;
 impl Welt {
     /// A day at the own workplace.
     pub(crate) fn werktag(&mut self, m: &mut Mensch, b: &Bau, p: &mut Plan) -> bool {
@@ -201,7 +203,7 @@ impl Welt {
                         let eng = self.land.baeume.iter().any(|t| abstand(t.ort, o) < 3.)
                             || self.bauten.iter().any(|h| h.drin(o, 4.))
                             || self.land.am_bach(o, 0.9)
-                            || self.an_der_kapelle(o, 3.);
+                            || self.geweiht(o, 3.);
                         (!eng && self.karte.frei(o) && self.land.pfad[crate::Land::feld(o).unwrap()] <= 0.15).then_some((o, [1., 0.]))
                     })
                 });
@@ -308,11 +310,22 @@ impl Welt {
     /// Idle hands carry, build and clear away.
     pub(super) fn bauhilfe(&mut self, m: &mut Mensch, p: &mut Plan) -> bool {
         // What was battered in the night comes first, before the next one knocks.
-        if self.flicken(m, p) || self.ausbessern(m, p) || self.wrack_plan(m, p) || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p) {
+        if self.flicken(m, p)
+            || self.ausbessern(m, p)
+            || self.wrack_plan(m, p)
+            || self.grab_plan(m, p)
+            || !self.alarm() && (6. ..18.5).contains(&self.stunde()) && self.beutel_plan(p)
+        {
             return true;
         }
         // Before a house goes, its fences and sheds are cleared.
         if self.bauten.iter().any(|b| b.abriss && b.hof_steht > 0) && self.hof_plan(m, p, None) {
+            return true;
+        }
+        // In a busy village there is always something to carry. So that fences, beds and threshing floors come to be all the same, one at a time sees to them.
+        let am_hof = |x: &Mensch| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hof(..))));
+        // Not in winter: the ground is frozen, and the stoves want their wood.
+        if self.einwohner() >= VIELE && self.jahreszeit() != 3 && !self.leute.iter().any(am_hof) && self.zufall.zahl() < 0.3 && self.hof_plan(m, p, None) {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
@@ -411,7 +424,7 @@ impl Welt {
             || self.vergessenes(m, p)
             || self.markt_plan(Ware::last, true, p)
             || self.stand_fuellen(p)
-            || self.holzruecken(m, Stamm.last(), p)
+            || !self.bau_ruht() && self.holzruecken(m, Stamm.last(), p)
             || self.bauhilfe(m, p)
             || self.schuerfer_plan(m, p)
         {
@@ -480,6 +493,13 @@ impl Welt {
         }
         // Fences and the garden bed are for idle hands, one's own yard first.
         heim.is_some() && self.hof_plan(m, p, heim) || self.hof_plan(m, p, None)
+    }
+    /// Everything lies ready at a site and nobody works there. One goes there first, the others may fetch trunks from the far wood.
+    fn bau_ruht(&self) -> bool {
+        let dran = |id: u32| self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id)));
+        self.bauten.iter().any(|b| {
+            !b.fertig() && !b.abriss && !b.art.wehr() && b.kirche.is_none() && b.fortschritt < b.deckel() && !dran(b.id) && self.erreichbar(b) && self.zu_roden(b).next().is_none()
+        })
     }
     /// Some workshop always waits for something, so two logs at the rim of the valley would lie there for ever.
     fn vergessenes(&self, m: &Mensch, p: &mut Plan) -> bool {

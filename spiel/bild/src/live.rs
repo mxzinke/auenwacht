@@ -8,6 +8,11 @@
 //!                      metres up, from exactly there, even if something stands in the way
 //!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
+//!   kirche STAGE [SHARE] [hoch] [krumm] [vogt|meister] [geruest]   the church with that many parts done (0-6); with SHARE (0-1) the
+//!                      masons are that far with the next one. The words are what was decided on the way; geruest: the scaffold of
+//!                      the part before still stands. Needs a village with a church
+//!   lagerplatz TENTS [LOAD] [CASTLE]   the camp of the first days before the gate, the castle only as far as that (0-1); without a number
+//!                      the castle stands and the camp is taken away piece by piece
 //!   leg NAME,NAME… X Z TURN [GAP] [HIGH]   lays out shapes of geraete.glb and waren.glb by name, side by side on the ground, their
 //!                      fronts towards TURN as in sicht. HIGH: on a table of this height, 0.9 is what sicht looks at; from 2 without
 //!                      the table, to see them from below. Without a name they are gone
@@ -23,6 +28,7 @@
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
+//!   licht HOUR         sun and sky of that hour, while the village goes on in its own: a night raid seen by daylight
 //!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
 //!   gewitter, schneefall, regenbogen   forward to the next one by day, as regen does
 //!   auftritt SECONDS [WIND WET SNOW NIGHT]   the painted town and the board at this moment of the long opening, held still, until the
@@ -396,6 +402,35 @@ impl Spiel {
                     }
                 }
             }
+            "kirche" => {
+                let wort = |w: &str| z.iter().any(|x| x == w);
+                let teil = z.get(2).and_then(|x| x.parse::<f32>().ok());
+                let Some(b) = self.welt.bauten.iter_mut().find(|b| b.kirche.is_some()) else {
+                    godot_print!("SPUR ERROR kirche: hier steht keine");
+                    return true;
+                };
+                b.stufe = zahl(1).clamp(0., 6.) as u8;
+                let fertig = b.stufe >= regeln::kirche::TEILE;
+                b.fortschritt = if fertig { 1. } else { teil.unwrap_or(0.) };
+                let k = b.kirche.as_mut().unwrap();
+                (k.hoch, k.krumm) = (wort("hoch"), wort("krumm"));
+                k.gesicht = wort("meister") as u8 + 2 * wort("vogt") as u8;
+                k.bezahlt = b.stufe + (teil.is_some() && !fertig) as u8;
+                (k.oben, k.hub, k.haken) = (b.fortschritt, 0., None);
+                k.geruest = wort("geruest") as u8 as f32;
+                (b.lager, b.verbaut) = Default::default();
+                for (w, n) in b.posten().into_owned() {
+                    b.verbaut[w] = (n as f32 * b.fortschritt).ceil() as u16;
+                    b.lager[w] = n - b.verbaut[w];
+                }
+            }
+            "lagerplatz" => {
+                // A camp before the gate though the castle stands: so many tents, so much of the load, the castle built so far.
+                let w = &mut self.welt;
+                let da = z.len() > 1;
+                w.bauten[0].fortschritt = if da { zahl(3).clamp(0., 1.) } else { 1. };
+                lagerplatz::stelle_probe(da.then(|| lagerplatz::probe(w, zahl(1) as usize, z.get(2).map_or(1., |_| zahl(2)))));
+            }
             "leg" => {
                 let mut n = Node3D::new_alloc();
                 self.base_mut().add_child(&n);
@@ -442,12 +477,13 @@ impl Spiel {
                     None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
                 }
             }
-            "wind" | "nebel" | "schnee" => {
+            "wind" | "nebel" | "schnee" | "licht" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
                     t.natur.zwinge(|w| match z[0].as_str() {
                         "wind" => w.wind = da.then(|| <[f32; 2]>::from(zahl(2).to_radians().sin_cos()).map(|r| r * zahl(1))),
                         "nebel" => w.nebel = da.then(|| zahl(1)),
+                        "licht" => w.stunde = da.then(|| zahl(1)),
                         _ => w.schnee = da.then(|| (zahl(1), zahl(2))),
                     })
                 });

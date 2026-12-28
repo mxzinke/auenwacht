@@ -6,8 +6,42 @@ use regeln::werk::saegt;
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Bank {
     Still,
-    Redet,
+    /// To the neighbour on the left, or to the one on the right.
+    Redet(bool),
     Trinkt,
+}
+/// By turns with the nearest neighbour: while one talks the other listens.
+fn auf_der_bank(m: &Mensch, welt: &Welt, sitzen: &[(u32, Ort)]) -> Bank {
+    if m.haltung != Haltung::Sitzen || m.wer == Wer::Kind {
+        return Bank::Still;
+    }
+    let nachbar = sitzen.iter().filter(|s| s.0 != m.id).map(|s| (regeln::abstand(s.1, m.ort), s)).filter(|s| s.0 < 1.5).min_by(|a, b| a.0.total_cmp(&b.0));
+    match nachbar {
+        Some((_, &(id, o))) if ((welt.stunde() / 0.2) as u32).is_multiple_of(2) == (m.id < id) => {
+            Bank::Redet((o[0] - m.ort[0]) * m.blick.cos() - (o[1] - m.ort[1]) * m.blick.sin() > 0.)
+        }
+        _ if abends_bier(m, welt) => Bank::Trinkt,
+        _ => Bank::Still,
+    }
+}
+/// Two in three have a mug along when the day is done.
+fn abends_bier(m: &Mensch, welt: &Welt) -> bool {
+    welt.stunde() > 17. && !m.id.is_multiple_of(3)
+}
+/// The mug comes along on the way to the drinking, and is in the hand as long as one stays there.
+pub(super) fn hat_krug(hatte: bool, m: &Mensch, u: &Umstand) -> bool {
+    use Haltung::*;
+    let trinkt = |h: &Haltung| matches!(h, Trinken | Anstossen);
+    let frei = u.art != "kind" && u.wacht == Wacht::Keine && !u.licht && m.gegner.is_none() && m.tot.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && u.last.is_none();
+    let bald = || m.plan.iter().take(4).any(|t| matches!(t, Tun::Tu(h, ..) if trinkt(h)));
+    frei && match m.haltung {
+        h if trinkt(&h) => true,
+        Sitzen => hatte || abends_bier(m, u.welt),
+        Stehen | Reden | Lachen | Zeigen | Winken | Staunen | Singen => hatte || bald(),
+        // Out of the tavern with a full one.
+        Gehen => bald() && (hatte || u.welt.bauten.iter().any(|b| b.art == Art::Taverne && regeln::abstand(b.tuer(), m.ort) < 1.5)),
+        _ => false,
+    }
 }
 /// Who stands guard, and with what.
 #[derive(Clone, Copy, PartialEq)]
@@ -15,12 +49,16 @@ pub(super) enum Wacht {
     Keine,
     Spiess,
     Bogen,
+    /// An archer with the bow on his back and both hands free.
+    Locker,
 }
 /// Everything about the moment that decides which movement it is, besides the posture.
 pub(super) struct Umstand<'a> {
     pub(super) welt: &'a Welt,
     pub(super) art: &'static str,
     pub(super) wacht: Wacht,
+    /// Has his arms with him, whatever the hands do.
+    pub(super) dienst: bool,
     /// Without a spear from the rack one takes what stands in the barn, and the lid of a barrel.
     pub(super) bauernwehr: bool,
     pub(super) bank: Bank,
@@ -50,20 +88,15 @@ impl<'a> Umstand<'a> {
         let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
         // Hurt and running home, a guard still clutches what he fought with.
         let heim = m.wund > 0 && m.haltung == Haltung::Rennen && (m.gekaempft || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm));
-        let wacht = match (welt.ist_wache(m) || heim) && !auf_dem_feld {
-            true if m.fuhre == Fuhre::Hand && m.traegt.is_none() && welt.schuetze(m) => Wacht::Bogen,
-            true if m.fuhre == Fuhre::Hand && m.traegt.is_none() => Wacht::Spiess,
-            _ => Wacht::Keine,
+        let dienst = (welt.ist_wache(m) || heim) && !auf_dem_feld;
+        let ernst = || heim || m.gegner.is_some() || welt.alarm() || m.haltung == Haltung::Schuss || uebt(m);
+        let wacht = match dienst && m.fuhre == Fuhre::Hand && m.traegt.is_none() {
+            false => Wacht::Keine,
+            true if !welt.schuetze(m) => Wacht::Spiess,
+            true if ernst() => Wacht::Bogen,
+            true => Wacht::Locker,
         };
-        let bank = if m.haltung != Haltung::Sitzen || m.wer == regeln::Wer::Kind {
-            Bank::Still
-        } else if (welt.stunde() / 0.1) as u32 / 2 % 2 == m.id % 2 && sitzen.iter().any(|s| s.0 != m.id && regeln::abstand(s.1, m.ort) < 1.5) {
-            Bank::Redet
-        } else if welt.stunde() > 17. && m.id % 3 != 0 {
-            Bank::Trinkt
-        } else {
-            Bank::Still
-        };
+        let bank = auf_der_bank(m, welt, sitzen);
         // By day the watch leaves the lantern at home. Whoever searches at night takes one.
         let sucht = welt.vorfall.as_ref().is_some_and(|v| {
             v.was == regeln::vorfall::Sache::Nachtsuche && (v.mensch == m.id || matches!(m.plan.iter().last(), Some(Tun::Tu(_, _, Wirkung::Tat(i))) if *i == v.id))
@@ -72,7 +105,7 @@ impl<'a> Umstand<'a> {
         let dunkel = nacht > 0.02;
         // Nor does a stranger find his way in the dark. Beside a wagon the lantern hangs on that.
         let sucht = sucht || kleidung::reist(m) && welt.herr_von(m).is_none() && nacht > 0.35 && m.fuhre == Fuhre::Hand && m.traegt.is_none();
-        // Nobody turns a bow into spear and lantern while walking: the watch changes them at the next halt, or when it is really dark.
+        // Nobody takes up the lantern while walking: the watch does so at the next halt, or when it is really dark.
         let laeuft = matches!(m.haltung, Haltung::Gehen | Haltung::Rennen);
         if wacht == Wacht::Keine || !laeuft || laterne.is_some_and(|l| if l { nacht <= 0. } else { nacht > 0.5 }) {
             *laterne = None;
@@ -103,6 +136,7 @@ impl<'a> Umstand<'a> {
             welt,
             art,
             wacht,
+            dienst,
             bauernwehr,
             bank,
             oben,
@@ -143,7 +177,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         haelt = "mistgabel";
     }
     // What a guard has in hand stays there while he talks, waves and points.
-    if wacht != Wacht::Keine && m.gegner.is_none() && clip.starts_with(art) {
+    if matches!(wacht, Wacht::Spiess | Wacht::Bogen) && m.gegner.is_none() && clip.starts_with(art) {
         let mit = format!("{art}_{}{}", if wacht == Wacht::Spiess { "spiess" } else { "bogen" }, &clip[art.len()..]);
         if let Some(c) = buch.clips.get(&mit) {
             haelt = if c.geraet != "spiess" {
@@ -155,6 +189,11 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             };
             clip = mit;
         }
+    }
+    if f.krug
+        && let Some((x, k)) = Some(format!("{art}_krug{}", &clip[art.len()..])).and_then(|x| buch.clips.get(&x).map(|c| (x, c)))
+    {
+        (clip, haelt) = (x, &k.geraet);
     }
     // The staff of a pilgrim comes along wherever a spear would.
     if f.tracht.kleid == "pilger" && m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && last.is_none() && !laedt {
@@ -209,7 +248,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         };
         (clip, haelt) = (format!("{art}_festfackel_{tut}"), "");
     }
-    if m.gegner.is_none() && setzling::traegt(m) {
+    if m.gegner.is_none() && (setzling::traegt(m) || crate::lagerplatz::traegt(m)) {
         clip = format!("{art}_{}", if m.tempo > 0. && !halt { "gehen_arme" } else { "halten" });
         haelt = "";
     }
@@ -303,8 +342,23 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     if m.fuhre == Fuhre::Ochse && m.haltung == Haltung::Ablegen && m.seit < 0.3 {
         haelt = "";
     }
-    if m.haltung == Haltung::Ramme && welt.rammseite(m) {
-        clip = format!("{art}_rammen_2");
+    // Lifted, carried and swung: the trunk hangs at the right hand of two of them and at the left of the others.
+    if regeln::rammzug::an_der_ramme(m) {
+        let was = match m.haltung {
+            Haltung::Ramme => "rammen",
+            Haltung::Gehen => "ramme_tragen",
+            _ => "ramme_heben",
+        };
+        clip = format!("{art}_{was}{}", if welt.rammseite(m) { "_2" } else { "" });
+        haelt = "";
+    }
+    if m.haltung == Haltung::Heben && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Leiter(_)))) {
+        clip = format!("{art}_leiter_stellen");
+        haelt = "";
+    }
+    if welt.ueber_die_krone(m).is_some() {
+        clip = format!("{art}_mauersprung");
+        haelt = "";
     }
     if let Some(t) = paarplatz {
         clip = format!("{art}_{}", t.clip);
@@ -397,12 +451,13 @@ pub(super) fn bewegung<'a>(
         // In earnest the spear and the bow come along.
         Rennen if wacht == Wacht::Spiess => "spiesslauf",
         Rennen if wacht == Wacht::Bogen => "bogenlauf",
-        Gehen if wacht == Wacht::Bogen && !licht => "bogengang",
-        Gehen if wacht != Wacht::Keine => ["wachgang_tag", "wachgang"][licht as usize],
+        Gehen if wacht == Wacht::Bogen => "bogengang",
+        Gehen if wacht == Wacht::Spiess => ["wachgang_tag", "wachgang"][licht as usize],
         Stehen if m.schlaf => "schlafhalt",
         // Between two thrusts the spear stays levelled.
-        Stehen if uebt(m) => "stoss",
+        Stehen if uebt(m) => "uebung",
         Stehen if wacht == Wacht::Bogen && !kaempft => "bogen_stehen",
+        Stehen if wacht == Wacht::Locker && !kaempft => ["bogen_wacht_tag", "bogen_wacht"][licht as usize],
         Stehen if wacht == Wacht::Spiess && !kaempft => ["wache_stehen_tag", "wache_stehen"][licht as usize],
         Schuss => "schuss",
         Gehen if paar => "kind_an_hand",
@@ -411,9 +466,10 @@ pub(super) fn bewegung<'a>(
         Erwischt => "erwischt",
         Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
         Steigen if matches!(oben, Oben::Mauert) => "stehen",
+        Steigen if matches!(oben, Oben::Leiter) => "steigen",
         Steigen => "steigen_last",
         Absteigen => "absteigen",
-        Decken if oben == Oben::Klettert => "steigen",
+        Decken if matches!(oben, Oben::Klettert | Oben::Leiter) => "steigen",
         Decken if oben == Oben::Mauert => "haemmern",
         Decken => ["decken", "decken_2"][(folge / 2) as usize % 2],
         Heben if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Eimer(_)))) => "eimer_auf",
@@ -477,6 +533,8 @@ pub(super) fn bewegung<'a>(
         Stehen if (m.traegt.is_some() || korb.is_some()) && m.fuhre == Fuhre::Hand => "halten",
         Stehen => ["stehen", "stehen_2"][zwei as usize],
         Lachen if m.guss && m.eimer => "lachen_eimer",
+        // Whoever cannot stop has to get his breath back between two fits.
+        Lachen if m.seit % 2.9 > 1.95 => ["stehen", "stehen_2"][zwei as usize],
         Lachen => "lachen",
         Zeigen => "zeigen",
         // Only a hat with a brim is lifted.
@@ -518,7 +576,8 @@ pub(super) fn bewegung<'a>(
         Kneten if werk == Some(Art::Backstube) && formt(m).is_some() => "formen",
         Kneten => "kneten",
         // On the bench one looks, drinks at the end of the day, or tells the neighbour.
-        Sitzen if bank == Bank::Redet => "sitzen_reden",
+        Sitzen if bank == Bank::Redet(true) => "sitzen_reden",
+        Sitzen if bank == Bank::Redet(false) => "sitzen_reden_2",
         Sitzen if bank == Bank::Trinkt => "sitzen_trinken",
         Sitzen => "sitzen",
         Essen => "essen",
@@ -559,6 +618,7 @@ pub(super) fn bewegung<'a>(
         Abfuellen => "absacken",
         Brechen => "brechen",
         Haspeln => "haspeln",
+        Laeuten => "laeuten",
         Dreschen => "dreschen",
         Gabeln => "gabeln",
         Weben => "weben",

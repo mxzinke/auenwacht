@@ -350,9 +350,9 @@ class Figur:
                     elif nur == "hut" and tracht["hut"] == "helm":
                         # A collar of mail over the shoulders, if any; the helmet itself comes below.
                         k = (t == nummer_von("gambeson" if art == "mann" else "tunic")) & (schnitt[auswahl, 1].max(axis=1) > KRAGEN[art]) & (tracht["eisen"] == "helm")
-                        unter = schnitt[:, 1] < KRAGEN[art]
                         p = p + normal * 0.0065
-                        p[unter, 1] = KRAGEN[art] / 2
+                        if tracht["eisen"] == "helm":
+                            p = ruestung.kante(p, auswahl[k], KRAGEN[art] / 2)
                     elif nur == "hut":
                         k = t == nummer_von(tracht["hut"])
                     else:
@@ -447,18 +447,20 @@ class Figur:
                         dazu(neu, nn, dreiecke, was, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(neu), 1)), np.tile([1.0, 0, 0, 0], (len(neu), 1)))
                 if tracht.get("kette") and art == "mann" and stufe < 2:
                     unten = auswahl[(teil[auswahl[:, 0]] == nummer_von("gambeson")) & (schnitt[auswahl, 1].mean(axis=1) < 0.7)]
-                    von, neu, dreiecke = ruestung.saum(p, unten)
+                    von, neu, dreiecke = ruestung.saum(p, normal, unten)
                     dazu(neu, normal[von], dreiecke, ruestung.KETTE, gelenk[von], w[von])
+                # What hangs on an arm goes with it, up into the armpit.
+                am_arm = {s: (np.isin(gelenk, range(a, a + 6)) * w).sum(axis=1) for s, a in ((1, 8), (-1, 15))}
                 if nur == "rang":
                     stoff = index[teil[index[:, 0]] == nummer_von("gambeson" if art == "mann" else "tunic")]
                     for seite, (a, b_) in ((1, (8, 9)), (-1, (15, 16))):
-                        arm = stoff[(p[stoff, 0] * seite).min(axis=1) > (0.098 if art == "mann" else 0.08)]
+                        arm = stoff[am_arm[seite][stoff].mean(axis=1) > 0.5]
                         for von, neu, dreiecke in ruestung.streifen(p, normal, arm, alt[a], alt[b_]):
                             dazu(neu, normal[von], dreiecke, ruestung.STREIFEN, gelenk[von], w[von])
                 if nur == "verband":
                     # The left arm.
                     aermel = index[teil[index[:, 0]] == nummer_von("gambeson" if art == "mann" else "tunic")]
-                    aermel = aermel[p[aermel, 0].min(axis=1) > (0.098 if art == "mann" else 0.08)]
+                    aermel = aermel[am_arm[1][aermel].mean(axis=1) > 0.5]
                     for von, neu, dreiecke in ruestung.streifen(p, normal, aermel, alt[8], alt[9], ruestung.BINDE_ORT):
                         dazu(neu, normal[von], dreiecke, ruestung.BINDE, gelenk[von], w[von])
                 ids, index = np.unique(auswahl.ravel(), return_inverse=True)
@@ -475,7 +477,8 @@ class Figur:
                 if art == "mann":
                     # Let the padded hem follow the leading thigh in a lunge.
                     rock = np.isin(teil[ids], [22, 23, 20, ruestung.KETTE]) & (pos[:, 1] < 0.955)
-                    unten = np.clip((0.955 - pos[rock, 1]) / 0.205, 0, 1)
+                    # The mail swings with the cloth it hangs under.
+                    unten = np.clip((0.955 - pos[rock, 1] - 2 * ruestung.SAUM * (teil[ids[rock]] == ruestung.KETTE)) / 0.205, 0, 1)
                     gewichte = w[ids[rock]]
                     gewichte *= 1 - 0.91 * unten[:, None] * (j[rock] == 1)
                     w[ids[rock]] = gewichte / gewichte.sum(axis=1, keepdims=True)
