@@ -7,6 +7,8 @@ uniform sampler2D lichtkarte : filter_linear,repeat_disable;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
 uniform sampler2D erde : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D wiese : source_color,filter_linear_mipmap_anisotropic,repeat_enable;
+// How round the mounds take the light; the ploughed field is all ridges and clods.
+uniform float erdrund=.25;
 // Growth, how much is cut, how much is dug.
 instance uniform vec3 stand=vec3(1.,0.,1.);
 varying float fenster;
@@ -31,7 +33,8 @@ void vertex(){
         COLOR.rgb*=.86+.26*wurf;
     }
     VERTEX=fuss+p;
-    VERTEX.y-=schnee*.05;
+    // The cover lies as high on the ridges of the field as between them.
+    if (erdrund<.5) VERTEX.y-=schnee*.05;
     ort=VERTEX;
     fenster=tageslicht<1. ? textureLod(lichtkarte,VERTEX.xz/256.+.5,0.).r : 0.;
     COLOR.rgb*=wolkenschatten(fuss.xz)*(1.-.22*nass);
@@ -52,15 +55,15 @@ void fragment(){
         c*=f*f*vec3(1.1,1.15,1.35)+f*vec3(.30,.40,.32);
     } else {
         // The same crumbly soil and the same rime as on the ground around it, or it lies there like a lid.
-        vec4 krume=texture(erde,ort.xz*.47);
+        vec4 krume=texture(erde,(ort.xz+ort.y*vec2(1.1,.8))*.47);
         vec4 fleck=texture(feld,ort.xz*.061);
-        c*=(.55+.95*krume.a)*(.8+.4*fleck.g);
+        c*=(.55+.95*krume.a)*(.8+.4*fleck.g)*(.30+1.55*krume.g);
         float halme=texture(wiese,ort.xz*.148).a;
         weiss=.8*smoothstep(.36,.80,schnee*.80+(halme-.45)*1.05+(krume.a-.5)*.4+(fleck.g-.5)*.45);
-        weiss=mix(weiss,1.,smoothstep(.62,.97,schnee));
+        weiss=mix(weiss,1.,smoothstep(.62,.97,schnee))*step(.001,schnee);
         // It crumbles away into the ground, no rim.
         ALPHA=1.-smoothstep(.62,.98,UV.x+(krume.a-.5)*.9+(halme-.5)*.5);
-        rund=.25;
+        rund=erdrund;
     }
     // The sheet is wider than the leaf painted on it.
     BLATTRAND(.38,.26,UV*vec2(textureSize(blatt,0)))

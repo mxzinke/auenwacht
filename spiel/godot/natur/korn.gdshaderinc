@@ -4,11 +4,12 @@
 global uniform mat4 gaenger;
 global uniform mat4 gaenger2;
 uniform float reicht=34.;
-// Height, ripeness, metres of the reapers' way that are cut, and that are dug over.
+// Height, ripeness, metres of the reapers' way that are cut, and of the spade's way that are dug over. INSTANCE_CUSTOM.x and .w: where on
+// these two ways a tuft stands.
 instance uniform vec4 stand=vec4(1.,1.,-2.,-4.);
 
 float hochgewachsen(float wurf){
-    return stand.x<.004 ? 0. : (.10+.90*stand.x)*(.90+.20*wurf);
+    return (.10*smoothstep(.002,.02,stand.x+.006*wurf-.006)+.90*stand.x)*(.90+.20*wurf);
 }
 // Gusts run over the field as broad waves: x how far it bows, y whether it shines or stands dark.
 vec2 wogt(vec2 p,float wurf){

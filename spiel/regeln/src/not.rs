@@ -1,5 +1,5 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
-use crate::bauen::{Art::*, Bau, Betrieb};
+use crate::bauen::{Art::*, Bau, Betrieb, FURCHE, SPATEN, UMGEGRABEN};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Stelle, Tod, Was};
 use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -24,6 +24,8 @@ fn schurlang(tag: u32) -> f32 {
         n => (0.08 * n as f32).min(0.95),
     }
 }
+/// How long the spade stays in one place, four times a round.
+pub const GRABT: f32 = 7.2;
 /// The hours at which strangers arrive; small villages see them twice a day.
 pub const ANKUNFT: [u32; 2] = [8, 15];
 /// From this need on they fall ill, pack, leave; from the last on they die.
@@ -768,10 +770,10 @@ impl Welt {
             }
             self.ertrag(m, id, w, 1);
         } else if b.art == Acker && j < 2 {
-            b.wuchs = (b.wuchs + if b.wuchs < 0.25 { 0.05 } else { 0.015 }).min(1.);
+            b.wuchs = (b.wuchs + if b.wuchs < 0.25 { SPATEN } else { 0.015 }).min(1.);
             b.umgraben();
         } else if b.art == Acker {
-            b.wuchs = (b.wuchs + 0.05).min(0.3);
+            b.wuchs = (b.wuchs + SPATEN).min(0.3);
             b.umgraben();
         } else {
             b.wuchs = (b.wuchs + 0.005).min(0.95);
@@ -887,6 +889,24 @@ impl Welt {
         if b.art == Weide && b.an.and_then(|id| self.bau(id)).filter(|h| h.fertig()).is_some_and(|h| self.heu_bringen(m, h, p)) {
             return true;
         }
+        if b.art == Acker && b.wuchs < 0.25 {
+            // Up one half of the field and down the other: first the spade, then the same way with the seed. All together as long as
+            // one spot of weeding takes.
+            let (was, von, bis) = if b.wuchs < UMGEGRABEN {
+                let (von, bis) = b.umbruch();
+                (Haltung::Graben, von, bis)
+            } else {
+                let bis = |w: f32| FURCHE * ((w - UMGEGRABEN) / (0.25 - UMGEGRABEN)).min(1.);
+                (Haltung::Saeen, bis(b.wuchs), bis(b.wuchs + SPATEN))
+            };
+            for k in 1..=4 {
+                let (o, blick) = b.furche(von + (bis - von) * (k as f32 - 0.5) / 4.);
+                p.push_back(Tun::Geh(o));
+                p.push_back(Tun::Schau([o[0] + blick.sin(), o[1] + blick.cos()]));
+                p.push_back(Tun::Tu(was, GRABT, if k == 4 { Wirkung::Feld(b.id) } else { Wirkung::Nichts }));
+            }
+            return true;
+        }
         let mass = b.art.plan().mass;
         if b.art == Weide && b.reif == 0 {
             // From sheep to sheep: a look at each, a call, a handful of something good.
@@ -911,12 +931,7 @@ impl Welt {
         if b.reif > 0 {
             p.push_back(Tun::Tu(Haltung::Jaeten, 26., Wirkung::Feld(id)));
         } else if b.art == Acker {
-            let was = match b.wuchs {
-                w if w < 0.12 => Haltung::Graben,
-                w if w < 0.25 => Haltung::Saeen,
-                _ => Haltung::Jaeten,
-            };
-            p.push_back(Tun::Tu(was, 38., Wirkung::Feld(id)));
+            p.push_back(Tun::Tu(Haltung::Jaeten, 38., Wirkung::Feld(id)));
         } else {
             p.push_back(Tun::Tu(Haltung::Stehen, 30., Wirkung::Feld(id)));
         }

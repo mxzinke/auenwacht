@@ -14,6 +14,8 @@ use godot::{
 use regeln::{Bau, Land, Welt, Zufall};
 use std::f32::consts::TAU;
 
+/// Between two rows, and so between two furrows.
+pub const REIHE: f32 = 0.72;
 const NAH: f32 = 46.;
 const FERN: f32 = 260.;
 /// From where to where each form shows, and which rows it fills.
@@ -36,7 +38,7 @@ pub struct Beete {
     /// Seconds not yet grown.
     offen: f32,
 }
-const ERDE: Color = Color::from_rgba(0.115, 0.072, 0.040, 0.);
+pub const ERDE: Color = Color::from_rgba(0.115, 0.072, 0.040, 0.);
 
 /// Alpha tells the plant from the mound it stands on, UV.x how far out in the mound a point lies.
 fn huegel(n: &mut Netz, ecken: usize) {
@@ -160,7 +162,7 @@ fn pflanzen(b: &Bau) -> Vec<[f32; 2]> {
             let j = if i % 2 == 0 { j } else { 9 - j };
             let q = b.garten([0., 0.]);
             let (s, c) = b.dreh.sin_cos();
-            let (x, y) = (i as f32 * 0.72 + z.zwischen(-0.04, 0.04), (j as f32 - 4.5) * 0.60 + z.zwischen(-0.07, 0.07));
+            let (x, y) = (i as f32 * REIHE + z.zwischen(-0.04, 0.04), (j as f32 - 4.5) * 0.60 + z.zwischen(-0.07, 0.07));
             v.push([q[0] + x * c + y * s, q[1] - x * s + y * c]);
         }
     }
@@ -233,6 +235,9 @@ impl Beete {
         }
         let kacheln = pflanzen(b).iter().fold(0, |bits, p| bits | Aenderung::kachel(*p));
         Beet { id: b.id, ort: b.ort, knoten, sorten, ist, kacheln }
+    }
+    pub fn sofort(&mut self) {
+        self.alle.drain(..).for_each(|mut x| x.knoten.iter_mut().for_each(|k| k.queue_free()));
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {
         let anfang = self.alle.is_empty();

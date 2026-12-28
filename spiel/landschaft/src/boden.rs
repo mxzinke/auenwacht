@@ -828,7 +828,9 @@ fn grundriss(mut d: Vec<u8>, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche])
                 let rille = if beet > 0 {
                     // Which part of the furrow, not how high it is: at less than three points a furrow the blend between
                     // them would draw waves across the field. The shader finds the furrow again from the points around.
-                    ((a / 0.65).rem_euclid(1.) * 255.) as u8
+                    // The rows of the corn and of the garden stand on the ridges.
+                    let furche = if f.art == Belag::Acker { a / crate::korn::REIHE + 0.5 } else { a / crate::beet::REIHE };
+                    (furche.rem_euclid(1.) * 255.) as u8
                 } else if matches!(f.art, Belag::Hof | Belag::Burghof | Belag::Gasse | Belag::Saum) {
                     ((1. - abstand.abs() * 1.62) * 168.) as u8
                 } else {
