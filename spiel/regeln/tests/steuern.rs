@@ -398,3 +398,16 @@ fn eine_sperre_gilt_auch_auf_dem_letzten_meter() {
     w.bilanz().unwrap();
     w.geldbilanz().unwrap();
 }
+
+#[test]
+fn eine_sperre_gilt_nur_bis_zur_freigabe() {
+    let mut w = Welt::neu(2);
+    hinein(&mut w, Ware::Bretter, 50);
+    w.haushalten();
+    let vorher = w.kerbe_gilt(Ware::Bretter).unwrap();
+    assert!(vorher < w.bestand(Ware::Bretter));
+    w.befehl(Befehl::Sperre(Ware::Bretter, true)).unwrap();
+    assert_eq!(w.kerbe_gilt(Ware::Bretter), None);
+    w.befehl(Befehl::Sperre(Ware::Bretter, false)).unwrap();
+    assert_eq!(w.kerbe_gilt(Ware::Bretter), Some(vorher));
+}

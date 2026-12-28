@@ -288,6 +288,8 @@ impl Welt {
                 self.steuer.gesperrt[w as usize] = ja;
                 if ja {
                     self.kerben[w as usize] = None;
+                } else if !self.steuer.von_hand {
+                    self.verkaufsgrenze(w);
                 }
             }
             Befehl::Anlass(id, k) => {

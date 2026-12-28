@@ -42,13 +42,16 @@ impl Welt {
         let holz = self.feuer_reicht() < FEUER || self.jahresgang() > 0.375 && self.holz_fehlt() > -h;
         self.steuer.knapp = [essen < SPEISE[kalt], holz];
         for w in Ware::ALLE {
-            // Nobody sells what his people are doing without.
-            let spart = self.ration() != crate::winterlage::Ration::Voll && (w.essbar() || matches!(w, Korn | Mehl));
-            let k = if spart || self.steuer.gesperrt[w as usize] { None } else { self.eigenbedarf(w) };
-            self.kerben[w as usize] = k;
-            self.billig[w as usize] = k.is_some_and(|k| self.bestand(w) > k as u32 + HAUFEN);
+            self.verkaufsgrenze(w);
         }
         self.zettel_schreiben(essen, kalt);
+    }
+    pub(crate) fn verkaufsgrenze(&mut self, w: Ware) {
+        // Nobody sells what his people are doing without.
+        let spart = self.ration() != crate::winterlage::Ration::Voll && (w.essbar() || matches!(w, Korn | Mehl));
+        let k = if spart || self.steuer.gesperrt[w as usize] { None } else { self.eigenbedarf(w) };
+        self.kerben[w as usize] = k;
+        self.billig[w as usize] = k.is_some_and(|k| self.bestand(w) > k as u32 + HAUFEN);
     }
     /// So much of it stays here whatever a dealer pays. None if it is nothing one sells.
     fn eigenbedarf(&self, w: Ware) -> Option<u16> {
