@@ -61,7 +61,7 @@ impl Welt {
                         .any(|v| v.was == Vertragsart::Frieden && (v.a == Seite::Herr(nr) || v.b == Seite::Herr(nr)) && (v.a == Seite::Wir || v.b == Seite::Wir))
             }
             Angebot::Bund => !self.herrschaften.verbuendet(Seite::Wir, Seite::Herr(nr)),
-            Angebot::Heirat(t) => t >= 0 && self.herrschaft(nr).is_some_and(|h| h.heiratsfaehig().is_some()),
+            Angebot::Heirat(_) => false, // Only old saves still carry such a letter.
         };
         if !sinnvoll || self.herrschaften.boten.iter().any(|b| b.von == Seite::Wir && b.an == Seite::Herr(nr)) || self.bote_waehlen().is_none() {
             return Err(Nein::Gesperrt);
@@ -367,9 +367,6 @@ impl Welt {
         // Whoever likes to threaten does so as long as it could be true.
         if bindung == 0. && h.wesen.kriegsart == Kriegsart::Droher && gunst < 2. && tag > 4 && wert > -12. && self.taler >= 20 && !self.herrschaften.friedlich {
             return Some(Angebot::Tribut((self.taler / 6).clamp(8, 40)));
-        }
-        if gunst > 3.5 && h.heiratsfaehig().is_some() && !self.herrschaften.ehen.contains(&nr) {
-            return Some(Angebot::Heirat((h.buch.taler * 0.3).clamp(10., 80.) as i32));
         }
         if gunst > 2.5 && !bund && self.bedenkt(nr, Seite::Wir, Angebot::Bund) > 0. {
             return Some(Angebot::Bund);

@@ -229,7 +229,7 @@ impl Welt {
         }
     }
     /// A child of theirs moves in with the other house. From then on both are family, and if nobody else is left they inherit.
-    fn heiraten(&mut self, von: Seite, an: Seite, mitgift: i32) {
+    pub(super) fn heiraten(&mut self, von: Seite, an: Seite, mitgift: i32) {
         // Whose child it is: that of the lord who offers it, or of the one we have asked.
         let (kind, wohin) = if let Seite::Herr(n) = von {
             (n, an)
@@ -238,11 +238,18 @@ impl Welt {
         } else {
             return;
         };
-        let Some(k) = self.herrschaft(kind).and_then(|h| h.heiratsfaehig()) else { return };
-        self.herrschaften.liste[kind as usize].haus.kinder[k].vergeben = Some(wohin);
+        if wohin == Seite::Wir && (self.hochzeiten_frei() == 0 || self.herrschaften.ehen.contains(&kind)) {
+            return;
+        }
+        if let Some(k) = self.herrschaft(kind).and_then(|h| h.heiratsfaehig()) {
+            self.herrschaften.liste[kind as usize].haus.kinder[k].vergeben = Some(wohin);
+        } else if wohin != Seite::Wir {
+            return;
+        }
         self.kasse_von(von, -mitgift);
         self.kasse_von(an, mitgift);
-        if wohin == Seite::Wir && !self.herrschaften.ehen.contains(&kind) {
+        if wohin == Seite::Wir {
+            self.feste_feiern(crate::fest::Anlass::Hochzeit);
             self.herrschaften.ehen.push(kind);
         }
         self.tat_merken(kind, wohin, Tat::Heirat, 1.);

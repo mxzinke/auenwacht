@@ -13,6 +13,7 @@ pub mod gedaechtnis;
 mod haus;
 mod heerweg;
 mod hirn;
+pub mod hochzeit;
 pub mod krieg;
 mod nachbar;
 pub mod platz;

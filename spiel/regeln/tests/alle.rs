@@ -19,6 +19,7 @@ mod eroberung;
 mod fehde;
 mod fest;
 mod folgt;
+mod frieden;
 mod gasthaus;
 mod gedaechtnis;
 mod gedraenge;

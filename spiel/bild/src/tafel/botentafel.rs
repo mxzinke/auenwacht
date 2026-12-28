@@ -161,8 +161,6 @@ impl Werk {
             dazu("grund", "sicher", "Frieden anbieten.", Angebot::Frieden(0), reicht(welt, nr, &[0, 10, 20, 40], Angebot::Frieden));
         }
         dazu("grund", "wort", "Ein Bündnis anbieten. Dann helfen wir einander, wenn jemand angreift.", Angebot::Bund, reicht(welt, nr, &[0], |_| Angebot::Bund));
-        let wort = "Um eine Hochzeit bitten. Unsere Häuser werden eine Familie, und ohne andere Erben bekommen wir einmal ihr Land.";
-        dazu("grund", "fest", wort, Angebot::Heirat(0), reicht(welt, nr, &[0, 20, 40, 80], Angebot::Heirat));
         // One threatens only whom it might impress.
         dazu("grund", "angst", "Abgaben fordern, ein Jahr lang.", Angebot::Tribut(10), reicht(welt, nr, &[10], Angebot::Tribut).filter(|x| x.1 > -6.));
         (z.get_child_count() > 0).then_some(z)
