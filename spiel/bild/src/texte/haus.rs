@@ -214,8 +214,12 @@ pub fn kein_anbau(a: Art, an: Art) -> String {
 }
 /// How a site gets on, in the words of the steward: what is really the matter there, and not twice the same.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
-    // The church takes years: about her only when asked.
-    let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && art.map_or(b.kirche.is_none(), |a| a == b.art))?;
+    // The church takes years: about her only when asked. Of two of a kind the newest is meant, the camera goes there too.
+    let mut offen = welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe());
+    let b = match art {
+        Some(a) => offen.rfind(|b| b.art == a),
+        None => offen.find(|b| b.kirche.is_none()),
+    }?;
     let n = b.art.name();
     // Each site has its say once a day, and the next one hears the next version.
     let tag = (b.id as u64) << 32 | welt.tag() as u64;
@@ -223,7 +227,9 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
     let (w, k) = fehlt.unwrap_or((Ware::Stamm, 0));
     let nacht = !welt.arbeitszeit();
     let axt = welt.bauten.iter().any(|b| b.art == Art::Holzfaeller && b.fertig());
-    let t = if fehlt.is_some() && w == Ware::Stamm && !axt && welt.gezaehlt(w)[0] == 0 {
+    // The last load on somebody's shoulder is in no store any more, but it comes.
+    let leer = fehlt.is_some() && welt.gezaehlt(w)[0] == 0 && welt.kommt(b.id, w) == 0;
+    let t = if leer && w == Ware::Stamm && !axt {
         reihum(
             7,
             tag,
@@ -232,7 +238,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
                 "{n}: Zum Bauen brauchen wir noch {m}. Ohne Holzfäller geht’s langsam mit der alten Axt.",
             ],
         )
-    } else if fehlt.is_some() && welt.gezaehlt(w)[0] == 0 {
+    } else if leer {
         reihum(
             0,
             tag,
