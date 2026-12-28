@@ -159,12 +159,19 @@ impl crate::Art {
 }
 /// Half the garden of a house, along the wall and away from it.
 pub const BEET: [f32; 2] = [2.1, 3.3];
+/// Where the bees stand in it: from its middle away from the house, and behind.
+const KORB: [f32; 2] = [1.3, 0.8 - BEET[1]];
 /// The square where everybody passes.
 pub const PLATZ: Ort = [-1., -5.];
 
 impl Bau {
     pub fn hat_garten(&self) -> bool {
         self.art == Wohnhaus && !self.gartenlos
+    }
+    /// One garden in four keeps bees, in the corner behind the house and away from it.
+    pub fn bienenbank(&self) -> Option<Ort> {
+        let (l, m) = (if self.saat % 2 == 0 { 1. } else { -1. }, self.art.plan().mass);
+        (self.hat_garten() && self.saat / 7 % 4 == 3).then(|| self.welt([l * (m[0] / 2. + 2.6 + KORB[0]), KORB[1]]))
     }
     /// Is a point in the garden of this house?
     pub fn im_garten(&self, p: Ort, rand: f32) -> bool {
@@ -319,7 +326,7 @@ impl Welt {
                     // At a corner behind the house, off the windows: here or there, wherever there is room.
                     0 | 2 => [l, -l].into_iter().for_each(|l| her(Huehnerstall, l * (w + 0.2), -t - 1.9, std::f32::consts::PI)),
                     1 => her(Waescheleine, 0., -t - 1.6, 0.),
-                    _ => her(Bienenkorb, g - l * 1.3, -BEET[1] + 0.8, 0.),
+                    _ => her(Bienenkorb, g - l * KORB[0], KORB[1], 0.),
                 }
                 if b.id % 5 == 1 {
                     her(Hundehuette, l * (w + 0.9), t - 0.9, l * QUER);

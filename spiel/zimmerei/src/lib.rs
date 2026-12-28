@@ -911,8 +911,8 @@ mod tests {
                 }
                 vorher = b.hoehe;
                 let zahl = |netze: &[Netz]| netze.iter().map(|n| n.index.len() / 3).sum::<usize>();
-                // The openings behind doors and windows cost about 1500 of them, the paved and planted yard about 6000.
-                assert!(zahl(&b.nah) <= 125000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
+                // The openings behind doors and windows cost about 1500 of them, the paved yard with its herbs about 7500.
+                assert!(zahl(&b.nah) <= 126000 && 5 * zahl(&b.fern) <= zahl(&b.nah), "{stufe} {} {}", zahl(&b.nah), zahl(&b.fern));
                 for lod in [&b.nah, &b.fern] {
                     pruefe_teile(lod);
                     assert!(lod.iter().flat_map(|n| &n.folge).any(|&f| f == 1.));
