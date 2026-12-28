@@ -151,6 +151,26 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 
 *Heute im Spiel:* Handel, Landkauf, Kampf, Tribut und Eroberung gibt es, dazu Heiraten mit Kindern der Nachbarn. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
 
+### Truppen führen
+
+Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber nur mit der Maus.
+
+| Was du willst | So geht es |
+|---|---|
+| **Auswählen** | Klick auf die Truppe oder ihre Karte, Rahmen ziehen, Doppelklick nimmt alle derselben Art im Bild, ein Knopf nimmt alle |
+| **Schicken** | Rechtsklick. Mit gehaltener rechter Taste ziehst du eine Linie, dort stellen sie sich auf und schauen nach vorn |
+| **Haltung** | *Stehen bleiben:* verlässt den Platz nicht, wehrt sich aber. *Verteidigen:* geht nahen Feinden ein Stück entgegen und kommt zurück. *Angreifen:* sucht und verfolgt Feinde |
+| **Aufstellung** | *Reihe* gegen Fußvolk, *dichter Block* gegen einen Sturm, *locker* gegen Pfeile |
+| **Mauern besetzen** | Rechtsklick auf Turm, Tor oder Mauer, die Truppe steigt hinauf. Bogenschützen sehen und schießen von dort weiter |
+| **Patrouille** | Knopf, dann zwei oder mehr Punkte anklicken |
+| **Rückzug** | ein Knopf, sie lösen sich geordnet und laufen heim |
+
+- **Sie gehorchen sofort und sichtbar.** Bei jedem Befehl hebt jemand den Speer, ein Zeichen am Boden zeigt Ziel und Aufstellung.
+- **Der Mut bleibt.** Wer schlecht gelaunt, umzingelt oder in Unterzahl ist, läuft irgendwann weg. Eine gute Aufstellung und Beliebtheit halten sie zusammen.
+- **Vorher weiß man, woran man ist:** Beim Zeigen auf einen Gegner steht, wie es wohl ausgeht.
+
+*Heute im Spiel:* Auswählen mit Klick und Rahmen, Ziele mit der rechten Taste, Mut, Flucht und die Aussicht gibt es. Haltung, Aufstellung, Linie, Patrouille und das Besetzen der Mauern fehlen.
+
 ## 7. Die ersten drei Minuten
 
 Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich dafür, und da draußen gibt es noch andere.**
@@ -209,15 +229,16 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 ## 11. Reihenfolge beim Umbau
 
 1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Kleine Mängel drücken nur noch leise
-2. Erlasse, dazu streng oder gütig
-3. Streits und Vergehen mit sichtbaren und späteren Folgen, Dorfchronik
-4. Die ersten drei Minuten, alle Gebäude in der Leiste
-5. Heiraten, und die Wege Bauen und Handeln bringen Land, Turnier
-6. Unbekannte Gebiete erkunden, Haken je Gebiet, Eigenheiten der Gegner
-7. Bewohner steigen auf, farbige Karte
-8. List mit Geheimnissen, danach Glaube
-9. Sprecher je Dorf
-10. Die Karte wächst weiter
+2. Truppen führen: erst Haltung, Aufstellung und Auswahl, dann Mauern und Patrouille
+3. Erlasse, dazu streng oder gütig
+4. Streits und Vergehen mit sichtbaren und späteren Folgen, Dorfchronik
+5. Die ersten drei Minuten, alle Gebäude in der Leiste
+6. Heiraten, und die Wege Bauen und Handeln bringen Land, Turnier
+7. Unbekannte Gebiete erkunden, Haken je Gebiet, Eigenheiten der Gegner
+8. Bewohner steigen auf, farbige Karte
+9. List mit Geheimnissen, danach Glaube
+10. Sprecher je Dorf
+11. Die Karte wächst weiter
 
 Die Zeichen werden nebenher vereinheitlicht. Nicht geplant sind ein großer Forschungsbaum und lange Warenketten.
 
