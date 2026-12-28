@@ -1,4 +1,4 @@
-//! Paints shapes without Godot, to judge their outline: cargo run --example ansicht -- fremd [SEED …]. Writes ansicht.png.
+//! Paints shapes without Godot, to judge their outline: cargo run --example ansicht -- fremd [SEED …]. Writes ansicht.png, or one picture for every plan.
 //! Flat light, one colour for each cloth and stone. What counts is what stands where.
 mod png;
 use zimmerei::*;
@@ -76,27 +76,69 @@ fn ansicht(b: &Bau, fern: bool, dreh: f32, neig: f32, weit: f32, hoch: f32) -> V
     }
     aus
 }
+/// Every shape in a column of its own: from the front, from behind and above, and as it looks from afar.
+fn bogen(name: &str, bauten: &[Bau], weit: f32) -> std::io::Result<()> {
+    let (b, h) = (bauten.len() * SEITE, 3 * SEITE);
+    let mut alles = vec![0u8; b * h * 4];
+    let blicke = [(false, 0.5, 0.45), (false, 2.6, 0.7), (true, 0.5, 0.45)];
+    let bilder: Vec<Vec<u8>> = std::thread::scope(|s| {
+        let v: Vec<_> = bauten.iter().flat_map(|b| blicke.map(|(fern, dreh, neig)| s.spawn(move || ansicht(b, fern, dreh, neig, weit, 0.)))).collect();
+        v.into_iter().map(|f| f.join().unwrap()).collect()
+    });
+    for (k, bild) in bilder.iter().enumerate() {
+        for y in 0..SEITE {
+            let ab = ((k % 3 * SEITE + y) * b + k / 3 * SEITE) * 4;
+            alles[ab..ab + SEITE * 4].copy_from_slice(&bild[y * SEITE * 4..(y + 1) * SEITE * 4]);
+        }
+    }
+    for (i, bau) in bauten.iter().enumerate() {
+        let ecken = |v: &[Netz]| v.iter().map(|n| n.index.len() / 3).sum::<usize>();
+        println!(
+            "{name} {i}: nah {} fern {} Dreiecke, {} und {} Netze, {:.1} m hoch, Lichter {}",
+            ecken(&bau.nah),
+            ecken(&bau.fern),
+            bau.nah.len(),
+            bau.fern.len(),
+            bau.hoehe,
+            bau.lichter.len()
+        );
+    }
+    std::fs::write(name, png::png(b, h, &alles))
+}
 fn main() -> std::io::Result<()> {
     let art = std::env::args().nth(1).unwrap_or_default();
     let zahlen: Vec<u64> = std::env::args().skip(2).filter_map(|a| a.parse().ok()).collect();
-    let bauten: Vec<Bau> = match art.as_str() {
-        "burg" => (0..5).map(|s| burg_stufe(s, 0)).collect(),
-        "haus" => (0..8).map(|s| baue(Art::Wohnhaus, s)).collect(),
-        _ => zahlen.iter().map(|&s| baue(Art::Wohnhaus, s)).collect(),
-    };
-    let weit = if art == "haus" { 17. } else { 38. };
-    let (b, h) = (bauten.len() * SEITE, 3 * SEITE);
-    let mut alles = vec![0u8; b * h * 4];
-    for (i, bau) in bauten.iter().enumerate() {
-        let ecken = |v: &[Netz]| v.iter().map(|n| n.index.len() / 3).sum::<usize>();
-        println!("{i}: nah {} fern {} Dreiecke, {:.1} m hoch, Lichter {}", ecken(&bau.nah), ecken(&bau.fern), bau.hoehe, bau.lichter.len());
-        for (j, (fern, dreh, neig)) in [(false, 0.5, 0.45), (false, 2.6, 0.7), (true, 0.5, 0.45)].into_iter().enumerate() {
-            let bild = ansicht(bau, fern, dreh, neig, weit, 0.);
-            for y in 0..SEITE {
-                let ab = ((j * SEITE + y) * b + i * SEITE) * 4;
-                alles[ab..ab + SEITE * 4].copy_from_slice(&bild[y * SEITE * 4..(y + 1) * SEITE * 4]);
-            }
+    match art.as_str() {
+        "burg" => bogen("ansicht.png", &(0..5).map(|s| burg_stufe(s, 0)).collect::<Vec<_>>(), 38.),
+        "haus" => bogen("ansicht.png", &(0..8).map(|s| baue(Art::Wohnhaus, s)).collect::<Vec<_>>(), 17.),
+        // Every plan in all its stages, one picture each. The number is the seed.
+        "fremd" => {
+            let saat = zahlen.first().copied().unwrap_or(0);
+            let gemuet = [Gemuet::Ruhig, Gemuet::Wehrhaft, Gemuet::Prunk];
+            std::thread::scope(|s| {
+                let v: Vec<_> = (0u64..)
+                    .zip(Burgplan::ALLE)
+                    .map(|(i, (name, plan))| {
+                        s.spawn(move || {
+                            let saat = saat + i;
+                            let burg = |stufe| {
+                                Fremdburg { plan, stufe, saat, strich: (saat % 10) as u8, gemuet: gemuet[saat as usize % 3], tuch: (saat % 6) as u8, fahne: 0, behang: 1 }.baue()
+                            };
+                            bogen(&format!("ansicht-{name}.png"), &[0, 1, 2, 3].map(burg), 38.)
+                        })
+                    })
+                    .collect();
+                v.into_iter().try_for_each(|f| f.join().unwrap())
+            })
         }
+        // Two houses in each of the ten landscapes.
+        "dorf" => {
+            let reihe = |ab: u8| (ab..ab + 5).flat_map(|s| [baue_dort(Art::Wohnhaus, s as u64, s), baue_dort(Art::Wohnhaus, s as u64 + 3, s)]).collect::<Vec<_>>();
+            std::thread::scope(|s| {
+                let v = [(0, "ansicht-dorf0.png"), (5, "ansicht-dorf1.png")].map(|(ab, name)| s.spawn(move || bogen(name, &reihe(ab), 17.)));
+                v.into_iter().try_for_each(|f| f.join().unwrap())
+            })
+        }
+        _ => bogen("ansicht.png", &zahlen.iter().map(|&s| baue(Art::Wohnhaus, s)).collect::<Vec<_>>(), 17.),
     }
-    std::fs::write("ansicht.png", png::png(b, h, &alles))
 }

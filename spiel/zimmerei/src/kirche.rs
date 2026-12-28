@@ -511,7 +511,7 @@ fn torblatt(w: &mut Werk, p: V, s: f32, breit: f32, hoch: f32) {
 /// The doors of the church open: the nave behind them, painted on the opening, and the leaves with their hinges at the origin,
 /// the left one first. `breit` as in `Bau::blatt`.
 pub fn kirchentor(breit: f32) -> (Vec<Netz>, Vec<Vec<Netz>>) {
-    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+    let neu = || Werk::neu(true, Los(17));
     let (r, zwei) = (breit * 0.5 - 0.09, breit > 1.5);
     let (weit, hoch) = if zwei { (r, TOR.1) } else { (2. * r, 1.8) };
     let mut schiff = neu();

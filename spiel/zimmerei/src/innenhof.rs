@@ -129,7 +129,7 @@ fn steinplatte(w: &mut Werk, f: f32, c: V, q: [V; 4], hoch: f32) {
     }
 }
 /// Slabs of every size along a line, as the quarry gave them, with earth in the joints. `halb` is half the width.
-fn pflaster(w: &mut Werk, f: f32, weg: &dyn Fn(f32) -> V, lang: f32, halb: f32) {
+pub(super) fn pflaster(w: &mut Werk, f: f32, weg: &dyn Fn(f32) -> V, lang: f32, halb: f32) {
     let quer = |t: f32| (weg(t + 0.02) - weg(t - 0.02)).kreuz(Y).eins() * -1.;
     if !w.nah {
         let n = 6;
@@ -222,7 +222,7 @@ fn lager(w: &mut Werk, bau: &mut Bau) {
     }
 }
 /// The sill of the gate, and a paved ramp for the carts that meets the road wherever it lies.
-fn schwelle(w: &mut Werk) {
+pub(super) fn schwelle(w: &mut Werk) {
     w.block(0.117, Bruchstein, SAND * 0.95, V(0., -0.38, 12.02), V(2.86, 0.84, 1.7));
     let n = if w.nah { 7 } else { 1 };
     let rampe = |i: usize, x: f32| {
@@ -240,7 +240,7 @@ fn schwelle(w: &mut Werk) {
 }
 
 /// A deep shaft in a ring of slabs. First only boards lie over it, then it gets a windlass under a roof.
-fn brunnen(w: &mut Werk, stufe: u8) {
+pub(super) fn brunnen(w: &mut Werk, stufe: u8) {
     const R: f32 = 0.93;
     const RAND: f32 = 0.86;
     brunnen::becken(w, R, RAND - 0.14);
@@ -276,7 +276,7 @@ fn brunnen(w: &mut Werk, stufe: u8) {
     brunnen::eimer(w, 0.97, kreis(0.9) * 1.18 + Y * 0.03, 1.);
 }
 /// Lances and shields out of the rain.
-fn waffen(w: &mut Werk, _: u8) {
+pub(super) fn waffen(w: &mut Werk, _: u8) {
     land::unterstand(w, 3., 1.7, 2.05, Schindel, GRAUHOLZ);
     w.brett(0.72, EICHE, V(-1.2, 1.25, -0.62), V(1.2, 1.25, -0.62), 0.1);
     for i in 0..6 {
@@ -305,7 +305,7 @@ fn waffen(w: &mut Werk, _: u8) {
         }
     }
 }
-fn faesser(w: &mut Werk) {
+pub(super) fn faesser(w: &mut Werk) {
     for (x, z, r, h) in [(-1.35, 0.1, 0.42, 1.), (-0.45, -0.1, 0.42, 1.), (-0.9, 0.85, 0.36, 0.86)] {
         land::fass(w, V(x, 0., z), r, h);
     }
@@ -314,7 +314,7 @@ fn faesser(w: &mut Werk) {
     w.lokal(V(1.75, 0., 0.12), V(0.97, 0., -0.24), |w| zier::kiste(w, 0.75));
 }
 /// Firewood split and stacked, the block it was split on, and chips all round.
-fn brennholz(w: &mut Werk) {
+pub(super) fn brennholz(w: &mut Werk) {
     let klotz = V(-0.2, 0., 1.35);
     if w.nah {
         for i in 0..30 {
@@ -339,13 +339,13 @@ fn brennholz(w: &mut Werk) {
     w.brett(0.9, HOLZ, klotz + V(-0.04, 0.5, 0.01), klotz + V(0.54, 0.84, -0.05), 0.045);
     w.block(0.91, Eisen, METALL, klotz + V(-0.02, 0.52, 0.01), V(0.05, 0.2, 0.16));
 }
-fn heu(w: &mut Werk) {
+pub(super) fn heu(w: &mut Werk) {
     land::unterstand(w, 3., 1.9, 2.1, Schindel, GRAUHOLZ * 0.92);
     heu::haufen(w, V(-0.6, 0., -0.1), 0.88, 1);
     land::fass(w, V(1.05, 0., -0.45), 0.36, 0.86);
 }
 /// A straw man on a post for the guard to practise on.
-fn puppe(w: &mut Werk) {
+pub(super) fn puppe(w: &mut Werk) {
     w.pfahl(0.721, X * 0., 1.793, 0.118);
     w.brett(0.731, EICHE, V(-0.61, 1.297, 0.), V(0.61, 1.297, 0.), 0.092);
     let n = if w.nah { 10 } else { 5 };
@@ -393,7 +393,7 @@ fn schleifstein(w: &mut Werk) {
 }
 
 /// The castle grows its own herbs.
-fn beet(w: &mut Werk, _: u8) {
+pub(super) fn beet(w: &mut Werk, _: u8) {
     w.block(0.094, Erde, BODEN * 0.56, Y * 0.079, V(2.42, 0.158, 1.008));
     for r in [-1., 1.] {
         w.block(0.213, Brett, HOLZ, V(1.202 * r, 0.105, 0.), V(0.084, 0.211, 1.057));

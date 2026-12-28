@@ -67,6 +67,10 @@ pub fn behang(nr: u8) -> u8 {
 pub fn eigene(z: Rottenzeichen) -> u8 {
     (HERREN * 2 + UNSERE.iter().position(|u| *u == z).unwrap_or(0)) as u8
 }
+/// The first colour of a lord, as his flag has it now: 0 red to 5 white.
+pub fn farbe(nr: u8) -> u8 {
+    TUECHER.with_borrow(|t| t.as_ref().map_or(nr, |t| t.0[nr as usize % HERREN].tuch[0]))
+}
 /// Paints all cloths of this valley. Costs nothing as long as the lords are the same.
 pub fn tuecher(herren: &[Wappen]) -> Option<Gd<Texture2DArray>> {
     let wer: [Wappen; HERREN] = std::array::from_fn(|i| herren.get(i).copied().unwrap_or(Wappen { figur: i as u8, teilung: 0, tuch: [i as u8, 5] }));

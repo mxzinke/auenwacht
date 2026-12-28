@@ -569,7 +569,8 @@ impl Turm {
                 let k = r + 0.3;
                 konsolen(w, 0.39, Y * h, r, k, (TAU * r / 0.62) as usize);
                 let felder = ((TAU * k / 1.15).round() as usize).clamp(6, 14);
-                stube(w, Y * (h + 0.1), k, hoch, felder, if self.r > 1.7 { 2 } else { 1 }, BLAUHOLZ, HONIG);
+                let Farben { laden, putz, .. } = w.farben;
+                stube(w, Y * (h + 0.1), k, hoch, felder, if self.r > 1.7 { 2 } else { 1 }, laden, putz);
                 kegel(w, Y * traufe, weit, self.dach, self.stoff, self.farbe);
             }
         }
