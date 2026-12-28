@@ -50,13 +50,12 @@ Hände, Kopf und Oberkörper, je nach Clip. Wer redet, dreht sich vorher mit den
 | Uhrzeit | Ab dem Feierabend sitzt man mit dem Krug auf der Bank, tagsüber ohne | krug, bank |
 | Nachbarn | Der Kreis meidet Gärten und Büsche. Wer an der Wand steht, dreht sich zum Zuhörer und nicht zur Wand. Vor dem Johannisfeuer treten auch Lachende und Rennende zurück | runde, herbst |
 
-Anteil mit Gegenüber, 24 Stunden, vorher und jetzt: Anstoßen im selben Augenblick 10 und 100 % (`gasthof`), 3 und 85 % (`b1-tag26`). Reden vor jemandem 74 und 94 % (`gasthof`), 72 und 97 % (`strasse`). Lachen 72 und 92 %, 73 und 100 %.
+Anteil mit Gegenüber, 24 Stunden, vorher und jetzt: Anstoßen im selben Augenblick 10 und 100 % (`gasthof`), 3 und 90 % (`b1-tag26`). Reden vor jemandem 74 und 94 % (`gasthof`), 72 und 94 % (`strasse`). Lachen 72 und 95 % (`gasthof`). In `strasse` und `stadt` sind es beim Lachen nur 56 und 67 %: Dort lacht jemand mit Absicht allein, weil seine Geschichte es so will (`tun` in `klein.rs`, etwa der Traum vom Vogt).
 
 ## Offen
 - Am Kapellchen betet niemand. Vorschlag: eine eigene Haltung mit gefalteten Händen und eigene Gedanken dazu, die von `Trauern` reden von Toten.
 - Haushalte, die Streit haben (`zank`), sieht man nicht streiten. Vorschlag: ein Clip mit Fuchteln, dafür ein Zweig in `gegenueber_sucht`.
 - Beim Fest tanzen rund 70 % allein, Paare finden sich nur zufällig. Vorschlag: `stoesst_an` als Vorlage für einen Partner.
-- In `strasse` wird nur jedes achte Lachen angesehen, dort laufen die Leute aneinander vorbei.
 - Beim Essen kommt die Hand leer aus der Schüssel. Vorschlag: ein Löffel als Gerät.
 - Ein Erwachsener und ein Kind umarmen sich nur in der Mitte des Clips genau, beim Hinein und Hinaus sind die Hände des Erwachsenen vor dem Gesicht des Kindes.
 - Der erste Griff zum Krug: Er fliegt in 0,28 s vom Gurt in die Hand, ohne dass die Hand nach ihm greift, wie bei jedem Gerät (`geraetewechsel`). Vorschlag: für den Krug beim Anstoßen den Griff in den Clip legen.
