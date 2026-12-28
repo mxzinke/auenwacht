@@ -63,7 +63,7 @@ Einen beim Ernten sieht man mit `live 'stand garten-herbst; ohne; trocken; bis j
 - Im Mai fallen Blütenblätter, im Herbst gelbe Blätter aus den Obstbäumen.
 - Still mit Absicht: Reiser der Erbsen, Leiter, Körbe, Fallobst.
 
-Kosten: mit `passe` bei 2560x1664 vorher und jetzt, Spalte Chip in ms, vor den Beeten (9 m), Garten aus Spielhöhe (36 m), Hof mit Obst (15 m), Dorf (80 m). Sommer vorher 111, 116, 114, 127, jetzt 105, 110, 111, 126. Herbst vorher 120, 129, 124, 142, jetzt 118, 132, 126, 142. Das liegt in der Streuung. Auf dem zusammengeführten Stand vor dem Beet (`fort biene`, `fort ranke`): 110, ohne Bienen 111, ohne Bienen und Ranken 110. Kein Durchgang, keine Lampe, kein Schatten mehr.
+Kosten: mit `passe` bei 2560x1664 vorher und jetzt, Spalte Chip in ms, vor den Beeten (9 m), Garten aus Spielhöhe (36 m), Hof mit Obst (15 m), Dorf (80 m). Sommer vorher 111, 116, 114, 127, jetzt 105, 110, 111, 126. Herbst vorher 120, 129, 124, 142, jetzt 118, 132, 126, 142. Das liegt in der Streuung. Auf dem zusammengeführten Stand vor dem Beet (`fort biene`, `fort ranke`): 110, ohne Bienen 111, ohne Bienen und Ranken 110. Die Kräuterkästen kosten die Burg nah rund 1500 Dreiecke (125000 statt 123500), fern nichts. Kein Durchgang, keine Lampe, kein Schatten mehr.
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
