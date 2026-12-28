@@ -603,25 +603,31 @@ impl Karte {
     }
     /// On watch, go round a spring or take the nearest bridge or stepping stones.
     /// Keep these detours out of the shared cache: a carter may ford the brook anywhere.
-    pub(crate) fn wachweg(&self, weg: &mut Vec<Ort>, land: &Land, bruecken: &[crate::strasse::Bruecke]) {
+    pub(crate) fn wachweg(&self, weg: &mut Vec<Ort>, land: &Land, bruecken: &[crate::strasse::Bruecke]) -> bool {
         let trocken = |p| land.trockener_tritt(p, bruecken);
         let gerade = |a: Ort, b: Ort| {
             let n = (abstand(a, b) * 6.).ceil().max(1.) as usize;
             (0..=n).all(|i| trocken([0, 1].map(|j| a[j] + (b[j] - a[j]) * i as f32 / n as f32)))
         };
         if weg.windows(2).all(|p| gerade(p[0], p[1])) {
-            return;
+            return true;
         }
         let (von, nach) = (weg[0], *weg.last().unwrap());
-        let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) else { return };
+        let (Some(a), Some(b)) = (self.nah(von), self.nah(nach)) else { return false };
+        // A march home must not turn into a circuit of the whole valley.
+        let weit = crate::strasse::laenge(weg) * 1.35 + 12.;
         let frei = |f: usize, g: usize| {
             let n = self.raster.n();
             let quer = f % n != g % n && f / n != g / n && (self.bach[f / n * n + g % n] || self.bach[g / n * n + f % n]);
             g == b || !quer && !self.bach[g] && !self.bach[f] || gerade(self.raster.ort(f), self.raster.ort(g))
         };
-        if let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde_ueber(t, a, b, frei)) {
-            *weg = self.glaetten_ueber(&spur, von, nach, gerade);
+        let Some(spur) = TAFEL.with_borrow_mut(|t| self.finde_ueber(t, a, b, (weit * 25.) as usize, frei)) else { return false };
+        let trocken = self.glaetten_ueber(&spur, von, nach, gerade);
+        if crate::strasse::laenge(&trocken) > weit {
+            return false;
         }
+        *weg = trocken;
+        true
     }
     pub fn suche(&self, von: Ort, nach: Ort) -> Option<Vec<Ort>> {
         let (start, ziel) = (self.nah(von)?, self.nah(nach)?);
@@ -827,9 +833,9 @@ impl Karte {
         }
     }
     fn finde(&self, t: &mut Tafel, start: usize, ziel: usize) -> Option<Spur> {
-        self.finde_ueber(t, start, ziel, |_, _| true)
+        self.finde_ueber(t, start, ziel, usize::MAX, |_, _| true)
     }
-    fn finde_ueber(&self, t: &mut Tafel, start: usize, ziel: usize, erlaubt: impl Fn(usize, usize) -> bool) -> Option<Spur> {
+    fn finde_ueber(&self, t: &mut Tafel, start: usize, ziel: usize, bis: usize, erlaubt: impl Fn(usize, usize) -> bool) -> Option<Spur> {
         let raster = self.raster;
         let felder = raster.felder();
         let [zx, zy] = raster.xz(ziel);
@@ -865,7 +871,7 @@ impl Karte {
         faecher[wert].1.push(start as u32);
         let w = raster.n() as u32;
         let richtung: [u32; 8] = [1, 1u32.wrapping_neg(), w, w.wrapping_neg(), w + 1, 1u32.wrapping_sub(w), w - 1, w.wrapping_neg().wrapping_sub(1)];
-        while wert <= ende_fach {
+        while wert <= ende_fach && wert <= bis {
             let (lauf_nr, fach) = &mut faecher[wert];
             let Some(f) = (if *lauf_nr == nr { fach.pop() } else { None }) else {
                 wert += 1;
@@ -1171,4 +1177,13 @@ fn wache_am_bach_nimmt_die_furt_oder_die_bruecke() {
             assert!(ueber);
         }
     }
+    // An old save without stones here must not send the troop all the way to a distant ford.
+    let mut p = vec![[-34., 42.], [-14., 42.]];
+    w.bruecken = vec![crate::strasse::Bruecke { von: [-27., 85.5], nach: [-22., 85.5], decke: None, hoch: [0.; 2], quer: [0.; 2] }];
+    w.wachweg(&mut p);
+    assert!(crate::strasse::laenge(&p) < 30.);
+    assert!(w.land.trockener_tritt([-24., 42.], &w.bruecken));
+    assert_eq!(w.bruecken.len(), 2);
+    w.wachweg(&mut p);
+    assert_eq!(w.bruecken.len(), 2);
 }

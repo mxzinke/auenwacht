@@ -207,7 +207,7 @@ impl Welt {
                         } {
                             Some(mut p) => {
                                 if self.ist_wache(m) && m.fuhre == Fuhre::Hand && steg == [None, None] {
-                                    self.karte.wachweg(&mut p, &self.land, &self.bruecken);
+                                    self.wachweg(&mut p);
                                 }
                                 p.reverse();
                                 // The last step may lead under a roof or into a bed of cabbage, for whoever has something to do there.

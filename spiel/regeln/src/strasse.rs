@@ -1181,6 +1181,24 @@ impl Welt {
     pub fn hauptstrasse_fest(&self) -> f32 {
         self.hauptweg.1
     }
+    /// A watch path may be the first footpath across a brook in this part of the village.
+    /// The same stepping stones as on the other trails, never across walls or deep water.
+    pub(crate) fn wachweg(&mut self, weg: &mut Vec<Ort>) {
+        if self.karte.wachweg(weg, &self.land, &self.bruecken) {
+            return;
+        }
+        let alt = self.bruecken.len();
+        self.land.querungen(weg, None, &mut self.bruecken);
+        let mut i = alt;
+        while i < self.bruecken.len() {
+            let b = self.bruecken[i];
+            if b.lang() > 8. || !self.karte.sieht(b.von, b.nach) || self.land.nass(b.von) || self.land.nass(b.nach) {
+                self.bruecken.remove(i);
+            } else {
+                i += 1;
+            }
+        }
+    }
     /// Fords, footbridges and arches, wherever ways cross brooks.
     pub(crate) fn bruecken_neu(&mut self) {
         let mut aus = vec![];
