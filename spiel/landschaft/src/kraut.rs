@@ -21,9 +21,9 @@ use saat::saee;
 struct Gruppe {
     kacheln: Kacheln,
     mitte: Vector3,
-    /// Which mesh it shows from near and which beyond so many metres.
-    netze: [usize; 2],
-    grenze: f32,
+    /// Which mesh it shows from near and which beyond so many metres each.
+    netze: [usize; 3],
+    grenzen: [f32; 2],
     /// Nobody sees it from further off. 0: it always shows.
     bis: f32,
     /// Only what is near enough to be seen is laid out for the chip.
@@ -89,6 +89,12 @@ const BUSCH_FERN: usize = ARTEN + 2;
 /// Up to here from the middle of a square it shows the near form: 100 metres and half its diagonal.
 const BUSCH_NAH: f32 = 123.;
 const BUSCH_BLEIBT: usize = 8;
+/// And from across the land: between 330 and 390 metres a few of those grow over the places of the rest.
+const BUSCH_LAND: usize = ARTEN + 3;
+const BUSCH_WEIT: f32 = 413.;
+const BUSCH_ZULETZT: usize = 2;
+/// What the shader knows them by: those that close first, then, and never.
+const SCHLIESST: [f32; 3] = [0.5, 0.8, 1.];
 /// Kind, picture, width and height.
 const WIESENARTEN: [(usize, usize, f32, f32); 5] =
     [(WEISS, feld::WEISS, 0.74, 0.66), (GELB, feld::GELB, 0.70, 0.62), (MOHN, feld::MOHN, 0.78, 0.70), (GRAS, feld::GRAS, 1.05, 0.84), (RISPEN, feld::RISPEN, 1.10, 1.08)];
@@ -123,13 +129,19 @@ fn form(art: usize) -> Netz {
         }
     };
     match art {
-        BUSCH | BUSCH_FERN => {
+        BUSCH | BUSCH_FERN | BUSCH_LAND => {
             let ballen = [(-0.42, 0.34, 0.12, 0.50), (0.05, 0.50, -0.06, 0.62), (0.52, 0.28, 0.16, 0.44), (0.1, 0.24, 0.5, 0.40)]
                 .map(|(x, h, z, r)| (Vector3::new(x, h, z), Vector3::new(r, r * 0.86, r)));
             let zahl = if art == BUSCH { 38 } else { BUSCH_BLEIBT };
             krone(&mut n, feld::BUSCH, &ballen, zahl, 0.60, Color::from_rgba(0.100, 0.160, 0.034, 1.), &mut Zufall(77), Dichte::Ganz);
-            // Which of them close from afar, the shader sees by this.
-            n.deckung_ab((ballen.len() + BUSCH_BLEIBT) * 4, 0.5);
+            let innen = ballen.len();
+            n.deckung_ab(0, SCHLIESST[1]);
+            n.deckung_ab(innen * 4, SCHLIESST[2]);
+            n.deckung_ab((innen + BUSCH_ZULETZT) * 4, SCHLIESST[1]);
+            n.deckung_ab((innen + BUSCH_BLEIBT) * 4, SCHLIESST[0]);
+            if art == BUSCH_LAND {
+                n = n.nur(innen * 4..(innen + BUSCH_ZULETZT) * 4);
+            }
         }
         STEIN => return brocken(311, 1, 9),
         FELS => return brocken(90217, 2, 16),
@@ -203,8 +215,8 @@ impl Gesaet {
         Gruppe {
             kacheln: self.kacheln.clone(),
             mitte: self.mitte,
-            netze: [art; 2],
-            grenze: 0.,
+            netze: [art; 3],
+            grenzen: [f32::MAX; 2],
             bis,
             anzeigen: None,
             daten: PackedFloat32Array::from(self.daten.as_slice()),
@@ -269,9 +281,9 @@ impl Kraut {
         let einzeln = |a: usize| WIESENARTEN.iter().all(|w| w.0 != a);
         static FORMEN: std::sync::OnceLock<Vec<Netz>> = std::sync::OnceLock::new();
         if FORMEN.get().is_none() {
-            let _ = FORMEN.set(crate::atem::viele(&(0..=BUSCH_FERN).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
+            let _ = FORMEN.set(crate::atem::viele(&(0..=BUSCH_LAND).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
         }
-        let buendel: Vec<_> = (0..=BUSCH_FERN)
+        let buendel: Vec<_> = (0..=BUSCH_LAND)
             .map(|a| {
                 if !einzeln(a) {
                     return ArrayMesh::new_gd();
@@ -294,12 +306,12 @@ impl Kraut {
             let mitte = ort(land, ecke.map(|v| v + saat::QUADRAT / 2.));
             // At first they count as nowhere, `zeige` sows them.
             let leer = Gesaet { mitte, zahlen: 12, kacheln: Kacheln::new(), daten: vec![] };
-            gruppen.push(Gruppe { netze: [HALM, HALM_FERN], grenze: NAH, halme: true, samen: Some((*ecke, z.0)), gesaet: false, ..leer.gruppe(HALM, 62.) });
+            gruppen.push(Gruppe { netze: [HALM, HALM_FERN, HALM_FERN], grenzen: [NAH, f32::MAX], halme: true, samen: Some((*ecke, z.0)), gesaet: false, ..leer.gruppe(HALM, 62.) });
         }
         for (art, bis, p) in saat.gross.iter().filter(|g| !g.2.daten.is_empty()) {
             let a = *art;
             let g = Gruppe { seerosen: a == SEEROSE, im_wasser: matches!(a, SEEROSE | SCHILF), steine: matches!(a, STEIN | FELS | BLOCK), ..p.gruppe(a, *bis) };
-            gruppen.push(if a == BUSCH { Gruppe { netze: [BUSCH, BUSCH_FERN], grenze: *bis, bis: 0., ..g } } else { g });
+            gruppen.push(if a == BUSCH { Gruppe { netze: [BUSCH, BUSCH_FERN, BUSCH_LAND], grenzen: [*bis, BUSCH_WEIT], bis: 0., ..g } } else { g });
         }
         gruppen.extend(saat.adern.iter().map(|p| p.gruppe(STEIN, 105.)));
         crate::atem::atme();
@@ -313,7 +325,7 @@ impl Kraut {
         for g in &mut self.gruppen {
             let d = auge.distance_to(g.mitte);
             let weit = if g.bis > 0. { g.bis } else { f32::MAX };
-            let netz = g.netze[usize::from(d >= g.grenze && g.grenze > 0.)];
+            let netz = g.netze[g.grenzen.iter().filter(|w| d >= **w).count()];
             if d > weit + HINTERHER {
                 if let Some(mut a) = g.anzeigen.take() {
                     a.knoten.queue_free();
@@ -534,6 +546,6 @@ mod proben {
     fn der_ferne_busch_ist_der_anfang_des_nahen() {
         let [nah, fern] = [BUSCH, BUSCH_FERN].map(form);
         assert!(nah.beginnt_mit(&fern));
-        assert_eq!((nah.dreiecke(), fern.dreiecke()), (84, 24));
+        assert_eq!([nah, fern, form(BUSCH_LAND)].map(|n| n.dreiecke()), [84, 24, 4]);
     }
 }

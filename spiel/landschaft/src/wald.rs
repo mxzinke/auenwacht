@@ -1,7 +1,7 @@
 use crate::{
     boden::wildnis,
     gelaende::draussen,
-    form::{FERNE, FEST, HERBST, WANDEL, WEIT, WEITAB, baum, laub, wurzelfuss},
+    form::{FEST, HERBST, LAND, WANDEL, WEIT, WEITAB, WEITER, baum, laub, wurzelfuss},
     netz::Netz,
     obst::Obst,
     stoff,
@@ -32,8 +32,7 @@ pub struct Wald {
     laubschatten: Gd<ShaderMaterial>,
     holz: Vec<Vec<Gd<ArrayMesh>>>,
     /// The wood on the hills around the map: kind and trees.
-    ferne: Vec<(usize, Gd<MultiMesh>)>,
-    ferne_kahl: bool,
+    berge: Vec<Hang>,
     felder: BTreeMap<(i32, i32), Feld>,
     /// The form each tree was given by its place, so that none changes when others are felled.
     formen: HashMap<[u32; 2], (u8, usize)>,
@@ -69,16 +68,20 @@ impl Da {
 }
 /// The trees of one form in a square of 24 metres.
 struct Gruppe {
-    satz: Gd<MultiMesh>,
-    knoten: Gd<MultiMeshInstance3D>,
-    schatten: Gd<MultiMesh>,
-    wurf: Gd<MultiMeshInstance3D>,
     mitte: Vector3,
     /// Around the feet of its trees.
     kasten: Aabb,
     form: usize,
-    stufe: usize,
     nummern: Vec<usize>,
+    /// Only laid out where the eye is not far.
+    nah: Option<Nah>,
+}
+struct Nah {
+    satz: Gd<MultiMesh>,
+    knoten: Gd<MultiMeshInstance3D>,
+    schatten: Gd<MultiMesh>,
+    wurf: Gd<MultiMeshInstance3D>,
+    stufe: usize,
 }
 /// The trees of one form in a square of 96 metres, as they look from far off, and what throws their shadow there.
 struct Ferner {
@@ -101,10 +104,29 @@ struct Feld {
 /// Metres to the square of a group, and how many of those make a field.
 const GRUPPE: f32 = 24.;
 const FELD: i32 = 4;
+/// So many metres before a field comes near its groups are laid out, a few in each picture, and so many beyond that they are put away.
+const VORAUS: f32 = 45.;
+const HINTERHER: f32 = 90.;
 impl Gruppe {
-    fn weg(mut self) {
-        self.knoten.queue_free();
-        self.wurf.queue_free();
+    fn weg(&mut self) {
+        if let Some(mut n) = self.nah.take() {
+            n.knoten.queue_free();
+            n.wurf.queue_free();
+        }
+    }
+    /// Unseen until the whole field changes over to them.
+    fn auslegen(&mut self, grund: &mut Gd<Node3D>, holz: &[Gd<ArrayMesh>], stand: &[Da], land: &Land, adern: &[[f32; 2]], sichtbar: bool) {
+        let (mut satz, mut knoten) = pflanzung(grund, &holz[2], self.mitte, self.nummern.len(), false, 0.);
+        let (mut schatten, mut wurf) = pflanzung(grund, &holz[3], self.mitte, self.nummern.len(), true, 0.);
+        for (j, &i) in self.nummern.iter().enumerate() {
+            let t = lage(&stand[i], land, self.mitte, adern);
+            satz.set_instance_transform(j as i32, t);
+            schatten.set_instance_transform(j as i32, t);
+        }
+        knoten.set_visible(sichtbar);
+        wurf.set_visible(sichtbar);
+        crate::atem::atme();
+        self.nah = Some(Nah { satz, knoten, schatten, wurf, stufe: 2 });
     }
 }
 impl Ferner {
@@ -204,7 +226,7 @@ fn entastet(b: &Baum) -> f32 {
     hiebe / alle
 }
 /// For measuring other places than these: see `baeume` among the orders of a trace.
-pub static GRENZEN: std::sync::Mutex<[f32; 3]> = std::sync::Mutex::new([WANDEL[0][1], WANDEL[1][1], WEITAB[1]]);
+pub static GRENZEN: std::sync::Mutex<[f32; 4]> = std::sync::Mutex::new([WANDEL[0][1], WANDEL[1][1], WEITAB[1], WEITER[1]]);
 /// Which form a tree this far away shows, or a group whose nearest one is. There it looks just like the next.
 fn stufe(d: f32) -> usize {
     GRENZEN.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|&&g| d >= g).count()
@@ -220,15 +242,26 @@ fn zustand(form: usize, jahr: f32, wechsel: f32) -> usize {
 }
 /// The mesh for this distance and season, as `form::baum` counts them.
 fn netz(stufe: usize, zustand: usize) -> usize {
-    if stufe == 3 { WEIT + zustand } else { stufe + [0, 5, HERBST][zustand] }
+    match stufe {
+        3 => WEIT + zustand,
+        4 => LAND + zustand,
+        _ => stufe + [0, 5, HERBST][zustand],
+    }
 }
 /// The one that throws the shadow.
 fn schattennetz(zustand: usize) -> usize {
     if zustand == 1 { 4 } else { 3 }
 }
 
+/// Some trees of one form on the hills. Nobody ever comes near them.
+struct Hang {
+    satz: Gd<MultiMesh>,
+    kasten: Aabb,
+    form: usize,
+    stufe: usize,
+}
 /// Beyond the map the wood goes on over the hills, thinner where the rock shows.
-fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -> Vec<(usize, Gd<MultiMesh>)> {
+fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -> Vec<Hang> {
     const KACHEL: f32 = 32.;
     let (nadel, ferne) = (land.wesen.nadel, land.wesen.ferne);
     let moor = land.talart() == regeln::tal::Talart::Moor;
@@ -261,18 +294,19 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
     let mut alle = vec![];
     for ((_, _, form), orte) in gruppen {
         let mitte = orte[0].origin;
-        let mut m = satz(eltern, &holz[form][FERNE], mitte, orte.len(), false, 0.);
+        let mut m = satz(eltern, &holz[form][WEIT], mitte, orte.len(), false, 0.);
         for (i, t) in orte.iter().enumerate() {
             m.set_instance_transform(i as i32, Transform3D::new(t.basis, t.origin - mitte));
         }
         crate::atem::atme();
-        alle.push((form, m));
+        let kasten = orte.iter().fold(Aabb::new(mitte, Vector3::ZERO), |k, t| k.expand(t.origin));
+        alle.push(Hang { satz: m, kasten, form, stufe: WEIT });
     }
     alle
 }
 
 /// As many as `form::baum` knows.
-const FORMEN_JE: usize = WEIT + 3;
+const FORMEN_JE: usize = LAND + 3;
 impl Wald {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &regeln::Welt) -> Self {
         let land = &welt.land;
@@ -286,7 +320,7 @@ impl Wald {
         // Conifers have no bare forms.
         static FORMEN: std::sync::OnceLock<Vec<crate::netz::Netz>> = std::sync::OnceLock::new();
         // Nor is one of the feast among them.
-        let stufe = |i: usize, s: usize| if s == FEST || !laub(i) && ((4..8).contains(&s) || s >= HERBST && s != WEIT) { FERNE } else { s };
+        let stufe = |i: usize, s: usize| if s == FEST || !laub(i) && ((4..8).contains(&s) || s >= HERBST && s != WEIT && s != LAND) { WEIT } else { s };
         if FORMEN.get().is_none() {
             let alle: Vec<_> = (0..18).flat_map(|i| (0..FORMEN_JE).map(move |s| (i, stufe(i, s)))).collect();
             let _ = FORMEN.set(crate::atem::viele(&alle, |&(i, s)| baum(i / 3, i % 3, s)));
@@ -316,14 +350,13 @@ impl Wald {
         stumpf.set_instance_count(0);
         stumpf.set_use_colors(true);
         stumpf.set_instance_count(land.baeume.len() as i32);
-        let ferne = bergwald(eltern, land, &holz);
+        let berge = bergwald(eltern, land, &holz);
         let mut s = Self {
             adern: welt.adern.iter().map(|a| a.ort).collect(),
             grund,
             stoff: m,
             holz,
-            ferne,
-            ferne_kahl: false,
+            berge,
             stumpf,
             felder: BTreeMap::new(),
             laubschatten,
@@ -392,31 +425,15 @@ impl Wald {
             fern.entry((wo, form)).or_default().extend(&dazu);
             let mitte = |x: i32, z: i32, je: i32| ort(land, [x, z].map(|v| (v * je) as f32 * GRUPPE + je as f32 * GRUPPE / 2.));
             let feld = self.felder.entry(wo).or_insert_with(|| Feld { mitte: mitte(wo.0, wo.1, FELD), ..Default::default() });
-            let mut alt = feld.gruppen.remove(&(x, z, form));
-            let mut nummern = alt.as_mut().map(|g| std::mem::take(&mut g.nummern)).unwrap_or_default();
+            let mut nummern = feld.gruppen.remove(&(x, z, form)).map(|mut g| (g.weg(), g.nummern).1).unwrap_or_default();
             nummern.extend(dazu);
-            if let Some(g) = alt {
-                g.weg();
-            }
             if nummern.is_empty() {
                 continue;
             }
             let mitte = mitte(x, z, 1);
-            let (m, s) = (&self.holz[form][2], &self.holz[form][3]);
-            let (mut satz_baum, mut knoten) = pflanzung(&mut self.grund, m, mitte, nummern.len(), false, 0.);
-            let (mut schatten, mut wurf) = pflanzung(&mut self.grund, s, mitte, nummern.len(), true, 0.);
-            let mut kasten = Aabb::new(ort(land, alle[nummern[0]].ort), Vector3::ZERO);
-            for (j, &i) in nummern.iter().enumerate() {
-                kasten = kasten.expand(ort(land, alle[i].ort));
-                let t = lage(&self.stand[i], land, mitte, &self.adern);
-                satz_baum.set_instance_transform(j as i32, t);
-                schatten.set_instance_transform(j as i32, t);
-            }
-            knoten.set_visible(!feld.ist_fern);
-            wurf.set_visible(!feld.ist_fern);
+            let kasten = nummern.iter().fold(Aabb::new(ort(land, alle[nummern[0]].ort), Vector3::ZERO), |k, &i| k.expand(ort(land, alle[i].ort)));
             feld.kasten = if feld.gruppen.is_empty() { kasten } else { feld.kasten.merge(kasten) };
-            crate::atem::atme();
-            feld.gruppen.insert((x, z, form), Gruppe { knoten, wurf, kasten, satz: satz_baum, schatten, mitte, form, stufe: 2, nummern });
+            feld.gruppen.insert((x, z, form), Gruppe { mitte, kasten, form, nummern, nah: None });
         }
         for ((wo, form), dazu) in fern {
             let Some(feld) = self.felder.get_mut(&wo) else { continue };
@@ -575,6 +592,7 @@ impl Wald {
         const REIHUM: usize = 16;
         self.reihum = (self.reihum + 1) % REIHUM;
         let auge = kamera.get_global_position();
+        let wechsel = |form: usize| (form * 5 % 9) as f32 / 8.;
         let nah_an = |k: &Aabb| auge.distance_to(auge.clamp(k.position, k.end()));
         let mut dran: Vec<(i32, i32)> = vec![];
         for (nr, (wo, f)) in self.felder.iter().enumerate() {
@@ -588,11 +606,11 @@ impl Wald {
             anders = self.gruppiere(land, &alle);
             dran = self.felder.keys().copied().collect();
         }
-        let kahl = !(0.015..0.74).contains(&jahr);
-        if self.ferne_kahl != kahl {
-            self.ferne_kahl = kahl;
-            for (form, m) in &mut self.ferne {
-                m.set_mesh(&self.holz[*form][if kahl && *form < 9 { 7 } else { FERNE }]);
+        for h in &mut self.berge {
+            let stufe = netz(stufe(nah_an(&h.kasten)).max(3), zustand(h.form, jahr, wechsel(h.form)));
+            if h.stufe != stufe {
+                h.stufe = stufe;
+                h.satz.set_mesh(&self.holz[h.form][stufe]);
             }
         }
 
@@ -625,8 +643,10 @@ impl Wald {
                 for (j, i) in g.nummern.iter().enumerate().filter(|(_, i)| geaendert.contains(i)) {
                     g.kasten = g.kasten.expand(ort(land, self.stand[*i].ort));
                     let t = lage(&self.stand[*i], land, g.mitte, &self.adern);
-                    g.satz.set_instance_transform(j as i32, t);
-                    g.schatten.set_instance_transform(j as i32, t);
+                    if let Some(n) = &mut g.nah {
+                        n.satz.set_instance_transform(j as i32, t);
+                        n.schatten.set_instance_transform(j as i32, t);
+                    }
                 }
                 f.kasten = f.kasten.merge(g.kasten);
             }
@@ -638,20 +658,37 @@ impl Wald {
         }
         self.liegende_zeigen(land, &alle, jahr, auge, dt);
 
+        let grenze = GRENZEN.lock().unwrap_or_else(|e| e.into_inner())[2];
+        let mut frei = 6;
         for f in self.felder.values_mut() {
-            let fern = stufe(nah_an(&f.kasten)) == 3;
+            let weit = nah_an(&f.kasten);
+            if weit > grenze + HINTERHER {
+                f.gruppen.values_mut().for_each(Gruppe::weg);
+            }
+            // After a leap everything at once.
+            let eilt = weit < grenze - 20.;
+            if weit < grenze + VORAUS {
+                for g in f.gruppen.values_mut().filter(|g| g.nah.is_none()) {
+                    if !eilt && frei == 0 {
+                        break;
+                    }
+                    frei -= i32::from(!eilt);
+                    g.auslegen(&mut self.grund, &self.holz[g.form], &self.stand, land, &self.adern, !f.ist_fern);
+                }
+            }
+            // Until all of them are there it stays as it was: both look the same at this distance.
+            let fern = weit >= grenze || f.gruppen.values().any(|g| g.nah.is_none());
             if fern != f.ist_fern {
                 f.ist_fern = fern;
-                for g in f.gruppen.values_mut() {
-                    g.knoten.set_visible(!fern);
-                    g.wurf.set_visible(!fern);
+                for n in f.gruppen.values_mut().filter_map(|g| g.nah.as_mut()) {
+                    n.knoten.set_visible(!fern);
+                    n.wurf.set_visible(!fern);
                 }
                 f.fern.values_mut().flat_map(|g| &mut g.knoten).for_each(|k| k.set_visible(fern));
             }
-            let wechsel = |form: usize| (form * 5 % 9) as f32 / 8.;
             if fern {
                 for g in f.fern.values_mut() {
-                    let stufe = netz(3, zustand(g.form, jahr, wechsel(g.form)));
+                    let stufe = netz(stufe(weit).max(3), zustand(g.form, jahr, wechsel(g.form)));
                     if g.stufe != stufe {
                         g.stufe = stufe;
                         g.satz.set_mesh(&self.holz[g.form][stufe]);
@@ -661,11 +698,12 @@ impl Wald {
             }
             for g in f.gruppen.values_mut() {
                 let zustand = zustand(g.form, jahr, wechsel(g.form));
-                let stufe = netz(stufe(nah_an(&g.kasten)), zustand);
-                if g.stufe != stufe {
-                    g.stufe = stufe;
-                    g.satz.set_mesh(&self.holz[g.form][stufe]);
-                    g.schatten.set_mesh(&self.holz[g.form][schattennetz(zustand)]);
+                let stufe = netz(stufe(nah_an(&g.kasten)).min(2), zustand);
+                let Some(n) = &mut g.nah else { continue };
+                if n.stufe != stufe {
+                    n.stufe = stufe;
+                    n.satz.set_mesh(&self.holz[g.form][stufe]);
+                    n.schatten.set_mesh(&self.holz[g.form][schattennetz(zustand)]);
                 }
             }
         }
@@ -705,11 +743,11 @@ mod tests {
     fn shader_und_formen_wandeln_sich_zugleich() {
         let shader = include_str!("../../godot/natur/baum.gdshaderinc");
         let [[a, b], [c, d]] = WANDEL;
-        let [e, f] = WEITAB;
+        let ([e, f], [g, h]) = (WEITAB, WEITER);
         assert!(shader.contains(&format!("WANDEL=vec4({a}.,{b}.,{c}.,{d}.)")));
         assert!(shader.contains(&format!("TEIL={}", crate::form::TEIL.to_string().trim_start_matches('0'))));
-        assert!(shader.contains(&format!("WEITAB=vec2({e}.,{f}.)")) && shader.contains(&format!("GROSS={};", crate::form::GROSS)));
-        assert_eq!([0., b - 0.1, b, d - 0.1, d, f - 0.1, f].map(stufe), [0, 0, 1, 1, 2, 2, 3]);
+        assert!(shader.contains(&format!("WEITAB=vec4({e}.,{f}.,{g}.,{h}.)")) && shader.contains(&format!("GROSS=vec2({},{});", crate::form::GROSS, crate::form::RIESIG)));
+        assert_eq!([0., b - 0.1, b, d - 0.1, d, f - 0.1, f, h - 0.1, h].map(stufe), [0, 0, 1, 1, 2, 2, 3, 3, 4]);
     }
     #[test]
     fn wer_bleibt_wird_wiedergefunden() {

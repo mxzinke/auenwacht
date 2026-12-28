@@ -27,9 +27,10 @@ varying float bauch;
 // the points wander from one to the other, by how far the tree itself is away. The numbers are WANDEL and TEIL in form.rs.
 const vec4 WANDEL=vec4(13.,22.,40.,58.);
 const float TEIL=.76;
-// From very far off a few tufts and boughs stand for all of them: WEITAB and GROSS in form.rs.
-const vec2 WEITAB=vec2(205.,250.);
-const float GROSS=1.75;
+// From very far off a few tufts and boughs stand for all of them, and from across the land fewer still: WEITAB, WEITER, GROSS
+// and RIESIG in form.rs.
+const vec4 WEITAB=vec4(205.,250.,330.,390.);
+const vec2 GROSS=vec2(1.75,1.75);
 // The mip levels of fine twigs have low mean coverage but carry their own light.
 vec4 trieb(vec2 uv,vec3 farbe) {
     vec3 daten=texture(reisig,uv-vec2(1.,0.)).rgb;
@@ -57,7 +58,9 @@ void vertex() {
     float was=abs(CUSTOM0.w);
     if (was>4.) {
         // The same tree from far off. Below zero it is one of those that make room.
-        float weit=smoothstep(WEITAB.x,WEITAB.y,distance(fuss,CAMERA_POSITION_WORLD));
+        bool land=was>8.;
+        vec2 von=land ? WEITAB.zw : WEITAB.xy;
+        float weit=smoothstep(von.x,von.y,distance(fuss,CAMERA_POSITION_WORLD));
         if (weit>0.) {
             if (CUSTOM0.w<0.) {
                 offen=1.-weit;
@@ -67,8 +70,8 @@ void vertex() {
                 }
             } else {
                 VERTEX+=mat3(MODEL_MATRIX)*CUSTOM0.xyz*weit;
-                COLOR.rgb*=1.+(was-5.)*weit;
-                if (UV2.x<9.) UV2*=mix(1.,GROSS,weit);
+                COLOR.rgb*=1.+(was-(land ? 9. : 5.))*weit;
+                if (UV2.x<9.) UV2*=mix(1.,land ? GROSS.y : GROSS.x,weit);
             }
         }
     } else if (was!=0.) {

@@ -2,12 +2,14 @@
 use godot::classes::image::Format;
 use godot::classes::{Image, ImageTexture, RenderingServer};
 use godot::prelude::*;
+use landschaft::karte::weite;
 use regeln::gebiet::Wissen;
-use regeln::land::{Land, N};
 use regeln::{Ort, Ware, Welt, abstand};
 
-/// Every second field is enough, the ground blends them.
-const S: usize = N / 2;
+/// So many points each way: every second field is enough, in a wide land every fourth. The ground blends them.
+fn punkte(n: usize) -> usize {
+    (n / 2).min(256)
+}
 const KORN: [f32; 3] = [0.95, 0.60, 0.06];
 const HOLZ: [f32; 3] = [0.02, 0.34, 0.10];
 /// Not blue: that would be water.
@@ -29,7 +31,7 @@ pub struct Schau {
 }
 impl Schau {
     pub fn neu() -> Self {
-        let leer = Image::create_empty(S as i32, S as i32, false, Format::RGBA8).unwrap();
+        let leer = Image::create_empty(4, 4, false, Format::RGBA8).unwrap();
         let bild = ImageTexture::create_from_image(&leer).unwrap();
         RenderingServer::singleton().global_shader_parameter_set("schaubild", &bild.to_variant());
         Self { bild, stempel: None, stark: 0., zeichen: vec![] }
@@ -56,20 +58,22 @@ impl Schau {
     }
     fn male(&mut self, welt: &Welt) {
         let land = &welt.land;
-        let ort = |k: usize| Land::ort(k / S * 2 * N + k % S * 2);
-        let trocken: Vec<bool> = (0..S * S).map(|k| !land.nass(ort(k))).collect();
-        let mut wald = vec![0f32; S * S];
+        let (n, s) = (weite(land), punkte(weite(land)));
+        let je = (n / s) as f32;
+        let ort = |k: usize| [k % s, k / s].map(|v| v as f32 * je - n as f32 / 2. + 0.5);
+        let trocken: Vec<bool> = (0..s * s).map(|k| !land.nass(ort(k))).collect();
+        let mut wald = vec![0f32; s * s];
         for b in land.baeume.iter().filter(|b| b.gefaellt.is_none()) {
-            if let Some(f) = Land::feld(b.ort) {
-                wald[f / N / 2 * S + f % N / 2] += 1.;
-            }
+            let [x, z] = b.ort.map(|v| (((v + n as f32 / 2.) / je).max(0.) as usize).min(s - 1));
+            // As many as there would be on two metres.
+            wald[z * s + x] += 4. / (je * je);
         }
-        let wald: Vec<f32> = weich(&weich(&wald)).iter().map(|v| ((v - 0.035) / 0.07).clamp(0., 1.)).collect();
-        let fels: Vec<f32> = (0..S * S).map(|k| land.ist_fels(ort(k)) as u8 as f32).collect();
-        let fels: Vec<f32> = weich(&fels).iter().map(|v| (v * 1.8).min(1.)).collect();
-        let korn: Vec<f32> = (0..S * S).map(|k| ((welt.boden(ort(k)) - 0.72) / 0.45).clamp(0., 1.)).collect();
-        let mut d = vec![0u8; S * S * 4];
-        for k in (0..S * S).filter(|&k| trocken[k]) {
+        let wald: Vec<f32> = weich(&weich(&wald, s), s).iter().map(|v| ((v - 0.035) / 0.07).clamp(0., 1.)).collect();
+        let fels: Vec<f32> = (0..s * s).map(|k| land.ist_fels(ort(k)) as u8 as f32).collect();
+        let fels: Vec<f32> = weich(&fels, s).iter().map(|v| (v * 1.8).min(1.)).collect();
+        let korn: Vec<f32> = (0..s * s).map(|k| ((welt.boden(ort(k)) - 0.72) / 0.45).clamp(0., 1.)).collect();
+        let mut d = vec![0u8; s * s * 4];
+        for k in (0..s * s).filter(|&k| trocken[k]) {
             // Nothing special is drained of colour a little, so that the rest speaks.
             let (mut c, mut a) = ([0.30f32, 0.29, 0.27], 0.45f32);
             let mut drauf = |f: [f32; 3], w: f32| {
@@ -102,12 +106,12 @@ impl Schau {
             }
             d[k * 4 + 3] = (a * 255.) as u8;
         }
-        self.bild.update(&Image::create_from_data(S as i32, S as i32, false, Format::RGBA8, &PackedByteArray::from(d)).unwrap());
+        self.bild.set_image(&Image::create_from_data(s as i32, s as i32, false, Format::RGBA8, &PackedByteArray::from(d)).unwrap());
         // The middle of every patch, never two signs of a kind close together.
         self.zeichen.clear();
         for (was, werte) in [(Ware::Korn, &korn), (Ware::Stamm, &wald), (Ware::Stein, &fels)] {
-            let breit = weich(&weich(&weich(werte)));
-            let mut gut: Vec<usize> = (0..S * S).filter(|&k| trocken[k] && k % 3 == 0 && breit[k] > FLECK).collect();
+            let breit = weich(&weich(&weich(werte, s), s), s);
+            let mut gut: Vec<usize> = (0..s * s).filter(|&k| trocken[k] && k % 3 == 0 && breit[k] > FLECK).collect();
             gut.sort_by(|&a, &b| breit[b].total_cmp(&breit[a]));
             for o in gut.into_iter().map(ort) {
                 if self.zeichen.iter().all(|z| abstand(z.0, o) > if z.1 == was { 44. } else { 9. }) {
@@ -118,8 +122,8 @@ impl Schau {
     }
 }
 /// Mean over five by five.
-fn weich(v: &[f32]) -> Vec<f32> {
+fn weich(v: &[f32], s: usize) -> Vec<f32> {
     let reihe =
-        |v: &[f32], s: usize| -> Vec<f32> { (0..S * S).map(|k| (0..5).filter_map(|i| (k + i * s).checked_sub(2 * s)).filter_map(|j| v.get(j)).sum::<f32>() / 5.).collect() };
-    reihe(&reihe(v, 1), S)
+        |v: &[f32], je: usize| -> Vec<f32> { (0..s * s).map(|k| (0..5).filter_map(|i| (k + i * je).checked_sub(2 * je)).filter_map(|j| v.get(j)).sum::<f32>() / 5.).collect() };
+    reihe(&reihe(v, 1), s)
 }

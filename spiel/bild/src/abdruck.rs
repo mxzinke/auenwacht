@@ -108,8 +108,8 @@ impl Abdruecke {
         alle.set_visible_instance_count(0);
         let mut k = MultiMeshInstance3D::new_alloc();
         k.set_multimesh(&alle);
-        alle.set_custom_aabb(Aabb::new(Vector3::splat(-142.), Vector3::splat(284.)));
-        k.set_custom_aabb(Aabb::new(Vector3::splat(-142.), Vector3::splat(284.)));
+        alle.set_custom_aabb(landschaft::karte::ueberall());
+        k.set_custom_aabb(landschaft::karte::ueberall());
         k.set_cast_shadows_setting(Wurf::OFF);
         eltern.add_child(&k);
         Self { alle, stoff, zahl, nummer: 0, felder: HashMap::new(), wo: vec![Default::default(); zahl], zehrt: [0.; 2], gaenge: HashMap::new(), uhr: 0., neueste: vec![] }

@@ -599,6 +599,9 @@ impl Boden {
     pub(crate) fn fuer_die_saat(&self) -> (Vec<u8>, Arc<Vec<u8>>) {
         (self.daten.clone(), self.schatten.clone())
     }
+    pub fn weite(&self) -> usize {
+        self.n
+    }
     /// The map of ways and woods as it is now.
     pub(crate) fn daten(&self) -> &[u8] {
         &self.daten

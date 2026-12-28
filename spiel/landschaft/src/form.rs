@@ -85,13 +85,18 @@ pub enum Dichte {
     Ganz,
     /// Whole, and ready to become the next as one goes far off.
     Ferner,
-    /// The first of the tufts alone, grown over the places of the others.
+    /// The first of the tufts alone, grown over the places of the others, and ready to become the last.
     Wenige,
+    /// The very first alone.
+    Zuletzt,
 }
 /// How many tufts are left of a crown from far off, and how much bigger they are. They stay where they are: the shader tells one from the
 /// other by its place, and each has its own colour in autumn. GROSS also stands in baum.gdshaderinc.
 const BLEIBT: usize = 32;
 pub const GROSS: f32 = 1.75;
+/// And what is left of these from across the land, without the dark ones in the middle, and how much bigger than that.
+const ZULETZT: usize = 9;
+pub const RIESIG: f32 = 1.75;
 /// How big the two halves of a tuft are against the whole, the same number as in baum.gdshaderinc.
 pub const TEIL: f32 = 0.76;
 /// A crown of round clouds, each a shell of tufts around a dark heart. With [`Dichte::Geteilt`] every tuft of the shell
@@ -105,7 +110,13 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
     let ab = n.kanten();
     for (i, (p, r)) in ballen.iter().enumerate() {
         let o = Vector3::new(z.zwischen(-0.3, 0.3), -0.1, z.zwischen(-0.3, 0.3)) * *r;
-        busch(n, art + i % 2 * usize::from(art == feld::LAUB), *p + o, Vector3::UP, r.x * 2.1, z.zwischen(-0.6, 0.6), dunkler(ton, 0.34));
+        let mut kern = Netz::default();
+        busch(&mut kern, art + i % 2 * usize::from(art == feld::LAUB), *p + o, Vector3::UP, r.x * 2.1, z.zwischen(-0.6, 0.6), dunkler(ton, 0.34));
+        match dichte {
+            Dichte::Wenige => n.weicht(&kern, Stelle::Weiter),
+            Dichte::Zuletzt => (),
+            _ => n.dazu(kern),
+        }
     }
     let innen = n.kanten();
     let mut k = 0;
@@ -128,9 +139,9 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
         let f = Color::from_rgba(ton.r * hell * z.zwischen(0.94, 1.10), ton.g * hell, ton.b * hell, ton.a);
         let feld = if art == feld::LAUB { wurf / 7 % 2 } else { art };
         let (gross, roll) = (gross * z.zwischen(0.78, 1.22), z.zwischen(-0.55, 0.55) + d.x * 0.3);
-        let ganz = || {
+        let so_gross = |k: f32| {
             let mut n = Netz::default();
-            busch(&mut n, feld, q, normal, gross, roll, f);
+            busch(&mut n, feld, q, normal, gross * k, roll, f);
             n
         };
         match dichte {
@@ -140,13 +151,23 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
                 continue;
             }
             Dichte::Wenige => {
-                if k <= BLEIBT {
-                    busch(n, feld, q, normal, gross * GROSS, roll, f);
+                let g = so_gross(GROSS);
+                match k {
+                    ..=ZULETZT => n.wandel(&g, &g, Stelle::Weiter, false),
+                    ..=BLEIBT => n.weicht(&g, Stelle::Weiter),
+                    _ => (),
+                }
+                continue;
+            }
+            Dichte::Zuletzt => {
+                if k <= ZULETZT {
+                    n.dazu(so_gross(GROSS * RIESIG));
                 }
                 continue;
             }
             Dichte::Ferner => {
-                if k <= BLEIBT { n.wandel(&ganz(), &ganz(), Stelle::Weit, false) } else { n.weicht(&ganz()) }
+                let g = so_gross(1.);
+                if k <= BLEIBT { n.wandel(&g, &g, Stelle::Weit, false) } else { n.weicht(&g, Stelle::Weit) }
                 continue;
             }
         }
@@ -574,19 +595,21 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vec
 }
 
 /// The trees: 0 beech, 1 oak, 2 birch, 3 pine, 4 spruce, 5 a fruit tree. Steps 0 to 2 for the distance, 3 throws
-/// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills, 9 to 11 are
-/// the trees of autumn: the same leaves, but on the boughs and twigs of winter, for they will show. 12 is the fir of the feast.
-/// 13 to 15 are the trees from very far off: green, bare and in autumn. They are what is left of 2, 7 and 11 at the end of `WEITAB`.
+/// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 to 10 are
+/// the trees of autumn: the same leaves, but on the boughs and twigs of winter, for they will show. 11 is the fir of the feast.
+/// 12 to 14 are the trees from very far off: green, bare and in autumn. They are what is left of 2, 7 and 10 at the end of `WEITAB`.
+/// 15 to 17 are the same from across the land, what is left of those at the end of `WEITER`.
 /// The three for the distance are one tree: at `WANDEL` each has the very shape of the next, so nobody sees them change places.
-pub const FERNE: usize = 8;
-pub const HERBST: usize = 9;
-pub const FEST: usize = 12;
-pub const WEIT: usize = 13;
+pub const HERBST: usize = 8;
+pub const FEST: usize = 11;
+pub const WEIT: usize = 12;
+pub const LAND: usize = 15;
 /// From here to there the leaves of the near form close into the tufts of the middle one, and the hanging twigs of that one
 /// fold up into the boughs of the far one. The same numbers as in baum.gdshaderinc.
 pub const WANDEL: [[f32; 2]; 2] = [[13., 22.], [40., 58.]];
 /// And from here to there a few of its tufts and boughs grow over the places of all the others.
 pub const WEITAB: [f32; 2] = [205., 250.];
+pub const WEITER: [f32; 2] = [330., 390.];
 pub const OBST: usize = 5;
 /// Broadleaved trees shed; three variants of each kind.
 pub fn laub(form: usize) -> bool {
@@ -598,10 +621,11 @@ pub const BREIT: [f32; 6] = [3.0, 3.6, 2.1, 2.5, 2.15, 1.9];
 pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
     let weit = stufe >= WEIT;
-    let winter = (5..8).contains(&stufe) || stufe == WEIT + 1;
+    let land = stufe >= LAND;
+    let winter = (5..8).contains(&stufe) || stufe == WEIT + 1 || stufe == LAND + 1;
     let kahl = stufe == 4;
-    let herbst = (HERBST..FEST).contains(&stufe) || stufe == WEIT + 2;
-    let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3, 0, 1, 2, 0, 2, 2, 2][stufe];
+    let herbst = (HERBST..FEST).contains(&stufe) || stufe == WEIT + 2 || stufe == LAND + 2;
+    let nah = [0, 1, 2, 2, 2, 0, 1, 2, 0, 1, 2, 0, 2, 2, 2, 2, 2, 2][stufe];
     let mut z = wuerfel(art, variante);
     let h = HOCH[art] * [1., 0.91, 1.08][variante];
     let b = BREIT[art] * [1., 1.13, 0.94][variante];
@@ -612,16 +636,17 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         _ => Color::from_rgb(0.30, 0.24, 0.180),
     };
     let y = Vector3::UP;
-    let e = if weit { 3 } else { [9, 6, 4, 3][nah] };
+    let e = if weit { 3 } else { [9, 6, 4][nah] };
     let fuss = neigung(&mut z, art);
     // A broadleaved trunk loses itself in the crown: it bends, thins and ends among the boughs.
     let quer = Vector3::new(fuss.z, 0., -fuss.x);
     let laubstamm = [(y * h * 0.30 + fuss, r * 0.8), (y * h * 0.50 + quer * 0.55, r * 0.50), (y * h * 0.66 - fuss * 0.7, r * 0.27), (y * h * 0.79 + quer * 0.5, 0.02)];
     let nadelstamm = [(y * h * 0.30 + fuss, r * 0.8), (y * h * 0.62 + fuss * 0.4, r * 0.42), (y * h * 0.93, 0.02)];
     let zug: &[(Vector3, f32)] = if art == 3 || art == 4 { &nadelstamm } else { &laubstamm };
-    if weit || matches!(stufe, 3 | 4 | FERNE) {
+    if weit || matches!(stufe, 3 | 4) {
         let mut weg = vec![(-y * 0.24, r * 1.35)];
-        weg.extend(zug);
+        // From across the land its bends are thinner than a point.
+        weg.extend(zug.iter().enumerate().filter(|(i, _)| !land || *i == 0 || i + 1 == zug.len()).map(|(_, p)| *p));
         rohr(&mut n, &weg, e, holz);
     } else {
         stamm(&mut n, r, zug, nah, holz, if art == 2 { 0.4 } else { 0.86 }, variante * 7 + art);
@@ -655,7 +680,6 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         let (reihen, um) = match stufe {
             FEST => (21, 8),
             3 => (11, 5),
-            FERNE => (6, 4),
             _ => (16, 7),
         };
         let mut nummer = 0;
@@ -674,13 +698,13 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                 // Turned from its place, higher, of this width and tilt and so bright. Straight as from afar, in so many pieces.
                 let gebogen = |dreht: f32, hoeher: f32, breit: f32, kippt: f32, heller: f32, biegt: f32, stuecke: usize| {
                     let mut n = Netz::default();
-                    let zuschnitt = if nah < 3 && stufe != 3 && !fest { [1.; 3] } else { [0.62, 1., 0.8] };
+                    let zuschnitt = if stufe != 3 && !fest { [1.; 3] } else { [0.62, 1., 0.8] };
                     let w = Zweig { fuss: y * (hoch + hoeher), aus: radial(a + dreht), lang, breit, steigt, kippt, ton: dunkler(ton, hell * heller), zuschnitt, biegt };
                     zweig(&mut n, &w, los, stuecke);
                     n
                 };
                 let ast = |dreht, hoeher, breit, kippt, heller| gebogen(dreht, hoeher, breit, kippt, heller, 1., 2);
-                let [breit, breite] = [if fest { 0.62 } else { 0.74 }, if nah == 3 { 1.7 } else { 1.05 }].map(|k| lang * k + 0.22);
+                let [breit, breite] = [if fest { 0.62 } else { 0.74 }, 1.05].map(|k| lang * k + 0.22);
                 // The twigs that hang from it close the tree to the side.
                 let hin = if j % 2 == 0 { 1.15 } else { -1.15 };
                 let haengt = || ast(0., 0., breit * 0.8, kippt + hin, 0.74);
@@ -702,12 +726,15 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                         n.wandel(&fern, &haengt(), Stelle::Fern, true);
                     }
                     (2, _) if stufe != 3 => {
-                        let [schmal, breit] = [1., GROSS].map(|k| gebogen(0., 0., breite * k, kippt, 1., 0., 1));
-                        match (nummer % 3 == 1, weit) {
-                            (true, true) => n.dazu(breit),
-                            (false, true) => (),
-                            (true, false) => n.wandel(&schmal, &breit, Stelle::Weit, false),
-                            (false, false) => n.weicht(&schmal),
+                        let [schmal, breit, riesig] = [1., GROSS, GROSS * RIESIG].map(|k| gebogen(0., 0., breite * k, kippt, 1., 0., 1));
+                        match (nummer % 6, weit, land) {
+                            (1, _, true) => n.dazu(riesig),
+                            (_, _, true) => (),
+                            (1, true, _) => n.wandel(&breit, &riesig, Stelle::Weiter, false),
+                            (4, true, _) => n.weicht(&breit, Stelle::Weiter),
+                            (_, true, _) => (),
+                            (1 | 4, ..) => n.wandel(&schmal, &breit, Stelle::Weit, false),
+                            _ => n.weicht(&schmal, Stelle::Weit),
                         }
                     }
                     _ => n.dazu(ast(0., 0., breite, kippt, 1.)),
@@ -766,13 +793,13 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     // One crown for the wood, whatever the distance. Only what throws the shadow and stands on the hills has a coarser one.
     let (zahl, gross) = match stufe {
         3 => (54, 0.98),
-        FERNE => (24, 1.35),
         _ => (130, 0.66),
     };
     let dichte = match (nah, stufe) {
         (0, _) => Dichte::Geteilt,
+        _ if land => Dichte::Zuletzt,
         _ if weit => Dichte::Wenige,
-        (2, 2 | 11) => Dichte::Ferner,
+        (2, 2 | 10) => Dichte::Ferner,
         _ => Dichte::Ganz,
     };
     krone(&mut n, tuch, &ballen, zahl, b * gross * if art == 3 { 0.9 } else { 1. }, ton, &mut z, dichte);
@@ -882,21 +909,23 @@ mod tests {
     fn baeume_bleiben_schlank() {
         for art in 0..6 {
             for v in 0..3 {
-                let d: Vec<_> = (0..9).map(|s| baum(art, v, s).dreiecke()).collect();
-                assert!(d[0] < 1900 && d[1] < 1100 && d[2] < 420 && d[3] < 420 && d[8] < 180, "{art} {v} {d:?}");
-                assert!(d[0] > d[1] && d[1] > d[2] && d[2] > d[8]);
+                let d: Vec<_> = (0..8).map(|s| baum(art, v, s).dreiecke()).collect();
+                assert!(d[0] < 1900 && d[1] < 1100 && d[2] < 420 && d[3] < 420, "{art} {v} {d:?}");
+                assert!(d[0] > d[1] && d[1] > d[2]);
                 // Whole woods of the last ones are in sight at once.
                 let w: Vec<_> = [WEIT, WEIT + 1, WEIT + 2].map(|s| baum(art, v, s).dreiecke()).to_vec();
                 assert!(w[0] < 115 && (!laub(art * 3) || w[1] < 230 && w[2] < 310), "{art} {v} {w:?}");
+                let l = [LAND, LAND + 1, LAND + 2].map(|s| baum(art, v, s).dreiecke());
+                assert!(l[0] < 52 && l[1] <= w[1] && l[2] < w[2], "{art} {v} {l:?}");
             }
         }
     }
     #[test]
     fn am_ende_bleibt_genau_der_ferne_baum() {
         for art in 0..6 {
-            for (vor, nach) in [(2, WEIT), (11, WEIT + 2)] {
-                if vor == 2 || laub(art * 3) {
-                    let (vor, nach) = (baum(art, 1, vor).karten_am_ende(), baum(art, 1, nach).karten_am_ende());
+            for (vor, nach, wo) in [(2, WEIT, Stelle::Weit), (10, WEIT + 2, Stelle::Weit), (WEIT, LAND, Stelle::Weiter), (WEIT + 2, LAND + 2, Stelle::Weiter)] {
+                if [2, WEIT].contains(&vor) || laub(art * 3) {
+                    let (vor, nach) = (baum(art, 1, vor).karten(Some(wo)), baum(art, 1, nach).karten(None));
                     assert!(vor == nach, "{art}: {} Karten werden {}", vor.len(), nach.len());
                 }
             }

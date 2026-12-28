@@ -188,6 +188,7 @@ impl Spiel {
             t.schau.zeige(&self.welt, self.bodenschau, dt);
         });
         heil::teil("Landschaft", || {
+            t.natur.blickweite = t.kamera.ist.weit;
             t.natur.zeige(&self.welt, zwischen(&self.welt, self.rest), &t.kamera.knoten, dt * tempo.max(0.25));
         });
         let abend = abend(&self.welt);

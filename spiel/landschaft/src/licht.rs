@@ -34,6 +34,7 @@ pub struct Licht {
     /// How far the shadows reach.
     weit: f32,
     hoehe: f32,
+    blick: f32,
     pub streulicht: Vector3,
     pub strahl: Vector3,
     pub richtung: Vector3,
@@ -232,6 +233,8 @@ fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
 /// Nothing behind everything, not even haze. A plain colour or Godot's own sky would be painted in a pass of its own after everything solid.
 /// Nobody ever starts a camera feed, so there is none to show.
 const LEER: env::BgMode = env::BgMode::CAMERA_FEED;
+/// As far as one could draw back over the first valleys. Up to here the haze goes by the height alone.
+const HOCH: f32 = 195.;
 
 /// One triangle over the whole picture at the far end of everything, see himmel.gdshader.
 fn himmel_flaeche() -> Gd<MeshInstance3D> {
@@ -410,13 +413,14 @@ impl Licht {
             tag: 0.,
             weit: 78.,
             hoehe: 0.,
+            blick: 0.,
             wetter: Wetter::default(),
             licht,
             luft,
             himmel: Default::default(),
             blitzt: false,
         };
-        s.zeige(welt, welt.uhr(), 0.);
+        s.zeige(welt, welt.uhr(), 0., 0.);
         s
     }
     /// Switches a part of the light, to see what it is worth and what it costs.
@@ -494,8 +498,9 @@ impl Licht {
     }
     /// `zeit` is where this picture stands between two steps of the rules. Sun, moon and stars go by it in every picture: the grid of the
     /// shadows turns with them, and ten jumps a second can be seen along every edge. Colours and haze change too slowly for that.
-    pub fn zeige(&mut self, welt: &Welt, zeit: f64, hoehe: f32) {
-        self.wetter_und_farben(welt, hoehe);
+    /// `blick`: how far off lies what is looked at.
+    pub fn zeige(&mut self, welt: &Welt, zeit: f64, hoehe: f32, blick: f32) {
+        self.wetter_und_farben(welt, hoehe, blick);
         let zeit = zeit + self.voraus;
         if self.lauf == Some(zeit) {
             return;
@@ -521,7 +526,7 @@ impl Licht {
             self.lauf = None;
         }
     }
-    fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32) {
+    fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32, blick: f32) {
         // From high up everything in sight still throws its shadow, close by they stay sharp.
         let weit = (78. + ((hoehe - 14.) * 3.4).clamp(0., 170.)).max(hoehe * 1.55);
         if (weit - self.weit).abs() > 0.5 {
@@ -529,10 +534,11 @@ impl Licht {
             self.licht.set_param(Param::SHADOW_MAX_DISTANCE, weit);
         }
         // In a pause the haze still follows whoever rises.
-        if self.zeit == Some(welt.uhr()) && (hoehe - self.hoehe).abs() < 0.5 {
+        if self.zeit == Some(welt.uhr()) && (hoehe - self.hoehe).abs() < 0.5 && (blick - self.blick).abs() < 0.5 {
             return;
         }
         self.hoehe = hoehe;
+        self.blick = blick;
         self.zeit = Some(welt.uhr());
         let g = Gestirne::um(welt.uhr(), self.wetter.schnee);
         let (h, hoch) = (g.h, g.hoch);
@@ -635,7 +641,9 @@ impl Licht {
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
         // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
-        let fern = (hoehe - 70.).max(0.);
+        // Beyond the height of a whole town it moves away with the look itself, however flat that falls.
+        let darueber = (blick - HOCH).max(0.);
+        let fern = (hoehe * (HOCH / blick.max(HOCH)) - 70.).max(0.) + darueber * 0.85;
         // By day wood, lake and rock behind the village step back a little for whoever looks from high up. It sets in so softly that the
         // roofs stay clear.
         let luftig = self.luftig * tag * stufe(28., 50., hoehe) * (1. - w.regen) * (1. - w.nebel);

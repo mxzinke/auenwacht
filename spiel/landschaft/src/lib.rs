@@ -61,6 +61,8 @@ impl Flaeche {
 }
 
 pub struct Landschaft {
+    /// How far off lies what the camera looks at.
+    pub blickweite: f32,
     licht: licht::Licht,
     windweg: wind::Weg,
     luft: luft::Luft,
@@ -109,6 +111,7 @@ impl Landschaft {
             beete,
             flaechen: vec![],
             stege: vec![],
+            blickweite: 0.,
             tennen: vec![],
             neu: false,
             belegung: false,
@@ -116,6 +119,10 @@ impl Landschaft {
     }
     /// `zeit`: where this picture stands between the last two steps of the rules.
     pub fn zeige(&mut self, welt: &Welt, zeit: f64, kamera: &Gd<Camera3D>, dt: f32) {
+        if karte::weite(&welt.land) != self.boden.weite() {
+            // Another game has been opened, and its land is still being built.
+            return;
+        }
         let p = profil::teil("Land ebnen");
         let ebnen = self.boden.ebnen(&welt.land);
         if let Some(a) = &ebnen {
@@ -125,7 +132,7 @@ impl Landschaft {
         let auge = kamera.get_global_position();
         let boden = welt.land.y([auge.x, auge.z]);
         self.licht.ankere(kamera, boden);
-        self.licht.zeige(welt, zeit, auge.y - boden);
+        self.licht.zeige(welt, zeit, auge.y - boden, self.blickweite);
         self.licht.himmel(kamera, karte::weite(&welt.land) as f32 / 2.);
         self.windweg.weiter(self.licht.wetter.wind, dt);
         self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind, self.wald.gefaellt());

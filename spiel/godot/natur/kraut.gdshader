@@ -80,7 +80,8 @@ void vertex(){
             if (nr>=10.) k*=smoothstep(.0,.10,jahresgang)*(1.-smoothstep(.60,.72,jahresgang));
         }
     }
-    float fern=art==3 ? smoothstep(70.,100.,distance(fuss,CAMERA_POSITION_WORLD)) : 0.;
+    float weg_da=art==3 ? distance(fuss,CAMERA_POSITION_WORLD) : 0.;
+    float fern=smoothstep(70.,100.,weg_da);
     if (art==3 && fern<1.) {
         vec2 weg2=vec2(0.);
         for (int i=0;i<4;i++) weg2+=weicht(VERTEX.xz,gaenger[i].xy)+weicht(VERTEX.xz,gaenger[i].zw)+weicht(VERTEX.xz,gaenger2[i].xy)+weicht(VERTEX.xz,gaenger2[i].zw);
@@ -91,7 +92,10 @@ void vertex(){
     if (UV2!=vec2(0.)) {
         float gross=length(MODEL_MATRIX[0].xyz)*k;
         // From afar a few tufts stand for all: most of them close, the others grow over their places. See BUSCH_FERN.
-        gross*=COLOR.a<.9 ? 1.-fern : 1.+.32*fern;
+        gross*=COLOR.a<.6 ? 1.-fern : 1.+.32*fern;
+        // From across the land two for these. See BUSCH_LAND.
+        float land=smoothstep(330.,390.,weg_da);
+        gross*=COLOR.a<.9 ? 1.-land : 1.+.80*land;
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross;
         h=max(0.,VERTEX.y-fuss.y);
     }
@@ -106,6 +110,8 @@ void vertex(){
     } else ton=vec3(0.);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
+        // From across the land a bush is two or three points: there its own shade would leave nothing but a black dot.
+        COLOR.rgb=mix(COLOR.rgb,max(COLOR.rgb*1.2,vec3(.125,.200,.043)),smoothstep(240.,400.,weg_da));
         float herbst=smoothstep(.48,.64,jahresgang);
         vec3 bunt=mix(vec3(.42,.085,.022),vec3(.50,.27,.035),wurf);
         COLOR.rgb=mix(COLOR.rgb,bunt*(COLOR.g*7.),herbst*.8);

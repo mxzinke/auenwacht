@@ -9,7 +9,13 @@ use godot::obj::Singleton;
 use godot::prelude::*;
 use regeln::Land;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::{cell::RefCell, sync::Mutex};
+use std::{
+    cell::RefCell,
+    sync::{
+        Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+};
 
 /// Metres to a tile. The ground, its maps and what grows on it all go by the same ones.
 pub const KACHEL: usize = 32;
@@ -25,6 +31,12 @@ const REIHE: usize = 16;
 /// Metres each way of this land.
 pub fn weite(land: &Land) -> usize {
     land.hoehe.len().isqrt() - 1
+}
+static BREIT: AtomicU32 = AtomicU32::new(256);
+/// A box around everything that can happen on the land being shown, for what is scattered all over it.
+pub fn ueberall() -> Aabb {
+    let r = BREIT.load(Ordering::Relaxed) as f32 / 2. + 14.;
+    Aabb::new(Vector3::new(-r, -142., -r), Vector3::new(2. * r, 284., 2. * r))
 }
 /// The field under a place, on a land of any size.
 pub fn feld(n: usize, p: [f32; 2]) -> Option<usize> {
@@ -292,6 +304,7 @@ impl Seiten {
         };
         let mut rs = RenderingServer::singleton();
         rs.global_shader_parameter_set("landweite", &(n as f32).to_variant());
+        BREIT.store(n as u32, Ordering::Relaxed);
         rs.global_shader_parameter_set("seitentafel", &s.tafel.bild());
         s.sag_mass();
         s
