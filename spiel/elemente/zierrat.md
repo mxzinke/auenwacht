@@ -44,6 +44,7 @@ zwiebeln  | zierrat-streng | uhr 2 11 1; warte 12; lauf 3; warte 60; am 820 0 3.
 trauer    | zierrat-leid | uhr 1 10 1; trocken; warte 60; am 845 -1 3 0 5 .2 1.6
 not       | zierrat-leid | uhr 1 10 1; trocken; warte 60; am 810 0 3 0 8 .25 1.4
 tonne     | zierrat | uhr 1 10 1; regen; warte 12; leg Regentonne(0),Kuebel(1),Stockrosen(1-1),Kraeuter -70 -4 20 .4 .06; sicht -70 -4 20 5 .5
+eng       | zierrat | uhr 1 10 1; trocken; warte 12; am 37 1.5 3 20 2.6 .4 1.3
 hoch      | zierrat | uhr 1 11 1; trocken; warte 12; am 845 0 0 160 34 .6
 ```
 
@@ -75,6 +76,7 @@ Was hier geändert wurde und andere mit trifft:
 - `rohschatten` in `formen.rs`: Efeu und alles, was pendelt, wirft auch im Winter Schatten. Vorher zählte es als Blume.
 - `waesche.rs`: auch die Leinen im Burghof.
 - `blatt4` in `blumen.rs`: Blätter vor einer Wand (`Seite::Vorn`) haben weiche Normalen nach oben und vorn, sonst sind die abgewandten schwarz.
+- `fenster` in `fachwerk.rs`: Läden und Kasten im Erdgeschoss gibt `Bau::schmiege` nicht nach. Sonst reißt es sie auf 1,6 m Höhe entzwei, wo ein Nachbar nah steht (»eng«).
 - `hofplatz` in `regeln/src/fehde.rs`: Banner und Fehdebrief stehen nicht mehr unter dem Dach eines offenen Schuppens.
 - `godot/vorrat.sh` muss neu gerechnet werden, sonst rechnet das Spiel die Häuser beim Start selbst.
 

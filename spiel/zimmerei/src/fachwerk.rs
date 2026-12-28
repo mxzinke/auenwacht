@@ -564,25 +564,29 @@ pub fn fenster(w: &mut Werk, x: f32, b: f32, h: f32, breite: f32, laden: Option<
         }
         w.block(0.95, Brett, HOLZ, V(x - eng * 0.05, b - 0.022, 0.14), V(breite + 0.21 - eng.abs() * 0.1, 0.075, 0.23));
     }
-    if let Some(ton) = laden {
-        for r in [-1., 1.].into_iter().filter(|r| r * eng <= 0.) {
-            let p = m + X * ((dx * 1.5 + 0.055) * r) + Z * 0.121;
-            if !w.nah {
-                w.tafel(0.96, Brett, ton, p, Y * dy, -X * (dx * 0.48));
-                continue;
-            }
-            w.kasten(0.956, Brett, ton, p, Y * dy, -X * (dx * 0.48), Z * 0.034);
-            for j in [-1., 1.] {
-                let scharnier = p + Y * ((dy - 0.135) * j) - X * (r * dx * 0.37);
-                w.block(0.962, Eisen, METALL * 2.6, scharnier + Z * 0.085, V(0.168, 0.038, 0.022));
-                w.block(0.961, Balken, ton * 1.36, p + Y * ((dy - 0.135) * j) + Z * 0.056, V(dx, 0.093, 0.044));
+    let laden_und_blumen = |w: &mut Werk| {
+        if let Some(ton) = laden {
+            for r in [-1., 1.].into_iter().filter(|r| r * eng <= 0.) {
+                let p = m + X * ((dx * 1.5 + 0.055) * r) + Z * 0.121;
+                if !w.nah {
+                    w.tafel(0.96, Brett, ton, p, Y * dy, -X * (dx * 0.48));
+                    continue;
+                }
+                w.kasten(0.956, Brett, ton, p, Y * dy, -X * (dx * 0.48), Z * 0.034);
+                for j in [-1., 1.] {
+                    let scharnier = p + Y * ((dy - 0.135) * j) - X * (r * dx * 0.37);
+                    w.block(0.962, Eisen, METALL * 2.6, scharnier + Z * 0.085, V(0.168, 0.038, 0.022));
+                    w.block(0.961, Balken, ton * 1.36, p + Y * ((dy - 0.135) * j) + Z * 0.056, V(dx, 0.093, 0.044));
+                }
             }
         }
-    }
-    if blumen {
-        // Below the sill, so that the earth in it stays free and the flowers do not hide the window.
-        blumenkasten(w, V(x - eng * 0.11, b - 0.162, 0.3), breite + 0.17 - eng.abs() * 0.22, laden);
-    }
+        if blumen {
+            // Below the sill, so that the earth in it stays free and the flowers do not hide the window.
+            blumenkasten(w, V(x - eng * 0.11, b - 0.162, 0.3), breite + 0.17 - eng.abs() * 0.22, laden);
+        }
+    };
+    // On the ground floor head height runs right through them: `Bau::schmiege` would push back their upper half and tear them.
+    if w.ursprung.1 + b < 1.6 { w.eigen(laden_und_blumen) } else { laden_und_blumen(w) }
 }
 #[cfg(test)]
 const OBEN: f32 = TRAUFE - 0.18;
