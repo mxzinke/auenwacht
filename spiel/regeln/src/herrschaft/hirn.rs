@@ -13,6 +13,8 @@ const TAKT: f32 = 0.5;
 /// So far they look round for somebody to fight, and so near they feel who is beside them.
 const BLICK: f32 = 60.;
 const RUND: f32 = 22.;
+/// Seconds before the castle until they go for those who stand outside of it.
+const ABWARTEN: f32 = 15.;
 /// A line forms this far from the goal: spears one good run off, bows where the arrow still carries.
 const ANLAUF: f32 = 21.;
 const SCHUSS: f32 = 15.5;
@@ -369,6 +371,10 @@ impl Welt {
                 let steht = r.seit > 3. && dort(r.platz);
                 if da_vorn || !belagert && (steht && !warten || r.seit > GEDULD) {
                     r.stand(Stand::Kaempft);
+                } else if let Some(f) = Some(r.seit > ABWARTEN && belagert && steht && !warten).filter(|x| *x).and_then(|_| self.steht_draussen(r, z)) {
+                    // The gate does not run away. First those who stand before it and wait for us to go.
+                    (r.auftrag, r.anlauf) = (Auftrag::Angreifen(f), None);
+                    r.stand(Stand::Marschiert);
                 }
             }
             Stand::Fertig => {
@@ -397,6 +403,16 @@ impl Welt {
                 }
             }
         }
+    }
+    /// The nearest spear of theirs outside of the walls, if all of ours who lie before this castle could have them.
+    fn steht_draussen(&self, r: &Rotte, z: Ort) -> Option<u32> {
+        let nr = self.gegen(r.auftrag).filter(|_| r.seite == Seite::Wir)?;
+        let alle: Vec<u32> = self.unsere_oder_ihre(Seite::Wir).filter(|x| self.gegen(x.auftrag) == Some(nr)).map(|x| x.id).collect();
+        if self.aussicht_gegen(&alle, nr) < 0.45 {
+            return None;
+        }
+        let draussen = |m: &&crate::leute::Mensch| m.rolle == Rolle::Nachbar(nr) && m.rotte.is_some() && m.tauglich() && m.drin.is_none() && abstand(m.ort, z) < 90.;
+        self.leute.iter().filter(draussen).min_by(|a, b| abstand(a.ort, z).total_cmp(&abstand(b.ort, z))).map(|m| m.id)
     }
     fn unsere_oder_ihre(&self, s: Seite) -> impl Iterator<Item = &Rotte> {
         self.herrschaften.rotten.iter().filter(move |r| r.seite == s)
