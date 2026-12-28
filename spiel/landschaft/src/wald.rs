@@ -48,6 +48,20 @@ pub struct Wald {
     stumpf: Gd<MultiMesh>,
     adern: Vec<[f32; 2]>,
 }
+/// The trees of the wood and behind them those of the gardens, by one number. A wide land has thousands: nobody writes them down anew
+/// for every picture.
+struct Alle<'a> {
+    wald: &'a [Baum],
+    obst: Vec<&'a Baum>,
+}
+impl<'a> Alle<'a> {
+    fn len(&self) -> usize {
+        self.wald.len() + self.obst.len()
+    }
+    fn bei(&self, i: usize) -> &'a Baum {
+        self.wald.get(i).unwrap_or_else(|| self.obst[i - self.wald.len()])
+    }
+}
 /// What the picture knows of a tree.
 #[derive(Clone, Copy, PartialEq)]
 struct Da {
@@ -552,9 +566,9 @@ impl Wald {
             knoten.iter_mut().for_each(|n| n.set_transform(Transform3D::new(t.basis * Basis::from_scale(Vector3::new(r, k, r)), t.origin)));
         }
     }
-    fn liegende_zeigen(&mut self, land: &Land, alle: &[&Baum], jahr: f32, auge: Vector3, dt: f32) {
+    fn liegende_zeigen(&mut self, land: &Land, alle: &Alle, jahr: f32, auge: Vector3, dt: f32) {
         let mut da = std::mem::take(&mut self.liegende);
-        for b in self.gefaellt.iter().map(|&i| alle[i]) {
+        for b in self.gefaellt.iter().map(|&i| alle.bei(i)) {
             let Some(zeit) = b.gefaellt.filter(|&t| t < 2.5 || b.arbeit > -45.) else { continue };
             let k = b.ort.map(f32::to_bits);
             let Some(&(_, form)) = self.formen.get(&k) else { continue };
@@ -600,7 +614,7 @@ impl Wald {
         let land = &welt.land;
         let mut obst = std::mem::take(&mut self.obst);
         obst.zeige(welt, dt);
-        let alle: Vec<_> = land.baeume.iter().chain(obst.baeume()).collect();
+        let alle = Alle { wald: &land.baeume, obst: obst.baeume().collect() };
         self.stoff.set_shader_parameter("streulicht", &licht.streulicht.to_variant());
         self.stoff.set_shader_parameter("strahl", &licht.strahl.to_variant());
         // Every tree near the eye is looked over in each picture, those further off in turn: nobody sees one of them grow a moment later.
@@ -615,10 +629,10 @@ impl Wald {
                 dran.push(*wo);
             }
         }
-        let gleich = |i: usize| self.stand[i].selbst(alle[i]);
+        let gleich = |i: usize| self.stand[i].selbst(alle.bei(i));
         let mut anders = vec![];
         if self.stand.len() != alle.len() || !dran.iter().flat_map(|w| self.felder[w].fern.values()).flat_map(|g| &g.nummern).all(|&i| gleich(i)) {
-            anders = self.gruppiere(land, &alle);
+            anders = self.gruppiere(land, &(0..alle.len()).map(|i| alle.bei(i)).collect::<Vec<_>>());
             dran = self.felder.keys().copied().collect();
         }
         for h in &mut self.berge {
@@ -635,7 +649,7 @@ impl Wald {
             // What has changed on them, for both ways they are drawn.
             let mut geaendert = BTreeSet::new();
             for &i in f.fern.values().flat_map(|g| &g.nummern) {
-                let (b, a) = (alle[i], &mut self.stand[i]);
+                let (b, a) = (alle.bei(i), &mut self.stand[i]);
                 let (alt, zeit) = (a.gefaellt.unwrap_or(-1.), b.gefaellt.unwrap_or(-1.));
                 if zeit > 0.5 && alt > 0.5 {
                     continue;

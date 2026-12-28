@@ -22,6 +22,19 @@ pub(super) struct Ernte {
 }
 /// Metres to a square of blades.
 pub(super) const QUADRAT: f32 = 16.;
+/// The brooks as far as they touch one square: a wide land has thousands of points along them, and every throw asks.
+struct Baeche(Vec<[f32; 4]>);
+impl Baeche {
+    /// `rand`: the most anybody will ask for.
+    fn neu(land: &Land, ecke: [f32; 2], rand: f32) -> Self {
+        let nah = |q: &&[f32; 4]| [0, 1].iter().all(|&a| q[a] > ecke[a] - q[3] - rand && q[a] < ecke[a] + QUADRAT + q[3] + rand);
+        Self(land.laeufe.iter().flatten().filter(nah).copied().collect())
+    }
+    /// The same as `Land::am_bach`.
+    fn am(&self, p: [f32; 2], rand: f32) -> bool {
+        self.0.iter().any(|q| (q[0] - p[0]).abs() < q[3] + rand && (q[1] - p[1]).abs() < q[3] + rand && regeln::abstand([q[0], q[1]], p) < q[3] + rand)
+    }
+}
 /// All blades of the square at this corner.
 pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8], tuempel: &Tuempel) -> Vec<Transform3D> {
     let g = Gegend::von(land);
@@ -64,6 +77,11 @@ struct Grund<'a> {
     geroell: bool,
     /// The trees by squares of eight metres.
     staemme: HashMap<[i32; 2], Vec<[f32; 2]>>,
+    /// The bushes by the squares they are sown in, in their old order.
+    buesche: HashMap<[i32; 2], Vec<&'a regeln::dickicht::Busch>>,
+}
+fn quadrat_von(p: [f32; 2]) -> [i32; 2] {
+    p.map(|v| (v / QUADRAT).floor() as i32)
 }
 fn acht(p: [f32; 2]) -> [i32; 2] {
     p.map(|v| (v / 8.).floor() as i32)
@@ -138,6 +156,7 @@ impl Grund<'_> {
     fn quadrat(&self, [x, v]: [f32; 2], z: &mut Zufall) -> Quadrat {
         let (land, daten, g) = (self.land, self.daten, Gegend::von(self.land));
         let (mut orte, mut schatten): ([Vec<Transform3D>; ARTEN], _) = (Default::default(), vec![]);
+        let baeche = Baeche::neu(land, [x, v], 1.);
         for _ in 0..490 {
             let p = [x + z.zahl() * 16., v + z.zahl() * 16.];
             let mut pos = ort(land, p);
@@ -205,7 +224,7 @@ impl Grund<'_> {
                 // Around it tussocks of them, and cotton grass in whole drifts.
                 if trift > 0.60 || nass < WASSER - 0.2 { (RISPEN, z.zwischen(0.30, 0.62)) } else { (SCHILF, z.zwischen(0.34, 0.62)) }
             // What has leaves keeps its whole width out of the water.
-            } else if self.bach && (rinne(g, daten, p) || land.am_bach(p, 0.6)) {
+            } else if self.bach && (rinne(g, daten, p) || baeche.am(p, 0.6)) {
                 if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
             } else if wald > 0.45 {
                 if wurf < 0.003 && land.steil(p) < 0.19 {
@@ -306,8 +325,8 @@ impl Grund<'_> {
                 schatten.push((q, k * 1.25, 0.6));
             }
         }
-        for b in land.buesche.iter().filter(|b| b.0[0] >= x && b.0[0] < x + 16. && b.0[1] >= v && b.0[1] < v + 16.) {
-            let &regeln::dickicht::Busch(p, k, hoch, dreh) = b;
+        for b in self.buesche.get(&quadrat_von([x, v])).into_iter().flatten() {
+            let &&regeln::dickicht::Busch(p, k, hoch, dreh) = b;
             let (k, hoch) = if g == Gegend::TAL { (k, hoch) } else { gestalt(land.landstrich(p), k, hoch) };
             orte[BUSCH].push(halm(ort(land, p), dreh, k, k * hoch));
             schatten.push((ort(land, p), k * 1.1, 0.56));
@@ -324,10 +343,21 @@ impl Ernte {
     fn neu(land: &Land, adern: &[[f32; 2]], daten: &[u8], mut schatten: Arc<Vec<u8>>, gruen: &[u8]) -> Self {
         let mut staemme = HashMap::<_, Vec<_>>::new();
         land.baeume.iter().for_each(|b| staemme.entry(acht(b.ort)).or_default().push(b.ort));
+        let mut buesche = HashMap::<_, Vec<_>>::new();
+        land.buesche.iter().for_each(|b| buesche.entry(quadrat_von(b.0)).or_default().push(b));
         let geroell = land.talart() == regeln::tal::Talart::Steingrund;
         let tuempel = Tuempel::neu(land);
-        let grund =
-            Grund { tuempel: &tuempel, land, daten, gruen, lager: land.gebiete.iter().filter_map(|g| g.lager).collect(), bach: crate::boden::hat_bach(land), geroell, staemme };
+        let grund = Grund {
+            tuempel: &tuempel,
+            land,
+            daten,
+            gruen,
+            lager: land.gebiete.iter().filter_map(|g| g.lager).collect(),
+            bach: crate::boden::hat_bach(land),
+            geroell,
+            buesche,
+            staemme,
+        };
         let g = Gegend::von(land);
         let n = g.n;
         let zahl = n / QUADRAT as usize;
@@ -392,5 +422,30 @@ impl Ernte {
             haufen.push(saee(land, mitte, &[(0, &brocken)]));
         }
         Self { halme: samen, gross: arten, adern: haufen, schatten }
+    }
+}
+
+#[cfg(test)]
+mod proben {
+    use super::*;
+    #[test]
+    fn vorsortiert_waechst_dasselbe() {
+        // The first small valley with brooks of its own, a wide land takes minutes to throw.
+        let welt = (5000..5040).map(Welt::neu).find(|w| w.land.laeufe.iter().flatten().count() > 200).unwrap();
+        let land = &welt.land;
+        let (mut z, mut nass) = (Zufall(77), 0);
+        let innen = |ecke: [f32; 2], p: [f32; 2]| [0, 1].iter().all(|&a| p[a] >= ecke[a] && p[a] < ecke[a] + QUADRAT);
+        // Around the brooks, where it matters.
+        for q in land.laeufe.iter().flatten().step_by(3) {
+            let ecke = quadrat_von([q[0] + z.zwischen(-6., 6.), q[1] + z.zwischen(-6., 6.)]).map(|k| k as f32 * QUADRAT);
+            let baeche = Baeche::neu(land, ecke, 1.);
+            for _ in 0..24 {
+                let p = [ecke[0] + z.zahl() * QUADRAT, ecke[1] + z.zahl() * QUADRAT];
+                assert_eq!(baeche.am(p, 0.6), land.am_bach(p, 0.6), "{p:?}");
+                nass += baeche.am(p, 0.6) as usize;
+            }
+        }
+        assert!(nass > 50);
+        assert!(land.buesche.iter().all(|b| innen(quadrat_von(b.0).map(|k| k as f32 * QUADRAT), b.0)));
     }
 }
