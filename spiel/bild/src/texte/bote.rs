@@ -10,6 +10,7 @@ pub fn spruch(h: &Herrschaft, was: &Angebot) -> String {
         Angebot::Frieden(n) => format!("Es sind genug Leute gestorben. Mein Herr gibt Euch {n} Taler, wenn Ihr uns in Frieden lasst. Schlagt Ihr ein?"),
         Angebot::Bund => "Allein kommt keiner von uns weit, wenn's hart wird. Wollen wir uns gegenseitig helfen?".into(),
         Angebot::Tribut(n) => format!("Mein Herr will jede Jahreszeit {n} Taler von Euch, dann lässt er Euch in Ruhe. Was soll ich ihm ausrichten?"),
+        Angebot::Abgabe(..) => "Hier sind die Abgaben. Wo soll ich abladen?".into(),
         Angebot::Heirat(n) => {
             let wer = h.heiratsfaehig().map_or("eins der Kinder", |k| h.haus.kinder[k].name.as_str());
             format!("Mein Herr lässt fragen, ob {wer} bei Euch einheiraten darf. {n} Taler kommen als Mitgift mit. Was meint Ihr?")

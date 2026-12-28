@@ -232,6 +232,8 @@ impl Welt {
         self.fremde_braende();
         self.wege_merken(None);
         self.boten_sekunde();
+        self.siege_pruefen();
+        self.forderung_sekunde();
         for nr in 0..self.herrschaften.liste.len() {
             let h = &self.herrschaften.liste[nr];
             let (platz, da) = (h.platz.clone(), h.dorf.da);

@@ -2,7 +2,7 @@
 //! then they walk here. Far away they are a point on the road; near us they are people, a band like any other (`kampf::Bande`).
 use super::heerweg::{laenge, punkt};
 use super::sinn::Erwaegung;
-use super::wesen::Kriegsart;
+use super::wesen::{Kriegsart, Trachten};
 use super::zug::{Ausgang, Tageszeit, Zug, Zugart, Zugstand};
 use super::{Kunde, Seite, Tat};
 use crate::leute::{Haltung, Rolle, Tun, Wer, Wirkung};
@@ -40,6 +40,10 @@ impl Welt {
         while verschoben(an, -sekunden as f64) < self.zeit + tag {
             an += tag;
         }
+        // Whoever wants land and is strong enough does not come for a sack of corn.
+        let h = &self.herrschaften.liste[nr as usize];
+        let land = (h.wesen.ziel == Trachten::Land || h.wesen.kriegsart == Kriegsart::Belagerer) && e.koepfe >= 5 && e.aussicht > 0.5;
+        let art = if land { Zugart::Belagerung } else { Zugart::Raub };
         let id = self.herrschaften.nummer();
         let wo = strecke[0];
         self.herrschaften.zuege.push(Zug {
@@ -49,7 +53,7 @@ impl Welt {
             aussicht: e.aussicht,
             strecke,
             wo,
-            ..Zug::neu(id, Seite::Herr(nr), Seite::Wir, Zugart::Raub, self.zeit, e.tageszeit, e.wunsch)
+            ..Zug::neu(id, Seite::Herr(nr), Seite::Wir, art, self.zeit, e.tageszeit, e.wunsch)
         });
         let name = self.herrschaften.liste[nr as usize].name.clone();
         self.melde(Was::Herrschaft(nr, name, Kunde::Ruestet(stunde_um(an) as u8)), self.bauten[0].tuer());
@@ -209,6 +213,9 @@ impl Welt {
         let name = self.herrschaften.liste[nr as usize].name.clone();
         let was = if wert > 0 { Kunde::Beraubt(wert) } else { Kunde::Abgewehrt(tote) };
         self.melde(Was::Herrschaft(nr, name, was), self.bauten[0].tuer());
+        if z.ausgang == Ausgang::Gelungen {
+            self.verloren_gegen(z, nr);
+        }
         (z.stand, z.seit) = (Zugstand::Rueckweg, self.zeit);
         if z.heim == 0 {
             self.wieder_daheim(z, nr);

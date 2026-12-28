@@ -5,6 +5,7 @@ mod beute;
 pub mod boten;
 pub mod buch;
 pub mod dorf;
+pub mod eroberung;
 pub mod gedaechtnis;
 mod haus;
 mod heerweg;
@@ -65,6 +66,15 @@ pub enum Kunde {
     Zahlungslos,
     /// So many of theirs have lost their roof and ask for one of ours.
     Fluechtlinge(u16),
+    /// Their village is in our hands and they ask what we want; it is ours; it seethes there; they have thrown us out; a cart of theirs
+    /// has brought so many thalers.
+    Besiegt,
+    Eingenommen,
+    Gaert,
+    Aufstand,
+    Abgabe(i32),
+    /// We have lost, and they want so many thalers or land.
+    Forderung(i32),
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }
@@ -90,6 +100,14 @@ pub struct Herrschaft {
     /// And before this one he sends nobody to us.
     #[serde(default)]
     pub naechster_bote: u32,
+    /// Seconds our people have held their square, and whether they have given in.
+    #[serde(default)]
+    pub bedraengt: f32,
+    #[serde(default)]
+    pub besiegt: bool,
+    /// It belongs to us, and a bailiff looks after it.
+    #[serde(default)]
+    pub vogtei: Option<eroberung::Vogtei>,
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
@@ -112,6 +130,7 @@ pub struct Herrschaften {
     pub ansprueche: Vec<(u8, u32)>,
     pub vertraege: Vec<vertrag::Vertrag>,
     pub boten: Vec<boten::Bote>,
+    pub forderung: Option<eroberung::Forderung>,
     /// The way from our gate to each of them, see `heerweg`.
     #[serde(skip)]
     pub(crate) wege: Vec<Vec<Ort>>,
@@ -138,6 +157,7 @@ impl Default for Herrschaften {
             ansprueche: vec![],
             vertraege: vec![],
             boten: vec![],
+            forderung: None,
             wege: vec![],
             querwege: vec![],
             schaut: None,
@@ -185,6 +205,9 @@ impl Welt {
                 offen_bis: 0.,
                 naechste_tat: tag + 2 + z.unter(4) as u32,
                 naechster_bote: tag + 1 + z.unter(4) as u32,
+                bedraengt: 0.,
+                besiegt: false,
+                vogtei: None,
             });
         }
         self.herrschaften.zufall = z;
@@ -266,6 +289,7 @@ impl Welt {
         }
         self.haeuser_tag();
         self.vertraege_tag();
+        self.vogteien_tag();
         self.neid_tag();
         self.wege_merken(Some(tag as usize % self.herrschaften.liste.len()));
         for nr in 0..self.herrschaften.liste.len() {

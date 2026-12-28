@@ -126,6 +126,9 @@ impl Welt {
         for r in self.unsere_rotten().filter(|r| r.im_dienst() && !self.heimlich(r.id)) {
             let mitte = self.rottenmitte(r);
             for h in &self.herrschaften.liste {
+                if h.besiegt || h.vogtei.is_some() {
+                    continue;
+                }
                 let will = self.gegen(r.auftrag) == Some(h.nr);
                 if (will || self.feindlich(h.nr)) && r.auftrag != Auftrag::Zurueck && h.platz.fern(mitte) < 58. {
                     neu.push((h.nr, mitte));

@@ -85,7 +85,7 @@ impl Welt {
     /// Once a day, after the books. One trouble at a time: while somebody is on his way to us nobody else gets ready.
     pub(super) fn sinnen(&mut self, nr: u8) {
         let tag = self.tag();
-        let Some(h) = self.herrschaft(nr) else { return };
+        let Some(h) = self.herrschaft(nr).filter(|h| h.vogtei.is_none() && !h.besiegt) else { return };
         let ich = Seite::Herr(nr);
         let beschaeftigt = self.herrschaften.zuege.iter().any(|z| z.im_gang() && (z.von == ich || z.gegen == ich));
         if self.herrschaften.friedlich || tag < SCHONZEIT.max(h.naechste_tat) || beschaeftigt || h.buch.fort > 0 {

@@ -50,7 +50,7 @@ impl Welt {
             _ => 0,
         };
         let sinnvoll = match was {
-            Angebot::Handel(..) => false,
+            Angebot::Handel(..) | Angebot::Abgabe(..) => false,
             Angebot::Geschenk(t) | Angebot::Tribut(t) => t > 0,
             Angebot::Frieden(t) => {
                 t >= 0
@@ -192,7 +192,7 @@ impl Welt {
         let id = self.mensch(name, wer, 0, Rolle::Nachbar(nr), ort, gesicht);
         let m = self.leute.iter_mut().find(|m| m.id == id).unwrap();
         (m.auswaerts, m.bote) = (true, Some(b.id));
-        if let Angebot::Handel(w, n, _) = b.was {
+        if let Some((w, n)) = b.was.ladung() {
             (m.fuhre, m.traegt) = (Fuhre::Karre, Some((w, n)));
             self.buch.rein[w as usize] += n as i64;
         }
@@ -220,13 +220,13 @@ impl Welt {
         let ziel = if zurueck {
             if b.von == Seite::Wir { self.bauten[0].tuer() } else { punkt(&b.strecke, (laenge(&b.strecke) - NAH).max(0.)) }
         } else if b.an == Seite::Wir {
-            if matches!(b.was, Angebot::Handel(..)) { self.abladeplatz() } else { self.bauten[0].welt([1.4, self.bauten[0].art.plan().mass[1] / 2. + 5.]) }
+            if b.was.ladung().is_some() { self.abladeplatz() } else { self.bauten[0].welt([1.4, self.bauten[0].art.plan().mass[1] / 2. + 5.]) }
         } else {
             self.haus_von(b.an)
         };
         let ziel = self.karte.nah_ort(ziel).unwrap_or(ziel);
         // What was sold comes off the cart first.
-        if zurueck && b.antwort == Some(true) && matches!(b.was, Angebot::Handel(..)) && m.traegt.is_some() {
+        if zurueck && b.antwort == Some(true) && b.was.ladung().is_some() && m.traegt.is_some() {
             p.push_back(Tun::Tu(Haltung::Ablegen, 1.6, Wirkung::Abladen));
             return true;
         }
@@ -244,6 +244,14 @@ impl Welt {
                 (x.stand, x.seit) = (Botenstand::Wartet, self.zeit);
                 let Seite::Herr(nr) = b.von else { return true };
                 let name = self.herrschaften.liste[nr as usize].name.clone();
+                if let Angebot::Abgabe(_, _, t) = b.was {
+                    self.gilt(b.von, b.an, b.was, true);
+                    let x = &mut self.herrschaften.boten[k];
+                    (x.stand, x.antwort) = (Botenstand::Zurueck, Some(true));
+                    self.melde(Was::Herrschaft(nr, name, Kunde::Abgabe(t)), m.ort);
+                    p.push_back(tu(Haltung::Verbeugen, 2.4));
+                    return true;
+                }
                 self.melde(Was::Herrschaft(nr, name, Kunde::Bote(b.was)), m.ort);
                 p.extend([Tun::Schau(self.bauten[0].ort), tu(Haltung::Verbeugen, 2.4)]);
             }
@@ -275,7 +283,7 @@ impl Welt {
     /// Whether he has something to say to us, or to one of the others. Trade first, for it costs nothing to ask.
     pub(super) fn boten_sinnen(&mut self, nr: u8) {
         let tag = self.tag();
-        let Some(h) = self.herrschaft(nr) else { return };
+        let Some(h) = self.herrschaft(nr).filter(|h| h.vogtei.is_none()) else { return };
         let unterwegs = self.herrschaften.boten.iter().any(|b| b.von == Seite::Herr(nr) || b.an == Seite::Wir);
         let zieht = self.herrschaften.zuege.iter().any(|z| z.im_gang() && z.von == Seite::Herr(nr));
         if tag < h.naechster_bote.max(2) || unterwegs || zieht || h.buch.fort > 0 || self.feindlich(nr) {
@@ -287,6 +295,13 @@ impl Welt {
         self.herrschaften.liste[nr as usize].naechster_bote = tag + PAUSE + nr as u32 % 2;
         self.bote_neu(Seite::Herr(nr), Seite::Wir, was, strecke);
     }
+    /// From a village of ours to us.
+    pub(super) fn karren_schicken(&mut self, nr: u8, was: Angebot) {
+        if let Some(mut strecke) = self.weg_zu(nr).filter(|w| w.len() > 1) {
+            strecke.reverse();
+            self.bote_neu(Seite::Herr(nr), Seite::Wir, was, strecke);
+        }
+    }
     /// The lords talk to each other as well: one of them each day, about whatever both of them could want.
     pub(super) fn boten_unter_sich(&mut self) {
         let (n, tag) = (self.herrschaften.liste.len(), self.tag() as usize);
@@ -296,7 +311,7 @@ impl Welt {
         let (a, b) = ((tag % n) as u8, ((tag % n + 1 + tag / n % (n - 1)) % n) as u8);
         let (ich, du) = (Seite::Herr(a), Seite::Herr(b));
         let streit = self.herrschaften.zuege.iter().any(|z| z.im_gang() && [z.von, z.gegen].iter().all(|s| *s == ich || *s == du));
-        if streit || self.herrschaften.boten.iter().any(|x| x.von == ich) {
+        if streit || [a, b].iter().any(|&n| self.herrschaften.liste[n as usize].vogtei.is_some()) || self.herrschaften.boten.iter().any(|x| x.von == ich) {
             return;
         }
         let (h, z) = (&self.herrschaften.liste[a as usize], &self.herrschaften.liste[b as usize]);

@@ -242,6 +242,12 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 K::Tribut(n) => gut("ware", "taler", format!("Du bekommst {n} Taler von {name}.")),
                 K::Zahlungslos => schlecht("ware", "taler", format!("Du kannst {name} nicht bezahlen. Dein Wort gilt dort nichts mehr.")),
                 K::Fluechtlinge(n) => gut("grund", "trauer", format!("{n} Leute aus {name} haben ihr Haus verloren und wollen bei dir bleiben.")),
+                K::Besiegt => gut("knopf", "wache", format!("{name} gibt auf. Sag deinen Leuten, was du verlangst.")),
+                K::Eingenommen => gut("knopf", "fest", format!("{name} gehört jetzt dir. Lass eine Rotte dort, sonst gibt es Unruhe.")),
+                K::Gaert => schlecht("knopf", "klatsch", format!("In {name} sind die Leute unzufrieden. Schick eine Rotte hin.")),
+                K::Aufstand => schlecht("knopf", "wache", format!("{name} hat deinen Vogt vertrieben. Der alte Herr ist zurück.")),
+                K::Abgabe(n) => gut("ware", "taler", format!("Ein Karren aus {name} bringt die Abgaben, dazu {n} Taler.")),
+                K::Forderung(n) => schlecht("knopf", "wache", format!("{name} hat gewonnen und will {n} Taler oder Land.")),
                 K::Ziel(z) => gut("knopf", "fest", format!("Du hast ein großes Ziel erreicht: {}.", z.name())),
             }
         }

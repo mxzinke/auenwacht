@@ -1,0 +1,102 @@
+//! What comes after a fight: what the winner may ask for, a village under a bailiff, and what it is to lose.
+use regeln::herrschaft::eroberung::{Forderung, Siegwahl};
+use regeln::herrschaft::gedaechtnis::Tat;
+use regeln::herrschaft::platz::Platz;
+use regeln::herrschaft::rotte::{Klick, Rottenbefehl, Stand, Truppenart};
+use regeln::herrschaft::vertrag::Vertragsart;
+use regeln::herrschaft::{Kunde, Seite};
+use regeln::welt::Was;
+use regeln::*;
+
+/// Ten spears of ours, two of theirs, and somebody else who hears about it.
+fn land(saat: u64) -> (Welt, u32) {
+    let mut w = Welt::probeland(saat, None);
+    w.taler = 80;
+    let burg = w.bauten[0].id;
+    (0..8).for_each(|_| w.familie_hin(3, burg));
+    let b = w.bau_mut(burg).unwrap();
+    (b.lager[Ware::Waffen], b.lager[Ware::Korn], b.lager[Ware::Brot]) = (b.lager[Ware::Waffen] + 12, b.lager[Ware::Korn] + 60, b.lager[Ware::Brot] + 60);
+    for (x, n) in [(Ware::Waffen, 12), (Ware::Korn, 60), (Ware::Brot, 60)] {
+        w.buch.rein[x as usize] += n;
+    }
+    let platz = |ort| Platz { ort, dreh: -0.8, ..Default::default() };
+    w.herrschaften_gruenden(&[platz([104., -100.]), platz([-104., -100.])], true);
+    w.herrschaften.liste.iter_mut().for_each(|h| h.naechster_bote = 999);
+    w.herrschaften.liste[0].buch.waffen = 2;
+    while w.stunde() < 7. {
+        w.schritt();
+    }
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Spiess, zahl: 10 })).unwrap();
+    let r = w.unsere_rotten().last().unwrap().id;
+    assert!(bis(&mut w, 0.6, |w| w.rotte(r).unwrap().stand == Stand::Bereit), "sie holen ihre Spieße nicht");
+    (w, r)
+}
+fn bis(w: &mut Welt, tage: f32, mut fertig: impl FnMut(&Welt) -> bool) -> bool {
+    (0..(tage * TAG / SCHRITT) as usize).any(|_| {
+        w.schritt();
+        fertig(w)
+    })
+}
+fn kunde(w: &Welt, k: impl Fn(&Kunde) -> bool) -> bool {
+    w.meldungen.iter().any(|m| matches!(&m.was, Was::Herrschaft(_, _, x) if k(x)))
+}
+fn besiegt(saat: u64) -> (Welt, u32) {
+    let (mut w, r) = land(saat);
+    let burg = w.herrschaften.liste[0].dorf.bauten[0].id;
+    assert!(w.siegwahlen(0).is_empty() && w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).is_err());
+    w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(burg)))).unwrap();
+    assert!(bis(&mut w, 1., |w| w.herrschaften.liste[0].besiegt), "sie geben nicht auf: {:?} {:?}", w.rotte(r).map(|r| (r.stand, r.auftrag)), w.besatzung(0));
+    assert!(kunde(&w, |k| *k == Kunde::Besiegt));
+    (Welt::laden(&w.speichern()).unwrap(), r)
+}
+#[test]
+fn ein_lehnsmann_zahlt() {
+    let (mut w, r) = besiegt(1);
+    let zins = w.siegwahlen(0).into_iter().find(|x| matches!(x, Siegwahl::Lehen(_))).unwrap();
+    w.befehl(Befehl::Siegwort(0, zins)).unwrap();
+    assert!(w.siegwahlen(0).is_empty() && !w.feindlich(0));
+    assert!(w.herrschaften.vertraege.iter().any(|v| v.a == Seite::Herr(0) && matches!(v.was, Vertragsart::Tribut(t) if t > 0)));
+    assert!(w.herrschaften.verbuendet(Seite::Wir, Seite::Herr(0)));
+    // Nobody had done us any wrong, and the other one says so.
+    assert!(w.gunst_von(1, Seite::Wir) < -0.5, "{}", w.gunst_von(1, Seite::Wir));
+    w.befehl(Befehl::Rotte(Rottenbefehl::Zurueck(r))).unwrap();
+    w.herrschaften.liste[0].buch.taler = 60.;
+    assert!(bis(&mut w, 6.5, |w| kunde(w, |k| matches!(k, Kunde::Tribut(n) if *n > 0))), "er zahlt nicht");
+    w.bilanz().unwrap();
+}
+/// With a Rotte on the square it stays quiet and a cart comes; without one they throw us out.
+#[test]
+fn ein_dorf_unter_dem_vogt() {
+    let (mut w, r) = besiegt(2);
+    w.herrschaften.ansprueche.push((0, 99));
+    w.befehl(Befehl::Siegwort(0, Siegwahl::Einnehmen)).unwrap();
+    assert!(w.herrschaften.liste[0].vogtei.is_some() && w.gunst_von(1, Seite::Wir) > -0.1, "wir hatten einen Grund");
+    let (da, braucht) = w.besatzung(0);
+    assert!(da >= braucht, "{da} von {braucht}");
+    w.herrschaften.liste[0].buch.waren = 12.;
+    assert!(bis(&mut w, 6., |w| kunde(w, |k| matches!(k, Kunde::Abgabe(_)))), "kein Karren kommt: {:?}", w.herrschaften.boten);
+    let v = w.herrschaften.liste[0].vogtei.clone().unwrap();
+    assert!(v.gaerung < 0.1, "{v:?} mit {:?}", w.besatzung(0));
+    w.befehl(Befehl::Rotte(Rottenbefehl::Zurueck(r))).unwrap();
+    let ab = w.tag();
+    assert!(bis(&mut w, 7., |w| w.herrschaften.liste[0].vogtei.is_none()), "sie lassen sich alles gefallen");
+    assert!((3..=6).contains(&(w.tag() - ab)), "nach {} Tagen", w.tag() - ab);
+    assert!(kunde(&w, |k| *k == Kunde::Gaert) && kunde(&w, |k| *k == Kunde::Aufstand) && w.herrschaften.liste[0].buch.waffen > 0);
+    w.bilanz().unwrap();
+}
+#[test]
+fn wer_verliert_zahlt_oder_gibt_land() {
+    for zahlt in [true, false] {
+        let (mut w, _) = land(3);
+        let g = (0..w.land.gebiete.len()).find(|&g| !w.land.gebiete[g].eigen).unwrap();
+        w.land.uebergeben(g, orte::SPIELER);
+        let vorher = w.taler;
+        w.herrschaften.forderung = Some(Forderung { nr: 0, taler: 30, gebiet: Some(g), bis: w.zeit + 50. });
+        w.befehl(Befehl::Nachgeben(zahlt)).unwrap();
+        assert_eq!((w.taler, w.land.gebiete[g].eigen), (vorher - if zahlt { 30 } else { 0 }, zahlt));
+        assert_eq!(w.herrschaften.liste[0].gebiete.contains(&g), !zahlt);
+        assert!(w.herrschaften.bindung(Seite::Wir, Seite::Herr(0)) == 1. && w.befehl(Befehl::Nachgeben(true)).is_err());
+        w.tat_probe(0, Seite::Wir, Tat::Tote);
+        w.bilanz().unwrap();
+    }
+}

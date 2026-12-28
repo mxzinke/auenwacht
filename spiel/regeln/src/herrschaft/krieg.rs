@@ -42,7 +42,7 @@ impl Welt {
     pub fn erwaegt_gegen(&self, nr: u8, ziel: u8) -> Option<Erwaegung> {
         let (h, z) = (self.herrschaft(nr)?, self.herrschaft(ziel)?);
         let koepfe = h.buch.heer();
-        if koepfe < 2 || nr == ziel {
+        if koepfe < 2 || nr == ziel || z.vogtei.is_some() {
             return None;
         }
         let (tageszeit, heimlich) = h.art_zu_kommen();

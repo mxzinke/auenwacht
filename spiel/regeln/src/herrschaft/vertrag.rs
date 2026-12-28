@@ -41,6 +41,17 @@ pub enum Angebot {
     Tribut(i32),
     /// The eldest unmarried child of a lord, with so many thalers.
     Heirat(i32),
+    /// What a village of ours sends us, on a cart and in a purse. Nobody is asked.
+    Abgabe(Ware, u16, i32),
+}
+impl Angebot {
+    /// What comes with him on his cart.
+    pub fn ladung(self) -> Option<(Ware, u16)> {
+        match self {
+            Angebot::Handel(w, n, _) | Angebot::Abgabe(w, n, _) if n > 0 => Some((w, n)),
+            _ => None,
+        }
+    }
 }
 impl Herrschaften {
     /// 0 to 1: what a treaty between these two is worth, apart from the word of whoever gave it.
@@ -118,7 +129,7 @@ impl Welt {
         let gunst = self.gunst_von(nr, von);
         let ruhe = (h.wesen.ziel == Trachten::Ruhe) as u8 as f32;
         match was {
-            Angebot::Geschenk(_) => 1.,
+            Angebot::Geschenk(_) | Angebot::Abgabe(..) => 1.,
             Angebot::Handel(w, n, t) => {
                 let braucht = if w == h.wesen.mangel { 1.6 } else { 0.9 };
                 if h.buch.taler < t as f32 { -1. } else { w.wert() as f32 * n as f32 * braucht - t as f32 + gunst }
@@ -204,6 +215,7 @@ impl Welt {
                 zahlt(self, an, von, t);
             }
             Angebot::Heirat(t) => self.heiraten(von, an, t),
+            Angebot::Abgabe(_, _, t) => self.kasse_von(an, t),
         }
     }
     /// Into the chest of somebody, or out of it.
