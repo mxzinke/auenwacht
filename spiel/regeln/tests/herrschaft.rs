@@ -297,3 +297,19 @@ fn ferne_doerfer_kosten_fast_nichts() {
     let mehr = (0..3).map(|_| zeit(&mut w) - zeit(&mut ohne)).fold(f64::MAX, f64::min);
     assert!(mehr < 0.3, "{mehr} ms je Schritt");
 }
+/// The lords of a wide land sit where the land has their seats, and own what it says is theirs.
+#[test]
+fn im_grossen_land_sitzen_herren() {
+    let mut w = Welt::gross_gegruendet(5003, &regeln::gruendung::Aufbruch::vorschlag(5003));
+    w.sitze_beziehen(false);
+    let liste = &w.herrschaften.liste;
+    assert!(liste.len() >= 2, "nur {} Herren", liste.len());
+    for h in liste {
+        let s = &w.land.orte.sitze[h.nr as usize + 1];
+        let haeuser = h.dorf.bauten.iter().filter(|b| b.wehr.is_none()).count();
+        println!("{} auf {:?}: {} Gebiete, {haeuser} Häuser, {} Bauten", h.name, s.boden, h.gebiete.len(), h.dorf.bauten.len());
+        assert_eq!((&h.name, h.wesen.mangel), (&s.name, s.mangel));
+        assert!(!h.gebiete.is_empty() && h.gebiete.iter().all(|&g| w.land.besitzer(g) == s.besitzer));
+        assert!(haeuser >= 4, "{} hat nur {haeuser} Häuser", h.name);
+    }
+}

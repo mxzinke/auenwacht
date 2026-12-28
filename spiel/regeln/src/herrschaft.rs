@@ -141,6 +141,16 @@ impl Welt {
             self.nach_dem_laden();
         }
     }
+    /// The lords of a wide land move into their seats: named, needy and rich as the land has it. A small valley has none.
+    pub fn sitze_beziehen(&mut self, friedlich: bool) {
+        let sitze: Vec<_> = self.land.orte.sitze.iter().skip(1).take(MEISTE).cloned().collect();
+        let gebiete = |b| (0..self.land.gebiete.len()).filter(|&g| self.land.besitzer(g) == b).collect();
+        let plaetze: Vec<Platz> = sitze.iter().map(|s| Platz { ort: s.burg.ort, dreh: s.burg.dreh, strich: s.boden, gebiete: gebiete(s.besitzer) }).collect();
+        self.herrschaften_gruenden(&plaetze, friedlich);
+        for (h, s) in self.herrschaften.liste.iter_mut().zip(sitze) {
+            (h.name, h.wesen.mangel, h.wesen.ueberfluss) = (s.name, s.mangel, s.ueberfluss);
+        }
+    }
     /// Trial land for tests and for measuring: our own village on level ground, with nothing but grass around it and one hill, if wanted.
     #[doc(hidden)]
     pub fn probeland(saat: u64, huegel: Option<Ort>) -> Self {

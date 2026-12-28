@@ -1,4 +1,5 @@
 //! What stands in the way without closing a field: bushes, trunks, and the corners of houses and sheds.
+use crate::bestand::Geteilt;
 use crate::hof::Zeug;
 use crate::land::rauschen;
 use crate::platz::{abstand_kasten, nah};
@@ -34,22 +35,22 @@ struct Klotz {
 /// In cells of four metres everything that stands within REICH of them.
 #[derive(Clone, Default)]
 pub struct Dickicht {
-    anfang: Vec<u32>,
-    klotz: Vec<Klotz>,
+    anfang: Geteilt<u32>,
+    klotz: Geteilt<Klotz>,
     /// For every field: does one see a bush or a trunk from it, and does one touch anything there?
-    nahe: Vec<u8>,
+    nahe: Geteilt<u8>,
     /// What it was made from.
     stand: u64,
     /// What bushes and trunks were sorted from: a wall that is done moves none of them.
     natur: u64,
     /// What `nahe` says about bushes and trunks alone.
-    rund: Vec<u8>,
+    rund: Geteilt<u8>,
     /// Which bushes no yard and no wall has swallowed.
-    frei: Vec<Busch>,
+    frei: Geteilt<Busch>,
     /// Which of them have not been trodden down, when the map was last looked over.
-    steht: Vec<bool>,
+    steht: Geteilt<bool>,
     /// The fields each of them makes hard going.
-    felder: Vec<(u32, u32)>,
+    felder: Geteilt<(u32, u32)>,
     /// Troughs, benches and barrels before the houses.
     pub(crate) beiwerk: Vec<(Ort, f32, Ort)>,
 }
@@ -169,7 +170,7 @@ impl Land {
                 }
             }
         }
-        self.buesche = alle;
+        self.buesche = alle.into();
     }
     /// A bush gives way where many feet pass, and to every road.
     fn waechst(&self, p: Ort) -> bool {
@@ -183,7 +184,7 @@ impl Land {
         self.dickicht.frei.iter().zip(&self.dickicht.steht).filter(|b| *b.1).map(|b| b.0)
     }
     pub(crate) fn dickicht_pruefen(&mut self) {
-        self.dickicht.steht = self.dickicht.frei.iter().map(|b| self.waechst(b.0)).collect();
+        self.dickicht.steht = self.dickicht.frei.iter().map(|b| self.waechst(b.0)).collect::<Vec<_>>().into();
         self.zertreten = self.dickicht.steht.iter().enumerate().filter(|b| !b.1).map(|b| b.0 as u32).collect();
     }
     /// As it was when the village was saved.
@@ -325,7 +326,7 @@ impl Welt {
         }
         let alt = std::mem::take(&mut self.land.dickicht);
         let gleich = alt.natur == natur && !alt.anfang.is_empty();
-        let frei: Vec<Busch> = if gleich {
+        let frei: Geteilt<Busch> = if gleich {
             alt.frei
         } else {
             let hoefe: Vec<(Ort, f32, Ort)> = self
@@ -361,7 +362,7 @@ impl Welt {
                 nahbei[z * reihen + x].iter().map(|&i| &hoefe[i]).all(|(h, weit)| (h.0[0] - b.0[0]).powi(2) + (h.0[1] - b.0[1]).powi(2) > *weit || abstand_kasten(b.0, h).1 > 1.5)
                     && self.adern.iter().all(|a| abstand(a.ort, b.0) > 3.5)
             };
-            self.land.buesche.iter().copied().filter(steht).collect()
+            self.land.buesche.iter().copied().filter(steht).collect::<Vec<_>>().into()
         };
         let mut alle: Vec<Klotz> = frei.iter().enumerate().map(|(i, b)| Klotz { ort: b.0, weit: b.halb(), was: Was::Busch(i as u32) }).collect();
         alle.extend(self.land.baeume.iter().enumerate().map(|(i, b)| Klotz { ort: b.ort, weit: 0.28, was: Was::Baum(i as u32) }));
@@ -411,7 +412,7 @@ impl Welt {
                 let [x, z] = raster.ab_ecke(b.0).map(|v| raster.spanne(v - r, v + r));
                 felder.extend(z.flat_map(|z| x.clone().map(move |x| z * n + x)).filter(|&f| nah(raster.ort(f), b.0, r)).map(|f| (f as u32, i as u32)));
             }
-            felder
+            felder.into()
         };
         let male = |nahe: &mut [u8], was: &[Klotz]| {
             for k in was {
@@ -438,16 +439,16 @@ impl Welt {
             }
         };
         let (natuerlich, gebaut) = alle.split_at(frei.len() + self.land.baeume.len());
-        let rund = if gleich {
+        let rund: Geteilt<u8> = if gleich {
             alt.rund
         } else {
             let mut rund = vec![0u8; self.land.felder()];
             male(&mut rund, natuerlich);
-            rund
+            rund.into()
         };
-        let mut nahe = rund.clone();
+        let mut nahe = rund.to_vec();
         male(&mut nahe, gebaut);
-        self.land.dickicht = Dickicht { anfang, klotz, nahe, stand, natur, rund, frei, steht: vec![], felder, beiwerk };
+        self.land.dickicht = Dickicht { anfang: anfang.into(), klotz: klotz.into(), nahe: nahe.into(), stand, natur, rund, frei, steht: Default::default(), felder, beiwerk };
     }
 }
 

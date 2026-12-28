@@ -12,7 +12,7 @@ pub struct Karte {
     pub kosten: Vec<u8>,
     /// Slope and water only change where somebody digs, so they are looked up once: 255 is closed.
     grund: Vec<u8>,
-    fels: Vec<bool>,
+    fels: crate::bestand::Geteilt<bool>,
     /// Fields with cabbages on them: nobody lingers there, and it takes some hurry to cross one.
     pub(crate) beet: Vec<usize>,
     /// One bit per open direction, including the two corners of a diagonal.

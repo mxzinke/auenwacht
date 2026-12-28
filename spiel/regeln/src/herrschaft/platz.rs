@@ -2,34 +2,9 @@
 use crate::{Ort, Ware};
 use serde::{Deserialize, Serialize};
 
-/// What the country round a place is like: it decides what they have too much of, and what they lack.
-#[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
-pub enum Landstrich {
-    #[default]
-    Auwald,
-    Heide,
-    Moor,
-    Nadelwald,
-    Huegel,
-    Flussaue,
-    Hochalm,
-    Eichenhain,
-    Karst,
-    Rodung,
-}
+pub use crate::orte::Landstrich;
+
 impl Landstrich {
-    pub const ALLE: [Landstrich; 10] = [
-        Landstrich::Auwald,
-        Landstrich::Heide,
-        Landstrich::Moor,
-        Landstrich::Nadelwald,
-        Landstrich::Huegel,
-        Landstrich::Flussaue,
-        Landstrich::Hochalm,
-        Landstrich::Eichenhain,
-        Landstrich::Karst,
-        Landstrich::Rodung,
-    ];
     /// How well corn grows and how near the wood is, 1 as with us.
     pub fn boden(self) -> [f32; 2] {
         match self {
@@ -37,7 +12,7 @@ impl Landstrich {
             Landstrich::Heide => [0.85, 0.8],
             Landstrich::Moor => [0.8, 0.9],
             Landstrich::Nadelwald => [0.85, 1.4],
-            Landstrich::Huegel => [1., 1.],
+            Landstrich::Wacholder => [1., 1.],
             Landstrich::Flussaue => [1.25, 0.8],
             Landstrich::Hochalm => [0.8, 0.9],
             Landstrich::Eichenhain => [0.95, 1.3],
@@ -53,7 +28,7 @@ impl Landstrich {
             Landstrich::Heide => [Wolle, Korn],
             Landstrich::Moor => [Fisch, Stein],
             Landstrich::Nadelwald => [Bretter, Korn],
-            Landstrich::Huegel => [Eisen, Bretter],
+            Landstrich::Wacholder => [Eisen, Bretter],
             Landstrich::Flussaue => [Korn, Stein],
             Landstrich::Hochalm => [Wolle, Brot],
             Landstrich::Eichenhain => [Stamm, Salz],

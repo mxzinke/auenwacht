@@ -117,9 +117,10 @@ impl Welt {
             b.ruhe += SCHRITT;
         }
         self.stuempfe.retain(|&i| {
-            let b = &mut self.land.baeume[i];
-            let Some(t) = &mut b.gefaellt else { return false };
-            *t += SCHRITT;
+            let Some(t) = self.land.baeume[i].gefaellt else { return false };
+            // While it still topples the picture has to follow.
+            let b = if t < 1. { &mut self.land.baeume[i] } else { self.land.baeume.still(i) };
+            b.gefaellt = Some(t + SCHRITT);
             if b.arbeit <= 0. {
                 b.arbeit = (b.arbeit - SCHRITT).max(crate::land::laengst());
             }

@@ -248,7 +248,7 @@ impl Boden {
             wehenbau: None,
             erze,
             gestalt: land.gestalt,
-            hoehe: land.hoehe.clone(),
+            hoehe: land.hoehe.to_vec(),
             gelaende,
             erde: erde.clone(),
             schnitte,
@@ -587,7 +587,7 @@ impl Boden {
         let n = self.n;
         let mut belag = land.belag.clone();
         self.frisch.iter().for_each(|&f| belag[f] = belag[f].max(1));
-        let mut getreten = std::borrow::Cow::from(&land.pfad);
+        let mut getreten = std::borrow::Cow::from(&land.pfad[..]);
         if !self.strassen_von_je.is_empty() {
             let g = getreten.to_mut();
             self.strassen_von_je.iter().for_each(|&(f, k)| g[f] = g[f].max(k));
