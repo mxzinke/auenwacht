@@ -175,6 +175,8 @@ impl Welt {
                     )
                 )
             });
+            // A heap of loot lies where it lies.
+            let fest = fest || matches!(danach, Some(Tun::Tu(_, _, Wirkung::Schultern | Wirkung::Beiseite)));
             // Within his own workshop he works round whoever only brings something.
             if matches!(danach, Some(Tun::Tu(Heben | Ablegen, _, Wirkung::Werkt(_)))) {
                 continue;

@@ -13,7 +13,8 @@ impl Welt {
     /// Looks for its place once, at the foot of the castle hill towards the village: dry, level and out of everybody's way.
     /// In a village that has its wall already it stands inside.
     pub(crate) fn kapelle_setzen(&mut self) {
-        if self.kapelle.is_some() {
+        // It comes with the castle.
+        if self.kapelle.is_some() || self.lagerplatz() {
             return;
         }
         let b = &self.bauten[0];

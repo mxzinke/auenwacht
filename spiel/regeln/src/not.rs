@@ -58,8 +58,6 @@ pub enum Vorsorge {
     Hand(u32),
     /// One that was told to stop.
     Weiter(u32),
-    /// The dealers carry off what we shall burn.
-    Behalten,
     /// One that has no tree left, while there is wood elsewhere.
     Wald(u32),
     /// One more woodcutter, or a second forester's lodge if there is no room left beside the first.
@@ -130,6 +128,10 @@ impl Welt {
         let staemme = self.land.baeume.iter().filter(reif).filter(steht).count() as f32 + da[Stamm as usize] as f32;
         ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - (KLAFTER * hacken as f32 * tage).min(4. * staemme)) as i32
     }
+    /// Once an hour: whoever would freeze before spring sells no firewood, whatever stands at the shelf.
+    pub(crate) fn holz_behalten(&mut self) {
+        self.holz_bleibt = self.jahresgang() >= 0.375 && self.holz_fehlt() > 0;
+    }
     /// The next step against a cold winter. From the height of summer on, as long as it still helps.
     pub fn vorsorge(&self) -> Option<Vorsorge> {
         if self.jahresgang() < 0.375 || self.holz_fehlt() <= 0 {
@@ -138,9 +140,6 @@ impl Welt {
         let huetten = || self.bauten.iter().filter(|b| b.art == Holzfaeller && !b.abriss);
         if let Some(b) = huetten().find(|b| b.fertig() && b.betrieb == Betrieb::Steht) {
             return Some(Vorsorge::Weiter(b.id));
-        }
-        if self.kerben[Brennholz as usize].is_some() {
-            return Some(Vorsorge::Behalten);
         }
         if let Some(b) = huetten().find(|b| b.fertig() && self.haende(b.id) < b.art.plan().haende as usize) {
             return Some(Vorsorge::Hand(b.id));
@@ -508,6 +507,8 @@ impl Welt {
         let nass = wege && self.regentag();
         let matsch: Vec<bool> = self.haushalte.iter().map(|h| wege && self.im_matsch(h)).collect();
         let ohne_sold: std::collections::HashMap<u32, u8> = self.leute.iter().filter(|m| m.offen > 0 && self.im_sold(m)).map(|m| (m.haushalt, m.offen)).collect();
+        // Between tents nobody envies anybody a roof.
+        let laengst = if self.zelt_genuegt() { 1 } else { 4 };
         for (h, matsch) in self.haushalte.iter_mut().zip(matsch) {
             let mut g = vec![];
             // Most things simply are so: once.
@@ -517,7 +518,7 @@ impl Welt {
             if h.haus.is_some() {
                 g.push(w(Grund::Dach, 1.));
             } else {
-                g.push(w(Grund::KeinDach, (1 + tag - h.seit).min(4) as f32));
+                g.push(w(Grund::KeinDach, (1 + tag - h.seit).min(laengst) as f32));
             }
             let mut arten = h.speisen.clone();
             arten.sort();
@@ -1014,8 +1015,10 @@ impl Welt {
         if self.zuzug_scheut().is_some() {
             return 0;
         }
+        // Around the fire there is always room for one more tent, as long as they are few.
+        let frei = self.leere_haeuser().max(self.platz_am_feuer() as usize);
         if !self.markttag() {
-            return self.leere_haeuser().min(1);
+            return frei.min(1);
         }
         let froh = self.frohe();
         // Whoever has a good word from the neighbours comes besides.
@@ -1024,6 +1027,9 @@ impl Welt {
             + (froh > 0.5) as usize
             + (froh > 0.75) as usize
             + self.bauten.iter().filter(|b| matches!(b.art, Gaestekammer | Gaestehaus) && b.fertig()).count().min(1);
+        if self.lagerplatz() && self.leere_haeuser() == 0 {
+            return frei;
+        }
         self.leere_haeuser().min(if klein { n } else { 2 * n })
     }
     /// Newcomers arrive together within two metres of the road. Spread the

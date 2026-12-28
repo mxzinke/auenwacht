@@ -2,6 +2,8 @@
 use super::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung, an_seite, drehen};
 use crate::{Ort, Ware::*, Welt, abstand};
 
+/// How far from the middle of a camp fire one still stands beside its stones.
+const STEINKRANZ: f32 = 0.7;
 impl Welt {
     /// The child runs up, takes the hand and keeps to the side of the grown-up.
     pub(super) fn an_der_hand(&self, m: &mut Mensch, e: u32, dt: f32) -> bool {
@@ -73,6 +75,16 @@ impl Welt {
             nahe: ([0; crate::platz::UMSTEHENDE], 0),
         };
         let fertig = Self::weitergehen(weg, m, rennt, dt, kind, dieb);
+        // However they crowd round it, nobody of a band treads into its fire: he is led round the stones.
+        if let Rolle::Raeuber(r) = m.rolle
+            && let Some(f) = self.banden.iter().find(|b| b.id == r && (b.lager.is_some() || b.rast)).map(|b| b.start)
+        {
+            let d = abstand(m.ort, f);
+            if (0.01..STEINKRANZ).contains(&d) {
+                let k = (STEINKRANZ - d).min(1.5 * dt) / d;
+                m.ort = [0, 1].map(|i| m.ort[i] + (m.ort[i] - f[i]) * k);
+            }
+        }
         if let Some(k) = m.hand {
             // The one who leads keeps away from the stalls, so that the child does not walk along in the cloth.
             let quer = |r: f32| [m.ort[0] + r * m.blick.cos(), m.ort[1] - r * m.blick.sin()];

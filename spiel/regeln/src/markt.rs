@@ -86,6 +86,8 @@ pub enum Bleibt {
     Bau,
     Hunger,
     Frost,
+    /// Nobody freezes yet, but the wood will not last until spring.
+    Winter,
 }
 /// A stall of our own people on market day.
 #[derive(Clone, Serialize, Deserialize)]
@@ -206,7 +208,8 @@ impl Welt {
             return self.haushalte.iter().any(|h| h.hunger > 0.3).then_some((Bleibt::Hunger, ALLES));
         }
         if w == Brennholz {
-            return self.haushalte.iter().any(|h| h.kalt > 0.3).then_some((Bleibt::Frost, ALLES));
+            let friert = self.haushalte.iter().any(|h| h.kalt > 0.3);
+            return if friert { Some((Bleibt::Frost, ALLES)) } else { self.holz_bleibt.then_some((Bleibt::Winter, ALLES)) };
         }
         let n = self.am_bau_fehlt(w) as u32;
         (n > 0).then_some((Bleibt::Bau, n))

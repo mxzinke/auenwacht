@@ -1,0 +1,82 @@
+//! Some houses are worth nothing alone: a hut for the axe, a bank for the fisher. Their other half comes by itself,
+//! at the best place beside them. Whoever puts it down with his own hand goes before that, always.
+use crate::bauen::{Art, Art::*, Bau};
+use crate::{Ort, Ware::*, Welt, abstand};
+
+/// The house, and what follows it.
+pub const FOLGT: [(Art, Art); 4] = [(Forsthuette, Holzfaeller), (Forsthuette, Saege), (Uferhaus, Fischer), (Berghuette, Steinbruch)];
+/// The house this one follows.
+pub fn eltern(art: Art) -> Option<Art> {
+    FOLGT.iter().find(|x| x.1 == art).map(|x| x.0)
+}
+impl Bau {
+    /// Staked out by nobody's order, and nobody has set a stone yet: it makes room for whatever the lord wants there.
+    pub fn weicht(&self) -> bool {
+        self.selbst && !self.abriss && self.unberuehrt()
+    }
+    fn ecken(&self) -> impl Iterator<Item = Ort> {
+        let [w, t] = self.mass();
+        (0..25).map(move |k| self.welt([w * ((k % 5) as f32 / 4. - 0.5), t * ((k / 5) as f32 / 4. - 0.5)]))
+    }
+    fn beruehrt(&self, b: &Bau) -> bool {
+        self.dach_zu_nah(b) || self.ecken().any(|p| b.drin(p, 0.1)) || b.ecken().any(|p| self.drin(p, 0.1))
+    }
+}
+impl Welt {
+    /// Whether this one is still to come by itself: its house stands, and there has never been one here.
+    pub fn kommt_von_allein(&self, art: Art) -> bool {
+        eltern(art).is_some_and(|h| self.hat(h)) && !self.gefolgt.contains(&art) && !self.bauten.iter().any(|b| b.art == art)
+    }
+    /// The wood is spoken for: what the lord has ordered lacks some of it.
+    pub fn holz_vergeben(&self, art: Art) -> bool {
+        art.plan().preis.iter().filter(|x| matches!(x.0, Stamm | Bretter)).any(|&(w, n)| {
+            let fehlt: u32 = self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.selbst).map(|b| b.fehlt(w) as u32).sum();
+            fehlt > 0 && self.bestand(w) < fehlt + n as u32
+        })
+    }
+    /// Every few seconds: what is missing beside a finished house is staked out.
+    pub(crate) fn anbauen(&mut self) {
+        for (haus, art) in FOLGT {
+            // Whoever tears down the house and builds another starts over.
+            if !self.bauten.iter().any(|b| b.art == haus) {
+                self.gefolgt.retain(|&a| a != art);
+            } else if self.bauten.iter().any(|b| b.art == art) && !self.gefolgt.contains(&art) {
+                self.gefolgt.push(art);
+            }
+            if !self.kommt_von_allein(art) || self.alarm() || self.holz_vergeben(art) {
+                continue;
+            }
+            let Some((ort, dreh)) = self.bester_anbau(art) else { continue };
+            let Ok(an) = self.grund_passt(art, ort, dreh) else { continue };
+            let id = self.setze(art, ort, dreh, an, false);
+            self.bau_mut(id).unwrap().selbst = true;
+            self.gefolgt.push(art);
+        }
+    }
+    /// The axe near its trees, everything else near the store.
+    fn bester_anbau(&self, art: Art) -> Option<(Ort, f32)> {
+        let lager: Vec<Ort> = self.bauten.iter().filter(|b| b.fertig() && b.art.lager()).map(Bau::tuer).collect();
+        let weg = |o: Ort| match art {
+            Holzfaeller => self.waldrand(o).map_or(f32::MAX, |w| abstand(o, w)),
+            _ => lager.iter().map(|&l| abstand(o, l)).fold(f32::MAX, f32::min),
+        };
+        // Its sister has its place already, even if nothing stands there.
+        let frei = |&(ort, dreh): &(Ort, f32)| {
+            let neu = Bau { ort, dreh, ..self.leer(art) };
+            !self.bauten.iter().any(|b| b.weicht() && b.beruehrt(&neu))
+        };
+        self.anbauplaetze(art).into_iter().filter(frei).min_by(|a, b| weg(a.0).total_cmp(&weg(b.0)))
+    }
+    /// The lord has put something down: what came by itself and is in its way, or is the same, gives way.
+    pub(crate) fn ausweichen(&mut self, id: u32) {
+        let Some(neu) = self.bau(id) else { return };
+        let art = neu.art;
+        let weg: Vec<(u32, Art)> = self.bauten.iter().filter(|b| b.id != id && b.weicht() && (b.art == art || b.beruehrt(neu))).map(|b| (b.id, b.art)).collect();
+        if weg.is_empty() {
+            return;
+        }
+        // Pushed aside is not turned down: it looks for another place.
+        self.gefolgt.retain(|&a| a == art || !weg.iter().any(|w| w.1 == a));
+        self.bauten_fort(&weg.iter().map(|w| w.0).collect::<Vec<_>>());
+    }
+}

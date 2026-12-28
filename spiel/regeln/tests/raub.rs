@@ -73,7 +73,7 @@ fn die_beute_liegt_bis_zum_abend_im_wald() {
 /// What one puts down lies where his hands were, stays there until somebody shoulders it, and nobody walks through the fire beside it.
 #[test]
 fn jeder_haufen_bleibt_wo_er_liegt() {
-    for saat in 0..3 {
+    for saat in 0..6 {
         let (mut w, id) = nacht(saat, 0, 6);
         let mut lag: Vec<(Ware, Ort, u16)> = vec![];
         let (mut meiste, mut gehoben) = (0, 0);
@@ -118,7 +118,7 @@ fn niemand_streift_die_zeltwand() {
                 schlief += (m.haltung == Haltung::Liegen) as u32;
                 let [x, y] = [m.ort[0] - b.start[0], m.ort[1] - b.start[1]];
                 let mitte = ZELTE.iter().any(|z| (x * z.cos() - y * z.sin()).abs() < 0.2 && x * z.sin() + y * z.cos() > 0.);
-                let davor = x.hypot(y) < ZELTKREIS - 1.2;
+                let davor = x.hypot(y) < ZELTKREIS - 1.;
                 assert!(mitte || davor, "{} streift das Tuch bei {:?}, Feuer {:?}, {:?}", m.name, m.ort, b.start, m.plan);
             }
         }
