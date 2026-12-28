@@ -147,6 +147,8 @@ fn schritt(t: &Tun, m: &Mensch) -> Option<(Tat, Option<u32>, Option<u32>)> {
             Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Nickerchen => nur(Tat::Ruht),
             Haltung::Spielen | Haltung::Schlittern | Haltung::Abschlagen => nur(Tat::Spielt),
             Haltung::Verkaufen => nur(Tat::Arbeitet(h)),
+            // Up to the roof or the boards, and down again when the work there is done.
+            Haltung::Steigen | Haltung::Absteigen => nur(Tat::Baut),
             Haltung::Jaeten | Haltung::Fegen | Haltung::Hacken | Haltung::Saeen | Haltung::Gabeln | Haltung::Naehen | Haltung::Schustern | Haltung::Klopfen | Haltung::Weben => {
                 nur(Tat::Haus(h))
             }
@@ -228,15 +230,16 @@ impl Welt {
         if let Some(id) = rein {
             return aus(if id == heim { Tat::Heim } else { Tat::Auftrag }, Some(id), None);
         }
-        if self.bitten.iter().any(|b| b.mensch == m.id && b.stand == crate::wunsch::Stand::Offen)
-            && m.wer != Wer::Kind
-            && abstand(plan_ende(plan).unwrap_or(m.ort), self.bauten[0].tuer()) < 9.
-        {
+        if self.am_tor(m) && m.wer != Wer::Kind && abstand(plan_ende(plan).unwrap_or(m.ort), self.bauten[0].tuer()) < 9. {
             return aus(Tat::Bittet, Some(self.bauten[0].id), None);
         }
         let steht = plan.iter().find_map(|t| if let Tun::Geh(o) = t { Some(*o) } else { None }).unwrap_or(m.ort);
         if rotte.is_some_and(|r| abstand(r.sammelplatz, steht) < 12.) {
             return aus(Tat::Dient, None, None);
+        }
+        // The one with the sign over the head waits for the lord, wherever that is.
+        if self.vorfall_offen().is_some_and(|v| v.mensch == m.id) {
+            return aus(Tat::Bittet, None, None);
         }
         // Whoever stands and looks looks at something: somebody at work, or not.
         let blick = plan.iter().find_map(|t| if let Tun::Schau(o) = t { Some(*o) } else { None });
