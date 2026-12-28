@@ -16,6 +16,7 @@ ANLIEGEN = {
     "schlafhalt": (3.83, 0),
     "umarmen": (3, 0),
     "nickerchen": (5.62, 0),
+    "kauern": (3.9, 0),
     "aufschrecken": (1.2, 0),
     "staunen": (2.5, 0),
     "bestaunen": (2.5, 0),
@@ -159,6 +160,14 @@ def anliegen(f, name, t, u, m, hand):
                     ziel = np.array([-0.166, 0.736, 0.388] if s < 0 else [0.012, 0.799, 0.397]) / m
                 ziel[1] += 0.005 * weichheit
             hand(s, *(offen * (1 - fest) + fest * ziel))
+    elif name == "kauern":
+        # As small as he gets: arms round the shins, the chin on the knees, and the breath held short.
+        f.stand = 0.108, 0.02
+        atem = sin(3 * a)
+        x, y, z = 0.012 * sin(a), 0.337 + 0.006 * atem, -0.158
+        beuge, dreh, nick = 1.05 + 0.03 * atem, 0.05 * sin(a), 1.12 + 0.05 * sin(a)
+        for s in (-1, 1):
+            hand(s, s * 0.115, 0.36 + 0.03 * s, 0.3)
     elif name in ("nickerchen", "aufschrecken"):
         wacht = name == "aufschrecken"
         hoch = weich((u - 0.246) / 0.641) if wacht else 0

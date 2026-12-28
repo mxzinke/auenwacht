@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 /// With a weapon in hand: legs and body do one thing, the arms hold what they hold in another clip. Name, body, right arm, left arm.
 /// The clips of the arms bring along what is in their hand. Empty: the arm does what the body does. ~: the left one does what the right one would.
 /// ~ before the body: the whole of it to the other side.
-pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 63] = [
+pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 64] = [
     // The levelled spear between two thrusts at the straw, the knees at work.
     ("uebung", "kampf_stehen", "stoss", "stoss"),
     // Bow on the back, thumb in the belt; at night the lantern.
@@ -42,6 +42,7 @@ pub(super) const MIT_WAFFE: [(&str, &str, &str, &str); 63] = [
     // Robbers: club or axe before the chest, or the spear at the shoulder, and in the other hand a shield or the torch.
     ("raub_gehen", "gehen", "kampf_stehen", "kampf_stehen"),
     ("raub_rennen", "rennen", "kampf_stehen", "kampf_stehen"),
+    ("raub_stehen", "stehen_2", "kampf_stehen", ""),
     ("raub_rufen", "rufen", "kampf_stehen", ""),
     ("raub_lachen", "lachen", "kampf_stehen", ""),
     ("raub_zeigen", "zeigen", "kampf_stehen", "~"),
