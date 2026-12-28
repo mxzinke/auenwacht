@@ -1,7 +1,7 @@
 use crate::{
     Belag, Flaeche,
     boden::{Boden, sohle, wild},
-    form::{BEMALT, Dichte, brocken, bruchholz, feld, karte, krone, radial},
+    form::{BEMALT, Dichte, TOTHOLZ, brocken, bruchholz, feld, karte, krone, radial},
     karte::Kacheln,
     netz::Netz,
     stoff,
@@ -72,13 +72,21 @@ const FARN: usize = 4;
 const SCHILF: usize = 5;
 const SEEROSE: usize = 6;
 const GELB: usize = 7;
+/// The first of the kinds of dead wood, the others follow behind BLOCK.
 const HOLZ: usize = 8;
 const GRAS: usize = 9;
 const RISPEN: usize = 10;
 const MOHN: usize = 11;
 const FELS: usize = 12;
 const BLOCK: usize = 13;
-const ARTEN: usize = 14;
+const ARTEN: usize = 14 + TOTHOLZ.len() - 1;
+/// Dead wood number so and so of `TOTHOLZ`.
+fn totholz(i: usize) -> usize {
+    if i == 0 { HOLZ } else { BLOCK + i }
+}
+fn ist_totholz(art: usize) -> bool {
+    art == HOLZ || (BLOCK + 1..ARTEN).contains(&art)
+}
 /// The same blades from further off, a corner less on either side.
 const HALM_FERN: usize = ARTEN;
 /// Up to here the middle of a square shows the whole blades.
@@ -148,7 +156,7 @@ fn form(art: usize) -> Netz {
         STEIN => return brocken(311, 1, 9),
         FELS => return brocken(90217, 2, 16),
         BLOCK => return brocken(4471, 2, 13),
-        HOLZ => bruchholz(&mut n),
+        a if ist_totholz(a) => TOTHOLZ[if a == HOLZ { 0 } else { a - BLOCK }](&mut n),
         HALM | HALM_FERN => {
             let mut w = zufall(HALM);
             // Seven tapered, arching blades with an independent curl.
@@ -278,7 +286,7 @@ impl Kraut {
         boden.binde(&mut fels);
         let mut gras = stoff("halm", &[]);
         boden.binde(&mut gras);
-        let mut holz = stoff("bruchholz", &["borke"]);
+        let mut holz = stoff("bruchholz", &["borke", "feld"]);
         boden.binde(&mut holz);
         // The kinds of the meadow share one.
         let einzeln = |a: usize| WIESENARTEN.iter().all(|w| w.0 != a);
@@ -295,7 +303,7 @@ impl Kraut {
                 FORMEN.get().unwrap()[a].fertig(match a {
                     STEIN | FELS | BLOCK => &fels,
                     HALM | HALM_FERN => &gras,
-                    HOLZ => &holz,
+                    a if ist_totholz(a) => &holz,
                     _ => &m,
                 })
             })

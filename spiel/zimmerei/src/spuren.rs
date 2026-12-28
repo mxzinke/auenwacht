@@ -665,9 +665,22 @@ fn baue(w: &mut Werk, was: Spur) {
                     let a = i as f32 * 2.4;
                     let r = if w.nah { 0.03 + 0.007 * i as f32 } else { 0.06 };
                     let d = V(0., a.sin() * r, a.cos() * r);
-                    let l = los.zw(0.42, 0.62);
-                    let c = EICHE * los.zw(0.8, 1.7);
-                    w.brett(0.6, c, m + d - X * l, m + d * 0.9 + X * los.zw(0.4, 0.62), if w.nah { 0.026 } else { 0.12 });
+                    let (l, r) = (los.zw(0.4, 0.6), los.zw(0.42, 0.74));
+                    let c = V(0.2, 0.135, 0.09) * los.zw(0.6, 1.7);
+                    if !w.nah {
+                        w.brett(0.6, c, m + d - X * l, m + d * 0.9 + X * r, 0.12);
+                        continue;
+                    }
+                    // Boughs as the axe left them: thick where they were cut, crooked, and forked at the thin end that spreads out of its band.
+                    let krumm = V(0., los.zw(-0.02, 0.03), los.zw(-0.025, 0.025));
+                    let knick = m + d * 0.9 + X * los.zw(0.05, 0.25) + krumm;
+                    let spitze = m + d * los.zw(1.1, 1.9) + X * r - krumm;
+                    let dick = los.zw(0.02, 0.034);
+                    w.brett(0.6, c, m + d - X * l, knick, dick);
+                    w.brett(0.6, c, knick, spitze, dick * 0.62);
+                    if i % 2 == 0 {
+                        w.brett(0.6, c * 1.2, knick + (spitze - knick) * 0.5, spitze + V(-0.08, los.zw(0., 0.07), los.zw(-0.07, 0.07)), 0.011);
+                    }
                 }
                 if w.nah {
                     for r in [-1., 1.] {
