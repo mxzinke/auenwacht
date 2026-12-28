@@ -14,7 +14,7 @@ fn main() {
                 std::fs::write(p, &vorher).unwrap();
                 return println!("Standgeld an Tag {} um {:.2}", w.tag(), w.stunde());
             }
-            if !w.haendler.is_empty() && (w.zeit * 10.).round() as u64 % 60 == 0 {
+            if !w.haendler.is_empty() && w.takt % 60 == 0 {
                 vorher = w.speichern();
             }
         }

@@ -41,6 +41,8 @@ ARBEIT = {
     "eishacken": (2.6, 0, "spitzhacke", "rechts", [1.12]),
     # At the wheel of the crane: half a turn for each hand.
     "haspeln": (2.8, 0, "", "", [0.0, 1.4]),
+    # At the crank of a well: a round and a half down, the same up again, see tief() in regeln/src/brunnen.rs.
+    "kurbeln": (5.75, 0, "", "", [0.7, 1.22, 3.4, 4.0, 4.6]),
     # At the rope of the bell tower, one pull and back up with it.
     "laeuten": (2.2, 0, "", ""),
     # On the threshing floor. Two of them strike by turns, half a round apart.
@@ -69,6 +71,9 @@ TISCH = 0.935
 HAMMER = -0.6
 # The wheel of the crane: how high its hub is, how far out the grips, and how far before the one who turns it. Also in zimmerei/src/bruch.rs.
 HASPEL = 1.12, 0.54, 0.36
+# The crank: how high its axle is, how long the arm, how far before the one who turns it. The first two also in zimmerei/src/brunnen.rs,
+# the third in regeln/src/brunnen.rs.
+KURBEL = 1.28, 0.2, 0.41
 # The bell's rope: the middle of its way at the hands, how far it goes up and down, how far before the ringer, and between the fists.
 # Also in regeln/src/gelaeut.rs, zimmerei/src/glockenturm.rs and bild/src/glockenturm.rs.
 GLOCKENSEIL = 1.34, 0.25, 0.31, 0.13
@@ -455,6 +460,18 @@ def arbeit(f, name, t, u, m, hand):
             w = (1 - 2 * u) * pi / 4 * -s
             los = 0 if zieht else sin(pi * (v - halb) / halb) ** 2
             hand(s, s * (HASPEL[1] * cos(w) + 0.03 * los) / m, (HASPEL[0] + HASPEL[1] * sin(w)) / m, (HASPEL[2] - 0.13 * los) / m, rx(1.5) @ ry(1.2 * s))
+    elif name == "kurbeln":
+        # Both fists on the bar. It comes up close to the chest and goes down away from it when the bucket rises.
+        w = -tau * 1.5 * (weich((t - 0.25) / 2.2) - weich((t - 2.75) / 2.8))
+        hebt = weich((t - 2.6) / 0.4) * (1 - weich((t - 5.2) / 0.5))
+        hoch, vor = -cos(w), -sin(w)
+        f.stand = (0.15, 0.16)
+        f.becken = (0.012 * vor, 0.87 + 0.012 * hoch - 0.014 * vor - 0.012 * hebt, 0.02 + 0.045 * vor + (1 - m) * (0.4 + 0.3 * vor))
+        f.rumpf = (0.03 * vor, 0.01 * hoch, 0.24 + 0.19 * vor - 0.05 * hoch + (1 - m) * (0.7 + 0.9 * vor + 0.1 * hoch) + 0.05 * hebt, 0.02 * hoch, 0)
+        # The eye goes with the bucket.
+        f.kopf = (-0.34 - 0.06 * vor, 0.24 - 0.1 * vor)
+        for s in (-1, 1):
+            hand(s, 0.1 * s / m, (KURBEL[0] + KURBEL[1] * hoch) / m, (KURBEL[2] + KURBEL[1] * vor) / m, E)
     elif name == "laeuten":
         # The rope draws him up onto his toes, then he goes down with it from the knees and lets his weight do the work.
         hoch = 0.5 + 0.5 * cos(a)

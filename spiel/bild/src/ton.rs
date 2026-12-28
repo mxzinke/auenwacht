@@ -491,6 +491,7 @@ impl Ton {
                     ("thud", 1.6)
                 }
                 "eimer" => ("splash", 0.3),
+                "platsch" => ("splash", 0.35),
                 "guss" => ("splash", 0.9),
                 "sichel" | "besen" => ("swipe", 0.12),
                 "ruf" => ("babble", 0.6),

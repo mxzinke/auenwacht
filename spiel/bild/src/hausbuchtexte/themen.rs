@@ -172,7 +172,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 format!("{} bis {}", stunde(auf), stunde(ab))
             };
             (
-                "Ein Tag dauert 18 Minuten.",
+                "Ein Tag dauert 18 Minuten, die Nacht darin nur zwei.",
                 vec![
                     reihe("Hell", vec![Bild(z("zeit", "sommer"), hell(0.375), "Mitten im Sommer"), Bild(z("zeit", "winter"), hell(0.875), "Mitten im Winter")]),
                     reihe(
@@ -195,7 +195,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                         ],
                     ),
                 ],
-                format!("Gearbeitet wird, solange es hell ist, im Winter also deutlich kürzer. Fischer stehen eine Stunde früher auf, Bäcker schon um {BACKZEIT:.0} Uhr. An der Sonnenuhr stellst du die Zeit schneller oder hältst sie an."),
+                format!("Gearbeitet wird bis zum Abend, im Winter eine Stunde kürzer. Nachts schlafen alle nur kurz. Fischer stehen eine Stunde früher auf, Bäcker schon um {BACKZEIT:.0} Uhr. An der Sonnenuhr stellst du die Zeit schneller oder hältst sie an."),
                 "Ich weck den Hahn. Der soll mich dann wecken.",
             )
         }
@@ -615,8 +615,8 @@ pub(super) const KNOEPFE: Liste = &[
     ("knopf", "schliessen", "Zu"),
     ("knopf", "pause", "Pause"),
     ("knopf", "tempo1", "Normal schnell"),
-    ("knopf", "tempo15", "Etwas schneller"),
-    ("knopf", "tempo2", "Doppelt so schnell"),
+    ("knopf", "tempo15", "Doppelt so schnell"),
+    ("knopf", "tempo2", "Viermal so schnell"),
     ("knopf", "speichern", "Speichern"),
     ("knopf", "laden", "Laden"),
     ("knopf", "einstellungen", "Menü und Einstellungen"),

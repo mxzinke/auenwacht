@@ -204,7 +204,7 @@ impl Spiel {
                 let stunde = (z / h) % 24.;
                 // regen abend: it lasts until after supper.
                 let abend = rest == "abend";
-                regeln::wetter::front((z / h) as f32 + if abend { 3. } else { 0. }) > 0.9
+                self.welt.himmel().front(z / h + if abend { 3. } else { 0. }) > 0.9
                     && regeln::wetter::winter((z / jahr).fract() as f32) == 0.
                     && if abend { 15.5..16.5 } else { 9. ..16. }.contains(&stunde)
             });
@@ -224,7 +224,7 @@ impl Spiel {
                 "hand" => {
                     let Some(a) = Art::ALLE.into_iter().find(|a| tafel::schluessel(a.name()) == l[1]) else { return };
                     let orte = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.2)).map(|(w, l)| [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()]);
-                    let o = orte.map(|o| setze_hin(&self.welt, a, o)).find(|h| h.2);
+                    let o = orte.map(|o| setze_hin(&self.welt, a, o, &[])).find(|h| h.2);
                     godot_print!("SPUR Hand {rest} {o:?}");
                     let p = o.map_or(self.maus, |o| auf(o.0));
                     let s = &mut self.spur.as_mut().unwrap().zeilen;
@@ -422,6 +422,7 @@ impl Spiel {
                                 | Abschrecken
                                 | Brechen
                                 | Haspeln
+                                | Kurbeln
                                 | Heben
                                 | Jaeten
                                 | Setzen

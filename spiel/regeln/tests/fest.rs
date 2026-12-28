@@ -11,7 +11,11 @@ fn tag_und(w: &mut Welt, tag: u32, h: f32) {
 /// One evening from half past four to one in the night. Every line: hour, guests, those who could come, who dances, whether it goes on.
 fn abend(w: &mut Welt) -> Vec<(f32, usize, usize, usize, bool)> {
     let mut v = vec![];
-    for i in 0..(8.5 / 24. * TAG / SCHRITT) as usize {
+    let ende = w.zeit + 8.5 / 24. * TAG as f64;
+    for i in 0u32.. {
+        if w.zeit >= ende {
+            break;
+        }
         w.schritt();
         if i % 110 == 0 {
             let (da, alle) = w.festgaeste();
@@ -146,7 +150,8 @@ fn nach_dem_fest_raeumt_jemand_auf() {
         w.feste(Anlass::Wein);
         let (mut hatte, mut geist, mut leer) = (0, 0, 12.);
         let mut vorher: Vec<(Ort, bool)> = vec![];
-        for _ in 0..(8. / 24. * TAG / SCHRITT) as usize {
+        let ende = w.zeit + 8. / 24. * TAG as f64;
+        while w.zeit < ende {
             w.schritt();
             let jetzt: Vec<(Ort, bool)> = w.feier.iter().flat_map(|f| &f.dinge).map(|a| (a.ort, a.da)).collect();
             hatte = hatte.max(jetzt.iter().filter(|a| a.1).count());
@@ -180,7 +185,11 @@ fn aufbau(w: &mut Welt, tag: u32, wo: &str, erwartet: f32) {
     let mut leer = None;
     // Round the maypole: how many dances, how many people at most, how close they came to each other.
     let (mut reigen, mut am_band, mut eng, mut lief) = (0, 0, 9f32, false);
-    for i in 0..(30. / 24. * TAG / SCHRITT) as usize {
+    let ende = w.zeit + 30. / 24. * TAG as f64;
+    for i in 0u32.. {
+        if w.zeit >= ende {
+            break;
+        }
         w.schritt();
         let jetzt = stand(w);
         let dreht = w.feier.iter().flat_map(|f| &f.dinge).any(|a| a.reigen > 1.);
@@ -309,7 +318,11 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                 let (mut schleift, mut steht, mut abende, mut verkauft, mut am_tag, mut hebt, mut gefaellt) = (0u32, None, 0, [0u32; 3], 0usize, 0, 0);
                 let (mut lief, mut leer, mut quer) = (false, None, 0u32);
                 // The last chain is carried home around noon of the fourth day.
-                for i in 0..(78. / 24. * TAG / SCHRITT) as usize {
+                let ende = w.zeit + 78. / 24. * TAG as f64;
+                for i in 0u32.. {
+                    if w.zeit >= ende {
+                        break;
+                    }
                     w.schritt();
                     let (tag, h) = (w.tag() as usize - 11, w.stunde());
                     schleift += w.leute.iter().any(|m| m.festlast == Some(Festlast::Tanne)) as u32;

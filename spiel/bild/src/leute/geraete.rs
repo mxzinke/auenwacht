@@ -384,6 +384,14 @@ pub(super) fn auf_der_schulter(was: &str) -> Option<(f32, f32, f32)> {
 pub(super) fn griff(o: [f32; 3], q: [f32; 4]) -> Transform3D {
     Transform3D::new(Basis::from_quaternion(Quaternion::new(q[0], q[1], q[2], q[3])), Vector3::new(o[0], o[1], o[2]))
 }
+/// Is there water in the two buckets he carries or has beside him? At the crank each round fills one, and they go home full.
+fn eimerwasser(m: &Mensch) -> [bool; 2] {
+    let holt = || m.plan.iter().any(|t| matches!(t, Tun::Tu(Haltung::Kurbeln, ..)));
+    match m.haltung {
+        Haltung::Kurbeln => [1., 2.].map(|n| m.seit > n * regeln::brunnen::UMLAUF - 0.2),
+        _ => [!m.guss && !holt(); 2],
+    }
+}
 impl Figur {
     /// Whoever has a bow in the hand has a string on it, and the arrow takes it along.
     pub(super) fn spanne(&mut self, bogen: bool, schiesst: bool) {
@@ -450,6 +458,15 @@ impl Figur {
                     self.ding2.set_mesh(&x);
                 }
                 self.ding2.set_transform(griff(z.ort, z.drehung));
+            }
+        }
+        if c.zusatz.as_ref().is_some_and(|z| z.geraet == "eimer") {
+            let voll = eimerwasser(m);
+            for (d, voll) in [Some(&mut self.ding2), self.dritte.as_mut().map(|d| &mut d.1)].into_iter().zip(voll) {
+                let (Some(d), Some(x)) = (d, geraet(if voll { "eimer_voll" } else { "eimer" })) else { continue };
+                if d.get_mesh().is_none_or(|n| n.instance_id() != x.instance_id()) {
+                    d.set_mesh(&x);
+                }
             }
         }
         // In the tongs the iron changes its shape under the hammer and its colour in the trough.

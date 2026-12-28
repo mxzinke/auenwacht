@@ -26,16 +26,24 @@ Diese Regel geht allen anderen vor.
 
 | Wann | Was geschieht | Neu für den Spieler |
 |---|---|---|
-| Tag 1, morgens | Sechs Familien, eine Burg, ein Lager. Das Brennholz geht zur Neige | Umsehen, Forsthütte mit Holzfäller bauen |
+| Tag 1, morgens | Zwei Familien, zwei Zelte, ein Karren und eine kalte Feuerstelle | Feuer anzünden, Forsthütte bauen, der Holzfäller kommt von allein dazu |
 | Tag 1, tagsüber | Der erste Stamm kommt auf der Schulter ins Lager | Waren haben Wege |
-| Tag 1, abends | Eine Bewohnerin wartet am Burgtor | die Abendrunde, ein Versprechen |
-| Tag 2 | Für das versprochene Dach fehlen Bretter | Säger als erster Anbau |
+| Tag 1, abends | Eine Bewohnerin wartet am Lagerplatz | die Abendrunde, ein Versprechen |
+| Tag 2 | Für das versprochene Dach fehlen Bretter | Der Säger kommt an die Forsthütte |
 | Tag 3 | Der Vorrat an Essen wird knapp | Uferhaus mit Fischer |
-| Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | Wohnhaus, erster Tausch, Zuzug |
+| Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | erster Tausch, Zuzug. Ein Wohnhaus darf man vom ersten Morgen an bauen |
 
 **Wer etwas will, kommt selbst.** Vor jedem neuen Gewerk steht jemand aus dem Dorf am Burgtor und sagt, warum er es braucht. Ein Klick auf ihn zeigt den Wunsch und das Gebäude, der nächste setzt es. Steht das Haus, bekommt er dort die erste Stelle.
 
 Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
+
+**Nichts steht wegen eines Klicks.** Was jeder gleich machen würde, geschieht von allein: die ersten Anbauten, Holz und Suppe für ein kaltes Haus, ein Begräbnis, das Brennholz, das im Winter vom Markt bleibt. Wendelin sagt dann nur, was los ist. Der Spieler geht immer vor: Setzt er selbst, weicht der Bau, der von allein kam, und fehlt ihm Holz für einen Auftrag, wird nichts von allein begonnen.
+
+**Der Name gehört dem Spieler.** Auf der Talkarte steht ein gewürfelter Ortsname. Man tippt ihn an und schreibt seinen eigenen, oder würfelt noch einmal. Später braucht ein neuer Name eine Urkunde mit Siegel und 50 Taler, am ersten Tag kostet sie nichts.
+
+**Aus dem Lagerplatz wird die Burg.** Zwei Familien kommen mit einem Karren an, zwei von vier Kisten hat der Spieler selbst aufgeladen. Wer kein Haus hat, schläft im Zelt, der Vorrat liegt auf dem Karren, abends sitzen alle am Feuer. Bis zu fünf Familien kommen auch dann, wenn noch kein Haus leer steht. Ab dem Hofdorf darf die Burg gebaut werden: 24 Stämme, 16 Bretter, 20 Steine. Ohne sie wird aus dem Hofdorf kein Dorf. Sie steht immer am selben, geprüften Platz.
+
+**Acht kurze Lehren.** Wendelin erklärt acht Dinge mit je einem kurzen Satz. Am Anfang sind es Feuer, Forsthütte, wer die Arbeit macht, das erste Haus, Feierabend, Vorrat und Einzug, am ersten Herbstmorgen einmal der Winter. Keine hält das Spiel auf, und jede lässt sich wegklicken, auch alle auf einmal.
 
 ## Drei Täler
 
@@ -61,12 +69,14 @@ Gesät wird zweimal im Jahr. Was im Frühling bis zum zweiten Sommertag in der E
 
 | | Dauer | Was man tut |
 |---|---|---|
-| Tag | 18 min, davon 6 bis 10 Nacht | ein bis zwei Bauten, ein Engpass, abends ein Versprechen |
+| Tag | 18 min, davon 2 Nacht | ein bis zwei Bauten, ein Engpass, abends ein Versprechen |
 | Jahreszeit | 4 Tage, 72 min | ein Markttag, neue Wünsche, dazwischen kleine Geschichten |
 | Jahr | 16 Tage, 288 min | Saat, Ernte, Jahrmarkt, Winter |
 
-- Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit nur **ein wenig beschleunigen**: normal, anderthalbfach, doppelt. Dazu gibt es eine Pause.
-- **Die Nacht braucht deshalb eigenen Inhalt.** Die längste Winternacht dauert zehn Minuten, bei doppelter Zeit fünf.
+- Tag und Nacht laufen immer von allein weiter, niemand überspringt sie. Man kann die Zeit **beschleunigen**: normal, doppelt, vierfach. Dazu gibt es eine Pause.
+- **Die Nacht ist kurz und dient der Stimmung.** Von Sonnenuntergang bis Sonnenaufgang vergehen zu jeder Jahreszeit zwei Minuten, bei vierfacher Zeit eine halbe. Der Kalender eilt dann, Beine und Hände bleiben gleich schnell. Niemand muss sie überspringen.
+- Kommen Räuber, ist Alarm, wird gefeiert oder läuft eine nächtliche Geschichte, geht die Uhr so langsam wie die Beine. So eine Nacht dauert länger, weil etwas passiert.
+- **Das Wetter kommt aus der Saat des Dorfs.** Jedes Dorf hat sein eigenes, und niemand sieht am Regen von gestern, wann der nächste kommt. Der Sommer bringt wenige kurze Schauer, dazu Gewitter an heißen Nachmittagen, der Herbst langen Regen, der Winter Schnee. Der erste Morgen ist überall trocken.
 
 | Nachts | Was man sieht | Was man tun kann |
 |---|---|---|
@@ -196,7 +206,7 @@ Je Dorf ist nie alles möglich. Was der Boden nicht hergibt, kommt vom Händler 
 
 ## Gebäude
 
-Wenige Grundhäuser haben je drei Plätze für Anbauten, wie in Siedler 7. An der Forsthütte hängen Holzfäller, Förster und Säger. So sieht man die Arbeit im Freien, und jeder Platz ist eine Entscheidung. Teuer sind nicht die Häuser, sondern die Bewegungen: Die 28 Bauten der ersten Version brauchen rund 20 Arbeitsabläufe in der Qualität aus Etappe 3.
+Wenige Grundhäuser haben je drei Plätze für Anbauten, wie in Siedler 7. An der Forsthütte hängen Holzfäller, Förster und Säger. So sieht man die Arbeit im Freien, und jeder Platz ist eine Entscheidung. Sie müssen nicht am Haus stehen: Weiter weg kostet nur Weg. Geht ihr Haus verloren, arbeiten ferne Werkstätten weiter und gehören zum nächsten, das Platz hat. Teuer sind nicht die Häuser, sondern die Bewegungen: Die 28 Bauten der ersten Version brauchen rund 20 Arbeitsabläufe in der Qualität aus Etappe 3.
 
 **Wir fangen mit acht Bauten an.** Jedes Paket ist für sich spielbar, und das nächste beginnt erst, wenn das vorige Spaß macht.
 

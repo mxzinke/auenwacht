@@ -12,7 +12,7 @@ fn tal(kenner: bool) -> Welt {
 #[test]
 fn kenner_bauen_bis_zum_rang_und_nicht_weiter() {
     let (neu, mut alt) = (tal(false), tal(true));
-    assert!(!neu.erlaubt(Wohnhaus) && !neu.erlaubt(Fischer), "der Anfänger wird geführt");
+    assert!(neu.erlaubt(Wohnhaus) && !neu.erlaubt(Fischer), "der Anfänger wird geführt");
     for r in Rang::ALLE {
         alt.rang = r;
         for (i, a) in REIHE.into_iter().enumerate().skip(1) {

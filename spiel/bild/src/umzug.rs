@@ -361,7 +361,7 @@ impl Spiel {
             atme();
             let wirkung = lade("Wirkung", || wirkung::Wirkung::neu(&mut b));
             let gewitter = lade("Gewitter", || gewitter::Gewitter::neu(&mut b));
-            let lampen = lampen::Lampen::neu();
+            let lampen = lampen::Lampen::neu(&welt.land);
             atme();
             let mut haeuser = lade("Häuser", || haeuser::Haeuser::neu(&mut b));
             weit(0.42);
@@ -372,6 +372,7 @@ impl Spiel {
             let requisiten = lade("Requisiten", || requisiten::Requisiten::neu(&mut b));
             let mut hoefe = lade("Höfe", || hof::Hoefe::neu(&mut b));
             atme();
+            let brunnen = lade("Brunnen", || brunnen::Brunnenwerk::neu(&mut b));
             let eisloecher = lade("Eislöcher", || eisloch::Eisloecher::neu(&mut b));
             let boote = lade("Boote", || boote::Boote::neu(&mut b, &haeuser.stoffe));
             let gruben = lade("Gruben", || grube::Gruben::neu(&mut b));
@@ -422,6 +423,7 @@ impl Spiel {
                 tiere,
                 requisiten,
                 hoefe,
+                brunnen,
                 eisloecher,
                 boote,
                 gruben,
@@ -683,12 +685,15 @@ impl Spiel {
                     Vorgelesen { stand, neu: None, karte }
                 }))
             }
-            Wunsch::Neu(saat) => Some(std::thread::spawn(move || {
-                let welt = profil::nebenher("Tal würfeln", || Welt::neu(saat));
-                let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
-                ablage().kopf(LAUFENDES);
-                Vorgelesen { stand: None, neu: Some((saat, welt)), karte }
-            })),
+            Wunsch::Neu(saat) => {
+                let wie = tafel::aufbruch(saat);
+                Some(std::thread::spawn(move || {
+                    let welt = profil::nebenher("Tal würfeln", || Welt::gegruendet(saat, &wie));
+                    let karte = profil::nebenher("Karte malen", || tafel::karte_von(&welt));
+                    ablage().kopf(LAUFENDES);
+                    Vorgelesen { stand: None, neu: Some((saat, welt)), karte }
+                }))
+            }
             // The big town to measure in lies in the parcel. Only Godot can open that, the rest goes beside the game.
             Wunsch::Messen(_) => {
                 let text = FileAccess::get_file_as_string(messung::DORF).to_string();
@@ -711,7 +716,7 @@ impl Spiel {
     pub(crate) fn hole_neues(&mut self, saat: u64) -> Welt {
         match self.gelesen.neu.take() {
             Some((s, w)) if s == saat => w,
-            _ => Welt::neu(saat),
+            _ => Welt::gegruendet(saat, &tafel::aufbruch(saat)),
         }
     }
     /// Whether the thread that reads is through; then what it found is at hand, and the map on the table.

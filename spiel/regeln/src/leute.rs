@@ -147,6 +147,8 @@ pub enum Haltung {
     Schmieren,
     /// At the wheel of the crane in the quarry.
     Haspeln,
+    /// At the crank of a well.
+    Kurbeln,
     /// On the rope of the bell.
     Laeuten,
 }
@@ -536,7 +538,7 @@ pub struct Mensch {
     pub tot: Option<f32>,
     pub fort: bool,
 }
-type Plan = VecDeque<Tun>;
+pub(crate) type Plan = VecDeque<Tun>;
 /// Seconds a whole gate stands four men and a trunk: of wood, of oak between stone.
 /// Wood gives time to wake up and send the guards, stone holds nearly until the cock crows.
 pub const TORHAELT: [f32; 2] = [150., 250.];
@@ -546,6 +548,8 @@ const ZAUNHAELT: f32 = 320.;
 pub const SPALTEN: (f32, u16) = (42., 4);
 /// Seconds for a tree, for a block in the quarry, for a basket in the mine.
 pub const FAELLEN: f32 = 26.;
+/// The same on a plot: nobody dawdles there, everybody waits for the house.
+pub const RODEN: f32 = 12.;
 pub const BRECHEN: f32 = 78.;
 pub const SCHUERFEN: f32 = 120.;
 /// Seconds for a full basket of fish, and how many more it can take.

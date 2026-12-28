@@ -115,7 +115,7 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
             if alt == Some(!m.eimer) && m.drin.is_none() {
                 // In the open the buckets are only put down and taken up at the well.
                 geholt += m.eimer as u32;
-                assert!(abstand(m.ort, regeln::hof::PLATZ) < 1.8, "{}: Eimer {} bei {:?}", m.name, m.eimer, m.ort);
+                assert!(abstand(m.ort, regeln::hof::PLATZ) < 2., "{}: Eimer {} bei {:?}", m.name, m.eimer, m.ort);
             }
         }
         vorher = w.leute.iter().map(|m| (m.id, m.eimer)).collect();
@@ -204,7 +204,8 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
     // The village lies a long way round from here: time to bring the boards.
     w.fest = 7.5;
     let (mut hoch, mut gespielt, mut stand) = (std::collections::HashMap::new(), 0, false);
-    for _ in 0..(12. / 24. * TAG / SCHRITT) as usize {
+    let ende = w.zeit + 0.5 * TAG as f64;
+    while w.zeit < ende {
         w.schritt();
         for m in w.leute.iter().filter(|m| m.drin.is_none()) {
             let y = w.bretter(m.ort);

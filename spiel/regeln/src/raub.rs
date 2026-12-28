@@ -15,6 +15,8 @@ const FERN: f32 = 45.;
 const RASTBAR: f32 = 30.;
 /// What they can shoulder when they leave for good, in loads.
 const SACK: u16 = 3;
+/// From the feet to what the hands put down.
+const GRIFF: f32 = 0.5;
 /// So far off the hunters wait for each other.
 const SAMMELN: f32 = 24.;
 /// A bucket takes this much off a fire.
@@ -46,6 +48,15 @@ pub enum Umkehr {
 
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
+}
+/// Where his hands come down.
+fn hand(m: &Mensch) -> Ort {
+    [m.ort[0] + GRIFF * m.blick.sin(), m.ort[1] + GRIFF * m.blick.cos()]
+}
+/// Where one stands in front of a heap, with the fire behind.
+fn davor(haufen: Ort, feuer: Ort) -> Ort {
+    let l = abstand(haufen, feuer).max(0.1);
+    [haufen[0] + (feuer[0] - haufen[0]) / l * GRIFF, haufen[1] + (feuer[1] - haufen[1]) / l * GRIFF]
 }
 impl Bande {
     /// Sits at its fire and wants nothing from anybody just now.
@@ -179,30 +190,73 @@ impl Welt {
         let w = (0..20).map(|k| w + ((k + 1) / 2) as f32 * if k % 2 == 0 { 0.31 } else { -0.31 }).find(|&w| gut(w)).unwrap_or(w);
         auf(w, 3.9)
     }
-    /// Heap by heap, what lies there.
+    /// The next free place of the pile, from its middle outwards, where one can stand in front of it.
+    fn haufenplatz(&self, feuer: Ort, belegt: &[Ort]) -> Ort {
+        let mitte = self.hortplatz(feuer);
+        let ort = |k: usize| {
+            let (a, r) = (k as f32 * 2.399, 0.8 * (k as f32).sqrt());
+            [mitte[0] + r * a.sin(), mitte[1] + r * a.cos()]
+        };
+        let frei = |o: &Ort| belegt.iter().all(|&b| abstand(b, *o) > 0.75);
+        (0..60).map(ort).filter(frei).find(|&o| self.karte.gut(davor(o, feuer))).or_else(|| (0..200).map(ort).find(frei)).unwrap_or(mitte)
+    }
+    /// Heap by heap, what lies there: where they put it down, and what no hand has put there in the gaps.
     pub fn hortlage(&self, b: &Bande) -> Vec<(crate::Ware, Ort, u16)> {
-        let m = self.hortplatz(b.start);
         let mut v = vec![];
         for (w, n) in b.hort.paare() {
             let mut rest = n;
+            for &(_, o, k) in b.haufen.iter().filter(|h| h.0 == w) {
+                let teil = k.min(rest);
+                v.extend((teil > 0).then_some((w, o, teil)));
+                rest -= teil;
+            }
             while rest > 0 {
                 let teil = rest.min(w.last());
-                let (a, r) = (v.len() as f32 * 2.399, 0.8 * (v.len() as f32).sqrt());
-                v.push((w, [m[0] + r * a.sin(), m[1] + r * a.cos()], teil));
+                let belegt: Vec<Ort> = v.iter().chain(&b.haufen).map(|x| x.1).collect();
+                v.push((w, self.haufenplatz(b.start, &belegt), teil));
                 rest -= teil;
             }
         }
         v
     }
-
-    /// To the pile with it, everybody to his own side of it.
+    /// Which heaps the others are on their way to, to put something there or to take it.
+    fn haufen_vergeben(&self, m: &Mensch) -> Vec<Ort> {
+        let zum = |x: &Mensch| {
+            // Bent over one already.
+            if matches!(x.plan.front(), Some(Tun::Tu(_, _, Wirkung::Beiseite))) {
+                return Some(hand(x));
+            }
+            if let (Some(Tun::Tu(_, _, Wirkung::Schultern)), Rolle::Raeuber(b)) = (x.plan.front(), x.rolle) {
+                let lage = self.banden.iter().find(|y| y.id == b).map(|b| self.hortlage(b)).unwrap_or_default();
+                return lage.iter().map(|h| h.1).min_by(|p, q| abstand(*p, hand(x)).total_cmp(&abstand(*q, hand(x))));
+            }
+            x.plan.iter().zip(x.plan.iter().skip(1)).find_map(|t| match t {
+                (Tun::Schau(o), Tun::Tu(_, _, Wirkung::Beiseite | Wirkung::Schultern)) => Some(*o),
+                _ => None,
+            })
+        };
+        self.leute.iter().filter(|x| x.rolle == m.rolle && x.id != m.id).filter_map(zum).collect()
+    }
+    /// To the pile with it, everybody to a free place of it.
     pub(crate) fn zum_haufen(&self, m: &Mensch, b: &Bande, p: &mut Plan, eilt: bool) {
-        let h = self.hortplatz(b.start);
-        let l = abstand(h, b.start).max(0.1);
-        let (x, y) = ((h[0] - b.start[0]) / l, (h[1] - b.start[1]) / l);
-        let q = (m.id % 3) as f32 * 0.8 - 0.8;
-        let o = [h[0] - 1.5 * x + q * y, h[1] - 1.5 * y - q * x];
+        let belegt: Vec<Ort> = self.hortlage(b).into_iter().map(|x| x.1).chain(self.haufen_vergeben(m)).collect();
+        let h = self.haufenplatz(b.start, &belegt);
+        let o = davor(h, b.start);
         p.extend([if eilt { Tun::Renn(o) } else { Tun::Geh(o) }, Tun::Schau(h), Tun::Tu(Haltung::Ablegen, 1.8, Wirkung::Beiseite)]);
+    }
+    /// The heap somebody of the band bends down for, and what of it he takes on his back.
+    pub fn schultert(&self, m: &Mensch) -> Option<(crate::Ware, Ort, u16)> {
+        let (Rolle::Raeuber(b), Some(Tun::Tu(_, _, Wirkung::Schultern)), None) = (m.rolle, m.plan.front(), m.traegt) else { return None };
+        self.greift(m, b).filter(|x| abstand(x.1, m.ort) < 1.5)
+    }
+    fn greift(&self, m: &Mensch, bande: u32) -> Option<(crate::Ware, Ort, u16)> {
+        let b = self.banden.iter().find(|x| x.id == bande)?;
+        // Nobody takes from under another one's hands.
+        let vergeben = self.haufen_vergeben(m);
+        let mut lage = self.hortlage(b);
+        lage.retain(|x| vergeben.iter().all(|&v| abstand(v, x.1) > 0.3));
+        let &(w, o, _) = lage.iter().min_by(|x, y| abstand(x.1, hand(m)).total_cmp(&abstand(y.1, hand(m))))?;
+        Some((w, o, lage.iter().filter(|x| x.0 == w).map(|x| x.2).sum::<u16>().min(w.last() * SACK)))
     }
     /// The night's work is done: back to the fire with it, and there they stay till the evening.
     pub(crate) fn zum_feuer(&mut self, m: &mut Mensch, b: &Bande, p: &mut Plan) {
@@ -248,8 +302,14 @@ impl Welt {
         let h = self.stunde();
         if b.gemeldet && (b.entlassen && !b.verfolgt || !(4. ..if b.verfolgt { 20. } else { 18.3 }).contains(&h)) {
             if m.traegt.is_none() && b.hort.summe() > 0 {
-                let (h, w) = (self.hortplatz(b.start), m.id as f32 * 1.7);
-                p.extend([Tun::Geh([h[0] + 1.5 * w.sin(), h[1] + 1.5 * w.cos()]), Tun::Schau(h), Tun::Tu(Haltung::Heben, 2.4, Wirkung::Schultern)]);
+                // The dearest first, and nobody bends down where another one does already.
+                let vergeben = self.haufen_vergeben(m);
+                let wert = |w: crate::Ware| w.wert() * b.hort[w].min(w.last() * SACK) as i32;
+                let frei = self.hortlage(b).into_iter().filter(|x| vergeben.iter().all(|&v| abstand(v, x.1) > 0.3));
+                match frei.max_by_key(|&(w, o, _)| (wert(w), -(abstand(o, m.ort) * 10.) as i32)) {
+                    Some((_, h, _)) => p.extend([Tun::Geh(davor(h, b.start)), Tun::Schau(h), Tun::Tu(Haltung::Heben, 2.4, Wirkung::Schultern)]),
+                    None => p.push_back(tu(Haltung::Stehen, 1.2)),
+                }
             } else {
                 p.extend([Tun::Geh(self.talrand(b.start)), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
             }
@@ -267,18 +327,28 @@ impl Welt {
         self.am_lagerfeuer(m, b, p);
     }
     /// Puts the load down with the others.
-    pub(crate) fn zum_hort(&mut self, bande: u32, w: crate::Ware, n: u16) {
+    pub(crate) fn zum_hort(&mut self, m: &Mensch, bande: u32, w: crate::Ware, n: u16) {
         if let Some(b) = self.banden.iter_mut().find(|x| x.id == bande) {
             b.hort[w] += n;
+            b.haufen.push((w, hand(m), n));
             b.beute += 1;
         }
     }
     pub(crate) fn schultern(&mut self, m: &mut Mensch) {
-        let Rolle::Raeuber(b) = m.rolle else { return };
-        let Some(b) = self.banden.iter_mut().find(|x| x.id == b && m.traegt.is_none()) else { return };
-        let Some((w, n)) = b.hort.paare().map(|(w, n)| (w, n.min(w.last() * SACK))).max_by_key(|&(w, n)| w.wert() * n as i32) else { return };
+        let (Rolle::Raeuber(b), None) = (m.rolle, m.traegt) else { return };
+        let Some((w, o, n)) = self.greift(m, b) else { return };
+        let vergeben = self.haufen_vergeben(m);
+        let Some(b) = self.banden.iter_mut().find(|x| x.id == b) else { return };
         b.hort.nimm(w, n);
         b.geholt += n;
+        // His heap first, then the next ones of the same.
+        let mut rest = n;
+        b.haufen.sort_by(|x, y| abstand(x.1, o).total_cmp(&abstand(y.1, o)));
+        for h in b.haufen.iter_mut().filter(|h| h.0 == w && vergeben.iter().all(|&v| abstand(v, h.1) > 0.3)) {
+            let teil = h.2.min(rest);
+            (h.2, rest) = (h.2 - teil, rest - teil);
+        }
+        b.haufen.retain(|h| h.2 > 0);
         m.traegt = Some((w, n));
     }
     /// The hoard lies in the grass, for whoever comes.
@@ -289,7 +359,7 @@ impl Welt {
             self.lege_hin(o, w, n);
             stueck += n;
         }
-        b.hort = Default::default();
+        (b.hort, b.haufen) = Default::default();
         let taler = std::mem::replace(&mut b.truhe, -1).max(0);
         if taler > 0 {
             self.naechste += 1;
@@ -514,7 +584,13 @@ impl Welt {
             if b.lager.is_some() || b.dieb || b.wartet {
                 continue;
             }
-            let (id, start, rolle) = (b.id, b.start, Rolle::Raeuber(b.id));
+            let (id, start, rolle, rast) = (b.id, b.start, Rolle::Raeuber(b.id), b.rast);
+            if rast {
+                // Where they sit all day the grass does not get up again.
+                let da = Land::feld(start).map_or(0., |f| self.land.pfad[f]);
+                self.niedertreten(start, 2.6, (da + 0.004).min(0.42));
+            }
+            let b = &self.banden[k];
             let lebt = self.leute.iter().filter(|m| m.rolle == rolle && m.tot.is_none()).count() as u16;
             if !b.rast {
                 let alle = lebt > 0
@@ -525,6 +601,7 @@ impl Welt {
                     let b = &mut self.banden[k];
                     (b.rast, b.flieht, b.rastende) = (true, true, lebt);
                     let (wehr, beute) = (b.gegenwehr, b.beute);
+                    self.hof_geaendert();
                     self.hinterlassen(id);
                     self.nach_dem_kampf(gefallen, wehr, beute);
                 } else if !b.flieht && !self.tagscheu(k) && !self.kehrt_um(k) {
@@ -804,7 +881,7 @@ impl Welt {
         let vor = self.leute.iter().filter(|x| x.rolle == m.rolle && x.tot.is_none() && x.id != 0 && x.id < m.id).count();
         if vor != 1
             || b.gegenwehr
-            || crate::wetter::nass(self.uhr()) > 0.3
+            || self.himmel().nass(self.uhr()) > 0.3
             || b.brand.len() >= genug
             || b.brand.len() + b.gestoert.len() >= 3
             || self.schont()
@@ -850,7 +927,7 @@ impl Welt {
         if self.bauten.iter().all(|b| b.brand <= 0.) {
             return;
         }
-        let nass = crate::wetter::nass(self.uhr());
+        let nass = self.himmel().nass(self.uhr());
         for i in 0..self.bauten.len() {
             let b = &mut self.bauten[i];
             if b.brand <= 0. {

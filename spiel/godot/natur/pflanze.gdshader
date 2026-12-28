@@ -8,7 +8,9 @@ varying vec4 ferne;
 void fragment() {
     SEITE
     SPECULAR=0.;
-    vec3 c=COLOR.rgb;
+    // A bough seen from its edge is thinner than a point. Beside it the chip reckons colour and haze on beyond the corners, far below
+    // nothing: out came blue specks.
+    vec3 c=clamp(COLOR.rgb,0.,1.6);
     float a=1.;
     vec3 n=FRONT_FACING ? NORMAL : -NORMAL;
     ROUGHNESS=0.;
@@ -79,7 +81,7 @@ void fragment() {
         c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
-    FOG=ferne;
+    FOG=vec4(max(ferne.rgb,vec3(0.)),clamp(ferne.a,0.,1.));
     ALBEDO=mond(c);
     ALPHA=a;
     BLATTRAND(.39,.27,UV*vec2(textureSize(blatt,0)))

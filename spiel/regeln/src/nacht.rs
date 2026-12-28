@@ -301,7 +301,7 @@ impl Welt {
     }
     /// A guest at the tavern knows something, once an evening.
     pub(crate) fn tuscheln(&mut self, m: &Mensch) {
-        if self.stunde() < 19.9 || self.stunde() > 22.4 || m.rolle != Rolle::Dorf {
+        if self.stunde() < 18.6 || self.stunde() > 22.4 || m.rolle != Rolle::Dorf {
             return;
         }
         self.erzaehlen(m);

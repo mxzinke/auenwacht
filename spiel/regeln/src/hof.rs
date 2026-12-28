@@ -1,6 +1,6 @@
 //! What stands around the houses: fences, sheds, wood stacks, the well.
 //! It is in the way like everything else, so the rules know it.
-use crate::bauen::{ALLES, Art, Art::*, Bau};
+use crate::bauen::{ALLES, Art, Art::*, Bau, Nein};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Land, N, Ort, Welt, abstand};
 use std::collections::VecDeque;
@@ -163,9 +163,12 @@ pub const BEET: [f32; 2] = [2.1, 3.3];
 pub const PLATZ: Ort = [-1., -5.];
 
 impl Bau {
+    pub fn hat_garten(&self) -> bool {
+        self.art == Wohnhaus && !self.gartenlos
+    }
     /// Is a point in the garden of this house?
     pub fn im_garten(&self, p: Ort, rand: f32) -> bool {
-        if self.art != Wohnhaus {
+        if !self.hat_garten() {
             return false;
         }
         let m = self.garten([0., 0.]);
@@ -180,7 +183,7 @@ impl Welt {
             let m = b.garten([0., 0.]);
             (0..100).map(move |k| [m[0] + (k % 10) as f32 - 4.5, m[1] + (k / 10) as f32 - 4.5])
         };
-        self.bauten.iter().filter(|b| b.art == Wohnhaus).flat_map(|b| nah(b).filter_map(Land::feld).filter(|&f| b.im_garten(Land::ort(f), 0.2))).collect()
+        self.bauten.iter().filter(|b| b.hat_garten()).flat_map(|b| nah(b).filter_map(Land::feld).filter(|&f| b.im_garten(Land::ort(f), 0.2))).collect()
     }
     /// Is there room for the garden on the side the house has it?
     pub(crate) fn garten_passt(&self, b: &Bau) -> bool {
@@ -193,7 +196,7 @@ impl Welt {
                 && !self.land.im_bach(p)
                 && !self.geweiht(p, 0.8)
                 && abstand(p, PLATZ) > 4.
-                && !self.bauten.iter().any(|h| h.id != b.id && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
+                && !self.bauten.iter().any(|h| h.id != b.id && !h.weicht() && (h.drin(p, 0.5) || h.im_garten(p, 0.2)))
         })
     }
     /// Everything that stands around a finished house.
@@ -211,7 +214,7 @@ impl Welt {
     }
     /// How much of the yard is there, the piece somebody works on in parts, and of how many. The garden is the last one.
     pub fn hof_stand(&self, b: &Bau) -> (f32, usize) {
-        let n = self.hof_soll(b).len() + (b.art == Wohnhaus) as usize;
+        let n = self.hof_soll(b).len() + b.hat_garten() as usize;
         if b.hof_steht == ALLES && !b.abriss {
             return (n as f32, n);
         }
@@ -227,7 +230,7 @@ impl Welt {
     }
     /// How much of the garden is dug.
     pub fn beet(&self, b: &Bau) -> f32 {
-        if b.art != Wohnhaus || b.fortschritt < 1. && !b.abriss {
+        if !b.hat_garten() || b.fortschritt < 1. && !b.abriss {
             return 0.;
         }
         // Finished long ago, as nearly all are: no need to look what stands around the house.
@@ -247,7 +250,7 @@ impl Welt {
         let Some(b) = self.bauten.iter().filter(offen).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))) else { return false };
         let (id, auf) = (b.id, !b.abriss);
         let v = self.hof_soll(b);
-        let n = v.len() + (b.art == Wohnhaus) as usize;
+        let n = v.len() + b.hat_garten() as usize;
         let da = (b.hof_steht as usize).min(n);
         if da == if auf { n } else { 0 } {
             self.bau_mut(id).unwrap().hof_steht = if auf { ALLES } else { 0 };
@@ -366,7 +369,11 @@ impl Welt {
                 her(Bank, if b.art == Handwerkerhaus { -1.05 } else { -w + 1.2 }, t + 0.36, 0.);
             }
             Burg => {
-                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: 0.4 });
+                v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: crate::brunnen::DREH });
+                // An old well is why they stopped here. Everything else comes with the castle.
+                if b.zeltlager {
+                    return v;
+                }
                 v.push(Stueck { was: Laterne, ort: [PLATZ[0] + 2.6, PLATZ[1] + 1.6], dreh: 0.9 });
                 for w in [2.35f32, 3.75, 5.3] {
                     let o = [PLATZ[0] + 3.7 * w.sin(), PLATZ[1] + 3.7 * w.cos()];
@@ -547,7 +554,7 @@ impl Welt {
         }
         nah
     }
-    /// Every fence of field and garden.
+    /// Every fence of field and garden, and the parapets of the bridges.
     pub fn zaeune(&self) -> Vec<(Ort, f32, Ort)> {
         let feld = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Acker | Weide)).flat_map(|b| b.feldzaun());
         let garten = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| matches!(s.was, Lattenzaun | Flechtzaun)).map(|s| (s.ort, s.dreh, s.was.mass()));
@@ -556,7 +563,8 @@ impl Welt {
         // From the bench behind it the nearest free field may lie on the far side of the loom.
         let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
         let buden = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da).flat_map(|a| a.bretterwaende());
-        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).collect()
+        let gelaender = self.bruecken().iter().flat_map(|b| b.gelaender());
+        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).chain(gelaender).chain(self.lagerzaeune()).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {
@@ -599,8 +607,14 @@ impl Welt {
         debug_assert!(w.len() == N * N);
     }
     /// Would a new house stand in a garden, on the square or on a yard?
-    pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> bool {
-        abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } || self.geweiht(p, 0.9) || nahe.iter().any(|b| b.im_garten(p, 0.3))
+    pub(crate) fn im_weg(&self, art: Art, p: Ort, nahe: &[&Bau]) -> Option<Nein> {
+        if abstand(p, PLATZ) < if art == Weg { 1.4 } else { 4.4 } {
+            Some(Nein::Brunnen)
+        } else if self.geweiht(p, 0.9) {
+            Some(Nein::Kapelle)
+        } else {
+            nahe.iter().any(|b| b.im_garten(p, 0.05)).then_some(Nein::Garten)
+        }
     }
 }
 

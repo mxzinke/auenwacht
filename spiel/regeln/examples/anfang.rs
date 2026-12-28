@@ -25,13 +25,13 @@ fn main() {
         println!("— Saat {saat}, {}", w.land.gebiete[0].name);
         while w.zeit < stunden * 3600. + start {
             w.schritt();
-            if (w.zeit * 10.).round() as u64 % 50 == 0 {
+            if w.takt % 50 == 0 {
                 wahl.schau(&w);
             }
-            if (w.zeit * 10.) as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
-            if messen && (w.zeit * 10.).round() as u64 % 10 == 0 {
+            if messen && w.takt % 10 == 0 {
                 for b in &w.bauten {
                     if b.fertig() {
                         if let Some((ab, grund)) = bau.remove(&b.id) {
@@ -64,7 +64,7 @@ fn main() {
                 }
             }
             gelesen = w.gemeldet;
-            if (w.zeit * 10.).round() as u64 % 200 == 0 {
+            if w.takt % 200 == 0 {
                 w.bilanz().unwrap();
             }
         }

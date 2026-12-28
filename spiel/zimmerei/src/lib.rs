@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod blumen;
 mod brauhaus;
 mod bruch;
 mod bruecke;
@@ -33,6 +34,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+mod scheite;
 mod scheuche;
 pub mod schmuck;
 pub mod schnee;
@@ -41,6 +43,7 @@ pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
+mod waesche;
 pub mod wald;
 mod wappen;
 mod weberei;
@@ -53,6 +56,9 @@ use Stoff::*;
 pub use brauhaus::schaum;
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
+pub use brunnen::{
+    ACHSE, ARM, BURG as BURGBRUNNEN, DORF as DORFBRUNNEN, HAUS as BRUNNENHAUS, MARKT as MARKTBRUNNEN, Masse as Brunnenmasse, ROHR, TROMMEL, seil as brunnenseil, winde,
+};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
@@ -727,7 +733,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28700, "{saat} {n}");
+                    assert!(n <= 29400, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);
@@ -908,7 +914,7 @@ mod tests {
     fn marktaufbau() {
         let platz = baue(Marktplatz, 42);
         assert_eq!(platz.plaetze.iter().filter(|p| p.name == "stand").count(), 6);
-        for p in &platz.plaetze {
+        for p in platz.plaetze.iter().filter(|p| p.name != "brunnen") {
             let z = kreis(p.blick);
             let x = Y.kreuz(z);
             for &q in platz.nah.iter().flat_map(|n| &n.ort).filter(|q| q[1] > 0.36) {

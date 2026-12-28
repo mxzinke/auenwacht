@@ -51,6 +51,7 @@ pub fn wozu(a: Art) -> &'static str {
 /// What stands above the panel of a house.
 pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
     match (b.art, b.steht_als()) {
+        (Art::Burg, _) if b.zeltlager => "Lagerplatz",
         (Art::Mauer, 0) => "Palisade",
         (Art::Mauer, 2) => "Wehrgang",
         (a, _) => a.name(),
@@ -60,7 +61,7 @@ pub fn bauname(b: &regeln::bauen::Bau) -> &'static str {
 pub fn vogt(a: Art) -> &'static str {
     use Art::*;
     match a {
-        Forsthuette => "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Vier Häuser haben wir, Wald und ein Loch im Dach. Klickt unten auf die Forsthütte!",
+        Forsthuette => "Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt. Zuerst brauchen wir Holz. Klickt unten auf die Forsthütte!",
         Holzfaeller => "Klickt auf die Forsthütte, dann könnt Ihr den Holzfäller gleich daneben bauen.",
         Saege => "Wenn Ihr die Säge an die Forsthütte baut, können wir endlich unsere eigenen Bretter sägen.",
         Uferhaus => "Baut am Wasser ein Uferhaus für den Fischer. Ich hätt so gern mal wieder Fisch zum Abendessen.",
@@ -197,6 +198,16 @@ pub fn haus(t: &str, a: Art) -> String {
     }
     t
 }
+/// It came by itself, and he says where.
+pub fn kommt_dazu(a: Art) -> &'static str {
+    match a {
+        Art::Holzfaeller => "Der Holzfäller baut gleich neben der Forsthütte. Wollt Ihr ihn woanders haben, klickt hier.",
+        Art::Saege => "Neben die Forsthütte kommt gleich eine Säge. Dann haben wir eigene Bretter.",
+        Art::Fischer => "Der Fischer baut gleich einen Steg am Uferhaus. Dann gibt es endlich Fisch.",
+        Art::Steinbruch => "Der Steinbruch kommt gleich neben die Berghütte. Dann haben wir Steine.",
+        _ => "Da kommt gleich noch etwas dazu.",
+    }
+}
 /// The first one stands where nothing fits beside it.
 pub fn kein_anbau(a: Art, an: Art) -> String {
     format!("Für den Anbau „{}“ ist’s hier zu eng. Baut woanders erst {} und daneben {}.", a.name(), den(an), den(a))
@@ -300,24 +311,6 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
         )
     };
     Some(t.replace("{n}", n).replace("{m}", &stueck(k as u32, w)).replace("{d}", &welt.gezaehlt(w)[0].to_string()))
-}
-/// Too far off for something that leans on a house: which house it leans on is worth more than that it is far.
-pub fn zu_weit(a: Art) -> Option<String> {
-    let an = a.plan().an;
-    a.anbau().then(|| an.first().map(|h| format!("Bau den Anbau direkt neben „{}“.", h.name()))).flatten()
-}
-/// Why an annexe finds no room anywhere: its house is not there, not done, or hemmed in.
-pub fn kein_platz(welt: &Welt, a: Art) -> String {
-    let an = a.plan().an;
-    let haus = |b: &&regeln::Bau| an.contains(&b.art) && !b.abriss;
-    let Some(n) = an.first().map(|x| x.name()) else { return nein(Nein::Belegt).into() };
-    if let Some(b) = welt.bauten.iter().filter(haus).find(|b| b.fertig()) {
-        return format!("Neben „{}“ ist kein Platz mehr.", b.art.name());
-    }
-    match welt.bauten.iter().find(haus) {
-        Some(b) => format!("Warte, bis „{}“ fertig ist. Der Bau steht bei {} Prozent.", b.art.name(), (b.fortschritt * 100.) as i32),
-        None => format!("Bau zuerst „{n}“, dann kannst du hier anbauen."),
-    }
 }
 /// Before the axe falls on something that is lived in, worked in or full.
 pub fn abriss_frage(welt: &Welt, id: u32) -> String {

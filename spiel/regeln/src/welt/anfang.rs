@@ -145,6 +145,19 @@ impl Welt {
     }
     /// The village, and what was wrong with the valleys that were thrown before this one.
     pub fn gewuerfelt(saat: u64) -> (Self, Vec<&'static str>) {
+        let (w, warum, _) = Self::geworfen(saat);
+        (w, warum)
+    }
+    /// The plan of the valley that comes out of this seed in the end.
+    pub(crate) fn riss(saat: u64) -> crate::tal::Riss {
+        use crate::tal::Riss;
+        match Self::geworfen(saat).2 {
+            Some(k) => Riss::wuerfeln(saat, k),
+            None => Riss::grundtal((saat % 3) as u8, saat),
+        }
+    }
+    /// And which throw it was, if it was thrown at all.
+    fn geworfen(saat: u64) -> (Self, Vec<&'static str>, Option<u64>) {
         use crate::tal::{GRUNDTAELER, Riss};
         let mut warum = vec![];
         if saat >= GRUNDTAELER {
@@ -152,21 +165,22 @@ impl Welt {
             for k in 0..400 {
                 let w = Self::mit(Riss::wuerfeln(saat, k), saat);
                 match w.unbewohnbar() {
-                    None => return (w, warum),
+                    None => return (w, warum, Some(k)),
                     Some(m) => warum.push(m),
                 }
             }
         }
-        (Self::mit(Riss::grundtal((saat % 3) as u8, saat), saat), warum)
+        (Self::mit(Riss::grundtal((saat % 3) as u8, saat), saat), warum, None)
     }
-    /// A village at the start of its days, in the valley that was planned.
-    pub(crate) fn mit(riss: crate::tal::Riss, saat: u64) -> Self {
+    /// The valley with its castle and nothing else, or with the camp where the castle will stand.
+    pub(crate) fn leeres_tal(riss: crate::tal::Riss, saat: u64, zeltlager: bool) -> Self {
         let adern = riss.adern.clone();
         let land = Land::aus(riss, saat);
         let mut w = Welt {
             saat,
             name: String::new(),
             zeit: BEGINN,
+            takt: (BEGINN * 10.) as u64,
             zufall: Zufall(saat.wrapping_mul(0x2545f4914f6cdd1d) | 1),
             adern: vec![],
             land,
@@ -203,7 +217,9 @@ impl Welt {
             pfeile: vec![],
             beistand: vec![],
             muhme: None,
-            begraben: 0.,
+            gefolgt: vec![],
+            gruendung: None,
+            holz_bleibt: false,
             tragen: vec![],
             bitten: vec![],
             meldungen: VecDeque::new(),
@@ -283,6 +299,12 @@ impl Welt {
         };
         w.adern_verteilen(&adern);
         w.setze(Burg, BURG, 0.12, None, true);
+        w.bauten[0].zeltlager = zeltlager;
+        w
+    }
+    /// A village at the start of its days, in the valley that was planned.
+    pub(crate) fn mit(riss: crate::tal::Riss, saat: u64) -> Self {
+        let mut w = Self::leeres_tal(riss, saat, false);
         // The same few houses around the well, in half of the valleys the other way round.
         let seite = |[x, z]: Ort, dreh: f32| if w.land.wesen.spiegel { ([2. * crate::hof::PLATZ[0] - x, z], -dreh) } else { ([x, z], dreh) };
         let haeuser = [([-15., -13.], 1.0), ([-16., 3.], 1.75), ([-3., 13.], 2.95), ([13., 3.], -1.8)].map(|(o, d)| seite(o, d));
@@ -315,7 +337,7 @@ impl Welt {
         w.austreten();
         w
     }
-    fn roden_ringsum(&mut self) {
+    pub(crate) fn roden_ringsum(&mut self) {
         let bauten = std::mem::take(&mut self.bauten);
         self.land.baeume.retain(|b| !bauten.iter().any(|h| h.drin(b.ort, 2.5)));
         self.bauten = bauten;
@@ -375,9 +397,27 @@ impl Welt {
         self.stuempfe.retain(|&i| i != u32::MAX as usize);
         self.gelaende_neu = true;
     }
+    /// Grass trodden down around a fire, bare in the middle, ragged at the rim.
+    pub(crate) fn niedertreten(&mut self, mitte: Ort, weit: f32, wie: f32) {
+        let r = weit.ceil() as i32;
+        for (i, j) in (-r..=r).flat_map(|i| (-r..=r).map(move |j| (i, j))) {
+            let p = [mitte[0] + i as f32, mitte[1] + j as f32];
+            let rand = 0.6 * (p[0] * 0.9 + p[1] * 0.5).sin() + 0.5 * (p[0] * 0.7 - p[1] * 1.3).sin();
+            let soll = wie * ((weit + rand - abstand(p, mitte)) / (weit * 0.45)).clamp(0., 1.);
+            let da = Land::feld(p).map_or(1., |f| self.land.pfad[f]);
+            if soll > da {
+                self.land.tritt(p, (soll - da) / (1. - da));
+            }
+        }
+    }
+    /// They have lived there for years: round the fire no grass is left.
+    pub(crate) fn lagerboden(&mut self, feuer: Ort) {
+        self.niedertreten(feuer, 7.8, 0.92);
+    }
     /// Robbers do not pitch their tents through a tree. In older valleys the wood still stood close around the fire.
     pub(super) fn lager_lichten(&mut self) {
         let lager: Vec<Ort> = self.land.gebiete.iter().filter_map(|g| g.lager).chain(self.banden.iter().filter_map(|b| b.lager.map(|_| b.start))).collect();
+        lager.iter().for_each(|&l| self.lagerboden(l));
         if self.leute.iter().flat_map(|m| m.plan.iter()).any(|t| matches!(t, crate::leute::Tun::Tu(_, _, crate::leute::Wirkung::Baum(_) | crate::leute::Wirkung::Festtanne(_)))) {
             // Somebody has a tree in mind, by its number. Next time.
             return;

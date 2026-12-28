@@ -250,6 +250,17 @@ impl Wirkung {
             self.sende(Staub::Spritzer, p, v, v.y * 0.209, 0.032);
         }
     }
+    /// A foot, a hoof or a wheel comes down in the ford, `wucht` 1 is a man. Low and wide, and a ragged ring round the place.
+    fn watet(&mut self, p: Vector3, wucht: f32) {
+        for i in 0..(3. + 17. * wucht) as u32 {
+            let a = (i as f32 + self.z()) * 2.4;
+            let (weg, hoch) = (0.35 + 0.5 * self.z(), (1.1 + self.z()) * (0.7 + 0.4 * wucht));
+            let v = Vector3::new(a.sin() * weg, hoch, a.cos() * weg);
+            let o = p + Vector3::new(a.sin(), 0., a.cos()) * 0.07 * wucht;
+            let gross = 0.024 + 0.014 * wucht * self.z();
+            self.sende(Staub::Spritzer, o, v, hoch * 0.209, gross);
+        }
+    }
     fn schwimmer(&self, bei: Vector3) -> Option<Vector3> {
         let alle = self.flug.get_tree().get_nodes_in_group("schwimmer");
         let orte = alle.iter_shared().filter_map(|n| n.try_cast::<Node3D>().ok()).filter(|n| n.is_visible_in_tree()).map(|n| n.get_global_position());
@@ -336,7 +347,7 @@ impl Wirkung {
                 let (r, hoch) = (0.1 + 0.05 * self.z(), 0.34 + 0.12 * self.z());
                 self.sende(Staub::Atem, k.origin + vor * 0.3 - Vector3::UP * 0.08, Vector3::new(0.04, hoch, 0.), 1.5, r);
             }
-            if trocken && m.tempo > 0.25 && lauf % 2 == 0 && welt.land.trampelpfad(m.ort) {
+            if trocken && m.tempo > 0.25 && lauf % 2 == 0 && welt.land.trampelpfad(m.ort) && !welt.land.im_bach(m.ort) && !welt.land.nass(m.ort) {
                 let zug = match m.fuhre {
                     Fuhre::Hand => -0.18,
                     Fuhre::Karre => 1.23,
@@ -344,7 +355,7 @@ impl Wirkung {
                 };
                 let breit = if m.fuhre == Fuhre::Hand { 0.095 } else { 0.47 };
                 let mut q = p + vor * zug + Vector3::new(c, 0., -s) * if lauf % 4 == 0 { breit } else { -breit };
-                q.y = welt.land.y([q.x, q.z]) + 0.09;
+                q.y = welt.boden_hoehe([q.x, q.z]) + 0.09;
                 self.sende(Staub::Weg, q, Vector3::UP * 0.12 - vor * 0.10, 1.25, 0.3 + breit * 0.64);
             }
             if m.haltung == Haltung::Angeln && lauf % 90 == 0 {
@@ -604,6 +615,8 @@ impl Wirkung {
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
+                // The bucket of a windlass on the water.
+                "platsch" => self.wirf("wasser", s.ort, s.blick),
                 "guss" => self.guesse.wirf(welt, &mut self.flecken, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
@@ -687,12 +700,20 @@ impl Wirkung {
         self.flecken.zeige(wetter, fallend, self.blut, dt);
         self.spaene.zeige(wetter, fallend, dt);
         let weich = self.abdruecke.vergehe(wetter, fallend, dt);
-        crate::standfuss::MERKT.set(weich);
-        if weich && dt > 0. {
+        if dt > 0. {
             let a = &mut self.abdruecke;
-            leute.laeufer(welt, |l, f| a.geht(welt, haeuser, wetter, l, f));
-            tiere.laeufer(|l, f| a.geht(welt, haeuser, wetter, l, f));
-            hoefe.wagen.raeder(|l| a.geht(welt, haeuser, wetter, l, &[]));
+            // Whoever wades leaves no prints but splashes.
+            let mut geht = |l: crate::abdruck::Laeufer, f: &[(Vector3, f32)]| {
+                if weich || welt.land.im_bach([l.ort.x, l.ort.z]) || welt.land.nass([l.ort.x, l.ort.z]) {
+                    a.geht(welt, haeuser, wetter, l, f);
+                }
+            };
+            leute.laeufer(welt, &mut geht);
+            tiere.laeufer(&mut geht);
+            hoefe.wagen.raeder(|l| geht(l, &[]));
+        }
+        for (p, wucht) in std::mem::take(&mut self.abdruecke.platscht) {
+            self.watet(p, wucht);
         }
     }
     /// Blood on the ground; under the fallen a large stain.

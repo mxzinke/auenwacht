@@ -51,7 +51,7 @@ impl Welt {
         if m.wer == Wer::Kind || m.fuhre != Fuhre::Hand {
             return false;
         }
-        let (h, winter, nass) = (self.stunde(), self.jahreszeit() == 3, crate::wetter::faellt(self.uhr()));
+        let (h, winter, nass) = (self.stunde(), self.jahreszeit() == 3, self.himmel().faellt(self.uhr()));
         if !nass && self.noch_ein_weilchen(m, p) {
             return true;
         }
@@ -63,6 +63,9 @@ impl Welt {
         let daheim = m.drin.is_some() || abstand(self.zuhause(m), m.ort) < 14.;
         // As long as the hamlet builds for its first bread, nobody begins in working hours what takes long.
         let eilt = self.rang < crate::wunsch::Rang::Dorf && self.arbeitszeit();
+        if abends && !nass && self.ans_feuer(m, p) {
+            return true;
+        }
         // How much each of them is in favour at this hour, by age and by weather. Old bones like the sun.
         let mut lust = vec![
             (
@@ -354,7 +357,7 @@ impl Welt {
     /// Out to the line in the morning, and in again before the dew, or when the first drops fall.
     pub(crate) fn waesche(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, s)) = self.vom_haus(m, Zeug::Waescheleine) else { return false };
-        let (h, nass) = (self.stunde(), crate::wetter::faellt(self.uhr()));
+        let (h, nass) = (self.stunde(), self.himmel().faellt(self.uhr()));
         let haengt = self.bau(id).is_some_and(|b| b.waesche);
         let dran = self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Waesche(i, _)) if *i == id)));
         let zeit = if haengt { nass || h > 15.5 } else { !nass && (7. ..12.).contains(&h) };
@@ -392,23 +395,21 @@ impl Welt {
     /// Water is always needed, and the well on the market square is as good as the old one.
     fn wasser_holen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some((id, t)) = self.bau(self.heim(m.haushalt)).map(|b| (b.id, b.tuer())) else { return false };
-        let c = self.marktleben(t).filter(|o| abstand(*o, t) < abstand(crate::hof::PLATZ, t)).unwrap_or(crate::hof::PLATZ);
-        let start = self.zufall.unter(8);
-        let mut ring = (0..8).map(|i| {
-            let w = (start + i) as f32 * std::f32::consts::TAU / 8.;
-            [c[0] + 1.53 * w.sin(), c[1] + 1.53 * w.cos()]
-        });
-        let Some(o) = ring.find(|&o| self.frei_fuer(m.id, o)) else { return false };
+        let markt = self.marktleben(t);
+        let mut da: Vec<_> = self.kurbeln().filter(|k| k.brunnen == crate::hof::PLATZ || Some(k.brunnen) == markt).collect();
+        da.sort_by(|a, b| abstand(a.brunnen, t).total_cmp(&abstand(b.brunnen, t)));
+        // One crank, one pair of hands: whoever finds it taken goes on to the other well.
+        let Some(k) = da.into_iter().find(|k| self.an_die_kurbel(k) && self.frei_fuer(m.id, k.stand)) else { return false };
         // The buckets stand at home, and there they go again.
         if m.drin != Some(id) {
             p.extend([Tun::Geh(t), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id))]);
         }
         p.extend([
             Tun::Tu(Haltung::Stehen, 2., Wirkung::Eimer(true)),
-            Tun::Geh(o),
-            Tun::Schau(c),
+            Tun::Geh(k.stand),
+            Tun::Schau(k.sicht),
             Tun::Tu(Haltung::Ablegen, 1.1, Wirkung::Eimer(false)),
-            tu(Haltung::Schoepfen, 11.5),
+            tu(Haltung::Kurbeln, 2. * crate::brunnen::UMLAUF),
             Tun::Tu(Haltung::Heben, 1.1, Wirkung::Eimer(true)),
             Tun::Geh(t),
             Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(id)),

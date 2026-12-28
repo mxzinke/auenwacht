@@ -27,7 +27,7 @@ fn dorf(wort: &str) -> String {
     (s.mauern, s.tuechtig) = (0, true);
     while w.tag() < tag {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 200 == 0 {
+        if w.takt % 200 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }

@@ -12,7 +12,7 @@ fn main() {
         let (start, mut suche) = (w.zeit, spieler::Suche::default());
         while w.zeit - start < 100. * 60. {
             w.schritt();
-            let takt = (w.zeit * 10.) as u64;
+            let takt = w.takt;
             if takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut suche);
             }

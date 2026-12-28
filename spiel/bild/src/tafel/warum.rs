@@ -52,7 +52,7 @@ impl Ankunft {
             Some((gesicht(m), format!("{}: {wort}", h.name), tu))
         };
         let wer = match &halt {
-            Some(Haelt::Dach(v)) => v.iter().filter_map(|&id| kopf(id, "schläft in der Halle")).collect(),
+            Some(Haelt::Dach(v)) => v.iter().filter_map(|&id| kopf(id, if welt.lagerplatz() { "schläft im Zelt" } else { "schläft in der Halle" })).collect(),
             Some(Haelt::Hunger(v)) => v.iter().filter_map(|&id| kopf(id, "hat schon länger Hunger")).collect(),
             Some(Haelt::Groll(id)) => kopf(*id, "schaut am finstersten").into_iter().collect(),
             _ => vec![],
@@ -105,7 +105,7 @@ impl Werk {
                 z.add_child(&self.zahl(&a.wann, 18, false, was));
             }
             Some(Haelt::Dach(_)) => {
-                halt(&mut z, "keindach", "Zuerst braucht jede Familie in der Burghalle ein Haus. Danach können neue Familien zuziehen.");
+                halt(&mut z, "keindach", "Zuerst braucht jede Familie hier ein Haus. Danach können neue Familien zuziehen.");
                 self.koepfe(&mut z, &a.wer, 46.);
             }
             Some(Haelt::Hunger(_)) => {
@@ -309,7 +309,11 @@ pub(super) fn freie(welt: &Welt) -> [usize; 4] {
         let traegt = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Nimm(..) | W::Gib(..) | W::Verkauf(..))));
         let daheim = m.eimer
             || m.plan.iter().any(|t| {
-                matches!(t, Tun::Tu(_, _, W::Eimer(_) | W::Hofwerk(..) | W::Stube(..) | W::Feld(_)) | Tun::Tu(H::Fegen | H::Schoepfen | H::Weben | H::Naehen | H::Schustern, ..))
+                matches!(
+                    t,
+                    Tun::Tu(_, _, W::Eimer(_) | W::Hofwerk(..) | W::Stube(..) | W::Feld(_))
+                        | Tun::Tu(H::Fegen | H::Schoepfen | H::Kurbeln | H::Weben | H::Naehen | H::Schustern, ..)
+                )
             });
         n[if baut {
             1
@@ -341,7 +345,7 @@ mod probe {
         let mut summe = [0; 4];
         while w.zeit < 1.8 * regeln::TAG as f64 {
             w.schritt();
-            if w.arbeitszeit() && (w.zeit * 10.) as u64 % 50 == 0 {
+            if w.arbeitszeit() && w.takt % 50 == 0 {
                 let n = freie(&w);
                 assert_eq!(n.iter().sum::<usize>(), freie_leute(&w).count());
                 (0..4).for_each(|i| summe[i] += n[i]);

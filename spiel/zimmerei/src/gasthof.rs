@@ -244,7 +244,7 @@ fn laube(w: &mut Werk) {
     }
     w.lokal(V(m, HOCH, VORN), X, |w| gelaender(w, lang));
     w.lokal(V(LINKS, HOCH, (WAND + VORN) / 2.), -Z, |w| gelaender(w, VORN - WAND - 0.1));
-    fachwerk::blumenkasten(w, V(feld(2), HOCH + 0.72, VORN + 0.2), 1.2);
+    blumen::blumenkasten(w, V(feld(2), HOCH + 0.72, VORN + 0.2), 1.2, None);
     // Somewhere to sit below, and what the innkeeper pours.
     let p = V(feld(0) + 0.1, PFLASTER, MITTE + 0.05);
     dorf::tisch(w, p, 1.9);

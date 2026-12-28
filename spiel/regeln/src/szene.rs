@@ -234,8 +234,8 @@ impl Welt {
         if self.ohne_vorfaelle
             || !self.vorfall.as_ref().is_none_or(|v| v.stand == crate::vorfall::Stand::Laeuft)
             || self.zeit.round() as u64 % 4 != 0
-            || self.zeit - self.letzter_anlass < STILL
-            || self.zeit - self.letzte_szene < ABSTAND
+            || self.her(self.letzter_anlass) < STILL
+            || self.her(self.letzte_szene) < ABSTAND
             || !zwischen(h, (19.8, 5.9))
             || self.feiert().is_some()
             || self.zeit < 0.7 * crate::TAG as f64
@@ -290,7 +290,7 @@ impl Welt {
         let name = |id: u32| self.wer(id).map_or(String::new(), |m| m.name.clone());
         let namen = z.map_or(name(a), |z| format!("{}|{}", name(a), name(z)));
         let nummer = self.szenennummer();
-        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.zeit + 170., requisiten: nummer });
+        self.szene = Some(Szene { nr, fassung, mensch: a, zweiter: z, bis: self.spaeter(170.), requisiten: nummer });
         let erstes = b.a.iter().find_map(|s| if let Geh(o) | Renn(o) = s { self.wohin(a, z, ort, *o) } else { None });
         let (platz, hin) = erstes.unwrap_or((ort, crate::hof::PLATZ));
         self.auftreten(crate::requisit::szenenbild(nr, fassung), nummer, a, z, platz, hin);

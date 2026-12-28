@@ -49,7 +49,7 @@ impl Welt {
     pub(crate) fn ohne_feuer(&self, h: &Haushalt) -> bool {
         h.glut <= 0. && self.holz_im_haus(h.id) == 0 && !self.gibt_es(h.id, &[Kohle, Brennholz])
     }
-    /// A house where it freezes or where nobody can get up, and what lies in store for it: the player may send somebody.
+    /// A house where it freezes or where nobody can get up, and what lies in store for it: somebody will go there.
     pub fn zu_helfen(&self) -> Option<u32> {
         let mut v: Vec<&Haushalt> = self.haushalte.iter().filter(|h| (h.kalt > 0.3 || h.hunger >= 1. || self.liegt_danieder(h.id)) && !self.mangel(h).is_empty()).collect();
         v.sort_by(|a, b| b.hunger.max(b.kalt).total_cmp(&a.hunger.max(a.kalt)));
@@ -81,9 +81,8 @@ impl Welt {
             .haushalte
             .iter()
             .filter(|h| {
-                let arg = h.hunger.max(h.kalt);
                 // By night only where it is a matter of life and death.
-                if nachts { h.kalt >= 3. && h.glut <= 0. } else { arg >= 1. || self.liegt_danieder(h.id) }
+                if nachts { h.kalt >= 3. && h.glut <= 0. } else { h.kalt > 0.3 || h.hunger >= 1. || self.liegt_danieder(h.id) }
             })
             .map(|h| (h.hunger.max(h.kalt), h.id))
             .collect();

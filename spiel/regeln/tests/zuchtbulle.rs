@@ -23,7 +23,8 @@ fn flecken() -> Welt {
     w
 }
 fn bis(w: &mut Welt, stunden: f32, mut fertig: impl FnMut(&mut Welt) -> bool) -> bool {
-    for _ in 0..(stunden / 24. * TAG * 10.) as usize {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    while w.zeit < ende {
         w.schritt();
         if fertig(w) {
             return true;
@@ -85,7 +86,8 @@ fn er_geht_spazieren_und_wird_geholt() {
     );
     assert!(weit > 12., "nur {weit} m weit");
     assert!(strick, "keiner hat ihn geholt");
-    assert!(w.bau(weide).unwrap().drin(bulle(&w).gang.ort, 0.5));
+    // Let off the rope in the gate, the last step is his own.
+    assert!(bis(&mut w, 0.5, |w| w.bau(weide).unwrap().drin(bulle(w).gang.ort, 0.)), "bleibt draußen: {:?}", bulle(&w).gang.ort);
 }
 #[test]
 fn kaelber_kommen_wachsen_und_bringen_taler() {
