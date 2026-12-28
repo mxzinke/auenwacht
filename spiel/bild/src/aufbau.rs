@@ -428,7 +428,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     // Those who mean to come tonight have only a fire and two logs, and that is where they sit with the loot.
     let unterwegs = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && welt.rastbar(b.start)).map(|b| (b.start, true));
     for (o, brennt) in bande.map(|b| (b.0, true)).into_iter().chain(unterwegs).chain(welt.reste.iter().filter(|r| r.zelte == 0).map(|r| (r.ort, false))) {
-        let id = 12 << 40 | ((o[0] + 128.) * 8.) as u64 * 16384 | (((o[1] + 128.) * 8.) as u64) << 2;
+        let id = 12 << 40 | o.iter().fold(0, |n, v| n << 14 | ((v + 1024.) * 8.) as u64) << 2;
         her(id | if brennt { 0 } else { 3 }, Was::Zier(if brennt { Zier::Lagerfeuer } else { Zier::Asche }), 0, o, 0., 6., 1.);
         for (k, (w, p)) in staemme(o).into_iter().enumerate() {
             her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
