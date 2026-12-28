@@ -17,7 +17,7 @@ fn getauft(z: &mut Zufall, alter: u8) -> Person {
         (_, true) => Wer::Mann,
         _ => Wer::Frau,
     };
-    Person { name: name.into(), wer, gesicht: z.unter(crate::leute::koepfe(wer) as usize) as u8, alter, vergeben: None }
+    Person { name: name.into(), wer, gesicht: crate::leben::bildnis(z, wer, name), alter, vergeben: None }
 }
 impl Welt {
     /// On New Year's Day.
@@ -32,8 +32,7 @@ impl Welt {
                 let kind = p.alter < 14;
                 p.alter = p.alter.saturating_add(ALTERN);
                 if kind && p.alter >= 14 {
-                    let mann = NAMEN_M.contains(&p.name.as_str());
-                    p.wer = if mann { Wer::Mann } else { Wer::Frau };
+                    p.wer = crate::leben::ausgewachsen(&p.name);
                     p.gesicht = z.unter(crate::leute::koepfe(p.wer) as usize) as u8;
                 }
             }

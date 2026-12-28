@@ -119,7 +119,7 @@ pub(super) fn geburt(z: &mut Zufall, nr: usize, alle: usize, versatz: usize, str
         } else {
             Wer::Frau
         };
-        Person { name: name.into(), wer, gesicht: z.unter(crate::leute::koepfe(wer) as usize) as u8, alter, vergeben: None }
+        Person { name: name.into(), wer, gesicht: crate::leben::bildnis(z, wer, name), alter, vergeben: None }
     };
     let name = HAEUSER[(versatz + nr * 5) % HAEUSER.len()];
     let frau = z.zahl() < 0.4;

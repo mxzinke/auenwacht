@@ -7,11 +7,10 @@ use crate::wunsch::Rang;
 use crate::{Art::*, Ort, Welt, abstand, kalender::JAHR};
 use serde::{Deserialize, Serialize};
 
+mod bildnis;
+pub(crate) use bildnis::{ausgewachsen, bildnis, kindskoepfe};
+
 const KLEIN: &str = "Klein-";
-/// Which heads go with a child's name. Two of the six wear braids.
-pub(crate) fn kindskoepfe(name: &str) -> &'static [u8] {
-    if NAMEN_M.contains(&name.trim_start_matches(KLEIN)) { &[0, 1, 3, 4] } else { &[2, 5] }
-}
 /// Two years in the village make a child a grown-up, give or take the days before a New Year.
 const KINDHEIT: u32 = 2 * JAHR - 3;
 /// Beds in a house.
@@ -306,7 +305,7 @@ impl Welt {
         v.truncate((alle / 7).clamp(1, 6));
         for (_, id) in v {
             let Some(i) = self.leute.iter().position(|m| m.id == id) else { continue };
-            let wer = if NAMEN_M.contains(&self.leute[i].name.trim_start_matches(KLEIN)) { Wer::Mann } else { Wer::Frau };
+            let wer = ausgewachsen(&self.leute[i].name);
             let gesicht = self.seltenes_gesicht(wer, &erwachsen(self.leute[i].gesicht, wer));
             for m in self.leute.iter_mut().filter(|m| m.hand == Some(id)) {
                 (m.hand, m.gefasst) = (None, false);

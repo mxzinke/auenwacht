@@ -172,6 +172,9 @@ fn im_grossen_land_bittet_ein_echter_nachbar() {
     assert_eq!(w.herr_name(a.herr), format!("{} von {}", h.haus.herr.name, h.name));
     assert!(bis(&mut w, 400., |w| w.vorfall_offen().is_some()), "sein Bote kommt nicht an");
     w = Welt::laden(&w.speichern()).unwrap();
+    let gast = w.wer(w.vorfall_offen().unwrap().mensch).unwrap();
+    let herr = &w.herrschaften.liste[0].haus.herr;
+    assert_eq!((gast.wer, gast.gesicht), (herr.wer, herr.gesicht));
     w.befehl(Befehl::Entscheide(0)).unwrap();
     let (kasse, gunst) = (w.herrschaften.liste[0].buch.taler, w.gunst_von(0, Seite::Wir));
     assert!(bis(&mut w, 6. * TAG as f64, |w| w.herren.auftrag.is_none()), "{:?}", w.herren.auftrag);

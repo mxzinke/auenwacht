@@ -498,3 +498,63 @@ fn rotten_stehen_auch_im_zweikampf_und_lassen_sich_wegschicken() {
     assert!(w.wer(id).unwrap().gegner.is_none());
     assert!(bis(&mut w, 25., |w| im_glied(w, r)));
 }
+
+#[test]
+fn kinderbilder_im_dorf_und_bei_den_nachbarn() {
+    let mut gesehen = [[false; 2]; 3];
+    for saat in 1..=64 {
+        let mut w = land(saat, None);
+        w.familie_hin(5, w.bauten[0].id);
+        w.herrschaften.schaut = Some(plaetze()[0].ort);
+        assert!(bis(&mut w, 3., |w| w.herrschaften.liste[0].dorf.da));
+        let mut pruefe = |name: &str, wer: Wer, gesicht: u8, wo: usize| {
+            let name = name.trim_start_matches("Klein-");
+            let maedchen = welt::NAMEN_F.contains(&name);
+            assert_ne!(maedchen, welt::NAMEN_M.contains(&name));
+            if wer == Wer::Kind {
+                assert_eq!(matches!(gesicht % 6, 2 | 5), maedchen, "Saat {saat}, {name}, {gesicht}");
+                gesehen[wo][maedchen as usize] = true;
+            } else {
+                assert_eq!(wer == Wer::Frau, maedchen, "Saat {saat}, {name}");
+            }
+        };
+        for m in &w.leute {
+            if matches!(m.rolle, Rolle::Dorf | Rolle::Nachbar(_)) {
+                pruefe(&m.name, m.wer, m.gesicht, usize::from(m.rolle != Rolle::Dorf));
+            }
+        }
+        for jahr in 0..=4 {
+            if jahr > 0 {
+                w.zeit = (jahr * kalender::JAHR) as f64 * TAG as f64;
+                w.herren_allein(1);
+            }
+            for h in &w.herrschaften.liste {
+                let haus = &h.haus;
+                for p in haus.kinder.iter().chain(&haus.gatte).chain([&haus.herr]) {
+                    assert_eq!(p.wer == Wer::Kind, p.alter < 14);
+                    pruefe(&p.name, p.wer, p.gesicht, 2);
+                }
+            }
+        }
+    }
+    assert_eq!(gesehen, [[true; 2]; 3]);
+}
+
+#[test]
+fn kinderbilder_alter_spielstaende_behalten_die_variante() {
+    let mut w = land(7, None);
+    w.familie_hin(5, w.bauten[0].id);
+    let kind = w.leute.iter_mut().find(|m| m.wer == Wer::Kind).unwrap();
+    let id = kind.id;
+    (kind.name, kind.gesicht) = ("Klein-Hedwig".into(), 13);
+    let haus = &mut w.herrschaften.liste[0].haus;
+    (haus.herr.wer, haus.herr.alter, haus.herr.name, haus.herr.gesicht) = (Wer::Kind, 10, "Konrad".into(), 5);
+    let w = Welt::laden(&w.speichern()).unwrap();
+    let kopf = w.wer(id).unwrap().gesicht;
+    assert!(matches!(kopf, 14 | 17));
+    let erbe = w.herrschaften.liste[0].haus.herr.gesicht;
+    assert!(matches!(erbe, 0 | 1 | 3 | 4));
+    let w = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(w.wer(id).unwrap().gesicht, kopf);
+    assert_eq!(w.herrschaften.liste[0].haus.herr.gesicht, erbe);
+}

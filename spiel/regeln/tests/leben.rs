@@ -82,6 +82,7 @@ fn erst_die_wiege_dann_das_kind_und_ein_jahr_spaeter_laeuft_es() {
     assert!(v.iter().any(|x| x.1 == Was::Laeuft(name.clone())), "{v:?}");
     let k = w.leute.iter().find(|m| m.name == name && m.haushalt == h).unwrap();
     assert!(k.wer == Wer::Kind && k.haushalt == h);
+    assert_eq!(matches!(k.gesicht % 6, 2 | 5), welt::NAMEN_F.contains(&name.trim_start_matches("Klein-")));
     w.bilanz().unwrap();
 }
 #[test]
@@ -95,6 +96,10 @@ fn am_neujahrsmorgen_sind_kinder_gross_und_lernen_etwas() {
     assert_eq!(sagt, 1, "{v:?}");
     let gross: Vec<u32> = kinder.iter().copied().filter(|&k| w.wer(k).unwrap().wer != Wer::Kind).collect();
     assert!(!gross.is_empty() && gross.len() < kinder.len(), "nicht alle auf einmal: {} von {}", gross.len(), kinder.len());
+    for id in &gross {
+        let m = w.wer(*id).unwrap();
+        assert_eq!(m.wer == Wer::Frau, welt::NAMEN_F.contains(&m.name.trim_start_matches("Klein-")));
+    }
     w.stelle_hin(Art::Holzfaeller, [40., 40.], 0.);
     bis(&mut w, NEUJAHR + 1, 12.);
     assert!(w.bauten.iter().any(|b| b.lehre.is_some_and(|l| gross.contains(&l.0))), "eine Lehrstelle war frei");
