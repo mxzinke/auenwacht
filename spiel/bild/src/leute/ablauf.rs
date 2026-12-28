@@ -65,6 +65,11 @@ impl Figur {
                         ((welt.zeit % c.dauer as f64) as f32 + if welt.drischt_dagegen(m) { c.dauer / 2. } else { 0. }) % c.dauer
                     } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme | Haltung::Kurbeln | Haltung::Laeuten) || clip.ends_with("_entasten") {
                         m.seit % c.dauer
+                    } else if clip.ends_with("_schippen") || clip.ends_with("_graben") {
+                        0.
+                    } else if m.haltung == Haltung::Jaeten {
+                        // Down with empty hands: what is pulled comes later.
+                        c.dauer * if m.id % 2 == 0 { 0.43 } else { 0.93 }
                     } else {
                         (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
                     };
@@ -187,6 +192,7 @@ impl Figur {
                     _ => {}
                 }
                 let was = match laut(m) {
+                    "besen" if self.clip.ends_with("_schippen") => "schippe",
                     "schild" if self.versatz.weise == duell::Weise::Weicht => "vorbei",
                     "schild" if fackel => "schild_feuer",
                     "schild" => m.gegner.and_then(|g| welt.wer(g)).map_or("schild_holz", |g| anprall(welt, g)),

@@ -425,6 +425,7 @@ impl Spiel {
                                 | Setzen
                                 | Saeen
                                 | Sicheln
+                                | Binden
                                 | Fegen
                                 | Stehen
                         )

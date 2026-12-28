@@ -460,6 +460,7 @@ impl Ton {
                 "schieber" => ("oven", 0.3),
                 "kelle" => ("splash", 0.18),
                 "spaten" => ("coal", 0.25),
+                "schippe" => ("coal", 0.18),
                 "eis" => ("stoneCut", 0.4),
                 "plumps" => ("thud", 0.35),
                 "huhn" => ("hen", 0.35),

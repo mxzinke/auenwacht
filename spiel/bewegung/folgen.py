@@ -108,6 +108,7 @@ EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | DIEB_EINMAL | RAMME_EINMAL |
     "kippen",
     "umarmen",
     "fang",
+    "binden",
     "lachen",
     "heben",
     "ablegen",

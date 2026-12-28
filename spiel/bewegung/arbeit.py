@@ -45,6 +45,10 @@ ARBEIT = {
     # On the threshing floor. Two of them strike by turns, half a round apart.
     "dreschen": (1.8, 0, "flegel", "rechts", [1.2]),
     "gabeln": (3.4, 0, "mistgabel", "rechts", [0.8]),
+    # Clearing snow: along the ground, up with it and off to the left.
+    "schippen": (3.2, 0, "schneeschippe", "rechts", [0.55, 1.62]),
+    # The cut corn is set up on its foot, the band goes round it and is pulled tight.
+    "binden": (4.0, 0),
     # Before the workshop: at the upright loom, and on the bench with needle and with last and hammer.
     "weben": (4.4, 0, "", "", [1.0, 3.2]),
     "naehen": (2.6, 0, "nadel", "rechts", [0.5]),
@@ -56,6 +60,9 @@ ARBEIT = {
 # Between the hands on the flail and on the fork, the length of the staff to its strap, and when the straw leaves the tines.
 FLEGEL = 0.24, 1.22
 GABEL = 0.36, 1.92
+SCHIPPE = 0.34, 1.62
+# The sheaf stands so far before the one who ties it. Also in regeln/src/not.rs.
+BINDET = 0.5
 ZANGE = {"schmieden", "gluehen", "halten_zange", "abschrecken"}
 # The grip on the bellows' rope: beside, its middle, before the smith, and how far it goes. Also in bild/src/gewerk.rs.
 ZUG = -0.36, 1.35, 0.28, 0.17
@@ -117,6 +124,19 @@ def gabel(t):
     achse = einheit(vorn - ort)
     quer = einheit(np.cross(achse, Y))
     return ort, np.column_stack((quer, achse, np.cross(quer, achse))), ein, hoch, wurf
+
+
+def schippe(t):
+    """As gabel, but the blade slides over the ground before it comes up."""
+    schub = kurve(t, (0, 0.1), (0.25, 0), (0.95, 1), (1.9, 1), (3.2, 0.1))
+    hoch = kurve(t, (0, 0.06), (0.25, 0), (0.95, 0), (1.55, 1), (1.72, 0.94), (2.5, 0.3), (3.2, 0.06))
+    wurf = kurve(t, (0, 0), (1.15, 0), (1.62, 1), (1.85, 1), (2.7, 0), (3.2, 0))
+    ort = np.array([-0.27 + 0.02 * wurf, 0.72 + 0.1 * hoch, -0.02 + 0.14 * schub])
+    spitze = np.array([0.08 + 0.55 * wurf, 0.02 + 0.44 * hoch, 0.92 + 0.3 * schub - 0.14 * wurf])
+    achse = einheit(spitze - ort)
+    quer = einheit(np.cross(achse, Y))
+    r = np.column_stack((quer, achse, np.cross(quer, achse)))
+    return ort, r @ ry(-0.45 * wurf * weich((t - 1.35) / 0.3)), schub, hoch, wurf
 
 
 def arbeit(f, name, t, u, m, hand):
@@ -493,6 +513,32 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.2 + 0.1 * wurf, 0.4 - 0.12 * hoch)
         hand(-1, *(ort / m), r)
         hand(1, *((ort + GABEL[0] * r[:, 1]) / m), r)
+    elif name == "schippen":
+        ort, r, schub, hoch, wurf = schippe(t)
+        f.stand = (0.17, 0.2)
+        f.becken = (-0.02 + 0.06 * wurf, 0.8 + 0.07 * hoch, -0.02 + 0.13 * schub - 0.05 * hoch)
+        f.rumpf = (0.06 * wurf, 0, 0.9 + 0.1 * schub - 0.46 * hoch, -0.34 + 0.02 * schub + 0.46 * wurf, 0)
+        f.kopf = (0.12 + 0.24 * wurf, 0.3 - 0.06 * hoch)
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + SCHIPPE[0] * r[:, 1]) / m), r)
+    elif name == "binden":
+        # Up on its foot, round it with the band, two pulls, and a pat for the finished sheaf.
+        auf = weich((t - 0.35) / 0.75)
+        um = weich((t - 1.1) / 0.9)
+        zieht = sin(pi * weich((t - 2.0) / 0.55)) ** 2 + sin(pi * weich((t - 2.6) / 0.55)) ** 2
+        los = weich((t - 3.3) / 0.6)
+        f.stand = (0.19, 0.12)
+        f.becken = (0, 0.52 + 0.3 * los, -0.12 + 0.05 * los)
+        f.rumpf = (0, 0.02 * sin(a), 0.86 - 0.14 * auf - 0.14 * zieht - 0.4 * los, 0.05 * sin(2 * a), 0)
+        f.kopf = (0.05 * sin(a), 0.5 - 0.3 * los)
+        for s in (-1, 1):
+            am = np.array([s * 0.17, 0.12 + 0.14 * auf, BINDET - 0.07])
+            herum = np.array([s * (0.13 - 0.09 * um), 0.25, BINDET - 0.02 + 0.16 * sin(pi * um) - 0.13 * um])
+            fest = herum + zieht * np.array([s * 0.13, 0.02, -0.06])
+            ruhe = np.array([s * 0.24, 0.62, 0.24])
+            ziel = am * (1 - weich((t - 0.95) / 0.3)) + fest * weich((t - 0.95) / 0.3)
+            hand(s, *((ziel * (1 - los) + ruhe * los) / m))
+        f.garbe = np.array([0.0, 0.02 + 0.1 * (1 - auf), BINDET + 0.16 * (1 - auf)]), rx(-1.35 * (1 - auf)) @ rz(0.03 * zieht), 0.002 + weich(t / 0.25)
     elif name == "schirren":
         # Both hands at the neck of the ox: one holds, the other pulls the strap tight.
         zieht = 0.5 - 0.5 * cos(2 * a)
@@ -650,6 +696,24 @@ def anbau(b, clip, f, name, t, u):
                 her = weich((flug - 0.6) / 0.7)
                 b.p[38] = liegt * (1 - her) + spitze * her
                 b.r[38] = rx(1.1 * weit * (1 - her))
+    if name == "schippen":
+        from scipy.spatial.transform import Rotation
+
+        r = b.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix()
+        # Gathered on the blade, off it in one lump, and part of the bank beside the way.
+        los = SCHIPPE[1]
+        flug = max(0.0, t - los)
+        b.p[38], b.r[38] = punkt(17) + r @ np.array([0, 1.08, 0.05]), r
+        b.groesse[38] = 0.002 + (0.25 + 0.75 * weich((t - 0.3) / 0.6)) * weich((t - 0.22) / 0.12) * (1 - weich((flug - 0.42) / 0.14))
+        if flug > 0:
+            ort, r0 = schippe(los)[:2]
+            weit = min(flug, 0.46)
+            liegt = ort + r0 @ np.array([0, 1.08, 0.05]) + weit * np.array([2.0, 1.1 - 4.905 * weit, 0.55])
+            her = weich((flug - 0.6) / 0.6)
+            b.p[38] = liegt * (1 - her) + b.p[38] * her
+            b.r[38] = rz(-2.5 * weit * (1 - her)) @ r0 if her < 1 else r
+    if name == "binden":
+        b.p[38], b.r[38], b.groesse[38] = f.garbe
     if name == "hacken":
         b.scheit = f.scheit
     if name == "salzen":
