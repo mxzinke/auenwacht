@@ -108,12 +108,6 @@ impl Spiel {
     }
     /// What cannot wait he says once by himself, not only when asked.
     pub(crate) fn mahnen(&mut self, t: &mut Teile, dt: f32) {
-        // The cock crows, or somebody asks something new: as fast as before.
-        let fragt = self.welt.vorfall_offen().map(|v| v.id);
-        if self.vor_der_nacht.is_some() && (self.welt.arbeitszeit() || fragt.is_some() && fragt != self.nachtfrage) {
-            self.tempo = if self.tempo == 2. { self.vor_der_nacht.unwrap() } else { self.tempo };
-            self.vor_der_nacht = None;
-        }
         self.mahnuhr -= dt;
         if self.mahnuhr > 0. || !self.vogt || self.blatt.is_some() || self.bilder.is_some() {
             return;
@@ -136,11 +130,10 @@ impl Spiel {
                 t.tafel.vogt_sagt = Some((Spruch::Rat, 60.));
             }
         }
-        // One evening, one word about the place and one about the clock. That he only offers to whoever waits.
+        // One evening, one word about the place.
         let abend = self.welt.tag() + (self.welt.stunde() > 12.) as u32;
-        let wartet = r.art.is_some() || matches!(r.tu, Wunsch::Nachttempo) && self.tempo < 2.;
-        if !r.eilt && rat::nachts(&self.welt) && wartet && self.nachtwort.is_none_or(|n| n < (abend, r.art.is_none())) && self.welt.vorfall_offen().is_none() {
-            self.nachtwort = Some((abend, r.art.is_none()));
+        if !r.eilt && rat::nachts(&self.welt) && r.art.is_some() && self.nachtwort.is_none_or(|n| n < abend) && self.welt.vorfall_offen().is_none() {
+            self.nachtwort = Some(abend);
             t.tafel.vogt_sagt = Some((Spruch::Rat, 30.));
         }
         let anlass = if r.eilt { r.warum.1.clone() } else { String::new() };

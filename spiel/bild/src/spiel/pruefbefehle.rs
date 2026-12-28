@@ -195,7 +195,7 @@ impl Spiel {
                 let stunde = (z / h) % 24.;
                 // regen abend: it lasts until after supper.
                 let abend = rest == "abend";
-                regeln::wetter::front((z / h) as f32 + if abend { 3. } else { 0. }) > 0.9
+                self.welt.himmel().front(z / h + if abend { 3. } else { 0. }) > 0.9
                     && regeln::wetter::winter((z / jahr).fract() as f32) == 0.
                     && if abend { 15.5..16.5 } else { 9. ..16. }.contains(&stunde)
             });

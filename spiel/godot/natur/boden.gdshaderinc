@@ -5,7 +5,7 @@ render_mode vertex_lighting,ambient_light_disabled,specular_disabled,diffuse_lam
 #include "res://natur/fuge.gdshaderinc"
 #include "wiese.gdshaderinc"
 #include "res://natur/stand.gdshaderinc"
-// Red: how far inside a path, green: paved, blue: forest, alpha: rock and brooks.
+// Red: how far inside a path, green: contact shade under bushes and stones, blue: forest, alpha: rock and brooks.
 uniform sampler2D wege : repeat_disable, filter_linear;
 uniform sampler2D grund : repeat_disable, filter_linear;
 uniform sampler2D wiese : source_color, filter_linear_mipmap_anisotropic,repeat_enable;
@@ -30,12 +30,18 @@ varying float steil;
 varying vec4 pfad;
 varying vec3 ton;
 varying vec4 g;
+// From a place to its page on the fine maps, the same for the whole tile.
+varying flat vec2 aufschlag;
+#include "res://natur/gelaende.gdshaderinc"
 void vertex(){
+    gelaende(VERTEX,NORMAL,COLOR,CUSTOM0,CUSTOM1,CAMERA_POSITION_WORLD);
+    UV=VERTEX.xz;
     hoehe = VERTEX.y;
     steil=1.-NORMAL.y;
-    vec2 ort=UV/256.+.5;
+    vec2 ort=LANDORT(UV);
+    aufschlag=seite_der_kachel(floor(COLOR.gb*255.+.5));
     // The chord along the path stays darker than the one across it.
-    vec2 x=vec2(1.7/256.,0.);
+    vec2 x=vec2(1.7/landweite,0.);
     float l=textureLod(wege,ort-x,0.).r;
     float r=textureLod(wege,ort+x,0.).r;
     float u=textureLod(wege,ort-x.yx,0.).r;
@@ -54,8 +60,7 @@ float relief(sampler2D bild,vec2 uv,float hier,float weit,float stufe){
     return hier-textureLod(bild,uv+s*weit,stufe).a;
 }
 // The ground map keeps which part of a furrow lies at each of its points. Two neighbours in the same bed tell its direction.
-float furche(vec2 ort,vec2 du,vec2 dv){
-    vec2 q=ort*vec2(textureSize(grund,0));
+float furche(vec2 q,vec2 du,vec2 dv){
     ivec2 i=ivec2(floor(q));
     vec2 d=q-vec2(i)-.5;
     vec4 m=texelFetch(grund,i,0);
@@ -88,9 +93,9 @@ void fragment(){
     // Ragged at two sizes, about -1 to 1.
     float rand=(korn.r-.5)*2.1+(korn.a-.5)*.9+(fleck.g-.5)*1.1;
     float funkeln=0.;
-    vec2 ort=UV/256.+.5;
-    vec4 weg=texture(wege,ort+(fleck.rg-.5)*.0042);
-    vec4 hof=texture(grund,ort);
+    vec2 fein=FEINORT(UV,aufschlag);
+    vec4 weg=texture(wege,LANDORT(UV+(fleck.rg-.5)*1.075));
+    vec4 hof=texture(grund,fein);
     vec4 halme=texture(wiese,UV*.148);
     // Low light rakes over the ground, at night and under clouds hardly anything stands out.
     float streif=mix(.35,1.,tageslicht)*(1.-.55*regen);
@@ -128,7 +133,7 @@ void fragment(){
     float strandweit=mix(mix(.30,1.02,smoothstep(.36,.64,.7*fleck.b+.3*fleck.r)),.48,talton.a);
     float ufer=1.-smoothstep(strandweit-.26,strandweit,hoehe+rand*.15);
     float gehalt=max(ader.x,ader.y);
-    vec4 bau=texture(strassen,ort);
+    vec4 bau=texture(strassen,fein);
     // Most of the valley is meadow and wood. Only elsewhere earth and stones come through.
     vec4 schotter=vec4(0.);
     vec3 sand=vec3(0.);
@@ -238,7 +243,7 @@ void fragment(){
                 vec4 lage=textureGrad(pflasterlage,pu,du*.205,dv*.205);
                 // Each stone lies whole or not at all, so the edge runs ragged into the grass.
                 // More than a stone inside there is nothing to ask.
-                float s=innen>1.05 ? 1. : (texture(strassen,(UV+(lage.rg-.5)*1.084)/256.+.5).r-.5)*5.;
+                float s=innen>1.05 ? 1. : (texture(strassen,FEINORT(UV+(lage.rg-.5)*1.084,aufschlag)).r-.5)*5.;
                 float da=smoothstep(-.02,.05,s-mix(-.34,.20,lage.b));
                 // Where a kerb stands the stones are cut to it: strasse.rs lets the map fall off steeply behind it.
                 da*=smoothstep(-.74,-.64,innen);
@@ -275,7 +280,7 @@ void fragment(){
             // Dark crumbly soil in clear furrows.
             // Clods break the edge of each furrow, every one with a side to the sun.
             float scholle=schotter.a-.5;
-            float damm=clamp(furche(ort,du,dv)+.24*scholle+.20*rand,0.,1.);
+            float damm=clamp(furche(UV*4.+aufschlag,du,dv)+.24*scholle+.20*rand,0.,1.);
             vec3 acker=vec3(.120,.078,.048)*(.50+.86*damm)*(.62+.76*korn.a)*(.86+.3*fleck.g)*(1.+.12*scholle+.62*steinchen);
             c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g*(1.-belegt));
         }
@@ -395,7 +400,7 @@ void fragment(){
     }
     c *= (.93+.14*fleck.r)*(1.-.22*weg.b*(1.-.55*schnee))*wolke;
     // Contact shade under bushes and stones, not in the furrows.
-    c *= 1.-.80*hof.a*(1.-hof.g)*(1.-.62*trampel)*(1.-.6*schnee);
+    c *= 1.-.80*max(hof.a*(1.-hof.g),weg.g*(1.-smoothstep(.0,.10,hof.r)))*(1.-.62*trampel)*(1.-.6*schnee);
     c=geschaut(c,UV);
     ALBEDO = mond(c);
     if (schnee>.5 && tageslicht>.3) {
@@ -411,7 +416,7 @@ void fragment(){
         }
     }
     EMISSION=vec3(.55,.58,.62)*funkeln*wolke;
-    if (tageslicht < 1.) EMISSION+=fensterlicht(texture(lichtkarte,ort).r,mix(c,vec3(c.g)*vec3(1.,.95,.55),schnee));
+    if (tageslicht < 1.) EMISSION+=fensterlicht(texture(lichtkarte,fein).r,mix(c,vec3(c.g)*vec3(1.,.95,.55),schnee));
     // Small puddles stay in the ruts after a shower.
     if (nass*nassstein>.02) {
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
@@ -444,7 +449,7 @@ void fragment(){
             float glanz=smoothstep(.95,.999,dot(spiegel,sonnenlicht));
             // One looks down on them from above: the sky lies on them, broken by the drops, and more of it the flatter one looks.
             vec3 reflex=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.)*(.62+.75*(1.-auge.y))*(1.+.6*regen)+vec3(1.,.74,.35)*glanz*glanz*(1.-TRUEB);
-            reflex=reflex*mix(1.,.45,texture(grund,ort+spiegel.xz*.012).r)+vec3(.30,.34,.36)*tropft*(.12+.88*tageslicht);
+            reflex=reflex*mix(1.,.45,texture(grund,FEINORT(UV+clamp(spiegel.xz*3.07,-.9,.9),aufschlag)).r)+vec3(.30,.34,.36)*tropft*(.12+.88*tageslicht);
             // Lanterns and lit windows lie in them as well.
             if (tageslicht<.99) reflex+=lampenlicht((INV_VIEW_MATRIX*vec4(VERTEX,1.)).xyz,normalize(spiegel+vec3(0.,.4,0.)))*.35;
             EMISSION=EMISSION*(1.-.6*wasser)+wasser*reflex*(.72-.42*weg.b);

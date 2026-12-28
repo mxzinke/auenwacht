@@ -13,7 +13,7 @@ fn winter(saat: u64, hacker: usize, folgt: bool) -> (Option<u32>, usize, usize) 
     let (mut warnung, mut stunden, mut fort, mut h, mut gelesen) = (None, 0, 0, 99, 0);
     while w.tag() < 16 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
             // One comes with the forester's hut by itself: who wants to be cold has to send it away.
             for b in w.bauten.iter().filter(|b| hacker == 0 && b.art == Art::Holzfaeller && !b.abriss).map(|b| b.id).collect::<Vec<_>>() {
@@ -242,7 +242,7 @@ fn der_herbst_sagt_den_strengen_winter_an() {
         }
         if w.tag() == herbst + 6 {
             (holz[0], eis) = (holz[0].max(w.heizbedarf()), eis.max(w.eis.dick));
-            mild = mild.max(wetter::eis(w.zeit, 1.).dick);
+            mild = mild.max(w.himmel().eis(w.zeit, 1.).dick);
         }
         spur = spur.max(w.winter.faehrte.len());
         assert!(w.winter.faehrte.iter().all(|p| w.land.y(*p) > 0.), "Pfoten im See");

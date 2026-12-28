@@ -682,7 +682,8 @@ impl Welt {
         if self.ausguck(m, p) || !self.alarm() && self.ueben(m, p) || self.streife(m, p) {
             return true;
         }
-        let nachts = self.stunde() > 19.5 || self.stunde() < 5.5;
+        let [ab, bis] = crate::streife::NACHTWACHE;
+        let nachts = !(bis..ab).contains(&self.stunde());
         if nachts || (14. ..17.).contains(&self.stunde()) {
             let ziele: Vec<(Ort, Ort)> =
                 self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Lager | Burg | Wohnhaus | Marktplatz | Taverne)).map(|b| (b.ort, b.tuer())).collect();
@@ -889,7 +890,7 @@ impl Welt {
     }
     pub(crate) fn kampf_schritt(&mut self, dt: f32) {
         self.pfeile_fliegen(dt);
-        if (self.zeit * 10.).round() as u64 % 5 == 0 {
+        if self.takt % 5 == 0 {
             self.raub_takt();
             self.zweite_welle(0.5);
         }
@@ -897,7 +898,7 @@ impl Welt {
             self.alarmposten.clear();
             return;
         }
-        if (self.zeit * 10.).round() as u64 % 5 == 0 {
+        if self.takt % 5 == 0 {
             self.alarmieren();
             self.fliehen();
             self.diebe_sehen();

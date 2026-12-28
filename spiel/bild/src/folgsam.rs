@@ -200,7 +200,7 @@ mod probe {
             w.kenner = true;
             let (start, mut buch, mut wann) = (w.zeit, vec![], [None::<f64>; 4]);
             tage(&mut w, 16, false, 15., &mut |z| buch.push(z), &mut |w| {
-                let min = (w.zeit - start) / 60.;
+                let min = w.her(start) / 60.;
                 let da = [w.haushalte.iter().any(|h| h.haus.is_some()), w.rang >= regeln::wunsch::Rang::Hofdorf, w.burgbaustelle().is_some(), !w.lagerplatz()];
                 wann.iter_mut().zip(da).filter(|x| x.1).for_each(|(t, _)| *t = t.or(Some(min)));
             });

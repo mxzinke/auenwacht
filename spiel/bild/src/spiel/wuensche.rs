@@ -346,15 +346,7 @@ impl Spiel {
                     self.wahl = Wahl::Nichts;
                     self.modus = Modus::Schau;
                 }
-                Wunsch::Tempo(v) => (self.tempo, self.vor_der_nacht) = (v, None),
-                Wunsch::Nachttempo => {
-                    self.vor_der_nacht = Some(self.tempo).filter(|v| (1. ..2.).contains(v)).or(Some(1.));
-                    self.tempo = 2.;
-                    self.nachtfrage = self.welt.vorfall_offen().map(|v| v.id);
-                    if let Some(t) = &mut self.teile {
-                        t.tafel.vogt_sagt = None;
-                    }
-                }
+                Wunsch::Tempo(v) => self.tempo = v,
                 Wunsch::Luecke => {
                     if let (Some(o), Some(t)) = (self.welt.luecke(), &mut self.teile) {
                         t.kamera.springe(o[0], o[1]);

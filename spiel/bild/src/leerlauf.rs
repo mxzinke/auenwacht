@@ -39,8 +39,8 @@ fn fragt(w: &Welt) -> Vec<String> {
     // Something new may be built.
     v.push(format!("Neues {}", w.offen));
     // He takes his time to look for a place.
-    let r = if (w.zeit * 10.).round() as u64 % 150 == 0 { rat::rat(w) } else { return v };
-    if !matches!(r.tu, Wunsch::Nachttempo | Wunsch::Rat | Wunsch::Wahl(_)) {
+    let r = if w.takt % 150 == 0 { rat::rat(w) } else { return v };
+    if !matches!(r.tu, Wunsch::Rat | Wunsch::Wahl(_)) {
         v.push(format!("Rat {} {} {:?}", r.warum.1, r.was.1, r.art));
     }
     v
@@ -54,7 +54,7 @@ pub fn spiele(saat: u64, tage: u32, kenner: bool, sag: &mut dyn FnMut(String)) -
     s.tuechtig = true;
     let mut haeuser = w.bauten.len();
     let mut schau = |w: &mut Welt| {
-        let z = (w.zeit * 10.).round() as u64;
+        let z = w.takt;
         if z % 50 != 0 {
             return;
         }
@@ -63,10 +63,10 @@ pub fn spiele(saat: u64, tage: u32, kenner: bool, sag: &mut dyn FnMut(String)) -
         haeuser = w.bauten.len();
         if !neu.is_empty() || selbst {
             let was = if neu.is_empty() { "baut".into() } else { neu.join(", ") };
-            if w.zeit - zuletzt > LANG {
-                luecken.push(Luecke { ab: zuletzt, dauer: w.zeit - zuletzt, danach: was.clone() });
+            if w.her(zuletzt) > LANG {
+                luecken.push(Luecke { ab: zuletzt, dauer: w.her(zuletzt), danach: was.clone() });
             }
-            sag(format!("Tag {} {:04.1} Uhr +{:3.1} min {was}", w.tag() + 1, w.stunde(), (w.zeit - zuletzt) / 60.));
+            sag(format!("Tag {} {:04.1} Uhr +{:3.1} min {was}", w.tag() + 1, w.stunde(), w.her(zuletzt) / 60.));
             zuletzt = w.zeit;
         }
         // Reads it, thinks, answers.

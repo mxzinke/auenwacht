@@ -85,7 +85,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
     while w.tag() < tage {
         w.schritt();
         l.schritte += 1;
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             let denkt = Uhr::neu();
             spieler::regiere(&mut w, &mut s);
             l.spieler += denkt.elapsed();

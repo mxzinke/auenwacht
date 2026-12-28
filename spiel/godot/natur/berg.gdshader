@@ -10,11 +10,14 @@ varying vec3 flanke;
 varying vec3 ton;
 varying vec3 himmelsgabe;
 #include "res://natur/luftlicht.gdshaderinc"
+#include "res://natur/gelaende.gdshaderinc"
 void vertex(){
+    gelaende(VERTEX,NORMAL,COLOR,CUSTOM0,CUSTOM1,CAMERA_POSITION_WORLD);
+    UV=VERTEX.xz;
     himmelsgabe=himmelslicht(NORMAL).rgb;
     ort=VERTEX;
     flanke=NORMAL;
-    ton=wiesenton(UV,textureLod(garten,UV/256.+.5,0.));
+    ton=wiesenton(UV,textureLod(garten,LANDORT(UV),0.));
 }
 void fragment(){
     AO=FUGE;

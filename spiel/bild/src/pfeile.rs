@@ -35,8 +35,11 @@ fn schar(wurzel: &mut Gd<Node3D>, mesh: &Gd<Mesh>, zahl: usize, schatten: Wurf, 
     let mut k = MultiMeshInstance3D::new_alloc();
     k.set_multimesh(&m);
     k.set_cast_shadows_setting(schatten);
-    // They are spread over the whole valley, and one box round all of them is never far away.
-    k.set_custom_aabb(Aabb::new(Vector3::new(-140., -10., -140.), Vector3::new(280., 90., 280.)));
+    // They are spread over the whole land, and how far it is to one box round all of them says nothing in a wide one.
+    let bis = if landschaft::karte::ueberall().size.x > 300. { 0. } else { bis };
+    // No higher than they fly: it is what the shadows are measured by.
+    let ganz = landschaft::karte::ueberall();
+    k.set_custom_aabb(Aabb::new(Vector3::new(ganz.position.x, -10., ganz.position.z), Vector3::new(ganz.size.x, 90., ganz.size.z)));
     sicht(&k, 0., bis);
     wurzel.add_child(&k);
     m

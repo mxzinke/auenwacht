@@ -328,6 +328,9 @@ pub struct Welt {
     #[serde(default)]
     pub kennung: u64,
     pub zeit: f64,
+    /// Steps made so far. Legs and hands go by them, the calendar goes by `zeit`, which hurries at night: see `uhrgang`.
+    #[serde(default)]
+    pub takt: u64,
     pub zufall: Zufall,
     pub land: Land,
     pub adern: Vec<Ader>,
@@ -657,10 +660,32 @@ pub struct Geschichte {
     #[serde(default)]
     pub gaben: u32,
 }
-/// Hours of sunrise and sunset at this point of the year, from nought to one.
+/// Hours of sunrise and sunset at this point of the year, from nought to one. Supper falls into the last light.
 pub fn sonne_am(gang: f32) -> (f32, f32) {
     let s = ((gang - 0.125) * std::f32::consts::TAU).sin();
-    (5.9 - s, 18.6 + s)
+    (5.4 - s, 19.8 + s)
+}
+/// Seconds in front of the screen from sunset to sunrise, in every season. The rest of the eighteen minutes is daylight.
+pub const NACHT: f64 = 120.;
+/// How many seconds the calendar goes on in one second of steps: faster than the legs by night, slower by day.
+pub fn gang_um(zeit: f64) -> f64 {
+    let (auf, ab) = sonne_am(jahresgang_um(zeit));
+    let h = stunde_um(zeit);
+    let dunkel = (24. - ab + auf) as f64 / 24.;
+    let tag = TAG as f64;
+    if h < auf || h > ab { dunkel * tag / NACHT } else { (1. - dunkel) * tag / (tag - NACHT) }
+}
+/// The same moment counted in seconds of steps. Whole days are equally long either way.
+fn echt_um(zeit: f64) -> f64 {
+    let (auf, ab) = sonne_am(jahresgang_um(zeit));
+    let (auf, ab, h) = (auf as f64, ab as f64, (zeit / TAG as f64).fract() * 24.);
+    let (nachts, tags) = (NACHT / (24. - ab + auf), (TAG as f64 - NACHT) / (ab - auf));
+    (zeit / TAG as f64).floor() * TAG as f64 + h.min(auf) * nachts + (h.min(ab) - auf).max(0.) * tags + (h - ab).max(0.) * nachts
+}
+/// The time by the calendar so many seconds of steps after this one, or before it.
+pub fn verschoben(zeit: f64, sekunden: f64) -> f64 {
+    let n = sekunden.abs().ceil().max(1.);
+    (0..n as u32).fold(zeit, |z, _| z + sekunden / n * gang_um(z))
 }
 /// The hour of the day at this time.
 pub fn stunde_um(zeit: f64) -> f32 {
@@ -675,6 +700,29 @@ impl Welt {
     /// The clock of sun, weather and calendar. Behind the title it stands, while everybody goes on with what they do.
     pub fn uhr(&self) -> f64 {
         self.steht.unwrap_or(self.zeit)
+    }
+    /// How fast the calendar goes just now. A night in which something happens takes as long as that needs: robbers have to walk
+    /// here, and a feast is danced to its end.
+    pub fn uhrgang(&self) -> f64 {
+        let g = gang_um(self.zeit);
+        if g > 1. && self.wach() { 1. } else { g }
+    }
+    /// Seconds of steps since then. Whatever measures patience asks here: the player's does not hurry with the moon.
+    pub fn her(&self, seit: f64) -> f64 {
+        echt_um(self.zeit) - echt_um(seit)
+    }
+    /// The time by the calendar in so many seconds of steps.
+    pub(crate) fn spaeter(&self, sekunden: f64) -> f64 {
+        verschoben(self.zeit, sekunden)
+    }
+    /// Something goes on in the dark that nobody should miss.
+    pub fn wach(&self) -> bool {
+        // They dance, and afterwards carry everything home: until one in the night, what lies about then waits for the morning.
+        self.fest > 0.
+            || !(1. ..12.).contains(&self.stunde()) && self.feier.as_ref().is_some_and(|f| f.raeumt)
+            || self.alarm()
+            || self.banden.iter().any(|b| b.lager.is_none() && b.herr.is_none() && (!b.rast || b.gemeldet))
+            || self.vorfall.as_ref().is_some_and(|v| v.was.nachts())
     }
     pub fn tag(&self) -> u32 {
         (self.uhr() / TAG as f64) as u32
@@ -693,7 +741,7 @@ impl Welt {
     pub fn jahresgang(&self) -> f32 {
         jahresgang_um(self.uhr())
     }
-    /// Hours of sunrise and sunset: six to ten minutes of night.
+    /// Hours of sunrise and sunset.
     pub fn sonne(&self) -> (f32, f32) {
         sonne_am(self.jahresgang())
     }
@@ -702,10 +750,15 @@ impl Welt {
         let h = self.stunde();
         h < auf || h > ab
     }
-    pub fn arbeitszeit(&self) -> bool {
+    /// From when to when they work. The evening light is their own, and in winter they stop an hour earlier.
+    pub fn werkstunden(&self) -> (f32, f32) {
         let (auf, ab) = self.sonne();
+        (auf.max(5.6) + 0.35, (ab - 1.4).min(18.4))
+    }
+    pub fn arbeitszeit(&self) -> bool {
+        let (ab, bis) = self.werkstunden();
         let h = self.stunde();
-        h > auf.max(5.6) + 0.35 && h < ab.min(18.6) - 0.2
+        h > ab && h < bis
     }
     pub fn markttag(&self) -> bool {
         self.ist_markttag(self.tag())

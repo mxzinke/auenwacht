@@ -139,8 +139,6 @@ pub enum Wunsch {
     Buch(crate::hausbuchtexte::Seite),
     BuchZurueck,
     Tempo(f32),
-    /// Twice as fast until the morning, then as before.
-    Nachttempo,
     Hin(Ort),
     /// There as well, but the panel stays.
     Zeig(Ort),

@@ -94,6 +94,18 @@ lampenkarte={
 "type": "sampler2D",
 "value": ""
 }
+seitentafel={
+"type": "sampler2D",
+"value": ""
+}
+landweite={
+"type": "float",
+"value": 256.0
+}
+seitenmass={
+"type": "vec2",
+"value": Vector2(0, 0)
+}
 lampenzahl={
 "type": "float",
 "value": 0.0

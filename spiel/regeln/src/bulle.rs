@@ -464,7 +464,7 @@ impl Welt {
                     b.lage = Lage::Weide;
                     b.faenger.clear();
                 }
-                if (self.zeit * 10.).round() as u64 % 10 == 0 {
+                if self.takt % 10 == 0 {
                     self.faenger_suchen(b);
                 }
             }
