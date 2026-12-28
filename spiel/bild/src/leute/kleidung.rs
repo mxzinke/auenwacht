@@ -9,6 +9,8 @@ pub(super) struct Tracht {
     pub(super) kleid: &'static str,
     /// The people of which lord.
     pub(super) herr: Option<regeln::herren::Herr>,
+    /// Their coats are in the first cloth of his arms, see zimmerei/src/heraldik.rs.
+    pub(super) rock: Option<u8>,
     pub(super) winter: bool,
     /// The cape over the head while it pours.
     pub(super) regen: bool,
@@ -50,6 +52,8 @@ pub(super) fn herrenkleid(welt: &Welt, m: &Mensch) -> &'static str {
 }
 /// Blue in the painting; red, violet or green for the people of a lord.
 pub(super) const HERRENFARBE: [[f32; 3]; 3] = [[5.2, 0.24, 0.09], [2.6, 0.24, 0.62], [0.55, 0.62, 0.11]];
+/// The blue of the guard as it is painted, linear.
+const WACHBLAU: [f32; 3] = [0.07, 0.12, 0.19];
 /// Clothes that are being put on, a layer in every picture, and the old ones that are still to be seen until then.
 pub(super) struct Umkleide {
     pub(super) tracht: Tracht,
@@ -227,6 +231,19 @@ impl Leute {
         if let Some(h) = t.herr.filter(|_| wehrkleid(t.kleid)) {
             return Some((name, [Vector3::from_array(HERRENFARBE[h as usize]), Vector3::new(0.7, 0.62, 0.55)]));
         }
+        if let Some(tuch) = t.rock {
+            // One lord, one dyer, but no two coats are equally old: some have faded, some are nearly new.
+            let wurf = |k: u32| (m.id.wrapping_mul(2654435761) ^ k.wrapping_mul(0x9e37_79b9)).wrapping_mul(0x85eb_ca6b) >> 16;
+            let (hell, matt) = (0.82 + (wurf(5) % 100) as f32 * 0.0034, (wurf(6) % 100) as f32 * 0.0022);
+            let c = zimmerei::heraldik::rock(tuch);
+            let grau = 0.3 * c[0] + 0.5 * c[1] + 0.2 * c[2];
+            let c = c.map(|x| (x + (grau - x) * matt) * hell);
+            let [oben, unten] = self.buch.farben.get(&name).copied().unwrap_or([WACHBLAU, [0.2, 0.15, 0.1]]);
+            const HOSE: [[f32; 3]; 5] = [[0.2, 0.14, 0.09], [0.25, 0.21, 0.15], [0.11, 0.08, 0.05], [0.15, 0.13, 0.11], [0.32, 0.26, 0.17]];
+            let h = HOSE[wurf(7) as usize % HOSE.len()];
+            let zu = |neu: [f32; 3], alt: [f32; 3]| Vector3::from_array([0, 1, 2].map(|i| neu[i] / alt[i].max(0.004)));
+            return Some((name, [zu(c, oben), if wehrkleid(t.kleid) { Vector3::new(0.7, 0.62, 0.55) } else { zu(h, unten) }]));
+        }
         let meister = regeln::meister::kopf(m.gesicht).filter(|_| m.rolle == Rolle::Fremder);
         if m.rolle != Rolle::Dorf && meister.is_none() {
             return None;
@@ -341,6 +358,9 @@ impl Leute {
             Rolle::Fremder => fremde::fremd(m).kleid,
             Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) => "wache",
             Rolle::Dorf if welt.geruestet(m) => "ruestung",
+            // Called up with a weapon of their own, ours and theirs.
+            Rolle::Dorf | Rolle::Nachbar(_) if m.waffe => "wache",
+            Rolle::Nachbar(_) => "",
             Rolle::Dorf if m.wer == Wer::Kind => "",
             Rolle::Dorf => match m.arbeit.and_then(|a| welt.bau(a)).map(|b| b.art) {
                 Some(Art::Wachturm) => "wache",
@@ -383,6 +403,7 @@ impl Leute {
             wer: m.wer,
             kind: if welt.traegt_kind(m) { 1 + (m.haushalt % 4) as u8 } else { 0 },
             herr: welt.herr_von(m),
+            rock: self.probe_rock,
             kleid,
             regen: regen && !winter,
             winter: winter && !hemd,

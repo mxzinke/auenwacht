@@ -329,6 +329,8 @@ impl Tafel {
                 .hash(h)
         });
         let w = self.werk.clone();
+        let gegend = Gegend::von(&welt.land);
+        self.gegend = gegend;
         let (rahmen, streiter) = (&mut self.rahmen, &mut self.streiter);
         self.karte.setze(st, || {
             let mut z = w.zeile(5);
@@ -374,8 +376,8 @@ impl Tafel {
                     .try_cast::<InputEventMouseButton>()
                     .map_or_else(|e| e.try_cast::<InputEventMouse>().is_ok_and(|m| m.get_button_mask().is_set(godot::global::MouseButtonMask::LEFT)), links);
                 if let (true, Ok(e)) = (gedrueckt, e.try_cast::<InputEventMouse>()) {
-                    let p = e.get_position() / KARTE - Vector2::new(0.5, 0.5);
-                    post.borrow_mut().push(Wunsch::Schwenk([p.x * 256., p.y * 256.]));
+                    let p = e.get_position() / KARTE;
+                    post.borrow_mut().push(Wunsch::Schwenk(gegend.im_land([p.x, p.y])));
                 }
             });
             r.add_child(&b);
@@ -387,6 +389,7 @@ impl Tafel {
     /// where the fires burn at which our things lie.
     pub fn streiter(&mut self, welt: &Welt) {
         let Some(k) = &mut self.streiter else { return };
+        let gegend = self.gegend;
         let puls = 0.5 + 0.5 * (Time::singleton().get_ticks_msec() as f32 * 0.005).sin();
         let mut wer: Vec<(Ort, Punkt)> = vec![];
         // Also whoever is already making off again: one wants to see that he goes.
@@ -440,7 +443,7 @@ impl Tafel {
             p.set_visible(true);
             p.set_size(Vector2::splat(gross));
             // Whoever comes over the rim of the map is seen at its rim.
-            let q = Vector2::new(o[0] / 256. + 0.5, o[1] / 256. + 0.5) * KARTE;
+            let q = Vector2::from_array(gegend.auf_der_karte(o)) * KARTE;
             p.set_position(Vector2::new(q.x.clamp(6., KARTE - 6.), q.y.clamp(6., KARTE - 6.)) - Vector2::splat(gross * 0.5));
         }
     }

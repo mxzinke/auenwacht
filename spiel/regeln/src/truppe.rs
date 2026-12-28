@@ -3,7 +3,7 @@ use crate::bauen::Art::*;
 use crate::kampf::{HIEB, SCHNEID, TREFFER};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
 use crate::welt::{Stelle, Was};
-use crate::{Land, Ort, Ware::*, Welt, abstand};
+use crate::{Ort, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -48,7 +48,7 @@ impl Welt {
     }
     /// Has a spear, or fights with whatever comes to hand.
     pub fn bewaffnet(&self, m: &Mensch) -> bool {
-        self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
+        m.waffe || self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
     }
     /// Helmet and mail: what lies in the rack beyond the spears.
     pub fn geruestet(&self, m: &Mensch) -> bool {
@@ -96,12 +96,13 @@ impl Welt {
             return;
         }
         let m = &self.leute[i];
-        if m.rolle != Rolle::Dorf && !self.ist_freund(m) || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
+        let nachbar = if let Rolle::Nachbar(h) = m.rolle { Some(h) } else { None };
+        if m.rolle != Rolle::Dorf && nachbar.is_none() && !self.ist_freund(m) || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
             return;
         }
         let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());
         // One who only stands by his comrade does not close the way.
-        if self.feinde().filter(|f| Some(f.id) != gegner && f.gegner.is_none() && abstand(f.ort, ort) < 2.6).count() > 1 {
+        if self.gegner_fuer(m).filter(|f| Some(f.id) != gegner && f.gegner.is_none() && abstand(f.ort, ort) < 2.6).count() > 1 {
             return;
         }
         if let Some(g) = self.leute[i].gegner.take()
@@ -115,11 +116,14 @@ impl Welt {
         self.verwerfen(&mut m);
         (m.wund, m.loest, m.ziel, m.posten, m.miliz) = (BETT, 6., None, None, 0);
         (m.haltung, m.schlag) = (Haltung::Stehen, 0.);
-        let heim = self.heim(m.haushalt);
-        if let Some(b) = self.bau(heim) {
-            m.plan.extend([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim))]);
+        let burg = nachbar.and_then(|h| self.herrschaft(h)).and_then(|h| h.dorf.bauten.first());
+        if let Some(b) = burg.or_else(|| self.bau(self.heim(m.haushalt))) {
+            m.plan.extend([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id))]);
         }
         self.leute[i] = m;
+        if nachbar.is_some() {
+            return;
+        }
         self.melde(Was::Verwundet(name), ort);
     }
     /// Wounds close with the hours, in bed faster than on the feet.
@@ -279,7 +283,7 @@ impl Welt {
         let (s, c) = liegt.blick.sin_cos();
         let neben = |quer: f32, hin: f32| [liegt.ursprung[0] + quer * c - hin * s, liegt.ursprung[1] - quer * s - hin * c];
         let ort = [[0.95, 0.35], [0.95, 1.], [-1., 0.35], [-1., 1.], [0., -0.8]].map(|[q, h]| neben(q, h)).into_iter().find(|&o| self.karte.gut(o));
-        let ort = ort.or_else(|| self.karte.nah(m.ort).map(Land::ort)).unwrap_or(m.ort);
+        let ort = ort.or_else(|| self.karte.nah_ort(m.ort)).unwrap_or(m.ort);
         self.beutel.push(Beutel { id: self.naechste, ort, taler });
         if m.id % 2 == 0 {
             self.buch.rein[Waffen as usize] += 1;
@@ -296,7 +300,7 @@ impl Welt {
             }
             // Fallen into a bed or against a trunk, it is still within reach from beside it.
             let ringsum = (0..16).map(|k| (0.6 + 0.4 * (k / 8) as f32, k as f32 * std::f32::consts::FRAC_PI_4)).map(|(r, a)| [b.ort[0] + r * a.sin(), b.ort[1] + r * a.cos()]);
-            let nah = || self.karte.nah(b.ort).map(Land::ort).filter(|&o| abstand(o, b.ort) < 6.);
+            let nah = || self.karte.nah_ort(b.ort).filter(|&o| abstand(o, b.ort) < 6.);
             let Some(o) = std::iter::once(b.ort).chain(ringsum).find(|&o| self.karte.ohne_beet(o)).or_else(nah) else { continue };
             p.push_back(Tun::Geh(o));
             p.extend((o != b.ort).then_some(Tun::Schau(b.ort)));

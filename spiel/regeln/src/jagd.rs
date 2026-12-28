@@ -30,7 +30,7 @@ impl Welt {
         let nah = |o: Ort| self.bauten.iter().filter(|b| !b.art.reihe()).map(|b| abstand(b.ort, o)).fold(f32::MAX, f32::min);
         if let Some((_, _, _, tuer, _)) = self.diebesgut(&|_| true) {
             let hin = self.karte.von_hier(von);
-            let da = |o: Ort| crate::Land::feld(o).is_some_and(|f| hin[f]) && self.karte.frei(o) && !self.drinnen(o) && (27. ..31.).contains(&nah(o));
+            let da = |o: Ort| self.land.feld(o).is_some_and(|f| hin[f]) && self.karte.frei(o) && !self.drinnen(o) && (27. ..31.).contains(&nah(o));
             // Out of the trees if there are any, not out of a meadow.
             let gebuesch = |o: Ort| self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && b.wuchs > 0.4 && abstand(b.ort, o) < 8.).count() >= 3;
             let ring = || {
@@ -190,6 +190,8 @@ impl Welt {
                 && x.fuhre == crate::leute::Fuhre::Hand
                 && matches!(x.haltung, Haltung::Gehen | Haltung::Stehen | Haltung::Reden)
                 && !self.ist_wache(x)
+                // Somebody is waiting for this one.
+                && !Self::beauftragt(x)
                 && abstand(x.ort, dieb) < 8.
                 && self.sicht(x.ort, dieb)
         };

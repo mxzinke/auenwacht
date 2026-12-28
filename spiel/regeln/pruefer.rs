@@ -15,6 +15,7 @@ fn was(m: &Mensch) -> String {
         Rolle::Haendler(_) => "Händler ",
         Rolle::Raeuber(_) => "Räuber ",
         Rolle::Fremder => "Fremder ",
+        Rolle::Nachbar(_) => "Nachbar ",
     };
     format!("{r}{f}{:?}", m.haltung)
 }

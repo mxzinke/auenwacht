@@ -221,7 +221,8 @@ fn der_haendler_bringt_bestelltes_brennholz() {
     fuelle(&mut w, Ware::Kohl, 80);
     let (tag, _) = w.bringt_wann(Ware::Brennholz).expect("nobody brings any");
     assert!(tag <= w.tag() + 4);
-    w.befehl(Befehl::Bestelle(Ware::Brennholz, 40)).unwrap();
+    w.steuer.von_hand = true;
+    w.bestellt[Ware::Brennholz as usize] = 40;
     let vorher = w.buch.rein[Ware::Brennholz as usize];
     let lang = 24. * (tag - w.tag() + 1) as f32;
     stunden(&mut w, lang, |_| {});
@@ -234,8 +235,9 @@ fn der_haendler_bringt_bestelltes_brennholz() {
 fn erst_das_essen_dann_das_holz() {
     let (mut w, _) = winter(7);
     w.taler = 30;
-    w.befehl(Befehl::Bestelle(Ware::Brennholz, 40)).unwrap();
-    w.befehl(Befehl::Bestelle(Ware::Kohl, 40)).unwrap();
+    w.steuer.von_hand = true;
+    w.bestellt[Ware::Brennholz as usize] = 40;
+    w.bestellt[Ware::Kohl as usize] = 40;
     let holz = w.buch.rein[Ware::Brennholz as usize];
     let kohl = w.buch.rein[Ware::Kohl as usize];
     let ende = w.zeit + 5. * TAG as f64;
@@ -273,7 +275,7 @@ fn ohne_ein_wort_vom_herrn_packt_einer_nach_dem_andern() {
     }
     assert!(w.verlassen() && w.tag() == 21, "schon am Tag {}", w.tag());
     let mut da = w.clone();
-    da.befehl(Befehl::Billig(Ware::Bier, true)).unwrap();
+    da.befehl(Befehl::Steuersatz(9)).unwrap();
     for _ in 0..(20. * TAG) as u32 {
         w.schritt();
         da.schritt();

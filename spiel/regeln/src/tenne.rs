@@ -136,7 +136,7 @@ impl Welt {
     /// The next thing to do in the yard.
     pub(crate) fn hoftag(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         // On market day whoever is free belongs on the square.
-        if m.wer == Wer::Kind || m.traegt.is_some() || m.arbeit.is_none() && self.markttag() {
+        if m.wer == Wer::Kind || m.traegt.is_some() || m.arbeit.is_none() && self.fremder_markt() {
             return false;
         }
         let Some(b) = self.eigener_hof(m).cloned() else { return false };
@@ -178,7 +178,7 @@ impl Welt {
     }
     /// Nothing else to do: then the yard is swept, the hay is turned, or the hens get another handful.
     pub(crate) fn hofrunde(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.traegt.is_some() || self.markttag() || self.himmel().faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
+        if m.wer == Wer::Kind || m.traegt.is_some() || self.fremder_markt() || self.himmel().faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
             return false;
         }
         let Some(b) = self.eigener_hof(m) else { return false };
@@ -232,10 +232,10 @@ impl Welt {
         let id = b.id;
         let tu = |h, d, g| Tun::Tu(h, d, Wirkung::Hofwerk(id, g));
         let mitte = s.welt(MITTE);
-        if self.hofwerkt(id, &[Drisch]).is_some() {
-            // Two make the beat.
+        if let Some(x) = self.hofwerkt(id, &[Drisch]) {
+            // Two make the beat. While the first is still on the way there is nothing to wait for.
             let o = s.welt(DRESCHER[1]);
-            if self.hofwerkt(id, &[Dazu]).is_some() || !self.karte.frei(o) || !self.frei_fuer(m.id, o) {
+            if abstand(x.ort, mitte) > 6. || self.hofwerkt(id, &[Dazu]).is_some() || !self.karte.frei(o) || !self.frei_fuer(m.id, o) {
                 return false;
             }
             p.extend([Tun::Geh(o), Tun::Schau(mitte), tu(Haltung::Stehen, 1., Dazu)]);

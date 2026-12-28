@@ -70,7 +70,7 @@ fn der_finsterste_steht_fuer_den_groll() {
     assert_eq!(w.zuzug_haelt(), Some(Haelt::Groll(w.haushalte[1].id)));
 }
 #[test]
-fn ein_volles_tal_erholt_sich_bis_zum_naechsten_markt() {
+fn ein_volles_tal_erholt_sich_mit_der_zeit() {
     let mut w = dorf();
     w.rang = Rang::Marktflecken;
     w.absatz[Ware::Bretter as usize] = 2. * markt::SATT;

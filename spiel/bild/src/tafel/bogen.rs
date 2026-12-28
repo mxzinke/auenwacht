@@ -242,7 +242,7 @@ fn markt(w: &Werk, welt: &Welt, ort: &mut Gd<VBoxContainer>, staende: &mut Vec<S
     if welt.haendler.is_empty() {
         // Nobody here: who comes next, and what he shall bring.
         let heute = welt.tag() + (welt.stunde() >= 7.) as u32;
-        for tag in (heute..heute + 9).filter(|t| t % 4 == 3) {
+        for tag in heute..heute + 2 * regeln::markt::SPANNE {
             for g in welt.gaeste(tag) {
                 if gaeste.len() < 3 && gaeste.iter().all(|x| x.0 != g) {
                     gaeste.push((g, tag - welt.tag()));

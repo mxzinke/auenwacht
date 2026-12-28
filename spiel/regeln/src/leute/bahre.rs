@@ -29,9 +29,9 @@ impl Welt {
     pub(crate) fn fall(&self, m: &Mensch) -> Bahre {
         let mut o = m.drin.and_then(|id| self.bau(id)).map_or(m.ort, |b| b.tuer());
         if !self.karte.frei(o)
-            && let Some(f) = self.karte.nah(o)
+            && let Some(f) = self.karte.nah_ort(o)
         {
-            o = crate::Land::ort(f)
+            o = f
         }
         // Head to toe on the grass, never where somebody lies already.
         let kopf = |o: Ort, w: f32| [o[0] - w.sin() * LAENGE, o[1] - w.cos() * LAENGE];

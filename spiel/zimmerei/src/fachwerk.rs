@@ -287,7 +287,7 @@ pub fn steintuer(w: &mut Werk, p: V, r: f32, h: f32) {
 pub fn tuerfluegel(breit: f32, hoch: f32) -> [Vec<Netz>; 2] {
     let r = breit * 0.5 - 0.09;
     let h = hoch - r - 0.1;
-    let neu = || Werk { netze: vec![], nah: true, los: Los(17), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+    let neu = || Werk::neu(true, Los(17));
     let (mut loch, mut blatt) = (neu(), neu());
     let n = 16;
     let mut ecken = vec![V(-r, 0., 0.), V(r, 0., 0.)];
@@ -458,7 +458,7 @@ pub fn bretterwand(w: &mut Werk, a: f32, k: f32, vor: f32, pfosten: &[f32]) -> O
         }
     });
     let p = |x: f32, y: f32, d: f32| V(x, y, vor + d);
-    let hinten = if w.nah { EICHE * 0.45 } else { GIEBEL };
+    let hinten = if w.nah { EICHE * 0.45 } else { w.farben.giebel };
     let d = if w.nah { 0.078 } else { 0.1 };
     for r in [-1., 1.] {
         let mut halb = [p(0., spitze, d), p(0., h, d), p(basis * r, h, d)];
@@ -475,7 +475,7 @@ pub fn bretterwand(w: &mut Werk, a: f32, k: f32, vor: f32, pfosten: &[f32]) -> O
             let (l, r) = (i as f32 * b + 0.008, (i + 1) as f32 * b - 0.008);
             let oben = |x: f32| spitze - x.abs() * k;
             let u = h - w.los.zw(0.09, 0.13);
-            let c = GIEBEL * w.los.zw(0.76, 1.13);
+            let c = w.farben.giebel * w.los.zw(0.76, 1.13);
             let d = 0.1 + 0.014 * (i.rem_euclid(2)) as f32;
             let m = (l + r) * 0.5;
             let f = 0.665 + 0.03 * (i + n) as f32 / (2 * n) as f32;

@@ -18,22 +18,29 @@ pub enum Zeichen {
     Wappen,
     /// The colour alone, with a strip of linen at the mast.
     Keines,
+    /// The arms of another lord: which layer of the painted cloths, see `heraldik` and bild/src/wappen.rs.
+    Gemalt(u8),
 }
 /// Kinds of the mark in u: 4 apart, the share along the cloth counts in between.
 const MARKE: f32 = 32.;
 const KEINES: f32 = 30.;
 const BEHANG: f32 = 60.;
+/// On a painted cloth v begins a little above ten for the first layer, above twenty for the second.
+fn lage(t: Option<u8>) -> f32 {
+    t.map_or(0., |t| 10. * (t as f32 + 1.) + 1.)
+}
 
 /// Gives the triangle laid last its marks. Cloth is shown at half scale (formen::schicht), they count whole.
-fn marke(w: &mut Werk, art: f32, uv: [[f32; 2]; 3]) {
+fn marke(w: &mut Werk, art: f32, tafel: Option<u8>, uv: [[f32; 2]; 3]) {
     let n = w.netze.iter_mut().find(|n| matches!(n.stoff, Tuch | Pflanze)).unwrap();
     let ende = n.uv.len();
-    n.uv[ende - 3..].copy_from_slice(&uv.map(|[u, v]| [2. * (MARKE + 4. * art + u), 2. * v]));
+    n.uv[ende - 3..].copy_from_slice(&uv.map(|[u, v]| [2. * (MARKE + 4. * art + u), 2. * (v + lage(tafel))]));
 }
 impl Fahne {
     /// `p` is where its upper edge meets the mast.
     pub fn haenge(&self, w: &mut Werk, f: f32, p: V, c: V) {
         let (n, m) = if w.nah { ((self.lang * 8.).ceil() as usize, if self.zeichen == Zeichen::Keines { 2 } else { 5 }) } else { (4, 1) };
+        let tafel = if let Zeichen::Gemalt(t) = self.zeichen { Some(t) } else { None };
         let art = (self.lang * 10.).round().clamp(1., 30.) - 1. + if self.zeichen == Zeichen::Keines { KEINES } else { 0. };
         // Always along x of the whole house, whichever way the tower is turned: the shader finds the mast from there.
         let mast = w.ursprung + w.achse * p.0 + Y * p.1 + w.achse.kreuz(Y) * p.2;
@@ -54,7 +61,7 @@ impl Fahne {
                 for e in [[a, punkt(i, j + 1), b], [a, b, punkt(i + 1, j)]] {
                     for d in [e, [e[2], e[1], e[0]]] {
                         w.flaeche(f, Tuch, c, &d.map(|q| q.0));
-                        marke(w, art, d.map(|q| q.1));
+                        marke(w, art, tafel, d.map(|q| q.1));
                     }
                 }
             }
@@ -70,9 +77,28 @@ pub fn wimpel(w: &mut Werk, p: V, l: f32, c: V) {
 pub fn banner(w: &mut Werk, p: V) {
     Fahne { lang: 2.2, hoch: 1.13, spitz: 0., kerbe: 0.18, zeichen: Zeichen::Wappen }.haenge(w, 0.993, p, OXID);
 }
+/// The same with the arms of another lord.
+pub fn banner_von(w: &mut Werk, p: V, tafel: u8) {
+    Fahne { lang: 2.2, hoch: 1.13, spitz: 0., kerbe: 0.12, zeichen: Zeichen::Gemalt(tafel) }.haenge(w, 0.993, p, LEINEN);
+}
+/// A mast that stands on its own, `hoch` metres, and flies the arms of a lord.
+pub fn mast(w: &mut Werk, hoch: f32, tafel: u8) {
+    w.rund(0.2, Balken, EICHE, -Y * 0.5, Y * hoch, 0.06);
+    if w.nah {
+        w.kranz(0.55, Balken, turm::GOLD * 0.7, Y * hoch, &[(0.05, 0.), (0.09, 0.08), (0., 0.2)], 8);
+    }
+    banner_von(w, Y * (hoch - 0.08), tafel);
+}
 
 /// A long cloth with a swallowtail and a tower on it, hung from a pole on a wall. `p` is the middle of its upper edge, z looks away from the wall.
 pub fn langbanner(w: &mut Werk, p: V, b: f32, h: f32, c: V) {
+    behang(w, p, b, h, c, None);
+}
+/// The same with the arms of another lord.
+pub fn langbanner_von(w: &mut Werk, p: V, b: f32, h: f32, tafel: u8) {
+    behang(w, p, b, h, LEINEN, Some(tafel));
+}
+fn behang(w: &mut Werk, p: V, b: f32, h: f32, c: V, tafel: Option<u8>) {
     let (n, m) = if w.nah { ((h * 6.).ceil() as usize, 4) } else { (2, 2) };
     let art = BEHANG + ((b - 0.5) * 10.).round().clamp(0., 6.);
     let punkt = |i: usize, j: usize| {
@@ -87,7 +113,7 @@ pub fn langbanner(w: &mut Werk, p: V, b: f32, h: f32, c: V) {
             // Straight down the middle of each point, or it would look torn.
             for e in if j % 2 == 0 { [[a, b, d], [b, c2, d]] } else { [[a, b, c2], [a, c2, d]] } {
                 w.flaeche(0.97, Tuch, c, &e.map(|q| q.0));
-                marke(w, art, e.map(|q| q.1));
+                marke(w, art, tafel, e.map(|q| q.1));
             }
         }
     }

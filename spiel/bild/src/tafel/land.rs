@@ -209,7 +209,8 @@ impl Werk {
         let mut r = self.bild(Some(landkarte(welt)), px, "");
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
-        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
+        let gegend = Gegend::von(&welt.land);
+        let zu = move |p: Ort| Vector2::from_array(gegend.auf_der_karte(p)) * px;
         let adern: Vec<_> = welt.adern.iter().enumerate().filter(|(_, a)| a.menge > 0).collect();
         for (i, a) in adern {
             let wie = a.wissen as usize;
@@ -245,8 +246,8 @@ impl Werk {
         r.signals().gui_input().connect(move |e| {
             if let Ok(e) = e.try_cast::<InputEventMouseButton>() {
                 if e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT {
-                    let p = e.get_position() / px - Vector2::new(0.5, 0.5);
-                    post.borrow_mut().push(Wunsch::Hin([p.x * 256., p.y * 256.]));
+                    let p = e.get_position() / px;
+                    post.borrow_mut().push(Wunsch::Hin(gegend.im_land([p.x, p.y])));
                 }
             }
         });
@@ -264,8 +265,11 @@ impl Werk {
     pub(super) fn landzeile(&self, welt: &Welt, n: &mut Nachzug, i: usize) {
         let g = &welt.land.gebiete[i];
         let (px, r) = (n.px, &mut n.karte);
-        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
-        let orte: Vec<Rect2> = welt.adern.iter().filter(|a| a.menge > 0).map(|a| Rect2::new(zu(a.ort) - Vector2::new(18., 18.), Vector2::new(36., 36.))).collect();
+        let gegend = Gegend::von(&welt.land);
+        let zu = move |p: Ort| Vector2::from_array(gegend.auf_der_karte(p)) * px;
+        // What hangs there already: veins, camps and the names before this one.
+        let orte: Vec<Rect2> =
+            r.get_children().iter_shared().filter_map(|k| k.try_cast::<Control>().ok()).map(|k| Rect2::new(k.get_position(), k.get_combined_minimum_size())).collect();
         let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
         b.add_theme_font_size_override("font_size", gross(17));
         for (art, name) in [("normal", "schild"), ("hover", "knopf_hell"), ("pressed", "knopf_gedrueckt")] {
@@ -291,7 +295,7 @@ impl Werk {
             "Noch zu haben"
         });
         r.add_child(&b);
-        // Never on top of a vein, never beyond the edge.
+        // Never on top of any of it, never beyond the edge.
         let gr = b.get_combined_minimum_size();
         let m = zu(g.mitte) - gr / 2.;
         let m = Vector2::new(m.x.clamp(4., px - gr.x - 4.), m.y);

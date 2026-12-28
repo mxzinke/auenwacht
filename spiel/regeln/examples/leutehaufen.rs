@@ -10,7 +10,7 @@ fn main() {
             for _ in 0..(TAG / 24. / SCHRITT) as usize {
                 w.schritt();
             }
-            if w.markttag() && (8. ..18.).contains(&w.stunde()) {
+            if w.fremder_markt() && (8. ..18.).contains(&w.stunde()) {
                 let da = w.leute.iter().filter(|x| x.drin.is_none() && abstand(x.ort, m) < 11.).count();
                 zeile.push(format!("{:.0}h {da}/{}", w.stunde(), w.staende.iter().filter(|s| s.da).count()));
             }

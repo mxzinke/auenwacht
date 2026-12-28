@@ -6,7 +6,8 @@ pub fn baue(w: &mut Werk, bau: &mut Bau, art: Art) {
         Wachturm => turm(w, bau, true),
         Foerster => wald::foerster(w),
         Salzerei => {
-            unterstand(w, 3.86, 4.42, 2.756, Ziegel, ROT);
+            let (s, c) = w.deckung(Ziegel, ROT);
+            unterstand(w, 3.86, 4.42, 2.756, s, c);
             for r in [-1., 1.] {
                 w.pfahl(0.339, V(1.433 * r, 0., -0.651), 2.176, 0.111);
             }
@@ -553,7 +554,7 @@ fn plattform(w: &mut Werk, weit: f32, stein: bool) {
 const SPROSSEN: f32 = 0.2898;
 /// A lookout: a round stone foot, or four legs for the outpost in the wood, an open wooden storey and a bell-cast roof.
 pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
-    use turm::{BLAUHOLZ, DACHROT, ROSTSTEIN, SAND, WERKSTEIN};
+    use turm::{DACHROT, ROSTSTEIN, SAND, WERKSTEIN};
     let o = X * 0.;
     // Corner of the eight-sided platform.
     let weit = 2.55;
@@ -620,7 +621,7 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     let (a, b) = ((weit - 0.14) * (PI / 8.).cos(), (weit - 0.14) * (PI / 8.).sin());
     for i in 0..8 {
         turm::rundum(w, o, TAU * i as f32 / 8., a, |w| {
-            let ton = if stein { BLAUHOLZ } else { HOLZ * 0.8 };
+            let ton = if stein { w.farben.laden } else { HOLZ * 0.8 };
             w.block(0.64, Balken, ton, Y * 7.16, V(b * 1.96, 0.12, 0.2));
             if !w.nah {
                 w.block(0.641, Brett, HOLZ, Y * 6.6 + Z * 0.03, V(b * 1.9, 1.02, 0.07));
@@ -650,7 +651,8 @@ pub fn turm(w: &mut Werk, bau: &mut Bau, stein: bool) {
     }
     let traufe = Y * 8.6;
     let mast = if stein {
-        turm::laterne(w, bau, traufe, 3.12, 3.5, Ziegel, DACHROT)
+        let (s, c) = w.deckung(Ziegel, DACHROT);
+        turm::laterne(w, bau, traufe, 3.12, 3.5, s, c)
     } else {
         turm::kegel(w, traufe, 3.12, 3.2, Schindel, GRAUHOLZ);
         traufe.1 + 3.2

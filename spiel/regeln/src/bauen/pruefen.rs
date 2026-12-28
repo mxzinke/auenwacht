@@ -1,7 +1,6 @@
 //! Where a house may stand.
 use super::Art::*;
 use super::{ANBAUTEN, Art, Bau, Hindernis, Nein, STEGE};
-use crate::land::Land;
 use crate::{Ort, Welt, abstand};
 
 /// Why not, and the spot on the ground it is about.
@@ -43,7 +42,7 @@ impl Welt {
         let h = netz.iter().map(|&p| self.land.y(p));
         let (tief, hoch) = h.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
         let trifft = |p: &Ort| match nein {
-            Nein::Fremd => Land::feld(*p).is_none() || self.land.gebiete[self.land.gebiet(*p)].eigen == (art == Vorposten),
+            Nein::Fremd => self.land.feld(*p).is_none() || self.land.gebiete[self.land.gebiet(*p)].eigen == (art == Vorposten),
             Nein::Wasser => self.land.y(*p) < 0.2 || self.land.im_bach(*p),
             Nein::Fels => self.land.ist_fels(*p),
             // Where it has to be dug away and where it has to be filled up.
@@ -105,7 +104,7 @@ impl Welt {
         };
         let fuss = |p: Ort| -> Result<f32, Stoss> {
             let nein = |n: Nein| Err((n, p));
-            if Land::feld(p).is_none() {
+            if self.land.feld(p).is_none() {
                 return nein(Nein::Fremd);
             }
             if let Some(b) = nahe.iter().find(|b| b.drin(p, ZUSATZ) && !(art.reihe() && b.art.reihe())) {
@@ -311,7 +310,7 @@ impl Welt {
         (0..160).any(|k| {
             let (r, a) = (weit * ((k + 1) as f32 / 160.).sqrt(), k as f32 * 2.399);
             let p = [ort[0] + r * a.sin(), ort[1] + r * a.cos()];
-            Land::feld(p).is_some() && self.land.ist_fels(p) && self.land.gebiete[self.land.gebiet(p)].eigen
+            self.land.feld(p).is_some() && self.land.ist_fels(p) && self.land.gebiete[self.land.gebiet(p)].eigen
         })
     }
     /// Would this find a place beside a house put up here? The same search as `ringsum`, with the house already standing.

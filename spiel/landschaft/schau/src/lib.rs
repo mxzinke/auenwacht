@@ -3,7 +3,7 @@ use godot::{
     prelude::*,
 };
 use landschaft::{Belag, Flaeche, Landschaft};
-use regeln::{Land, Welt};
+use regeln::Welt;
 
 const STUNDEN: [f64; 13] = [5., 6., 7., 9., 12., 15., 17., 18., 18.5, 19., 20., 22., 25.];
 const TAGE: [u32; 4] = [1, 6, 9, 14];
@@ -60,7 +60,7 @@ impl INode3D for Schau {
         let (x, z, weit, dreh, neig) = (zahl(1, 17.), zahl(2, 20.), zahl(3, 39.), zahl(4, -2.5), zahl(5, 0.64));
         let land = &mut welt.land;
         for i in 0..land.pfad.len() {
-            let [u, v] = Land::ort(i);
+            let [u, v] = land.ort(i);
             let d = (u - 13. - 4. * (v * 0.17).cos()).abs();
             let b = (v - 20. + 2. * (u * 0.31).sin()).abs();
             if u.abs() < 38. && v.abs() < 46. {

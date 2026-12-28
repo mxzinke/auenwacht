@@ -2,7 +2,7 @@
 use godot::classes::image::Format;
 use godot::classes::{Image, ImageTexture, RenderingServer};
 use godot::prelude::*;
-use landschaft::karte::weite;
+use landschaft::karte::Gegend;
 use regeln::gebiet::Wissen;
 use regeln::{Ort, Ware, Welt, abstand};
 
@@ -58,13 +58,14 @@ impl Schau {
     }
     fn male(&mut self, welt: &Welt) {
         let land = &welt.land;
-        let (n, s) = (weite(land), punkte(weite(land)));
+        let g = Gegend::von(land);
+        let (n, s) = (g.n, punkte(g.n));
         let je = (n / s) as f32;
-        let ort = |k: usize| [k % s, k / s].map(|v| v as f32 * je - n as f32 / 2. + 0.5);
+        let ort = |k: usize| [0, 1].map(|a| [k % s, k / s][a] as f32 * je + g.ecke[a] + 0.5);
         let trocken: Vec<bool> = (0..s * s).map(|k| !land.nass(ort(k))).collect();
         let mut wald = vec![0f32; s * s];
         for b in land.baeume.iter().filter(|b| b.gefaellt.is_none()) {
-            let [x, z] = b.ort.map(|v| (((v + n as f32 / 2.) / je).max(0.) as usize).min(s - 1));
+            let [x, z] = g.ab_ecke(b.ort).map(|v| ((v / je).max(0.) as usize).min(s - 1));
             // As many as there would be on two metres.
             wald[z * s + x] += 4. / (je * je);
         }

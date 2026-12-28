@@ -182,7 +182,7 @@ fn um_die_hausecke_und_nicht_durch() {
     for (k, ecke) in [[-1., -1.], [1., -1.], [1., 1.], [-1., 1.]].into_iter().enumerate() {
         let mut w = w.clone();
         let ziel = b.welt([-ecke[0] * (x + 2.5), ecke[1] * (z - 2.5)]);
-        let ziel = w.karte.nah(ziel).map(crate::Land::ort).unwrap();
+        let ziel = w.karte.nah_ort(ziel).unwrap();
         w.leute.retain(|m| m.id == 0 || m.id == id);
         let m = w.leute.last_mut().unwrap();
         (m.ort, m.drin, m.rest, m.arbeit) = (b.welt([ecke[0] * (x - 0.3), ecke[1] * (z - 0.6)]), None, 50., None);
@@ -556,7 +556,7 @@ fn zwei_auf_der_wiese(plan: [Plan; 2]) -> (Welt, [usize; 2]) {
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].wer != Wer::Kind).take(2).collect();
     let schlaeft = Tun::Tu(Haltung::Liegen, 999., Wirkung::Nichts);
     w.leute.iter_mut().filter(|x| x.id != 0).for_each(|x| (x.drin, x.plan) = (Some(0), [schlaeft.clone()].into()));
-    let o = w.karte.nah([-70., -4.]).map(crate::Land::ort).unwrap();
+    let o = w.karte.nah_ort([-70., -4.]).unwrap();
     for (k, p) in plan.into_iter().enumerate() {
         let x = &mut w.leute[v[k]];
         (x.ort, x.blick, x.drin, x.plan, x.haltung, x.seit) = ([o[0] + k as f32 * 1.1, o[1]], 0., None, p, Haltung::Stehen, 0.);

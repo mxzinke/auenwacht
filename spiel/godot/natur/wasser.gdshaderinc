@@ -2,6 +2,9 @@
 #include "res://natur/stand.gdshaderinc"
 #include "res://natur/wind.gdshaderinc"
 global uniform vec4 talton;
+global uniform sampler2D strichton : repeat_disable,filter_linear;
+// How brown the water is from the peat around it.
+varying float moor;
 uniform sampler2D wellen : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D feld : repeat_enable, filter_linear_mipmap;
 uniform sampler2D ufer : repeat_disable, filter_linear;
@@ -17,7 +20,10 @@ varying vec3 ort;
 #include "luftlicht.gdshaderinc"
 #include "spiegel.gdshaderinc"
 #include "tropfen.gdshaderinc"
-void vertex(){ort=VERTEX;}
+void vertex(){
+    ort=VERTEX;
+    moor=landweite>300. ? textureLod(strichton,LANDORT(ort.xz),0.).a : talton.a;
+}
 float ferne(vec2 uv,mat4 bild) {
     return -bild[3][2]/(textureLod(tiefen,uv,0.).r+bild[2][2]);
 }
@@ -98,16 +104,16 @@ void fragment() {
     vec3 c=mix(vec3(.034,.150,.132),vec3(.007,.050,.080),smoothstep(.15,2.1,tiefe));
     c*=.90+.26*(b.b-.5)+.20*(a.b-.5);
     // Water that comes out of the peat is brown as tea.
-    c=mix(c,vec3(.040,.030,.013),talton.a*.78);
+    c=mix(c,vec3(.040,.030,.013),moor*.78);
     klar*=mix(vec3(1.),vec3(.40,.68,.76),smoothstep(.15,.6,stark));
-    klar*=mix(vec3(1.),exp(-(dick*.8+unter*.8)*vec3(.35,.75,1.5)),talton.a);
+    klar*=mix(vec3(1.),exp(-(dick*.8+unter*.8)*vec3(.35,.75,1.5)),moor);
     c+=vec3(.045,.060,.058)*strich*tageslicht;
     // Ruffled water shows the sky from every side, it is paler than the smooth.
     c*=.86+.32*boe;
-    c+=vec3(.010,.019,.021)*boe*ruhe*(1.-.7*talton.a)*(.15+.85*tageslicht);
+    c+=vec3(.010,.019,.021)*boe*ruhe*(1.-.7*moor)*(.15+.85*tageslicht);
     c*=1.-.35*schnee;
     // By moonlight it is dark, not blue as ink.
-    c*=mix(mix(vec3(1.25,.66,.36),vec3(.55,.70,1.),talton.a),vec3(1.),tageslicht);
+    c*=mix(mix(vec3(1.25,.66,.36),vec3(.55,.70,1.),moor),vec3(1.),tageslicht);
     float rand=0.;
     vec2 haus=vec2(0.);
     vec3 sicht=reflect(-auge,mix(vec3(0.,1.,0.),n,.30));
@@ -130,7 +136,7 @@ void fragment() {
     float zur=zur_sonne(spiegel,sonnenlicht);
     // Clouds drift over the mirror, ruffled water is paler, black water swallows half of it.
     float wolke=smoothstep(.50,.80,texture(feld,(p+spiegel.xz*30.-windweg*WOLKENZUG)*.0047).b);
-    vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,wolke)*(.86+.40*boe)*(1.-.50*talton.a*tageslicht);
+    vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,wolke)*(.86+.40*boe)*(1.-.50*moor*tageslicht);
     vec3 bild=mix(himmel,vec3(.040,.085,.040)*(.35+.65*tageslicht),rand);
     // What the camera sees anyway stands in the mirror as it is: stage, boats, trunks, roofs.
     vec3 blick=normalize(VERTEX);
@@ -173,7 +179,7 @@ void fragment() {
         schritt*=1.24;
     }
     // A low sun lays the whole sky on the lake, seen from any height.
-    float spiegelt=min(1.,fresnel*(.80+.55*boe)+.52*rand*ruhe*(1.-.45*boe)+(.03+.17*zur*smoothstep(.75,.30,spiegel.y))*abend*tageslicht*(1.-.5*talton.a)*(1.-fresnel));
+    float spiegelt=min(1.,fresnel*(.80+.55*boe)+.52*rand*ruhe*(1.-.45*boe)+(.03+.17*zur*smoothstep(.75,.30,spiegel.y))*abend*tageslicht*(1.-.5*moor)*(1.-fresnel));
     // The low light would dye the water itself like skin: the depth keeps its petrol, and sinks with the sun.
     c*=mix(vec3(1.),vec3(.36,.98,.98),abend*tageslicht);
     c=mix(c,bild,spiegelt);
@@ -213,7 +219,7 @@ void fragment() {
     // Sparkle: sharp on the fine waves, wide under a low sun.
     // Lace, not paint: thin where the hem runs out, and grey at night.
     // On a tarn hardly a wave runs.
-    schaum*=(.42+.30*smoothstep(.45,.75,spitze))*(1.-.88*talton.a);
+    schaum*=(.42+.30*smoothstep(.45,.75,spitze))*(1.-.88*moor);
     float durch=1.-spiegelt;
 #ifdef EIS
     durch*=1.-eis.decke;
@@ -231,7 +237,7 @@ void fragment() {
     vec3 hin=reflect(-auge,fein);
     float strasse=max(0.,dot(normalize(hin.xz+vec2(1e-4)),normalize(sonnenlicht.xz+vec2(1e-4))));
     float hoeher=hin.y-sonnenlicht.y;
-    glanz+=max(abend,1.-tageslicht)*pow(strasse,110.)*exp(-mix(26.,9.,tageslicht)*hoeher*hoeher)*smoothstep(.52,.74,.6*f.b+.4*b.b-mix(.05,0.,tageslicht)-.07*talton.a)*1.1*(1.-.5*talton.a);
+    glanz+=max(abend,1.-tageslicht)*pow(strasse,110.)*exp(-mix(26.,9.,tageslicht)*hoeher*hoeher)*smoothstep(.52,.74,.6*f.b+.4*b.b-mix(.05,0.,tageslicht)-.07*moor)*1.1*(1.-.5*moor);
     vec3 reflex=mix(vec3(.62,.72,.86),mix(vec3(1.,.93,.78),vec3(1.,.56,.20),abend),tageslicht)*glanz*offen*(.22+.78*tageslicht)*(1.-rand*.8)*(1.-TRUEB);
     // Vertex lighting preserves local lamps. Correct the sun term for each wave.
     vec3 licht_grund=grund*klar*durch;
