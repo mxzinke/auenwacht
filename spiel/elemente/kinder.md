@@ -24,7 +24,7 @@ Danach `kopf` und `winter` ansehen. `leute.glb` gehört nicht in den Commit.
 ```
 kopf    | hand   | uhr 1 11 1; trocken; warte 12; tu 127 Stehen 900 -70.8 -4 20; tu 21 Stehen 900 -69.2 -4 20; warte 30; nah 127 1.6 20 .05
 gugel   | hand   | uhr 1 11 1; trocken; warte 12; tu 21 Stehen 900 -69.2 -4 20; warte 30; nah 21 3 150 .1
-spiel   | hand   | uhr 1 11 1; trocken; lauf 20; nah kind 9 25 .4
+spiel   | hand   | uhr 1 11 1; trocken; warte 60; nah kind 9 25 .4
 regen   | hand   | regen; lauf 45; sicht -31 40 200 24 .5
 winter  | hand   | uhr 3 11 2; schneefall; warte 30; nah kind 3 20 .2
 eis     | winter | uhr 3 9.5 3; trocken; lauf 59.1; nah 699 3.2 -60 .12
