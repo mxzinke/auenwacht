@@ -6,6 +6,8 @@ use godot::prelude::*;
 
 /// In the alpha of a tree: no wind, and it never ducks out of the way, see baum.gdshaderinc.
 const STEIF: f32 = 0.95;
+/// And that of a bare bough with its twigs, whatever the kind.
+const AST: f32 = 0.71;
 
 #[derive(Default)]
 pub struct Netz {
@@ -75,7 +77,7 @@ impl Netz {
     /// All from this point on is one bough: it goes with the leaves in the wind, and when the axe takes it off it falls in one piece.
     /// `los`: its number, 0 to 1, `hoch`: where it grows from the trunk.
     pub fn ein_ast(&mut self, punkt: usize, los: f32, hoch: f32) {
-        self.deckung_ab(punkt, 0.71);
+        self.deckung_ab(punkt, AST);
         self.ecken[punkt..].fill(Vector2::new(10. + los, hoch));
     }
     pub fn deckung_ab(&mut self, punkt: usize, a: f32) {
@@ -98,11 +100,15 @@ impl Netz {
     pub fn beginnt_mit(&self, b: &Self) -> bool {
         self.orte.starts_with(&b.orte) && self.farben.starts_with(&b.farben) && self.uv.starts_with(&b.uv) && self.ecken.starts_with(&b.ecken)
     }
-    /// The leaves and boughs as the shader has them, once `nach` lies behind it: where each corner is, and how far it stands out to the side.
+    /// The leaves and the boughs of conifers as the shader has them, once `nach` lies behind it: where each corner is, and how far it stands out
+    /// to the side. Bare boughs do not count, their forks are thinner than a point by then.
     #[cfg(test)]
     pub fn karten(&self, nach: Option<Stelle>) -> Vec<[i32; 5]> {
         let mut aus = vec![];
         for (i, (p, e)) in self.orte.iter().zip(&self.ecken).enumerate().filter(|(_, (_, e))| **e != Vector2::ZERO) {
+            if self.farben[i].a == AST {
+                continue;
+            }
             let z = self.ziele.get(i).copied().unwrap_or_default();
             let wo = nach.filter(|&s| (z.w.abs() - s as i32 as f32).abs() < 0.6);
             if wo.is_some() && z.w < 0. {

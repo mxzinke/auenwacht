@@ -581,7 +581,10 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, stamm: &[
     let mut zweig = Zufall(91237);
     // A bough has the bark of the trunk where it leaves it and darkens towards its thin end, on a birch from white to brown.
     let duenn = if hang { Color::from_rgb(0.34, 0.25, 0.21) } else { dunkler(holz, 0.62) };
-    let borke = |t: f32| holz.lerp(duenn, t as f64);
+    let borke = |t: f32| {
+        let m = |a: f32, b: f32| a + (b - a) * t;
+        Color::from_rgba(m(holz.r, duenn.r), m(holz.g, duenn.g), m(holz.b, duenn.b), holz.a)
+    };
     // From close by it bends, from further off it is drawn from point to point.
     let glatt = haltung == 0;
     // What throws the shadow has only the boughs, and thinner ones, so that they do not darken each other.

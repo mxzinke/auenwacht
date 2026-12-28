@@ -210,7 +210,7 @@ void vertex() {
 #ifndef SCHATTEN
     if (INSTANCE_CUSTOM.r+INSTANCE_CUSTOM.g>0.) {
         // A stump: how grey its cut has become, and whether it was a birch.
-        if (UV.x<-3.) COLOR.rgb=mix(min(COLOR.rgb,vec3(.74,.55,.33)),vec3(.25,.215,.17),INSTANCE_CUSTOM.r*.85);
+        if (UV.x<-3.) COLOR.rgb=mix(min(COLOR.rgb,vec3(.74,.55,.33)),vec3(.15,.132,.108),INSTANCE_CUSTOM.r*.85);
         else COLOR.rgb*=mix(1.,.12+.88*smoothstep(.10,.60,(VERTEX.y-fuss.y)/gross),INSTANCE_CUSTOM.g);
     }
 #endif
