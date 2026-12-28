@@ -333,7 +333,7 @@ void fragment(){
             float gang=max(trampel,.50*hof.r*(1.-hof.g));
             float rutte=1.-gleis*(1.-belegt);
             float sohle=0.;
-            if (band>.32) {
+            if (band>.32 && belegt<.5) {
                 // Suppress tracks where a crossing flattens or folds the mapping.
                 vec2 dx=dFdx(pfad.xy);
                 vec2 dz=dFdy(pfad.xy);
@@ -361,12 +361,17 @@ void fragment(){
             float weich=smoothstep(.24,.80,weiss+rand*.10-(halme.a-.4)*.12);
             // The first frost is rime on every blade, not a veil over the meadow.
             float voll=smoothstep(.62,.97,schnee);
-            float reif=.72*smoothstep(.42,.86,weiss*.80+(halme.a-.45)*1.05+rand*.16+(fleck.g-.5)*.45);
+            // No blades grow on a way: there it gathers in the joints and in the grain of the sand.
+            float sitz=mix(halme.a,.62+.8*(korn.r-.5)-.45*steinhoch,max(belegt,trampel));
+            float reif=.72*smoothstep(.42,.86,weiss*.80+(sitz-.45)*1.05+rand*.16+(fleck.g-.5)*.45);
             // From far off single patches are only noise: there it lies in wide soft fields that grow into each other.
             float fernsicht=smoothstep(30.,85.,-VERTEX.z);
-            float breit=texture(feld,UV*.0085).g;
-            float feldweiss=.72*smoothstep(.04,.80,weiss*.80+(breit-.5)*.62+(fleck.g-.5)*.10);
-            weich=mix(mix(reif,feldweiss,fernsicht),weich,voll);
+            // Under deep snow nobody sees it, and then it is not asked for.
+            if (voll<1.) {
+                float breit=texture(feld,UV*.0085).g;
+                float feldweiss=.72*smoothstep(.04,.80,weiss*.80+(breit-.5)*.62+(fleck.g-.5)*.10);
+                weich=mix(mix(reif,feldweiss,fernsicht),weich,voll);
+            }
             vec3 flocke=schneeton()*mix(vec3(.65,.69,.76),vec3(.88,.89,.91),weich)*(.80+.38*fleck.g);
             // The west wind draws long drifts, and small ripples across them.
             vec2 zug=vec2(dot(UV,vec2(.94,.34)),dot(UV,vec2(-.34,.94)));

@@ -29,13 +29,14 @@ marktweit  | strasse  | uhr 1 9.5 1; trocken; warte 12; sicht -43 -49 30 24 .7
 regen      | strasse  | uhr 1 8 1; regen; warte 40; sicht 5 -36 100 7 .5
 herbst     | strasse  | uhr 2 11 1; trocken; warte 60; sicht 5 -36 100 9 .5
 schnee     | strasse  | uhr 3 11 2; trocken; warte 60; sicht 5 -36 100 9 .5
+anschnee   | strasse  | uhr 3 8 1; warte 12; schnee .4; sicht 14 -60 60 9 .5
 schneeweit | strasse  | uhr 3 11 2; trocken; warte 60; sicht 10 -40 20 45 .8
 nacht      | stadt    | uhr 1 22 1; regen; warte 40; uhr heute 22; warte 5; sicht -8 -8 20 16 .8
 kies       | stadt    | uhr 1 11 1; trocken; warte 12; sicht -8 -8 20 16 .8
 pfad       | b1-tag26 | uhr 1 9.5 1; trocken; warte 12; sicht 2 18 20 16 .7
 pfadregen  | b1-tag26 | uhr 1 8 1; regen; warte 60; sicht 2 18 20 16 .7
 pfadweit   | hand     | uhr 1 11 1; trocken; warte 12; sicht 0 -5 200 55 .8
-baustelle  | wege-bau | warte 12; sicht -17 23 60 12 .6
+baustelle  | wege-bau | warte 12; sicht -15 21 40 9 1.2
 bruecke    | wege-bruecke | uhr 1 11 1; trocken; warte 12; sicht 31 -62 20 14 .6
 ```
 Die zwei eigenen Stände (IN und OUT liegen in `briefe/staende/`):
@@ -47,7 +48,7 @@ Der Boden selbst steht still. Pfade wachsen und verwachsen mit den Tritten, die 
 ## Zusammenspiel
 | | Antwort | Ansicht |
 |---|---|---|
-| Wetter | Regen: Wasser in Rinnen, Fugen und Senken, ringsum Schlamm, Steine glänzen. Schnee: Straßenmitte gekehrt, weiß bleiben Ränder, Fugen und Flecken, daneben liegt ein niedriger Wall. Markt und Höfe fleckig zertreten | regen, pfadregen, schnee |
+| Wetter | Regen: Wasser in Rinnen, Fugen und Senken, ringsum Schlamm, Steine glänzen. Schnee: Straßenmitte gekehrt, weiß bleiben Ränder, Fugen und Flecken, daneben liegt ein niedriger Wall. Markt und Höfe fleckig zertreten. Dünner Schnee liegt auf Wegen zuerst in Fugen und Sand, nicht in Halmen wie auf der Wiese (`sitz`) | regen, pfadregen, schnee, anschnee |
 | Wind | keine Antwort | |
 | Jahreszeit | Moos in den Fugen nimmt den Ton der Wiese an. Laub liegt nur unter Bäumen, nicht auf Wegen | herbst |
 | Uhrzeit | Jeder Stein ist zur Sonne hin hell und dahinter dunkel, nachts hin zum Mond. Laternen spiegeln sich in nassen Steinen | strasse, nacht |
@@ -55,7 +56,7 @@ Der Boden selbst steht still. Pfade wachsen und verwachsen mit den Tritten, die 
 
 Gemeinsames, das sich mit ändert: `getreten` in `haus.gdshader` gilt für jeden begangenen Boden, auch Burghof und Werkstätten. `pflaster` in `platz.rs` gehört auch zu [marktplatz.md](marktplatz.md).
 
-Kosten (28.12., `passe`, `strasse`, 2560x1664 auf der HD P530, alter und neuer Boden im selben Lauf): der dichte Durchgang braucht nah an der Straße im Sommer 0,6 ms mehr, aus 60 m 0,1 bis 0,4 ms, im Schnee nah 0,5 ms und aus 60 m 0,7 bis 1 ms, von rund 105 bis 143 ms je Bild. Der ganze Boden zahlt mit, sobald im Zweig des Pflasters ein weiterer Blick in eine Karte steht: Die Höhe zur Sonne hin nachzuschlagen kostete aus 60 m 2 ms auch auf der Wiese. Deshalb nimmt der Stein seine Lichtseite aus dem Weg zu seiner Mitte.
+Kosten (28.12., `passe`, `strasse`, 2560x1664 auf der HD P530, alter und neuer Boden abwechselnd im selben Lauf, je drei- bis viermal): der dichte Durchgang braucht im Sommer nah und aus 60 m rund 0,5 ms mehr, im Schnee aus 60 m ebenfalls 0,5 ms, von rund 110 bis 125 ms je Bild. Der ganze Boden zahlt mit, sobald im Zweig des Pflasters ein weiterer Blick in eine Karte steht: Die Höhe zur Sonne hin nachzuschlagen kostete aus 60 m 2 ms auch auf der Wiese. Deshalb nimmt der Stein seine Lichtseite aus dem Weg zu seiner Mitte.
 
 ## Offen
 - Am runden Ende eines Kieswegs läuft im Schnee innen am Rand eine schwache zweite Linie mit (`wege-bruecke`, 40/-62). Der Schatten der Grasnarbe und die Rinnen im Schnee sind es nicht, beides ohne sie geprüft. Vermutung: die Radspur im Kies, sie folgt dem Abstand zum Rand (`(bau.g-.5)*5.-.62`) und damit auch dem Bogen am Ende.
