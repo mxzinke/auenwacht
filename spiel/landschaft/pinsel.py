@@ -427,7 +427,7 @@ def boden_kies():
 
 def boden_pflaster():
     """Broad flagstones, cut by hand and laid close. pflaster: alpha is the height, low in the joints.
-    pflasterlage: red and green lead to the middle of the stone (±1 cell), blue is its number, alpha the way to the joint."""
+    pflasterlage: red and green lead to the middle of the stone (±1 cell), blue is its number, alpha the height, tilt and all."""
     n = 9
     z = np.random.default_rng(57)
     p = z.uniform(-.31, .31, (n, n, 2)) + .5
@@ -461,10 +461,11 @@ def boden_pflaster():
     farbe = farben[z.integers(0, 8, n * n)] * z.uniform(.86, 1.10, n * n)[:, None]
     farbe = farbe[wer] * (1 + .055 * platt + .035 * feld(16, 120, 1.) + .02 * feld(80, 300, .5))[..., None]
     farbe = farbe * np.where(feld(3, 14)[..., None] > .7, (.95, .99, .92), 1.)
-    farbe *= (.70 + .32 * kuppe)[..., None] * relief(h, .95)[..., None]
+    # Only a hint of light: the ground shader takes it from the sun and the height in pflasterlage.
+    farbe *= (.70 + .32 * kuppe)[..., None] * relief(h, .95)[..., None] ** .3
     farbe = np.array((84, 68, 42)) * (1 - fuge[..., None]) + farbe * fuge[..., None]
     bild(np.dstack([farbe, 255 * np.clip(fuge * (.62 + .38 * kuppe), 0, 1)])).save(ordner / "pflaster.png")
-    bild(np.dstack([127.5 + 127.5 * np.clip(mx, -1, 1), 127.5 + 127.5 * np.clip(my, -1, 1), 255 * z.uniform(0, 1, n * n)[wer], 255 * np.clip(d * 2, 0, 1)])).save(ordner / "pflasterlage.png")
+    bild(np.dstack([127.5 + 127.5 * np.clip(mx, -1, 1), 127.5 + 127.5 * np.clip(my, -1, 1), 255 * z.uniform(0, 1, n * n)[wer], 255 * np.clip(h, 0, 1)])).save(ordner / "pflasterlage.png")
 
 
 def rinde():

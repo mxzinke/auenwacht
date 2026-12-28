@@ -457,6 +457,7 @@ impl Boden {
             self.aktualisiere(land, gerodet);
         }
         self.faellig |= bau;
+        self.strassen.verschneit(schnee);
         self.strassen.zeige(welt, self.gezeichnet.is_none());
         let neu = frisch(welt);
         if neu != self.frisch {

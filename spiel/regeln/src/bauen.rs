@@ -114,6 +114,12 @@ pub struct Bau {
     /// The first building of a village without a castle: fire, tents and cart, see `gruendung`.
     #[serde(default)]
     pub zeltlager: bool,
+    /// Squeezed in where no bed finds room.
+    #[serde(default)]
+    pub gartenlos: bool,
+    /// Stands on a slope: its ground is dug level with the first spades.
+    #[serde(default)]
+    pub am_hang: bool,
 }
 /// From here on the yard of an open workshop has its dry stone wall.
 pub(crate) const HOFMAUER: f32 = 0.07;
@@ -121,6 +127,8 @@ pub(crate) const HOFMAUER: f32 = 0.07;
 pub(crate) const GRUBE: f32 = 0.14;
 /// Until then they dig: the lowest stones lie from there on.
 pub const GRABEN: f32 = 0.085;
+/// So far the spades get while the last trees still stand on the plot.
+pub(crate) const UNTER_BAEUMEN: f32 = 0.1;
 impl Bau {
     /// Whether this good leaves the house as its work.
     pub fn macht(&self, w: Ware) -> bool {
@@ -240,6 +248,25 @@ impl Bau {
         let (s, c) = self.dreh.sin_cos();
         let m = self.mass();
         (d[0] * c - d[1] * s).abs() <= m[0] / 2. + rand && (d[0] * s + d[1] * c).abs() <= m[1] / 2. + rand
+    }
+    /// The point of its plot nearest to another place.
+    pub(crate) fn am_rand(&self, p: Ort) -> Ort {
+        let (s, c) = self.dreh.sin_cos();
+        let (d, m) = ([p[0] - self.ort[0], p[1] - self.ort[1]], self.mass());
+        let q = [d[0] * c - d[1] * s, d[0] * s + d[1] * c];
+        self.welt([0, 1].map(|k| q[k].clamp(-m[k] / 2., m[k] / 2.)))
+    }
+    /// Once round the walls, 0 to 1.
+    pub(crate) fn umriss(&self, t: f32) -> Ort {
+        let [x, z] = self.mass().map(|m| m / 2.);
+        let t = t.fract() * 4.;
+        let u = t.fract() * 2. - 1.;
+        self.welt(match t as u32 {
+            0 => [u * x, -z],
+            1 => [x, u * z],
+            2 => [-u * x, z],
+            _ => [-x, -u * z],
+        })
     }
     /// A line that runs between two houses without touching their walls: its direction from this one to the other,
     /// the room between the walls, and how far either roof reaches into it. The line with the most room for the roofs.
@@ -434,11 +461,29 @@ pub enum Nein {
     Wasser,
     Hang,
     Belegt,
+    /// A house stands there already.
+    Haus,
+    /// The walls would find room, the roofs would not.
+    Dach,
+    Garten,
+    Fluegel,
+    Strasse,
+    Burgtor,
+    Brunnen,
+    Kapelle,
+    /// Tents, fire and cart of the first days.
+    Lager,
+    /// Nobody would get in at this door, or at that of a neighbour any more.
+    Tuer,
+    Steg,
     Fels,
     /// Across the water or behind the cliff: nobody gets there.
     KeinWeg,
     KeinWasser,
     KeinFels,
+    KeineAder,
+    /// The house it belongs to is missing.
+    OhneHaus,
     ZuWeit,
     Voll,
     Gesperrt,
@@ -448,6 +493,13 @@ pub enum Nein {
     Luecke,
     /// A road meets a wall where there is no gate.
     Mauer,
+}
+/// What is in the way, where on the ground, and whose fault it is.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Hindernis {
+    pub nein: Nein,
+    pub stellen: Vec<Ort>,
+    pub bau: Option<u32>,
 }
 impl Land {
     /// The floor of a house: high enough that no grass grows through it.
