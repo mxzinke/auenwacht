@@ -67,12 +67,11 @@ void fragment() {
             // The boughs of a spruce carry it on their flat backs, in cushions, and least where the next one hangs over them.
             vec3 fl=cross(dFdx(VERTEX),dFdy(VERTEX));
             float flach=abs(dot(fl,VIEW_MATRIX[1].xyz))/max(length(fl),1e-9);
-            float polster=smoothstep(.34,.60,texture(feld,UV*4.+COLOR.g*7.).r+.25*(w-.1));
+            // Where the axe has been most of it was shaken off.
+            float polster=smoothstep(.34,.60,texture(feld,UV*4.+COLOR.g*7.).r+.25*(w-.1)-(liegt.x>0. ? .17 : 0.));
             weiss=max(weiss,polster*smoothstep(.12,.5,flach)*smoothstep(0.,.3,1.-fract(UV.y*4.))*.92);
             // Under it one still sees the twigs.
             schneelicht*=mix(.70,1.08,smoothstep(.02,.24,w));
-            // Where the axe has been it was shaken off.
-            if (liegt.x>0.) weiss*=.35;
         }
         c=mix(c*(1.-.2*nass),schneelicht,schnee*weiss);
         // From below a crown is not black: day shines through it, and leaves that hang down take it from the side.
@@ -98,7 +97,9 @@ void fragment() {
         EMISSION=c*vec3(.105,.10,.085)*tageslicht;
         ROUGHNESS=.12;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,oben));
+        // On timber fresh from the axe it lies only in patches.
+        float liegen=liegt.x>0. ? .75*smoothstep(.52,.66,texture(feld,UV*vec2(.31,.17)).r) : 1.;
+        c=mix(c*(1.-.36*nass),schneeton(),schnee*liegen*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
     FOG=vec4(max(ferne.rgb,vec3(0.)),clamp(ferne.a,0.,1.));

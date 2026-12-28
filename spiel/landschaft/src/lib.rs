@@ -137,7 +137,7 @@ impl Landschaft {
         self.licht.zeige(welt, zeit, auge.y - boden, self.blickweite);
         self.licht.himmel(kamera, karte::weite(&welt.land) as f32 / 2.);
         self.windweg.weiter(self.licht.wetter.wind, dt);
-        self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind, self.wald.gefaellt());
+        self.luft.zeige(welt, auge, self.licht.niederschlag, &self.licht.wetter, self.wald.gefaellt());
         self.boden.licht(&self.licht);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche { ort: b.ort, mass: b.art.plan().mass, dreh: b.dreh, art: Belag::Hof });
         if !self.stege.iter().copied().eq(stege.clone()) {

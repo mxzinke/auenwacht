@@ -78,6 +78,17 @@ void vertex() {
         vec4 dach=textureLod(ufer,LANDORT(p.xz),0.)*255.;
         if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
         }
+    } else if (art==1 && MODEL_MATRIX[1].y<0.) {
+        // Now and then a bough lets go of its snow, in a wind more often: eight puffs fall together, spread and are gone.
+        float baum=float(INSTANCE_ID/8), takt=TIME/21.+fract(baum*.61803)*7.;
+        vec3 w=fract(sin((baum+floor(takt)*vec3(7.,13.,19.))*vec3(12.99,78.23,37.72))*4375.85);
+        k=fract(float(INSTANCE_ID)*.7548);
+        float s=max(fract(takt)*21.-.45*k,0.), lage=.25+.5*w.y, weg=k*39.;
+        p+=vec3(cos(w.z*6.283),0.,sin(w.z*6.283))*MODEL_MATRIX[0].x*(1.-lage)*(.6+.5*k)+vec3(cos(weg),0.,sin(weg))*(.12+.32*s)+vec3(wind.x,0.,wind.y)*s*(.25+.4*s);
+        p.y+=max(-lage*MODEL_MATRIX[1].y-.7*s-1.9*s*s,.12*k);
+        p+=(rechts*uv.x+hoch*uv.y)*(.22+.42*s);
+        farbe=vec4(.93,.97,1.,step(w.x,.16+.5*length(wind))*smoothstep(.3,.6,schnee)*smoothstep(0.,.12,s)*(1.-smoothstep(.7,2.1,s))*.62);
+        krone=1.;
     } else if (art==1) {
         // It sails down, further the harder it blows. In a storm more of them let go, and what has landed is swept along the ground.
         float t=TIME*(.085+.045*k)+k, runde=floor(t), kraft=length(wind);
@@ -170,7 +181,7 @@ void fragment(){
         }
         ALPHA=farbe.a*gischt;
     }
-    if(art==1 || art==3){
+    if((art==1 && krone<.5) || art==3){
         float x=clamp((UV.x-.13)*1.15,0.,1.);
         float ader=abs(UV.y-.5-.077*sin(3.14*x));
         float blatt=4.*x*(1.-x)*(.41+.05*sin(37.*x));

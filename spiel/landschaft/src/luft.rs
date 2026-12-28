@@ -98,7 +98,7 @@ impl Luft {
             mitte: Vector3::splat(1000.),
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32, wind: [f32; 2], gefaellt: &BTreeSet<usize>) {
+    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32, wetter: &crate::licht::Wetter, gefaellt: &BTreeSet<usize>) {
         self.schauer.set_visible_instance_count((8300. * niederschlag) as i32);
         let tag = welt.stunde();
         let (auf, ab) = welt.sonne();
@@ -108,17 +108,19 @@ impl Luft {
         sichtbar(&mut self.pollen, sonne && niederschlag < 0.04 && jetzt(Natur::Pollen));
         sichtbar(&mut self.funken, jetzt(Natur::Gluehwurm) && niederschlag < 0.24 && !sonne);
         sichtbar(&mut self.libellen, jetzt(Natur::Libelle) && niederschlag < 0.24 && sonne);
-        let tau = (seenebel(tag - auf) + 0.09 * (1. - (ab - tag - 0.45).abs()).max(0.)) * (1. - niederschlag).max(0.) * stille(wind);
+        let tau = (seenebel(tag - auf) + 0.09 * (1. - (ab - tag - 0.45).abs()).max(0.)) * (1. - niederschlag).max(0.) * stille(wetter.wind);
         sichtbar(&mut self.schwaden, tau > 0.005);
         if tau > 0.005 {
             let mut m = self.schwaden.get_mesh().unwrap().surface_get_material(0).unwrap().cast::<godot::classes::ShaderMaterial>();
             m.set_shader_parameter("tau", &tau.to_variant());
         }
         let herbst = jetzt(Natur::Laubfall);
-        if !herbst {
+        // Snow slides off spruces and pines the same way, eight puffs to a tree. The two never meet: no leaf falls any more by then.
+        let pulver = !herbst && wetter.schnee > 0.3;
+        if !herbst && !pulver {
             self.laub.set_visible_instance_count(0);
         }
-        let neu = herbst && (self.mitte.distance_squared_to(auge) > 9. || self.laub.get_visible_instance_count() == 0);
+        let neu = (herbst || pulver) && (self.mitte.distance_squared_to(auge) > 9. || self.laub.get_visible_instance_count() == 0);
         let mut laub = 0;
         let mut staub = 0;
         for (i, b) in gefaellt.iter().filter_map(|&i| Some((i, welt.land.baeume.get(i)?))) {
@@ -146,13 +148,19 @@ impl Luft {
                 staub += 1;
             }
         }
-        let nah = |b: &&regeln::Baum| b.gefaellt.is_none() && b.form < 3 && (b.ort[0] - auge.x).abs() < 48. && (b.ort[1] - auge.z).abs() < 48.;
+        let nah = |b: &&regeln::Baum| b.gefaellt.is_none() && (b.form < 3) == herbst && (b.ort[0] - auge.x).abs() < 48. && (b.ort[1] - auge.z).abs() < 48.;
         for b in welt.land.baeume.iter().filter(|b| neu && nah(b)) {
             let p = ort(&welt.land, b.ort);
             if laub >= LAUB || auge.distance_squared_to(p) > 48. * 48. {
                 continue;
             }
+            let (hoch, breit) = (crate::form::HOCH[b.form.min(4) as usize] * b.wuchs, crate::form::BREIT[b.form.min(4) as usize] * b.wuchs);
             for j in 0..8 {
+                if pulver {
+                    self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::new(breit, -hoch, 1.)), p));
+                    laub += 1;
+                    continue;
+                }
                 let f = p + radial(j as f32 * 2.4 + b.dreh) * b.wuchs * 1.7;
                 self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), f));
                 laub += 1;

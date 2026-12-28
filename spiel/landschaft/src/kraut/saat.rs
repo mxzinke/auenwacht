@@ -183,8 +183,9 @@ impl Grund<'_> {
             } else if self.bach && (rinne(daten, p) || land.am_bach(p, 0.6)) {
                 if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
             } else if wald > 0.45 {
-                if wurf < 0.003 && land.steil(p) < 0.19 {
-                    (HOLZ, z.zwischen(0.62, 1.31))
+                if wurf < 0.0045 && land.steil(p) < 0.19 {
+                    // Which kind follows from the place, the dice must not be asked: else everything behind them moves.
+                    (totholz(((p[0] * 0.37 + p[1] * 0.71).rem_euclid(1.) * TOTHOLZ.len() as f32) as usize), z.zwischen(0.62, 1.31))
                 } else if wurf < 0.085 {
                     (FARN, z.zwischen(0.62, 1.25))
                 } else if (0.099..0.105).contains(&wurf) {
@@ -213,8 +214,12 @@ impl Grund<'_> {
                 continue;
             };
             // No boulder grows through a trunk or its stump.
-            let platz = if art == HOLZ { 1.4 * k } else { 0.4 + 0.8 * k };
-            if matches!(art, STEIN | FELS | BLOCK | HOLZ) && k > 0.3 && self.am_stamm(p, platz) {
+            let platz = if ist_totholz(art) { 1.5 * k } else { 0.4 + 0.8 * k };
+            if (matches!(art, STEIN | FELS | BLOCK) || ist_totholz(art)) && k > 0.3 && self.am_stamm(p, platz) {
+                // As many dice as ever, see above.
+                if ist_totholz(art) && !(wurf < 0.003 && self.am_stamm(p, 1.4 * k)) {
+                    (z.zahl(), z.zahl());
+                }
                 continue;
             }
             if matches!(art, FELS | BLOCK) {
@@ -235,7 +240,7 @@ impl Grund<'_> {
             }
             let h = if matches!(art, FELS | BLOCK) { z.zwischen(0.75, 1.35) } else { z.zwischen(0.8, 1.15) };
             let mut t = halm(pos, z.zahl() * TAU, k, k * h);
-            if art == HOLZ {
+            if ist_totholz(art) {
                 // A trunk lies on the ground with both ends.
                 let x = t.basis.col_a() / k;
                 let hoch = |s: f32| ort(land, [pos.x + x.x * s * k, pos.z + x.z * s * k]);
@@ -278,6 +283,31 @@ impl Grund<'_> {
             let &regeln::dickicht::Busch(p, k, hoch, dreh) = b;
             orte[BUSCH].push(halm(ort(land, p), dreh, k, k * hoch));
             schatten.push((ort(land, p), k * 1.1, 0.56));
+        }
+        // Dead wood lies in no bush, and no stone or fern stands in it.
+        let am_holz = |t: &Transform3D, q: Vector3, luft: f32| {
+            let (weg, lang) = (q - t.origin, t.basis.col_a());
+            let s = (weg.dot(lang) / lang.length_squared()).clamp(-1.6, 1.6);
+            let ab = weg - lang * s;
+            ab.x.hypot(ab.z) < luft + 0.25 * lang.length()
+        };
+        // Whoever has to go takes his shadow along.
+        let mut raeume = |hier: &mut Vec<Transform3D>, stoert: &dyn Fn(&Transform3D) -> bool| {
+            hier.retain(|t| {
+                let weg = stoert(t);
+                if weg {
+                    schatten.retain(|(o, ..)| (-1..=1).all(|i| o.distance_squared_to(t.origin + t.basis.col_a() * i as f32 * 0.9) > 0.001));
+                }
+                !weg
+            });
+        };
+        let buesche: Vec<_> = orte[BUSCH].iter().map(|b| (b.origin, 0.75 * b.basis.col_a().length())).collect();
+        for a in (0..TOTHOLZ.len()).map(totholz) {
+            raeume(&mut orte[a], &|t| buesche.iter().any(|&(o, r)| am_holz(t, o, r)));
+        }
+        let holz: Vec<_> = (0..TOTHOLZ.len()).flat_map(|i| orte[totholz(i)].clone()).collect();
+        for (a, breit) in [(STEIN, 0.9), (FELS, 1.), (BLOCK, 1.), (FARN, 0.25)] {
+            raeume(&mut orte[a], &|t| holz.iter().any(|h| am_holz(h, t.origin, breit * t.basis.col_a().length())));
         }
         // Nobody pitches a tent among boulders.
         for a in [FELS, BLOCK, STEIN] {
@@ -331,7 +361,8 @@ impl Ernte {
             let [x, v] = [i / breit, i % breit].map(|k| (k as f32 + 0.5) * KACHEL - n as f32 / 2.);
             let mitte = ort(land, [x, v]);
             arten.push((WIESE, 101., saee(land, mitte, &wiese(orte))));
-            for (a, bis) in [(FELS, 271.), (BLOCK, 271.), (BUSCH, BUSCH_NAH), (SCHILF, 201.), (SEEROSE, 201.), (STEIN, 96.), (FARN, 89.), (HOLZ, 89.)] {
+            let fest = [(FELS, 271.), (BLOCK, 271.), (BUSCH, BUSCH_NAH), (SCHILF, 201.), (SEEROSE, 201.), (STEIN, 96.), (FARN, 89.)];
+            for (a, bis) in fest.into_iter().chain((0..TOTHOLZ.len()).map(|i| (totholz(i), 151.))) {
                 arten.push((a, bis, saee(land, mitte, &[(0, &orte[a])])));
             }
         }
