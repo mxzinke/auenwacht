@@ -69,13 +69,16 @@ impl Welt {
                 if let Some(pass) = self.passweg(ein) {
                     weg.extend(pass.into_iter().skip(1));
                 }
-                // The old roads of a wide land have already been cleared when they were laid out.
-                self.land.baeume.retain(|b| strasse::naechster(&weg, b.ort).0 > 1.8);
+                // Keep the village wood supply. Beyond the entrance the road continues
+                // through the otherwise untouched mountain wood.
+                self.land.baeume.retain(|b| abstand(b.ort, PLATZ) < 60. || strasse::naechster(&weg, b.ort).0 > 1.8);
                 self.land.zufahrt = weg;
             }
             // Keep the familiar paths between the stores, the gate and the square.
             self.austreten();
         } else {
+            // The supply racks have just been placed beside the loaded cart.
+            self.karte_pruefen();
             // The old road predates the camp. Where a tent or the cart now stands
             // in its path, join the free sections by the way a traveller can take.
             let mut weg = vec![PLATZ];
