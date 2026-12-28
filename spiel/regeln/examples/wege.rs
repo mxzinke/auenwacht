@@ -160,6 +160,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
         w.schritt();
         for (i, m) in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize).enumerate() {
             let nr = w.gemeldet as u32 - i as u32;
+            gekauft += matches!(m.was, welt::Was::Geliefert(..)) as u32;
             match m.was {
                 Was::Bitte(_) => e.uhr.neu(&w, Anlass::Bitte, nr),
                 Was::Haendler(_) => e.uhr.neu(&w, Anlass::Markt, nr),
@@ -255,7 +256,6 @@ fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
         }
         wartet.retain(|_, v| v.2 == takt);
         if let Some(b) = rat.entscheide(&w) {
-            let kauf = matches!(b, Befehl::Kaufe { .. });
             // Some payments happen immediately, others arrive in a later step.
             let vorher = w.taler;
             let geschichte = w.vorfall_offen().map(|v| v.was);
@@ -263,7 +263,6 @@ fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
                 e.pause = e.pause.max(w.zeit - zuletzt);
                 e.uhr.bis(w.zeit);
                 zuletzt = w.zeit;
-                gekauft += kauf as u32;
                 match geschichte {
                     Some(vorfall::Sache::Fund) => e.geld[0] += w.taler - vorher,
                     Some(vorfall::Sache::Wette) => e.geld[1] += w.taler - vorher,

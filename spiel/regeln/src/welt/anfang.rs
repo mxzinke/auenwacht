@@ -234,6 +234,7 @@ impl Welt {
             jahrbuch: Default::default(),
             pegel: Default::default(),
             kasse: Default::default(),
+            steuer: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
             absatz: [0.; WAREN],
@@ -298,6 +299,7 @@ impl Welt {
             verplant: Default::default(),
         };
         w.adern_verteilen(&adern);
+        w.geld_zaehlen();
         w.setze(Burg, BURG, 0.12, None, true);
         w.bauten[0].zeltlager = zeltlager;
         w
@@ -443,6 +445,12 @@ impl Welt {
             kind: None,
             geburt: 0,
             gebeten: vec![],
+            beutel: 0,
+            verdient: 0,
+            schuldet: 0,
+            saeumig: 0,
+            besteuert: 0,
+            gestundet: 0,
         });
         let vor = haus.and_then(|h| self.bau(h)).or(self.bauten.first()).map_or([0.; 2], |b| b.tuer());
         for k in 0..koepfe {
@@ -478,6 +486,7 @@ impl Welt {
                 m.buendel = true;
             }
         }
+        self.mitgift(id, koepfe);
         id
     }
     pub(crate) fn mensch(&mut self, name: &str, wer: Wer, haushalt: u32, rolle: Rolle, ort: Ort, gesicht: u8) -> u32 {

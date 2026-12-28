@@ -270,7 +270,7 @@ impl Welt {
             return;
         }
         // The dealers come first.
-        let voll = self.herberge.zimmer.len() + if self.markttag() { self.haendler.iter().filter(|h| !h.geschlafen).count() } else { 0 };
+        let voll = self.herberge.zimmer.len() + self.haendler.iter().filter(|h| !h.geschlafen).count();
         if voll >= 4 || self.zufall.zahl() > self.reisende_am_tag() / 4. {
             return;
         }

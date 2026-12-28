@@ -23,7 +23,7 @@ pub(super) fn geld(welt: &Welt) -> Option<Rat> {
             && !(knapp && Ware::ESSEN.contains(&w))
     };
     let w = (welt.tag()..welt.tag() + 9)
-        .filter(|&t| welt.ist_markttag(t))
+        .filter(|&t| welt.haendlertag(t))
         .find_map(|t| welt.gaeste(t).into_iter().flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| rest(w).max(1) * w.wert()))?;
     Some(Rat {
         text: heute(
@@ -59,7 +59,7 @@ fn rotes_buch(welt: &Welt) -> Option<Rat> {
             && uebrig(w) >= 15
             && (essen >= 5 * familien || !Ware::ESSEN.contains(&w))
     };
-    let kommt = (welt.tag()..welt.tag() + 9).filter(|&t| welt.ist_markttag(t)).flat_map(|t| welt.gaeste(t));
+    let kommt = (welt.tag()..welt.tag() + 9).filter(|&t| welt.haendlertag(t)).flat_map(|t| welt.gaeste(t));
     let w = kommt.flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| uebrig(w) as i32 * w.wert())?;
     let k = bleibt(w);
     Some(Rat {

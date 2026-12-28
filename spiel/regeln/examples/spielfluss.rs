@@ -33,7 +33,6 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
     let mut w = Welt::neu(saat);
     let mut s = spieler::Suche::default();
     s.tuechtig = std::env::var_os("EINFACH").is_none();
-    s.hoert = true;
     let mut l = Lauf { saat, ..Default::default() };
     let (mut gelesen, mut stunde, mut verdient, mut letzte) = (0, 99, 0, 0);
     let mut gesehen: Vec<String> = vec![];

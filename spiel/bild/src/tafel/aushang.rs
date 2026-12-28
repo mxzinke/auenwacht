@@ -38,6 +38,7 @@ fn rang(w: &Was) -> Rang {
         | Was::Feuerschein(_)
         | Was::Verwundet(_)
         | Was::Truhe(_)
+        | Was::Beutelraub(..)
         | Was::Brand(_)
         | Was::Verloren(..)
         | Was::Bruch(_)
@@ -55,6 +56,7 @@ fn rang(w: &Was) -> Rang {
         | Was::Bleibt(_)
         | Was::Umzug(_)
         | Was::Gehalten(_)
+        | Was::Abgabe(_)
         | Was::Standgeld(_) => Rang::Kram,
         _ => Rang::Kunde,
     }
@@ -63,7 +65,7 @@ fn rang(w: &Was) -> Rang {
 fn dazu(alt: &mut Was, neu: &Was) -> bool {
     match (alt, neu) {
         (Was::Verkauf(w, n, t), Was::Verkauf(w2, n2, t2)) | (Was::Geliefert(w, n, t), Was::Geliefert(w2, n2, t2)) if w == w2 => (*n, *t) = (*n + n2, *t + t2),
-        (Was::Standgeld(n), Was::Standgeld(n2)) => *n += n2,
+        (Was::Standgeld(n), Was::Standgeld(n2)) | (Was::Abgabe(n), Was::Abgabe(n2)) => *n += n2,
         (Was::Ernte(w, n), Was::Ernte(w2, n2)) | (Was::Verdorben(w, n), Was::Verdorben(w2, n2)) if w == w2 => *n += n2,
         (a, b) => return a == b,
     }
@@ -759,7 +761,7 @@ impl Werk {
             let zahl = match &m.was {
                 Was::Verkauf(_, _, t) => format!("+{t}"),
                 Was::Geliefert(_, n, _) | Was::Ernte(_, n) => format!("+{n}"),
-                Was::Lohn(_, t) | Was::Standgeld(t) => format!("+{t}"),
+                Was::Lohn(_, t) | Was::Standgeld(t) | Was::Abgabe(t) => format!("+{t}"),
                 Was::Verdorben(_, n) => format!("−{n}"),
                 _ if *mal > 1 => format!("{mal}×"),
                 _ => String::new(),
@@ -768,7 +770,7 @@ impl Werk {
             s.add_child(&self.bild(bild(ordner, &name), 32., ""));
             match &m.was {
                 Was::Fertig(_) => s.add_child(&self.bild(bild("knopf", "ja"), 20., "")),
-                Was::Verkauf(..) | Was::Standgeld(_) => s.add_child(&self.bild(bild("ware", "taler"), 22., "")),
+                Was::Verkauf(..) | Was::Standgeld(_) | Was::Abgabe(_) => s.add_child(&self.bild(bild("ware", "taler"), 22., "")),
                 _ => {}
             }
             if !zahl.is_empty() {

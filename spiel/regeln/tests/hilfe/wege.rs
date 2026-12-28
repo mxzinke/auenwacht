@@ -4,7 +4,6 @@ mod wehrbau;
 use regeln::{
     Art::*,
     Ware::*,
-    markt::Gast,
     wunsch::{Anliegen, Stand},
     *,
 };
@@ -76,16 +75,9 @@ impl Rat {
                 return Some(b);
             }
         }
-        let kerben = match self.weg {
-            // The farms feed themselves. Only surplus loaves pay for cloth.
-            Bauern => &[(Brot, h)][..],
-            Bergbau => &[(Bretter, 24), (Werkzeug, 6), (Kohle, 6)][..],
-            Handel => &[(Bretter, 12), (Bier, 4), (Salzfisch, 6), (Wolle, 0), (Brennholz, 6 * h)][..],
-        };
-        for &(x, n) in kerben {
-            if w.kerben[x as usize] != Some(n) {
-                return Some(Befehl::Kerbe(x, Some(n)));
-            }
+        // What the farms bake for themselves is not for sale.
+        if self.weg == Bauern && !w.steuer.gesperrt[Korn as usize] {
+            return Some(Befehl::Sperre(Korn, true));
         }
         let adern: Vec<_> = w.adern.iter().enumerate().filter(|(_, a)| w.land.gebiete[w.land.gebiet(a.ort)].eigen).collect();
         if self.weg == Bergbau && w.erlaubt(Berghuette) {
@@ -93,29 +85,8 @@ impl Rat {
                 return Some(Befehl::Schuerfen(i as u32));
             }
         }
-        for gast in w.haendler.iter().filter(|g| g.da) {
-            let markt = w.bau(w.marktort()).unwrap();
-            if markt.frei() == 0 {
-                continue;
-            }
-            let da = |x| w.bestand(x) + if markt.art == Marktplatz { markt.lager[x] as u32 } else { 0 };
-            let handel = self.weg == Handel;
-            let knapp = self.weg != Bauern && essen < h as u32 * 2;
-            for (ware, soll) in [
-                (Kohl, if knapp { h } else { 0 }),
-                (Mehl, if knapp && self.weg == Bergbau { 6 } else { 0 }),
-                (Eisen, if self.weg == Bergbau { 8 } else { 0 }),
-                (Salz, if handel && w.erlaubt(Salzerei) { 9 } else { 0 }),
-                (Korn, if handel && gast.gast == Gast::Kornhaendler { 24 } else { 0 }),
-                (Werkzeug, if handel { 4 } else { 0 }),
-                (Tuch, if h >= 14 { h } else { 0 }),
-                (Wein, if handel && w.taler > 60 { 2 } else { 0 }),
-            ] {
-                if da(ware) < soll as u32 && gast.wagen[ware] > 0 && w.taler >= w.kaufpreis(gast, ware) {
-                    return Some(Befehl::Kaufe { haendler: gast.id, ware, menge: 1 });
-                }
-            }
-            if knapp && w.leiht(gast) {
+        if self.weg != Bauern && essen < h as u32 * 2 {
+            if let Some(gast) = w.haendler.iter().find(|g| g.da && w.leiht(g)) {
                 return Some(Befehl::Leihen(gast.id));
             }
         }

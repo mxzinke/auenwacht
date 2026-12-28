@@ -114,7 +114,7 @@ fn lauf(saat: u64, tage: u32, handel: bool) -> Dorf {
             );
         }
         d.kalt += w.haushalte.iter().filter(|h| h.kalt >= 1.).count();
-        if w.markttag() && w.bauten.iter().any(|b| b.art == Marktplatz && b.fertig()) {
+        if w.bauten.iter().any(|b| b.art == Marktplatz && b.fertig()) {
             if h == 7 {
                 kauf = w.geschichte.marktkauf
             }

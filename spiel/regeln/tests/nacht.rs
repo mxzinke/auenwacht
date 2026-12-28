@@ -81,7 +81,10 @@ fn der_plan_fuer_morgen_holt_leute_frueher_aus_dem_bett() {
 /// The afternoon before the pedlar comes somebody asks what he shall load, and the answer is on his wagon.
 #[test]
 fn der_zettel_bestellt_beim_kraemer() {
-    let basis = abend(1, 2., 14.);
+    // Not the first days: nobody owns a list yet.
+    let tag = (1..9).find(|&t| Welt::neu(1).haendlertag(t + 1)).unwrap();
+    let mut basis = abend(1, tag as f64, 14.);
+    basis.steuer.von_hand = true;
     for k in 0..3 {
         let mut w = basis.clone();
         w.bestellt = [0; WAREN];

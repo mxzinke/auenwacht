@@ -154,7 +154,7 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         (m.arbeit, m.fest, m.ort) = (None, true, [HOF[0], HOF[1] + 9.]);
     }
     // Dry, no market day, and nothing else to do in the village.
-    let tag = (12..90).find(|&t| t % 16 >= 12 && !w.ist_markttag(t) && (0..60).all(|k| !w.himmel().faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
+    let tag = (12..90).find(|&t| t % 16 >= 12 && !w.haendlertag(t) && (0..60).all(|k| !w.himmel().faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
     w.zeit = ((tag as f32 + 7.5 / 24.) * TAG) as f64;
     let vorher = w.alles();
     let b = w.bau(id).unwrap().clone();
@@ -275,7 +275,10 @@ fn der_baecker_ist_ab_vier_am_ofen() {
 #[test]
 fn vor_dem_markttag_brennt_beim_schmied_licht() {
     let schmied = |tag: f32| werkstunden(Art::Schmiede, &[(Ware::Eisen, 5), (Ware::Brennholz, 6)], tag + 17. / 24., 6.8, &[Haltung::Schmieden, Haltung::Gluehen]);
-    let (vor, sonst) = (schmied(2.), schmied(1.));
+    // The evening before a wagon comes, and one before a day without.
+    let w = Welt::neu(1);
+    let abend = |kommt: bool| (1..9).find(|&t| w.haendlertag(t + 1) == kommt).unwrap() as f32;
+    let (vor, sonst) = (schmied(abend(true)), schmied(abend(false)));
     // One piece and no more.
     assert!(vor[20..].iter().sum::<f32>() > 15. && vor[20..].iter().sum::<f32>() < 115., "{vor:?}");
     // On other evenings he only finishes what is in the fire.
