@@ -160,6 +160,9 @@ impl Welt {
             }
             return p;
         }
+        if let Some(p) = self.helfer_plan(m) {
+            return p;
+        }
         if let Some(p) = self.fehde_plan(m) {
             return p;
         }

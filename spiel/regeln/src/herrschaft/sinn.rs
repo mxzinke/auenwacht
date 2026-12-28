@@ -95,7 +95,10 @@ impl Welt {
         let wir = self.erwaegt(nr).filter(|_| zu_uns);
         // And how does it look with the others? The best of it is done, if any of it is good.
         let andere = (0..self.herrschaften.liste.len() as u8).filter_map(|n| self.erwaegt_gegen(nr, n));
-        let Some(e) = wir.into_iter().chain(andere).filter(|e| e.wert > 0.).max_by(|a, b| a.wert.total_cmp(&b.wert)) else { return };
+        let Some(e) = wir.into_iter().chain(andere).filter(|e| e.wert > 0.).max_by(|a, b| a.wert.total_cmp(&b.wert)) else {
+            self.weiler_sinnen(nr);
+            return;
+        };
         match e.gegen {
             Seite::Wir => self.ruesten(nr, e),
             Seite::Herr(n) => self.ruesten_gegen(nr, n, e),

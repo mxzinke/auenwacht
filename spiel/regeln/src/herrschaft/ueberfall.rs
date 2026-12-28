@@ -58,6 +58,7 @@ impl Welt {
         let name = self.herrschaften.liste[nr as usize].name.clone();
         self.melde(Was::Herrschaft(nr, name, Kunde::Ruestet(stunde_um(an) as u8)), self.bauten[0].tuer());
         self.spaeher(nr);
+        self.helfer_rufen(nr, an);
     }
     /// One of theirs stands at the edge of the fields for a while and counts.
     fn spaeher(&mut self, nr: u8) {
@@ -74,6 +75,12 @@ impl Welt {
     }
     pub(super) fn herrenzug_sekunde(&mut self, z: &mut Zug) {
         let Seite::Herr(nr) = z.von else { return };
+        if z.art == Zugart::Hilfe {
+            return self.hilfszug_sekunde(z, nr);
+        }
+        if let Some(k) = z.weiler {
+            return self.weilerzug_sekunde(z, nr, k);
+        }
         if let Seite::Herr(ziel) = z.gegen {
             return self.herrenkrieg_sekunde(z, nr, ziel);
         }
@@ -231,7 +238,7 @@ impl Welt {
         h.buch.einlagern(&z.beute);
         h.buch.taler += z.taler as f32;
         h.naechste_tat = tag + if z.ausgang == Ausgang::Gelungen { SATT } else { LECKT_WUNDEN } + 2 * (h.wesen.kriegsart == Kriegsart::Droher) as u32;
-        if tote > 0 {
+        if tote > 0 && z.gegen != z.von {
             self.tat_merken(nr, z.gegen, Tat::Tote, tote as f32 * 0.35);
         }
         (z.stand, z.seit) = (Zugstand::Daheim, self.zeit);

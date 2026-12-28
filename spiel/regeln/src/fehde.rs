@@ -152,7 +152,7 @@ impl Welt {
     }
     /// Sent by a lord who likes us, to fight on our side.
     pub fn ist_freund(&self, m: &Mensch) -> bool {
-        m.rolle == Rolle::Fremder && self.fehde().is_some_and(|f| f.freunde.contains(&m.id))
+        m.rolle == Rolle::Fremder && (m.hilft.is_some() || self.fehde().is_some_and(|f| f.freunde.contains(&m.id)))
     }
     /// Whose people these are, if anybody's.
     pub fn herr_von(&self, m: &Mensch) -> Option<Herr> {

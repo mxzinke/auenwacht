@@ -293,9 +293,22 @@ impl Land {
     }
     /// Hands a territory over, whoever had it before.
     pub fn uebergeben(&mut self, g: usize, an: Besitzer) {
+        let vorher = self.eigene();
         if let Some(x) = self.gebiete.get_mut(g) {
             (x.eigen, x.herr) = (an == SPIELER, if an == SPIELER { NIEMAND } else { an });
         }
+        self.preise_folgen(vorher);
+    }
+    pub(crate) fn eigene(&self) -> usize {
+        self.gebiete.iter().filter(|g| g.eigen).count()
+    }
+    /// In a wide land each territory we have makes the next one dearer by a quarter of what the first one cost.
+    pub(crate) fn preise_folgen(&mut self, vorher: usize) {
+        let (alt, neu) = (vorher.max(1) as f32, self.eigene().max(1) as f32);
+        if self.orte.leer() || alt == neu {
+            return;
+        }
+        self.gebiete.iter_mut().filter(|g| !g.eigen && g.preis > 0).for_each(|g| g.preis = (g.preis as f32 * (3. + neu) / (3. + alt)).round() as i32);
     }
     /// The roads from before our time are trodden every day by people nobody sees. In the village our own feet decide.
     pub(crate) fn strassen_eintreten(&mut self) {

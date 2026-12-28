@@ -84,6 +84,10 @@ impl Welt {
             wo,
             ..Zug::neu(id, Seite::Herr(nr), Seite::Herr(ziel), art, self.zeit, e.tageszeit, e.wunsch)
         });
+        if self.herrschaften.verbuendet(Seite::Wir, Seite::Herr(ziel)) {
+            let name = self.herrschaften.liste[ziel as usize].name.clone();
+            self.melde(Was::Herrschaft(ziel, name, Kunde::Hilferuf), self.bauten[0].tuer());
+        }
     }
     pub(super) fn herrenkrieg_sekunde(&mut self, z: &mut Zug, nr: u8, ziel: u8) {
         let ganz = laenge(&z.strecke);
@@ -108,11 +112,16 @@ impl Welt {
             Zugstand::Marsch => {
                 z.gelaufen += TEMPO;
                 z.wo = punkt(&z.strecke, z.gelaufen);
-                if z.gelaufen >= ganz {
+                if z.gelaufen >= ganz - 45. && z.rotten.is_empty() && self.trifft_auf_uns(z, nr) || z.gelaufen >= ganz {
                     (z.stand, z.seit) = (Zugstand::Kampf, self.zeit);
                 }
             }
-            Zugstand::Kampf if lange > RINGEN => self.entschieden_drueben(z, nr, ziel),
+            Zugstand::Kampf if !z.rotten.is_empty() => {
+                if let Some(wie) = self.kampf_bei(z, nr) {
+                    self.entschieden_drueben(z, nr, ziel, Some(wie));
+                }
+            }
+            Zugstand::Kampf if lange > RINGEN => self.entschieden_drueben(z, nr, ziel, None),
             Zugstand::Rueckweg => {
                 z.gelaufen -= TEMPO * 0.8;
                 z.wo = punkt(&z.strecke, z.gelaufen.max(0.));
@@ -124,16 +133,17 @@ impl Welt {
         }
     }
     /// Who had to give way over there, and what it has cost both of them.
-    fn entschieden_drueben(&mut self, z: &mut Zug, nr: u8, ziel: u8) {
+    fn entschieden_drueben(&mut self, z: &mut Zug, nr: u8, ziel: u8, gesehen: Option<(bool, u16)>) {
         let sie = self.macht_von(Seite::Herr(ziel));
         let heimlich = self.herrschaften.liste[nr as usize].art_zu_kommen().1 * (z.art == Zugart::Raub) as u8 as f32 * 0.7;
         let p = heimlich + (1. - heimlich) * aussicht(Macht { koepfe: z.koepfe as f32, kraft: 1.05, lage: 1. }, sie);
         let w = self.herrschaften.wuerfel();
-        let (sieg, a, b) = (w.zahl() < p, w.zwischen(0.05, 0.3), w.zwischen(0.05, 0.3));
+        let (sieg, a, b) = (gesehen.map_or(w.zahl() < p, |g| g.0), w.zwischen(0.05, 0.3), w.zwischen(0.05, 0.3));
         let ihr_heer = self.herrschaften.liste[ziel as usize].buch.heer();
         let tote = |n: u16, teil: f32| (n as f32 * teil * 1.3).round() as u16;
         let (unsere, ihre) = if sieg { (tote(z.koepfe, a * 0.5), tote(ihr_heer, b)) } else { (tote(z.koepfe, a * 1.3), tote(ihr_heer, b * 0.5)) };
-        z.heim = z.koepfe.saturating_sub(unsere);
+        self.beistand_gewesen(nr, ziel, gesehen.is_some());
+        z.heim = gesehen.map_or(z.koepfe.saturating_sub(unsere), |g| g.1);
         let koepfe = z.heim;
         let tag = self.tag();
         let mut flieht = 0;
@@ -209,6 +219,32 @@ impl Welt {
         };
         self.land.uebergeben(g, besitzer);
         self.hof_geaendert();
+    }
+    /// Free land does not wait for us. Every other season a lord with a full chest looks round what lies next to his own.
+    pub(super) fn landkauf_tag(&mut self) {
+        let tag = self.tag();
+        let runde = 2 * JAHRESZEIT;
+        let nr = (tag % runde) as usize;
+        if tag < runde || nr >= self.herrschaften.liste.len() || self.herrschaften.liste[nr].vogtei.is_some() {
+            return;
+        }
+        let h = &self.herrschaften.liste[nr];
+        // The others only take what they can pay twice.
+        let rest = if h.wesen.ziel == Trachten::Land { 20. } else { h.buch.taler * 0.5 };
+        let mehr = 1. + 0.25 * h.gebiete.len().saturating_sub(1) as f32;
+        let unser = 1. + 0.25 * self.land.eigene().saturating_sub(1) as f32;
+        let preis = |g: usize| self.land.gebiete[g].preis as f32 / unser * mehr;
+        let frei = |g: &usize| {
+            let x = &self.land.gebiete[*g];
+            self.land.besitzer(*g) == crate::orte::NIEMAND && x.preis > 0 && x.lager.is_none() && x.kauf.is_none() && !self.bebaut(*g)
+        };
+        let nachbarn: std::collections::BTreeSet<usize> = h.gebiete.iter().flat_map(|&g| self.land.angrenzend(g)).filter(frei).collect();
+        let Some(g) = nachbarn.into_iter().filter(|&g| preis(g) + rest <= h.buch.taler).min_by(|&a, &b| preis(a).total_cmp(&preis(b))) else { return };
+        let (kostet, name) = (preis(g), h.name.clone());
+        self.herrschaften.liste[nr].buch.taler -= kostet;
+        self.gebiet_geht(g, Seite::Herr(nr as u8));
+        let x = &self.land.gebiete[g];
+        self.melde(Was::Herrenland(name, x.name.clone()), x.mitte);
     }
     /// On the first of a season: whoever has too much is envied, and against half of the land the others stand together.
     pub(super) fn neid_tag(&mut self) {

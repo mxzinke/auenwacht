@@ -120,6 +120,9 @@ pub struct Zug {
     pub bande: Option<u32>,
     #[serde(default)]
     pub heim: u16,
+    /// It is about this free hamlet. Then `gegen` is nobody but himself.
+    #[serde(default)]
+    pub weiler: Option<u8>,
 }
 impl Zug {
     pub(super) fn neu(id: u32, von: Seite, gegen: Seite, art: Zugart, seit: f64, tageszeit: Tageszeit, wunsch: Beutewunsch) -> Self {
@@ -157,6 +160,7 @@ impl Zug {
             wo: [0.; 2],
             bande: None,
             heim: 0,
+            weiler: None,
         }
     }
     pub fn im_gang(&self) -> bool {

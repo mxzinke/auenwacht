@@ -135,9 +135,11 @@ impl Welt {
                 self.melde(Was::Hehlerware(n), o);
             }
         }
+        let vorher = self.land.eigene();
         let x = &mut self.land.gebiete[g];
         (x.eigen, x.lager) = (true, None);
         let (name, mitte) = (x.name.clone(), x.mitte);
+        self.land.preise_folgen(vorher);
         self.melde(Was::Gebiet(name), mitte);
     }
     pub(crate) fn gebiet_kaufen(&mut self, g: usize) -> bool {

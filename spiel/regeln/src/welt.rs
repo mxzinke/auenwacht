@@ -153,6 +153,13 @@ pub enum Was {
     /// Two of the others, by name: the first one marches on the second; and whether he has beaten him.
     Herrenzug(String, String),
     Herrenkrieg(String, String, bool),
+    /// A free hamlet asks for help, for tomorrow this lord comes; it has been robbed of so many thalers; we have saved it, and now it is
+    /// ours or not yet.
+    Weilerruf(String, String),
+    Weilerraub(String, i32),
+    Weiler(String, bool),
+    /// One of them has bought this piece of free land.
+    Herrenland(String, String),
     /// Who has died in which house, and who follows. Or nobody does, and it falls to us, for we have married into it.
     NeuerHerr(String, String, String),
     Erbschaft(String, String),

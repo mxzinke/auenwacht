@@ -1,6 +1,7 @@
 //! The other lordships of the land. They keep the same books as we do, remember what one did to them, and have people one can meet.
 //! Far away a village is a page of numbers, written once a day. Near us it is made of the same houses and people as ours.
 mod aufgebot;
+mod beistand;
 mod beute;
 pub mod boten;
 pub mod buch;
@@ -14,6 +15,7 @@ pub mod krieg;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
+pub mod schutz;
 pub mod sinn;
 mod ueberfall;
 pub mod vertrag;
@@ -73,6 +75,9 @@ pub enum Kunde {
     Gaert,
     Aufstand,
     Abgabe(i32),
+    /// So many of theirs have come to stand by us; and they ask the same of us, for tomorrow somebody comes for them.
+    Helfer(u16),
+    Hilferuf,
     /// We have lost, and they want so many thalers or land.
     Forderung(i32),
     /// One of the great aims is reached.
@@ -131,6 +136,7 @@ pub struct Herrschaften {
     pub vertraege: Vec<vertrag::Vertrag>,
     pub boten: Vec<boten::Bote>,
     pub forderung: Option<eroberung::Forderung>,
+    pub weiler: Vec<schutz::Weilerstand>,
     /// The way from our gate to each of them, see `heerweg`.
     #[serde(skip)]
     pub(crate) wege: Vec<Vec<Ort>>,
@@ -158,6 +164,7 @@ impl Default for Herrschaften {
             vertraege: vec![],
             boten: vec![],
             forderung: None,
+            weiler: vec![],
             wege: vec![],
             querwege: vec![],
             schaut: None,
@@ -290,6 +297,7 @@ impl Welt {
         self.haeuser_tag();
         self.vertraege_tag();
         self.vogteien_tag();
+        self.landkauf_tag();
         self.neid_tag();
         self.wege_merken(Some(tag as usize % self.herrschaften.liste.len()));
         for nr in 0..self.herrschaften.liste.len() {

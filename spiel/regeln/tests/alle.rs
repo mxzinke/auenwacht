@@ -6,6 +6,7 @@ mod baumeister;
 mod bauplatz;
 mod baustelle;
 mod begegnen;
+mod beistand;
 mod belebt;
 mod bitten;
 mod boten;

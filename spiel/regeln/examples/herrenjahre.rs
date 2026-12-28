@@ -43,6 +43,7 @@ fn lauf(saat: u64, jahre: u32) -> (String, [f32; 6]) {
                         zahl[2] += 1.;
                         zeilen.push(format!("Tag {tag}: in {h} stirbt {a}, {n} folgt"));
                     }
+                    Was::Herrenland(h, g) => zeilen.push(format!("Tag {tag}: {h} kauft {g}")),
                     Was::Erbschaft(h, a) => zeilen.push(format!("Tag {tag}: in {h} stirbt {a} ohne Erben")),
                     _ => {}
                 }

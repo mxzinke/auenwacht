@@ -558,6 +558,9 @@ pub struct Mensch {
     /// Belongs to another lord and is on an errand of his.
     #[serde(default)]
     pub auswaerts: bool,
+    /// Sent by a lord who stands by us, with this march.
+    #[serde(default)]
+    pub hilft: Option<u32>,
     /// Carries this message, see `herrschaft::boten`.
     #[serde(default)]
     pub bote: Option<u32>,

@@ -345,7 +345,7 @@ impl Welt {
     pub(crate) fn nachbar_plan(&mut self, m: &mut Mensch, nr: u8) -> VecDeque<Tun> {
         let mut p = VecDeque::new();
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
-        if m.auswaerts {
+        if m.auswaerts && m.rotte.is_none() {
             if self.bote_plan(m, &mut p) {
                 return p;
             }
