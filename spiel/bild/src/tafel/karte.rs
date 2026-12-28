@@ -1,5 +1,7 @@
 //! Paints the map of a valley, beside the game.
+use super::landbild::{self, Dach};
 use super::*;
+use crate::wappen;
 
 /// The valley from above, painted from the rules.
 pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
@@ -21,9 +23,9 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
         };
         if x.1 != st && !maler.malt {
             maler.malt = true;
-            let (partie, saat, land, haeuser, zeit) = (maler.partie, welt.saat, welt.land.clone(), daecher(welt), welt.jahreszeit());
+            let (partie, saat, land, haeuser, zeit, tuch) = (maler.partie, welt.saat, welt.land.clone(), daecher(welt), welt.jahreszeit(), wappen::farben(welt));
             std::thread::spawn(move || {
-                let d = im_jahr(male_karte(&land, &haeuser), zeit);
+                let d = blatt(&land, &haeuser, zeit, &tuch);
                 self::maler().bringt(partie, (saat, st, d));
                 KARTENSTAND.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             });
@@ -33,11 +35,12 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
 }
 fn kartenstempel(welt: &Welt) -> u64 {
     stempel(|h| {
-        // Paths and clearings: in a valley one sees them grow, on a wide land once a day is enough.
-        let wann = if Gegend::von(&welt.land).n > 256 { 0 } else { welt.stunde() as i32 / 3 };
-        (wann, welt.tag()).hash(h);
+        // Paths and clearings: in a valley one sees them grow, on a wide land only the season and what somebody did count.
+        let wann = if weit(&welt.land) { (0, welt.jahreszeit()) } else { (welt.stunde() as i32 / 3, welt.tag()) };
+        wann.hash(h);
+        (wappen::farben(welt), welt.land.orte.fundorte.iter().filter(|f| f.stand != regeln::orte::Fundstand::Verborgen).count()).hash(h);
         welt.bauten.iter().for_each(|b| (b.id, b.art as u32, b.ort.map(f32::to_bits)).hash(h));
-        welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
+        welt.land.gebiete.iter().for_each(|g| (g.eigen, g.herr, g.kenntnis).hash(h));
     })
 }
 thread_local! {
@@ -49,7 +52,14 @@ pub fn halte_bereit(welt: &Welt, d: &[u8]) {
 }
 /// The map of a village that is about to be built, for the curtain before it.
 pub fn karte_von(welt: &Welt) -> Vec<u8> {
-    im_jahr(male_karte(&welt.land, &daecher(welt)), welt.jahreszeit())
+    blatt(&welt.land, &daecher(welt), welt.jahreszeit(), &wappen::farben(welt))
+}
+/// The lands with other lords in them have a sheet of their own kind.
+pub(super) fn weit(l: &regeln::Land) -> bool {
+    !l.orte.sitze.is_empty()
+}
+fn blatt(l: &regeln::Land, haeuser: &[Dach], zeit: u32, tuch: &[[u8; 3]]) -> Vec<u8> {
+    if weit(l) { mit_stufen(&landbild::male(l, haeuser, tuch, zeit), l.n()) } else { im_jahr(male_karte(l, haeuser), zeit) }
 }
 /// The map wears the season like the valley: gold in the woods in autumn, white over everything in winter.
 fn im_jahr(mut d: Vec<u8>, zeit: u32) -> Vec<u8> {
@@ -184,8 +194,6 @@ fn male_fernes_tal(saat: u64) -> FernesTal {
 pub(super) fn fernes_tal(saat: u64) -> Option<FernesTal> {
     ferne().fertig.iter().find(|x| x.0 == saat).map(|x| x.1.clone())
 }
-/// What people have put up, as dots: where, how big, which colour.
-type Dach = (Ort, f32, [f32; 3]);
 fn daecher(w: &Welt) -> Vec<Dach> {
     let haus = w.bauten.iter().filter(|b| !b.zeltlager).map(|b| match b.art {
         Art::Burg => (b.ort, 21., [138., 128., 118.]),

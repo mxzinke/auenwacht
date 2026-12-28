@@ -31,6 +31,8 @@ mod heer;
 mod karte;
 mod kirche;
 mod land;
+mod landbild;
+mod landtafel;
 mod leiste;
 mod markt;
 mod mensch;
@@ -853,11 +855,15 @@ impl Tafel {
             self.boegen_fuellen(welt);
         }
         if let Some(n) = &mut self.nachzug {
-            if !n.liste.is_instance_valid() || s.blatt != Some(Blatt::Karte) || n.naechstes >= welt.land.gebiete.len() {
+            if !n.liste.is_instance_valid() || s.blatt != Some(Blatt::Karte) || n.naechstes >= n.schritte {
                 self.nachzug = None;
             } else {
                 n.naechstes += 1;
-                self.werk.landzeile(welt, n, n.naechstes - 1);
+                if karte::weit(&welt.land) {
+                    self.werk.landschritt(welt, n, n.naechstes - 1);
+                } else {
+                    self.werk.landzeile(welt, n, n.naechstes - 1);
+                }
             }
         }
         if self.takt > 0. {
@@ -950,7 +956,7 @@ impl Tafel {
         let st = stempel(|h| {
             format!("{:?}", s.blatt).hash(h);
             match s.blatt {
-                Some(Blatt::Karte) => (landstempel(welt), kartenstand(), welt.stunde() as i32).hash(h),
+                Some(Blatt::Karte) => (landstempel(welt), kartenstand(), if karte::weit(&welt.land) { 0 } else { welt.stunde() as i32 }).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
@@ -985,7 +991,7 @@ impl Tafel {
             merke(gelesen, stempel(|h| format!("{blatt:?}").hash(h)));
             let innen: Gd<Control> = match blatt {
                 Blatt::Karte => {
-                    let (k, l, n) = w.karte(welt, kartenbreite);
+                    let (k, l, n) = if karte::weit(&welt.land) { w.landtafel(welt, kartenbreite) } else { w.karte(welt, kartenbreite) };
                     *rolle = Some((l, n.liste.clone().upcast()));
                     *nachzug = Some(n);
                     k.upcast()

@@ -84,7 +84,7 @@ impl Tafel {
                 Wahl::Bau(id) => (texte::bauname(welt.bau(id)?).into(), w.bautafel(welt, id, s)?.upcast()),
                 Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
                 Wahl::Ader(i) => (welt.adern[i].was.name().into(), w.adertafel(welt, i).upcast()),
-                Wahl::Gebiet(i) => (welt.land.gebiete[i].name.clone(), w.gebietstafel(welt, i).upcast()),
+                Wahl::Gebiet(i) => (landtafel::gebietsname(welt, i).into(), w.gebietstafel(welt, i).upcast()),
                 _ => return None,
             };
             let (kopf, _) = w.kopfbrett(&name, false, Some(Wunsch::Wahl(Wahl::Nichts)));
@@ -354,6 +354,15 @@ impl Tafel {
             let mut b = w.bild(Some(landkarte(welt)), KARTE, "");
             b.set_mouse_filter(MouseFilter::STOP);
             b.set_clip_contents(true);
+            // Whose castle stands where, as far as somebody has seen it.
+            for s in welt.land.orte.sitze.iter().filter(|s| welt.land.gebiete[s.gebiet].kenntnis > regeln::orte::Kenntnis::Unbekannt) {
+                let Some(a) = crate::wappen::von(welt, welt.land.besitzer(s.gebiet)) else { continue };
+                let mut k = w.bild(crate::wappen::schild(a, 19.), 19., "");
+                k.set_mouse_filter(MouseFilter::IGNORE);
+                b.add_child(&k);
+                k.set_size(Vector2::splat(19.));
+                k.set_position((Vector2::from_array(gegend.auf_der_karte(s.burg.ort)) * KARTE - Vector2::splat(9.5)).round());
+            }
             let mut p = Panel::new_alloc();
             let mut k = StyleBoxFlat::new_gd();
             k.set_draw_center(false);

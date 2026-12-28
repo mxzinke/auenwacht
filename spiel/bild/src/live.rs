@@ -266,6 +266,15 @@ impl Spiel {
                     godot_print!("SPUR Mündungen {:.0?}", self.welt.land.laeufe.iter().filter_map(ende).collect::<Vec<_>>());
                 }
             }
+            // Somebody has been everywhere so many metres around the village: kunde 330
+            "kunde" => {
+                use regeln::orte::Kenntnis;
+                let l = &mut self.welt.land;
+                let nah: Vec<usize> = (0..l.gebiete.len()).filter(|&g| regeln::abstand(l.gebiete[g].mitte, [0.; 2]) < zahl(1)).collect();
+                let rand: Vec<usize> = nah.iter().flat_map(|&g| l.angrenzend(g)).collect();
+                rand.into_iter().for_each(|g| l.gebiete[g].kenntnis = l.gebiete[g].kenntnis.max(Kenntnis::Gesehen));
+                nah.into_iter().for_each(|g| l.gebiete[g].kenntnis = Kenntnis::Erkundet);
+            }
             "neu" => {
                 let blick = self.teile.as_ref().map(|t| t.kamera.soll);
                 formen::FERTIG.take();
