@@ -27,6 +27,11 @@ convert $T/bau/wohnhaus.png \( "$A/zweig.png" \) -gravity southeast -geometry +0
 # Anbau: ein goldenes Pluszeichen. Setzling: der Baum aus dem Bild des Försters.
 convert $T/knopf/schliessen.png -background none -rotate 45 -trim +repage -resize 210x210 -gravity center -extent 256x256 "$Z/knopf/anbau.png"
 convert $T/bau/foerster.png -crop 112x190+10+14 +repage -trim +repage -resize 230x230 -background none -gravity center -extent 256x256 "$Z/knopf/setzling.png"
+# Zu steil: ein Stück Boden, das kippt, und ein Stiefel, der rutscht.
+mkdir -p "$Z/platz"
+convert $T/knopf/boden.png -trim +repage -resize 190x190 -background none -rotate 27 +repage -gravity center -extent 256x256 "$A/boden.png"
+convert $T/knopf/schuh.png -trim +repage -crop 100%x86%+0+0 +repage -resize 92x92 -background none -rotate 27 "$A/schuh.png"
+convert "$A/boden.png" "$A/schuh.png" -gravity north -geometry +22+0 -composite "$Z/platz/hang.png"
 # Die ruhigen Sprechblasen: „?“ fragt dich etwas, „…“ ist nur eine Geschichte. Das rote „!“ bleibt für das, was eilt.
 convert $T/knopf/anliegen.png -crop 50x100+46+62 +repage "$A/l.png"
 convert \( "$A/l.png" -flop \) "$A/l.png" +append -resize '104x212!' "$A/mitte.png"

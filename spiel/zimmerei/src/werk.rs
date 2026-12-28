@@ -522,6 +522,14 @@ impl Werk {
             n.uv[ab..].iter_mut().zip(wo).for_each(|(u, [a, tief])| *u = [10. * nr as f32 + a - 4000., tief]);
         }
     }
+    /// Builds something with chance of its own: whatever comes after it in the same house stays as if this had taken `zuege`
+    /// numbers. So ornament can change and the houses in old villages do not.
+    pub fn fuer_sich(&mut self, zuege: usize, bauen: impl FnOnce(&mut Werk)) {
+        let mut weiter = self.los;
+        (0..zuege).for_each(|_| _ = weiter.zw(0., 1.));
+        bauen(self);
+        self.los = weiter;
+    }
     pub fn lokal(&mut self, ort: V, achse: V, bauen: impl FnOnce(&mut Werk)) {
         let (m, u) = (self.ursprung, self.achse);
         self.ursprung = m + u * ort.0 + Y * ort.1 + u.kreuz(Y) * ort.2;

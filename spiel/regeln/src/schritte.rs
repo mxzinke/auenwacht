@@ -220,7 +220,7 @@ impl Welt {
         };
         let tuer = |h: u32| Some((self.vor_der_tuer(h), heim(h)?.ort));
         let beet = |h: u32| {
-            let b = heim(h)?;
+            let b = heim(h).filter(|b| b.hat_garten())?;
             let o = b.garten([0., 0.]);
             Some((self.im_freien(o, 0.7), b.garten([0., -2.])))
         };

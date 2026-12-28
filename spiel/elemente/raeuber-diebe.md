@@ -9,7 +9,7 @@ Umfasst: `Zier::{Zelt, Sitzstamm, Beutehaufen, Pfahlwerk, Asche, Kaltkorb}`, `Ha
 - Welche Haltung welche Bewegung zeigt: `bewegung()` in `bild/src/leute/haltung.rs`, gleich danach der Block »Out to rob« für die Waffe in der Hand und das Ducken im Zelt (`Bande::im_zelt`).
 - Halstuch, Waffe, Fackel und was nach dem Kampf liegen bleibt: `bild/src/raubzeug.rs`. Kleider: `RAEUBERKLEID` in `kleidung.rs`. Der Sack, unter dem sich der Dieb versteckt: `sackform` in `bild/src/truppe.rs`.
 - Dunkle Gestalten am Feuer einer Bande, die erst noch kommt: `bild/src/leute/gestalten.rs`.
-- Formen: `zimmerei/src/lager.rs`. Das Tuch von Zelt und Beutehaufen geht durch `Werk::bauscht` und bewegt sich in `haus.gdshader`. Aufgestellt wird alles in `bild/src/aufbau.rs`.
+- Formen: `zimmerei/src/lager.rs`. Das Tuch von Zelt und Beutehaufen geht durch `Werk::bauscht` und bewegt sich samt Schatten in `schlage` (`fahne.gdshaderinc`). Aufgestellt wird alles in `bild/src/aufbau.rs`.
 - Abläufe: der Dieb in `regeln/src/nacht.rs` (`dieb_plan`), die Bande in `kampf.rs` (`raeuber_plan`, `am_lagerfeuer`), Beute und Rast in `raub.rs` (`hortlage`, `zum_haufen`, `rast_plan`). `lagerzaeune` in `kampf.rs` sagt, wodurch dort niemand läuft: Feuer, Stämme, Zelte, Beutehaufen.
 
 ## Weitere Art hinzufügen
