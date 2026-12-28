@@ -85,7 +85,8 @@ fn er_geht_spazieren_und_wird_geholt() {
     );
     assert!(weit > 12., "nur {weit} m weit");
     assert!(strick, "keiner hat ihn geholt");
-    assert!(w.bau(weide).unwrap().drin(bulle(&w).gang.ort, 0.5));
+    // Let off the rope in the gate, the last step is his own.
+    assert!(bis(&mut w, 0.5, |w| w.bau(weide).unwrap().drin(bulle(w).gang.ort, 0.)), "bleibt draußen: {:?}", bulle(&w).gang.ort);
 }
 #[test]
 fn kaelber_kommen_wachsen_und_bringen_taler() {

@@ -130,7 +130,7 @@ impl Waechter {
         let bruch = w.bauten.iter().any(|b| b.art == Steinbruch && !b.abriss);
         // The first quarry may lie beyond the first border; an outpost takes no stone.
         if tage(1) > 0. && w.tag() > 6 && !bruch && self.n % 10000 == 7 {
-            let geht = |o: Ort| (0..8).any(|k| matches!(w.pruefe(Steinbruch, o, k as f32 * 0.785), Ok(_) | Err(Nein::ZuWeit | Nein::Voll)));
+            let geht = |o: Ort| (0..8).any(|k| matches!(w.pruefe(Steinbruch, o, k as f32 * 0.785), Ok(_) | Err(Nein::OhneHaus | Nein::Voll)));
             if !(-60..60).any(|x| (-60..60).any(|z| geht([x as f32 * 2., z as f32 * 2.]))) {
                 aus.push(("Sackgasse: kein Stein und kein Platz für einen Bruch".into(), format!("{} Häuser", w.bauten.len())));
             }
