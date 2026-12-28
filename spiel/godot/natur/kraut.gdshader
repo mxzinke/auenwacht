@@ -18,6 +18,8 @@ varying vec3 ton;
 // 0 leaves its own colour, 1 herbs with the tint of the meadow, 3 bushes.
 varying flat int art;
 varying flat float rispe;
+// Cotton grass: the same heads in the moor of a wide land, white from May into July.
+varying flat float wolle;
 varying flat float kohl;
 varying flat float schilf;
 // Twigs give way to a body and close behind it.
@@ -103,11 +105,13 @@ void vertex(){
     VERTEX.xz+=wiegt(fuss.xz,1.72,1.43)*(art==3 ? .035 : .12)*h*k;
     // A bush has its own colours and needs none of the meadow.
     if (art!=3) {
-        ton=wiesenton(fuss.xz,g);
+        vec4 grundton=wiesengrund(fuss.xz,g);
+        ton=grundton.rgb;
+        wolle=landweite>300. ? smoothstep(.70,.95,grundton.w)*smoothstep(.07,.12,jahresgang)*(1.-smoothstep(.42,.52,jahresgang)) : 0.;
         // Reed stands dry and yellow from the late autumn until the new shoots come.
         if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
         ton=geschaut(ton,fuss.xz);
-    } else ton=vec3(0.);
+    } else { ton=vec3(0.); wolle=0.; }
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
     if (art==3) {
         // From across the land a bush is two or three points: there its own shade would leave nothing but a black dot.
@@ -131,6 +135,7 @@ void fragment(){
         float gruen=smoothstep(-.01,.05,c.g-max(c.b*1.6,c.r*.86));
         // Seed heads are last week's grass: the meadow a shade drier, never white.
         vec3 halb=mix(ton*1.5,vec3(.235,.185,.085),.45)*(.35+1.1*dot(c,vec3(.3,.5,.2)));
+        halb=mix(halb,vec3(.60,.59,.54)*(.45+.9*dot(c,vec3(.3,.5,.2))),wolle);
         c=mix(mix(c*.92,halb,rispe),ton*dot(c,vec3(.8,3.0,.4))*1.35,gruen*.86);
     }
     // Cabbage is blue green with pale ribs, not mint.

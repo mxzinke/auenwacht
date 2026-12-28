@@ -4,6 +4,7 @@ use super::*;
 use crate::{
     boden::{abdunkeln, rinne, wald},
     karte::Gegend,
+    strich::{Tuempel, WASSER},
 };
 use regeln::orte::Landstrich;
 use std::{collections::HashMap, sync::Arc};
@@ -22,7 +23,7 @@ pub(super) struct Ernte {
 /// Metres to a square of blades.
 pub(super) const QUADRAT: f32 = 16.;
 /// All blades of the square at this corner.
-pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8]) -> Vec<Transform3D> {
+pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8], tuempel: &Tuempel) -> Vec<Transform3D> {
     let g = Gegend::von(land);
     let bach = crate::boden::hat_bach(land);
     let mut orte = vec![];
@@ -31,7 +32,7 @@ pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8])
         // Tussocks stand together, between them the grass is short.
         let horst = ((rauschen(p[0] / 2.3, p[1] / 2.3, 9107) - 0.5) * 4.).clamp(0., 1.);
         let pos = ort(land, p);
-        if pos.y > 0.62 && !land.ist_fels(p) && wald(g, daten, p) < 0.5 && !(bach && (rinne(g, daten, p) || land.im_bach(p))) {
+        if pos.y > 0.62 && !land.ist_fels(p) && wald(g, daten, p) < 0.5 && !(bach && (rinne(g, daten, p) || land.im_bach(p))) && tuempel.bei(p) < WASSER {
             orte.push(halm(pos, z.zahl() * TAU, z.zwischen(0.95, 1.5) + 0.5 * horst, z.zwischen(0.8, 1.3) + 0.85 * horst));
         }
     }
@@ -58,6 +59,7 @@ struct Grund<'a> {
     daten: &'a [u8],
     gruen: &'a [u8],
     lager: Vec<[f32; 2]>,
+    tuempel: &'a Tuempel,
     bach: bool,
     geroell: bool,
     /// The trees by squares of eight metres.
@@ -144,6 +146,8 @@ impl Grund<'_> {
             let wurf = z.zahl();
             let wald = wald(g, daten, p);
             let [blume, hoch, platte] = wild(land, p);
+            let nass = self.tuempel.bei(p);
+            let trift = if nass > 0. { rauschen(p[0] / 6.5, p[1] / 6.5, 420) } else { 0. };
             let (art, k) = if y < -0.40 {
                 // Whole carpets of lilies in a sheltered corner, and a boulder that once rolled down the bank.
                 if y > -0.75 && rauschen(p[0] / 6., p[1] / 6., 419) > 0.62 && wurf > 0.985 && self.frei(p) {
@@ -190,6 +194,16 @@ impl Grund<'_> {
                 } else {
                     continue;
                 }
+            } else if nass > WASSER {
+                // Rushes stand in the shallow of a pool, further in the water is black and bare.
+                if nass < WASSER + 0.12 && trift > 0.45 && wurf < 0.6 {
+                    (SCHILF, z.zwischen(0.38, 0.62))
+                } else {
+                    continue;
+                }
+            } else if nass > 0.08 && trift > 0.52 && wurf < 0.30 {
+                // Around it tussocks of them, and cotton grass in whole drifts.
+                if trift > 0.60 || nass < WASSER - 0.2 { (RISPEN, z.zwischen(0.30, 0.62)) } else { (SCHILF, z.zwischen(0.34, 0.62)) }
             // What has leaves keeps its whole width out of the water.
             } else if self.bach && (rinne(g, daten, p) || land.am_bach(p, 0.6)) {
                 if wurf < 0.30 { (STEIN, z.zwischen(0.10, 0.36)) } else { continue }
@@ -311,7 +325,9 @@ impl Ernte {
         let mut staemme = HashMap::<_, Vec<_>>::new();
         land.baeume.iter().for_each(|b| staemme.entry(acht(b.ort)).or_default().push(b.ort));
         let geroell = land.talart() == regeln::tal::Talart::Steingrund;
-        let grund = Grund { land, daten, gruen, lager: land.gebiete.iter().filter_map(|g| g.lager).collect(), bach: crate::boden::hat_bach(land), geroell, staemme };
+        let tuempel = Tuempel::neu(land);
+        let grund =
+            Grund { tuempel: &tuempel, land, daten, gruen, lager: land.gebiete.iter().filter_map(|g| g.lager).collect(), bach: crate::boden::hat_bach(land), geroell, staemme };
         let g = Gegend::von(land);
         let n = g.n;
         let zahl = n / QUADRAT as usize;
@@ -323,7 +339,7 @@ impl Ernte {
             // One pair of dice for all of it, as ever: nothing in a known valley moves.
             for k in 0..zahl * zahl {
                 let samen = Zufall(z.0);
-                halme(ecke(k), &mut z, land, daten);
+                halme(ecke(k), &mut z, land, daten, &tuempel);
                 quadrate.push((samen, grund.quadrat(ecke(k), &mut z)));
             }
         } else {

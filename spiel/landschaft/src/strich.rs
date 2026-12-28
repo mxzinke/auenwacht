@@ -44,7 +44,7 @@ pub(crate) fn wuchs(land: &Land, p: [f32; 2]) -> [f32; 3] {
     let platte = 0.62 * rauschen(p[0] / 7., p[1] / 7., 8807) + 0.38 * rauschen(p[0] / 2.6, p[1] / 2.6, 8808);
     [g.blume, g.hoch, g.fels * ((platte - 0.50) * 7.).clamp(0., 1.)]
 }
-/// What the shaders know of it, see wiese.gdshaderinc: the tint and the peat, then straw, heather and leaves. A point for each cell.
+/// What the shaders know of it, see wiese.gdshaderinc: the tint and the peat, then straw, heather, leaves and pools. A point for each cell.
 pub(crate) struct Bilder([Gd<ImageTexture>; 2]);
 impl Bilder {
     pub fn neu(land: &Land) -> Option<Self> {
@@ -70,7 +70,8 @@ impl Bilder {
                 })
                 .collect()
         };
-        let weich = (0..2).fold(werte, |v, _| quer(&quer(&v, 1), m));
+        let mut weich = (0..2).fold(werte, |v, _| quer(&quer(&v, 1), m));
+        weich.iter_mut().zip(Tuempel::neu(land).werte).for_each(|(w, t)| w[7] = t);
         let bild = |ab: usize| {
             let d: Vec<u8> = weich.iter().flat_map(|w| [0, 1, 2, 3].map(|i| (w[ab + i] * 255.).round() as u8)).collect();
             let b = Image::create_from_data(m as i32, m as i32, false, Format::RGBA8, &PackedByteArray::from(d));
@@ -83,33 +84,103 @@ impl Bilder {
         Some(s)
     }
 }
-/// The roads from before our time as wide as they are. The rules only tread their middle: field and how bare it is.
-pub(crate) fn strassen(land: &Land) -> Vec<(usize, f32)> {
+/// Where the pools of the moor lie, a value for each cell: above `WASSER` it is water, a little below bare peat. The shaders and what
+/// grows there read the same numbers.
+#[derive(Clone)]
+pub(crate) struct Tuempel {
+    m: usize,
+    ecke: [f32; 2],
+    werte: Vec<f32>,
+}
+pub(crate) const WASSER: f32 = 0.5;
+impl Tuempel {
+    pub fn neu(land: &Land) -> Self {
+        let g = Gegend::von(land);
+        if g == Gegend::TAL {
+            return Self { m: 0, ecke: g.ecke, werte: vec![] };
+        }
+        let m = land.zellen();
+        let mut werte: Vec<f32> = (0..m * m)
+            .map(|z| {
+                let p = land.zellort(z);
+                let y = land.y(p);
+                if y < 0.75 || land.landstrich(p) != Landstrich::Moor {
+                    return 0.;
+                }
+                // Long ones lie across the slope between the hummocks, and none on a slope.
+                let v = 0.72 * rauschen(p[0] / 13., p[1] / 9., 6151) + 0.28 * rauschen(p[0] / 5.5, p[1] / 5.5, 6152);
+                ((v - 0.555) * 4.5 + WASSER).clamp(0., 1.) * (1.7 - land.steil(p) * 11.).clamp(0., 1.)
+            })
+            .collect();
+        // Trees and bushes keep a dry foot.
+        for o in land.baeume.iter().map(|b| b.ort).chain(land.buesche.iter().map(|b| b.0)) {
+            let w = &mut werte[land.zelle(o)];
+            *w = w.min(0.36);
+        }
+        // So does every road, and round our own square somebody has filled them up.
+        for p in land.orte.strassen.iter().flat_map(|s| &s.punkte) {
+            for [a, b] in [[0., 0.], [3., 0.], [-3., 0.], [0., 3.], [0., -3.]] {
+                werte[land.zelle([p[0] + a, p[1] + b])] = 0.;
+            }
+        }
+        for (z, w) in werte.iter_mut().enumerate().filter(|(_, w)| **w > 0.) {
+            *w *= ((regeln::abstand(land.zellort(z), regeln::hof::PLATZ) - 26.) / 22.).clamp(0., 1.);
+        }
+        Self { m, ecke: g.ecke, werte }
+    }
+    /// The same between the cells as the chip reads it.
+    pub fn bei(&self, p: [f32; 2]) -> f32 {
+        if self.m == 0 {
+            return 0.;
+        }
+        let [u, v] = [0, 1].map(|a| ((p[a] - self.ecke[a]) / ZELLE as f32 - 0.5).clamp(0., self.m as f32 - 1.001));
+        let (i, j) = (u as usize, v as usize);
+        let (a, b, k) = (u - i as f32, v - j as f32, j * self.m + i);
+        let w = |k: usize| self.werte[k];
+        (w(k) * (1. - a) + w(k + 1) * a) * (1. - b) + (w(k + self.m) * (1. - a) + w(k + self.m + 1) * a) * b
+    }
+}
+/// The roads from before our time as wide as they are. The rules only tread their middle: field, how bare it is, and whether that also
+/// holds where the rules have trodden more, because the road is only a path there.
+/// Towards our village and at the last farm a road is no more than a path: there it runs out in the grass.
+pub(crate) fn strassen(land: &Land) -> Vec<(usize, f32, bool)> {
     let g = Gegend::von(land);
-    let mut da = std::collections::BTreeMap::<usize, f32>::new();
-    for s in &land.orte.strassen {
-        for w in s.punkte.windows(2) {
-            let r = s.breite / 2. + 0.25;
+    let mut da = std::collections::BTreeMap::<usize, (f32, bool)>::new();
+    let platz = regeln::hof::PLATZ;
+    // A few steps beside another road are none.
+    for s in land.orte.strassen.iter().filter(|s| s.punkte.len() > 3) {
+        let ziel = s.punkte[s.punkte.len() - 1];
+        let zum_dorf = land.orte.sitze.iter().any(|x| regeln::abstand(x.dorf.ort, ziel) < 30.);
+        // Metres still to go from each point.
+        let mut rest = vec![0.; s.punkte.len()];
+        (0..rest.len() - 1).rev().for_each(|i| rest[i] = rest[i + 1] + regeln::abstand(s.punkte[i], s.punkte[i + 1]));
+        for (w, r) in s.punkte.windows(2).zip(rest.windows(2)) {
+            let voll = s.breite / 2. + 0.25;
             let d = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
             let ganz = (d[0] * d[0] + d[1] * d[1]).max(1e-6);
             let [von, bis] = [f32::min, f32::max].map(|wer| g.in_feldern([wer(w[0][0], w[1][0]), wer(w[0][1], w[1][1])]));
-            let bis = bis.map(|v| (v + r).max(0.) as usize);
-            for j in (von[1] - r).max(0.) as usize..=bis[1].min(g.n - 1) {
-                for i in (von[0] - r).max(0.) as usize..=bis[0].min(g.n - 1) {
+            let bis = bis.map(|v| (v + voll).max(0.) as usize);
+            for j in (von[1] - voll).max(0.) as usize..=bis[1].min(g.n - 1) {
+                for i in (von[0] - voll).max(0.) as usize..=bis[0].min(g.n - 1) {
                     let f = j * g.n + i;
                     let o = g.ort(f);
                     let t = (((o[0] - w[0][0]) * d[0] + (o[1] - w[0][1]) * d[1]) / ganz).clamp(0., 1.);
                     let weit = regeln::abstand(o, [w[0][0] + d[0] * t, w[0][1] + d[1] * t]);
-                    // Towards the village it loses itself in the grass: there our own feet decide.
-                    let nah = regeln::abstand(o, regeln::hof::PLATZ);
-                    let k = ((r - weit) / 0.8).clamp(0., 0.85) * ((nah - 24.) / 40.).clamp(0., 1.);
-                    if k > 0. {
-                        let alt = da.entry(f).or_default();
-                        *alt = alt.max(k);
+                    let bis_hof = if zum_dorf { 999. } else { r[0] + (r[1] - r[0]) * t };
+                    let heim = regeln::abstand(o, platz) - 12.;
+                    // 1 a road, 0 a path, and at the very end nothing.
+                    let breit = ((heim - 14.) / 50.).min((bis_hof - 15.) / 60.).clamp(0., 1.);
+                    let ende = (heim / 10. + 0.5).min(bis_hof / 10.).clamp(0., 1.);
+                    let getreten = 0.31 + 0.30 * rauschen(o[0] / 5., o[1] / 5., 6153);
+                    let k = ((0.85 + (voll - 0.85) * breit - weit) / 0.8).clamp(0., getreten + (0.85 - getreten) * breit) * ende;
+                    let pfad = breit < 1. && weit < 1.5 && heim > 48.;
+                    if k > 0. || pfad {
+                        let alt = da.entry(f).or_insert((0., true));
+                        *alt = (alt.0.max(k), alt.1 && pfad);
                     }
                 }
             }
         }
     }
-    da.into_iter().collect()
+    da.into_iter().map(|(f, (k, pfad))| (f, k, pfad)).collect()
 }
