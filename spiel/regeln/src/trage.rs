@@ -14,6 +14,8 @@ const HEBEN: f32 = 1.4;
 const TEMPO: f32 = 0.95;
 /// Seconds until those with work come as well: two hours of the village.
 const NOTFALLS: f32 = 90.;
+/// So long the dead lie in peace. Then burying goes before all work, and nobody has to order it.
+const RUHE: f32 = 60.;
 /// How high the cloth lies above the ground, down and up.
 pub const LIEGT: f32 = 0.06;
 pub const TRAEGT: f32 = 0.8;
@@ -145,7 +147,7 @@ impl Welt {
                 let Some(m) = t.wen.and_then(|id| self.wer(id)) else { return false };
                 let Some(b) = &m.bahre else { return false };
                 let (o, w) = if wohin == Wohin::Grab {
-                    (b.grab, self.bauten[0].dreh)
+                    (self.am_kopf(b.grab, [0., crate::grab::MITTE]), self.bauten[0].dreh)
                 } else if m.ort == b.ursprung {
                     (b.mitte(), b.blick)
                 } else {
@@ -172,7 +174,14 @@ impl Welt {
             let offen = haus || [HOLM, -HOLM].iter().all(|&s| self.karte.frei(vor(platz, w, s)));
             let frei = self.karte.frei(anlauf) && self.schlagbahn(anlauf, if haus { vor(platz, w, -HOLM) } else { platz });
             // Alone at the wrong end is better than not at all.
-            let strafe = if offen { 0. } else { 60. } + if frei { 0. } else { 30. };
+            // Not on the legs of the next one who lies there, if the other side is free.
+            let auf_wem = self.leute.iter().filter(|m| m.tot.is_some() && Some(m.id) != t.wen && abstand(m.ort, platz) < 4.).any(|m| {
+                (0..5).any(|i| {
+                    let l = vor(m.ort, m.blick, -0.4 * i as f32);
+                    [-0.9, -0.3, 0.3, 0.9].iter().any(|&s| abstand(vor(platz, w, s), l) < 0.5)
+                })
+            });
+            let strafe = if offen { 0. } else { 60. } + if frei { 0. } else { 30. } + if auf_wem { 20. } else { 0. };
             let ziel = if frei { anlauf } else { vor(platz, w, -HOLM) };
             let Some(mut p) = self.karte.suche(start, ziel) else { continue };
             let lang = p.windows(2).map(|z| abstand(z[0], z[1])).sum::<f32>() + strafe;
@@ -223,7 +232,7 @@ impl Welt {
         let toter = wen.and_then(|id| self.wer(id));
         // An empty stretcher in the grass has waited long enough.
         let (familie, wartet) = toter.map_or((0, 2. * NOTFALLS), |m| (m.haushalt, m.tot.unwrap_or(0.)));
-        let wartet = if self.zeit < self.begraben { wartet.max(3. * NOTFALLS + 1.) } else { wartet };
+        let wartet = if toter.is_some() && wartet > RUHE { wartet.max(3. * NOTFALLS + 1.) } else { wartet };
         let erzaehlt = |id: u32| {
             self.vorfall.as_ref().is_some_and(|v| v.mensch == id || v.zweiter == Some(id)) || self.szene.as_ref().is_some_and(|s| s.mensch == id || s.zweiter == Some(id))
         };
@@ -275,8 +284,9 @@ impl Welt {
         }
     }
     pub(crate) fn tragen_schritt(&mut self) {
-        if (self.zeit * 10.).round() as u64 % 20 == 0 {
+        if self.takt % 20 == 0 {
             self.tragen_besetzen();
+            self.graeber_pflegen();
         }
         let unterwegs: Vec<(u32, bool, Ort)> = self.tragen.iter().filter(|t| t.da && t.helfer.is_some()).map(|t| (t.id, matches!(t.stufe, Stufe::Tragen(_)), t.ort)).collect();
         // The list stays in place meanwhile: each sees whom the others are already fetching.
@@ -342,6 +352,12 @@ impl Welt {
         };
         for id in h {
             self.traeger(id, vec![Tun::Geh(tuer), Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Rein(haus))], t.id);
+        }
+        // Meanwhile a third one digs.
+        if let Some(plan) = self.grab_offen(Some(wen)).filter(|_| !self.alarm())
+            && let Some([wer, _]) = self.zwei_traeger(tuer, Some(wen))
+        {
+            self.traeger(wer, plan, t.id);
         }
         self.tragen.push(t);
     }
@@ -496,6 +512,11 @@ impl Welt {
                         }
                         return false;
                     }
+                    if w == Wohin::Grab
+                        && let Some(g) = t.wen.and_then(|id| self.grab_von(id))
+                    {
+                        g.tiefe = 1.;
+                    }
                     t.weiter(Stufe::Senken(w));
                 }
             }
@@ -569,12 +590,9 @@ impl Welt {
                     } else {
                         let id = self.leute[i].id;
                         self.leute[i].fort = true;
-                        for g in self.graeber.iter_mut().filter(|g| g.wer == id) {
-                            g.offen = false;
-                        }
                         (t.wen, t.auf) = (None, false);
-                        for id in ids {
-                            self.traeger(id, vec![Tun::Tu(Haltung::Trauern, 4.5, Wirkung::Nichts)], t.id);
+                        for (k, plan) in self.am_offenen_grab(id, ids).into_iter().enumerate() {
+                            self.traeger(ids[k], plan, t.id);
                         }
                         t.weiter(Stufe::Trauern);
                     }

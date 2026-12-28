@@ -4,7 +4,7 @@
 use crate::requisit::Zutat;
 use crate::vorfall::Sache;
 use crate::welt::sonne_am;
-use crate::wetter::{eis, front, winter};
+use crate::wetter::{Himmel, winter};
 use crate::{JAHRESZEIT, TAG, Welt};
 
 pub const JAHR: f32 = (JAHRESZEIT * 4) as f32;
@@ -142,17 +142,17 @@ impl Natur {
                 _ => true,
             }
     }
-    /// Whether there is any of it at this very hour.
-    pub fn da(self, zeit: f64) -> bool {
-        let nass = || crate::wetter::faellt(zeit);
+    /// Whether there is any of it at this very hour, under this sky.
+    pub fn da(self, himmel: Himmel, zeit: f64) -> bool {
+        let nass = || himmel.faellt(zeit);
         self.zeit_im_jahr(zeit)
             && match self {
                 Biene | Schmetterling | Libelle => !nass() && !dunkel(zeit),
                 Gluehwurm => dunkel(zeit) && !nass(),
                 Grille | Muecke | Trocken => !nass(),
                 Hitze => !nass() && (11. ..18.5).contains(&(jahrestag(zeit).fract() * 24.)),
-                Sterne => dunkel(zeit) && front((zeit / TAG as f64 * 24.) as f32) < 0.08,
-                OffenesWasser => eis(zeit, 1.).dick <= 0.,
+                Sterne => dunkel(zeit) && himmel.front(zeit / TAG as f64 * 24.) < 0.08,
+                OffenesWasser => himmel.eis(zeit, 1.).dick <= 0.,
                 _ => true,
             }
     }
@@ -160,7 +160,7 @@ impl Natur {
 impl Welt {
     /// The same for this valley, where a hard winter freezes the lake sooner.
     pub fn es_gibt(&self, was: Natur) -> bool {
-        was.da(self.uhr()) && (was != OffenesWasser || self.eis.dick <= 0.)
+        was.da(self.himmel(), self.uhr()) && (was != OffenesWasser || self.eis.dick <= 0.)
     }
     /// Whether everything a story shows and speaks of is about.
     pub(crate) fn passt_zu(&self, natur: &[Natur], dinge: &[crate::requisit::Auftritt]) -> bool {
@@ -228,12 +228,12 @@ pub const WORTE: &[(&str, Natur)] = &[
     ("wartet auf den Winter", NichtWinter),
 ];
 /// Those of several ways to put it that fit just now. If none does, all of them.
-pub fn passende<'a>(worte: &[&'a str], zeit: f64) -> Vec<&'a str> {
-    let v: Vec<_> = worte.iter().copied().filter(|t| passt(t, zeit)).collect();
+pub fn passende<'a>(worte: &[&'a str], himmel: Himmel, zeit: f64) -> Vec<&'a str> {
+    let v: Vec<_> = worte.iter().copied().filter(|t| passt(t, himmel, zeit)).collect();
     if v.is_empty() { worte.to_vec() } else { v }
 }
-pub fn passt(text: &str, zeit: f64) -> bool {
-    WORTE.iter().all(|(w, n)| n.da(zeit) || !text.contains(w))
+pub fn passt(text: &str, himmel: Himmel, zeit: f64) -> bool {
+    WORTE.iter().all(|(w, n)| n.da(himmel, zeit) || !text.contains(w))
 }
 
 #[cfg(test)]
@@ -241,7 +241,7 @@ mod tests {
     use super::*;
     /// Hours of three years in which there is any of it, as days of the year.
     fn tage(n: Natur) -> std::collections::BTreeSet<u32> {
-        (0..3 * 16 * 24).map(|h| (h as f64 + 0.5) / 24.).filter(|t| n.da(t * TAG as f64)).map(|t| t.rem_euclid(16.) as u32).collect()
+        (0..3 * 4 * JAHRESZEIT * 24).map(|h| (h as f64 + 0.5) / 24.).filter(|t| n.da(Himmel(7), t * TAG as f64)).map(|t| t.rem_euclid(JAHR as f64) as u32).collect()
     }
     /// The calendar on the wall: what may be seen on which day.
     #[test]
@@ -268,8 +268,8 @@ mod tests {
     }
     #[test]
     fn worte_kennen_die_jahreszeit() {
-        let mittag = |tag: f64| (tag + 0.5) * TAG as f64;
-        assert!(!passt("Halt, wer da? Ach, ein Igel.", mittag(13.)) && passt("Halt, wer da? Ach, ein Igel.", mittag(5.)));
-        assert!(!passt("Bei Himbeeren weiß ich den Weg.", mittag(1.)) && passt("Eins noch.", mittag(13.)));
+        let passt = |t: &str, tag: f64| passt(t, Himmel(7), (tag + 0.5) * TAG as f64);
+        assert!(!passt("Halt, wer da? Ach, ein Igel.", 13.) && passt("Halt, wer da? Ach, ein Igel.", 5.));
+        assert!(!passt("Bei Himbeeren weiß ich den Weg.", 1.) && passt("Eins noch.", 13.));
     }
 }

@@ -416,6 +416,7 @@ impl Boden {
             self.beschirme(land, &beschirmt);
         }
         self.faellig.extend(beschirmt.iter().chain(&dachlos));
+        self.strassen.verschneit(schnee);
         self.strassen.zeige(welt, self.gezeichnet.is_none(), &mut self.seiten);
         let neu = frisch(welt, self.n);
         if neu != self.frisch {

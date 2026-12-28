@@ -20,7 +20,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, nachts
 - [ ] **Tiere mit Gründen.** Jede Art hat Anlass, Rückzugsort und Schlaf und reagiert auf Regen, Winter, Lärm und Kampf. *Beauftragt*
 - [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Es gibt weniger Botengänge, dafür echte Entscheidungen mit Folgen. Nichts drängt sich auf, keine hält das Spiel auf, im Kampf zählt nur der Kampf. *In Arbeit*
 - [ ] **Geführte erste Stunde.** Schritt für Schritt vom Zelt bis zum ersten Nachbarn, ohne zu drängeln. *In Arbeit*
-- [ ] **Immens größeres Land.** 1024 × 1024 m, jedes Mal anders, mit 18 bis 28 Gebieten. *In Arbeit*
+- [ ] **Immens größeres Land.** 1024 × 1024 m, jedes Mal anders, mit 16 bis 20 Gebieten. *In Arbeit*
 - [ ] **Andere Herrschaften.** Eigene Burgen und Dörfer, die handeln, heiraten, angreifen und sich angreifen lassen. Beim Gründen wählbar: mit Gegnern oder friedlich. *In Arbeit*
 - [ ] **Überfallen und erobern.** Eigene Rotten führen, plündern, belagern, Land halten. *In Arbeit*
 - [ ] **Nichts nur abklicken.** Was ohnehin getan werden muss, läuft von allein. *In Arbeit*

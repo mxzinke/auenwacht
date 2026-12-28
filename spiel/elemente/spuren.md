@@ -15,6 +15,7 @@ Umfasst: `abdruck.rs`, `abdruck.gdshader`, `spaene.rs`, `fleck.rs`, `fleck.gdsha
 | `leute/auskunft.rs`, `tiere.rs`, `karren.rs` | sagen, wer mit welcher Sohle wo läuft (`laeufer`, `raeder`). Je Tierart eine Angabe in `tiere/sorte.rs`, `sohle()` |
 | `landschaft/src/boden.rs` | `WEIDE_KAHL`: wo Hufe das Gras weggetreten haben, am Trog, im Tor und unter dem Dach der Weide, siehe [bauernhof.md](bauernhof.md) |
 | `wirkung.rs` | `spuren()` ruft alles einmal je Bild, `klecks()` legt Blut |
+| `abdruck.rs`, `platscht` | Im Wasser drückt sich nichts ab. Tritte und Räder dort werden zu Tropfen, siehe [bruecke-furt.md](bruecke-furt.md) |
 | `winterzeichen.rs` | Fährte der Wölfe aus `welt.winter.faehrte`, mit eigenem Ring |
 | `leute/geraete.rs` | `kerbe()`, wächst mit jedem Hieb |
 | `zimmerei/src/lager.rs` | `feuer()` und `korb()`, brennend oder kalt |

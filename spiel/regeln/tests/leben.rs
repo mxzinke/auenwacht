@@ -24,7 +24,7 @@ fn bis(w: &mut Welt, tag: u32, stunde: f32) -> Vec<(u32, Was)> {
     let (mut v, mut gelesen) = (vec![], w.gemeldet);
     while w.tag() < tag || w.stunde() < stunde {
         w.schritt();
-        if (w.zeit * 10.) as u64 % 10800 == 0 {
+        if w.takt % 10800 == 0 {
             let lager = w.bauten.iter().find(|b| b.art == Art::Lager).unwrap().id;
             for (x, n) in [(Ware::Brot, 30), (Ware::Fisch, 20), (Ware::Brennholz, 20)] {
                 w.bau_mut(lager).unwrap().lager[x] += n;

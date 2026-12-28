@@ -27,7 +27,7 @@ fn spiele(saat: u64, tage: u32) -> Lauf {
     let (mut gelesen, mut h, mut fisch) = (0, 99, w.geschichte.gemacht[Ware::Fisch as usize]);
     while w.tag() < tage {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         let neu = (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize;

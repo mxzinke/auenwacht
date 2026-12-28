@@ -91,7 +91,7 @@ impl Welt {
     /// Fish that one pair of hands lands more in these days beside a fire.
     fn mehr_am_feuer(&self) -> f32 {
         let (auf, ab) = self.sonne();
-        let zeit = TAGE as f32 * (ab - auf - 0.55) * TAG / 24. * AM_WASSER;
+        let zeit = TAGE as f32 * (ab - auf - 0.55) / (ab - auf) * (TAG - crate::welt::NACHT as f32) * AM_WASSER;
         let fang = |geduld: f32| zeit / ((ANGELN[0] + ANGELN[1] / 2.) * geduld / KORBVOLL as f32 + HANDGRIFFE);
         fang(LICHT) - fang(WINTERGEDULD)
     }

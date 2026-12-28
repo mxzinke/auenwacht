@@ -74,6 +74,7 @@ pub struct Landschaft {
     flaechen: Vec<Flaeche>,
     stege: Vec<Flaeche>,
     tennen: Vec<Flaeche>,
+    ladehof: Option<Flaeche>,
     neu: bool,
     belegung: bool,
 }
@@ -113,6 +114,7 @@ impl Landschaft {
             stege: vec![],
             blickweite: 0.,
             tennen: vec![],
+            ladehof: None,
             neu: false,
             belegung: false,
         }
@@ -149,6 +151,11 @@ impl Landschaft {
             self.tennen.clear();
             self.tennen.extend(tennen);
             self.kraut.an_der_tenne(&self.tennen);
+        }
+        let ladehof = welt.ladehof().map(|(ort, dreh, mass)| Flaeche { ort, dreh, mass, art: Belag::Hof });
+        if self.ladehof != ladehof {
+            self.ladehof = ladehof;
+            self.kraut.am_ladeplatz(self.ladehof.as_slice());
         }
         if self.belegung {
             self.boden.flaechen(&self.flaechen, &self.stege);

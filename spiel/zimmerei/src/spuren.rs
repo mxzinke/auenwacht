@@ -1,5 +1,6 @@
 //! Small things people leave around a house. Origin at the wall, +z looks away from it.
 use super::*;
+use blumen::Seite;
 use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
@@ -53,6 +54,55 @@ pub enum Spur {
     Teppich(u8),
 }
 use Spur::*;
+impl Spur {
+    /// One of each kind and season: for the tests, and for `leg` in bild::live.
+    pub const ALLE: [Self; 44] = [
+        Kranz(0),
+        Kranz(1),
+        Kranz(2),
+        Trauerflor,
+        Kuebel(0),
+        Kuebel(1),
+        Kuebel(2),
+        Kuerbisse,
+        Kraeuter,
+        Zwiebeln,
+        Besen,
+        Schneeschippe,
+        Spielzeug,
+        Vernagelt,
+        Scherben,
+        Holz(0),
+        Holz(3),
+        Holz(6),
+        Leine,
+        Loeschtrog,
+        Schleifstein,
+        Hackklotz,
+        Saegemehl,
+        Reisig,
+        Dauben,
+        Muehlstein,
+        Pflug,
+        Salzkorb,
+        Klotz,
+        Regentonne(0),
+        Regentonne(1),
+        Regentonne(2),
+        Leiter,
+        Kisten,
+        Koerbe,
+        Zuber,
+        Schubkarre,
+        Stockrosen(0, 0),
+        Stockrosen(1, 1),
+        Stockrosen(2, 2),
+        Eimer(0),
+        Eimer(1),
+        Garnkorb,
+        Teppich(0),
+    ];
+}
 
 const TANNE: V = V(0.045, 0.19, 0.062);
 const ORANGE: V = V(2.35, 0.62, 0.045);
@@ -63,15 +113,6 @@ pub fn spur(was: Spur, saat: u64) -> Bau {
         let ende = w.netze.iter().flat_map(|n| &n.folge).copied().fold(0.01, f32::max);
         w.netze.iter_mut().flat_map(|n| &mut n.folge).for_each(|f| *f /= ende);
     })
-}
-/// A soft cluster of leaves around a point.
-fn busch(w: &mut Werk, m: V, r: f32, n: usize, c: V) {
-    let mut los = w.los;
-    for _ in 0..n {
-        let d = V(los.zw(-r, r), los.zw(-r * 0.4, r), los.zw(-r, r));
-        let ton = c * los.zw(0.55, 1.4);
-        w.laub(m + d - Y * 0.05, m + d + Y * los.zw(0.05, 0.13), ton, r * 0.42);
-    }
 }
 fn eimer(w: &mut Werk, p: V, r: f32, h: f32, inhalt: V) {
     let n = if w.nah { 12 } else { 6 };
@@ -126,32 +167,57 @@ fn baue(w: &mut Werk, was: Spur) {
     match was {
         Kranz(sorte) => {
             let r = 0.24;
-            let n = if w.nah { 26 } else { 9 };
-            let c = [TANNE, V(2.1, 0.86, 0.12), GRUEN * 1.1][sorte as usize % 3];
+            let n = if w.nah { 30 } else { 9 };
+            let c = [TANNE, V(1.5, 0.78, 0.2), GRUEN * 1.1][sorte as usize % 3];
             for j in 0..n {
                 let a = j as f32 * TAU / n as f32;
-                let m = V(a.sin() * r, a.cos() * r, 0.03);
-                let d = (Y + V(a.cos() * 0.4, 0., 0.3 * (j as f32 * 2.1).sin())) * if w.nah { 0.07 } else { 0.1 };
+                let quer = [0.35, -0.05, -0.4][j % 3];
+                let m = V(a.sin(), a.cos(), 0.) * (r + 0.02 * quer) + Z * 0.03;
+                // Bound round the hoop, every tuft over the foot of the one before.
+                let d = V(a.cos() + a.sin() * quer, -a.sin() + a.cos() * quer, 0.35 + 0.2 * (j as f32 * 2.1).sin());
                 let ton = c * los.zw(0.7, 1.35);
-                w.laub(m - d, m + d, ton, if w.nah { 0.085 } else { 0.1 });
+                if w.nah {
+                    w.blaetter(m - d * 0.03, m + d * 0.1, ton, 0.075, [0.24, 0.2, 0.42][sorte as usize % 3], Seite::Vorn)
+                } else {
+                    w.laub(m - d * 0.08, m + d * 0.08, ton, 0.1)
+                }
             }
             if w.nah {
                 let punkte: &[V] = match sorte % 3 {
-                    0 => &[OXID],
-                    1 => &[OXID * 1.3, V(2.4, 1.6, 0.3), OXID],
-                    _ => &[V(2.4, 2.3, 1.9), V(2.6, 1.7, 0.1), V(1.1, 0.25, 1.4), OXID],
+                    0 => &[OXID * 1.3],
+                    1 => &[OXID * 1.3, V(1.9, 0.75, 0.1), OXID],
+                    _ => &[V(2.4, 2.3, 1.9), V(2.3, 1.35, 0.1), V(1.1, 0.25, 1.4), OXID * 1.4],
                 };
                 for j in 0..9 {
                     let a = j as f32 * TAU / 9. + 0.2;
-                    let m = V(a.sin() * r, a.cos() * r, 0.095);
+                    let m = V(a.sin() * r, a.cos() * r, 0.105);
+                    let (c, hin) = (punkte[j % punkte.len()], V(a.sin() * 0.4, a.cos() * 0.4, 1.).eins());
                     // Blossoms are larger than berries, and they get no red ribbon: that belongs to winter.
-                    w.laub(m - Y * 0.025, m + Y * 0.03, punkte[j % punkte.len()], if sorte % 3 == 2 { 0.05 } else { 0.031 });
+                    if sorte % 3 == 2 {
+                        w.stern(m, hin, c, 0.05, Seite::Vorn);
+                        w.auge(m, hin, 0.05);
+                    } else {
+                        for k in 0..3 {
+                            let q = m + V((k as f32 * 2.1 + a).sin() * 0.02, (k as f32 * 2.1 + a).cos() * 0.02, 0.);
+                            w.laub(q - Y * 0.014, q + Y * 0.014, c * [1., 0.8, 1.15][k], 0.015);
+                        }
+                    }
                 }
                 let band = if sorte % 3 == 2 { V(1.9, 1.35, 0.4) } else { OXID };
+                // Two loops and a knot, and the ends flutter.
                 for s in [-1., 1.] {
-                    w.kasten(0.95, Tuch, band, V(0.055 * s, -r - 0.045, 0.1), V(0.055, 0.025 * s, 0.), V(0., 0.032, 0.), Z * 0.01);
-                    w.kasten(0.95, Tuch, band, V(0.045 * s, -r - 0.17, 0.095), V(0.024, 0., 0.), V(0.02 * s, 0.1, 0.), Z * 0.006);
+                    w.kasten(0.95, Tuch, band, V(0.052 * s, -r - 0.03, 0.105), V(0.05, 0.022 * s, 0.), V(-0.006 * s, 0.03, 0.), Z * 0.014);
+                    w.vorhang(-r - 0.04, 0.55, |w| {
+                        let p = |t: f32| V((0.012 + 0.05 * t) * s, -r - 0.045 - 0.21 * t, 0.105);
+                        for (a, b) in [(0., 0.35), (0.35, 0.7), (0.7, 1.)] {
+                            let k = X * 0.02;
+                            let (a, b) = (p(a), p(b));
+                            w.flaeche(0.95, Tuch, band * 0.9, &[b - k, b + k, a + k, a - k]);
+                            w.flaeche(0.95, Tuch, band * 0.6, &[a - k, a + k, b + k, b - k]);
+                        }
+                    });
                 }
+                w.block(0.96, Tuch, band * 0.8, V(0., -r - 0.03, 0.115), V(0.03, 0.045, 0.03));
             }
         }
         Regentonne(art) => {
@@ -170,7 +236,7 @@ fn baue(w: &mut Werk, was: Spur) {
                 }
             }
             w.kranz(0.7, Brett, c * 0.7, p, &profil[4..7], n);
-            w.kranz(0.95, Erde, V(0.05, 0.085, 0.10), p, &[(0.226, 0.77), (0., 0.772)], n);
+            w.wasser(|w| w.kranz(0.95, Erde, V(0.05, 0.085, 0.10), p, &[(0.226, 0.77), (0., 0.772)], n));
             for y in if w.nah { &[0.1, 0.3, 0.6, 0.77][..] } else { &[0.3, 0.6][..] } {
                 w.kranz(0.8, Eisen, METALL * 1.6, p, &[(bauch(*y) + 0.007, *y), (bauch(y + 0.045) + 0.007, y + 0.045)], n);
             }
@@ -284,37 +350,50 @@ fn baue(w: &mut Werk, was: Spur) {
         Garnkorb => weberei::korb(w, V(0., 0., 0.), 0.19),
         Teppich(muster) => weberei::teppich(w, muster as usize),
         Stockrosen(jahr, sorte) => {
-            let bunt = [[V(2.3, 0.55, 0.95), V(2.6, 1.3, 1.5)], [V(1.25, 0.07, 0.16), V(2.4, 0.35, 0.42)], [V(2.7, 2.3, 1.5), V(2.6, 1.6, 0.35)]][sorte as usize % 3];
-            let gruen = [V(0.36, 0.62, 0.14), GRUEN * 1.05, V(0.62, 0.56, 0.17)][jahr as usize % 3];
+            let bunt = [[V(2.1, 0.45, 0.85), V(2.4, 1.2, 1.4)], [V(1.25, 0.07, 0.16), V(2.2, 0.32, 0.4)], [V(2.5, 2.1, 1.4), V(2.4, 1.4, 0.35)]][sorte as usize % 3];
+            let gruen = [V(0.28, 0.5, 0.1), GRUEN * 1.05, V(0.62, 0.5, 0.15)][jahr as usize % 3];
             let n = if w.nah { 7 } else { 4 };
-            for i in 0..n {
-                let x = (i as f32 / (n - 1) as f32 - 0.5) * 1.5 + los.zw(-0.08, 0.08);
-                let h = los.zw(1.05, 1.85) * if jahr == 0 { 0.55 } else { 1. };
-                let fuss = V(x, 0., 0.24 + los.zw(-0.07, 0.1));
-                let kopf = fuss + V(los.zw(-0.09, 0.09), h, los.zw(-0.08, 0.05));
-                let auf = |t: f32| fuss + (kopf - fuss) * t;
-                w.brett(0.6, gruen * 0.7, fuss, kopf, if w.nah { 0.018 } else { 0.03 });
-                for k in 0..if w.nah { 8 } else { 3 } {
-                    let t = 0.04 + k as f32 * if w.nah { 0.06 } else { 0.16 };
-                    let a = k as f32 * 2.4 + i as f32;
-                    let d = V(a.sin(), 0.12, a.cos().abs() * 0.8) * (0.2 * (1.05 - t));
-                    w.laub(auf(t), auf(t) + d + Y * 0.05, gruen * los.zw(0.7, 1.3), 0.13 * (1.15 - t));
-                }
-                if jahr > 0 {
-                    let m = if w.nah { 8 } else { 4 };
-                    for k in 0..m {
-                        let t = 0.40 + 0.6 * k as f32 / m as f32;
-                        // The lowest have faded first.
-                        if jahr == 2 && t < 0.7 {
-                            continue;
+            // The tall ones bend from the root.
+            w.wiegend(
+                |p| 0.5 * p.1.max(0.),
+                |w| {
+                    for i in 0..n {
+                        let x = (i as f32 / (n - 1) as f32 - 0.5) * 1.5 + los.zw(-0.08, 0.08);
+                        let h = los.zw(1.05, 1.85) * if jahr == 0 { 0.55 } else { 1. };
+                        let fuss = V(x, 0., 0.24 + los.zw(-0.07, 0.1));
+                        let kopf = fuss + V(los.zw(-0.09, 0.09), h, los.zw(-0.08, 0.05));
+                        let auf = |t: f32| fuss + (kopf - fuss) * t;
+                        w.brett(0.6, gruen * 0.7, fuss, kopf, if w.nah { 0.018 } else { 0.03 });
+                        for k in 0..if w.nah { 7 } else { 3 } {
+                            let t = 0.03 + k as f32 * if w.nah { 0.07 } else { 0.16 };
+                            let a = k as f32 * 2.4 + i as f32;
+                            let d = V(a.sin(), 0.25, a.cos().abs() * 0.8 + 0.1) * (0.2 * (1.05 - t));
+                            w.blaetter(auf(t), auf(t) + d + Y * 0.03, gruen * los.zw(0.7, 1.3), 0.12 * (1.2 - t), 0.6, Seite::Beide);
                         }
-                        let a = k as f32 * 2.1 + i as f32 * 1.3;
-                        let q = auf(t) + V(a.sin() * 0.05, 0., 0.045 + 0.03 * a.cos().abs());
-                        let r = 0.075 * (1.35 - 0.85 * t) * if w.nah { 1. } else { 1.7 };
-                        w.laub(q - Y * r, q + Y * r + Z * 0.03, bunt[(i + k % 2) % 2] * los.zw(0.8, 1.15), r);
+                        if jahr > 0 {
+                            let m = if w.nah { 9 } else { 4 };
+                            for k in 0..m {
+                                let t = 0.40 + 0.6 * k as f32 / m as f32;
+                                let a = k as f32 * 2.1 + i as f32 * 1.3;
+                                // They sit on the stem and look out to all sides that are not the wall.
+                                let hin = V(a.sin() * 0.8, 0.2, 0.55 + 0.4 * a.cos().abs()).eins();
+                                let q = auf(t) + hin * 0.05;
+                                let r = 0.075 * (1.35 - 0.85 * t);
+                                let c = bunt[(i + k % 2) % 2] * los.zw(0.8, 1.15);
+                                if !w.nah {
+                                    w.laub(q - Y * r * 1.7, q + Y * r * 1.7 + Z * 0.03, if jahr == 2 && t < 0.7 { gruen } else { c }, r * 1.7);
+                                } else if jahr == 2 && t < 0.7 || k + 1 == m {
+                                    // The lowest have faded first and leave a green button, the topmost has not opened.
+                                    w.laub(q - Y * 0.02, q + Y * 0.025, gruen * 1.2, 0.022);
+                                } else {
+                                    w.stern(q, hin, c, r, Seite::Beide);
+                                    w.auge(q, hin, r);
+                                }
+                            }
+                        }
                     }
-                }
-            }
+                },
+            );
         }
         Klotz => {
             w.rund(0.4, Balken, EICHE, V(0., -0.12, 0.), Y * 0.42, 0.25);
@@ -325,26 +404,60 @@ fn baue(w: &mut Werk, was: Spur) {
         }
         Trauerflor => {
             let schwarz = V(0.05, 0.05, 0.06);
+            let (n, m) = if w.nah { (6, 7) } else { (3, 1) };
             for s in [-1., 1.] {
-                for i in 0..5 {
-                    let punkt = |t: f32| V(s * t * 0.68, 0.12 * (t * PI).cos() - 0.12 * (1. - t), 0.05);
-                    let (a, b) = (punkt(i as f32 / 5.), punkt((i + 1) as f32 / 5.));
-                    w.kasten(0.8, Tuch, schwarz, (a + b) * 0.5, (b - a) * 0.5, Y * 0.052, Z * 0.013);
+                for i in 0..n {
+                    let punkt = |t: f32| V(s * t * 0.5, 0.12 * (t * PI).cos() - 0.12 * (1. - t), 0.05);
+                    let (a, b) = (punkt(i as f32 / n as f32), punkt((i + 1) as f32 / n as f32));
+                    w.kasten(0.8, Tuch, schwarz * (1. + 0.4 * (i % 2) as f32), (a + b) * 0.5, (b - a) * 0.5, Y * 0.052, Z * 0.013);
                 }
-                w.kasten(0.9, Tuch, schwarz, V(s * 0.69, -0.36, 0.05), X * 0.052, Y * 0.37, Z * 0.012);
+                // The ends are fast at the nail and stir in the wind.
+                w.vorhang(-0.1, 0.5, |w| {
+                    for i in 0..m {
+                        let p = |i: usize| V(s * 0.51, -0.1 - 0.62 * i as f32 / m as f32, 0.056 + 0.012 * (i as f32 * 2.4).sin());
+                        let (a, b, k) = (p(i), p(i + 1), X * (0.044 + 0.002 * i as f32));
+                        w.flaeche(0.9, Tuch, schwarz, &[b - k, b + k, a + k, a - k]);
+                        w.flaeche(0.9, Tuch, schwarz * 0.7, &[a - k, a + k, b + k, b - k]);
+                    }
+                });
+                w.block(0.92, Tuch, schwarz * 1.5, V(s * 0.505, -0.115, 0.062), V(0.115, 0.11, 0.036));
             }
         }
         Kuebel(zeit) => {
             eimer(w, X * 0., 0.27, 0.36, BODEN);
-            let (n, c) = if w.nah { (34, GRUEN * 0.85) } else { (6, GRUEN * 0.8) };
-            busch(w, Y * 0.42, 0.23, n, c);
-            let farben: [V; 2] = [[V(2.7, 1.9, 0.12), V(2.5, 2.4, 2.)], [OXID * 1.5, V(2.3, 0.55, 0.9)], [V(0.95, 0.24, 1.25), V(2.3, 0.75, 0.07)]][zeit as usize % 3];
-            for j in 0..if w.nah { 22 } else { 5 } {
-                let a = j as f32 * 2.4;
-                let r = 0.05 + 0.25 * (j as f32 / 22.);
-                let p = V(a.sin() * r, 0.69 - r * 0.6 + los.zw(-0.03, 0.06), a.cos() * r);
-                w.laub(p - Y * 0.03, p + Y * 0.035, farben[j % 2], if w.nah { 0.05 } else { 0.09 });
-            }
+            let farben: [V; 2] = [[V(2.3, 1.55, 0.12), V(2.3, 2.2, 1.8)], [OXID * 1.6, V(2.1, 0.5, 0.85)], [V(0.95, 0.24, 1.25), V(2.1, 0.68, 0.07)]][zeit as usize % 3];
+            let (n, m) = if w.nah { (30, 20) } else { (6, 5) };
+            // From the earth out to all sides, over the rim too.
+            w.wiegend(
+                |p| 1.3 * (p.1 - 0.34).max(0.),
+                |w| {
+                    for j in 0..n {
+                        let (a, t) = (j as f32 * 2.4, (j as f32 + 0.5) / n as f32);
+                        let d = V(a.sin() * t.sqrt(), 0., a.cos() * t.sqrt());
+                        let (wurzel, spitze) = (d * 0.14 + Y * 0.34, d * los.zw(0.25, 0.34) + Y * (0.62 - 0.22 * t + los.zw(-0.04, 0.05)));
+                        w.blaetter(
+                            wurzel + (spitze - wurzel) * if w.nah { 0.35 } else { 0. },
+                            spitze,
+                            GRUEN * los.zw(0.6, 1.3),
+                            if w.nah { 0.1 } else { 0.15 },
+                            0.45,
+                            Seite::Beide,
+                        );
+                    }
+                    for j in 0..m {
+                        let (a, t) = (j as f32 * 2.4 + 0.7, ((j as f32 + 0.5) / m as f32).sqrt());
+                        let hin = V(a.sin() * t * 0.9, 1. - 0.45 * t, a.cos() * t * 0.9).eins();
+                        let p = V(a.sin() * t * 0.29, 0.7 - 0.2 * t * t + los.zw(-0.03, 0.04), a.cos() * t * 0.29);
+                        let c = farben[j % 2] * los.zw(0.85, 1.1);
+                        if w.nah {
+                            w.stern(p, hin, c, 0.052, Seite::Beide);
+                            w.auge(p, hin, 0.052);
+                        } else {
+                            w.laub(p - Y * 0.05, p + Y * 0.05, c, 0.09);
+                        }
+                    }
+                },
+            );
         }
         Kuerbisse => {
             kuerbis(w, 0.8, V(-0.18, -0.01, 0.), 0.23, ORANGE);
@@ -359,33 +472,57 @@ fn baue(w: &mut Werk, was: Spur) {
             for j in 0..5 {
                 let x = (j as f32 - 2.) * 0.25;
                 let l = los.zw(0.3, 0.46);
-                let c = [GRUEN, V(0.42, 0.24, 0.62), V(0.62, 0.55, 0.12)][j % 3];
+                // Sage, lavender and yarrow, heads down.
+                let (kraut, kopf) = [(V(0.3, 0.4, 0.19), V(0.36, 0.46, 0.24)), (V(0.26, 0.32, 0.13), V(0.5, 0.3, 0.75)), (V(0.36, 0.36, 0.1), V(1.2, 0.85, 0.16))][j % 3];
                 let o = V(x, -0.02, 0.13);
-                for i in 0..if w.nah { 6 } else { 2 } {
-                    let d = V(los.zw(-0.055, 0.055), 0., los.zw(-0.05, 0.05));
-                    let ton = c * los.zw(0.6, 1.2);
-                    w.laub(o + d * 0.3 - Y * 0.04, o + d * 1.4 - Y * (l * los.zw(0.75, 1.) + i as f32 * 0.004), ton, 0.05);
-                }
+                // By its string, so that it turns a little.
+                w.haengend(j, o + Y * 0.02, 0.4, |w| {
+                    for _ in 0..if w.nah { 7 } else { 2 } {
+                        let d = V(los.zw(-0.055, 0.055), 0., los.zw(-0.05, 0.05));
+                        let (a, b) = (o + d * 0.3 - Y * 0.05, o + d * 1.5 - Y * (l * los.zw(0.75, 1.)));
+                        let ton = los.zw(0.7, 1.25);
+                        if w.nah {
+                            w.brett(0.8, kraut * ton, o + Y * 0.035 - d * 0.2, a + (b - a) * 0.5, 0.008);
+                            w.blaetter(a, b, kraut * ton, 0.055, 0.3, Seite::Beide);
+                            w.laub(b + Y * 0.05, b - Y * 0.035, kopf * ton, 0.024);
+                        } else {
+                            w.laub(a, b, (kraut + kopf) * 0.5 * ton, 0.05);
+                        }
+                    }
+                    if w.nah {
+                        w.block(0.9, Tuch, STROH, o - Y * 0.06, V(0.055, 0.03, 0.055));
+                    }
+                });
                 if w.nah {
-                    w.block(0.9, Tuch, STROH, o - Y * 0.08, V(0.06, 0.03, 0.06));
+                    // The loop over the pole.
+                    w.block(0.9, Balken, STROH, o + Y * 0.02, V(0.02, 0.06, 0.06));
                 }
             }
         }
         Zwiebeln => {
             w.block(0.3, Balken, EICHE, V(0., 0.02, 0.06), V(0.04, 0.04, 0.13));
-            stab(w, STROH * 0.8, V(0., 0., 0.11), V(0., -0.78, 0.1), 0.018);
-            let n = if w.nah { 9 } else { 4 };
-            for i in 0..12 {
-                let t = i as f32 / 11.;
-                let r = 0.075 - 0.028 * t;
-                let a = i as f32 * 2.2 - 0.6;
-                let p = V(a.sin() * 0.062, -0.1 - 0.66 * t, 0.12 + a.cos().abs() * 0.05);
-                let c = [V(1.15, 0.42, 0.09), V(1.35, 0.6, 0.16), V(0.62, 0.12, 0.13)][i % 3] * los.zw(0.85, 1.15);
-                w.kranz(0.5 + 0.03 * i as f32, Tuch, c, p, &[(0., -r * 0.95), (r * 0.62, -r * 0.72), (r, -r * 0.05), (r * 0.72, r * 0.62), (r * 0.2, r * 1.05), (0., r * 1.35)], n);
-                if w.nah {
-                    w.laub(p + Y * r, p + Y * (r + 0.06) + V(0., 0., -0.03), STROH * 0.7, 0.012);
+            w.haengend(0, Y * 0., 0.35, |w| {
+                w.kasten(0.8, Tuch, STROH * 0.8, V(0., -0.39, 0.105), X * 0.016, Y * 0.39, Z * 0.016);
+                let n = if w.nah { 9 } else { 4 };
+                for i in 0..12 {
+                    let t = i as f32 / 11.;
+                    let r = 0.075 - 0.028 * t;
+                    let a = i as f32 * 2.2 - 0.6;
+                    let p = V(a.sin() * 0.062, -0.1 - 0.66 * t, 0.12 + a.cos().abs() * 0.05);
+                    let c = [V(1.15, 0.42, 0.09), V(1.35, 0.6, 0.16), V(0.62, 0.12, 0.13)][i % 3] * los.zw(0.85, 1.15);
+                    w.kranz(
+                        0.5 + 0.03 * i as f32,
+                        Tuch,
+                        c,
+                        p,
+                        &[(0., -r * 0.95), (r * 0.62, -r * 0.72), (r, -r * 0.05), (r * 0.72, r * 0.62), (r * 0.2, r * 1.05), (0., r * 1.35)],
+                        n,
+                    );
+                    if w.nah {
+                        w.laub(p + Y * r, p + Y * (r + 0.06) + V(0., 0., -0.03), STROH * 0.7, 0.012);
+                    }
                 }
-            }
+            });
         }
         Besen => {
             stab(w, HOLZ, V(-0.16, 0.24, 0.27), V(-0.16, 1.62, 0.055), 0.019);
@@ -469,18 +606,7 @@ fn baue(w: &mut Werk, was: Spur) {
                 w.pfahl(0.158, X * (r * 0.992), 1.25, 0.119);
                 w.brett(0.17, EICHE, V(-1.04, 0.05, r * 0.24), V(1.04, 0.05, r * 0.24), 0.1);
             }
-            if w.nah {
-                for j in 0..lagen as i32 {
-                    for i in 0..9 - j % 2 {
-                        let p = V((i as f32 - 4. + (j % 2) as f32 * 0.5) * 0.202, 0.2 + j as f32 * 0.176, 0.);
-                        let l = los.zw(0.317, 0.414);
-                        w.rund(0.4 + j as f32 * 0.09, Balken, EICHE * los.zw(0.8, 1.3), p - Z * l, p + Z * l, 0.099);
-                    }
-                }
-            } else if lagen > 0 {
-                let h = lagen as f32 * 0.176;
-                w.block(0.53, Brett, HOLZ, Y * (0.1 + h * 0.5), V(1.817, h, 0.78));
-            }
+            scheite::stapel(w, Y * 0.1, 1.83, lagen as usize, 0.4);
             if lagen == 0 {
                 // Swept clean, only bark is left.
                 for _ in 0..if w.nah { 14 } else { 0 } {
@@ -489,22 +615,7 @@ fn baue(w: &mut Werk, was: Spur) {
                 }
             }
         }
-        Leine => {
-            for r in [-1., 1.] {
-                w.pfahl(0.246, X * (2.248 * r), 2.406, 0.117);
-            }
-            let leine = |x: f32| V(x, 2.069 + 0.051 * x * x, 0.);
-            let n = if w.nah { 20 } else { 4 };
-            for j in 0..n {
-                let x = 4.5 * j as f32 / n as f32 - 2.25;
-                w.brett(0.35, HOLZ, leine(x), leine(x + 4.5 / n as f32), 0.02);
-            }
-            if w.nah {
-                for j in 0..7 {
-                    w.block(0.944, Balken, HOLZ, leine(-1.6 + j as f32 * 0.17 + (j % 3) as f32 * 0.05), V(0.03, 0.12, 0.04));
-                }
-            }
-        }
+        Leine => waesche::leer(w),
         Loeschtrog => {
             for r in [-1., 1.] {
                 w.block(0.6, Brett, HOLZ * 0.8, V(0., 0.3, 0.26 + 0.17 * r), V(0.98, 0.4, 0.05));
@@ -642,49 +753,7 @@ mod tests {
     use super::*;
     #[test]
     fn klein_und_ganz() {
-        for s in [
-            Kranz(0),
-            Kranz(1),
-            Kranz(2),
-            Trauerflor,
-            Kuebel(0),
-            Kuebel(1),
-            Kuebel(2),
-            Kuerbisse,
-            Kraeuter,
-            Zwiebeln,
-            Besen,
-            Schneeschippe,
-            Spielzeug,
-            Vernagelt,
-            Scherben,
-            Holz(0),
-            Holz(6),
-            Leine,
-            Loeschtrog,
-            Schleifstein,
-            Hackklotz,
-            Saegemehl,
-            Reisig,
-            Dauben,
-            Muehlstein,
-            Pflug,
-            Salzkorb,
-            Klotz,
-            Regentonne(0),
-            Regentonne(1),
-            Leiter,
-            Kisten,
-            Koerbe,
-            Zuber,
-            Schubkarre,
-            Stockrosen(0, 0),
-            Stockrosen(1, 1),
-            Stockrosen(2, 2),
-            Eimer(0),
-            Garnkorb,
-            Teppich(0),
-        ] {
+        for s in Spur::ALLE {
             let b = spur(s, 3);
             let n = |v: &[Netz]| v.iter().map(|n| n.index.len() / 3).sum::<usize>();
             let (nah, fern) = (n(&b.nah), n(&b.fern));

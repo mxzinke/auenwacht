@@ -6,6 +6,7 @@ use regeln::bauen::{Bau, Betrieb, Lage, Weise};
 use regeln::wunsch::{Anliegen, REIHE, Stand};
 use regeln::{Art, Befehl, Ware, Welt};
 
+mod lehre;
 mod reihe;
 mod vorhaben;
 mod waren;
@@ -35,7 +36,7 @@ pub fn hausbild(a: Art) -> Zeichen {
 }
 /// Not the same joke every day.
 fn heute(welt: &Welt, worte: &[&str]) -> String {
-    texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.uhr())).to_string()
+    texte::fassung(welt.tag() as u64, &regeln::natur::passende(worte, welt.himmel(), welt.uhr())).to_string()
 }
 /// The first sentence of the remedy carries the action, even in a short bubble.
 fn dazu(grund: &str, r: &Rat) -> String {
@@ -117,6 +118,10 @@ fn schritt(welt: &Welt, a: Art) -> Option<Rat> {
     if !welt.eingefuehrt(a) || da(a) || a.reihe() {
         return None;
     }
+    // It follows its house as soon as there is wood for it.
+    if welt.kommt_von_allein(a) && hat_platz(welt, a) {
+        return None;
+    }
     let an = a.plan().an;
     if !an.iter().any(|&x| da(x)) || hat_platz(welt, a) {
         return Some(neubau(texte::grundlage(welt, a), false));
@@ -143,7 +148,7 @@ pub fn rat(welt: &Welt) -> Rat {
     if let Some(r) = not_zuerst(welt) {
         return r;
     }
-    let r = gefahr(welt).unwrap_or_else(|| abwechselnd(welt));
+    let r = gefahr(welt).or_else(|| lehre::lehre(welt)).unwrap_or_else(|| abwechselnd(welt));
     // A house for which there is no room on all our land: then land comes first.
     if let Wunsch::Modus(Modus::Bau(a)) = r.tu
         && !a.anbau()
@@ -201,24 +206,13 @@ const NAECHTE: u32 = 5;
 pub fn nachts(welt: &Welt) -> bool {
     welt.tag() < NAECHTE && !welt.arbeitszeit() && !(6. ..18.).contains(&welt.stunde())
 }
-/// Nobody builds in the dark, but one can choose a place, and else let the night run.
+/// Nobody builds in the dark, but one can choose a place.
 fn am_abend(welt: &Welt, r: Rat) -> Rat {
     if r.art.is_some() {
         let text = heute(welt, &["Ihr könnt den Bauplatz schon nachts wählen.", "Auch nachts könnt Ihr den Bauplatz festlegen.", "Den Bauplatz könnt Ihr auch nachts aussuchen."]);
         return Rat { text: dazu(&text, &r), ..r };
     }
-    if !matches!(r.tu, Wunsch::Wahl(_) | Wunsch::Rat) {
-        return r;
-    }
-    let text = heute(
-        welt,
-        &[
-            "Es ist Nacht. Soll ich die Zeit bis zum Morgen schneller laufen lassen?",
-            "Die Leute haben Feierabend. Wollt Ihr die Nacht schneller vergehen lassen?",
-            "Bis zum Morgen kann die Zeit doppelt so schnell laufen. Soll ich das einstellen?",
-        ],
-    );
-    Rat { text, warum: ("lage", "feierabend".into()), was: ("knopf", "tempo2".into()), art: None, tu: Wunsch::Nachttempo, eilt: false }
+    r
 }
 thread_local! {
     /// What he has been saying, and since which day.
@@ -508,7 +502,7 @@ mod proben {
         w.taler = regeln::vorhaben::VOLLE_TRUHE - 1;
         assert!(vorhaben(&w).is_none(), "eins nach dem anderen");
     }
-    /// The first nights: a place can be chosen, or the clock pushed. What cannot wait still comes first, and by day nobody speaks of it.
+    /// The first nights: a place can be chosen. What cannot wait still comes first, and by day nobody speaks of it.
     #[test]
     fn die_erste_nacht_hat_etwas_zu_tun() {
         crate::platzsuche::sofort(true);
@@ -529,7 +523,7 @@ mod proben {
         }
         let (ort, dreh) = crate::platzsuche::leuchtet(&w, a).unwrap().0[0];
         w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
-        assert!(matches!(rat(&w).tu, Wunsch::Nachttempo), "{}", rat(&w).text);
+        assert!(!nachts(&w) || !rat(&w).was.1.starts_with("tempo"), "die Nacht ist kurz, niemand dreht mehr an der Uhr");
     }
     /// The first money decision is the player's: never more than the purse holds, whatever the steward would like.
     #[test]
@@ -623,7 +617,7 @@ mod proben {
         w.taler = 900;
         assert!(vorhaben(&w).is_none(), "nicht jede Woche");
     }
-    /// An oven that finds no wall at the mill leans on the house of the craftsmen. Nobody builds a second mill for it.
+    /// An oven that finds no wall at the mill stands further off, and when the mill has its three it belongs to the house of the craftsmen. Nobody builds a second mill for it.
     #[test]
     fn fuer_den_ofen_keine_zweite_muehle() {
         use Art::*;
@@ -635,8 +629,18 @@ mod proben {
         }
         w.stelle_hin(Muehle, gut[0].0, gut[0].1);
         w.offen += 1;
+        let muehle = w.bauten.last().unwrap().id;
         while let Some(&(ort, dreh)) = w.anbauplaetze(Backstube).first() {
             w.stelle_hin(Schmiede, ort, dreh);
+        }
+        // Beside it there is no wall left: then the oven stands a bit further off.
+        assert_eq!(schritt(&w, Backstube).unwrap().art, Some(Backstube));
+        assert!(orte(&w, Frage::An(Backstube)).unwrap().iter().all(|h| w.pruefe(Backstube, h.0, h.1) == Ok(Some(muehle))));
+        // With three of them the mill has enough.
+        for _ in 0..3 {
+            let (ort, dreh) = orte(&w, Frage::An(Backstube)).unwrap()[0];
+            let id = w.stelle_hin(Schmiede, ort, dreh);
+            w.bauten.iter_mut().find(|b| b.id == id).unwrap().an = Some(muehle);
         }
         assert!(schritt(&w, Backstube).is_none(), "{}", schritt(&w, Backstube).unwrap().text);
         w.offen += 1;

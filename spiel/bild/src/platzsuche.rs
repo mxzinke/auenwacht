@@ -1,7 +1,7 @@
 //! Looking for room takes up to a fifth of a second. It happens beside the game, on a copy of the
 //! village, and the answer only changes with the houses and the borders.
 use crate::{empfohlen, felder, passend, setze_hin};
-use regeln::{Art, Ort, Welt};
+use regeln::{Art, Ort, Welt, abstand};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -25,7 +25,10 @@ pub enum Frage {
 pub type Orte = Vec<(Ort, f32)>;
 fn antwort(welt: &Welt, f: Frage) -> Orte {
     match f {
-        Frage::An(a) => welt.anbauplaetze(a),
+        Frage::An(a) => {
+            let nah = welt.anbauplaetze(a);
+            if nah.is_empty() && welt.nimmt_auf(a) { ferne(welt, a) } else { nah }
+        }
         Frage::Gut(Art::Acker) => felder(welt),
         Frage::ImWeg => welt.kirche_im_weg().map_or(vec![], |x| x.0.iter().filter_map(|&i| welt.bau(i)).map(|b| (b.ort, 0.)).collect()),
         Frage::Gut(a) => empfohlen(welt, a),
@@ -34,9 +37,30 @@ fn antwort(welt: &Welt, f: Frage) -> Orte {
             // Around the castle first, then on the land that came later.
             let kreis = |m: Ort, n: usize| (0..n).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(move |(w, l)| [m[0] + l * w.sin(), m[1] + l * w.cos()]);
             let land = welt.land.gebiete.iter().filter(|g| g.eigen).flat_map(|g| kreis(g.mitte, 1400));
-            kreis(welt.bauten[0].tuer(), 3000).chain(land).map(|o| setze_hin(welt, a, o)).find(|h| h.2).map(|h| (h.0, h.1)).into_iter().collect()
+            kreis(welt.bauten[0].tuer(), 3000).chain(land).map(|o| setze_hin(welt, a, o, &[])).find(|h| h.2).map(|h| (h.0, h.1)).into_iter().collect()
         }
     }
+}
+/// Beside its house there is no room for a workshop: then the nearest places from there.
+fn ferne(welt: &Welt, a: Art) -> Orte {
+    let mut gut: Orte = vec![];
+    for b in welt.bauten.iter().filter(|b| a.plan().an.contains(&b.art) && b.fertig() && !b.abriss) {
+        for k in 0..900 {
+            let (w, l) = (k as f32 * 2.399, 5. + (k as f32).sqrt() * 1.8);
+            let o = [b.ort[0] + l * w.sin(), b.ort[1] + l * w.cos()];
+            if gut.iter().any(|g| abstand(g.0, o) < 9.) {
+                continue;
+            }
+            let h = setze_hin(welt, a, o, &[]);
+            if h.2 {
+                gut.push((h.0, h.1));
+                if gut.len() == 3 {
+                    return gut;
+                }
+            }
+        }
+    }
+    gut
 }
 struct Suche {
     /// The copy everybody searches in until the houses change.
@@ -98,7 +122,7 @@ pub(crate) fn stempel(welt: &Welt) -> u64 {
         use std::hash::Hash;
         (PARTIE.get(), welt.saat, welt.offen, welt.kenner, welt.rang).hash(h);
         let lage = |b: &regeln::Bau| (b.art as u32, [b.ort[0], b.ort[1], b.dreh].map(f32::to_bits));
-        welt.bauten.iter().for_each(|b| (b.id, lage(b), b.fertig(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
+        welt.bauten.iter().for_each(|b| (b.id, lage(b), b.fertig(), b.weicht(), b.abriss || welt.wird_abgerissen(b.id)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
         crate::rat::ueberlauf(welt).map(|b| b.id).hash(h);
     })

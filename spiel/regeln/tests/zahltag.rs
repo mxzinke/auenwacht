@@ -12,7 +12,7 @@ fn dorf(tag: u32) -> Welt {
     s.tuechtig = true;
     while w.tag() < tag || w.stunde() < 2. {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }

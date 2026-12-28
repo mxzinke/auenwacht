@@ -2,7 +2,7 @@
 //! The forms are in zimmerei::lagerplatz, the linen moves in godot/shader/zelt.gdshader. Nothing vanishes at once: a tent comes down,
 //! is folded and rolled up, and somebody of the family carries it away.
 use crate::formen::{Stoffe, eine_mitte, lage, netz, richtung, sicht};
-use crate::haeuser::{Haeuser, auf_dem_wagen, geraet, haufenhoehe, in_reihe, warenbild};
+use crate::haeuser::{Haeuser, auf_dem_wagen, geraet, in_reihe, warenbild};
 use godot::classes::geometry_instance_3d::ShadowCastingSetting as Wurf;
 use godot::classes::mesh::{ArrayCustomFormat, ArrayFormat, ArrayType, PrimitiveType};
 use godot::classes::multi_mesh::TransformFormat;
@@ -11,12 +11,13 @@ use godot::obj::EngineBitfield;
 use godot::prelude::*;
 use landschaft::{Belag, Flaeche};
 use regeln::kampf::STAMMKREIS;
+use regeln::lagerstapel::{Stapel, auf_dem_karren};
 use regeln::leute::{Mensch, Wer};
 use regeln::nachtleben::STAEMME;
 use regeln::{Ort, Ware, Welt};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
-use std::f32::consts::{FRAC_PI_2, PI};
+use std::f32::consts::PI;
 use zimmerei::Zier;
 use zimmerei::lagerplatz::{SEILE, STANGEN, Zelttuch};
 
@@ -24,66 +25,42 @@ use zimmerei::lagerplatz::{SEILE, STANGEN, Zelttuch};
 #[derive(Clone, Default)]
 pub struct Lager {
     pub feuer: Option<(Ort, bool)>,
-    /// The first building of the village is only this camp, nothing of it is drawn as a castle.
-    pub statt_burg: bool,
     /// Where somebody sits at it, looking at it. None: as at the fire in the court of the castle.
     pub sitze: Vec<(Ort, f32)>,
     pub karren: Option<(Ort, f32)>,
     pub ladung: Vec<(Ware, u16)>,
+    /// What of it lies on the ground, pile by pile.
+    pub stapel: Vec<Stapel>,
     /// By household, or `HERR`: where it stands and which way it looks.
     pub zelte: Vec<(u32, Ort, f32)>,
 }
 /// Lord and steward have a tent of their own.
 pub const HERR: u32 = u32::MAX;
 
-thread_local!(static PROBE: RefCell<Option<Lager>> = const { RefCell::new(None) });
 /// The trodden earth of what is gone. Grass only grows back there while nobody looks.
 type Hof = (Ort, f32, Ort);
 thread_local!(static REST: RefCell<Vec<Hof>> = const { RefCell::new(vec![]) });
 thread_local!(static TRAEGT: Cell<Option<u32>> = const { Cell::new(None) });
 /// The only place that asks the rules. None: there is a castle.
-pub fn lager(_welt: &Welt) -> Option<Lager> {
-    PROBE.with_borrow(Clone::clone)
-}
-#[cfg(werkzeug)]
-/// For the live command: a camp before the gate, though the rules know nothing of it.
-pub fn stelle_probe(l: Option<Lager>) {
-    PROBE.set(l);
-}
-#[cfg(werkzeug)]
-/// As the rules set it up: the fire before the gate, the tents round it, the wagon beside the way.
-pub fn probe(welt: &Welt, zelte: usize, voll: f32) -> Lager {
-    let b = &welt.bauten[0];
-    let feuer = [0., 23.];
-    let hin = |p: Ort| (feuer[0] - p[0]).atan2(feuer[1] - p[1]);
-    let am = |p: Ort| (b.welt(p), b.dreh + hin(p));
-    let mut familien: Vec<u32> = welt.haushalte.iter().map(|h| h.id).collect();
-    familien.truncate(zelte.saturating_sub(1));
-    let plaetze = [[-6.4, 20.6], [-5.2, 27.6], [-10.6, 24.8], [-1.2, 30.4]];
-    let mut alle: Vec<_> = familien.into_iter().zip(plaetze).map(|(h, p)| (h, am(p).0, am(p).1)).collect();
-    if zelte > 0 {
-        let (o, d) = am([6.6, 19.6]);
-        alle.push((HERR, o, d));
+pub fn lager(welt: &Welt) -> Option<Lager> {
+    if !welt.lagerplatz() {
+        return None;
     }
-    let ladung = [(Ware::Stamm, 12), (Ware::Bretter, 12), (Ware::Brennholz, 6), (Ware::Kohl, 16), (Ware::Korn, 3), (Ware::Werkzeug, 2)];
-    Lager {
-        feuer: Some((b.welt(feuer), true)),
-        statt_burg: b.fortschritt <= 0.,
-        sitze: (0..8)
-            .map(|k| {
-                let w = 0.3 + k as f32 * PI / 4.;
-                let o = b.welt(feuer);
-                ([o[0] + 2.3 * w.sin(), o[1] + 2.3 * w.cos()], w + PI)
-            })
-            .collect(),
-        karren: Some((b.welt([6.4, 28.4]), b.dreh + 2.2)),
-        ladung: ladung.into_iter().map(|(w, n)| (w, (n as f32 * voll).round() as u16)).filter(|l| l.1 > 0).collect(),
-        zelte: alle,
-    }
+    let karren = welt.karren();
+    let mut zelte: Vec<_> = welt.zelte().into_iter().map(|z| (z.haushalt, z.ort, z.dreh)).collect();
+    zelte.extend(welt.schlafplatz().map(|(o, d)| (HERR, o, d)));
+    Some(Lager {
+        feuer: welt.feuerstelle().map(|f| (f.ort, f.brennt)),
+        sitze: welt.feuersitze(),
+        karren: karren.as_ref().map(|k| (k.ort, k.dreh)),
+        ladung: karren.map_or(vec![], |k| k.ladung),
+        stapel: welt.lagerstapel(),
+        zelte,
+    })
 }
 /// Whether the first building is still only a camp, and nothing of it is to be drawn as a castle.
 pub fn statt_burg(welt: &Welt, b: &regeln::Bau) -> bool {
-    welt.bauten.first().is_some_and(|x| x.id == b.id) && lager(welt).is_some_and(|l| l.statt_burg)
+    b.zeltlager && welt.lagerplatz()
 }
 /// Trodden by eight pairs of feet: round the fire, before each tent, and where the wagon is unloaded.
 fn hof(l: &Lager) -> Vec<Hof> {
@@ -107,42 +84,19 @@ fn gesehen(k: Option<&Gd<Camera3D>>, p: Vector3, weit: f32) -> bool {
 pub fn traegt(m: &Mensch) -> bool {
     TRAEGT.get() == Some(m.id)
 }
-/// The goods that must stay dry lie on the wagon first, then beside it.
-const TROCKEN: [Ware; 9] = [Ware::Korn, Ware::Mehl, Ware::Brot, Ware::Salz, Ware::Tuch, Ware::Wolle, Ware::Werkzeug, Ware::Waffen, Ware::Glas];
 /// The floor of the wagon, and the two halves of it that are free behind the chests.
 const BODEN: f32 = 0.79;
 const BETT: crate::haeuser::Bett = [0.62, 1.12, 0.95];
 
-/// Where each piece of a ware is, seen from the wagon: on it (true) or on the ground beside it. Always the same place for the same piece,
-/// so that nothing moves when others are taken away.
-fn plaetze(w: Ware, n: usize, kasten: Aabb) -> Vec<(Transform3D, bool)> {
-    let trocken = TROCKEN.contains(&w);
-    let mut aus: Vec<_> = if trocken || w == Ware::Kohl {
-        let seite = if trocken { 0.33 } else { -0.33 };
-        auf_dem_wagen(w, kasten, BETT, n).into_iter().map(|t| (Transform3D::new(Basis::IDENTITY, Vector3::new(seite, BODEN, -1.32)) * t, true)).collect()
-    } else {
-        vec![]
-    };
-    let je = haufenhoehe(w);
-    // Long timber along both sides of the wagon, the rest in a row behind it.
-    let haufen = |k: usize| {
-        let r = k as f32;
-        match w {
-            Ware::Stamm => (Vector3::new(-1.85 - 0.98 * r, 0., -0.75), FRAC_PI_2),
-            Ware::Bretter => (Vector3::new(1.8 + 0.95 * r, 0., -0.6 - 0.25 * r), FRAC_PI_2),
-            Ware::Brennholz => (Vector3::new(-0.75 - 1.25 * r, 0., -3.05), 0.),
-            Ware::Stein => (Vector3::new(0.75 + 1.2 * r, 0., -3.05), 0.),
-            _ => {
-                let nr = Ware::ALLE.iter().filter(|x| !matches!(x, Ware::Stamm | Ware::Bretter | Ware::Brennholz | Ware::Stein)).position(|x| *x == w).unwrap_or(0);
-                (Vector3::new((nr as f32 - 7.5) * 0.98, 0., -4.3 - 1.05 * r), 0.1 * (nr % 3) as f32)
-            }
-        }
-    };
-    let schon = aus.len();
-    aus.extend((schon..n.min(schon + 8 * je)).map(|i| {
-        let (o, d) = haufen((i - schon) / je);
-        (Transform3D::new(Basis::from_axis_angle(Vector3::UP, d), o) * in_reihe(w, (i - schon) % je), false)
-    }));
+/// Where each of `n` pieces of a ware is: the first ones on the wagon (true), seen from there, the others in the valley, pile after pile.
+/// The rules say where the piles lie. The same piece always has the same place, so nothing moves when others are taken away.
+fn plaetze(w: Ware, n: usize, kasten: Aabb, stapel: &[Stapel]) -> Vec<(Transform3D, bool)> {
+    let oben = n.min(auf_dem_karren(w) as usize);
+    let seite = if w == Ware::Kohl { -0.33 } else { 0.33 };
+    let bett = Transform3D::new(Basis::IDENTITY, Vector3::new(seite, BODEN, -1.32));
+    let mut aus: Vec<_> = if oben > 0 { auf_dem_wagen(w, kasten, BETT, oben).into_iter().map(|t| (bett * t, true)).collect() } else { vec![] };
+    let unten = stapel.iter().filter(|s| s.ware == w).flat_map(|s| (0..s.menge as usize).map(|i| (lage(s.ort, 0., s.dreh) * in_reihe(w, i), false)));
+    aus.extend(unten.take(n - oben));
     aus
 }
 
@@ -291,6 +245,7 @@ impl Lagerplatz {
                 self.abbau += dt;
                 // The castle has the stores now. Here they go piece by piece, always from the highest heap.
                 let bleibt = (self.stueckzahl as f32 * (1. - (self.abbau - AUS) / LEER).clamp(0., 1.)).ceil() as u32;
+                let stapel = self.war.as_ref().map_or(vec![], |l| l.stapel.clone());
                 let ladung = self.war.as_mut().map(|l| &mut l.ladung).into_iter().flatten();
                 let mut ladung: Vec<_> = ladung.collect();
                 while ladung.iter().map(|l| l.1 as u32).sum::<u32>() > bleibt {
@@ -304,7 +259,7 @@ impl Lagerplatz {
                     }
                 }
                 if let Some(w) = &mut self.wagen {
-                    w.lade(welt, &ladung);
+                    w.lade(welt, &ladung, &stapel);
                     if self.abbau > ZELTAB + JE_ZELT * self.zelte.len() as f32 + 16. {
                         w.steht -= dt / 12.;
                         w.teile.iter_mut().for_each(|t| t.set_instance_shader_parameter("fortschritt", &w.steht.max(0.).to_variant()));
@@ -356,7 +311,7 @@ impl Lagerplatz {
                 self.wagen = Some(Wagen::neu(welt, &mut self.wurzel, &haeuser.stoffe, o, dreh));
             }
             if let Some(w) = &mut self.wagen {
-                w.lade(welt, &l.ladung);
+                w.lade(welt, &l.ladung, &l.stapel);
             }
         }
     }
@@ -569,7 +524,7 @@ impl Wagen {
         wurzel.add_child(&knoten);
         Self { knoten, teile, haufen: HashMap::new(), lage: wo, steht: 1. }
     }
-    fn lade(&mut self, welt: &Welt, ladung: &[(Ware, u16)]) {
+    fn lade(&mut self, welt: &Welt, ladung: &[(Ware, u16)], stapel: &[Stapel]) {
         self.haufen.retain(|w, h| {
             let da = ladung.iter().any(|l| l.0 == *w && l.1 > 0);
             if !da {
@@ -596,15 +551,13 @@ impl Wagen {
             });
             *alt = n;
             let zurueck = self.lage.affine_inverse();
-            let dreh = richtung(self.lage.basis.col_c(), Vector3::BACK);
-            let eben = lage([self.lage.origin.x, self.lage.origin.z], 0., dreh.x.atan2(dreh.z));
             let mut zahlen: Vec<f32> = vec![];
-            for (i, (t, oben)) in plaetze(w, n as usize, mesh.get_aabb()).into_iter().enumerate() {
+            for (i, (t, oben)) in plaetze(w, n as usize, mesh.get_aabb(), stapel).into_iter().enumerate() {
                 let t = if oben {
                     t
                 } else {
                     // Beside the wagon it lies on the ground there, whatever the wagon leans.
-                    let mut t = eben * t;
+                    let mut t = t;
                     t.origin.y += welt.land.y([t.origin.x, t.origin.z]);
                     zurueck * t
                 };
@@ -661,7 +614,6 @@ fn tuchnetz(t: &Zelttuch, stoff: &Gd<ShaderMaterial>) -> Gd<ArrayMesh> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// Taking the last piece away leaves all others where they are.
     /// Whoever sits at the fire has wood under them, and the fire is before them.
     #[test]
     fn keiner_sitzt_in_der_luft() {
@@ -680,13 +632,21 @@ mod tests {
             }
         }
     }
+    /// Whatever is fetched, all the rest stays where it is, and whatever the rules lay on a pile is to be seen.
     #[test]
     fn nichts_rutscht() {
         let kasten = Aabb::new(Vector3::new(-0.2, 0., -0.2), Vector3::new(0.4, 0.35, 0.4));
+        let mut welt = Welt::gegruendet(5, &regeln::gruendung::Aufbruch::vorschlag(5));
         for w in Ware::ALLE {
-            for n in 1..30 {
-                let (a, b) = (plaetze(w, n, kasten), plaetze(w, n + 1, kasten));
-                assert!(a.len() <= b.len() && a.iter().zip(&b).all(|(x, y)| x.1 == y.1 && x.0.origin.distance_to(y.0.origin) < 1e-4), "{w:?} {n}");
+            let mut vorher: Vec<(Transform3D, bool)> = vec![];
+            for n in 1..30u16 {
+                welt.bauten[0].lager[w] = n;
+                let l = lager(&welt).expect("camp");
+                let da = plaetze(w, n as usize, kasten, &l.stapel);
+                let unten: u16 = l.stapel.iter().filter(|s| s.ware == w).map(|s| s.menge).sum();
+                assert_eq!(da.iter().filter(|x| !x.1).count(), unten as usize, "{w:?} {n}");
+                assert!(vorher.len() <= da.len() && vorher.iter().zip(&da).all(|(x, y)| x.1 == y.1 && x.0.origin.distance_to(y.0.origin) < 1e-4), "{w:?} {n}");
+                vorher = da;
             }
         }
     }

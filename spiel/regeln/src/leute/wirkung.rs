@@ -15,6 +15,10 @@ impl Welt {
             Wirkung::Gelaeut(_) => self.wartet_auf_die_stunde(m),
             Wirkung::Bauen(id) => {
                 let dt = dt * self.meister_treibt(id);
+                use crate::bauen::UNTER_BAEUMEN;
+                if self.bau(id).is_some_and(|b| b.fortschritt < UNTER_BAEUMEN && b.fortschritt + dt / b.muehe() >= UNTER_BAEUMEN && self.zu_roden(b).next().is_some()) {
+                    return true;
+                }
                 let Some(b) = self.bau_mut(id) else { return true };
                 if b.fortschritt >= 1. {
                     return true;
@@ -27,9 +31,9 @@ impl Welt {
                 let alt = b.fortschritt;
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
                 // A square is dug level in a few goes, before the first stone lies.
-                if (b.art.planiert() || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                if (b.art.planiert() || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
-                    self.ebne(id, teil);
+                    if b.am_hang { self.ebne_hang(id, teil) } else { self.ebne(id, teil) }
                 }
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
@@ -61,9 +65,14 @@ impl Welt {
                 } else if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
                     self.andere_haelfte(art);
+                    self.anhaengen();
                     self.meister_einsetzen(m, id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();
+                    if art == Burg {
+                        self.bauten_fort(&[id]);
+                        self.burg_steht();
+                    }
                     if art.burgteil() {
                         // The yard is cleared, its stones stand in the castle.
                         self.bauten_fort(&[id]);
@@ -117,10 +126,18 @@ impl Welt {
             }
             Wirkung::Festbau(id, k) => self.festbau(m, id, k, dt),
             Wirkung::Festheben(id, k, platz) => self.festheben(m, id, k, platz, dt),
+            // Standing ready at it or carrying it does no harm.
+            Wirkung::Leiter(id) => {
+                self.leiter_stellen(m, id, dt);
+                false
+            }
+            Wirkung::Ramme(_) if m.haltung != Haltung::Ramme => false,
             Wirkung::Reigen(id, k, nr) => self.reigen(m, id, k, nr, dt),
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
+            Wirkung::Grab(wer) => self.grab_graben(wer, dt),
+            Wirkung::Zuschuetten(wer) => self.grab_zuschuetten(wer, dt),
             Wirkung::Hauen(id) => self.beschaedigen(id, dt / ZAUNHAELT),
             Wirkung::Flicken(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
@@ -188,6 +205,8 @@ impl Welt {
             | Wirkung::Decken(_)
             | Wirkung::Abtragen(_)
             | Wirkung::Ramme(_)
+            | Wirkung::Grab(_)
+            | Wirkung::Zuschuetten(_)
             | Wirkung::Hauen(_)
             | Wirkung::Schmuck(_)
             | Wirkung::Zurueck(_) => {}
@@ -329,7 +348,7 @@ impl Welt {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
                 let d = abstand(z.ort, m.ort);
-                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3;
+                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3 && !z.auf_bank();
                 if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                     return false;
                 }

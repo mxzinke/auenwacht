@@ -20,7 +20,20 @@ impl Leute {
         let f = self.figuren.values();
         f.flat_map(|f| f.ruhe.iter().chain(f.ablegen.iter().filter_map(|a| a.ruhe.as_ref()))).filter(|r| r.bau == bau).map(|r| r.lage).collect()
     }
-    pub fn traeger(&self) -> [Option<Transform3D>; 3] {
+    /// Where the trunk is between two steps, which way it points and how far it is lifted.
+    pub fn ramme(&self) -> Option<(regeln::Ort, f32, f32)> {
+        let [a, z] = self.ramme;
+        let z = z?;
+        let a = a.filter(|a| regeln::abstand(a.0, z.0) < 1.).unwrap_or(z);
+        let t = self.anteil;
+        let bogen = (z.1 - a.1 + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        Some(([0, 1].map(|k| a.0[k] + (z.0[k] - a.0[k]) * t), a.1 + bogen * t, a.2 + (z.2 - a.2) * t))
+    }
+    /// The ladders that are coming up against a wall.
+    pub fn stellt(&self) -> &[Option<(regeln::sturmleiter::Sturmleiter, f32, f32)>; 2] {
+        &self.stellt
+    }
+    pub fn traeger(&self) -> [Option<Transform3D>; 2] {
         self.traegt
     }
     /// Whoever carries a light while the horn blows, and where it is.

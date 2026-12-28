@@ -4,6 +4,8 @@ use godot::prelude::*;
 
 /// Where the string runs while nobody pulls it: behind the grip, between the notches (0, ±0.67, -0.193) of `bogen`.
 const RUHE: Vector3 = Vector3::new(0., 0., -0.193);
+/// On somebody's back it lies slack along the wood: taut it would go through shoulder and hip.
+const AM_HOLZ: Vector3 = Vector3::new(0., 0., -0.03);
 
 pub struct Sehne {
     knoten: Gd<MeshInstance3D>,
@@ -41,6 +43,12 @@ impl Sehne {
             None if (0. ..0.5).contains(&los) => RUHE + Vector3::FORWARD * (0.05 * (-11. * los).exp() * (95. * los).cos()),
             None => RUHE,
         };
+        self.setze(zug);
+    }
+    pub fn am_holz(&mut self) {
+        self.setze(AM_HOLZ);
+    }
+    fn setze(&mut self, zug: Vector3) {
         if zug.distance_squared_to(self.zug) > 1e-6 {
             self.zug = zug;
             self.knoten.set_instance_shader_parameter("zug", &zug.to_variant());

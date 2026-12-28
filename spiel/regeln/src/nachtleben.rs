@@ -91,7 +91,11 @@ impl Welt {
             }
         };
         wenn(
-            (19.6..21.2).contains(&h) && self.fest <= 0. && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize],
+            // In the camp there is a fire already.
+            !self.lagerplatz()
+                && (19.6..21.2).contains(&h)
+                && self.fest <= 0.
+                && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize],
             Sache::Lagerfeuer,
         );
         wenn((abends..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
@@ -114,7 +118,7 @@ impl Welt {
         let kommt = |w: Ware| gaeste.iter().any(|g| g.bringt().iter().any(|b| b.0 == w)) && self.bestellt[w as usize] == 0;
         [&[(Werkzeug, 2), (Eisen, 4), (Salz, 4)][..], &[(Kohl, 6), (Korn, 6)][..]].into_iter().filter_map(|v| v.iter().copied().find(|x| kommt(x.0))).collect()
     }
-    fn feuerstelle(&self) -> Option<Ort> {
+    fn nachtfeuer(&self) -> Option<Ort> {
         let c = crate::hof::PLATZ;
         (0..60).find_map(|i| {
             let (s, k) = (i as f32 * 2.399).sin_cos();
@@ -171,7 +175,7 @@ impl Welt {
             self.im_freien(b.welt([x, b.art.plan().mass[1] / 2. + 4.4]), 0.9)
         };
         let mut v = match was {
-            Sache::Lagerfeuer => leer(m, self.feuerstelle()?),
+            Sache::Lagerfeuer => leer(m, self.nachtfeuer()?),
             Sache::Morgenplan | Sache::Einkauf => leer(m, vor_burg(-1.8)),
             Sache::Nachtwache => leer(m, vor_burg(1.8)),
             Sache::Zecher => leer(m, self.bauten.iter().find(|b| b.art == Taverne && b.fertig()).map_or([c[0] + 2.4, c[1] + 2.4], |b| b.tuer())),
@@ -559,13 +563,13 @@ impl Welt {
     }
     /// What the bakers begin before the others they stop before the others, unless the shelves are half empty.
     pub(crate) fn ausgebacken(&self) -> bool {
-        let (auf, ab) = self.sonne();
-        self.bestand(Brot) * 2 >= self.ziel(Brot) && self.stunde() > ab.min(18.6) - 0.2 - (auf.max(5.6) - 1. - BACKZEIT)
+        let (auf, bis) = (self.sonne().0, self.werkstunden().1);
+        self.bestand(Brot) * 2 >= self.ziel(Brot) && self.stunde() > bis - (auf.max(5.6) - 1. - BACKZEIT)
     }
-    /// On the eve of a market one smith does not put the hammer down after supper, as long as there is iron on the pile.
+    /// On the eve of a market one smith does not put the hammer down when it gets dark, as long as there is iron on the pile.
     pub(crate) fn spaetschicht(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(19.2..21.).contains(&h) || !self.ist_markttag(self.tag() + 1) || !m.tagwerk.abend || self.alarm() {
+        if !(19.2..22.2).contains(&h) || !self.ist_markttag(self.tag() + 1) || self.alarm() {
             return false;
         }
         let Some(b) = m

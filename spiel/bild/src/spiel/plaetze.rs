@@ -24,28 +24,26 @@ fn zur_strasse(welt: &Welt, ort: Ort) -> (f32, f32) {
     let z = welt.bauten.get(1).map_or([0.; 2], |b| b.ort);
     ((z[0] - ort[0]).atan2(z[1] - ort[1]), f32::MAX)
 }
-/// The best place for a house near a point: a free slot of a house it leans on,
-/// else turned and shifted a little until it fits.
-pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort) -> (Ort, f32, bool) {
-    if art.anbau() {
-        let nah = platzsuche::orte(welt, Frage::An(art)).into_iter().flat_map(|l| l.to_vec()).min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
-        if let Some((p, d)) = nah.filter(|p| abstand(p.0, o) < 9.) {
-            return (p, d, true);
+/// So near to a lit place a house turns as it is shown there. It stands where the mouse is all the same.
+const GLEICH: f32 = 3.;
+/// A house stands where somebody points, never beside it. Only which way its door looks is found out here:
+/// as at the lit place under the mouse, else to the road, else however it fits.
+pub(crate) fn setze_hin(welt: &Welt, art: Art, o: Ort, leuchtet: &[(Ort, f32)]) -> (Ort, f32, bool) {
+    let y = |x: f32, z: f32| welt.land.y([o[0] + x, o[1] + z]);
+    let hang = || (y(-2., 0.) - y(2., 0.)).atan2(y(0., -2.) - y(0., 2.));
+    let nah = leuchtet.iter().map(|p| (abstand(p.0, o), p.1)).filter(|p| p.0 < GLEICH).min_by(|a, b| a.0.total_cmp(&b.0)).map(|p| p.1);
+    let d = nah.unwrap_or_else(|| match art {
+        // Out over the water, or open downhill.
+        Art::Fischer | Art::Steinbruch | Art::Stollen => hang(),
+        // Along the furrows of its farm.
+        Art::Acker | Art::Weide => {
+            let hof = welt.bauten.iter().filter(|b| b.art == Art::Bauernhof).min_by(|a, b| abstand(a.ort, o).total_cmp(&abstand(b.ort, o)));
+            hof.map_or_else(|| blickrichtung(welt, o), |b| b.dreh)
         }
-    }
-    let d = blickrichtung(welt, o);
-    for v in [0., 1.4, 2.8] {
-        for k in 0..if v == 0. { 1 } else { 8 } {
-            let w = k as f32 * 0.785;
-            let p = [o[0] + v * w.sin(), o[1] + v * w.cos()];
-            for q in [0., 0.4, -0.4, 1.57, -1.57, 3.14] {
-                if welt.pruefe(art, p, d + q).is_ok() {
-                    return (p, d + q, true);
-                }
-            }
-        }
-    }
-    (o, d, false)
+        _ => blickrichtung(welt, o),
+    });
+    let gut = (0..16).map(|k| d + ((k + 1) / 2) as f32 * if k % 2 == 0 { 1. } else { -1. } * std::f32::consts::TAU / 16.).find(|&d| welt.pruefe(art, o, d).is_ok());
+    (o, gut.unwrap_or(d), gut.is_some())
 }
 /// Neither at the edge nor behind a sheet or the steward's words.
 pub(crate) fn frei_im_bild(t: &Teile, welt: &Welt, o: Ort) -> bool {

@@ -165,10 +165,25 @@ impl Karte {
         });
     }
 }
-impl Drop for Karte {
+/// Memory of the chip that goes back once this is dropped.
+struct Rest(Rid);
+impl Drop for Rest {
     fn drop(&mut self) {
-        if let (Some(rid), Some(chip)) = (self.rid, RenderingServer::singleton().get_rendering_device()) {
-            crate::linse::gib_frei(&chip, rid);
+        if let Some(chip) = RenderingServer::singleton().get_rendering_device() {
+            crate::linse::gib_frei(&chip, self.0);
+        }
+    }
+}
+impl Drop for Karte {
+    /// When another land moves in, the old ground is drawn once more: its maps stay a moment longer than it does.
+    fn drop(&mut self) {
+        let Some(rest) = self.rid.map(Rest) else { return };
+        let baum = godot::classes::Engine::singleton().get_main_loop().and_then(|l| l.try_cast::<godot::classes::SceneTree>().ok());
+        if let Some(mut wecker) = baum.map(|mut b| b.create_timer(0.5)) {
+            // The clock lets go of it when it rings, or when the game ends before.
+            wecker.connect("timeout", &Callable::from_fn("rest", move |_| {
+                let _ = &rest;
+            }));
         }
     }
 }

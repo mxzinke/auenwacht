@@ -8,6 +8,9 @@
 //!                      metres up, from exactly there, even if something stands in the way
 //!   am HOUSE|KIND X Z TURN DISTANCE TILT [HIGH]   the same, X and Z in metres as the house is drawn, turned from its front; says the sicht
 //!   burg STAGE [SHARE]   the castle as large as that (0-4); with SHARE (0-1) the masons are that far with the next part
+//!   kirche STAGE [SHARE] [hoch] [krumm] [vogt|meister] [geruest]   the church with that many parts done (0-6); with SHARE (0-1) the
+//!                      masons are that far with the next one. The words are what was decided on the way; geruest: the scaffold of
+//!                      the part before still stands. Needs a village with a church
 //!   lagerplatz TENTS [LOAD] [CASTLE]   the camp of the first days before the gate, the castle only as far as that (0-1); without a number
 //!                      the castle stands and the camp is taken away piece by piece
 //!   leg NAME,NAME… X Z TURN [GAP] [HIGH]   lays out shapes of geraete.glb and waren.glb by name, side by side on the ground, their
@@ -25,6 +28,7 @@
 //!   wann SECONDS       which postures come up out of doors in that time: after how long, how often, who, where, with what
 //!   wind STRENGTH [TOWARDS]   0.6 a breeze, 2.2 a storm; towards 0 is +z, 90 is +x. Without a number the clock decides again,
 //!   nebel 0-1, schnee LIES [FALLS]   the same for both. Only the picture: the rules, and so the people, know nothing of it.
+//!   licht HOUR         sun and sky of that hour, while the village goes on in its own: a night raid seen by daylight
 //!   trocken            the same day and hour of the next year in which it is dry then, also for the rules
 //!   gewitter, schneefall, regenbogen   forward to the next one by day, as regen does
 //!   auftritt SECONDS [WIND WET SNOW NIGHT]   the painted town and the board at this moment of the long opening, held still, until the
@@ -111,6 +115,23 @@ impl Live {
             std::thread::sleep(Duration::from_millis(15));
         }
         None
+    }
+}
+impl Spiel {
+    /// A `Zier` or `Spur` by the name it has in the code, for `leg`.
+    fn hofding(&self, name: &str) -> Option<Gd<Mesh>> {
+        let (name, fern) = name.strip_suffix('!').map_or((name, false), |n| (n, true));
+        let (name, saat) = name.split_once(':').map_or((name, 0), |(n, s)| (n, s.parse().unwrap_or(0)));
+        let heisst = |d: String| d.replace(", ", "-") == name;
+        let bau = zimmerei::Zier::ALLE
+            .into_iter()
+            .find(|z| heisst(format!("{z:?}")))
+            .map(|z| zimmerei::ziere(z, saat))
+            .or_else(|| zimmerei::Spur::ALLE.into_iter().find(|s| heisst(format!("{s:?}"))).map(|s| zimmerei::spur(s, saat)));
+        if bau.is_none() {
+            godot_print!("SPUR ERROR leg: {name} gibt es nicht");
+        }
+        Some(formen::netz(if fern { &bau.as_ref()?.fern } else { &bau.as_ref()?.nah }, &self.teile.as_ref()?.haeuser.stoffe).upcast())
     }
 }
 /// Every text file of the shaders.
@@ -215,10 +236,10 @@ impl Spiel {
                 }
                 Err(e) => godot_print!("SPUR ERROR stand {rest}: {e}"),
             },
-            // A fresh valley by its number: tal 5003
-            "tal" => {
+            // A fresh valley by its number, as the tests know it or as a new game begins: tal 5003, gruendung 5003
+            "tal" | "gruendung" => {
                 if let Some(saat) = z.get(1).and_then(|s| s.parse().ok()) {
-                    *self.welt = Welt::neu(saat);
+                    *self.welt = if z[0] == "gruendung" { Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat)) } else { Welt::neu(saat) };
                     self.saat = saat / ARTEN * ARTEN;
                     self.buehne();
                     (self.blatt, self.tempo, self.begleitet, self.nah) = (None, 1., None, None);
@@ -398,12 +419,51 @@ impl Spiel {
                     }
                 }
             }
+            "kirche" => {
+                let wort = |w: &str| z.iter().any(|x| x == w);
+                let teil = z.get(2).and_then(|x| x.parse::<f32>().ok());
+                let Some(b) = self.welt.bauten.iter_mut().find(|b| b.kirche.is_some()) else {
+                    godot_print!("SPUR ERROR kirche: hier steht keine");
+                    return true;
+                };
+                b.stufe = zahl(1).clamp(0., 6.) as u8;
+                let fertig = b.stufe >= regeln::kirche::TEILE;
+                b.fortschritt = if fertig { 1. } else { teil.unwrap_or(0.) };
+                let k = b.kirche.as_mut().unwrap();
+                (k.hoch, k.krumm) = (wort("hoch"), wort("krumm"));
+                k.gesicht = wort("meister") as u8 + 2 * wort("vogt") as u8;
+                k.bezahlt = b.stufe + (teil.is_some() && !fertig) as u8;
+                (k.oben, k.hub, k.haken) = (b.fortschritt, 0., None);
+                k.geruest = wort("geruest") as u8 as f32;
+                (b.lager, b.verbaut) = Default::default();
+                for (w, n) in b.posten().into_owned() {
+                    b.verbaut[w] = (n as f32 * b.fortschritt).ceil() as u16;
+                    b.lager[w] = n - b.verbaut[w];
+                }
+            }
             "lagerplatz" => {
-                // A camp before the gate though the castle stands: so many tents, so much of the load, the castle built so far.
+                // In a valley of `gruendung`: so much of the load left, the castle built so far, so many families gone into a house.
+                use regeln::{befehl::Befehl, wunsch::Rang};
                 let w = &mut self.welt;
-                let da = z.len() > 1;
-                w.bauten[0].fortschritt = if da { zahl(3).clamp(0., 1.) } else { 1. };
-                lagerplatz::stelle_probe(da.then(|| lagerplatz::probe(w, zahl(1) as usize, z.get(2).map_or(1., |_| zahl(2)))));
+                if !w.lagerplatz() {
+                    godot_print!("SPUR ERROR lagerplatz: hier steht schon eine Burg");
+                    return true;
+                }
+                Ware::ALLE.into_iter().for_each(|x| w.bauten[0].lager[x] = (w.bauten[0].lager[x] as f32 * zahl(1)).ceil() as u16);
+                let burg = zahl(2);
+                if burg > 0. && w.burgbaustelle().is_none() {
+                    w.rang = w.rang.max(Rang::Hofdorf);
+                    let _ = w.befehl(Befehl::Burg);
+                }
+                if burg >= 1. {
+                    let erste = w.bauten[0].id;
+                    w.bauten.retain(|b| b.art != Art::Burg || b.id == erste);
+                    w.bauten[0].zeltlager = false;
+                } else if let Some(b) = w.bauten.iter_mut().skip(1).find(|b| b.art == Art::Burg) {
+                    b.fortschritt = burg;
+                }
+                let burg = w.bauten[0].id;
+                w.haushalte.iter_mut().filter(|h| h.haus.is_none()).take(zahl(3) as usize).for_each(|h| h.haus = Some(burg));
             }
             "leg" => {
                 let mut n = Node3D::new_alloc();
@@ -414,7 +474,8 @@ impl Spiel {
                 let dreh = Basis::from_axis_angle(Vector3::UP, zahl(4).to_radians());
                 let namen: Vec<_> = z.get(1).map_or(vec![], |n| n.split(',').collect());
                 let luecke = z.get(5).map_or(0.15, |_| zahl(5));
-                let mut formen: Vec<_> = namen.iter().filter_map(|n| haeuser::geraet(n)).map(|m| (m.get_aabb(), m)).collect();
+                let mut formen: Vec<_> =
+                    namen.iter().filter_map(|n| if n.starts_with(char::is_uppercase) { self.hofding(n) } else { haeuser::geraet(n) }).map(|m| (m.get_aabb(), m)).collect();
                 let lang = formen.iter().map(|f| f.0.size.x + luecke).sum::<f32>() - luecke;
                 let (hoch, mitte) = (zahl(6), Vector3::new(zahl(2), 0., zahl(3)));
                 let y = |o: Vector3| self.welt.land.y([o.x, o.z]);
@@ -451,29 +512,34 @@ impl Spiel {
                     None => godot_print!("SPUR ERROR brand: kein Haus {rest}"),
                 }
             }
-            "wind" | "nebel" | "schnee" => {
+            "wind" | "nebel" | "schnee" | "licht" => {
                 let da = z.len() > 1;
                 self.teile.iter_mut().for_each(|t| {
                     t.natur.zwinge(|w| match z[0].as_str() {
                         "wind" => w.wind = da.then(|| <[f32; 2]>::from(zahl(2).to_radians().sin_cos()).map(|r| r * zahl(1))),
                         "nebel" => w.nebel = da.then(|| zahl(1)),
+                        "licht" => w.stunde = da.then(|| zahl(1)),
                         _ => w.schnee = da.then(|| (zahl(1), zahl(2))),
                     })
                 });
             }
             "trocken" | "gewitter" | "schneefall" | "regenbogen" => {
-                use regeln::wetter::{feucht, front, winter};
+                use regeln::wetter::winter;
+                let himmel = self.welt.himmel();
                 let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.);
                 let gut = |t: &f64| match z[0].as_str() {
-                    "trocken" => feucht((t / stunde) as f32) < 0.02,
+                    "trocken" => himmel.feucht(t / stunde) < 0.02,
                     // Half an hour after a shower, with a low sun.
                     "regenbogen" => {
-                        let (h, tag) = ((t / stunde) as f32, t / stunde % 24.);
-                        front(h) < 0.05 && front(h - 0.5) > 0.3 && winter((t / jahr).fract() as f32) == 0. && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
+                        let (h, tag) = (t / stunde, t / stunde % 24.);
+                        himmel.front(h) < 0.05
+                            && himmel.front(h - 0.5) > 0.3
+                            && winter((t / jahr).fract() as f32) == 0.
+                            && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
                     }
                     _ if !(9. ..16.).contains(&(t / stunde % 24.)) => false,
-                    "gewitter" => regeln::wetter::gewitter(*t) > 0.6,
-                    _ => front((t / stunde) as f32) > 0.9 && winter((t / jahr).fract() as f32) == 1.,
+                    "gewitter" => himmel.gewitter(*t) > 0.6,
+                    _ => himmel.front(t / stunde) > 0.9 && winter((t / jahr).fract() as f32) == 1.,
                 };
                 let schritt = if z[0] == "trocken" { jahr } else { stunde * 0.5 };
                 match (0..40_000).map(|k| self.welt.zeit + k as f64 * schritt).find(gut) {

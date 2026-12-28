@@ -5,7 +5,7 @@ fn nichts_kommt_zweimal_in_kurzer_zeit() {
     let mut w = Welt::neu(1);
     w.zeit = 2. * TAG as f64 + 14. * TAG as f64 / 24.;
     // Something has just happened; only a village that waits too long gets more.
-    w.letzter_anlass = w.zeit - 45.;
+    w.letzter_anlass = w.spaeter(-45.);
     let gast = Sache::Fremder(Fremd::Spielmann);
     assert!(w.geschichten(false).contains(&gast));
     w.vorfaelle.push((gast.nummer(), 2));
@@ -19,7 +19,7 @@ fn nichts_kommt_zweimal_in_kurzer_zeit() {
     assert_eq!(w.vorfall_sperre(), None);
     w.vorfaelle.push((Sache::Wette.nummer(), 2));
     assert_eq!(w.vorfall_sperre(), Some("Tagesgrenze"));
-    w.letzter_anlass = w.zeit - 100.;
+    w.letzter_anlass = w.spaeter(-100.);
     assert_eq!(w.vorfall_sperre(), None);
     // However quiet it is: the same guest not before the fourth day, and never in the same words within a year.
     w.zeit += 3. * TAG as f64;
@@ -36,7 +36,7 @@ fn nichts_kommt_zweimal_in_kurzer_zeit() {
     w.zeit += 40. * TAG as f64;
     assert!(w.fassungen(Sache::Hahn).is_empty() && !w.fassungen(gast).is_empty());
     w.vorfaelle.push((gast.nummer(), w.tag()));
-    w.letzter_anlass = w.zeit - RUHE - 1.;
+    w.letzter_anlass = w.spaeter(-RUHE - 1.);
     assert_eq!(w.vorfall_sperre(), Some("Tagesgrenze"));
 }
 /// Across a narrow lane stands the neighbour's back wall. Whoever came to sing at the door stood in his parlour.
@@ -78,7 +78,7 @@ fn auch_spaeter_vergeht_kein_halber_tag_ohne_frage() {
     let mut w = Welt::neu(1);
     w.zeit = 10. * TAG as f64 + 13. * TAG as f64 / 24.;
     let still = |w: &mut Welt, s: f64| {
-        w.letzter_anlass = w.zeit - s;
+        w.letzter_anlass = w.spaeter(-s);
         w.vorfall_sperre()
     };
     w.vorfaelle.push((Sache::Fund.nummer(), 10));

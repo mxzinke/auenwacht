@@ -30,6 +30,7 @@ mod gewitter;
 #[cfg(werkzeug)]
 mod gliedmass;
 mod glockenturm;
+mod grab;
 mod greifen;
 mod grube;
 mod guss;
@@ -103,7 +104,6 @@ use godot::prelude::*;
 use hausbuchtexte::{Kapitel, Seite};
 use landschaft::profil;
 use landschaft::{Belag, Flaeche, Landschaft};
-use platzsuche::Frage;
 use regeln::bauen::REVIER as WEITE;
 use regeln::leute::Rolle;
 use regeln::tal::ARTEN;
@@ -274,6 +274,8 @@ struct Spiel {
     /// The valley with the new wall staked out, once it is there.
     vermesser: Option<std::sync::mpsc::Receiver<(Welt, Result<(), regeln::bauen::Nein>)>>,
     handmerk: std::cell::Cell<Option<Handmerk>>,
+    #[allow(clippy::type_complexity)]
+    auskunft: std::cell::RefCell<Option<((Art, [u32; 2], u32, bool, usize, u32), std::rc::Rc<Auskunft>)>>,
     /// The save that is being written right now.
     schreibt: Option<std::thread::JoinHandle<Result<(), ablage::Fehler>>>,
     bilder: Option<Bild>,
@@ -291,12 +293,10 @@ struct Spiel {
     zeiger: &'static str,
     /// What Wendelin last spoke up about by himself.
     gemahnt: String,
-    /// How fast it went before the steward pushed the clock.
-    vor_der_nacht: Option<f32>,
+    /// Which lesson he has begun already.
+    gelehrt: Option<regeln::einleitung::Lehre>,
     /// The evening on which he last spoke of the night.
-    nachtwort: Option<(u32, bool)>,
-    /// The night runs fast until somebody asks something: the question that was open already.
-    nachtfrage: Option<u32>,
+    nachtwort: Option<u32>,
     /// Seconds left of a moment one should see: the village gets a new name, the first corn is ripe.
     moment: f32,
     /// The house that waits for the second click of the axe, and since when.
@@ -429,6 +429,7 @@ impl INode3D for Spiel {
             bruch_gesagt: -99.,
             vermesser: None,
             handmerk: Default::default(),
+            auskunft: Default::default(),
             schreibt: None,
             bilder: None,
             uhr: 0.,
@@ -441,9 +442,8 @@ impl INode3D for Spiel {
             filmzeiger: None,
             zeiger: "",
             gemahnt: String::new(),
-            vor_der_nacht: None,
+            gelehrt: None,
             nachtwort: None,
-            nachtfrage: None,
             moment: 0.,
             frage: None,
             will: None,
@@ -503,7 +503,8 @@ impl INode3D for Spiel {
         drop(_p2);
         let zahl = |k: &str| nach(k).and_then(|v| v.parse::<f32>().ok());
         if let Some(s) = nach("--saat").and_then(|s| saatzahl(&s)) {
-            *self.welt = Welt::neu(s);
+            // --gruendung: begins as a new game does, with the camp.
+            *self.welt = if args.iter().any(|a| a == "--gruendung") { Welt::gegruendet(s, &regeln::gruendung::Aufbruch::vorschlag(s)) } else { Welt::neu(s) };
             // The three valleys to choose from are then the same every time as well.
             self.saat = if s < regeln::tal::GRUNDTAELER { s / 3 * 3 } else { s / ARTEN * ARTEN };
         }
@@ -608,6 +609,7 @@ impl INode3D for Spiel {
                     "namen" => Blatt::Namen,
                     "einstellungen" => Blatt::Einstellungen,
                     "tal" => Blatt::Tal,
+                    "urkunde" => Blatt::Urkunde,
                     "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })

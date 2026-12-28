@@ -1,6 +1,7 @@
 //! Buildings in metres. +Y up, +Z faces the street.
 mod baustelle;
 pub mod blick;
+mod blumen;
 mod brauhaus;
 mod bruch;
 mod bruecke;
@@ -18,6 +19,7 @@ pub mod fischerei;
 pub mod gasthof;
 mod gewerbe;
 pub mod glockenturm;
+mod grab;
 mod haus;
 mod heu;
 mod hof;
@@ -32,6 +34,7 @@ mod mauer;
 mod muehle;
 mod platz;
 mod reet;
+mod scheite;
 mod scheuche;
 pub mod schmuck;
 pub mod schnee;
@@ -40,6 +43,7 @@ pub mod stollen;
 mod turm;
 mod vorhaben;
 pub mod vorrat;
+mod waesche;
 pub mod wald;
 mod wappen;
 mod weberei;
@@ -58,11 +62,12 @@ pub use fachwerk::tuerfluegel;
 pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
 pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH, korbasche};
 pub use gewerbe::{BUCHT, DIELE, EINGESTELLT, auffahrt};
+pub use grab::{aushub, grabgabe, grabhuegel, grabspaten, grube};
 pub use heu::DAMPF as MISTDAMPF;
 pub use hof::{STEINBODEN, STUFE};
 pub use keller::kellertor;
 pub use kirche::MASS as KIRCHENMASS;
-pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kranlast, kranseil, tretrad};
+pub use kirche::{Abschnitt, FERTIG, Kirche, TRETRAD, TRITT, ausleger, glaskiste, kirche, kirche_geruest, kirche_notwand, kirchentor, kranlast, kranseil, tretrad, werkstein};
 pub use markt::stand;
 pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, ramme, torbruch, truemmer};
 pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
@@ -70,7 +75,7 @@ pub use platz::{VORPLATZ, werkstufe, zuberplaetze};
 pub use spuren::{Spur, spur};
 pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
 use werk::*;
-pub use zier::{LATERNENARM, PLANENARTEN, Zier, grabhuegel, ziere};
+pub use zier::{LATERNENARM, PLANENARTEN, Zier, ziere};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Stoff {
@@ -725,7 +730,7 @@ mod tests {
                     assert!(abweichung < 0.2, "{art:?} {saat} {achse:?} {abweichung}");
                 }
                 if art == Wohnhaus {
-                    assert!(n <= 28700, "{saat} {n}");
+                    assert!(n <= 29400, "{saat} {n}");
                 }
                 if art == Burg {
                     assert!(n <= 110000);

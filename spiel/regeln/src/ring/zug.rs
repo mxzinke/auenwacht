@@ -440,13 +440,13 @@ impl Welt {
         z
     }
     /// Days for a handful of builders who also have other things to do. Whatever is not in store yet
-    /// has to be felled and broken first, some three a day for each pair of hands.
+    /// has to be felled and broken first, some four or five a day for each pair of hands.
     pub(super) fn bautage(&self, muehe: f32, preis: &Vorrat) -> f32 {
-        let bau = (muehe / 2.6 + preis.summe() as f32 * 9.) / (0.42 * TAG);
+        let bau = (muehe / 2.6 + preis.summe() as f32 * 9.) / (0.62 * TAG);
         let nachschub = |w: Ware, art: Art| {
             let fehlt = (preis[w] as f32 - self.bestand(w) as f32).max(0.);
             let haende: usize = self.bauten.iter().filter(|b| b.art == art).map(|b| self.haende(b.id)).sum();
-            fehlt / (3. * haende.max(2) as f32)
+            fehlt / (4.5 * haende.max(2) as f32)
         };
         bau.max(nachschub(Ware::Stamm, Holzfaeller)).max(nachschub(Ware::Stein, Steinbruch))
     }
@@ -508,7 +508,7 @@ impl Welt {
                     let Some(f) = Land::feld(p) else { continue };
                     let p = Land::ort(f);
                     // Nobody walls up a door.
-                    if b.drin(p, 0.55) || b.im_fluegel(p, 1.) || self.an_der_kapelle(p, 0.8) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
+                    if b.drin(p, 0.55) || b.im_fluegel(p, 1.) || self.geweiht(p, 0.8) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
                         g[f] = Grund::Voll;
                     }
                 }

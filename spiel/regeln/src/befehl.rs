@@ -69,7 +69,7 @@ pub enum Befehl {
     Bestelle(Ware, u16),
     /// A whole wagon of it from the neighbours, paid at once.
     Fuhre(Ware),
-    /// What the place is called.
+    /// What the place is called from now on. After the first day a new sign costs thalers, see `umtaufen_preis`.
     Name(String),
     /// Corn from the dealer against a promise for the great market.
     Leihen(u32),
@@ -101,12 +101,23 @@ pub enum Befehl {
     Zuerst(u32),
     /// Wood and soup to this house at once.
     Hilf(u32),
-    /// Whoever has work lays it down and buries the dead.
-    Begraben,
+    /// Lights the fire of the camp.
+    Anzuenden,
+    /// One lesson of the steward is over, or all of them.
+    Lehre {
+        alle: bool,
+    },
 }
+/// Letters of a name, and thalers for a new one.
+pub const NAMENSLAENGE: usize = 24;
+pub const UMTAUFEN: i32 = 50;
 impl Welt {
     pub fn ortsname(&self) -> &str {
         if self.name.is_empty() { "Auenwacht" } else { &self.name }
+    }
+    /// What another name costs: nothing on the first day, for the sign is not painted yet.
+    pub fn umtaufen_preis(&self) -> i32 {
+        if self.tag() == 0 { 0 } else { UMTAUFEN }
     }
     pub fn befehl(&mut self, b: Befehl) -> Result<(), Nein> {
         let r = self.ausfuehren(b);
@@ -151,7 +162,8 @@ impl Welt {
                 }
                 let an = self.pruefe(art, ort, dreh)?;
                 self.bucht(crate::kasse::Posten::Bauen, -art.taler());
-                self.setze(art, ort, dreh, an, false);
+                let id = self.setze(art, ort, dreh, an, false);
+                self.ausweichen(id);
             }
             Befehl::Kirche(wahl) => return self.kirche_weiter(wahl),
             Befehl::Strasse { zuege, decke } => return self.strasse_bauen(&zuege, decke),
@@ -166,7 +178,8 @@ impl Welt {
                 for (ort, dreh) in self.reihe(art, &punkte) {
                     match self.pruefe(art, ort, dreh) {
                         Ok(_) => {
-                            self.setze(art, ort, dreh, None, false);
+                            let id = self.setze(art, ort, dreh, None, false);
+                            self.ausweichen(id);
                             steht = true;
                         }
                         Err(n) => luecke = Some(n),
@@ -179,6 +192,16 @@ impl Welt {
                 };
             }
             Befehl::Burg => return self.burg_ausbauen(),
+            Befehl::Anzuenden => {
+                if !self.anzuenden() {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Lehre { alle } => {
+                if !self.lehre_weiter(alle) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
             Befehl::Abriss(id) => {
                 self.vorhaben_zurueck(id);
                 return self.abreissen(id);
@@ -237,7 +260,18 @@ impl Welt {
                 self.bestellt[w as usize] = n;
             }
             Befehl::Fuhre(w) => return self.fuhre_bestellen(w),
-            Befehl::Name(n) => self.name = n.trim().chars().take(24).collect(),
+            Befehl::Name(n) => {
+                let n: String = n.trim().chars().take(NAMENSLAENGE).collect();
+                if n.is_empty() || n == self.ortsname() {
+                    return Err(Nein::Gesperrt);
+                }
+                let preis = self.umtaufen_preis();
+                if preis > self.taler {
+                    return Err(Nein::Taler);
+                }
+                self.bucht(crate::kasse::Posten::Bauen, -preis);
+                self.name = n;
+            }
             Befehl::Leihen(id) => {
                 if !self.leihen(id) {
                     return Err(Nein::Gesperrt);
@@ -354,12 +388,6 @@ impl Welt {
                 if !self.hilf(h) {
                     return Err(Nein::Gesperrt);
                 }
-            }
-            Befehl::Begraben => {
-                if self.leute.iter().all(|m| m.tot.is_none()) {
-                    return Err(Nein::Gesperrt);
-                }
-                self.begraben = self.zeit + crate::TAG as f64;
             }
         }
         Ok(())

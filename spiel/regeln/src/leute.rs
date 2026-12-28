@@ -3,6 +3,7 @@ mod arbeit;
 mod bahre;
 mod feierabend;
 mod gang;
+mod gegenueber;
 mod plan;
 mod schritt;
 #[cfg(test)]
@@ -328,6 +329,9 @@ pub enum Wirkung {
     Ausguck(u32),
     /// At the rope of this bell tower, see gelaeut.rs.
     Gelaeut(u32),
+    /// Digs the grave of this one, and shovels it shut.
+    Grab(u32),
+    Zuschuetten(u32),
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.
@@ -350,12 +354,15 @@ impl Wirkung {
         use Wirkung::*;
         match *self {
             Bahre(_)
+            | Grab(_)
+            | Zuschuetten(_)
             | Ducken(..)
             | Bauen(_)
             | Treten(_)
             | Decken(_)
             | Abtragen(_)
             | Ramme(_)
+            | Leiter(_)
             | Hauen(_)
             | Flicken(_)
             | Pfeil(_)
@@ -529,7 +536,7 @@ pub struct Mensch {
     pub tot: Option<f32>,
     pub fort: bool,
 }
-type Plan = VecDeque<Tun>;
+pub(crate) type Plan = VecDeque<Tun>;
 /// Seconds a whole gate stands four men and a trunk: of wood, of oak between stone.
 /// Wood gives time to wake up and send the guards, stone holds nearly until the cock crows.
 pub const TORHAELT: [f32; 2] = [150., 250.];
@@ -539,6 +546,8 @@ const ZAUNHAELT: f32 = 320.;
 pub const SPALTEN: (f32, u16) = (42., 4);
 /// Seconds for a tree, for a block in the quarry, for a basket in the mine.
 pub const FAELLEN: f32 = 26.;
+/// The same on a plot: nobody dawdles there, everybody waits for the house.
+pub const RODEN: f32 = 12.;
 pub const BRECHEN: f32 = 78.;
 pub const SCHUERFEN: f32 = 120.;
 /// Seconds for a full basket of fish, and how many more it can take.

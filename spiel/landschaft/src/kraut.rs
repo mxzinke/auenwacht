@@ -38,6 +38,7 @@ struct Gruppe {
     halme: bool,
     im_wasser: bool,
     steine: bool,
+    busch: bool,
 }
 struct Anzeige {
     satz: Gd<MultiMesh>,
@@ -227,6 +228,7 @@ impl Gesaet {
             halme: false,
             im_wasser: false,
             steine: false,
+            busch: false,
         }
     }
 }
@@ -310,7 +312,7 @@ impl Kraut {
         }
         for (art, bis, p) in saat.gross.iter().filter(|g| !g.2.daten.is_empty()) {
             let a = *art;
-            let g = Gruppe { seerosen: a == SEEROSE, im_wasser: matches!(a, SEEROSE | SCHILF), steine: matches!(a, STEIN | FELS | BLOCK), ..p.gruppe(a, *bis) };
+            let g = Gruppe { seerosen: a == SEEROSE, im_wasser: matches!(a, SEEROSE | SCHILF), steine: matches!(a, STEIN | FELS | BLOCK), busch: a == BUSCH, ..p.gruppe(a, *bis) };
             gruppen.push(if a == BUSCH { Gruppe { netze: [BUSCH, BUSCH_FERN, BUSCH_LAND], grenzen: [*bis, BUSCH_WEIT], bis: 0., ..g } } else { g });
         }
         gruppen.extend(saat.adern.iter().map(|p| p.gruppe(STEIN, 105.)));
@@ -385,6 +387,10 @@ impl Kraut {
     /// Boulders get rolled away before the boards of a threshing floor are laid.
     pub fn an_der_tenne(&mut self, tennen: &[Flaeche]) {
         self.raeume(tennen, |g| g.steine, |gross| [gross * 1.1 + 0.2; 2]);
+    }
+    /// Bushes are cleared and boulders rolled away before anybody unloads a cart. The grass stays.
+    pub fn am_ladeplatz(&mut self, plaetze: &[Flaeche]) {
+        self.raeume(plaetze, |g| g.steine || g.busch, |gross| [gross * 0.8; 2]);
     }
     /// Takes away what stands on these plots or as near to them as `rand` says for something of this size.
     fn raeume(&mut self, plaetze: &[Flaeche], welche: impl Fn(&Gruppe) -> bool, rand: impl Fn(f32) -> [f32; 2]) {

@@ -5,7 +5,7 @@ use crate::*;
 const TITELTAG: std::ops::Range<f32> = 8.5..17.6;
 /// The time of day this picture shows, between the last step of the rules and the one before, as the people walk.
 fn zwischen(welt: &Welt, rest: f32) -> f64 {
-    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64)
+    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64 * welt.uhrgang())
 }
 
 impl Spiel {
@@ -63,7 +63,7 @@ impl Spiel {
         heil::teil("Wünsche", || self.wuensche());
         self.tafel_ms = anfang.elapsed().as_secs_f32() * 1000.;
         let titel = self.blatt == Some(Blatt::Titel) || self.blatt.is_some_and(Blatt::vorn) && self.tempo < 0.;
-        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch) || b.vorn()) && !titel;
+        let steht = self.blatt.is_some_and(|b| matches!(b, Blatt::Menue | Blatt::Ende | Blatt::Jahr | Blatt::Hausbuch | Blatt::Urkunde) || b.vorn()) && !titel;
         let tempo = if titel {
             1.
         } else if steht || zu {
@@ -140,7 +140,8 @@ impl Spiel {
         while (self.rest >= 1. || voraus) && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
-            if n <= 4 {
+            // At four times the speed a slow picture owes four steps and what was left over.
+            if n <= 5 {
                 if !std::mem::take(&mut voraus) {
                     self.welt.weiter();
                 }
@@ -243,7 +244,7 @@ impl Spiel {
             self.schlaege(t, n, tempo, dt);
         });
         heil::teil("Gewitter", || {
-            if t.gewitter.zeige(t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
+            if t.gewitter.zeige(self.welt.himmel(), t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
                 let b = t.kamera.ist;
                 t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
             }
@@ -263,7 +264,7 @@ impl Spiel {
             if let Some(ort) = t.winter.zeige(&self.welt, self.rest.max(0.) * SCHRITT, (t.natur.wetter(), t.natur.fallend()), dt * tempo) {
                 t.leute.schlaege.push(leute::Schlag { was: "gaense", ort, blick: 0. });
             }
-            t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.rammtakt, dt * tempo);
+            t.belagerung.zeige(&self.welt, &t.haeuser, t.leute.traeger(), t.leute.stellt(), t.leute.ramme(), t.leute.rammtakt, dt * tempo);
             t.truppe.zeige(&self.welt, &t.leute, t.kamera.knoten.get_position(), abend, dt * tempo);
             let befiehlt = self.welt.gefecht() || matches!(self.modus, Modus::Wache | Modus::Posten(_));
             let wahl = self.wahl;
