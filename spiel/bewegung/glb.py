@@ -328,8 +328,8 @@ class Figur:
                     schopf = (teil == 0) & verdeckt & (p[:, 1] > 0.77)
                     auswahl = auswahl[schopf[auswahl].sum(axis=1) < 2]
                     # And the shirt ends at the belt, or its tail comes through the skirt.
-                    zipfel = (teil <= 1) & (schnitt[:, 1] < 0.95) & (schnitt[:, 1] > 0.8) & (abs(schnitt[:, 0]) < 0.2)
-                    auswahl = auswahl[~zipfel[auswahl].all(axis=1)]
+                    zipfel = (teil <= 1) & (schnitt[:, 1] < 0.985) & (schnitt[:, 1] > 0.8) & (abs(schnitt[:, 0]) < 0.2)
+                    auswahl = auswahl[~zipfel[auswahl].any(axis=1)]
                 if nur:
                     kopfteile = [nummer_von(t) for t in (*HAUBEN, "kerchief", "beard", "hair", "felt", "straw", "cap", "braid", "helm")]
                     t = teil[auswahl[:, 0]]
