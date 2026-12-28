@@ -76,6 +76,7 @@ mod spiel;
 mod spur;
 mod spuren;
 mod standfuss;
+mod steuerbeutel;
 mod strecke;
 mod tafel;
 mod tauben;
