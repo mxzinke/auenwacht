@@ -204,7 +204,8 @@ fn auf_die_buehne_fuehrt_nur_die_treppe() {
     // The village lies a long way round from here: time to bring the boards.
     w.fest = 7.5;
     let (mut hoch, mut gespielt, mut stand) = (std::collections::HashMap::new(), 0, false);
-    for _ in 0..(12. / 24. * TAG / SCHRITT) as usize {
+    let ende = w.zeit + 0.5 * TAG as f64;
+    while w.zeit < ende {
         w.schritt();
         for m in w.leute.iter().filter(|m| m.drin.is_none()) {
             let y = w.bretter(m.ort);

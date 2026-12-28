@@ -22,7 +22,7 @@ fn lauf(saat: u64) -> L {
         let g = w.gemeldet;
         w.schritt();
         let t = (w.zeit - start) / 60.;
-        if (w.zeit * 10.) as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
             for b in &w.bauten {
                 if gesetzt.insert(b.id) && b.art != Burg && b.art != Lager {

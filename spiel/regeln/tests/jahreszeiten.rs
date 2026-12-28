@@ -83,7 +83,7 @@ fn ein_dorf_lebt_nach_dem_kalender() {
                 let mut gefeiert = 0;
                 while w.tag() < 32 {
                     w.schritt();
-                    let takt = (w.zeit * 10.).round() as u64;
+                    let takt = w.takt;
                     if takt % 100 == 0 {
                         spieler::regiere(&mut w, &mut spieler);
                     }

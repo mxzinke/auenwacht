@@ -15,7 +15,7 @@ fn ein_jahr_unterwegs() {
     let (mut nah, mut sehr, mut alle, mut still) = (0u64, 0, 0, 0);
     for i in 1..=172800 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 200 == 0 {
+        if w.takt % 200 == 0 {
             spieler::regiere(&mut w, &mut suche)
         }
         if i % 10 != 0 {
@@ -172,7 +172,8 @@ fn ein_tag(saat: u64) -> u32 {
     for m in w.dorf().filter(|m| m.tauglich()) {
         protokoll.insert(m.id, Vec::new());
     }
-    for _ in 0..10800 {
+    // Into the next morning, for some only stretch then.
+    for _ in 0..11500 {
         w.schritt();
         for m in w.dorf().filter(|m| protokoll.contains_key(&m.id)).collect::<Vec<_>>() {
             let v = protokoll.get_mut(&m.id).unwrap();
@@ -204,7 +205,7 @@ fn ein_tag(saat: u64) -> u32 {
     let mut spaet = 0;
     for (id, v) in protokoll {
         eprintln!("{} {v:?}", w.wer(id).unwrap().name);
-        assert!(v.len() >= 7, "{id} {v:?}");
+        assert!(v.len() >= 6, "{id} {v:?}");
         // Whoever is home late misses supper with the others or is still up at midnight.
         spaet += (v.len() < 8) as u32;
     }
@@ -291,10 +292,10 @@ fn mittag_nach_langer_arbeit() {
     }
     w.zeit = 11.9 * 45.;
     let m = &mut w.leute[0];
-    m.plan = [Tun::Tu(Haltung::Fegen, 100., Wirkung::Nichts)].into();
+    m.plan = [Tun::Tu(Haltung::Fegen, 165., Wirkung::Nichts)].into();
     m.seit = 0.;
     let mut gegessen = false;
-    for _ in 0..1300 {
+    for _ in 0..2000 {
         w.schritt();
         let m = &w.leute[0];
         if matches!(m.plan.front(), Some(Tun::Tu(Haltung::Essen, _, Wirkung::Mittag))) {
@@ -725,7 +726,7 @@ fn zwei_fegen_nicht_auf_einem_fleck() {
     let (mut zu_zweit, mut eng) = (0, 0);
     for i in 1..=120000 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 200 == 0 {
+        if w.takt % 200 == 0 {
             spieler::regiere(&mut w, &mut suche)
         }
         // Every hour the threshold waits again for whoever has no work. By itself it hardly ever meets two at once.

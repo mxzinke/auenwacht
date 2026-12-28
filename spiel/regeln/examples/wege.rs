@@ -194,7 +194,7 @@ fn spiele(saat: u64, weg: Weg, tage: u32, ohne: bool) -> Ergebnis {
                 }] += 1;
             }
         }
-        let takt = (w.zeit * 10.).round() as u64;
+        let takt = w.takt;
         if takt % 50 != 0 {
             continue;
         }

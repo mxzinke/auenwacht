@@ -23,7 +23,8 @@ fn flecken() -> Welt {
     w
 }
 fn bis(w: &mut Welt, stunden: f32, mut fertig: impl FnMut(&mut Welt) -> bool) -> bool {
-    for _ in 0..(stunden / 24. * TAG * 10.) as usize {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    while w.zeit < ende {
         w.schritt();
         if fertig(w) {
             return true;

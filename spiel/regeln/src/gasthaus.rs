@@ -321,7 +321,7 @@ impl Welt {
     /// and when it rains.
     pub fn bettzeug(&self) -> usize {
         let Some(b) = self.gasthaus() else { return 0 };
-        if self.herberge.gefegt != self.tag() + 1 || self.stunde() > 15.5 || self.jahreszeit() == 3 || crate::wetter::faellt(self.zeit) {
+        if self.herberge.gefegt != self.tag() + 1 || self.stunde() > 15.5 || self.jahreszeit() == 3 || self.himmel().faellt(self.zeit) {
             return 0;
         }
         let fegt = |m: &Mensch| m.plan.iter().filter(|t| matches!(t, Tun::Tu(Haltung::Fegen, ..))).count();

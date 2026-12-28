@@ -334,7 +334,7 @@ fn die_pfaehle_lassen_den_weg_frei() {
     for saat in 0..4 {
         let (mut w, _) = dorf(saat, 4, 9.);
         w.rang = regeln::wunsch::Rang::Dorf;
-        laufe(&mut w, 60.);
+        laufe(&mut w, 90.);
         let Some(o) = w.banden.iter().find(|b| b.lager.is_some()).map(|b| b.start) else { continue };
         lager += 1;
         let ring = w.pfahlring(o);

@@ -15,7 +15,7 @@ fn bis(w: &mut Welt, tag: u32, stunde: f32, spielt: bool) {
     let ziel = (tag as f64 + stunde as f64 / 24.) * TAG as f64;
     while w.zeit < ziel {
         w.schritt();
-        if spielt && (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if spielt && w.takt % 100 == 0 {
             spieler::regiere(w, &mut s);
         }
     }
@@ -179,7 +179,7 @@ fn zum_markt_stehen_die_haendler_da() {
         let mut w = Welt::neu(saat);
         bis(&mut w, 7, 0., true);
         let mut gemeldet: Vec<(u32, f64)> = vec![];
-        for _ in 0..(9.7 * 450.) as u32 {
+        while w.stunde() < 9.7 {
             let vorher = w.gemeldet;
             w.schritt();
             // Whoever is announced drives up before one's eyes and opens soon.
@@ -191,7 +191,7 @@ fn zum_markt_stehen_die_haendler_da() {
                 }
             }
             gemeldet.retain(|(id, wann)| {
-                assert!(w.zeit - wann < 110., "seit {:.0} s gemeldet und noch kein Stand", w.zeit - wann);
+                assert!(w.her(*wann) < 110., "seit {:.0} s gemeldet und noch kein Stand", w.her(*wann));
                 !w.haendler.iter().any(|h| h.id == *id && h.da)
             });
         }
@@ -300,7 +300,7 @@ fn neue_familien_kommen_mit_dem_markt() {
         while w.tag() < 16 {
             let (vorher, rang) = (w.gemeldet, w.rang);
             w.schritt();
-            if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
             for _ in w.meldungen.iter().rev().take((w.gemeldet - vorher) as usize).filter(|m| matches!(m.was, Was::Zuzug(..))) {
@@ -355,14 +355,15 @@ fn kalender_und_sonne_gehen_gleich() {
     let mut w = Welt::neu(1);
     assert_eq!(TAG, 18. * 60.);
     for tag in 0..32 {
-        let mut nacht = 0;
+        let (mut nacht, mut ganz) = (0., 0.);
         for minute in 0..24 * 60 {
             w.zeit = (tag as f64 + (minute as f64 + 0.5) / 1440.) * TAG as f64;
-            nacht += w.nacht() as u32;
+            // Minutes in front of the screen, not in the village.
+            let echt = TAG as f64 / 1440. / w.uhrgang() / 60.;
+            ganz += echt;
+            nacht += if w.nacht() { echt } else { 0. };
         }
         assert_eq!((w.tag(), w.jahreszeit(), w.jahr()), (tag, tag / 4 % 4, tag / 16));
-        // Minutes in front of the screen, not in the village.
-        let echt = nacht as f32 / 1440. * TAG / 60.;
-        assert!((6. ..=10.05).contains(&echt), "Tag {tag}: {echt} Minuten Nacht");
+        assert!((ganz - 18.).abs() < 0.05 && (nacht - 2.).abs() < 0.05, "Tag {tag}: {nacht} von {ganz} Minuten Nacht");
     }
 }

@@ -284,7 +284,7 @@ impl Welt {
         }
     }
     pub(crate) fn tragen_schritt(&mut self) {
-        if (self.zeit * 10.).round() as u64 % 20 == 0 {
+        if self.takt % 20 == 0 {
             self.tragen_besetzen();
             self.graeber_pflegen();
         }

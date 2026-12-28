@@ -9,7 +9,7 @@ fn abend(saat: u64, tage: f64, h: f64) -> Welt {
     let mut s = spieler::Suche::default();
     while w.zeit < (tage + h / 24.) * TAG as f64 {
         w.schritt();
-        if (w.zeit * 10.) as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
@@ -175,11 +175,11 @@ fn keine_nacht_ohne_anlass() {
             if !nacht || w.vorfall_offen().is_some() || w.bitten.iter().any(|b| b.stand == wunsch::Stand::Offen) || w.getuschel().is_some() || !w.banden.is_empty() {
                 zuletzt = w.zeit;
             }
-            if w.tag() >= 1 && w.zeit - zuletzt > laengste {
-                laengste = w.zeit - zuletzt;
+            if w.tag() >= 1 && w.her(zuletzt) > laengste {
+                laengste = w.her(zuletzt);
                 wann = format!("Tag {} {:.1} h {}", w.tag() + 1, w.stunde(), w.vorfall_wartet());
             }
-            if (w.zeit * 10.) as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
         }

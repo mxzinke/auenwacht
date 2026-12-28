@@ -14,7 +14,8 @@ fn dorf(saat: u64) -> Welt {
     Welt::gegruendet(saat, &Aufbruch::vorschlag(saat))
 }
 fn stunden(w: &mut Welt, h: f32) {
-    for _ in 0..(h * TAG / 24. / SCHRITT) as usize {
+    let bis = w.zeit + (h * TAG / 24.) as f64;
+    while w.zeit < bis {
         w.schritt();
     }
 }
@@ -135,7 +136,7 @@ fn acht_lehren_und_keine_haelt_auf() {
                     folge.push(((w.zeit - start) / 60., l));
                 }
                 match wie {
-                    0 if (w.zeit * 10.).round() as u64 % 100 == 0 => spieler::regiere(&mut w, &mut s),
+                    0 if w.takt % 100 == 0 => spieler::regiere(&mut w, &mut s),
                     1 if l.is_some() => w.befehl(Befehl::Lehre { alle: false }).unwrap(),
                     _ => {}
                 }
@@ -169,7 +170,7 @@ fn ein_kleiner_anfang_waechst_und_ueberlebt_den_winter() {
         let mut s = spieler::Suche::default();
         while w.tag() < 13 {
             w.schritt();
-            if (w.zeit * 10.).round() as u64 % 100 == 0 {
+            if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }
         }
