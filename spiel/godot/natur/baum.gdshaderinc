@@ -27,6 +27,9 @@ varying float bauch;
 // the points wander from one to the other, by how far the tree itself is away. The numbers are WANDEL and TEIL in form.rs.
 const vec4 WANDEL=vec4(13.,22.,40.,58.);
 const float TEIL=.76;
+// From very far off a few tufts and boughs stand for all of them: WEITAB and GROSS in form.rs.
+const vec2 WEITAB=vec2(205.,250.);
+const float GROSS=1.75;
 // The mip levels of fine twigs have low mean coverage but carry their own light.
 vec4 trieb(vec2 uv,vec3 farbe) {
     vec3 daten=texture(reisig,uv-vec2(1.,0.)).rgb;
@@ -51,9 +54,25 @@ void vertex() {
     if (UV2.x>9.) los=fract(UV2.x);
     float offen=1.;
 #ifndef SCHATTEN
-    if (CUSTOM0.w!=0.) {
+    float was=abs(CUSTOM0.w);
+    if (was>4.) {
+        // The same tree from far off. Below zero it is one of those that make room.
+        float weit=smoothstep(WEITAB.x,WEITAB.y,distance(fuss,CAMERA_POSITION_WORLD));
+        if (weit>0.) {
+            if (CUSTOM0.w<0.) {
+                offen=1.-weit;
+                if (weit>=1.) {
+                    if (UV2.x<9.) UV2=vec2(0.);
+                    VERTEX=fuss;
+                }
+            } else {
+                VERTEX+=mat3(MODEL_MATRIX)*CUSTOM0.xyz*weit;
+                COLOR.rgb*=1.+(was-5.)*weit;
+                if (UV2.x<9.) UV2*=mix(1.,GROSS,weit);
+            }
+        }
+    } else if (was!=0.) {
         // 1 from close by, 2 less. Below zero it is the twin that vanishes under the other once both are the same.
-        float was=abs(CUSTOM0.w);
         vec2 von=was>2. ? WANDEL.zw : WANDEL.xy;
         float nah=1.-smoothstep(von.x,von.y,distance(fuss,CAMERA_POSITION_WORLD));
         float heller=was-(was>2. ? 3. : 1.);

@@ -306,16 +306,20 @@ pub fn angaben() {
             "vorabbild",
             "vorabschatten",
             "vorabkanten",
+            "landweite",
+            "seitentafel",
+            "seitenmass",
         ] {
             if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                 let (typ, wert) = match name {
+                    "landweite" => (Typ::FLOAT, 256f32.to_variant()),
                     "gluehen" | "kantenlicht" | "wiesenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
-                    "wind" | "windweg" => (Typ::VEC2, Vector2::ZERO.to_variant()),
+                    "wind" | "windweg" | "seitenmass" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" => (Typ::SAMPLER2D, Variant::nil()),
+                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" | "seitentafel" => (Typ::SAMPLER2D, Variant::nil()),
                     "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                     _ => (Typ::FLOAT, 0f32.to_variant()),
                 };
@@ -455,7 +459,7 @@ impl Licht {
     }
     /// From above the hills around the valley fill the whole picture: as long as the two upper corners hit the ground on this side of
     /// their far rim there is no sky to paint.
-    pub fn himmel(&mut self, kamera: &Gd<Camera3D>) {
+    pub fn himmel(&mut self, kamera: &Gd<Camera3D>, halb: f32) {
         let (o, b) = (kamera.get_global_position(), kamera.get_global_basis());
         let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
         let hoch = (kamera.get_fov() * 0.5).to_radians().tan();
@@ -463,7 +467,7 @@ impl Licht {
         let land = [-1., 1.].iter().all(|s| {
             let v = b.col_b() * hoch + b.col_a() * (breit * s) - b.col_c();
             let weit = (o.y + 5.) / -v.y;
-            v.y < -0.01 && weit < 540. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < 435.
+            v.y < -0.01 && weit < kamera.get_far() - 20. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < halb + 307.
         });
         if self.kuppel.is_visible() == land {
             self.kuppel.set_visible(!land);
@@ -519,7 +523,7 @@ impl Licht {
     }
     fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32) {
         // From high up everything in sight still throws its shadow, close by they stay sharp.
-        let weit = 78. + ((hoehe - 14.) * 3.4).clamp(0., 170.);
+        let weit = (78. + ((hoehe - 14.) * 3.4).clamp(0., 170.)).max(hoehe * 1.55);
         if (weit - self.weit).abs() > 0.5 {
             self.weit = weit;
             self.licht.set_param(Param::SHADOW_MAX_DISTANCE, weit);

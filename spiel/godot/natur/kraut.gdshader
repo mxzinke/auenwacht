@@ -29,10 +29,10 @@ vec2 weicht(vec2 p,vec2 wer){
 #include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
-    vec2 p=fuss.xz/256.+.5;
+    vec2 p=LANDORT(fuss.xz), q=FEINORT(fuss.xz,seite_bei(fuss.xz));
     vec4 weg=textureLod(wege,p,0.);
-    vec4 hof=textureLod(grund,p,0.);
-    vec4 bau=textureLod(strassen,p,0.);
+    vec4 hof=textureLod(grund,q,0.);
+    vec4 bau=textureLod(strassen,q,0.);
     // Metres inside of a road; under a bridge nothing big grows either.
     float strasse=(max(bau.r,max(bau.g,bau.b))-.5)*5.;
     vec4 g=textureLod(garten,p,0.);
@@ -67,13 +67,13 @@ void vertex(){
             // No bush grows into a wall or before a door.
             float eng=0.;
             for (int i=0;i<4;i++) {
-                vec2 d=vec2(float(i%2*2-1),float(i/2*2-1))*1.35/256.;
-                vec4 nah=textureLod(grund,p+d,0.);
-                eng=max(eng,max(max(nah.r,step(.008,nah.b)),textureLod(wege,p+d*.55,0.).r*.6));
+                vec2 d=vec2(float(i%2*2-1),float(i/2*2-1))*1.35;
+                vec4 nah=textureLod(grund,FEINORT(fuss.xz+d,seite_bei(fuss.xz+d)),0.);
+                eng=max(eng,max(max(nah.r,step(.008,nah.b)),textureLod(wege,LANDORT(fuss.xz+d*.55),0.).r*.6));
             }
             k*=1.-smoothstep(.25,.45,eng);
         }
-        if (art!=3) k*=1.-textureLod(liegt,p,0.).r;
+        if (art!=3) k*=1.-textureLod(liegt,q,0.).r;
         if (nr>=8. && nr<=12.) {
             // Flowers wither, tall grass stays short between the houses.
             k*=1.-.45*g.g;

@@ -292,9 +292,9 @@ impl Spiel {
             }
             return true;
         }
-        // baeume 25 62: up to 25 metres a group of trees shows its nearest form, up to 62 the middle one.
+        // baeume 25 62 250: up to 25 metres a group of trees shows its nearest form, up to 62 the middle one, from 250 the one for afar.
         if l[0] == "baeume" {
-            *landschaft::GRENZEN.lock().unwrap() = [z(1), z(2)];
+            *landschaft::GRENZEN.lock().unwrap() = [z(1), z(2), if l.len() > 3 { z(3) } else { 250. }];
             return true;
         }
         // ecken: how many triangles the camera sees, by shader and mesh. What costs most stands first.

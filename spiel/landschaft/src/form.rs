@@ -77,12 +77,27 @@ fn dunkler(c: Color, k: f32) -> Color {
     Color::from_rgba(c.r * k, c.g * k, c.b * k, c.a)
 }
 
+/// How a crown is hung with leaves.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Dichte {
+    /// Every tuft of its shell opens into two smaller ones as one comes near.
+    Geteilt,
+    Ganz,
+    /// Whole, and ready to become the next as one goes far off.
+    Ferner,
+    /// The first of the tufts alone, grown over the places of the others.
+    Wenige,
+}
+/// How many tufts are left of a crown from far off, and how much bigger they are. They stay where they are: the shader tells one from the
+/// other by its place, and each has its own colour in autumn. GROSS also stands in baum.gdshaderinc.
+const BLEIBT: usize = 32;
+pub const GROSS: f32 = 1.75;
 /// How big the two halves of a tuft are against the whole, the same number as in baum.gdshaderinc.
 pub const TEIL: f32 = 0.76;
-/// A crown of round clouds, each a shell of tufts around a dark heart. `geteilt`: from close by every tuft of the shell
-/// opens into two smaller ones. They stay within its outline, so it is the same crown with finer leaves.
+/// A crown of round clouds, each a shell of tufts around a dark heart. With [`Dichte::Geteilt`] every tuft of the shell
+/// opens into two smaller ones from close by. They stay within its outline, so it is the same crown with finer leaves.
 #[allow(clippy::too_many_arguments)]
-pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: usize, gross: f32, ton: Color, z: &mut Zufall, geteilt: bool) {
+pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: usize, gross: f32, ton: Color, z: &mut Zufall, dichte: Dichte) {
     let mitte = ballen.iter().fold(Vector3::ZERO, |a, b| a + b.0) / ballen.len() as f32;
     let weit = ballen.iter().map(|(p, r)| (*p - mitte).length() + r.x).fold(0.1, f32::max);
     let hoch = ballen.iter().map(|(p, r)| p.y + r.y).fold(f32::MIN, f32::max);
@@ -113,9 +128,27 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
         let f = Color::from_rgba(ton.r * hell * z.zwischen(0.94, 1.10), ton.g * hell, ton.b * hell, ton.a);
         let feld = if art == feld::LAUB { wurf / 7 % 2 } else { art };
         let (gross, roll) = (gross * z.zwischen(0.78, 1.22), z.zwischen(-0.55, 0.55) + d.x * 0.3);
-        if !geteilt {
-            busch(n, feld, q, normal, gross, roll, f);
-            continue;
+        let ganz = || {
+            let mut n = Netz::default();
+            busch(&mut n, feld, q, normal, gross, roll, f);
+            n
+        };
+        match dichte {
+            Dichte::Geteilt => (),
+            Dichte::Ganz => {
+                busch(n, feld, q, normal, gross, roll, f);
+                continue;
+            }
+            Dichte::Wenige => {
+                if k <= BLEIBT {
+                    busch(n, feld, q, normal, gross * GROSS, roll, f);
+                }
+                continue;
+            }
+            Dichte::Ferner => {
+                if k <= BLEIBT { n.wandel(&ganz(), &ganz(), Stelle::Weit, false) } else { n.weicht(&ganz()) }
+                continue;
+            }
         }
         let quer = normal.cross(if normal.y.abs() < 0.9 { Vector3::UP } else { Vector3::RIGHT }).normalized();
         let (s, c) = (k as f32 * 2.4).sin_cos();
@@ -481,8 +514,9 @@ fn astspitze(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, holz: Color) {
 }
 
 /// The bare boughs, 0 from close by and 1 from further off, held as those of `haltung` are: what those lack is drawn in to where it grows from.
+/// `weit`: from very far off, where forks are thinner than a point.
 #[allow(clippy::too_many_arguments)]
-fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vector3, mass: Vector3, z: &mut Zufall, holz: Color) {
+fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vector3, mass: Vector3, z: &mut Zufall, holz: Color, weit: bool) {
     let (b, h, r) = (mass.x, mass.y, mass.z);
     let y = Vector3::UP;
     let knorrig = art == 1;
@@ -495,7 +529,7 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vec
     let spitz = |n: &mut Netz, von: Vector3, bis: Vector3, dick: f32, ende: f32| {
         if stufe == 0 {
             ast(n, von, bis, dick, ende, 3, holz);
-        } else {
+        } else if !weit {
             astspitze(n, von, bis, dick + 0.72 * ende, holz);
         }
     };
@@ -515,6 +549,8 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vec
         let [ziel, knick, arm] = [ziel, knick, arm].map(|p| start.lerp(p, da));
         if stufe == 0 {
             rohr(n, &[(start, dick), (knick, dick * 0.65), (arm, dick * 0.43), (ziel, 0.018)], 5, holz);
+        } else if weit {
+            astspitze(n, start, ziel, dick * 0.9, holz);
         } else {
             rohr(n, &[(start, dick), (knick, dick * 0.65), (ziel, 0.018)], 3, holz);
         }
@@ -540,13 +576,17 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vec
 /// The trees: 0 beech, 1 oak, 2 birch, 3 pine, 4 spruce, 5 a fruit tree. Steps 0 to 2 for the distance, 3 throws
 /// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills, 9 to 11 are
 /// the trees of autumn: the same leaves, but on the boughs and twigs of winter, for they will show. 12 is the fir of the feast.
+/// 13 to 15 are the trees from very far off: green, bare and in autumn. They are what is left of 2, 7 and 11 at the end of `WEITAB`.
 /// The three for the distance are one tree: at `WANDEL` each has the very shape of the next, so nobody sees them change places.
 pub const FERNE: usize = 8;
 pub const HERBST: usize = 9;
 pub const FEST: usize = 12;
+pub const WEIT: usize = 13;
 /// From here to there the leaves of the near form close into the tufts of the middle one, and the hanging twigs of that one
 /// fold up into the boughs of the far one. The same numbers as in baum.gdshaderinc.
 pub const WANDEL: [[f32; 2]; 2] = [[13., 22.], [40., 58.]];
+/// And from here to there a few of its tufts and boughs grow over the places of all the others.
+pub const WEITAB: [f32; 2] = [205., 250.];
 pub const OBST: usize = 5;
 /// Broadleaved trees shed; three variants of each kind.
 pub fn laub(form: usize) -> bool {
@@ -557,10 +597,11 @@ pub const HOCH: [f32; 6] = [8.6, 7.9, 9.4, 11.8, 13.0, 4.7];
 pub const BREIT: [f32; 6] = [3.0, 3.6, 2.1, 2.5, 2.15, 1.9];
 pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     let mut n = Netz::default();
-    let winter = (5..8).contains(&stufe);
+    let weit = stufe >= WEIT;
+    let winter = (5..8).contains(&stufe) || stufe == WEIT + 1;
     let kahl = stufe == 4;
-    let herbst = (HERBST..FEST).contains(&stufe);
-    let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3, 0, 1, 2, 0][stufe];
+    let herbst = (HERBST..FEST).contains(&stufe) || stufe == WEIT + 2;
+    let nah = [0, 1, 2, 2, 2, 0, 1, 2, 3, 0, 1, 2, 0, 2, 2, 2][stufe];
     let mut z = wuerfel(art, variante);
     let h = HOCH[art] * [1., 0.91, 1.08][variante];
     let b = BREIT[art] * [1., 1.13, 0.94][variante];
@@ -571,14 +612,14 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         _ => Color::from_rgb(0.30, 0.24, 0.180),
     };
     let y = Vector3::UP;
-    let e = [9, 6, 4, 3][nah];
+    let e = if weit { 3 } else { [9, 6, 4, 3][nah] };
     let fuss = neigung(&mut z, art);
     // A broadleaved trunk loses itself in the crown: it bends, thins and ends among the boughs.
     let quer = Vector3::new(fuss.z, 0., -fuss.x);
     let laubstamm = [(y * h * 0.30 + fuss, r * 0.8), (y * h * 0.50 + quer * 0.55, r * 0.50), (y * h * 0.66 - fuss * 0.7, r * 0.27), (y * h * 0.79 + quer * 0.5, 0.02)];
     let nadelstamm = [(y * h * 0.30 + fuss, r * 0.8), (y * h * 0.62 + fuss * 0.4, r * 0.42), (y * h * 0.93, 0.02)];
     let zug: &[(Vector3, f32)] = if art == 3 || art == 4 { &nadelstamm } else { &laubstamm };
-    if matches!(stufe, 3 | 4 | FERNE) {
+    if weit || matches!(stufe, 3 | 4 | FERNE) {
         let mut weg = vec![(-y * 0.24, r * 1.35)];
         weg.extend(zug);
         rohr(&mut n, &weg, e, holz);
@@ -590,7 +631,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         let krone = |haltung: usize| {
             let (mut n, mut z) = (Netz::default(), Zufall(0x51f0a9 + (variante * 1532 + art * 18) as u64));
             // The twigs among the leaves come out as those fall, see baum.gdshaderinc.
-            winterkrone(&mut n, if art == OBST { 1 } else { art }, nah.min(1), haltung, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }));
+            winterkrone(&mut n, if art == OBST { 1 } else { art }, nah.min(1), haltung, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }), weit);
             n
         };
         if nah == 0 { n.wandel(&krone(1), &krone(0), Stelle::Nah, false) } else { n.dazu(krone(1)) }
@@ -639,7 +680,7 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                     n
                 };
                 let ast = |dreht, hoeher, breit, kippt, heller| gebogen(dreht, hoeher, breit, kippt, heller, 1., 2);
-                let [breit, weit] = [if fest { 0.62 } else { 0.74 }, if nah == 3 { 1.7 } else { 1.05 }].map(|k| lang * k + 0.22);
+                let [breit, breite] = [if fest { 0.62 } else { 0.74 }, if nah == 3 { 1.7 } else { 1.05 }].map(|k| lang * k + 0.22);
                 // The twigs that hang from it close the tree to the side.
                 let hin = if j % 2 == 0 { 1.15 } else { -1.15 };
                 let haengt = || ast(0., 0., breit * 0.8, kippt + hin, 0.74);
@@ -656,12 +697,20 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                         n.dazu(haengt());
                     }
                     (1, _) => {
-                        let fern = gebogen(0., 0., weit, kippt, 1., 0., 2);
+                        let fern = gebogen(0., 0., breite, kippt, 1., 0., 2);
                         n.wandel(&fern, &mitte, Stelle::Fern, false);
                         n.wandel(&fern, &haengt(), Stelle::Fern, true);
                     }
-                    (2, _) if stufe != 3 => n.dazu(gebogen(0., 0., weit, kippt, 1., 0., 1)),
-                    _ => n.dazu(ast(0., 0., weit, kippt, 1.)),
+                    (2, _) if stufe != 3 => {
+                        let [schmal, breit] = [1., GROSS].map(|k| gebogen(0., 0., breite * k, kippt, 1., 0., 1));
+                        match (nummer % 3 == 1, weit) {
+                            (true, true) => n.dazu(breit),
+                            (false, true) => (),
+                            (true, false) => n.wandel(&schmal, &breit, Stelle::Weit, false),
+                            (false, false) => n.weicht(&schmal),
+                        }
+                    }
+                    _ => n.dazu(ast(0., 0., breite, kippt, 1.)),
                 }
             }
         }
@@ -720,7 +769,13 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         FERNE => (24, 1.35),
         _ => (130, 0.66),
     };
-    krone(&mut n, tuch, &ballen, zahl, b * gross * if art == 3 { 0.9 } else { 1. }, ton, &mut z, nah == 0);
+    let dichte = match (nah, stufe) {
+        (0, _) => Dichte::Geteilt,
+        _ if weit => Dichte::Wenige,
+        (2, 2 | 11) => Dichte::Ferner,
+        _ => Dichte::Ganz,
+    };
+    krone(&mut n, tuch, &ballen, zahl, b * gross * if art == 3 { 0.9 } else { 1. }, ton, &mut z, dichte);
     n
 }
 fn r_ast(b: f32, f: f32) -> f32 {
@@ -830,6 +885,20 @@ mod tests {
                 let d: Vec<_> = (0..9).map(|s| baum(art, v, s).dreiecke()).collect();
                 assert!(d[0] < 1900 && d[1] < 1100 && d[2] < 420 && d[3] < 420 && d[8] < 180, "{art} {v} {d:?}");
                 assert!(d[0] > d[1] && d[1] > d[2] && d[2] > d[8]);
+                // Whole woods of the last ones are in sight at once.
+                let w: Vec<_> = [WEIT, WEIT + 1, WEIT + 2].map(|s| baum(art, v, s).dreiecke()).to_vec();
+                assert!(w[0] < 115 && (!laub(art * 3) || w[1] < 230 && w[2] < 310), "{art} {v} {w:?}");
+            }
+        }
+    }
+    #[test]
+    fn am_ende_bleibt_genau_der_ferne_baum() {
+        for art in 0..6 {
+            for (vor, nach) in [(2, WEIT), (11, WEIT + 2)] {
+                if vor == 2 || laub(art * 3) {
+                    let (vor, nach) = (baum(art, 1, vor).karten_am_ende(), baum(art, 1, nach).karten_am_ende());
+                    assert!(vor == nach, "{art}: {} Karten werden {}", vor.len(), nach.len());
+                }
             }
         }
     }
