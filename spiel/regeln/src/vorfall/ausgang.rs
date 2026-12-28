@@ -1,5 +1,6 @@
 //! What the lord decides, and what comes of it.
 use super::{EINSATZ, Fremd, NAH, Sache, Stand, Vorfall, gegenwert};
+use crate::gelegenheit::Ruf;
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::requisit::{Akt, besetzung};
 use crate::welt::{Haushalt, Was};
@@ -91,6 +92,7 @@ impl Welt {
                 let (taler, dank) = [(v.zahl as i32, -0.5), (v.zahl as i32 / 2, 0.4), (0, 1.)][k as usize];
                 self.bucht(crate::kasse::Posten::Dank, taler);
                 self.danke_mensch(v.mensch, dank);
+                self.regie.leumund.zieh([Ruf::Geizig, Ruf::Gerecht, Ruf::Freigebig][k as usize]);
                 self.ausgang(v.was, v.name, taler, v.ort);
                 // The pot comes out of the ground, whoever gets it.
                 let danach = if k == 0 { Haltung::Verbeugen } else { Haltung::Jubeln };

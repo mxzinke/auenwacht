@@ -217,5 +217,6 @@ impl Welt {
             self.dorf_waechst(nr, false);
         }
         self.grosse_ziele_pruefen();
+        self.nachbarn_fragen();
     }
 }

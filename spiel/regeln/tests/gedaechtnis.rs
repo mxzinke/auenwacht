@@ -19,17 +19,19 @@ fn ort(rang: Rang) -> Welt {
 fn dringend(a: Anliegen) -> bool {
     matches!(a, Anliegen::Essen | Anliegen::Holz | Anliegen::Dach)
 }
-/// Everybody is sent home with a no. Nobody stands there again with a fancy before the week is over.
+/// Every fancy stays one. Nobody stands there again with a fancy before the week is over.
 #[test]
 fn wer_gefragt_hat_macht_eine_woche_pause() {
     let mut w = ort(Rang::Marktflecken);
-    let mut gefragt: Vec<(f64, u32, Anliegen, u8)> = vec![];
+    let (mut gefragt, mut gesehen) = (Vec::<(f64, u32, Anliegen, u8)>::new(), 0);
     while w.tag() < 74 {
         w.schritt();
-        for id in w.bitten.iter().filter(|b| b.stand == Stand::Offen).map(|b| b.id).collect::<Vec<_>>() {
-            let b = w.bitten.iter().find(|b| b.id == id).unwrap().clone();
+        for b in w.bitten.iter().filter(|b| b.id > gesehen).cloned().collect::<Vec<_>>() {
+            gesehen = b.id;
             gefragt.push((w.zeit / TAG as f64, b.haushalt, b.was, b.mal));
-            w.befehl(Befehl::Ablehnen(id)).unwrap();
+            if b.stand == Stand::Offen {
+                w.befehl(Befehl::Ablehnen(b.id)).unwrap();
+            }
         }
     }
     assert!(gefragt.len() > 6, "{gefragt:?}");

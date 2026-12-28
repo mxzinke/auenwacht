@@ -46,6 +46,8 @@ mod raten;
 mod raub;
 mod raubzug;
 mod regeljagd;
+mod regisseur;
+mod spielfluss;
 mod springt;
 mod stand;
 mod steuern;

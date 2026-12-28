@@ -302,6 +302,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Neu(a) => gut("bau", &hausbild(*a), format!("Du kannst jetzt „{}“ bauen.", a.name())),
         Was::Vorfall(s, n) => gut("knopf", crate::tafel::antwort::blase(*s), anlass(*s, m.nr, n)),
         Was::Ausgang(s, n, k) => ausgang(*s, m.nr, n, *k),
+        Was::Frage(f, n) => gut("knopf", "frage", frage(*f, n)),
+        Was::Beschluss(f, n, weg) => gut("knopf", if weg.is_some() { "ja" } else { "plausch" }, beschluss(*f, n, *weg)),
         Was::Szene(nr, n) => gut("knopf", "plausch", geschichten::szene(*nr, m.nr, n)),
         Was::Geschafft(s, n) => match s {
             Schwung::Holz => gut("ware", "stamm", format!("Bis Mittag haben die Leute {} geschlagen.", stueck(*n as u32, Ware::Stamm))),

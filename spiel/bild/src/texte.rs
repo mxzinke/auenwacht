@@ -13,6 +13,8 @@ use regeln::wunsch::Anliegen;
 use regeln::{Art, Ware, Welt};
 
 mod denkt;
+mod faelle;
+mod gelegenheit;
 mod handel;
 mod handgriff;
 mod haus;
@@ -20,7 +22,7 @@ mod kirche;
 mod meldung;
 mod tut;
 mod vorfall;
-pub use self::{denkt::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, tut::*, vorfall::*};
+pub use self::{denkt::*, gelegenheit::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, tut::*, vorfall::*};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 

@@ -313,3 +313,28 @@ fn im_grossen_land_sitzen_herren() {
         assert!(haeuser >= 4, "{} hat nur {haeuser} Häuser", h.name);
     }
 }
+/// They come with something to decide, never two at once, and what we answer stands in their book.
+#[test]
+fn nachbarn_fragen_und_merken_sich_die_antwort() {
+    use regeln::gelegenheit::Fall;
+    let mut w = Welt::neu(5);
+    w.herrschaften_gruenden(&plaetze(), true);
+    w.taler = 30;
+    let (mut gefragt, mut gemerkt) = (vec![], 0);
+    while w.tag() < 9 {
+        w.schritt();
+        let Some(g) = w.gelegenheiten().iter().find(|g| matches!(g.was, Fall::Herrschaft(_))).cloned() else { continue };
+        let name = g.namen.split('|').nth(1).unwrap().to_string();
+        let nr = w.herrschaften.liste.iter().position(|h| h.name == name).expect("niemand heißt so");
+        let vorher = w.gunst_von(nr as u8, Seite::Wir);
+        assert!(!gefragt.contains(&g.was), "{:?} kam zweimal", g.was);
+        gefragt.push(g.was);
+        // The first way always is one they remember, if the stores allow it; else the one that costs nothing.
+        let k = (0..g.wege.len() as u8).find(|&k| w.weg_moeglich(&g, k)).unwrap();
+        w.befehl(Befehl::Urteil { frage: g.id, weg: k }).unwrap();
+        gemerkt += (w.gunst_von(nr as u8, Seite::Wir) != vorher) as usize;
+        w.bilanz().unwrap();
+    }
+    println!("{gefragt:?}, gemerkt {gemerkt}");
+    assert!(gefragt.len() >= 2 && gemerkt >= 1, "{gefragt:?}, gemerkt {gemerkt}");
+}

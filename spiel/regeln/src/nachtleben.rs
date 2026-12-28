@@ -3,7 +3,6 @@ use crate::bauen::Art::{self, *};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::requisit::{Akt, Zutat, besetzung};
 use crate::vorfall::{Sache, Stand, Vorfall};
-use crate::wunsch::Rang;
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -84,7 +83,7 @@ impl Welt {
         let mut v = vec![];
         // On a day that has nothing more to tell the evening begins early, and the morning takes its time.
         let still = self.zu_still();
-        let (abends, dunkel, frueh): (f32, f32, f32) = if still { (18.5, 19.6, 6.) } else { (19.6, 22.4, 4.9) };
+        let (dunkel, frueh): (f32, f32) = if still { (19.6, 6.) } else { (22.4, 4.9) };
         let mut wenn = |ja: bool, s: Sache| {
             if ja {
                 v.push(s);
@@ -98,10 +97,7 @@ impl Welt {
                 && self.bestand(Brennholz) as usize > 4 + self.haushalte.len() * [0, 0, 3, 4][self.jahreszeit() as usize],
             Sache::Lagerfeuer,
         );
-        wenn((abends..22.6).contains(&h) && self.dorf().any(|m| m.arbeit.is_some()), Sache::Morgenplan);
-        // The afternoon before a dealer comes, when nothing else happens.
-        wenn(still && (13. ..18.5).contains(&h) && !self.zettel().is_empty(), Sache::Einkauf);
-        wenn((20. ..22.8).contains(&h) && self.rang >= Rang::Hofdorf && self.dorf().any(|m| self.ist_wache(m)), Sache::Nachtwache);
+        // Who begins with what tomorrow, where the guards stand and what the dealer shall bring: they see to that themselves.
         wenn(!(1.5..dunkel.min(22.)).contains(&h) || self.fest > 0. && (17.7..19.6).contains(&h), Sache::Zecher);
         wenn(!(4.2..dunkel).contains(&h), Sache::Raschelt);
         wenn((2.4..frueh).contains(&h), Sache::Fruehauf);

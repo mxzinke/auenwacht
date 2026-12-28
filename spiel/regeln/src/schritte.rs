@@ -579,7 +579,9 @@ impl Welt {
     /// No answer came: they see to it themselves, and that is an end too.
     pub(crate) fn stumm(&mut self, v: &Vorfall) {
         self.gewaehlt(v.was, STUMM);
-        self.danke_mensch(v.mensch, -0.06);
+        if !v.was.von_allein() {
+            self.danke_mensch(v.mensch, -0.06);
+        }
         let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
         let name = self.namen(v, None);
         let fremd = matches!(v.was, Sache::Fremder(_) | Sache::Nachbar | Sache::Herold) || Welt::winterfrage(v.was) == Some(crate::klein::Frage::Quartier);

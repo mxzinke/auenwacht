@@ -180,17 +180,24 @@ impl Werk {
         if soll > 1 {
             z.add_child(&self.zahl(&if offen { format!("{soll}×") } else { format!("{da}/{soll}") }, 18, false, texte::bitte(x.was)));
         }
-        z.add_child(&self.frist(welt, x));
+        if !x.still {
+            z.add_child(&self.frist(welt, x));
+        }
         if x.lohn > 0 {
-            z.add_child(&self.bild(bild("ware", "taler"), 24., "So viel legt die Familie zusammen, wenn du Wort hältst"));
-            z.add_child(&self.zahl(&format!("+{}", x.lohn), 17, false, "So viel legt die Familie zusammen, wenn du Wort hältst"));
+            let wort = if x.still { "So viel bringt dir die Familie vorbei, wenn sich der Wunsch erfüllt." } else { "So viel legt die Familie zusammen, wenn du Wort hältst" };
+            z.add_child(&self.bild(bild("ware", "taler"), 24., wort));
+            z.add_child(&self.zahl(&format!("+{}", x.lohn), 17, false, wort));
         }
         z.add_child(&self.luft());
         // Nobody can build a house yet: said before the promise, not after it.
         if let Some(a) = welt.fehlt_zum_haus().filter(|_| x.was == regeln::wunsch::Anliegen::Dach) {
             z.add_child(&self.bild(baubild(a), 34., &format!("Bau zuerst „{}“, um Wohnhäuser freizuschalten.", a.name())));
             z.add_child(&self.text("→", 20, false));
-            z.add_child(&self.bild(baubild(Art::Wohnhaus), 34., "Du kannst das Haus schon jetzt versprechen. Achte auf die Frist."));
+            z.add_child(&self.bild(
+                baubild(Art::Wohnhaus),
+                34.,
+                if x.still { "Danach kannst du der Familie ein Haus bauen." } else { "Du kannst das Haus schon jetzt versprechen. Achte auf die Frist." },
+            ));
         }
         if offen {
             z.add_child(&self.knopf(
@@ -203,7 +210,9 @@ impl Werk {
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Du lehnst die Bitte ab. Das enttäuscht die Familie.", Wunsch::Tu(Befehl::Ablehnen(x.id))));
         } else {
             if x.besorgt {
-                z.add_child(&self.bild(bild("knopf", "ja"), 30., "Die Ware ist vorrätig. Das Versprechen ist erst mit der Lieferung erfüllt."));
+                let wort =
+                    if x.still { "Es liegt bereit. Jemand aus der Familie holt es ab." } else { "Die Ware ist vorrätig. Das Versprechen ist erst mit der Lieferung erfüllt." };
+                z.add_child(&self.bild(bild("knopf", "ja"), 30., wort));
             }
             if let Some(r) = rat::fuer_anliegen(welt, x.was, x.haushalt) {
                 z.add_child(&self.hilfe(&r, 46.));

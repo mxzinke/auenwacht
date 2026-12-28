@@ -106,8 +106,42 @@ impl Werk {
     }
     /// A face with a heart or a cloud on it, for everybody an answer is about: always the same ones in the same order.
     pub(super) fn nachhall(&self, welt: &Welt, v: &Vorfall, k: u8, z: &mut Gd<HBoxContainer>) {
-        for n in welt.nachhall(v, k) {
-            let klang = Nachklang::neu(welt, &n);
+        self.nachhallzeichen(welt, &welt.nachhall(v, k), k, z);
+    }
+    /// One sign of what an answer costs or brings.
+    pub(super) fn zugzeichen(&self, z: &mut Gd<HBoxContainer>, zug: regeln::dank::Zug, sicher: bool) {
+        let (bild, n, satz) = match zug {
+            regeln::dank::Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
+            regeln::dank::Zug::Ware(w, n) => (ware(w), n, w.name()),
+            regeln::dank::Zug::Kopf(n) => (bild("knopf", "leute"), n, "Isst mit und packt mit an"),
+        };
+        z.add_child(&self.bild(bild, 28., satz));
+        let zahl = format!("{}{}{}", if n > 0 { "+" } else { "−" }, n.abs(), if sicher { "" } else { "?" });
+        let mut l = self.text(&zahl, 18, false);
+        l.add_theme_color_override("font_color", if n > 0 { GUT } else { SCHLECHT });
+        z.add_child(&l);
+    }
+    /// How the two houses stand to each other afterwards, and what people will say of the lord.
+    pub(super) fn bandzeichen(&self, w: &regeln::gelegenheit::Weg, z: &mut Gd<HBoxContainer>) {
+        use regeln::gelegenheit::Folge;
+        for f in &w.folgen {
+            match f {
+                Folge::Bund(x) if x.abs() > 0.08 => {
+                    let (n, wort) =
+                        if *x > 0. { ("wort", "Die beiden Familien verstehen sich danach besser.") } else { ("zank", "Die beiden Familien verstehen sich danach schlechter.") };
+                    z.add_child(&self.bild(bild("grund", n), 30., wort));
+                }
+                _ => {}
+            }
+        }
+        let ruf = w.folgen.iter().find_map(|f| if let Folge::Ruf(r) = f { Some(*r) } else { None });
+        if let Some(r) = ruf {
+            z.add_child(&self.bild(bild("knopf", "klatsch"), 30., &format!("Die Leute sagen dann: Unser Burgherr ist {}.", texte::ruf(r))));
+        }
+    }
+    pub(super) fn nachhallzeichen(&self, welt: &Welt, v: &[Nachhall], k: u8, z: &mut Gd<HBoxContainer>) {
+        for n in v {
+            let klang = Nachklang::neu(welt, n);
             let mut p = self.bild(klang.koepfe.first().cloned().flatten(), 40., "");
             let mut h = self.bild(herz(n.gut()), 24., "");
             h.set_size(Vector2::new(24., 24.));

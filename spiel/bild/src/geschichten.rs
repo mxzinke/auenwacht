@@ -22,9 +22,9 @@ pub const ALTE: &[Worte] = &[
         "Im Wald suchen|Allein heimfinden lassen|Zurück ins Dorf!", "{n} ist wieder da und erzählt, dass der Bär aus der Nähe wie ein Baum aussah.|{n} ist allein heimgekommen und hätte sich viel lieber vom Bären tragen lassen.", ""),
     // A pot in the ground. Ends: coins, kept.
     (1, 0, "{n} hat Münzen ausgegraben.", "Ich hab einen Topf voller Münzen gefunden. Wem gehört der jetzt?", "",
-        "Alles in die Kasse|Den Fund teilen|Behalte die Münzen", "Von dem Geld aus dem Topf kommen {t} Taler in deine Kasse.|{n} behält das Geld und zählt zum dritten Mal nach.", "Vor lauter Aufregung hat {n} den Topf gleich wieder eingegraben."),
+        "Alles in die Kasse|Den Fund teilen|Behalte die Münzen", "Von dem Geld aus dem Topf kommen {t} Taler in deine Kasse.|{n} behält das Geld und zählt zum dritten Mal nach.", "Weil keiner gesagt hat, wem das Geld gehört, hat {n} den Topf wieder eingegraben."),
     (1, 1, "{n} hat Geld im Boden gefunden.", "Beim Graben hab ich Geld gefunden und erst noch gedacht, es hätte in meinem Knie geknackt!", "",
-        "Alles an die Burg|Jeder bekommt die Hälfte|Das Geld gehört dir", "Aus dem Fund gehen {t} Taler an die Burg.|{n} behält die Münzen und klopft jetzt überall auf den Boden.", "Das Geld liegt noch in der Erde, weil {n} das Geräusch für ein Knacken im Knie hielt."),
+        "Alles an die Burg|Jeder bekommt die Hälfte|Das Geld gehört dir", "Aus dem Fund gehen {t} Taler an die Burg.|{n} behält die Münzen und klopft jetzt überall auf den Boden.", "{n} hat das Geld in der Erde gelassen und traut sich nicht, es einfach zu behalten."),
     (1, 2, "{n} hat einen Schatz gefunden.", "Wenn man hier Geld aus der Erde holt, möcht ich wissen, wer das gepflanzt hat!", "",
         "Den Schatz einziehen|Die Hälfte einziehen|Alles für dich", "Mit den ausgegrabenen Münzen hast du jetzt {t} Taler mehr.|{n} behält den Schatz und gießt jetzt das Loch.", "{n} hat den Schatz wieder vergraben und die Stelle fürs Frühjahr markiert."),
     // A bet. Ends: won, lost, a draw, none.
@@ -232,7 +232,7 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
         "Auf Blitz wetten|Auf Morgen wetten|Rennen absagen", "Blitz gewinnt das Schneckenrennen um ein Fühlerhorn und bringt dir 2 Taler ein.|Blitz ist umgedreht und dein Einsatz ist weg. Die Schnecke hatte wohl was vergessen.|Deine Schnecke Morgen hat gewonnen und du bekommst die 2 Taler sogar noch heute!|Weil die Schnecke Morgen zu spät ankommt, verlierst du deinen Einsatz.|Während {n} und {a} wieder arbeiten, machen die Schnecken das Rennen unter sich aus.", "Das Rennen fällt aus, auch wenn die Schnecken noch unterwegs sind."),
     // 19 The hole in the bucket.
     ("Der Eimer von {n} hat ein Loch.", "Soll ich einen neuen Eimer kaufen oder kann ich meinen Daumen heute im Loch stecken lassen?", "Ich sag seit Jahren: Kauf einen Topf.",
-        "Kauf einen Eimer|Halt den Daumen rein", "{n} vermisst beim neuen Eimer fast schon das vertraute Tropfen.|Solange {n} den Daumen ins Loch hält, bleibt der Eimer dicht.", "{n} läuft jetzt schneller, als der Eimer tropft."),
+        "Kauf einen Eimer|Halt den Daumen rein", "{n} vermisst beim neuen Eimer fast schon das vertraute Tropfen.|Solange {n} den Daumen ins Loch hält, bleibt der Eimer dicht.", "{n} rennt jetzt mit dem Eimer heim, damit unterwegs nicht alles rausläuft."),
     // 20 The song.
     ("{n} hält sich wegen des Gesangs von {a} die Ohren zu.", "Ich hör den ganzen Tag nur noch Schnittlauch, weil {a} ein Lied mit genau einem Wort singt!", "Soll ich dir mein Lied vom Schnittlauch noch mal vorsingen?",
         "Sing doch mit|Ein neues Wort, bitte", "Jetzt singen beide „Schnittlauch“, sogar zweistimmig.|{a} hat das Lied geändert und singt jetzt „Schnittlauchs“.", "Obwohl {n} nur ganz leise mitgesummt hat, hat {a} es gehört."),

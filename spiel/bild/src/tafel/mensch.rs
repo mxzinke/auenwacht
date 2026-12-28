@@ -8,6 +8,12 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     }
     welt.meister_wartet().for_each(|x| (x.mensch, x.art as u8).hash(h));
     rat::griffe(welt).hash(h);
+    for x in welt.bitten.iter().filter(|x| x.still && x.stand == regeln::wunsch::Stand::Versprochen) {
+        (x.id, x.besorgt, welt.bitte_menge(x)).hash(h);
+    }
+    for g in welt.gelegenheiten() {
+        (g.id, (0..g.wege.len() as u8).map(|k| welt.weg_moeglich(g, k)).collect::<Vec<_>>(), g.rest().map(|r| (12. * r.0 / r.1) as u8)).hash(h);
+    }
     let Some(g) = welt.gehoertes() else { return };
     (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
     let wachen = || welt.dorf().filter(|m| welt.ist_wache(m));
@@ -22,7 +28,7 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
 const ANTWORT: f64 = 25.;
 /// Whether this news tells how the story of somebody by this name ended.
 pub(super) fn geht_um(w: &Was, name: &str) -> bool {
-    matches!(w, Was::Ausgang(_, n, _) if n.split('|').any(|n| n == name))
+    matches!(w, Was::Ausgang(_, n, _) | Was::Beschluss(_, n, _) if n.split('|').any(|n| n == name))
 }
 pub(super) fn letztes_wort<'a>(welt: &'a Welt, m: &regeln::leute::Mensch) -> Option<&'a regeln::welt::Meldung> {
     welt.meldungen.iter().rev().take_while(|x| welt.zeit - x.zeit < ANTWORT).find(|x| geht_um(&x.was, &m.name))
@@ -164,6 +170,13 @@ impl Werk {
                 t.add_child(&b);
                 return Some(t);
             }
+        }
+        if let Some(g) = welt.gelegenheit_von(id) {
+            t.add_child(&self.frage(welt, g, id));
+            return Some(t);
+        }
+        if let Some(x) = welt.bitten.iter().find(|x| x.mensch == id && x.still && x.stand == regeln::wunsch::Stand::Versprochen) {
+            t.add_child(&self.bittsteller(welt, x));
         }
         if let Some(x) = welt.meister_wartet().find(|x| x.mensch == id) {
             let mut r = self.rahmen("sprechblase", 11.);
@@ -333,6 +346,11 @@ impl Werk {
             r.add_child(&t);
             return Some(r);
         }
+        // Nothing to decide: one only listens, and they go on by themselves.
+        if v.was.von_allein() && !kind {
+            r.add_child(&t);
+            return Some(r);
+        }
         for (k, wort) in texte::antworten(welt, v, zweiter) {
             let mut z = self.zeile(8);
             let mut b = self.wortknopf(&wort, 186., Wunsch::Tu(Befehl::Entscheide(k)));
@@ -347,16 +365,7 @@ impl Werk {
             }
             // What it costs and brings, as far as anybody can know.
             for (zug, sicher) in welt.zuege(v, k) {
-                let (bild, n, satz) = match zug {
-                    regeln::dank::Zug::Taler(n) => (bild("ware", "taler"), n, "Taler"),
-                    regeln::dank::Zug::Ware(w, n) => (ware(w), n, w.name()),
-                    regeln::dank::Zug::Kopf(n) => (bild("knopf", "leute"), n, "Isst mit und packt mit an"),
-                };
-                z.add_child(&self.bild(bild, 28., satz));
-                let zahl = format!("{}{}{}", if n > 0 { "+" } else { "−" }, n.abs(), if sicher { "" } else { "?" });
-                let mut l = self.text(&zahl, 18, false);
-                l.add_theme_color_override("font_color", if n > 0 { GUT } else { SCHLECHT });
-                z.add_child(&l);
+                self.zugzeichen(&mut z, zug, sicher);
             }
             z.add_child(&self.luft());
             self.nachhall(welt, v, k, &mut z);
@@ -364,6 +373,42 @@ impl Werk {
         }
         r.add_child(&t);
         Some(r)
+    }
+    /// Something to decide: what both of them say, and every way with its price and with what it leaves behind.
+    fn frage(&self, welt: &Welt, g: &regeln::gelegenheit::Gelegenheit, id: u32) -> Gd<PanelContainer> {
+        let mut r = self.rahmen("sprechblase", 11.);
+        let mut t = self.stapel(8);
+        // Whoever was clicked speaks first, the other one gets a word in as well.
+        let ich = g.zweiter == Some(id);
+        t.add_child(&self.satz(&texte::frage_sagt(g, ich), 17, 282.));
+        let anderer = if ich { Some(g.mensch) } else { g.zweiter };
+        if let Some(m) = anderer.and_then(|a| welt.wer(a)) {
+            let mut z = self.zeile(8);
+            z.add_child(&self.kopfknopf(m, 42., false, &m.name));
+            z.add_child(&self.satz(&texte::frage_sagt(g, !ich), 16, 232.));
+            t.add_child(&z);
+        }
+        for k in 0..g.wege.len() {
+            let mut b = self.wortknopf(&texte::wegwort(g, k), 282., Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
+            b.set_disabled(!welt.weg_moeglich(g, k as u8));
+            t.add_child(&b);
+            let mut z = self.zeile(8);
+            for zug in g.wege[k].zuege() {
+                self.zugzeichen(&mut z, zug, true);
+            }
+            z.add_child(&self.luft());
+            self.nachhallzeichen(welt, &welt.weg_nachhall(g, k), k as u8, &mut z);
+            self.bandzeichen(&g.wege[k], &mut z);
+            t.add_child(&z);
+        }
+        if let Some((rest, ganz)) = g.rest() {
+            let mut z = self.zeile(8);
+            z.add_child(&self.bild(bild("zeit", "sonnenuhr"), 28., "Es eilt. Danach regeln es die Leute ohne dich."));
+            z.add_child(&self.balken(rest / ganz, 180., 11., if rest < 0.25 * ganz { KNAPP } else { WEISS }));
+            t.add_child(&z);
+        }
+        r.add_child(&t);
+        r
     }
     /// The three lords and what they think of us, and what we have promised one of them.
     pub(super) fn nachbarn(&self, welt: &Welt) -> Gd<VBoxContainer> {
