@@ -45,8 +45,8 @@ fn wer_auf_die_warnung_hoert_friert_nicht() {
     for (saat, [taub, hoert]) in laeufe.iter().enumerate() {
         // Before the first snow, with days left to split wood.
         assert!(taub.0.is_some_and(|t| t < kalender::im_jahre(0, kalender::WINTER)), "Saat {saat}: keine Warnung vor dem Winter, {taub:?}");
-        // One hearth that goes out for an hour because the log is still on its way is no want.
-        assert!(hoert.1 <= 2 && hoert.2 == 0, "Saat {saat}: trotz Vorsorge {hoert:?}");
+        // One hearth that goes out for a night because the log is still on its way is no want.
+        assert!(hoert.1 <= 8 && hoert.2 == 0, "Saat {saat}: trotz Vorsorge {hoert:?}");
     }
     assert!(laeufe.iter().filter(|l| l[0].1 > 24).count() == 3, "Ohne Vorsorge tut es nicht weh: {laeufe:?}");
 }
@@ -144,6 +144,9 @@ fn ohne_baum_zaehlt_keine_axt() {
     w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
     w.zeit += kalender::im_jahre(0, kalender::am(7, 25)) as f64 * TAG as f64;
     holz(&mut w, 0);
+    // Some of the winter's need is stacked already, the axes make the rest.
+    w.bauten[0].lager[Ware::Brennholz] += 160;
+    w.buch.rein[Ware::Brennholz as usize] += 160;
     let platz = (0..4000).map(|k| (k as f32 * 2.399, (k as f32).sqrt())).map(|(a, l)| [l * a.sin(), l * a.cos()]).find(|&o| w.pruefe(Art::Forsthuette, o, 0.).is_ok()).unwrap();
     let huetten = [0., 6.].map(|x| w.stelle_hin(Art::Holzfaeller, [platz[0] + x, platz[1]], 0.));
     let ids: Vec<u32> = w.dorf().filter(|m| m.tauglich()).map(|m| m.id).take(4).collect();

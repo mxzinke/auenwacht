@@ -46,6 +46,7 @@ mod seite;
 mod titel;
 mod urkunde;
 mod werk;
+mod winter;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
 pub use self::titel::{aufbruch, taufname};
@@ -128,6 +129,8 @@ pub enum Blatt {
     Jahr,
     /// The deed with which the place gets another name.
     Urkunde,
+    /// How far things reach, what is ordered and what stands open in the cold.
+    Winter,
 }
 impl Blatt {
     /// Sheets that open from the title as well.
@@ -1008,6 +1011,7 @@ impl Tafel {
             match s.blatt {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), if karte::weit(&welt.land) { 0 } else { welt.stunde() as i32 }).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
+                Some(Blatt::Winter) => winter::stempeln(welt, h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
                     (s.blut, s.wischt_nah, s.akku, s.strom),
@@ -1046,6 +1050,7 @@ impl Tafel {
                     k.upcast()
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
+                Blatt::Winter => w.winterblatt(welt).upcast(),
                 Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
@@ -1079,6 +1084,7 @@ impl Werk {
             Blatt::Markt => "Markt und Truhe",
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
+            Blatt::Winter => "Winter",
             Blatt::Menue => "Pause",
             Blatt::Einstellungen => "Einstellungen",
             Blatt::Hausbuch => "Wendelins Hausbuch",

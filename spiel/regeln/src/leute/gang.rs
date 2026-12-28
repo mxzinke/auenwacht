@@ -4,6 +4,8 @@ use crate::{Ort, Ware::*, Welt, abstand};
 
 /// How far from the middle of a camp fire one still stands beside its stones.
 const STEINKRANZ: f32 = 0.7;
+/// How much slower one gets along through snow up to the knees. On a road half of that.
+const STAPFT: f32 = 0.3;
 impl Welt {
     /// The child runs up, takes the hand and keeps to the side of the grown-up.
     pub(super) fn an_der_hand(&self, m: &mut Mensch, e: u32, dt: f32) -> bool {
@@ -69,6 +71,7 @@ impl Welt {
             nach: &[],
             nass: self.nass,
             regen,
+            schnee: self.winter.tief,
             buehne,
             baenke: &baenke,
             offen,
@@ -113,6 +116,7 @@ impl Welt {
             nach: &[],
             nass: self.nass,
             regen,
+            schnee: self.winter.tief,
             buehne,
             baenke: &[],
             offen: false,
@@ -186,7 +190,8 @@ impl Welt {
         let (pfad, hang, fest) = weg.land.feld(m.ort).map_or((0., 1., 0), |f| (weg.land.pfad[f], 1. / (1. + 0.9 * weg.karte.steigung(f)), weg.land.belag[f]));
         let karre = m.fuhre != Fuhre::Hand;
         let last = if m.treibt { last.min(0.7) } else { last };
-        let mut v = grund * if karre { 0.86 } else { last } * hang * crate::strasse::schwung(pfad, fest, karre, weg.nass);
+        let schnee = 1. - weg.schnee * if fest > 0 { STAPFT / 2. } else { STAPFT };
+        let mut v = grund * if karre { 0.86 } else { last } * hang * crate::strasse::schwung(pfad, fest, karre, weg.nass) * schnee;
         // Shoulders up and through.
         if weg.regen && !karre && !rennt && kind.is_none() && m.rolle == Rolle::Dorf {
             v *= 1.16;

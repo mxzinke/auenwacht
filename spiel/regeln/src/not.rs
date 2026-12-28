@@ -3,6 +3,7 @@ use crate::bauen::{Art::*, BAHN, Bau, Betrieb, GEGRABEN, MAHD};
 use crate::kalender::{self, ERNTE, JAHR, KOHL, ROGGEN, SAATSCHLUSS, SCHUR as SCHURTAG, WINTER};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Stelle, Tod, Was};
+use crate::winterlage::Ration;
 use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
@@ -31,13 +32,19 @@ pub const FOLGEN: [f32; 4] = [2., 3., 3.6, 5.];
 pub const HUNGERT: f32 = 1.;
 pub const ERHOLT: f32 = 2.;
 pub const TAUT: f32 = 2.5;
+pub const TAUT_IM_WINTER: f32 = 1.2;
+/// What small helpings leave of hunger, and how far it grows with half ones: weak enough to fall ill, not to die.
+pub const KNURRT: f32 = 0.4;
+pub const DARBT: f32 = 2.2;
 /// Of what lies too long this part goes to the pigs, one in so many.
 pub const VERDIRBT: u16 = 3;
 /// Heads one load of food feeds of an evening.
 pub const JE_LAST: f32 = 4.;
 /// Loads of firewood for a family and a day in the middle of each season, and how cold a day without bites.
-pub const HEIZT: [f32; 4] = [0.75, 0.27, 0.8, 2.7];
-pub const BISS: [f32; 4] = [0.5, 0., 0.5, 1.];
+pub const HEIZT: [f32; 4] = [0.75, 0.27, 0.8, 9.4];
+/// So much of the winter's need comes and goes with the season, the rest only while there is snow: with the thaw it is over.
+const MILD: f32 = 2.7;
+pub const BISS: [f32; 4] = [0.5, 0., 0.5, 1.2];
 /// Days a new coat keeps warm.
 pub const TUCH: u32 = 2 * JAHR;
 /// Above this mood a family counts as glad.
@@ -104,15 +111,15 @@ impl Grund {
 impl Welt {
     /// Loads of firewood a household burns in a day right now.
     pub fn heizbedarf(&self) -> f32 {
-        self.heizbedarf_am(self.jahresgang()) * self.stuben()
+        self.heizbedarf_am(self.jahresgang()) * self.stuben() * self.himmel().kaelte(self.uhr())
     }
     fn heizbedarf_am(&self, gang: f32) -> f32 {
         let t = gang * 4.;
         // Middle of spring, summer, autumn, winter.
-        let m = [HEIZT[0], HEIZT[1], HEIZT[2], HEIZT[3] * self.ofenlast(gang)];
+        let m = [HEIZT[0], HEIZT[1], HEIZT[2], MILD * self.ofenlast(gang)];
         let u = (t - 0.5).rem_euclid(4.);
         let (i, f) = (u as usize % 4, u.fract());
-        m[i] + (m[(i + 1) % 4] - m[i]) * f
+        m[i] + (m[(i + 1) % 4] - m[i]) * f + (HEIZT[3] - MILD) * self.ofenlast(gang) * crate::wetter::winter(gang)
     }
     /// Loads of firewood that will be missing before spring if everybody goes on as today.
     pub fn holz_fehlt(&self) -> i32 {
@@ -122,18 +129,45 @@ impl Welt {
         let n = (tage * 10.).ceil().max(1.);
         let braucht: f32 = (0..n as usize).map(|i| self.heizbedarf_am(1. - (i as f32 + 0.5) / n * tage / ende)).sum::<f32>() * tage / n;
         let da = self.alles();
-        let huetten: Vec<(Ort, usize)> =
-            self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| (b.revier, self.haende(b.id))).filter(|b| b.1 > 0).collect();
-        let hacken: usize = huetten.iter().map(|b| b.1).sum();
-        // The best axe splits nothing where no tree stands, or none that will be ripe in time.
-        let reif = |t: &&crate::Baum| t.gefaellt.is_none() && t.wuchs + crate::land::ZUWACHS * tage > crate::land::REIF;
-        let steht = |t: &&crate::Baum| huetten.iter().any(|b| abstand(b.0, t.ort) < crate::bauen::REVIER) && self.land.gebiete[self.land.gebiet(t.ort)].eigen;
-        let staemme = self.land.baeume.iter().filter(reif).filter(steht).count() as f32 + da[Stamm as usize] as f32;
+        let hacken: usize = self.hacker().map(|b| b.1).sum();
+        let staemme = self.greifbar(tage);
         ((braucht + REST) * self.haushalte.len() as f32 - (da[Brennholz as usize] + 3 * da[Kohle as usize]) as f32 - (KLAFTER * hacken as f32 * tage).min(4. * staemme)) as i32
     }
     /// Once an hour: whoever would freeze before spring sells no firewood, whatever stands at the shelf.
     pub(crate) fn holz_behalten(&mut self) {
         self.holz_bleibt = self.jahresgang() >= 0.375 && self.holz_fehlt() > 0;
+    }
+    /// Where trees are felled and how many hands do it.
+    fn hacker(&self) -> impl Iterator<Item = (Ort, usize)> + '_ {
+        self.bauten.iter().filter(|b| b.art == Holzfaeller && b.fertig() && b.betrieb != Betrieb::Steht).map(|b| (b.revier, self.haende(b.id))).filter(|b| b.1 > 0)
+    }
+    /// Trunks for the axe within so many days. The best one splits nothing where no tree stands, or none that will be ripe in time.
+    fn greifbar(&self, tage: f32) -> f32 {
+        let huetten: Vec<Ort> = self.hacker().map(|b| b.0).collect();
+        let reif = |t: &&crate::Baum| t.gefaellt.is_none() && t.wuchs + crate::land::ZUWACHS * tage > crate::land::REIF;
+        let steht = |t: &&crate::Baum| huetten.iter().any(|&b| abstand(b, t.ort) < crate::bauen::REVIER) && self.land.gebiete[self.land.gebiet(t.ort)].eigen;
+        self.land.baeume.iter().filter(reif).filter(steht).count() as f32 + self.alles()[Stamm as usize] as f32
+    }
+    /// Days the firewood lasts if everybody goes on as today, looking so many days ahead; all of them if it does.
+    pub fn brennt_noch(&self, tage: f32) -> f32 {
+        const SCHRITT: f32 = 0.25;
+        let da = self.alles();
+        let hacken: usize = self.hacker().map(|b| b.1).sum();
+        let mut wald = 4. * self.greifbar(tage);
+        let mut rest = da[Brennholz as usize] as f32 + 3. * da[Kohle as usize] as f32;
+        let brennt: f32 = self.haushalte.iter().map(|h| self.sparfeuer(h) * if h.tuch > 0. { 0.5 } else { 1. }).sum::<f32>() * self.stuben();
+        let mut t = 0.;
+        while t < tage {
+            let gang = self.jahresgang() + (t + SCHRITT / 2.) / JAHR as f32;
+            let gehackt = (KLAFTER * hacken as f32 * SCHRITT).min(wald);
+            wald -= gehackt;
+            rest += gehackt - self.heizbedarf_am(gang.min(1.)) * brennt * SCHRITT;
+            if rest < 0. {
+                return t;
+            }
+            t += SCHRITT;
+        }
+        crate::kalender::JAHR as f32
     }
     /// The next step against a cold winter. From the height of summer on, as long as it still helps.
     pub fn vorsorge(&self) -> Option<Vorsorge> {
@@ -167,11 +201,15 @@ impl Welt {
     /// Every hour the fires burn down.
     pub(crate) fn heizen(&mut self) {
         let bedarf = self.heizbedarf() / 24.;
-        let biss = BISS[self.jahreszeit() as usize] / 24.;
+        // A cold spell bites harder, and in winter the walls take longer to get warm again than on a chilly night in April.
+        let biss = BISS[self.jahreszeit() as usize] * self.himmel().kaelte(self.uhr()) / 24.;
+        let taut = if self.jahreszeit() == 3 { TAUT_IM_WINTER } else { TAUT } / 24.;
         for i in 0..self.haushalte.len() {
             let heim = self.heim(self.haushalte[i].id);
             let warm = self.haushalte[i].tuch > 0.;
-            let mut glut = self.haushalte[i].glut - bedarf * if warm { 0.5 } else { 1. };
+            let spart = self.sparfeuer(&self.haushalte[i]);
+            let kuehl = self.bleibt_kuehl(&self.haushalte[i]);
+            let mut glut = self.haushalte[i].glut - bedarf * spart * if warm { 0.5 } else { 1. };
             if glut <= 0. {
                 let b = self.bau_mut(heim).unwrap();
                 if b.lager.nimm(Kohle, 1) == 1 {
@@ -185,18 +223,19 @@ impl Welt {
             let h = &mut self.haushalte[i];
             h.tuch = (h.tuch - 1. / (24. * TUCH as f32)).max(0.);
             h.glut = glut.max(0.);
-            h.kalt = if glut > 0. { (h.kalt - TAUT / 24.).max(0.) } else { h.kalt + biss };
-            if h.kalt >= 1. && self.jahreszeit() == 3 {
-                self.geschichte.not_im_winter = true;
-            }
+            h.kalt = match glut > 0. {
+                true if kuehl => (h.kalt - taut).max(crate::winterlage::KUEHL.min(h.kalt + biss)),
+                true => (h.kalt - taut).max(0.),
+                false => h.kalt + biss,
+            };
         }
     }
     pub fn hat_rauch(&self, haus: u32) -> bool {
-        self.haushalte.iter().any(|h| h.haus == Some(haus) && h.glut > 0.)
+        self.haushalte.iter().any(|h| self.heim(h.id) == haus && h.glut > 0.)
     }
     /// The last log is burning down and there is no other in the house.
     pub fn glimmt_nur(&self, haus: u32) -> bool {
-        self.haushalte.iter().any(|h| h.haus == Some(haus) && h.glut < 1.) && self.bau(haus).is_some_and(|b| b.lager.waerme() == 0)
+        self.haushalte.iter().any(|h| self.heim(h.id) == haus && h.glut < 1.) && self.bau(haus).is_some_and(|b| b.lager.waerme() == 0)
     }
     pub(crate) fn nur_kinder(&self, h: u32) -> bool {
         let mut da = self.leute.iter().filter(|m| m.haushalt == h && m.tot.is_none()).peekable();
@@ -209,7 +248,7 @@ impl Welt {
     /// Not a log in the house, none on its way, and the fire about to go out.
     pub(crate) fn ofen_leer(&self, haushalt: u32) -> bool {
         let Some(h) = self.haushalt(haushalt).filter(|h| h.glut < 0.25) else { return false };
-        let Some(b) = h.haus.and_then(|b| self.bau(b)) else { return false };
+        let Some(b) = h.unter.or(h.haus).and_then(|b| self.bau(b)) else { return false };
         self.heizbedarf() > 0. && b.lager.waerme() + self.kommt(b.id, Brennholz) + self.kommt(b.id, Kohle) == 0
     }
     /// The own shelf is bare and nothing is on its way there.
@@ -299,6 +338,7 @@ impl Welt {
         let id = self.haushalte[i].id;
         let heim = self.heim(id);
         let soll = self.portion(id);
+        let soll = self.kelle(i, soll);
         let mut da = 0;
         let mut speise = vec![];
         for w in Ware::ESSEN {
@@ -330,18 +370,23 @@ impl Welt {
             self.haushalte[i].tuch = 1.;
             self.verbrauche(Tuch, 1);
         }
-        let (winter, heute) = (self.jahreszeit() == 3, self.tag() + 1);
+        let heute = self.tag() + 1;
+        let ration = self.winter.ordnung.ration;
         let h = &mut self.haushalte[i];
         h.gegessen = heute;
         h.speisen.extend(speise);
         let zuviel = h.speisen.len().saturating_sub(4);
         h.speisen.drain(..zuviel);
         if da >= soll {
-            h.hunger = (h.hunger - ERHOLT).max(0.);
+            // Smaller helpings leave a hole in the stomach, half ones a larger one every day.
+            h.hunger = match ration {
+                Ration::Voll => (h.hunger - ERHOLT).max(0.),
+                Ration::Knapp => (h.hunger - 0.5 * ERHOLT).max(KNURRT),
+                Ration::Not if h.hunger > DARBT => h.hunger - 0.25 * ERHOLT,
+                Ration::Not => (h.hunger + 0.35).min(DARBT),
+            };
         } else {
-            h.hunger += HUNGERT - 0.5 * da as f32 / soll as f32;
-            // Whoever comes home from the feast to an empty pot once is not in need yet.
-            self.geschichte.not_im_winter |= winter && h.hunger > 1.;
+            h.hunger += HUNGERT - 0.5 * da as f32 / soll.max(1) as f32;
         }
         self.abend_vorbei(i);
     }
@@ -466,6 +511,7 @@ impl Welt {
             self.melde(Was::Bleibt(name), ort);
         }
         if let Some((id, woran)) = toter {
+            self.not_im_winter();
             self.sterben(id, woran);
         }
     }
@@ -1038,6 +1084,10 @@ impl Welt {
         self.steuer.kasten += self.haushalte.iter().filter(|h| !da.contains(&h.id)).map(|h| h.beutel).sum::<i32>();
         self.haushalte.retain(|h| da.contains(&h.id));
     }
+    /// A winter without need is one that takes nobody away. A cold night or an empty pot is a fright and no more.
+    fn not_im_winter(&mut self) {
+        self.geschichte.not_im_winter |= self.jahreszeit() == 3;
+    }
     /// The last of a family has left the valley on their own feet.
     pub(crate) fn weggezogen(&mut self, h: u32) {
         if self.leute.iter().any(|m| m.haushalt == h && m.tot.is_none()) {
@@ -1047,6 +1097,9 @@ impl Welt {
         let h = self.haushalte.remove(i);
         self.fremdes_geld(-h.beutel);
         if h.koffer {
+            if h.hunger.max(h.kalt) >= 1. {
+                self.not_im_winter();
+            }
             let ort = self.eingang();
             self.melde(Was::Wegzug(h.name), ort);
         }

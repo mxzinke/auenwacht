@@ -64,6 +64,7 @@ mod werkbank;
 mod werkplaetze;
 mod winter;
 mod winterfrage;
+mod winterlage;
 mod wirkt;
 mod wochenmarkt;
 mod zahltag;

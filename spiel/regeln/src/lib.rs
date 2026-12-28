@@ -97,6 +97,7 @@ pub mod werk;
 pub mod wetter;
 pub mod winter;
 pub mod winterfrage;
+pub mod winterlage;
 pub mod wirkt;
 pub mod wrack;
 pub mod wunsch;

@@ -16,7 +16,7 @@ pub struct Muhme {
 const MUHMEN: [&str; 3] = ["Muhme Grete", "Muhme Lene", "Muhme Walburg"];
 const BRUEDER: [&str; 2] = ["Bruder Anselm", "Bruder Beda"];
 /// What each of them has on his back, the first time in a winter. The monastery has to get through it as well.
-const GABEN: [(Ware, u16); 2] = [(Brot, 6), (Brennholz, 6)];
+const GABEN: [(Ware, u16); 2] = [(Brot, 6), (Brennholz, 14)];
 /// The faces of pilgrims, and of women from the valley next door.
 const KUTTE: u8 = 61;
 pub const MUHME: u8 = 75;
@@ -37,7 +37,7 @@ impl Welt {
         self.bau(id).map_or(0, |b| b.lager.waerme() + self.kommt(id, Brennholz) + 3 * self.kommt(id, Kohle))
     }
     /// A store has it to give away.
-    fn gibt_es(&self, h: u32, waren: &[Ware]) -> bool {
+    pub(crate) fn gibt_es(&self, h: u32, waren: &[Ware]) -> bool {
         let heim = self.heim(h);
         let von = self.bau(heim).map_or([0.; 2], |b| b.tuer());
         waren.iter().any(|&w| self.quelle(von, w, 1, Some(heim)).is_some())
@@ -64,8 +64,10 @@ impl Welt {
     fn mangel(&self, h: &Haushalt) -> Vec<&'static [Ware]> {
         const FEUER: &[Ware] = &[Brennholz, Kohle];
         const TOPF: &[Ware] = &[Kohl, Brot, Fisch, Salzfisch];
-        let viele = if h.haus.is_some() { 1 } else { self.haushalte.iter().filter(|x| x.haus.is_none()).count() as u16 };
-        let ofen = self.heizbedarf() > 0.1 && self.holz_im_haus(h.id) < 2 * viele;
+        let viele = self.wohnen_hier(self.heim(h.id));
+        // Enough for half a day, or the fire is out again before anybody comes back.
+        let halb = (self.heizbedarf() / 2.).ceil().max(2.) as u16;
+        let ofen = self.heizbedarf() > 0.1 && self.holz_im_haus(h.id) < halb * viele;
         let topf = h.haus.is_some() && self.topf_leer(h.id) && (h.hunger > 0. || self.stunde() >= 13.);
         let mut v = vec![];
         if ofen {

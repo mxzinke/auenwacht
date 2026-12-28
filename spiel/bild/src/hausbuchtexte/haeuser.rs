@@ -332,7 +332,7 @@ pub(super) fn rang(r: Rang, welt: &Welt) -> Eintrag {
             "Vierzig Leute, und jeder weiß alles besser. Endlich ein richtiges Dorf.",
         ),
         Rang::Marktflecken => (
-            "Ein Winter ohne Not heißt: Keine Familie bleibt zwei Abende hungrig, keine friert einen ganzen Tag. Jetzt darfst du Mauern bauen, die Nachbarn melden sich, und zu jedem Markt kommt ein Händler mehr.",
+            "Ein Winter ohne Not heißt: Niemand erfriert oder verhungert, und keine Familie zieht deswegen fort. Jetzt darfst du Mauern bauen, die Nachbarn melden sich, und zu jedem Markt kommt ein Händler mehr.",
             "Marktflecken! Der Fleck auf meinem Hemd ist schon da.",
         ),
         Rang::Stadt => {

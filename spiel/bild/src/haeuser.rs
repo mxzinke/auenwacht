@@ -792,7 +792,7 @@ impl Haeuser {
             let bewohnt = match b.art {
                 _ if herr.is_some_and(|h| h.buch.einwohner <= 0.) => false,
                 Art::Wohnhaus | Art::Bauernhof | Art::Handwerkerhaus | Art::Wachturm if herr.is_some() => true,
-                Art::Wohnhaus => welt.haushalte.iter().any(|x| x.haus == Some(b.id)),
+                Art::Wohnhaus => welt.haushalte.iter().any(|x| welt.heim(x.id) == b.id),
                 Art::Burg | Art::Taverne | Art::Gaestehaus | Art::Marktplatz | Art::Stadtkirche | Art::Lager | Art::Keller => true,
                 _ if b.art.wehr() => b.haelt(),
                 _ => wirtschaft || welt.haende(b.id) > 0,

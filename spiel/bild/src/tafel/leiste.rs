@@ -313,7 +313,13 @@ impl Tafel {
     }
     pub(super) fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
-        let st = stempel(|h| (welt.tag(), welt.termine(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h));
+        let st = stempel(|h| {
+            (welt.tag(), welt.termine(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h);
+            if winter::sorgt(welt) {
+                let a = welt.winteraussicht();
+                ((a.essen * 2.) as i32, (a.holz * 2.) as i32).hash(h);
+            }
+        });
         let w = self.werk.clone();
         let steht = s.tempo == 0. && s.blatt.is_none();
         // Below the bar over a fight, never on it.
@@ -367,6 +373,9 @@ impl Tafel {
             let (band, spitze) = w.jahresband(welt);
             *nadel = Some(spitze);
             sp.add_child(&band);
+            if winter::sorgt(welt) {
+                sp.add_child(&w.winterzeile(welt));
+            }
             let mut t = w.zeile(4);
             for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (2., "tempo15", "Zügig"), (4., "tempo2", "Schnell")] {
                 t.add_child(&w.knopf(bild("knopf", n), 38., s.tempo == v, wort, Wunsch::Tempo(v)));

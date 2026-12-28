@@ -231,10 +231,13 @@ fn korn_auf_pump() {
     let mut w = Welt::neu(5);
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     let winter = kalender::im_jahre(0, kalender::WINTER);
-    w.zeit = (winter as f32 + 2.25) as f64 * TAG as f64;
+    // He comes on the second morning, before anybody calls the Christmas market: the leap to the fair would take that feast along,
+    // and who feasts carries nothing.
+    w.zeit = (winter as f64 + 1.25) * TAG as f64;
     while !w.haendler.iter().any(|h| w.leiht(h)) {
-        // Hungry enough to ask.
-        for b in &mut w.bauten {
+        // Hungry enough to ask, but not before he is here: a village without a meal for days would not carry anything.
+        let da = w.haendler.iter().any(|h| h.da && h.gast == markt::Gast::Kornhaendler);
+        for b in w.bauten.iter_mut().filter(|_| da) {
             for x in Ware::ESSEN {
                 w.buch.raus[x as usize] += b.lager[x] as i64;
                 b.lager[x] = 0;
@@ -338,18 +341,20 @@ fn die_gaestekammer_haelt_haendler() {
     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
     let k = w.stelle_hin(Art::Gaestekammer, [-20., 12.], 0.);
     // The annual fair, for there are three of them.
-    let tag = 11;
+    let tag = kalender::im_jahre(0, kalender::JAHRMARKT);
     w.zeit = ((tag as f32 + 0.28) * TAG) as f64;
     let mut schlief = 0;
     while w.tag() < tag + 1 || w.stunde() < 9. {
         w.schritt();
         schlief = schlief.max(w.leute.iter().filter(|m| matches!(m.rolle, leute::Rolle::Haendler(_)) && m.drin == Some(k)).count());
     }
-    assert!(schlief >= 2 && w.haendler.iter().filter(|h| h.da).count() == schlief, "{schlief} slept here");
+    // Another one may have come this morning, and he stays over the next night.
+    let sie: Vec<u32> = w.haendler.iter().filter(|h| h.da && h.geschlafen).map(|h| h.id).collect();
+    assert!(schlief >= 2 && sie.len() == schlief, "{schlief} slept here");
     while w.stunde() < 18. {
         w.schritt();
     }
-    assert!(w.haendler.is_empty());
+    assert!(!w.haendler.iter().any(|h| sie.contains(&h.id)), "they trade until noon");
 }
 /// Whatever length is drawn, the pieces of a wall touch.
 #[test]

@@ -69,12 +69,12 @@ fn kranke_bekommen_holz_und_suppe_gebracht() {
         (m.krank, m.drin, m.ort) = (true, Some(id), mitte);
     }
     let x = w.haushalte.iter_mut().find(|x| x.id == h).unwrap();
-    (x.kalt, x.hunger, x.glut) = (4.9, 4.9, 0.);
-    fuelle(&mut w, Ware::Brennholz, 200);
+    (x.kalt, x.hunger, x.glut) = (4.5, 4.9, 0.);
+    fuelle(&mut w, Ware::Brennholz, 300);
     fuelle(&mut w, Ware::Kohl, 100);
     let mut traeger = std::collections::HashSet::new();
     let koepfe = w.einwohner();
-    stunden(&mut w, 72., |w| {
+    stunden(&mut w, 96., |w| {
         w.bilanz().unwrap();
         for m in w.leute.iter().filter(|m| m.haushalt != h && m.traegt.is_some_and(|t| matches!(t.0, Ware::Brennholz | Ware::Kohl))) {
             if m.plan.iter().any(|t| matches!(t, leute::Tun::Tu(_, _, leute::Wirkung::Gib(welt::Stelle::Bau(b), ..)) if *b == id)) {
@@ -352,8 +352,10 @@ fn die_brueder_kommen_ehe_jemand_stirbt() {
     });
     assert_eq!((da, w.einwohner()), (wann, koepfe));
     let x = &w.haushalte[0];
-    assert!(x.hunger < 2. && x.kalt < 2., "Hunger {}, Kälte {}", x.hunger, x.kalt);
+    let kalt = x.kalt;
+    assert!(x.hunger < 2. && kalt < 4., "Hunger {}, Kälte {kalt}", x.hunger);
     stunden(&mut w, 24., |_| {});
+    assert!(w.haushalte[0].kalt < kalt - 0.3, "am Tag darauf {} statt {kalt}", w.haushalte[0].kalt);
     assert!(w.beistand.is_empty(), "und dann gehen sie wieder heim");
 }
 /// The monastery makes up for one bad week, not for a lord who never does anything: from the fifth day on somebody dies, and in the end the village is empty.

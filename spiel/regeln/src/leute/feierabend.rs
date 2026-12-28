@@ -18,7 +18,7 @@ impl Welt {
         let id = self.heim(m.haushalt);
         let Some(heim) = self.bau(id) else { return false };
         let markt = self.marktort();
-        let viele = if heim.art == Wohnhaus { 1 } else { self.haushalte.iter().filter(|h| h.haus.is_none()).count() as u16 };
+        let viele = self.wohnen_hier(id);
         let essen = heim.lager.essen() + Ware::ESSEN.iter().map(|&w| self.kommt(id, w)).sum::<u16>();
         let braucht = |w: Ware| {
             let hh = self.haushalt(m.haushalt);

@@ -89,9 +89,8 @@ fn holz_einteilen_wirkt_und_laesst_keinen_frieren() {
     let mut raus = vec![];
     for k in [0, 1] {
         let mut w = versorgt();
-        let vorher = w.heizbedarf();
         frage(&mut w, Frage::Holz, k);
-        assert!((w.heizbedarf() / vorher - winterfrage::STUBEN[k as usize]).abs() < 0.12, "{} statt {vorher}", w.heizbedarf());
+        assert_eq!(w.stuben(), winterfrage::STUBEN[k as usize]);
         let (ab, tag) = (w.buch.raus[Ware::Brennholz as usize], w.zeit);
         let mut kalt = 0f32;
         while w.zeit < tag + winterfrage::TAGE as f64 * TAG as f64 {

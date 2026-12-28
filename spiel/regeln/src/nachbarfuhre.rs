@@ -25,6 +25,12 @@ pub struct Bestellung {
     pub mensch: Option<u32>,
     ort: Ort,
 }
+impl Bestellung {
+    /// Lent, not sold.
+    pub(crate) fn geborgt(ware: Ware, menge: u16, kommt: u32) -> Self {
+        Self { ware, menge, preis: 0, kommt, mensch: None, ort: [0.; 2] }
+    }
+}
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Nachbarfuhre {
     pub da: Option<Bestellung>,

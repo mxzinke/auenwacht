@@ -97,6 +97,7 @@ fn zwei_am_selben_ziel() {
 #[test]
 fn entgegenkommende_weichen_rechts_aus() {
     let mut w = Welt::neu(1);
+    w.ohne_vorfaelle = true;
     w.leute.truncate(2);
     for (m, r) in w.leute.iter_mut().zip([1., -1.]) {
         m.ort = [22., 20. - 4. * r];

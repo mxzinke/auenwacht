@@ -358,6 +358,8 @@ impl Welt {
         let neu = Haushalt {
             id,
             haus: None,
+            unter: None,
+            gespart: 0.,
             seit: self.tag(),
             zank: 0.,
             versprechen: 0.,

@@ -43,7 +43,8 @@ fn verkauft(w: &mut Welt) -> Vec<(u16, i32)> {
 }
 #[test]
 fn nichts_geht_unter_wert_ohne_erlaubnis() {
-    let mut start = dorf(11);
+    // The annual fair, for then somebody comes who wants beer.
+    let mut start = dorf(kalender::im_jahre(0, kalender::JAHRMARKT));
     // Nobody has whispered that beer is wanted today.
     start.gesucht = None;
     // This is about the price. Bare hands would leave the beer to a cart until noon, wherever its carter is just then.

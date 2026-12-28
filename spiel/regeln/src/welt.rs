@@ -44,6 +44,12 @@ pub struct Haushalt {
     pub name: String,
     /// Without a house of its own it sleeps in the hall of the castle.
     pub haus: Option<u32>,
+    /// The house it has moved to for the winter, to share a fire: a neighbour's, or the hall of the castle.
+    #[serde(default)]
+    pub unter: Option<u32>,
+    /// What the smaller helpings have saved, in loads.
+    #[serde(default)]
+    pub gespart: f32,
     /// Days without bread, days without a fire.
     pub hunger: f32,
     /// The day of the last supper, counted from one.
@@ -294,6 +300,14 @@ pub enum Was {
     /// The geese leave early, and something has howled in the wood.
     Gaense,
     Woelfe,
+    /// Something the winter asks stands open.
+    Winterlage(crate::winterlage::Lage),
+    /// How one of the troubles of the winter ended: with this way out of it, or left alone.
+    Winter(crate::winterlage::Lage, Option<u8>),
+    /// The roof has given way under the snow.
+    Dachbruch,
+    /// Tonight it freezes hard, or snows heavily.
+    Nachtwetter(bool),
     /// A lord has a feud with us, and how it goes.
     Fehde(crate::herren::Herr, crate::fehde::Kunde),
     /// The steward has a full page to read, and this is the new year.
@@ -867,9 +881,13 @@ impl Welt {
     pub fn haushalt(&self, id: u32) -> Option<&Haushalt> {
         self.haushalte.iter().find(|h| h.id == id)
     }
-    /// The house a household sleeps in: its own or the castle.
-    pub(crate) fn heim(&self, haushalt: u32) -> u32 {
-        self.haushalt(haushalt).and_then(|h| h.haus).unwrap_or(self.bauten[0].id)
+    /// The house a household sleeps in: where it has moved for the winter, its own, or the castle.
+    pub fn heim(&self, haushalt: u32) -> u32 {
+        self.haushalt(haushalt).and_then(|h| h.unter.or(h.haus)).unwrap_or(self.bauten[0].id)
+    }
+    /// So many families keep their supper on this shelf.
+    pub(crate) fn wohnen_hier(&self, haus: u32) -> u16 {
+        self.haushalte.iter().filter(|h| self.heim(h.id) == haus).count().max(1) as u16
     }
     /// Can one stand here?
     pub fn karte_frei(&self, p: Ort) -> bool {

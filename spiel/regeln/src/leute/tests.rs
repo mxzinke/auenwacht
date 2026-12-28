@@ -201,6 +201,7 @@ fn um_die_hausecke_und_nicht_durch() {
 #[test]
 fn an_der_hausecke_haengt_keiner_fest() {
     let mut w = Welt::neu(1);
+    w.baut = true;
     w.zeit = 0.4 * crate::TAG as f64;
     w.stelle_hin(Braukeller, [37.69728, -2.6552067], -1.9004909);
     w.nach_dem_laden();
@@ -231,6 +232,7 @@ fn an_der_hausecke_haengt_keiner_fest() {
 #[test]
 fn aus_dem_neuen_haus_findet_jeder_hinaus() {
     let mut w = Welt::neu(1);
+    w.baut = true;
     w.zeit = 0.4 * crate::TAG as f64;
     let id = w.leute.iter().find(|m| m.id != 0 && m.wer == Wer::Mann).unwrap().id;
     w.leute.retain(|m| m.id == 0 || m.id == id);
@@ -465,6 +467,7 @@ fn die_karre_haelt_vor_dem_saegesockel() {
 #[test]
 fn am_stand_nur_kaufen_was_da_ist() {
     let mut w = Welt::neu(1);
+    w.baut = true;
     let id = w.stelle_hin(Marktplatz, [24., 12.], 0.);
     let mut m = w.leute.remove(0);
     let heim = w.heim(m.haushalt);
@@ -551,6 +554,7 @@ fn vergessenes_wird_geholt_auch_wenn_gebaut_wird() {
 /// Two people alone on the meadow, the rest behind their doors.
 fn zwei_auf_der_wiese(plan: [Plan; 2]) -> (Welt, [usize; 2]) {
     let mut w = Welt::neu(1);
+    w.baut = true;
     w.nach_dem_laden();
     w.zeit = 14. * 45.;
     let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].wer != Wer::Kind).take(2).collect();

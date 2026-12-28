@@ -695,6 +695,8 @@ mod tests {
     #[test]
     fn faellen_beim_hieb_an_der_huette_vorbei() {
         let mut w = Welt::neu(1);
+        // Nobody calls the steward away.
+        w.baut = true;
         w.leute.truncate(1);
         w.leute[0].ort = [25., 19.];
         let o = [25., 21.];
@@ -725,6 +727,8 @@ mod tests {
     #[test]
     fn ein_setzling_kommt_mit_dem_spaten_heraus() {
         let mut w = Welt::neu(1);
+        // Nobody calls the steward away.
+        w.baut = true;
         w.leute.truncate(1);
         w.leute[0].ort = [25., 19.];
         let i = w.land.baeume.len();

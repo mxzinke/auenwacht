@@ -12,6 +12,8 @@ const HUNGERT: [f32; 2] = [2.2, 3.5];
 const WINTERVORRAT: (f32, f32) = (0.6, 8.);
 /// Nights of firewood below which some is bought.
 const FEUER: f32 = 2.5;
+/// Loads of firewood for each household on one list in winter: then everybody wants some, and the wagons come through the snow half empty.
+const WINTERFUHRE: u32 = 1;
 /// So many loads beyond the notch lie about that they go for less than they are worth.
 const HAUFEN: u32 = 8;
 /// Iron on the pile for each smithy, salt for each salter.
@@ -105,7 +107,8 @@ impl Welt {
         }
         let feuer = self.feuer_reicht();
         if feuer < FEUER {
-            dorf[Brennholz as usize] = ((FEUER + 0.7 - feuer) * self.heizbedarf() * h as f32).ceil() as u32;
+            let fehlt = ((FEUER + 0.7 - feuer) * self.heizbedarf() * h as f32).ceil() as u32;
+            dorf[Brennholz as usize] = if self.jahreszeit() == 3 { fehlt.min(WINTERFUHRE * h) } else { fehlt };
         }
         if herbst {
             // So much for this wagon, and no second list while he stands here.

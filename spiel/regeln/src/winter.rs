@@ -6,7 +6,7 @@ use crate::{Ort, TAG, Welt, abstand};
 use serde::{Deserialize, Serialize};
 
 /// How much more the ovens want in the middle of such a winter, and how much harder it freezes.
-pub const OFEN: f32 = 1.4;
+pub const OFEN: f32 = 1.25;
 const FROST: f32 = 1.9;
 /// Hours a skein of geese needs across the valley, and when the next one follows.
 const ZUG: f32 = 0.85;
@@ -34,6 +34,27 @@ pub struct Winter {
     pub(crate) feuer: (Vec<Ort>, f64),
     #[serde(default)]
     pub(crate) rutsch: f64,
+    /// What the lord has ordered for the winter, see winterlage.rs.
+    #[serde(default)]
+    pub(crate) ordnung: crate::winterlage::Ordnung,
+    #[serde(default)]
+    pub(crate) lagen: Vec<crate::winterlage::Offen>,
+    #[serde(default)]
+    pub(crate) zuletzt: Vec<(crate::winterlage::Lage, u32)>,
+    #[serde(default)]
+    pub(crate) letzte: f64,
+    #[serde(default)]
+    pub(crate) waldruhe: f64,
+    /// How much of the snow is off the ways, and until when.
+    #[serde(default)]
+    pub(crate) geraeumt: (f32, f64),
+    #[serde(default)]
+    pub(crate) gestuetzt: Vec<u32>,
+    /// Until this day those who quarrelled keep to their own hearth.
+    #[serde(default)]
+    pub(crate) getrennt: u32,
+    #[serde(skip)]
+    pub(crate) tief: f32,
 }
 /// One in every three years, and never two in a row.
 pub fn faellig(saat: u64, jahr: u32) -> bool {
@@ -79,6 +100,15 @@ impl Welt {
     /// Once an hour.
     pub(crate) fn winter_stunde(&mut self, h: u32) {
         let (t, jahr) = (self.im_jahr(), self.jahr());
+        // In a hard winter every night, else only when it freezes hard.
+        if h == 3 && self.rang >= Rang::Hofdorf {
+            self.winter.faehrte = if t > WINTER && (self.strenger_winter() || self.himmel().kaelte(self.uhr()) > 1.25) { self.faehrte() } else { vec![] };
+            if !self.winter.faehrte.is_empty() && self.winter.gehoert != jahr + 1 {
+                self.winter.gehoert = jahr + 1;
+                let ort = self.winter.faehrte[self.winter.faehrte.len() / 2];
+                self.melde(Was::Woelfe, ort);
+            }
+        }
         if self.rang < Rang::Marktflecken {
             return;
         }
@@ -92,14 +122,6 @@ impl Welt {
         if t == HERBST && h == 8 && self.strenger_winter() {
             let ort = self.bauten[0].ort;
             self.melde(Was::Gaense, ort);
-        }
-        if h == 3 {
-            self.winter.faehrte = if self.strenger_winter() && t > WINTER { self.faehrte() } else { vec![] };
-            if !self.winter.faehrte.is_empty() && self.winter.gehoert != jahr + 1 {
-                self.winter.gehoert = jahr + 1;
-                let ort = self.winter.faehrte[self.winter.faehrte.len() / 2];
-                self.melde(Was::Woelfe, ort);
-            }
         }
     }
     /// Out of the wood, along the outermost house and away again. Nobody has seen who it was.

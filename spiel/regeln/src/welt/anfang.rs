@@ -447,6 +447,8 @@ impl Welt {
             id,
             name: name.into(),
             haus,
+            unter: None,
+            gespart: 0.,
             hunger: 0.,
             gegessen: 0,
             kalt: 0.,

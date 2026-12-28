@@ -81,6 +81,7 @@ fn wer_redet_schaut_jemanden_an() {
     let (mut redet, mut allein, mut zurueck) = (0u32, 0u32, 0u32);
     for saat in [3, 8] {
         let mut w = Welt::neu(saat);
+        w.ohne_vorfaelle = true;
         let ende = w.zeit + 5. * TAG as f64;
         while w.zeit < ende {
             for _ in 0..10 {

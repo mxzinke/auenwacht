@@ -762,6 +762,12 @@ impl Spiel {
                 setze(p, "grund", "lehrling", 30.);
             }
         }
+        // What the winter asks stands where it happens.
+        for o in self.welt.winterlagen().iter().filter(|o| o.wahl.is_none()) {
+            let hoch = if o.haus.is_some() { 5.2 } else { 2.6 };
+            let (_, (ordner, name)) = texte::winterkopf(o.lage);
+            setze(Vector3::new(o.ort[0], self.welt.land.y(o.ort) + hoch, o.ort[1]), ordner, name, 42.);
+        }
         // Nobody looks after him, and he gets ideas.
         if let Some(b) = self.welt.vieh.bulle.as_ref().filter(|b| b.lage != regeln::bulle::Lage::Los && self.welt.haende(b.weide) == 0) {
             let o = b.gang.ort;

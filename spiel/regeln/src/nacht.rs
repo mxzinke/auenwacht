@@ -75,7 +75,7 @@ impl Nacht {
                     Taverne | Gaestehaus => 11.,
                     Wachturm => 10.,
                     Tor => 8.,
-                    Wohnhaus if w.haushalte.iter().any(|h| h.haus == Some(b.id)) => 5. + (b.saat % 5) as f32 * 0.5,
+                    Wohnhaus if w.haushalte.iter().any(|h| w.heim(h.id) == b.id) => 5. + (b.saat % 5) as f32 * 0.5,
                     _ => return None,
                 };
                 Some((if b.art == Tor { b.ort } else { b.tuer() }, radius))
