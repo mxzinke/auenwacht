@@ -57,12 +57,13 @@ void fragment() {
     if (stark>.02) {
         vec2 v=COLOR.rg-.5;
         v/=max(length(v),.001);
-        vec2 s=vec2(dot(p,v),dot(p,vec2(-v.y,v.x)));
+        // A bend changes the drift, never the origin of the texture. Otherwise distant fords stretch into stripes.
         float lauf=t*.22;
-        vec2 lage=s*vec2(.11,.23);
-        vec4 r=mix(texture(wellen,lage-vec2(fract(lauf)*.72*(.6+stark),0.)),texture(wellen,lage+.37-vec2(fract(lauf+.5)*.72*(.6+stark),0.)),abs(2.*fract(lauf)-1.));
-        vec2 q=(r.rg-.5)*vec2(.7,1.3);
-        hang=mix(hang,(v*q.x+vec2(-v.y,v.x)*q.y)*1.15,.62*min(stark*1.6,1.));
+        vec2 lage=p*.18;
+        vec2 weg=v*(1.18*(.6+stark));
+        vec4 r=mix(texture(wellen,lage-fract(lauf)*weg),texture(wellen,lage+.37-fract(lauf+.5)*weg),abs(2.*fract(lauf)-1.));
+        vec2 q=r.rg-.5;
+        hang=mix(hang,(q-.46*v*dot(q,v))*1.49,.62*min(stark*1.6,1.));
         strich=smoothstep(.60,.78,r.b)*stark;
         // Over the gravel of a ford it breaks: long torn threads that run with it.
         gischt=.85*smoothstep(.52,.72,.66*r.b+.30*b.b+.22*(fleck.g-.5))*smoothstep(.20,.55,stark)*(1.-smoothstep(.12,.42,tiefe));
