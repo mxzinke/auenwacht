@@ -90,8 +90,8 @@ fn bepflanzt(w: &mut Werk, p: V, breite: f32, laden: Option<V>) {
     // Fir instead, once nothing blooms any more, and a few berries in it.
     for j in 0..7 {
         let x = (breite - 0.18) * (j as f32 / 6. - 0.5);
-        let a = p + V(x, 0.06, w.los.zw(-0.06, 0.04));
-        let b = a + V(w.los.zw(-0.09, 0.09), w.los.zw(0.03, 0.13), w.los.zw(0.11, 0.17));
+        let a = p + V(x, 0.09, w.los.zw(-0.06, 0.02));
+        let b = a + V(w.los.zw(-0.09, 0.09), w.los.zw(0.08, 0.15), w.los.zw(0.1, 0.15));
         let gruen = V(0.05, 0.155, 0.06) * w.los.zw(0.75, 1.4);
         w.topf(j, Teil::Reisig, a, |w| {
             w.blaetter(a, b, gruen, 0.1, 0.24, Seite::Vorn);
