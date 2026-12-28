@@ -189,6 +189,21 @@ mod probe {
             assert_eq!(m.tote.iter().sum::<u32>() + m.weg, 0, "Saat {saat}: Tote {:?}, weggezogen {}", m.tote, m.weg);
         }
     }
+    /// Whoever follows him breaks his own stone within the first hour.
+    #[test]
+    fn in_der_ersten_stunde_gibt_es_stein() {
+        platzsuche::sofort(true);
+        let mut w = Welt::gegruendet(0, &regeln::gruendung::Aufbruch::vorschlag(0));
+        w.kenner = true;
+        let (start, mut stein) = (w.zeit, None::<f64>);
+        tage(&mut w, 4, false, 15., &mut |_| (), &mut |w| {
+            if w.geschichte.gemacht[Ware::Stein as usize] > 0 {
+                stein.get_or_insert(w.her(start) / 60.);
+            }
+        });
+        println!("erster Stein nach {stein:.0?} min");
+        assert!(stein.is_some_and(|m| m < 60.), "erster Stein nach {stein:?} min");
+    }
     /// The same from the camp on: whoever only listens has a roof for everybody and a castle, and nobody dies of it.
     #[test]
     fn wer_dem_vogt_folgt_baut_aus_dem_lager_eine_burg() {

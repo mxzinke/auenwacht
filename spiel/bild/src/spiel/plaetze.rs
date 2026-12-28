@@ -70,16 +70,17 @@ pub(crate) fn passend(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
     let [breit, tief] = a.plan().mass;
     let halb = breit.max(tief) / 2.;
     let mut gut: Vec<(Ort, f32)> = vec![];
-    for streng in [2, 1, 0] {
+    // By the road, then without a tree to fell, then out of the main street, then anywhere.
+    for streng in [3, 2, 1, 0] {
         for &p in &orte {
             if gut.iter().any(|g| abstand(g.0, p) < 9. + halb) {
                 continue;
             }
-            if streng > 0 && (anbau.iter().any(|&x| abstand(x, p) < 2.5 + halb) || welt.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 1.6 + halb)) {
+            if streng > 1 && (anbau.iter().any(|&x| abstand(x, p) < 2.5 + halb) || welt.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < 1.6 + halb)) {
                 continue;
             }
             let (d, weit) = zur_strasse(welt, p);
-            if (streng < 2 || weit < 6. + halb) && welt.pruefe(a, p, d).is_ok() {
+            if (streng < 3 || weit < 6. + halb) && welt.pruefe(a, p, d).is_ok() && (streng < 1 || !welt.auf_dem_hauptweg(a, p, d)) {
                 gut.push((p, d));
                 if gut.len() == 3 {
                     return gut;
@@ -94,6 +95,10 @@ pub(crate) fn passend(welt: &Welt, a: Art) -> Vec<(Ort, f32)> {
 }
 /// `immer`: also where nothing asks for another one.
 fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
+    let gut = gute(welt, a, immer, &|p, d| !welt.auf_dem_hauptweg(a, p, d));
+    if gut.is_empty() { gute(welt, a, immer, &|_, _| true) } else { gut }
+}
+fn gute(welt: &Welt, a: Art, immer: bool, frei: &dyn Fn(Ort, f32) -> bool) -> Vec<(Ort, f32)> {
     // A store belongs beside whoever drowns in goods.
     if let (Art::Lager, Some(b)) = (a, rat::ueberlauf(welt)) {
         let mut gut: Vec<(Ort, f32)> = vec![];
@@ -101,7 +106,7 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
             let (w, l) = (k as f32 * 2.399, 7. + (k as f32).sqrt() * 1.1);
             let p = [b.ort[0] + l * w.sin(), b.ort[1] + l * w.cos()];
             let d = blickrichtung(welt, p);
-            if gut.len() < 3 && gut.iter().all(|g| abstand(g.0, p) > 9.) && welt.pruefe(a, p, d).is_ok() {
+            if gut.len() < 3 && gut.iter().all(|g| abstand(g.0, p) > 9.) && welt.pruefe(a, p, d).is_ok() && frei(p, d) {
                 gut.push((p, d));
             }
         }
@@ -158,7 +163,7 @@ fn gute_plaetze(welt: &Welt, a: Art, immer: bool) -> Vec<(Ort, f32)> {
             continue;
         }
         let d = blickrichtung(welt, p);
-        if welt.pruefe(a, p, d).is_ok() && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
+        if welt.pruefe(a, p, d).is_ok() && frei(p, d) && (!fels || if da(a) { alle.iter().any(|&x| welt.taugt(a, p, d, x)) } else { welt.taugt(a, p, d, folgt) }) {
             // Rather a hut with room for two than none at all.
             versuche += 1;
             if (matches!(a, Art::Forsthuette | Art::Muehle | Art::Handwerkerhaus) && versuche < 80 || a == Art::Bauernhof) && !welt.traegt_alle(a, p, d, &alle) {
@@ -185,7 +190,7 @@ pub(crate) fn felder(welt: &Welt) -> Vec<(Ort, f32)> {
         for k in 0..240 {
             let (r, w) = (8. + (k as f32 / 240.).sqrt() * 28., k as f32 * 2.399);
             let o = [b.ort[0] + r * w.sin(), b.ort[1] + r * w.cos()];
-            if welt.pruefe(Art::Acker, o, b.dreh).is_ok() {
+            if welt.pruefe(Art::Acker, o, b.dreh).is_ok() && !welt.auf_dem_hauptweg(Art::Acker, o, b.dreh) {
                 // A long way costs a few sheaves too.
                 alle.push((welt.garben(o) - r * 0.08, o, b.dreh));
             }
