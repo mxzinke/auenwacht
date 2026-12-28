@@ -112,7 +112,11 @@ pub enum Befehl {
     Hilf(u32),
     /// Lights the fire of the camp.
     Anzuenden,
-    /// One lesson of the steward is over, or all of them.
+    /// No feuds in this valley, said when the first letter hangs there.
+    Frieden,
+    /// The one house goes to this family, see stunde.rs.
+    Vergib(u32),
+    /// One lesson is over, or all of them.
     Lehre {
         alle: bool,
     },
@@ -204,6 +208,11 @@ impl Welt {
             Befehl::Burg => return self.burg_ausbauen(),
             Befehl::Anzuenden => {
                 if !self.anzuenden() {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Vergib(h) => {
+                if !self.vergib(h) {
                     return Err(Nein::Gesperrt);
                 }
             }
@@ -355,6 +364,11 @@ impl Welt {
             Befehl::Fehde(a) => {
                 if !self.fehde_antwort(a) {
                     return Err(if a == crate::fehde::Antwort::Suehne { Nein::Taler } else { Nein::Gesperrt });
+                }
+            }
+            Befehl::Frieden => {
+                if !self.in_frieden() {
+                    return Err(Nein::Gesperrt);
                 }
             }
             Befehl::Kirchweih => {

@@ -24,7 +24,7 @@ pub const ALTE: &[Worte] = &[
     (1, 0, "{n} hat Münzen ausgegraben.", "Ich hab einen Topf voller Münzen gefunden. Wem gehört der jetzt?", "",
         "Alles in die Kasse|Den Fund teilen|Behalte die Münzen", "Von dem Geld aus dem Topf kommen {t} Taler in deine Kasse.|{n} behält das Geld und zählt zum dritten Mal nach.", "Vor lauter Aufregung hat {n} den Topf gleich wieder eingegraben."),
     (1, 1, "{n} hat Geld im Boden gefunden.", "Beim Graben hab ich Geld gefunden und erst noch gedacht, es hätte in meinem Knie geknackt!", "",
-        "Alles an die Burg|Jeder bekommt die Hälfte|Das Geld gehört dir", "Aus dem Fund gehen {t} Taler an die Burg.|{n} behält die Münzen und klopft jetzt überall auf den Boden.", "Das Geld liegt noch in der Erde, weil {n} das Geräusch für ein Knacken im Knie hielt."),
+        "Alles fürs ganze Dorf|Jeder bekommt die Hälfte|Das Geld gehört dir", "Aus dem Fund gehen {t} Taler in die Kasse.|{n} behält die Münzen und klopft jetzt überall auf den Boden.", "Das Geld liegt noch in der Erde, weil {n} das Geräusch für ein Knacken im Knie hielt."),
     (1, 2, "{n} hat einen Schatz gefunden.", "Wenn man hier Geld aus der Erde holt, möcht ich wissen, wer das gepflanzt hat!", "",
         "Den Schatz einziehen|Die Hälfte einziehen|Alles für dich", "Mit den ausgegrabenen Münzen hast du jetzt {t} Taler mehr.|{n} behält den Schatz und gießt jetzt das Loch.", "{n} hat den Schatz wieder vergraben und die Stelle fürs Frühjahr markiert."),
     // A bet. Ends: won, lost, a draw, none.
@@ -41,6 +41,9 @@ pub const ALTE: &[Worte] = &[
         "Ware mitgeben|Nichts abgeben", "Der Nachbar hat vor Freude geweint, als deine Hilfe ankam.|Der Bote fährt ohne Vorräte heim und zählt laut, was hier alles herumliegt.", "Der Bote will daheim erzählen, dass hier wohl keiner wohnt, weil er keine Antwort bekommen hat."),
     (3, 2, "Ein Bote vom Nachbarn braucht deine Hilfe.", "Mein Herr wettet um sein Pferd, dass Ihr uns {w} gebt. Ich wär gern zurückgeritten.", "",
         "Dem Nachbarn helfen|Vorräte behalten", "Der Bote darf sein Pferd behalten und hat die Ware bekommen.|Ohne die erhofften Vorräte muss der Bote nun zu Fuß heim.", "Der Bote hat sich ohne Antwort auf den Heimweg gemacht."),
+    // The trader at the fire. Ends: traded, refused. What he gives stands on the answers.
+    (20, 0, "Ein fremder Händler wärmt sich am Feuer.", "Für {w} hätte ich zweierlei auf dem Karren. Eins davon könnt Ihr haben, sucht es Euch aus.", "",
+        "||Nicht tauschen", "Der Tausch ist gemacht, und der Händler fährt mit vollem Karren weiter.|Der Händler wärmt sich noch kurz die Hände und zieht dann weiter.", "Der Händler hat auf eine Antwort gewartet und ist schließlich weitergezogen. Vielleicht kommt er wieder."),
     // A wedding. Ends: today, tomorrow, married, quietly.
     (4, 0, "{n} wollen heiraten.", "{a} und ich würden so gern mit allen zusammen Hochzeit feiern. Dürfen wir?", "Ich war so aufgeregt, dass ich gleich Ja gesagt hab, noch bevor ich wusste, wozu!",
         "Mit Fest heiraten|Still heiraten", "Heute Abend heiraten {n}|Morgen Abend heiraten {n}|{n} haben geheiratet.|{n} haben ohne Fest geheiratet.", "{n} lassen sich mit der Hochzeit noch Zeit, weil {a} den Antrag noch üben will."),
@@ -76,7 +79,7 @@ pub const ALTE: &[Worte] = &[
     (7, 4, "{n} sucht nachts nach etwas Verlorenem.", "Wenn ich bloß noch wüsste, was ich verloren hab, es war doch so wichtig!", "",
         "Hilfe zur Suche schicken|Für heute aufhören", "{n} hat das Verlorene wiedergefunden und weiß jetzt auch wieder, wo es heimgeht.|{n} geht heim und hofft, dass es unterwegs wieder einfällt.", "Jetzt hat {n} auch noch die Geduld verloren."),
     // Strangers. Ends: stays, something special, goes.
-    (10, 0, "Ein Spielmann bittet am Tor um ein Bett.", "Darf ich Euch für ein Bett etwas vorspielen? Im letzten Dorf durfte ich schon nach zwei Takten bleiben.", "",
+    (10, 0, "Ein Spielmann bittet um ein Bett.", "Darf ich Euch für ein Bett etwas vorspielen? Im letzten Dorf durfte ich schon nach zwei Takten bleiben.", "",
         "Über Nacht aufnehmen|Weiterziehen lassen", "{n} darf über Nacht bleiben und spielt gleich ein Lied, bei dem sogar die Hunde mitsingen.||Zum Abschied spielt {n} noch ein Lied, obwohl schon alle eifrig winken.", "{n} zieht mit der Laute weiter zum nächsten Dorf."),
     (10, 1, "Ein Musiker sucht ein Nachtquartier.", "Darf ich für ein Bett ein Lied spielen? Dreißig meiner vierzig Lieder handeln von meinen Füßen.", "",
         "Ein Bett anbieten|Kein Quartier geben", "{n} darf über Nacht bleiben und endlich die Füße hochlegen.||Auf dem Weg zum nächsten Dorf dichtet {n} schon das einundvierzigste Lied.", "{n} hat im Stehen vier Strophen gedichtet und ist gegangen"),
@@ -95,7 +98,7 @@ pub const ALTE: &[Worte] = &[
     (13, 1, "Ein Pilger bittet um Unterkunft.", "Ich lauf seit zwei Jahren, habt Ihr ein Bett für mich? Meine Schuhe sind schon da.", "",
         "Den Pilger einladen|Ohne Quartier weiterschicken", "{n} bleibt bei uns und darf endlich die müden Füße ausruhen.|{n} bleibt und zeigt dir mit dem großen Zeh, wo der Fels liegt.|{n} zieht weiter, den eigenen Schuhen hinterher.", "Die Fußspuren riecht man noch lange, nachdem {n} weitergezogen ist."),
     (14, 0, "Ein Fremder fragt nach einem Bett und dem Lager.", "Habt Ihr ein Bett für mich und wo ist das Lager? Ich frag nur so.", "",
-        "Den Fremden einlassen|Am Tor abweisen", "{n} bleibt über Nacht|Als der Fremde gehen musste, war sein Sack auffallend leer.|", "Seit Hans weg ist, fehlt auch der Löffel vom Tor."),
+        "Den Fremden aufnehmen|Den Fremden abweisen", "{n} bleibt über Nacht|Als der Fremde gehen musste, war sein Sack auffallend leer.|", "Seit Hans weg ist, fehlt auch der große Löffel."),
     (14, 1, "Ein Fremder erkundigt sich nach der Wache.", "Schläft die Wache hier fest? Ich frag für einen Freund.", "",
         "Ein Nachtlager geben|Fremden wegschicken", "Hans darf über Nacht bleiben, sein Freund muss draußen warten.|Als Hans geht, kommt noch jemand hinter dem Busch hervor.|", "Kaum zieht Hans weiter, läuft ihm der Busch hinterher."),
     // A fire. Ends: long, short.
@@ -396,7 +399,7 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     ("{n} fragt, wie viel Holz wir verheizen sollen.", "Wie stark sollen wir die nächsten zwei Tage heizen? Bei drei Scheiten zähl ich meine Zehen.", "Beim Zählen meiner Zehen bin ich bloß bis neun gekommen!",
         "Kräftig heizen|Holz sparen", "{n} freut sich auf eine warme Stube. Zwei Tage lang verheizen wir die Hälfte mehr Holz.|Zwei Tage sparen wir 40 Prozent Brennholz und {a} rückt schon näher an die Nachbarn heran.", "{n} heizt vorerst weiter wie bisher."),
     // 74 Somebody has thawed at the gate.
-    ("{n} friert am Tor", "Ich friere, habt Ihr ein Bett für mich? Ich wär eigentlich auf dem Weg nach Süden.", "",
+    ("{n} friert in der Kälte", "Ich friere, habt Ihr ein Bett für mich? Ich wär eigentlich auf dem Weg nach Süden.", "",
         "Dauerhaft aufnehmen|Für eine Nacht aufnehmen", "{n} zieht zu uns und freut sich über die erste warme Mahlzeit im Dorf.|{n} bekommt für eine Nacht ein Bett und was zu essen. Fast wär’s ein Nickerchen in der Suppe geworden.", "{n} zieht ohne Quartier weiter nach Norden. Eigentlich sollte es nach Süden gehen."),
     // 75 The ice holds.
     ("{n} fragt, ob wir lieber angeln oder übers Eis rutschen wollen.", "Mit Feuer am Ufer beißen sie schneller. Oder soll das Dorf zwei Tage lang auf dem Eis rutschen?", "",
@@ -422,7 +425,7 @@ pub const SZENEN: &[[(&str, &str, &str); 2]] = &[
     [("{n} zählt fremden Kohl", "Wie kriegen die bloß elf Kohlköpfe hin, wenn bei uns immer nur neun wachsen?", ""),
      ("Da kniet {n} beim Nachbarn im Kohl", "Wenn ich riech, womit die ihren Kohl gießen, bleib ich lieber bei Wasser.", "")],
     [("{n} übt heimlich tanzen", "Wie soll ich denn die Drehung hinkriegen, wenn mir dauernd das Huhn vor die Füße läuft?", ""),
-     ("Vor der Burg tanzt einer allein", "Ich will beim nächsten Fest endlich mal tanzen können, ohne dass jemand nach dem Bader ruft.", "")],
+     ("Da tanzt einer ganz allein", "Ich will beim nächsten Fest endlich mal tanzen können, ohne dass jemand nach dem Bader ruft.", "")],
     [("Die Wache hat einen Igel gestellt.", "Bleib doch mal stehen und sag mir deinen Namen, du kleiner Stachelkerl!", ""),
      ("Die Wache verhört einen Igel", "Jetzt rollt er sich auch noch ein, dabei hab ich bloß gefragt, was er hier macht!", "")],
     [("{n} zeigt {a} den Mond", "Siehst du den großen gelben Mond da oben? Den hab ich ganz allein gefunden!", "Dann leg ihn bitte wieder zurück, wir müssen jetzt ins Bett."),
@@ -530,7 +533,7 @@ pub fn sagt(was: Sache, fassung: u8, namen: &str, zweiter: bool) -> String {
         _ if mal == 0 || text.is_empty() => text,
         _ if zweiter => format!("Wie letztes Mal: {text}"),
         Sache::Nickerchen | Sache::Schlafwandler => format!("{IM_SCHLAF} {text}"),
-        Sache::Nachbar | Sache::Fremder(_) => format!("{} {text}", FREMDER[los % FREMDER.len()]),
+        Sache::Nachbar | Sache::Tausch | Sache::Fremder(_) => format!("{} {text}", FREMDER[los % FREMDER.len()]),
         _ => format!("{} {text}", KENNT_MAN[los % KENNT_MAN.len()]),
     }
 }
@@ -542,7 +545,7 @@ fn ende(was: Sache, namen: &str, wie: i32) -> (usize, i32) {
     match was {
         Sache::Verlaufen => ((wie != 1) as usize, 0),
         Sache::Fremder(_) => ([2, 0, 1][wie.clamp(0, 2) as usize], 0),
-        Sache::Nachbar | Sache::Nachtsuche | Sache::Lagerfeuer => ((wie != 1) as usize, 0),
+        Sache::Nachbar | Sache::Tausch | Sache::Nachtsuche | Sache::Lagerfeuer => ((wie != 1) as usize, 0),
         Sache::Fund => ((wie == 0) as usize, wie),
         Sache::Wette if wie < 0 => (3, 0),
         Sache::Wette if namen.is_empty() => (2, 0),

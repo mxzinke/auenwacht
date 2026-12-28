@@ -201,6 +201,7 @@ impl Spiel {
             t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.auge = t.kamera.knoten.get_global_position();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
+            t.haeuser.burgturm(&self.welt);
             t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
             if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
                 t.natur.hochbauten(orte);

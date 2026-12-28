@@ -449,7 +449,7 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     }
     if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
         let r = Rat {
-            text: bittsteller(b),
+            text: bittsteller(welt, b),
             warum: crate::tafel::anliegen(b.was),
             was: ("knopf", "wunsch".into()),
             art: None,

@@ -337,7 +337,7 @@ impl Thema {
             T::Laune => "Laune",
             T::Zuzug => "Zuzug",
             T::Arbeit => "Wer arbeitet wo",
-            T::Bitten => "Bitten am Tor",
+            T::Bitten => "Bitten",
             T::Tag => "Ein Tag",
             T::Jahr => "Ein Jahr",
             T::Gebiete => "Gebiete",

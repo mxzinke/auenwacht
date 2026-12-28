@@ -107,6 +107,7 @@ impl Welt {
         for b in w.bauten.iter_mut().filter(|b| b.art == Weg && b.zug.is_empty()) {
             (b.zug, b.decke) = (vec![b.welt([-2., 0.]), b.welt([2., 0.])], crate::Decke::Pflaster);
         }
+        w.alte_lehren();
         if w.fassung == 0 {
             w.fassung = 1;
             w.alte_mauern();

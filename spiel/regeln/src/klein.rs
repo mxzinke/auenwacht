@@ -829,6 +829,7 @@ pub const KLEIN: &[Klein] = &[
     Klein {
         zeit: NACHTS,
         wo: Burg,
+        natur: &[Natur::Burgmauern],
         tun: [Frieren, Zeigen],
         antworten: &[
             a(&[Tu(Frieren, 6.), Tu(Lachen, 1.84)], &[Geh(Burg), Tu(Klopfen, 2.5), Tu(Staunen, 2.5), Aus], &[GUT]),

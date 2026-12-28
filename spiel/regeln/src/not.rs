@@ -979,7 +979,7 @@ impl Welt {
         for haus in leer {
             let Some(i) = (0..self.haushalte.len())
                 .filter(|&i| self.haushalte[i].haus.is_none() && !self.haushalte[i].koffer && !self.nur_kinder(self.haushalte[i].id))
-                .min_by_key(|&i| (!wort.contains(&self.haushalte[i].id), self.haushalte[i].seit))
+                .min_by_key(|&i| (self.vergeben_an(haus) != Some(self.haushalte[i].id), !wort.contains(&self.haushalte[i].id), self.haushalte[i].seit))
             else {
                 break;
             };

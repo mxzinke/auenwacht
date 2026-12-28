@@ -32,6 +32,8 @@ pub enum Sache {
     Wette,
     /// The lord next door has run out of something.
     Nachbar,
+    /// A stranger with a cart halts at the fire: our goods against one of two of his.
+    Tausch,
     Hochzeit,
     /// Asleep at work.
     Nickerchen,
@@ -68,7 +70,7 @@ impl Sache {
             Sache::Morgenplan => 6,
             Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Nachtwache | Sache::Fremder(Fremd::Spielmann) => 3,
             Sache::Fremder(_) | Sache::Hochzeit => 2,
-            Sache::Herold | Sache::Hahn | Sache::Klein(_) => 1,
+            Sache::Herold | Sache::Hahn | Sache::Tausch | Sache::Klein(_) => 1,
         }
     }
     pub fn nummer(self) -> u8 {
@@ -92,6 +94,8 @@ impl Sache {
             Sache::Raschelt => 34,
             Sache::Fruehauf => 35,
             Sache::Hahn => 36,
+            // Among the strangers.
+            Sache::Tausch => 20,
         }
     }
 }
@@ -239,7 +243,11 @@ impl Welt {
         [1.4, 0.9, 0.4].map(platz).into_iter().find(|&p| self.karte.frei(p) && self.karte.sieht(t, p)).unwrap_or(t)
     }
     /// A spot before the castle and the way one looks there, not under somebody's eaves.
+    /// While there is no castle it is a spot at the fire.
     pub(crate) fn vor_der_burg(&self, x: f32) -> (Ort, Ort) {
+        if let Some(p) = self.wartet_am_feuer((x > 0.) as usize) {
+            return p;
+        }
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let (mitte, hin) = (b.welt([0., l + 4.4]), b.welt([0., l + 14.]));
@@ -286,7 +294,7 @@ impl Welt {
             return;
         }
         match (v.was, v.stand) {
-            (Sache::Fremder(_) | Sache::Nachbar | Sache::Herold, Stand::Kommt) => {
+            (Sache::Fremder(_) | Sache::Nachbar | Sache::Tausch | Sache::Herold, Stand::Kommt) => {
                 // In the young village they call from afar: there is no crowd yet to call over.
                 let weit = if self.totenstill() {
                     90.
@@ -359,6 +367,11 @@ impl Welt {
                     self.geliefert();
                 } else if vorbei {
                     self.ende();
+                }
+            }
+            (Sache::Tausch, Stand::Laeuft) => {
+                if vorbei || v.ware.is_none_or(|(_, n)| v.gebracht >= n) {
+                    self.getauscht();
                 }
             }
             // Whoever was sent did not get there: it still has an end.
@@ -548,6 +561,7 @@ impl Welt {
             return;
         }
         let mut arten = self.geschichten(false);
+        arten.retain(|s| self.passt_in_die_stunde(*s));
         let kommt = |s: &Sache| matches!(s, Sache::Fremder(_) | Sache::Nachbar);
         if self.vorfall_sperre().is_some() {
             // Two minutes it takes from the edge of the map to the gate. With nothing to tell in the
@@ -572,6 +586,7 @@ impl Welt {
             let k = (0..arten.len()).min_by_key(|&k| (self.zu_still() && (kommt(&arten[k]) || matches!(arten[k], Sache::Hochzeit | Sache::Verlaufen)), rang(&arten[k]))).unwrap();
             let was = arten.swap_remove(k);
             if self.beginne(was) {
+                self.zufall_erzaehlt();
                 return;
             }
         }

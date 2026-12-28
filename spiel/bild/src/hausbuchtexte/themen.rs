@@ -155,7 +155,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             "Freie Hände? Ich hab zwei. Ich verrate nur keinem, wo.",
         ),
         T::Bitten => (
-            "Wer am Burgtor wartet, will etwas.",
+            "Wer am Burgtor oder am Lagerfeuer wartet, will etwas.",
             vec![
                 reihe("Dank", lohn(&[Anliegen::Dach, Anliegen::Wache, Anliegen::Fest, Anliegen::Tuch, Anliegen::Werkzeug, Anliegen::Weg, Anliegen::Holz, Anliegen::Essen, Anliegen::Bier])),
                 reihe("Zeit", vec![
@@ -258,7 +258,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             "Jeden Tag, solange es hell ist.",
             vec![
                 reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort("Händler")]),
-                reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er, am Burgtor")]),
+                reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er")]),
                 reihe("Dazwischen", vec![b(Art::Marktplatz), wort("eine eigene Bude, wenn Essen übrig ist")]),
                 reihe("Standgeld", vec![Bild(z("rang", "dorf"), (STANDGELD * Rang::Dorf as i32).to_string(), "Im Dorf"), Bild(z("rang", "marktflecken"), (STANDGELD * Rang::Marktflecken as i32).to_string(), "Im Marktflecken"), Bild(z("rang", "stadt"), (STANDGELD * Rang::Stadt as i32).to_string(), "In der Stadt"), wort("Taler von jedem Händler")]),
                 reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag"), Zeile, b(Art::Gaestehaus), wort("bis zum nächsten Abend")]),
@@ -361,7 +361,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
         T::Haendler(g) => {
             let bringt = g.bringt().iter().map(|&(x, n)| if n > 0 { w(x, format!("bis {n}")) } else { w(x, "auf Bestellung") }).collect();
             let mut reihen = vec![reihe("Bringt", bringt), reihe("Kauft", g.will().iter().map(|&x| w(x, "")).collect())];
-            reihen.push(reihe("Wann", if g == Gast::Kraemer { vec![b(Art::Burg), wort("ans Burgtor, solange es keinen Marktplatz gibt")] } else { vec![b(Art::Marktplatz), t(T::Markttag)] }));
+            reihen.push(reihe("Wann", if g == Gast::Kraemer { vec![b(Art::Burg), wort("solange es keinen Marktplatz gibt")] } else { vec![b(Art::Marktplatz), t(T::Markttag)] }));
             let text = match g {
                 Gast::Kraemer => "Er ist der Erste, der kommt. Er hat von allem etwas, aber wenig. Seine Preise schwanken nicht mit der Jahreszeit.".into(),
                 Gast::Salzfuhrmann => "Ohne ihn gibt es kein Salz und keinen Salzfisch. Er nimmt gern Kohle und Bier.".into(),

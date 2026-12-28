@@ -221,8 +221,9 @@ fn frisches_haelt_bis_zur_zweiten_nacht() {
     assert!(abends > 6 && burg(&w) < abends, "nach zwei Nächten noch {} von {abends}", burg(&w));
     w.bilanz().unwrap();
 }
+/// Whoever lets a wish lie has not broken his word: it is over, and nobody bears a grudge.
 #[test]
-fn schweigen_ist_auch_ein_nein() {
+fn schweigen_nimmt_niemand_uebel() {
     let mut w = Welt::neu(6);
     bis(&mut w, 1, 17.9, false);
     let m = w.dorf().next().unwrap().clone();
@@ -243,7 +244,7 @@ fn schweigen_ist_auch_ein_nein() {
     });
     bis(&mut w, 1, 18.05, false);
     assert!(w.bitten.iter().any(|b| b.id == 77777 && b.stand == Stand::Vorbei));
-    assert!(w.haushalt(m.haushalt).unwrap().abgewiesen > 0.9);
+    assert_eq!(w.haushalt(m.haushalt).unwrap().abgewiesen, 0.);
 }
 #[test]
 fn unsinn_wird_abgelehnt() {

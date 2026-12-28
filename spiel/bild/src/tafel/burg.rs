@@ -197,7 +197,7 @@ impl Werk {
                 bild("knopf", "ja"),
                 46.,
                 false,
-                "Du gibst ein Versprechen. Wenn du es brichst, protestiert die Familie an der Burg.",
+                "Du gibst ein Versprechen. Wenn du es brichst, beschwert sich die Familie vor allen Leuten.",
                 Wunsch::Tu(Befehl::Versprich(x.id)),
             ));
             z.add_child(&self.knopf(bild("knopf", "nein"), 46., false, "Du lehnst die Bitte ab. Das enttäuscht die Familie.", Wunsch::Tu(Befehl::Ablehnen(x.id))));

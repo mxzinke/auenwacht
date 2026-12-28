@@ -87,6 +87,18 @@ fn bittet_um(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
         ]),
     }
 }
+/// Why just this family should have the first house.
+pub fn hauswunsch(wer: u32) -> &'static str {
+    super::fassung(
+        wer as u64,
+        &[
+            "Dürfen wir in das neue Haus ziehen? Nachts ist es im Zelt noch bitterkalt.",
+            "Bekommen wir das erste Haus? Wir packen auch jeden Tag als Erste mit an.",
+            "Könnt Ihr uns das Haus geben? Unser Zelt hat schon zwei Löcher.",
+            "Wir würden so gern hier einziehen. Unser Bündel steht schon vor der Tür.",
+        ],
+    )
+}
 /// The slip that says somebody has a story.
 pub(super) fn anlass(s: Sache, nr: u8, n: &str) -> String {
     match s {
@@ -114,6 +126,7 @@ pub(super) fn ausgang(s: Sache, nr: u8, n: &str, k: i32) -> Option<(&'static str
         (Sache::Fremder(Fremd::Pilger), 2) => zeile("knopf", "schuerfer", t, false),
         (Sache::Morgenplan, 0..=2) => zeile("ware", ["stamm", "fisch", "bretter"][k as usize], t, false),
         (Sache::Nachtwache, 0..=2) => zeile("knopf", "wache", t, false),
+        (Sache::Tausch, _) => zeile("knopf", "markt", t, false),
         (Sache::Verlaufen | Sache::Wette | Sache::Schlafwandler | Sache::Nachtsuche | Sache::Nachbar, 0) => zeile("grund", "wortbruch", t, true),
         (Sache::Raschelt, ..0) => zeile("grund", "wortbruch", t, true),
         // It is told, and that was that.
@@ -206,6 +219,10 @@ pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String)> {
             let mut v: Vec<_> = welt.zettel().into_iter().enumerate().map(|(k, (w, _))| (k as u8, w.name().to_string())).collect();
             v.push(a(2));
             v
+        }
+        Sache::Tausch => {
+            let gegen = |k: u8| welt.tauschware(v, k).map(|(w, n)| (k, format!("Gegen {} tauschen", stueck(n as u32, w))));
+            [gegen(0), gegen(1), Some((2, "Nicht tauschen".into()))].into_iter().flatten().collect()
         }
         Sache::Klein(n) => (0..regeln::klein::KLEIN[n as usize].antworten.len() as u8).map(a).collect(),
         Sache::Fund | Sache::Wette | Sache::Hahn | Sache::Nickerchen | Sache::Morgenplan | Sache::Nachtwache | Sache::Zecher | Sache::Fruehauf => vec![a(0), a(1), a(2)],

@@ -233,7 +233,7 @@ impl Welt {
             Wo::Drueben => tuer(drueben()?)?,
             Wo::Beet => beet(m.haushalt)?,
             Wo::Beet2 => beet(drueben()?)?,
-            Wo::Burg => (self.vor_der_burg(-0.56).0, self.bauten[0].tuer()),
+            Wo::Burg => (self.vor_der_burg(-0.56).0, self.beim_herrn()),
             Wo::Brunnen => {
                 // In old villages somebody's garden may lie where it was.
                 if self.bauten.iter().any(|b| b.id != self.bauten[0].id && (b.drin(c, 0.5) || b.im_garten(c, 0.3))) {
@@ -582,7 +582,7 @@ impl Welt {
         self.danke_mensch(v.mensch, -0.06);
         let ort = self.wer(v.mensch).map_or(v.ort, |m| m.ort);
         let name = self.namen(v, None);
-        let fremd = matches!(v.was, Sache::Fremder(_) | Sache::Nachbar | Sache::Herold) || Welt::winterfrage(v.was) == Some(crate::klein::Frage::Quartier);
+        let fremd = matches!(v.was, Sache::Fremder(_) | Sache::Nachbar | Sache::Tausch | Sache::Herold) || Welt::winterfrage(v.was) == Some(crate::klein::Frage::Quartier);
         self.ausgang(v.was, name, STUMM as i32, ort);
         let heim = self.wer(v.mensch).map(|m| self.vor_der_tuer(m.haushalt));
         let mut p = vec![tu(if fremd { Haltung::Verbeugen } else { Haltung::Strecken }, if fremd { 2.4 } else { 3.7 })];

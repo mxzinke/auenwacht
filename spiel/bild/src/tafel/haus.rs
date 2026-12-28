@@ -255,6 +255,14 @@ impl Werk {
                 t.add_child(&k);
                 return Some(t);
             }
+            if let Some(f) = welt.hausfrage().filter(|f| f.haus == id) {
+                t.add_child(&self.vergabe(welt, &f.paar));
+            }
+            if let Some((ort, _)) = welt.burgturm().filter(|x| b.art == Art::Burg && x.1 >= 1.) {
+                let nach = welt.fremder_rauch().unwrap_or(ort);
+                t.add_child(&self.satz("Der hölzerne Turm steht schon. Von oben sieht man über das ganze Tal hinaus.", 17, 290.));
+                t.add_child(&self.wortknopf("Mit hinaufsehen", 260., Wunsch::Ausblick(ort, nach)));
+            }
             let z = self.zeile(14);
             self.baustoffe(&z, welt, b, 34.);
             t.add_child(&z);

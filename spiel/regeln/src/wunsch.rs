@@ -185,7 +185,8 @@ impl Haushalt {
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
         let voraus = |a: Art| a != Burg && REIHE[..self.rang.reicht()].contains(&a);
-        self.eingefuehrt(art) || self.kenner && voraus(if art.wehr() { Mauer } else { art })
+        let frueh = self.gruendung.is_some() && matches!(art, Lager | Weg);
+        frueh || self.eingefuehrt(art) || self.kenner && voraus(if art.wehr() { Mauer } else { art })
     }
     /// A house may be built from the first day on. Only when the boards are gone, what makes new ones is missing, one after the other.
     pub fn fehlt_zum_haus(&self) -> Option<Art> {
@@ -203,11 +204,13 @@ impl Welt {
         if art == Wohnhaus || crate::folgt::eltern(art).is_some_and(|h| self.eingefuehrt(h)) {
             return true;
         }
-        art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei || self.vorgebaut(art))
+        // Who begins with a cart chooses what to live on, and looks for stone when the time has come: nothing of that is locked.
+        let frei = self.gruendung.is_some() && matches!(art, Forsthuette | Uferhaus | Bauernhof | Acker | Berghuette);
+        frei || art != Burg && (REIHE[..=self.offen.min(REIHE.len() - 1)].contains(&art) || art == Mauer && self.wehr_frei || self.vorgebaut(art))
     }
     /// Built before anybody asked. Houses and a store stand from the first day on.
     fn vorgebaut(&self, art: Art) -> bool {
-        self.kenner && !matches!(art, Wohnhaus | Lager) && self.bauten.iter().any(|b| b.art == art)
+        (self.kenner || self.gruendung.is_some()) && !matches!(art, Wohnhaus | Lager) && self.bauten.iter().any(|b| b.art == art)
     }
     pub fn naechster_rang(&self) -> Option<Rang> {
         Rang::ALLE.get(self.rang as usize + 1).copied()
@@ -296,17 +299,18 @@ impl Welt {
         if h == 18 {
             for b in &mut self.bitten {
                 if b.stand == Stand::Offen && self.zeit - b.bis > 0.5 * TAG as f64 {
+                    // To say nothing is not to say no: they still lack it, but nobody holds it against the lord.
                     b.stand = Stand::Vorbei;
-                    // To say nothing is to say no.
-                    if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == b.haushalt) {
-                        h.abgewiesen = 1.;
-                    }
                 }
             }
         }
     }
     /// The next master comes when the last trade stands, or when patience runs out.
     fn naechstes_gewerk(&mut self) {
+        // In the first hour the village shows what there is to do, see einleitung.rs, and nobody stands at the gate for it besides.
+        if self.erste_stunde() {
+            return;
+        }
         let Some(k) = self.naechste_lehre() else { return };
         let wartet = self.her(self.geschichte.gewerk_seit);
         // One new thing at a time, and only a handful before the first market. Later a good while lies between two trades,
@@ -357,7 +361,7 @@ impl Welt {
         self.geschichte.gewerk_seit = self.zeit;
         let neu = self.meister_fuer(Mauer);
         self.meister.extend(neu);
-        let ort = self.bauten[0].tuer();
+        let ort = self.beim_herrn();
         self.melde(Was::Neu(Mauer), ort);
     }
     /// A house that is useless alone calls for its other half the moment it stands: a hut for an axe, a bank for a fisher.
@@ -384,7 +388,7 @@ impl Welt {
             self.offen = k;
         }
         self.geschichte.gewerk_seit = self.zeit;
-        let ort = self.bauten[0].tuer();
+        let ort = self.beim_herrn();
         let art = REIHE[self.offen];
         let neu = self.meister_fuer(art);
         self.meister.extend(neu);
@@ -423,7 +427,7 @@ impl Welt {
         let Some(k) = self.meister.iter().filter(|x| self.fragt_noch(x)).position(|x| x.mensch == m.id && self.zeit < x.bis - FRIST + AM_TOR) else { return false };
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
-        let ort = b.welt([3.6 + 1.5 * k as f32, l + 2.6]);
+        let ort = self.wartet_am_feuer(5 + k).map_or(b.welt([3.6 + 1.5 * k as f32, l + 2.6]), |p| p.0);
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }
@@ -434,15 +438,16 @@ impl Welt {
     fn warten(&mut self, p: &mut VecDeque<Tun>, winkt: f32) {
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
-        let (tor, dorf) = (b.welt([0., l]), b.welt([0.5, l + 9.]));
+        let (tor, dorf) = (self.feuerstelle().map_or(b.welt([0., l]), |f| f.ort), b.welt([0.5, l + 9.]));
         let winkt = self.zufall.zahl() < winkt;
         p.push_back(Tun::Schau(if winkt { dorf } else { tor }));
         p.push_back(Tun::Tu(if winkt { Haltung::Winken } else { Haltung::Stehen }, 6., Wirkung::Nichts));
     }
     pub fn fragt_am_tor(&self, m: &Mensch) -> bool {
         let b = &self.bauten[0];
+        let platz = self.feuerstelle().map_or(b.welt([0., b.art.plan().mass[1] / 2. + 2.6]), |f| f.ort);
         (self.bitten.iter().any(|b| b.stand == Stand::Offen && b.mensch == m.id) || self.meister.iter().any(|x| x.mensch == m.id && self.fragt_noch(x)))
-            && abstand(m.ort, b.welt([0., b.art.plan().mass[1] / 2. + 2.6])) < 7.5
+            && abstand(m.ort, platz) < 7.5
     }
     /// The house stands: whoever asked for it takes the first place in it.
     pub(crate) fn meister_einsetzen(&mut self, baut: &mut Mensch, id: u32, art: Art) {
@@ -510,6 +515,11 @@ impl Welt {
         }
     }
     fn anliegen(&mut self, hoechstens: usize) {
+        // In the first hour one at a time, and on the first day only in the evening: that is when they sit together.
+        let (erste, hoechstens) = (self.erste_stunde(), if self.erste_stunde() { 1 } else { hoechstens });
+        if erste && self.tag() == 0 && self.stunde() < 18. {
+            return;
+        }
         let kopf = self.einwohner();
         let gross = self.rang >= Rang::Marktflecken;
         let mut neu: Vec<(f32, u32, Anliegen)> = vec![];
@@ -575,7 +585,7 @@ impl Welt {
                 besorgt: false,
                 seit: self.zeit,
             });
-            let ort = self.bauten[0].tuer();
+            let ort = self.beim_herrn();
             self.melde(Was::Bitte(name), ort);
         }
         let zuviel = self.bitten.len().saturating_sub(if gross { 60 } else { 24 });
@@ -589,9 +599,12 @@ impl Welt {
         if let Some(x) = self.bitten.iter_mut().find(|x| x.id == id && x.stand == Stand::Offen) {
             let frist = x.was.frist(zimmermann);
             (x.stand, x.bis) = (if ja { Stand::Versprochen } else { Stand::Vorbei }, jetzt + frist * TAG as f64);
-            let haushalt = x.haushalt;
+            let (haushalt, dach) = (x.haushalt, x.was == Anliegen::Dach);
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt && !ja) {
                 h.abgewiesen = 1.;
+            }
+            if let Some((_, zelt)) = self.zelteingang(haushalt).filter(|_| ja && dach) {
+                self.merke_entschieden(crate::stunde::Tat::Wort, zelt);
             }
         }
     }
@@ -669,12 +682,12 @@ impl Welt {
         }
         self.launen();
     }
-    /// Whoever wants something waits at the gate of the castle.
+    /// Whoever wants something waits at the gate of the castle, before that at the fire.
     pub(crate) fn vor_dem_tor(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(i) = self.bitten.iter().filter(|b| b.stand == Stand::Offen).position(|b| b.mensch == m.id) else { return false };
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
-        let ort = b.welt([-1.8 + 1.8 * i as f32, l + 2.6]);
+        let ort = self.wartet_am_feuer(2 + i).map_or(b.welt([-1.8 + 1.8 * i as f32, l + 2.6]), |p| p.0);
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }

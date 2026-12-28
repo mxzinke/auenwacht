@@ -140,17 +140,17 @@ impl Spiel {
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
         }
-        // Every lesson he begins by himself.
-        let lehre = self.welt.lehre();
-        if lehre != self.gelehrt {
-            self.gelehrt = lehre;
-            if lehre.is_some() && !r.eilt {
-                t.tafel.vogt_sagt = Some((Spruch::Rat, 60.));
+        // The village teaches. Only what has lain there for minutes he remarks on, once, and is silent again.
+        let bemerkt = self.welt.wendelin_bemerkt();
+        if bemerkt != self.gelehrt {
+            self.gelehrt = bemerkt;
+            if bemerkt.is_some() && !r.eilt {
+                t.tafel.vogt_sagt = Some((Spruch::Rat, 20.));
             }
         }
         // One evening, one word about the place.
         let abend = self.welt.tag() + (self.welt.stunde() > 12.) as u32;
-        if !r.eilt && rat::nachts(&self.welt) && r.art.is_some() && self.nachtwort.is_none_or(|n| n < abend) && self.welt.vorfall_offen().is_none() {
+        if !r.eilt && !self.welt.wird_gelehrt() && rat::nachts(&self.welt) && r.art.is_some() && self.nachtwort.is_none_or(|n| n < abend) && self.welt.vorfall_offen().is_none() {
             self.nachtwort = Some(abend);
             t.tafel.vogt_sagt = Some((Spruch::Rat, 30.));
         }
@@ -182,14 +182,14 @@ impl Spiel {
                     t.ton.klick("tafelAuf", 0.37);
                     let a = texte::grundlage(&self.welt, *a);
                     self.auftrag = Some(a);
-                    if self.vogt {
+                    if self.vogt && !self.welt.wird_gelehrt() {
                         t.tafel.vogt_sagt = Some((Spruch::Neu(a), 45.));
                     }
                 }
                 Was::Vorfall(was, _) => {
                     use regeln::vorfall::Sache as S;
                     let (was, laut) = match was {
-                        S::Fremder(_) | S::Nachbar => ("dog", 0.4),
+                        S::Fremder(_) | S::Nachbar | S::Tausch => ("dog", 0.4),
                         S::Herold => ("rider", 0.5),
                         S::Fund => ("taler", 0.45),
                         S::Hochzeit | S::Wette | S::Lagerfeuer => ("hurray", 0.4),
@@ -321,6 +321,8 @@ impl Spiel {
                     let (n, schuld) = s.nein.as_ref().map_or((regeln::bauen::Nein::Belegt, None), |h| (h.nein, h.bau));
                     (texte::grundzeichen(n, a, art(schuld)), texte::kurz(n).to_string())
                 });
+                // What the village will live on: here it is about when, not only about how much.
+                let nein = nein.or_else(|| texte::erstes_essen(&self.welt, a).map(|t| (("grund", "satt".into()), t)));
                 let ernte = hand.filter(|h| a == Art::Acker && h.2).map(|h| self.welt.garben(h.0).round() as u16);
                 let haus = sagt.as_ref().and_then(|s| s.weg.as_ref()).and_then(|(id, z)| Some((art(Some(*id))?, regeln::strasse::laenge(z).round() as u32)));
                 if let Some((haus, weit)) = haus {
@@ -765,16 +767,49 @@ impl Spiel {
             setze(p, "gesicht", "bulle", 40.);
             setze(p + rechts * 0.8 + Vector3::new(0., 0.6, 0.), "lage", "keinehand", 24.);
         }
+        // What the village is about right now glows: a sign where it could stand, and over those who want an answer.
+        let gemeint = self.welt.gemeint();
+        let puls = 1. + 0.13 * (self.uhr * 3.2).sin() as f32;
+        let mut gluehen = vec![];
+        for g in gemeint.iter().filter(|g| g.mensch.is_none() && self.modus == Modus::Schau) {
+            use regeln::einleitung::Lehre;
+            let (bild, tu) = match (self.welt.lehre(), g.art) {
+                (Some(Lehre::Burgplatz), _) => (("bau", "burg".to_string()), Wunsch::Tu(Befehl::Burg)),
+                (_, Some(a)) => (("bau", tafel::schluessel(a.name())), Wunsch::Modus(Modus::Bau(a))),
+                (Some(Lehre::Turm), _) => (("knopf", "suche".to_string()), Wunsch::Ausblick(g.ort, self.welt.fremder_rauch().unwrap_or(g.ort))),
+                (Some(Lehre::Feuer), _) => (("grund", "warm".to_string()), Wunsch::Tu(Befehl::Anzuenden)),
+                _ => continue,
+            };
+            let hoch = if self.welt.lehre() == Some(Lehre::Turm) { 11. } else { 2.2 };
+            let p = Vector3::new(g.ort[0], self.welt.land.y(g.ort) + hoch, g.ort[1]);
+            gluehen.extend(setze(p, bild.0, &bild.1, 54. * puls).map(|(q, px)| (q, px, tu)));
+        }
+        // In the morning one sees what was decided the day before.
+        for (tat, o) in self.welt.gestern() {
+            use regeln::stunde::Tat;
+            let (ordner, name) = match tat {
+                Tat::Haus | Tat::Geholfen => ("grund", "dank"),
+                Tat::Zelt => ("grund", "warm"),
+                Tat::Wort => ("grund", "wort"),
+                Tat::Gestohlen => ("grund", "fehlt"),
+                Tat::Verjagt => ("grund", "sicher"),
+                Tat::Getauscht => ("knopf", "markt"),
+            };
+            setze(Vector3::new(o[0], self.welt.land.y(o) + 3.4, o[1]), ordner, name, 34.);
+        }
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();
-        let griffe = rat::griffe(&self.welt);
+        // One thing at a time: while a step of the first hour is open, no other sign asks for a click.
+        let griffe = if self.welt.lehre().is_some() { vec![] } else { rat::griffe(&self.welt) };
         for m in &self.welt.leute {
             let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
             let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
             let griff;
             let zeichen = if let Some(g) = &gewerk {
                 ("bau", g.as_str(), 46.)
-            } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
+            } else if self.welt.hausfrage().is_some_and(|f| f.paar.contains(&m.haushalt)) && self.welt.sprecher(m.haushalt) == Some(m.id) {
+                ("bau", "wohnhaus", 44.)
+            } else if (abend || self.welt.lagerplatz()) && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
                 ("knopf", "wunsch", 42.)
             } else if let Some(v) = self.welt.vorfall_offen().filter(|v| v.mensch == m.id) {
                 ("knopf", tafel::antwort::blase(v.was), 44.)
@@ -811,7 +846,8 @@ impl Spiel {
             let Some(mut p) = t.leute.ort(m.id) else { continue };
             p.y += if m.wer == regeln::leute::Wer::Kind { 1.5 } else { 2. };
             // The sign over somebody belongs to them, whatever house stands behind it.
-            blasen.extend(setze(p, zeichen.0, zeichen.1, zeichen.2).map(|(q, px)| (q, px, m.id)));
+            let px = zeichen.2 * if gemeint.iter().any(|g| g.mensch == Some(m.id)) { puls } else { 1. };
+            blasen.extend(setze(p, zeichen.0, zeichen.1, px).map(|(q, px)| (q, px, m.id)));
         }
         if self.modus == Modus::Zug {
             for o in self.entwurf.tore() {
@@ -883,7 +919,7 @@ impl Spiel {
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
-        self.blasen = blasen;
+        (self.blasen, self.gluehen) = (blasen, gluehen);
         t.tafel.warnen(&alarm.iter().map(|a| (a.1, a.3)).collect::<Vec<_>>());
         self.schild = alarm;
     }

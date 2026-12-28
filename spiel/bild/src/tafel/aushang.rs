@@ -261,7 +261,7 @@ impl Aushang {
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
             if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
-                && texte::meldung(m, welt.ortsname()).is_some()
+                && texte::meldung_hier(m, welt).is_some()
                 && !gelesen(welt, &m.was)
             {
                 self.nimm(m, nah);
@@ -448,7 +448,7 @@ impl Aushang {
                 if viele {
                     bis = Some((m, welt.meldungen.iter().position(|x| art(&x)).unwrap_or(i)));
                 }
-                if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| zusammen.unwrap_or(x.2))
+                if let Some(wort) = texte::meldung_hier(m, welt).map(|x| zusammen.unwrap_or(x.2))
                     && !da.iter().any(|x| x.1 == wort)
                 {
                     let mut zeile = kurz(&wort).to_string();
@@ -476,7 +476,7 @@ impl Aushang {
                         n => format!("Vor {n} Tagen"),
                     }));
                 }
-                let (ordner, name, _, schlimm) = texte::meldung(m, welt.ortsname())?;
+                let (ordner, name, _, schlimm) = texte::meldung_hier(m, welt)?;
                 // Many sales in one line show the coin, not the last ware.
                 let (ordner, name) = if wort.starts_with(texte::MARKT) { ("ware", "taler".to_string()) } else { (ordner, name) };
                 let mut z = w.zeile(8);
@@ -592,6 +592,10 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(da, |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
         Was::Fest | Was::Rang(_) | Was::Frei | Was::Reichstag | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
         Was::Fehde(..) => Wunsch::Nah(m.ort),
+        // In the camp whoever asks sits at the fire. The castle has a sheet with all of them.
+        Was::Bitte(n) if welt.lagerplatz() && offene(welt).count() == 1 => {
+            offene(welt).find(|b| b.name == *n).map_or(Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)), |b| Wunsch::Wahl(Wahl::Mensch(b.mensch)))
+        }
         Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
         Was::Verkauf(..) | Was::Geliefert(..) | Was::Standgeld(_) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
@@ -670,11 +674,11 @@ impl Werk {
     /// A question on the blue board, danger on the red one, news on parchment.
     fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>, klein: bool) -> Gd<Button> {
         let m = &z.was.last().unwrap().0;
-        let (ordner, name, mut wort, schlimm) = texte::meldung(m, welt.ortsname()).unwrap_or_default();
+        let (ordner, name, mut wort, schlimm) = texte::meldung_hier(m, welt).unwrap_or_default();
         let alle: Vec<&Was> = z.was.iter().map(|x| &x.0.was).collect();
         wort = texte::meldung_viele(&alle).unwrap_or(wort);
         if z.frage == Some(GATE) && wartende > 1 {
-            wort = format!("{wartende} warten am Burgtor");
+            wort = format!("{wartende} warten {}", if welt.lagerplatz() { "am Feuer" } else { "am Burgtor" });
         }
         let hell = z.rang >= Rang::Frage;
         // A new trade: the house with a plus, and who will work there.
@@ -760,7 +764,7 @@ impl Werk {
         let mut r = self.rahmen("leiste", 7.);
         let mut z = self.zeile(4);
         for (m, mal) in was.iter().rev() {
-            let Some((ordner, name, wort, schlimm)) = texte::meldung(m, welt.ortsname()) else { continue };
+            let Some((ordner, name, wort, schlimm)) = texte::meldung_hier(m, welt) else { continue };
             let zahl = match &m.was {
                 Was::Verkauf(_, _, t) => format!("+{t}"),
                 Was::Geliefert(_, n, _) | Was::Ernte(_, n) => format!("+{n}"),

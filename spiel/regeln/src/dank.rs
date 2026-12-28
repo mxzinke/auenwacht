@@ -109,6 +109,7 @@ impl Welt {
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let (ort, tor) = (b.welt([if dankt.is_some() { 1.2 } else { -4.6 }, l + if dankt.is_some() { 1.7 } else { 4.4 }]), b.welt([0., l]));
+        let (ort, tor) = self.wartet_am_feuer(if dankt.is_some() { 9 } else { 11 }).unwrap_or((ort, tor));
         if abstand(m.ort, ort) > 0.6 {
             p.push_back(Tun::Geh(ort));
         }
@@ -128,7 +129,7 @@ impl Welt {
         let (name, n, haushalt) = (b.name.clone(), b.lohn, b.haushalt);
         // Out of their own purse, and as much as is in it.
         let n = self.aus_dem_beutel(crate::kasse::Posten::Dank, haushalt, n);
-        let ort = self.bauten[0].tuer();
+        let ort = self.beim_herrn();
         self.melde(Was::Lohn(name, n), ort);
     }
     /// What this answer costs and brings as far as anybody can know. The second value says whether it is certain.
@@ -140,6 +141,7 @@ impl Welt {
         match (v.was, k) {
             (Sache::Fremder(_), 0) => sicher(&[Last(Ware::ESSEN.into_iter().find(|&w| self.bestand(w) > 0).unwrap_or(Brot), -1)]),
             (Sache::Nachbar, 0) => sicher(&[Last(w, -(n as i32)), Taler(crate::vorfall::gegenwert(w, n))]),
+            (Sache::Tausch, 0 | 1) => self.tauschware(v, k).map_or(vec![], |(g, m)| sicher(&[Last(w, -(n as i32)), Last(g, m as i32)])),
             (Sache::Hochzeit, 0) => sicher(&[Last(w, -(n as i32))]),
             (Sache::Herold, 0 | 2) => {
                 let t = self.herren.angebot.as_ref().map_or(0, |a| a.taler);

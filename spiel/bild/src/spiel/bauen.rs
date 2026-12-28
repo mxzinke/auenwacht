@@ -152,6 +152,12 @@ impl Spiel {
                 }
             }
             modus => {
+                // What glows is what one means to click on.
+                let hier = |g: &&(Vector2, f32, Wunsch)| (self.maus.x - g.0.x).abs() < g.1 * 0.6 && (-0.1 * g.1..1.1 * g.1).contains(&(g.0.y - self.maus.y));
+                if let Some(tu) = self.gluehen.iter().find(hier).filter(|_| modus == Modus::Schau).map(|g| g.2.clone()) {
+                    self.post.borrow_mut().push(tu);
+                    return;
+                }
                 let Some(t) = self.leihe() else { return };
                 let wahl = self.treffer(&t);
                 self.teile = t.zurueck();

@@ -49,7 +49,7 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::KeinTuch => "Löcher im Rock",
         Grund::Wort => "Du hast Wort gehalten",
         Grund::Wortbruch => "Du hast dein Wort gebrochen",
-        Grund::Abgewiesen => "Am Burgtor weggeschickt",
+        Grund::Abgewiesen => "Mit einer Bitte weggeschickt",
         Grund::Fest => "Es wurde gefeiert",
         Grund::Trauer => "Trauert",
         Grund::Angst => "Angst vor Räubern",
@@ -130,6 +130,21 @@ fn raubbilanz(tot: u16, fort: u16, am_tag: bool, (stueck, taler): (u16, i32)) ->
         (n, 0) => format!("{was}. Alle {n} Angreifer sind gefallen und uns fehlt nichts."),
         (n, f) => format!("{was}. Wir haben {n} tote und {f} geflohene Angreifer gezählt, uns fehlt nichts."),
     }
+}
+/// The same where it happens: as long as there is no castle there is no gate either, and whoever wants something waits at the fire.
+pub fn meldung_hier(m: &regeln::welt::Meldung, welt: &regeln::Welt) -> Option<(&'static str, String, String, bool)> {
+    let mut x = meldung(m, welt.ortsname())?;
+    if welt.lagerplatz() {
+        x.2 = x.2.replace("am Burgtor", "am Feuer");
+    }
+    // Who has no house yet does not move in: a tent goes up at the fire.
+    if let Was::Zuzug(n, k) = &m.was
+        && welt.lagerplatz()
+        && welt.haushalte.iter().rev().find(|h| h.name == *n).is_some_and(|h| h.haus.is_none())
+    {
+        x.2 = format!("Familie {n} ist da und schlägt am Feuer ihr Zelt auf. Das Dorf wächst um {k}.");
+    }
+    Some(x)
 }
 /// Picture, words, and whether it is bad news.
 pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, String, String, bool)> {
@@ -289,6 +304,7 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Schuerfer(n, true) => gut("knopf", "schuerfer", format!("Der Schürfer hat ein Vorkommen entdeckt. Dort gibt es {n}.")),
         Was::Versiegt(w) => schlecht("ware", &s(w.name()), format!("Die Ader für die Ware „{}“ ist erschöpft.", w.name())),
         Was::Schuerfer(n, _) => gut("knopf", "schuerfer", format!("Der Schürfer hat etwas anderes gefunden als erwartet. Es ist {n}.")),
+        Was::Turm => gut("bau", "burg", "Der erste Turm unserer Burg steht. Heute Abend wird gefeiert!".into()),
         Was::Fest => {
             let tag = (m.zeit / regeln::TAG as f64) as u32;
             let text = match festzeit(tag) {
@@ -383,7 +399,7 @@ pub fn meldung_viele(was: &[&Was]) -> Option<String> {
         Was::Koffer(_) => format!("{} wollen wegziehen.", wer("Familien")),
         Was::Bleibt(_) => format!("{} bleiben im Dorf.", wer("Familien")),
         Was::Wegzug(_) => format!("{} sind weggezogen.", wer("Familien")),
-        Was::Zuzug(..) => format!("{} ziehen ein.", wer("Familien")),
+        Was::Zuzug(..) => format!("{} sind angekommen.", wer("Familien")),
         Was::Tot(_, t) => format!(
             "{} sind {}.",
             wer("Leute"),
@@ -405,6 +421,39 @@ mod tests {
     }
     fn zeile(was: Was) -> String {
         meldung(&regeln::welt::Meldung { zeit: 0., was, ort: [0.; 2], nr: 0 }, "Auenwacht").unwrap().2
+    }
+    /// In the camp there is neither gate nor cellar, and whoever wants something waits at the fire. The first picture of all once said otherwise.
+    #[test]
+    fn im_lager_redet_keiner_vom_burgtor() {
+        let mut w = regeln::Welt::gegruendet(3, &regeln::gruendung::Aufbruch::vorschlag(3));
+        let fremd = |t: &str| ["Burg", "am Tor", "Am Tor", "vom Tor", "Keller", "Palas"].into_iter().find(|f| t.contains(f));
+        let bitte = meldung_hier(&regeln::welt::Meldung { zeit: 0., was: Was::Bitte("Wolfram".into()), ort: [0.; 2], nr: 0 }, &w).unwrap().2;
+        assert!(bitte.contains("am Feuer") && fremd(&bitte).is_none(), "{bitte}");
+        // Nobody moves in where there is no house.
+        w.familie_kommt(4);
+        let kommt = meldung_hier(w.meldungen.iter().rev().find(|m| matches!(m.was, Was::Zuzug(..))).unwrap(), &w).unwrap().2;
+        assert!(kommt.contains("Zelt") && !kommt.contains("zieht ein"), "{kommt}");
+        let mut alle = std::collections::BTreeMap::new();
+        for h in 0..24 * 16 {
+            w.zeit = (h as f64 + 0.5) * regeln::TAG as f64 / 24.;
+            for (s, f) in w.jetzt_erzaehlbar() {
+                if !matches!(s, regeln::vorfall::Sache::Klein(k) if regeln::klein::KLEIN[k as usize].stadt) {
+                    alle.insert((s.nummer(), f), s);
+                }
+            }
+        }
+        assert!(alle.len() > 60, "{}", alle.len());
+        for ((_, f), s) in alle {
+            let t = [
+                geschichten::zettel(s, f, "Gerda|Hannes"),
+                geschichten::sagt(s, f, "Gerda|Hannes", false),
+                geschichten::sagt(s, f, "Gerda|Hannes", true),
+                (0..3).map(|k| geschichten::antwort(s, f, "Gerda|Hannes", k)).collect(),
+                (-1..4).filter_map(|k| geschichten::ausgang(s, f, "Gerda|Hannes", k)).collect(),
+            ]
+            .join(" ");
+            assert_eq!(fremd(&t), None, "{s:?} {f}: {t}");
+        }
     }
     /// After a big battle the line once ran across the whole screen.
     #[test]

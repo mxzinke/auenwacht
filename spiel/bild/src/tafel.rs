@@ -194,6 +194,8 @@ pub enum Wunsch {
     Wo(Ware),
     /// Back to the castle.
     Burg,
+    /// Up the first tower, from here and out to there.
+    Ausblick(Ort, Ort),
     /// Flies over a known village and counts the pictures.
     /// The short one with everything in it, or the long run.
     Messen(bool),
@@ -997,7 +999,7 @@ impl Tafel {
                     crate::ablage().stempel(),
                 )
                     .hash(h),
-                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat), titel::kisten().map(|k| k as u8)).hash(h),
+                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat), titel::kisten().map(|k| k as u8), titel::aufbruch(0).friedlich).hash(h),
                 // Written once when it is opened, for the new name and the thalers go while the seal still dries on it.
                 Some(Blatt::Urkunde) => {}
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),

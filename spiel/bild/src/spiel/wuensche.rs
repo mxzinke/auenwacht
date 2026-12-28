@@ -499,6 +499,15 @@ impl Spiel {
                         t.kamera.heim(b.ort, b.dreh);
                     }
                 }
+                Wunsch::Ausblick(von, nach) => {
+                    (self.blatt, self.wahl, self.modus) = (None, Wahl::Nichts, Modus::Schau);
+                    if let Some(t) = &mut self.teile {
+                        t.kamera.ausblick(von, nach);
+                    }
+                    if self.welt.lehre() == Some(regeln::einleitung::Lehre::Turm) {
+                        let _ = self.welt.befehl(Befehl::Lehre { alle: false });
+                    }
+                }
                 Wunsch::Wo(w) => {
                     self.kette = Some((w, 14.));
                     let mut orte: Vec<_> = self.welt.bauten.iter().filter(|b| b.lager[w] > 0).map(|b| (b.lager[w], b.id)).collect();
@@ -646,9 +655,9 @@ impl Spiel {
                     }
                 }
                 Wunsch::Gelesen => {
-                    // Whoever has read a lesson has learned it. What there is to do stays until it is done.
+                    // Read is not done: the step stays, only he is silent. What asks for nothing is over with it.
                     use regeln::einleitung::Lehre;
-                    if self.welt.lehre().is_some_and(|l| !matches!(l, Lehre::Feuer | Lehre::Forst | Lehre::Haus)) {
+                    if matches!(self.welt.lehre(), Some(Lehre::Winter | Lehre::Steuer)) {
                         let _ = self.welt.befehl(Befehl::Lehre { alle: false });
                     }
                     if let Some(t) = &mut self.teile {

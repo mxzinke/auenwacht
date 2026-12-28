@@ -7,6 +7,8 @@ thread_local! {
     static TAUFE: std::cell::RefCell<std::collections::HashMap<u64, String>> = Default::default();
     /// Which two crates go on the cart.
     static KISTEN: std::cell::Cell<[Kiste; 2]> = const { std::cell::Cell::new([Kiste::Essen, Kiste::Bretter]) };
+    /// Without letters of feud. Stands on the neighbours as they are; the rules ask once more when the first letter would come.
+    static FRIEDLICH: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// On which card somebody is writing.
     static SCHREIBT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
 }
@@ -19,7 +21,7 @@ pub(super) fn kisten() -> [Kiste; 2] {
 }
 /// Who sets out for this valley, and with what.
 pub fn aufbruch(saat: u64) -> Aufbruch {
-    Aufbruch { kisten: kisten(), ..Aufbruch::vorschlag(saat) }
+    Aufbruch { kisten: kisten(), friedlich: FRIEDLICH.get(), ..Aufbruch::vorschlag(saat) }
 }
 impl Werk {
     /// A place to save to, written like the rows one loads from.
@@ -311,12 +313,24 @@ impl Werk {
             let drin = k.inhalt().iter().map(|(w, n)| format!("{n} {}", w.name())).collect::<Vec<_>>().join(", ");
             let b = self.knopf(ware(zeichen), 54., kisten().contains(&k), &format!("{wort}: {drin}"), Wunsch::Sag(String::new()));
             b.signals().pressed().connect(move || {
-                let mut a = Aufbruch { kisten: kisten(), gruppe: 0 };
+                let mut a = Aufbruch { kisten: kisten(), ..Aufbruch::vorschlag(0) };
                 a.lade(k);
                 KISTEN.set(a.kisten);
             });
             z.add_child(&b);
         }
+        // Small, and already set: nobody has to decide about this before there is a village.
+        let friedlich = FRIEDLICH.get();
+        let (zeichen, wort) = if friedlich {
+            ("ja", "Friedlich: Die Nachbarn handeln und heiraten, aber sie schicken keinen Fehdebrief. Klick hier für ein Spiel mit Gegnern.")
+        } else {
+            ("wache", "Mit Gegnern: Später kann ein Nachbar Streit suchen, im ersten halben Jahr nie. Klick hier für ein friedliches Spiel.")
+        };
+        z.add_child(&self.luft());
+        let b = self.knopf(bild("knopf", zeichen), 38., false, wort, Wunsch::Sag(String::new()));
+        b.signals().pressed().connect(move || FRIEDLICH.set(!friedlich));
+        z.add_child(&b);
+        z.add_child(&self.text(if friedlich { "Friedlich" } else { "Mit Gegnern" }, 17, false));
         z
     }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.

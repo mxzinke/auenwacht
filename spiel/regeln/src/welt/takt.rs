@@ -274,6 +274,7 @@ impl Welt {
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
+            self.stunde_sekunde();
             self.einleitung_sekunde();
             self.zelte_pruefen();
             if takt % 50 == 0 {

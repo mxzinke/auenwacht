@@ -568,6 +568,7 @@ impl Spiel {
                     "fund" => S::Fund,
                     "wette" => S::Wette,
                     "nachbar" => S::Nachbar,
+                    "tausch" => S::Tausch,
                     "hochzeit" => S::Hochzeit,
                     "nickerchen" => S::Nickerchen,
                     "schlafwandler" => S::Schlafwandler,

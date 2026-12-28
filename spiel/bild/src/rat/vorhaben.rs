@@ -1,8 +1,8 @@
 //! The large plans: rank, land, road, church, and what somebody asks for.
 use super::*;
 
-/// Somebody waits at the gate, and he has seen it all before.
-pub(super) fn bittsteller(b: &regeln::wunsch::Bitte) -> String {
+/// Somebody waits at the gate, or at the fire while there is none, and he has seen it all before.
+pub(super) fn bittsteller(welt: &Welt, b: &regeln::wunsch::Bitte) -> String {
     use regeln::wunsch::Anliegen::*;
     let was = match b.was {
         Dach => "ein Wohnhaus",
@@ -18,28 +18,29 @@ pub(super) fn bittsteller(b: &regeln::wunsch::Bitte) -> String {
     let worte: &[&str] = if b.mal > 0 {
         &[
             "{n} bittet noch einmal um {was}. Was darf ich denn diesmal ausrichten?",
-            "{n} wartet schon eine ganze Weile am Tor und möchte Euch noch einmal um {was} bitten.",
-            "{n} ist wieder am Tor, weil es noch immer um {was} geht. Habt Ihr kurz Zeit?",
+            "{n} wartet schon eine ganze Weile {wo} und möchte Euch noch einmal um {was} bitten.",
+            "{n} ist wieder {wo}, weil es noch immer um {was} geht. Habt Ihr kurz Zeit?",
             "{n} fragt noch mal nach, ob Ihr {was} zusagt. Was soll ich ausrichten?",
             "{n} bittet wieder um {was}. Könnt Ihr Euch die Bitte noch einmal anhören?",
         ]
     } else {
         &[
-            "{n} wartet am Tor und möchte Euch um {was} bitten. Habt Ihr einen Augenblick Zeit?",
+            "{n} wartet {wo} und möchte Euch um {was} bitten. Habt Ihr einen Augenblick Zeit?",
             "{n} hat sich extra fein gemacht, um Euch um {was} zu bitten.",
-            "{n} wartet am Tor und bittet um {was}. Soll ich Euch hinführen?",
+            "{n} wartet {wo} und bittet um {was}. Soll ich Euch hinführen?",
             "Hättet Ihr kurz Zeit für {n}? Es geht um {was}.",
-            "Am Tor hofft {n} auf ein gutes Wort von Euch, es geht um {was}.",
+            "{Wo} hofft {n} auf ein gutes Wort von Euch, es geht um {was}.",
             "{n} möchte lieber selbst mit Euch über {was} sprechen. Darf ich Euch die Bitte zeigen?",
             "Ich hab {n} versprochen, Euch gleich zu fragen, ob Ihr die Bitte um {was} erfüllen könnt.",
             "Hört Euch doch mal an, warum {n} so viel an der Bitte um {was} liegt.",
             "{n} bittet um {was} und würde gern wissen, wie Ihr Euch entscheidet.",
-            "{n} wartet am Tor und bittet um {was}. Was soll ich denn ausrichten?",
+            "{n} wartet {wo} und bittet um {was}. Was soll ich denn ausrichten?",
             "Ehe ich’s wieder vergesse, {n} wollte Euch um {was} bitten.",
-            "{n} wartet am Tor auf Eure Antwort, ob Ihr die Bitte um {was} erfüllen könnt.",
+            "{n} wartet {wo} auf Eure Antwort, ob Ihr die Bitte um {was} erfüllen könnt.",
         ]
     };
-    texte::fassung(b.id as u64, worte).replace("{n}", &b.name).replace("{was}", was)
+    let wo = if welt.lagerplatz() { "am Feuer" } else { "am Tor" };
+    texte::fassung(b.id as u64, worte).replace("{wo}", wo).replace("{Wo}", if welt.lagerplatz() { "Am Feuer" } else { "Am Tor" }).replace("{n}", &b.name).replace("{was}", was)
 }
 /// The main street, once there is a market to lead to and stone to spare: gravel first, paving when we can afford it.
 pub(super) fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {

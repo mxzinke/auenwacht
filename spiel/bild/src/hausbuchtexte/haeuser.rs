@@ -143,7 +143,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
     }
     let viertel = |x: f32| prozent(1. - x);
     let text = match a {
-        Burg => format!("Ab dem Hofdorf wird aus dem Lagerplatz die Burg. Familien ohne Haus schlafen dann in der Burghalle. Klick auf die Burg für Bitten, Vorhaben und Ausbau. Jede Stufe bringt {BURGKELLER} Lagerplätze. Bis zum Baubeginn kannst du den Ausbau absagen."),
+        Burg => format!("Sobald die erste Familie ein Dach hat, kannst du die Burg abstecken. Mit Holz steht bald ihr erster Turm, für die Mauern brauchst du Stein. Familien ohne Haus schlafen dann in der Burghalle. Klick auf die Burg für Bitten, Vorhaben und Ausbau. Jede Stufe bringt {BURGKELLER} Lagerplätze. Bis zum Baubeginn kannst du den Ausbau absagen."),
         Lager => "Hierhin kommt, was übrig ist, und hier holt jeder, was er braucht. Kurze Wege zählen: Bau das Lager neben die Werkstätten. Ist es übervoll, lockt das Diebe.".into(),
         Wohnhaus => "Jedes Haus nimmt eine Familie auf. Ein leeres Haus ist die Einladung für die nächste. Im Garten wächst Kohl, geerntet wird im Herbst.".into(),
         Forsthuette => format!("Allein tut sie nichts. Sie trägt bis zu {ANBAUTEN} Anbauten, und die machen die Arbeit. Bau sie an den Waldrand."),
@@ -168,7 +168,7 @@ pub(super) fn bau(a: Art) -> Eintrag {
         Taverne => "Der Wirt schenkt ab 17 Uhr aus, solange Bier da ist. Abends wird hier getuschelt: über Räuber, Diebe und Adern, die noch keiner kennt.".into(),
         Gaestekammer => "Händler schlafen hier und handeln am nächsten Tag noch bis Mittag. An Markttagen findet eine Familie mehr zu uns.".into(),
         Gaestehaus => "Reisende kommen am Nachmittag und zahlen am Morgen. Fürs Abendbrot holt der Wirt Brot, Fisch oder Bier, aber nur, wenn das Dorf genug davon hat. Auch der Baumeister auf Zeit schläft hier, und zwar umsonst.".into(),
-        Marktplatz => format!("Ohne ihn steht nur Pfiffig am Burgtor. Mit ihm kommen in vier Tagen etwa {} Händler, ab dem Marktflecken {}. Und erst mit ihm darfst du pflastern.", kommen(Rang::Dorf), kommen(Rang::Marktflecken)),
+        Marktplatz => format!("Ohne ihn kommt nur Pfiffig vorbei. Mit ihm kommen in vier Tagen etwa {} Händler, ab dem Marktflecken {}. Und erst mit ihm darfst du pflastern.", kommen(Rang::Dorf), kommen(Rang::Marktflecken)),
         Karrenschuppen => format!("Zwei Leute mit Karren. Jeder schafft {}-mal so viel wie einer zu Fuß, auf Pflaster dazu viel schneller.", fuhrlast(Ware::Bretter, false) / Ware::Bretter.last()),
         Keller => "Fisch und Brot verderben hier nie. Er steht am Lager oder an der Taverne.".into(),
         Vorposten => "Du setzt ihn in ein Gebiet neben deinem. Ist er fertig, gehört das Gebiet dir, ohne Taler. Wo Räuber lagern, geht das nicht.".into(),
