@@ -1,6 +1,6 @@
 # Was für die Alpha noch sitzen muss
 
-Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittags. Der Plan für Spielfluss, Karte und Gegner steht in [HERRSCHAFT.md](HERRSCHAFT.md).
+Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, abends. Wie das Spiel gedacht ist, steht in der [Spiellogik](SPIELLOGIK.md), dort auch die Reihenfolge der nächsten Schritte.
 
 **Die Alpha ist fertig, wenn** jemand Fremdes auf Mac oder Windows ohne Hilfe und ohne Absturz eine Stunde spielt und danach weiterspielen will.
 
@@ -11,7 +11,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
 - [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Ab dem fertigen Dorf ist das weitgehend erreicht, im frischen Lager gibt es noch Lücken. *In Arbeit*
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
-- [ ] **Alles hängt logisch zusammen.** Urteile machen beliebt oder unbeliebt, und davon hängen Steuern, Truppen, Arbeit und Zuzug ab. Auch kleine Streits bleiben, jeder mit Folge. Dazu kommen Vergehen der eigenen Leute, vom geklauten Käse bis zur Bande. Der Plan steht in der [Spiellogik](SPIELLOGIK.md). *In Arbeit*
+- [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Es fehlen Streits und Vergehen mit Folgen, vom geklauten Käse bis zur Bande, dazu Erlasse und die Wahl zwischen streng und gütig.
+- [ ] **Truppen lassen sich gut führen.** Auswahl, Linie, Haltung, Aufstellung und Rückzug gehen, alles ohne Tastatur. Es fehlen Mauern besetzen, Patrouille und Handgeld oder Zwang. *In Arbeit*
 - [ ] **Die ersten drei Minuten fesseln.** Bauen, entscheiden, handeln, ein Nachbar: Alles kommt einmal vor. Alle Gebäude sind von Anfang an zu sehen und kommen mit der Einwohnerzahl dazu.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
@@ -21,8 +22,6 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 
 ## Aussehen
 
-- [ ] **Alle 3D-Elemente einzeln geprüft.** 59 von 70 sind eingefügt. Der Rest kommt in einem kurzen Durchgang, nur sichtbare Fehler.
-- [ ] **Zeichen aus einem Guss.** Ein Malstil, klare Formen, jedes Bild mit nur einer Bedeutung. Regeln in [SPIELLOGIK.md](SPIELLOGIK.md), Abschnitt 10. *In Arbeit*
 - [ ] **Obere Leiste auf 13 Zoll bestätigt.** Sie ist dort jetzt etwa halb so hoch.
 - [ ] **Durchgang durch das Jahr.** Alles passt zu Jahreszeit, Tag und Wetter, auch Waren und Sprüche.
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
@@ -47,7 +46,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 ## Reihenfolge
 
 1. **Nächste Fassung:** alles, was oben *In Arbeit* ist, einmal selbst durchgespielt
-2. **Dann:** restliche Elemente, Jahr und Lücken, Abstimmung, Windows, Abnahme
+2. **Dann:** die weiteren Schritte aus der Spiellogik, je Schritt eine Fassung zum Spielen
+3. **Zum Schluss:** Jahr und Lücken, Abstimmung, Windows, Abnahme
 
 ## Nach der Alpha
 
