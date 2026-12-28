@@ -24,7 +24,7 @@ binden    | b1-tag26 | trocken; warte 12; bis jemand Binden 300; warte 60; nah n
 schippen  | hof      | uhr 3 11 1; trocken; schnee 1 0; warte 12; tu 35 Fegen 60 -5.5 22 60; warte 42; nah 35 5 50 .35
 hueten    | hof      | uhr 1 9 1; trocken; warte 12; lauf 70; warte 30; nah 35 8 40 .35
 dreschen  | winter   | warte 12; bis jemand Dreschen 400; warte 40; nah nochmal 6 200 .5
-nachlese  | b1-tag26 | trocken; warte 12; lauf 192; warte 40; nah 453 6 110 .5
+nachlese  | b1-tag26 | trocken; warte 12; lauf 186; warte 40; nah 453 6 110 .5
 scheren   | hof      | uhr 0 22 2; warte 2; lauf 200; bis jemand Scheren 400; warte 50; nah nochmal 4 60 .5
 ```
 
