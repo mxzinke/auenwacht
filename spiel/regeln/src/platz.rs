@@ -711,6 +711,34 @@ impl Welt {
             .filter(|x| x.2 > 0.12)
             .max_by(|a, b| a.2.total_cmp(&b.2))
     }
+    /// A tight turn can bring the wheel past the driver after he has taken his step.
+    /// Keep his feet clear without moving the lead point that the ox and his route follow.
+    pub fn neben_dem_wagen(&self, m: &Mensch, ort: Ort) -> Ort {
+        let Some(z) = m.zug.filter(|z| !m.lose && m.drin.is_none() && nah(ort, z[1], 3.2)) else { return ort };
+        // Past the front board the shafts still flank the ox. Leave sideways there.
+        let [o, w] = z;
+        let l = abstand(o, w).max(0.01);
+        let [s, c] = [0, 1].map(|i| (o[i] - w[i]) / l);
+        let [x, y] = [0, 1].map(|i| ort[i] - w[i]);
+        let vor = x * s + y * c;
+        if vor > 1.65 {
+            return ort;
+        }
+        let (n, d) = if vor > -1.5 {
+            let quer = x * c - y * s;
+            let seite = 1f32.copysign(quer);
+            ([c * seite, -s * seite], quer.abs() - 0.92)
+        } else {
+            am_zug(z, ort)[1]
+        };
+        if d >= 0.28 {
+            return ort;
+        }
+        let p = [0, 1].map(|k| ort[k] + n[k] * (0.28 - d));
+        // A wall or a tree may be next to that wheel. Go a little along the side.
+        let frei = |&q: &Ort| self.karte.tritt(ort, q) && !self.land.nass(q) && am_zug(z, q).iter().all(|x| x.1 > 0.23);
+        [0., 0.35, -0.35, 0.7, -0.7, 1.05, -1.05].into_iter().map(|t| [p[0] + n[1] * t, p[1] - n[0] * t]).find(frei).unwrap_or(ort)
+    }
     /// The ox follows on its rope, the wagon on its shaft. At his stall and at the inn the trader lets go.
     pub(crate) fn zuege_ziehen(&mut self, dt: f32) {
         for i in 0..self.leute.len() {
@@ -772,19 +800,6 @@ impl Welt {
                         w = entlang(w, [(o[0] - w[0]) / l, (o[1] - w[1]) / l], &[(0.3, 0.7), (-0.7, 0.9), (-1.6, 0.9)], &nah, weg / 2.);
                         let l = abstand(o, w).max(0.01);
                         w = [0, 1].map(|k| o[k] + (w[k] - o[k]) * DEICHSEL / l);
-                    }
-                }
-            }
-            // The body swings past the driver on a tight turn. Avoidance on foot only knew
-            // the old position, and deliberately leaves room for the ox to come closer.
-            if m.drin.is_none() && !m.lose && nah(m.ort, w, 3.2) {
-                let (n, d) = am_zug([o, w], m.ort)[1];
-                if d < 0.28 {
-                    let p = [0, 1].map(|k| m.ort[k] + n[k] * (0.28 - d));
-                    // A wall or a tree may be next to that wheel. Go a little along the side.
-                    let frei = |&q: &Ort| self.karte.tritt(m.ort, q) && !self.land.nass(q) && am_zug([o, w], q).iter().all(|x| x.1 > 0.23);
-                    if let Some(q) = [0., 0.35, -0.35, 0.7, -0.7, 1.05, -1.05].into_iter().map(|t| [p[0] + n[1] * t, p[1] - n[0] * t]).find(frei) {
-                        self.leute[i].ort = q;
                     }
                 }
             }
@@ -1308,8 +1323,16 @@ fn fuhrmann_bleibt_beim_wenden_neben_dem_wagen() {
         m.fuhre = Fuhre::Ochse;
         m.drin = None;
         m.zug = Some([ochse, achse]);
+        let weg = m.ort;
         w.zuege_ziehen(crate::SCHRITT);
         let m = &w.leute[0];
-        assert!(am_zug(zug(m), m.ort)[1].1 > 0.24);
+        assert_eq!(m.ort, weg);
+        let fuss = w.neben_dem_wagen(m, m.ort);
+        assert!(am_zug(zug(m), fuss)[1].1 > 0.24);
+        assert!(abstand(w.neben_dem_wagen(m, fuss), fuss) < 0.001);
+        let deichsel = [achse[0] + s * 0.8, achse[1] + c * 0.8];
+        let an_der_seite = w.neben_dem_wagen(m, deichsel);
+        assert!(abstand(an_der_seite, deichsel) > 1.1);
+        assert!(am_zug(zug(m), an_der_seite).iter().all(|x| x.1 > 0.23));
     }
 }
