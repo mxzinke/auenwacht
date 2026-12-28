@@ -21,7 +21,8 @@ fn pruefe(w: &Welt, saat: u64) {
         }
     }
     let nah = |p: Ort, r| gesehen.iter().any(|&f| abstand(l.ort(f), p) < r);
-    assert!(nah(PLATZ, 2.), "{saat}: Dorfplatz abgeschnitten");
+    // The well blocks every field within two metres. The track must reach its walkable rim.
+    assert!(nah(PLATZ, 3.), "{saat}: Dorfplatz abgeschnitten");
     assert!(nah(w.feuerstelle().unwrap().ort, 3.), "{saat}: Lager abgeschnitten");
     if l.orte.strassen.is_empty() {
         assert!(gesehen.iter().any(|&f| l.raster.zum_rand(l.ort(f)) < 1.), "{saat}: Weg endet vor dem Talrand");

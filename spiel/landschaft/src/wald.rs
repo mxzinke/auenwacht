@@ -1,3 +1,4 @@
+mod pass;
 use crate::{
     boden::wildnis,
     form::{FEST, HERBST, KAHL, LAND, WANDEL, WEIT, WEITAB, WEITER, baum, laub, wurzelfuss},
@@ -326,6 +327,9 @@ fn bergwald(eltern: &mut Gd<Node3D>, land: &Land, holz: &[Vec<Gd<ArrayMesh>>]) -
             let basis = Basis::from_axis_angle(Vector3::UP, z.zahl() * std::f32::consts::TAU) * Basis::from_scale(Vector3::splat(k));
             gruppen.entry((kachel.0, kachel.1, form)).or_default().push(Transform3D::new(basis, Vector3::new(x, hoehe - 0.1, v)));
         }
+    }
+    if let Some(p) = land.passausgang() {
+        pass::am_pass(land, p, &mut gruppen);
     }
     let mut alle = vec![];
     for ((_, _, form), orte) in gruppen {

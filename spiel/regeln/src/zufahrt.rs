@@ -75,6 +75,8 @@ impl Welt {
             }
         }
         self.land.zufahrt_eintreten();
+        // Leave room to pass the well whichever side the road and the camp are on.
+        self.niedertreten(PLATZ, 5.2, 0.9);
         if let Some(weg) = self.feuerstelle().and_then(|f| self.karte.suche(PLATZ, f.ort)) {
             for p in tritte(&weg) {
                 self.land.tritt(p, 0.7);
@@ -94,6 +96,11 @@ fn tritte(weg: &[Ort]) -> impl Iterator<Item = Ort> + '_ {
 }
 
 impl Land {
+    /// Last field of the road, where it passes under the trees beyond the valley.
+    pub fn passausgang(&self) -> Option<Ort> {
+        self.zufahrt.last().copied().filter(|&p| self.raster.klein() && self.raster.zum_rand(p) <= 1.)
+    }
+
     /// Firm earth like the other old roads. No free gravel, and paving is still an improvement.
     pub(crate) fn zufahrt_eintreten(&mut self) {
         for p in tritte(&self.zufahrt) {
