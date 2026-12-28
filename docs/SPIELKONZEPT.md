@@ -196,7 +196,7 @@ Je Dorf ist nie alles möglich. Was der Boden nicht hergibt, kommt vom Händler 
 
 ## Gebäude
 
-Wenige Grundhäuser haben je drei Plätze für Anbauten, wie in Siedler 7. An der Forsthütte hängen Holzfäller, Förster und Säger. So sieht man die Arbeit im Freien, und jeder Platz ist eine Entscheidung. Teuer sind nicht die Häuser, sondern die Bewegungen: Die 28 Bauten der ersten Version brauchen rund 20 Arbeitsabläufe in der Qualität aus Etappe 3.
+Wenige Grundhäuser haben je drei Plätze für Anbauten, wie in Siedler 7. An der Forsthütte hängen Holzfäller, Förster und Säger. So sieht man die Arbeit im Freien, und jeder Platz ist eine Entscheidung. Sie müssen nicht am Haus stehen: Weiter weg kostet nur Weg. Geht ihr Haus verloren, arbeiten ferne Werkstätten weiter und gehören zum nächsten, das Platz hat. Teuer sind nicht die Häuser, sondern die Bewegungen: Die 28 Bauten der ersten Version brauchen rund 20 Arbeitsabläufe in der Qualität aus Etappe 3.
 
 **Wir fangen mit acht Bauten an.** Jedes Paket ist für sich spielbar, und das nächste beginnt erst, wenn das vorige Spaß macht.
 

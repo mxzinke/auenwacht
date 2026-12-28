@@ -68,7 +68,7 @@ impl Lage {
                 l.decks.push((b.von, b.nach, breit));
             }
         }
-        l.gaerten = w.bauten.iter().filter(|b| b.art == Art::Wohnhaus).map(|b| (b.garten([0., 0.]), b.dreh)).collect();
+        l.gaerten = w.bauten.iter().filter(|b| b.hat_garten()).map(|b| (b.garten([0., 0.]), b.dreh)).collect();
         l
     }
 }

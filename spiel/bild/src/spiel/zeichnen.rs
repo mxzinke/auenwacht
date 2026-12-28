@@ -277,18 +277,20 @@ impl Spiel {
             _ if !frei || zieht => tafel::Hand::Leer,
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
-                let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
-                    if a.anbau() && self.plaetze.is_empty() && self.plaetze_fuer.1 != 0 {
-                        texte::kein_platz(&self.welt, a)
-                    } else {
-                        self.welt
-                            .pruefe(a, o, d)
-                            .err()
-                            .map_or("Hier passt es nicht".into(), |n| texte::zu_weit(a).filter(|_| n == regeln::bauen::Nein::ZuWeit).unwrap_or_else(|| texte::nein(n).into()))
-                    }
+                let hand = ort.map(|o| self.hand(a, o));
+                let sagt = hand.map(|h| self.auskunft(a, h));
+                let art = |id: Option<u32>| id.and_then(|id| self.welt.bau(id)).map(|b| b.art);
+                let nein = hand.zip(sagt.as_ref()).filter(|(h, _)| !h.2).map(|(_, s)| {
+                    let (n, schuld) = s.nein.as_ref().map_or((regeln::bauen::Nein::Belegt, None), |h| (h.nein, h.bau));
+                    (texte::grundzeichen(n, a, art(schuld)), texte::kurz(n).to_string())
                 });
-                let ernte = ort.filter(|_| a == Art::Acker && nein.is_none()).map(|o| self.welt.garben(self.hand(a, o).0).round() as u16);
-                tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)
+                let ernte = hand.filter(|h| a == Art::Acker && h.2).map(|h| self.welt.garben(h.0).round() as u16);
+                let haus = sagt.as_ref().and_then(|s| s.weg.as_ref()).and_then(|(id, z)| Some((art(Some(*id))?, regeln::strasse::laenge(z).round() as u32)));
+                if let Some((haus, weit)) = haus {
+                    tafel::Hand::Anbau(a.name(), self.preis(a, 1), haus, weit, ernte)
+                } else {
+                    tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)
+                }
             }
             _ if self.pinsel.len() > 1 => strecke::hand(&self.welt, &self.welt.freihand(&self.pinsel)),
             Modus::Reihe(Art::Weg) => match self.vorschau() {
@@ -309,7 +311,7 @@ impl Spiel {
                     for p in self.welt.reihe(a, &[l, [u.x, u.z]]) {
                         match self.welt.pruefe(a, p.0, p.1) {
                             Ok(_) => n += 1,
-                            Err(e) => nein = Some(texte::nein(e).to_string()),
+                            Err(e) => nein = Some((texte::grundzeichen(e, a, None), texte::kurz(e).to_string())),
                         }
                     }
                 }
@@ -412,11 +414,32 @@ impl Spiel {
                 if let Some(o) = self.gedrueckt.or(unter.filter(|_| frei)) {
                     let p = profil::teil("Zeichen Hand");
                     let (o, d, gut) = self.hand(a, o);
+                    let sagt = self.auskunft(a, (o, d, gut));
                     drop(p);
                     if gut {
                         t.zeichen.viereck(welt, o, d, mass, GRUEN);
                     } else {
-                        t.zeichen.sperre(welt, o, d, mass, ROT);
+                        // The plot in pale red, and strong only where it hurts.
+                        t.zeichen.sperre(welt, o, d, mass, Color { a: 0.4, ..ROT });
+                    }
+                    if let Some(h) = &sagt.nein {
+                        for p in &h.stellen {
+                            t.zeichen.matte(welt, &[[p[0] - 0.5, p[1]], [p[0] + 0.5, p[1]]], 1., ROT);
+                        }
+                        // One spot alone gets a ring, or nobody finds it.
+                        if let [p] = h.stellen[..] {
+                            t.zeichen.ring(welt, p, 1.1, 0.25, hell(ROT));
+                        }
+                        if let Some(b) = h.bau.and_then(|id| welt.bau(id)) {
+                            t.zeichen.umriss(welt, b, 0.4, ROT);
+                        }
+                    }
+                    // Whom it belongs to, and the way somebody would walk.
+                    if let Some((id, z)) = &sagt.weg {
+                        t.zeichen.band(welt, z, 0.3, hell(GOLD), false);
+                        if let Some(b) = welt.bau(*id) {
+                            t.zeichen.umriss(welt, b, 0.6, GOLD);
+                        }
                     }
                     if matches!(a, Art::Holzfaeller | Art::Foerster) {
                         t.zeichen.ring(welt, o, WEITE, 0.2, REVIER);

@@ -5,6 +5,10 @@ use crate::land::{Land, N};
 use crate::strasse::Decke;
 use crate::{Ort, Vorrat, Welt, abstand};
 
+/// Steeper than this under a house and its lowest corner would hang in the air (the plinth reaches 0.8 m down): then the ground is dug level.
+const KRUMM: f32 = 1.2;
+/// What the spades leave of it.
+const SANFT: f32 = 0.7;
 impl Welt {
     pub(crate) fn leer(&self, art: Art) -> Bau {
         Bau {
@@ -51,6 +55,8 @@ impl Welt {
             gespann: None,
             pflege: 0,
             kirche: None,
+            gartenlos: false,
+            am_hang: false,
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
@@ -110,20 +116,40 @@ impl Welt {
             b.hof_steht = ALLES;
         }
         let eben = fertig && (art.planiert() || art == Stadtkirche);
+        let hang = fertig && art.am_hang();
         if matches!(art, Holzfaeller | Foerster) {
             b.revier = self.waldrand(ort).unwrap_or(ort);
         }
         if art == Wohnhaus && !self.garten_passt(&b) {
             b.saat ^= 1;
+            b.gartenlos = !self.garten_passt(&b);
+            b.saat ^= b.gartenlos as u64;
         }
+        b.am_hang = art.am_hang() && self.gefaelle(&b) > KRUMM;
         b.dach = b.dachplan();
         self.bauten.push(b);
         if eben {
             self.ebne(id, 1.);
+        } else if hang && self.bauten.last().is_some_and(|b| b.am_hang) {
+            self.ebne_hang(id, 1.);
         }
         self.gelaende_neu = true;
         self.hof_geaendert();
         id
+    }
+    /// From the lowest to the highest point under a house, corners and edges.
+    pub fn gefaelle(&self, b: &Bau) -> f32 {
+        let [x, z] = b.mass().map(|m| m / 2.);
+        let h = (0..25).map(|k| self.land.y(b.welt([x * ((k % 5) as f32 / 2. - 1.), z * ((k / 5) as f32 / 2. - 1.)])));
+        let (tief, hoch) = h.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+        hoch - tief
+    }
+    /// A house on a slope gets a terrace, not a square: so much of the slope stays that its plinth hides it.
+    pub(crate) fn ebne_hang(&mut self, id: u32, teil: f32) {
+        let Some(g) = self.bau(id).map(|b| self.gefaelle(b)) else { return };
+        if g > SANFT {
+            self.ebne(id, teil * (1. - SANFT / g));
+        }
     }
     /// Spades level the ground of a square or a store: what is too high goes where it is too low.
     pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
@@ -132,19 +158,22 @@ impl Welt {
         let (mitte, m) = (b.ort, b.mass());
         let halb = N as f32 / 2.;
         let ecke = |k: usize| [(k % (N + 1)) as f32 - halb, (k / (N + 1)) as f32 - halb];
-        let platz: Vec<usize> = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).collect();
+        // What a neighbour's walls stand on stays as it is. A terrace takes the height from there.
+        let saum = if b.am_hang { 1.2 } else { 0.8 };
+        let steht = |k: usize| self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), saum));
+        let (fest, platz): (Vec<usize>, Vec<usize>) = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).partition(|&k| b.am_hang && steht(k));
         let h = platz.iter().map(|&k| self.land.hoehe[k]);
         let (tief, hoch, summe) = h.fold((f32::MAX, f32::MIN, 0.), |(t, o, s), y| (t.min(y), o.max(y), s + y));
         if platz.is_empty() || hoch - tief < 0.05 {
             return;
         }
-        let soll = (summe / platz.len() as f32).max(0.65);
+        let soll = if fest.is_empty() { summe / platz.len() as f32 } else { fest.iter().map(|&k| self.land.hoehe[k]).sum::<f32>() / fest.len() as f32 }.max(0.65);
         // A bank of four metres around it, but never under a neighbour's house.
         let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
             .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))
             // The brook beside it keeps its bed.
             .filter(|&k| !self.land.am_bach(ecke(k), 1.2))
-            .filter(|&k| !self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), 0.8)))
+            .filter(|&k| !steht(k))
             .map(|k| {
                 let weg = (0..5).position(|i| b.drin(ecke(k), 0.6 + (i + 1) as f32 * 0.8)).unwrap_or(5) as f32;
                 (k, 1. - (weg + 0.5) / 5.5)

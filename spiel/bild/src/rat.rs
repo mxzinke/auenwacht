@@ -623,7 +623,7 @@ mod proben {
         w.taler = 900;
         assert!(vorhaben(&w).is_none(), "nicht jede Woche");
     }
-    /// An oven that finds no wall at the mill leans on the house of the craftsmen. Nobody builds a second mill for it.
+    /// An oven that finds no wall at the mill stands further off, and when the mill has its three it belongs to the house of the craftsmen. Nobody builds a second mill for it.
     #[test]
     fn fuer_den_ofen_keine_zweite_muehle() {
         use Art::*;
@@ -635,8 +635,18 @@ mod proben {
         }
         w.stelle_hin(Muehle, gut[0].0, gut[0].1);
         w.offen += 1;
+        let muehle = w.bauten.last().unwrap().id;
         while let Some(&(ort, dreh)) = w.anbauplaetze(Backstube).first() {
             w.stelle_hin(Schmiede, ort, dreh);
+        }
+        // Beside it there is no wall left: then the oven stands a bit further off.
+        assert_eq!(schritt(&w, Backstube).unwrap().art, Some(Backstube));
+        assert!(orte(&w, Frage::An(Backstube)).unwrap().iter().all(|h| w.pruefe(Backstube, h.0, h.1) == Ok(Some(muehle))));
+        // With three of them the mill has enough.
+        for _ in 0..3 {
+            let (ort, dreh) = orte(&w, Frage::An(Backstube)).unwrap()[0];
+            let id = w.stelle_hin(Schmiede, ort, dreh);
+            w.bauten.iter_mut().find(|b| b.id == id).unwrap().an = Some(muehle);
         }
         assert!(schritt(&w, Backstube).is_none(), "{}", schritt(&w, Backstube).unwrap().text);
         w.offen += 1;

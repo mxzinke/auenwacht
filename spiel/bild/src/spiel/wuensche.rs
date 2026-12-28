@@ -253,7 +253,7 @@ impl Spiel {
                     self.linie = vec![o];
                 }
                 Wunsch::BauHier(a, o) => {
-                    let (o, d, gut) = setze_hin(&self.welt, a, o);
+                    let (o, d, gut) = setze_hin(&self.welt, a, o, &[]);
                     if gut && self.welt.befehl(Befehl::Bau { art: a, ort: o, dreh: d }).is_ok() {
                         laut = "bauplatz";
                     } else {

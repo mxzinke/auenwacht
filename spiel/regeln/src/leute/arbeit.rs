@@ -346,14 +346,14 @@ impl Welt {
                 }
                 continue;
             }
-            // Trees on the plot come down first and become part of the house. Meanwhile the others bring the rest.
+            // Trees on the plot come down first and become part of the house. Meanwhile the others bring the rest and begin to dig.
             let baeume: Vec<usize> = self.zu_roden(b).collect();
-            if baeume.iter().any(|&i| !self.belegt(i as u32) && self.faelle(m, i, 24., p)) {
+            if baeume.iter().any(|&i| !self.belegt(i as u32) && self.faelle(m, i, crate::leute::RODEN, p)) {
                 return true;
             }
             let bauer = self.leute.iter().filter(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i)) if *i == b.id))).count();
             // Even a fraction of a stroke needs one builder to finish it.
-            let bereit = baeume.is_empty() && b.fortschritt < b.deckel() - if bauer == 0 { 0. } else { 1e-3 };
+            let bereit = b.fortschritt < b.deckel().min(if baeume.is_empty() { 1. } else { crate::bauen::UNTER_BAEUMEN }) - if bauer == 0 { 0. } else { 1e-3 };
             // Nobody carries trunks to where they still stand.
             let steht: u16 = baeume.iter().map(|&i| self.land.baeume[i].stamm()).sum();
             for &(w, _) in b.posten().iter() {
@@ -493,7 +493,14 @@ impl Welt {
     fn bau_ruht(&self) -> bool {
         let dran = |id: u32| self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) if *i == id)));
         self.bauten.iter().any(|b| {
-            !b.fertig() && !b.abriss && !b.art.wehr() && b.kirche.is_none() && b.fortschritt < b.deckel() && !dran(b.id) && self.erreichbar(b) && self.zu_roden(b).next().is_none()
+            !b.fertig()
+                && !b.abriss
+                && !b.art.wehr()
+                && b.kirche.is_none()
+                && b.fortschritt < b.deckel()
+                && !dran(b.id)
+                && self.erreichbar(b)
+                && (b.fortschritt < crate::bauen::UNTER_BAEUMEN || self.zu_roden(b).next().is_none())
         })
     }
     /// Some workshop always waits for something, so two logs at the rim of the valley would lie there for ever.

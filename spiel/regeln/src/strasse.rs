@@ -677,7 +677,7 @@ impl Welt {
         let zaehlt = |b: &&Bau| b.art.wehr() || !b.art.reihe() && b.art != Marktplatz && !b.art.burgteil();
         // Half the diagonal and the widest margin; the garden lies beside the house.
         let kreis = |b: &Bau| {
-            let garten = if b.art == Wohnhaus { abstand(b.garten([0., 0.]), b.ort) + BEET[0].hypot(BEET[1]) } else { 0. };
+            let garten = if b.hat_garten() { abstand(b.garten([0., 0.]), b.ort) + BEET[0].hypot(BEET[1]) } else { 0. };
             (b.mass()[0].hypot(b.mass()[1]) / 2.).max(garten) + 1.3
         };
         self.bauten.iter().filter(zaehlt).map(|b| (b.ort, kreis(b).powi(2), b)).collect()

@@ -709,7 +709,7 @@ impl Welt {
                 Acker if j < 2 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
                 Acker if j == 3 => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
-                Wohnhaus if j < 2 && b.fortschritt >= 1. => b.wuchs = (b.wuchs + 0.13).min(1.),
+                Wohnhaus if j < 2 && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if j == 3 => (b.wuchs, b.reif) = (0., 0),
                 Weide => b.wuchs = b.wuchs.max(schurlang(tag)),
                 _ => {}
@@ -925,6 +925,9 @@ impl Welt {
     /// The cabbage bed beside the own house.
     pub(crate) fn garten_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(b) = self.haushalt(m.haushalt).and_then(|h| h.haus).and_then(|id| self.bau(id)).cloned() else { return false };
+        if !b.hat_garten() {
+            return false;
+        }
         let j = self.jahreszeit();
         let (stunde, tag) = (self.stunde(), self.tag());
         let pflege = j < 2 && b.wuchs < 1. && (stunde as u32 + tag + m.id) % 5 == 0;
