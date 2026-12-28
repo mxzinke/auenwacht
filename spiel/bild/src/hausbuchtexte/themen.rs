@@ -434,9 +434,9 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Woher", vec![b(Art::Wachturm), Pfeil, Bild(z("gesicht", "wache"), Art::Wachturm.plan().haende.to_string(), "Wachen je Turm")]),
                 reihe("Braucht", vec![w(Ware::Waffen, 1), wort("je Wache, als Rüstung eine zweite")]),
                 reihe("Befehl", vec![Bild(z("gesicht", "wache"), String::new(), "Wache anklicken"), Pfeil, Bild(z("knopf", "rechts"), String::new(), "Rechtsklick"), wort("dorthin gehen")]),
-                reihe("Rotten", vec![wort("Klick auf den Pfeil und dann aufs Ziel. Für eine Linie ziehst du mit links.")]),
+                reihe("Rotten", vec![wort("Klick auf den Pfeil und dann aufs Ziel, auch auf Tor, Turm oder Mauer. Für eine Linie ziehst du mit links.")]),
             ],
-            format!("Mit einer Waffe üben sie nachmittags und treffen dann besser. Ohne Waffe sind sie nicht einmal halb so stark. Wer verwundet wird, liegt {} Stunden im Bett. Deine Rotten bleiben stehen, verteidigen den Platz oder verfolgen Feinde. Stell sie gegen einen Sturm dicht, gegen Pfeile locker. Mit Rückzug holst du sie heim.", regeln::truppe::BETT),
+            format!("Mit einer Waffe üben sie nachmittags und treffen dann besser. Ohne Waffe sind sie nicht einmal halb so stark. Wer verwundet wird, liegt {} Stunden im Bett. Deine Rotten bleiben stehen, verteidigen den Platz oder verfolgen Feinde. Stell sie gegen einen Sturm dicht, gegen Pfeile locker. Für eine Patrouille klickst du die Runde ab und zuletzt auf den ersten Punkt. Mit Rückzug holst du sie heim.", regeln::truppe::BETT),
             "Die Wache schläft nie. Sie ruht nur im Stehen. Mit Geräusch.",
         ),
         T::Feuer => (
