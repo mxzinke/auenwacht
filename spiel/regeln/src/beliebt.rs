@@ -285,6 +285,24 @@ impl Welt {
     pub fn freiwillige(&self) -> usize {
         self.aufgebotszahlen().1
     }
+    /// One payment on joining, in thalers per missing volunteer.
+    pub fn handgeld(&self) -> i32 {
+        2 + ((100. - self.beliebtheit()) / 10.).round() as i32
+    }
+    pub(crate) fn anwerben(&mut self, ids: &[u32], zwang: u8, bis: Option<i32>) -> Result<(Vec<u32>, Vec<u32>), crate::bauen::Nein> {
+        let Some(bis) = bis.filter(|_| !self.alle_wehren_sich()) else { return self.dienstpflicht(ids, zwang) };
+        let familien: Vec<_> = ids.iter().filter_map(|&id| self.wer(id)).filter(|m| !self.kommt_gern(m)).map(|m| m.haushalt).collect();
+        let je = self.handgeld();
+        let summe = je * familien.len() as i32;
+        if summe > bis || summe > self.taler {
+            return Err(crate::bauen::Nein::Taler);
+        }
+        self.bucht_innen(crate::kasse::Posten::Sold, -summe);
+        for haus in familien {
+            self.in_den_beutel(haus, je);
+        }
+        Ok((vec![], vec![]))
+    }
     /// Check consent before changing any family. Temporary defenders owe no service afterwards.
     pub(crate) fn dienstpflicht(&mut self, ids: &[u32], grenze: u8) -> Result<(Vec<u32>, Vec<u32>), crate::bauen::Nein> {
         let widerwillig: Vec<_> = ids.iter().filter_map(|&i| self.wer(i)).filter(|m| !self.kommt_gern(m)).map(|m| (m.id, m.haushalt)).collect();
@@ -348,6 +366,52 @@ mod proben {
         assert_eq!(w.steuer.gefuehlt, 22.);
         w.steuer_stunde(6);
         assert!(w.steuer.gefuehlt < 22.);
+    }
+    #[test]
+    fn handgeld_geht_nur_an_die_fehlenden_und_bleibt_bei_ihnen() {
+        let mut w = Welt::neu(3);
+        let alt = w.handgeld();
+        for h in &mut w.haushalte {
+            h.laune = -1.;
+        }
+        let haus = w.wer(w.aufgebot()[0]).unwrap().haushalt;
+        w.haushalte.iter_mut().find(|h| h.id == haus).unwrap().dank = 1.;
+        assert!(alt < w.handgeld() && (1..4).contains(&w.freiwillige()));
+        let preis = (4 - w.freiwillige() as i32) * w.handgeld();
+        let ruf = |bis| Befehl::Rotte(R::Anwerben { art: Truppenart::Landsturm, zahl: 4, bis });
+        w.taler = preis - 1;
+        assert_eq!(w.befehl(ruf(preis)), Err(Nein::Taler));
+        w.taler = preis;
+        assert_eq!(w.befehl(ruf(preis - 1)), Err(Nein::Taler));
+        assert_eq!(w.taler, preis);
+        w.befehl(ruf(preis)).unwrap();
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        let r = w.unsere_rotten().next().unwrap();
+        assert_eq!((w.taler, r.zwang, r.herz), (0, 0., 0.55));
+        let id = r.id;
+        w.befehl(Befehl::Rotte(R::Aufloesen(id))).unwrap();
+        assert_eq!(w.taler, 0);
+        w.befehl(landsturm(4)).unwrap();
+        assert!(w.unsere_rotten().next().unwrap().herz < 0.55);
+    }
+    #[test]
+    fn kein_handgeld_und_kein_zwang_bei_alarm() {
+        for ruf in [landsturm(4), Befehl::Rotte(R::Anwerben { art: Truppenart::Landsturm, zahl: 4, bis: 100 })] {
+            let mut w = Welt::neu(3);
+            for h in &mut w.haushalte {
+                h.laune = -1.;
+            }
+            w.ueberfall([20., 40.], 4);
+            let alt = w.taler;
+            w.befehl(ruf).unwrap();
+            let r = w.unsere_rotten().next().unwrap();
+            assert_eq!((w.taler, r.zwang, r.nothelfer.len()), (alt, 0., 4));
+            w.banden.clear();
+            w.leute.retain(|m| !matches!(m.rolle, Rolle::Raeuber(_)));
+            assert!(!w.alle_wehren_sich());
+            w.rotten_sekunde();
+            assert!(w.unsere_rotten().next().is_none());
+        }
     }
     #[test]
     fn nach_alarm_bleiben_nur_freiwillige() {

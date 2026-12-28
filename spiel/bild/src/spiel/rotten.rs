@@ -28,6 +28,7 @@ pub(crate) struct Fuehrung {
     pub wahl: Vec<u32>,
     /// So many the next one is to have.
     pub zahl: u8,
+    werbung: Option<Truppenart>,
     pub ziel: Option<Ziel>,
     /// Where on the screen the frame began.
     pub rahmen: Option<Vector2>,
@@ -284,6 +285,7 @@ impl Spiel {
     pub(crate) fn rottenwunsch(&mut self, w: Rottenwunsch) -> &'static str {
         let vorher = std::mem::take(&mut self.fuehrung.hand);
         (self.fuehrung.anfang, self.fuehrung.rahmen, self.fuehrung.ernst) = (None, None, None);
+        self.fuehrung.werbung = None;
         let geht = match w {
             Rottenwunsch::Hand(hand) => {
                 if vorher != hand {
@@ -315,8 +317,17 @@ impl Spiel {
                 self.fuehrung.zahl = self.fuehrung.zahl().saturating_add_signed(n).clamp(KLEINSTE as u8, GROESSTE as u8);
                 Ok(())
             }
-            Rottenwunsch::Stell(art, zwang) => {
-                let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art, zahl: self.fuehrung.zahl(), zwang }));
+            Rottenwunsch::Werbe(art) => {
+                self.fuehrung.werbung = Some(art);
+                Ok(())
+            }
+            Rottenwunsch::Stell(art, zwang, geld) => {
+                let zahl = self.fuehrung.zahl();
+                let ruf = match geld {
+                    Some(bis) => Rottenbefehl::Anwerben { art, zahl, bis },
+                    None => Rottenbefehl::Aufstellen { art, zahl, zwang },
+                };
+                let geht = self.welt.befehl(Befehl::Rotte(ruf));
                 if geht.is_ok() {
                     // The new one is the one meant next.
                     self.fuehrung.wahl = self.welt.unsere_rotten().map(|r| r.id).max().into_iter().collect();
@@ -406,6 +417,7 @@ impl Spiel {
         } else {
             let f = &mut self.fuehrung;
             f.wahl.clear();
+            f.werbung = None;
             (f.hand, f.anfang, f.antwort) = (Rottenhand::Wahl, None, None);
             (f.ziel, f.rahmen, f.ernst) = (None, None, None);
         }
@@ -416,7 +428,16 @@ impl Spiel {
     pub(crate) fn heer_zeigen(&self, t: &mut Teile) {
         let f = &self.fuehrung;
         let da = self.modus == Modus::Heer && self.blatt.is_none() && self.bilder.is_none();
-        let stand = da.then(|| tafel::Heerstand { hand: f.hand, wahl: &f.wahl, zahl: f.zahl(), waffen: f.vorrat.0, leute: f.vorrat.1, freiwillig: f.vorrat.2, gefahr: f.vorrat.3 });
+        let stand = da.then(|| tafel::Heerstand {
+            werbung: f.werbung,
+            hand: f.hand,
+            wahl: &f.wahl,
+            zahl: f.zahl(),
+            waffen: f.vorrat.0,
+            leute: f.vorrat.1,
+            freiwillig: f.vorrat.2,
+            gefahr: f.vorrat.3,
+        });
         t.tafel.rottenleiste(&self.welt, stand);
         t.tafel.ziehrahmen(f.rahmen.filter(|a| da && f.hand == Rottenhand::Wahl && a.distance_to(self.maus) > 8.).map(|a| Rect2::new(a, Vector2::ZERO).expand(self.maus)));
     }

@@ -61,7 +61,8 @@ impl Welt {
     }
     pub(crate) fn rottenbefehl(&mut self, b: Rottenbefehl) -> Result<(), Nein> {
         match b {
-            Rottenbefehl::Aufstellen { art, zahl, zwang } => self.aufstellen(art, zahl as usize, zwang),
+            Rottenbefehl::Aufstellen { art, zahl, zwang } => self.aufstellen(art, zahl as usize, zwang, None),
+            Rottenbefehl::Anwerben { art, zahl, bis } => self.aufstellen(art, zahl as usize, 0, Some(bis)),
             Rottenbefehl::Aufloesen(id) => {
                 let r = self.rotte(id).filter(|r| r.seite == Seite::Wir && r.art != Truppenart::Wache).ok_or(Nein::Gesperrt)?;
                 let ids: Vec<u32> = r.leute.clone();
@@ -161,7 +162,7 @@ impl Welt {
         }
         self.rottenruf(id, false);
     }
-    fn aufstellen(&mut self, art: Truppenart, zahl: usize, zwang: u8) -> Result<(), Nein> {
+    fn aufstellen(&mut self, art: Truppenart, zahl: usize, zwang: u8, bis: Option<i32>) -> Result<(), Nein> {
         if art == Truppenart::Wache || !(KLEINSTE..=GROESSTE).contains(&zahl) {
             return Err(Nein::Gesperrt);
         }
@@ -172,7 +173,7 @@ impl Welt {
         if ids.len() < zahl {
             return Err(Nein::Leute);
         }
-        let (gezwungen, nothelfer) = self.dienstpflicht(&ids, zwang)?;
+        let (gezwungen, nothelfer) = self.anwerben(&ids, zwang, bis)?;
         let platz = self.sammelplatz();
         let id = self.herrschaften.nummer();
         self.herrschaften.rotten.push(Rotte {

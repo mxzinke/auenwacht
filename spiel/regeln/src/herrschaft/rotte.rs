@@ -228,6 +228,12 @@ pub enum Rottenbefehl {
         /// At most as many as the player was warned about.
         zwang: u8,
     },
+    /// Only the missing volunteers take money. Never spend more than was shown.
+    Anwerben {
+        art: Truppenart,
+        zahl: u8,
+        bis: i32,
+    },
     /// Weapons back to the store, people back to work.
     Aufloesen(u32),
     /// These join, or leave whatever Rotte they are in.
