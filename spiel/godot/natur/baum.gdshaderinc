@@ -212,9 +212,15 @@ void vertex() {
         gross*=.86;
 #endif
         VERTEX=mix(fuss+oben*dot(VERTEX-fuss,oben)/max(.0001,dot(oben,oben)),VERTEX,.8+.2*offen);
-        VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross*offen;
-        // The dark twigs of a spruce stand around the trunk, so they hide it from wherever one looks.
-        if (UV.x<.25 && UV.y>.25 && UV.y<.5) VERTEX+=INV_VIEW_MATRIX[2].xyz*.4*gross;
+        vec2 ecke=UV2;
+        if (UV.x<.25 && UV.y>.25 && UV.y<.5) {
+            // The dark twigs of a spruce stand around the trunk, so they hide it from wherever one looks. They point the way it does, also when it falls.
+            vec2 a=vec2(dot(oben,INV_VIEW_MATRIX[0].xyz),dot(oben,INV_VIEW_MATRIX[1].xyz)+.2*length(oben));
+            a/=max(length(a),.001);
+            ecke=vec2(a.y*UV2.x+a.x*UV2.y,a.y*UV2.y-a.x*UV2.x);
+            VERTEX+=INV_VIEW_MATRIX[2].xyz*.4*gross;
+        }
+        VERTEX+=(INV_VIEW_MATRIX[0].xyz*ecke.x+INV_VIEW_MATRIX[1].xyz*ecke.y)*gross*offen;
         durch=1.;
         // Half the diagonal of the whole field, of which the card shows only the painted part.
         bauch=length(UV2)/length(fract(UV*4.)-.5)*.49*gross;

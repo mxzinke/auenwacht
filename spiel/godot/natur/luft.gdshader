@@ -86,8 +86,8 @@ void vertex() {
         float s=max(fract(takt)*21.-.45*k,0.), lage=.25+.5*w.y, weg=k*39.;
         p+=vec3(cos(w.z*6.283),0.,sin(w.z*6.283))*MODEL_MATRIX[0].x*(1.-lage)*(.6+.5*k)+vec3(cos(weg),0.,sin(weg))*(.12+.32*s)+vec3(wind.x,0.,wind.y)*s*(.25+.4*s);
         p.y+=max(-lage*MODEL_MATRIX[1].y-.7*s-1.9*s*s,.12*k);
-        p+=(rechts*uv.x+hoch*uv.y)*(.22+.42*s);
-        farbe=vec4(.93,.97,1.,step(w.x,.16+.5*length(wind))*smoothstep(.3,.6,schnee)*smoothstep(0.,.12,s)*(1.-smoothstep(.7,2.1,s))*.62);
+        p+=(rechts*uv.x+hoch*uv.y)*(.3+.6*s);
+        farbe=vec4(.93,.97,1.,step(w.x,.16+.5*length(wind))*smoothstep(.3,.6,schnee)*smoothstep(0.,.12,s)*(1.-smoothstep(.7,2.1,s))*.8);
         krone=1.;
     } else if (art==1) {
         // It sails down, further the harder it blows. In a storm more of them let go, and what has landed is swept along the ground.
