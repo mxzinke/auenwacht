@@ -27,7 +27,13 @@ fn antwort(welt: &Welt, f: Frage) -> Orte {
     match f {
         Frage::An(a) => {
             let nah = welt.anbauplaetze(a);
-            if nah.is_empty() && welt.nimmt_auf(a) { ferne(welt, a) } else { nah }
+            // A place a little further off is better than one in the middle of the main street.
+            if welt.nimmt_auf(a) && nah.iter().all(|p| welt.auf_dem_hauptweg(a, p.0, p.1)) {
+                let fern = ferne(welt, a);
+                if nah.is_empty() || !fern.is_empty() { fern } else { nah }
+            } else {
+                welt.neben_dem_hauptweg(a, nah)
+            }
         }
         Frage::Gut(Art::Acker) => felder(welt),
         Frage::ImWeg => welt.kirche_im_weg().map_or(vec![], |x| x.0.iter().filter_map(|&i| welt.bau(i)).map(|b| (b.ort, 0.)).collect()),
@@ -37,7 +43,13 @@ fn antwort(welt: &Welt, f: Frage) -> Orte {
             // Around the castle first, then on the land that came later.
             let kreis = |m: Ort, n: usize| (0..n).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(move |(w, l)| [m[0] + l * w.sin(), m[1] + l * w.cos()]);
             let land = welt.land.gebiete.iter().filter(|g| g.eigen).flat_map(|g| kreis(g.mitte, 1400));
-            kreis(welt.bauten[0].tuer(), 3000).chain(land).map(|o| setze_hin(welt, a, o, &[])).find(|h| h.2).map(|h| (h.0, h.1)).into_iter().collect()
+            let passt = kreis(welt.bauten[0].tuer(), 3000).chain(land).map(|o| setze_hin(welt, a, o, &[])).filter(|h| h.2).map(|h| (h.0, h.1));
+            let mut erste = None;
+            let frei = passt.into_iter().find(|p| {
+                erste.get_or_insert(*p);
+                !welt.auf_dem_hauptweg(a, p.0, p.1)
+            });
+            frei.or(erste).into_iter().collect()
         }
     }
 }
@@ -52,7 +64,7 @@ fn ferne(welt: &Welt, a: Art) -> Orte {
                 continue;
             }
             let h = setze_hin(welt, a, o, &[]);
-            if h.2 {
+            if h.2 && !welt.auf_dem_hauptweg(a, h.0, h.1) {
                 gut.push((h.0, h.1));
                 if gut.len() == 3 {
                     return gut;
@@ -224,4 +236,31 @@ fn jedes_haus_hat_seine_goldenen_plaetze() {
             w.stelle_hin(a, l[0].0, l[0].1);
         }
     }
+}
+/// Nobody is told to build in the main street. Whoever wants to may do so all the same.
+#[test]
+fn der_hauptweg_bleibt_in_den_vorschlaegen_frei() {
+    use regeln::{Befehl, gruendung::Aufbruch};
+    sofort(true);
+    let mut erlaubt = 0;
+    for saat in 0..4 {
+        let mut w = if saat % 2 == 0 { Welt::gegruendet(saat, &Aufbruch::vorschlag(saat)) } else { Welt::neu(saat) };
+        w.kenner = true;
+        for a in [Art::Forsthuette, Art::Wohnhaus, Art::Bauernhof, Art::Uferhaus, Art::Wohnhaus, Art::Lager, Art::Saege, Art::Holzfaeller, Art::Acker] {
+            w.hauptweg_neu();
+            assert!(!w.hauptstrasse().is_empty(), "Saat {saat}: kein Hauptweg");
+            let l = leuchtet(&w, a).unwrap().0;
+            assert!(l.iter().all(|p| !w.auf_dem_hauptweg(a, p.0, p.1)), "Saat {saat}: {a:?} auf dem Hauptweg: {l:?}");
+            if let Some(&(ort, dreh)) = l.first() {
+                w.stelle_hin(a, ort, dreh);
+            }
+        }
+        let mitte: Vec<Ort> = w.hauptstrasse().iter().flatten().copied().collect();
+        if let Some((ort, dreh, _)) = mitte.into_iter().map(|o| setze_hin(&w, Art::Wohnhaus, o, &[])).find(|h| h.2) {
+            assert!(w.auf_dem_hauptweg(Art::Wohnhaus, ort, dreh));
+            w.befehl(Befehl::Bau { art: Art::Wohnhaus, ort, dreh }).unwrap();
+            erlaubt += 1;
+        }
+    }
+    assert!(erlaubt > 0, "nirgends darf man auf den Hauptweg bauen");
 }

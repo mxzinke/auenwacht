@@ -71,8 +71,14 @@ impl Welt {
             let neu = Bau { ort, dreh, ..self.leer(art) };
             !self.bauten.iter().any(|b| b.weicht() && b.beruehrt(&neu))
         };
-        let daneben = self.anbauplaetze(art).into_iter().filter(frei).min_by(|a, b| weg(a.0).total_cmp(&weg(b.0)));
-        daneben.or_else(|| self.in_der_naehe(art, frei))
+        // At the wall of its house, or as near as the ground allows, and in the main street only if there is no other place at all.
+        let weg_frei = |x: &(Ort, f32)| !self.auf_dem_hauptweg(art, x.0, x.1);
+        let daneben: Vec<_> = self.anbauplaetze(art).into_iter().filter(frei).collect();
+        let bester = |v: &mut dyn Iterator<Item = &(Ort, f32)>| v.min_by(|a, b| weg(a.0).total_cmp(&weg(b.0))).copied();
+        bester(&mut daneben.iter().filter(|x| weg_frei(x)))
+            .or_else(|| self.in_der_naehe(art, |x| frei(x) && weg_frei(x)))
+            .or_else(|| bester(&mut daneben.iter()))
+            .or_else(|| self.in_der_naehe(art, frei))
     }
     /// No wall of the house is left for a workshop: then it stands as near to it as the ground allows.
     fn in_der_naehe(&self, art: Art, frei: impl Fn(&(Ort, f32)) -> bool) -> Option<(Ort, f32)> {

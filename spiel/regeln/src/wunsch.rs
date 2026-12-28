@@ -21,9 +21,9 @@ impl Rang {
     pub fn name(self) -> &'static str {
         ["Weiler", "Hofdorf", "Dorf", "Marktflecken", "Stadt", "Reichsstadt"][self as usize]
     }
-    /// How far down the row of trades this rank reaches.
+    /// How far down the row of trades this rank reaches. The quarry belongs to the first: what comes with the next one is built of stone.
     pub fn reicht(self) -> usize {
-        [9, 18, 24, 32, 32, 32][self as usize]
+        [11, 18, 24, 32, 32, 32][self as usize]
     }
 }
 /// The order in which masters come and ask for a place.

@@ -75,6 +75,8 @@ fn wer_selbst_setzt_geht_vor() {
     assert!(neu.len() == 1 && !neu[0].selbst && neu[0].ort == ort);
     w.bilanz().unwrap();
     // Something else on its ground: it looks for another place.
+    let mut w = mit(Forsthuette, 1);
+    sekunden(&mut w, 6);
     let axt = stehen(&w, Holzfaeller)[0].clone();
     let (ort, dreh) = (axt.ort, axt.dreh);
     w.befehl(Befehl::Bau { art: Foerster, ort, dreh }).unwrap();

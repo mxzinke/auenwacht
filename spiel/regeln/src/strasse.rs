@@ -1158,6 +1158,18 @@ impl Welt {
     pub fn hauptstrasse(&self) -> &[Vec<Ort>] {
         &self.hauptweg.0
     }
+    /// Would it stand in the main street, or so close to it that people squeeze past? Nobody is forbidden to build there, but nobody is told to.
+    pub fn auf_dem_hauptweg(&self, art: crate::Art, ort: Ort, dreh: f32) -> bool {
+        const GASSE: f32 = 2.5;
+        let b = crate::Bau { ort, dreh, ..self.leer(art) };
+        let weit = crate::laenge(b.mass()[0], b.mass()[1]) / 2. + GASSE;
+        self.hauptstrasse().iter().any(|z| naechster(z, ort).0 < weit && gleichmaessig(z, 0.5).iter().any(|&p| abstand(b.am_rand(p), p) < GASSE))
+    }
+    /// Of these places those that leave the main street free, or all of them if none does.
+    pub fn neben_dem_hauptweg(&self, art: crate::Art, plaetze: Vec<(Ort, f32)>) -> Vec<(Ort, f32)> {
+        let frei: Vec<_> = plaetze.iter().copied().filter(|p| !self.auf_dem_hauptweg(art, p.0, p.1)).collect();
+        if frei.is_empty() { plaetze } else { frei }
+    }
     /// 0 to 1: how much of the main street one walks dry.
     pub fn hauptstrasse_fest(&self) -> f32 {
         self.hauptweg.1

@@ -144,7 +144,7 @@ impl Welt {
                 let Some(frei) = [0., 1., -1., 2.2].into_iter().map(|d| dreh + d).find(|d| self.pruefe(art, o, *d).is_ok() && self.vorne_frei(o, *d)) else { continue };
                 dreh = frei;
             }
-            if self.pruefe(art, o, dreh).is_ok() {
+            if self.pruefe(art, o, dreh).is_ok() && !self.auf_dem_hauptweg(art, o, dreh) {
                 v.push((o, dreh));
                 if v.len() == 4 {
                     break;
