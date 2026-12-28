@@ -517,6 +517,74 @@ fn vergessenes_wird_geholt_auch_wenn_gebaut_wird() {
     assert!(w.helfen(&mut m, &mut plan) && !plan.iter().any(holt), "{plan:?}");
 }
 
+/// Two people alone on the meadow, the rest behind their doors.
+fn zwei_auf_der_wiese(plan: [Plan; 2]) -> (Welt, [usize; 2]) {
+    let mut w = Welt::neu(1);
+    w.nach_dem_laden();
+    w.zeit = 14. * 45.;
+    let v: Vec<usize> = (0..w.leute.len()).filter(|&i| w.leute[i].id != 0 && w.leute[i].wer != Wer::Kind).take(2).collect();
+    let schlaeft = Tun::Tu(Haltung::Liegen, 999., Wirkung::Nichts);
+    w.leute.iter_mut().filter(|x| x.id != 0).for_each(|x| (x.drin, x.plan) = (Some(0), [schlaeft.clone()].into()));
+    let o = w.karte.nah([-70., -4.]).map(crate::Land::ort).unwrap();
+    for (k, p) in plan.into_iter().enumerate() {
+        let x = &mut w.leute[v[k]];
+        (x.ort, x.blick, x.drin, x.plan, x.haltung, x.seit) = ([o[0] + k as f32 * 1.1, o[1]], 0., None, p, Haltung::Stehen, 0.);
+    }
+    (w, [v[0], v[1]])
+}
+fn tut(h: Haltung, t: f32) -> Tun {
+    Tun::Tu(h, t, Wirkung::Nichts)
+}
+#[test]
+fn wer_redet_hat_jemanden_vor_sich() {
+    let (mut w, [a, b]) = zwei_auf_der_wiese([[tut(Haltung::Reden, 6.)].into(), [tut(Haltung::Stehen, 14.)].into()]);
+    let (mut redet, mut antwortet) = (0, 0);
+    for _ in 0..120 {
+        w.schritt();
+        let sieht = |i: usize, j: usize| {
+            let (x, y) = (&w.leute[i], &w.leute[j]);
+            ((y.ort[0] - x.ort[0]) * x.blick.sin() + (y.ort[1] - x.ort[1]) * x.blick.cos()) / abstand(x.ort, y.ort)
+        };
+        if w.leute[a].haltung == Haltung::Reden && w.leute[a].seit > 0.6 {
+            assert!(sieht(a, b) > 0.8 && sieht(b, a) > 0.8);
+            redet += 1;
+        }
+        antwortet += (w.leute[b].haltung == Haltung::Reden) as u32;
+    }
+    assert!(redet > 40 && antwortet > 20, "{redet} {antwortet}");
+    // Alone he keeps his mouth shut.
+    let (mut w, [a, _]) = zwei_auf_der_wiese([[tut(Haltung::Reden, 6.)].into(), [tut(Haltung::Stehen, 14.)].into()]);
+    w.leute[a].ort[1] += 12.;
+    for _ in 0..50 {
+        w.schritt();
+        assert_ne!(w.leute[a].haltung, Haltung::Reden);
+    }
+}
+#[test]
+fn zwei_kruege_gehen_im_selben_augenblick_hoch() {
+    let (mut w, [a, b]) = zwei_auf_der_wiese([
+        [tut(Haltung::Anstossen, 2.65), tut(Haltung::Trinken, 7.)].into(),
+        [tut(Haltung::Stehen, 1.4), tut(Haltung::Anstossen, 2.65), tut(Haltung::Trinken, 7.)].into(),
+    ]);
+    let mut n = 0;
+    for _ in 0..80 {
+        w.schritt();
+        let (x, y) = (&w.leute[a], &w.leute[b]);
+        if x.haltung == Haltung::Anstossen || y.haltung == Haltung::Anstossen {
+            n += 1;
+            assert!(n < 2 || x.haltung == y.haltung && (x.seit - y.seit).abs() < 0.35 || n > 24, "{n}: {:?} {} {:?} {}", x.haltung, x.seit, y.haltung, y.seit);
+        }
+    }
+    assert!((24..34).contains(&n), "{n}");
+    // With nobody there he just drinks.
+    let (mut w, [a, _]) = zwei_auf_der_wiese([[tut(Haltung::Anstossen, 2.65)].into(), Plan::from([tut(Haltung::Stehen, 14.)])]);
+    w.leute[a].ort[1] += 12.;
+    for _ in 0..20 {
+        w.schritt();
+        assert_ne!(w.leute[a].haltung, Haltung::Anstossen);
+    }
+}
+
 /// Short of trunks, all free hands walked to the far wood, and sites with everything on them stood still for half a day.
 #[test]
 fn bereiter_bau_geht_vor_holz_aus_dem_fernen_wald() {

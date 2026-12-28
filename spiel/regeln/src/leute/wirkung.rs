@@ -117,10 +117,18 @@ impl Welt {
             }
             Wirkung::Festbau(id, k) => self.festbau(m, id, k, dt),
             Wirkung::Festheben(id, k, platz) => self.festheben(m, id, k, platz, dt),
+            // Standing ready at it or carrying it does no harm.
+            Wirkung::Leiter(id) => {
+                self.leiter_stellen(m, id, dt);
+                false
+            }
+            Wirkung::Ramme(_) if m.haltung != Haltung::Ramme => false,
             Wirkung::Reigen(id, k, nr) => self.reigen(m, id, k, nr, dt),
             // Nobody swings a trunk alone.
             Wirkung::Ramme(_) if m.seit > 1.2 && !self.leute.iter().any(|x| x.id != 0 && x.id != m.id && x.haltung == Haltung::Ramme) => true,
             Wirkung::Ramme(id) => self.beschaedigen(id, dt / (4. * TORHAELT[self.bau(id).map_or(0, |b| b.steht_als().min(1)) as usize])),
+            Wirkung::Grab(wer) => self.grab_graben(wer, dt),
+            Wirkung::Zuschuetten(wer) => self.grab_zuschuetten(wer, dt),
             Wirkung::Hauen(id) => self.beschaedigen(id, dt / ZAUNHAELT),
             Wirkung::Flicken(id) => {
                 let Some(b) = self.bau_mut(id) else { return true };
@@ -188,6 +196,8 @@ impl Welt {
             | Wirkung::Decken(_)
             | Wirkung::Abtragen(_)
             | Wirkung::Ramme(_)
+            | Wirkung::Grab(_)
+            | Wirkung::Zuschuetten(_)
             | Wirkung::Hauen(_)
             | Wirkung::Schmuck(_)
             | Wirkung::Zurueck(_) => {}
@@ -329,7 +339,7 @@ impl Welt {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
                 let d = abstand(z.ort, m.ort);
-                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3;
+                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3 && !z.auf_bank();
                 if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                     return false;
                 }

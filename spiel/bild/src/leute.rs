@@ -158,6 +158,8 @@ struct Figur {
     /// The next clothes, half put on.
     neu: Option<Umkleide>,
     clip: String,
+    /// Has a mug on the go: it stays in the hand between two gulps.
+    krug: bool,
     /// Counts the postures, so that a blow keeps its kind until it is over.
     folge: (Haltung, u32),
     /// Children sit higher than their legs are long.
@@ -281,7 +283,11 @@ pub struct Leute {
     pub ruhe: Vec<Ruhe>,
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
-    traegt: [Option<Transform3D>; 3],
+    traegt: [Option<Transform3D>; 2],
+    stellt: [Option<(regeln::sturmleiter::Sturmleiter, f32, f32)>; 2],
+    /// The ram one step ago and now, and how much of the step is over.
+    ramme: [Option<(regeln::Ort, f32, f32)>; 2],
+    anteil: f32,
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
@@ -331,7 +337,7 @@ impl Leute {
         for art in ["mann", "frau"] {
             for (name, leib, rechts, links) in MIT_WAFFE {
                 let hol = |n: &str| buch.clips.get(&format!("{art}_{n}")).cloned();
-                let Some(lauf) = hol(leib) else { continue };
+                let Some(lauf) = hol(leib.trim_start_matches('~')) else { continue };
                 let (g, l) = (hol(rechts).unwrap_or(lauf.clone()), hol(links));
                 let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.and_then(|l| l.zusatz), ..lauf };
                 buch.clips.insert(format!("{art}_{name}"), c);
@@ -355,7 +361,10 @@ impl Leute {
             figuren: HashMap::new(),
             ruhe: vec![],
             schlaege: vec![],
-            traegt: [None; 3],
+            traegt: [None; 2],
+            stellt: [None, None],
+            ramme: [None; 2],
+            anteil: 0.,
             nass: false,
             regen: 0.,
             staemme: HashMap::new(),
@@ -443,6 +452,7 @@ impl Leute {
             laterne_mit: None,
             neu: None,
             clip: String::new(),
+            krug: false,
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
             vor: 0.,
@@ -560,10 +570,10 @@ impl Leute {
             welt.requisiten.iter().filter_map(|r| if let Bei::Hand(id) = r.bei { Some((id, (r.was, trage(r.was)))) } else { None }).collect();
         let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
         let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
-        self.traegt = [None; 3];
+        (self.traegt, self.anteil) = ([None; 2], anteil);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
-        let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
+        let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.wer != Wer::Kind && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         let mut tueren: Vec<_> = self.figuren.iter().filter_map(|(id, f)| f.gang.as_ref().map(|g| g.stand(*id))).collect();
         for m in &welt.leute {
             landschaft::atem::atme();
@@ -603,6 +613,7 @@ impl Leute {
                 && paarplatz.is_none()
                 && f.ausguck.is_none()
                 && f.versatz.ort == Vector3::ZERO
+                && !regeln::rammzug::an_der_ramme(m)
                 && !Welt::oben(m)
                 && !matches!(m.plan.front(), Some(Tun::Steig(..)));
             f.folge_nach(
@@ -646,6 +657,9 @@ impl Leute {
                 f.nach = Some((p, blick));
             }
             f.lage = Some((p, blick, f.neigt));
+            if let Some(k) = traeger.iter().position(|t| *t == Some(m.id)) {
+                self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
+            }
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
@@ -671,6 +685,7 @@ impl Leute {
                 beladen: beladen.is_some(),
                 ..Umstand::neu(m, welt, oben, nacht, &sitzen, (&mut f.stockt, &mut f.laterne_mit), dt * tempo)
             };
+            f.krug = hat_krug(f.krug, m, &u);
             let zuletzt = f.haelt.clone();
             let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);
             // Over the parapet nobody keeps an arrow on the string, it would go through the wood.
