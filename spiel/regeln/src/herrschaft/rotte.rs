@@ -74,6 +74,9 @@ pub struct Rotte {
     /// A long way they all walk along.
     #[serde(default)]
     pub weg: Vec<Ort>,
+    /// Of another lord: they belong to the gate of his castle and never go far from it.
+    #[serde(default)]
+    pub torwache: bool,
 }
 pub const BRICHT: f32 = 0.33;
 pub const FASST_SICH: f32 = 0.5;
@@ -187,16 +190,25 @@ impl Welt {
     }
     /// How a fight of these of ours against the soldiers of a lordship would end, as far as one can count them.
     pub fn aussicht_gegen(&self, rotten: &[u32], nr: u8) -> f32 {
-        self.aussicht_bei(rotten, nr, false, false)
+        self.aussicht_mit(rotten, nr, false, false, true)
     }
     /// The same when most of them are asleep, or have not seen us coming.
     pub(super) fn aussicht_bei(&self, rotten: &[u32], nr: u8, schlafen: bool, ahnungslos: bool) -> f32 {
+        self.aussicht_mit(rotten, nr, schlafen, ahnungslos, false)
+    }
+    /// `sturm`: through the gate, under the arrows from the wall, and against those too who never leave it.
+    fn aussicht_mit(&self, rotten: &[u32], nr: u8, schlafen: bool, ahnungslos: bool, sturm: bool) -> f32 {
         let wir = Macht::zusammen(rotten.iter().filter_map(|&id| self.rotte(id)).map(|r| self.rottenmacht(r)));
         let Some(h) = self.herrschaft(nr) else { return 0. };
         // At home, and behind stakes: that is worth something.
         let lage = (1.15 + 0.35 * h.buch.mauer as f32) * if schlafen { 0.6 } else { 1. } * if ahnungslos { 0.8 } else { 1. };
-        let ihre = || self.herrschaften.rotten.iter().filter(|r| r.seite == Seite::Herr(nr));
-        let heer = if h.dorf.da { Macht::zusammen(ihre().map(|r| self.daheim_wert(r))) } else { Macht { koepfe: h.buch.heer() as f32, kraft: 1.05, lage: 1. } };
+        let ihre = || self.herrschaften.rotten.iter().filter(|r| r.seite == Seite::Herr(nr) && (sturm || !r.torwache));
+        let heer = if h.dorf.da {
+            Macht::zusammen(ihre().map(|r| self.daheim_wert(r)))
+        } else {
+            Macht { koepfe: (h.buch.heer() + if sturm { self.torwache(nr) } else { 0 }) as f32, kraft: 1.05, lage: 1. }
+        };
+        let wir = if sturm { self.unter_dem_wall(wir, rotten, nr) } else { wir };
         // If it looks bad for them, the forks come out as well.
         let gabeln = ((h.buch.erwachsene() - heer.koepfe) / 2.).clamp(0., LANDSTURM as f32).floor();
         let ruft = !schlafen && aussicht(wir, heer) > 1. - RUFT && !ihre().any(|r| r.art == Truppenart::Landsturm);

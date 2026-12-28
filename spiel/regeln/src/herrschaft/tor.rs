@@ -40,7 +40,7 @@ fn im_bogen(b: &Bau, platz: &Platz, o: Ort) -> bool {
     let (p, q) = (platz.lokal(o), burg.plan.umriss()[0]);
     p[0].abs() < q[0] + 0.3 && (p[1] - q[1]).abs() < 1.
 }
-fn zu(tor: &Bau) -> bool {
+pub(super) fn zu(tor: &Bau) -> bool {
     tor.haelt() && tor.wehr.as_ref().is_some_and(|w| w.offen < 0.5)
 }
 impl Welt {
@@ -146,7 +146,11 @@ impl Welt {
     }
     fn tor_soll(&self, nr: u8, tor: &Bau, ist: f32) -> f32 {
         let h = &self.herrschaften.liste[nr as usize];
-        let ausfall = self.herrschaften.rotten.iter().any(|r| r.seite == Seite::Herr(nr) && matches!(r.auftrag, Auftrag::Angreifen(_)) && r.stand != Stand::Flieht);
+        let ausfall = self
+            .herrschaften
+            .rotten
+            .iter()
+            .any(|r| r.seite == Seite::Herr(nr) && matches!(r.auftrag, Auftrag::Angreifen(_)) && r.stand != Stand::Flieht && self.rottenleute(r).next().is_some());
         if !h.dorf.da || ausfall || !self.belagert(nr) {
             return 1.;
         }

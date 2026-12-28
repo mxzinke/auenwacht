@@ -72,7 +72,7 @@ impl Bau {
     pub(crate) fn tischbaenke(&self) -> impl Iterator<Item = Ort> + '_ {
         [-3.13, 3.13].into_iter().filter(|_| self.art == Taverne && self.fertig()).map(|x| self.welt([x, 7.72]))
     }
-    fn hier(&self, p: Ort) -> Ort {
+    pub(crate) fn hier(&self, p: Ort) -> Ort {
         let (s, c) = self.dreh.sin_cos();
         let d = [p[0] - self.ort[0], p[1] - self.ort[1]];
         [d[0] * c - d[1] * s, d[0] * s + d[1] * c]
