@@ -19,8 +19,8 @@ Eine neue Handarbeit ist eine Zeile in `ARBEIT` (`arbeit.py`: Dauer, Tempo, Ger�
 ```
 saeen     | ring     | warte 12; bis jemand Saeen 400; warte 40; nah nochmal 7 60 .35
 graben    | ring     | warte 12; bis jemand Graben 400; warte 28; nah nochmal 6 60 .35
-binden    | b1-tag26 | trocken; warte 12; bis jemand Binden 300; warte 60; nah nochmal 5 230 .5
 sicheln   | b1-tag26 | trocken; warte 12; bis jemand Sicheln 300; warte 34; nah nochmal 6 200 .5
+binden    | b1-tag26 | trocken; warte 12; bis jemand Binden 300; warte 60; nah nochmal 5 230 .5
 schippen  | hof      | uhr 3 11 1; trocken; schnee 1 0; warte 12; tu 35 Fegen 60 -5.5 22 60; warte 42; nah 35 5 50 .35
 hueten    | hof      | uhr 1 9 1; trocken; warte 12; lauf 70; warte 30; nah 35 8 40 .35
 dreschen  | winter   | warte 12; bis jemand Dreschen 400; warte 40; nah nochmal 6 200 .5
@@ -34,6 +34,7 @@ scheren   | hof      | uhr 0 22 2; warte 2; lauf 428; bis jemand Scheren 200; wa
 - Zwischen zwei Stellen trägt der Gräber den Spaten in der Hand, das Blatt nach oben.
 - Gejätet wird mit leeren Händen begonnen, erst dann kommt das Kraut.
 - Hirten gehen und stehen mit dem Stab. Zum Streuen und Scheren legen sie ihn weg.
+- Die Schnittkante folgt dem Schnitter. Beim Binden ist die ganze Garbe geschnitten (`soll` in `korn.rs`).
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
