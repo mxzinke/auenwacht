@@ -1,8 +1,12 @@
 //! The other lordships of the land. They keep the same books as we do, remember what one did to them, and have people one can meet.
 //! Far away a village is a page of numbers, written once a day. Near us it is made of the same houses and people as ours.
+mod aufgebot;
 pub mod buch;
+pub mod dorf;
 pub mod gedaechtnis;
+mod hirn;
 pub mod platz;
+pub mod rotte;
 pub mod wesen;
 pub mod ziele;
 pub mod zug;
@@ -24,6 +28,11 @@ pub enum Seite {
 /// What is worth telling about them. The number of the lordship stands beside it.
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 pub enum Kunde {
+    /// Our people stand before theirs, and nobody can say any more it was a walk.
+    Feindlich,
+    /// Theirs run; ours run.
+    Geschlagen,
+    Gewichen,
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }
@@ -39,6 +48,7 @@ pub struct Herrschaft {
     pub gebiete: Vec<usize>,
     pub buch: Kontobuch,
     pub gedaechtnis: Gedaechtnis,
+    pub dorf: dorf::Dorf,
     /// Until then, in seconds of the world, their people and ours go for each other on sight.
     #[serde(default)]
     pub offen_bis: f64,
@@ -49,6 +59,8 @@ pub struct Herrschaften {
     pub liste: Vec<Herrschaft>,
     /// Chosen at the start: they trade, marry and quarrel, but never attack.
     pub friedlich: bool,
+    /// Ours and theirs. Theirs only as long as somebody is near enough to see them.
+    pub rotten: Vec<rotte::Rotte>,
     pub zuege: Vec<zug::Zug>,
     /// Houses we have married into, those that left us their land, and to whom we pay.
     pub ehen: Vec<u8>,
@@ -58,10 +70,34 @@ pub struct Herrschaften {
     /// Their own dice and numbers: a land without them plays exactly as it did before there were any.
     zufall: Zufall,
     naechste: u32,
+    /// Where the player looks. The picture says so; there the people are real.
+    #[serde(skip)]
+    pub schaut: Option<Ort>,
 }
 impl Default for Herrschaften {
     fn default() -> Self {
-        Self { liste: vec![], friedlich: false, zuege: vec![], ehen: vec![], geerbt: vec![], zahlt_an: None, erreicht: vec![], zufall: Zufall(1), naechste: 0 }
+        Self {
+            liste: vec![],
+            friedlich: false,
+            rotten: vec![],
+            zuege: vec![],
+            ehen: vec![],
+            geerbt: vec![],
+            zahlt_an: None,
+            erreicht: vec![],
+            zufall: Zufall(1),
+            naechste: 0,
+            schaut: None,
+        }
+    }
+}
+impl Herrschaften {
+    pub(crate) fn wuerfel(&mut self) -> &mut Zufall {
+        &mut self.zufall
+    }
+    fn nummer(&mut self) -> u32 {
+        self.naechste += 1;
+        self.naechste
     }
 }
 impl Welt {
@@ -92,10 +128,18 @@ impl Welt {
                 gebiete: p.gebiete.clone(),
                 buch: Kontobuch::beginn(koepfe, &g.wesen),
                 gedaechtnis,
+                dorf: Default::default(),
                 offen_bis: 0.,
             });
         }
         self.herrschaften.zufall = z;
+        for nr in 0..alle {
+            self.dorf_roden(nr);
+            self.dorf_waechst(nr, true);
+        }
+        if alle > 0 {
+            self.nach_dem_laden();
+        }
     }
     /// Trial land for tests and for measuring: our own village on level ground, with nothing but grass around it and one hill, if wanted.
     #[doc(hidden)]
@@ -127,9 +171,18 @@ impl Welt {
     pub fn gunst_grund(&self, nr: u8, zu: Seite) -> Option<Tat> {
         self.herrschaft(nr)?.gedaechtnis.grund(zu, self.tag(), self.herrschaft(nr)?.wesen.gedaechtnis)
     }
+    pub(crate) fn tat_merken(&mut self, nr: u8, von: Seite, was: Tat, mass: f32) {
+        let tag = self.tag();
+        if let Some(h) = self.herrschaften.liste.get_mut(nr as usize) {
+            h.gedaechtnis.merke(von, was, mass, tag, h.wesen.gedaechtnis);
+        }
+    }
     /// Whether their armed people and ours go for each other.
     pub fn feindlich(&self, nr: u8) -> bool {
         self.herrschaft(nr).is_some_and(|h| h.offen_bis > self.zeit)
+    }
+    pub(crate) fn irgendwo_feindlich(&self) -> bool {
+        self.herrschaften.liste.iter().any(|h| h.offen_bis > self.zeit)
     }
     /// At five in the morning, before anybody is up.
     pub(crate) fn herrschaften_tag(&mut self) {
@@ -142,6 +195,7 @@ impl Welt {
             let h = &mut self.herrschaften.liste[nr];
             h.buch.ein_tag(&h.wesen, buch::Tag { jahreszeit, strich: h.platz.strich, sorge });
             h.gedaechtnis.vergiss(tag, h.wesen.gedaechtnis);
+            self.dorf_waechst(nr, false);
         }
         self.grosse_ziele_pruefen();
     }

@@ -180,7 +180,7 @@ pub(super) fn nahe(felder: &[bool], r: usize) -> Vec<bool> {
     }
     aus
 }
-pub(super) fn verbaut(felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
+pub(crate) fn verbaut(felder: &mut [bool], art: Art, a: Ort, b: Ort, dreh: f32, dicht: bool) {
     let (m, l) = (mitte(a, b), abstand(a, b));
     match art {
         Eckturm => wand(felder, m, dreh, [2.9, 2.9], 0.15),

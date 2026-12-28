@@ -76,6 +76,8 @@ pub enum Befehl {
     Schuerfen(u32),
     Gebiet(usize),
     Wache(Vec<u32>, Option<Ort>),
+    /// Calls up a Rotte, sends it where one has clicked, sends it home.
+    Rotte(crate::herrschaft::rotte::Rottenbefehl),
     /// These guards go for this robber.
     Greif(Vec<u32>, u32),
     /// What the village does before the band comes.
@@ -141,6 +143,7 @@ impl Welt {
             Befehl::Umsetzen { mensch, bau: b } => wer(mensch) && b.as_ref().is_none_or(bau),
             Befehl::Wache(ids, o) => ids.iter().all(wer) && o.as_ref().is_none_or(ort),
             Befehl::Versprich(id) | Befehl::Ablehnen(id) => self.bitten.iter().any(|b| b.id == *id),
+            Befehl::Rotte(crate::herrschaft::rotte::Rottenbefehl::Ziel(_, crate::herrschaft::rotte::Klick::Boden(o))) => ort(o),
             Befehl::Schuerfen(i) => (*i as usize) < self.adern.len(),
             _ => true,
         }
@@ -292,6 +295,7 @@ impl Welt {
                 let ort = ort.map(|o| self.postenplatz(o)).transpose()?;
                 self.wache_senden(&ids, ort);
             }
+            Befehl::Rotte(b) => self.rottenbefehl(b)?,
             Befehl::Greif(ids, ziel) => {
                 if !self.greife_an(&ids, ziel) {
                     return Err(Nein::Gesperrt);

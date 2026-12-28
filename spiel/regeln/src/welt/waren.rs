@@ -27,6 +27,8 @@ impl Welt {
             if let Some((w, n)) = m.traegt {
                 s[w as usize] += n as i64;
             }
+            // What the others carry is in their book, not in ours.
+            s[Waffen as usize] += (m.waffe && m.rolle == crate::leute::Rolle::Dorf) as i64;
         }
         for d in &self.dinge {
             s[d.ware as usize] += d.menge as i64;

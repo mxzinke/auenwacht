@@ -195,7 +195,7 @@ pub(crate) fn zum_weg(a: Ort, b: Ort, o: Ort) -> f32 {
 
 impl Welt {
     pub(crate) fn feinde(&self) -> impl Iterator<Item = &Mensch> {
-        self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(b) if !self.dieb(b)) && m.tot.is_none())
+        self.leute.iter().filter(|m| matches!(m.rolle, Rolle::Raeuber(b) if !self.dieb(b)) && m.tot.is_none() || self.feindlicher_nachbar(m))
     }
     /// Full stores and dark ways draw robbers.
     pub fn verlockung(&self) -> f32 {
@@ -353,7 +353,11 @@ impl Welt {
         }
     }
     pub fn ist_wache(&self, m: &Mensch) -> bool {
-        m.tauglich() && (m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) || m.miliz > 0 && (self.alarm() || self.verfolgung()) || self.ist_freund(m))
+        m.tauglich()
+            && (m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
+                || m.miliz > 0 && (self.alarm() || self.verfolgung())
+                || self.ist_freund(m)
+                || self.rotte_ruft(m))
     }
     /// Life at the fire of a band.
     pub(crate) fn am_lagerfeuer(&mut self, m: &Mensch, b: &Bande, p: &mut VecDeque<Tun>) {
@@ -622,7 +626,7 @@ impl Welt {
     pub(crate) fn auf_den_feind(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>, (belegt, f, fid): (bool, Ort, u32)) -> bool {
         if self.schuetze(m) {
             let gut = |x: &&Mensch| (4.5..19.).contains(&abstand(x.ort, m.ort)) && self.sicht(m.ort, x.ort);
-            let ziel = self.feinde().filter(gut).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))).map(|x| (x.id, x.ort));
+            let ziel = self.gegner_fuer(m).filter(gut).min_by(|a, b| abstand(a.ort, m.ort).total_cmp(&abstand(b.ort, m.ort))).map(|x| (x.id, x.ort));
             if let Some((id, ort)) = ziel {
                 // No bow is drawn in the middle of other people's blades.
                 let klingen: Vec<Ort> = self.leute.iter().filter(|x| x.gegner.is_some() && x.hoch <= 0. && abstand(x.ort, m.ort) < 5.).map(|x| x.ort).collect();
@@ -704,11 +708,14 @@ impl Welt {
     }
     /// Every second guard of a tower carries a bow.
     pub fn schuetze(&self, m: &Mensch) -> bool {
+        if let Some(r) = m.rotte.and_then(|r| self.rotte(r)).filter(|r| r.art != crate::herrschaft::rotte::Truppenart::Wache) {
+            return m.waffe && r.art == crate::herrschaft::rotte::Truppenart::Bogen;
+        }
         self.ist_wache(m) && m.miliz == 0 && m.arbeit.is_some() && self.leute.iter().filter(|x| x.arbeit == m.arbeit && x.id < m.id).count() % 2 == 1
     }
     pub(crate) fn schlagbahn(&self, a: Ort, z: Ort) -> bool {
         let kreuzt = |o: Ort, w: f32, mass: Ort| crate::weg::kreuzt(a, z, &(o, w, mass));
-        !self.bauten.iter().any(|b| {
+        !self.bauten.iter().chain(self.fremde_bauten()).any(|b| {
             if (b.ort[0] - a[0]).abs().max((b.ort[1] - a[1]).abs()) > 22. {
                 return false;
             }
@@ -790,7 +797,7 @@ impl Welt {
         (1..n as i32).all(|k| {
             let t = k as f32 / n;
             let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-            !self.bauten.iter().any(|b| {
+            !self.bauten.iter().chain(self.fremde_bauten()).any(|b| {
                 let steht = if b.art.wehr() { !hoch && b.haelt() && !(b.art == Tor && b.wehr.as_ref().is_some_and(|w| w.offen > 0.5)) } else { b.fortschritt > 0.3 };
                 steht && !matches!(b.art, Acker | Weide | Weg | Marktplatz) && b.in_der_wand(p, 0.)
             })
@@ -803,9 +810,10 @@ impl Welt {
             return;
         }
         let flug = (d / (26. * crate::SCHRITT)).ceil() * crate::SCHRITT;
+        let lage = self.schusslage(m, z);
         // From above one aims better. Whoever stands under the trunk has a roof of a kind.
-        let sitzt =
-            self.zufall.zahl() < 0.75 + if m.hoch > 0.5 { 0.1 } else { 0. } - 0.02 * d - if im_kampf { 0.15 } else { 0. } - if haltung == Haltung::Ramme { 0.25 } else { 0. };
+        let sitzt = self.zufall.zahl()
+            < 0.75 + if m.hoch > 0.5 { 0.1 } else { 0. } - 0.02 * d - if im_kampf { 0.15 } else { 0. } - if haltung == Haltung::Ramme { 0.25 } else { 0. } + lage;
         let mut nach = [ort[0] + tempo * flug * blick.sin(), ort[1] + tempo * flug * blick.cos()];
         if !sitzt {
             // Past the man and into the ground.
@@ -897,8 +905,9 @@ impl Welt {
         if self.takt % 5 == 0 {
             self.raub_takt();
             self.zweite_welle(0.5);
+            self.rotten_takt();
         }
-        if self.banden.is_empty() && !self.leute.iter().any(|m| m.gegner.is_some()) {
+        if self.banden.is_empty() && !self.irgendwo_feindlich() && !self.leute.iter().any(|m| m.gegner.is_some()) {
             self.alarmposten.clear();
             return;
         }
@@ -925,10 +934,11 @@ impl Welt {
                 // Before our gate they only shout: whoever wants to fight them now has to be sent.
                 Rolle::Raeuber(b) if self.banden.iter().any(|x| x.id == b && x.wartet) && !geschickt(m.ort) => None,
                 Rolle::Raeuber(b) if !self.dieb(b) => Some((i, m.ort, true)),
+                Rolle::Nachbar(_) => self.feindlicher_nachbar(m).then_some((i, m.ort, true)),
                 // First the load goes to the ground, then the spear comes up.
                 _ if m.tauglich()
                     && (m.traegt.is_none() || m.fuhre != Fuhre::Hand)
-                    && (m.miliz > 0 && horn || self.ist_freund(m) || m.arbeit.is_some_and(|id| tuerme.contains(&id))) =>
+                    && (m.miliz > 0 && horn || self.ist_freund(m) || self.rotte_ruft(m) || m.arbeit.is_some_and(|id| tuerme.contains(&id))) =>
                 {
                     Some((i, m.ort, false))
                 }
@@ -1075,7 +1085,11 @@ impl Welt {
                 (z.haltung, z.seit) = (if sitzt { Haltung::Getroffen } else { Haltung::Abwehr }, 0.);
             }
             if vorher < TREFFER && jetzt >= TREFFER && self.leute[i].sitzt {
-                let kraft = self.staerke(&self.leute[i]) * self.schutzhemd(&self.leute[j]) * self.wucht(&self.leute[i]) * self.deckung(&self.leute[j]);
+                let kraft = self.staerke(&self.leute[i])
+                    * self.schutzhemd(&self.leute[j])
+                    * self.wucht(&self.leute[i])
+                    * self.deckung(&self.leute[j])
+                    * self.kampflage(&self.leute[i], &self.leute[j]);
                 let glueck = self.zufall.zahl();
                 let z = &mut self.leute[j];
                 z.leben -= SCHNEID * kraft * (0.7 + 0.6 * glueck);

@@ -48,7 +48,7 @@ impl Welt {
     }
     /// Has a spear, or fights with whatever comes to hand.
     pub fn bewaffnet(&self, m: &Mensch) -> bool {
-        self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
+        m.waffe || self.ist_freund(m) || self.turm_von(m).is_some_and(|b| self.platz_im_gestell(m) <= b.lager[Waffen])
     }
     /// Helmet and mail: what lies in the rack beyond the spears.
     pub fn geruestet(&self, m: &Mensch) -> bool {
@@ -96,12 +96,13 @@ impl Welt {
             return;
         }
         let m = &self.leute[i];
-        if m.rolle != Rolle::Dorf && !self.ist_freund(m) || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
+        let nachbar = if let Rolle::Nachbar(h) = m.rolle { Some(h) } else { None };
+        if m.rolle != Rolle::Dorf && nachbar.is_none() && !self.ist_freund(m) || m.leben <= 0. || m.leben >= WUND || m.hoch > 0.5 || m.tot.is_some() {
             return;
         }
         let (ort, gegner, name) = (m.ort, m.gegner, m.name.clone());
         // One who only stands by his comrade does not close the way.
-        if self.feinde().filter(|f| Some(f.id) != gegner && f.gegner.is_none() && abstand(f.ort, ort) < 2.6).count() > 1 {
+        if self.gegner_fuer(m).filter(|f| Some(f.id) != gegner && f.gegner.is_none() && abstand(f.ort, ort) < 2.6).count() > 1 {
             return;
         }
         if let Some(g) = self.leute[i].gegner.take()
@@ -115,11 +116,14 @@ impl Welt {
         self.verwerfen(&mut m);
         (m.wund, m.loest, m.ziel, m.posten, m.miliz) = (BETT, 6., None, None, 0);
         (m.haltung, m.schlag) = (Haltung::Stehen, 0.);
-        let heim = self.heim(m.haushalt);
-        if let Some(b) = self.bau(heim) {
-            m.plan.extend([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(heim))]);
+        let burg = nachbar.and_then(|h| self.herrschaft(h)).and_then(|h| h.dorf.bauten.first());
+        if let Some(b) = burg.or_else(|| self.bau(self.heim(m.haushalt))) {
+            m.plan.extend([Tun::Renn(b.tuer()), Tun::Tu(Haltung::Stehen, 0.4, Wirkung::Rein(b.id))]);
         }
         self.leute[i] = m;
+        if nachbar.is_some() {
+            return;
+        }
         self.melde(Was::Verwundet(name), ort);
     }
     /// Wounds close with the hours, in bed faster than on the feet.

@@ -20,6 +20,7 @@ mod geschichten;
 mod gruendung;
 mod handelsdorf;
 mod herren;
+mod herrschaft;
 mod hofarbeit;
 mod jagd;
 mod jahr;

@@ -172,9 +172,13 @@ impl Welt {
             Rolle::Haendler(id) => return self.haendler_plan(m, id),
             Rolle::Raeuber(id) => return self.raeuber_plan(m, id),
             Rolle::Fremder => return self.fremder_plan(m),
+            Rolle::Nachbar(h) => return self.nachbar_plan(m, h),
             Rolle::Dorf => {}
         }
         if self.muhme.is_some() && m.traegt.is_none() && self.zur_muhme(m, &mut p) {
+            return p;
+        }
+        if m.rotte.is_some() && self.rotten_plan(m, &mut p) {
             return p;
         }
         // The horn: the load down, then off. Supper has to wait.

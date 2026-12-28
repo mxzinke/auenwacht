@@ -856,6 +856,14 @@ impl Welt {
         let m = self.leute[i].clone();
         let bahre = self.fall(&m);
         self.hinterlaesst(&m, &bahre);
+        self.rotte_verliert(&m);
+        self.fremder_tot(&m);
+        if m.waffe {
+            // A spear in the grass belongs to whoever picks it up.
+            self.buch.rein[Ware::Waffen as usize] += (m.rolle != Rolle::Dorf) as i64;
+            self.lege_dazu(m.ort, Ware::Waffen, 1);
+            self.leute[i].waffe = false;
+        }
         self.nachfolge(&m);
         let im_haus = m.drin.and_then(|h| self.bau(h)).filter(|b| b.fertig() && !b.abriss).map(|b| b.id);
         let ort = bahre.grab;

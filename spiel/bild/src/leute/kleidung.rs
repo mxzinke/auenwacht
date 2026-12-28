@@ -341,6 +341,9 @@ impl Leute {
             Rolle::Fremder => fremde::fremd(m).kleid,
             Rolle::Dorf if m.bahre.as_ref().is_some_and(|b| b.wache) => "wache",
             Rolle::Dorf if welt.geruestet(m) => "ruestung",
+            // Called up with a weapon of their own, ours and theirs.
+            Rolle::Dorf | Rolle::Nachbar(_) if m.waffe => "wache",
+            Rolle::Nachbar(_) => "",
             Rolle::Dorf if m.wer == Wer::Kind => "",
             Rolle::Dorf => match m.arbeit.and_then(|a| welt.bau(a)).map(|b| b.art) {
                 Some(Art::Wachturm) => "wache",

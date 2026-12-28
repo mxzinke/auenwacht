@@ -88,6 +88,7 @@ impl Werk {
                 }
             }
             (Rolle::Fremder, _) => "Nicht von hier",
+            (Rolle::Nachbar(h), _) => welt.herrschaft(h).map_or("Nicht von hier", |h| h.name.as_str()),
         };
         z.add_child(&self.text(wort, 18, false));
         // Mood works: whoever is content gets more done.

@@ -34,6 +34,7 @@ impl Welt {
                 let haeuser = wand.clone();
                 self.wehr_waende(&mut wand);
                 self.pfahl_waende(&mut wand);
+                self.fremde_waende(&mut wand);
                 let vorher = alt.kosten.clone();
                 self.karte = Karte::neu(&self.land, &wand, alt);
                 self.karte.umzaeunt(&self.zaeune(), &self.arbeitsorte());
@@ -214,6 +215,9 @@ impl Welt {
             for m in self.leute.iter().filter(|m| m.fort).cloned().collect::<Vec<_>>() {
                 self.merke(&m.plan, -1);
                 self.mit_leeren_haenden(&m);
+                if m.waffe && m.rolle == Rolle::Dorf {
+                    self.verbrauche(crate::Ware::Waffen, 1);
+                }
                 if let Some((w, n)) = m.traegt {
                     self.verbrauche(w, n);
                     if matches!(m.rolle, Rolle::Raeuber(_)) {
@@ -257,6 +261,8 @@ impl Welt {
             self.herren_sekunde();
             self.fuhre_sekunde();
             self.fehde_sekunde();
+            self.rotten_sekunde();
+            self.doerfer_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();
