@@ -67,6 +67,7 @@ impl Welt {
             karte: &self.karte,
             verkehr: &self.verkehr,
             tore: &self.ring.tore,
+            bruecken: &self.bruecken,
             vor: &self.leute,
             nach: &[],
             nass: self.nass,
@@ -112,6 +113,7 @@ impl Welt {
             karte: &self.karte,
             verkehr: &self.verkehr,
             tore: &self.ring.tore,
+            bruecken: &self.bruecken,
             vor: &self.leute,
             nach: &[],
             nass: self.nass,
@@ -361,6 +363,7 @@ impl Welt {
                 let k = (schritt / abstand(q, m.ort).max(0.01)).min(1.);
                 [0, 1].map(|i| m.ort[i] + (q[i] - m.ort[i]) * k)
             });
+            let p = weg.am_ufer(m, p, z);
             // Whoever finds no other way for all his pushing hops down in the end.
             m.ort = if m.stau > crate::platz::DURCH + 20 { p } else { weg.an_den_brettern(m.ort, p) };
             // Held up at the stage, one looks for its steps again instead of pushing against the boards.

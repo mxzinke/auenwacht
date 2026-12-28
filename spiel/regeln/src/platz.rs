@@ -799,6 +799,7 @@ pub(crate) struct Weg<'a> {
     pub karte: &'a crate::weg::Karte,
     pub verkehr: &'a Verkehr,
     pub tore: &'a [crate::ring::Torzu],
+    pub bruecken: &'a [crate::strasse::Bruecke],
     pub vor: &'a [Mensch],
     pub nach: &'a [Mensch],
     /// How muddy the bare ground is.
@@ -824,6 +825,24 @@ pub(crate) struct Nah {
     pub was: bool,
 }
 impl Weg<'_> {
+    /// Turning, or making room for the man coming the other way, can take a foot off the stones.
+    pub(crate) fn am_ufer(&self, m: &Mensch, p: Ort, z: Ort) -> Ort {
+        let geht = |q| self.land.trockener_tritt(q, self.bruecken);
+        if m.rotte.is_none() || m.rolle != Rolle::Dorf || geht(p) || !geht(m.ort) || m.stau > DURCH || m.pfad.len() == 1 && !geht(z) {
+            return p;
+        }
+        let d = abstand(m.ort, p) / abstand(m.ort, z).max(0.01);
+        let [x, y] = [0, 1].map(|i| (z[i] - m.ort[i]) * d);
+        for w in [0f32, 0.55, -0.55, 1.1, -1.1, 1.57, -1.57] {
+            let (s, c) = w.sin_cos();
+            let q = [m.ort[0] + x * c - y * s, m.ort[1] + x * s + y * c];
+            if geht(q) && self.karte.tritt(m.ort, q) {
+                return q;
+            }
+        }
+        m.ort
+    }
+
     #[inline]
     pub(crate) fn nachbarn(&self, o: Ort, weit: f32, mut f: impl FnMut(&Mensch)) {
         self.verkehr.nachbarn(o, weit, |i| {

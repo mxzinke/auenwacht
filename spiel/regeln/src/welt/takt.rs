@@ -159,6 +159,7 @@ impl Welt {
                             karte: &self.karte,
                             verkehr: &self.verkehr,
                             tore: &self.ring.tore,
+                            bruecken: &self.bruecken,
                             vor,
                             nach,
                             nass: self.nass,

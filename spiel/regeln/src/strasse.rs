@@ -468,6 +468,13 @@ impl Land {
             .iter()
             .any(|d: &Ort| self.feld([p[0] + d[0], p[1] + d[1]]).is_some_and(|f| self.bach.get(f).is_some_and(|b| *b > 100)))
     }
+    /// A step onto a bridge or a stone is dry too. Leave room at the edge for a turn.
+    pub(crate) fn trockener_tritt(&self, p: Ort, bruecken: &[Bruecke]) -> bool {
+        !(self.im_bach(p) || self.am_bach(p, 0.1))
+            || self.alte_bruecke(p).is_some()
+            || self.furt(p)
+            || bruecken.iter().any(|b| b.hoehe(p).is_some() || b.decke.is_none() && naechster(&[b.von, b.nach], p).0 < TRITT + 0.08)
+    }
     /// Lays a finished stretch. Better ground swallows the poorer, and what meets end to end becomes one road.
     pub(crate) fn strasse_legen(&mut self, zug: &[Ort], decke: Decke) {
         let rand = decke.breite() * 0.42;
@@ -1184,6 +1191,14 @@ impl Welt {
             let ab = aus.len();
             for (_, _, z) in &self.wegenetz().kanten {
                 self.land.querungen(&rund(z, 6, |_| true), None, &mut aus);
+            }
+            // The watch changes at the gates and ladders, even before a trail shows in the grass.
+            for turm in self.bauten.iter().filter(|b| b.art == Wachturm && b.fertig()) {
+                for fuss in self.ring.aufgaenge.iter().map(|a| a.fuss).chain(self.bauten.iter().filter(|b| b.art == Tor && b.haelt()).map(|b| b.ort)) {
+                    if let Some(weg) = self.karte.suche(turm.tuer(), fuss) {
+                        self.land.querungen(&weg, None, &mut aus);
+                    }
+                }
             }
             // The trail over a ford shifts a little from day to day, the stones do not.
             for b in &mut aus[ab..] {
