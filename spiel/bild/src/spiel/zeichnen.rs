@@ -688,6 +688,12 @@ impl Spiel {
             if self.welt.zuerst == Some(b.id) && b.fortschritt < 1. {
                 setze(p + Vector3::new(0., if zeigt { 2.4 } else { 0. }, 0.), "knopf", "zuerst", 40.);
             }
+            // An unfinished house on which nothing moves says why: the good it lacks, a hand, or the moon.
+            use regeln::bauen::Warten;
+            if let Some(w @ (Warten::Haende | Warten::Nacht)) = self.welt.wartet_auf(b) {
+                setze(p, "lage", if w == Warten::Nacht { "feierabend" } else { "keinehand" }, 40.);
+                continue;
+            }
             // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
             if !zeigt
                 && self.ueber == Some(b.id)

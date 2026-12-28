@@ -145,9 +145,9 @@ const NOCHMAL: f64 = 1.2 * TAG as f64;
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
 const FRIST: f64 = 0.6 * TAG as f64;
 const AM_TOR: f64 = 150.;
-/// After the hut: axe, saw, roof, bank, fisher. The farm comes at the last bell of the third day, so that the night has something
-/// to be placed.
+/// After the hut: axe, saw, roof, bank, fisher. The farm follows them, whatever the hour.
 const ERSTE: usize = 6;
+/// Before that nobody speaks of walls.
 const ERSTE_STUNDE: f64 = 2610. + BEGINN;
 /// Time to look at one new thing before the next.
 const ATEM: f64 = 80.;
@@ -313,7 +313,7 @@ impl Welt {
         // but what leans on a new house follows it at once.
         let anbau = REIHE[k].plan().an.contains(&REIHE[self.offen]);
         let atem = if self.offen >= ERSTE && !anbau { ABSTAND } else { ATEM };
-        if self.gefuehrt && (wartet < atem || self.offen >= ERSTE && self.zeit < ERSTE_STUNDE) {
+        if self.gefuehrt && wartet < atem {
             return;
         }
         let steht = |a: Art| self.bauten.iter().any(|b| b.art == a && b.fertig());
