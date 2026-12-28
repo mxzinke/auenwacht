@@ -170,7 +170,11 @@ impl Welt {
                 self.winter.feuer = (stege.into_iter().map(|o| self.im_freien([o[0] + 1.6, o[1] + 1.6], 2.2)).collect(), bis);
             }
             (Frage::Eis, _) => self.winter.rutsch = bis,
-            (Frage::Steuer, k) => self.schuldspruch(v.mensch, k),
+            (Frage::Steuer, k) => {
+                if let Some(h) = self.wer(v.mensch).map(|m| m.haushalt) {
+                    self.schuldspruch(h, k);
+                }
+            }
         }
     }
     /// The question behind a story, if the winter asks it.

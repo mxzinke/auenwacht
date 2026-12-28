@@ -235,6 +235,7 @@ impl Welt {
             pegel: Default::default(),
             kasse: Default::default(),
             steuer: Default::default(),
+            handel: Default::default(),
             bestellt: [0; WAREN],
             kundschaft: [0.; 4],
             absatz: [0.; WAREN],

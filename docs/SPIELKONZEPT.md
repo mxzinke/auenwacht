@@ -343,13 +343,21 @@ Am 28. November, dem letzten Herbsttag, ist **Jahrmarkt**: Alle Händler kommen,
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.
 - **Kornhändler:** kauft und verkauft Korn, nimmt auch Werkzeug. Jammert über jeden Preis, auch über seinen eigenen.
 
+**Was der Markt zu entscheiden gibt.** Der Markt läuft ohne den Spieler, ab und zu kommt aber etwas, das nur er entscheiden kann. Es liegt als Daten in `regeln/src/anlass.rs`: was, wo, wie sehr es drängt, bis wann, welche Wege es gibt und was daraus wird. Nichts geht von selbst auf, und wer nichts tut, bei dem macht das Dorf das Übliche.
+
+- **Ein ganzer Posten:** Jeder dritte Händler will eine Ware am Stück loswerden, für sechs Zehntel des Wertes. Bis er weiterzieht, kann man zugreifen.
+- **Der Nachbar hat Krieg:** Einer der Nachbarn zahlt ein paar Tage lang mehr für eine Ware. Man kann ihm alles geben, was sich entbehren lässt, wie immer handeln oder nichts verkaufen. Der eine merkt sich das, der andere auch.
+- **Jemand kann die Steuer nicht zahlen:** erlassen, stunden oder eintreiben. Nach vier Tagen ohne Antwort wird die Hälfte erlassen, der Rest hat Zeit.
+
+Die Nachbarn sind eine Liste von Handelspartnern. Neue Herrschaften kommen dort dazu, und was ein erobertes Dorf an Abgaben schuldet, kommt mit dem nächsten Händlerwagen in die Truhe.
+
 **Für eine große Bestellung kommt einer extra.** Braucht das Dorf zehn Lasten von etwas, das in den nächsten Tagen niemand bringt, macht sich am nächsten Tag ein Händler dafür auf den Weg.
 
 **Handel geht durch Hände.** Gekauftes liegt beim Händler, bis jemand aus dem Dorf es holt, Verkauftes trägt jemand zu ihm hin. Das geht vor allem anderen: zuerst die Fuhre, die am meisten bringt, mit Karren und Ochse, wenn es welche gibt. Für weniger als den halben Wert trägt niemand etwas hin. Mit einer **Gästekammer** bleiben die Händler über Nacht und handeln am nächsten Vormittag weiter.
 
 Solange es keinen Marktplatz gibt, kommt etwa alle vier Tage ein **Krämer** mit festen Preisen ans Burgtor. Ist der Nachmittag davor still, schreibt jemand einen Zettel und fragt, was er mitbringen soll.
 
-**Zwei Wege:** Das eine Dorf baut Korn, fischt und backt für sich. Das andere lebt vom Verkauf: Bretter, Bier, Werkzeug und Salzfisch gegen Korn, Eisen und Salz. Es braucht weniger Felder Es braucht weniger Felder und mehr Werkstätten, Karren und Öfen, denn sein Brot steht auf dem Wagen eines anderen.
+**Zwei Wege:** Das eine Dorf baut Korn, fischt und backt für sich. Das andere lebt vom Verkauf: Bretter, Bier, Werkzeug und Salzfisch gegen Korn, Eisen und Salz. Es braucht weniger Felder und mehr Werkstätten, Karren und Öfen, denn sein Brot steht auf dem Wagen eines anderen.
 
 ## Zufriedenheit
 
