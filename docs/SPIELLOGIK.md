@@ -1,43 +1,64 @@
 # Wie in Auenwacht alles zusammenhängt
 
-**Entwurf vom 28.12.2026, wartet auf Freigabe.** Hier steht, wo wir hinwollen. Erst wenn das passt, wird umgebaut. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
+**Entwurf vom 28.12.2026, zweite Fassung, wartet auf Freigabe.** Hier steht, wo wir hinwollen. Erst wenn das passt, wird umgebaut. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
 
-## 1. Der Kern in fünf Sätzen
+## 1. Der Kern
 
 1. Du bist der Burgherr und entscheidest: was gebaut wird, wer recht bekommt, wie hoch die Steuer ist, ob Krieg oder Frieden herrscht.
 2. Jede Entscheidung macht dich bei deinen Leuten beliebter oder unbeliebter.
-3. Wer dich mag, zahlt ehrlich Steuern, arbeitet gern, bleibt im Dorf und meldet sich zu den Truppen.
+3. Wer dich mag, zahlt ehrlich Steuern, arbeitet gern, hält sich an die Regeln und meldet sich zu den Truppen.
 4. Taler, Leute und Truppen bringen dir mehr Land, und mehr Land bringt neue Waren, neue Leute und neue Sorgen.
-5. Das Spiel gibt dir kein Ziel vor. Ob du baust, kämpfst oder klug verheiratest, entscheidest du.
+5. Das Spiel gibt dir kein Ziel vor. Welchen Weg du gehst, entscheidest du.
 
-## 2. Der Kreislauf
+**Spielspaß geht vor Realismus.** Etwas kommt nur ins Spiel, wenn alle drei Antworten Ja sind:
 
-**Entscheiden → Beliebtheit → Steuern, Arbeit, Zuzug, Truppen → mehr Dorf und mehr Land → neue Entscheidungen**
+- Versteht man sofort, warum es passiert?
+- Kann man etwas dagegen oder damit tun?
+- Macht es das Spiel spannender, lustiger oder schöner?
+
+## 2. Was wir weglassen
+
+| Fliegt raus | Stattdessen |
+|---|---|
+| Tod durch Alter, Hunger oder Kälte, verwaiste Kinder, lange Trauer | Hungrige und Frierende murren, arbeiten langsamer und ziehen irgendwann weg. Sterben kann man nur im Kampf |
+| Essen, das im Lager schlecht wird | Vorräte bleiben. Wer viel lagert, lockt höchstens Diebe an |
+| nasse Schuhe, alte Mäntel, eintöniges Essen als Ärgernis | Gute Wege, neues Tuch und Abwechslung machen nur noch froh |
+| Kinder großziehen, Alter und Erbfolge | Heiraten sind einfach in der Zahl begrenzt, siehe Abschnitt 6 |
+| ein Spielende, weil es schlecht läuft | Man fällt zurück und bekommt immer eine Möglichkeit, es zu drehen |
+
+**Der Winter bleibt eine Gefahr:** Wer nicht vorsorgt, verliert Zeit, Leute und Beliebtheit. Wer vorsorgt, wird gefeiert.
+
+## 3. Der Kreislauf
+
+**Entscheiden → Beliebtheit → Steuern, Arbeit, Zuzug, Ordnung, Truppen → mehr Dorf und mehr Land → neue Entscheidungen**
 
 Zwei Werte tragen das ganze Spiel:
 
 | Wert | Wer denkt so über dich? | Was ihn verändert |
 |---|---|---|
-| **Beliebtheit** | deine eigenen Leute, jede Familie für sich | Essen, Wärme, Dach, Steuer, Urteile, gehaltene Versprechen, Feste, Tote |
+| **Beliebtheit** | deine eigenen Leute, jede Familie für sich | Essen, Wärme, Dach, Steuer, Urteile, gehaltene Versprechen, Feste, Siege |
 | **Ansehen** | jeder Nachbar für sich | Hilfe, Handel, Heirat, gehaltene Verträge, Überfälle, deine Stärke |
 
 Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine dritte Zahl. Er sagt, *wofür* du bekannt bist, und bestimmt, wer kommt: Familien ziehen zu einem gerechten Herrn, Söldner eher zu einem strengen.
 
-## 3. Was Beliebtheit bewirkt
+## 4. Was Beliebtheit bewirkt
 
-| Beliebtheit | Steuern | Truppen | Arbeit | Zuzug |
+| Beliebtheit | Steuern | Truppen | Arbeit und Zuzug | Ordnung im Dorf |
 |---|---|---|---|---|
-| über 70 | alle zahlen ehrlich | mehr Freiwillige, als du brauchst | etwas schneller | Familien kommen von selbst |
-| 40 bis 70 | manche verstecken etwas | es melden sich genug, wenn Sold fließt | normal | wenn ein Haus frei ist |
-| 20 bis 40 | viele verstecken etwas, der Eintreiber kommt halb leer zurück | nur gegen hohen Sold | langsamer | keiner kommt, die ersten gehen |
-| unter 20 | ganze Familien weigern sich | nur unter Zwang, sie laufen schnell davon | langsam | Familien ziehen fort, es droht Aufruhr |
+| über 70 | alle zahlen ehrlich | mehr Freiwillige, als du brauchst | flott, Familien kommen von selbst | kaum Vergehen, die Leute melden dir Spuren |
+| 40 bis 70 | manche verstecken etwas | genug, wenn Sold fließt | normal | hin und wieder verschwindet etwas |
+| 20 bis 40 | der Eintreiber kommt halb leer zurück | nur gegen hohen Sold | langsamer, die ersten gehen | Diebe tun sich zusammen |
+| unter 20 | ganze Familien weigern sich | nur unter Zwang, sie laufen schnell davon | es droht Aufruhr | eine Bande hat das Sagen |
 
 - **Es zählt jede Familie einzeln.** Wer bei dir recht bekam, zahlt und kommt mit. Wer sich betrogen fühlt, versteckt sein Geld.
 - **Auch der harte Herr kann herrschen.** Er zwingt, zahlt mehr Sold und lebt von Beute. Das ist schneller, aber teurer und wackliger.
+- **Es gibt immer einen Weg zurück.** Ein Fest, ein Steuererlass oder ein Sieg drehen die Stimmung.
 
-*Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Arbeit, Geburten, Zuzug und Wegzug. Auf Steuern und Truppen wirkt sie nicht, und der Ruf bewirkt fast nichts.
+*Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Arbeit, Geburten, Zuzug und Wegzug. Auf Steuern, Truppen und Diebstahl wirkt sie nicht, und der Ruf bewirkt fast nichts.
 
-## 4. Urteile und kleine Streits
+## 5. Streit, Vergehen und Urteile
+
+### Kleine Streits
 
 Kleine Streits bleiben. Jeder folgt aber denselben vier Regeln:
 
@@ -49,26 +70,59 @@ Kleine Streits bleiben. Jeder folgt aber denselben vier Regeln:
 **Ein Beispiel:** Gisela und Bertold streiten um den Platz am Ufer. Du gibst ihn Gisela.
 - *Sofort:* Gisela strahlt, Bertold zieht grummelnd ab.
 - *Am Steuertag:* Gisela zahlt alles. Bei Bertold findet der Eintreiber „leider nur drei Pfennige“.
-- *Beim nächsten Aufgebot:* Giselas Sohn meldet sich als Erster. Aus Bertolds Haus kommt niemand.
+- *Beim nächsten Aufgebot:* Aus Giselas Haus meldet sich gleich einer. Aus Bertolds Haus kommt niemand.
 - *Der Ausweg:* Du hilfst Bertold beim nächsten Mal, baust einen zweiten Steg oder feierst ein Fest. Dann ist es vergessen.
 
-**Später ein Sprecher je Dorf.** Hast du mehrere Orte, bestimmst du dort einen Sprecher. Er entscheidet die kleinen Streits nach seiner Art: gerecht, streng, gutmütig oder geizig. Was er tut, fällt auf dich zurück. Nur große Fragen kommen noch zu dir, und du kannst ihn jederzeit ersetzen.
+### Vergehen im Dorf
 
-## 5. Drei Wege, ein Spiel
+Auch die eigenen Leute stellen etwas an. Jedes Vergehen kommt aus der Lage im Dorf, also kann man es auch verhindern:
 
-Jeder Weg funktioniert allein, und man kann jederzeit wechseln oder mischen.
+| Vergehen | Kommt vor, wenn | Das hilft vorher |
+|---|---|---|
+| Essen aus dem Lager stibitzt | das Essen knapp ist | mehr Essen, ein Nachtwächter |
+| Griff in die Steuerkasse | die Steuer hoch ist oder der Eintreiber schlecht bezahlt wird | guter Lohn, eine Wache an der Truhe |
+| verwässertes Bier, falsche Gewichte | der Markt voll ist und keiner hinschaut | ein Marktaufseher |
+| schwarz gefischt, gewildert, geschmuggelt | du eine Ware gesperrt hast | freigeben oder bewachen |
+| Schlägerei | es viel Bier und offenen Streit gibt | Streit schlichten, Wache vor der Taverne |
+| Sabotage: ein Rad fehlt, ein Boot treibt davon | eine Familie dich nicht leiden kann | dich mit ihr versöhnen |
 
-| Weg | Was er bringt | Was er braucht | Was er kostet |
+**So läuft es ab:**
+
+1. **Die Spur:** Ein Fass ist leer, Fußspuren führen hinters Haus, jemand tut auffällig unschuldig.
+2. **Das Klären:** Du fragst einen Zeugen, stellst nachts eine Wache auf oder legst einen Köder aus. Du kannst auch gleich jemanden beschuldigen, dann triffst du vielleicht den Falschen.
+3. **Das Urteil:** laufen lassen, Schaden ersetzen, Buße zahlen, einen Tag Pranger, verbannen. Oder du nimmst ihn in deine Dienste, denn ein guter Dieb ist auch ein guter Kundschafter.
+4. **Die Folge:** Milde macht beliebt, lockt aber Nachahmer. Strenge schreckt ab, kostet aber bei der Familie. Wer den Falschen straft, verliert bei allen. Verbannte triffst du manchmal wieder, und zwar bei den Räubern.
+
+Lässt man alles laufen, wird aus einzelnen Langfingern eine Bande mit Anführer. Den kann man jagen, bestechen oder anwerben.
+
+Der Ton bleibt lustig: Wer Käse klaut, wird mit Käse in der Hose erwischt.
+
+*Heute im Spiel:* Diebe und Räuber kommen nur von außen. Dass eigene Leute etwas anstellen, gibt es bloß in einzelnen Geschichten.
+
+### Später ein Sprecher je Dorf
+
+Hast du mehrere Orte, bestimmst du dort einen Sprecher. Er entscheidet kleine Streits und Vergehen nach seiner Art: gerecht, streng, gutmütig oder geizig. Was er tut, fällt auf dich zurück. Nur große Fragen kommen noch zu dir, und du kannst ihn jederzeit ersetzen.
+
+## 6. Sechs Wege, ein Spiel
+
+Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen mischen.
+
+| Weg | So kommst du zu Land | Was du brauchst | Der Haken |
 |---|---|---|---|
-| **Bauen und handeln** | Wohlstand, Taler, Beliebtheit | Waren, Wege, Zeit | Reichtum lockt Diebe und neidische Nachbarn |
-| **Kämpfen** | Beute, Land, Tribut, und das schnell | Waffen, Vorräte, Freiwillige | Tote und trauernde Familien, leere Felder, die Nachbarn verbünden sich |
-| **Verheiraten** | Freunde, Beistand, geerbtes Land | Ansehen, Mitgift, erwachsene Kinder | du musst auch ihnen beistehen, und Erben dauert |
+| **Bauen** | freie Dörfer schließen sich an, weil es bei dir schöner ist | Wohlstand, Beliebtheit, Feste | Reichtum lockt Diebe und Neider |
+| **Handeln** | du kaufst es, oder ein Nachbar hängt so an deinen Waren, dass er sich fügt | Taler, Straßen, begehrte Waren | Karren werden überfallen, Nachbarn sperren Wege |
+| **Kämpfen** | du eroberst es, dazu Beute und Tribut | Waffen, Vorräte, Freiwillige | wer kämpft, fehlt daheim, und die Nachbarn verbünden sich |
+| **Heiraten** | ein Haus wird Familie und überlässt dir Land | Ansehen und eine freie Hochzeit | du musst auch ihnen beistehen |
+| **List** | Spione, Gerüchte und Bestechung, bis ein Dorf die Seite wechselt | Kundschafter, Taler | fliegst du auf, traut dir lange keiner mehr |
+| **Glaube** | Pilger und Kloster bringen Schenkungen | Kirche, Reliquie, ein guter Ruf | die Kirche redet bei deinen Urteilen mit |
 
-**Söhne und Töchter:** Der Burgherr bekommt eine eigene Familie. Heiratet ein Kind in ein Nachbarhaus, seid ihr verbündet. Stirbt dort jemand ohne Erben, fällt das Land an euch. Heiratet jemand bei euch ein, bringt er Mitgift und manchmal eigene Leute mit. Jede Hochzeit ist ein Fest fürs ganze Dorf. Ein Spieljahr dauert bei einfachem Tempo rund sieben Stunden, darum sind zu Beginn schon ein Sohn und eine Tochter fast erwachsen.
+**Heiraten ist einfach:** Du hast eine feste Zahl an Hochzeiten, anfangs zwei, mit jeder Ausbaustufe der Burg eine mehr. Sohn oder Tochter ist dafür einfach da, mit Namen und Gesicht. Du wählst das Nachbarhaus und was die Hochzeit bringen soll: Taler, Truppen oder Land. Danach gibt es ein Fest fürs ganze Dorf.
 
-*Heute im Spiel:* Handel, Kampf, Tribut und Eroberung gibt es. Bei Heiraten kommen nur Kinder der Nachbarn vor, eine eigene Familie fehlt.
+**Entdecken gehört zu jedem Weg:** Ruinen, Höhlen und Schätze liegen überall im Land.
 
-## 6. Die ersten drei Minuten
+*Heute im Spiel:* Handel, Landkauf, Kampf, Tribut und Eroberung gibt es, dazu Heiraten mit Kindern der Nachbarn. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
+
+## 7. Die ersten drei Minuten
 
 Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich dafür, und da draußen gibt es noch andere.**
 
@@ -85,7 +139,7 @@ Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich daf
 
 *Heute im Spiel:* Das erste Haus steht nach etwa drei Minuten, der erste Händler kommt nach gut einer halben Stunde, der Bote noch später.
 
-## 7. Alles sehen, nach und nach bauen
+## 8. Alles sehen, nach und nach bauen
 
 Alle Gebäude stehen von Anfang an in der Leiste. Was noch nicht geht, ist grau und zeigt, wie viele Einwohner es braucht. Beim Darüberfahren sieht man, wofür es gut ist.
 
@@ -102,7 +156,7 @@ Alle Gebäude stehen von Anfang an in der Leiste. Was noch nicht geht, ist grau 
 
 Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch das Freischalten am Kreislauf. Der Trupp kommt früh, damit auch Kämpfer schnell loslegen können.
 
-## 8. Die Welt
+## 9. Die Welt
 
 - **Jedes Gebiet bringt etwas und hat einen Haken.** Erz, aber Räuber. Gute Äcker, aber Hochwasser. Eine Furt mit Zoll, die auch der Nachbar will.
 - **Jeder Gegner ist anders zu nehmen.** Den einen gewinnt man mit Korn, den anderen beeindruckt nur Stärke, der dritte bricht jedes Wort. Man merkt es an dem, was er tut.
@@ -110,21 +164,23 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 *Heute im Spiel:* Große Karte, eigene Landstriche und Herren mit eigenem Wesen gibt es. Das Weiterwachsen fehlt.
 
-## 9. Was man dafür auf dem Bildschirm braucht
+## 10. Was man dafür auf dem Bildschirm braucht
 
 - **Beliebtheit oben links als Zahl mit Pfeil.** Ein Klick zeigt die fünf wichtigsten Gründe, jeder mit der Entscheidung dahinter: „Bertold ärgert sich noch über den Uferplatz“.
 - **Folgen direkt an den Leuten:** kleine Herzen und Wolken über den Köpfen, wenn du entschieden hast.
+- **Spuren in der Welt:** Bei einem Vergehen leuchtet nichts auf, aber wer hinschaut, findet Fußspuren und ein schlechtes Gewissen.
 - **Was noch kommt:** eine kurze Reihe von Zeichen für alles, was aussteht. Der Bote ist morgen zurück, die Hochzeit in drei Tagen, dein Versprechen gilt noch zwei Tage.
 - **Kein vorgegebenes Ziel.** Der Vogt schlägt etwas vor, wenn man ihn fragt.
 
-## 10. Reihenfolge beim Umbau
+## 11. Reihenfolge beim Umbau
 
-1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen
-2. Streits bekommen sichtbare und spätere Folgen
+1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Was in Abschnitt 2 steht, fliegt raus
+2. Streits und Vergehen mit sichtbaren und späteren Folgen
 3. Die ersten drei Minuten, alle Gebäude in der Leiste
-4. Eigene Familie und Heirat
+4. Heiraten, und die Wege Bauen und Handeln bringen Land
 5. Haken je Gebiet, Eigenheiten der Gegner
-6. Sprecher je Dorf
-7. Die Karte wächst weiter
+6. List, danach Glaube
+7. Sprecher je Dorf
+8. Die Karte wächst weiter
 
 Nach jedem Schritt gibt es eine Fassung zum Spielen. Musik und Geräusche laufen nebenher mit. Neue Stimmen kommen erst, wenn das Spiel steht.
