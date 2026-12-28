@@ -349,7 +349,7 @@ pub fn denkt(welt: &Welt, m: &Mensch, regen: bool) -> String {
             "Wer fegt eigentlich beim Vogt?",
             "Seit einer Stunde fegen der Nachbar und ich uns den Dreck gegenseitig vor die Tür.",
         ],
-        Haltung::Schoepfen => &[
+        Haltung::Schoepfen | Haltung::Kurbeln => &[
             "Ich möcht lieber gar nicht wissen, was da unten im Wasser schwimmt.",
             "Seit Ostern will ich schon das Loch in dem Eimer flicken.",
             "Wenn ich in den Brunnen rufe, krieg ich wenigstens Antwort.",
