@@ -209,6 +209,24 @@ impl Werk {
         self.sag(&l.clone().upcast(), was);
         l
     }
+    /// One line to write on, in the hand of the headings.
+    pub(super) fn schreibfeld(&self, name: &str, px: i32, hinweis: &str) -> Gd<LineEdit> {
+        let mut feld = LineEdit::new_alloc();
+        feld.set_text(name);
+        feld.set_max_length(regeln::befehl::NAMENSLAENGE as i32);
+        feld.set_h_size_flags(SizeFlags::EXPAND_FILL);
+        feld.set_select_all_on_focus(true);
+        feld.hinweis(hinweis);
+        feld.add_theme_font_override("font", &self.fett);
+        feld.add_theme_font_size_override("font_size", gross(px));
+        for c in ["font_color", "caret_color"] {
+            feld.add_theme_color_override(c, TINTE);
+        }
+        for art in ["normal", "focus"] {
+            feld.add_theme_stylebox_override(art, &kasten("sprechblase", 9.));
+        }
+        feld
+    }
     pub(super) fn zeile(&self, luft: i32) -> Gd<HBoxContainer> {
         let mut k = HBoxContainer::new_alloc();
         k.add_theme_constant_override("separation", luft);

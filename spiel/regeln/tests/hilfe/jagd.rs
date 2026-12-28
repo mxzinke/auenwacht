@@ -264,7 +264,7 @@ fn tat(w: &Welt, wurf: u64) -> Option<Tat> {
             4 => Befehl::Baumeister,
             5 => Befehl::Zuchtbulle,
             6 => Befehl::Hilf(von(z, &|b| b.art == Wohnhaus)?),
-            _ => Befehl::Begraben,
+            _ => return None,
         },
         95 => match z.unter(6) {
             0 => Befehl::Kirchweih,

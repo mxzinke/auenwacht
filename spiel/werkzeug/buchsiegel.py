@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Bindet das Buch, das beim Laden aufgeht, und gießt das Siegel darauf:  buchsiegel.py      (numpy, scipy, Pillow)
-Schreibt godot/bilder/buch.webp, buchband.webp, siegel_links.webp und siegel_rechts.webp."""
+Schreibt godot/bilder/buch.webp, buchband.webp, siegel_links.webp und siegel_rechts.webp, dazu für die Urkunde beim Umtaufen
+das ganze Siegel (siegel.webp), das Wachs, bevor die Petschaft kommt (siegel_wachs.webp), die Petschaft und die Feder."""
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from schnitzwerk import *
 
 GOLD = farbe(.95, .62, .20)
@@ -65,9 +67,8 @@ strich = (np.abs(np.abs(p.X - 65) - 35) < 1.2)[..., None]
 p.lege(m, np.where(strich, farbe(.36, .09, .04), f), 3 * np.sin(p.Y * .03) + p.kante(m, 3, 2) + .4 * p.rausch(2, 2, 6), .06, 4)
 p.fertig('buchband', .8, .2)
 
-# Das Siegel: ein Turm über zwei Wellen, in rotem Wachs. Der Riss läuft durch die Mitte.
-siegel = []
-for seite in (-1, 1):
+# Das Siegel: ein Turm über zwei Wellen, in rotem Wachs. Der Riss läuft durch die Mitte. 0 ist das ganze Siegel, None das Wachs ohne Bild.
+for seite in (-1, 1, 0, None):
     w = Blatt(300, 300)
     x, y = w.X - 150, w.Y - 150
     phi = np.arctan2(y, x)
@@ -75,9 +76,16 @@ for seite in (-1, 1):
     q = np.hypot(x, y)
     riss = 9 * np.sin(y * .052 + .6) + 6 * np.sign(np.sin(y * .11)) * np.abs(np.sin(y * .11)) ** .5 + 2.5 * np.sin(y * .43)
     ganz = q < rand
-    stueck = ganz & ((x < riss) if seite < 0 else (x >= riss))
+    stueck = ganz & ((x < riss) if seite == -1 else (x >= riss) if seite == 1 else True)
     form = 15 * np.sqrt(np.clip(1 - np.clip((q - rand + 26) / 26, 0, 1) ** 2, 0, 1))
     mulde = stufe(100, 92, q)
+    if seite is None:
+        # A puddle that has just stopped running: high in the middle, with a lazy swell.
+        form = 15 * np.sqrt(np.clip(1 - np.clip(q / rand, 0, 1) ** 3.2, 0, 1)) + 1.6 * np.sin(x * .035 + 1) * np.sin(y * .04)
+        c = farbe(.50, .020, .018) * (1 + .10 * w.rausch(14, 14, 6))[..., None]
+        w.lege(stueck, c, form, .72, 6)
+        w.fertig('siegel_wachs', 1.6, .35)
+        continue
     form -= 9 * mulde
     turm = w.maske(lambda z: (
         z.rectangle([122 * S, 104 * S, 178 * S, 190 * S], fill=255), z.rectangle([113 * S, 88 * S, 187 * S, 110 * S], fill=255),
@@ -95,4 +103,34 @@ for seite in (-1, 1):
     c = farbe(.50, .020, .018) * (1 + .10 * w.rausch(14, 14, 6))[..., None]
     c = c * (.72 + .28 * innen[..., None])
     w.lege(stueck, c, np.minimum(form, form * innen + 2), .62, 6)
-    w.fertig('siegel_links' if seite < 0 else 'siegel_rechts', 1.1, .35)
+    w.fertig({-1: 'siegel_links', 1: 'siegel_rechts', 0: 'siegel'}[seite], 1.1, .35)
+
+# Die Petschaft, von schräg oben: Messingscheibe unten, gedrechselter Griff aus Eiche darüber.
+p = Blatt(220, 300)
+x = p.X - 110
+MESSING = farbe(.62, .40, .12)
+eiche, maser = p.eiche(True, 31, 1.15)
+halb = PchipInterpolator([0, 12, 14, 18, 26, 40, 60, 80, 96, 108, 128, 168, 200, 214, 300], [0, 0, 9, 20, 30, 38, 40, 34, 22, 16, 15, 22, 34, 36, 36])(p.Y).astype(np.float32)
+griff = (np.abs(x) < halb) & (p.Y > 14) & (p.Y < 214)
+rund = np.sqrt(np.clip(1 - (x / np.maximum(halb, 1)) ** 2, 0, 1))
+p.lege(griff, eiche, 26 * rund + .5 * maser, .35, 5)
+for oben, unten, breit in ((100, 112, 21), (206, 226, 40)):
+    band = p.maske(lambda z: z.rounded_rectangle([(110 - breit) * S, oben * S, (110 + breit) * S, unten * S], 5 * S, fill=255))
+    p.lege(band, MESSING * (1 + .08 * p.rausch(5, 5, 32))[..., None], 22 * np.sqrt(np.clip(1 - (x / breit) ** 2, 0, 1)) + 4 * np.sqrt(np.clip(1 - ((p.Y - (oben + unten) / 2) / ((unten - oben) / 2)) ** 2, 0, 1)), .75, 3)
+scheibe = ((x / 88) ** 2 + ((p.Y - 246) / 26) ** 2 < 1) | (np.abs(x) < 88) & (p.Y > 246) & (p.Y < 262) | ((x / 88) ** 2 + ((p.Y - 262) / 26) ** 2 < 1)
+p.lege(scheibe & ~(griff & (p.Y < 214)), MESSING * (1 + .10 * p.rausch(6, 6, 33))[..., None], 30 * np.sqrt(np.clip(1 - (x / 90) ** 2, 0, 1)) + 7 * stufe(272, 240, p.Y), .7, 5)
+p.fertig('petschaft', 1.0, .2)
+
+# Die Feder: ein Gänsekiel, schräg, mit Tinte an der Spitze.
+f = Blatt(240, 240)
+u = ((f.X - 30) + (210 - f.Y)) / 2 ** .5 / 247          # 0 an der Spitze, 1 am Ende der Fahne
+v = ((f.X - 30) - (210 - f.Y)) / 2 ** .5 - 13 * np.sin(np.clip(u, 0, 1) * np.pi)
+breit = PchipInterpolator([-9, .30, .36, .55, .80, .94, 1.0, 9], [0, 0, 9, 21, 20, 11, 0, 0])(u) * np.where(v > 0, 1.0, .62)
+kerbe = .96 + .035 * np.sin(u * 95 + np.sign(v) * 1.3) * (np.abs(v) > 5) - .35 * ((np.abs(u - .62) < .008) & (v > 3)) - .3 * ((np.abs(u - .47) < .007) & (v < -3))
+fahne = (np.abs(v) < breit * kerbe) & (u > .3) & (u < 1)
+strahl = np.sin((u * 247 - np.abs(v) * .9) * 1.5)
+ton = farbe(.80, .76, .68) * (1 - .18 * stufe(.75, 1, u))[..., None] * (1 + .05 * strahl)[..., None]
+f.lege(fahne, ton, 6 * np.clip(1 - np.abs(v) / np.maximum(breit, 1), 0, 1) + .6 * strahl, .08, 4)
+kiel = (np.abs(v) < np.interp(u, [0, .05, .3, .95], [.6, 3.4, 3.2, .8])) & (u > 0) & (u < .96)
+f.lege(kiel, np.where((u < .09)[..., None], farbe(.03, .025, .05), farbe(.74, .60, .36)), 4 * np.sqrt(np.clip(1 - (v / 3.6) ** 2, 0, 1)), .4, 3)
+f.fertig('feder', .8, .2)
