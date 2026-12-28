@@ -255,7 +255,8 @@ impl Tiere {
             let c = match t.sorte {
                 Sorte::Huhn if t.eilig && t.flattert => "flattern",
                 Sorte::Huhn if t.v > schnell("rennen") * if t.clip == "rennen" { 0.45 } else { 0.6 } => "rennen",
-                Sorte::Reh if t.eilig => "fliehen",
+                // Turn on planted hooves before bounding away. A bound has no ground contact correction.
+                Sorte::Reh if t.eilig && t.v > geh * t.groesse => "fliehen",
                 Sorte::Kraehe if start => "auffliegen",
                 Sorte::Kraehe => "fliegen",
                 _ if t.v > lauf => "rennen",

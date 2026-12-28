@@ -91,7 +91,29 @@ impl Tiere {
                 let trupp = self.herde.iter().filter(|t| t.sorte == s).nth((n / 3 * 3) as usize).filter(|_| s == Sorte::Reh && n % 3 > 0).map(|t| t.ort);
                 let o = (0..40).map(|_| [self.z() * 190. - 95., self.z() * 190. - 95.]).find(|&o| welt.karte_frei(o) && welt.bauten.iter().all(|b| abstand(b.ort, o) > 40.));
                 let o = trupp.map(|o| [o[0] + self.z() * 5. - 2.5, o[1] + self.z() * 5. - 2.5]).or(o);
-                if let Some(t) = o.and_then(|o| self.tier(s, None, 0, n, o)) {
+                if let Some(mut t) = o.and_then(|o| self.tier(s, None, 0, n, o)) {
+                    if s == Sorte::Reh {
+                        // The map of paths allows passing a tree. A whole deer needs room to stand and turn.
+                        let frei = |p: Ort| {
+                            welt.karte_frei(p)
+                                && self.herde.iter().filter(|a| a.sorte == s).all(|a| abstand(a.ort, p) > 1.6)
+                                && welt.land.baeume.iter().all(|b| b.gefaellt.is_some() || b.wuchs < 0.3 || (b.ort[0] - p[0]).abs() > 1.4 || abstand(b.ort, p) > 1.4)
+                        };
+                        if !frei(t.ort) {
+                            let [x, z] = t.ort;
+                            t.ort = (1..=24)
+                                .map(|i| {
+                                    let (sin, cos) = (2.4 * i as f32).sin_cos();
+                                    let r = (i as f32).sqrt();
+                                    [x + r * sin, z + r * cos]
+                                })
+                                .find(|&p| frei(p))
+                                .unwrap_or(t.ort);
+                        }
+                        // Until the first decision, stand on all four hooves instead of holding the rig pose.
+                        t.clip = "stehen";
+                        t.spieler.play_ex().name(t.clip).done();
+                    }
                     self.herde.push(t);
                     if eins(self) {
                         return;
