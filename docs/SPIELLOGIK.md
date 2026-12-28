@@ -153,12 +153,13 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 
 ### Truppen führen
 
-Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber nur mit der Maus.
+Kämpfen soll sich so direkt steuern lassen wie in Stronghold, aber ganz ohne Tastatur. Jeder Befehl geht auch nur mit Linksklick über einen Knopf in der Truppenleiste, damit es am Trackpad genauso gut klappt. Der Rechtsklick ist die Abkürzung. Rechts ziehen dreht weiter die Kamera, auch im Kampf.
 
 | Was du willst | So geht es |
 |---|---|
 | **Auswählen** | Klick auf die Truppe oder ihre Karte, Rahmen ziehen, Doppelklick nimmt alle derselben Art im Bild, ein Knopf nimmt alle |
-| **Schicken** | Rechtsklick. Mit gehaltener rechter Taste ziehst du eine Linie, dort stellen sie sich auf und schauen nach vorn |
+| **Schicken** | Rechtsklick auf Boden oder Gegner |
+| **Linie ziehen** | Knopf „Linie“, dann mit links ziehen. Dort stellen sie sich auf und schauen nach vorn |
 | **Haltung** | *Stehen bleiben:* verlässt den Platz nicht, wehrt sich aber. *Verteidigen:* geht nahen Feinden ein Stück entgegen und kommt zurück. *Angreifen:* sucht und verfolgt Feinde |
 | **Aufstellung** | *Reihe* gegen Fußvolk, *dichter Block* gegen einen Sturm, *locker* gegen Pfeile |
 | **Mauern besetzen** | Rechtsklick auf Turm, Tor oder Mauer, die Truppe steigt hinauf. Bogenschützen sehen und schießen von dort weiter |
