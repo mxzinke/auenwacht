@@ -387,17 +387,30 @@ fn baue(w: &mut Werk, was: Spur) {
             }
             for j in 0..5 {
                 let x = (j as f32 - 2.) * 0.25;
-                let l = los.zw(0.3, 0.46);
-                let c = [GRUEN, V(0.42, 0.24, 0.62), V(0.62, 0.55, 0.12)][j % 3];
+                let l = los.zw(0.26, 0.36);
                 let o = V(x, -0.02, 0.13);
-                for i in 0..if w.nah { 6 } else { 2 } {
-                    let d = V(los.zw(-0.055, 0.055), 0., los.zw(-0.05, 0.05));
-                    let ton = c * los.zw(0.6, 1.2);
-                    w.laub(o + d * 0.3 - Y * 0.04, o + d * 1.4 - Y * (l * los.zw(0.75, 1.) + i as f32 * 0.004), ton, 0.05);
-                }
-                if w.nah {
-                    w.block(0.9, Tuch, STROH, o - Y * 0.08, V(0.06, 0.03, 0.06));
-                }
+                // Sage, lavender, yarrow: the stalks spread below the cord, the flowers hang head down.
+                let (stiel, kopf) = [(V(0.42, 0.52, 0.34), None), (V(0.36, 0.42, 0.27), Some(V(0.44, 0.27, 0.80))), (V(0.40, 0.42, 0.18), Some(V(1.1, 0.78, 0.12)))][j % 3];
+                // Close to the wall, so they only nod in the wind.
+                w.haengend(j, o, 0.6, |w| {
+                    for i in 0..if w.nah { 11 } else { 4 } {
+                        let d = werk::kreis(i as f32 * 2.4) * (0.085 * ((i as f32 + 0.5) / 11.).sqrt());
+                        let quer = werk::kreis(i as f32 * 2.4 + 1.57) * if w.nah { 1. } else { 2.2 };
+                        let (a, m, e) = (o - d * 0.35 - Y * 0.01, o + d * 0.4 - Y * (l * 0.55), o + d * 1.2 - Y * (l * los.zw(0.8, 1.)));
+                        let mut beide = |c: V, q: [V; 4]| {
+                            w.flaeche(0.9, Pflanze, c, &q);
+                            w.flaeche(0.9, Pflanze, c * 0.8, &[q[0], q[3], q[2], q[1]]);
+                        };
+                        beide(stiel * los.zw(0.65, 1.1), [a, m + quer * 0.02, e, m - quer * 0.02]);
+                        if let Some(c) = kopf {
+                            let (c, s) = (c * los.zw(0.75, 1.2), e - Y * 0.07);
+                            beide(c, [e + Y * 0.02, (e + s) * 0.5 + quer * 0.022, s, (e + s) * 0.5 - quer * 0.022]);
+                        }
+                    }
+                    if w.nah {
+                        w.block(0.9, Tuch, STROH, o - Y * 0.07, V(0.05, 0.025, 0.05));
+                    }
+                });
             }
         }
         Zwiebeln => {
