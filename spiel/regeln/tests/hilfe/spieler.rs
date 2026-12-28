@@ -19,12 +19,46 @@ pub struct Suche {
     pub hacker: Option<(usize, bool)>,
     /// Hears Wendelin name one of the big things and keeps his thalers for it.
     pub hoert: bool,
+    /// Seconds from the moment a question is asked until he answers.
+    pub bedenkt: f64,
+    /// Lets everybody wave: no answer to a story, a request or a letter.
+    pub uebergeht: bool,
+    fragen: Vec<(u32, f64)>,
     stand: (Vec<(u32, bool)>, Vec<bool>),
     vergebens: [Vec<Art>; 4],
 }
 impl Default for Suche {
     fn default() -> Self {
-        Self { mauern: 2, tuechtig: false, handel: false, hacker: None, hoert: false, stand: Default::default(), vergebens: Default::default() }
+        Self {
+            mauern: 2,
+            tuechtig: false,
+            handel: false,
+            hacker: None,
+            hoert: false,
+            bedenkt: 0.,
+            uebergeht: false,
+            fragen: vec![],
+            stand: Default::default(),
+            vergebens: Default::default(),
+        }
+    }
+}
+impl Suche {
+    /// Whether he has thought about this one long enough.
+    fn bedacht(&mut self, id: u32, jetzt: f64) -> bool {
+        if self.uebergeht {
+            return false;
+        }
+        if self.bedenkt <= 0. {
+            return true;
+        }
+        match self.fragen.iter().find(|f| f.0 == id) {
+            Some(f) => jetzt - f.1 >= self.bedenkt,
+            None => {
+                self.fragen.push((id, jetzt));
+                false
+            }
+        }
     }
 }
 /// A player without much cleverness, to see whether the numbers hold.
@@ -274,18 +308,19 @@ pub fn regiere(w: &mut Welt, suche: &mut Suche) {
         let _ = w.befehl(Befehl::Burg);
     }
     // A friend first, then the spears, and the purse only if there are too few of them.
-    if w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) {
+    if !suche.uebergeht && w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) {
         use fehde::Antwort::*;
         let wachen = w.dorf().filter(|m| w.ist_wache(m)).count();
         let wie = if wachen >= 6 { [Hilfe, Standhalten, Suehne] } else { [Hilfe, Suehne, Standhalten] };
         let _ = wie.into_iter().any(|a| w.befehl(Befehl::Fehde(a)).is_ok());
     }
-    if w.vorfall_offen().is_some() {
+    let (jetzt, frage) = (w.takt as f64 * SCHRITT as f64, w.vorfall_offen().map(|v| v.id));
+    if frage.is_some_and(|id| suche.bedacht(id, jetzt)) {
         let k = if suche.tuechtig && tuechtig::herold(w) { 0 } else { [0, 1, 2][w.tag() as usize % 3] };
         let _ = [k, 0, 1].into_iter().any(|k| w.befehl(Befehl::Entscheide(k)).is_ok());
     }
     // Promises only what is likely to come true.
-    for b in w.bitten.clone().iter().filter(|b| b.stand == wunsch::Stand::Offen) {
+    for b in w.bitten.clone().iter().filter(|b| b.stand == wunsch::Stand::Offen && suche.bedacht(b.id, jetzt)) {
         use wunsch::Anliegen::*;
         let reicht = |x: Ware| w.bestand(x) as usize > w.haushalte.len();
         let kann = match b.was {
