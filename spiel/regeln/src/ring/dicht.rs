@@ -49,8 +49,10 @@ impl Welt {
         let mut wehr = vec![false; self.land.felder()];
         self.wehr_waende(&mut wehr);
         let wehr = self.waende_auf(wehr, true);
-        let mut reihe: Vec<usize> = (0..self.land.felder()).filter(|&f| innen[f]).collect();
         let n = self.land.n();
+        // From the fields beside a house on.
+        let neben = |f: usize| [f.wrapping_sub(1), f + 1, f.wrapping_sub(n), f + n].into_iter().filter(|h| *h < haeuser.len());
+        let mut reihe: Vec<usize> = (0..self.land.felder()).filter(|&f| haeuser[f]).flat_map(neben).filter(|&f| innen[f]).collect();
         while let Some(f) = reihe.pop() {
             for h in [f.wrapping_sub(1), f + 1, f.wrapping_sub(n), f + n] {
                 if h < self.land.felder() && (h / n == f / n || h % n == f % n) && haeuser[h] && !wehr[h] && !innen[h] {

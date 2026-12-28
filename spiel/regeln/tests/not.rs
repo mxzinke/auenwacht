@@ -144,6 +144,7 @@ fn wer_im_grab_liegt_zieht_nicht_weg() {
         mal: 0,
         besorgt: false,
         seit: 0.,
+        still: false,
     };
     let bitten = [bitte(1, Stand::Offen), bitte(2, Stand::Versprochen)];
     w.bitten.extend(bitten);

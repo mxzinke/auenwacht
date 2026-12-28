@@ -30,7 +30,10 @@ Der Platz muss flach und frei sein, die Prüfbefehle ebnen nichts ein.
 Die echten Dörfer: `gross 5003; nachbar` schreibt zu jedem Herrn eine Zeile mit der fertigen `sicht` auf seine Burg.
 
 ## Bewegung
-Fahne und Wandtuch im Wind, Torflügel stehen offen. Sonst nichts.
+Fahne und Wandtuch im Wind, Torflügel stehen offen. Hühner, Schafe, ein Schwein und ein Hund laufen herum, solange man vor dem Dorf steht.
+
+## Boden und Höfe
+Vom Burgtor laufen ausgetretene Pfade von Tür zu Tür (`Welt::fremde_tritte`). Wo mehr Türen dahinter liegen, sind sie kahler, und einer führt aus dem Dorf in unsere Richtung. Sie folgen den Häusern, auch wenn die umziehen. Um die Häuser stehen dieselben Zäune, Bänke und Holzstapel wie bei uns, sobald man nah ist.
 
 ## Zusammenspiel
 | | Antwort | Ansicht |
@@ -42,6 +45,6 @@ Fahne und Wandtuch im Wind, Torflügel stehen offen. Sonst nichts.
 | Nachbarn | Dach und Stein gehören zum Landstrich, die Läden der Burg zum Wappen (`wappen`) | `karst`, `au` |
 
 ## Offen
-- An den Häusern der Nachbarn stehen noch keine Zäune, Bänke und Holzstapel, auf ihren Weiden keine Tiere.
+- Durch die Gartenzäune der Nachbarn gehen ihre Leute noch hindurch, die Wegekarte kennt sie nicht.
 - Die Mauer der Regeln (Ring mit 22 m) und die gebaute Mauer der Burg stehen ineinander.
 - Das Wasser im Graben ist gemalt und spiegelt nicht.

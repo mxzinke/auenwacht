@@ -138,23 +138,11 @@ impl Spiel {
                 }
                 Wunsch::Tu(ref b) if self.fragt_nach(b) => laut = "tafelAuf",
                 Wunsch::Tu(b) => {
-                    let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
-                    // At the market the order stands beside the button. Anywhere else it needs a word.
-                    let bestellt = if let Befehl::Bestelle(x, n @ 1..) = b {
-                        self.welt.bringt_wann(x).filter(|_| self.blatt != Some(Blatt::Markt)).map(|(tag, _)| texte::bestellt(x, n, tag.saturating_sub(self.welt.tag())))
-                    } else {
-                        None
-                    };
-                    let handel = handel || matches!(b, Befehl::Fuhre(_));
-                    if matches!(b, Befehl::Bestelle(..)) {
-                        tafel::bogen::schlage_vor(None);
-                    }
-                    // What was bought need not have a place of its own in the bar: say where it went.
-                    let bestellt = bestellt.or(if let Befehl::Kaufe { ware, menge, .. } = b { Some(format!("+{menge} {}, ins Lager", ware.name())) } else { None });
+                    let handel = matches!(b, Befehl::Gebiet(_) | Befehl::Fuhre(_) | Befehl::Anlass(..));
                     let fuhre = matches!(b, Befehl::Fuhre(_)) && self.blatt != Some(Blatt::Markt);
                     let geht = self.welt.befehl(b);
-                    let bestellt = bestellt
-                        .or_else(|| self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag()))));
+                    // Anywhere but at the market an order needs a word.
+                    let bestellt = self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag())));
                     if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {
                         t.tafel.rufe(&s, self.maus);
                     }
@@ -171,6 +159,7 @@ impl Spiel {
                 }
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
                 Wunsch::Rotte(w) => laut = self.rottenwunsch(w),
+                Wunsch::Raub(w) => laut = self.raubwunsch(w),
                 Wunsch::Modus(m) => {
                     self.modus = m;
                     // He has said his piece, and the good places may lie behind it.
@@ -312,7 +301,6 @@ impl Spiel {
                     } else {
                         "tafelAuf"
                     };
-                    tafel::bogen::schlage_vor(None);
                     self.blatt_seit = self.uhr;
                     self.vor_dem_buch = None;
                     if let Some(t) = &mut self.teile {
@@ -499,6 +487,15 @@ impl Spiel {
                         t.kamera.heim(b.ort, b.dreh);
                     }
                 }
+                Wunsch::Ausblick(von, nach) => {
+                    (self.blatt, self.wahl, self.modus) = (None, Wahl::Nichts, Modus::Schau);
+                    if let Some(t) = &mut self.teile {
+                        t.kamera.ausblick(von, nach);
+                    }
+                    if self.welt.lehre() == Some(regeln::einleitung::Lehre::Turm) {
+                        let _ = self.welt.befehl(Befehl::Lehre { alle: false });
+                    }
+                }
                 Wunsch::Wo(w) => {
                     self.kette = Some((w, 14.));
                     let mut orte: Vec<_> = self.welt.bauten.iter().filter(|b| b.lager[w] > 0).map(|b| (b.lager[w], b.id)).collect();
@@ -586,14 +583,6 @@ impl Spiel {
                         t.tafel.aushang.blaettern(leute);
                     }
                 }
-                Wunsch::Vorschlag(x, n) => {
-                    tafel::bogen::schlage_vor(Some((x, tafel::bogen::reicht(&self.welt, x, n))));
-                    if self.blatt != Some(Blatt::Markt) {
-                        (self.blatt, self.blatt_seit, self.vor_dem_buch) = (Some(Blatt::Markt), self.uhr, None);
-                        (self.wahl, self.modus, self.gruppe) = (Wahl::Nichts, Modus::Schau, None);
-                        laut = "tafelAuf";
-                    }
-                }
                 Wunsch::Nachlese => {
                     // Under an open sheet nobody would see it.
                     self.blatt = None;
@@ -646,9 +635,9 @@ impl Spiel {
                     }
                 }
                 Wunsch::Gelesen => {
-                    // Whoever has read a lesson has learned it. What there is to do stays until it is done.
+                    // Read is not done: the step stays, only he is silent. What asks for nothing is over with it.
                     use regeln::einleitung::Lehre;
-                    if self.welt.lehre().is_some_and(|l| !matches!(l, Lehre::Feuer | Lehre::Forst | Lehre::Haus)) {
+                    if matches!(self.welt.lehre(), Some(Lehre::Winter | Lehre::Steuer)) {
                         let _ = self.welt.befehl(Befehl::Lehre { alle: false });
                     }
                     if let Some(t) = &mut self.teile {

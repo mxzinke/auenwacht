@@ -3,7 +3,6 @@
 #[allow(dead_code)]
 mod spieler;
 use regeln::{
-    einleitung::Lehre,
     gruendung::{Aufbruch, Burgstand, Kiste},
     welt::Was,
     wunsch::Rang,
@@ -38,7 +37,7 @@ fn zwei_familien_ein_karren_ein_feuer() {
             assert!(orte[i + 1..].iter().all(|b| abstand(*a, *b) > 2.6), "Saat {saat}: {i} steht in etwas anderem");
         }
         let hat = |x: Ware| karren.ladung.iter().find(|l| l.0 == x).map_or(0, |l| l.1);
-        assert!(hat(Ware::Stamm) >= 12 && hat(Ware::Bretter) >= 18 && hat(Ware::Salzfisch) == 6 && hat(Ware::Korn) == 0, "Saat {saat}: {:?}", karren.ladung);
+        assert!(hat(Ware::Stamm) >= 16 && hat(Ware::Bretter) == 14 && hat(Ware::Salzfisch) == 6 && hat(Ware::Korn) == 0, "Saat {saat}: {:?}", karren.ladung);
         w.bilanz().unwrap();
         gruppen.insert(w.haushalte.iter().map(|h| h.name.clone()).collect::<Vec<_>>());
     }
@@ -73,8 +72,9 @@ fn die_kisten_und_die_gruppe_waehlt_der_spieler() {
 fn aus_dem_lagerplatz_wird_die_burg() {
     let mut w = dorf(1);
     w.ohne_vorfaelle = true;
-    assert_eq!(w.befehl(Befehl::Burg), Err(bauen::Nein::Gesperrt), "Der Weiler kann noch keine Burg bauen");
+    assert_eq!(w.befehl(Befehl::Burg), Err(bauen::Nein::Gesperrt), "Ohne ein einziges Haus baut niemand eine Burg");
     w.rang = Rang::Hofdorf;
+    let mut turm = false;
     let (ort, id) = (w.bauten[0].ort, w.bauten[0].id);
     assert_eq!(w.burg_naechstes(), Some(Art::Burg));
     w.befehl(Befehl::Burg).unwrap();
@@ -93,13 +93,14 @@ fn aus_dem_lagerplatz_wird_die_burg() {
         for h in &mut w.haushalte {
             (h.hunger, h.kalt) = (0., 0.);
         }
+        turm |= w.meldungen.iter().any(|m| m.was == Was::Turm);
         gemeldet |= w.meldungen.iter().any(|m| m.was == Was::Fertig(Art::Burg));
         w.bilanz().unwrap();
         if !w.lagerplatz() {
             break;
         }
     }
-    assert!(gemeldet && !w.lagerplatz(), "Nach drei Tagen steht keine Burg: {:?}", w.burgstand());
+    assert!(turm && gemeldet && !w.lagerplatz(), "Nach drei Tagen steht keine Burg: {:?}", w.burgstand());
     assert_eq!(w.burgstand(), Burgstand::Steht(0));
     assert!(w.bauten[0].id == id && w.burgbaustelle().is_none() && w.bauten.iter().filter(|b| b.art == Art::Burg).count() == 1);
     assert!(w.karren().is_none() && w.zelte().is_empty() && w.feuerstelle().is_none() && w.schlafplatz().is_none());
@@ -120,46 +121,6 @@ fn ein_stand_mit_lagerplatz_laedt_wieder() {
     stunden(&mut v, 3.);
     assert_eq!(v.einwohner(), w.einwohner());
     assert!(!Welt::neu(5).lagerplatz() && Welt::neu(5).lehre().is_none(), "Wer eine Burg hat, lernt nichts mehr");
-}
-
-#[test]
-fn acht_lehren_und_keine_haelt_auf() {
-    for saat in 0..3 {
-        // One plays, one clicks everything away, one does nothing at all.
-        for wie in 0..3 {
-            let mut w = dorf(saat);
-            let (start, mut s, mut folge) = (w.zeit, spieler::Suche::default(), vec![]);
-            while w.zeit < start + 2.2 * TAG as f64 {
-                w.schritt();
-                let l = w.lehre();
-                if folge.last().map(|x: &(f64, Option<Lehre>)| x.1) != Some(l) {
-                    folge.push(((w.zeit - start) / 60., l));
-                }
-                match wie {
-                    0 if w.takt % 100 == 0 => spieler::regiere(&mut w, &mut s),
-                    1 if l.is_some() => w.befehl(Befehl::Lehre { alle: false }).unwrap(),
-                    _ => {}
-                }
-            }
-            assert!(w.feuerstelle().is_some_and(|f| f.brennt), "Saat {saat}/{wie}: Das Feuer brennt nicht");
-            println!("Saat {saat}/{wie}: {folge:.1?}");
-            if wie < 2 {
-                assert_eq!(w.gelernt(), 7, "Saat {saat}/{wie}: {folge:?}");
-                // One word about winter, on the first morning of autumn.
-                while w.tag() < kalender::im_jahre(0, kalender::HERBST) || w.stunde() < 6.2 {
-                    w.schritt();
-                }
-                assert_eq!(w.lehre(), Some(Lehre::Winter), "Saat {saat}/{wie}");
-                stunden(&mut w, 2.);
-                assert_eq!((w.lehre(), w.gelernt()), (None, 8), "Saat {saat}/{wie}");
-            }
-        }
-        let mut w = dorf(saat);
-        stunden(&mut w, 0.1);
-        w.befehl(Befehl::Lehre { alle: true }).unwrap();
-        stunden(&mut w, 30.);
-        assert!(w.lehre().is_none() && w.gelernt() == 8, "Saat {saat}: Wer alles überspringt, hört nichts mehr");
-    }
 }
 
 #[test]

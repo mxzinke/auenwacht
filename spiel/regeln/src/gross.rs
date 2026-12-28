@@ -2,7 +2,7 @@
 //! The home of the player is a thrown valley without its mountains, `tal.rs` says how it is made.
 use crate::land::{rauschen, stufe};
 use crate::orte::*;
-use crate::raster::verteilt;
+use crate::raster::verteilt_ab;
 use crate::tal::{Klippe, Riss, See, Talart, zwischen};
 use crate::{Land, Ort, Raster, Ware, Welt, Zufall, abstand};
 use std::f32::consts::{PI, TAU};
@@ -41,8 +41,16 @@ pub(crate) struct Weit {
     rau: Vec<f32>,
     /// Metres to the water from the middle of each square of 16, so that most of the land need not ask every river.
     pub wasser: Vec<f32>,
+    /// For each of these squares the first and the last point of the river that may be near.
+    fluss: Vec<(u16, u16)>,
 }
 impl Weit {
+    /// Metres to the bank of the river.
+    pub fn zum_fluss(&self, fluss: &[[f32; 3]], p: Ort) -> f32 {
+        let [i, j] = self.raster.ab_ecke(p).map(|k| (k / 16.).clamp(0., 63.) as usize);
+        let (a, b) = self.fluss.get(j * 64 + i).map_or((0, fluss.len()), |f| (f.0 as usize, f.1 as usize));
+        crate::tal::zum_fluss(&fluss[a..b], p)
+    }
     /// How far the water is at least a good way off, if it is.
     pub fn fern_vom_wasser(&self, p: Ort) -> Option<f32> {
         let [i, j] = self.raster.ab_ecke(p).map(|k| (k / 16.).floor());
@@ -198,10 +206,11 @@ impl Riss {
             grat: vec![999.; (M + 1) * (M + 1)],
             rau: vec![0.; (M + 1) * (M + 1)],
             wasser: vec![],
+            fluss: vec![],
         };
         let s = self.rausch;
         // Every cell goes to the nearest lord on its bank. The lines between them wander.
-        let seite = verteilt(M * M, |c| zur_linie(&fluss, weit.mitte(c)).0 > 0.);
+        let seite = verteilt_ab(M * M, 1, |c| zur_linie(&fluss, weit.mitte(c)).0 > 0.);
         let bank: Vec<bool> = weit.kerne.iter().map(|k| zur_linie(&fluss, *k).0 > 0.).collect();
         for c in 0..M * M {
             let p = weit.mitte(c);
@@ -245,7 +254,8 @@ impl Riss {
         // Mountains at some of the rims, and hills by what the country is.
         let saum = [0; 4].map(|_| if z.zahl() < 0.55 { z.zwischen(16., 34.) } else { 0. });
         let hoch: Vec<f32> = (0..30).map(|_| z.zwischen(26., 40.)).collect();
-        for k in 0..(M + 1) * (M + 1) {
+        let hier = verteilt_ab((M + 1) * (M + 1), 1, |k| {
+            let (mut berg, mut grat) = (0f32, 999f32);
             let e = raster.ecke();
             let p = [(k % (M + 1) * ZELLE) as f32 + e[0], (k / (M + 1) * ZELLE) as f32 + e[1]];
             let heim = stufe(HEIM - 22., HEIM + 40., abstand(p, [0., -8.]));
@@ -267,18 +277,18 @@ impl Riss {
                 });
                 let kerbe = kerbe.fold(0., f32::max);
                 let fuss = 62. + 40. * rauschen(p[0] / 80., p[1] / 80., s + 36);
-                weit.berg[k] = heim * gipfel * (1. - stufe(0., fuss, d)) * (1. - 0.86 * kerbe);
-                weit.grat[k] = d;
+                berg = heim * gipfel * (1. - stufe(0., fuss, d)) * (1. - 0.86 * kerbe);
+                grat = d;
             }
             let [u, v] = raster.ab_ecke(p);
             for (weg, h) in [u, v, 1024. - u, 1024. - v].into_iter().zip(saum) {
                 let da = (1. - stufe(0., 74., weg + 40. * (rauschen(p[0] / 50., p[1] / 50., s + 38) - 0.5))) * h * (0.6 + 0.8 * rauschen(p[0] / 47., p[1] / 47., s + 39));
-                weit.berg[k] = weit.berg[k].max(da * heim);
+                berg = berg.max(da * heim);
             }
             let wer = weit.kammer[weit.zelle(p)] as usize;
             // Around a village it is level enough to build.
             let dorf = weit.kerne.iter().map(|q| abstand(*q, p)).fold(f32::MAX, f32::min);
-            weit.rau[k] = heim
+            let rau = heim
                 * stufe(30., 105., dorf)
                 * match weit.boden[wer] {
                     Landstrich::Moor | Landstrich::Auwald => 3.,
@@ -287,6 +297,10 @@ impl Riss {
                     Landstrich::Eichenhain => 13.,
                     _ => 19.,
                 };
+            (berg, grat, rau)
+        });
+        for (k, (berg, grat, rau)) in hier.into_iter().enumerate() {
+            (weit.berg[k], weit.grat[k], weit.rau[k]) = (berg, grat, rau);
         }
         self.uebergaenge(z, &mut weit, &seite);
         self.gewaesser_und_hoehen(z, &mut weit);
@@ -297,8 +311,16 @@ impl Riss {
         self.adern.retain(|a| abstand(a.0, [0., 0.]) < 62.);
         self.wesen.paesse.truncate(1);
         let e = raster.ecke();
-        weit.wasser = (0..64 * 64).map(|k| self.ufer([(k % 64 * 16 + 8) as f32 + e[0], (k / 64 * 16 + 8) as f32 + e[1]])).collect();
+        let mitte = |k: usize| [(k % 64 * 16 + 8) as f32 + e[0], (k / 64 * 16 + 8) as f32 + e[1]];
+        let f = &self.wesen.fluss;
+        // One more than half such a square, and past the rim somebody asks for a place beyond it.
+        let nah = |k: usize, i: usize| (0..2).all(|a| (f[i][a] - mitte(k)[a]).abs() < 70. + 24.);
+        weit.fluss = (0..64 * 64)
+            .map(|k| (0..f.len()).filter(|&i| nah(k, i)).fold((0, 0), |s, i| if s.1 == 0 { (i as u16, (i + 2).min(f.len()) as u16) } else { (s.0, (i + 2).min(f.len()) as u16) }))
+            .collect();
         self.weit = Some(Box::new(weit));
+        let wasser = verteilt_ab(64 * 64, 1, |k| self.ufer(mitte(k)));
+        self.weit.as_mut().unwrap().wasser = wasser;
     }
     /// What everybody has too much of, what he lacks and which soil he sits on. The lack of one is the plenty of another.
     fn wer_was(&self, z: &mut Zufall, n: usize) -> (Vec<Ware>, Vec<Ware>, Vec<Landstrich>) {
@@ -497,7 +519,7 @@ impl Land {
                 _ => boden,
             }
         };
-        self.orte.striche = Zellen(verteilt(M * M, |c| strich(weit.mitte(c)) as u8));
+        self.orte.striche = Zellen(verteilt_ab(M * M, 1, |c| strich(weit.mitte(c)) as u8));
     }
     /// Territories grow from their middles until they meet: slowly over brooks and slopes, never over a range or the river.
     pub(crate) fn gebiete_setzen(&mut self, riss: &Riss, z: &mut Zufall) {
@@ -767,10 +789,9 @@ impl Welt {
             };
         }
         let offen = |w: &Self, p: Ort, r: f32| w.karte.nah_ort(p).is_some_and(|o| abstand(o, p) < r);
+        // One with the same territory on both sides is none.
+        self.land.orte.engen.retain(|e| e.gebiete[0] != e.gebiete[1]);
         for e in &self.land.orte.engen {
-            if e.gebiete[0] == e.gebiete[1] {
-                return Some("Enge führt nirgendwohin");
-            }
             if !offen(self, e.ort, 3.) || e.enden().iter().any(|p| !offen(self, *p, 9.)) {
                 return Some(match e.art {
                     Engenart::Pass => "Pass zu",
@@ -817,7 +838,8 @@ impl Welt {
         self.gebiete_bewerten(weit, z);
         // Hamlets where nobody rules yet.
         let mut frei: Vec<usize> = (0..self.land.gebiete.len()).filter(|&g| self.land.besitzer(g) == NIEMAND && self.land.gebiete[g].lager.is_none()).collect();
-        for _ in 0..(4 + z.unter(5)).min(frei.len()) {
+        let genug = 4 + z.unter(5);
+        while self.land.orte.weiler.len() < genug && !frei.is_empty() {
             let g = frei.remove(z.unter(frei.len()));
             let Some(o) = self.bauplatz(self.land.gebiete[g].mitte, 15., 60.) else { continue };
             let start = z.zwischen(0., TAU);
@@ -922,8 +944,10 @@ impl Welt {
                 self.land.naechster_sitz(m).map_or(0., |s| abstand(s.dorf.ort, m)) - v[*g][Reiz::Furt as usize] * 0.2
             };
             let frei = |g: &usize| self.land.besitzer(*g) == NIEMAND && self.land.gebiete[*g].lager.is_none();
-            if let Some(g) = (1..n).filter(frei).max_by(|a, b| wert(a).total_cmp(&wert(b))) {
-                let o = self.land.lagerplatz(self.land.gebiete[g].mitte);
+            let mut wahl: Vec<usize> = (1..n).filter(frei).collect();
+            wahl.sort_by(|a, b| wert(b).total_cmp(&wert(a)));
+            let platz = |g: usize| Some((g, self.land.lagerplatz(self.land.gebiete[g].mitte))).filter(|x| self.lager_gut(x.1));
+            if let Some((g, o)) = wahl.into_iter().find_map(platz) {
                 self.land.baeume.retain(|b| abstand(b.ort, o) > crate::land::LAGERPLATZ);
                 (self.land.gebiete[g].lager, self.land.gebiete[g].preis) = (Some(o), 0);
             }
@@ -947,8 +971,10 @@ impl Welt {
             let von = sitze.iter().copied().min_by(|a, b| abstand(*a, w.platz.ort).total_cmp(&abstand(*b, w.platz.ort))).unwrap();
             wege.push((von, w.platz.ort, false));
         }
-        for (von, nach, heerweg) in wege {
-            let Some(mut weg) = self.karte.suche(von, nach) else { return Some("Straße zu") };
+        // The searches ask nothing of each other.
+        let gesucht = verteilt_ab(wege.len(), 2, |k| self.karte.suche(wege[k].0, wege[k].1));
+        for ((_, _, heerweg), weg) in wege.into_iter().zip(gesucht) {
+            let Some(mut weg) = weg else { return Some("Straße zu") };
             // A lesser road ends where it meets another one.
             if !heerweg {
                 let schon = |p: &Ort| self.land.orte.strassen.iter().flat_map(|s| &s.punkte).any(|q| abstand(*q, *p) < 5.);

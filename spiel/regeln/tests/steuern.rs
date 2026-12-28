@@ -88,6 +88,8 @@ fn das_geld_zaehlt_erst_in_der_burg() {
     (w.ohne_vorfaelle, w.steuer.von_hand, w.kerben) = (true, true, [None; WAREN]);
     // So that nothing else comes in.
     w.haendler.clear();
+    w.bitten.clear();
+    (w.regie, w.vorfall) = Default::default();
     w.haushalte.iter_mut().for_each(|h| (h.verdient, h.beutel, h.besteuert) = (900, 1500, 0));
     w.geld_zaehlen();
     let taler = w.taler;
@@ -128,9 +130,14 @@ fn die_laune_folgt_ueber_tage() {
     assert!(laune.windows(2).all(|p| p[1] <= p[0]) && laune[10] == 0.);
 }
 /// What the slider promises: nothing for nothing, more for more, and above a third less again.
+/// Nobody is at war here: then the dealers pay more than anybody could have foreseen.
 #[test]
 fn die_vorschau_hat_einen_gipfel() {
-    let mut w = dorf(1, 8, 12.);
+    let (mut w, mut s) = (Welt::neu(1), spieler::Suche::default());
+    while w.tag() < 8 || w.stunde() < 12. {
+        schritt(&mut w, &mut s);
+        w.handel.teuerung = None;
+    }
     let taler: Vec<f32> = (0..=HOECHSTSATZ).map(|s| w.steuer_vorschau(s).taler).collect();
     let gipfel = (0..taler.len()).max_by(|a, b| taler[*a].total_cmp(&taler[*b])).unwrap();
     assert_eq!(taler[0], 0.);
@@ -139,9 +146,13 @@ fn die_vorschau_hat_einen_gipfel() {
     let da = |w: &Welt| w.taler * PFENNIG + w.steuer.krume + w.steuer.stand + w.steuer.sammler.iter().map(|s| s.geld).sum::<i32>();
     let (vorher, erwartet) = (da(&w), taler[10] * 4.);
     w.ohne_vorfaelle = true;
-    bis(&mut w, 4., |_| false);
+    let ende = w.zeit + (4. * TAG) as f64;
+    while w.zeit < ende {
+        w.schritt();
+        w.handel.teuerung = None;
+    }
     let kam = (da(&w) - vorher) as f32 / 100. - (w.woche()[Posten::Hilfe as usize] + w.woche()[Posten::Einkauf as usize]) as f32;
-    assert!(kam > 0.4 * erwartet && kam < 2.2 * erwartet, "{kam:.1} statt {erwartet:.1}");
+    assert!(kam > 0.4 * erwartet && kam < 2.2 * erwartet, "{kam:.1} statt {erwartet:.1}: {:?}", w.woche());
     w.befehl(Befehl::Steuersatz(255)).unwrap();
     assert_eq!(w.steuer.satz, HOECHSTSATZ);
 }
@@ -290,9 +301,10 @@ fn wer_nicht_zahlen_kann_steht_vor_der_burg() {
     }
     assert_eq!(fall, Some(h), "niemand merkt es");
     assert!(w.steuerschuld(h) > 0);
-    // During the day, with nothing else going on.
-    w.vorfall = None;
-    bis(&mut w, 1.5, |w| (9. ..10.).contains(&w.stunde()) && w.vorfall.is_none() && w.steuer.fall.is_some());
+    // During the day, with nothing else going on: at night nobody stands before the castle.
+    (w.vorfall, w.ohne_vorfaelle) = (None, true);
+    assert!(bis(&mut w, 1.5, |w| (9. ..10.).contains(&w.stunde())) && w.steuer.fall.is_some());
+    w.ohne_vorfaelle = false;
     let mensch = |w: &Welt, v: &vorfall::Vorfall| w.wer(v.mensch).map(|m| m.haushalt);
     let was = (0..40u8).find_map(|_| {
         let mut v = w.clone();

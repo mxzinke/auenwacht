@@ -65,6 +65,19 @@ pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<St
                 .find(|h| h.2)?;
             tat(format!("neue Ader, baut {}", art.name()), welt.befehl(Befehl::Bau { art, ort, dreh }))
         }
+        // What the village itself is about in the first hour: the one who asks gets an answer.
+        Wunsch::Wahl(Wahl::Mensch(_)) | Wunsch::Hin(_) if welt.lehre().is_some() => {
+            use regeln::einleitung::Lehre;
+            use regeln::wunsch::{Anliegen, Stand};
+            let b = match welt.lehre()? {
+                Lehre::Vergabe => Befehl::Vergib(welt.hausfrage()?.paar[stur as usize]),
+                Lehre::Dach => Befehl::Versprich(welt.bitten.iter().find(|b| b.stand == Stand::Offen && b.was == Anliegen::Dach)?.id),
+                Lehre::Tausch | Lehre::Bote => Befehl::Entscheide((0..3).find(|&k| welt.wahl_moeglich(k))?),
+                Lehre::Turm => Befehl::Lehre { alle: false },
+                _ => return None,
+            };
+            tat(format!("{b:?}"), welt.befehl(b))
+        }
         // Somebody at the gate: yes to what is there or will be, no to the rest.
         _ if r.was.1 == "wunsch" => {
             use regeln::wunsch::{Anliegen as A, Stand};
@@ -205,7 +218,7 @@ mod probe {
                 let da = [w.haushalte.iter().any(|h| h.haus.is_some()), w.rang >= regeln::wunsch::Rang::Hofdorf, w.burgbaustelle().is_some(), !w.lagerplatz()];
                 wann.iter_mut().zip(da).filter(|x| x.1).for_each(|(t, _)| *t = t.or(Some(min)));
             });
-            (buch, wann, w.einwohner(), w.geschichte.tote, w.gelernt())
+            (buch, wann, w.einwohner(), w.geschichte.tote, w.wird_gelehrt())
         };
         let alle: Vec<_> = std::thread::scope(|s| {
             let faeden: Vec<_> = (von..von + 6).map(|saat| s.spawn(move || lauf(saat))).collect();
@@ -214,7 +227,7 @@ mod probe {
         for (saat, (buch, wann, leute, tote, gelernt)) in (von..).zip(&alle) {
             println!("{saat}: Einzug, Hofdorf, Baustelle, Burg nach {wann:.0?} min, {leute} Leute, {tote} Tote");
             buch.iter().filter(|z| laut || z.contains("GEHT NICHT")).for_each(|z| println!("{saat}: {z}"));
-            assert_eq!((*tote, *gelernt), (0, 8), "Saat {saat}");
+            assert_eq!((*tote, *gelernt), (0, false), "Saat {saat}");
             assert!(wann.iter().all(|t| t.is_some()), "Saat {saat}: {wann:?}");
         }
     }

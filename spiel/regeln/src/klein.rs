@@ -829,6 +829,7 @@ pub const KLEIN: &[Klein] = &[
     Klein {
         zeit: NACHTS,
         wo: Burg,
+        natur: &[Natur::Burgmauern],
         tun: [Frieren, Zeigen],
         antworten: &[
             a(&[Tu(Frieren, 6.), Tu(Lachen, 1.84)], &[Geh(Burg), Tu(Klopfen, 2.5), Tu(Staunen, 2.5), Aus], &[GUT]),
@@ -1291,3 +1292,43 @@ pub const KLEIN: &[Klein] = &[
         ..K
     },
 ];
+
+/// Below this nobody notices a mood, see wirkt.rs.
+const MERKLICH: f32 = 0.04;
+/// What an answer brings on average: thalers, goods, him, her, the village.
+fn bilanz(a: &Antwort) -> [f32; 5] {
+    let n = a.aus.len().max(1) as f32;
+    let im_mittel = |f: &dyn Fn(&Folge) -> f32| a.aus.iter().map(f).sum::<f32>() / n;
+    let ware = |w: Ware, n: i32| (w.wert() * n) as f32;
+    [
+        im_mittel(&|f| f.taler as f32) - a.taler as f32,
+        im_mittel(&|f| f.ware.map_or(0., |(w, n)| ware(w, n))) - a.ware.map_or(0., |(w, n)| ware(w, n as i32)),
+        im_mittel(&|f| f.er),
+        im_mittel(&|f| f.sie),
+        im_mittel(&|f| f.dorf),
+    ]
+}
+/// So many answers are left once those are gone that are nowhere better than another one.
+fn echte_wege(b: &[[f32; 5]]) -> usize {
+    let schlaegt = |a: &[f32; 5], x: &[f32; 5]| a.iter().zip(x).all(|(a, x)| a >= x);
+    let mut v: Vec<[f32; 5]> = vec![];
+    for x in b {
+        if !v.contains(x) && !b.iter().any(|a| a != x && schlaegt(a, x)) {
+            v.push(*x);
+        }
+    }
+    v.len()
+}
+/// Whether it has two ways worth going, a price, and something that comes of it later. Without all three it is only to smile at.
+pub fn gewicht(k: u8) -> [bool; 3] {
+    let x = &KLEIN[k as usize];
+    // For the winter the numbers stand in winterfrage.rs.
+    if x.frage.is_some() {
+        return [true; 3];
+    }
+    let b: Vec<_> = x.antworten.iter().map(bilanz).collect();
+    let kostet = x.antworten.iter().any(|a| a.taler > 0 || a.ware.is_some());
+    let kraenkt = b.iter().any(|b| b[2..].iter().any(|w| *w < -MERKLICH));
+    let folge = KLEIN.iter().any(|y| y.nach.is_some_and(|n| n.0 == AB + k));
+    [echte_wege(&b) > 1, kostet || kraenkt, folge]
+}

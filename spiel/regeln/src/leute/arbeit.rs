@@ -332,8 +332,11 @@ impl Welt {
             return true;
         }
         // Building sites, the oldest first; of a long wall only a few pieces at a time.
-        let zuerst = self.zuerst.and_then(|id| self.bauten.iter().find(|b| b.id == id)).filter(|b| !b.fertig());
-        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != self.zuerst && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
+        let eins = self.zuerst.filter(|&id| self.bau(id).is_some_and(|b| !b.fertig())).or_else(|| self.erst_dies());
+        let zuerst = eins.and_then(|id| self.bauten.iter().find(|b| b.id == id));
+        // On the first two days the castle is what is left to do when nothing else is. After that it waits its turn like the others.
+        let burg = self.burgbaustelle().filter(|b| self.lagerplatz() && self.tag() < 2 && !b.fertig() && !b.abriss && Some(b.id) != eins);
+        let haus = self.bauten.iter().filter(|b| !b.fertig() && Some(b.id) != eins && burg.is_none_or(|x| x.id != b.id) && !b.art.wehr() && (b.kirche.is_none() || b.abriss));
         // What came by itself takes what the lord's own sites leave.
         let (selbst, mut haus): (Vec<_>, Vec<_>) = haus.partition(|b| b.selbst);
         // Where three are busy already, the next one goes to the younger site. Nobody waits for his first beam until the neighbour has a roof.
@@ -341,11 +344,12 @@ impl Welt {
             let dran = |t: &Tun, id: u32| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i) | Wirkung::Gib(Stelle::Bau(i), ..)) if *i == id);
             haus.sort_by_cached_key(|b| self.leute.iter().filter(|x| x.plan.iter().any(|t| dran(t, b.id))).count() >= GENUG_AM_BAU);
         }
-        let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != self.zuerst).take(crate::ring::ZUGLEICH);
+        let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != eins).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
         // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
-        let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != self.zuerst);
-        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(selbst).chain(kirche).filter(|b| self.erreichbar(b)) {
+        let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != eins);
+        let abends = self.haus_am_abend();
+        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(selbst).chain(burg).chain(kirche).filter(|b| abends.is_none_or(|id| id == b.id) && self.erreichbar(b)) {
             if b.abriss {
                 if b.fortschritt > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {

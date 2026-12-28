@@ -43,9 +43,9 @@ pub fn griffzeichen(welt: &Welt, h: &Handgriff) -> [Zeichen; 2] {
     };
     [warum, was]
 }
-/// The most useful one, either those that hurt or the rest.
+/// The most useful one: a house that is cold or hungry now, or the rest, which waits behind roofs and trades.
 pub(super) fn handgriff(welt: &Welt, schmerzt: bool) -> Option<Rat> {
-    let h = griffe(welt).into_iter().find(|h| (h.weil >= Weil::Dach) == schmerzt)?;
+    let h = griffe(welt).into_iter().find(|h| matches!(h.griff, Griff::Hilf(_)) == schmerzt)?;
     let [warum, was] = griffzeichen(welt, &h);
     Some(Rat { text: texte::handgriff_rat(welt, &h), warum, was, art: None, tu: Wunsch::Tu(h.befehl()), eilt: false })
 }

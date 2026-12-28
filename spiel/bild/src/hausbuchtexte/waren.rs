@@ -147,13 +147,13 @@ pub(super) fn ware(x: Ware) -> Eintrag {
             komma(STUMPF)
         ),
         Ware::Waffen => "Jede Wache braucht eine Waffe. Am Turm bestellst du eine zweite als Rüstung. Ohne Spieß bleiben die Fäuste.".into(),
-        Ware::Salz => "Macht hier niemand. Bestell es, bevor der Fisch verdirbt.".into(),
+        Ware::Salz => "Macht hier niemand. Der Händler bringt es mit, sobald es knapp wird.".into(),
         Ware::Tuch => {
             format!("Macht hier niemand. Eine Familie in neuem Tuch heizt nur halb so viel und freut sich {} Tage lang darüber. Ab 60 Leuten murren die ohne.", regeln::JAHRESZEIT)
         }
         Ware::Wein => "Ein Fass reicht für ein Fest mit dem ganzen Dorf. Sobald eins da ist, steht der Knopf dafür unten in der Leiste.".into(),
         Ware::Kohle => "Brennt dreimal so lange wie Brennholz. Kommt nur aus einer Kohlenader.".into(),
-        Ware::Glas => "Nur für die Fenster der Stadtkirche. Kein Händler hat es von selbst dabei. Bestell es.".into(),
+        Ware::Glas => "Nur für die Fenster der Stadtkirche. Der Händler bringt es mit, wenn die Baustelle es braucht.".into(),
     };
     let wendelin = match x {
         Ware::Stamm => "Zu zweit trägt man ihn leichter. Man muss sich nur einig sein, wohin.",

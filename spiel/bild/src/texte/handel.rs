@@ -1,30 +1,63 @@
 //! Words of the market.
 use super::*;
 
-/// Nobody here makes it: the dealer brings it on his next day.
-pub fn bestelle(w: Ware, g: regeln::markt::Gast, tage: u32) -> String {
-    let wann = in_tagen(tage);
-    format!("{} bringt {wann} Nachschub an {}, wenn Ihr jetzt bestellt.", g.name(), w.name())
-}
-/// Before and after the click that orders.
-pub fn bestellt_wird(w: Ware, n: u16, preis: i32) -> String {
-    format!("Du bestellst {} für etwa {preis} Taler. Bezahlt wird bei Lieferung.", stueck(n as u32, w))
-}
 /// The neighbours' wagon, paid already.
 pub fn fuhre_kommt(w: Ware, n: u16, tage: u32) -> String {
     format!("Du hast {} bezahlt. Der Wagen kommt {}.", stueck(n as u32, w), in_tagen(tage))
 }
-pub fn bestellt(w: Ware, n: u16, tage: u32) -> String {
-    format!("Du hast {} bestellt. Die Lieferung kommt {}.", stueck(n as u32, w), in_tagen(tage))
+/// What there is to decide, in the words of whoever stands there with it.
+pub fn handelsanlass(welt: &regeln::Welt, a: &regeln::anlass::Anlass) -> String {
+    use regeln::anlass::Geschaeft::*;
+    let name = |id: u32| welt.partner(id).map_or("Der Nachbar", |p| p.name.as_str()).to_string();
+    match &a.was {
+        Posten { ware, menge, preis, .. } => fassung(
+            a.id as u64,
+            &[
+                "Ich hab hier noch {m} auf dem Wagen, und mein Ochse zieht das nur ungern wieder heim. Nehmt Ihr mir alles für {n} Taler ab?",
+                "Für {n} Taler könnt Ihr {m} haben, dann muss ich das nicht den ganzen Weg zurückfahren. Na, wie wär’s?",
+                "Weil Ihr’s seid: {m} für {n} Taler, wenn Ihr mir gleich alles abnehmt. So billig bekommt Ihr das nicht noch mal.",
+            ],
+        )
+        .replace("{m}", &stueck(*menge as u32, *ware))
+        .replace("{n}", &preis.to_string()),
+        Nachfrage { partner, feind, ware, .. } => fassung(
+            a.id as u64,
+            &[
+                "{p} hat Streit mit {f} und braucht dringend „{w}“. Die Händler zahlen uns gerade mehr dafür. Wie halten wir es damit?",
+                "Zwischen {p} und {f} ist Krieg, deshalb zahlt man uns für „{w}“ jetzt mehr als sonst. Sollen wir etwas davon abgeben?",
+            ],
+        )
+        .replace("{p}", &name(*partner))
+        .replace("{f}", &name(*feind))
+        .replace("{w}", ware.name()),
+        Schuld { haushalt, taler } => {
+            let n = welt.haushalt(*haushalt).map_or(String::new(), |h| h.name.clone());
+            fassung(
+                a.id as u64,
+                &[
+                    "Familie {n} hat die {t} für die Steuer nicht beisammen. Was soll ich den Leuten denn sagen?",
+                    "Bei Familie {n} war diesmal nichts zu holen, es fehlen noch {t}. Wollt Ihr noch ein bisschen Geduld haben?",
+                ],
+            )
+            .replace("{n}", &n)
+            .replace("{t}", &if *taler == 1 { "einen Taler".into() } else { format!("{taler} Taler") })
+        }
+    }
 }
-/// The dealer stands there and has it on the wagon.
-pub fn am_stand(w: Ware, g: regeln::markt::Gast, tag: u32) -> String {
-    fassung(
-        tag as u64,
-        &["Schaut doch mal auf dem Markt vorbei, solange {g} noch {w} im Wagen hat.", "Wenn Ihr {w} kaufen wollt, schaut mal auf dem Markt vorbei, da ist gerade {g}."],
-    )
-    .replace("{g}", g.name())
-    .replace("{w}", w.name())
+/// The picture on each way out and what it means.
+pub fn anlassweg(was: &regeln::anlass::Geschaeft, k: usize) -> (&'static str, &'static str, &'static str) {
+    use regeln::anlass::Geschaeft::*;
+    match (was, k) {
+        (Posten { .. }, 0) => ("ware", "taler", "Du zahlst es aus der Truhe."),
+        (Posten { .. }, 1) => ("knopf", "leute", "Die Familien legen zusammen und zahlen es selbst."),
+        (Posten { .. }, _) => ("knopf", "nein", "Der Händler nimmt alles wieder mit."),
+        (Nachfrage { .. }, 0) => ("knopf", "karre", "Wir geben her, was wir entbehren können, auch einen Teil vom eigenen Vorrat. Der andere Nachbar nimmt uns das übel."),
+        (Nachfrage { .. }, 1) => ("knopf", "ja", "Wir verkaufen wie immer nur, was übrig ist. Das nimmt uns keiner übel."),
+        (Nachfrage { .. }, _) => ("knopf", "nein", "Wir verkaufen nichts davon, bis der Streit vorbei ist. Das freut den anderen Nachbarn."),
+        (Schuld { .. }, 0) => ("grund", "dank", "Du erlässt der Familie die Steuer."),
+        (Schuld { .. }, 1) => ("lage", "wartet", "Die Familie darf später zahlen."),
+        (Schuld { .. }, _) => ("grund", "groll", "Du lässt mitnehmen, was die Familie noch hat. Das vergisst sie dir nicht so schnell."),
+    }
 }
 pub fn gastbild(g: regeln::markt::Gast) -> &'static str {
     ["haendler_kraemer", "haendler_salz", "haendler_tuch", "haendler_korn"][g as usize]
@@ -62,6 +95,7 @@ pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
         (Handel, true) => "Der Händler hat kaum noch Vorrat. Der Preis steigt.",
         (Handel, false) => "Der Wagen ist schon gut gefüllt. Der Preis sinkt.",
         (Satt, _) => "Die Händler haben genug davon. Biete eine andere Ware an.",
+        (Krieg, _) => "Zwei Nachbarn führen Krieg. Deshalb zahlt man jetzt mehr dafür.",
         (Gesucht, _) => "Diese Ware ist gerade besonders gefragt.",
         (Weg, true) => "Im Winter kostet der Transport mehr.",
         (Weg, false) => "Die feste Straße macht den Transport günstiger.",
@@ -117,7 +151,7 @@ pub fn woher(w: Ware) -> &'static str {
         Ware::Waffen => "Die Schmiede stellt Waffen für die Wache her.",
         Ware::Salz => "Beim Salzfuhrmann bekommst du Salz für die Salzerei.",
         Ware::Tuch => "Die Tuchhändlerin verkauft Tuch für neue Kleider. Sie heben die Stimmung.",
-        Ware::Wein => "Kauf Wein auf dem Markt. Für ein Fest brauchst du ein Fass.",
+        Ware::Wein => "Wein bringt die Tuchhändlerin. Für ein Fest brauchst du ein Fass.",
         Ware::Kohle => "Im Stollen gewinnst du Kohle. Der Salzfuhrmann kauft sie.",
         Ware::Glas => "Beim Händler bekommst du Glas für die Kirchenfenster.",
     }

@@ -59,7 +59,7 @@ pub(super) fn nachtlager(welt: &Welt, b: &regeln::Bau, sorte: Sorte, nr: u32) ->
     let eigen = |b: &regeln::Bau| welt.hof(b).into_iter().find(|s| s.was == heim);
     // Hens without a coop of their own go to the neighbours'.
     let nachbar = || {
-        let mut v: Vec<_> = welt.bauten.iter().filter(|n| sorte == Sorte::Huhn && matches!(n.art, Art::Wohnhaus | Art::Bauernhof) && abstand(n.ort, b.ort) < 32.).collect();
+        let mut v: Vec<_> = mit_vieh(welt).filter(|n| sorte == Sorte::Huhn && matches!(n.art, Art::Wohnhaus | Art::Bauernhof) && abstand(n.ort, b.ort) < 32.).collect();
         v.sort_by(|p, q| abstand(p.ort, b.ort).total_cmp(&abstand(q.ort, b.ort)));
         v.into_iter().find_map(eigen)
     };
@@ -94,7 +94,7 @@ pub(super) fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
     let platz = |stand| Some(Futter { stand, blick: t.blick, ding: None });
     match t.sorte {
         Sorte::Schaf => {
-            let b = welt.bau(t.heim)?;
+            let b = haus(welt, t.heim)?;
             // Nobody grazes on snow: round the hay, or wait until some is brought.
             if !Natur::Weidegras.zeit_im_jahr(welt.uhr()) {
                 let (s, c) = ((t.nr % 8) as f32 * 0.785 + 0.2).sin_cos();
@@ -105,7 +105,7 @@ pub(super) fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
             platz(if b.drin(ort, -0.45) { ort } else { b.welt([2., -2.]) })
         }
         Sorte::Huhn => {
-            let b = welt.bau(t.heim)?;
+            let b = haus(welt, t.heim)?;
             let z = b.art.plan().mass[1] * 0.5;
             (0..10).map(|i| b.welt([((t.nr + i) % 5) as f32 * 0.91 - 1.82, z + 2.35 + (i / 5) as f32])).find(|&p| welt.karte_frei(p) && !im_mauerwerk(welt, p)).and_then(platz)
         }
@@ -122,7 +122,7 @@ pub(super) fn futterplatz(welt: &Welt, t: &Tier) -> Option<Futter> {
             let feld = welt.bauten.iter().filter(|b| b.art == Art::Acker && b.fertig()).min_by(|a, b| abstand(ort, a.ort).total_cmp(&abstand(ort, b.ort)));
             platz(feld.map_or(ort, |b| b.welt([((t.nr * 3) % 7) as f32 - 3., (t.nr % 5) as f32 - 2.])))
         }
-        _ => am_haus(t.sorte, welt.bau(t.heim)?, t.nr, t.groesse),
+        _ => am_haus(t.sorte, haus(welt, t.heim)?, t.nr, t.groesse),
     }
 }
 

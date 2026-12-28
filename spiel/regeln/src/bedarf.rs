@@ -65,6 +65,12 @@ impl Welt {
             Wolle => 0,
             _ => return None,
         };
+        // Somebody at war pays well for it: all we can do without goes, or nothing at all, as the player has said.
+        let n = match self.teuer_wie(w) {
+            0 => n / 2,
+            1 => n,
+            _ => return None,
+        };
         // What a lord has been promised is as good as gone.
         let versprochen =
             self.herren.auftrag.as_ref().map_or(0, |a| if let Ziel::Waren(x, _) = a.ziel { if x == w { a.menge().saturating_sub(a.gebracht) } else { 0 } } else { 0 });
@@ -138,6 +144,20 @@ impl Welt {
         // A lord on a visit expects a feast.
         if self.herren.auftrag.as_ref().is_some_and(|a| a.ziel == Ziel::Fest) {
             amt[Wein as usize] = bis(1, Wein);
+        }
+        // A word given at the gate is the lord's to keep.
+        for b in self.bitten.iter().filter(|b| b.stand == crate::wunsch::Stand::Versprochen) {
+            use crate::wunsch::Anliegen::*;
+            let w = match b.was {
+                Speise(w) => w,
+                Fest => Wein,
+                Werkzeug => Ware::Werkzeug,
+                Tuch => Ware::Tuch,
+                _ => continue,
+            };
+            if da[w as usize] == 0 && self.bringt_wann(w).is_some() {
+                amt[w as usize] = amt[w as usize].max(1);
+            }
         }
         for w in Ware::ALLE {
             let i = w as usize;

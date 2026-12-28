@@ -2,6 +2,7 @@
 //! hunger, rest, shyness, curiosity, and the evening that calls them home.
 use crate::blickfeld::Blickfeld;
 use crate::formen::sicht;
+use crate::haeuser::nachbarn::{haus, mit_vieh};
 use crate::leute::Schlag;
 use godot::classes::animation::LoopMode;
 use godot::classes::animation_mixer::AnimationCallbackModeProcess;
@@ -134,7 +135,7 @@ impl Tier {
         if self.sorte != Sorte::Schaf || self.wuchs == Wuchs::Jung {
             return;
         }
-        let Some(b) = welt.bau(self.heim) else { return };
+        let Some(b) = haus(welt, self.heim) else { return };
         let dick = welt.wolle(b, self.nr);
         if (dick - self.wolle).abs() < 0.02 {
             return;
@@ -397,7 +398,7 @@ impl Tiere {
     pub fn zeige(&mut self, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         self.ausgespannt(welt);
         self.takt -= dt;
-        let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
+        let n = mit_vieh(welt).filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
         if n != self.gezaehlt || self.takt < 0. {
             (self.gezaehlt, self.takt) = (n, 4.);
             let _p = landschaft::profil::teil("Tiere zählen");
@@ -465,7 +466,7 @@ impl Tiere {
                 t.noch = 0.;
             }
             t.scheren(welt);
-            let schur = (t.sorte == Sorte::Schaf).then(|| welt.bau(t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
+            let schur = (t.sorte == Sorte::Schaf).then(|| haus(welt, t.heim)).flatten().filter(|b| b.reif > 0 && t.nr == u32::from(b.reif - 1) % 6);
             if let Some(b) = schur {
                 t.hunger.platz = None;
                 t.hunger.weg.clear();

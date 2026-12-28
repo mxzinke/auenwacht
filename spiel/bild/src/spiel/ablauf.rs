@@ -134,6 +134,7 @@ impl Spiel {
         self.rest += dt * tempo / SCHRITT;
         let mut n = 0;
         // Whoever is being read to waits with the end of the story.
+        self.welt.baut = self.modus.baut();
         self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
         // Where he looks the other villages are full of people.
         let blick = t.kamera.ist;
@@ -201,6 +202,7 @@ impl Spiel {
             t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
             t.haeuser.auge = t.kamera.knoten.get_global_position();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
+            t.haeuser.burgturm(&self.welt);
             t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
             if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
                 t.natur.hochbauten(orte);
@@ -220,6 +222,7 @@ impl Spiel {
             let mut uhr = profil::strecke();
             t.leute.regen = t.natur.wetter().regen;
             t.leute.nass = t.leute.regen > 0.3;
+            t.leute.schnee = t.natur.wetter().schnee > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {
                 if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()

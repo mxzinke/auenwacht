@@ -19,6 +19,9 @@ enum Staub {
     Falter,
     Saegemehl,
     Kampf,
+    Dampf,
+    /// Falls out of a slide, close enough for one stream.
+    Mehlfall,
 }
 
 struct Stoss {
@@ -61,7 +64,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 19] = [
+const ARTEN: [Art; 20] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -73,6 +76,7 @@ const ARTEN: [Art; 19] = [
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
     // Little clouds: before a broom and under a saw.
     Art { weich: true, ..art("kehricht", [0.6, 0.5, 0.36, 0.22], 6, 0.9, 0.24, (0.15, 0.5), 60., 0.05) },
+    Art { weich: true, ..art("schnee", [0.93, 0.96, 1., 0.55], 9, 0.7, 0.12, (0.4, 1.3), 55., -2.5) },
     Art { weich: true, ..art("saegemehl", [0.86, 0.68, 0.42, 0.5], 9, 0.45, 0.07, (0.2, 0.7), 40., -5.) },
     Art { weich: true, ..art("mehl", [0.96, 0.94, 0.88, 0.3], 5, 0.8, 0.16, (0.1, 0.45), 75., -0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
@@ -409,23 +413,27 @@ impl Wirkung {
                         }
                         // The trough goes on steaming for a while after the hiss.
                         (regeln::Art::Schmiede, "trog")
-                            if self.takt % 2 == 0 && welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Abschrecken && (1. ..4.6).contains(&m.seit)) =>
+                            if welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == Haltung::Abschrecken && (1. ..4.6).contains(&m.seit)) =>
                         {
                             let ort = p + h.lage.basis * Vector3::new((self.z() - 0.5) * 0.26, 0.04, (self.z() - 0.5) * 0.5);
-                            let (v, r) = (Vector3::new(0., 0.35 + 0.3 * self.z(), 0.), 0.1 + 0.1 * self.z());
-                            self.sende(Staub::Atem, ort, v, 1.3, r);
+                            let (v, r) = (Vector3::new(0., 0.35 + 0.3 * self.z(), 0.), 0.12 + 0.1 * self.z());
+                            self.sende(Staub::Dampf, ort, v, 1.6, r);
                         }
-                        (regeln::Art::Braukeller, "bottich") if self.takt % 5 == 0 => {
+                        (regeln::Art::Braukeller, "bottich") if self.z() < 0.6 => {
                             // Thin wisps over the mash, not a cloud: one still sees who stirs.
                             let ort = p + Vector3::new((self.z() - 0.5) * 0.5, 0.55, (self.z() - 0.5) * 0.5);
-                            let (v, r) = (Vector3::new(0.05, 0.42 + 0.2 * self.z(), 0.), 0.12 + 0.08 * self.z());
-                            self.sende(Staub::Atem, ort, v, 1.4, r);
+                            let (v, r) = (Vector3::new(0.05, 0.3 + 0.2 * self.z(), 0.), 0.13 + 0.1 * self.z());
+                            self.sende(Staub::Dampf, ort, v, 1.9, r);
                         }
                         (regeln::Art::Muehle, "rutsche") if tut(b.id, Haltung::Abfuellen) => {
                             let zum = h.lage.basis * Vector3::new(0.32, -0.5, 0.15);
-                            for _ in 0..3 {
-                                let w = Vector3::new(self.z() - 0.5, 0., self.z() - 0.5) * 0.12;
-                                self.sende(Staub::Saegemehl, p + w, zum + w, 0.24, 0.05);
+                            for i in 0..36 {
+                                // What has left the slide since the last time is already that far down.
+                                let t = 0.1 * (i as f32 + self.z()) / 36.;
+                                let w = Vector3::new(self.z() - 0.5, 0., self.z() - 0.5) * 0.07;
+                                let v = zum + w * 0.6;
+                                let r = 0.016 + 0.014 * self.z();
+                                self.sende(Staub::Mehlfall, p + Vector3::UP * 0.05 + w + v * t - Vector3::UP * 4.9 * t * t, v - Vector3::UP * 9.8 * t, 0.34 - t, r);
                             }
                             if self.takt % 6 == 0 {
                                 self.sende(Staub::Mehl, p + zum * 0.3, Vector3::UP * 0.12, 0.9, 0.11);
@@ -585,8 +593,8 @@ impl Wirkung {
                 "spaten" => self.wirf("erde", vor(0.7, 0.1), s.blick),
                 "eis" => self.wirf("eis", vor(0.8, 0.05), s.blick + PI),
                 "fels" => {
-                    self.wirf("splitter", vor(0.92, 0.6), s.blick + PI);
-                    self.wirf("steinstaub", vor(0.88, 0.56), s.blick + PI);
+                    self.wirf("splitter", vor(1., 0.56), s.blick + PI);
+                    self.wirf("steinstaub", vor(0.98, 0.54), s.blick + PI);
                 }
                 // Plaster and splinters come down from higher up.
                 "abbruch" => {
@@ -623,7 +631,11 @@ impl Wirkung {
                 // The bucket of a windlass on the water.
                 "platsch" => self.wirf("wasser", s.ort, s.blick),
                 "guss" => self.guesse.wirf(welt, &mut self.flecken, s.ort, s.blick),
+                // Nothing dusts in the wet.
+                "besen" if self.boden.iter().any(|b| *b > 0.3) && !welt.bauten.iter().any(|b| !b.art.offen() && b.drin([s.ort.x, s.ort.z], 0.4)) => {}
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
+                "schippe" => self.wirf("schnee", vor(1.15, 0.12), s.blick),
+                "sichel" => self.wirf_teil("halm", vor(0.65, 0.35), s.blick - 0.5, 0.4),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
                 // Off the iron the sparks fly back past the one who strikes, the wood goes to both sides.
                 "schild_eisen" => {

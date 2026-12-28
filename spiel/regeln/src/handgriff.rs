@@ -100,25 +100,29 @@ impl Welt {
             _ => None,
         }
     }
-    /// A bench nobody sits at, and somebody whose own bench has nothing to do.
+    /// A free place at a bench that has work, and somebody whose own bench has none.
     fn griff_umsetzen(&self) -> Option<Handgriff> {
         let offen = |b: &&Bau| b.fertig() && b.betrieb != Betrieb::Steht && self.tag() >= b.kalt_bis && b.art != Wachturm && b.kirche.is_none();
-        let leer = |b: &Bau| {
-            let (da, soll) = (self.haende(b.id), b.stellen());
-            let weil = self.not_weil(b.art);
-            // A second pair of hands only where something runs out.
-            (da < soll
-                && (da == 0 || weil.is_some())
-                && !matches!(self.hindernis(b), Some(Lage::Genug | Lage::Voll | Lage::Winterruhe | Lage::Waechst | Lage::KeinBaum | Lage::Leer | Lage::Fehlt(_))))
-            .then_some(weil.unwrap_or(Weil::Muessig))
-        };
-        let (weil, b) = self.bauten.iter().filter(offen).filter_map(|b| Some((leer(b)?, b))).max_by(|a, b| a.0.cmp(&b.0).then(b.1.id.cmp(&a.1.id)))?;
-        let steht = |id: u32| matches!(self.lage(id), Lage::Genug | Lage::Voll | Lage::Fehlt(_) | Lage::Winterruhe);
-        // Whoever has no bench at all is only spared while enough others carry and build.
-        let frei = self.dorf().filter(|m| self.erwachsen(m) && m.arbeit.is_none()).count();
-        let kann = |m: &&Mensch| self.erwachsen(m) && !m.fest && m.arbeit != Some(b.id) && m.arbeit.map_or(frei > 1, steht);
-        let wer = self.dorf().filter(kann).min_by_key(|m| (m.arbeit.is_none(), m.id))?.id;
-        Some(Handgriff { griff: Griff::Umsetzen(wer, b.id), weil, wer })
+        let stockt = |l: Lage| matches!(l, Lage::Genug | Lage::Voll | Lage::Fehlt(_) | Lage::Winterruhe | Lage::Waechst | Lage::KeinBaum | Lage::Leer | Lage::Steht);
+        let mut plaetze: Vec<(Weil, bool, &Bau)> = self
+            .bauten
+            .iter()
+            .filter(offen)
+            .filter(|b| self.haende(b.id) < b.stellen() && !self.hindernis(b).is_some_and(stockt))
+            .map(|b| (self.not_weil(b.art).unwrap_or(Weil::Muessig), self.haende(b.id) == 0, b))
+            .collect();
+        // What runs out first, then what stands still altogether.
+        plaetze.sort_by_key(|(weil, leer, b)| (std::cmp::Reverse((*weil, *leer)), b.id));
+        // Whoever has no bench at all carries and builds. The last one is only spared while there is nothing to build, and nobody of them for a
+        // second pair of hands that is not needed.
+        let ohne = self.dorf().filter(|m| self.erwachsen(m) && m.arbeit.is_none()).count();
+        let entbehrlich = ohne > 1 || !self.bauten.iter().any(|b| !b.fertig());
+        let sitzt_fest: Vec<&Mensch> = self.dorf().filter(|m| self.erwachsen(m) && !m.fest && m.arbeit.is_some_and(|id| stockt(self.lage(id)))).collect();
+        let frei = self.dorf().find(|m| self.erwachsen(m) && !m.fest && m.arbeit.is_none()).filter(|_| entbehrlich);
+        plaetze.into_iter().find_map(|(weil, leer, b)| {
+            let wer = sitzt_fest.iter().find(|m| m.arbeit != Some(b.id)).copied().or(frei.filter(|_| leer || weil > Weil::Muessig))?.id;
+            Some(Handgriff { griff: Griff::Umsetzen(wer, b.id), weil, wer })
+        })
     }
     fn not_weil(&self, a: Art) -> Option<Weil> {
         match a {

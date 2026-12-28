@@ -52,6 +52,11 @@ impl Welt {
         }
         da.len()
     }
+    /// Robbers can sit here: dry, within reach, and not on our doorstep.
+    pub(crate) fn lager_gut(&self, o: Ort) -> bool {
+        let nah = self.karte.nah(o).is_some_and(|f| abstand(self.land.ort(f), o) < 3.);
+        nah && self.land.y(o) >= 0.5 && !self.land.ist_fels(o) && abstand(o, PLATZ) >= 62. && self.land.wesen.einfahrt.is_none_or(|e| abstand(o, e) >= 30.)
+    }
     /// Why nobody could live here, if so.
     pub fn unbewohnbar(&self) -> Option<&'static str> {
         let (l, k) = (&self.land, &self.karte);
@@ -77,20 +82,21 @@ impl Welt {
         }
         // Everybody gets everywhere, wading if need be.
         let mut feld = vec![[0u32; 2]; l.gebiete.len()];
-        for f in (0..l.felder()).filter(|&f| l.raster.xz(f).iter().all(|k| k % 2 == 0)) {
+        let hier = |f: usize| {
             let p = l.ort(f);
-            let g = &mut feld[l.gebiet(p)];
-            g[0] += (k.kosten[f] > 0) as u32;
-            g[1] += (!l.nass(p) && !l.fels[f] && l.steil(p) < 0.6) as u32;
+            l.raster.xz(f).iter().all(|k| k % 2 == 0).then(|| (l.gebiet(p), (k.kosten[f] > 0) as u32, (!l.nass(p) && !l.fels[f] && l.steil(p) < 0.6) as u32))
+        };
+        for (g, geht, trocken) in crate::raster::verteilt(l.felder(), hier).into_iter().flatten() {
+            feld[g] = [feld[g][0] + geht, feld[g][1] + trocken];
         }
         for (g, x) in l.gebiete.iter().enumerate() {
             let [geht, trocken] = feld[g];
-            if geht < 220 || geht * 3 < trocken * 2 || !nah(x.mitte, 9.) {
+            // In a whole land a wild corner may lie behind rocks, as long as most of it is no riddle.
+            let viel = if g == 0 || l.raster.klein() { geht * 3 >= trocken * 2 } else { geht * 5 >= trocken * 2 };
+            if geht < 220 || !viel || !nah(x.mitte, 9.) {
                 return Some("Gebiet abgeschnitten");
             }
-            if let Some(o) = x.lager
-                && (l.y(o) < 0.5 || l.ist_fels(o) || !nah(o, 3.) || abstand(o, PLATZ) < 62. || abstand(o, ein) < 30.)
-            {
+            if x.lager.is_some_and(|o| !self.lager_gut(o)) {
                 return Some("Lager schlecht");
             }
         }
@@ -139,14 +145,17 @@ impl Welt {
             b.erz[!unser as usize] += a.menge as u32;
             b.stollen += (unser && self.stollenplatz(a.ort)) as usize;
         }
-        for f in (0..l.felder()).filter(|&f| l.raster.xz(f).iter().all(|k| k % 3 == 0)) {
+        let korn = |f: usize| {
             let p = l.ort(f);
+            if l.raster.xz(f).iter().any(|k| k % 3 != 0) || l.steil(p) > 0.25 || l.y(p) < 0.6 {
+                return None;
+            }
             let g = l.gebiet(p);
             let eigen = l.gebiete[g].eigen;
-            if !eigen && g != l.wesen.kornkammer || l.steil(p) > 0.25 || l.y(p) < 0.6 {
-                continue;
-            }
-            b.korn[!eigen as usize] += 9. * self.boden(p).max(0.);
+            (eigen || g == l.wesen.kornkammer).then(|| (eigen, 9. * self.boden(p).max(0.)))
+        };
+        for (eigen, viel) in crate::raster::verteilt(l.felder(), korn).into_iter().flatten() {
+            b.korn[!eigen as usize] += viel;
         }
         let mut ufer: Vec<Ort> = (0..l.felder()).map(|f| l.ort(f)).filter(|&p| (-0.75..-0.25).contains(&l.y(p)) && abstand(p, PLATZ) < 84. && eigen(p)).collect();
         ufer.sort_by(|a, b| abstand(*a, PLATZ).total_cmp(&abstand(*b, PLATZ)));

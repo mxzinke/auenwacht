@@ -246,6 +246,8 @@ pub enum Was {
     Versiegt(Ware),
     Fest,
     Neu(Art),
+    /// The first tower of the castle stands, of wood.
+    Turm,
     /// The ring is closed, for the first time in this stage.
     Ring(u8),
     /// A gate or a piece of palisade gives way.
@@ -262,6 +264,9 @@ pub enum Was {
     Vorfall(crate::vorfall::Sache, String),
     /// How it ended, and with what number.
     Ausgang(crate::vorfall::Sache, String, i32),
+    /// Something to decide, and whose it is; how it was decided, or None if they saw to it themselves.
+    Frage(crate::gelegenheit::Fall, String),
+    Beschluss(crate::gelegenheit::Fall, String, Option<u8>),
     /// Something to look at in the night: which, and who.
     Szene(u8, String),
     /// What the plan of last evening has brought by noon.
@@ -418,6 +423,8 @@ pub struct Welt {
     pub kasse: crate::kasse::Kasse,
     #[serde(default)]
     pub steuer: crate::steuer::Steuer,
+    #[serde(default)]
+    pub handel: crate::anlass::Handel,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
@@ -499,6 +506,9 @@ pub struct Welt {
     pub buch: Buch,
     /// The first hours come one thing at a time.
     pub gefuehrt: bool,
+    /// Nobody around ever sends a letter of feud. Chosen at the founding.
+    #[serde(default)]
+    pub friedlich: bool,
     /// Knows the trade: everything the rank allows may be built, asked for or not.
     #[serde(default)]
     pub kenner: bool,
@@ -547,6 +557,12 @@ pub struct Welt {
     /// The winter would be too long for the wood that is here: until spring none of it is sold.
     #[serde(default)]
     pub holz_bleibt: bool,
+    /// What waits for a word of the lord, what was decided, and what people say of him.
+    #[serde(default)]
+    pub regie: crate::regisseur::Regie,
+    /// The lord has a house in his hands: nobody comes with a question. The picture sets it.
+    #[serde(skip)]
+    pub baut: bool,
     #[serde(default)]
     pub herren: crate::herren::Herren,
     /// The other lordships and every Rotte, ours too. Empty in saves from before there were any.
@@ -578,7 +594,7 @@ pub struct Welt {
     #[serde(skip)]
     pub(crate) grund: std::sync::OnceLock<Vec<crate::ring::Grund>>,
     /// Saved with what each field cost when somebody last looked: a loaded village goes on along the same ways.
-    #[serde(default, with = "crate::weg::gemerkt")]
+    #[serde(default, with = "crate::knapp::karte")]
     pub(crate) karte: Karte,
     #[serde(skip, default)]
     pub(crate) verkehr: crate::platz::Verkehr,
@@ -841,7 +857,7 @@ impl Welt {
         self.meldungen.push_back(Meldung { zeit: self.zeit, was, ort, nr });
         if self.meldungen.len() > 60 {
             // Small talk goes first, or by the evening nobody finds the harvest any more. The newest stay as they are.
-            let alt = self.meldungen.iter().take(30).position(|m| matches!(m.was, Was::Vorfall(..) | Was::Ausgang(..) | Was::Szene(..)));
+            let alt = self.meldungen.iter().take(30).position(|m| matches!(m.was, Was::Vorfall(..) | Was::Ausgang(..) | Was::Szene(..) | Was::Frage(..) | Was::Beschluss(..)));
             self.meldungen.remove(alt.unwrap_or(0));
         }
     }
@@ -871,6 +887,9 @@ impl Welt {
         let ort = bau.and_then(|b| self.bau(b)).map_or(wo, |b| b.tuer());
         if laut {
             self.melde(Was::Diebstahl(w, n), ort);
+        }
+        if let Some(k) = self.karren() {
+            self.merke_entschieden(crate::stunde::Tat::Gestohlen, k.ort);
         }
         // They live on it, but not that fast.
         self.geschichte.raubgut.push((w, n));

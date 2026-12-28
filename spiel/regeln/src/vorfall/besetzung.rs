@@ -1,7 +1,7 @@
 //! Who takes part.
 use super::{FREMDE, Sache, Stand, Vorfall};
 use crate::bauen::{Art::*, Weise};
-use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
+use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::{Ort, TAG, Ware::*, Welt, abstand};
 
 impl Welt {
@@ -115,11 +115,27 @@ impl Welt {
             }
             Sache::Nachbar => {
                 let ware = [Brennholz, Bretter, Fisch, Brot, Kohl, Korn].into_iter().max_by_key(|&w| self.bestand(w) as i32 - self.ziel(w) as i32 / 2)?;
-                if self.bestand(ware) < 16 {
+                // Of a small camp he asks less, but never half of what there is.
+                let klein = self.erste_stunde() || self.lagerplatz();
+                let n = if klein { 4 } else { 6 };
+                if self.bestand(ware) < if klein { 8 } else { 16 } {
                     return None;
                 }
                 let mut v = self.fremder(was, "Bote von nebenan", Wer::Mann, 200)?;
-                v.ware = Some((ware, 6));
+                v.ware = Some((ware, n));
+                Some(v)
+            }
+            Sache::Tausch => {
+                let (ware, k) = self.tauschangebot()?;
+                let mut v = self.fremder(was, "Krämer Knut", Wer::Mann, 210)?;
+                (v.ware, v.zahl) = (Some(ware), k);
+                // He halts where it is warm, a few steps from those who sit there.
+                if let Some(f) = self.feuerstelle() {
+                    v.ort = self.im_freien(f.ort, 4.6);
+                }
+                if let Some(m) = self.leute.iter_mut().find(|m| m.id == v.mensch) {
+                    m.fuhre = Fuhre::Karre;
+                }
                 Some(v)
             }
             Sache::Herold => {

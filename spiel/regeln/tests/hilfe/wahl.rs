@@ -58,7 +58,7 @@ impl Wahl {
         ja
     }
     fn offen(&mut self, w: &Welt) -> bool {
-        if w.vorfall_offen().is_some() || w.bitten.iter().any(|b| b.stand == Stand::Offen) || w.getuschel().is_some() || w.banden.iter().any(|b| b.dieb && !b.flieht) {
+        if w.vorfall_fragt().is_some() || w.bitten.iter().any(|b| b.stand == Stand::Offen) || w.getuschel().is_some() || w.banden.iter().any(|b| b.dieb && !b.flieht) {
             return true;
         }
         if w.land.gebiete.iter().any(|g| !g.eigen && g.lager.is_none() && g.preis > 0 && w.taler >= g.preis) {

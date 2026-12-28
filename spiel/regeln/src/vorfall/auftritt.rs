@@ -12,7 +12,7 @@ impl Welt {
     /// True if the story decides what this one does next.
     pub(crate) fn vorfall_plan(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         m.schlaf = false;
-        if self.meister_plan(m, p) {
+        if self.winker_plan(m, p) || self.meister_plan(m, p) {
             return true;
         }
         let Some(v) = self.vorfall.as_ref().filter(|v| v.mensch == m.id || v.zweiter == Some(m.id)).cloned() else { return false };
@@ -152,7 +152,7 @@ impl Welt {
         let mut p = VecDeque::new();
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
         if let Some(v) = self.vorfall.as_ref().filter(|v| v.mensch == m.id) {
-            let burg = self.bauten[0].tuer();
+            let burg = self.beim_herrn();
             if abstand(m.ort, v.ort) > 0.8 {
                 p.extend([Tun::Geh(v.ort), Tun::Schau(burg), tu(Haltung::Verbeugen, 2.4)]);
             } else {

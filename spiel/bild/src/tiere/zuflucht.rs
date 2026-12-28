@@ -178,7 +178,7 @@ impl Tiere {
                 return false;
             }
             Antwort::Ecke => {
-                let Some(b) = welt.bau(t.heim) else { return false };
+                let Some(b) = haus(welt, t.heim) else { return false };
                 let p = pferch(b, t.nr, Some(g.ort));
                 if abstand(p, t.ort) > 1. {
                     (t.ziel, t.eilig) = (Some(p), true);
@@ -187,7 +187,7 @@ impl Tiere {
             }
             Antwort::Bellt if !laut => {
                 // Near enough to be heard, and out of reach. It does not run across the village for it.
-                let (d, heim) = (abstand(g.ort, t.ort), welt.bau(t.heim).map_or(t.ort, |b| b.ort));
+                let (d, heim) = (abstand(g.ort, t.ort), haus(welt, t.heim).map_or(t.ort, |b| b.ort));
                 let halt = if g.was == Schreck::Feuer { g.weit * 0.9 } else { 7. };
                 if t.ziel.is_none() && (t.noch <= 0. || t.clip != "bellen") && (d < halt - 1.5 || d > halt + 2. && abstand(heim, t.ort) < 14.) {
                     let mauern = &*self.mauern.clone();
@@ -233,7 +233,7 @@ impl Tiere {
     }
     /// The way home for the night, out of the rain or out of danger. Whoever is in is not to be seen until it is over.
     pub(super) fn geht_heim(&mut self, t: &mut Tier, welt: &Welt) {
-        let Some(b) = welt.bau(t.heim) else {
+        let Some(b) = haus(welt, t.heim) else {
             self.stelle(t, if t.sorte == Sorte::Katze { "sitzen" } else { "stehen" });
             t.noch = 5.;
             return;

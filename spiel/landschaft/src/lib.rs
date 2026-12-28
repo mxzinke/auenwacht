@@ -138,7 +138,7 @@ impl Landschaft {
         self.licht.zeige(welt, zeit, auge.y - boden, self.blickweite);
         self.licht.himmel(kamera, self.boden.gegend());
         self.windweg.weiter(self.licht.wetter.wind, dt);
-        self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind, self.wald.gefaellt());
+        self.luft.zeige(welt, auge, self.licht.niederschlag, &self.licht.wetter, self.wald.gefaellt());
         self.boden.licht(&self.licht);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche { ort: b.ort, mass: b.art.plan().mass, dreh: b.dreh, art: Belag::Hof });
         if !self.stege.iter().copied().eq(stege.clone()) {
@@ -237,6 +237,11 @@ impl Landschaft {
     /// Lets the weather stand still while the clock runs on, None lets it go again.
     pub fn halte_wetter(&mut self, welt: Option<&Welt>) {
         self.licht.halte(welt);
+    }
+    /// The fields and beds stand at once as they are now, instead of growing there.
+    pub fn neu_bestellt(&mut self) {
+        self.korn.sofort();
+        self.beete.sofort();
     }
     /// Changes the weather by hand, for pictures.
     pub fn zwinge(&mut self, wie: impl FnOnce(&mut licht::Zwang)) {

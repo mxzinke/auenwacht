@@ -12,6 +12,7 @@ use regeln::leute::{AM_BRUNNEN, ELEND, SPALTEN, STUMPF, WINTERGEDULD, bleibt_fre
 use regeln::markt::{GELAEUT, Gast, LEIHE, LOHNT_DEN_WEG, RUF, SATT as SATT_AB, SCHLUSS, STANDGELD, kommen};
 use regeln::nachtleben::BACKZEIT;
 use regeln::not::{ANKUNFT, BEET, BISS, ERHOLT, FOLGEN, FROH, GARBEN, HEIZT, JE_LAST, KARG, LUST, SATT, SCHUR, VERDIRBT, speisekammer};
+use regeln::steuer::{HOECHSTSATZ, RUECKLAGE, STEUERTAGE, ZEHNT};
 use regeln::strasse::{Decke, JE_STEIN, schwung};
 use regeln::vorhaben::{KIRCHWEIH, RUHE};
 use regeln::welt::Grund;
@@ -79,6 +80,7 @@ pub enum Thema {
     Adern,
     Wald,
     Boden,
+    Steuer,
     Markttag,
     Preise,
     Verkaufen,
@@ -253,7 +255,7 @@ impl Kapitel {
             Kapitel::Zeit => vec![("", thema(&[T::Tag, T::Jahr, T::Winterfragen, T::Streng]))],
             Kapitel::Land => vec![("", thema(&[T::Gebiete, T::Adern, T::Wald, T::Boden]))],
             Kapitel::Markt => vec![
-                ("Handeln", thema(&[T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])),
+                ("Handeln", thema(&[T::Steuer, T::Markttag, T::Preise, T::Verkaufen, T::Bestellen, T::Winterkohl, T::Sold])),
                 ("Händler", Gast::ALLE.map(|g| Seite::Thema(T::Haendler(g))).to_vec()),
             ],
             Kapitel::Wege => vec![("", thema(&[T::Strassen, T::Ring]))],
@@ -337,19 +339,20 @@ impl Thema {
             T::Laune => "Laune",
             T::Zuzug => "Zuzug",
             T::Arbeit => "Wer arbeitet wo",
-            T::Bitten => "Bitten am Tor",
+            T::Bitten => "Bitten",
             T::Tag => "Ein Tag",
             T::Jahr => "Ein Jahr",
             T::Gebiete => "Gebiete",
             T::Adern => "Adern",
             T::Wald => "Wald",
             T::Boden => "Ackerboden",
-            T::Markttag => "Markttag",
+            T::Steuer => "Steuer und Truhe",
+            T::Markttag => "Der Markt",
             T::Preise => "Preise",
             T::Verkaufen => "Verkaufen",
-            T::Bestellen => "Bestellen",
+            T::Bestellen => "Einkaufen",
             T::Winterkohl => "Kohl auf Borg",
-            T::Sold => "Sold und Beutel",
+            T::Sold => "Sold und Mauern",
             T::Leben => "Wiege und Alter",
             T::Streng => "Strenger Winter",
             T::Winterfragen => "Der Winter fragt",
@@ -392,10 +395,11 @@ impl Thema {
             T::Adern => z("knopf", "schuerfer"),
             T::Wald => z("knopf", "setzling"),
             T::Boden => z("knopf", "boden"),
+            T::Steuer => z("grund", "steuer"),
             T::Markttag => z("knopf", "markt"),
             T::Preise => z("ware", "taler"),
             T::Verkaufen => z("ware", "bretter"),
-            T::Bestellen => z("knopf", "wunsch"),
+            T::Bestellen => z("knopf", "karre"),
             T::Winterkohl => z("zeit", "winter"),
             T::Sold => z("grund", "keinsold"),
             T::Leben => z("grund", "wiege"),

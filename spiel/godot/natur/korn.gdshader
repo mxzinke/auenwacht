@@ -22,7 +22,7 @@ void vertex(){
         p.y=p.y*da-(1.-da)*.12-smoothstep(.75,1.,fern)*.2;
         VERTEX=fuss+p;
         VERTEX.y-=schnee*.06;
-        COLOR.rgb*=mix(vec3(.36,.25,.105),vec3(.66,.50,.235),COLOR.a)*schatten;
+        COLOR.rgb*=mix(vec3(.21,.145,.060),vec3(.50,.36,.155),COLOR.a)*schatten;
     } else {
         vec3 wurzel=mat3(MODEL_MATRIX)*vec3(UV2.x,0.,UV2.y);
         vec3 q=p-wurzel;
@@ -51,18 +51,21 @@ void vertex(){
         q=mix(q,vec3(0.,-.12,0.),auf);
         // Out there the cards carry on alone.
         q.y-=smoothstep(.70,.98,fern+.12*wurf)*1.25;
+        // Young corn looks out of the snow only with its tips.
+        q.y-=schnee*.09+smoothstep(.60,.95,schnee)*.018;
         VERTEX=fuss+wurzel+q;
         vec3 c=kornton(hoch,float(teil==1. || teil==3.));
-        c*=mix(mix(.85,.34,stand.x),1.,smoothstep(.1,.85,hoch))*(1.+.20*wogen.y*(1.-um));
+        c*=mix(mix(.95,.36,stand.x),1.02,smoothstep(.1,.85,hoch))*(1.+.20*wogen.y*(1.-um));
         if (teil==3.) c*=1.1;
-        COLOR.rgb*=c*(.90+.2*wurf)*schatten;
+        COLOR.rgb*=c*(.88+.2*wurf)*schatten;
     }
     // Round ears take the sun on one side, the rest is lit as the field.
     NORMAL=normalize(mix(vec3(0.,1.,0.),NORMAL,teil==1. ? .8 : .0));
     SONNENWAERTS_WELT
 }
 void fragment(){
-    SEITE
+    // Thin blades have no dark back: they are lit as the field is. Only the ears are round.
+    NORMAL=gesicht*inversesqrt(max(dot(gesicht,gesicht),1e-9))*(FRONT_FACING || korn<-.5 ? 1. : -1.);
     AO=FUGE;
     SPECULAR=0.;
     ROUGHNESS=1.;
@@ -73,6 +76,6 @@ void fragment(){
         float kerbe=smoothstep(.0,.35,fract(reihe))*smoothstep(1.,.7,fract(reihe));
         c*=mix(.95,.62+.52*kerbe,1.-smoothstep(.15,.5,fwidth(reihe)))*mix(.86,1.14,korn);
     }
-    ALBEDO=mond(mix(c,schneeton(),schnee*.35));
+    ALBEDO=mond(mix(c,schneeton(),schnee*(korn>-.5 ? .35 : .12)));
     BELICHTE_LAUB
 }

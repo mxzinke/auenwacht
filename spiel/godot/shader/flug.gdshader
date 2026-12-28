@@ -10,7 +10,7 @@ void process(){
     if(CUSTOM.y>=CUSTOM.z) ACTIVE=false;
     int art=int(CUSTOM.x);
     float t=CUSTOM.y;
-    if(art==5 || art==6 || art==8){
+    if(art==5 || art==6 || art==8 || art==11){
         VELOCITY.y-=9.81*DELTA;
     } else if(art!=7) {
         VELOCITY.xz+=wind*DELTA*.30;

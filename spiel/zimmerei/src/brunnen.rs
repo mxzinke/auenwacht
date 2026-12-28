@@ -23,6 +23,8 @@ pub const DORF: Masse = Masse { fuss: 0., r: 1.12, hoch: 0.84, wasser: 0.1, pfos
 pub const MARKT: Masse = Masse { fuss: 0., r: 1.36, hoch: 0.88, wasser: 0.1, pfosten: 1.16, kurbel: 1.93, traufe: [1.92, 2.95] };
 pub const BURG: Masse = Masse { fuss: 0., r: 0.93, hoch: 0.72, wasser: 0.1, pfosten: 0.8, kurbel: 1.1, traufe: [1.1, 2.2] };
 pub const HAUS: Masse = Masse { fuss: 0.3, r: 1.2, hoch: 0.72, wasser: 0.7, pfosten: 0., kurbel: 0., traufe: [2.7, 2.75] };
+/// A hole with a kerb of logs, before anybody has a mason. Hands and bucket find everything where it is at the stone one.
+pub const LOCH: Masse = Masse { hoch: 0.36, traufe: [0.2, 2.5], ..DORF };
 impl Masse {
     /// Where the slabs of the rim end inside.
     pub fn innen(&self) -> f32 {
@@ -166,6 +168,48 @@ pub fn dorfbrunnen(w: &mut Werk) {
     turm::kegel(w, Y * (oben + 0.1), 1.6, 1.55, Ziegel, DACHROT);
     if w.nah {
         voller_eimer(w, 0.97, V(-0.5, 0., 1.42), 1.15);
+    }
+}
+/// How they draw water in the first weeks: a hole in the ground, logs laid round it, and a beam on two posts for the drum.
+pub fn wasserloch(w: &mut Werk) {
+    const NASS: V = V(0.3, 0.2, 0.12);
+    let (m, o) = (LOCH, X * 0.);
+    let (i, oben, n) = (m.innen() + 0.04, m.hoch + 0.02, if w.nah { 20 } else { 8 });
+    // Trodden and wet all round.
+    w.kranz(0.05, Erde, NASS * 1.3, o, &[(1.62, -0.12), (1.4, 0.035), (0.6, 0.05)], n);
+    // Earth behind the logs, and down to the water ever less light.
+    w.kranz(0.1, Erde, NASS, o, &[(0.93, 0.), (0.93, oben - 0.04), (i, oben)], n);
+    for k in 0..3 {
+        let y = |k: i32| oben - (oben - m.wasser) * k as f32 / 3.;
+        w.kranz(0.12, Erde, NASS * (1. - 0.28 * k as f32), o, &[(i - 0.012 * k as f32, y(k)), (i - 0.012 * (k + 1) as f32, y(k + 1) - 0.02)], n);
+    }
+    w.kranz(0.13, Erde, V(0.03, 0.075, 0.09), o, &[(i, m.wasser - 0.03), (0., m.wasser - 0.03)], n);
+    // The logs lie across each other at the corners, like those of a cabin.
+    for k in 0..3 {
+        for r in [-1., 1.] {
+            let (ton, dick) = (w.los.zw(0.85, 1.1), w.los.zw(0.078, 0.088));
+            let lang = w.los.zw(1.04, 1.16);
+            let y = 0.08 + 0.16 * k as f32;
+            w.rund(0.2 + 0.05 * k as f32, Balken, HOLZ * ton, V(-lang, y, r * 0.86), V(lang, y, r * 0.86), dick);
+            if k < 2 {
+                w.rund(0.22 + 0.05 * k as f32, Balken, HOLZ * (1.9 - ton), V(r * 0.86, y + 0.08, -lang), V(r * 0.86, y + 0.08, lang), dick);
+            }
+        }
+    }
+    for r in [-1., 1.] {
+        let x = r * m.pfosten;
+        w.rund(0.4, Balken, EICHE, V(x, -0.3, 0.), V(x, SEILHOCH + 0.12, 0.), 0.075);
+        w.rund(0.42, Balken, EICHE, V(x, -0.1, 0.8), V(x, 1.7, 0.03), 0.045);
+        if w.nah {
+            // Tied, not nailed.
+            w.rund(0.61, Tuch, STROH, V(x, SEILHOCH - 0.1, 0.), V(x, SEILHOCH + 0.07, 0.), 0.092);
+        }
+    }
+    w.rund(0.6, Balken, HOLZ * 0.9, V(-1.22, SEILHOCH, 0.), V(1.22, SEILHOCH, 0.), 0.07);
+    // Worn round where a rope runs over it.
+    w.rund(0.606, Balken, HOLZ, V(-0.12, SEILHOCH, 0.), V(0.12, SEILHOCH, 0.), 0.112);
+    if w.nah {
+        voller_eimer(w, 0.97, V(-0.5, 0.03, 1.36), 1.15);
     }
 }
 /// Where the beam lies over the middle. In a fire they let their own ropes run over it, see "brunnen" in godot/leute/seil.gd.

@@ -172,6 +172,9 @@ impl Welt {
         {
             self.vorhaben = Some(Vorhaben { start: start(self), koepfe, frueh: self.tag() > 24 && (self.tag() ^ self.saat as u32) % 3 == 0 });
         }
+        if self.vorhaben.is_none() && self.nacht_am_karren() {
+            self.vorhaben = Some(Vorhaben { start: start(self), koepfe: 0, frueh: false });
+        }
         let seit = self.tag().saturating_sub(self.geschichte.letzter_dieb.max(4));
         if self.vorhaben.is_none()
             && self.rang >= crate::wunsch::Rang::Hofdorf
@@ -274,7 +277,8 @@ impl Welt {
         let nacht = Nacht::neu(self);
         self.bauten
             .iter()
-            .filter(|x| x.fertig() && !matches!(x.art, Wohnhaus | Burg | Wachturm | Marktplatz) && kommt(x.tuer()))
+            // The cart of the camp stands in the open.
+            .filter(|x| x.fertig() && (x.zeltlager || !matches!(x.art, Wohnhaus | Burg | Wachturm | Marktplatz)) && kommt(x.tuer()))
             .flat_map(|x| x.lager.paare().map(move |(w, _)| (x, w)))
             .map(|(x, w)| (self.uebrig(x, w), x, w))
             .filter(|x| x.0 > 0 && !matches!(x.2, Stamm | Stein | Brennholz | Bretter | Korn))
@@ -283,7 +287,10 @@ impl Welt {
                 let frei = nacht.frei(x.tuer()) + if g.unbewacht { 12. } else { 0. };
                 let dunkel = if g.dunkel { 16. } else { -40. * nacht.licht(x.tuer()) };
                 let voll = if g.voll { 20. } else { 0. };
-                (w.wert() as f32 * 6. + frei + dunkel + voll + self.zufall_ort(x.id), n, x.id, x.ort, x.tuer(), w)
+                // At the cart he reaches for the pile itself.
+                let griff = self.lagergriff(w).filter(|_| x.zeltlager);
+                let (mitte, tuer) = griff.map_or((x.ort, x.tuer()), |(o, d)| ([o[0] + d.sin(), o[1] + d.cos()], o));
+                (w.wert() as f32 * 6. + frei + dunkel + voll + self.zufall_ort(x.id), n, x.id, mitte, tuer, w)
             })
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, n, id, mitte, tuer, w)| (n, id, mitte, tuer, w))

@@ -14,9 +14,9 @@
 
 **Die Leute haben ein Leben.** Sie holen Wasser, essen zusammen, spielen, streiten, heiraten und trauern. Klick jemanden an, und du weißt, wer es ist und was ihm fehlt. Freie Stellen besetzt das Dorf selbst. Du bestimmst, wo gebaut wird und was wichtig ist.
 
-**Alle vier Tage ist Markt.** Händler kommen mit Ochs und Karren, bauen ihre Stände auf und reden über den Preis. Was du nicht selbst machst, bestellst du bei ihnen.
+**Jeden Tag ist Markt.** Das Dorf verkauft, was übrig ist, und kauft, was fehlt. Fremde Händler kommen mit Ochs und Karren, wie es ihnen passt. Du legst die Steuer fest, und wie viel in der Truhe bleibt.
 
-![Markttag am Brunnen](docs/bilder/markt.jpg)
+![Markt am Brunnen](docs/bilder/markt.jpg)
 
 **Das Land verrät etwas.** Schon vor dem ersten Spatenstich sieht man, wo Korn gern wächst und wo Erz liegen könnte. Ob die Ader taugt, zeigt der Schürfer. Wege entstehen, wo man geht, und werden zur Straße, wenn es sich lohnt. Jedes Tal entsteht neu: mit See, Fluss oder Moor.
 

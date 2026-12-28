@@ -1,6 +1,7 @@
 //! The cornfields: upright stalks with ears, stubble behind the reaper.
 //! A field is planted once. Growth, colour and how far it is cut are numbers for the shader, so nothing jumps.
 use crate::{
+    beet::ERDE,
     boden::{Aenderung, Boden},
     form::{feld, karte, radial},
     karte::{Gegend, Kacheln},
@@ -15,12 +16,15 @@ use godot::{
 use regeln::{
     Art, Bau, Haltung, Land, Welt, Zufall,
     bauen::{BAHN, FELD, MAHD, SCHWAD},
+    land::rauschen,
 };
 use std::f32::consts::{PI, TAU};
 
-/// Between two rows, and between two tufts in a row.
-const REIHE: f32 = 0.44;
-const BUESCHEL: f32 = 0.36;
+/// Between two furrows, and so between two rows, and between two tufts in a row. boden.rs ploughs by it.
+pub const REIHE: f32 = 0.55;
+const BUESCHEL: f32 = 0.29;
+/// Half as wide as the wings of the gate stand apart, and how far they reach in: nothing is sown there.
+const TOR: [f32; 2] = [2.2, 5.9];
 /// From here on the cards alone carry the field. By then a stalk is thinner than a pixel.
 const NAH: f32 = 34.;
 const FERN: f32 = 150.;
@@ -72,7 +76,7 @@ fn halme() -> Netz {
     let mut z = Zufall(0x6b0b);
     let y = Vector3::UP;
     for i in 0..12 {
-        let fuss = Vector3::new((i % 4) as f32 * 0.11 - 0.165 + z.zwischen(-0.045, 0.045), 0., (i / 4) as f32 * 0.12 - 0.12 + z.zwischen(-0.05, 0.05));
+        let fuss = Vector3::new((i % 4) as f32 * 0.13 - 0.195 + z.zwischen(-0.045, 0.045), 0., (i / 4) as f32 * 0.1 - 0.1 + z.zwischen(-0.05, 0.05));
         let wurzel = Vector2::new(fuss.x, fuss.z);
         let d = radial(z.zahl() * TAU);
         let quer = radial(z.zahl() * TAU);
@@ -135,7 +139,7 @@ fn halme() -> Netz {
 fn waende() -> Netz {
     let mut n = Netz::default();
     let y = Vector3::UP;
-    for (a, x, breit) in [(0.12, 0.05, 0.50), (1.45, -0.03, 0.56), (2.45, 0.02, 0.50)] {
+    for (a, x, breit) in [(0.12, 0.05, 0.58), (1.45, -0.03, 0.66), (2.45, 0.02, 0.58)] {
         let d = radial(a);
         karte(&mut n, feld::AEHREN, y * 0.5 + d.cross(y) * x, d * breit, y * 1.0 + d.cross(y) * 0.05, y, Color::from_rgba(1., 1., 1., 1.));
     }
@@ -146,13 +150,13 @@ fn stoppeln() -> Netz {
     let mut n = Netz::default();
     let mut z = Zufall(0x570b);
     let y = Vector3::UP;
-    for i in 0..18 {
+    for i in 0..20 {
         let ton = z.zwischen(0.78, 1.18);
         let farbe = |t: f32| Color::from_rgba(ton, ton, ton * 0.95, t);
-        let p = Vector3::new(z.zwischen(-0.085, 0.085), 0., z.zwischen(-0.18, 0.18));
+        let p = Vector3::new(z.zwischen(-0.15, 0.15), 0., z.zwischen(-0.16, 0.16));
         let quer = radial(z.zahl() * TAU);
-        if i < 12 {
-            let h = z.zwischen(0.10, 0.17);
+        if i < 13 {
+            let h = z.zwischen(0.09, 0.17);
             let oben = p + y * h + radial(z.zahl() * TAU) * 0.02;
             let a = n.punkt(p - quer * 0.015, y, farbe(0.), Vector2::new(STOPPEL, 0.));
             n.punkt(p + quer * 0.015, y, farbe(0.), Vector2::new(STOPPEL, 0.));
@@ -160,7 +164,7 @@ fn stoppeln() -> Netz {
             n.punkt(oben - quer * 0.015, y, farbe(1.), Vector2::new(STOPPEL, 0.));
             n.viereck(a, a + 1, a + 2, a + 3);
         } else {
-            let p = Vector3::new(z.zwischen(-0.22, 0.22), z.zwischen(0.02, 0.05), p.z);
+            let p = Vector3::new(z.zwischen(-0.27, 0.27), z.zwischen(0.02, 0.05), p.z);
             let (l, b) = (quer * z.zwischen(0.09, 0.19), quer.cross(y) * 0.012);
             let a = n.punkt(p - l - b, y, farbe(0.8), Vector2::new(STOPPEL, 0.));
             n.punkt(p - l + b, y, farbe(0.8), Vector2::new(STOPPEL, 0.));
@@ -170,6 +174,59 @@ fn stoppeln() -> Netz {
         }
     }
     n
+}
+
+/// Turned earth: a piece of the ridge the row will stand on, and three clods. The mounds of the garden have the same stoff, see beet.rs.
+fn schollen() -> Netz {
+    let mut n = Netz::default();
+    let mut z = Zufall(0x5c01);
+    let y = Vector3::UP;
+    let ton = |t: f32| Color::from_rgba(ERDE.r * t, ERDE.g * t, ERDE.b * t, 0.);
+    const QUER: [(f32, f32); 5] = [(-0.29, -0.045), (-0.15, 0.036), (0.01, 0.068), (0.16, 0.032), (0.29, -0.045)];
+    for i in 0..3 {
+        for (j, (x, h)) in QUER.into_iter().enumerate() {
+            let p = Vector3::new(x + z.zwischen(-0.03, 0.03), h + z.zwischen(-0.02, 0.025), (i as f32 - 1.) * 0.21 + z.zwischen(-0.03, 0.03));
+            let am_rand = if j % 4 == 0 { 1. } else { 0.35 };
+            let k = n.punkt(p, (y + Vector3::RIGHT * x * 5.).normalized(), ton(0.76 + 3.2 * h.max(0.)), Vector2::new(am_rand, 0.));
+            if i > 0 && j > 0 {
+                n.viereck(k - 6, k - 5, k, k - 1);
+            }
+        }
+    }
+    // Lumps with a flat back, no two sides alike.
+    for (x, v) in [(-0.14, -0.09), (0.08, 0.0), (-0.04, 0.11)] {
+        let (r, h) = (z.zwischen(0.06, 0.09), z.zwischen(0.03, 0.05));
+        let mitte = Vector3::new(x, 0.052, v);
+        let (a0, schief) = (z.zahl() * TAU, radial(z.zahl() * TAU) * 0.25);
+        let mut k = 0;
+        for j in 0..=4 {
+            let w = (j % 4) as f32;
+            let d = radial(a0 + w * TAU / 4.) * r * (1. + 0.3 * (w * 2.7 + a0).sin());
+            n.punkt(mitte + d - y * 0.05, (d.normalized() + y * 0.2).normalized(), ton(0.66), Vector2::new(0.2, 0.));
+            k = n.punkt(mitte + d * 0.62 + y * h * (1. + schief.dot(d) / r), (y + d * 6. + schief).normalized(), ton(1.12), Vector2::new(0.1, 0.));
+            if j > 0 {
+                n.viereck(k - 3, k - 2, k, k - 1);
+            }
+        }
+        n.viereck(k - 2, k - 4, k - 6, k - 8);
+    }
+    n
+}
+/// Poppies and cornflowers, whatever the weeders leave of them.
+fn blumen() -> Netz {
+    let mut n = Netz::default();
+    let y = Vector3::UP;
+    for (a, hoch) in [(0.4, 1.45), (1.9, 1.28)] {
+        karte(&mut n, feld::MOHN, y * hoch * 0.5, radial(a) * 0.7, y * hoch, y, Color::from_rgb(1., 1., 1.));
+    }
+    n
+}
+/// Whether flowers have come up in this tuft: a few together, most of them near the fence.
+fn blueht(b: &Bau, p: [f32; 2], los: f32) -> bool {
+    let (s, c) = b.dreh.sin_cos();
+    let d = [p[0] - b.ort[0], p[1] - b.ort[1]];
+    let rand = ((d[0] * c - d[1] * s).abs() / FELD[0]).max((d[0] * s + d[1] * c).abs() / FELD[1]);
+    los < 0.34 * (rauschen(p[0] * 0.45, p[1] * 0.45, b.saat as u32 & 1023) - 0.5 + 0.3 * rand.powi(4)).max(0.)
 }
 
 /// Every tuft with its place on the reapers' way: where it stands, and that way in metres.
@@ -182,6 +239,9 @@ fn bueschel(b: &Bau) -> Vec<([f32; 2], f32)> {
         let bahn = ((x + FELD[0]) / SCHWAD).floor();
         for j in 0..zahl {
             let v = (j as f32 + 0.3 + 0.4 * (i % 2) as f32) * 2. * FELD[1] / zahl as f32 - FELD[1] + z.zwischen(-0.09, 0.09);
+            if x.abs() < TOR[0] && v > TOR[1] {
+                continue;
+            }
             let s = bahn * BAHN + BAHN / 2. + if bahn as i32 % 2 == 0 { v } else { -v };
             alle.push((b.welt([x + z.zwischen(-0.05, 0.05), v]), s));
         }
@@ -206,7 +266,8 @@ fn puffer(b: &Bau, land: &Land, mitte: Vector3) -> Vec<f32> {
     daten
 }
 fn auswahl(daten: &[f32], wer: &[usize]) -> PackedFloat32Array {
-    wer.iter().flat_map(|i| daten[i * 16..][..16].iter().copied()).collect()
+    let v: Vec<f32> = wer.iter().flat_map(|i| daten[i * 16..][..16].iter().copied()).collect();
+    PackedFloat32Array::from(v.as_slice())
 }
 fn beete(daten: &[f32]) -> Vec<Vec<usize>> {
     let mut m: std::collections::BTreeMap<[i32; 2], Vec<usize>> = Default::default();
@@ -216,6 +277,11 @@ fn beete(daten: &[f32]) -> Vec<Vec<usize>> {
     m.into_values().collect()
 }
 
+/// The edge of the stubble goes with the one who digs it in.
+fn umbruch(w: &Welt, b: &Bau, ist: Option<&Stand>) -> f32 {
+    let hier = w.leute.iter().filter(|m| m.haltung == Haltung::Graben && b.drin(m.ort, 0.4)).map(|m| b.mahd_bei(m.ort) + 0.9).fold(b.umbruch(), f32::max);
+    if hier < MAHD { hier.max(ist.map_or(0., |i| i.grube.min(MAHD - 0.1))) } else { MAHD }
+}
 fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     if w.bau(b.id).is_none() {
         return nebenan(w.jahresgang());
@@ -231,10 +297,10 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
         0.
     };
     if stoppeln {
-        return Stand { hoch: ist.map_or(1., |i| i.hoch), gold, schnitt: MAHD + 4., grube: MAHD * ((b.wuchs - 0.02) / 0.2).clamp(0., 1.) };
+        return Stand { hoch: ist.map_or(1., |i| i.hoch), gold, schnitt: MAHD + 4., grube: umbruch(w, b, ist) };
     }
     if b.reif == 0 {
-        return Stand { hoch: voll(b.wuchs), gold, schnitt: -2., grube: MAHD * 1.1 };
+        return Stand { hoch: voll(b.wuchs), gold, schnitt: -2., grube: umbruch(w, b, ist) };
     }
     // What was there before the first cut, for the rules count the sheaves down in the height.
     let hoch = voll(b.wuchs + (b.ernte() - b.reif) as f32 / 30.);
@@ -243,6 +309,10 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     for m in w.leute.iter().filter(|m| m.haltung == Haltung::Sicheln && b.drin(m.ort, 0.4)) {
         let hier = b.mahd_bei(m.ort) + 0.35 + 1.1 * (m.seit / 7.).min(1.);
         schnitt = schnitt.max(hier.clamp(von, bis));
+    }
+    // Who ties has cut all of it.
+    if w.leute.iter().any(|m| m.haltung == Haltung::Binden && b.drin(m.ort, 0.4)) {
+        schnitt = bis;
     }
     // Between two steps of the reaper the edge stays where it is.
     if let Some(i) = ist {
@@ -260,11 +330,15 @@ fn nebenan(jahr: f32) -> Stand {
         _ => Stand { hoch: 0., gold: 0., schnitt: -2., grube: MAHD * 1.1 },
     }
 }
-/// Never faster than the eye can follow, and never late by more than a few seconds.
-fn naeher(ist: f32, soll: f32, rate: f32, dt: f32) -> f32 {
+/// Never faster than the eye can follow, and never late by more than a few seconds. `eile`: what share of the way it makes in one.
+pub fn naeher(ist: f32, soll: f32, rate: f32, eile: f32, dt: f32) -> f32 {
     let d = soll - ist;
-    let r = rate.max(d.abs() * 0.6) * dt;
+    let r = rate.max(d.abs() * eile) * dt;
     ist + d.clamp(-r, r)
+}
+/// The rules let everything grow at midnight. One sees it come up in the course of the morning, never in a jerk.
+pub fn waechst(ist: f32, soll: f32, dt: f32) -> f32 {
+    naeher(ist, soll, 0.0004, 0.01, dt)
 }
 
 impl Korn {
@@ -278,18 +352,27 @@ impl Korn {
         let mut wand = stoff("aehren", &["blatt"]);
         boden.binde(&mut wand);
         wand.set_shader_parameter("reicht", &FERN.to_variant());
+        let mut bunt = stoff("aehren", &["blatt"]);
+        boden.binde(&mut bunt);
+        bunt.set_shader_parameter("reicht", &FERN.to_variant());
+        bunt.set_shader_parameter("bunt", &1f32.to_variant());
+        let mut erde = stoff("scholle", &["erde", "wiese"]);
+        boden.binde(&mut erde);
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Korn");
         eltern.add_child(&wurzel);
-        Self { wurzel, formen: vec![waende().fertig(&wand), halme().fertig(&halm), stoppeln().fertig(&stoppel)], felder: vec![] }
+        Self { wurzel, formen: vec![waende().fertig(&wand), halme().fertig(&halm), stoppeln().fertig(&stoppel), schollen().fertig(&erde), blumen().fertig(&bunt)], felder: vec![] }
     }
     fn saeen(&mut self, b: &Bau, land: &Land) -> Feld {
         let mitte = ort(land, b.ort);
         let daten = puffer(b, land, mitte);
         let mut teile = vec![];
-        for (form, bis) in [FERN, NAH, 90.].into_iter().enumerate() {
-            // The field is as wide as it is, its last corner must be out of reach too.
-            let (stuecke, bis) = if form == 1 { (beete(&daten), bis + BEET * 0.75) } else { (vec![(0..daten.len() / 16).collect()], bis + 10.) };
+        let alle = 0..daten.len() / 16;
+        let bunt = alle.clone().filter(|i| blueht(b, [daten[i * 16 + 3] + mitte.x, daten[i * 16 + 11] + mitte.z], daten[i * 16 + 14])).collect();
+        // The field is as wide as it is, its last corner must be out of reach too.
+        let formen =
+            [(vec![alle.clone().collect()], FERN + 10.), (beete(&daten), NAH + BEET * 0.75), (vec![alle.clone().collect()], 100.), (vec![alle.collect()], 130.), (vec![bunt], 90.)];
+        for (form, (stuecke, bis)) in formen.into_iter().enumerate() {
             for wer in stuecke {
                 let mut m = MultiMesh::new_gd();
                 m.set_transform_format(TransformFormat::TRANSFORM_3D);
@@ -308,6 +391,9 @@ impl Korn {
         }
         let kacheln = bueschel(b).iter().filter_map(|t| Gegend::von(land).kachel(t.0)).collect();
         Feld { id: b.id, ort: b.ort, teile, ist: Stand { hoch: 0., gold: 0., schnitt: 0., grube: 0. }, kacheln, da: false }
+    }
+    pub fn sofort(&mut self) {
+        self.felder.iter_mut().for_each(|f| f.da = false);
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {
         self.felder.retain_mut(|f| {
@@ -336,19 +422,20 @@ impl Korn {
                 Stand { hoch: if f.da { ziel.hoch.min(0.1) } else { ziel.hoch }, ..ziel }
             } else {
                 Stand {
-                    hoch: naeher(f.ist.hoch, ziel.hoch, 0.04, dt),
-                    gold: naeher(f.ist.gold, ziel.gold, 0.06, dt),
-                    schnitt: naeher(f.ist.schnitt, ziel.schnitt, 0.7, dt),
-                    grube: naeher(f.ist.grube, ziel.grube, 0.9, dt),
+                    hoch: if ziel.hoch > f.ist.hoch { waechst(f.ist.hoch, ziel.hoch, dt) } else { naeher(f.ist.hoch, ziel.hoch, 0.04, 0.6, dt) },
+                    gold: naeher(f.ist.gold, ziel.gold, 0.06, 0.6, dt),
+                    schnitt: naeher(f.ist.schnitt, ziel.schnitt, 0.7, 0.6, dt),
+                    grube: naeher(f.ist.grube, ziel.grube, 0.9, 0.6, dt).min(f.ist.grube + 1.6 * dt),
                 }
             };
             if !f.da || f.ist != alt {
                 let s = f.ist;
                 let wert = Vector4::new(s.hoch, s.gold, s.schnitt, s.grube).to_variant();
                 let steht = s.hoch > 0.004 && s.schnitt < MAHD + 3.;
+                let kahl = s.grube > 0. && (s.hoch < 0.6 || s.schnitt > MAHD);
                 for t in &mut f.teile {
                     t.knoten.set_instance_shader_parameter("stand", &wert);
-                    t.knoten.set_visible([steht, steht, s.schnitt > -0.5 && s.grube < MAHD][t.form]);
+                    t.knoten.set_visible([steht, steht, s.schnitt > -0.5 && s.grube < MAHD, kahl, steht && s.hoch > 0.3][t.form]);
                 }
             }
             f.da = true;
@@ -408,6 +495,6 @@ mod tests {
     }
     #[test]
     fn ein_feld_bleibt_bezahlbar() {
-        assert!(halme().dreiecke() < 240 && waende().dreiecke() == 6 && stoppeln().dreiecke() < 40);
+        assert!(halme().dreiecke() < 240 && waende().dreiecke() == 6 && stoppeln().dreiecke() <= 40 && schollen().dreiecke() < 60 && blumen().dreiecke() == 4);
     }
 }

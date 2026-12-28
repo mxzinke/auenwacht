@@ -1,6 +1,6 @@
 """One catch, hand shearing and drawing water."""
 
-from math import cos, pi, sin, sqrt, tau
+from math import asin, cos, pi, sin, sqrt, tau
 
 import numpy as np
 
@@ -18,11 +18,12 @@ ARBEIT = {
     "haemmern": (2.2, 0, "kluepfel", "rechts", [0.49, 1.16, 1.98]),
     "hacken": (4.7, 0, "axt", "rechts", [1.32]),
     "entasten": (2.35, 0, "axt", "rechts", [1.02]),
-    "ruehren": (2.9, 0, "maischholz", "arme"),
+    "ruehren": (2.9, 0, "maischholz", "arme", [0.9, 2.35]),
     "salzen": (2.7, 0),
     # The peel goes in with dough and comes out bare, or in bare and out with bread.
     "einschiessen": (4.2, 0, "schieber", "arme", [1.9]),
     "ausbacken": (4.2, 0, "schieber", "arme", [2.1]),
+    "abschieben": (4.2, 0, "schieber", "arme", [1.95]),
     "gehen_schieber": (1.16, 1.0, "schieber", "arme"),
     "halten_schieber": (3.6, 0, "schieber", "arme"),
     "formen": (4.6, 0, "", "", [0.7, 3.5]),
@@ -34,6 +35,8 @@ ARBEIT = {
     "abfuellen": (5.0, 0, "kelle", "rechts", [1.72, 4.22]),
     "absacken": (5.0, 0, "", "", [1.2, 3.4]),
     "brechen": (2.6, 0, "spitzhacke", "rechts", [1.12]),
+    # Lower: the heap before the gallery is only up to the knee.
+    "brechen_halde": (2.6, 0, "spitzhacke", "rechts", [1.12]),
     # The same pick down into the ice before the feet.
     "eishacken": (2.6, 0, "spitzhacke", "rechts", [1.12]),
     # At the wheel of the crane: half a turn for each hand.
@@ -45,6 +48,10 @@ ARBEIT = {
     # On the threshing floor. Two of them strike by turns, half a round apart.
     "dreschen": (1.8, 0, "flegel", "rechts", [1.2]),
     "gabeln": (3.4, 0, "mistgabel", "rechts", [0.8]),
+    # Clearing snow: along the ground, up with it and off to the left.
+    "schippen": (3.2, 0, "schneeschippe", "rechts", [0.55, 1.62]),
+    # The cut corn is set up on its foot, the band goes round it and is pulled tight.
+    "binden": (4.0, 0),
     # Before the workshop: at the upright loom, and on the bench with needle and with last and hammer.
     "weben": (4.4, 0, "", "", [1.0, 3.2]),
     "naehen": (2.6, 0, "nadel", "rechts", [0.5]),
@@ -56,12 +63,15 @@ ARBEIT = {
 # Between the hands on the flail and on the fork, the length of the staff to its strap, and when the straw leaves the tines.
 FLEGEL = 0.24, 1.22
 GABEL = 0.36, 1.92
+SCHIPPE = 0.34, 1.62
+# The sheaf stands so far before the one who ties it. Also in regeln/src/not.rs.
+BINDET = 0.5
 ZANGE = {"schmieden", "gluehen", "halten_zange", "abschrecken"}
 # The grip on the bellows' rope: beside, its middle, before the smith, and how far it goes. Also in bild/src/gewerk.rs.
 ZUG = -0.36, 1.35, 0.28, 0.17
 # The two casks beside the brewer: across, and along.
 FAESSER = -0.58, (0.27, 0.75)
-SCHIEBER = {"einschiessen", "ausbacken", "gehen_schieber", "halten_schieber"}
+SCHIEBER = {"einschiessen", "ausbacken", "abschieben", "gehen_schieber", "halten_schieber"}
 # Shaping a loaf: where the lump waits, where the finished one is pushed to, and when. Also in bild/src/geraetschaft.rs.
 FORMEN = -0.3, 0.42, 0.62, 0.18
 TISCH = 0.935
@@ -117,6 +127,19 @@ def gabel(t):
     achse = einheit(vorn - ort)
     quer = einheit(np.cross(achse, Y))
     return ort, np.column_stack((quer, achse, np.cross(quer, achse))), ein, hoch, wurf
+
+
+def schippe(t):
+    """As gabel, but the blade slides over the ground before it comes up."""
+    schub = kurve(t, (0, 0.1), (0.25, 0), (0.95, 1), (1.9, 1), (3.2, 0.1))
+    hoch = kurve(t, (0, 0.06), (0.25, 0), (0.95, 0), (1.55, 1), (1.72, 0.94), (2.5, 0.3), (3.2, 0.06))
+    wurf = kurve(t, (0, 0), (1.15, 0), (1.62, 1), (1.85, 1), (2.7, 0), (3.2, 0))
+    ort = np.array([-0.27 + 0.02 * wurf, 0.72 + 0.1 * hoch, -0.02 + 0.14 * schub])
+    spitze = np.array([0.08 + 0.55 * wurf, 0.02 + 0.44 * hoch, 0.92 + 0.3 * schub - 0.14 * wurf])
+    achse = einheit(spitze - ort)
+    quer = einheit(np.cross(achse, Y))
+    r = np.column_stack((quer, achse, np.cross(quer, achse)))
+    return ort, r @ ry(-0.45 * wurf * weich((t - 1.35) / 0.3)), schub, hoch, wurf
 
 
 def arbeit(f, name, t, u, m, hand):
@@ -316,23 +339,28 @@ def arbeit(f, name, t, u, m, hand):
         beiseite = weich((u - 0.54) / 0.07) * (1 - weich((u - 0.88) / 0.1))
         links += beiseite * np.array([0.13, 0.12, -0.2]) + (1 - rollt) * (1 - beiseite) * np.array([0.02, 0.03, -0.02])
         hand(1, *(links / m))
-    elif name in ("einschiessen", "ausbacken"):
-        # In with a long push from the back leg. The dough stays behind with a jerk, the loaves are scooped up from below.
-        raus = name == "ausbacken"
-        if raus:
-            rein = kurve(u, (0, 0), (0.12, 0.02), (0.4, 1), (0.52, 1), (0.8, 0), (1, 0))
-            hebt = kurve(u, (0, 0), (0.4, -0.4), (0.5, 1), (0.8, 0.7), (0.92, 0.7), (1, 0))
+    elif name in ("einschiessen", "ausbacken", "abschieben"):
+        # In with a long push from the back leg, down on the floor of the oven or on the table. The dough stays behind with a jerk,
+        # under the loaves the blade goes in flat from this side. Into the baskets it is tipped, and pulled away from under them.
+        kippt = 0.0
+        if name == "ausbacken":
+            rein = kurve(u, (0, 0), (0.1, -0.25), (0.19, -0.35), (0.42, 1), (0.5, 1), (0.8, 0), (1, 0))
+            tief = kurve(u, (0, 0), (0.19, 0.7), (0.32, 1), (0.48, 1), (0.6, 0), (1, 0))
+        elif name == "einschiessen":
+            rein = kurve(u, (0, 0), (0.12, 0), (0.38, 1), (0.45, 0.98), (0.5, 0.72), (0.56, 0.7), (0.78, 0), (1, 0))
+            tief = kurve(u, (0, 0), (0.2, 0), (0.4, 1), (0.52, 1), (0.66, 0), (1, 0))
         else:
-            rein = kurve(u, (0, 0), (0.12, 0), (0.4, 1), (0.45, 0.98), (0.5, 0.72), (0.56, 0.7), (0.78, 0), (1, 0))
-            hebt = kurve(u, (0, 0.5), (0.12, 0.8), (0.38, 0.6), (0.45, -0.3), (0.7, 0), (1, 0.5))
+            rein = kurve(u, (0, 0), (0.12, 0), (0.36, 0.72), (0.45, 0.68), (0.51, 0.1), (0.6, 0.1), (0.78, 0), (1, 0))
+            tief = 0.0
+            kippt = kurve(u, (0, 0), (0.16, 0), (0.4, 1), (0.52, 1), (0.72, 0), (1, 0))
         f.stand = (0.15, 0.03)
         f.fuss[1] = np.array([0.02, 0.0, 0.2])
         f.fuss[-1] = np.array([-0.03, 0.0, -0.1])
-        f.becken = (0.02 - 0.02 * rein, 0.882 - 0.032 * rein + 0.004 * sin(2 * a), -0.02 + 0.16 * rein)
+        f.becken = (0.02 - 0.02 * rein, 0.882 - 0.032 * abs(rein) + 0.004 * sin(2 * a), -0.02 + 0.16 * rein)
         f.rumpf = (0, 0.01 * sin(a), 0.12 + 0.24 * rein, OFEN[4] + OFEN[5] * rein, 0.02 * sin(a))
         f.kopf = (0.42 - 0.3 * rein, 0.26 + 0.1 * rein)
-        r = rx(pi / 2 - 0.13 - 0.02 * hebt)
-        ort = np.array([OFEN[0], OFEN[1] + 0.018 * hebt, OFEN[2] + OFEN[3] * rein])
+        r = rx(pi / 2 - 0.13 + 0.215 * tief + 0.33 * kippt)
+        ort = np.array([OFEN[0], OFEN[1] - 0.047 * tief + 0.158 * kippt, OFEN[2] + OFEN[3] * rein])
         hand(-1, *(ort / m), r)
         hand(1, *((ort + ZWEITER * r[:, 1]) / m), r)
     elif name == "gluehen":
@@ -392,15 +420,16 @@ def arbeit(f, name, t, u, m, hand):
         kipp = kurve(v, (0, 0), (0.58, 0), (0.7, 1), (0.82, 1), (0.92, 0), (1, 0))
         nah = 1 - ziel / FAESSER[1][1]
         f.stand = (0.19, 0.08)
-        f.becken = (-0.02 - (0.12 + 0.5 * (1 - m)) * hin, 0.88 - 0.1 * taucht - 0.03 * hin, 0.05 + 0.05 * taucht + (0.13 + 0.7 * (1 - m) - (0.26 + 0.7 * (1 - m)) * nah) * hin)
-        f.rumpf = (-0.12 * hin, 0.05 * hin, 0.3 + 0.4 * taucht + 0.12 * hin, 0.12 * taucht - (0.3 + 0.35 * nah) * hin, 0.2 * hin)
+        f.becken = (-0.02 - (0.08 + 0.5 * (1 - m)) * hin, 0.825 - 0.05 * taucht - 0.02 * hin, 0.1 + 0.04 * taucht + (0.05 + 0.7 * (1 - m) - (0.3 + 0.7 * (1 - m)) * nah) * hin)
+        f.rumpf = (-0.12 * hin, 0.05 * hin, 0.47 + 0.23 * taucht + 0.16 * hin, 0.12 * taucht - 0.12 * (1 - hin) - (0.3 + 0.6 * nah) * hin, 0.2 * hin)
         f.kopf = (-0.5 * hin, 0.62 + 0.12 * taucht)
         r = rz(0.9 * kipp) @ rx(-0.75 + 0.3 * hin)
-        becher = np.array([-0.04, 0.72 - 0.27 * taucht, 0.62]) * (1 - hin) + np.array([FAESSER[0] + 0.02 + 0.09 * kipp, 0.73, ziel - 0.03 + 0.06 * nah]) * hin + 0.1 * sin(pi * hin) * Y
+        becher = np.array([-0.04, 0.72 - 0.27 * taucht, 0.62]) * (1 - hin) + np.array([FAESSER[0] + 0.02 + 0.09 * kipp, 0.73, ziel - 0.03 + 0.06 * nah]) * hin + 0.05 * sin(pi * hin) * Y
         f.becher = becher, kipp
         hand(-1, *((becher + 0.3 * r[:, 1]) / m), r)
-        # The left one rests on the rim of the tun.
-        hand(1, (0.27 - 0.17 * hin) / m, (0.72 + 0.12 * hin) / m, (0.47 - 0.03 * hin) / m)
+        # The left one rests on the rim of the tun and slides along it.
+        x = 0.15 - 0.2 * hin
+        hand(1, x / m, 0.69 / m, (0.75 - sqrt(0.38**2 - x * x)) / m, ry(-0.9 * hin - asin(x / 0.38)) @ rx(0.3) @ rz(pi / 2))
     elif name == "absacken":
         # Both hands hold the mouth open under the slide, shake it down, and pat it.
         ruck = max(kurve(((t - h) % 5.0), (0, 1), (0.16, 0), (0.3, 0.5), (0.45, 0), (4.8, 0), (5, 1)) for h in ARBEIT[name][4])
@@ -410,18 +439,19 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.05 * sin(a), 0.95 - 0.12 * sin(a) ** 2)
         for s in (-1, 1):
             hand(s, (0.125 * s) / m, (0.64 + 0.035 * ruck) / m, (0.6 + 0.012 * sin(2 * a)) / m)
-    elif name == "brechen":
+    elif name in ("brechen", "brechen_halde"):
         # The pick from over the right shoulder into the face of the rock, and a jerk to get it out.
+        halde = name == "brechen_halde"
         schlag = kurve(t, (0, 0.4), (0.78, 0.0), (0.96, 0.3), (1.12, 1), (1.34, 1), (1.5, 0.93), (1.62, 0.97), (1.9, 0.72), (2.6, 0.4))
         ruck = weich((t - 1.34) / 0.14) * (1 - weich((t - 1.6) / 0.2))
         f.stand = (0.2, 0.14)
         f.becken = (-0.03 + 0.04 * schlag, 0.894 - 0.085 * schlag, 0.09 * schlag - 0.05 - 0.05 * ruck)
-        f.rumpf = (0.07 * (schlag - 0.4), 0.02 * ruck, -0.066 + 0.598 * schlag - 0.06 * ruck, -0.18 + 0.19 * schlag, 0)
+        f.rumpf = (0.07 * (schlag - 0.4), 0.02 * ruck, -0.066 + (0.598 + 0.16 * halde) * schlag - 0.06 * ruck, -0.18 + 0.19 * schlag, 0)
         f.kopf = (-0.08, 0.3 + 0.24 * schlag)
-        r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + 2.05 * schlag)
-        axt = np.array([-0.124 + 0.109 * schlag, 1.635 * (1 - schlag) + 0.79 / m * schlag, 0.277 * (1 - schlag) + 0.36 / m * schlag - 0.04 * ruck])
+        r = ry(-0.266 * (1 - schlag)) @ rx(-0.52 + (2.05 + 0.3 * halde) * schlag)
+        axt = np.array([-0.124 + 0.109 * schlag, 1.635 * (1 - schlag) + (0.79 - 0.02 * halde) / m * schlag, 0.277 * (1 - schlag) + (0.36 + 0.06 * halde) / m * schlag - 0.04 * ruck])
         hand(-1, *axt, r)
-        hand(1, *(axt + (r @ Y) * (0.192 - 0.027 * schlag)), r)
+        hand(1, *(axt + (r @ Y) * (0.192 - (0.027 + 0.03 * halde) * schlag)), r)
     elif name == "eishacken":
         # Bent far down, for the ice lies as low as the soles; then the shaft is pressed down and the point lifts a floe.
         schlag = kurve(t, (0, 0.42), (0.74, 0.0), (0.94, 0.3), (1.12, 1), (1.4, 1), (1.6, 0.96), (1.95, 0.72), (2.6, 0.42))
@@ -493,6 +523,32 @@ def arbeit(f, name, t, u, m, hand):
         f.kopf = (0.2 + 0.1 * wurf, 0.4 - 0.12 * hoch)
         hand(-1, *(ort / m), r)
         hand(1, *((ort + GABEL[0] * r[:, 1]) / m), r)
+    elif name == "schippen":
+        ort, r, schub, hoch, wurf = schippe(t)
+        f.stand = (0.17, 0.2)
+        f.becken = (-0.02 + 0.06 * wurf, 0.8 + 0.07 * hoch, -0.02 + 0.13 * schub - 0.05 * hoch)
+        f.rumpf = (0.06 * wurf, 0, 0.9 + 0.1 * schub - 0.46 * hoch, -0.34 + 0.02 * schub + 0.46 * wurf, 0)
+        f.kopf = (0.12 + 0.24 * wurf, 0.3 - 0.06 * hoch)
+        hand(-1, *(ort / m), r)
+        hand(1, *((ort + SCHIPPE[0] * r[:, 1]) / m), r)
+    elif name == "binden":
+        # Up on its foot, round it with the band, two pulls, and a pat for the finished sheaf.
+        auf = weich((t - 0.35) / 0.75)
+        um = weich((t - 1.1) / 0.9)
+        zieht = sin(pi * weich((t - 2.0) / 0.55)) ** 2 + sin(pi * weich((t - 2.6) / 0.55)) ** 2
+        los = weich((t - 3.3) / 0.6)
+        f.stand = (0.19, 0.12)
+        f.becken = (0, 0.52 + 0.3 * los, -0.12 + 0.05 * los)
+        f.rumpf = (0, 0.02 * sin(a), 0.86 - 0.14 * auf - 0.14 * zieht - 0.4 * los, 0.05 * sin(2 * a), 0)
+        f.kopf = (0.05 * sin(a), 0.5 - 0.3 * los)
+        for s in (-1, 1):
+            am = np.array([s * 0.17, 0.12 + 0.14 * auf, BINDET - 0.07])
+            herum = np.array([s * (0.13 - 0.09 * um), 0.25, BINDET - 0.02 + 0.16 * sin(pi * um) - 0.13 * um])
+            fest = herum + zieht * np.array([s * 0.13, 0.02, -0.06])
+            ruhe = np.array([s * 0.24, 0.62, 0.24])
+            ziel = am * (1 - weich((t - 0.95) / 0.3)) + fest * weich((t - 0.95) / 0.3)
+            hand(s, *((ziel * (1 - los) + ruhe * los) / m))
+        f.garbe = np.array([0.0, 0.02 + 0.1 * (1 - auf), BINDET + 0.16 * (1 - auf)]), rx(-1.35 * (1 - auf)) @ rz(0.03 * zieht), 0.002 + weich(t / 0.25)
     elif name == "schirren":
         # Both hands at the neck of the ox: one holds, the other pulls the strap tight.
         zieht = 0.5 - 0.5 * cos(2 * a)
@@ -536,7 +592,8 @@ def arbeit(f, name, t, u, m, hand):
             f.rumpf = (0, 0.01 * sin(a), 0.3 - 0.05 * zieht, -0.12 * zieht, 0)
             f.kopf = (0.06 - 0.16 * zieht, 0.74 - 0.12 * zieht)
             hand(1, 0.11 / m, (0.8 + 0.006 * sin(2 * a)) / m, 0.33 / m, rx(0.2))
-            hand(-1, (-0.03 - 0.27 * zieht) / m, (0.84 + 0.2 * zieht) / m, (0.35 + 0.02 * zieht) / m, rz(0.5 + 0.7 * zieht) @ rx(1.1))
+            # The point goes down into the seam, and comes out of it first.
+            hand(-1, (-0.034 - 0.27 * zieht) / m, (0.8 + 0.24 * zieht) / m, (0.33 + 0.04 * zieht) / m, rz(0.5 + 0.7 * zieht) @ rx(2.35 - 0.9 * zieht))
         else:
             # The shoe upside down on the last between the knees, three pegs and a look at the sole.
             hub = kurve(t, (0, 0.5), (0.3, 1), (0.55, 0), (0.77, 0.75), (1.0, 0), (1.22, 0.75), (1.45, 0), (1.8, 0.4), (2.4, 0.5))
@@ -628,6 +685,16 @@ def anbau(b, clip, f, name, t, u):
         b.p[38], b.r[38] = np.array([0.42, 0.0, 0.2]), ry(0.0)
     if name in ("naehen", "schustern"):
         b.p[38], b.r[38] = np.array([0.03, 0.735, 0.34 if name == "naehen" else 0.43]), ry(0.2)
+    if name == "naehen":
+        from scipy.spatial.transform import Rotation
+
+        # From the edge of the patch to the eye of the needle, always taut.
+        naht = b.p[38] + b.r[38] @ np.array([-0.044, 0.019, 0.008])
+        faden = punkt(17) - 0.018 * b.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix() @ Y - naht
+        achse = einheit(faden)
+        quer = einheit(np.cross(achse, Z))
+        b.p[34], b.r[34] = naht, np.column_stack((quer, achse, np.cross(quer, achse)))
+        b.groesse[34] = np.array([1, norm(faden), 1])
     if name in ("dreschen", "gabeln"):
         from scipy.spatial.transform import Rotation
 
@@ -650,6 +717,24 @@ def anbau(b, clip, f, name, t, u):
                 her = weich((flug - 0.6) / 0.7)
                 b.p[38] = liegt * (1 - her) + spitze * her
                 b.r[38] = rx(1.1 * weit * (1 - her))
+    if name == "schippen":
+        from scipy.spatial.transform import Rotation
+
+        r = b.r[17] @ Rotation.from_quat(clip["drehung"]).as_matrix()
+        # Gathered on the blade, off it in one lump, and part of the bank beside the way.
+        los = SCHIPPE[1]
+        flug = max(0.0, t - los)
+        b.p[38], b.r[38] = punkt(17) + r @ np.array([0, 1.08, 0.05]), r
+        b.groesse[38] = 0.002 + (0.25 + 0.75 * weich((t - 0.3) / 0.6)) * weich((t - 0.22) / 0.12) * (1 - weich((flug - 0.42) / 0.14))
+        if flug > 0:
+            ort, r0 = schippe(los)[:2]
+            weit = min(flug, 0.46)
+            liegt = ort + r0 @ np.array([0, 1.08, 0.05]) + weit * np.array([2.0, 1.1 - 4.905 * weit, 0.55])
+            her = weich((flug - 0.6) / 0.6)
+            b.p[38] = liegt * (1 - her) + b.p[38] * her
+            b.r[38] = rz(-2.5 * weit * (1 - her)) @ r0 if her < 1 else r
+    if name == "binden":
+        b.p[38], b.r[38], b.groesse[38] = f.garbe
     if name == "hacken":
         b.scheit = f.scheit
     if name == "salzen":

@@ -9,6 +9,7 @@ use landschaft::karte::Raster;
 use regeln::{Art, Ware, Welt};
 use std::collections::HashMap;
 
+mod burgturm;
 mod form;
 mod muehle;
 pub mod nachbarn;
@@ -141,6 +142,7 @@ pub struct Haeuser {
     hausrat: crate::hausrat::Hausrat,
     qualmstoffe: [Gd<ShaderMaterial>; rauch::FAHNEN.len()],
     schneestoff: Gd<ShaderMaterial>,
+    turm: burgturm::Burgturm,
     vorschau: Option<(Art, Gd<MeshInstance3D>, [Gd<ShaderMaterial>; 2])>,
     vorschaurand: Option<Gd<ShaderMaterial>>,
     takt: f32,
@@ -373,6 +375,7 @@ impl Haeuser {
             qualmstoffe: rauch::qualmstoffe(),
             schneestoff,
             gestapelt: Default::default(),
+            turm: Default::default(),
             vorschau: None,
             vorschaurand: crate::leute::umriss::strich(Color::from_rgb(0.62, 1.7, 0.2), 0.5, 0., 0.6),
             takt: 0.,
@@ -775,7 +778,8 @@ impl Haeuser {
                 }
             }
             // The masons of the castle put theirs up while the walls rise and take it down again under the last tiles.
-            let ruestung = b.kirche.as_ref().map_or((b.fortschritt / 0.4).min((1. - b.fortschritt) / 0.12), |k| k.geruest).clamp(0., 1.);
+            let mauern = burgturm::mauern(welt, b);
+            let ruestung = b.kirche.as_ref().map_or((mauern / 0.4).min((1. - mauern) / 0.12), |k| k.geruest).clamp(0., 1.);
             if let Some((g, da)) = h.geruest.as_mut().filter(|g| g.1 != ruestung) {
                 *da = ruestung;
                 g.set_visible(ruestung > 0.);
@@ -790,7 +794,7 @@ impl Haeuser {
                 // No pegs and strings where something has gone.
                 0.
             } else {
-                b.fortschritt
+                burgturm::mauern(welt, b)
             };
             let frisch = h.fortschritt < 0.;
             if h.fortschritt != steht {

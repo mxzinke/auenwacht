@@ -72,6 +72,8 @@ pub(super) struct Umstand<'a> {
     pub(super) halt: bool,
     pub(super) blut: bool,
     pub(super) nass: bool,
+    /// Sweeps in the open while snow lies.
+    pub(super) schippt: bool,
     pub(super) paarplatz: Option<&'a Tanz>,
     /// Under the ram or the ladder.
     pub(super) laedt: bool,
@@ -84,7 +86,7 @@ impl<'a> Umstand<'a> {
     pub(super) fn neu(m: &Mensch, welt: &'a Welt, oben: Oben, nacht: f32, sitzen: &[(u32, Ort)], (stockt, laterne): (&mut f32, &mut Option<bool>), dt: f32) -> Self {
         let art = sorte(m);
         // Whoever lends a hand on the land or feeds the hens has left spear and bow at the tower.
-        let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln, ..));
+        let feld = |t: &Tun| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..)) | Tun::Tu(Haltung::Sicheln | Haltung::Binden, ..));
         let auf_dem_feld = m.gegner.is_none() && !welt.alarm() && (m.plan.iter().any(feld) || welt.bauten.iter().any(|b| b.art == Art::Acker && b.fertig() && b.drin(m.ort, 1.)));
         // Hurt and running home, a guard still clutches what he fought with.
         let heim = m.wund > 0 && m.haltung == Haltung::Rennen && (m.gekaempft || m.arbeit.and_then(|a| welt.bau(a)).is_some_and(|b| b.art == Art::Wachturm));
@@ -148,6 +150,7 @@ impl<'a> Umstand<'a> {
             halt,
             blut: false,
             nass: false,
+            schippt: false,
             paarplatz: None,
             laedt: false,
             fackel: false,
@@ -155,6 +158,11 @@ impl<'a> Umstand<'a> {
             beladen: false,
         }
     }
+}
+/// Among the sheep or on the way to them, with nothing else to do there than to look after them.
+fn huetet(m: &Mensch, welt: &Welt) -> bool {
+    let weide = |id: u32| welt.bau(id).is_some_and(|b| b.art == Art::Weide && b.fertig());
+    m.rolle == Rolle::Dorf && m.arbeit.is_some_and(weide) && m.plan.iter().any(|t| matches!(t, Tun::Tu(h, _, Wirkung::Feld(id)) if *h != Haltung::Scheren && weide(*id)))
 }
 /// The movement for this picture, and what the right hand holds in it.
 pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zuletzt: &'a str) -> (String, &'a str) {
@@ -206,6 +214,16 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             clip = mit;
         }
     }
+    // From one hole to the next the spade stays in the hand, its blade up.
+    if zuletzt == "spaten" && last.is_none() && matches!(m.plan.iter().find(|t| !matches!(t, Tun::Geh(_) | Tun::Schau(_))), Some(Tun::Tu(Haltung::Graben, ..))) {
+        let mit = [("_gehen", "gehen_stab"), ("_stehen", "wache_stehen_tag"), ("_stehen_2", "wache_stehen_tag")];
+        if let Some((_, mit)) = mit.iter().find(|x| clip.strip_prefix(art) == Some(x.0)) {
+            (clip, haelt) = (format!("{art}_{mit}"), "spaten");
+        }
+    }
+    if u.schippt && clip.ends_with("_fegen") {
+        (clip, haelt) = (format!("{art}_schippen"), "schneeschippe");
+    }
     if f.krug
         && let Some((x, k)) = Some(format!("{art}_krug{}", &clip[art.len()..])).and_then(|x| buch.clips.get(&x).map(|c| (x, c)))
     {
@@ -216,8 +234,15 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         // Nor turning round: that he does on his haunches.
         (clip, haelt) = (if m.haltung == Haltung::Gehen { "mann_schleichen" } else { "mann_kauern" }.into(), "");
     }
-    // The staff of a pilgrim comes along wherever a spear would.
-    if f.tracht.kleid == "pilger" && m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && last.is_none() && !laedt {
+    // The staff of a pilgrim comes along wherever a spear would, and that of a shepherd to the flock and home.
+    let stab = if f.tracht.kleid == "pilger" {
+        "pilgerstab"
+    } else if art != "kind" && huetet(m, welt) {
+        "hirtenstab"
+    } else {
+        ""
+    };
+    if !stab.is_empty() && m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && last.is_none() && !laedt {
         let geht = match &clip[art.len() + 1..] {
             "gehen" | "gehen_matt" => "gehen_stab",
             "gehen_laterne" => "wachgang",
@@ -227,7 +252,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         };
         let mit = if geht.is_empty() { format!("{art}_spiess{}", &clip[art.len()..]) } else { format!("{art}_{geht}") };
         if buch.clips.get(&mit).is_some_and(|c| matches!(c.geraet.as_str(), "spiess" | "pilgerstab")) {
-            (clip, haelt) = (mit, "pilgerstab");
+            (clip, haelt) = (mit, stab);
         }
     }
     // The lute on his back is for the ladies, in the square he plays the fiddle.
@@ -568,6 +593,7 @@ pub(super) fn bewegung<'a>(
         Stehen if am_eisen(m) => "halten_zange",
         Gehen if m.krank && fahrt.is_none() => "krank",
         Gehen | Rennen if m.traegt.is_some() || korb.is_some() => "gehen_arme",
+        Gehen if m.saet() && fahrt.is_none() => "gehen_saat",
         Gehen if matt && fahrt.is_none() => "gehen_matt",
         Stehen if matt && !kaempft && m.traegt.is_none() => "stehen_matt",
         Gehen => "gehen",
@@ -609,6 +635,8 @@ pub(super) fn bewegung<'a>(
         Angeln => "angeln",
         Fang => "fang",
         Scheren => "scheren",
+        // A child bends down for a coin or a snowball, not for a crate.
+        Heben | Ablegen if m.wer == Wer::Kind => "aufheben",
         Heben => "heben",
         Ablegen => "ablegen",
         Jaeten => "jaeten",
@@ -639,6 +667,7 @@ pub(super) fn bewegung<'a>(
         Trinken => "trinken",
         Saeen => "saeen",
         Sicheln => "sicheln",
+        Binden => "binden",
         Fegen => "fegen",
         Trauern => "trauern",
         Jubeln => "jubeln",
@@ -648,21 +677,22 @@ pub(super) fn bewegung<'a>(
         OhrenZu => "ohren_zu",
         Kaufen => "kaufen",
         Tot => "sturz_2",
-        // Arms wide, knees soft: the long stride of the run, held.
-        Schlittern => "rennen",
+        Schlittern => "schlittern",
         // A child sits down hard and cries about it, a grown-up measures his length.
         Hinfallen if m.wer == Wer::Kind => "weinen",
         Hinfallen => "sturz_2",
         Aufrappeln if m.wer == Wer::Kind => "aufstehen",
         Aufrappeln => "aufrappeln",
         Eishacken => "eishacken",
-        Einschiessen | Abschieben => "einschiessen",
+        Einschiessen => "einschiessen",
+        Abschieben => "abschieben",
         Ausbacken | Aufnehmen => "ausbacken",
         Gluehen => "gluehen",
         Abschrecken => "abschrecken",
         Einmaischen => "ausschlagen",
         Abfuellen if m.plan.iter().any(|t| matches!(t, Tun::Tu(Abfuellen, d, _) if *d > 12.)) => "abfuellen",
         Abfuellen => "absacken",
+        Brechen if werk == Some(Art::Stollen) => "brechen_halde",
         Brechen => "brechen",
         Haspeln => "haspeln",
         Kurbeln => "kurbeln",
@@ -686,7 +716,8 @@ pub(super) fn bewegung<'a>(
         "jubeln" => "winken",
         "rufen" | "kaufen" | "verkaufen" => "reden",
         "sturz_2" => "sturz",
-        "fangen" => "rennen",
+        "fangen" | "schlittern" => "rennen",
+        "verbeugen" => "neigen",
         "huepfen" | "abschlagen" | "tanzen" => "spielen",
         "spiesslauf" | "bogenlauf" => "rennen",
         "bogengang" | "schieben" | "fuehren" | "krank" | "gehen_matt" | "gehen_schulter" | "wachgang" | "wachgang_tag" | "gehen_eimer" | "gehen_eimer2" | "gehen_laterne" => {

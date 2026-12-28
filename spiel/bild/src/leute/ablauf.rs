@@ -2,8 +2,6 @@
 use super::*;
 use regeln::werk::saegt;
 
-/// Where in the run the legs stand farthest apart, for whoever slides on it over the ice.
-pub(super) const GLEITEN: f32 = 0.93;
 /// So fast the sawyer steps aside in his two clips, metres a second. Also in bewegung/arbeit.py.
 const SAEGEGANG: [f32; 2] = [0.0286, 0.2333];
 pub(super) const SCHNEIDE: Vector3 = Vector3::new(-0.105, 0.5, 1.01);
@@ -65,6 +63,11 @@ impl Figur {
                         ((welt.zeit % c.dauer as f64) as f32 + if welt.drischt_dagegen(m) { c.dauer / 2. } else { 0. }) % c.dauer
                     } else if matches!(m.haltung, Haltung::Faellen | Haltung::Scheren | Haltung::Ramme | Haltung::Kurbeln | Haltung::Laeuten) || clip.ends_with("_entasten") {
                         m.seit % c.dauer
+                    } else if clip.ends_with("_schippen") || clip.ends_with("_graben") {
+                        0.
+                    } else if m.haltung == Haltung::Jaeten {
+                        // Down with empty hands: what is pulled comes later.
+                        c.dauer * if m.id % 2 == 0 { 0.43 } else { 0.93 }
                     } else {
                         (m.id * 37 % 100) as f32 / 100. * c.dauer * 0.3
                     };
@@ -182,11 +185,16 @@ impl Figur {
                     Haltung::Hacken if self.clip.ends_with("_entasten") => ort -= Vector3::UP * 0.27 + vor * 0.06,
                     Haltung::Hacken => ort += Vector3::UP * 0.214 + vor * 0.255,
                     Haltung::Saegen => ort += Vector3::UP * 0.358,
+                    // The tongs go in left of the middle of the trough.
+                    Haltung::Abschrecken => ort += Vector3::new(blick.cos(), 0., -blick.sin()) * 0.11 - vor * 0.06,
+                    Haltung::Brechen if self.clip.ends_with("_halde") => ort -= Vector3::UP * 0.2,
                     // Where the hammer meets the iron, a hand to the right of the middle.
                     Haltung::Schmieden => ort += vor * 0.02 - Vector3::UP * 0.119 - Vector3::new(blick.cos(), 0., -blick.sin()) * 0.084,
                     _ => {}
                 }
                 let was = match laut(m) {
+                    "besen" if self.clip.ends_with("_schippen") => "schippe",
+                    "teig" if self.clip.ends_with("_ruehren") => "maische",
                     "schild" if self.versatz.weise == duell::Weise::Weicht => "vorbei",
                     "schild" if fackel => "schild_feuer",
                     "schild" => m.gegner.and_then(|g| welt.wer(g)).map_or("schild_holz", |g| anprall(welt, g)),

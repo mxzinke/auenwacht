@@ -2,6 +2,7 @@
 use crate::*;
 use regeln::Ware;
 use regeln::herrschaft::rotte::{Klick, Rottenbefehl, Truppenart};
+use tafel::Raubentwurf;
 use zimmerei::heraldik::{Rottenzeichen, Wappen};
 use zimmerei::{Burgplan, Fremdburg, Gemuet};
 
@@ -16,12 +17,14 @@ impl Spiel {
     /// nachbar [NR] [WALL] [SHARE]: where the real lords live and what they are drawn with; WALL 0 to 3 for the castle of NR, SHARE 0 to 1 for his last home.
     /// rotte KIND NUMBER [X Z]: calls one up with its weapons in store, chooses it, sends it there. feind NR: this lord is at war with us for four days.
     /// gunst NR DEED [MASS]: we did this to that lord today, by the name of the deed in the rules (handel, geschenk, brand …).
+    /// raub NR [KIND]: the sheet of a raid on that lord, on his first house of this kind. raub NR KIND los: six people are ready at once and set out with it.
+    /// raub frage|hetze: the raid lies in sight, or has somebody at its heels, and asks. Stand the time still to read it.
     pub(crate) fn heerbefehl(&mut self, l: &[String]) -> bool {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let zahl = |i: usize| z(i).max(0.) as u8;
         if !matches!(
             l[0].as_str(),
-            "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf" | "nachbar" | "rotte" | "feind" | "gunst"
+            "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf" | "nachbar" | "rotte" | "feind" | "gunst" | "raub"
         ) {
             return false;
         }
@@ -126,6 +129,37 @@ impl Spiel {
                 self.welt.herrschaften.liste.iter_mut().filter(|h| h.nr == zahl(1)).for_each(|h| h.offen_bis = bis);
                 let alle: Vec<u32> = self.welt.unsere_rotten().map(|r| r.id).collect();
                 godot_print!("SPUR Feind {}, Aussicht mit allen {:.2}", zahl(1), self.welt.aussicht_gegen(&alle, zahl(1)));
+            }
+            "raub" if matches!(l.get(1).map_or("", |w| w), "frage" | "hetze") => {
+                use regeln::herrschaft::zug::Zugstand;
+                let zeit = self.welt.zeit;
+                if let Some(z) = self.welt.herrschaften.zuege.last_mut() {
+                    (z.seit, z.wort) = (zeit, None);
+                    (z.stand, z.verfolgt) = if l[1] == "frage" { (Zugstand::InSicht, 0.) } else { (Zugstand::Rueckweg, 1.) };
+                    if l[1] == "hetze" {
+                        (z.taler, z.bemerkt) = (z.taler.max(24), true);
+                    }
+                }
+                godot_print!("SPUR Raub {:?}", self.welt.herrschaften.zuege.last().map(|z| (z.id, z.stand)));
+            }
+            "raub" => {
+                let art = |b: &&regeln::Bau| l.get(2).is_none_or(|w| tafel::schluessel(b.art.name()) == *w);
+                let Some(id) = self.welt.herrschaft(zahl(1)).and_then(|h| h.dorf.bauten.iter().find(art)).map(|b| b.id) else {
+                    godot_print!("SPUR ERROR {}: gibt es nicht", l.join(" "));
+                    return true;
+                };
+                if l.get(3).is_some_and(|w| w == "los") {
+                    let geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 6 }));
+                    for r in self.welt.herrschaften.rotten.iter_mut().filter(|r| r.stand == regeln::herrschaft::rotte::Stand::Sammelt) {
+                        r.stand = regeln::herrschaft::rotte::Stand::Bereit;
+                    }
+                    let plan = Raubentwurf::neu(&self.welt, id).map(|e| e.plan(&self.welt));
+                    let rat = plan.as_ref().map(|p| self.welt.raubrat(p));
+                    godot_print!("SPUR Raub {geht:?}, {rat:?}, {:?}", plan.map(|p| self.welt.befehl(Befehl::Raubzug(p))));
+                } else {
+                    (self.modus, self.wahl) = (Modus::Schau, Wahl::Nachbar(id));
+                    t.tafel.raub = Raubentwurf::neu(&self.welt, id);
+                }
             }
             "gunst" => {
                 use regeln::herrschaft::{Seite, gedaechtnis::Tat};

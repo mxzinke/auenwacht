@@ -7,6 +7,30 @@ use regeln::{
     *,
 };
 
+fn pruefe(w: &Welt, gesehen: &mut [i32; 3]) {
+    let v = w.handgriffe();
+    assert!(v.len() <= 3 && v.windows(2).all(|p| p[0].weil >= p[1].weil), "das Dringendste steht vorn: {v:?}");
+    for h in v {
+        let m = w.wer(h.wer).expect("jemand von hier zeigt es");
+        assert!(m.tot.is_none() && m.rolle == leute::Rolle::Dorf, "{h:?}");
+        assert_eq!(w.handgriff_von(h.wer).map(|x| x.wer), Some(h.wer));
+        let mut danach = w.clone();
+        danach.befehl(h.befehl()).unwrap_or_else(|n| panic!("{h:?} geht nicht: {n:?}"));
+        assert!(!danach.handgriffe().contains(&h), "{h:?} ist getan und steht noch da");
+        match h.griff {
+            Griff::Zuerst(b) => {
+                assert!(!w.bau(b).unwrap().fertig());
+                assert!(h.weil != Weil::Dach || w.haushalte.iter().any(|h| h.haus.is_none()));
+                gesehen[0] += 1;
+            }
+            Griff::Hilf(_) => gesehen[1] += 1,
+            Griff::Umsetzen(m, b) => {
+                assert_eq!(danach.wer(m).unwrap().arbeit, Some(b));
+                gesehen[2] += 1;
+            }
+        }
+    }
+}
 /// Three valleys, two days each: whatever is shown is right, and a click settles it.
 #[test]
 fn was_sich_lohnt_geht_mit_einem_klick() {
@@ -23,34 +47,18 @@ fn was_sich_lohnt_geht_mit_einem_klick() {
             if w.takt % 300 != 0 {
                 continue;
             }
-            let v = w.handgriffe();
-            assert!(v.len() <= 3 && v.windows(2).all(|p| p[0].weil >= p[1].weil), "das Dringendste steht vorn: {v:?}");
-            for h in v {
-                let m = w.wer(h.wer).expect("jemand von hier zeigt es");
-                assert!(m.tot.is_none() && m.rolle == leute::Rolle::Dorf, "{h:?}");
-                assert_eq!(w.handgriff_von(h.wer).map(|x| x.wer), Some(h.wer));
-                let mut danach = w.clone();
-                danach.befehl(h.befehl()).unwrap_or_else(|n| panic!("{h:?} geht nicht: {n:?}"));
-                assert!(!danach.handgriffe().contains(&h), "{h:?} ist getan und steht noch da");
-                match h.griff {
-                    Griff::Zuerst(b) => {
-                        assert!(!w.bau(b).unwrap().fertig());
-                        if h.weil == Weil::Dach {
-                            assert!(w.haushalte.iter().any(|h| h.haus.is_none()));
-                        }
-                        gesehen[0] += 1;
-                    }
-                    Griff::Hilf(_) => gesehen[1] += 1,
-                    Griff::Umsetzen(m, b) => {
-                        assert_eq!(danach.wer(m).unwrap().arbeit, Some(b));
-                        gesehen[2] += 1;
-                    }
-                }
+            // While the village is young it finds work for everybody by itself. Here somebody has just left the bench.
+            let mut ohne = w.clone();
+            if let Some(b) = w.bauten.iter().find(|b| b.fertig() && w.haende(b.id) > 0).map(|b| b.id) {
+                ohne.leute.iter_mut().filter(|m| m.arbeit == Some(b)).for_each(|m| m.arbeit = None);
+            }
+            for w in [&w, &ohne] {
+                pruefe(w, &mut gesehen);
             }
         }
     }
     println!("Zuerst, Hilf, Umsetzen: {gesehen:?}");
-    assert!(gesehen[0] > 0 && gesehen[2] > 0, "in drei Tagen lohnt sich nie etwas: {gesehen:?}");
+    assert!(gesehen[0] > 0 && gesehen[2] > 0, "das kommt nie vor: {gesehen:?}");
 }
 /// The bell rings, and nobody waves for a bench.
 #[test]

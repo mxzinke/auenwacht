@@ -13,6 +13,8 @@
 //!                      the part before still stands. Needs a village with a church
 //!   lagerplatz TENTS [LOAD] [CASTLE]   the camp of the first days before the gate, the castle only as far as that (0-1); without a number
 //!                      the castle stands and the camp is taken away piece by piece
+//!   acker FIELD|alle GROWTH [LEFT] [SHEAVES]   how high the corn stands (0-1), how many sheaves are still uncut and how many the field has
+//!                      borne: acker alle 1 25 25 ripe, .4 10 25 half cut, .02 0 25 stubble, 0 fallow. With a dwelling its garden: GROWTH, LEFT
 //!   leg NAME,NAME… X Z TURN [GAP] [HIGH]   lays out shapes of geraete.glb and waren.glb by name, side by side on the ground, their
 //!                      fronts towards TURN as in sicht. HIGH: on a table of this height, 0.9 is what sicht looks at; from 2 without
 //!                      the table, to see them from below. Without a name they are gone
@@ -480,6 +482,13 @@ impl Spiel {
                 }
                 let burg = w.bauten[0].id;
                 w.haushalte.iter_mut().filter(|h| h.haus.is_none()).take(zahl(3) as usize).for_each(|h| h.haus = Some(burg));
+            }
+            "acker" => {
+                let id = z.get(1).and_then(|i| i.parse::<u32>().ok());
+                for b in self.welt.bauten.iter_mut().filter(|b| b.fertig() && id.map_or(b.art == Art::Acker, |i| i == b.id)) {
+                    (b.wuchs, b.reif, b.garben) = (zahl(2), zahl(3) as u16, zahl(4) as u16);
+                }
+                self.teile.iter_mut().for_each(|t| t.natur.neu_bestellt());
             }
             "leg" => {
                 let mut n = Node3D::new_alloc();

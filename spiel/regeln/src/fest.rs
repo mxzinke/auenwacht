@@ -12,6 +12,8 @@ use std::collections::VecDeque;
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Anlass {
     Rang,
+    /// The first tower of the castle stands.
+    Turm,
     /// The lord opens a barrel.
     Wein,
     Markt,
@@ -306,8 +308,8 @@ impl Welt {
         self.fest = ((bis - self.zeit) / TAG as f64 * 24.) as f32;
         self.geschichte.feste += !steht as u32;
         self.geschichte.letztes_fest = self.tag();
-        // The rank has a message of its own.
-        if anlass != Anlass::Rang && !steht {
+        // The rank and the tower have messages of their own.
+        if !matches!(anlass, Anlass::Rang | Anlass::Turm) && !steht {
             self.melde(Was::Fest, ort);
         }
         // Tools down, but for those who still hammer at the stage, and whoever is in the middle of a story finishes it first.

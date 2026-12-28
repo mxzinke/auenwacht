@@ -458,12 +458,15 @@ ZUSATZ = {
     "flegel": "+Y Stiel, Riemen bei Y 1,22, zweiter Griff bei +0,24 m",
     "flegelholz": "+Y ab dem Riemen",
     "strohbausch": "Mitte, Stroh auf den Zinken",
+    "schneeschippe": "+Y Blatt bei 0,90 bis 1,25 m, +Z oben, zweiter Griff bei +0,42 m",
+    "schneeklumpen": "+Y längs auf dem Blatt der Schippe, +Z oben",
     "strohbund": "wie korb, ein Arm voll Stroh, längs X",
     "garben_lose": "Mitte am Boden, eine aufgeschnittene Garbe, Halme längs X",
     "strohlage": "Mitte am Boden, gedroschen, längs X",
     "kornhaufen": "Mitte am Boden, zusammengekehrt",
     "schiffchen": "+Y längs, Mitte, Garn darin",
-    "nadel": "+Y Spitze, Faden nach -Y",
+    "nadel": "+Y Spitze, Öhr bei -Y",
+    "faden": "+Y ein Meter von der Naht zum Öhr, wird gestaucht",
     "schusterhammer": "+Y Stiel, +Z Bahn bei Y 0,20",
     "flickzeug": "auf dem Schoß, Mitte, Stoff hängt nach +Z",
     "schmierpinsel": "+Y Borsten bei 0,17 m",
@@ -487,6 +490,7 @@ ZUSATZ = {
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "+Y oben, Griff und Fuß wie spiess",
+    "hirtenstab": "wie pilgerstab, oben ein Haken",
     "pilgertasche": "Am Becken, auf der linken Hüfte, mit Muschel und Flasche",
     "fiedel": "+Y Wirbelkasten, Griff am Hals, -Y Korpus, +Z Saiten, Steg bei Y -0,30",
     "fiedelbogen": "+Y Spitze, -X Stange, Haare bei X 0",
@@ -702,7 +706,8 @@ def ausruestung(w):
         w.rohr([-0.08 * Y + 0.008 * Z, 0 * Y + 0.012 * Z, 0.08 * Y + 0.008 * Z], [0.008, 0.017, 0.008], (168, 66, 44), "seil", 7)
     elif name == "nadel":
         w.rohr([-0.02 * Y, 0.03 * Y, 0.055 * Y], [0.0016, 0.0016, 0.0004], STAHL, "stahl", 5)
-        w.rohr([-0.018 * Y, -0.07 * Y + 0.012 * X, -0.13 * Y + 0.004 * X, -0.19 * Y + 0.02 * X], 0.0013, (226, 214, 184), "seil", 3)
+    elif name == "faden":
+        w.rohr([0 * Y, Y], 0.0013, (226, 214, 184), "seil", 3)
     elif name == "schusterhammer":
         stiel(w, -0.07 * Y, 0.23 * Y, 0.013, 0.0115)
         w.rohr([0.2 * Y - 0.045 * Z, 0.2 * Y + 0.02 * Z, 0.2 * Y + 0.05 * Z], [0.007, 0.014, 0.022], EISEN, n=9)
@@ -1018,11 +1023,18 @@ def ausruestung(w):
         f = tasche + 0.03 * X
         w.profil((86, 146, 132), (0.09, 0.014), (0.098, 0.026), (0.135, 0.027), (0.15, 0.013), (0.17, 0.0115), (0.174, 0.015), n=10, stoff="glatt", mitte=f)
         w.stab(f + 0.169 * Y, f + 0.187 * Y, 0.0105, HELL, 0.012, 8)
-    elif name == "pilgerstab":
+    elif name in ("pilgerstab", "hirtenstab"):
         p = -0.63 * Y
         stab = 1.6 * Y
         t = np.linspace(0, 1, 9)
         w.rohr([p + q * stab + X * 0.007 * sin(q * 9) for q in t], 0.0165 + 0.004 * t, (138, 88, 46), "holz", 9)
+        if name == "hirtenstab":
+            # Bent over steam, wide enough for a sheep's hind leg.
+            q = np.linspace(0, 1, 12)
+            w.rohr([p + stab + 0.075 * (1 - cos(4.1 * v)) * Z + 0.085 * sin(4.1 * v) * Y for v in q], 0.0205 - 0.006 * q, (138, 88, 46), "holz", 9)
+            w.rohr([p, p + 0.07 * Y], [0.012, 0.0185], EISEN, n=8)
+            w.reif(p + 0.9 * stab, 0.0215, 0.005, LEDER, "leder", n=10, achse=Y)
+            return
         w.rund(p + stab, [0.036, 0.042, 0.036], RINDE, 10, "holz", beule=0.08)
         e = eins(stab)
         w.rohr([p, p + 0.07 * e], [0.012, 0.0185], EISEN, n=8)
@@ -1548,6 +1560,26 @@ def ausruestung(w):
             a = i * 2.4
             p = (0.05 * sin(a * 1.7)) * X + (1.2 + 0.018 * (i % 4)) * Y + 0.012 * cos(a) * Z
             w.rohr([p, p + 0.05 * (cos(a) * X + 0.45 * sin(a) * Y + 0.4 * cos(a * 2) * Z)], [0.0026, 0.0016], (219, 177, 88), "stroh", 4)
+    elif name == "schneeschippe":
+        # As it leans at the door in winter: a board with an iron edge.
+        stiel(w, -0.32 * Y, 1.0 * Y, 0.019, 0.017, bauch=0.05)
+        r = [[x * X + y * Y + (0.03 * (abs(x) / 0.2) ** 2 + z) * Z for x in np.linspace(-0.2, 0.2, 9)] for y, z in ((0.86, 0.012), (0.9, 0.0), (1.05, -0.006), (1.2, 0.0))]
+        dick = 0.016 * Z
+        w.haut([[p + dick for p in g] for g in r], (166, 122, 74), "holz", rund=False)
+        _aussen(w, 36, Z)
+        w.haut([[p for p in g] for g in r], (138, 98, 58), "holz", rund=False)
+        _aussen(w, 36, -Z)
+        for i in (0, -1):
+            w.haut([[g[i], g[i] + dick] for g in r], (150, 108, 64), "holz", rund=False)
+            _aussen(w, 8, -X if i == 0 else X)
+        w.haut([r[0], [p + dick for p in r[0]]], (150, 108, 64), "holz", rund=False)
+        _aussen(w, 18, -Y)
+        w.haut([[p - 0.004 * Z for p in r[-1]], [p - 0.002 * Z + 0.05 * Y for p in r[-1]], [p + 0.02 * Z for p in r[-1]]], EISEN, "stahl", rund=False)
+        for x in (-0.05, 0.05):
+            niete(w, x * X + 0.95 * Y + 0.018 * Z, Z, 0.008, EISEN)
+    elif name == "schneeklumpen":
+        for i, (x, y, z, b) in enumerate(((0, 0, 0.03, 0.15), (-0.09, 0.03, 0.02, 0.1), (0.09, -0.02, 0.02, 0.11), (0.03, 0.08, 0.02, 0.1), (-0.04, -0.08, 0.02, 0.1), (0.02, 0.01, 0.08, 0.09))):
+            w.rund([x, y, z], [b, b * 0.9, b * 0.62], (238, 243, 250) if i % 2 else (226, 234, 246), 10, "glatt", beule=0.2)
     elif name == "fassdeckel":
         # The lid of a cider barrel, held by the batten across its back.
         n, r = 26, 0.262

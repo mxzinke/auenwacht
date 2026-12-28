@@ -22,8 +22,16 @@ fn stadt(rang: Rang, taler: i32) -> Welt {
 }
 /// Runs until that day and hour and gives back what was said.
 fn bis(w: &mut Welt, tag: u32, stunde: f32) -> Vec<Was> {
+    bis_mit(w, tag, stunde, |_| {})
+}
+/// The same with an empty chest all the while: neither a tax nor a fine pays the guards.
+fn bis_ohne_taler(w: &mut Welt, tag: u32, stunde: f32) -> Vec<Was> {
+    bis_mit(w, tag, stunde, |w| w.taler = 0)
+}
+fn bis_mit(w: &mut Welt, tag: u32, stunde: f32, vorher: impl Fn(&mut Welt)) -> Vec<Was> {
     let (mut v, mut gelesen) = (vec![], w.gemeldet);
     while w.tag() < tag || w.stunde() < stunde {
+        vorher(w);
         w.schritt();
         let neu = (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize;
         v.extend(w.meldungen.iter().rev().take(neu).map(|m| m.was.clone()).collect::<Vec<_>>().into_iter().rev());
@@ -79,20 +87,17 @@ fn ohne_sold_murrt_die_wache_und_einer_geht_erst_nach_ansage() {
     let erster = w.tag() + w.zahltag_in();
     let n = {
         bis(&mut w, erster, 9.);
-        w.taler = 0;
         wachen(&w)
     };
-    let v = bis(&mut w, erster + 3, 23.);
+    let v = bis_ohne_taler(&mut w, erster + 3, 23.);
     assert!(v.iter().any(|x| matches!(x, Was::Soldlos(_, 1))) && v.iter().any(|x| matches!(x, Was::Broeckelt(1))), "{v:?}");
     assert!(!v.iter().any(|x| matches!(x, Was::Abgedankt(_))));
     assert_eq!(wachen(&w), n, "beim ersten Mal bleibt jeder");
     assert!(w.kasse.bruechig == 1 && w.leute.iter().any(|m| m.offen == 1));
-    w.taler = 0;
-    let v = bis(&mut w, erster + 4, 20.);
+    let v = bis_ohne_taler(&mut w, erster + 4, 20.);
     assert!(v.iter().any(|x| matches!(x, Was::Soldlos(_, 2))), "{v:?}");
     assert_eq!(wachen(&w), n, "gesagt, noch nicht getan");
-    w.taler = 0;
-    let v = bis(&mut w, erster + 5, 20.);
+    let v = bis_ohne_taler(&mut w, erster + 5, 20.);
     assert_eq!(v.iter().filter(|x| matches!(x, Was::Abgedankt(_))).count(), 1, "{v:?}");
     assert_eq!(wachen(&w), n - 1, "einer, nicht alle, und keiner rückt nach");
     // Paid at last: everybody gets what is still owed, and the castle is whole again.
