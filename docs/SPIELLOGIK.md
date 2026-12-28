@@ -1,6 +1,6 @@
 # Wie in Auenwacht alles zusammenhängt
 
-**Entwurf vom 28.12.2026, zweite Fassung, wartet auf Freigabe.** Hier steht, wo wir hinwollen. Erst wenn das passt, wird umgebaut. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
+**Entwurf vom 28.12.2026, dritte Fassung, wartet auf Freigabe.** Hier steht, wo wir hinwollen. Erst wenn das passt, wird umgebaut. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
 
 ## 1. Der Kern
 
@@ -16,17 +16,23 @@
 - Kann man etwas dagegen oder damit tun?
 - Macht es das Spiel spannender, lustiger oder schöner?
 
-## 2. Was wir weglassen
+## 2. Was wehtun darf und was wegfällt
+
+**Fehler haben echte Folgen.** Ohne Gefahr zählt keine Entscheidung. Deshalb bleibt:
+
+- **Hunger und Kälte können töten.** Wer im Herbst zu wenig Essen und Holz hat, verliert im Winter Leute.
+- **Menschen sterben auch im Kampf und im Alter.** Ihre Familie trauert, und ihre Arbeit fehlt. Kinder ohne Eltern nimmt eine andere Familie auf.
+- **Vorräte können verderben.** Keller und Salz helfen dagegen.
+- **Ein Dorf kann untergehen,** wenn man lange genug alles falsch macht.
+
+**Man sieht es aber kommen.** Bevor jemand stirbt, gibt es deutliche Zeichen und genug Zeit zum Handeln: leere Regale, frierende Leute, der Vogt schlägt Alarm. Danach steht dabei, woran es lag, damit man es beim nächsten Mal besser macht.
+
+**Weg fällt nur, was bloß lästig ist und keine Entscheidung bringt:**
 
 | Fliegt raus | Stattdessen |
 |---|---|
-| Tod durch Alter, Hunger oder Kälte, verwaiste Kinder, lange Trauer | Hungrige und Frierende murren, arbeiten langsamer und ziehen irgendwann weg. Sterben kann man nur im Kampf |
-| Essen, das im Lager schlecht wird | Vorräte bleiben. Wer viel lagert, lockt höchstens Diebe an |
-| nasse Schuhe, alte Mäntel, eintöniges Essen als Ärgernis | Gute Wege, neues Tuch und Abwechslung machen nur noch froh |
-| Kinder großziehen, Alter und Erbfolge | Heiraten sind einfach in der Zahl begrenzt, siehe Abschnitt 6 |
-| ein Spielende, weil es schlecht läuft | Man fällt zurück und bekommt immer eine Möglichkeit, es zu drehen |
-
-**Der Winter bleibt eine Gefahr:** Wer nicht vorsorgt, verliert Zeit, Leute und Beliebtheit. Wer vorsorgt, wird gefeiert.
+| Ärger über nasse Schuhe, alte Mäntel oder eintöniges Essen | Gute Wege, neues Tuch und Abwechslung machen nur noch froh |
+| eigene Kinder großziehen, um sie zu verheiraten | Sohn oder Tochter ist einfach da, siehe Abschnitt 6 |
 
 ## 3. Der Kreislauf
 
@@ -36,7 +42,7 @@ Zwei Werte tragen das ganze Spiel:
 
 | Wert | Wer denkt so über dich? | Was ihn verändert |
 |---|---|---|
-| **Beliebtheit** | deine eigenen Leute, jede Familie für sich | Essen, Wärme, Dach, Steuer, Urteile, gehaltene Versprechen, Feste, Siege |
+| **Beliebtheit** | deine eigenen Leute, jede Familie für sich | Essen, Wärme, Dach, Steuer, Urteile, gehaltene Versprechen, Feste, Siege, Tote |
 | **Ansehen** | jeder Nachbar für sich | Hilfe, Handel, Heirat, gehaltene Verträge, Überfälle, deine Stärke |
 
 Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine dritte Zahl. Er sagt, *wofür* du bekannt bist, und bestimmt, wer kommt: Familien ziehen zu einem gerechten Herrn, Söldner eher zu einem strengen.
@@ -48,7 +54,7 @@ Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine 
 | über 70 | alle zahlen ehrlich | mehr Freiwillige, als du brauchst | flott, Familien kommen von selbst | kaum Vergehen, die Leute melden dir Spuren |
 | 40 bis 70 | manche verstecken etwas | genug, wenn Sold fließt | normal | hin und wieder verschwindet etwas |
 | 20 bis 40 | der Eintreiber kommt halb leer zurück | nur gegen hohen Sold | langsamer, die ersten gehen | Diebe tun sich zusammen |
-| unter 20 | ganze Familien weigern sich | nur unter Zwang, sie laufen schnell davon | es droht Aufruhr | eine Bande hat das Sagen |
+| unter 20 | ganze Familien weigern sich | nur unter Zwang, sie laufen schnell davon | es droht Aufruhr, viele gehen | eine Bande hat das Sagen |
 
 - **Es zählt jede Familie einzeln.** Wer bei dir recht bekam, zahlt und kommt mit. Wer sich betrogen fühlt, versteckt sein Geld.
 - **Auch der harte Herr kann herrschen.** Er zwingt, zahlt mehr Sold und lebt von Beute. Das ist schneller, aber teurer und wackliger.
@@ -111,7 +117,7 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 |---|---|---|---|
 | **Bauen** | freie Dörfer schließen sich an, weil es bei dir schöner ist | Wohlstand, Beliebtheit, Feste | Reichtum lockt Diebe und Neider |
 | **Handeln** | du kaufst es, oder ein Nachbar hängt so an deinen Waren, dass er sich fügt | Taler, Straßen, begehrte Waren | Karren werden überfallen, Nachbarn sperren Wege |
-| **Kämpfen** | du eroberst es, dazu Beute und Tribut | Waffen, Vorräte, Freiwillige | wer kämpft, fehlt daheim, und die Nachbarn verbünden sich |
+| **Kämpfen** | du eroberst es, dazu Beute und Tribut | Waffen, Vorräte, Freiwillige | es gibt Tote, wer kämpft, fehlt daheim, und die Nachbarn verbünden sich |
 | **Heiraten** | ein Haus wird Familie und überlässt dir Land | Ansehen und eine freie Hochzeit | du musst auch ihnen beistehen |
 | **List** | Spione, Gerüchte und Bestechung, bis ein Dorf die Seite wechselt | Kundschafter, Taler | fliegst du auf, traut dir lange keiner mehr |
 | **Glaube** | Pilger und Kloster bringen Schenkungen | Kirche, Reliquie, ein guter Ruf | die Kirche redet bei deinen Urteilen mit |
@@ -174,7 +180,7 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 ## 11. Reihenfolge beim Umbau
 
-1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Was in Abschnitt 2 steht, fliegt raus
+1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Der lästige Kleinkram aus Abschnitt 2 fliegt raus
 2. Streits und Vergehen mit sichtbaren und späteren Folgen
 3. Die ersten drei Minuten, alle Gebäude in der Leiste
 4. Heiraten, und die Wege Bauen und Handeln bringen Land
