@@ -58,7 +58,7 @@ Aufwand: je Brunnen vier bis fünf kleine Netze, kein Durchgang und keine Lampe 
 Was hier geändert wurde und andere mit trifft:
 - `haut()` in `turm.rs`: Die Bretter unter runden Dächern sind jetzt so dunkel wie der Schatten zwischen den Schindeln, vorher leuchteten sie orange durch die Ritzen. Gilt für alle runden Dächer.
 - Wer Eimer trägt und sich im Stehen umdreht, setzt sie nicht mehr ein zweites Mal ab (`leute.rs` in `bild`). Gilt für alle mit Eimern.
-- Drei lange Proben in `regeln/tests` hingen am Zufall und messen jetzt breiter: `vom_ersten_stamm_zum_ersten_brot`, `ein_dorf_lebt_nach_dem_kalender`, `auf_dem_turm_steht_einer`.
+- Sechs Proben in `regeln/tests` hingen am Zufall und messen jetzt breiter oder genauer: `vom_ersten_stamm_zum_ersten_brot`, `ein_dorf_lebt_nach_dem_kalender`, `auf_dem_turm_steht_einer`, `am_feuer_sitzen_leute_und_schlafen_dann_aus`, `ein_reisender_schlaeft_oben_und_zahlt`, `das_dorf_lebt_im_ring_weiter`.
 
 ## Offen
 - An der Kurbel wird nicht umgegossen: Das Wasser ist im Trageimer, sobald der Brunneneimer oben ist. Vorschlag: ein eigener Griff zwischen den Runden, der kostet aber je Gang ein paar Sekunden.
