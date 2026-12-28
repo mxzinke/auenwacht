@@ -1,6 +1,6 @@
 # Wie in Auenwacht alles zusammenhängt
 
-**Entwurf vom 28.12.2026, vierte Fassung.** Hier steht, wo wir hinwollen. Umgebaut wird Schritt für Schritt nach Abschnitt 11. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
+**Entwurf vom 28.12.2026, fünfte Fassung.** Hier steht, wo wir hinwollen. Umgebaut wird Schritt für Schritt nach Abschnitt 11. Alle Zahlen sind Startwerte und werden beim Spielen angepasst. Einzelheiten zu Karte und Gegnern stehen in [HERRSCHAFT.md](HERRSCHAFT.md). Wo sich beide widersprechen, gilt dieses Dokument.
 
 ## 1. Der Kern
 
@@ -64,6 +64,23 @@ Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine 
 
 *Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Arbeit, Geburten, Zuzug und Wegzug. Auf Steuern, Truppen und Diebstahl wirkt sie nicht, und der Ruf bewirkt fast nichts.
 
+### Erlasse
+
+Du verkündest eine Regel fürs ganze Dorf. Jede hat einen Vorteil und einen Nachteil, und beides steht vorher dabei. Anfangs gelten höchstens zwei zugleich, mit jeder Ausbaustufe der Burg eine mehr. Aufheben geht jederzeit, aber wer ständig umwirft, wird nicht ernst genommen.
+
+| Erlass | Gut | Schlecht |
+|---|---|---|
+| Sperrstunde | weniger Diebstahl und Schlägereien | die Taverne nimmt weniger ein, die Leute murren |
+| Kleine Rationen | das Essen reicht länger | Beliebtheit und Gesundheit sinken |
+| Freibier am Feiertag | die Beliebtheit steigt | kostet Bier, am nächsten Morgen wird langsamer gearbeitet |
+| Waffenübung | die Truppen halten länger stand | jede Woche fehlen Arbeitsstunden |
+| Offenes Tor | mehr Zuzug und Händler | auch Diebe kommen leichter herein |
+| Steuerfreie Neubürger | Familien kommen schneller | die Alteingesessenen ärgern sich, und es kommt weniger Geld herein |
+
+### Streng oder gütig
+
+Was du baust und wie du urteilst, prägt das Dorf. **Streng** wirken Pranger und harte Strafen: mehr Arbeit und weniger Vergehen, aber weniger Beliebtheit. **Gütig** wirken Garten, Festplatz und milde Urteile: mehr Beliebtheit und tapfere Freiwillige, aber es wird gemütlicher gearbeitet. Beides kann man spielen, dazwischen gibt es keinen Bonus und keine Strafe.
+
 ## 5. Streit, Vergehen und Urteile
 
 ### Kleine Streits
@@ -126,7 +143,11 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 
 **Heiraten ist einfach:** Du hast eine feste Zahl an Hochzeiten, anfangs zwei, mit jeder Ausbaustufe der Burg eine mehr. Sohn oder Tochter ist dafür einfach da, mit Namen und Gesicht. Du wählst das Nachbarhaus und was die Hochzeit bringen soll: Taler, Truppen oder Land. Danach gibt es ein Fest fürs ganze Dorf.
 
-**Entdecken gehört zu jedem Weg:** Ruinen, Höhlen und Schätze liegen überall im Land.
+**Entdecken gehört zu jedem Weg:** Ruinen, Höhlen und Schätze liegen überall im Land. Unbekannte Gebiete liegen im Nebel. Du schickst ein paar Leute hin und weißt vorher nur, was man sich darüber erzählt. Sie finden etwas Gutes oder geraten in Gefahr, und du entscheidest vor Ort, ob sie weitergehen oder umkehren.
+
+**List lebt von Geheimnissen:** Kundschafter, Händler und Gäste schnappen etwas über einen Nachbarn auf. Du kannst es für dich behalten, damit drohen oder es verraten. Jedes Geheimnis lässt sich nur einmal nutzen, und auch über dich kann jemand etwas wissen.
+
+**Turnier:** Ein Fest, zu dem auch die Nachbarn kommen. Es kostet viel, bringt Ansehen, und hinterher redet man über Sieger und Verlierer.
 
 *Heute im Spiel:* Handel, Landkauf, Kampf, Tribut und Eroberung gibt es, dazu Heiraten mit Kindern der Nachbarn. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
 
@@ -164,6 +185,8 @@ Alle Gebäude stehen von Anfang an in der Leiste. Was noch nicht geht, ist grau 
 
 Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch das Freischalten am Kreislauf. Der Trupp kommt früh, damit auch Kämpfer schnell loslegen können.
 
+**Die Bewohner steigen auf.** Eine Familie, die lange zufrieden ist und ein gutes Haus hat, wird vom Knecht zum Handwerker und dann zum Bürger. Ihr Haus wird sichtbar schöner. Sie zahlt mehr, will aber auch mehr: erst Bier und Tuch, später Wein und Glas. Geht es ihr lange schlecht, zieht sie eher weg, zurückgestuft wird niemand.
+
 ## 9. Die Welt
 
 - **Jedes Gebiet bringt etwas und hat einen Haken.** Erz, aber Räuber. Gute Äcker, aber Hochwasser. Eine Furt mit Zoll, die auch der Nachbar will.
@@ -178,17 +201,24 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 - **Folgen direkt an den Leuten:** kleine Herzen und Wolken über den Köpfen, wenn du entschieden hast.
 - **Spuren in der Welt:** Bei einem Vergehen leuchtet nichts auf, aber wer hinschaut, findet Fußspuren und ein schlechtes Gewissen.
 - **Was noch kommt:** eine kurze Reihe von Zeichen für alles, was aussteht. Der Bote ist morgen zurück, die Hochzeit in drei Tagen, dein Versprechen gilt noch zwei Tage.
+- **Farbige Karte:** Auf Wunsch färben sich die Häuser nach Beliebtheit, Gesundheit oder Steuer.
+- **Dorfchronik:** Deine wichtigen Entscheidungen und was daraus wurde, zum Nachblättern.
+- **Zeichen aus einem Guss:** alle gemalt wie die Häuser und Waren. Dinge und Gebäude stehen frei, Zustände stehen im Kreis, Ränge und Wappen im Schild. „Fehlt“ ist immer der rote Strich, und jedes Bild hat nur eine Bedeutung.
 - **Kein vorgegebenes Ziel.** Der Vogt schlägt etwas vor, wenn man ihn fragt.
 
 ## 11. Reihenfolge beim Umbau
 
 1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Kleine Mängel drücken nur noch leise
-2. Streits und Vergehen mit sichtbaren und späteren Folgen
-3. Die ersten drei Minuten, alle Gebäude in der Leiste
-4. Heiraten, und die Wege Bauen und Handeln bringen Land
-5. Haken je Gebiet, Eigenheiten der Gegner
-6. List, danach Glaube
-7. Sprecher je Dorf
-8. Die Karte wächst weiter
+2. Erlasse, dazu streng oder gütig
+3. Streits und Vergehen mit sichtbaren und späteren Folgen, Dorfchronik
+4. Die ersten drei Minuten, alle Gebäude in der Leiste
+5. Heiraten, und die Wege Bauen und Handeln bringen Land, Turnier
+6. Unbekannte Gebiete erkunden, Haken je Gebiet, Eigenheiten der Gegner
+7. Bewohner steigen auf, farbige Karte
+8. List mit Geheimnissen, danach Glaube
+9. Sprecher je Dorf
+10. Die Karte wächst weiter
+
+Die Zeichen werden nebenher vereinheitlicht. Nicht geplant sind ein großer Forschungsbaum und lange Warenketten.
 
 Nach jedem Schritt gibt es eine Fassung zum Spielen. Musik und Geräusche laufen nebenher mit. Neue Stimmen kommen erst, wenn das Spiel steht.

@@ -22,6 +22,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 ## Aussehen
 
 - [ ] **Alle 3D-Elemente einzeln geprüft.** 59 von 70 sind eingefügt. Der Rest kommt in einem kurzen Durchgang, nur sichtbare Fehler.
+- [ ] **Zeichen aus einem Guss.** Ein Malstil, klare Formen, jedes Bild mit nur einer Bedeutung. Regeln in [SPIELLOGIK.md](SPIELLOGIK.md), Abschnitt 10. *In Arbeit*
 - [ ] **Obere Leiste auf 13 Zoll bestätigt.** Sie ist dort jetzt etwa halb so hoch.
 - [ ] **Durchgang durch das Jahr.** Alles passt zu Jahreszeit, Tag und Wetter, auch Waren und Sprüche.
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
