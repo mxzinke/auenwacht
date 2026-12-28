@@ -125,6 +125,9 @@ pub(super) fn gross_anfang(t: &str) -> String {
 }
 /// Hints and calls break their lines themselves.
 pub(super) fn umbrich(t: &str) -> String {
+    umbrich_auf(t, 42)
+}
+pub(super) fn umbrich_auf(t: &str, breit: usize) -> String {
     let mut aus = String::new();
     for (i, z) in t.lines().enumerate() {
         if i > 0 {
@@ -133,7 +136,7 @@ pub(super) fn umbrich(t: &str) -> String {
         let mut n = 0;
         for w in z.split(' ') {
             let l = w.chars().count() + 1;
-            if n > 0 && n + l > 42 {
+            if n > 0 && n + l > breit {
                 aus.push('\n');
                 n = 0;
             } else if n > 0 {

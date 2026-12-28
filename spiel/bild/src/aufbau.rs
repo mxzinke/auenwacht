@@ -809,8 +809,10 @@ impl Aufbauten {
                 // Thin threads out of the ashes, once the flames are gone.
                 rauch.push(haeuser.qualm(&mut k, Qualm::Faden, [0.1, 0.2, 0.]));
             }
-            // Whoever sits in the woods betrays himself, the feast and its neighbours need no column.
-            if s.was == Was::Zier(Zier::Lagerfeuer) && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) && !self.lager.iter().any(|l| l.3 == s.ort) {
+            // Whoever sits in the woods betrays himself, a fire among the houses needs no column.
+            let draussen =
+                welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) && !self.lager.iter().any(|l| l.3 == s.ort) && welt.bauten.iter().all(|b| regeln::abstand(b.ort, s.ort) > 40.);
+            if s.was == Was::Zier(Zier::Lagerfeuer) && draussen {
                 rauch.push(haeuser.qualm(&mut k, Qualm::Saeule, [0., 0.9, 0.]));
             }
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {

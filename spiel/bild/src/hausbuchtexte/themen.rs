@@ -44,7 +44,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 ],
             )],
             "Zuerst fallen die Bäume auf dem Platz, dann kommt das Material, dann wird gebaut. Tragen und bauen tun die Leute ohne feste Arbeit. Mit dem Knopf „zuerst“ kommt eine Baustelle vor allen anderen dran. Neue Häuser kommen eins nach dem anderen dazu.".into(),
-            "Ich hab auch mal gebaut. Das Haus ist jetzt ein Hügel.",
+            "Dort, wo Ihr den kleinen Hügel seht, hab ich mal ein Haus gebaut.",
         ),
         T::Betrieb => (
             "Drei Einstellungen für jeden Betrieb.",
@@ -65,7 +65,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Verdirbt", vec![w(Ware::Fisch, ""), w(Ware::Brot, ""), Bild(z("lage", "wartet"), format!("1 von {VERDIRBT} jede Nacht"), "So viel verdirbt"), Zeile, wort("nie im"), b(Art::Keller)]),
             ],
             format!("Fisch und Brot halten die erste Nacht. Was dann noch liegt, schrumpft jede weitere Nacht: Von {VERDIRBT} Ladungen verdirbt eine. Nur im Keller hält es ewig."),
-            "Der Fisch von vorgestern hat mich gegrüßt. Ich hab zurückgegrüßt.",
+            "Als mich der Fisch von vorgestern aus dem Fass gegrüßt hat, hab ich höflich zurückgegrüßt.",
         ),
         T::Tragen => (
             "Alles wird getragen. Alles.",
@@ -76,13 +76,13 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Schneller", vec![t(T::Strassen), b(Art::Weg)]),
             ],
             "Weite Wege sind der häufigste Grund, warum etwas stockt. Bau Lager nah an die Werkstätten. Für Schweres lohnen sich Karren und Ochsen, für beide lohnt sich eine feste Straße.".into(),
-            "Ich trage Verantwortung. Die wiegt nichts, zum Glück.",
+            "Zum Glück wiegt die ganze Verantwortung nichts, die ich hier tragen muss.",
         ),
         T::Abreissen => (
             "Weg damit, aber ordentlich.",
             vec![reihe("Kommt zurück", vec![Bild(z("knopf", "abriss"), String::new(), "Abreißen"), Pfeil, wort("rund zwei Drittel vom Material"), Zeile, Bild(z("lage", "voll"), String::new(), "Was im Haus lag"), Pfeil, wort("alles, was darin lag")])],
             "Nach dem Klick hast du einen Moment Zeit, es dir anders zu überlegen. Dann wird das Haus Stück für Stück abgetragen. Die Burg lässt sich nicht abreißen, die Kirche nur, solange der Chor nicht steht.".into(),
-            "Abreißen kann ich gut. Meistens merke ich es erst hinterher.",
+            "Dass ich beim Abreißen so geschickt bin, merk ich meist erst, wenn schon alles daliegt.",
         ),
         T::Essen => (
             "Einmal am Tag, am Abend.",
@@ -102,7 +102,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Ohne Feuer", jahreszeiten(|i| if BISS[i] > 0. { format!("+{} Tag", komma(BISS[i])) } else { "–".into() })),
             ],
             "Gemessen in Ladungen je Familie und Tag. Geht das Feuer aus, sammelt sich Kälte an, im Winter mehr als ein Tag je Tag. Am warmen Ofen geht sie wieder weg, im Winter langsamer als sonst. Ein strenger Winter braucht noch mehr. Leg das Holz im Herbst zurück, denn im Winter bringen die Wagen kaum etwas davon.".into(),
-            "Im Winter umarme ich den Ofen. Er ist da nicht so der Typ für.",
+            "Wie gern würd ich im Winter den Ofen umarmen, wenn ich mir dabei nicht den Bauch versengte!",
         ),
         T::Not => (
             "Was Hunger und Kälte anrichten.",
@@ -118,7 +118,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 v
             })],
             format!("Jeder Abend ohne Essen zählt einen Tag Hunger, ein sattes Abendessen nimmt {ERHOLT:.0} wieder weg. Kranke arbeiten nicht. Sind Hunger und Kälte unter einem Tag, werden alle gesund, und die Koffer werden wieder ausgepackt."),
-            "Ich war mal zwei Tage krank. Das Dorf lief besser. Darüber reden wir nicht.",
+            "Als ich neulich zwei Tage krank im Bett lag, ging im Dorf alles ein wenig besser als sonst.",
         ),
         T::Laune => {
             use Grund::*;
@@ -130,7 +130,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                     reihe("Schönes Dorf", vec![t(T::Vorhaben), b(Art::Stadtkirche), t(T::Meister)]),
                 ],
                 format!("Jede Familie zählt zusammen, was sie freut und ärgert. Ab {} von 1 gilt sie als froh. Frohe Leute arbeiten schneller, locken neue Familien an und zählen für den nächsten Rang.", komma(FROH)),
-                "Ich bin immer gut gelaunt. Man sieht es nur nicht. Schon seit Jahren nicht.",
+                "Ich bin eigentlich immer guter Dinge, auch wenn man mir’s seit Jahren nicht mehr ansieht.",
             )
         }
         T::Zuzug => (
@@ -142,7 +142,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Noch mehr", vec![t(T::Markttag), t(T::Laune), b(Art::Gaestekammer), t(T::Nachbarn)]),
             ],
             "Alle Punkte müssen stimmen. Ein verpasstes Abendessen verzeihen Fremde, zwei hintereinander nicht. Wer oder was gerade aufhält, siehst du am leeren Haus und oben auf dem Blatt „Leute“. Sonst kommt eine Familie auf einmal. Ist ein Händler da, kommen mehr. Warum welche fortziehen, steht unter „Not und Krankheit“.".into(),
-            "Neue Leute! Bitte welche, die meine Witze noch nicht kennen.",
+            "Hoffentlich ist unter den neuen Leuten einer, der meine Witze noch nicht kennt!",
         ),
         T::Arbeit => (
             "So finden Leute und Arbeit zusammen.",
@@ -152,7 +152,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Bleiben frei", vec![wort("bei 6 Familien"), leute(bleibt_frei(6)), wort("bei 18"), leute(bleibt_frei(18))]),
             ],
             "Jeder Betrieb bekommt erst eine Hand, dann die zweite. Ein paar Leute bleiben mit Absicht ohne Stelle, denn jemand muss tragen und bauen. Wen du selbst hinschickst, der bleibt dort.".into(),
-            "Freie Hände? Ich hab zwei. Ich verrate nur keinem, wo.",
+            "Wo ich meine beiden freien Hände versteckt hab, verrat ich Euch lieber nicht.",
         ),
         T::Bitten => (
             "Wer am Burgtor oder am Lagerfeuer wartet, will etwas.",
@@ -164,7 +164,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 ]),
             ],
             "Sag nur ja, wenn du es schaffst. Gehaltenes Wort bringt Taler und viel gute Laune. Gebrochenes Wort ärgert mehr als ein Nein. Gar keine Antwort zählt als Nein.".into(),
-            "Gestern wollte einer meine Mütze. Ich hab gesagt, das prüfen wir.",
+            "Gestern wollt einer meine Mütze haben, da hab ich erst mal um Bedenkzeit gebeten.",
         ),
         T::Tag => {
             let hell = |g: f32| {
@@ -196,7 +196,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                     ),
                 ],
                 format!("Gearbeitet wird bis zum Abend, im Winter eine Stunde kürzer. Nachts schlafen alle nur kurz. Fischer stehen eine Stunde früher auf, Bäcker schon um {BACKZEIT:.0} Uhr. An der Sonnenuhr stellst du die Zeit schneller oder hältst sie an."),
-                "Ich weck den Hahn. Der soll mich dann wecken.",
+                "In aller Früh muss ich erst den Hahn wecken, damit er mich weckt.",
             )
         }
         T::Jahr => (
@@ -229,7 +229,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                     reihe("Darin", vec![w(Ware::Eisen, ""), wort("oder"), w(Ware::Kohle, ""), wort(format!("{wenig} bis {viel} Ladungen"))]),
                 ],
                 "Die Bodenschau zeigt mögliche Adern. Schick einen Schürfer hin, um sicherzugehen. Abgebaute Adern füllen sich nie wieder.".into(),
-                "Ich hab auch mal gegraben. Gefunden hab ich einen Maulwurf. Er war nicht erfreut.",
+                "Beim Graben bin ich auf einen Maulwurf gestoßen, dem war mein Besuch wohl nicht recht.",
             )
         }
         T::Wald => {
@@ -242,7 +242,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                     reihe("Umkreis", vec![b(Art::Holzfaeller), wort(format!("{REVIER:.0} m"))]),
                 ],
                 "Der Holzfäller nimmt nur Bäume, die groß genug sind. Ist sein Umkreis leer, ziehst du ihn in einen anderen Wald. Mit einem Förster daneben reicht derselbe Wald viel länger.".into(),
-                "Ein Baum hat mir mal zugehört. Zwei Stunden. Dann ist er umgefallen.",
+                "Zwei Stunden lang hat mir die alte Eiche geduldig zugehört, dann ist sie umgefallen.",
             )
         }
         T::Boden => {
@@ -251,7 +251,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 "Guter Boden, mehr Korn.",
                 vec![reihe("Je Acker", vec![Bild(z("knopf", "boden"), String::new(), "Bodenschau, neben der Karte"), wort("blass"), w(Ware::Korn, arm), Pfeil, wort("sattgrün"), w(Ware::Korn, gut)])],
                 "Die Bodenschau färbt das Land: je grüner, desto mehr Korn wächst dort. Das zählt nur für den Acker, nicht für Gärten oder Weiden. Hältst du einen Acker in der Hand, leuchten die drei besten Plätze am Hof.".into(),
-                "Ich hab den Boden probiert. Für dich. Schmeckt nach Boden.",
+                "Ich hab die Erde eigens für Euch gekostet, doch außer Erde schmeck ich da nichts heraus.",
             )
         }
         T::Steuer => (
@@ -288,7 +288,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Billiger", vec![t(T::Strassen), wort("feste Hauptstraße: Waren von weit her −1")]),
             ],
             "Nach der Ernte ist Korn billig, im Winter sind Korn, Kohl, Fisch und Brennholz teurer. Ab dem Marktflecken wird jede Ware billiger, die wir dauernd in Massen verkaufen, und erholt sich, wenn wir sie behalten. Haben zwei Nachbarn Streit, zahlt man für manche Ware ein paar Tage lang mehr.".into(),
-            "Ich kann rechnen. Bis zwölf. Dann zieh ich die Schuhe aus.",
+            "Bis zwölf komm ich beim Rechnen gut zurecht, dann muss ich mir die Schuhe ausziehen.",
         ),
         T::Verkaufen => (
             "Verkauft wird, was übrig ist.",
@@ -297,7 +297,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Bleibt immer", vec![Bild(z("knopf", "bauen"), String::new(), "Was Baustellen noch brauchen"), wort("für Baustellen"), Zeile, Bild(z("grund", "hunger"), String::new(), "Essen, solange jemand hungert"), wort("Essen, wenn jemand hungert"), Zeile, Bild(z("grund", "kalt"), String::new(), "Brennholz, solange jemand friert"), wort("Brennholz, wenn jemand friert")]),
             ],
             "Zuerst kommt, was das Dorf in der nächsten Zeit selbst braucht: Essen und Holz für den Winter, Korn für die Saat, Holz und Stein für die Baustellen. Den Rest bringen die Leute zum Händler. Nur wenn sich etwas in Bergen stapelt, geht es auch unter Wert weg.".into(),
-            "Wir verkaufen nur, was wir nicht brauchen. Ich hab mich versteckt.",
+            "Als es hieß, wir verkaufen alles, was keiner braucht, hab ich mich vorsichtshalber versteckt.",
         ),
         T::Bestellen => (
             "Was hier niemand macht.",
@@ -308,7 +308,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Fuhre vom Nachbarn", vec![geh(Seite::Rang(Rang::Dorf)), w(Ware::Stein, regeln::nachbarfuhre::LADUNG[0].1), Pfeil, taler(200), wort(format!("nach {} Tagen", regeln::nachbarfuhre::TAGE))]),
             ],
             format!("Was fehlt, sagen wir den Händlern, bevor sie losfahren. Dann haben sie es dabei, zu einem festen Preis. Fehlen uns {LOHNT_DEN_WEG} Ladungen oder mehr, kommt einer am nächsten Tag extra dafür. Im Herbst kaufen die Leute schon für den Winter ein. Die Fuhre vom Nachbarn bezahlst du sofort. Sie kommt vor die Burg. Jede weitere kostet in derselben Jahreszeit mehr."),
-            "Ich schrieb „Beeren“. Wer hat den Bären angenommen?",
+            "Ich hab doch deutlich „Beeren“ geschrieben! Wer hat denn den Bären hereingelassen?",
         ),
         T::Winterkohl => (
             "Wenn der Winter zu lang wird.",
@@ -324,7 +324,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Maurer", vec![b(Art::Burg), taler(UNTERHALT[0]), Plus, taler(UNTERHALT[1]), wort("je Ausbau"), Zeile, b(Art::Mauer), taler(1), wort(format!("je {} Stück aus Holz, Stein zählt doppelt", UNTERHALT[2])), Zeile, wort("im ersten Jahr die Hälfte")]),
             ],
             "Klick oben auf die Taler, dann siehst du, was am Tag kommt und geht. Reicht das Geld nicht, murrt die Wache, und Ziegel fallen. Bleibt der Sold zweimal aus, geht am Tag darauf eine Wache.".into(),
-            "Ich arbeite umsonst. Man sieht es an der Arbeit.",
+            "Dass ich für meine Arbeit keinen Taler bekomme, sieht man ihr hoffentlich nicht gleich an.",
         ),
         T::Leben => (
             "Kinder kommen, Alte gehen.",
@@ -335,7 +335,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Alter", vec![Bild(z("grund", "trauer"), String::new(), "Abschied"), wort("höchstens einer im Jahr")]),
             ],
             format!("In ein Haus passen {BETTEN} Leute. Groß wird man am ersten Frühlingstag und sucht sich dann eine Lehre. Wer alt ist, sagt zwei Tage vorher Bescheid. Größer wird das Dorf vor allem durch neue Familien."),
-            "Ich war auch mal ein Kind. Es gibt keine Zeugen mehr.",
+            "Auch ich war einmal ein Kind, nur kann’s Euch keiner mehr bezeugen.",
         ),
         T::Winterfragen => (
             "Alle zwei Tage höchstens eine Frage.",
@@ -345,7 +345,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Eis", vec![w(Ware::Brennholz, EISFEUER), Pfeil, w(Ware::Fisch, ""), wort("beißt schneller, oder alle rutschen")]),
             ],
             format!("Bei Öfen und Eis gilt die Wahl {FRAGETAGE} Tage. Mehr heizen geht nur, wenn das Holz bis zum Frühling reicht. Den Wanderer nimmst du auf oder beherbergst ihn über Nacht. Ohne Antwort bleibt alles beim Alten."),
-            "Der Winter fragt mich auch immer was. Meistens, wo meine Handschuhe sind.",
+            "Beim ersten Schnee frag ich mich jedes Jahr, wo ich meine Handschuhe gelassen hab.",
         ),
         T::Streng => (
             "Etwa jeder dritte Winter.",
@@ -355,7 +355,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Heizen", vec![t(T::Waerme), w(Ware::Brennholz, format!("×{}", komma(OFEN)))]),
             ],
             format!("Der Herbst verrät ihn. Dann hast du bis {} Zeit, um mehr Holz zu stapeln. Nachts heult es im Wald, aber die Wölfe kommen nicht ins Dorf.", am(WINTER - 1)),
-            "Mein linkes Knie weiß es zuerst. Das rechte glaubt ihm nie.",
+            "Mein linkes Knie weiß schon im Herbst, wie streng der Winter wird, nur glaubt ihm das rechte nie.",
         ),
         T::Fehde => (
             "Ein Herr schickt einen bösen Brief.",
@@ -368,7 +368,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 ),
             ],
             format!("Du hast {FRIST} Tage Zeit. Dann lagern seine Leute vor dem Dorf und greifen um {STURM} Uhr an. Bis dahin kannst du noch zahlen, aber anderthalbmal so viel. Helfer wollen essen, sonst gehen sie wieder."),
-            "Ich hab den Brief dreimal gelesen. Er wird davon nicht netter.",
+            "Auch beim dritten Lesen hab ich in dem Brief kein freundliches Wort gefunden.",
         ),
         T::Haendler(g) => {
             let bringt = g.bringt().iter().map(|&(x, n)| if n > 0 { w(x, format!("bis {n}")) } else { w(x, "wenn wir es brauchen") }).collect();
@@ -382,8 +382,8 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             };
             let (kurz, wendelin) = match g {
                 Gast::Kraemer => ("Der Erste am Tor.", "Er sagt, er sei ehrlich. Er sagt es sehr oft."),
-                Gast::Salzfuhrmann => ("Bringt, was schwer ist.", "Er redet nicht. Ich hab für ihn mitgeredet. Am Ende hatten wir Streit."),
-                Gast::Tuchhaendlerin => ("Bringt, was schön ist.", "Sie hat gefragt, ob mein Rock Absicht ist. Ich hab ja gesagt."),
+                Gast::Salzfuhrmann => ("Bringt, was schwer ist.", "Der Fuhrmann schwieg, und ich hab für zwei geredet, bis wir uns in den Haaren lagen."),
+                Gast::Tuchhaendlerin => ("Bringt, was schön ist.", "Als sie mich fragte, ob ich den Rock mit Absicht so trage, hab ich rasch genickt."),
                 Gast::Kornhaendler => ("Bringt, was satt macht.", "Er weint bei jedem Preis. Bei seinem auch, aber leiser."),
             };
             (kurz, reihen, text, wendelin)
@@ -417,7 +417,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Wie viele", vec![Bild(z("gesicht", "raeuber"), "2 bis 10".into(), "Räuber auf einmal")]),
             ],
             format!("Sie kommen erst ab dem Dorf und frühestens zum ersten oder zweiten Winter. Nach einem Überfall ist mindestens {ATEMPAUSE} Tage Ruhe, außer du vertreibst Räuber aus ihrem Lager: Dann kommen ihre Freunde. Beute kannst du am nächsten Tag zurückholen. Wer bei Tag ohne Beute entdeckt wird, kehrt um. Im Kampf stehen sie einander bei."),
-            "Ich hab keine Angst vor Räubern. Ich steh nur gern unter dem Tisch.",
+            "Glaubt bloß nicht, ich hätt Angst vor den Räubern! Ich steh auch sonst gern unterm Tisch.",
         ),
         T::Diebe => (
             "Einer, leise, ab 23 Uhr.",
@@ -426,7 +426,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Hilft", vec![b(Art::Wachturm), wort(format!("Laterne: {:.0} m", regeln::nacht::LATERNE)), t(T::Ring), b(Art::Lager)]),
             ],
             "Der Dieb sucht die teuerste Ware in dunklen, unbewachten Lagern und Werkstätten. Burg und Wohnhäuser meidet er. Klick ihn an. Ein Ruf rettet die Beute. Zwei Wachen können ihn leise fassen.".into(),
-            "Mir hat mal einer die Socken geklaut. Er hat sie zurückgebracht.",
+            "Meine Socken hat mir der Dieb schon am nächsten Morgen wieder vor die Tür gelegt.",
         ),
         T::Wachen => (
             "Wer auf uns aufpasst.",
@@ -445,7 +445,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Flicken", vec![w(Ware::Bretter, format!("bis {:.0}", regeln::raub::VERBRANNT / regeln::raub::JE_BRETT)), Pfeil, Bild(z("lage", "bau"), String::new(), "Wird repariert")]),
             ],
             "Gelöscht wird von selbst, je näher ein Brunnen, desto schneller. Ohne Brunnen holen sie das Wasser aus dem Bach. Im Regen geht das Feuer von selbst aus. Danach braucht das Haus Bretter, vorher arbeitet dort niemand. Eine Wache in der Nähe verhindert, dass überhaupt einer zündelt.".into(),
-            "Ich hab auch gelöscht. Mit Bier. Es gab Beschwerden.",
+            "Was meint Ihr, wie der Wirt geschimpft hat, als ich mit seinem Bier gelöscht hab!",
         ),
         T::Nachbarn => (
             "Drei Nachbarn, drei Wappen.",
@@ -466,7 +466,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 "Wofür Taler gut sind.",
                 vec![reihe("Meisterlohn", v), reihe("Auch", vec![t(T::Feste), t(T::Meister), Klebt, taler(meister::HANDGELD), t(T::Bulle), Klebt, taler(bulle::PREIS)])],
                 format!("In der Burg wählst du ein großes Vorhaben. Du zahlst den Meister, das Dorf liefert Steine und Bretter. Ab {} Talern in der Truhe stehen zwei Ideen zugleich zur Wahl. Jedes fertige Vorhaben hebt die Laune dauerhaft.", regeln::vorhaben::VOLLE_TRUHE),
-                "Eine Statue von mir war auch im Gespräch. Das Gespräch war kurz.",
+                "Als ich ein Standbild von mir vorschlug, kam die Rede ganz schnell auf etwas anderes.",
             )
         }
         T::Feste => (
@@ -492,7 +492,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Bringt", vec![Stueck::Wiegt(z("grund", "fest"), "gute Laune", Grund::Fest.wiegt(1.)), wort("drei Tage lang")]),
             ],
             format!("Ab 20 Uhr feiern wir erst am nächsten Abend, sonst noch heute. Kirchweih kostet {KIRCHWEIH} Taler und einen je Einwohner. Sie geht nur alle {RUHE} Tage und nie im Winter."),
-            "Ich tanze nur, wenn keiner schaut. Deshalb schauen immer alle.",
+            "Seit ich verraten hab, dass ich nur tanze, wenn keiner hinschaut, schauen sie alle zu mir herüber.",
         ),
         T::Meister => (
             "Treibt eine große Baustelle an.",
@@ -510,7 +510,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 ),
             ],
             format!("Du rufst ihn an der Burg oder an der Baustelle. Zu Mauern, zur Stadtkirche und im Winter kommt er nicht, und nach jedem Besuch ist {} Tage Pause. Fehlt am Morgen sein Lohn, geht er, und das Dach bleibt kahl.", meister::RUHE),
-            "Er hat sich mein Haus angesehen und den Hut abgenommen. So wie auf dem Friedhof.",
+            "Als er mein Haus sah, nahm er den Hut ab, ganz wie man’s auf dem Friedhof tut.",
         ),
         T::Bulle => {
             let tage = bulle::GEDULD / bulle::LANGWEILIG.len() as f32;
@@ -524,7 +524,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                     reihe("Reißt aus", vec![wort(format!("mit Hirte alle {tage:.0} Tage, ohne {}-mal so oft", komma(bulle::ALLEIN)))]),
                 ],
                 "Wird ihm langweilig, geht er durchs Dorf und tritt Korn nieder. Zwei Leute fangen ihn wieder ein, sonst kommt er am Abend selbst heim. Im Winter bleibt er auf der Weide.".into(),
-                "Ich hab ihm fest in die Augen geschaut. Danach hab ich ihm mein Brot gegeben.",
+                "Lange hab ich dem Bullen fest in die Augen geschaut, ehe ich ihm mein Brot überlassen hab.",
             )
         }
         T::Waehlen => (
@@ -537,7 +537,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Darüberfahren", vec![Bild(z("zeiger", "hand_64"), String::new(), "Kurz stillhalten"), wort("sagt, was es ist")]),
             ],
             "Das Spiel braucht nur die Maus. Auf fast allem kannst du stehen bleiben und erfährst, was es bedeutet. Ein Klick auf eine Ware im Vorrat zeigt, wo sie liegt. Der kleine Pfeil daneben vergleicht mit gestern: rauf heißt mehr, runter heißt weniger.".into(),
-            "Klick mich ruhig an. Ich sag dann was. Meistens was mit Kohl.",
+            "Stupst mich ruhig an, mir fällt eigentlich immer was zum Kohl ein.",
         ),
         T::Kamera => (
             "So schaust du dich um.",
@@ -549,7 +549,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Zurück", vec![Bild(z("bau", "burg"), String::new(), "Zur Burg, neben der Karte"), wort("Knopf „Zur Burg“ neben der Karte")]),
             ],
             "Du holst die Stelle unter dem Mauszeiger näher heran. Klick auf die kleine Karte, um dorthin zu springen.".into(),
-            "Von oben sehen wir alle gleich aus. Ich bin der mit der Mütze.",
+            "Ihr erkennt mich auch von oben an meiner Mütze, sonst sehen wir ja alle gleich aus.",
         ),
         T::Werkzeughand => (
             "Was die Maus gerade trägt.",
@@ -560,7 +560,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Weglegen", vec![Bild(z("knopf", "rechts"), String::new(), "Rechtsklick"), wort("Rechtsklick")]),
             ],
             "Ein Klick auf freien Boden schlägt gleich ein Haus vor. Anbauten leuchten dort auf, wo sie passen. Mauern setzt du Ecke für Ecke, Straßen ziehst du oder klickst auf einen Trampelpfad.".into(),
-            "Trag nie ein Haus allein. Steht so in meinem Rücken.",
+            "Seit ich ein Haus allein tragen wollte, rät mir mein Kreuz davon ab.",
         ),
         T::Zeichen => (
             "Was die kleinen Bilder bedeuten.",
@@ -571,7 +571,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Zeit", zeichenliste(ZEIT)),
             ],
             "Halte die Maus kurz über ein Zeichen, um seine Bedeutung zu lesen.".into(),
-            "Ein Zeichen fehlt: das für „Wendelin hat recht“. Es war nie nötig.",
+            "Für „Wendelin hat recht“ hätt ich auch gern ein Zeichen, selbst wenn wir’s nie brauchen.",
         ),
     };
     Eintrag { titel: x.name().into(), kurz: kurz.into(), ab: None, reihen, text, wendelin: wendelin.into() }

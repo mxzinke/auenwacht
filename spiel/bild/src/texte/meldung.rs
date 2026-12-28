@@ -7,7 +7,7 @@ pub fn moment(w: &regeln::welt::Was) -> Option<&'static str> {
     Some(match w {
         Was::Rang(Hofdorf) => "Nun sind wir ein Hofdorf! Den ersten Brief, auf dem das steht, schreib ich gleich heut Abend.",
         Was::Rang(Dorf) => "Aus uns ist tatsächlich ein richtiges Dorf geworden! Das muss ich gleich meiner Mutter erzählen.",
-        Was::Rang(_) => "Wir sind im Rang aufgestiegen! Ob ich mich jetzt wohl Obervogt nennen darf?",
+        Was::Rang(_) => "Wir sind im Rang gestiegen! Darf ich mich wohl bald Obervogt nennen?",
         Was::Ernte(..) => "Kommt und seht, unser erstes Korn ist reif!",
         _ => return None,
     })
@@ -25,9 +25,9 @@ pub(super) fn umgekehrt(n: u16, warum: regeln::raub::Umkehr, wer: &str, zeit: f6
     use regeln::raub::Umkehr::*;
     let saetze: &[&str] = match warum {
         Mauer => &["Die Mauer hat sie aufgehalten.", "Die Mauer war ihnen zu hoch.", "An der Mauer kamen sie nicht weiter.", "Unsere Mauer hat standgehalten."],
-        Wache => &["Die Wache hat sie abgeschreckt.", "Die Wache hat sie vertrieben.", "Sie haben unsere Wache gesehen und aufgegeben."],
-        Gabeln => &["Unsere Mistgabeln haben sie abgeschreckt.", "Beim Anblick der Mistgabeln haben sie aufgegeben."],
-        Hell => &["Das Tageslicht hat sie abgeschreckt.", "Es war ihnen zu hell.", "Bei Tageslicht haben sie sich nicht weitergetraut."],
+        Wache => &["Die Wache hat sie abgeschreckt.", "Die Wache hat sie vertrieben.", "Als sie unsere Wache sahen, haben sie kehrtgemacht."],
+        Gabeln => &["Unsere Mistgabeln haben sie abgeschreckt.", "Kaum haben sie die Mistgabeln gesehen, da sind sie umgekehrt."],
+        Hell => &["Bei so viel Licht haben sie sich nicht hergetraut.", "Es war ihnen zu hell.", "Bei Tageslicht haben sie sich nicht weitergetraut."],
     };
     let wort = if n == 1 { "Ein Räuber kehrt um".into() } else { format!("{n} Räuber kehren um") };
     format!("{wort}. {wer}: „{}“", fassung((zeit / 60.) as u64, saetze))
@@ -75,7 +75,8 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
             let a = &welt.adern[*i as usize];
             let ort = welt.gebiet_name(a.ort);
             let was = a.was.name();
-            [format!("Bei {ort} hat jemand {was} gefunden. Wollt Ihr Euch die Stelle ansehen?"), format!("Ich hab gehört, dass es bei {ort} wohl {was} gibt.")][nr % 2].clone()
+            [format!("Bei {ort} hat jemand {was} gefunden. Wollt Ihr Euch die Stelle ansehen?"), format!("Bei {ort} soll’s {was} geben. Habt Ihr auch davon gehört?")][nr % 2]
+                .clone()
         }
         Klatsch::Markt(g, w, tag) => {
             let wann = match tag.saturating_sub(welt.tag()) {
@@ -84,23 +85,22 @@ pub fn klatsch(welt: &Welt, k: &Klatsch) -> String {
                 n => format!("in {n} Tagen"),
             };
             let w = w.name();
-            [format!("{} will {w} kaufen und kommt dafür {wann} zu uns.", g.name()), format!("{} kommt {wann} zum Markt und würde uns gern {w} abkaufen.", g.name())][nr % 2]
-                .clone()
+            [format!("{} kommt {wann} eigens zu uns, um {w} zu kaufen.", g.name()), format!("{} kommt {wann} zum Markt und würde uns gern {w} abkaufen.", g.name())][nr % 2].clone()
         }
         Klatsch::Raeuber(..) => {
-            ["Im Wald haben sie Räuber gesehen. Vielleicht kommen sie heute Nacht.", "Im Wald sollen Räuber umgehen. Seht Euch vor, heut Nacht."][nr % 2].into()
+            ["Im Wald hat man Räuber gesehen. Womöglich kommen sie noch diese Nacht.", "Im Wald sollen Räuber umgehen. Seht Euch vor, heut Nacht."][nr % 2].into()
         }
-        Klatsch::Dieb => ["Vermutlich hat ein Dieb unser Lager ausgekundschaftet.", "Im Dorf schleicht wahrscheinlich ein Dieb herum."][nr % 2].into(),
+        Klatsch::Dieb => ["Ich fürchte, ein Dieb hat unser Lager ausgekundschaftet.", "Bei uns im Dorf soll ein Dieb herumschleichen."][nr % 2].into(),
         Klatsch::Zank(a, b, was) => {
             let (a, b) = (familie(*a), familie(*b));
             let (as_, bs) = (geschichten::wessen(&a), geschichten::wessen(&b));
             match was {
-                0 => format!("{as_} Ziege hat sich über {bs} Hose hergemacht, dabei war die noch angezogen!"),
-                1 => format!("{b} wollte {as_} Kelle bis Ostern zurückbringen, das ist jetzt schon drei Jahre her."),
-                2 => format!("{a} sagt, {bs} Gockel kräht mit Absicht."),
-                3 => format!("{b} hat gesagt, {as_} Suppe wäre ein gutes Dichtmittel."),
-                4 => format!("{a} und {b} streiten um einen Zaun. Er steht auf keinem der beiden Grundstücke."),
-                _ => format!("{as_} Kind hat {bs} Hund blau angemalt. Dem Hund gefällt es."),
+                0 => format!("{as_} Ziege hat an {bs} Hose geknabbert, und die Beine steckten noch drin!"),
+                1 => format!("{b} wollte {as_} Kelle bis Ostern zurückbringen, und seither war schon dreimal Ostern."),
+                2 => format!("{a} behauptet, {bs} Gockel kräht nur so früh, um die Leute zu ärgern."),
+                3 => format!("{b} meint, mit {as_} Suppe könnt man die Ritzen im Dach zuschmieren."),
+                4 => format!("{a} und {b} streiten sich um einen Zaun, der auf keinem ihrer Grundstücke steht."),
+                _ => format!("{as_} Kind hat {bs} Hund blau angemalt, und der hat sich das auch noch gefallen lassen!"),
             }
         }
     }
@@ -110,10 +110,10 @@ pub fn fehdebrief(f: &regeln::fehde::Fehde) -> &'static str {
     match (f.herr as u8, f.neid) {
         (0, false) => "„Zahlt, oder ich greife an! Ihr habt mich dreimal nicht gegrüßt.“",
         (0, true) => "„Zahlt, oder ich greife an! Eure Straße ist gerader als meine.“",
-        (1, false) => "„Zahlt, oder ich schicke Hilde zum Angriff! So redet man nicht mit mir.“",
+        (1, false) => "„So redet man nicht mit mir! Zahlt, sonst schick ich Euch Hilde auf den Hals!“",
         (1, true) => "„Zahlt, oder Hilde greift an! Meine Gäste reden nur noch von Eurem Markt.“",
         (_, false) => "„Zahlt uns die Sühne, sonst greifen wir an.“",
-        (_, true) => "„Zahlt, oder wir greifen an! Ihr habt uns zum Neid verleitet.“",
+        (_, true) => "„Wie soll man bei all Eurem Reichtum nicht neidisch werden? Zahlt, sonst greifen wir an!“",
     }
 }
 /// How it went, and what is not in our store: only with nothing at their fire is nothing missing.

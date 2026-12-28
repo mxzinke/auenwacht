@@ -25,7 +25,7 @@ fn worte(h: &Herrschaft, was: &Angebot) -> String {
         Angebot::Heirat(n) => {
             let wer = h.heiratsfaehig().map_or("eins der Kinder", |k| h.haus.kinder[k].name.as_str());
             format!(
-                "Mein Herr würde {wer} gern in Euer Haus verheiraten und gibt {n} Taler Mitgift dazu. Vier Jahre lang stehen wir uns dann bei, wenn jemand angreift. Wärt Ihr dazu bereit?"
+                "Mein Herr möcht {wer} gern in Euer Haus verheiraten, mit {n} Talern Mitgift. Vier Jahre lang stehen wir einander bei, falls man uns angreift. Willigt Ihr ein?"
             )
         }
     }
@@ -35,12 +35,12 @@ pub fn forderung(h: &Herrschaft, taler: i32, gebiet: Option<&str>, hat: i32, fri
     let (er, ihre) = if h.haus.herr.wer == Wer::Frau { ("sie", "ihre") } else { ("er", "seine") };
     let oder = gebiet.map_or(String::new(), |g| format!(" oder {g} hergebt"));
     let fehlt = match taler - hat {
-        ..=0 => "So viel habt Ihr,".to_string(),
-        1 => "Es fehlt noch 1 Taler,".into(),
-        n => format!("Es fehlen noch {n} Taler,"),
+        ..=0 => "So viel habt Ihr beisammen.".to_string(),
+        1 => "Euch fehlt noch ein Taler.".into(),
+        n => format!("Euch fehlen noch {n} Taler."),
     };
     let sonst = if gebiet.is_none() && hat < taler { format!(" Habt Ihr nicht genug, nimmt {er}, was da ist.") } else { String::new() };
-    format!("{} zieht {ihre} Leute ab, wenn Ihr {taler} Taler zahlt{oder}. {fehlt} Ihr habt Zeit bis {frist}.{sonst}", h.haus.herr.name)
+    format!("{} zieht {ihre} Leute ab, wenn Ihr {taler} Taler zahlt{oder}. {fehlt} Bis {frist} habt Ihr Zeit.{sonst}", h.haus.herr.name)
 }
 /// What happens if nobody answers and the thalers do not suffice.
 pub fn sonst(h: &Herrschaft, gebiet: &str, fehlt: i32, frist: &str) -> String {

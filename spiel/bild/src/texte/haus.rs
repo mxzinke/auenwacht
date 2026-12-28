@@ -82,21 +82,21 @@ pub fn vogt(a: Art) -> &'static str {
         Fischer => "Baut den Fischer gleich ans Uferhaus, dann kann er endlich die Netze auswerfen.",
         Wohnhaus => "Wollt Ihr nicht ein Wohnhaus bauen, damit wieder eine Familie ein eigenes Dach über’m Kopf hat?",
         Berghuette => "Setzt die Berghütte möglichst nah an den Fels, damit wir die Steine nicht so weit schleppen müssen.",
-        Steinbruch => "Legt den Steinbruch am besten gleich dort an, wo die Berghütte am Fels steht.",
+        Steinbruch => "Legt den Steinbruch gleich neben der Berghütte an, dort am Fels.",
         Lager => "Baut Ihr uns ein Lager? Ich käm so gern wieder an mein Schreibpult, da liegt der ganze Vorrat drauf.",
-        Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen mich schon jeden Morgen, wann sie endlich die Burg ausbauen dürfen. Wie wär’s heute?",
+        Bergfried | Palas | Rundtuerme | Stadtburg => "Die Steinmetze fragen mich jeden Morgen, wann sie die Burg ausbauen dürfen. Wie wär’s mit heute?",
         Weg => "Wenn Ihr Kies auf einen Trampelpfad bringen wollt, klickt erst auf den Pfad und dann auf die helle Spur.",
-        Bauernhof => "Lasst neben dem Bauernhof bitte noch Platz für den Acker, wenn Ihr ihn baut.",
+        Bauernhof => "Lasst beim Bau des Bauernhofs bitte noch Platz für den Acker.",
         Acker => "Legt beim Hof einen Acker an. Säen können wir bis zum Frühsommer und dann wieder im Herbst.",
         Muehle => "Wie wär’s mit einer Mühle? Dann könnten wir unser Korn gleich hier im Dorf mahlen.",
-        Handwerkerhaus => "Baut uns ein Handwerkerhaus, damit der Schmied endlich seine Schmiede bekommt.",
+        Handwerkerhaus => "Unser Schmied fragt schon nach seiner Schmiede. Baut Ihr uns ein Handwerkerhaus?",
         Backstube => "Baut die Backstube an die Mühle oder ans Handwerkerhaus. Ich opfere mich auch, den ersten Laib zu kosten.",
         Schmiede => "Mit einer Schmiede am Handwerkerhaus könnten wir unser Werkzeug selbst machen.",
-        Foerster => "Baut den Förster an die Forsthütte, damit da auch wieder Bäume nachwachsen.",
-        Marktplatz => "Legt doch einen Marktplatz an, dann kommen mehr Händler und ich kann endlich die Preise vergleichen.",
+        Foerster => "Gebt dem Förster einen Platz an der Forsthütte, dann pflanzt er uns junge Bäume nach.",
+        Marktplatz => "Legt Ihr einen Marktplatz an, dann kommen mehr Händler. Da seh ich gleich, wer am wenigsten für seine Ware verlangt.",
         Karrenschuppen => "Baut einen Karrenschuppen bei der Burg oder beim Lager, damit die Leute weniger schleppen müssen.",
         Taverne => "Wann bekommen wir denn endlich eine Taverne? Nach getaner Arbeit tränk ich gar zu gern ein Bier mit den andern.",
-        Braukeller => "Wenn Ihr den Braukeller an die Taverne oder ans Handwerkerhaus baut, helf ich gern beim Kosten.",
+        Braukeller => "Baut Ihr den Braukeller an die Taverne oder ans Handwerkerhaus, dann helf ich gern beim Kosten.",
         Vorposten => "Setzt einen Vorposten ins Nachbargebiet, dann gehört das Land uns.",
         Wachturm => "Mir wär wohler mit einem Wachturm. Dann sähen wir die Räuber beizeiten kommen.",
         Mauer => "Zieht eine Mauer ums Dorf, damit die Räuber draußen bleiben. Lasst Platz fürs Tor.",
@@ -105,14 +105,14 @@ pub fn vogt(a: Art) -> &'static str {
         Salzerei => "Hätten wir eine Salzerei am Uferhaus, so hielte sich der Fisch viel länger.",
         Keller => "Baut einen Keller ans Lager oder an die Taverne, dann hält das Essen länger.",
         Weide => "Wie wär’s mit einer Weide beim Bauernhof? Ich hätt gern ein paar Schafe für die Wolle.",
-        Ochsenstall => "Baut doch einen Ochsenstall beim Hof, so ein Ochse trägt uns so viel wie vier Leute.",
-        Gaestekammer => "Wenn Ihr eine Gästekammer an die Taverne baut, bleiben die Händler länger bei uns.",
+        Ochsenstall => "Wie wär’s mit einem Ochsenstall beim Hof? Ein Ochse trägt uns so viel wie vier Leute.",
+        Gaestekammer => "Baut Ihr eine Gästekammer an die Taverne, dann bleiben die Händler länger bei uns.",
         Stollen => "Legt den Stollen bei der Berghütte so an, dass er die Ader trifft.",
         Brunnenhaus => "Ich hab gehört, mit einem Brunnenhaus sind Brot und Bier schneller fertig. Wollen wir eins bauen?",
         Glockenturm => "Hätten wir einen Glockenturm, so hörte man bis ins nächste Tal, wann bei uns Markt ist.",
-        Gaestehaus => "Wie wär’s mit einem Gästehaus, damit wir die Händler über Nacht hierbehalten können?",
+        Gaestehaus => "Wollen wir den Händlern ein Gästehaus bauen? Dann können sie über Nacht bei uns bleiben.",
         Marktkreuz => "Stellt doch ein Marktkreuz auf, dann hätten wir zweimal im Jahr Jahrmarkt!",
-        Stadtkirche => "Sucht der Stadtkirche einen schönen Platz aus. Wir bezahlen Lotrecht nach und nach, so wie er baut.",
+        Stadtkirche => "Sucht uns einen schönen Fleck für die Stadtkirche aus. Lotrecht bezahlen wir für jedes Stück, das er fertig hat.",
         Burg => "",
     }
 }
@@ -122,32 +122,32 @@ pub fn meister(a: Art) -> &'static str {
     match a {
         Forsthuette => "Baut Ihr mir eine Forsthütte? Ich hätt für die Axt des Nachts gern einen andern Platz als unterm Bett.",
         Holzfaeller => "Ich würd so gern als Holzfäller arbeiten, den ersten Baum hab ich mir schon ausgesucht.",
-        Saege => "Lasst mich doch an die Säge, ich mach Euch die Bretter so glatt, dass Ihr drüberstreichen könnt.",
+        Saege => "Lasst mich an die Säge! Ich mach Euch die Bretter so glatt, da holt Ihr Euch keinen Splitter.",
         Uferhaus => "Baut mir doch ein Uferhaus, von dem aus ich morgens gleich aufs Wasser schauen kann.",
         Fischer => "Beim Fischen könnt ich den ganzen Tag still dasitzen, auch wenn mir das daheim keiner glaubt.",
         Wohnhaus => "Wir schlafen zu fünft in einem Bett. Wir stapeln uns schon. Bekommen wir bald ein eigenes Haus?",
-        Berghuette => "Wenn Ihr mir eine Berghütte baut, hol ich Euch die schönsten Steine aus dem Berg.",
+        Berghuette => "Baut Ihr mir eine Berghütte, dann hol ich Euch die schönsten Steine aus dem Berg.",
         Steinbruch => "Darf ich in den Steinbruch? Ich könnt heut den ganzen Berg mit der Spitzhacke klein machen.",
         Lager => "Bauen wir nicht endlich ein Lager? Gestern hab ich eine Ewigkeit den Käse gesucht, auf dem ich saß.",
-        Weg => "Könnt Ihr vor dem Haus einen Weg anlegen? Mein linker Schuh steckt da noch.",
+        Weg => "Legt Ihr uns vor dem Haus einen Weg an? Da steckt noch mein linker Schuh im Schlamm.",
         Bauernhof => "Hätt ich einen eigenen Hof, dann hätt ich endlich guten Grund, Bauernregeln zu lernen.",
-        Acker => "Könnt Ihr mir einen Acker geben, damit ich mein Korn noch rechtzeitig in die Erde kriege?",
-        Muehle => "Wenn Ihr mir eine Mühle baut, mahl ich Euch das Korn so fein, dass der Bäcker staunt.",
+        Acker => "Gebt Ihr mir einen Acker? Dann bring ich mein Korn noch beizeiten in die Erde.",
+        Muehle => "Baut mir eine Mühle, und ich mahl Euch das Korn so fein, dass der Bäcker staunt.",
         Handwerkerhaus => "Könnt Ihr mir ein Handwerkerhaus bauen? Daheim will keiner mehr mein Gehämmer hören.",
         Backstube => "Wenn ich eine Backstube hätte, würdet Ihr morgens vom Duft nach frischem Brot wach.",
         Schmiede => "In einer eigenen Schmiede könnt ich das Werkzeug genau so machen, wie die Leute es brauchen.",
         Foerster => "Ich würd gern als Förster dafür sorgen, dass meine Enkel hier auch noch einen Wald haben.",
         Marktplatz => "Wollen wir uns nicht einen Marktplatz anlegen? Dann müsst ich zum Feilschen nicht immer so weit laufen.",
         Karrenschuppen => "Könnten wir uns wohl einen Karren leisten? Vom vielen Schleppen hab ich schon ein ganz krummes Kreuz.",
-        Taverne => "Lasst mich doch in der Taverne arbeiten, ich schaff schon acht Krüge auf einmal!",
+        Taverne => "Lasst mich in der Taverne arbeiten! Ich kann schon acht Krüge auf einmal tragen.",
         Braukeller => "Mit einem eigenen Braukeller könnt ich endlich das Bier brauen, von dem der Wirt noch immer schwärmt.",
         Vorposten => "Darf ich auf den Vorposten? Ich wollt schon immer wissen, wie’s drüben aussieht.",
         Wachturm => "Von einem Wachturm aus könnt ich endlich sehen, wer sich nachts bei uns herumtreibt.",
         Mauer => "Ich würd nachts besser schlafen, wenn wir eine Mauer gegen die Räuber hätten.",
-        Tor => "Ich steh gern irgendwo und frag, wer da ist. Dafür bräuchte ich ein Tor.",
+        Tor => "Darf ich am Tor Wache halten, wenn Ihr eins baut? Ich kann schon so laut „Wer da?“ rufen wie der Vogt.",
         Salzerei => "Können wir den Fisch gleich einsalzen? Ich mag gar nicht dran denken, wie der morgen riecht.",
         Keller => "Wenn wir einen kühlen Keller hätten, würd mir die Milch nicht dauernd sauer.",
-        Weide => "Ich hab schon Namen für alle Schafe, könnt Ihr uns jetzt noch eine Weide anlegen?",
+        Weide => "Für die Schafe hab ich schon lauter schöne Namen. Legt Ihr uns noch eine Weide an?",
         Ochsenstall => "Baut Ihr meinem Ochsen Gustav einen Stall? Dann könnt er Euch gleich morgen die Fuhren ziehen.",
         Gaestekammer => "Können wir eine Gästekammer anbauen? Ich würd dem nächsten Händler gern ein richtiges Bett anbieten.",
         Stollen => "Ich würd gern im Stollen arbeiten, da unten kenn ich mich besser aus als der Steiger.",
@@ -216,9 +216,9 @@ pub fn haus(t: &str, a: Art) -> String {
 pub fn kommt_dazu(a: Art) -> &'static str {
     match a {
         Art::Holzfaeller => "Der Holzfäller baut gleich neben der Forsthütte. Wollt Ihr ihn woanders haben, klickt hier.",
-        Art::Saege => "Neben die Forsthütte kommt gleich eine Säge. Dann haben wir eigene Bretter.",
+        Art::Saege => "Die Säge kommt gleich an die Forsthütte. Dann schneiden wir unsere Bretter selbst.",
         Art::Fischer => "Der Fischer baut gleich einen Steg am Uferhaus. Dann gibt es endlich Fisch.",
-        Art::Steinbruch => "Der Steinbruch kommt gleich neben die Berghütte. Dann haben wir Steine.",
+        Art::Steinbruch => "Gleich neben der Berghütte legen wir den Steinbruch an. Von dort holen wir die Steine für den Bau.",
         _ => "Da kommt gleich noch etwas dazu.",
     }
 }
@@ -230,7 +230,7 @@ pub fn kein_anbau(a: Art, an: Art) -> String {
         _ => ("dem", "ein"),
     };
     let (dem, eine) = (format!("{dem} {}", an.name()), format!("{eine} {}", an.name()));
-    format!("Neben {} ist kein Platz mehr für {}, baut bitte woanders noch {}.", dem, den(a), eine)
+    format!("Neben {} ist kein Platz mehr für {}. Wollt Ihr nicht anderswo noch {} bauen?", dem, den(a), eine)
 }
 /// How a site gets on, in the words of the steward: what is really the matter there, and not twice the same.
 pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
@@ -254,8 +254,8 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             7,
             tag,
             &[
-                "{n}: Wir brauchen noch {m}. Ohne fertigen Holzfäller dauert das Fällen seine Zeit.",
-                "{n}: Zum Bauen brauchen wir noch {m}. Ohne Holzfäller geht’s langsam mit der alten Axt.",
+                "{n}: Zum Bauen brauchen wir noch {m}. Bis der Holzfäller so weit ist, dauert das Fällen etwas länger.",
+                "{n}: Wir brauchen noch {m}. Ohne Holzfäller kommen wir mit der alten Axt nur langsam voran.",
             ],
         )
     } else if leer {
@@ -263,9 +263,9 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             0,
             tag,
             &[
-                "{n}: Wir brauchen noch {m}, davon haben wir nichts mehr übrig.",
-                "{n}: Wir brauchen noch {m} und davon haben wir nichts mehr auf Vorrat.",
-                "{n}: Wir brauchen noch {m}, aber davon ist nichts mehr da.",
+                "{n}: Für den Bau brauchen wir noch {m}. Unser Vorrat ist aufgebraucht.",
+                "{n}: Wir haben nichts mehr auf Vorrat und brauchen noch {m}.",
+                "{n}: Wir brauchen noch {m}, doch davon ist nichts mehr da.",
                 "{n}: Zum Weiterbauen brauchen wir noch {m}. Davon haben wir nichts mehr übrig.",
             ],
         )
@@ -274,7 +274,7 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             1,
             tag,
             &[
-                "{n}: Die Leute haben Feierabend und bauen morgen weiter.",
+                "{n}: Die Leute sind für heute fertig. Morgen bauen sie weiter.",
                 "{n}: Bis morgen früh ruht die Arbeit auf der Baustelle.",
                 "{n}: Morgen früh geht es mit dem Bau weiter.",
             ],
@@ -285,11 +285,11 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             tag,
             &[
                 "{n}: Wir brauchen noch {m}. Die Träger wissen schon Bescheid.",
-                "{n}: Wir brauchen noch {m}, aber fürs Herbringen ist schon jemand eingeteilt.",
-                "{n}: Wir warten noch auf {m}. Die Träger wissen schon, dass wir Nachschub brauchen.",
-                "{n}: Wir brauchen noch {m}. Es ist schon jemand fürs Tragen eingeteilt.",
-                "{n}: Hier brauchen wir noch {m}, die Träger haben schon Bescheid bekommen.",
-                "{n}: Wir warten noch auf {m}, jemand ist schon fürs Tragen eingeteilt.",
+                "{n}: Es ist schon jemand unterwegs. Wir brauchen noch {m}.",
+                "{n}: Auf {m} warten wir noch. Die Träger sind schon dabei.",
+                "{n}: Wir brauchen noch {m}. Fürs Tragen haben wir schon jemanden gefunden.",
+                "{n}: Ich hab den Trägern gesagt, dass wir hier noch {m} brauchen.",
+                "{n}: Wir warten noch auf {m}. Es hat sich schon jemand auf den Weg gemacht.",
             ],
         )
     } else if fehlt.is_some() && welt.gezaehlt(w)[0] < k as u32 {
@@ -298,9 +298,9 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             6,
             tag,
             &[
-                "{n}: Wir brauchen noch {m}, im Dorf haben wir aber nur {d}.",
+                "{n}: Wir brauchen noch {m}. Im ganzen Dorf haben wir nur {d}.",
                 "{n}: Wir brauchen noch {m}, haben aber nur {d} auf Vorrat.",
-                "{n}: Zum Weiterbauen brauchen wir noch {m}, wir haben aber nur {d} da.",
+                "{n}: Zum Weiterbauen brauchen wir noch {m}. Mehr als {d} haben wir nicht.",
             ],
         )
     } else if fehlt.is_some() && !welt.dorf().any(|m| m.tauglich() && m.arbeit.is_none()) {
@@ -308,9 +308,9 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             3,
             tag,
             &[
-                "{n}: Wir brauchen noch {m}. Genug ist da, aber zum Tragen ist gerade niemand frei.",
-                "{n}: Wir warten auf {m}. Im Moment kann niemand etwas herbringen.",
-                "{n}: Hier brauchen wir noch {m}. Wir haben genug, aber gerade hat niemand Zeit zum Tragen.",
+                "{n}: Wir brauchen noch {m}. Genug ist da, nur hat keiner die Hände frei.",
+                "{n}: Wir warten auf {m}. Im Augenblick kann uns niemand etwas herbringen.",
+                "{n}: Auf {m} warten wir noch. Wir hätten genug, wenn nur einer Zeit zum Tragen hätte.",
             ],
         )
     } else if fehlt.is_some() {
@@ -329,9 +329,9 @@ pub fn baustelle(welt: &Welt, art: Option<Art>) -> Option<String> {
             tag,
             &[
                 "{n}: Zum Weiterbauen ist alles da.",
-                "{n}: Das Material ist da, jetzt müssen die Leute den Bau noch fertigstellen.",
-                "{n}: Alles Material ist da, jetzt müssen die Leute noch fertigbauen.",
-                "{n}: Wir haben jetzt alles, was wir zum Weiterbauen brauchen.",
+                "{n}: Alles, was wir brauchen, liegt bereit. Die Leute müssen nur noch fertigbauen.",
+                "{n}: Was wir zum Bauen brauchen, liegt schon an Ort und Stelle.",
+                "{n}: Wir haben beisammen, was wir zum Weiterbauen brauchen.",
                 "{n}: Am Material fehlt es uns hier nicht mehr.",
             ],
         )
@@ -367,7 +367,7 @@ pub fn abriss_frage(welt: &Welt, id: u32) -> String {
             fassung(
                 nr,
                 &[
-                    "{n}: Hier arbeiten {k} Leute. Noch ein Klick und Ihr reißt ihnen den Arbeitsplatz ab.",
+                    "{n}: Hier arbeiten {k} Leute. Klickt Ihr noch einmal, lassen wir den Bau abreißen.",
                     "Hier arbeiten noch {k} Leute. Klickt noch einmal, wenn Ihr {den} trotzdem abreißen wollt.",
                 ],
             ),
@@ -381,8 +381,8 @@ pub fn abriss_frage(welt: &Welt, id: u32) -> String {
                 nr,
                 &[
                     "{n}: Hier arbeitet noch jemand. Noch ein Klick und der Arbeitsplatz ist weg.",
-                    "Wenn Ihr {den} abreißt, fällt ein Arbeitsplatz weg. Klickt noch einmal, wenn Ihr sicher seid.",
-                    "Wollt Ihr {den} trotz des Arbeitsplatzes abreißen? Dann klickt noch einmal.",
+                    "Reißt Ihr {den} ab, hat hier jemand keine Arbeit mehr. Seid Ihr sicher, dann klickt noch einmal.",
+                    "Hier arbeitet noch jemand. Wollt Ihr {den} trotzdem abreißen? Dann klickt noch einmal.",
                 ],
             ),
             b.art,
@@ -392,7 +392,7 @@ pub fn abriss_frage(welt: &Welt, id: u32) -> String {
         fassung(
             nr,
             &[
-                "{Der} ist noch voll. Klickt noch einmal zum Abreißen, dann müssen wir das alles raustragen.",
+                "{Der} ist noch voll. Klickt Ihr noch einmal, müssen wir vor dem Abriss alles hinaustragen.",
                 "Hier liegen noch Waren. Klickt noch einmal, wenn Ihr wirklich abreißen wollt.",
             ],
         ),
@@ -405,13 +405,13 @@ pub fn abriss(welt: &Welt, id: u32, bleibt: bool) -> String {
     let w: &[&str] = if bleibt {
         &[
             "Gut, dann lassen wir das mit dem Abriss. {Der} bleibt stehen.",
-            "Ihr habt den Abriss abgesagt. {Der} bleibt stehen.",
+            "Wie Ihr wünscht, wir reißen nichts ab. {Der} bleibt stehen.",
             "Ich sag den Leuten gleich, dass sie das Gebäude stehen lassen sollen.",
         ]
     } else {
         &[
             "{Der} wird abgerissen, wenn Ihr es Euch nicht gleich noch anders überlegt.",
-            "{n}: Die Leute wissen jetzt, dass sie das Gebäude abreißen sollen.",
+            "{n}: Ich hab den Leuten gesagt, dass sie hier abreißen sollen.",
             "Ich geb den Leuten Bescheid, dass sie mit dem Abriss anfangen dürfen.",
         ]
     };

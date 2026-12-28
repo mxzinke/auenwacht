@@ -23,8 +23,8 @@ pub fn handelsanlass(welt: &regeln::Welt, a: &regeln::anlass::Anlass) -> String 
         Nachfrage { partner, feind, ware, .. } => fassung(
             a.id as u64,
             &[
-                "{p} hat Streit mit {f} und braucht dringend „{w}“. Die Händler zahlen uns gerade mehr dafür. Wie halten wir es damit?",
-                "Zwischen {p} und {f} ist Krieg, deshalb zahlt man uns für „{w}“ jetzt mehr als sonst. Sollen wir etwas davon abgeben?",
+                "{p} liegt mit {f} im Streit und braucht dringend „{w}“. Die Händler bieten uns mehr dafür als sonst. Wie halten wir’s damit?",
+                "{p} und {f} führen Krieg. Darum zahlt man uns für „{w}“ mehr als sonst. Sollen wir etwas davon abgeben?",
             ],
         )
         .replace("{p}", &name(*partner))
@@ -35,8 +35,8 @@ pub fn handelsanlass(welt: &regeln::Welt, a: &regeln::anlass::Anlass) -> String 
             fassung(
                 a.id as u64,
                 &[
-                    "Familie {n} hat die {t} für die Steuer nicht beisammen. Was soll ich den Leuten denn sagen?",
-                    "Bei Familie {n} war diesmal nichts zu holen, es fehlen noch {t}. Wollt Ihr noch ein bisschen Geduld haben?",
+                    "Familie {n} schuldet Euch noch {t} an Steuern. Was soll ich den Leuten sagen?",
+                    "Familie {n} kann die Steuer noch nicht zahlen. Es geht um {t}. Gebt Ihr den Leuten noch ein wenig Zeit?",
                 ],
             )
             .replace("{n}", &n)
@@ -107,22 +107,22 @@ pub fn haendler(g: regeln::markt::Gast, tag: u32) -> &'static str {
     let w: [&str; 3] = match g {
         Kraemer => [
             "Schaut nur, wie gut meine Ware noch aussieht! Wer die vorher hatte, muss sie arg lieb gehabt haben.",
-            "Eigentlich ist das mein letzter Preis, aber wenn Ihr mich so anschaut, werd ich noch schwach.",
+            "Eigentlich ist das mein letzter Preis. Schaut mich nicht so an, sonst werd ich noch schwach.",
             "Wenn Ihr’s Euch anders überlegt, müsst Ihr’s schon selber weiterverkaufen.",
         ],
         Salzfuhrmann => [
-            "Kommt ruhig ein bisschen näher, den Preis für mein Salz muss ja nicht jeder hören.",
+            "Kommt ein wenig näher, den Preis für mein Salz muss ja nicht jeder hören.",
             "Mein Ochse kennt den Weg zu Euch so gut, dass ich auf dem Kutschbock schlafen könnt.",
-            "Wollt Ihr mein Salz mal kosten? Ich hoff, Ihr habt was zu trinken dabei.",
+            "Wollt Ihr mein Salz kosten? Ich hoff, Ihr habt was zu trinken dabei.",
         ],
         Tuchhaendlerin => [
-            "Darf ich Euch das blaue Tuch mal anhalten? Ich hab gleich gedacht, das wär was für Euch.",
+            "Darf ich Euch das blaue Tuch anhalten? Ich hab gleich gedacht, das wär was für Euch.",
             "Von da, wo Ihr steht, könnte man mein Tuch glatt für Seide halten, meint Ihr nicht?",
-            "Fasst mein Tuch ruhig mal an, wenn Ihr Euch die Hände gewaschen habt.",
+            "Fasst das Tuch nur an … Ihr habt Euch doch die Hände gewaschen?",
         ],
         Kornhaendler => [
-            "Ihr dürft das Korn gern nachzählen, wenn Ihr mir die Wartezeit bezahlt.",
-            "Ich sag ja jedes Jahr, das Korn war letztes Jahr besser, aber diesmal stimmt’s wirklich.",
+            "Zählt die Körner nur nach, wenn Ihr mir derweil den Ochsen füttert.",
+            "Ich weiß, ich sag jedes Jahr, das Korn war im Jahr davor besser. Diesmal stimmt’s aber wirklich!",
             "Von dem bisschen, was mir bei dem Preis bleibt, kann ich kaum meine drei Häuser unterhalten.",
         ],
     };

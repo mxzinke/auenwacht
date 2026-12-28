@@ -13,7 +13,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
 - [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
-- [ ] **Die Leute reden dezent altdeutsch.** Eine Tonprobe mit 99 Sätzen liegt beim Auftraggeber. Nach seinem Ja folgen alle gesprochenen Sätze und eine zweite Tabelle. Elf Zeilen von Wendelin müssen dann neu gesprochen werden.
+- [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber. Neun Zeilen von Wendelin müssen neu gesprochen werden.
 - [ ] **Auch die Dorfleute haben Stimmen.** Neun Probestimmen aus einem freien Modell liegen vor, nach dem Anhören entscheidet der Auftraggeber.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.
 

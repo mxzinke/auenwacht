@@ -118,7 +118,7 @@ pub struct Aushang {
 }
 const PLAETZE: usize = 3;
 /// Above the little map, and how high a place is.
-const UNTEN: f32 = 272.;
+const UNTEN: f32 = 284.;
 const HOCH: f32 = 68.;
 /// The strip never grows longer than this.
 const KRAM: usize = 5;
@@ -438,6 +438,19 @@ impl Aushang {
                 e.knoten.set_modulate(WEISS);
             }
         }
+        // A tall one lifts those above it, but nothing moves away from the mouse.
+        if self.nah(maus) {
+            return;
+        }
+        let (platz, mut y) = (HOCH * SCHRIFT.get(), -UNTEN);
+        for (k, e) in self.plaetze.iter_mut().enumerate() {
+            if e.knoten.get_offset(Side::BOTTOM) != y {
+                e.knoten.set_offset(Side::TOP, y);
+                e.knoten.set_offset(Side::BOTTOM, y);
+            }
+            let hoch = if self.haengt[k].0 != 0 { e.knoten.get_combined_minimum_size().y + 6. } else { 0. };
+            y -= hoch.max(platz);
+        }
     }
     /// The last things that happened, for whoever has missed them.
     fn male_liste(&mut self, w: &Werk, welt: &Welt, frei: f32) {
@@ -740,17 +753,18 @@ impl Werk {
             p.add_child(&g);
         }
         r.add_child(&p);
-        let mut zwei = false;
+        let mut lang = 1;
         // Whoever is placing something needs the ground behind it: the face and the sign, the words under the mouse.
         if klein {
             b.hinweis(&umbrich(&wort));
         } else {
             // A long one goes on below instead of across the whole picture.
-            let zeilen = if wort.chars().count() > LANG { umbrich(&wort) } else { wort };
+            let n = wort.chars().count();
+            let zeilen = if n > LANG { umbrich_auf(&wort, (n / 2 + 8).clamp(42, 56)) } else { wort };
             let mut l = self.text(&zeilen, if hell { 19 } else { 17 }, hell);
-            zwei = zeilen.contains('\n');
-            if zwei {
-                // Both lines have to lie on the board.
+            lang = zeilen.lines().count();
+            if lang > 1 {
+                // All lines have to lie on the board.
                 l.add_theme_constant_override("line_spacing", -5);
             }
             r.add_child(&l);
@@ -788,7 +802,7 @@ impl Werk {
             Rang::Frage => "schild",
             _ => "sprechblase",
         };
-        let hoch = if hell || zwei { 62. } else { 52. } * SCHRIFT.get();
+        let hoch = (if hell || lang > 1 { 62. } else { 52. } + 22. * lang.saturating_sub(2) as f32) * SCHRIFT.get();
         umschliesse(&mut b, &r, Vector2::new(32., 12.), hoch);
         r.set_anchors_and_offsets_preset_ex(LayoutPreset::FULL_RECT).margin(5).done();
         r.set_offset(Side::LEFT, 15.);

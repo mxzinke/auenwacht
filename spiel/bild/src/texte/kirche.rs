@@ -15,12 +15,12 @@ pub fn kirchenteil(a: Abschnitt) -> (&'static str, &'static str) {
 /// What the master wants to know before he goes on.
 pub fn baumeister(b: &regeln::bauen::Bau) -> &'static str {
     match b.abschnitt() {
-        Some(Abschnitt::Chor) => "Für den Chor brauchen wir Stein. Wollt Ihr guten Stein oder krummen Feldstein nehmen?",
+        Some(Abschnitt::Chor) => "Was für Steine wollt Ihr für den Chor? Glatt behauene aus dem Bruch oder krumme Feldsteine?",
         Some(Abschnitt::Langhaus) => "Der Wasserspeier am Langhaus braucht ein Gesicht. Nehmen wir meines oder Wendelins?",
-        _ if b.stufe == 3 => "Sollen wir erst das Dach decken oder zuerst einen höheren Turm bauen?",
-        Some(Abschnitt::Dach) => "Als Nächstes decken wir das Dach. Der Pfarrer predigt schon mit Hut.",
+        _ if b.stufe == 3 => "Decken wir erst das Dach oder bauen wir gleich den hohen Turm?",
+        Some(Abschnitt::Dach) => "Wollen wir das Dach decken? Der Pfarrer muss schon mit dem Hut auf dem Kopf predigen.",
         Some(Abschnitt::Turm) => "Nun können wir den Kirchturm bauen. Soll ich anfangen?",
-        Some(Abschnitt::Glocken) => "Jetzt fehlen noch die Glocken. Sollen wir sie aufhängen?",
+        Some(Abschnitt::Glocken) => "Nur die Glocken fehlen uns noch. Sollen wir sie aufhängen?",
         _ => "",
     }
 }

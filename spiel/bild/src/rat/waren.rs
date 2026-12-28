@@ -61,7 +61,7 @@ pub(super) fn neue_ader(welt: &Welt, w: Ware) -> Option<Rat> {
         .enumerate()
         .filter(|(_, a)| a.menge > 0 && a.was == w && welt.land.gebiete[welt.land.gebiet(a.ort)].eigen)
         .min_by(|a, b| regeln::abstand(a.1.ort, leer.ort).total_cmp(&regeln::abstand(b.1.ort, leer.ort)))?;
-    let text = heute(welt, &["Der Stollen ist leer, ich zeig Euch gleich die nächste Ader.", "Schaut Euch die nächste Ader an, hier gibt’s nichts mehr zu holen."]);
+    let text = heute(welt, &["Hier gibt’s nichts mehr zu holen, ich zeig Euch die nächste Ader.", "Schaut Euch die nächste Ader an, hier gibt’s nichts mehr zu holen."]);
     // A hut has to stand near it first.
     let art = if huette_bei(welt, a.ort) { Art::Stollen } else { Art::Berghuette };
     Some(Rat { text, warum: warenbild(w), was: hausbild(art), art: None, tu: Wunsch::Wahl(Wahl::Ader(i)), eilt: false })
@@ -76,9 +76,9 @@ pub fn abhilfe(welt: &Welt, w: Ware, tief: u8) -> Option<Rat> {
             &heute(
                 welt,
                 &[
-                    "{n}: Klickt auf den freien Platz, damit hier jemand mit der Arbeit anfangen kann.",
-                    "Könnt Ihr {bei} jemanden einteilen? Klickt dazu auf den freien Platz.",
-                    "Wenn Ihr {bei} jemanden einteilt, kann die Arbeit dort weitergehen.",
+                    "Klickt bei „{n}“ auf den freien Platz, damit dort jemand die Arbeit aufnimmt.",
+                    "Klickt {bei} auf den freien Platz und teilt jemanden ein.",
+                    "Teilt Ihr {bei} jemanden ein, geht dort die Arbeit weiter.",
                 ],
             ),
             b.art,
@@ -91,8 +91,8 @@ pub fn abhilfe(welt: &Welt, w: Ware, tief: u8) -> Option<Rat> {
                 welt,
                 &[
                     "Wollt Ihr {den} nach der Pause wieder in Betrieb nehmen?",
-                    "Nehmt {den} wieder in Betrieb, wenn die Pause lang genug war.",
-                    "Lasst die Leute {bei} wieder arbeiten, wenn wir ihre Waren brauchen.",
+                    "Nehmt {den} wieder in Betrieb, dann geht die Arbeit weiter.",
+                    "Sollen die Leute {bei} wieder an die Arbeit gehen?",
                 ],
             ),
             b.art,
@@ -162,8 +162,8 @@ pub(super) fn essen_her(welt: &Welt) -> Option<Rat> {
                 .into_iter()
                 .find(|&(a, je)| welt.eingefuehrt(a) && zahl(a) > 0 && zahl(a) * je < ganz && hat_platz(welt, a) && welt.bauten.iter().all(|b| b.art != a || b.fertig()))?
                 .0;
-            let wer = if a == Art::Fischer { "Baut einen weiteren Fischer" } else { "Legt einen weiteren Acker an" };
-            Some(Rat { text: format!("{wer}, sonst kriegen wir unsere {ganz} Familien kaum satt."), ..neubau(a, false) })
+            let wer = if a == Art::Fischer { "Baut noch einen Fischer" } else { "Legt einen weiteren Acker an" };
+            Some(Rat { text: format!("{wer}, sonst bekommen wir unsere {ganz} Familien kaum satt."), ..neubau(a, false) })
         })
         .or_else(|| kloster(welt))
         .or_else(|| fuhre(welt, Ware::Kohl))
@@ -183,7 +183,7 @@ pub(super) fn mehr_holz(welt: &Welt) -> Option<Rat> {
     let text = heute(
         welt,
         &[
-            "Baut noch einen Holzfäller, wir brauchen etwa {k} Stämme und haben {f} Leute frei.",
+            "Baut noch einen Holzfäller. Uns fehlen rund {k} Stämme, und {f} Leute hätten wir frei.",
             "Mit einem weiteren Holzfäller hätten wir die rund {k} Stämme für die Baustellen schneller beisammen.",
         ],
     )
@@ -215,15 +215,15 @@ pub(super) fn stau(welt: &Welt) -> Option<Rat> {
         if let Some(r) = schritt(welt, Karrenschuppen) {
             return rat(
                 &[
-                    "{Der} ist voll und das Lager rund {m} Meter weit weg, baut uns bitte einen Karrenschuppen.",
-                    "{n}: Könnt Ihr den Leuten einen Karrenschuppen für den langen Weg zum Lager bauen?",
+                    "{Der} ist voll, und bis zum Lager sind’s rund {m} Meter. Baut uns einen Karrenschuppen.",
+                    "Von „{n}“ bis zum Lager ist’s ein weiter Weg. Baut Ihr uns einen Karrenschuppen?",
                 ],
                 r,
             );
         }
         if let Some(k) = schuppen.iter().find(|k| k.fertig() && welt.lage(k.id) == Lage::KeineHand) {
             return rat(
-                &["{Der} ist voll, teilt bitte jemanden im Karrenschuppen ein."],
+                &["{Der} ist voll. Teilt bitte jemanden im Karrenschuppen ein."],
                 Rat { was: ("lage", "keinehand".into()), art: None, tu: Wunsch::Wahl(Wahl::Bau(k.id)), ..neubau(Karrenschuppen, false) },
             );
         }
@@ -232,7 +232,7 @@ pub(super) fn stau(welt: &Welt) -> Option<Rat> {
     if schuppen.iter().any(|b| !b.fertig()) || welt.bauten.iter().any(|b| b.art == Lager && !b.fertig()) || !welt.eingefuehrt(Lager) || !hat_platz(welt, Lager) {
         return None;
     }
-    rat(&["{Der} ist voll, könnt Ihr in der Nähe ein Lager bauen?", "{Bei} ist alles voll, baut doch in der Nähe ein Lager."], neubau(Lager, false))
+    rat(&["{Der} ist voll. Baut Ihr uns ein Lager gleich in der Nähe?", "{Bei} ist alles voll. Wie wär’s mit einem Lager gleich nebenan?"], neubau(Lager, false))
 }
 /// What saves the most firewood in this very village, if anything does.
 fn ofenrat(welt: &Welt) -> Option<&'static str> {
@@ -253,18 +253,16 @@ pub(super) fn winterholz(welt: &Welt) -> Option<Rat> {
     let rat = |text: &str, was: Zeichen, tu: Wunsch| Some(Rat { text: text.into(), warum: warenbild(Ware::Brennholz), was, art: None, tu, eilt: false });
     match welt.vorsorge()? {
         Hand(b) => rat("Schickt jemanden zum Holzfäller, da ist eine Axt frei.", ("lage", "keinehand".into()), Wunsch::Wahl(Wahl::Bau(b))),
-        Weiter(b) => rat("Lasst den Holzfäller nach der Pause bitte wieder Holz hacken.", ("lage", "arbeitet".into()), Wunsch::Tu(Befehl::Betrieb(b, Betrieb::Bedarf))),
-        Wald(b) => rat(
-            "Zeigt dem Holzfäller bitte ein neues Stück Wald, damit wir wieder Holz bekommen.",
-            ("lage", "keinbaum".into()),
-            Wunsch::Tu(Befehl::Revier(b, welt.anderer_wald(b)?)),
-        ),
-        Zuerst(b) => rat("Lasst die Leute zuerst die Hütte für die Holzernte fertigbauen.", hausbild(welt.bau(b)?.art), Wunsch::Tu(Befehl::Zuerst(b))),
+        Weiter(b) => rat("Lasst den Holzfäller bitte wieder an die Arbeit gehen.", ("lage", "arbeitet".into()), Wunsch::Tu(Befehl::Betrieb(b, Betrieb::Bedarf))),
+        Wald(b) => {
+            rat("Weist dem Holzfäller ein neues Stück Wald zu, damit wir wieder Holz bekommen.", ("lage", "keinbaum".into()), Wunsch::Tu(Befehl::Revier(b, welt.anderer_wald(b)?)))
+        }
+        Zuerst(b) => rat("Lasst zuerst die Hütte fertigbauen, damit wir Holz schlagen können.", hausbild(welt.bau(b)?.art), Wunsch::Tu(Befehl::Zuerst(b))),
         // In deep winter no hut helps any more, but there may be something the lord can order tonight.
         _ if let Some(text) = ofenrat(welt) => rat(text, ("grund", "warm".into()), Wunsch::Blatt(Some(Blatt::Winter))),
         Huette if !hat_platz(welt, Art::Holzfaeller) => {
             Some(Rat { text: texte::kein_anbau(Art::Holzfaeller, Art::Forsthuette), warum: warenbild(Ware::Brennholz), ..neubau(Art::Forsthuette, false) })
         }
-        Huette => Some(Rat { text: "Baut noch einen Holzfäller, wir brauchen Brennholz.".into(), ..neubau(Art::Holzfaeller, false) }),
+        Huette => Some(Rat { text: "Baut noch einen Holzfäller, uns fehlt Brennholz für die Öfen.".into(), ..neubau(Art::Holzfaeller, false) }),
     }
 }

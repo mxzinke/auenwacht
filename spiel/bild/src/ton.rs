@@ -132,6 +132,8 @@ pub struct Ton {
     pub musik_laut: f32,
     los: u32,
     naechster_ruf: f32,
+    /// What sounded just now, and how long nothing like it may.
+    eben: Vec<(&'static str, f32)>,
     naechstes_eis: f32,
     /// Seconds until each of the bells strikes again.
     laeuten: [f32; 2],
@@ -220,6 +222,11 @@ pub(crate) fn pulte() {
         s.set_bus_volume_db(i, db(l * l));
     }
 }
+/// Seconds between two sounds of one kind while time runs faster.
+fn ruhe(was: &str, tempo: f32) -> f32 {
+    let schlag = if was == "glocke" { 0.9 } else { 0.24 };
+    schlag * (0.5 + 0.35 * tempo)
+}
 impl Ton {
     pub fn neu(eltern: &mut Gd<Node3D>) -> Self {
         let [laut, musik_laut, stimmen_laut] = lautstaerken();
@@ -287,6 +294,7 @@ impl Ton {
             musik_laut,
             los: 7,
             naechster_ruf: 5.,
+            eben: vec![],
             naechstes_eis: 9.,
             laeuten: [0.; 2],
             sturm: (0, 0.),
@@ -436,7 +444,18 @@ impl Ton {
         }
         self.schnee = wetter.schnee;
         self.hoere(welt, haeuser, kamera, dt);
+        self.eben.retain_mut(|(_, noch)| {
+            *noch -= dt;
+            *noch > 0.
+        });
         for s in schlaege {
+            // While the hours run faster everybody works faster, too: of all the blows alike only one now and then is heard, or it rattles.
+            if tempo > 1. {
+                if self.eben.iter().any(|(was, _)| *was == s.was) {
+                    continue;
+                }
+                self.eben.push((s.was, ruhe(s.was, tempo)));
+            }
             if s.was == "glocke" {
                 // Cast bronze has one pitch.
                 self.ton_bei("bell", s.ort, 1., 1.);

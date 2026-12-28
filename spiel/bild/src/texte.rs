@@ -45,9 +45,9 @@ pub fn ende(welt: &regeln::Welt) -> String {
             2..=4 => (und(&kinder), "wohnen"),
             n => (format!("Alle {n} Kinder"), "wohnen"),
         };
-        return format!("{wer} {wohnt} jetzt bei der Tante. In {} lebt niemand mehr.", welt.ortsname());
+        return format!("{wer} {wohnt} nun bei der Tante. In {} lebt niemand mehr.", welt.ortsname());
     }
-    format!("Jetzt lebt niemand mehr in {}.", welt.ortsname())
+    format!("In {} lebt niemand mehr.", welt.ortsname())
 }
 /// When the next family arrives, as short as a label.
 pub fn ankunft(welt: &Welt) -> String {
@@ -231,20 +231,23 @@ pub fn jahresspruch(j: &regeln::jahr::Seite) -> (&'static str, &'static str) {
     let aus = |miene, x: &[&'static str]| (miene, x[j.jahr as usize % x.len()]);
     match () {
         _ if tot >= 5 => aus("still", &["In diesem Jahr sind viele Menschen aus unserem Dorf gestorben.", "Wir haben dieses Jahr viele Menschen verloren."]),
-        _ if j.fehde.is_some_and(|f| f.1) => aus("froh", &["Zum Glück haben wir die Fehde gewonnen.", "Wir haben die Fehde für uns entschieden."]),
-        _ if j.fehde.is_some() => aus("ernst", &["Leider haben wir die Fehde verloren.", "Die Fehde ist für uns verloren gegangen."]),
+        _ if j.fehde.is_some_and(|f| f.1) => aus("froh", &["Zum Glück haben wir die Fehde gewonnen.", "Wir haben die Fehde gewonnen, Herrschaft."]),
+        _ if j.fehde.is_some() => aus("ernst", &["Leider haben wir die Fehde verloren.", "Die Fehde haben wir verloren, Herrschaft."]),
         _ if j.streng => aus("besorgt", &["So kalt wie in diesem Winter war mir schon lange nicht mehr.", "Wir haben einen harten Winter hinter uns."]),
-        _ if rest < -80 => aus("besorgt", &["In diesem Jahr haben wir mehr ausgegeben als eingenommen.", "Unterm Strich haben wir dieses Jahr draufgezahlt."]),
+        _ if rest < -80 => {
+            aus("besorgt", &["In diesem Jahr haben wir mehr ausgegeben als eingenommen.", "Dieses Jahr sind mehr Taler aus der Truhe gewandert, als hineingekommen sind."])
+        }
         _ if neu >= 4 => aus(
             "froh",
             &[
                 "So viele Kinder sind dieses Jahr zur Welt gekommen, dass ich kaum mit dem Eintragen nachkam.",
-                "Für die Kinder, die dieses Jahr geboren wurden, brauchten wir mindestens vier neue Wiegen.",
+                "Für all die Kinder, die heuer zur Welt kamen, brauchten wir wenigstens vier neue Wiegen.",
             ],
         ),
-        _ if j.gebaut.len() >= 12 => {
-            aus("froh", &["Bei all den neuen Häusern hätt ich mich im eigenen Dorf beinahe verlaufen.", "Mindestens zwölf Bauten haben wir dieses Jahr fertigbekommen!"])
-        }
+        _ if j.gebaut.len() >= 12 => aus(
+            "froh",
+            &["Bei all den neuen Häusern hätt ich mich im eigenen Dorf beinahe verlaufen.", "Ein Dutzend Bauten haben wir dieses Jahr vollendet, wenn nicht noch mehr!"],
+        ),
         _ => aus(
             "vogt",
             &[

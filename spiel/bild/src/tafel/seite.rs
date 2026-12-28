@@ -127,7 +127,7 @@ impl Tafel {
         }
         // He introduces himself in the morning, not after supper.
         if faden.art == Some(Art::Forsthuette) && welt.stunde() > 10. {
-            faden.text = faden.text.replace("Guten Morgen, Herrschaft! Ich bin Wendelin, der Vogt.", "Da ist sie ja wieder, die Herrschaft!");
+            faden.text = faden.text.replace("Gott zum Gruß, Herrschaft! Ich bin Wendelin, Euer Vogt.", "Da ist sie ja wieder, die Herrschaft!");
         }
         let sagt = spruch.map(|s| match s {
             Spruch::Rat | Spruch::Neu(_) => faden.text.as_str(),

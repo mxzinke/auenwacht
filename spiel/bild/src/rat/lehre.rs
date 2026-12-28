@@ -42,17 +42,17 @@ fn beobachtet(welt: &Welt, l: Lehre) -> String {
         Lehre::Haus => "Die Bretter auf dem Karren reichen just für ein Haus. Da hätt’s eine Familie heut Nacht schön warm.".into(),
         Lehre::Vergabe => match (name(0), name(1)) {
             (Some(a), Some(b)) => format!("{a} und {b} haben mich beide schon nach dem neuen Haus gefragt. Aber so viele Bretter gibt es nicht …"),
-            _ => "Zwei Familien haben schon nach dem neuen Haus gefragt. Es reicht aber nur für eine.".into(),
+            _ => "Zwei Familien haben mich nach dem neuen Haus gefragt. Dabei ist nur Platz für eine.".into(),
         },
         Lehre::Dach => match name(0) {
-            Some(n) => format!("{n} wartet noch am Feuer und schaut zu Euch herüber. Es geht um ein eigenes Dach."),
+            Some(n) => format!("{n} wartet noch am Feuer auf Euch und hätt so gern ein eigenes Dach überm Kopf."),
             None => "Am Feuer sitzt jemand und schaut immerzu zu Euch herüber. Hat der einen Dachschaden?".into(),
         },
         Lehre::Burgplatz => "Der schönste Fleck im ganzen Tal liegt gleich hinter dem Lager. Dort könnt einmal Eure Burg stehen.".into(),
         Lehre::Dieb => "Am Karren raschelt es, und von den Unsern ist es keiner.".into(),
         Lehre::Stein => "Holz haben wir, doch für die Burg fehlt uns der Stein. Schaut, am Hang drüben schaut der blanke Fels heraus.".into(),
         Lehre::Zweites if gibt(Art::Uferhaus) => "Am Ufer springen die Fische, dass es eine Freude ist. Nur fangen tut sie keiner.".into(),
-        Lehre::Zweites => "Der Boden vor dem Lager ist gut. Dort könnte ein Hof stehen.".into(),
+        Lehre::Zweites => "Seht nur die gute Erde vorm Lager! Da wär der rechte Platz für einen Bauernhof.".into(),
         Lehre::Saat => "Der Hof steht, doch ringsum wächst nur Gras. Noch steht der Mond gut zum Säen.".into(),
         Lehre::Tausch => "Der fremde Händler steht noch immer bei uns am Feuer. Nur zum Wärmen ist der gewiss nicht gekommen.".into(),
         Lehre::Turm => "Vom neuen Turm sieht man weit übers Tal. Fern hinter den Hügeln steigt Rauch auf. Schauen wir es uns doch mal von Nahem an.".into(),
@@ -71,7 +71,7 @@ pub(super) fn burg(welt: &Welt) -> Option<Rat> {
     }
     let preis = Art::Burg.plan().preis;
     preis.iter().all(|&(w, n)| 2 * welt.bestand(w) >= n as u32).then(|| Rat {
-        text: heute(welt, &["Der Stein reicht für den Anfang. Jetzt bauen wir die Burg!", "Zeit für eine Burg, Herrschaft. In mein Zelt regnet es."]),
+        text: heute(welt, &["Der Stein reicht für den Anfang. Wollen wir den Grundstein zur Burg legen?", "Bauen wir endlich die Burg, Herrschaft? Mir regnet’s ins Zelt."]),
         warum: ("rang", schluessel(regeln::wunsch::Rang::Dorf.name())),
         was: hausbild(Art::Burg),
         art: None,

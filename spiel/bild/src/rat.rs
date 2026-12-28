@@ -101,10 +101,7 @@ fn im_weg(welt: &Welt) -> Option<Rat> {
     let text = if geht(b) {
         heute(welt, &["Da machen die Leute schon Platz für die Kirche.", "{Der} wird abgerissen, damit die Kirche hier Platz hat."])
     } else {
-        heute(
-            welt,
-            &["Wenn Ihr hier die Kirche bauen wollt, müsst Ihr erst {den} abreißen.", "{Der} steht der Kirche im Weg. Schaut Euch bitte an, was wir dafür abreißen müssten."],
-        )
+        heute(welt, &["Wollt Ihr hier die Kirche bauen, müsst Ihr erst {den} abreißen.", "{Der} steht der Kirche im Weg. Schaut erst nach, was wir dafür abreißen müssten."])
     };
     let was = if geht(b) { hausbild(Art::Stadtkirche) } else { ("knopf", "abriss".into()) };
     Some(Rat { text: texte::haus(&text, b.art), warum: hausbild(Art::Stadtkirche), was, art: None, tu: Wunsch::Wahl(Wahl::Bau(b.id)), eilt: false })
@@ -168,8 +165,10 @@ pub fn rat(welt: &Welt) -> Rat {
             && !r.eilt
         {
             if let Some(g) = geld(welt) {
-                let text =
-                    heute(welt, &["Für {den} brauchen wir mehr Land, das kostet mindestens {p} Taler.", "{Der} braucht mehr Platz, neues Land kostet uns mindestens {p} Taler."]);
+                let text = heute(
+                    welt,
+                    &["Für {den} müssen wir Land dazukaufen, und das kostet mindestens {p} Taler.", "{Der} braucht mehr Platz, und unter {p} Talern bekommen wir kein Land."],
+                );
                 let text = texte::haus(&text, a).replace("{p}", &preis.to_string());
                 return Rat { text: dazu(&text, &g), warum: ("knopf", "karte".into()), ..g };
             }
@@ -184,7 +183,7 @@ pub fn rat(welt: &Welt) -> Rat {
             heute(
                 welt,
                 &[
-                    "{n}: Zum Bauen brauchen wir mehr Platz. Schaut doch auf der Karte nach, was Land kostet.",
+                    "Für den Bau „{n}“ fehlt uns der Platz. Schaut auf der Karte nach, was das Land kostet.",
                     "Für {den} haben wir keinen Platz mehr. Schaut doch mal auf der Karte, was neues Land kosten würde.",
                     "{Der} passt hier nirgends mehr hin. Schaut auf der Karte nach, wo wir noch Land bekommen könnten.",
                 ],
@@ -211,7 +210,10 @@ pub fn nachts(welt: &Welt) -> bool {
 /// Nobody builds in the dark, but one can choose a place.
 fn am_abend(welt: &Welt, r: Rat) -> Rat {
     if r.art.is_some() {
-        let text = heute(welt, &["Ihr könnt den Bauplatz schon nachts wählen.", "Auch nachts könnt Ihr den Bauplatz festlegen.", "Den Bauplatz könnt Ihr auch nachts aussuchen."]);
+        let text = heute(
+            welt,
+            &["Den Bauplatz könnt Ihr Euch auch nachts schon aussuchen.", "Auch nachts könnt Ihr uns den Bauplatz zeigen.", "Den Bauplatz könnt Ihr auch nachts aussuchen."],
+        );
         return Rat { text: dazu(&text, &r), ..r };
     }
     r

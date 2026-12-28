@@ -11,38 +11,34 @@ pub fn handgriff(welt: &Welt, h: &Handgriff) -> (String, &'static str) {
         Griff::Zuerst(b) => {
             let t = match h.weil {
                 Weil::Dach => sagt(&[
-                    "Könnten wir nicht erst {den} fertig bauen? Ich würd so gern mal wieder unter einem richtigen Dach schlafen.",
-                    "Darf {der} zuerst fertig werden? Bei uns im Zelt pfeift nachts der Wind durch.",
+                    "Könnten wir nicht erst {den} fertig bauen? Ich würd so gern wieder unter einem richtigen Dach schlafen.",
+                    "Könnte {der} nicht zuerst fertig werden? Bei uns pfeift der Wind nachts durchs Zelt.",
                 ]),
                 Weil::Hunger => sagt(&[
                     "Sollen wir nicht erst {den} fertig bauen? Viel zu essen haben wir nicht mehr.",
-                    "Lasst uns doch erst {den} fertig machen, damit bald wieder mehr auf den Tisch kommt.",
+                    "Lasst uns erst {den} fertig bauen, damit bald wieder mehr auf den Tisch kommt.",
                 ]),
-                Weil::Kalt => sagt(&[
-                    "Sollen wir nicht erst {den} fertig bauen? Unser Brennholz reicht nicht mehr lange.",
-                    "Lasst uns doch erst {den} fertig machen, sonst sitzen wir bald im Kalten.",
-                ]),
+                Weil::Kalt => {
+                    sagt(&["Sollen wir nicht erst {den} fertig bauen? Unser Brennholz reicht nicht mehr lange.", "Bauen wir erst {den} fertig, sonst sitzen wir bald im Kalten."])
+                }
                 Weil::Baustoff(w) => sagt(&[
-                    "Wollen wir nicht erst {den} fertig bauen? Dann müssen wir überall sonst nicht mehr so lang auf „{w}“ warten.",
-                    "Ohne „{w}“ kommen wir auf keiner Baustelle weiter. Darf {der} zuerst fertig werden?",
+                    "Wollen wir nicht erst {den} fertig bauen? Dann kommen wir für die andern Bauten schneller an „{w}“.",
+                    "Ohne „{w}“ kommen wir kaum weiter. Darf {der} den Anfang machen?",
                 ])
                 .replace("{w}", w.name()),
                 _ => sagt(&[
-                    "Hier fehlt nur noch ganz wenig, dann steht {der}. Sollen wir das schnell noch fertig machen?",
+                    "Es fehlt nicht mehr viel, dann steht {der}. Dürfen wir das hier noch zu Ende bringen?",
                     "Dürfen wir erst {den} fertig bauen? Wir haben’s hier doch fast geschafft.",
                 ]),
             };
             (haus(&t, art(b)), "Das zuerst")
         }
         Griff::Hilf(_) if h.weil == Weil::Kalt => (
-            sagt(&[
-                "Bei uns ist das Brennholz alle. Könnt Ihr jemanden mit ein paar Scheiten vorbeischicken?",
-                "Uns ist daheim so kalt. Kann uns jemand ein bisschen Holz bringen?",
-            ]),
+            sagt(&["Wir haben kein einziges Scheit mehr. Schickt Ihr uns jemanden mit ein wenig Brennholz?", "Uns ist daheim so kalt. Kann uns jemand ein paar Scheite bringen?"]),
             "Holz bringen",
         ),
         Griff::Hilf(_) => (
-            sagt(&["Bei uns ist der Topf leer. Könnt Ihr jemanden mit etwas Essen vorbeischicken?", "Wir haben heute nichts mehr zu essen daheim. Kann uns jemand etwas bringen?"]),
+            sagt(&["Bei uns ist der Topf leer. Könnt Ihr jemanden mit etwas Essen vorbeischicken?", "Bei uns gibt’s heute nichts mehr zu essen. Kann uns jemand etwas bringen?"]),
             "Essen bringen",
         ),
         Griff::Umsetzen(_, b) => {
@@ -53,7 +49,7 @@ pub fn handgriff(welt: &Welt, h: &Handgriff) -> (String, &'static str) {
                 ]),
                 Weil::Kalt => sagt(&["Das Brennholz geht zur Neige. Soll ich {bei} mithelfen?", "Darf ich {bei} mit anpacken, bevor uns daheim das Holz ausgeht?"]),
                 _ => sagt(&[
-                    "Ich hab grad gar nichts zu tun. Darf ich {bei} anfangen? Da fehlt doch noch jemand.",
+                    "Darf ich {bei} anfangen? Dort fehlt noch jemand, und ich hab die Hände frei.",
                     "Könnt Ihr mich {bei} brauchen? Vom Herumstehen tun mir schon die Füße weh.",
                 ]),
             };
@@ -68,10 +64,10 @@ pub fn handgriff_rat(welt: &Welt, h: &Handgriff) -> String {
     match h.griff {
         Griff::Zuerst(b) => {
             let t = match h.weil {
-                Weil::Dach => "Lasst die Leute {den} zuerst bauen, dann muss keiner mehr im Zelt schlafen.",
-                Weil::Hunger => "Lasst die Leute {den} zuerst fertig bauen, das Essen wird knapp.",
-                Weil::Kalt => "Lasst die Leute {den} zuerst fertig bauen, uns geht das Brennholz aus.",
-                Weil::Baustoff(w) => return haus(&"Lasst die Leute {den} zuerst bauen, überall fehlt „{w}“.".replace("{w}", w.name()), art(b)),
+                Weil::Dach => "Lasst die Leute zuerst {den} fertig bauen, dann hat wieder eine Familie ein Dach überm Kopf.",
+                Weil::Hunger => "Das Essen wird uns knapp. Dürfen die Leute erst {den} fertig bauen?",
+                Weil::Kalt => "Unser Brennholz geht zur Neige. Wollen wir nicht erst {den} fertig bauen?",
+                Weil::Baustoff(w) => return haus(&"Uns fehlt’s beim Bauen an „{w}“. Wäre es Euch recht, wenn wir {den} zuerst fertig bauen?".replace("{w}", w.name()), art(b)),
                 _ => "{Der} ist fast fertig. Sollen die Leute das zuerst zu Ende bringen?",
             };
             haus(t, art(b))
@@ -80,7 +76,7 @@ pub fn handgriff_rat(welt: &Welt, h: &Handgriff) -> String {
             let was = if h.weil == Weil::Kalt { "Holz" } else { "etwas zu essen" };
             format!("Familie {} braucht {was}. Sollen wir jemanden hinschicken?", welt.haushalt(f).map_or("", |h| h.name.as_str()))
         }
-        Griff::Umsetzen(_, b) => haus("{Bei} fehlt jemand, und {wer} hat gerade nichts zu tun. Soll {wer} dort anfangen?", art(b)).replace("{wer}", name),
+        Griff::Umsetzen(_, b) => haus("{Bei} fehlt uns eine Hand. {wer} wär frei. Soll {wer} dort anfangen?", art(b)).replace("{wer}", name),
     }
 }
 

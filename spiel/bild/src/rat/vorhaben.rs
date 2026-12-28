@@ -19,24 +19,24 @@ pub(super) fn bittsteller(welt: &Welt, b: &regeln::wunsch::Bitte) -> String {
         &[
             "{n} bittet noch einmal um {was}. Was darf ich denn diesmal ausrichten?",
             "{n} wartet schon eine ganze Weile {wo} und möchte Euch noch einmal um {was} bitten.",
-            "{n} ist wieder {wo}, weil es noch immer um {was} geht. Habt Ihr kurz Zeit?",
+            "{n} ist wieder {wo}. Es geht noch immer um {was}. Habt Ihr einen Augenblick?",
             "{n} fragt noch mal nach, ob Ihr {was} zusagt. Was soll ich ausrichten?",
-            "{n} bittet wieder um {was}. Könnt Ihr Euch die Bitte noch einmal anhören?",
+            "{n} bittet wieder um {was}. Habt Ihr ein offenes Ohr dafür?",
         ]
     } else {
         &[
             "{n} wartet {wo} und möchte Euch um {was} bitten. Habt Ihr einen Augenblick Zeit?",
-            "{n} hat sich extra fein gemacht, um Euch um {was} zu bitten.",
+            "{n} hat sich eigens fein gemacht, um Euch um {was} zu bitten.",
             "{n} wartet {wo} und bittet um {was}. Soll ich Euch hinführen?",
             "Hättet Ihr kurz Zeit für {n}? Es geht um {was}.",
-            "{Wo} hofft {n} auf ein gutes Wort von Euch, es geht um {was}.",
-            "{n} möchte lieber selbst mit Euch über {was} sprechen. Darf ich Euch die Bitte zeigen?",
+            "{Wo} hofft {n} auf ein gutes Wort von Euch. Es geht um {was}.",
+            "{n} möchte Euch selbst um {was} bitten. Wollt Ihr Euch das anhören?",
             "Ich hab {n} versprochen, Euch gleich zu fragen, ob Ihr die Bitte um {was} erfüllen könnt.",
-            "Hört Euch doch mal an, warum {n} so viel an der Bitte um {was} liegt.",
-            "{n} bittet um {was} und würde gern wissen, wie Ihr Euch entscheidet.",
+            "Hört Euch an, weshalb {n} Euch um {was} bittet.",
+            "{n} bittet um {was}. Was meint Ihr, können wir das zusagen?",
             "{n} wartet {wo} und bittet um {was}. Was soll ich denn ausrichten?",
             "Ehe ich’s wieder vergesse, {n} wollte Euch um {was} bitten.",
-            "{n} wartet {wo} auf Eure Antwort, ob Ihr die Bitte um {was} erfüllen könnt.",
+            "{n} wartet {wo}. Was darf ich auf die Bitte um {was} antworten?",
         ]
     };
     let wo = if welt.lagerplatz() { "am Feuer" } else { "am Tor" };
@@ -59,7 +59,7 @@ pub(super) fn hauptstrasse(welt: &Welt, sowieso: bool) -> Option<Rat> {
                 &[
                     "Legt die Hauptstraße vom Burgtor über den Markt bis zum Lager an.",
                     "Ich würd die Hauptstraße vom Tor über den Markt bis zum Lager führen.",
-                    "Könnt Ihr den Weg vom Tor über den Markt bis zum Lager zur Hauptstraße machen?",
+                    "Macht doch den Weg vom Tor über den Markt bis zum Lager zur Hauptstraße.",
                 ],
             ),
         )
@@ -94,7 +94,7 @@ pub(super) fn haelt_auf(welt: &Welt) -> Option<Rat> {
     if fehlt == 0 {
         return Some(r);
     }
-    let grund = format!("Für „{}“ brauchen wir noch Stein für die Hauptstraße.", rang.name());
+    let grund = format!("Zum Rang „{}“ fehlt uns noch Stein für die Hauptstraße.", rang.name());
     let her = abhilfe(welt, Ware::Stein, 2);
     if her.is_none()
         && let Some(f) = fuhre(welt, Ware::Stein)
@@ -150,7 +150,7 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
         let text = heute(
             welt,
             &[
-                "Sucht der Stadtkirche einen schönen Platz aus, den Grundstein gibt’s für {n} Taler.",
+                "Sucht uns einen schönen Platz für die Stadtkirche aus. Der Grundstein kostet {n} Taler.",
                 "Lotrecht würde für {n} Taler den Grundstein zur Stadtkirche legen. Wo soll sie denn stehen?",
             ],
         )
@@ -162,20 +162,14 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
     if let Some(preis) = welt.kirchenangebot().iter().map(|a| a.1).min() {
         let reich = welt.taler >= preis;
         let text = if reich {
-            heute(
-                welt,
-                &[
-                    "Lotrecht möchte wissen, wie er weiterbauen soll. Entscheidet das bitte an der Stadtkirche.",
-                    "Könnt Ihr Lotrecht an der Stadtkirche sagen, wie er weiterbauen soll?",
-                ],
-            )
-            .to_string()
+            heute(welt, &["Lotrecht wartet an der Stadtkirche auf Euren Bescheid. Wie soll er weiterbauen?", "Sagt Ihr Lotrecht an der Stadtkirche, wie er weiterbauen soll?"])
+                .to_string()
         } else {
             heute(
                 welt,
                 &[
-                    "Lotrecht braucht {n} Taler zum Weiterbauen. Wollen wir mal schauen, was gerade in die Truhe kommt?",
-                    "An der Kirche ginge es weiter, wenn wir {n} Taler hätten. Habt Ihr eine Idee, wo wir den Rest noch herbekommen?",
+                    "Lotrecht braucht {n} Taler zum Weiterbauen. Sehen wir nach, was in die Truhe kommt?",
+                    "Mit {n} Talern kämen wir an der Kirche weiter. Wisst Ihr, wo wir den Rest hernehmen sollen?",
                 ],
             )
             .replace("{n}", &preis.to_string())
@@ -191,7 +185,7 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
     }
     let Lage::WartetBau(w) = welt.lage(b.id) else { return None };
     let r = abhilfe(welt, w, 2).filter(|_| welt.baustoff_fehlt(b))?;
-    Some(Rat { text: dazu(&format!("Auf der Kirchenbaustelle fehlt uns {}.", w.name()), &r), ..r })
+    Some(Rat { text: dazu(&format!("Für den Bau der Kirche brauchen wir noch {}.", w.name()), &r), ..r })
 }
 /// The word given to a lord, and what still stands between us and it.
 pub(super) fn auftrag(welt: &Welt) -> Option<Rat> {
@@ -208,16 +202,16 @@ pub(super) fn auftrag(welt: &Welt) -> Option<Rat> {
         Ziel::Waren(..) => None,
         Ziel::Fest if welt.fest <= 0. && !welt.fest_steht_an() => {
             if welt.bestand(Ware::Wein) > 0 {
-                return r(format!("{h} erwartet {wann} ein Fest. Der Wein ist schon da, wollen wir gleich eins ansetzen?"), ("knopf", "fest".into()), Wunsch::Tu(Befehl::Fest));
+                return r(format!("{h} erwartet {wann} ein Fest. Der Wein ist schon da. Wollen wir die Leute einladen?"), ("knopf", "fest".into()), Wunsch::Tu(Befehl::Fest));
             }
             abhilfe(welt, Ware::Wein, 0).map(|x| Rat { text: dazu(&format!("{h} will ein Fest, und wir haben keinen Wein."), &x), warum: ("grund", "wort".into()), ..x })
         }
         Ziel::Fest => None,
         Ziel::Lager(_) => {
-            r(format!("Für {h} soll das Räuberlager {wann} geräumt sein. Schickt die Wache über die Karte hin."), ("knopf", "wache".into()), Wunsch::Blatt(Some(Blatt::Karte)))
+            r(format!("{h} will das Räuberlager {wann} geräumt sehen. Schickt die Wache über die Karte dorthin."), ("knopf", "wache".into()), Wunsch::Blatt(Some(Blatt::Karte)))
         }
         Ziel::Burg(_) if !welt.bauten.iter().any(|b| b.art.burgteil()) => {
-            r(format!("{h} will {wann} eine größere Burg sehen. Lasst die Steinmetze ran."), hausbild(Art::Burg), Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)))
+            r(format!("{h} will {wann} eine größere Burg sehen. Lasst die Steinmetze ans Werk gehen."), hausbild(Art::Burg), Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)))
         }
         Ziel::Burg(_) => None,
     }
