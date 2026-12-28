@@ -60,7 +60,8 @@ pub use brauhaus::schaum;
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
 pub use brunnen::{
-    ACHSE, ARM, BURG as BURGBRUNNEN, DORF as DORFBRUNNEN, HAUS as BRUNNENHAUS, MARKT as MARKTBRUNNEN, Masse as Brunnenmasse, ROHR, TROMMEL, seil as brunnenseil, winde,
+    ACHSE, ARM, BURG as BURGBRUNNEN, DORF as DORFBRUNNEN, HAUS as BRUNNENHAUS, LOCH as WASSERLOCH, MARKT as MARKTBRUNNEN, Masse as Brunnenmasse, ROHR, TROMMEL,
+    seil as brunnenseil, winde,
 };
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};

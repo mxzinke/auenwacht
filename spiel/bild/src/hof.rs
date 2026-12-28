@@ -422,6 +422,7 @@ impl Hoefe {
             let v: Vec<Stueck> = welt.hof_soll(b);
             drop(p);
             let mut h = std::hash::DefaultHasher::new();
+            b.zeltlager.hash(&mut h);
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
             let reste = haeuser.alle.get(&b.id).filter(|_| b.fertig()).map_or(vec![], |h| spuren(welt, b, h, um));
@@ -438,7 +439,7 @@ impl Hoefe {
             // Where two lengths of fence meet stands one post, not two.
             let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
-                let z = zier(s.was);
+                let z = if b.zeltlager && s.was == Zeug::Brunnen { Zier::Wasserloch } else { zier(s.was) };
                 // Long things follow the slope.
                 let m = s.was.mass();
                 let (si, co) = s.dreh.sin_cos();

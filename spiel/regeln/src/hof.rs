@@ -370,7 +370,7 @@ impl Welt {
             }
             Burg => {
                 v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: crate::brunnen::DREH });
-                // An old well is why they stopped here. Everything else comes with the castle.
+                // Water is why they stopped here; in the camp it is only a hole with logs round it, see `wasserloch`. Everything else comes with the castle.
                 if b.zeltlager {
                     return v;
                 }
