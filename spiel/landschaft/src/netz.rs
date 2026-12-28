@@ -61,6 +61,15 @@ impl Netz {
     pub fn viereck(&mut self, a: i32, b: i32, c: i32, d: i32) {
         self.kanten.extend([a, b, c, a, c, d]);
     }
+    pub fn punkte(&self) -> usize {
+        self.orte.len()
+    }
+    /// All from this point on is one bough: it goes with the leaves in the wind, and when the axe takes it off it falls in one piece.
+    /// `los`: its number, 0 to 1, `hoch`: where it grows from the trunk.
+    pub fn ein_ast(&mut self, punkt: usize, los: f32, hoch: f32) {
+        self.deckung_ab(punkt, 0.71);
+        self.ecken[punkt..].fill(Vector2::new(10. + los, hoch));
+    }
     pub fn deckung_ab(&mut self, punkt: usize, a: f32) {
         self.farben.iter_mut().skip(punkt).for_each(|f| f.a = a);
     }

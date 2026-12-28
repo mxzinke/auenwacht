@@ -89,8 +89,8 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
     let tief = ballen.iter().map(|(p, r)| p.y - r.y).fold(f32::MAX, f32::min);
     let ab = n.kanten();
     for (i, (p, r)) in ballen.iter().enumerate() {
-        let o = Vector3::new(z.zwischen(-0.3, 0.3), -0.1, z.zwischen(-0.3, 0.3)) * *r;
-        busch(n, art + i % 2 * usize::from(art == feld::LAUB), *p + o, Vector3::UP, r.x * 2.1, z.zwischen(-0.6, 0.6), dunkler(ton, 0.34));
+        let o = Vector3::new(z.zwischen(-0.3, 0.3), 0.06, z.zwischen(-0.3, 0.3)) * *r;
+        busch(n, art + i % 2 * usize::from(art == feld::LAUB), *p + o, Vector3::UP, r.x * 1.95, z.zwischen(-0.6, 0.6), dunkler(ton, 0.46));
     }
     let innen = n.kanten();
     let mut k = 0;
@@ -175,8 +175,13 @@ pub fn ast(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, s: f32, e: usize, c
 }
 /// A bough in one piece: the rings stand across the bend, so nothing gapes where it turns.
 pub fn rohr(n: &mut Netz, weg: &[(Vector3, f32)], e: usize, c: Color) {
+    rohr_bunt(n, weg, e, |_| c);
+}
+/// The same with a colour for every ring.
+fn rohr_bunt(n: &mut Netz, weg: &[(Vector3, f32)], e: usize, farbe: impl Fn(usize) -> Color) {
     let richtung = |i: usize| (weg[(i + 1).min(weg.len() - 1)].0 - weg[i.saturating_sub(1)].0).normalized();
-    let achse = richtung(0);
+    // From end to end, so that a bent one and a straight one between the same two points begin with the same corner (`wandel`).
+    let achse = (weg[weg.len() - 1].0 - weg[0].0).normalized();
     let mut x = achse.cross(if achse.x.abs() < 0.8 { Vector3::RIGHT } else { Vector3::UP }).normalized();
     let mut lang = 0.;
     for (i, &(p, r)) in weg.iter().enumerate() {
@@ -188,7 +193,7 @@ pub fn rohr(n: &mut Netz, weg: &[(Vector3, f32)], e: usize, c: Color) {
             let a = j as f32 / e as f32;
             let (u, v) = (a * TAU).sin_cos();
             let d = x * u + z * v;
-            let k = n.punkt(p + d * r, d, c, Vector2::new(-1. - a, lang * 0.43));
+            let k = n.punkt(p + d * r, d, farbe(i), Vector2::new(-1. - a, lang * 0.43));
             if i > 0 && j > 0 {
                 let u = k - e as i32 - 1;
                 n.viereck(u - 1, u, k, k - 1);
@@ -370,7 +375,9 @@ pub fn wurzelfuss(n: &mut Netz, r: f32, nah: usize, holz: Color, tief: f32, saat
                 let hell = hell * (1. - 0.34 * (1. - teil) * (1. - (p.y / (SCHNITT * 1.6)).clamp(0., 1.)));
                 // Moss on one side, thickest where it stays wet.
                 let moos = ((ecken[i].0 - dreh).cos() * 0.8 + 0.1).clamp(0., 1.) * (1. - p.y / (oben * 0.9)).clamp(0., 1.) * (0.45 + 0.3 * teil);
-                let ton = |a: f32, b: f32| (a + (b - a) * moos) * hell;
+                // An old birch has a black and furrowed foot, white it is only further up.
+                let borke = if holz.r > 1. { 0.10 + 0.90 * smooth(0.0, 0.85, p.y - 0.14 * teil) } else { hell };
+                let ton = |a: f32, b: f32| (a + (b - a) * moos) * if holz.r > 1. { borke } else { hell };
                 let c = Color::from_rgba(ton(holz.r, 0.17), ton(holz.g, 0.25), ton(holz.b, 0.055), if von == 0 && !stumpf { 0.8 } else { holz.a });
                 let aussen = Vector3::new(p.x, 0., p.z).length();
                 let q = n.punkt(p, normal, c, Vector2::new(-1. - j as f32 / m as f32, (p.y - (aussen - r * 1.2).max(0.)) * 0.43));
@@ -386,10 +393,12 @@ pub fn wurzelfuss(n: &mut Netz, r: f32, nah: usize, holz: Color, tief: f32, saat
         let auf = if stumpf { Vector3::UP } else { Vector3::DOWN };
         let mitte = Vector3::UP * SCHNITT;
         let frisch = Color::from_rgb(0.70, 0.46, 0.22);
+        // The rings are drawn for a trunk as thick as that of the stump.
+        let ringe = 0.29 / r;
         let k = n.punkt(mitte, auf, frisch, Vector2::new(-4., 0.));
         for j in 0..=m {
             let p = reihen[grenze][j % m];
-            let q = n.punkt(p, auf, frisch, Vector2::new(-4. + p.x, p.z));
+            let q = n.punkt(p, auf, frisch, Vector2::new(-4. + p.x * ringe, p.z * ringe));
             if j > 0 {
                 if stumpf { n.dreieck(k, q, q - 1) } else { n.dreieck(k, q - 1, q) }
             }
@@ -412,12 +421,30 @@ pub fn staerke(art: usize, variante: usize, hoch: f32) -> (Vector3, f32) {
     let f = neigung(&mut wuerfel(art, variante), art) * ((hoch - oben) / 2.).clamp(0., 1.);
     (f + Vector3::UP * hoch, r * (1.27 - 0.21 * (hoch / oben).min(1.)))
 }
-/// A whole trunk: its foot, and above it one smooth line through the given points.
-fn stamm(n: &mut Netz, r: f32, zug: &[(Vector3, f32)], nah: usize, holz: Color, tief: f32, saat: usize) {
-    let (winkel, oben) = wurzelfuss(n, r, nah, holz, tief, saat, false);
+/// The line the middle of a trunk follows from its foot on, for `bogen`.
+fn linie(r: f32, zug: &[(Vector3, f32)]) -> Vec<(Vector3, f32)> {
+    let oben = SCHNITT + 2.4 * r;
     // It leaves the foot upright and only then leans, else it breaks off sideways at breast height.
     let mut p = vec![(Vector3::new(zug[0].0.x, 2. * oben - zug[0].0.y, zug[0].0.z), r * 1.06), (Vector3::UP * oben, r * 1.06)];
     p.extend(zug);
+    p
+}
+/// Where that line passes this height, and half the thickness there: boughs begin inside the trunk and not beside it.
+fn auf_linie(p: &[(Vector3, f32)], y: f32) -> (Vector3, f32) {
+    let mut unten = (Vector3::ZERO, p[1].1);
+    for (o, r) in (8..=(p.len() - 2) * 8).map(|k| bogen(p, k / 8, (k % 8) as f32 / 8.)) {
+        if o.y >= y {
+            let t = (y - unten.0.y) / (o.y - unten.0.y).max(0.001);
+            return (unten.0.lerp(o, t), unten.1 + (r - unten.1) * t);
+        }
+        unten = (o, r);
+    }
+    unten
+}
+/// A whole trunk: its foot, and above it one smooth line through the given points.
+fn stamm(n: &mut Netz, r: f32, zug: &[(Vector3, f32)], nah: usize, holz: Color, tief: f32, saat: usize) {
+    let (winkel, _) = wurzelfuss(n, r, nah, holz, tief, saat, false);
+    let p = linie(r, zug);
     let fein = [4, 2, 1][nah.min(2)];
     let mut weg: Vec<(Vector3, f32)> = (1..p.len() - 1).flat_map(|i| (0..fein).map(move |k| (i, k as f32 / fein as f32))).map(|(i, t)| bogen(&p, i, t)).collect();
     weg.push(p[p.len() - 1]);
@@ -482,7 +509,7 @@ fn astspitze(n: &mut Netz, von: Vector3, bis: Vector3, r: f32, holz: Color) {
 
 /// The bare boughs, 0 from close by and 1 from further off, held as those of `haltung` are: what those lack is drawn in to where it grows from.
 #[allow(clippy::too_many_arguments)]
-fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vector3, mass: Vector3, z: &mut Zufall, holz: Color) {
+fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, stamm: &[(Vector3, f32)], mass: Vector3, z: &mut Zufall, holz: Color) {
     let (b, h, r) = (mass.x, mass.y, mass.z);
     let y = Vector3::UP;
     let knorrig = art == 1;
@@ -492,55 +519,81 @@ fn winterkrone(n: &mut Netz, art: usize, stufe: usize, haltung: usize, fuss: Vec
     let klein = (h / 7.).min(1.);
     // Keep the main forks in place as the camera recedes.
     let mut zweig = Zufall(91237);
-    let spitz = |n: &mut Netz, von: Vector3, bis: Vector3, dick: f32, ende: f32| {
-        if stufe == 0 {
-            ast(n, von, bis, dick, ende, 3, holz);
-        } else {
-            astspitze(n, von, bis, dick + 0.72 * ende, holz);
-        }
-    };
+    // A bough has the bark of the trunk where it leaves it and darkens towards its thin end, on a birch from white to brown.
+    let duenn = if hang { Color::from_rgb(0.34, 0.25, 0.21) } else { dunkler(holz, 0.62) };
+    let borke = |t: f32| holz.lerp(duenn, t as f64);
+    // From close by it bends, from further off it is drawn from point to point.
+    let glatt = haltung == 0;
+    // What throws the shadow has only the boughs, and thinner ones, so that they do not darken each other.
+    let nur_holz = stufe == 2;
+    let (r, stufe) = if nur_holz { (r * 0.7, 1) } else { (r, stufe) };
     for j in 0..[15, 12][stufe] {
         let da = if j < [15, 12][haltung] { 1. } else { 0.001 };
         let f = ((j * 7) % 15) as f32 / 14.;
         let a = j as f32 * 2.4 + z.zwischen(-0.21, 0.21);
         let d = radial(a);
         let q = d.cross(y);
-        let start = y * h * (0.255 + f * 0.57) + fuss * (1. - f * 0.82);
+        let ab = n.punkte();
+        let (start, dicke) = auf_linie(stamm, h * (0.255 + f * 0.57));
         let weite = b * z.zwischen(0.63, 0.88) * (1. - f.powi(3) * 0.78);
         let oben = if knorrig { 0.142 } else { 0.215 };
         let ziel = start + d * weite + y * h * z.zwischen(oben * 0.62, oben);
         let knick = start.lerp(ziel, 0.49) + q * z.zwischen(-0.37, 0.37) + y * z.zwischen(-0.42, 0.27);
-        let dick = r * (0.325 - 0.19 * f) * da;
+        let dick = (r * (0.325 - 0.19 * f)).min(dicke * 0.8) * da;
         let arm = knick.lerp(ziel, 0.56) + q * if knorrig { 0.32 } else { 0.12 };
         let [ziel, knick, arm] = [ziel, knick, arm].map(|p| start.lerp(p, da));
         if stufe == 0 {
-            rohr(n, &[(start, dick), (knick, dick * 0.65), (arm, dick * 0.43), (ziel, 0.018)], 5, holz);
+            // How far along, and how thick: with a collar at the trunk, or evenly as from further off.
+            let ringe = [(0., 1.55, 1.), (0.16, 1.06, 0.89), (0.33, 0.80, 0.77), (0.5, 0.64, 0.65), (0.75, 0.42, 0.33), (1., 0., 0.)];
+            let zug = [(start, 0.), (knick, 0.), (arm, 0.), (ziel, 0.)];
+            let weg = ringe.map(|(t, rund, eckig)| {
+                let p = match (glatt, t < 0.5) {
+                    (true, true) => bogen(&zug, 0, t * 2.).0,
+                    (true, false) => bogen(&zug, 1 + (t >= 0.75) as usize, (t * 4.).fract() + (t >= 1.) as i32 as f32).0,
+                    (false, true) => start.lerp(knick, t * 2.),
+                    (false, false) => knick.lerp(ziel, t * 2. - 1.),
+                };
+                (p, dick * if glatt { rund } else { eckig } + if glatt { 0.027 } else { 0.018 } * da * (t * 2. - 1.).max(0.))
+            });
+            rohr_bunt(n, &weg, 5, |i| borke(ringe[i].0));
         } else {
-            rohr(n, &[(start, dick), (knick, dick * 0.65), (ziel, 0.018)], 3, holz);
+            rohr_bunt(n, &[(start, dick), (knick, dick * 0.65), (ziel, 0.018 * da)], 3, |i| borke(i as f32 * 0.5));
         }
         let laenge = [1.73, 2.1][haltung] * klein * z.zwischen(0.82, 1.11) * da;
         let w = (d * if hang { 0.2 } else { 0.42 } + y + q * z.zwischen(-0.49, 0.49)).normalized();
-        reis(n, art, ziel, w * laenge * 0.86, (q - y * 0.24 + a.sin() * d * 0.31) * laenge, (d + y * 0.4).normalized(), licht);
+        if !nur_holz {
+            reis(n, art, ziel, w * laenge * 0.86, (q - y * 0.24 + a.sin() * d * 0.31) * laenge, (d + y * 0.4).normalized(), licht);
+        }
         for s in [-1., 1.] {
             let gabel = knick + (q * s * weite * 0.38 + d * 0.31 + y * klein * zweig.zwischen(0.31, 1.14)) * da;
-            spitz(n, knick, gabel, dick * 0.46, 0.014 * da);
+            // It leaves the bough along the bough and only then turns up to the light.
+            let mitte = knick.lerp(gabel, 0.48) + if glatt { (d * 0.22 - y * 0.13) * knick.distance_to(gabel) } else { Vector3::ZERO };
+            if stufe == 0 {
+                rohr_bunt(n, &[(knick, dick * 0.52), (mitte, dick * 0.28), (gabel, 0.014 * da)], 3, |i| borke(0.6 + i as f32 * 0.2));
+            } else {
+                astspitze(n, knick, gabel, dick * 0.46 + 0.01 * da, borke(0.8));
+            }
             let richtung = (q * s * 0.52 + y + d * 0.35).normalized();
+            if nur_holz {
+                continue;
+            }
             reis(n, art, gabel, richtung * laenge * 0.79, (d - q * s * 0.46) * laenge * 0.84, q * s + y * 0.56, licht);
             if stufe == 0 {
-                let mitte = knick.lerp(gabel, 0.48);
                 let klein = klein * if haltung == 0 { 1. } else { 0.001 };
                 let spitze = mitte + (d * 0.52 + q * s * 0.37 + y * 0.29) * klein;
-                ast(n, mitte, spitze, dick * 0.22 * klein.min(1.), 0.008 * klein.min(1.), 3, holz);
+                ast(n, mitte, spitze, dick * 0.22 * klein.min(1.), 0.008 * klein.min(1.), 3, borke(0.9));
                 reis(n, art, spitze, (y + d * 0.65) * 1.12 * klein, q * 1.35 * klein, d + y * 0.32, licht);
             }
         }
+        n.ein_ast(ab, (j as f32 * 0.618).fract(), start.y);
     }
 }
 
 /// The trees: 0 beech, 1 oak, 2 birch, 3 pine, 4 spruce, 5 a fruit tree. Steps 0 to 2 for the distance, 3 throws
-/// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills, 9 to 11 are
-/// the trees of autumn: the same leaves, but on the boughs and twigs of winter, for they will show. 12 is the fir of the feast.
+/// the shadow, 4 that of the bare tree, 5 to 7 are the bare trees themselves, 8 stands on the hills, 9 to 11 are the trees
+/// of spring and autumn: the same leaves, but on the boughs and twigs of winter, for they show. 12 is the fir of the feast.
 /// The three for the distance are one tree: at `WANDEL` each has the very shape of the next, so nobody sees them change places.
+pub const KAHL: usize = 5;
 pub const FERNE: usize = 8;
 pub const HERBST: usize = 9;
 pub const FEST: usize = 12;
@@ -583,27 +636,20 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         weg.extend(zug);
         rohr(&mut n, &weg, e, holz);
     } else {
-        stamm(&mut n, r, zug, nah, holz, if art == 2 { 0.4 } else { 0.86 }, variante * 7 + art);
+        stamm(&mut n, r, zug, nah, holz, 0.86, variante * 7 + art);
     }
-    if winter || herbst {
+    let mitte = linie(r, zug);
+    if winter || herbst || kahl {
         // Its own dice, so that autumn hangs the very leaves of summer on it.
         let krone = |haltung: usize| {
             let (mut n, mut z) = (Netz::default(), Zufall(0x51f0a9 + (variante * 1532 + art * 18) as u64));
             // The twigs among the leaves come out as those fall, see baum.gdshaderinc.
-            winterkrone(&mut n, if art == OBST { 1 } else { art }, nah.min(1), haltung, fuss, Vector3::new(b, h, r), &mut z, dunkler(holz, if art == 2 { 0.6 } else { 0.62 }));
+            winterkrone(&mut n, if art == OBST { 1 } else { art }, if kahl { 2 } else { nah.min(1) }, haltung, &mitte, Vector3::new(b, h, r), &mut z, holz);
             n
         };
         if nah == 0 { n.wandel(&krone(1), &krone(0), Stelle::Nah, false) } else { n.dazu(krone(1)) }
     }
-    if winter {
-        return n;
-    }
-    if kahl {
-        for j in 0..10 {
-            let f = j as f32 * 0.1;
-            let mitte = fuss * (1. - f) + y * h * (0.26 + f * 0.48);
-            astspitze(&mut n, mitte, mitte + radial(j as f32 * 2.4) * b * 0.75 + y * 1.6, r * 0.31, holz);
-        }
+    if winter || kahl {
         return n;
     }
     if art == 4 {
@@ -670,10 +716,10 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         return n;
     }
     let (tuch, ton, zahl) = match art {
-        0 => (feld::LAUB, Color::from_rgba(0.112, 0.176, 0.040, 0.3), 8),
-        1 => (feld::LAUB, Color::from_rgba(0.096, 0.152, 0.037, 0.3), 9),
-        2 => (feld::BIRKE, Color::from_rgba(0.150, 0.215, 0.050, 0.3), 7),
-        // The alpha tells the shader to hang apples into it.
+        // The alpha tells the shader which one it is: its colours in autumn, its blossom, apples in the last (HERBSTFARBEN in baum.gdshaderinc).
+        0 => (feld::LAUB, Color::from_rgba(0.112, 0.176, 0.040, 0.28), 8),
+        1 => (feld::LAUB, Color::from_rgba(0.096, 0.152, 0.037, 0.32), 9),
+        2 => (feld::BIRKE, Color::from_rgba(0.150, 0.215, 0.050, 0.36), 7),
         OBST => (feld::LAUB, Color::from_rgba(0.128, 0.190, 0.050, 0.2), 6),
         _ => (feld::KIEFER, Color::from_rgba(0.128, 0.205, 0.088, 0.6), 7),
     };
@@ -702,11 +748,12 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
             }
         };
         if nah < 2 && !herbst {
-            let start = fuss * (1. - f) + p * Vector3::new(0.06, 0.70, 0.06);
+            let start = auf_linie(&mitte, p.y * 0.70).0;
             let knick = start.lerp(p, 0.55) - y * 0.12;
             let ast = |k: f32| {
                 let mut n = Netz::default();
                 rohr(&mut n, &[(start, r_ast(b, f) * k), (knick, r_ast(b, f) * 0.6 * k), (p, 0.02 * k)], 4, holz);
+                n.ein_ast(0, (j as f32 * 0.618).fract(), start.y);
                 n
             };
             // From afar they are lost behind the leaves.

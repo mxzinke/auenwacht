@@ -1,6 +1,6 @@
 use crate::{
     boden::{draussen, wildnis},
-    form::{FERNE, FEST, HERBST, WANDEL, baum, laub, wurzelfuss},
+    form::{FERNE, FEST, HERBST, KAHL, WANDEL, baum, laub, wurzelfuss},
     netz::Netz,
     obst::Obst,
     stoff,
@@ -54,6 +54,8 @@ struct Gruppe {
     kasten: Aabb,
     form: usize,
     stufe: usize,
+    /// The form that throws its shadow.
+    wirft: usize,
     nummern: Vec<usize>,
 }
 
@@ -147,6 +149,23 @@ fn entastet(b: &Baum) -> f32 {
     }
     hiebe / alle
 }
+/// What a tree wears at this time of the year, to be added to its form: leaves alone, leaves on their twigs as long as one can see
+/// through them, or nothing. `eigen`, 0 to 1: some are earlier than others. The times are those of `offen` and `welk` in baum.gdshaderinc.
+fn kleid(form: usize, jahr: f32, eigen: f32) -> usize {
+    match laub(form) {
+        true if !(0.010 + eigen * 0.006..0.736 + eigen * 0.012).contains(&jahr) => KAHL,
+        true if !(0.125..0.655).contains(&jahr) => HERBST,
+        _ => 0,
+    }
+}
+/// Which form throws its shadow: the leaves only once they are half unfolded, until then it is that of the boughs.
+fn wurf(kleid: usize, jahr: f32) -> usize {
+    3 + usize::from(kleid == KAHL || kleid == HERBST && jahr < 0.055)
+}
+/// The number of a tree by the place where it stands, as the shader takes it from there: it keeps its colours when it is carried or falls.
+fn eigenart(b: &Baum) -> Variant {
+    (b.ort[0] * 0.361 + b.ort[1] * 0.713).rem_euclid(1.).to_variant()
+}
 /// For measuring other places than these: see `baeume` among the orders of a trace.
 pub static GRENZEN: std::sync::Mutex<[f32; 2]> = std::sync::Mutex::new([WANDEL[0][1], WANDEL[1][1]]);
 /// Which form a tree this far away shows, or a group whose nearest one is. There it looks just like the next.
@@ -232,12 +251,11 @@ impl Wald {
         wurzelfuss(&mut n, 0.29, 0, Color::from_rgb(0.32, 0.21, 0.13), 0.7, 5, true);
         crate::atem::atme();
         let stamm = n.fertig(&m);
-        let (stumpf, mut k) = pflanzung(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
-        // A stump hides nothing, so it need not duck.
-        k.set_instance_shader_parameter("holzlang", &1f32.to_variant());
+        let (stumpf, _) = pflanzung(eltern, &stamm, Vector3::ZERO, land.baeume.len(), false, 0.);
         let mut stumpf = stumpf;
         stumpf.set_instance_count(0);
         stumpf.set_use_colors(true);
+        stumpf.set_use_custom_data(true);
         stumpf.set_instance_count(land.baeume.len() as i32);
         let ferne = bergwald(eltern, land, &holz);
         let mut s = Self {
@@ -314,7 +332,7 @@ impl Wald {
                 schatten.set_instance_transform(j as i32, t);
             }
             crate::atem::atme();
-            self.gruppen.push(Gruppe { knoten, wurf, kasten, satz: satz_baum, schatten, kachel: (x, z), mitte, form, stufe: 2, nummern });
+            self.gruppen.push(Gruppe { knoten, wurf, kasten, satz: satz_baum, schatten, kachel: (x, z), mitte, form, stufe: 2, wirft: 3, nummern });
         }
         self.stand = stand;
         self.stumpf.set_instance_count(self.stand.len() as i32);
@@ -355,8 +373,11 @@ impl Wald {
             // The bark of the tree that stood there.
             self.stumpf.set_instance_color(
                 j,
-                [Color::WHITE, Color::WHITE, Color::from_rgb(2.6, 3.8, 5.4), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize],
+                [Color::WHITE, Color::WHITE, Color::from_rgb(4.0, 5.8, 8.6), Color::from_rgb(1.28, 1.2, 1.25), Color::from_rgb(1., 1.05, 1.2)][b.form.min(4) as usize],
             );
+            // The cut is bright for some days, then it turns grey. And the black foot of a birch.
+            let grau = b.gefaellt.map_or(1., |t| (t / (3. * regeln::TAG)).min(1.));
+            self.stumpf.set_instance_custom_data(j, Color::from_rgba(grau, f32::from(b.form == 2), 0., 0.));
             j += 1;
         }
         self.stumpf.set_visible_instance_count(j);
@@ -378,12 +399,13 @@ impl Wald {
             let Some((t, b)) = da else { continue };
             // Planted it keeps the shape it was carried in.
             let form = self.formen.entry(b.ort.map(f32::to_bits)).or_insert((b.form, b.form as usize * 3)).1;
-            let kahl = laub(form) && !(0.015..0.74).contains(&jahr);
-            let stufe = stufe(auge.distance_to(t.origin)) + if kahl { 5 } else { HERBST * usize::from(laub(form) && jahr > 0.60) };
+            let kleid = kleid(form, jahr, 0.5);
+            let stufe = stufe(auge.distance_to(t.origin)) + kleid;
             if *was != (form, stufe) {
                 *was = (form, stufe);
                 knoten[0].set_mesh(&self.holz[form][stufe]);
-                knoten[1].set_mesh(&self.holz[form][if kahl { 4 } else { 3 }]);
+                knoten[1].set_mesh(&self.holz[form][wurf(kleid, jahr)]);
+                knoten.iter_mut().for_each(|k| k.set_instance_shader_parameter("eigen", &eigenart(b)));
             }
             let (r, k) = mass(b, &self.adern);
             knoten.iter_mut().for_each(|n| n.set_transform(Transform3D::new(t.basis * Basis::from_scale(Vector3::new(r, k, r)), t.origin)));
@@ -395,24 +417,20 @@ impl Wald {
             let Some(zeit) = b.gefaellt.filter(|&t| t < 2.5 || b.arbeit > -45.) else { continue };
             let k = b.ort.map(f32::to_bits);
             let Some(&(_, form)) = self.formen.get(&k) else { continue };
-            let kahl = laub(form) && !(0.015..0.74).contains(&jahr);
-            let stufe = stufe(auge.distance_to(ort(land, b.ort)))
-                + if kahl {
-                    5
-                } else if laub(form) && jahr > 0.60 {
-                    HERBST
-                } else {
-                    0
-                };
+            let kleid = kleid(form, jahr, 0.5);
+            let stufe = stufe(auge.distance_to(ort(land, b.ort))) + kleid;
             let mut l = da.remove(&k).unwrap_or_else(|| Liegender { knoten: vec![], form, stufe: 99, zeit, ab: entastet(b) });
             if l.stufe != stufe || l.form != form {
                 (l.stufe, l.form) = (stufe, form);
                 l.knoten.drain(..).for_each(|mut k| k.queue_free());
+                // Bare it throws its own shadow, the simple form of it knows nothing of falling.
+                let kahl = wurf(kleid, jahr) == 4;
                 for (m, wurf) in [(stufe, if kahl { Wurf::ON } else { Wurf::OFF }), (3, Wurf::SHADOWS_ONLY)].into_iter().take(if kahl { 1 } else { 2 }) {
                     let mut n = MeshInstance3D::new_alloc();
                     n.set_mesh(&self.holz[form][m]);
                     n.set_cast_shadows_setting(wurf);
                     n.set_custom_aabb(Aabb::new(Vector3::new(-9., -9., -9.), Vector3::new(18., 25., 18.)));
+                    n.set_instance_shader_parameter("eigen", &eigenart(b));
                     self.grund.add_child(&n);
                     l.knoten.push(n);
                 }
@@ -451,11 +469,12 @@ impl Wald {
             self.gruppiere(land, &alle);
         }
         let auge = kamera.get_global_position();
-        let kahl = !(0.015..0.74).contains(&jahr);
+        // Out there no twigs are drawn among the leaves, so the bare boughs stay until those are half grown.
+        let kahl = !(0.055..0.742).contains(&jahr);
         if self.ferne_kahl != kahl {
             self.ferne_kahl = kahl;
             for (form, m) in &mut self.ferne {
-                m.set_mesh(&self.holz[*form][if kahl && *form < 9 { 7 } else { FERNE }]);
+                m.set_mesh(&self.holz[*form][if kahl && *form < 9 { KAHL + 2 } else { FERNE }]);
             }
         }
 
@@ -464,22 +483,14 @@ impl Wald {
         let mut wuchs = false;
         for g in &mut self.gruppen {
             let wechsel = (g.form * 5 % 9) as f32 / 8.;
-            let kahl = laub(g.form) && !(0.004 + wechsel * 0.022..0.736 + wechsel * 0.012).contains(&jahr);
-            if laub(g.form) && (5..8).contains(&g.stufe) != kahl {
-                g.schatten.set_mesh(&self.holz[g.form][if kahl { 4 } else { 3 }]);
+            let kleid = kleid(g.form, jahr, wechsel);
+            let wirft = wurf(kleid, jahr);
+            if g.wirft != wirft {
+                g.wirft = wirft;
+                g.schatten.set_mesh(&self.holz[g.form][wirft]);
             }
             let nah = auge.clamp(g.kasten.position, g.kasten.end());
-            let stufe = stufe(auge.distance_to(nah));
-            // From the first yellow leaf on the boughs behind the leaves are the real ones.
-            let herbst = laub(g.form) && !kahl && jahr > 0.60;
-            let stufe = stufe
-                + if kahl {
-                    5
-                } else if herbst {
-                    HERBST
-                } else {
-                    0
-                };
+            let stufe = stufe(auge.distance_to(nah)) + kleid;
             if g.stufe != stufe {
                 g.satz.set_mesh(&self.holz[g.form][stufe]);
                 g.stufe = stufe;

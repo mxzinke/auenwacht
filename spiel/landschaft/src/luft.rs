@@ -129,7 +129,8 @@ impl Luft {
                     let p = ort(&welt.land, b.ort) + radial(b.sturz) * z.zwischen(1.3, 6.2) * b.wuchs + radial(z.zahl() * std::f32::consts::TAU) * z.zahl();
                     let boden = ort(&welt.land, [p.x, p.z]);
                     self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.89)), boden));
-                    self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.9)), boden));
+                    // Leaves fly from it, or needles.
+                    self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::new(t - 1.9, if b.form < 3 { 1. } else { 2. }, 1.)), boden));
                     staub += 1;
                 }
             } else if neu && b.form < 3 && laub < LAUB {
