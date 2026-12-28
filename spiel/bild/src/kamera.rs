@@ -17,6 +17,12 @@ fn sicht(halb: f32) -> f32 {
 /// How quickly the eye reaches the place it is sent to, and how quickly it goes along with a hand. Per second.
 const GELASSEN: f32 = 14.;
 const FEST: f32 = 60.;
+/// To the other end of the land one travels instead of leaping, or nobody would know afterwards where he came from.
+/// At most so quickly that the eye can follow, per second like the two above.
+fn reise(ist: &Blick, soll: &Blick) -> f32 {
+    let fern = (soll.x - ist.x).hypot(soll.z - ist.z);
+    (240. + 7. * ist.weit) / fern.max(1.)
+}
 /// Metres on the ground for one of 900 parts of the picture's height, for each metre of distance: what one has taken hold of stays under the hand.
 const GRIFF: f32 = 0.00072;
 #[derive(Clone, Copy)]
@@ -285,7 +291,7 @@ impl Kamera {
         self.flug = (self.flug - dt).max(0.);
         self.gefuehrt -= dt;
         self.folgt += (if self.gefuehrt > 0. { FEST } else { GELASSEN } - self.folgt) * (1. - (-12. * dt).exp());
-        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { self.folgt } * dt).exp();
+        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { self.folgt.min(reise(&self.ist, &self.soll)) } * dt).exp();
         let m = |a: f32, b: f32| a + (b - a) * t;
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
@@ -405,5 +411,25 @@ impl Kamera {
             t += (h * 0.6).clamp(0.4, (h * 0.25).max(2.));
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// From end to end of a wide land takes a breath, in one's own village nobody waits.
+    #[test]
+    fn eine_reise_dauert_und_ein_schritt_nicht() {
+        let dauer = |fern: f32, weit: f32| {
+            let soll = Blick { x: fern, z: 0., weit, dreh: 0., neig: 0.7 };
+            let (mut ist, mut t) = (Blick { x: 0., ..soll }, 0f32);
+            while soll.x - ist.x > 2. {
+                ist.x += (soll.x - ist.x) * (1. - (-GELASSEN.min(reise(&ist, &soll)) / 60.).exp());
+                t += 1. / 60.;
+            }
+            t
+        };
+        assert!((1.2..3.).contains(&dauer(1000., 40.)), "{}", dauer(1000., 40.));
+        assert!(dauer(60., 40.) < 0.4);
     }
 }

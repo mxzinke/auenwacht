@@ -33,7 +33,9 @@ pub(super) fn landkarte(welt: &Welt) -> Gd<Texture2D> {
 }
 fn kartenstempel(welt: &Welt) -> u64 {
     stempel(|h| {
-        (welt.stunde() as i32 / 3, welt.tag()).hash(h);
+        // Paths and clearings: in a valley one sees them grow, on a wide land once a day is enough.
+        let wann = if Gegend::von(&welt.land).n > 256 { 0 } else { welt.stunde() as i32 / 3 };
+        (wann, welt.tag()).hash(h);
         welt.bauten.iter().for_each(|b| (b.id, b.art as u32, b.ort.map(f32::to_bits)).hash(h));
         welt.land.gebiete.iter().for_each(|g| g.eigen.hash(h));
     })
@@ -101,10 +103,15 @@ static KARTENSTAND: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32:
 pub(super) fn kartenstand() -> u32 {
     KARTENSTAND.load(std::sync::atomic::Ordering::Relaxed)
 }
-/// Side of the painted map in points, three for each field.
-const KARTENSEITE: i32 = regeln::land::N as i32 * 3;
+/// Points to a field: three in a valley. A wide land gets fewer: no sheet is so big that one could see more, and hanging up a new map must not
+/// cost a picture.
+fn feinheit(n: usize) -> f32 {
+    (1024. / n as f32).min(3.)
+}
 pub fn als_bild(d: &[u8]) -> Gd<Texture2D> {
-    let b = Image::create_from_data(KARTENSEITE, KARTENSEITE, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
+    // With all its smaller sizes it takes a third more than by itself.
+    let seite = (d.len() as f32 / 4. * 0.75).sqrt().round() as i32;
+    let b = Image::create_from_data(seite, seite, true, image::Format::RGBA8, &PackedByteArray::from(d)).unwrap();
     ImageTexture::create_from_image(&b).unwrap().upcast()
 }
 #[derive(Clone)]
@@ -192,7 +199,11 @@ fn daecher(w: &Welt) -> Vec<Dach> {
         .collect()
 }
 fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
-    let n = regeln::land::N;
+    let gegend = Gegend::von(l);
+    let n = gegend.n;
+    let gebiet: Vec<_> = (0..n * n).map(|i| l.gebiet(gegend.ort(i)) as u16).collect();
+    // As thin as a pen on either sheet.
+    let strich = (n / 256).max(1);
     let mut d = vec![[0u8; 3]; n * n];
     use regeln::tal::Talart::*;
     let (wiese, wasser) = match l.talart() {
@@ -202,7 +213,7 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
         _ => ([166., 178., 110.], [92., 140., 156.]),
     };
     for (i, p) in d.iter_mut().enumerate() {
-        let o = regeln::Land::ort(i);
+        let o = gegend.ort(i);
         let (y, r) = (l.y(o), l.y([o[0] + 1.5, o[1] + 1.5]));
         let licht = 1. + (y - r) * 0.28;
         let c = if l.furt(o) {
@@ -218,11 +229,12 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
         } else {
             wiese
         };
-        let g = l.gebiet(o);
-        let rand = y >= 0. && [[1., 0.], [0., 1.]].iter().any(|d| l.gebiet([o[0] + d[0], o[1] + d[1]]) != g);
+        let g = gebiet[i];
+        let daneben = [i % n + strich < n, i / n + strich < n];
+        let rand = y >= 0. && (daneben[0] && gebiet[i + strich] != g || daneben[1] && gebiet[i + strich * n] != g);
         let f = if rand {
             0.55
-        } else if l.gebiete[g].eigen {
+        } else if l.gebiete[g as usize].eigen {
             1.06
         } else {
             0.8
@@ -230,12 +242,12 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
         *p = c.map(|x: f32| (x * f).clamp(0., 255.) as u8);
     }
     // The ground is drawn soft, trees and roofs on top of it round and sharp.
-    const G: usize = 3;
-    let seite = KARTENSEITE;
+    let fein = feinheit(n);
+    let seite = (n as f32 * fein) as i32;
     let feld = |i: i32, j: i32| d[(j.clamp(0, n as i32 - 1) as usize) * n + i.clamp(0, n as i32 - 1) as usize];
     let mut weich = vec![0u8; (seite * seite * 3) as usize];
     for (k, p) in weich.chunks_exact_mut(3).enumerate() {
-        let (x, y) = (((k as i32 % seite) as f32 + 0.5) / G as f32 - 0.5, ((k as i32 / seite) as f32 + 0.5) / G as f32 - 0.5);
+        let (x, y) = (((k as i32 % seite) as f32 + 0.5) / fein - 0.5, ((k as i32 / seite) as f32 + 0.5) / fein - 0.5);
         let (i, j) = (x.floor(), y.floor());
         let (u, v) = (x - i, y - j);
         let e = [feld(i as i32, j as i32), feld(i as i32 + 1, j as i32), feld(i as i32, j as i32 + 1), feld(i as i32 + 1, j as i32 + 1)];
@@ -246,7 +258,7 @@ fn male_karte(l: &regeln::Land, haeuser: &[Dach]) -> Vec<u8> {
     }
     let mut d = weich;
     let mut punkt = |o: Ort, c: [f32; 3], r: f32| {
-        let (x, y) = ((o[0] + n as f32 / 2.) * G as f32, (o[1] + n as f32 / 2.) * G as f32);
+        let ([x, y], r) = (gegend.auf_der_karte(o).map(|v| v * seite as f32), r * fein / 3.);
         let w = r.ceil() as i32 + 1;
         for j in (y as i32 - w).max(0)..(y as i32 + w + 1).min(seite) {
             for i in (x as i32 - w).max(0)..(x as i32 + w + 1).min(seite) {

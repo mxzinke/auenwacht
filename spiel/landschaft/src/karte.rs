@@ -38,6 +38,35 @@ pub fn ueberall() -> Aabb {
     let r = BREIT.load(Ordering::Relaxed) as f32 / 2. + 14.;
     Aabb::new(Vector3::new(-r, -142., -r), Vector3::new(2. * r, 284., 2. * r))
 }
+/// How a land lies: its corner with the smallest numbers, and how many metres it goes on from there each way. Whoever draws or reads a map
+/// of all of it goes by this.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Gegend {
+    pub n: usize,
+    pub ecke: [f32; 2],
+}
+impl Gegend {
+    pub fn von(land: &Land) -> Self {
+        let n = weite(land);
+        Self { n, ecke: [-(n as f32) / 2.; 2] }
+    }
+    pub fn feld(&self, p: [f32; 2]) -> Option<usize> {
+        let [i, j] = [0, 1].map(|k| p[k] - self.ecke[k]);
+        let n = self.n as f32;
+        (i >= 0. && j >= 0. && i < n && j < n).then(|| j as usize * self.n + i as usize)
+    }
+    /// The middle of a field.
+    pub fn ort(&self, feld: usize) -> [f32; 2] {
+        [(feld % self.n) as f32 + self.ecke[0] + 0.5, (feld / self.n) as f32 + self.ecke[1] + 0.5]
+    }
+    /// Where on a map of it something lies, from 0 to 1 each way, and which place that is on the ground.
+    pub fn auf_der_karte(&self, p: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|k| (p[k] - self.ecke[k]) / self.n as f32)
+    }
+    pub fn im_land(&self, q: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|k| q[k] * self.n as f32 + self.ecke[k])
+    }
+}
 /// The field under a place, on a land of any size.
 pub fn feld(n: usize, p: [f32; 2]) -> Option<usize> {
     let [i, j] = p.map(|v| v + n as f32 / 2.);
@@ -427,6 +456,15 @@ mod proben {
             assert_eq!(feld(n, [h, 0.]), None);
             assert_eq!(mitte(n, n * n / 2 + n / 2), [0.5, 0.5]);
             assert_eq!(kachel(n, [-h + 33., -h + 1.]), Some(1));
+            for ecke in [[-h, -h], [-64., -h - 32.]] {
+                let g = Gegend { n, ecke };
+                for f in [0, n - 1, n * n / 2 + 7, n * n - 1] {
+                    assert_eq!(g.feld(g.ort(f)), Some(f));
+                    assert_eq!(g.feld(g.im_land(g.auf_der_karte(g.ort(f)))), Some(f));
+                }
+                assert_eq!(g.feld([ecke[0] - 0.1, ecke[1]]), None);
+                assert_eq!(g.im_land([0.5, 0.5]), ecke.map(|v| v + h));
+            }
             assert_eq!(kachel(n, [-h + 1., -h + 33.]), Some(n / KACHEL));
         }
     }

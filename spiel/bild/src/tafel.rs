@@ -11,6 +11,7 @@ use godot::builtin::Side;
 use godot::classes::control::{GrowDirection, LayoutPreset, MouseFilter, SizeFlags};
 use godot::classes::*;
 use godot::prelude::*;
+use landschaft::karte::Gegend;
 use regeln::bauen::{Betrieb, Lage};
 use regeln::leute::Rolle;
 use regeln::pegel::Fach;
@@ -491,6 +492,8 @@ pub struct Tafel {
     karte: Ecke,
     kampf: Ecke,
     rahmen: Option<Gd<Panel>>,
+    /// The land the little map shows.
+    gegend: Gegend,
     /// The dots of those who fight.
     streiter: Option<Gd<Control>>,
     pub platz: Gd<Control>,
@@ -665,6 +668,7 @@ impl Tafel {
             karte,
             kampf,
             rahmen: None,
+            gegend: Gegend { n: 256, ecke: [-128.; 2] },
             streiter: None,
             platz,
             platz_stempel: 0,
@@ -932,11 +936,12 @@ impl Tafel {
     /// Moves the frame on the little map with the eye.
     pub fn blick(&mut self, b: crate::kamera::Blick) {
         if let Some(r) = &mut self.rahmen {
-            let g = (b.weit * 0.95).max(14.) / 256. * KARTE;
+            let g = ((b.weit * 0.95).max(14.) / self.gegend.n as f32 * KARTE).max(9.);
+            let q = Vector2::from_array(self.gegend.auf_der_karte([b.x, b.z])) * KARTE;
             r.set_size(Vector2::new(g * 1.35, g));
             r.set_pivot_offset(Vector2::new(g * 0.675, g * 0.5));
             r.set_rotation(-b.dreh);
-            r.set_position(Vector2::new((b.x / 256. + 0.5) * KARTE - g * 0.675, (b.z / 256. + 0.5) * KARTE - g * 0.5));
+            r.set_position(q - Vector2::new(g * 0.675, g * 0.5));
         }
     }
     fn mitte(&mut self, welt: &Welt, s: Stand2, gemessen: &str) {
