@@ -551,7 +551,7 @@ impl Welt {
         }
         nah
     }
-    /// Every fence of field and garden.
+    /// Every fence of field and garden, and the parapets of the bridges.
     pub fn zaeune(&self) -> Vec<(Ort, f32, Ort)> {
         let feld = self.bauten.iter().filter(|b| b.fertig() && matches!(b.art, Acker | Weide)).flat_map(|b| b.feldzaun());
         let garten = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| matches!(s.was, Lattenzaun | Flechtzaun)).map(|s| (s.ort, s.dreh, s.was.mass()));
@@ -560,7 +560,8 @@ impl Welt {
         // From the bench behind it the nearest free field may lie on the far side of the loom.
         let webstuhl = self.bauten.iter().filter(|b| b.fertig() && b.art == Handwerkerhaus).map(|b| (b.welt(crate::stube::WEBSTUHL), b.dreh + crate::stube::WEBBLICK, [1.2, 0.16]));
         let buden = self.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da).flat_map(|a| a.bretterwaende());
-        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).collect()
+        let gelaender = self.bruecken().iter().flat_map(|b| b.gelaender());
+        feld.chain(garten).chain(bock).chain(webstuhl).chain(buden).chain(gelaender).collect()
     }
     /// Takes the fields away on which something of a yard stands.
     pub(crate) fn hofwaende(&self, w: &mut [bool]) {

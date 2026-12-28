@@ -167,7 +167,21 @@ impl Tier {
             let o = self.knoten.get_position();
             // On the step of a house it stands level.
             let stufe = self.grund.and_then(|g| g.2).is_some();
-            b.auf(|p| if stufe { o.y } else { welt.boden_hoehe(p) }, o, false);
+            // The small ones take the stepping stones.
+            let klein = self.sorte.hoch() < 0.7;
+            b.auf(
+                |p| {
+                    if stufe {
+                        o.y
+                    } else if klein {
+                        welt.tritt_hoehe(p)
+                    } else {
+                        welt.boden_hoehe(p)
+                    }
+                },
+                o,
+                false,
+            );
         }
     }
 }
@@ -421,7 +435,7 @@ impl Tiere {
             let klettert = matches!(t.sorte, Sorte::Huhn | Sorte::Hund | Sorte::Katze | Sorte::Schwein);
             // Whoever stays where it is asks now and then what it stands on, whoever walks each time.
             if t.grund.is_none_or(|g| g.0 != t.ort) || feld.reihum(t.heim * 5 + t.nr) {
-                let y = welt.land.y(t.ort) + welt.belaghoehe(t.ort);
+                let y = if t.sorte.hoch() < 0.7 { welt.tritt_hoehe(t.ort) } else { welt.boden_hoehe(t.ort) };
                 let stufe = if klettert { crate::tuer::stufe(welt, haeuser, t.ort) } else { None };
                 t.grund = Some((t.ort, y, stufe));
             }
