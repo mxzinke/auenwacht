@@ -287,6 +287,7 @@ impl Welt {
             }
             5 => {
                 self.arbeitspforte();
+                self.herrschaften_tag();
                 for id in self.bauten.iter().filter(|b| b.art == crate::Art::Bauernhof).map(|b| b.id).collect::<Vec<_>>() {
                     self.tenne_suchen(id);
                 }

@@ -130,6 +130,8 @@ pub struct Meldung {
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Was {
+    /// Of the lordship with this number and name; `u8::MAX` and none where it is about nobody but us.
+    Herrschaft(u8, String, crate::herrschaft::Kunde),
     Fertig(Art),
     Zuzug(String, u32),
     /// Out of the hall into a house of their own.
@@ -523,6 +525,9 @@ pub struct Welt {
     pub holz_bleibt: bool,
     #[serde(default)]
     pub herren: crate::herren::Herren,
+    /// The other lordships and every Rotte, ours too. Empty in saves from before there were any.
+    #[serde(default)]
+    pub herrschaften: crate::herrschaft::Herrschaften,
     #[serde(default)]
     pub(crate) abbrueche: Vec<crate::abbruch::Abbruch>,
     /// The site the player wants first.

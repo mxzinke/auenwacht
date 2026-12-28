@@ -27,6 +27,7 @@ pub mod gespann;
 pub mod grab;
 pub mod gruendung;
 pub mod herren;
+pub mod herrschaft;
 pub mod hof;
 mod jagd;
 pub mod jahr;
