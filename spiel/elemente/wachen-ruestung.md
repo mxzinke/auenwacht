@@ -50,8 +50,8 @@ Reihen: Übung `stand uebt; ohne; warte 1; beobachte Schlag 6 .33 4.2 .12 PFAD 8
 | | Antwort | Ansicht |
 |---|---|---|
 | Wetter | Stoff wird nass und dunkel. Einen Regenumhang tragen Wachen nicht | regen |
-| Wind | keiner, Rock und Fransen folgen nur dem Schritt | |
-| Jahreszeit | Im Winter liegt ein Umhang über der Rüstung, Schild und Bogen darüber. Er deckt die gelben Streifen zu | winter |
+| Wind | Rock und Umhang wehen, Kette und Stahl nicht, siehe [kleidung.md](kleidung.md) | |
+| Jahreszeit | Im Winter liegt ein Umhang über der Rüstung, Schild und Bogen darüber. Er deckt die gelben Streifen zu, dafür hat er bei Geübten einen gelben Saum | winter |
 | Uhrzeit | Nachts hat jeder seine Laterne in der Linken. Redet oder zeigt er, hängt sie am Gurt und leuchtet weiter | nacht |
 | Nachbarn | Turm, Glocke und Strohmann: [wachturm-vorposten.md](wachturm-vorposten.md). Hiebe, Pfeile, Sehne und Blut: [kampf.md](kampf.md). Bei einem Überfall hat jede Wache am Tor ihren eigenen Platz. Wachen der Herren tragen deren Farben auf demselben Rock | |
 
@@ -59,5 +59,3 @@ Reihen: Übung `stand uebt; ohne; warte 1; beobachte Schlag 6 .33 4.2 .12 PFAD 8
 - Schild, Bogen und Köcher haben keinen Riemen vor der Brust. Vorschlag: ein Band wie `streifen` schräg um den Rumpf, je einmal für Mann und Frau, in `ruestung.py`.
 - Abends geht im Stand `ring` eine Wache durch den Bach. Das tun dort alle: 88 Leute an einem Tag, weil Häuser auf beiden Seiten stehen und Brücken fehlen. Gehört zu Bach und Fluss, die Wachen haben daran keinen Anteil.
 - Schützen ohne Waffe aus der Schmiede haben trotzdem einen Bogen. `schuetze` fragt nicht nach `bewaffnet`. Es zu ändern verschiebt das Gleichgewicht im Kampf.
-- Der Umhang im Winter deckt die Streifen der Geübten zu. Vorschlag: `rang` auch auf dem Umhang, das gehört zur Kleidung.
-- An Schulter und Achsel des einfachen Rocks ist die Grenze zwischen Steppstoff und Ärmel gezackt, wie bei allen Leuten. Gehört zur Kleidung.
