@@ -398,4 +398,144 @@ pub const FAELLE: &[Wort] = &[
     ("Darf die Katze von {n} ins Lager?", "Unsere Katze würde so gern im Lager schlafen, und Mäuse fängt sie auch. Darf sie rein?", "Die klaut mir doch jedes Mal den Fisch! Gestern hat sie einen halben weggeschleppt.",
         &[("Lass die Katze rein", "Die Mäuse sind weg, und im Lager bleibt mehr übrig. {a} isst jetzt nur noch mit einer Hand über dem Teller."), ("Die Katze bleibt draußen", "Die Katze sitzt vor der Lagertür und miaut. {n} setzt sich abends manchmal dazu."), ("Ein Brett für den Fisch", "Der Fisch liegt jetzt oben auf einem Brett. Die Katze fängt Mäuse und schaut ab und zu hinauf.")],
         "Die Katze ist nachts durchs Fenster gestiegen und hat gar nicht erst gefragt."),
+    // 98
+    ("{a} gibt die Leiter nicht zurück", "Vor drei Wochen hab ich {a} unsere Leiter geliehen. Könnt Ihr mir helfen, dass ich sie endlich wiederbekomme?", "Ich brauch sie doch bloß noch, bis mein Dach dicht ist! Soll ich vielleicht fliegen?",
+        &[("Die Leiter geht zurück", "{n} hat die Leiter wieder. Bei {a} tropft es weiter, und zwar genau aufs Kopfkissen."), ("Erst wird das Dach fertig", "{a} macht erst das Dach fertig. {n} pflückt so lange nur die unteren Äpfel."), ("Baut eine zweite", "Jetzt haben beide eine Leiter, und {n} hat {a} sogar beim Dach geholfen.")],
+        "{n} hat die Leiter nachts selbst geholt. {a} saß da noch auf dem Dach."),
+    // 99
+    ("Die Ziege von {a} hat ein Hemd gefressen", "Mein gutes Hemd hing auf der Leine, und die Ziege von {a} hat es gefressen! Wer gibt mir jetzt ein neues?", "Eine Ziege weiß doch nicht, was ein gutes Hemd ist! Hättest du es nicht höher hängen können?",
+        &[("{a} näht ein neues", "{a} sitzt abends da und näht. Das neue Hemd hat einen Ärmel, der ein Stück länger ist."), ("Häng es nächstes Mal höher", "{n} hängt die Wäsche jetzt so hoch, dass man zum Abnehmen einen Schemel braucht."), ("Ich bezahle das Hemd", "{n} hat ein neues Hemd, und {a} bindet die Ziege jetzt an, wenn Wäsche draußen hängt.")],
+        "{n} trägt jetzt das halbe Hemd als Halstuch, damit {a} es auch jeden Tag sieht."),
+    // 100
+    ("Auf dem Dach von {a} nistet ein Storch", "Bei {a} baut ein Storch sein Nest! Das bringt uns allen Glück. Darf er bleiben, auch wenn {a} schimpft?", "Glück? Das Nest wiegt so viel wie ein Ochse! Wenn das Dach einbricht, sitzt der Storch bei uns am Tisch.",
+        &[("Der Storch bleibt", "Der Storch klappert jeden Morgen vom Dach. {a} schaut beim Frühstück dauernd nach oben."), ("Das Nest muss weg", "Das Nest ist weg, und das Dach von {a} hält. {n} hat dem Storch noch lange nachgeschaut."), ("Stützt das Dach ab", "Ein Balken stützt jetzt das Dach. {a} hat dem Storch inzwischen sogar einen Namen gegeben.")],
+        "Der Storch hat selbst entschieden und ist auf einen Baum umgezogen."),
+    // 101
+    ("{n} möchte einen fremden Hund behalten", "Mir ist ein Hund nachgelaufen, und er geht einfach nicht mehr weg. Darf ich ihn behalten?", "Gestern hat er meine Hühner angeschaut, als wären sie schon gebraten! Muss der wirklich bleiben?",
+        &[("Der Hund darf bleiben", "Der Hund schläft jetzt bei {n} vor der Tür. {a} zählt morgens und abends die Hühner."), ("Bring ihn wieder weg", "{n} hat den Hund weit weggebracht und ist ohne ein Wort wiedergekommen."), ("Bau ihm einen Zwinger", "Der Hund hat einen eigenen Verschlag, und {a} wirft ihm manchmal heimlich eine Rinde hin.")],
+        "Der Hund hat sich einfach zwischen die beiden Türen gelegt und ist dort eingeschlafen."),
+    // 102
+    ("{n} hätte gern das Beet von {a}", "Bei {a} scheint den ganzen Tag die Sonne, und bei mir wächst nur Moos. Könnten wir die Beete nicht tauschen?", "Ich hab die Steine da eigenhändig rausgetragen! Warum soll ich das jetzt alles hergeben?",
+        &[("Tauscht die Beete", "{n} hat jetzt das sonnige Beet. {a} hat zum Abschied noch einen Stein hineingeworfen."), ("Jeder behält sein Beet", "{a} gräbt zufrieden weiter. {n} sucht noch nach etwas, das gern im Schatten wächst."), ("Pflanzt beide Beete zusammen", "Der Kohl steht jetzt in der Sonne und der Salat im Schatten, und geerntet wird gemeinsam.")],
+        "{n} hat das Moos gegossen, bis es richtig schön aussah."),
+    // 103
+    ("Es gibt nur einen Schleifstein", "Meine Axt ist so stumpf, dass die Bäume lachen. Darf ich heute als Erstes an den Schleifstein?", "Ich steh hier schon seit dem Frühstück! Mit meinem Beil kann man höchstens noch Butter streichen.",
+        &[("Erst die Axt", "{n} hat eine scharfe Axt und gleich einen Stamm mehr gefällt. {a} hat so lange auf dem Hackklotz gesessen."), ("Erst das Beil", "{a} hackt wieder wie der Wind. {n} hat aus lauter Langeweile alle Äste sortiert."), ("Kauf einen zweiten", "Jetzt gibt es zwei Schleifsteine. Seitdem schleifen {n} und {a} um die Wette.")],
+        "Beide haben gleichzeitig geschliffen, einer links und einer rechts. Es hat furchtbar gequietscht."),
+    // 104
+    ("Seife oder Kerzen?", "Aus dem alten Fett könnte ich Seife kochen. Wär das nicht schön, wenn wir alle mal wieder gut riechen?", "Aber dann sitzen wir abends im Dunkeln! Aus demselben Fett könnt ich zwanzig Kerzen ziehen.",
+        &[("Koch Seife daraus", "Das ganze Dorf riecht nach Seife. {a} hat sich im Dunkeln am Tisch gestoßen."), ("Zieh Kerzen daraus", "Abends brennen Kerzen, und keiner muss mehr so viel Holz nachlegen. {n} rümpft in der Menge die Nase."), ("Halb und halb", "Es gibt jetzt ein bisschen Seife und ein paar Kerzen. {a} hat beides nur einmal verwechselt.")],
+        "Das Fett steht immer noch da und riecht inzwischen selbst nicht mehr gut."),
+    // 105
+    ("Ein Paar Stiefel ist übrig", "Der Händler hat ein Paar Stiefel vergessen, und mir passen sie wie angegossen. Darf ich sie behalten?", "Mir passen sie auch! Und meine Schuhe haben vorne so ein Loch, dass die Zehen rausschauen.",
+        &[("{n} bekommt sie", "{n} stapft jetzt durch jede Pfütze, die zu finden ist. {a} geht außen herum."), ("{a} bekommt sie", "{a} hat endlich trockene Füße. {n} sagt, sie hätten sowieso gedrückt."), ("Verkauft die Stiefel", "Die Stiefel haben drei Taler gebracht. {n} und {a} haben ihnen beide nachgeschaut.")],
+        "Jetzt trägt {n} den linken und {a} den rechten Stiefel."),
+    // 106
+    ("{n} möchte das Haus rot streichen", "Ich würd so gern unser Haus rot streichen, dann findet man auch im Nebel heim. Habt Ihr was dagegen?", "Ich schau von meinem Fenster den ganzen Tag drauf! Könnte es nicht wenigstens braun sein?",
+        &[("Streich es rot", "Das Haus leuchtet bis zum Waldrand. {a} hat am Fenster einen Vorhang aufgehängt."), ("Lass es, wie es ist", "Das Haus bleibt, wie es ist. {n} hat mit dem Rest der Farbe den Eimer angemalt."), ("Nur Tür und Fenster", "Tür und Fenster sind jetzt rot, und {a} hat gefragt, ob noch Farbe übrig ist.")],
+        "{n} hat hinten angefangen, wo es {a} nicht sieht."),
+    // 107
+    ("Soll es einen Ruhetag geben?", "Können wir jede Woche einen Tag ausruhen? Meine Oma hat immer gesagt, sonst werden die Hände müde und der Kopf gleich mit.", "Und wer füttert an dem Tag die Tiere? Wenn ich zwei Tage stillsitze, roste ich ein!",
+        &[("Ein Tag für alle", "Einmal in der Woche ist es jetzt so still, dass man den Bach hört. {a} geht dabei auf und ab."), ("Gearbeitet wird jeden Tag", "Alles bleibt, wie es war. {n} macht dafür beim Arbeiten sehr lange Pausen."), ("Wer mag, ruht sich aus", "{n} ruht sich aus, und {a} arbeitet. Beide finden, dass sie den besseren Tag haben.")],
+        "{n} hat sich einfach hingelegt. {a} hat drumherum gefegt."),
+    // 108
+    ("{a} hat eine Wette verloren", "{a} hat gewettet, dass ich keine zwölf Eier essen kann, und verloren! Jetzt muss {a} mir doch einen Monat lang Wasser tragen, oder?", "Es waren aber sehr kleine Eier! Einen ganzen Monat für so was, das kann doch keiner ernst meinen.",
+        &[("Gewettet ist gewettet", "{a} trägt jetzt jeden Morgen zwei Eimer zu {n} und verschüttet unterwegs erstaunlich viel."), ("Die Wette gilt nicht", "{a} hat vor Freude einen Luftsprung gemacht. {n} hat noch immer Bauchweh von den Eiern."), ("Wettet noch einmal", "Diesmal ging es um Rüben, und beide mussten aufgeben. Das halbe Dorf hat zugeschaut statt zu arbeiten.")],
+        "{a} hat drei Tage lang Wasser getragen und dann behauptet, der Monat sei um."),
+    // 109
+    ("{n} möchte abends mit allen singen", "Ich würd so gern abends mit allen zusammen singen. Dürfen wir uns dafür am Brunnen treffen?", "Direkt vor meinem Fenster? Die Hälfte von denen trifft doch nicht mal den Eimer, geschweige denn den Ton!",
+        &[("Singt am Brunnen", "Abends wird am Brunnen gesungen. {a} stopft sich Wolle in die Ohren und summt trotzdem mit."), ("Abends ist Ruhe", "Abends bleibt es still. {n} singt jetzt nur noch beim Melken, und den Kühen gefällt es."), ("{a} singt mit vor", "{a} gibt jetzt den Ton an. Es klingt noch schief, aber die beiden lachen viel dabei.")],
+        "Drei Leute haben gesungen, ein Hund hat geheult, und dann hat es geregnet."),
+    // 110
+    ("Die Kinder haben eine Hütte im Wald", "Unsere Kinder haben sich eine Hütte im Wald gebaut und wollen heute dort schlafen. Würdet Ihr das erlauben?", "Wenn die einen dürfen, wollen meine auch! Und wer sitzt dann die ganze Nacht wach? Ich!",
+        &[("Lasst sie dort schlafen", "Die Kinder haben im Wald geschlafen und Harz in den Haaren. {a} hat kein Auge zugetan."), ("Geschlafen wird daheim", "Die Kinder liegen daheim im Bett und sind beleidigt. Dafür haben die Eltern gut geschlafen."), ("{n} passt auf sie auf", "{n} hat vor der Hütte gewacht und ist am Morgen mit nassen Socken heimgekommen.")],
+        "Die Kinder sind bis kurz nach Sonnenuntergang geblieben. Dann hat eine Eule gerufen."),
+    // 111
+    ("Die Kinder wünschen sich eine Schaukel", "An dem Baum bei {a} könnte man so schön eine Schaukel aufhängen. Hättet Ihr ein Brett für uns übrig?", "Dann quietscht und kreischt es ja den ganzen Tag vor meiner Tür! Geht das nicht woanders?",
+        &[("Hängt sie dort auf", "Die Schaukel ist den ganzen Tag besetzt. {a} hat abends auch einmal kurz draufgesessen."), ("Hier keine Schaukel", "Vor dem Haus von {a} bleibt es ruhig. Die Kinder schaukeln jetzt am Gatter, bis es bricht."), ("Weiter weg, mit Bank", "Die Schaukel hängt hinten am Bach, und daneben steht eine Bank für die Eltern.")],
+        "Die Kinder haben sich ein Seil geholt. Es hat gehalten, bis alle sechs auf einmal draufsaßen."),
+    // 112
+    ("Der Bruder von {n} möchte zu Besuch kommen", "Mein Bruder würde gern ein paar Wochen bei uns bleiben. Dürfte er bei uns allen mitessen?", "Der war doch schon mal da! Der hat allein so viel gegessen wie wir alle am Sonntag.",
+        &[("Er ist willkommen", "Der Bruder ist da und erzählt beim Essen die besten Geschichten. Der Kohl wird sichtbar weniger."), ("Dafür reicht es nicht", "{n} hat dem Bruder absagen müssen und den ganzen Abend kaum geredet."), ("Wer isst, hilft auch mit", "Der Bruder hackt fleißig Holz, und sogar {a} hat ihm einen zweiten Teller hingestellt.")],
+        "Der Bruder kam, hat das Dorf gesehen und ist beim nächsten Wagen wieder mitgefahren."),
+    // 113
+    ("{n} möchte die Mutter besuchen", "Meine Mutter ist alt, und ich hab sie so lang nicht gesehen. Darf ich zwei Tage hin, wenn {a} meine Arbeit mitmacht?", "Dann mach ich ja alles doppelt! Meinen Rücken fragt wohl wieder keiner?",
+        &[("Geh deine Mutter besuchen", "{n} war daheim und hat einen Kuchen mitgebracht. {a} hat das größte Stück genommen."), ("Du wirst hier gebraucht", "{n} ist geblieben und hat der Mutter einen langen Brief diktiert."), ("{a} bekommt Lohn dafür", "{n} ist losgezogen, und {a} zählt abends zufrieden das zusätzliche Geld.")],
+        "{n} ist nachts hin und nachts zurück gelaufen und am nächsten Tag im Stehen eingeschlafen."),
+    // 114
+    ("Soll ein Horn das Dorf wecken?", "Jeden Morgen verschlafen welche. Soll ich bei Sonnenaufgang ins Horn blasen, damit alle zusammen anfangen?", "Ins Horn? Direkt neben meinem Bett? Da fall ich ja jeden Morgen vor Schreck raus!",
+        &[("Blas ins Horn", "Alle sind jetzt beim ersten Licht wach und schaffen mehr. {a} ist seitdem sehr wortkarg."), ("Lass die Leute schlafen", "Es bleibt still am Morgen. {n} putzt das Horn und hängt es wieder an die Wand."), ("Klopf lieber an die Türen", "{n} klopft jetzt morgens an jede Tür und bekommt an der dritten meistens ein Stück Brot.")],
+        "{n} hat ein einziges Mal geblasen. Danach war das Horn verschwunden."),
+    // 115
+    ("{n} wünscht sich einen Steg", "Jeden Tag spring ich hier über das Wasser, und jeden Tag werd ich nass. Könnten wir da ein paar Bretter hinlegen?", "Aber doch nicht da! Genau an der Stelle hol ich immer unser Wasser.",
+        &[("Legt die Bretter hier hin", "Jetzt kommt man trocken ans andere Ufer. {a} muss mit den Eimern ein Stück weiter."), ("Ein Sprung schadet nicht", "{n} springt weiter und wird immer besser. Trocken bleibt meistens nur ein Bein."), ("Ein Steg mit Platz für beide", "Der Steg ist breit genug zum Laufen und zum Schöpfen. Abends sitzen dort die Kinder.")],
+        "{n} hat einen Baumstamm hingerollt, und der ist noch am selben Tag weggeschwommen."),
+    // 116
+    ("Großer Topf oder Heilsalbe?", "Mit einem richtig großen Topf könnt ich für alle auf einmal kochen. Hättet Ihr drei Taler dafür?", "Kauft lieber Salbe! Die Hälfte von uns hat Blasen an den Händen, so groß wie Haselnüsse.",
+        &[("Kauft den Topf", "Der Topf ist so groß, dass ein Kind darin baden könnte. {a} pustet weiter auf die Blasen."), ("Kauft die Salbe", "Alle riechen jetzt nach Kräutern und greifen wieder fest zu. {n} kocht weiter in drei kleinen Töpfen."), ("Das Geld bleibt hier", "{n} kocht weiter in drei kleinen Töpfen, und {a} wickelt sich Lappen um die Hände.")],
+        "Es blieb alles beim Alten. Am Abend gab es Suppe in drei Runden."),
+    // 117
+    ("{a} hat heimlich gutes Holz genommen", "Unser schönstes Stück Lindenholz ist weg, und bei {a} liegen lauter Späne vor der Tür. Müsste man da nicht nachfragen?", "Es wird doch eine Wiege! Ich wollte niemanden bestehlen, es sollte bloß eine Überraschung sein.",
+        &[("Das Holz kommt zurück", "Das Holz liegt wieder im Lager, nur dass jetzt eine halbe Wiege daraus geworden ist."), ("Mach die Wiege fertig", "Die Wiege ist wunderschön geworden. {n} hat genau hingeschaut, ob noch mehr Holz fehlt."), ("Hack dafür Brennholz", "{a} hat zum Ausgleich Brennholz gehackt, und {n} durfte die Wiege als Erstes anstoßen.")],
+        "{n} hat die Sache allen erzählt. Eine Überraschung ist die Wiege jetzt nicht mehr."),
+    // 118
+    ("{a} sitzt bei der Arbeit nur herum", "Seit gestern sitzt {a} die ganze Zeit, und ich renn für zwei. Könnt Ihr mal nachsehen, was da los ist?", "Ich bin umgeknickt und kann kaum auftreten. Ich wollt nur nicht, dass es gleich alle wissen.",
+        &[("Steh auf und hilf mit", "{a} humpelt wieder mit. {n} hat jetzt doch ein schlechtes Gewissen."), ("Schon den Fuß", "{a} legt den Fuß hoch und hat ihn schon dreimal jedem gezeigt. {n} rennt weiter."), ("Tauscht die Arbeit", "{a} macht jetzt alles, was im Sitzen geht, und {n} holt und trägt. Zusammen sind sie sogar schneller.")],
+        "{n} hat sich einfach daneben gesetzt. So saßen dann zwei."),
+    // 119
+    ("Bei {a} brennt die ganze Nacht Licht", "{a} lässt nachts immer eine Laterne brennen, und die scheint mir genau ins Gesicht. Könnt Ihr was dagegen tun?", "Im Dunkeln krieg ich kein Auge zu. Da knarrt immer was, und dann denk ich an früher.",
+        &[("Nachts wird es dunkel", "{n} schläft wieder wie ein Stein. {a} sitzt lange wach und horcht."), ("Die Laterne bleibt an", "Die Laterne brennt weiter, und {n} schläft jetzt mit einem Strumpf über den Augen."), ("Ein Brett davor", "Das Brett hält das Licht auf. {n} hat {a} noch eine kleine Holzkatze zum Aufpassen geschnitzt.")],
+        "{n} hat die Laterne ausgepustet. Eine Stunde später brannten zwei."),
+    // 120
+    ("{a} erzählt, und keiner arbeitet mehr", "Wenn {a} am Brunnen von früher erzählt, bleiben alle stehen und keiner schafft mehr was. Könnt Ihr das auf den Abend verlegen?", "Aber abends schlafen sie mir doch nach drei Sätzen ein! Und das Beste kommt immer am Schluss.",
+        &[("Tagsüber wird gearbeitet", "Alle sind wieder bei der Arbeit. {a} erzählt jetzt dem Eimer, wie es damals war."), ("Lass {a} erzählen", "Heute kam die Geschichte mit dem Bären dran. Gearbeitet hat bis zum Mittag niemand."), ("Erzähl beim Arbeiten", "{a} läuft jetzt erzählend nebenher, und {n} will selbst wissen, wie es ausgeht.")],
+        "{n} hat sich beschwert, dann zugehört und am Ende am lautesten gelacht."),
+    // 121
+    ("Was kommt auf das Schild am Dorfeingang?", "Wir möchten ein Schild an den Weg stellen, damit Fremde wissen, wo sie sind. Kommt da ein Fisch drauf?", "Ein Fisch? Dann denken alle, bei uns riecht es! Eine dicke Ähre sieht doch viel freundlicher aus.",
+        &[("Malt einen Fisch", "Am Weg hängt jetzt ein Fisch. {n} hat ihm ein sehr breites Lächeln gemalt."), ("Malt eine Ähre", "Am Weg hängt jetzt eine Ähre. {n} findet, dass sie wie ein Besen aussieht."), ("Vorne Fisch, hinten Ähre", "Wer kommt, sieht den Fisch, und wer geht, sieht die Ähre. Jetzt mögen alle das Schild."), ("Wir brauchen kein Schild", "Es gibt kein Schild. Gestern hat wieder ein Fremder gefragt, ob er hier richtig ist.")],
+        "Die beiden haben einen Fisch mit Ährenschwanz an die Scheune gekratzt."),
+    // 122
+    ("{n} und {a} ziehen am selben Eimer", "Mein Kohl lässt schon die Blätter hängen! Darf ich mit dem großen Eimer zuerst die Beete gießen?", "Und ich steh hier mit der Wäsche von vier Familien. Soll ich die vielleicht trocken waschen?",
+        &[("Erst die Beete", "Der Kohl steht wieder aufrecht. Die Wäsche hängt erst am Abend, und zwar im Dunkeln."), ("Erst die Wäsche", "Alle haben saubere Hemden. {n} hat dem Kohl gut zugeredet, aber er hat trotzdem gelitten."), ("Waschwasser auf die Beete", "Erst wird gewaschen, dann mit demselben Wasser gegossen. Der Kohl war noch nie so sauber.")],
+        "Der Eimer ist beim Ziehen umgefallen, und nass waren am Ende nur die beiden."),
+    // 123
+    ("{a} macht {n} nach", "{a} läuft hinter mir her und macht mich nach, wie ich geh und wie ich red. Alle lachen! Könnt Ihr das abstellen?", "Ich mein es doch gar nicht böse. Es sieht halt so lustig aus, wenn man dabei die Schultern hochzieht!",
+        &[("{a} lässt das bleiben", "{a} macht niemanden mehr nach, und am Brunnen ist es ein bisschen langweiliger geworden."), ("Lach doch mit", "{n} hat es versucht, aber das Lachen klang gar nicht echt. Die anderen hatten ihren Spaß."), ("Jetzt macht {n} {a} nach", "{n} hat {a} so gut nachgemacht, dass am Ende beide auf dem Boden lagen vor Lachen.")],
+        "{n} geht jetzt immer erst los, wenn {a} schon weg ist."),
+    // 124
+    ("{n} hat einen Nussbaum entdeckt", "Ich hab einen Baum voller Nüsse gefunden, und {a} ist mir einfach nachgeschlichen! Gehört der nicht dem, der ihn findet?", "Seit wann gehört denn der Wald jemandem allein? Da hängen doch genug für uns alle!",
+        &[("Der Baum gehört {n}", "{n} knackt jeden Abend Nüsse und lässt die Schalen gut sichtbar vor der Tür liegen."), ("Die Nüsse sind für alle", "Das ganze Dorf war beim Nussbaum, und das Lager riecht danach. {n} zeigt nie wieder jemandem etwas."), ("Teilt sie zu zweit", "{n} und {a} haben zusammen geschüttelt und jetzt gleich viele Beulen am Kopf.")],
+        "Während die beiden noch stritten, hat ein Eichhörnchen den halben Baum leer gemacht."),
+    // 125
+    ("Am Brunnen ist eine Eisbahn", "Die Kinder haben sich am Brunnen eine Rutschbahn gemacht und sind so glücklich. Darf sie bleiben?", "Ich bin da heute früh mit zwei vollen Eimern drübergerutscht! Bis zum Lager bin ich gekommen, und zwar sitzend.",
+        &[("Die Rutschbahn bleibt", "Die Kinder rutschen, bis es dunkel wird. {a} geht zum Wasserholen jetzt mit einem Stock."), ("Streut Asche drauf", "Es rutscht niemand mehr aus. Die Kinder schauen {a} ziemlich lange böse an."), ("Rutscht hinter dem Lager", "Hinter dem Lager ist die Bahn noch länger, und {a} hat es heimlich auch ausprobiert.")],
+        "Mittags hat die Sonne darauf geschienen, und da war die Bahn eine Pfütze."),
+    // 126
+    ("{n} möchte alle an den Ofen einladen", "Manche sitzen im Winter ganz allein daheim. Darf ich sie an unseren Ofen holen, wenn Ihr mir etwas Holz dazugebt?", "Und wenn der Winter lang wird? Dann sitzen wir im März alle zusammen um einen kalten Ofen.",
+        &[("Hier ist Holz dafür", "Bei {n} saßen elf Leute um den Ofen. Einer hat geschnarcht, und keinen hat es gestört."), ("Das Holz wird noch gebraucht", "Das Holz bleibt im Lager. {n} bringt den Nachbarn abends wenigstens etwas Heißes vorbei."), ("Jeder bringt ein Scheit mit", "Jeder hat ein Scheit mitgebracht, {a} das kleinste. Es wurde trotzdem sehr warm.")],
+        "{n} hat trotzdem eingeladen. Nach zwei Stunden mussten alle ihre Mäntel wieder anziehen."),
+    // 127
+    ("{n} möchte einen Maibaum aufstellen", "Bald ist Mai! Darf ich den schönsten Stamm nehmen und mit Bändern schmücken? Dann haben wir endlich wieder etwas zum Tanzen.", "Ausgerechnet den geraden! Aus dem säg ich doch die besten Bretter im ganzen Jahr.",
+        &[("Stellt den Maibaum auf", "Der Maibaum steht, und schon am Mittag wurde darunter getanzt. {a} hat ihm traurig auf die Rinde geklopft."), ("Sägt Bretter daraus", "Es sind wunderbare Bretter geworden. {n} hat die Bänder wieder in die Truhe gelegt."), ("Nehmt einen krummen", "Der Maibaum ist krumm wie ein Haken, und genau deshalb mögen ihn alle.")],
+        "{n} hat die Bänder an einen Apfelbaum gebunden. Die Bienen waren sehr verwundert."),
+    // 128
+    ("Wer hilft der alten Nachbarin?", "Ich bring der alten Frau nebenan jeden Tag das Essen und das Holz. Könnten wir uns damit nicht alle abwechseln?", "Ich würd ja gern, aber bei mir liegt schon so viel! Reicht es nicht, wenn das einer macht?",
+        &[("Alle wechseln sich ab", "Jeden Tag geht jetzt jemand anderes hin. {a} war dran und ist erst nach drei Stunden wiedergekommen."), ("Wer Zeit hat, geht hin", "Zeit hat meistens nur {n}. Die alte Frau hebt dafür immer den besten Apfel auf."), ("Ich gebe das Holz dazu", "{n} muss kein Holz mehr schleppen, und {a} trägt am Abend das Essen hinüber.")],
+        "{n} geht weiter jeden Tag allein hin und grüßt {a} unterwegs nur noch knapp."),
+    // 129
+    ("{n} räuchert Fisch vor der Tür von {a}", "Hier zieht der Rauch am besten ab, da wird der Fisch richtig gut. Darf ich weiter vor dem Haus räuchern?", "Der Rauch zieht ab, und zwar genau in meine Stube! Sogar mein Kissen riecht schon nach Forelle.",
+        &[("Räuchere hier weiter", "Der Fisch ist köstlich und hält viel länger. Um {a} streichen jetzt den ganzen Tag die Katzen."), ("Nicht vor dem Haus", "{n} räuchert jetzt am Ufer, und der Wind macht mit dem Rauch, was er will."), ("Baut einen Räucherschrank", "Der Räucherschrank steht hinten am Waldrand, und {a} bekommt immer den ersten Fisch.")],
+        "{a} hat alle Fenster zugestopft. Jetzt riecht es drinnen nach Fisch und nach {a}."),
+    // 130
+    ("Der beste Platz auf dem Feld ist umstritten", "Darf ich hinten am Feld ein Stück für Blumen freilassen? Dann kommen die Bienen, und alles wächst besser.", "Blumen kann man nicht essen! Auf dem Stück könnten drei Reihen Kohl stehen.",
+        &[("Lass Blumen wachsen", "Hinten am Feld summt es den ganzen Tag. {a} hat sich trotzdem eine davon an den Hut gesteckt."), ("{a} entscheidet das", "{a} hat Bohnen gesät und jedem ein paar versprochen. {n} hat zwei Blumen am Rand versteckt."), ("Dort kommt Kohl hin", "Dort steht jetzt Kohl in drei geraden Reihen. Für {n} und {a} blieb kein Stück übrig.")],
+        "Auf dem Stück wachsen jetzt Brennnesseln, und die Schmetterlinge finden das wunderbar."),
+    // 131
+    ("Im Wald liegt ein verletztes Reh", "Im Wald liegt ein Reh mit einem kranken Bein. Darf ich es heimholen und pflegen, bis es wieder laufen kann?", "Und wer sammelt inzwischen das Holz? Bis das Reh wieder springt, ist es Winter!",
+        &[("Hol das Reh heim", "Das Reh liegt im Stroh und frisst {n} aus der Hand. Die Kinder stehen den ganzen Tag davor."), ("Erst kommt das Holz", "Das Holz ist gesammelt. {n} hat dem Reh wenigstens noch Wasser hingestellt."), ("Pflegt es abends zu zweit", "{n} und {a} gehen jetzt jeden Abend zusammen hin, und das Reh wartet schon auf sie.")],
+        "Das Reh ist am Morgen allein aufgestanden und davongehumpelt."),
+    // 132
+    ("{n} will im Lager alles aufschreiben", "Aus dem Lager nimmt sich jeder, was er mag. Darf ich ab heute für jeden Kohlkopf einen Strich machen?", "Dann muss ich ja Rechenschaft ablegen, wenn ich mal nachts Hunger hab! Vertraut Ihr uns denn nicht?",
+        &[("Schreib alles auf", "Die ganze Wand ist voller Striche, und es fehlt viel weniger. {a} kommt nur noch, wenn {n} weg ist."), ("Wir vertrauen uns", "Es gibt keine Striche. Alle sind stolz darauf, und einer hat sogar etwas zurückgelegt."), ("Jeder macht seinen Strich", "Jeder macht seinen Strich selbst. Der von {a} ist auffallend dünn.")],
+        "{n} hat drei Tage lang im Kopf gezählt und dann bei siebenundvierzig den Faden verloren."),
 ];

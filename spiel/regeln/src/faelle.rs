@@ -1138,6 +1138,325 @@ pub const FAELLE: &[Klage] = &[
         sonst: &[Bund(-0.05)],
         ..K
     },
+    // 98 The ladder that never came back.
+    Klage {
+        thema: Thema::Schuld,
+        wo: Wo::Drueben,
+        wege: &[
+            w(&[er(0.25), sie(-0.2), Bund(-0.1), R(Streng)]),
+            w(&[er(-0.2), sie(0.25), Bund(-0.05), R(Mild)]),
+            gibt(Bretter, 2, w(&[er(0.2), sie(0.15), Bund(0.15), R(Freigebig)])),
+        ],
+        sonst: &[Bund(-0.15)],
+        ..K
+    },
+    // 99 His goat has eaten my shirt.
+    Klage {
+        thema: Thema::Vieh,
+        wo: Wo::Drueben,
+        wenn: &[NichtWinter],
+        wege: &[w(&[er(0.3), sie(-0.25), Bund(-0.1), R(Streng)]), w(&[er(-0.25), sie(0.2), R(Mild)]), kostet(2, w(&[er(0.2), sie(0.1), Bund(0.1), R(Freigebig)]))],
+        sonst: &[Bund(-0.15)],
+        ..K
+    },
+    // 100 Storks on the roof.
+    Klage {
+        thema: Thema::Haus,
+        wo: Wo::Drueben,
+        wenn: &[Haeuser, NichtWinter],
+        wege: &[w(&[er(0.3), sie(-0.25), Alle(0.04), R(Mild)]), w(&[er(-0.3), sie(0.2), Alle(-0.04)]), gibt(Bretter, 2, w(&[er(0.2), sie(0.15), Alle(0.05), Bund(0.1)]))],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 101 A stray dog.
+    Klage {
+        thema: Thema::Vieh,
+        wo: Wo::Hier,
+        wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.05), R(Mild)]), w(&[er(-0.3), sie(0.2), R(Streng)]), gibt(Bretter, 1, w(&[er(0.2), sie(0.05), Bund(0.05), R(Gerecht)]))],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 102 They want to swap their gardens.
+    Klage {
+        thema: Thema::Grenze,
+        wo: Wo::Beet2,
+        wenn: &[NichtWinter],
+        wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.15), R(Parteiisch)]), w(&[er(-0.2), sie(0.2), R(Gerecht)]), w(&[er(0.05), sie(-0.05), Bund(0.2)])],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 103 One whetstone and two blunt axes.
+    Klage {
+        thema: Thema::Arbeit,
+        wo: Wo::Lager,
+        wege: &[
+            w(&[er(0.2), sie(-0.2), G(Stamm, 1), Bund(-0.05)]),
+            w(&[er(-0.2), sie(0.2), G(Brennholz, 2), Bund(-0.05)]),
+            kostet(2, w(&[er(0.15), sie(0.15), Bund(0.05), R(Freigebig)])),
+        ],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 104 Soap or candles?
+    Klage {
+        thema: Thema::Arbeit,
+        wo: Wo::Burg,
+        wege: &[w(&[er(0.25), sie(-0.15), Alle(0.03), Bund(-0.05)]), w(&[er(-0.15), sie(0.25), G(Brennholz, 2), Bund(-0.05)]), w(&[er(-0.05), sie(-0.05), Bund(0.1), R(Gerecht)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 105 A pair of boots that fits both.
+    Klage {
+        thema: Thema::Handel,
+        wo: Wo::Burg,
+        wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.1)]), w(&[er(-0.2), sie(0.3), Bund(-0.1)]), w(&[er(-0.1), sie(-0.1), T(3), Alle(0.02), R(Geizig)])],
+        sonst: &[Bund(-0.15)],
+        ..K
+    },
+    // 106 A red house.
+    Klage {
+        thema: Thema::Haus,
+        wo: Wo::Tuer,
+        wenn: &[Haeuser],
+        wege: &[w(&[er(0.3), sie(-0.2), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), kostet(1, w(&[er(0.1), sie(0.1), Bund(0.1)]))],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 107 A quiet day every week.
+    Klage {
+        thema: Thema::Glaube,
+        wo: Wo::Burg,
+        wege: &[w(&[er(0.25), sie(-0.15), Alle(0.05), G(Stamm, -2), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.05), Alle(0.02), Bund(0.05)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 108 The lost bet.
+    Klage {
+        thema: Thema::Ehre,
+        wo: Wo::Brunnen,
+        wege: &[w(&[er(0.2), sie(-0.25), Bund(-0.1), R(Gerecht)]), w(&[er(-0.2), sie(0.3), R(Mild)]), w(&[er(0.05), sie(0.05), Alle(-0.03), Bund(0.2)])],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 109 An evening choir.
+    Klage {
+        thema: Thema::Fest,
+        wo: Wo::Brunnen,
+        wenn: &[Uhr(12., 22.4)],
+        wege: &[w(&[er(0.25), sie(-0.15), Alle(0.05)]), w(&[er(-0.25), sie(0.2), Alle(-0.03), R(Streng)]), w(&[er(0.1), sie(0.05), Alle(-0.02), Bund(0.15)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 110 May the children sleep in the wood?
+    Klage {
+        thema: Thema::Kinder,
+        wo: Wo::Hier,
+        wenn: &[Kind, NichtWinter],
+        wege: &[w(&[er(-0.05), sie(-0.2), Alle(0.05), R(Mild)]), w(&[er(0.1), sie(0.15), Alle(-0.05), R(Streng)]), w(&[er(-0.1), sie(0.1), Alle(0.04), Bund(0.15)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 111 A swing for the children.
+    Klage {
+        thema: Thema::Kinder,
+        wo: Wo::Drueben,
+        wenn: &[Kind],
+        wege: &[gibt(Bretter, 1, w(&[er(0.25), sie(-0.2), Alle(0.05)])), w(&[er(-0.2), sie(0.2), R(Streng)]), gibt(Bretter, 2, w(&[er(0.15), sie(0.1), Alle(0.03), Bund(0.05)]))],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 112 The brother is coming to stay.
+    Klage {
+        thema: Thema::Fremde,
+        wo: Wo::Tuer,
+        wege: &[w(&[er(0.3), sie(-0.15), G(Kohl, -2), R(Freigebig)]), w(&[er(-0.3), sie(0.15), R(Streng)]), w(&[er(0.05), sie(0.05), G(Brennholz, 3), R(Gerecht)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 113 Off to see the mother.
+    Klage {
+        thema: Thema::Arbeit,
+        wo: Wo::Hier,
+        wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.05), R(Mild)]), w(&[er(-0.3), sie(0.15), R(Streng)]), kostet(2, w(&[er(0.2), sie(0.2), Bund(0.05), R(Freigebig)]))],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 114 The horn at dawn.
+    Klage {
+        thema: Thema::Laerm,
+        wo: Wo::Burg,
+        wege: &[w(&[er(0.2), sie(-0.25), G(Stamm, 2), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), w(&[er(0.05), sie(-0.05), Alle(0.03), Bund(0.05)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 115 A plank over the stream.
+    Klage {
+        thema: Thema::Wasser,
+        wo: Wo::Ufer,
+        wenn: &[NichtWinter],
+        wege: &[gibt(Bretter, 2, w(&[er(0.3), sie(-0.15), Alle(0.03)])), w(&[er(-0.2), sie(0.15), R(Geizig)]), gibt(Bretter, 3, w(&[er(0.2), sie(0.15), Alle(0.03), Bund(0.1)]))],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 116 One big pot, or salve for all?
+    Klage {
+        thema: Thema::Handel,
+        wo: Wo::Burg,
+        wenn: &[Taler(3)],
+        wege: &[kostet(3, w(&[er(0.3), sie(-0.2), Alle(0.05), Bund(-0.05)])), kostet(3, w(&[er(-0.2), sie(0.3), Alle(0.05), Bund(-0.05)])), w(&[er(-0.15), sie(-0.15), R(Geizig)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 117 Somebody is carving in secret.
+    Klage {
+        thema: Thema::Diebstahl,
+        wo: Wo::Lager,
+        wege: &[
+            w(&[er(0.25), sie(-0.3), Bund(-0.15), R(Streng)]),
+            w(&[er(-0.1), sie(0.3), G(Bretter, -1), R(Mild)]),
+            w(&[er(0.05), sie(-0.05), G(Brennholz, 2), Bund(0.1), R(Gerecht)]),
+        ],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 118 Works sitting down.
+    Klage {
+        thema: Thema::Arbeit,
+        wo: Wo::Ihm,
+        wege: &[w(&[er(0.2), sie(-0.3), G(Stamm, 1), R(Streng)]), w(&[er(-0.15), sie(0.3), R(Mild)]), w(&[er(-0.05), sie(0.1), Bund(0.15), R(Gerecht)])],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 119 A light all night long.
+    Klage {
+        thema: Thema::Laerm,
+        wo: Wo::Drueben,
+        wenn: &[Uhr(5.6, 14.)],
+        wege: &[w(&[er(0.2), sie(-0.25), R(Streng)]), w(&[er(-0.2), sie(0.25), Bund(-0.05), R(Mild)]), gibt(Bretter, 1, w(&[er(0.15), sie(0.15), Bund(0.1)]))],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 120 Stories instead of work.
+    Klage {
+        thema: Thema::Arbeit,
+        wo: Wo::Brunnen,
+        wenn: &[Uhr(7., 18.)],
+        wege: &[w(&[er(0.2), sie(-0.25), G(Stamm, 1), R(Streng)]), w(&[er(-0.2), sie(0.25), Alle(0.05), G(Stamm, -1), R(Mild)]), w(&[er(0.05), sie(0.05), Alle(0.02), Bund(0.05)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 121 What goes on the shield at the entrance?
+    Klage {
+        thema: Thema::Ehre,
+        wo: Wo::Burg,
+        wenn: &[Da(Bretter, 2)],
+        wege: &[
+            gibt(Bretter, 1, w(&[er(0.3), sie(-0.15), Bund(-0.05), R(Parteiisch)])),
+            gibt(Bretter, 1, w(&[er(-0.15), sie(0.3), Bund(-0.05), R(Parteiisch)])),
+            gibt(Bretter, 2, w(&[er(0.05), sie(0.05), Alle(0.05), Bund(0.05)])),
+            w(&[er(-0.1), sie(-0.1), R(Geizig)]),
+        ],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 122 Water for the beds, or for the wash?
+    Klage {
+        thema: Thema::Wasser,
+        wo: Wo::Brunnen,
+        wenn: &[NichtWinter],
+        wege: &[w(&[er(0.2), sie(-0.2), G(Kohl, 2), Bund(-0.05)]), w(&[er(-0.2), sie(0.25), Alle(0.03), Bund(-0.05)]), w(&[er(-0.1), sie(-0.05), Bund(0.2), R(Gerecht)])],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 123 Walks and talks like the other one.
+    Klage {
+        thema: Thema::Ehre,
+        wo: Wo::Hier,
+        wege: &[w(&[er(0.2), sie(-0.25), Bund(-0.1), R(Streng)]), w(&[er(-0.25), sie(0.15), Alle(0.04), R(Mild)]), w(&[er(0.05), sie(-0.1), Bund(0.2), R(Gerecht)])],
+        sonst: &[Bund(-0.15)],
+        ..K
+    },
+    // 124 The nut tree nobody was to know of.
+    Klage {
+        thema: Thema::Wald,
+        wo: Wo::Wald,
+        wenn: &[Jahr(2)],
+        wege: &[w(&[er(0.3), sie(-0.2), Alle(-0.03), Bund(-0.05)]), w(&[er(-0.25), sie(0.1), Alle(0.06), G(Kohl, 3), R(Gerecht)]), w(&[er(0.1), sie(0.15), Bund(0.15)])],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 125 An ice slide by the well.
+    Klage {
+        thema: Thema::Kinder,
+        wo: Wo::Brunnen,
+        wenn: &[Jahr(3), Kind],
+        wege: &[w(&[er(0.2), sie(-0.25), Alle(0.05), R(Mild)]), w(&[er(-0.2), sie(0.2), R(Streng)]), w(&[er(0.05), sie(0.1), Alle(0.02), Bund(0.05)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 126 An evening in the warm.
+    Klage {
+        thema: Thema::Wetter,
+        wo: Wo::Tuer,
+        wenn: &[Jahr(3), Da(Brennholz, 6)],
+        wege: &[gibt(Brennholz, 3, w(&[er(0.25), sie(-0.1), Alle(0.08), R(Freigebig)])), w(&[er(-0.2), sie(0.15), R(Geizig)]), w(&[er(0.05), sie(-0.1), Alle(0.04), Bund(0.1)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 127 Where shall the maypole stand?
+    Klage {
+        thema: Thema::Fest,
+        wo: Wo::Burg,
+        wenn: &[Jahr(0)],
+        wege: &[w(&[er(0.25), sie(-0.2), Alle(0.05), G(Stamm, -1)]), w(&[er(-0.2), sie(0.2), G(Bretter, 2), R(Geizig)]), w(&[er(0.05), sie(0.1), Alle(0.02), Bund(0.1)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 128 Nobody has seen to the sick one.
+    Klage {
+        thema: Thema::Schuld,
+        wo: Wo::Brunnen,
+        wege: &[w(&[er(0.2), sie(-0.2), Alle(0.04), R(Gerecht)]), w(&[er(-0.2), sie(0.15), R(Mild)]), gibt(Brennholz, 2, w(&[er(0.2), sie(0.1), Alle(0.02), R(Freigebig)]))],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 129 Fish smoked under the window.
+    Klage {
+        thema: Thema::Laerm,
+        wer: Wer::In(Fischer),
+        wo: Wo::Drueben,
+        wenn: &[Hat(Fischer)],
+        wege: &[w(&[er(0.25), sie(-0.25), G(Fisch, 2), R(Parteiisch)]), w(&[er(-0.25), sie(0.2), G(Fisch, -1), R(Streng)]), gibt(Bretter, 2, w(&[er(0.2), sie(0.1), Bund(0.1)]))],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 130 Flowers in the field.
+    Klage {
+        thema: Thema::Vieh,
+        wer: Wer::In(Bauernhof),
+        wo: Wo::Arbeit,
+        wenn: &[Hat(Bauernhof)],
+        wege: &[w(&[er(0.25), sie(-0.15), Bund(-0.05)]), w(&[er(-0.2), sie(0.25), Alle(0.03), Bund(-0.05)]), w(&[er(-0.15), sie(-0.15), G(Kohl, 3), R(Geizig)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 131 A hurt deer.
+    Klage {
+        thema: Thema::Wald,
+        wo: Wo::Wald,
+        wenn: &[NichtWinter],
+        wege: &[w(&[er(0.25), sie(-0.2), Alle(0.03), R(Mild)]), w(&[er(-0.2), sie(0.2), G(Brennholz, 4), R(Streng)]), w(&[er(0.05), sie(0.05), G(Brennholz, 1), Bund(0.05)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 132 The one who counts everything.
+    Klage {
+        thema: Thema::Schuld,
+        wo: Wo::Lager,
+        wege: &[w(&[er(0.2), sie(-0.2), G(Kohl, 2), Bund(-0.05), R(Streng)]), w(&[er(-0.2), sie(0.2), Alle(0.04), R(Mild)]), w(&[er(-0.05), sie(0.05), Bund(0.1), R(Gerecht)])],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
 ];
 
 impl Welt {
