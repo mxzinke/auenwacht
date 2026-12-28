@@ -446,7 +446,7 @@ impl Ernte {
                 let a = eigen(1.7) * TAU + i as f32 * 1.1;
                 let q = Vector3::new(b.ort[0], 0., b.ort[1]) + radial(a) * (0.75 + 0.7 * eigen(2.3 + i as f32));
                 let p = ort(land, [q.x, q.z]);
-                if p.y < 0.7 || wald(daten, [p.x, p.z]) < 0.3 || land.ist_fels([p.x, p.z]) || rinne(daten, [p.x, p.z]) {
+                if p.y < 0.7 || wald(g, daten, [p.x, p.z]) < 0.3 || land.ist_fels([p.x, p.z]) || rinne(g, daten, [p.x, p.z]) {
                     continue;
                 }
                 let [x, v] = [p.x, p.z].map(|v| ((v + n as f32 / 2.) / KACHEL).clamp(0., breit as f32 - 1.) as usize);
