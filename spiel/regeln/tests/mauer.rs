@@ -908,6 +908,25 @@ fn wehrposten_auf_mauer_tor_und_turm_und_geordnet_wieder_hinunter() {
         };
         besetze(&mut w, r, id);
         let platz = w.rotte(r).unwrap().wehr.clone();
+        let mut bruch = w.clone();
+        bruch.bau_mut(id).unwrap().wehr.as_mut().unwrap().bruch = true;
+        let mut bruch = Welt::laden(&bruch.speichern()).unwrap();
+        bruch.schritt();
+        assert!(bruch.rottenleute(bruch.rotte(r).unwrap()).all(|m| m.hoch == 0.), "{art:?}");
+        if art == Art::Eckturm {
+            let mut angriff = w.clone();
+            let o = w.bau(id).unwrap().welt([0., 22.]);
+            angriff.geschichte.ueberfaelle = 3;
+            angriff.ueberfall(o, 1);
+            let f = angriff.leute.last_mut().unwrap();
+            f.ort = o;
+            f.plan = [Tun::Tu(Haltung::Stehen, 60., regeln::leute::Wirkung::Nichts)].into();
+            let oben = &platz.as_ref().unwrap().oben;
+            assert!((0..60).any(|_| {
+                angriff.schritt();
+                angriff.pfeile.iter().any(|p| oben.iter().any(|x| p.von == x.1))
+            }));
+        }
         let mut w = Welt::laden(&w.speichern()).unwrap();
         schritte(&mut w, 3.);
         assert_eq!(w.rotte(r).unwrap().wehr, platz);

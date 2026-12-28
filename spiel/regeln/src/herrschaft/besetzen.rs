@@ -155,7 +155,14 @@ impl Welt {
                     .then_some(r.id)
             })
             .collect();
+        let mut gefallen = vec![];
         for id in weg {
+            if let Some(p) = self.rotte(id).and_then(|r| r.wehr.as_ref())
+                && !self.bau(p.bau).is_some_and(Bau::haelt)
+            {
+                // A neighbouring wall can be within reach even after the gallery has fallen.
+                gefallen.extend(p.oben.iter().filter(|&&(i, o)| self.wer(i).is_some_and(|m| abstand(m.ort, o) < 0.4)).map(|x| x.0));
+            }
             self.beauftrage(id, super::rotte::Auftrag::Zurueck);
         }
         for i in 0..self.leute.len() {
@@ -166,7 +173,7 @@ impl Welt {
             let bruch = match m.plan.front() {
                 Some(Tun::Steig(z, true)) => self.unter_fuss(*z).is_none(),
                 Some(Tun::Steig(_, false)) => false,
-                _ => m.hoch == 1. && self.unter_fuss(m.ort).is_none(),
+                _ => m.hoch == 1. && (gefallen.contains(&m.id) || self.unter_fuss(m.ort).is_none()),
             };
             if bruch {
                 let mut m = std::mem::take(&mut self.leute[i]);

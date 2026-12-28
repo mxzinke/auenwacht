@@ -857,7 +857,7 @@ impl Welt {
     }
     /// Whoever aims from the wall leans out between the points, a step before the walk.
     fn an_den_zinnen(&self, a: Ort) -> Ort {
-        let Some(b) = self.unter_fuss(a).and_then(|i| self.bau(i)).or_else(|| self.fremdes_stueck(a)).filter(|b| b.art == Mauer) else { return a };
+        let Some(b) = self.standbrett(a).or_else(|| self.fremdes_stueck(a)).filter(|b| b.art == Mauer) else { return a };
         let (s, c) = b.dreh.sin_cos();
         let x = (a[0] - b.ort[0]) * c - (a[1] - b.ort[1]) * s;
         b.welt([x, 0.1])

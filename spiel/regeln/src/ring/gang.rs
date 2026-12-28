@@ -138,20 +138,23 @@ impl Welt {
         }
         aus
     }
-    /// The piece somebody stands on.
+    /// The route connects to the wall beside a tower, but an arrow starts on the gallery itself.
     pub(crate) fn unter_fuss(&self, p: Ort) -> Option<u32> {
+        self.ganganschluss(self.standbrett(p)?)
+    }
+    pub(crate) fn standbrett(&self, p: Ort) -> Option<&Bau> {
         if let Some(b) = self.bauten.iter().find(|b| b.galerie(p)) {
-            return self.ganganschluss(b);
+            return Some(b);
         }
         // A neighbouring piece within reach cannot support somebody on the broken one.
         let auf = |b: &&Bau| b.art != Eckturm;
         self.bauten
             .iter()
             .filter(auf)
-            .filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b.id)))
+            .filter_map(|b| b.wehr.as_ref().map(|w| (zur_strecke(p, w.a, w.b).0, b)))
             .filter(|x| x.0 < 2.)
             .min_by(|a, b| a.0.total_cmp(&b.0))
-            .filter(|x| self.bau(x.1).is_some_and(Bau::gangbar))
+            .filter(|x| x.1.gangbar())
             .map(|x| x.1)
     }
     /// Off the ladder one steps onto the middle of the boards.
