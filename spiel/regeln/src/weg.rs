@@ -1026,7 +1026,7 @@ fn was_offen_ist_erreicht_man_auch() {
     welten.push(crate::Welt::gross(5003));
     for mut w in welten {
         for _ in 0..40 {
-            w.weiter();
+            w.schritt();
         }
         let hin = w.karte.von_hier(w.bauten[0].tuer());
         let zu = hin.iter().zip(&w.karte.kosten).filter(|(h, k)| **h != (**k > 0)).count();
