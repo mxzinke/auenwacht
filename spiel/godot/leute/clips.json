@@ -1263,6 +1263,26 @@
         1.0
       ]
     },
+    "mann_kauern": {
+      "dauer": 3.9,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_aufschrecken": {
       "dauer": 1.2,
       "schleife": false,
@@ -1952,6 +1972,130 @@
         0,
         0,
         1
+      ]
+    },
+    "mann_einsacken": {
+      "dauer": 7.0,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [
+        1.5,
+        2.9,
+        4.3
+      ],
+      "geraet": "sack",
+      "hand": "schulter",
+      "knochen": "mann_beute",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "mann_erschrecken_last": {
+      "dauer": 1.2,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "sack",
+      "hand": "schulter",
+      "knochen": "mann_beute",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "mann_rennen_last": {
+      "dauer": 0.74,
+      "schleife": true,
+      "tempo": 2.52,
+      "treffer": [],
+      "geraet": "sack",
+      "hand": "schulter",
+      "knochen": "mann_beute",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "mann_hochstemmen": {
+      "dauer": 1.9,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_hinlegen": {
+      "dauer": 2.4,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "mann_hochkommen": {
+      "dauer": 2.2,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
       ]
     },
     "mann_decken": {
@@ -3466,6 +3610,62 @@
         0.0,
         1.0
       ]
+    },
+    "mann_kurbeln": {
+      "dauer": 5.75,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.7,
+        1.22,
+        3.4,
+        4.0,
+        4.6
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "mann_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "eimer",
+        "knochen": "mann_ball_blau",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "mann_laeuten": {
       "dauer": 2.2,
@@ -5773,6 +5973,26 @@
         1.0
       ]
     },
+    "frau_kauern": {
+      "dauer": 3.9,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "frau_aufschrecken": {
       "dauer": 1.2,
       "schleife": false,
@@ -7750,6 +7970,62 @@
         0.0,
         1.0
       ]
+    },
+    "frau_kurbeln": {
+      "dauer": 5.75,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.7,
+        1.22,
+        3.4,
+        4.0,
+        4.6
+      ],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "eimer",
+        "knochen": "frau_ball_rot",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "eimer",
+        "knochen": "frau_ball_blau",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
     },
     "frau_laeuten": {
       "dauer": 2.2,

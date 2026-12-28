@@ -165,8 +165,24 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         Haltung::Aufstehen if welt.am_tisch(m.ort) => Haltung::Stehen,
         h => h,
     };
-    let (mut clip, mut haelt) =
-        bewegung(m, haltung, art, buch, f.folge.1, wacht, paar, welt.ist_dieb(m), oben, bank, licht, werk, welt.not_daheim(m) >= 1., f.krempe, welt.am_strick(m.id));
+    let (mut clip, mut haelt) = bewegung(
+        m,
+        haltung,
+        art,
+        buch,
+        f.folge.1,
+        wacht,
+        paar,
+        welt.ist_dieb(m),
+        welt.schultert(m).map(|(w, _, n)| (w, n)),
+        oben,
+        bank,
+        licht,
+        werk,
+        welt.not_daheim(m) >= 1.,
+        f.krempe,
+        welt.am_strick(m.id),
+    );
     if matches!(m.plan.front(), Some(Tun::Gang(_))) && m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.schiebt(m).is_some()) {
         (clip, haelt) = (format!("{art}_schieben"), "");
     }
@@ -194,6 +210,11 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
         && let Some((x, k)) = Some(format!("{art}_krug{}", &clip[art.len()..])).and_then(|x| buch.clips.get(&x).map(|c| (x, c)))
     {
         (clip, haelt) = (x, &k.geraet);
+    }
+    // Under the ridge of a tent there is no walking upright.
+    if art == "mann" && matches!(m.haltung, Haltung::Gehen | Haltung::Stehen) && m.traegt.is_none() && crate::raubzeug::im_zelt(welt, m) {
+        // Nor turning round: that he does on his haunches.
+        (clip, haelt) = (if m.haltung == Haltung::Gehen { "mann_schleichen" } else { "mann_kauern" }.into(), "");
     }
     // The staff of a pilgrim comes along wherever a spear would.
     if f.tracht.kleid == "pilger" && m.gegner.is_none() && m.traegt.is_none() && m.fuhre == Fuhre::Hand && last.is_none() && !laedt {
@@ -230,6 +251,9 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
             ("suchen", ..) => None,
             (x @ ("gehen" | "rennen" | "stehen"), true, true) => Some(format!("fackelspiess_{x}")),
             (x @ ("gehen" | "rennen" | "stehen"), false, true) => Some(format!("fackel_{x}")),
+            // At home in the camp nobody stands at the ready.
+            ("stehen", true, _) if m.gegner.is_none() && crate::raubzeug::wacht_im_lager(welt, m) => Some("wache_stehen_tag".into()),
+            ("stehen", ..) if crate::raubzeug::wacht_im_lager(welt, m) => Some("raub_stehen".into()),
             ("stehen", ..) => Some("kampf_stehen".into()),
             (x @ ("gehen" | "rennen"), true, _) => Some(format!("raubspiess_{x}")),
             (x, true, _) => Some(format!("spiess_{x}")),
@@ -395,6 +419,15 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     }
     (clip, haelt)
 }
+/// How long the ways down to the ground and up again take, bewegung/dieb.py.
+const LAGERZEIT: [f32; 2] = [2.4, 2.2];
+/// A robber's sleep under the open sky: how long already, and how long still.
+fn rast(m: &Mensch) -> Option<(f32, f32)> {
+    match m.plan.front() {
+        Some(Tun::Tu(Haltung::Liegen, dauer, _)) if matches!(m.rolle, Rolle::Raeuber(_)) => Some((m.seit, dauer - m.seit)),
+        _ => None,
+    }
+}
 #[allow(clippy::too_many_arguments)]
 pub(super) fn bewegung<'a>(
     m: &Mensch,
@@ -405,6 +438,7 @@ pub(super) fn bewegung<'a>(
     wacht: Wacht,
     paar: bool,
     dieb: bool,
+    hort: Option<(Ware, u16)>,
     oben: Oben,
     bank: Bank,
     licht: bool,
@@ -417,7 +451,7 @@ pub(super) fn bewegung<'a>(
     // The goods change owner at the end of the lift.
     let fahrt = m.traegt.or_else(|| match m.plan.front() {
         Some(Tun::Tu(Heben, _, Wirkung::Nimm(_, w, n))) if haltung == Heben => Some((*w, *n)),
-        _ => None,
+        _ => hort.filter(|_| haltung == Heben),
     });
     // Casks, sacks and sheaves go on the shoulder like a log. In front of the belly nobody could see his feet.
     let stamm = matches!(fahrt, Some((Ware::Stamm, _))) || m.wer != Wer::Kind && matches!(fahrt, Some((Ware::Bier | Ware::Mehl | Ware::Korn, _)));
@@ -463,7 +497,17 @@ pub(super) fn bewegung<'a>(
         Gehen if paar => "kind_an_hand",
         Gehen if dieb && m.traegt.is_some() => "schleichen_last",
         Gehen if dieb => "schleichen",
+        // Whatever it is, it goes into the sack, and in it stays until he lets go.
+        Heben if dieb => "einsacken",
+        Rennen if dieb && m.traegt.is_some() => "rennen_last",
+        // Even when he only stops for a moment.
+        Stehen if dieb && m.traegt.is_some() => "erschrecken_last",
+        Erwischt | Aufschrecken if (dieb || haltung == Erwischt) && m.traegt.is_some() && !matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Fallen))) => "erschrecken_last",
         Erwischt => "erwischt",
+        Jaeten if dieb => "kauern",
+        // Over his own feet, and so on his face.
+        Hinfallen if dieb => "sturz",
+        Aufrappeln if dieb => "hochstemmen",
         Steigen if matches!(m.plan.front(), Some(Tun::Steig(..))) => "steigen",
         Steigen if matches!(oben, Oben::Mauert) => "stehen",
         Steigen if matches!(oben, Oben::Leiter) => "steigen",
@@ -572,6 +616,8 @@ pub(super) fn bewegung<'a>(
         Kneten if matches!(werk, Some(Art::Braukeller | Art::Stadtkirche)) => "ruehren",
         Kneten if werk == Some(Art::Salzerei) => "salzen",
         Kneten if werk == Some(Art::Backstube) && formt(m).is_some() => "formen",
+        // Whoever has the pot stirs it.
+        Kneten if matches!(m.rolle, Rolle::Raeuber(_)) => "ruehren",
         Kneten => "kneten",
         // On the bench one looks, drinks at the end of the day, or tells the neighbour.
         Sitzen if bank == Bank::Redet(true) => "sitzen_reden",
@@ -579,6 +625,8 @@ pub(super) fn bewegung<'a>(
         Sitzen if bank == Bank::Trinkt => "sitzen_trinken",
         Sitzen => "sitzen",
         Essen => "essen",
+        Liegen if rast(m).is_some_and(|(seit, _)| seit < LAGERZEIT[0]) => "hinlegen",
+        Liegen if rast(m).is_some_and(|(_, rest)| rest < LAGERZEIT[1]) => "hochkommen",
         Liegen => "liegen",
         Frieren => "frieren",
         Spielen => ["spielen", "huepfen"][zwei as usize],
@@ -617,6 +665,7 @@ pub(super) fn bewegung<'a>(
         Abfuellen => "absacken",
         Brechen => "brechen",
         Haspeln => "haspeln",
+        Kurbeln => "kurbeln",
         Laeuten => "laeuten",
         Dreschen => "dreschen",
         Gabeln => "gabeln",
@@ -660,9 +709,9 @@ pub(super) fn bewegung<'a>(
             _ if m.fuhre == Fuhre::Ochse && name == "fuehren" => eigen,
             _ => "",
         }
-    } else if dieb && matches!(haltung, Gehen | Erwischt) {
+    } else if dieb && matches!(haltung, Gehen | Rennen | Heben | Erwischt | Aufschrecken | Stehen | Jaeten) {
         // Caught before he had anything, he lifts empty hands.
-        if m.traegt.is_some() { eigen } else { "" }
+        if fahrt.is_some() { eigen } else { "" }
     } else if !last.is_empty() && matches!(haltung, Gehen | Rennen | Stehen | Heben | Ablegen) {
         last
     } else if matches!(name, "heben" | "ablegen") {

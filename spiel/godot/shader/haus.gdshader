@@ -180,6 +180,7 @@ void fragment() {
 	if (plane) uv.xy=ort.xz*.5;
 	// What hangs carries its rope in there, not its weave.
 	else if (uv.z==6. && UV.x>=1900. && UV.x<1950.) uv.xy=vec2(ort.x+ort.z,ort.y)*.5;
+	else if (uv.z==6. && UV.y<0. && UV.x>=420. && UV.x<430.) uv.xy=ort.zy*.5+ort.x*vec2(.15,.25);
 	if (UV.x>=400. && (uv.z==4. || uv.z==5. || uv.z==8.)) {
 		// Whole courses from afar. The tiles drawn here match the real ones: same corners, same kiln.
 		float reihe=floor(UV.y), breit=fwidth(UV.x), hoch=fwidth(UV.y);

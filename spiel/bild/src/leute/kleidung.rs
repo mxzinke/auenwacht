@@ -364,6 +364,12 @@ impl Leute {
             },
         };
         let winter = welt.es_gibt(regeln::natur::Natur::Winterkleid);
+        // On a raid nobody has a chest along to change from. Only who lives out there does.
+        let zuhause = |b| welt.banden.iter().any(|x| x.id == b && x.lager.is_some());
+        let winter = match (m.rolle, self.figuren.get(&m.id)) {
+            (Rolle::Raeuber(b), Some(f)) if !zuhause(b) => f.tracht.winter,
+            _ => winter,
+        };
         let arm = m.rolle == Rolle::Dorf && welt.haushalte.iter().any(|h| h.id == m.haushalt && h.tuch <= 0.);
         let rang = m.geuebt >= regeln::truppe::GEUEBT && wehrkleid(kleid);
         let hemd = kleid == "hemd";

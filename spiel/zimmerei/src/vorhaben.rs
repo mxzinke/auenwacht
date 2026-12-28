@@ -42,7 +42,9 @@ fn brunnenhaus(w: &mut Werk, bau: &mut Bau) {
     let o = X * 0.;
     let n = if w.nah { 8 * 4 } else { 8 };
     w.kranz(0.06, Erde, WERKSTEIN * 0.72, o, &[(2.52, -0.6), (2.52, 0.13), (2.48, 0.16), (2.2, 0.16), (2.2, 0.29), (2.16, 0.32), (0.9, 0.32)], n);
-    w.lokal(Y * 0.3, X, |w| brunnen::becken(w, 1.2, 0.72));
+    let m = brunnen::HAUS;
+    bau.platz("brunnen", o, 0.);
+    w.lokal(Y * m.fuss, X, |w| brunnen::becken(w, m));
     let (r, boden, oben) = (1.98, 0.32, 3.1);
     pfosten(w, 8, r, boden, oben, 0.19);
     if w.nah {
@@ -60,12 +62,16 @@ fn brunnenhaus(w: &mut Werk, bau: &mut Bau) {
         // The column that gives the water, and what it runs from.
         w.kranz(0.5, Erde, WERKSTEIN, Y * 0.4, &[(0.2, 0.), (0.17, 1.35), (0.27, 1.42), (0.27, 1.54), (0., 1.62)], 8);
         for i in 0..4 {
+            // What runs out of them is water that moves, see bild::brunnen.
             let d = kreis(TAU * i as f32 / 4.);
-            w.brett(0.93, METALL, Y * 1.62 + d * 0.16, Y * 1.56 + d * 0.5, 0.06);
-            w.brett(0.96, V(0.5, 0.72, 0.85), Y * 1.54 + d * 0.5, Y * 0.6 + d * 0.66, 0.035);
+            let [a, b, c] = brunnen::ROHR.map(|[r, y]| d * r + Y * y);
+            w.rund(0.93, Eisen, KUPFER * 0.5, a, b, 0.034);
+            w.rund(0.931, Eisen, KUPFER * 0.5, b, c, 0.031);
+            w.rund(0.932, Eisen, KUPFER * 0.7, c - (c - b).eins() * 0.03, c, 0.04);
+            w.rund(0.933, Erde, WERKSTEIN * 1.1, a - d * 0.01, a + d * 0.025, 0.085);
         }
         turm::knauf(w, Y * 2.2, 0.55);
-        brunnen::eimer(w, 0.97, kreis(0.3) * 1.75 + Y * 0.33, 1.1);
+        brunnen::voller_eimer(w, 0.97, kreis(0.3) * 1.75 + Y * 0.33, 1.1);
         brunnen::eimer(w, 0.972, kreis(-0.45) * 1.8 + Y * 0.33, 1.);
     }
     turm::kegel(w, Y * (oben + 0.08), 2.78, 3., Schindel, SCHIEFER);

@@ -620,6 +620,8 @@ impl Wirkung {
                 "stein" => self.wirf("staub", vor(0.6, 0.08), s.blick),
                 "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
+                // The bucket of a windlass on the water.
+                "platsch" => self.wirf("wasser", s.ort, s.blick),
                 "guss" => self.guesse.wirf(welt, &mut self.flecken, s.ort, s.blick),
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),

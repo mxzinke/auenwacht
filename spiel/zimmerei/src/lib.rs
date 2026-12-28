@@ -56,6 +56,9 @@ use Stoff::*;
 pub use brauhaus::schaum;
 pub use bruch::{SCHLINGE, bruchhaken, schlinge};
 pub use bruecke::{Uebergang, uebergang};
+pub use brunnen::{
+    ACHSE, ARM, BURG as BURGBRUNNEN, DORF as DORFBRUNNEN, HAUS as BRUNNENHAUS, MARKT as MARKTBRUNNEN, Masse as Brunnenmasse, ROHR, TROMMEL, seil as brunnenseil, winde,
+};
 pub use burg::tuerme as burgtuerme;
 pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
@@ -938,7 +941,7 @@ mod tests {
     fn marktaufbau() {
         let platz = baue(Marktplatz, 42);
         assert_eq!(platz.plaetze.iter().filter(|p| p.name == "stand").count(), 6);
-        for p in &platz.plaetze {
+        for p in platz.plaetze.iter().filter(|p| p.name != "brunnen") {
             let z = kreis(p.blick);
             let x = Y.kreuz(z);
             for &q in platz.nah.iter().flat_map(|n| &n.ort).filter(|q| q[1] > 0.36) {

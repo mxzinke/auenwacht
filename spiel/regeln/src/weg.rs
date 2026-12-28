@@ -143,8 +143,9 @@ impl Zaeune {
     fn neu(liste: &[Zaun]) -> Self {
         let mut v = vec![vec![]; Self::EIMER * Self::EIMER];
         for z in liste {
-            let r = z.2[0] * 0.5 + 0.4;
-            let (s, c) = (z.1.sin().abs() * r + 0.4, z.1.cos().abs() * r + 0.4);
+            let (r, q) = (z.2[0] * 0.5 + 0.4, z.2[1] * 0.5);
+            let (s, c) = (z.1.sin().abs(), z.1.cos().abs());
+            let (s, c) = (s * r + c * q + 0.4, c * r + s * q + 0.4);
             for e in Self::eimer([z.0[0] - c, z.0[1] - s], [z.0[0] + c, z.0[1] + s]) {
                 v[e].push(*z);
             }
