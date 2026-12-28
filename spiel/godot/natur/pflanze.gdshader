@@ -62,7 +62,19 @@ void fragment() {
         float weiss=smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95;
         // On the broad boughs of the tree of the feast it lies in cushions, whichever side of the card one sees.
         if (COLOR.a>.93 && COLOR.a<.97) weiss=max(weiss,smoothstep(.45,.62,texture(feld,UV*5.+COLOR.g*7.).r)*smoothstep(.35,.7,abs(oben)));
-        c=mix(c*(1.-.2*nass),schneeton(),schnee*weiss);
+        vec3 schneelicht=schneeton();
+        if (schnee>0. && durch>.2 && durch<.5 && COLOR.a<.93) {
+            // The boughs of a spruce carry it on their flat backs, in cushions, and least where the next one hangs over them.
+            vec3 fl=cross(dFdx(VERTEX),dFdy(VERTEX));
+            float flach=abs(dot(fl,VIEW_MATRIX[1].xyz))/max(length(fl),1e-9);
+            float polster=smoothstep(.34,.60,texture(feld,UV*4.+COLOR.g*7.).r+.25*(w-.1));
+            weiss=max(weiss,polster*smoothstep(.12,.5,flach)*smoothstep(0.,.3,1.-fract(UV.y*4.))*.92);
+            // Under it one still sees the twigs.
+            schneelicht*=mix(.70,1.08,smoothstep(.02,.24,w));
+            // Where the axe has been it was shaken off.
+            if (liegt.x>0.) weiss*=.35;
+        }
+        c=mix(c*(1.-.2*nass),schneelicht,schnee*weiss);
         // From below a crown is not black: day shines through it, and leaves that hang down take it from the side.
         n+=VIEW_MATRIX[1].xyz*max(0.,.35-oben);
         // The candles on it, all together: no lamp could light it from everywhere at once.

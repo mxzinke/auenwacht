@@ -31,9 +31,11 @@ pub struct Baum {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stumpf: Option<Box<Baum>>,
 }
+/// So many seconds after the last stroke the brushwood of a felled tree has rotted away.
+pub const REISIG: f32 = 300.;
 /// So long ago that no brushwood is left of it.
 pub fn laengst() -> f32 {
-    -60.
+    -REISIG
 }
 /// From one stroke of the axe on the lying tree to the next, and how far into the first it bites.
 pub const HIEB: f32 = 2.35;

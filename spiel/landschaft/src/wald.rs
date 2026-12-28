@@ -12,7 +12,7 @@ use godot::classes::{
 use godot::prelude::*;
 use regeln::{
     Baum, Land, Zufall,
-    land::{BISS, HIEB, rauschen},
+    land::{BISS, HIEB, REISIG, rauschen},
 };
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -226,6 +226,11 @@ fn entastet(b: &Baum) -> f32 {
         von = bis;
     }
     hiebe / alle
+}
+/// How far the brushwood has rotted, 0 to 1.
+fn faul(b: &Baum) -> f32 {
+    // Villages from before keep every old stump at the sixtieth second: there it has long been gone.
+    if b.arbeit <= -45. && b.gefaellt.is_some_and(|t| t > 900.) { 1. } else { ((-b.arbeit - 20.) / (REISIG - 40.)).clamp(0., 1.) }
 }
 /// For measuring other places than these: see `baeume` among the orders of a trace.
 pub static GRENZEN: std::sync::Mutex<[f32; 4]> = std::sync::Mutex::new([WANDEL[0][1], WANDEL[1][1], WEITAB[1], WEITER[1]]);
@@ -549,7 +554,7 @@ impl Wald {
     fn liegende_zeigen(&mut self, land: &Land, alle: &[&Baum], jahr: f32, auge: Vector3, dt: f32) {
         let mut da = std::mem::take(&mut self.liegende);
         for b in self.gefaellt.iter().map(|&i| alle[i]) {
-            let Some(zeit) = b.gefaellt.filter(|&t| t < 2.5 || b.arbeit > -45.) else { continue };
+            let Some(zeit) = b.gefaellt.filter(|&t| t < 2.5 || faul(b) < 1.) else { continue };
             let k = b.ort.map(f32::to_bits);
             let Some(&(_, form)) = self.formen.get(&k) else { continue };
             let zustand = zustand(form, jahr, 0.5);
@@ -579,7 +584,7 @@ impl Wald {
             let h = [9.3, 8.6, 10.2, 12.8, 14.0, 5.1][form / 3];
             let frei = h * (0.24 * (l.ab * 9.).min(1.) + 0.86 * l.ab);
             let t = sturz(b, land, l.zeit, &self.adern);
-            let fort = ((-b.arbeit - 10.) / 34.).clamp(0., 1.);
+            let fort = faul(b);
             // Up to the last log it is timber, beyond that only the top.
             let lang = SCHNITT + (b.stamm() as f32 * (regeln::land::LANG + 0.05)) / hoch;
             for k in &mut l.knoten {

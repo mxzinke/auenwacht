@@ -168,18 +168,36 @@ void vertex() {
             vec3 seite=vec3(-hin.z,0.,hin.x);
             float neben=dot(quer,seite);
             float faul=smoothstep(los*.7,los*.7+.3,liegt.z);
-            // A bough of a spruce is one piece and falls to one side.
+            // Any other bough is one piece as well and falls to one side.
             float wo=UV2.x>9. ? (los>.5 ? 1. : -1.)*(.75+.5*fract(los*7.))-neben*.62 : sign(neben)*.55-neben*.42;
-            VERTEX+=seite*wo*ab;
+            float z=UV2.x>9. ? floor(UV2.x)-11. : -1.;
+            vec3 lage=VERTEX+seite*wo;
+            lage.y=boden+.03+.17*los*los+(UV.x<0. ? .05+.05*NORMAL.y : 0.);
+            if (z>=0.) {
+                // The bough of a spruce is flat: it is laid down as it grew, its foot to the trunk, each a little askew. RICHTUNGEN in form.rs.
+                float w=(z+.5)*TAU/64., dreh=(fract(los*13.)-.5)*1.7;
+                vec3 aus=mat3(MODEL_MATRIX)*vec3(sin(w),0.,cos(w));
+                aus/=max(length(aus),.001);
+                vec3 weg=VERTEX-fuss-achse*an*lang;
+                float da=dot(aus,seite)>0. ? 1. : -1.;
+                vec3 hinaus=seite*da*cos(dreh)+hin*sin(dreh);
+                float vor=dot(achse,hin)*an*lang+(fract(los*29.)-.5)*1.3;
+                lage=fuss+hin*vor+seite*da*(.25+.45*fract(los*7.))+hinaus*dot(weg,aus)+vec3(-hinaus.z,0.,hinaus.x)*dot(weg,cross(achse,aus));
+                lage.y=fuss.y+liegt.w*dot(lage.xz-fuss.xz,hin.xz)+.05+.16*los+.35*abs(dot(weg,achse));
+            }
+            VERTEX=mix(VERTEX,lage,ab);
             // Wood stays round, twigs and leaves lie flat.
             bool rund=UV.x<0.;
-            VERTEX.y=mix(VERTEX.y,boden+.03+.17*los*los+(rund ? .05+.05*NORMAL.y : 0.),ab);
             if (!rund) NORMAL=mix(NORMAL,vec3(0.,1.,0.),.8*ab);
             NORMAL/=max(length(NORMAL),.001);
             if (kippt>0.) VERTEX.y=max(VERTEX.y,mix(VERTEX.y,boden+.05+.22*los,kippt));
             VERTEX.y-=faul*(UV2==vec2(0.) ? .9 : .12);
-            gross*=mix(1.,.44+.16*los,ab)*(1.-faul);
+            bool nadel=art>.5 && art<.7;
+            // The dark twigs inside a spruce come off with its boughs.
+            gross*=mix(1.,nadel && UV.x<.25 && UV.y<.5 ? 0. : .44+.16*los,ab)*(1.-faul);
             COLOR.rgb*=mix(vec3(1.),vec3(.80,.74,.62),ab*(.4+.6*liegt.z));
+            // Needles go rusty before they fall.
+            if (nadel) COLOR.rgb=mix(COLOR.rgb,vec3(1.25,.60,.24)*COLOR.g,ab*smoothstep(los*.35,los*.35+.35,liegt.z)*.9);
             if (UV2.x>9.) VERTEX.y-=.9*faul;
         }
     }
@@ -195,6 +213,8 @@ void vertex() {
 #endif
         VERTEX=mix(fuss+oben*dot(VERTEX-fuss,oben)/max(.0001,dot(oben,oben)),VERTEX,.8+.2*offen);
         VERTEX+=(INV_VIEW_MATRIX[0].xyz*UV2.x+INV_VIEW_MATRIX[1].xyz*UV2.y)*gross*offen;
+        // The dark twigs of a spruce stand around the trunk, so they hide it from wherever one looks.
+        if (UV.x<.25 && UV.y>.25 && UV.y<.5) VERTEX+=INV_VIEW_MATRIX[2].xyz*.4*gross;
         durch=1.;
         // Half the diagonal of the whole field, of which the card shows only the painted part.
         bauch=length(UV2)/length(fract(UV*4.)-.5)*.49*gross;

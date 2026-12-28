@@ -188,6 +188,8 @@ pub fn krone(n: &mut Netz, art: usize, ballen: &[(Vector3, Vector3)], anzahl: us
     n.von_oben(ab, innen);
 }
 
+/// So many directions a bough of a spruce can have in its number: the shader lays it flat by that once the axe has been there.
+pub const RICHTUNGEN: f32 = 64.;
 /// A bough: root, bend and tip. UV2 lets it draw back to the trunk as one piece.
 struct Zweig {
     fuss: Vector3,
@@ -202,12 +204,13 @@ struct Zweig {
     /// 1 as it hangs, 0 straight from root to tip.
     biegt: f32,
 }
-/// `stuecke`: 2 with the bend, 1 for a straight one.
+/// `nummer`: 0 to 1, by which the shader tells them apart, and in front of it where it points. `stuecke`: 2 with the bend, 1 for a straight one.
 fn zweig(n: &mut Netz, w: &Zweig, nummer: f32, stuecke: usize) {
     let y = Vector3::UP;
     let quer = (w.aus.cross(y) * w.kippt.cos() + y * w.kippt.sin()).normalized();
     let normal = (y * 0.85 + w.aus * 0.55).normalized();
-    let los = Vector2::new(10. + nummer, w.fuss.y);
+    let wohin = (w.aus.x.atan2(w.aus.z).rem_euclid(TAU) / TAU * RICHTUNGEN) as i32 as f32;
+    let los = Vector2::new(11. + wohin + nummer.min(0.999), w.fuss.y);
     let mut i = 0;
     // Hangs under its own weight, the young end looks up again.
     let [a, b, c] = w.zuschnitt;
@@ -755,8 +758,8 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
     if art == 4 {
         // Whorls of drooping boughs. Unequal lengths keep the outline ragged.
         // The carpenter throws the same dice to hang stars on the tips of the fir of the feast: zimmerei::festzeit::tannenaeste.
-        let ton = Color::from_rgba(0.225, 0.345, 0.125, 0.6);
         let fest = stufe == FEST;
+        let ton = if fest { Color::from_rgba(0.225, 0.345, 0.125, 0.6) } else { Color::from_rgba(0.190, 0.330, 0.140, 0.6) };
         let (reihen, um) = match stufe {
             FEST => (21, 8),
             3 => (11, 5),
@@ -765,7 +768,9 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
         let mut nummer = 0;
         for i in 0..reihen {
             let f = i as f32 / (reihen as f32 - 0.4);
-            let zahl = if f > 0.86 { 3 } else { um };
+            let zahl = if f > 0.86 { if fest { 3 } else { 5 } } else { um };
+            // Shorter boughs stand closer, or one sees the bare trunk between them.
+            let f = if fest { f } else { 1. - (1. - f).powf(1.3) };
             for j in 0..zahl {
                 let a = (j as f32 + z.zwischen(-0.24, 0.24)) * TAU / zahl as f32 + i as f32 * 1.1;
                 let lang = b * (1. - f).powf(0.82) * z.zwischen(0.74, 1.18) + 0.32;
@@ -819,6 +824,14 @@ pub fn baum(art: usize, variante: usize, stufe: usize) -> Netz {
                     }
                     _ => n.dazu(ast(0., 0., breite, kippt, 1.)),
                 }
+            }
+        }
+        // The dark inside: old twigs around the trunk. The boughs hang in front of it, and nowhere does one look through the tree.
+        if !fest {
+            for (i, hoch) in [0.20, 0.40, 0.59, 0.77].into_iter().enumerate() {
+                let weit = b * (1f32 - hoch).powf(0.75) + 0.3;
+                let seite = (radial(i as f32 * 2.4) * 0.9 + y * 0.45).normalized();
+                busch(&mut n, feld::FICHTE, y * h * hoch, seite, weit * 1.9, 0., dunkler(ton, 0.5));
             }
         }
         // The leading shoot.
