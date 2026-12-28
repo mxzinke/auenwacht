@@ -24,6 +24,7 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 mod aufstieg;
+mod beliebt;
 mod bilder;
 mod botentafel;
 mod burg;

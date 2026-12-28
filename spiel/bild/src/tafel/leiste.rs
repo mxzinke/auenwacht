@@ -57,12 +57,11 @@ impl Tafel {
     pub(super) fn rang(&mut self, welt: &Welt) {
         let koepfe = welt.einwohner();
         let bed = welt.bedingungen();
-        let laune = welt.haushalte.iter().map(|h| h.laune).sum::<f32>() / welt.haushalte.len().max(1) as f32;
         // All ticks are green, and still nothing happens: the feast is in the evening.
         let aufstieg = welt.rang_steht_an().map(|h| ((welt.stunde() + h) / 24.) as u32);
         let st = stempel(|h| {
             (welt.geschichte.frei > 0).hash(h);
-            (koepfe, welt.rang as u8, (laune * 12.) as i32, welt.ortsname(), warum::zuzugstempel(welt)).hash(h);
+            (koepfe, welt.rang as u8, beliebt::gunststempel(welt), welt.ortsname(), warum::zuzugstempel(welt)).hash(h);
             bed.iter().for_each(|b| ((b.ist / b.soll * 40.) as i32).hash(h));
             aufstieg.hash(h);
         });
@@ -91,12 +90,7 @@ impl Tafel {
             };
             k.add_child(&w.leutezahl(welt, &zahl, &wort));
             s.add_child(&k);
-            let mut k = w.zeile(8);
-            k.add_child(&w.bild(bild("grund", if laune > 0. { "dank" } else { "groll" }), if eng { 21. } else { 26. }, ""));
-            k.add_child(&w.balken((laune + 1.) / 2., if eng { 78. } else { 150. }, if eng { 9. } else { 13. }, launenfarbe(laune)));
-            w.sag(&k.clone().upcast(), "Der Balken zeigt die Stimmung im Dorf. Genug Essen und warme Häuser helfen.");
-            let mut zweite = w.zeile(12);
-            zweite.add_child(&k);
+            let mut zweite = w.gunst(welt, eng);
             s.add_child(&zweite);
             if aufstieg.is_some() || bed.iter().any(|b| b.was != "leute") {
                 let mut k = w.zeile(8);

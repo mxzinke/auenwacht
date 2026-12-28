@@ -54,6 +54,10 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
         };
         return rat(text, "wort", suche(), Wunsch::Hin(ort));
     }
+    if let Some(h) = welt.haushalte.iter().find(|h| h.koffer && h.hat_genug()) {
+        let text = format!("Familie {} ist schon lange unzufrieden. Nun hat sie gepackt und will fort. Schaut Ihr nach, was ihr fehlt?", h.name);
+        return rat(text, "koffer", ("knopf", "leute".into()), Wunsch::Blatt(Some(Blatt::Leute)));
+    }
     // Fed, warm and on their way all the same: they do not know whether anybody is at home.
     if let Some(h) = welt.haushalte.iter().find(|h| h.koffer).filter(|h| welt.verlassen() && h.hunger.max(h.kalt) < 1.) {
         let text = heute(
@@ -145,8 +149,55 @@ pub(super) fn naechster(welt: &Welt) -> Rat {
     dringend(welt)
         .or_else(|| hilfe_geht(welt).filter(|r| !satt(r)))
         .or_else(|| super::handgriff::handgriff(welt, true).filter(|r| !satt(r)))
+        .or_else(|| unmut(welt).filter(|r| !satt(r)))
         .or_else(|| zu_tun(welt))
         .unwrap_or_else(|| zum_rang(welt))
+}
+/// The strongest grievance first. Offer a tool only if the player can already use it.
+fn unmut(welt: &Welt) -> Option<Rat> {
+    use regeln::welt::Grund::*;
+    if welt.beliebtheit() >= 45. {
+        return None;
+    }
+    let (grund, _) = welt.beliebt_weil().into_iter().find(|g| g.1 < 0.)?;
+    let text = match grund {
+        Steuer => "Die Leute stöhnen unter der Steuer. Wollt Ihr sie ein wenig senken?",
+        Matsch => "Die Leute schimpfen über den Schlamm vor der Tür. Legt Ihr uns einen Weg an?",
+        KeinDach => "Wer noch kein eigenes Dach hat, wird langsam ungeduldig. Baut Ihr uns ein Wohnhaus?",
+        KeinBier => "Die Leute fragen mich schon, wann es nach der Arbeit wieder ein Bier gibt.",
+        Hunger => "Die Leute haben zu wenig zu essen. Schaut bitte nach, wer hungert.",
+        Kalt => "In den Stuben ist es kalt. Schaut bitte nach, wer friert.",
+        Eintoenig => "Die Leute mögen nicht jeden Tag dasselbe essen.",
+        KeinSold => "Die Wachen warten auf ihren Sold. Sie fragen mich schon, wann Ihr sie bezahlt.",
+        KeinTuch => "Die Leute zeigen mir die Löcher in ihren Röcken. Sie brauchen neues Tuch.",
+        Wortbruch => "Die Leute haben sich auf Euer Wort verlassen. Nun sind sie enttäuscht.",
+        Abgewiesen => "Die Leute nehmen es Euch übel, dass Ihr sie mit ihrer Bitte weggeschickt habt.",
+        Trauer => "Die Familien trauern noch um ihre Toten.",
+        Angst => "Die Leute haben Angst vor den Räubern.",
+        Zank => "Die Leute streiten sich mit ihren Nachbarn. Das macht mir Sorgen.",
+        Groll => "Einige im Dorf nehmen Euch noch etwas übel. Schaut Ihr nach, wer es ist?",
+        Allein => "Die Leute warten schon lange darauf, dass Ihr ihnen wieder Arbeit gebt.",
+        _ => return None,
+    };
+    let mut r =
+        Rat { text: text.into(), warum: ("grund", crate::tafel::grund(grund)), was: ("knopf", "leute".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Leute)), eilt: false };
+    let bau = match grund {
+        Steuer => {
+            r.was = ("grund", "steuer".into());
+            r.tu = Wunsch::Blatt(Some(Blatt::Markt));
+            None
+        }
+        Matsch => Some(Art::Weg),
+        KeinDach => Some(Art::Wohnhaus),
+        KeinBier if !welt.bauten.iter().any(|b| b.art == Art::Taverne) => Some(Art::Taverne),
+        _ => None,
+    };
+    if let Some(a) = bau.filter(|&a| welt.eingefuehrt(a)) {
+        r.was = if a == Art::Weg { ("bau", "kiesweg".into()) } else { hausbild(a) };
+        r.art = Some(a);
+        r.tu = baue(a);
+    }
+    Some(r)
 }
 /// Empty plates now, or the day after tomorrow.
 fn hungert(welt: &Welt) -> Option<Rat> {
@@ -858,4 +909,23 @@ fn vorhaben_nennt_den_preis_in_talern() {
     let a = Art::Glockenturm;
     let t = vorhaben_text("Für „{r}“ kostet {der} {preis} Taler.", a, "Stadt");
     assert_eq!(t, format!("Für „Stadt“ kostet der Glockenturm {} Taler.", a.taler()));
+}
+
+#[test]
+fn unmut_nennt_den_grund_und_eilt_erst_beim_packen() {
+    use regeln::welt::Grund;
+    let mut welt = Welt::neu(3);
+    for h in &mut welt.haushalte {
+        h.gruende = vec![(Grund::Satt, 0.2), (Grund::Matsch, -0.05), (Grund::Steuer, -0.15)];
+        h.laune = 0.;
+    }
+    assert!(unmut(&welt).is_none());
+    welt.haushalte.iter_mut().for_each(|h| h.laune = -0.3);
+    let r = unmut(&welt).unwrap();
+    assert!(!r.eilt && r.text.contains("Steuer") && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Markt))));
+    let h = &mut welt.haushalte[0];
+    h.koffer = true;
+    h.verdrossen = 8;
+    let r = not_zuerst(&welt).unwrap();
+    assert!(r.eilt && r.text.contains(&welt.haushalte[0].name) && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Leute))));
 }

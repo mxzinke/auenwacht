@@ -100,7 +100,7 @@ impl Grund {
             Grund::Warm | Grund::Strasse => (0.1, 0.),
             Grund::Dach | Grund::Sicher => (0.15, 0.),
             Grund::Fest | Grund::Stolz => (0.25, 0.),
-            Grund::Eintoenig | Grund::KeinBier | Grund::KeinTuch | Grund::Matsch => (-0.1, 0.),
+            Grund::Eintoenig | Grund::KeinBier | Grund::KeinTuch | Grund::Matsch => (0., -0.1),
             Grund::Angst | Grund::Zank => (-0.2, 0.),
             // By how much: see `steuerlaune`.
             Grund::Steuer | Grund::Milde => (0., 1.),
@@ -320,6 +320,7 @@ impl Welt {
             let v: Vec<u32> = self.haushalte.iter().zip(vorher).filter(|(h, alt)| h.hunger > *alt).map(|(h, _)| h.id).collect();
             self.mangel_melden(Brot, &v);
             self.launen();
+            self.verdruss();
         }
     }
     /// Somebody of the family sits down at home: now it is taken from the shelf, not before.
@@ -506,10 +507,11 @@ impl Welt {
         let packen = self.haushalte.iter().filter(|h| h.gepackt == heute).count();
         let platz = packen < 1 + self.haushalte.len() / 4 && self.haushalte.iter().filter(|h| !h.koffer).count() > 2;
         let flieht = self.geht_wegen_steuer(&self.haushalte[i]);
-        if (not >= FOLGEN[1] || flieht || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
+        let unmut = self.geht_aus_unmut(&self.haushalte[i]);
+        if (not >= FOLGEN[1] || flieht || unmut || self.geht_aus_verdruss(id)) && kann && !koffer && platz {
             (self.haushalte[i].koffer, self.haushalte[i].gepackt) = (true, heute);
             self.melde(Was::Koffer(name), ort);
-        } else if gut && koffer && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) {
+        } else if gut && koffer && !self.verlassen() && !self.steuer_verleidet(&self.haushalte[i]) && !self.haushalte[i].hat_genug() {
             self.haushalte[i].koffer = false;
             self.melde(Was::Bleibt(name), ort);
         }
@@ -549,6 +551,8 @@ impl Welt {
     }
     pub(crate) fn launen(&mut self) {
         let leute = self.einwohner();
+        // The bigger the village, the more they expect.
+        let klein = crate::beliebt::anspruch(leute);
         let tag = self.tag();
         let dorf = self.rang >= crate::wunsch::Rang::Dorf;
         let allein = self.allein();
@@ -580,18 +584,18 @@ impl Welt {
             if arten.len() >= 2 {
                 g.push(w(Grund::Abwechslung, arten.len() as f32));
             } else if leute >= 40 {
-                g.push(w(Grund::Eintoenig, 1.));
+                g.push(w(Grund::Eintoenig, klein));
             }
             if h.bier > 0. {
                 g.push(w(Grund::Bier, 1.));
             } else if dorf {
-                g.push(w(Grund::KeinBier, 1.));
+                g.push(w(Grund::KeinBier, klein));
             }
             // The coat is new for a season, warm for two years.
             if h.tuch > 1. - JAHRESZEIT as f32 / TUCH as f32 {
                 g.push(w(Grund::Tuch, 1.));
             } else if h.tuch <= 0. && leute >= 60 {
-                g.push(w(Grund::KeinTuch, 1.));
+                g.push(w(Grund::KeinTuch, klein));
             }
             if h.versprechen > crate::wunsch::WORT.1 {
                 g.push(w(Grund::Wort, h.versprechen));
@@ -639,7 +643,7 @@ impl Welt {
                 g.push(w(Grund::Zank, 1.));
             }
             if matsch && nass {
-                g.push(w(Grund::Matsch, 1.));
+                g.push(w(Grund::Matsch, klein));
             } else if wege && !matsch && h.haus.is_some() {
                 g.push(w(Grund::Strasse, 1.));
             }
@@ -1184,7 +1188,7 @@ impl Welt {
     /// The suitcase is packed: a day for the player to help, then they go.
     pub(crate) fn auszug(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(h) = self.haushalt(m.haushalt) else { return false };
-        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() && !self.steuer_verleidet(h) || self.nacht() || h.gepackt > self.tag() {
+        if h.hunger.max(h.kalt) < FOLGEN[2] && !self.verlassen() && !self.steuer_verleidet(h) && !h.hat_genug() || self.nacht() || h.gepackt > self.tag() {
             return false;
         }
         let z = self.eingang();

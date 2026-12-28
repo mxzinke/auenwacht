@@ -29,6 +29,12 @@ fn dorf(haeuser: &[grundriss::Haus], koepfe: usize, jahreszeit: u32) -> Welt {
         w.bau_mut(lager).unwrap().lager[x] += n;
         w.buch.rein[x as usize] += n as i64;
     }
+    // These are settled households, not new arrivals with empty meal histories and worn-out coats.
+    // In a town both shortages now weigh twice as much on the pace of work.
+    for h in &mut w.haushalte {
+        h.speisen = vec![Ware::Brot, Ware::Fisch];
+        h.tuch = 0.5;
+    }
     let trocken = |t: u32| (0..120).all(|k| !w.himmel().faellt((t as f64 + k as f64 / 120.) * TAG as f64));
     let tag = (16..160).find(|&t| kalender::jahreszeit(t) == jahreszeit && !w.haendlertag(t) && trocken(t)).unwrap();
     w.zeit = (tag as f64 + 6.5 / 24.) * TAG as f64;

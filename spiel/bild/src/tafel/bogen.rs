@@ -268,7 +268,17 @@ impl Hebel {
         let s = &welt.steuer;
         if !self.zieht.get() {
             let zieht = self.zieht.clone();
-            self.steuer.richte(&[(0, stempel(|h| (s.satz, welt.tag()).hash(h)))], noch, |_| w.steuerregler(welt, &zieht).upcast());
+            self.steuer.richte(
+                &[(
+                    0,
+                    stempel(|h| {
+                        (s.satz, welt.tag()).hash(h);
+                        welt.verschweigen().for_each(|f| f.id.hash(h));
+                    }),
+                )],
+                noch,
+                |_| w.steuerregler(welt, &zieht).upcast(),
+            );
         }
         let st = stempel(|h| (s.ruecklage, welt.taler.min(s.ruecklage), welt.taler < s.ruecklage).hash(h));
         self.ruecklage.richte(&[(0, st)], noch, |_| w.ruecklage(welt).upcast());

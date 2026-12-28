@@ -100,6 +100,9 @@ pub struct Haushalt {
     pub schuldet: i32,
     #[serde(default)]
     pub saeumig: u8,
+    /// Evenings in a row on which they were out of humour. See beliebt.rs.
+    #[serde(default)]
+    pub verdrossen: u8,
     /// The day the tax was last collected here, counted from one, and until when it may wait.
     #[serde(default)]
     pub besteuert: u32,

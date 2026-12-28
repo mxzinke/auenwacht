@@ -49,10 +49,12 @@ impl Welt {
     fn holt_waffe(&self, m: &Mensch) -> bool {
         !m.waffe && m.rolle == Rolle::Dorf && m.rotte.and_then(|r| self.rotte(r)).is_some_and(|r| matches!(r.art, Truppenart::Spiess | Truppenart::Bogen))
     }
-    /// Who would come if one called: grown, whole, with free hands. Those without a trade first, then the strongest names.
+    /// Who could come if one called: grown, whole, with free hands. Those who like to first, then those without a trade.
+    /// The rest has to be made to: see `zwingen`.
     pub fn aufgebot(&self) -> Vec<u32> {
         let mut v: Vec<_> = self.mutige(usize::MAX).into_iter().filter_map(|i| self.wer(i)).filter(|m| m.rotte.is_none() && !m.buendel && m.hand.is_none()).collect();
-        v.sort_by_key(|m| (m.arbeit.is_some(), m.fest));
+        let alle = self.alle_wehren_sich();
+        v.sort_by_cached_key(|m| (!alle && !self.kommt_gern(m), m.arbeit.is_some(), m.fest));
         v.into_iter().map(|m| m.id).collect()
     }
     pub(crate) fn rottenbefehl(&mut self, b: Rottenbefehl) -> Result<(), Nein> {
@@ -81,6 +83,12 @@ impl Welt {
                 }
                 if matches!(art, Truppenart::Spiess | Truppenart::Bogen) && (self.freie_waffen() as usize) < ids.len() {
                     return Err(Nein::Waffen);
+                }
+                if art != Truppenart::Wache {
+                    let teil = Self::unwillig(self.zwingen(&ids)) * ids.len() as f32 / (da + ids.len()) as f32;
+                    if let Some(r) = self.rotte_mut(id) {
+                        r.herz = (r.herz - teil).max(0.1);
+                    }
                 }
                 self.rotten_austragen(&ids);
                 self.einreihen(id, &ids);
@@ -122,13 +130,14 @@ impl Welt {
         if ids.len() < zahl {
             return Err(Nein::Leute);
         }
+        let unwillig = Self::unwillig(self.zwingen(&ids));
         let platz = self.sammelplatz();
         let id = self.herrschaften.nummer();
         self.herrschaften.rotten.push(Rotte {
             id,
             art,
             stand: Stand::Sammelt,
-            herz: if art == Truppenart::Landsturm { 0.55 } else { 0.75 },
+            herz: if art == Truppenart::Landsturm { 0.55 } else { 0.75 } - unwillig,
             sammelplatz: platz,
             platz,
             blick: self.bauten[0].dreh,

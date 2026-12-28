@@ -10,6 +10,7 @@ pub mod bauen;
 pub mod bedarf;
 pub mod befehl;
 pub mod beistand;
+pub mod beliebt;
 pub mod bestand;
 pub mod brunnen;
 pub mod bulle;

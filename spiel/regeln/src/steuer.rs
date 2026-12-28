@@ -233,7 +233,10 @@ impl Welt {
         // Before anything is written down: what so many heads earn and spend.
         let am_tag =
             if s.tage.len() > STEUERTAGE as usize { summe as f32 / (s.tage.len() - 1).max(1) as f32 / ehrlich(s.gefuehlt) } else { 2. * (LEBEN * self.einwohner() as i32) as f32 };
-        Vorschau { taler: am_tag * ehrlich(satz as f32) * satz as f32 / 100. / PFENNIG as f32, laune: steuerlaune(satz as f32) }
+        // Who is annoyed by the tax shows less of it, on top of everything else.
+        let jetzt = if s.tage.len() > STEUERTAGE as usize { self.zahlt_im_schnitt(0.).max(0.05) } else { 1. };
+        let wille = self.zahlt_im_schnitt(steuerlaune(satz as f32) - steuerlaune(s.gefuehlt)) / jetzt;
+        Vorschau { taler: am_tag * wille * ehrlich(satz as f32) * satz as f32 / 100. / PFENNIG as f32, laune: steuerlaune(satz as f32) }
     }
     /// Thalers all families have together.
     pub fn volksvermoegen(&self) -> i32 {
@@ -285,14 +288,14 @@ impl Welt {
     fn tagesgeld(&mut self) {
         let (koepfe, teile) = self.koepfe_und_haende();
         let offen = ehrlich(self.steuer.gefuehlt);
-        let mut handel = 0;
+        let (mut handel, mut gezeigt) = (0, 0);
         for h in &mut self.haushalte {
             let n = koepfe.get(&h.id).copied().unwrap_or(0).max(1);
             let kauf = (n * LEBEN + h.beutel / WOHLLEBEN).min(h.beutel / HOECHSTENS);
             h.beutel -= kauf;
             handel += kauf;
+            gezeigt += mal(kauf, offen * h.zahlt());
         }
-        let gezeigt = mal(handel, offen);
         let abgabe = anteil(gezeigt, self.steuer.satz);
         self.steuergrund(1, gezeigt);
         self.steuer.kasten += handel - abgabe;
@@ -482,7 +485,7 @@ impl Welt {
         if h.besteuert == tag {
             return;
         }
-        let gezeigt = mal(h.verdient, offen);
+        let gezeigt = mal(h.verdient, offen * h.zahlt());
         let wartet = tag < h.gestundet;
         let soll = anteil(gezeigt, satz) + if wartet { 0 } else { h.schuldet };
         let n = soll.min(h.beutel - NOTGROSCHEN * koepfe).max(0);

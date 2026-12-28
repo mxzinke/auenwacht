@@ -474,6 +474,7 @@ impl Welt {
             verdient: 0,
             schuldet: 0,
             saeumig: 0,
+            verdrossen: 0,
             besteuert: 0,
             gestundet: 0,
         });

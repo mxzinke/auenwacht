@@ -9,6 +9,7 @@ mod baustelle;
 mod begegnen;
 mod beistand;
 mod belebt;
+mod beliebt;
 mod bitten;
 mod boten;
 mod dorf;

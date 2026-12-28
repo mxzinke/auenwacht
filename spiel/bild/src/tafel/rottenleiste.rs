@@ -29,6 +29,7 @@ pub struct Heerstand<'a> {
     /// Weapons in store, and people who would come.
     pub waffen: u16,
     pub leute: usize,
+    pub freiwillig: usize,
 }
 fn artwort(a: Truppenart) -> &'static str {
     match a {
@@ -73,11 +74,11 @@ impl Werk {
         s
     }
     /// So many of these are there, and red if that is not enough.
-    fn vorrat_an(&self, t: Option<Gd<Texture2D>>, da: usize, braucht: usize, wort: &str) -> Gd<HBoxContainer> {
+    fn vorrat_an(&self, t: Option<Gd<Texture2D>>, zahl: &str, fehlt: bool, wort: &str) -> Gd<HBoxContainer> {
         let mut z = self.zeile(4);
         z.add_child(&self.bild(t, 26., wort));
-        z.add_child(&self.zahl(&da.to_string(), 16, true, wort));
-        if da < braucht {
+        z.add_child(&self.zahl(zahl, 16, true, wort));
+        if fehlt {
             knapp(&z);
         }
         z
@@ -88,7 +89,7 @@ impl Tafel {
         let w = self.werk.clone();
         let st = stempel(|h| {
             let Some(s) = s else { return };
-            (s.wahl, s.zahl, s.waffen, s.leute).hash(h);
+            (s.wahl, s.zahl, s.waffen, s.leute, s.freiwillig).hash(h);
             welt.unsere_rotten().for_each(|r| (r.id, r.leute.len(), r.start, r.stand as u8, (r.herz * 14.) as i32, r.im_dienst()).hash(h));
         });
         self.trupp.setze(st | 1, || {
@@ -122,18 +123,34 @@ impl Tafel {
             n.add_child(&w.klein("+", Wunsch::Rotte(Rottenwunsch::Zahl(1))));
             wie_viele.add_child(&n);
             let mut n = w.zeile(12);
-            n.add_child(&w.vorrat_an(bild("knopf", "leute"), s.leute, zahl, "So viele Leute könntest du rufen. Wer mitgeht, fehlt bei der Arbeit."));
-            n.add_child(&w.vorrat_an(bild("ware", "waffen"), s.waffen as usize, zahl, "So viele Waffen liegen im Lager."));
+            n.add_child(&w.vorrat_an(
+                bild("knopf", "leute"),
+                &format!("{}/{}", s.freiwillig, s.leute),
+                s.leute < zahl,
+                "Freiwillige von allen, die du rufen kannst. Wer mitgeht, fehlt bei der Arbeit.",
+            ));
+            n.add_child(&w.vorrat_an(bild("ware", "waffen"), &s.waffen.to_string(), (s.waffen as usize) < zahl, "So viele Waffen liegen im Lager."));
             wie_viele.add_child(&n);
             z.add_child(&wie_viele);
             for (art, wort) in [
                 (Truppenart::Spiess, "Eine Rotte mit Spießen aufstellen. Jeder holt sich eine Waffe aus dem Lager."),
                 (Truppenart::Bogen, "Eine Rotte mit Bogen aufstellen. Jeder holt sich eine Waffe aus dem Lager."),
-                (Truppenart::Landsturm, "Den Landsturm mit Gabeln und Flegeln rufen. Er braucht keine Waffen, verliert aber schnell den Mut."),
+                (Truppenart::Landsturm, "Den Landsturm mit Gabeln und Flegeln rufen. Du brauchst keine Waffen aus dem Lager."),
             ] {
-                let mut b = w.knopf(wappen::zeichen(truppenzeichen(art), 58.), 58., false, wort, Wunsch::Rotte(Rottenwunsch::Stell(art)));
-                if s.leute < zahl || art != Truppenart::Landsturm && (s.waffen as usize) < zahl {
+                let fehlt = s.leute < zahl || art != Truppenart::Landsturm && (s.waffen as usize) < zahl;
+                let zwang = zahl.saturating_sub(s.freiwillig);
+                let mut hinweis = wort.to_string();
+                if !fehlt && zwang > 0 {
+                    let wen = if zwang == 1 { "eine Person".into() } else { format!("{zwang} Leute") };
+                    hinweis.push_str(&format!(" Du zwingst {wen} zum Dienst. Das nehmen dir die Familien übel. Die Rotte verliert schneller den Mut."));
+                } else if art == Truppenart::Landsturm {
+                    hinweis.push_str(" Der Landsturm verliert schnell den Mut.");
+                }
+                let mut b = w.knopf(wappen::zeichen(truppenzeichen(art), 58.), 58., false, &hinweis, Wunsch::Rotte(Rottenwunsch::Stell(art)));
+                if fehlt {
                     w.matt(&mut b);
+                } else if zwang > 0 {
+                    eckzeichen(&b.clone().upcast(), bild("grund", "groll"), 24., Vector2::new(35., -3.));
                 }
                 z.add_child(&b);
             }

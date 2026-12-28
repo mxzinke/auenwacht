@@ -245,7 +245,12 @@ impl Werk {
             z.add_child(&self.bild(bild("grund", "trauer"), 32., "Hier wird getrauert"));
         }
         if h.koffer {
-            z.add_child(&self.bild(bild("grund", "koffer"), 30., "Die Familie will wegziehen. Prüfe, ob ihr Essen oder Brennholz fehlt."));
+            let hinweis = if h.hat_genug() {
+                "Die Familie ist schon lange unzufrieden und will wegziehen. Schau nach, was sie ärgert."
+            } else {
+                "Die Familie will wegziehen. Prüfe, ob ihr Essen oder Brennholz fehlt."
+            };
+            z.add_child(&self.bild(bild("grund", "koffer"), 30., hinweis));
         }
         z.add_child(&self.luft());
         let mut b = self.balken((h.laune + 1.) / 2., 74., 12., launenfarbe(h.laune));
@@ -352,7 +357,7 @@ impl Werk {
                         if reich { Wunsch::Modus(Modus::Bau(a)) } else { Wunsch::Sag(format!("{}: {} von {preis} Talern sind da.", a.name(), welt.taler)) },
                     ),
                     match a {
-                        Art::Brunnenhaus => &[("ware", "brot", "Brot schneller fertig"), ("ware", "bier", "Bier schneller fertig"), ("grund", "krank", "Seltener krank")],
+                        Art::Brunnenhaus => &[("ware", "brot", "Brot schneller fertig"), ("ware", "bier", "Bier schneller fertig"), ("grund", "gesund", "Seltener krank")],
                         Art::Stadtkirche => &[
                             ("grund", "dank", "Hebt die Laune im Dorf"),
                             ("gesicht", "fremd_pilger", "Pilger besuchen die Kirche und spenden Taler."),

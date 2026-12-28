@@ -124,6 +124,9 @@ fn blick(w: &mut Welt, wie: Wie, sieht: bool, antwortet: bool) {
 fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
     let mut w = Welt::gegruendet(saat, &Aufbruch::vorschlag(saat));
     let mut a = Ablauf::default();
+    let tagebuch = std::env::var("TAGEBUCH").is_ok();
+    let mut tief = w.beliebtheit();
+    let mut verluste = 0;
     let (mut gelesen, mut sagte) = (0, None);
     let mut naechster = 15.;
     let (mut gefragt, mut gebaut) = (None::<f64>, 0.);
@@ -133,6 +136,9 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
     while minuten(&w) < min {
         w.schritt();
         let jetzt = minuten(&w);
+        if tagebuch {
+            tief = tief.min(w.beliebtheit());
+        }
         let l = w.lehre();
         for k in a.kam.iter_mut().filter(|k| Some(k.0) != l && k.2.is_none()) {
             k.2 = Some(jetzt);
@@ -157,6 +163,10 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
         gelesen = w.gemeldet;
         for m in w.meldungen.iter().rev().take(neu) {
             let feld = match &m.was {
+                Was::Wegzug(_) | Was::Tot(_, _) => {
+                    verluste += 1;
+                    continue;
+                }
                 Was::Fertig(Art::Wohnhaus) => &mut a.haus,
                 Was::Fertig(Art::Acker) => &mut a.feld,
                 Was::Fertig(Art::Steinbruch | Art::Berghuette) => &mut a.bruch,
@@ -192,7 +202,7 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
         }
         if jetzt * 60. >= naechster {
             naechster += 15.;
-            if std::env::var("TAGEBUCH").is_ok() && (naechster / 15.) as u32 % 12 == 0 {
+            if tagebuch && (naechster / 15.) as u32 % 12 == 0 {
                 let orte: Vec<_> = w
                     .bauten
                     .iter()
@@ -218,6 +228,9 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
                 gebaut = jetzt;
             }
         }
+    }
+    if tagebuch {
+        println!("T {wie:?} {saat} | Tiefste Beliebtheit {tief:.2} | Wegzüge und Todesfälle {verluste}");
     }
     w.bilanz().unwrap();
     (w, a)

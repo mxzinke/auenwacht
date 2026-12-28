@@ -139,6 +139,9 @@ impl Werk {
             }
         };
         zeige(satz as usize);
+        if let Some(z) = self.verschwiegen(welt) {
+            v.add_child(&z);
+        }
         let (post, haelt) = (self.post.clone(), zieht.clone());
         s.signals().value_changed().connect(move |n| {
             zeige(n.round() as usize);
