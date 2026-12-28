@@ -158,6 +158,7 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
     if gerade(von, ziel, &frei) {
         return vec![ziel];
     }
+    let _p = landschaft::profil::teil("Tiere Umweg");
     // A sheet of the ground around the beast, further it never looks.
     const N: i32 = 256;
     let ab = von.map(|v| v.floor() - (N / 2) as f32);

@@ -147,6 +147,8 @@ struct Figur {
     flamme: Option<Vector3>,
     /// Which rim shows where something hides them, and what it was put on.
     rand: Option<(Rand, Tracht)>,
+    /// Whether something may stand before a fighter, if that was asked already.
+    verdeckt: Option<bool>,
     /// The wool that is off the sheep already.
     ballen: Option<Gd<MeshInstance3D>>,
     tracht: Tracht,
@@ -187,6 +189,8 @@ struct Figur {
     fuesse: Gd<Standfuss>,
     /// Only while a tree is being raised.
     greifer: Option<Gd<crate::greifen::Greifer>>,
+    /// Seconds out of sight in which nobody asked what the hands do.
+    versaeumt: f32,
     /// Drawn in this picture, and not one of those behind the eye that only follow now and then.
     zeigt: bool,
     /// A body has weight: it follows the rules, but sets out, stops and turns within a few tenths of a second.
@@ -288,7 +292,8 @@ pub struct Leute {
     /// The ram one step ago and now, and how much of the step is over.
     ramme: [Option<(regeln::Ort, f32, f32)>; 2],
     anteil: f32,
-    raender: [Option<Gd<ShaderMaterial>>; 3],
+    raender: [Option<Gd<ShaderMaterial>>; 4],
+    kronen: Kronen,
     /// For looking at them: everybody in the colour of this lord.
     pub probe_rock: Option<u8>,
     /// Nobody sits down in wet grass.
@@ -375,6 +380,7 @@ impl Leute {
             schnee: false,
             staemme: HashMap::new(),
             raender: raender(),
+            kronen: Default::default(),
             rammtakt: 0.,
             alarm: 0.,
             blicke: Default::default(),
@@ -451,6 +457,7 @@ impl Leute {
             reif: None,
             flamme: None,
             rand: None,
+            verdeckt: None,
             ballen: None,
             tracht: tracht.clone(),
             umziehen: 0.,
@@ -478,6 +485,7 @@ impl Leute {
             frisch: true,
             fuesse,
             greifer: None,
+            versaeumt: 0.,
             zeigt: false,
             nach: None,
             fahrt: 0.,
@@ -546,6 +554,7 @@ impl Leute {
         self.blicke.zeige(welt, &self.figuren, auge, dt);
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, anteil: f32, nacht: f32, tempo: f32, dt: f32, blut: bool, feld: &Blickfeld) {
+        let mut vor = landschaft::profil::strecke();
         self.schlaege.clear();
         self.rammtakt = if welt.leute.iter().any(|m| m.haltung == Haltung::Ramme) { (self.rammtakt + dt * tempo) % crate::wehr::TAKT } else { 0. };
         self.betten_zeigen(welt, anteil, blut);
@@ -581,8 +590,11 @@ impl Leute {
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.wer != Wer::Kind && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         let mut tueren: Vec<_> = self.figuren.iter().filter_map(|(id, f)| f.gang.as_ref().map(|g| g.stand(*id))).collect();
+        vor.bis("L Vorarbeit");
+        let mut uhr = landschaft::profil::strecke();
         for m in &welt.leute {
             landschaft::atem::atme();
+            uhr.bis("L Schleife");
             let ersatz = self.figuren.get_mut(&m.id).and_then(|f| match f.auf_dem_turm(m, welt, haeuser, dt * tempo) {
                 Hoch::Nein => f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren, None),
                 Hoch::Herunter(spur) => f.schwelle(m, haeuser, anteil, dt * tempo, feld, &mut tueren, Some(spur)),
@@ -595,6 +607,7 @@ impl Leute {
             let m = ersatz.as_ref().unwrap_or(m);
             let beladen = handlast(m).map(|w| Mensch { traegt: Some((w, 1)), ..m.clone() });
             let m = beladen.as_ref().unwrap_or(m);
+            uhr.bis("L Schwelle");
             let tracht = self.tracht(welt, m, &huete, &im_hemd);
             self.umkleiden(m, &tracht, dt, &mut umgezogen);
             if !self.figuren.contains_key(&m.id) {
@@ -605,6 +618,7 @@ impl Leute {
                 f.auf_dem_turm(m, welt, haeuser, 0.);
                 self.figuren.insert(m.id, f);
             }
+            uhr.bis("L Tracht");
             let f = self.figuren.get_mut(&m.id).unwrap();
             if !f.sichtbar(m, welt, blut) {
                 continue;
@@ -667,19 +681,27 @@ impl Leute {
                 self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
             }
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
+            uhr.bis("L Ort");
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
             f.zeigt = zeigt;
             let regt = zeigt && (f.frisch || laedt.is_some() || feld.regt(m.id, p, 1.7));
             if zeigt {
                 f.stufen.stelle(p.distance_to(feld.auge));
+            } else if m.gegner.is_none() && m.tot.is_none() && m.haltung != Haltung::Ramme && !feld.nebenbei(m.id) {
+                // Behind the eye the hands go on as well, for one hears them. A few times a second is enough for that.
+                f.versaeumt += dt;
+                continue;
             }
+            let dt = dt + std::mem::take(&mut f.versaeumt);
             f.stelle(m, (p, blick), dt * tempo);
+            uhr.bis("L Knoten stellen");
             f.trieft.zeige(&mut f.stufen, self.regen, dt * tempo, || m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.);
             f.blutig.zeige(&mut f.stufen, m, blut, self.regen, dt * tempo);
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
             }
+            uhr.bis("L Nass und Blut");
             let traegt_licht = self.fackeln.hat(m.id);
             let u = Umstand {
                 blut,
@@ -699,6 +721,7 @@ impl Leute {
             if f.ausguck.is_some() && haelt == "pfeil" {
                 haelt = "";
             }
+            uhr.bis("L Wahl");
             if m.tot.is_some() && am_gurt(&f.haelt) && f.ding.is_visible() && !f.clip.is_empty() {
                 self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, m);
                 f.ding.hide();
@@ -729,6 +752,7 @@ impl Leute {
                     haelt = if (m.haltung == Haltung::Kaufen) == (zeit >= 2.38) { ware.map(verkaufsware).unwrap_or("apfel") } else { "" };
                 }
             }
+            uhr.bis("L Beginne");
             let frei = paarplatz.is_some() || wand || oben != Oben::Nein;
             let lauf = f.lauf(m, welt, c, handel.get(&m.id), frei, u.tritt, eigen);
             let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
@@ -770,24 +794,30 @@ impl Leute {
             } else {
                 f.seit += dt * lauf * tempo;
             }
+            uhr.bis("L Lauf und Takt");
             f.treffer(m, welt, c, alt, (p, blick), self.staemme.get(&m.id), traegt_licht.is_some(), &mut self.schlaege);
             if u.dienst || !f.wehrzeug.is_empty() {
                 f.wehrzeug(m, &u, c, haelt, dt * tempo);
             }
+            uhr.bis("L Treffer");
             f.zweite_hand(m, welt, c, clip_neu, haelt, u.bauernwehr);
             let am_gurt = f.leuchte(m, &u, c, (p, blick), nacht, self.alarm, traegt_licht, &mut self.fackeln, &mut self.feuer, dt * tempo);
+            uhr.bis("L Hände und Licht");
             f.ballen(m);
             let uebernommen = lasten.contains_key(&m.id) || laedt.is_some() || handel.contains_key(&m.id);
             f.greife(m, welt, haeuser, haelt, c, clip_neu, uebernommen, blick, dt * tempo, &self.ruhe);
             if takt.is_none() {
                 f.offen += dt * f.tempo * if f.hinkt != 0. { 1.06 + 0.42 * f.hinkt } else { 1. };
             }
+            uhr.bis("L Greifen");
             let nah = f.setze_fuesse(m, &u, haeuser, feld, p, wand, dt * tempo);
+            uhr.bis("L Füße setzen");
             f.packt_an(m, welt, dt * tempo);
             if (regt || zeigt && f.frisch) && (f.offen != 0. || f.frisch || nah && f.fuesse.bind().dt > 0.) {
                 crate::formen::regen(&mut f.spieler, &mut f.gestell, f.offen);
                 (f.offen, f.frisch) = (0., false);
             }
+            uhr.bis("L Haltung rechnen");
             if am_gurt && zeigt {
                 f.gurtlampe_schwingt(m, c);
             }
@@ -812,6 +842,7 @@ impl Leute {
                 f.ding.set_visible(f.seit <= LOSLASSEN);
             }
             f.spanne(zeigt && c.zusatz.as_ref().is_some_and(|z| z.geraet == "bogen"), m.haltung == Haltung::Schuss);
+            uhr.bis("L Reste");
         }
     }
 }

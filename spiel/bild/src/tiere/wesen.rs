@@ -309,7 +309,7 @@ impl Tiere {
                 }
                 let lager = heim.map_or(t.ort, |b| nachtlager(welt, b, t.sorte, t.nr));
                 if nacht {
-                    let weg = (abstand(lager, t.ort) > 0.9).then(|| futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
+                    let weg = (abstand(lager, t.ort) > 0.9).then(|| t.naechster(lager, |p| welt.karte_frei(p))).flatten();
                     if weg.is_some() {
                         t.ziel = weg;
                     } else {
@@ -347,7 +347,7 @@ impl Tiere {
                         t.noch = rast(1.5, 3.5);
                     }
                     None if abstand(lager, t.ort) > 7. => {
-                        t.ziel = futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop();
+                        t.ziel = t.naechster(lager, |p| welt.karte_frei(p));
                         t.noch = 0.3;
                     }
                     None => {

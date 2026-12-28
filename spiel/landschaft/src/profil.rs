@@ -114,6 +114,21 @@ pub struct Teil(&'static str, f64, #[allow(dead_code, reason = "tells its part w
 pub fn teil(name: &'static str) -> Option<Teil> {
     (misst_laden() || LAUF.with_borrow(|l| l.is_some())).then(|| Teil(name, faden(), misst_laden().then(|| Lade::neu(name, 8.))))
 }
+/// A stopwatch along a piece of work that comes round for everybody: `bis` books the time since the last mark. Asking the clock so often
+/// costs more than most of the parts, so it only runs in a measurement whose name ends with +, and the sums of that one count for nothing.
+pub struct Strecke(Option<f64>);
+pub fn strecke() -> Strecke {
+    Strecke(LAUF.with_borrow(|l| l.as_ref().is_some_and(|l| l.name.ends_with('+'))).then(faden))
+}
+impl Strecke {
+    pub fn bis(&mut self, teil: &'static str) {
+        if let Some(seit) = self.0 {
+            let jetzt = faden();
+            LAUF.with_borrow_mut(|l| l.iter_mut().for_each(|l| l.dazu(teil, jetzt - seit)));
+            self.0 = Some(faden());
+        }
+    }
+}
 impl Drop for Teil {
     fn drop(&mut self) {
         let ms = faden() - self.1;

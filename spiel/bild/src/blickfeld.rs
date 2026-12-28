@@ -53,6 +53,10 @@ impl Blickfeld {
         let d = p.distance_squared_to(self.auge) * (1.7 / hoch).powi(2);
         self.alle || (self.bild + nr) % self.takt[FERN.iter().filter(|f| d > **f * **f).count()] == 0
     }
+    /// Whether the clothes, the tools and the noises of somebody outside of the picture have their turn. A quarter of them at a time.
+    pub fn nebenbei(&self, nr: u32) -> bool {
+        (self.bild + nr) % 4 == 0
+    }
     /// Whether somebody outside of the picture moves this time.
     pub fn reihum(&self, nr: u32) -> bool {
         (self.bild + nr) % RAST == 0
