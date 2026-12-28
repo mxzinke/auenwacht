@@ -773,7 +773,8 @@ impl Karte {
                 let r = (z.2[0] / 2.).ceil() as i32 + 1;
                 for f in (-r..=r).flat_map(|j| (-r..=r).filter_map(move |i| Land::feld([z.0[0] + i as f32, z.0[1] + j as f32]))) {
                     if kreuzt(Land::ort(f), Land::ort(f), z) {
-                        teuer[f] = teuer[f].max(30);
+                        // Dearer than the middle of the bridge, where the water on both sides already counts.
+                        teuer[f] = teuer[f].max(90);
                     }
                 }
             }

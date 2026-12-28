@@ -65,7 +65,13 @@ impl Welt {
             let neu = Bau { ort, dreh, ..self.leer(art) };
             !self.bauten.iter().any(|b| b.weicht() && b.beruehrt(&neu))
         };
-        self.anbauplaetze(art).into_iter().filter(frei).min_by(|a, b| weg(a.0).total_cmp(&weg(b.0)))
+        let bester = |plaetze: Vec<(Ort, f32)>| plaetze.into_iter().filter(frei).min_by(|a, b| weg(a.0).total_cmp(&weg(b.0)));
+        // The sister may have taken the only wall there was to lean on: then the first free spot around the house.
+        bester(self.anbauplaetze(art)).or_else(|| {
+            let haus = self.bauten.iter().find(|b| Some(b.art) == eltern(art) && b.fertig())?;
+            let rund = (0..700).map(|k| (6. + k as f32 * 0.04, k as f32 * 2.399));
+            rund.map(|(r, a)| ([haus.ort[0] + r * a.sin(), haus.ort[1] + r * a.cos()], haus.dreh)).filter(frei).find(|&(o, d)| self.pruefe(art, o, d).is_ok())
+        })
     }
     /// The lord has put something down: what came by itself and is in its way, or is the same, gives way.
     pub(crate) fn ausweichen(&mut self, id: u32) {

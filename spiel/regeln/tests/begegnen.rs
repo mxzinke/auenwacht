@@ -126,7 +126,7 @@ fn das_wasser_kommt_von_daheim_und_geht_heim() {
 /// Over several villages: a single throng somewhere triples it in one of them.
 #[test]
 fn die_fuesse_gehen_wohin_der_koerper_schaut() {
-    let faeden = [3, 4, 5, 6].map(|saat| std::thread::spawn(move || seitwaerts(saat)));
+    let faeden = [3, 4, 5, 6, 7, 8, 9, 10].map(|saat| std::thread::spawn(move || seitwaerts(saat)));
     let je = faeden.map(|f| f.join().unwrap());
     let mitte = je.iter().sum::<f32>() / je.len() as f32;
     assert!(mitte < 0.02 / 0.7 / 4., "{:.2} cm je Schritt, je Dorf {je:.4?}", 70. * mitte);
