@@ -97,7 +97,7 @@ impl Werk {
             let mut k = self.zeile(8);
             k.add_child(&self.balken(b.fortschritt, 150., 14., WEISS));
             k.add_child(&self.zahl(
-                &format!("{:.0} %", b.fortschritt * 100.),
+                &format!("{} %", bauprozent(b.fortschritt)),
                 16,
                 false,
                 if w.steht.is_some() { "Der Balken zeigt den Umbau. Die alte Mauer bleibt bis zur Fertigstellung stehen." } else { "So viel steht schon" },
@@ -222,7 +222,7 @@ impl Werk {
         if !b.fertig() {
             let mut k = self.zeile(8);
             k.add_child(&self.balken(b.fortschritt, 170., 14., WEISS));
-            k.add_child(&self.zahl(&format!("{:.0} %", b.fortschritt * 100.), 16, false, if b.abriss { "So viel steht noch" } else { "So viel steht schon" }));
+            k.add_child(&self.zahl(&format!("{} %", bauprozent(b.fortschritt)), 16, false, if b.abriss { "So viel steht noch" } else { "So viel steht schon" }));
             r.add_child(&k);
             t.add_child(&self.kopf(baubild(b.art), &r));
             let mut k = self.zeile(8);
@@ -367,7 +367,7 @@ impl Werk {
                 z.add_child(&self.knopf(bild("bau", "burg"), 46., false, site.art.name(), Wunsch::Wahl(Wahl::Bau(site.id))));
                 let neu = site.unberuehrt();
                 z.add_child(&self.balken(site.fortschritt, if neu { 140. } else { 190. }, 14., WEISS));
-                z.add_child(&self.zahl(&format!("{:.0} %", site.fortschritt * 100.), 16, false, "So viel steht schon"));
+                z.add_child(&self.zahl(&format!("{} %", bauprozent(site.fortschritt)), 16, false, "So viel steht schon"));
                 if neu {
                     z.add_child(&self.luft());
                     z.add_child(&self.knopf(bild("knopf", "zurueck"), 46., false, ABBLASEN, Wunsch::Abriss(site.id)));

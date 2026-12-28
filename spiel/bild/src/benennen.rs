@@ -205,7 +205,7 @@ fn baum(art: usize, reif: bool) -> Name {
 }
 
 fn baustelle(b: &regeln::Bau) -> Name {
-    (rat::hausbild(b.art), format!("{} · {} %", if b.abriss { "Abriss" } else { "Baustelle" }, (100. * b.fortschritt) as u32))
+    (rat::hausbild(b.art), format!("{} · {} %", if b.abriss { "Abriss" } else { "Baustelle" }, tafel::bauprozent(b.fortschritt)))
 }
 
 impl Spiel {
