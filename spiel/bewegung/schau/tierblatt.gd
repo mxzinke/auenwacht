@@ -1,5 +1,5 @@
 extends SceneTree
-# Beasts from close by, any clip, any side:  tierblatt.gd -- OUT.png COLUMNS WIDTH HEIGHT  clip:share:turn:distance[:tilt[:step[:variant[:height]]]] ...
+# Beasts from close by, any clip, any side:  tierblatt.gd -- OUT.png COLUMNS WIDTH HEIGHT  clip:share:turn:distance[:tilt[:step[:variant[:height[:ahead]]]]] ...
 var daten := ProjectSettings.globalize_path("res://ausgabe/daten/")
 
 func _initialize() -> void:
@@ -57,7 +57,7 @@ func _initialize() -> void:
       "ochse":[".36,.115,.045","1,.95,.88"],"schwein":[".26,.135,.075","1,.9,.82"],"hund":[".62,.33,.14","1,.95,.86"],"fuchs":[".66,.225,.055","1,.97,.92"],"katze":[".46,.36,.27","1,.97,.92"],
       "reh":[".52,.225,.085","1,.95,.86"],"huhn":[".62,.21,.06","1,1,1"],"kraehe":[".42,.43,.46","1,1,1"],"schaf":["1,1,1","1,1,1"]}.get(art,["1,1,1","1,1,1"])
     if art=="hund" and not OS.get_environment("NACKT"):
-      paar = {"laufhund":[".46,.160,.060","1,.90,.80"],"hofhund":[".70,.44,.22","1,.95,.86"],"dachshund":[".085,.070,.062","1,.95,.86"],"spitz":[".95,.88,.76","1,1,1"]}.get(m.name.get_slice("_",1),paar)
+      paar = {"laufhund":[".40,.165,.072","1,.90,.82"],"hofhund":[".70,.44,.22","1,.95,.86"],"dachshund":[".085,.070,.062","1,.95,.86"],"spitz":[".95,.88,.76","1,1,1"]}.get(m.name.get_slice("_",1),paar)
     m.set_instance_shader_parameter("fell", farbe(paar[0]))
     m.set_instance_shader_parameter("zeichnung", farbe(paar[1]))
     if art=="ochse": m.set_instance_shader_parameter("scheck", float(OS.get_environment("SCHECK")) if OS.get_environment("SCHECK") else .3)
@@ -82,7 +82,7 @@ func _initialize() -> void:
     var weit := float(t[3])
     var neig := float(t[4]) if t.size()>4 else .25
     var h: float = float(t[7]) if t.size()>7 else {"hund":.36,"fuchs":.26,"katze":.2,"schaf":.55,"schwein":.4,"ochse":.95,"reh":.7,"huhn":.2,"hahn":.2,"kraehe":.17}.get(art,.5)
-    var z := Vector3(0,h,0)
+    var z := Vector3(0,h,float(t[8]) if t.size()>8 else 0.)
     k.look_at_from_position(z+Vector3(sin(dreh)*cos(neig),sin(neig),cos(dreh)*cos(neig))*weit, z)
     for n in 2: await process_frame
     await RenderingServer.frame_post_draw

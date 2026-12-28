@@ -730,6 +730,35 @@ impl Spiel {
                 self.welt.ueberfall([z(1), z(2)], z(3) as u16);
                 return;
             }
+            // besiegt NR [ganz]: that lord has given up; ganz: his village is ours at once.
+            "besiegt" => {
+                let nr = z(1) as u8;
+                if let Some(h) = self.welt.herrschaften.liste.get_mut(nr as usize) {
+                    h.besiegt = true;
+                }
+                if l.len() > 2 {
+                    godot_print!("SPUR besiegt {:?}", self.welt.befehl(Befehl::Siegwort(nr, regeln::herrschaft::eroberung::Siegwahl::Einnehmen)));
+                }
+                return;
+            }
+            // steuer: who collects just now and where.
+            "steuer" => {
+                // steuer warte: on until one of them stands at a door.
+                let da = |w: &regeln::Welt| w.leute.iter().any(|m| w.ist_sammler(m.id) && m.haltung == regeln::Haltung::Reden);
+                for _ in 0..if l.len() > 1 { (240. * 45. / SCHRITT) as usize } else { 0 } {
+                    if da(&self.welt) {
+                        break;
+                    }
+                    self.welt.schritt();
+                }
+                for m in self.welt.leute.iter().filter(|m| self.welt.ist_sammler(m.id)) {
+                    godot_print!("SPUR Sammler {} {} {:.1?}", m.id, m.name, m.ort);
+                }
+                if let Some(m) = self.welt.leute.iter().find(|m| self.welt.ist_sammler(m.id)) {
+                    self.post.borrow_mut().push(Wunsch::Hin(m.ort));
+                }
+                return;
+            }
             // vergeht HOURS: that much time passes unseen.
             "vergeht" => {
                 for _ in 0..(z(1) * 45. / SCHRITT) as usize {

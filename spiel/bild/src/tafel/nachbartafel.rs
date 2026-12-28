@@ -255,8 +255,19 @@ impl Werk {
             let mut z = self.zeile(8);
             let wort = "So unruhig sind die Leute dort. Ist der Balken voll, jagen sie deinen Vogt davon.";
             z.add_child(&self.bild(bild("grund", "groll"), 36., wort));
-            z.add_child(&self.messer(v.gaerung, 110., 12., if v.gaerung > 0.6 { KNAPP } else { WEISS }, wort));
+            z.add_child(&self.messer(v.gaerung, 84., 12., if v.gaerung > 0.6 { KNAPP } else { WEISS }, wort));
             z.add_child(&self.luft());
+            // What it is good for: the next cart with their dues.
+            let tage = v.naechster_karren.saturating_sub(welt.tag());
+            let wort = match tage {
+                _ if v.gaerung >= 0.45 => "Erst wenn es dort ruhiger wird, schicken sie wieder Abgaben.".to_string(),
+                0 => "Heute schicken sie dir einen Karren mit Abgaben.".to_string(),
+                1 => "Morgen schicken sie dir einen Karren mit Abgaben.".to_string(),
+                n => format!("In {n} Tagen schicken sie dir wieder einen Karren mit Abgaben."),
+            };
+            z.add_child(&self.bild(bild("knopf", "markt"), 34., &wort));
+            z.add_child(&self.zahl(&if v.gaerung >= 0.45 { "–".to_string() } else { tage.to_string() }, 18, false, &wort));
+            z.add_child(&self.spalt(8.));
             let wort = format!("{da} von deinen Leuten stehen dort, {soll} braucht es, damit Ruhe bleibt.");
             z.add_child(&self.bild(bild("knopf", "wache"), 34., &wort));
             z.add_child(&self.zahl(&format!("{da}/{soll}"), 18, false, &wort));
