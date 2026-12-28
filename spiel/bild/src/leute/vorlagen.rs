@@ -218,7 +218,8 @@ fn vorlagen(buch: &Buch, szene: Option<Gd<PackedScene>>, ab: &AtomicBool) -> (Vo
             }
             if let (Some(m), Some(h)) = (x.get_mesh(), x.get_skin()) {
                 let name = x.get_name().to_string();
-                if let Some(n) = name.strip_suffix("_1") {
+                // Close by each piece is on its own. From afar only a cape comes on top of the rest, and it goes by the whole name.
+                if let Some(n) = name.strip_suffix("_1").or(name.ends_with("_2").then_some(&name)) {
                     naht.dazu(n, &m);
                 }
                 schrank.insert(name, (m, h));

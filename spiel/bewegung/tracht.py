@@ -2,6 +2,8 @@
 
 import numpy as np
 
+import gewand
+from gewand import ENDE, HALSKRAGEN, HANDSCHUH, UMHANG
 from ruestung import BAND, BINDE, KETTE, STREIFEN
 
 
@@ -97,6 +99,8 @@ class Saum(dict):
 
 
 SAUM = Saum()
+UMHAENGE = ["7f8f8c", "9c5a40", "7d8c58", "6b5b48", "5f7f9c"]
+HANDSCHUHE = ["8a7f70", "8c4a34", "56616b"]
 
 
 def grundfarben():
@@ -174,6 +178,12 @@ def stuecke(art, basis):
         return dict(name=name, nur=nur, teile=teile, person=person, n=n, gesicht=form(person) if g is None else g, haar=ton,
                     farben=basis[0]["farben"], schnitt=(schnitt[0], *map(matt, schnitt[1:]), farbton if farbton == GEBLEICHT else matt(farbton or "895438")), bauch=bauch, schulter=schulter, **mehr)
 
+    def winters(ding):
+        """Nobody wears straw in the snow, not from afar either: there the hat is one with the clothes."""
+        if "straw" in ding["ganz"]:
+            ganz = [t for t in ding["ganz"] if t not in ("straw", "hair")] + ["hood"]
+            yield {**ding, "name": ding["name"] + "_winter", "fern": True, "ganz": ganz, "schnitt": (*ding["schnitt"][:4], matt("8c4a34"))}
+
     for i, (ton, hut, stoff, bauch, schulter, form_, unten_, schaerpe) in enumerate(LEUTE[art]):
         teil, farbton = eigen(i)
         hose = art != "frau" and form_ in ("weste", "hemd")
@@ -184,8 +194,10 @@ def stuecke(art, basis):
         schnitt = (5 if art == "kind" and i == 2 else 0, LEINEN if hemd else stoff, "e0d0ac" if hemd else SAUM[stoff], LEINEN)
         kopf = haar(teil, i) + bart(i)
         ganz = unten + kopf + ([teil] if teil else [])
-        yield stueck(f"{art}{i}", "leib", unten, i, vorn + i, ton=ton, schnitt=schnitt, farbton=farbton, bauch=bauch, schulter=schulter, ganz=ganz,
-                     unten=unten_, schuerze=SCHUERZE.get(i), weit_hose=hose, schaerpe=schaerpe, hemd=hemd, stiefel=art != "frau" and (hose or i % 2 == 0))
+        ding = stueck(f"{art}{i}", "leib", unten, i, vorn + i, ton=ton, schnitt=schnitt, farbton=farbton, bauch=bauch, schulter=schulter, ganz=ganz,
+                      unten=unten_, schuerze=SCHUERZE.get(i), weit_hose=hose, schaerpe=schaerpe, hemd=hemd, stiefel=art != "frau" and (hose or i % 2 == 0))
+        yield ding
+        yield from winters(ding)
         # "k" is the head from the portrait, "b" the same one with the hat left at home.
         for name, h, f in [("k", teil, farbton), ("b", "", ""), ("h", "helm" if art == "mann" else "kerchief", ""), ("c", "cap", ""), ("o", "coif", "")]:
             # "h" leaves room for a hat, "c" for a flat cap, "o" for a hood. They bring no cloth themselves.
@@ -195,7 +207,7 @@ def stuecke(art, basis):
             if name == "h" and art == "kind" or name == "c" and art != "mann":
                 continue
             t = oben + haar(h, i) + bart(i) + ([h] if h else [])
-            yield stueck(f"{art}_{name}{i}", "kopf", t, i, vorn + i, ton=ton, farbton=f, ohne=h if offen else "", weit=h == "hood")
+            yield stueck(f"{art}_{name}{i}", "kopf", t, i, vorn + i, ton=ton, farbton=f, ohne=h if offen else "")
     huete = {n: (b[4], b[5]) for n, b in BERUFE.items() if b[4]} if art != "kind" else {}
     if art == "frau":
         huete = {n: ("coif" if h == "coif" else "kerchief", f if h == "coif" else dict(straw="c9ab63").get(h, f)) for n, (h, f) in huete.items()}
@@ -206,14 +218,20 @@ def stuecke(art, basis):
     for i, f in enumerate(["5b7fa0", "8c4a34", "6c7f4a"]):
         huete[f"winter{i}"] = (warm, f)
     for name, (h, f) in huete.items():
-        yield stueck(f"{art}_hut_{name}", "hut", oben + [h], farbton=f, hut=h, weit=h == "hood")
+        yield stueck(f"{art}_hut_{name}", "hut", oben + [h], farbton=f, hut=h)
     if art != "kind":
         for name, eisen in (("wache", "kappe"), ("ruestung", "helm"), ("verband", "wickel")):
             yield stueck(f"{art}_hut_{name}", "hut", ["body", "gambeson" if art == "mann" else "tunic", "helm"], hut="helm", eisen=eisen, schulter=.05 * (art == "frau"))
         for name in ("rang", "verband"):
             yield stueck(f"{art}_{name}", name, ["body", "gambeson" if art == "mann" else "tunic"], schulter=.05 * (art == "frau"))
-    for i, f in enumerate(["6f8ea8", "9c5a40", "7d8c58"]):
-        yield stueck(f"{art}_umhang{i}", "umhang", oben, schnitt=(0, f, "f2e6cc", f), farbton=f)
+    # Loden and wool. A further colour is a further name here, the game counts them.
+    for i, f in enumerate(UMHAENGE):
+        yield stueck(f"{art}_umhang{i}", "umhang", oben, schnitt=(0, f, SAUM[f], f), farbton=f)
+    if art != "kind":
+        # Under a cape nobody sees the stripes on the sleeve, so the hem of it shows the rank.
+        yield stueck(f"{art}_umhang_rang", "umhang", oben, schnitt=(0, "5f7f9c", "e3a934", "5f7f9c"), farbton="5f7f9c")
+    for i, f in enumerate(HANDSCHUHE):
+        yield stueck(f"{art}_handschuh{i}", "handschuh", ["body"], schnitt=(0, f, f, f), farbton=f)
     if art == "kind":
         return
     for name, (muster, stoff, saum, arm, h, f, bauch, schulter, extra) in BERUFE.items():
@@ -225,9 +243,11 @@ def stuecke(art, basis):
         if hose:
             teile = [t for t in teile if t != "tunic"] + ["wams", "thighs"]
         hut = huete.get(name, ("coif" if art == "frau" else "", "cdbb95"))[0]
-        yield stueck(f"{art}_{name}", "leib", teile, 2, vorn + 2, ton=LEUTE[art][2][0], schnitt=(muster, stoff, saum, arm), farbton=huete.get(name, ("", GEBLEICHT))[1],
-                     bauch=bauch, schulter=schulter, rolle=name, unten=unten_, schaerpe=schaerpe, weit_hose=hose, stiefel=hose or art == "mann" and name in ("schmied", "steinhauer"),
-                     ganz=teile + (["hair"] if hut not in HAUBEN else []) + ([hut] if hut else []))
+        ding = stueck(f"{art}_{name}", "leib", teile, 2, vorn + 2, ton=LEUTE[art][2][0], schnitt=(muster, stoff, saum, arm), farbton=huete.get(name, ("", GEBLEICHT))[1],
+                      bauch=bauch, schulter=schulter, rolle=name, unten=unten_, schaerpe=schaerpe, weit_hose=hose, stiefel=hose or art == "mann" and name in ("schmied", "steinhauer"),
+                      ganz=teile + (["hair"] if hut not in HAUBEN else []) + ([hut] if hut else []))
+        yield ding
+        yield from winters(ding)
     if art == "frau":
         # A tabard over the dress; from afar steel-blue cloth passes for the iron on the head.
         for name in ("wache", "ruestung"):
@@ -272,7 +292,7 @@ def formen(art,person,ort,teil,daten,bauch,schulter):
         pos[rock,1]+=np.clip((.86-y[rock])*.25,0,.09)*[0,0,0,0,0,-.45][person]
 
 
-def zipfel(pos, normal, index, g):
+def zipfel(pos, normal, index, g, lose):
     """The hood runs out into a tip that hangs down the back, and lies in soft folds."""
     if not len(g):
         return
@@ -293,6 +313,7 @@ def zipfel(pos, normal, index, g):
     zug += d * (.008 * hals * np.sin(r[:, 1] * 150 + 2.2 * np.sin(np.arctan2(r[:, 0], r[:, 2]) * 2)))[:, None]
     zug += d * (.005 * np.clip(-d[:, 2], 0, 1) * np.sin(r[:, 0] * 90 + r[:, 1] * 25))[:, None]
     pos[g] += zug * mass
+    lose[g] = .8 * f
     if normal is None:
         return
     tri = index.reshape(-1, 3)
@@ -311,26 +332,8 @@ def zipfel(pos, normal, index, g):
 
 
 def ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte):
-    """A broad sash instead of the belt, and boots up to the calf."""
+    """Roomy breeches, and boots up to the calf."""
     mass, pos = {"mann": 1.0, "frau": 0.89, "kind": 0.665}[art], daten["POSITION"]
-    if tracht.get("schaerpe"):
-        # It lies on whatever is worn beneath, all the way round.
-        g = np.flatnonzero(teil == 3)
-        pos[g, 1] += (y[g] - y[g].mean()) * 2.1 * mass
-        rumpf = np.isin(teil, [4, 5, 20, 22, 23]) & (abs(pos[:, 1] - mitte * mass) < 0.13 * mass) & (abs(x) < (0.2 if art == "frau" else 0.23))
-        r, m = pos[rumpf], np.array([0, pos[rumpf, 2].mean()])
-        wo, weite = np.arctan2(r[:, 0], r[:, 2] - m[1]), np.hypot(r[:, 0], r[:, 2] - m[1])
-        for k in g:
-            w = np.arctan2(pos[k, 0], pos[k, 2] - m[1])
-            nah = (abs((wo - w + np.pi) % (2 * np.pi) - np.pi) < 0.4) & (abs(r[:, 1] - pos[k, 1]) < 0.05 * mass)
-            a = weite[nah].max() if nah.any() else weite[np.argsort(abs((wo - w + np.pi) % (2 * np.pi) - np.pi))[:6]].max()
-            a += (0.012 if art == "frau" else 0.007) * mass
-            pos[k, 0], pos[k, 2] = np.sin(w) * a, m[1] + np.cos(w) * a
-            # It bends with the cloth below, or it would stand off from a bowed back.
-            nah = np.flatnonzero(rumpf)[np.argsort(np.linalg.norm(r - pos[k], axis=1))[:5]]
-            anteil = np.bincount(daten["JOINTS_0"][nah].ravel(), daten["WEIGHTS_0"][nah].ravel().astype(float), 40)
-            j = np.argsort(-anteil)[:4]
-            daten["JOINTS_0"][k], daten["WEIGHTS_0"][k] = j, anteil[j] / anteil[j].sum() * daten["WEIGHTS_0"][k].sum()
     if tracht.get("weit_hose"):
         # The waistcoat hangs over the hips like a short skirt.
         s = teil == 23
@@ -359,6 +362,42 @@ def ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte):
             pos[k, 2] += r[:, 1] * weit[b]
 
 
+def zuschneiden(art, tracht, index, ort, teil, ton, daten, mitte):
+    """Sets the sleeves in along a clean line and puts on a belt or a sash that fits what is under it."""
+    stufe, mass = tracht["stufe"], {"mann": 1.0, "frau": 0.89, "kind": 0.665}[art]
+    felder = dict(ort=ort, teil=teil, ton=ton, arm=np.zeros(len(ort), bool), paspel=np.zeros(len(ort), bool), **daten)
+    if tracht["nur"] in ("leib", "hut", "rang"):
+        for name, weit in (("arm", 0), ("paspel", .007))[: 1 if stufe else 2]:
+            wert = np.where(np.isin(felder["teil"], [4, 5, 22]), gewand.armloch(art, *felder["ort"].T[:2]) - weit, -1.)
+            felder[name] = wert > 0
+            index, felder = gewand.schneiden(index, wert, felder, ("teil", "ton", "arm", "paspel"))
+        felder["paspel"] = felder["arm"] & ~felder["paspel"] & (stufe == 0)
+    alt = felder["teil"] == 3
+    if alt.any():
+        hoehe = felder["POSITION"][alt, 1].mean()
+        index = index[~alt[index[:, 0]]]
+        stoff = index[np.isin(felder["teil"][index[:, 0]], [4, 5, 20, 22, 23]) & ~felder["arm"][index[:, 0]]]
+        binde = bool(tracht.get("schaerpe"))
+        stuecke, a, _ = gewand.guertel(felder["POSITION"], stoff, felder["JOINTS_0"], felder["WEIGHTS_0"].astype(float), hoehe, mass, stufe, binde)
+        for i, (q, nn, d, g, lose, dy) in enumerate(stuecke):
+            if i and art == "kind" and not binde:
+                continue
+            n, m = len(felder["ort"]), len(q)
+            j, w = gewand.vier(g)
+            if dy is None:
+                o = np.column_stack([q[:, 0] / mass, mitte + (q[:, 1] - hoehe) / mass, q[:, 2] / mass])
+            else:
+                w_ = np.tile(a, m // len(a))
+                o = np.column_stack([np.sin(w_) * .15, (0.925 if art == "frau" else mitte) + dy, .035 + np.cos(w_) * .15])
+            dazu = dict(ort=o, teil=3 if dy is not None else ENDE, ton=6, arm=False, paspel=False, POSITION=q, NORMAL=nn, JOINTS_0=j, WEIGHTS_0=w, COLOR_0=1., LOSE=lose * .5)
+            for k, v in felder.items():
+                neu = np.empty((m, *v.shape[1:]), v.dtype)
+                neu[:] = dazu[k]
+                felder[k] = np.concatenate([v, neu])
+            index = np.concatenate([index, d + n])
+    return index, *(felder.pop(k) for k in ("ort", "teil", "ton")), {k: v for k, v in felder.items() if k not in ("arm", "paspel")}, felder["arm"], felder["paspel"]
+
+
 def kleiden(art, tracht, index, ort, teil, ton, **daten):
     rolle = tracht.get("rolle")
     frau = art == "frau"
@@ -371,19 +410,21 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         ohr=(teil==0)&(abs(x)>breite)&(z<.075)&(y>(1.36 if frau else 1.53))
         daten["POSITION"][ohr,0]*=breite/abs(x[ohr])
     if art != "frau":
-        zipfel(daten["POSITION"], daten.get("NORMAL"), index, np.flatnonzero(teil == tracht["gugel"]))
+        zipfel(daten["POSITION"], daten.get("NORMAL"), index, np.flatnonzero(teil == tracht["gugel"]), daten["LOSE"])
     kopf=tracht["n"]
-    f = daten["COLOR_0"].copy()
     mitte = 0.907 if frau else 1.005
     ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte)
+    index, ort, teil, ton, daten, aermel, paspel = zuschneiden(art, tracht, index.reshape(-1, 3), ort, teil, ton, daten, mitte)
+    x, y, z = ort.T
+    f = daten["COLOR_0"].copy()
     muster = 4
     if "schnitt" in tracht:
         muster, stoff, saum, arm, hut = tracht["schnitt"]
         f[ton == 3] = farbe(stoff)
         f[ton == 4] = farbe(saum)
         f[ton == 7] = farbe(arm)
-        f[np.isin(teil, [10, 11, 12, 13, 14, 15, 16])] = farbe(hut)
-    f[teil == 3] = farbe("b78157")
+        f[np.isin(teil, [10, 11, 12, 13, 14, 15, 16, HALSKRAGEN])] = farbe(hut)
+    f[np.isin(teil, [3, ENDE])] = farbe("b78157")
     f[ton == 1] = farbe(tracht["haar"])
     f[teil == 2] = farbe("935631")
     if "schnitt" not in tracht:
@@ -409,17 +450,15 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     neu1, neu2 = (ton == 3).astype(float), np.zeros(len(x))
     unten = tracht.get("unten")
     if tracht.get("weit_hose"):
-        ton = np.where(np.isin(teil, [0, 18]) & (y < 0.9) & (abs(x) < 0.25), 8, ton)
+        ton = np.where(np.isin(teil, [0, 18]) & (y < 0.98) & (abs(x) < 0.21), 8, ton)
     if unten:
         tief = np.isin(teil, [18] if tracht.get("weit_hose") else [18, 23]) & np.isin(ton, [3, 8]) | (teil == 0) & (ton == 8) & (y > 0.3) if not frau else (teil == 4) & (ton == 3) & (y < mitte)
         f[tief] = farbe(unten)
         neu1[tief], neu2[tief] = 0, 1
     if muster in [1, 2, 3] or frau and unten:
-        # Soften the dye boundary at the armhole.
-        a = (teil == 4) & (ton == 3) & ((y > mitte) | (not frau))
-        r = np.clip((abs(x[a]) - (0.14 if unten else 0.125 if frau else 0.157)) / (0.02 if unten else 0.065), 0, 1)[:, None]
-        f[a] += (farbe(arm) - f[a]) * r
-        neu1[a] *= 1 - r[:, 0]
+        a = (teil == 4) & (ton == 3) & aermel
+        f[a] = farbe(arm)
+        neu1[a] = 0
     if rolle == "mueller":
         f[(teil == 4) & (ton == 3)] *= [0.72, 0.83, 1.0]
     if rolle == "schmied":
@@ -431,12 +470,16 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     if tracht.get("schuerze"):
         f[teil == 19] = farbe(tracht["schuerze"])
     if tracht.get("schaerpe"):
-        f[teil == 3] = farbe(tracht["schaerpe"])
+        f[np.isin(teil, [3, ENDE])] = farbe(tracht["schaerpe"])
+        f[teil == ENDE] *= 0.86
     if tracht.get("hemd"):
-        neu1[:] = teil == 3
+        neu1[:] = np.isin(teil, [3, ENDE])
     # Shadow along the waist and under sleeves, even when shadow maps are off.
     laenge = 1.32 if frau else 1.50
-    f[teil != 3] *= (1 - 0.32 * np.exp(-(((y[teil != 3] - mitte) / 0.045) ** 2)))[:, None]
+    frei = ~np.isin(teil, [3, ENDE, UMHANG, HANDSCHUH])
+    f[frei] *= (1 - 0.32 * np.exp(-(((y[frei] - mitte) / 0.045) ** 2)))[:, None]
+    # The seam where the sleeve is set in.
+    f[paspel] *= 0.6
     f[(teil == 1) & (abs(x) < 0.22)] *= 0.6
     if rolle == "schmied":
         s = np.isin(teil, [0, 1, 18]) & (abs(x) > 0.23) & (y < 1.17)
@@ -450,9 +493,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     vor = z[tri].mean(1)
     gesicht = (t == 0) & (h > (1.31 if frau else 1.47)) & (vor > (0.07 if frau else 0.09))
     bein = np.isin(t, [0, 18]) & (ton[tri[:, 0]] == 8)
-    arm = (ax > (0.203 if frau else 0.245)) & (h > mitte - 0.038)
-    rumpf = np.isin(t, [4, 5, 20, 22, 23]) & ~arm
-    leder = np.isin(t, [2, 7])
+    rumpf = np.isin(t, [4, 5, 20, 22, 23]) & ~aermel[tri[:, 0]]
+    leder = np.isin(t, [2, 7]) | (t == ENDE) & (not tracht.get("schaerpe"))
     haut = np.isin(t, [0, 18]) & ~bein & ~gesicht
     gruppe = np.select(
         [gesicht, haut, bein, rumpf, t == 3, leder, np.isin(t, [8, 9, 17]), t == 13],
@@ -461,13 +503,11 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     )
     if tracht.get("schaerpe"):
         gruppe[t == 3] = 8
-    if tracht["nur"] == "umhang":
-        gruppe[:] = 8
     # Mail: 19 lies flat on the sleeves, 20 runs round body and head.
     gruppe[t == KETTE] = 20
     if tracht.get("kette"):
-        aermel = (np.isin(daten["JOINTS_0"], [*range(8, 14), *range(15, 21)]) * daten["WEIGHTS_0"]).sum(axis=1)
-        gruppe[(aermel[tri].mean(axis=1) > .45) & np.isin(t, [4, 22])] = 19
+        kettenarm = (np.isin(daten["JOINTS_0"], [*range(8, 14), *range(15, 21)]) * daten["WEIGHTS_0"]).sum(axis=1)
+        gruppe[(kettenarm[tri].mean(axis=1) > .45) & np.isin(t, [4, 22])] = 19
     winkel = np.arctan2(x, z - 0.035) / (2 * np.pi)
     hinten = np.ptp(winkel[tri], axis=1) > 0.5
     k = gruppe[:, None] * 2 + (hinten[:, None] & (winkel[tri] < 0))
@@ -492,6 +532,9 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     feld(10, 256 + rund * 478, 50 + ((0.925 if frau else mitte) - b) * 840)
     feld(18, 256 + a * 1000, 325 + c * 610)
     feld(8, 256 + a * 550, 502 - (b - 0.78) * 460)
+    # What goes round the body takes the cloth that way as well.
+    rings = (g == 8) & np.isin(teil[ids], [3, UMHANG, HALSKRAGEN])
+    u[rings], v[rings] = 256 + rund[rings] * 476, 60 + np.clip((1.5 - b[rings]) * 420, 0, 200)
     feld(9, 256 + rund * 476, 460 - (b - (1.26 if frau else 1.46)) * 1200)
     kette = g >= 19
     feld(19, 256 + (a + c * np.sign(a)) * 400, 256 + (b - 1.2) * 400)
@@ -503,7 +546,7 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     if muster == 2:
         farben[(g == 8) & (teil[ids] == 4) & (ton[ids] == 3)] *= [0.72, 0.7, 0.66]
     if muster == 3:
-        farben[(g == 8) & (teil[ids] == 4) & (ton[ids] == 3)] *= [0.66, 0.38, 0.26]
+        farben[(g == 8) & np.isin(teil[ids], [4, 5]) & (ton[ids] == 3)] *= [0.66, 0.38, 0.26]
     # Six expressions per tile, plus unpainted skin samples for the limbs.
     for ok,n in ((g==12+frau,kopf),(g==16,0)):
         u[ok]=u[ok].clip(12,500)*170/512+n%3*170
@@ -512,7 +555,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     g = np.choose(np.clip(g - 15, 0, 3), [g, 12, 8, 10])
     uv = (np.column_stack([u, v]).clip(6, 506) + 512 * np.column_stack([g % 4, g // 4])) / 2048.0
     daten.pop("COLOR_0")
-    # The alpha channel tells the shader which parts are polished steel (0) or mail (0.7).
+    # The alpha channel tells the shader which parts are polished steel (0) or mail (0.7), and above 0.85 how loose the cloth hangs.
+    lose = np.clip(daten.pop("LOSE")[ids], 0, 1)
     farben[kette] = farbe("8d97a3")
-    farben = np.column_stack([np.clip(farben, 0, 1), np.where(kette, 0.7, teil[ids] != 21)])
+    farben = np.column_stack([np.clip(farben, 0, 1), np.where(kette, 0.7, np.where(teil[ids] == 21, 0, 1 - 0.14 * lose))])
     return neu, dict(TEXCOORD_0=uv, TEXCOORD_1=np.column_stack([neu1, neu2])[ids] * ~kette[:, None], COLOR_0=farben, **{k: a[ids] for k, a in daten.items()})

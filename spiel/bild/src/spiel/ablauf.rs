@@ -214,6 +214,7 @@ impl Spiel {
         self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         heil::regt(ruht, "Leute", || {
             t.leute.regen = t.natur.wetter().regen;
+            t.leute.schnee = (t.natur.fallend() - t.leute.regen).max(0.);
             t.leute.nass = t.leute.regen > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {

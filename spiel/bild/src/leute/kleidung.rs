@@ -186,10 +186,15 @@ impl Leute {
         let da = |n: &str| self.schrank.contains_key(&format!("{n}_0"));
         let kind = m.wer == Wer::Kind;
         let i = m.gesicht % regeln::leute::koepfe(m.wer);
-        let umhang = (t.winter || t.regen).then(|| format!("{art}_umhang{}", m.id % 3));
+        // As many colours as there are in tracht.py.
+        let farbe = |n: &str, wer: u32| format!("{art}_{n}{}", wer as usize % (0..).take_while(|k| da(&format!("{art}_{n}{k}"))).count().max(1));
+        let umhang = (t.winter || t.regen).then(|| if t.rang && !kind { format!("{art}_umhang_rang") } else { farbe("umhang", m.id) });
+        // One in four has lost them again.
+        let handschuh = (t.winter && m.id % 4 != 3).then(|| farbe("handschuh", m.id / 5));
+        let warm = umhang.into_iter().chain(handschuh);
         let fremd = format!("{art}_k_{}", t.kleid);
         if !t.kleid.is_empty() && da(&fremd) {
-            return [format!("{art}_{}", t.kleid), fremd].into_iter().chain(umhang).collect();
+            return [format!("{art}_{}", t.kleid), fremd].into_iter().chain(warm).collect();
         }
         let mut leib = format!("{art}_{}", if t.kleid == "hemd" { "schaefer" } else { t.kleid });
         if kind || t.kleid.is_empty() || !da(&leib) {
@@ -221,7 +226,7 @@ impl Leute {
         };
         let binde = (t.verband && !kind).then(|| format!("{art}_verband"));
         let rang = (t.rang && !t.winter).then(|| format!("{art}_rang"));
-        [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(rang).chain(binde).chain(umhang).collect()
+        [leib, kopf].into_iter().chain(hut.map(|h| h.0)).chain(rang).chain(binde).chain(warm).collect()
     }
     /// Nobody buys the same bolt of cloth as the neighbour. Trades keep their colour, only washed more or less often.
     pub(super) fn faerbung(&self, m: &Mensch, t: &Tracht) -> Option<(String, [Vector3; 2])> {
@@ -294,13 +299,19 @@ impl Leute {
         let faerbung = self.faerbung(m, t);
         let wurf = [Wurf::OFF, Wurf::ON, Wurf::ON, Wurf::SHADOWS_ONLY][l];
         let (von, bis) = WEITEN[l];
-        let stuecke = self.stuecke(m, t);
+        let mut stuecke = self.stuecke(m, t);
+        if l == 2 {
+            if t.winter && self.schrank.contains_key(&format!("{}_winter_2", stuecke[0])) {
+                stuecke[0] += "_winter";
+            }
+            stuecke.retain(|n| self.schrank.contains_key(&format!("{n}_2")));
+        }
         let kopf = |name: &str| ["_k", "_b", "_h", "_c", "_o"].iter().any(|k| name.contains(k));
         // The faded cloth of a poor household must not fade the face, so there the body stays on its own.
         let fest = if t.arm { 1 } else { 0 };
-        let eins = Some(&stuecke[fest..]).filter(|s| matches!(l, 1 | 3) && s.len() > 1).and_then(|s| {
+        let eins = stuecke.get(fest..).filter(|s| l > 0 && s.len() > 1).and_then(|s| {
             let g = s.iter().enumerate().find_map(|(i, n)| gugel(m, n).map(|(alt, neu)| (i, alt, neu)));
-            self.naht.eins(s, g)
+            if l == 2 { self.naht.eins(&s.iter().map(|n| format!("{n}_2")).collect::<Vec<_>>(), None) } else { self.naht.eins(s, g) }
         });
         for (i, name) in stuecke.iter().enumerate() {
             let Some((mesh, haut)) = self.schrank.get(&format!("{name}_{}", if l == 3 { 1 } else { l })) else { continue };
@@ -339,7 +350,7 @@ impl Leute {
                 x.set_instance_shader_parameter("kopf_alt", &alt.to_variant());
                 x.set_instance_shader_parameter("farbe_oben", &neu.to_variant());
             }
-            if let Some((_, [oben, unten])) = faerbung.as_ref().filter(|f| f.0 == *name) {
+            if let Some((_, [oben, unten])) = faerbung.as_ref().filter(|_| i == 0) {
                 x.set_instance_shader_parameter("farbe_oben", &oben.to_variant());
                 x.set_instance_shader_parameter("farbe_unten", &unten.to_variant());
             }
@@ -347,6 +358,22 @@ impl Leute {
     }
     /// The clothes for just now, by who it is and what the year asks for.
     pub(super) fn tracht(&self, welt: &Welt, m: &Mensch, huete: &[u32], im_hemd: &[u32]) -> Tracht {
+        if let Some((kleid, wie)) = self.probe_kleid.get(&m.id) {
+            let ja = |w: &str| wie.iter().any(|x| x == w);
+            return Tracht {
+                wer: m.wer,
+                kleid,
+                winter: ja("winter"),
+                regen: ja("regen"),
+                arm: ja("arm"),
+                barhaupt: ja("barhaupt"),
+                rang: ja("rang"),
+                verband: ja("verband"),
+                buendel: ja("buendel") as u8,
+                kind: ja("kind") as u8,
+                ..Default::default()
+            };
+        }
         let kleid = match m.rolle {
             // Out of bed as they are.
             Rolle::Dorf if im_hemd.contains(&m.id) => "hemd",

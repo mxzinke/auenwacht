@@ -16,7 +16,7 @@ instance uniform float person=0.;
 instance uniform float spricht=0.;
 // Whoever has stood in a raid keeps a scar.
 instance uniform float narbe=0.;
-// How wet the clothes are, 0 to 1.
+// How wet the clothes are, 0 to 1. Below zero it is snow that lies on them.
 instance uniform float trieft=0.;
 // How much blood is on them, 0 to 1.
 instance uniform float blutet=0.;
@@ -24,7 +24,20 @@ varying float lid;
 varying float mund;
 
 #include "res://natur/sonne.gdshaderinc"
+#include "res://natur/wind.gdshaderinc"
+#include "res://natur/schnee.gdshaderinc"
 void vertex() {
+    // How loose the cloth hangs, painted beside the colour: a hem, the end of a sash, the tip of a hood. Below .855 it is mail and steel.
+    float lose=COLOR.a>.855 ? (1.-COLOR.a)*7.1 : 0.;
+    if (lose>.02) {
+        vec3 ort=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+        vec2 w=wiegt(ort.xz+person*.37,3.3,1.6);
+        float stark=max(length(w),.05);
+        // To windward it lies against the body, to leeward it flies, in small waves that run down to the hem.
+        float lee=smoothstep(-.35,.9,dot((mat3(MODEL_MATRIX)*NORMAL).xz,w)/stark);
+        w*=lose*(.06+.94*lee)*(.040+.012*sin(TIME*8.3-ort.y*17.+person+ort.x*9.));
+        VERTEX+=vec3(w.x,.35*length(w)*lee,w.y)*mat3(MODEL_MATRIX);
+    }
     float t=TIME+person*7.31;
     float takt=3.1+1.9*fract(person*.618);
     float f=mod(t,takt);
@@ -73,6 +86,14 @@ void fragment() {
         float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
         nasser=smoothstep(.0,.7,trieft*(1.05+.45*oben));
         c*=mix(vec3(1.),haut ? vec3(.93,.91,.90) : vec3(.52,.53,.57),nasser);
+    }
+    // Snow stays where cloth looks up, on the shoulders, a hat, a hood, in crumbs first. A face melts it.
+    float weiss=0.;
+    if (trieft<0. && !haut) {
+        float oben=(mat3(INV_VIEW_MATRIX)*NORMAL).y;
+        vec2 z=UV*vec2(790.,740.)+person;
+        float krume=.5+.22*sin(z.x+1.7*sin(z.y*.7))+.22*sin(z.y*1.3+1.4*sin(z.x*.6))+.06*sin(z.x*3.7+z.y*2.9);
+        weiss=smoothstep(.0,.30,oben-.52+.62*(krume-.5)-.35*(1.+trieft))*min(-trieft*2.,1.)*.92;
     }
     // Washed out and a little dusty.
     float grau=dot(c,vec3(.3,.5,.2));
@@ -134,8 +155,12 @@ void fragment() {
         vec2 z=f+.4*sin(f.yx*2.7+person)+.17*sin(f.yx*7.9+1.)+.07*sin(f*23.);
         float hof=(sin(z.x*1.31)*sin(z.y*1.13)+sin(z.x*.53+1.7)*sin(z.y*.61+person))*.5;
         float g=mix(.90,.36,blutet);
-        float satt=smoothstep(g,g+.12,hof)*(1.-.4*trieft);
+        float satt=smoothstep(g,g+.12,hof)*(1.-.4*max(trieft,0.));
         ALBEDO=mix(ALBEDO,vec3(.095,.005,.004)*mix(1.,.5,smoothstep(g+.05,g+.35,hof)),satt*.97);
+    }
+    if(weiss>0.) {
+        ALBEDO=mix(ALBEDO,schneeton(),weiss);
+        ROUGHNESS=mix(ROUGHNESS,1.,weiss);
     }
     NORMAL=erhaben(NORMAL,TANGENT,BINORMAL,falten,1.);
     BELICHTE

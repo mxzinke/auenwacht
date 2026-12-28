@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation
 
+import gewand
 import hand
 import ruestung
 from gelenke import E, norm
@@ -201,7 +202,9 @@ class Figur:
         for nummer, tracht in enumerate(stuecke(art, json.loads((VORLAGE / "tracht.json").read_text())[art])):
             for stufe, lod in enumerate(daten["lods"]):
                 nur = tracht["nur"]
-                if stufe == 2:
+                if stufe < 2 and tracht.get("fern"):
+                    continue
+                if stufe == 2 and nur != "umhang":
                     if nur != "leib":
                         continue
                     nur, tracht = None, {**tracht, "teile": tracht["ganz"]}
@@ -241,7 +244,14 @@ class Figur:
                     [2.5, np.where(p[:, 1] < 0.47, 4.0, 1.6), 1.0],
                     0.6,
                 )
+                if tracht.get("weit_hose"):
+                    # Below the knee the breeches go on in the leg itself: no step where one part ends.
+                    tiefe[np.isin(teil, [0, 18]) & (p[:, 1] > 0.2) & (p[:, 1] < 0.31)] = 0
                 p -= normal * (0.006 * verdeckt * tiefe)[:, None]
+                if stufe == 2 and "hood" in tracht["teile"]:
+                    # From afar a hood has so few corners that the crown would look out of it.
+                    haut = np.isin(teil, [0, 1, 9]) & (p[:, 1] > p[teil == 0, 1].max() - 0.05)
+                    p[haut] = (p[haut] - p[haut].mean(0)) * [0.6, 1, 0.6] + p[haut].mean(0) - [0, 0.03, 0]
                 if {"cap", "straw", "helm", "felt", "kerchief"}.intersection(tracht["teile"]):
                     haar = teil == 9
                     hut = np.isin(teil, [nummer_von(t) for t in ("cap", "straw", "helm", "felt")])
@@ -313,12 +323,6 @@ class Figur:
                     t = teil[auswahl[:, 0]]
                     hoch = schnitt[auswahl, 1].mean(axis=1)
                     oben = np.isin(t, kopfteile) | (t == 0) & (hoch > (1.305 if art == "frau" else 1.465))
-                    if tracht.get("weit"):
-                        # The collar of the hood lies over vests and broad shoulders.
-                        kragen = teil == nummer_von("hood")
-                        y = schnitt[kragen, 1]
-                        p[kragen] += normal[kragen] * (0.006 * np.clip((1.5 - y) / 0.07, 0, 1))[:, None]
-                        p[kragen, 0] *= 1 + 0.08 * np.exp(-(((y - 1.38) / 0.136) ** 2))
                     if nur == "leib":
                         k = ~oben
                     elif nur == "kopf":
@@ -333,14 +337,20 @@ class Figur:
                             p = ruestung.kante(p, auswahl[k], KRAGEN[art] / 2)
                     elif nur == "hut":
                         k = t == nummer_von(tracht["hut"])
+                    elif nur == "handschuh":
+                        # The hand once more, a little thicker.
+                        k = ((np.isin(gelenk, [*range(10, 14), *range(17, 21)]) * w).sum(axis=1) > 0.4)[auswahl].all(axis=1)
+                        p, teil = p + normal * 0.0017, np.full(n, gewand.HANDSCHUH, np.uint8)
+                        farbe = np.full(n, 3, np.uint8)
                     else:
-                        # The hem of the cape runs level around the chest and arms.
-                        saumhoch = 1.03 if art == "frau" else 1.19
-                        k = (t == nummer_von("tunic")) & (schnitt[auswahl, 1].max(axis=1) > saumhoch)
-                        unter = schnitt[:, 1] < saumhoch
-                        p = p + normal * (0.0145 + 0.009 * np.clip((1.45 - schnitt[:, 1]) / 0.3, 0, 1))[:, None]
-                        p[unter, 1] = saumhoch / 2
+                        k = np.zeros(len(t), bool)
+                    if "hood" in tracht["teile"]:
+                        # Its collar is a piece of its own, see below.
+                        k = k & ((t != nummer_von("hood")) | (hoch > 1.475))
                     auswahl = auswahl[k]
+                if tracht.get("weit_hose"):
+                    # Under the belt the flaps take over from the waistcoat.
+                    auswahl = auswahl[(teil[auswahl[:, 0]] != nummer_von("wams")) | (schnitt[auswahl, 1].mean(axis=1) > 0.985)]
                 if art == "frau" and nur == "leib":
                     # The base mesh ends at the ankles. A lifted hem shows the stockings.
                     ecken, n = 10 if stufe == 0 else 6, len(p)
@@ -404,13 +414,33 @@ class Figur:
                     gelenk = np.vstack([gelenk, np.tile(np.array([6, 0, 0, 0], np.uint8), (len(r), 1))])
                     w = np.vstack([w, np.tile([1.0, 0, 0, 0], (len(r), 1))])
                     farbe, teil = np.append(farbe, np.full(len(r), 1, np.uint8)), np.append(teil, np.full(len(r), nummer_von("hair"), np.uint8))
-                def dazu(neu, nn, dreiecke, was, gj, gw):
+                lose = []
+
+                def dazu(neu, nn, dreiecke, was, gj, gw, ton=6, weht=None):
                     nonlocal p, schnitt, normal, gelenk, w, farbe, teil, auswahl
                     auswahl = np.concatenate([auswahl, dreiecke + len(p)])
                     p, schnitt, normal = np.vstack([p, neu]), np.vstack([schnitt, neu * 2]), np.vstack([normal, nn])
                     gelenk, w = np.vstack([gelenk, gj]), np.vstack([w, gw])
-                    farbe, teil = np.append(farbe, np.full(len(neu), 6, np.uint8)), np.append(teil, np.full(len(neu), was, np.uint8))
+                    farbe, teil = np.append(farbe, (np.zeros(len(neu), np.uint8) + ton).astype(np.uint8)), np.append(teil, np.full(len(neu), was, np.uint8))
+                    if weht is not None:
+                        lose.append((len(p) - len(neu), weht))
 
+                gugel = "hood" in tracht["teile"] and nur in ("kopf", "hut")
+                if nur == "umhang" or gugel:
+                    # What lies under it, without the forearms.
+                    unterarm = (np.isin(gelenk, [*range(9, 14), *range(16, 21)]) * w).sum(axis=1) > 0.35
+                    hals = 1.325 if art == "frau" else 1.487
+                    drunter = np.isin(teil, [nummer_von(t) for t in ("body", "shirt", "tunic", "wams", *(["veil"] if art == "frau" else []))]) & ~unterarm
+                    drunter &= (schnitt[:, 1] < hals) & (schnitt[:, 1] > (0.8 if art == "frau" else 0.9))
+                    mantel = (teil == nummer_von("hood")) & (abs(schnitt[:, 1] - 1.49) < 0.02)
+                    nacken = np.isin(teil, [0, nummer_von("shirt"), nummer_von("tunic")]) & (abs(schnitt[:, 1] - hals) < 0.02) & (np.hypot(schnitt[:, 0], schnitt[:, 2] - 0.02) < 0.11)
+                    if gugel:
+                        drunter |= (teil == nummer_von("hood")) & (abs(schnitt[:, 1] - 1.465) < 0.022)
+                    q, nn, dreiecke, weht, g, (kragen, unten, spalten) = gewand.mantel(art, "kragen" if gugel else "umhang", stufe, schnitt[drunter], schnitt[mantel if gugel else nacken])
+                    zeile = np.arange(len(q)) // spalten
+                    # Collar and hem in a deeper shade.
+                    ton = np.where(gugel | (zeile >= kragen) & (zeile < unten - 1), 3, 4)
+                    dazu(q / 2, nn, dreiecke, gewand.HALSKRAGEN if gugel else gewand.UMHANG, *gewand.vier(g), ton, weht * (0.3 if gugel else 0.9))
                 if tracht.get("eisen"):
                     teil = np.where(teil == nummer_von("gambeson" if art == "mann" else "tunic"), ruestung.KETTE, teil)
                     for neu, nn, dreiecke, was in ruestung.helm(art, tracht["eisen"], stufe, p[(gelenk[:, 0] == 6) & (w[:, 0] > .6) & np.isin(teil, [nummer_von("body"), nummer_von("hair")])]):
@@ -462,6 +492,9 @@ class Figur:
                     w[ids[rock]] = gewichte / gewichte.sum(axis=1, keepdims=True)
                     pos[rock, 0] *= 1 + 0.101 * unten
                     pos[rock, 2] *= 1 + 0.115 * unten
+                    # A long gown goes with the shins as well, or they come through it.
+                    lang = (teil[ids] == nummer_von("gown")) & (schnitt[ids, 1] < 0.97)
+                    j[lang], w[ids[lang]] = gewand.beine(pos[lang], *schnitt[ids[lang], :2].T, j, w)
                 if art == "kind":
                     # Shorten jaw and nose, keep the width of the temples.
                     kopf = (j == 6).astype(float)
@@ -473,9 +506,9 @@ class Figur:
                     pos[:, 2] -= 0.16 * np.maximum(z - 0.051, 0) * kopf
                 if tracht.get("weit_hose"):
                     # The short skirt of a waistcoat rides up with the thigh.
-                    stoff = np.isin(teil[ids], [5, 23]) & (schnitt[ids, 1] < 0.99)
+                    stoff = np.isin(teil[ids], [5, 23]) & (schnitt[ids, 1] < 0.965)
                     x, y = schnitt[ids[stoff], 0], schnitt[ids[stoff], 1]
-                    anteil = np.clip((0.99 - y) / 0.2, 0, 1) ** 0.7 * 0.92
+                    anteil = np.clip((0.965 - y) / 0.17, 0, 1) ** 0.8 * 0.92
                     links = np.clip(0.5 + x / 0.13, 0, 1)
                     links = links * links * (3 - 2 * links)
                     j[stoff] = np.column_stack((x * 0 + 1, x * 0 + 21, x * 0 + 25, x * 0)).astype(j.dtype)
@@ -497,7 +530,17 @@ class Figur:
                     saum.append((pos[rand], j[rand], w[ids[rand]]))
                 farben = np.minimum(1, np.array(tracht["farben"])[farbe[ids]])
                 farben[teil[ids] == 21] = [0.27, 0.352, 0.422]
-                index, stoff = kleiden(art, {**tracht, "gugel": nummer_von("hood")}, index, schnitt[ids], teil[ids], farbe[ids],
+                # How far the wind may take it: free at the hem, held where it is sewn.
+                hoch, t = schnitt[:, 1], teil
+                weht = np.select(
+                    [np.isin(t, [4, 19]) & (art == "frau"), t == nummer_von("gown"), np.isin(t, [22, 23, ruestung.KETTE]) & (art != "frau"), t == nummer_von("braid"), t == nummer_von("veil")],
+                    [np.clip((0.77 - hoch) / 0.67, 0, 1) ** 1.3, np.clip((0.95 - hoch) / 0.8, 0, 1) ** 1.3, 0.55 * np.clip((0.96 - hoch) / 0.42, 0, 1) ** 1.2, 0.35 * np.clip((1.38 - hoch) / 0.27, 0, 1), 0.3 * np.clip((1.29 - hoch) / 0.1, 0, 1)],
+                    0.0,
+                )
+                for ab, wert in lose:
+                    weht[ab:ab + len(wert)] = wert
+                index, stoff = kleiden(art, {**tracht, "gugel": nummer_von("hood"), "stufe": stufe}, index, schnitt[ids], teil[ids], farbe[ids],
+                    LOSE=weht[ids],
                     POSITION=pos,
                     NORMAL=normal[ids],
                     JOINTS_0=j,
