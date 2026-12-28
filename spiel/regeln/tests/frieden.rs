@@ -108,3 +108,84 @@ fn ein_festtag_reicht_nicht_und_der_balken_faellt() {
     w.herren_allein(1);
     assert_eq!(w.weiler_aussicht(0).unwrap().tage, 0);
 }
+
+use regeln::herrschaft::abhaengig::{Handel, LAST, TAGE};
+fn handelsdorf() -> Welt {
+    let mut w = nachbarn();
+    let ware = w.herrschaft(0).unwrap().wesen.mangel;
+    let n = LAST * TAGE as u16;
+    w.bauten[0].lager[ware] += n;
+    w.buch.rein[ware as usize] += n as i64;
+    w
+}
+#[test]
+fn lieferungen_bringen_land_ohne_besatzung() {
+    let mut w = handelsdorf();
+    let ware = w.herrschaft(0).unwrap().wesen.mangel;
+    let (taler, da) = (w.taler, w.lieferbar(ware));
+    for tag in 0..TAGE {
+        assert!(w.befehl(Befehl::Nachbarhandel(0, Handel::Fuegen)).is_err());
+        w.befehl(Befehl::Nachbarhandel(0, if tag == 0 { Handel::Verkaufen } else { Handel::Schenken })).unwrap();
+        assert_eq!(w.bindung_an_uns(0).tage, tag + 1);
+        assert!(w.befehl(Befehl::Nachbarhandel(0, Handel::Schenken)).is_err());
+        w.zeit += TAG as f64;
+    }
+    assert_eq!(w.taler, taler + LAST as i32 * ware.wert());
+    assert_eq!(w.lieferbar(ware), da - LAST as u32 * TAGE as u32);
+    w.bilanz().unwrap();
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    w.befehl(Befehl::Nachbarhandel(0, Handel::Fuegen)).unwrap();
+    assert!(w.land.gebiete[2].eigen);
+    assert_eq!(w.besatzung(0), (0, 0));
+    assert!(w.befehl(Befehl::Nachbarhandel(0, Handel::Verkaufen)).is_err());
+    w.herren_allein(6);
+    assert!(w.herrschaft(0).unwrap().vogtei.is_some());
+}
+#[test]
+fn keine_eigenen_oder_zurueckverkauften_waren() {
+    let mut w = handelsdorf();
+    assert!(w.befehl(Befehl::Nachbarhandel(255, Handel::Schenken)).is_err());
+    let h = &mut w.herrschaften.liste[0];
+    h.wesen.ueberfluss = h.wesen.mangel;
+    assert!(w.befehl(Befehl::Nachbarhandel(0, Handel::Verkaufen)).is_err());
+    assert_eq!(w.bindung_an_uns(0).tage, 0);
+}
+#[test]
+fn sperre_kostet_ansehen_und_lieferpausen_zaehlen() {
+    let mut w = handelsdorf();
+    w.befehl(Befehl::Nachbarhandel(0, Handel::Schenken)).unwrap();
+    let vorher = w.gunst_von(0, Seite::Wir);
+    w.befehl(Befehl::Nachbarhandel(0, Handel::Sperren)).unwrap();
+    assert!(w.gunst_von(0, Seite::Wir) < vorher);
+    w.zeit += TAG as f64;
+    assert!(w.befehl(Befehl::Nachbarhandel(0, Handel::Schenken)).is_err());
+    w.zeit += 2. * TAG as f64;
+    assert_eq!(w.bindung_an_uns(0).tage, 0);
+    w.befehl(Befehl::Nachbarhandel(0, Handel::Oeffnen)).unwrap();
+    w.befehl(Befehl::Nachbarhandel(0, Handel::Schenken)).unwrap();
+    assert_eq!(w.bindung_an_uns(0).tage, 1);
+}
+
+#[test]
+fn verschwagerte_bitten_um_hilfe_und_merken_sich_den_wortbruch() {
+    use regeln::herrschaft::{
+        Kunde,
+        sinn::Erwaegung,
+        zug::{Beutewunsch, Tageszeit},
+    };
+    let mut w = nachbarn();
+    w.herrschaften.friedlich = false;
+    for h in &mut w.herrschaften.liste {
+        h.naechste_tat = 999;
+        h.naechster_bote = 999;
+        h.buch.einwohner = 60.;
+        h.buch.waffen = 6;
+    }
+    w.befehl(Befehl::Hochzeit(1, Mitgift::Taler)).unwrap();
+    let vorher = w.gunst_von(1, Seite::Wir);
+    w.ruesten_probe(0, Erwaegung { gegen: Seite::Herr(1), koepfe: 4, tageszeit: Tageszeit::Mittag, wunsch: Beutewunsch::Alles, aussicht: 0.6, wert: 9. });
+    assert!(w.meldungen.iter().any(|m| matches!(&m.was, welt::Was::Herrschaft(1, _, Kunde::Hilferuf))));
+    w.herren_allein(3);
+    assert!(w.herrschaft(1).unwrap().gedaechtnis.0.iter().any(|x| x.von == Seite::Wir && x.was == Tat::Wortbruch && x.mass >= 1.));
+    assert!(w.gunst_von(1, Seite::Wir) < vorher - 3.);
+}

@@ -82,6 +82,7 @@ pub enum Befehl {
     Bote(u8, crate::herrschaft::vertrag::Angebot),
     Antwort(u32, bool),
     /// What we want of a lord whose village is in our hands.
+    Nachbarhandel(u8, crate::herrschaft::abhaengig::Handel),
     Hochzeit(u8, crate::herrschaft::hochzeit::Mitgift),
     Siegwort(u8, crate::herrschaft::eroberung::Siegwahl),
     /// We have lost: thalers, or land.
@@ -330,6 +331,7 @@ impl Welt {
             Befehl::Zugwort(id, w) => self.zugwort(id, w)?,
             Befehl::Bote(nr, was) => self.bote_senden(nr, was)?,
             Befehl::Antwort(id, ja) => self.boten_antwort(id, ja)?,
+            Befehl::Nachbarhandel(nr, was) => self.nachbarhandel(nr, was)?,
             Befehl::Hochzeit(nr, was) => self.hochzeit(nr, was)?,
             Befehl::Siegwort(nr, w) => self.siegwort(nr, w)?,
             Befehl::Nachgeben(zahlt) => self.nachgeben(zahlt)?,

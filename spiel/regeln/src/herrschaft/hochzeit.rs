@@ -60,10 +60,9 @@ impl Welt {
         })
     }
     pub fn hochzeit_fehlt(&self, nr: u8, was: Mitgift) -> Option<String> {
-        let h = self.herrschaft(nr);
-        if h.is_none_or(|h| h.besiegt || h.vogtei.is_some()) || self.feindlich(nr) {
+        let Some(h) = self.herrschaft(nr).filter(|h| !h.besiegt && h.vogtei.is_none() && !self.feindlich(nr)) else {
             return Some("Ihr braucht ein freies Haus, mit dem ihr in Frieden lebt.".into());
-        }
+        };
         if self.herrschaften.ehen.contains(&nr) {
             return Some("Eure Häuser sind schon verwandt.".into());
         }
@@ -75,7 +74,7 @@ impl Welt {
             return Some(format!("Du brauchst {} Ansehen. Du hast {:.1}.", was.ansehen(), (gunst * 10.).floor() / 10.));
         }
         match was {
-            Mitgift::Taler if h.unwrap().buch.taler < was.menge() as f32 => Some("In ihrer Truhe liegen noch keine 30 Taler.".into()),
+            Mitgift::Taler if h.buch.taler < was.menge() as f32 => Some("In ihrer Truhe liegen noch keine 30 Taler.".into()),
             Mitgift::Land if self.hochzeitsland(nr).is_none() => Some("Sie haben kein Land, das sie dem Paar geben können.".into()),
             _ => None,
         }
@@ -88,7 +87,7 @@ impl Welt {
         match was {
             Mitgift::Land => {
                 let g = self.hochzeitsland(nr).ok_or(Nein::Gesperrt)?;
-                self.gebiet_geht(g, Seite::Wir);
+                self.friedlicher_erwerb(g);
             }
             Mitgift::Truppen => {
                 // Two households come with their spears. They can be dismissed like any other company.
@@ -98,7 +97,7 @@ impl Welt {
                 }
                 let ids = self.leute[start..].iter().map(|m| m.id).collect();
                 self.bauten[0].lager[Ware::Waffen] += n;
-                self.buch.rein[Ware::Waffen as usize] += n as i64;
+                self.mache(Ware::Waffen, n);
                 self.rotte_bilden(Truppenart::Spiess, ids, vec![], vec![]);
             }
             Mitgift::Taler => {}

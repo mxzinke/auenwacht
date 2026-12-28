@@ -77,7 +77,7 @@ impl Welt {
         self.herrschaften.vertraege.push(Vertrag { a, b, was, bis });
         self.zinspflicht();
     }
-    fn zinspflicht(&mut self) {
+    pub(super) fn zinspflicht(&mut self) {
         let h = &mut self.herrschaften;
         h.zahlt_an = h.vertraege.iter().find_map(|v| match (v.was, v.a, v.b) {
             (Vertragsart::Tribut(_), Seite::Wir, Seite::Herr(n)) => Some(n),
@@ -186,7 +186,12 @@ impl Welt {
                 merkt(self, an, von, Tat::Geschenk, (t as f32 / 25.).min(2.));
             }
             Angebot::Handel(w, n, t) => {
-                zahlt(self, an, von, t);
+                if von == Seite::Wir {
+                    self.kasse_von(an, -t);
+                    self.bucht(Posten::Herren, t);
+                } else {
+                    zahlt(self, an, von, t);
+                }
                 for (s, k) in [(von, -1.), (an, 1.)] {
                     if let Seite::Herr(h) = s {
                         let h = &mut self.herrschaften.liste[h as usize];
@@ -196,6 +201,9 @@ impl Welt {
                             h.buch.waren = (h.buch.waren - n as f32).max(0.);
                         }
                     }
+                }
+                if let (Seite::Wir, Seite::Herr(nr)) = (von, an) {
+                    self.geliefert(nr, w, n);
                 }
                 merkt(self, an, von, Tat::Handel, 1.);
                 merkt(self, von, an, Tat::Handel, 1.);
@@ -212,7 +220,12 @@ impl Welt {
             Angebot::Tribut(t) => {
                 self.schreiben(an, von, Vertragsart::Tribut(t), JAHR);
                 merkt(self, an, von, Tat::Drohung, 1.5);
-                zahlt(self, an, von, t);
+                if von == Seite::Wir {
+                    self.kasse_von(an, -t);
+                    self.bucht(Posten::Herren, t);
+                } else {
+                    zahlt(self, an, von, t);
+                }
             }
             Angebot::Heirat(t) => self.heiraten(von, an, t),
             Angebot::Abgabe(_, _, t) => self.kasse_von(an, t),

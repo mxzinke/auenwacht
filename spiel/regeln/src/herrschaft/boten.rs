@@ -114,6 +114,13 @@ impl Welt {
             Angebot::Handel(_, _, t) | Angebot::Tribut(t) => t,
             _ => 0,
         };
+        if ja
+            && matches!(b.was, Angebot::Handel(..))
+            && let Seite::Herr(nr) = b.von
+            && self.bindung_an_uns(nr).gesperrt
+        {
+            return Err(Nein::Gesperrt);
+        }
         if ja && self.taler < kostet {
             return Err(Nein::Taler);
         }
@@ -371,7 +378,7 @@ impl Welt {
         if gunst > 2.5 && !bund && self.bedenkt(nr, Seite::Wir, Angebot::Bund) > 0. {
             return Some(Angebot::Bund);
         }
-        if h.buch.waren >= LADUNG as f32 && gunst > -2.5 {
+        if !self.bindung_an_uns(nr).gesperrt && h.buch.waren >= LADUNG as f32 && gunst > -2.5 {
             let w = h.wesen.ueberfluss;
             // To friends a little cheaper.
             let preis = w.wert() as f32 * LADUNG as f32 * (1.25 - 0.05 * gunst.clamp(0., 5.));

@@ -25,6 +25,10 @@ impl Aussicht {
     }
 }
 impl Welt {
+    pub(super) fn friedlicher_erwerb(&mut self, g: usize) {
+        self.land.gebiete[g].kenntnis = crate::orte::Kenntnis::Erkundet;
+        self.gebiet_geht(g, Seite::Wir);
+    }
     pub fn weiler_aussicht(&self, k: usize) -> Option<Aussicht> {
         if !self.weiler_frei(k) {
             return None;
@@ -61,7 +65,7 @@ impl Welt {
             let w = &self.land.orte.weiler[k];
             let (g, name, ort) = (w.gebiet, w.name.clone(), w.platz.ort);
             self.herrschaften.anschluss.tage[k] = 0;
-            self.gebiet_geht(g, Seite::Wir);
+            self.friedlicher_erwerb(g);
             self.melde(Was::Weiler(name, true), ort);
         }
     }

@@ -1,5 +1,6 @@
 //! The sheet of another lord: his arms and family, what he is after, what he has and lacks, and how he stands with us and why.
 use super::*;
+use regeln::herrschaft::abhaengig::{Handel, LAST, TAGE};
 use regeln::herrschaft::eroberung::Siegwahl;
 use regeln::herrschaft::gedaechtnis::Tat;
 use regeln::herrschaft::hochzeit::Mitgift;
@@ -67,6 +68,8 @@ pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
         welt.land.gebiete.iter().filter(|g| g.eigen).count(),
     )
         .hash(h);
+    let w = x.wesen.mangel;
+    (welt.bindung_an_uns(nr), welt.lieferbar(w).min(LAST as u32), x.buch.taler >= (w.wert() * LAST as i32) as f32).hash(h);
     welt.herrschaften.anschluss.tage.hash(h);
     botentafel::stempel(welt, h);
     welt.siegwahlen(nr).iter().for_each(|w| format!("{w:?}").hash(h));
@@ -207,6 +210,40 @@ impl Werk {
         z.add_child(&self.zahl(&format!("{}/{}", a.tage, a.ziel), 15, false, &grund));
         Some(z)
     }
+    fn handelszeile(&self, welt: &Welt, h: &Herrschaft) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(5);
+        let nr = h.nr;
+        let w = h.wesen.mangel;
+        let b = welt.bindung_an_uns(nr);
+        let grund = format!(
+            "Liefere an {TAGE} Tagen je {LAST} {}. Dann kannst du ihnen anbieten, sich dir anzuschließen. Ab dem dritten Tag ohne Lieferung sinkt die Abhängigkeit.",
+            w.name()
+        );
+        z.add_child(&self.bild(ware(w), 31., &grund));
+        z.add_child(&self.zahl(&format!("{}/{}", b.tage, TAGE), 16, false, &grund));
+        z.add_child(&self.messer(b.tage as f32 / TAGE as f32, 62., 10., if b.gesperrt { KNAPP } else { WEISS }, &grund));
+        z.add_child(&self.luft());
+        let knopf = |was, ordner, zeichen, wort: String| {
+            let fehlt = welt.handel_fehlt(nr, was);
+            let info = fehlt.iter().map(|g| Zusatz::neu("grund", "fehlt", g.clone()).wie(false)).collect();
+            let mut k = self.knopf_mit(bild(ordner, zeichen), 40., b.gesperrt, &wort, self.wahlzettel(&wort, info), Wunsch::Tu(Befehl::Nachbarhandel(nr, was)));
+            k.set_disabled(fehlt.is_some());
+            k.add_theme_color_override("icon_disabled_color", Color::from_rgba(1., 1., 1., 0.4));
+            k
+        };
+        if b.gesperrt {
+            z.add_child(&knopf(Handel::Oeffnen, "knopf", "markt", "Handel wieder zulassen".into()));
+        } else {
+            if b.tage >= TAGE {
+                z.add_child(&knopf(Handel::Fuegen, "knopf", "karte", format!("{} den Anschluss anbieten. Du erhältst ihr Land und Abgaben. Sie brauchen keine Wache.", h.name)));
+            } else {
+                z.add_child(&knopf(Handel::Verkaufen, "ware", "taler", format!("{LAST} {} für {} Taler verkaufen", w.name(), w.wert() * LAST as i32)));
+                z.add_child(&knopf(Handel::Schenken, "grund", "dank", format!("{LAST} {} schenken", w.name())));
+            }
+            z.add_child(&knopf(Handel::Sperren, "grund", "wortbruch", format!("Handel sperren. Du verlierst Ansehen. Ersatz kostet sie morgen bis zu {} Taler.", b.tage)));
+        }
+        z
+    }
     fn hochzeitszeile(&self, welt: &Welt, nr: u8) -> Gd<VBoxContainer> {
         let mut t = self.stapel(4);
         let mut z = self.zeile(6);
@@ -320,6 +357,7 @@ impl Werk {
         t.add_child(&self.streifen(&z, feind));
         if h.vogtei.is_none() && !h.besiegt {
             t.add_child(&self.hochzeitszeile(welt, nr));
+            t.add_child(&self.handelszeile(welt, h));
         }
         // How strong, as far as one can see it from outside.
         let mut z = self.zeile(8);
@@ -347,9 +385,13 @@ impl Werk {
         if let Some(v) = &h.vogtei {
             let (da, soll) = welt.besatzung(nr);
             let mut z = self.zeile(8);
-            let wort = "So unruhig sind die Leute dort. Ist der Balken voll, jagen sie deinen Vogt davon.";
-            z.add_child(&self.bild(bild("grund", "groll"), 36., wort));
-            z.add_child(&self.messer(v.gaerung, 84., 12., if v.gaerung > 0.6 { KNAPP } else { WEISS }, wort));
+            if soll == 0 {
+                z.add_child(&self.text("Freiwillig angeschlossen", 16, false));
+            } else {
+                let wort = "So unruhig sind die Leute dort. Ist der Balken voll, jagen sie deinen Vogt davon.";
+                z.add_child(&self.bild(bild("grund", "groll"), 36., wort));
+                z.add_child(&self.messer(v.gaerung, 84., 12., if v.gaerung > 0.6 { KNAPP } else { WEISS }, wort));
+            }
             z.add_child(&self.luft());
             // What it is good for: the next cart with their dues.
             let tage = v.naechster_karren.saturating_sub(welt.tag());
@@ -362,9 +404,11 @@ impl Werk {
             z.add_child(&self.bild(bild("knopf", "markt"), 34., &wort));
             z.add_child(&self.zahl(&if v.gaerung >= 0.45 { "–".to_string() } else { tage.to_string() }, 18, false, &wort));
             z.add_child(&self.spalt(8.));
-            let wort = format!("{da} von deinen Leuten stehen dort, {soll} braucht es, damit Ruhe bleibt.");
-            z.add_child(&self.bild(bild("knopf", "wache"), 34., &wort));
-            z.add_child(&self.zahl(&format!("{da}/{soll}"), 18, false, &wort));
+            if soll > 0 {
+                let wort = format!("{da} von deinen Leuten stehen dort, {soll} braucht es, damit Ruhe bleibt.");
+                z.add_child(&self.bild(bild("knopf", "wache"), 34., &wort));
+                z.add_child(&self.zahl(&format!("{da}/{soll}"), 18, false, &wort));
+            }
             t.add_child(&self.streifen(&z, da < soll));
         } else if let Some(z) = self.botenzeile(welt, nr).filter(|_| !h.besiegt) {
             t.add_child(&self.streifen(&z, false));
