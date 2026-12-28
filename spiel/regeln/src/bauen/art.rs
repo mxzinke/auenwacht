@@ -53,6 +53,9 @@ pub enum Art {
     /// The work of a year or two: see `kirche`.
     Stadtkirche,
     Gaestehaus,
+    Pranger,
+    Garten,
+    Festplatz,
 }
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
@@ -96,7 +99,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 42] = [
+    pub const ALLE: [Art; 45] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -139,6 +142,9 @@ impl Art {
         Marktkreuz,
         Stadtkirche,
         Gaestehaus,
+        Pranger,
+        Garten,
+        Festplatz,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -184,6 +190,9 @@ impl Art {
             Tor => p("Tor", [4.4, 2.4], &[(Stamm, 2), (Bretter, 2)], 90., 0, W::Keine, &[], 0.),
             Weg => p("Weg", [4., 2.6], &[(Stein, 1)], 26., 0, W::Keine, &[], 0.),
             Eckturm => p("Eckturm", [3.4, 3.4], &[(Stamm, 2), (Bretter, 1)], 70., 0, W::Keine, &[], 0.),
+            Pranger => p("Pranger", [3.2, 2.8], &[(Stamm, 2), (Bretter, 2)], 85., 0, W::Keine, &[], 0.),
+            Garten => p("Garten", [6., 5.], &[(Stamm, 2), (Bretter, 4)], 120., 0, W::Keine, &[], 0.),
+            Festplatz => p("Festplatz", [7., 7.], &[(Stamm, 4), (Bretter, 8)], 165., 0, W::Keine, &[], 0.),
             Gaestehaus => p("Gästehaus", [11., 9.], &[(Stein, 10), (Stamm, 8), (Bretter, 16)], 900., 1, W::Herberge, &[], 0.),
             Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 520., 0, W::Keine, &[], 0.),
             Glockenturm => p("Glockenturm", [4.6, 4.6], &[(Stein, 24), (Stamm, 4), (Bretter, 8), (Eisen, 2)], 900., 0, W::Keine, &[], 0.),
@@ -240,7 +249,7 @@ impl Art {
     }
     /// Shelters one can walk under; the others are walls.
     pub fn offen(self) -> bool {
-        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Steinbruch | Marktplatz | Tor | Weg) || self.burgteil()
+        matches!(self, Holzfaeller | Saege | Foerster | Fischer | Acker | Weide | Steinbruch | Marktplatz | Tor | Weg | Pranger | Garten | Festplatz) || self.burgteil()
     }
     pub fn burgteil(self) -> bool {
         Self::BURG.contains(&self)

@@ -77,9 +77,13 @@ Du verkündest eine Regel fürs ganze Dorf. Jede hat einen Vorteil und einen Nac
 | Offenes Tor | mehr Zuzug und Händler | auch Diebe kommen leichter herein |
 | Steuerfreie Neubürger | Familien kommen schneller | die Alteingesessenen ärgern sich, und es kommt weniger Geld herein |
 
+*Heute im Spiel:* Am Lagerfeuer oder in der Burg öffnet „Erlasse“ sechs Karten. Ein Klick verkündet oder widerruft. Zuerst sind zwei Plätze frei, mit jedem Burgausbau einer mehr. Ab dem dritten Wechsel innerhalb eines Spieltags hören die Leute erst mit Verzögerung auf neue Erlasse. Die Sperrstunde beginnt um 19 Uhr. Kleine Rationen greifen nach acht Stunden. Zum Fest gibt es ein Fass Bier je vier Familien, wenn der Vorrat reicht. Die Waffenübung hält sieben Tage vor. Neubürger zahlen auf ihren Verdienst vier Tage lang keine Steuer. Eine Familie bekommt das nur beim ersten Zuzug.
+
 ### Streng oder gütig
 
 Was du baust und wie du urteilst, prägt das Dorf. **Streng** wirken Pranger und harte Strafen: mehr Arbeit und weniger Vergehen, aber weniger Beliebtheit. **Gütig** wirken Garten, Festplatz und milde Urteile: mehr Beliebtheit und tapfere Freiwillige, aber es wird gemütlicher gearbeitet. Beides kann man spielen, dazwischen gibt es keinen Bonus und keine Strafe.
+
+*Heute im Spiel:* Im Familienblatt bei „Beliebtheit“ zeigt ein Zeichen, wie du das Dorf führst. Am Morgen zählen der Pranger, der Garten mit Bänken und der Festplatz je einmal, auch wenn du mehrere gebaut hast. In der Mitte ändert sich nichts. An den Rändern ändern sich Arbeit, Beliebtheit, Diebesgefahr und der Mut freiwilliger Truppen.
 
 ## 5. Streit, Vergehen und Urteile
 

@@ -206,10 +206,13 @@ impl Welt {
     }
     /// Thalers out of the chest into the purse of a family: pay is earned like anything else.
     pub(crate) fn in_den_beutel(&mut self, haushalt: u32, taler: i32) {
+        let tag = self.tag();
         match self.haushalte.iter_mut().find(|h| h.id == haushalt) {
             Some(h) => {
                 h.beutel += taler * PFENNIG;
-                h.verdient += taler * PFENNIG;
+                if !self.erlasse.steuerfrei(h, tag) {
+                    h.verdient += taler * PFENNIG;
+                }
             }
             None => self.steuer.kasten += taler * PFENNIG,
         }
@@ -295,10 +298,12 @@ impl Welt {
     /// The market closes: what everybody has bought today of everybody else, and what the box pays for the work.
     fn tagesgeld(&mut self) {
         let (koepfe, teile) = self.koepfe_und_haende();
+        let tag = self.tag();
+        let leben = LEBEN - self.schankausfall();
         let (mut handel, mut gezeigt) = (0, 0);
         for h in &mut self.haushalte {
             let n = koepfe.get(&h.id).copied().unwrap_or(0).max(1);
-            let kauf = (n * LEBEN + h.beutel / WOHLLEBEN).min(h.beutel / HOECHSTENS);
+            let kauf = (n * leben + h.beutel / WOHLLEBEN).min(h.beutel / HOECHSTENS);
             h.beutel -= kauf;
             handel += kauf;
             gezeigt += mal(kauf, h.zahlt());
@@ -312,7 +317,9 @@ impl Welt {
         for h in &mut self.haushalte {
             let n = (topf * teile.get(&h.id).copied().unwrap_or(0) as i64 / summe) as i32;
             h.beutel += n;
-            h.verdient += n;
+            if !self.erlasse.steuerfrei(h, tag) {
+                h.verdient += n;
+            }
             self.steuer.kasten -= n;
         }
     }

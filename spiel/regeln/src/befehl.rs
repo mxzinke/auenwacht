@@ -49,6 +49,7 @@ pub enum Befehl {
     Ablehnen(u32),
     /// Per cent of everything earned and traded, thalers the chest keeps back, and a good that is not for sale.
     Steuersatz(u8),
+    Erlass(crate::erlass::Erlass),
     Ruecklage(i32),
     Sperre(Ware, bool),
     /// Which way to go on one of `Welt::anlaesse`.
@@ -276,6 +277,7 @@ impl Welt {
             Befehl::Versprich(id) | Befehl::Ablehnen(id) => {
                 self.versprich(id, matches!(b, Befehl::Versprich(_)));
             }
+            Befehl::Erlass(e) => return self.verkuende(e),
             Befehl::Steuersatz(n) => self.steuersatz(n),
             Befehl::Ruecklage(n) => self.steuer.ruecklage = n.clamp(0, 9999),
             Befehl::Sperre(w, ja) => {

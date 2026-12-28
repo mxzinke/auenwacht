@@ -161,6 +161,9 @@ impl Spiel {
         }
         let Some(u) = self.unter else { return Wahl::Nichts };
         let o = [u.x, u.z];
+        if self.welt.feuerstelle().is_some_and(|f| abstand(f.ort, o) < 2.4) {
+            return Wahl::Bau(self.welt.bauten[0].id);
+        }
         // The yard belongs to the house, and so does a site where nothing stands yet.
         let hof = haeuser::nachbarn::alle(&self.welt).find(|b| {
             let (m, (s, c)) = (b.art.plan().mass, b.dreh.sin_cos());

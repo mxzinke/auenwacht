@@ -316,6 +316,7 @@ impl Hebel {
 }
 /// The same scroll as the occupations. The two ways in choose which households come first.
 struct Familien {
+    art: Gd<TextureRect>,
     krank: Option<bool>,
     arbeit: Gd<VBoxContainer>,
     ganz: Gd<VBoxContainer>,
@@ -330,6 +331,8 @@ impl Familien {
         let titel = w.titel("", 22, false);
         kopf.add_child(&titel);
         kopf.add_child(&w.luft());
+        let art = w.bild(bild("grund", "wort"), 30., "");
+        kopf.add_child(&art);
         kopf.add_child(&w.wortknopf("Beliebtheit", 150., Wunsch::Familien(false)));
         kopf.add_child(&w.wortknopf("Gesundheit", 150., Wunsch::Familien(true)));
         ganz.add_child(&kopf);
@@ -338,7 +341,7 @@ impl Familien {
         ganz.set_visible(false);
         innen.add_child(&arbeit);
         innen.add_child(&ganz);
-        (innen.upcast(), Box::new(Self { krank: None, arbeit, ganz, titel, liste: Liste::neu(g.upcast()) }))
+        (innen.upcast(), Box::new(Self { art, krank: None, arbeit, ganz, titel, liste: Liste::neu(g.upcast()) }))
     }
     fn zeige(&mut self, krank: Option<bool>) {
         self.krank = krank;
@@ -347,6 +350,7 @@ impl Familien {
     }
     fn richte(&mut self, w: &Werk, welt: &Welt, krank: bool, noch: &mut i32) {
         let d = welt.dorfstand();
+        erlasse::zeichen(&mut self.art, welt, krank);
         self.titel.set_text(if d.familien == 0 {
             "Hier wohnt noch keine Familie."
         } else if krank {

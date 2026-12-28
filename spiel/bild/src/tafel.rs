@@ -49,6 +49,7 @@ mod titel;
 mod urkunde;
 mod werk;
 pub use werk::vermiss;
+mod erlasse;
 mod winter;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
@@ -108,6 +109,7 @@ pub enum Vorsatz {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Blatt {
+    Erlasse,
     Regal,
     Karte,
     Markt,
@@ -139,6 +141,7 @@ impl Blatt {
     /// The sheet of that name, for the tools that look at one after the other.
     pub fn nach(name: &str) -> Option<Blatt> {
         Some(match name {
+            "erlasse" => Blatt::Erlasse,
             "regal" => Blatt::Regal,
             "karte" => Blatt::Karte,
             "markt" | "beutel" => Blatt::Markt,
@@ -308,8 +311,8 @@ pub const GRUPPEN: [&[Art]; 8] = [
     &[Art::Bauernhof, Art::Acker, Art::Muehle, Art::Weide, Art::Ochsenstall],
     &[Art::Berghuette, Art::Steinbruch, Art::Stollen],
     &[Art::Handwerkerhaus, Art::Backstube, Art::Schmiede, Art::Braukeller],
-    &[Art::Marktplatz, Art::Taverne, Art::Gaestekammer],
-    &[Art::Vorposten, Art::Wachturm, Art::Mauer, Art::Tor],
+    &[Art::Marktplatz, Art::Taverne, Art::Gaestekammer, Art::Garten, Art::Festplatz],
+    &[Art::Vorposten, Art::Wachturm, Art::Mauer, Art::Tor, Art::Pranger],
 ];
 /// What a kind is about, not its first house: at this size one little roof looks like the next.
 const GRUPPENBILD: [(&str, &str); 8] =
@@ -1047,6 +1050,7 @@ impl Tafel {
             match s.blatt {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), if karte::weit(&welt.land) { 0 } else { welt.stunde() as i32 }).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
+                Some(Blatt::Erlasse) => erlasse::stempeln(welt, h),
                 Some(Blatt::Winter) => winter::stempeln(welt, h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
@@ -1086,6 +1090,7 @@ impl Tafel {
                     k.upcast()
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
+                Blatt::Erlasse => w.erlasse(welt).upcast(),
                 Blatt::Winter => w.winterblatt(welt).upcast(),
                 Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
@@ -1116,6 +1121,7 @@ impl Werk {
     /// The heading of a sheet, with the purse where it is needed.
     fn blattkopf(&self, blatt: Blatt, geborgen: bool) -> (Gd<PanelContainer>, Option<Gd<Label>>) {
         let titel = match blatt {
+            Blatt::Erlasse => "Erlasse",
             Blatt::Regal => "Vorräte",
             Blatt::Markt => "Markt und Truhe",
             Blatt::Karte => "Ländereien",

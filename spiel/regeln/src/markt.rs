@@ -350,6 +350,9 @@ impl Welt {
     /// in every span of days there is one with iron and salt among them.
     pub fn gaeste(&self, tag: u32) -> Vec<Gast> {
         let mut v = self.zufallsgaeste(tag);
+        if tag > 0 && tag % 2 == 1 && v.is_empty() && self.erlass_gilt(crate::erlass::Erlass::OffenesTor) {
+            v.push(Kraemer);
+        }
         // For a proper order somebody comes out of turn, on the next day.
         let auf = self.tag() + (self.stunde() > LOS as f32 + 0.1) as u32;
         if self.hat(Marktplatz) && v.len() < ZUGLEICH && tag == auf {

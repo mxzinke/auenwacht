@@ -55,6 +55,9 @@ pub fn wozu(a: Art) -> &'static str {
         Palas => "Der Palas erweitert die Burg um einen Saal und eine Kapelle.",
         Rundtuerme => "Die Türme stehen zu beiden Seiten des Tors.",
         Stadtburg => "Die Stadtburg ist die letzte Ausbaustufe der Burg.",
+        Garten => "Hier sitzen die Leute mittags auf den Bänken. Der Garten macht dich gütiger.",
+        Pranger => "Hier stehen Verurteilte. Der Pranger macht dich strenger.",
+        Festplatz => "Hier tanzen die Leute nach der Arbeit. Der Festplatz macht dich gütiger.",
         Brunnenhaus => "Mit Brunnenwasser werden Brot und Bier schneller fertig. Schwache Leute werden seltener krank.",
         Glockenturm => "Der Glockenturm läutet zum Markt. Dann kommen mehr Käufer, und der Preis fällt erst später.",
         Gaestehaus => "Hier können vier Gäste übernachten. Händler bleiben einen Tag länger.",
@@ -108,6 +111,9 @@ pub fn vogt(a: Art) -> &'static str {
         Ochsenstall => "Wie wär’s mit einem Ochsenstall beim Hof? Ein Ochse trägt uns so viel wie vier Leute.",
         Gaestekammer => "Baut Ihr eine Gästekammer an die Taverne, dann bleiben die Händler länger bei uns.",
         Stollen => "Legt den Stollen bei der Berghütte so an, dass er die Ader trifft.",
+        Garten => "Wollt Ihr uns einen Garten mit Bänken anlegen?",
+        Festplatz => "Baut Ihr uns einen Tanzboden, dann zeig ich Euch, wie man tanzt!",
+        Pranger => "Wollt Ihr einen Pranger aufstellen?",
         Brunnenhaus => "Ich hab gehört, mit einem Brunnenhaus sind Brot und Bier schneller fertig. Wollen wir eins bauen?",
         Glockenturm => "Hätten wir einen Glockenturm, so hörte man bis ins nächste Tal, wann bei uns Markt ist.",
         Gaestehaus => "Wollen wir den Händlern ein Gästehaus bauen? Dann können sie über Nacht bei uns bleiben.",
@@ -174,7 +180,7 @@ fn geschlecht(a: Art) -> char {
     use Art::*;
     match a {
         Holzfaeller | Foerster | Fischer | Bauernhof | Acker | Marktplatz | Wachturm | Ochsenstall | Steinbruch | Stollen | Braukeller | Karrenschuppen | Keller | Vorposten
-        | Eckturm | Weg | Bergfried | Palas | Glockenturm => 'm',
+        | Eckturm | Weg | Bergfried | Palas | Glockenturm | Garten | Pranger | Festplatz => 'm',
         Lager | Wohnhaus | Uferhaus | Handwerkerhaus | Tor | Brunnenhaus | Gaestehaus | Marktkreuz => 'n',
         Rundtuerme => 'p',
         _ => 'f',

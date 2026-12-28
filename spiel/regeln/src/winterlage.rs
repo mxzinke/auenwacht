@@ -372,7 +372,7 @@ impl Welt {
     }
     /// Loads for tonight: smaller helpings add up to a load that stays in store.
     pub(crate) fn kelle(&mut self, i: usize, voll: u16) -> u16 {
-        let teil = self.winter.ordnung.ration.teil();
+        let teil = self.ration().teil();
         let h = &mut self.haushalte[i];
         h.gespart += (1. - teil) * voll as f32;
         let weniger = (h.gespart as u16).min(voll);
@@ -865,7 +865,7 @@ impl Welt {
     /// The same if the lord ordered it like this.
     pub fn winteraussicht_bei(&self, o: Ordnung) -> Aussicht {
         let winter = crate::kalender::JAHR as f32 * (1. - self.jahresgang());
-        let teil = o.ration.teil();
+        let teil = self.ration_bei(o.ration).teil();
         let isst: f32 = self.haushalte.iter().map(|h| self.portion(h.id) as f32).sum::<f32>() * teil;
         let angler: usize = self.bauten.iter().filter(|b| b.art == Fischer && b.fertig() && b.betrieb != crate::bauen::Betrieb::Steht).map(|b| self.haende(b.id)).sum();
         let backt = self.bauten.iter().any(|b| b.art == Backstube && b.fertig() && self.haende(b.id) > 0);

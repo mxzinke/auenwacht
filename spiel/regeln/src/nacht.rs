@@ -180,7 +180,7 @@ impl Welt {
             && self.rang >= crate::wunsch::Rang::Hofdorf
             && seit >= 3
             && self.verlockung() > 60.
-            && self.zufall.zahl() < 0.5 * self.schutz(true) / (1. + 0.12 * wachen)
+            && self.zufall.zahl() < 0.5 * self.diebesgefahr() * self.schutz(true) / (1. + 0.12 * wachen)
         {
             self.vorhaben = Some(Vorhaben { start: start(self), koepfe: 0, frueh: false });
         }

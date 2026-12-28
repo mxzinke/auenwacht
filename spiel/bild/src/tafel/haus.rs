@@ -203,6 +203,9 @@ impl Werk {
         }
         let lage = welt.lage(id);
         let mut t = self.stapel(12);
+        if b.art == Art::Burg {
+            t.add_child(&self.erlassknopf());
+        }
         let mut r = self.stapel(8);
         let mut z = self.zeile(7);
         if b.abriss {

@@ -278,6 +278,7 @@ impl Welt {
             self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
+            self.erlass_sekunde();
             self.steuer_sekunde();
             self.herren_sekunde();
             self.fuhre_sekunde();
@@ -350,6 +351,7 @@ impl Welt {
         self.herren_stunde(h);
         self.vorhaben_stunde(h);
         self.kasse_stunde(h);
+        self.erlass_stunde(h);
         self.steuer_stunde(h);
         self.leben_stunde(h);
         self.winter_stunde(h);

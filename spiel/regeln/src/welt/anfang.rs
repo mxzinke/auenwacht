@@ -234,6 +234,7 @@ impl Welt {
             jahrbuch: Default::default(),
             pegel: Default::default(),
             kasse: Default::default(),
+            erlasse: Default::default(),
             steuer: Default::default(),
             handel: Default::default(),
             bestellt: [0; WAREN],
@@ -515,6 +516,7 @@ impl Welt {
             }
         }
         self.mitgift(id, koepfe);
+        self.neu_am_tor(id);
         id
     }
     pub(crate) fn mensch(&mut self, name: &str, wer: Wer, haushalt: u32, rolle: Rolle, ort: Ort, gesicht: u8) -> u32 {

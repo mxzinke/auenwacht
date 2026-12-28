@@ -12,7 +12,7 @@ pub(super) fn sorgt(welt: &Welt) -> bool {
 /// Everything that is written on it.
 pub(super) fn stempeln(welt: &Welt, h: &mut impl std::hash::Hasher) {
     let a = welt.winteraussicht();
-    (welt.tag(), (a.essen * 4.) as i32, (a.holz * 4.) as i32, welt.winterordnung()).hash(h);
+    (welt.tag(), welt.ration(), (a.essen * 4.) as i32, (a.holz * 4.) as i32, welt.winterordnung()).hash(h);
     for o in welt.winterlagen() {
         (o.id, o.wahl, rest(welt, o), (0..anlass(o.lage).wege.len() as u8).map(|k| o.wahl.is_none() && welt.winterweg_geht(o, k)).collect::<Vec<_>>()).hash(h);
     }
@@ -123,7 +123,9 @@ impl Werk {
             let (wort, sinn) = texte::ration(r);
             let neu = Ordnung { ration: r, ..o };
             let mut s = self.stapel(2);
-            s.add_child(&self.schalter(wort, 118., o.ration == r, sinn, tu(neu)));
+            let gesperrt = r == Ration::Voll && welt.erlass_gilt(regeln::erlass::Erlass::KleineRationen);
+            let klick = if gesperrt { Wunsch::Blatt(Some(Blatt::Erlasse)) } else { tu(neu) };
+            s.add_child(&self.schalter(wort, 118., welt.ration() == r, if gesperrt { "Hebe zuerst den Erlass für kleine Rationen auf." } else { sinn }, klick));
             let mut l = self.dann(welt, neu, |a| a.essen, "das Essen");
             l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
             s.add_child(&l);

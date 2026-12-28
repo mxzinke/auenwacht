@@ -63,6 +63,8 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Schoen => "Unser Dorf kann sich sehen lassen",
         Grund::Allein => "Vom Herrn hört man nichts",
         Grund::Steuer => "Die Steuer ist zu hoch",
+        Grund::Erlass => "Erlasse im Dorf",
+        Grund::Fuehrung => "So führst du das Dorf",
         Grund::Milde => "Die Steuer ist niedrig",
     }
 }

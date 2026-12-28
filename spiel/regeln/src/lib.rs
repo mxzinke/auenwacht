@@ -18,6 +18,7 @@ pub mod dank;
 pub mod dickicht;
 pub mod einleitung;
 pub mod eis;
+pub mod erlass;
 pub mod faelle;
 pub mod fehde;
 pub mod fest;

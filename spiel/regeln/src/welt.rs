@@ -147,6 +147,8 @@ pub enum Grund {
     /// The tax takes more than the tithe, or less.
     Steuer,
     Milde,
+    Erlass,
+    Fuehrung,
 }
 /// Something the picture tells the player about.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -456,6 +458,8 @@ pub struct Welt {
     pub pegel: crate::pegel::Pegel,
     #[serde(default)]
     pub kasse: crate::kasse::Kasse,
+    #[serde(default)]
+    pub erlasse: crate::erlass::Erlasse,
     #[serde(default)]
     pub steuer: crate::steuer::Steuer,
     #[serde(default)]

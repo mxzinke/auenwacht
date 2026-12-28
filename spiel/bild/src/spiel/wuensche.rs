@@ -140,7 +140,11 @@ impl Spiel {
                 Wunsch::Tu(b) => {
                     let handel = matches!(b, Befehl::Gebiet(_) | Befehl::Fuhre(_) | Befehl::Anlass(..));
                     let fuhre = matches!(b, Befehl::Fuhre(_)) && self.blatt != Some(Blatt::Markt);
+                    let erlass = matches!(b, Befehl::Erlass(_));
                     let geht = self.welt.befehl(b);
+                    if erlass && geht.is_ok() {
+                        self.blatt = None;
+                    }
                     // Anywhere but at the market an order needs a word.
                     let bestellt = self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag())));
                     if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {

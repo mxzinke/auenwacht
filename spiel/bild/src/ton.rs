@@ -140,6 +140,7 @@ pub struct Ton {
     /// Strokes of the alarm bell still to come, and seconds until the next.
     sturm: (u8, f32),
     stunde: i32,
+    ausruf: Option<u32>,
     hofklang: f32,
     raeuber: usize,
     ohr: Gd<AudioListener3D>,
@@ -299,6 +300,7 @@ impl Ton {
             laeuten: [0.; 2],
             sturm: (0, 0.),
             stunde: -1,
+            ausruf: None,
             hofklang: 1.,
             raeuber: 0,
             ohr,
@@ -619,6 +621,11 @@ impl Ton {
             }
         }
         self.hoefe(welt, [b.x, b.z], h, dt * still);
+        let ruf = welt.ausrufer().filter(|m| m.haltung == regeln::leute::Haltung::Laeuten);
+        if let Some(m) = ruf.filter(|m| Some(m.id) != self.ausruf) {
+            self.bei("bell", Vector3::new(m.ort[0], welt.land.y(m.ort) + 1.6, m.ort[1]), 0.8);
+        }
+        self.ausruf = ruf.map(|m| m.id);
         // The bell of the castle at noon and in the evening.
         if h as i32 != self.stunde {
             self.stunde = h as i32;
