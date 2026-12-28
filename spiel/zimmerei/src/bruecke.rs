@@ -171,7 +171,13 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
             let [i, h] = oben(luft, BRUESTUNG[1]);
             let [k, l] = oben(luft, -0.1);
             w.aussen(0.6, Bruchstein, SAND * 0.94, [l, k, i, h], ort(r * (b + 1.), 0.3, s));
+            // As long as there is no road one sees the back of the wall and of the arch.
+            w.aussen(f(s), Bruchstein, SAND * 0.8, [ort(luft, u, s), ort(luft, v, e), k, l], ort(r * (b + 1.), 0., s));
         }
+        // The rubble the road will lie on.
+        let schutt = |s: f32, y: f32| [0.02 - b, b - 0.02].map(|x| ort(x, if y > -0.4 { (y + 0.28).min(p(x, -0.08, s).1) } else { p(x, -0.3, s).1 }, s));
+        let ([a, b2], [c, d]) = (schutt(s, u), schutt(e, v));
+        w.aussen(f(s), Bruchstein, SAND * 0.7, [a, c, d, b2], ort(0., -9., s));
         if u > -0.4 && v > -0.4 {
             w.aussen(f(s), Bruchstein, SAND * 0.72, [ort(-b, u, s), ort(-b, v, e), ort(b, v, e), ort(b, u, s)], ort(0., u + 2., s));
         }
@@ -186,7 +192,8 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
     for m in boegen {
         for nach in [-1., 1.] {
             let s = lang * m - nach * halb;
-            quer(w, s, [-b, b].map(|x| ort(x, -0.02, s)), nach, SAND * 0.8);
+            // Up behind the vault, or light falls through the joint.
+            quer(w, s, [-b, b].map(|x| ort(x, 0.06, s)), nach, SAND * 0.8);
         }
     }
     // Dressed stones around the arch, proud of the wall, long and short in turn, and the keystone.
