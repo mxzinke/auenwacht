@@ -3,6 +3,7 @@
 mod aufgebot;
 mod beute;
 pub mod buch;
+pub mod burgplan;
 pub mod dorf;
 pub mod gedaechtnis;
 mod hirn;

@@ -70,14 +70,20 @@ pub(super) fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             w.kranz(0.3, Bruchstein, c, V(s * (innen + 0.1), 0., 0.62), &[(0.29, -0.5), (0.26, 0.2), (0.19, 0.4), (0.07, 0.48), (0., 0.49)], 7);
         }
         // Steps up to the bridge.
-        let n = if w.nah { 4 } else { 1 };
+        let n = if b.kahl() {
+            0
+        } else if w.nah {
+            4
+        } else {
+            1
+        };
         for i in 0..n {
             let t = (i as f32 + 0.5) / n as f32;
             let x = s * (halb - 0.95 * t);
             let y = GANG[0] + (BRUECKE - GANG[0]) * (i as f32 + 1.) / (n as f32 + 0.2);
             w.block(0.68, Brett, HOLZ * 0.9, V(x, y - 0.03, -0.92), V(0.95 / n as f32 + 0.05, 0.06, 0.98));
         }
-        if w.nah {
+        if w.nah && !b.kahl() {
             for z in [-0.42, -1.42] {
                 w.brett(0.66, EICHE, V(s * (halb + 0.05), GANG[0] - 0.12, z), V(s * (halb - 0.97), BRUECKE - 0.14, z), 0.12);
             }
@@ -91,7 +97,7 @@ pub(super) fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     bohlen(w, 0.64, (-halb + 0.94, halb - 0.94), BRUECKE, 0.1, false, true, None);
     // A breastwork of short points, and a painted board on it.
     pfaehle(w, (0.62, 0.7), -innen, innen, BRUECKE + 0.86, -BRUECKE + 0.2);
-    schild(w, V(0., BRUECKE + 0.55, 0.3), 0.42, OXID, LEINEN * 0.8);
+    schild(w, V(0., BRUECKE + 0.55, 0.3), 0.42, b.tuch(OXID), LEINEN * 0.8);
     // The ridge runs along the bridge.
     let (vorn, hinten) = (0.12 + 0.5, RAND - 0.48);
     let hoch = 1.18 + 0.2 * (b.saat % 3) as f32;
@@ -99,7 +105,7 @@ pub(super) fn holztor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     if b.saat % 2 == 0 {
         let p = V(-innen - 0.2, oben + hoch - 0.1, (vorn + hinten) * 0.5);
         w.pfahl(0.94, p, 1.5, 0.07);
-        burg::wimpel(w, p + Y * 1.45, 1.05, OXID);
+        burg::wimpel(w, p + Y * 1.45, 1.05, b.tuch(OXID));
     }
     for s in [1., -1.] {
         w.dreh(bau, V(-s * innen, 0.04, mass.blatt), Y, |w| {
@@ -171,7 +177,7 @@ pub(super) fn steintor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             turm::kegel(w, Y * h, 1.03, if schlank { 2.7 } else { 2.1 }, stoff, farbe);
             let p = Y * (h + if schlank { 3. } else { 2.4 });
             w.pfahl(0.963, p, 1.2, 0.06);
-            burg::wimpel(w, p + Y * 1.15, 1.1, if s < 0. { OXID } else { BLAU });
+            burg::wimpel(w, p + Y * 1.15, 1.1, b.tuch(if s < 0. { OXID } else { BLAU }));
         });
     }
     burg::torstube(w, V(0., decke + 0.1, mz), 3.05, 1.9, 2.1);
@@ -179,8 +185,10 @@ pub(super) fn steintor(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     laterne(w, bau, V(1.72, 2.3, z0 - 0.1));
     // A bench for whoever has the watch, and flowers from somebody with taste.
     let steht = |x: f32, z: f32| V(x, b.boden(x) - b.hang(x, 0.), z);
-    dorf::bank(w, steht(2.8, z0 - 0.42), 1.3);
-    w.lokal(steht(-2.55, z0 - 0.4), X, |w| platz::zuber(w, X * 0., platz::Kuebel::Tulpen));
+    if !b.kahl() {
+        dorf::bank(w, steht(2.8, z0 - 0.42), 1.3);
+        w.lokal(steht(-2.55, z0 - 0.4), X, |w| platz::zuber(w, X * 0., platz::Kuebel::Tulpen));
+    }
     if w.nah {
         let hoch = 2.6 + 0.4 * (b.saat % 3) as f32;
         w.lokal(V(-2.62 + 5.24 * (b.saat % 2) as f32, 0., 1.28), X, |w| bewuchs(w, 0., 0.9, hoch));

@@ -291,6 +291,9 @@ impl Bau {
     }
     /// Walls nobody walks through: the middle, the turn and the size of each box. A church is no box.
     pub fn kaesten(&self) -> Vec<(Ort, f32, Ort)> {
+        if let Some(b) = self.burg {
+            return b.kaesten(self);
+        }
         let Some(_) = self.kirche else { return vec![(self.ort, self.dreh, self.mass())] };
         let mut v = vec![([0., 0.2], [11.6, 9.8]), ([0., -7.6], [6.2, 5.8]), ([-5.55, 8.2], [1.9, 4.7])];
         v.extend(self.im_turm().then_some(([0., 7.7], [6.2, 5.4])));
@@ -302,7 +305,7 @@ impl Bau {
     }
     /// In its walls, not only on its plot.
     pub fn in_der_wand(&self, p: Ort, rand: f32) -> bool {
-        if self.kirche.is_none() || !self.drin(p, rand) {
+        if self.kirche.is_none() && self.burg.is_none() || !self.drin(p, rand) {
             return self.drin(p, rand);
         }
         self.kaesten().into_iter().any(|(o, d, m)| {

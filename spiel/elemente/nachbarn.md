@@ -6,7 +6,8 @@ Umfasst: `Burgplan::*`, `Gemuet::*`, `Fremdburg`, `Mundart`.
 
 ## Wo im Code
 - Die Pläne: `zimmerei/src/fremdburg/plaene.rs`, je Plan eine Funktion. Bauteile dafür (Mauer am Umriss, Graben, Hügel, Viereckturm, Haus, Tor) in `fremdburg/teile.rs`, Farben und Prüfungen in `fremdburg.rs`.
-- Wer welchen Plan bekommt: `Burgplan::verteilt` nimmt die Landstriche aller Herren und gibt jedem einen, keinen doppelt.
+- Wer welchen Plan bekommt, sagen die Regeln: `welt.burgplan(nr)` in `regeln/src/herrschaft/burgplan.rs`, aus den Landstrichen aller Herren, keinen doppelt.
+- Mauer und Tor: Im Spiel sind es einzelne Stücke der Regeln (`dorf.bauten` mit `wehr`), damit man sie rammen und ersteigen kann. Sie stehen auf `Burgplan::umriss`, gemalt werden sie in `bild/src/wehr.rs` mit `Wehrbau { fremd: Some(…) }`: innen kahl, Tuch in der Farbe des Herrn. Die Burg selbst lässt ihren Ring dann weg (`Fremdburg::ohne_ring`). Umriss, Graben und die Kästen der Gebäude stehen in beiden Kisten, `cargo test -p regeln --lib burgplan` hält sie zusammen.
 - Die Häuser: `MUNDARTEN` in `zimmerei/src/mundart.rs`, eine Zeile je Landstrich in der Reihenfolge der Regeln: Dächer, Wände, Läden, wie steil, ob mit Stockwerk und Balkon, und der Stein. Gebaut wird mit `baue_dort`, Mauerstücke mit `Wehrbau::baue_dort`. Grundrisse und Türen sind die unseren.
 - Stein und Dach der Burg kommen aus derselben Zeile. Läden und Türen trägt sie in der ersten Farbe ihres Wappens. Nur wer prunkt, kauft Ziegel von weit her.
 - `bild/src/haeuser/nachbarn.rs` packt das alles in den Schlüssel der Form. Danach läuft es durch denselben Vorrat wie unsere Häuser, mit derselben Fernstufe.
@@ -14,7 +15,7 @@ Umfasst: `Burgplan::*`, `Gemuet::*`, `Fremdburg`, `Mundart`.
 - Höfe, Äcker und der Weg vom Burgtor: `nachbarflaechen` in `bild/src/spiel/zeichnen.rs`.
 
 ## Weitere Art hinzufügen
-- Noch ein Plan: eine Zeile in `Burgplan::ALLE`, ein Arm in `passt` und in `baue`, die Funktion in `plaene.rs`. Danach `cargo run --release --example ansicht -- fremd 0` und `cargo test --release fremdburg` in `zimmerei`: höchstens 100 000 Dreiecke nah und 13 000 fern, nichts über den Bauplatz hinaus, der Weg vom Tor bleibt frei.
+- Noch ein Plan: eine Zeile in `Burgplan::ALLE`, ein Arm in `umriss` und in `baue`, die Funktion in `plaene.rs`, dazu in den Regeln `passt`, `umriss` und `kern`. Danach `cargo run --release --example ansicht -- fremd 0` und `cargo test --release fremdburg` in `zimmerei`: höchstens 100 000 Dreiecke nah und 13 000 fern, nichts über den Bauplatz hinaus, der Weg vom Tor bleibt frei.
 - Andere Häuser: die Zeile in `MUNDARTEN`. Was häufig sein soll, steht zweimal darin. Ansehen mit `ansicht -- dorf`.
 
 ## Ansichten
@@ -46,5 +47,4 @@ Vom Burgtor laufen ausgetretene Pfade von Tür zu Tür (`Welt::fremde_tritte`). 
 
 ## Offen
 - Durch die Gartenzäune der Nachbarn gehen ihre Leute noch hindurch, die Wegekarte kennt sie nicht.
-- Die Mauer der Regeln (Ring mit 22 m) und die gebaute Mauer der Burg stehen ineinander.
 - Das Wasser im Graben ist gemalt und spiegelt nicht.

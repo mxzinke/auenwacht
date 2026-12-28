@@ -62,8 +62,17 @@ impl Spiel {
                 let burg = |strich: u8, saat: u64, nr: u8, gemuet: usize| {
                     let plan = Burgplan::ALLE.iter().find(|p| p.0 == l.get(1).map_or("", |w| w)).map_or(Burgplan::Rundling, |p| p.1);
                     let gemuet = [Gemuet::Ruhig, Gemuet::Wehrhaft, Gemuet::Prunk][gemuet % 3];
-                    let b =
-                        Fremdburg { plan, gemuet, stufe: zahl(2).min(3), saat, strich: strich % 10, tuch: wappen::farbe(nr), fahne: wappen::fahne(nr), behang: wappen::behang(nr) };
+                    let b = Fremdburg {
+                        plan,
+                        gemuet,
+                        stufe: zahl(2).min(3),
+                        saat,
+                        strich: strich % 10,
+                        tuch: wappen::farbe(nr),
+                        fahne: wappen::fahne(nr),
+                        behang: wappen::behang(nr),
+                        ohne_ring: false,
+                    };
                     (Art::Burg, haeuser::nachbarn::burgschluessel(&b))
                 };
                 // What, where and how it is turned.
@@ -178,6 +187,7 @@ impl Spiel {
                         b.fortschritt = n;
                     }
                 }
+                self.welt.burgen_ausrichten();
                 for h in &self.welt.herrschaften.liste {
                     let o = h.platz.ort;
                     let plan = h.dorf.bauten.first().map(|b| haeuser::nachbarn::burg_von(&self.welt, h, b).plan);

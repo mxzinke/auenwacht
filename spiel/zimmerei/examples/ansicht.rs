@@ -1,4 +1,5 @@
 //! Paints shapes without Godot, to judge their outline: cargo run --example ansicht -- fremd [SEED …]. Writes ansicht.png, or one picture for every plan.
+//! `ring` instead of `fremd` shows the same castles with wall and gate from the pieces of the game.
 //! Flat light, one colour for each cloth and stone. What counts is what stands where.
 mod png;
 use zimmerei::*;
@@ -105,6 +106,42 @@ fn bogen(name: &str, bauten: &[Bau], weit: f32) -> std::io::Result<()> {
     }
     std::fs::write(name, png::png(b, h, &alles))
 }
+/// The castle with its wall and its gate around it, as the game puts them there.
+fn im_ring(b: &Fremdburg) -> Bau {
+    let mut bau = b.baue();
+    let u = b.plan.umriss();
+    let winkel = |i: usize| {
+        let (a, b) = (u[i % u.len()], u[(i + 1) % u.len()]);
+        (b[0] - a[0]).atan2(b[1] - a[1]) - std::f32::consts::FRAC_PI_2
+    };
+    for i in (0..u.len()).filter(|i| !b.plan.fels().contains(i)) {
+        let (p, q, tor) = (u[i], u[(i + 1) % u.len()], i + 1 == u.len());
+        let knick = |j: usize, tor: bool| {
+            let d = (winkel(j) - winkel(i) + 3. * std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+            (d * if tor { 1. } else { 0.5 }).clamp(-0.95, 0.95).tan()
+        };
+        let stueck = Wehrbau {
+            laenge: (q[0] - p[0]).hypot(q[1] - p[1]),
+            gehrung: [knick((i + u.len() - 1) % u.len(), i == 0), knick(i + 1, i + 2 == u.len())],
+            fremd: Some(Fremdwehr { gang: b.stufe > 2 && b.plan != Burgplan::Rundling, tuch: b.tuch }),
+            ..Wehrbau::neu(if tor { Art::Tor } else { Art::Mauer }, (b.stufe - 1).min(1), b.saat + 3 * i as u64)
+        };
+        let teil = stueck.baue_dort(Some(b.strich));
+        let (s, c) = winkel(i).sin_cos();
+        let dreh = |p: [f32; 3]| [p[0] * c + p[2] * s, p[1], p[2] * c - p[0] * s];
+        for (ziel, netze) in [(&mut bau.nah, teil.nah), (&mut bau.fern, teil.fern)] {
+            for mut n in netze {
+                n.normale.iter_mut().for_each(|v| *v = dreh(*v));
+                n.ort.iter_mut().for_each(|v| {
+                    let d = dreh(*v);
+                    *v = [d[0] + (p[0] + q[0]) * 0.5, d[1], d[2] + (p[1] + q[1]) * 0.5];
+                });
+                ziel.push(n);
+            }
+        }
+    }
+    bau
+}
 fn main() -> std::io::Result<()> {
     let art = std::env::args().nth(1).unwrap_or_default();
     let zahlen: Vec<u64> = std::env::args().skip(2).filter_map(|a| a.parse().ok()).collect();
@@ -113,7 +150,8 @@ fn main() -> std::io::Result<()> {
         "brunnen" => bogen("ansicht.png", &[Zier::Wasserloch, Zier::Brunnen].map(|z| ziere(z, 1)), 6.),
         "haus" => bogen("ansicht.png", &(0..8).map(|s| baue(Art::Wohnhaus, s)).collect::<Vec<_>>(), 17.),
         // Every plan in all its stages, one picture each. The number is the seed.
-        "fremd" => {
+        "fremd" | "ring" => {
+            let ring = art == "ring";
             let saat = zahlen.first().copied().unwrap_or(0);
             let gemuet = [Gemuet::Ruhig, Gemuet::Wehrhaft, Gemuet::Prunk];
             std::thread::scope(|s| {
@@ -123,7 +161,18 @@ fn main() -> std::io::Result<()> {
                         s.spawn(move || {
                             let saat = saat + i;
                             let burg = |stufe| {
-                                Fremdburg { plan, stufe, saat, strich: (saat % 10) as u8, gemuet: gemuet[saat as usize % 3], tuch: (saat % 6) as u8, fahne: 0, behang: 1 }.baue()
+                                let b = Fremdburg {
+                                    plan,
+                                    stufe,
+                                    saat,
+                                    strich: (saat % 10) as u8,
+                                    gemuet: gemuet[saat as usize % 3],
+                                    tuch: (saat % 6) as u8,
+                                    fahne: 0,
+                                    behang: 1,
+                                    ohne_ring: ring && stufe > 0,
+                                };
+                                if b.ohne_ring { im_ring(&b) } else { b.baue() }
                             };
                             bogen(&format!("ansicht-{name}.png"), &[0, 1, 2, 3].map(burg), 38.)
                         })

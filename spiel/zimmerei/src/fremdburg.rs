@@ -1,6 +1,6 @@
 //! The castles of the other lords. Nobody here builds like us: five plans, each with its own way to grow in four stages,
 //! and dice for its size, its hand, its towers and its roofs. Whose it is one sees by the stone, the paint and the flag.
-//! All of them share our plot, our gate and the way in from there, so that the rules need not know which one it is.
+//! All of them share our plot, our gate and the way in from there, and the rules know their walls and houses, see `burgplan.rs` there.
 use super::*;
 use std::f32::consts::{PI, TAU};
 use turm::{SAND, WERKSTEIN};
@@ -25,31 +25,45 @@ pub enum Burgplan {
 impl Burgplan {
     pub const ALLE: [(&str, Self); 5] =
         [("turmhuegel", Self::Turmhuegel), ("rundling", Self::Rundling), ("wasserburg", Self::Wasserburg), ("hoehenburg", Self::Hoehenburg), ("gutshof", Self::Gutshof)];
-    /// Which plans suit the ground, the best first. `strich` counts as in the rules: Auwald, Heide, Moor, Nadelwald, Huegel,
-    /// Flussaue, Hochalm, Eichenhain, Karst, Rodung.
-    fn passt(strich: u8) -> [Self; 3] {
-        use Burgplan::*;
-        match strich % 10 {
-            0 => [Wasserburg, Turmhuegel, Gutshof],
-            1 => [Rundling, Gutshof, Turmhuegel],
-            2 => [Wasserburg, Rundling, Turmhuegel],
-            3 => [Turmhuegel, Hoehenburg, Rundling],
-            4 => [Hoehenburg, Rundling, Gutshof],
-            5 => [Wasserburg, Gutshof, Rundling],
-            6 => [Hoehenburg, Turmhuegel, Gutshof],
-            7 => [Turmhuegel, Gutshof, Rundling],
-            8 => [Hoehenburg, Rundling, Wasserburg],
-            _ => [Gutshof, Rundling, Turmhuegel],
+    /// The line of the wall in the frame of the plot, from the post right of the gate round to the one left of it.
+    /// From corner to corner stands one piece of the rules, and between the last and the first the gate: `burgplan.rs` there has the same
+    /// numbers, and a test of theirs holds both together.
+    pub fn umriss(self) -> Vec<[f32; 2]> {
+        const TOR: f32 = 2.2;
+        // Round, in fourteen pieces.
+        let rund = |r: f32| {
+            let von = (TOR / r).asin();
+            (0..=14).map(|i| (von + (TAU - 2. * von) * i as f32 / 14.).sin_cos()).map(|(s, c)| [r * s, r * c]).collect()
+        };
+        // The right half of what is the same on both sides, with the corner in the middle of the back if there is one.
+        let gespiegelt = |v: &[[f32; 2]]| v.iter().copied().chain(v.iter().rev().filter(|p| p[0] > 0.).map(|p| [-p[0], p[1]])).collect();
+        match self {
+            Self::Turmhuegel => rund(12.),
+            Self::Rundling => rund(11.7),
+            Self::Wasserburg => gespiegelt(&[[TOR, 8.1], [8.1, 8.1], [8.1, 2.7], [8.1, -2.7], [8.1, -8.1], [2.7, -8.1]]),
+            Self::Hoehenburg => vec![
+                [TOR, 11.3],
+                [6.6, 10.4],
+                [10.3, 6.1],
+                [11.3, 0.6],
+                [10.8, -2.8],
+                [10.4, -5.4],
+                [6.4, -10.1],
+                [0.6, -11.7],
+                [-5.6, -10.6],
+                [-10., -6.2],
+                [-10.8, -2.8],
+                [-11.4, -0.4],
+                [-10.6, 5.7],
+                [-6.8, 10.3],
+                [-TOR, 11.3],
+            ],
+            Self::Gutshof => gespiegelt(&[[TOR, 10.6], [5.7, 10.46], [9.23, 9.23], [10.46, 4.8], [10.6, 0.], [10.46, -4.8], [9.23, -9.23], [4.8, -10.46], [0., -10.6]]),
         }
     }
-    /// One plan for each lord of a land, no two alike.
-    pub fn verteilt(striche: &[u8]) -> Vec<Self> {
-        let mut weg: Vec<Self> = vec![];
-        for &s in striche {
-            let wahl = Self::passt(s).into_iter().chain(Self::ALLE.map(|a| a.1)).find(|p| !weg.contains(p));
-            weg.push(wahl.unwrap_or(Self::passt(s)[0]));
-        }
-        weg
+    /// The sides of it where rock keeps everybody out instead of a wall.
+    pub fn fels(self) -> std::ops::Range<usize> {
+        if self == Self::Hoehenburg { 4..10 } else { 0..0 }
     }
 }
 /// What kind of people they are, as far as walls can tell.
@@ -76,6 +90,8 @@ pub struct Fremdburg {
     /// The layers with their flag and their long cloth, see `heraldik`.
     pub fahne: u8,
     pub behang: u8,
+    /// The game puts up its wall and its gate piece by piece, see `Wehrbau`: here they are left out.
+    pub ohne_ring: bool,
 }
 /// The quarries of the land, against ours.
 impl Fremdburg {
@@ -104,7 +120,7 @@ impl Fremdburg {
             w.farben = farben;
             let mut los = Los(self.saat.wrapping_mul(0x2545_f491) ^ 0xb1);
             los.zw(0., 1.);
-            let b = Bauherr { von: *self, stufe: self.stufe.min(3), hand: if los.zw(0., 1.) < 0.5 { -1. } else { 1. }, los };
+            let b = Bauherr { von: *self, stufe: self.stufe.min(3), hand: if self.saat & 1 == 0 { -1. } else { 1. }, los };
             match self.plan {
                 Burgplan::Turmhuegel => plaene::turmhuegel(w, bau, b),
                 Burgplan::Rundling => plaene::rundling(w, bau, b),
@@ -134,6 +150,23 @@ impl Bauherr {
     fn hoch(&self) -> f32 {
         if self.von.gemuet == Gemuet::Wehrhaft { 1.14 } else { 1. }
     }
+    fn rand(&self) -> Umriss {
+        Umriss::neu(&self.von.plan.umriss())
+    }
+    /// The wall along it with the gate at `z`, unless the game puts them up. `hoch`: how high it is in stone.
+    fn ring(&self, w: &mut Werk, bau: &mut Bau, rand: &Umriss, hoch: [f32; 2], z: f32) {
+        if !self.von.ohne_ring {
+            wehr(w, rand, self.stufe, if self.stufe < 2 { 0. } else { hoch[self.stufe as usize - 2] } * self.hoch());
+            tor(w, bau, self, z);
+        }
+        self.torschmuck(w, z);
+    }
+    /// On the gate of the game hangs their cloth too, short enough to walk under.
+    fn torschmuck(&self, w: &mut Werk, z: f32) {
+        if self.von.ohne_ring && self.stufe > 1 && (self.von.gemuet == Gemuet::Prunk || self.stufe == 3) {
+            self.behang(w, V(0., 4.6, z + 0.8), 0.8);
+        }
+    }
     /// The flag on a mast over `p`, the tip of the highest roof.
     fn fahne(&self, w: &mut Werk, p: V) {
         w.brett(0.932, turm::GOLD * 0.7, p, p + Y * 1.8, 0.085);
@@ -160,6 +193,7 @@ mod tests {
                     tuch: i as u8,
                     fahne: 0,
                     behang: 1,
+                    ohne_ring: i == 1 && stufe > 0,
                 })
             })
         })
@@ -200,15 +234,6 @@ mod tests {
                 for p in n.ort.iter().filter(|p| p[0].abs() < 1. && (4.6..13.5).contains(&p[2])) {
                     assert!(p[1] < 0.3 || p[1] > 2.2, "{b:?} {:?} {p:?}", n.stoff);
                 }
-            }
-        }
-    }
-    #[test]
-    fn jeder_herr_hat_seinen_plan() {
-        for a in 0..10 {
-            for b in 0..10 {
-                let v = Burgplan::verteilt(&[a, b, a, b]);
-                assert!((0..4).all(|i| (0..i).all(|j| v[i] != v[j])), "{v:?}");
             }
         }
     }

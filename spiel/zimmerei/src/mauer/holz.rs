@@ -257,12 +257,14 @@ pub(super) fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
     }
     let ab = 0.7;
     let gang = b.bretter();
-    bohlen(w, ab, gang, GANG[0], -0.17, true, true, b.luecke);
-    quergelaender(w, ab + 0.03, b, GANG[0], -0.17);
+    if !b.kahl() {
+        bohlen(w, ab, gang, GANG[0], -0.17, true, true, b.luecke);
+        quergelaender(w, ab + 0.03, b, GANG[0], -0.17);
+    }
     match b.saat % 5 {
         1 => {
             for (i, x) in [-0.9, 0.1, 1.05].into_iter().enumerate() {
-                let c = [(OXID, LEINEN * 0.8), (BLAU, GOLD * 0.7), (GOLD * 0.7, OXID)][i];
+                let c = [(b.tuch(OXID), LEINEN * 0.8), (b.tuch(BLAU), GOLD * 0.7), (GOLD * 0.7, b.tuch(OXID))][i];
                 schild(w, V(x, 2.05 + 0.08 * i as f32, 0.2), 0.27, c.0, c.1);
             }
         }
@@ -289,6 +291,9 @@ pub(super) fn palisade(w: &mut Werk, bau: &mut Bau, b: &Wehrbau) {
             }
         }
         _ => {}
+    }
+    if b.kahl() {
+        return;
     }
     if b.saat % 3 == 0 {
         w.pfahl(0.9, V(0.4, GANG[0], RAND + 0.09), 1.7, 0.1);
