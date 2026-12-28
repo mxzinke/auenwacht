@@ -241,9 +241,15 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 K::Tribut(n) if *n < 0 => schlecht("ware", "taler", format!("Du zahlst {} Taler an {name}.", -n)),
                 K::Tribut(n) => gut("ware", "taler", format!("Du bekommst {n} Taler von {name}.")),
                 K::Zahlungslos => schlecht("ware", "taler", format!("Du kannst {name} nicht bezahlen. Dein Wort gilt dort nichts mehr.")),
+                K::Fluechtlinge(n) => gut("grund", "trauer", format!("{n} Leute aus {name} haben ihr Haus verloren und wollen bei dir bleiben.")),
                 K::Ziel(z) => gut("knopf", "fest", format!("Du hast ein großes Ziel erreicht: {}.", z.name())),
             }
         }
+        Was::Herrenzug(wer, wen) => schlecht("knopf", "wache", format!("{wer} zieht gegen {wen}.")),
+        Was::Herrenkrieg(wer, wen, true) => schlecht("knopf", "wache", format!("{wer} hat {wen} überfallen und Beute gemacht.")),
+        Was::Herrenkrieg(wer, wen, false) => schlecht("knopf", "wache", format!("{wen} hat die Leute aus {wer} zurückgeschlagen.")),
+        Was::NeuerHerr(haus, alt, neu) => schlecht("grund", "trauer", format!("{alt} aus {haus} ist gestorben. Jetzt hat {neu} dort das Sagen.")),
+        Was::Erbschaft(haus, alt) => gut("knopf", "fest", format!("{alt} aus {haus} ist ohne Erben gestorben. Du darfst Anspruch auf das Land erheben.")),
         Was::Sieg(_) => gut("knopf", "wache", "Der Angriff der Räuber ist vorbei.".into()),
         Was::Verwundet(n) => schlecht("grund", "krank", format!("{n} ist verwundet.")),
         Was::Truhe(n) => schlecht("ware", "taler", format!("Aus der Truhe wurden {n} Taler geraubt.")),

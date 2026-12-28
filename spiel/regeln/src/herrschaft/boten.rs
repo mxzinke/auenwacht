@@ -287,6 +287,40 @@ impl Welt {
         self.herrschaften.liste[nr as usize].naechster_bote = tag + PAUSE + nr as u32 % 2;
         self.bote_neu(Seite::Herr(nr), Seite::Wir, was, strecke);
     }
+    /// The lords talk to each other as well: one of them each day, about whatever both of them could want.
+    pub(super) fn boten_unter_sich(&mut self) {
+        let (n, tag) = (self.herrschaften.liste.len(), self.tag() as usize);
+        if n < 2 || tag < 2 {
+            return;
+        }
+        let (a, b) = ((tag % n) as u8, ((tag % n + 1 + tag / n % (n - 1)) % n) as u8);
+        let (ich, du) = (Seite::Herr(a), Seite::Herr(b));
+        let streit = self.herrschaften.zuege.iter().any(|z| z.im_gang() && [z.von, z.gegen].iter().all(|s| *s == ich || *s == du));
+        if streit || self.herrschaften.boten.iter().any(|x| x.von == ich) {
+            return;
+        }
+        let (h, z) = (&self.herrschaften.liste[a as usize], &self.herrschaften.liste[b as usize]);
+        let gunst = self.gunst_von(a, du);
+        let frei = self.herrschaften.bindung(ich, du) == 0.;
+        let tote = h.gedaechtnis.0.iter().filter(|e| e.von == du && e.was == super::gedaechtnis::Tat::Tote).map(|e| e.mass).sum::<f32>();
+        let ware = h.wesen.ueberfluss;
+        let preis = (ware.wert() as f32 * LADUNG as f32 * (1.15 - 0.05 * gunst.clamp(0., 5.))).round() as i32;
+        let verwandt = h.haus.kinder.iter().any(|k| k.vergeben == Some(du)) || z.haus.kinder.iter().any(|k| k.vergeben == Some(ich));
+        let was = if frei && tote > 0.6 && h.buch.taler > 20. {
+            Angebot::Frieden((h.buch.taler * 0.2) as i32)
+        } else if gunst > 3. && h.heiratsfaehig().is_some() && !verwandt {
+            Angebot::Heirat((h.buch.taler * 0.3) as i32)
+        } else if gunst > 2. && frei && self.bedenkt(a, du, Angebot::Bund) > 0. {
+            Angebot::Bund
+        } else if gunst > -2.5 && h.buch.waren >= LADUNG as f32 && self.bedenkt(b, ich, Angebot::Handel(ware, LADUNG, preis)) > 0. {
+            Angebot::Handel(ware, LADUNG, preis)
+        } else {
+            return;
+        };
+        if let Some(strecke) = self.querweg(a, b).filter(|w| w.len() > 1) {
+            self.bote_neu(ich, du, was, strecke);
+        }
+    }
     /// The thing that lies nearest to his heart, if there is one.
     pub fn will_sagen(&self, nr: u8) -> Option<Angebot> {
         let (h, gunst, tag) = (self.herrschaft(nr)?, self.gunst_von(nr, Seite::Wir), self.tag());

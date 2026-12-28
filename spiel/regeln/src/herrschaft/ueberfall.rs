@@ -70,6 +70,9 @@ impl Welt {
     }
     pub(super) fn herrenzug_sekunde(&mut self, z: &mut Zug) {
         let Seite::Herr(nr) = z.von else { return };
+        if let Seite::Herr(ziel) = z.gegen {
+            return self.herrenkrieg_sekunde(z, nr, ziel);
+        }
         match z.stand {
             Zugstand::Ruestet => {
                 if self.zeit < z.ab {
@@ -113,7 +116,7 @@ impl Welt {
         }
     }
     /// If somebody stands in their village just then, he sees them go.
-    fn heer_zieht_aus(&mut self, nr: u8, koepfe: u16) {
+    pub(super) fn heer_zieht_aus(&mut self, nr: u8, koepfe: u16) {
         if !self.herrschaften.liste[nr as usize].dorf.da {
             return;
         }
@@ -211,7 +214,7 @@ impl Welt {
             self.wieder_daheim(z, nr);
         }
     }
-    fn wieder_daheim(&mut self, z: &mut Zug, nr: u8) {
+    pub(super) fn wieder_daheim(&mut self, z: &mut Zug, nr: u8) {
         let tote = z.koepfe.saturating_sub(z.heim);
         let tag = self.tag();
         let h = &mut self.herrschaften.liste[nr as usize];
@@ -222,7 +225,7 @@ impl Welt {
         h.buch.taler += z.taler as f32;
         h.naechste_tat = tag + if z.ausgang == Ausgang::Gelungen { SATT } else { LECKT_WUNDEN } + 2 * (h.wesen.kriegsart == Kriegsart::Droher) as u32;
         if tote > 0 {
-            self.tat_merken(nr, Seite::Wir, Tat::Tote, tote as f32 * 0.35);
+            self.tat_merken(nr, z.gegen, Tat::Tote, tote as f32 * 0.35);
         }
         (z.stand, z.seit) = (Zugstand::Daheim, self.zeit);
     }

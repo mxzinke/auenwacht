@@ -150,6 +150,12 @@ pub struct Meldung {
 pub enum Was {
     /// Of the lordship with this number and name; `u8::MAX` and none where it is about nobody but us.
     Herrschaft(u8, String, crate::herrschaft::Kunde),
+    /// Two of the others, by name: the first one marches on the second; and whether he has beaten him.
+    Herrenzug(String, String),
+    Herrenkrieg(String, String, bool),
+    /// Who has died in which house, and who follows. Or nobody does, and it falls to us, for we have married into it.
+    NeuerHerr(String, String, String),
+    Erbschaft(String, String),
     Fertig(Art),
     Zuzug(String, u32),
     /// Out of the hall into a house of their own.

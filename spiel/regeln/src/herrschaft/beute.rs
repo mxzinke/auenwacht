@@ -1,5 +1,5 @@
 //! What there is to get in their village, who carries it, and what of it is left lying.
-use super::zug::{Beutewunsch, Zug};
+use super::zug::{Beutewunsch, Zug, Zugstand};
 use super::{Herrschaft, Seite, Tat};
 use crate::bauen::{Art, Art::*};
 use crate::bulle::KALB;
@@ -72,6 +72,12 @@ impl Herrschaft {
         }
         (v, taler, tiere)
     }
+    /// All of it at once, for somebody who came when we were not there.
+    pub(super) fn beraubt(&mut self, v: &Vorrat, taler: i32, tiere: u16) {
+        self.nimm(Last::Truhe(taler));
+        (0..tiere).for_each(|_| self.nimm(Last::Tier));
+        v.paare().for_each(|(w, n)| self.nimm(Last::Ware(w, n)));
+    }
     /// Out of their book.
     fn nimm(&mut self, last: Last) {
         let b = &mut self.buch;
@@ -103,7 +109,9 @@ impl Welt {
     pub(super) fn fremde_braende(&mut self) {
         let nass = self.himmel().nass(self.uhr()) > 0.3;
         for nr in 0..self.herrschaften.liste.len() {
-            let ruhig = !self.feindlich(nr as u8);
+            // While somebody else is at them they have no hands for buckets either.
+            let andere = |z: &Zug| z.von != Seite::Wir && z.gegen == Seite::Herr(nr as u8) && z.stand == Zugstand::Rueckweg && self.her(z.seit) < 120.;
+            let ruhig = !self.feindlich(nr as u8) && !self.herrschaften.zuege.iter().any(andere);
             for b in self.herrschaften.liste[nr].dorf.bauten.iter_mut().filter(|b| b.brand > 0.) {
                 b.brand = (b.brand + if nass || ruhig { -1. / 45. } else { 1. / 65. }).min(1.);
                 b.schaden = (b.schaden + b.brand / 95.).min(VERBRANNT);

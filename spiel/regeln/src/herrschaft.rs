@@ -6,8 +6,10 @@ pub mod boten;
 pub mod buch;
 pub mod dorf;
 pub mod gedaechtnis;
+mod haus;
 mod heerweg;
 mod hirn;
+pub mod krieg;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
@@ -61,6 +63,8 @@ pub enum Kunde {
     /// The tribute of this season, below zero if it was ours; and that we could not pay it.
     Tribut(i32),
     Zahlungslos,
+    /// So many of theirs have lost their roof and ask for one of ours.
+    Fluechtlinge(u16),
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }
@@ -111,6 +115,9 @@ pub struct Herrschaften {
     /// The way from our gate to each of them, see `heerweg`.
     #[serde(skip)]
     pub(crate) wege: Vec<Vec<Ort>>,
+    /// And from one of them to the other, the lower number first.
+    #[serde(skip)]
+    pub(crate) querwege: Vec<(u8, u8, Vec<Ort>)>,
     /// Where the player looks. The picture says so; there the people are real.
     #[serde(skip)]
     pub schaut: Option<Ort>,
@@ -132,6 +139,7 @@ impl Default for Herrschaften {
             vertraege: vec![],
             boten: vec![],
             wege: vec![],
+            querwege: vec![],
             schaut: None,
         }
     }
@@ -256,12 +264,15 @@ impl Welt {
             h.gedaechtnis.vergiss(tag, h.wesen.gedaechtnis);
             self.dorf_waechst(nr, false);
         }
+        self.haeuser_tag();
         self.vertraege_tag();
+        self.neid_tag();
         self.wege_merken(Some(tag as usize % self.herrschaften.liste.len()));
         for nr in 0..self.herrschaften.liste.len() {
             self.sinnen(nr as u8);
             self.boten_sinnen(nr as u8);
         }
+        self.boten_unter_sich();
         self.grosse_ziele_pruefen();
     }
 }

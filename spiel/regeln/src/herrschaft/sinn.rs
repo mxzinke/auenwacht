@@ -86,12 +86,19 @@ impl Welt {
     pub(super) fn sinnen(&mut self, nr: u8) {
         let tag = self.tag();
         let Some(h) = self.herrschaft(nr) else { return };
-        let beschaeftigt = self.herrschaften.zuege.iter().any(|z| z.im_gang() && (z.von == Seite::Herr(nr) || z.von != Seite::Wir && z.gegen == Seite::Wir));
-        if self.herrschaften.friedlich || tag < SCHONZEIT.max(h.naechste_tat) || beschaeftigt || h.buch.fort > 0 || self.fehde().is_some() {
+        let ich = Seite::Herr(nr);
+        let beschaeftigt = self.herrschaften.zuege.iter().any(|z| z.im_gang() && (z.von == ich || z.gegen == ich));
+        if self.herrschaften.friedlich || tag < SCHONZEIT.max(h.naechste_tat) || beschaeftigt || h.buch.fort > 0 {
             return;
         }
-        if let Some(e) = self.erwaegt(nr).filter(|e| e.wert > 0.) {
-            self.ruesten(nr, e);
+        let zu_uns = self.fehde().is_none() && !self.herrschaften.zuege.iter().any(|z| z.im_gang() && z.von != Seite::Wir && z.gegen == Seite::Wir);
+        let wir = self.erwaegt(nr).filter(|_| zu_uns);
+        // And how does it look with the others? The best of it is done, if any of it is good.
+        let andere = (0..self.herrschaften.liste.len() as u8).filter_map(|n| self.erwaegt_gegen(nr, n));
+        let Some(e) = wir.into_iter().chain(andere).filter(|e| e.wert > 0.).max_by(|a, b| a.wert.total_cmp(&b.wert)) else { return };
+        match e.gegen {
+            Seite::Wir => self.ruesten(nr, e),
+            Seite::Herr(n) => self.ruesten_gegen(nr, n, e),
         }
     }
     /// How many of the people of a lord stand where he is, by kind. For the map.

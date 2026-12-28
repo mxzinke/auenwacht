@@ -34,6 +34,7 @@ mod kampf;
 mod kasse;
 mod kenner;
 mod kirche;
+mod krieg;
 mod land;
 mod leben;
 mod logik;

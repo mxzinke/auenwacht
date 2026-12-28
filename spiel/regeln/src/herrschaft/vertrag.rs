@@ -124,7 +124,11 @@ impl Welt {
                 if h.buch.taler < t as f32 { -1. } else { w.wert() as f32 * n as f32 * braucht - t as f32 + gunst }
             }
             Angebot::Frieden(t) => {
-                let will = if von == Seite::Wir { self.erwaegt(nr).map_or(0., |e| e.wert).max(0.) } else { 0. };
+                let will = match von {
+                    Seite::Wir => self.erwaegt(nr),
+                    Seite::Herr(n) => self.erwaegt_gegen(nr, n),
+                }
+                .map_or(0., |e| e.wert.max(0.));
                 let schaden = h.gedaechtnis.0.iter().filter(|e| e.von == von && e.was == Tat::Tote).map(|e| e.mass).sum::<f32>();
                 t as f32 + 3. * gunst + 10. * ruhe + 12. * schaden + 8. - will
             }
