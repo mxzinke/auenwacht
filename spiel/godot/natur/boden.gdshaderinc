@@ -165,8 +165,8 @@ void fragment(){
     c=mix(c,staub,smoothstep(.46,1.02,g.r+rand*.17-halme.a*.18)*.58);
     float fels=weg.a;
     if (fels>.03) {
-        // On a steep face the height counts as well, or everything would be drawn out down the slope.
-        vec2 schicht=mat2(vec2(.76,.65),vec2(-.65,.76))*UV+vec2(0.,1.15)*hoehe;
+        // Keep the height contribution below the horizontal one. On west-facing slopes they used to cancel, stretching cracks into stripes.
+        vec2 schicht=mat2(vec2(.76,.65),vec2(-.65,.76))*UV+vec2(0.,.32)*hoehe;
         vec4 platte=texture(gestein,schicht*vec2(.025,.037));
         vec3 stein=mix(vec3(.190,.175,.168),vec3(.335,.300,.262),platte.r)*(.86+.22*schotter.a);
         // Close by it lies in ledges: light along the upper rim, dark where the next slab rests on it.
