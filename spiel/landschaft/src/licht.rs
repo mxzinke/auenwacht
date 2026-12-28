@@ -36,6 +36,7 @@ pub struct Licht {
     /// How far the shadows reach.
     weit: f32,
     hoehe: f32,
+    blick: f32,
     pub streulicht: Vector3,
     pub strahl: Vector3,
     pub richtung: Vector3,
@@ -235,6 +236,8 @@ fn scheinstufen(luft: &mut Gd<Environment>, ab: usize) {
 /// Nothing behind everything, not even haze. A plain colour or Godot's own sky would be painted in a pass of its own after everything solid.
 /// Nobody ever starts a camera feed, so there is none to show.
 const LEER: env::BgMode = env::BgMode::CAMERA_FEED;
+/// As far as one could draw back over the first valleys. Up to here the haze goes by the height alone.
+const HOCH: f32 = 195.;
 
 /// One triangle over the whole picture at the far end of everything, see himmel.gdshader.
 fn himmel_flaeche() -> Gd<MeshInstance3D> {
@@ -309,16 +312,20 @@ pub fn angaben() {
             "vorabbild",
             "vorabschatten",
             "vorabkanten",
+            "landweite",
+            "seitentafel",
+            "seitenmass",
         ] {
             if !godot::classes::ProjectSettings::singleton().has_setting(&format!("shader_globals/{name}")) {
                 let (typ, wert) = match name {
+                    "landweite" => (Typ::FLOAT, 256f32.to_variant()),
                     "gluehen" | "kantenlicht" | "wiesenlicht" => (Typ::FLOAT, 1f32.to_variant()),
                     "talton" => (Typ::VEC4, Vector4::new(1., 1., 1., 0.).to_variant()),
-                    "wind" | "windweg" => (Typ::VEC2, Vector2::ZERO.to_variant()),
+                    "wind" | "windweg" | "seitenmass" => (Typ::VEC2, Vector2::ZERO.to_variant()),
                     "sonnenlicht" => (Typ::VEC3, Vector3::UP.to_variant()),
                     "himmel_r" | "himmel_g" | "himmel_b" => (Typ::MAT4, Projection::IDENTITY.to_variant()),
                     "dunst" => (Typ::VEC4, Vector4::new(1e6, 2e6, 1., 0.).to_variant()),
-                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" => (Typ::SAMPLER2D, Variant::nil()),
+                    "lampen" | "lampenkarte" | "vorabtiefe" | "vorabnormalen" | "vorabbild" | "vorabschatten" | "vorabkanten" | "seitentafel" => (Typ::SAMPLER2D, Variant::nil()),
                     "dunstfarbe" | "dunstsonne" => (Typ::VEC3, Vector3::ZERO.to_variant()),
                     _ => (Typ::FLOAT, 0f32.to_variant()),
                 };
@@ -409,13 +416,14 @@ impl Licht {
             tag: 0.,
             weit: 78.,
             hoehe: 0.,
+            blick: 0.,
             wetter: Wetter::default(),
             licht,
             luft,
             himmel: Default::default(),
             blitzt: false,
         };
-        s.zeige(welt, welt.uhr(), 0.);
+        s.zeige(welt, welt.uhr(), 0., 0.);
         s
     }
     /// Switches a part of the light, to see what it is worth and what it costs.
@@ -458,7 +466,7 @@ impl Licht {
     }
     /// From above the hills around the valley fill the whole picture: as long as the two upper corners hit the ground on this side of
     /// their far rim there is no sky to paint.
-    pub fn himmel(&mut self, kamera: &Gd<Camera3D>) {
+    pub fn himmel(&mut self, kamera: &Gd<Camera3D>, halb: f32) {
         let (o, b) = (kamera.get_global_position(), kamera.get_global_basis());
         let groesse = kamera.get_viewport().map_or(Vector2::ONE, |v| v.get_visible_rect().size);
         let hoch = (kamera.get_fov() * 0.5).to_radians().tan();
@@ -466,7 +474,7 @@ impl Licht {
         let land = [-1., 1.].iter().all(|s| {
             let v = b.col_b() * hoch + b.col_a() * (breit * s) - b.col_c();
             let weit = (o.y + 5.) / -v.y;
-            v.y < -0.01 && weit < 540. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < 435.
+            v.y < -0.01 && weit < kamera.get_far() - 20. && (o.x + v.x * weit).abs().max((o.z + v.z * weit).abs()) < halb + 307.
         });
         if self.kuppel.is_visible() == land {
             self.kuppel.set_visible(!land);
@@ -498,8 +506,9 @@ impl Licht {
     }
     /// `zeit` is where this picture stands between two steps of the rules. Sun, moon and stars go by it in every picture: the grid of the
     /// shadows turns with them, and ten jumps a second can be seen along every edge. Colours and haze change too slowly for that.
-    pub fn zeige(&mut self, welt: &Welt, zeit: f64, hoehe: f32) {
-        self.wetter_und_farben(welt, hoehe);
+    /// `blick`: how far off lies what is looked at.
+    pub fn zeige(&mut self, welt: &Welt, zeit: f64, hoehe: f32, blick: f32) {
+        self.wetter_und_farben(welt, hoehe, blick);
         let zeit = self.himmelszeit(zeit + self.voraus);
         if self.lauf == Some(zeit) {
             return;
@@ -525,18 +534,19 @@ impl Licht {
             self.lauf = None;
         }
     }
-    fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32) {
+    fn wetter_und_farben(&mut self, welt: &Welt, hoehe: f32, blick: f32) {
         // From high up everything in sight still throws its shadow, close by they stay sharp.
-        let weit = 78. + ((hoehe - 14.) * 3.4).clamp(0., 170.);
+        let weit = (78. + ((hoehe - 14.) * 3.4).clamp(0., 170.)).max(hoehe * 1.55);
         if (weit - self.weit).abs() > 0.5 {
             self.weit = weit;
             self.licht.set_param(Param::SHADOW_MAX_DISTANCE, weit);
         }
         // In a pause the haze still follows whoever rises.
-        if self.zeit == Some(welt.uhr()) && (hoehe - self.hoehe).abs() < 0.5 {
+        if self.zeit == Some(welt.uhr()) && (hoehe - self.hoehe).abs() < 0.5 && (blick - self.blick).abs() < 0.5 {
             return;
         }
         self.hoehe = hoehe;
+        self.blick = blick;
         self.zeit = Some(welt.uhr());
         let uhr = self.himmelszeit(welt.uhr());
         let g = Gestirne::um(uhr, self.wetter.schnee);
@@ -640,7 +650,9 @@ impl Licht {
         // Mist lies in the valley: whoever looks from above sees through it.
         let drueber = hoehe.clamp(0., 90.) * (w.nebel * 1.5 + dunst * 0.5);
         // From above the picture nothing but valley lies in it: the haze begins behind what is looked at.
-        let fern = (hoehe - 70.).max(0.);
+        // Beyond the height of a whole town it moves away with the look itself, however flat that falls.
+        let darueber = (blick - HOCH).max(0.);
+        let fern = (hoehe * (HOCH / blick.max(HOCH)) - 70.).max(0.) + darueber * 0.85;
         // By day wood, lake and rock behind the village step back a little for whoever looks from high up. It sets in so softly that the
         // roofs stay clear.
         let luftig = self.luftig * tag * stufe(28., 50., hoehe) * (1. - w.regen) * (1. - w.nebel);

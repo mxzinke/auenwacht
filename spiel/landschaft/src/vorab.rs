@@ -194,7 +194,12 @@ fn im_blick() -> bool {
         da.filter(|(w, _)| w.get_layer_mask() & sieht != 0).any(|(w, kaesten)| {
             let wo = w.get_global_transform();
             // A little more than it is, so that Godot never draws what is not awaited here.
-            kaesten.iter().map(|k| (wo * *k).grow(0.5).corners()).any(|k| rand.iter().all(|r| k.iter().any(|e| !r.is_point_over(*e))))
+            let da = |k: Aabb| {
+                let ecken = (wo * k).grow(0.5).corners();
+                rand.iter().all(|r| ecken.iter().any(|e| !r.is_point_over(*e)))
+            };
+            // First all of it at once: in a wide land most of the water is far away.
+            kaesten.iter().copied().reduce(Aabb::merge).is_some_and(da) && kaesten.iter().any(|k| da(*k))
         })
     })
 }

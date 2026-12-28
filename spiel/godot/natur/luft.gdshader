@@ -8,6 +8,7 @@ uniform float tau;
 // Heights of the ground and of the roofs by the metre, as the lake mirrors them.
 uniform sampler2D ufer : repeat_disable,filter_nearest;
 #include "res://natur/vorab.gdshaderinc"
+#include "res://natur/seiten.gdshaderinc"
 uniform sampler2D windbild : repeat_enable,filter_linear_mipmap;
 varying vec4 farbe;
 varying float seehoehe;
@@ -40,7 +41,7 @@ void vertex() {
             float takt=TIME*(1.5+k)+k*37., f=fract(takt);
             vec2 wo=fract(sin(vec2(k*127.1,k*311.7)+floor(takt)*vec2(.618,.414))*4375.85)*b;
             p.xz=mod(wo-m,b)+m-b*.5;
-            vec2 h=textureLod(ufer,p.xz/256.+.5,0.).rg*255.;
+            vec2 h=textureLod(ufer,LANDORT(p.xz),0.).rg*255.;
             float grund=h.x/32.-1., unter=grund-.4, ueber=min(grund+(h.x>254. ? 34. : 16.),CAMERA_POSITION_WORLD.y-.3), spalt=9.;
             vec2 stelle=vec2(0.);
             for (int i=0;i<11;i++) {
@@ -74,7 +75,7 @@ void vertex() {
         farbe=vec4(mix(vec3(.78,.88,1.),vec3(1.),schneit),smoothstep(1.7,4.2,d)*mix(mix(.20,.46,k),.80*mix(1.,.27,smoothstep(12.,60.,d)),schneit));
         schein=beschienen(p);
         // Under a roof it is dry.
-        vec4 dach=textureLod(ufer,p.xz/256.+.5,0.)*255.;
+        vec4 dach=textureLod(ufer,LANDORT(p.xz),0.)*255.;
         if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
         }
     } else if (art==1) {
@@ -85,7 +86,7 @@ void vertex() {
         float f=min(t/.62,1.), feger=smoothstep(.7,1.7,kraft), roll=max(t-.62,0.)/.38;
         p.xz+=wind*(3.6*f+4.2*roll*feger)+vec2(sin(6.*f+k*9.),cos(8.*f-k*9.))*.45*(1.+.4*kraft*f);
         // Lands where the ground is there, not at the foot of its tree. Behind a roof it is gone.
-        vec2 h=textureLod(ufer,p.xz/256.+.5,0.).rg*255.;
+        vec2 h=textureLod(ufer,LANDORT(p.xz),0.).rg*255.;
         float unten=mix(p.y,h.x/32.-1.,f)+.04+feger*.35*abs(sin(roll*15.+k*9.))*roll*(1.-roll)*4.;
         p.y=unten+(1.-f)*(5.+2.4*k)*MODEL_MATRIX[0].x;
         if (h.y>0. && p.y<h.x/32.-1.+h.y/16.) p.y=-999.;

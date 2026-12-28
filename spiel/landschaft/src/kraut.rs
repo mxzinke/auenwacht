@@ -1,13 +1,14 @@
 use crate::{
     Belag, Flaeche,
     boden::{Boden, sohle, wild},
-    form::{BEMALT, brocken, bruchholz, feld, karte, krone, radial},
+    karte::Kacheln,
+    form::{BEMALT, Dichte, brocken, bruchholz, feld, karte, krone, radial},
     netz::Netz,
     stoff,
     wald::{ort, pflanzung},
 };
 use godot::{
-    classes::{ArrayMesh, MultiMesh, Texture2D},
+    classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, Texture2D},
     prelude::*,
 };
 use regeln::{Land, Welt, Zufall, land::rauschen};
@@ -18,10 +19,19 @@ pub use saat::Saat;
 use saat::saee;
 
 struct Gruppe {
-    kacheln: u64,
+    kacheln: Kacheln,
     mitte: Vector3,
-    anzeigen: Gd<MultiMesh>,
+    /// Which mesh it shows from near and which beyond so many metres each.
+    netze: [usize; 3],
+    grenzen: [f32; 2],
+    /// Nobody sees it from further off. 0: it always shows.
+    bis: f32,
+    /// Only what is near enough to be seen is laid out for the chip.
+    anzeigen: Option<Anzeige>,
+    /// Blades have none until somebody comes near.
     daten: PackedFloat32Array,
+    samen: Option<([f32; 2], u64)>,
+    gesaet: bool,
     /// Numbers to a plant: its place, on the meadow also its kind.
     zahlen: usize,
     seerosen: bool,
@@ -30,6 +40,11 @@ struct Gruppe {
     steine: bool,
     busch: bool,
 }
+struct Anzeige {
+    satz: Gd<MultiMesh>,
+    knoten: Gd<MultiMeshInstance3D>,
+    netz: usize,
+}
 /// What grows on and around one plot.
 struct Beet {
     flaeche: Flaeche,
@@ -37,6 +52,7 @@ struct Beet {
     gruppen: Vec<Gruppe>,
 }
 pub struct Kraut {
+    eltern: Gd<Node3D>,
     frost: bool,
     weiss: bool,
     gruppen: Vec<Gruppe>,
@@ -74,13 +90,20 @@ const BUSCH_FERN: usize = ARTEN + 2;
 /// Up to here from the middle of a square it shows the near form: 100 metres and half its diagonal.
 const BUSCH_NAH: f32 = 123.;
 const BUSCH_BLEIBT: usize = 8;
+/// And from across the land: between 330 and 390 metres a few of those grow over the places of the rest.
+const BUSCH_LAND: usize = ARTEN + 3;
+const BUSCH_WEIT: f32 = 413.;
+const BUSCH_ZULETZT: usize = 2;
+/// What the shader knows them by: those that close first, then, and never.
+const SCHLIESST: [f32; 3] = [0.5, 0.8, 1.];
 /// Kind, picture, width and height.
 const WIESENARTEN: [(usize, usize, f32, f32); 5] =
     [(WEISS, feld::WEISS, 0.74, 0.66), (GELB, feld::GELB, 0.70, 0.62), (MOHN, feld::MOHN, 0.78, 0.70), (GRAS, feld::GRAS, 1.05, 0.84), (RISPEN, feld::RISPEN, 1.10, 1.08)];
-/// Metres to a square, and how many squares there are from the middle of the valley to its edge.
-/// The dense blades keep half of it, they change their form with the distance.
+/// Metres to a square. The dense blades keep half of it, they change their form with the distance.
 const KACHEL: f32 = 32.;
-const WEIT: usize = 4;
+/// So many metres before something shows it is laid out, and so many beyond that it is put away again.
+const VORAUS: f32 = 26.;
+const HINTERHER: f32 = 60.;
 
 fn zufall(art: usize) -> Zufall {
     Zufall(0x51f3 + art as u64)
@@ -107,13 +130,19 @@ fn form(art: usize) -> Netz {
         }
     };
     match art {
-        BUSCH | BUSCH_FERN => {
+        BUSCH | BUSCH_FERN | BUSCH_LAND => {
             let ballen = [(-0.42, 0.34, 0.12, 0.50), (0.05, 0.50, -0.06, 0.62), (0.52, 0.28, 0.16, 0.44), (0.1, 0.24, 0.5, 0.40)]
                 .map(|(x, h, z, r)| (Vector3::new(x, h, z), Vector3::new(r, r * 0.86, r)));
             let zahl = if art == BUSCH { 38 } else { BUSCH_BLEIBT };
-            krone(&mut n, feld::BUSCH, &ballen, zahl, 0.60, Color::from_rgba(0.100, 0.160, 0.034, 1.), &mut Zufall(77), false);
-            // Which of them close from afar, the shader sees by this.
-            n.deckung_ab((ballen.len() + BUSCH_BLEIBT) * 4, 0.5);
+            krone(&mut n, feld::BUSCH, &ballen, zahl, 0.60, Color::from_rgba(0.100, 0.160, 0.034, 1.), &mut Zufall(77), Dichte::Ganz);
+            let innen = ballen.len();
+            n.deckung_ab(0, SCHLIESST[1]);
+            n.deckung_ab(innen * 4, SCHLIESST[2]);
+            n.deckung_ab((innen + BUSCH_ZULETZT) * 4, SCHLIESST[1]);
+            n.deckung_ab((innen + BUSCH_BLEIBT) * 4, SCHLIESST[0]);
+            if art == BUSCH_LAND {
+                n = n.nur(innen * 4..(innen + BUSCH_ZULETZT) * 4);
+            }
         }
         STEIN => return brocken(311, 1, 9),
         FELS => return brocken(90217, 2, 16),
@@ -176,33 +205,65 @@ fn form(art: usize) -> Netz {
 /// Plants of one mesh around one middle, as numbers for Godot.
 struct Gesaet {
     mitte: Vector3,
-    zahl: usize,
     /// Numbers to a plant, see `Gruppe`.
     zahlen: usize,
-    kacheln: u64,
+    kacheln: Kacheln,
     daten: Vec<f32>,
 }
-fn pflanze(gruppen: &mut Vec<Gruppe>, eltern: &mut Gd<Node3D>, netz: &Gd<ArrayMesh>, g: &Gesaet, von: f32, bis: f32) {
-    if g.zahl == 0 {
-        return;
+impl Gesaet {
+    /// Plants of one kind, seen `bis` metres far.
+    fn gruppe(&self, art: usize, bis: f32) -> Gruppe {
+        Gruppe {
+            kacheln: self.kacheln.clone(),
+            mitte: self.mitte,
+            netze: [art; 3],
+            grenzen: [f32::MAX; 2],
+            bis,
+            anzeigen: None,
+            daten: PackedFloat32Array::from(self.daten.as_slice()),
+            samen: None,
+            gesaet: true,
+            zahlen: self.zahlen,
+            seerosen: false,
+            halme: false,
+            im_wasser: false,
+            steine: false,
+            busch: false,
+        }
     }
-    let bunt = g.zahlen > 12;
-    let (mut m, mut k) = pflanzung(eltern, netz, g.mitte, if bunt { 0 } else { g.zahl }, false, bis);
-    if bunt {
-        m.set_use_custom_data(true);
-        m.set_instance_count(g.zahl as i32);
+}
+impl Gruppe {
+    fn zahl(&self) -> usize {
+        self.daten.len() / self.zahlen
     }
-    k.set_visibility_range_begin(von);
-    let daten = PackedFloat32Array::from(g.daten.as_slice());
-    m.set_buffer(&daten);
-    gruppen.push(Gruppe { kacheln: g.kacheln, mitte: g.mitte, anzeigen: m, daten, zahlen: g.zahlen, seerosen: false, halme: false, im_wasser: false, steine: false, busch: false });
+    fn auslegen(&mut self, eltern: &mut Gd<Node3D>, buendel: &[Gd<ArrayMesh>], netz: usize) {
+        let bunt = self.zahlen > 12;
+        let (mut satz, knoten) = pflanzung(eltern, &buendel[netz], self.mitte, if bunt { 0 } else { self.zahl() }, false, self.bis);
+        if bunt {
+            satz.set_use_custom_data(true);
+            satz.set_instance_count(self.zahl() as i32);
+        }
+        satz.set_buffer(&self.daten);
+        self.anzeigen = Some(Anzeige { satz, knoten, netz });
+    }
+    /// After its plants have changed.
+    fn erneuern(&mut self) {
+        if let Some(a) = &mut self.anzeigen {
+            a.satz.set_buffer(&self.daten);
+        }
+    }
+    fn verstecken(&mut self, weg: bool) {
+        if let Some(a) = &mut self.anzeigen {
+            a.satz.set_visible_instance_count(if weg { 0 } else { -1 });
+        }
+    }
 }
 fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
     Transform3D::new(Basis::from_axis_angle(Vector3::UP, a) * Basis::from_scale(Vector3::new(k, h, k)), ort)
 }
 
 impl Kraut {
-    pub fn neu(eltern: &mut Gd<Node3D>, boden: &mut Boden, saat: Saat) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, land: &Land, boden: &mut Boden, saat: Saat) -> Self {
         let mut m = stoff("kraut", &["blatt"]);
         boden.binde(&mut m);
         let mut wuchs = [Vector4::ZERO; 16];
@@ -222,9 +283,9 @@ impl Kraut {
         let einzeln = |a: usize| WIESENARTEN.iter().all(|w| w.0 != a);
         static FORMEN: std::sync::OnceLock<Vec<Netz>> = std::sync::OnceLock::new();
         if FORMEN.get().is_none() {
-            let _ = FORMEN.set(crate::atem::viele(&(0..=BUSCH_FERN).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
+            let _ = FORMEN.set(crate::atem::viele(&(0..=BUSCH_LAND).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
         }
-        let buendel: Vec<_> = (0..=BUSCH_FERN)
+        let buendel: Vec<_> = (0..=BUSCH_LAND)
             .map(|a| {
                 if !einzeln(a) {
                     return ArrayMesh::new_gd();
@@ -243,30 +304,67 @@ impl Kraut {
         let saat = saat.hole();
         boden.beschatten(saat.schatten);
         let mut gruppen = vec![];
-        for p in &saat.halme {
-            crate::atem::atme();
-            let vorher = gruppen.len();
-            pflanze(&mut gruppen, eltern, &buendel[HALM], p, 0., NAH);
-            pflanze(&mut gruppen, eltern, &buendel[HALM_FERN], p, NAH, 62.);
-            gruppen[vorher..].iter_mut().for_each(|g| g.halme = true);
+        for (ecke, z) in &saat.halme {
+            let mitte = ort(land, ecke.map(|v| v + saat::QUADRAT / 2.));
+            // At first they count as nowhere, `zeige` sows them.
+            let leer = Gesaet { mitte, zahlen: 12, kacheln: Kacheln::new(), daten: vec![] };
+            gruppen.push(Gruppe { netze: [HALM, HALM_FERN, HALM_FERN], grenzen: [NAH, f32::MAX], halme: true, samen: Some((*ecke, z.0)), gesaet: false, ..leer.gruppe(HALM, 62.) });
         }
-        for (art, bis, p) in &saat.gross {
-            crate::atem::atme();
-            let (a, vorher) = (*art, gruppen.len());
-            pflanze(&mut gruppen, eltern, &buendel[a], p, 0., *bis);
-            if a == BUSCH {
-                pflanze(&mut gruppen, eltern, &buendel[BUSCH_FERN], p, *bis, 0.);
-            }
-            gruppen[vorher..]
-                .iter_mut()
-                .for_each(|g| (g.seerosen, g.im_wasser, g.steine, g.busch) = (a == SEEROSE, matches!(a, SEEROSE | SCHILF), matches!(a, STEIN | FELS | BLOCK), a == BUSCH));
+        for (art, bis, p) in saat.gross.iter().filter(|g| !g.2.daten.is_empty()) {
+            let a = *art;
+            let g = Gruppe { seerosen: a == SEEROSE, im_wasser: matches!(a, SEEROSE | SCHILF), steine: matches!(a, STEIN | FELS | BLOCK), busch: a == BUSCH, ..p.gruppe(a, *bis) };
+            gruppen.push(if a == BUSCH { Gruppe { netze: [BUSCH, BUSCH_FERN, BUSCH_LAND], grenzen: [*bis, BUSCH_WEIT], bis: 0., ..g } } else { g });
         }
-        for p in &saat.adern {
-            pflanze(&mut gruppen, eltern, &buendel[STEIN], p, 0., 105.);
-        }
+        gruppen.extend(saat.adern.iter().map(|p| p.gruppe(STEIN, 105.)));
         crate::atem::atme();
         boden.flaechen(&[], &[]);
-        Self { feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false, weiss: false }
+        Self { eltern: eltern.clone(), feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false, weiss: false }
+    }
+    /// Lays out what the eye comes near to and puts away what it leaves behind.
+    pub fn zeige(&mut self, land: &Land, boden: &Boden, auge: Vector3) {
+        // What is in sight has to be there, what is about to be takes its turn.
+        let mut frei = 3;
+        for g in &mut self.gruppen {
+            let d = auge.distance_to(g.mitte);
+            let weit = if g.bis > 0. { g.bis } else { f32::MAX };
+            let netz = g.netze[g.grenzen.iter().filter(|w| d >= **w).count()];
+            if d > weit + HINTERHER {
+                if let Some(mut a) = g.anzeigen.take() {
+                    a.knoten.queue_free();
+                }
+                if g.samen.is_some() && g.gesaet {
+                    (g.gesaet, g.daten) = (false, PackedFloat32Array::new());
+                    g.kacheln.clear();
+                }
+                continue;
+            }
+            match &mut g.anzeigen {
+                Some(a) if a.netz != netz => {
+                    a.netz = netz;
+                    a.satz.set_mesh(&self.buendel[netz]);
+                }
+                Some(_) => (),
+                None if g.gesaet && g.daten.is_empty() => (),
+                None if d < weit || d < weit + VORAUS && frei > 0 => {
+                    if d >= weit {
+                        frei -= 1;
+                    }
+                    if let (Some((ecke, z)), false) = (g.samen, g.gesaet) {
+                        let neu = saee(land, g.mitte, &[(0, &saat::halme(ecke, &mut Zufall(z), land, boden.daten()))]);
+                        (g.gesaet, g.kacheln) = (true, neu.kacheln);
+                        g.daten = PackedFloat32Array::from(neu.daten.as_slice());
+                        // Bare rock or water.
+                        if g.daten.is_empty() {
+                            continue;
+                        }
+                    }
+                    g.auslegen(&mut self.eltern, &self.buendel, netz);
+                    g.verstecken(self.frost && g.seerosen || self.weiss && g.halme);
+                    crate::atem::atme();
+                }
+                None => (),
+            }
+        }
     }
     /// Water lilies go down with the ice and come up again once it is gone.
     pub fn frost(&mut self, eis: f32) {
@@ -274,7 +372,7 @@ impl Kraut {
         if weg != self.frost {
             self.frost = weg;
             for g in self.gruppen.iter_mut().filter(|g| g.seerosen) {
-                g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
+                g.verstecken(weg);
             }
         }
     }
@@ -316,7 +414,7 @@ impl Kraut {
                 }
             }
             if neu {
-                g.anzeigen.set_buffer(&g.daten);
+                g.erneuern();
             }
         }
     }
@@ -326,13 +424,13 @@ impl Kraut {
         if weg != self.weiss {
             self.weiss = weg;
             for g in self.gruppen.iter_mut().filter(|g| g.halme) {
-                g.anzeigen.set_visible_instance_count(if weg { 0 } else { -1 });
+                g.verstecken(weg);
             }
         }
     }
     pub fn ebnen(&mut self, land: &Land, a: &crate::boden::Aenderung) {
         for g in self.gruppen.iter_mut().chain(self.beete.iter_mut().flat_map(|b| &mut b.gruppen)) {
-            if a.kacheln & g.kacheln == 0 {
+            if a.kacheln.is_disjoint(&g.kacheln) {
                 continue;
             }
             let mut neu = false;
@@ -348,7 +446,7 @@ impl Kraut {
                 }
             }
             if neu {
-                g.anzeigen.set_buffer(&g.daten);
+                g.erneuern();
             }
         }
     }
@@ -385,8 +483,11 @@ impl Kraut {
             let mut knoten = Node3D::new_alloc();
             self.feld.add_child(&knoten);
             let mut gruppen = vec![];
-            self.bepflanze(land, &f, &mut knoten, &mut gruppen);
-            let zahl: usize = gruppen.iter().map(|g| g.daten.len() / g.zahlen).sum();
+            self.bepflanze(land, &f, &mut gruppen);
+            for g in &mut gruppen {
+                g.auslegen(&mut knoten, &self.buendel, WIESE);
+            }
+            let zahl: usize = gruppen.iter().map(Gruppe::zahl).sum();
             if let Some(i) = self.beete.iter().position(|b| b.flaeche != f && b.flaeche.wo(&f)) {
                 self.beete.swap_remove(i).knoten.queue_free();
             }
@@ -394,7 +495,7 @@ impl Kraut {
             frei = frei.saturating_sub(zahl.max(1));
         }
     }
-    fn bepflanze(&self, land: &Land, f: &Flaeche, knoten: &mut Gd<Node3D>, gruppen: &mut Vec<Gruppe>) {
+    fn bepflanze(&self, land: &Land, f: &Flaeche, gruppen: &mut Vec<Gruppe>) {
         let (s, c) = f.dreh.sin_cos();
         if f.art == Belag::Burghof {
             return;
@@ -423,7 +524,7 @@ impl Kraut {
                 }
             }
             let sorten = [(feld::GRAS, rand[0].as_slice()), (feld::WEISS, &rand[1]), (feld::GELB, &rand[2])];
-            pflanze(gruppen, knoten, &self.buendel[WIESE], &saee(ort(land, f.ort), &sorten), 0., if f.art == Belag::Beet { 130. } else { 80. });
+            gruppen.push(saee(land, ort(land, f.ort), &sorten).gruppe(WIESE, if f.art == Belag::Beet { 130. } else { 80. }));
         }
         if f.art != Belag::Weide {
             return;
@@ -440,7 +541,7 @@ impl Kraut {
             let k = z.zwischen(0.30, 0.62);
             orte.push(halm(p, z.zahl() * 6.28, k, k));
         }
-        pflanze(gruppen, knoten, &self.buendel[WIESE], &saee(ort(land, f.ort), &[(feld::GRAS, &orte)]), 0., 170.);
+        gruppen.push(saee(land, ort(land, f.ort), &[(feld::GRAS, &orte)]).gruppe(WIESE, 170.));
     }
 }
 
@@ -451,6 +552,6 @@ mod proben {
     fn der_ferne_busch_ist_der_anfang_des_nahen() {
         let [nah, fern] = [BUSCH, BUSCH_FERN].map(form);
         assert!(nah.beginnt_mit(&fern));
-        assert_eq!((nah.dreiecke(), fern.dreiecke()), (84, 24));
+        assert_eq!([nah, fern, form(BUSCH_LAND)].map(|n| n.dreiecke()), [84, 24, 4]);
     }
 }
