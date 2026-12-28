@@ -7,6 +7,23 @@ pub(crate) fn anfangsbauten() -> usize {
     static ZAHL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *ZAHL.get_or_init(|| Welt::neu(1).bauten.len())
 }
+/// The yards and fields of the others, and the way from their castle down among the houses.
+fn nachbarflaechen(welt: &Welt) -> impl Iterator<Item = Flaeche> + '_ {
+    let hof = |b: &regeln::bauen::Bau| {
+        let mass = b.art.plan().mass;
+        let eine = |mass, art| Flaeche { ort: b.ort, dreh: b.dreh, mass, art };
+        match b.art {
+            Art::Acker | Art::Weide if b.fortschritt < 1. => vec![],
+            Art::Acker => vec![eine(mass, Belag::Acker)],
+            Art::Weide => vec![eine(mass, Belag::Weide)],
+            Art::Burg => vec![eine([24.4; 2], Belag::Burghof)],
+            Art::Mauer | Art::Tor | Art::Eckturm => vec![],
+            _ => vec![eine(mass, Belag::Hof), eine([mass[0] + 3.2, mass[1] + 3.2], Belag::Saum), Flaeche { ort: b.tuer(), dreh: b.dreh, mass: [2.4, 2.6], art: Belag::Hof }],
+        }
+    };
+    let weg = |h: &regeln::herrschaft::Herrschaft| Flaeche { ort: h.platz.welt([0., 21.]), dreh: h.platz.dreh, mass: [3.4, 17.], art: Belag::Gasse };
+    welt.herrschaften.liste.iter().map(weg).chain(welt.fremde_bauten().flat_map(hof))
+}
 /// What lies on the ground: yards, fields, gardens, lanes.
 pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     let mut f = vec![];
@@ -54,6 +71,7 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [l + 1.5, 9.], art: Belag::Grab });
         }
     }
+    f.extend(nachbarflaechen(welt));
     // Nothing blooms in the well.
     f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
     // Whoever tends the graves pulls out what grows and rolls away what lies on them.
