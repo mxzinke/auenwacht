@@ -41,7 +41,7 @@ void fragment(){
     vec4 f=texture(blatt,UV);
     float w=dot(f.rgb,vec3(.45,.75,.2));
     // Little light gets down between the stalks.
-    vec3 c=kornton(hoch,smoothstep(.55,.75,hoch))*(.42+.92*w)*mix(mix(.75,.26,stand.x),1.12,smoothstep(.12,.72,hoch))*(1.+.20*welle);
+    vec3 c=kornton(hoch,smoothstep(.55,.75,hoch))*(.42+.92*w)*mix(mix(.75,.36,stand.x),1.10,smoothstep(.12,.72,hoch))*(1.+.20*welle);
     // From afar one sees only the lit tops. Without this the field turns paler in a line where the stalks take over.
     c*=mix(vec3(.97),vec3(.96,.96,.92)*(.84+.16*stand.y),clamp(bis*2.-1.2,0.,1.));
     if (bunt>.5) c=f.rgb*mix(vec3(.45),vec3(1.05,.95,.95),hoch);

@@ -138,7 +138,7 @@ fn halme() -> Netz {
 fn waende() -> Netz {
     let mut n = Netz::default();
     let y = Vector3::UP;
-    for (a, x, breit) in [(0.12, 0.05, 0.50), (1.45, -0.03, 0.56), (2.45, 0.02, 0.50)] {
+    for (a, x, breit) in [(0.12, 0.05, 0.58), (1.45, -0.03, 0.66), (2.45, 0.02, 0.58)] {
         let d = radial(a);
         karte(&mut n, feld::AEHREN, y * 0.5 + d.cross(y) * x, d * breit, y * 1.0 + d.cross(y) * 0.05, y, Color::from_rgba(1., 1., 1., 1.));
     }
