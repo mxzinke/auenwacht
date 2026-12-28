@@ -110,9 +110,8 @@ impl Spiel {
         self.ziel(t, None)
     }
     pub(crate) fn ziel(&self, t: &Teile, name: Option<&mut Option<benennen::Name>>) -> Wahl {
-        let blase = |b: &&(Vector2, f32, u32)| (self.maus.x - b.0.x).abs() < b.1 * 0.5 && (0. ..b.1).contains(&(b.0.y - self.maus.y));
-        if let Some(b) = self.blasen.iter().filter(blase).min_by(|a, b| (a.0.x - self.maus.x).abs().total_cmp(&(b.0.x - self.maus.x).abs())) {
-            return Wahl::Mensch(b.2);
+        if let Some(wahl) = zeichen_unter_maus(&self.blasen, self.maus, self.modus) {
+            return wahl;
         }
         let k = &t.kamera.knoten;
         let auge = k.get_position();
@@ -629,4 +628,22 @@ impl Spiel {
             }
         }
     }
+}
+
+/// Each sign ends at its tip. A building tool still aims at the ground.
+fn zeichen_unter_maus(zeichen: &[(Vector2, f32, Wahl)], maus: Vector2, modus: Modus) -> Option<Wahl> {
+    let trifft =
+        |b: &&(Vector2, f32, Wahl)| (modus == Modus::Schau || matches!(b.2, Wahl::Mensch(_))) && (maus.x - b.0.x).abs() < b.1 * 0.5 && (0. ..b.1).contains(&(b.0.y - maus.y));
+    zeichen.iter().filter(trifft).min_by(|a, b| (a.0.x - maus.x).abs().total_cmp(&(b.0.x - maus.x).abs())).map(|b| b.2)
+}
+
+#[test]
+fn bauring_und_fehlende_ware_gehoeren_zur_baustelle() {
+    let ziel = Wahl::Bau(42);
+    let z = [(Vector2::new(100., 90.), 60., ziel), (Vector2::new(128., 90.), 30., ziel)];
+    for maus in [Vector2::new(100., 60.), Vector2::new(138., 75.)] {
+        assert_eq!(zeichen_unter_maus(&z, maus, Modus::Schau), Some(ziel));
+        assert_eq!(zeichen_unter_maus(&z, maus, Modus::Bau(Art::Wohnhaus)), None);
+    }
+    assert_eq!(zeichen_unter_maus(&z, Vector2::new(138., 55.), Modus::Schau), None);
 }
