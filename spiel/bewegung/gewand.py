@@ -13,8 +13,8 @@ UMHANG, HALSKRAGEN, HANDSCHUH, ENDE = 28, 29, 30, 31
 ARMLOCH = {"mann": ((0.99, 1.10, 1.25), (.30, .222, .192)), "frau": ((0.87, 1.00, 1.10), (.30, .20, .152))}
 # Clothes that hang from the shoulders. Hem in front, over the arms and behind, how much wider at the hem, pleats and how deep.
 MANTEL = {
-    "umhang": dict(saum=(1.085, 1.165, 1.03), weit=.028, falten=9, tief=.032, ab=.016),
-    "kragen": dict(saum=(1.265, 1.35, 1.235), weit=.010, falten=7, tief=.008, ab=.027),
+    "umhang": dict(saum=(1.085, 1.165, 1.03), weit=.028, falten=9, tief=.032, ab=.020),
+    "kragen": dict(saum=(1.265, 1.35, 1.235), weit=.010, falten=7, tief=.008, ab=.038),
 }
 # A woman is shorter: a height of the man in her body.
 FRAU = lambda y: 1.317 + (y - 1.483) * .87
@@ -99,7 +99,7 @@ def mantel(art, was, stufe, punkte, hals):
     schulter = np.exp(-((y - hoch(1.38)) / .136) ** 2)
     bauch = np.exp(-((y - hoch(1.065)) / .18) ** 2) * (np.abs(x) < .2)
     vorn = .034 * frau * np.exp(-((y - 1.20) / .08) ** 2) * (z > .05)
-    breit = np.column_stack([x * (1 + .07 * schulter + .12 * bauch), y, z + .24 * (z - .016) * bauch + vorn])
+    breit = np.column_stack([x * (1 + .07 * schulter + .12 * bauch), y + .012 * schulter, z + .24 * (z - .016) * bauch + vorn])
     h = Huelle(np.vstack([punkte, breit]))
     ab = m["ab"] + .010 * (frau and was == "umhang") + .006 * (art == "kind") + .012 * (stufe == 2)
     spalten = {0: 48, 1: 16, 2: 9}[stufe]
@@ -160,7 +160,8 @@ def mantel(art, was, stufe, punkte, hals):
     q, l = p.reshape(-1, 3), los.ravel()
     g = np.zeros((len(q), 40))
     weit, unten_ = np.abs(q[:, 0]) / k, glatt((hoch(1.40) - q[:, 1]) / (.30 * k))
-    arm = .9 * glatt((weit - .10) / .17)
+    # In front of the chest and behind the shoulder blades it stays with the body, whatever the arm below does.
+    arm = .9 * glatt((weit - .10 - .12 * np.maximum(unten_, .7 * (was == "kragen")) * np.tile(glatt(np.abs(c) / .6), r)) / .17)
     links = q[:, 0] > 0
     schluessel = .35 * glatt((weit - .03) / .1) * (1 - unten_) * (1 - arm)
     rest = 1 - arm - schluessel

@@ -430,7 +430,7 @@ class Figur:
                     # What lies under it, without the forearms.
                     unterarm = (np.isin(gelenk, [*range(9, 14), *range(16, 21)]) * w).sum(axis=1) > 0.35
                     hals = 1.325 if art == "frau" else 1.487
-                    drunter = np.isin(teil, [nummer_von(t) for t in ("body", "shirt", "tunic", "wams", *(["veil"] if art == "frau" else []))]) & ~unterarm
+                    drunter = np.isin(teil, [nummer_von(t) for t in ("body", "shirt", "tunic", "wams", "gambeson", *(["veil"] if art == "frau" else []))]) & ~unterarm
                     drunter &= (schnitt[:, 1] < hals) & (schnitt[:, 1] > (0.8 if art == "frau" else 0.9))
                     mantel = (teil == nummer_von("hood")) & (abs(schnitt[:, 1] - 1.49) < 0.02)
                     nacken = np.isin(teil, [0, nummer_von("shirt"), nummer_von("tunic")]) & (abs(schnitt[:, 1] - hals) < 0.02) & (np.hypot(schnitt[:, 0], schnitt[:, 2] - 0.02) < 0.11)

@@ -27,6 +27,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `fernlive NAME …` | Wie `live`, aber auf dem Leihserver, viele Spiele zugleich, jedes unter eigenem Namen. Ohne Grafikchip: Start und erstes Bild rund 15 s, danach 4 bis 10 s je Bild (27.12.). Fugenschatten, Kantenlicht, Blut und Abdrücke fehlen dort (`textureSize` stimmt ohne Grafikchip nicht, damit schlägt `DABEI` in `fuge.gdshaderinc` fehl), die prüft man hier. Bilder landen in `~/.cache/auenwacht-ablage/fern/NAME/`, mit `WEG=1` danach nur noch dort. `FRISCH=1` startet neu, wenn das Spiel älter ist als die Bibliothek (auch bei `live`) |
 | `fern werkzeug/kirchenlauf TAGE SAAT …` | Mehrere Täler über Jahre bis zur fertigen Kirche: Dauer je Teil, Wartezeit auf Taler, Müßiggang. `ZEILE=1` davor (`fern env ZEILE=1 …`) schreibt eine Zeile je Tag |
 | `figuren` | Wie `bewegung/bauen.sh`, rechnet aber nur, was eine Änderung trifft |
+| `../bewegung/trachten.sh AUS.jpg …` | Kleider aus der Nähe in jeder Bewegung, mit Wind, Nässe oder Schnee, ohne Einlesen und ohne Spiel. Aufruf steht im Kopf |
 | `bildnisse.py` | Leitet aus jedem gemalten Gesicht drei verwandte ab (andere Kleidung, Haut, Kopfform) |
 | `wappen.py` | Malt die drei Wappen der Herren für die Tafel, dieselben Formen wie `zimmerei/src/wappen.rs` |
 | `freigabe` | Baut die Bibliothek so, wie Spieler sie bekommen, neben das Projekt. `ladezeit` misst mit ihr |
@@ -74,6 +75,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Eine Straße, die halb fertig ist, macht `cargo run --profile schnell -p regeln --example wegbau -- IN.json AUS.json X Z X Z kies|pflaster ANTEIL`. `Err(Luecke)` heißt nur, dass sie um etwas herum eine Lücke lässt.
 - Ein Fest an jedem Tag des Jahres stellt `cargo run --profile schnell -p regeln --example festbild -- STAND.json TAG STUNDE AUS.json` auf (TAG 1 bis 16). `SCHLEPPT=6` hält an, sobald die Tanne sechs Sekunden unterwegs ist. Ein Stand, in dem das Fest schon läuft, geht von dort weiter: So kommt man zum Abbau (`festbild AUS.json 15 8.3 AB.json`).
 - `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.
+- `trachten mann3,frau:wirt,kind2 X Z DREH [WORT …]` stellt Leute in einer Reihe auf: Art und Kopf, hinter dem Doppelpunkt das Kleid aus `tracht.py`. WORT: `winter`, `regen`, `arm`, `barhaupt`, `rang`, `verband`, `buendel`, `kind` oder eine Haltung wie `Fegen`. Nach `uhr` rufen, `ablegen` gibt ihnen ihre Kleider zurück.
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.
 - `spuren` sagt, wie viele Plätze im Ring der Abdrücke schon vergeben waren (24576 sind es), wo die letzten zwölf sind und wo die Fährte der Wölfe läuft.
 - Was die Maus zeigt, ohne zu klicken: `wahl haus ID|mensch WER|platz X Z|gebiet X Z|nichts` wählt aus, `modus bau ART|reihe ART|mauer|wache|abriss|revier HAUS|karte|ware NAME|schau` nimmt etwas in die Hand, `ueber X Z` legt den Zeiger auf diese Stelle, `hand ART` auf den nächsten Platz, der geht. `posten WER X Z` schickt eine Wache hin. Hinter `modus` erst `warte 2`, dann `wahl`.

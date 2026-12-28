@@ -206,7 +206,8 @@ def stuecke(art, basis):
                 continue
             if name == "h" and art == "kind" or name == "c" and art != "mann":
                 continue
-            t = oben + haar(h, i) + bart(i) + ([h] if h else [])
+            # Under a veil the braid is tucked in.
+            t = oben + [x for x in haar(h, i) if name != "o" or x != "braid"] + bart(i) + ([h] if h else [])
             yield stueck(f"{art}_{name}{i}", "kopf", t, i, vorn + i, ton=ton, farbton=f, ohne=h if offen else "")
     huete = {n: (b[4], b[5]) for n, b in BERUFE.items() if b[4]} if art != "kind" else {}
     if art == "frau":
@@ -474,6 +475,8 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
         f[teil == ENDE] *= 0.86
     if tracht.get("hemd"):
         neu1[:] = np.isin(teil, [3, ENDE])
+    # A hood is dyed as a whole, see gugel in kleidung.rs.
+    neu1[teil == HALSKRAGEN] = 0
     # Shadow along the waist and under sleeves, even when shadow maps are off.
     laenge = 1.32 if frau else 1.50
     frei = ~np.isin(teil, [3, ENDE, UMHANG, HANDSCHUH])
