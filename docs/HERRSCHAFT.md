@@ -50,41 +50,54 @@ Die Zeiten sind Richtwerte, der Ablauf hängt daran, was der Spieler schon kann 
 - **Größe:** 1024 × 1024 m, sechzehnmal so viel wie bisher. Die Größe ist eine Eigenschaft des Landes, keine feste Zahl. Alte Spielstände und die drei festen Täler behalten 256.
 - **Jedes Land ist anders.** Alles folgt aus der Saat, in dieser Reihenfolge: Gebirge und Pässe, Wasser (Flusslauf mit Zuflüssen, Seen, Moor), Boden und Wald, dann Menschen (Orte, Straßen, Furten, Brücken), dann Namen. Eins ergibt das andere: Orte liegen am Wasser und an Straßen, Burgen auf Höhen, Mühlen am Bach, Räuber abseits.
 - **Landstriche** mit eigenem Gesicht: Auwald, Heide, Moor, Nadelwald am Fels, Hügel mit Wacholder, Flussaue, Hochalm, Eichenhain, Karst mit Höhlen, altes Rodungsland. Ein Land hat vier bis sieben davon in jeweils anderer Lage. Zwei Saaten dürfen sich auf der Karte nicht verwechseln lassen.
-- **18 bis 28 Gebiete.** Grenzen folgen Bächen, Graten und Waldrändern, nicht Kreisen. Jedes Gebiet hat einen Grund, es zu wollen: Erz, Salz, Acker, Furt, Aussicht, alter Wald, Fischwasser.
-- **Fundorte:** Ruine, Einsiedler, verlassener Stollen, Hügelgrab, Kapelle, alte Brücke, Bärenhöhle. Ein bis zwei je Gebiet, jeder mit einer Entscheidung.
+- **16 bis 20 Gebiete.** Grenzen folgen Bächen, Graten und Waldrändern, nicht Kreisen. Jedes Gebiet hat einen Grund, es zu wollen: Erz, Salz, Acker, Furt, Aussicht, alter Wald, Fischwasser.
+- **Fundorte:** Ruine, Einsiedler, verlassener Stollen, Hügelgrab, Kapelle, alte Brücke, Bärenhöhle. Rund zwölf im Land, jeder mit einer Entscheidung.
+- **Jedes Land spielt sich anders,** nicht nur im Aussehen: Es hat einen Mangel und eine Enge. Der Spieler und jede Herrschaft sitzen auf anderem Boden, jedem fehlt eine Grundware, die ein Nachbar im Überfluss hat. Pässe, Furten und Brücken sind die einzigen Heerwege.
 - **Unbekanntes Land** ist auf der Karte nur skizziert, bis jemand dort war. In der Welt sieht man es, aber keine Namen, Besitzer oder Schätze.
 - **Rechnen:** Nahes wird genau gerechnet, Fernes grob. 60 Bilder auf dem MacBook Air bleiben Pflicht, die Regeln dürfen je Bild höchstens 2 ms brauchen.
 
 ## 5. Die anderen Herrschaften
 
-Zwei bis fünf je Land, dazu freie Weiler ohne Herrn und Räuberlager. Beim Gründen wählt man **mit Gegnern** oder **friedlich**. Friedlich heißt: Nachbarn handeln, heiraten und streiten, greifen aber nie an. Räuber und Winter gibt es trotzdem.
+Zwei bis vier je Land, dazu freie Weiler ohne Herrn und Räuberlager. Beim Gründen wählt man **mit Gegnern** oder **friedlich**. Friedlich heißt: Nachbarn handeln, heiraten und streiten, greifen aber nie an. Räuber und Winter gibt es trotzdem.
 
-- **Jede ist jemand.** Name, Wappen, Familie, Burg nach eigenem Plan, Vorliebe (Händler, Raufbold, Frömmler, Baumeister, Geizhals, Jäger …), eine Stärke, eine Schwäche und ein Verhältnis zu den anderen. Alles gewürfelt, aber stimmig zu ihrem Land.
-- **Sie leben.** Ihr Dorf steht wirklich dort, mit Leuten, Feldern und Rauch. Es wächst, hungert, baut Mauern und rüstet nach seiner Lage. Sie führen auch untereinander Krieg und verbünden sich.
-- **Sie erinnern sich.** Geschenke, Hilfe, Überfälle, gebrochene Zusagen. Daraus folgt, was sie tun, und man kann es vorher sehen: Späher melden, dass die Schmiede Tag und Nacht glüht.
+- **Jede ist jemand.** Name, Wappen, Burg nach eigenem Plan, Herr, Gatte und höchstens drei Kinder. Ihr Wesen setzt sich aus acht Bausteinen zusammen, und jeden davon kann man beobachten: Mangel und Überfluss, Ziel (Land, Taler, Ansehen, Ruhe), Wagemut, Gedächtnis, Wort, Kriegsart (Viehdieb, Belagerer, Droher), Haus (Kinder, Erbe), Erbfeind.
+- **Sie leben nach demselben Buch wie wir.** Einwohner, Essen, Holz, Taler, Waffen, Mauer und Rotten werden je Tag gerechnet, mit denselben Preisen. Die sichtbaren Häuser, Felder und Leute folgen daraus. Ihr Heer hängt an ihren Waffen und Erwachsenen, nie an unserer Stärke.
+- **Sie führen auch untereinander Krieg.** Wer gewinnt, wird gerechnet. Zu sehen sind Rauch, Flüchtlinge, Heere auf der Straße und danach ein anderes Banner.
+- **Sie erinnern sich** an die letzten Taten, jede mit Gewicht und Verfall. Vor jeder feindlichen Tat gibt es mindestens einen Tag sichtbare Vorzeichen.
 
 **Wege zu ihrem Land**
 
-| Weg | Wie | Preis |
+Jeder Weg bringt etwas, das kein anderer bringt.
+
+| Weg | Was er bringt | Preis |
 |---|---|---|
-| Handel und Freundschaft | Karren, Geschenke, Hilfe in der Not | Zeit, Waren |
-| Kauf | freie Gebiete, Land eines verschuldeten Herrn | Taler |
-| Heirat | Burgherr, Kinder oder Geschwister mit der Nachbarfamilie | Mitgift, Pflicht zum Beistand |
-| Drohung | Heer vor das Tor, Tribut fordern | Ruf, und man muss es ernst meinen |
-| Überfall | hin, nehmen, weg. Vieh, Korn, Truhe | Verletzte, Zorn, Vergeltung |
-| Eroberung | Feldschlacht, Belagerung, Banner auf den Bergfried | Tote, Vorräte, Besatzung |
+| Handel und Freundschaft | die Ware, die uns fehlt, Helfer in der Not | Waren, Zeit |
+| Kauf | ein freies Gebiet, sofort | Taler, mit jedem eigenen Gebiet ein Viertel mehr |
+| Schutz | ein freier Weiler schließt sich an, wenn man ihn zweimal gerettet hat | man muss da sein |
+| Heirat | Erbanspruch auf ein Gebiet, Beistand | Mitgift, eigene Pflicht zum Beistand |
+| Drohung | Tribut für ein Jahr | Ruf, und man muss es ernst meinen |
+| Überfall | nur Waren, Vieh und Taler, nie Land | Verletzte, Zorn, Vergeltung |
+| Eroberung | Dorf, Waren und Land | Tote, Vorräte, Besatzung. Ohne Anspruch nehmen es auch alle anderen übel |
+
+Einen Anspruch gibt ein erlittener Überfall, eine gebrochene Zusage oder ein Erbe.
 
 **Selbst überfallen:** Der Spieler wählt Ziel, Trupp, Tageszeit und was mitkommen soll. Bei Nacht wird man später bemerkt, die Hunde bellen trotzdem. Beute muss getragen oder gefahren werden, und sie macht langsam. Wer Höfe anzündet, wird gehasst, wer nur das Vieh treibt, nur verfolgt. Die eigenen Leute haben dazu eine Meinung.
 
-**Kampf:** Truppen sind Rotten von 4 bis 10 Leuten mit einem Zeichen: Spieß, Bogen, später Reiter, dazu im Notfall der Landsturm mit Gabeln. Man wählt eine Rotte und klickt auf ein Ziel, und das Ziel bestimmt, was sie tut: Mensch angreifen, Tor belagern, Hof plündern, Hügel halten. Gelände zählt: Höhe, Wald, Furt, Tor, Nacht, Regen, Schnee. Mut kann brechen, meist flieht man, bevor alle tot sind. Wer im Heer ist, fehlt bei der Ernte.
+**Der Weg dorthin läuft allein.** Entschieden wird beim Aufbruch, in Sichtweite (weiter, nur das Vieh oder umkehren, dazu die Aussicht als Balken) und auf dem Rückweg. Dazwischen ist der Spieler in seinem Dorf. Ein gelungener Überfall soll etwa anderthalbmal so viel bringen wie die Tagesarbeit derselben Leute, ein misslungener zwei Tage kosten.
 
-**Nach dem Sieg:** Das Dorf bleibt stehen und wirtschaftet weiter, unter einem eigenen Vogt. Es zahlt Abgaben, liefert seine Ware mit Karren und braucht eine Besatzung, sonst gärt es. Man kann dort bauen. Den alten Herrn lässt man frei, fordert Lösegeld, macht ihn zum Lehnsmann oder jagt ihn fort.
+**Kampf:** Truppen sind Rotten von 4 bis 10 Leuten mit einem Zeichen: Spieß und Bogen, dazu im Notfall der Landsturm mit Gabeln. Man wählt eine Rotte und klickt auf ein Ziel, und das Ziel bestimmt, was sie tut: Mensch angreifen, Tor belagern, Hof plündern, Hügel halten. Gelände zählt: Höhe, Wald, Furt, Tor, Nacht, Regen, Schnee. Mut kann brechen, meist flieht man, bevor alle tot sind. Wer im Heer ist, fehlt bei der Ernte.
 
-**Niederlage ist nicht das Ende.** Verliert man eine Schlacht, zahlt man, verliert ein Gebiet oder wird Lehnsmann. Erst wenn das Dorf selbst ausstirbt, ist es vorbei.
+**Nach dem Sieg:** Das Dorf bleibt stehen und wirtschaftet weiter, unter einem eigenen Vogt. Es zahlt Abgaben, liefert seine Ware mit Karren und braucht eine Besatzung, sonst gärt es. Man kann dort bauen. Den alten Herrn lässt man frei, fordert Lösegeld oder macht ihn zum Lehnsmann. Besatzung braucht es eine Rotte je 40 Einwohner. Abgaben kommen im Karren und können selbst überfallen werden.
+
+**Niederlage ist nicht das Ende.** Verliert man eine Schlacht, zahlt man oder verliert ein Gebiet und hat danach zwei Jahreszeiten Ruhe. Erst wenn das Dorf selbst ausstirbt, ist es vorbei.
 
 ## 6. Wie es zusammenhängt
 
 Mehr Land bringt andere Waren, andere Waren machen Handel und bessere Rüstung möglich, beides weckt Neid. Größe kostet Besatzung und Wege. So gibt es kein „fertig“, und klein und friedlich bleibt ein guter Plan.
+
+**Niemand läuft davon.** Wer mehr als ein Drittel der Gebiete hat, weckt Jahr für Jahr mehr Neid, ab der Hälfte schließen die anderen einen Bund. Das ist vorher zu sehen.
+
+**Drei große Ziele,** jederzeit sichtbar und keines Pflicht: Landesherr (60 % der Gebiete), Erbe (in zwei Häuser eingeheiratet, eines beerbt), Freie Stadt (groß, geachtet, von niemandem abhängig). Danach geht es weiter.
 
 **Grenzen für den Bau**
 
