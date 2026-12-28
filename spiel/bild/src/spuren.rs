@@ -52,7 +52,8 @@ fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3
     let los = |k: u64| (b.saat / 7 + b.id as u64 * 31 + k * 17).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 40;
     let heim = b.art == Wohnhaus;
     let familie = welt.haushalte.iter().find(|h| h.haus == Some(b.id));
-    let not = heim && familie.is_none_or(|h| h.koffer || h.hunger >= 1. || h.trauer > 0.1);
+    let fremd = welt.bau(b.id).is_none();
+    let not = heim && !fremd && familie.is_none_or(|h| h.koffer || h.hunger >= 1. || h.trauer > 0.1);
     // Side and back walls: the front belongs to the door, and at its corners stand the turrets.
     let mut orte =
         vec![(-w, -0.68 * t, -FRAC_PI_2), (w, -0.68 * t, FRAC_PI_2), (-0.55 * w, -t, PI), (0.55 * w, -t, PI), (0., -t, PI), (-w, 0.02 * t, -FRAC_PI_2), (w, 0.02 * t, FRAC_PI_2)];
@@ -69,7 +70,7 @@ fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3
         if heim { [Spur::Zuber, Spur::Koerbe, Spur::Leiter, Spur::Schubkarre, Spur::Kisten] } else { [Spur::Kisten, Spur::Leiter, Spur::Schubkarre, Spur::Koerbe, Spur::Kisten] };
     dinge.extend((0..2).map(|k| sonst[(los(20) as usize + k * 2) % 5]));
     let hof = welt.hof_soll(b);
-    let nah: Vec<&Bau> = welt.bauten.iter().filter(|h| h.id != b.id && regeln::abstand(h.ort, b.ort) < 22.).collect();
+    let nah: Vec<&Bau> = welt.bauten.iter().chain(welt.fremde_bauten()).filter(|h| h.id != b.id && regeln::abstand(h.ort, b.ort) < 22.).collect();
     let y0 = -haus.lage.origin.y;
     let mut v = vec![];
     for (x, z, dreh) in orte {

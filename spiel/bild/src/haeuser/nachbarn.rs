@@ -74,6 +74,17 @@ pub fn burg_von(welt: &Welt, h: &Herrschaft, b: &Bau) -> Fremdburg {
 pub(super) fn hausschluessel(welt: &Welt, h: &Herrschaft, b: &Bau) -> u64 {
     if b.art == Art::Burg { burgschluessel(&burg_von(welt, h, b)) } else { b.saat % 8 + dort(h.platz.strich as u8) }
 }
+/// A house of ours or of another lord.
+pub fn haus(welt: &Welt, id: u32) -> Option<&Bau> {
+    welt.bau(id).or_else(|| welt.fremder_bau(id).map(|b| b.1))
+}
+/// So near the eye has to be to a village for one to see its hens.
+const VIEH: f32 = 150.;
+/// Ours, and the houses of a village one stands before. Its walls and its castle are no home for a beast.
+pub fn mit_vieh(welt: &Welt) -> impl Iterator<Item = &Bau> + Clone {
+    let nah = |h: &&Herrschaft| welt.herrschaften.schaut.is_some_and(|o| regeln::abstand(o, h.platz.ort) < VIEH);
+    welt.bauten.iter().chain(welt.herrschaften.liste.iter().filter(nah).flat_map(|h| &h.dorf.bauten).filter(|b| b.wehr.is_none()))
+}
 /// Ours and theirs.
 pub fn alle(welt: &Welt) -> impl Iterator<Item = &Bau> + Clone {
     welt.bauten.iter().chain(welt.herrschaften.liste.iter().flat_map(|h| &h.dorf.bauten))
@@ -213,6 +224,12 @@ impl Haeuser {
                 netz.set_instance_shader_parameter("licht", &licht.to_variant());
             }
         }
+    }
+    /// Ours, and those of the villages the eye is near to that have a yard: there one sees what stands around the houses.
+    pub fn mit_hof<'a>(&self, welt: &'a Welt) -> impl Iterator<Item = &'a Bau> + use<'a> {
+        let nah: Vec<bool> = self.doerfer.iter().map(|d| d.nah).collect();
+        let dort = welt.herrschaften.liste.iter().zip(nah).filter(|x| x.1).flat_map(|(h, _)| &h.dorf.bauten);
+        welt.bauten.iter().chain(dort.filter(|b| b.wehr.is_none() && b.art != Art::Burg))
     }
     /// How many surfaces the villages of the others are made of right now, for a trace.
     pub fn doerfer_zaehlen(&self) -> String {
