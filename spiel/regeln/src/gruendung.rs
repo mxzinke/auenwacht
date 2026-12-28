@@ -274,11 +274,18 @@ impl Welt {
             let ringe: Vec<(f32, f32)> =
                 [7.2f32, 7.8, 8.5, 9.3, 10.2, 11.2, 12.3, 13.5, 14.8, 16.].into_iter().flat_map(|r| (0..36).map(move |i| (r, i as f32 * TAU / 36.))).collect();
             let mut stelle = |mass: Ort, rand: f32| {
-                let platz =
-                    ringe.iter().map(|&(r, w)| burg.welt([f[0] + (r + rand) * w.sin(), f[1] + (r + rand) * w.cos()])).map(|o| (o, (feuer[0] - o[0]).atan2(feuer[1] - o[1])));
-                let (o, d) = platz
-                    .into_iter()
-                    .find(|&(o, d)| belegt.iter().all(|&b| getrennt((o, d, mass), b, GASSE)) && gut(o, mass[1] / 2.) && gang.iter().all(|&p| !drin((o, d, mass), p, 2.6)))?;
+                let platz: Vec<_> = ringe
+                    .iter()
+                    .map(|&(r, w)| burg.welt([f[0] + (r + rand) * w.sin(), f[1] + (r + rand) * w.cos()]))
+                    .map(|o| (o, (feuer[0] - o[0]).atan2(feuer[1] - o[1])))
+                    .collect();
+                // Well off the way, or close beside it where the ground is narrow.
+                let (o, d) = [2.6, 1.5].into_iter().find_map(|weit| {
+                    let frei = |&&(o, d): &&(Ort, f32)| {
+                        belegt.iter().all(|&b| getrennt((o, d, mass), b, GASSE)) && gut(o, mass[1] / 2.) && gang.iter().all(|&p| !drin((o, d, mass), p, weit))
+                    };
+                    platz.iter().find(frei).copied()
+                })?;
                 belegt.push((o, d, mass));
                 Some((o, d))
             };

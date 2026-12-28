@@ -31,10 +31,13 @@ fn hinein(w: &mut Welt, x: Ware, n: u16) {
 fn bestelltes_hat_einen_festen_preis() {
     let mut w = dorf(11);
     w.taler = 4000;
+    // Nobody but us writes the list.
+    w.steuer.von_hand = true;
     w.bestellt = [0; WAREN];
     let tag = (11..40).find(|&t| w.gaeste(t).contains(&Gast::Kornhaendler)).unwrap();
     w.zeit += (tag - 11) as f64 * TAG as f64;
     w.bestellt[Ware::Korn as usize] = 60;
+    let ab = w.zeit;
     while !w.haendler.iter().any(|h| h.da && h.gast == Gast::Kornhaendler) {
         w.schritt();
     }
@@ -45,7 +48,7 @@ fn bestelltes_hat_einen_festen_preis() {
         w.schritt();
         assert!(w.tag() == tag);
     }
-    let bezahlt: i32 = w.meldungen.iter().filter_map(|m| if let Was::Geliefert(Ware::Korn, _, t) = m.was { Some(t) } else { None }).sum();
+    let bezahlt: i32 = w.meldungen.iter().filter(|m| m.zeit > ab).filter_map(|m| if let Was::Geliefert(Ware::Korn, _, t) = m.was { Some(t) } else { None }).sum();
     assert_eq!(bezahlt, fest);
     // Asked for once he stands here, it is haggled over again.
     // Others have been at his flour already: with a regular customer the few sacks left might not move the price.

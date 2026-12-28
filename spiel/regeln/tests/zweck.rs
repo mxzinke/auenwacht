@@ -10,6 +10,7 @@ use regeln::{TAG, Ware, Welt};
 fn ohne_zweck(saat: u64, tage: f64, takt: Option<u64>) -> f64 {
     let (mut w, mut s) = (Welt::neu(saat), spieler::Suche::default());
     let (mut alle, mut ohne) = (0, 0);
+    let mut wie = std::collections::BTreeMap::<String, u32>::new();
     while w.zeit < tage * TAG as f64 {
         w.schritt();
         if takt.is_some_and(|t| w.takt % t == 0) {
@@ -18,12 +19,23 @@ fn ohne_zweck(saat: u64, tage: f64, takt: Option<u64>) -> f64 {
         if w.takt % 20 != 0 || w.zeit < TAG as f64 || !(6.5..20.).contains(&w.stunde()) {
             continue;
         }
+        if saat == 2 && w.tag() == 1 && w.takt % 2000 == 0 {
+            let da: Vec<_> = w.dorf().filter(|m| regeln::abstand(m.ort, [29.5, 20.]) < 9.).map(|m| (&m.name, m.haltung, format!("{:.90}", format!("{:?}", m.plan)))).collect();
+            println!("WER {:.1} {} {da:#?}", w.stunde(), da.len());
+        }
         for m in w.dorf().filter(|m| m.wer != Wer::Kind && m.id != 0 && m.drin.is_none() && m.tot.is_none()) {
             alle += 1;
             ohne += (w.zweck(m).tat == Tat::Nichts) as u32;
+            if w.zweck(m).tat == Tat::Nichts {
+                *wie.entry(format!("{:?} {:.220} Tag {} {}h {}", m.arbeit.and_then(|a| w.bau(a)).map(|b| (b.art, b.fertig())), format!("{:?}", m.plan), w.tag(), w.stunde() as u32 / 3 * 3, m.name)).or_default() += 1;
+            }
         }
     }
     assert!(alle > 5000, "kaum jemand draussen: {alle}");
+    let mut wie: Vec<_> = wie.into_iter().map(|(k, n)| (n, k)).collect();
+    wie.sort_by(|a, b| b.cmp(a));
+    println!("BAU {:?}", w.bauten.iter().filter(|b| regeln::abstand(b.ort, [29.5, 20.]) < 14.).map(|b| (b.art, b.ort, b.tuer())).collect::<Vec<_>>());
+    println!("Saat {saat}: {ohne} von {alle}, am meisten {:#?}", &wie[..wie.len().min(8)]);
     ohne as f64 / alle as f64
 }
 #[test]
