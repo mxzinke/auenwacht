@@ -6,7 +6,7 @@ render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disa
 // Light from the windows, as it falls on the ground.
 uniform sampler2D lichtkarte : filter_linear,repeat_disable;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
-// Four to a kind, in days of the year: comes out, is full, fades, is gone. Beyond 16 it goes on into the next one. See SORTEN in beet.rs.
+// Four to a kind, in sixteenths of the year from March on: comes out, is full, fades, is gone. Beyond 16 it goes on into the next one. See SORTEN in beet.rs.
 uniform vec4 zeiten[32];
 // Growth and cut are for the cabbage. How much is dug, and how far the bed is for this time of the year.
 instance uniform vec4 stand=vec4(1.,0.,1.,1.);

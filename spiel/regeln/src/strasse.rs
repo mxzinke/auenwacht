@@ -610,7 +610,14 @@ impl Bau {
     }
     /// How many can work at it without standing in each other's way.
     pub(crate) fn bauplaetze(&self) -> usize {
-        if self.art == Weg { 2 } else { 4 }
+        // Six at a house, four at a shed.
+        if self.art == Weg {
+            2
+        } else if self.mass().iter().product::<f32>() < 40. {
+            4
+        } else {
+            6
+        }
     }
     /// Where the last stone was laid.
     pub fn front(&self) -> (Ort, f32) {

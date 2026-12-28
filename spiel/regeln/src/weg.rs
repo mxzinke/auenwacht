@@ -141,7 +141,11 @@ type Zaun = (Ort, f32, Ort);
 struct Zaeune(Raster, Vec<Vec<Zaun>>);
 impl Zaeune {
     fn neu(raster: Raster, liste: &[Zaun]) -> Self {
-        let mut v = vec![vec![]; raster.felder() / 64];
+        Self::default().mit(raster, liste)
+    }
+    /// The same fences and these.
+    fn mit(&self, raster: Raster, liste: &[Zaun]) -> Self {
+        let mut v = if self.1.is_empty() { vec![vec![]; raster.felder() / 64] } else { self.1.clone() };
         for z in liste {
             let (r, q) = (z.2[0] * 0.5 + 0.4, z.2[1] * 0.5);
             let (s, c) = (z.1.sin().abs(), z.1.cos().abs());
@@ -165,6 +169,8 @@ impl Zaeune {
         !self.1.is_empty() && Self::eimer(self.0, a, b).any(|e| self.1[e].iter().any(|z| streift(a, b, z)))
     }
 }
+/// So much longer than its parapet is the stretch a wagon would rather not touch, both ends together.
+pub(crate) const VOR_DER_BRUECKE: f32 = 4.;
 /// What the bits of a field stand for.
 const RICHTUNG: [[i32; 2]; 8] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 /// Cuts it, or comes too close to it on the way between two places that are clear of it.
@@ -796,12 +802,31 @@ impl Karte {
                     }
                 }
             }
+            // To a wagon the parapet itself is as thick as a wheel is wide. Beside water every field is dear: only the dearest of all keeps it in the middle.
+            let pfeiler: Vec<Zaun> = gelaender.iter().map(|z| (z.0, z.1, [z.2[0] - VOR_DER_BRUECKE + 0.2, 0.8])).collect();
+            let mut offen = offen.clone();
+            for z in &pfeiler {
+                let r = (z.2[0] / 2.).ceil() as i32 + 2;
+                for f in (-r..=r).flat_map(|j| (-r..=r).filter_map(move |i| raster.feld([z.0[0] + i as f32, z.0[1] + j as f32]))) {
+                    let a = raster.ort(f);
+                    if kreuzt(a, a, z) {
+                        teuer[f] = u8::MAX;
+                        continue;
+                    }
+                    for (k, [x, y]) in RICHTUNG.into_iter().enumerate() {
+                        let b = [a[0] + x as f32, a[1] + y as f32];
+                        if kreuzt(a, b, z) && !kreuzt(b, b, z) {
+                            offen[f] &= !(1 << k);
+                        }
+                    }
+                }
+            }
             let kosten = kosten.iter().zip(&teuer).map(|(&k, &t)| if k == 0 { 0 } else { k.saturating_add(t) }).collect();
             Box::new(Self {
                 raster,
                 stand: 0,
                 kosten,
-                offen: offen.clone(),
+                offen,
                 grund: grund.clone(),
                 fels: fels.clone(),
                 beet: beet.clone(),
@@ -811,7 +836,7 @@ impl Karte {
                 wagen: None,
                 eng: vec![],
                 gelaender: vec![],
-                zaeune: zaeune.clone(),
+                zaeune: std::sync::Arc::new(zaeune.mit(raster, &pfeiler)),
                 sperren: sperren.clone(),
             })
         })
@@ -994,6 +1019,20 @@ fn dieselbe_spur_hat_verschiedene_endpunkte() {
     assert!(k.spuren.is_empty());
 }
 
+/// `postenplatz` relies on it.
+#[test]
+fn was_offen_ist_erreicht_man_auch() {
+    let mut welten: Vec<_> = [0, 1, 2, 5001, 5004].map(crate::Welt::neu).into();
+    welten.push(crate::Welt::gross(5003));
+    for mut w in welten {
+        for _ in 0..40 {
+            w.weiter();
+        }
+        let hin = w.karte.von_hier(w.bauten[0].tuer());
+        let zu = hin.iter().zip(&w.karte.kosten).filter(|(h, k)| **h != (**k > 0)).count();
+        assert_eq!(zu, 0, "{}", w.saat);
+    }
+}
 #[test]
 fn geflutet_wird_wie_feld_fuer_feld() {
     let n = 256;

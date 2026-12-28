@@ -170,6 +170,7 @@ impl Spiel {
                     };
                 }
                 Wunsch::Abriss(id) => laut = self.abreissen(id),
+                Wunsch::Rotte(w) => laut = self.rottenwunsch(w),
                 Wunsch::Modus(m) => {
                     self.modus = m;
                     // He has said his piece, and the good places may lie behind it.
@@ -393,7 +394,7 @@ impl Spiel {
                             self.sicher = Some((i, self.uhr));
                             self.rufe(&match fremd {
                                 Fremd::Dorf(k) => {
-                                    format!("„{}“ ({}), Einwohnerzahl {}. Mit dem nächsten Klick überschreibst du diesen Spielstand.", k.name, texte::datum(k.tag, k.jahr), k.leute)
+                                    format!("„{}“ ({}), Einwohnerzahl {}. Mit dem nächsten Klick überschreibst du diesen Spielstand.", k.name, texte::datum(k.tag), k.leute)
                                 }
                                 Fremd::Unlesbar => "Dieser Spielstand lässt sich nicht lesen. Mit dem nächsten Klick überschreibst du ihn.".into(),
                             });

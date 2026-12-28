@@ -51,7 +51,7 @@ pub(super) fn knapp(p: &Gd<HBoxContainer>) {
     }
 }
 /// A small picture `g` wide on another, with its upper left corner at `wo`.
-fn eckzeichen(auf: &Gd<Control>, t: Option<Gd<Texture2D>>, g: f32, wo: Vector2) {
+pub(super) fn eckzeichen(auf: &Gd<Control>, t: Option<Gd<Texture2D>>, g: f32, wo: Vector2) {
     let mut z = TextureRect::new_alloc();
     if let Some(t) = t {
         z.set_texture(&t);

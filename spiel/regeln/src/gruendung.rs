@@ -48,9 +48,9 @@ impl Aufbruch {
 }
 /// What everybody takes along: enough for a forester's hut with its woodcutter and saw, and one house.
 const LADUNG: [[(Ware, u16); 5]; 3] = [
-    [(Stamm, 12), (Bretter, 12), (Brennholz, 6), (Kohl, 16), (Werkzeug, 2)],
-    [(Stamm, 14), (Bretter, 10), (Brennholz, 6), (Kohl, 15), (Werkzeug, 2)],
-    [(Stamm, 12), (Bretter, 11), (Brennholz, 8), (Kohl, 17), (Werkzeug, 2)],
+    [(Stamm, 12), (Bretter, 12), (Brennholz, 8), (Kohl, 16), (Werkzeug, 2)],
+    [(Stamm, 14), (Bretter, 10), (Brennholz, 8), (Kohl, 15), (Werkzeug, 2)],
+    [(Stamm, 12), (Bretter, 11), (Brennholz, 11), (Kohl, 17), (Werkzeug, 2)],
 ];
 const FAMILIEN: [[usize; 2]; 3] = [[4, 4], [5, 3], [3, 5]];
 /// So many families live around the fire at most, and so many of a small camp may still wait for a roof when the next one comes.

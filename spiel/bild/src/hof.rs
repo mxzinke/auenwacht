@@ -129,6 +129,8 @@ pub struct Hoefe {
     stand: (usize, usize, u32),
     /// The fruit trees that bear, and whose they are.
     obst: Vec<(u32, regeln::Ort)>,
+    /// Seconds until the paved fields are counted again: in a wide land there are a million to ask.
+    zaehlt: f32,
 }
 fn zier(z: Zeug) -> Zier {
     match z {
@@ -199,6 +201,7 @@ impl Hoefe {
             alle: HashMap::new(),
             stand: (0, 0, 0),
             obst: vec![],
+            zaehlt: 0.,
         }
     }
     fn stueck(&mut self, z: Zier, saat: u64) -> Arc<zimmerei::Bau> {
@@ -223,7 +226,12 @@ impl Hoefe {
         }
         let fertig = welt.bauten.iter().filter(|b| b.fertig()).count();
         let um = Umstand::neu(welt);
-        let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
+        self.zaehlt -= dt;
+        let mut belegt = self.stand.2;
+        if self.zaehlt <= 0. || self.alle.is_empty() {
+            (self.zaehlt, belegt) = (0.7, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
+        }
+        let stand = (welt.bauten.len(), fertig, belegt);
         if stand != self.stand {
             self.stand = stand;
             if self.alle.is_empty() {

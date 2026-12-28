@@ -44,7 +44,7 @@ pub(super) fn geld(welt: &Welt) -> Option<Rat> {
 }
 /// More has gone out this week than has come in, and in the store lies something nobody has ever put up for sale.
 fn rotes_buch(welt: &Welt) -> Option<Rat> {
-    if !welt.zahlt_sold() || welt.kassentage() < regeln::JAHRESZEIT as i32 || welt.woche().iter().sum::<i32>() >= 0 {
+    if !welt.zahlt_sold() || welt.kassentage() < regeln::kalender::RUNDE as i32 || welt.woche().iter().sum::<i32>() >= 0 {
         return None;
     }
     let essen = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>();

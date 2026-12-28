@@ -1,16 +1,15 @@
-//! cargo run --profile schnell -p regeln --example gaerten -- IN.json OUT.json [DAY 0..15] [HOUR] [CUT 0..1]
+//! cargo run --profile schnell -p regeln --example gaerten -- IN.json OUT.json [DAY 0..23] [HOUR] [CUT 0..1]
 //! Five homes with bee hives, all rows in another order, and a farm with its orchard, with free sight. The day of the year
 //! comes with what has grown until then in the beds; CUT says how much of the harvest is in. Prints what stands where.
 use regeln::{Art::*, *};
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let zahl = |i: usize, sonst: f64| a.get(i).map_or(sonst, |x| x.parse().unwrap());
-    let (tag, stunde, ernte) = (zahl(2, 6.), zahl(3, 11.), zahl(4, 0.));
+    let (tag, stunde, ernte) = (zahl(2, 8.) as u32, zahl(3, 11.), zahl(4, 0.));
     let mut w = Welt::laden(&std::fs::read_to_string(&a[0]).unwrap()).unwrap();
     w.ohne_vorfaelle = true;
     w.land.gebiete.iter_mut().for_each(|g| g.eigen = true);
-    let jahr = TAG as f64 * 16.;
-    w.zeit = ((w.zeit / jahr).floor() + 1.) * jahr + (tag + stunde / 24.) * TAG as f64;
+    w.zeit = (kalender::im_jahre(w.jahr() + 1, tag as u32) as f64 + stunde / 24.) * TAG as f64;
     let mut orte: Vec<(f32, Ort)> = vec![];
     for k in 0..57 * 57 {
         let o = [(k % 57) as f32 * 4. - 112., (k / 57) as f32 * 4. - 112.];
@@ -47,8 +46,8 @@ fn main() {
         println!("{art:?}: Haus {id} bei {:.0} {:.0}", ort[0], ort[1]);
     }
     for b in w.bauten.iter_mut().filter(|b| b.art == Wohnhaus) {
-        b.wuchs = if tag < 12. { (0.13 * (tag.min(7.) + 1.)).min(1.) as f32 } else { 0. };
-        b.reif = if (8. ..12.).contains(&tag) { (10. * (1. - ernte)).round() as u16 } else { 0 };
+        b.wuchs = if tag < kalender::WINTER { (0.13 * (tag.min(kalender::KOHL - 1) + 1) as f32).min(1.) } else { 0. };
+        b.reif = if (kalender::KOHL..kalender::WINTER).contains(&tag) { (10. * (1. - ernte)).round() as u16 } else { 0 };
     }
     std::fs::write(&a[1], w.speichern()).unwrap();
 }

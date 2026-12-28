@@ -261,6 +261,13 @@ impl Spiel {
     pub(crate) fn flaechen(&mut self, t: &mut Teile) {
         t.natur.flaechen(&flaechen(&self.welt));
     }
+    /// What the one under the mouse is about, for which house or with whom.
+    fn tut_gerade(&self) -> tafel::Hand {
+        let Some(m) = self.ueber_wem.and_then(|id| self.welt.wer(id)) else { return tafel::Hand::Leer };
+        let Some((zeichen, wort)) = texte::tut(&self.welt, m) else { return tafel::Hand::Leer };
+        let z = self.welt.zweck(m);
+        tafel::Hand::Tut(zeichen, wort, z.haus.and_then(|id| self.welt.bau(id)).map(|b| b.art), z.mensch)
+    }
     /// The mouse says what a click would do.
     pub(crate) fn zeigen(&mut self, t: &mut Teile) {
         let zieht = t.kamera.zieht && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
@@ -279,6 +286,7 @@ impl Spiel {
             Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
+            Modus::Heer => self.heerzeiger(t),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             Modus::Schau if self.schild.iter().any(|s| (s.1 - self.maus).length() < 40.) => ("schwert", 3., 3.),
             // A robber under the mouse is somebody to go for.
@@ -289,13 +297,21 @@ impl Spiel {
         };
         // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
         let maus = std::mem::replace(&mut self.zuletzt, self.maus);
-        if name != "hand" || self.blatt.is_some() {
-            self.ueber = None;
+        if name != "hand" || self.blatt.is_some() || self.modus == Modus::Heer {
+            (self.ueber, self.ueber_wem) = (None, None);
         } else if maus != self.maus || self.bildzahl % 6 == 0 {
-            self.ueber = if let Wahl::Bau(b) = self.treffer(t) { Some(b) } else { None };
+            (self.ueber, self.ueber_wem) = match self.treffer(t) {
+                Wahl::Bau(b) => (Some(b), None),
+                Wahl::Mensch(m) => (None, Some(m)),
+                _ => (None, None),
+            };
+        }
+        if !frei || zieht {
+            self.ueber_wem = None;
         }
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
+            Modus::Heer => self.heerhand(),
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let hand = ort.map(|o| self.hand(a, o));
@@ -347,7 +363,10 @@ impl Spiel {
                 Wahl::Bau(id) if self.welt.reissbar(id) => tafel::Hand::Abriss(id, self.frage.is_some_and(|f| f.0 == id)),
                 _ => tafel::Hand::Leer,
             },
-            Modus::Schau => self.umsetzbar().map_or(tafel::Hand::Leer, |(m, b, voll)| tafel::Hand::Umsetzen(m, b, voll)),
+            Modus::Schau => match self.umsetzbar() {
+                Some((m, b, voll)) => tafel::Hand::Umsetzen(m, b, voll),
+                None => self.tut_gerade(),
+            },
             _ => tafel::Hand::Leer,
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
@@ -357,6 +376,7 @@ impl Spiel {
         }
         let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
         t.tafel.zugleiste(leiste.as_ref());
+        self.heer_zeigen(t);
         if name == self.zeiger {
             return;
         }
@@ -570,6 +590,21 @@ impl Spiel {
                 t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.4), Color { a, ..ROT });
             }
         }
+        // Where the one under the mouse is going, thin on the ground, and the house it is for.
+        if let Some(m) = self.ueber_wem.and_then(|id| welt.wer(id)).filter(|m| self.modus == Modus::Schau && m.tot.is_none()) {
+            let z = welt.zweck(m);
+            if let Some(ziel) = z.ziel.filter(|_| m.drin.is_none()) {
+                let mut weg: Vec<Ort> = std::iter::once(m.ort).chain(m.pfad.iter().rev().copied()).collect();
+                if m.pfad.is_empty() {
+                    weg.push(ziel);
+                }
+                t.zeichen.band(welt, &weg, 0.1, GANG, false);
+                t.zeichen.ring(welt, ziel, 0.4, 0.09, GANG);
+            }
+            if let Some(b) = z.haus.and_then(|id| welt.bau(id)).filter(|b| self.wahl != Wahl::Bau(b.id)) {
+                t.zeichen.umriss(welt, b, 0.9, GANG);
+            }
+        }
         match self.wahl {
             Wahl::Bau(id) => {
                 if let Some(b) = welt.bau(id) {
@@ -588,10 +623,16 @@ impl Spiel {
                 }
             }
             Wahl::Platz(o) if self.strecke.is_none() => t.zeichen.ring(welt, o, 0.9, 0.14, hell(GOLD)),
+            Wahl::Nachbar(id) => {
+                if let Some((_, b)) = welt.fremder_bau(id) {
+                    t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.), GOLD);
+                }
+            }
             Wahl::Gebiet(g) => t.zeichen.gebiet(welt, g, hell(GOLD)),
             Wahl::Ader(i) => t.zeichen.ring(welt, welt.adern[i].ort, 3., 0.25, hell(GOLD)),
             _ => {}
         }
+        self.heerzeichen(t, puls);
         let _p = profil::teil("Zeichen Netz");
         t.zeichen.fertig();
     }
@@ -655,6 +696,12 @@ impl Spiel {
             // The one site everybody goes to first.
             if self.welt.zuerst == Some(b.id) && b.fortschritt < 1. {
                 setze(p + Vector3::new(0., if zeigt { 2.4 } else { 0. }, 0.), "knopf", "zuerst", 40.);
+            }
+            // An unfinished house on which nothing moves says why: the good it lacks, a hand, or the moon.
+            use regeln::bauen::Warten;
+            if let Some(w @ (Warten::Haende | Warten::Nacht)) = self.welt.wartet_auf(b) {
+                setze(p, "lage", if w == Warten::Nacht { "feierabend" } else { "keinehand" }, 40.);
+                continue;
             }
             // No sign means that it runs. That enough lies in store, or who works there, one sees under the mouse.
             if !zeigt
@@ -801,6 +848,7 @@ impl Spiel {
                 belegt.push(Rect2::new(q - Vector2::new(breit, oben), Vector2::new(2. * breit, oben + hoch * 0.7)));
             }
         }
+        aus.extend(self.heermarken(t));
         // Where the wall is threatened stands a shield. Out of sight, it waits at the edge of the picture on that side.
         let mut alarm: Vec<(u32, Vector2, Ort, usize)> = vec![];
         belegt.extend(t.tafel.verstellt());

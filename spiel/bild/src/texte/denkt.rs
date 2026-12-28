@@ -560,7 +560,7 @@ const TICKS: [[&str; 3]; 20] = [
         "Seit mir zur Ziege die Fliege eingefallen ist, komm ich mit dem Dichten richtig voran.",
     ],
     [
-        "Welche Seite vom Hut ich sonntags nach vorn dreh, verrat ich euch nicht.",
+        "Welche Seite vom Hut ich an Festtagen nach vorn dreh, verrat ich euch nicht.",
         "Ich trag vorsichtshalber zwei Hüte, falls der Wind mir den ersten vom Kopf weht.",
         "Manchmal glaub ich, die Leute grüßen bloß meinen Hut, ohne den erkennt mich ja keiner.",
     ],

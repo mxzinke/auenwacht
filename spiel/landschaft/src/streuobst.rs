@@ -1,4 +1,4 @@
-//! What lies under the fruit trees: petals in May, windfalls in autumn. Only near the eye, and only in their season.
+//! What lies under the fruit trees: petals in April and May, windfalls in autumn. Only near the eye, and only in their season.
 use crate::{
     beet::{Pflanze, Sorte, rankenstoff},
     boden::Boden,
@@ -8,7 +8,7 @@ use godot::{
     classes::{ArrayMesh, MultiMesh, multi_mesh::TransformFormat},
     prelude::*,
 };
-use regeln::{Land, Ort, Zufall, natur::jahrestag};
+use regeln::{Land, Ort, Zufall, kalender::gang};
 use std::f32::consts::TAU;
 
 const WEIT: f32 = 46.;
@@ -48,7 +48,7 @@ impl Streuobst {
     }
     /// `baeume`: the grown ones, see `Obst::grosse`.
     pub fn zeige(&mut self, land: &Land, zeit: f64, auge: Vector3, baeume: &[(u32, Ort)]) {
-        let tag = jahrestag(zeit);
+        let tag = gang(zeit) * 16.;
         let was = LIEGT.iter().position(|s| (s.zeiten[1][0] - 0.3..s.zeiten[1][3] + 0.3).contains(&tag));
         if was == self.was && baeume.len() == self.baeume && (was.is_none() || self.mitte.distance_squared_to(auge) < 25.) {
             return;

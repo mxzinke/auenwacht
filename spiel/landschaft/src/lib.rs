@@ -29,7 +29,7 @@ pub use wald::GRENZEN;
 pub mod wind;
 pub use gelaende::draussen;
 pub use licht::Wetter;
-pub use wald::{festtanne, holzdicke};
+pub use wald::{baumhoehe, festtanne, holzdicke};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Belag {

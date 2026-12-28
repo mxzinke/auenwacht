@@ -28,6 +28,8 @@ pub enum Anlass {
     Grundstein,
     Kirchweihe,
     Reichstag,
+    /// It is the day for it: May tree, midsummer, harvest home.
+    Kalender,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub enum Festding {

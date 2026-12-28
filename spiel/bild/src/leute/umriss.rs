@@ -39,12 +39,12 @@ pub(super) fn raender() -> [Option<Gd<ShaderMaterial>>; 3] {
 }
 impl Leute {
     /// Hidden behind a house one still sees the rim of the one who is chosen, and of both sides while the horn blows.
-    pub fn umreisse(&mut self, welt: &Welt, gewaehlt: Option<u32>) {
+    pub fn umreisse(&mut self, welt: &Welt, gewaehlt: impl Fn(&regeln::Mensch) -> bool) {
         let horn = welt.alarm();
         for m in &welt.leute {
             let Some(f) = self.figuren.get_mut(&m.id) else { continue };
             let soll = match m.rolle {
-                _ if gewaehlt == Some(m.id) => Some(Rand::Gewaehlt),
+                _ if m.tot.is_none() && gewaehlt(m) => Some(Rand::Gewaehlt),
                 _ if !horn || m.tot.is_some() || m.drin.is_some() => None,
                 Rolle::Raeuber(_) if !welt.ist_dieb(m) => Some(Rand::Feind),
                 _ if welt.ist_wache(m) => Some(Rand::Unser),

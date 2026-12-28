@@ -68,7 +68,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
     let (mut lehrt, mut gestern) = (vec![], [0; WAREN]);
     while w.tag() < tage {
         w.schritt();
-        let woche = (w.tag() / JAHRESZEIT) as usize;
+        let woche = (w.tag() / kalender::RUNDE) as usize;
         if woche >= l.verkauft.len() {
             l.verkauft.push(Default::default());
             l.gekauft.push(Default::default());
@@ -226,7 +226,7 @@ fn lauf(saat: u64, tage: u32) -> Lauf {
                 lehrt.push(format!("      {} | heute gemacht: {}", zahl.join(", "), neu.join(", ")));
             }
         }
-        if h == 23 && w.tag() % JAHRESZEIT == JAHRESZEIT - 1 {
+        if h == 23 && w.tag() % kalender::RUNDE == kalender::RUNDE - 1 {
             l.posten.push(w.woche());
             l.stand.push([
                 w.einwohner() as i32,
@@ -348,7 +348,7 @@ fn bericht(mut alle: Vec<Lauf>, tage: u32) {
         "Je vier Tage und Dorf: {:?}, Summe | Leute, Wachen, nächster Zahltag, Kasse Mitte (80 %), freie Hände, Zehntel Essen je Kopf | Händler nehmen Taler wieder mit, Ladungen über dem Preis, zu billig liegen geblieben | Beutel aller Familien, Laune in Hundertsteln, säumige Familien",
         Posten::ALLE
     );
-    let wochen = tage as usize / JAHRESZEIT as usize;
+    let wochen = tage as usize / kalender::RUNDE as usize;
     for t in 0..wochen {
         let p: Vec<f32> = Posten::ALLE.into_iter().map(|k| k as usize).map(|k| alle.iter().map(|l| l.posten[t][k]).sum::<i32>() as f32 / m).collect();
         let s: Vec<f32> = (0..9).map(|k| alle.iter().map(|l| l.stand[t][k]).sum::<i32>() as f32 / m).collect();

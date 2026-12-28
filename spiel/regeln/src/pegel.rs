@@ -87,7 +87,7 @@ impl Welt {
             return None;
         }
         let weg = -self.pegel.am_tag(f.nr())?;
-        (weg > 0.).then(|| (self.vorrat(f) as f32 / weg) as u32).filter(|&t| t < 16)
+        (weg > 0.).then(|| (self.vorrat(f) as f32 / weg) as u32).filter(|&t| t < crate::kalender::JAHR)
     }
 }
 #[cfg(test)]

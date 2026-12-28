@@ -114,7 +114,7 @@ fn ein_zerrissener_zettel_gibt_kein_dorf_frei() {
         let k = a.kopf(1).expect("das Dorf ist ganz");
         assert_eq!((k.kennung, k.tag), (8, 9));
         assert!(matches!(a.fremd(1, &dorf(7, 5)), Some(Fremd::Dorf(k)) if k.kennung == 8));
-        assert_eq!(fs::read_to_string(a.zettel(1)).unwrap().lines().count(), 11, "der Zettel ist neu geschrieben");
+        assert_eq!(fs::read_to_string(a.zettel(1)).unwrap().lines().count(), 12, "der Zettel ist neu geschrieben");
     }
     // And where the village itself is torn nobody can say whose it was.
     fs::write(a.pfad(1), "{").unwrap();

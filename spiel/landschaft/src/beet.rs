@@ -13,7 +13,12 @@ use godot::{
     classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, ShaderMaterial, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
     prelude::*,
 };
-use regeln::{Bau, Land, Welt, Zufall, hof::Zeug, natur::Natur};
+use regeln::{
+    Bau, Land, Welt, Zufall,
+    hof::Zeug,
+    kalender::{JE_MONAT, KOHL as KOHLTAG, WINTER},
+    natur::Natur,
+};
 use std::{f32::consts::TAU, ops::Range};
 
 const NAH: f32 = 46.;
@@ -141,8 +146,8 @@ fn kohl_fern() -> Netz {
 pub struct Sorte {
     /// Draws it, `nah` or from afar. Every piece says which of the four `zeiten` it follows.
     pub form: fn(&mut Pflanze, bool),
-    /// Days of the year, 0 the first of March, 8 the first of autumn: comes out, is full, fades, is gone. Beyond 16 it goes
-    /// on into the next year. The first is the plant itself and withers brown, `HOLZ` stands from the digging on.
+    /// Sixteenths of the year, 0 the first of March, 4 of June, 8 of September, 12 of December, whatever the calendar lives through
+    /// of them: comes out, is full, fades, is gone. Beyond 16 it goes on into the next year. The first is the plant itself and withers brown, `HOLZ` stands from the digging on.
     pub zeiten: [[f32; 4]; 4],
 }
 const HOLZ: [f32; 4] = [-1., -0.9, 40., 41.];
@@ -394,13 +399,14 @@ fn puffer(b: &Bau, land: &Land, mitte: Vector3, was: &Range<usize>) -> PackedFlo
 /// How big the cabbages are, how many are cut, how much is dug, and how far the rest is for this time of the year.
 fn soll(w: &Welt, b: &Bau) -> Vector4 {
     let gegraben = w.beet(b);
-    let tag = regeln::natur::jahrestag(w.uhr());
-    // A young bed is behind: 0.13 is what a day adds.
-    let da = if tag < 12. { (b.wuchs / (0.13 * (tag.floor().min(7.) + 1.)).min(1.)).clamp(0., 1.) } else { 1. };
-    // Seedlings go into the ground at the end of March.
-    let gross = 0.18 + 0.82 * ((b.wuchs - 0.13) / 0.87).max(0.);
+    // A young bed is behind: 0.13 is what a day adds, up to the harvest.
+    let soviel = |im: u32| (0.13 * (im.min(KOHLTAG - 1) + 1) as f32).min(1.);
+    let da = if w.im_jahr() < WINTER { (b.wuchs / soviel(w.im_jahr())).clamp(0., 1.) } else { 1. };
+    // Seedlings go into the ground on the first of April.
+    let april = soviel(JE_MONAT);
+    let gross = 0.18 + 0.82 * ((b.wuchs - april) / (1. - april)).max(0.);
     let (hoch, weg) = match w.jahreszeit() {
-        0 if tag < 1. => (0., 0.),
+        0 if w.im_jahr() < JE_MONAT => (0., 0.),
         // The ten loads of a full bed go one by one.
         2 if b.wuchs > 0.05 => (gross, 1. - (b.reif as f32 / (10. * b.wuchs + 0.3).floor().max(1.)).min(1.)),
         2 | 3 => (0., 1.),

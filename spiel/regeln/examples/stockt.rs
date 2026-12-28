@@ -13,7 +13,7 @@ fn main() {
             continue;
         }
         let mut z: BTreeMap<(String, String), u32> = BTreeMap::new();
-        for s in 0..(TAG as f64 * JAHRESZEIT as f64 * 40.) as u32 {
+        for s in 0..(TAG as f64 * kalender::JAHR as f64 * 10.) as u32 {
             w.schritt();
             if s % 50 == 0 && (7. ..18.).contains(&w.stunde()) {
                 for b in w.bauten.iter().filter(|b| b.fertig() && b.art.plan().haende > 0) {
