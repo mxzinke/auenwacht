@@ -90,6 +90,7 @@ pub mod wrack;
 pub mod wunsch;
 mod zierde;
 pub mod zuzug;
+pub mod zweck;
 
 pub use bauen::{Art, Bau, Lage};
 pub use befehl::Befehl;

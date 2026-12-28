@@ -263,6 +263,8 @@ struct Spiel {
     unter: Option<Vector3>,
     /// The house under the mouse while the hand is empty; it says how it goes.
     ueber: Option<u32>,
+    /// The same for a person: what they do stands beside the mouse, their way on the ground.
+    ueber_wem: Option<u32>,
     /// The point of the house in the hand while the button is down.
     gedrueckt: Option<Ort>,
     dreh: Option<f32>,
@@ -427,6 +429,7 @@ impl INode3D for Spiel {
             schild: vec![],
             unter: None,
             ueber: None,
+            ueber_wem: None,
             gedrueckt: None,
             dreh: None,
             linie: vec![],

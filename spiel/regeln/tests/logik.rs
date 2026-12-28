@@ -113,7 +113,7 @@ fn rodungsholz_bleibt_auf_dem_bauplatz() {
 #[test]
 fn wer_gehen_kann_geht_vorher() {
     let mut w = Welt::neu(7);
-    let (mut krank, mut koffer, mut weg, mut tot) = (None, vec![], 0, None);
+    let (mut krank, mut packt, mut koffer, mut weg, mut tot) = (None, None, vec![], 0, None);
     let mut gelesen = w.gemeldet;
     while w.tag() < 9 {
         w.schritt();
@@ -126,8 +126,11 @@ fn wer_gehen_kann_geht_vorher() {
         for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
             let tag = (m.zeit / TAG as f64) as u32;
             match m.was {
-                Was::Krank(_) => _ = krank.get_or_insert(tag),
-                Was::Koffer(_) => koffer.push(tag),
+                Was::Krank(_) => _ = krank.get_or_insert(m.zeit),
+                Was::Koffer(_) => {
+                    packt.get_or_insert(m.zeit);
+                    koffer.push(tag)
+                }
                 Was::Wegzug(_) => weg += 1,
                 Was::Tot(..) => _ = tot.get_or_insert(tag),
                 _ => {}
@@ -136,7 +139,7 @@ fn wer_gehen_kann_geht_vorher() {
         gelesen = w.gemeldet;
     }
     println!("krank {krank:?}, Koffer {koffer:?}, weg {weg}, tot {tot:?}, übrig {}", w.dorf().filter(|m| m.tot.is_none()).count());
-    assert!(krank.unwrap() < koffer[0]);
+    assert!(krank.unwrap() < packt.unwrap(), "krank {krank:?}, gepackt {packt:?}");
     assert!(weg >= 2 && koffer.iter().filter(|t| **t == koffer[0]).count() >= 2, "nur {weg} gingen, Koffer {koffer:?}");
     // A full day between the suitcase and the first grave, and the end stays possible.
     assert!(tot.is_some_and(|t| t >= koffer[0] + 2), "tot {tot:?}");

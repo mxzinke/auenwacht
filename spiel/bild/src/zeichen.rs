@@ -30,6 +30,8 @@ pub mod ton {
     pub const BLAU: Color = Color::from_rgba(0.12, 0.46, 1., 0.95);
     /// Our border.
     pub const SEIL: Color = Color::from_rgba(1., 0.80, 0.50, 0.85);
+    /// Where somebody is going who is only looked at.
+    pub const GANG: Color = Color::from_rgba(1., 0.80, 0.50, 0.5);
     /// How far a woodcutter goes.
     pub const REVIER: Color = Color::from_rgba(0.62, 0.90, 0.22, 0.8);
 }

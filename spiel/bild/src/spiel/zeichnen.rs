@@ -261,6 +261,13 @@ impl Spiel {
     pub(crate) fn flaechen(&mut self, t: &mut Teile) {
         t.natur.flaechen(&flaechen(&self.welt));
     }
+    /// What the one under the mouse is about, for which house or with whom.
+    fn tut_gerade(&self) -> tafel::Hand {
+        let Some(m) = self.ueber_wem.and_then(|id| self.welt.wer(id)) else { return tafel::Hand::Leer };
+        let Some((zeichen, wort)) = texte::tut(&self.welt, m) else { return tafel::Hand::Leer };
+        let z = self.welt.zweck(m);
+        tafel::Hand::Tut(zeichen, wort, z.haus.and_then(|id| self.welt.bau(id)).map(|b| b.art), z.mensch)
+    }
     /// The mouse says what a click would do.
     pub(crate) fn zeigen(&mut self, t: &mut Teile) {
         let zieht = t.kamera.zieht && Input::singleton().is_mouse_button_pressed(MouseButton::LEFT);
@@ -290,9 +297,16 @@ impl Spiel {
         // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
         let maus = std::mem::replace(&mut self.zuletzt, self.maus);
         if name != "hand" || self.blatt.is_some() {
-            self.ueber = None;
+            (self.ueber, self.ueber_wem) = (None, None);
         } else if maus != self.maus || self.bildzahl % 6 == 0 {
-            self.ueber = if let Wahl::Bau(b) = self.treffer(t) { Some(b) } else { None };
+            (self.ueber, self.ueber_wem) = match self.treffer(t) {
+                Wahl::Bau(b) => (Some(b), None),
+                Wahl::Mensch(m) => (None, Some(m)),
+                _ => (None, None),
+            };
+        }
+        if !frei || zieht {
+            self.ueber_wem = None;
         }
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
@@ -347,7 +361,10 @@ impl Spiel {
                 Wahl::Bau(id) if self.welt.reissbar(id) => tafel::Hand::Abriss(id, self.frage.is_some_and(|f| f.0 == id)),
                 _ => tafel::Hand::Leer,
             },
-            Modus::Schau => self.umsetzbar().map_or(tafel::Hand::Leer, |(m, b, voll)| tafel::Hand::Umsetzen(m, b, voll)),
+            Modus::Schau => match self.umsetzbar() {
+                Some((m, b, voll)) => tafel::Hand::Umsetzen(m, b, voll),
+                None => self.tut_gerade(),
+            },
             _ => tafel::Hand::Leer,
         };
         t.tafel.halte(&self.welt, &hand, self.maus);
@@ -568,6 +585,21 @@ impl Spiel {
         for (id, a) in self.frage.map(|f| (f.0, puls)).into_iter().chain(axt).chain(welt.widerruf().map(|w| (w.0, 0.5))) {
             if let Some(b) = welt.bau(id) {
                 t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.4), Color { a, ..ROT });
+            }
+        }
+        // Where the one under the mouse is going, thin on the ground, and the house it is for.
+        if let Some(m) = self.ueber_wem.and_then(|id| welt.wer(id)).filter(|m| self.modus == Modus::Schau && m.tot.is_none()) {
+            let z = welt.zweck(m);
+            if let Some(ziel) = z.ziel.filter(|_| m.drin.is_none()) {
+                let mut weg: Vec<Ort> = std::iter::once(m.ort).chain(m.pfad.iter().rev().copied()).collect();
+                if m.pfad.is_empty() {
+                    weg.push(ziel);
+                }
+                t.zeichen.band(welt, &weg, 0.1, GANG, false);
+                t.zeichen.ring(welt, ziel, 0.4, 0.09, GANG);
+            }
+            if let Some(b) = z.haus.and_then(|id| welt.bau(id)).filter(|b| self.wahl != Wahl::Bau(b.id)) {
+                t.zeichen.umriss(welt, b, 0.9, GANG);
             }
         }
         match self.wahl {

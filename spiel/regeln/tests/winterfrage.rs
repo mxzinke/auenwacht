@@ -154,6 +154,17 @@ fn feuer_am_eis_bringt_fisch() {
             w.schritt();
         }
         (w.vorfall, w.szene) = (None, None);
+        // Nobody lights a fire for fish that has no room any more.
+        for b in &mut w.bauten {
+            w.buch.raus[Ware::Fisch as usize] += std::mem::take(&mut b.lager[Ware::Fisch]) as i64;
+        }
+        // And somebody has to be angling.
+        for b in w.bauten.iter().filter(|b| b.art == Art::Fischer && b.fertig()).map(|b| b.id).collect::<Vec<_>>() {
+            while w.haende(b) < w.bau(b).unwrap().stellen() {
+                let Some(m) = w.dorf().find(|m| m.tauglich() && m.arbeit.is_none()).map(|m| m.id) else { break };
+                w.befehl(Befehl::Umsetzen { mensch: m, bau: Some(b) }).unwrap();
+            }
+        }
         w
     };
     assert!(traegt(&eis));

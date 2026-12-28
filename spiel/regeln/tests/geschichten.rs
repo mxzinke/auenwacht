@@ -430,7 +430,7 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         let v = w.vorfall.clone().unwrap();
         let ab = w.zeit;
         let (mut tut, mut ende) = (BTreeSet::new(), None);
-        while ende.is_none() && w.zeit < ab + 260. {
+        while ende.is_none() && w.her(ab) < 260. {
             let da = |w: &Welt| w.bauten.iter().filter(|b| b.art == Art::Lager).map(|b| b.lager.clone()).collect::<Vec<_>>();
             let traegt = |w: &Welt, g: Ware| w.leute.iter().filter_map(|m| m.traegt).filter(|t| t.0 == g).map(|t| t.1 as i64).sum::<i64>();
             let (rein, lager, haende) = (w.buch.rein, da(&w), Ware::ALLE.map(|g| traegt(&w, g)));
@@ -446,7 +446,7 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
                 tut.extend(w.wer(id).filter(|m| m.drin.is_none()).map(|m| format!("{:?}", m.haltung)));
             }
             let neu = (w.gemeldet - n) as usize;
-            ende = w.meldungen.iter().rev().take(neu).find_map(|m| if let Was::Ausgang(Sache::Klein(x), _, wie) = m.was { (x == k).then_some((m.zeit - ab, wie)) } else { None });
+            ende = w.meldungen.iter().rev().take(neu).find_map(|m| if let Was::Ausgang(Sache::Klein(x), _, wie) = m.was { (x == k).then_some((w.her(ab), wie)) } else { None });
         }
         match ende {
             None => fehler.push(format!("{k}/{a} endet nicht: {:?}", w.vorfall)),
