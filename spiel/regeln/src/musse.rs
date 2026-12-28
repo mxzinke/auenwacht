@@ -5,6 +5,7 @@ use crate::festbau::Festlast;
 use crate::hof::Zeug;
 use crate::leute::{Fuhre, Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::tenne::Griff;
+use crate::zweck::sehenswert;
 use crate::{Ort, Welt, abstand};
 use std::collections::VecDeque;
 
@@ -30,21 +31,15 @@ enum Zeitvertreib {
     Waesche,
     Fegen,
     Wasser,
+    Garten,
+    Zaun,
+    Stoss,
 }
 use Zeitvertreib::*;
 
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
 }
-/// Work one stops for: in the open, and something moves.
-fn sehenswert(h: Haltung) -> bool {
-    use Haltung::*;
-    matches!(
-        h,
-        Hacken | Saegen | Haemmern | Schmieden | Kneten | Pflastern | Decken | Dreschen | Weben | Scheren | Brechen | Einmaischen | Schirren | Angeln | Musizieren | Jonglieren
-    )
-}
-
 impl Welt {
     /// Something to do for whoever has nothing to do. False: nothing here fits just now.
     pub(crate) fn zeitvertreib(&mut self, m: &Mensch, p: &mut Plan) -> bool {
@@ -107,9 +102,12 @@ impl Welt {
                     0.
                 },
             ),
+            (Garten, if tag && !nass && daheim && self.jahreszeit() < 3 { 3. } else { 0. }),
+            (Zaun, if tag && !nass && daheim && m.wer == Wer::Mann { 1.2 } else { 0. }),
+            (Stoss, if tag && !nass && daheim { if winter { 2. } else { 0.8 } } else { 0. }),
         ];
         if eilt {
-            lust.retain(|l| matches!(l.0, Bank | Zuschauen | Fegen));
+            lust.retain(|l| matches!(l.0, Bank | Zuschauen | Fegen | Garten | Stoss));
         }
         // Whatever turns out to be taken or not at hand is struck off.
         while !lust.is_empty() {
@@ -130,6 +128,9 @@ impl Welt {
                 Waesche => self.waesche(m, p),
                 Fegen => self.schwelle(m, p),
                 Wasser => self.wasser_holen(m, p),
+                Garten => self.im_garten_werken(m, p),
+                Zaun => self.zaun_flicken(m, p),
+                Stoss => self.holz_stapeln(m, p),
             };
             if geht {
                 return true;
@@ -172,7 +173,7 @@ impl Welt {
         self.bau(self.heim(m.haushalt)).map_or(m.ort, |b| b.tuer())
     }
     /// Rather beside somebody who sits there already, else the nearest at hand, the own one, any in the village.
-    fn auf_die_bank(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+    pub(crate) fn auf_die_bank(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let heim = self.zuhause(m);
         let nachbar = self
             .dorf()
@@ -195,20 +196,16 @@ impl Welt {
         }
         true
     }
-    /// Where people meet: at the well, on the square, before the store, by the tavern in the evening.
+    fn brunnen(&self) -> Vec<Ort> {
+        std::iter::once(crate::hof::PLATZ).chain(self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()).map(|b| b.ort)).collect()
+    }
+    /// Where people meet: at the old well and at the one on the square. In the evening the benches and the tavern have their own ways.
     fn treffpunkte(&self, von: Ort) -> Vec<Ort> {
-        let abends = self.stunde() >= 17.;
-        let mut v = vec![(crate::hof::PLATZ, 2.6)];
-        v.extend(self.bauten.iter().filter(|b| b.fertig()).filter_map(|b| match b.art {
-            Marktplatz => Some((b.ort, 2.6)),
-            Lager if !abends => Some((b.tuer(), 4.2)),
-            Taverne if abends => Some((b.tuer(), 3.4)),
-            _ => None,
-        }));
-        // On its feet each of them has room for two or three rings, on this side and on that.
+        let v = self.brunnen();
+        // Each of them has room for two or three rings, on this side and on that.
         let mut o: Vec<Ort> = v
             .into_iter()
-            .flat_map(|(c, r): (Ort, f32)| (0..6).map(move |k| k as f32 * 1.047 + 0.5).map(move |w| [c[0] + (r + 1.4) * w.sin(), c[1] + (r + 1.4) * w.cos()]))
+            .flat_map(|c: Ort| (0..6).map(move |k| k as f32 * 1.047 + 0.5).map(move |w| [c[0] + 4. * w.sin(), c[1] + 4. * w.cos()]))
             .filter(|o| abstand(*o, von) < ZUM_BRUNNEN)
             .collect();
         o.sort_by(|a, b| abstand(*a, von).total_cmp(&abstand(*b, von)));
@@ -252,20 +249,19 @@ impl Welt {
                 return true;
             }
         }
-        // Nobody there yet: over to the well, a look round, and somebody comes. Whoever is at such a place has no reason to go to another.
+        // Nobody there yet: over to the well for a mouthful, and somebody comes. Whoever is at such a place has no reason to go to another.
         let mut orte = self.treffpunkte(heim);
         if orte.iter().any(|o| abstand(*o, m.ort) < 9.) {
             orte.retain(|o| abstand(*o, m.ort) < 9.);
         }
-        if orte.is_empty() {
+        if orte.is_empty() || steht.iter().any(|x| abstand(x.0, m.ort) < 2.3) {
             return false;
         }
         let ab = self.zufall.unter(orte.len().min(9));
         let Some(o) = (0..orte.len()).map(|k| orte[(ab + k) % orte.len()]).find(|&o| self.karte.gut(o) && self.frei_fuer(m.id, o)) else { return false };
-        p.push_back(Tun::Geh(o));
-        let c = crate::hof::PLATZ;
-        let t = self.zufall.zwischen(10., 18.);
-        self.umsehen(m, o, c, t, p);
+        let c = self.brunnen().into_iter().min_by(|a, b| abstand(*a, o).total_cmp(&abstand(*b, o))).unwrap_or(o);
+        let t = self.zufall.zwischen(5., 8.);
+        p.extend([Tun::Geh(o), Tun::Schau(c), tu(Haltung::Trinken, t), tu(Haltung::Stehen, 3.), tu(Haltung::Trinken, t)]);
         true
     }
     /// A word, a laugh, a finger pointed at something. Whether it goes on depends on who is still there.
@@ -284,14 +280,14 @@ impl Welt {
         let wer = self.dorf().filter(|x| {
             x.id != m.id && x.id != 0 && x.drin.is_none() && x.hoch <= 0. && sehenswert(x.haltung) && dauert(x) && abstand(x.ort, heim) < NAH && abstand(x.ort, m.ort) < 34.
         });
-        let mut v: Vec<(f32, Ort, f32)> = wer.map(|x| (abstand(x.ort, m.ort), x.ort, x.blick)).collect();
+        let mut v: Vec<(f32, Ort, f32, u32)> = wer.map(|x| (abstand(x.ort, m.ort), x.ort, x.blick, x.id)).collect();
         v.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, o, blick) in v.into_iter().take(3) {
+        for (_, o, blick, id) in v.into_iter().take(3) {
             // From the side, never at the back of the axe.
             let platz = [1.2f32, -1.2, 0.7, -0.7, 1.7, -1.7].map(|w| blick + w).map(|w| [o[0] + 2.7 * w.sin(), o[1] + 2.7 * w.cos()]);
             let Some(q) = platz.into_iter().find(|&q| self.karte.gut(q) && self.frei_fuer(m.id, q) && self.karte.sieht(q, o)) else { continue };
             let t = self.zufall.zwischen(4., 7.);
-            p.extend([Tun::Geh(q), Tun::Schau(o), tu(Haltung::Stehen, t)]);
+            p.extend([Tun::Geh(q), Tun::Schau(o), Tun::Tu(Haltung::Stehen, 0.3, Wirkung::Zusehen(id)), tu(Haltung::Stehen, t)]);
             p.push_back(match self.zufall.unter(4) {
                 0 => tu(Haltung::Zeigen, 3.26),
                 1 => tu(Haltung::Lachen, 1.84),
@@ -320,6 +316,42 @@ impl Welt {
         }
         let t = self.zufall.zwischen(10., 16.);
         p.extend([Tun::Geh(o), Tun::Schau(s.ort), tu(Haltung::Hacken, t), tu(Haltung::Strecken, 3.7)]);
+        true
+    }
+    /// Weeds between the cabbages, whatever the season for them.
+    fn im_garten_werken(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+        let Some(b) = self.haushalt(m.haushalt).and_then(|h| h.haus).and_then(|id| self.bau(id)).filter(|b| b.fertig() && b.hat_garten() && b.hof_steht == crate::bauen::ALLES)
+        else {
+            return false;
+        };
+        let platz = [[0.1, 0.2], [-0.2, -0.2], [0.3, -0.3]].map(|q| b.garten(q));
+        let mitte = b.garten([0., 0.]);
+        let Some(o) = platz.into_iter().find(|&o| self.karte.frei(o) && self.frei_fuer(m.id, o)) else { return false };
+        let t = self.zufall.zwischen(14., 22.);
+        p.extend([Tun::Geh(o), Tun::Schau(mitte), tu(Haltung::Jaeten, t), tu(Haltung::Strecken, 3.7)]);
+        true
+    }
+    /// A paling is always loose.
+    fn zaun_flicken(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+        let was = if m.id % 2 == 0 { [Zeug::Flechtzaun, Zeug::Lattenzaun] } else { [Zeug::Lattenzaun, Zeug::Flechtzaun] };
+        let Some((_, s)) = was.into_iter().find_map(|z| self.vom_haus(m, z)) else { return false };
+        let Some(o) = [0.75, -0.75].map(|z| s.welt([0.2, z])).into_iter().find(|&o| self.karte.gut(o) && self.frei_fuer(m.id, o)) else { return false };
+        let t = self.zufall.zwischen(8., 13.);
+        p.extend([Tun::Geh(o), Tun::Schau(s.ort), tu(Haltung::Haemmern, t), tu(Haltung::Strecken, 3.7), tu(Haltung::Haemmern, 0.6 * t)]);
+        true
+    }
+    /// The logs are laid straight, so that the wind gets through.
+    fn holz_stapeln(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+        let Some((id, s)) = self.vom_haus(m, Zeug::Holzstoss) else { return false };
+        if self.bau(id).is_none_or(|b| b.lager[crate::Ware::Brennholz] == 0) {
+            return false;
+        }
+        let Some(o) = [0.95, -0.95].map(|z| s.welt([0., z])).into_iter().find(|&o| self.karte.gut(o) && self.frei_fuer(m.id, o)) else { return false };
+        p.extend([Tun::Geh(o), Tun::Schau(s.ort)]);
+        for _ in 0..3 {
+            p.extend([tu(Haltung::Heben, 1.4), tu(Haltung::Klopfen, 2.6)]);
+        }
+        p.push_back(tu(Haltung::Strecken, 3.7));
         true
     }
     /// Once a day whoever has a coop calls the hens to the door.
@@ -387,7 +419,7 @@ impl Welt {
             m.festlast = Some(Festlast::Waesche);
         }
     }
-    fn schwelle(&mut self, m: &Mensch, p: &mut Plan) -> bool {
+    pub(crate) fn schwelle(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let Some(b) = self.bau(self.heim(m.haushalt)).filter(|b| abstand(b.ort, m.ort) < NAH) else { return false };
         p.extend([Tun::Geh(self.fegeplatz(m.id, b)), Tun::Schau(b.tuer()), tu(Haltung::Fegen, 17.)]);
         true

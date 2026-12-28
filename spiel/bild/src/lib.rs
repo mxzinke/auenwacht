@@ -252,6 +252,7 @@ struct Spiel {
     /// Whether the chip works out every other picture right now.
     zwischen: bool,
     gruppe: Option<usize>,
+    fuehrung: spiel::rotten::Fuehrung,
     maus: Vector2,
     /// Where it was when it last looked what lies under it.
     zuletzt: Vector2,
@@ -263,6 +264,8 @@ struct Spiel {
     unter: Option<Vector3>,
     /// The house under the mouse while the hand is empty; it says how it goes.
     ueber: Option<u32>,
+    /// The same for a person: what they do stands beside the mouse, their way on the ground.
+    ueber_wem: Option<u32>,
     /// The point of the house in the hand while the button is down.
     gedrueckt: Option<Ort>,
     dreh: Option<f32>,
@@ -421,12 +424,14 @@ impl INode3D for Spiel {
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
             neues_jahr: false,
             gruppe: None,
+            fuehrung: Default::default(),
             maus: Vector2::new(-1., -1.),
             zuletzt: Vector2::ZERO,
             blasen: vec![],
             schild: vec![],
             unter: None,
             ueber: None,
+            ueber_wem: None,
             gedrueckt: None,
             dreh: None,
             linie: vec![],

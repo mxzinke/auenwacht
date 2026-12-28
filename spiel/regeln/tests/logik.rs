@@ -113,7 +113,7 @@ fn rodungsholz_bleibt_auf_dem_bauplatz() {
 #[test]
 fn wer_gehen_kann_geht_vorher() {
     let mut w = Welt::neu(7);
-    let (mut krank, mut koffer, mut weg, mut tot) = (None, vec![], 0, None);
+    let (mut krank, mut packt, mut koffer, mut weg, mut tot) = (None, None, vec![], 0, None);
     let mut gelesen = w.gemeldet;
     while w.tag() < 9 {
         w.schritt();
@@ -126,8 +126,11 @@ fn wer_gehen_kann_geht_vorher() {
         for m in w.meldungen.iter().rev().take((w.gemeldet - gelesen) as usize) {
             let tag = (m.zeit / TAG as f64) as u32;
             match m.was {
-                Was::Krank(_) => _ = krank.get_or_insert(tag),
-                Was::Koffer(_) => koffer.push(tag),
+                Was::Krank(_) => _ = krank.get_or_insert(m.zeit),
+                Was::Koffer(_) => {
+                    packt.get_or_insert(m.zeit);
+                    koffer.push(tag)
+                }
                 Was::Wegzug(_) => weg += 1,
                 Was::Tot(..) => _ = tot.get_or_insert(tag),
                 _ => {}
@@ -136,7 +139,7 @@ fn wer_gehen_kann_geht_vorher() {
         gelesen = w.gemeldet;
     }
     println!("krank {krank:?}, Koffer {koffer:?}, weg {weg}, tot {tot:?}, übrig {}", w.dorf().filter(|m| m.tot.is_none()).count());
-    assert!(krank.unwrap() < koffer[0]);
+    assert!(krank.unwrap() < packt.unwrap(), "krank {krank:?}, gepackt {packt:?}");
     assert!(weg >= 2 && koffer.iter().filter(|t| **t == koffer[0]).count() >= 2, "nur {weg} gingen, Koffer {koffer:?}");
     // A full day between the suitcase and the first grave, and the end stays possible.
     assert!(tot.is_some_and(|t| t >= koffer[0] + 2), "tot {tot:?}");
@@ -328,7 +331,8 @@ fn neue_familien_kommen_mit_dem_markt() {
 fn neben_vollem_holzlager_friert_niemand() {
     let mut w = Welt::neu(3);
     w.ohne_vorfaelle = true;
-    w.zeit = (12. + 7. / 24.) * TAG as f64;
+    let winter = kalender::im_jahre(0, kalender::WINTER) as f64;
+    w.zeit = (winter + 7. / 24.) * TAG as f64;
     let haus = w.stelle_hin(Art::Wohnhaus, [-22., 12.], 0.);
     let h = w.haushalte[0].id;
     w.haushalte[0].haus = Some(haus);
@@ -343,13 +347,13 @@ fn neben_vollem_holzlager_friert_niemand() {
         w.buch.rein[x as usize] += n as i64;
     }
     let ofen = |w: &Welt| w.haushalt(h).unwrap().glut + w.bau(haus).unwrap().lager.waerme() as f32;
-    while w.zeit < (12. + 8.5 / 24.) * TAG as f64 {
+    while w.zeit < (winter + 8.5 / 24.) * TAG as f64 {
         w.schritt();
     }
     let da = std::mem::take(&mut w.bau_mut(haus).unwrap().lager[Ware::Brennholz]);
     w.buch.raus[Ware::Brennholz as usize] += da as i64;
     w.haushalte[0].glut = 0.;
-    while w.zeit < (12. + 14. / 24.) * TAG as f64 && ofen(&w) == 0. {
+    while w.zeit < (winter + 14. / 24.) * TAG as f64 && ofen(&w) == 0. {
         w.schritt();
     }
     assert!(ofen(&w) > 0., "um {:.1} Uhr noch kein Holz im Haus, im Dorf {}", w.stunde(), w.bestand(Ware::Brennholz));
@@ -368,7 +372,7 @@ fn kalender_und_sonne_gehen_gleich() {
             ganz += echt;
             nacht += if w.nacht() { echt } else { 0. };
         }
-        assert_eq!((w.tag(), w.jahreszeit(), w.jahr()), (tag, tag / 4 % 4, tag / 16));
+        assert_eq!((w.tag(), w.jahreszeit(), w.jahr()), (tag, kalender::jahreszeit(tag), kalender::jahr(tag)));
         assert!((ganz - 18.).abs() < 0.05 && (nacht - 2.).abs() < 0.05, "Tag {tag}: {nacht} von {ganz} Minuten Nacht");
     }
 }

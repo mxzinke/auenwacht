@@ -1,9 +1,9 @@
 //! Six years with somebody who does what Wendelin says: people, coins and rank at the end of every year.
 //! ZAHL valleys from VON on, TAGE days. A measurement, so it only runs when asked for.
 use crate::folgsam;
+use regeln::kalender::{JAHR, im_jahr};
 use regeln::{Befehl, TAG, Welt, welt::Was, wunsch::Rang};
 
-const JAHR: u32 = 16;
 #[derive(Clone, Copy)]
 struct Stand {
     leute: usize,
@@ -45,7 +45,7 @@ fn spiele(saat: u64, tage: u32) -> Vec<Stand> {
             abend += 1;
             s.voll = s.voll.max(w.taler);
             s.klamm += (w.taler < 10) as u32;
-            if abend % JAHR == 0 {
+            if im_jahr(abend) == 0 {
                 (s.leute, s.taler, s.rang) = (w.einwohner(), w.taler, w.rang);
                 v.push(s);
                 s = Stand { voll: 0, klamm: 0, tot: 0, weg: 0, hunger: false, ..s };
@@ -59,7 +59,7 @@ fn spiele(saat: u64, tage: u32) -> Vec<Stand> {
 #[ignore = "a measurement, not a test"]
 fn sechs_jahre_mit_dem_vogt() {
     let zahl = |n: &str, d: u64| std::env::var(n).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-    let (n, von, tage) = (zahl("ZAHL", 24), zahl("VON", 0), zahl("TAGE", 96) as u32);
+    let (n, von, tage) = (zahl("ZAHL", 24), zahl("VON", 0), zahl("TAGE", 6 * JAHR as u64) as u32);
     let naechste = std::sync::atomic::AtomicU64::new(von);
     let mut alle: Vec<(u64, Vec<Stand>)> = std::thread::scope(|s| {
         let h: Vec<_> = (0..zahl("FADEN", 14))

@@ -1,13 +1,14 @@
 //! When it rains, and how long the ground stays wet. It follows from the seed of the village and the clock, so nothing of it is saved:
 //! the same village has the same weather, another one has its own, and nobody can tell from yesterday what comes tomorrow.
-use crate::{JAHRESZEIT, TAG};
+use crate::{TAG, kalender};
 
 fn stufe(a: f32, b: f32, x: f32) -> f32 {
     let t = ((x - a) / (b - a)).clamp(0., 1.);
     t * t * (3. - 2. * t)
 }
 /// Hours of a year.
-const JAHR: f64 = JAHRESZEIT as f64 * 4. * 24.;
+#[cfg(test)]
+const JAHR: f64 = kalender::JAHR as f64 * 24.;
 /// Once in so many hours a front has its chance to come.
 const FACH: f64 = 9.;
 /// None reaches further than this from its middle.
@@ -27,7 +28,7 @@ fn stunden(zeit: f64) -> f64 {
     zeit / TAG as f64 * 24.
 }
 fn gang(stunde: f64) -> f32 {
-    (stunde / JAHR).rem_euclid(1.) as f32
+    kalender::gang(stunde / 24. * TAG as f64)
 }
 /// One front: the hour of its middle, how long and how hard it comes down, and whether there is lightning in it.
 #[derive(Clone, Copy)]
@@ -134,22 +135,24 @@ impl Himmel {
     /// Clear nights count more than snow clouds and noon. Like the mud it follows from clock and seed alone.
     /// In a hard winter it freezes `hart` times as fast.
     pub fn eis(self, zeit: f64, hart: f32) -> Eis {
-        let jahr = JAHRESZEIT as f64 * 4. * 24.;
+        let jahr = kalender::JAHR as f64 * 24.;
         let jetzt = zeit / TAG as f64 * 24.;
-        let h = jetzt.rem_euclid(jahr);
+        let h = kalender::gang_genau(zeit) * jahr;
+        // By how much an hour of it counts: the longer the winter is lived through, the less.
+        let je = 384. / jahr as f32;
         let ab = 0.742 * jahr;
         let seit = if h >= ab {
             h - ab
-        } else if h < 40. * hart as f64 && jetzt >= jahr {
+        } else if h < 40. / je as f64 * hart as f64 && kalender::jahr((zeit / TAG as f64) as u32) > 0 {
             h + jahr - ab
         } else {
             return Eis::default();
         };
         let (mut frost, mut weg) = (0f32, 0f32);
         for i in 0..seit.ceil() as u32 {
-            let teil = (seit - i as f64).min(1.) as f32;
+            let teil = (seit - i as f64).min(1.) as f32 * je;
             let t = jetzt - seit + i as f64 + 0.5;
-            let j = (t / jahr).fract() as f32;
+            let j = ((ab + i as f64 + 0.5) / jahr).fract() as f32;
             let kalt = winter(j);
             let mittag = ((t % 24. - 14.) as f32 * std::f32::consts::TAU / 24.).cos();
             frost += hart * teil * kalt * (1. - 0.3 * mittag) * (1. - 0.4 * self.front(t));
@@ -188,7 +191,7 @@ mod tests {
             for j in 0..4 {
                 let (mut zahl, mut an) = (0, false);
                 for i in 0..JAHR as usize * 4 {
-                    let zeit = (j as f64 * JAHR + i as f64 / 4.) * TAG as f64 / 24.;
+                    let zeit = (kalender::im_jahre(j as u32 + 1, 0) as f64 * 24. + i as f64 / 4.) * TAG as f64 / 24.;
                     let g = Himmel(s).gewitter(zeit);
                     assert!(g == 0. || Himmel(s).schuettet(zeit) || g < 0.36);
                     let teil = i as f32 / (JAHR as f32 * 4.);
@@ -196,12 +199,12 @@ mod tests {
                     zahl += (g > 0.5 && !an) as u32;
                     an = g > 0.5;
                 }
-                assert!(zahl <= 9, "Dorf {s}, Jahr {j}: {zahl}");
+                assert!(zahl <= 13, "Dorf {s}, Jahr {j}: {zahl}");
                 (ganz, leer) = (ganz + zahl, leer + (zahl == 0) as u32);
             }
         }
         let n = DOERFER.end as u32 * 4;
-        assert!((2 * n..5 * n).contains(&ganz) && leer * 8 <= n, "{ganz} Gewitter in {n} Jahren, {leer} ohne eins");
+        assert!((3 * n..15 * n / 2).contains(&ganz) && leer * 8 <= n, "{ganz} Gewitter in {n} Jahren, {leer} ohne eins");
     }
     /// Another village has other weather, the same one always its own, and the next year is not like this one.
     #[test]
@@ -242,14 +245,14 @@ mod tests {
         for s in DOERFER {
             let v = faellt(s, 6);
             assert!(!v[..48].contains(&true), "Dorf {s} beginnt im Regen");
-            v.iter().enumerate().filter(|x| *x.1).for_each(|(i, _)| nass[i / (JAHRESZEIT as usize * 24 * 4) % 4] += 0.25 / (6. * DOERFER.end as f32));
+            v.iter().enumerate().filter(|x| *x.1).for_each(|(i, _)| nass[kalender::jahreszeit(i as u32 / 96) as usize] += 0.25 / (6. * DOERFER.end as f32));
         }
         assert!(nass[1] < nass[0] && nass[1] * 1.4 < nass[2] && nass[1] > 4., "{nass:?}");
     }
     #[test]
     fn nebel_liegt_vor_allem_im_herbst() {
         let dicht = |von: usize| DOERFER.flat_map(|s| (von..von + 4).map(move |t| Himmel(s).nebel(t as f64 * 24. + 6.))).filter(|n| *n > 0.5).count();
-        let (sommer, herbst) = (dicht(4), dicht(8));
+        let (sommer, herbst) = (dicht(kalender::im_jahre(1, kalender::JAHRESZEIT) as usize), dicht(kalender::im_jahre(1, kalender::HERBST) as usize));
         assert!(herbst > 2 * sommer && herbst < 90, "{sommer} {herbst} von 96");
     }
 }

@@ -61,6 +61,8 @@ impl Luft {
         }
         let mut ufer = Vec::new();
         let mut tal = Vec::new();
+        let tuempel = crate::strich::Tuempel::neu(&welt.land);
+        let mut moor = Vec::new();
         let gegend = crate::karte::Gegend::von(&welt.land);
         let n = gegend.n;
         for i in 0..n * n {
@@ -71,22 +73,30 @@ impl Luft {
             }
             if h < 0.35 && !welt.land.fels[i] {
                 tal.push(Vector3::new(x, h.max(0.), z));
+            } else if tuempel.bei([x, z]) > 0.3 {
+                moor.push(Vector3::new(x, h, z));
             }
         }
         // As many as there have always been in a valley, and more in a wider land.
         let mal = (n * n).div_ceil(256 * 256);
-        let mut schwarm = |art, n, liste: &[Vector3]| {
+        let mut schwarm = |art, n, liste: &[Vector3], moor: &[Vector3]| {
             let n = if liste.is_empty() { 0 } else { n * mal };
-            let mut s = teilchen(eltern, art, n);
+            let mehr = (moor.len() / 6).min(n);
+            let mut s = teilchen(eltern, art, n + mehr);
             for i in 0..n {
                 let p = liste[z.unter(liste.len())] + Vector3::UP * z.zwischen(0.35, 1.3);
                 s.set_instance_transform(i as i32, Transform3D::new(Basis::IDENTITY, p));
             }
+            // Over the pools it lies flat, however high the moor is. The shader knows it by its size.
+            for i in 0..mehr {
+                let p = moor[z.unter(moor.len())] + Vector3::UP * z.zwischen(0.05, 0.5);
+                s.set_instance_transform((n + i) as i32, Transform3D::new(Basis::from_scale(Vector3::splat(2.)), p));
+            }
             s
         };
-        let funken = schwarm(5, 190, &ufer);
-        let libellen = schwarm(6, 42, &ufer);
-        let schwaden = schwarm(7, 260, &tal);
+        let funken = schwarm(5, 190, &ufer, &[]);
+        let libellen = schwarm(6, 42, &ufer, &[]);
+        let schwaden = schwarm(7, 260, &tal, &moor);
         Self {
             pollen,
             funken,

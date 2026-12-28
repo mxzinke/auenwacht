@@ -110,6 +110,13 @@ impl Welt {
                 _ => {
                     (m.eimer, m.guss) = (false, false);
                     let mut p = self.plane(m);
+                    for _ in 0..2 {
+                        if !self.gibt_weiter(m, &mut p) {
+                            break;
+                        }
+                        p = self.plane(m);
+                    }
+                    self.beiladung(m, &mut p);
                     self.zufahrt(m, &mut p);
                     self.hinunter(m, &mut p);
                     p

@@ -123,8 +123,8 @@ impl Meilen {
             }
         }
         let (tag, h) = (w.tag() as usize, w.haushalte.len().max(1) as f32);
-        let jahr = tag / 16;
-        if jahr < 2 && tag % 16 >= 12 {
+        let jahr = kalender::jahr(w.tag()) as usize;
+        if jahr < 2 && w.jahreszeit() == 3 {
             let (essen, holz) = (Ware::ESSEN.iter().map(|&x| w.bestand(x)).sum::<u32>(), w.bestand(Ware::Brennholz));
             let e = &mut self.winter[jahr];
             if e.tief[0] == 99. {

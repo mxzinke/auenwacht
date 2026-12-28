@@ -127,6 +127,8 @@ pub struct Hoefe {
     alle: HashMap<u32, Hof>,
     pub wagen: crate::karren::Wagen,
     stand: (usize, usize, u32),
+    /// Seconds until the paved fields are counted again: in a wide land there are a million to ask.
+    zaehlt: f32,
 }
 fn zier(z: Zeug) -> Zier {
     match z {
@@ -196,6 +198,7 @@ impl Hoefe {
             takt: 0.,
             alle: HashMap::new(),
             stand: (0, 0, 0),
+            zaehlt: 0.,
         }
     }
     fn stueck(&mut self, z: Zier, saat: u64) -> Arc<zimmerei::Bau> {
@@ -217,7 +220,12 @@ impl Hoefe {
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, tempo: f32, dt: f32) {
         let fertig = welt.bauten.iter().filter(|b| b.fertig()).count();
         let um = Umstand::neu(welt);
-        let stand = (welt.bauten.len(), fertig, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
+        self.zaehlt -= dt;
+        let mut belegt = self.stand.2;
+        if self.zaehlt <= 0. || self.alle.is_empty() {
+            (self.zaehlt, belegt) = (0.7, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
+        }
+        let stand = (welt.bauten.len(), fertig, belegt);
         if stand != self.stand {
             self.stand = stand;
             if self.alle.is_empty() {
