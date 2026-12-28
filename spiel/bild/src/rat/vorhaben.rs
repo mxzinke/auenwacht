@@ -179,7 +179,7 @@ pub(super) fn kirche(welt: &Welt) -> Option<Rat> {
             warum: hausbild(Art::Stadtkirche),
             was: if reich { ("knopf", "frage".into()) } else { ("ware", "taler".into()) },
             art: None,
-            tu: if reich { tu } else { Wunsch::Blatt(Some(Blatt::Markt)) },
+            tu: if reich { tu } else { Wunsch::Blatt(Some(Blatt::Truhe)) },
             eilt: false,
         });
     }

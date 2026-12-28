@@ -200,7 +200,8 @@ impl Tafel {
             let still = welt.bauten.iter().filter(|b| b.fertig() && !b.art.reihe() && welt.lage(b.id) == Lage::Fehlt(x)).count() as u32;
             ((welt.am_bau_fehlt(x) as u32).saturating_sub(welt.gezaehlt(x)[0]), still)
         });
-        let (markt, fragt) = (!welt.haendler.is_empty(), !welt.anlaesse().is_empty());
+        let markt = !welt.haendler.is_empty();
+        let [schuld, fragt] = [true, false].map(|x| welt.anlaesse().iter().any(|a| super::markt::um_schuld(a) == x));
         // What hands and guards lack shows here before it hurts.
         let stumpf = if welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 { welt.werkzeugnot() as u16 } else { 0 };
         let ohne: u16 = welt.bauten.iter().filter(|b| b.art == Art::Wachturm).map(|b| welt.unbewaffnet(b)).sum();
@@ -214,7 +215,7 @@ impl Tafel {
             zahlen.iter().for_each(|z| z.1.hash(h));
             (sold, welt.zahltag_in(), welt.rang as u8).hash(h);
             zahlen.iter().map(|z| Fach::Ware(z.0)).chain([Fach::Essen]).for_each(|f| (welt.richtung(f), welt.reicht_tage(f)).hash(h));
-            (essen, reicht, frost, welt.taler, (markt, fragt), s.blatt == Some(Blatt::Regal), not, fehlt, welt.tag()).hash(h);
+            (essen, reicht, frost, welt.taler, (markt, fragt, schuld), [Blatt::Regal, Blatt::Markt].map(|b| s.blatt == Some(b)), not, fehlt, welt.tag()).hash(h);
         });
         let w = self.werk.clone();
         self.vorrat.setze(st, || {
@@ -293,8 +294,13 @@ impl Tafel {
             } else {
                 "Klick hier für Steuer, Einnahmen und Ausgaben.".into()
             }));
-            w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Markt)));
+            w.klickt(&mut t, Wunsch::Blatt(Some(Blatt::Truhe)));
             z.add_child(&t);
+            if schuld {
+                let mut b = w.knopf(bild("knopf", "truhe"), taste, true, "Eine Familie kann ihre Steuer nicht zahlen", Wunsch::Blatt(Some(Blatt::Truhe)));
+                leuchte(&mut b);
+                z.add_child(&b);
+            }
             for (x, n, kommt) in not.into_iter().filter(|x| x.1 > 0) {
                 let wer = match (x, n) {
                     (Ware::Waffen, 1) => "Eine Wache hat keinen Spieß".to_string(),
@@ -323,14 +329,17 @@ impl Tafel {
                 z.add_child(&b);
             }
             z.add_child(&w.knopf(bild("bau", "lager"), taste, s.blatt == Some(Blatt::Regal), "Alle Vorräte", Wunsch::Blatt(Some(Blatt::Regal))));
-            if markt || fragt {
-                let wort = if fragt { "Auf dem Markt wartet eine Entscheidung auf dich" } else { "Heute ist ein Händler da" };
-                let mut b = w.knopf(bild("knopf", "markt"), taste, true, wort, Wunsch::Blatt(Some(Blatt::Markt)));
-                if fragt {
-                    leuchte(&mut b);
-                }
-                z.add_child(&b);
+            // Always in the same place. It is lit while somebody is there, and calls when there is something to decide.
+            let wort = match (fragt, markt) {
+                (true, _) => "Markt\nHier wartet eine Entscheidung auf dich.",
+                (_, true) => "Markt\nHeute ist ein Händler da.",
+                _ => "Markt",
+            };
+            let mut b = w.knopf(bild("knopf", "markt"), taste, markt || fragt || s.blatt == Some(Blatt::Markt), wort, Wunsch::Blatt(Some(Blatt::Markt)));
+            if fragt {
+                leuchte(&mut b);
             }
+            z.add_child(&b);
             r.add_child(&z);
             Some(r.upcast())
         });

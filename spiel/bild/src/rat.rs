@@ -518,7 +518,7 @@ mod proben {
     #[test]
     fn bei_leerer_truhe_denkt_er_an_die_steuer() {
         let mut w = Welt::neu(3);
-        assert!(matches!(geld(&w).unwrap().tu, Wunsch::Blatt(Some(Blatt::Markt))));
+        assert!(matches!(geld(&w).unwrap().tu, Wunsch::Blatt(Some(Blatt::Truhe))));
         w.bauten[0].lager[Ware::Bretter] += 60;
         w.steuer.gesperrt[Ware::Bretter as usize] = true;
         assert!(matches!(geld(&w).unwrap().tu, Wunsch::Tu(Befehl::Sperre(Ware::Bretter, false))));

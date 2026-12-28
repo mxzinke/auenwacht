@@ -111,6 +111,8 @@ pub enum Blatt {
     Regal,
     Karte,
     Markt,
+    /// The tax, and where the money comes from and goes.
+    Truhe,
     Leute,
     Menue,
     Laden,
@@ -141,7 +143,8 @@ impl Blatt {
         Some(match name {
             "regal" => Blatt::Regal,
             "karte" => Blatt::Karte,
-            "markt" | "beutel" => Blatt::Markt,
+            "markt" => Blatt::Markt,
+            "truhe" | "beutel" => Blatt::Truhe,
             "leute" => Blatt::Leute,
             "winter" => Blatt::Winter,
             "jahr" => Blatt::Jahr,
@@ -1085,7 +1088,7 @@ impl Tafel {
                     *nachzug = Some(n);
                     k.upcast()
                 }
-                Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
+                Blatt::Regal | Blatt::Leute | Blatt::Markt | Blatt::Truhe => return None,
                 Blatt::Winter => w.winterblatt(welt).upcast(),
                 Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
@@ -1117,7 +1120,8 @@ impl Werk {
     fn blattkopf(&self, blatt: Blatt, geborgen: bool) -> (Gd<PanelContainer>, Option<Gd<Label>>) {
         let titel = match blatt {
             Blatt::Regal => "Vorräte",
-            Blatt::Markt => "Markt und Truhe",
+            Blatt::Markt => "Markt",
+            Blatt::Truhe => "Steuern und Truhe",
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
             Blatt::Winter => "Winter",
@@ -1135,7 +1139,7 @@ impl Werk {
             Blatt::Ende => "Gut aufgehoben",
             Blatt::Jahr => "Das alte Jahr",
         };
-        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
+        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Truhe | Blatt::Karte | Blatt::Regal), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
     }
     /// The blue board on top of every panel: the name in the middle, at the right the purse where one pays, and the way out.
     fn kopfbrett(&self, titel: &str, beutel: bool, zu: Option<Wunsch>) -> (Gd<PanelContainer>, Option<Gd<Label>>) {

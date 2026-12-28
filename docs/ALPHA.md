@@ -14,7 +14,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, abends
 - [ ] **Alles hängt logisch zusammen.** Beliebtheit wirkt schon auf Steuern, Freiwillige, Arbeit, Zuzug und Wegzug. Es fehlen Streits und Vergehen mit Folgen, vom geklauten Käse bis zur Bande, dazu Erlasse und die Wahl zwischen streng und gütig.
 - [ ] **Truppen lassen sich gut führen.** Auswahl, Linie, Haltung, Aufstellung und Rückzug gehen, alles ohne Tastatur. Es fehlen Mauern besetzen, Patrouille und Handgeld oder Zwang. *In Arbeit*
 - [ ] **Die ersten drei Minuten fesseln.** Bauen, entscheiden, handeln, ein Nachbar: Alles kommt einmal vor. Alle Gebäude sind von Anfang an zu sehen und kommen mit der Einwohnerzahl dazu.
-- [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
+- [ ] **Steuerbeutel auf der Straße angesehen.** Die Blätter „Markt“ und „Steuern und Truhe“ sind geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Die Leute reden dezent altdeutsch.** Alle gesprochenen Sätze sind umgeschrieben, die zweite Tabelle liegt beim Auftraggeber.
 - [ ] **Stimmen, sobald das Spiel steht.** Vorher wird nur an Musik und Geräuschen gearbeitet. Danach nehmen wir mit ElevenLabs neu auf, gern auch mit anderen Stimmen.

@@ -1,5 +1,5 @@
-//! The market: the three things the lord has a say in, where the thalers come from and where they go, what there is to decide,
-//! and who stands there with what. It runs by itself.
+//! Two sheets that both fill the chest. The chest: the tax, what stays in it, where the thalers come from and where they go.
+//! The market: who stands there with what, what there is to decide, and what we sell. It runs by itself.
 use super::*;
 use regeln::anlass::{Anlass, Folge, Geschaeft};
 use regeln::dank::Zug;
@@ -14,6 +14,10 @@ pub(super) fn verkaeuflich(welt: &Welt) -> Vec<Ware> {
     let gaeste = [Gast::Kraemer, Gast::Salzfuhrmann, Gast::Tuchhaendlerin, Gast::Kornhaendler];
     let will = |w: &Ware| gaeste.iter().any(|g| g.will().contains(w));
     Ware::ALLE.into_iter().filter(will).filter(|&w| welt.bestand(w) > 0 || welt.steuer.gesperrt[w as usize]).collect()
+}
+/// A family that cannot pay its tax: that is about the chest, not about the market.
+pub(super) fn um_schuld(a: &Anlass) -> bool {
+    matches!(a.was, Geschaeft::Schuld { .. })
 }
 /// The next step of the reserve: tens while it is small.
 fn stufe(n: i32, hinauf: bool) -> i32 {
@@ -189,9 +193,13 @@ impl Werk {
         let mut k = HFlowContainer::new_alloc();
         k.add_theme_constant_override("h_separation", 10);
         k.add_theme_constant_override("v_separation", 8);
-        k.set_custom_minimum_size(Vector2::new(HALB, 0.));
+        k.set_custom_minimum_size(Vector2::new(BLATTBREITE - ROLLBALKEN, 0.));
         k.set_mouse_filter(MouseFilter::IGNORE);
-        for w in verkaeuflich(welt) {
+        let waren = verkaeuflich(welt);
+        if waren.is_empty() {
+            k.add_child(&self.text("Noch haben wir nichts zu verkaufen.", 18, false));
+        }
+        for w in waren {
             let zu = welt.steuer.gesperrt[w as usize];
             let frei = welt.kerbe_gilt(w).map_or(0, |k| welt.bestand(w).saturating_sub(k));
             let mut z = self.zeile(4);

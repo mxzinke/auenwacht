@@ -381,7 +381,6 @@ impl Tafel {
                     "Zeigt, was der Boden hergibt. Gold ist guter Acker, Grün ist Wald, Violett Stein, Rot Eisen, Schwarz Kohle.",
                     Wunsch::Bodenschau,
                 ));
-                sp.add_child(&w.knopf(bild("knopf", "markt"), 38., s.blatt == Some(Blatt::Markt), "Markt", Wunsch::Blatt(Some(Blatt::Markt))));
                 sp.add_child(&w.knopf(bild("knopf", "leute"), 38., s.blatt == Some(Blatt::Leute), "Leute", Wunsch::Blatt(Some(Blatt::Leute))));
             }
             sp.add_child(&w.knopf(

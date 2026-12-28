@@ -30,7 +30,7 @@ pub(super) fn geld(welt: &Welt) -> Option<Rat> {
             "Vielleicht sollten die Leute ein wenig mehr Steuer geben, unsere Truhe ist bald leer.",
         ],
     );
-    Some(Rat { text: text.into(), warum: ("ware", "taler".into()), was: ("grund", "steuer".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Markt)), eilt: false })
+    Some(Rat { text: text.into(), warum: ("ware", "taler".into()), was: ("grund", "steuer".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Truhe)), eilt: false })
 }
 /// Up to this rate he thinks people can bear a little more.
 const MUTET_ZU: u8 = 15;
@@ -191,7 +191,7 @@ fn unmut(welt: &Welt) -> Option<Rat> {
     let bau = match grund {
         Steuer => {
             r.was = ("grund", "steuer".into());
-            r.tu = Wunsch::Blatt(Some(Blatt::Markt));
+            r.tu = Wunsch::Blatt(Some(Blatt::Truhe));
             None
         }
         Matsch => Some(Art::Weg),
@@ -666,7 +666,7 @@ fn zum_rang(welt: &Welt) -> Rat {
                                 "Wollen wir {den} bauen, um den Rang „{r}“ zu erreichen? Das kostet uns {preis} Taler.",
                             ],
                         );
-                        (vorhaben_text(&text, a, r.name()), rang(r), hausbild(a), Some(a), if welt.taler >= a.taler() { baue(a) } else { Wunsch::Blatt(Some(Blatt::Markt)) })
+                        (vorhaben_text(&text, a, r.name()), rang(r), hausbild(a), Some(a), if welt.taler >= a.taler() { baue(a) } else { Wunsch::Blatt(Some(Blatt::Truhe)) })
                     }
                     _ => (
                         heute(
@@ -929,7 +929,7 @@ fn unmut_nennt_den_grund_und_eilt_erst_beim_packen() {
     assert!(unmut(&welt).is_none());
     welt.haushalte.iter_mut().for_each(|h| h.laune = -0.3);
     let r = unmut(&welt).unwrap();
-    assert!(!r.eilt && r.text.contains("Steuer") && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Markt))));
+    assert!(!r.eilt && r.text.contains("Steuer") && matches!(r.tu, Wunsch::Blatt(Some(Blatt::Truhe))));
     let h = &mut welt.haushalte[0];
     h.haus = Some(42);
     h.koffer = true;

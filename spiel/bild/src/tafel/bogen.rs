@@ -114,6 +114,7 @@ impl Werk {
             }
         } else {
             let (gruppe, mut zellen) = self.warengruppe("bringt");
+            zellen.add_theme_constant_override("separation", 14);
             for (w, n) in regeln::nachbarfuhre::LADUNG {
                 if let Some(preis) = welt.fuhrpreis(w) {
                     zellen.add_child(&self.fuhrzelle(welt, w, n, preis));
@@ -224,16 +225,41 @@ fn markt(w: &Werk, welt: &Welt, ort: &mut Gd<VBoxContainer>, staende: &mut Vec<S
         }
     }
 }
-/// The upper half of the market sheet: the levers, the money, and what there is to decide.
+/// What there is to decide: about a family's tax at the chest, everything else at the market.
+struct Anlaesse {
+    schuld: bool,
+    liste: Liste,
+}
+impl Anlaesse {
+    fn neu(w: &Werk, schuld: bool, ort: &mut Gd<VBoxContainer>) -> Self {
+        let g = w.raster(2, 12);
+        ort.add_child(&g);
+        Self { schuld, liste: Liste::neu(g.upcast()) }
+    }
+    fn richte(&mut self, w: &Werk, welt: &Welt, noch: &mut i32) {
+        let alle: Vec<_> = welt.anlaesse().into_iter().filter(|a| super::markt::um_schuld(a) == self.schuld).collect();
+        self.liste.ort.set_visible(!alle.is_empty());
+        // Written anew once in a while: the time that is left runs out.
+        let soll: Vec<_> = alle
+            .iter()
+            .map(|a| {
+                let rest = ((a.bis - welt.zeit) / (a.bis - a.seit).max(1.) * 20.) as i32;
+                let geht: Vec<bool> = welt.anlass_wege(a).iter().map(|x| x.geht).collect();
+                (a.id as u64, stempel(|h| (rest, geht).hash(h)))
+            })
+            .collect();
+        self.liste.richte(&soll, noch, |id| w.anlass(welt, alle.iter().find(|a| a.id as u64 == id).unwrap()).upcast());
+    }
+}
+/// The sheet of the chest: the tax and what stays, and beside it where the money came from and where it goes.
 struct Hebel {
     /// The hand is on the slider: nobody takes it away from under it.
     zieht: Rc<std::cell::Cell<bool>>,
     steuer: Liste,
     ruecklage: Liste,
-    sperren: Liste,
-    /// What there is to decide, yesterday's money, who is out for more, and the next pay day. Without any of it the levers have the sheet for themselves.
+    /// Yesterday's money and the next pay day. Without any of it the levers have the sheet for themselves.
     rechts: Gd<VBoxContainer>,
-    anlaesse: Liste,
+    anlaesse: Anlaesse,
     gestern: Liste,
     einsammler: Liste,
     zahltag: Liste,
@@ -241,28 +267,25 @@ struct Hebel {
 impl Hebel {
     fn neu(w: &Werk, ort: &mut Gd<VBoxContainer>) -> Self {
         let liste = || Liste::neu(w.stapel(0).upcast());
-        let [steuer, ruecklage, sperren, gestern, einsammler, zahltag] = [0; 6].map(|_| liste());
-        let anlaesse = Liste::neu(w.stapel(8).upcast());
+        let [steuer, ruecklage, gestern, einsammler, zahltag] = [0; 5].map(|_| liste());
+        let anlaesse = Anlaesse::neu(w, true, ort);
         let mut links = w.stapel(16);
         links.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
         links.set_h_size_flags(SizeFlags::EXPAND_FILL);
         links.add_child(&steuer.ort);
+        links.add_child(&einsammler.ort);
         links.add_child(&ruecklage.ort);
-        let mut waren = w.stapel(4);
-        waren.add_child(&w.text("Verkauft wird, was übrig ist", 18, false));
-        waren.add_child(&sperren.ort);
-        links.add_child(&waren);
         let mut z = w.zeile(28);
         z.add_child(&links);
         let mut rechts = w.stapel(12);
         rechts.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
         rechts.set_custom_minimum_size(Vector2::new(super::markt::HALB, 0.));
-        for l in [&anlaesse, &gestern, &einsammler, &zahltag] {
+        for l in [&gestern, &zahltag] {
             rechts.add_child(&l.ort);
         }
         z.add_child(&rechts);
         ort.add_child(&z);
-        Self { zieht: Default::default(), steuer, ruecklage, sperren, rechts, anlaesse, gestern, einsammler, zahltag }
+        Self { zieht: Default::default(), steuer, ruecklage, rechts, anlaesse, gestern, einsammler, zahltag }
     }
     fn richte(&mut self, w: &Werk, welt: &Welt, noch: &mut i32) {
         let s = &welt.steuer;
@@ -284,8 +307,6 @@ impl Hebel {
         }
         let st = stempel(|h| (s.ruecklage, welt.taler.min(s.ruecklage), welt.taler < s.ruecklage).hash(h));
         self.ruecklage.richte(&[(0, st)], noch, |_| w.ruecklage(welt).upcast());
-        let st = stempel(|h| verkaeuflich(welt).iter().for_each(|&x| (x as u8, welt.kerbe_gilt(x), welt.bestand(x), s.gesperrt[x as usize]).hash(h)));
-        self.sperren.richte(&[(0, st)], noch, |_| w.sperren(welt).upcast());
         let eins = |da: bool, st: u64| if da { vec![(0, st)] } else { vec![] };
         let gestern = welt.kasse_gestern();
         let soll = eins(gestern.is_some(), stempel(|h| gestern.hash(h)));
@@ -295,23 +316,11 @@ impl Hebel {
         self.einsammler.richte(&soll, noch, |_| w.einsammler(welt).upcast());
         let soll = eins(welt.zahlt_sold(), stempel(|h| (welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.sold_fehlt()).hash(h)));
         self.zahltag.richte(&soll, noch, |_| w.zahltag(welt).upcast());
-        // Written anew once in a while: the time that is left runs out.
-        let alle = welt.anlaesse();
-        for (l, da) in
-            [(&mut self.anlaesse, !alle.is_empty()), (&mut self.gestern, gestern.is_some()), (&mut self.einsammler, !s.sammler.is_empty()), (&mut self.zahltag, welt.zahlt_sold())]
-        {
+        for (l, da) in [(&mut self.gestern, gestern.is_some()), (&mut self.einsammler, !s.sammler.is_empty()), (&mut self.zahltag, welt.zahlt_sold())] {
             l.ort.set_visible(da);
         }
-        self.rechts.set_visible(!alle.is_empty() || gestern.is_some() || !s.sammler.is_empty() || welt.zahlt_sold());
-        let soll: Vec<_> = alle
-            .iter()
-            .map(|a| {
-                let rest = ((a.bis - welt.zeit) / (a.bis - a.seit).max(1.) * 20.) as i32;
-                let geht: Vec<bool> = welt.anlass_wege(a).iter().map(|x| x.geht).collect();
-                (a.id as u64, stempel(|h| (rest, geht).hash(h)))
-            })
-            .collect();
-        self.anlaesse.richte(&soll, noch, |id| w.anlass(welt, alle.iter().find(|a| a.id as u64 == id).unwrap()).upcast());
+        self.rechts.set_visible(gestern.is_some() || welt.zahlt_sold());
+        self.anlaesse.richte(w, welt, noch);
     }
 }
 /// The same scroll as the occupations. The two ways in choose which households come first.
@@ -416,7 +425,8 @@ impl Familien {
     }
 }
 enum Inhalt {
-    Markt { taler: Gd<Label>, hebel: Box<Hebel>, ort: Gd<VBoxContainer>, staende: Vec<Stand>, fuhre: Liste },
+    Truhe { taler: Gd<Label>, hebel: Box<Hebel> },
+    Markt { taler: Gd<Label>, anlaesse: Anlaesse, sperren: Liste, ort: Gd<VBoxContainer>, staende: Vec<Stand>, fuhre: Liste },
     Leute { familien: Box<Familien>, zuzug: Liste, krank: Gruppe, frei: Gruppe, sinn: Liste, betriebe: Liste, kinder: Gruppe },
     Regal { taler: Gd<Label>, waren: Liste },
 }
@@ -459,13 +469,22 @@ impl Bogen {
             (innen, Inhalt::Leute { familien, zuzug: Liste::neu(zuzug.upcast()), krank, frei, sinn: Liste::neu(sinn.upcast()), betriebe: Liste::neu(g.upcast()), kinder })
         } else if blatt == Blatt::Markt {
             let mut ganz = w.stapel(18);
-            let hebel = Box::new(Hebel::neu(w, &mut ganz));
+            let anlaesse = Anlaesse::neu(w, false, &mut ganz);
             let mut s = w.stapel(6);
             ganz.add_child(&s);
             let mut fuhre = Liste::neu(w.stapel(0).upcast());
             fuhre.ort.set_visible(false);
             s.add_child(&fuhre.ort);
-            (ganz.upcast(), Inhalt::Markt { taler: taler.unwrap(), hebel, ort: s, staende: vec![], fuhre })
+            let sperren = Liste::neu(w.stapel(0).upcast());
+            let mut waren = w.stapel(6);
+            waren.add_child(&w.titel("Das verkaufen wir", 21, false));
+            waren.add_child(&sperren.ort);
+            ganz.add_child(&waren);
+            (ganz.upcast(), Inhalt::Markt { taler: taler.unwrap(), anlaesse, sperren, ort: s, staende: vec![], fuhre })
+        } else if blatt == Blatt::Truhe {
+            let mut ganz = w.stapel(18);
+            let hebel = Box::new(Hebel::neu(w, &mut ganz));
+            (ganz.upcast(), Inhalt::Truhe { taler: taler.unwrap(), hebel })
         } else {
             let g = w.raster(4, BOGENLUFT);
             (g.clone().upcast(), Inhalt::Regal { taler: taler.unwrap(), waren: Liste::neu(g.upcast()) })
@@ -516,12 +535,23 @@ impl Bogen {
                 betriebe.richte(&soll, noch, |id| w.betriebszeile(welt, welt.bau(id as u32).unwrap()).upcast());
                 kinder.richte(w, &welt.dorf().filter(|m| !m.krank && m.tot.is_none() && m.wer == Wer::Kind).collect::<Vec<_>>(), noch);
             }
-            Inhalt::Markt { taler, hebel, ort, staende, fuhre } => {
+            Inhalt::Truhe { taler, hebel } => {
                 let zahl = welt.taler.to_string();
                 if taler.get_text() != zahl.as_str() {
                     taler.set_text(&zahl);
                 }
                 hebel.richte(w, welt, noch);
+            }
+            Inhalt::Markt { taler, anlaesse, sperren, ort, staende, fuhre } => {
+                let zahl = welt.taler.to_string();
+                if taler.get_text() != zahl.as_str() {
+                    taler.set_text(&zahl);
+                }
+                anlaesse.richte(w, welt, noch);
+                let st = stempel(|h| {
+                    verkaeuflich(welt).iter().for_each(|&x| (x as u8, welt.kerbe_gilt(x), welt.bestand(x), welt.steuer.gesperrt[x as usize]).hash(h));
+                });
+                sperren.richte(&[(0, st)], noch, |_| w.sperren(welt).upcast());
                 markt(w, welt, ort, staende, noch);
                 // The dealers come first, below them what the neighbours have.
                 let an = welt.rang >= regeln::wunsch::Rang::Dorf;
@@ -587,7 +617,7 @@ impl Tafel {
         self.boegen.drain(..).for_each(|mut b| b.ganz.queue_free());
         // It may still point into a sheet that has just gone.
         self.blattrolle = None;
-        self.boegen = [Blatt::Leute, Blatt::Regal, Blatt::Markt].map(|b| Bogen::neu(&self.werk, b, &mut self.bogenort)).into();
+        self.boegen = [Blatt::Leute, Blatt::Regal, Blatt::Markt, Blatt::Truhe].map(|b| Bogen::neu(&self.werk, b, &mut self.bogenort)).into();
     }
     /// After the start the sheets fill up a row in every picture.
     pub(super) fn boegen_fuellen(&mut self, welt: &Welt) {

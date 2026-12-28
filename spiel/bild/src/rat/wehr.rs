@@ -28,7 +28,7 @@ pub(super) fn sold(welt: &Welt) -> Option<Rat> {
         return Some(Rat { text: dazu(&text, &r), warum, eilt: in_ == 0, ..r });
     }
     // Nothing to sell: he says so in the morning, and then there is other work. To repeat it all day brings no thaler.
-    (welt.stunde() < 10.).then(|| Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Markt)), eilt: false })
+    (welt.stunde() < 10.).then(|| Rat { text: text.trim().into(), warum, was: ("ware", "taler".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Truhe)), eilt: false })
 }
 /// A letter hangs before the castle. He says what he would do, and the choice is somebody else's.
 pub(super) fn fehde(welt: &Welt) -> Option<Rat> {

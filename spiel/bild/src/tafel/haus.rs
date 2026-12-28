@@ -412,7 +412,7 @@ impl Werk {
                 z.add_child(&self.zahl(&texte::in_tagen(tag - welt.tag()), 19, false, "Dann kommt der nächste Händler"));
             }
             z.add_child(&self.luft());
-            z.add_child(&self.knopf(bild("knopf", "markt"), 48., !welt.haendler.is_empty(), "Steuer, Truhe und Händler", Wunsch::Blatt(Some(Blatt::Markt))));
+            z.add_child(&self.wortknopf("Zum Markt", 170., Wunsch::Blatt(Some(Blatt::Markt))));
             t.add_child(&z);
         }
         if let Some((_, ein, aus)) = b.rezept() {
