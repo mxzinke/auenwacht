@@ -1666,7 +1666,7 @@ impl Welt {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::regisseur::Fall;
+    use crate::gelegenheit::Fall;
     /// A scarecrow stands on the field if the lord said so, and only then.
     #[test]
     fn die_vogelscheuche_steht_nur_nach_der_antwort() {

@@ -40,6 +40,8 @@ pub struct Kamera {
     /// How far the mouse is from where the button went down. A hand that trembles on a trackpad is not yet pulling.
     gezogen: Vector2,
     pub zieht: bool,
+    /// Whoever was clicked on, or what they said: the picture goes along with them until the hand moves it or it is sent elsewhere.
+    pub bei: Option<u32>,
     /// Seconds left in which the hand counts as being on the picture, and how closely the eye follows it.
     gefuehrt: f32,
     folgt: f32,
@@ -85,6 +87,7 @@ impl Kamera {
             soll: b,
             gezogen: Vector2::ZERO,
             zieht: false,
+            bei: None,
             gefuehrt: 0.,
             folgt: GELASSEN,
             wischt_nah: false,
@@ -135,7 +138,11 @@ impl Kamera {
         self.flug = 4.;
     }
     pub fn springe(&mut self, x: f32, z: f32) {
-        (self.soll.x, self.soll.z) = (x, z);
+        (self.soll.x, self.soll.z, self.bei) = (x, z, None);
+    }
+    /// One step further beside whoever is followed. Turning and coming closer stay with the hand.
+    pub fn geh_mit(&mut self, o: Ort) {
+        (self.soll.x, self.soll.z) = (o[0], o[1]);
     }
     /// How steeply one must look down until nothing stands before somebody, given the line from them to the eye: one's own tilt, and the one it takes.
     /// Never turns, or one loses north with every message.
@@ -201,6 +208,7 @@ impl Kamera {
         self.soll.neig += (ziel - self.soll.neig) * (1. - 0.82f32.powf(f.ln().abs() / 0.13));
     }
     fn schiebe(&mut self, dx: f32, dy: f32) {
+        self.bei = None;
         let k = self.soll.weit * GRIFF;
         let (s, c) = self.soll.dreh.sin_cos();
         let dy = dy / self.soll.neig.sin().max(0.45);

@@ -51,7 +51,7 @@ impl Spiel {
         let Some(r) = self.rueckweg.take() else { return };
         (self.modus, self.wahl, self.gruppe, self.linie, self.dreh, self.blatt) = (r.modus, r.wahl, r.gruppe, r.linie, r.dreh, None);
         if let Some(t) = &mut self.teile {
-            t.kamera.soll = r.blick;
+            (t.kamera.soll, t.kamera.bei) = (r.blick, None);
             t.tafel.vogt_sagt = None;
         }
     }

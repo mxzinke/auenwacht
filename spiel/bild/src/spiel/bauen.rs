@@ -224,6 +224,10 @@ impl Spiel {
                         } else {
                             w
                         };
+                        // In a fight one points at many, and the field has to stay in view.
+                        if modus == Modus::Schau && !self.welt.gefecht() {
+                            self.geh_mit(w);
+                        }
                         self.klick(auswahl);
                     }
                 }

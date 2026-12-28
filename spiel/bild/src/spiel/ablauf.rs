@@ -393,6 +393,12 @@ impl Spiel {
                 self.fahrt = None;
             }
         }
+        // Behind a closed door there is nothing to see: the picture waits before it until they come out.
+        if self.fahrt.is_some() || self.modus != Modus::Schau || !matches!((self.wahl, t.kamera.bei), (Wahl::Mensch(a), Some(b)) if a == b) {
+            t.kamera.bei = None;
+        } else if let Some(m) = t.kamera.bei.and_then(|id| self.welt.wer(id)).filter(|m| m.drin.is_none()) {
+            t.kamera.geh_mit(t.leute.ort(m.id).map_or(m.ort, |p| [p.x, p.z]));
+        }
         if let Some((id, da)) = &mut self.begleitet {
             if let Some(p) = t.leute.ort(*id) {
                 let p = Vector2::new(p.x, p.z);

@@ -17,7 +17,8 @@ impl Spiel {
             if let Some(t) = self.teile.as_mut().filter(|_| abstand(o, self.welt.bauten[0].tuer()) < 7.) {
                 t.kamera.soll.weit = t.kamera.soll.weit.max(15.);
             }
-            return self.suche(o);
+            self.suche(o);
+            return self.geh_mit(w);
         }
         if let (Some(o), Some(t)) = (ort, &mut self.teile) {
             if abstand(o, [t.kamera.soll.x, t.kamera.soll.z]) > t.kamera.soll.weit * 0.45 {
@@ -28,6 +29,12 @@ impl Spiel {
                     t.kamera.soll.weit = t.kamera.soll.weit.max(1.5 * m[0].max(m[1]));
                 }
             }
+        }
+    }
+    /// From now on the camera goes along with them.
+    pub(crate) fn geh_mit(&mut self, w: Wahl) {
+        if let (Wahl::Mensch(id), Some(t)) = (w, &mut self.teile) {
+            t.kamera.bei = Some(id);
         }
     }
     /// Over to somebody, so that nothing stands before them.

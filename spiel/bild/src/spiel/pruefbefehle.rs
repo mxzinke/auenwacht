@@ -214,6 +214,30 @@ impl Spiel {
         // hand KIND [NAME]: this house hangs at the mouse, over the nearest spot where it may stand. drueck: click where the mouse is.
         // mauer: the wall tool, ring: its proposal lies there. ecke DX DZ: pull its nearest corner this far. fertig: it gets built.
         // strich X Z X2 Z2: draw on the ground with the road tool.
+        // tipp [blase]: a true click on somebody who is walking in the picture, or on what somebody says. mitgang: how far the camera is from them.
+        if let ("tipp" | "mitgang", Some(t)) = (l[0].as_str(), &self.teile) {
+            let k = &t.kamera.knoten;
+            let mitte = [t.kamera.ist.x, t.kamera.ist.z];
+            if l[0] == "mitgang" {
+                let m = if let Wahl::Mensch(id) = self.wahl { self.welt.wer(id) } else { None };
+                godot_print!("SPUR Mitgang {:?} {:?}", t.kamera.bei, m.map(|m| (&m.name, m.ort, m.tempo, m.drin, abstand(m.ort, mitte))));
+                return;
+            }
+            let geht = self.welt.dorf().filter(|m| m.tempo > 0. && m.drin.is_none() && m.pfad.len() > 3);
+            let auge = k.get_position();
+            let frei = |o: &Vector3| {
+                let r = *o + Vector3::UP - auge;
+                k.is_position_in_frustum(*o) && self.durch(t, auge, crate::formen::richtung(r, Vector3::UP), false).0 > r.length()
+            };
+            let wer = geht.filter_map(|m| t.leute.ort(m.id)).filter(frei).min_by(|a, b| abstand([a.x, a.z], mitte).total_cmp(&abstand([b.x, b.z], mitte)));
+            let p = if rest == "blase" { self.blasen.first().map(|b| b.0 - Vector2::new(0., b.1 * 0.5)) } else { wer.map(|o| k.unproject_position(o + Vector3::UP)) };
+            godot_print!("SPUR Tipp {p:?}");
+            if let (Some(p), Some(s)) = (p, &mut self.spur) {
+                let p = p / s.mass;
+                s.zeilen.push_front(vec!["klick".into(), p.x.to_string(), p.y.to_string()]);
+            }
+            return;
+        }
         if let ("hand" | "nimm" | "drueck" | "mauer" | "ring" | "ecke" | "fertig" | "strich", Some(t)) = (l[0].as_str(), &self.teile) {
             let k = &t.kamera.knoten;
             let auf = |o: Ort| k.unproject_position(Vector3::new(o[0], self.welt.land.y(o), o[1])) / self.spur.as_ref().map_or(1., |s| s.mass);
