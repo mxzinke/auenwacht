@@ -42,6 +42,7 @@ pub fn bluete(welt: &Welt, b: &Bau) -> f32 {
         Art::Wohnhaus => welt.haushalte.iter().find(|h| h.haus == Some(b.id)).map_or(0., |h| if h.koffer || h.hunger >= 1. { 0. } else { (0.62 + h.laune * 0.6).clamp(0.12, 1.) }),
         _ => 0.8,
     };
+    let laune = if welt.bau(b.id).is_none() { 0.8 } else { laune };
     if laune == 0. { -0.5 } else { jahr * laune }
 }
 /// Rows of logs in the rack: one for every load that is really there.

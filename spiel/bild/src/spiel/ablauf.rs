@@ -135,6 +135,9 @@ impl Spiel {
         let mut n = 0;
         // Whoever is being read to waits with the end of the story.
         self.welt.liest = if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None };
+        // Where he looks the other villages are full of people.
+        let blick = t.kamera.ist;
+        self.welt.herrschaften.schaut = (blick.weit < 150.).then_some([blick.x, blick.z]);
         // The step that ran beside the last picture counts even if that picture was a little shorter than expected.
         let mut voraus = self.welt.voraus();
         while (self.rest >= 1. || voraus) && self.vermesser.is_none() {
@@ -196,6 +199,7 @@ impl Spiel {
         heil::regt(ruht, "Häuser", || {
             t.haeuser.rammstoss = self.welt.ramme().filter(|r| r.1 > 1).map(|r| (r.0, wehr::seit_stoss(t.leute.rammtakt)));
             t.haeuser.wind = Vector2::from_array(t.natur.wetter().wind).length();
+            t.haeuser.auge = t.kamera.knoten.get_global_position();
             t.haeuser.zeige(&self.welt, abend, tempo, dt);
             t.haeuser.muehlen(&self.welt, &t.natur, dt * tempo);
             if let Some(orte) = t.haeuser.hochbauten(&self.welt) {
