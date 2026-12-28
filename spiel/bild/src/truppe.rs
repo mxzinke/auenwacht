@@ -40,6 +40,7 @@ pub struct Truppe {
     feldzeichen: HashMap<u32, Feldzeichen>,
     /// What a thief pulls over his head when he believes nobody sees him then.
     sack: Option<(Gd<MeshInstance3D>, f32)>,
+    steuer: crate::steuerbeutel::Steuerbeutel,
 }
 /// A purse in the grass and the glint on its coins.
 struct Beutel {
@@ -104,6 +105,7 @@ impl Truppe {
             faehnchen: vec![],
             feldzeichen: HashMap::new(),
             sack: None,
+            steuer: Default::default(),
         }
     }
     pub fn zeige(&mut self, welt: &Welt, leute: &Leute, auge: Vector3, nacht: f32, dt: f32) {
@@ -112,6 +114,7 @@ impl Truppe {
         self.fackelschein(leute, nacht, dt);
         self.beutel(welt, auge, nacht);
         self.sack(welt, leute, dt);
+        self.steuer.zeige(&mut self.wurzel, welt, leute, dt);
     }
     /// Whom I do not see, he does not see me either.
     fn sack(&mut self, welt: &Welt, leute: &Leute, dt: f32) {

@@ -18,6 +18,7 @@ Die Bildmotive sind Eigenentwürfe für Auenwacht. Die Malvorlagen entstanden mi
 | zeiger | Gemalte Handschuhe und Werkzeuge mit zusätzlicher Kontur, dazu ein gezeichnetes Verbotszeichen. Die Größen stehen als _32 und _64 im Namen. |
 | Straßen | bau/kiesweg, bau/pflaster, bau/hauptstrasse, grund/strasse: das Wegbild mit den eigenen Bodenbildern aus natur/ belegt. grund/matsch, knopf/schuh, knopf/karre: per Skript gezeichnet. |
 | Eiszapfen | grund/eiszapfen: per Skript gemalt (werkzeug/eiszapfen.py). |
+| Truhe | knopf/truhe: per Skript gemalt (werkzeug/truhe.py), die Münzen darin sind ware/taler. |
 | Wappen der Herren | grund/wappen0 bis wappen2: per Skript gemalt (werkzeug/wappen.py). |
 | Wappen der Nachbarn, Rottenzeichen | keine Dateien: Das Spiel malt sie beim Laden selbst (zimmerei/src/heraldik.rs). |
 | Anwendungssymbol | bild.png und bild.icns: Wappen mit Burg, Fluss und Fachwerkhaus, Malvorlage ebenfalls aus dem Bildgenerator von OpenAI. |

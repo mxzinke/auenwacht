@@ -278,25 +278,13 @@ impl Werk {
         self.sag(&z.clone().upcast(), was);
         z
     }
-    /// Beside a price that is down because we have brought so much: how full they are, and at the notch how full on the next market day.
-    pub(super) fn saettigung(&self, welt: &Welt, w: Ware) -> Option<(Gd<ProgressBar>, Zusatz)> {
+    /// Why a price is down although nobody said so: how much of it we have brought already, and what is left of that next time.
+    pub(super) fn saettigung(&self, welt: &Welt, w: Ware) -> Option<Zusatz> {
         let [heute, dann] = welt.druck(w);
-        let jetzt = heute as i32;
-        (jetzt > 0).then(|| {
-            let ganz = heute.max(3.);
-            let b = self.latte(heute / ganz, dann / ganz, 36., 10., TRAEGE, "");
-            stumm(&b.clone().upcast());
-            (
-                b,
-                Zusatz {
-                    gut: Some((dann as i32) < jetzt),
-                    ..Zusatz::neu(
-                        "knopf",
-                        "markt",
-                        if dann < 1. { format!("Heute −{jetzt}, nächstes Mal normal") } else { format!("Heute −{jetzt}, nächstes Mal −{}", dann as i32) },
-                    )
-                },
-            )
+        let (jetzt, dann) = (heute as i32, dann as i32);
+        (jetzt > 0).then(|| Zusatz {
+            gut: Some(dann < jetzt),
+            ..Zusatz::neu("knopf", "markt", if dann < 1 { format!("Heute −{jetzt}, nächstes Mal normal") } else { format!("Heute −{jetzt}, nächstes Mal −{dann}") })
         })
     }
 }
@@ -329,11 +317,6 @@ pub(super) fn freie(welt: &Welt) -> [usize; 4] {
 }
 pub(super) fn freie_leute(welt: &Welt) -> impl Iterator<Item = &Mensch> {
     welt.dorf().filter(|m| m.arbeit.is_none() && !m.krank && m.tot.is_none() && m.wer != regeln::leute::Wer::Kind)
-}
-/// Puts the bar before the price it speaks of.
-pub(super) fn preisbalken(o: &mut Gd<HBoxContainer>, b: &Gd<ProgressBar>) {
-    o.add_child(b);
-    o.move_child(b, 3);
 }
 #[cfg(test)]
 mod probe {

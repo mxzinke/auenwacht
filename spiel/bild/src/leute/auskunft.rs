@@ -128,6 +128,14 @@ impl Leute {
         let ruhe = (i >= 0).then(|| f.gestell.get_bone_global_rest(i))?;
         Some((f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i) * ruhe.affine_inverse(), ruhe.origin.y))
     }
+    /// In front of the left hip, where a purse hangs.
+    pub fn huefte(&self, id: u32) -> Option<Vector3> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let i = f.gestell.find_bone(&format!("{}_pelvis", f.clip.split('_').next()?));
+        let ruhe = (i >= 0).then(|| f.gestell.get_bone_global_rest(i))?;
+        let am_leib = f.gestell.get_bone_global_pose(i) * ruhe.affine_inverse();
+        Some(f.gestell.get_global_transform() * (am_leib * (ruhe.origin + Vector3::new(0.2, 0.05, 0.09))))
+    }
     /// How much of his blood is on his clothes, 0 to 1.
     pub fn blutet(&self, id: u32) -> f32 {
         self.figuren.get(&id).and_then(|f| f.blutig.ist).unwrap_or(0.)

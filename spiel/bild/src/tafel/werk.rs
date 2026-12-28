@@ -151,11 +151,6 @@ pub fn zettel(was: &str) -> Gd<Label> {
     l.add_theme_color_override("font_color", Color::from_rgb(0.93, 0.80, 0.56));
     l
 }
-/// Before the price on a tile of the market: what goes, or why nothing does. Below, every button keeps its place.
-pub(super) fn halt_oben<T: Inherits<Node>>(o: &mut Gd<HBoxContainer>, was: &Gd<T>) {
-    o.add_child(was);
-    o.move_child(was, 4);
-}
 /// Never stands in the way of the mouse.
 pub(super) fn stumm(k: &Gd<Control>) {
     k.clone().set_mouse_filter(MouseFilter::IGNORE);
