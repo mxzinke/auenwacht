@@ -286,19 +286,16 @@ fn taeler(n: u64) -> std::ops::Range<u64> {
 /// Even with forty-five seconds to consider each action, nobody misses a visit.
 #[test]
 fn die_erste_stunde_kommt_wie_im_drehbuch() {
-    let proben = [Wie::Fisch, Wie::Acker].map(|wie| {
+    for wie in [Wie::Fisch, Wie::Acker] {
         let alle = viele(taeler(8), wie, 64.);
         zeige(wie, &alle);
-        (wie, alle)
-    });
-    for (wie, alle) in proben {
         let (mut spaet, mut steinlos) = (0, 0);
         for (k, _, a) in &alle {
             let um = |was: &str, x: Option<f64>, von: f64, bis: f64| {
                 assert!(x.is_some_and(|x| (von..bis).contains(&x)), "{wie:?} {k}: {was} um {x:?} statt {von} bis {bis}");
             };
             um("Rauch", a.rauch, 1., 6.);
-            um("Burgplatz", a.burg, 14., 35.);
+            um("Burgplatz", a.burg, 14., 24.);
             um("Dieb", a.dieb, 26., 36.);
             um("Händler", a.haendler, a.rauch.unwrap(), 8.);
             um("Bote", a.bote, a.haendler.unwrap(), 10.);
@@ -320,12 +317,9 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
 /// After the first hour the castle must not stand there half built for want of stone.
 #[test]
 fn die_burg_kommt_voran() {
-    let alle = viele(taeler(8), Wie::Fisch, 100.);
-    for (k, _, a) in &alle {
+    for (k, _, a) in viele(taeler(8), Wie::Fisch, 85.) {
         println!("{k}: Burg {:?} bis {:?}", a.burg, a.fertig);
-    }
-    for (k, _, a) in alle {
-        assert!(a.fertig.zip(a.burg).is_some_and(|(t, beginn)| t - beginn < 80.), "Saat {k}: Die Burg steht erst um {:?}", a.fertig);
+        assert!(a.fertig.is_some_and(|t| t < 80.), "Saat {k}: Die Burg steht erst um {:?}", a.fertig);
     }
 }
 /// The hour is as good with a silent steward and without a single sign: what happens hangs on the village, not on the lessons.
@@ -684,7 +678,7 @@ fn sechs_erfolge() {
         }
     }
     assert!(verpasst.is_empty(), "Zu spät auf {verpasst:?}");
-    assert!(groesste <= 105 && danach <= 90, "Längste Pause {groesste} s, nach dem Zuzug {danach} s");
+    assert!(groesste <= 95 && danach <= 70, "Längste Pause {groesste} s, nach dem Zuzug {danach} s");
 }
 
 #[test]
