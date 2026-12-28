@@ -1,5 +1,6 @@
 //! The sheet of another lord: his arms and family, what he is after, what he has and lacks, and how he stands with us and why.
 use super::*;
+use regeln::herrschaft::eroberung::Siegwahl;
 use regeln::herrschaft::gedaechtnis::Tat;
 use regeln::herrschaft::wesen::{Person, Trachten};
 use regeln::herrschaft::{Herrschaft, Seite};
@@ -57,6 +58,8 @@ pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
     let Some(x) = welt.herrschaft(nr) else { return };
     (5, id, nr, (welt.gunst_von(nr, Seite::Wir) * 4.) as i32, welt.gunst_grund(nr, Seite::Wir).map(|t| t as u8), welt.feindlich(nr)).hash(h);
     botentafel::stempel(welt, h);
+    welt.siegwahlen(nr).iter().for_each(|w| format!("{w:?}").hash(h));
+    (x.besiegt, x.vogtei.as_ref().map(|v| (v.gaerung * 20.) as u8), welt.besatzung(nr)).hash(h);
     (etwa(x.buch.heer()), x.buch.mauer, x.buch.einwohner as i32, x.haus.kinder.len(), x.haus.herr.name.as_str(), welt.tag()).hash(h);
 }
 impl Werk {
@@ -74,6 +77,22 @@ impl Werk {
         z.add_child(&self.balken(if g > 0. { teil } else { 0. }, breit / 2., 14., WEISS));
         self.sag(&z.clone().upcast(), wort);
         z
+    }
+    /// They have given up: what we may ask for, the least first.
+    fn siegzeile(&self, welt: &Welt, nr: u8) -> Option<Gd<HBoxContainer>> {
+        let wahlen = welt.siegwahlen(nr);
+        let mut z = self.zeile(10);
+        for w in &wahlen {
+            let (b, wort) = match w {
+                Siegwahl::Abziehen => (bild("knopf", "schuh"), "Ohne Forderung heimgehen".to_string()),
+                Siegwahl::Loesegeld(t) => (bild("ware", "taler"), format!("{t} Taler verlangen und Frieden schließen")),
+                Siegwahl::Gebiet(g) => (bild("knopf", "karte"), format!("Das Gebiet „{}“ verlangen", welt.land.gebiete[*g].name)),
+                Siegwahl::Lehen(t) => (bild("grund", "wort"), format!("Treue verlangen: {t} Taler jede Jahreszeit und Hilfe im Kampf")),
+                Siegwahl::Einnehmen => (wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Wache, 56.), "Das Dorf übernehmen".to_string()),
+            };
+            z.add_child(&self.knopf(b, 56., false, &wort, Wunsch::Tu(Befehl::Siegwort(nr, *w))));
+        }
+        (!wahlen.is_empty()).then_some(z)
     }
     pub(super) fn nachbartafel(&self, welt: &Welt, id: u32) -> Option<Gd<VBoxContainer>> {
         let (nr, _) = welt.fremder_bau(id)?;
@@ -101,6 +120,10 @@ impl Werk {
             r.add_child(&f);
             t.add_child(&r);
         }
+        if let Some(z) = self.siegzeile(welt, nr) {
+            t.add_child(&self.text(&format!("{} gibt auf. Was verlangst du?", h.name), 18, false));
+            t.add_child(&self.streifen(&z, false));
+        }
         // What they want, have and lack.
         let mut z = self.zeile(12);
         let (ordner, name, wort) = trachten(h.wesen.ziel);
@@ -122,7 +145,7 @@ impl Werk {
             z.add_child(&self.bild(bild(ordner, name), 40., wort));
         }
         let mut s = self.stapel(3);
-        s.add_child(&self.text(stimmung(g, feind), 18, false));
+        s.add_child(&self.text(if h.vogtei.is_some() { "Gehört jetzt dir" } else { stimmung(g, feind) }, 18, false));
         s.add_child(&self.waage(g, 200., warum.map_or("Bisher hattet ihr noch kaum miteinander zu tun.", |w| w.2)));
         z.add_child(&s);
         t.add_child(&self.streifen(&z, feind));
@@ -148,12 +171,26 @@ impl Werk {
             z.add_child(&self.bild(wappen::schild(wappen::von(&x.wappen), 34.), 34., &wort));
         }
         t.add_child(&z);
-        if let Some(z) = self.botenzeile(welt, nr) {
+        // What is ours needs no messengers but somebody who stays there.
+        if let Some(v) = &h.vogtei {
+            let (da, soll) = welt.besatzung(nr);
+            let mut z = self.zeile(8);
+            let wort = "So unruhig sind die Leute dort. Ist der Balken voll, jagen sie deinen Vogt davon.";
+            z.add_child(&self.bild(bild("grund", "groll"), 36., wort));
+            z.add_child(&self.messer(v.gaerung, 110., 12., if v.gaerung > 0.6 { KNAPP } else { WEISS }, wort));
+            z.add_child(&self.luft());
+            let wort = format!("{da} von deinen Leuten stehen dort, {soll} braucht es, damit Ruhe bleibt.");
+            z.add_child(&self.bild(bild("knopf", "wache"), 34., &wort));
+            z.add_child(&self.zahl(&format!("{da}/{soll}"), 18, false, &wort));
+            t.add_child(&self.streifen(&z, da < soll));
+        } else if let Some(z) = self.botenzeile(welt, nr).filter(|_| !h.besiegt) {
             t.add_child(&self.streifen(&z, false));
         }
         let mut z = self.zeile(12);
         z.add_child(&self.knopf(bild("knopf", "suche"), 56., false, "Zu ihrer Burg", Wunsch::Schwenk(h.platz.ort)));
-        if let Some(k) = self.raubknopf(welt, id) {
+        if h.vogtei.is_none()
+            && let Some(k) = self.raubknopf(welt, id)
+        {
             z.add_child(&k);
         }
         t.add_child(&z);

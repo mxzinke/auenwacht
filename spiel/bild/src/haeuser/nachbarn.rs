@@ -59,6 +59,9 @@ fn gemuet(w: &wesen::Wesen) -> Gemuet {
 /// What the castle of this lord looks like today.
 pub fn burg_von(welt: &Welt, h: &Herrschaft, b: &Bau) -> Fremdburg {
     let nr = h.nr;
+    // Whoever has won flies his own flag from the tower, and keeps it there if he stays.
+    let unser = h.besiegt || h.vogtei.is_some();
+    let eigene = crate::wappen::eigene(zimmerei::heraldik::Rottenzeichen::Wache);
     Fremdburg {
         plan: Burgplan::ALLE[welt.burgplan(nr) as usize].1,
         gemuet: gemuet(&h.wesen),
@@ -66,7 +69,7 @@ pub fn burg_von(welt: &Welt, h: &Herrschaft, b: &Bau) -> Fremdburg {
         saat: b.saat & 0xffff,
         strich: h.platz.strich as u8,
         tuch: h.wappen.tuch[0],
-        fahne: crate::wappen::fahne(nr),
+        fahne: if unser { eigene } else { crate::wappen::fahne(nr) },
         behang: crate::wappen::behang(nr),
         // Its wall is made of pieces of its own, so that one can break them.
         ohne_ring: h.dorf.bauten.iter().any(|b| b.wehr.is_some()),

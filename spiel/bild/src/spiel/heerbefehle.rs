@@ -39,6 +39,7 @@ impl Spiel {
                 | "nachbar"
                 | "rotte"
                 | "feind"
+                | "sturm"
                 | "gunst"
                 | "raub"
         ) {
@@ -147,6 +148,22 @@ impl Spiel {
                 }
                 let mitte = id.and_then(|i| self.welt.rotte(i)).map(|r| r.sammelplatz);
                 godot_print!("SPUR Rotte {geht:?} {id:?}, Sammelplatz {mitte:.0?}, {} Leute frei", self.welt.aufgebot().len());
+            }
+            // Everybody under arms against this castle, as if one had clicked on its gate. Without a number: how it stands.
+            "sturm" => {
+                let ziel =
+                    self.welt.herrschaft(zahl(1)).filter(|_| l.len() > 1).and_then(|h| h.dorf.bauten.iter().find(|b| b.art == Art::Tor).or(h.dorf.bauten.first())).map(|b| b.id);
+                let alle: Vec<u32> = self.welt.unsere_rotten().map(|r| r.id).collect();
+                for (&id, b) in alle.iter().zip(std::iter::repeat(ziel)).filter_map(|(id, b)| Some((id, b?))) {
+                    godot_print!("SPUR Sturm {:?}", self.welt.befehl(Befehl::Rotte(Rottenbefehl::Ziel(id, Klick::Bau(b)))));
+                }
+                for r in self.welt.unsere_rotten() {
+                    let (o, n) = (self.welt.rottenmitte(r), self.welt.rottenleute(r).count());
+                    godot_print!("SPUR Rotte {}: {n} Leute bei {:.0} {:.0}, {:?}, {:?}", r.id, o[0], o[1], r.stand, r.auftrag);
+                }
+                for h in self.welt.herrschaften.liste.iter().filter(|h| h.besiegt || h.bedraengt > 0. || h.vogtei.is_some()) {
+                    godot_print!("SPUR {} {}: bedrängt {:.0} von 25, besiegt {}, unser {}", h.nr, h.name, h.bedraengt, h.besiegt, h.vogtei.is_some());
+                }
             }
             // From now on this lord is at war with us.
             "feind" => {
