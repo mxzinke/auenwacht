@@ -226,6 +226,7 @@ impl Aushang {
         if let Some(m) = letzte(&|w| matches!(w, Was::Bitte(n) if welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == *n))) {
             v.push((GATE, m));
         }
+        v.extend(botentafel::zettel(welt));
         // What the winter asks, each on its own slip. Something that only could be done waits on the sheet.
         for o in welt.winterlagen().iter().filter(|o| o.wahl.is_none() && regeln::winterlage::anlass(o.lage).drang > regeln::winterlage::Drang::Kann) {
             v.extend(letzte(&|w| *w == Was::Winterlage(o.lage)).map(|m| (WINTER + o.lage as u32, m)));
@@ -271,7 +272,16 @@ impl Aushang {
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
             if !matches!(
                 m.was,
-                Was::Bitte(_) | Was::Winterlage(_) | Was::Vorfall(..) | Was::Frage(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_)
+                Was::Herrschaft(_, _, regeln::herrschaft::Kunde::Bote(_) | regeln::herrschaft::Kunde::Forderung(_))
+                    | Was::Bitte(_)
+                    | Was::Winterlage(_)
+                    | Was::Vorfall(..)
+                    | Was::Frage(..)
+                    | Was::Feuerschein(_)
+                    | Was::Raeuber(_)
+                    | Was::Geraubt(..)
+                    | Was::Schleicher
+                    | Was::Brand(_)
             ) && texte::meldung_hier(m, welt).is_some()
                 && !nur_bild(&m.was)
                 && !gelesen(welt, &m.was)
@@ -614,6 +624,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Frage(f, _) => welt.gelegenheiten().iter().find(|g| g.was == *f).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Fest | Was::Rang(_) | Was::Frei | Was::Reichstag | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
         Was::Fehde(..) => Wunsch::Nah(m.ort),
+        Was::Herrschaft(nr, _, k) => botentafel::hin(welt, *nr, k).unwrap_or(da),
         // In the camp whoever asks sits at the fire. The castle has a sheet with all of them.
         Was::Bitte(n) if welt.lagerplatz() && offene(welt).count() == 1 => {
             offene(welt).find(|b| b.name == *n).map_or(Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)), |b| Wunsch::Wahl(Wahl::Mensch(b.mensch)))

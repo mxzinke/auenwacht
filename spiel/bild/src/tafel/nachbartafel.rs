@@ -56,6 +56,7 @@ pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
     let Some((nr, _)) = welt.fremder_bau(id) else { return };
     let Some(x) = welt.herrschaft(nr) else { return };
     (5, id, nr, (welt.gunst_von(nr, Seite::Wir) * 4.) as i32, welt.gunst_grund(nr, Seite::Wir).map(|t| t as u8), welt.feindlich(nr)).hash(h);
+    botentafel::stempel(welt, h);
     (etwa(x.buch.heer()), x.buch.mauer, x.buch.einwohner as i32, x.haus.kinder.len(), x.haus.herr.name.as_str(), welt.tag()).hash(h);
 }
 impl Werk {
@@ -95,6 +96,11 @@ impl Werk {
         s.add_child(&self.text(&format!("{} von {}", h.haus.herr.name, h.name), 18, false));
         z.add_child(&s);
         t.add_child(&z);
+        if let Some(f) = self.forderungszeile(welt, nr) {
+            let mut r = self.rahmen("sprechblase", 11.);
+            r.add_child(&f);
+            t.add_child(&r);
+        }
         // What they want, have and lack.
         let mut z = self.zeile(12);
         let (ordner, name, wort) = trachten(h.wesen.ziel);
@@ -142,6 +148,9 @@ impl Werk {
             z.add_child(&self.bild(wappen::schild(wappen::von(&x.wappen), 34.), 34., &wort));
         }
         t.add_child(&z);
+        if let Some(z) = self.botenzeile(welt, nr) {
+            t.add_child(&self.streifen(&z, false));
+        }
         let mut z = self.zeile(12);
         z.add_child(&self.knopf(bild("knopf", "suche"), 56., false, "Zu ihrer Burg", Wunsch::Schwenk(h.platz.ort)));
         if let Some(k) = self.raubknopf(welt, id) {

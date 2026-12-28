@@ -293,7 +293,7 @@ fn wer_nichts_tut_wird_hoechstens_einmal_erinnert() {
         for (l, t) in &a.geredet {
             let kam = a.kam.iter().find(|x| x.0 == *l).unwrap().1;
             assert_eq!(a.geredet.iter().filter(|x| x.0 == *l).count(), 1, "Saat {k}: {l:?} zweimal gemahnt: {:?}", a.geredet);
-            assert!((t - kam) * 60. >= geduld(l) - 2., "Saat {k}: {l:?} nach {:.0} s", (t - kam) * 60.);
+            assert!((t - kam) * 60. >= geduld(*l) - 2., "Saat {k}: {l:?} nach {:.0} s", (t - kam) * 60.);
         }
         assert!(w.geschichte.tote == 0 && w.haushalte.iter().all(|h| h.abgewiesen == 0.), "Saat {k}: Schweigen nimmt niemand übel");
     }

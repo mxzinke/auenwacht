@@ -34,6 +34,16 @@ fn es_friert_vom_ufer_her_und_taut_wieder() {
         assert!((0.005..0.12).contains(&offen(dick(15.))), "Tal {saat}: am kältesten Tag {} offen", offen(dick(15.)));
     }
 }
+/// Where two saved games differ.
+fn verschieden(wo: &str, a: &serde_json::Value, b: &serde_json::Value, aus: &mut Vec<String>) {
+    use serde_json::Value::*;
+    match (a, b) {
+        (Object(x), Object(y)) if x.len() == y.len() => x.iter().for_each(|(k, v)| verschieden(&format!("{wo}.{k}"), v, &y[k], aus)),
+        (Array(x), Array(y)) if x.len() == y.len() => x.iter().zip(y).enumerate().for_each(|(i, (v, w))| verschieden(&format!("{wo}.{i}"), v, w, aus)),
+        _ if a != b => aus.push(format!("{wo}: {:.120} / {:.120}", a.to_string(), b.to_string())),
+        _ => {}
+    }
+}
 fn winter(saat: u64) -> (usize, usize, usize, bool) {
     let mut w = Welt::neu(saat);
     w.ohne_vorfaelle = true;
@@ -86,7 +96,10 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
         if takt % 1200 == 0
             && let Some(z) = zwilling.take()
         {
-            assert!(z.speichern() == w.speichern(), "Saat {saat}: Nach dem Laden geht es auf dem Eis anders weiter");
+            let [a, b] = [&z, &w].map(|w| serde_json::from_str::<serde_json::Value>(&w.speichern()).unwrap());
+            let mut anders = vec![];
+            verschieden("", &a, &b, &mut anders);
+            assert!(anders.is_empty(), "Saat {saat}: Nach dem Laden geht es auf dem Eis anders weiter: {:#?}", &anders[..anders.len().min(12)]);
         }
         if w.eis.dick <= 0. {
             assert!(!w.leute.iter().any(|m| m.plan.iter().any(|t| matches!(t, Tun::Eis(..))) || w.auf_dem_eis(m)), "Saat {saat}: jemand ist noch draußen, obwohl das Eis weg ist");

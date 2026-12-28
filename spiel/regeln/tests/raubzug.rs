@@ -51,7 +51,7 @@ fn der_rat_nennt_beute_und_gefahr() {
     assert!(korn.beute.summe() >= 6 && korn.tiere == 0 && korn.taler == 0);
     let truhe = rat(Art::Burg, Tageszeit::Nacht, Beutewunsch::Taler);
     assert!(truhe.taler > 0 && truhe.taler as f32 <= w.herrschaften.liste[0].buch.taler * 0.25);
-    assert!(vieh.bemerkt < korn.bemerkt && vieh.aussicht > korn.aussicht);
+    assert!(vieh.bemerkt < korn.bemerkt && vieh.aussicht > korn.aussicht, "{vieh:?} {korn:?}");
     assert!(vieh.heim > vieh.hin && vieh.tagwerk == 18);
     // Not without people, not against a wall, not against our own house.
     let falsch = |p: Raubplan| w.raubrat(&p).is_err();

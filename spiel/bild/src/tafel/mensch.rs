@@ -14,6 +14,7 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     for g in welt.gelegenheiten() {
         (g.id, (0..g.wege.len() as u8).map(|k| welt.weg_moeglich(g, k)).collect::<Vec<_>>(), g.rest().map(|r| (12. * r.0 / r.1) as u8)).hash(h);
     }
+    botentafel::stempel(welt, h);
     let Some(g) = welt.gehoertes() else { return };
     (g.mensch, g.tag, welt.runde_moeglich()).hash(h);
     let wachen = || welt.dorf().filter(|m| welt.ist_wache(m));
@@ -186,6 +187,10 @@ impl Werk {
                 t.add_child(&b);
                 return Some(t);
             }
+        }
+        if let Some(b) = self.botenfrage(welt, id) {
+            t.add_child(&b);
+            return Some(t);
         }
         if let Some(g) = welt.gelegenheit_von(id) {
             t.add_child(&self.frage(welt, g, id));

@@ -17,3 +17,26 @@ pub fn spruch(h: &Herrschaft, was: &Angebot) -> String {
         }
     }
 }
+/// The two answers, as one would call them down from the gate.
+pub fn ja(was: &Angebot) -> &'static str {
+    match was {
+        Angebot::Geschenk(_) => "Sag ihm schönen Dank!",
+        Angebot::Handel(..) => "Ja, lad gleich hier ab",
+        Angebot::Frieden(_) => "Gut, vertragen wir uns",
+        Angebot::Bund => "Ja, wir halten zusammen",
+        Angebot::Tribut(_) => "Na gut, wir zahlen",
+        Angebot::Heirat(_) => "Ja, dann feiern wir bald Hochzeit",
+        Angebot::Abgabe(..) => "Stell es zum Lager",
+    }
+}
+pub fn nein(was: &Angebot) -> &'static str {
+    match was {
+        Angebot::Geschenk(_) => "Nimm es wieder mit, wir brauchen nichts",
+        Angebot::Handel(..) => "Nein danke, wir haben genug",
+        Angebot::Frieden(_) => "Nein, dafür ist zu viel passiert",
+        Angebot::Bund => "Lieber nicht, wir bleiben für uns",
+        Angebot::Tribut(_) => "Von uns bekommt er keinen Taler",
+        Angebot::Heirat(_) => "Nein, daraus wird leider nichts",
+        Angebot::Abgabe(..) => "Behaltet es dieses Mal",
+    }
+}

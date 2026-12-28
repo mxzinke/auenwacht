@@ -25,6 +25,7 @@ use std::rc::Rc;
 
 mod aufstieg;
 mod bilder;
+mod botentafel;
 mod burg;
 mod einstellungen;
 mod haus;
