@@ -47,7 +47,7 @@ impl Tafel {
                 (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32, warum::haltstempel(welt, b)).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
-                welt.leumund().vor_allem().hash(h);
+                (welt.leumund().vor_allem(), welt.hausfrage().map(|f| f.paar), welt.burgturm().is_some_and(|t| t.1 >= 1.)).hash(h);
                 klatschstempel(welt, h);
                 welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len(), x.trauer > 0.1, x.koffer, x.kind.is_some()).hash(h));
                 (b.lehre, welt.bestohlen(id).map(|x| (x.ware as u8, x.menge)), welt.unbewaffnet(b), rat::auf_dem_weg(welt), welt.bestellt, welt.taler, welt.stunde() as i32)
@@ -65,6 +65,7 @@ impl Tafel {
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
                 klatschstempel(welt, h);
+                (welt.hausfrage().map(|f| f.paar), welt.bitten.iter().filter(|b| b.mensch == id).map(|b| b.stand as u8).collect::<Vec<_>>()).hash(h);
                 letztes_wort(welt, m).map(|x| x.zeit.to_bits()).hash(h);
                 wehrtafel::raeuberstempel(welt, m, h);
                 welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
@@ -136,11 +137,13 @@ impl Tafel {
         };
         if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
             self.rede = sagt.map_or(80., |t| 110. + 40. * welt.lehre().is_some() as u8 as f32 + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
-            // While he teaches it says how far one is, and how to be done with it.
-            let lehre = welt.lehre().filter(|_| sagt.is_some() && !faden.eilt).map(|_| welt.gelernt());
-            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten, lehre).hash(h));
+            // While the village teaches one can be done with it here.
+            let lehre = sagt.is_some() && !faden.eilt && welt.lehre().is_some();
+            // As long as the village teaches he keeps to himself what comes next, until he has remarked on it.
+            let still = welt.wird_gelehrt() && !faden.eilt && welt.wendelin_bemerkt().is_none();
+            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten, (lehre, still)).hash(h));
             // Beside other words the next step would pass for the answer to them.
-            let mit = sagt.is_none_or(|t| t == faden.text);
+            let mit = sagt.map_or(!still, |t| t == faden.text);
             self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten, lehre).upcast()));
         }
         let g = self.wurzel.get_size();
@@ -213,7 +216,7 @@ impl Tafel {
         let f = welt.fehde().filter(|f| !blatt && (f.pfahl || f.stand != Stand::Brief));
         let st = stempel(|h| {
             let Some(f) = f else { return };
-            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen, f.freunde.len()).hash(h);
+            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen, f.freunde.len(), welt.frieden_moeglich()).hash(h);
             [A::Suehne, A::Hilfe, A::Standhalten].map(|a| welt.fehde_geht(a)).hash(h);
             (f.stand == Stand::Lager).then(|| (wehrtafel::wachen(welt), welt.stunde() as i32, welt.banden.iter().find(|b| b.id == f.bande).map(|b| b.koepfe))).hash(h);
         });
@@ -320,6 +323,11 @@ impl Tafel {
                     z.add_child(&s);
                 }
                 t.add_child(&z);
+                if welt.frieden_moeglich() {
+                    let b = w.wortknopf("Lieber ohne Fehden spielen", 262., Wunsch::Tu(Befehl::Frieden));
+                    w.sag(&b.clone().upcast(), "Der Brief wird abgenommen, und in diesem Tal kommt nie wieder einer. Handel und Hochzeiten mit den Nachbarn bleiben.");
+                    t.add_child(&b);
+                }
             }
             r.add_child(&t);
             Some(r.upcast())
@@ -463,7 +471,7 @@ impl Tafel {
 }
 impl Werk {
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>, lehre: Option<usize>) -> Gd<HBoxContainer> {
+    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>, lehre: bool) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -506,16 +514,10 @@ impl Werk {
             }
             v.add_child(&weg);
         }
-        if let Some(n) = lehre {
+        if lehre {
             let mut l = self.zeile(6);
-            for i in 0..regeln::einleitung::Lehre::ALLE.len() {
-                let mut p = self.text("●", 13, false);
-                p.set_modulate(Color::from_rgba(1., 1., 1., if i < n { 0.95 } else { 0.3 }));
-                l.add_child(&p);
-            }
             l.add_child(&self.luft());
-            l.add_child(&self.knopf(bild("knopf", "rechts"), 32., false, "Weiter", Wunsch::Tu(Befehl::Lehre { alle: false })));
-            l.add_child(&self.knopf(bild("knopf", "schliessen"), 32., false, "Ich kenne mich aus", Wunsch::Tu(Befehl::Lehre { alle: true })));
+            l.add_child(&self.knopf(bild("knopf", "schliessen"), 32., false, "Ich kenne mich aus. Das Dorf winkt dann nicht mehr.", Wunsch::Tu(Befehl::Lehre { alle: true })));
             v.add_child(&l);
         }
         b.add_child(&v);

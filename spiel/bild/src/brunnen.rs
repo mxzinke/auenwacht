@@ -11,7 +11,7 @@ use regeln::brunnen::{DREH, UMLAUF, VOR, tief};
 use regeln::{Art, Haltung, Welt};
 use std::collections::HashMap;
 use std::f32::consts::TAU;
-use zimmerei::{ACHSE, BRUNNENHAUS, BURGBRUNNEN, Brunnenmasse, DORFBRUNNEN, MARKTBRUNNEN, ROHR, TROMMEL};
+use zimmerei::{ACHSE, BRUNNENHAUS, BURGBRUNNEN, Brunnenmasse, DORFBRUNNEN, MARKTBRUNNEN, ROHR, TROMMEL, WASSERLOCH};
 
 /// The wells by the house they belong to. A new one is a line here, and `Bau::platz("brunnen", ..)` where its middle stands.
 const ARTEN: [(Art, Brunnenmasse); 3] = [(Art::Marktplatz, MARKTBRUNNEN), (Art::Burg, BURGBRUNNEN), (Art::Brunnenhaus, BRUNNENHAUS)];
@@ -264,8 +264,10 @@ impl Brunnenwerk {
             })
             .collect();
         let platz = regeln::hof::PLATZ;
-        if welt.bauten.first().is_some_and(|b| welt.hof(b).iter().any(|s| s.was == regeln::hof::Zeug::Brunnen)) {
-            v.push((DORF, crate::formen::lage(platz, welt.land.y(platz), DREH), DORFBRUNNEN, 1.));
+        if let Some(b) = welt.bauten.first().filter(|b| welt.hof(b).iter().any(|s| s.was == regeln::hof::Zeug::Brunnen)) {
+            // The camp has only a hole with logs round it. The mason comes with the castle.
+            let masse = if b.zeltlager { WASSERLOCH } else { DORFBRUNNEN };
+            v.push((DORF, crate::formen::lage(platz, welt.land.y(platz), DREH), masse, 1.));
         }
         v
     }

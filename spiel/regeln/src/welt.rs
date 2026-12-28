@@ -246,6 +246,8 @@ pub enum Was {
     Versiegt(Ware),
     Fest,
     Neu(Art),
+    /// The first tower of the castle stands, of wood.
+    Turm,
     /// The ring is closed, for the first time in this stage.
     Ring(u8),
     /// A gate or a piece of palisade gives way.
@@ -502,6 +504,9 @@ pub struct Welt {
     pub buch: Buch,
     /// The first hours come one thing at a time.
     pub gefuehrt: bool,
+    /// Nobody around ever sends a letter of feud. Chosen at the founding.
+    #[serde(default)]
+    pub friedlich: bool,
     /// Knows the trade: everything the rank allows may be built, asked for or not.
     #[serde(default)]
     pub kenner: bool,
@@ -880,6 +885,9 @@ impl Welt {
         let ort = bau.and_then(|b| self.bau(b)).map_or(wo, |b| b.tuer());
         if laut {
             self.melde(Was::Diebstahl(w, n), ort);
+        }
+        if let Some(k) = self.karren() {
+            self.merke_entschieden(crate::stunde::Tat::Gestohlen, k.ort);
         }
         // They live on it, but not that fast.
         self.geschichte.raubgut.push((w, n));

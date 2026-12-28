@@ -26,24 +26,29 @@ Diese Regel geht allen anderen vor.
 
 | Wann | Was geschieht | Neu für den Spieler |
 |---|---|---|
-| Tag 1, morgens | Zwei Familien, zwei Zelte, ein Karren und eine kalte Feuerstelle | Feuer anzünden, Forsthütte bauen, der Holzfäller kommt von allein dazu |
-| Tag 1, tagsüber | Der erste Stamm kommt auf der Schulter ins Lager | Waren haben Wege |
-| Tag 1, abends | Eine Bewohnerin wartet am Lagerplatz | die Abendrunde, ein Versprechen |
-| Tag 2 | Für das versprochene Dach fehlen Bretter | Der Säger kommt an die Forsthütte |
-| Tag 3 | Der Vorrat an Essen wird knapp | Uferhaus mit Fischer |
-| Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | erster Tausch, Zuzug. Ein Wohnhaus darf man vom ersten Morgen an bauen |
+| Minute 0 bis 4 | Der Karren hält, die Feuerstelle ist kalt. Am Waldrand winkt einer | Feuer anzünden, Forsthütte, Fischsteg oder Hof |
+| Minute 4 bis 9 | Die Bretter auf dem Karren reichen für ein Haus, zwei Familien wollen es | einer das Haus geben, die andere stellt ihr Zelt daneben auf |
+| Minute 9 bis 16 | Abend am Feuer, die Familie im Zelt bittet um ein Dach | ein Versprechen |
+| Minute 16 bis 26 | Morgen. Die Säge läuft | den Burgplatz abstecken, das zweite Haus |
+| Minute 26 bis 36 | In der zweiten Nacht raschelt es am Karren | den Dieb anhalten, danach Steinbruch, Hof und Saat |
+| Minute 36 bis 46 | Ein fremder Händler hält am Feuer | ein Tausch |
+| Minute 46 bis 60 | Der hölzerne Turm der Burg steht, abends ist Fest. Der Nachbar schickt einen Boten | hinaufsehen, helfen oder nicht |
 
-**Wer etwas will, kommt selbst.** Vor jedem neuen Gewerk steht jemand aus dem Dorf am Burgtor und sagt, warum er es braucht. Ein Klick auf ihn zeigt den Wunsch und das Gebäude, der nächste setzt es. Steht das Haus, bekommt er dort die erste Stelle.
+**Wer etwas will, kommt selbst.** Nach der ersten Stunde steht vor jedem neuen Gewerk jemand aus dem Dorf am Burgtor, am Lagerplatz noch am Feuer, und sagt, warum er es braucht. Ein Klick auf ihn zeigt den Wunsch und das Gebäude, der nächste setzt es. Steht das Haus, bekommt er dort die erste Stelle.
 
-Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
+Mehr kommt in der ersten Stunde nicht. Steuer, Rotten, große Karte und Winter haben Zeit bis zur zweiten.
 
 **Nichts steht wegen eines Klicks.** Was jeder gleich machen würde, geschieht von allein: die ersten Anbauten, Holz und Suppe für ein kaltes Haus, ein Begräbnis, das Brennholz, das im Winter vom Markt bleibt. Wendelin sagt dann nur, was los ist. Der Spieler geht immer vor: Setzt er selbst, weicht der Bau, der von allein kam, und fehlt ihm Holz für einen Auftrag, wird nichts von allein begonnen.
 
 **Der Name gehört dem Spieler.** Auf der Talkarte steht ein gewürfelter Ortsname. Man tippt ihn an und schreibt seinen eigenen, oder würfelt noch einmal. Später braucht ein neuer Name eine Urkunde mit Siegel und 50 Taler, am ersten Tag kostet sie nichts.
 
-**Aus dem Lagerplatz wird die Burg.** Zwei Familien kommen mit einem Karren an, zwei von vier Kisten hat der Spieler selbst aufgeladen. Wer kein Haus hat, schläft im Zelt, der Vorrat liegt auf dem Karren, abends sitzen alle am Feuer. Bis zu fünf Familien kommen auch dann, wenn noch kein Haus leer steht. Ab dem Hofdorf darf die Burg gebaut werden: 24 Stämme, 16 Bretter, 20 Steine. Ohne sie wird aus dem Hofdorf kein Dorf. Sie steht immer am selben, geprüften Platz.
+**Aus dem Lagerplatz wird die Burg.** Zwei Familien kommen mit einem Karren an, zwei von vier Kisten hat der Spieler selbst aufgeladen. Wer kein Haus hat, schläft im Zelt, der Vorrat liegt auf dem Karren, abends sitzen alle am Feuer. Bis zu fünf Familien kommen auch dann, wenn noch kein Haus leer steht. Sobald die erste Familie ein Dach hat, darf die Burg abgesteckt werden: 8 Stämme, 6 Bretter, 14 Steine. Zuerst wächst ein Turm aus Holz, für die Mauern braucht es Stein. Ohne sie wird aus dem Hofdorf kein Dorf. Sie steht immer am selben, geprüften Platz.
 
-**Acht kurze Lehren.** Wendelin erklärt acht Dinge mit je einem kurzen Satz. Am Anfang sind es Feuer, Forsthütte, wer die Arbeit macht, das erste Haus, Feierabend, Vorrat und Einzug, am ersten Herbstmorgen einmal der Winter. Keine hält das Spiel auf, und jede lässt sich wegklicken, auch alle auf einmal.
+**Das Dorf lehrt, nicht Wendelin.** Wo etwas zu tun ist, winkt einer, und ein Zeichen glimmt. Jeder Schritt ist eine Sache. Wer schneller ist, überholt ihn, und wer etwas anderes tut, wird nicht erinnert. Erst wenn ein Schritt vier Minuten liegt, sagt Wendelin einmal, was er sieht. Was in der ersten Stunde geschieht, geschieht auch dem, der die Einleitung abschaltet. Am ersten Herbstmorgen sagt Wendelin einmal, wie viele Tage es bis zum Schnee sind.
+
+**Morgens sieht man, was gestern entschieden wurde:** ein Herz am vergebenen Haus, ein Zeichen, wo gestohlen oder getauscht wurde.
+
+**Mit Gegnern oder friedlich** steht beim Gründen klein neben den Kisten. Friedlich heißt: Die Nachbarn handeln und heiraten, schicken aber nie einen Fehdebrief.
 
 ## Drei Täler
 

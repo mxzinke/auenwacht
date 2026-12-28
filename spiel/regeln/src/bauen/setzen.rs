@@ -62,9 +62,10 @@ impl Welt {
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
     pub fn burg_naechstes(&self) -> Option<Art> {
-        // First of all the castle itself, in place of the camp.
+        // First of all the castle itself, in place of the camp, as soon as one family has a roof.
         if self.lagerplatz() {
-            return (self.rang >= crate::wunsch::Rang::Hofdorf && self.burgbaustelle().is_none()).then_some(Burg);
+            let wohnt = self.haushalte.iter().any(|h| h.haus.is_some());
+            return ((wohnt || self.rang >= crate::wunsch::Rang::Hofdorf) && self.burgbaustelle().is_none()).then_some(Burg);
         }
         let stufe = self.bauten[0].stufe as usize;
         let art = *Art::BURG.get(stufe)?;

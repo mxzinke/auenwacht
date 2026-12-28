@@ -1,6 +1,20 @@
 //! Words about houses: what they are for, why one cannot stand here, what happens when they go.
 use super::*;
 
+/// When there will be something to eat from it, as long as we live on what the cart has brought.
+pub fn erstes_essen(welt: &Welt, a: Art) -> Option<String> {
+    if !welt.wird_gelehrt() {
+        return None;
+    }
+    let bis_herbst = regeln::kalender::ERNTE.checked_sub(regeln::kalender::im_jahr(welt.tag())).filter(|n| *n > 0);
+    match a {
+        Art::Uferhaus => Some(if welt.stunde() < 9. && welt.tag() > 0 { "Heute Abend gibt es den ersten Fisch".into() } else { "Morgen gibt es den ersten Fisch".into() }),
+        Art::Bauernhof | Art::Acker => {
+            bis_herbst.map(|n| if n == 1 { "Morgen beginnt die erste Ernte".into() } else { format!("In {n} Tagen gibt es die erste Ernte, dafür viel auf einmal") })
+        }
+        _ => None,
+    }
+}
 pub fn wozu(a: Art) -> &'static str {
     use Art::*;
     match a {

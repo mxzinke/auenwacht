@@ -248,6 +248,7 @@ impl Welt {
             buch: Buch::default(),
             gefuehrt: true,
             kenner: false,
+            friedlich: false,
             steht: None,
             geschichte: Geschichte::default(),
             meister: vec![],

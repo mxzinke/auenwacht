@@ -59,6 +59,22 @@ impl Werk {
         }
         self.streifen(&z, true)
     }
+    /// Two families want the one house: whoever is chosen moves in, the others pitch their tent beside it.
+    pub(super) fn vergabe(&self, welt: &Welt, familien: &[u32]) -> Gd<VBoxContainer> {
+        let mut s = self.stapel(8);
+        for h in familien.iter().filter_map(|&h| welt.haushalt(h)) {
+            let mut z = self.zeile(6);
+            for m in welt.leute.iter().filter(|m| m.haushalt == h.id && m.tot.is_none()).take(5) {
+                z.add_child(&self.bild(gesicht(m), 38., &m.name));
+            }
+            s.add_child(&z);
+            let mut b = self.wortknopf(&format!("Das Haus bekommt Familie {}", h.name), 290., Wunsch::Tu(Befehl::Vergib(h.id)));
+            self.sag(&b.clone().upcast(), "Die andere Familie ist nicht böse. Sie stellt ihr Zelt gleich daneben auf.");
+            b.set_h_size_flags(SizeFlags::SHRINK_BEGIN);
+            s.add_child(&b);
+        }
+        s
+    }
     pub(super) fn menschentafel(&self, welt: &Welt, id: u32, s: Stand2) -> Option<Gd<VBoxContainer>> {
         let m = welt.wer(id)?;
         let mut t = self.stapel(11);
@@ -173,6 +189,16 @@ impl Werk {
         }
         if let Some(g) = welt.gelegenheit_von(id) {
             t.add_child(&self.frage(welt, g, id));
+            return Some(t);
+        }
+        if welt.hausfrage().is_some_and(|f| f.paar.contains(&m.haushalt)) && m.rolle == Rolle::Dorf {
+            t.add_child(&self.satz(texte::hauswunsch(m.id), 17, 290.));
+            t.add_child(&self.vergabe(welt, &[m.haushalt]));
+            return Some(t);
+        }
+        // At the fire one asks the lord himself, not the castle.
+        if let Some(x) = welt.bitten.iter().find(|x| x.mensch == id && x.stand == regeln::wunsch::Stand::Offen) {
+            t.add_child(&self.bittsteller(welt, x));
             return Some(t);
         }
         if let Some(x) = welt.bitten.iter().find(|x| x.mensch == id && x.still && x.stand == regeln::wunsch::Stand::Versprochen) {
@@ -307,7 +333,7 @@ impl Werk {
     }
     /// What came of it, right where one has just decided.
     fn nachwort(&self, welt: &Welt, m: &regeln::leute::Mensch) -> Option<Gd<PanelContainer>> {
-        let (ordner, name, wort, _) = texte::meldung(letztes_wort(welt, m)?, welt.ortsname())?;
+        let (ordner, name, wort, _) = texte::meldung_hier(letztes_wort(welt, m)?, welt)?;
         let mut r = self.rahmen("sprechblase", 11.);
         let mut z = self.zeile(10);
         z.add_child(&self.bild(bild(ordner, &name), 40., ""));

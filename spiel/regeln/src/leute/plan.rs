@@ -312,8 +312,10 @@ impl Welt {
                 return p;
             }
         }
-        // As long as one sees the nail, those without a workshop go on after supper.
-        if m.arbeit.is_none() && m.wer != Wer::Kind && m.tagwerk.abend && self.bauhell() && self.baustelle() && self.bauhilfe(m, &mut p) {
+        // As long as one sees the nail, those without a workshop go on after supper. And nobody goes to bed before the first roof of all is on.
+        let abends = m.arbeit.is_none() && m.tagwerk.abend && self.bauhell() && self.baustelle();
+        let dach = self.haus_am_abend().is_some() && m.fuhre == Fuhre::Hand && !m.krank;
+        if m.wer != Wer::Kind && (abends || dach) && self.bauhilfe(m, &mut p) {
             return p;
         }
         if self.spaetschicht(m, &mut p) || self.am_feuer(m, nacht, &mut p) {

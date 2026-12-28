@@ -23,7 +23,8 @@ impl Welt {
             (Sache::Verlaufen | Sache::Schlafwandler | Sache::Nachtsuche, 0) | (Sache::Zecher, 0 | 2) => !self.helfer(v.ort, &[v.mensch, v.zweiter.unwrap_or(0)]).is_empty(),
             (Sache::Fremder(_), 0) => Ware::ESSEN.iter().any(|&w| self.bestand(w) > 0),
             (Sache::Wette, 0 | 1) => self.taler >= EINSATZ,
-            (Sache::Nachbar | Sache::Hochzeit, 0) => v.ware.is_some_and(|(w, n)| self.bestand(w) >= n as u32),
+            (Sache::Nachbar | Sache::Hochzeit, 0) | (Sache::Tausch, 0 | 1) => v.ware.is_some_and(|(w, n)| self.bestand(w) >= n as u32),
+            (Sache::Tausch, 2) => true,
             (Sache::Fund | Sache::Nickerchen | Sache::Wette | Sache::Morgenplan | Sache::Nachtwache | Sache::Fruehauf | Sache::Herold, 2) => true,
             (Sache::Hahn, 2) => self.taler >= EINSATZ,
             (Sache::Einkauf, k) => k == 2 || (k as usize) < self.zettel().len(),
@@ -118,6 +119,7 @@ impl Welt {
                 laeuft(self, (18.2 - self.stunde()).clamp(1., 2.6));
             }
             (Sache::Nachbar, 0) => laeuft(self, 8.),
+            (Sache::Tausch, 0 | 1) => laeuft(self, 5.),
             (Sache::Hochzeit, 0) => {
                 self.hochzeitsfest(&v);
                 self.in_die_arme(v.zweiter.unwrap_or(0), v.mensch);
@@ -127,7 +129,7 @@ impl Welt {
                 self.ausgang(v.was, v.name, wie, v.ort);
                 self.rufe(v.mensch, vec![Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
             }
-            (Sache::Nachbar, _) => {
+            (Sache::Nachbar | Sache::Tausch, _) => {
                 self.ausgang(v.was, v.name, 0, v.ort);
                 self.rufe(v.mensch, vec![Tun::Tu(Haltung::Strecken, 3.7, Wirkung::Nichts), Tun::Tu(Haltung::Verbeugen, 2.4, Wirkung::Nichts)]);
             }
@@ -392,6 +394,7 @@ impl Welt {
         // He pays back more than it was worth, but not at once.
         let taler = gegenwert(w, n);
         self.gegengabe = Some((self.tag() + 3, taler));
+        self.merke_entschieden(crate::stunde::Tat::Geholfen, v.ort);
         self.ausgang(v.was, v.name, 1, v.ort);
     }
     /// The whole village shall see it: this evening on the square, or the next.

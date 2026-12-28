@@ -67,6 +67,9 @@ pub enum Natur {
     NichtWinter,
     /// When one still speaks of the winter as of something to come.
     VorDemWinter,
+    // What the lord has built
+    /// A castle with walls round which the wind can howl: not before the camp is gone.
+    Burgmauern,
 }
 use Natur::*;
 
@@ -112,7 +115,7 @@ impl Natur {
             ApfelAmBaum => (um(8, 9), um(10, 21)),
             KohlImBeet => (um(5, 18), um(9, 30)),
             Weidegras => (um(3, 22), um(12, 1)),
-            WeicherBoden | OffenesWasser | Schnee | Sterne | Trocken => (0., 1.),
+            WeicherBoden | OffenesWasser | Schnee | Sterne | Trocken | Burgmauern => (0., 1.),
             Bootswetter => (um(3, 24), um(11, 25)),
             Frost => (um(10, 17), um(4, 7) + 1.),
             Winterkleid => (um(11, 9), um(3, 20) + 1.),
@@ -154,7 +157,7 @@ impl Natur {
 impl Welt {
     /// The same for this valley, where a hard winter freezes the lake sooner.
     pub fn es_gibt(&self, was: Natur) -> bool {
-        was.da(self.himmel(), self.uhr()) && (was != OffenesWasser || self.eis.dick <= 0.)
+        was.da(self.himmel(), self.uhr()) && (was != OffenesWasser || self.eis.dick <= 0.) && (was != Burgmauern || !self.lagerplatz())
     }
     /// Whether everything a story shows and speaks of is about.
     pub(crate) fn passt_zu(&self, natur: &[Natur], dinge: &[crate::requisit::Auftritt]) -> bool {
