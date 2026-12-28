@@ -50,6 +50,7 @@ fn bittet(w: &mut Welt, was: Anliegen) -> (u32, u32) {
         mal: 0,
         besorgt: false,
         seit: 0.,
+        still: false,
     });
     w.befehl(Befehl::Versprich(77777)).unwrap();
     (m.id, m.haushalt)
@@ -60,6 +61,7 @@ fn ein_gehaltenes_wort_bringt_taler_ans_tor() {
     let mut w = dorf();
     let (wer, haushalt) = bittet(&mut w, Anliegen::Holz);
     let haus = w.haushalt(haushalt).unwrap().haus.unwrap();
+    let name = w.wer(wer).unwrap().name.clone();
     w.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.kalt = 1.);
     let weg = std::mem::take(&mut w.bauten.iter_mut().find(|b| b.id == haus).unwrap().lager[Ware::Brennholz]);
     w.buch.raus[Ware::Brennholz as usize] += weg as i64;
@@ -72,7 +74,7 @@ fn ein_gehaltenes_wort_bringt_taler_ans_tor() {
     while bezahlt.is_none() && w.zeit < ab + 0.45 * TAG as f64 {
         let vorher = w.taler;
         w.schritt();
-        if let Some(Was::Lohn(_, n)) = w.meldungen.iter().rev().take(3).map(|m| m.was.clone()).find(|m| matches!(m, Was::Lohn(..))) {
+        if let Some(Was::Lohn(_, n)) = w.meldungen.iter().rev().take(3).map(|m| m.was.clone()).find(|m| matches!(m, Was::Lohn(n, _) if *n == name)) {
             let m = w.wer(wer).unwrap();
             assert!(abstand(m.ort, w.bauten[0].tuer()) < 6. && m.drin.is_none(), "{} steht bei {:?}", m.name, m.ort);
             assert_eq!(w.taler - vorher, n);

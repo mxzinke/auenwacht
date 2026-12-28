@@ -8,6 +8,9 @@ pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     }
     welt.meister_wartet().for_each(|x| (x.mensch, x.art as u8).hash(h));
     rat::griffe(welt).hash(h);
+    for x in welt.bitten.iter().filter(|x| x.still && x.stand == regeln::wunsch::Stand::Versprochen) {
+        (x.id, x.besorgt, welt.bitte_menge(x)).hash(h);
+    }
     for g in welt.gelegenheiten() {
         (g.id, (0..g.wege.len() as u8).map(|k| welt.weg_moeglich(g, k)).collect::<Vec<_>>(), g.rest().map(|r| (12. * r.0 / r.1) as u8)).hash(h);
     }
@@ -171,6 +174,9 @@ impl Werk {
         if let Some(g) = welt.gelegenheit_von(id) {
             t.add_child(&self.frage(welt, g, id));
             return Some(t);
+        }
+        if let Some(x) = welt.bitten.iter().find(|x| x.mensch == id && x.still && x.stand == regeln::wunsch::Stand::Versprochen) {
+            t.add_child(&self.bittsteller(welt, x));
         }
         if let Some(x) = welt.meister_wartet().find(|x| x.mensch == id) {
             let mut r = self.rahmen("sprechblase", 11.);
@@ -337,6 +343,11 @@ impl Werk {
                 }
                 t.add_child(&z);
             }
+            r.add_child(&t);
+            return Some(r);
+        }
+        // Nothing to decide: one only listens, and they go on by themselves.
+        if v.was.von_allein() && !kind {
             r.add_child(&t);
             return Some(r);
         }

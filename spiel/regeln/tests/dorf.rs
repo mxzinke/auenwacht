@@ -680,18 +680,18 @@ fn im_auental_bleibt_der_erste_winter_ruhig() {
 }
 
 #[test]
-fn das_erste_dach_kann_man_am_ersten_abend_versprechen() {
+fn wer_ein_dach_will_wartet_ohne_groll() {
     use wunsch::{Anliegen, Stand};
     let mut w = Welt::neu(1);
     bis_um(&mut w, 20.);
-    // A roof is nobody's lesson: it may be built from the first morning on, and so it may be promised.
+    // A roof is nobody's lesson: it may be built from the first morning on, and so it may be wished for.
     assert!(w.erlaubt(Art::Wohnhaus));
     let id = w.bitten.iter().find(|b| b.was == Anliegen::Dach).unwrap().id;
-    w.befehl(Befehl::Versprich(id)).unwrap();
     schritte(&mut w, 3. * TAG, false);
     assert_eq!(w.bitten.iter().find(|b| b.id == id).unwrap().stand, Stand::Versprochen);
     schritte(&mut w, 2. * TAG, false);
-    assert_eq!(w.bitten.iter().find(|b| b.id == id).unwrap().stand, Stand::Gebrochen);
+    // Nobody gave his word, so nobody has broken it.
+    assert_eq!(w.bitten.iter().find(|b| b.id == id).unwrap().stand, Stand::Vorbei);
     w.bilanz().unwrap();
 }
 

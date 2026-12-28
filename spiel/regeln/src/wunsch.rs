@@ -1,7 +1,6 @@
 //! Ranks of the place, new trades one at a time, and the round at the gate.
 use crate::bauen::{Art, Art::*};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wirkung};
-use crate::regisseur::{MIT_FRIST, OFFEN};
 use crate::welt::{BEGINN, Haushalt, Was};
 use crate::{Ort, TAG, Ware, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
@@ -113,6 +112,9 @@ pub struct Bitte {
     /// When they came with it.
     #[serde(default)]
     pub seit: f64,
+    /// Only a wish: nobody has to give his word for it, and nobody breaks it.
+    #[serde(default)]
+    pub still: bool,
 }
 impl Anliegen {
     /// Days a word has time.
@@ -506,7 +508,7 @@ impl Welt {
         let still = (self.tag() < 8 && self.her(self.letzter_anlass) > 110. || self.lange_still() && !self.winter_fragt())
             && !self.ohne_vorfaelle
             && self.zeit > crate::welt::BEGINN + 300.;
-        if still && (6.3..18.).contains(&self.stunde()) && self.vorfall_offen().is_none() && !self.bitten.iter().any(|b| b.stand == Stand::Offen) {
+        if still && (6.3..18.).contains(&self.stunde()) && self.vorfall_fragt().is_none() && !self.bitten.iter().any(|b| b.stand == Stand::Offen || self.her(b.seit) < 110.) {
             self.anliegen(1);
         }
     }
@@ -543,16 +545,16 @@ impl Welt {
         neu.sort_by(|a, b| b.0.total_cmp(&a.0));
         // Never three times the same.
         let mut n = self.bitten.iter().filter(|b| matches!(b.stand, Stand::Offen | Stand::Versprochen)).count();
-        // The director counts what else is open: nobody has more than three questions before him.
-        let frei = OFFEN.saturating_sub(self.offene_fragen()).min(MIT_FRIST.saturating_sub(self.laufende_fristen()));
-        let bis = (n + hoechstens.min(frei)).min(3);
+        let bis = (n + hoechstens).min(3);
         let mut arten: Vec<Anliegen> = vec![];
         let mut gefragt: Vec<u32> = vec![];
         for (_, haushalt, was) in neu {
             if n >= bis {
                 break;
             }
-            if arten.contains(&was) || gefragt.contains(&haushalt) {
+            // Only a feast costs so much that they have to ask. The rest they fetch as soon as it is there.
+            let still = was != Anliegen::Fest;
+            if arten.contains(&was) || gefragt.contains(&haushalt) || !still && (self.baut || !self.frage_passt(true)) {
                 continue;
             }
             let Some(m) = self.leute.iter().find(|m| m.haushalt == haushalt && m.tauglich() && m.rolle == Rolle::Dorf) else { continue };
@@ -563,23 +565,27 @@ impl Welt {
             self.naechste += 1;
             let mal = self.haushalte.iter_mut().find(|h| h.id == haushalt).map_or(0, |h| h.gebeten_um(was));
             let mal = if gross { mal } else { 0 };
+            let frist = was.frist(self.hat(Saege)) * TAG as f64;
             self.bitten.push(Bitte {
                 id: self.naechste,
                 mensch,
                 haushalt,
                 name: name.clone(),
                 was,
-                stand: Stand::Offen,
-                bis: self.zeit,
+                stand: if still { Stand::Versprochen } else { Stand::Offen },
+                bis: self.zeit + if still { frist } else { 0. },
                 lohn: was.lohn(),
                 dank: false,
                 trotz: 0.,
                 mal,
                 besorgt: false,
                 seit: self.zeit,
+                still,
             });
-            let ort = self.bauten[0].tuer();
-            self.melde(Was::Bitte(name), ort);
+            if !still {
+                let ort = self.bauten[0].tuer();
+                self.melde(Was::Bitte(name), ort);
+            }
         }
         let zuviel = self.bitten.len().saturating_sub(if gross { 60 } else { 24 });
         self.bitten.drain(..zuviel);
@@ -657,6 +663,10 @@ impl Welt {
             if !gut && self.zeit < b.bis {
                 continue;
             }
+            if b.still && !gut {
+                self.bitten[i].stand = Stand::Vorbei;
+                continue;
+            }
             self.bitten[i].stand = if gut { Stand::Gehalten } else { Stand::Gebrochen };
             if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == b.haushalt) {
                 h.versprechen = if gut { 1. } else { -1. };
@@ -668,7 +678,9 @@ impl Welt {
                 continue;
             }
             self.bitten[i].trotz = self.trotz_bis();
-            self.melde(if gut { Was::Gehalten(b.name) } else { Was::Gebrochen(b.name) }, ort);
+            if !b.still {
+                self.melde(if gut { Was::Gehalten(b.name) } else { Was::Gebrochen(b.name) }, ort);
+            }
         }
         self.launen();
     }

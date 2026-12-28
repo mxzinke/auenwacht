@@ -15,8 +15,11 @@ pub const OFFEN: usize = 3;
 pub const MIT_FRIST: usize = 2;
 /// Real seconds between two new questions: with an empty table, and with one still on it. Faster than that everything would be told within the
 /// first hour, and slower one sits and waits.
-const ATEM: f32 = 135.;
-const GEDULD: f32 = 165.;
+const ATEM: f32 = 115.;
+const GEDULD: f32 = 150.;
+/// In the evening one more comes a little earlier, for the night has none.
+const ABENDS: f32 = 19.4;
+const VOR_DER_NACHT: f32 = 45.;
 /// Even what hurries leaves time to look up.
 const LUFT: f32 = 15.;
 /// Nobody asks the lord anything before he has seen his valley.
@@ -89,13 +92,14 @@ impl Welt {
     /// All that waits for a word of the lord, whoever brought it up.
     pub fn offene_fragen(&self) -> usize {
         self.regie.offen.len()
-            + self.vorfall_offen().is_some() as usize
+            + self.vorfall_fragt().is_some() as usize
             + self.bitten.iter().filter(|b| b.stand == Stand::Offen).count()
             + self.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) as usize
     }
     /// All that is lost or broken after a certain hour, words the lord has given among them.
     pub fn laufende_fristen(&self) -> usize {
-        self.offene_fragen() - self.regie.offen.iter().filter(|g| g.frist.is_none()).count() + self.bitten.iter().filter(|b| b.stand == Stand::Versprochen && !b.besorgt).count()
+        self.offene_fragen() - self.regie.offen.iter().filter(|g| g.frist.is_none()).count()
+            + self.bitten.iter().filter(|b| b.stand == Stand::Versprochen && !b.besorgt && !b.still).count()
     }
     /// Room for one more question, with a clock or without.
     pub(crate) fn frage_passt(&self, mit_frist: bool) -> bool {
@@ -112,7 +116,7 @@ impl Welt {
     pub(crate) fn regie_sekunde(&mut self) {
         self.regie_abgang();
         // What others have asked counts like his own.
-        let neu = [self.vorfall_offen().map_or(self.regie.gesehen[0], |v| v.id), self.bitten.last().map_or(0, |b| b.id)];
+        let neu = [self.vorfall_fragt().map_or(self.regie.gesehen[0], |v| v.id), self.bitten.iter().rev().find(|b| !b.still).map_or(0, |b| b.id)];
         if neu != self.regie.gesehen {
             (self.regie.gesehen, self.regie.letzte) = (neu, self.takt);
         }
@@ -125,7 +129,15 @@ impl Welt {
             return;
         }
         let seit = self.regie_seit();
-        let ruhe = if self.offene_fragen() == 0 { ATEM } else { GEDULD };
+        let leer = self.offene_fragen() == 0;
+        // The last one of the day comes before they go to bed, or else nothing would happen until long after sunrise.
+        let ruhe = if leer && self.stunde() > ABENDS {
+            VOR_DER_NACHT
+        } else if leer {
+            ATEM
+        } else {
+            GEDULD
+        };
         if seit < LUFT || !(5.6..22.4).contains(&self.stunde()) {
             return;
         }

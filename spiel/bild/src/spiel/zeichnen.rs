@@ -186,6 +186,8 @@ impl Spiel {
                         t.tafel.vogt_sagt = Some((Spruch::Neu(a), 45.));
                     }
                 }
+                // What goes on by itself one sees and hears on the spot.
+                Was::Vorfall(was, _) if was.von_allein() => {}
                 Was::Vorfall(was, _) => {
                     use regeln::vorfall::Sache as S;
                     let (was, laut) = match was {
@@ -197,7 +199,7 @@ impl Spiel {
                     };
                     t.ton.klick(was, laut);
                 }
-                Was::Szene(..) | Was::Beschluss(..) => t.ton.klick("seite", 0.27),
+                Was::Beschluss(..) => t.ton.klick("seite", 0.27),
                 Was::Frage(..) => t.ton.klick("tafelAuf", 0.3),
                 Was::Bitte(_) => t.ton.klick("knock", 0.32),
                 Was::Zuzug(..) => t.ton.bei("wheel", p, 0.33),
@@ -777,7 +779,7 @@ impl Spiel {
                 ("bau", g.as_str(), 46.)
             } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
                 ("knopf", "wunsch", 42.)
-            } else if let Some(v) = self.welt.vorfall_offen().filter(|v| v.mensch == m.id) {
+            } else if let Some(v) = self.welt.vorfall_fragt().filter(|v| v.mensch == m.id) {
                 ("knopf", tafel::antwort::blase(v.was), 44.)
             } else if let Some(g) = self.welt.gelegenheiten().iter().find(|g| g.mensch == m.id) {
                 // The red one only for the last quarter of its time.

@@ -346,6 +346,14 @@ impl Werk {
                 t.add_child(&self.bittsteller(welt, x));
             }
         }
+        if b.art == Art::Burg {
+            if let Some(r) = welt.leumund().vor_allem() {
+                let mut z = self.zeile(8);
+                z.add_child(&self.bild(bild("knopf", "klatsch"), 34., "Das kommt von dem, was du entschieden hast. Mit neuen Urteilen ändert es sich."));
+                z.add_child(&self.satz(&format!("Die Leute sagen: Unser Burgherr ist {}.", texte::ruf(r)), 17, 250.));
+                t.add_child(&self.streifen(&z, false));
+            }
+        }
         if b.art == Art::Burg && welt.rang >= regeln::wunsch::Rang::Marktflecken {
             t.add_child(&self.nachbarn(welt));
         }

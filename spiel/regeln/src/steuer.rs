@@ -2,6 +2,7 @@
 //! Work and trade fill the purses, the tax takes its part of both: at the stall at once, at the door every few days.
 //! Pennies here, a hundred to the thaler, so that a tenth of a small sum is not nothing. None of them comes from nowhere: `geldbilanz`.
 use crate::bauen::Art::*;
+use crate::gelegenheit::Ruf;
 use crate::kasse::Posten;
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
@@ -546,6 +547,7 @@ impl Welt {
     /// Let go, given time, or taken from them.
     pub(crate) fn schuldspruch(&mut self, mensch: u32, k: u8) {
         let Some(haushalt) = self.wer(mensch).map(|m| m.haushalt) else { return };
+        self.regie.leumund.zieh([Ruf::Mild, Ruf::Gerecht, Ruf::Streng][k.min(2) as usize]);
         let tag = self.tag() + 1;
         (self.steuer.fall, self.steuer.letzter_fall) = (None, tag);
         let pfand = self.pfaendbar(haushalt);

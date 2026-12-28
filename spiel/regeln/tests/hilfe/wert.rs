@@ -2,7 +2,7 @@
 //! The little stories are judged by their numbers alone, the older ones by hand.
 use regeln::{
     gelegenheit::{Folge, Gelegenheit, Seite, Weg},
-    klein::{AB, Antwort, KLEIN},
+    klein::KLEIN,
     vorfall::{Fremd, Sache},
     wunsch::Anliegen,
 };
@@ -39,40 +39,9 @@ impl Wert {
 /// Below this nobody notices a mood, see wirkt.rs.
 const MERKLICH: f32 = 0.04;
 
-/// What an answer brings on average: thalers, goods, him, her, the village.
-fn bilanz(a: &Antwort) -> [f32; 5] {
-    let n = a.aus.len().max(1) as f32;
-    let im_mittel = |f: &dyn Fn(&regeln::klein::Folge) -> f32| a.aus.iter().map(f).sum::<f32>() / n;
-    let ware = |w: regeln::Ware, n: i32| (w.wert() * n) as f32;
-    [
-        im_mittel(&|f| f.taler as f32) - a.taler as f32,
-        im_mittel(&|f| f.ware.map_or(0., |(w, n)| ware(w, n))) - a.ware.map_or(0., |(w, n)| ware(w, n as i32)),
-        im_mittel(&|f| f.er),
-        im_mittel(&|f| f.sie),
-        im_mittel(&|f| f.dorf),
-    ]
-}
-/// So many answers are left once those are gone that are nowhere better than another one.
-fn echte_wege(b: &[[f32; 5]]) -> usize {
-    let schlaegt = |a: &[f32; 5], x: &[f32; 5]| a.iter().zip(x).all(|(a, x)| a >= x);
-    let mut v: Vec<[f32; 5]> = vec![];
-    for x in b {
-        if !v.contains(x) && !b.iter().any(|a| a != x && schlaegt(a, x)) {
-            v.push(*x);
-        }
-    }
-    v.len()
-}
 fn klein(k: u8) -> Wert {
     let x = &KLEIN[k as usize];
-    let b: Vec<_> = x.antworten.iter().map(bilanz).collect();
-    let kostet = x.antworten.iter().any(|a| a.taler > 0 || a.ware.is_some());
-    let kraenkt = b.iter().any(|b| b[2..].iter().any(|w| *w < -MERKLICH));
-    // Another story takes it up, or the answer holds for days.
-    let folge = x.frage.is_some() || KLEIN.iter().any(|y| y.nach.is_some_and(|n| n.0 == AB + k));
-    // For the winter the numbers stand in winterfrage.rs.
-    let wege = x.frage.is_some() || echte_wege(&b) > 1;
-    let preis = x.frage.is_some() || kostet || kraenkt;
+    let [wege, preis, folge] = regeln::klein::gewicht(k);
     let klasse = match () {
         _ if !(wege && preis && folge) => Klasse::Anekdote,
         _ if x.mit == regeln::klein::Mit::Keiner => Klasse::Abwaegen,
@@ -87,8 +56,8 @@ pub fn geschichte(s: Sache) -> Wert {
         Sache::Klein(k) => klein(k),
         // To send for the child oneself is free and always right.
         Sache::Verlaufen => w(false, false, true, Anekdote),
-        // Only moods, and they are gone within the week.
-        Sache::Fund => w(true, true, false, Anekdote),
+        // His or theirs: they remember how open his hand is.
+        Sache::Fund => w(true, true, true, Abwaegen),
         // The day shows who was right.
         Sache::Wette => w(true, true, true, Abwaegen),
         Sache::Nachbar | Sache::Hochzeit | Sache::Herold => w(true, true, true, Abwaegen),

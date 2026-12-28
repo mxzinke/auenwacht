@@ -118,7 +118,7 @@ impl Fluss {
     fn offen(&mut self, w: &Welt) -> Vec<Offen> {
         let mut v = vec![];
         let mut da = |name: String, was: String, klasse, lohnt, dauerhaft| v.push(Offen { folge: lohnt, name, was, klasse, lohnt, dauerhaft });
-        if let Some(x) = w.vorfall_offen() {
+        if let Some(x) = w.vorfall_fragt() {
             let g = wert::geschichte(x.was);
             da(format!("Geschichte {}", x.id), format!("{:?}", x.was), g.klasse, g.lohnt(), false);
         }
@@ -181,7 +181,7 @@ impl Fluss {
                 da(format!("Händler {}", h.id), format!("Händler {:?}", h.gast), Klasse::Markt, false, true);
             }
         }
-        if let Some(x) = w.vorfall_offen() {
+        if let Some(x) = w.vorfall_fragt() {
             v[0].folge = wert::geschichte(x.was).folge;
         }
         v
@@ -189,10 +189,10 @@ impl Fluss {
     /// What gets worse or is gone if nobody sees to it soon.
     fn dringend(w: &Welt) -> usize {
         let eilt = |a: Anliegen| matches!(a, Anliegen::Dach | Anliegen::Holz | Anliegen::Essen);
-        w.vorfall_offen().is_some() as usize
+        w.vorfall_fragt().is_some() as usize
             + w.gelegenheiten().iter().filter(|g| g.frist.is_some()).count()
             + w.bitten.iter().filter(|b| b.stand == Stand::Offen && eilt(b.was)).count()
-            + w.bitten.iter().filter(|b| b.stand == Stand::Versprochen && !b.besorgt && b.bis - w.zeit < 0.2 * TAG as f64).count()
+            + w.bitten.iter().filter(|b| b.stand == Stand::Versprochen && !b.besorgt && !b.still && b.bis - w.zeit < 0.2 * TAG as f64).count()
             + w.banden.iter().any(|b| b.lager.is_none() && !b.flieht) as usize
             + w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) as usize
             + w.haushalte.iter().filter(|h| h.koffer).count()
@@ -201,9 +201,9 @@ impl Fluss {
     }
     /// Everything somebody waits for until a certain hour.
     fn tickend(w: &Welt) -> usize {
-        w.vorfall_offen().is_some() as usize
+        w.vorfall_fragt().is_some() as usize
             + w.gelegenheiten().iter().filter(|g| g.frist.is_some()).count()
-            + w.bitten.iter().filter(|b| b.stand == Stand::Offen || b.stand == Stand::Versprochen && !b.besorgt).count()
+            + w.bitten.iter().filter(|b| b.stand == Stand::Offen || b.stand == Stand::Versprochen && !b.besorgt && !b.still).count()
             + w.fehde().is_some_and(|f| f.pfahl && f.antwort.is_none()) as usize
             + w.haushalte.iter().filter(|h| h.koffer).count()
     }

@@ -22,9 +22,9 @@ pub const ALTE: &[Worte] = &[
         "Im Wald suchen|Allein heimfinden lassen|Zurück ins Dorf!", "{n} ist wieder da und erzählt, dass der Bär aus der Nähe wie ein Baum aussah.|{n} ist allein heimgekommen und hätte sich viel lieber vom Bären tragen lassen.", ""),
     // A pot in the ground. Ends: coins, kept.
     (1, 0, "{n} hat Münzen ausgegraben.", "Ich hab einen Topf voller Münzen gefunden. Wem gehört der jetzt?", "",
-        "Alles in die Kasse|Den Fund teilen|Behalte die Münzen", "Von dem Geld aus dem Topf kommen {t} Taler in deine Kasse.|{n} behält das Geld und zählt zum dritten Mal nach.", "Vor lauter Aufregung hat {n} den Topf gleich wieder eingegraben."),
+        "Alles in die Kasse|Den Fund teilen|Behalte die Münzen", "Von dem Geld aus dem Topf kommen {t} Taler in deine Kasse.|{n} behält das Geld und zählt zum dritten Mal nach.", "Weil keiner gesagt hat, wem das Geld gehört, hat {n} den Topf wieder eingegraben."),
     (1, 1, "{n} hat Geld im Boden gefunden.", "Beim Graben hab ich Geld gefunden und erst noch gedacht, es hätte in meinem Knie geknackt!", "",
-        "Alles an die Burg|Jeder bekommt die Hälfte|Das Geld gehört dir", "Aus dem Fund gehen {t} Taler an die Burg.|{n} behält die Münzen und klopft jetzt überall auf den Boden.", "Das Geld liegt noch in der Erde, weil {n} das Geräusch für ein Knacken im Knie hielt."),
+        "Alles an die Burg|Jeder bekommt die Hälfte|Das Geld gehört dir", "Aus dem Fund gehen {t} Taler an die Burg.|{n} behält die Münzen und klopft jetzt überall auf den Boden.", "{n} hat das Geld in der Erde gelassen und traut sich nicht, es einfach zu behalten."),
     (1, 2, "{n} hat einen Schatz gefunden.", "Wenn man hier Geld aus der Erde holt, möcht ich wissen, wer das gepflanzt hat!", "",
         "Den Schatz einziehen|Die Hälfte einziehen|Alles für dich", "Mit den ausgegrabenen Münzen hast du jetzt {t} Taler mehr.|{n} behält den Schatz und gießt jetzt das Loch.", "{n} hat den Schatz wieder vergraben und die Stelle fürs Frühjahr markiert."),
     // A bet. Ends: won, lost, a draw, none.

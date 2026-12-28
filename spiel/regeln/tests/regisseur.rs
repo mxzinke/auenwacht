@@ -193,3 +193,32 @@ fn jeder_fall_hat_seine_worte() {
         assert!(!w.0.ends_with('.') && w.4.ends_with(['.', '!']) && w.3.iter().all(|x| x.1.ends_with(['.', '!'])), "Fall {k}: Satzende");
     }
 }
+/// What needs no answer goes on without one: no story to smile at waits for a click, no wish for a promise, and nobody is cross about it.
+#[test]
+fn anekdoten_und_wuensche_laufen_von_allein() {
+    let (mut w, mut s) = (Welt::neu(5001), spieler::Suche::default());
+    (s.tuechtig, s.bedenkt) = (true, 20.);
+    let (mut seit, mut gespielt, mut wuensche) = (None::<(u32, f64)>, 0, HashSet::new());
+    while w.tag() < 4 {
+        w.schritt();
+        if w.takt % 100 == 0 {
+            spieler::regiere(&mut w, &mut s);
+        }
+        let v = w.vorfall_offen().filter(|v| v.was.von_allein()).map(|v| (v.id, v.was));
+        match (v, seit) {
+            (Some((id, was)), Some((alt, ab))) if id == alt => assert!(w.spielzeit() - ab < 15., "{was:?} wartet auf eine Antwort"),
+            (Some((id, _)), _) => {
+                gespielt += 1;
+                seit = Some((id, w.spielzeit()));
+            }
+            _ => seit = None,
+        }
+        for b in &w.bitten {
+            assert!(!b.still || !matches!(b.stand, wunsch::Stand::Offen | wunsch::Stand::Gebrochen), "{:?}", b.was);
+            assert!(b.still || b.was == wunsch::Anliegen::Fest, "{:?} ist ein Botengang", b.was);
+            wuensche.insert(b.id);
+        }
+    }
+    println!("{gespielt} Szenen, {} Wünsche", wuensche.len());
+    assert!(gespielt >= 4 && !wuensche.is_empty(), "{gespielt} Szenen, {} Wünsche", wuensche.len());
+}

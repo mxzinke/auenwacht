@@ -393,6 +393,7 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
     let mut w = basis.clone();
     w.vorfall = None;
     w.szene = None;
+    w.regie = Default::default();
     w.ohne_vorfaelle = true;
     // To the hour it belongs to.
     let ziel = x.zeit.0 + 0.7;
@@ -450,8 +451,10 @@ fn probiere(basis: &Welt, k: u8) -> Vec<String> {
         }
         match ende {
             None => fehler.push(format!("{k}/{a} endet nicht: {:?}", w.vorfall)),
-            Some((_, wie)) if stumm != (wie == STUMM as i32) => fehler.push(format!("{k}/{a}: Ende {wie}")),
-            Some((t, _)) if !stumm && t > 120. => fehler.push(format!("{k}/{a}: erst nach {t:.0} s, {tut:?}")),
+            // Without an answer the light ones go on by themselves, one way or the other.
+            Some((_, wie)) if stumm != (wie == STUMM as i32) && !(stumm && Sache::Klein(k).von_allein()) => fehler.push(format!("{k}/{a}: Ende {wie}")),
+            // Nobody waits for those that go on by themselves.
+            Some((t, _)) if !stumm && t > if Sache::Klein(k).von_allein() { 240. } else { 120. } => fehler.push(format!("{k}/{a}: erst nach {t:.0} s, {tut:?}")),
             _ if !stumm && tut.iter().filter(|h| *h != "Stehen").count() == 0 => fehler.push(format!("{k}/{a}: keiner tut etwas")),
             _ => {}
         }
@@ -560,7 +563,9 @@ fn beim_lesen_laeuft_keine_frist() {
     let mut w = dorf(2, 1.4);
     w.vorfall = None;
     let k = (0..KLEIN.len() as u8)
-        .find(|&k| KLEIN[k as usize].nach.is_none() && KLEIN[k as usize].zeit.0 < 10. && KLEIN[k as usize].zeit.1 > 16. && w.beginne(Sache::Klein(k)))
+        .find(|&k| {
+            !Sache::Klein(k).von_allein() && KLEIN[k as usize].nach.is_none() && KLEIN[k as usize].zeit.0 < 10. && KLEIN[k as usize].zeit.1 > 16. && w.beginne(Sache::Klein(k))
+        })
         .unwrap();
     while w.vorfall_offen().is_none() {
         w.schritt();
