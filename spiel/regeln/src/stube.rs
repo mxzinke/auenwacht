@@ -92,8 +92,9 @@ impl Welt {
     }
     /// A free seat on the bench of this house, the way it faces, and whether it is the left one.
     fn werkbank(&self, b: &Bau, wer: u32) -> Option<(Ort, Ort, bool)> {
-        let s = self.hof(b).into_iter().find(|s| s.was == Zeug::Bank)?;
-        [-0.47, 0.47].map(|q| (s.welt([q, 0.15]), s.welt([q, 4.]), q < 0.)).into_iter().find(|x| self.frei_fuer(wer, x.0))
+        let s = self.hof(b).into_iter().take(b.hof_steht as usize).find(|s| s.was == Zeug::Bank)?;
+        let s = self.feste_baenke().iter().find(|bank| bank.ort == s.ort)?;
+        [-0.47, 0.47].map(|q| (s.stand(q), s.welt(q, 4.), q < 0.)).into_iter().find(|x| self.frei_fuer(wer, x.0))
     }
     /// While somebody is at it. True ends this grip: when it is done, or when it starts to rain, and then the whole work.
     pub(crate) fn an_der_arbeit(&mut self, m: &mut Mensch, id: u32, k: Kunst, dt: f32) -> bool {

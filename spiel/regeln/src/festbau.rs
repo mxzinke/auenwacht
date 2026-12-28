@@ -625,7 +625,7 @@ impl Welt {
                 (0..6).map(|k| w + k as f32).map(|w| [[r * w.sin(), r * w.cos()], [0., 0.]]).collect()
             }
         };
-        let gut = |x: &&[Ort; 2]| self.karte.frei(a.welt(x[0])) && self.frei_fuer(m.id, a.welt(x[0]));
+        let gut = |x: &&[Ort; 2]| self.karte.frei(a.welt(x[0])) && self.feste_baenke().iter().all(|b| b.abstand(a.welt(x[0])) > 0.38) && self.frei_fuer(m.id, a.welt(x[0]));
         let x = stellen.iter().find(gut).unwrap_or(&stellen[nr % stellen.len()]);
         (a.welt(x[0]), a.welt(x[1]))
     }

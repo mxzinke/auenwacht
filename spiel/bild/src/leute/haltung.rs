@@ -415,7 +415,7 @@ pub(super) fn waehle<'a>(f: &Figur, m: &Mensch, u: &Umstand, buch: &'a Buch, zul
     }
     // Out of doors there is no bench at hand: into the grass, or on one's feet where it is cold or the cart waits.
     if m.haltung == Haltung::Essen && m.drin.is_none() && !m.auf_bank() {
-        let sitzt = m.fuhre == Fuhre::Hand && welt.jahreszeit() != 3 && m.id % 4 != 0 && !u.nass;
+        let sitzt = welt.isst_am_boden(m, u.nass);
         clip = format!("{art}_essen_{}", if sitzt { "boden" } else { "stehen" });
     }
     if m.haltung == Haltung::Stehen && ["stehen", "stehen_2"].iter().any(|n| clip == format!("{art}_{n}")) && welt.fragt_am_tor(m) {

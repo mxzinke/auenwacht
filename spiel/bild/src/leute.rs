@@ -166,8 +166,6 @@ struct Figur {
     folge: (Haltung, u32),
     /// Children sit higher than their legs are long.
     hub: f32,
-    /// How far towards the edge of the bench a woman sits.
-    vor: f32,
     haelt: String,
     /// Where the tool in the hand belongs.
     ruhe: Option<Ruhe>,
@@ -276,6 +274,7 @@ pub struct Schlag {
 const HUELLE: Aabb = Aabb { position: Vector3::new(-2., -0.9, -2.), size: Vector3::new(4., 3.6, 4.) };
 type Schrank = HashMap<String, (Gd<Mesh>, Gd<Skin>)>;
 pub struct Leute {
+    baenke: Option<(u64, Vec<regeln::sitz::Bank>)>,
     betten: HashMap<u32, gefecht::Bett>,
     wurzel: Gd<Node3D>,
     vorlagen: HashMap<&'static str, Gd<Node3D>>,
@@ -377,6 +376,7 @@ impl Leute {
             stoff,
             buch,
             betten: HashMap::new(),
+            baenke: None,
             figuren: HashMap::new(),
             ruhe: vec![],
             schlaege: vec![],
@@ -481,7 +481,6 @@ impl Leute {
             krug: false,
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
-            vor: 0.,
             haelt: String::new(),
             ruhe: None,
             vorher: p,
@@ -605,6 +604,9 @@ impl Leute {
         (self.traegt, self.anteil) = ([None; 2], anteil);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
+        if self.baenke.as_ref().is_none_or(|(t, _)| *t != welt.takt) {
+            self.baenke = Some((welt.takt, welt.sitzbaenke()));
+        }
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.wer != Wer::Kind && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         let mut tueren: Vec<_> = self.figuren.iter().filter_map(|(id, f)| f.gang.as_ref().map(|g| g.stand(*id))).collect();
         vor.bis("L Vorarbeit");
@@ -693,6 +695,7 @@ impl Leute {
                 f.neigt = if f.lage.is_some() { neigt + (l.2 - neigt).clamp(-0.6 * dt * tempo, 0.6 * dt * tempo) } else { l.2 };
                 f.nach = Some((p, blick));
             }
+            f.an_der_bank(m, welt, &self.baenke.as_ref().unwrap().1, &mut p, &mut blick, anteil);
             f.lage = Some((p, blick, f.neigt));
             if let Some(k) = traeger.iter().position(|t| *t == Some(m.id)) {
                 self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
@@ -773,7 +776,11 @@ impl Leute {
             uhr.bis("L Beginne");
             let frei = paarplatz.is_some() || wand || oben != Oben::Nein;
             let lauf = f.lauf(m, welt, c, handel.get(&m.id), frei, u.tritt, eigen);
-            let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
+            let takt = if f.clip.ends_with("_hinsetzen") && m.haltung == Haltung::Hinsetzen || f.clip.ends_with("_aufstehen") && m.haltung == Haltung::Aufstehen {
+                Some(regeln::sitz::phase(m, anteil) * c.dauer)
+            } else {
+                gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt))
+            };
             let am_karren = m.haltung == Haltung::Stehen && f.clip.ends_with("_kippen");
             if am_karren && f.seit > 0. {
                 f.seit = 0.;

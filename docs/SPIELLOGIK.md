@@ -62,7 +62,7 @@ Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine 
 - **Auch der harte Herr kann herrschen.** Er zwingt, zahlt mehr Sold und lebt von Beute. Das ist schneller, aber teurer und wackliger.
 - **Es gibt immer einen Weg zurück.** Ein Fest, ein Steuererlass oder ein Sieg drehen die Stimmung.
 
-*Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Steuern, Freiwillige, Arbeit, Geburten, Zuzug und Wegzug. Auf Vergehen wirkt sie noch nicht, und der Ruf bewirkt fast nichts.
+*Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Steuern, Freiwillige, Arbeit, Geburten, Zuzug und Wegzug. Auf Vergehen wirkt sie noch nicht, und der Ruf bewirkt fast nichts. Beim Fest und am Feierabend setzen sich die Leute auf die Bänke und Stämme. Wer vorbeigeht oder tanzt, lässt ihnen Platz.
 
 ### Erlasse
 

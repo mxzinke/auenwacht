@@ -124,12 +124,14 @@ impl Welt {
                 }
             };
             self.ins_zelt(m, &mut neu);
+            self.vor_die_bank(&mut neu);
             if m.hoch <= 0. {
                 self.reserviere(m, &mut neu);
             }
             // Nobody falls onto a bench or jumps up from it.
             if let Some(i) = neu.iter().position(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))) {
-                neu.insert(i + 1, Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
+                let ende = i + neu.iter().skip(i).take_while(|t| matches!(t, Tun::Tu(Haltung::Sitzen, ..))).count();
+                neu.insert(ende, Tun::Tu(Haltung::Aufstehen, 1.6, Wirkung::Nichts));
                 neu.insert(i, Tun::Tu(Haltung::Hinsetzen, 1.85, Wirkung::Nichts));
                 // Nor does he get up only to sit down again.
                 if m.haltung == Haltung::Sitzen && neu.iter().take(i).all(|t| matches!(t, Tun::Schau(_)) || matches!(t, Tun::Geh(z) if abstand(*z, m.ort) < 0.3)) {

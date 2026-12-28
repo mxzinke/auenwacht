@@ -604,7 +604,12 @@ impl Welt {
         if m.wer == Wer::Kind || z < 0.15 {
             return self.vor_der_tanne(m, &f, p);
         }
-        let hier = f.dinge.iter().filter(|a| a.was == Festding::Bude && a.fertig()).flat_map(Aufbau::theke).filter(|x| self.karte.frei(x.0) && self.frei_fuer(m.id, x.0));
+        let hier = f
+            .dinge
+            .iter()
+            .filter(|a| a.was == Festding::Bude && a.fertig())
+            .flat_map(Aufbau::theke)
+            .filter(|x| self.karte.frei(x.0) && self.feste_baenke().iter().all(|b| b.abstand(x.0) > 0.34) && self.frei_fuer(m.id, x.0));
         let Some((o, dort)) = hier.min_by(|a, b| abstand(a.0, m.ort).total_cmp(&abstand(b.0, m.ort))) else { return false };
         p.extend([Tun::Geh(o), Tun::Schau(dort), tu([Haltung::Trinken, Haltung::Essen][self.zufall.unter(2)], 8.)]);
         p.push_back([tu(Haltung::Reden, 6.), tu(Haltung::Lachen, 1.84), tu(Haltung::Zeigen, 3.26)][self.zufall.unter(3)].clone());
@@ -628,7 +633,12 @@ impl Welt {
         // Nobody dances on the stage, behind it or on a counter, nor with the arms round the post of a stand.
         let bude = |o: Ort| f.dinge.iter().any(|a| a.was == Festding::Bude && abstand(a.ort, o) < 2.);
         let luftig = |w: &Welt, o: Ort| {
-            !w.zu_heiss(o) && !bude(o) && !w.im_reigen(o) && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9))) && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4)
+            w.feste_baenke().iter().all(|b| b.abstand(o) > 0.85)
+                && !w.zu_heiss(o)
+                && !bude(o)
+                && !w.im_reigen(o)
+                && (0..8).all(|k| w.karte.frei(um(o, k as f32 * 0.785, 0.9)))
+                && w.buehnenplatz().is_none_or(|b| abstand(b.0, o) >= 3.4)
         };
         let mut ort = um(platz, w, r);
         // Where the ring is full, one stands a step further out.
@@ -692,7 +702,10 @@ impl Welt {
         }
         if abends || z < 0.2 {
             let tisch = f.dinge.iter().filter(|a| a.fertig()).flat_map(Aufbau::theke);
-            let hier = tisch.into_iter().filter(|x| self.karte.frei(x.0) && self.frei_fuer(m.id, x.0)).min_by(|a, b| abstand(a.0, m.ort).total_cmp(&abstand(b.0, m.ort)));
+            let hier = tisch
+                .into_iter()
+                .filter(|x| self.karte.frei(x.0) && self.feste_baenke().iter().all(|b| b.abstand(x.0) > 0.34) && self.frei_fuer(m.id, x.0))
+                .min_by(|a, b| abstand(a.0, m.ort).total_cmp(&abstand(b.0, m.ort)));
             if let Some((o, z)) = hier {
                 p.extend([Tun::Geh(o), Tun::Schau(z)]);
                 p.push_back(if abends { Tun::Tu(Haltung::Essen, 14., Wirkung::Abend) } else { tu(Haltung::Trinken, 7.) });

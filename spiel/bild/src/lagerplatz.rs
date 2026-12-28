@@ -10,10 +10,10 @@ use godot::classes::*;
 use godot::obj::EngineBitfield;
 use godot::prelude::*;
 use landschaft::{Belag, Flaeche};
-use regeln::kampf::STAMMKREIS;
 use regeln::lagerstapel::{Stapel, auf_dem_karren};
 use regeln::leute::{Mensch, Wer};
-use regeln::nachtleben::STAEMME;
+use regeln::sitz::sitzholz;
+
 use regeln::{Ort, Ware, Welt};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -98,33 +98,6 @@ fn plaetze(w: Ware, n: usize, kasten: Aabb, stapel: &[Stapel]) -> Vec<(Transform
     let unten = stapel.iter().filter(|s| s.ware == w).flat_map(|s| (0..s.menge as usize).map(|i| (lage(s.ort, 0., s.dreh) * in_reihe(w, i), false)));
     aus.extend(unten.take(n - oben));
     aus
-}
-
-/// What they sit on: a log for two who sit side by side, a log or a block for whoever sits alone. A log (true) or a block, where, and its turn.
-/// The wood lies a hand's breadth behind the seat, as at every other fire.
-fn sitzholz(feuer: Ort, sitze: &[(Ort, f32)]) -> Vec<(bool, Ort, f32)> {
-    let hinter = |p: Ort, w: f32| [p[0] - 0.15 * w.sin(), p[1] - 0.15 * w.cos()];
-    if sitze.is_empty() {
-        return STAEMME.into_iter().map(|w| (true, [feuer[0] + STAMMKREIS * w.sin(), feuer[1] + STAMMKREIS * w.cos()], w + PI)).collect();
-    }
-    let mut v = vec![];
-    let mut k = 0;
-    while k < sitze.len() {
-        let (p, w) = sitze[k];
-        match sitze.get(k + 1) {
-            Some(&(q, _)) if regeln::abstand(p, q) < 1.3 => {
-                let m = [(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5];
-                let w = (feuer[0] - m[0]).atan2(feuer[1] - m[1]);
-                v.push((true, hinter(m, w), w));
-                k += 2;
-            }
-            _ => {
-                v.push((k % 3 == 0, hinter(p, w), w));
-                k += 1;
-            }
-        }
-    }
-    v
 }
 
 struct Form {

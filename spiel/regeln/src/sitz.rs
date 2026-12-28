@@ -1,0 +1,376 @@
+//! Where the wood actually stands. The destination of a walk is in front of it.
+//! Only the sitting animation moves the hips back over the board.
+use crate::nachtleben::{STAEMME, STAMMKREIS};
+use crate::{
+    Art, Bau, Haltung, Mensch, Ort, Welt, Wer, Zierde, abstand,
+    fest::{Feier, Festding},
+    hof::Zeug,
+    leute::Tun,
+};
+use std::f32::consts::PI;
+
+pub const MARKT: [(f32, f32, f32); 3] = [(8.4, -4.2, -PI * 0.36), (-0.9, -8.75, 0.), (0.7, 8.75, PI)];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Holz {
+    Hof,
+    Weg,
+    Markt,
+    Tisch,
+    Gasthaus,
+    Stamm,
+    Klotz,
+}
+#[derive(Clone, Copy, Debug)]
+pub struct Bank {
+    pub art: Holz,
+    pub ort: Ort,
+    pub dreh: f32,
+    pub oben: f32,
+    pub halb: Ort,
+    pub bereit: bool,
+    pub(crate) zugang: bool,
+    achsen: Ort,
+}
+
+impl Bank {
+    pub fn neu(art: Holz, ort: Ort, dreh: f32, boden: f32) -> Self {
+        let (halb, hoehe) = match art {
+            Holz::Hof | Holz::Weg => ([0.978, 0.26], 0.518),
+            Holz::Markt => ([0.9, 0.21], 0.485),
+            Holz::Tisch => ([1.1225, 0.2335], 0.5135),
+            Holz::Gasthaus => ([0.95, 0.2335], 0.5135),
+            Holz::Stamm => ([0.95, 0.276], 0.51),
+            Holz::Klotz => ([0.25, 0.25], 0.512),
+        };
+        let (s, c) = dreh.sin_cos();
+        Self { art, ort, dreh, oben: boden + hoehe, halb, bereit: true, zugang: true, achsen: [s, c] }
+    }
+    pub fn welt(&self, x: f32, z: f32) -> Ort {
+        let [s, c] = self.achsen;
+        [self.ort[0] + x * c + z * s, self.ort[1] - x * s + z * c]
+    }
+    pub fn lokal(&self, p: Ort) -> Ort {
+        let [s, c] = self.achsen;
+        let [x, z] = [p[0] - self.ort[0], p[1] - self.ort[1]];
+        [x * c - z * s, x * s + z * c]
+    }
+    pub fn abstand(&self, p: Ort) -> f32 {
+        crate::platz::kasten_abstand([p[0] - self.ort[0], p[1] - self.ort[1]], self.achsen, self.halb).1
+    }
+    fn nah(&self, p: Ort) -> bool {
+        (p[0] - self.ort[0]).abs() < 1.65 && (p[1] - self.ort[1]).abs() < 1.65
+    }
+    // A seat from an older save may still be 15 cm forward of the centre.
+    pub fn platz(&self, p: Ort) -> Option<f32> {
+        if !self.bereit || !self.nah(p) {
+            return None;
+        }
+        let [x, z] = self.lokal(p);
+        (x.abs() <= self.halb[0] + 0.08 && (-0.12..=0.69).contains(&z)).then(|| if self.art == Holz::Klotz { 0. } else { x.clamp(-self.halb[0] + 0.29, self.halb[0] - 0.29) })
+    }
+    pub fn stand(&self, x: f32) -> Ort {
+        self.welt(x, self.halb[1] + 0.215)
+    }
+    pub fn sitz(&self, x: f32, wer: Wer, boden: f32, q: f32) -> (Ort, f32) {
+        // The feet tuck in before the hips rise (bewegung/alltag.py).
+        let weich = |u: f32| {
+            let u = u.clamp(0., 1.);
+            u * u * (3. - 2. * u)
+        };
+        let vorwaerts = weich((q - 0.045) / 0.28);
+        let auf = weich((q - 0.29) / 0.51);
+        // Under the pelvis, measured on the sitting pose (including the tunic).
+        let (hoch, vor) = match wer {
+            Wer::Mann => (0.403, 0.14),
+            Wer::Frau => (0.355, 0.225),
+            Wer::Kind => (0.25, 0.182),
+        };
+        let tiefe = self.halb[1] - 0.25 + vor;
+        let y = self.oben - hoch;
+        let druck = if wer == Wer::Kind { 0.034 } else { 0.02 };
+        let hebt = druck * weich(q / 0.22) * (1. - auf);
+        (self.welt(x, tiefe + vorwaerts * (self.halb[1] + 0.215 - tiefe)), y + (boden - y) * auf + hebt)
+    }
+    pub fn ausweichen(&self, p: Ort, rand: f32) -> Ort {
+        if !self.nah(p) {
+            return p;
+        }
+        let (n, d) = crate::platz::kasten_abstand([p[0] - self.ort[0], p[1] - self.ort[1]], self.achsen, self.halb);
+        if d >= rand { p } else { [p[0] + n[0] * (rand - d), p[1] + n[1] * (rand - d)] }
+    }
+}
+// The top of the barrel table has a radius of 76.3 cm. Allow room
+// for the torso as well, including on the first frame of an older save.
+const TISCHRAND: f32 = 1.04;
+fn fasstische(f: Option<&Feier>) -> impl Iterator<Item = Ort> + '_ {
+    f.into_iter().flat_map(|f| &f.dinge).filter(|a| a.was == Festding::Tisch && a.stand > 0.).map(|a| a.ort)
+}
+
+impl Welt {
+    pub fn isst_am_boden(&self, m: &Mensch, nass: bool) -> bool {
+        m.fuhre == crate::leute::Fuhre::Hand && self.jahreszeit() != 3 && m.id % 4 != 0 && !nass && !am_fasstisch(self.feier.as_ref(), m.ort)
+    }
+}
+fn am_fasstisch(f: Option<&Feier>, p: Ort) -> bool {
+    fasstische(f).any(|o| abstand(o, p) < 1.9)
+}
+fn freiraum(h: Haltung, f: Option<&Feier>, p: Ort) -> f32 {
+    match h {
+        Haltung::Essen if !am_fasstisch(f, p) => 0.55,
+        Haltung::Tanzen | Haltung::Spielen => 0.38,
+        _ => 0.19,
+    }
+}
+fn neben_dem_tisch(f: Option<&Feier>, baenke: &[Bank], p: Ort) -> Option<(Ort, Ort)> {
+    let o = fasstische(f).find(|&o| abstand(o, p) < TISCHRAND)?;
+    // In the narrow gap between table and bench, move round the rim
+    // instead of pushing the guest back into the plank.
+    let w = (p[0] - o[0]).atan2(p[1] - o[1]);
+    for i in 0..24 {
+        let a = w + ((i + 1) / 2) as f32 * (PI / 12.).copysign(if i % 2 == 0 { 1. } else { -1. });
+        let q = [o[0] + 1.05 * a.sin(), o[1] + 1.05 * a.cos()];
+        if baenke.iter().all(|b| b.abstand(q) >= 0.19) && fasstische(f).all(|t| abstand(t, q) >= TISCHRAND) {
+            return Some((q, o));
+        }
+    }
+    None
+}
+pub fn sitz_am_fest<'a>(holz: &'a [Bank], m: &Mensch, f: Option<&Feier>) -> Option<(&'a Bank, f32)> {
+    platz(holz, m.ort).filter(|(b, x)| fasstische(f).all(|o| abstand(o, b.stand(*x)) >= TISCHRAND && abstand(o, b.sitz(*x, m.wer, 0., 0.).0) >= TISCHRAND))
+}
+pub fn draussen(baenke: &[Bank], mut p: Ort, h: Haltung, f: Option<&Feier>) -> Ort {
+    let rand = freiraum(h, f, p);
+    for b in baenke {
+        p = b.ausweichen(p, rand);
+    }
+    neben_dem_tisch(f, baenke, p).map_or(p, |x| x.0)
+}
+pub fn phase(m: &Mensch, anteil: f32) -> f32 {
+    let t = (m.seit - (1. - anteil) * crate::SCHRITT).max(0.);
+    let dauer = match m.plan.front() {
+        Some(Tun::Tu(h, d, _)) if *h == m.haltung => *d,
+        _ if m.haltung == Haltung::Hinsetzen => 1.85,
+        _ => 1.6,
+    };
+    (t / dauer.max(0.01)).min(1.)
+}
+pub fn sitzend(m: &Mensch) -> bool {
+    matches!(m.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen | Haltung::Naehen | Haltung::Schustern) || m.haltung == Haltung::Essen && m.auf_bank()
+}
+pub fn platz(baenke: &[Bank], p: Ort) -> Option<(&Bank, f32)> {
+    baenke.iter().filter_map(|b| Some((b, b.platz(p)?))).min_by(|a, b| abstand(a.0.ort, p).total_cmp(&abstand(b.0.ort, p)))
+}
+
+impl Welt {
+    pub fn ebene(&self, ort: Ort, dreh: f32, mass: Ort) -> f32 {
+        let [a, b] = mass.map(|m| m * 0.45);
+        let (si, c) = dreh.sin_cos();
+        [[0., 0.], [a, b], [-a, b], [a, -b], [-a, -b]].iter().map(|[x, z]| self.land.y([ort[0] + x * c + z * si, ort[1] - x * si + z * c]) / 5.).sum::<f32>() + 0.02
+    }
+    pub fn stamm(&self, o: Ort, w: f32) -> Bank {
+        Bank::neu(Holz::Stamm, o, w, self.ebene(o, w, [1.9, 0.56]))
+    }
+    pub fn marktbaenke(&self, b: &Bau) -> [Bank; 3] {
+        let y = self.land.boden_unter(b.art, b.ort, b.dreh) + 0.03;
+        MARKT.map(|(x, z, a)| Bank::neu(Holz::Markt, b.welt([x, z]), b.dreh + a, y))
+    }
+    pub fn feste_baenke(&self) -> &[Bank] {
+        self.sitzholz.get_or_init(|| {
+            let mut v = vec![];
+            let mut dinge = vec![];
+            for b in self.bauten.iter().filter(|b| b.fertig() || b.abriss && b.hof_steht > 0) {
+                for s in self.hof_soll(b).into_iter().take(b.hof_steht as usize) {
+                    if s.was != Zeug::Bank {
+                        dinge.push(s);
+                        continue;
+                    }
+
+                    let r = s.was.mass()[0] * 0.5;
+                    let y = (self.land.y(s.welt([r, 0.])) + self.land.y(s.welt([-r, 0.]))) * 0.5 - 0.02;
+                    v.push(Bank { zugang: !b.abriss, ..Bank::neu(Holz::Hof, s.ort, s.dreh, y) });
+                }
+                match b.art {
+                    Art::Marktplatz => v.extend(self.marktbaenke(b)),
+                    Art::Taverne => {
+                        let y = self.land.boden_unter(b.art, b.ort, b.dreh);
+                        for o in b.tischbaenke() {
+                            v.push(Bank::neu(Holz::Tisch, o, b.dreh + PI, y));
+                            let (s, c) = b.dreh.sin_cos();
+                            v.push(Bank { zugang: false, ..Bank::neu(Holz::Tisch, [o[0] - 1.604 * s, o[1] - 1.604 * c], b.dreh, y) });
+                        }
+                    }
+                    Art::Gaestehaus => {
+                        v.push(Bank { zugang: false, ..Bank::neu(Holz::Gasthaus, b.welt([-4.425, 3.27]), b.dreh, self.land.boden_unter(b.art, b.ort, b.dreh) + 0.04) })
+                    }
+                    _ => {}
+                }
+            }
+            // A loom or a chest may block access to a bench. It is still an obstacle.
+            for bank in v.iter_mut().filter(|b| b.art == Holz::Hof && b.zugang) {
+                bank.zugang = ![-0.47, 0.47].iter().any(|&x| dinge.iter().any(|d| d.drin(bank.welt(x, 0.3), 0.2)));
+            }
+            for z in self.zierde().into_iter().filter(|z| z.was == Zierde::Bank) {
+                v.push(Bank::neu(Holz::Weg, z.ort, z.dreh, self.ebene(z.ort, z.dreh, [1.956, 0.528])));
+            }
+            v
+        })
+    }
+    pub fn sitzbaenke(&self) -> Vec<Bank> {
+        let mut v = self.feste_baenke().to_vec();
+        if let Some(f) = self.feuerstelle() {
+            for (lang, p, w) in sitzholz(f.ort, &self.feuersitze()) {
+                v.push(if lang { self.stamm(p, w) } else { Bank::neu(Holz::Klotz, p, w, self.ebene(p, w, [0.56, 0.56])) });
+            }
+        }
+        if let Some(f) = &self.feier {
+            for a in f.dinge.iter().filter(|a| a.was == Festding::Stamm && a.stand > 0.) {
+                let mut b = self.stamm(a.ort, a.dreh);
+                b.bereit = a.fertig() && !f.baut_ab();
+                v.push(b);
+            }
+        }
+        let mut kreis = |p: Ort, w: f32, r: f32| v.push(self.stamm([p[0] + r * w.sin(), p[1] + r * w.cos()], w + PI));
+        if let Some(f) = &self.feuer {
+            for w in STAEMME {
+                kreis(f.ort, w, STAMMKREIS)
+            }
+        }
+        for o in self.banden.iter().filter(|b| b.lager.is_some() || !b.dieb && self.rastbar(b.start)).map(|b| b.start).chain(self.reste.iter().map(|r| r.ort)) {
+            for w in self.lagerstaemme(o) {
+                kreis(o, w, crate::kampf::STAMMKREIS)
+            }
+        }
+        v
+    }
+}
+/// What they sit on: a log for two who sit side by side, a log or a block for whoever sits alone. A log (true) or a block, where, and its turn.
+/// The wood lies a hand's breadth behind the seat, as at every other fire.
+pub fn sitzholz(feuer: Ort, sitze: &[(Ort, f32)]) -> Vec<(bool, Ort, f32)> {
+    let hinter = |p: Ort, w: f32| [p[0] - 0.15 * w.sin(), p[1] - 0.15 * w.cos()];
+    if sitze.is_empty() {
+        return STAEMME.into_iter().map(|w| (true, [feuer[0] + STAMMKREIS * w.sin(), feuer[1] + STAMMKREIS * w.cos()], w + PI)).collect();
+    }
+    let mut v = vec![];
+    let mut k = 0;
+    while k < sitze.len() {
+        let (p, w) = sitze[k];
+        match sitze.get(k + 1) {
+            Some(&(q, _)) if abstand(p, q) < 1.3 => {
+                let m = [(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5];
+                let w = (feuer[0] - m[0]).atan2(feuer[1] - m[1]);
+                v.push((true, hinter(m, w), w));
+                k += 2;
+            }
+            _ => {
+                v.push((k % 3 == 0, hinter(p, w), w));
+                k += 1;
+            }
+        }
+    }
+    v
+}
+
+impl Welt {
+    /// A walk ends in front of the bench. Reserve that point too, including
+    /// for the old plans that still specify the middle of the plank.
+    pub(crate) fn vor_die_bank(&self, plan: &mut std::collections::VecDeque<Tun>) {
+        for i in 0..plan.len() {
+            let Tun::Geh(p) = plan[i] else { continue };
+            if !matches!(plan.iter().skip(i + 1).find(|t| !matches!(t, Tun::Schau(_))), Some(Tun::Tu(Haltung::Hinsetzen | Haltung::Sitzen, ..))) {
+                continue;
+            }
+            let holz = self.sitzbaenke();
+            if let Some((b, x)) = platz(&holz, p) {
+                plan[i] = Tun::Geh(b.stand(x));
+                if matches!(plan.get(i + 1), Some(Tun::Schau(_))) {
+                    plan[i + 1] = Tun::Schau(b.welt(x, 4.));
+                }
+            }
+        }
+    }
+    /// Even after a shove or a change of plans nobody stands in a plank.
+    pub(crate) fn neben_die_bank(&mut self) {
+        let holz = self.sitzbaenke();
+        let mut besetzt = vec![];
+        for m in &mut self.leute {
+            if m.drin.is_some() || m.tot.is_some() || m.hoch > 0. || m.bahre.is_some() {
+                continue;
+            }
+            if sitzend(m) {
+                if let Some((b, x)) = sitz_am_fest(&holz, m, self.feier.as_ref()) {
+                    let p = b.stand(x);
+                    if !besetzt.iter().any(|&a| abstand(a, p) < 0.56) {
+                        besetzt.push(p);
+                        m.ort = p;
+                        m.blick = b.dreh;
+                        continue;
+                    }
+                }
+                // A log may have gone while the guest was on the way.
+                if m.auf_bank() {
+                    m.haltung = Haltung::Stehen;
+                    while matches!(m.plan.front(), Some(Tun::Tu(Haltung::Hinsetzen | Haltung::Aufstehen | Haltung::Sitzen, _, crate::leute::Wirkung::Nichts))) {
+                        m.plan.pop_front();
+                    }
+                    // Preserve supper and its effect when only the seat goes.
+                    for t in &mut m.plan {
+                        match t {
+                            Tun::Tu(h @ Haltung::Sitzen, ..) => *h = Haltung::Essen,
+                            Tun::Tu(h @ (Haltung::Naehen | Haltung::Schustern), ..) => *h = Haltung::Stehen,
+                            Tun::Tu(Haltung::Essen, ..) => {}
+                            Tun::Tu(h @ Haltung::Aufstehen, d, _) => {
+                                *h = Haltung::Stehen;
+                                *d = 0.;
+                                break;
+                            }
+                            _ => break,
+                        }
+                    }
+                    m.seit = 0.;
+                }
+            }
+            let rand = freiraum(m.haltung, self.feier.as_ref(), m.ort);
+            for b in &holz {
+                let p = b.ausweichen(m.ort, rand);
+                if p == m.ort {
+                    continue;
+                }
+                m.ort = p;
+                if let Some(z) = m.pfad.last_mut() {
+                    // A waypoint in the wood is reached at its edge. Otherwise
+                    // go past the nearer end instead of pushing against it.
+                    if b.abstand(*z) < 0.19 {
+                        *z = p;
+                    } else {
+                        let [x, y] = b.lokal(p);
+                        let [u, v] = b.lokal(*z);
+                        if y * v < 0. && x.abs() < b.halb[0] + 0.18 {
+                            let e = (b.halb[0] + 0.29).copysign(x + 0.15 * u);
+                            let o = b.welt(e, (b.halb[1] + 0.25).copysign(y));
+                            if self.karte.frei(o) {
+                                m.pfad.push(o);
+                            }
+                        }
+                    }
+                }
+            }
+            if let Some((frei, o)) = neben_dem_tisch(self.feier.as_ref(), &holz, m.ort) {
+                m.ort = frei;
+                if let Some(z) = m.pfad.last_mut() {
+                    if abstand(*z, o) < TISCHRAND {
+                        *z = frei;
+                    } else {
+                        // Walk round the barrel even on a path straight through its centre.
+                        let [x, y] = [frei[0] - o[0], frei[1] - o[1]];
+                        let seite = 0.63f32.copysign(y * (z[0] - o[0]) - x * (z[1] - o[1]));
+                        let q = [frei[0] + y * seite, frei[1] - x * seite];
+                        if self.karte.frei(q) && holz.iter().all(|b| b.abstand(q) > 0.19) {
+                            m.pfad.push(q);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

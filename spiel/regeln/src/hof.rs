@@ -298,6 +298,7 @@ impl Welt {
             true => da as u8 + 1,
             false => da.saturating_sub(1) as u8,
         };
+        self.sitzholz.take();
     }
     /// Everything that would like to stand around a house.
     fn hof_roh(b: &Bau) -> Vec<Stueck> {
@@ -522,32 +523,8 @@ impl Welt {
     }
     /// The nearest free seat on a bench, and the way it faces.
     pub(crate) fn sitzplatz(&mut self, wer: u32, um: Ort, weit: f32) -> Option<(Ort, Ort)> {
-        if self.baenke.is_none() {
-            let dinge: Vec<Stueck> = self.bauten.iter().flat_map(|b| self.hof(b)).filter(|s| s.was != Bank).collect();
-            self.baenke = Some(
-                self.bauten
-                    .iter()
-                    .filter(|b| matches!(b.art, Burg | Taverne | Gaestehaus | Handwerkerhaus | Berghuette | Uferhaus | Wohnhaus))
-                    .flat_map(|b| {
-                        // The outer benches at the tables of the tavern belong to its walls.
-                        let tische = b.tischbaenke().map(|ort| Stueck { was: Bank, ort, dreh: b.dreh + std::f32::consts::PI });
-                        self.hof(b)
-                            .into_iter()
-                            .filter(|s| s.was == Bank && ![-0.47, 0.47].iter().any(|&q| dinge.iter().any(|d| d.drin(s.welt([q, 0.3]), 0.2))))
-                            .chain(tische)
-                            .map(move |s| (b.ort, s))
-                    })
-                    .collect(),
-            );
-        }
-        let baenke = self.baenke.as_ref().unwrap().iter().filter(|(o, s)| abstand(*o, um) < weit + 12. && abstand(s.ort, um) < weit).map(|(_, s)| s);
-        let plaetze = baenke.flat_map(|s| {
-            let (si, c) = s.dreh.sin_cos();
-            [-0.47f32, 0.47].map(|q| {
-                let o = [s.ort[0] + q * c + 0.15 * si, s.ort[1] - q * si + 0.15 * c];
-                (o, [o[0] + 4. * si, o[1] + 4. * c])
-            })
-        });
+        let baenke = self.feste_baenke().iter().filter(|b| b.zugang && abstand(b.ort, um) < weit);
+        let plaetze = baenke.flat_map(|b| [-0.47, 0.47].map(|x| (b.stand(x), b.welt(x, 4.))));
         let mut nah = None;
         let mut bis = f32::INFINITY;
         for p in plaetze {

@@ -30,8 +30,14 @@ impl Leute {
                 f.spieler.play_ex().name(clip).done();
                 f.spieler.seek(k as f64 * 0.73);
                 f.ding.set_visible(false);
-                let blick = (o[0] - p[0]).atan2(o[1] - p[1]);
-                f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick), Vector3::new(p[0], welt.boden_hoehe(p), p[1])));
+                let (p, y, blick) = if sitzt {
+                    let b = welt.stamm([o[0] + STAMMKREIS * s, o[1] + STAMMKREIS * c], w + std::f32::consts::PI);
+                    let (p, y) = b.sitz(-q, Wer::Mann, welt.boden_hoehe(p), 0.);
+                    (p, y, b.dreh)
+                } else {
+                    (p, welt.boden_hoehe(p), (o[0] - p[0]).atan2(o[1] - p[1]))
+                };
+                f.knoten.set_transform(Transform3D::new(Basis::from_axis_angle(Vector3::UP, blick), Vector3::new(p[0], y, p[1])));
                 self.gestalten.push(f);
             }
         }

@@ -3,6 +3,7 @@ mod abbruch;
 mod alarm;
 mod anfang;
 mod anlaesse;
+mod baenke;
 mod baumeister;
 mod bauplatz;
 mod baustelle;
