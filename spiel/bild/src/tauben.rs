@@ -110,7 +110,7 @@ impl Tauben {
         if self.lust < 0. {
             self.lust = 70. + 120. * self.zufall();
             // Nobody flies for fun at night or in the wet.
-            if (7. ..18.5).contains(&h) && !regeln::wetter::faellt(welt.zeit) {
+            if (7. ..18.5).contains(&h) && !welt.himmel().faellt(welt.zeit) {
                 self.auf(13., 1.8);
             }
         }

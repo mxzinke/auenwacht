@@ -33,7 +33,7 @@ fn main() {
     let ende = w.tag() + 6;
     while w.tag() < ende {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         let gast = |m: &&leute::Mensch| w.zimmer(m.id).is_some() && m.drin.is_none();
@@ -82,7 +82,7 @@ fn meister(mut w: Welt, mut s: spieler::Suche, wer: u8, ordner: &str) {
     let ende = w.tag() + 14;
     while w.tag() < ende {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             if n == 0 && w.meister_angebot().is_some() {
                 std::fs::write(format!("{ordner}/meister{wer}-angebot.json"), w.speichern()).unwrap();
                 w.befehl(Befehl::Baumeister).unwrap();
@@ -135,10 +135,10 @@ fn bulle(mut w: Welt, mut s: spieler::Suche, ordner: &str) {
     while w.tag() < ende {
         w.schritt();
         w.taler = w.taler.max(200);
-        if w.vieh.bulle.is_none() && (w.zeit * 10.).round() as u64 % 10800 == 4500 {
+        if w.vieh.bulle.is_none() && w.takt % 10800 == 4500 {
             println!("Tag {} noch keiner: {:?}, Hirten {}", w.tag(), w.vorhaben(), w.bauten.iter().filter(|b| b.art == Art::Weide).map(|b| w.haende(b.id)).sum::<usize>());
         }
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             if w.vorhaben().contains(&vorhaben::Vorhaben::Zuchtbulle) {
                 std::fs::write(format!("{ordner}/bulle-angebot.json"), w.speichern()).unwrap();
                 w.befehl(Befehl::Zuchtbulle).unwrap();

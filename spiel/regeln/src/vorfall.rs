@@ -269,8 +269,9 @@ impl Welt {
         }
         if v.stand == Stand::Offen && self.liest.is_some_and(|m| m == v.mensch || v.zweiter == Some(m)) {
             // Whoever is being listened to waits.
+            let gang = self.uhrgang();
             if let Some(v) = &mut self.vorfall {
-                v.bis += 1.;
+                v.bis += gang;
             }
             return;
         }
@@ -429,7 +430,7 @@ impl Welt {
         if self.zeit <= 0.8 * TAG as f64 && !(self.zeit > crate::welt::BEGINN + 90. && self.zu_still()) {
             return Some("erster Tag");
         }
-        if self.zeit - self.letzter_anlass <= ruhe {
+        if self.her(self.letzter_anlass) <= ruhe {
             return Some("Ruhezeit");
         }
         if self.banden.iter().any(|b| b.lager.is_none()) {
@@ -462,15 +463,15 @@ impl Welt {
     }
     /// While the village is young nobody is left waiting with idle hands.
     pub(crate) fn zu_still(&self) -> bool {
-        self.tag() < 8 && self.zeit - self.letzter_anlass > 48.
+        self.tag() < 8 && self.her(self.letzter_anlass) > 48.
     }
     /// Later on one may look around in peace, but not half a day. Every day a little longer, for there is more to see to.
     pub(crate) fn lange_still(&self) -> bool {
-        self.tag().checked_sub(8).is_some_and(|t| self.zeit - self.letzter_anlass > 120. + 3. * t as f64)
+        self.tag().checked_sub(8).is_some_and(|t| self.her(self.letzter_anlass) > 120. + 3. * t as f64)
     }
     /// So quiet that whoever is on the way is heard through the whole valley.
     pub(crate) fn totenstill(&self) -> bool {
-        self.tag() < 8 && self.zeit - self.letzter_anlass > 95.
+        self.tag() < 8 && self.her(self.letzter_anlass) > 95.
     }
     fn geschichten(&self, wiederholen: bool) -> Vec<Sache> {
         // Nobody comes to children alone with a bet or a letter.
@@ -480,7 +481,7 @@ impl Welt {
         let tag = self.tag();
         let h = self.stunde();
         // When the valley has had nothing for minutes, last night but one will do again.
-        let eng = tag < 8 && self.zeit - self.letzter_anlass > 150.;
+        let eng = tag < 8 && self.her(self.letzter_anlass) > 150.;
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
             // Rather a quiet hour than the same thing again. The plan for tomorrow comes every other evening at most.

@@ -102,7 +102,7 @@ impl Welt {
                     Self::haltung(m, Haltung::Stehen);
                 }
             }
-            if (self.zeit * 10.).round() as u64 % 5 == 0 {
+            if self.takt % 5 == 0 {
                 ort.0 = self.liegeplatz(ort.0, ort.1);
             }
             let b = &mut self.banden[k];

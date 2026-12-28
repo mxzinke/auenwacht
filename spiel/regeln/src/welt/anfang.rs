@@ -180,6 +180,7 @@ impl Welt {
             saat,
             name: String::new(),
             zeit: BEGINN,
+            takt: (BEGINN * 10.) as u64,
             zufall: Zufall(saat.wrapping_mul(0x2545f4914f6cdd1d) | 1),
             adern: vec![],
             land,

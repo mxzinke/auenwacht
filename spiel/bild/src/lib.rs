@@ -295,12 +295,8 @@ struct Spiel {
     gemahnt: String,
     /// Which lesson he has begun already.
     gelehrt: Option<regeln::einleitung::Lehre>,
-    /// How fast it went before the steward pushed the clock.
-    vor_der_nacht: Option<f32>,
     /// The evening on which he last spoke of the night.
-    nachtwort: Option<(u32, bool)>,
-    /// The night runs fast until somebody asks something: the question that was open already.
-    nachtfrage: Option<u32>,
+    nachtwort: Option<u32>,
     /// Seconds left of a moment one should see: the village gets a new name, the first corn is ripe.
     moment: f32,
     /// The house that waits for the second click of the axe, and since when.
@@ -447,9 +443,7 @@ impl INode3D for Spiel {
             zeiger: "",
             gemahnt: String::new(),
             gelehrt: None,
-            vor_der_nacht: None,
             nachtwort: None,
-            nachtfrage: None,
             moment: 0.,
             frage: None,
             will: None,

@@ -45,6 +45,10 @@ pub fn faellig(saat: u64, jahr: u32) -> bool {
     k == platz(b)
 }
 impl Welt {
+    /// The weather of this village, from the first day to the last.
+    pub fn himmel(&self) -> crate::wetter::Himmel {
+        crate::wetter::Himmel(self.saat)
+    }
     /// From the first signs until New Year.
     pub fn strenger_winter(&self) -> bool {
         self.winter.streng == self.jahr() + 1
@@ -57,7 +61,7 @@ impl Welt {
     pub fn eis_um(&self, zeit: f64) -> crate::wetter::Eis {
         let jahr = zeit / (JAHR as f64 * TAG as f64);
         let winter = jahr.floor() as u32 + (jahr.fract() > 0.5) as u32;
-        crate::wetter::eis(zeit, if winter > 0 && self.winter.streng == winter { FROST } else { 1. })
+        self.himmel().eis(zeit, if winter > 0 && self.winter.streng == winter { FROST } else { 1. })
     }
     /// How far each skein of geese has come across the valley, 0 to 1, and where it flies to. Early in a hard year.
     pub fn gaensezug(&self) -> impl Iterator<Item = (u32, f32, f32)> + '_ {

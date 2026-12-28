@@ -50,7 +50,7 @@ fn lauf(saat: u64) -> Vec<(usize, usize, usize, usize, Zahl, Zahl)> {
         let (mut frei, mut fest) = (Zahl::new(), Zahl::new());
         while w.zeit < (tag + 0.75) * TAG as f64 {
             w.schritt();
-            let t = (w.zeit * 10.) as u64;
+            let t = w.takt;
             if t % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);
             }

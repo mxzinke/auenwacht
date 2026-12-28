@@ -70,7 +70,7 @@ impl Welt {
             }
         }
         // Whoever asks looks whether it still fits; here it only makes room for a new one.
-        if self.raub.get().is_some_and(|r| self.banden.is_empty() || (self.zeit * 10.).round() as u64 % 10 == 0 && r.0 != self.waende_wie()) {
+        if self.raub.get().is_some_and(|r| self.banden.is_empty() || self.takt % 10 == 0 && r.0 != self.waende_wie()) {
             self.raub.take();
         }
     }
@@ -107,7 +107,8 @@ impl Welt {
     /// A tenth of a second.
     pub fn schritt(&mut self) {
         let vorher = (self.tag(), self.stunde());
-        self.zeit += SCHRITT as f64;
+        self.takt += 1;
+        self.zeit += SCHRITT as f64 * self.uhrgang();
         self.abbruch_schritt();
         self.gestelle_pruefen();
         self.karte_pruefen();
@@ -206,7 +207,7 @@ impl Welt {
         self.kampf_schritt(SCHRITT);
         self.tragen_schritt();
         self.requisiten_schritt(SCHRITT);
-        if (self.zeit * 10.).round() as u64 % 4 == 0 {
+        if self.takt % 4 == 0 {
             self.platz_machen();
         }
         if self.leute.iter().any(|m| m.fort) {
@@ -237,11 +238,11 @@ impl Welt {
         }
         let jetzt = (self.tag(), self.stunde());
         // Once a second, once an hour, once a day.
-        let takt = (self.zeit * 10.).round() as u64;
-        self.ankunft_vorbereiten(takt);
+        let takt = self.takt;
+        self.ankunft_vorbereiten();
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
-            self.nass = crate::wetter::nass(self.uhr());
+            self.nass = self.himmel().nass(self.uhr());
             self.eis_sekunde(takt);
             self.verteile_arbeit();
             self.fertige_melden();

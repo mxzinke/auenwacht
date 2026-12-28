@@ -27,8 +27,9 @@ impl Welt {
     }
     /// The hour is near, but has not struck yet.
     fn gleich_laeutets(&self) -> bool {
-        let h = self.stunde();
-        self.gelaeut().iter().any(|g| (0. ..VORLAUF).contains(&((g - h) * TAG as f32 / 24.)))
+        // In seconds of steps: by day the calendar goes slower than the legs.
+        let (h, sekunden) = (self.stunde(), TAG as f32 / 24. / self.uhrgang() as f32);
+        self.gelaeut().iter().any(|g| (0. ..VORLAUF).contains(&((g - h) * sekunden)))
     }
     pub(crate) fn gelaeut_sekunde(&mut self) {
         if !self.gleich_laeutets() || self.alarm() || self.glockenlaeuter().is_some() {
