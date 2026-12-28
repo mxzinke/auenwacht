@@ -111,6 +111,8 @@ struct Backwerk {
 /// Contact of the table: its top, and where in front of the baker the dough lies.
 const TISCH: f32 = 0.935;
 const LAIB: f32 = 0.15;
+/// Where the baker stands before the oven, as in regeln::werk.
+const OFENPLATZ: [f32; 2] = [0., 2.9];
 /// As in bewegung/arbeit.py: the lump, the place of the finished loaf, when it is pushed there and for how long.
 const SCHIEBEN: [f32; 4] = [-0.3, 0.42, 0.62, 0.18];
 
@@ -185,9 +187,13 @@ impl Backwerk {
             if let Some(t) = faellt {
                 let ab = weich((t - 0.05 * j as f32) / 0.24);
                 let korb = in_reihe(Ware::Brot, (voll + j % 2).min(3)).origin + Vector3::new([-0.05, 0., 0.05][j], 0.14 + 0.05 * (j / 2) as f32, 0.02);
-                let von = Vector3::new([-0.1, 0., 0.1][j], 0.34, 0.);
+                // Where the peel has them at that moment, tipped and over the baskets: as `abschieben` in bewegung/arbeit.py.
+                let (weit, quer) = (1.42 + LAIB * j as f32, -0.24);
+                let [o, k] = [OFENPLATZ, regeln::werk::BACKGANG[3]];
+                let v = crate::formen::richtung(Vector3::new(k[0] - o[0], 0., k[1] - o[1]), Vector3::BACK);
+                let von = Vector3::new(o[0] + v.x * weit + v.z * quer, 1.278 - 0.2 * (weit - 0.26), o[1] + v.z * weit - v.x * quer) - self.korbort;
                 m.set_transform(Transform3D::new(
-                    Basis::from_axis_angle(Vector3::UP, 0.9 + 0.8 * j as f32) * Basis::from_scale(Vector3::new(1., 1.28, 1.)),
+                    Basis::from_axis_angle(Vector3::UP, 0.6 + (0.3 + 0.8 * j as f32) * ab) * Basis::from_scale(Vector3::new(1., 1.28, 1.)),
                     self.korbort + von.lerp(korb, ab),
                 ));
                 m.set_instance_shader_parameter("gebacken", &1f32.to_variant());
@@ -613,6 +619,10 @@ struct Webstuhl {
     tuch: Gd<MeshInstance3D>,
     bahn: Gd<MeshInstance3D>,
     rolle: Gd<MeshInstance3D>,
+    rest: Gd<MeshInstance3D>,
+    stab: Gd<MeshInstance3D>,
+    /// Which shed is open, from 0 to 1.
+    fach: f32,
     /// Number of the rug and of its bands so far, as the meshes show them.
     stand: Option<(u32, usize)>,
     /// How far the last band still has to go up, 1 to 0.
@@ -625,9 +635,10 @@ impl Webstuhl {
             k.add_child(&m);
             m
         };
-        Self { tuch: je(), bahn: je(), rolle: je(), stand: None, zieht: 0. }
+        Self { tuch: je(), bahn: je(), rolle: je(), rest: je(), stab: je(), fach: 0., stand: None, zieht: 0. }
     }
-    fn zeige(&mut self, b: &Bau, stoffe: &Stoffe, dt: f32) {
+    /// `webt`: seconds into the grip `weben` of whoever stands before it.
+    fn zeige(&mut self, b: &Bau, webt: Option<f32>, stoffe: &Stoffe, dt: f32) {
         let da = b.stube.as_ref().map_or(0., |s| s.bahnen as f32 + s.angefangen);
         let u = (da / regeln::stube::TEPPICH as f32).min(1.);
         let fertig = (u * zimmerei::BAHNEN as f32) as usize;
@@ -637,8 +648,12 @@ impl Webstuhl {
             self.zieht = f32::from(fertig > 0 && self.stand == Some((neu.0, fertig.wrapping_sub(1))));
             let nr = neu.0 as usize;
             self.tuch.set_mesh(&netz(&zimmerei::webstueck(nr, fertig).nah, stoffe));
-            self.bahn.set_mesh(&netz(&zimmerei::webbahn(nr, fertig).nah, stoffe));
+            self.bahn.set_mesh(&netz(&zimmerei::webbahn(nr, fertig as i32).nah, stoffe));
+            self.rest.set_mesh(&netz(&zimmerei::webbahn(nr, fertig as i32 - zimmerei::SICHTBAR as i32 - 1).nah, stoffe));
             self.rolle.set_mesh(&netz(&zimmerei::webrolle(nr, fertig).nah, stoffe));
+            if self.stand.is_none() {
+                self.stab.set_mesh(&netz(&zimmerei::litzenstab().nah, stoffe));
+            }
             self.stand = Some(neu);
         }
         self.zieht = (self.zieht - dt / 0.8).max(0.);
@@ -651,6 +666,15 @@ impl Webstuhl {
         self.rolle.set_transform(hin(Basis::from_axis_angle(Vector3::RIGHT, zug * TAU / 6.) * Basis::from_scale(Vector3::new(1., dick, dick)), 1.86, 0.));
         let oben = 1.87 - zug * zimmerei::BAND;
         self.tuch.set_transform(hin(Basis::IDENTITY, oben, 0.055 * dick));
+        // The band on its way up to the beam, or a gap opens under the roll.
+        zeig(&mut self.rest, zug > 0.);
+        self.rest.set_transform(hin(Basis::from_scale(Vector3::new(1., zug.max(0.01), 1.)), 1.87, 0.055 * dick));
+        // Between two throws the weaver changes the shed: the rod comes forward into its forks, or goes back to the warp.
+        if let Some(t) = webt {
+            let soll = weich((t - 2.05) / 0.4) - weich((t - 4.15) / 0.25);
+            self.fach += (soll - self.fach).clamp(-dt * 5., dt * 5.);
+        }
+        self.stab.set_transform(hin(Basis::IDENTITY, 0.97, 0.034 + 0.06 * self.fach));
         // The band in work grows with every throw of the shuttle, at the height of the hands.
         let halb = (u * zimmerei::BAHNEN as f32).fract();
         zeig(&mut self.bahn, halb > 0.05 && self.zieht == 0.);
@@ -775,7 +799,11 @@ impl Gewerke {
                     }
                 }
                 Stueck::Salzerei(x) => x.zeige(welt, b, s),
-                Stueck::Webstuhl(x) => x.zeige(b, &haeuser.stoffe, dt),
+                Stueck::Webstuhl(x) => {
+                    let steht = b.welt(regeln::stube::WEBER);
+                    let wer = welt.leute.iter().find(|m| m.haltung == Haltung::Weben && regeln::abstand(m.ort, steht) < 0.6);
+                    x.zeige(b, wer.and_then(|m| leute.zeit(m.id)), &haeuser.stoffe, dt);
+                }
                 Stueck::Tenne(x) => x.zeige(welt, b, &h.lage, dt),
             }
         }

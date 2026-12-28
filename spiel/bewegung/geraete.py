@@ -463,7 +463,8 @@ ZUSATZ = {
     "strohlage": "Mitte am Boden, gedroschen, längs X",
     "kornhaufen": "Mitte am Boden, zusammengekehrt",
     "schiffchen": "+Y längs, Mitte, Garn darin",
-    "nadel": "+Y Spitze, Faden nach -Y",
+    "nadel": "+Y Spitze, Öhr bei -Y",
+    "faden": "+Y ein Meter von der Naht zum Öhr, wird gestaucht",
     "schusterhammer": "+Y Stiel, +Z Bahn bei Y 0,20",
     "flickzeug": "auf dem Schoß, Mitte, Stoff hängt nach +Z",
     "schmierpinsel": "+Y Borsten bei 0,17 m",
@@ -702,7 +703,8 @@ def ausruestung(w):
         w.rohr([-0.08 * Y + 0.008 * Z, 0 * Y + 0.012 * Z, 0.08 * Y + 0.008 * Z], [0.008, 0.017, 0.008], (168, 66, 44), "seil", 7)
     elif name == "nadel":
         w.rohr([-0.02 * Y, 0.03 * Y, 0.055 * Y], [0.0016, 0.0016, 0.0004], STAHL, "stahl", 5)
-        w.rohr([-0.018 * Y, -0.07 * Y + 0.012 * X, -0.13 * Y + 0.004 * X, -0.19 * Y + 0.02 * X], 0.0013, (226, 214, 184), "seil", 3)
+    elif name == "faden":
+        w.rohr([0 * Y, Y], 0.0013, (226, 214, 184), "seil", 3)
     elif name == "schusterhammer":
         stiel(w, -0.07 * Y, 0.23 * Y, 0.013, 0.0115)
         w.rohr([0.2 * Y - 0.045 * Z, 0.2 * Y + 0.02 * Z, 0.2 * Y + 0.05 * Z], [0.007, 0.014, 0.022], EISEN, n=9)

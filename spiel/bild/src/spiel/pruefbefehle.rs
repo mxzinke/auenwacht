@@ -491,7 +491,9 @@ impl Spiel {
                     break;
                 }
                 let zu_zweit = |m: &regeln::leute::Mensch| self.welt.leute.iter().any(|n| n.id != m.id && n.haltung == m.haltung && abstand(n.ort, m.ort) < 1.07);
-                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || haus.is_some() && m.arbeit == haus || l[1] == "jemand" || l[1] == "paar" && zu_zweit(m)) && tut(m)) {
+                if let Some(m) =
+                    self.welt.leute.iter().find(|m| (Some(m.id) == id || haus.is_some() && m.arbeit == haus || l[1] == "jemand" || l[1] == "paar" && zu_zweit(m)) && tut(m))
+                {
                     self.nah = Some(m.id);
                     break;
                 }

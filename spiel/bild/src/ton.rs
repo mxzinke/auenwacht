@@ -382,12 +382,14 @@ impl Ton {
         let mut quellen: Vec<(&str, regeln::Ort, f32)> = vec![];
         for b in welt.bauten.iter().filter(|b| b.fertig() && regeln::abstand(b.ort, mitte) < 42.) {
             let laeuft = b.ruhe < 8.;
+            // What has its own beat comes with the strokes, see `zeige`. Here is only what somebody just now keeps going.
+            let tut = |was: regeln::leute::Haltung| welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.haltung == was);
             let was: &[(&str, f32)] = match b.art {
-                Art::Muehle if laeuft => &[("grind", 0.35), ("creak", 0.3)],
-                Art::Backstube if laeuft => &[("dough", 0.3), ("oven", 0.35)],
-                Art::Braukeller if laeuft => &[("mash", 0.35), ("roll", 0.25)],
-                Art::Saege if laeuft => &[("frameSaw", 0.4)],
-                Art::Stollen if laeuft => &[("ore", 0.35)],
+                Art::Muehle if tut(regeln::leute::Haltung::Kneten) => &[("grind", 0.35), ("creak", 0.3)],
+                Art::Backstube if laeuft => &[("oven", 0.35)],
+                Art::Braukeller if tut(regeln::leute::Haltung::Abfuellen) => &[("roll", 0.25)],
+                // Deep in the mountain, and heard from its mouth.
+                Art::Stollen if tut(regeln::leute::Haltung::Graben) => &[("ore", 0.35)],
                 Art::Weide => &[("sheep", 0.3), ("flockBell", 0.25)],
                 Art::Ochsenstall => &[("cow", 0.25)],
                 Art::Gaestehaus if !welt.herberge.zimmer.is_empty() && (17. ..21.5).contains(&h) => &[("mugs", 0.25), ("babble", 0.2)],
@@ -456,6 +458,7 @@ impl Ton {
                 "haspel" => ("creak", 0.22),
                 "leisten" => ("hammer", 0.18),
                 "teig" => ("dough", 0.35),
+                "maische" => ("mash", 0.3),
                 "schieber" => ("oven", 0.3),
                 "kelle" => ("splash", 0.18),
                 "spaten" => ("coal", 0.25),

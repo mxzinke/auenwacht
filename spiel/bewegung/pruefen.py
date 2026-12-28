@@ -420,6 +420,9 @@ def pruefen(pfad, infos, figuren, griff=None):
                 k = np.searchsorted(t, c["treffer"][0])
                 spitze = ort[k] + rot[k] @ [0, 0.7, 0.27]
                 assert abs(spitze[2] - 1.06) < 0.04 and 0.45 < spitze[1] < 0.75, spitze
+            if tat == "brechen_halde":
+                spitze = ort[np.searchsorted(t, c["treffer"][0])] + rot[np.searchsorted(t, c["treffer"][0])] @ [0, 0.7, 0.27]
+                assert abs(spitze[2] - 1.0) < 0.06 and 0.25 < spitze[1] < 0.4, spitze
             if tat == "eishacken":
                 k = np.searchsorted(t, c["treffer"][0])
                 spitze = ort[k] + rot[k] @ [0, 0.7, 0.27]

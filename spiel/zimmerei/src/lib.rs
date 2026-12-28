@@ -70,7 +70,7 @@ pub use mauer::{Auslauf, RIEGELWEG, TORMASS, TURMTUER, Tormass, Wehrbau, hiebe, 
 pub use muehle::{KAPPE_AB, VOR as FLUEGEL_VOR};
 pub use platz::{VORPLATZ, werkstufe, zuberplaetze};
 pub use spuren::{Spur, spur};
-pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, webbahn, webrolle, webstueck};
+pub use weberei::{BAHNEN, BAND, MUSTER, SICHTBAR, litzenstab, webbahn, webrolle, webstueck};
 use werk::*;
 pub use zier::{LATERNENARM, PLANENARTEN, Zier, ziere};
 

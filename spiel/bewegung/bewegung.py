@@ -80,13 +80,14 @@ def anschluss(f, name):
     winkel = {
         "schmieden": -1.08,
         "brechen": -1.22,
+        "brechen_halde": -1.22,
         "eishacken": -1.22,
         "dreschen": -1.37,
         "schustern": -1.5,
         "schmieren": -1.2,
-        "naehen": -1.3,
+        "naehen": -1.75,
         "gabeln": -1.92,
-        "abfuellen": 0.8,
+        "abfuellen": 0.88,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
         "sicheln": -1.42,
@@ -94,6 +95,7 @@ def anschluss(f, name):
         "ruehren": 0.24,
         "einschiessen": -1.2,
         "ausbacken": -1.2,
+        "abschieben": -1.75,
         "gehen_schieber": -1.2,
         "halten_schieber": -1.2,
         "saeen": 0.55,
@@ -177,6 +179,8 @@ def anschluss(f, name):
         clip.update(zusatz=teil("schiffchen", "ladung"))
     if name in ("naehen", "schustern"):
         clip.update(zusatz=teil("flickzeug" if name == "naehen" else "leistenschuh", "ladung"))
+    if name == "naehen":
+        clip.update(dritter=teil("faden", "eimer_r"))
     if name == "scheren":
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "pflastern":
