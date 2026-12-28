@@ -57,6 +57,7 @@ pub enum Wenn {
     /// From this day on, counted from nought.
     Ab(u32),
     Nass,
+    /// Between these hours, over midnight too.
     Uhr(f32, f32),
     Rang(Rang),
     Ruf(Ruf),
@@ -113,6 +114,9 @@ use Folge::{Bund, DankAllen as Alle, Ruf as R, Taler as T, Ware as G};
 use Ruf::*;
 use Wenn::*;
 const K: Klage = Klage { thema: Thema::Haus, wer: Wer::Alle, mit: Mit::Nachbar, wo: Wo::Hier, wenn: &[], danach: false, frist: 0., wege: &[], sonst: &[] };
+
+/// Somebody cannot sleep because of it: these come by night and only then.
+pub(crate) const NACHTS: Wenn = Uhr(22., 4.5);
 
 // Those that others follow from.
 pub const ZAUN2: u8 = 4;
@@ -506,7 +510,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Laerm,
         wo: Wo::Drueben,
-        wenn: &[Haeuser],
+        wenn: &[Haeuser, NACHTS],
         wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.15)]), w(&[er(-0.2), sie(0.25), Alle(0.03)]), kostet(2, w(&[er(0.1), sie(0.15), Bund(0.2), R(Gerecht)]))],
         sonst: &[Bund(-0.2)],
         ..K
@@ -515,7 +519,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Laerm,
         wo: Wo::Tuer,
-        wenn: &[Uhr(16., 22.4)],
+        wenn: &[NACHTS],
         wege: &[w(&[er(0.25), sie(-0.3), R(Streng)]), w(&[er(-0.25), sie(0.3), Alle(0.05), R(Mild)]), w(&[er(0.05), sie(-0.05), Bund(0.15), R(Gerecht)])],
         sonst: &[Bund(-0.2)],
         ..K
@@ -631,7 +635,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Diebstahl,
         wer: Wer::In(Fischer),
         wo: Wo::Ufer,
-        wenn: &[Hat(Fischer), Ab(1)],
+        wenn: &[Hat(Fischer), Ab(1), NACHTS],
         wege: &[
             w(&[er(0.3), sie(-0.35), T(2), Bund(-0.3), R(Streng)]),
             w(&[er(-0.25), sie(0.3), G(Fisch, -1), R(Mild)]),
@@ -656,7 +660,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Arbeit,
         mit: Mit::In(Wachturm),
         wo: Wo::Drueben,
-        wenn: &[Hat(Wachturm)],
+        wenn: &[Hat(Wachturm), NACHTS],
         wege: &[w(&[er(0.2), sie(-0.4), T(3), R(Streng)]), w(&[er(-0.2), sie(0.3), R(Mild)]), gibt(Brennholz, 3, w(&[er(0.1), sie(0.25), Alle(0.04), R(Gerecht)]))],
         sonst: &[Bund(-0.2)],
         ..K
@@ -916,7 +920,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Laerm,
         wo: Wo::Burg,
-        wenn: &[Zelt, Uhr(5.6, 11.)],
+        wenn: &[Zelt, NACHTS],
         wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.2), R(Streng)]), w(&[er(-0.15), sie(0.15), R(Mild)]), w(&[er(0.05), sie(-0.1), Bund(0.2), R(Gerecht)])],
         sonst: &[Bund(-0.15)],
         ..K
@@ -985,7 +989,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Laerm,
         wo: Wo::Drueben,
-        wenn: &[Kind2],
+        wenn: &[Kind2, NACHTS],
         wege: &[w(&[er(0.25), sie(-0.3), Bund(-0.2), R(Streng)]), w(&[er(-0.2), sie(0.25), R(Mild)]), w(&[er(-0.05), sie(0.2), Alle(-0.05), Bund(0.25)])],
         sonst: &[Bund(-0.1)],
         ..K
@@ -1116,7 +1120,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wetter,
         wo: Wo::Wald,
-        wenn: &[Da(Brennholz, 5)],
+        wenn: &[Da(Brennholz, 5), NACHTS],
         wege: &[gibt(Brennholz, 3, w(&[er(0.25), sie(-0.1), Alle(0.03), R(Freigebig)])), w(&[er(-0.2), sie(0.2), R(Geizig)]), w(&[er(0.1), sie(-0.1), Bund(0.15)])],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1331,7 +1335,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Laerm,
         wo: Wo::Drueben,
-        wenn: &[Uhr(5.6, 14.)],
+        wenn: &[NACHTS],
         wege: &[w(&[er(0.2), sie(-0.25), R(Streng)]), w(&[er(-0.2), sie(0.25), Bund(-0.05), R(Mild)]), gibt(Bretter, 1, w(&[er(0.15), sie(0.15), Bund(0.1)]))],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1457,6 +1461,47 @@ pub const FAELLE: &[Klage] = &[
         sonst: &[Bund(-0.1)],
         ..K
     },
+    // 133 Smoke in the middle of the night.
+    Klage {
+        thema: Thema::Haus,
+        wo: Wo::Drueben,
+        wenn: &[NACHTS],
+        wege: &[
+            w(&[er(0.25), sie(-0.25), Alle(0.03), G(Brennholz, 1), R(Streng)]),
+            w(&[er(-0.25), sie(0.2), R(Mild)]),
+            gibt(Stein, 2, w(&[er(0.15), sie(0.2), Bund(0.1), R(Freigebig)])),
+        ],
+        sonst: &[Bund(-0.1)],
+        ..K
+    },
+    // 134 Somebody knocks at midnight.
+    Klage {
+        thema: Thema::Fremde,
+        mit: Mit::Keiner,
+        wo: Wo::Burg,
+        wenn: &[NACHTS],
+        frist: 120.,
+        wege: &[w(&[er(-0.1), Alle(-0.03), T(2), R(Mild)]), gibt(Kohl, 1, w(&[er(0.15), Alle(0.02), R(Freigebig)])), w(&[er(0.1), Alle(0.03), R(Streng)])],
+        ..K
+    },
+    // 135 Let the fire burn all night?
+    Klage {
+        thema: Thema::Fest,
+        wo: Wo::Burg,
+        wenn: &[NACHTS, Da(Brennholz, 4)],
+        wege: &[gibt(Brennholz, 2, w(&[er(0.25), sie(-0.15), Alle(0.04)])), w(&[er(-0.2), sie(0.2), R(Streng)]), w(&[er(0.05), sie(-0.05), Bund(0.15), R(Gerecht)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 136 A cow in the middle of the village.
+    Klage {
+        thema: Thema::Vieh,
+        wo: Wo::Brunnen,
+        wenn: &[NACHTS, NichtWinter],
+        wege: &[w(&[er(0.2), sie(-0.25), R(Streng)]), w(&[er(-0.25), sie(0.2), G(Kohl, 1), R(Mild)]), w(&[er(-0.05), sie(-0.05), Bund(0.25)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
 ];
 
 impl Welt {
@@ -1470,7 +1515,7 @@ impl Welt {
             NichtWinter => self.jahreszeit() != 3,
             Ab(t) => self.tag() >= t,
             Nass => self.regentag(),
-            Uhr(a, b) => (a..b).contains(&self.stunde()),
+            Uhr(a, b) => crate::schritte::zwischen(self.stunde(), (a, b)),
             Rang(r) => self.rang >= r,
             Ruf(r) => self.regie.leumund.gilt(r),
             Haeuser | Zelt | Kind | Kind2 | Feinde | Freunde => true,

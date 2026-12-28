@@ -17,9 +17,13 @@ pub const MIT_FRIST: usize = 2;
 /// first hour, and slower one sits and waits.
 const ATEM: f32 = 115.;
 const GEDULD: f32 = 150.;
-/// In the evening one more comes a little earlier, for the night has none.
+/// In the evening one more comes a little earlier, before they are all in bed.
 const ABENDS: f32 = 19.4;
 const VOR_DER_NACHT: f32 = 45.;
+/// The one of the night lies halfway between the last of the evening and the first of the morning.
+const MITTEN_IN_DER_NACHT: f32 = 90.;
+/// By day anything may come. By night only what keeps somebody awake, and that once.
+const TAGS: std::ops::Range<f32> = 5.6..22.4;
 /// Even what hurries leaves time to look up.
 const LUFT: f32 = 15.;
 /// Nobody asks the lord anything before he has seen his valley.
@@ -48,6 +52,9 @@ pub struct Regie {
     /// The step after which the next one is looked for.
     #[serde(default)]
     versuch: u64,
+    /// The night in which somebody could not sleep last.
+    #[serde(default)]
+    nacht: u32,
 }
 impl Welt {
     /// Real seconds played so far. All patience of the director is measured by it, never by the calendar: a night goes by in two minutes, and
@@ -131,17 +138,31 @@ impl Welt {
         let seit = self.regie_seit();
         let leer = self.offene_fragen() == 0;
         // The last one of the day comes before they go to bed, or else nothing would happen until long after sunrise.
-        let ruhe = if leer && self.stunde() > ABENDS {
+        let tags = TAGS.contains(&self.stunde());
+        // One number from noon to noon.
+        let nacht = (self.zeit / TAG as f64 + 0.5) as u32;
+        let ruhe = if leer && !tags {
+            MITTEN_IN_DER_NACHT
+        } else if leer && self.stunde() > ABENDS {
             VOR_DER_NACHT
         } else if leer {
             ATEM
         } else {
             GEDULD
         };
-        if seit < LUFT || !(5.6..22.4).contains(&self.stunde()) {
+        if seit < LUFT {
             return;
         }
         self.regie.versuch = self.takt + 50;
+        if !tags {
+            if seit >= ruhe && self.regie.nacht != nacht && self.frage_passt(false) {
+                if let Some(g) = self.regie_sucht() {
+                    self.regie.nacht = nacht;
+                    self.regie_zeigt(g);
+                }
+            }
+            return;
+        }
         let zeit = self.spielzeit();
         self.regie.wartet.retain(|g| zeit <= g.verfaellt);
         // Registered first, the most urgent before the rest; then what the people have among themselves.
@@ -177,7 +198,7 @@ impl Welt {
             && m.tauglich()
             && Self::rufbar(m)
             && self.nichts_vor(m)
-            && m.haltung != Haltung::Liegen
+            && (m.haltung != Haltung::Liegen || !TAGS.contains(&self.stunde()))
             && !schon
             && !self.am_tor(m)
             && !self.liegt_im_sterben(m)
@@ -189,7 +210,7 @@ impl Welt {
     }
     /// Something the people have among themselves, never twice the same and never the same matter twice in a row.
     fn regie_sucht(&mut self) -> Option<Gelegenheit> {
-        let eng = !self.frage_passt(true);
+        let (eng, tags) = (!self.frage_passt(true), TAGS.contains(&self.stunde()));
         let zuletzt: Vec<Thema> = self
             .regie
             .urteile
@@ -205,6 +226,7 @@ impl Welt {
             let was = Fall::Dorf(k as u8);
             let neulich = |u: &Urteil| u.was == was && self.spielzeit() - u.zeit < WIEDER;
             if f.danach
+                || tags == f.wenn.contains(&crate::faelle::NACHTS)
                 || eng && f.frist > 0.
                 || zuletzt.contains(&f.thema)
                 || self.regie.urteile.iter().any(neulich)

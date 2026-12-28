@@ -2,7 +2,7 @@
 
 Der Regisseur (`regeln/src/regisseur.rs`) zeigt dem Burgherrn immer nur so viel auf einmal, wie er überblickt: höchstens **drei** offene Fragen, höchstens **zwei** davon mit Frist. Er erfindet nichts. Ein Modul meldet an, was gerade ansteht, und der Regisseur bestimmt, wann es dran ist. Dabei zählt er die alten Vorfälle, Bitten und die Fehde mit.
 
-In einem Kampf, bei Feuer und solange der Spieler etwas hinstellt, kommt nichts Neues, und keine Frist läuft. Liest er gerade die Frage, steht ihre Frist ebenfalls.
+In einem Kampf, bei Feuer und solange der Spieler etwas hinstellt, kommt nichts Neues, und keine Frist läuft. Angemeldetes kommt nur zwischen 5:36 und 22:24 Uhr. Nachts fragt höchstens einmal jemand, der nicht schlafen kann. Liest er gerade die Frage, steht ihre Frist ebenfalls.
 
 Alle Fristen und Pausen zählen in **echten Sekunden** (`Welt::spielzeit()`), nie nach dem Kalender. Der läuft nachts viel schneller, und sonst wäre dann alles auf einmal fällig. Bei doppeltem Tempo vergehen auch sie doppelt so schnell.
 

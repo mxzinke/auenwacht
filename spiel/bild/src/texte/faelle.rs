@@ -333,7 +333,7 @@ pub const FAELLE: &[Wort] = &[
     // 81
     ("Bei {a} weint jede Nacht ein Kind", "Das Kind von {a} weint jede Nacht, und wir liegen alle wach. Könnte die Familie nicht ein Stück weiter weg schlafen?", "Es bekommt doch gerade Zähne! Ich hab selber seit einer Woche kein Auge zugemacht.",
         &[("Schlaft weiter hinten", "{a} schläft mit dem Kind jetzt ganz hinten am Rand. {n} schläft gut und hat ein schlechtes Gewissen."), ("Kinder weinen eben", "Das Kind weint weiter, bis der Zahn da ist. {n} gähnt den ganzen Tag."), ("Tragt es abwechselnd herum", "Jede Nacht trägt jemand anderes das Kind herum. Beim Nachbarn schläft es immer sofort ein.")],
-        "{n} hat sich Moos in die Ohren gestopft und morgens den Hahn nicht gehört."),
+        "{n} hat dem Kind die halbe Nacht etwas vorgesungen. Geschlafen hat danach keiner."),
     // 82
     ("{a} hat die Säge von {n} zerbrochen", "Ich hab {a} meine Säge geliehen, und jetzt ist sie mitten durchgebrochen! Wer macht mir die wieder ganz?", "Die war doch schon ganz rostig, als ich sie bekommen hab! Das wäre jedem passiert.",
         &[("{a} muss sie ersetzen", "{a} spart jetzt für eine neue Säge. Ausgeliehen wird bei {n} vorerst nichts mehr."), ("Das war einfach Pech", "{n} hat die beiden Hälften aufgehoben und zeigt sie jedem, der danach fragt."), ("Kauf {n} eine neue", "{n} hat eine neue Säge und hat {a} gleich gezeigt, wie man sie richtig hält.")],
@@ -538,4 +538,20 @@ pub const FAELLE: &[Wort] = &[
     ("{n} will im Lager alles aufschreiben", "Aus dem Lager nimmt sich jeder, was er mag. Darf ich ab heute für jeden Kohlkopf einen Strich machen?", "Dann muss ich ja Rechenschaft ablegen, wenn ich mal nachts Hunger hab! Vertraut Ihr uns denn nicht?",
         &[("Schreib alles auf", "Die ganze Wand ist voller Striche, und es fehlt viel weniger. {a} kommt nur noch, wenn {n} weg ist."), ("Wir vertrauen uns", "Es gibt keine Striche. Alle sind stolz darauf, und einer hat sogar etwas zurückgelegt."), ("Jeder macht seinen Strich", "Jeder macht seinen Strich selbst. Der von {a} ist auffallend dünn.")],
         "{n} hat drei Tage lang im Kopf gezählt und dann bei siebenundvierzig den Faden verloren."),
+    // 133
+    ("Bei {a} qualmt nachts der Ofen", "Riecht Ihr das auch? Bei {a} qualmt der Ofen so stark, dass bei uns alle husten. Soll ich ihn ausmachen?", "Wenn der Ofen ausgeht, ist es bei uns in einer Stunde eiskalt! Er raucht doch bloß, weil das Rohr verstopft ist.",
+        &[("Mach den Ofen aus", "Der Rauch hat sich verzogen. {a} hat die Nacht in allen drei Hemden verbracht."), ("Der Ofen bleibt an", "Bei {a} blieb es warm. {n} hat mit einem nassen Tuch vor dem Gesicht geschlafen."), ("Mauert den Abzug neu", "Noch in der Nacht wurde der Abzug gerichtet. Danach saßen {n} und {a} schwarz wie Raben am Tisch.")],
+        "{n} hat einen Eimer Wasser geholt und dann doch lieber nur gelüftet."),
+    // 134
+    ("Mitten in der Nacht klopft ein Fremder", "Da klopft jemand ans Tor und bittet um ein Bett für die Nacht. Soll ich aufmachen? Man sieht ja kaum die Hand vor Augen.", "",
+        &[("Lass ihn herein", "Der Fremde hat in der Halle geschlafen und zwei Taler dagelassen. Die anderen haben kaum ein Auge zugemacht."), ("Gib ihm etwas zu essen", "Der Fremde hat am Tor eine warme Suppe gegessen und ist beim ersten Licht weitergezogen."), ("Das Tor bleibt zu", "Der Fremde ist weitergegangen. {n} hat noch lange nachgesehen, ob er wirklich weg ist.")],
+        "Der Fremde hat noch zweimal geklopft und dann unter einem Baum geschlafen."),
+    // 135
+    ("Darf das Feuer die ganze Nacht brennen?", "Es ist gerade so gemütlich am Feuer! Dürfen wir noch ein paar Scheite nachlegen und bis zum Morgen sitzen bleiben?", "Und wer steht morgen früh auf? Ihr lacht so laut, dass ich jedes Wort bis ins Bett höre!",
+        &[("Legt noch etwas nach", "Am Feuer wurde bis zum Morgen erzählt. {a} kennt jetzt alle Geschichten, ohne dabei gewesen zu sein."), ("Jetzt wird geschlafen", "Das Feuer ist aus, und alle liegen im Bett. {n} hat im Dunkeln noch ein wenig weitererzählt."), ("{a} setzt sich dazu", "{a} wollte nur kurz sitzen bleiben und ist als Letztes ins Bett gegangen.")],
+        "Das Feuer ist von allein ausgegangen, gerade als es spannend wurde."),
+    // 136
+    ("Nachts steht eine Kuh am Brunnen", "Mitten am Brunnen steht eine Kuh und muht das ganze Dorf wach! {a} hat bestimmt wieder das Gatter offen gelassen. Wer bringt sie heim?", "Ich hab das Gatter zugemacht, ganz sicher! Und meine Schuhe find ich im Dunkeln jetzt auch nicht.",
+        &[("{a} bringt sie heim", "{a} hat die Kuh barfuß heimgebracht und dabei genau eine Brennnessel gefunden."), ("{n} bringt sie heim", "{n} hat die Kuh heimgebracht und unterwegs noch einen verlorenen Kohlkopf aufgehoben."), ("Geht zu zweit", "{n} zog vorne, {a} schob hinten, und am Ende haben alle drei im Stroh geschlafen.")],
+        "Die Kuh hat bis zum Morgen gemuht und ist dann von selbst heimgegangen."),
 ];
