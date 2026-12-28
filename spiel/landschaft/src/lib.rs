@@ -238,6 +238,11 @@ impl Landschaft {
     pub fn halte_wetter(&mut self, welt: Option<&Welt>) {
         self.licht.halte(welt);
     }
+    /// The fields and beds stand at once as they are now, instead of growing there.
+    pub fn neu_bestellt(&mut self) {
+        self.korn.sofort();
+        self.beete.sofort();
+    }
     /// Changes the weather by hand, for pictures.
     pub fn zwinge(&mut self, wie: impl FnOnce(&mut licht::Zwang)) {
         wie(&mut self.licht.zwang);

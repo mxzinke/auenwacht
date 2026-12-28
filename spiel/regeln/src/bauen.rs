@@ -443,6 +443,10 @@ impl Bau {
         let ab = ganz - self.reif as f32;
         (ab / ganz * MAHD, (ab + 1.).min(ganz) / ganz * MAHD)
     }
+    /// How far along that way the stubble is dug in. What comes after is sowing.
+    pub fn umbruch(&self) -> f32 {
+        MAHD * ((self.wuchs - 0.02) / (GEGRABEN - 0.02)).clamp(0., 1.)
+    }
     pub fn frei(&self) -> u16 {
         self.raum().saturating_sub(self.lager.summe())
     }
@@ -457,6 +461,8 @@ pub const FELD: [f32; 2] = [5.5, 7.5];
 pub const SCHWAD: f32 = 2.2;
 pub const BAHN: f32 = 2. * FELD[1];
 pub const MAHD: f32 = 5. * BAHN;
+/// The field is dug over and waits for the seed.
+pub const GEGRABEN: f32 = 0.12;
 /// Why a house cannot stand here.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Nein {
