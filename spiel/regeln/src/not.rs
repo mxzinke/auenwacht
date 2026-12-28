@@ -1,5 +1,5 @@
 //! Hunger, cold and gladness, field and garden, coming and going.
-use crate::bauen::{Art::*, Bau, Betrieb};
+use crate::bauen::{Art::*, Bau, Betrieb, GEGRABEN, MAHD};
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{Grund, Stelle, Tod, Was};
 use crate::{JAHRESZEIT, Ort, TAG, Ware, Ware::*, Welt, abstand};
@@ -607,12 +607,15 @@ impl Welt {
             Some(Tun::Tu(..)) if teig.is_some() => teig.unwrap_or_default(),
             Some(Tun::Tu(Haltung::Scheren, ..)) => return,
             Some(Tun::Tu(_, _, Fang(_))) => p.len() - 2,
+            // First the sheaf, then the pause: what lies loose is tied at once.
+            Some(Tun::Tu(Haltung::Binden, ..)) => p.len() - 3,
             Some(Tun::Tu(_, _, Rezept(_) | Spalten(_) | Baum(_) | Brocken(_) | Feld(_) | Setzling(_))) => p.len() - 1,
             _ => return,
         };
         let lang = |t: &Tun| matches!(t, Tun::Tu(Haltung::Kneten | Haltung::Schmieden | Haltung::Graben | Haltung::Brechen, _, Werkt(_) | Rezept(_) | Brocken(_)));
         let mut summe = 0.;
-        for (_, t) in p.iter_mut().enumerate().filter(|(k, t)| if teig.is_some() { lang(t) } else { *k == i }) {
+        let feld = |t: &Tun| matches!(t, Tun::Tu(Haltung::Graben | Haltung::Jaeten, _, Nichts));
+        for (_, t) in p.iter_mut().enumerate().filter(|(k, t)| if teig.is_some() { lang(t) } else { *k == i || feld(t) }) {
             let Tun::Tu(_, dauer, was) = t else { return };
             if !matches!(was, Baum(_)) {
                 *dauer /= 1.15;
@@ -788,11 +791,10 @@ impl Welt {
     /// The bound sheaf stays on the stubble. Five are worth the walks to the gate, and the last ones anyway.
     fn garbe(&mut self, m: &mut Mensch, id: u32, feierabend: bool) {
         self.mache(Korn, 1);
-        // Behind him, where nothing stands any more, a little beside the way, and never beyond the fence.
-        let quer = self.zufall.zwischen(-0.6, 0.6);
+        // Where he has tied it (BINDET in bewegung/arbeit.py), and never beyond the fence.
         let b = self.bau(id).unwrap();
         let (s, c) = m.blick.sin_cos();
-        let ort = [(1.2, quer), (0.8, 0.), (0., 0.)].map(|(z, x)| [m.ort[0] - z * s + x * c, m.ort[1] - z * c - x * s]);
+        let ort = [0.5, 0.].map(|z| [m.ort[0] + z * s, m.ort[1] + z * c]);
         let ort = ort.into_iter().find(|&p| b.drin(p, -0.4) && self.karte.frei(p)).unwrap_or(m.ort);
         self.lege_hin(ort, Korn, 1);
         let b = self.bau(id).unwrap();
@@ -879,8 +881,12 @@ impl Welt {
                 let (o, blick) = b.mahd(von + (bis - von) * k as f32 / schritte as f32 - 0.35);
                 p.push_back(Tun::Geh(o));
                 p.push_back(Tun::Schau([o[0] + blick.sin(), o[1] + blick.cos()]));
-                let was = if k + 1 == schritte { Wirkung::Feld(b.id) } else { Wirkung::Nichts };
-                p.push_back(Tun::Tu(Haltung::Sicheln, 26. / schritte as f32, was));
+                p.push_back(Tun::Tu(Haltung::Sicheln, 22. / schritte as f32, Wirkung::Nichts));
+                if k + 1 == schritte {
+                    // Tied where there is room for it, on the stubble behind him.
+                    p.push_back(Tun::Schau([o[0] - blick.sin(), o[1] - blick.cos()]));
+                    p.push_back(Tun::Tu(Haltung::Binden, 4., Wirkung::Feld(b.id)));
+                }
             }
             return true;
         }
@@ -903,6 +909,10 @@ impl Welt {
             }
             return true;
         }
+        if b.art == Acker {
+            self.feldgang(b, p);
+            return true;
+        }
         let q = [self.zufall.zwischen(-0.42, 0.42) * mass[0], self.zufall.zwischen(-0.42, 0.42) * mass[1]];
         let ort = b.welt(q);
         p.push_back(Tun::Geh(ort));
@@ -910,17 +920,34 @@ impl Welt {
         let id = b.id;
         if b.reif > 0 {
             p.push_back(Tun::Tu(Haltung::Jaeten, 26., Wirkung::Feld(id)));
-        } else if b.art == Acker {
-            let was = match b.wuchs {
-                w if w < 0.12 => Haltung::Graben,
-                w if w < 0.25 => Haltung::Saeen,
-                _ => Haltung::Jaeten,
-            };
-            p.push_back(Tun::Tu(was, 38., Wirkung::Feld(id)));
         } else {
             p.push_back(Tun::Tu(Haltung::Stehen, 30., Wirkung::Feld(id)));
         }
         true
+    }
+    /// Dig, sow and weed along the reapers' way, never all the time on one spot. A round takes about 38 seconds.
+    fn feldgang(&mut self, b: &Bau, p: &mut VecDeque<Tun>) {
+        let vor = |(o, blick): (Ort, f32)| Tun::Schau([o[0] + blick.sin(), o[1] + blick.cos()]);
+        let (was, von, n, weit) = match b.wuchs {
+            w if w < GEGRABEN => (Haltung::Graben, b.umbruch(), 5, 2.),
+            w if w < 0.25 => (Haltung::Saeen, MAHD * ((w - GEGRABEN) / 0.15).max(0.), 10, 2.5),
+            _ => (Haltung::Jaeten, self.zufall.zwischen(0.3, MAHD - 5.), 3, 1.6),
+        };
+        let start = b.mahd(von);
+        p.extend([Tun::Geh(start.0), vor(start)]);
+        if was == Haltung::Saeen {
+            p.push_back(Tun::Tu(was, 2.07, Wirkung::Nichts));
+            p.extend((1..=n).map(|k| Tun::Geh(b.mahd(von + weit * k as f32).0)));
+            p.push_back(Tun::Tu(was, 4.14, Wirkung::Feld(b.id)));
+            return;
+        }
+        for k in 0..n {
+            let hier = b.mahd(von + weit * k as f32);
+            if k > 0 {
+                p.extend([Tun::Geh(hier.0), vor(hier)]);
+            }
+            p.push_back(Tun::Tu(was, 36. / n as f32 - 0.9, if k + 1 == n { Wirkung::Feld(b.id) } else { Wirkung::Nichts }));
+        }
     }
     /// The cabbage bed beside the own house.
     pub(crate) fn garten_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {

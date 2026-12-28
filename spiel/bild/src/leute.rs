@@ -291,6 +291,8 @@ pub struct Leute {
     pub nass: bool,
     /// How hard it rains.
     pub regen: f32,
+    /// Enough snow lies for the shovel.
+    pub schnee: bool,
     /// For whoever fells: the middle of the trunk where the axe goes in, and half its thickness.
     pub staemme: HashMap<u32, (Vector3, f32)>,
     /// Four at the trunk swing as one.
@@ -365,6 +367,7 @@ impl Leute {
             anteil: 0.,
             nass: false,
             regen: 0.,
+            schnee: false,
             staemme: HashMap::new(),
             raender: raender(),
             rammtakt: 0.,
@@ -675,6 +678,7 @@ impl Leute {
             let u = Umstand {
                 blut,
                 nass: self.nass,
+                schippt: self.schnee && m.haltung == Haltung::Fegen && m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.,
                 paarplatz,
                 laedt: laedt.is_some(),
                 fackel: traegt_licht.is_some(),

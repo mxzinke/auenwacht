@@ -116,7 +116,7 @@ pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Tran
             let innen = x - x.signum() * 1.13;
             // While somebody sweeps before the door it is in their hands.
             let fegt = welt.leute.iter().any(|m| m.haushalt == h.id && m.haltung == regeln::Haltung::Fegen && m.drin.is_none());
-            if um.jahreszeit == 3 || !fegt {
+            if !fegt {
                 her(if um.jahreszeit == 3 { Spur::Schneeschippe } else { Spur::Besen }, aussen.clamp(-w + 0.35, w - 0.35), t, 0.);
             }
             if froh {

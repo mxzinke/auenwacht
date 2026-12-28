@@ -318,6 +318,7 @@ impl Welt {
                         | Haltung::Gluehen
                         | Haltung::Scheren
                         | Haltung::Sicheln
+                        | Haltung::Binden
                         | Haltung::Saeen
                         | Haltung::Schoepfen
                 ) {

@@ -47,6 +47,8 @@ pub(super) fn am_gurt(name: &str) -> bool {
             | "keule"
             | "spiess"
             | "pilgerstab"
+            | "hirtenstab"
+            | "schneeschippe"
             | "mistgabel"
             | "angel"
             | "spaten"
@@ -67,6 +69,10 @@ pub(super) fn am_gurt(name: &str) -> bool {
     )
 }
 
+/// On the knees for the weeds, a bed or a feast. Others only duck, look for ore or paint.
+fn jaetet(m: &Mensch) -> bool {
+    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..) | Wirkung::Werkt(_) | Wirkung::Festbau(..))))
+}
 /// These stay on the back. The rest is too long for it, or belongs to a place.
 pub(super) const BLEIBT: [&str; 8] = ["axt", "keule", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
 pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
@@ -401,7 +407,7 @@ impl Figur {
             let fest = crate::festplatz::zur_hand(welt, m);
             let leer = fest == Some("");
             // No clod of earth on the lake, and what is planted is a tree of the wood, see setzling.rs.
-            self.ding2.set_visible(c.zusatz.is_some() && !leer && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen | Haltung::Setzen));
+            self.ding2.set_visible(c.zusatz.is_some() && !leer && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen | Haltung::Setzen) && (m.haltung != Haltung::Jaeten || jaetet(m)));
             if let Some((h, d)) = &mut self.dritte {
                 d.set_visible(c.dritter.is_some() && !leer);
                 if let Some(z) = &c.dritter {
@@ -436,6 +442,8 @@ impl Figur {
                     // Not beer but coarse salt comes off this ladle.
                     "bierstrahl" if m.arbeit.and_then(|id| welt.bau(id)).is_some_and(|b| b.art == Art::Salzerei) => geraet("salzprise"),
                     _ if ernte => geraet("kohl_hand"),
+                    // After the harvest it is ears that are gathered.
+                    "kraut" if m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(_, regeln::tenne::Griff::Lies)))) => geraet("garbe"),
                     "kraut" => fest.filter(|x| !x.is_empty()).and_then(geraet),
                     _ => None,
                 };

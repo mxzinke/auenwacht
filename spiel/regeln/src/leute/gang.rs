@@ -200,6 +200,9 @@ impl Welt {
         if let Some(k) = kind {
             v = if abstand(k, m.ort) > 1.3 { 0.3 } else { v.min(1.15) };
         }
+        if m.saet() {
+            v = 0.78;
+        }
         if m.schlaf {
             v = 0.6;
         }

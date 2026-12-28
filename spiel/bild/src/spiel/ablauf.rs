@@ -213,6 +213,7 @@ impl Spiel {
         heil::regt(ruht, "Leute", || {
             t.leute.regen = t.natur.wetter().regen;
             t.leute.nass = t.leute.regen > 0.3;
+            t.leute.schnee = t.natur.wetter().schnee > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {
                 if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()

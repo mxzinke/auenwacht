@@ -215,6 +215,11 @@ fn beete(daten: &[f32]) -> Vec<Vec<usize>> {
     m.into_values().collect()
 }
 
+/// The edge of the stubble goes with the one who digs it in.
+fn umbruch(w: &Welt, b: &Bau, ist: Option<&Stand>) -> f32 {
+    let hier = w.leute.iter().filter(|m| m.haltung == Haltung::Graben && b.drin(m.ort, 0.4)).map(|m| b.mahd_bei(m.ort) + 0.9).fold(b.umbruch(), f32::max);
+    if hier < MAHD { hier.max(ist.map_or(0., |i| i.grube.min(MAHD - 0.1))) } else { MAHD }
+}
 fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     let voll = |wuchs: f32| ((wuchs - 0.24) / 0.76).clamp(0., 1.);
     let jahr = w.jahresgang();
@@ -227,7 +232,7 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
         0.
     };
     if stoppeln {
-        return Stand { hoch: ist.map_or(1., |i| i.hoch), gold, schnitt: MAHD + 4., grube: MAHD * ((b.wuchs - 0.02) / 0.2).clamp(0., 1.) };
+        return Stand { hoch: ist.map_or(1., |i| i.hoch), gold, schnitt: MAHD + 4., grube: umbruch(w, b, ist) };
     }
     if b.reif == 0 {
         return Stand { hoch: voll(b.wuchs), gold, schnitt: -2., grube: MAHD * 1.1 };
@@ -325,7 +330,7 @@ impl Korn {
                     hoch: naeher(f.ist.hoch, ziel.hoch, 0.04, dt),
                     gold: naeher(f.ist.gold, ziel.gold, 0.06, dt),
                     schnitt: naeher(f.ist.schnitt, ziel.schnitt, 0.7, dt),
-                    grube: naeher(f.ist.grube, ziel.grube, 0.9, dt),
+                    grube: naeher(f.ist.grube, ziel.grube, 0.9, dt).min(f.ist.grube + 1.6 * dt),
                 }
             };
             if !f.da || f.ist != alt {

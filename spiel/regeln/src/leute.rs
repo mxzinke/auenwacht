@@ -148,6 +148,8 @@ pub enum Haltung {
     Haspeln,
     /// On the rope of the bell.
     Laeuten,
+    /// A sheaf, at the end of a swath.
+    Binden,
 }
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug, Serialize, Deserialize)]
 pub enum Fuhre {
@@ -163,6 +165,11 @@ pub(crate) fn ausgeschlafen(jetzt: f32, bis: f32) -> bool {
 /// As far as this one walks for a bench instead of sitting down in the grass.
 const BANKNAH: f32 = 12.;
 impl Mensch {
+    /// Between two throws, up and down the field: slowly, the cloth at the hip.
+    pub fn saet(&self) -> bool {
+        let halt = |t: &&Tun| matches!(t, Tun::Geh(_) | Tun::Tu(Haltung::Stehen | Haltung::Reden | Haltung::Suchen, _, Wirkung::Nichts));
+        matches!(self.plan.front(), Some(Tun::Geh(_))) && matches!(self.plan.iter().find(|t| !halt(t)), Some(Tun::Tu(Haltung::Saeen, _, Wirkung::Feld(_))))
+    }
     /// On a bench: whoever sits there gets up from it afterwards.
     pub fn auf_bank(&self) -> bool {
         matches!(self.haltung, Haltung::Sitzen | Haltung::Hinsetzen | Haltung::Aufstehen) || self.plan.iter().take(2).any(|t| matches!(t, Tun::Tu(Haltung::Aufstehen, ..)))

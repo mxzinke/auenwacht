@@ -61,7 +61,7 @@ struct Art {
 const fn art(name: &'static str, farbe: [f32; 4], zahl: i32, dauer: f64, groesse: f32, tempo: (f32, f32), streu: f32, faellt: f32) -> Art {
     Art { name, farbe: Color::from_rgba(farbe[0], farbe[1], farbe[2], farbe[3]), zahl, dauer, groesse, tempo, streu, faellt, leuchtet: 0., weich: false, nass: false }
 }
-const ARTEN: [Art; 19] = [
+const ARTEN: [Art; 20] = [
     // Steel on steel, and what an edge tears out of a shield. A dozen each, but large enough to be seen from the wall.
     Art { leuchtet: 3.4, nass: true, ..art("klirr", [1., 0.58, 0.2, 1.], 12, 0.38, 0.011, (1.8, 5.2), 62., -8.) },
     art("fetzen", [0.72, 0.53, 0.31, 1.], 10, 0.85, 0.045, (1.2, 3.2), 50., -9.),
@@ -73,6 +73,7 @@ const ARTEN: [Art; 19] = [
     Art { weich: true, ..art("staub", [0.66, 0.56, 0.42, 0.35], 7, 1.6, 0.5, (0.2, 0.8), 80., 0.1) },
     // Little clouds: before a broom and under a saw.
     Art { weich: true, ..art("kehricht", [0.6, 0.5, 0.36, 0.22], 6, 0.9, 0.24, (0.15, 0.5), 60., 0.05) },
+    Art { weich: true, ..art("schnee", [0.93, 0.96, 1., 0.55], 9, 0.7, 0.12, (0.4, 1.3), 55., -2.5) },
     Art { weich: true, ..art("saegemehl", [0.86, 0.68, 0.42, 0.5], 9, 0.45, 0.07, (0.2, 0.7), 40., -5.) },
     Art { weich: true, ..art("mehl", [0.96, 0.94, 0.88, 0.3], 5, 0.8, 0.16, (0.1, 0.45), 75., -0.1) },
     art("erde", [0.3, 0.2, 0.12, 1.], 9, 0.8, 0.05, (1., 2.2), 35., -9.),
@@ -598,7 +599,11 @@ impl Wirkung {
                 "teig" => self.wirf("mehl", vor(0.5, 0.97), s.blick),
                 "eimer" => self.wirf("wasser", vor(1.1, 0.85), s.blick),
                 "guss" => self.guesse.wirf(welt, &mut self.flecken, s.ort, s.blick),
+                // Nothing dusts in the wet.
+                "besen" if self.boden.iter().any(|b| *b > 0.3) && !welt.bauten.iter().any(|b| !b.art.offen() && b.drin([s.ort.x, s.ort.z], 0.4)) => {}
                 "besen" => self.wirf("kehricht", vor(0.8, 0.1), s.blick),
+                "schippe" => self.wirf("schnee", vor(1.15, 0.12), s.blick),
+                "sichel" => self.wirf_teil("halm", vor(0.65, 0.35), s.blick - 0.5, 0.4),
                 "stroh" => self.wirf("halm", vor(1.12, 1.2), s.blick + PI),
                 // Off the iron the sparks fly back past the one who strikes, the wood goes to both sides.
                 "schild_eisen" => {
