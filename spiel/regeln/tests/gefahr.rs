@@ -47,6 +47,29 @@ fn drei_betriebe_und_dann_nur_ducken() {
     }
 }
 
+/// A robber on the run keeps going four metres in front of the one with the bucket: that one stays down until he is well ahead.
+#[test]
+fn wer_mit_dem_eimer_rennt_zappelt_nicht_hinter_dem_raeuber() {
+    let mut w = Welt::neu(1);
+    w.leute.truncate(1);
+    let z = w.leute[0].ort;
+    w.ueberfall([z[0] + 3., z[1]], 1);
+    w.banden[0].verkuendet = true;
+    let (l, r) = w.leute.split_at_mut(1);
+    (l[0].guss, l[0].haltung) = (true, Haltung::Rennen);
+    l[0].plan = [Tun::Renn([z[0] + 30., z[1]])].into();
+    r[0].plan = [Tun::Tu(Haltung::Stehen, 100., Wirkung::Nichts)].into();
+    let duckt = |w: &Welt| matches!(w.leute[0].plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..))));
+    for (weit, unten) in [(3., true), (5., true), (7., true), (9., false)] {
+        let o = w.leute[0].ort;
+        w.leute[1].ort = [o[0] + weit, o[1]];
+        for _ in 0..if unten { 6 } else { 1 } {
+            w.schritt();
+        }
+        assert_eq!(duckt(&w), unten, "{weit} m");
+    }
+}
+
 #[test]
 fn drei_tuerme_zwoelf_wachen() {
     let mut w = Welt::neu(1);
