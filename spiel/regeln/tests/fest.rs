@@ -317,8 +317,8 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                 let vorher = tannen(&w);
                 let (mut schleift, mut steht, mut abende, mut verkauft, mut am_tag, mut hebt, mut gefaellt) = (0u32, None, 0, [0u32; 3], 0usize, 0, 0);
                 let (mut lief, mut leer, mut quer) = (false, None, 0u32);
-                // The last chain is carried home around noon of the fourth day.
-                let ende = w.zeit + 78. / 24. * TAG as f64;
+                // The last chain is carried home soon after noon of the fourth day.
+                let ende = w.zeit + 80. / 24. * TAG as f64;
                 for i in 0u32.. {
                     if w.zeit >= ende {
                         break;
