@@ -5,13 +5,13 @@ use crate::leute::Wer;
 use crate::vorfall::Sache;
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{JAHRESZEIT, Welt};
+use crate::{Welt, kalender::JAHR};
 use serde::{Deserialize, Serialize};
 
 /// He reads at this hour: after the grown children have shown their new clothes.
 pub const LIEST: u32 = 10;
 /// A page with less than half a year on it is not worth turning.
-const HALB: u32 = 2 * JAHRESZEIT;
+const HALB: u32 = JAHR / 2;
 
 /// What one laughed about most.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -102,7 +102,7 @@ impl Welt {
         }
         self.jahrbuch.seite.koepfe[1] = koepfe;
         self.jahrbuch.seite.streng |= self.jahreszeit() == 3 && self.strenger_winter();
-        if h != LIEST || tag % (4 * JAHRESZEIT) != 0 || tag == 0 {
+        if h != LIEST || self.im_jahr() != 0 || tag == 0 {
             return;
         }
         let neu = Seite { jahr: self.jahr() + 1, seit: tag, koepfe: [koepfe; 2], ..Default::default() };

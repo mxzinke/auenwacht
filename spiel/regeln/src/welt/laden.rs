@@ -79,7 +79,15 @@ impl Welt {
     /// Whatever is wrong with a save comes back as a reason, in words the player can read.
     pub fn laden(text: &str) -> Result<Self, String> {
         super::pruefung::neuer(text)?;
-        let w: Welt = serde_json::from_str(text).map_err(|e| format!("Der Stand ist nicht lesbar ({e})"))?;
+        let unlesbar = |e| format!("Der Stand ist nicht lesbar ({e})");
+        let w: Welt = if super::pruefung::vor_dem_kalender(text) {
+            let mut v = serde_json::from_str(text).map_err(unlesbar)?;
+            crate::kalender::umrechnen(&mut v);
+            serde_json::from_value(v)
+        } else {
+            serde_json::from_str(text)
+        }
+        .map_err(unlesbar)?;
         // What the check does not know of must not take the other saves along.
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| w.aufbauen())).unwrap_or_else(|_| Err("Der Stand lässt sich nicht aufbauen".into()))
     }
@@ -109,6 +117,7 @@ impl Welt {
             w.alte_lager();
             w.stuempfe_weg();
         }
+        w.fassung = super::pruefung::FASSUNG;
         w.alte_stege();
         w.alte_schmiede();
         w.daecher_planen();

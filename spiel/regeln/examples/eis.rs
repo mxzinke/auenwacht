@@ -19,8 +19,7 @@ fn main() {
                 );
             }
         }
-        let jahr = TAG as f64 * JAHRESZEIT as f64 * 4.;
-        w.zeit = ((w.zeit / jahr).floor() + 1.) * jahr + 11.9 * TAG as f64;
+        w.zeit = (kalender::im_jahre(w.jahr() + 1, kalender::WINTER) as f64 - 0.1) * TAG as f64;
         let (mut h, mut kinder, mut gross, mut hackt, mut seh) = (99, 0, 0, 0, 0);
         while w.jahresgang() > 0.5 || w.jahresgang() < 0.08 {
             w.schritt();
@@ -50,7 +49,7 @@ fn main() {
                 h = w.stunde() as u32 / 3;
                 println!(
                     "Tag {} {:>4.1} h  Eis {:.1} cm Tau {:.2}  Sekunden: Kinder {kinder} Große {gross} hacken {hackt} schauen {seh}  {:?}",
-                    w.tag() % 16,
+                    w.datum().kurz(),
                     w.stunde(),
                     w.eis.dick,
                     w.eis.tau,

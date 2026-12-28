@@ -92,7 +92,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Wann", vec![Bild(z("zeit", "sonnenuhr"), "20 bis 23 Uhr".into(), "Abendessen")]),
             ],
             "Auf den Tisch kommt zuerst, was schnell verdirbt. Hat die Familie nichts im Haus, holt jemand etwas aus dem nächsten Lager. Zwei oder mehr verschiedene Speisen in vier Mahlzeiten machen gute Laune.".into(),
-            "Kohl am Montag, Kohl am Dienstag. Am Mittwoch gab es Überraschung. Es war Kohl.",
+            "Vorgestern gab es Kohl und gestern gab es Kohl. Für heute war uns eine Überraschung versprochen, und es war Kohl.",
         ),
         T::Waerme => (
             "Was ein Haus am Tag verheizt.",
@@ -200,14 +200,14 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             )
         }
         T::Jahr => (
-            "Vier Jahreszeiten zu je vier Tagen.",
+            "Zwei Tage aus jedem Monat.",
             vec![
                 reihe("Frühling", vec![Bild(z("zeit", "fruehling"), String::new(), "Frühling"), b(Art::Acker), wort("säen"), w(Ware::Wolle, ""), wort("scheren")]),
-                reihe("Sommer", vec![Bild(z("zeit", "sommer"), String::new(), "Sommer"), b(Art::Acker), wort("säen bis zum 2. Tag"), w(Ware::Brennholz, ""), wort("zurücklegen")]),
-                reihe("Herbst", vec![Bild(z("zeit", "herbst"), String::new(), "Herbst"), w(Ware::Korn, ""), w(Ware::Kohl, ""), wort("ernten"), t(T::Markttag), wort("Jahrmarkt am letzten Tag")]),
+                reihe("Sommer", vec![Bild(z("zeit", "sommer"), String::new(), "Sommer"), b(Art::Acker), wort(format!("säen bis zum {}", am(SAATSCHLUSS))), w(Ware::Brennholz, ""), wort("zurücklegen")]),
+                reihe("Herbst", vec![Bild(z("zeit", "herbst"), String::new(), "Herbst"), w(Ware::Korn, ""), w(Ware::Kohl, ""), wort("ernten"), t(T::Markttag), wort(format!("Jahrmarkt am {}", am(JAHRMARKT)))]),
                 reihe("Winter", vec![Bild(z("zeit", "winter"), String::new(), "Winter"), t(T::Waerme), wort("viel heizen"), w(Ware::Fisch, ""), wort("weniger Fisch")]),
             ],
-            "Ein Jahr hat 16 Tage. Der Winter kommt immer pünktlich. Was bis dahin nicht im Lager liegt, musst du kaufen oder borgen.".into(),
+            format!("Aus jedem Monat erleben wir zwei Tage, das ganze Jahr hat also {JAHR}. Der Winter beginnt immer am {} und dauert bis Ende Februar. Was bis dahin nicht im Lager liegt, musst du kaufen oder borgen.", am(WINTER)),
             "Der Winter ist gar nicht so schlimm. Man muss nur bis zum Frühling schlafen.",
         ),
         T::Gebiete => (
@@ -255,14 +255,14 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             )
         }
         T::Markttag => (
-            "Jeden vierten Tag.",
+            "Jeden Tag, solange es hell ist.",
             vec![
                 reihe("Es kommen", vec![Bild(z("rang", "dorf"), kommen(Rang::Dorf).to_string(), "Bis zum Dorf"), Bild(z("rang", "marktflecken"), kommen(Rang::Marktflecken).to_string(), "Ab dem Marktflecken"), wort("Händler")]),
                 reihe("Ohne Markt", vec![t(T::Haendler(Gast::Kraemer)), wort("nur er, am Burgtor")]),
                 reihe("Dazwischen", vec![b(Art::Marktplatz), wort("eine eigene Bude, wenn Essen übrig ist")]),
                 reihe("Standgeld", vec![Bild(z("rang", "dorf"), (STANDGELD * Rang::Dorf as i32).to_string(), "Im Dorf"), Bild(z("rang", "marktflecken"), (STANDGELD * Rang::Marktflecken as i32).to_string(), "Im Marktflecken"), Bild(z("rang", "stadt"), (STANDGELD * Rang::Stadt as i32).to_string(), "In der Stadt"), wort("Taler von jedem Händler")]),
                 reihe("Länger", vec![b(Art::Gaestekammer), wort("bis zum nächsten Mittag"), Zeile, b(Art::Gaestehaus), wort("bis zum nächsten Abend")]),
-                reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort("und mit"), b(Art::Marktkreuz), wort("auch im Frühling")]),
+                reihe("Jahrmarkt", vec![Bild(z("zeit", "herbst"), String::new(), "Am letzten Herbsttag"), wort(format!("am {}, und mit", am(JAHRMARKT))), b(Art::Marktkreuz), wort(format!("auch am {}", am(MAIMARKT)))]),
             ],
             format!("Händler bleiben bis zum Abend, gebracht wird aber nur bis gegen {} Uhr. Auf dem Jahrmarkt nehmen und bringen sie mehr, ehe sich der Preis bewegt.", stunde((SCHLUSS * 2.).round() / 2.)),
             "Markttag! Ich halte die Taler fest. Sie halten mich nicht.",
@@ -307,7 +307,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
         T::Sold => (
             "Was Burg und Wache kosten.",
             vec![
-                reihe("Ab", vec![geh(Seite::Rang(Rang::Marktflecken)), wort(format!("alle {} Tage", regeln::JAHRESZEIT))]),
+                reihe("Ab", vec![geh(Seite::Rang(Rang::Marktflecken)), wort(format!("alle {RUNDE} Tage"))]),
                 reihe("Je Wache", vec![Bild(z("gesicht", "wache"), String::new(), "Wache"), taler(SOLD / 2), wort("im ersten Jahr, dann"), taler(SOLD)]),
                 reihe("Maurer", vec![b(Art::Burg), taler(UNTERHALT[0]), Plus, taler(UNTERHALT[1]), wort("je Ausbau"), Zeile, b(Art::Mauer), taler(1), wort(format!("je {} Stück aus Holz, Stein zählt doppelt", UNTERHALT[2])), Zeile, wort("im ersten Jahr die Hälfte")]),
             ],
@@ -339,10 +339,10 @@ pub(super) fn thema(x: Thema) -> Eintrag {
             "Etwa jeder dritte Winter.",
             vec![
                 reihe("Ab", vec![geh(Seite::Rang(Rang::Marktflecken)), wort("nie zwei hintereinander")]),
-                reihe("Vorzeichen", vec![Bild(z("zeit", "herbst"), String::new(), "Am ersten Herbsttag"), wort("Gänse ziehen früh"), Bild(z("zeit", "zapfen"), String::new(), "Eiszapfen"), wort("an der Sonnenuhr")]),
+                reihe("Vorzeichen", vec![Bild(z("zeit", "herbst"), String::new(), "Im September"), wort("Gänse ziehen früh"), Bild(z("zeit", "zapfen"), String::new(), "Eiszapfen"), wort("an der Sonnenuhr")]),
                 reihe("Heizen", vec![t(T::Waerme), w(Ware::Brennholz, format!("×{}", komma(OFEN)))]),
             ],
-            "Der Herbst verrät ihn. Dann hast du vier Tage, um mehr Holz zu stapeln. Nachts heult es im Wald, aber die Wölfe kommen nicht ins Dorf.".into(),
+            "Der Herbst verrät ihn. Dann hast du bis Ende November Zeit, um mehr Holz zu stapeln. Nachts heult es im Wald, aber die Wölfe kommen nicht ins Dorf.".into(),
             "Mein linkes Knie weiß es zuerst. Das rechte glaubt ihm nie.",
         ),
         T::Fehde => (
@@ -464,17 +464,17 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe(
                     "Im Jahr",
                     vec![
-                        Bild(z("zeit", "fruehling"), "3–4".into(), "Frühling"),
-                        wort("Maitanz"),
+                        Bild(z("zeit", "fruehling"), String::new(), "Frühling"),
+                        wort("Maitanz im Mai"),
                         Zeile,
                         Bild(z("zeit", "sommer"), String::new(), "Sommer"),
-                        wort("Johannisfeuer"),
+                        wort("Johannisfeuer im Juni und Juli"),
                         Zeile,
-                        Bild(z("zeit", "herbst"), "1–3".into(), "Herbst"),
-                        wort("Erntedank"),
+                        Bild(z("zeit", "herbst"), String::new(), "Herbst"),
+                        wort("Erntedank von August bis Oktober"),
                         Zeile,
                         Bild(z("zeit", "winter"), String::new(), "Winter"),
-                        wort("Weihnachtsmarkt, vom letzten Herbsttag bis zum 2. Wintertag"),
+                        wort(format!("Weihnachtsmarkt vom {} bis Heiligabend", am(JAHRMARKT))),
                     ],
                 ),
                 reihe("Bringt", vec![Stueck::Wiegt(z("grund", "fest"), "gute Laune", Grund::Fest.wiegt(1.)), wort("drei Tage lang")]),

@@ -279,9 +279,9 @@ pub fn talspruch(tal: regeln::tal::Talart) -> &'static str {
         Moor => "Im Moor gibt es viel Fisch. Such nach festem Boden zum Bauen.",
     }
 }
-/// "Sommer 2, Jahr 1", as on the sundial.
 /// The day every village begins, on the deed and before setting out. The calendar has it from here.
 pub const GRUENDUNGSTAG: &str = "1. April 1404";
-pub fn datum(tag: u32, jahr: u32) -> String {
-    format!("{} {}, Jahr {jahr}", JAHRESZEIT[(tag / 4 % 4) as usize], tag % 4 + 1)
+/// „1. April 1404“, as in the bar at the top.
+pub fn datum(tag: u32) -> String {
+    regeln::kalender::Datum::von(tag).to_string()
 }

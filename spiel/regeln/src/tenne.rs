@@ -85,7 +85,7 @@ impl Welt {
     }
     /// Old games have brought in their harvest already.
     pub(crate) fn alte_tennen(&mut self) {
-        let voll = self.jahreszeit() >= 2;
+        let voll = self.im_jahr() >= crate::kalender::ERNTE;
         for i in 0..self.bauten.len() {
             if self.bauten[i].tenne.is_some() {
                 continue;
@@ -159,7 +159,7 @@ impl Welt {
                 return true;
             }
         }
-        if !self.himmel().faellt(self.uhr()) && self.jahreszeit() >= 2 && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
+        if !self.himmel().faellt(self.uhr()) && self.im_jahr() >= crate::kalender::ERNTE && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
             return true;
         }
         let hof = self.hof(&b);
