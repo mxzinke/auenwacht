@@ -16,7 +16,11 @@ uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
 uniform vec4 wuchs[16];
 uniform vec4 zuschnitt[16];
 varying vec3 ton;
-// 0 leaves its own colour, 1 herbs with the tint of the meadow, 3 bushes.
+// Fly agaric, cep and chanterelle: their caps. The numbers from 16 on, see PILZE in kraut.rs.
+const vec3 HUETE[3]=vec3[](vec3(.52,.030,.018),vec3(.215,.098,.036),vec3(.60,.300,.035));
+const vec3 STIELE[3]=vec3[](vec3(.62,.58,.48),vec3(.46,.37,.24),vec3(.55,.33,.08));
+varying flat int pilz;
+// 1 herbs with the tint of the meadow, 2 mushrooms, 3 bushes.
 varying flat int art;
 varying flat float rispe;
 varying flat float schilf;
@@ -51,7 +55,8 @@ void vertex(){
     // Metres inside of a road; under a bridge nothing big grows either.
     float strasse=(max(bau.r,max(bau.g,bau.b))-.5)*5.;
     vec4 g=textureLod(garten,p,0.);
-    if (INSTANCE_CUSTOM.x>0.) {
+    pilz=int(INSTANCE_CUSTOM.x+.5)-16;
+    if (INSTANCE_CUSTOM.x>0. && pilz<0) {
         // One form for all of them: NORMAL is where a card faces, UV its corner, COLOR.a which of the two it is.
         int w=int(INSTANCE_CUSTOM.x+.5);
         vec4 m=wuchs[w];
@@ -65,7 +70,7 @@ void vertex(){
     }
     vec2 zelle=floor(UV*4.);
     float nr=zelle.x+4.*zelle.y;
-    art=nr<4. ? 3 : (nr>=8. && nr<=12.) || nr==14. || nr==15. || nr==7. ? 1 : 0;
+    art=nr<4. ? 3 : (nr>=8. && nr<=12.) || nr==14. || nr==15. || nr==7. ? 1 : 2;
     rispe=float(nr==9.);
     schilf=float(nr==14.);
     gras=float(nr==8.);
@@ -97,6 +102,8 @@ void vertex(){
         }
         // Fern unrolls in spring and lies down brown after the first frosts, lilies come up from the ground of the lake and sink again.
         if (nr==7.) k*=(.25+.75*smoothstep(.03,.15,jahresgang+.03*wurf))*(1.-.5*smoothstep(.64,.76,jahresgang+.03*wurf));
+        // After the first rains of autumn they shoot up, and frost takes them.
+        if (art==2) k=(1.-smoothstep(.1,.3,weg.r))*smoothstep(.45,.56,jahresgang+.10*wurf)*(1.-smoothstep(.70,.77,jahresgang+.03*wurf))*(1.-schnee);
         if (nr==15.) k*=smoothstep(.10,.22,jahresgang+.04*wurf)*(1.-smoothstep(.62,.72,jahresgang+.04*wurf));
     }
     bluht=nr>=9. ? blueht(int(nr),wurf) : 1.;
@@ -130,7 +137,7 @@ void vertex(){
     // A lily hangs on its stem: it drifts a little and rides the ripples.
     if (rose>0.) {
         VERTEX.xz+=wiegt(fuss.xz,.53,.4)*.045;
-        VERTEX.y+=.009*(1.+sin(TIME*1.7+dot(VERTEX.xz,vec2(1.3,1.7))))*min(1.,.4+length(wind));
+        VERTEX.y+=.006*(1.+sin(TIME*1.7+dot(VERTEX.xz,vec2(1.3,1.7))))*min(1.,.4+length(wind));
     }
     // A bush has its own colours and needs none of the meadow.
     if (art!=3) {
@@ -182,13 +189,21 @@ void fragment(){
         c*=1.-.35*smoothstep(.25,.5,c.r-2.*c.g);
         // Seed heads are last week's grass: the meadow a shade drier, never white.
         vec3 halb=mix(ton*1.5,vec3(.235,.185,.085),.45)*(.35+1.1*dot(c,vec3(.3,.5,.2)));
-        vec3 halm=ton*dot(c,vec3(.8,3.0,.4))*1.35;
+        vec3 halm=ton*dot(c,vec3(.8,3.0,.4))*(1.35-.45*gras);
         // Cobs are dark brown velvet, in winter they burst and turn to wool.
         vec3 kolben=mix(c*vec3(.30,.34,.40),vec3(.25,.155,.065),.75*smoothstep(.72,.90,jahresgang));
         c=mix(mix(mix(c*.92,kolben,schilf),halb,rispe),halm,gruen*.86);
         // On a pad there is a pad under the blossom, elsewhere air.
         if (rose>0.) c=mix(c,ton*1.5,zier*(1.-bluht));
         else f.a*=1.-zier*(1.-bluht);
+    }
+    if (art==2) {
+        vec2 e=(fract(UV*4.)-.5)*2.5;
+        vec2 z=e*3.1+7.;
+        float punkt=1.-smoothstep(.20,.30,length(fract(z)-.5+.25*(fract(floor(z.yx)*vec2(.37,.61))-.5)));
+        c=mix(HUETE[pilz]*(1.12-.5*dot(e,e)),vec3(.72,.68,.58),pilz==0 ? punkt : 0.);
+        c=mix(c,STIELE[pilz]*(COLOR.a>.9 ? 1. : .8),smoothstep(.3,.6,COLOR.a));
+        f.a=1.;
     }
     if (art==3) {
         // Leaf by leaf, the dark ones first.
@@ -209,7 +224,7 @@ void fragment(){
         kahl=1.;
     }
     NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
-    if (art!=3) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
+    if (art==1) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
     float oben=n.y;
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);

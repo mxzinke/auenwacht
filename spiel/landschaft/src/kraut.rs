@@ -94,6 +94,12 @@ const BUSCH_BLEIBT: usize = 8;
 const BUSCH_LAND: usize = ARTEN + 3;
 const BUSCH_WEIT: f32 = 413.;
 const BUSCH_ZULETZT: usize = 2;
+/// A handful of mushrooms at the foot of a tree, in autumn. Which kind follows from the number an instance carries where others
+/// have their picture: this and the next two, their colours stand in kraut.gdshader.
+const PILZE: usize = ARTEN + 4;
+const PILZSORTEN: usize = 3;
+const PILZ_ERSTER: usize = 16;
+const FORMENZAHL: usize = PILZE + 1;
 /// What the shader knows them by: those that close first, then, and never.
 const SCHLIESST: [f32; 3] = [0.5, 0.8, 1.];
 /// Kind, picture, width and height.
@@ -107,6 +113,31 @@ const HINTERHER: f32 = 60.;
 
 fn zufall(art: usize) -> Zufall {
     Zufall(0x51f3 + art as u64)
+}
+/// Four mushrooms in a ring, each a stalk and a cap. The alpha says which of the two, the picture is one no plant here has: 13, the corn.
+/// Around its middle lies the way from the middle of the cap, for the spots.
+fn pilze(n: &mut Netz) {
+    let mut w = zufall(PILZE);
+    for i in 0..4 {
+        let wo = radial(i as f32 * 1.7 + w.zwischen(-0.3, 0.3)) * w.zwischen(0.10, 0.24);
+        let (h, r) = (w.zwischen(0.09, 0.19), w.zwischen(0.055, 0.105));
+        let schief = radial(w.zahl() * TAU) * 0.02;
+        let mut ring = |hoch: f32, weit: f32, normal: f32, art: f32| {
+            let mut erster = 0;
+            for k in 0..8 {
+                let d = radial(k as f32 * TAU / 8.);
+                let uv = Vector2::new(0.375, 0.875) + Vector2::new(d.x, d.z) * 0.1 * (weit / r).min(1.);
+                let e = n.punkt(wo + schief * hoch / h + d * weit + Vector3::UP * hoch, (d + Vector3::UP * normal).normalized(), Color::from_rgba(1., 1., 1., art), uv);
+                erster = if k == 0 { e } else { erster };
+            }
+            erster
+        };
+        // From the ground up: foot, neck, gills, rim, shoulder, crown.
+        let ringe = [ring(-0.02, r * 0.42, 0., 1.), ring(h * 0.9, r * 0.27, 0., 1.), ring(h * 0.86, r * 0.98, -1.5, 0.8), ring(h * 0.93, r, 0.25, 0.), ring(h + r * 0.38, r * 0.72, 1.2, 0.), ring(h + r * 0.62, r * 0.12, 6., 0.)];
+        for (a, b) in ringe.iter().zip(&ringe[1..]) {
+            (0..8).for_each(|k| n.viereck(a + k, a + (k + 1) % 8, b + (k + 1) % 8, b + k));
+        }
+    }
 }
 /// How far the two cards of a plant stand off its root.
 fn versatz(art: usize) -> [f32; 2] {
@@ -148,10 +179,11 @@ fn form(art: usize) -> Netz {
         FELS => return brocken(90217, 2, 16),
         BLOCK => return brocken(4471, 2, 13),
         HOLZ => bruchholz(&mut n),
+        PILZE => pilze(&mut n),
         HALM | HALM_FERN => {
             let mut w = zufall(HALM);
             // Slender tapered blades with an independent curl: every other one arches, the rest stand straight.
-            for i in 0..9 {
+            for i in 0..if art == HALM { 9 } else { 7 } {
                 let d = radial(i as f32 * 2.4 + w.zwischen(-0.4, 0.4));
                 let quer = d.cross(y);
                 let (h, weit) = (w.zwischen(0.15, 0.33), w.zwischen(0.05, 0.17));
@@ -161,7 +193,7 @@ fn form(art: usize) -> Netz {
                 let farbe = Color::from_rgb(w.zwischen(0.90, 1.14), 1., w.zwischen(0.8, 1.1));
                 if art == HALM_FERN || i % 2 == 1 {
                     // As much green as the bent one, in a single stroke. From further off they are broader, or they would flicker.
-                    let halb = if art == HALM_FERN { 0.024 } else { 0.017 };
+                    let halb = if art == HALM_FERN { 0.029 } else { 0.017 };
                     let a = n.punkt(start - quer * halb, y, farbe, Vector2::ZERO);
                     n.punkt(start + quer * halb, y, farbe, Vector2::ZERO);
                     n.punkt(ende, y, farbe, Vector2::RIGHT);
@@ -284,9 +316,9 @@ impl Kraut {
         let einzeln = |a: usize| WIESENARTEN.iter().all(|w| w.0 != a);
         static FORMEN: std::sync::OnceLock<Vec<Netz>> = std::sync::OnceLock::new();
         if FORMEN.get().is_none() {
-            let _ = FORMEN.set(crate::atem::viele(&(0..=BUSCH_LAND).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
+            let _ = FORMEN.set(crate::atem::viele(&(0..FORMENZAHL).collect::<Vec<_>>(), |a| if einzeln(*a) { form(*a) } else { Netz::default() }));
         }
-        let buendel: Vec<_> = (0..=BUSCH_LAND)
+        let buendel: Vec<_> = (0..FORMENZAHL)
             .map(|a| {
                 if !einzeln(a) {
                     return ArrayMesh::new_gd();

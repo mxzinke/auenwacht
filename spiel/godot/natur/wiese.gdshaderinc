@@ -34,13 +34,11 @@ float grashoch() { return mix(.55,1.,smoothstep(.02,.22,jahresgang))*(1.-.42*smo
 // Whoever walks through it treads it down for a moment: p, and how high above the ground. To the side, and how far down (0-1).
 vec3 zertreten(vec2 p,mat4 wer,mat4 wer2,float weit) {
     vec3 s=vec3(0.);
-    for (int i=0;i<8;i++) {
-        vec4 g=i<4 ? wer[i] : wer2[i-4];
-        for (int k=0;k<2;k++) {
-            vec2 d=p-(k==0 ? g.xy : g.zw);
-            float l=length(d);
-            if (l<weit) s+=vec3(d/max(l,.05),1.)*(1.-l/weit);
-        }
+    // Four at a time: this is asked for every blade near the eye.
+    for (int i=0;i<4;i++) {
+        vec4 x=p.x-vec4(wer[i].xz,wer2[i].xz), z=p.y-vec4(wer[i].yw,wer2[i].yw);
+        vec4 l=max(sqrt(x*x+z*z),vec4(.05)), k=max(1.-l/weit,vec4(0.));
+        s+=vec3(dot(x/l,k),dot(z/l,k),dot(k,vec4(1.)));
     }
     return s;
 }

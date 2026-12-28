@@ -84,8 +84,8 @@ void fragment() {
     vec2 knick=(VIEW_MATRIX*vec4(hang.x,0.,hang.y,0.)).xy*.055*min(dick,1.2)/max(weit*.12,.5);
     vec2 uv=SCREEN_UV+vec2(knick.x,-knick.y);
     vec3 schief=dahinter(uv,INV_PROJECTION_MATRIX);
-    // Never bend in what stands before the water.
-    if (-schief.z>weit) { unten=schief; dick=distance(unten,VERTEX); } else uv=SCREEN_UV;
+    // Never bend in what stands before the water, nor a lily that lies on it further back.
+    if (-schief.z>weit && (INV_VIEW_MATRIX*vec4(schief,1.)).y<.0) { unten=schief; dick=distance(unten,VERTEX); } else uv=SCREEN_UV;
     vec3 bett=(INV_VIEW_MATRIX*vec4(unten,1.)).xyz;
     float unter=max(0.,-bett.y);
     vec3 klar=exp(-(dick*.42+unter*.75)*vec3(1.25,.42,.44));
@@ -163,11 +163,11 @@ void fragment() {
                 u=g.xy/g.w*.5+.5;
                 if (m.z<ferne(u,PROJECTION_MATRIX)) y=m; else x=m;
             }
-            // Only what stands above the water has a mirror image.
+            // Only what stands above the water has a mirror image, lilies lie on it.
             float hoch=(INV_VIEW_MATRIX*vec4(dahinter(u,INV_PROJECTION_MATRIX),1.)).y;
             vec2 saum=smoothstep(vec2(0.),vec2(.08),u)*smoothstep(vec2(0.),vec2(.08),1.-u);
             // Single dark leaves would lie on the water like pepper.
-            treffer=vec4(max(textureLod(schirm,u,0.).rgb,bild*.5),saum.x*saum.y*smoothstep(.02,.10,hoch));
+            treffer=vec4(max(textureLod(schirm,u,0.).rgb,bild*.5),saum.x*saum.y*smoothstep(.05,.12,hoch));
             break;
         }
         schritt*=1.24;

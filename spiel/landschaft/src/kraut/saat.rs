@@ -335,6 +335,30 @@ impl Ernte {
                 arten.push((a, bis, saee(land, mitte, &[(0, &orte[a])])));
             }
         }
+        // Mushrooms: at the foot of one tree in five, where it is dark enough. No dice, or everything behind them would move.
+        let mut pilze: HashMap<usize, [Vec<Transform3D>; PILZSORTEN]> = HashMap::new();
+        for b in land.baeume.iter().filter(|b| b.wuchs > 0.7) {
+            let eigen = |k: f32| (b.ort[0] * 7.31 * k + b.ort[1] * 3.97).rem_euclid(1.);
+            if eigen(1.) > 0.2 {
+                continue;
+            }
+            for i in 0..1 + (eigen(5.) * 2.6) as usize {
+                let a = eigen(1.7) * TAU + i as f32 * 1.1;
+                let q = Vector3::new(b.ort[0], 0., b.ort[1]) + radial(a) * (0.75 + 0.7 * eigen(2.3 + i as f32));
+                let p = ort(land, [q.x, q.z]);
+                if p.y < 0.7 || wald(daten, [p.x, p.z]) < 0.3 || land.ist_fels([p.x, p.z]) || rinne(daten, [p.x, p.z]) {
+                    continue;
+                }
+                let [x, v] = [p.x, p.z].map(|v| ((v + n as f32 / 2.) / KACHEL).clamp(0., breit as f32 - 1.) as usize);
+                let k = 0.8 + 0.6 * eigen(3.1 + i as f32);
+                pilze.entry(x * breit + v).or_default()[(eigen(11.) * PILZSORTEN as f32) as usize].push(halm(p, a * 5., k, k));
+            }
+        }
+        for (i, orte) in pilze {
+            let mitte = ort(land, [i / breit, i % breit].map(|k| (k as f32 + 0.5) * KACHEL - n as f32 / 2.));
+            let sorten: Vec<_> = orte.iter().enumerate().map(|(k, o)| (PILZ_ERSTER + k, o.as_slice())).collect();
+            arten.push((PILZE, 58., saee(land, mitte, &sorten)));
+        }
         let mut haufen = vec![];
         // Angular clumps of outcrop, clustered along short seams.
         for &ader in adern {
