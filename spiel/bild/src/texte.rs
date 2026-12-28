@@ -14,11 +14,12 @@ use regeln::{Art, Ware, Welt};
 
 mod denkt;
 mod handel;
+mod handgriff;
 mod haus;
 mod kirche;
 mod meldung;
 mod vorfall;
-pub use self::{denkt::*, handel::*, haus::*, kirche::*, meldung::*, vorfall::*};
+pub use self::{denkt::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, vorfall::*};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 

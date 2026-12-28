@@ -26,6 +26,7 @@ pub mod gelaeut;
 pub mod gespann;
 pub mod grab;
 pub mod gruendung;
+pub mod handgriff;
 pub mod herren;
 pub mod hof;
 mod jagd;

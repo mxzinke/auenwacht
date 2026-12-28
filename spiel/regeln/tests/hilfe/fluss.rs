@@ -194,12 +194,6 @@ impl Fluss {
             + w.haushalte.iter().any(|h| h.hunger > 0.) as usize
             + w.haushalte.iter().any(|h| h.kalt >= 0.3) as usize
     }
-    fn handgriff(w: &Welt) -> bool {
-        let muessig = || w.dorf().any(|m| m.tauglich() && m.arbeit.is_none_or(|id| matches!(w.lage(id), Lage::Genug | Lage::Voll | Lage::Fehlt(_) | Lage::Winterruhe)));
-        w.bauten.iter().filter(|b| !b.fertig() && !b.abriss).count() > 1
-            || w.haushalte.iter().any(|h| h.hunger > 0. || h.kalt >= 0.3)
-            || w.bauten.iter().any(|b| b.fertig() && w.lage(b.id) == Lage::KeineHand) && muessig()
-    }
     /// Everything somebody waits for until a certain hour.
     fn tickend(w: &Welt) -> usize {
         w.vorfall_offen().is_some() as usize
@@ -251,7 +245,7 @@ impl Fluss {
             let grund = w.vorfall.as_ref().map_or_else(|| w.vorfall_wartet().to_string(), |x| format!("{:?}", x.stand));
             *self.warum.entry(grund).or_default() += 1.;
         }
-        self.minute = [self.minute[0] | lohnt, self.minute[1] | irgendwas, self.minute[2] | planbar, self.minute[3] | Self::handgriff(w)];
+        self.minute = [self.minute[0] | lohnt, self.minute[1] | irgendwas, self.minute[2] | planbar, self.minute[3] | !w.handgriffe().is_empty()];
         if seit.round() as u64 % 60 == 59 {
             let v = &mut self.viertel[i];
             v.minuten += 1;

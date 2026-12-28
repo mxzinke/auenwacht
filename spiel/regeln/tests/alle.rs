@@ -19,6 +19,7 @@ mod gefahr;
 mod geschichten;
 mod gruendung;
 mod handelsdorf;
+mod handgriff;
 mod herren;
 mod hofarbeit;
 mod jagd;
