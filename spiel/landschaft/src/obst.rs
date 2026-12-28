@@ -116,8 +116,9 @@ impl Obst {
     fn pflanze(&mut self, welt: &Welt, gross: bool) {
         let um = Umfeld::neu(welt);
         for b in &mut self.baeume {
+            // When the house goes, its trees stay: nobody fells what is in nobody's way.
             let haus = welt.bauten.iter().any(|h| h.id == b.haus && !h.abriss);
-            if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE && um.verbaut(b.baum.ort)) {
+            if b.baum.gefaellt.is_none() && (!haus || b.baum.form != LINDE) && um.verbaut(b.baum.ort) {
                 (b.baum.gefaellt, b.baum.sturz) = (Some(0.), b.baum.dreh);
             }
         }

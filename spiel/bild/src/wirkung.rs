@@ -588,6 +588,18 @@ impl Wirkung {
                     self.wirf("splitter", vor(0.92, 0.6), s.blick + PI);
                     self.wirf("steinstaub", vor(0.88, 0.56), s.blick + PI);
                 }
+                // Plaster and splinters come down from higher up.
+                "abbruch" => {
+                    self.wirf("steinstaub", vor(0.88, 0.7), s.blick + PI);
+                    let hoch = 0.2 + self.z();
+                    self.wirf("spreissel", vor(1., hoch), s.blick + PI);
+                    for _ in 0..5 {
+                        let (quer, hoch) = (1.6 * (self.z() - 0.5), 0.9 + 1.5 * self.z());
+                        let p = vor(1.05, hoch) + Vector3::new(s.blick.cos(), 0., -s.blick.sin()) * quer;
+                        let v = Vector3::new(-s.blick.sin() * 0.35, -0.5, -s.blick.cos() * 0.35);
+                        self.sende(Staub::Kampf, p, v, 1.5, 0.45);
+                    }
+                }
                 "zisch" => {
                     self.wirf("dampf", vor(0.95, 0.5), s.blick);
                     self.wirf("wasser", vor(0.95, 0.5), s.blick);

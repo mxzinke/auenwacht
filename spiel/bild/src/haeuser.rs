@@ -14,6 +14,7 @@ mod muehle;
 mod planen;
 mod rauch;
 mod waren;
+pub(crate) use form::zart;
 use form::*;
 pub use form::{Vorarbeit, boden, vorarbeit, vorrat_anlegen};
 pub use rauch::{Qualm, qualme, rausch, schlieren, wolke};
@@ -737,6 +738,9 @@ impl Haeuser {
                 crate::wehr::rest(b)
             } else if b.kirche.is_some() {
                 b.fortschritt.max(0.001)
+            } else if b.abriss && b.fortschritt < regeln::bauen::GRABEN {
+                // No pegs and strings where something has gone.
+                0.
             } else {
                 b.fortschritt
             };

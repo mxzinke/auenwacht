@@ -25,6 +25,10 @@ enum Was {
     Zier(Zier),
     /// Length in decimetres, and a number for its place: no two banks are alike.
     Bruecke(Uebergang, u16, u32),
+    /// The trench of a house with this seed.
+    Grube(Art, u8),
+    /// Its rubble when it comes down.
+    Schutt(Art, u8),
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Auslage {
@@ -262,6 +266,17 @@ pub struct Aufbauten {
 const FEST: u64 = 11 << 40;
 const QUER: f32 = std::f32::consts::FRAC_PI_2;
 
+/// How high something so large stands on this ground: level, so that no post hangs in the air.
+fn eben(welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2]) -> f32 {
+    let [a, b] = mass.map(|m| m * 0.45);
+    let (si, c) = dreh.sin_cos();
+    let ecken = [[0., 0.], [a, b], [-a, b], [a, -b], [-a, -b]];
+    ecken.iter().map(|[x, z]| welt.land.y([ort[0] + x * c + z * si, ort[1] - x * si + z * c]) / 5.).sum::<f32>() + 0.02
+}
+/// The scaffold at a site, as it stands in the valley.
+pub fn geruest(welt: &Welt, g: &regeln::bauen::Geruest) -> Transform3D {
+    lage(g.ort, eben(welt, g.ort, g.dreh, [if g.turm { 3.1 } else { 6.1 }, 2.54]), g.dreh)
+}
 fn sorte(g: Gast, herbst: bool) -> Was {
     match g {
         Gast::Kraemer => Was::Stand(5, Auslage::Kram),
@@ -401,21 +416,29 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for (b, (ort, dreh)) in welt.bauten.iter().filter_map(|b| b.kalkgrube().map(|k| (b, k))) {
         her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, ort, dreh, 20., 1.);
     }
-    // A scaffold along the back wall of whatever is big enough.
-    for b in welt.bauten.iter().filter(|b| b.fortschritt > 0.16 && b.fortschritt < 0.94 && !b.abriss && !b.art.offen() && b.kirche.is_none()) {
-        let m = b.art.plan().mass;
-        if m[0] * m[1] >= 60. {
-            her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., -m[1] / 2. - 0.9]), b.dreh + std::f32::consts::PI, 14., 1.);
-        }
-    }
-    // Masons climb along the outside, the older stage keeps the inside.
-    for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
-        let (z, vor) = match b.art {
-            Art::Mauer => (Zier::Geruest, 1.75),
-            Art::Tor => (Zier::Torgeruest, 2.6),
-            _ => (Zier::Geruest, 2.6),
+    // A scaffold along the wall of whatever is big enough. At a wall masons climb along the outside, the older stage keeps the inside.
+    for b in &welt.bauten {
+        let Some(g) = welt.geruest(b) else { continue };
+        let z = match b.art {
+            Art::Tor => Zier::Torgeruest,
+            _ if g.turm => Zier::Turmgeruest,
+            _ => Zier::Geruest,
         };
-        her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, b.welt([0., vor]), b.dreh, 10., 1.);
+        // At a tower it grows with the wall.
+        let bis = if g.turm { (g.boden / regeln::bauen::LAGEN[3] + 0.02).min(1.) } else { 1. };
+        her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, g.ort, g.dreh, if b.wehr.is_some() { 10. } else { 14. }, bis);
+    }
+    for b in welt.bauten.iter().filter(|b| b.stufe == 0 && b.wehr.is_none() && b.kirche.is_none() && b.fortschritt > 0. && b.fortschritt < 0.8) {
+        let Some(form) = crate::haeuser::zart(b.art).filter(|_| !b.art.offen()) else { continue };
+        let (hier, n) = ((b.ort[0].to_bits() as u64) << 32 | b.ort[1].to_bits() as u64, (b.saat % 8) as u8);
+        if b.abriss {
+            // What comes down lies inside its walls until the last of it is shovelled away.
+            let bis = ((0.8 - b.fortschritt) / 0.5).min(b.fortschritt / 0.12).min(1.);
+            her(20 << 40 | b.id as u64, Was::Schutt(b.art, n), hier, b.ort, b.dreh, 8., bis);
+        } else if b.fortschritt < 0.12 && zimmerei::abgesteckt(form) {
+            // The trench is dug along the line, and the wall fills it.
+            her(19 << 40 | b.id as u64, Was::Grube(b.art, n), hier, b.ort, b.dreh, 12., (b.fortschritt / 0.07).min(1.));
+        }
     }
     let staemme =
         |o: Ort| welt.lagerstaemme(o).into_iter().map(|w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()])).collect::<Vec<_>>();
@@ -593,11 +616,14 @@ impl Aufbauten {
         self.alle.get(&(FEST | k as u64)).map(|s| s.knoten.get_transform())
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
-        let saat = s.saat % 3;
+        // A trench follows the ground, so no two are the same.
+        let saat = if let Was::Grube(..) | Was::Schutt(..) = s.was { s.saat } else { s.saat % 3 };
         let (bau, [nah, fern]) = self.formen.entry((s.was, saat)).or_insert_with(|| {
-            let bau = match s.was {
+            let mut bau = match s.was {
                 Was::Stand(n, _) => zimmerei::stand(n, saat),
                 Was::Zier(z) => zimmerei::ziere(z, saat),
+                Was::Grube(art, n) => zimmerei::baugrube(crate::haeuser::zart(art).unwrap(), n as u64 * 7919 + art as u64),
+                Was::Schutt(art, n) => zimmerei::schutt(crate::haeuser::zart(art).unwrap(), n as u64 * 7919 + art as u64),
                 Was::Bruecke(art, _, wo) => {
                     let b = s.bruecke.unwrap();
                     let mitte = (b.hoch[0] + b.hoch[1]) / 2.;
@@ -606,16 +632,17 @@ impl Aufbauten {
                     zimmerei::uebergang(art, b.lang(), breit, wo as u64, bahn)
                 }
             };
+            if let Was::Grube(..) | Was::Schutt(..) = s.was {
+                let ([si, c], null) = ([s.dreh.sin(), s.dreh.cos()], eben(welt, s.ort, s.dreh, bau.mass));
+                for p in bau.nah.iter_mut().chain(&mut bau.fern).flat_map(|n| &mut n.ort) {
+                    p[1] += welt.land.y([s.ort[0] + p[0] * c + p[2] * si, s.ort[1] - p[0] * si + p[2] * c]) + 0.02 - null;
+                }
+            }
             let netze = [netz(&bau.nah, stoffe), netz(&bau.fern, stoffe)];
             (bau, netze)
         });
         let mut k = Node3D::new_alloc();
-        let [a, b] = bau.mass.map(|m| m * 0.45);
-        let (si, c) = s.dreh.sin_cos();
-        let ecke = |x: f32, z: f32| welt.land.y([s.ort[0] + x * c + z * si, s.ort[1] - x * si + z * c]);
-        // Stands level, so that no post hangs in the air.
-        let y = [ecke(0., 0.), ecke(a, b), ecke(-a, b), ecke(a, -b), ecke(-a, -b)].into_iter().fold(0., |t, y| t + y / 5.);
-        let wo = lage(s.ort, s.hoch.unwrap_or(y + 0.02), s.dreh);
+        let wo = lage(s.ort, s.hoch.unwrap_or_else(|| eben(welt, s.ort, s.dreh, bau.mass)), s.dreh);
         k.set_transform(wo);
         let brennt = was_brennt(s.was).filter(|_| !matches!(s.was, Was::Zier(Zier::Asche | Zier::Kaltkorb))).is_some();
         let mut teile = vec![];

@@ -14,7 +14,9 @@ impl Welt {
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Gelaeut(_) => self.wartet_auf_die_stunde(m),
             Wirkung::Bauen(id) => {
-                let dt = dt * self.meister_treibt(id);
+                // The way up and down the ladder is not lost: from the boards the work goes quicker.
+                let oben = if m.haltung == Haltung::Decken && self.bau(id).is_some_and(|b| b.kirche.is_none()) { 1.4 } else { 1. };
+                let dt = dt * oben * self.meister_treibt(id);
                 use crate::bauen::UNTER_BAEUMEN;
                 if self.bau(id).is_some_and(|b| b.fortschritt < UNTER_BAEUMEN && b.fortschritt + dt / b.muehe() >= UNTER_BAEUMEN && self.zu_roden(b).next().is_some()) {
                     return true;

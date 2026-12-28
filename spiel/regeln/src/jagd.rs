@@ -190,6 +190,8 @@ impl Welt {
                 && x.fuhre == crate::leute::Fuhre::Hand
                 && matches!(x.haltung, Haltung::Gehen | Haltung::Stehen | Haltung::Reden)
                 && !self.ist_wache(x)
+                // Somebody is waiting for this one.
+                && !Self::beauftragt(x)
                 && abstand(x.ort, dieb) < 8.
                 && self.sicht(x.ort, dieb)
         };
