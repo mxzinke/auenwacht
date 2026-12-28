@@ -739,6 +739,7 @@ impl Werk {
             p.add_child(&g);
         }
         r.add_child(&p);
+        let mut zwei = false;
         // Whoever is placing something needs the ground behind it: the face and the sign, the words under the mouse.
         if klein {
             b.hinweis(&umbrich(&wort));
@@ -746,7 +747,8 @@ impl Werk {
             // A long one goes on below instead of across the whole picture.
             let zeilen = if wort.chars().count() > LANG { umbrich(&wort) } else { wort };
             let mut l = self.text(&zeilen, if hell { 19 } else { 17 }, hell);
-            if zeilen.contains('\n') {
+            zwei = zeilen.contains('\n');
+            if zwei {
                 // Both lines have to lie on the board.
                 l.add_theme_constant_override("line_spacing", -5);
             }
@@ -785,7 +787,7 @@ impl Werk {
             Rang::Frage => "schild",
             _ => "sprechblase",
         };
-        let hoch = if hell { 60. } else { 52. } * SCHRIFT.get();
+        let hoch = if hell || zwei { 62. } else { 52. } * SCHRIFT.get();
         umschliesse(&mut b, &r, Vector2::new(32., 12.), hoch);
         r.set_anchors_and_offsets_preset_ex(LayoutPreset::FULL_RECT).margin(5).done();
         r.set_offset(Side::LEFT, 15.);

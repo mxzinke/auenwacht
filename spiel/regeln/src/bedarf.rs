@@ -42,7 +42,9 @@ impl Welt {
         let holz = self.feuer_reicht() < FEUER || self.jahresgang() > 0.375 && self.holz_fehlt() > -h;
         self.steuer.knapp = [essen < SPEISE[kalt], holz];
         for w in Ware::ALLE {
-            let k = if self.steuer.gesperrt[w as usize] { None } else { self.eigenbedarf(w) };
+            // Nobody sells what his people are doing without.
+            let spart = self.winter.ordnung.ration != crate::winterlage::Ration::Voll && (w.essbar() || matches!(w, Korn | Mehl));
+            let k = if spart || self.steuer.gesperrt[w as usize] { None } else { self.eigenbedarf(w) };
             self.kerben[w as usize] = k;
             self.billig[w as usize] = k.is_some_and(|k| self.bestand(w) > k as u32 + HAUFEN);
         }

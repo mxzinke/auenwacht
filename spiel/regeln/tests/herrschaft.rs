@@ -227,7 +227,7 @@ fn ein_angriff_hat_ein_ende() {
         let gefallen = vorher - w.herrschaften.liste[0].buch.einwohner;
         siege += w.rotte(s).is_some_and(|r| r.stand == Stand::Fertig) as u32;
         tote += gefallen as u32;
-        assert!(gefallen < 8., "Saat {saat}: {gefallen} Tote drüben");
+        assert!(gefallen < 0.4 * vorher, "Saat {saat}: {gefallen} von {vorher} drüben sind tot");
         assert!(w.gunst_von(0, Seite::Wir) < -0.5);
         w.bilanz().unwrap();
         Welt::laden(&w.speichern()).unwrap();

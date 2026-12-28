@@ -37,7 +37,9 @@ const LEUTE: f32 = 34.;
 const NACHTSICHT: f32 = 0.24;
 const TRUEB: f32 = 0.65;
 const SCHLEICHT: f32 = 2.;
-const HUND: f32 = 17.;
+const HUND: f32 = 13.;
+/// How far round the guard one creeps by night.
+const BOGEN: f32 = 15.;
 /// Seconds until those who slept stand outside.
 const STIEFEL: f32 = 11.;
 /// So many of theirs stay awake at night, and so many more where one has been robbed.
@@ -92,7 +94,32 @@ impl Welt {
         let von = self.rotte(p.rotten[0]).unwrap().sammelplatz;
         let hin = self.karte.nah(b.tuer()).map(|f| self.land.ort(f)).ok_or(Nein::KeinWeg)?;
         let weg = self.fernweg(von, hin).ok_or(Nein::KeinWeg)?;
+        let weg = if p.tageszeit == Tageszeit::Nacht { self.um_die_wache(nr, weg) } else { weg };
         Ok((nr, hin, weg))
+    }
+    /// By night one does not walk past the guard at the gate: a bend around him, if there is one that is not much longer.
+    fn um_die_wache(&self, nr: u8, gerade: Vec<Ort>) -> Vec<Ort> {
+        let Some(tor) = self.herrschaft(nr).map(|h| h.platz.wachplatz(0., 0.)) else { return gerade };
+        let nah = |w: &[Ort]| {
+            let stueck = |x: &[Ort]| {
+                let n = abstand(x[0], x[1]).ceil().max(1.) as i32;
+                (0..n).filter(|&k| abstand([0, 1].map(|i| x[0][i] + (x[1][i] - x[0][i]) * k as f32 / n as f32), tor) < BOGEN).count()
+            };
+            w.windows(2).map(stueck).sum::<usize>() as f32
+        };
+        let last = |w: &[Ort]| laenge(w) + 12. * nah(w);
+        if nah(&gerade) < 2. {
+            return gerade;
+        }
+        let (von, bis) = (gerade[0], *gerade.last().unwrap());
+        let ueber = |k: i32| {
+            let w = k as f32 * std::f32::consts::TAU / 8.;
+            let o = self.karte.nah_ort([tor[0] + 2.2 * BOGEN * w.sin(), tor[1] + 2.2 * BOGEN * w.cos()])?;
+            let mut v = self.fernweg(von, o)?;
+            v.extend(self.fernweg(o, bis)?.into_iter().skip(1));
+            Some(v)
+        };
+        (0..8).filter_map(ueber).chain([gerade.clone()]).min_by(|a, b| last(a).total_cmp(&last(b))).unwrap_or(gerade)
     }
     /// What can be said before anybody has put on a shoe.
     pub fn raubrat(&self, p: &Raubplan) -> Result<Rat, Nein> {
@@ -472,11 +499,11 @@ impl Welt {
         let taten = h.gedaechtnis.0.iter().filter(|e| e.von == Seite::Wir && matches!(e.was, Tat::Ueberfall | Tat::Brand));
         (-taten.map(|e| e.wiegt(self.tag(), h.wesen.gedaechtnis)).sum::<f32>() / 3.).clamp(0., 1.)
     }
-    /// How likely it is in this second that a dog barks at one of these.
+    /// How likely it is in this second that a dog barks at one of these. Where many live, one that barks is told to be quiet.
     fn hunde(&self, nr: u8, wir: &[Ort]) -> f32 {
         let weit = HUND * (1. + 0.4 * self.wachsam(nr));
         let hoefe = self.herrschaft(nr).into_iter().flat_map(|h| &h.dorf.bauten).filter(|b| matches!(b.art, Wohnhaus | Bauernhof) && b.id % 2 == 0);
-        hoefe.filter(|b| wir.iter().any(|&o| abstand(o, b.ort) < weit)).count() as f32 * 0.045
+        hoefe.filter(|b| wir.iter().any(|&o| abstand(o, b.ort) < weit)).count().min(2) as f32 * 0.03
     }
     /// The same for one pair of eyes that sees so far.
     fn auge(&self, von: Ort, wir: &[Ort], weit: f32) -> f32 {

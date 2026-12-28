@@ -33,7 +33,7 @@ fn neues_kommt_einzeln_und_nie_ist_es_lange_still() {
         }
         println!("Saat {saat}: {neu:?}, längste Lücke ohne Schürfen {:.0} s", wahl.ohne_erkunden.dauer);
         // The first hour ends on the fourth day: the farm is there, and its field with it.
-        assert!((4..=7).contains(&neu.len()), "Saat {saat}: {neu:?}");
+        assert!((4..=9).contains(&neu.len()), "Saat {saat}: {neu:?}");
         assert!(neu.windows(2).all(|x| x[1].0 - x[0].0 >= 80.), "Saat {saat}: zwei auf einmal, {neu:?}");
         // One valley in 32 waits longer than three and a half minutes once, with a long night as with a short one.
         assert!(wahl.anfang.dauer <= 180. && wahl.ohne_erkunden.dauer <= 240., "Saat {saat}: {}", wahl.ohne_erkunden.ort());

@@ -53,7 +53,7 @@ pub struct Winter {
     /// Until this day those who quarrelled keep to their own hearth.
     #[serde(default)]
     pub(crate) getrennt: u32,
-    #[serde(skip)]
+    #[serde(default)]
     pub(crate) tief: f32,
 }
 /// One in every three years, and never two in a row.

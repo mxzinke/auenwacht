@@ -25,7 +25,17 @@ fn zaehle(saaten: std::ops::RangeInclusive<u64>, tage: f32) {
         let mut griffe = Griffe::neu(&w);
         for k in 0..(tage * TAG / SCHRITT) as usize {
             w.schritt();
-            alle.extend(griffe.schritt(&w).into_iter().map(|z| format!("Saat {saat} {z}")));
+            let weg = griffe.schritt(&w);
+            // What people settle among themselves is paid out of the store at once.
+            let abgemacht = w
+                .meldungen
+                .iter()
+                .rev()
+                .take(4)
+                .any(|m| matches!(m.was, regeln::welt::Was::Beschluss(..) | regeln::welt::Was::Ausgang(..)) && w.zeit - m.zeit < SCHRITT as f64 * 1.5);
+            if !abgemacht {
+                alle.extend(weg.into_iter().map(|z| format!("Saat {saat} {z} {:?}", w.meldungen.iter().rev().take(2).map(|m| (w.zeit - m.zeit, &m.was)).collect::<Vec<_>>())));
+            }
             if k % 200 == 0 {
                 spieler::regiere(&mut w, &mut suche);
                 griffe = Griffe::neu(&w);

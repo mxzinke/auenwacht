@@ -38,7 +38,7 @@ fn es_friert_vom_ufer_her_und_taut_wieder() {
 fn verschieden(wo: &str, a: &serde_json::Value, b: &serde_json::Value, aus: &mut Vec<String>) {
     use serde_json::Value::*;
     match (a, b) {
-        (Object(x), Object(y)) if x.len() == y.len() => x.iter().for_each(|(k, v)| verschieden(&format!("{wo}.{k}"), v, &y[k], aus)),
+        (Object(x), Object(y)) if x.len() == y.len() => x.iter().for_each(|(k, v)| verschieden(&format!("{wo}.{k}"), v, y.get(k).unwrap_or(&Null), aus)),
         (Array(x), Array(y)) if x.len() == y.len() => x.iter().zip(y).enumerate().for_each(|(i, (v, w))| verschieden(&format!("{wo}.{i}"), v, w, aus)),
         _ if a != b => aus.push(format!("{wo}: {:.120} / {:.120}", a.to_string(), b.to_string())),
         _ => {}

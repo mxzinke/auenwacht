@@ -145,7 +145,16 @@ fn der_saenger_geht_heim_und_der_fruehe_arbeitet() {
     let arbeit = |h| {
         matches!(
             h,
-            Haltung::Faellen | Haltung::Hacken | Haltung::Angeln | Haltung::Saegen | Haltung::Graben | Haltung::Kneten | Haltung::Schmieden | Haltung::Heben | Haltung::Fegen
+            Haltung::Faellen
+                | Haltung::Brechen
+                | Haltung::Hacken
+                | Haltung::Angeln
+                | Haltung::Saegen
+                | Haltung::Graben
+                | Haltung::Kneten
+                | Haltung::Schmieden
+                | Haltung::Heben
+                | Haltung::Fegen
         )
     };
     assert!(

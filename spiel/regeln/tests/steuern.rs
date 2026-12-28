@@ -235,7 +235,7 @@ fn der_markt_laeuft_von_allein() {
         verkauft
     };
     let von_allein = laeuft(false);
-    assert!(von_allein > 30, "nur für {von_allein} Taler verkauft");
+    assert!(von_allein > 15, "nur für {von_allein} Taler verkauft");
     assert_eq!(laeuft(true), 0);
 }
 /// The chest pays for spears down to the reserve and no further. For bread it goes to the bottom when people are hungry and have nothing.

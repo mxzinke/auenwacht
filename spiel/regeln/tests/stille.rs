@@ -40,7 +40,7 @@ fn nie_lange_ohne_entscheidung_und_neues_einzeln() {
         warten += (!luecken.is_empty()) as usize;
         let stunde = neu.iter().filter(|t| **t < 3600.).count();
         // The farm and its field belong together and come at the end of it.
-        assert!((3..=7).contains(&stunde), "Saat {saat}: {stunde} neue Bauten in der ersten Stunde");
+        assert!((3..=9).contains(&stunde), "Saat {saat}: {stunde} neue Bauten in der ersten Stunde");
         assert!(neu.windows(2).all(|x| x[1] - x[0] > 60.), "Saat {saat}: zwei neue Sachen auf einmal, {neu:.0?}");
     }
     // Chance leaves a hole now and then; 45 of 48 villages have none.

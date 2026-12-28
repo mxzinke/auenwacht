@@ -126,6 +126,7 @@ fn fang_und_vlies_erst_in_der_hand() {
         w.bau_mut(id).unwrap().reif = 1;
         w.bau_mut(id).unwrap().betrieb = bauen::Betrieb::Immer;
         w.leute.truncate(1);
+        w.baut = true;
         w.leute[0].arbeit = Some(id);
         w.leute[0].ort = w.bau(id).unwrap().tuer();
         let mut zeit = 0.;
