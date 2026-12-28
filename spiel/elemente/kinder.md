@@ -27,7 +27,7 @@ gugel   | hand   | uhr 1 11 1; trocken; warte 12; tu 21 Stehen 900 -69.2 -4 20; 
 spiel   | hand   | uhr 1 11 1; trocken; warte 60; nah kind 9 25 .4
 regen   | hand   | regen; lauf 45; sicht -31 40 200 24 .5
 winter  | hand   | uhr 3 11 2; schneefall; warte 30; nah kind 3 20 .2
-eis     | winter | uhr 3 9.5 3; trocken; lauf 59.1; nah 699 3.2 -60 .12
+eis     | winter | uhr 3 9.5 3; trocken; warte 12; bis jemand Schlittern 900; warte 1; nah Schlittern 4 -30 .15
 abend   | hand   | uhr 1 19.4 1; trocken; warte 60; sicht 6 6 200 40 .5
 ```
 
@@ -54,6 +54,6 @@ Gemeinsames, das auch andere trifft: `schlittern` tragen auch die Großen (vorhe
 - Es gibt nur zwei Mädchenköpfe. Vorschlag: zwei weitere Bildnisse mit Zöpfen, `koepfe()` in `leute.rs` auf 8.
 - Alte Spielstände behalten ihre Zuordnung: Dort heißt ein Kind mit Jungenkopf noch Katharina, bis es groß ist.
 - Einen Schneemann bauen Kinder nur in der Geschichte 24 (`klein.rs`), er steht dann schon da. Von selbst baut keines einen.
-- Springt die Kamera sehr nah heran, sieht man an Büscheln im Haar einzelne dunkle Unterseiten.
+- Unter der Kapuze bleibt an der Schläfe ein winziger heller Punkt, zu sehen erst unter einem Meter (`einziehen()`).
 - Männer haben aus der Ferne (`_2`) noch die spitze helle Stirn, die Kinder nicht mehr. `kappe()` ließe sich übernehmen, gehört zu Körper und Gesichter.
-- Die Bildrate ist nicht mit `passe` gemessen. Ein Kopf hat nah rund 1700 Dreiecke mehr als vorher (4500 statt 2700), auf 15 bis 46 m 250 bis 550 mehr, der Leib gleich viele.
+- Die Bildrate ist nicht mit `passe` gemessen, nur gezählt: Ein Kopf hat nah rund 1700 Dreiecke mehr als vorher (4500 statt 2700), auf 15 bis 46 m 250 bis 550 mehr, der Leib gleich viele. Neun Kinder am Markt sind damit höchstens 15 000 von 1,7 Millionen im Bild (`ecken`), also unter einem Hundertstel.
