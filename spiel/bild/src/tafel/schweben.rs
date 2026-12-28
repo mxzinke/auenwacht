@@ -1,13 +1,17 @@
 //! What hangs over the valley itself: words at the mouse, the thing in the hand, the little menu on the ground.
 use super::*;
 
+/// Why not: a sign and two or three words.
+pub type Einwand = (rat::Zeichen, String);
 /// What the hand holds beside the tool itself.
 #[derive(Clone, PartialEq, Hash, Default)]
 pub enum Hand {
     #[default]
     Leer,
     /// What it is, the price, why not, and what a field would bear.
-    Preis(&'static str, Vec<(u8, u16, bool)>, Option<String>, Option<u16>),
+    Preis(&'static str, Vec<(u8, u16, bool)>, Option<Einwand>, Option<u16>),
+    /// The same for a workshop: the house it belongs to and how many metres it is to there.
+    Anbau(&'static str, Vec<(u8, u16, bool)>, Art, u32, Option<u16>),
     Kopf(u32),
     /// Somebody chosen and a house under the mouse: the right button sends them there, perhaps in exchange for another.
     Umsetzen(u32, u32, bool),
@@ -74,7 +78,7 @@ impl Passend {
         while self.geprueft < REIHE.len() && crate::profil::faden() - seit < 3. {
             let a = REIHE[self.geprueft];
             self.geprueft += 1;
-            if !welt.erlaubt(a) || a.reihe() || !crate::setze_hin(welt, a, o).2 {
+            if !welt.erlaubt(a) || a.reihe() || !crate::setze_hin(welt, a, o, &[]).2 {
                 continue;
             }
             let gut = match a {
@@ -219,7 +223,7 @@ impl Tafel {
             let mut z = w.zeile(10);
             match was {
                 Hand::Leer => {}
-                Hand::Preis(name, preis, nein, ernte) => {
+                Hand::Preis(name, preis, ..) | Hand::Anbau(name, preis, ..) => {
                     z.add_child(&w.titel(name, 19, true));
                     for &(x, n, fehlt) in preis {
                         let Some(&ware) = Ware::ALLE.get(x as usize) else {
@@ -234,12 +238,18 @@ impl Tafel {
                         }
                         z.add_child(&p);
                     }
-                    if let Some(n) = nein {
-                        z.add_child(&w.text(n, 17, true));
+                    if let Hand::Preis(_, _, Some(((ordner, name), wort)), _) = was {
+                        z.add_child(&w.bild(bild(ordner, name), 34., ""));
+                        z.add_child(&w.text(wort, 17, true));
                     }
-                    if let Some(n) = ernte {
+                    if let Hand::Anbau(_, _, haus, weit, _) = was {
+                        z.add_child(&w.bild(baubild(*haus), 34., ""));
+                        z.add_child(&w.bild(bild("knopf", "schuh"), 24., ""));
+                        z.add_child(&w.text(&format!("{weit} m"), 18, true));
+                    }
+                    if let Hand::Preis(.., Some(n)) | Hand::Anbau(.., Some(n)) = was {
                         z.add_child(&w.text("→", 19, true));
-                        z.add_child(&w.posten_still(Ware::Korn, n, 30., true));
+                        z.add_child(&w.posten_still(Ware::Korn, *n, 30., true));
                     }
                 }
                 Hand::Strasse(m, preis, schnell, nein) => {

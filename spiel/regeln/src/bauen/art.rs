@@ -256,6 +256,10 @@ impl Art {
     pub(crate) fn planiert(self) -> bool {
         matches!(self, Marktplatz | Lager)
     }
+    /// Finds room on a slope, because its ground is dug level: whatever has walls and a floor. The sails of a mill need the ground as it is.
+    pub(crate) fn am_hang(self) -> bool {
+        self.traufe().is_some() && !self.planiert() && !self.reihe() && !self.burgteil() && !matches!(self, Burg | Muehle | Stollen | Stadtkirche)
+    }
     pub fn lager(self) -> bool {
         matches!(self, Lager | Burg | Keller)
     }
