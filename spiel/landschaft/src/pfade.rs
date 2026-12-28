@@ -207,7 +207,8 @@ pub fn male(q: &Fenster) -> Vec<Teil> {
         .map(|&k| {
             let m = kachelmitte(q.n, k);
             let [x, z] = [0, 1].map(|i| (m[i] + q.n as f32 / 2.) as usize - KACHEL / 2 - q.von[i]);
-            let feld = |mal: usize, tu: &dyn Fn(usize, usize) -> [u8; 4]| (z * mal..(z + KACHEL) * mal).flat_map(|j| (x * mal..(x + KACHEL) * mal).flat_map(move |i| tu(i, j))).collect();
+            let feld =
+                |mal: usize, tu: &dyn Fn(usize, usize) -> [u8; 4]| (z * mal..(z + KACHEL) * mal).flat_map(|j| (x * mal..(x + KACHEL) * mal).flat_map(move |i| tu(i, j))).collect();
             Teil { kachel: k, wege: feld(M, &weg), garten: feld(1, &garten) }
         })
         .collect()

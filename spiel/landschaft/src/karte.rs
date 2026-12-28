@@ -181,9 +181,12 @@ impl Drop for Karte {
         let baum = godot::classes::Engine::singleton().get_main_loop().and_then(|l| l.try_cast::<godot::classes::SceneTree>().ok());
         if let Some(mut wecker) = baum.map(|mut b| b.create_timer(0.5)) {
             // The clock lets go of it when it rings, or when the game ends before.
-            wecker.connect("timeout", &Callable::from_fn("rest", move |_| {
-                let _ = &rest;
-            }));
+            wecker.connect(
+                "timeout",
+                &Callable::from_fn("rest", move |_| {
+                    let _ = &rest;
+                }),
+            );
         }
     }
 }
