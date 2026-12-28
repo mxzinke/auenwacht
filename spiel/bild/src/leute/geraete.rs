@@ -47,6 +47,8 @@ pub(super) fn am_gurt(name: &str) -> bool {
             | "keule"
             | "spiess"
             | "pilgerstab"
+            | "hirtenstab"
+            | "schneeschippe"
             | "mistgabel"
             | "angel"
             | "spaten"
@@ -68,6 +70,10 @@ pub(super) fn am_gurt(name: &str) -> bool {
     )
 }
 
+/// On the knees for the weeds, a bed or a feast. Others only duck, look for ore or paint.
+fn jaetet(m: &Mensch) -> bool {
+    m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(_) | Wirkung::Hofwerk(..) | Wirkung::Werkt(_) | Wirkung::Festbau(..))))
+}
 /// These stay on the back. The rest is too long for it, or belongs to a place.
 pub(super) const BLEIBT: [&str; 8] = ["axt", "keule", "hammer", "kluepfel", "stemmeisen", "sichel", "kelle", "schere"];
 pub(super) fn verstauen(k: &mut Gd<Node3D>, aus: &mut Vec<Ablegen>, ding: &Gd<MeshInstance3D>, guertel: bool) {
@@ -410,7 +416,9 @@ impl Figur {
             let fest = crate::festplatz::zur_hand(welt, m);
             let leer = fest == Some("");
             // No clod of earth on the lake, and what is planted is a tree of the wood, see setzling.rs.
-            self.ding2.set_visible(c.zusatz.is_some() && !leer && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen | Haltung::Setzen));
+            self.ding2.set_visible(
+                c.zusatz.is_some() && !leer && !matches!(m.haltung, Haltung::Eishacken | Haltung::Saegen | Haltung::Setzen) && (m.haltung != Haltung::Jaeten || jaetet(m)),
+            );
             if let Some((h, d)) = &mut self.dritte {
                 d.set_visible(c.dritter.is_some() && !leer);
                 if let Some(z) = &c.dritter {
@@ -451,6 +459,8 @@ impl Figur {
                     // At the church it is stone they dress. In the lodge it lies on the bench.
                     "werkbalken" => am_stein.map(|_| "werkstein").and_then(geraet),
                     _ if ernte => geraet("kohl_hand"),
+                    // After the harvest it is ears that are gathered.
+                    "kraut" if m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Hofwerk(_, regeln::tenne::Griff::Lies)))) => geraet("garbe"),
                     "kraut" => fest.filter(|x| !x.is_empty()).and_then(geraet),
                     _ => None,
                 };
@@ -478,6 +488,13 @@ impl Figur {
                 d.set_mesh(&x);
             }
             d.set_instance_shader_parameter("hitze", &hitze.to_variant());
+            // Its own bone goes the straight way from one clip into the next, while the tongs swing round with the arm:
+            // so it hangs on their hand, between the jaws, and only turns with its bone.
+            if let (Some(z), Some(e), Some((h, d))) = (&c.zusatz, &c.dritter, &mut self.dritte) {
+                let lage = |i: &str| self.gestell.get_bone_global_pose(self.gestell.find_bone(i)).basis;
+                h.set_bone_name(&z.knochen);
+                d.set_transform(Transform3D::new(lage(&z.knochen).inverse() * lage(&e.knochen), self.ding2.get_transform() * Vector3::new(0., 0., 0.454)));
+            }
         }
         // The dough stays in the oven, the loaves come out of it.
         if haelt == "schieber" && c.dauer > 0. {
@@ -508,6 +525,10 @@ impl Figur {
         let bock = bock.or(gestell.filter(|_| m.haltung == Haltung::Heben).map(|g| g.0));
         let hin = gestell.filter(|_| noch(m, Haltung::Ablegen) == 0).map(|g| g.1);
         geraetewechsel(self, haelt, holz, c, clip_neu, uebernommen, dt, ruhe, m.arbeit, bock, hin);
+        // The blade turns over into the grip of the next clip, and the loaves with it.
+        if haelt == "schieber" {
+            self.ding2.set_transform(self.ding.get_transform());
+        }
     }
     /// The fleece grows beside whoever shears.
     pub(super) fn ballen(&mut self, m: &Mensch) {

@@ -159,7 +159,8 @@ def stuecke(art, basis):
         # A coif or a hood hides the hair, a braid hangs out behind.
         zopf = ["braid"] if art == "frau" and person in ZOPF else []
         kahl = art == "mann" and person in KAHL
-        return ([] if hut in HAUBEN or kahl else ["hair"]) + zopf
+        # On a child it looks out over the brow.
+        return ([] if hut in HAUBEN and art != "kind" or kahl else ["hair"]) + zopf
 
     def bart(person):
         return ["beard"] if art == "mann" and person in BART else []
@@ -342,6 +343,10 @@ def ankleiden(art, tracht, daten, x, y, z, teil, ton, mitte):
         # Roomy breeches, tucked into the boots.
         s = np.isin(teil, [0, 18]) & (y > 0.40) & (y < 0.8) & (abs(x) < 0.25)
         weit = 0.034 * np.sin(np.clip((y[s] - 0.40) / 0.38, 0, 1) * np.pi) ** 0.7 * mass
+        if art == "kind":
+            # Below the skirt there is no room for it.
+            saum = mitte - (mitte - y[teil == 23].min(initial=mitte)) * 0.54
+            weit = weit * np.clip((saum - 0.01 - y[s]) / 0.07, 0, 1) - 0.012 * np.clip((y[s] - saum + 0.05) / 0.07, 0, 1)
         for seite in (-1, 1):
             b = x[s] * seite > 0
             m = np.array([0.098 * seite, z[s][b].mean()])
@@ -562,4 +567,4 @@ def kleiden(art, tracht, index, ort, teil, ton, **daten):
     lose = np.clip(daten.pop("LOSE")[ids], 0, 1)
     farben[kette] = farbe("8d97a3")
     farben = np.column_stack([np.clip(farben, 0, 1), np.where(kette, 0.7, np.where(teil[ids] == 21, 0, 1 - 0.14 * lose))])
-    return neu, dict(TEXCOORD_0=uv, TEXCOORD_1=np.column_stack([neu1, neu2])[ids] * ~kette[:, None], COLOR_0=farben, **{k: a[ids] for k, a in daten.items()})
+    return neu, dict(TEXCOORD_0=uv, TEXCOORD_1=np.column_stack([neu1, neu2])[ids] * ~kette[:, None], COLOR_0=farben, **{k: a[ids] for k, a in daten.items()}), teil[ids]

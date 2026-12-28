@@ -152,8 +152,13 @@ fn dieselbe_geschichte_kommt_erst_nach_acht_anderen_wieder() {
                     andere.dedup();
                     assert!(andere.len() >= 8 || tag >= alle[i].1 + 12, "Saat {saat}: {nr} on day {} and again on day {tag}, after {} others", alle[i].1, andere.len());
                 }
-                // The second year is as full as the first.
-                let jahr = |von: u32| alle.iter().filter(|x| (von..von + 16).contains(&x.1)).map(|x| x.0).collect::<Vec<_>>();
+                // The second year is as full as the first, with stories and with what they ask the lord to settle.
+                let fragen: Vec<(u8, u32)> =
+                    w.regie.urteile.iter().filter_map(|u| if let gelegenheit::Fall::Dorf(k) = u.was { Some((k, (u.zeit / TAG as f64) as u32)) } else { None }).collect();
+                let jahr = |von: u32| {
+                    let v = |v: &[(u8, u32)], frage: bool| v.iter().filter(|x| (von..von + 16).contains(&x.1)).map(|x| (frage, x.0)).collect::<Vec<_>>();
+                    [v(&alle, false), v(&fragen, true)].concat()
+                };
                 let (erstes, zweites) = (jahr(10), jahr(26));
                 let mut arten = zweites.clone();
                 arten.sort_unstable();

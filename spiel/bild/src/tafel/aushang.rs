@@ -213,10 +213,13 @@ impl Aushang {
     fn fragen(welt: &Welt) -> Vec<(u32, regeln::welt::Meldung)> {
         let letzte = |f: &dyn Fn(&Was) -> bool| welt.meldungen.iter().rev().find(|m| f(&m.was)).cloned();
         let mut v = vec![];
-        if let Some(x) = welt.vorfall_offen()
+        if let Some(x) = welt.vorfall_fragt()
             && let Some(m) = letzte(&|w| matches!(w, Was::Vorfall(s, _) if *s == x.was))
         {
             v.push((x.mensch, m));
+        }
+        for g in welt.gelegenheiten() {
+            v.push((g.mensch, regeln::welt::Meldung { zeit: welt.zeit, was: Was::Frage(g.was, g.namen.clone()), ort: g.ort, nr: 0 }));
         }
         if let Some(m) = letzte(&|w| matches!(w, Was::Bitte(n) if welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == *n))) {
             v.push((GATE, m));
@@ -260,8 +263,9 @@ impl Aushang {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
-            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
-                && texte::meldung(m, welt.ortsname()).is_some()
+            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Frage(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
+                && texte::meldung_hier(m, welt).is_some()
+                && !nur_bild(&m.was)
                 && !gelesen(welt, &m.was)
             {
                 self.nimm(m, nah);
@@ -271,7 +275,6 @@ impl Aushang {
         if !self.offen.iter().any(|z| z.platz.is_none()) {
             let laeuft = |w: &Was| match w {
                 Was::Fest => welt.feiert().is_some(),
-                Was::Szene(nr, _) => welt.szene.as_ref().is_some_and(|s| s.nr == *nr),
                 _ => false,
             };
             for z in self.offen.iter_mut().filter(|z| laeuft(&z.was[0].0.was)) {
@@ -434,7 +437,7 @@ impl Aushang {
             let mut hoch = 0.;
             // A run of the same from house to house is one line, up to the last quarter of a day.
             let mut bis: Option<(&regeln::welt::Meldung, usize)> = None;
-            for (i, m) in welt.meldungen.iter().enumerate().rev().filter(|x| von_leuten(&x.1.was) == leute) {
+            for (i, m) in welt.meldungen.iter().enumerate().rev().filter(|x| von_leuten(&x.1.was) == leute && !nur_bild(&x.1.was)) {
                 if let Some((a, k)) = bis
                     && i >= k
                     && std::mem::discriminant(&a.was) == std::mem::discriminant(&m.was)
@@ -448,7 +451,7 @@ impl Aushang {
                 if viele {
                     bis = Some((m, welt.meldungen.iter().position(|x| art(&x)).unwrap_or(i)));
                 }
-                if let Some(wort) = texte::meldung(m, welt.ortsname()).map(|x| zusammen.unwrap_or(x.2))
+                if let Some(wort) = texte::meldung_hier(m, welt).map(|x| zusammen.unwrap_or(x.2))
                     && !da.iter().any(|x| x.1 == wort)
                 {
                     let mut zeile = kurz(&wort).to_string();
@@ -476,7 +479,7 @@ impl Aushang {
                         n => format!("Vor {n} Tagen"),
                     }));
                 }
-                let (ordner, name, _, schlimm) = texte::meldung(m, welt.ortsname())?;
+                let (ordner, name, _, schlimm) = texte::meldung_hier(m, welt)?;
                 // Many sales in one line show the coin, not the last ware.
                 let (ordner, name) = if wort.starts_with(texte::MARKT) { ("ware", "taler".to_string()) } else { (ordner, name) };
                 let mut z = w.zeile(8);
@@ -522,6 +525,14 @@ impl Aushang {
         });
     }
 }
+/// What asks for nothing and changes nothing: one sees it in the village or misses it, but it takes no slip and no line.
+fn nur_bild(w: &Was) -> bool {
+    match w {
+        Was::Szene(..) => true,
+        Was::Vorfall(s, _) | Was::Ausgang(s, ..) => !s.nennenswert(),
+        _ => false,
+    }
+}
 /// Births, visits and nonsense, as against what was built, reaped, sold and decided.
 fn von_leuten(w: &Was) -> bool {
     use Was::*;
@@ -529,6 +540,8 @@ fn von_leuten(w: &Was) -> bool {
         w,
         Vorfall(..)
             | Ausgang(..)
+            | Frage(..)
+            | Beschluss(..)
             | Szene(..)
             | Zuzug(..)
             | Umzug(_)
@@ -589,9 +602,13 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Schleicher => welt.leute.iter().find(|x| welt.ist_dieb(x)).map_or(da, |x| Wunsch::Wahl(Wahl::Mensch(x.id))),
         Was::Feuerschein(_) => welt.getuschel().or(welt.gehoertes()).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Vorfall(s, _) => welt.vorfall_offen().filter(|v| v.was == *s).map_or(da, |v| Wunsch::Wahl(Wahl::Mensch(v.mensch))),
-        Was::Szene(nr, _) => welt.szene.as_ref().filter(|s| s.nr == *nr).map_or(da, |s| Wunsch::Wahl(Wahl::Mensch(s.mensch))),
+        Was::Frage(f, _) => welt.gelegenheiten().iter().find(|g| g.was == *f).map_or(da, |g| Wunsch::Wahl(Wahl::Mensch(g.mensch))),
         Was::Fest | Was::Rang(_) | Was::Frei | Was::Reichstag | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
         Was::Fehde(..) => Wunsch::Nah(m.ort),
+        // In the camp whoever asks sits at the fire. The castle has a sheet with all of them.
+        Was::Bitte(n) if welt.lagerplatz() && offene(welt).count() == 1 => {
+            offene(welt).find(|b| b.name == *n).map_or(Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)), |b| Wunsch::Wahl(Wahl::Mensch(b.mensch)))
+        }
         Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
         Was::Verkauf(..) | Was::Geliefert(..) | Was::Standgeld(_) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
@@ -670,11 +687,11 @@ impl Werk {
     /// A question on the blue board, danger on the red one, news on parchment.
     fn anschlag(&self, welt: &Welt, z: &Zettelchen, wartende: usize, k: usize, geklickt: &Rc<Cell<Option<usize>>>, klein: bool) -> Gd<Button> {
         let m = &z.was.last().unwrap().0;
-        let (ordner, name, mut wort, schlimm) = texte::meldung(m, welt.ortsname()).unwrap_or_default();
+        let (ordner, name, mut wort, schlimm) = texte::meldung_hier(m, welt).unwrap_or_default();
         let alle: Vec<&Was> = z.was.iter().map(|x| &x.0.was).collect();
         wort = texte::meldung_viele(&alle).unwrap_or(wort);
         if z.frage == Some(GATE) && wartende > 1 {
-            wort = format!("{wartende} warten am Burgtor");
+            wort = format!("{wartende} warten {}", if welt.lagerplatz() { "am Feuer" } else { "am Burgtor" });
         }
         let hell = z.rang >= Rang::Frage;
         // A new trade: the house with a plus, and who will work there.
@@ -760,7 +777,7 @@ impl Werk {
         let mut r = self.rahmen("leiste", 7.);
         let mut z = self.zeile(4);
         for (m, mal) in was.iter().rev() {
-            let Some((ordner, name, wort, schlimm)) = texte::meldung(m, welt.ortsname()) else { continue };
+            let Some((ordner, name, wort, schlimm)) = texte::meldung_hier(m, welt) else { continue };
             let zahl = match &m.was {
                 Was::Verkauf(_, _, t) => format!("+{t}"),
                 Was::Geliefert(_, n, _) | Was::Ernte(_, n) => format!("+{n}"),
@@ -815,6 +832,18 @@ mod tests {
         }
         for w in [Was::Vorfall(Sache::Fund, "Gisela".into()), Was::Szene(0, "Gisela".into()), Was::Geboren("Trudel".into(), "Kohl".into())] {
             assert!(von_leuten(&w), "{w:?}");
+        }
+    }
+    /// A joke is seen where it happens. A lost child and a real question are told.
+    #[test]
+    fn spass_ohne_frage_meldet_sich_nicht() {
+        use regeln::vorfall::Sache;
+        let n = || "Gisela".to_string();
+        for w in [Was::Szene(0, n()), Was::Ausgang(Sache::Zecher, n(), 0), Was::Ausgang(Sache::Schlafwandler, n(), 1)] {
+            assert!(nur_bild(&w), "{w:?}");
+        }
+        for w in [Was::Ausgang(Sache::Verlaufen, n(), 0), Was::Ausgang(Sache::Wette, n(), 0), Was::Fertig(Art::Lager)] {
+            assert!(!nur_bild(&w), "{w:?}");
         }
     }
 }

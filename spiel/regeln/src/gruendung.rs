@@ -33,11 +33,14 @@ pub struct Aufbruch {
     pub kisten: [Kiste; 2],
     /// Another number, other families.
     pub gruppe: u64,
+    /// The neighbours trade, marry and quarrel, but never send a letter of feud.
+    #[serde(default)]
+    pub friedlich: bool,
 }
 impl Aufbruch {
     /// What stands there before anybody has chosen.
     pub fn vorschlag(saat: u64) -> Self {
-        Self { kisten: [Kiste::Essen, Kiste::Bretter], gruppe: saat }
+        Self { kisten: [Kiste::Essen, Kiste::Bretter], gruppe: saat, friedlich: false }
     }
     /// Another crate goes on the cart, and the one that has been there longer comes off.
     pub fn lade(&mut self, k: Kiste) {
@@ -46,11 +49,12 @@ impl Aufbruch {
         }
     }
 }
-/// What everybody takes along: enough for a forester's hut with its woodcutter and saw, and one house.
+/// What everybody takes along: enough for a forester's hut with its woodcutter and saw. With the crate of boards there is just
+/// enough for a farm or a jetty and one house, not for two.
 const LADUNG: [[(Ware, u16); 5]; 3] = [
-    [(Stamm, 12), (Bretter, 12), (Brennholz, 8), (Kohl, 16), (Werkzeug, 2)],
-    [(Stamm, 14), (Bretter, 10), (Brennholz, 8), (Kohl, 15), (Werkzeug, 2)],
-    [(Stamm, 12), (Bretter, 11), (Brennholz, 11), (Kohl, 17), (Werkzeug, 2)],
+    [(Stamm, 16), (Bretter, 6), (Brennholz, 8), (Kohl, 16), (Werkzeug, 2)],
+    [(Stamm, 17), (Bretter, 6), (Brennholz, 8), (Kohl, 15), (Werkzeug, 2)],
+    [(Stamm, 16), (Bretter, 6), (Brennholz, 11), (Kohl, 17), (Werkzeug, 2)],
 ];
 const FAMILIEN: [[usize; 2]; 3] = [[4, 4], [5, 3], [3, 5]];
 /// So many families live around the fire at most, and so many of a small camp may still wait for a roof when the next one comes.
@@ -65,6 +69,8 @@ const GASSE: f32 = 1.5;
 /// Logs around the fire, and how far from it.
 const SITZE: usize = 8;
 const SITZKREIS: f32 = 2.3;
+/// So many find room to stand around the logs.
+const WARTENDE: usize = 16;
 /// Fits the village as long as it grows out of the camp.
 const PLAETZE: usize = 8;
 
@@ -101,10 +107,12 @@ pub struct Gruendung {
     pub(crate) schlaf: (Ort, f32),
     pub(crate) plaetze: Vec<(Ort, f32)>,
     /// Household and place.
-    belegt: Vec<(u32, u8)>,
+    pub(crate) belegt: Vec<(u32, u8)>,
     pub angezuendet: bool,
     #[serde(default)]
     pub lehren: crate::einleitung::Lehren,
+    #[serde(default)]
+    pub(crate) stunde: crate::stunde::Stunde,
 }
 impl Welt {
     /// No castle yet, also while it is being built.
@@ -148,6 +156,21 @@ impl Welt {
             ([g.feuer[0] + SITZKREIS * w.sin(), g.feuer[1] + SITZKREIS * w.cos()], w + TAU / 2.)
         };
         (0..SITZE).map(sitz).collect()
+    }
+    /// Where whoever wants something from the lord waits as long as there is no gate: on the grass behind the logs, eyes on the fire.
+    pub(crate) fn wartet_am_feuer(&self, k: usize) -> Option<(Ort, Ort)> {
+        let (f, tor) = (self.feuerstelle()?.ort, self.bauten[0].tuer());
+        let vorn = (tor[0] - f[0]).atan2(tor[1] - f[1]);
+        let platz = |i: usize| {
+            let w = vorn + if i % 2 == 0 { 1. } else { -1. } * i.div_ceil(2) as f32 * TAU / WARTENDE as f32;
+            [f[0] + (SITZKREIS + 1.4) * w.sin(), f[1] + (SITZKREIS + 1.4) * w.cos()]
+        };
+        let frei: Vec<Ort> = (0..WARTENDE).map(platz).filter(|&o| self.karte.frei(o)).collect();
+        (!frei.is_empty()).then(|| (frei[k % frei.len()], f))
+    }
+    /// Where one finds the lord: at the fire, later behind the gate of the castle.
+    pub fn beim_herrn(&self) -> Ort {
+        self.feuerstelle().map_or(self.bauten[0].tuer(), |f| f.ort)
     }
     /// In the evening whoever lives in a tent sits down there, on the nearest free log.
     pub(crate) fn ans_feuer(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
@@ -281,7 +304,7 @@ impl Welt {
             w.familie(n, None, None);
         }
         w.zelte_pruefen();
-        w.meister = w.meister_fuer(crate::wunsch::REIHE[1]).into_iter().collect();
+        w.friedlich = wie.friedlich;
         let ladung = LADUNG[w.zufall.unter(LADUNG.len())];
         for &(ware, n) in ladung.iter().chain(wie.kisten.iter().flat_map(|k| k.inhalt())) {
             w.bauten[0].lager[ware] += n;

@@ -120,7 +120,7 @@ impl Tafel {
         let sicht = self.wurzel.get_viewport();
         let hier = sicht.as_ref().and_then(|v| v.gui_get_hovered_control());
         // A panel was written anew under a mouse that rests: Godot only notices when it is told, and the slip waits for that.
-        let tafeln = [&self.seite, &self.vorrat, &self.rang, &self.uhr, &self.leiste, &self.vogt, &self.fehde, &self.kampf, &self.karte];
+        let tafeln = [&self.seite, &self.vorrat, &self.rang, &self.uhr, &self.leiste, &self.vogt, &self.fehde, &self.zuege, &self.kampf, &self.karte];
         if hier.is_none() && tafeln.iter().any(|e| e.knoten.is_visible() && e.knoten.get_global_rect().contains_point(self.maus)) {
             self.verdutzt = self.verdutzt.saturating_add(1);
             if self.verdutzt < 4 {

@@ -62,7 +62,21 @@ void fragment() {
         float weiss=smoothstep(.05,.75,oben)*smoothstep(.10,.42,w)*.95;
         // On the broad boughs of the tree of the feast it lies in cushions, whichever side of the card one sees.
         if (COLOR.a>.93 && COLOR.a<.97) weiss=max(weiss,smoothstep(.45,.62,texture(feld,UV*5.+COLOR.g*7.).r)*smoothstep(.35,.7,abs(oben)));
-        c=mix(c*(1.-.2*nass),schneeton(),schnee*weiss);
+        vec3 schneelicht=schneeton();
+        if (schnee>0. && durch>.2 && durch<.5 && COLOR.a<.93) {
+            // The boughs of a spruce carry it on their flat backs, in cushions, and least where the next one hangs over them.
+            vec3 fl=cross(dFdx(VERTEX),dFdy(VERTEX));
+            float flach=abs(dot(fl,VIEW_MATRIX[1].xyz))/max(length(fl),1e-9);
+            // Where the axe has been most of it was shaken off.
+            // From afar the dark between the boughs is thinner than a point: it goes into the white, or the wood would fade away.
+            float polster=smoothstep(.34,.60,texture(feld,UV*4.+COLOR.g*7.).r+.25*(w-.1)-(liegt.x>0. ? .17 : 0.));
+            weiss=max(weiss,polster*smoothstep(.12,.5,flach)*smoothstep(0.,.3,1.-fract(UV.y*4.))*mix(.92,.58,smoothstep(45.,120.,-VERTEX.z)));
+            // Under it one still sees the twigs.
+            schneelicht*=mix(.70,1.08,smoothstep(.02,.24,w));
+        }
+        c=mix(c*(1.-.2*nass),schneelicht,schnee*weiss);
+        // From below a crown is not black: day shines through it, and leaves that hang down take it from the side.
+        n+=VIEW_MATRIX[1].xyz*max(0.,.35-oben);
         // The candles on it, all together: no lamp could light it from everywhere at once.
         if (COLOR.a>.93 && COLOR.a<.97) EMISSION+=c*vec3(.34,.165,.03)*liegt.z*(.15+1.1*pow(fract(COLOR.g*13.7),2.));
         ROUGHNESS=.55;
@@ -70,15 +84,23 @@ void fragment() {
         float r=length(UV+vec2(4.,0.));
         c=min(c,vec3(.74,.55,.33));
         c*=mix(1.-.33*smoothstep(.57,.98,sin(r*156.)),.24,smoothstep(.276,.31,r));
+        c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,(INV_VIEW_MATRIX*vec4(n,0.)).y));
     } else {
         vec3 rinde=texture(borke,UV*vec2(2.,1.)).rgb;
-        // Birch: white bark with dark bands across.
-        if (c.r>.80 || (COLOR.a>.72 && c.b>c.r*.75)) {
+        // Birch: white bark with dark bands across, brown and furrowed where it is not white yet or no more.
+        float birke=smoothstep(.45,.95,c.r);
+        vec3 braun=c*mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
+        if (birke>0.) {
             float ring=smoothstep(.60,.70,texture(feld,vec2(UV.x*.23,UV.y*1.7)).g);
-            c=mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g);
-        } else c*=mix(vec3(dot(rinde,vec3(.33))),mix(vec3(.22),rinde,.72),.7)*1.9;
+            c=mix(braun,mix(c*.52,vec3(.05,.045,.04),ring)*(.72+.8*rinde.g),birke);
+        } else c=braun;
+        // Dark bark in the shade is brown and not black: grass and leaves around it throw some light back.
+        EMISSION=c*vec3(.105,.10,.085)*tageslicht;
+        ROUGHNESS=.12;
         float oben=(INV_VIEW_MATRIX*vec4(n,0.)).y;
-        c=mix(c*(1.-.36*nass),schneeton(),schnee*smoothstep(.35,.8,oben));
+        // On timber fresh from the axe it lies only in patches.
+        float liegen=liegt.x>0. ? .75*smoothstep(.52,.66,texture(feld,UV*vec2(.31,.17)).r) : 1.;
+        c=mix(c*(1.-.36*nass),schneeton(),schnee*liegen*smoothstep(.35,.8,oben));
     }
     NORMAL=n;
     FOG=vec4(max(ferne.rgb,vec3(0.)),clamp(ferne.a,0.,1.));

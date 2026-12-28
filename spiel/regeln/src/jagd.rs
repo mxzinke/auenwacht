@@ -399,6 +399,7 @@ impl Welt {
         if !voll {
             self.geschichte.letzter_dieb = self.geschichte.letzter_dieb.saturating_sub(2);
         }
+        self.merke_entschieden(crate::stunde::Tat::Verjagt, ort);
         self.melde(Was::Entwischt(name), ort);
         true
     }

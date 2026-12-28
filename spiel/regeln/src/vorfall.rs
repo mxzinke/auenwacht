@@ -32,6 +32,8 @@ pub enum Sache {
     Wette,
     /// The lord next door has run out of something.
     Nachbar,
+    /// A stranger with a cart halts at the fire: our goods against one of two of his.
+    Tausch,
     Hochzeit,
     /// Asleep at work.
     Nickerchen,
@@ -68,8 +70,29 @@ impl Sache {
             Sache::Morgenplan => 6,
             Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Nachtwache | Sache::Fremder(Fremd::Spielmann) => 3,
             Sache::Fremder(_) | Sache::Hochzeit => 2,
-            Sache::Herold | Sache::Hahn | Sache::Klein(_) => 1,
+            Sache::Herold | Sache::Hahn | Sache::Tausch | Sache::Klein(_) => 1,
         }
+    }
+    /// Nothing to weigh: it plays by itself, and whoever happens to look has something to smile at.
+    pub fn von_allein(self) -> bool {
+        match self {
+            Sache::Klein(k) => crate::klein::gewicht(k) != [true; 3],
+            Sache::Verlaufen
+            | Sache::Nickerchen
+            | Sache::Schlafwandler
+            | Sache::Nachtsuche
+            | Sache::Raschelt
+            | Sache::Zecher
+            | Sache::Fremder(_)
+            | Sache::Morgenplan
+            | Sache::Nachtwache
+            | Sache::Einkauf => true,
+            Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Hochzeit | Sache::Herold | Sache::Lagerfeuer | Sache::Fruehauf | Sache::Hahn | Sache::Tausch => false,
+        }
+    }
+    /// Something the lord ought to know all the same: a child was lost.
+    pub fn nennenswert(self) -> bool {
+        !self.von_allein() || self == Sache::Verlaufen
     }
     pub fn nummer(self) -> u8 {
         match self {
@@ -92,6 +115,8 @@ impl Sache {
             Sache::Raschelt => 34,
             Sache::Fruehauf => 35,
             Sache::Hahn => 36,
+            // Among the strangers.
+            Sache::Tausch => 20,
         }
     }
 }
@@ -143,6 +168,8 @@ pub struct Gastbett {
     pub wer: Fremd,
     pub tag: u32,
 }
+/// Real seconds they talk about it before they see to it themselves.
+const BERATEN: f64 = 9.;
 /// Real seconds without anything to decide before a story may begin.
 const RUHE: f64 = 140.;
 pub const EINSATZ: i32 = 2;
@@ -161,6 +188,10 @@ impl Welt {
     /// Who looks after a story when it has a person in it.
     pub fn vorfall_offen(&self) -> Option<&Vorfall> {
         self.vorfall.as_ref().filter(|v| v.stand == Stand::Offen)
+    }
+    /// The story that waits for a word of the lord. The others go on without him.
+    pub fn vorfall_fragt(&self) -> Option<&Vorfall> {
+        self.vorfall_offen().filter(|v| !v.was.von_allein())
     }
     pub(crate) fn danke(&mut self, haushalt: u32, wie: f32) {
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) {
@@ -239,7 +270,11 @@ impl Welt {
         [1.4, 0.9, 0.4].map(platz).into_iter().find(|&p| self.karte.frei(p) && self.karte.sieht(t, p)).unwrap_or(t)
     }
     /// A spot before the castle and the way one looks there, not under somebody's eaves.
+    /// While there is no castle it is a spot at the fire.
     pub(crate) fn vor_der_burg(&self, x: f32) -> (Ort, Ort) {
+        if let Some(p) = self.wartet_am_feuer((x > 0.) as usize) {
+            return p;
+        }
         let b = &self.bauten[0];
         let l = b.art.plan().mass[1] / 2.;
         let (mitte, hin) = (b.welt([0., l + 4.4]), b.welt([0., l + 14.]));
@@ -275,6 +310,9 @@ impl Welt {
             }
             return;
         }
+        if v.stand == Stand::Offen && v.was.von_allein() && self.zeit > v.bis {
+            return self.selbst(&v);
+        }
         if matches!(v.was, Sache::Klein(_)) {
             return self.klein_sekunde(&v);
         }
@@ -286,7 +324,7 @@ impl Welt {
             return;
         }
         match (v.was, v.stand) {
-            (Sache::Fremder(_) | Sache::Nachbar | Sache::Herold, Stand::Kommt) => {
+            (Sache::Fremder(_) | Sache::Nachbar | Sache::Tausch | Sache::Herold, Stand::Kommt) => {
                 // In the young village they call from afar: there is no crowd yet to call over.
                 let weit = if self.totenstill() {
                     90.
@@ -361,6 +399,11 @@ impl Welt {
                     self.ende();
                 }
             }
+            (Sache::Tausch, Stand::Laeuft) => {
+                if vorbei || v.ware.is_none_or(|(_, n)| v.gebracht >= n) {
+                    self.getauscht();
+                }
+            }
             // Whoever was sent did not get there: it still has an end.
             (Sache::Nickerchen, Stand::Laeuft) if vorbei => {
                 self.ausgang(v.was, v.name.clone(), 2, v.ort);
@@ -383,9 +426,40 @@ impl Welt {
         v.bis = self.zeit + stunden / 24. * TAG as f64;
         let v = v.clone();
         self.verzeichne(&v);
+        if v.was.von_allein() {
+            let bis = self.zeit + BERATEN * self.uhrgang();
+            self.vorfall.iter_mut().for_each(|v| v.bis = bis);
+        }
         let (was, name, ort) = (v.was, self.namen(&v, None), v.ort);
         let ort = if was == Sache::Verlaufen { self.wer(self.vorfall.as_ref().unwrap().mensch).map_or(ort, |m| m.ort) } else { ort };
         self.melde(Was::Vorfall(was, name), ort);
+    }
+    /// They do what costs the lord nothing, and he only hears how it went.
+    fn selbst(&mut self, v: &Vorfall) {
+        let wege: Vec<u8> = match v.was {
+            Sache::Klein(k) => {
+                let frei = |a: &crate::klein::Antwort| a.taler == 0 && a.ware.is_none();
+                let n = crate::klein::KLEIN[k as usize].antworten;
+                let mut wege: Vec<u8> = (0..n.len() as u8).filter(|&k| frei(&n[k as usize])).collect();
+                let i = self.zufall.unter(wege.len().max(1));
+                wege.rotate_left(i);
+                wege
+            }
+            // The sleeper may sleep on, and nobody trusts the one who asks for the store.
+            Sache::Nickerchen | Sache::Fremder(Fremd::Gauner) => vec![1],
+            _ => vec![0],
+        };
+        if wege.into_iter().any(|k| self.entscheide(k)) {
+            return;
+        }
+        match v.was {
+            Sache::Verlaufen => {
+                self.gewaehlt(v.was, crate::klein::STUMM);
+                self.kind_heim(false)
+            }
+            Sache::Schlafwandler => self.erwacht(),
+            _ => self.stumm(v),
+        }
     }
     /// The story is over; whoever stood around goes on with the day.
     pub(crate) fn ende(&mut self) {
@@ -482,8 +556,13 @@ impl Welt {
         let h = self.stunde();
         // When the valley has had nothing for minutes, last night but one will do again.
         let eng = tag < 8 && self.her(self.letzter_anlass) > 150.;
+        // With enough on the table only what asks for nothing. Nobody interrupts a lord who is building.
+        let voll = self.baut || !self.frage_passt(true);
         let mut arten = vec![];
         let mut wenn = |ja: bool, s: Sache| {
+            if voll && !s.von_allein() {
+                return;
+            }
             // Rather a quiet hour than the same thing again. The plan for tomorrow comes every other evening at most.
             let ruht = |n: u8| match s {
                 Sache::Morgenplan => 2,
@@ -548,6 +627,7 @@ impl Welt {
             return;
         }
         let mut arten = self.geschichten(false);
+        arten.retain(|s| self.passt_in_die_stunde(*s));
         let kommt = |s: &Sache| matches!(s, Sache::Fremder(_) | Sache::Nachbar);
         if self.vorfall_sperre().is_some() {
             // Two minutes it takes from the edge of the map to the gate. With nothing to tell in the
@@ -572,6 +652,7 @@ impl Welt {
             let k = (0..arten.len()).min_by_key(|&k| (self.zu_still() && (kommt(&arten[k]) || matches!(arten[k], Sache::Hochzeit | Sache::Verlaufen)), rang(&arten[k]))).unwrap();
             let was = arten.swap_remove(k);
             if self.beginne(was) {
+                self.zufall_erzaehlt();
                 return;
             }
         }

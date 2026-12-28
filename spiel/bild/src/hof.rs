@@ -1,6 +1,6 @@
 //! Yards and graves: everything that is neither house nor good. The carts are in karren.rs.
 use crate::formen::{Einsaetze, Rohflaeche, lage, netz, rohnetz, sicht};
-use crate::haeuser::{Haeuser, Qualm, qualme};
+use crate::haeuser::{Haeuser, Qualm, nachbarn::haus, qualme};
 use crate::spuren::{Umstand, scheite, spuren};
 use crate::tiere::Tiere;
 use godot::classes::*;
@@ -218,21 +218,22 @@ impl Hoefe {
         v
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, tempo: f32, dt: f32) {
-        let fertig = welt.bauten.iter().filter(|b| b.fertig()).count();
+        // Which ones, not how many: the next village may have just as many houses.
+        let (alle, fertig) = haeuser.mit_hof(welt).fold((0usize, 0), |n, b| (n.0.wrapping_add((b.id as usize + 1).wrapping_mul(0x9E37_79B9)), n.1 + b.fertig() as usize));
         let um = Umstand::neu(welt);
         self.zaehlt -= dt;
         let mut belegt = self.stand.2;
         if self.zaehlt <= 0. || self.alle.is_empty() {
             (self.zaehlt, belegt) = (0.7, welt.land.belag.iter().filter(|b| **b > 0).count() as u32);
         }
-        let stand = (welt.bauten.len(), fertig, belegt);
+        let stand = (alle, fertig, belegt);
         if stand != self.stand {
             self.stand = stand;
             if self.alle.is_empty() {
                 self.baue(welt, haeuser, um, None);
             } else {
-                self.raeume(welt);
-                self.offen = welt.bauten.iter().filter(|b| b.fertig()).map(|b| b.id).collect();
+                self.raeume(welt, haeuser);
+                self.offen = haeuser.mit_hof(welt).filter(|b| b.fertig()).map(|b| b.id).collect();
             }
         }
         // The youngest first, there the new things lie.
@@ -254,7 +255,7 @@ impl Hoefe {
                 break;
             }
             let Some(id) = self.schau.pop() else { break };
-            let (Some(b), Some(h)) = (welt.bau(id), haeuser.alle.get(&id)) else { continue };
+            let (Some(b), Some(h)) = (haus(welt, id), haeuser.alle.get(&id)) else { continue };
             if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b)) {
                 self.baue(welt, haeuser, um, Some(id));
                 break;
@@ -287,7 +288,7 @@ impl Hoefe {
                 let null = h.knoten.get_transform();
                 h.puppen.iter_mut().for_each(|p| p.zeige(&null, &stiche, dt * tempo));
             }
-            let soll = welt.bau(*id).map_or(0., |b| {
+            let soll = haus(welt, *id).map_or(0., |b| {
                 if b.abriss {
                     h.steht.min(welt.hof_stand(b).0)
                 } else if b.hof_steht == regeln::bauen::ALLES {
@@ -319,16 +320,18 @@ impl Hoefe {
         self.wagen.zeige(welt, haeuser, tiere, leute, abend, tempo * dt, dt);
     }
     /// The yards of houses that are gone go too.
-    fn raeume(&mut self, welt: &Welt) {
+    fn raeume(&mut self, welt: &Welt, haeuser: &Haeuser) {
+        // Of the others only while one is near.
+        let nah: std::collections::HashSet<u32> = haeuser.mit_hof(welt).map(|b| b.id).collect();
         self.alle.retain(|id, h| {
             // A condemned house keeps its yard until somebody has cleared it.
-            let bleibt = welt.bau(*id).is_some_and(|b| b.fertig() || b.abriss && h.steht > 0.);
+            let bleibt = haus(welt, *id).filter(|_| nah.contains(id)).is_some_and(|b| b.fertig() || b.abriss && h.steht > 0.);
             if !bleibt {
                 h.knoten.queue_free();
             }
             bleibt
         });
-        self.kommt.retain(|id, _| welt.bau(*id).is_some_and(|b| b.fertig() || b.abriss && b.hof_steht > 0));
+        self.kommt.retain(|id, _| haus(welt, *id).filter(|_| nah.contains(id)).is_some_and(|b| b.fertig() || b.abriss && b.hof_steht > 0));
     }
     /// Hands over what has been worked out, one mesh after the other, and lets the new yard take the place of the old one.
     fn nimm(&mut self, welt: &Welt, haeuser: &Haeuser, alles: bool) {
@@ -368,7 +371,7 @@ impl Hoefe {
         }
         for id in da {
             let k = self.kommt.remove(&id).unwrap();
-            let Some(b) = welt.bau(id) else { continue };
+            let Some(b) = haus(welt, id) else { continue };
             let (soll, von) = welt.hof_stand(b);
             let von = von.max(1);
             let mut steht = if alles || soll >= von as f32 { soll } else { 0. };
@@ -414,14 +417,15 @@ impl Hoefe {
     }
     fn baue(&mut self, welt: &Welt, haeuser: &mut Haeuser, um: Umstand, nur: Option<u32>) {
         use std::hash::{Hash, Hasher};
-        self.raeume(welt);
+        self.raeume(welt, haeuser);
         let anfang = self.alle.is_empty();
-        for b in welt.bauten.iter().filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
+        for b in haeuser.mit_hof(welt).filter(|b| (b.fertig() || b.abriss && b.hof_steht > 0) && nur.is_none_or(|n| n == b.id)) {
             landschaft::atem::atme();
             let p = landschaft::profil::teil("Hof Soll");
             let v: Vec<Stueck> = welt.hof_soll(b);
             drop(p);
             let mut h = std::hash::DefaultHasher::new();
+            b.zeltlager.hash(&mut h);
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
             let reste = haeuser.alle.get(&b.id).filter(|_| b.fertig()).map_or(vec![], |h| spuren(welt, b, h, um));
@@ -438,7 +442,7 @@ impl Hoefe {
             // Where two lengths of fence meet stands one post, not two.
             let mut pfosten: Vec<(Vector3, f32, Transform3D, f32)> = vec![];
             for (i, s) in v.iter().enumerate() {
-                let z = zier(s.was);
+                let z = if b.zeltlager && s.was == Zeug::Brunnen { Zier::Wasserloch } else { zier(s.was) };
                 // Long things follow the slope.
                 let m = s.was.mass();
                 let (si, co) = s.dreh.sin_cos();

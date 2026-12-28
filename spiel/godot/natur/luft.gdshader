@@ -81,6 +81,17 @@ void vertex() {
         vec4 dach=textureLod(ufer,LANDORT(p.xz),0.)*255.;
         if (dach.g>0. && p.y<dach.r/32.-1.+dach.g/16.) p=vec3(0.,-999.,0.);
         }
+    } else if (art==1 && MODEL_MATRIX[1].y<0.) {
+        // Now and then a bough lets go of its snow, in a wind more often: eight puffs fall together, spread and are gone.
+        float baum=float(INSTANCE_ID/8), takt=TIME/21.+fract(baum*.61803)*7.;
+        vec3 w=fract(sin((baum+floor(takt)*vec3(7.,13.,19.))*vec3(12.99,78.23,37.72))*4375.85);
+        k=fract(float(INSTANCE_ID)*.7548);
+        float s=max(fract(takt)*21.-.45*k,0.), lage=mix(MODEL_MATRIX[2].z,.85,.8*w.y), weg=k*39.;
+        p+=vec3(cos(w.z*6.283),0.,sin(w.z*6.283))*MODEL_MATRIX[0].x*(1.-lage)*(.6+.5*k)+vec3(cos(weg),0.,sin(weg))*(.12+.32*s)+vec3(wind.x,0.,wind.y)*s*(.25+.4*s);
+        p.y+=max(-lage*MODEL_MATRIX[1].y-.7*s-1.9*s*s,.12*k);
+        p+=(rechts*uv.x+hoch*uv.y)*(.3+.6*s);
+        farbe=vec4(.93,.97,1.,step(w.x,.16+.5*length(wind))*smoothstep(.3,.6,schnee)*smoothstep(0.,.12,s)*(1.-smoothstep(.7,2.1,s))*.8);
+        krone=1.;
     } else if (art==1) {
         // It sails down, further the harder it blows. In a storm more of them let go, and what has landed is swept along the ground.
         float t=TIME*(.085+.045*k)+k, runde=floor(t), kraft=length(wind);
@@ -100,19 +111,23 @@ void vertex() {
         farbe=vec4(.76,.19+.35*k,.019,fern*da*smoothstep(1.,.93,t)*smoothstep(.51,.6,jahresgang)*(1.-smoothstep(.69,.75,jahresgang)));
     } else if (art==2) {
         float t=clamp((MODEL_MATRIX[0].x-k*.16)*1.35,0.,1.);
-        p.xz+=vec2(cos(k*71.),sin(k*71.))*(1.-(1.-t)*(1.-t))*.7+wind*t*.3;
+        p.xz+=vec2(cos(k*71.),sin(k*71.))*(1.-(1.-t)*(1.-t))*1.1+wind*t*.5;
         p.y+=.05+t*(.12+.34*k);
-        p+=(rechts*uv.x+hoch*uv.y)*(.12+t*.55);
-        farbe=vec4(.72,.60,.42,smoothstep(0.,.08,t)*(1.-t)*(1.-t)*.20);
+        p+=(rechts*uv.x+hoch*uv.y)*(.25+t*1.1);
+        farbe=vec4(mix(vec3(.72,.60,.42),vec3(.94,.97,1.),schnee),smoothstep(0.,.08,t)*(1.-t)*(1.-t)*mix(.42,.55,schnee));
     } else if(art==3){
         float t=clamp((MODEL_MATRIX[0].x-.12-k*.24)*.95,0.,1.);
         vec3 richtung=vec3(cos(k*56.),0.,sin(k*56.));
-        p+=richtung*t*(1.+k)+vec3(0.,.14+4.*t*(1.-t)*(.56+k),0.);
+        // From the back of the crown they fly up and sink to the ground.
+        p+=richtung*t*(1.+k)+vec3(wind.x*t*.8,.06+(abs(MODEL_MATRIX[1].y)-1.)*(1.-t*t)+4.*t*(1.-t)*(.7+1.3*k),wind.y*t*.8);
         float a=k*45.+t*9.;
         vec2 q=mat2(vec2(cos(a),sin(a)),vec2(-sin(a),cos(a)))*uv;
         float fern=smoothstep(2.85,6.45,distance(CAMERA_POSITION_WORLD,p));
-        p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)));
-        farbe=vec4(mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.48,.66,jahresgang)),fern*sin(3.14159*t));
+        // Without leaves there are only bits of twig to break off, and snow.
+        bool nadel=MODEL_MATRIX[1].y<0., kahl=jahresgang>.74 || jahresgang<.03;
+        p+=rechts*q.x*.143+hoch*q.y*.089*(.26+.74*abs(sin(a*1.35)))*(nadel || kahl ? .35 : 1.);
+        vec3 ton=nadel ? vec3(.11,.20,.08) : kahl ? vec3(.24,.17,.12) : mix(vec3(.39,.55,.13),vec3(.85,.29,.037),smoothstep(.50,.60,jahresgang));
+        farbe=vec4(mix(ton,vec3(.92,.96,1.),schnee*step(.4,fract(k*13.))),fern*sin(3.14159*t));
     } else if(art==4){
         vec3 aug=CAMERA_POSITION_WORLD-INV_VIEW_MATRIX[2].xyz*8.;
         p=mod(p+vec3(windweg.x*.5,-.08*TIME,windweg.y*.5)-aug,19.)+aug-9.5;
@@ -148,6 +163,8 @@ void vertex() {
         vec3 streu=mix(vec3(.66,.74,.80),vec3(1.,.72,.44),sonne);
         farbe=vec4(mix(streu,vec3(1.,.70,.46),abend),.17*tau*ferne*mulde*smoothstep(0.,.25,t)*smoothstep(1.,.75,t)*(.65+.35*k));
     }
+    // What cannot be seen costs nothing.
+    if (farbe.a<=0.) p.y=-999.;
     seehoehe=p.y-boden+.34;
     tief=(VIEW_MATRIX*vec4(p,1.)).z;
     POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(p,1.);
@@ -171,7 +188,7 @@ void fragment(){
         }
         ALPHA=farbe.a*gischt;
     }
-    if(art==1 || art==3){
+    if((art==1 && krone<.5) || art==3){
         float x=clamp((UV.x-.13)*1.15,0.,1.);
         float ader=abs(UV.y-.5-.077*sin(3.14*x));
         float blatt=4.*x*(1.-x)*(.41+.05*sin(37.*x));

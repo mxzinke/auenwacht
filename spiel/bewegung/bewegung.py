@@ -64,7 +64,7 @@ def anschluss(f, name):
         return
     if name not in KIND and f.art == "kind":
         return
-    if name in ("huepfen", "fangen", "abschlagen") and f.art != "kind":
+    if name in ("huepfen", "fangen", "abschlagen", "aufheben") and f.art != "kind":
         return
     dauer, tempo, *last = CLIPS[name]
     if tempo and name not in ("kind_an_hand", "schlafwandeln", "bahre") and name not in LEITER:
@@ -80,13 +80,15 @@ def anschluss(f, name):
     winkel = {
         "schmieden": -1.08,
         "brechen": -1.22,
+        "brechen_halde": -1.22,
         "eishacken": -1.22,
         "dreschen": -1.37,
         "schustern": -1.5,
         "schmieren": -1.2,
-        "naehen": -1.3,
+        "naehen": -1.75,
         "gabeln": -1.92,
-        "abfuellen": 0.8,
+        "schippen": -2.7,
+        "abfuellen": 0.88,
         "trinken": -0.51,
         "sitzen_trinken": -0.51,
         "sicheln": -1.42,
@@ -94,9 +96,11 @@ def anschluss(f, name):
         "ruehren": 0.24,
         "einschiessen": -1.2,
         "ausbacken": -1.2,
+        "abschieben": -1.75,
         "gehen_schieber": -1.2,
         "halten_schieber": -1.2,
         "saeen": 0.55,
+        "gehen_saat": 0.55,
         "kaufen": 0.39,
         "schlag": -1.39,
         "schlag_2": -1.39,
@@ -127,6 +131,9 @@ def anschluss(f, name):
         "pflastern": HAMMER,
     }.get(name, winkel)
     drehung = rx(winkel) @ basis.T
+    if name == "schippen":
+        # The fist lies round the shaft in line with the forearm.
+        drehung = ry(0.75) @ drehung
     if name in ESSEN:
         drehung = ry(pi) @ ry(-0.37) @ basis.T
     if not geraet:
@@ -171,12 +178,18 @@ def anschluss(f, name):
         clip.update(zusatz=teil("flegelholz", "ladung"))
     if name == "gabeln":
         clip.update(zusatz=teil("strohbausch", "ladung"))
+    if name == "schippen":
+        clip.update(zusatz=teil("schneeklumpen", "ladung"))
+    if name == "binden":
+        clip.update(zusatz=teil("korn", "ladung"))
     if name == "schmieren":
         clip.update(zusatz=teil("schmiertopf", "ladung"))
     if name == "weben":
         clip.update(zusatz=teil("schiffchen", "ladung"))
     if name in ("naehen", "schustern"):
         clip.update(zusatz=teil("flickzeug" if name == "naehen" else "leistenschuh", "ladung"))
+    if name == "naehen":
+        clip.update(dritter=teil("faden", "eimer_r"))
     if name == "scheren":
         clip.update(zusatz=teil("scherenblatt", "eimer_r"), dritter=teil("vlies", "ladung"))
     if name == "pflastern":
@@ -779,11 +792,13 @@ class Pose:
                     "setzen",
                     "dreschen",
                     "gabeln",
+                    "schippen",
+                    "gehen_saat",
                 ):
                     hand = r @ basis.T
                 elif self.name == "musizieren":
                     hand = r @ rx(0.14) @ basis.T
-                elif self.name in ("fegen", "ruehren", "tragen_eimer", "dreschen", "gabeln"):
+                elif self.name in ("fegen", "ruehren", "tragen_eimer", "dreschen", "gabeln", "schippen"):
                     hand = rahmen(ziel - self.p[b], Y) @ basis.T
                 elif self.name in SAEGEGANG:
                     hand = r @ basis.T
@@ -843,7 +858,7 @@ class Pose:
                 pol = np.array([1.0, -0.51, -1.0])
             if self.name in DIEB:
                 pol = np.array([-0.65, -0.88, -1.0])
-            if self.name in ("faellen", "fegen", "ruehren", "dreschen", "gabeln") and s > 0:
+            if self.name in ("faellen", "fegen", "ruehren", "dreschen", "gabeln", "schippen") and s > 0:
                 pol = np.array([1.36 if self.name == "faellen" else 1.13, -1.0, -0.45])
             if (self.name in KAMPF or self.name == "bogen_stehen") and s < 0:
                 pol = np.array([-1.0, -0.64, -1.56])
@@ -955,6 +970,9 @@ class Pose:
         if self.name == "saeen" and s < 0:
             curl = 0.22 + 0.93 * weich((1.015 - self.zeit) / 0.2)
             curl += 0.93 * weich((self.zeit - 1.7) / 0.37)
+        if self.name == "gehen_saat" and s < 0:
+            u = self.zeit / clip["dauer"]
+            curl = 0.22 + 0.93 * weich((0.49 - u) / 0.1) + 0.93 * weich((u - 0.82) / 0.18)
         if self.name in ("jaeten", "setzen"):
             curl = 0.62 + 0.54 * cos(2 * tau * self.zeit / clip["dauer"] + s)
         if self.name in ("klopfen", "trauern"):

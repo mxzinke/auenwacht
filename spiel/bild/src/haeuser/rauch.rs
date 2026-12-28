@@ -22,6 +22,8 @@ pub enum Qualm {
     Kessel,
     /// Off the dung in the cold, a breath of it.
     Mist,
+    /// Out of a village beyond the hills: only a column on the horizon.
+    Fern,
 }
 pub(super) struct Fahne {
     was: Qualm,
@@ -46,7 +48,7 @@ pub(super) struct Fahne {
 }
 const HELL: [[f32; 4]; 2] = [[0.6, 0.59, 0.6, 0.42], [0.75, 0.76, 0.8, 0.22]];
 #[rustfmt::skip]
-pub(super) const FAHNEN: [Fahne; 10] = [
+pub(super) const FAHNEN: [Fahne; 11] = [
     Fahne { was: Qualm::Kamin,   zahl: 52,  leben: 6.5, tempo: (0.82, 0.93), streu: 7.,  rund: 0.05, gross: 2.3, jung: 0.18, saeule: 0.,  dampf: 0., schwarz: 0.,  zug: 1.,   bis: 150., farben: HELL },
     Fahne { was: Qualm::Saeule,  zahl: 104, leben: 15., tempo: (1.64, 1.78), streu: 4.,  rund: 0.1, gross: 5.6, jung: 0.11, saeule: 1.,  dampf: 0., schwarz: 0.,  zug: 2.4,  bis: 320., farben: HELL },
     Fahne { was: Qualm::Feuer,   zahl: 64,  leben: 9.,  tempo: (1.3, 1.6),   streu: 7.,  rund: 0.25, gross: 3.8, jung: 0.16, saeule: 0.7,  dampf: 0., schwarz: 0.,  zug: 1.4,  bis: 220., farben: [[0.55, 0.52, 0.5, 0.32], [0.72, 0.72, 0.75, 0.2]] },
@@ -57,6 +59,7 @@ pub(super) const FAHNEN: [Fahne; 10] = [
     Fahne { was: Qualm::Faden,   zahl: 26,  leben: 4.6, tempo: (0.42, 0.55), streu: 5.,  rund: 0.22, gross: 0.8, jung: 0.12, saeule: 0.,  dampf: 0., schwarz: 0.2, zug: 0.7,  bis: 70.,  farben: [[0.55, 0.54, 0.54, 0.2], [0.7, 0.7, 0.73, 0.07]] },
     Fahne { was: Qualm::Kessel,  zahl: 12,  leben: 1.7, tempo: (0.45, 0.52), streu: 7.,  rund: 0.12, gross: 0.42, jung: 0.18, saeule: 0.,  dampf: 1., schwarz: 0.,  zug: 0.22, bis: 60.,  farben: HELL },
     Fahne { was: Qualm::Mist,    zahl: 26,  leben: 2.4, tempo: (0.45, 0.52), streu: 7.,  rund: 0.12, gross: 1.,  jung: 0.18, saeule: 0.,  dampf: 1., schwarz: 0.,  zug: 0.22, bis: 60.,  farben: [[0.6, 0.59, 0.6, 0.13], [0.75, 0.76, 0.8, 0.07]] },
+    Fahne { was: Qualm::Fern,    zahl: 70,  leben: 24., tempo: (1.7, 1.9),   streu: 3.,  rund: 0.8, gross: 12., jung: 0.16, saeule: 1.,  dampf: 0., schwarz: 0.,  zug: 2.4,  bis: 540., farben: HELL },
 ];
 /// One material for each kind.
 pub(super) fn qualmstoffe() -> [Gd<ShaderMaterial>; FAHNEN.len()] {

@@ -28,9 +28,9 @@ fn main() -> std::io::Result<()> {
         }
     }
     for (i, (_, z)) in Rottenzeichen::ALLE.into_iter().enumerate() {
-        b.klebe(i * 90 + 4, 4 * 136 + 66, 84, &zeichen(z, 84));
-        b.klebe(i * 90 + 14, 4 * 136 + 156, 24, &zeichen(z, 24));
-        b.klebe(i * 90 + 44, 4 * 136 + 152, 32, &zeichen(z, 32));
+        b.klebe(i * 68 + 2, 4 * 136 + 66, 64, &zeichen(z, 64));
+        b.klebe(i * 68 + 2, 4 * 136 + 156, 24, &zeichen(z, 24));
+        b.klebe(i * 68 + 32, 4 * 136 + 152, 32, &zeichen(z, 32));
     }
     std::fs::write("wappen.png", png(b.0, b.1, &b.2))?;
     let mut b = Bogen::neu(8 * 130, 3 * 130);

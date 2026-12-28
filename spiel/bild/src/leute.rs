@@ -300,6 +300,8 @@ pub struct Leute {
     pub regen: f32,
     /// Snow coming down, 0 to 1.
     pub schnee: f32,
+    /// Enough snow lies for the shovel.
+    pub schneedecke: bool,
     /// For whoever fells: the middle of the trunk where the axe goes in, and half its thickness.
     pub staemme: HashMap<u32, (Vector3, f32)>,
     /// Four at the trunk swing as one.
@@ -377,6 +379,7 @@ impl Leute {
             nass: false,
             regen: 0.,
             schnee: 0.,
+            schneedecke: false,
             staemme: HashMap::new(),
             raender: raender(),
             rammtakt: 0.,
@@ -688,6 +691,7 @@ impl Leute {
             let u = Umstand {
                 blut,
                 nass: self.nass,
+                schippt: self.schneedecke && m.haltung == Haltung::Fegen && m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.,
                 paarplatz,
                 laedt: laedt.is_some(),
                 fackel: traegt_licht.is_some(),
@@ -743,11 +747,9 @@ impl Leute {
             // Also while turning round before the first step: the buckets do not go down once more.
             let haelt_eimer = m.eimer && !matches!(m.haltung, Haltung::Ablegen | Haltung::Giessen) && ["_eimer_ab", "_giessen"].iter().any(|x| f.clip.ends_with(x));
             let wartet = haelt_eimer || am_karren;
-            // On the ice the run goes on to its longest stride and stays in it.
-            let gleitet = m.haltung == Haltung::Schlittern && c.dauer > 0. && ((f.seit / c.dauer).fract() - GLEITEN).abs() < 0.05;
             // Down in a hurry, and hands and feet still find every rung.
             let lauf = if wand { lauf * f.ausguck.as_ref().map_or(1., |a| a.eile) } else { lauf };
-            let lauf = if wartet || gleitet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
+            let lauf = if wartet || takt.is_some_and(|t| t >= 0.32) { 0. } else { lauf };
             if f.tempo != lauf * tempo {
                 f.tempo = lauf * tempo;
             }

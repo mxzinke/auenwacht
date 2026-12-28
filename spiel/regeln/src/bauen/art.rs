@@ -146,7 +146,8 @@ impl Art {
         let p = |name, mass, preis, muehe, haende, weise, an: &'static [Art], weit| Plan { name, mass, preis, muehe, haende, weise, an, weit };
         use Weise as W;
         match self {
-            Burg => p("Burg", [26., 26.], &[(Stein, 20), (Stamm, 24), (Bretter, 16)], 1200., 0, W::Keine, &[], 0.),
+            // The wood first: with it stands the first tower, see stunde.rs. Then the stone.
+            Burg => p("Burg", [26., 26.], &[(Stamm, 8), (Bretter, 6), (Stein, 14)], 1200., 0, W::Keine, &[], 0.),
             Lager => p("Lager", [8., 10.], &[(Stamm, 5), (Bretter, 6)], 150., 0, W::Keine, &[], 0.),
             Wohnhaus => p("Wohnhaus", [7., 9.], &[(Stamm, 4), (Bretter, 6)], 180., 0, W::Keine, &[], 0.),
             Forsthuette => p("Forsthütte", [7., 8.], &[(Stamm, 4)], 80., 0, W::Keine, &[], 0.),

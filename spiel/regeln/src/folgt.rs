@@ -29,8 +29,14 @@ impl Welt {
     }
     /// The wood is spoken for: what the lord has ordered lacks some of it.
     pub fn holz_vergeben(&self, art: Art) -> bool {
+        // As long as nobody saws, the boards the others wait for come from here and from nowhere else.
+        if self.erste_stunde() && matches!(art, Holzfaeller | Saege) {
+            return false;
+        }
         art.plan().preis.iter().filter(|x| matches!(x.0, Stamm | Bretter)).any(|&(w, n)| {
-            let fehlt: u32 = self.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.selbst).map(|b| b.fehlt(w) as u32).sum();
+            // The castle takes years, or so it seems from the camp: jetty and saw do not wait for it.
+            let burg = |b: &&Bau| self.lagerplatz() && b.art == Burg;
+            let fehlt: u32 = self.bauten.iter().filter(|b| !burg(b)).filter(|b| !b.fertig() && !b.abriss && !b.selbst).map(|b| b.fehlt(w) as u32).sum();
             fehlt > 0 && self.bestand(w) < fehlt + n as u32
         })
     }

@@ -110,6 +110,7 @@ fn main() -> std::io::Result<()> {
     let zahlen: Vec<u64> = std::env::args().skip(2).filter_map(|a| a.parse().ok()).collect();
     match art.as_str() {
         "burg" => bogen("ansicht.png", &(0..5).map(|s| burg_stufe(s, 0)).collect::<Vec<_>>(), 38.),
+        "brunnen" => bogen("ansicht.png", &[Zier::Wasserloch, Zier::Brunnen].map(|z| ziere(z, 1)), 6.),
         "haus" => bogen("ansicht.png", &(0..8).map(|s| baue(Art::Wohnhaus, s)).collect::<Vec<_>>(), 17.),
         // Every plan in all its stages, one picture each. The number is the seed.
         "fremd" => {

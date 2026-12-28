@@ -132,6 +132,8 @@ pub struct Boden {
     frisch: Vec<usize>,
     /// The roads of a wide land, see strich.rs.
     strassen_von_je: Vec<(usize, f32, bool)>,
+    /// The ways in the villages of the others: which houses they belong to, and the fields under them.
+    tritte: Vec<(u64, Vec<(usize, f32)>)>,
     /// The faces of its countrysides. Only held here, the shaders look at them.
     _striche: Option<crate::strich::Bilder>,
 }
@@ -281,6 +283,7 @@ impl Boden {
             strassen,
             frisch: vec![],
             strassen_von_je: crate::strich::strassen(land),
+            tritte: vec![],
             _striche: striche,
         };
         s.binde(&mut erde);
@@ -435,6 +438,7 @@ impl Boden {
             self.frisch = neu;
             self.belegt = true;
         }
+        self.vertreten(welt);
         self.zeichne(land);
         dachlos.extend(beschirmt);
         if !dachlos.is_empty() {
@@ -535,6 +539,26 @@ impl Boden {
             }
         }
     }
+    /// The ways in the villages of the others are laid anew when a house has come there, one village in a picture.
+    fn vertreten(&mut self, welt: &Welt) {
+        let liste = &welt.herrschaften.liste;
+        self.tritte.resize_with(liste.len(), Default::default);
+        for (t, h) in self.tritte.iter_mut().zip(liste) {
+            let stand = {
+                use std::hash::{Hash, Hasher};
+                let mut s = std::hash::DefaultHasher::new();
+                h.dorf.bauten.iter().filter(|b| b.wehr.is_none() && b.fortschritt > 0.).for_each(|b| (b.id, b.ort.map(f32::to_bits)).hash(&mut s));
+                s.finish() | 1
+            };
+            if t.0 != stand {
+                *t = (stand, welt.fremde_tritte(h.nr));
+                self.belegt = true;
+                if self.gezeichnet.is_some() {
+                    break;
+                }
+            }
+        }
+    }
     pub fn ruht(&self) -> bool {
         self.faellig.is_empty() && !self.belegt && self.zeichner.is_none() && self.grundriss.is_none() && self.grundmaler.is_none() && self.strassen.ruht()
     }
@@ -588,12 +612,13 @@ impl Boden {
         let mut belag = land.belag.clone();
         self.frisch.iter().for_each(|&f| belag[f] = belag[f].max(1));
         let mut getreten = std::borrow::Cow::from(&land.pfad[..]);
-        if !self.strassen_von_je.is_empty() {
+        if !self.strassen_von_je.is_empty() || !self.tritte.is_empty() {
             let g = getreten.to_mut();
             for &(f, k, pfad) in &self.strassen_von_je {
                 // Out there only what goes beyond the tread of the rules comes from our own feet.
                 g[f] = if pfad { k.max(k + (g[f] - k) * ((g[f] - 0.7) / 0.15).clamp(0., 1.)) } else { g[f].max(k) };
             }
+            self.tritte.iter().flat_map(|t| &t.1).for_each(|&(f, k)| g[f] = g[f].max(k));
         }
         let (pfad, lag) = &mut self.gemalt;
         let mut anders = Kacheln::new();
@@ -670,6 +695,16 @@ impl Boden {
         }
         for b in welt.banden.iter().filter(|b| b.hort.summe() > 0) {
             welt.hortlage(b).into_iter().for_each(|(_, o, _)| hin(o, 0.7));
+        }
+        // Nor does it stand in the midsummer fire, or look through the boards they dance on.
+        for a in welt.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da) {
+            use regeln::fest::Festding::*;
+            match a.was {
+                Grossfeuer => hin(a.ort, 2.4),
+                Feuer => hin(a.ort, 1.4),
+                Buehne => [-1.8, 0., 1.8].iter().for_each(|&x| [-0.9, 0.9].iter().for_each(|&z| hin(a.welt([x, z]), 1.9))),
+                _ => (),
+            }
         }
         // Nothing grows up between the boards of a threshing floor.
         for (o, w) in welt.bauten.iter().filter(|b| b.hof_steht == regeln::bauen::ALLES).filter_map(|b| b.tenne.as_ref()?.ort) {
@@ -854,7 +889,9 @@ fn grundriss(g: Gegend, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> R
                 let rille = if beet > 0 {
                     // Which part of the furrow, not how high it is: at less than three points a furrow the blend between
                     // them would draw waves across the field. The shader finds the furrow again from the points around.
-                    ((a / 0.65).rem_euclid(1.) * 255.) as u8
+                    // The rows of the corn and of the garden stand on the ridges.
+                    let furche = if f.art == Belag::Acker { a / crate::korn::REIHE + 0.5 } else { a / crate::beet::REIHE };
+                    (furche.rem_euclid(1.) * 255.) as u8
                 } else if matches!(f.art, Belag::Hof | Belag::Burghof | Belag::Gasse | Belag::Saum) {
                     ((1. - abstand.abs() * 1.62) * 168.) as u8
                 } else {

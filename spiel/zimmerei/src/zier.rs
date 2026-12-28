@@ -6,6 +6,8 @@ use turm::{DACHROT, GOLD};
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Zier {
     Brunnen,
+    /// The same before there is a mason: a hole with logs round it.
+    Wasserloch,
     Zaun,
     Flechtzaun,
     Lattenzaun,
@@ -108,7 +110,7 @@ pub enum Zier {
     Sitzklotz,
 }
 impl Zier {
-    pub const ALLE: [Self; 85] = [
+    pub const ALLE: [Self; 86] = [
         Reisewagen,
         Feuerholz,
         Sitzklotz,
@@ -138,6 +140,7 @@ impl Zier {
         Feuerkorb,
         Strohmann,
         Brunnen,
+        Wasserloch,
         Zaun,
         Flechtzaun,
         Lattenzaun,
@@ -244,7 +247,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Bretterstapel => [3.42, 1.36],
         Kalkgrube => [2.34, 1.76],
 
-        Brunnen => [2.5, 2.5],
+        Brunnen | Wasserloch => [2.5, 2.5],
         Zaun | Lattenzaun | Flechtzaun | Flechtfeld | Lattenfeld | Gatter => [2., 0.22],
         Zaunpfosten => [0.23, 0.23],
         Fass => [0.87, 0.87],
@@ -343,6 +346,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Kalkgrube => baustelle::kalk(w, bau),
 
             Brunnen => brunnen::dorfbrunnen(w),
+            Wasserloch => brunnen::wasserloch(w),
             Zaun | Flechtzaun | Lattenzaun | Gatter => land::zaun(w, 2., art == Flechtzaun || art == Zaun && saat % 2 == 1, art == Gatter),
             Flechtfeld | Lattenfeld => land::zaunfeld(w, 2., art == Flechtfeld),
             Zaunpfosten => land::zaunpfosten(w, o),

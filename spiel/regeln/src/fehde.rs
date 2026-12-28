@@ -120,6 +120,9 @@ pub struct Fehden {
     /// His banner hangs before our castle: whose, and the right way up or not.
     #[serde(default)]
     pub fahne: Option<(Herr, bool)>,
+    /// How many letters there were. With the first one it is asked whether there shall be any at all.
+    #[serde(default)]
+    pub briefe: u16,
     #[serde(default)]
     pub siege: u16,
     #[serde(default)]
@@ -317,6 +320,7 @@ impl Welt {
                 && warm
                 && ruhig
                 && !self.ohne_vorfaelle
+                && !self.friedlich
                 && !self.strenger_winter()
                 && self.fehden.jahr < self.jahr() + 1
                 && tag + 1 >= self.fehden.stadt + SCHONZEIT
@@ -396,6 +400,7 @@ impl Welt {
         self.fehden.plaetze = Some([pfahl, alt.map_or_else(|| self.hofplatz(Some(pfahl.0)), |p| p[1])]);
         // Sums that hurt a town and do not break it.
         let suehne = (70 + self.einwohner() as i32 + if neid { self.taler / 6 } else { 0 }) / 10 * 10;
+        self.fehden.briefe = self.fehden.briefe.saturating_add(1);
         self.fehden.laeuft = Some(Fehde {
             herr,
             neid,
@@ -419,6 +424,18 @@ impl Welt {
             gewonnen: false,
         });
         self.bote("Herold", Fuhre::Hand);
+    }
+    /// The very first letter hangs there and is not answered yet: whoever would rather have no enemies may say so now.
+    pub fn frieden_moeglich(&self) -> bool {
+        self.fehden.briefe == 1 && self.fehde().is_some_and(|f| f.stand == Stand::Brief && f.pfahl && f.antwort.is_none())
+    }
+    /// The letter is taken down, and no other one will come.
+    pub(crate) fn in_frieden(&mut self) -> bool {
+        let geht = self.frieden_moeglich();
+        if geht {
+            (self.friedlich, self.fehden.laeuft) = (true, None);
+        }
+        geht
     }
     /// For trials.
     pub fn fehde_sofort(&mut self, herr: Herr, neid: bool) {

@@ -39,7 +39,7 @@ impl Tiere {
         if !t.anreise.is_empty() && t.ziel.is_none() {
             t.ziel = t.anreise.pop();
         }
-        let heim = welt.bau(t.heim);
+        let heim = haus(welt, t.heim);
         let mauern = &*self.mauern.clone();
         // What burns, fights or makes a noise comes before everything else.
         let gefahr = was_schreckt(&self.gefahren, t.sorte, t.ort, t.taub > 0.).filter(|_| !schur);

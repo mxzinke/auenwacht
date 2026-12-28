@@ -370,7 +370,7 @@ impl Welt {
             }
             Burg => {
                 v.push(Stueck { was: Brunnen, ort: PLATZ, dreh: crate::brunnen::DREH });
-                // An old well is why they stopped here. Everything else comes with the castle.
+                // Water is why they stopped here; in the camp it is only a hole with logs round it, see `wasserloch`. Everything else comes with the castle.
                 if b.zeltlager {
                     return v;
                 }
@@ -471,7 +471,7 @@ impl Welt {
             rand = [rand[0].min(s.ort[0]), rand[1].max(s.ort[0]), rand[2].min(s.ort[1]), rand[3].max(s.ort[1])];
         }
         let nahe = |o: Ort| o[0] > rand[0] - 23. && o[0] < rand[1] + 23. && o[1] > rand[2] - 23. && o[1] < rand[3] + 23.;
-        let nahe: Vec<&Bau> = self.bauten.iter().filter(|h| nahe(h.ort)).collect();
+        let nahe: Vec<&Bau> = self.bauten.iter().chain(self.fremde_bauten()).filter(|h| nahe(h.ort)).collect();
         // Of these one is enough, at the first place that will do.
         let mut da = vec![];
         let mut einmal = |s: &Stueck| {

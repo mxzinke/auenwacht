@@ -52,7 +52,7 @@ Pause und Tempo sind Knöpfe an der Sonnenuhr. „Was liegt hier?“ ist ein Kno
 
 **Werkzeug in der Hand:** Der Bau steht, wo geklickt wird. Nichts rastet ein, nichts rutscht weg, golden leuchtende Plätze sind nur ein Vorschlag. Wo ein Haus nicht stehen kann, ist die störende Stelle am Boden rot, und an der Maus stehen ein Symbol und zwei, drei Worte dazu („zu steil“, „Tür versperrt“). Kein Haus verdeckt dabei die Leute. Eine Werkstatt in der Hand zieht eine goldene Linie zu ihrem Haus, daneben steht die Länge des Weges. Ein Klick auf jemanden, auf ein Haus oder eine Meldung legt das Werkzeug weg. Der Bauvorschlag auf freiem Boden geht, wenn man weiterfährt.
 
-**Zahlen:** Oben und im Vorratsfenster zählt alles im Dorf, auch was gerade getragen wird. Darunter steht mit Lager und Haus, was wo liegt. Beim Verkauf ist die Zahl neben dem Lager die Grenze für Händler, der Hammer daneben zeigt, was die Baustellen noch holen.
+**Zahlen:** Oben und im Vorratsfenster zählt alles im Dorf, auch was gerade getragen wird. Darunter steht mit Lager und Haus, was wo liegt. Der Hammer zeigt, was die Baustellen noch holen.
 
 Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein Klick auf das zweite tut es oder nimmt das Haus in die Hand. Auch Gründe für Diebstahl, Lehrzeit und Trauer sind Zeichen, ein Klick darauf erklärt sie.
 
@@ -64,7 +64,9 @@ Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein
 
 **Andere Herrschaften:** Ein Klick auf eines ihrer Häuser öffnet das Blatt des Hauses, zu dem es gehört: Wappen und Familie, was sie vom Leben wollen, was sie reichlich haben und was ihnen fehlt, wie sie zu uns stehen mit dem Grund als Bild davor, ungefähr wie viele Waffen tragen und was um ihre Burg steht. Wer einen ihrer Leute anklickt, kommt über das Wappen dorthin.
 
-Was hier niemand macht, bringt der Händler: am Haus oder im Marktblatt bestellen, bezahlt wird am Markttag.
+**Überfall:** Auf dem Blatt der Herrschaft führen die gekreuzten Schwerter zum Plan. Das angeklickte Haus ist das Ziel, ein Klick auf ein anderes ihrer Häuser ändert es. Dazu kommen die Rotten, eine von vier Tageszeiten, was mitkommen soll und ob es hinterher brennt. Darunter steht, wann sie aufbrechen, wie lange sie gehen, wie die Aussichten sind, wie leicht man sie bemerkt und was die Beute gegen einen Tag Arbeit daheim wert ist. Unterwegs hängt eine Karte mit dem Wappen am linken Rand. Wenn die Leute etwas wissen wollen, stehen darauf zwei oder drei Antworten und ein Balken, der abläuft. Wer nichts sagt, überlässt es dem Ältesten. Dieselbe Karte in Rot zeigt jeden Zug, der gegen das eigene Dorf gerichtet ist.
+
+**Markt und Truhe:** Der Markt läuft von allein. Ein Klick auf die Taler oder auf den Marktknopf öffnet das Blatt mit drei Hebeln. Am Regler stellst du die Steuer ein und siehst schon beim Schieben, was am Tag zu erwarten ist und was es mit der Stimmung macht. Es gilt erst, wenn du loslässt. Daneben steht, wie viel in der Truhe bleiben soll. Ein Klick auf eine Ware legt ein Schloss davor, dann bekommt sie kein Händler. Balken zeigen, woher das Geld kommt und wohin es geht. Leuchtet der Marktknopf, gibt es etwas zu entscheiden.
 
 Wer Wendelin nicht braucht, stellt ihn im Menü auf „nur auf Zuruf“. Er antwortet dann nur noch, wenn man sein Bild anklickt.
 

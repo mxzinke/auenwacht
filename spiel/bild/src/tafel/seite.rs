@@ -4,6 +4,7 @@ use super::*;
 impl Tafel {
     pub(super) fn seite(&mut self, welt: &Welt, s: Stand2) {
         let w = self.werk.clone();
+        self.raub_pflegen(welt, s.wahl);
         let st = match s.wahl {
             Wahl::Bau(id) => stempel(|h| {
                 let Some(b) = welt.bau(id) else { return };
@@ -47,6 +48,7 @@ impl Tafel {
                 (welt.tag(), welt.zuerst == Some(id), b.reif, (b.wuchs * 20.) as i32, (b.geschirr * 10.) as i32, warum::haltstempel(welt, b)).hash(h);
                 welt.leute.iter().filter(|m| m.arbeit == Some(id)).for_each(|m| (m.id, m.fest).hash(h));
                 welt.bitten.iter().for_each(|b| (b.id, b.stand as u8).hash(h));
+                (welt.leumund().vor_allem(), welt.hausfrage().map(|f| f.paar), welt.burgturm().is_some_and(|t| t.1 >= 1.)).hash(h);
                 klatschstempel(welt, h);
                 welt.haushalte.iter().for_each(|x| (x.haus, (x.laune * 10.) as i32, x.gruende.len(), x.trauer > 0.1, x.koffer, x.kind.is_some()).hash(h));
                 (b.lehre, welt.bestohlen(id).map(|x| (x.ware as u8, x.menge)), welt.unbewaffnet(b), rat::auf_dem_weg(welt), welt.bestellt, welt.taler, welt.stunde() as i32)
@@ -58,12 +60,13 @@ impl Tafel {
                 )
                     .hash(h);
                 if let Lage::Fehlt(w) | Lage::WartetBau(w) = welt.lage(id) {
-                    rat::abhilfe(welt, w, 4, 2).map(|r| r.text).hash(h);
+                    rat::abhilfe(welt, w, 2).map(|r| r.text).hash(h);
                 }
             }),
             Wahl::Mensch(id) => stempel(|h| {
                 let Some(m) = welt.wer(id) else { return };
                 klatschstempel(welt, h);
+                (welt.hausfrage().map(|f| f.paar), welt.bitten.iter().filter(|b| b.mensch == id).map(|b| b.stand as u8).collect::<Vec<_>>()).hash(h);
                 letztes_wort(welt, m).map(|x| x.zeit.to_bits()).hash(h);
                 wehrtafel::raeuberstempel(welt, m, h);
                 welt.baumeister.da.as_ref().filter(|g| g.mensch == id).map(|g| (g.bau, g.phase as u8)).hash(h);
@@ -73,10 +76,14 @@ impl Tafel {
             }),
             Wahl::Ader(i) => stempel(|h| (3, i, welt.adern[i].auftrag, welt.adern[i].wissen as u8, welt.adern[i].menge / 10).hash(h)),
             Wahl::Gebiet(i) => stempel(|h| (4, i, landstempel(welt)).hash(h)),
-            Wahl::Nachbar(id) => stempel(|h| nachbartafel::nachbarstempel(welt, id, h)),
+            Wahl::Nachbar(id) => stempel(|h| {
+                nachbartafel::nachbarstempel(welt, id, h);
+                self.raubstempel(welt, h);
+            }),
             _ => 1,
         };
-        let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}", s.wahl));
+        let raub = &self.raub;
+        let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}{}", s.wahl, raub.is_some()));
         if self.seite.stempel != st {
             *rolle = None;
         }
@@ -86,7 +93,13 @@ impl Tafel {
                 Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
                 Wahl::Ader(i) => (welt.adern[i].was.name().into(), w.adertafel(welt, i).upcast()),
                 Wahl::Gebiet(i) => (landtafel::gebietsname(welt, i).into(), w.gebietstafel(welt, i).upcast()),
-                Wahl::Nachbar(id) => (welt.herrschaft(welt.fremder_bau(id)?.0)?.name.clone(), w.nachbartafel(welt, id)?.upcast()),
+                Wahl::Nachbar(id) => {
+                    let name = &welt.herrschaft(welt.fremder_bau(id)?.0)?.name;
+                    match raub {
+                        Some(e) => (format!("Überfall auf {name}"), w.raubtafel(welt, e)?.upcast()),
+                        None => (name.clone(), w.nachbartafel(welt, id)?.upcast()),
+                    }
+                }
                 _ => return None,
             };
             let (kopf, _) = w.kopfbrett(&name, false, Some(Wunsch::Wahl(Wahl::Nichts)));
@@ -124,23 +137,16 @@ impl Tafel {
         let miene = wendelin::miene(spruch, &faden, welt.nacht(), welt.jahreszeit() == 3);
         let w = self.werk.clone();
         // Nothing slips away under the mouse, unless the click itself asked for it. A mouse left lying there does not silence him.
-        // Beside an open sheet there is no room for the price.
-        let kosten = if let (false, Wunsch::Tu(Befehl::Bestelle(x, n))) = (blatt, &faden.tu) {
-            {
-                let n = bogen::reicht(welt, *x, *n).max(1);
-                Some((*x, n, welt.bestellpreis(*x) * n as i32, welt.taler))
-            }
-        } else {
-            None
-        };
         if std::mem::take(&mut self.geruehrt) || self.ruht.1 > RUHT || !self.vogt.knoten.get_global_rect().contains_point(self.maus) {
             self.rede = sagt.map_or(80., |t| 110. + 40. * welt.lehre().is_some() as u8 as f32 + 31. * (umbrich(t).lines().count() as f32 * 1.35).ceil());
-            // While he teaches it says how far one is, and how to be done with it.
-            let lehre = welt.lehre().filter(|_| sagt.is_some() && !faden.eilt).map(|_| welt.gelernt());
-            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, kosten, lehre).hash(h));
+            // While the village teaches one can be done with it here.
+            let lehre = sagt.is_some() && !faden.eilt && welt.lehre().is_some();
+            // As long as the village teaches he keeps to himself what comes next, until he has remarked on it.
+            let still = welt.wird_gelehrt() && !faden.eilt && welt.wendelin_bemerkt().is_none();
+            let st = stempel(|h| (sagt, miene, &faden.text, &faden.warum, &faden.was, faden.eilt, (lehre, still)).hash(h));
             // Beside other words the next step would pass for the answer to them.
-            let mit = sagt.is_none_or(|t| t == faden.text);
-            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), kosten, lehre).upcast()));
+            let mit = sagt.map_or(!still, |t| t == faden.text);
+            self.vogt.setze(st | 1, || Some(w.vogt(miene, sagt, Some(&faden).filter(|_| mit), lehre).upcast()));
         }
         let g = self.wurzel.get_size();
         self.aushang.richte(&w, welt, self.maus, g.y - self.oben - 264. - self.rede, self.baut || self.aufstieg.is_some());
@@ -212,7 +218,7 @@ impl Tafel {
         let f = welt.fehde().filter(|f| !blatt && (f.pfahl || f.stand != Stand::Brief));
         let st = stempel(|h| {
             let Some(f) = f else { return };
-            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen, f.freunde.len()).hash(h);
+            (f.herr as u8, f.stand as u8, f.antwort.map(|a| a as u8), welt.tag(), welt.suehne(), f.gewonnen, f.freunde.len(), welt.frieden_moeglich()).hash(h);
             [A::Suehne, A::Hilfe, A::Standhalten].map(|a| welt.fehde_geht(a)).hash(h);
             (f.stand == Stand::Lager).then(|| (wehrtafel::wachen(welt), welt.stunde() as i32, welt.banden.iter().find(|b| b.id == f.bande).map(|b| b.koepfe))).hash(h);
         });
@@ -319,6 +325,11 @@ impl Tafel {
                     z.add_child(&s);
                 }
                 t.add_child(&z);
+                if welt.frieden_moeglich() {
+                    let b = w.wortknopf("Lieber ohne Fehden spielen", 262., Wunsch::Tu(Befehl::Frieden));
+                    w.sag(&b.clone().upcast(), "Der Brief wird abgenommen, und in diesem Tal kommt nie wieder einer. Handel und Hochzeiten mit den Nachbarn bleiben.");
+                    t.add_child(&b);
+                }
             }
             r.add_child(&t);
             Some(r.upcast())
@@ -462,7 +473,7 @@ impl Tafel {
 }
 impl Werk {
     /// The steward, what he says, and always the next sensible step: the reason, then the deed.
-    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, kosten: Option<(Ware, u16, i32, i32)>, lehre: Option<usize>) -> Gd<HBoxContainer> {
+    pub(super) fn vogt(&self, miene: &str, sagt: Option<&str>, faden: Option<&rat::Rat>, lehre: bool) -> Gd<HBoxContainer> {
         let mut z = self.zeile(-6);
         z.set_h_size_flags(SizeFlags::SHRINK_END);
         let mut b = self.rahmen("sprechblase", if sagt.is_some() { 14. } else { 6. });
@@ -484,37 +495,17 @@ impl Werk {
                     if faden.eilt {
                         k.set_modulate(Color::from_rgb(1.25, 0.85, 0.72));
                     }
-                    // How much it would be, and what it will cost.
-                    if let Some((x, n, preis, taler)) = kosten {
-                        weg.add_child(&k);
-                        weg.add_child(&self.posten_still(x, n, 30., false));
-                        let mut p = self.zeile(3);
-                        p.add_child(&self.bild(bild("ware", "taler"), 26., ""));
-                        let mut l = self.text(&format!("−{preis}"), 18, false);
-                        if preis > taler {
-                            l.add_theme_color_override("font_color", SCHLECHT);
-                        }
-                        p.add_child(&l);
-                        weg.add_child(&p);
-                    } else {
-                        weg.add_child(&k);
-                    }
+                    weg.add_child(&k);
                 } else {
                     weg.add_child(&self.bild(bild(faden.was.0, &faden.was.1), px, &faden.text));
                 }
             }
             v.add_child(&weg);
         }
-        if let Some(n) = lehre {
+        if lehre {
             let mut l = self.zeile(6);
-            for i in 0..regeln::einleitung::Lehre::ALLE.len() {
-                let mut p = self.text("●", 13, false);
-                p.set_modulate(Color::from_rgba(1., 1., 1., if i < n { 0.95 } else { 0.3 }));
-                l.add_child(&p);
-            }
             l.add_child(&self.luft());
-            l.add_child(&self.knopf(bild("knopf", "rechts"), 32., false, "Weiter", Wunsch::Tu(Befehl::Lehre { alle: false })));
-            l.add_child(&self.knopf(bild("knopf", "schliessen"), 32., false, "Ich kenne mich aus", Wunsch::Tu(Befehl::Lehre { alle: true })));
+            l.add_child(&self.knopf(bild("knopf", "schliessen"), 32., false, "Ich kenne mich aus. Das Dorf winkt dann nicht mehr.", Wunsch::Tu(Befehl::Lehre { alle: true })));
             v.add_child(&l);
         }
         b.add_child(&v);
@@ -541,8 +532,6 @@ impl Werk {
     }
     /// The first step out of a shortage, as one button.
     pub(super) fn hilfe(&self, r: &rat::Rat, px: f32) -> Gd<Button> {
-        // Money goes out only with a second click, on the market.
-        let r = &rat::Rat { tu: if let Wunsch::Tu(Befehl::Bestelle(w, n)) = r.tu { Wunsch::Vorschlag(w, n) } else { r.tu.clone() }, ..r.clone() };
         // On a sheet full of heads the dealer's would pass for one of the hands: there the stall stands for him.
         let mut b = if r.was.0 != "gesicht" {
             self.knopf(bild(r.was.0, &r.was.1), px, false, &r.text, r.tu.clone())

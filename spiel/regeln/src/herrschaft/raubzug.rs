@@ -14,6 +14,7 @@ use crate::{Ort, TAG, Welt, abstand};
 const IN_SICHT: f32 = 58.;
 /// Seconds they wait for a word there, and with somebody at their heels.
 const FRAGT: f64 = 30.;
+const FRAGT_KURZ: f64 = 10.;
 const HETZT: f32 = 12.;
 /// Seconds before setting out in which they come together.
 const SAMMELT: f64 = 40.;
@@ -51,6 +52,18 @@ impl Welt {
     /// The raid this Rotte is on.
     pub fn im_raub(&self, rotte: u32) -> Option<&Zug> {
         self.herrschaften.zuege.iter().find(|z| z.stand != Zugstand::Daheim && z.rotten.contains(&rotte))
+    }
+    /// How much is left of the time in which they wait for a word, 1 to 0. None if nothing is asked.
+    pub fn zugfrage(&self, z: &Zug) -> Option<f32> {
+        if z.von != Seite::Wir || z.wort.is_some() {
+            return None;
+        }
+        let rest = match z.stand {
+            Zugstand::InSicht => 1. - (self.her(z.seit) / if z.bemerkt { FRAGT_KURZ } else { FRAGT }) as f32,
+            Zugstand::Rueckweg if z.verfolgt > 0. && wert(&z.beute, z.taler, z.tiere.len() as u16) > 0 => 1. - z.verfolgt / HETZT,
+            _ => return None,
+        };
+        (rest > 0.).then_some(rest.min(1.))
     }
     /// On its way and not seen by anybody yet.
     pub(super) fn heimlich(&self, rotte: u32) -> bool {
@@ -274,7 +287,7 @@ impl Welt {
                 }
             }
             Zugstand::InSicht => {
-                let wort = z.wort.or_else(|| (lange > FRAGT || z.bemerkt && lange > 10.).then_some(if z.aussicht > 0.45 { Zugwort::Weiter } else { Zugwort::Umkehren }));
+                let wort = z.wort.or_else(|| (lange > FRAGT || z.bemerkt && lange > FRAGT_KURZ).then_some(if z.aussicht > 0.45 { Zugwort::Weiter } else { Zugwort::Umkehren }));
                 match wort {
                     Some(Zugwort::Umkehren) => self.zug_kehrt(z, Ausgang::Umgekehrt),
                     Some(w) => {

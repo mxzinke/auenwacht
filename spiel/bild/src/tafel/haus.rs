@@ -24,42 +24,32 @@ impl Werk {
             z.clone().add_child(&p);
         }
     }
-    /// What the dealer shall bring, what it will cost and when. A second click takes it back.
-    fn bestellung(&self, welt: &Welt, w: Ware, soll: u16) -> Option<Gd<HBoxContainer>> {
+    /// What the dealer will bring, when, and what it will cost.
+    fn bestellung(&self, welt: &Welt, w: Ware) -> Option<Gd<HBoxContainer>> {
         let (tag, gast) = welt.bringt_wann(w)?;
-        let da = welt.bestellt[w as usize];
-        // The wagon is here: whoever wants some of it goes to the stall.
-        if let Some(h) = welt.am_stand(w) {
-            let mut z = self.zeile(8);
-            let wort = format!("{} steht auf dem Markt. Klick hier, um den Markt zu öffnen.", h.gast.name());
-            z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(h.gast)), 48., true, &wort, Wunsch::Blatt(Some(Blatt::Markt))));
-            z.add_child(&self.posten(w, h.wagen[w], 30., false));
-            z.add_child(&self.bild(bild("ware", "taler"), 26., ""));
-            z.add_child(&self.zahl(&welt.kaufpreis(h, w).to_string(), 18, false, "Preis je Stück"));
-            z.add_child(&self.bild(bild("knopf", "markt"), 24., "Liegt schon am Stand"));
-            return Some(z);
+        let n = welt.bestellt[w as usize];
+        if n == 0 {
+            return None;
         }
-        let n = if da > 0 { da } else { soll.max(1) };
-        let preis = (w.wert() + 1) * n as i32;
+        let preis = welt.bestellpreis(w) * n as i32;
         let wann = texte::in_tagen(tag.saturating_sub(welt.tag()));
+        let wort = format!("{} bringt {wann} {} mit. Das kostet etwa {preis} Taler aus der Truhe.", gast.name(), texte::stueck(n as u32, w));
         let mut z = self.zeile(8);
-        let hinweis = if da > 0 {
-            format!("{} soll {} liefern. Klick hier, um die Bestellung zu stornieren.", gast.name(), texte::stueck(n as u32, w))
-        } else {
-            format!("Du bestellst {} bei {}. Du bekommst nur so viel, wie du bezahlen kannst.", texte::stueck(n as u32, w), gast.name())
-        };
-        z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(gast)), 48., da > 0, &hinweis, Wunsch::Tu(Befehl::Bestelle(w, if da > 0 { 0 } else { n }))));
-        z.add_child(&self.posten(w, n, 30., false));
+        z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(gast)), 48., welt.am_stand(w).is_some(), &wort, Wunsch::Blatt(Some(Blatt::Markt))));
+        z.add_child(&self.posten(w, format!("+{n}"), 30., false));
         let mut p = self.zeile(3);
         p.add_child(&self.bild(bild("ware", "taler"), 26., ""));
         let mut l = self.text(&preis.to_string(), 18, false);
-        if preis > welt.taler {
+        let arm = preis > welt.taler - welt.steuer.ruecklage;
+        if arm {
             l.add_theme_color_override("font_color", SCHLECHT);
         }
         p.add_child(&l);
-        self.sag(&p.clone().upcast(), &format!("Die Bestellung kostet etwa {preis} Taler. Du hast {}.", welt.taler));
+        self.sag(
+            &p.clone().upcast(),
+            if arm { "Dafür liegt nicht genug in der Truhe. Ein Teil bleibt als Rücklage immer drin." } else { "Das zahlst du, wenn der Händler da ist." },
+        );
         z.add_child(&p);
-        z.add_child(&self.bild(bild("knopf", if da > 0 { "ja" } else { "markt" }), 24., if da > 0 { "Bestellt" } else { "Am Markttag" }));
         z.add_child(&self.text(&wann, 16, false));
         Some(z)
     }
@@ -222,7 +212,7 @@ impl Werk {
             z.add_child(&self.bild(bild("lage", "wartet"), 30., texte::lage(lage)));
             z.add_child(&self.bild(ware(w), 34., &texte::ware(w)));
             z.add_child(&self.text("fehlt", 18, false));
-            let hilft = if b.fertig() || welt.baustoff_fehlt(b) { rat::abhilfe(welt, w, 4, 2).filter(|_| b.art != Art::Wachturm) } else { None };
+            let hilft = if b.fertig() || welt.baustoff_fehlt(b) { rat::abhilfe(welt, w, 2).filter(|_| b.art != Art::Wachturm) } else { None };
             if let Some(h) = hilft {
                 z.add_child(&self.luft());
                 z.add_child(&self.hilfe(&h, 46.));
@@ -254,6 +244,14 @@ impl Werk {
                 k.add_child(&self.knopf(bild("knopf", "zurueck"), 48., false, "Doch stehen lassen", Wunsch::Abriss(id)));
                 t.add_child(&k);
                 return Some(t);
+            }
+            if let Some(f) = welt.hausfrage().filter(|f| f.haus == id) {
+                t.add_child(&self.vergabe(welt, &f.paar));
+            }
+            if let Some((ort, _)) = welt.burgturm().filter(|x| b.art == Art::Burg && x.1 >= 1.) {
+                let nach = welt.fremder_rauch().unwrap_or(ort);
+                t.add_child(&self.satz("Der hölzerne Turm steht schon. Von oben sieht man über das ganze Tal hinaus.", 17, 290.));
+                t.add_child(&self.wortknopf("Mit hinaufsehen", 260., Wunsch::Ausblick(ort, nach)));
             }
             let z = self.zeile(14);
             self.baustoffe(&z, welt, b, 34.);
@@ -346,6 +344,14 @@ impl Werk {
                 t.add_child(&self.bittsteller(welt, x));
             }
         }
+        if b.art == Art::Burg {
+            if let Some(r) = welt.leumund().vor_allem() {
+                let mut z = self.zeile(8);
+                z.add_child(&self.bild(bild("knopf", "klatsch"), 34., "Das kommt von dem, was du entschieden hast. Mit neuen Urteilen ändert es sich."));
+                z.add_child(&self.satz(&format!("Die Leute sagen: Unser Burgherr ist {}.", texte::ruf(r)), 17, 250.));
+                t.add_child(&self.streifen(&z, false));
+            }
+        }
         if b.art == Art::Burg && welt.rang >= regeln::wunsch::Rang::Marktflecken {
             t.add_child(&self.nachbarn(welt));
         }
@@ -406,7 +412,7 @@ impl Werk {
                 z.add_child(&self.zahl(&texte::in_tagen(tag - welt.tag()), 19, false, "Dann kommt der nächste Händler"));
             }
             z.add_child(&self.luft());
-            z.add_child(&self.knopf(bild("knopf", "markt"), 48., !welt.haendler.is_empty(), "Kaufen, verkaufen, bestellen", Wunsch::Blatt(Some(Blatt::Markt))));
+            z.add_child(&self.knopf(bild("knopf", "markt"), 48., !welt.haendler.is_empty(), "Steuer, Truhe und Händler", Wunsch::Blatt(Some(Blatt::Markt))));
             t.add_child(&z);
         }
         if let Some((_, ein, aus)) = b.rezept() {
@@ -428,7 +434,7 @@ impl Werk {
             let mut z = self.geschirr(welt, b);
             let schmied = welt.bauten.iter().any(|x| x.art == Art::Schmiede && !x.waffen && welt.lage(x.id) == Lage::Arbeitet);
             if welt.bestand(Ware::Werkzeug) == 0 && !schmied {
-                if let Some(o) = self.bestellung(welt, Ware::Werkzeug, 2) {
+                if let Some(o) = self.bestellung(welt, Ware::Werkzeug) {
                     t.add_child(&z);
                     z = o;
                 }
@@ -543,8 +549,8 @@ impl Werk {
         if kommt > 0 {
             let wort = match welt.bringt_wann(Ware::Waffen) {
                 _ if weg > 0 => format!("Die Wache kann noch {weg} Stück aus dem Vorrat oder aus Lieferungen bekommen."),
-                Some((tag, _)) => format!("Waffen sind bestellt. Der Händler kann {} bis zu {kommt} Stück für den Turm liefern.", texte::in_tagen(tag.saturating_sub(welt.tag()))),
-                None => format!("{kommt} bestellt"),
+                Some((tag, _)) => format!("Der Händler kann {} bis zu {kommt} Spieße für den Turm mitbringen.", texte::in_tagen(tag.saturating_sub(welt.tag()))),
+                None => format!("{kommt} fehlen noch"),
             };
             let mut k = self.zeile(3);
             let mut l = self.zahl(&format!("+{kommt}"), 20, false, &wort);
@@ -587,7 +593,7 @@ impl Werk {
         s.add_child(&z);
         let n = welt.spiesse_fehlen();
         if bar && n > 0 || bestellt > 0 {
-            if let Some(o) = self.bestellung(welt, Ware::Waffen, n.max(1)) {
+            if let Some(o) = self.bestellung(welt, Ware::Waffen) {
                 s.add_child(&self.streifen(&o, bar));
             }
             if let Some(x) = welt.bauten.iter().find(|x| x.art == Art::Schmiede && x.fertig()) {

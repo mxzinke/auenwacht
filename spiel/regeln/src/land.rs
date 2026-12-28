@@ -1,5 +1,5 @@
 //! The valley: heights, water, rock, trees, and how worn the grass is.
-use crate::bestand::{Baeume, Flaechen, Geteilt, tritthell};
+use crate::bestand::{Baeume, FLAECHE, Flaechen, Geteilt, tritthell};
 use crate::raster::verteilt;
 use crate::tal::{GRUNDTAELER, Riss, Talart, Wesen};
 use crate::{Ort, Raster, Zufall, abstand};
@@ -32,9 +32,11 @@ pub struct Baum {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stumpf: Option<Box<Baum>>,
 }
+/// So many seconds after the last stroke the brushwood of a felled tree has rotted away.
+pub const REISIG: f32 = 300.;
 /// So long ago that no brushwood is left of it.
 pub fn laengst() -> f32 {
-    -60.
+    -REISIG
 }
 /// From one stroke of the axe on the lying tree to the next, and how far into the first it bites.
 pub const HIEB: f32 = 2.35;
@@ -150,12 +152,15 @@ pub struct Land {
     #[serde(default, skip_serializing_if = "Raster::klein")]
     pub raster: Raster,
     /// Heights at the corners of the fields, (n + 1)².
+    #[serde(with = "crate::knapp::hoehen")]
     pub hoehe: Geteilt<f32>,
+    #[serde(with = "crate::knapp::felder")]
     pub fels: Geteilt<bool>,
     /// 0 grass, 1 a bare path.
+    #[serde(with = "crate::knapp::felder")]
     pub pfad: Geteilt<f32>,
     /// What lies on the ground: 0 nothing, 1 gravel, 2 paving.
-    #[serde(deserialize_with = "crate::strasse::belag_lesen")]
+    #[serde(with = "crate::knapp::belag")]
     pub belag: Geteilt<u8>,
     #[serde(default)]
     pub strassen: Vec<crate::strasse::Strasse>,
@@ -171,13 +176,16 @@ pub struct Land {
     /// The brooks from spring to lake, point by point: place, height of the water, half its width.
     #[serde(default)]
     pub laeufe: Vec<Vec<[f32; 4]>>,
+    /// Their points by squares of sixteen metres, sorted when somebody asks for the first time.
+    #[serde(skip)]
+    bachnetz: std::sync::OnceLock<std::sync::Arc<Vec<Vec<[f32; 3]>>>>,
     pub baeume: Baeume,
     pub gebiete: Vec<Gebiet>,
     /// Lords, hamlets, narrows and finds of a whole land.
     #[serde(default, skip_serializing_if = "crate::orte::Orte::leer")]
     pub orte: crate::orte::Orte,
     /// Once grown they stay for good.
-    #[serde(default)]
+    #[serde(default, with = "crate::knapp::buesche")]
     pub buesche: Geteilt<crate::dickicht::Busch>,
     /// Which of the bushes left were trodden down when somebody last looked, for the same reason as the costs of the map.
     #[serde(default)]
@@ -248,6 +256,7 @@ impl Land {
             eis: Default::default(),
             bachlauf: 2,
             laeufe: vec![],
+            bachnetz: Default::default(),
             baeume: Default::default(),
             gebiete: vec![],
             orte: Default::default(),
@@ -263,10 +272,18 @@ impl Land {
         };
         land.burgplatz();
         if land.wesen.baeche {
-            land.graben();
+            land.graben(riss.weit.is_some());
+        }
+        // Whole parts of a metre are written much shorter.
+        let kurz = |x: f32, teile: f32| if riss.weit.is_some() { (x * teile).round() / teile } else { x };
+        if riss.weit.is_some() {
+            land.hoehe.iter_mut().for_each(|h| *h = kurz(*h, crate::knapp::HOEHENSTUFE));
         }
         land.baeche();
-        land.eis_neu();
+        // A whole land asks for its ice only when the houses stand.
+        if riss.weit.is_none() {
+            land.eis_neu();
+        }
         land.fels = verteilt(felder, |f| {
             let p = land.ort(f);
             let g = rauschen(p[0] / 9., p[1] / 9., s + 5);
@@ -274,6 +291,7 @@ impl Land {
         })
         .into();
         land.striche_setzen(riss);
+        let bachnah = land.bachnaehe(4.);
         // Forest where the noise is high, thinner towards the clearing of the village.
         let [licht, dunkel] = riss.waldrand;
         let ([west, nord], weit) = (raster.ecke(), n as f32);
@@ -299,9 +317,10 @@ impl Land {
                 }
                 let nadel = rauschen(p[0] / 34., p[1] / 34., s + 9) + land.y(p) * 0.025 + land.wesen.nadel + nadeln - au;
                 let form = if nadel > 0.62 { 3 + z.unter(2) } else { laub[z.unter(4)] as usize };
-                let baum = Baum::neu(p, form as u8, z.zwischen(0., 6.28), z.zwischen(0.55, 1.));
+                let [dreh, wuchs] = [z.zwischen(0., 6.28), z.zwischen(0.55, 1.)].map(|x| kurz(x, crate::knapp::FEIN));
+                let baum = Baum::neu(p.map(|x| kurz(x, crate::knapp::FEIN)), form as u8, dreh, wuchs);
                 // No trunk stands in running water.
-                if !land.am_bach(p, 0.9) {
+                if !(land.feld(p).is_some_and(|f| bachnah[f]) && land.am_bach(p, 0.9)) {
                     land.baeume.push(baum);
                 }
             }
@@ -580,9 +599,34 @@ impl Land {
             self.bach[i] = breit[i] as u8;
         }
     }
+    /// Every field that is no further from the middle of a brook than so many metres. Nobody else needs to ask all of them.
+    pub(crate) fn bachnaehe(&self, r: f32) -> Vec<bool> {
+        let mut nah = vec![false; self.felder()];
+        for q in self.laeufe.iter().flatten() {
+            let [x, z] = self.raster.ab_ecke([q[0], q[1]]).map(|v| self.raster.spanne(v - r, v + r));
+            z.for_each(|z| nah[z * self.n() + x.start()..=z * self.n() + x.end()].fill(true));
+        }
+        nah
+    }
     /// Whether a brook runs within so many metres of its bank.
     pub fn am_bach(&self, p: Ort, rand: f32) -> bool {
-        self.laeufe.iter().flatten().any(|q| (q[0] - p[0]).abs() < q[3] + rand && (q[1] - p[1]).abs() < q[3] + rand && abstand([q[0], q[1]], p) < q[3] + rand)
+        if self.laeufe.is_empty() {
+            return false;
+        }
+        let (raster, seite) = (self.raster, self.n() / 16);
+        let kachel = |v: f32| ((v / 16.).max(0.) as usize).min(seite - 1);
+        let netz = self.bachnetz.get_or_init(|| {
+            let mut netz = vec![vec![]; seite * seite];
+            for q in self.laeufe.iter().flatten() {
+                let [x, z] = raster.ab_ecke([q[0], q[1]]).map(kachel);
+                netz[z * seite + x].push([q[0], q[1], q[3]]);
+            }
+            netz.into()
+        });
+        // No brook is wider than that.
+        let r = rand + 2.;
+        let [x, z] = raster.ab_ecke(p).map(|v| kachel(v - r)..=kachel(v + r));
+        z.flat_map(|z| x.clone().map(move |x| z * seite + x)).any(|k| netz[k].iter().any(|q| abstand([q[0], q[1]], p) < q[2] + rand))
     }
     /// The water of a brook at this very spot, if there is any: how high it stands.
     pub fn bachspiegel(&self, p: Ort) -> Option<f32> {
@@ -609,26 +653,22 @@ impl Land {
             .map(|x| x.1)
     }
     /// Digs the brooks into a fresh valley: a bed that only ever goes down, with banks one can walk down, from the springs into the lake.
-    fn graben(&mut self) {
+    fn graben(&mut self, ganzes_land: bool) {
+        use crate::gelaende;
         let (raster, n) = (self.raster, self.n());
-        let hoehe: Vec<_> = (0..self.felder()).map(|i| self.y(self.ort(i))).collect();
         let mut laeufe: Vec<Vec<[f32; 4]>> = vec![];
-        for mut lauf in self.bachlaeufe(&hoehe) {
-            // Across the beach and a little way out.
-            while let Some(&i) = lauf.last().filter(|&&i| raster.xz(i).iter().all(|k| (2..n - 2).contains(k))) {
-                let j = raster.nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
-                if hoehe[i] < -0.6 || hoehe[j] >= hoehe[i] {
-                    break;
-                }
-                lauf.push(j);
-            }
+        let laufe: Vec<Vec<Ort>> = if ganzes_land {
+            let boden: Vec<f32> = (0..gelaende::E * gelaende::E).map(|i| self.y(gelaende::ort(raster, i))).collect();
+            gelaende::baeche(raster, &boden, &self.wesen.klippen, 12)
+        } else {
+            self.talbaeche()
+        };
+        for lauf in laufe {
             let l = lauf.len();
             let mut weg: Vec<[f32; 4]> = vec![];
             let mut stand = f32::MAX;
             for k in 0..l {
-                let r = 5.min(k).min(l - 1 - k);
-                let q = lauf[k - r..=k + r].iter().map(|&i| self.ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
-                let p = q.map(|x| x / (2 * r + 1) as f32);
+                let p = lauf[k];
                 // It joins the one that was there before.
                 let bei = laeufe.iter().flatten().filter(|q| abstand([q[0], q[1]], p) < 1.3).min_by(|a, b| abstand([a[0], a[1]], p).total_cmp(&abstand([b[0], b[1]], p)));
                 if let (Some(q), true) = (bei, k > 5) {
@@ -645,7 +685,7 @@ impl Land {
                     .map(|q| self.y(q))
                     .fold(f32::MAX, f32::min);
                 stand = (stand - 0.002).min(grund - 0.10).max(0.);
-                weg.push([p[0], p[1], stand, 0.86 + 0.40 * stufe(0., 55., k as f32)]);
+                weg.push([p[0], p[1], stand, 0.86 + 0.40 * stufe(0., 55., k as f32) + if ganzes_land { 0.35 * stufe(120., 420., k as f32) } else { 0. }]);
             }
             laeufe.push(weg);
         }
@@ -681,6 +721,30 @@ impl Land {
             }
         }
         self.laeufe = laeufe;
+        self.bachnetz.take();
+    }
+    /// Those of a single valley, with bends instead of corners.
+    fn talbaeche(&self) -> Vec<Vec<Ort>> {
+        let (raster, n) = (self.raster, self.n());
+        let hoehe: Vec<_> = (0..self.felder()).map(|i| self.y(self.ort(i))).collect();
+        let weich = |mut lauf: Vec<usize>| {
+            // Across the beach and a little way out.
+            while let Some(&i) = lauf.last().filter(|&&i| raster.xz(i).iter().all(|k| (2..n - 2).contains(k))) {
+                let j = raster.nachbarn(i).into_iter().min_by(|&a, &b| hoehe[a].total_cmp(&hoehe[b])).unwrap();
+                if hoehe[i] < -0.6 || hoehe[j] >= hoehe[i] {
+                    break;
+                }
+                lauf.push(j);
+            }
+            let l = lauf.len();
+            let mitte = |k: usize| {
+                let r = 5.min(k).min(l - 1 - k);
+                let q = lauf[k - r..=k + r].iter().map(|&i| self.ort(i)).fold([0., 0.], |a, p| [a[0] + p[0], a[1] + p[1]]);
+                q.map(|x| x / (2 * r + 1) as f32)
+            };
+            (0..l).map(mitte).collect()
+        };
+        self.bachlaeufe(&hoehe).into_iter().map(weich).collect()
     }
     /// Water does not run in straight lines, and two brooks side by side find together: each gets a hollow that draws in what runs beside it. From the springs to the lake or into an earlier one.
     fn bachlaeufe(&self, echt: &[f32]) -> Vec<Vec<usize>> {
@@ -705,19 +769,8 @@ impl Land {
         }
         let mut nah = vec![false; self.felder()];
         let mut alle: Vec<Vec<usize>> = vec![];
-        let mut abfluss: (Vec<usize>, Vec<u32>, Vec<usize>) = Default::default();
-        for _ in 0..if !raster.klein() {
-            7
-        } else if self.wesen.einfahrt.is_some() {
-            3
-        } else {
-            4
-        } {
-            // In a whole land the first look has to do for all of them.
-            if raster.klein() || abfluss.0.is_empty() {
-                abfluss = self.abfluss(&hoehe, echt);
-            }
-            let (ordnung, menge, wohin) = &abfluss;
+        for _ in 0..if self.wesen.einfahrt.is_some() { 3 } else { 4 } {
+            let (ordnung, menge, wohin) = self.abfluss(&hoehe, echt);
             // The strongest that comes down to the lake, or into the hollow of another.
             let muendet = |i: usize| !nah[i] && echt[i] >= 1.1 && (nah[wohin[i]] || echt[wohin[i]] < 1.1);
             let Some(ende) = ordnung.iter().copied().filter(|&i| muendet(i) && menge[i] > 260).max_by_key(|&i| (menge[i], i)) else { break };
@@ -791,14 +844,22 @@ impl Land {
     }
     /// Once a day grass comes back, saplings grow, stumps rot and seed anew.
     pub fn ein_tag(&mut self, z: &mut Zufall, bauten: &[crate::Bau]) {
-        let vorher = self.pfad.clone();
-        for (p, fest) in self.pfad.iter_mut().zip(&self.belag) {
-            if *fest == 0 {
-                *p = (*p * 0.94 - 0.004).max(0.);
+        // Most of the land nobody ever sets foot on.
+        let mut hell = vec![];
+        for ab in (0..self.felder()).step_by(FLAECHE) {
+            let hier = &self.pfad[ab..ab + FLAECHE];
+            if hier.iter().all(|p| *p == 0.) {
+                continue;
+            }
+            hell.push((ab, std::array::from_fn(|k| tritthell(hier[k]))));
+            for (p, fest) in self.pfad[ab..ab + FLAECHE].iter_mut().zip(&self.belag[ab..]) {
+                if *fest == 0 {
+                    *p = (*p * 0.94 - 0.004).max(0.);
+                }
             }
         }
         self.strassen_eintreten();
-        self.pfade_verglichen(&vorher, &self.belag.clone());
+        self.pfade_verglichen(&hell);
         self.stand += 1;
         for i in 0..self.baeume.len() {
             let b = &self.baeume[i];

@@ -62,9 +62,10 @@ impl Welt {
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
     pub fn burg_naechstes(&self) -> Option<Art> {
-        // First of all the castle itself, in place of the camp.
+        // First of all the castle itself, in place of the camp, as soon as one family has a roof.
         if self.lagerplatz() {
-            return (self.rang >= crate::wunsch::Rang::Hofdorf && self.burgbaustelle().is_none()).then_some(Burg);
+            let wohnt = self.haushalte.iter().any(|h| h.haus.is_some());
+            return ((wohnt || self.rang >= crate::wunsch::Rang::Hofdorf) && self.burgbaustelle().is_none()).then_some(Burg);
         }
         let stufe = self.bauten[0].stufe as usize;
         let art = *Art::BURG.get(stufe)?;
@@ -170,7 +171,12 @@ impl Welt {
         // What a neighbour's walls stand on stays as it is. A terrace takes the height from there.
         let saum = if b.am_hang { 1.2 } else { 0.8 };
         let steht = |k: usize| self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), saum));
-        let (fest, platz): (Vec<usize>, Vec<usize>) = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).partition(|&k| b.am_hang && steht(k));
+        let [x, z] = raster.ab_ecke(mitte).map(|v| {
+            let r = m[0].hypot(m[1]) / 2. + 8.;
+            [v - r, v + r + 1.].map(|v| v.clamp(0., raster.n() as f32) as usize)
+        });
+        let hier = || (z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * (raster.n() + 1) + x));
+        let (fest, platz): (Vec<usize>, Vec<usize>) = hier().filter(|&k| b.drin(ecke(k), 0.6)).partition(|&k| b.am_hang && steht(k));
         let h = platz.iter().map(|&k| self.land.hoehe[k]);
         let (tief, hoch, summe) = h.fold((f32::MAX, f32::MIN, 0.), |(t, o, s), y| (t.min(y), o.max(y), s + y));
         if platz.is_empty() || hoch - tief < 0.05 {
@@ -178,7 +184,7 @@ impl Welt {
         }
         let soll = if fest.is_empty() { summe / platz.len() as f32 } else { fest.iter().map(|&k| self.land.hoehe[k]).sum::<f32>() / fest.len() as f32 }.max(0.65);
         // A bank of four metres around it, but never under a neighbour's house.
-        let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
+        let rand: Vec<(usize, f32)> = hier()
             .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))
             // The brook beside it keeps its bed.
             .filter(|&k| !self.land.am_bach(ecke(k), 1.2))

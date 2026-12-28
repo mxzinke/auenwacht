@@ -26,24 +26,29 @@ Diese Regel geht allen anderen vor.
 
 | Wann | Was geschieht | Neu für den Spieler |
 |---|---|---|
-| Tag 1, morgens | Zwei Familien, zwei Zelte, ein Karren und eine kalte Feuerstelle | Feuer anzünden, Forsthütte bauen, der Holzfäller kommt von allein dazu |
-| Tag 1, tagsüber | Der erste Stamm kommt auf der Schulter ins Lager | Waren haben Wege |
-| Tag 1, abends | Eine Bewohnerin wartet am Lagerplatz | die Abendrunde, ein Versprechen |
-| Tag 2 | Für das versprochene Dach fehlen Bretter | Der Säger kommt an die Forsthütte |
-| Tag 3 | Der Vorrat an Essen wird knapp | Uferhaus mit Fischer |
-| Tag 4 | Ein Krämer kommt, mit ihm eine Familie ohne Dach | erster Tausch, Zuzug. Ein Wohnhaus darf man vom ersten Morgen an bauen |
+| Minute 0 bis 4 | Der Karren hält, die Feuerstelle ist kalt. Am Waldrand winkt einer | Feuer anzünden, Forsthütte, Fischsteg oder Hof |
+| Minute 4 bis 9 | Die Bretter auf dem Karren reichen für ein Haus, zwei Familien wollen es | einer das Haus geben, die andere stellt ihr Zelt daneben auf |
+| Minute 9 bis 16 | Abend am Feuer, die Familie im Zelt bittet um ein Dach | ein Versprechen |
+| Minute 16 bis 26 | Morgen. Die Säge läuft | den Burgplatz abstecken, das zweite Haus |
+| Minute 26 bis 36 | In der zweiten Nacht raschelt es am Karren | den Dieb anhalten, danach Steinbruch, Hof und Saat |
+| Minute 36 bis 46 | Ein fremder Händler hält am Feuer | ein Tausch |
+| Minute 46 bis 60 | Der hölzerne Turm der Burg steht, abends ist Fest. Der Nachbar schickt einen Boten | hinaufsehen, helfen oder nicht |
 
-**Wer etwas will, kommt selbst.** Vor jedem neuen Gewerk steht jemand aus dem Dorf am Burgtor und sagt, warum er es braucht. Ein Klick auf ihn zeigt den Wunsch und das Gebäude, der nächste setzt es. Steht das Haus, bekommt er dort die erste Stelle.
+**Wer etwas will, kommt selbst.** Nach der ersten Stunde steht vor jedem neuen Gewerk jemand aus dem Dorf am Burgtor, am Lagerplatz noch am Feuer, und sagt, warum er es braucht. Ein Klick auf ihn zeigt den Wunsch und das Gebäude, der nächste setzt es. Steht das Haus, bekommt er dort die erste Stelle.
 
-Mehr kommt in der ersten Stunde nicht. Wendelin hilft mit einem Satz und einem Fingerzeig ins Dorf. Wer sich auskennt, schickt ihn mit einem Klick weg.
+Mehr kommt in der ersten Stunde nicht. Steuer, Rotten, große Karte und Winter haben Zeit bis zur zweiten.
 
 **Nichts steht wegen eines Klicks.** Was jeder gleich machen würde, geschieht von allein: die ersten Anbauten, Holz und Suppe für ein kaltes Haus, ein Begräbnis, das Brennholz, das im Winter vom Markt bleibt. Wendelin sagt dann nur, was los ist. Der Spieler geht immer vor: Setzt er selbst, weicht der Bau, der von allein kam, und fehlt ihm Holz für einen Auftrag, wird nichts von allein begonnen.
 
 **Der Name gehört dem Spieler.** Auf der Talkarte steht ein gewürfelter Ortsname. Man tippt ihn an und schreibt seinen eigenen, oder würfelt noch einmal. Später braucht ein neuer Name eine Urkunde mit Siegel und 50 Taler, am ersten Tag kostet sie nichts.
 
-**Aus dem Lagerplatz wird die Burg.** Zwei Familien kommen mit einem Karren an, zwei von vier Kisten hat der Spieler selbst aufgeladen. Wer kein Haus hat, schläft im Zelt, der Vorrat liegt auf dem Karren, abends sitzen alle am Feuer. Bis zu fünf Familien kommen auch dann, wenn noch kein Haus leer steht. Ab dem Hofdorf darf die Burg gebaut werden: 24 Stämme, 16 Bretter, 20 Steine. Ohne sie wird aus dem Hofdorf kein Dorf. Sie steht immer am selben, geprüften Platz.
+**Aus dem Lagerplatz wird die Burg.** Zwei Familien kommen mit einem Karren an, zwei von vier Kisten hat der Spieler selbst aufgeladen. Wer kein Haus hat, schläft im Zelt, der Vorrat liegt auf dem Karren, abends sitzen alle am Feuer. Bis zu fünf Familien kommen auch dann, wenn noch kein Haus leer steht. Sobald die erste Familie ein Dach hat, darf die Burg abgesteckt werden: 8 Stämme, 6 Bretter, 14 Steine. Zuerst wächst ein Turm aus Holz, für die Mauern braucht es Stein. Ohne sie wird aus dem Hofdorf kein Dorf. Sie steht immer am selben, geprüften Platz.
 
-**Acht kurze Lehren.** Wendelin erklärt acht Dinge mit je einem kurzen Satz. Am Anfang sind es Feuer, Forsthütte, wer die Arbeit macht, das erste Haus, Feierabend, Vorrat und Einzug, am ersten Herbstmorgen einmal der Winter. Keine hält das Spiel auf, und jede lässt sich wegklicken, auch alle auf einmal.
+**Das Dorf lehrt, nicht Wendelin.** Wo etwas zu tun ist, winkt einer, und ein Zeichen glimmt. Jeder Schritt ist eine Sache. Wer schneller ist, überholt ihn, und wer etwas anderes tut, wird nicht erinnert. Erst wenn ein Schritt vier Minuten liegt, sagt Wendelin einmal, was er sieht. Was in der ersten Stunde geschieht, geschieht auch dem, der die Einleitung abschaltet. Am ersten Herbstmorgen sagt Wendelin einmal, wie viele Tage es bis zum Schnee sind.
+
+**Morgens sieht man, was gestern entschieden wurde:** ein Herz am vergebenen Haus, ein Zeichen, wo gestohlen oder getauscht wurde.
+
+**Mit Gegnern oder friedlich** steht beim Gründen klein neben den Kisten. Friedlich heißt: Die Nachbarn handeln und heiraten, schicken aber nie einen Fehdebrief.
 
 ## Drei Täler
 
@@ -343,20 +348,28 @@ Am 28. November, dem letzten Herbsttag, ist **Jahrmarkt**: Alle Händler kommen,
 - **Tuchhändlerin:** bringt Tuch und Wein, will Wolle und Salzfisch. Bemitleidet laut die Kleidung im Dorf.
 - **Kornhändler:** kauft und verkauft Korn, nimmt auch Werkzeug. Jammert über jeden Preis, auch über seinen eigenen.
 
+**Was der Markt zu entscheiden gibt.** Der Markt läuft ohne den Spieler, ab und zu kommt aber etwas, das nur er entscheiden kann. Es liegt als Daten in `regeln/src/anlass.rs`: was, wo, wie sehr es drängt, bis wann, welche Wege es gibt und was daraus wird. Nichts geht von selbst auf, und wer nichts tut, bei dem macht das Dorf das Übliche.
+
+- **Ein ganzer Posten:** Jeder dritte Händler will eine Ware am Stück loswerden, für sechs Zehntel des Wertes. Bis er weiterzieht, kann man zugreifen.
+- **Der Nachbar hat Krieg:** Einer der Nachbarn zahlt ein paar Tage lang mehr für eine Ware. Man kann ihm alles geben, was sich entbehren lässt, wie immer handeln oder nichts verkaufen. Der eine merkt sich das, der andere auch.
+- **Jemand kann die Steuer nicht zahlen:** erlassen, stunden oder eintreiben. Nach vier Tagen ohne Antwort wird die Hälfte erlassen, der Rest hat Zeit.
+
+Die Nachbarn sind eine Liste von Handelspartnern. Neue Herrschaften kommen dort dazu, und was ein erobertes Dorf an Abgaben schuldet, kommt mit dem nächsten Händlerwagen in die Truhe.
+
 **Für eine große Bestellung kommt einer extra.** Braucht das Dorf zehn Lasten von etwas, das in den nächsten Tagen niemand bringt, macht sich am nächsten Tag ein Händler dafür auf den Weg.
 
 **Handel geht durch Hände.** Gekauftes liegt beim Händler, bis jemand aus dem Dorf es holt, Verkauftes trägt jemand zu ihm hin. Das geht vor allem anderen: zuerst die Fuhre, die am meisten bringt, mit Karren und Ochse, wenn es welche gibt. Für weniger als den halben Wert trägt niemand etwas hin. Mit einer **Gästekammer** bleiben die Händler über Nacht und handeln am nächsten Vormittag weiter.
 
 Solange es keinen Marktplatz gibt, kommt etwa alle vier Tage ein **Krämer** mit festen Preisen ans Burgtor. Ist der Nachmittag davor still, schreibt jemand einen Zettel und fragt, was er mitbringen soll.
 
-**Zwei Wege:** Das eine Dorf baut Korn, fischt und backt für sich. Das andere lebt vom Verkauf: Bretter, Bier, Werkzeug und Salzfisch gegen Korn, Eisen und Salz. Es braucht weniger Felder Es braucht weniger Felder und mehr Werkstätten, Karren und Öfen, denn sein Brot steht auf dem Wagen eines anderen.
+**Zwei Wege:** Das eine Dorf baut Korn, fischt und backt für sich. Das andere lebt vom Verkauf: Bretter, Bier, Werkzeug und Salzfisch gegen Korn, Eisen und Salz. Es braucht weniger Felder und mehr Werkstätten, Karren und Öfen, denn sein Brot steht auf dem Wagen eines anderen.
 
 ## Zufriedenheit
 
 1. **Grundbedarf** sind Essen, Wärme und Dach. **Wünsche** machen froh, ihr Fehlen vertreibt niemanden.
 2. Ein Haushalt ist froh, geht so oder unzufrieden. Ein Klick zeigt höchstens drei Gründe als Symbole.
 3. Neue Wünsche kündigen sich einen Markt vorher an: ab 40 Leuten zweierlei Essen und Bier, ab 60 Tuch, ab 100 Wachschutz und ein Fest mit Wein.
-4. **Bitten haben eine Zahl.** Am Zettel stehen Menge, Frist und Lohn. Wer sein Wort hält, bekommt die Taler ans Tor gelegt, wer es bricht, hört das Geschrei vor der Burg und behält eine Weile schlechtere Laune im Haus. Antworten auf Geschichten zeigen am Knopf, was sie kosten oder bringen.
+4. **Wünsche brauchen kein Versprechen.** Fehlt einem Haus etwas, zeigen es die Tafel des Menschen und die der Burg mit Menge und Lohn. Ist es da, liegen die Taler am Tor, dauert es zu lange, nimmt es niemand übel. Nur wer ein Fest möchte, fragt vorher. **Zu entscheiden gibt es etwas anderes:** Streit, Liebe, Schulden, Fremde und Funde, etwa alle zwei Minuten eine Frage und in drei Stunden keine zweimal. Jede hat mindestens zwei gute Antworten, am Knopf steht, was sie kostet und bringt, und es bleibt etwas zurück: Dank, Groll, Freundschaft zwischen zwei Häusern und der Ruf des Burgherrn. Wer nicht antwortet, kränkt niemanden, die Leute regeln es selbst (docs/schnittstelle-regisseur.md). Was nur zum Lachen ist, geschieht im Dorf, ohne Zettel und ohne Klick.
 5. **Zuzug** kommt, wenn ein Haus leer steht: jeden Morgen höchstens eine Familie, bis zum Rang Dorf auch eine am Nachmittag, etwa alle vier Tage mit einem Händlerwagen mehr, je froher die Haushalte sind. Hohe Steuern sprechen sich herum und halten sie fern. Davor steht genau eines von vier Dingen, und das leere Haus, das Blatt „Leute“ und die Kopfleiste zeigen es mit Gesicht oder Balken: Jemand schläft noch in der Halle, eine Familie war zwei Abende hintereinander ohne Essen, die Kammer ist zu leer (1,5 Lasten je Familie, vor und im Winter 4), oder die Stimmung ist im Schnitt schlecht. Ein einzelnes verpasstes Abendessen schreckt keinen ab.
 6. **Hunger und Kälte töten.** Es geht in Stufen, die man sieht: Nach einem Tag ohne Essen oder Wärme arbeitet jemand langsamer, nach zwei Tagen liegt er krank im Bett, nach fünf Tagen stirbt er. Wer gehen kann, geht vorher: Am dritten Tag steht ein Koffer vor der Tür, am vierten hilft es noch, danach zieht die Familie weg, auch krank. Hunger gibt es nur, wenn wirklich nichts mehr da ist: Wer ein leeres Regal hat, isst aus dem nächsten Lager. Ein Dorf kann untergehen.
 7. **Bis zuletzt gibt es einen Weg:** Wer noch arbeiten kann, holt zuerst Essen und Holz. Die Burg teilt mit dem Bedürftigsten. Der Kornhändler leiht einmal je Winter Kohl, 3 je Familie und mindestens 10, und will am Jahrmarkt ein Fünftel mehr zurück.

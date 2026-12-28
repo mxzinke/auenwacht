@@ -9,6 +9,7 @@ mod hirn;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
+mod tritte;
 pub mod wesen;
 pub mod ziele;
 pub mod zug;
@@ -217,5 +218,6 @@ impl Welt {
             self.dorf_waechst(nr, false);
         }
         self.grosse_ziele_pruefen();
+        self.nachbarn_fragen();
     }
 }

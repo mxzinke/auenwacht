@@ -61,7 +61,8 @@ float relief(sampler2D bild,vec2 uv,float hier,float weit,float stufe){
     return hier-textureLod(bild,uv+s*weit,stufe).a;
 }
 // The ground map keeps which part of a furrow lies at each of its points. Two neighbours in the same bed tell its direction.
-float furche(vec2 q,vec2 du,vec2 dv){
+// Tells how high it is there, and how far its side is turned to the sun.
+vec2 furche(vec2 q,vec2 du,vec2 dv){
     ivec2 i=ivec2(floor(q));
     vec2 d=q-vec2(i)-.5;
     vec4 m=texelFetch(grund,i,0);
@@ -73,8 +74,10 @@ float furche(vec2 q,vec2 du,vec2 dv){
     r*=step(.99,vec2(x.g,y.g));
     float phase=m.a+dot(r,abs(d));
     // Furrows a point of the screen covers.
-    float breit=max(length(du),length(dv))*1.54;
-    return m.g>.99 ? .5+.5*cos(phase*6.2832)*(1.-smoothstep(.30,.75,breit)) : .5;
+    float breit=max(length(du),length(dv))*1.7;
+    if (m.g<.99) return vec2(.5,0.);
+    vec2 welle=vec2(cos(phase*6.2832),-sin(phase*6.2832)*dot(r,-sonnenlicht.xz)*inversesqrt(max(dot(r,r)*dot(sonnenlicht.xz,sonnenlicht.xz),1e-8)));
+    return vec2(.5,0.)+vec2(.5,1.)*welle*(1.-smoothstep(.30,.75,breit));
 }
 #include "res://natur/luftlicht.gdshaderinc"
 #include "res://natur/spiegel.gdshaderinc"
@@ -112,13 +115,14 @@ void fragment(){
     gruen*=mix(vec3(.60,.70,.74),vec3(1.34,1.26,1.02),tiefe);
     // Carpets of flowers. Single blossoms melt into one flat colour from above, so there they stand in clumps
     // and strips with green between, in the colour of the field.
-    float bluehen=g.b*(1.-smoothstep(.62,.74,jahresgang))*smoothstep(.02,.10,jahresgang);
-    if (bluehen>.02) {
+    if (g.b>.02 && jahresgang>.02 && jahresgang<.62) {
         float fern=smoothstep(28.,75.,-VERTEX.z);
         float art=texture(feld,UV*.011+.2).g;
+        float bluehen=g.b*blueht(art>.57 ? 11 : art<.41 ? 12 : 10,.5);
         vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.50,.030,.022) : vec3(.70,.69,.56);
-        float dicht=smoothstep(.45,.95,bluehen+rand*.22);
-        float punkt=textureGrad(streu,UV*.139,du*.139,dv*.139).r*(1.-.75*fern);
+        float dicht=smoothstep(.45,.95,bluehen+rand*.22)*min(bluehen*8.,1.);
+        // As big as those on their stems.
+        float punkt=textureGrad(streu,UV*.31,du*.31,dv*.31).r*(1.-.75*fern)*mix(smoothstep(.44,.62,korn.g+.3*(fleck.r-.5)),1.,fern);
         float buschig=textureGrad(streu,quer*1.15,du*.061,dv*.061).r*smoothstep(.36,.62,.6*gross.g/HALME.g+.4*fleck.g);
         gruen=mix(gruen,bluete,dicht*max(punkt*(art<.41 ? .42 : .62),fern*smoothstep(.08,.62,buschig)*.58));
     }
@@ -127,6 +131,7 @@ void fragment(){
     float fest=0.;
     float nassstein=0.;
     float belegt=0.;
+    float furchenhang=0.;
     // Of the paving: metres inside of it, and how high the stone stands at this point.
     float innen=-9.;
     float steinhoch=0.;
@@ -279,9 +284,13 @@ void fragment(){
         if (hof.g>.01) {
             // Dark crumbly soil in clear furrows.
             // Clods break the edge of each furrow, every one with a side to the sun.
-            float scholle=schotter.a-.5;
-            float damm=clamp(furche(UV*4.+aufschlag,du,dv)+.24*scholle+.20*rand,0.,1.);
-            vec3 acker=vec3(.120,.078,.048)*(.50+.86*damm)*(.62+.76*korn.a)*(.86+.3*fleck.g)*(1.+.12*scholle+.62*steinchen);
+            // The pebbles only just: too much of them and the field gets scales.
+            vec4 krume=textureGrad(erde,UV*.47,du*.47,dv*.47);
+            float scholle=.7*(krume.a-.5)+.3*(schotter.a-.5);
+            vec2 rille=furche(UV*4.+aufschlag,du,dv);
+            float damm=clamp(rille.x+.24*scholle+.20*rand,0.,1.);
+            furchenhang=rille.y*hof.g*streif;
+            vec3 acker=vec3(.120,.078,.048)*(.62+.62*damm)*(1.+.42*furchenhang)*(.62+.76*korn.a)*(.86+.3*fleck.g)*(1.+.12*scholle+.62*steinchen)*(.30+1.55*krume.g);
             c=mix(c,acker,smoothstep(.30,.62,hof.r+rand*.12)*hof.g*(1.-belegt));
         }
     }
@@ -398,7 +407,7 @@ void fragment(){
             float wehe=texture(feld,lang).g-texture(feld,lang+schritt*vec2(.021,.058)*.9).g;
             vec2 kurz=zug*vec2(.17,.062);
             float riffel=(texture(feld,kurz).g-texture(feld,kurz+schritt*vec2(.17,.062)*.28).g)*smoothstep(.35,.65,fleck.b+.15);
-            float hell=clamp(wehe*3.4+riffel*1.5,-.5,.5)*(1.-.7*gang);
+            float hell=clamp(wehe*3.4+riffel*1.5+.5*furchenhang,-.5,.5)*(1.-.7*gang);
             flocke*=mix(vec3(1.),hell>0. ? vec3(1.30,1.24,1.12) : vec3(.40,.52,.74),abs(hell));
             // Dry stalks stand out of it.
             float stoppel=smoothstep(.60,.86,halme.a+(fleck.r-.5)*.7)*(1.-gang);

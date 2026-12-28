@@ -144,6 +144,9 @@ impl Werk {
         t.add_child(&z);
         let mut z = self.zeile(12);
         z.add_child(&self.knopf(bild("knopf", "suche"), 56., false, "Zu ihrer Burg", Wunsch::Schwenk(h.platz.ort)));
+        if let Some(k) = self.raubknopf(welt, id) {
+            z.add_child(&k);
+        }
         t.add_child(&z);
         Some(t)
     }

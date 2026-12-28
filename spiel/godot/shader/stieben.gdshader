@@ -19,7 +19,7 @@ void vertex(){
     vec3 licht=mix(vec3(.12,.22,.46),vec3(1.),tageslicht);
     vec3 trueb=mix(vec3(.15,.19,.28),vec3(1.),tageslicht);
     faengt=vec3(0.);
-    if(art<4 || art==9){
+    if(art<4 || art==9 || art==10){
         // Road dust, flour, breath and snow dust.
         r*=.6+2.2*t;
         float gegen=max(dot(sonnenlicht,-INV_VIEW_MATRIX[2].xyz),0.);
@@ -30,6 +30,12 @@ void vertex(){
             // Breath has no colour of its own: grey in the dark, and warm before a lantern.
             faengt=vec3(.62,.60,.58);
             ton.rgb=c*trueb+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen);
+        }
+        if(art==10){
+            // Steam off hot water: tall wisps that never close into a ball.
+            d.y*=1.7;
+            faengt=vec3(.62,.60,.58);
+            ton=vec4(vec3(.86,.90,.94)*trueb+vec3(1.48,.78,.26)*gold*(.18+gegen*gegen),a*smoothstep(0.,.35,t)*.15);
         }
         if(art==9){
             // Kicked up in a fight: a low burst that hides the foot for a moment.
@@ -55,6 +61,9 @@ void vertex(){
     } else if(art==8){
         ton=vec4(licht*vec3(1.35,.86,.27),a);
         d.x*=1.77;
+    } else if(art==11){
+        ton=vec4(trueb*vec3(1.25,1.17,1.02),a*.5);
+        d.y*=3.;
     } else {
         d.y*=art==6 ? 4.1 : 1.8;
         ton=vec4(licht*vec3(.62,1.12,1.42),a*.82);
@@ -68,7 +77,7 @@ void light(){
 void fragment(){
     vec2 d=abs(UV-.5);
     float f=1.-smoothstep(.14,.49,length(d));
-    if(art<4 || art==9){
+    if(art<4 || art==9 || art==10){
         // No two puffs alike, and each one comes apart as it drifts.
         float w=los.x*6.283;
         vec2 u=mat2(vec2(cos(w),sin(w)),vec2(-sin(w),cos(w)))*(UV-.5);
@@ -82,6 +91,7 @@ void fragment(){
             huelle*=smoothstep(.5,.38,max(d.x,d.y));
             fein=mix(fein,fetzen,.5);
         }
+        if(art==10) huelle*=.72+.56*(texture(rausch,u*1.7+los.yx*2.-vec2(0.,los.z*.2)).r-.5)*2.;
         f=smoothstep(.08+.42*los.z,(art==9 ? .86 : .62)+.42*los.z,huelle*(.4+1.1*(grob*.4+fein*.6)));
     }
     if(art==7){

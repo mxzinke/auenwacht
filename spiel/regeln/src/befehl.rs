@@ -47,13 +47,12 @@ pub enum Befehl {
     },
     Versprich(u32),
     Ablehnen(u32),
-    Kerbe(Ware, Option<u16>),
     /// Per cent of everything earned and traded, thalers the chest keeps back, and a good that is not for sale.
     Steuersatz(u8),
     Ruecklage(i32),
     Sperre(Ware, bool),
-    /// May this go to a dealer below its value?
-    Billig(Ware, bool),
+    /// Which way to go on one of `Welt::anlaesse`.
+    Anlass(u32, u8),
     /// Players, guests and dancing for thalers.
     Kirchweih,
     /// The travelling master, for the biggest site.
@@ -64,13 +63,6 @@ pub enum Befehl {
     Fehde(crate::fehde::Antwort),
     /// The answer to the master of the church, and his thalers.
     Kirche(crate::kirche::Wahl),
-    Kaufe {
-        haendler: u32,
-        ware: Ware,
-        menge: u16,
-    },
-    /// So many loads shall the next dealer leave here; 0 takes the order back.
-    Bestelle(Ware, u16),
     /// A whole wagon of it from the neighbours, paid at once.
     Fuhre(Ware),
     /// What the place is called from now on. After the first day a new sign costs thalers, see `umtaufen_preis`.
@@ -104,6 +96,11 @@ pub enum Befehl {
     Schlichten(crate::nacht::Urteil),
     /// What the player says to the one with a story.
     Entscheide(u8),
+    /// The way out of this question, see gelegenheit.rs.
+    Urteil {
+        frage: u32,
+        weg: u8,
+    },
     /// Stop, thief!
     Haltet(u32),
     /// Brings a site to the front of the row.
@@ -112,7 +109,11 @@ pub enum Befehl {
     Hilf(u32),
     /// Lights the fire of the camp.
     Anzuenden,
-    /// One lesson of the steward is over, or all of them.
+    /// No feuds in this valley, said when the first letter hangs there.
+    Frieden,
+    /// The one house goes to this family, see stunde.rs.
+    Vergib(u32),
+    /// One lesson is over, or all of them.
     Lehre {
         alle: bool,
     },
@@ -207,6 +208,11 @@ impl Welt {
                     return Err(Nein::Gesperrt);
                 }
             }
+            Befehl::Vergib(h) => {
+                if !self.vergib(h) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
             Befehl::Lehre { alle } => {
                 if !self.lehre_weiter(alle) {
                     return Err(Nein::Gesperrt);
@@ -266,20 +272,10 @@ impl Welt {
                     self.kerben[w as usize] = None;
                 }
             }
-            Befehl::Kerbe(w, n) => {
-                self.kerben[w as usize] = n;
-                self.steuer.gesperrt[w as usize] = n.is_none();
-            }
-            Befehl::Billig(w, ja) => self.billig[w as usize] = ja,
-            Befehl::Kaufe { haendler, ware, menge } => {
-                return self.kaufe(haendler, ware, menge);
-            }
-            Befehl::Bestelle(w, n) => {
-                if n > 0 && self.bringt_wann(w).is_none() {
-                    return Err(Nein::Ausverkauft);
+            Befehl::Anlass(id, k) => {
+                if !self.anlass_antwort(id, k) {
+                    return Err(Nein::Gesperrt);
                 }
-                self.steuer.zusatz[w as usize] = n;
-                self.bestellt[w as usize] = n;
             }
             Befehl::Fuhre(w) => return self.fuhre_bestellen(w),
             Befehl::Name(n) => {
@@ -357,6 +353,11 @@ impl Welt {
                     return Err(if a == crate::fehde::Antwort::Suehne { Nein::Taler } else { Nein::Gesperrt });
                 }
             }
+            Befehl::Frieden => {
+                if !self.in_frieden() {
+                    return Err(Nein::Gesperrt);
+                }
+            }
             Befehl::Kirchweih => {
                 let teuer = self.vorhaben_preis(crate::vorhaben::Vorhaben::Kirchweih) > self.taler;
                 if !self.kirchweih() {
@@ -398,6 +399,11 @@ impl Welt {
             }
             Befehl::Entscheide(k) => {
                 if !self.entscheide(k) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Urteil { frage, weg } => {
+                if !self.richte(frage, weg) {
                     return Err(Nein::Gesperrt);
                 }
             }

@@ -20,6 +20,8 @@ HELFEN = {
     "wache_stehen_tag": (5.28, 0, "spiess", "rechts"),
     "gehen_laterne": (1.14, 1.12),
     "gehen_stab": (1.14, 1.12, "pilgerstab", "rechts"),
+    # Up and down the field, a throw with every other step.
+    "gehen_saat": (1.62, 0.78, "saattuch", "links", [0.79]),
     "leuchten": (5.46, 0),
     "bahre_heben": (1.4, 0),
     "umbetten_l": (3.6, 0),
@@ -27,7 +29,7 @@ HELFEN = {
 }
 HELFEN_EINMAL = {"umarmen_paar", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "bahre_heben", "umbetten_l", "umbetten_r"}
 # One arm or both swing as in walking and hang as in standing.
-FREI = {"gehen_eimer", "gehen_laterne", "gehen_stab", "wachgang_tag", "ramme_tragen", "ramme_tragen_2"}
+FREI = {"gehen_eimer", "gehen_laterne", "gehen_stab", "gehen_saat", "wachgang_tag", "ramme_tragen", "ramme_tragen_2"}
 HAENGT = {"wache_stehen_tag"}
 EIMER = {"gehen_eimer", "gehen_eimer2", "eimer_ab", "eimer_auf", "giessen", "lachen_eimer", "schoepfen", "kurbeln"}
 # They stand beside the feet meanwhile.
@@ -153,6 +155,10 @@ def helfen(f, name, t, u, m, hand):
         oben[1] = fuss[1] + sqrt((1.12 / m) ** 2 - d[0] ** 2 - d[2] ** 2)
         d = (oben - fuss) * m / 1.12
         hand(-1, *oben, rx(atan2(d[2], d[1])) @ rz(-asin(d[0])))
+    elif name == "gehen_saat":
+        aus = kurve(u, (0, 0), (0.19, 0.084), (0.323, 0), (0.50, 0.77), (0.614, 1), (0.93, 0), (1, 0))
+        hand(1, 0.206, 1.051 + 0.008 * cos(2 * a), 0.282, E)
+        hand(-1, 0.014 - 0.467 * aus, 1.067 + 0.124 * aus, 0.31 + 0.247 * sin(pi * aus))
     elif name == "gehen_laterne":
         hand(1, 0.29 + 0.02 * sin(a), 1.3 + 0.02 * cos(2 * a), 0.38 + 0.03 * cos(a), E)
     elif name == "leuchten":

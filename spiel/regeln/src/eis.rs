@@ -64,7 +64,7 @@ impl Land {
     /// It starts at the bank, bays come first, the middle last. Where a brook runs in, or a spring rises, it stays open.
     pub(crate) fn eis_neu(&mut self) {
         let n = self.n();
-        let see: Vec<bool> = (0..self.felder()).map(|i| self.y(self.ort(i)) < 0.).collect();
+        let see = crate::raster::verteilt(self.felder(), |i| self.y(self.ort(i)) < 0.);
         let mut weit: Vec<f32> = see.iter().map(|&s| if s { 99. } else { 0. }).collect();
         let mut zieh = |i: usize, vor: [(isize, f32); 4]| {
             if (1..n - 1).contains(&(i % n)) && (1..n - 1).contains(&(i / n)) {

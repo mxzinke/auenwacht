@@ -26,6 +26,15 @@ impl Spiel {
             }
         }
     }
+    /// For the picture a workshop wants for nothing.
+    fn versorge(&mut self, haus: u32) {
+        let Some(b) = self.welt.bauten.iter_mut().find(|b| b.id == haus) else { return };
+        b.betrieb = regeln::bauen::Betrieb::Immer;
+        let (ein, aus) = b.rezept().map_or((&[][..], &[][..]), |r| (r.1, r.2));
+        let mal = if b.art == regeln::Art::Salzerei { 1 } else { 2 };
+        ein.iter().for_each(|&(w, n)| b.lager[w] = b.lager[w].max(mal * n));
+        aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
+    }
     /// The next order of a recorded game.
     pub(crate) fn spielen(&mut self, dt: f32) {
         if self.beobachter.is_some() {
@@ -373,14 +382,7 @@ impl Spiel {
                 godot_print!("SPUR werkstatt: kein Haus {}", l[1]);
                 return;
             };
-            // For the picture it wants for nothing.
-            if let Some(b) = self.welt.bauten.iter_mut().find(|b| b.id == id) {
-                b.betrieb = regeln::bauen::Betrieb::Immer;
-                let (ein, aus) = b.rezept().map_or((&[][..], &[][..]), |r| (r.1, r.2));
-                let mal = if b.art == regeln::Art::Salzerei { 1 } else { 2 };
-                ein.iter().for_each(|&(w, n)| b.lager[w] = b.lager[w].max(mal * n));
-                aus.iter().for_each(|&(w, _)| b.lager[w] = b.lager[w].min(if mal == 1 { 0 } else { 4 }));
-            }
+            self.versorge(id);
             // Where nobody stands at a bench there is nothing to wait for.
             let geduld = if self.welt.bau(id).is_some_and(|b| matches!(b.art.weise(), regeln::bauen::Weise::Keine | regeln::bauen::Weise::Fuhre | regeln::bauen::Weise::Herberge))
                 || self.welt.stunde() < 17. && self.welt.bau(id).is_some_and(|b| b.art == regeln::Art::Taverne)
@@ -425,6 +427,7 @@ impl Spiel {
                                 | Setzen
                                 | Saeen
                                 | Sicheln
+                                | Binden
                                 | Fegen
                                 | Stehen
                         )
@@ -465,6 +468,9 @@ impl Spiel {
         // bis WER POSTURE|hand [SECONDS]: time runs unseen until somebody does this. WER can be jemand, or paar for two side by side.
         if l[0] == "bis" {
             let mut n = 0;
+            // bis @HOUSE POSTURE: whoever works there, and has all he needs for it.
+            let haus = l[1].strip_prefix('@').and_then(|h| h.parse::<u32>().ok());
+            haus.into_iter().for_each(|h| self.versorge(h));
             let v = self.welt.vorfall.as_ref();
             let (erster, zweiter) = (v.map(|v| v.mensch), v.and_then(|v| v.zweiter));
             while (n as f32) * SCHRITT < if z(3) > 0. { z(3) } else { 400. } {
@@ -486,7 +492,9 @@ impl Spiel {
                     break;
                 }
                 let zu_zweit = |m: &regeln::leute::Mensch| self.welt.leute.iter().any(|n| n.id != m.id && n.haltung == m.haltung && abstand(n.ort, m.ort) < 1.07);
-                if let Some(m) = self.welt.leute.iter().find(|m| (Some(m.id) == id || l[1] == "jemand" || l[1] == "paar" && zu_zweit(m)) && tut(m)) {
+                if let Some(m) =
+                    self.welt.leute.iter().find(|m| (Some(m.id) == id || haus.is_some() && m.arbeit == haus || l[1] == "jemand" || l[1] == "paar" && zu_zweit(m)) && tut(m))
+                {
                     self.nah = Some(m.id);
                     break;
                 }
@@ -568,6 +576,7 @@ impl Spiel {
                     "fund" => S::Fund,
                     "wette" => S::Wette,
                     "nachbar" => S::Nachbar,
+                    "tausch" => S::Tausch,
                     "hochzeit" => S::Hochzeit,
                     "nickerchen" => S::Nickerchen,
                     "schlafwandler" => S::Schlafwandler,

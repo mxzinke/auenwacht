@@ -84,7 +84,7 @@ impl Mauern {
         p.map(|v| (v / Self::FELD).floor() as i32)
     }
     pub(super) fn merke(&mut self, welt: &Welt) {
-        let haeuser: Vec<_> = (welt.bauten.iter().enumerate().filter(|(_, b)| steht(b)))
+        let haeuser: Vec<_> = (mit_vieh(welt).enumerate().filter(|(_, b)| steht(b)))
             .map(|(i, b)| {
                 // Out to the corner, and as wide as the widest beast.
                 let r = b.mass()[0].hypot(b.mass()[1]) / 2. + 1.5;
@@ -111,7 +111,8 @@ impl Mauern {
     fn um<'a>(&self, welt: &'a Welt, p: Ort) -> impl Iterator<Item = &'a regeln::Bau> {
         let [x, z] = [0, 1].map(|k| Self::feld(p)[k] - self.ab[k]);
         let drin = (0..self.reihe).contains(&x) && z >= 0;
-        self.felder.get(if drin { (z * self.reihe + x) as usize } else { usize::MAX }).into_iter().flatten().filter_map(|&i| welt.bauten.get(i))
+        let da = move |i: usize| welt.bauten.get(i).or_else(|| mit_vieh(welt).nth(i));
+        self.felder.get(if drin { (z * self.reihe + x) as usize } else { usize::MAX }).into_iter().flatten().filter_map(move |&i| da(i))
     }
 }
 /// May a beast step from where it is to there? Out of a spot that is shut on the map of ways it may, but not into a wall.
@@ -134,11 +135,11 @@ fn in_der_wand(b: &regeln::Bau, p: Ort) -> bool {
 }
 /// The map of ways has fields of a metre: one may be open though a wall runs through its edge.
 pub(super) fn im_mauerwerk(welt: &Welt, p: Ort) -> bool {
-    welt.bauten.iter().any(|b| steht(b) && in_der_wand(b, p))
+    mit_vieh(welt).any(|b| steht(b) && in_der_wand(b, p))
 }
 /// Along the walls stand barrows, crates and butts: too narrow for a sow.
 pub(super) fn am_kram(welt: &Welt, p: Ort) -> bool {
-    welt.bauten.iter().any(|b| !b.art.reihe() && b.drin(p, 1.7))
+    mit_vieh(welt).any(|b| !b.art.reihe() && b.drin(p, 1.7))
 }
 /// The nearest person who does something an animal is curious about.
 pub(super) fn reiz(welt: &Welt, ort: Ort, weit: f32, was: impl Fn(&Mensch) -> bool) -> Option<Ort> {

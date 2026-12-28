@@ -11,6 +11,7 @@ from geraete import X, Y
 
 TEILE = {
     "saeen": ("saat", "saat"),
+    "gehen_saat": ("saat", "saat"),
     "sicheln": ("garbe",),
     "jaeten": ("kraut",),
     "setzen": ("setzling",),

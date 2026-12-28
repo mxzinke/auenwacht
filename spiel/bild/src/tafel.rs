@@ -39,6 +39,7 @@ mod leiste;
 mod markt;
 mod mensch;
 mod nachbartafel;
+mod raubtafel;
 mod rottenleiste;
 mod schweben;
 mod seite;
@@ -48,7 +49,14 @@ mod werk;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
 pub use self::titel::{aufbruch, taufname};
-pub use self::{bilder::*, karte::*, rottenleiste::*, schweben::*, werk::*};
+pub use self::{
+    bilder::*,
+    karte::*,
+    raubtafel::{Raubentwurf, Raubwunsch},
+    rottenleiste::*,
+    schweben::*,
+    werk::*,
+};
 use self::{burg::*, land::*, leiste::*, mensch::*};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -100,8 +108,6 @@ pub enum Blatt {
     Karte,
     Markt,
     Leute,
-    /// What comes and goes in a day.
-    Beutel,
     Menue,
     Laden,
     Namen,
@@ -138,6 +144,7 @@ pub enum Wunsch {
     Tu(Befehl),
     Modus(Modus),
     Rotte(Rottenwunsch),
+    Raub(Raubwunsch),
     BauHier(Art, Ort),
     /// The ring the steward has drawn.
     RingVorschlag,
@@ -194,6 +201,8 @@ pub enum Wunsch {
     Wo(Ware),
     /// Back to the castle.
     Burg,
+    /// Up the first tower, from here and out to there.
+    Ausblick(Ort, Ort),
     /// Flies over a known village and counts the pictures.
     /// The short one with everything in it, or the long run.
     Messen(bool),
@@ -209,8 +218,6 @@ pub enum Wunsch {
     Nachlese,
     /// Only what the people were up to, or only what became of the village.
     Nachlesen(bool),
-    /// The market with this order laid out ready, for a second click.
-    Vorschlag(Ware, u16),
     Gruppe(Option<usize>),
     Gelesen,
     /// Asks the steward what to do next.
@@ -500,6 +507,11 @@ pub struct Tafel {
     /// A lord wants something of us, and the days are running.
     fehde: Ecke,
     zug: Ecke,
+    /// Raids on their way, and the bars that run out with a question.
+    zuege: Ecke,
+    zuguhren: Vec<(u32, Gd<ProgressBar>)>,
+    /// The raid one is planning beside the house it is meant for.
+    pub raub: Option<Raubentwurf>,
     /// Our troops, while one leads them, and the frame that catches several.
     trupp: Ecke,
     zieht: Option<Gd<Panel>>,
@@ -653,6 +665,7 @@ impl Tafel {
         let vogt = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 146.);
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let fehde = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
+        let zuege = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
         let trupp = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let rueck = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
@@ -683,6 +696,9 @@ impl Tafel {
             widerruf,
             fehde,
             zug,
+            zuege,
+            zuguhren: vec![],
+            raub: None,
             trupp,
             zieht: None,
             karte,
@@ -753,6 +769,7 @@ impl Tafel {
             &mut self.fehde,
             &mut self.widerruf,
             &mut self.zug,
+            &mut self.zuege,
             &mut self.trupp,
             &mut self.karte,
         ] {
@@ -808,12 +825,18 @@ impl Tafel {
             e.knoten.set_offset(Side::TOP, y);
             e.knoten.set_offset(Side::BOTTOM, y);
         }
+        // The raids hang below the feud, and the panel at the side leaves them room while there is any.
+        let hoch = |e: &Ecke| if e.knoten.get_child_count() > 0 && e.knoten.is_visible() { e.knoten.get_combined_minimum_size().y + LUFT } else { 0. };
+        let (z, karten) = (y + hoch(&self.fehde), hoch(&self.zuege));
+        self.zuege.knoten.set_offset(Side::TOP, z);
+        self.zuege.knoten.set_offset(Side::BOTTOM, z);
         // Larger letters make the plate above taller too.
         if let Some(r) = &mut self.rolle {
             // From the bar at the bottom up to the plate of the village, whatever hangs around the list.
             let schild = self.rang.knoten.get_position().y + self.rang.knoten.get_combined_minimum_size().y + LUFT;
             let rest = self.seite.knoten.get_combined_minimum_size().y - r.0.get_combined_minimum_size().y;
-            strecke(r, bild.y - 112. - reihe - schild - rest, false);
+            let frei = bild.y - 112. - reihe - schild - rest;
+            strecke(r, (frei - karten).max(frei.min(220.)), false);
         }
         // The sheets that lie ready too, so that they fit the moment they are asked for.
         let frei = blattraum(bild, y);
@@ -908,6 +931,7 @@ impl Tafel {
             &mut self.seite,
             &mut self.vogt,
             &mut self.fehde,
+            &mut self.zuege,
             &mut self.widerruf,
             &mut self.karte,
         ] {
@@ -947,6 +971,7 @@ impl Tafel {
                     self.widerruf(welt);
                     self.rueckweg(welt, s);
                     self.fehde(welt, s.blatt.is_some());
+                    self.zuege(welt);
                 }
                 6 => self.vorrat(welt, s),
                 7 => self.uhr(welt, s),
@@ -983,7 +1008,6 @@ impl Tafel {
             match s.blatt {
                 Some(Blatt::Karte) => (landstempel(welt), kartenstand(), if karte::weit(&welt.land) { 0 } else { welt.stunde() as i32 }).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
-                Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
                 Some(Blatt::Menue | Blatt::Einstellungen) => (
                     (s.blut, s.wischt_nah, s.akku, s.strom),
@@ -997,7 +1021,7 @@ impl Tafel {
                     crate::ablage().stempel(),
                 )
                     .hash(h),
-                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat), titel::kisten().map(|k| k as u8)).hash(h),
+                Some(Blatt::Tal) => (s.saat, taeler_malen(s.saat), titel::kisten().map(|k| k as u8), titel::aufbruch(0).friedlich).hash(h),
                 // Written once when it is opened, for the new name and the thalers go while the seal still dries on it.
                 Some(Blatt::Urkunde) => {}
                 Some(Blatt::Hausbuch) => (s.buch, buchhoehe as i32, welt.tag(), welt.rang, welt.offen).hash(h),
@@ -1022,7 +1046,6 @@ impl Tafel {
                     k.upcast()
                 }
                 Blatt::Regal | Blatt::Leute | Blatt::Markt => return None,
-                Blatt::Beutel => w.beutel(welt).upcast(),
                 Blatt::Jahr => w.jahresblatt(welt, s.jahr)?.upcast(),
                 Blatt::Menue => w.menue(welt, s).upcast(),
                 Blatt::Einstellungen => w.einstellungen(s).upcast(),
@@ -1053,10 +1076,9 @@ impl Werk {
     fn blattkopf(&self, blatt: Blatt, geborgen: bool) -> (Gd<PanelContainer>, Option<Gd<Label>>) {
         let titel = match blatt {
             Blatt::Regal => "Vorräte",
-            Blatt::Markt => "Markt",
+            Blatt::Markt => "Markt und Truhe",
             Blatt::Karte => "Ländereien",
             Blatt::Leute => "Leute",
-            Blatt::Beutel => "Beutel",
             Blatt::Menue => "Pause",
             Blatt::Einstellungen => "Einstellungen",
             Blatt::Hausbuch => "Wendelins Hausbuch",
@@ -1071,7 +1093,7 @@ impl Werk {
             Blatt::Ende => "Gut aufgehoben",
             Blatt::Jahr => "Das alte Jahr",
         };
-        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal | Blatt::Beutel), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
+        self.kopfbrett(titel, matches!(blatt, Blatt::Markt | Blatt::Karte | Blatt::Regal), (blatt != Blatt::Ende).then_some(Wunsch::Blatt(None)))
     }
     /// The blue board on top of every panel: the name in the middle, at the right the purse where one pays, and the way out.
     fn kopfbrett(&self, titel: &str, beutel: bool, zu: Option<Wunsch>) -> (Gd<PanelContainer>, Option<Gd<Label>>) {

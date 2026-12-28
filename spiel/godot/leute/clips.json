@@ -7,12 +7,15 @@
     "flegel": "+Y Stiel, Riemen bei Y 1,22, zweiter Griff bei +0,24 m",
     "flegelholz": "+Y ab dem Riemen",
     "strohbausch": "Mitte, Stroh auf den Zinken",
+    "schneeschippe": "+Y Blatt bei 0,90 bis 1,25 m, +Z oben, zweiter Griff bei +0,42 m",
+    "schneeklumpen": "+Y längs auf dem Blatt der Schippe, +Z oben",
     "strohbund": "wie korb, ein Arm voll Stroh, längs X",
     "garben_lose": "Mitte am Boden, eine aufgeschnittene Garbe, Halme längs X",
     "strohlage": "Mitte am Boden, gedroschen, längs X",
     "kornhaufen": "Mitte am Boden, zusammengekehrt",
     "schiffchen": "+Y längs, Mitte, Garn darin",
-    "nadel": "+Y Spitze, Faden nach -Y",
+    "nadel": "+Y Spitze, Öhr bei -Y",
+    "faden": "+Y ein Meter von der Naht zum Öhr, wird gestaucht",
     "schusterhammer": "+Y Stiel, +Z Bahn bei Y 0,20",
     "flickzeug": "auf dem Schoß, Mitte, Stoff hängt nach +Z",
     "schmierpinsel": "+Y Borsten bei 0,17 m",
@@ -36,6 +39,7 @@
     "laute": "Am Brustbein, Korpus hinter der rechten Hüfte",
     "badertasche": "Am Becken, auf der linken Hüfte",
     "pilgerstab": "+Y oben, Griff und Fuß wie spiess",
+    "hirtenstab": "wie pilgerstab, oben ein Haken",
     "pilgertasche": "Am Becken, auf der linken Hüfte, mit Muschel und Flasche",
     "fiedel": "+Y Wirbelkasten, Griff am Hals, -Y Korpus, +Z Saiten, Steg bei Y -0,30",
     "fiedelbogen": "+Y Spitze, -X Stange, Haare bei X 0",
@@ -1756,6 +1760,58 @@
         0.8439077143845541
       ]
     },
+    "mann_gehen_saat": {
+      "dauer": 1.62,
+      "schleife": true,
+      "tempo": 0.78,
+      "treffer": [
+        0.79
+      ],
+      "geraet": "saattuch",
+      "hand": "links",
+      "knochen": "mann_hand_l",
+      "ort": [
+        0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.08152544934603521,
+        0.0855700164012428,
+        0.06454277504947659,
+        0.9908913177492932
+      ],
+      "zusatz": {
+        "geraet": "saat",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "saat",
+        "knochen": "mann_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "mann_leuchten": {
       "dauer": 5.46,
       "schleife": true,
@@ -3041,7 +3097,10 @@
       "dauer": 2.9,
       "schleife": true,
       "tempo": 0,
-      "treffer": [],
+      "treffer": [
+        0.9,
+        2.35
+      ],
       "geraet": "maischholz",
       "hand": "arme",
       "knochen": "mann_hand_r",
@@ -3177,6 +3236,43 @@
           -0.10438949927168815,
           0.02430699405114743,
           0.5725838925461924
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "mann_abschieben": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.95
+      ],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.9377519857290778,
+        -0.09386659468566773,
+        0.05174031233103326,
+        0.33035316820514243
+      ],
+      "zusatz": {
+        "knochen": "mann_hand_r",
+        "ort": [
+          -0.004692701128743045,
+          -0.07284850843010489,
+          0.08400726702769336
+        ],
+        "drehung": [
+          0.9377519857290778,
+          -0.09386659468566773,
+          0.05174031233103326,
+          0.33035316820514243
         ],
         "geraet": "teiglinge"
       }
@@ -3500,10 +3596,10 @@
         0.08400726702769336
       ],
       "drehung": [
-        -0.04264975019317106,
-        -0.07685551738685231,
-        -0.07470760982119251,
-        0.9933242176099725
+        -0.08233800903576267,
+        -0.07380653359500312,
+        -0.0777212526705918,
+        0.9908241290713656
       ],
       "zusatz": {
         "geraet": "bierstrahl",
@@ -3545,6 +3641,28 @@
       ]
     },
     "mann_brechen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.8184948525982236,
+        -0.10414121395085399,
+        0.025349656306126744,
+        0.5644273015652377
+      ]
+    },
+    "mann_brechen_halde": {
       "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
@@ -3761,6 +3879,79 @@
         ]
       }
     },
+    "mann_schippen": {
+      "dauer": 3.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.55,
+        1.62
+      ],
+      "geraet": "schneeschippe",
+      "hand": "rechts",
+      "knochen": "mann_hand_r",
+      "ort": [
+        -0.004692701128743045,
+        -0.07284850843010489,
+        0.08400726702769336
+      ],
+      "drehung": [
+        0.9491445689102046,
+        -0.0061760392740222705,
+        -0.27802512285212516,
+        -0.14760919656379262
+      ],
+      "zusatz": {
+        "geraet": "schneeklumpen",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "mann_binden": {
+      "dauer": 4.0,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "korn",
+        "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "mann_weben": {
       "dauer": 4.4,
       "schleife": true,
@@ -3815,14 +4006,29 @@
         0.08400726702769336
       ],
       "drehung": [
-        0.8404112160039591,
-        -0.10304419620995502,
-        0.029493917092183453,
-        0.5312447557357632
+        0.9377519857290778,
+        -0.09386659468566773,
+        0.05174031233103326,
+        0.33035316820514243
       ],
       "zusatz": {
         "geraet": "flickzeug",
         "knochen": "mann_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "faden",
+        "knochen": "mann_eimer_r",
         "ort": [
           0,
           0,
@@ -6466,6 +6672,58 @@
         0.825095795035701
       ]
     },
+    "frau_gehen_saat": {
+      "dauer": 1.555,
+      "schleife": true,
+      "tempo": 0.6864,
+      "treffer": [
+        0.79
+      ],
+      "geraet": "saattuch",
+      "hand": "links",
+      "knochen": "frau_hand_l",
+      "ort": [
+        0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.1171638172129081,
+        0.08194628171005917,
+        0.057309121204151284,
+        0.9880653376557664
+      ],
+      "zusatz": {
+        "geraet": "saat",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "saat",
+        "knochen": "frau_eimer_r",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "frau_leuchten": {
       "dauer": 5.46,
       "schleife": true,
@@ -7401,7 +7659,10 @@
       "dauer": 2.9,
       "schleife": true,
       "tempo": 0,
-      "treffer": [],
+      "treffer": [
+        0.9,
+        2.35
+      ],
       "geraet": "maischholz",
       "hand": "arme",
       "knochen": "frau_hand_r",
@@ -7537,6 +7798,43 @@
           -0.09651455271341793,
           0.02616236942299673,
           0.5434184504984941
+        ],
+        "geraet": "teiglinge"
+      }
+    },
+    "frau_abschieben": {
+      "dauer": 4.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.95
+      ],
+      "geraet": "schieber",
+      "hand": "arme",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.9497303586910395,
+        -0.08578372618888319,
+        0.05138755472336852,
+        0.29666937375012736
+      ],
+      "zusatz": {
+        "knochen": "frau_hand_r",
+        "ort": [
+          -0.002449476966799195,
+          -0.06312761632999475,
+          0.06315029554326533
+        ],
+        "drehung": [
+          0.9497303586910395,
+          -0.08578372618888319,
+          0.05138755472336852,
+          0.29666937375012736
         ],
         "geraet": "teiglinge"
       }
@@ -7860,10 +8158,10 @@
         0.06315029554326533
       ],
       "drehung": [
-        -0.006937116417086729,
-        -0.07416191014416887,
-        -0.06707860719383417,
-        0.9949634907656256
+        -0.046719494999599355,
+        -0.07142015968638721,
+        -0.06999063687142325,
+        0.9938902154300977
       ],
       "zusatz": {
         "geraet": "bierstrahl",
@@ -7905,6 +8203,28 @@
       ]
     },
     "frau_brechen": {
+      "dauer": 2.6,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        1.12
+      ],
+      "geraet": "spitzhacke",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.8388771884707847,
+        -0.09624810769213964,
+        0.02712619075688235,
+        0.535056571031564
+      ]
+    },
+    "frau_brechen_halde": {
       "dauer": 2.6,
       "schleife": true,
       "tempo": 0,
@@ -8121,6 +8441,79 @@
         ]
       }
     },
+    "frau_schippen": {
+      "dauer": 3.2,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [
+        0.55,
+        1.62
+      ],
+      "geraet": "schneeschippe",
+      "hand": "rechts",
+      "knochen": "frau_hand_r",
+      "ort": [
+        -0.002449476966799195,
+        -0.06312761632999475,
+        0.06315029554326533
+      ],
+      "drehung": [
+        0.9432533581626702,
+        0.013340471277724022,
+        -0.28001599600196464,
+        -0.17800611260280222
+      ],
+      "zusatz": {
+        "geraet": "schneeklumpen",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "frau_binden": {
+      "dauer": 4.0,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "zusatz": {
+        "geraet": "korn",
+        "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    },
     "frau_weben": {
       "dauer": 4.4,
       "schleife": true,
@@ -8175,14 +8568,29 @@
         0.06315029554326533
       ],
       "drehung": [
-        0.859602732223205,
-        -0.09508636116451587,
-        0.030953390440915007,
-        0.5010824426130935
+        0.9497303586910395,
+        -0.08578372618888319,
+        0.05138755472336852,
+        0.29666937375012736
       ],
       "zusatz": {
         "geraet": "flickzeug",
         "knochen": "frau_ladung",
+        "ort": [
+          0,
+          0,
+          0
+        ],
+        "drehung": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "dritter": {
+        "geraet": "faden",
+        "knochen": "frau_eimer_r",
         "ort": [
           0,
           0,

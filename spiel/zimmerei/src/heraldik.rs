@@ -269,9 +269,14 @@ pub enum Rottenzeichen {
     Kaempft,
     Flieht,
     Fertig,
+    /// When something shall happen.
+    Morgen,
+    Mittag,
+    Abend,
+    Nacht,
 }
 impl Rottenzeichen {
-    pub const ALLE: [(&'static str, Self); 12] = [
+    pub const ALLE: [(&'static str, Self); 16] = [
         ("wache", Self::Wache),
         ("spiess", Self::Spiess),
         ("bogen", Self::Bogen),
@@ -284,6 +289,10 @@ impl Rottenzeichen {
         ("kaempft", Self::Kaempft),
         ("flieht", Self::Flieht),
         ("fertig", Self::Fertig),
+        ("morgen", Self::Morgen),
+        ("mittag", Self::Mittag),
+        ("abend", Self::Abend),
+        ("nacht", Self::Nacht),
     ];
     /// A state is a round badge in the colour of its mood, a kind of troop is the thing itself.
     fn scheibe(self) -> Option<[u8; 3]> {
@@ -294,6 +303,10 @@ impl Rottenzeichen {
             Self::Stellung | Self::Haelt => BLAU,
             Self::Kaempft => [172, 40, 26],
             Self::Flieht => [92, 74, 68],
+            Self::Morgen => [112, 124, 156],
+            Self::Mittag => [58, 126, 184],
+            Self::Abend => [156, 62, 40],
+            Self::Nacht => [30, 34, 74],
         })
     }
     fn teile(self) -> Vec<Teil> {
@@ -365,6 +378,27 @@ impl Rottenzeichen {
                 Teil(Flaeche("M 2 -26 C 20 -42 46 -22 36 0 C 30 13 16 24 8 34 L 14 14 L 0 2 L 12 -10 Z"), Haupt, false),
             ],
             Self::Fertig => vec![Teil(Strich("M -30 2 L -9 25 L 32 -26", 13., 13.), Haupt, false)],
+            // The sun comes up over the hill with its rays, stands high, goes down without them.
+            Self::Morgen => vec![
+                Teil(Flaeche("M -19 10 C -19 -15 19 -15 19 10 Z"), Haupt, false),
+                Teil(Strich("M 0 -18 L 0 -36 M -18 -11 L -29 -24 M 18 -11 L 29 -24", 6., 6.), Haupt, false),
+                Teil(Strich("M -36 14 L 36 14", 6., 6.), Haupt, false),
+                Teil(Flaeche("M 0 21 L 12 36 L -12 36 Z"), Haupt, false),
+            ],
+            Self::Mittag => vec![
+                Teil(Flaeche("M 0 -17 C 22 -17 22 17 0 17 C -22 17 -22 -17 0 -17 Z"), Haupt, false),
+                Teil(Strich("M 0 -24 L 0 -39 M 0 24 L 0 39 M -24 0 L -39 0 M 24 0 L 39 0", 7., 7.), Haupt, false),
+                Teil(Strich("M -17 -17 L -28 -28 M 17 -17 L 28 -28 M -17 17 L -28 28 M 17 17 L 28 28", 7., 7.), Haupt, false),
+            ],
+            Self::Abend => vec![
+                Teil(Flaeche("M -24 10 C -24 -22 24 -22 24 10 Z"), Haupt, false),
+                Teil(Strich("M -36 14 L 36 14", 6., 6.), Haupt, false),
+                Teil(Flaeche("M -12 21 L 12 21 L 0 36 Z"), Haupt, false),
+            ],
+            Self::Nacht => vec![
+                Teil(Flaeche("M 4 -34 C -38 -32 -38 32 4 34 C 12 34 20 30 26 24 C -6 24 -12 -14 12 -33 C 9 -34 6 -34 4 -34 Z"), Haupt, false),
+                Teil(Flaeche("M 22 -18 L 27 -7 L 22 4 L 17 -7 Z"), Haupt, false),
+            ],
         }
     }
 }

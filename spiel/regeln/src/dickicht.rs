@@ -34,22 +34,31 @@ struct Klotz {
 }
 /// In cells of four metres everything that stands within REICH of them.
 #[derive(Clone, Default)]
-pub struct Dickicht {
+struct Zellen {
     anfang: Geteilt<u32>,
     klotz: Geteilt<Klotz>,
-    /// For every field: does one see a bush or a trunk from it, and does one touch anything there?
+}
+/// The bushes never move, a tree comes or goes now and then, and something is always being built: each keeps to itself.
+#[derive(Clone, Default)]
+pub struct Dickicht {
+    busch: Zellen,
+    baum: Zellen,
+    bau: Zellen,
+    /// For every field: may one see a bush or a trunk from it, and does one touch anything there?
     nahe: Geteilt<u8>,
-    /// What it was made from.
+    /// What `nahe` says about the bushes alone, and together with the trunks.
+    rund: [Geteilt<u8>; 2],
+    /// Which bushes that was.
+    alle: Geteilt<Busch>,
+    /// What it was made from: the trees, the yards, and how far the houses are.
+    baeume: u64,
+    hoefe: u64,
     stand: u64,
-    /// What bushes and trunks were sorted from: a wall that is done moves none of them.
-    natur: u64,
-    /// What `nahe` says about bushes and trunks alone.
-    rund: Geteilt<u8>,
     /// Which bushes no yard and no wall has swallowed.
-    frei: Geteilt<Busch>,
-    /// Which of them have not been trodden down, when the map was last looked over.
+    frei: Geteilt<bool>,
+    /// Which of them have not been trodden down either, when the map was last looked over.
     steht: Geteilt<bool>,
-    /// The fields each of them makes hard going.
+    /// The fields each bush makes hard going.
     felder: Geteilt<(u32, u32)>,
     /// Troughs, benches and barrels before the houses.
     pub(crate) beiwerk: Vec<(Ort, f32, Ort)>,
@@ -181,19 +190,23 @@ impl Land {
     }
     /// The bushes that stand right now.
     pub fn gebuesch(&self) -> impl Iterator<Item = &Busch> {
-        self.dickicht.frei.iter().zip(&self.dickicht.steht).filter(|b| *b.1).map(|b| b.0)
+        self.buesche.iter().zip(&self.dickicht.steht).filter(|b| *b.1).map(|b| b.0)
     }
     pub(crate) fn dickicht_pruefen(&mut self) {
-        self.dickicht.steht = self.dickicht.frei.iter().map(|b| self.waechst(b.0)).collect::<Vec<_>>().into();
-        self.zertreten = self.dickicht.steht.iter().enumerate().filter(|b| !b.1).map(|b| b.0 as u32).collect();
+        let steht = crate::raster::verteilt_ab(self.buesche.len(), 1 << 15, |i| self.dickicht.frei[i] && self.waechst(self.buesche[i].0));
+        // Counted without those that are swallowed for good.
+        self.zertreten = self.dickicht.frei.iter().zip(&steht).filter(|b| *b.0).enumerate().filter(|b| !b.1.1).map(|b| b.0 as u32).collect();
+        self.dickicht.steht = steht.into();
     }
     /// As it was when the village was saved.
     pub(crate) fn dickicht_erinnern(&mut self, zertreten: Vec<u32>) {
-        if zertreten.iter().any(|&i| i as usize >= self.dickicht.steht.len()) {
+        let frei: Vec<usize> = (0..self.dickicht.frei.len()).filter(|&i| self.dickicht.frei[i]).collect();
+        if zertreten.iter().any(|&i| i as usize >= frei.len()) {
             return;
         }
-        self.dickicht.steht.fill(true);
-        zertreten.iter().for_each(|&i| self.dickicht.steht[i as usize] = false);
+        let mut steht = self.dickicht.frei.to_vec();
+        zertreten.iter().for_each(|&i| steht[frei[i as usize]] = false);
+        self.dickicht.steht = steht.into();
         self.zertreten = zertreten;
     }
     /// Fields with a bush on them, some twice.
@@ -206,9 +219,9 @@ impl Land {
         let [i, j] = self.raster.ab_ecke(o).map(|v| ((v / 4.) as usize).min(seite - 1));
         let k = j * seite + i;
         let d = &self.dickicht;
-        let teil = if d.anfang.is_empty() { 0..0 } else { d.anfang[k] as usize..d.anfang[k + 1] as usize };
+        let teil = move |z: &'_ Zellen| if z.anfang.is_empty() { 0..0 } else { z.anfang[k] as usize..z.anfang[k + 1] as usize };
         // Far off is most of it, and that is quickly seen.
-        d.klotz[teil].iter().filter(move |k| nah(k.ort, o, k.weit + weit))
+        [&d.busch, &d.baum, &d.bau].into_iter().flat_map(move |z| &z.klotz[teil(z)]).filter(move |k| nah(k.ort, o, k.weit + weit))
     }
     fn steht(&self, k: &Klotz) -> bool {
         match k.was {
@@ -314,141 +327,156 @@ impl Welt {
             self.land.buesche_neu();
         }
         // Mostly only a stall has moved. Trees are known by their number, and a rotten stump moves all after it.
-        let baeume = self.land.baeume.iter().fold(self.adern.len() as u64, |s, b| (s ^ b.ort[0].to_bits() as u64 ^ (b.ort[1].to_bits() as u64) << 32).wrapping_mul(0x100000001b3));
         let misch = |s: u64, x: u64| (s ^ x).wrapping_mul(0x100000001b3);
+        let baeume = self.land.baeume.iter().fold(self.land.baeume.len() as u64, |s, b| misch(s, b.ort[0].to_bits() as u64 ^ (b.ort[1].to_bits() as u64) << 32));
         let grund = |s: u64, b: &crate::Bau| {
             [b.id as u64, b.art as u64, b.stufe as u64, b.dreh.to_bits() as u64, b.ort[0].to_bits() as u64, b.ort[1].to_bits() as u64, b.saat].into_iter().fold(s, misch)
         };
-        let natur = self.bauten.iter().fold(misch(baeume, self.land.buesche.len() as u64), grund);
-        let stand = self.bauten.iter().fold(natur, |s, b| misch(s, b.fertig() as u64 * 2 + (b.fortschritt > 0.07) as u64));
-        if self.land.dickicht.stand == stand && !self.land.dickicht.anfang.is_empty() {
+        let hoefe = self.bauten.iter().fold(self.adern.len() as u64, grund);
+        let stand = self.bauten.iter().fold(misch(hoefe, baeume), |s, b| misch(s, b.fertig() as u64 * 2 + (b.fortschritt > 0.07) as u64));
+        let mut d = std::mem::take(&mut self.land.dickicht);
+        let neu = d.busch.anfang.is_empty() || !d.alle.dasselbe(&self.land.buesche);
+        if d.stand == stand && !neu {
+            self.land.dickicht = d;
             return;
         }
-        let alt = std::mem::take(&mut self.land.dickicht);
-        let gleich = alt.natur == natur && !alt.anfang.is_empty();
-        let frei: Geteilt<Busch> = if gleich {
-            alt.frei
-        } else {
-            let hoefe: Vec<(Ort, f32, Ort)> = self
-                .bauten
-                .iter()
-                .flat_map(|b| {
-                    let m = match b.art {
-                        // Inside its round wall nothing grows wild.
-                        Art::Burg => [22., 22.],
-                        Art::Mauer => [b.mass()[0] + 1., 5.],
-                        // Nobody lets the approach to a gate grow over.
-                        Art::Tor => [b.mass()[0] + 2., 12.],
-                        _ => b.mass(),
-                    };
-                    let garten = b.hat_garten().then(|| (b.garten([0., 0.]), b.dreh, [4., 6.4]));
-                    // Tables, benches and the row of goods before the front: nobody sits down in a bush.
-                    let vorn = b.art.vorbau().iter().map(|&(x, z, mass)| (b.welt([x * b.reihe(), z]), b.dreh, mass)).collect::<Vec<_>>();
-                    [(b.ort, b.dreh, m)].into_iter().chain(garten).chain(vorn)
-                })
-                .collect();
-            // Thousands of bushes against hundreds of yards: first the cheap question.
-            let hoefe: Vec<_> = hoefe.into_iter().map(|h| (h, (h.2[0].hypot(h.2[1]) / 2. + 1.5).powi(2))).collect();
-            // Which yards come near each square of sixteen metres.
-            let (raster, reihen) = (self.land.raster, self.land.n() / 16);
-            let kachel = |v: f32| (v / 16.).clamp(0., reihen as f32 - 1.) as usize;
-            let mut nahbei: Vec<Vec<usize>> = vec![vec![]; reihen * reihen];
-            for (i, (h, weit)) in hoefe.iter().enumerate() {
-                let [x, z] = raster.ab_ecke(h.0).map(|v| [v - weit.sqrt(), v + weit.sqrt()].map(kachel));
-                (z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * reihen + x)).for_each(|k| nahbei[k].push(i));
+        let raster = self.land.raster;
+        if neu {
+            d.alle = self.land.buesche.clone();
+            let kloetze: Vec<Klotz> = d.alle.iter().enumerate().map(|(i, b)| Klotz { ort: b.0, weit: b.halb(), was: Was::Busch(i as u32) }).collect();
+            d.busch = Zellen::neu(raster, &kloetze);
+            let mut rund = vec![0u8; raster.felder()];
+            kloetze.iter().for_each(|k| k.male(raster, &mut rund));
+            d.rund[0] = rund.into();
+            let mut felder = vec![];
+            for (i, b) in d.alle.iter().enumerate() {
+                let r = b.halb() + 0.25;
+                let [x, z] = raster.ab_ecke(b.0).map(|v| raster.spanne(v - r, v + r));
+                felder.extend(z.flat_map(|z| x.clone().map(move |x| z * raster.n() + x)).filter(|&f| nah(raster.ort(f), b.0, r)).map(|f| (f as u32, i as u32)));
             }
-            let steht = |b: &Busch| {
-                let [x, z] = raster.ab_ecke(b.0).map(kachel);
-                nahbei[z * reihen + x].iter().map(|&i| &hoefe[i]).all(|(h, weit)| (h.0[0] - b.0[0]).powi(2) + (h.0[1] - b.0[1]).powi(2) > *weit || abstand_kasten(b.0, h).1 > 1.5)
-                    && self.adern.iter().all(|a| abstand(a.ort, b.0) > 3.5)
-            };
-            self.land.buesche.iter().copied().filter(steht).collect::<Vec<_>>().into()
-        };
-        let mut alle: Vec<Klotz> = frei.iter().enumerate().map(|(i, b)| Klotz { ort: b.0, weit: b.halb(), was: Was::Busch(i as u32) }).collect();
-        alle.extend(self.land.baeume.iter().enumerate().map(|(i, b)| Klotz { ort: b.ort, weit: 0.28, was: Was::Baum(i as u32) }));
+            d.felder = felder.into();
+        }
+        if neu || d.baeume != baeume {
+            let kloetze: Vec<Klotz> = self.land.baeume.iter().enumerate().map(|(i, b)| Klotz { ort: b.ort, weit: 0.28, was: Was::Baum(i as u32) }).collect();
+            d.baum = Zellen::neu(raster, &kloetze);
+            let mut rund = d.rund[0].to_vec();
+            kloetze.iter().for_each(|k| k.male(raster, &mut rund));
+            d.rund[1] = rund.into();
+        }
+        if neu || d.hoefe != hoefe {
+            d.frei = self.freie_buesche().into();
+        }
         let kasten = |ort: Ort, w: f32, m: Ort, was: fn(Ort, Ort) -> Was| Klotz { ort, weit: m[0].hypot(m[1]) / 2., was: was([w.sin(), w.cos()], m.map(|l| l / 2.)) };
-        let mut beiwerk = vec![];
+        let mut kloetze = vec![];
+        d.beiwerk.clear();
         for b in &self.bauten {
             for &[l, r, h, v] in if b.fertig() { b.beiwerk() } else { &[] } {
                 let k = (b.welt([(l + r) / 2., (h + v) / 2.]), b.dreh, [r - l, v - h]);
-                alle.push(kasten(k.0, k.1, k.2, Was::Hof));
-                beiwerk.push(k);
+                kloetze.push(kasten(k.0, k.1, k.2, Was::Hof));
+                d.beiwerk.push(k);
             }
             if !b.art.offen() && !b.art.wehr() && b.fortschritt > 0.07 {
-                alle.push(kasten(b.ort, b.dreh, b.mass(), Was::Haus));
+                kloetze.push(kasten(b.ort, b.dreh, b.mass(), Was::Haus));
             }
             for s in self.hof(b).into_iter().filter(|s| {
                 matches!(s.was, Zeug::Flechtzaun | Zeug::Lattenzaun | Zeug::Holzstoss | Zeug::Huehnerstall | Zeug::Hundehuette | Zeug::Fass | Zeug::Kiste | Zeug::Heuhaufen)
             }) {
-                alle.push(kasten(s.ort, s.dreh, s.was.mass(), Was::Hof));
+                kloetze.push(kasten(s.ort, s.dreh, s.was.mass(), Was::Hof));
             }
         }
-        // Count, sum up, fill.
-        let (raster, n) = (self.land.raster, self.land.n());
-        let (seite, zellen) = (n / 4, n * n / 16);
-        let felder = |o: Ort, r: f32| {
-            let [i, j] = raster.ab_ecke(o).map(|v| [v - r - REICH, v + r + REICH].map(|v| (v / 4.).clamp(0., seite as f32 - 1.) as usize));
+        d.bau = Zellen::neu(raster, &kloetze);
+        let mut nahe = d.rund[1].to_vec();
+        kloetze.iter().for_each(|k| k.male(raster, &mut nahe));
+        d.nahe = nahe.into();
+        (d.baeume, d.hoefe, d.stand) = (baeume, hoefe, stand);
+        self.land.dickicht = d;
+    }
+    /// Which bushes neither a yard nor a wall has swallowed.
+    fn freie_buesche(&self) -> Vec<bool> {
+        let hoefe: Vec<(Ort, f32, Ort)> = self
+            .bauten
+            .iter()
+            .flat_map(|b| {
+                let m = match b.art {
+                    // Inside its round wall nothing grows wild.
+                    Art::Burg => [22., 22.],
+                    Art::Mauer => [b.mass()[0] + 1., 5.],
+                    // Nobody lets the approach to a gate grow over.
+                    Art::Tor => [b.mass()[0] + 2., 12.],
+                    _ => b.mass(),
+                };
+                let garten = b.hat_garten().then(|| (b.garten([0., 0.]), b.dreh, [4., 6.4]));
+                // Tables, benches and the row of goods before the front: nobody sits down in a bush.
+                let vorn = b.art.vorbau().iter().map(|&(x, z, mass)| (b.welt([x * b.reihe(), z]), b.dreh, mass)).collect::<Vec<_>>();
+                [(b.ort, b.dreh, m)].into_iter().chain(garten).chain(vorn)
+            })
+            .collect();
+        // Thousands of bushes against hundreds of yards: first the cheap question.
+        let hoefe: Vec<_> = hoefe.into_iter().map(|h| (h, (h.2[0].hypot(h.2[1]) / 2. + 1.5).powi(2))).collect();
+        // Which yards come near each square of sixteen metres.
+        let (raster, reihen) = (self.land.raster, self.land.n() / 16);
+        let kachel = |v: f32| (v / 16.).clamp(0., reihen as f32 - 1.) as usize;
+        let mut nahbei: Vec<Vec<usize>> = vec![vec![]; reihen * reihen];
+        for (i, (h, weit)) in hoefe.iter().enumerate() {
+            let [x, z] = raster.ab_ecke(h.0).map(|v| [v - weit.sqrt(), v + weit.sqrt()].map(kachel));
+            (z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * reihen + x)).for_each(|k| nahbei[k].push(i));
+        }
+        let steht = |b: &Busch| {
+            let [x, z] = raster.ab_ecke(b.0).map(kachel);
+            nahbei[z * reihen + x].iter().map(|&i| &hoefe[i]).all(|(h, weit)| (h.0[0] - b.0[0]).powi(2) + (h.0[1] - b.0[1]).powi(2) > *weit || abstand_kasten(b.0, h).1 > 1.5)
+                && self.adern.iter().all(|a| abstand(a.ort, b.0) > 3.5)
+        };
+        self.land.buesche.iter().map(steht).collect()
+    }
+}
+impl Klotz {
+    /// Marks the fields from which it is seen or touched.
+    fn male(&self, raster: crate::Raster, nahe: &mut [u8]) {
+        let n = raster.n();
+        let rund = matches!(self.was, Was::Busch(_) | Was::Baum(_));
+        // Half the diagonal of a field, and as far as one gets in a step.
+        let (nur, r) = (LEIB + 0.45 + 0.71, self.weit + if rund { REICH } else { LEIB + 0.45 } + 0.71);
+        let [x, z] = raster.ab_ecke(self.ort).map(|v| [v - r, v + r].map(|v| v.clamp(0., n as f32 - 1.) as usize));
+        if rund {
+            // Thousands of them: without a root.
+            let (weit, eng) = (r * r, (self.weit + nur).powi(2));
+            for j in z[0]..=z[1] {
+                let o = raster.ort(j * n + x[0]);
+                let (a, b) = (o[0] - self.ort[0], (o[1] - self.ort[1]).powi(2));
+                for (i, n) in nahe[j * n + x[0]..=j * n + x[1]].iter_mut().enumerate() {
+                    let d = (a + i as f32).powi(2) + b;
+                    *n |= (d < weit) as u8 * SICHT | (d < eng) as u8 * TUCHFUEHLUNG;
+                }
+            }
+            return;
+        }
+        for f in (z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * n + x)) {
+            nahe[f] |= if self.abstand(raster.ort(f)).1 < nur { TUCHFUEHLUNG } else { 0 };
+        }
+    }
+}
+impl Zellen {
+    /// Count, sum up, fill.
+    fn neu(raster: crate::Raster, alle: &[Klotz]) -> Self {
+        let (seite, zellen) = (raster.n() / 4, raster.felder() / 16);
+        let felder = |k: &Klotz| {
+            let [i, j] = raster.ab_ecke(k.ort).map(|v| [v - k.weit - REICH, v + k.weit + REICH].map(|v| (v / 4.).clamp(0., seite as f32 - 1.) as usize));
             (j[0]..=j[1]).flat_map(move |j| (i[0]..=i[1]).map(move |i| j * seite + i))
         };
         let mut anfang = vec![0u32; zellen + 1];
-        alle.iter().flat_map(|k| felder(k.ort, k.weit)).for_each(|f| anfang[f + 1] += 1);
+        alle.iter().flat_map(felder).for_each(|f| anfang[f + 1] += 1);
         for f in 0..zellen {
             anfang[f + 1] += anfang[f];
         }
         let mut voll = anfang.clone();
         let mut klotz = vec![Klotz { ort: [0.; 2], weit: 0., was: Was::Baum(0) }; anfang[zellen] as usize];
-        for &k in &alle {
-            for f in felder(k.ort, k.weit) {
-                klotz[voll[f] as usize] = k;
+        for k in alle {
+            for f in felder(k) {
+                klotz[voll[f] as usize] = *k;
                 voll[f] += 1;
             }
         }
-        let felder = if gleich {
-            alt.felder
-        } else {
-            let mut felder = vec![];
-            for (i, b) in frei.iter().enumerate() {
-                let r = b.halb() + 0.25;
-                let [x, z] = raster.ab_ecke(b.0).map(|v| raster.spanne(v - r, v + r));
-                felder.extend(z.flat_map(|z| x.clone().map(move |x| z * n + x)).filter(|&f| nah(raster.ort(f), b.0, r)).map(|f| (f as u32, i as u32)));
-            }
-            felder.into()
-        };
-        let male = |nahe: &mut [u8], was: &[Klotz]| {
-            for k in was {
-                let rund = matches!(k.was, Was::Busch(_) | Was::Baum(_));
-                // Half the diagonal of a field, and as far as one gets in a step.
-                let (nur, r) = (LEIB + 0.45 + 0.71, k.weit + if rund { REICH } else { LEIB + 0.45 } + 0.71);
-                let [x, z] = raster.ab_ecke(k.ort).map(|v| [v - r, v + r].map(|v| v.clamp(0., n as f32 - 1.) as usize));
-                if rund {
-                    // Thousands of them: without a root.
-                    let (weit, eng) = (r * r, (k.weit + nur).powi(2));
-                    for j in z[0]..=z[1] {
-                        let o = raster.ort(j * n + x[0]);
-                        let (a, b) = (o[0] - k.ort[0], (o[1] - k.ort[1]).powi(2));
-                        for (i, n) in nahe[j * n + x[0]..=j * n + x[1]].iter_mut().enumerate() {
-                            let d = (a + i as f32).powi(2) + b;
-                            *n |= (d < weit) as u8 * SICHT | (d < eng) as u8 * TUCHFUEHLUNG;
-                        }
-                    }
-                    continue;
-                }
-                for f in (z[0]..=z[1]).flat_map(|z| (x[0]..=x[1]).map(move |x| z * n + x)) {
-                    nahe[f] |= if k.abstand(raster.ort(f)).1 < nur { TUCHFUEHLUNG } else { 0 };
-                }
-            }
-        };
-        let (natuerlich, gebaut) = alle.split_at(frei.len() + self.land.baeume.len());
-        let rund: Geteilt<u8> = if gleich {
-            alt.rund
-        } else {
-            let mut rund = vec![0u8; self.land.felder()];
-            male(&mut rund, natuerlich);
-            rund.into()
-        };
-        let mut nahe = rund.to_vec();
-        male(&mut nahe, gebaut);
-        self.land.dickicht = Dickicht { anfang: anfang.into(), klotz: klotz.into(), nahe: nahe.into(), stand, natur, rund, frei, steht: Default::default(), felder, beiwerk };
+        Self { anfang: anfang.into(), klotz: klotz.into() }
     }
 }
 
@@ -474,7 +502,13 @@ fn gemerktes_dickicht_ist_wie_neu() {
             let alt = std::mem::take(&mut w.land.dickicht);
             w.dickicht_neu();
             let neu = &w.land.dickicht;
-            assert!(alt.nahe == neu.nahe && alt.anfang == neu.anfang && alt.felder == neu.felder && alt.frei.len() == neu.frei.len(), "{art:?} {stand}");
+            assert!(
+                alt.nahe == neu.nahe
+                    && [&alt.busch, &alt.baum, &alt.bau].map(|z| &z.anfang) == [&neu.busch, &neu.baum, &neu.bau].map(|z| &z.anfang)
+                    && alt.felder == neu.felder
+                    && alt.frei == neu.frei,
+                "{art:?} {stand}"
+            );
         }
     }
 }

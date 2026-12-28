@@ -1,0 +1,292 @@
+//! What the market gives the player to decide, as data: what it is, where, how much it presses, until when, and every way out with its
+//! price and what comes of it. Nothing here opens a window or asks anybody. Whoever hands such things out reads `anlaesse`, and the
+//! answer comes back as `Befehl::Anlass`. An occasion that is left alone passes, and the village does the usual thing.
+use crate::dank::Zug;
+use crate::herren::Herr;
+use crate::kasse::Posten;
+use crate::markt::{Gast, SPANNE};
+use crate::steuer::{PFENNIG, STEUERTAGE};
+use crate::{Art::Marktplatz, Ort, Ware, Ware::*, Welt};
+use serde::{Deserialize, Serialize};
+
+/// Whoever the valley has dealings with: a neighbour, later another house or a village that has been taken. A list, for more of them may come.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Partner {
+    pub id: u32,
+    pub name: String,
+    /// One of the three old neighbours. His favour is kept in herren.rs, everybody else's here.
+    #[serde(default)]
+    pub herr: Option<Herr>,
+    #[serde(default)]
+    pub gunst: i32,
+    /// What he pays more for in times of need.
+    #[serde(default)]
+    pub braucht: Vec<Ware>,
+    /// Pennies he owes us for every day, as whoever has been conquered does, and what of it has not been brought yet.
+    #[serde(default)]
+    pub abgabe: i32,
+    #[serde(default)]
+    pub offen: i32,
+}
+fn nachbarn() -> Vec<Partner> {
+    let p = |h: Herr, braucht: &[Ware]| Partner { id: h as u32, name: h.name().into(), herr: Some(h), gunst: 0, braucht: braucht.into(), abgabe: 0, offen: 0 };
+    vec![p(Herr::Kuno, &[Bretter, Korn, Werkzeug]), p(Herr::Walburga, &[Fisch, Brot, Brennholz]), p(Herr::Ambros, &[Bier, Salzfisch, Stamm])]
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Geschaeft {
+    /// A dealer wants to be rid of a whole lot today.
+    Posten { haendler: u32, ware: Ware, menge: u16, preis: i32 },
+    /// Two of the neighbours are at war, and one of them pays more for a good.
+    Nachfrage { partner: u32, feind: u32, ware: Ware, mehr: i32 },
+    /// A family cannot pay the tax.
+    Schuld { haushalt: u32, taler: i32 },
+}
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Anlass {
+    pub id: u32,
+    pub was: Geschaeft,
+    /// Where one sees it.
+    pub ort: Ort,
+    /// Game seconds: since when, and when it has passed.
+    pub seit: f64,
+    pub bis: f64,
+}
+/// What comes of an answer, beside what changes hands at once.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Folge {
+    /// How somebody thinks of us from now on.
+    Gunst(u32, i32),
+    /// Families are gladder or grumble.
+    Laune(i32),
+    /// So many days a load of it brings so many thalers more.
+    Preis(Ware, i32, u32),
+    /// So many days none of it is sold.
+    Bleibt(Ware, u32),
+    /// Half of what we would keep for ourselves goes as well.
+    Vorrat(Ware),
+    /// They still owe it, until so many days from now.
+    Aufschub(u32),
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Weg {
+    pub geht: bool,
+    pub preis: Vec<Zug>,
+    pub folgen: Vec<Folge>,
+}
+/// Such a time of dear prices, and how the village stands to it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Teuerung {
+    pub partner: u32,
+    pub feind: u32,
+    pub ware: Ware,
+    pub mehr: i32,
+    /// The first day on which it is over.
+    pub bis: u32,
+    /// 0 all we can spare and more, 1 as always, 2 nothing.
+    pub wie: u8,
+}
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Handel {
+    #[serde(default = "nachbarn")]
+    pub partner: Vec<Partner>,
+    offen: Vec<Anlass>,
+    pub teuerung: Option<Teuerung>,
+    /// The day the last one began.
+    zuletzt: u32,
+}
+impl Default for Handel {
+    fn default() -> Self {
+        Self { partner: nachbarn(), offen: vec![], teuerung: None, zuletzt: 0 }
+    }
+}
+/// A lot costs so many hundredths of what its loads are worth, and has so many of them.
+const NACHLASS: i32 = 60;
+const LOS: (usize, usize) = (8, 6);
+/// One dealer in so many has such a lot, one day in so many brings dear prices, and they last so long.
+const MIT_POSTEN: usize = 3;
+const TEUER: usize = 4;
+const DAUER: u32 = SPANNE + 1;
+
+impl Anlass {
+    /// From 0 to 1: the less time is left, the more.
+    pub fn draengt(&self, jetzt: f64) -> f32 {
+        let schwer = if matches!(self.was, Geschaeft::Schuld { .. }) { 0.5 } else { 0.2 };
+        let vorbei = ((jetzt - self.seit) / (self.bis - self.seit).max(1.)).clamp(0., 1.) as f32;
+        schwer + (1. - schwer) * vorbei * vorbei
+    }
+}
+impl Welt {
+    /// Everything there is to decide about trade and taxes just now. Where only one way is left there is nothing to ask.
+    pub fn anlaesse(&self) -> Vec<Anlass> {
+        let mut v = self.handel.offen.clone();
+        if let Some(h) = self.steuer.fall.filter(|h| self.steuerschuld(*h) > 0) {
+            let ort = self.bau(self.heim(h)).map_or([0.; 2], |b| b.tuer());
+            let seit = self.steuer.fall_seit;
+            v.push(Anlass { id: SCHULD, was: Geschaeft::Schuld { haushalt: h, taler: self.steuerschuld(h) }, ort, seit, bis: seit + SCHULDFRIST });
+        }
+        v.retain(|a| self.anlass_wege(a).iter().filter(|w| w.geht).count() > 1);
+        v
+    }
+    pub fn anlass_wege(&self, a: &Anlass) -> Vec<Weg> {
+        let weg = |geht: bool, preis: &[Zug], folgen: &[Folge]| Weg { geht, preis: preis.into(), folgen: folgen.into() };
+        match a.was {
+            Geschaeft::Posten { ware, menge, preis, .. } => vec![
+                weg(self.taler >= preis, &[Zug::Taler(-preis), Zug::Ware(ware, menge as i32)], &[]),
+                weg(self.legt_zusammen(preis), &[Zug::Ware(ware, menge as i32)], &[Folge::Laune(-1)]),
+                weg(true, &[], &[]),
+            ],
+            Geschaeft::Nachfrage { partner, feind, ware, mehr } => vec![
+                weg(true, &[], &[Folge::Preis(ware, mehr, DAUER), Folge::Vorrat(ware), Folge::Gunst(partner, 1), Folge::Gunst(feind, -1)]),
+                weg(true, &[], &[Folge::Preis(ware, mehr, DAUER)]),
+                weg(true, &[], &[Folge::Bleibt(ware, DAUER), Folge::Gunst(feind, 1), Folge::Gunst(partner, -1)]),
+            ],
+            // Where the purse is empty there is nothing to take.
+            Geschaeft::Schuld { haushalt, .. } => vec![
+                weg(true, &[], &[Folge::Laune(1)]),
+                weg(true, &[], &[Folge::Aufschub(crate::steuer::AUFSCHUB)]),
+                weg(self.pfaendbar(haushalt) > 0, &[Zug::Taler(self.pfaendbar(haushalt))], &[Folge::Laune(-2)]),
+            ],
+        }
+    }
+    /// False if it has passed, or this way is barred.
+    pub(crate) fn anlass_antwort(&mut self, id: u32, k: u8) -> bool {
+        let Some(a) = self.anlaesse().into_iter().find(|a| a.id == id) else { return false };
+        let Some(weg) = self.anlass_wege(&a).into_iter().nth(k as usize).filter(|w| w.geht) else { return false };
+        self.handel.offen.retain(|x| x.id != id);
+        match a.was {
+            Geschaeft::Posten { haendler, ware, menge, preis } if k < 2 => {
+                if k == 0 {
+                    self.bucht(Posten::Einkauf, -preis);
+                } else if !self.dorf_zahlt(preis) {
+                    return false;
+                }
+                self.posten_abladen(haendler, ware, menge, preis);
+            }
+            Geschaeft::Posten { .. } => {}
+            Geschaeft::Nachfrage { .. } => {
+                if let Some(t) = &mut self.handel.teuerung {
+                    t.wie = k;
+                }
+            }
+            Geschaeft::Schuld { haushalt, .. } => {
+                // They may be standing before the castle with it already, or be on the way.
+                if self.vorfall.as_ref().is_some_and(|v| Welt::winterfrage(v.was) == Some(crate::klein::Frage::Steuer)) {
+                    if self.entscheide(k) {
+                        return true;
+                    }
+                    self.ende();
+                }
+                self.schuldspruch(haushalt, k);
+            }
+        }
+        for f in weg.folgen {
+            match f {
+                Folge::Gunst(wer, n) => self.gunst_bei(wer, n),
+                Folge::Laune(n) if n != 0 => self.haushalte.iter_mut().for_each(|h| h.laune = (h.laune + 0.06 * n as f32).clamp(-1., 1.)),
+                _ => {}
+            }
+        }
+        true
+    }
+    fn gunst_bei(&mut self, wer: u32, n: i32) {
+        let Some(p) = self.handel.partner.iter_mut().find(|p| p.id == wer) else { return };
+        match p.herr {
+            Some(h) => self.gunst(h, n),
+            None => p.gunst = (p.gunst + n).clamp(-3, 5),
+        }
+    }
+    pub fn partner(&self, id: u32) -> Option<&Partner> {
+        self.handel.partner.iter().find(|p| p.id == id)
+    }
+    /// Thalers more for a load of it while somebody is in need.
+    pub(crate) fn teuerung(&self, w: Ware) -> i32 {
+        self.handel.teuerung.as_ref().filter(|t| t.ware == w && t.wie < 2 && self.tag() < t.bis).map_or(0, |t| t.mehr)
+    }
+    /// How the village stands to that good just now.
+    pub(crate) fn teuer_wie(&self, w: Ware) -> u8 {
+        self.handel.teuerung.as_ref().filter(|t| t.ware == w && self.tag() < t.bis).map_or(1, |t| t.wie)
+    }
+    pub(crate) fn anlass_stunde(&mut self, h: u32) {
+        let jetzt = self.zeit;
+        self.handel.offen.retain(|a| a.bis > jetzt);
+        let tag = self.tag();
+        if self.handel.teuerung.as_ref().is_some_and(|t| t.bis <= tag) {
+            self.handel.teuerung = None;
+        }
+        // Nobody has said anything: the half of it is let go, and they pay the rest when they can.
+        if let Some(haushalt) = self.steuer.fall.filter(|_| self.vorfall.is_none() && jetzt > self.steuer.fall_seit + SCHULDFRIST) {
+            let halb = self.haushalt(haushalt).map_or(0, |h| h.schuldet / 2);
+            self.schuldspruch(haushalt, 1);
+            self.haushalte.iter_mut().filter(|h| h.id == haushalt).for_each(|h| h.schuldet = halb);
+        }
+        if h == 5 {
+            self.handel.partner.iter_mut().for_each(|p| p.offen += p.abgabe);
+        }
+        // Somebody has carried it here along with his own goods.
+        if h == 12 && self.haendler.iter().any(|h| h.da) {
+            let n: i32 = self.handel.partner.iter_mut().map(|p| std::mem::take(&mut p.offen)).sum();
+            if n > 0 {
+                self.fremdes_geld(n);
+                self.einzahlen(Posten::Abgaben, n);
+            }
+        }
+        if h == 8 && self.hat(Marktplatz) && self.handel.teuerung.is_none() && tag >= self.handel.zuletzt + 2 * DAUER && self.tageslos(tag, 80).is_multiple_of(TEUER) {
+            self.teuerung_beginnen(tag);
+        }
+        if (9..13).contains(&h) {
+            self.posten_anbieten(tag);
+        }
+    }
+    fn teuerung_beginnen(&mut self, tag: u32) {
+        let n = self.handel.partner.len();
+        if n < 2 {
+            return;
+        }
+        let k = self.tageslos(tag, 81) % n;
+        let feind = self.handel.partner[(k + 1 + self.tageslos(tag, 82) % (n - 1)) % n].id;
+        let p = &self.handel.partner[k];
+        // Only of what we have something to give.
+        let Some(&ware) = p.braucht.iter().max_by_key(|w| self.bestand(**w) as i32 * w.wert()).filter(|w| self.bestand(**w) > 6) else { return };
+        let mehr = 1 + (ware.wert() + 1) / 3;
+        let partner = p.id;
+        self.handel.zuletzt = tag;
+        self.handel.teuerung = Some(Teuerung { partner, feind, ware, mehr, bis: tag + DAUER, wie: 1 });
+        self.anbieten(Geschaeft::Nachfrage { partner, feind, ware, mehr }, self.bau(self.marktort()).map_or([0.; 2], |b| b.ort), 1.4);
+    }
+    /// A dealer who has just set up his stall, and what he would rather not take home again.
+    fn posten_anbieten(&mut self, tag: u32) {
+        let hat_schon = |a: &Anlass, id: u32| matches!(a.was, Geschaeft::Posten { haendler, .. } if haendler == id);
+        for i in 0..self.haendler.len() {
+            let h = &self.haendler[i];
+            let (id, los) = (h.id, self.tageslos(tag, 60 + h.gast as u32));
+            if !h.da || h.gefragt || h.gast == Gast::Kraemer && !self.hat(Marktplatz) {
+                continue;
+            }
+            let ort = h.platz;
+            let v: Vec<Ware> = h.gast.bringt().iter().map(|b| b.0).filter(|w| !matches!(w, Waffen | Glas | Brennholz)).collect();
+            self.haendler[i].gefragt = true;
+            if !los.is_multiple_of(MIT_POSTEN) || self.handel.offen.iter().any(|a| hat_schon(a, id)) {
+                continue;
+            }
+            let ware = v[los / 7 % v.len()];
+            let menge = (LOS.0 + los / 31 % LOS.1) as u16;
+            let menge = if ware.wert() > 5 { menge / 2 } else { menge };
+            let preis = (menge as i32 * ware.wert() * NACHLASS / 100).max(2);
+            self.haendler[i].wagen[ware] += menge;
+            self.anbieten(Geschaeft::Posten { haendler: id, ware, menge, preis }, ort, 0.25);
+        }
+    }
+    fn anbieten(&mut self, was: Geschaeft, ort: Ort, tage: f64) {
+        self.naechste += 1;
+        self.handel.offen.push(Anlass { id: self.naechste, was, ort, seit: self.zeit, bis: self.zeit + tage * crate::TAG as f64 });
+    }
+    /// Whether the families could pay that much between them.
+    fn legt_zusammen(&self, taler: i32) -> bool {
+        self.steuer.kasten + self.haushalte.iter().map(|h| h.beutel / 3).sum::<i32>() >= taler * PFENNIG * 5 / 4
+    }
+}
+/// So long a family waits for an answer.
+const SCHULDFRIST: f64 = STEUERTAGE as f64 * crate::TAG as f64;
+/// There is only one of these at a time.
+pub const SCHULD: u32 = u32::MAX;

@@ -14,6 +14,34 @@ uniform sampler2D garten : repeat_disable,filter_linear;
 global uniform float bodenschau;
 global uniform sampler2D schaubild : repeat_disable,filter_linear,hint_default_transparent;
 const vec3 HALME=vec3(.144,.200,.034);
+// When what grows on the meadow has its blossoms, heads or cobs, by its picture in blatt.png from 9 on, in parts of the year: they come,
+// are all there, go, are gone. Beyond 1 it is the next spring. Ground and plants go by the same.
+const vec4 BLUEHT[7]=vec4[](
+    vec4(.22,.32,.94,1.05),  // 9 seed heads: they stand dry until the new grass
+    vec4(.13,.22,.46,.57),   // 10 daisies
+    vec4(.05,.13,.40,.55),   // 11 buttercups, the first of all
+    vec4(.21,.28,.43,.51),   // 12 poppy and cornflower
+    vec4(-1.,-1.,9.,9.),     // 13 corn, not here
+    vec4(.27,.37,1.04,1.13), // 14 the cobs of the reed
+    vec4(.26,.34,.46,.55));  // 15 water lilies
+float blueht(int bild,float wurf) {
+    vec4 b=BLUEHT[bild-9];
+    float j=jahresgang+.05*(wurf-.5);
+    return max(smoothstep(b.x,b.y,j)*(1.-smoothstep(b.z,b.w,j)),1.-smoothstep(b.z,b.w,j+1.));
+}
+// How high the grass stands: short after the winter, full from early summer on, laid down by the first frosts.
+float grashoch() { return mix(.55,1.,smoothstep(.02,.22,jahresgang))*(1.-.42*smoothstep(.62,.80,jahresgang)); }
+// Whoever walks through it treads it down for a moment: p, and how high above the ground. To the side, and how far down (0-1).
+vec3 zertreten(vec2 p,mat4 wer,mat4 wer2,float weit) {
+    vec3 s=vec3(0.);
+    // Four at a time: this is asked for every blade near the eye.
+    for (int i=0;i<4;i++) {
+        vec4 x=p.x-vec4(wer[i].xz,wer2[i].xz), z=p.y-vec4(wer[i].yw,wer2[i].yw);
+        vec4 l=max(sqrt(x*x+z*z),vec4(.05)), k=max(1.-l/weit,vec4(0.));
+        s+=vec3(dot(x/l,k),dot(z/l,k),dot(k,vec4(1.)));
+    }
+    return s;
+}
 
 // What the windows throw on the ground at night, in the colour of a lantern. `karte` comes from haeuser.rs.
 vec3 fensterlicht(float karte,vec3 c){
