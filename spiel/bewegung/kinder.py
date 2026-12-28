@@ -108,7 +108,9 @@ class Kind:
                 x, y, z = abs(stoff["POSITION"]).T
                 hinten = (teil == HAUT) & (z < 0.06) & ((x > 0.08) | (y > 1.1) | (z < 0.03) & (x > 0.055))
                 tri = index.reshape(-1, 3)
-                index = tri[~hinten[tri].any(1)].ravel()
+                # Along the jaw only what lies behind as a whole, or the cheek ends in notches.
+                kiefer = y[tri].max(1) < 1.03
+                index = tri[~np.where(kiefer, hinten[tri].all(1), hinten[tri].any(1))].ravel()
                 if not stufe:
                     einziehen(stoff["POSITION"], teil, *umriss(self, 32, 12), 0.88, 0.014)
             if haar["zoepfe"]:
@@ -291,8 +293,8 @@ def straehne(m, breit, hinaus, stufe, ton, zufall):
     """One tuft along the line m: broad in the middle, a point at the end."""
     n = len(m)
     s = np.linspace(0, 1, n)[:, None]
-    dick = breit * np.interp(s[:, 0], [0, 0.25, 0.6, 1], [0.6, 1.0, 0.85, 0.02])
-    p, nn, tri = rohr(m, dick, dick * 0.4, np.cross(np.cross(hinaus, m[-1] - m[0]), hinaus), 4 if stufe == 0 else 3)
+    dick = breit * np.interp(s[:, 0], [0, 0.25, 0.6, 1], [0.6, 1.0, 0.7, 0.02])
+    p, nn, tri = rohr(m, dick, dick * 0.4, np.cross(hinaus, m[-1] - m[0]), 4 if stufe == 0 else 3)
     e = len(p) // n
     # Lit like the head it lies on, not like a wire.
     nn = nn * 0.35 + hinaus
@@ -336,12 +338,12 @@ def straehnen(stoff, teil, stufe, wie, nr, haar, vor):
         if stirn:
             richtung = hinaus * 0.3 + np.array([np.sign(p[k, 0] + 0.01) * 0.75, 0.1, 0.1])
         richtung /= np.linalg.norm(richtung)
-        lang = min(wie["lang"], 0.036 if vor > 0 else 1) * zufall.uniform(0.7, 1.25) * (0.62 if stirn else 1)
+        lang = min(wie["lang"], 0.036 if vor > 0 else 1) * zufall.uniform(0.7, 1.25) * (0.75 if stirn else 1)
         fall = np.array([0, -0.55, 0]) + weg_ * 0.15
         # It grows out of the head, bends over and hangs.
         t = np.linspace(0, 1, 5 if stufe == 0 else 3)[:, None]
         m = p[k] - hinaus * 0.004 + richtung * lang * (t - 0.38 * t**2) + fall * lang * t**1.7
-        aus.append(straehne(m, zufall.uniform(0.0075, 0.0125) * (1 if stufe == 0 else 1.5), hinaus, stufe, haarton(haar, zufall), zufall))
+        aus.append(straehne(m, zufall.uniform(0.006, 0.01) * (0.65 if stirn else 1) * (1 if stufe == 0 else 1.8), hinaus, stufe, haarton(haar, zufall), zufall))
     return aus
 
 
@@ -369,19 +371,18 @@ def zoepfe(kind, stufe, haar, tief):
             # Over the rim of the hood, not through it.
             luft = np.maximum(luft, np.where(y < 0.985, rim(kind)[0][2] + 0.02, -1))
         for _ in range(3):
-            m[:, 2] = np.maximum(m[:, 2] if _ == 0 or not tief else m[:, 2], luft)
+            m[:, 2] = np.maximum(m[:, 2], luft)
             m[1:-1, 2] = m[:-2, 2] * 0.25 + m[1:-1, 2] * 0.5 + m[2:, 2] * 0.25
         m[:, 2] = np.maximum(m[:, 2], luft)
         # Three strands, each lies over the next.
         dick = (0.0145 - 0.005 * t) * (1 + (0.24 * np.cos(np.arange(n) * np.pi) if stufe == 0 else 0))
         dick[0] *= 0.6
-        for a, b, breite, ton, u0 in ((0, n, dick, None, 0),):
-            p, nn, tri = rohr(m[a:b], breite, breite * 0.78, np.array([0, 0, 1.0]), 7 if stufe == 0 else 4)
-            e = len(p) // (b - a)
-            u, v = 60 + np.tile(np.arange(e), b - a) * 26 + np.repeat(np.arange(b - a) % 2, e) * 60, 60 + np.repeat(t, e) * 380
-            hell = 0.8 + 0.3 * np.repeat(np.arange(b - a) % 2, e)[:, None]
-            unten = np.repeat(np.clip((0.995 - m[:, 1]) / 0.06, 0, 1), e)
-            aus.append(stueck(p, nn, tri, kachel(9, u, v), np.clip(farbe(haar) * hell, 0, 1), [KOPF, BRUST, 0, 0], np.column_stack([1 - unten, unten, 0 * unten, 0 * unten])))
+        p, nn, tri = rohr(m, dick, dick * 0.78, np.array([0, 0, 1.0]), 7 if stufe == 0 else 4)
+        e, wechsel = len(p) // n, np.arange(n) % 2
+        u, v = 60 + np.tile(np.arange(e), n) * 26 + np.repeat(wechsel, e) * 60, 60 + np.repeat(t, e) * 380
+        hell = 0.8 + 0.3 * np.repeat(wechsel, e)[:, None]
+        unten = np.repeat(np.clip((0.995 - m[:, 1]) / 0.06, 0, 1), e)
+        aus.append(stueck(p, nn, tri, kachel(9, u, v), np.clip(farbe(haar) * hell, 0, 1), [KOPF, BRUST, 0, 0], np.column_stack([1 - unten, unten, 0 * unten, 0 * unten])))
         ende = m[-1]
         for hoch, lang, dicke, ton in ((0.004, 0.012, 0.0145, farbe("a8372a")), (-0.006, 0.03, 0.0125, None)):
             k = np.linspace(0, 1, 4 if stufe == 0 else 3)
