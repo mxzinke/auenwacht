@@ -23,12 +23,15 @@ mod vieh;
 mod vorlagen;
 mod wege;
 mod wesen;
+mod zuflucht;
 use futter::*;
 pub use gespann::{HEUWEIT, rastet};
 use sorte::*;
 pub use vorlagen::vergiss;
 use vorlagen::*;
 use wege::*;
+pub use zuflucht::unruhe;
+use zuflucht::*;
 
 struct Tier {
     hunger: Hunger,
@@ -78,6 +81,19 @@ struct Tier {
     wolle: f32,
     /// Seconds until it is on its feet.
     steif: f32,
+    /// Seconds until it dares to come out again, and until it minds a noise again. How long it has listened.
+    bang: f32,
+    taub: f32,
+    horcht: f32,
+    /// Where it stands at night, for those without a house.
+    lager: Option<Ort>,
+    /// How high the bough is it sits on, and the one it flies to.
+    ast: f32,
+    wipfel: Option<(Ort, f32)>,
+    /// Nobody keeps it any more: it goes in, or as soon as nobody looks.
+    scheidet: bool,
+    /// A longer way it has made up its mind about, the last bit first.
+    anreise: Vec<Ort>,
 }
 pub struct Tiere {
     wolle: Vec<(u32, u32, Ort, Ort)>,
@@ -102,6 +118,10 @@ pub struct Tiere {
     nasen: HashMap<(Sorte, Wuchs), Vector3>,
     gezaehlt: usize,
     takt: f32,
+    gefahren: Vec<Gefahr>,
+    wetter: Wetter,
+    /// The village stands, from now on whoever is new comes from somewhere.
+    da: bool,
 }
 impl Tier {
     /// The coat of a sheep grows through the year and is off after the shears.
@@ -210,6 +230,9 @@ impl Tiere {
             los: 0x9e37_79b9_7f4a_7c15,
             gezaehlt: 0,
             takt: 0.,
+            gefahren: vec![],
+            wetter: Wetter::default(),
+            da: false,
         }
     }
     fn z(&mut self) -> f32 {
@@ -282,6 +305,14 @@ impl Tiere {
             fuesse,
             wolle: f32::NAN,
             steif: 0.,
+            bang: 0.,
+            taub: 0.,
+            horcht: 0.,
+            lager: None,
+            ast: 0.,
+            wipfel: None,
+            scheidet: false,
+            anreise: vec![],
         })
     }
     /// Every beast on its feet, and what they have done.
@@ -354,7 +385,8 @@ impl Tiere {
         let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
         if n != self.gezaehlt || self.takt < 0. {
             (self.gezaehlt, self.takt) = (n, 4.);
-            self.zaehle(welt);
+            self.zaehle(welt, feld);
+            self.da = true;
         }
         crate::heil::mit(self, |s| &mut s.herde, |s, herde| s.treibe(herde, welt, haeuser, feld, tempo, dt, schlaege));
         self.gespanne(welt, feld, tempo, dt);
@@ -364,8 +396,8 @@ impl Tiere {
     #[allow(clippy::too_many_arguments)]
     fn treibe(&mut self, herde: &mut Vec<Tier>, welt: &Welt, haeuser: &crate::haeuser::Haeuser, feld: &Blickfeld, tempo: f32, dt: f32, schlaege: &mut Vec<Schlag>) {
         let auge = feld.auge;
-        let nacht = welt.nacht();
-        let nass = welt.himmel().faellt(welt.uhr());
+        self.wetter = Wetter::von(welt);
+        self.gefahren = gefahren(welt);
         let mut leute: Vec<(Ort, f32, Wer, u32, bool)> = welt
             .leute
             .iter()
@@ -385,9 +417,9 @@ impl Tiere {
         let schub = schub(herde, &leute);
         for (i, t) in herde.iter_mut().enumerate() {
             let fern = Vector3::new(t.ort[0], 1., t.ort[1]).distance_to(auge);
-            // Hens sleep in their house, pigs too, and hens do not care for wet feathers.
-            let nacht = nacht || nass && t.sorte == Sorte::Huhn;
-            let drin = nacht && matches!(t.sorte, Sorte::Huhn | Sorte::Schwein) && t.ziel.is_none() && t.noch > 100.;
+            // Hens sleep in their house, pigs too, and the cat waits in the kitchen for better weather.
+            let nacht = zieht_sich_zurueck(t.sorte, self.wetter) || t.bang > 0. || t.scheidet && schluepft(t.sorte);
+            let drin = nacht && schluepft(t.sorte) && t.ziel.is_none() && t.noch > 100.;
             let da = !drin && (feld.alle || fern < if matches!(t.sorte, Sorte::Huhn | Sorte::Katze | Sorte::Kraehe) { 80. } else { 160. });
             if da != t.sichtbar {
                 t.sichtbar = da;

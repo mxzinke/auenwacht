@@ -153,32 +153,17 @@ impl Welt {
         if self.zufall.zahl() < if self.fremder_markt() { 0.5 } else { 0.28 } && self.marktgang(m, p) {
             return;
         }
-        if self.zufall.zahl() < 0.9 && self.zeitvertreib(m, p) {
+        if self.zeitvertreib(m, p) {
             return;
         }
-        // The well is where one meets, then the own door, the store, the castle.
-        let ziele = [self.bauten[0].id, self.heim(m.haushalt), self.bauten[1.min(self.bauten.len() - 1)].id];
-        // On days without a market its square belongs to whoever has time: the bench, the well, a chat.
-        let markt = self.marktleben(m.ort);
-        let mitte = match (self.zufall.unter(6), markt) {
-            (3 | 4, Some(o)) => o,
-            (k @ 0..=2, _) => self.bau(ziele[k]).unwrap().tuer(),
-            _ => crate::hof::PLATZ,
-        };
-        if m.id % 3 != 0 || abends {
-            let platz = if Some(mitte) == markt { self.sitzplatz(m.id, mitte, 11.) } else { None }.or_else(|| self.sitzplatz(m.id, m.ort, 24.));
-            if self.setze_hin(platz, 21., p) {
-                return;
-            }
+        // Nothing of all that is at hand: a seat, the own doorstep, and at last the own room. Nobody stands about.
+        let wohin = self.marktleben(m.ort).and_then(|o| self.sitzplatz(m.id, o, 11.)).or_else(|| self.sitzplatz(m.id, m.ort, 24.));
+        if m.fuhre == Fuhre::Hand && self.setze_hin(wohin, 21., p) || !abends && !self.himmel().faellt(self.uhr()) && self.zufall.zahl() < 0.5 && self.schwelle(m, p) {
+            return;
         }
-        let r = 5.;
-        // Not into the well.
-        let innen = if mitte == crate::hof::PLATZ || Some(mitte) == markt { 2.3 } else { 1. };
-        let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(innen, r));
-        let o = [mitte[0] + l * w.sin(), mitte[1] + l * w.cos()];
-        p.push_back(Tun::Geh(o));
-        let t = self.zufall.zwischen(8., 20.);
-        self.umsehen(m, o, mitte, t, p);
+        self.heimwaerts(m, p);
+        let t = self.zufall.zwischen(14., 26.);
+        p.push_back(Tun::Tu(Haltung::Stehen, t, Wirkung::Nichts));
     }
     /// The middle of the market square, for whoever lives within a short walk, on a day without strangers and by daylight.
     pub(crate) fn marktleben(&self, von: Ort) -> Option<Ort> {

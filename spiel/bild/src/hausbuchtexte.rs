@@ -4,6 +4,7 @@ use crate::texte;
 use regeln::auskunft::STAPEL;
 use regeln::bauen::{ANBAUTEN, BURGKELLER, REVIER, Rezept, Weise};
 use regeln::fehde::{FRIST, HELFER, STURM};
+use regeln::kalender::{Datum, ERNTE, JAHR, JAHRMARKT, MAIMARKT, ROGGEN, RUNDE, SAATSCHLUSS, WINTER};
 use regeln::kampf::ATEMPAUSE;
 use regeln::kasse::{SOLD, UNTERHALT};
 use regeln::leben::BETTEN;
@@ -28,6 +29,11 @@ use self::{haeuser::*, themen::*, waren::*};
 pub type Zeichen = (&'static str, String);
 fn z(ordner: &'static str, name: &str) -> Zeichen {
     (ordner, name.into())
+}
+
+/// „28. November“, for a day of the year.
+fn am(im: u32) -> String {
+    Datum::im(im).kurz()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -489,7 +495,8 @@ mod proben {
     fn worte_im_text_gelten_noch() {
         assert_eq!(regeln::TAG, 18. * 60., "Ein Tag dauert 18 Minuten");
         assert_eq!(regeln::welt::NACHT, 2. * 60., "Dunkel sind davon zwei");
-        assert_eq!(regeln::JAHRESZEIT, 4, "Vier Jahreszeiten zu je vier Tagen, Markt jeden vierten");
+        assert_eq!(texte::datum(0), texte::GRUENDUNGSTAG);
+        assert_eq!((regeln::kalender::JE_MONAT, regeln::kalender::RUNDE), (2, 4), "Zwei Tage aus jedem Monat, alle vier Tage Zahltag");
         assert_eq!(Art::Wachturm.plan().haende, 4, "Vier Wachen");
         assert_eq!((Art::Fischer.plan().haende, Art::Karrenschuppen.plan().haende), (2, 2), "Zwei Leute");
     }

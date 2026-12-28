@@ -31,8 +31,8 @@ Grundlage ist das [britische Handbuch zu „Die Siedler 7“](https://web.archiv
 | Eingabe | Wirkung |
 |---|---|
 | Links klicken | wählen, bestätigen |
-| Rechts klicken | abbrechen, schließen; ist jemand gewählt: Wachen gehen dorthin, alle anderen übernehmen die Arbeit am angeklickten Haus |
-| Links ziehen oder Bildschirmrand | verschieben |
+| Rechts klicken | abbrechen, schließen; sind Rotten gewählt: der Befehl; ist jemand gewählt: Wachen gehen dorthin, alle anderen übernehmen die Arbeit am angeklickten Haus |
+| Links ziehen oder Bildschirmrand | verschieben; wer Rotten führt, zieht mit links einen Rahmen |
 | Mittlere Taste ziehen, wer eine hat | verschieben, auch mit einem Haus in der Hand |
 | Rechts ziehen | drehen und neigen |
 | Rad | auf den Mauszeiger zoomen |
@@ -59,6 +59,10 @@ Neben Wendelins Bild stehen immer zwei Zeichen: warum und was als Nächstes. Ein
 **Straßen:** Ein Klick auf einen Trampelpfad lässt das Stück leuchten und zeigt Meter, Steine und wie viel schneller man darauf vorankommt, zu Fuß und mit Rädern. Kies oder Pflaster ist ein weiterer Klick. Eigene Linien zieht man mit gedrückter Maustaste oder von Klick zu Klick. Wo ein Bach im Weg ist, gehört die Brücke dazu.
 
 **Mauer:** Ecke für Ecke klicken, der letzte Klick auf die erste Ecke schließt den Ring. Danach lassen sich die Ecken noch ziehen. Türme setzen sich an die Ecken, Tore dorthin, wo die Leute gehen. Nimmt die Linie einem Hof den Platz für seine zwei Äcker, zeigt ein Ackerbild mit roter Zahl am Zeiger, wie viele ihm bleiben. „Ring vorschlagen“ zeichnet eine passende Linie um das ganze Dorf.
+
+**Rotten:** Ein Klick auf Leute, Fahne oder Karte am unteren Rand wählt eine Rotte, ein weiterer Klick auf eine Karte nimmt sie dazu oder heraus. Solange man führt, zieht die linke Taste einen Rahmen um mehrere. Verschieben geht dann über den Bildschirmrand, die mittlere Taste oder zwei Finger. Rechts schickt sie los, und der Zeiger zeigt vorher, was passiert: Fahne am Boden heißt aufstellen, Schwert heißt angreifen, belagern oder plündern, daneben hängen das Wappen des Gegners und die Aussicht als Balken. Mehrere Rotten stellen sich nebeneinander auf. Gegen jemanden, mit dem Frieden ist, braucht es einen zweiten Klick. Linie und Ring im Gelände zeigen, wohin sie unterwegs sind, die Zeichen über ihnen, was sie tun. Links daneben klicken oder Esc legt die Führung weg. Aufgestellt wird mit einer Zahl und einem Bild: Spieß, Bogen oder Landsturm.
+
+**Andere Herrschaften:** Ein Klick auf eines ihrer Häuser öffnet das Blatt des Hauses, zu dem es gehört: Wappen und Familie, was sie vom Leben wollen, was sie reichlich haben und was ihnen fehlt, wie sie zu uns stehen mit dem Grund als Bild davor, ungefähr wie viele Waffen tragen und was um ihre Burg steht. Wer einen ihrer Leute anklickt, kommt über das Wappen dorthin.
 
 Was hier niemand macht, bringt der Händler: am Haus oder im Marktblatt bestellen, bezahlt wird am Markttag.
 

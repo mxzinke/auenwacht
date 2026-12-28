@@ -69,7 +69,7 @@ fn kein_pfennig_geht_verloren() {
                     w.bilanz().unwrap();
                     assert!(w.haushalte.iter().all(|h| h.beutel >= 0) && w.steuer.kasten >= 0 && w.taler >= 0);
                     if stunde == 23 {
-                        assert!(w.tag() >= JAHRESZEIT || w.taler == start + w.woche().iter().sum::<i32>(), "im Buch steht etwas anderes");
+                        assert!(w.tag() >= kalender::RUNDE || w.taler == start + w.woche().iter().sum::<i32>(), "im Buch steht etwas anderes");
                         let spaet = w.haushalte.iter().filter(|h| w.tag() + 1 > h.besteuert + STEUERTAGE + 2 && h.verdient > 0).count();
                         assert!(spaet * 4 <= w.haushalte.len(), "Saat {saat}, Tag {}: bei {spaet} Häusern war lange keiner", w.tag());
                     }
@@ -188,7 +188,7 @@ fn haendler_kommen_wie_es_ihnen_passt() {
                 zuletzt = t;
             }
         }
-        for (t, g) in v.iter().enumerate().filter(|(t, _)| *t as u32 % festzeit::JAHR != 11 && *t as u32 >= markt::SPANNE) {
+        for (t, g) in v.iter().enumerate().filter(|(t, _)| kalender::im_jahr(*t as u32) != kalender::JAHRMARKT && *t as u32 >= markt::SPANNE) {
             assert!(g.len() <= 2 && (g.len() < 2 || g[0] != g[1]));
             zahl += g.len();
             am[t % markt::SPANNE as usize] += g.len() as u32;

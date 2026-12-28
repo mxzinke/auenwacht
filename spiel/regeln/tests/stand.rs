@@ -84,3 +84,33 @@ fn ein_leerer_platz_im_stand_faellt_weg() {
     assert!(w.leute.len() == n && w.leute.iter().all(|m| m.id > 0));
     (0..50).for_each(|_| w.schritt());
 }
+
+/// The two towns that come with the game were saved when a year had sixteen days. They wake up in the calendar.
+#[test]
+fn alte_staedte_wachen_in_derselben_jahreszeit_auf() {
+    // A town of the fifth year as it was written down with sixteen days to the year. Its valley was left out, any will do.
+    let mut alt: serde_json::Value = serde_json::from_str(include_str!("alt/dorf.json")).unwrap();
+    let tal: serde_json::Value = serde_json::from_str(&Welt::neu(1).speichern()).unwrap();
+    alt["karte"] = tal["karte"].clone();
+    for (was, v) in tal["land"].as_object().unwrap() {
+        alt["land"].as_object_mut().unwrap().entry(was).or_insert(v.clone());
+    }
+    let zeit = alt["zeit"].as_f64().unwrap() / TAG as f64;
+    let mut w = Welt::laden(&alt.to_string()).unwrap();
+    assert_eq!((w.jahr(), w.jahreszeit()), (zeit as u32 / 16, zeit as u32 / 4 % 4), "{}", w.datum());
+    assert!((w.stunde() as f64 - zeit.fract() * 24.).abs() < 0.01, "{} Uhr", w.stunde());
+    assert_eq!(w.leute.len(), alt["leute"].as_array().unwrap().len());
+    // Whoever moved in so many years ago did so as many years ago.
+    for (h, v) in w.haushalte.iter().zip(alt["haushalte"].as_array().unwrap()) {
+        let (neu, frueher) = ((w.tag() - h.seit.min(w.tag())) as f64 / kalender::JAHR as f64, (zeit.floor() - v["seit"].as_f64().unwrap_or(0.)) / 16.);
+        assert!((neu - frueher).abs() < 0.13, "{}: {neu:.2} statt {frueher:.2} Jahre", h.name);
+    }
+    // Once is enough: what is written now is read as it stands, and life goes on.
+    let noch = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!((noch.zeit, noch.speichern()), (w.zeit, w.speichern()));
+    let morgen = w.tag() + 1;
+    while w.tag() < morgen {
+        w.schritt();
+    }
+    assert_eq!(Welt::laden(&w.speichern()).err(), None);
+}

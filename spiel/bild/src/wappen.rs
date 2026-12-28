@@ -5,7 +5,7 @@ use godot::classes::*;
 use godot::prelude::*;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use zimmerei::heraldik::{BEHANG, FAHNE, Rottenzeichen, Tuchbild, Wappen, schild as schildbild, tuch, zeichen as zeichenbild};
+use zimmerei::heraldik::{BEHANG, BLAU, FAHNE, Rottenzeichen, TUECHER as TUECHER_FARBEN, Tuchbild, Wappen, schild as schildbild, tuch, zeichen as zeichenbild};
 
 /// More lords than this no valley has.
 pub const HERREN: usize = 4;
@@ -49,6 +49,20 @@ fn gemalt(was: Bild, px: f32) -> Option<Gd<Texture2D>> {
     BILDER.with_borrow_mut(|b| b.insert((was, klein), t.clone()));
     Some(t)
 }
+/// The arms of whoever owns a territory, 2 is the first lord. Nobody and we ourselves have none here.
+pub fn des_besitzers(welt: &regeln::Welt, besitzer: regeln::orte::Besitzer) -> Option<Wappen> {
+    let nr = besitzer.checked_sub(2)?;
+    Some(welt.herrschaft(nr).map_or(vorgabe(nr), |h| von(&h.wappen)))
+}
+/// As long as nobody has said what a lord wears.
+fn vorgabe(nr: u8) -> Wappen {
+    Wappen { figur: nr % 8, teilung: 0, tuch: [nr % 6, 5] }
+}
+/// The colour of everybody on the map, by the number in `Land::besitzer`: nobody, our blue, then the first cloth of each lord.
+pub fn farben(welt: &regeln::Welt) -> Vec<[u8; 3]> {
+    let herren = welt.land.orte.sitze.iter().map(|s| s.besitzer).max().unwrap_or(0);
+    (0..=herren).map(|b| des_besitzers(welt, b).map_or(BLAU, |w| TUECHER_FARBEN[w.tuch[0] as usize % TUECHER_FARBEN.len()])).collect()
+}
 /// The shield of a lord, for a place `px` wide.
 pub fn schild(w: Wappen, px: f32) -> Option<Gd<Texture2D>> {
     gemalt(Bild::Schild(w), px)
@@ -77,7 +91,7 @@ pub fn farbe(nr: u8) -> u8 {
 }
 /// Paints all cloths of this valley. Costs nothing as long as the lords are the same.
 pub fn tuecher(herren: &[Wappen]) -> Option<Gd<Texture2DArray>> {
-    let wer: [Wappen; HERREN] = std::array::from_fn(|i| herren.get(i).copied().unwrap_or(Wappen { figur: i as u8, teilung: 0, tuch: [i as u8, 5] }));
+    let wer: [Wappen; HERREN] = std::array::from_fn(|i| herren.get(i).copied().unwrap_or(vorgabe(i as u8)));
     if let Some(da) = TUECHER.with_borrow(|t| t.as_ref().filter(|t| t.0 == wer).map(|t| t.1.clone())) {
         return Some(da);
     }

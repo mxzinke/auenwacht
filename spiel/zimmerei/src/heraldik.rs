@@ -14,7 +14,7 @@ pub const FIGUREN: usize = 8;
 pub const TEILUNGEN: usize = 4;
 /// Red, green, yellow, violet, black, white, as they are seen. Blue is ours.
 pub const TUECHER: [[u8; 3]; 6] = [[178, 40, 28], [44, 116, 48], [232, 176, 48], [118, 58, 148], [44, 38, 38], [238, 229, 208]];
-const BLAU: [u8; 3] = [38, 92, 150];
+pub const BLAU: [u8; 3] = [38, 92, 150];
 const GOLD: [u8; 3] = [240, 186, 66];
 const SILBER: [u8; 3] = [244, 238, 222];
 const SCHWARZ: [u8; 3] = [40, 28, 22];

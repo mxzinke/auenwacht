@@ -237,7 +237,8 @@ impl Spiel {
             t.gruben.zeige(&self.welt, &t.haeuser, &t.leute, t.kamera.knoten.get_position(), dt * tempo);
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
-            t.leute.umreisse(&self.welt, if let Wahl::Mensch(id) = self.wahl { Some(id) } else { None });
+            let (wahl, rotten) = (self.wahl, &self.fuehrung.wahl);
+            t.leute.umreisse(&self.welt, |m| wahl == Wahl::Mensch(m.id) || m.rotte.is_some_and(|r| rotten.contains(&r)));
         });
         heil::regt(ruht, "Tiere", || {
             t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);
@@ -282,6 +283,9 @@ impl Spiel {
             t.haeuser.schein.zeige();
             t.wirkung.spuren(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &t.hoefe, t.natur.wetter(), t.natur.fallend(), if ruht { 0. } else { dt * tempo });
             t.lampen.zeige(t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));
+        });
+        heil::teil("Rotten", || {
+            self.heer_pflegen(t, dt);
         });
         heil::teil("Zeichen", || {
             if !matches!(self.wahl, Wahl::Platz(_)) && self.pinsel.is_empty() {

@@ -4,6 +4,7 @@ mod alarm;
 mod anfang;
 mod baumeister;
 mod bauplatz;
+mod baustelle;
 mod begegnen;
 mod belebt;
 mod bitten;
@@ -52,6 +53,7 @@ mod stille;
 mod strasse;
 mod taeler;
 mod taufe;
+mod termine;
 mod vorfall;
 mod vorhaben;
 mod werkbank;
@@ -63,6 +65,7 @@ mod wochenmarkt;
 mod zahltag;
 mod zuchtbulle;
 mod zuzug;
+mod zweck;
 
 /// A file nobody names here would never be tried.
 #[test]

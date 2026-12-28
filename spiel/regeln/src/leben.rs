@@ -4,7 +4,7 @@ use crate::festbau::Festlast;
 use crate::leute::{Haltung, Mensch, Tun, Wer, Wirkung};
 use crate::welt::{NAMEN_F, NAMEN_M, Tod, Was};
 use crate::wunsch::Rang;
-use crate::{Art::*, JAHRESZEIT, Ort, Welt, abstand};
+use crate::{Art::*, Ort, Welt, abstand, kalender::JAHR};
 use serde::{Deserialize, Serialize};
 
 const KLEIN: &str = "Klein-";
@@ -12,7 +12,6 @@ const KLEIN: &str = "Klein-";
 pub(crate) fn kindskoepfe(name: &str) -> &'static [u8] {
     if NAMEN_M.contains(&name.trim_start_matches(KLEIN)) { &[0, 1, 3, 4] } else { &[2, 5] }
 }
-const JAHR: u32 = 4 * JAHRESZEIT;
 /// Two years in the village make a child a grown-up, give or take the days before a New Year.
 const KINDHEIT: u32 = 2 * JAHR - 3;
 /// Beds in a house.
@@ -101,7 +100,7 @@ impl Welt {
             4 => self.letzte_nacht(),
             5 => {
                 self.zur_welt();
-                if self.tag() % JAHR == 0 {
+                if self.im_jahr() == 0 {
                     self.gross_werden();
                 }
             }
@@ -133,7 +132,7 @@ impl Welt {
         // New Year has news enough of its own.
         if self.leben.wiege.is_some()
             || self.leben.geht.is_some()
-            || tag % JAHR == 0
+            || self.im_jahr() == 0
             || tag + 1 < self.leben.letzte + (JAHR / je_jahr).max(2)
             || self.alarm()
             || self.feiert().is_some()
@@ -357,7 +356,7 @@ impl Welt {
     }
     /// At most one a year, and never without a word before.
     fn muede(&mut self) {
-        let (tag, jahr) = (self.tag(), self.tag() / JAHR + 1);
+        let (tag, im, jahr) = (self.tag(), self.im_jahr(), self.jahr() + 1);
         if let Some((id, _)) = self.leben.geht {
             // Took the train of the family, or fell on the wall: nobody waits for that night any more.
             if self.wer(id).is_none_or(|m| m.tot.is_some() || m.fort) {
@@ -366,8 +365,8 @@ impl Welt {
             return;
         }
         // Another day in every year, and none of the first.
-        let wann = 4 + (self.saat as u32 ^ jahr.wrapping_mul(2654435761)) % 9;
-        if self.leben.jahr >= jahr || tag % JAHR < wann || tag % JAHR > 13 || self.leben.wiege.is_some() || self.alarm() || self.feiert().is_some() {
+        let wann = JAHR / 4 + (self.saat as u32 ^ jahr.wrapping_mul(2654435761)) % (JAHR / 2);
+        if self.leben.jahr >= jahr || im < wann || im > JAHR * 5 / 6 || self.leben.wiege.is_some() || self.alarm() || self.feiert().is_some() {
             return;
         }
         let gross = |h: u32| self.dorf().filter(|m| m.haushalt == h && m.tot.is_none() && m.wer != Wer::Kind).count();

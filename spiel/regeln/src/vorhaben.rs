@@ -1,11 +1,11 @@
 //! What thalers are for once everybody is fed: a few big things that cost money, change the village for good and do something for it.
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{Art, Art::*, JAHRESZEIT, Ort, Welt, abstand};
+use crate::{Art, Art::*, Ort, Welt, abstand, kalender::RUNDE};
 use serde::{Deserialize, Serialize};
 
 /// Days between two parish fairs.
-pub const RUHE: u32 = 2 * JAHRESZEIT;
+pub const RUHE: u32 = 2 * RUNDE;
 /// So many of the great works may begin in a village, the others wait for a market town.
 pub const IM_DORF: usize = 2;
 /// And so many in a hamlet, which has thalers from its second market on.

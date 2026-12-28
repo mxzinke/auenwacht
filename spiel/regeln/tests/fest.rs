@@ -266,7 +266,7 @@ fn das_fest_bauen_die_leute_auf_der_wiese() {
             s.spawn(move || {
                 let mut w = Welt::neu(saat);
                 w.ohne_vorfaelle = true;
-                aufbau(&mut w, [14, 2, 5][saat as usize - 1], &format!("Wiese {saat}"), 0.9);
+                aufbau(&mut w, [18, 2, 5][saat as usize - 1], &format!("Wiese {saat}"), 0.9);
             });
         }
     });
@@ -289,7 +289,7 @@ fn der_maibaum_steht_nur_im_mai() {
             w.feste(anlass);
             let f = w.feiert().unwrap();
             let baum = f.dinge.iter().any(|a| a.was == Festding::Maibaum);
-            assert_eq!(baum, (2..=3).contains(&(tag % 16)), "{wo}, Tag {}, {anlass:?}", tag + 1);
+            assert_eq!(baum, kalender::Datum::von(tag).monat == 5, "{wo}, Tag {}, {anlass:?}", tag + 1);
             assert_eq!(f.zeit, Some(festzeit::festzeit(tag)));
             // It keeps what it has over midnight and over the end of the season.
             let dinge = f.dinge.len();
@@ -312,7 +312,7 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                 if markt {
                     w.stelle_hin(Art::Marktplatz, [-34., 26.], 0.);
                 }
-                tag_und(&mut w, 11, 7.);
+                tag_und(&mut w, kalender::im_jahre(0, kalender::JAHRMARKT), 7.);
                 let tannen = |w: &Welt| w.land.baeume.iter().filter(|b| b.form >= 3 && b.reif()).count();
                 let vorher = tannen(&w);
                 let (mut schleift, mut steht, mut abende, mut verkauft, mut am_tag, mut hebt, mut gefaellt) = (0u32, None, 0, [0u32; 3], 0usize, 0, 0);
@@ -324,7 +324,7 @@ fn der_weihnachtsmarkt_bleibt_drei_tage() {
                         break;
                     }
                     w.schritt();
-                    let (tag, h) = (w.tag() as usize - 11, w.stunde());
+                    let (tag, h) = ((w.tag() - kalender::im_jahre(0, kalender::JAHRMARKT)) as usize, w.stunde());
                     schleift += w.leute.iter().any(|m| m.festlast == Some(Festlast::Tanne)) as u32;
                     hebt = hebt.max(w.leute.iter().filter(|m| w.stammhoehe(m).is_some()).count());
                     gefaellt = gefaellt.max(vorher.saturating_sub(tannen(&w)));

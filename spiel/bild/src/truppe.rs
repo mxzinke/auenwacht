@@ -36,6 +36,8 @@ pub struct Truppe {
     beutel: HashMap<u32, Beutel>,
     funkeln: Gd<Texture2D>,
     faehnchen: Vec<Faehnchen>,
+    /// The flag of each Rotte, carried by one of them.
+    feldzeichen: HashMap<u32, Feldzeichen>,
     /// What a thief pulls over his head when he believes nobody sees him then.
     sack: Option<(Gd<MeshInstance3D>, f32)>,
 }
@@ -50,6 +52,14 @@ struct Faehnchen {
     knoten: Gd<Node3D>,
     ort: Ort,
 }
+struct Feldzeichen {
+    knoten: Gd<Node3D>,
+    unser: bool,
+    /// Which cloth it is made with.
+    lage: u8,
+}
+/// How high the flag of a Rotte reaches, in metres.
+const FLAGGE: f32 = 2.9;
 /// Bright in the middle, gone at the rim.
 fn hof() -> Gd<GradientTexture2D> {
     let mut g = Gradient::new_gd();
@@ -92,6 +102,7 @@ impl Truppe {
             beutel: HashMap::new(),
             funkeln: funkeln(),
             faehnchen: vec![],
+            feldzeichen: HashMap::new(),
             sack: None,
         }
     }
@@ -226,6 +237,62 @@ impl Truppe {
             }
             true
         });
+    }
+    /// One of each Rotte carries its flag at the shoulder: ours with what they fight with, theirs with the arms of their lord.
+    pub fn feldzeichen(&mut self, welt: &Welt, leute: &Leute, zeigt: impl Fn(&regeln::herrschaft::rotte::Rotte) -> bool, dt: f32) {
+        use regeln::herrschaft::Seite;
+        let mut da: Vec<u32> = vec![];
+        for r in welt.herrschaften.rotten.iter().filter(|r| zeigt(r)) {
+            let traeger = r.leute.iter().filter(|&&i| welt.wer(i).is_some_and(|m| m.tauglich())).find_map(|&i| Some((leute.ort(i)?, leute.blick(i)?)));
+            let Some((p, w)) = traeger else { continue };
+            let (lage, unser) = match r.seite {
+                Seite::Herr(nr) => (crate::wappen::fahne(nr), false),
+                _ => (crate::wappen::eigene(crate::spiel::rotten::truppenzeichen(r.art)), true),
+            };
+            // Behind the right shoulder, clear of the arm.
+            let ziel = p + Vector3::new(-0.24 * w.sin() - 0.26 * w.cos(), 0., -0.24 * w.cos() + 0.26 * w.sin());
+            if self.feldzeichen.get(&r.id).is_some_and(|f| f.lage != lage)
+                && let Some(mut f) = self.feldzeichen.remove(&r.id)
+            {
+                f.knoten.queue_free();
+            }
+            let neu = !self.feldzeichen.contains_key(&r.id);
+            let f = self.feldzeichen.entry(r.id).or_insert_with(|| {
+                let knoten = crate::wappen::rottenfahne(lage);
+                self.wurzel.add_child(&knoten);
+                Feldzeichen { knoten, unser, lage }
+            });
+            let alt = f.knoten.get_position();
+            // When he turns it swings round with him, when somebody else takes it over it is simply there.
+            f.knoten.set_position(if neu || alt.distance_to(ziel) > 2.5 { ziel } else { alt.lerp(ziel, 1. - (-14. * dt).exp()) });
+            da.push(r.id);
+        }
+        self.feldzeichen.retain(|id, f| {
+            let bleibt = da.contains(id);
+            if !bleibt {
+                f.knoten.queue_free();
+            }
+            bleibt
+        });
+    }
+    /// The tip of the flag of this Rotte.
+    pub fn feldzeichen_oben(&self, rotte: u32) -> Option<Vector3> {
+        self.feldzeichen.get(&rotte).map(|f| f.knoten.get_position() + Vector3::UP * (FLAGGE + 0.15))
+    }
+    /// Which of ours has its flag under the mouse.
+    pub fn feldzeichen_bei(&self, k: &Gd<Camera3D>, maus: Vector2) -> Option<u32> {
+        let nah = |f: &Feldzeichen| {
+            let p = f.knoten.get_position();
+            if !f.unser || k.is_position_behind(p) {
+                return None;
+            }
+            // Only the cloth and the pole above the heads: below stand the people themselves.
+            let (u, o) = (k.unproject_position(p + Vector3::UP * 1.9), k.unproject_position(p + Vector3::UP * FLAGGE));
+            let t = ((maus - u).dot(o - u) / (o - u).length_squared().max(1.)).clamp(0., 1.);
+            let d = (maus - u.lerp(o, t)).length();
+            (d < ((o - u).length() * 0.8).clamp(12., 40.)).then_some(d)
+        };
+        self.feldzeichen.iter().filter_map(|(id, f)| Some((nah(f)?, *id))).min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
     /// Whose pennant is under the mouse.
     pub fn faehnchen_bei(&self, k: &Gd<Camera3D>, maus: Vector2) -> Option<&[u32]> {

@@ -146,7 +146,7 @@ fn acht_lehren_und_keine_haelt_auf() {
             if wie < 2 {
                 assert_eq!(w.gelernt(), 7, "Saat {saat}/{wie}: {folge:?}");
                 // One word about winter, on the first morning of autumn.
-                while w.tag() < 2 * JAHRESZEIT || w.stunde() < 6.2 {
+                while w.tag() < kalender::im_jahre(0, kalender::HERBST) || w.stunde() < 6.2 {
                     w.schritt();
                 }
                 assert_eq!(w.lehre(), Some(Lehre::Winter), "Saat {saat}/{wie}");
@@ -168,7 +168,7 @@ fn ein_kleiner_anfang_waechst_und_ueberlebt_den_winter() {
         let mut w = dorf(saat);
         w.kenner = true;
         let mut s = spieler::Suche::default();
-        while w.tag() < 13 {
+        while w.tag() < kalender::im_jahre(0, kalender::WINTER) + 1 {
             w.schritt();
             if w.takt % 100 == 0 {
                 spieler::regiere(&mut w, &mut s);

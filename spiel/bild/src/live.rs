@@ -268,6 +268,15 @@ impl Spiel {
                     godot_print!("SPUR Mündungen {:.0?}", self.welt.land.laeufe.iter().filter_map(ende).collect::<Vec<_>>());
                 }
             }
+            // Somebody has been everywhere so many metres around the village: kunde 330
+            "kunde" => {
+                use regeln::orte::Kenntnis;
+                let l = &mut self.welt.land;
+                let nah: Vec<usize> = (0..l.gebiete.len()).filter(|&g| regeln::abstand(l.gebiete[g].mitte, [0.; 2]) < zahl(1)).collect();
+                let rand: Vec<usize> = nah.iter().flat_map(|&g| l.angrenzend(g)).collect();
+                rand.into_iter().for_each(|g| l.gebiete[g].kenntnis = l.gebiete[g].kenntnis.max(Kenntnis::Gesehen));
+                nah.into_iter().for_each(|g| l.gebiete[g].kenntnis = Kenntnis::Erkundet);
+            }
             "neu" => {
                 let blick = self.teile.as_ref().map(|t| t.kamera.soll);
                 formen::FERTIG.take();
@@ -550,20 +559,18 @@ impl Spiel {
             "trocken" | "gewitter" | "schneefall" | "regenbogen" => {
                 use regeln::wetter::winter;
                 let himmel = self.welt.himmel();
-                let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::JAHRESZEIT as f64 * 4.);
+                let (stunde, jahr) = (regeln::TAG as f64 / 24., regeln::TAG as f64 * regeln::kalender::JAHR as f64);
+                let gang = regeln::kalender::gang;
                 let gut = |t: &f64| match z[0].as_str() {
                     "trocken" => himmel.feucht(t / stunde) < 0.02,
                     // Half an hour after a shower, with a low sun.
                     "regenbogen" => {
                         let (h, tag) = (t / stunde, t / stunde % 24.);
-                        himmel.front(h) < 0.05
-                            && himmel.front(h - 0.5) > 0.3
-                            && winter((t / jahr).fract() as f32) == 0.
-                            && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
+                        himmel.front(h) < 0.05 && himmel.front(h - 0.5) > 0.3 && winter(gang(*t)) == 0. && ((7. ..9.).contains(&tag) || (16.5..18.5).contains(&tag))
                     }
                     _ if !(9. ..16.).contains(&(t / stunde % 24.)) => false,
                     "gewitter" => himmel.gewitter(*t) > 0.6,
-                    _ => himmel.front(t / stunde) > 0.9 && winter((t / jahr).fract() as f32) == 1.,
+                    _ => himmel.front(t / stunde) > 0.9 && winter(gang(*t)) == 1.,
                 };
                 let schritt = if z[0] == "trocken" { jahr } else { stunde * 0.5 };
                 match (0..40_000).map(|k| self.welt.zeit + k as f64 * schritt).find(gut) {
@@ -574,7 +581,7 @@ impl Spiel {
                     }
                     None => godot_print!("SPUR ERROR {} kommt nicht", z[0]),
                 }
-                godot_print!("SPUR {} Tag {} {:.1} Uhr", z[0], self.welt.tag(), self.welt.stunde());
+                godot_print!("SPUR {} {}, {:.1} Uhr", z[0], self.welt.datum(), self.welt.stunde());
             }
             "raeder" => self.teile.iter_mut().for_each(|t| t.haeuser.raeder_zurueck()),
             "zeichne" => {
@@ -591,8 +598,9 @@ impl Spiel {
                 godot_print!("SPUR {} | Bilanz {:?}", Ware::ALLE.iter().map(|w| format!("{} {}", w.name(), da[*w as usize])).collect::<Vec<_>>().join(", "), self.welt.bilanz());
             }
             "zeit" => godot_print!(
-                "SPUR Tag {} {:.2} Uhr, Jahreszeit {:.2}, {} Leute, {} Bauten",
+                "SPUR Tag {}, {}, {:.2} Uhr, Jahreszeit {:.2}, {} Leute, {} Bauten",
                 self.welt.tag(),
+                self.welt.datum(),
                 self.welt.stunde(),
                 self.welt.jahresgang(),
                 self.welt.dorf().count(),
@@ -609,6 +617,7 @@ impl Spiel {
                     "mensch" => self.wen(&wort).map(Wahl::Mensch),
                     "platz" => Some(Wahl::Platz([zahl(2), zahl(3)])),
                     "ader" => Some(Wahl::Ader(zahl(2) as usize)),
+                    "nachbar" => self.welt.herrschaft(zahl(2) as u8).and_then(|h| h.dorf.bauten.first()).map(|b| Wahl::Nachbar(b.id)),
                     "gebiet" => Some(Wahl::Gebiet(self.welt.land.gebiet([zahl(2), zahl(3)]))),
                     "nichts" => Some(Wahl::Nichts),
                     _ => None,
@@ -617,6 +626,7 @@ impl Spiel {
                     _ if z[0] == "wahl" => None,
                     "schau" => Some(Modus::Schau),
                     "wache" => Some(Modus::Wache),
+                    "heer" => Some(Modus::Heer),
                     "abriss" => Some(Modus::Abriss),
                     "mauer" => Some(Modus::Zug),
                     "bau" => art(&wort).map(Modus::Bau),

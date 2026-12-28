@@ -317,6 +317,18 @@ void fragment(){
         c=mix(c,strom,fliesst*.97);
 #endif
     }
+    // The moor of a wide land: black pools with a hem of bare peat, and bog moss around them. See strich.rs.
+    float tuempel=0.;
+    if (landweite>300. && ton.w>.55) {
+        float tief=textureLod(strichart,LANDORT(UV),0.).a+rand*.05;
+        float frei=(1.-.9*max(trampel,smoothstep(.1,.4,hof.r)))*(1.-g.g)*(1.-smoothstep(.1,.4,fels))*(1.-smoothstep(.02,.2,gehalt));
+        tief*=frei;
+        vec3 moos=mix(vec3(.105,.118,.022),vec3(.128,.052,.030),smoothstep(.46,.62,fleck.b))*(.45+.85*halme.a);
+        c=mix(c,moos,smoothstep(.16,.32,tief)*.62);
+        c=mix(c,vec3(.036,.026,.017)*(.6+.8*korn.r),smoothstep(.37,.47,tief)*.9);
+        tuempel=smoothstep(.49,.53,tief);
+        c=mix(c,mix(vec3(.022,.015,.008),vec3(.006,.006,.006),smoothstep(.52,.66,tief)),tuempel);
+    }
     if(gehalt>.01){
         vec3 erz=mix(vec3(.030,.030,.036),vec3(.235,.098,.052),step(ader.y,ader.x));
         float staub=smoothstep(.20,.62,gehalt+rand*.22)*smoothstep(.0,.32,gehalt);
@@ -394,6 +406,9 @@ void fragment(){
             flocke=mix(vec3(.39,.42,.44)*(.62+.3*fleck.g+.42*halme.a),flocke,max(smoothstep(.45,.74,schnee),1.-tageslicht));
             // Feet mix the snow into the sand.
             c=mix(c,vec3(.225,.205,.188)*(.8+.4*korn.r),schnee*gang*mix(.62,.12,strasse));
+            // The wind keeps the ice of the pools half bare.
+            weich*=1.-tuempel*(.30+.62*smoothstep(.42,.60,.6*fleck.g+.4*korn.b));
+            c=mix(c,vec3(.150,.185,.205)*(.7+.6*korn.a),tuempel*schnee*.85);
             c=mix(c,flocke,weich);
             c*=1.-schnee*(.34*sohle+.10*gang*(1.-rutte));
         }
@@ -417,6 +432,17 @@ void fragment(){
     }
     EMISSION=vec3(.55,.58,.62)*funkeln*wolke;
     if (tageslicht < 1.) EMISSION+=fensterlicht(texture(lichtkarte,fein).r,mix(c,vec3(c.g)*vec3(1.,.95,.55),schnee));
+    if (tuempel>.01 && schnee<.95) {
+        // Still water: hardly a wrinkle, the darker the steeper one looks into it.
+        vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;
+        vec2 kraus=textureLod(wellen,UV*.21+TIME*.02,stufe-2.3).rg-.5;
+        vec3 spiegel=reflect(-auge,normalize(vec3(kraus.x*.05,1.,kraus.y*.05)));
+        vec3 himmel=himmelsbild(spiegel,sonnenlicht,tageslicht,regen,0.);
+        // Peat stains it brown: from above hardly any blue comes back.
+        float flach=pow(1.-max(auge.y,0.),2.);
+        himmel=mix(vec3(dot(himmel,vec3(.3,.5,.2)))*vec3(.95,.92,.84),himmel,max(.25+.6*flach,1.-tageslicht));
+        EMISSION+=tuempel*(1.-schnee)*himmel*(.11+.85*flach)*(1.-.4*weg.b);
+    }
     // Small puddles stay in the ruts after a shower.
     if (nass*nassstein>.02) {
         vec3 auge=mat3(INV_VIEW_MATRIX)*VIEW;

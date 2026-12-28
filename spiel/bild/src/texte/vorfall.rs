@@ -66,7 +66,7 @@ fn bittet_um(welt: &Welt, a: Anliegen, nr: u32, wer: u32) -> &'static str {
         Anliegen::Bier => w(&["Dürft ich mir nach der Arbeit auch mal ein Bier gönnen?", "Wenn ich ein Bier krieg, versprech ich Euch auch, dass ich heut nicht singe."]),
         Anliegen::Tuch => w(&[
             "Ich bräuchte Tuch für einen neuen Rock, am alten weiß ich schon gar nicht mehr, wo ich noch flicken soll.",
-            "Könnt Ihr mir etwas Tuch geben? Ich hätt sonntags gern wieder was Ordentliches zum Anziehen.",
+            "Könnt Ihr mir etwas Tuch geben? Ich hätt an den Festtagen gern wieder was Ordentliches zum Anziehen.",
         ]),
         Anliegen::Werkzeug => w(&[
             "Ich brauch neues Werkzeug, von meinem Hammer ist mir bloß der Stiel geblieben.",

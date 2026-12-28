@@ -156,7 +156,7 @@ fn haendler_zahlen_ihren_platz() {
     }
     assert_eq!(gezahlt, soll * gaeste);
     assert!(w.steuer.stand == 0 && w.taler >= vorher + gezahlt, "abends liegt es in der Truhe");
-    w.zeit = 11.5 * TAG as f64;
+    w.zeit = (kalender::im_jahre(0, kalender::JAHRMARKT) as f64 + 0.5) * TAG as f64;
     assert_eq!(w.standgeld(), 2 * soll, "zum Jahrmarkt will jeder her");
 }
 
@@ -181,6 +181,6 @@ fn von_billigem_nimmt_er_mehr_ehe_der_preis_faellt() {
     let g = Gast::Salzfuhrmann;
     let [stamm, bretter, bier] = [Ware::Stamm, Ware::Bretter, BIER].map(|x| w.stufe(g, x));
     assert_eq!((stamm, bretter, bier), (12, 8, 4));
-    w.zeit = 11.5 * TAG as f64;
+    w.zeit = (kalender::im_jahre(0, kalender::JAHRMARKT) as f64 + 0.5) * TAG as f64;
     assert_eq!(w.stufe(g, Ware::Stamm), 24, "am Jahrmarkt doppelt so viel");
 }

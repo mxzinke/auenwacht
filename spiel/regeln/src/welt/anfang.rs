@@ -270,7 +270,7 @@ impl Welt {
             gespielt: None,
             wehrziel: 0,
             wehr_frei: false,
-            fassung: if riss.weit.is_some() { super::pruefung::FASSUNG } else { super::pruefung::FASSUNG_TAL },
+            fassung: super::pruefung::FASSUNG,
             kapelle: None,
             einfahrt: None,
             ring: Default::default(),

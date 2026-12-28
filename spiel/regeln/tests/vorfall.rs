@@ -178,7 +178,7 @@ fn nach_dem_ersten_winter_kommt_der_markt() {
                 let mut w = Welt::neu(saat);
                 let mut s = spieler::Suche::default();
                 let mut k = 0;
-                while w.tag() < 26 && w.rang < wunsch::Rang::Marktflecken {
+                while w.tag() < kalender::im_jahre(1, 10) && w.rang < wunsch::Rang::Marktflecken {
                     w.schritt();
                     k += 1;
                     if k % 200 == 0 {
@@ -193,5 +193,5 @@ fn nach_dem_ersten_winter_kommt_der_markt() {
     tage.sort_unstable();
     let bis = |t: u32| tage.iter().filter(|x| **x <= t).count();
     println!("Marktflecken {tage:?}");
-    assert!(tage[12] <= 20 && bis(25) >= 16, "{tage:?}");
+    assert!(tage[12] <= kalender::im_jahre(1, 4) && bis(kalender::im_jahre(1, 9)) >= 16, "{tage:?}");
 }

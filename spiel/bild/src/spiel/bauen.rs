@@ -38,6 +38,9 @@ impl Spiel {
     /// The button came up over the world.
     pub(crate) fn los(&mut self, gedrueckt: Option<Ort>, ort: Option<Ort>, zieht: bool) {
         let gemalt = std::mem::take(&mut self.pinsel);
+        if zieht {
+            self.fuehrung.rahmen = None;
+        }
         if !zieht && self.modus == Modus::Schau && self.schild_getroffen() {
             return;
         }
@@ -48,6 +51,9 @@ impl Spiel {
             // Back to the rounds.
             let _ = self.welt.befehl(Befehl::Wache(ids, None));
             return self.klick("command");
+        }
+        if !zieht && regeln::strasse::laenge(&gemalt) <= 3. && matches!(self.modus, Modus::Schau | Modus::Heer) && self.heerklick() {
+            return;
         }
         // A line drawn by hand: a new road, or the glowing one goes on.
         if regeln::strasse::laenge(&gemalt) > 3. {
