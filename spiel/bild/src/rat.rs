@@ -341,9 +341,10 @@ mod proben {
         assert!(!karte(&w), "{}", rat(&w).text);
         // With something to sell he says what for.
         w.bauten.iter_mut().find(|b| b.art == Art::Lager).unwrap().lager[Ware::Stamm] += 40;
+        w.steuer.gesperrt[Ware::Stamm as usize] = true;
         let r = rat(&w);
         println!("{}", r.text);
-        assert!(matches!(r.tu, Wunsch::Tu(Befehl::Kerbe(..))) && r.text.contains(&preis.to_string()) && !r.text.contains('{'), "{}", r.text);
+        assert!(matches!(r.tu, Wunsch::Tu(Befehl::Sperre(Ware::Stamm, false))) && r.text.contains(&preis.to_string()) && !r.text.contains('{'), "{}", r.text);
     }
     /// The pay is short and there is nothing to sell: a word in the morning, no lament until the evening.
     #[test]
@@ -359,8 +360,8 @@ mod proben {
             w.schritt();
             w.taler = 0;
         }
-        // Everything is up for sale already: he can propose nothing more.
-        w.kerben.iter_mut().for_each(|k| *k = Some(10));
+        // Nothing is kept from the dealers, and the tax is high enough: he can propose nothing more.
+        w.steuer.satz = 20;
         assert!(w.sold_fehlt() > 0 && geld(&w).is_none());
         let mahnt = |w: &Welt| sold(w).is_some();
         assert!(mahnt(&w));
@@ -386,19 +387,19 @@ mod proben {
         }
         w
     }
-    /// Cold and fed: the purse goes for wood, as much as it bears, and not for more cabbage.
+    /// Cold and fed: if a wagon comes from the neighbours it is one of wood, and not of cabbage.
     #[test]
     fn am_kalten_ofen_kauft_er_keinen_kohl() {
         let mut w = kalter_morgen();
         w.haushalte.iter_mut().for_each(|h| (h.kalt, h.glut) = (1., 0.));
+        (w.rang, w.taler) = (regeln::wunsch::Rang::Dorf, 2000);
         for krank in [false, true] {
             w.leute.iter_mut().for_each(|m| m.krank = krank);
             let r = rat(&w);
-            let Wunsch::Tu(Befehl::Bestelle(x, n)) = r.tu else { panic!("{}", r.text) };
-            println!("{} ({n})", r.text);
-            assert_eq!(x, Ware::Brennholz, "{}", r.text);
-            assert!(n > 0 && n as i32 * w.bestellpreis(x) <= w.taler, "{n} für {}", w.taler);
+            println!("{}", r.text);
+            assert!(!matches!(r.tu, Wunsch::Tu(Befehl::Fuhre(Ware::Kohl))), "{}", r.text);
         }
+        assert!(matches!(rat(&w).tu, Wunsch::Tu(Befehl::Fuhre(Ware::Brennholz))), "{}", rat(&w).text);
     }
     /// Everybody lies in bed and the dealer comes after the funeral: he does not sell that as help, he has sent to the monastery.
     #[test]
@@ -411,24 +412,7 @@ mod proben {
         w.leute.iter_mut().for_each(|m| m.krank = true);
         let r = rat(&w);
         println!("{}", r.text);
-        assert!(w.brueder_kommen().is_some() && r.text.contains("Kloster") && !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))), "{}", r.text);
-    }
-    /// Spears for the whole tower are on order: he does not ask for the same ones again, not even while somebody carries them to the tower.
-    #[test]
-    fn bestellte_spiesse_bestellt_er_nicht_noch_einmal() {
-        use Art::*;
-        let mut w = mit(1, Fischer, &[Forsthuette, Holzfaeller, Saege, Uferhaus, Fischer, Wachturm]);
-        w.taler = 300;
-        let turm = w.bauten.iter().find(|b| b.art == Wachturm).unwrap().id;
-        w.leute.iter_mut().filter(|m| m.tauglich()).take(3).for_each(|m| m.arbeit = Some(turm));
-        let spiess = |w: &Welt| abhilfe(w, Ware::Waffen, w.spiesse_fehlen(), 1).is_some();
-        assert!(w.spiesse_fehlen() >= 3 && spiess(&w));
-        let n = w.spiesse_fehlen();
-        w.befehl(Befehl::Bestelle(Ware::Waffen, n)).unwrap();
-        assert!(w.spiesse_fehlen() == 0 && !spiess(&w));
-        w.bestellt[Ware::Waffen as usize] = 0;
-        w.leute[0].traegt = Some((Ware::Waffen, n));
-        assert!(w.spiesse_fehlen() == 0 && !spiess(&w));
+        assert!(w.brueder_kommen().is_some() && r.text.contains("Kloster"), "{}", r.text);
     }
     /// Where the master has died today nobody can be sent, and nobody is asked for.
     #[test]
@@ -528,16 +512,16 @@ mod proben {
         w.befehl(Befehl::Bau { art: a, ort, dreh }).expect("nachts lässt sich nichts hinstellen");
         assert!(!nachts(&w) || !rat(&w).was.1.starts_with("tempo"), "die Nacht ist kurz, niemand dreht mehr an der Uhr");
     }
-    /// The first money decision is the player's: never more than the purse holds, whatever the steward would like.
+    /// The chest runs dry: first what is kept back although there is plenty of it, then a word about the tax, and at a high one he says nothing.
     #[test]
-    fn der_vorschlag_bleibt_im_beutel() {
+    fn bei_leerer_truhe_denkt_er_an_die_steuer() {
         let mut w = Welt::neu(3);
-        for taler in [0, 1, 20, 500] {
-            w.taler = taler;
-            let n = crate::tafel::bogen::reicht(&w, Ware::Kohl, 12);
-            assert!(n <= 12 && n as i32 * w.bestellpreis(Ware::Kohl) <= taler, "{n} für {taler}");
-        }
-        assert_eq!(crate::tafel::bogen::reicht(&w, Ware::Kohl, 12), 12);
+        assert!(matches!(geld(&w).unwrap().tu, Wunsch::Blatt(Some(Blatt::Markt))));
+        w.bauten[0].lager[Ware::Bretter] += 60;
+        w.steuer.gesperrt[Ware::Bretter as usize] = true;
+        assert!(matches!(geld(&w).unwrap().tu, Wunsch::Tu(Befehl::Sperre(Ware::Bretter, false))));
+        (w.steuer.gesperrt[Ware::Bretter as usize], w.steuer.satz) = (false, 25);
+        assert!(geld(&w).is_none());
     }
     /// The row opens with what he asks for in the hand, and with nothing asked for it is what was built last.
     #[test]

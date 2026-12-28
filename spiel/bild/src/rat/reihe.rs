@@ -1,85 +1,46 @@
 //! The order in which he thinks of things: what hurts first, what is missing next, what would be nice last.
 use super::*;
 
-/// Coins come from the dealers: what one of the next guests takes and we can spare or make.
-/// Nothing if something is for sale already.
+/// The chest is empty: what is kept from the dealers although plenty of it lies about goes free again, else it is a matter of the tax.
+/// Where people pay more than enough already he says nothing.
 pub(super) fn geld(welt: &Welt) -> Option<Rat> {
-    let macht = |w: Ware| welt.bauten.iter().any(|b| b.fertig() && kette(b, w).1);
-    // The first notch may stand on what the benches will bring, the next ones need something to spare.
-    let erste = welt.kerben.iter().all(|k| k.is_none());
-    let knapp = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>() < 5 * welt.haushalte.len() as u32;
-    let rest = |w: Ware| welt.bestand(w) as i32 - 10;
-    // Enough lies ready for them already.
-    if Ware::ALLE.iter().map(|&w| welt.kerben[w as usize].filter(|_| welt.uebersaettigt(w) == 0).map_or(0, |k| (welt.bestand(w) as i32 - k as i32).max(0) * w.wert())).sum::<i32>()
-        > 40
-    {
-        return None;
-    }
-    let zahlt = |w: Ware| {
-        welt.kerben[w as usize].is_none()
-            && welt.uebersaettigt(w) == 0
-            && !matches!(w, Ware::Brennholz | Ware::Korn | Ware::Brot)
-            && (rest(w) > 0 || erste && macht(w))
-            && !(knapp && Ware::ESSEN.contains(&w))
-    };
-    let w = (welt.tag()..welt.tag() + 9)
-        .filter(|&t| welt.haendlertag(t))
-        .find_map(|t| welt.gaeste(t).into_iter().flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| rest(w).max(1) * w.wert()))?;
-    Some(Rat {
-        text: heute(
+    use regeln::markt::Gast::*;
+    let genug = 10 + 2 * welt.haushalte.len() as u32;
+    let will = |w: Ware| [Kraemer, Salzfuhrmann, Tuchhaendlerin, Kornhaendler].iter().any(|g| g.will().contains(&w));
+    let liegt = |w: &Ware| welt.steuer.gesperrt[*w as usize] && will(*w) && welt.bestand(*w) > genug && welt.uebersaettigt(*w) == 0;
+    if let Some(w) = Ware::ALLE.into_iter().filter(liegt).max_by_key(|&w| welt.bestand(w) as i32 * w.wert()) {
+        let text = heute(
             welt,
             &[
-                "Verkauft von „{w}“ alles bis auf zehn Stück, uns geht das Geld aus.",
-                "Wenn Ihr von „{w}“ alles bis auf zehn Stück verkauft, kommt wieder Geld ins Haus.",
-                "Wir brauchen Geld, aber zehn Stück von „{w}“ würd ich beim Verkaufen zurückbehalten.",
+                "Uns geht das Geld aus, und bei uns liegt noch so viel „{w}“ herum. Wollt Ihr den Verkauf wieder erlauben?",
+                "Von „{w}“ haben wir mehr als genug. Dürfen wir wieder etwas davon verkaufen? Dann käme auch wieder Geld in die Truhe.",
             ],
         )
-        .replace("{w}", w.name()),
-        warum: ("ware", "taler".into()),
-        was: warenbild(w),
-        art: None,
-        tu: Wunsch::Tu(Befehl::Kerbe(w, Some(10))),
-        eilt: false,
-    })
+        .replace("{w}", w.name());
+        return Some(Rat { text, warum: ("ware", "taler".into()), was: warenbild(w), art: None, tu: Wunsch::Tu(Befehl::Sperre(w, false)), eilt: false });
+    }
+    if welt.steuer.satz >= MUTET_ZU {
+        return None;
+    }
+    let text = heute(
+        welt,
+        &[
+            "Wollt Ihr mit mir mal nachschauen, wie viel Steuer die Leute zahlen? In der Truhe liegt nicht mehr viel.",
+            "Schaut Euch doch bitte mal die Steuer an, uns geht langsam das Geld aus.",
+            "Vielleicht sollten die Leute ein bisschen mehr Steuer zahlen, unsere Truhe ist bald leer.",
+        ],
+    );
+    Some(Rat { text: text.into(), warum: ("ware", "taler".into()), was: ("grund", "steuer".into()), art: None, tu: Wunsch::Blatt(Some(Blatt::Markt)), eilt: false })
 }
-/// More has gone out this week than has come in, and in the store lies something nobody has ever put up for sale.
+/// Up to this rate he thinks people can bear a little more.
+const MUTET_ZU: u8 = 15;
+/// More goes out than comes in.
+fn zahlen_drauf(welt: &Welt) -> bool {
+    welt.kassentage() >= regeln::kalender::RUNDE as i32 && welt.woche().iter().sum::<i32>() < 0
+}
 fn rotes_buch(welt: &Welt) -> Option<Rat> {
-    if !welt.zahlt_sold() || welt.kassentage() < regeln::kalender::RUNDE as i32 || welt.woche().iter().sum::<i32>() >= 0 {
-        return None;
-    }
-    let essen = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>();
-    let familien = welt.haushalte.len() as u32;
-    // Of food everybody keeps his share, and a good deal has to be there altogether.
-    let bleibt = |w: Ware| if Ware::ESSEN.contains(&w) { 10 + 2 * familien } else { 10 };
-    let uebrig = |w: Ware| welt.bestand(w).saturating_sub(bleibt(w));
-    let zahlt = |w: Ware| {
-        welt.kerben[w as usize].is_none()
-            && welt.uebersaettigt(w) == 0
-            && !matches!(w, Ware::Brennholz | Ware::Korn | Ware::Brot)
-            && uebrig(w) >= 15
-            && (essen >= 5 * familien || !Ware::ESSEN.contains(&w))
-    };
-    let kommt = (welt.tag()..welt.tag() + 9).filter(|&t| welt.haendlertag(t)).flat_map(|t| welt.gaeste(t));
-    let w = kommt.flat_map(|g| g.will()).copied().filter(|&w| zahlt(w)).max_by_key(|&w| uebrig(w) as i32 * w.wert())?;
-    let k = bleibt(w);
-    Some(Rat {
-        text: heute(
-            welt,
-            &[
-                "Diese Woche zahlen wir drauf. Verkauft „{w}“ bis auf {k} Stück.",
-                "Von „{w}“ haben wir {n} Stück. Verkauft alles bis auf {k}, damit wir wieder Geld einnehmen.",
-                "Wir geben mehr aus, als wir einnehmen. Verkauft von „{w}“ alles bis auf {k} Stück.",
-            ],
-        )
-        .replace("{w}", w.name())
-        .replace("{k}", &k.to_string())
-        .replace("{n}", &welt.bestand(w).to_string()),
-        warum: ("ware", "taler".into()),
-        was: warenbild(w),
-        art: None,
-        tu: Wunsch::Tu(Befehl::Kerbe(w, Some(k as u16))),
-        eilt: false,
-    })
+    let r = geld(welt).filter(|_| welt.zahlt_sold() && zahlen_drauf(welt))?;
+    Some(Rat { text: dazu("Wir geben mehr aus, als wir einnehmen.", &r), ..r })
 }
 /// Children alone, the dead, the sick and ovens gone cold beside a full store go before everything else.
 pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
@@ -131,8 +92,7 @@ pub(super) fn not_zuerst(welt: &Welt) -> Option<Rat> {
         if welt.holz_vor_essen() {
             fehlt.reverse();
         }
-        let wagen = |w| wagen(welt, w, 24.max(2 * welt.haushalte.len() as u16)).filter(|r| matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))) && !zu_spaet(welt, r));
-        if let Some(r) = fehlt.into_iter().filter(|x| x.1 && welt.bestellt[x.0 as usize] == 0).find_map(|x| wagen(x.0)) {
+        if let Some(r) = fehlt.into_iter().filter(|x| x.1).find_map(|x| fuhre(welt, x.0)) {
             return rat(format!("Alle Erwachsenen sind krank oder verletzt. {}", r.text), "krank", r.was, r.tu);
         }
         if welt.zu_helfen().is_none()
@@ -270,26 +230,23 @@ fn dringend(welt: &Welt) -> Option<Rat> {
         return Some(r);
     }
     // Before the first robber comes, not after the eleventh.
-    let n = welt.spiesse_fehlen();
-    let teuer: i32 = Ware::ALLE.iter().map(|&w| welt.bestellt[w as usize] as i32 * (w.wert() + 1)).sum();
     let leer = welt.bauten.iter().any(|b| b.art == Art::Wachturm && welt.unbewaffnet(b) > 0);
-    if n > 0 && (leer || welt.bauten.iter().any(|b| b.art == Art::Wachturm && !b.fertig())) {
-        if let Some(r) = geld(welt).filter(|_| teuer > welt.taler) {
-            let r = Rat { text: dazu("Für die Bestellungen reicht unser Geld wohl nicht.", &r), eilt: leer, ..r };
-            if !satt(&r) {
-                return Some(r);
-            }
+    // The dealer brings them by himself, if only the chest can pay for them.
+    let arm = welt.bestellt[Ware::Waffen as usize] > 0 && welt.taler - welt.steuer.ruecklage < welt.bestellpreis(Ware::Waffen);
+    if let Some(r) = geld(welt).filter(|_| leer && arm) {
+        let r = Rat { text: dazu("Für neue Spieße reicht unser Geld wohl nicht.", &r), eilt: leer, ..r };
+        if !satt(&r) {
+            return Some(r);
         }
-        if let Some(r) = abhilfe(welt, Ware::Waffen, n, 1) {
-            let wer = if leer { "Der Turmwache fehlen Spieße." } else { "Wir brauchen Spieße für die Wache." };
-            let r = Rat { text: dazu(wer, &r), eilt: leer, ..r };
-            if !satt(&r) {
-                return Some(r);
-            }
+    }
+    if let Some(r) = abhilfe(welt, Ware::Waffen, 1).filter(|_| leer && welt.spiesse_fehlen() > 0) {
+        let r = Rat { text: dazu("Der Turmwache fehlen Spieße.", &r), eilt: leer, ..r };
+        if !satt(&r) {
+            return Some(r);
         }
     }
     let markt = welt.bauten.iter().any(|b| b.art == Art::Marktplatz && b.fertig());
-    if let Some(r) = geld(welt).filter(|_| markt && welt.taler < 30.max(teuer)).filter(|r| !satt(r)) {
+    if let Some(r) = geld(welt).filter(|_| markt && welt.taler < welt.steuer.ruecklage && zahlen_drauf(welt)).filter(|r| !satt(r)) {
         return Some(r);
     }
     // For a minute or two the lake is the news of the day.
@@ -322,7 +279,7 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     for b in welt.bauten.iter().filter(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none()) {
         if let Lage::WartetBau(w) = welt.lage(b.id)
             && welt.baustoff_fehlt(b)
-            && let Some(r) = abhilfe(welt, w, b.fehlt(w), 2)
+            && let Some(r) = abhilfe(welt, w, 2)
         {
             let r = Rat { text: dazu(&format!("{}: Zum Bauen fehlt uns noch {}.", b.art.name(), w.name()), &r), ..r };
             if !satt(&r) {
@@ -367,7 +324,7 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
         }
     }
     if welt.werkzeugnot() > 0 && welt.geschichte.gemacht[Ware::Werkzeug as usize] > 0 {
-        if let Some(r) = abhilfe(welt, Ware::Werkzeug, welt.werkzeugnot().min(6) as u16, 2) {
+        if let Some(r) = abhilfe(welt, Ware::Werkzeug, 2) {
             let r = Rat { text: dazu("Wir haben zu wenig Werkzeug.", &r), ..r };
             if !satt(&r) {
                 return Some(r);
@@ -385,7 +342,7 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     let sitzt = |b: &regeln::Bau| b.fertig() && b.rezept().is_some() && b.ruhe > 0.5 * regeln::TAG as f32;
     let entbehrt = |b: &regeln::Bau| if let Lage::Fehlt(w) = welt.lage(b.id) { Some((b.art, w)) } else { None };
     for (art, w) in welt.bauten.iter().filter(|b| sitzt(b)).filter_map(entbehrt).filter(|x| macher(x.1).is_none() || matches!(x.1, Ware::Eisen | Ware::Kohle)) {
-        if let Some(r) = abhilfe(welt, w, 12, 0) {
+        if let Some(r) = abhilfe(welt, w, 0) {
             let text =
                 texte::haus(&heute(welt, &["{Bei} fehlt uns {w}.", "{Der} wartet auf Nachschub an {w}.", "{Bei} geht’s ohne {w} nicht weiter."]), art).replace("{w}", w.name());
             let r = Rat { text: dazu(&text, &r), ..r };

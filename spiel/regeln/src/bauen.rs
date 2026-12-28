@@ -491,7 +491,6 @@ pub enum Nein {
     Voll,
     Gesperrt,
     Taler,
-    Ausverkauft,
     /// Built, but not all of the line.
     Luecke,
     /// A road meets a wall where there is no gate.

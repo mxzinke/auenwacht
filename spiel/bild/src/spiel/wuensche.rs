@@ -138,23 +138,11 @@ impl Spiel {
                 }
                 Wunsch::Tu(ref b) if self.fragt_nach(b) => laut = "tafelAuf",
                 Wunsch::Tu(b) => {
-                    let handel = matches!(b, Befehl::Kaufe { .. } | Befehl::Gebiet(_));
-                    // At the market the order stands beside the button. Anywhere else it needs a word.
-                    let bestellt = if let Befehl::Bestelle(x, n @ 1..) = b {
-                        self.welt.bringt_wann(x).filter(|_| self.blatt != Some(Blatt::Markt)).map(|(tag, _)| texte::bestellt(x, n, tag.saturating_sub(self.welt.tag())))
-                    } else {
-                        None
-                    };
-                    let handel = handel || matches!(b, Befehl::Fuhre(_));
-                    if matches!(b, Befehl::Bestelle(..)) {
-                        tafel::bogen::schlage_vor(None);
-                    }
-                    // What was bought need not have a place of its own in the bar: say where it went.
-                    let bestellt = bestellt.or(if let Befehl::Kaufe { ware, menge, .. } = b { Some(format!("+{menge} {}, ins Lager", ware.name())) } else { None });
+                    let handel = matches!(b, Befehl::Gebiet(_) | Befehl::Fuhre(_) | Befehl::Anlass(..));
                     let fuhre = matches!(b, Befehl::Fuhre(_)) && self.blatt != Some(Blatt::Markt);
                     let geht = self.welt.befehl(b);
-                    let bestellt = bestellt
-                        .or_else(|| self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag()))));
+                    // Anywhere but at the market an order needs a word.
+                    let bestellt = self.welt.nachbarfuhre.da.as_ref().filter(|_| fuhre).map(|f| texte::fuhre_kommt(f.ware, f.menge, f.kommt.saturating_sub(self.welt.tag())));
                     if let (Ok(()), Some(s), Some(t)) = (&geht, bestellt, &mut self.teile) {
                         t.tafel.rufe(&s, self.maus);
                     }
@@ -313,7 +301,6 @@ impl Spiel {
                     } else {
                         "tafelAuf"
                     };
-                    tafel::bogen::schlage_vor(None);
                     self.blatt_seit = self.uhr;
                     self.vor_dem_buch = None;
                     if let Some(t) = &mut self.teile {
@@ -594,14 +581,6 @@ impl Spiel {
                     laut = "seite";
                     if let Some(t) = &mut self.teile {
                         t.tafel.aushang.blaettern(leute);
-                    }
-                }
-                Wunsch::Vorschlag(x, n) => {
-                    tafel::bogen::schlage_vor(Some((x, tafel::bogen::reicht(&self.welt, x, n))));
-                    if self.blatt != Some(Blatt::Markt) {
-                        (self.blatt, self.blatt_seit, self.vor_dem_buch) = (Some(Blatt::Markt), self.uhr, None);
-                        (self.wahl, self.modus, self.gruppe) = (Wahl::Nichts, Modus::Schau, None);
-                        laut = "tafelAuf";
                     }
                 }
                 Wunsch::Nachlese => {

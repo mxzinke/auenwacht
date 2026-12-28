@@ -145,6 +145,20 @@ impl Welt {
         if self.herren.auftrag.as_ref().is_some_and(|a| a.ziel == Ziel::Fest) {
             amt[Wein as usize] = bis(1, Wein);
         }
+        // A word given at the gate is the lord's to keep.
+        for b in self.bitten.iter().filter(|b| b.stand == crate::wunsch::Stand::Versprochen) {
+            use crate::wunsch::Anliegen::*;
+            let w = match b.was {
+                Speise(w) => w,
+                Fest => Wein,
+                Werkzeug => Ware::Werkzeug,
+                Tuch => Ware::Tuch,
+                _ => continue,
+            };
+            if da[w as usize] == 0 && self.bringt_wann(w).is_some() {
+                amt[w as usize] = amt[w as usize].max(1);
+            }
+        }
         for w in Ware::ALLE {
             let i = w as usize;
             let a = amt[i].max(self.steuer.zusatz[i] as u32);

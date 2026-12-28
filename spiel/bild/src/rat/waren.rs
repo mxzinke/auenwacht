@@ -65,9 +65,9 @@ pub(super) fn neue_ader(welt: &Welt, w: Ware) -> Option<Rat> {
     let art = if huette_bei(welt, a.ort) { Art::Stollen } else { Art::Berghuette };
     Some(Rat { text, warum: warenbild(w), was: hausbild(art), art: None, tu: Wunsch::Wahl(Wahl::Ader(i)), eilt: false })
 }
-/// The first step out of a shortage: hands, a halted bench, a missing workshop, or the dealer.
-/// Nothing if help is on its way already.
-pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
+/// The first step out of a shortage: hands, a halted bench, a missing workshop.
+/// Nothing if help is on its way already. What nobody here makes the dealers bring by themselves.
+pub fn abhilfe(welt: &Welt, w: Ware, tief: u8) -> Option<Rat> {
     let da = |l: Lage| welt.bauten.iter().find(|b| b.fertig() && kette(b, w).1 && std::mem::discriminant(&welt.lage(b.id)) == std::mem::discriminant(&l));
     let rat = |text: String, was: Zeichen, tu: Wunsch| Some(Rat { text, warum: warenbild(w), was, art: None, tu, eilt: false });
     if let Some(b) = da(Lage::KeineHand) {
@@ -107,38 +107,14 @@ pub fn abhilfe(welt: &Welt, w: Ware, menge: u16, tief: u8) -> Option<Rat> {
     }
     // A bench that waits: look for what it waits for.
     let wartet = welt.bauten.iter().filter(|b| b.fertig() && kette(b, w).1).find_map(|b| if let Lage::Fehlt(x) = welt.lage(b.id) { Some(x) } else { None });
-    if let Some(r) = wartet.filter(|&x| tief > 0 && x != w && w != Ware::Waffen).and_then(|x| abhilfe(welt, x, 4, tief - 1)) {
+    if let Some(r) = wartet.filter(|&x| tief > 0 && x != w && w != Ware::Waffen).and_then(|x| abhilfe(welt, x, tief - 1)) {
         return Some(r);
     }
     // Goods for the guard cannot wait until a smithy stands.
     if let Some(r) = macher(w).filter(|_| w != Ware::Waffen).and_then(|a| schritt(welt, a)) {
         return Some(Rat { warum: warenbild(w), ..r });
     }
-    // Nobody orders what lies on the stall over there.
-    if let Some(h) = welt.am_stand(w) {
-        return rat(texte::am_stand(w, h.gast, welt.tag()), ("gesicht", texte::gastbild(h.gast).into()), Wunsch::Blatt(Some(Blatt::Markt)));
-    }
-    wagen(welt, w, menge)
-}
-/// The next dealer brings it: as much as the purse bears. With an empty one it is about the thalers first.
-pub(super) fn wagen(welt: &Welt, w: Ware, menge: u16) -> Option<Rat> {
-    let (tag, gast) = welt.bringt_wann(w).filter(|_| menge > 0)?;
-    let n = menge.min(welt.bezahlbar(w));
-    if n == 0 {
-        return geld(welt);
-    }
-    Some(Rat {
-        text: texte::bestelle(w, gast, tag - welt.tag().min(tag)),
-        warum: warenbild(w),
-        was: ("gesicht", texte::gastbild(gast).into()),
-        art: None,
-        tu: Wunsch::Tu(Befehl::Bestelle(w, n)),
-        eilt: false,
-    })
-}
-/// The wagon would come to a house where nobody opens any more.
-pub(super) fn zu_spaet(welt: &Welt, r: &Rat) -> bool {
-    matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(w, _)) if welt.bringt_wann(w).is_some_and(|(tag, _)| !welt.kommt_rechtzeitig(w, tag)))
+    None
 }
 /// Whoever cannot get up is helped by the monastery, and sooner than by any dealer.
 pub(super) fn kloster(welt: &Welt) -> Option<Rat> {
@@ -148,26 +124,20 @@ pub(super) fn kloster(welt: &Welt) -> Option<Rat> {
         heute(welt, &["{wann} kommen zwei Brüder aus dem Kloster und packen mit an.", "{wann} helfen uns zwei Brüder aus dem Kloster bei der Arbeit."]).replace("{wann}", wann);
     Some(Rat { text, warum: ("grund", "krank".into()), was: ("knopf", "suche".into()), art: None, tu: Wunsch::Hin(ort), eilt: true })
 }
-/// Firewood for tonight rather than for next week: a free axe, a wagon that comes in time, the monastery, and else the wagon all the same.
+/// Firewood for tonight rather than for next week: a free axe, a wagon from the neighbours, the monastery.
 pub(super) fn holz_her(welt: &Welt) -> Option<Rat> {
-    let menge = 2 * welt.haushalte.len() as u16;
-    let bald = |r: &Rat| !zu_spaet(welt, r);
-    let bestellen = || wagen(welt, Ware::Brennholz, menge).filter(|_| welt.bestellt[Ware::Brennholz as usize] == 0);
-    let hier = || abhilfe(welt, Ware::Brennholz, menge, 0).filter(bald);
-    // By a cold stove nobody waits for a hut either, as long as a dealer comes in time.
-    hier()
+    // By a cold stove nobody waits for a hut either, as long as there is any other way.
+    abhilfe(welt, Ware::Brennholz, 0)
         .filter(|r| r.art.is_none())
         .or_else(|| winterholz(welt).filter(|r| r.art.is_none()))
-        .or_else(|| bestellen().filter(bald))
+        .or_else(|| fuhre(welt, Ware::Brennholz))
+        .or_else(|| abhilfe(welt, Ware::Brennholz, 0))
         .or_else(|| kloster(welt))
-        .or_else(hier)
         .or_else(|| winterholz(welt))
-        .or_else(bestellen)
 }
 /// Food for more mouths: whoever makes it already gets company as long as there is room.
-/// With empty pots nobody waits for a hut: first what the dealer lends or brings.
+/// With empty pots nobody waits for a hut: first what the dealer lends or the neighbours bring.
 pub(super) fn essen_her(welt: &Welt) -> Option<Rat> {
-    let menge = 12.max(2 * welt.haushalte.len() as u16);
     if let Some(h) = welt.haendler.iter().find(|h| welt.leiht(h)) {
         let (n, dann) = welt.leihe(h);
         return Some(Rat {
@@ -182,13 +152,9 @@ pub(super) fn essen_her(welt: &Welt) -> Option<Rat> {
     let leer = Ware::ESSEN.iter().map(|&w| welt.bestand(w)).sum::<u32>() * 4 < welt.einwohner() as u32;
     let zahl = |a: Art| welt.bauten.iter().filter(|b| b.art == a).count();
     let ganz = welt.haushalte.len();
-    let selbst = |auch_bau: bool| {
-        let taugt = |r: &Rat| if r.art.is_some() { auch_bau } else { !matches!(r.tu, Wunsch::Tu(Befehl::Bestelle(..))) };
-        [Ware::Fisch, Ware::Brot].into_iter().find_map(|w| abhilfe(welt, w, 12, 2).filter(taugt))
-    };
-    let kohl = || abhilfe(welt, Ware::Kohl, menge, 0).filter(|r| !zu_spaet(welt, r));
+    let selbst = |auch_bau: bool| [Ware::Fisch, Ware::Brot].into_iter().find_map(|w| abhilfe(welt, w, 2).filter(|r| auch_bau || r.art.is_none()));
     selbst(!leer)
-        .or_else(|| kohl().filter(|_| leer))
+        .or_else(|| fuhre(welt, Ware::Kohl).filter(|_| leer))
         .or_else(|| selbst(true))
         .or_else(|| {
             let a = [(Art::Fischer, 5), (Art::Acker, 6)]
@@ -199,7 +165,7 @@ pub(super) fn essen_her(welt: &Welt) -> Option<Rat> {
             Some(Rat { text: format!("{wer}, sonst kriegen wir unsere {ganz} Familien kaum satt."), ..neubau(a, false) })
         })
         .or_else(|| kloster(welt))
-        .or_else(|| abhilfe(welt, Ware::Kohl, menge, 0))
+        .or_else(|| fuhre(welt, Ware::Kohl))
 }
 /// The axes are busy and still the sites wait, while others stand about: one more woodcutter.
 pub(super) fn mehr_holz(welt: &Welt) -> Option<Rat> {

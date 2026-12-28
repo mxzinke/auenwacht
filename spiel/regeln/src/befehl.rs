@@ -47,15 +47,12 @@ pub enum Befehl {
     },
     Versprich(u32),
     Ablehnen(u32),
-    Kerbe(Ware, Option<u16>),
     /// Per cent of everything earned and traded, thalers the chest keeps back, and a good that is not for sale.
     Steuersatz(u8),
     Ruecklage(i32),
     Sperre(Ware, bool),
     /// Which way to go on one of `Welt::anlaesse`.
     Anlass(u32, u8),
-    /// May this go to a dealer below its value?
-    Billig(Ware, bool),
     /// Players, guests and dancing for thalers.
     Kirchweih,
     /// The travelling master, for the biggest site.
@@ -66,13 +63,6 @@ pub enum Befehl {
     Fehde(crate::fehde::Antwort),
     /// The answer to the master of the church, and his thalers.
     Kirche(crate::kirche::Wahl),
-    Kaufe {
-        haendler: u32,
-        ware: Ware,
-        menge: u16,
-    },
-    /// So many loads shall the next dealer leave here; 0 takes the order back.
-    Bestelle(Ware, u16),
     /// A whole wagon of it from the neighbours, paid at once.
     Fuhre(Ware),
     /// What the place is called from now on. After the first day a new sign costs thalers, see `umtaufen_preis`.
@@ -286,21 +276,6 @@ impl Welt {
                 if !self.anlass_antwort(id, k) {
                     return Err(Nein::Gesperrt);
                 }
-            }
-            Befehl::Kerbe(w, n) => {
-                self.kerben[w as usize] = n;
-                self.steuer.gesperrt[w as usize] = n.is_none();
-            }
-            Befehl::Billig(w, ja) => self.billig[w as usize] = ja,
-            Befehl::Kaufe { haendler, ware, menge } => {
-                return self.kaufe(haendler, ware, menge);
-            }
-            Befehl::Bestelle(w, n) => {
-                if n > 0 && self.bringt_wann(w).is_none() {
-                    return Err(Nein::Ausverkauft);
-                }
-                self.steuer.zusatz[w as usize] = n;
-                self.bestellt[w as usize] = n;
             }
             Befehl::Fuhre(w) => return self.fuhre_bestellen(w),
             Befehl::Name(n) => {

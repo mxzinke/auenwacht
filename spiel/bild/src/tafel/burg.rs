@@ -359,7 +359,7 @@ impl Werk {
                             ("grund", "sicher", "Zuflucht für die Kinder"),
                             ("rang", "reichsstadt", "Für den Rang „Reichsstadt“ brauchst du die Stadtkirche."),
                         ],
-                        Art::Glockenturm => &[("knopf", "markt", "Händler kaufen zwei Fuhren mehr, bevor der Preis fällt."), ("ware", "taler", "Du verdienst am Markttag mehr.")],
+                        Art::Glockenturm => &[("knopf", "markt", "Händler kaufen zwei Fuhren mehr, bevor der Preis fällt."), ("ware", "taler", "Du verdienst am Markt mehr.")],
                         Art::Gaestehaus => &[
                             ("ware", "taler", "Gäste zahlen für die Übernachtung und geben mehr, wenn sie Abendessen bekommen."),
                             ("knopf", "markt", "Händler bleiben einen zweiten Tag zum Handeln."),
@@ -383,7 +383,7 @@ impl Werk {
                     (
                         self.medaillon(bild("gesicht", "bulle"), 58., false, kurz, tu),
                         &[
-                            ("gesicht", "kalb", "Die Kühe der Bauernhöfe kalben. Am Markttag kauft ein Händler die großen Kälber."),
+                            ("gesicht", "kalb", "Die Kühe der Bauernhöfe kalben. Fremde Händler kaufen die großen Kälber."),
                             ("ware", "taler", "20 Taler für jedes Kalb"),
                             ("ware", "wolle", "Der Mist düngt die Weide. Sie liefert im Jahr zwei Bündel Wolle mehr."),
                         ],
