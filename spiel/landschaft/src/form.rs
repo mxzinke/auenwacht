@@ -299,7 +299,11 @@ fn rumpf(n: &mut Netz, weg: &[(Vector3, f32)], rinde: Color, zacken: f32, steht:
                 0.
             };
             let fleck = 0.5 * (i as f32 * 1.9 + a * 2.).sin();
-            let (moos, k) = if steht { (smooth(0.75, 0., p.y - 0.3 * fleck) * 0.9, 1. - 0.45 * smooth(0.4, 0., p.y)) } else { (smooth(0.05, 1.05, d.y + fleck), 1. - 0.40 * smooth(0.1, -0.7, d.y)) };
+            let (moos, k) = if steht {
+                (smooth(0.75, 0., p.y - 0.3 * fleck) * 0.9, 1. - 0.45 * smooth(0.4, 0., p.y))
+            } else {
+                (smooth(0.05, 1.05, d.y + fleck), 1. - 0.40 * smooth(0.1, -0.7, d.y))
+            };
             let f = rinde.lerp(gruen, moos as f64);
             let ort = p + d * r * beule + achse(i) * zacke;
             // The shader lays the bark along a lying one; a standing one brings its own length, and says so in the alpha.
@@ -428,7 +432,17 @@ fn windwurf(n: &mut Netz) {
         let lang = w.zwischen(0.95, 1.22);
         let krumm = d.cross(x) * w.zwischen(-0.22, 0.22);
         let vorn = mitte - x * 0.15;
-        rohr(n, &[(vorn + d * 0.10, r * 1.2), (vorn + d * 0.42 - x * 0.05, r), (vorn + d * 0.76 + krumm * 0.6 - x * 0.02, r * 0.62), (vorn + d * lang + krumm - x * w.zwischen(-0.05, 0.16), 0.008)], 5, Color::from_rgb(0.27, 0.165, 0.105));
+        rohr(
+            n,
+            &[
+                (vorn + d * 0.10, r * 1.2),
+                (vorn + d * 0.42 - x * 0.05, r),
+                (vorn + d * 0.76 + krumm * 0.6 - x * 0.02, r * 0.62),
+                (vorn + d * lang + krumm - x * w.zwischen(-0.05, 0.16), 0.008),
+            ],
+            5,
+            Color::from_rgb(0.27, 0.165, 0.105),
+        );
     }
 }
 /// A dead trunk that still stands, broken off at the height of a man, and beside it the piece that came down.
@@ -436,7 +450,8 @@ fn strunk(n: &mut Netz) {
     let (x, y, z) = (Vector3::RIGHT, Vector3::UP, Vector3::BACK);
     let grau = Color::from_rgb(0.315, 0.262, 0.205);
     let ab = x * -1.05;
-    let weg = [(-0.25, 0.44, 0.), (0.0, 0.36, 0.), (0.16, 0.285, 0.), (0.5, 0.25, 0.01), (1.0, 0.235, 0.03), (1.45, 0.225, 0.06), (1.62, 0.215, 0.07)].map(|(h, r, q)| (ab + y * h + z * q, r));
+    let weg = [(-0.25, 0.44, 0.), (0.0, 0.36, 0.), (0.16, 0.285, 0.), (0.5, 0.25, 0.01), (1.0, 0.235, 0.03), (1.45, 0.225, 0.06), (1.62, 0.215, 0.07)]
+        .map(|(h, r, q)| (ab + y * h + z * q, r));
     rumpf(n, &weg, grau, 2.6, true);
     stummel(n, ab + Vector3::new(0.12, 0.95, 0.12), ab + Vector3::new(0.30, 1.06, 0.30), ab + Vector3::new(0.42, 1.24, 0.42), 0.040);
     stummel(n, ab + Vector3::new(-0.14, 1.22, -0.08), ab + Vector3::new(-0.36, 1.29, -0.20), ab + Vector3::new(-0.50, 1.40, -0.24), 0.034);
@@ -444,7 +459,8 @@ fn strunk(n: &mut Netz) {
         let d = radial(a);
         schwamm(n, ab + y * h + d * 0.225, d, gross);
     }
-    let liegt = [(-0.42, 0.13, 0.36, 0.150), (0.1, 0.115, 0.30, 0.155), (0.7, 0.10, 0.20, 0.135), (1.2, 0.085, 0.16, 0.112), (1.55, 0.08, 0.15, 0.095)].map(|(a, h, q, r)| (x * a + y * h + z * q, r));
+    let liegt = [(-0.42, 0.13, 0.36, 0.150), (0.1, 0.115, 0.30, 0.155), (0.7, 0.10, 0.20, 0.135), (1.2, 0.085, 0.16, 0.112), (1.55, 0.08, 0.15, 0.095)]
+        .map(|(a, h, q, r)| (x * a + y * h + z * q, r));
     rumpf(n, &liegt, grau, 1.4, false);
     stummel(n, Vector3::new(0.35, 0.17, 0.26), Vector3::new(0.50, 0.33, 0.36), Vector3::new(0.68, 0.46, 0.42), 0.042);
     stummel(n, Vector3::new(0.9, 0.11, 0.16), Vector3::new(1.05, 0.12, -0.02), Vector3::new(1.28, 0.10, -0.22), 0.034);
