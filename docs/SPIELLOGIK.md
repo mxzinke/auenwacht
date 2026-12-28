@@ -62,7 +62,7 @@ Dazu kommt dein **Ruf**: freigebig, streng, gerecht und so weiter. Er ist keine 
 - **Auch der harte Herr kann herrschen.** Er zwingt, zahlt mehr Sold und lebt von Beute. Das ist schneller, aber teurer und wackliger.
 - **Es gibt immer einen Weg zurück.** Ein Fest, ein Steuererlass oder ein Sieg drehen die Stimmung.
 
-*Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Arbeit, Geburten, Zuzug und Wegzug. Auf Steuern, Truppen und Diebstahl wirkt sie nicht, und der Ruf bewirkt fast nichts.
+*Heute im Spiel:* Die Stimmung jeder Familie gibt es schon. Sie wirkt auf Steuern, Freiwillige, Arbeit, Geburten, Zuzug und Wegzug. Auf Vergehen wirkt sie noch nicht, und der Ruf bewirkt fast nichts.
 
 ### Erlasse
 
@@ -229,17 +229,20 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 
 ## 11. Reihenfolge beim Umbau
 
-1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. Kleine Mängel drücken nur noch leise
-2. Truppen führen: erst Haltung, Aufstellung und Auswahl, dann Mauern und Patrouille
-3. Erlasse, dazu streng oder gütig
+1. Beliebtheit wirkt auf Steuern und Truppen und ist oben zu sehen. *Fertig*
+2. Truppen führen: Haltung, Aufstellung und Auswahl sind fertig, dann Mauern und Patrouille
+3. Die ersten drei Minuten, alle Gebäude in der Leiste
 4. Streits und Vergehen mit sichtbaren und späteren Folgen, Dorfchronik
-5. Die ersten drei Minuten, alle Gebäude in der Leiste
-6. Heiraten, und die Wege Bauen und Handeln bringen Land, Turnier
-7. Unbekannte Gebiete erkunden, Haken je Gebiet, Eigenheiten der Gegner
-8. Bewohner steigen auf, farbige Karte
-9. List mit Geheimnissen, danach Glaube
-10. Sprecher je Dorf
-11. Die Karte wächst weiter
+5. Erlasse, dazu streng oder gütig
+6. Heiraten einfacher, und die Wege Bauen und Handeln bringen Land
+7. Abstimmen und Abnahme: **Bis hierher geht die Alpha**
+8. Unbekannte Gebiete erkunden, Haken je Gebiet, Eigenheiten der Gegner, Turnier
+9. Bewohner steigen auf, farbige Karte
+10. List mit Geheimnissen, danach Glaube
+11. Sprecher je Dorf
+12. Die Karte wächst weiter
+
+Katapulte, Pech und große Belagerungen kommen nach der Alpha.
 
 Die Zeichen werden nebenher vereinheitlicht. Nicht geplant sind ein großer Forschungsbaum und lange Warenketten.
 
