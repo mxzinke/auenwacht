@@ -13,6 +13,8 @@ pub enum Hand {
     /// The same for a workshop: the house it belongs to and how many metres it is to there.
     Anbau(&'static str, Vec<(u8, u16, bool)>, Art, u32, Option<u16>),
     Kopf(u32),
+    /// What somebody is doing, for which house or with whom.
+    Tut(rat::Zeichen, String, Option<Art>, Option<u32>),
     /// Somebody chosen and a house under the mouse: the right button sends them there, perhaps in exchange for another.
     Umsetzen(u32, u32, bool),
     /// A road: metres, price, how much faster on foot and on wheels.
@@ -288,6 +290,14 @@ impl Tafel {
                     z.add_child(&w.bild(baubild(welt.bau(*b)?.art), 46., ""));
                 }
                 Hand::Kopf(id) => z.add_child(&w.bild(gesicht(welt.wer(*id)?), 50., "")),
+                Hand::Tut((ordner, name), wort, haus, wen) => {
+                    z.add_child(&w.bild(bild(ordner, name), 34., ""));
+                    z.add_child(&w.text(wort, 17, true));
+                    if let Some(p) = haus.map(baubild).or_else(|| Some(gesicht(welt.wer((*wen)?)?))) {
+                        z.add_child(&w.text("→", 19, true));
+                        z.add_child(&w.bild(p, 38., ""));
+                    }
+                }
             }
             let mut r = PanelContainer::new_alloc();
             r.add_theme_stylebox_override("panel", &schildchen());

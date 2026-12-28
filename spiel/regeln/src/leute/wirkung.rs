@@ -313,6 +313,16 @@ impl Welt {
                 m.hand = Some(id);
                 self.leute[i] = k;
             }
+            Wirkung::Zusehen(id) => {
+                if self.wer(id).is_some_and(|x| x.drin.is_none() && crate::zweck::sehenswert(x.haltung) && abstand(x.ort, m.ort) < 4.5) {
+                    return true;
+                }
+                // The axe rests, so there is nothing to stay for.
+                while matches!(m.plan.get(1), Some(Tun::Tu(_, _, Wirkung::Nichts))) {
+                    m.plan.remove(1);
+                }
+                return false;
+            }
             Wirkung::Anrede(id, zeit) => {
                 let ort = m.ort;
                 // Whoever plays a part in a story sticks to it.

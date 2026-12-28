@@ -63,6 +63,7 @@ mod wochenmarkt;
 mod zahltag;
 mod zuchtbulle;
 mod zuzug;
+mod zweck;
 
 /// A file nobody names here would never be tried.
 #[test]
