@@ -696,6 +696,16 @@ impl Boden {
         for b in welt.banden.iter().filter(|b| b.hort.summe() > 0) {
             welt.hortlage(b).into_iter().for_each(|(_, o, _)| hin(o, 0.7));
         }
+        // Nor does it stand in the midsummer fire, or look through the boards they dance on.
+        for a in welt.feier.iter().flat_map(|f| &f.dinge).filter(|a| a.da) {
+            use regeln::fest::Festding::*;
+            match a.was {
+                Grossfeuer => hin(a.ort, 2.4),
+                Feuer => hin(a.ort, 1.4),
+                Buehne => [-1.8, 0., 1.8].iter().for_each(|&x| [-0.9, 0.9].iter().for_each(|&z| hin(a.welt([x, z]), 1.9))),
+                _ => (),
+            }
+        }
         // Nothing grows up between the boards of a threshing floor.
         for (o, w) in welt.bauten.iter().filter(|b| b.hof_steht == regeln::bauen::ALLES).filter_map(|b| b.tenne.as_ref()?.ort) {
             let (s, c) = w.sin_cos();

@@ -48,4 +48,3 @@ Aufwand, `passe` in 2560x1664 auf dem Entwicklungsrechner, Spalte »Chip«: 186,
 - Findet sich bis 20:48 niemand für die Fackel, fängt der Stoß von selbst an zu brennen. Kommt einer nicht durch, wartet das Holz bis 21:48 auf ihn.
 - Nach dem Anzünden ist die Fackel weg. Schöner wäre, man sähe ihn sie hineinwerfen.
 - Die Lagerfeuer der anderen Feste (`Festding::Feuer`) brennen ohne Anzünden und bis zum Abbau. Vorschlag: denselben Ablauf nehmen.
-- Auf der Wiese stehen Grashalme im brennenden Feuer (Ansicht `wiese`). Vorschlag: `kraut.rs` lässt den Kreis unter `Festding::Grossfeuer` aus.
