@@ -206,7 +206,7 @@ impl Welt {
                             })
                         } {
                             Some(mut p) => {
-                                if self.ist_wache(m) && m.fuhre == Fuhre::Hand && steg == [None, None] {
+                                if self.auf_wachweg(m) && steg == [None, None] {
                                     self.wachweg(&mut p);
                                 }
                                 p.reverse();

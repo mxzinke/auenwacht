@@ -814,7 +814,7 @@ pub(crate) struct Weg<'a> {
     pub karte: &'a crate::weg::Karte,
     pub verkehr: &'a Verkehr,
     pub tore: &'a [crate::ring::Torzu],
-    pub bruecken: &'a [crate::strasse::Bruecke],
+    pub wachweg: Option<&'a [crate::strasse::Bruecke]>,
     pub vor: &'a [Mensch],
     pub nach: &'a [Mensch],
     /// How muddy the bare ground is.
@@ -842,8 +842,9 @@ pub(crate) struct Nah {
 impl Weg<'_> {
     /// Turning, or making room for the man coming the other way, can take a foot off the stones.
     pub(crate) fn am_ufer(&self, m: &Mensch, p: Ort, z: Ort) -> Ort {
-        let geht = |q| self.land.trockener_tritt(q, self.bruecken);
-        if m.rotte.is_none() || m.rolle != Rolle::Dorf || geht(p) || !geht(m.ort) || m.stau > DURCH || m.pfad.len() == 1 && !geht(z) {
+        let Some(bruecken) = self.wachweg else { return p };
+        let geht = |q| self.land.trockener_tritt(q, bruecken);
+        if geht(p) || !geht(m.ort) || m.stau > DURCH || m.pfad.len() == 1 && !geht(z) {
             return p;
         }
         let d = abstand(m.ort, p) / abstand(m.ort, z).max(0.01);

@@ -148,6 +148,7 @@ impl Welt {
             // Walkers on a known route, sleepers and simple waits stay in place in the vector.
             let m = &self.leute[i];
             let offen = !self.karte.frei(m.ort) && m.pfad.last().is_some_and(|&z| self.offen_dazwischen(m.ort, z));
+            let wachweg = self.auf_wachweg(m).then_some(self.bruecken.as_slice());
             let m = &mut self.leute[i];
             if m.tot.is_none() && m.gegner.is_none() && m.hand.is_none() {
                 let wartet = match m.plan.front() {
@@ -160,7 +161,7 @@ impl Welt {
                             karte: &self.karte,
                             verkehr: &self.verkehr,
                             tore: &self.ring.tore,
-                            bruecken: &self.bruecken,
+                            wachweg,
                             vor,
                             nach,
                             nass: self.nass,
