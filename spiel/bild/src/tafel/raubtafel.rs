@@ -125,6 +125,7 @@ fn zugstand(z: &Zug) -> (Rottenzeichen, String) {
     }
     match z.stand {
         Zugstand::Ruestet => (R::Sammelt, format!("Deine Leute brechen gegen {:.0} Uhr auf.", regeln::welt::stunde_um(z.ab).round() % 24.)),
+        _ if z.gesehen.is_some() => (R::Stellung, wort("Ein Hirte hat deine Leute gesehen. Wenn er losläuft, sind die drüben gewarnt.")),
         Zugstand::Aufbruch | Zugstand::Marsch => (R::Marschiert, wort("Deine Leute sind auf dem Weg dorthin.")),
         Zugstand::InSicht | Zugstand::Lagert => (R::Stellung, wort("Deine Leute liegen vor dem Dorf im Gras und warten auf dein Wort.")),
         Zugstand::Kampf => (R::Kaempft, wort("Deine Leute gehen hinein.")),
@@ -138,6 +139,8 @@ fn zugstand(z: &Zug) -> (Rottenzeichen, String) {
 fn antworten(z: &Zug) -> &'static [Zugwort] {
     match z.stand {
         _ if z.von != Seite::Wir => &[],
+        // The herdsman on the way has seen them.
+        _ if z.gesehen.is_some() => &[Zugwort::Schweigegeld, Zugwort::Verstecken, Zugwort::Weiter],
         Zugstand::InSicht => &[Zugwort::Weiter, Zugwort::NurVieh, Zugwort::Umkehren],
         Zugstand::Rueckweg if z.verfolgt > 0. && !leer(z) => &[Zugwort::Festhalten, Zugwort::Fallenlassen],
         Zugstand::Rueckweg | Zugstand::Daheim => &[],
@@ -154,7 +157,9 @@ fn sichtbar(z: &Zug) -> bool {
 impl Werk {
     fn wortbild(&self, w: Zugwort) -> (Option<Gd<Texture2D>>, &'static str) {
         match w {
-            Zugwort::Weiter => (wappen::zeichen(Rottenzeichen::Kaempft, 50.), "Weiter: Sie sollen hineingehen."),
+            Zugwort::Schweigegeld => (bild("ware", "taler"), "Gebt ihm sechs Taler, dann hat er heute niemanden gesehen."),
+            Zugwort::Verstecken => (bild("gesicht", "dieb"), "Ab ins Gebüsch, bis er mit seinen Schafen vorbei ist. Das dauert ein bisschen."),
+            Zugwort::Weiter => (wappen::zeichen(Rottenzeichen::Kaempft, 50.), "Weiter! Sie sollen sich nicht aufhalten lassen."),
             Zugwort::NurVieh => (bild("gesicht", "kalb"), "Sie sollen nur ein paar Tiere holen und gleich wieder umkehren."),
             Zugwort::Umkehren => (bild("knopf", "zurueck"), "Umkehren: Sie sollen heimkommen."),
             Zugwort::Festhalten => (bild("knopf", "karre"), "Festhalten: Sie sollen die Beute behalten und sich notfalls wehren."),

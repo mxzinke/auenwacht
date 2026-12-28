@@ -317,14 +317,14 @@ impl Werk {
         let mut b = self.bild(ware(w), 34., "");
         b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
         v.add_child(&b);
-        v.add_child(&self.preis(preis, summe));
+        v.add_child(&self.stueckpreis(preis, summe));
         if !geht {
             v.set_modulate(Color::from_rgba(1., 1., 1., 0.5));
         }
         (v, b)
     }
     /// A small coin and a number. Green is good for us, red is not.
-    fn preis(&self, preis: i32, summe: i32) -> Gd<HBoxContainer> {
+    fn stueckpreis(&self, preis: i32, summe: i32) -> Gd<HBoxContainer> {
         let mut z = self.zeile(2);
         z.set_alignment(box_container::AlignmentMode::CENTER);
         if preis <= 0 {
@@ -417,7 +417,7 @@ impl Werk {
         let mut z = self.zeile(4);
         z.set_alignment(box_container::AlignmentMode::CENTER);
         z.add_child(&self.text(&format!("{n} für"), 15, false));
-        z.add_child(&self.preis(preis, if preis > welt.taler { -1 } else { 0 }));
+        z.add_child(&self.stueckpreis(preis, if preis > welt.taler { -1 } else { 0 }));
         v.add_child(&z);
         v
     }
