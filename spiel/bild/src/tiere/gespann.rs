@@ -5,10 +5,10 @@ use super::*;
 const JOCH: Vector3 = Vector3::new(0., 0.243, 0.03);
 
 /// Between the traces it cannot look back at its wagon, however far round it is led: by how much it has to turn.
-fn zurueck([o, w]: [Ort; 2], blick: f32) -> f32 {
+fn zurueck([o, w]: [Ort; 2], blick: f32, spiel: f32) -> f32 {
     let vorn = (o[0] - w[0]).atan2(o[1] - w[1]);
     let quer = (blick - vorn + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
-    quer.clamp(-1.1, 1.1) - quer
+    quer.clamp(-spiel, spiel) - quer
 }
 /// At the market, before the inn and while it is unloaded the ox has time, and hay before it.
 pub fn rastet(welt: &Welt, m: &Mensch) -> bool {
@@ -91,26 +91,33 @@ impl Tiere {
                     t.ort = [t.ort[0] + z[0] * k, t.ort[1] + z[1] * k];
                 }
             }
+            let strecke = abstand(vorher, t.ort);
             // At the shaft it turns its back to the wagon.
             let schirrt = m.lose && matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Gespann(_, Schirr::Zurueck | Schirr::An))));
             if let (true, Some([o, w])) = (schirrt, m.zug) {
                 let soll = (o[0] - w[0]).atan2(o[1] - w[1]);
                 let dreh = (soll - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh.clamp(-1.7 * dt * tempo, 1.7 * dt * tempo);
-            } else if (l > STRICK * 0.9 || m.lose && l > 1.2) && !m.wagen_steht() && abstand(vorher, t.ort) > 0.0005 {
+            } else if (l > STRICK * 0.9 || m.lose && l > 1.2) && !m.wagen_steht() && strecke > 0.0005 {
                 let mut w = d[0].atan2(d[1]);
-                if let Some(z) = m.zug.filter(|_| !m.lose) {
-                    w += zurueck(z, w);
+                if let Some([o, wagen]) = m.zug.filter(|_| !m.lose) {
+                    // Backing down a lane, the hand is behind the ox. Keep it facing along the shaft,
+                    // allowing it to turn gradually as the step becomes a sidestep round the wagon.
+                    let achse = [o[0] - wagen[0], o[1] - wagen[1]];
+                    let schritt = [t.ort[0] - vorher[0], t.ort[1] - vorher[1]];
+                    let vor = (achse[0] * schritt[0] + achse[1] * schritt[1]) / (abstand(o, wagen).max(0.01) * strecke);
+                    let spiel = 1.1 * ((vor + 0.85) / 0.7).clamp(0., 1.);
+                    w += zurueck([o, wagen], w, spiel);
                 }
                 let dreh = (w - t.blick + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
                 t.blick += dreh * (7. * dt * tempo).min(1.);
             }
             if let Some(z) = m.zug.filter(|_| !m.lose) {
-                t.blick += zurueck(z, t.blick).clamp(-3. * dt * tempo, 3. * dt * tempo);
+                t.blick += zurueck(z, t.blick, 1.1).clamp(-3. * dt * tempo, 3. * dt * tempo);
             }
             // Backwards too.
             let vor = (t.ort[0] - vorher[0]) * t.blick.sin() + (t.ort[1] - vorher[1]) * t.blick.cos();
-            let weg = abstand(vorher, t.ort).copysign(vor);
+            let weg = strecke.copysign(vor);
             let geht = weg.abs() > 0.00001;
             t.v = weg.abs() / (dt * tempo).max(0.001);
             // Before the wagon it leans into the yoke.
