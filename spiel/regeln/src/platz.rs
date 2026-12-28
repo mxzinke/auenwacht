@@ -775,6 +775,19 @@ impl Welt {
                     }
                 }
             }
+            // The body swings past the driver on a tight turn. Avoidance on foot only knew
+            // the old position, and deliberately leaves room for the ox to come closer.
+            if m.drin.is_none() && !m.lose && nah(m.ort, w, 3.2) {
+                let (n, d) = am_zug([o, w], m.ort)[1];
+                if d < 0.28 {
+                    let p = [0, 1].map(|k| m.ort[k] + n[k] * (0.28 - d));
+                    // A wall or a tree may be next to that wheel. Go a little along the side.
+                    let frei = |&q: &Ort| self.karte.tritt(m.ort, q) && !self.land.nass(q) && am_zug([o, w], q).iter().all(|x| x.1 > 0.23);
+                    if let Some(q) = [0., 0.35, -0.35, 0.7, -0.7, 1.05, -1.05].into_iter().map(|t| [p[0] + n[1] * t, p[1] - n[0] * t]).find(frei) {
+                        self.leute[i].ort = q;
+                    }
+                }
+            }
             self.leute[i].zug = Some([o, w]);
         }
     }
@@ -1262,4 +1275,22 @@ fn durch_ein_abgestelltes_gespann_fuehrt_kein_weg() {
         }
     }
     assert!(offen.is_empty(), "{} von 744: {offen:.1?}", offen.len());
+}
+
+#[test]
+fn fuhrmann_bleibt_beim_wenden_neben_dem_wagen() {
+    let mut w = Welt::probeland(4, None);
+    for a in 0..12 {
+        let (s, c) = (a as f32 * std::f32::consts::TAU / 12.).sin_cos();
+        let m = &mut w.leute[0];
+        let achse = [-24., 45.];
+        let ochse = [achse[0] + s * DEICHSEL, achse[1] + c * DEICHSEL];
+        m.ort = [achse[0] + c * 0.9 - s * 0.35, achse[1] - s * 0.9 - c * 0.35];
+        m.fuhre = Fuhre::Ochse;
+        m.drin = None;
+        m.zug = Some([ochse, achse]);
+        w.zuege_ziehen(crate::SCHRITT);
+        let m = &w.leute[0];
+        assert!(am_zug(zug(m), m.ort)[1].1 > 0.24);
+    }
 }
