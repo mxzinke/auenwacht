@@ -72,10 +72,7 @@ impl Welt {
         g.id = self.naechste;
         g.ab += self.spielzeit();
         g.verfaellt += self.spielzeit();
-        if g.namen.is_empty() {
-            let name = |id: u32| self.wer(id).map_or(String::new(), |m| m.name.clone());
-            g.namen = g.zweiter.map_or_else(|| name(g.mensch), |z| format!("{}|{}", name(g.mensch), name(z)));
-        }
+        self.regie_nennt(&mut g);
         self.regie.wartet.push(g);
         if self.regie.wartet.len() > WARTESCHLANGE {
             // The one that hurries least gives way.
@@ -245,7 +242,15 @@ impl Welt {
         v.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         v.into_iter().find_map(|(_, k)| self.fall_besetzt(k))
     }
+    /// Who it is about, unless whoever asked has already said so.
+    fn regie_nennt(&self, g: &mut Gelegenheit) {
+        if g.namen.is_empty() {
+            let name = |id: u32| self.wer(id).map_or(String::new(), |m| m.name.clone());
+            g.namen = g.zweiter.map_or_else(|| name(g.mensch), |z| format!("{}|{}", name(g.mensch), name(z)));
+        }
+    }
     fn regie_zeigt(&mut self, mut g: Gelegenheit) {
+        self.regie_nennt(&mut g);
         self.regie.letzte = self.takt;
         if g.id == 0 {
             self.naechste += 1;

@@ -36,6 +36,7 @@ fn nie_zu_viel_auf_einmal_und_nichts_zweimal() {
             assert!(w.gelegenheiten().len() <= OFFEN && w.gelegenheiten().iter().filter(|g| g.frist.is_some()).count() <= MIT_FRIST);
             for g in w.gelegenheiten() {
                 assert!(w.wer(g.mensch).is_some_and(|m| m.tot.is_none()), "{:?} ohne Fragenden", g.was);
+                assert!(!g.namen.is_empty() && g.zweiter.is_none_or(|_| g.namen.contains('|')), "{:?} nennt niemanden", g.was);
             }
         }
         let verschieden: HashSet<_> = gefragt.iter().collect();
