@@ -158,6 +158,8 @@ struct Figur {
     /// The next clothes, half put on.
     neu: Option<Umkleide>,
     clip: String,
+    /// Has a mug on the go: it stays in the hand between two gulps.
+    krug: bool,
     /// Counts the postures, so that a blow keeps its kind until it is over.
     folge: (Haltung, u32),
     /// Children sit higher than their legs are long.
@@ -335,7 +337,7 @@ impl Leute {
         for art in ["mann", "frau"] {
             for (name, leib, rechts, links) in MIT_WAFFE {
                 let hol = |n: &str| buch.clips.get(&format!("{art}_{n}")).cloned();
-                let Some(lauf) = hol(leib) else { continue };
+                let Some(lauf) = hol(leib.trim_start_matches('~')) else { continue };
                 let (g, l) = (hol(rechts).unwrap_or(lauf.clone()), hol(links));
                 let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.and_then(|l| l.zusatz), ..lauf };
                 buch.clips.insert(format!("{art}_{name}"), c);
@@ -450,6 +452,7 @@ impl Leute {
             laterne_mit: None,
             neu: None,
             clip: String::new(),
+            krug: false,
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
             vor: 0.,
@@ -570,7 +573,7 @@ impl Leute {
         (self.traegt, self.anteil) = ([None; 2], anteil);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
-        let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
+        let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.wer != Wer::Kind && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         let mut tueren: Vec<_> = self.figuren.iter().filter_map(|(id, f)| f.gang.as_ref().map(|g| g.stand(*id))).collect();
         for m in &welt.leute {
             landschaft::atem::atme();
@@ -682,6 +685,7 @@ impl Leute {
                 beladen: beladen.is_some(),
                 ..Umstand::neu(m, welt, oben, nacht, &sitzen, (&mut f.stockt, &mut f.laterne_mit), dt * tempo)
             };
+            f.krug = hat_krug(f.krug, m, &u);
             let zuletzt = f.haelt.clone();
             let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);
             // Over the parapet nobody keeps an arrow on the string, it would go through the wood.

@@ -665,8 +665,8 @@ fn die_ramme_wird_zu_brennholz_und_balken() {
             let da = w.wracks.iter().any(|x| x.ramme);
             w.schritt();
             if da && !w.wracks.iter().any(|x| x.ramme) {
-                let d = w.dinge.last().unwrap();
-                assert!(d.ware == Ware::Stamm && abstand(d.ort, lag) < 0.1);
+                // Somebody else may put something down in the same moment.
+                let d = w.dinge.iter().rfind(|d| d.ware == Ware::Stamm && abstand(d.ort, lag) < 0.1).unwrap();
                 assert!((6. ..19.).contains(&w.stunde()));
                 balken = Some(d.id);
             }
