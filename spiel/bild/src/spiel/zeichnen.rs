@@ -136,6 +136,10 @@ impl Spiel {
         if self.modus.baut() && r.warum.1 != "raeuber" {
             return;
         }
+        // A step that is done takes its words along.
+        if self.welt.wendelin_bemerkt().is_none() && self.gelehrt.take().is_some() {
+            t.tafel.vogt_sagt.take_if(|v| matches!(v.0, Spruch::Rat));
+        }
         // For robbers he interrupts himself, for nothing else.
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
@@ -145,7 +149,9 @@ impl Spiel {
         if bemerkt != self.gelehrt {
             self.gelehrt = bemerkt;
             if bemerkt.is_some() && !r.eilt {
-                t.tafel.vogt_sagt = Some((Spruch::Rat, 20.));
+                // His welcome stands until the fire burns: nobody reads it in passing.
+                let lang = if bemerkt == Some(regeln::einleitung::Lehre::Feuer) { 900. } else { 30. };
+                t.tafel.vogt_sagt = Some((Spruch::Rat, lang));
             }
         }
         // One evening, one word about the place.

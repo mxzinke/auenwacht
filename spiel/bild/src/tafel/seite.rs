@@ -483,6 +483,9 @@ impl Werk {
             v.add_child(&self.satz(t, 19, 290.));
         }
         if let Some(faden) = faden {
+            // What stands above in full needs no second telling under the mouse.
+            let stumm = rat::Rat { text: String::new(), ..faden.clone() };
+            let faden = if sagt == Some(faden.text.as_str()) { &stumm } else { faden };
             let mut weg = self.zeile(8);
             let px = if sagt.is_some() { 48. } else { 42. };
             weg.set_h_size_flags(SizeFlags::SHRINK_END);
