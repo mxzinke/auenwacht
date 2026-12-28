@@ -798,6 +798,8 @@ impl Haeuser {
             } else {
                 burgturm::mauern(welt, b)
             };
+            // The roofer climbs down when the last tiles lie, at 0.91, and the ridge would come a little later. If nobody goes on then, there was a gap to look through.
+            let steht = if b.kirche.is_none() && (0.908..0.926).contains(&steht) { 0.926 } else { steht };
             let frisch = h.fortschritt < 0.;
             if h.fortschritt != steht {
                 h.fortschritt = steht;

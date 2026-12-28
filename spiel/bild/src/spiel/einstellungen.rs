@@ -26,9 +26,9 @@ fn vergroessert() -> bool {
     landschaft::vorab::raeumlich_moeglich() && !volle_kanten()
 }
 /// Without a cable half the pictures are enough, and the battery lasts nearly twice as long.
-/// When the game saves power: 0 never, 1 while the cable is out, 2 always.
+/// When the game saves power: 0 never, 1 while the cable is out, 2 always. Never, until somebody wants it: without `zwischenbilder` it shows only half as much movement.
 pub(crate) fn strom_sparen() -> usize {
-    einstellung("bild", "akku").map_or(1, |w| w.clamp(0., 2.) as usize)
+    einstellung("bild", "akku").map_or(0, |w| w.clamp(0., 2.) as usize)
 }
 /// Whether it does so right now.
 pub(crate) fn spart() -> bool {
@@ -38,9 +38,11 @@ pub(crate) fn spart() -> bool {
         _ => true,
     }
 }
-/// Whether the chip works out every other picture. That belongs to saving power and has no switch of its own. ZWISCHEN=1 turns it on for a played trace as well.
+/// Whether the chip works out every other picture. That belongs to saving power and will have no switch of its own.
+/// For now only with ZWISCHEN=1: it needs to know how everything moves, and for that Godot translates each shader a second time (SHADER_GROUP_ADVANCED).
+/// Those are not among the baked ones, so on a Mac the title stood still for a minute with every core busy.
 pub(crate) fn zwischenbilder() -> bool {
-    landschaft::vorab::zwischenbilder_moeglich() && (spart() || std::env::var_os("ZWISCHEN").is_some())
+    landschaft::vorab::zwischenbilder_moeglich() && std::env::var_os("ZWISCHEN").is_some()
 }
 /// Two fingers zoom like a wheel instead of moving the map.
 pub(crate) fn wischt_nah() -> bool {
@@ -137,7 +139,11 @@ impl Spiel {
     /// 0 the full screen, 1 the largest window, 2 four fifths of the screen, 3 three fifths.
     pub(crate) fn stelle_fenster(&mut self, i: usize) {
         let Some(mut f) = self.base().get_window() else { return };
-        f.set_mode([Mode::FULLSCREEN, Mode::MAXIMIZED][i.min(1)]);
+        // A Mac tells at once, from inside the call, that the mouse has left the window. Meanwhile this game has to be free to hear it.
+        let _frei = self.base_mut();
+        // In a plain full screen a Mac pushes its own bar over ours as soon as the mouse touches the upper edge, and there the map is moved.
+        let ganz = if cfg!(target_os = "macos") { Mode::EXCLUSIVE_FULLSCREEN } else { Mode::FULLSCREEN };
+        f.set_mode([ganz, Mode::MAXIMIZED][i.min(1)]);
         if i < 2 {
             return;
         }

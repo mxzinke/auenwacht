@@ -164,11 +164,7 @@ impl Werk {
                 knopf(&format!("Los, {}", crate::messung::dauert(true)), Wunsch::Messen(true)),
             ),
         ];
-        let was = if landschaft::vorab::zwischenbilder_moeglich() {
-            "Der Mac berechnet jedes zweite Bild aus den Bildern des Spiels."
-        } else {
-            "Das Spiel zeichnet nur halb so viele Bilder."
-        };
+        let was = "Das Spiel zeichnet nur halb so viele Bilder.";
         let aus = ("Aus", "Immer alle Bilder");
         let wahl = if s.akku {
             self.wahl([aus, ("Auf Akku", "Sobald das Kabel ab ist"), ("Immer", "Der Energiesparmodus bleibt auch am Stromkabel aktiv.")], s.strom, Wunsch::Strom)
