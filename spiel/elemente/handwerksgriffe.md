@@ -27,16 +27,20 @@ Danach eine Bildreihe drehen, siehe Ansichten.
 ## Ansichten
 Alle Werkstätten beieinander hat der Stand `feuer-werk` in der Ablage unter `briefe/staende` (Schmiede 811, Braukeller 812, Mühle 813, Salzerei 814, Steinbruch 817, Säge 822). Backstube: 810 in `salzerei`.
 ```
-schmieden   | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @811 Schmieden 900; am 811 .2 .9 -60 1.9 .3 .05; warte 2
-abschrecken | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @811 Abschrecken 900; am 811 .8 .2 10 1.9 .35 -.1; zeichne 1; warte 3
-abfuellen   | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @812 Abfuellen 900; am 812 -.5 .8 -20 2.4 .4 -.2; zeichne 1; warte 4
-absacken    | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @813 Abfuellen 900; am 813 3.1 2 60 1.8 .3 -.1; zeichne 1; warte 3
+schmieden   | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @811 Schmieden 900; zeichne 1; am 811 .2 .9 -60 1.9 .3 .05; warte 45
+abschrecken | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @811 Abschrecken 900; am 811 .8 .2 10 1.9 .35 -.1; zeichne 1; warte 60
+abfuellen   | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @812 Abfuellen 900; am 812 -.5 .8 -20 2.4 .4 -.2; zeichne 1; warte 45
+absacken    | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @813 Abfuellen 900; am 813 3.1 2 60 1.8 .3 -.1; zeichne 1; warte 45
 brechen     | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @817 Brechen 900; lauf 12; am 817 -2.4 1.4 90 6 .9 0
-ausbacken   | salzerei   | uhr 1 9 2; trocken; warte 6; bis @810 Ausbacken 900; am 810 .1 2.3 55 3 .35 .1; warte 2
+ausbacken   | salzerei   | uhr 1 9 2; trocken; warte 6; bis @810 Ausbacken 900; am 810 .1 2.3 55 3 .35 .1; warte 45
+abschieben  | salzerei   | uhr 1 9 2; trocken; warte 6; bis @810 Ausbacken 900; am 810 .6 2.3 25 3.4 .35 .1; warte 180
+erz         | stollen-haspel | neu; ohne; bis @810 Brechen 900; zeichne 1; am 810 2.1 2.9 90 3.4 .25 .3; warte 105
+weben       | handwerkerhaus | uhr 2 10 1; warte 12; lauf 30; bis jemand Weben 1500; lauf 8; am handwerkerhaus .3 6 -20 3 .2 .3; warte 45
 winter      | feuer-werk | uhr 3 10 2; schneefall; warte 60; bis @811 Schmieden 900; am 811 .6 1.6 25 5 .4 .3
 spiel       | feuer-werk | uhr 1 9 1; trocken; warte 6; bis @817 Brechen 900; am 817 -1 1 60 34 .8
 ```
 Ein Bild zeigt den Takt nicht. Bildreihe: `… bis @811 Schmieden 900; zeichne 1; am …; warte 2; zusehen 2.9 .24 PFAD`. Für Strahl und Schwaden `zusehen 1.1 .1`, sonst liegen zwischen zwei Bildern zu wenige Teilchen. Das Haus wird für `bis @HAUS` versorgt.
+`bis` springt in der Zeit, der Körper federt danach rund eine halbe Sekunde nach (die Bäckerin lehnt sich weit zurück, eine Hand ist neben dem Stiel). Im laufenden Spiel gibt es das nicht. Darum erst nach `warte 45` (Bilder, 30 je Sekunde) urteilen.
 
 ## Bewegung
 - Hammer 3 Schläge in 2,8 s, Hacke und Axt ein Schlag in 2,6 und 4,7 s, Rühren eine Runde in 2,9 s, Weben zwei Würfe in 4,4 s. Dazwischen steht nie jemand starr: Rumpf und Kopf gehen mit.
@@ -48,7 +52,7 @@ Ein Bild zeigt den Takt nicht. Bildreihe: `… bis @811 Schmieden 900; zeichne 1
 ## Zusammenspiel
 | | Antwort | Ansicht |
 |---|---|---|
-| Wetter | Unter Dach und im Steinbruch wird weitergearbeitet, mit Kapuze. Vor dem Handwerkerhaus packen alle ein | winter |
+| Wetter | Unter Dach und im Steinbruch wird weitergearbeitet, mancher mit Kapuze. Vor dem Handwerkerhaus packen alle ein | winter |
 | Wind | Dampf und Mehlstaub treiben mit, der Mehlstrahl fällt gerade | abschrecken |
 | Jahreszeit | Kleidung. Gedroschen wird ab Herbst, geschoren im Frühling | winter |
 | Uhrzeit | Arbeit bis zum Feierabend, am Abend vor dem Markt schmiedet einer länger. Glühendes Eisen leuchtet, siehe schmiede | schmieden |
