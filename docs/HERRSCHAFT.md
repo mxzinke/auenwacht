@@ -24,9 +24,15 @@ Vier Schichten laufen gleichzeitig. Ist eine still, trägt die nächste.
 
 Ein **Regisseur** in den Regeln wacht darüber. Er kennt die Zahl der offenen Entscheidungen, die Zeit seit der letzten und was der Spieler gerade tut. Wird es still, zieht er etwas vor, das ohnehin aus der Lage folgt. Drängt es sich, hält er zurück: höchstens drei dringende Dinge zugleich, im Kampf nur der Kampf. Er erfindet nichts, was keinen Grund im Dorf, im Wetter, im Kalender oder bei den Nachbarn hat, und er wiederholt sich nicht.
 
+**Die Schichten greifen ineinander.** Der Weg zur Mühle ist gebaut, da bietet der Nachbar an, sein Korn hier mahlen zu lassen, und plötzlich ist der Weg zu schmal. Entscheidungen entstehen, wo zwei Vorhaben um dieselben Hände, denselben Platz oder denselben Vorrat ringen.
+
+**Schweigen kostet nichts Persönliches.** Wer eine Bitte liegen lässt, behält den Mangel, gilt aber nicht als hartherzig. Übel nimmt man nur ein gebrochenes Wort. Im Kampf ruhen alle Fristen.
+
+**Der Rat nimmt niemandem das Urteil ab.** Wendelin zeigt alle gangbaren Wege nebeneinander, jeder mit Preis und Folge in Zeichen. Er wählt nicht.
+
 **Eine gute Entscheidung** hat mindestens zwei Wege, die beide jemand wählen würde, einen sichtbaren Preis und eine Folge, die man später wiedersieht. „Bring mir 5 Bretter“ ist keine. „Der Müller mahlt für sich zuerst: abmahnen, dulden oder die zweite Mühle an seinen Bruder geben“ ist eine.
 
-**Gemessen wird das** mit einem aufmerksamen Stellvertreter über die ersten drei Stunden in vielen Tälern: Anteil der echten Minuten mit mindestens einer lohnenden Entscheidung (Ziel 100 %), längste Lücke (Ziel unter 60 Sekunden), Zahl gleichzeitig dringender Dinge (Ziel höchstens 3), Wiederholungen je Stunde (Ziel 0).
+**Gemessen wird das** mit einem aufmerksamen Stellvertreter über die ersten drei Stunden in vielen Tälern: Anteil der echten Minuten mit mindestens einer lohnenden Entscheidung (Ziel 100 %), längste Lücke (Ziel unter 60 Sekunden), Zahl gleichzeitig dringender Dinge (Ziel höchstens 3), Wiederholungen je Stunde (Ziel 0). Ein neuer Hinweis, ein Händler im Bild oder dieselbe Frage in anderen Worten zählt nicht. Es zählt, ob man etwas Sinnvolles tun oder planen kann, auch wenn man jedes Winken übergeht und Wendelin stumm ist.
 
 ## 3. Die erste Stunde
 
@@ -35,7 +41,7 @@ Der Spieler wird an die Hand genommen und merkt es kaum. Jeder Schritt zeigt gen
 | Echte Minute, Tempo 1 | Was geschieht | Was man lernt |
 |---|---|---|
 | 0 bis 2 | Name, Zelt, Karren. Feuer anzünden, Kamera bewegen | Klicken, Drehen, Zoomen |
-| 2 bis 6 | Holz und Essen: Forsthütte setzen, Sammler sehen | Bauen, Vorrat lesen |
+| 2 bis 6 | Holz und Essen: Forsthütte setzen, und schon hier wählen, wovon man lebt: Fischsteg oder Acker | Bauen, Vorrat lesen, eigener Weg |
 | 6 bis 12 | Erstes Haus. Zwei Familien wollen dasselbe | Leute haben Wünsche, Entscheiden |
 | 12 bis 20 | Burg abstecken, dazwischen Säge und Steinbruch. Erste Nacht am Feuer | Warenkette, großes Bauwerk |
 | 20 bis 30 | Bauernhof und Aussaat. Der erste fremde Händler | Jahreszeit, Handel |
@@ -97,7 +103,7 @@ Mehr Land bringt andere Waren, andere Waren machen Handel und bessere Rüstung m
 
 **Niemand läuft davon.** Wer mehr als ein Drittel der Gebiete hat, weckt Jahr für Jahr mehr Neid, ab der Hälfte schließen die anderen einen Bund. Das ist vorher zu sehen.
 
-**Drei große Ziele,** jederzeit sichtbar und keines Pflicht: Landesherr (60 % der Gebiete), Erbe (in zwei Häuser eingeheiratet, eines beerbt), Freie Stadt (groß, geachtet, von niemandem abhängig). Danach geht es weiter.
+**Drei große Ziele,** jederzeit sichtbar und keines Pflicht: Landesherr (60 % der Gebiete), Erbe (in zwei Häuser eingeheiratet, eines beerbt), Freie Stadt (geachtet und von niemandem abhängig, allein oder als Bund freier Dörfer, der einen Hungerwinter gemeinsam übersteht). Danach geht es weiter.
 
 **Grenzen für den Bau**
 
