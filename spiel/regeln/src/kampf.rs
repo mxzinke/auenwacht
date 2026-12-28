@@ -79,6 +79,9 @@ pub struct Bande {
     /// What lies there, and what we had before they came.
     #[serde(default)]
     pub hort: crate::Vorrat,
+    /// Where they have put it down, heap by heap.
+    #[serde(default)]
+    pub haufen: Vec<(crate::Ware, Ort, u16)>,
     #[serde(default)]
     pub vorher: crate::Vorrat,
     /// The village knows where they are; it is after them, waits here for the last one, goes in; they have had enough.
@@ -136,16 +139,29 @@ impl Bande {
     pub fn zelte(&self) -> u8 {
         if self.lager.is_some() || self.herr.is_some() { (1 + self.koepfe as u8 / 2).min(3) } else { 0 }
     }
+    /// Whether this place is in one of the tents of its camp, or just before the opening.
+    pub fn im_zelt(&self, o: Ort) -> bool {
+        let [x, y] = [o[0] - self.start[0], o[1] - self.start[1]];
+        self.lager.is_some()
+            && ZELTE.iter().take(self.zelte() as usize).any(|w| {
+                let (s, c) = w.sin_cos();
+                (x * c - y * s).abs() < 1.1 && (-1.9..1.4).contains(&(x * s + y * c - ZELTKREIS))
+            })
+    }
 }
 /// Two logs at the fire of a camp: the way they lie from it, and how far.
 const STAEMME: [f32; 2] = [0.6, 2.7];
 pub const STAMMKREIS: f32 = 2.1;
+/// Where one stands who stirs the pot over it.
+const TOPF: f32 = 1.;
 /// The stakes stand outside of everything a camp walks to (6.8 m).
 const PFAHLKREIS: f32 = 9.;
 const PFAHLKREIS_SCHRITT: f32 = 0.225;
 /// Where the tents of a camp stand, and how far from the fire.
 pub const ZELTE: [f32; 3] = [1.6, 3.7, 5.7];
 pub const ZELTKREIS: f32 = 5.1;
+/// The loot of a camp under its blue cloth: the way it lies from the fire, and how far.
+pub const BEUTEPLATZ: (f32, f32) = (4.7, 4.4);
 /// An arrow on its way, or stuck in the ground or in somebody for a while.
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Pfeil {
@@ -273,8 +289,9 @@ impl Welt {
         }
         self.banden.push(Bande { id, start, koepfe: n, lager, vorher, ..Bande::default() });
         if lager.is_some() {
-            self.hof_geaendert();
+            self.lagerboden(start);
         }
+        self.hof_geaendert();
         for k in 0..n {
             let w = k as f32 * 2.4;
             let r = 1. + k as f32 * 0.35;
@@ -340,7 +357,15 @@ impl Welt {
             && !l.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, p) < luft)
             && !self.bauten.iter().any(|b| b.drin(p, 1.))
     }
+    /// Where a band has its fire, now or tonight.
+    fn lagerfeuer(&self) -> impl Iterator<Item = &Bande> {
+        self.banden.iter().filter(|b| b.lager.is_some() || !b.dieb && self.rastbar(b.start))
+    }
     pub(crate) fn pfahl_waende(&self, wand: &mut [bool]) {
+        // Not even in a crowd is anybody pushed into the fire.
+        for f in self.lagerfeuer().filter_map(|b| crate::Land::feld(b.start)) {
+            wand[f] = true;
+        }
         for b in self.banden.iter().filter(|b| b.lager.is_some()) {
             for (o, w) in self.pfahlring(b.start) {
                 let (s, c) = w.sin_cos();
@@ -355,9 +380,48 @@ impl Welt {
     pub fn ist_wache(&self, m: &Mensch) -> bool {
         m.tauglich() && (m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm) || m.miliz > 0 && (self.alarm() || self.verfolgung()) || self.ist_freund(m))
     }
+    /// Nobody walks through a fire, over the logs beside it or through a tent, neither they nor whoever comes by.
+    pub(crate) fn lagerzaeune(&self) -> impl Iterator<Item = (Ort, f32, Ort)> + '_ {
+        self.lagerfeuer().flat_map(|b| {
+            let um = move |w: f32, r: f32, mass: Ort| ([b.start[0] + r * w.sin(), b.start[1] + r * w.cos()], w, mass);
+            // Whoever sits has the log behind him.
+            let staemme = self.lagerstaemme(b.start).map(|w| um(w, STAMMKREIS + 0.12, [2., 0.16]));
+            // One gets into a tent only from the fire.
+            let zelte = ZELTE.into_iter().take(b.zelte() as usize).flat_map(move |w| {
+                let seite = |q: f32| ([b.start[0] + ZELTKREIS * w.sin() + q * w.cos(), b.start[1] + ZELTKREIS * w.cos() - q * w.sin()], w, [0.2, 2.8]);
+                [seite(-1.05), seite(1.05), um(w, ZELTKREIS + 1.4, [2.2, 0.2])]
+            });
+            let beute = b.lager.map(|_| um(BEUTEPLATZ.0, BEUTEPLATZ.1, [2.5, 1.5]));
+            staemme.into_iter().chain([um(0., 0., [1.3, 1.3])]).chain(zelte).chain(beute)
+        })
+    }
     /// Life at the fire of a band.
     pub(crate) fn am_lagerfeuer(&mut self, m: &Mensch, b: &Bande, p: &mut VecDeque<Tun>) {
         let zeit = self.zufall.zwischen(20., 60.);
+        let h = self.stunde();
+        // By night half of them sleep, one to a tent, the feet to the fire.
+        if b.lager.is_some() && m.id % 4 != 0 && !(5.5..22.).contains(&h) {
+            let bett = |w: f32, r: f32| [b.start[0] + r * w.sin(), b.start[1] + r * w.cos()];
+            if let Some(w) = ZELTE.into_iter().take(b.zelte() as usize).find(|&w| self.frei_fuer(m.id, bett(w, ZELTKREIS))) {
+                p.extend([
+                    Tun::Geh(bett(w, ZELTKREIS - 2.2)),
+                    Tun::Geh(bett(w, ZELTKREIS)),
+                    Tun::Schau(b.start),
+                    Tun::Tu(Haltung::Liegen, zeit * 1.5, Wirkung::Nichts),
+                    Tun::Geh(bett(w, ZELTKREIS - 2.2)),
+                ]);
+                return;
+            }
+        }
+        // Towards supper and before breakfast one of them stirs what is in the pot, out of the smoke.
+        if ((5.5..9.).contains(&h) || (15.5..21.).contains(&h)) && self.zufall.zahl() < 0.5 {
+            let w = self.lagerstaemme(b.start)[0] - 1.1;
+            let o = [b.start[0] + TOPF * w.sin(), b.start[1] + TOPF * w.cos()];
+            if self.frei_fuer(m.id, o) && self.karte.gut(o) {
+                p.extend([Tun::Geh(o), Tun::Schau(b.start), Tun::Tu(Haltung::Kneten, zeit * 0.7, Wirkung::Nichts)]);
+                return;
+            }
+        }
         let mut sitze = self.lagerstaemme(b.start).into_iter().flat_map(|w| {
             let (s, c) = w.sin_cos();
             [-0.56f32, 0.56].map(|q| [b.start[0] + (STAMMKREIS - 0.15) * s + q * c, b.start[1] + (STAMMKREIS - 0.15) * c - q * s])
@@ -370,7 +434,9 @@ impl Welt {
         let w = self.zufall.zwischen(0., 6.28);
         let da = |w: f32| [b.start[0] + 6.8 * w.sin(), b.start[1] + 6.8 * w.cos()];
         let frei = |o: Ort| !self.land.ist_fels(o) && !self.land.baeume.iter().any(|b| b.gefaellt.is_none() && abstand(b.ort, o) < 1.1);
-        let w = (0..21).map(|k| w + k as f32 * 0.3).find(|&w| frei(da(w))).unwrap_or(w);
+        // Behind a tent he sees nothing of the camp, and would push into it from there.
+        let am_zelt = |w: f32| ZELTE.iter().take(b.zelte() as usize).any(|z| (w - z).cos() > 0.95);
+        let w = (0..21).map(|k| w + k as f32 * 0.3).find(|&w| frei(da(w)) && !am_zelt(w)).unwrap_or(w);
         let ort = da(w);
         p.push_back(Tun::Geh(ort));
         p.push_back(Tun::Schau([ort[0] + 5. * w.sin(), ort[1] + 5. * w.cos()]));
@@ -1143,7 +1209,7 @@ impl Welt {
             self.hinterlassen(self.banden[k].id);
             let mut b = self.banden.remove(k);
             self.feuer_aus_im_wald(&b);
-            if b.lager.is_some() {
+            if b.lager.is_some() || b.rast {
                 self.hof_geaendert();
             }
             if b.rast || b.hort.summe() > 0 {

@@ -808,15 +808,16 @@ fn vom_ersten_stamm_zum_ersten_brot() {
     let opfer: Vec<_> = alle.iter().filter(|x| !x.6.is_empty()).map(|x| (x.0, &x.6)).collect();
     assert!(opfer.is_empty(), "Hunger treibt sie fort oder ins Grab: {opfer:?}");
     let spaet: Vec<_> = alle.iter().filter(|x| !x.5.is_empty()).map(|x| (x.0, &x.5)).collect();
-    // Whether villages have become slower the middle says, and it hardly moves: 80 and 161 minutes in 48 valleys, however people walk.
-    // It was 151 for the bread as long as nobody here climbed the roofs. In the game they always did, only the picture knew the ladders.
+    // Whether villages have become slower the middle half says. The single one in the middle jumps between two evenings with the smallest change
+    // of anything: 80 or 90 minutes for the field and 151 or 162 for the bread, on the very same rules with one random number more.
+    // The half stood at 85 and 158 when both were tried.
     let mitte = |k: usize| {
         let mut t: Vec<f64> = alle.iter().map(|x| x.7[k]).collect();
         t.sort_by(f64::total_cmp);
-        t[24]
+        t[12..36].iter().sum::<f64>() / 24.
     };
     println!("Mitte: Acker {:.0} min, Brot {:.0} min; spät oder dünn in {} von 48", mitte(0), mitte(1), spaet.len());
-    assert!(mitte(0) <= 87. && mitte(1) <= 170., "the middle valley has its field after {:.0} and its bread after {:.0} minutes", mitte(0), mitte(1));
+    assert!(mitte(0) <= 90. && mitte(1) <= 165., "the middle half of the valleys has its field after {:.0} and its bread after {:.0} minutes", mitte(0), mitte(1));
     assert!(spaet.len() <= 3, "Brot zu spät oder dünne Felder: {spaet:?}");
     let weg = alle.iter().filter(|x| x.4).count();
     assert!(weg >= 45, "ein Weg nur in {weg} von 48 vor der 180. Minute");

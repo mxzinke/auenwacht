@@ -176,14 +176,14 @@ pub fn haut(w: &mut Werk, f: (f32, f32), s: Stoff, c: V, m: V, kurve: &dyn Fn(f3
     let reihen = (lang / mass).round().max(3.) as usize;
     let d = lang / reihen as f32;
     if ganz && !innen && fein[0].0 > 1.3 {
-        // Boards below: through the wedges between large tiles one would see the sky on the other side. Coarse, for only slivers of them show.
+        // Boards below: through the wedges between large tiles one would see the sky on the other side. Coarse, for only slivers of them show, and those as dark as the shade between tiles.
         let ring = |t: f32| stelle(lang * t) - V(stelle(lang * t).0 * 0.03, 0.05, 0.);
         for (von, bis) in [(0., 0.2), (0.2, 0.5), (0.5, 1.)] {
             let (a, b) = (ring(von), ring(bis));
             for j in 0..5 {
                 let (u, v) = (TAU * j as f32 / 5., TAU * (j + 1) as f32 / 5.);
                 let ecken = [ort(a, u), ort(a, v), ort(b, v), ort(b, u)];
-                w.flaeche(f.0 + (f.1 - f.0) * von, Brett, HOLZ * 0.3, &ecken[..if b.0 < 0.02 { 3 } else { 4 }]);
+                w.flaeche(f.0 + (f.1 - f.0) * von, Brett, c * 0.3, &ecken[..if b.0 < 0.02 { 3 } else { 4 }]);
             }
         }
     }

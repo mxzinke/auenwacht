@@ -309,7 +309,11 @@ pub(super) fn freie(welt: &Welt) -> [usize; 4] {
         let traegt = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, W::Nimm(..) | W::Gib(..) | W::Verkauf(..))));
         let daheim = m.eimer
             || m.plan.iter().any(|t| {
-                matches!(t, Tun::Tu(_, _, W::Eimer(_) | W::Hofwerk(..) | W::Stube(..) | W::Feld(_)) | Tun::Tu(H::Fegen | H::Schoepfen | H::Weben | H::Naehen | H::Schustern, ..))
+                matches!(
+                    t,
+                    Tun::Tu(_, _, W::Eimer(_) | W::Hofwerk(..) | W::Stube(..) | W::Feld(_))
+                        | Tun::Tu(H::Fegen | H::Schoepfen | H::Kurbeln | H::Weben | H::Naehen | H::Schustern, ..)
+                )
             });
         n[if baut {
             1

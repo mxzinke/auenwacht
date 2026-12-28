@@ -35,7 +35,9 @@ fn am_feuer_sitzen_leute_und_schlafen_dann_aus() {
     assert!(w.beginne(Sache::Lagerfeuer));
     // The wood is carried there before anything burns.
     assert!(w.feuer.is_none());
-    assert!(bis(&mut w, 90., |w| w.feuer.is_some() && w.vorfall_offen().is_some()), "{:?}", w.vorfall);
+    // How far it is to the wood depends on how the village grew.
+    let frist = (w.vorfall.as_ref().unwrap().bis - w.zeit) as f32;
+    assert!(bis(&mut w, frist, |w| w.feuer.is_some() && w.vorfall_offen().is_some()), "{:?}", w.vorfall);
     assert_eq!(w.buch.raus[Ware::Brennholz as usize], holz + 1);
     let ort = w.feuer.as_ref().unwrap().ort;
     let am = |w: &Welt| w.dorf().filter(|m| m.drin.is_none() && abstand(m.ort, ort) < 4.5).count();

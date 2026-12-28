@@ -365,7 +365,8 @@ fn das_dorf_lebt_im_ring_weiter() {
         let mut spaet = 0;
         while w.tag() < 3 {
             w.schritt();
-            if w.stunde() > 2. && w.stunde() < 2.01 {
+            // The night is short: whoever talked till eleven is only on his way to bed at two.
+            if w.stunde() > 3. && w.stunde() < 3.01 {
                 spaet = spaet.max(w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none()).count());
             }
         }

@@ -190,7 +190,7 @@ fn ein_tag(saat: u64) -> u32 {
                     "Heimweg"
                 }
                 (Gehen, _) => "Weg",
-                (Heben | Ablegen | Schoepfen | Fegen | Jaeten, _) => "Arbeit",
+                (Heben | Ablegen | Schoepfen | Kurbeln | Fegen | Jaeten, _) => "Arbeit",
                 (Essen, Some(Tun::Tu(_, _, Wirkung::Mittag))) => "Mittag",
                 (Reden | Trinken | Sitzen, _) | (_, Some(Tun::Tu(_, _, Wirkung::Pause))) => "Pause",
                 (Essen, Some(Tun::Tu(_, _, Wirkung::Abend))) if m.drin.is_some() => "Abend",
