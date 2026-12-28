@@ -323,9 +323,9 @@ impl Welt {
         let verwandt = h.haus.kinder.iter().any(|k| k.vergeben == Some(du)) || z.haus.kinder.iter().any(|k| k.vergeben == Some(ich));
         let was = if frei && tote > 0.6 && h.buch.taler > 20. {
             Angebot::Frieden((h.buch.taler * 0.2) as i32)
-        } else if gunst > 3. && h.heiratsfaehig().is_some() && !verwandt {
+        } else if gunst > 1.6 && h.heiratsfaehig().is_some() && !verwandt {
             Angebot::Heirat((h.buch.taler * 0.3) as i32)
-        } else if gunst > 2. && frei && self.bedenkt(a, du, Angebot::Bund) > 0. {
+        } else if gunst > 1.2 && frei && self.bedenkt(a, du, Angebot::Bund) > 0. {
             Angebot::Bund
         } else if gunst > -2.5 && h.buch.waren >= LADUNG as f32 && self.bedenkt(b, ich, Angebot::Handel(ware, LADUNG, preis)) > 0. {
             Angebot::Handel(ware, LADUNG, preis)

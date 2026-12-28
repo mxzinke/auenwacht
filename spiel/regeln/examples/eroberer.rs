@@ -81,6 +81,15 @@ fn lauf(saat: u64, tag: u32) -> (String, [f32; 5]) {
         ende.unwrap_or(12000) as f32 * SCHRITT,
         w.herrschaft(ziel).unwrap().buch.heer()
     );
+    if ende.is_none() {
+        let h = w.herrschaft(ziel).unwrap();
+        aus += &format!("; bedrängt {:.0}, vor Ort {:?}, ihr Platz {:?}", h.bedraengt, w.besatzung(ziel), h.platz.mitte());
+        for r in w.unsere_rotten().filter(|r| rotten.contains(&r.id)) {
+            aus += &format!(", {:?} {:?} bei {:?} nach {:?}", r.stand, r.auftrag, w.rottenmitte(r), r.platz);
+        }
+        let ihre: Vec<_> = w.herrschaften.rotten.iter().filter(|r| r.seite == Seite::Herr(ziel)).map(|r| (r.art, r.stand, w.rottenleute(r).count())).collect();
+        aus += &format!(", ihre {ihre:?}");
+    }
     (erg[2], erg[3]) = (sieg as u8 as f32, tote as f32);
     if sieg {
         w.befehl(Befehl::Siegwort(ziel, Siegwahl::Einnehmen)).unwrap();

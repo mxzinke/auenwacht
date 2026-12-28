@@ -16,6 +16,8 @@ use crate::{JAHRESZEIT, Ort, TAG, Welt};
 const TEMPO: f32 = 2.2;
 /// So long they are at it before one side has had enough, in seconds.
 const RINGEN: f64 = 45.;
+/// Whoever only wants a cow need not beat anybody: how often it works out all the same, as measured with examples/raubzuege.rs.
+const SCHNELL: f32 = 0.2;
 /// What a man is worth, as in `sinn`.
 const MANN: f32 = 22.;
 
@@ -48,7 +50,7 @@ impl Welt {
         let (tageszeit, heimlich) = h.art_zu_kommen();
         let sie = self.macht_von(Seite::Herr(ziel));
         let feld = aussicht(Macht { koepfe: koepfe as f32, kraft: 1.05, lage: if tageszeit == Tageszeit::Nacht { 1.2 } else { 1. } }, sie);
-        let p = heimlich * 0.7 + (1. - heimlich * 0.7) * feld;
+        let p = heimlich * 0.7 + SCHNELL + (1. - heimlich * 0.7 - SCHNELL) * feld;
         let gunst = self.gunst_von(nr, Seite::Herr(ziel));
         let art = if h.buch.vorrat_tage() < 6. { Bauernhof } else { Lager };
         let (v, taler, tiere) = z.beute_fuer(art, Beutewunsch::Alles, koepfe as usize);
@@ -135,7 +137,7 @@ impl Welt {
     /// Who had to give way over there, and what it has cost both of them.
     fn entschieden_drueben(&mut self, z: &mut Zug, nr: u8, ziel: u8, gesehen: Option<(bool, u16)>) {
         let sie = self.macht_von(Seite::Herr(ziel));
-        let heimlich = self.herrschaften.liste[nr as usize].art_zu_kommen().1 * (z.art == Zugart::Raub) as u8 as f32 * 0.7;
+        let heimlich = (self.herrschaften.liste[nr as usize].art_zu_kommen().1 * 0.7 + SCHNELL) * (z.art == Zugart::Raub) as u8 as f32;
         let p = heimlich + (1. - heimlich) * aussicht(Macht { koepfe: z.koepfe as f32, kraft: 1.05, lage: 1. }, sie);
         let w = self.herrschaften.wuerfel();
         let (sieg, a, b) = (gesehen.map_or(w.zahl() < p, |g| g.0), w.zwischen(0.05, 0.3), w.zwischen(0.05, 0.3));

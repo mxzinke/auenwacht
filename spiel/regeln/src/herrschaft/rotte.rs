@@ -80,6 +80,8 @@ pub const FASST_SICH: f32 = 0.5;
 /// With worse odds than that a village calls up its forks, and never more than so many.
 pub const RUFT: f32 = 0.6;
 pub const LANDSTURM: usize = 8;
+/// What a fork at home counts beside a spear. Most of them run as soon as the spears do, see examples/eroberer.rs.
+const GABEL: f32 = 0.3;
 
 impl Rotte {
     /// Has something to do that guards and carriers have not.
@@ -193,7 +195,7 @@ impl Welt {
         // If it looks bad for them, the forks come out as well.
         let gabeln = ((h.buch.erwachsene() - heer.koepfe) / 2.).clamp(0., LANDSTURM as f32).floor();
         let ruft = !schlafen && aussicht(wir, heer) > 1. - RUFT && !ihre().any(|r| r.art == Truppenart::Landsturm);
-        let sie = Macht::zusammen([heer, Macht { koepfe: if ruft { gabeln * Self::zaehlt(Truppenart::Landsturm).0 } else { 0. }, kraft: 0.45, lage: 1. }].into_iter());
+        let sie = Macht::zusammen([heer, Macht { koepfe: if ruft { gabeln * GABEL } else { 0. }, kraft: 0.45, lage: 1. }].into_iter());
         aussicht(wir, Macht { lage, ..sie })
     }
 }
