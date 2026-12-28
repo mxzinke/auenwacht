@@ -371,6 +371,8 @@ fn keiner_mauert_im_nachbarstueck() {
 #[test]
 fn nach_dem_baecker() {
     let mut w = Welt::neu(1);
+    // Who has a story to tell waits half the day for a click, and nobody clicks here.
+    w.ohne_vorfaelle = true;
     let id = w.stelle_hin(Backstube, [24., 12.], 0.);
     let m = w.leute.iter_mut().find(|m| m.tauglich()).unwrap();
     m.arbeit = Some(id);
@@ -399,6 +401,7 @@ fn nach_dem_baecker() {
         }
         if i == 4000 {
             w = Welt::laden(&w.speichern()).unwrap();
+            w.ohne_vorfaelle = true;
         }
         if tag == 0 {
             assert_eq!(w.geschichte.gemacht[Brot as usize], 0);
