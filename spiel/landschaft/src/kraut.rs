@@ -150,8 +150,8 @@ fn form(art: usize) -> Netz {
         HOLZ => bruchholz(&mut n),
         HALM | HALM_FERN => {
             let mut w = zufall(HALM);
-            // Seven tapered, arching blades with an independent curl.
-            for i in 0..7 {
+            // Slender tapered blades with an independent curl: every other one arches, the rest stand straight.
+            for i in 0..9 {
                 let d = radial(i as f32 * 2.4 + w.zwischen(-0.4, 0.4));
                 let quer = d.cross(y);
                 let (h, weit) = (w.zwischen(0.15, 0.33), w.zwischen(0.05, 0.17));
@@ -159,18 +159,19 @@ fn form(art: usize) -> Netz {
                 let knick = start + d * weit * 0.4 + y * h * 0.66;
                 let ende = start + d * weit * 1.3 + y * h + quer * w.zwischen(-0.05, 0.05);
                 let farbe = Color::from_rgb(w.zwischen(0.90, 1.14), 1., w.zwischen(0.8, 1.1));
-                if art == HALM_FERN {
-                    // As much green as the bent one, in a single stroke.
-                    let a = n.punkt(start - quer * 0.031, y, farbe, Vector2::ZERO);
-                    n.punkt(start + quer * 0.031, y, farbe, Vector2::ZERO);
+                if art == HALM_FERN || i % 2 == 1 {
+                    // As much green as the bent one, in a single stroke. From further off they are broader, or they would flicker.
+                    let halb = if art == HALM_FERN { 0.024 } else { 0.017 };
+                    let a = n.punkt(start - quer * halb, y, farbe, Vector2::ZERO);
+                    n.punkt(start + quer * halb, y, farbe, Vector2::ZERO);
                     n.punkt(ende, y, farbe, Vector2::RIGHT);
                     n.dreieck(a, a + 1, a + 2);
                     continue;
                 }
-                let a = n.punkt(start - quer * 0.024, y, farbe, Vector2::ZERO);
-                n.punkt(start + quer * 0.024, y, farbe, Vector2::ZERO);
-                n.punkt(knick + quer * 0.021, y, farbe, Vector2::new(0.62, 0.));
-                n.punkt(knick - quer * 0.021, y, farbe, Vector2::new(0.62, 0.));
+                let a = n.punkt(start - quer * 0.013, y, farbe, Vector2::ZERO);
+                n.punkt(start + quer * 0.013, y, farbe, Vector2::ZERO);
+                n.punkt(knick + quer * 0.012, y, farbe, Vector2::new(0.62, 0.));
+                n.punkt(knick - quer * 0.012, y, farbe, Vector2::new(0.62, 0.));
                 n.punkt(ende, y, farbe, Vector2::RIGHT);
                 n.viereck(a, a + 1, a + 2, a + 3);
                 n.dreieck(a + 3, a + 2, a + 4);
@@ -196,7 +197,7 @@ fn form(art: usize) -> Netz {
                 karte(&mut n, feld::FARN, auf * 0.46, d.cross(y) * 1.05, auf, y, hell);
             }
         }
-        SEEROSE => karte(&mut n, feld::SEEROSE, y * 0.027, x * 1.7, z * -1.7, y, hell),
+        SEEROSE => karte(&mut n, feld::SEEROSE, y * 0.027, x * 1.35, z * -1.35, y, hell),
         _ => unreachable!(),
     }
     n
@@ -264,7 +265,7 @@ fn halm(ort: Vector3, a: f32, k: f32, h: f32) -> Transform3D {
 
 impl Kraut {
     pub fn neu(eltern: &mut Gd<Node3D>, land: &Land, boden: &mut Boden, saat: Saat) -> Self {
-        let mut m = stoff("kraut", &["blatt"]);
+        let mut m = stoff("kraut", &["blatt", "reisig"]);
         boden.binde(&mut m);
         let mut wuchs = [Vector4::ZERO; 16];
         for (art, bild, breit, hoch) in WIESENARTEN {

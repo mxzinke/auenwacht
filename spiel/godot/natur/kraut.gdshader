@@ -11,6 +11,7 @@ uniform sampler2D strassen : repeat_disable,filter_linear;
 uniform sampler2D erze : repeat_disable, filter_linear;
 uniform sampler2D liegt : repeat_disable,filter_linear;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
+uniform sampler2D reisig : filter_linear_mipmap,repeat_disable;
 // Of what stands on the meadow, by its picture: width, height, how far both cards stand off the root; and the painted part.
 uniform vec4 wuchs[16];
 uniform vec4 zuschnitt[16];
@@ -18,8 +19,22 @@ varying vec3 ton;
 // 0 leaves its own colour, 1 herbs with the tint of the meadow, 3 bushes.
 varying flat int art;
 varying flat float rispe;
-varying flat float kohl;
 varying flat float schilf;
+// Plain tufts have no petals to spare from the tint.
+varying flat float gras;
+varying flat float rose;
+// How much of its blossoms, heads or cobs is there. Of a bush: how many of its leaves are down.
+varying flat float bluht;
+// Of a bush: whether it blossoms white before all others, and which twigs show when it is bare.
+varying flat float weissdorn;
+varying flat float zweig;
+// A bare bush. The same as trieb() in baum.gdshaderinc: snow lies on top of the twigs, and from afar they carry their own light.
+vec4 reiser(vec2 uv,vec3 farbe) {
+    vec3 daten=texture(reisig,uv).rgb;
+    vec2 stoff=daten.gb/max(.015,daten.r);
+    vec3 g=vec3(.80,.755,.72)*(.31+stoff.x*stoff.x*1.43)*mix(1.,.60,schnee);
+    return vec4(mix(g*farbe,vec3(.86,.92,1.),.92*schnee*smoothstep(.34,.70,stoff.y)),daten.r*mix(1.55,2.29,smoothstep(.25,.7,daten.r)));
+}
 // Twigs give way to a body and close behind it.
 vec2 weicht(vec2 p,vec2 wer){
     vec2 d=p-wer;
@@ -50,10 +65,11 @@ void vertex(){
     }
     vec2 zelle=floor(UV*4.);
     float nr=zelle.x+4.*zelle.y;
-    art=nr<4. ? 3 : (nr>=8. && nr<=12.) || nr==14. || nr==7. ? 1 : 0;
+    art=nr<4. ? 3 : (nr>=8. && nr<=12.) || nr==14. || nr==15. || nr==7. ? 1 : 0;
     rispe=float(nr==9.);
-    kohl=float(nr==15.);
     schilf=float(nr==14.);
+    gras=float(nr==8.);
+    rose=float(nr==15.);
     float h=max(0.,VERTEX.y-fuss.y);
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
     vec2 ader=textureLod(erze,p,0.).ga;
@@ -76,10 +92,16 @@ void vertex(){
         if (art!=3) k*=1.-textureLod(liegt,q,0.).r;
         if (nr>=8. && nr<=12.) {
             // Flowers wither, tall grass stays short between the houses.
-            k*=1.-.45*g.g;
-            if (nr>=10.) k*=smoothstep(.0,.10,jahresgang)*(1.-smoothstep(.60,.72,jahresgang));
+            k*=(1.-.45*g.g)*grashoch();
+            if (nr>=10.) k*=smoothstep(.0,.10,jahresgang)*(1.-smoothstep(.62,.74,jahresgang));
         }
+        // Fern unrolls in spring and lies down brown after the first frosts, lilies come up from the ground of the lake and sink again.
+        if (nr==7.) k*=(.25+.75*smoothstep(.03,.15,jahresgang+.03*wurf))*(1.-.5*smoothstep(.64,.76,jahresgang+.03*wurf));
+        if (nr==15.) k*=smoothstep(.10,.22,jahresgang+.04*wurf)*(1.-smoothstep(.62,.72,jahresgang+.04*wurf));
     }
+    bluht=nr>=9. ? blueht(int(nr),wurf) : 1.;
+    weissdorn=0.;
+    zweig=0.;
     float weg_da=art==3 ? distance(fuss,CAMERA_POSITION_WORLD) : 0.;
     float fern=smoothstep(70.,100.,weg_da);
     if (art==3 && fern<1.) {
@@ -87,6 +109,10 @@ void vertex(){
         for (int i=0;i<4;i++) weg2+=weicht(VERTEX.xz,gaenger[i].xy)+weicht(VERTEX.xz,gaenger[i].zw)+weicht(VERTEX.xz,gaenger2[i].xy)+weicht(VERTEX.xz,gaenger2[i].zw);
         VERTEX.xz+=weg2;
         VERTEX.y=mix(VERTEX.y,fuss.y,min(.45,length(weg2)*.6));
+    } else if (rose==0. && distance(fuss,CAMERA_POSITION_WORLD)<30.) {
+        vec3 t=zertreten(fuss.xz,gaenger,gaenger2,.75)*(1.-.6*schilf);
+        VERTEX.xz+=t.xy*h*.8;
+        VERTEX.y=mix(VERTEX.y,fuss.y+.06*h,min(.8,t.z*1.4));
     }
     vec3 hoch=vec3(0.,1.,0.);
     if (UV2!=vec2(0.)) {
@@ -101,11 +127,19 @@ void vertex(){
     }
     VERTEX=mix(fuss,VERTEX,k);
     VERTEX.xz+=wiegt(fuss.xz,1.72,1.43)*(art==3 ? .035 : .12)*h*k;
+    // A lily hangs on its stem: it drifts a little and rides the ripples.
+    if (rose>0.) {
+        VERTEX.xz+=wiegt(fuss.xz,.53,.4)*.045;
+        VERTEX.y+=.009*(1.+sin(TIME*1.7+dot(VERTEX.xz,vec2(1.3,1.7))))*min(1.,.4+length(wind));
+    }
     // A bush has its own colours and needs none of the meadow.
     if (art!=3) {
         ton=wiesenton(fuss.xz,g);
         // Reed stands dry and yellow from the late autumn until the new shoots come.
         if (nr==14.) ton=mix(ton,vec3(.265,.185,.072),max(smoothstep(.55,.72,jahresgang),1.-smoothstep(.04,.17,jahresgang)));
+        // Bracken turns first of all, and its rust stays until the snow.
+        if (nr==7.) ton=mix(ton,mix(vec3(.300,.150,.030),vec3(.200,.085,.026),smoothstep(.60,.74,jahresgang)),max(smoothstep(.47,.62,jahresgang+.05*wurf),1.-smoothstep(.02,.08,jahresgang)));
+        if (nr==15.) ton=mix(vec3(.044,.116,.030),vec3(.170,.120,.030),smoothstep(.50,.66,jahresgang+.05*wurf));
         ton=geschaut(ton,fuss.xz);
     } else ton=vec3(0.);
     float schatten=wolkenschatten(fuss.xz)*(1.-.30*weg.b);
@@ -115,10 +149,23 @@ void vertex(){
         float herbst=smoothstep(.48,.64,jahresgang);
         vec3 bunt=mix(vec3(.42,.085,.022),vec3(.50,.27,.035),wurf);
         COLOR.rgb=mix(COLOR.rgb,bunt*(COLOR.g*7.),herbst*.8);
-        COLOR.rgb=mix(COLOR.rgb,vec3(.105,.092,.066),max(schnee,smoothstep(.69,.77,jahresgang))*.85);
+        COLOR.rgb=mix(COLOR.rgb,vec3(.105,.092,.066),smoothstep(.69,.77,jahresgang)*.85);
+        // Each tuft for itself: its leaves unfold and fall with those of the trees.
+        float los=UV2==vec2(0.) ? .5 : fract(dot(abs(UV2),vec2(37.3,53.7))+wurf*7.);
+        zweig=los;
+        bluht=max(smoothstep(.690,.760,jahresgang+.03*los),1.-smoothstep(.030,.100,jahresgang-.02*los));
+        float frueh=1.-smoothstep(.08,.22,jahresgang);
+        COLOR.rgb*=mix(vec3(1.),vec3(1.25,1.30,.95),frueh);
+        weissdorn=step(.62,fract(wurf*5.3))*smoothstep(.07,.13,jahresgang)*(1.-smoothstep(.19,.26,jahresgang));
     }
     COLOR.rgb*=(.86+.26*wurf)*schatten*(1.-.22*nass);
-    if (art!=3) VERTEX.y-=schnee*.45*h;
+    // On a slope the foot of a broad clump would hang in the air.
+    if (schilf>0.) {
+        VERTEX.xz=fuss.xz+(VERTEX.xz-fuss.xz)*mix(.52,1.,min(h,1.));
+        VERTEX.y-=.10;
+    }
+    // Snow buries what is low, the reed stands in it.
+    if (art!=3) VERTEX.y-=schnee*(schilf>0. ? .04 : .45)*h;
     SONNENWAERTS_WELT
 }
 void fragment(){
@@ -128,24 +175,47 @@ void fragment(){
     vec3 c=f.rgb;
     if (art==1) {
         // Stems and blades take the colour of the meadow, petals keep theirs.
-        float gruen=smoothstep(-.01,.05,c.g-max(c.b*1.6,c.r*.86));
+        float gruen=max(smoothstep(-.01,.05,c.g-max(c.b*1.6,c.r*.86)),gras*.8);
+        // What comes and goes with the season; the brown foot of the stalks stays.
+        float zier=(1.-gruen)*smoothstep(.07,.15,max(c.r,c.b));
+        // The red of a poppy is deep, not pink.
+        c*=1.-.35*smoothstep(.25,.5,c.r-2.*c.g);
         // Seed heads are last week's grass: the meadow a shade drier, never white.
         vec3 halb=mix(ton*1.5,vec3(.235,.185,.085),.45)*(.35+1.1*dot(c,vec3(.3,.5,.2)));
-        c=mix(mix(c*.92,halb,rispe),ton*dot(c,vec3(.8,3.0,.4))*1.35,gruen*.86);
+        vec3 halm=ton*dot(c,vec3(.8,3.0,.4))*1.35;
+        // Cobs are dark brown velvet, in winter they burst and turn to wool.
+        vec3 kolben=mix(c*vec3(.30,.34,.40),vec3(.25,.155,.065),.75*smoothstep(.72,.90,jahresgang));
+        c=mix(mix(mix(c*.92,kolben,schilf),halb,rispe),halm,gruen*.86);
+        // On a pad there is a pad under the blossom, elsewhere air.
+        if (rose>0.) c=mix(c,ton*1.5,zier*(1.-bluht));
+        else f.a*=1.-zier*(1.-bluht);
     }
-    // Cabbage is blue green with pale ribs, not mint.
-    c=mix(c,c*c*vec3(1.5,1.55,1.75)+c*vec3(.20,.26,.22),kohl);
-    if (art==3) c=mix(vec3(.31),c,.78)*3.0;
+    if (art==3) {
+        // Leaf by leaf, the dark ones first.
+        f.a*=smoothstep(-.02,.10,sqrt(f.g)+.05-1.15*bluht);
+        c=mix(vec3(.31),c,.78)*3.0;
+    }
     vec3 laub=COLOR.rgb;
     // The moon has no red to give: autumn leaves turn grey blue at night.
     if (art==3) laub=mix(vec3(.6,.95,1.05)*dot(laub,vec3(.22,.62,.16))*.8,laub,.25+.75*tageslicht);
     c*=laub;
+    c=mix(c,vec3(.56,.54,.43)*(.4+.9*f.g),weissdorn*smoothstep(.26,.40,f.g));
+    float kahl=0.;
+    if (art==3 && bluht>0. && f.a<.4) {
+        vec2 feld_=fract(UV*4.);
+        vec4 z=reiser(.5*vec2(zweig<.5 ? feld_.x : 2.-feld_.x,feld_.y),vec3(.150,.098,.056)*(.8+.5*zweig));
+        f.a=z.a*smoothstep(.0,.3,bluht);
+        c=z.rgb;
+        kahl=1.;
+    }
     NORMAL=FRONT_FACING ? NORMAL : -NORMAL;
     if (art!=3) NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(0.,1.,0.));
     vec3 n=mat3(INV_VIEW_MATRIX)*NORMAL;
     float oben=n.y;
     FOG=dunstig(VERTEX,INV_VIEW_MATRIX,sonnenlicht);
-    ALBEDO=mond(mix(c,schneeton(),schnee*(art==3 ? smoothstep(.0,.7,oben)*(.62+.38*smoothstep(.1,.5,f.g)) : .28-.18*schilf)));
+    // Rime takes the tips of the grass first, on a bush the leaves that look up.
+    float spitze=1.-fract(UV.y*4.);
+    ALBEDO=mond(mix(c,schneeton(),art==3 ? (1.-kahl)*schnee*smoothstep(.0,.7,oben)*mix(smoothstep(.12,.5,f.g),1.,.8*schnee) : min(.7,schnee*1.4)*smoothstep(.1,.9,spitze)*(1.-.92*schilf)));
     ALPHA=f.a;
     BLATTRAND(.38,.26,UV*vec2(textureSize(blatt,0)))
     ROUGHNESS=art==3 ? .55 : 0.;

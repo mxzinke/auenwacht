@@ -111,13 +111,14 @@ void fragment(){
     gruen*=mix(vec3(.60,.70,.74),vec3(1.34,1.26,1.02),tiefe);
     // Carpets of flowers. Single blossoms melt into one flat colour from above, so there they stand in clumps
     // and strips with green between, in the colour of the field.
-    float bluehen=g.b*(1.-smoothstep(.62,.74,jahresgang))*smoothstep(.02,.10,jahresgang);
-    if (bluehen>.02) {
+    if (g.b>.02 && jahresgang>.02 && jahresgang<.62) {
         float fern=smoothstep(28.,75.,-VERTEX.z);
         float art=texture(feld,UV*.011+.2).g;
+        float bluehen=g.b*blueht(art>.57 ? 11 : art<.41 ? 12 : 10,.5);
         vec3 bluete=art>.57 ? vec3(.62,.42,.045) : art<.41 ? vec3(.50,.030,.022) : vec3(.70,.69,.56);
-        float dicht=smoothstep(.45,.95,bluehen+rand*.22);
-        float punkt=textureGrad(streu,UV*.139,du*.139,dv*.139).r*(1.-.75*fern);
+        float dicht=smoothstep(.45,.95,bluehen+rand*.22)*min(bluehen*8.,1.);
+        // As big as those on their stems.
+        float punkt=textureGrad(streu,UV*.31,du*.31,dv*.31).r*(1.-.75*fern)*mix(smoothstep(.44,.62,korn.g+.3*(fleck.r-.5)),1.,fern);
         float buschig=textureGrad(streu,quer*1.15,du*.061,dv*.061).r*smoothstep(.36,.62,.6*gross.g/HALME.g+.4*fleck.g);
         gruen=mix(gruen,bluete,dicht*max(punkt*(art<.41 ? .42 : .62),fern*smoothstep(.08,.62,buschig)*.58));
     }
