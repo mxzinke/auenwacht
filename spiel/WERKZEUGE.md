@@ -67,6 +67,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `BILDRATE=60 live …` rechnet mit 60 statt 30 Bildern je Sekunde Spielzeit.
 - `werkstatt HAUS SEK ALLE WEIT NEIG PFAD [DREH] [X Z|bei]` wartet, bis dort jemand einen Griff des Handwerks beginnt, und schreibt die Bildreihe `PFAD-0.png`. DREH zählt von der Hausfront aus, X Z verschiebt die Mitte im Haus, `bei` geht zum Arbeitenden (Förster, Weide). Einen Stand mit jedem Betrieb einmal, frei und mit Vorrat, macht `cargo run --profile schnell -p regeln --example werkstaetten -- hand.json werk.json`.
 - Betriebe mit Leuten, Waren und freier Sicht stellt `cargo run --profile schnell -p regeln --example werkstaetten -- STAND.json AUS.json [ART …]` auf, mit ART nur diese, etwa `Holzfaeller Foerster`. Danach im Spiel `neu`, sonst behält ein Haus mit alter Nummer die alte Form.
+- Eine Straße, die halb fertig ist, macht `cargo run --profile schnell -p regeln --example wegbau -- IN.json AUS.json X Z X Z kies|pflaster ANTEIL`. `Err(Luecke)` heißt nur, dass sie um etwas herum eine Lücke lässt.
 - Ein Fest an jedem Tag des Jahres stellt `cargo run --profile schnell -p regeln --example festbild -- STAND.json TAG STUNDE AUS.json` auf (TAG 1 bis 16). `SCHLEPPT=6` hält an, sobald die Tanne sechs Sekunden unterwegs ist. Ein Stand, in dem das Fest schon läuft, geht von dort weiter: So kommt man zum Abbau (`festbild AUS.json 15 8.3 AB.json`).
 - `tu NUMMER HALTUNG SEK X Z DREH` stellt jemanden hin. Freie Wiese ohne Bäume: -70 -4.
 - `BREIT=5000 live 'mensch 177'` kürzt lange Antworten nicht.

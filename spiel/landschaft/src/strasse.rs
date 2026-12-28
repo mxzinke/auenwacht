@@ -273,7 +273,14 @@ fn schneewall(l: &Lage, w: &Welt) -> Netz {
                     ([p[0] + r[0] * weit, p[1] + r[1] * weit], r)
                 })
                 .collect();
-            let hoch: Vec<f32> = orte.iter().map(|(o, r)| if darf(*o, *r) { (2.2 * rauschen(o[0] * 0.45, o[1] * 0.45, 78) - 0.3).clamp(0., 1.) * (0.45 + 0.8 * rauschen(o[0] * 1.5, o[1] * 1.5, 79)) } else { 0. }).collect();
+            let hoch: Vec<f32> = orte
+                .iter()
+                .map(
+                    |(o, r)| {
+                        if darf(*o, *r) { (2.2 * rauschen(o[0] * 0.45, o[1] * 0.45, 78) - 0.3).clamp(0., 1.) * (0.45 + 0.8 * rauschen(o[0] * 1.5, o[1] * 1.5, 79)) } else { 0. }
+                    },
+                )
+                .collect();
             // It runs out towards a gap.
             let k: Vec<f32> = (0..hoch.len()).map(|i| (hoch[i.saturating_sub(1)] + hoch[i] + hoch[(i + 1).min(zahl)]) / 3.).map(|h| if h < 0.12 { 0. } else { h }).collect();
             for (i, (o, r)) in orte.iter().enumerate() {
