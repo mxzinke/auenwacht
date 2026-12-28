@@ -37,15 +37,15 @@ impl Werk {
         z.add_child(&self.luft());
         // Who brings it, and whether he shall.
         if let Some(h) = welt.am_stand(w) {
-            let wort = format!("{} steht am Markt und hat {} {} dabei. Klick, und wir schauen hin.", h.gast.name(), h.wagen[w], w.name());
+            let wort = format!("{} bietet {} auf dem Markt an. Klick hier, um den Markt zu öffnen.", h.gast.name(), texte::stueck(h.wagen[w] as u32, w));
             z.add_child(&self.medaillon(bild("gesicht", texte::gastbild(h.gast)), 44., true, &wort, Wunsch::Blatt(Some(Blatt::Markt))));
         } else if let Some((tag, gast)) = welt.bringt_wann(w) {
             let da = welt.bestellt[w as usize];
             let wann = texte::in_tagen(tag.saturating_sub(welt.tag()));
             let k = if da > 0 {
-                format!("{} bringt {wann} {da} {}. Klick zum Abbestellen.", gast.name(), w.name())
+                format!("{} soll {wann} {} liefern. Klick hier zum Abbestellen.", gast.name(), texte::stueck(da as u32, w))
             } else {
-                format!("4 {} bei {} bestellen, rund {} Taler. Kommt {wann}.", w.name(), gast.name(), (w.wert() + 1) * 4)
+                format!("Bestell {} bei {} für etwa {} Taler. Die Lieferung kommt {wann}.", texte::stueck(4, w), gast.name(), (w.wert() + 1) * 4)
             };
             if da > 0 {
                 z.add_child(&self.zahl(&format!("+{da}"), 18, false, "Bestellt"));
@@ -72,7 +72,7 @@ impl Werk {
         match k {
             Some(k) => {
                 z.add_child(&self.klein("−", setze(Some(k.saturating_sub(5)))));
-                let mut l = self.zahl(&k.to_string(), 19, false, "So viel bleibt für uns. Da darf kein Händler ran.");
+                let mut l = self.zahl(&k.to_string(), 19, false, "Diesen Vorrat behältst du beim Verkauf.");
                 l.set_custom_minimum_size(Vector2::new(30., 0.));
                 l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
                 z.add_child(&l);
@@ -107,10 +107,10 @@ impl Werk {
             wer.map_or(Wunsch::Sag(h.gast.name().into()), |m| Wunsch::Wahl(Wahl::Mensch(m.id))),
         ));
         z.add_child(&self.titel(h.gast.name(), 24, false));
-        z.add_child(&self.bild(bild("ware", "taler"), 28., "So viel ist im fremden Beutel. Ist er leer, werden wir nichts mehr los."));
-        z.add_child(&self.zahl(&h.taler.to_string(), 20, false, "So viel ist im fremden Beutel. Ist er leer, werden wir nichts mehr los."));
+        z.add_child(&self.bild(bild("ware", "taler"), 28., "Der Händler kauft nur, solange er noch Taler hat."));
+        z.add_child(&self.zahl(&h.taler.to_string(), 20, false, "Der Händler kauft nur, solange er noch Taler hat."));
         if !h.da {
-            z.add_child(&self.bild(bild("lage", "wartet"), 28., "Noch unterwegs, aber gleich hier."));
+            z.add_child(&self.bild(bild("lage", "wartet"), 28., "Der Händler ist noch unterwegs."));
         }
         z
     }
@@ -134,7 +134,7 @@ impl Werk {
         let mut k = self.zeile(4);
         for menge in [1, 5] {
             let mut b = self.klein(&format!("+{menge}"), Wunsch::Tu(Befehl::Kaufe { haendler: h.id, ware: w, menge }));
-            b.hinweis(&format!("{menge} {} für {} Taler", w.name(), welt.gesamtpreis(h, w, menge)));
+            b.hinweis(&format!("Du kaufst {} für {} Taler.", texte::stueck(menge as u32, w), welt.gesamtpreis(h, w, menge)));
             b.set_disabled(!h.da || n < menge || welt.taler < welt.gesamtpreis(h, w, menge));
             k.add_child(&b);
         }
@@ -147,13 +147,13 @@ impl Werk {
         let mut z = self.zeile(8);
         if welt.leiht(h) {
             let (n, dann) = welt.leihe(h);
-            let mut b = self.wortknopf(&format!("{n} Kohl leihen"), 0., Wunsch::Tu(Befehl::Leihen(h.id)));
-            b.hinweis("Einmal je Winter, wenn das Essen knapp wird");
+            let mut b = self.wortknopf(&format!("{} leihen", texte::stueck(n as u32, Ware::Kohl)), 0., Wunsch::Tu(Befehl::Leihen(h.id)));
+            b.hinweis("Im Winter kannst du einmal Kohl leihen, wenn das Essen knapp wird.");
             z.add_child(&b);
-            z.add_child(&self.text(&format!("Am Jahrmarkt will er {dann} zurück."), 18, false));
+            z.add_child(&self.text(&format!("Zum Jahrmarkt musst du {dann} Körbe Kohl zurückgeben."), 18, false));
         } else {
             z.add_child(&self.posten(welt.schuldware, welt.schuld, 34., false));
-            z.add_child(&self.text("bekommt er noch am Jahrmarkt.", 18, false));
+            z.add_child(&self.text("Diese Menge musst du am Jahrmarkt zurückgeben.", 18, false));
         }
         z
     }
@@ -186,28 +186,28 @@ impl Werk {
             if w.wert() <= 1 || !(mager || billig) {
                 z.add_child(&self.text("bleiben", 16, false));
             }
-            self.sag(&z.clone().upcast(), &format!("Mindestens {n} bleiben hier. Nur was darüber liegt, geht zum Händler, auch an jedem weiteren Markttag."));
+            self.sag(&z.clone().upcast(), &format!("Du behältst mindestens {n} Stück. An jedem Markttag steht der Überschuss zum Verkauf."));
             k.add_child(&z);
             k.add_child(&self.plus(n, if n < 10 { 1 } else { 5 }, |n| setze(Some(n))));
             if let Some((warum, menge)) = welt.bleibt_hier(w).filter(|b| b.1 > n as u32) {
                 use regeln::markt::Bleibt;
                 let (ordner, name, satz) = match warum {
-                    Bleibt::Bau => ("knopf", "bauen", format!("Halt! Die Baustellen brauchen noch {menge}. So viel bleibt hier.")),
-                    Bleibt::Hunger => ("grund", "hunger", "Halt! Hier knurren Mägen. Essen bleibt da, bis alle satt sind.".into()),
-                    Bleibt::Frost => ("grund", "kalt", "Halt! Hier klappern Zähne. Brennholz bleibt da, bis alle warm sind.".into()),
+                    Bleibt::Bau => ("knopf", "bauen", format!("Für Baustellen behalten wir {menge} Stück zurück.")),
+                    Bleibt::Hunger => ("grund", "hunger", "Weil Familien hungern, behalten wir Essen zurück.".into()),
+                    Bleibt::Frost => ("grund", "kalt", "Weil Familien frieren, behalten wir Brennholz zurück.".into()),
                 };
                 halt_oben(&mut o, &self.bild(bild(ordner, name), 24., &satz));
             } else if mager {
                 mehr.push(Zusatz { gut: Some(false), ..Zusatz::neu("knopf", "markt", "unter Wert, bleibt da") });
             } else {
-                mehr.push(Zusatz::neu("knopf", "markt", if geht > 0 { format!("{geht} dürfen auf den Wagen") } else { "nichts übrig für den Wagen".into() }));
+                mehr.push(Zusatz::neu("knopf", "markt", if geht > 0 { format!("Du kannst {geht} Stück verkaufen.") } else { "Du hast keinen Überschuss zum Verkaufen.".into() }));
             }
         } else {
             // How many go is said before the click, and how many stay.
             let bleibt = (welt.ziel(w) as u16).min((da / 2) as u16);
             let weg = da.saturating_sub(bleibt as u32);
             let mut b = self.wortknopf(&if weg > 0 { format!("{weg} verkaufen") } else { "Verkaufen".into() }, 0., setze(Some(bleibt)));
-            b.hinweis(&umbrich(&format!("{weg} gehen zum Händler, {bleibt} bleiben hier. Wie viele bleiben, stellst du danach mit − und + ein.")));
+            b.hinweis(&umbrich(&format!("Du gibst {weg} Stück zum Verkauf frei und behältst {bleibt}. Mit − und + änderst du die Reserve.")));
             b.set_custom_minimum_size(Vector2::new(96., 34.));
             b.add_theme_font_size_override("font_size", gross(16));
             b.set_disabled(zahlt == 0 || da == 0);
@@ -218,9 +218,9 @@ impl Werk {
         if kerbe.is_some() && w.wert() > 1 && (mager || billig) {
             let halb = (w.wert() + 1) / 2;
             let satz = if billig {
-                format!("Geht weg bis hinunter zu {halb} Talern. Klick: nicht mehr unter Wert ({}).", w.wert())
+                format!("Du verkaufst ab {halb} Talern. Klick hier, um wieder den vollen Wert zu verlangen ({}).", w.wert())
             } else {
-                format!("Nichts geht unter Wert ({}) weg. Klick: auch billig, bis {halb}.", w.wert())
+                format!("Du verlangst den vollen Wert ({}). Klick hier, um schon ab {halb} Talern zu verkaufen.", w.wert())
             };
             let mut b = self.klein("½", Wunsch::Tu(Befehl::Billig(w, !billig)));
             b.hinweis(&umbrich(&satz));
@@ -261,9 +261,9 @@ impl Werk {
         if summe > 0 {
             let reicht = summe <= welt.taler;
             let satz = if reicht {
-                "So viel kostet die Bestellung ungefähr. Bezahlt wird, wenn er da ist."
+                "Hier siehst du den geschätzten Preis. Du zahlst bei Lieferung."
             } else {
-                "Dafür ist der Beutel zu dünn. Er lädt nur ab, was wir zahlen können."
+                "Deine Taler reichen nicht für die ganze Bestellung. Du erhältst nur, was du bezahlen kannst."
             };
             let mut k = self.zeile(4);
             k.add_child(&self.bild(bild("knopf", "wunsch"), 26., ""));
@@ -295,7 +295,7 @@ impl Werk {
         let mut weniger = self.klein("−", setze(da.saturating_sub(1)));
         weniger.set_disabled(da == 0);
         k.add_child(&weniger);
-        let mut l = self.zahl(&da.to_string(), 21, false, "So viele kommen auf den Wagen. Bezahlt wird, was der Beutel hergibt.");
+        let mut l = self.zahl(&da.to_string(), 21, false, "Du bestellst diese Menge. Bei Lieferung erhältst du so viel, wie du bezahlen kannst.");
         l.set_custom_minimum_size(Vector2::new(34., 0.));
         l.set_horizontal_alignment(godot::global::HorizontalAlignment::CENTER);
         if da > 0 {
@@ -389,7 +389,7 @@ impl Werk {
                 z.add_child(&l);
             }
             if fehlt && welt.unterhalt_ruf() {
-                z.add_child(&self.ansehen(1, false, "Zum zweiten Mal kein Mörtel: Alle drei Nachbarn sehen es von ihren Fenstern"));
+                z.add_child(&self.ansehen(1, false, "Der Burgunterhalt ist wieder ausgefallen. Das schadet deinem Ansehen bei den Nachbarn."));
             }
             t.add_child(&self.streifen(&z, fehlt));
         }

@@ -34,6 +34,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 | `shaderbacken Mac\|Linux ZIEL.zip` | Übersetzt alle Shader des Spiels voraus, mit dem offiziellen Editor. `packen.sh` ruft es für Linux selbst, sobald sich ein Shader geändert hat, und legt sie mit `godot/addons/farben` ins Paket. Für den Mac geht es nur auf einem Mac: Ablauf „Shaders“ in unserem Godot-Fork, das Ergebnis gehört nach `~/.cache/auenwacht-farben/Mac.zip` |
 | `shadertraeger`, `shaderstand` | Gehören zu `shaderbacken`: für jeden Shader ein gespeichertes Material, sonst findet Godot ihn beim Backen nicht, und woraus sie gemacht sind |
 | `titelbild [ORDNER]` | Malt den Titelblick bei Nacht, in der Dämmerung und am Tag, samt Tiefe und Lampen. Neu rufen, wenn die Titelstadt anders aussieht, sonst springt es beim Überblenden |
+| `waechterbild.py stand ORDNER`, dann `bild ORDNER` | Nimmt den Nachtwächter des Auftritts aus dem Spiel auf und setzt die Bildfolge zusammen. Neu rufen, wenn sich die Wachen ändern |
 | `anfangsbild` | Malt die dunkle Gasse, die man vor dem ersten Bild sieht, aus den Zahlen in bild/src/dunkel.rs |
 | `auftrittfilm AUS.mp4 [lang\|kurz] [SEK]` | Nimmt den Auftritt beim Start auf, Bild für Bild mit Ton, dazu ein Bogen alle halbe Sekunde. Mit `--titel --spur DATEI` dahinter auch alles, was danach kommt |
 | `schild.py`, `vogtfenster.py`, `buchsiegel.py` | Schnitzen das Schild mit dem Namen, Wendelins Fenster samt Gans, das Buch mit dem Siegel (Python mit numpy, scipy, Pillow) |
@@ -53,13 +54,15 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - `am HAUS X Z DREH WEIT NEIG` ist `sicht` vom Haus aus: X und Z wie im Bauplan, DREH 0 blickt auf die Front. Bei beiden geht dahinter noch eine Höhe, auf die geblickt wird: Dann weicht die Kamera nicht aus.
 - `leg NAME,NAME… X Z DREH [LÜCKE] [HÖHE]` legt Formen aus geraete.glb und waren.glb nebeneinander hin, mit der Vorderseite zur Kamera, die bei DREH steht. HÖHE 0.9 stellt sie auf einen Tisch, genau dorthin blickt `sicht X Z DREH WEIT NEIG`. Ab HÖHE 2 schweben sie, für die Unterseite. `leg` allein räumt sie weg.
 - `burg STUFE [ANTEIL]` stellt die Burg in jede Ausbaustufe (0 bis 4), mit ANTEIL mitten in den Umbau zur nächsten.
-- Wetter: `trocken`, `regen`, `gewitter`, `schneefall`, `regenbogen` springen zu echtem, `wind STÄRKE WOHIN`, `nebel 0–1`, `schnee LIEGT FÄLLT` stellen nur das Bild um, ohne Zahl entscheidet wieder die Uhr. Ein neuer `stand` nimmt alles zurück.
+- `kirche STUFE [ANTEIL] [hoch] [krumm] [vogt|meister] [geruest]` macht dasselbe mit der Stadtkirche (0 bis 6), Stand mit Kirche: `kirche-frei`.
+- Wetter: `trocken`, `regen`, `gewitter`, `schneefall`, `regenbogen` springen zu echtem, `wind STÄRKE WOHIN`, `nebel 0–1`, `schnee LIEGT FÄLLT`, `licht STUNDE` (Himmel dieser Stunde, das Dorf lebt weiter in seiner) stellen nur das Bild um, ohne Zahl entscheidet wieder die Uhr. Ein neuer `stand` nimmt alles zurück.
 - Nach einem Sprung der Uhr oder einem neuen Stand kurz `warte 12`, damit die Leute ihre Haltung einnehmen.
 - Fragen: `mensch WER` und `bau NAME|NUMMER` (alles, was die Regeln wissen, als JSON), `wer METER`, `lager`, `zeit`. WER wie bei `nah`: Nummer, Haltung, Beruf, `erzaehler`.
 - `wann SEK` rechnet auf einer Kopie voraus und sagt je Haltung, wann, wo und wer zuerst. Danach mit `bis jemand HALTUNG SEK` hingehen. `bis paar Tanzen 900` wartet auf zwei nebeneinander.
 - `beobachte nochmal SEK ALLE WEIT NEIG PFAD [DREH]` schreibt eine Bildreihe `PFAD-0.png`. DREH zählt vom Gesicht aus (0 vorn, 90 Seite), ohne DREH sucht die Kamera eine freie Seite. Tut es gerade niemand, laufen bis zu zwei Stunden ohne Bild ab, bis es jemand tut (`beobachte Gabeln …`).
 - `zusehen SEK ALLE PFAD [TIERART]` macht dieselben Bögen von dem, was vor der Kamera vorbeikommt, mit TIERART vom nächsten Tier dieser Art (vorher `tier ART …`, damit eins im Bild ist).
-- In solchen Bildreihen stehen Atem, Staub und Rauch still in der Luft, sobald die Leute weitergehen. Das macht nur die Aufnahme, im Spiel ziehen sie mit.
+- In solchen Bildreihen stehen Atem, Staub, Funken und Blut still in der Luft, sobald die Leute weitergehen. Das macht nur die Aufnahme. Mit `zeichne 1` davor wird jedes Bild gezeichnet, dann fliegen sie wie im Spiel (dauert dreimal so lang, bis zum nächsten `stand`).
+- Einzelne Zweikämpfe auf freier Wiese stellt `cargo run --profile schnell -p regeln --example duelle -- hand.json duelle.json [SAAT] [PAARE]` auf und sagt je Paar, was es wann tut.
 - `uhr` springt, ohne zu durchleben: Buden und Tannengirlanden vom Tag davor bleiben stehen. Für Bilder einer anderen Jahreszeit einen Stand nehmen, der sie erlebt hat.
 - `BILDRATE=60 live …` rechnet mit 60 statt 30 Bildern je Sekunde Spielzeit.
 - `werkstatt HAUS SEK ALLE WEIT NEIG PFAD [DREH] [X Z|bei]` wartet, bis dort jemand einen Griff des Handwerks beginnt, und schreibt die Bildreihe `PFAD-0.png`. DREH zählt von der Hausfront aus, X Z verschiebt die Mitte im Haus, `bei` geht zum Arbeitenden (Förster, Weide). Einen Stand mit jedem Betrieb einmal, frei und mit Vorrat, macht `cargo run --profile schnell -p regeln --example werkstaetten -- hand.json werk.json`.
@@ -78,6 +81,7 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 - Mit `AUENWACHT_LADEZEIT=1` schreibt das Spiel, was wie lange dauert. `LANG 80 ms von a.rs:10 bis b.rs:20` heißt: zwischen diesen zwei Stellen fehlt eine Atempause.
 - Eine Spur mit `eilig` als erster Zeile drückt Knöpfe und lädt Stände schon, während die Titelstadt noch entsteht. Spuren ohne `--titel` bauen weiter alles auf einmal und zählen dieselben Bilder wie früher.
 - `godot/vorrat.sh` rechnet einmal aus, was man von den üblichen Häusern sieht (`haeuser.sicht`, 1,5 MB). `packen.sh` ruft es selbst.
+- `packen.sh [linux|mac|windows]` baut ein Paket, ohne Angabe alle drei. Das für Windows entsteht mit zig und dem Godot von der Stange, starten lässt es sich hier nicht.
 - `packen.sh linux` übersetzt die Shader vorab mit (braucht `xvfb-run`) und sagt „Shader gebacken“. Für den Mac kann das nur ein Godot auf einem Mac. `FERN=1` baut auf dem Leihserver.
 - Wer den allerersten Start misst: `godot/.godot/shader_cache` vorher löschen, sonst sieht er zu schnell aus.
 
@@ -87,12 +91,16 @@ Alles liegt in `spiel/werkzeug/`, läuft aus jedem Ordner und stellt sich selbst
 
 - `fort WORT` beginnt einen Abschnitt und blendet aus, dessen Shader so heißt, `zurueck WORT` holt es wieder, beides ohne WORT meint alles. Häuser gehen dabei mit ihren Fenstern, nur die Scheiben nimmt `leer glas` weg, `voll glas` bringt sie wieder. `einfarbig 1` malt alles grau und ohne Licht: Was dann noch bleibt, sind Ecken, Durchgänge und Glättung. Ein Wort ohne Shader ist nur ein Name (`fort mittag`), `fort pause` zählt nicht.
 - `ecken` listet, welche Shader gerade wie viele Dreiecke zeichnen (feinste Stufe), mit `Schatten` davor noch einmal, was bis 110 m Schatten wirft. `ecken ding` zählt die einzelnen Stücke auf. Die letzte Zeile nennt, was wirklich gezeichnet wurde. `lampen -1` löscht alle Lampen.
-- `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete linse 1` nimmt Godots Tiefenschärfe statt der eigenen. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt.
+- `guete blende|gluehen|ssao|stufen|schatten …` stellt Tiefenschärfe, Glühen, Fugenschatten, Formstufen und Schatten um. `guete linse 1` nimmt Godots Tiefenschärfe statt der eigenen. `guete stufen 0` zeigt immer die feinste Form, damit prüft man, ob eine Stufe auffällt. `guete ruhe 0` lässt ein vergrößertes Bild so hart, wie es gemalt ist, `guete ruhe 40` ist wie im Spiel (nur im amtlichen Godot, unser eigenes macht es immer).
+- `baeume 22 58` legt fest, bis zu wie vielen Metern eine Baumgruppe ihre nahe und bis wohin sie ihre mittlere Fassung zeigt. Der Shader hat sie bis dahin schon ineinander übergeführt, größere Zahlen (`baeume 40 90`) müssen also dasselbe Bild geben. Tun sie es nicht, springt der Baum beim Zoomen.
 - `durchgang 0|1 0|1` schaltet im eigenen Godot das Auflösen am Ende des Durchgangs und den gemeinsamen Durchgang, ohne Zahlen sagt es nur, ob Wasser im Blick ist.
 - `starr 1` hält alles an, auch Wasser und Rauch, damit zwei Bilder Punkt für Punkt vergleichbar sind. `starr 0` löst es.
+- `zeitlich 1` malt nur zwei Drittel der Breite und Höhe und lässt den Chip das Bild aus mehreren zusammensetzen (Mac MetalFX, hier FSR 2). `raeumlich 0.67 1` malt genauso klein und vergrößert jedes Bild für sich, so macht es der Mac von Haus aus. Zurück geht es mit `msaa 2`.
 - `msaa 0|1|2` stellt die Kantenglättung. `msaa 2 1` lässt Godot dabei Tiefe und Bild selbst kopieren, wie ohne `vorab.rs`.
 - `shader natur/boden DATEI` malt ab jetzt mit diesem Text: zwei Fassungen vom selben Fleck.
 - `grenze 88 60`: Was bei 88 m seine Form wechselt, tut es bei 60 m.
+- `wert x_sonne SEK` stellt nur Sonne, Mond und Sterne um so viele Sekunden vor, auch bei `starr 1`: So sieht man, ob Schatten krabbeln. `wert x_raster 0` lässt ihr Raster dabei laufen, `wert x_weich 1.6` ist die Weichheit der Schattenkante, `wert x_abstand 1.3` ihr Abstand vom Werfenden.
+- `ausschnitt X Y BREIT HOCH DATEI` schreibt ein Stück des zuletzt gemalten Bildes, schnell genug für Reihen. Vorher `zeichne 1`, dazwischen `warte 3`.
 - `wert x_ssao 0`, ebenso `x_glow`, `x_schatten`, `x_kanten` schalten Teile des Lichts. `x_gross 1` und danach `msaa 1`, `msaa 2` zeigt Godots großes Glühen, `x_kuppel 1` nimmt Godots eigenen Durchgang für Himmel und Dunst dazu.
 - Die Karte taktet herunter, wenn wenig zu tun ist: Zahlen aus kleinen Fenstern sind zu hoch.
 

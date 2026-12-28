@@ -80,6 +80,13 @@ impl Welt {
         if m.gegner.is_some() {
             return;
         }
+        // The trunk takes him along.
+        if let Some(Tun::Tu(Haltung::Gehen, _, Wirkung::Ramme(_))) = m.plan.front() {
+            if self.rammbande().is_some_and(|(k, _)| self.banden[k].rammhub > 0. && self.banden[k].rammer.contains(&m.id)) {
+                return;
+            }
+            m.plan.pop_front();
+        }
         if let (Wer::Kind, Some(e)) = (m.wer, m.hand) {
             if self.an_der_hand(m, e, dt) {
                 return;
@@ -361,7 +368,7 @@ impl Welt {
                 let eilt = self.alarm();
                 Self::haltung(m, if eilt { Haltung::Rennen } else { Haltung::Gehen });
                 let d = abstand(m.ort, z);
-                let v = if eilt { 2.4 } else { 1.25 };
+                let v = self.kronentempo(m).unwrap_or(if eilt { 2.4 } else { 1.25 });
                 m.tempo = v;
                 if d <= v * dt {
                     (m.ort, fertig) = (z, true);

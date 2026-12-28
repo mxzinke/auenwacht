@@ -253,6 +253,9 @@ pub struct Aufbauten {
     uhr: f64,
     /// How far the pictures are ahead of it.
     voraus: f32,
+    /// Fire, logs and wood of the first camp, and how strong it burns, see lagerplatz.rs.
+    pub lager: Vec<crate::lagerplatz::Stueck>,
+    pub lagerglut: f32,
 }
 /// Pieces of a feast: from here on their place in its list, the ropes 32 further on.
 const FEST: u64 = 11 << 40;
@@ -292,7 +295,7 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             Soll { was: uebergang(&b), saat: 0, ort, dreh, zeit: 14., bis, hoch: Some((b.hoch[0] + b.hoch[1]) / 2.), bruecke: Some(b) },
         ));
     }
-    let zuber = if !Natur::Blumen.zeit_im_jahr(welt.zeit) && welt.jahreszeit() != 2 {
+    let zuber = if !Natur::Blumen.zeit_im_jahr(welt.uhr()) && welt.jahreszeit() != 2 {
         Zier::Tannenzuber
     } else if welt.jahreszeit() == 2 {
         Zier::Asternzuber
@@ -394,9 +397,8 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             her(3 << 40 | (b.id as u64) << 4 | k, Was::Zier(z), k, b.welt(p), b.dreh + d, 20., (b.deckel().max(b.fortschritt) * 6.).min(1.));
         }
     }
-    // The masons of the church burn their own lime, as long as there is a wall to set.
-    for b in welt.bauten.iter().filter(|b| b.kirche.is_some() && !b.fertig() && !b.abriss && (b.stufe > 0 || b.fortschritt > 0.3)) {
-        her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, b.welt(regeln::kirche::KALKGRUBE), b.dreh + 0.2, 20., 1.);
+    for (b, (ort, dreh)) in welt.bauten.iter().filter_map(|b| b.kalkgrube().map(|k| (b, k))) {
+        her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, ort, dreh, 20., 1.);
     }
     // A scaffold along the back wall of whatever is big enough.
     for b in welt.bauten.iter().filter(|b| b.fortschritt > 0.16 && b.fortschritt < 0.94 && !b.abriss && !b.art.offen() && b.kirche.is_none()) {
@@ -576,6 +578,8 @@ impl Aufbauten {
             zierde_takt: 0.,
             uhr: f64::MAX,
             voraus: 0.,
+            lager: vec![],
+            lagerglut: 0.,
         }
     }
     /// Where the rain runs off the stalls.
@@ -682,7 +686,7 @@ impl Aufbauten {
         };
         for (name, [x, y, z], dreh, kipp, mass) in dinge {
             // Apples keep in the straw until the new year. After that there are turnips.
-            let name = if name == "apfelkorb" && !Natur::Apfel.zeit_im_jahr(welt.zeit) { "ruebenbund" } else { name };
+            let name = if name == "apfelkorb" && !Natur::Apfel.zeit_im_jahr(welt.uhr()) { "ruebenbund" } else { name };
             let Some(mesh) = geraet(name) else { continue };
             let mut m = MeshInstance3D::new_alloc();
             m.set_mesh(&mesh);
@@ -771,7 +775,7 @@ impl Aufbauten {
                 rauch.push(haeuser.qualm(&mut k, Qualm::Faden, [0.1, 0.2, 0.]));
             }
             // Whoever sits in the woods betrays himself, the feast and its neighbours need no column.
-            if s.was == Was::Zier(Zier::Lagerfeuer) && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) {
+            if s.was == Was::Zier(Zier::Lagerfeuer) && welt.feuer.as_ref().is_none_or(|f| f.ort != s.ort) && !self.lager.iter().any(|l| l.3 == s.ort) {
                 rauch.push(haeuser.qualm(&mut k, Qualm::Saeule, [0., 0.9, 0.]));
             }
             if let Some(mut s) = crate::formen::lade::<AudioStreamMp3>("res://klang/bonfire.mp3") {
@@ -836,7 +840,8 @@ impl Aufbauten {
                 self.zierde_takt = 12.;
                 self.zierde = welt.zierde();
             }
-            for (id, s) in soll(welt, &self.zierde, bande) {
+            let lager = self.lager.iter().map(|&(id, z, saat, ort, dreh, zeit, bis)| (id, Soll { was: Was::Zier(z), saat, ort, dreh, zeit, bis, hoch: None, bruecke: None }));
+            for (id, s) in soll(welt, &self.zierde, bande).into_iter().chain(lager).collect::<Vec<_>>() {
                 // The road it belongs to is a little longer now, or the bank was levelled: the new one is there at once, as far as the old one was.
                 let alt = matches!(s.was, Was::Bruecke(..)).then(|| self.alle.iter().find(|(_, t)| gleiche_stelle(t, &s) && t.was != s.was).map(|(i, t)| (*i, t.steht))).flatten();
                 let da = alt.and_then(|(i, steht)| self.alle.remove(&i).map(|mut t| (t.knoten.queue_free(), steht).1));
@@ -876,7 +881,8 @@ impl Aufbauten {
         }
         let mut verlassen = vec![];
         let johannis = johannis(welt);
-        self.alle.retain(|_, s| {
+        let lagerglut = self.lagerglut;
+        self.alle.retain(|id, s| {
             if s.steht != s.ziel {
                 let k = spanne / s.zeit;
                 // What hangs on a stall comes off before the poles do.
@@ -896,6 +902,8 @@ impl Aufbauten {
                 _ if !an || !s.brennt => (0., 0.),
                 Some(h) if gross => ((1. - h / LODERT).clamp(0., 1.), 1. - ((h - LODERT) / (GLIMMT - LODERT)).clamp(0., 1.)),
                 None if gross => (0., 0.),
+                // Under the kettle of the first camp it burns low by day.
+                None if *id == crate::lagerplatz::FEUER => (lagerglut, lagerglut),
                 _ => (1., 1.),
             };
             s.glut += (soll - s.glut).clamp(-0.6 * spanne, if gross { 0.07 } else { 0.3 } * spanne);

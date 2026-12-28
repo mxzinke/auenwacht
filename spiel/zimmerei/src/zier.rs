@@ -100,9 +100,16 @@ pub enum Zier {
     Grossfeuer,
     /// What the great fire leaves behind.
     Grossasche,
+    /// The wagon of the first days, unhitched, and split wood beside the fire (lagerplatz.rs).
+    Reisewagen,
+    Feuerholz,
+    Sitzklotz,
 }
 impl Zier {
-    pub const ALLE: [Self; 81] = [
+    pub const ALLE: [Self; 84] = [
+        Reisewagen,
+        Feuerholz,
+        Sitzklotz,
         Tannenbaum,
         Festtanne,
         Bude,
@@ -187,53 +194,6 @@ impl Zier {
     ];
 }
 
-/// A mound of earth from the foot of the cross towards +z. It settles, and grass takes it over week by week: 0 fresh, 3 green.
-pub fn grabhuegel(alter: u8, saat: u64) -> Bau {
-    modell([0.9, 2.], Los(saat * 31 + 5), |w, _| {
-        let gruen = alter.min(3) as f32 / 3.;
-        let hoch = 0.3 - 0.13 * gruen;
-        let (n, m) = if w.nah { (8, 14) } else { (4, 5) };
-        let erde = V(0.40, 0.27, 0.16);
-        let gras = V(0.36, 0.42, 0.13);
-        let buckel: Vec<f32> = (0..32).map(|_| w.los.zw(-1., 1.)).collect();
-        let punkt = |i: usize, j: usize| {
-            let (u, v) = (i as f32 / n as f32 * 2. - 1., j as f32 / m as f32 * 2. - 1.);
-            // Rounded at both ends.
-            let rund = (1. - v.powi(4)).max(0.).sqrt();
-            let b = buckel[(i * 5 + j * 3) % 32];
-            let k = (1. - u * u) * rund;
-            V(u * (0.4 * rund + 0.02) + 0.015 * b, -0.06 + (hoch + 0.06) * k.powf(0.7) + 0.022 * b * k, 1.12 + v * 0.93)
-        };
-        for j in 0..m {
-            for i in 0..n {
-                let los = w.los.zw(-0.22, 0.22);
-                let g = (gruen * 1.25 + los * gruen).clamp(0., 1.);
-                let c = (erde * (1. - g) + gras * g) * w.los.zw(0.84, 1.12);
-                let p = [punkt(i, j), punkt(i, j + 1), punkt(i + 1, j + 1), punkt(i + 1, j)];
-                w.flaeche(0.5, Erde, c, &p[..3]);
-                w.flaeche(0.5, Erde, c, &[p[0], p[2], p[3]]);
-            }
-        }
-        if !w.nah {
-            return;
-        }
-        for _ in 0..(gruen * 46.) as usize {
-            let (i, j) = (w.los.zw(1., n as f32 - 1.) as usize, w.los.zw(1., m as f32 - 1.) as usize);
-            let p = punkt(i, j);
-            let h = w.los.zw(0.08, 0.17);
-            platz::rasen(w, p - Y * 0.02, h);
-        }
-        if alter < 2 {
-            // Clods that rolled off the spade.
-            for _ in 0..7 {
-                let p = V(w.los.zw(-0.55, 0.55), 0., w.los.zw(0.3, 2.));
-                let r = w.los.zw(0.03, 0.07);
-                let ton = erde * w.los.zw(0.8, 1.1);
-                w.kranz(0.5, Erde, ton, p, &[(r, -0.03), (r * 0.8, r * 0.7), (0., r)], 5);
-            }
-        }
-    })
-}
 pub fn ziere(art: Zier, saat: u64) -> Bau {
     let mass = match art {
         Zelt => [2.6, 3.2],
@@ -296,7 +256,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Waescheleine => [4.64, 0.684],
         Bienenkorb => [0.909, 0.909],
         Handkarren => [1.32, 2.2],
-        Ochsenkarren | Haendlerwagen => [1.95, 3.5],
+        Ochsenkarren | Haendlerwagen | Reisewagen => [1.95, 3.5],
+        Feuerholz => [1.1, 0.5],
+        Sitzklotz => [0.56, 0.56],
         Ruderboot => [1.61, 4.6],
         Grabkreuz => [0.842, 0.392],
         Laterne => [0.486, 0.876],
@@ -314,6 +276,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Zelt => lager::zelt(w, (saat % 3) as usize),
             Lagerfeuer | Asche => lager::feuer(w, bau, art == Lagerfeuer),
             Sitzstamm => lager::stamm(w),
+            Reisewagen => lagerplatz::reisewagen(w),
+            Feuerholz => lagerplatz::feuerholz(w),
+            Sitzklotz => lagerplatz::sitzklotz(w),
             Beutehaufen => lager::beute(w),
             Zahltisch => zahltisch(w),
             Zahltruhe => zahltruhe(w, if saat % 3 == 0 { 0.8 } else { 0. }),
@@ -435,7 +400,8 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             }
             Handkarren | Ochsenkarren | Haendlerwagen => wagen(w, Some(bau), art, saat),
             Ruderboot => fischerei::boot(w, fischerei::ANSTRICH[saat as usize % fischerei::ANSTRICH.len()]),
-            Grabkreuz | Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
+            Grabkreuz => grab::zeichen(w, saat),
+            Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
             Kapellchen => kapelle(w, bau),
             Hundehuette | Huehnerstall => huette(w, bau, art),
             Marktstand => dorf::stand(w, farbe),
@@ -617,12 +583,6 @@ fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
         }
     }
     match art {
-        Grabkreuz => {
-            w.block(0.457, Balken, EICHE, p - Y * 0.409, V(0.842, 0.133, 0.147));
-            if w.nah {
-                w.block(0.743, Brett, HOLZ, p - Y * 0.409 + Z * 0.086, V(0.397, 0.193, 0.051));
-            }
-        }
         Wegweiser => {
             for r in [-1., 1.] {
                 let q = p - Y * (0.565 + 0.201 * r) + Z * (0.107 * r);
@@ -728,7 +688,10 @@ const PLANEN: [(V, V, [bool; 4]); 4] = [
 pub const PLANENARTEN: u64 = PLANEN.len() as u64;
 /// The linen over the hoops: it sags between them, hangs over the rails, is drawn together in front and tied back behind.
 fn plane(w: &mut Werk, m: V, x: f32, t: f32, art: u64) {
-    let (a, b, wo) = PLANEN[(art % PLANENARTEN) as usize];
+    plane_aus(w, m, x, t, PLANEN[(art % PLANENARTEN) as usize]);
+}
+/// The same from any two kinds of cloth: which of the four bays is of the first.
+pub fn plane_aus(w: &mut Werk, m: V, x: f32, t: f32, (a, b, wo): (V, V, [bool; 4])) {
     // Along one bay, and round the hoop.
     let (k, n) = if w.nah { (4, 18) } else { (1, 6) };
     const RAND: f32 = 0.717;

@@ -1,7 +1,7 @@
 //! A person: how they are, what they tell, what the neighbours say.
 use super::*;
 
-pub(super) const LEHRLING: &str = "Lernt noch. Am Anfang fragt er oft und trifft selten.";
+pub(super) const LEHRLING: &str = "Die Wache ist noch in der Ausbildung und trifft seltener.";
 pub(super) fn klatschstempel(welt: &Welt, h: &mut impl std::hash::Hasher) {
     if let Some(v) = &welt.vorfall {
         (v.id, v.stand as u8, v.punkte, (0..3).map(|k| welt.wahl_moeglich(k)).collect::<Vec<_>>()).hash(h);
@@ -30,7 +30,7 @@ impl Werk {
     /// What was stolen last night and why it was so easy; each reason is the way to its cure.
     pub(super) fn tatort(&self, welt: &Welt, x: &regeln::welt::Tat) -> Gd<PanelContainer> {
         let mut z = self.zeile(8);
-        z.add_child(&self.bild(bild("gesicht", "dieb"), 46., "Letzte Nacht war einer hier. Er hat nicht gefegt."));
+        z.add_child(&self.bild(bild("gesicht", "dieb"), 46., "Hier war letzte Nacht ein Dieb."));
         let p = self.posten(x.ware, format!("−{}", x.menge), 34., false);
         rot(&p);
         z.add_child(&p);
@@ -112,35 +112,39 @@ impl Werk {
             z.add_child(&self.posten(w, n, 32., false));
         }
         if m.krank {
-            z.add_child(&self.bild(bild("grund", "krank"), 34., "Krank. Essen und Wärme helfen."));
+            z.add_child(&self.bild(bild("grund", "krank"), 34., "Bei Krankheit helfen Essen und Wärme."));
         }
         if let Some(k) = heim.and_then(|h| h.kind.as_ref()).filter(|_| welt.traegt_kind(m)) {
             z.add_child(&self.bild(bild("grund", "wiege"), 34., &format!("{} schläft auf dem Rücken. Bitte leise.", k.name)));
         }
         if welt.liegt_im_sterben(m) {
-            z.add_child(&self.bild(bild("grund", "trauer"), 34., "Alt und müde. Dagegen hilft nichts, und das ist in Ordnung."));
+            z.add_child(&self.bild(bild("grund", "trauer"), 34., "Diese Person ist alt und müde."));
         }
         if heim.is_some_and(|h| h.trauer > 0.1) {
-            z.add_child(&self.bild(bild("grund", "trauer"), 34., "Trauert. Das braucht ein paar Tage."));
+            z.add_child(&self.bild(bild("grund", "trauer"), 34., "Die Trauer dauert ein paar Tage."));
         }
         if arbeit.and_then(|b| b.lehre).is_some_and(|l| l.0 == id && welt.tag() < l.1 + 2) {
             z.add_child(&self.bild(bild("grund", "lehrling"), 34., LEHRLING));
         }
         if arbeit.is_some_and(|b| b.art == Art::Wachturm) {
             let hat = welt.bewaffnet(m);
-            let mut p = self.bild(ware(Ware::Waffen), 34., if hat { "Hat einen Spieß und weiß, wo vorne ist" } else { "Hat keinen Spieß. Der Turm zeigt, woher einer kommt." });
+            let mut p = self.bild(
+                ware(Ware::Waffen),
+                34.,
+                if hat { "Diese Wache ist mit einem Spieß ausgerüstet." } else { "Der Wache fehlt ein Spieß. Schau am Turm nach der Lieferung." },
+            );
             if !hat {
                 p.set_self_modulate(Color::from_rgba(1., 1., 1., 0.55));
                 fehlzeichen(&p.clone().upcast(), 34.);
             }
             z.add_child(&p);
             let fest = welt.geruestet(m);
-            let mut p = self.bild(bild("knopf", "helm"), 34., if fest { "Trägt Helm und Kettenhemd" } else { "Keine Rüstung. Am Turm bestellst du sie." });
+            let mut p = self.bild(bild("knopf", "helm"), 34., if fest { "Trägt Helm und Kettenhemd" } else { "Diese Wache hat keine Rüstung. Am Turm kannst du eine bestellen." });
             if !fest {
                 p.set_self_modulate(Color::from_rgba(1., 1., 1., 0.35));
             }
             z.add_child(&p);
-            let wort = "Geübt. Mit jedem Nachmittag am Turm trifft er besser.";
+            let wort = "Die Wache trifft mit jeder Übung am Turm besser.";
             z.add_child(&self.bild(bild("knopf", "wache"), 34., wort));
             z.add_child(&self.zahl(&format!("{}/{}", m.geuebt, regeln::truppe::GEUEBT), 18, false, wort));
         }
@@ -208,7 +212,7 @@ impl Werk {
             z.add_child(&self.bild(
                 bild("grund", if m.wund > 0 { "krank" } else { "sicher" }),
                 34.,
-                if m.wund > 0 { "Verwundet. Ein Tag im Bett, dann geht es wieder." } else { "So viel geht noch" },
+                if m.wund > 0 { "Die Verwundung braucht einen Tag Bettruhe." } else { "So viel geht noch" },
             ));
             z.add_child(&self.balken(m.leben.max(0.), 150., 15., if m.leben < 0.45 { KNAPP } else { WEISS }));
             if let Some(g) = m.gegner.or(m.ziel).and_then(|g| welt.wer(g)) {
@@ -243,11 +247,17 @@ impl Werk {
                 bild("knopf", "leute"),
                 48.,
                 an,
-                "Wo soll die Arbeit weitergehen? Klick aufs Haus. Ohne diesen Knopf geht es mit Rechtsklick.",
+                "Klick auf das Gebäude für den neuen Arbeitsplatz. Du kannst es auch direkt rechts anklicken.",
                 Wunsch::Modus(if an { Modus::Schau } else { Modus::Versetzen(id) }),
             ));
             if m.arbeit.is_some() {
-                z.add_child(&self.knopf(bild("lage", "steht"), 48., false, "Freistellen. Baut und trägt dann.", Wunsch::Tu(Befehl::Umsetzen { mensch: id, bau: None })));
+                z.add_child(&self.knopf(
+                    bild("lage", "steht"),
+                    48.,
+                    false,
+                    "Gib die Person für Bauarbeiten und Transporte frei.",
+                    Wunsch::Tu(Befehl::Umsetzen { mensch: id, bau: None }),
+                ));
             }
             if m.posten.is_some() && welt.ist_wache(m) {
                 z.add_child(&self.knopf(bild("knopf", "zurueck"), 48., false, "Zurück auf die Runde", Wunsch::Tu(Befehl::Wache(vec![id], None))));
@@ -344,9 +354,9 @@ impl Werk {
             s.add_child(&k);
             s.add_child(&self.balken(g.max(0) as f32 / 5., 92., 10., if g < 0 { SCHLECHT } else { WEISS }));
             let was = match g {
-                ..0 => "Beleidigt. Hilf beim nächsten Mal.",
+                ..0 => "Der Nachbar ist verärgert. Hilf ihm beim nächsten Auftrag.",
                 0 => "Kennt uns kaum",
-                _ if g >= SCHUETZT => "Schickt Familien und hält seine Räuber daheim",
+                _ if g >= SCHUETZT => "Der Nachbar schickt Familien und hält Räuber zurück.",
                 _ if g >= SCHICKT => "Schickt uns Familien",
                 _ => "Grüßt schon",
             };
@@ -384,13 +394,13 @@ impl Werk {
         let an = modus == Modus::Wache;
         let steht = wachen.iter().any(|m| m.posten.is_some());
         let text = if wachen.is_empty() {
-            "Dafür braucht es Wachen. Die wohnen im Wachturm."
+            "Du brauchst Wachen für diesen Einsatz. Besetze einen Wachturm."
         } else if an {
-            "Jetzt auf die Stelle klicken"
+            "Klick jetzt auf die gewünschte Stelle."
         } else if steht {
-            "Sie sind auf dem Posten. Noch einmal, um sie woanders hinzustellen."
+            "Die Wachen stehen auf ihrem Posten. Klick noch einmal, um sie zu versetzen."
         } else {
-            "Wache schicken: klick auf die Stelle"
+            "Klick auf die Stelle, zu der du die Wache schicken willst."
         };
         let mut b = self.knopf(bild("knopf", "wache"), 46., an, text, Wunsch::Modus(if an { Modus::Schau } else { Modus::Wache }));
         b.set_disabled(wachen.is_empty());
@@ -437,7 +447,7 @@ impl Werk {
                     use regeln::truppe::Vorsorge as V;
                     let mut v = self.zeile(8);
                     let fort = welt.vorhaben.as_ref().map_or(0, |v| v.koepfe) - welt.nach_dem_laerm();
-                    let laerm = ["Der Lärm vertreibt keinen von denen", "Der Lärm vertreibt einen von denen", "Der Lärm vertreibt zwei von denen"][fort.min(2) as usize];
+                    let laerm = ["Der Lärm vertreibt keinen Räuber", "Der Lärm vertreibt einen Räuber", "Der Lärm vertreibt zwei Räuber"][fort.min(2) as usize];
                     let schont = welt.schont();
                     let feige = welt.vorhaben.as_ref().is_some_and(|v| welt.feige(v.koepfe));
                     for (was, b, text) in [
@@ -445,20 +455,23 @@ impl Werk {
                             V::Mistgabeln,
                             bild("knopf", "leute"),
                             if feige {
-                                "Bis zu vier Leute greifen zur Mistgabel. Das dürfte die Räuber vertreiben. Morgen schlafen die Helfer aus.".into()
+                                "Bis zu vier Leute können die Räuber mit Mistgabeln abschrecken. Morgen schlafen die Helfer länger.".into()
                             } else {
-                                "Mistgabeln! Vier Leute kämpfen heute Nacht mit. Morgen verschlafen sie.".into()
+                                "Bis zu vier Leute helfen nachts mit Mistgabeln im Kampf. Am Morgen stehen sie später auf.".into()
                             },
                         ),
                         (
                             V::Burg,
                             bild("bau", "burg"),
-                            format!("Das Teuerste in die Burg tragen, sechs Leute.{}", if welt.truhe_lockt() { " An die Truhe kommt dann auch keiner." } else { "" }),
+                            format!(
+                                "Sechs Leute sollen die wertvollsten Waren in die Burg bringen.{}",
+                                if welt.truhe_lockt() { " Auch die Truhe ist dann geschützt." } else { "" }
+                            ),
                         ),
                         (
                             V::Topfdeckel,
                             bild("knopf", "ton"),
-                            format!("Topfdeckel! {laerm}{}. Schlafen kann auch keiner.", if schont { "" } else { ", und keiner traut sich mit der Fackel" }),
+                            format!("{laerm}{}. Die Topfdeckel halten das Dorf wach.", if schont { "" } else { " und hält die Fackelträger fern" }),
                         ),
                     ] {
                         let mut k = self.knopf(b, 54., false, &text, Wunsch::Tu(Befehl::Vorsorge(was)));
@@ -477,7 +490,7 @@ impl Werk {
                 }
             }
             K::Dieb => {
-                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wenn der Hund bellt: Wachen hinschicken. Ganz leise."));
+                z.add_child(&self.bild(bild("knopf", "dieb"), 46., "Wenn der Hund bellt, kannst du Wachen dorthin schicken."));
                 z.add_child(&self.wache_hin(welt, modus));
             }
             K::Zank(a, b, _) => {

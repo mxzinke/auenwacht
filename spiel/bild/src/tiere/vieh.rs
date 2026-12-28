@@ -98,7 +98,7 @@ impl Tiere {
                 }
             } else if t.noch < 0. {
                 // Nobody grazes on snow.
-                let frisst = t.clip != "grasen" && welt.belaghoehe(t.ort) <= 0. && Natur::Weidegras.zeit_im_jahr(welt.zeit);
+                let frisst = t.clip != "grasen" && welt.belaghoehe(t.ort) <= 0. && Natur::Weidegras.zeit_im_jahr(welt.uhr());
                 self.stelle(&mut t, if frisst { "grasen" } else { "stehen" });
                 t.noch = if frisst { 9. + 8. * self.z() } else { 3. + 3. * self.z() };
             }

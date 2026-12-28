@@ -432,6 +432,12 @@ class Pose:
                 neige = -0.095 if name == "gehen_eimer" else 0.02 * sin(a)
                 beuge, dreh = 0.1 + 0.014 * cos(2 * a), dreh * 0.45
                 nick = 0.13 + 0.024 * cos(2 * a - 0.8)
+            elif name.startswith("ramme_tragen"):
+                neige = 0.13 if name.endswith("_2") else -0.13
+                x -= 0.03 * (1 if name.endswith("_2") else -1)
+                y -= 0.02
+                beuge, dreh = 0.15 + 0.02 * cos(2 * a), dreh * 0.4
+                nick = 0.1 + 0.03 * cos(2 * a - 0.8)
             elif name == "gehen_schieber":
                 beuge, nick = 0.12 + 0.012 * cos(2 * a), 0.2 + 0.024 * cos(2 * a - 0.8)
                 dreh, huefte = -0.74 + 0.05 * cos(a - 0.34), huefte * 0.5 - 0.2
@@ -782,6 +788,10 @@ class Pose:
                 hand = rahmen(ziel - self.p[b], Y) @ basis.T
             if not clip["geraet"]:
                 hand = r @ basis.T
+            if self.name == "laeuten":
+                # The fist lies in line with the forearm, half way between it and the rope.
+                self.ik(b, ziel, np.array([s * 0.82, -1.0, -0.45]))
+                hand = rahmen(einheit(ziel - self.p[b + 1]) + r[:, 2] * 0.5, Y) @ basis.T
             if (
                 self.name.startswith("paartanz")
                 or self.name == "schoepfen"

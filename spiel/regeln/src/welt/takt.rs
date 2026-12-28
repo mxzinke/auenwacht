@@ -238,7 +238,7 @@ impl Welt {
         self.ankunft_vorbereiten(takt);
         self.markt_vorbereiten(takt);
         if takt % 10 == 0 {
-            self.nass = crate::wetter::nass(self.zeit);
+            self.nass = crate::wetter::nass(self.uhr());
             self.eis_sekunde(takt);
             self.verteile_arbeit();
             self.fertige_melden();
@@ -247,6 +247,7 @@ impl Welt {
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();
+            self.gelaeut_sekunde();
             self.auszug_sekunde();
             self.maurer_sekunde();
             self.herren_sekunde();

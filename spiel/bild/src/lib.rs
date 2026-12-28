@@ -4,6 +4,7 @@
 //! godot --path godot -- --bild OUT [--ort x,z] ...   one picture, for checking
 mod abdruck;
 mod ablage;
+mod akku;
 mod aufbau;
 mod auftritt;
 mod beobachten;
@@ -28,6 +29,8 @@ mod gewicht;
 mod gewitter;
 #[cfg(werkzeug)]
 mod gliedmass;
+mod glockenturm;
+mod grab;
 mod greifen;
 mod grube;
 mod guss;
@@ -43,6 +46,7 @@ mod kamera;
 mod karren;
 mod kirche;
 mod klickprobe;
+mod lagerplatz;
 mod lampen;
 #[cfg(test)]
 mod langzeit;
@@ -56,6 +60,7 @@ mod merkblatt;
 mod messung;
 mod naht;
 mod nebenan;
+mod pfeile;
 mod platzsuche;
 mod rat;
 mod raubzeug;
@@ -64,6 +69,7 @@ mod requisiten;
 mod schau;
 mod schein;
 mod schirm;
+mod sehne;
 mod spaene;
 mod spiel;
 mod spur;
@@ -71,6 +77,7 @@ mod spuren;
 mod standfuss;
 mod strecke;
 mod tafel;
+mod tauben;
 mod texte;
 mod tiere;
 mod ton;
@@ -136,6 +143,7 @@ struct Teile {
     geraetschaft: geraetschaft::Geraetschaft,
     gewerke: gewerk::Gewerke,
     aufbau: aufbau::Aufbauten,
+    lager: lagerplatz::Lagerplatz,
     braende: brand::Braende,
     fest: festplatz::Festplatz,
     winter: winterzeichen::Winterzeichen,
@@ -165,11 +173,13 @@ struct Spiel {
     teile: Option<Teile>,
     /// The village that is being built, what hangs before it, and whether somebody is watching at all.
     umzug: Option<umzug::Umzug>,
+    /// Full screen was asked for at the start: seconds since, and how often it was asked for again.
+    vollbild: Option<spiel::einstellungen::Vollbild>,
     vorhang: Option<vorhang::Vorhang>,
     auftritt: Option<auftritt::Auftritt>,
     dunkel: Option<dunkel::Dunkel>,
-    /// Back at the title evening falls over the village one comes from.
-    abend: bool,
+    /// Back at the title the night runs out over the village one comes from. From then on it stays day.
+    tagt: bool,
     sanft: bool,
     /// What one was at when a slip led away from it.
     rueckweg: Option<spiel::rueckweg::Rueckweg>,
@@ -210,7 +220,6 @@ struct Spiel {
     zeichenfaden: bool,
     /// He reads out the year by himself, and there is one to read.
     jahresblatt: bool,
-    kenner: bool,
     neues_jahr: bool,
     /// Whose makers and users shine in the village, and for how many seconds more.
     kette: Option<(regeln::Ware, f32)>,
@@ -224,6 +233,8 @@ struct Spiel {
     /// Where the camera was in the last picture.
     stand: Transform3D,
     hoechstens: i32,
+    /// Whether the chip works out every other picture right now.
+    zwischen: bool,
     gruppe: Option<usize>,
     maus: Vector2,
     /// Where it was when it last looked what lies under it.
@@ -295,7 +306,8 @@ struct Spiel {
     will: Option<(tafel::Vorsatz, f32)>,
     /// The game says goodbye, and at what time it closes.
     abschied: Option<f32>,
-    fortgeschritten: bool,
+    /// The page of the settings that was open last.
+    reiter: usize,
     /// The house the axe pointed at last, and when: a double click is one click.
     axt: (u32, f32),
     schrift: usize,
@@ -353,10 +365,11 @@ impl INode3D for Spiel {
             welt: nebenan::Nebenan::neu(Welt::neu(1)),
             teile: None,
             umzug: None,
+            vollbild: None,
             vorhang: None,
             auftritt: None,
             dunkel: None,
-            abend: false,
+            tagt: false,
             sanft: false,
             vorgelesen: None,
             merkzettel: String::new(),
@@ -385,11 +398,11 @@ impl INode3D for Spiel {
             still: 0.,
             stand: Transform3D::IDENTITY,
             hoechstens: 0,
+            zwischen: false,
             schein: einstellung("bild", "schein").unwrap_or(1.) > 0.5,
             vogt: einstellung("spiel", "vogt").unwrap_or(1.) > 0.5,
             zeichenfaden: zeichenfaden::gewaehlt(),
             jahresblatt: einstellung("spiel", "jahresblatt").unwrap_or(1.) > 0.5,
-            kenner: false,
             neues_jahr: false,
             gruppe: None,
             maus: Vector2::new(-1., -1.),
@@ -436,7 +449,7 @@ impl INode3D for Spiel {
             frage: None,
             will: None,
             abschied: None,
-            fortgeschritten: false,
+            reiter: 0,
             axt: (0, -9.),
             schrift: einstellung("bild", "schrift").unwrap_or(0.) as usize,
             grafik: einstellung("bild", "grafik").unwrap_or(2.) as usize,
@@ -528,7 +541,9 @@ impl INode3D for Spiel {
                 // Narrower than this the bars lie on top of each other.
                 f.set_min_size(Vector2i::new(1024, 640));
                 let alt = if einstellung("bild", "vollbild").unwrap_or(1.) > 0.5 { 0. } else { 1. };
-                self.stelle_fenster(einstellung("bild", "fenster").unwrap_or(alt) as usize);
+                let wie = einstellung("bild", "fenster").unwrap_or(alt) as usize;
+                self.stelle_fenster(wie);
+                self.vollbild = (wie == 0).then(Default::default);
             }
         }
         drop(_p2);
@@ -592,6 +607,8 @@ impl INode3D for Spiel {
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,
                     "namen" => Blatt::Namen,
+                    "einstellungen" => Blatt::Einstellungen,
+                    "tal" => Blatt::Tal,
                     "hausbuch" => Blatt::Hausbuch,
                     _ => return None,
                 })
@@ -653,8 +670,6 @@ impl Spiel {
         self.fundbuero.leihe(&mut self.teile)
     }
 }
-/// Who has brought a village to its eighth day may build ahead in the next one.
-const KENNERTAG: u32 = 8;
 
 /// The number of a valley, to the last digit: it goes into the thousands of millions, and the next one is another valley.
 fn saatzahl(s: &str) -> Option<u64> {

@@ -1,6 +1,8 @@
 """What one hears while the title opens, and the piece of music under it.
 
-  auftritt.py [musik] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
+  auftritt.py [musik] [laden] [lang] [kurz] [uebergang] [wechsel]     writes godot/klang/auftritt*.mp3 and godot/musik/auftakt.mp3
+
+No village is heard here, no beasts and no people: a deep bell, the wind, the music, and the board. Those come with the game.
 
 Every sound is one the game has already (godot/klang), the music is played by the sampler. The times are those of
 bild/src/auftritt.rs: whoever moves one there moves it here.
@@ -21,8 +23,9 @@ BOOK = json.loads((GODOT / 'klang/sounds.json').read_text())['shots']
 OUT = HOME.parent / 'score'
 FILES = {}
 
-# Seconds into the long opening. The music begins with the second stroke of the bell, two seconds a bar.
-MUSIC, HIT = 3.6, 9.6
+# Seconds into the long opening. The music begins with the first light, two seconds a bar, and the board falls on its seventh.
+MUSIC, HIT = 0.4, 12.4
+VORSPIEL = 3
 
 
 def auftakt():
@@ -51,9 +54,42 @@ def auftakt():
     # Wendelin has something to say: only harp and lute stay.
     p.harp(7, 'G F C G G F C', '0 2 3 4 3 2', 0.34, low=2)
     p.pad('violas', 7, 'G F C G G F C', 'g3', 0.15)
+    # The strings step back one after the other, not all at once.
+    p.pad('bass', 7, 'G F', 'g1', 0.2)
+    p.pad('cellos', 7, 'G F C', 'g2', 0.2)
+    p.pad('violins', 7, 'G', 'c5', 0.14)
     p.tune('tenor', 11, 'b3/2 d4/1 | c4/1.5 b3/.5 a3/1 | g3/1 a3/1 c4/1', 0.34, 12)
     p.harp(14, 'G5', '0+2+3+5 . . . . .', 0.34, low=2, ring=5)
+    # All of that after three bars of night: one held note, and a harp that feels its way.
+    p.parts = [(who, at + p.time(VORSPIEL), length, note, loud) for who, at, length, note, loud in p.parts]
+    p.pad('bass', 0, 'G5 G5 G5', 'g1', 0.24)
+    p.pad('cellos', 0, 'G5 G5 F', 'g2', 0.24)
+    p.pad('violas', 1, 'G5 F', 'd3', 0.18)
+    p.harp(0, 'G5', '0 . . 2 . .', 0.26, low=2, ring=4)
+    p.harp(1, 'G5', '0 . 2 3 . .', 0.28, low=2, ring=4)
+    p.harp(2, 'F', '0 . 2 3 4 .', 0.31, low=2, ring=3.4)
     return p
+
+
+def rund(p, bars, loudness):
+    """A piece without a beginning and an end: what still rings at the seam rings on at the front."""
+    wave = p.render('auftakt', loudness)
+    n = int(p.time(bars) * RATE)
+    ring = wave[n:]
+    wave = wave[:n].copy()
+    wave[: len(ring)] += ring[:n]
+    return wave
+
+
+def warten():
+    """Under the dark lane, for as long as the game is being read: almost nothing."""
+    p = score.Piece(90, 3, 8)
+    p.pad('bass', 0, 'G5 G5 G5 G5 C C G5 G5 F F G5 G5', 'g1', 0.2)
+    p.pad('cellos', 0, 'G5 G5 G5 G5 C C G5 G5 F F G5 G5', 'g2', 0.2)
+    p.pad('violas', 2, 'G5 G5 C C G5 G5 F F G5', 'd3', 0.14)
+    for bar, chord, pattern in [(0, 'G5', '0 . . 2 . .'), (2, 'G5', '. . 3 . . 2'), (4, 'C', '0 . 2 . . .'), (6, 'G5', '3 . . 5 . .'), (8, 'F', '0 . . 2 . 4'), (10, 'G5', '3 . 2 . . .')]:
+        p.harp(bar, chord, pattern, 0.24, low=2, ring=4.5)
+    write(limit(rund(p, 12, -27), 0.85), GODOT / 'klang/warten.mp3', 'warten')
 
 
 def clip(name, index=0, pitch=1.0):
@@ -143,14 +179,6 @@ def sign(s, at):
         s.shot('creak', at + t, loud, -0.35 + 0.1 * (-1) ** k, 0.15, index=k, pitch=0.92 + 0.05 * k)
 
 
-def birds(s, at):
-    """Wings: many soft beats that get faster apart and further away."""
-    for k in range(46):
-        t = at + 0.02 * k + s.random.uniform(0, 1.9) * (k / 46) ** 0.7
-        s.shot('swipe', t, 0.10 * (1 - k / 60), 0.35 - 0.6 * k / 46, 0.35, 0.55, k, s.random.uniform(1.5, 2.3))
-    s.shot('crow', at + 0.5, 0.12, 0.2, 0.7, 0.4, 1)
-
-
 def boards(s, at, count=6):
     for k in range(count):
         s.shot('knock', at + 0.13 * k, 0.26, -0.4, 0.12, index=k, pitch=0.85 + 0.04 * (k % 3))
@@ -158,52 +186,23 @@ def boards(s, at, count=6):
 
 
 def lang():
-    s = Scene(24)
-    s.lay('crickets', [(0, 0), (0.25, 0.32), (4.2, 0.30), (7, 0.05), (8.5, 0)], 2)
-    s.lay('wind', [(0, 0), (0.6, 0.12), (6, 0.16), (10, 0.06), (24, 0.05)])
-    s.lay('dawn', [(0, 0), (4.4, 0), (7.5, 0.26), (12, 0.22), (24, 0.16)], 4)
-    s.lay('murmur', [(0, 0), (9, 0), (13, 0.07), (24, 0.09)])
-    s.shot('owl', 0.25, 0.30, 0.55, 0.8, 0.3, 0)
-    # A light, a door, a light: the baker is up before everybody.
-    s.shot('knock', 1.0, 0.13, -0.25, 0.4, 0.4, 2)
-    s.shot('creak', 1.18, 0.09, -0.25, 0.4, 0.4, 3, 1.15)
-    s.shot('dog', 2.75, 0.10, 0.6, 0.8, 0.5, 0)
-    for at, loud in [(1.6, 0.34), (3.6, 0.42), (7.3, 0.46)]:
+    s = Scene(26)
+    s.lay('wind', [(0, 0), (0.8, 0.12), (7, 0.13), (12, 0.04), (17, 0)])
+    # The bell of the night, on the beat of the music, each stroke a little nearer to the day.
+    for at, loud in [(0.4, 0.30), (4.4, 0.36), (8.4, 0.44)]:
         s.shot('bell', at, loud, 0.35, 0.8, 0.25, 0, BELL)
-    s.shot('oven', 3.1, 0.07, -0.25, 0.2, 0.4, 0)
-    s.shot('rooster', 4.9, 0.30, -0.45, 0.6, 0.15, 0)
-    s.shot('rooster', 6.35, 0.12, 0.6, 0.9, 0.5, 1, 0.94)
-    s.shot('blackbird', 5.9, 0.12, 0.3, 0.5, 0.2, 1)
-    birds(s, 7.45)
-    s.shot('blackbird', 8.6, 0.11, -0.6, 0.5, 0.2, 3)
     sign(s, HIT)
-    boards(s, 11.35)
-    # The village has had its breakfast.
-    for k in range(5):
-        s.shot('hammer', 12.9 + 0.42 * k, 0.10, 0.45, 0.45, 0.35, k)
-        s.shot('anvilTap', 16.2 + 0.55 * k, 0.05, 0.7, 0.6, 0.4, k)
-    s.shot('hen', 11.9, 0.10, 0.2, 0.3, 0.2, 1)
-    s.shot('sheep', 15.4, 0.08, 0.8, 0.7, 0.4, 2)
-    s.shot('wheel', 18.2, 0.08, 0.3, 0.4, 0.4, 0)
-    s.shot('hen', 20.2, 0.07, 0.1, 0.3, 0.3, 4)
-    s.finish('auftritt', -21)
+    boards(s, 14.15)
+    s.finish('auftritt', -22)
 
 
 def kurz():
-    """The same valley, already awake: bell, birds, board. The hit lies at 1.7 s."""
-    s = Scene(14)
-    s.lay('dawn', [(0, 0), (0.4, 0.2), (3, 0.26), (14, 0.12)], 9)
-    s.lay('wind', [(0, 0), (0.6, 0.12), (14, 0.05)])
-    s.lay('murmur', [(0, 0), (3, 0.05), (14, 0.09)])
+    """For whoever is in a hurry: bell and board. The hit lies at 1.7 s."""
+    s = Scene(9)
     s.shot('bell', 0.2, 0.42, 0.35, 0.8, 0.25, 0, BELL)
-    birds(s, 0.35)
-    s.shot('rooster', 0.6, 0.2, -0.45, 0.6, 0.2, 0)
     sign(s, 1.7)
     boards(s, 2.35)
-    for k in range(4):
-        s.shot('hammer', 5.2 + 0.42 * k, 0.09, 0.45, 0.45, 0.35, k)
-    s.shot('hen', 7.4, 0.09, 0.2, 0.3, 0.2, 1)
-    s.finish('auftritt_kurz', -21)
+    s.finish('auftritt_kurz', -22)
 
 
 def feder(rng, dauer, laut=1.0):
@@ -221,23 +220,26 @@ def feder(rng, dauer, laut=1.0):
 
 
 def uebergang():
-    """While the map draws itself: the quill, our cart on the road, a candle. Runs in a circle."""
-    s = Scene(11)
+    """While the map draws itself: the quill, and a lute beside it. Runs in a circle."""
+    p = score.Piece(90, 3, 6)
+    p.harp(0, 'G Em C D G Em', '0 2 3 4 3 2', 0.36, 'lute', 3, 2.2)
+    p.pad('cellos', 0, 'G Em C D G Em', 'g2', 0.16)
+    p.tune('alto', 1, 'g4/2 b4/1 | c5/1.5 b4/.5 a4/1 | a4/3', 0.26)
+    laute = rund(p, 6, -26)
+    s = Scene(len(laute) / RATE)
     rng = np.random.default_rng(8)
+    ende = len(laute) / RATE - 0.5
     t = 0.12
-    while t < 10.2:
+    while t < ende - 0.4:
         for k in range(int(rng.integers(2, 7))):
             d = rng.uniform(0.07, 0.34)
-            if t + d > 10.6:
+            if t + d > ende:
                 break
             s.put(feder(rng, d), t, rng.uniform(0.07, 0.17), rng.uniform(-0.35, 0.35), 0.06)
             t += d + rng.uniform(0.015, 0.07)
         t += rng.uniform(0.12, 0.5)
-    for k in range(5):
-        s.shot('wheel', 0.1 + 2.05 * k, 0.17, -0.5 + 0.2 * k, 0.12, 0.35, k, 0.95)
-    for k in range(18):
-        s.shot('hoof', 0.3 + 0.56 * k + 0.04 * (k % 2), 0.05, -0.45 + 0.05 * k, 0.12, 0.4, k)
-    s.finish('karte', -25)
+    federn = s.dry / np.sqrt(np.mean(s.dry**2)) * np.sqrt(np.mean(laute**2)) * 0.27
+    write(limit(laute + federn, 0.85), GODOT / 'klang/karte.mp3', 'karte')
 
 
 def sturz():
@@ -274,7 +276,7 @@ BELL = 0.677
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
-    was = sys.argv[1:] or ['musik', 'lang', 'kurz', 'uebergang']
+    was = sys.argv[1:] or ['musik', 'laden', 'lang', 'kurz', 'uebergang']
     if 'glocke' in was:
         wave = clip('bell', 0).mean(axis=1)[4000 : 4000 + 2**17]
         spec = np.abs(np.fft.rfft(wave * np.hanning(len(wave))))
@@ -283,6 +285,8 @@ if __name__ == '__main__':
             print(f'{f:.1f} Hz  {69 + 12 * np.log2(f / 440):.2f}  {spec[i] / spec.max():.2f}')
     if 'musik' in was:
         write(auftakt().render('auftakt', -17.5), GODOT / 'musik/auftakt.mp3', 'auftakt')
+    if 'laden' in was:
+        warten()
     if 'lang' in was:
         lang()
     if 'kurz' in was:

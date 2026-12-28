@@ -20,7 +20,20 @@ impl Leute {
         let f = self.figuren.values();
         f.flat_map(|f| f.ruhe.iter().chain(f.ablegen.iter().filter_map(|a| a.ruhe.as_ref()))).filter(|r| r.bau == bau).map(|r| r.lage).collect()
     }
-    pub fn traeger(&self) -> [Option<Transform3D>; 3] {
+    /// Where the trunk is between two steps, which way it points and how far it is lifted.
+    pub fn ramme(&self) -> Option<(regeln::Ort, f32, f32)> {
+        let [a, z] = self.ramme;
+        let z = z?;
+        let a = a.filter(|a| regeln::abstand(a.0, z.0) < 1.).unwrap_or(z);
+        let t = self.anteil;
+        let bogen = (z.1 - a.1 + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        Some(([0, 1].map(|k| a.0[k] + (z.0[k] - a.0[k]) * t), a.1 + bogen * t, a.2 + (z.2 - a.2) * t))
+    }
+    /// The ladders that are coming up against a wall.
+    pub fn stellt(&self) -> &[Option<(regeln::sturmleiter::Sturmleiter, f32, f32)>; 2] {
+        &self.stellt
+    }
+    pub fn traeger(&self) -> [Option<Transform3D>; 2] {
         self.traegt
     }
     /// Whoever carries a light while the horn blows, and where it is.
@@ -107,6 +120,17 @@ impl Leute {
         let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
         let i = f.gestell.find_bone(&format!("{}_head", f.clip.split('_').next()?));
         (i >= 0).then(|| f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i))
+    }
+    /// From the body as it was drawn, upright and looking along +Z, to where the chest is now, and how high that is on it.
+    pub fn brust(&self, id: u32) -> Option<(Transform3D, f32)> {
+        let f = self.figuren.get(&id).filter(|f| f.sichtbar && !f.clip.is_empty())?;
+        let i = f.gestell.find_bone(&format!("{}_chest", f.clip.split('_').next()?));
+        let ruhe = (i >= 0).then(|| f.gestell.get_bone_global_rest(i))?;
+        Some((f.gestell.get_global_transform() * f.gestell.get_bone_global_pose(i) * ruhe.affine_inverse(), ruhe.origin.y))
+    }
+    /// How much of his blood is on his clothes, 0 to 1.
+    pub fn blutet(&self, id: u32) -> f32 {
+        self.figuren.get(&id).and_then(|f| f.blutig.ist).unwrap_or(0.)
     }
     /// Where the two fists are that hold a cart: how high and how far ahead of the body.
     pub fn faeuste(&self, id: u32) -> Option<Vector2> {

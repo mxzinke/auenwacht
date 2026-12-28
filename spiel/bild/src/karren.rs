@@ -211,6 +211,10 @@ fn aufgestellt(s: &Sorte, o: Ort, w: f32, grund: &dyn Fn(Ort) -> f32) -> Transfo
     t.basis = t.basis * Basis::from_axis_angle(Vector3::RIGHT, -steil.atan()) * Basis::from_axis_angle(Vector3::BACK, (qa + qb) / 2.);
     t
 }
+/// An ox cart nobody is going to move, for whoever draws it himself.
+pub fn abgestellt(o: Ort, w: f32, grund: &dyn Fn(Ort) -> f32) -> Transform3D {
+    aufgestellt(sorte(Zier::Ochsenkarren), o, w, grund)
+}
 impl Karren {
     /// Moves it there, and turns each wheel by as much ground as it has covered itself.
     fn stelle(&mut self, t: Transform3D) {

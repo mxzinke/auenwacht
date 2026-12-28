@@ -711,11 +711,11 @@ impl Welt {
     }
     fn passt(&self, p: Ort, rand: f32) -> Result<(), Nein> {
         self.strassengrund(p)?;
-        if abstand(p, PLATZ) < 1.4 || self.bauten.iter().any(|b| versperrt(b, p, rand)) || self.an_der_kapelle(p, rand + 0.9) { Err(Nein::Belegt) } else { Ok(()) }
+        if abstand(p, PLATZ) < 1.4 || self.bauten.iter().any(|b| versperrt(b, p, rand)) || self.geweiht(p, rand + 0.9) { Err(Nein::Belegt) } else { Ok(()) }
     }
     fn passt_bei(&self, sperren: &Sperren, p: Ort, rand: f32) -> Result<(), Nein> {
         self.strassengrund(p)?;
-        if abstand(p, PLATZ) < 1.4 || belegt(sperren, p, rand) || self.an_der_kapelle(p, rand + 0.9) { Err(Nein::Belegt) } else { Ok(()) }
+        if abstand(p, PLATZ) < 1.4 || belegt(sperren, p, rand) || self.geweiht(p, rand + 0.9) { Err(Nein::Belegt) } else { Ok(()) }
     }
     fn sperren(&self) -> Sperren<'_> {
         let zaehlt = |b: &&Bau| b.art.wehr() || !b.art.reihe() && b.art != Marktplatz && !b.art.burgteil();
@@ -948,7 +948,7 @@ impl Welt {
         }
         if let Some(f) = self.kapelle.and_then(|k| Land::feld(k.0)) {
             for g in (-6..=6isize).flat_map(|d| (-6..=6isize).map(move |x| f as isize + d * N as isize + x)).filter(|g| (0..(N * N) as isize).contains(g)) {
-                zu[g as usize] |= self.an_der_kapelle(Land::ort(g as usize), 1.15);
+                zu[g as usize] |= self.geweiht(Land::ort(g as usize), 1.15);
             }
         }
         Gelaende { sperren, tritt: weich(&self.land.pfad), zu, wert: vec![0; N * N] }

@@ -18,6 +18,7 @@ mod setzling;
 mod standort;
 pub(crate) mod umriss;
 mod vorlagen;
+mod wehrzeug;
 use crate::blickfeld::Blickfeld;
 use crate::formen::{dazwischen, lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
@@ -97,6 +98,8 @@ const RAEUBERKLEID: [&str; 5] = ["raeuber", "raufbold", "strolch", "fuchs", "ble
 const KREMPEN: [&str; 8] = ["mann_k2", "mann_k6", "mann_k7", "mann_hut_bauer", "mann_hut_schaefer", "mann_hut_foerster", "mann_hut_fuhrmann", "mann_hut_zimmermann"];
 struct Figur {
     trieft: Trieft,
+    blutig: Blutig,
+    sehne: Option<crate::sehne::Sehne>,
     /// The step nearer or back that a trunk of this thickness asks for.
     zum_stamm: Vector3,
     /// What it holds was not there before.
@@ -113,6 +116,7 @@ struct Figur {
     ablegen: Vec<Ablegen>,
     /// The axe or the hammer on the back, between one job and the next.
     am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
+    wehrzeug: Vec<wehrzeug::Stueck>,
     nebenzeit: f32,
     kerbe: Option<Gd<MeshInstance3D>>,
     tanz: Vector3,
@@ -226,6 +230,36 @@ impl Trieft {
         }
     }
 }
+/// What a fight leaves on the clothes.
+#[derive(Default)]
+struct Blutig {
+    /// None as long as nobody has looked.
+    ist: Option<f32>,
+    leben: f32,
+    gezeigt: (f32, Option<InstanceId>),
+}
+impl Blutig {
+    fn zeige(&mut self, stufen: &mut kleidung::Stufen, m: &Mensch, blut: bool, regen: f32, dt: f32) {
+        let fehlt = 1. - m.leben.clamp(0., 1.);
+        let ist = match self.ist {
+            Some(n) if m.leben < self.leben => n.max(fehlt),
+            Some(n) if m.tot.is_some() || m.gegner.is_some() => n,
+            // After a while it is brushed out, and heavy rain is quicker.
+            Some(n) => (n - dt * (0.005 + 0.012 * regen)).max(0.),
+            None => fehlt * (m.tot.is_some() || m.gegner.is_some()) as u8 as f32,
+        };
+        (self.ist, self.leben) = (Some(ist), m.leben);
+        let n = if blut { ist } else { 0. };
+        if n == 0. && self.gezeigt.0 == 0. {
+            return;
+        }
+        let wer = stufen.netze.iter().flatten().next().map(|x| x.instance_id());
+        if (n - self.gezeigt.0).abs() > 0.04 || n == 0. || wer != self.gezeigt.1 {
+            self.gezeigt = (n, wer);
+            stufen.netze.iter_mut().flatten().for_each(|x| x.set_instance_shader_parameter("blutet", &n.to_variant()));
+        }
+    }
+}
 /// A blow, a step, a splash that can be heard and seen.
 pub struct Schlag {
     pub was: &'static str,
@@ -247,7 +281,11 @@ pub struct Leute {
     pub ruhe: Vec<Ruhe>,
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
-    traegt: [Option<Transform3D>; 3],
+    traegt: [Option<Transform3D>; 2],
+    stellt: [Option<(regeln::sturmleiter::Sturmleiter, f32, f32)>; 2],
+    /// The ram one step ago and now, and how much of the step is over.
+    ramme: [Option<(regeln::Ort, f32, f32)>; 2],
+    anteil: f32,
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
@@ -286,6 +324,11 @@ impl Leute {
         }
         self.liegendes.leer();
     }
+    /// The same village once more, and nobody has fallen yet.
+    #[cfg(werkzeug)]
+    pub fn raeume_auf(&mut self) {
+        self.liegendes.leer();
+    }
     fn buch() -> Buch {
         let text = FileAccess::get_file_as_string("res://leute/clips.json").to_string();
         let mut buch: Buch = serde_json::from_str(&text).unwrap_or_default();
@@ -316,7 +359,10 @@ impl Leute {
             figuren: HashMap::new(),
             ruhe: vec![],
             schlaege: vec![],
-            traegt: [None; 3],
+            traegt: [None; 2],
+            stellt: [None, None],
+            ramme: [None; 2],
+            anteil: 0.,
             nass: false,
             regen: 0.,
             staemme: HashMap::new(),
@@ -363,6 +409,8 @@ impl Leute {
         let p = Vector3::new(m.ort[0], 0., m.ort[1]);
         Some(Figur {
             trieft: Default::default(),
+            blutig: Default::default(),
+            sehne: None,
             krempe: self.stuecke(m, tracht).iter().any(|n| KREMPEN.contains(&n.as_str())),
             knoten: k,
             spieler,
@@ -374,6 +422,7 @@ impl Leute {
             ding2,
             ablegen: vec![],
             am_guertel: None,
+            wehrzeug: vec![],
             nebenzeit: 1.,
             kerbe: None,
             tanz: Vector3::ZERO,
@@ -518,7 +567,7 @@ impl Leute {
             welt.requisiten.iter().filter_map(|r| if let Bei::Hand(id) = r.bei { Some((id, (r.was, trage(r.was)))) } else { None }).collect();
         let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
         let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
-        self.traegt = [None; 3];
+        (self.traegt, self.anteil) = ([None; 2], anteil);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
@@ -561,6 +610,7 @@ impl Leute {
                 && paarplatz.is_none()
                 && f.ausguck.is_none()
                 && f.versatz.ort == Vector3::ZERO
+                && !regeln::rammzug::an_der_ramme(m)
                 && !Welt::oben(m)
                 && !matches!(m.plan.front(), Some(Tun::Steig(..)));
             f.folge_nach(
@@ -604,6 +654,9 @@ impl Leute {
                 f.nach = Some((p, blick));
             }
             f.lage = Some((p, blick, f.neigt));
+            if let Some(k) = traeger.iter().position(|t| *t == Some(m.id)) {
+                self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
+            }
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
@@ -614,6 +667,7 @@ impl Leute {
             }
             f.stelle(m, (p, blick), dt * tempo);
             f.trieft.zeige(&mut f.stufen, self.regen, dt * tempo, || m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.);
+            f.blutig.zeige(&mut f.stufen, m, blut, self.regen, dt * tempo);
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
             }
@@ -635,10 +689,10 @@ impl Leute {
                 haelt = "";
             }
             if m.tot.is_some() && am_gurt(&f.haelt) && f.ding.is_visible() && !f.clip.is_empty() {
-                self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, blick);
+                self.liegendes.faellt(welt, &mut self.wurzel, &f.ding, &f.haelt, m);
                 f.ding.hide();
                 if f.ding2.is_visible() && self.buch.clips.get(&f.clip).and_then(|c| c.zusatz.as_ref()).is_some_and(|z| z.geraet == "schild" || z.geraet == "bogen") {
-                    self.liegendes.faellt(welt, &mut self.wurzel, &f.ding2, "schild", blick);
+                    self.liegendes.faellt(welt, &mut self.wurzel, &f.ding2, "schild", m);
                     f.ding2.hide();
                 }
             }
@@ -667,7 +721,7 @@ impl Leute {
             let frei = paarplatz.is_some() || wand || oben != Oben::Nein;
             let lauf = f.lauf(m, welt, c, handel.get(&m.id), frei, u.tritt, eigen);
             let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
-            let am_karren = m.haltung == Haltung::Stehen && (f.clip.ends_with("_kippen") || uebt(m) && f.clip.ends_with("_stoss"));
+            let am_karren = m.haltung == Haltung::Stehen && f.clip.ends_with("_kippen");
             if am_karren && f.seit > 0. {
                 f.seit = 0.;
                 f.spieler.seek(0.);
@@ -706,6 +760,9 @@ impl Leute {
                 f.seit += dt * lauf * tempo;
             }
             f.treffer(m, welt, c, alt, (p, blick), self.staemme.get(&m.id), traegt_licht.is_some(), &mut self.schlaege);
+            if u.dienst || !f.wehrzeug.is_empty() {
+                f.wehrzeug(m, &u, c, haelt, dt * tempo);
+            }
             f.zweite_hand(m, welt, c, clip_neu, haelt, u.bauernwehr);
             let am_gurt = f.leuchte(m, &u, c, (p, blick), nacht, self.alarm, traegt_licht, &mut self.fackeln, &mut self.feuer, dt * tempo);
             f.ballen(m);
@@ -743,6 +800,7 @@ impl Leute {
             if m.haltung == Haltung::Schuss && f.ding.is_visible() == (f.seit > LOSLASSEN) {
                 f.ding.set_visible(f.seit <= LOSLASSEN);
             }
+            f.spanne(zeigt && c.zusatz.as_ref().is_some_and(|z| z.geraet == "bogen"), m.haltung == Haltung::Schuss);
         }
     }
 }

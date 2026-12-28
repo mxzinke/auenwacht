@@ -222,6 +222,10 @@ impl Land {
     pub(crate) fn busch_nah(&self, o: Ort, r: f32) -> bool {
         self.umher(o, r).any(|k| matches!(k.was, Was::Busch(_)) && self.steht(k))
     }
+    /// Does anything that stands, a bush, a trunk, a fence or a wall, leave less than `r` metres here, at most REICH?
+    pub fn im_weg(&self, o: Ort, r: f32) -> bool {
+        self.umher(o, r).any(|k| self.steht(k) && k.abstand(o).1 < r)
+    }
     /// In the middle of a hen house or a trough nobody plans to stand, even where the field counts as open.
     pub(crate) fn im_geraet(&self, o: Ort) -> bool {
         self.umher(o, 0.).any(|k| matches!(k.was, Was::Hof(..)) && k.abstand(o).1 < 0. && self.steht(k))
