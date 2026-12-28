@@ -583,10 +583,22 @@ impl Bau {
             for d in netz.index.chunks_exact(3) {
                 let p = [0, 1, 2].map(|k| netz.ort[d[k] as usize]);
                 let spanne = |a: usize| p.iter().map(|p| p[a]).fold((f32::MAX, f32::MIN), |s, x| (s.0.min(x), s.1.max(x)));
-                let ((x0, x1), (_, y), (z0, z1)) = (spanne(0), spanne(1), spanne(2));
+                let ((x0, x1), (tief, y), (z0, z1)) = (spanne(0), spanne(1), spanne(2));
+                // Seen from afar a whole slope of the roof is two triangles: over each square it is only as high as there.
+                let [u, v] = [1, 2].map(|k| [0, 1, 2].map(|a| p[k][a] - p[0][a]));
+                let flach = u[2] * v[0] - u[0] * v[2];
+                let steigt = [(u[1] * v[2] - u[2] * v[1]) / flach, (u[0] * v[1] - u[1] * v[0]) / flach].map(|s| -s);
+                let ueber = |i: usize, j: usize| {
+                    if flach.abs() < 1e-3 {
+                        return y;
+                    }
+                    let (x, z) = (i as f32 - 1. - self.mass[0] / 2., j as f32 - 1. - self.mass[1] / 2.);
+                    let ecke = |a: f32, b: f32| p[0][1] + (x + a - p[0][0]) * steigt[0] + (z + b - p[0][2]) * steigt[1];
+                    [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].into_iter().map(|(a, b)| ecke(a, b)).fold(tief, f32::max).min(y)
+                };
                 for j in feld(z0, self.mass[1] / 2., m)..=feld(z1, self.mass[1] / 2., m) {
                     for i in feld(x0, self.mass[0] / 2., n)..=feld(x1, self.mass[0] / 2., n) {
-                        hoch[j * n + i] = hoch[j * n + i].max(y);
+                        hoch[j * n + i] = hoch[j * n + i].max(ueber(i, j));
                     }
                 }
             }

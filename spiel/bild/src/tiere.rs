@@ -94,6 +94,9 @@ struct Tier {
     scheidet: bool,
     /// A longer way it has made up its mind about, the last bit first.
     anreise: Vec<Ort>,
+    /// The rest of the way round what stands between it and where it wants to be, the end first. Asked for anew at every metre it was
+    /// searched for anew as well, and in the evening the whole village goes home.
+    umweg: Vec<Ort>,
 }
 pub struct Tiere {
     wolle: Vec<(u32, u32, Ort, Ort)>,
@@ -120,6 +123,8 @@ pub struct Tiere {
     takt: f32,
     gefahren: Vec<Gefahr>,
     wetter: Wetter,
+    /// Whoever still has to be found a place, one after the other: each looks over half the yard, and all at once were twenty milliseconds.
+    fehlen: Vec<(u32, Sorte, u32)>,
     /// The village stands, from now on whoever is new comes from somewhere.
     da: bool,
 }
@@ -148,6 +153,14 @@ impl Tier {
     }
 }
 impl Tier {
+    /// The next bit of the way there. As long as it keeps to the last one that one goes on.
+    fn naechster(&mut self, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Option<Ort> {
+        let weiter = self.umweg.first().is_some_and(|z| abstand(*z, ziel) < 0.3) && self.umweg.last().is_some_and(|n| abstand(*n, self.ort) < 1.6 && frei(*n));
+        if !weiter {
+            self.umweg = futterweg(self.ort, ziel, frei);
+        }
+        self.umweg.pop()
+    }
     /// How fast the feet go round while the body turns, metres a second.
     fn schwung(&self) -> f32 {
         // Two legs are close together, four are a body apart.
@@ -230,6 +243,7 @@ impl Tiere {
             los: 0x9e37_79b9_7f4a_7c15,
             gezaehlt: 0,
             takt: 0.,
+            fehlen: vec![],
             gefahren: vec![],
             wetter: Wetter::default(),
             da: false,
@@ -313,6 +327,7 @@ impl Tiere {
             wipfel: None,
             scheidet: false,
             anreise: vec![],
+            umweg: vec![],
         })
     }
     /// Every beast on its feet, and what they have done.
@@ -385,8 +400,17 @@ impl Tiere {
         let n = welt.bauten.iter().filter(|b| b.fertig()).count() + welt.haushalte.len() * 1000;
         if n != self.gezaehlt || self.takt < 0. {
             (self.gezaehlt, self.takt) = (n, 4.);
-            self.zaehle(welt, feld);
+            let _p = landschaft::profil::teil("Tiere zählen");
+            self.zaehle(welt);
+            if !self.da {
+                while let Some(wer) = self.fehlen.pop() {
+                    self.kommt(welt, feld, wer);
+                }
+            }
             self.da = true;
+        } else if let Some(wer) = self.fehlen.pop() {
+            let _p = landschaft::profil::teil("Tiere kommt");
+            self.kommt(welt, feld, wer);
         }
         crate::heil::mit(self, |s| &mut s.herde, |s, herde| s.treibe(herde, welt, haeuser, feld, tempo, dt, schlaege));
         self.gespanne(welt, feld, tempo, dt);

@@ -154,7 +154,7 @@ impl Rohform {
                 bau
             }
         };
-        let hoehen = if art == Art::Burg || art == Art::Stollen || art.burgteil() { bau.hoehen() } else { Default::default() };
+        let hoehen = bau.hoehen();
         Self { hoehen, geruest, ..Self::gebaut(bau, weg, true) }
     }
     /// A fence goes up and down with the ground, post by post. What has legs or a roof stays in shape and follows as a whole.

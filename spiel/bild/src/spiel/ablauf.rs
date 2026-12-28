@@ -217,6 +217,7 @@ impl Spiel {
         #[cfg(werkzeug)]
         self.live.iter().for_each(|l| feld.alle = l.sucht_alle());
         heil::regt(ruht, "Leute", || {
+            let mut uhr = profil::strecke();
             t.leute.regen = t.natur.wetter().regen;
             t.leute.nass = t.leute.regen > 0.3;
             t.leute.staemme.clear();
@@ -231,14 +232,20 @@ impl Spiel {
             t.leute.zeige(&self.welt, &t.haeuser, self.rest.clamp(0., 1.), abend, tempo, dt, t.wirkung.blut, &feld);
             let junge = t.leute.setzlinge(&self.welt, dt * tempo);
             t.natur.setzlinge(&self.welt, t.kamera.knoten.get_global_position(), &junge);
+            uhr.bis("Leute vor Geräte");
             t.geraetschaft.zeige(&self.welt, &t.haeuser, &mut t.leute);
+            uhr.bis("Leute vor Gewerke");
             t.gewerke.zeige(&self.welt, &t.haeuser, &mut t.leute, t.kamera.knoten.get_position(), abend, tempo, dt);
+            uhr.bis("Leute vor Brunnen");
             t.brunnen.zeige(&self.welt, &t.haeuser, &mut t.leute, dt * tempo);
+            uhr.bis("Leute vor Gruben");
             t.gruben.zeige(&self.welt, &t.haeuser, &t.leute, t.kamera.knoten.get_position(), dt * tempo);
+            uhr.bis("Leute vor Türen");
             t.haeuser.tueren(&t.leute.tueren(&self.welt, &t.haeuser), dt * tempo);
             t.leute.schauen(&self.welt, t.kamera.knoten.get_position(), dt * tempo);
             let (wahl, rotten) = (self.wahl, &self.fuehrung.wahl);
-            t.leute.umreisse(&self.welt, |m| wahl == Wahl::Mensch(m.id) || m.rotte.is_some_and(|r| rotten.contains(&r)));
+            uhr.bis("Leute vor Umriss");
+            t.leute.umreisse(&self.welt, &t.haeuser, &t.natur, t.kamera.knoten.get_position(), |m| wahl == Wahl::Mensch(m.id) || m.rotte.is_some_and(|r| rotten.contains(&r)));
         });
         heil::regt(ruht, "Tiere", || {
             t.tiere.zeige(&self.welt, &t.haeuser, &feld, tempo, dt, &mut t.leute.schlaege);

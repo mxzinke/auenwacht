@@ -296,6 +296,37 @@ impl Haeuser {
         self.hochstand = stand;
         Some(orte)
     }
+    /// Whether a house, a wall or a tower may hide part of whoever stands here. Rather once too often than too seldom.
+    pub fn verdeckt(&self, welt: &Welt, p: Vector3, auge: Vector3) -> bool {
+        let (dx, dz) = (auge.x - p.x, auge.z - p.z);
+        let weit = dx.hypot(dz).max(0.1);
+        let (dx, dz, steigt) = (dx / weit, dz / weit, (auge.y - p.y).max(0.) / weit);
+        nachbarn::alle(welt).filter(|b| !matches!(b.art, Art::Weg | Art::Acker)).any(|b| {
+            let (x, z) = (b.ort[0] - p.x, b.ort[1] - p.z);
+            let (vor, r) = (x * dx + z * dz, b.mass()[0].hypot(b.mass()[1]) / 2. + 1.);
+            if vor < -r || vor > weit + r || (x * dz - z * dx).abs() > r {
+                return false;
+            }
+            let Some(h) = self.alle.get(&b.id) else { return false };
+            let oben = h.lage.origin.y + h.plan.bau.hoehe + 0.2;
+            // From where the line of sight enters its circle to where it leaves it, as long as that is not over the ridge yet.
+            let (ab, bis) = ((vor - r).max(0.), (vor + r).min(weit));
+            let ((n, hoch), [breit, tief], (sin, cos)) = (&h.plan.hoehen, h.plan.bau.mass, b.dreh.sin_cos());
+            (0..=((bis - ab) / 0.5) as usize).map(|k| ab + k as f32 * 0.5).take_while(|s| p.y + steigt * s < oben).any(|s| {
+                let q = [p.x + dx * s, p.z + dz * s];
+                if *n == 0 {
+                    return b.drin(q, 0.7);
+                }
+                // As high as the roof is just there, and half a metre around.
+                let (x, z) = (q[0] - b.ort[0], q[1] - b.ort[1]);
+                let (x, z) = (x * cos - z * sin + breit / 2. + 1., x * sin + z * cos + tief / 2. + 1.);
+                [(-0.5, -0.5), (0.5, -0.5), (-0.5, 0.5), (0.5, 0.5)].into_iter().any(|(a, c)| {
+                    let (i, j) = (x + a, z + c);
+                    i >= 0. && j >= 0. && (i as usize) < *n && hoch.get(j as usize * n + i as usize).is_some_and(|y| *y > 0. && h.lage.origin.y + y + 0.2 > p.y + steigt * s)
+                })
+            })
+        })
+    }
     /// The same with everything the eye itself must stay out of: the towers of the castle and the crags.
     pub fn hindernis(&self, welt: &Welt, p: regeln::Ort) -> f32 {
         let burg = nachbarn::alle(welt)
@@ -1006,6 +1037,8 @@ impl Haeuser {
             self.takt = 0.2;
             let _p = landschaft::profil::teil("Haus Waren");
             self.waren.zeige(welt, &self.alle, &self.gestapelt);
+            drop(_p);
+            let _p = landschaft::profil::teil("Haus Rat");
             self.hausrat.zeige(welt, &self.alle, &mut self.wurzel);
         }
     }

@@ -243,7 +243,7 @@ impl Tiere {
         if let Some(g) = brennt {
             if abstand(t.ort, g.ort) < g.weit {
                 let p = hinaus(t.ort, g.ort, |p| welt.karte_frei(p));
-                t.ziel = p.and_then(|p| futterweg(t.ort, p, |p| welt.karte_frei(p)).pop());
+                t.ziel = p.and_then(|p| t.naechster(p, |p| welt.karte_frei(p)));
             }
             t.eilig = t.ziel.is_some();
             t.noch = 2.;
@@ -252,7 +252,7 @@ impl Tiere {
             }
             return;
         }
-        t.ziel = (abstand(lager, t.ort) > 0.9).then(|| futterweg(t.ort, lager, |p| welt.karte_frei(p)).pop()).flatten();
+        t.ziel = (abstand(lager, t.ort) > 0.9).then(|| t.naechster(lager, |p| welt.karte_frei(p))).flatten();
         t.eilig = t.ziel.is_some() && (t.bang > 0. || self.wetter.nass);
         if t.ziel.is_none() {
             // Shut out it waits before the wall and tries again.
@@ -270,7 +270,7 @@ impl Tiere {
             t.lager = dickicht(welt, t.ort).map(|o| [o[0] + 1.5 * (t.nr % 3) as f32, o[1] + 1.1 * (t.nr % 2) as f32]).or(Some(t.ort));
         }
         if let Some(o) = t.lager.filter(|o| abstand(*o, t.ort) > 2.5) {
-            t.ziel = futterweg(t.ort, o, |p| welt.karte_frei(p)).pop();
+            t.ziel = t.naechster(o, |p| welt.karte_frei(p));
             t.noch = 1.;
         }
         if t.ziel.is_none() {

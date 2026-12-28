@@ -683,7 +683,13 @@ impl Spiel {
             }
             None
         };
+        // What stands behind the eye or far off has no sign to show, and to ask how it goes there costs the most.
+        let vorn = -k.get_global_transform().basis.col_c();
         for b in &self.welt.bauten {
+            let hin = Vector3::new(b.ort[0] - auge.x, 0., b.ort[1] - auge.z);
+            if hin.length_squared() > weit * weit || hin.x * vorn.x + hin.z * vorn.z < auge.y.max(0.) * vorn.y - 30. {
+                continue;
+            }
             let l = self.welt.lage(b.id);
             use regeln::bauen::Lage as L;
             let zeigt = matches!(l, L::WartetBau(_) | L::KeineHand | L::Fehlt(_) | L::Voll | L::KeinBaum | L::Steht);
