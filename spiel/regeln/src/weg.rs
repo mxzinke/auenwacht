@@ -1019,6 +1019,20 @@ fn dieselbe_spur_hat_verschiedene_endpunkte() {
     assert!(k.spuren.is_empty());
 }
 
+/// `postenplatz` relies on it.
+#[test]
+fn was_offen_ist_erreicht_man_auch() {
+    let mut welten: Vec<_> = [0, 1, 2, 5001, 5004].map(crate::Welt::neu).into();
+    welten.push(crate::Welt::gross(5003));
+    for mut w in welten {
+        for _ in 0..40 {
+            w.weiter();
+        }
+        let hin = w.karte.von_hier(w.bauten[0].tuer());
+        let zu = hin.iter().zip(&w.karte.kosten).filter(|(h, k)| **h != (**k > 0)).count();
+        assert_eq!(zu, 0, "{}", w.saat);
+    }
+}
 #[test]
 fn geflutet_wird_wie_feld_fuer_feld() {
     let n = 256;

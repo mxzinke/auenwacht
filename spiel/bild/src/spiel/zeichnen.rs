@@ -286,6 +286,7 @@ impl Spiel {
             Modus::Schau if self.auf_strecke() => ("bauen", 6., 11.),
             Modus::Abriss => ("axt", 5., 6.),
             Modus::Schau | Modus::Wache | Modus::Posten(_) if t.truppe.faehnchen_bei(&t.kamera.knoten, self.maus).is_some() => ("greifen", 16., 16.),
+            Modus::Heer => self.heerzeiger(t),
             Modus::Wache | Modus::Posten(_) => ("schwert", 3., 3.),
             Modus::Schau if self.schild.iter().any(|s| (s.1 - self.maus).length() < 40.) => ("schwert", 3., 3.),
             // A robber under the mouse is somebody to go for.
@@ -296,7 +297,7 @@ impl Spiel {
         };
         // What the mouse passes over shows a sign, a click looks for itself. While the mouse rests a few times a second is enough.
         let maus = std::mem::replace(&mut self.zuletzt, self.maus);
-        if name != "hand" || self.blatt.is_some() {
+        if name != "hand" || self.blatt.is_some() || self.modus == Modus::Heer {
             (self.ueber, self.ueber_wem) = (None, None);
         } else if maus != self.maus || self.bildzahl % 6 == 0 {
             (self.ueber, self.ueber_wem) = match self.treffer(t) {
@@ -310,6 +311,7 @@ impl Spiel {
         }
         let hand = match self.modus {
             _ if !frei || zieht => tafel::Hand::Leer,
+            Modus::Heer => self.heerhand(),
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
                 let hand = ort.map(|o| self.hand(a, o));
@@ -374,6 +376,7 @@ impl Spiel {
         }
         let leiste = (self.modus == Modus::Zug && self.blatt.is_none()).then(|| self.entwurf.stand(&self.welt));
         t.tafel.zugleiste(leiste.as_ref());
+        self.heer_zeigen(t);
         if name == self.zeiger {
             return;
         }
@@ -620,10 +623,16 @@ impl Spiel {
                 }
             }
             Wahl::Platz(o) if self.strecke.is_none() => t.zeichen.ring(welt, o, 0.9, 0.14, hell(GOLD)),
+            Wahl::Nachbar(id) => {
+                if let Some((_, b)) = welt.fremder_bau(id) {
+                    t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.), GOLD);
+                }
+            }
             Wahl::Gebiet(g) => t.zeichen.gebiet(welt, g, hell(GOLD)),
             Wahl::Ader(i) => t.zeichen.ring(welt, welt.adern[i].ort, 3., 0.25, hell(GOLD)),
             _ => {}
         }
+        self.heerzeichen(t, puls);
         let _p = profil::teil("Zeichen Netz");
         t.zeichen.fertig();
     }
@@ -839,6 +848,7 @@ impl Spiel {
                 belegt.push(Rect2::new(q - Vector2::new(breit, oben), Vector2::new(2. * breit, oben + hoch * 0.7)));
             }
         }
+        aus.extend(self.heermarken(t));
         // Where the wall is threatened stands a shield. Out of sight, it waits at the edge of the picture on that side.
         let mut alarm: Vec<(u32, Vector2, Ort, usize)> = vec![];
         belegt.extend(t.tafel.verstellt());

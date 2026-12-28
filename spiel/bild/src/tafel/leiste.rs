@@ -386,8 +386,10 @@ impl Tafel {
     pub(super) fn leiste(&mut self, welt: &Welt, s: Stand2) {
         let wein = welt.bestand(Ware::Wein) > 0 && welt.fest <= 0. && !welt.fest_steht_an();
         let wache = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
+        // Whoever has troops, could have them, or has made an enemy.
+        let heer = wache || welt.unsere_rotten().next().is_some() || welt.herrschaften.liste.iter().any(|h| welt.feindlich(h.nr));
         let st = stempel(|h| {
-            (welt.offen, welt.rang as u8, wein, wache, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
+            (welt.offen, welt.rang as u8, wein, wache, heer, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
             let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
             (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
             // The slips colour what is missing.
@@ -443,7 +445,7 @@ impl Tafel {
                 if offen {
                     // Open only while one chooses, so it may be large: picture, name and price at a glance.
                     let (karte, luft) = (104., 6);
-                    let (viele, ganz) = (meine.len() as f32, platz(GRUPPEN.len()).x + 8. + platz(3).x);
+                    let (viele, ganz) = (meine.len() as f32, platz(GRUPPEN.len()).x + 8. + platz(4).x);
                     let breit = (122. * SCHRIFT.get()).min((ganz - 28.) / viele - luft as f32);
                     let mut r = w.rahmen("leiste", 14.);
                     let mut z = w.zeile(luft);
@@ -505,11 +507,20 @@ impl Tafel {
                     Wunsch::Modus(if s.modus == Modus::Wache { Modus::Schau } else { Modus::Wache }),
                 ));
             }
+            if heer {
+                werkzeug.add_child(&w.knopf(
+                    wappen::zeichen(zimmerei::heraldik::Rottenzeichen::Spiess, px),
+                    px,
+                    s.modus == Modus::Heer,
+                    "Rotten aufstellen und führen. Links wählst du sie aus oder ziehst einen Rahmen um sie, rechts schickst du sie los.",
+                    Wunsch::Modus(if s.modus == Modus::Heer { Modus::Schau } else { Modus::Heer }),
+                ));
+            }
             if wein {
                 werkzeug.add_child(&w.knopf(bild("knopf", "fest"), px, false, "Ein Fass Wein für alle", Wunsch::Tu(Befehl::Fest)));
             }
             let mut unten = w.zeile(8);
-            for (inhalt, n) in [(z, GRUPPEN.len()), (werkzeug, 3)] {
+            for (inhalt, n) in [(z, GRUPPEN.len()), (werkzeug, 4)] {
                 let mut r = w.rahmen("leiste", 9.);
                 r.add_child(&inhalt);
                 r.set_h_size_flags(SizeFlags::SHRINK_BEGIN);

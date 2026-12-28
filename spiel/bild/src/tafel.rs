@@ -4,6 +4,7 @@ use crate::formen::lade;
 use crate::rat;
 use crate::strecke::Angebot;
 use crate::texte;
+use crate::wappen;
 use crate::wendelin::{self, Spruch};
 use crate::zettel::{self, Hinweis, Zettel};
 use crate::zug::Zugstand;
@@ -35,6 +36,8 @@ mod land;
 mod leiste;
 mod markt;
 mod mensch;
+mod nachbartafel;
+mod rottenleiste;
 mod schweben;
 mod seite;
 mod titel;
@@ -43,7 +46,7 @@ mod werk;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
 pub use self::titel::{aufbruch, taufname};
-pub use self::{bilder::*, karte::*, schweben::*, werk::*};
+pub use self::{bilder::*, karte::*, rottenleiste::*, schweben::*, werk::*};
 use self::{burg::*, land::*, leiste::*, mensch::*};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -56,6 +59,8 @@ pub enum Wahl {
     Gebiet(usize),
     /// The little build menu at a spot of free ground.
     Platz(Ort),
+    /// A house of another lord.
+    Nachbar(u32),
 }
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Modus {
@@ -71,11 +76,13 @@ pub enum Modus {
     Wache,
     /// Only the guards of this tower.
     Posten(u32),
+    /// Troops are led: the left button chooses, the right one sends.
+    Heer,
 }
 impl Modus {
     /// Something is being put on the ground: what lies above it makes room.
     pub fn baut(self) -> bool {
-        !matches!(self, Modus::Schau | Modus::Wache | Modus::Posten(_) | Modus::Versetzen(_))
+        !matches!(self, Modus::Schau | Modus::Wache | Modus::Posten(_) | Modus::Versetzen(_) | Modus::Heer)
     }
 }
 /// Something large that asks once before it begins.
@@ -128,6 +135,7 @@ pub enum Wunsch {
     Rueckweg,
     Tu(Befehl),
     Modus(Modus),
+    Rotte(Rottenwunsch),
     BauHier(Art, Ort),
     /// The ring the steward has drawn.
     RingVorschlag,
@@ -490,6 +498,9 @@ pub struct Tafel {
     /// A lord wants something of us, and the days are running.
     fehde: Ecke,
     zug: Ecke,
+    /// Our troops, while one leads them, and the frame that catches several.
+    trupp: Ecke,
+    zieht: Option<Gd<Panel>>,
     karte: Ecke,
     kampf: Ecke,
     rahmen: Option<Gd<Panel>>,
@@ -641,6 +652,7 @@ impl Tafel {
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let fehde = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
+        let trupp = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let rueck = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let karte = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -10.);
         let kampf = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 84.);
@@ -669,6 +681,8 @@ impl Tafel {
             widerruf,
             fehde,
             zug,
+            trupp,
+            zieht: None,
             karte,
             kampf,
             rahmen: None,
@@ -737,6 +751,7 @@ impl Tafel {
             &mut self.fehde,
             &mut self.widerruf,
             &mut self.zug,
+            &mut self.trupp,
             &mut self.karte,
         ] {
             e.stempel = 0;
@@ -763,6 +778,7 @@ impl Tafel {
         for (e, y) in [
             (&mut self.seite, -112. - if eng { reihe } else { 0. }),
             (&mut self.widerruf, -112. - reihe - zug),
+            (&mut self.trupp, -112. - reihe),
             (&mut self.rueck, -112. - reihe - weg),
             (&mut self.zug, if reihe > 0. { -112. - reihe } else { -184. }),
         ] {
