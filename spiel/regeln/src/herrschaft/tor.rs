@@ -130,6 +130,14 @@ impl Welt {
             let w = tor.wehr.as_mut().unwrap();
             let offen = (ist + (soll - ist).clamp(-dt / ZU, dt / AUF)).clamp(0., 1.);
             w.offen = offen;
+            if ist >= 1. && offen < 1. {
+                // Whoever was on the way to the castle drops it and runs for a door.
+                let rolle = Rolle::Nachbar(nr as u8);
+                for m in self.leute.iter_mut().filter(|m| m.rolle == rolle && m.rotte.is_none() && m.drin.is_none() && m.tot.is_none() && m.gegner.is_none() && !m.auswaerts) {
+                    m.plan.clear();
+                    m.pfad.clear();
+                }
+            }
             if offen < crate::ring::WEIT {
                 let zu = Torzu::neu(tor, offen);
                 self.ring.tore.push(zu);

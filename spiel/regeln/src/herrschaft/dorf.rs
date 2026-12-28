@@ -387,8 +387,10 @@ impl Welt {
             p.push_back(tu(if nacht { Haltung::Liegen } else { Haltung::Stehen }, 15.));
             return p;
         }
+        let belagert = self.belagert(nr);
         let wohin: Vec<(Art, Ort, f32, f32)> = bauten
             .iter()
+            .filter(|b| !belagert || !self.in_der_burg(nr, b.ort))
             .filter(|b| b.id != haus && (m.wer != Wer::Kind || !matches!(b.art, Wachturm | Burg)))
             .map(|b| (b.art, if matches!(b.art, Acker | Weide) { b.ort } else { b.tuer() }, b.dreh, b.art.plan().mass[0]))
             .collect();
