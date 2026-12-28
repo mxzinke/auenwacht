@@ -21,6 +21,7 @@ mod gewerbe;
 pub mod glockenturm;
 mod grab;
 mod haus;
+pub mod heraldik;
 mod heu;
 mod hof;
 mod innenhof;
@@ -229,6 +230,16 @@ pub struct Bau {
 /// Stages above four use the city castle.
 pub fn burg_stufe(stufe: u8, saat: u64) -> Bau {
     modell([26., 26.], Los(saat), |w, bau| burg::burg(w, bau, stufe.min(4)))
+}
+
+/// A mast of its own with the arms of another lord, and the same as a long cloth on a board: `fahne` and `behang` are layers of the painted cloths.
+pub fn fahnenmast(hoch: f32, fahne: u8, behang: u8) -> Bau {
+    modell([1., 1.], Los(5), |w, _| {
+        fahne::mast(w, hoch, fahne);
+        w.brett(0.5, HOLZ, V(-0.6, 0., 0.09), V(-0.6, 2.9, 0.09), 0.1);
+        w.brett(0.5, HOLZ, V(0.6, 0., 0.09), V(0.6, 2.9, 0.09), 0.1);
+        fahne::langbanner_von(w, V(0., 2.8, 0.12), 0.8, 1.9, behang);
+    })
 }
 
 /// The scaffolds round the towers that grow towards this stage, on their own.
