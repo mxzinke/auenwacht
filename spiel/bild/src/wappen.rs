@@ -54,6 +54,10 @@ pub fn des_besitzers(welt: &regeln::Welt, besitzer: regeln::orte::Besitzer) -> O
     let nr = besitzer.checked_sub(2)?;
     Some(welt.herrschaft(nr).map_or(vorgabe(nr), |h| von(&h.wappen)))
 }
+/// Of whoever asks us for something. The three old lords have theirs among the pictures.
+pub fn von_herrn(welt: &regeln::Welt, h: regeln::herren::Herr) -> Option<Wappen> {
+    welt.herrschaft(h as u8).map(|h| von(&h.wappen))
+}
 /// As long as nobody has said what a lord wears.
 fn vorgabe(nr: u8) -> Wappen {
     Wappen { figur: nr % 8, teilung: 0, tuch: [nr % 6, 5] }

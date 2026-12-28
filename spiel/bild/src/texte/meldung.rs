@@ -249,6 +249,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 K::Abgabe(n) => gut("ware", "taler", format!("Ein Karren aus {name} bringt die Abgaben, dazu {n} Taler.")),
                 K::Forderung(n) => schlecht("knopf", "wache", format!("{name} hat gewonnen und will {n} Taler oder Land.")),
                 K::Helfer(n) => gut("knopf", "wache", format!("{n} Leute aus {name} sind da und helfen dir.")),
+                K::Auftrag(true) => gut("grund", "wort", format!("Du hast den Auftrag für {name} erfüllt.")),
+                K::Auftrag(false) => schlecht("grund", "wortbruch", format!("Du hast den Auftrag für {name} verfehlt.")),
                 K::Hilferuf => schlecht("knopf", "wache", format!("{name} wird morgen angegriffen und bittet dich um Hilfe.")),
                 K::Ziel(z) => gut("knopf", "fest", format!("Du hast ein großes Ziel erreicht: {}.", z.name())),
             }

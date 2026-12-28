@@ -193,7 +193,7 @@ pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
     };
     let m = if let Ziel::Waren(w, n) = a.ziel { stueck(n as u32, w) } else { String::new() };
     let ort = if let Ziel::Lager(g) = a.ziel { welt.land.gebiete.get(g).map_or("", |g| g.name.as_str()) } else { "" };
-    t.replace("{h}", a.herr.name()).replace("{m}", &m).replace("{t}", &tage.to_string()).replace("{o}", ort)
+    t.replace("{h}", &welt.herr_name(a.herr)).replace("{m}", &m).replace("{t}", &tage.to_string()).replace("{o}", ort)
 }
 /// The answers: the words, and what they cost or bring as picture and number.
 pub fn antworten(welt: &Welt, v: &Vorfall, zweiter: bool) -> Vec<(u8, String)> {

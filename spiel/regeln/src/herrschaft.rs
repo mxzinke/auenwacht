@@ -12,6 +12,7 @@ mod haus;
 mod heerweg;
 mod hirn;
 pub mod krieg;
+mod nachbar;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
@@ -80,6 +81,8 @@ pub enum Kunde {
     Hilferuf,
     /// We have lost, and they want so many thalers or land.
     Forderung(i32),
+    /// What he had asked for is done, or we have not kept our word.
+    Auftrag(bool),
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }

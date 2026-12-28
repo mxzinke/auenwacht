@@ -293,6 +293,10 @@ impl Welt {
 
     /// Reason enough? Whoever thinks nothing of us, else whoever looks over the hedge and counts our roofs.
     fn fehdegrund(&self) -> Option<(Herr, bool, f32)> {
+        // In a wide land nobody sends a letter first, see `herrschaft`.
+        if self.echte_nachbarn() {
+            return None;
+        }
         let frei = |h: &Herr| self.herren.auftrag.as_ref().is_none_or(|a| a.herr != *h);
         let h = Herr::ALLE.into_iter().filter(frei).min_by_key(|h| (self.herren.gunst[*h as usize], (*h as u32 + self.jahr()) % 3))?;
         let g = self.herren.gunst[h as usize];
