@@ -20,7 +20,7 @@ Geteilte Stellen, die auch andere treffen:
 - Wasser, Schaum und Ufersteine gehören zum Bach (`landschaft`).
 
 ## Weitere Art hinzufügen
-- Neuer Übergang: Zeile in `Uebergang`, Form in `uebergang()`, Zuordnung zum Belag in `aufbau.rs`, `uebergang(&Bruecke)`. Danach `hang` und `ochse` ansehen: Der Belag muss an allen vier Ecken im Weg aufgehen.
+- Neuer Übergang: Zeile in `Uebergang`, Form in `uebergang()`, Zuordnung zum Belag in `aufbau.rs`, `uebergang(&Bruecke)`. Danach `auffahrt` und `ochse` ansehen: Der Belag muss an allen vier Ecken im Weg aufgehen.
 - Anderer Schwung: nur `Bruecke::bahn()`. Bild, Füße und Räder folgen von selbst.
 - Neuer Stein im Pflaster: Ton in `TON`, in `pflaster()`.
 
