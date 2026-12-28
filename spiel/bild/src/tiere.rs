@@ -257,7 +257,8 @@ impl Tiere {
         (self.los >> 40) as f32 / (1u64 << 24) as f32
     }
     fn tier(&mut self, sorte: Sorte, hof: Option<Art>, heim: u32, nr: u32, ort: Ort) -> Option<Tier> {
-        self.tier_als(sorte, Wuchs::von(sorte, hof, nr), heim, nr, ort)
+        let wuchs = if sorte == Sorte::Hund { Wuchs::hund(heim, nr) } else { Wuchs::von(sorte, hof, nr) };
+        self.tier_als(sorte, wuchs, heim, nr, ort)
     }
     fn tier_als(&mut self, sorte: Sorte, wuchs: Wuchs, heim: u32, nr: u32, ort: Ort) -> Option<Tier> {
         let k = self.vorlagen.get(&(sorte, wuchs))?.duplicate_node();
@@ -351,6 +352,22 @@ impl Tiere {
     #[cfg(werkzeug)]
     pub fn lagen(&self) -> impl Iterator<Item = (&'static str, u32, Ort, f32, bool)> + '_ {
         self.herde.iter().chain(self.zug.values()).map(|t| (t.sorte.name(), t.heim, t.ort, t.knoten.get_position().y, t.sichtbar))
+    }
+    /// One of every breed in a row, for a picture.
+    #[cfg(werkzeug)]
+    pub fn hunde_zeigen(&mut self, welt: &Welt, von: Ort, dreh: f32) {
+        for (i, w) in [Wuchs::Gross, Wuchs::Rasse(0), Wuchs::Rasse(1), Wuchs::Rasse(2), Wuchs::Rasse(3)].into_iter().enumerate() {
+            for (k, clip) in ["stehen", "sitzen"].into_iter().enumerate() {
+                let (vor, quer) = (k as f32 * 1.5, i as f32 * 1.15 - 2.3);
+                let o = [von[0] + dreh.cos() * quer - dreh.sin() * vor, von[1] - dreh.sin() * quer - dreh.cos() * vor];
+                let Some(mut t) = self.tier_als(Sorte::Hund, w, 7 + (k * 5 + i) as u32 * 131, 0, o) else { continue };
+                t.knoten.set_position(Vector3::new(o[0], welt.land.y(o), o[1]));
+                t.knoten.set_rotation(Vector3::UP * (dreh + 0.7 + 0.2 * i as f32));
+                t.knoten.set_scale(Vector3::ONE * t.groesse);
+                t.spieler.play_ex().name(clip).done();
+                t.spieler.advance(0.6);
+            }
+        }
     }
     /// Those close to the eye, for gliedmass.rs.
     #[cfg(werkzeug)]

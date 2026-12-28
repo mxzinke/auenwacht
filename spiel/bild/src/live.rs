@@ -376,6 +376,11 @@ impl Spiel {
                 // Godot keeps what nobody holds only for a moment.
                 self.live.iter_mut().for_each(|l| l.halt.extend(r.clone()));
             }
+            "hunde" => {
+                if let Some(t) = &mut self.teile {
+                    t.tiere.hunde_zeigen(&self.welt, [zahl(1), zahl(2)], zahl(3).to_radians());
+                }
+            }
             "sicht" => {
                 if let Some(t) = &mut self.teile {
                     t.kamera.soll = kamera::Blick {

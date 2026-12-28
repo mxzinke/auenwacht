@@ -61,9 +61,14 @@ pub(super) enum Wuchs {
     Gross,
     Mann,
     Jung,
+    /// The other breeds, for now only among the dogs.
+    Rasse(u8),
 }
+/// Dogs beside the shaggy herder: name of the body in tiere.glb and how large it is against him. Another one is a line here, a body in
+/// tierwesen.py and a dye in `faerbung`.
+const RASSEN: [(&str, f32); 4] = [("laufhund", 1.06), ("hofhund", 1.24), ("dachshund", 0.66), ("spitz", 0.64)];
 impl Wuchs {
-    pub(super) const ALLE: [Wuchs; 3] = [Wuchs::Gross, Wuchs::Mann, Wuchs::Jung];
+    pub(super) const ALLE: [Wuchs; 7] = [Wuchs::Gross, Wuchs::Mann, Wuchs::Jung, Wuchs::Rasse(0), Wuchs::Rasse(1), Wuchs::Rasse(2), Wuchs::Rasse(3)];
     pub(super) fn von(sorte: Sorte, hof: Option<Art>, nr: u32) -> Self {
         match (sorte, hof) {
             (Sorte::Huhn, Some(Art::Bauernhof)) if nr == 0 => Wuchs::Mann,
@@ -71,6 +76,13 @@ impl Wuchs {
             (Sorte::Huhn, _) if nr >= KUEKEN => Wuchs::Jung,
             (Sorte::Schaf, _) if nr >= LAMM => Wuchs::Jung,
             (Sorte::Schwein, _) if nr >= FERKEL => Wuchs::Jung,
+            _ => Wuchs::Gross,
+        }
+    }
+    /// Every house keeps the breed it once took in; the herder is a little commoner than the others.
+    pub(super) fn hund(heim: u32, nr: u32) -> Self {
+        match (heim.wrapping_mul(2_654_435_761) >> 11).wrapping_add(nr) % 6 {
+            n @ 0..4 => Wuchs::Rasse(n as u8),
             _ => Wuchs::Gross,
         }
     }
@@ -84,6 +96,7 @@ impl Wuchs {
             (Wuchs::Jung, Sorte::Huhn) => "kueken",
             (Wuchs::Jung, Sorte::Schaf) => "lamm",
             (Wuchs::Jung, Sorte::Schwein) => "ferkel",
+            (Wuchs::Rasse(n), Sorte::Hund) => RASSEN[n as usize].0,
             _ => "",
         }
     }
@@ -95,6 +108,7 @@ impl Wuchs {
             (Wuchs::Jung, _) => 0.58,
             (Wuchs::Mann, Sorte::Ochse) => 1.14,
             (Wuchs::Mann, Sorte::Huhn) => 1.12,
+            (Wuchs::Rasse(n), Sorte::Hund) => RASSEN[n as usize].1,
             _ => 1.,
         }
     }
@@ -128,6 +142,10 @@ pub(super) fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
         (Sorte::Huhn, _) => {
             &[[[0.62, 0.21, 0.06], [1.; 3]], [[1.05, 0.98, 0.84], [1.; 3]], [[0.34, 0.12, 0.045], [1.; 3]], [[0.085, 0.082, 0.085], [1.; 3]], [[0.78, 0.44, 0.15], [1.; 3]]]
         }
+        (Sorte::Hund, Wuchs::Rasse(0)) => &[[[0.46, 0.16, 0.06], [1., 0.90, 0.80]], [[0.40, 0.13, 0.05], [1., 0.90, 0.80]]],
+        (Sorte::Hund, Wuchs::Rasse(1)) => &[[[0.70, 0.44, 0.22], HELL], [[0.30, 0.215, 0.15], HELL], [[0.52, 0.24, 0.10], HELL]],
+        (Sorte::Hund, Wuchs::Rasse(2)) => &[[[0.085, 0.07, 0.062], HELL], [[0.36, 0.13, 0.055], [1., 0.88, 0.76]]],
+        (Sorte::Hund, Wuchs::Rasse(_)) => &[[[0.95, 0.88, 0.76], [1.; 3]], [[0.10, 0.09, 0.085], [1.; 3]], [[0.80, 0.42, 0.16], [1.; 3]]],
         (Sorte::Hund, _) => {
             &[[[0.62, 0.33, 0.14], HELL], [[0.12, 0.10, 0.09], HELL], [[0.86, 0.62, 0.34], HELL], [[0.40, 0.36, 0.33], HELL], [[0.36, 0.15, 0.06], [0.95, 0.72, 0.46]]]
         }
@@ -149,4 +167,11 @@ pub(super) fn faerbung(sorte: Sorte, wuchs: Wuchs, los: u32) -> [[f32; 3]; 2] {
         (Sorte::Kraehe, _) => &[[[0.055, 0.058, 0.075], [1.; 3]], [[0.055, 0.058, 0.075], [1.; 3]], [[0.40, 0.41, 0.44], [1.; 3]]],
     };
     v[los as usize % v.len()]
+}
+
+#[test]
+fn im_dorf_leben_verschiedene_hunde() {
+    let v: std::collections::HashSet<_> = (1..60).map(|h| Wuchs::hund(h, 0)).collect();
+    assert_eq!(v.len(), RASSEN.len() + 1);
+    assert!(v.iter().all(|w| w.mass(Sorte::Hund) > 0.5));
 }

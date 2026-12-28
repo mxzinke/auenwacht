@@ -19,11 +19,11 @@ LAGER = Path.home() / ".cache/auenwacht-werk/tierwesen"
 # Where each kind is painted: sheet, left, top, width, height.
 PLATZ = dict(
     ochse=("rind", 0, 0, 2048, 1024), schaf=("hof", 0, 0, 1024, 1024),
-    hund=("klein", 0, 0, 1024, 1024), katze=("klein", 1024, 0, 1024, 512), huhn=("klein", 1024, 512, 1024, 512),
+    hund=("rudel", 0, 0, 2048, 2048), katze=("klein", 0, 0, 1024, 512), huhn=("klein", 0, 512, 1024, 512),
     schwein=("wild", 0, 0, 1024, 1024), reh=("wild", 1024, 0, 640, 1024), kraehe=("wild", 1664, 0, 384, 1024),
     fuchs=("scheu", 0, 0, 1024, 1024),
 )
-BOGEN = dict(rind=(2048, 1024), hof=(1024, 1024), klein=(2048, 1024), wild=(2048, 1024), scheu=(1024, 1024))
+BOGEN = dict(rind=(2048, 1024), hof=(1024, 1024), klein=(1024, 1024), rudel=(2048, 2048), wild=(2048, 1024), scheu=(1024, 1024))
 
 
 def c(*rgb):
@@ -728,24 +728,28 @@ def pfoten(l, hinten, vorn, gross, k=0.03):
             l.kegel([g[0] + s * gross * 0.62, gross * 0.60, g[2] + gross * (z - 0.6)], [g[0] + s * gross * 0.70, gross * 0.42, g[2] + gross * z], gross * 0.40, gross * 0.38, n, gross * 0.16, beide=True, tag="pfote")
 
 
-def hund_leib():
-    g = gestell(
+def hund_gestell():
+    return gestell(
         dict(body=(0.39, -0.019), hips=(0.487, -0.253), spine=(0.507, -0.058), chest=(0.487, 0.146), neck1=(0.465, 0.250), neck2=(0.560, 0.325), head=(0.645, 0.385), jaw=(0.612, 0.44), tail1=(0.525, -0.325), tail2=(0.585, -0.405), tail3=(0.675, -0.425)),
         [(0.063, 0.448, -0.263), (0.078, 0.30, -0.19), (0.066, 0.143, -0.32), (0.064, 0.033, -0.29)],
         [(0.054, 0.497, 0.166), (0.070, 0.40, 0.225), (0.072, 0.285, 0.155), (0.066, 0.080, 0.182), (0.064, 0.030, 0.196)],
         (0.046, 0.722, 0.385),
     )
-    l = Leib("hund", g)
+
+
+def hund_leib(spitz=False):
+    l = Leib("hund", hund_gestell())
+    q = 1.22 if spitz else 1.0
     l.mass = 0.7
     l.rumpf((0, 0.465, -0.365), (0, 0.475, 0.285), {
         0: (0.02, -0.02, 0.02), 0.04: (0.062, -0.06, 0.052), 0.15: (0.086, -0.105, 0.090), 0.33: (0.068, -0.102, 0.086), 0.55: (0.080, -0.138, 0.104), 0.76: (0.102, -0.170, 0.115),
         0.91: (0.088, -0.145, 0.096), 0.985: (0.05, -0.08, 0.05), 1: (0.02, -0.02, 0.02)}, [(0.1, "hips"), (0.27, "hips"), (0.5, "spine"), (0.75, "chest"), (1, "chest")], 0.025, 2.1, tag="rumpf")
     pfoten(l, [0.090, 0.054, 0.029, 0.0235], [0.066, 0.043, 0.029, 0.0245], 0.030, 0.035)
     # Ruff, bib and breeches of long hair.
-    l.kette([(0, 0.495, 0.19), (0, 0.555, 0.285), (0, 0.628, 0.365)], [0.124, 0.100, 0.060], ["chest", "neck1", "head"], 0.05, tag="kragen", wolle=True)
-    l.kegel((0, 0.50, 0.12), (0, 0.50, -0.02), 0.098, 0.05, ("chest", "spine"), 0.08, tag="kragen", wolle=True)
-    l.kegel((0, 0.44, 0.27), (0, 0.36, 0.235), 0.062, 0.030, "chest", 0.05, tag="kragen", wolle=True)
-    l.kegel((0.062, 0.41, -0.32), (0.066, 0.31, -0.295), 0.050, 0.020, ("thigh_l", "shin_l"), 0.04, (0.8, 1), beide=True, tag="hose", wolle=True)
+    l.kette([(0, 0.495, 0.19), (0, 0.555, 0.285), (0, 0.628, 0.365)], [0.124 * q, 0.100 * q * 1.04, 0.060 * q], ["chest", "neck1", "head"], 0.05, tag="kragen", wolle=True)
+    l.kegel((0, 0.50, 0.12), (0, 0.50, -0.02), 0.098 * q, 0.05 * q * q, ("chest", "spine"), 0.08, tag="kragen", wolle=True)
+    l.kegel((0, 0.44, 0.27), (0, 0.36, 0.235), 0.062 * q, 0.030 * q, "chest", 0.05, tag="kragen", wolle=True)
+    l.kegel((0.062, 0.41, -0.32), (0.066, 0.31, -0.295), 0.050 * q, 0.020 * q * q, ("thigh_l", "shin_l"), 0.04, (0.8, 1), beide=True, tag="hose", wolle=True)
     l.kopf = kopf = Kopf((0, 0.700, 0.345), (0, 0.622, 0.590))
     l.rumpf(kopf.a, kopf.b, {
         0: (0.02, -0.03, 0.03), 0.08: (0.050, -0.062, 0.062), 0.25: (0.060, -0.078, 0.074), 0.42: (0.050, -0.074, 0.064), 0.54: (0.024, -0.062, 0.044), 0.70: (0.012, -0.050, 0.033),
@@ -756,7 +760,11 @@ def hund_leib():
     l.kette([kopf(0.965, -0.030, 0.0), kopf(0.90, -0.034, 0.018), kopf(0.66, -0.042, 0.034), kopf(0.52, -0.036, 0.048)], [0.0034, 0.0034, 0.0032, 0.0022], ["head"] * 4, 0.003, weg=True, beide=True)
     l.kegel(kopf(0.955, 0.004, 0), kopf(1.0, 0.002, 0), 0.0150, 0.0135, "head", 0.004, (1.15, 0.9), tag="nase")
     l.kegel(kopf(1.05, 0.002, 0.0075), kopf(0.99, 0.004, 0.0085), 0.004, 0.003, "head", 0.003, weg=True, beide=True)
-    l.kette([(0, 0.515, -0.305), (0, 0.565, -0.385), (0, 0.65, -0.425), (0, 0.735, -0.405), (0, 0.785, -0.355)], [0.030, 0.040, 0.048, 0.042, 0.012], ["tail1", "tail2", "tail3", "tail3", "tail3"], 0.025, tag="rute", wolle=True)
+    if spitz:
+        l.kegel((0, 0.475, 0.06), (0, 0.470, -0.26), 0.128, 0.122, ("spine", "hips"), 0.05, tag="kragen", wolle=True)
+        l.kette([(0, 0.560, -0.315), (0, 0.655, -0.365), (0, 0.735, -0.300), (0, 0.720, -0.200)], [0.040, 0.066, 0.072, 0.030], ["tail1", "tail2", "tail3", "tail3"], 0.03, tag="rute", wolle=True)
+    else:
+        l.kette([(0, 0.515, -0.305), (0, 0.565, -0.385), (0, 0.65, -0.425), (0, 0.735, -0.405), (0, 0.785, -0.355)], [0.030, 0.040, 0.048, 0.042, 0.012], ["tail1", "tail2", "tail3", "tail3", "tail3"], 0.025, tag="rute", wolle=True)
     l.spitze = (0, 0.765, -0.40)
     l.lupe = [(kopf(0.55), 0.19, 1.75)]
     l.packen()
@@ -819,6 +827,190 @@ class Hund(Fell):
         return f
 
 
+# The other dogs: one skeleton, one line each. Another dog is another line here, a name in Wuchs::name and a dye in faerbung.
+# laenge and tief: muzzle, how far it reaches and how deep it hangs. stirn: width of the skull. tiefe: depth of the chest. taille: what is left of
+# it before the haunch. bein: thickness of the legs. senk: how much lower the trunk hangs between them. ohr: length, half width, how far it stands off.
+HUNDE = {
+    "laufhund": dict(laenge=1.16, tief=1.42, stirn=1.04, nase=1.35, hals=0.92, brust=0.98, tiefe=1.06, taille=0.80, bein=0.92, senk=0.0, ohr=(0.262, 0.074, 0.040), rute=0.72, band=True, zahlen=(6200, 1500, 300)),
+    "hofhund": dict(laenge=0.84, tief=1.22, stirn=1.30, nase=1.30, hals=1.32, brust=1.22, tiefe=1.10, taille=1.04, bein=1.28, senk=0.0, ohr=(0.098, 0.036, 0.050), rute=1.05, band=True, zahlen=(6000, 1500, 300)),
+    "dachshund": dict(laenge=1.16, tief=0.98, stirn=1.06, nase=1.15, hals=1.14, brust=1.24, tiefe=1.12, taille=1.30, bein=1.42, senk=0.135, ohr=(0.150, 0.050, 0.034), rute=0.85, band=False, zahlen=(5200, 1300, 260)),
+}
+
+
+def glatt_leib(wer):
+    """A dog with a short smooth coat and hanging ears."""
+    m = HUNDE[wer]
+    l = Leib("hund", hund_gestell())
+    l.mass = 0.7
+    br, ti, ta, se = m["brust"], m["tiefe"], m["taille"], m["senk"]
+    l.rumpf((0, 0.468 - se, -0.365), (0, 0.478 - se, 0.285), {
+        0: (0.02, -0.02, 0.02), 0.04: (0.058, -0.055, 0.050), 0.15: (0.094 + se * 0.6, -0.098, 0.088 * (0.4 + 0.6 * br)), 0.33: (0.100 + se * 0.75, -0.100 * ta, 0.080 * ta), 0.55: (0.100 + se * 0.80, -0.138 * ti * (0.5 + 0.5 * ta), 0.098 * br),
+        0.76: (0.102 + se * 0.8, -0.178 * ti, 0.110 * br), 0.91: (0.088 + se * 0.8, -0.150 * ti, 0.094 * br), 0.985: (0.05, -0.08, 0.05), 1: (0.02, -0.02, 0.02)},
+        [(0.1, "hips"), (0.27, "hips"), (0.5, "spine"), (0.75, "chest"), (1, "chest")], 0.03, 2.1, tag="rumpf")
+    b = m["bein"]
+    pfoten(l, [0.092 * (0.5 + 0.5 * b), 0.050 * b, 0.0265 * b, 0.0225 * b], [0.068 * (0.5 + 0.5 * b), 0.040 * b, 0.0265 * b, 0.0235 * b], 0.029 * (0.4 + 0.6 * b), 0.035)
+    # The neck, with loose skin under the throat.
+    h = m["hals"]
+    l.kette([(0, 0.490 - se * 0.5, 0.175), (0, 0.565, 0.285), (0, 0.650, 0.360)], [0.112 * h, 0.078 * h, 0.064 * h], ["chest", "neck1", "head"], 0.05, tag="hals", flach=(0.88, 1))
+    l.kette([(0, 0.605, 0.405), (0, 0.520, 0.335), (0, 0.440 - se * 0.5, 0.275)], [0.026 * h, 0.034 * h, 0.040 * h], ["head", "neck1", "chest"], 0.045, tag="hals", flach=(0.7, 1))
+    if m["band"]:
+        w = eins(np.array([0, 0.085, 0.075]))
+        o = np.array([0, 0.583, 0.312])
+        r = 0.0795 * h
+        l.rumpf(o - w * 0.013, o + w * 0.013, {0: (r * 0.98, -r * 1.10, r * 0.90), 0.12: (r * 1.02, -r * 1.15, r * 0.95), 0.88: (r * 1.02, -r * 1.15, r * 0.95), 1: (r * 0.98, -r * 1.10, r * 0.90)}, [(0, "neck1"), (1, "neck1")], 0.002, 2.0, tag="band")
+        vorn = o + eins(np.array([0, -w[2], w[1]])) * r * 1.17
+        l.kegel(vorn + [0, -0.012, 0.004], vorn + [0, -0.024, 0.005], 0.0115, 0.0135, "neck1", 0.002, (1, 0.36), oben=Z, tag="marke")
+    # Head: a domed brow, then the muzzle with lips that hang.
+    g, t_, n_ = m["stirn"], m["tief"], m["nase"]
+    a = np.array([0, 0.712, 0.338])
+    l.kopf = kopf = Kopf(a, a + np.array([0, -0.098, 0.262]) * m["laenge"])
+    l.rumpf(kopf.a, kopf.b, {
+        0: (0.02, -0.03, 0.03), 0.08: (0.050, -0.060, 0.050 * g), 0.22: (0.062, -0.076, 0.061 * g), 0.36: (0.054, -0.078, 0.056 * g), 0.48: (0.034, -0.070 * t_, 0.043 * g), 0.62: (0.022, -0.062 * t_, 0.035 * g),
+        0.80: (0.0185, -0.056 * t_, 0.032 * g), 0.93: (0.0150, -0.046 * t_, 0.0265 * g), 1: (0.004, -0.024, 0.012)}, [(0, "head"), (1, "head")], 0.02, 2.4, tag="kopf")
+    l.kegel(kopf(0.35, -0.062, 0.018), kopf(0.86, -0.050 * t_, 0.0), 0.026 * g, 0.0150, "jaw", 0.012, tag="kopf")
+    # Lips, brow, cheek.
+    l.kegel(kopf(0.58, -0.046 * t_, 0.026 * g), kopf(0.86, -0.046 * t_, 0.019 * g), 0.019 * t_, 0.0165 * t_, "head", 0.012, (0.72, 1), oben=Y, beide=True, tag="kopf")
+    l.kegel(kopf(0.37, 0.034, 0.024 * g), kopf(0.47, 0.022, 0.032 * g), 0.0165, 0.0115, "head", 0.012, beide=True, tag="kopf")
+    l.kegel(kopf(0.26, -0.03, 0.046 * g), kopf(0.42, -0.045, 0.040 * g), 0.030, 0.022, "head", 0.03, beide=True, tag="kopf")
+    l.kette([kopf(0.965, -0.036 * t_, 0.0), kopf(0.90, -0.052 * t_, 0.017 * g), kopf(0.70, -0.061 * t_, 0.034 * g), kopf(0.52, -0.050 * t_, 0.045 * g)], [0.0034, 0.0034, 0.0032, 0.0022], ["head"] * 4, 0.003, weg=True, beide=True)
+    l.kegel(kopf(0.955, 0.003, 0), kopf(1.0, 0.000, 0), 0.0150 * n_, 0.0135 * n_, "head", 0.004, (1.15, 0.9), tag="nase")
+    l.kegel(kopf(1.05, 0.001, 0.0075 * n_), kopf(0.99, 0.003, 0.0085 * n_), 0.0042, 0.003, "head", 0.003, weg=True, beide=True)
+    r = m["rute"]
+    l.kette([(0, 0.515 - se * 0.6, -0.315), (0, 0.535, -0.392), (0, 0.590, -0.455), (0, 0.668, -0.488), (0, 0.750, -0.490)], [0.028 * r, 0.022 * r, 0.0175 * r, 0.0125 * r, 0.0055 * r], ["tail1", "tail2", "tail3", "tail3", "tail3"], 0.022, tag="rute")
+    l.spitze = (0, 0.750, -0.490)
+    l.lupe = [(kopf(0.5), 0.20, 1.75)]
+    l.packen()
+    l.augen(kopf(0.455, 0.012, 0.039 * g), 0.0118, richtung=(0.62, 0.06, 0.78), tief=0.52)
+    # An upper lid that sinks a little: it looks earnest.
+    l.kegel(kopf(0.482, 0.0245, 0.029 * g), kopf(0.432, 0.0180, 0.042 * g), 0.0058, 0.0056, "head", 0.004, beide=True, tag="kopf")
+    l.packen()
+    # Ears that hang, broadest low down and round at the end.
+    lang, breit, ab = m["ohr"]
+    wurzel = kopf(0.19, 0.020, 0.046 * g)
+    ohr = lambda t: (0.30 + 0.80 * sin(min(1.0, t * 1.35) * pi / 2)) * max(0.0, 1 - t**6) ** 0.5
+    l.blatt("ohr_hinten", wurzel, wurzel + np.array([ab, -lang, 0.018]), breit, (1, 0.12, 0.42), "ear_l", biegen=-0.10, hohl=-0.16, form=ohr, lang=10, quer=6, beide=True, dick=0.0)
+    l.blatt("ohr", wurzel + np.array([-0.0035, 0, 0]), wurzel + np.array([ab - 0.0035, -lang, 0.018]), breit * 0.98, (-1, -0.12, -0.42), "ear_l", biegen=0.10, hohl=0.16, form=ohr, lang=10, quer=6, beide=True, dick=0.0)
+    l.fern = ("ohr_hinten",)
+    return l
+
+
+class Glatthund(Fell):
+    """Short hair: the muscles show, not the wisps."""
+
+    strich = (420, 0.022, 0.0006)
+    zotte = dict(d=0.011, lang=0.030, breit=0.0060)
+    zotte_hoch = 0.0007
+    kontrast = 0.45
+    iris, lid = c(96, 54, 24), c(38, 24, 20)
+    ohrfarbe = c(190, 140, 124)
+    leder, blech = c(58, 74, 44), c(206, 104, 44)
+    schnauze = c(112, 74, 66)
+    ohr_ton = c(0.62, 0.50, 0.46)
+
+    def lidrand(self, f, k, weit=1.45, farbe=None):
+        # Done in the coat (zeichnung), else a pale ring is left between dye and paint.
+        return f
+
+    def auge(self, k):
+        # No white to be seen, only iris and a dark rim.
+        f = super().auge(k)
+        f[:, :3] = misch(f[:, :3], self.lid, np.maximum(stufe(0.98, 1.10, np.hypot(k.s, k.t)), stufe(0.42, 0.66, k.t) * 0.9))
+        return f
+
+    def farben(self, k):
+        p = k.p
+        h = 0.10 * (k.s - 0.5) + 0.30 * (rauschen(p, 8, 11) - 0.5)
+        f = c(230, 220, 210) * (0.90 + 0.16 * rauschen(p, 6, 3))[:, None]
+        d = np.linalg.norm(np.column_stack([abs(p[:, 0]), p[:, 1:]]) - self.l.auge[0], axis=1) / self.l.auge[1]
+        f = f * (1 - 0.62 * stufe(1.65, 1.10, d))[:, None]
+        f, a = self.zeichnung(k, f, h)
+        # In the shadow of the collar.
+        return f * (1 - 0.6 * stufe(0.02, 0.5, k.tag("band", "marke")))[:, None], a
+
+    def zeichnung(self, k, f, h):
+        """Rust all over. Paler and rosy down the throat and the chest, white hairs strewn over the feet."""
+        f = f * misch(c(1, 1, 1), c(0.80, 0.72, 0.68), k.kopf * stufe(0.45, 0.80, k.tz) * 0.5)
+        falte = (np.sin(k.tz * 105 - 260 * abs(k.x) + 3 * h) * 0.5 + 0.5) ** 3 * k.kopf * stufe(0.12, 0.22, k.tz) * stufe(0.50, 0.42, k.tz) * stufe(0.015, 0.035, k.hz) * stufe(0.040, 0.022, abs(k.x))
+        f = f * misch(c(1, 1, 1), c(0.62, 0.52, 0.48), falte * 0.55)
+        blass = stufe(0.060, 0.025, abs(k.x) + 0.20 * h) * k.tag("hals", "rumpf") * stufe(0.13, 0.22, k.zz) * stufe(0.62, 0.52, k.y - 0.25 * (k.zz - 0.3)) * 0.55
+        stichel = stufe(0.15, 0.03, k.y + 0.3 * h) * k.tag("bein", "pfote") * stufe(0.42, 0.62, rauschen(k.p, 260, 21, 1) + 0.12) * 0.80
+        w = np.maximum(blass, stichel)
+        return misch(f, misch(c(214, 168, 142), c(244, 232, 218), np.clip(stichel * 1.2, 0, 1)), w), 1 - w
+
+    def kleines(self, k, f, a):
+        f, a = self.nase(k, f, a, stufe(0.4, 0.6, k.tag("nase")), self.schnauze)
+        zeh = k.tag("pfote") * stufe(0.35, 0.8, k.zu) * stufe(0.05, 0.02, k.y) * 0.5
+        f = misch(f, c(120, 96, 80), zeh)
+        # Whisker roots, collar and tag.
+        band, marke = stufe(0.4, 0.6, k.tag("band")), stufe(0.4, 0.6, k.tag("marke"))
+        naht = 0.86 + 0.20 * rauschen(k.p, 160, 5, 1)
+        f = misch(f, self.leder * naht[:, None], band)
+        f = misch(f, self.blech * naht[:, None], marke)
+        return super().kleines(k, f, a * (1 - np.maximum(band, marke)))
+
+    def ohr(self, k):
+        # The lining has hair as well, only thinner.
+        f = self.ohr_hinten(k)
+        f[:, :3] = misch(f[:, :3], f[:, :3] * c(1.5, 1.35, 1.3), stufe(0.9, 0.3, abs(k.t)) * 0.6)
+        return f
+
+    def ohr_hinten(self, k):
+        f = super().ohr_hinten(k)
+        f[:, :3] *= self.ohr_ton * (0.90 + 0.22 * np.clip(1 - abs(k.t), 0, 1))[:, None]
+        return f
+
+
+class Hofhund(Glatthund):
+    """Fawn with dark bars, a black mask and a white bib."""
+
+    leder, blech = c(96, 52, 30), c(176, 138, 66)
+    schnauze = c(42, 34, 33)
+    ohr_ton = c(0.40, 0.34, 0.31)
+
+    def zeichnung(self, k, f, h):
+        streif = np.sin(k.zz * 190 + 26 * rauschen(k.p, 9, 5) + 30 * abs(k.x)) * 0.5 + 0.5
+        streif = stufe(0.45, 1.0, streif) * stufe(0.30, 0.62, rauschen(k.p, 14, 9)) * k.tag("rumpf", "bein", "hals") * stufe(0.22, 0.34, k.y) * 0.34
+        maske = k.kopf * np.maximum(stufe(0.44, 0.60, k.tz + 0.25 * h), stufe(0.055, 0.030, np.linalg.norm(abs(k.p) - self.l.auge[0], axis=1)) * 0.7)
+        f = f * misch(c(1, 1, 1), c(0.24, 0.20, 0.19), np.maximum(streif, maske))
+        w = stufe(0.055, 0.030, abs(k.x) + 0.25 * h) * k.tag("hals", "rumpf") * stufe(0.18, 0.25, k.zz) * stufe(0.54, 0.47, k.y)
+        w = np.maximum(w, stufe(0.075, 0.045, k.y + 0.3 * h) * k.tag("bein", "pfote"))
+        return misch(f, misch(c(224, 208, 184), c(255, 248, 232), k.s), w), 1 - w
+
+
+class Dachshund(Glatthund):
+    """Black, with tan over the eyes, on the muzzle, the chest and the feet."""
+
+    schnauze = c(36, 30, 30)
+    ohr_ton = c(0.86, 0.82, 0.80)
+
+    def zeichnung(self, k, f, h):
+        am_kopf = np.maximum(stufe(-0.010, -0.026, k.hz + 0.2 * h) * stufe(0.40, 0.58, k.tz), stufe(0.0115, 0.0075, np.linalg.norm(np.column_stack([abs(k.p[:, 0]), k.p[:, 1:]]) - self.l.kopf(0.415, 0.047, 0.022), axis=1))) * k.kopf
+        brust = stufe(0.046, 0.028, np.hypot(abs(k.x) - 0.040, 0.8 * (k.y - 0.385)) + 0.3 * h) * k.tag("hals", "rumpf") * stufe(0.17, 0.23, k.zz)
+        fuss = stufe(0.17, 0.11, k.y + 0.3 * h) * k.tag("bein", "pfote")
+        w = np.maximum.reduce([am_kopf, brust, fuss])
+        return misch(f, misch(c(196, 122, 62), c(228, 158, 92), k.s), w), 1 - w
+
+
+def spitz_leib():
+    """Small, all hair, with pricked ears and the tail curled over the back."""
+    return hund_leib(spitz=True)
+
+
+class Spitz(Hund):
+    zotte = dict(d=0.0135, lang=0.058, breit=0.0100)
+    zotte_hoch = 0.0074
+
+    def farben(self, k):
+        f = c(238, 232, 224) * (0.88 + 0.2 * rauschen(k.p, 7, 3))[:, None]
+        f = f * misch(c(1, 1, 1), c(0.80, 0.72, 0.62), stufe(0.40, 0.72, rauschen(k.p, 5, 17)) * 0.5 * stufe(0.40, 0.52, k.y))
+        return f, np.ones(len(f))
+
+    def ohr_hinten(self, k):
+        f = Fell.ohr_hinten(self, k)
+        f[:, :3] *= c(0.92, 0.86, 0.80)
+        return f
+
+
 def hund():
     l = hund_leib()
     m = Hund(l, 0.006)
@@ -830,7 +1022,14 @@ def hund():
     straehnen(l, k, (0, -1, -0.12), 0.034, 0.015, None, biegen=0.10, wild=0.12)
     k = flecken(w[(w[:, 2] < -0.33) & (w[:, 1] > 0.72)], 0.020, 2)[:18]
     straehnen(l, k, lambda p: np.array([0, 0.45, 0.9]) + eins(p - [0, 0.76, -0.39]) * [0.8, 0.5, 0.3] * 0.35, 0.044, 0.016, "tail3", biegen=0.05, wild=0.08)
-    return l, [("", l, m, (6000, 1500, 300), 0.0062)]
+    aus = [("", l, m, (6000, 1500, 300), 0.0062)]
+    for wer, maler in (("laufhund", Glatthund), ("hofhund", Hofhund), ("dachshund", Dachshund)):
+        b = glatt_leib(wer)
+        aus.append((wer, b, maler(b, 0.006), HUNDE[wer]["zahlen"], 0.0062))
+    b = spitz_leib()
+    b.farbdichte = 0.8
+    aus.append(("spitz", b, Spitz(b, 0.006), (5000, 1300, 260), 0.0066))
+    return l, aus
 
 
 def fuchs_leib():

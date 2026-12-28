@@ -56,6 +56,8 @@ func _initialize() -> void:
     var paar: Array = {"ochse":["1,1,1","1,1,1"]}.get(art,["1,1,1","1,1,1"]) if OS.get_environment("NACKT") else {
       "ochse":[".36,.115,.045","1,.95,.88"],"schwein":[".26,.135,.075","1,.9,.82"],"hund":[".62,.33,.14","1,.95,.86"],"fuchs":[".66,.225,.055","1,.97,.92"],"katze":[".46,.36,.27","1,.97,.92"],
       "reh":[".52,.225,.085","1,.95,.86"],"huhn":[".62,.21,.06","1,1,1"],"kraehe":[".42,.43,.46","1,1,1"],"schaf":["1,1,1","1,1,1"]}.get(art,["1,1,1","1,1,1"])
+    if art=="hund" and not OS.get_environment("NACKT"):
+      paar = {"laufhund":[".46,.160,.060","1,.90,.80"],"hofhund":[".70,.44,.22","1,.95,.86"],"dachshund":[".085,.070,.062","1,.95,.86"],"spitz":[".95,.88,.76","1,1,1"]}.get(m.name.get_slice("_",1),paar)
     m.set_instance_shader_parameter("fell", farbe(paar[0]))
     m.set_instance_shader_parameter("zeichnung", farbe(paar[1]))
     if art=="ochse": m.set_instance_shader_parameter("scheck", float(OS.get_environment("SCHECK")) if OS.get_environment("SCHECK") else .3)

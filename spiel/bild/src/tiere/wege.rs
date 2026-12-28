@@ -22,6 +22,7 @@ pub(super) fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec
             }
             let leib = |t: &Tier| match (leib(t.sorte), t.wuchs) {
                 ((l, r, _), Wuchs::Jung) => (l * t.groesse, r * t.groesse, 0),
+                ((l, r, rang), Wuchs::Rasse(_)) => (l * t.groesse, r * t.groesse, rang),
                 (x, _) => x,
             };
             let (l, r, rang) = leib(t);
