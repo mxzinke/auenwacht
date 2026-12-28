@@ -159,6 +159,7 @@ impl Welt {
                             vor,
                             nach,
                             nass: self.nass,
+                            schnee: self.winter.tief,
                             regen,
                             buehne,
                             baenke: &baenke,
@@ -254,6 +255,7 @@ impl Welt {
         if takt % 10 == 0 {
             self.nass = self.himmel().nass(self.uhr());
             self.eis_sekunde(takt);
+            self.winter_sekunde();
             self.verteile_arbeit();
             self.fertige_melden();
             self.ausliefern();
@@ -337,6 +339,7 @@ impl Welt {
         self.steuer_stunde(h);
         self.leben_stunde(h);
         self.winter_stunde(h);
+        self.winterlage_stunde(h);
         self.fehde_stunde(h);
         self.jahr_stunde(h);
         self.kirche_stunde(h);

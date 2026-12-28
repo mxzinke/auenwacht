@@ -101,7 +101,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Hilft", vec![w(Ware::Kohle, "3×"), wort("so lange"), w(Ware::Tuch, "½"), wort("so viel Holz")]),
                 reihe("Ohne Feuer", jahreszeiten(|i| if BISS[i] > 0. { format!("+{} Tag", komma(BISS[i])) } else { "–".into() })),
             ],
-            "Gemessen in Ladungen je Familie und Tag. Geht das Feuer aus, sammelt sich Kälte an, im Winter ein ganzer Tag je Tag. Am warmen Ofen ist sie schnell wieder weg. Ein strenger Winter braucht noch mehr.".into(),
+            "Gemessen in Ladungen je Familie und Tag. Geht das Feuer aus, sammelt sich Kälte an, im Winter mehr als ein Tag je Tag. Am warmen Ofen geht sie wieder weg, im Winter langsamer als sonst. Ein strenger Winter braucht noch mehr. Leg das Holz im Herbst zurück, denn im Winter bringen die Wagen kaum etwas davon.".into(),
             "Im Winter umarme ich den Ofen. Er ist da nicht so der Typ für.",
         ),
         T::Not => (
@@ -207,7 +207,7 @@ pub(super) fn thema(x: Thema) -> Eintrag {
                 reihe("Herbst", vec![Bild(z("zeit", "herbst"), String::new(), "Herbst"), w(Ware::Korn, ""), w(Ware::Kohl, ""), wort("ernten"), t(T::Markttag), wort(format!("Jahrmarkt am {}", am(JAHRMARKT)))]),
                 reihe("Winter", vec![Bild(z("zeit", "winter"), String::new(), "Winter"), t(T::Waerme), wort("viel heizen"), w(Ware::Fisch, ""), wort("weniger Fisch")]),
             ],
-            format!("Aus jedem Monat erleben wir zwei Tage, das ganze Jahr hat also {JAHR}. Der Winter beginnt immer am {} und dauert bis Ende Februar. Was bis dahin nicht im Lager liegt, musst du kaufen oder borgen.", am(WINTER)),
+            format!("Aus jedem Monat erleben wir zwei Tage, das ganze Jahr hat also {JAHR}. Der Winter beginnt immer am {} und dauert bis Ende Februar. Was bis dahin nicht im Lager liegt, musst du kaufen oder borgen. Ab September steht oben unter dem Jahresband, wie lange Essen und Brennholz reichen. Klick darauf, dann siehst du, was du im Winter bestimmen kannst.", am(WINTER)),
             "Der Winter ist gar nicht so schlimm. Man muss nur bis zum Frühling schlafen.",
         ),
         T::Gebiete => (

@@ -15,6 +15,8 @@ const FACH: f64 = 9.;
 const LANG: f64 = 4.7;
 /// Dry and wet spells last about so long. They are no neighbours of the hours above, so none begins where a front does.
 const LAGE: f64 = 66.;
+/// Hours from one turn of the cold to the next.
+const WELLE: f64 = 27.;
 /// The first morning is dry: whoever begins has other things to look at.
 const TROCKEN: f64 = 16.;
 /// By season: how likely a front is at each chance, how long it lasts at least and at most.
@@ -162,6 +164,29 @@ impl Himmel {
         }
         let ganz = (8.5 * frost).sqrt();
         if weg >= ganz { Eis::default() } else { Eis { dick: ganz - weg, tau: weg / ganz } }
+    }
+    /// How deep the snow of the last day lies, 0 to 1. It settles and is trodden down, so the older counts less.
+    pub fn schneetief(self, zeit: f64) -> f32 {
+        let h = stunden(zeit);
+        let weiss = winter(gang(h));
+        if weiss <= 0. {
+            return 0.;
+        }
+        let fiel: f32 = (0..20).map(|i| self.front(h - i as f64) * (1. - i as f32 / 20.)).sum();
+        (fiel / 5.).min(1.) * weiss
+    }
+    /// How much more the ovens want than on a usual winter day: in a cold spell under clear sky half as much again, under snow clouds
+    /// a little less. Each village has its own spells.
+    pub fn kaelte(self, zeit: f64) -> f32 {
+        let h = stunden(zeit);
+        let weiss = winter(gang(h));
+        if weiss <= 0. {
+            return 1.;
+        }
+        let wolken = (0..9).map(|i| self.front(h + i as f64 - 4.)).sum::<f32>() / 9.;
+        let (k, f) = ((h / WELLE).floor() as i64, (h / WELLE).fract() as f32);
+        let v = self.los(k, 9) + (self.los(k + 1, 9) - self.los(k, 9)) * stufe(0., 1., f);
+        1. + weiss * (0.5 * stufe(0.45, 0.75, v) * (1. - wolken) - 0.1 * wolken)
     }
 }
 /// Ice on a quiet bay: centimetres, and how much of it the thaw has eaten, 0 to 1.

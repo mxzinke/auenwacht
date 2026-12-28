@@ -626,6 +626,7 @@ impl INode3D for Spiel {
                     "markt" => Blatt::Markt,
                     "leute" => Blatt::Leute,
                     "beutel" => Blatt::Beutel,
+                    "winter" => Blatt::Winter,
                     "jahr" => Blatt::Jahr,
                     "menue" => Blatt::Menue,
                     "titel" => Blatt::Titel,

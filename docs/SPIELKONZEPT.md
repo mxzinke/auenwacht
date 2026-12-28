@@ -137,7 +137,7 @@ Jede Ware unterscheidet sich in dem, was man für sie tun muss, nicht nur im Nam
 | Ware | Woher | Wofür | Besonderheit | Erkennbar an |
 |---|---|---|---|---|
 | Stamm | Holzfäller | Bretter, Bau | liegt frei, braucht Karren oder Ochse | langer Stamm |
-| Brennholz | Holzfäller | Herd, Ofen | im Winter fünffacher Bedarf | Stapel an der Hauswand |
+| Brennholz | Holzfäller | Herd, Ofen | im Winter zwölffacher Bedarf | Stapel an der Hauswand |
 | Bretter | Säger | Bau, Ausfuhr | liegen frei, sichere Einnahme | heller Stapel |
 | Stein | Steinbruch | Bau | nur mit Karren | graue Blöcke |
 | Korn | Acker | Mehl, Bier | eine Ernte fürs ganze Jahr, braucht Dach | Garben, Sack |
@@ -243,7 +243,7 @@ Im Spiel schaltet der Rang des Ortes frei, und auch innerhalb eines Rangs kommt 
 | Weiler | Start mit 24 Leuten |
 | Hofdorf | alle satt, warm und unter Dach |
 | Dorf | 40 Leute, sechs verschiedene Gewerke, die Hälfte der Haushalte froh |
-| Marktflecken | 55 Leute, ein Winter ohne Mangel, vier Fünftel der Hauptstraße befestigt |
+| Marktflecken | 55 Leute, ein Winter ohne Not (niemand erfriert, verhungert oder zieht deswegen fort), vier Fünftel der Hauptstraße befestigt |
 | Stadt | 110 Leute, drei Viertel der Haushalte froh, ein geschlossener Mauerring, ein fertiges Vorhaben |
 | Freie Stadt | 150 Leute, die Stadtburg, das ganze Tal, drei fertige Vorhaben, Ansehen bei den Nachbarn |
 | Reichsstadt | Freie Stadt mit fertiger Stadtkirche, vier Fünftel der Haushalte froh |
@@ -322,7 +322,7 @@ Tore stehen, wo der Weg durchgeht. Nachts sind sie zu, wer zu spät kommt, klopf
 
 **Was verkauft wird:** alles über dem eigenen Bedarf der nächsten Zeit. Es bleiben Vorräte für den Winter, Saatgut, was Baustellen brauchen und was einem Nachbarn zugesagt ist. Nichts geht unter Wert weg, außer es liegt haufenweise herum. Eine gesperrte Ware bekommt kein Händler.
 
-**Was eingekauft wird:** Essen, wenn es keine drei Tage mehr reicht, Eisen und Salz für die Werkstätten, Tuch und Wein, wenn die Beutel voll sind. Im Herbst kauft das Dorf für den Winter ein, auf jedem Wagen einen Teil.
+**Was eingekauft wird:** Essen, wenn es keine drei Tage mehr reicht, Eisen und Salz für die Werkstätten, Tuch und Wein, wenn die Beutel voll sind. Im Herbst kauft das Dorf für den Winter ein, auf jedem Wagen einen Teil. Im Winter will jeder Brennholz, und die Wagen kommen halb leer durch den Schnee: Mehr als ein Bündel je Familie steht dann auf keinem Zettel. Wer im Herbst keins hatte, kauft es im Winter nicht mehr zusammen.
 
 **Preise**
 
@@ -367,6 +367,49 @@ Solange es keinen Marktplatz gibt, kommt etwa alle vier Tage ein **Krämer** mit
 12. **Fehde.** Ab der Stadt schickt höchstens einmal im Jahr ein Herr einen Fehdebrief: einer, dessen Gunst am Boden ist, oder einer, dem der Erfolg stinkt. Sein Herold schlägt am Vormittag einen Pfahl mit Wappen und Brief vor die Burg. Vier Tage bleiben, dann kommen seine Leute. Sühne zahlen: Eine Truhe wird hinausgetragen, und Ruhe ist. Um Leute bitten: Fünf Mann eines befreundeten Herrn kommen zu Fuß, sitzen vor der Burg am Feuer und wollen essen, sonst gehen sie wieder. Oder standhalten. Die Belagerer schlagen am Rand des Tals ein Lager mit Banner auf und kommen in derselben Nacht, geführt von Hauptmann Zwickel, Hauptfrau Hilde oder Bruder Ingbert. Nach einem Sieg fegt der Anführer den Hof, bis die Seinen ihn auslösen, und ihr Banner hängt kopfüber im Dorf. Nach einer Niederlage steht ihres vor der Burg, der Beutel ist leichter und die Laune auch. Am Ende sitzen beide am selben Tisch.
 13. **Das alte Jahr.** Am ersten Frühlingsmorgen um zehn, wenn die Großgewordenen ihre neuen Kleider gezeigt haben, schlägt Wendelin sein Buch auf: geboren, gestorben, gebaut, verdient, wie viele wir waren und sind, und worüber am meisten gelacht wurde. Solange das Blatt offen ist, steht die Zeit. Ein Klick stellt das Vorlesen ab, ein Klick auf die Jahreszeit schlägt das Buch wieder auf. Vor dem Marktflecken kennt man sein Jahr auswendig.
 14. **Gedächtnis.** Ab dem Marktflecken geht jede Familie höchstens alle vier Tage mit einer Bitte ans Burgtor, nur Hunger, Kälte und ein fehlendes Dach warten nicht. Wer mit demselben wiederkommt, weiß das selbst, und Wendelin auch. Kleine Geschichten kommen nach zwei Jahren ein zweites Mal und werden dann auch so erzählt: „Schon wieder“, „Zum dritten Mal“, „Wie immer“. Elf Geschichten hat erst eine Stadt: Einer findet das eigene Haus nicht mehr, einer verteilt Hausnummern, alle die Eins, und einer steht als Denkmal am Brunnen, bis eine Krähe Platz nimmt.
+
+## Winter
+
+Der erste Winter ist die große Prüfung des ersten Jahres. Wer im Herbst vorsorgt, kommt mit allen Leuten hindurch. Wer nur baut, verliert Leute und im schlimmsten Fall das Dorf. Er kommt nie überraschend, und er dauert sechs Tage, vom 6. Dezember bis zum 3. März.
+
+**Der Herbst sagt ihn an.** Unter dem Jahresband steht ab September eine Zeile mit zwei Zeichen: Bis wann reicht das Essen, bis wann das Brennholz? Reicht eines nicht bis zum 3. März, steht das Datum rot da. Ein Klick öffnet das Blatt „Winter“ mit demselben Bild als Balken (`winteraussicht` in `regeln/src/winterlage.rs`).
+
+**Was der Winter tut.** Öfen brauchen zwölfmal so viel Holz wie im Frühling, in klaren Frostnächten noch einmal die Hälfte mehr. Neuer Schnee bremst alle Wege um bis zu ein Drittel. Felder ruhen, der See friert zu, und geangelt wird durchs Loch. Frost und Schneefall sagt am Nachmittag vorher eine Meldung an.
+
+**Was der Herr ordnet** (gilt, bis er es ändert):
+
+| Anordnung | Nutzen | Preis |
+|---|---|---|
+| Essen: satt, knapp, halb | Vorrat reicht um ein Drittel länger oder doppelt so lange | Knapp drückt die Stimmung, halbe Schüsseln machen nach ein paar Tagen krank |
+| Kinder zuerst warm | Haushalte ohne Kinder und Kranke brauchen zwei Fünftel weniger Holz | Bei ihnen bleibt es kühl |
+| Zusammenrücken | Zwei Familien an einem Ofen brauchen zusammen so viel wie eine | Es wird eng, und es gibt Streit |
+| Burghalle öffnen | Wer keinen warmen Ofen hat, schläft in der Halle | Die Halle zehrt am Holz der Burg |
+
+**Was der Tag fragt.** Von morgens bis abends steht fast immer etwas offen, höchstens zwei Dinge zugleich. Nichts springt auf, nichts hält das Spiel an: Ein Zeichen steht über der Stelle, Dringendes hängt als Zettel aus, und auf dem Blatt „Winter“ stehen die Wege mit ihrem Preis. Wer schweigt, trägt nur, was die Lage selbst mit sich bringt.
+
+| Anlass | Wege | Wenn niemand etwas tut |
+|---|---|---|
+| Schnee auf einem Dach | herunterschieben oder abstützen | Das Dach kann einbrechen |
+| Eis im Brunnen | Feuer daneben oder aufhacken | Jemand kann krank werden |
+| Wölfe am Waldrand (nur Spuren und Geheul) | Feuer, Lärm oder heute kein Holz schlagen | Die Holzfäller bleiben einen halben Tag zu Hause |
+| Zu wenig Brennholz | Bauholz verheizen oder Reisig sammeln | Der Vorrat geht aus |
+| Streit in der engen Stube | Bier, Gespräch oder trennen | Der Streit bleibt |
+| Jemand ist krank | Suppe oder Bader | Andere im Haus können sich anstecken |
+| Essen wird knapp | beim Nachbarn borgen, heimlich holen oder allein zurechtkommen | Es bleibt knapp |
+| Tiefer Schnee | freischaufeln oder die Kinder schippen lassen | Alle gehen langsamer |
+| Mäuse im Korn | umräumen oder gleich kochen | Ein Sechstel des Korns ist weg |
+| Ein kalter Ofen | zu den Nachbarn ziehen oder einen Stamm hacken | Die Familie friert |
+| Fische unter dem Eis | Netz ziehen oder die Kinder angeln lassen | nichts |
+| Ein langer Abend | Bier, zusammen nähen oder früh schlafen | nichts |
+| Glatteis auf dem Platz | Asche streuen oder auftauen | Jemand kann sich verletzen |
+| Frost im Kohl | in Stroh packen oder Suppe für alle | Ein Sechstel vom Kohl ist weg |
+| Dünnes Eis | jemanden mitschicken oder verbieten | Ein Kind kann krank werden |
+| Rauch in der Stube | den Kamin fegen oder den Ofen klein halten | Jemand kann krank werden |
+| Hungrige Tiere auf der Weide | Korn streuen oder das Gras freischaufeln | Die Stimmung sinkt |
+| Kalte Hände bei den Alten | Decke, Brennholz oder Gesellschaft | Einer von ihnen kann krank werden |
+| Zeit auf dem Bauernhof | Körbe, Werkzeug oder Reisig | nichts |
+
+Jeder Anlass ist eine Zeile Daten in `ANLAESSE`: Dringlichkeit, Frist, Ruhezeit, Wege mit Händen, Ware und Dauer, dazu die Folgen auch des Schweigens. Wo und wann er passt, sagt `lageplatz`. Die Sätze stehen in `bild/src/texte/winter.rs`.
 
 ## Nicht in der ersten Version
 

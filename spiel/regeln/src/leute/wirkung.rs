@@ -280,6 +280,7 @@ impl Welt {
             Wirkung::Steuerbeutel => self.steuerbeutel(m.id, m.ort),
             Wirkung::Wiege(k) => self.wiege_steht(m, k),
             Wirkung::Fehde(a) => self.fehde_akt(m, a),
+            Wirkung::Winter(id) => self.wintertat(id),
             Wirkung::Zahltisch => self.kasse.tisch = true,
             Wirkung::Zahltruhe(da) => {
                 self.kasse.truhe = da;

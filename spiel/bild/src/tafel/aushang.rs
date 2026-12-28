@@ -124,6 +124,8 @@ const KRAM: usize = 5;
 /// A slip with more letters than this takes a second line.
 const LANG: usize = 60;
 const GATE: u32 = 0;
+/// Far above every person and below the dangers.
+const WINTER: u32 = u32::MAX - 1000;
 /// Dangers that stay as long as they last: a fire in the wood, robbers in the street, robbers with our beer, a thief, a roof in flames.
 const WACH: [u32; 5] = [u32::MAX, u32::MAX - 1, u32::MAX - 2, u32::MAX - 3, u32::MAX - 4];
 
@@ -221,6 +223,10 @@ impl Aushang {
         if let Some(m) = letzte(&|w| matches!(w, Was::Bitte(n) if welt.bitten.iter().any(|b| b.stand == Stand::Offen && b.name == *n))) {
             v.push((GATE, m));
         }
+        // What the winter asks, each on its own slip. Something that only could be done waits on the sheet.
+        for o in welt.winterlagen().iter().filter(|o| o.wahl.is_none() && regeln::winterlage::anlass(o.lage).drang > regeln::winterlage::Drang::Kann) {
+            v.extend(letzte(&|w| *w == Was::Winterlage(o.lage)).map(|m| (WINTER + o.lage as u32, m)));
+        }
         let geruecht = welt.getuschel().or(welt.gehoertes()).is_some_and(|g| matches!(g.was, regeln::nacht::Klatsch::Raeuber(..)));
         let da = [
             geruecht && welt.vorhaben.as_ref().is_some_and(|v| v.koepfe > 0),
@@ -260,7 +266,7 @@ impl Aushang {
         let neu = (welt.gemeldet - self.gelesen).min(welt.meldungen.len() as u64) as usize;
         self.gelesen = welt.gemeldet;
         for m in welt.meldungen.iter().skip(welt.meldungen.len() - neu) {
-            if !matches!(m.was, Was::Bitte(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
+            if !matches!(m.was, Was::Bitte(_) | Was::Winterlage(_) | Was::Vorfall(..) | Was::Feuerschein(_) | Was::Raeuber(_) | Was::Geraubt(..) | Was::Schleicher | Was::Brand(_))
                 && texte::meldung(m, welt.ortsname()).is_some()
                 && !gelesen(welt, &m.was)
             {
@@ -551,6 +557,7 @@ fn von_leuten(w: &Was) -> bool {
             | Zeche(..)
             | Gaense
             | Woelfe
+            | Dachbruch
     )
 }
 /// In the list the first sentence is enough; the rest stands under the mouse.
@@ -593,6 +600,7 @@ fn hin(welt: &Welt, m: &regeln::welt::Meldung) -> Wunsch {
         Was::Fest | Was::Rang(_) | Was::Frei | Was::Reichstag | Was::Ausgang(regeln::vorfall::Sache::Hochzeit, ..) => welt.feiert().map_or(da, |f| Wunsch::Nah(f.ort)),
         Was::Fehde(..) => Wunsch::Nah(m.ort),
         Was::Bitte(_) => Wunsch::Wahl(Wahl::Bau(welt.bauten[0].id)),
+        Was::Winterlage(_) | Was::Nachtwetter(_) => Wunsch::Blatt(Some(Blatt::Winter)),
         Was::Diebstahl(..) => tat(welt, m).map_or(da, |x| Wunsch::Wahl(Wahl::Bau(x.bau))),
         Was::Verkauf(..) | Was::Geliefert(..) | Was::Standgeld(_) if !welt.haendler.is_empty() => Wunsch::Blatt(Some(Blatt::Markt)),
         Was::Kirche(_) | Was::Pilger(_) => welt.kirche().map_or(da, |b| Wunsch::Wahl(Wahl::Bau(b.id))),

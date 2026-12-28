@@ -69,8 +69,8 @@ impl Welt {
                 return true;
             }
         }
-        // Even after the last tree falls the cutter can split stored trunks.
-        let mut kahl = false;
+        // With wolves at the edge of the wood nobody fells anything, but stored trunks can be split.
+        let mut kahl = b.art == Holzfaeller && self.waldruhe();
         if b.art == Holzfaeller && self.naechster_baum(b.revier, b.ort).is_none() {
             if let Some(o) = self.waldrand(b.ort) {
                 self.bau_mut(id).unwrap().revier = o;

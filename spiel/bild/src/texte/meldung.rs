@@ -153,6 +153,20 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
         Was::Erwachsen(n, k) => gut("knopf", "leute", format!("{n} ist jetzt erwachsen. Gleichzeitig sind {k} weitere aus dem Dorf erwachsen geworden.")),
         Was::Gaense => schlecht("grund", "eiszapfen", "Ein strenger Winter steht bevor. Leg Brennholz zurück.".into()),
         Was::Woelfe => schlecht("grund", "eiszapfen", "Im Schnee sind Wolfsspuren zu sehen.".into()),
+        Was::Winterlage(l) => {
+            let (kopf, (o, b)) = super::winterkopf(*l);
+            schlecht(o, b, format!("{kopf}. Klick zeigt, was du tun kannst."))
+        }
+        Was::Winter(l, wahl) => {
+            let (_, (o, b)) = super::winterkopf(*l);
+            match wahl {
+                Some(k) => gut(o, b, super::winterweg(*l, *k).1.into()),
+                None => schlecht(o, b, super::winterstill(*l)?.into()),
+            }
+        }
+        Was::Dachbruch => schlecht("grund", "keindach", "Unter dem Schnee ist ein Stück vom Dach eingebrochen. Dort bleibt es kalt, bis es geflickt ist.".into()),
+        Was::Nachtwetter(false) => schlecht("grund", "eiszapfen", "Heute Nacht wird es sehr kalt. Die Öfen brauchen mehr Brennholz.".into()),
+        Was::Nachtwetter(true) => schlecht("zeit", "winter", "Heute Nacht kommt viel Schnee. Morgen sind die Wege schwer zu gehen.".into()),
         Was::Muede(n) => gut("grund", "trauer", format!("{n} ist alt und macht einen letzten Gang durchs Dorf.")),
         Was::Tot(n, t) => schlecht(
             "grund",

@@ -20,7 +20,8 @@ mod kirche;
 mod meldung;
 mod tut;
 mod vorfall;
-pub use self::{denkt::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, tut::*, vorfall::*};
+mod winter;
+pub use self::{denkt::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, tut::*, vorfall::*, winter::*};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 

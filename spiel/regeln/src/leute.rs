@@ -207,6 +207,8 @@ pub enum Wirkung {
     Wiege(f32),
     /// A step in a feud.
     Fehde(crate::fehde::Akt),
+    /// Done with what one was sent for in the snow.
+    Winter(u32),
     /// A pennant stands at the border: which land, which of its three.
     Marke(u8, u8),
     Bahre(u32),

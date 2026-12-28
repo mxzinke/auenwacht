@@ -53,8 +53,12 @@ impl Braende {
         let brennt = |b: &&Bau| b.brand > 0. || b.schaden > 0.;
         for b in welt.bauten.iter().filter(brennt) {
             if self.alle.get(&b.id).is_none_or(|x| !x.knoten.is_instance_valid())
-                && let Some(x) = lege(&mut self.vorrat, b, haeuser)
+                && let Some(mut x) = lege(&mut self.vorrat, b, haeuser)
             {
+                // A roof that broke under the snow never burned: nothing glows there.
+                if b.brand <= 0. {
+                    x.aus = SCHWELT;
+                }
                 self.alle.insert(b.id, x);
             }
         }

@@ -417,7 +417,7 @@ impl Welt {
         let id = self.heim(m.haushalt);
         let Some(b) = self.bau(id) else { return false };
         // Families in the hall of the castle keep a common shelf.
-        let viele = if b.art == Wohnhaus { 1 } else { self.haushalte.iter().filter(|h| h.haus.is_none()).count() as u16 };
+        let viele = self.wohnen_hier(id);
         let kommt = |w: Ware| self.kommt(id, w);
         let essen: u16 = b.lager.essen() + Ware::ESSEN.iter().map(|&w| kommt(w)).sum::<u16>();
         let holz = b.lager.waerme() + kommt(Brennholz) + 3 * kommt(Kohle);

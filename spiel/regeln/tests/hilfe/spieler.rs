@@ -3,6 +3,8 @@ mod bitte;
 mod handel;
 mod tuechtig;
 mod wehrbau;
+#[allow(dead_code)]
+pub mod winter;
 use regeln::*;
 
 // Only this player builds. Until a house is added, finished or removed, and

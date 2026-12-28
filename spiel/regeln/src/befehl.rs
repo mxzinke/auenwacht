@@ -116,6 +116,10 @@ pub enum Befehl {
     Lehre {
         alle: bool,
     },
+    /// This way out of that trouble of the winter.
+    Winterweg(u32, u8),
+    /// How the village keeps house in the winter.
+    Winterordnung(crate::winterlage::Ordnung),
 }
 /// Letters of a name, and thalers for a new one.
 pub const NAMENSLAENGE: usize = 24;
@@ -409,6 +413,12 @@ impl Welt {
             Befehl::Zuerst(id) => {
                 self.zuerst = Some(id);
             }
+            Befehl::Winterweg(id, k) => {
+                if !self.winter_entscheide(id, k) {
+                    return Err(Nein::Gesperrt);
+                }
+            }
+            Befehl::Winterordnung(o) => self.winter_ordnen(o),
             Befehl::Hilf(h) => {
                 if !self.hilf(h) {
                     return Err(Nein::Gesperrt);

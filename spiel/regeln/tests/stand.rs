@@ -1,4 +1,6 @@
 //! What a save may look like, and that nobody gets lost on the way.
+#[path = "hilfe/altstadt.rs"]
+mod altstadt;
 use regeln::leute::Tun;
 use regeln::*;
 use serde_json::{Value, json};
@@ -88,13 +90,7 @@ fn ein_leerer_platz_im_stand_faellt_weg() {
 /// The two towns that come with the game were saved when a year had sixteen days. They wake up in the calendar.
 #[test]
 fn alte_staedte_wachen_in_derselben_jahreszeit_auf() {
-    // A town of the fifth year as it was written down with sixteen days to the year. Its valley was left out, any will do.
-    let mut alt: serde_json::Value = serde_json::from_str(include_str!("alt/dorf.json")).unwrap();
-    let tal: serde_json::Value = serde_json::from_str(&Welt::neu(1).speichern()).unwrap();
-    alt["karte"] = tal["karte"].clone();
-    for (was, v) in tal["land"].as_object().unwrap() {
-        alt["land"].as_object_mut().unwrap().entry(was).or_insert(v.clone());
-    }
+    let alt = altstadt::geschrieben();
     let zeit = alt["zeit"].as_f64().unwrap() / TAG as f64;
     let mut w = Welt::laden(&alt.to_string()).unwrap();
     assert_eq!((w.jahr(), w.jahreszeit()), (zeit as u32 / 16, zeit as u32 / 4 % 4), "{}", w.datum());
