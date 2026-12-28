@@ -5,6 +5,7 @@ use crate::{
     boden::{abdunkeln, rinne, wald},
     karte::Gegend,
 };
+use regeln::orte::Landstrich;
 use std::{collections::HashMap, sync::Arc};
 
 /// Under way, see `hole`.
@@ -35,6 +36,15 @@ pub(super) fn halme([x, v]: [f32; 2], z: &mut Zufall, land: &Land, daten: &[u8])
         }
     }
     orte
+}
+/// The bushes of the country: junipers stand like columns, on the heath and the high pastures everything cowers. None is wider than the rules know it.
+fn gestalt(s: Landstrich, k: f32, hoch: f32) -> (f32, f32) {
+    match s {
+        Landstrich::Wacholder => (0.56 * k, 3.7 * hoch),
+        Landstrich::Heide => (0.9 * k, 0.62 * hoch),
+        Landstrich::Hochalm | Landstrich::Karst => (0.8 * k, 0.7 * hoch),
+        _ => (k, hoch),
+    }
 }
 /// What grew in one square.
 struct Quadrat {
@@ -133,7 +143,7 @@ impl Grund<'_> {
             let insel = rauschen(p[0] * 0.28, p[1] * 0.28, 417);
             let wurf = z.zahl();
             let wald = wald(g, daten, p);
-            let [blume, hoch] = wild(land, p);
+            let [blume, hoch, platte] = wild(land, p);
             let (art, k) = if y < -0.40 {
                 // Whole carpets of lilies in a sheltered corner, and a boulder that once rolled down the bank.
                 if y > -0.75 && rauschen(p[0] / 6., p[1] / 6., 419) > 0.62 && wurf > 0.985 && self.frei(p) {
@@ -199,6 +209,13 @@ impl Grund<'_> {
                     continue;
                 }
                 (FARN, z.zwischen(0.6, 1.1))
+            } else if platte > 0.3 && wurf < 0.07 {
+                // Between the slabs lie what the frost has split off, now and then a block, and tufts in the clefts.
+                match wurf {
+                    ..0.006 => (if insel > 0.5 { FELS } else { BLOCK }, z.zwischen(0.5, 1.5)),
+                    ..0.04 => (STEIN, z.zwischen(0.15, 0.7)),
+                    _ => (GRAS, z.zwischen(0.35, 0.7)),
+                }
             } else if wurf < 0.0018 && insel > 0.55 {
                 (if insel > 0.68 { FELS } else { BLOCK }, z.zwischen(0.7, 1.7))
             } else if self.geroell && y > 4. && wurf < 0.02 && insel > 0.37 {
@@ -277,6 +294,7 @@ impl Grund<'_> {
         }
         for b in land.buesche.iter().filter(|b| b.0[0] >= x && b.0[0] < x + 16. && b.0[1] >= v && b.0[1] < v + 16.) {
             let &regeln::dickicht::Busch(p, k, hoch, dreh) = b;
+            let (k, hoch) = if g == Gegend::TAL { (k, hoch) } else { gestalt(land.landstrich(p), k, hoch) };
             orte[BUSCH].push(halm(ort(land, p), dreh, k, k * hoch));
             schatten.push((ort(land, p), k * 1.1, 0.56));
         }

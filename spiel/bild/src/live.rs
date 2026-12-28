@@ -761,12 +761,16 @@ fn sehenswert(land: &regeln::Land) {
     o.engen
         .iter()
         .for_each(|e| godot_print!("SPUR {:?} {} {:.0?} dreh {:.0} breit {:.0} lang {:.0} hoch {:.1}", e.art, e.name, e.ort, e.dreh.to_degrees(), e.breite, e.lang, e.hoehe));
+    o.strassen.iter().for_each(|s| {
+        let mitte = s.punkte.get(s.punkte.len() / 2);
+        godot_print!("SPUR Straße {} breit, {} Punkte, mitten {mitte:.0?}", s.breite, s.punkte.len());
+    });
     o.fundorte.iter().for_each(|f| godot_print!("SPUR {} {:.0?}", f.art.name(), f.ort));
     let (m, zellen) = (land.zellen(), land.zellen().pow(2));
     let strich: Vec<_> = (0..zellen).map(|z| land.landstrich(land.zellort(z))).collect();
     for s in regeln::orte::Landstrich::ALLE {
         let rein = |z: usize| (0..81).filter(|k| strich.get((z + k / 9 * m + k % 9).wrapping_sub(4 * m + 4)) == Some(&s)).count();
-        if let Some(z) = (0..zellen).step_by(3).max_by_key(|&z| rein(z)) {
+        if let Some(z) = (0..zellen).step_by(3).filter(|&z| land.raster.zum_rand(land.zellort(z)) > 50.).max_by_key(|&z| rein(z)) {
             godot_print!("SPUR {} {:.0?}, {} von hundert", s.name(), land.zellort(z), strich.iter().filter(|&&t| t == s).count() * 100 / zellen);
         }
     }

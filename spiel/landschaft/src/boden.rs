@@ -92,7 +92,8 @@ pub struct Boden {
     daten: Vec<u8>,
     wege: Karte,
     garten: Karte,
-    wild: Vec<[f32; 2]>,
+    /// Flowers, tall grass and bare rock where nobody lives.
+    wild: Vec<[f32; 3]>,
     /// The next tiles of the map of the ways, drawn beside the game.
     zeichner: Option<mpsc::Receiver<Vec<Teil>>>,
     gezeichnet: Option<Instant>,
@@ -129,6 +130,10 @@ pub struct Boden {
     legezeit: Option<Instant>,
     /// Fields under the stretches that are being laid.
     frisch: Vec<usize>,
+    /// The roads of a wide land, see strich.rs.
+    strassen_von_je: Vec<(usize, f32)>,
+    /// The faces of its countrysides. Only held here, the shaders look at them.
+    _striche: Option<crate::strich::Bilder>,
 }
 /// Spots of flat grass, full in the middle and gone at their reach.
 fn druck(g: Gegend, orte: &[[i16; 3]]) -> Raster<[u8; 1]> {
@@ -173,6 +178,8 @@ impl Boden {
             Talart::Moor => Vector4::new(1.08, 0.94, 0.86, 1.),
         };
         godot::classes::RenderingServer::singleton().global_shader_parameter_set("talton", &ton.to_variant());
+        crate::atem::atme();
+        let striche = crate::strich::Bilder::neu(land);
         crate::atem::atme();
         let mut see = stoff("wasser", &["wellen", "feld"]);
         // Before smoke, mist and splashes, which hang above it.
@@ -273,6 +280,8 @@ impl Boden {
             grundriss: None,
             strassen,
             frisch: vec![],
+            strassen_von_je: crate::strich::strassen(land),
+            _striche: striche,
         };
         s.binde(&mut erde);
         crate::atem::atme();
@@ -578,16 +587,21 @@ impl Boden {
         let n = self.n;
         let mut belag = land.belag.clone();
         self.frisch.iter().for_each(|&f| belag[f] = belag[f].max(1));
+        let mut getreten = std::borrow::Cow::from(&land.pfad);
+        if !self.strassen_von_je.is_empty() {
+            let g = getreten.to_mut();
+            self.strassen_von_je.iter().for_each(|&(f, k)| g[f] = g[f].max(k));
+        }
         let (pfad, lag) = &mut self.gemalt;
         let mut anders = Kacheln::new();
         for (i, k) in (0..n * n).step_by(KACHEL).map(|i| (i, i..i + KACHEL)) {
-            if lag[k.clone()] != belag[k.clone()] || pfad[k.clone()].iter().zip(&land.pfad[k]).fold(0f32, |m, (a, b)| m.max((a - b).abs())) > SPRUNG {
+            if lag[k.clone()] != belag[k.clone()] || pfad[k.clone()].iter().zip(&getreten[k]).fold(0f32, |m, (a, b)| m.max((a - b).abs())) > SPRUNG {
                 anders.insert(i / n / KACHEL * (n / KACHEL) + i % n / KACHEL);
             }
         }
         let mut sieht = Kacheln::new();
         for &k in &anders {
-            karte::felder(n, k, |i| (pfad[i], lag[i]) = (land.pfad[i], belag[i]));
+            karte::felder(n, k, |i| (pfad[i], lag[i]) = (getreten[i], belag[i]));
             // Whatever is trodden here bends the ways around it.
             sieht.extend(self.gegend.um(self.gegend.kachelmitte(k), KACHEL as f32 / 2. + pfade::RAND as f32 - 1.));
         }
@@ -595,7 +609,7 @@ impl Boden {
     }
     /// What the painters need for these tiles, in blocks of so many tiles a side.
     fn fenster(&self, kacheln: &Kacheln, block: usize) -> Vec<Fenster> {
-        let (n, breit) = (self.n, self.n / KACHEL);
+        let breit = self.n / KACHEL;
         let mut bloecke = std::collections::BTreeMap::<_, Vec<usize>>::new();
         for &k in kacheln {
             bloecke.entry((k / breit / block, k % breit / block)).or_default().push(k);
@@ -862,8 +876,8 @@ fn grundriss(g: Gegend, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> R
     d
 }
 
-/// Carpets of flowers and tall grass, 0 to 1 each, before anybody treads on them.
-pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 2] {
+/// Carpets of flowers, tall grass and rock that comes through it, 0 to 1 each, before anybody treads on them.
+pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 3] {
     let stufe = |a: f32, b: f32, x: f32| {
         let t = ((x - a) / (b - a)).clamp(0., 1.);
         t * t * (3. - 2. * t)
@@ -871,7 +885,12 @@ pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 2] {
     let trocken = stufe(0.7, 1.2, land.y(p)) * if land.ist_fels(p) { 0. } else { 1. };
     let blume = 0.6 * rauschen(p[0] / 11., p[1] / 11., 9101) + 0.4 * rauschen(p[0] / 4.3, p[1] / 4.3, 9102);
     let hoch = 0.65 * rauschen(p[0] / 17., p[1] / 17., 9103) + 0.35 * rauschen(p[0] / 5., p[1] / 5., 9104);
-    [stufe(0.53, 0.70, blume) * trocken, stufe(0.44, 0.68, hoch) * trocken]
+    let [b, h] = [stufe(0.53, 0.70, blume) * trocken, stufe(0.44, 0.68, hoch) * trocken];
+    if Gegend::von(land) == Gegend::TAL {
+        return [b, h, 0.];
+    }
+    let [mehr, hoeher, fels] = crate::strich::wuchs(land, p);
+    [(b * mehr).min(1.), (h * hoeher).min(1.), fels * trocken]
 }
 
 /// How thick the wood stands out there.

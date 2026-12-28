@@ -21,6 +21,7 @@ mod pfade;
 pub mod profil;
 pub mod ruhe;
 mod strasse;
+mod strich;
 pub mod vorab;
 mod wald;
 pub use wald::GRENZEN;

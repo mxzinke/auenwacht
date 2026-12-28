@@ -94,6 +94,14 @@ lampenkarte={
 "type": "sampler2D",
 "value": ""
 }
+strichton={
+"type": "sampler2D",
+"value": ""
+}
+strichart={
+"type": "sampler2D",
+"value": ""
+}
 seitentafel={
 "type": "sampler2D",
 "value": ""

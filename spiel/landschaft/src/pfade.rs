@@ -23,7 +23,7 @@ pub struct Fenster {
     fels: Vec<f32>,
     haeuser: Vec<Haus>,
     /// Flowers and tall grass where nobody lives.
-    wild: Vec<[f32; 2]>,
+    wild: Vec<[f32; 3]>,
     /// Contact shade, two points a metre.
     schatten: Vec<u8>,
 }
@@ -38,7 +38,7 @@ pub struct Teil {
 }
 impl Fenster {
     #[allow(clippy::too_many_arguments)]
-    pub fn neu(gegend: Gegend, kacheln: Vec<usize>, pfad: &[f32], belag: &[u8], daten: &[u8], haeuser: &[Haus], wild: &[[f32; 2]], schatten: &[u8]) -> Self {
+    pub fn neu(gegend: Gegend, kacheln: Vec<usize>, pfad: &[f32], belag: &[u8], daten: &[u8], haeuser: &[Haus], wild: &[[f32; 3]], schatten: &[u8]) -> Self {
         let n = gegend.n;
         let breit = n / KACHEL;
         let spanne = |k: fn(usize, usize) -> usize| {
@@ -56,6 +56,10 @@ impl Fenster {
             let (r, [x, z]) = (m[0].hypot(m[1]) / 2. + 16., gegend.ab_ecke(*o));
             x + r > x0 as f32 && x - r < x1 as f32 && z + r > z0 as f32 && z - r < z1 as f32
         };
+        // Slabs in the grass lie bare where no foot has brought earth, and look less of a rock than the cliffs.
+        let mut fels: Vec<f32> = kanal(3);
+        let platten = (z0..z1).flat_map(|z| (x0..x1).map(move |x| wild[z * n + x][2]));
+        fels.iter_mut().zip(platten).filter(|(_, p)| *p > 0.).for_each(|(f, p)| *f = f.max(p * 150.));
         Self {
             gegend,
             von: [x0, z0],
@@ -63,7 +67,7 @@ impl Fenster {
             pfad: aus(pfad, n, hier),
             belag: aus(belag, n, hier),
             wald: kanal(2),
-            fels: kanal(3),
+            fels,
             haeuser: haeuser.iter().filter(nah).copied().collect(),
             wild: aus(wild, n, hier),
             schatten: aus(schatten, n * M, hier.map(|v| v * M)),
@@ -233,7 +237,7 @@ mod tests {
     }
     impl Quelle {
         fn fenster(&self, kacheln: Vec<usize>) -> Fenster {
-            Fenster::neu(TAL, kacheln, &self.pfad, &self.belag, &self.daten, &self.haeuser, &vec![[1., 1.]; N * N], &self.schatten)
+            Fenster::neu(TAL, kacheln, &self.pfad, &self.belag, &self.daten, &self.haeuser, &vec![[1., 1., 0.]; N * N], &self.schatten)
         }
         fn ganz(&self) -> [Vec<u8>; 2] {
             let (mut wege, mut garten) = (vec![0; N * N * M * M * 4], vec![0; N * N * 4]);
