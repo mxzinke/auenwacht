@@ -392,7 +392,9 @@ impl Welt {
                 continue;
             }
             // Fallen ill or gone: somebody else takes the purse up where it is.
-            let id = if m.is_some_and(Self::rufbar) {
+            // A story comes first, down to the hat that has to go back; the doors can wait that long.
+            let spielt = |m: &Mensch| m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Requisit(..))));
+            let id = if m.is_some_and(|m| Self::rufbar(m) && self.nichts_vor(m) && !spielt(m)) {
                 s.mensch
             } else if m.is_none() || self.takt.is_multiple_of(400) {
                 let schon: Vec<u32> = self.steuer.sammler.iter().map(|s| s.mensch).collect();

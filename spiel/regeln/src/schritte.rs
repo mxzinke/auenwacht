@@ -557,7 +557,7 @@ impl Welt {
         let (ha, hz) = (haus(self, v.mensch), v.zweiter.and_then(|z| haus(self, z)));
         for h in self.haushalte.iter().map(|h| h.id).collect::<Vec<_>>() {
             let wie = f.dorf + if Some(h) == ha { f.er } else { 0. } + if Some(h) == hz { f.sie } else { 0. };
-            self.danke(h, wie);
+            if v.wahl.is_some() { self.geholfen(h, wie) } else { self.danke(h, wie) }
         }
         self.bucht(crate::kasse::Posten::Dank, f.taler);
         let ort = m.filter(|m| m.id == v.mensch).or(self.wer(v.mensch)).map_or(v.ort, |m| m.ort);

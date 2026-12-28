@@ -7,11 +7,15 @@ use crate::faelle::Woran;
 use crate::gelegenheit::{Fall, Gelegenheit};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::welt::Was;
-use crate::{Ware, Welt};
+use crate::{Ort, Ware, Welt};
 use serde::{Deserialize, Serialize};
 
 /// Days until it comes up by itself, if nobody has asked them for anything before; and until nobody speaks of it any more.
 const VON_SELBST: u32 = 2;
+/// And so many more, nobody knows how many.
+const UNGEWISS: f32 = 3.;
+/// Not every verdict has something like that. A judgement on an offence more often than one on a quarrel.
+const KOMMT: [f32; 2] = [0.6, 0.85];
 pub const VERJAEHRT: u32 = 7;
 /// A verdict that moved a house less than this is nothing to remember.
 const SPUERBAR: f32 = 0.1;
@@ -44,12 +48,23 @@ pub struct Nachspiel {
     pub andere: Option<(u32, u32)>,
     /// The names as the question had them.
     pub namen: String,
+    /// Their own name. Whoever is just at something is not in the list of the people.
+    #[serde(default)]
+    pub name: String,
     pub was: Fall,
     pub froh: bool,
     pub woran: Option<Woran>,
     /// The day of the verdict, and how it has come up again.
     pub tag: u32,
     pub kam: Option<Wo>,
+    /// Where it was about. There they come back to it.
+    #[serde(default)]
+    pub ort: Ort,
+    /// They keep it to themselves; and the day on which it comes up by itself at the earliest.
+    #[serde(default)]
+    pub stumm: bool,
+    #[serde(default)]
+    pub ab: u32,
 }
 /// Over whose head a heart or a cloud hangs, and until when by `spielzeit`.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -78,37 +93,64 @@ impl Welt {
         self.regie.nachspiele.iter().find(|n| n.haus == haus && n.tag + VERJAEHRT > self.tag())
     }
     /// Right after the verdict.
-    pub(crate) fn nachspiel_beginnt(&mut self, g: &Gelegenheit, wege: [f32; 2]) {
+    pub(crate) fn nachspiel_beginnt(&mut self, g: &Gelegenheit, wege: [f32; 2], folgt: bool) {
         if !matches!(g.was, Fall::Dorf(_) | Fall::Vergehen(_)) {
             return;
         }
         let haus = |w: &Self, id: Option<u32>| id.and_then(|i| w.wer(i)).map(|m| (m.haushalt, m.id));
         let beide = [haus(self, Some(g.mensch)), haus(self, g.zweiter)];
         let tag = self.tag();
+        // One thing at most comes of it later: what the case itself has in store, the truth about the wrong one, or the house that took it harder.
+        let vergehen = matches!(g.was, Fall::Vergehen(_));
+        let folgt = folgt || vergehen && self.vergehen.irrtum.is_some();
+        let laut = Some((wege[1].abs() > wege[0].abs()) as usize).filter(|_| !folgt && self.zufall.zahl() < KOMMT[vergehen as usize]);
+        let ab = tag + VON_SELBST + (self.zufall.zahl() * UNGEWISS) as u32;
         for (k, wie) in wege.into_iter().enumerate() {
             let Some((haus, mensch)) = beide[k].filter(|_| wie.abs() >= SPUERBAR) else { continue };
             self.rege(haus, wie > 0.);
             self.regie.nachspiele.retain(|n| n.haus != haus);
             let andere = beide[1 - k].filter(|a| a.0 != haus);
-            self.regie.nachspiele.push(Nachspiel { haus, mensch, andere, namen: g.namen.clone(), was: g.was, froh: wie > 0., woran: g.woran, tag, kam: None });
+            self.regie.nachspiele.push(Nachspiel {
+                haus,
+                mensch,
+                andere,
+                namen: g.namen.clone(),
+                name: self.wer(mensch).map_or(String::new(), |m| m.name.clone()),
+                was: g.was,
+                froh: wie > 0.,
+                woran: g.woran,
+                tag,
+                kam: None,
+                ort: g.ort,
+                stumm: laut != Some(k),
+                ab,
+            });
         }
     }
     /// It comes up again: said once, with what it goes back to.
     fn nachspiel_kommt(&mut self, haus: u32, wo: Wo) {
         let tag = self.tag();
-        let Some(n) = self.regie.nachspiele.iter_mut().find(|n| n.haus == haus && n.kam.is_none() && n.tag < tag) else { return };
+        let Some(n) = self.regie.nachspiele.iter_mut().find(|n| n.haus == haus && !n.stumm && n.kam.is_none() && n.tag < tag) else { return };
         n.kam = Some(wo);
         let n = n.clone();
-        let name = |w: &Self, id: u32| w.wer(id).map(|m| m.name.clone());
-        let Some(er) = name(self, n.mensch) else { return };
-        let ort = self.wer(n.mensch).map_or([0.; 2], |m| m.ort);
+        let (er, ort) = self.nachspiel_wer(&n);
         self.rege(haus, n.froh);
         self.chronik_danach(|e| e.was == n.was && e.namen == n.namen, Danach::Wieder(wo, er.clone(), n.froh));
-        self.melde(Was::Nachspiel(n.was, wo, format!("{er}|{}", n.namen), n.froh), ort);
+        let namen = format!("{er}|{}", n.namen);
+        self.spricht(n.mensch, n.was, &namen, None, crate::vollzug::Sagt::Wieder(wo, n.froh));
+        self.melde(Was::Nachspiel(n.was, wo, namen, n.froh), ort);
+    }
+    /// The collector may well stand at his own door.
+    fn nachspiel_wer(&self, n: &Nachspiel) -> (String, Ort) {
+        self.wer(n.mensch).map_or_else(|| (n.name.clone(), self.vor_der_tuer(n.haus)), |m| (m.name.clone(), m.ort))
     }
     fn nachspiel_offen(&self, haus: u32) -> Option<bool> {
         let tag = self.tag();
-        self.regie.nachspiele.iter().find(|n| n.haus == haus && n.kam.is_none() && n.tag < tag).map(|n| n.froh)
+        // In a fight or a fire everybody has other things in mind.
+        if self.regie_ruht() {
+            return None;
+        }
+        self.regie.nachspiele.iter().find(|n| n.haus == haus && !n.stumm && n.kam.is_none() && n.tag < tag).map(|n| n.froh)
     }
     /// At the door: whoever was pleased shows all of it, and with the other one there are three pennies in the pot, this once.
     pub(crate) fn nachspiel_an_der_tuer(&mut self, haus: u32, zahlt: f32) -> f32 {
@@ -148,16 +190,27 @@ impl Welt {
         if !(8..18).contains(&h) || self.regie_ruht() {
             return;
         }
-        // One a day is enough.
-        let dran: Vec<Nachspiel> = self.regie.nachspiele.iter().filter(|n| n.kam.is_none() && n.tag + VON_SELBST <= tag).cloned().collect();
-        for n in dran {
+        // One a day is enough, and nobody can set the clock by it.
+        let dran: Vec<Nachspiel> = self.regie.nachspiele.iter().filter(|n| !n.stumm && n.kam.is_none() && n.ab <= tag).cloned().collect();
+        if dran.is_empty() || self.zufall.zahl() < 0.6 {
+            return;
+        }
+        for mut n in dran {
+            // Whoever has died since then has left it to the family, or it is over.
+            if self.wer(n.mensch).is_none_or(|m| m.tot.is_some() || m.fort) {
+                let Some(e) = self.erbe_im(n.haus, n.mensch) else { continue };
+                self.regie.nachspiele.iter_mut().filter(|x| x.haus == n.haus).for_each(|x| x.mensch = e);
+                let name = self.wer(e).map_or(String::new(), |m| m.name.clone());
+                self.regie.nachspiele.iter_mut().filter(|x| x.haus == n.haus).for_each(|x| x.name = name.clone());
+                n.mensch = e;
+            }
             let frei = |w: &Self, id: u32| w.wer(id).is_some_and(|m| w.ansprechbar(m) && m.haltung != Haltung::Liegen);
             if !frei(self, n.mensch) {
                 continue;
             }
             let bund = n.andere.map_or(0., |a| self.bund(n.haus, a.0));
             if let Some((_, z)) = n.andere.filter(|a| bund.abs() >= 0.2 && (bund > 0.) == n.froh && frei(self, a.1)) {
-                self.familien_treffen(n.mensch, z, n.froh);
+                self.familien_treffen(n.mensch, z, n.froh, n.ort);
                 self.nachspiel_kommt(n.haus, Wo::Familien);
                 return;
             }
@@ -166,10 +219,12 @@ impl Welt {
             return;
         }
     }
-    /// Halfway between the two: a hug, or words and fists in the air, and each goes the other way.
-    fn familien_treffen(&mut self, a: u32, b: u32, froh: bool) {
+    /// Where it was about, for all to see: a hug, or words and fists in the air, and each goes the other way.
+    fn familien_treffen(&mut self, a: u32, b: u32, froh: bool, wo: Ort) {
         let (Some(x), Some(y)) = (self.wer(a).map(|m| m.ort), self.wer(b).map(|m| m.ort)) else { return };
-        let mitte = self.karte.nah_ort([(x[0] + y[0]) / 2., (x[1] + y[1]) / 2.]).unwrap_or(x);
+        // Older saves do not know the place.
+        let wo = if wo == [0.; 2] { [(x[0] + y[0]) / 2., (x[1] + y[1]) / 2.] } else { wo };
+        let mitte = self.karte.nah_ort(wo).unwrap_or(x);
         let gegen = self.gegenueber(mitte, y);
         let tun = if froh { [Haltung::Winken, Haltung::Umarmen, Haltung::Lachen] } else { [Haltung::Rufen, Haltung::Zeigen, Haltung::Rufen] };
         let plan = |ich, er| vec![Tun::Geh(ich), Tun::Schau(er), tu(tun[0]), tu(tun[1]), tu(tun[2])];
@@ -188,7 +243,8 @@ impl Welt {
             return;
         }
         let platz = arbeit.and_then(|a| self.bau(a)).filter(|b| b.art != Art::Wachturm).map_or(da, |b| b.tuer());
-        let platz = self.im_freien(platz, 0.9);
+        // Best of all where it was about, so that everybody knows what it is about.
+        let platz = self.im_freien(if n.ort == [0.; 2] { platz } else { n.ort }, 0.9);
         self.rufe(n.mensch, vec![Tun::Geh(platz), tu(Haltung::Zeigen), tu(Haltung::Hinsetzen), Tun::Tu(Haltung::Sitzen, SITZT, Wirkung::Nichts), tu(Haltung::Aufstehen)]);
     }
     /// The grudge is off the table.
@@ -203,11 +259,9 @@ impl Welt {
             self.verbinde(haus, a, (-b).clamp(0., 0.3));
         }
         self.rege(haus, true);
-        let name = self.wer(n.mensch).map(|m| (m.name.clone(), m.ort));
-        if let Some((name, ort)) = name {
-            self.chronik_danach(|e| e.was == n.was && e.namen == n.namen, Danach::Vergessen(name.clone(), wie));
-            self.melde(Was::Vergessen(n.was, name, wie), ort);
-        }
+        let (name, ort) = self.nachspiel_wer(&n);
+        self.chronik_danach(|e| e.was == n.was && e.namen == n.namen, Danach::Vergessen(name.clone(), wie));
+        self.melde(Was::Vergessen(n.was, name, wie), ort);
     }
     /// They have danced side by side. A feast of the lord makes up for everything, one that the calendar brings only for what has been said already.
     pub(crate) fn nachspiel_fest(&mut self, vom_herrn: bool) {
@@ -235,5 +289,43 @@ impl Welt {
             }
             self.rufe(id, p);
         }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// A village in which the collector himself still has something to say about yesterday.
+    fn groll() -> (Welt, Mensch) {
+        let mut w = Welt::neu(3);
+        w.ohne_vorfaelle = true;
+        while w.tag() < 1 {
+            w.schritt();
+        }
+        let m = w.dorf().find(|m| m.tauglich() && m.id != 0).unwrap().clone();
+        let g = Gelegenheit::neu(Fall::Dorf(6), m.id);
+        w.nachspiel_beginnt(&g, [-0.3, 0.], false);
+        w.regie.nachspiele.iter_mut().for_each(|n| (n.stumm, n.tag) = (false, 0));
+        w.dorfchronik.push(crate::chronik::Eintrag { tag: 0, was: g.was, weg: 0, namen: g.namen, koepfe: vec![], danach: vec![] });
+        (w, m)
+    }
+    /// Whoever is just at something is not in the list of the people. It is said and written down all the same.
+    #[test]
+    fn der_eintreiber_steht_vor_der_eigenen_tuer() {
+        let (mut w, m) = groll();
+        let i = w.leute.iter().position(|x| x.id == m.id).unwrap();
+        w.leute.remove(i);
+        assert!(w.nachspiel_an_der_tuer(m.haushalt, 1.) <= DREI_PFENNIGE);
+        assert_eq!(w.dorfchronik[0].danach, [Danach::Wieder(Wo::Tuer, m.name.clone(), false)]);
+        assert!(w.sprueche().any(|s| s.mensch == m.id));
+    }
+    /// A good evening among neighbours does not make up for what the lord has done. His own help does.
+    #[test]
+    fn nur_eigene_hilfe_zaehlt() {
+        let (mut w, m) = groll();
+        w.danke(m.haushalt, 0.5);
+        assert!(w.nachspiel(m.haushalt).is_some());
+        w.geholfen(m.haushalt, 0.5);
+        assert!(w.nachspiel(m.haushalt).is_none());
+        assert!(matches!(w.dorfchronik[0].danach[..], [Danach::Vergessen(_, Ausweg::Geholfen)]));
     }
 }

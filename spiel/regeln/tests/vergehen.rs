@@ -45,7 +45,7 @@ fn lage(w: &mut Welt, tat: Untat, da: bool) {
     w.haushalte.iter_mut().for_each(|h| (h.dank, h.laune, h.zank, h.hunger) = (0., 0., 0., 0.));
     w.steuer.satz = steuer::ZEHNT;
     w.steuer.gesperrt = [false; WAREN];
-    essen(w, if da && tat == Untat::Mundraub { 2.5 } else { 12. });
+    essen(w, if da && tat == Untat::Mundraub { 3.8 } else { 12. });
     match tat {
         Untat::Mundraub => {}
         Untat::Kasse => w.steuer.satz = if da { 30 } else { 10 },
@@ -91,18 +91,6 @@ fn bis_zur_tat(w: &mut Welt, tat: Untat, da: bool, tage: u32) -> Option<Untat> {
             lage(w, tat, da);
         }
         schritt(w);
-        if w.takt % 1800 == 0 {
-            let da = w.anlass_zur_tat(tat);
-            println!(
-                "{tat:?} {da}: Tag {} {:.1} Druck {:.2} Essen {:.1} Händler {} ruht {}",
-                w.tag(),
-                w.stunde(),
-                w.vergehen.druck[tat as usize],
-                w.essen_reicht(),
-                w.haendler.len(),
-                w.regie_ruht()
-            );
-        }
         if let Some(v) = &w.vergehen.offen {
             return Some(v.tat);
         }
@@ -262,16 +250,15 @@ fn das_urteil_wirkt_nach() {
     let haus = w.vergehen.offen.as_ref().unwrap().haus;
     antwort(&mut w, &g, PRANGER);
     assert!(!w.nachspiel(haus).unwrap().froh);
-    let (bis, mut da) = (w.tag() + 5, 0);
+    w.regie.nachspiele.iter_mut().for_each(|n| n.stumm = n.haus != haus);
+    let (bis, mut da) = (w.tag() + 7, 0);
     let mut gelesen = w.gemeldet;
     while w.tag() < bis {
         schritt(&mut w);
         let n = (w.gemeldet - gelesen) as usize;
         gelesen = w.gemeldet;
-        w.meldungen.iter().rev().take(n).filter(|m| matches!(m.was, Was::Nachspiel(..) | Was::Vergessen(..) | Was::Vergehen(..))).for_each(|m| println!("{:?}", m.was));
         da += w.meldungen.iter().rev().take(n).filter(|m| matches!(m.was, Was::Nachspiel(Fall::Vergehen(_), _, _, false))).count();
     }
-    println!("{:?} {:?}", w.regie.nachspiele, w.haushalt(haus).map(|h| (h.dank, h.hunger, h.koffer)));
     assert_eq!(da, 1);
 }
 /// Pointing at the wrong one: it comes out the next day, and everybody minds.
@@ -294,10 +281,13 @@ fn den_falschen_strafen_kostet_bei_allen() {
     let haus = w.wer(g.mensch).unwrap().haushalt;
     antwort(&mut w, &g, PRANGER);
     let tag = w.tag();
-    while w.tag() == tag || w.stunde() < 9.2 {
+    let raus = |w: &Welt| w.meldungen.iter().any(|m| matches!(m.was, Was::Vergehen(Kunde::Wahrheit, _)));
+    while !raus(&w) {
         schritt(&mut w);
+        assert!(w.tag() < tag + 5, "kommt nie heraus");
     }
-    assert!(w.meldungen.iter().any(|m| matches!(m.was, Was::Vergehen(Kunde::Wahrheit, _))));
+    // That is what comes of it. Nobody sulks on top.
+    assert!(w.tag() > tag && w.regie.nachspiele.iter().all(|n| n.stumm));
     assert!(w.haushalte.iter().all(|h| h.dank < -0.05), "{:?}", w.haushalte.iter().map(|h| h.dank).collect::<Vec<_>>());
     assert!(w.haushalte.iter().all(|h| h.id == haus || dank(&w, haus) < h.dank));
 }
@@ -432,32 +422,35 @@ fn ein_jahr_beliebt_und_verhasst() {
     let jahr = |laune: f32| {
         let mut w = ruhig();
         let (bis, mut heut, mut nr, mut n) = (w.tag() + kalender::JAHR, u32::MAX, 0, HashMap::<Untat, u32>::new());
+        let mut taeter = vec![];
         while w.tag() < bis {
             if w.tag() != heut {
                 heut = w.tag();
-                println!(
-                    "{laune} Tag {heut}: beliebt {:.0} Druck {:.1?} offen {:?} Akten {:?} ruht {}",
-                    w.beliebtheit(),
-                    w.vergehen.druck,
-                    w.vergehen.offen.as_ref().map(|v| (v.tat, v.stand)),
-                    w.vergehen.akten.iter().map(|a| (a.tag, a.haus, a.urteil)).collect::<Vec<_>>(),
-                    w.regie_ruht()
-                );
                 // Now and then food is short, the tax is high, something is kept back.
-                essen(&mut w, if heut % 4 == 0 { 2.5 } else { 12. });
+                essen(&mut w, if heut % 4 == 0 { 3.8 } else { 12. });
                 w.steuer.satz = if heut % 6 < 3 { 20 } else { 10 };
                 w.steuer.gesperrt[Ware::Kohl as usize] = heut % 5 < 2;
                 w.taler = 60;
                 w.geld_zaehlen();
             }
             if w.takt % 600 == 0 {
-                w.haushalte.iter_mut().for_each(|h| (h.laune, h.hunger, h.kalt, h.koffer) = (laune, 0., 0., false));
+                w.haushalte.iter_mut().for_each(|h| (h.laune, h.dank, h.hunger, h.kalt, h.koffer) = (laune, 0.6 * laune, 0., 0., false));
             }
             w.schritt();
-            assert!(w.offene_fragen() <= 1, "zwei Fragen zugleich");
+            assert!(
+                w.offene_fragen() <= 1,
+                "zwei Fragen zugleich: {:?}, {:?}, {:?}, {:?}",
+                w.regie.offen.iter().map(|g| g.was).collect::<Vec<_>>(),
+                w.vorfall_fragt().map(|v| v.was),
+                w.bitten.iter().filter(|b| b.stand == wunsch::Stand::Offen).map(|b| b.was).collect::<Vec<_>>(),
+                w.fehde()
+            );
             if let Some(v) = w.vergehen.offen.as_ref().filter(|v| v.nr != nr) {
                 nr = v.nr;
                 *n.entry(v.tat).or_default() += 1;
+                // Not the same family over and over.
+                assert!(taeter.iter().all(|x: &(u32, u32)| x.0 != v.haus || x.1 + 8 <= w.tag()), "schon wieder Haus {}: {taeter:?}", v.haus);
+                taeter.push((v.haus, w.tag()));
             }
             if let Some(g) = w.gelegenheiten().first().filter(|g| g.steht > 15.).cloned() {
                 let k = match g.was {
@@ -469,6 +462,7 @@ fn ein_jahr_beliebt_und_verhasst() {
             }
         }
         println!("Laune {laune}: {n:?}");
+        assert!(n.values().all(|&x| x <= 4) && (n.values().sum::<u32>() < 4 || n.len() > 1), "immer dasselbe: {n:?}");
         n.values().sum::<u32>()
     };
     let (gut, schlecht) = std::thread::scope(|t| {
@@ -487,7 +481,9 @@ fn die_chronik_schreibt_mit() {
     antwort(&mut w, &g, PRANGER);
     let e = w.dorfchronik.last().unwrap().clone();
     assert_eq!((e.was, e.weg, e.koepfe.len()), (g.was, PRANGER, 2));
-    let bis = w.tag() + 5;
+    let haus = w.wer(g.mensch).unwrap().haushalt;
+    w.regie.nachspiele.iter_mut().for_each(|n| n.stumm = n.haus != haus);
+    let bis = w.tag() + 7;
     while w.tag() < bis {
         schritt(&mut w);
     }

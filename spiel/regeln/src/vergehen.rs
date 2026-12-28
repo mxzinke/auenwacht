@@ -138,7 +138,7 @@ pub struct Buch {
     pub bande_seit: u32,
     /// What went unpunished before this day has had its consequence.
     pub zaehlt_ab: u32,
-    /// The wrong one was punished: his house, both names, and the day of the verdict.
+    /// The wrong one was punished: his house, both names, and the day it comes out.
     pub irrtum: Option<(u32, String, u32)>,
 }
 /// What is told about it, see bild/src/texte/vergehen.rs.
@@ -309,7 +309,7 @@ impl Welt {
         }
         self.kundschaft(h);
         self.bande_stunde(h);
-        if h == 9 {
+        if (9..18).contains(&h) && !self.regie_ruht() {
             self.wahrheit();
         }
         for tat in Untat::ALLE {
@@ -332,7 +332,11 @@ impl Welt {
         if self.vergehen.offen.is_some() || !self.stiller_tag() || letzte.is_some_and(|t| t + RUHE > tag) {
             return;
         }
-        let dran = Untat::ALLE.into_iter().find(|&t| self.vergehen.druck[t as usize] >= 1. && t.stunden().contains(&h) && self.anlass_zur_tat(t));
+        // Whatever has not been for the longest time, and the same thing twice running only when nothing else has come up for a while.
+        let zuletzt = |t: Untat| self.vergehen.akten.iter().rfind(|a| a.tat == t).map(|a| a.tag);
+        let nochmal = |t: Untat| letzte.is_some_and(|l| zuletzt(t) == Some(l) && l + 2 * RUHE > tag);
+        let reif = |&t: &Untat| self.vergehen.druck[t as usize] >= 1. && t.stunden().contains(&h) && !nochmal(t) && self.anlass_zur_tat(t);
+        let dran = Untat::ALLE.into_iter().filter(reif).min_by_key(|&t| zuletzt(t));
         if let Some(t) = dran {
             self.begehen(t);
         }
@@ -381,8 +385,10 @@ impl Welt {
             }
             Sabotage => {
                 taler = 3;
-                let b = self.bauten.iter_mut().filter(|b| b.fertig() && b.art.plan().haende > 0 && !matches!(b.art, Art::Schmiede | Art::Wachturm | Art::Burg));
-                let Some(b) = b.max_by(|a, b| a.geschirr.total_cmp(&b.geschirr).then(b.id.cmp(&a.id))) else { return false };
+                // Where people work with good tools, or else at any door; the castle comes last.
+                let lohnt = |b: &crate::Bau| (b.art != Art::Burg, b.art.plan().haende > 0 && !matches!(b.art, Art::Schmiede | Art::Wachturm));
+                let b = self.bauten.iter_mut().filter(|b| b.fertig());
+                let Some(b) = b.max_by(|a, b| lohnt(a).cmp(&lohnt(b)).then(a.geschirr.total_cmp(&b.geschirr)).then(b.id.cmp(&a.id))) else { return false };
                 let (heil, o) = (b.geschirr > 0., b.tuer());
                 b.geschirr = 0.;
                 // Where nobody has good tools yet it hits the boards.
@@ -560,7 +566,8 @@ impl Welt {
             }
             _ => return,
         };
-        self.anmelden(g.drang(Drang::Jetzt));
+        // It has happened already: after the pause everybody keeps, but before all the rest.
+        self.anmelden(g.drang(Drang::Bald));
     }
     /// The six verdicts, with what each does to his house, to the one who found it and to all of them.
     fn urteilsfrage(&self, v: &Vergehen, b: u32, melder: u32) -> Gelegenheit {
@@ -604,7 +611,10 @@ impl Welt {
     fn verdaechtige(&self, v: &Vergehen, melder: u32, n: usize) -> Vec<u32> {
         let mut haeuser = vec![v.haus, self.wer(melder).map_or(0, |m| m.haushalt)];
         let mut wer = vec![v.taeter];
-        for m in self.dorf().filter(|m| self.kann_es(m)) {
+        // Others each time, or the one everybody knows by now would always be the innocent one.
+        let alle: Vec<_> = self.dorf().filter(|m| self.kann_es(m)).collect();
+        let ab = v.nr.wrapping_mul(7919) as usize % alle.len().max(1);
+        for m in alle.iter().cycle().skip(ab).take(alle.len()) {
             if wer.len() < n && !haeuser.contains(&m.haushalt) {
                 wer.push(m.id);
                 haeuser.push(m.haushalt);
@@ -748,17 +758,18 @@ impl Welt {
         }
         self.lockt(lockt);
         if unschuldig && (ERSETZEN..=VERBANNEN).contains(&k) {
+            let tage = (self.zufall.zahl() * 3.) as u32;
             let name = |i: u32| self.wer(i).map_or(String::new(), |m| m.name.clone());
-            self.vergehen.irrtum = Some((haus, format!("{}|{}", name(g.mensch), name(v.taeter)), self.tag()));
+            self.vergehen.irrtum = Some((haus, format!("{}|{}", name(g.mensch), name(v.taeter)), self.tag() + 1 + tage));
         }
-        // Whoever did it is still at large if it hit somebody else.
-        self.erledigt(v, haus, if unschuldig { None } else { Some(k) });
+        // Whoever did it is still at large if it hit somebody else. Their house has had its turn all the same.
+        self.erledigt(v, if unschuldig { v.haus } else { haus }, if unschuldig { None } else { Some(k) });
         self.praegt(haerte);
     }
-    /// The next day it comes out who it was.
+    /// Sooner or later it comes out who it was.
     fn wahrheit(&mut self) {
         let tag = self.tag();
-        let Some((haus, namen, _)) = self.vergehen.irrtum.take_if(|x| x.2 < tag) else { return };
+        let Some((haus, namen, _)) = self.vergehen.irrtum.take_if(|x| x.2 <= tag) else { return };
         for h in &mut self.haushalte {
             let wie = IRRTUM + if h.id == haus { IRRTUM_HAUS } else { 0. };
             h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.));
@@ -779,9 +790,9 @@ impl Welt {
     fn steht_heute(&self, id: u32) -> bool {
         self.vergehen.pranger == Some((id, self.tag())) && (6.5..18.).contains(&self.stunde()) && !self.regie_ruht()
     }
-    /// Has to stand there today, or to leave the valley: no work for them.
+    /// Has to stand there today, to leave the valley, or to do what was decided: no other work for them.
     pub(crate) fn hat_urteil(&self, id: u32) -> bool {
-        self.steht_heute(id) || self.vergehen.geht.contains(&id)
+        self.steht_heute(id) || self.vergehen.geht.contains(&id) || self.regie.vollzug.iter().any(|v| v.art != crate::vollzug::Art::Weile && v.wer.contains(&id))
     }
     /// What they do next then, as soon as the hands are empty.
     pub(crate) fn urteil_plan(&self, m: &Mensch, p: &mut std::collections::VecDeque<Tun>) -> bool {
@@ -789,6 +800,8 @@ impl Welt {
             p.extend(Self::am_schandplatz(self.schandplatz()));
         } else if self.vergehen.geht.contains(&m.id) {
             p.extend([Tun::Geh(self.talrand(m.ort)), Tun::Tu(Haltung::Stehen, 0.2, Wirkung::Fort)]);
+        } else if let Some(v) = self.vollzug_plan(m) {
+            p.extend(v);
         }
         !p.is_empty()
     }
@@ -882,7 +895,7 @@ impl Welt {
         let eigen = |n: u16| Weg::neu(&[Folge::Eigen(n)]);
         let mut g = Gelegenheit::neu(Fall::Vergehen(RAEUBER), wer)
             .bei(ort)
-            .drang(Drang::Jetzt)
+            .drang(Drang::Bald)
             .weg(eigen(JAGEN))
             .weg(Weg { folgen: vec![Folge::Eigen(SCHMIEREN), Folge::DankAllen(-0.04)], ..Weg::default().kostet(SCHWEIGEGELD) })
             .weg(eigen(ANWERBEN).kostet(HANDGELD))

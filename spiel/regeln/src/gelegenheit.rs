@@ -318,8 +318,16 @@ impl Welt {
         if let Some((w, n)) = w.ware {
             self.nimm_irgendwo(w, n);
         }
-        self.folgen_tragen(&g, &w.folgen);
-        self.beschlossen(&g, Some(k));
+        if crate::vollzug::art(g.was, k).0 == crate::vollzug::Art::Gleich {
+            self.folgen_tragen(&g, &w.folgen);
+            self.beschlossen(&g, Some(k));
+            return true;
+        }
+        // What has to be done first comes when it is done, see vollzug.rs.
+        let jetzt: Vec<Folge> = w.folgen.iter().copied().filter(|f| !crate::vollzug::erst_getan(f)).collect();
+        self.folgen_tragen(&g, &jetzt);
+        let bund = self.sogleich(&g, Some(k));
+        self.vollzug_beginnt(&g, k, bund);
         true
     }
     pub(crate) fn folgen_tragen(&mut self, g: &Gelegenheit, folgen: &[Folge]) {
@@ -337,7 +345,7 @@ impl Welt {
                 Folge::Dank(s, wie) => {
                     let wie = self.geschluckt(wie);
                     if let Some(h) = if s == Seite::Er { er } else { sie } {
-                        self.danke(h, wie);
+                        self.geholfen(h, wie);
                     }
                 }
                 Folge::DankAllen(wie) => self.haushalte.iter_mut().for_each(|h| h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.))),

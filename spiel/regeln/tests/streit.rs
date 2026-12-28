@@ -78,6 +78,9 @@ fn entschieden() -> (Welt, u32, u32) {
     assert_eq!(w.gelegenheiten()[0].was, Fall::Dorf(6));
     let vorher = [a.1, b.1].map(|h| w.haushalt(h).unwrap().laune);
     w.befehl(Befehl::Urteil { frage: id, weg: 0 }).unwrap();
+    // Here both of them come back to it, and as early as can be.
+    let tag = w.tag();
+    w.regie.nachspiele.iter_mut().for_each(|n| (n.stumm, n.ab) = (false, tag + 2));
     // At once: hearts and clouds, and the moods move.
     assert!(w.regungen().any(|r| r.mensch == a.0 && r.froh) && w.regungen().any(|r| r.mensch == b.0 && !r.froh));
     assert!(w.haushalt(a.1).unwrap().laune > vorher[0] && w.haushalt(b.1).unwrap().laune < vorher[1]);

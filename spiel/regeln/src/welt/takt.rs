@@ -273,6 +273,7 @@ impl Welt {
             self.vorfall_sekunde();
             self.regie_sekunde();
             self.vergehen_sekunde();
+            self.vollzug_sekunde();
             self.szene_sekunde();
             self.requisiten_sekunde();
             self.fest_sekunde();

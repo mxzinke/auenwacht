@@ -266,7 +266,7 @@ impl Welt {
         let Some(v) = self.vorfall.clone().filter(|v| v.stand != Stand::Heim) else { return };
         let (mutter, kind) = (v.mensch, v.zweiter.unwrap_or(0));
         let haus = self.wer(mutter).map_or(0, |m| m.haushalt);
-        self.danke(haus, if gut { 1. } else { -0.2 });
+        self.geholfen(haus, if gut { 1. } else { -0.2 });
         let ort = self.wer(kind).map_or(v.ort, |k| k.ort);
         self.melde(Was::Ausgang(v.was, v.name, gut as i32), ort);
         let bis = self.zeit + 0.12 * TAG as f64;

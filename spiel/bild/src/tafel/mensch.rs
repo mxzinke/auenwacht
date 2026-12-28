@@ -418,12 +418,15 @@ impl Werk {
         let mut t = self.stapel(6);
         // Whoever was clicked speaks first, the other one gets a word in as well.
         let ich = g.zweiter == Some(id);
-        t.add_child(&self.satz(&texte::frage_sagt(g, ich), 17, 282.));
+        // Two who have a lot to say get a wider sheet, or the last answer would slip out of it.
+        let zeichen = texte::frage_sagt(g, ich).chars().count() + if g.zweiter.is_some() { texte::frage_sagt(g, !ich).chars().count() } else { 0 };
+        let breit = if zeichen > 130 { 346. } else { 282. };
+        t.add_child(&self.satz(&texte::frage_sagt(g, ich), 17, breit));
         let anderer = if ich { Some(g.mensch) } else { g.zweiter };
         if let Some(m) = anderer.and_then(|a| welt.wer(a)) {
             let mut z = self.zeile(8);
             z.add_child(&self.kopfknopf(m, 42., false, &m.name));
-            z.add_child(&self.satz(&texte::frage_sagt(g, !ich), 16, 232.));
+            z.add_child(&self.satz(&texte::frage_sagt(g, !ich), 16, breit - 50.));
             t.add_child(&z);
         }
         if let Some(w) = g.woran {
@@ -433,9 +436,9 @@ impl Werk {
         let eng = g.wege.len() > 5;
         let mut paar: Option<Gd<HBoxContainer>> = None;
         for k in 0..g.wege.len() {
-            let mut b = self.wortknopf(&texte::wegwort(g, k), if eng { 164. } else { 282. }, Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
+            let mut b = self.wortknopf(&texte::wegwort(g, k), if eng { 164. } else { breit }, Wunsch::Tu(Befehl::Urteil { frage: g.id, weg: k as u8 }));
             b.set_disabled(!welt.weg_moeglich(g, k as u8));
-            b.set_custom_minimum_size(Vector2::new(if eng { 164. } else { 282. }, 40. * SCHRIFT.get().sqrt()));
+            b.set_custom_minimum_size(Vector2::new(if eng { 164. } else { breit }, 40. * SCHRIFT.get().sqrt()));
             // A way and what it does belong together.
             let mut s = self.stapel(2);
             if eng {

@@ -25,9 +25,12 @@ mod meldung;
 mod nachspiel;
 mod tut;
 mod vergehen;
+mod vollzug;
 mod vorfall;
 mod winter;
-pub use self::{chronik::*, denkt::*, gelegenheit::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, nachspiel::*, tut::*, vergehen::kunde, vorfall::*, winter::*};
+pub use self::{
+    chronik::*, denkt::*, gelegenheit::*, handel::*, handgriff::*, haus::*, kirche::*, meldung::*, nachspiel::*, tut::*, vergehen::kunde, vollzug::spruch, vorfall::*, winter::*,
+};
 
 pub const JAHRESZEIT: [&str; 4] = ["Frühling", "Sommer", "Herbst", "Winter"];
 

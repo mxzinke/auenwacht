@@ -950,6 +950,20 @@ impl Spiel {
         aus.sort_by(|a, b| b.0.total_cmp(&a.0));
         let aus: Vec<_> = aus.into_iter().map(|a| a.1).collect();
         t.tafel.schweben(&aus);
+        // What is said over a head stands above the sign there.
+        let mut worte = vec![];
+        for s in self.welt.sprueche() {
+            let Some(mut p) = t.leute.ort(s.mensch).filter(|_| self.welt.wer(s.mensch).is_some_and(|m| m.drin.is_none())) else { continue };
+            p.y += 2.1;
+            if k.is_position_behind(p) || p.distance_to(auge) > 90. {
+                continue;
+            }
+            let q = k.unproject_position(p);
+            if (0. ..gross.x).contains(&q.x) && (90. ..gross.y).contains(&q.y) {
+                worte.push((s.mensch, q - Vector2::new(0., 44.), texte::spruch(s)));
+            }
+        }
+        t.tafel.sprechen(&worte, gross);
         (self.blasen, self.gluehen) = (blasen, gluehen);
         t.tafel.warnen(&alarm.iter().map(|a| (a.1, a.3)).collect::<Vec<_>>());
         self.schild = alarm;

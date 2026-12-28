@@ -62,6 +62,11 @@ pub struct Regie {
     pub nachspiele: Vec<crate::nachspiel::Nachspiel>,
     #[serde(default)]
     pub(crate) regungen: Vec<crate::nachspiel::Regung>,
+    /// What they are just carrying out, and what is said over their heads, see vollzug.rs.
+    #[serde(default)]
+    pub vollzug: Vec<crate::vollzug::Vollzug>,
+    #[serde(default)]
+    pub(crate) sprueche: Vec<crate::vollzug::Spruch>,
 }
 impl Welt {
     /// Real seconds played so far. All patience of the director is measured by it, never by the calendar: a night goes by in two minutes, and
@@ -116,7 +121,9 @@ impl Welt {
     pub(crate) fn frage_passt(&self, mit_frist: bool) -> bool {
         // Whoever is still learning gets one after the other.
         let hoechstens = if self.wird_gelehrt() { 1 } else { OFFEN };
-        self.offene_fragen() < hoechstens && (!mit_frist || self.laufende_fristen() < MIT_FRIST)
+        // Somebody who is still on the way with a question has the next turn.
+        let kommt = self.vorfall.as_ref().is_some_and(|v| v.stand == crate::vorfall::Stand::Kommt && !v.was.von_allein());
+        self.offene_fragen() + (kommt as usize) < hoechstens && (!mit_frist || self.laufende_fristen() < MIT_FRIST)
     }
     /// A fight, a fire, or the lord has a house in his hands: nobody comes with anything, and no clock runs.
     pub fn regie_ruht(&self) -> bool {
@@ -330,25 +337,27 @@ impl Welt {
         }
     }
     pub(crate) fn beschlossen(&mut self, g: &Gelegenheit, weg: Option<u8>) {
+        self.sogleich(g, weg);
+        self.ausgegangen(g, weg, None);
+    }
+    /// What shows at once: who is content with it. Says how the two stand to each other now.
+    pub(crate) fn sogleich(&mut self, g: &Gelegenheit, weg: Option<u8>) -> f32 {
         self.regie.urteile.push(Urteil { was: g.was, weg, zeit: self.spielzeit() });
         if self.regie.urteile.len() > 400 {
             self.regie.urteile.remove(0);
         }
-        let ort = self.wer(g.mensch).map_or(g.ort, |m| m.ort);
-        self.melde(Was::Beschluss(g.was, g.namen.clone(), weg), ort);
-        // One sees at once who is content with it.
         let folgen = weg.and_then(|k| g.wege.get(k as usize)).map_or(&[][..], |w| &w.folgen);
         let froh = |s| folgen.iter().map(|f| if let Folge::Dank(x, n) = f { if *x == s { *n } else { 0. } } else { 0. }).sum::<f32>();
         let wege = [froh(crate::gelegenheit::Seite::Er), froh(crate::gelegenheit::Seite::Sie)];
         let bund = folgen.iter().map(|f| if let Folge::Bund(n) = f { *n } else { 0. }).sum();
         self.nach_dem_urteil(g, wege, bund);
-        self.nachspiel_beginnt(g, wege);
-        self.chronik_schreibt(g, weg);
+        self.nachspiel_beginnt(g, wege, folgen.iter().any(|f| matches!(f, Folge::Spaeter(..))));
+        bund
     }
     /// What comes of it later waits in the queue with everything else.
     pub(crate) fn spaeter_mehr(&mut self, g: &Gelegenheit, was: Fall, tage: f32) {
-        // A whole day takes as long either way.
-        let ab = (tage * TAG) as f64;
+        // Nobody knows the day beforehand.
+        let ab = (tage * self.zufall.zwischen(0.8, 1.7) * TAG) as f64;
         let neu = match was {
             Fall::Dorf(k) => self.fall_mit(k, g.mensch, g.zweiter),
             // Other modules register their own, see `eigene_folge`.

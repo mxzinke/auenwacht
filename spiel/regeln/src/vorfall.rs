@@ -193,11 +193,15 @@ impl Welt {
     pub fn vorfall_fragt(&self) -> Option<&Vorfall> {
         self.vorfall_offen().filter(|v| !v.was.von_allein())
     }
-    pub(crate) fn danke(&mut self, haushalt: u32, wie: f32) {
-        // Helped the next time: what was before is forgotten, and the thanks count from there.
+    /// The lord himself has helped this time: what was before is forgotten, and the thanks count from there.
+    pub(crate) fn geholfen(&mut self, haushalt: u32, wie: f32) {
         if wie >= crate::wirkt::MERKT {
             self.nachspiel_vergessen(haushalt, crate::nachspiel::Ausweg::Geholfen);
         }
+        self.danke(haushalt, wie);
+    }
+    /// Pleased or cross, also about things that happen in the village without him.
+    pub(crate) fn danke(&mut self, haushalt: u32, wie: f32) {
         if let Some(h) = self.haushalte.iter_mut().find(|h| h.id == haushalt) {
             h.entscheidung(|h| h.dank = (h.dank + wie).clamp(-1., 1.));
         }

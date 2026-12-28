@@ -682,7 +682,7 @@ impl Welt {
                     }
                 }
                 Dorf(wie) => self.haushalte.iter_mut().for_each(|h| h.dank = (h.dank + wie).clamp(-1., 1.)),
-                Haus(wie) => familie(self).into_iter().for_each(|h| self.danke(h, wie)),
+                Haus(wie) => familie(self).into_iter().for_each(|h| self.geholfen(h, wie)),
                 Zank(tage) => {
                     let v = familie(self);
                     self.haushalte.iter_mut().filter(|h| v.contains(&h.id)).for_each(|h| h.zank = h.zank.max(tage));

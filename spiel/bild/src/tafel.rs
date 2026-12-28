@@ -50,6 +50,7 @@ mod urkunde;
 mod werk;
 pub use werk::vermiss;
 mod chronik;
+mod spruch;
 mod winter;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
@@ -566,6 +567,8 @@ pub struct Tafel {
     dran: usize,
     pub schwebe: Gd<Control>,
     schwebend: Vec<Gd<TextureRect>>,
+    /// What is said over their heads: who, what, and the slip.
+    sprueche: Vec<(u32, String, Gd<PanelContainer>)>,
     /// Where the guard is needed.
     warnung: Vec<Gd<Panel>>,
     pub vogt_sagt: Option<(Spruch, f32)>,
@@ -748,6 +751,7 @@ impl Tafel {
             dran: 0,
             schwebe,
             schwebend: vec![],
+            sprueche: vec![],
             warnung: vec![],
             vogt_sagt: None,
             geruehrt: true,
