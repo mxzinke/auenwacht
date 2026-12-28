@@ -146,7 +146,7 @@ fn vorrat_steht_an_der_wand() {
     w.land.strassen.push(strasse::Strasse { punkte: vec![[ort[0] - 4., ort[1]], [ort[0] + 4., ort[1]]], decke: Decke::Pflaster });
     let mut w = Welt::laden(&w.speichern()).unwrap();
     for f in 0..w.land.belag.len() {
-        if abstand(Land::ort(f), ort) < 1.2 {
+        if abstand(w.land.ort(f), ort) < 1.2 {
             w.land.belag[f] = 2;
         }
     }

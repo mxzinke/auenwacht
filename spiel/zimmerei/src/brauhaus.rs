@@ -14,7 +14,8 @@ const WUERZE: f32 = 1.17;
 const SCHLOT: (V, f32) = (V(-1.107, 5.75, -2.24), 0.5);
 
 pub fn brauhaus(w: &mut Werk, bau: &mut Bau) {
-    land::unterstand(w, B, T, H, Ziegel, V(ROT.0 * 0.8, ROT.1 * 0.7, ROT.2 * 0.8));
+    let (s, c) = w.deckung(Ziegel, V(ROT.0 * 0.8, ROT.1 * 0.7, ROT.2 * 0.8));
+    land::unterstand(w, B, T, H, s, c);
     w.block(0.629, Bruchstein, STEIN, V(0., 1.414, -2.61), V(4.406, 2.782, 0.28));
     for r in [-1., 1.] {
         land::schalung(w, X * (r * 2.226), -Z * r, 5.298, 1.942);
@@ -242,7 +243,7 @@ fn dolde(w: &mut Werk, p: V, r: f32) {
 /// rim, in the middle the wort boils through. The origin lies in the middle of the surface.
 pub fn schaum() -> [Vec<Netz>; 2] {
     [0, 1].map(|halb| {
-        let mut w = Werk { netze: vec![], nah: true, los: Los(5 + halb), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+        let mut w = Werk::neu(true, Los(5 + halb));
         for i in 0..150 {
             let weit = ((i as f32 + 0.5) / 150.).powf(0.36);
             let p = kreis(i as f32 * 2.4 + halb as f32 + w.los.zw(-0.3, 0.3)) * (0.725 * weit);

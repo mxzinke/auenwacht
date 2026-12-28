@@ -1,6 +1,6 @@
 //! A roof on fire: flames that eat their way along it, black smoke, light on the houses around, and the soot that stays until the boards are on.
 use crate::feuer::{Brennt, Feuer, Vorrat, flackern};
-use crate::formen::richtung;
+use crate::formen::{netz, richtung, sicht};
 use crate::haeuser::{Haeuser, Qualm, qualme};
 use godot::classes::*;
 use godot::prelude::*;
@@ -22,6 +22,9 @@ struct Brand {
     schwaden: Gd<GpuParticles3D>,
     lampe: Gd<OmniLight3D>,
     mitte: Vector3,
+    /// The hole in the roof and the boards over it, and how much had burnt when it went out.
+    loch: Option<[Gd<MeshInstance3D>; 2]>,
+    tief: f32,
     /// A large roof burns with larger flames.
     gross: f32,
     /// What is drawn right now: how much fire, how much soot.
@@ -79,6 +82,14 @@ impl Braende {
                 x.russ = russ;
                 haeuser.russ(*id, x.mitte, russ, if schaden > 0. || x.glut > 0. { glimmt } else { 0. });
             }
+            x.tief = x.tief.max(schaden);
+            if let Some(l) = &mut x.loch {
+                let zu = if schaden > 0. { 1. - schaden / x.tief } else { 0. };
+                for (m, bis) in l.iter_mut().zip([if schaden > 0. { x.tief * 1.3 - 0.15 } else { 0. }, zu]) {
+                    m.set_visible(bis > 0.05);
+                    m.set_instance_shader_parameter("fortschritt", &bis.to_variant());
+                }
+            }
             for (k, (f, hoch)) in x.herde.iter_mut().enumerate() {
                 // One place after the other catches, and each grows.
                 let teil = (x.glut * 1.4 * HERDE.len() as f32 - k as f32).clamp(0., 1.);
@@ -113,6 +124,7 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
     let mut knoten = Node3D::new_alloc();
     let mut herde = vec![];
     let mut mitte: Option<Vector3> = None;
+    let mut loch = None;
     for [x, z, hoch] in HERDE {
         let (x, z) = (0.5 * x * breit * seite, tief * if ofen { 0.25 + 0.3 * (z - 0.1) } else { 0.5 * z * vorn });
         let Some(o) = dach(x, z) else { continue };
@@ -127,6 +139,17 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
         };
         let auf = if auf.y > 0.45 { auf } else { Vector3::UP };
         mitte.get_or_insert(o);
+        // A hole wants a piece of roof as flat as a board.
+        if loch.is_none() && auf != Vector3::UP {
+            let eben = |i: i32| {
+                let v = Vector3::new((i as f32 * 0.785).sin(), 0., (i as f32 * 0.785).cos()) * 1.05;
+                dach(o.x + v.x, o.z + v.z).is_some_and(|p| (p - o).dot(auf).abs() < 0.14)
+            };
+            if !ofen && (0..8).all(eben) {
+                let ab = richtung(auf * auf.y - Vector3::UP, Vector3::BACK);
+                loch = Some(Transform3D::new(Basis::from_cols(auf.cross(ab), auf, ab), o));
+            }
+        }
         let mut f = vorrat.lege(&mut knoten, Brennt::Dach, o - auf * 0.05, Vector3::ONE);
         f.lohe.set_basis(Basis::from_quaternion(Quaternion::from_rotation_arc(Vector3::UP, auf)));
         herde.push((f, hoch));
@@ -141,11 +164,28 @@ fn lege(vorrat: &mut Vorrat, b: &Bau, haeuser: &Haeuser) -> Option<Brand> {
     // It lights the whole quarter, also for whoever looks from the other end of the valley.
     lampe.set_param(light_3d::Param::ATTENUATION, 1.1);
     lampe.set_distance_fade_begin(150.);
+    let mut loch = loch.map(|t| {
+        zimmerei::brandloch(b.saat).map(|form| {
+            let mut m = MeshInstance3D::new_alloc();
+            m.set_mesh(&netz(&form.nah, &haeuser.stoffe));
+            m.set_transform(t);
+            m.set_visible(false);
+            sicht(&m, 0., 130.);
+            knoten.add_child(&m);
+            m
+        })
+    });
+    // It snows onto the boards, into the hole it falls.
+    if let Some([m, _]) = &mut loch {
+        m.set_instance_shader_parameter("schirm", &99f32.to_variant());
+    }
     h.knoten.clone().add_child(&knoten);
     // Whoever loads a village finds old damage cold.
     Some(Brand {
         knoten,
         herde,
+        loch,
+        tief: 0.,
         rauch,
         schwaden,
         lampe,

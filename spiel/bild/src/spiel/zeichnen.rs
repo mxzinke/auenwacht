@@ -7,6 +7,23 @@ pub(crate) fn anfangsbauten() -> usize {
     static ZAHL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *ZAHL.get_or_init(|| Welt::neu(1).bauten.len())
 }
+/// The yards and fields of the others, and the way from their castle down among the houses.
+fn nachbarflaechen(welt: &Welt) -> impl Iterator<Item = Flaeche> + '_ {
+    let hof = |b: &regeln::bauen::Bau| {
+        let mass = b.art.plan().mass;
+        let eine = |mass, art| Flaeche { ort: b.ort, dreh: b.dreh, mass, art };
+        match b.art {
+            Art::Acker | Art::Weide if b.fortschritt < 1. => vec![],
+            Art::Acker => vec![eine(mass, Belag::Acker)],
+            Art::Weide => vec![eine(mass, Belag::Weide)],
+            Art::Burg => vec![eine([24.4; 2], Belag::Burghof)],
+            Art::Mauer | Art::Tor | Art::Eckturm => vec![],
+            _ => vec![eine(mass, Belag::Hof), eine([mass[0] + 3.2, mass[1] + 3.2], Belag::Saum), Flaeche { ort: b.tuer(), dreh: b.dreh, mass: [2.4, 2.6], art: Belag::Hof }],
+        }
+    };
+    let weg = |h: &regeln::herrschaft::Herrschaft| Flaeche { ort: h.platz.welt([0., 21.]), dreh: h.platz.dreh, mass: [3.4, 17.], art: Belag::Gasse };
+    welt.herrschaften.liste.iter().map(weg).chain(welt.fremde_bauten().flat_map(hof))
+}
 /// What lies on the ground: yards, fields, gardens, lanes.
 pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
     let mut f = vec![];
@@ -54,6 +71,7 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [l + 1.5, 9.], art: Belag::Grab });
         }
     }
+    f.extend(nachbarflaechen(welt));
     // Nothing blooms in the well.
     f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
     // Whoever tends the graves pulls out what grows and rolls away what lies on them.
@@ -230,7 +248,7 @@ impl Spiel {
                 Was::Jahr(_) => self.neues_jahr = true,
                 Was::Haendler(_) => t.ton.bei("rider", p, 0.38),
                 Was::Auftrag(_, 1) => t.ton.klick("seal", 0.35),
-                Was::Verkauf(..) | Was::Standgeld(_) => t.ton.bei("taler", p, 0.33),
+                Was::Verkauf(..) | Was::Standgeld(_) | Was::Abgabe(_) => t.ton.bei("taler", p, 0.33),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
                 Was::Bruch(_) => t.ton.bei("thud", p, 1.),
@@ -702,9 +720,11 @@ impl Spiel {
         }
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();
+        let griffe = rat::griffe(&self.welt);
         for m in &self.welt.leute {
             let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
             let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
+            let griff;
             let zeichen = if let Some(g) = &gewerk {
                 ("bau", g.as_str(), 46.)
             } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
@@ -724,6 +744,10 @@ impl Spiel {
             } else if self.welt.gehoerter_dieb(m) {
                 // The dogs know where he is, so does the lord. Pointed at he is plain to see.
                 ("knopf", "dieb", if gezeigt { 44. } else { 34. })
+            } else if let Some(h) = griffe.iter().find(|h| h.wer == m.id) {
+                // Quieter than a question: it will also do without an answer.
+                griff = rat::griffzeichen(&self.welt, h)[1].clone();
+                (griff.0, griff.1.as_str(), 32.)
             } else if self.wahl == Wahl::Mensch(m.id) || self.unter.is_some_and(|u| abstand([u.x, u.z], m.ort) < 1.6) {
                 // Under the mouse one sees what weighs on somebody.
                 let lernt = m.arbeit.and_then(|a| self.welt.bau(a)).and_then(|b| b.lehre).is_some_and(|l| l.0 == m.id && self.welt.tag() < l.1 + 2);

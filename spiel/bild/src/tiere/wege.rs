@@ -72,28 +72,46 @@ pub(super) fn schub(herde: &[Tier], leute: &[(Ort, f32, Wer, u32, bool)]) -> Vec
 }
 /// Which walls are near: a search for a way asks for thousands of spots, and the village has hundreds of houses.
 #[derive(Default)]
-pub(super) struct Mauern(Vec<Vec<usize>>);
+pub(super) struct Mauern {
+    /// Squares around the village and no further: the first of them, how many side by side, and the houses in each.
+    ab: [i32; 2],
+    reihe: i32,
+    felder: Vec<Vec<usize>>,
+}
 impl Mauern {
     const FELD: f32 = 8.;
-    const N: usize = regeln::land::N / Self::FELD as usize;
-    fn feld(x: f32) -> usize {
-        ((x / Self::FELD + Self::N as f32 / 2.).max(0.) as usize).min(Self::N - 1)
+    fn feld(p: Ort) -> [i32; 2] {
+        p.map(|v| (v / Self::FELD).floor() as i32)
     }
     pub(super) fn merke(&mut self, welt: &Welt) {
-        self.0.resize_with(Self::N * Self::N, Vec::new);
-        self.0.iter_mut().for_each(Vec::clear);
-        for (i, b) in welt.bauten.iter().enumerate().filter(|(_, b)| steht(b)) {
-            // Out to the corner, and as wide as the widest beast.
-            let r = b.mass()[0].hypot(b.mass()[1]) / 2. + 1.5;
-            for z in Self::feld(b.ort[1] - r)..=Self::feld(b.ort[1] + r) {
-                for x in Self::feld(b.ort[0] - r)..=Self::feld(b.ort[0] + r) {
-                    self.0[z * Self::N + x].push(i);
+        let haeuser: Vec<_> = (welt.bauten.iter().enumerate().filter(|(_, b)| steht(b)))
+            .map(|(i, b)| {
+                // Out to the corner, and as wide as the widest beast.
+                let r = b.mass()[0].hypot(b.mass()[1]) / 2. + 1.5;
+                (i, Self::feld(b.ort.map(|v| v - r)), Self::feld(b.ort.map(|v| v + r)))
+            })
+            .collect();
+        self.felder.iter_mut().for_each(Vec::clear);
+        let Some((_, mut ab, mut bis)) = haeuser.first().copied() else { return };
+        for (_, von, zu) in &haeuser {
+            for k in 0..2 {
+                (ab[k], bis[k]) = (ab[k].min(von[k]), bis[k].max(zu[k]));
+            }
+        }
+        (self.ab, self.reihe) = (ab, bis[0] - ab[0] + 1);
+        self.felder.resize_with((self.reihe * (bis[1] - ab[1] + 1)) as usize, Vec::new);
+        for (i, von, zu) in haeuser {
+            for z in von[1]..=zu[1] {
+                for x in von[0]..=zu[0] {
+                    self.felder[((z - ab[1]) * self.reihe + x - ab[0]) as usize].push(i);
                 }
             }
         }
     }
     fn um<'a>(&self, welt: &'a Welt, p: Ort) -> impl Iterator<Item = &'a regeln::Bau> {
-        self.0.get(Self::feld(p[1]) * Self::N + Self::feld(p[0])).into_iter().flatten().filter_map(|&i| welt.bauten.get(i))
+        let [x, z] = [0, 1].map(|k| Self::feld(p)[k] - self.ab[k]);
+        let drin = (0..self.reihe).contains(&x) && z >= 0;
+        self.felder.get(if drin { (z * self.reihe + x) as usize } else { usize::MAX }).into_iter().flatten().filter_map(|&i| welt.bauten.get(i))
     }
 }
 /// May a beast step from where it is to there? Out of a spot that is shut on the map of ways it may, but not into a wall.
@@ -139,10 +157,18 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
     if gerade(von, ziel, &frei) {
         return vec![ziel];
     }
-    let (Some(start), Some(ende)) = (regeln::Land::feld(von), regeln::Land::feld(ziel)) else { return vec![] };
+    // A sheet of the ground around the beast, further it never looks.
+    const N: i32 = 256;
+    let ab = von.map(|v| v.floor() - (N / 2) as f32);
+    let feld = |p: Ort| {
+        let [x, z] = [0, 1].map(|k| (p[k] - ab[k]).floor() as i32);
+        ((0..N).contains(&x) && (0..N).contains(&z)).then_some((z * N + x) as usize)
+    };
+    let mitte = |i: usize| [(i as i32 % N) as f32 + ab[0] + 0.5, (i as i32 / N) as f32 + ab[1] + 0.5];
+    let (Some(start), Some(ende)) = (feld(von), feld(ziel)) else { return vec![] };
     // Where each spot was reached from. Several beasts get hungry in the same picture, and a table with hashing took milliseconds each.
     const LEER: u32 = u32::MAX;
-    let mut her = vec![LEER; regeln::land::N * regeln::land::N];
+    let mut her = vec![LEER; (N * N) as usize];
     her[start] = start as u32;
     let mut zahl = 1;
     let mut offen = std::collections::VecDeque::from([start]);
@@ -151,7 +177,7 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
             let mut weg = vec![ziel];
             let mut j = her[i] as usize;
             while j != start {
-                weg.push(regeln::Land::ort(j));
+                weg.push(mitte(j));
                 j = her[j] as usize;
             }
             return weg;
@@ -159,9 +185,9 @@ pub(super) fn futterweg(von: Ort, ziel: Ort, frei: impl Fn(Ort) -> bool) -> Vec<
         if zahl > 4096 {
             break;
         }
-        let [x, z] = regeln::Land::ort(i);
+        let [x, z] = mitte(i);
         for p in [[x + 1., z], [x - 1., z], [x, z + 1.], [x, z - 1.]] {
-            let Some(j) = regeln::Land::feld(p) else { continue };
+            let Some(j) = feld(p) else { continue };
             if her[j] == LEER && frei(p) {
                 her[j] = i as u32;
                 zahl += 1;

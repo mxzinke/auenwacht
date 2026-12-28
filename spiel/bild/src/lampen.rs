@@ -2,6 +2,7 @@
 //! Godot asks at every point of the picture for lamps of every kind; ours look up one cell, and by day not even that.
 use godot::classes::{Image, ImageTexture, MeshInstance3D, OmniLight3D, RenderingServer, image, light_3d::Param};
 use godot::prelude::*;
+use landschaft::karte::Gegend;
 use std::cell::RefCell;
 
 /// As many as one point of the map can name.
@@ -74,24 +75,25 @@ struct Schein {
 }
 impl Schein {
     /// How bright it is in the middle of a cell. None: it does not get there.
-    fn in_zelle(&self, zellen: usize, x: usize, z: usize) -> Option<f32> {
-        let mitte = |k: usize| (k as f32 + 0.5 - zellen as f32 / 2.) * ZELLE;
-        let (dx, dz) = ((self.ort.x - mitte(x)).abs(), (self.ort.z - mitte(z)).abs());
+    fn in_zelle(&self, g: Gegend, x: usize, z: usize) -> Option<f32> {
+        let mitte = |k: usize, a: usize| (k as f32 + 0.5) * ZELLE + g.ecke[a];
+        let (dx, dz) = ((self.ort.x - mitte(x, 0)).abs(), (self.ort.z - mitte(z, 1)).abs());
         let rand = (dx - ZELLE / 2.).max(0.).hypot((dz - ZELLE / 2.).max(0.));
         (rand < self.weit).then(|| (self.farbe.x + self.farbe.y + self.farbe.z) * (1. - rand / self.weit) / dx.hypot(dz).max(1.).powf(self.fall))
     }
 }
-/// The map: for each cell the numbers of its lamps from 1 on, the brightest first. So many cells each way.
-fn karte(zellen: usize, alle: &[Schein]) -> Vec<u8> {
+/// The map: for each cell the numbers of its lamps from 1 on, the brightest first.
+fn karte(g: Gegend, alle: &[Schein]) -> Vec<u8> {
+    let zellen = g.n / ZELLE as usize;
     let mut faelle: Vec<(usize, f32, u8)> = vec![];
     for (nr, s) in alle.iter().enumerate() {
-        let von_bis = |o: f32| {
-            let k = |x: f32| ((x / ZELLE).floor() + zellen as f32 / 2.).clamp(0., zellen as f32 - 1.) as usize;
+        let von_bis = |o: f32, a: usize| {
+            let k = |x: f32| ((x - g.ecke[a]) / ZELLE).floor().clamp(0., zellen as f32 - 1.) as usize;
             k(o - s.weit)..=k(o + s.weit)
         };
-        for z in von_bis(s.ort.z) {
-            for x in von_bis(s.ort.x) {
-                if let Some(hell) = s.in_zelle(zellen, x, z) {
+        for z in von_bis(s.ort.z, 1) {
+            for x in von_bis(s.ort.x, 0) {
+                if let Some(hell) = s.in_zelle(g, x, z) {
                     faelle.push((z * zellen + x, hell, nr as u8 + 1));
                 }
             }
@@ -110,16 +112,17 @@ pub struct Lampen {
     karte: Gd<ImageTexture>,
     /// What lies on it. Most evenings it is the same picture after picture.
     gemalt: Vec<u8>,
-    zellen: usize,
+    gegend: Gegend,
     brennt: bool,
     zeit: f32,
 }
 impl Lampen {
     pub fn neu(land: &regeln::Land) -> Self {
-        let zellen = landschaft::karte::weite(land) / ZELLE as usize;
+        let gegend = Gegend::von(land);
+        let zellen = gegend.n / ZELLE as usize;
         let bild = |b: usize, h: usize, wie| ImageTexture::create_from_image(&Image::create_empty(b as i32, h as i32, false, wie).unwrap()).unwrap();
         let s =
-            Self { daten: bild(2, HOECHSTENS + 1, image::Format::RGBAF), karte: bild(zellen * 2, zellen, image::Format::RGBA8), gemalt: vec![], zellen, brennt: false, zeit: 0. };
+            Self { daten: bild(2, HOECHSTENS + 1, image::Format::RGBAF), karte: bild(zellen * 2, zellen, image::Format::RGBA8), gemalt: vec![], gegend, brennt: false, zeit: 0. };
         let mut rs = RenderingServer::singleton();
         rs.global_shader_parameter_set("lampen", &s.daten.to_variant());
         rs.global_shader_parameter_set("lampenkarte", &s.karte.to_variant());
@@ -163,9 +166,10 @@ impl Lampen {
         if let Some(b) = Image::create_from_data(2, HOECHSTENS as i32 + 1, false, image::Format::RGBAF, &bytes) {
             self.daten.update(&b);
         }
-        let neu = karte(self.zellen, &alle);
+        let neu = karte(self.gegend, &alle);
+        let zellen = self.gegend.n as i32 / ZELLE as i32;
         if neu != self.gemalt
-            && let Some(b) = Image::create_from_data(self.zellen as i32 * 2, self.zellen as i32, false, image::Format::RGBA8, &PackedByteArray::from(neu.as_slice()))
+            && let Some(b) = Image::create_from_data(zellen * 2, zellen, false, image::Format::RGBA8, &PackedByteArray::from(neu.as_slice()))
         {
             self.karte.update(&b);
             self.gemalt = neu;
@@ -213,7 +217,7 @@ mod proben {
         let mut alle: Vec<Schein> = (0..9).map(|k| s(1., 1., 1. + k as f32)).collect();
         alle.push(s(-100., 50., 1.));
         const ZELLEN: usize = 64;
-        let k = karte(ZELLEN, &alle);
+        let k = karte(Gegend::TAL, &alle);
         let zelle = |x: f32, z: f32| {
             let i = ((z / ZELLE).floor() as usize + 32) * ZELLEN + ((x / ZELLE).floor() + 32.) as usize;
             &k[i * JE_ZELLE..][..JE_ZELLE]

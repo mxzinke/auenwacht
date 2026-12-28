@@ -13,7 +13,7 @@ use std::{
     cell::RefCell,
     sync::{
         Mutex,
-        atomic::{AtomicU32, Ordering},
+        atomic::{AtomicI32, Ordering},
     },
 };
 
@@ -28,45 +28,80 @@ const SEITE: i32 = K + 2 * RAND;
 /// Pages side by side.
 const REIHE: usize = 16;
 
-/// Metres each way of this land.
-pub fn weite(land: &Land) -> usize {
-    land.hoehe.len().isqrt() - 1
-}
-static BREIT: AtomicU32 = AtomicU32::new(256);
+/// The land being shown: its size, and its corner in whole metres.
+static GEZEIGT: [AtomicI32; 3] = [AtomicI32::new(256), AtomicI32::new(-128), AtomicI32::new(-128)];
 /// A box around everything that can happen on the land being shown, for what is scattered all over it.
 pub fn ueberall() -> Aabb {
-    let r = BREIT.load(Ordering::Relaxed) as f32 / 2. + 14.;
-    Aabb::new(Vector3::new(-r, -142., -r), Vector3::new(2. * r, 284., 2. * r))
+    let [n, x, z] = GEZEIGT.each_ref().map(|k| k.load(Ordering::Relaxed) as f32);
+    Aabb::new(Vector3::new(x - 14., -142., z - 14.), Vector3::new(n + 28., 284., n + 28.))
 }
-/// The field under a place, on a land of any size.
-pub fn feld(n: usize, p: [f32; 2]) -> Option<usize> {
-    let [i, j] = p.map(|v| v + n as f32 / 2.);
-    (i >= 0. && j >= 0. && i < n as f32 && j < n as f32).then(|| j as usize * n + i as usize)
+/// How a land lies: its corner with the smallest numbers, and how many metres it goes on from there each way. Whoever draws or reads a map
+/// of all of it goes by this.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Gegend {
+    pub n: usize,
+    pub ecke: [f32; 2],
 }
-/// The middle of a field.
-pub fn mitte(n: usize, feld: usize) -> [f32; 2] {
-    [feld % n, feld / n].map(|k| k as f32 - n as f32 / 2. + 0.5)
+impl Gegend {
+    /// The valleys of older games, with the village in the middle.
+    pub const TAL: Self = Self { n: 256, ecke: [-128.; 2] };
+    pub fn von(land: &Land) -> Self {
+        Self { n: land.n(), ecke: land.raster.ecke() }
+    }
+    pub fn feld(&self, p: [f32; 2]) -> Option<usize> {
+        let [i, j] = [0, 1].map(|k| p[k] - self.ecke[k]);
+        let n = self.n as f32;
+        (i >= 0. && j >= 0. && i < n && j < n).then(|| j as usize * self.n + i as usize)
+    }
+    /// The middle of a field.
+    pub fn ort(&self, feld: usize) -> [f32; 2] {
+        [(feld % self.n) as f32 + self.ecke[0] + 0.5, (feld / self.n) as f32 + self.ecke[1] + 0.5]
+    }
+    /// Where on a map of it something lies, from 0 to 1 each way, and which place that is on the ground.
+    pub fn auf_der_karte(&self, p: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|k| (p[k] - self.ecke[k]) / self.n as f32)
+    }
+    pub fn im_land(&self, q: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|k| q[k] * self.n as f32 + self.ecke[k])
+    }
+    /// Metres from the corner, along both sides.
+    pub fn ab_ecke(&self, p: [f32; 2]) -> [f32; 2] {
+        [0, 1].map(|k| p[k] - self.ecke[k])
+    }
+    /// The same counted in the middles of fields: 0 is the middle of the first one.
+    pub fn in_feldern(&self, p: [f32; 2]) -> [f32; 2] {
+        self.ab_ecke(p).map(|v| v - 0.5)
+    }
+    /// Metres beyond the rim, below zero on the land.
+    pub fn jenseits(&self, p: [f32; 2]) -> f32 {
+        let n = self.n as f32;
+        self.ab_ecke(p).iter().map(|v| (-v).max(v - n)).fold(f32::MIN, f32::max)
+    }
+    /// Where a corner of the fields lies, of which there is one more each way.
+    pub fn eckpunkt(&self, x: usize, z: usize) -> [f32; 2] {
+        [x as f32 + self.ecke[0], z as f32 + self.ecke[1]]
+    }
+    /// The tile under a place.
+    pub fn kachel(&self, p: [f32; 2]) -> Option<usize> {
+        self.feld(p).map(|f| f / self.n / KACHEL * (self.n / KACHEL) + f % self.n / KACHEL)
+    }
+    /// The tiles that lie within `r` metres of a place, corners and all.
+    pub fn um(&self, p: [f32; 2], r: f32) -> impl Iterator<Item = usize> + use<> {
+        let b = self.n / KACHEL;
+        let [x, z] = self.ab_ecke(p);
+        let k = |v: f32| ((v / KACHEL as f32).max(0.) as usize).min(b - 1);
+        let [x0, x1, z0, z1] = [k(x - r), k(x + r), k(z - r), k(z + r)];
+        (z0..=z1).flat_map(move |z| (x0..=x1).map(move |x| z * b + x))
+    }
+    pub fn kachelmitte(&self, k: usize) -> [f32; 2] {
+        let b = self.n / KACHEL;
+        [0, 1].map(|i| ([k % b, k / b][i] as f32 + 0.5) * KACHEL as f32 + self.ecke[i])
+    }
 }
-/// The tile under a place.
-pub fn kachel(n: usize, p: [f32; 2]) -> Option<usize> {
-    feld(n, p).map(|f| f / n / KACHEL * (n / KACHEL) + f % n / KACHEL)
-}
-
 /// Some tiles of the land, row by row.
 pub type Kacheln = BTreeSet<usize>;
 pub fn alle(n: usize) -> Kacheln {
     (0..(n / KACHEL).pow(2)).collect()
-}
-/// The tiles that lie within `r` metres of a place, corners and all.
-pub fn um(n: usize, p: [f32; 2], r: f32) -> impl Iterator<Item = usize> {
-    let b = n / KACHEL;
-    let k = |v: f32| (((v + n as f32 / 2.) / KACHEL as f32).max(0.) as usize).min(b - 1);
-    let [x0, x1, z0, z1] = [k(p[0] - r), k(p[0] + r), k(p[1] - r), k(p[1] + r)];
-    (z0..=z1).flat_map(move |z| (x0..=x1).map(move |x| z * b + x))
-}
-pub fn kachelmitte(n: usize, k: usize) -> [f32; 2] {
-    let b = n / KACHEL;
-    [k % b, k / b].map(|v| (v as f32 + 0.5) * KACHEL as f32 - n as f32 / 2.)
 }
 /// Every field of a tile.
 pub fn felder(n: usize, k: usize, mut tu: impl FnMut(usize)) {
@@ -181,29 +216,39 @@ impl Drop for Karte {
         let baum = godot::classes::Engine::singleton().get_main_loop().and_then(|l| l.try_cast::<godot::classes::SceneTree>().ok());
         if let Some(mut wecker) = baum.map(|mut b| b.create_timer(0.5)) {
             // The clock lets go of it when it rings, or when the game ends before.
-            wecker.connect("timeout", &Callable::from_fn("rest", move |_| {
-                let _ = &rest;
-            }));
+            wecker.connect(
+                "timeout",
+                &Callable::from_fn("rest", move |_| {
+                    let _ = &rest;
+                }),
+            );
         }
     }
 }
 
-/// Four points a metre, but only in tiles where something was painted. Counted in points from the middle of the land.
+/// The tile a land begins with, counted from the origin.
+fn erste(g: Gegend) -> [i32; 2] {
+    debug_assert!(g.ecke.iter().all(|k| k.rem_euclid(KACHEL as f32) == 0.), "{:?}", g.ecke);
+    g.ecke.map(|k| k as i32 / KACHEL as i32)
+}
+/// Four points a metre, but only in tiles where something was painted. Counted in points from the origin, wherever the land has
+/// its corner: that lies on the edge of a tile.
 #[derive(Clone)]
 pub struct Raster<T> {
     leer: T,
-    halb: i32,
+    /// The first tile of the land each way, and how many there are.
+    von: [i32; 2],
+    breit: i32,
     kacheln: BTreeMap<(i32, i32), Vec<T>>,
 }
 impl<T: Copy + PartialEq> Raster<T> {
-    /// `n`: metres each way of the land.
-    pub fn neu(n: usize, leer: T) -> Self {
-        Self { leer, halb: (n * R / 2) as i32, kacheln: BTreeMap::new() }
+    pub fn neu(g: Gegend, leer: T) -> Self {
+        Self { leer, von: erste(g), breit: (g.n / KACHEL) as i32, kacheln: BTreeMap::new() }
     }
     /// Every point of this box in metres, with its place.
     pub fn kasten(&mut self, von: [f32; 2], bis: [f32; 2], mut tu: impl FnMut([f32; 2], &mut T)) {
-        let punkt = |v: f32| ((v * R as f32).floor() as i32).clamp(-self.halb, self.halb - 1);
-        let ([x0, z0], [x1, z1]) = (von.map(punkt), bis.map(punkt));
+        let punkt = |v: [f32; 2]| [0, 1].map(|k| ((v[k] * R as f32).floor() as i32).clamp(self.von[k] * K, (self.von[k] + self.breit) * K - 1));
+        let ([x0, z0], [x1, z1]) = (punkt(von), punkt(bis));
         for b in z0.div_euclid(K)..=z1.div_euclid(K) {
             for a in x0.div_euclid(K)..=x1.div_euclid(K) {
                 let k = self.kacheln.entry((a, b)).or_insert_with(|| vec![self.leer; (K * K) as usize]);
@@ -246,8 +291,8 @@ impl<T: Copy + PartialEq> Raster<T> {
                     0 => 0..K,
                     _ => K - RAND..K,
                 };
-                let drin = |t: i32| (-self.halb / K..self.halb / K).contains(&t);
-                if drin(a + u) && drin(b + v) && streif(v).any(|z| streif(u).any(|x| voll(x, z))) {
+                let drin = |t: i32, k: usize| (self.von[k]..self.von[k] + self.breit).contains(&t);
+                if drin(a + u, 0) && drin(b + v, 1) && streif(v).any(|z| streif(u).any(|x| voll(x, z))) {
                     da.insert((a + u, b + v));
                 }
             }
@@ -282,7 +327,7 @@ const FEINE: [(Fein, &str, usize); 4] = [(Fein::Grund, "grund", 4), (Fein::Stras
 /// Lays the fine maps side by side in pages: each tile that has something on any of them gets one, and all the others share the first, which is
 /// empty. The same page holds the same tile on all four. See seiten.gdshaderinc.
 pub struct Seiten {
-    n: usize,
+    gegend: Gegend,
     karten: [Karte; 4],
     /// Rows of pages there is room for.
     hoch: usize,
@@ -301,12 +346,12 @@ fn atlas(hoch: usize) -> [Karte; 4] {
     FEINE.map(|(_, _, je)| Karte::neu(if je == 1 { Format::R8 } else { Format::RGBA8 }, b, h, &vec![0; b * h * je]))
 }
 impl Seiten {
-    pub fn neu(n: usize) -> Self {
+    pub fn neu(gegend: Gegend) -> Self {
         // A valley has 64 tiles, and a village covers half of them.
         let hoch = 3;
-        let k = n / KACHEL;
+        let k = gegend.n / KACHEL;
         let s = Self {
-            n,
+            gegend,
             karten: atlas(hoch),
             hoch,
             tafel: Karte::neu(Format::RGBA8, k, k, &vec![0; k * k * 4]),
@@ -318,8 +363,9 @@ impl Seiten {
             gewachsen: false,
         };
         let mut rs = RenderingServer::singleton();
-        rs.global_shader_parameter_set("landweite", &(n as f32).to_variant());
-        BREIT.store(n as u32, Ordering::Relaxed);
+        rs.global_shader_parameter_set("landweite", &(gegend.n as f32).to_variant());
+        rs.global_shader_parameter_set("landecke", &Vector2::from_array(gegend.ecke).to_variant());
+        GEZEIGT.iter().zip([gegend.n as i32, gegend.ecke[0] as i32, gegend.ecke[1] as i32]).for_each(|(k, v)| k.store(v, Ordering::Relaxed));
         rs.global_shader_parameter_set("seitentafel", &s.tafel.bild());
         s.sag_mass();
         s
@@ -404,10 +450,10 @@ impl Seiten {
         }
         self.karten[nr].male([SEITE as usize; 2], neu);
         if tafel {
-            let k = self.n / KACHEL;
+            let (k, von) = (self.gegend.n / KACHEL, erste(self.gegend));
             let mut d = vec![0; k * k * 4];
             for (&(a, b), &s) in &self.wo {
-                let i = (b + k as i32 / 2) as usize * k + (a + k as i32 / 2) as usize;
+                let i = (b - von[1]) as usize * k + (a - von[0]) as usize;
                 (d[i * 4], d[i * 4 + 1]) = ((s % REIHE) as u8, (s / REIHE) as u8);
             }
             self.tafel.male([k, k], vec![([0, 0], d)]);
@@ -422,17 +468,25 @@ mod proben {
     fn felder_und_kacheln_auf_jeder_groesse() {
         for n in [256, 1024] {
             let h = n as f32 / 2.;
-            assert_eq!(feld(n, [-h, -h]), Some(0));
-            assert_eq!(feld(n, [h - 0.1, h - 0.1]), Some(n * n - 1));
-            assert_eq!(feld(n, [h, 0.]), None);
-            assert_eq!(mitte(n, n * n / 2 + n / 2), [0.5, 0.5]);
-            assert_eq!(kachel(n, [-h + 33., -h + 1.]), Some(1));
-            assert_eq!(kachel(n, [-h + 1., -h + 33.]), Some(n / KACHEL));
+            for ecke in [[-h, -h], [-64., -h - 32.]] {
+                let g = Gegend { n, ecke };
+                for f in [0, n - 1, n * n / 2 + 7, n * n - 1] {
+                    assert_eq!(g.feld(g.ort(f)), Some(f));
+                    assert_eq!(g.feld(g.im_land(g.auf_der_karte(g.ort(f)))), Some(f));
+                }
+                assert_eq!(g.feld([ecke[0] - 0.1, ecke[1]]), None);
+                assert_eq!(g.im_land([0.5, 0.5]), ecke.map(|v| v + h));
+                assert_eq!(g.kachel([ecke[0] + 33., ecke[1] + 1.]), Some(1));
+                assert_eq!(g.kachel([ecke[0] + 1., ecke[1] + 33.]), Some(n / KACHEL));
+                assert_eq!(g.kachel(g.kachelmitte(n / KACHEL + 3)), Some(n / KACHEL + 3));
+                assert_eq!(g.um(g.kachelmitte(0), 17.).collect::<Vec<_>>(), [0, 1, n / KACHEL, n / KACHEL + 1]);
+                assert_eq!((g.jenseits(ecke), g.jenseits([ecke[0] + 5., ecke[1] - 9.]), g.jenseits(g.im_land([0.5, 0.5]))), (0., 9., -h));
+            }
         }
     }
     #[test]
     fn was_ueber_den_rand_schaut_bekommt_der_nachbar_auch() {
-        let mut r = Raster::neu(256, [0u8]);
+        let mut r = Raster::neu(Gegend::TAL, [0u8]);
         r.kasten([10., 10.], [11., 11.], |_, p| *p = [9]);
         assert_eq!(r.beruehrt().into_iter().collect::<Vec<_>>(), [(0, 0)]);
         r.kasten([31.6, 10.], [31.7, 10.1], |_, p| *p = [7]);
@@ -444,7 +498,7 @@ mod proben {
     }
     #[test]
     fn ein_kasten_ueber_den_rand_des_landes_bleibt_darin() {
-        let mut r = Raster::neu(256, 0i32);
+        let mut r = Raster::neu(Gegend::TAL, 0i32);
         let mut n = 0;
         r.kasten([120., 120.], [150., 150.], |p, v| {
             assert!(p[0] < 128. && p[1] < 128.);
@@ -453,5 +507,16 @@ mod proben {
         });
         assert_eq!(n, 32 * 32);
         assert_eq!(r.hole(511, 511), 1);
+    }
+    #[test]
+    fn ein_land_neben_der_mitte_hat_auch_seinen_rand() {
+        let mut r = Raster::neu(Gegend { n: 1024, ecke: [-320., -704.] }, [0u8]);
+        r.kasten([-400., -10.], [-319.9, -9.9], |p, v| {
+            assert!(p[0] > -320.);
+            *v = [5];
+        });
+        assert_eq!(r.bei([-319.95, -9.95]), [5]);
+        r.kasten([703.8, 319.8], [900., 900.], |_, v| *v = [6]);
+        assert_eq!(r.beruehrt().into_iter().collect::<Vec<_>>(), [(-10, -1), (21, 9)]);
     }
 }

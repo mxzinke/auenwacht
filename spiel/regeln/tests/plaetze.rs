@@ -249,7 +249,7 @@ fn ein_block_fuer_zwei_und_frei_beim_abriss() {
     let mut w = Welt::neu(1);
     let id = w.stelle_hin(Art::Holzfaeller, [21., 21.], 0.3);
     w.zeit = 9. * 45.;
-    w.befehl(Befehl::Kerbe(Ware::Brennholz, Some(40))).unwrap();
+    (w.steuer.von_hand, w.kerben[Ware::Brennholz as usize]) = (true, Some(40));
     w.bau_mut(id).unwrap().lager[Ware::Stamm] = 3;
     w.buch.rein[Ware::Stamm as usize] += 3;
     w.leute.truncate(2);

@@ -27,7 +27,7 @@ fn es_friert_vom_ufer_her_und_taut_wieder() {
     }
     for saat in 0..3 {
         let w = Welt::neu(saat);
-        let see: Vec<_> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0. && !w.land.am_bach(*p, 0.5)).collect();
+        let see: Vec<_> = (0..w.land.felder()).map(|f| w.land.ort(f)).filter(|p| w.land.y(*p) < 0. && !w.land.am_bach(*p, 0.5)).collect();
         let offen = |d: f32| see.iter().filter(|p| d <= w.land.eisverzug(**p)).count() as f32 / see.len() as f32;
         println!("Tal {saat}: offen {:?}", [12.4, 12.9, 13.4, 14.4, 15.].map(|t| (offen(dick(t)) * 100.) as u32));
         assert!(offen(dick(12.4)) > 0.25 && offen(dick(13.4)) > offen(dick(14.4)), "Tal {saat}");

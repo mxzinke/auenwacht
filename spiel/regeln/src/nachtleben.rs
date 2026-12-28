@@ -111,7 +111,7 @@ impl Welt {
     /// Two things worth asking for that come on tomorrow's wagons: what breaks, and what is eaten.
     pub fn zettel(&self) -> Vec<(Ware, u16)> {
         let morgen = self.tag() + 1;
-        if !self.ist_markttag(morgen) {
+        if !self.haendlertag(morgen) {
             return vec![];
         }
         let gaeste = self.gaeste(morgen);
@@ -318,6 +318,7 @@ impl Welt {
             (Sache::Einkauf, _) => {
                 let was = self.zettel().get(k as usize).copied().filter(|_| k < 2);
                 if let Some((w, n)) = was {
+                    self.steuer.zusatz[w as usize] = n;
                     self.bestellt[w as usize] = n;
                 }
                 self.ausgang(v.was, v.name.clone(), was.map_or(-1, |x| x.0 as i32), v.ort);
@@ -522,7 +523,7 @@ impl Welt {
                 } else if self.zufall.zahl() < 0.4 {
                     let w = self.zufall.zwischen(0., 6.28);
                     let o = [mitte[0] + 2.4 * w.sin(), mitte[1] + 2.4 * w.cos()];
-                    p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
+                    p.push_back(Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)));
                 }
                 // Nine verses, and a sip between them.
                 p.push_back([tu(Haltung::Singen, 9.), tu(Haltung::Singen, 7.), tu(Haltung::Trinken, 4.), tu(Haltung::Tanzen, 6.)][self.zufall.unter(4)].clone());
@@ -569,7 +570,7 @@ impl Welt {
     /// On the eve of a market one smith does not put the hammer down when it gets dark, as long as there is iron on the pile.
     pub(crate) fn spaetschicht(&mut self, m: &mut Mensch, p: &mut VecDeque<Tun>) -> bool {
         let h = self.stunde();
-        if !(19.2..22.2).contains(&h) || !self.ist_markttag(self.tag() + 1) || self.alarm() {
+        if !(19.2..22.2).contains(&h) || !self.haendlertag(self.tag() + 1) || self.alarm() {
             return false;
         }
         let Some(b) = m
@@ -611,7 +612,7 @@ impl Welt {
         let w = m.id as f32 * 2.399;
         let ort = [o[0] + 3.3 * w.sin(), o[1] + 3.3 * w.cos()];
         if abstand(m.ort, ort) > 0.8 {
-            p.push_back(Tun::Geh(self.karte.nah(ort).map_or(ort, crate::Land::ort)));
+            p.push_back(Tun::Geh(self.karte.nah_ort(ort).unwrap_or(ort)));
         }
         p.push_back(Tun::Schau(o));
         let h = if singt { [Haltung::OhrenZu, Haltung::Tanzen, Haltung::Lachen] } else { [Haltung::Stehen, Haltung::Lachen, Haltung::Staunen] }[self.zufall.unter(3)];

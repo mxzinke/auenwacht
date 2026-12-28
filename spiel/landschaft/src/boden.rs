@@ -1,7 +1,7 @@
 use crate::{
     Belag, Flaeche,
     gelaende::Gelaende,
-    karte::{self, Fein, KACHEL, Kacheln, Karte, Raster, Seiten, weite},
+    karte::{self, Fein, Gegend, KACHEL, Kacheln, Karte, Raster, Seiten},
     netz::Netz,
     pfade::{self, Fenster, M, Teil},
     stoff,
@@ -16,16 +16,16 @@ use std::{collections::BTreeSet, sync::Arc, sync::mpsc, time::Instant};
 const SPRUNG: f32 = 0.03;
 
 pub struct Aenderung {
-    n: usize,
+    gegend: Gegend,
     felder: Vec<bool>,
     pub kacheln: Kacheln,
     /// And those among them too whose coarser meshes look that far.
     weit: Kacheln,
 }
 impl Aenderung {
-    fn neu(alt: &[f32], neu: &[f32]) -> Self {
-        let n = neu.len().isqrt() - 1;
-        let mut a = Self { n, felder: vec![false; n * n], kacheln: Kacheln::new(), weit: Kacheln::new() };
+    fn neu(gegend: Gegend, alt: &[f32], neu: &[f32]) -> Self {
+        let n = gegend.n;
+        let mut a = Self { gegend, felder: vec![false; n * n], kacheln: Kacheln::new(), weit: Kacheln::new() };
         for (z, (vor, nach)) in alt.chunks_exact(n + 1).zip(neu.chunks_exact(n + 1)).enumerate().filter(|(_, (vor, nach))| vor != nach) {
             for x in (0..=n).filter(|&x| vor[x] != nach[x]) {
                 for v in z.saturating_sub(1)..=z.min(n - 1) {
@@ -46,7 +46,7 @@ impl Aenderung {
         a
     }
     pub fn hier(&self, p: [f32; 2]) -> bool {
-        karte::feld(self.n, p).is_some_and(|i| self.felder[i])
+        self.gegend.feld(p).is_some_and(|i| self.felder[i])
     }
 }
 
@@ -68,6 +68,7 @@ impl Flur {
 
 pub struct Boden {
     n: usize,
+    gegend: Gegend,
     gestalt: u32,
     hoehe: Vec<f32>,
     gelaende: Gelaende,
@@ -91,7 +92,8 @@ pub struct Boden {
     daten: Vec<u8>,
     wege: Karte,
     garten: Karte,
-    wild: Vec<[f32; 2]>,
+    /// Flowers, tall grass and bare rock where nobody lives.
+    wild: Vec<[f32; 3]>,
     /// The next tiles of the map of the ways, drawn beside the game.
     zeichner: Option<mpsc::Receiver<Vec<Teil>>>,
     gezeichnet: Option<Instant>,
@@ -105,7 +107,7 @@ pub struct Boden {
     gemalt: (Vec<f32>, Vec<u8>),
     ufer: Flur,
     erze: Flur,
-    bauten: Vec<(u32, Art, [f32; 2], f32)>,
+    bauten: Vec<(u32, Art, [f32; 2], f32, bool)>,
     /// Places and tops of castle and church, see `hochbauten`.
     hoch: Option<Vec<([f32; 2], f32)>>,
     /// Those have changed.
@@ -128,10 +130,14 @@ pub struct Boden {
     legezeit: Option<Instant>,
     /// Fields under the stretches that are being laid.
     frisch: Vec<usize>,
+    /// The roads of a wide land, see strich.rs.
+    strassen_von_je: Vec<(usize, f32)>,
+    /// The faces of its countrysides. Only held here, the shaders look at them.
+    _striche: Option<crate::strich::Bilder>,
 }
 /// Spots of flat grass, full in the middle and gone at their reach.
-fn druck(n: usize, orte: &[[i16; 3]]) -> Raster<[u8; 1]> {
-    let mut d = Raster::neu(n, [0]);
+fn druck(g: Gegend, orte: &[[i16; 3]]) -> Raster<[u8; 1]> {
+    let mut d = Raster::neu(g, [0]);
     for o in orte {
         let [x, z, r] = o.map(|v| v as f32 / 8.);
         d.kasten([x - r, z - r], [x + r, z + r], |o, p| {
@@ -149,12 +155,13 @@ fn eiskarte(land: &Land) -> Vec<u8> {
 impl Boden {
     pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt) -> Self {
         let land = &welt.land;
-        let n = weite(land);
+        let gegend = Gegend::von(land);
+        let n = gegend.n;
         let mut daten = vec![0; n * n * 4];
         let leer = |m: usize| Karte::neu(Format::RGBA8, m, m, &vec![0; m * m * 4]);
         let (wege, garten, ufer) = (leer(n * M), leer(n), Flur::neu(n));
         crate::atem::atme();
-        let seiten = Seiten::neu(n);
+        let seiten = Seiten::neu(gegend);
         crate::atem::atme();
         let mut erde = stoff("boden", &["wiese", "erde", "kies", "pflaster", "pflasterlage", "feld", "gestein", "wellen", "streu"]);
         // Last of all that is solid: under houses, walls and people the chip then has nothing left to paint.
@@ -171,6 +178,8 @@ impl Boden {
             Talart::Moor => Vector4::new(1.08, 0.94, 0.86, 1.),
         };
         godot::classes::RenderingServer::singleton().global_shader_parameter_set("talton", &ton.to_variant());
+        crate::atem::atme();
+        let striche = crate::strich::Bilder::neu(land);
         crate::atem::atme();
         let mut see = stoff("wasser", &["wellen", "feld"]);
         // Before smoke, mist and splashes, which hang above it.
@@ -206,14 +215,14 @@ impl Boden {
         wehen.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         eltern.add_child(&wehen);
         crate::atem::atme();
-        let wilde = crate::atem::viele(&(0..n).collect::<Vec<_>>(), |j| (0..n).map(|i| wild(land, karte::mitte(n, j * n + i))).collect::<Vec<_>>()).concat();
+        let wilde = crate::atem::viele(&(0..n).collect::<Vec<_>>(), |j| (0..n).map(|i| wild(land, gegend.ort(j * n + i))).collect::<Vec<_>>()).concat();
         if hat_bach(land) {
             daten.iter_mut().skip(3).step_by(4).zip(&land.bach).for_each(|(d, b)| *d = *b);
         }
         for (d, _) in daten.as_chunks_mut::<4>().0.iter_mut().zip(&land.fels).filter(|(_, f)| **f) {
             d[3] = 255;
         }
-        let strassen = Strassen::neu(eltern, n);
+        let strassen = Strassen::neu(eltern, gegend);
         let erze = Flur::neu(n);
         let mut berg = stoff("berg", &["gestein", "wiese"]);
         berg.set_shader_parameter("fels", &((land.talart() == Talart::Steingrund) as u8 as f32).to_variant());
@@ -227,6 +236,7 @@ impl Boden {
         baeche(eltern, land);
         let mut s = Self {
             n,
+            gegend,
             bauten: vec![],
             hoch: None,
             hoch_neu: false,
@@ -238,7 +248,7 @@ impl Boden {
             wehenbau: None,
             erze,
             gestalt: land.gestalt,
-            hoehe: land.hoehe.clone(),
+            hoehe: land.hoehe.to_vec(),
             gelaende,
             erde: erde.clone(),
             schnitte,
@@ -270,6 +280,8 @@ impl Boden {
             grundriss: None,
             strassen,
             frisch: vec![],
+            strassen_von_je: crate::strich::strassen(land),
+            _striche: striche,
         };
         s.binde(&mut erde);
         crate::atem::atme();
@@ -284,20 +296,20 @@ impl Boden {
         }
         self.gestalt = land.gestalt;
         self.neu = true;
-        let a = Aenderung::neu(&self.hoehe, &land.hoehe);
+        let a = Aenderung::neu(self.gegend, &self.hoehe, &land.hoehe);
         self.hoehe.clone_from(&land.hoehe);
         let see = if self.gefroren { &self.eis } else { &self.see };
         for &nr in &a.weit {
             self.gelaende.baue(&self.daten, land, nr, see);
         }
         // Where the shore moves the ice may come later a good way off.
-        let (n, neu) = (self.n, eiskarte(land));
+        let (n, g, neu) = (self.n, self.gegend, eiskarte(land));
         let breit = n / KACHEL;
         let anders: Kacheln = neu.iter().zip(&self.verzoegert).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i / n / KACHEL * breit + i % n / KACHEL).collect();
         self.verzug.male_kacheln(n, 1, anders.iter().map(|&k| (k, karte::ausschnitt(&neu, n, 1, k))).collect());
         self.verzoegert = neu;
         for &k in &a.kacheln {
-            karte::felder(n, k, |i| self.ufer.daten[4 * i] = hoehenwert(land, n, i));
+            karte::felder(n, k, |i| self.ufer.daten[4 * i] = hoehenwert(land, g, i));
         }
         self.ufer.male(&a.kacheln);
         Some(a)
@@ -365,19 +377,19 @@ impl Boden {
         let mut dachlos = Kacheln::new();
         if !self.bauten.iter().copied().eq(haeuser(welt)) {
             let neu: Vec<_> = haeuser(welt).collect();
-            let schluessel = |b: &(u32, Art, [f32; 2], f32)| (b.0, b.1 as u32, b.2.map(f32::to_bits), b.3.to_bits());
+            let schluessel = |b: &(u32, Art, [f32; 2], f32, bool)| (b.0, b.1 as u32, b.2.map(f32::to_bits), b.3.to_bits(), b.4);
             let [vor, nach] = [&self.bauten, &neu].map(|l| l.iter().map(schluessel).collect::<BTreeSet<_>>());
             for b in self.bauten.iter().filter(|b| !nach.contains(&schluessel(b))).chain(neu.iter().filter(|b| !vor.contains(&schluessel(b)))) {
                 let [x, z] = b.1.plan().mass;
-                dachlos.extend(karte::um(self.n, b.2, x.hypot(z) / 2. + 16.));
+                dachlos.extend(self.gegend.um(b.2, x.hypot(z) / 2. + 16.));
             }
             self.bauten = neu;
             self.neu = true;
         }
         if std::mem::take(&mut self.hoch_neu) {
             let hohe = self.bauten.iter().filter(|b| b.1 == Art::Burg || b.1.burgteil() || b.1 == Art::Stadtkirche);
-            dachlos.extend(hohe.flat_map(|b| karte::um(self.n, b.2, b.1.plan().mass[0].hypot(b.1.plan().mass[1]) / 2. + 2.)));
-            dachlos.extend(self.hoch.iter().flatten().flat_map(|h| karte::um(self.n, h.0, 1.)));
+            dachlos.extend(hohe.flat_map(|b| self.gegend.um(b.2, b.1.plan().mass[0].hypot(b.1.plan().mass[1]) / 2. + 2.)));
+            dachlos.extend(self.hoch.iter().flatten().flat_map(|h| self.gegend.um(h.0, 1.)));
         }
         if self.neu {
             self.wehenbau = Some((0, Netz::default()));
@@ -390,8 +402,8 @@ impl Boden {
             let anfang = crate::profil::faden();
             let bereit = self.gezeigt < 2 || *i == self.bauten.len() && !crate::profil::genug();
             while *i < self.bauten.len() && (self.gezeigt < 2 || crate::profil::faden() - anfang < 1.) {
-                let (_, art, ort, dreh) = self.bauten[*i];
-                if matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
+                let (_, art, ort, dreh, fertig) = self.bauten[*i];
+                if fertig && matches!(art, Art::Mauer | Art::Acker | Art::Weide) {
                     wehe(n, land, art, ort, dreh);
                 }
                 *i += 1;
@@ -399,7 +411,7 @@ impl Boden {
             // Handing them over gets a picture of its own.
             if bereit {
                 let (_, n) = self.wehenbau.take().unwrap();
-                if self.bauten.iter().any(|b| matches!(b.1, Art::Mauer | Art::Acker | Art::Weide)) {
+                if self.bauten.iter().any(|b| b.4 && matches!(b.1, Art::Mauer | Art::Acker | Art::Weide)) {
                     self.wehen.set_mesh(&n.fertig(&self.pulver));
                 } else {
                     self.wehen.set_mesh(godot::obj::Gd::null_arg());
@@ -411,14 +423,14 @@ impl Boden {
             self.stand = land.stand;
             self.begangen = true;
         }
-        let beschirmt: Kacheln = gerodet.iter().flat_map(|&p| karte::um(self.n, p, 7.)).collect();
+        let beschirmt: Kacheln = gerodet.iter().flat_map(|&p| self.gegend.um(p, 7.)).collect();
         if !beschirmt.is_empty() {
             self.beschirme(land, &beschirmt);
         }
         self.faellig.extend(beschirmt.iter().chain(&dachlos));
         self.strassen.verschneit(schnee);
         self.strassen.zeige(welt, self.gezeichnet.is_none(), &mut self.seiten);
-        let neu = frisch(welt, self.n);
+        let neu = frisch(welt, self.gegend);
         if neu != self.frisch {
             self.frisch = neu;
             self.belegt = true;
@@ -430,7 +442,11 @@ impl Boden {
         }
         let vorrat = welt.adern.iter().map(|a| a.menge);
         if !self.vorrat.iter().copied().eq(vorrat.clone()) {
-            let anders: Kacheln = if self.vorrat.len() != welt.adern.len() { karte::alle(self.n) } else { welt.adern.iter().enumerate().filter(|(i, a)| self.vorrat.get(*i) != Some(&a.menge)).flat_map(|(_, a)| karte::um(self.n, a.ort, 10.)).collect() };
+            let anders: Kacheln = if self.vorrat.len() != welt.adern.len() {
+                karte::alle(self.n)
+            } else {
+                welt.adern.iter().enumerate().filter(|(i, a)| self.vorrat.get(*i) != Some(&a.menge)).flat_map(|(_, a)| self.gegend.um(a.ort, 10.)).collect()
+            };
             self.vorrat.clear();
             self.vorrat.extend(vorrat);
             self.schuerfe(welt, &anders);
@@ -440,22 +456,22 @@ impl Boden {
     }
     /// The heights and crowns reflected in the lake, and the roofs the rain ends on.
     fn spiegle(&mut self, welt: &Welt, kacheln: &Kacheln) {
-        let (n, land) = (self.n, &welt.land);
+        let (n, g, land) = (self.n, self.gegend, &welt.land);
         for &k in kacheln {
             karte::felder(n, k, |i| {
                 let p = &mut self.ufer.daten[4 * i..][..4];
-                p.copy_from_slice(&[hoehenwert(land, n, i), 0, self.daten[4 * i + 2], 0]);
+                p.copy_from_slice(&[hoehenwert(land, g, i), 0, self.daten[4 * i + 2], 0]);
             });
         }
         let hier = |i: usize| kacheln.contains(&(i / n / KACHEL * (n / KACHEL) + i % n / KACHEL));
-        for &(_, art, ort, dreh) in &self.bauten {
+        for &(_, art, ort, dreh, _) in self.bauten.iter().filter(|b| b.4) {
             let genau = self.hoch.is_some() && (art == Art::Burg || art.burgteil() || art == Art::Stadtkirche);
             if !matches!(art, Art::Acker | Art::Weide) && !genau {
-                dach(&mut self.ufer.daten, n, art, ort, dreh, hier);
+                dach(&mut self.ufer.daten, g, art, ort, dreh, hier);
             }
         }
         for &(o, y) in self.hoch.iter().flatten() {
-            if let Some(i) = karte::feld(n, o).filter(|i| hier(*i)) {
+            if let Some(i) = g.feld(o).filter(|i| hier(*i)) {
                 let p = &mut self.ufer.daten[4 * i..][..4];
                 // Two parts of the castle may share a metre.
                 p[1] = p[1].max(((y - land.y(o)) * 16.) as u8);
@@ -476,7 +492,7 @@ impl Boden {
                 Ware::Kohle => 3,
                 _ => continue,
             };
-            let [x, z] = a.ort.map(|v| v + n as f32 / 2. - 0.5);
+            let [x, z] = self.gegend.in_feldern(a.ort);
             let radius = 6. + 3. * (a.menge as f32 / 160.).min(1.);
             let kraft = (a.menge as f32 / 32.).min(1.).sqrt();
             for j in (z - radius) as usize..=((z + radius) as usize).min(n - 1) {
@@ -502,7 +518,7 @@ impl Boden {
         }
         for b in land.baeume.iter().filter(|b| b.gefaellt.is_none()) {
             let r = 3.2 + b.wuchs * 3.5;
-            let [x, z] = b.ort.map(|v| v + n as f32 / 2. - 0.5);
+            let [x, z] = self.gegend.in_feldern(b.ort);
             let [i0, i1, j0, j1] = [x - r, x + r, z - r, z + r].map(|v| (v as usize).min(n - 1));
             if !(j0 / KACHEL..=j1 / KACHEL).any(|v| (i0 / KACHEL..=i1 / KACHEL).any(|u| hier[v * breit + u])) {
                 continue;
@@ -571,37 +587,42 @@ impl Boden {
         let n = self.n;
         let mut belag = land.belag.clone();
         self.frisch.iter().for_each(|&f| belag[f] = belag[f].max(1));
+        let mut getreten = std::borrow::Cow::from(&land.pfad[..]);
+        if !self.strassen_von_je.is_empty() {
+            let g = getreten.to_mut();
+            self.strassen_von_je.iter().for_each(|&(f, k)| g[f] = g[f].max(k));
+        }
         let (pfad, lag) = &mut self.gemalt;
         let mut anders = Kacheln::new();
         for (i, k) in (0..n * n).step_by(KACHEL).map(|i| (i, i..i + KACHEL)) {
-            if lag[k.clone()] != belag[k.clone()] || pfad[k.clone()].iter().zip(&land.pfad[k]).fold(0f32, |m, (a, b)| m.max((a - b).abs())) > SPRUNG {
+            if lag[k.clone()] != belag[k.clone()] || pfad[k.clone()].iter().zip(&getreten[k]).fold(0f32, |m, (a, b)| m.max((a - b).abs())) > SPRUNG {
                 anders.insert(i / n / KACHEL * (n / KACHEL) + i % n / KACHEL);
             }
         }
         let mut sieht = Kacheln::new();
         for &k in &anders {
-            karte::felder(n, k, |i| (pfad[i], lag[i]) = (land.pfad[i], belag[i]));
+            karte::felder(n, k, |i| (pfad[i], lag[i]) = (getreten[i], belag[i]));
             // Whatever is trodden here bends the ways around it.
-            sieht.extend(karte::um(n, karte::kachelmitte(n, k), KACHEL as f32 / 2. + pfade::RAND as f32 - 1.));
+            sieht.extend(self.gegend.um(self.gegend.kachelmitte(k), KACHEL as f32 / 2. + pfade::RAND as f32 - 1.));
         }
         sieht
     }
     /// What the painters need for these tiles, in blocks of so many tiles a side.
     fn fenster(&self, kacheln: &Kacheln, block: usize) -> Vec<Fenster> {
-        let (n, breit) = (self.n, self.n / KACHEL);
+        let breit = self.n / KACHEL;
         let mut bloecke = std::collections::BTreeMap::<_, Vec<usize>>::new();
         for &k in kacheln {
             bloecke.entry((k / breit / block, k % breit / block)).or_default().push(k);
         }
         let haeuser: Vec<_> = self.bauten.iter().filter(|b| !matches!(b.1, Art::Mauer | Art::Weide | Art::Acker)).map(|b| (b.2, b.3, b.1.plan().mass)).collect();
-        bloecke.into_values().map(|k| Fenster::neu(n, k, &self.gemalt.0, &self.gemalt.1, &self.daten, &haeuser, &self.wild, &self.schatten)).collect()
+        bloecke.into_values().map(|k| Fenster::neu(self.gegend, k, &self.gemalt.0, &self.gemalt.1, &self.daten, &haeuser, &self.wild, &self.schatten)).collect()
     }
     /// What the meadow asks of the ground: under trees and in gullies grows something else, and what stands there darkens it.
     pub(crate) fn fuer_die_saat(&self) -> (Vec<u8>, Arc<Vec<u8>>) {
         (self.daten.clone(), self.schatten.clone())
     }
-    pub fn weite(&self) -> usize {
-        self.n
+    pub fn gegend(&self) -> Gegend {
+        self.gegend
     }
     /// The map of ways and woods as it is now.
     pub(crate) fn daten(&self) -> &[u8] {
@@ -614,8 +635,8 @@ impl Boden {
     /// Painting takes long: only before the first picture one waits for it.
     pub fn flaechen(&mut self, liste: &[Flaeche], stege: &[Flaeche]) {
         if self.gezeigt < 2 {
-            let daten = &self.daten;
-            let neu = crate::atem::viele(&[()], |_| grundriss(daten, liste, stege));
+            let (g, daten) = (self.gegend, &self.daten);
+            let neu = crate::atem::viele(&[()], |_| grundriss(g, daten, liste, stege));
             self.seiten.lege(Fein::Grund, &neu[0]);
         } else {
             self.grundriss = Some([liste.to_vec(), stege.to_vec()]);
@@ -657,7 +678,7 @@ impl Boden {
         neu.sort_unstable();
         neu.dedup();
         if neu != self.gelegt {
-            self.seiten.lege(Fein::Liegt, &druck(self.n, &neu));
+            self.seiten.lege(Fein::Liegt, &druck(self.gegend, &neu));
             self.gelegt = neu;
         }
     }
@@ -670,10 +691,10 @@ impl Boden {
             return;
         }
         let Some([liste, stege]) = self.grundriss.take() else { return };
-        let daten = self.daten.clone();
+        let (g, daten) = (self.gegend, self.daten.clone());
         let (hin, her) = mpsc::channel();
         self.grundmaler = Some(her);
-        std::thread::spawn(move || hin.send(grundriss(&daten, &liste, &stege)));
+        std::thread::spawn(move || hin.send(grundriss(g, &daten, &liste, &stege)));
     }
 }
 /// The bed of the lake as one sees it: a shelf of gravel that is broad here and narrow there, and only then the deep.
@@ -750,28 +771,31 @@ fn baeche(eltern: &mut Gd<Node3D>, land: &Land) {
     }
 }
 /// Contact shade, see `Boden::schatten`. A stone may be smaller than a point of the map: each takes the middle of its four quarters.
-pub(crate) fn abdunkeln(schatten: &mut Arc<Vec<u8>>, ort: Vector3, radius: f32, kraft: f32) {
+pub(crate) fn abdunkeln(g: Gegend, schatten: &mut Arc<Vec<u8>>, ort: Vector3, radius: f32, kraft: f32) {
     let schatten = Arc::make_mut(schatten);
-    let b = schatten.len().isqrt();
-    let [x, z] = [ort.x, ort.z].map(|v| v * M as f32 + b as f32 / 2. - 0.5);
+    let b = g.n * M;
+    let [x, z] = g.ab_ecke([ort.x, ort.z]).map(|v| v * M as f32 - 0.5);
     let r = radius * M as f32;
     for j in (z - r - 0.5).max(0.) as usize..=((z + r + 1.) as usize).min(b - 1) {
         for i in (x - r - 0.5).max(0.) as usize..=((x + r + 1.) as usize).min(b - 1) {
-            let t: f32 = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)].iter().map(|(u, v)| (1. - ((x - i as f32 - u).powi(2) + (z - j as f32 - v).powi(2)) / (r * r)).max(0.)).sum();
+            let t: f32 = [(-0.25, -0.25), (0.25, -0.25), (-0.25, 0.25), (0.25, 0.25)]
+                .iter()
+                .map(|(u, v)| (1. - ((x - i as f32 - u).powi(2) + (z - j as f32 - v).powi(2)) / (r * r)).max(0.))
+                .sum();
             let a = &mut schatten[j * b + i];
             *a = (*a).max((t / 4. * kraft * 255.) as u8);
         }
     }
 }
 /// How dark it is under the trees, 0 to 1.
-pub(crate) fn wald(daten: &[u8], p: [f32; 2]) -> f32 {
-    karte::feld((daten.len() / 4).isqrt(), p).map_or(0., |i| f32::from(daten[i * 4 + 2]) / 255.)
+pub(crate) fn wald(g: Gegend, daten: &[u8], p: [f32; 2]) -> f32 {
+    g.feld(p).map_or(0., |i| f32::from(daten[i * 4 + 2]) / 255.)
 }
-pub(crate) fn rinne(daten: &[u8], p: [f32; 2]) -> bool {
-    karte::feld((daten.len() / 4).isqrt(), p).is_some_and(|i| (90..190).contains(&daten[i * 4 + 3]))
+pub(crate) fn rinne(g: Gegend, daten: &[u8], p: [f32; 2]) -> bool {
+    g.feld(p).is_some_and(|i| (90..190).contains(&daten[i * 4 + 3]))
 }
-fn hoehenwert(land: &Land, n: usize, i: usize) -> u8 {
-    ((land.y(karte::mitte(n, i)) + 1.) * 32.) as u8
+fn hoehenwert(land: &Land, g: Gegend, i: usize) -> u8 {
+    ((land.y(g.ort(i)) + 1.) * 32.) as u8
 }
 /// Where the grass of a meadow is trodden away, in its own metres: middle and half its size. At the trough, in the gate and under
 /// the roof of the sheep. One more line is one more bare spot.
@@ -785,8 +809,8 @@ pub(crate) fn kahl(p: [f32; 2]) -> f32 {
     };
     WEIDE_KAHL.iter().map(weit).fold(9., f32::min)
 }
-fn grundriss(daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> Raster<[u8; 4]> {
-    let mut d = Raster::neu((daten.len() / 4).isqrt(), [0; 4]);
+fn grundriss(g: Gegend, daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> Raster<[u8; 4]> {
+    let mut d = Raster::neu(g, [0; 4]);
     for (nr, f) in liste.iter().chain(stege).enumerate() {
         let (s, c) = f.dreh.sin_cos();
         let [x, z] = f.ort;
@@ -814,7 +838,7 @@ fn grundriss(daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> Raster<[u8; 
                     dx.max(dz)
                 };
                 let decke = if f.art == Belag::Saum { ((0.45 - abstand) * 120.).min(166.) } else { (0.45 - abstand) * 340. } as u8;
-                if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| rinne(daten, [q[0] + d[0], q[1] + d[1]])) {
+                if decke <= p[0] || f.art == Belag::Gasse && [[1.3, 0.], [-1.3, 0.], [0., 1.3], [0., -1.3]].iter().any(|d| rinne(g, daten, [q[0] + d[0], q[1] + d[1]])) {
                     return;
                 }
                 let (beet, kies) = match f.art {
@@ -852,8 +876,8 @@ fn grundriss(daten: &[u8], liste: &[Flaeche], stege: &[Flaeche]) -> Raster<[u8; 
     d
 }
 
-/// Carpets of flowers and tall grass, 0 to 1 each, before anybody treads on them.
-pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 2] {
+/// Carpets of flowers, tall grass and rock that comes through it, 0 to 1 each, before anybody treads on them.
+pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 3] {
     let stufe = |a: f32, b: f32, x: f32| {
         let t = ((x - a) / (b - a)).clamp(0., 1.);
         t * t * (3. - 2. * t)
@@ -861,7 +885,12 @@ pub fn wild(land: &Land, p: [f32; 2]) -> [f32; 2] {
     let trocken = stufe(0.7, 1.2, land.y(p)) * if land.ist_fels(p) { 0. } else { 1. };
     let blume = 0.6 * rauschen(p[0] / 11., p[1] / 11., 9101) + 0.4 * rauschen(p[0] / 4.3, p[1] / 4.3, 9102);
     let hoch = 0.65 * rauschen(p[0] / 17., p[1] / 17., 9103) + 0.35 * rauschen(p[0] / 5., p[1] / 5., 9104);
-    [stufe(0.53, 0.70, blume) * trocken, stufe(0.44, 0.68, hoch) * trocken]
+    let [b, h] = [stufe(0.53, 0.70, blume) * trocken, stufe(0.44, 0.68, hoch) * trocken];
+    if Gegend::von(land) == Gegend::TAL {
+        return [b, h, 0.];
+    }
+    let [mehr, hoeher, fels] = crate::strich::wuchs(land, p);
+    [(b * mehr).min(1.), (h * hoeher).min(1.), fels * trocken]
 }
 
 /// How thick the wood stands out there.
@@ -869,15 +898,17 @@ pub fn wildnis(x: f32, z: f32) -> f32 {
     let w = 0.7 * rauschen(x / 29., z / 29., 4711) + 0.3 * rauschen(x / 9., z / 9., 4712);
     ((w - 0.22) * 3.4).clamp(0., 1.)
 }
-fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32)> + '_ {
-    welt.bauten.iter().filter(|b| b.fertig() && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen)).map(|b| (b.id, b.art, b.ort, b.dreh))
+/// From the first spade on: the meadow around a site is as trodden as around a house. The last word says whether it is finished.
+fn haeuser(welt: &Welt) -> impl Iterator<Item = (u32, Art, [f32; 2], f32, bool)> + '_ {
+    let zaehlt = |b: &&regeln::Bau| b.fortschritt > 0. && !matches!(b.art, Art::Weg | Art::Marktplatz | Art::Steinbruch | Art::Stollen);
+    welt.bauten.iter().chain(welt.fremde_bauten()).filter(zaehlt).map(|b| (b.id, b.art, b.ort, b.dreh, b.fertig()))
 }
 
 // Store the eaves and pitched roofs beside the terrain and crown heights.
-fn dach(spiegel: &mut [u8], n: usize, art: Art, ort: [f32; 2], dreh: f32, hier: impl Fn(usize) -> bool) {
+fn dach(spiegel: &mut [u8], g: Gegend, art: Art, ort: [f32; 2], dreh: f32, hier: impl Fn(usize) -> bool) {
     let (s, c) = dreh.sin_cos();
     let [b, t] = art.plan().mass.map(|v| v * 0.5);
-    let [x, z] = ort.map(|v| v + n as f32 / 2. - 0.5);
+    let (n, [x, z]) = (g.n, g.in_feldern(ort));
     let r = b.hypot(t);
     let h = match art {
         Art::Fischer => 1.7,
@@ -933,12 +964,13 @@ fn wehe(n: &mut Netz, land: &Land, art: Art, ort: [f32; 2], dreh: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const N: usize = 256;
+    const TAL: Gegend = Gegend::TAL;
+    const N: usize = TAL.n;
     fn bewegt(x: usize, z: usize) -> Aenderung {
         let vorher = vec![0.; (N + 1) * (N + 1)];
         let mut nachher = vorher.clone();
         nachher[z * (N + 1) + x] = 0.5;
-        Aenderung::neu(&vorher, &nachher)
+        Aenderung::neu(TAL, &vorher, &nachher)
     }
     #[test]
     fn die_kiesbank_bleibt_unter_wasser() {
@@ -968,7 +1000,7 @@ mod tests {
         for x in [-0.5, 0.5] {
             for z in [-0.5, 0.5] {
                 assert!(a.hier([x, z]));
-                assert!(a.kacheln.contains(&karte::kachel(N, [x, z]).unwrap()));
+                assert!(a.kacheln.contains(&TAL.kachel([x, z]).unwrap()));
             }
         }
         assert!(!a.hier([1.5, 0.5]));
@@ -987,12 +1019,12 @@ mod tests {
     fn giebel_dreht_mit_dem_haus() {
         let mut karte = vec![0; N * N * 4];
         let first = |d: &[u8], x: usize, z: usize| d[4 * (z * N + x) + 3];
-        dach(&mut karte, N, Art::Uferhaus, [0.5, 0.5], 0., |_| true);
+        dach(&mut karte, TAL, Art::Uferhaus, [0.5, 0.5], 0., |_| true);
         assert!(first(&karte, 128, 128) > first(&karte, 130, 128));
         assert_eq!(first(&karte, 128, 128), first(&karte, 128, 130));
         assert_eq!(first(&karte, 135, 128), 0);
         karte.fill(0);
-        dach(&mut karte, N, Art::Uferhaus, [0.5, 0.5], std::f32::consts::FRAC_PI_2, |_| true);
+        dach(&mut karte, TAL, Art::Uferhaus, [0.5, 0.5], std::f32::consts::FRAC_PI_2, |_| true);
         assert!(first(&karte, 128, 128) > first(&karte, 128, 130));
         assert_eq!(first(&karte, 128, 128), first(&karte, 130, 128));
         assert!(karte.chunks_exact(4).all(|p| p[0] == 0 && p[2] == 0 && p[1] <= p[3]));

@@ -8,12 +8,13 @@ fn blickrichtung(welt: &Welt, ort: Ort) -> f32 {
 /// Which way the nearest road lies and how far, up to fifteen metres.
 fn zur_strasse(welt: &Welt, ort: Ort) -> (f32, f32) {
     let mut gut = (0., f32::MAX);
+    let gegend = landschaft::karte::Gegend::von(&welt.land);
     for k in 0..24 {
         let w = k as f32 * std::f32::consts::TAU / 24.;
         for r in 0..6 {
             let r = 5. + r as f32 * 2.;
             let p = [ort[0] + r * w.sin(), ort[1] + r * w.cos()];
-            if regeln::Land::feld(p).is_some_and(|f| welt.land.pfad[f] > 0.35 || welt.land.belag[f] > 0) && r < gut.1 {
+            if gegend.feld(p).is_some_and(|f| welt.land.pfad[f] > 0.35 || welt.land.belag[f] > 0) && r < gut.1 {
                 gut = (w, r);
             }
         }

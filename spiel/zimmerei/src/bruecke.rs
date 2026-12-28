@@ -19,6 +19,10 @@ pub enum Uebergang {
 }
 /// So deep go posts and walls below the banks. The bed of a brook lies up to 1.3 m lower than the deck begins, a slope takes the rest.
 const TIEF: f32 = 2.1;
+/// A river is deeper than a brook, and only its bridges are that long.
+fn tiefe(lang: f32) -> f32 {
+    if lang > 12. { TIEF + 3. } else { TIEF }
+}
 /// Half a parapet, and how high it stands over the road.
 const BRUESTUNG: [f32; 2] = [0.13, 0.52];
 
@@ -84,7 +88,7 @@ fn findling(w: &mut Werk, m: V, r: f32, dreh: f32) {
 }
 
 fn steg(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
-    let b = breit / 2.;
+    let (b, tief) = (breit / 2., tiefe(lang));
     let n = if w.nah { 8 } else { 4 };
     let s = |i: usize| lang * i as f32 / n as f32;
     // Posts down into the bed, a rail to hold on to.
@@ -97,7 +101,7 @@ fn steg(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
         }
         for i in 0..=m {
             let (u, f) = (p(r * aussen, 0., pfosten(i)), 0.1 + 0.1 * i as f32 / m as f32);
-            w.pfahl(f, u - Y * TIEF, TIEF + 1., 0.14);
+            w.pfahl(f, u - Y * tief, tief + 1., 0.14);
             if w.nah {
                 w.kranz(0.62, Balken, HOLZ, u + Y, &[(0.095, 0.), (0.095, 0.025), (0.035, 0.08), (0., 0.08)], 6);
             }
@@ -139,15 +143,22 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
     let innen = breit / 2. - BRUESTUNG[0];
     let b = innen + 2. * BRUESTUNG[0];
     let n = if w.nah { 18 } else { 8 };
-    // Each opening is half an ellipse; a long bridge has two and a pier between them.
-    let boegen: &[f32] = if lang > 6.8 { &[0.32, 0.68] } else { &[0.5] };
-    let halb = lang * if boegen.len() > 1 { 0.145 } else { 0.31 };
+    let tief = tiefe(lang);
+    // Each opening is half an ellipse; a long bridge has two and a pier between them, one over a river three.
+    let boegen: &[f32] = if lang > 12. {
+        &[0.24, 0.5, 0.76]
+    } else if lang > 6.8 {
+        &[0.32, 0.68]
+    } else {
+        &[0.5]
+    };
+    let halb = lang * [0.31, 0.145, 0.102][boegen.len() - 1];
     let rand = |i: usize| lang * i as f32 / n as f32;
     let oben = p(0., 0., lang * boegen[0]).1.min(p(0., 0., lang * boegen[boegen.len() - 1]).1) - 0.34;
     // Where nothing opens the wall goes down into the ground.
     let unten = |s: f32| {
         let x = boegen.iter().map(|b| (s - lang * b) / halb).fold(9f32, |a, x| if x.abs() < a.abs() { x } else { a });
-        if x.abs() < 1. { oben * (1. - x * x).sqrt() - 0.02 } else { -TIEF }
+        if x.abs() < 1. { oben * (1. - x * x).sqrt() - 0.02 } else { -tief }
     };
     let ort = |x: f32, y: f32, s: f32| V(x, y, s - lang / 2.);
     // Even steps, with the ends of the arches among them.
@@ -184,7 +195,7 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
     }
     // The faces across: at both ends against the road, and under the arches where they stand on their piers.
     let quer = |w: &mut Werk, s: f32, oben: [V; 2], nach: f32, c: V| {
-        w.aussen(f(s), Bruchstein, c, [ort(-b, -TIEF, s), ort(b, -TIEF, s), oben[1], oben[0]], ort(0., 0., s - nach));
+        w.aussen(f(s), Bruchstein, c, [ort(-b, -tief, s), ort(b, -tief, s), oben[1], oben[0]], ort(0., 0., s - nach));
     };
     for (s, nach) in [(0., -1.), (lang, 1.)] {
         quer(w, s, [-b, b].map(|x| p(x, -0.04, s)), nach, SAND * 0.9);
@@ -223,9 +234,11 @@ fn bogen(w: &mut Werk, lang: f32, breit: f32, p: &impl Fn(f32, f32, f32) -> V) {
             keil(w, zeit, c, &ringe, r);
         }
     }
-    if boegen.len() > 1 {
+    // Between each two of them stands a pier.
+    for q in boegen.windows(2) {
+        let (mitte, breit) = (lang * ((q[0] + q[1]) / 2. - 0.5), lang * (q[1] - q[0]) - 2. * halb);
         for r in [-1., 1.] {
-            eisbrecher(w, r, b, lang * 0.07 * 0.5 + 0.12);
+            eisbrecher(w, r, b, breit / 2. + 0.12, mitte, tief);
         }
     }
     // Coping stones that lap over on both sides, and a stout pillar at each end of them.
@@ -320,17 +333,17 @@ fn pfeiler(w: &mut Werk, u: V) {
     }
     w.aussen(0.9, Erde, WERKSTEIN * 0.6, ringe[0], u + Y * 0.8);
 }
-/// Before the pier in the middle a wedge parts the current, with a sloping lid.
-fn eisbrecher(w: &mut Werk, r: f32, b: f32, halb: f32) {
+/// Before a pier a wedge parts the current, with a sloping lid.
+fn eisbrecher(w: &mut Werk, r: f32, b: f32, halb: f32, mitte: f32, tief: f32) {
     let (vor, y) = (0.62, 0.12);
-    let grund = |y: f32| [V(r * (b - 0.02), y, -halb), V(r * (b + vor), y, 0.), V(r * (b - 0.02), y, halb)];
-    let (tief, hoch) = (grund(-TIEF), grund(y));
-    let m = V(r * b, y, 0.);
+    let grund = |y: f32| [V(r * (b - 0.02), y, mitte - halb), V(r * (b + vor), y, mitte), V(r * (b - 0.02), y, mitte + halb)];
+    let (tief, hoch) = (grund(-tief), grund(y));
+    let m = V(r * b, y, mitte);
     for (i, j) in [(0, 1), (1, 2)] {
         w.aussen(0.14, Bruchstein, SAND * 0.9, [tief[i], tief[j], hoch[j], hoch[i]], m);
         // The lid is one stone, a hand wider than what it covers.
-        let rand = grund(y).map(|q| q + V(r * 0.05, 0., 0.05 * q.2.signum() * (q.2 != 0.) as u8 as f32));
-        let spitze = V(r * (b - 0.02), y + 0.5, 0.);
+        let rand = grund(y).map(|q| q + V(r * 0.05, 0., 0.05 * (q.2 - mitte).signum() * (q.2 != mitte) as u8 as f32));
+        let spitze = V(r * (b - 0.02), y + 0.5, mitte);
         let oben = rand.map(|q| q + Y * 0.09);
         w.aussen(0.2, Erde, WERKSTEIN * 0.9, [rand[i], rand[j], oben[j], oben[i]], m);
         w.aussen(0.2, Erde, WERKSTEIN, [oben[i], oben[j], spitze, spitze], m);

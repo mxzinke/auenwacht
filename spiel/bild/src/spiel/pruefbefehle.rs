@@ -76,7 +76,7 @@ impl Spiel {
     pub(crate) fn befehl(&mut self, l: &[String]) {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let rest = l[1..].join(" ");
-        if self.messbefehl(l) {
+        if self.messbefehl(l) || self.heerbefehl(l) {
             return;
         }
         if let ("blick", Some(t)) = (l[0].as_str(), &mut self.teile) {

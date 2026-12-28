@@ -5,7 +5,7 @@ use crate::kampf::{Bande, HIEB};
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::truppe::{BETT, Beutel, Vorsorge};
 use crate::welt::{Stelle, Was};
-use crate::{Bau, Land, Ort, Ware::*, Welt, abstand};
+use crate::{Bau, Ort, Ware::*, Welt, abstand};
 use std::collections::VecDeque;
 
 type Plan = VecDeque<Tun>;
@@ -95,7 +95,8 @@ impl Welt {
         let weg = (von[0] - mitte[0]).atan2(von[1] - mitte[1]) + std::f32::consts::PI;
         let hin = self.karte.von_hier(von);
         let haus: Vec<Ort> = self.bauten.iter().filter(|b| b.art != Weg).map(|b| b.ort).collect();
-        let da = |o: &Ort| Land::feld(*o).is_some_and(|f| hin[f]) && self.karte.frei(*o) && !self.drinnen(*o) && !self.land.nass(*o) && haus.iter().all(|&h| abstand(h, *o) > 26.);
+        let da =
+            |o: &Ort| self.land.feld(*o).is_some_and(|f| hin[f]) && self.karte.frei(*o) && !self.drinnen(*o) && !self.land.nass(*o) && haus.iter().all(|&h| abstand(h, *o) > 26.);
         (0..11 * 14)
             .map(|k| {
                 (weg + [0., 0.2, -0.2, 0.4, -0.4, 0.6, -0.6, 0.8, -0.8, 1., -1.][k / 14], weit + [0., 5., -5., 10., -10., 15., -15., 20., -20., 25., -25., 30., -30., -35.][k % 14])
@@ -117,7 +118,7 @@ impl Welt {
             let mut best: Option<(f32, Ort)> = None;
             for k in 0..37 * 37 {
                 let o = [(k % 37) as f32 * 6. - 108.5, (k / 37) as f32 * 6. - 108.5];
-                let eben = |p: Ort| Land::feld(p).is_some_and(|f| hin[f]) && self.land.y(p) > 0.4 && !self.land.nass(p);
+                let eben = |p: Ort| self.land.feld(p).is_some_and(|f| hin[f]) && self.land.y(p) > 0.4 && !self.land.nass(p);
                 if ![[0., 0.], [2.5, 0.], [-2.5, 0.], [0., 2.5], [0., -2.5]].iter().all(|d| eben([o[0] + d[0], o[1] + d[1]])) || self.land.steil(o) > 0.3 {
                     continue;
                 }
@@ -153,8 +154,8 @@ impl Welt {
     /// Out of the valley, the short way.
     fn talrand(&self, von: Ort) -> Ort {
         let hin = self.karte.von_hier(von);
-        let rand = |o: &Ort| o[0].abs().max(o[1].abs()) > 122.;
-        (0..crate::N * crate::N).filter(|&f| hin[f]).map(Land::ort).filter(rand).min_by(|a, b| abstand(*a, von).total_cmp(&abstand(*b, von))).unwrap_or(self.eingang())
+        let rand = |o: &Ort| self.land.raster.zum_rand(*o) < 6.;
+        (0..self.land.felder()).filter(|&f| hin[f]).map(|f| self.land.ort(f)).filter(rand).min_by(|a, b| abstand(*a, von).total_cmp(&abstand(*b, von))).unwrap_or(self.eingang())
     }
     pub(crate) fn im_zug(&self, m: &Mensch) -> bool {
         m.posten.is_some() && self.verfolgung()
@@ -587,7 +588,7 @@ impl Welt {
             let (id, start, rolle, rast) = (b.id, b.start, Rolle::Raeuber(b.id), b.rast);
             if rast {
                 // Where they sit all day the grass does not get up again.
-                let da = Land::feld(start).map_or(0., |f| self.land.pfad[f]);
+                let da = self.land.feld(start).map_or(0., |f| self.land.pfad[f]);
                 self.niedertreten(start, 2.6, (da + 0.004).min(0.42));
             }
             let b = &self.banden[k];
@@ -914,7 +915,7 @@ impl Welt {
         true
     }
     pub(crate) fn angezuendet(&mut self, m: &Mensch, id: u32) {
-        let Rolle::Raeuber(b) = m.rolle else { return };
+        let Rolle::Raeuber(b) = m.rolle else { return self.fremd_angezuendet(id) };
         let Some(b) = self.banden.iter_mut().find(|x| x.id == b && !x.gegenwehr) else { return };
         b.brand.push(id);
         if let Some(x) = self.bau_mut(id).filter(|x| x.fertig()) {

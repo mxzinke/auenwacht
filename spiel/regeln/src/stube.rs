@@ -58,7 +58,7 @@ impl Welt {
     }
     /// Idle hands from around: one at the loom, two on the bench.
     pub(crate) fn stubentag(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.arbeit.is_some() || m.traegt.is_some() || m.fuhre != Fuhre::Hand || self.markttag() || self.himmel().faellt(self.uhr()) {
+        if m.wer == Wer::Kind || m.arbeit.is_some() || m.traegt.is_some() || m.fuhre != Fuhre::Hand || self.fremder_markt() || self.himmel().faellt(self.uhr()) {
             return false;
         }
         let Some(von) = self.bau(self.heim(m.haushalt)).map(|b| b.ort) else { return false };

@@ -185,7 +185,6 @@ impl Gruendung {
 mod tests {
     use super::*;
     use crate::gruendung::{AM_FEUER, Aufbruch};
-    use crate::land::Land;
 
     /// At the start and with five families and a full store: nothing stands in anything else, and everybody gets everywhere.
     #[test]
@@ -219,7 +218,7 @@ mod tests {
                 }
                 let tor = w.bauten[0].tuer();
                 let mut hin = |was: String, o: Ort, weit: f32| {
-                    let da = w.karte.nah(o).map(Land::ort).filter(|f| abstand(*f, o) < weit);
+                    let da = w.karte.nah_ort(o).filter(|f| abstand(*f, o) < weit);
                     if da.and_then(|_| w.karte.suche(tor, o)).is_none() {
                         fehler.push(format!("{saat}/{voll}: kein Weg zu {was} {o:.1?}"));
                     }
