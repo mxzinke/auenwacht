@@ -148,6 +148,16 @@ impl Tiere {
         // After dark hens and pigs are in already, whoever loads a village at midnight finds none about.
         let zu_haus = schluepft(s) && (self.da || zieht_sich_zurueck(s, Wetter::von(welt)));
         let mut p = if zu_haus { nachtlager(welt, b, s, n) } else { p };
+        // When the litter comes out together, leave a piglet's breadth between them at the foot of the steps.
+        if zu_haus && s == Sorte::Schwein && n >= FERKEL {
+            let [x, z] = b.lokal(b.tuer());
+            let seite = (n - FERKEL) as f32 - 1.;
+            p = [0.72, 1.15, 1.6]
+                .into_iter()
+                .map(|vor| b.welt([x + seite * 0.78, z + vor]))
+                .find(|&q| !welt.land.nass(q) && !mit_vieh(welt).any(|h| h.id != b.id && h.drin(q, 0.3)))
+                .unwrap_or(p);
+        }
         let mut anreise = vec![];
         if self.da && !zu_haus {
             // While the game runs a dog comes out at the door, and the herd from the farm it was bought at. Else it waits until nobody looks.
