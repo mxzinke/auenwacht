@@ -141,9 +141,9 @@ fn steuerfreiheit_nur_beim_ersten_zuzug() {
     let h = w.haushalte.last().unwrap().clone();
     assert!(w.erlasse.steuerfrei(&h, w.tag()));
     assert!(!w.erlasse.steuerfrei(&w.haushalte[0], w.tag()));
-    let mut rueckkehr = h.clone();
-    rueckkehr.id += 1000;
-    assert!(!w.erlasse.steuerfrei(&rueckkehr, w.tag()));
+    let mut gleichnamig = h.clone();
+    gleichnamig.name = w.haushalte[0].name.clone();
+    assert!(w.erlasse.steuerfrei(&gleichnamig, w.tag()));
     bis(&mut w, 23.1);
     assert!(grund(&w, Grund::Erlass) < 0.);
     assert_eq!(w.haushalt(h.id).unwrap().verdient, 0);

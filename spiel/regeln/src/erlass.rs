@@ -38,8 +38,10 @@ pub struct Erlasse {
     ab: [Option<f64>; 6],
     wechsel: Vec<f64>,
     haerte: f32,
-    // Keep the first arrival even after departure. Only its original household id qualifies.
+    // Earlier saves keyed the promise by surname, but kept the household id in its value.
+    #[serde(skip_serializing)]
     ankunft: BTreeMap<String, (u32, u32)>,
+    frei_bis: BTreeMap<u32, u32>,
     bier: Option<u32>,
     frueh_zu: Option<u32>,
     neid: Option<u32>,
@@ -60,7 +62,7 @@ impl Erlasse {
         self.ab[e as usize].is_some_and(|ab| jetzt >= ab)
     }
     pub fn steuerfrei(&self, h: &crate::Haushalt, tag: u32) -> bool {
-        self.ankunft.get(&h.name).is_some_and(|&(id, bis)| h.id == id && tag < bis)
+        self.frei_bis.get(&h.id).is_some_and(|&bis| tag < bis)
     }
     pub(crate) fn laune(&self, h: &crate::Haushalt, tag: u32, zeit: f64) -> f32 {
         let mut n = 0.;
@@ -154,17 +156,26 @@ impl Welt {
         }
     }
     pub(crate) fn bisherige_familien(&mut self) {
+        for (id, bis) in std::mem::take(&mut self.erlasse.ankunft).into_values() {
+            let noch_da = self.haushalt(id).is_some();
+            self.erlasse.frei_bis.entry(id).or_insert(if noch_da { bis } else { 0 });
+        }
         for h in &self.haushalte {
-            self.erlasse.ankunft.entry(h.name.clone()).or_insert((h.id, 0));
+            self.erlasse.frei_bis.entry(h.id).or_default();
         }
     }
     pub(crate) fn neu_am_tor(&mut self, id: u32) {
         let bis = if self.erlass_gilt(Steuerfrei) { self.tag() + 4 } else { 0 };
-        let name = self.haushalt(id).unwrap().name.clone();
-        if bis > 0 {
-            self.erlasse.neid = Some(self.tag());
+        if let std::collections::btree_map::Entry::Vacant(e) = self.erlasse.frei_bis.entry(id) {
+            e.insert(bis);
+            if bis > 0 {
+                self.erlasse.neid = Some(self.tag());
+            }
         }
-        self.erlasse.ankunft.entry(name).or_insert((id, bis));
+    }
+    pub(crate) fn steuerfreiheit_beenden(&mut self, id: u32) {
+        // Keep the id after departure so coming back never starts another term.
+        self.erlasse.frei_bis.insert(id, 0);
     }
     pub fn zuzug_extra(&self) -> usize {
         self.erlass_gilt(OffenesTor) as usize + self.erlass_gilt(Steuerfrei) as usize
@@ -332,4 +343,42 @@ impl Welt {
 }
 fn tu(h: H, d: f32) -> Tun {
     Tun::Tu(h, d, Wirkung::Nichts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn alte_zusage_uebernimmt_die_kennung() {
+        let w = Welt::neu(3);
+        let id = w.haushalte[0].id;
+        let mut stand: serde_json::Value = serde_json::from_str(&w.speichern()).unwrap();
+        stand["erlasse"].as_object_mut().unwrap().remove("frei_bis");
+        stand["erlasse"]["ankunft"] = serde_json::json!({"Früherer Name": [id, 3]});
+        let w = Welt::laden(&stand.to_string()).unwrap();
+        assert!(w.erlasse.steuerfrei(&w.haushalte[0], 2));
+        assert!(!w.erlasse.steuerfrei(&w.haushalte[0], 3));
+    }
+
+    #[test]
+    fn gleicher_name_neue_familie_und_echte_rueckkehr() {
+        let mut w = Welt::neu(3);
+        w.verkuende(Steuerfrei).unwrap();
+        w.zeit += 60.;
+        w.familie_kommt(4);
+        let mut fort = w.haushalte.last().unwrap().clone();
+        assert!(w.erlasse.steuerfrei(&fort, w.tag()));
+        w.leute.retain(|m| m.haushalt != fort.id);
+        w.weggezogen(fort.id);
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        w.familie_kommt(4);
+        let tag = w.tag();
+        let neu = w.haushalte.last_mut().unwrap();
+        neu.name.clone_from(&fort.name);
+        assert!(w.erlasse.steuerfrei(neu, tag));
+        fort.name.push_str(" II");
+        w.haushalte.push(fort.clone());
+        w.neu_am_tor(fort.id);
+        assert!(!w.erlasse.steuerfrei(&fort, w.tag()));
+    }
 }

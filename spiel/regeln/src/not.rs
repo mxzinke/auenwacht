@@ -1132,6 +1132,7 @@ impl Welt {
         }
         let Some(i) = self.haushalte.iter().position(|x| x.id == h) else { return };
         let h = self.haushalte.remove(i);
+        self.steuerfreiheit_beenden(h.id);
         self.fremdes_geld(-h.beutel);
         if h.koffer {
             if h.hunger.max(h.kalt) >= 1. {
