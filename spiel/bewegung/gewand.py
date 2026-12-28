@@ -161,7 +161,9 @@ def mantel(art, was, stufe, punkte, hals):
     g = np.zeros((len(q), 40))
     weit, unten_ = np.abs(q[:, 0]) / k, glatt((hoch(1.40) - q[:, 1]) / (.30 * k))
     # In front of the chest and behind the shoulder blades it stays with the body, whatever the arm below does.
-    arm = .9 * glatt((weit - .10 - .12 * np.maximum(unten_, .7 * (was == "kragen")) * np.tile(glatt(np.abs(c) / .6), r)) / .17)
+    # Beside a woman's breast it must not follow an arm that goes back, or the dress looks through.
+    brust = .05 * (frau and was == "umhang") * (q[:, 2] > zc) * np.exp(-((q[:, 1] - 1.17) / .12) ** 2)
+    arm = .9 * glatt((weit - .10 - brust - .12 * np.maximum(unten_, .7 * (was == "kragen")) * np.tile(glatt(np.abs(c) / .6), r)) / .17)
     links = q[:, 0] > 0
     schluessel = .35 * glatt((weit - .03) / .1) * (1 - unten_) * (1 - arm)
     rest = 1 - arm - schluessel
