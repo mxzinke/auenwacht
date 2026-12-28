@@ -354,9 +354,6 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
     if let Some(r) = mauer(welt).or_else(|| hauptstrasse(welt, false)).filter(|r| !satt(r)) {
         return Some(r);
     }
-    if let Some(r) = super::handgriff::handgriff(welt, false).filter(|r| !satt(r)) {
-        return Some(r);
-    }
     if let Some(t) = texte::baustelle(welt, None) {
         let b = welt.bauten.iter().find(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none());
         let was = b.map_or(("knopf", "bauen".into()), |b| hausbild(b.art));
@@ -446,6 +443,9 @@ fn zu_tun(welt: &Welt) -> Option<Rat> {
         if !satt(&r) {
             return Some(r);
         }
+    }
+    if let Some(r) = super::handgriff::handgriff(welt, false).filter(|r| !satt(r)) {
+        return Some(r);
     }
     if let Some(b) = welt.bitten.iter().find(|b| b.stand == Stand::Offen) {
         let r = Rat {
