@@ -106,7 +106,11 @@ class Kind:
             if bedeckt:
                 # Ears and temples lie behind the rim. What the hair only half hides there would flicker through.
                 x, y, z = abs(stoff["POSITION"]).T
-                index = weg(index, (teil == HAUT) & (z < 0.06) & ((x > 0.08) | (y > 1.1) | (z < 0.03) & (x > 0.055)))
+                hinten = (teil == HAUT) & (z < 0.06) & ((x > 0.08) | (y > 1.1) | (z < 0.03) & (x > 0.055))
+                tri = index.reshape(-1, 3)
+                index = tri[~hinten[tri].any(1)].ravel()
+                if not stufe:
+                    einziehen(stoff["POSITION"], teil, *umriss(self, 32, 12), 0.88, 0.014)
             if haar["zoepfe"]:
                 dazu += zoepfe(self, stufe, tracht["haar"], bedeckt)
         if tracht["nur"] == "umhang":
@@ -124,10 +128,21 @@ def flaechig(p, tri):
 
 def kappe(kind, stufe, stoff, teil, ton):
     """The hair seen from afar: one closed cap in the outline of the near one. The coarse skull is pushed in below it."""
+    e, r = [(14, 6), (12, 3)][stufe - 1]
+    q, tief = umriss(kind, e, r, stufe == 2)
+    n, tri = gitter(q, True)
+    einziehen(stoff["POSITION"], teil, q, tief, 0.86)
+    rund = np.repeat(np.linspace(0, 1, r), e)
+    uv = kachel(9, 40 + np.tile(np.arange(e), r) * 430 / e, 60 + rund * 260)
+    mitte = np.array([0, tief.min(), q[0, :, 2].mean()])
+    return stueck(q.reshape(-1, 3), n, tri, uv, ton * (0.92 + 0.14 * rund[:, None]), [KOPF, 0, 0, 0], [1, 0, 0, 0], mitte)
+
+
+def umriss(kind, e, r, fern=False):
+    """Rings round the hair from the crown down to where it ends, and how far down that is in each direction."""
     s = kind.schopf
     # A flap of it lies inside the face.
-    s = s[(np.hypot(s[:, 0], s[:, 2] - 0.034) > 0.055) | (s[:, 1] > s[:, 1].max() - 0.05)]
-    e, r = [(14, 6), (12, 3)][stufe - 1]
+    s = s[(np.hypot(s[:, 0], s[:, 2] - 0.034) > np.where(s[:, 2] > 0.05, 0.088, 0.055)) | (s[:, 1] > s[:, 1].max() - 0.05)]
     mz, oben = (s[:, 2].min() + s[:, 2].max()) / 2, s[:, 1].max()
     winkel = np.arctan2(s[:, 0], s[:, 2] - mz)
     radius = np.hypot(s[:, 0], s[:, 2] - mz)
@@ -137,7 +152,7 @@ def kappe(kind, stufe, stoff, teil, ton):
 
     w = np.arange(e) * 2 * np.pi / e
     tief = np.array([np.percentile(s[da(a, 0.5 * np.pi / e), 1], 6) for a in w])
-    if stufe == 2:
+    if fern:
         # Few corners cut across: the brow stays free.
         tief = np.maximum(tief, 1.165 - 0.05 * np.clip(abs((w + np.pi) % (2 * np.pi) - np.pi) - 0.5, 0, 2))
     t = np.linspace(0, 1, r) ** 1.7
@@ -147,23 +162,24 @@ def kappe(kind, stufe, stoff, teil, ton):
             y = oben - 0.004 - (oben - 0.004 - tief[k]) * t[i]
             weit = radius[da(a, 0.7 * np.pi / e) & (abs(s[:, 1] - y) < 0.016)].max(initial=0.03) if i else 0.02
             q[i, k] = np.sin(a) * weit, y, mz + np.cos(a) * weit
-    n, tri = gitter(q, True)
-    # Skull above the line of the hair.
-    p = stoff["POSITION"]
-    skalp = np.flatnonzero((teil == HAUT) & (p[:, 1] > tief.min()))
+    return q, tief
+
+
+def einziehen(p, teil, q, tief, wie, frei=0.0):
+    """Pushes the skull in below the hair: `wie` of its width, from `frei` above the line where the hair ends."""
+    e = q.shape[1]
+    mz, oben = q[0, :, 2].mean(), q[0, 0, 1]
+    skalp = np.flatnonzero((teil == HAUT) & (p[:, 1] > tief.min() + frei))
     a = np.arctan2(p[skalp, 0], p[skalp, 2] - mz) % (2 * np.pi)
-    linie = np.interp(a, np.append(w, 2 * np.pi), np.append(tief, tief[0]))
-    hoch = p[skalp, 1] > linie
+    hoch = p[skalp, 1] > np.interp(a, np.arange(e + 1) * 2 * np.pi / e, np.append(tief, tief[0])) + frei
     skalp, a = skalp[hoch], a[hoch]
-    y = np.minimum(p[skalp, 1], oben - 0.03)
+    if not len(skalp):
+        return
+    y = np.minimum(p[skalp, 1], oben - 0.026)
     k = np.rint(a / (2 * np.pi / e)).astype(int) % e
-    hell = np.array([np.interp(-b, -q[:, c, 1], np.hypot(q[:, c, 0], q[:, c, 2] - mz)) for b, c in zip(y, k)]) * 0.86
-    ist = np.maximum(np.hypot(p[skalp, 0], p[skalp, 2] - mz), 1e-6)
-    f = np.minimum(1, hell / ist) if len(skalp) else ist
+    hell = np.array([np.interp(-b, -q[:, c, 1], np.hypot(q[:, c, 0], q[:, c, 2] - mz)) for b, c in zip(y, k)]) * wie
+    f = np.minimum(1, hell / np.maximum(np.hypot(p[skalp, 0], p[skalp, 2] - mz), 1e-6))
     p[skalp] = np.column_stack([p[skalp, 0] * f, y, mz + (p[skalp, 2] - mz) * f])
-    rund = np.repeat(np.linspace(0, 1, r), e)
-    uv = kachel(9, 40 + np.tile(np.arange(e), r) * 430 / e, 60 + rund * 260)
-    return stueck(q.reshape(-1, 3), n, tri, uv, ton * (0.92 + 0.14 * rund[:, None]), [KOPF, 0, 0, 0], [1, 0, 0, 0], np.array([0, tief.min(), mz]))
 
 
 def schneiden(index, s, wert, felder):

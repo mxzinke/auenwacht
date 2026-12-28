@@ -24,8 +24,8 @@ Danach `kopf` und `winter` ansehen. `leute.glb` gehört nicht in den Commit.
 ```
 kopf    | hand   | uhr 1 11 1; trocken; warte 12; tu 127 Stehen 900 -70.8 -4 20; tu 21 Stehen 900 -69.2 -4 20; warte 30; nah 127 1.6 20 .05
 gugel   | hand   | uhr 1 11 1; trocken; warte 12; tu 21 Stehen 900 -69.2 -4 20; warte 30; nah 21 3 150 .1
-spiel   | hand   | uhr 1 11 1; trocken; warte 60; nah kind 9 25 .4
-regen   | hand   | regen; warte 60; nah kind 9 25 .4
+spiel   | hand   | uhr 1 11 1; trocken; lauf 20; nah kind 9 25 .4
+regen   | hand   | regen; lauf 45; sicht -31 40 200 24 .5
 winter  | hand   | uhr 3 11 2; schneefall; warte 30; nah kind 3 20 .2
 eis     | winter | uhr 3 9.5 3; trocken; lauf 59.1; nah 699 3.2 -60 .12
 abend   | hand   | uhr 1 19.4 1; trocken; warte 60; sicht 6 6 200 40 .5
@@ -55,5 +55,5 @@ Gemeinsames, das auch andere trifft: `schlittern` tragen auch die Großen (vorhe
 - Alte Spielstände behalten ihre Zuordnung: Dort heißt ein Kind mit Jungenkopf noch Katharina, bis es groß ist.
 - Einen Schneemann bauen Kinder nur in der Geschichte 24 (`klein.rs`), er steht dann schon da. Von selbst baut keines einen.
 - Springt die Kamera sehr nah heran, sieht man an Büscheln im Haar einzelne dunkle Unterseiten.
-- Erwachsene haben aus der Ferne (`_2`) noch die spitze helle Stirn, die Kinder nicht mehr. `kappe()` ließe sich übernehmen, gehört zu Körper und Gesichter.
-- Die Bildrate ist nicht mit `passe` gemessen.
+- Männer haben aus der Ferne (`_2`) noch die spitze helle Stirn, die Kinder nicht mehr. `kappe()` ließe sich übernehmen, gehört zu Körper und Gesichter.
+- Die Bildrate ist nicht mit `passe` gemessen. Ein Kopf hat nah rund 1700 Dreiecke mehr als vorher (4500 statt 2700), auf 15 bis 46 m 250 bis 550 mehr, der Leib gleich viele.
