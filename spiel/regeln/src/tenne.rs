@@ -159,7 +159,7 @@ impl Welt {
                 return true;
             }
         }
-        if !crate::wetter::faellt(self.uhr()) && self.jahreszeit() >= 2 && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
+        if !self.himmel().faellt(self.uhr()) && self.jahreszeit() >= 2 && (7. ..16.).contains(&h) && self.dreschen(m, &b, &t, p) {
             return true;
         }
         let hof = self.hof(&b);
@@ -178,7 +178,7 @@ impl Welt {
     }
     /// Nothing else to do: then the yard is swept, the hay is turned, or the hens get another handful.
     pub(crate) fn hofrunde(&self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
-        if m.wer == Wer::Kind || m.traegt.is_some() || self.markttag() || crate::wetter::faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
+        if m.wer == Wer::Kind || m.traegt.is_some() || self.markttag() || self.himmel().faellt(self.uhr()) || !(7. ..19.).contains(&self.stunde()) {
             return false;
         }
         let Some(b) = self.eigener_hof(m) else { return false };

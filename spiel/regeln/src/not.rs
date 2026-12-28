@@ -37,7 +37,7 @@ pub const VERDIRBT: u16 = 3;
 /// Heads one load of food feeds of an evening.
 pub const JE_LAST: f32 = 4.;
 /// Loads of firewood for a family and a day in the middle of each season, and how cold a day without bites.
-pub const HEIZT: [f32; 4] = [0.55, 0.2, 0.6, 2.];
+pub const HEIZT: [f32; 4] = [0.75, 0.27, 0.8, 2.7];
 pub const BISS: [f32; 4] = [0.5, 0., 0.5, 1.];
 /// Above this mood a family counts as glad.
 pub const FROH: f32 = 0.3;
@@ -710,7 +710,7 @@ impl Welt {
                 Acker if j < 2 && b.wuchs >= 0.05 && b.wuchs < 1. && b.reif == 0 => b.wuchs = (b.wuchs + 0.12 * (b.wuchs / 0.3).min(1.)).min(1.),
                 // Winter corn sleeps under the snow, what was left standing is lost.
                 Acker if j == 3 => (b.wuchs, b.reif, b.garben) = (b.wuchs.min(0.35), 0, if b.reif > 0 { 0 } else { b.garben }),
-                Wohnhaus if j < 2 && b.fortschritt >= 1. => b.wuchs = (b.wuchs + 0.13).min(1.),
+                Wohnhaus if j < 2 && b.fortschritt >= 1. && b.hat_garten() => b.wuchs = (b.wuchs + 0.13).min(1.),
                 Wohnhaus if j == 3 => (b.wuchs, b.reif) = (0., 0),
                 Weide => b.wuchs = b.wuchs.max(schurlang(tag)),
                 _ => {}
@@ -926,6 +926,9 @@ impl Welt {
     /// The cabbage bed beside the own house.
     pub(crate) fn garten_plan(&mut self, m: &Mensch, p: &mut VecDeque<Tun>) -> bool {
         let Some(b) = self.haushalt(m.haushalt).and_then(|h| h.haus).and_then(|id| self.bau(id)).cloned() else { return false };
+        if !b.hat_garten() {
+            return false;
+        }
         let j = self.jahreszeit();
         let (stunde, tag) = (self.stunde(), self.tag());
         let pflege = j < 2 && b.wuchs < 1. && (stunde as u32 + tag + m.id) % 5 == 0;
@@ -1035,9 +1038,10 @@ impl Welt {
     /// Newcomers arrive together within two metres of the road. Spread the
     /// searches over the preceding ticks. Each walker still starts precisely
     /// at their own position, and a changed map discards all the routes.
-    pub(crate) fn ankunft_vorbereiten(&mut self, takt: u64) {
-        let tag = crate::TAG as u64 * 10;
-        let Some(i) = ANKUNFT.iter().map(|&h| (takt % tag).wrapping_sub(tag * h as u64 / 24 - 25)).find(|&i| i < 25) else { return };
+    pub(crate) fn ankunft_vorbereiten(&mut self) {
+        // Steps until the hour strikes.
+        let schritt = crate::SCHRITT * 24. / TAG * self.uhrgang() as f32;
+        let Some(i) = ANKUNFT.iter().map(|&h| ((h as f32 - self.stunde()) / schritt) as i32).find(|i| (0..25).contains(i)) else { return };
         if self.platz_fuer_zuzug() == 0 {
             return;
         }

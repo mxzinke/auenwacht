@@ -24,9 +24,23 @@ pub struct Folgen {
 }
 
 impl Welt {
-    /// The house and what leans on it.
+    /// The house and what leans on it. What only belongs to it and stands somewhere else stays.
     pub(crate) fn mit_anbauten(&self, id: u32) -> Vec<u32> {
-        self.bauten.iter().filter(|b| b.an == Some(id) || b.id == id).map(|b| b.id).collect()
+        let Some(ort) = self.bau(id).map(|b| b.ort) else { return vec![] };
+        let lehnt = |b: &&Bau| b.id == id || b.an == Some(id) && abstand(b.ort, ort) <= b.art.plan().weit + 3.;
+        self.bauten.iter().filter(lehnt).map(|b| b.id).collect()
+    }
+    /// A workshop whose house is gone belongs to the nearest other one with room, as soon as there is one. It works all the same meanwhile.
+    pub(crate) fn anhaengen(&mut self) {
+        for i in 0..self.bauten.len() {
+            let b = &self.bauten[i];
+            if !b.art.anbau() || b.abriss || b.an.is_some_and(|id| self.bau(id).is_some()) {
+                continue;
+            }
+            let frei = |h: &&Bau| h.fertig() && b.art.plan().an.contains(&h.art) && self.bauten.iter().filter(|x| x.an == Some(h.id)).count() < bauen::ANBAUTEN;
+            let neu = self.bauten.iter().filter(frei).min_by(|x, y| abstand(x.ort, b.ort).total_cmp(&abstand(y.ort, b.ort))).map(|h| h.id);
+            self.bauten[i].an = neu;
+        }
     }
     pub fn abriss_folgen(&self, id: u32) -> Folgen {
         let alle = self.mit_anbauten(id);
@@ -57,7 +71,7 @@ impl Welt {
     /// The last house to go that can still be kept as it is, and how much of the time is left.
     pub fn widerruf(&self) -> Option<(u32, f32)> {
         let a = self.abbrueche.iter().rfind(|a| !a.laeuft)?;
-        Some((a.bau, (1. - (self.zeit - a.seit) / BEDENKZEIT).clamp(0., 1.) as f32))
+        Some((a.bau, (1. - self.her(a.seit) / BEDENKZEIT).clamp(0., 1.) as f32))
     }
     /// Marked, but nobody has touched it yet.
     pub fn wird_abgerissen(&self, id: u32) -> bool {
@@ -169,6 +183,7 @@ impl Welt {
             }
         }
         self.bauten.retain(|b| !weg.contains(&b.id));
+        self.anhaengen();
         self.zuerst = self.zuerst.filter(|id| !weg.contains(id));
         for h in &mut self.haushalte {
             h.haus = h.haus.filter(|id| !weg.contains(id));
@@ -181,7 +196,7 @@ impl Welt {
         }
         let bauten = &self.bauten;
         self.abbrueche.retain(|a| bauten.binary_search_by_key(&a.bau, |b| b.id).is_ok());
-        let faellig: Vec<u32> = self.abbrueche.iter().filter(|a| !a.laeuft && self.zeit - a.seit >= BEDENKZEIT).map(|a| a.bau).collect();
+        let faellig: Vec<u32> = self.abbrueche.iter().filter(|a| !a.laeuft && self.her(a.seit) >= BEDENKZEIT).map(|a| a.bau).collect();
         faellig.into_iter().for_each(|id| self.abbruch_beginnt(id));
     }
 }

@@ -145,9 +145,10 @@ const NOCHMAL: f64 = 1.2 * TAG as f64;
 /// How long somebody goes on asking for a trade, and how much of it standing at the gate.
 const FRIST: f64 = 0.6 * TAG as f64;
 const AM_TOR: f64 = 150.;
-/// After the hut: axe, saw, roof, bank, fisher. The farm comes in the second hour.
+/// After the hut: axe, saw, roof, bank, fisher. The farm comes at the last bell of the third day, so that the night has something
+/// to be placed.
 const ERSTE: usize = 6;
-const ERSTE_STUNDE: f64 = 3600. + BEGINN;
+const ERSTE_STUNDE: f64 = 2610. + BEGINN;
 /// Time to look at one new thing before the next.
 const ATEM: f64 = 80.;
 const ABSTAND: f64 = 0.15 * TAG as f64;
@@ -307,7 +308,7 @@ impl Welt {
     /// The next master comes when the last trade stands, or when patience runs out.
     fn naechstes_gewerk(&mut self) {
         let Some(k) = self.naechste_lehre() else { return };
-        let wartet = self.zeit - self.geschichte.gewerk_seit;
+        let wartet = self.her(self.geschichte.gewerk_seit);
         // One new thing at a time, and only a handful before the first market. Later a good while lies between two trades,
         // but what leans on a new house follows it at once.
         let anbau = REIHE[k].plan().an.contains(&REIHE[self.offen]);
@@ -337,7 +338,7 @@ impl Welt {
             _ => 0.25,
         };
         // When nothing else is going on, the next one comes sooner, and before anybody comes with a story.
-        let still = self.offen >= ERSTE && self.zeit - self.letzter_anlass > RUHIG && self.vorfall.is_none();
+        let still = self.offen >= ERSTE && self.her(self.letzter_anlass) > RUHIG && self.vorfall.is_none();
         // No wall left where it could lean: then the next house is wanted at once, for it may have one.
         let an = jetzt.plan().an;
         let eng = !steht(jetzt) && an.iter().any(|&a| steht(a)) && self.anbauplaetze(jetzt).is_empty();
@@ -349,8 +350,7 @@ impl Welt {
     fn wehr_einfuehren(&mut self) {
         let g = &self.geschichte;
         let nacht = g.letzter_dieb > 0 || g.letzter_ueberfall > 0;
-        if self.eingefuehrt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.zeit - g.gewerk_seit < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some()
-        {
+        if self.eingefuehrt(Mauer) || !nacht || self.zeit < ERSTE_STUNDE || self.her(g.gewerk_seit) < ATEM || self.rang < Rang::Hofdorf || self.meister_wartet().next().is_some() {
             return;
         }
         self.wehr_frei = true;
@@ -491,7 +491,7 @@ impl Welt {
     /// It has rained since this morning.
     pub fn regentag(&self) -> bool {
         let h = self.stunde();
-        (0..=(h as i32 - 5).max(0)).any(|k| crate::wetter::nass(self.zeit - k as f64 * crate::TAG as f64 / 24.) > 0.4)
+        (0..=(h as i32 - 5).max(0)).any(|k| self.himmel().nass(self.zeit - k as f64 * crate::TAG as f64 / 24.) > 0.4)
     }
     /// Neither gravel nor paving anywhere near the door.
     pub fn im_matsch(&self, h: &Haushalt) -> bool {
@@ -502,7 +502,7 @@ impl Welt {
     /// In the young village somebody comes by day too, when nobody else has a story to tell. Later on after a long quiet.
     pub(crate) fn anliegen_bei_tag(&mut self) {
         // What the winter asks comes before what somebody would like to have.
-        let still = (self.tag() < 8 && self.zeit - self.letzter_anlass > 110. || self.lange_still() && !self.winter_fragt())
+        let still = (self.tag() < 8 && self.her(self.letzter_anlass) > 110. || self.lange_still() && !self.winter_fragt())
             && !self.ohne_vorfaelle
             && self.zeit > crate::welt::BEGINN + 300.;
         if still && (6.3..18.).contains(&self.stunde()) && self.vorfall_offen().is_none() && !self.bitten.iter().any(|b| b.stand == Stand::Offen) {

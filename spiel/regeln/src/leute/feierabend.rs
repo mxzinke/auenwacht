@@ -186,7 +186,7 @@ impl Welt {
         self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig() && frei && abstand(b.ort, von) < 70.).map(|b| b.ort)
     }
     pub fn regnet(&self) -> bool {
-        crate::wetter::schuettet(self.uhr())
+        self.himmel().schuettet(self.uhr())
     }
     /// A dry spot against the wall of a house near by, with the way one looks out from there. Rather beside somebody who waits already.
     pub(super) fn dachkante(&self, m: &Mensch, weit: f32) -> Option<(Ort, Ort, Option<(u32, Ort)>)> {

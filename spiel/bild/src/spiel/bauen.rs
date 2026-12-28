@@ -3,6 +3,12 @@ use crate::*;
 
 /// Where a house in the hand would stand, and for which question that is the answer.
 pub(crate) type Handmerk = ((u32, Art, Ort, Option<f32>, usize), (Ort, f32, bool));
+/// What the ground says to the house in the hand: what is in the way, or how one gets from there to the house it belongs to.
+#[derive(Default)]
+pub(crate) struct Auskunft {
+    pub nein: Option<regeln::bauen::Hindernis>,
+    pub weg: Option<(u32, Vec<Ort>)>,
+}
 impl Spiel {
     /// What so many pieces cost, and what of it is not there.
     pub(crate) fn preis(&self, a: Art, n: u16) -> Vec<(u8, u16, bool)> {
@@ -406,6 +412,23 @@ impl Spiel {
         self.handmerk.set(Some((frage, h)));
         h
     }
+    /// Asked by the sign at the mouse and by the ground in the same picture, and found out anew only when something has moved.
+    pub(crate) fn auskunft(&self, art: Art, (o, d, gut): (Ort, f32, bool)) -> std::rc::Rc<Auskunft> {
+        let frage = (art, o.map(f32::to_bits), d.to_bits(), gut, self.welt.bauten.len(), self.welt.land.gestalt);
+        if let Some((f, a)) = &*self.auskunft.borrow()
+            && *f == frage
+        {
+            return a.clone();
+        }
+        let a = std::rc::Rc::new(match art {
+            Art::Tor => Auskunft::default(),
+            _ if !gut => Auskunft { nein: self.welt.hindernis_bei(art, o, d), weg: None },
+            _ if art.anbau() => Auskunft { nein: None, weg: self.welt.verbindung(art, o, d) },
+            _ => Auskunft::default(),
+        });
+        *self.auskunft.borrow_mut() = Some((frage, a.clone()));
+        a
+    }
     fn hand_neu(&self, art: Art, o: Ort) -> (Ort, f32, bool) {
         if let Some(d) = self.dreh {
             return (o, d, self.welt.pruefe(art, o, d).is_ok());
@@ -416,11 +439,6 @@ impl Spiel {
                 None => (o, 0., false),
             };
         }
-        let nah = self.plaetze.iter().min_by(|a, b| abstand(a.0, o).total_cmp(&abstand(b.0, o)));
-        // It was found beside the game: meanwhile something may stand there.
-        if let Some(&(p, d)) = nah.filter(|p| abstand(p.0, o) < 7. && self.welt.pruefe(art, p.0, p.1).is_ok()) {
-            return (p, d, true);
-        }
-        setze_hin(&self.welt, art, o)
+        setze_hin(&self.welt, art, o, &self.plaetze)
     }
 }

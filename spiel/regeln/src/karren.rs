@@ -171,7 +171,11 @@ fn hinein_vorwaerts_und_rueckwaerts_heraus() {
             let p = lokal(&w);
             assert!(gut(p), "{k}: hinaus neben der Bucht {p:?}, {:?}", w.wer(wer).unwrap().plan);
             assert!(p[1] > 3.2 || (w.wer(wer).unwrap().blick - blick).cos() > 0.9, "{k}: dreht im Schuppen um");
+            // Once he is there he is free to bring it back before noon.
             da |= abstand(w.wer(wer).unwrap().ort, ziel) < 1.5;
+            if da {
+                break;
+            }
         }
         assert!(da, "{k}: kommt nicht an, steht bei {:?}", lokal(&w));
     }
