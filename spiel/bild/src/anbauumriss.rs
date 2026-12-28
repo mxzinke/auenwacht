@@ -147,7 +147,7 @@ impl Umrisse {
     pub fn zeichen(&self, w: &Welt, maus: Vector2, aus: &mut Vec<(Vector2, Option<Gd<Texture2D>>, f32)>) {
         for &(art, fuss) in &self.kein_platz {
             aus.push((fuss, tafel::baubild(art), 36.));
-            aus.push((fuss + Vector2::new(12., -19.), tafel::bild("grund", "fehlt"), 20.));
+            aus.push((fuss, tafel::bild("grund", "anbau_fehlt"), 36.));
         }
         for m in &self.sichtbar {
             let p = m.platz;

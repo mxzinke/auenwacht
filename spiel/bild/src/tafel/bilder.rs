@@ -24,7 +24,7 @@ fn gemerkt(pfad: String) -> Option<Gd<Texture2D>> {
         return da;
     }
     // While it is on its way the menu may ask for others.
-    let neu = crate::formen::hole(&pfad);
+    let neu = if pfad == "res://tafel/grund/anbau_fehlt.png" { anbauten::fehlstrich() } else { crate::formen::hole(&pfad) };
     BILDER.with_borrow_mut(|b| b.insert(pfad, neu.clone()));
     neu
 }
