@@ -286,6 +286,19 @@ def formen(art,person,ort,teil,daten,bauch,schulter):
     pos[:,2]+=kopf*.10*(z-.065)
     if art=="mann":
         bart=teil==8
+        # Follow the jaw up towards the ear, tapering the last locks into the cheek.
+        bx, by, bz = pos[bart].T
+        wange = np.clip((abs(bx) - .035) / .028, 0, 1) * np.clip((.166 - bz) / .033, 0, 1)
+        hoch = np.clip((by - 1.49) / .105, 0, 1)
+        spitze = np.clip((by - 1.57) / .022, 0, 1)
+        pos[bart,2] -= wange * (.005 + .025 * hoch - .008 * spitze + .0015 * np.sin(by * 267))
+        pos[bart,0] += np.sign(bx) * wange * (.011 - .005 * hoch - .007 * spitze)
+        # At the turned edge the hair catches the same light as the cheek.
+        if "NORMAL" in daten:
+            n = daten["NORMAL"][bart]
+            seite = np.column_stack((np.sign(bx), hoch * .5 - .45, .35 - .2 * hoch))
+            n += (seite - n) * (.72 * wange[:,None])
+            daten["NORMAL"][bart] = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-8)
         pos[bart,1]+= (1.59-y[bart])*[.27,0,0,.14,.42,0,0,-.17][person]
         if person in (3,7):
             pos[teil==9,0]*=1.04
