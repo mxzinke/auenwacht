@@ -372,6 +372,13 @@ impl Welt {
         }
         self.vieh.kaelber.retain(|k| k.tag != u32::MAX);
     }
+    /// One that has come from elsewhere on the rope of this person. It is grown, a dealer takes it as soon as he comes by.
+    pub(crate) fn tier_am_strick(&mut self, ort: Ort, wer: u32) -> u32 {
+        self.vieh.naechste += 1;
+        let (id, tag) = (self.vieh.naechste, self.tag().saturating_sub(REIF));
+        self.vieh.kaelber.push(Kalb { id, gang: Gang::neu(ort, 0.), tag, folgt: Some(wer) });
+        id
+    }
     /// Somebody before his nose, or so close that he makes room.
     fn am_tier(&self, g: &mut Gang, halb: f32, breit: f32, frei: impl Fn(Ort) -> bool) -> bool {
         let mut vorn = false;

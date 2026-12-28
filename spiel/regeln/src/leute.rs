@@ -336,6 +336,8 @@ pub enum Wirkung {
     Zuschuetten(u32),
     /// The spear on the shoulder becomes his own, until he is sent home.
     Ruesten,
+    /// Takes his share of what this raid is after.
+    Beute(u32),
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.

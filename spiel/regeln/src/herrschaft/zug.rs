@@ -1,4 +1,4 @@
-//! A march on somebody: the same for us and for them. Nothing moves by itself yet; the picture can already rely on the words.
+//! A march on somebody: the same for us and for them. How a raid goes on from there is in raubzug.rs.
 use super::Seite;
 use crate::{Ort, Vorrat};
 use serde::{Deserialize, Serialize};
@@ -75,4 +75,67 @@ pub struct Zug {
     pub beute: Vorrat,
     pub taler: i32,
     pub ausgang: Ausgang,
+    /// When they set out, in seconds of the world, and how many seconds of walking it is.
+    #[serde(default)]
+    pub ab: f64,
+    #[serde(default)]
+    pub weg: f32,
+    /// Where they stop and look before they go in.
+    #[serde(default)]
+    pub sicht: Ort,
+    /// What the lord has said to the question that is open now.
+    #[serde(default)]
+    pub wort: Option<Zugwort>,
+    /// How many set out, and how many of the beasts of the valley go with them on a rope.
+    #[serde(default)]
+    pub koepfe: u16,
+    #[serde(default)]
+    pub tiere: Vec<u32>,
+    /// Whether it shall burn afterwards: not yet, or already.
+    #[serde(default)]
+    pub brand: Option<bool>,
+    /// Who carries the purse.
+    #[serde(default)]
+    pub truhe: Option<u32>,
+    /// Seconds with somebody at their heels.
+    #[serde(default)]
+    pub verfolgt: f32,
+}
+/// The answers on the way. Without one the eldest of them decides, and he is no hero.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
+pub enum Zugwort {
+    /// In sight: on, only the cattle, or home with empty hands.
+    Weiter,
+    NurVieh,
+    Umkehren,
+    /// On the way back: drop everything and run, or hold on to it.
+    Fallenlassen,
+    Festhalten,
+}
+/// What the lord has in mind. `ziel` is one of their houses.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Raubplan {
+    pub rotten: Vec<u32>,
+    pub ziel: u32,
+    pub tageszeit: Tageszeit,
+    pub wunsch: Beutewunsch,
+    /// A torch to the roof when the sacks are full.
+    pub brand: bool,
+}
+/// What can be said about it beforehand.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Rat {
+    /// The hour they would set out, and seconds there and back again with a load.
+    pub ab: f32,
+    pub hin: f32,
+    pub heim: f32,
+    /// Whether they would win if it came to blows, and whether they would be noticed before they are at the door.
+    pub aussicht: f32,
+    pub bemerkt: f32,
+    pub beute: Vorrat,
+    pub taler: i32,
+    pub tiere: u16,
+    /// All of it in thalers, and what the same people earn in a day at home.
+    pub wert: i32,
+    pub tagwerk: i32,
 }

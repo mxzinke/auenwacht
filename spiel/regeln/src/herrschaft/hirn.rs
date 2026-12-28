@@ -1,5 +1,7 @@
 //! What a Rotte does with an order: where it comes from, when it goes in, when its heart breaks. Both sides think with the same head.
+use super::raubzug::VERFOLGEN;
 use super::rotte::{Auftrag, BRICHT, FASST_SICH, KLEINSTE, Klick, LANDSTURM, Macht, RUFT, Rotte, Stand, Truppenart, aussicht};
+use super::zug::Zugstand;
 use super::{Kunde, Seite};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
@@ -121,7 +123,7 @@ impl Welt {
     /// Armed people with an order against a village, within a stone's throw of it: from now on it is a fight.
     fn naehe_pruefen(&mut self) {
         let mut neu = vec![];
-        for r in self.unsere_rotten().filter(|r| r.im_dienst()) {
+        for r in self.unsere_rotten().filter(|r| r.im_dienst() && !self.heimlich(r.id)) {
             let mitte = self.rottenmitte(r);
             for h in &self.herrschaften.liste {
                 let will = self.gegen(r.auftrag) == Some(h.nr);
@@ -474,7 +476,8 @@ impl Welt {
         if wir && self.waffe_holen(m, p) {
             return true;
         }
-        if wir && (m.traegt.is_some() || m.buendel || m.eimer) {
+        let raub = if wir { self.im_raub(r.id).cloned() } else { None };
+        if wir && raub.is_none() && (m.traegt.is_some() || m.buendel || m.eimer) {
             return false;
         }
         let tu = |h, t| Tun::Tu(h, t, Wirkung::Nichts);
@@ -567,6 +570,28 @@ impl Welt {
                 return self.auf_den_feind(m, p, *f);
             }
         }
+        // One of them has a torch under his coat.
+        if let Some((z, ziel)) = raub.as_ref().and_then(|z| Some((z, z.ziel?)))
+            && z.stand == Zugstand::Beute
+            && z.brand == Some(false)
+            && self.beladen(z, m)
+            && self.himmel().nass(self.uhr()) <= 0.3
+            && !self.leute.iter().any(|x| x.id != m.id && x.rotte == m.rotte && x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Brand(_)))))
+        {
+            p.extend([Tun::Geh(z.ort), Tun::Schau(self.fremder_bau(ziel).map_or(z.ort, |b| b.1.ort)), Tun::Tu(Haltung::Suchen, 3., Wirkung::Brand(ziel))]);
+            return true;
+        }
+        // The door is open: everybody takes his share.
+        if let Some(z) = raub.filter(|z| z.stand == Zugstand::Beute && !self.beladen(z, m) && self.zug_last(z).is_some()) {
+            let w = m.id as f32 * 2.4;
+            let o = [z.ort[0] + 1.3 * w.sin(), z.ort[1] + 1.3 * w.cos()];
+            let o = if self.karte.gut(o) { o } else { z.ort };
+            if abstand(m.ort, o) > 0.9 {
+                p.push_back(Tun::Renn(o));
+            }
+            p.push_back(Tun::Tu(Haltung::Heben, 3. + (m.id % 4) as f32 * 0.5, Wirkung::Beute(z.id)));
+            return true;
+        }
         if abstand(m.ort, platz) > 0.8 {
             p.push_back(if eilig || r.stand == Stand::Kaempft { Tun::Renn(platz) } else { Tun::Geh(platz) });
         } else {
@@ -587,8 +612,21 @@ impl Welt {
         }
         let (mitte, wagemut, ruhe) = (h.platz.ort, h.wesen.wagemut, h.dorf.ruhe_bis > self.zeit);
         let vor = h.platz.welt([0., 18.5]);
-        let unsere: Vec<(u32, Ort, Macht)> =
-            self.unsere_rotten().map(|r| (r.id, self.rottenmitte(r), self.rottenmacht(r))).filter(|r| r.2.koepfe > 0. && abstand(r.1, mitte) < 75.).collect();
+        // Whoever has been here with a sack is followed a good way.
+        let jagd: Vec<u32> = self
+            .herrschaften
+            .zuege
+            .iter()
+            .filter(|z| z.bemerkt && z.gegen == seite && matches!(z.stand, Zugstand::Beute | Zugstand::Rueckweg))
+            .flat_map(|z| z.rotten.iter().copied())
+            .collect();
+        let weit = |r: u32| if jagd.contains(&r) { VERFOLGEN } else { 75. };
+        let unsere: Vec<(u32, Ort, Macht)> = self
+            .unsere_rotten()
+            .filter(|r| !self.heimlich(r.id))
+            .map(|r| (r.id, self.rottenmitte(r), self.rottenmacht(r)))
+            .filter(|r| r.2.koepfe > 0. && abstand(r.1, mitte) < weit(r.0))
+            .collect();
         let stehen: Vec<u32> = self.unsere_oder_ihre(seite).filter(|r| r.stand != Stand::Flieht && self.rottenleute(r).any(|m| m.drin.is_none())).map(|r| r.id).collect();
         if !self.feindlich(nr as u8) || unsere.is_empty() {
             for id in stehen {
@@ -618,7 +656,7 @@ impl Welt {
         // One after the other is easier than all at once: whom of them could we have before the rest is there?
         let ziel = unsere
             .iter()
-            .filter(|u| abstand(u.1, mitte) < 62.)
+            .filter(|u| abstand(u.1, mitte) < weit(u.0) - 13.)
             .map(|u| {
                 let dabei = unsere.iter().filter(|x| abstand(x.1, u.1) < 26.).map(|x| x.2);
                 (aussicht(wir, Macht::zusammen(dabei)) - 0.002 * abstand(u.1, mitte), u.0, u.1)

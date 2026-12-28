@@ -1,11 +1,13 @@
 //! The other lordships of the land. They keep the same books as we do, remember what one did to them, and have people one can meet.
 //! Far away a village is a page of numbers, written once a day. Near us it is made of the same houses and people as ours.
 mod aufgebot;
+mod beute;
 pub mod buch;
 pub mod dorf;
 pub mod gedaechtnis;
 mod hirn;
 pub mod platz;
+mod raubzug;
 pub mod rotte;
 pub mod wesen;
 pub mod ziele;
@@ -33,6 +35,12 @@ pub enum Kunde {
     /// Theirs run; ours run.
     Geschlagen,
     Gewichen,
+    /// A raid of ours stands within sight and waits for a word; has been seen; has them at its heels; is home with goods for so many
+    /// thalers, or without.
+    InSicht,
+    Bemerkt,
+    Verfolgt,
+    Heimgekehrt(i32),
     /// One of the great aims is reached.
     Ziel(ziele::Grossziel),
 }

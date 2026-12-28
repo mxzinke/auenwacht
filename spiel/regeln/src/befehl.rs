@@ -78,6 +78,9 @@ pub enum Befehl {
     Wache(Vec<u32>, Option<Ort>),
     /// Calls up a Rotte, sends it where one has clicked, sends it home.
     Rotte(crate::herrschaft::rotte::Rottenbefehl),
+    /// Sends a raid, and answers what it asks on the way.
+    Raubzug(crate::herrschaft::zug::Raubplan),
+    Zugwort(u32, crate::herrschaft::zug::Zugwort),
     /// These guards go for this robber.
     Greif(Vec<u32>, u32),
     /// What the village does before the band comes.
@@ -296,6 +299,8 @@ impl Welt {
                 self.wache_senden(&ids, ort);
             }
             Befehl::Rotte(b) => self.rottenbefehl(b)?,
+            Befehl::Raubzug(p) => self.raubzug_schicken(&p)?,
+            Befehl::Zugwort(id, w) => self.zugwort(id, w)?,
             Befehl::Greif(ids, ziel) => {
                 if !self.greife_an(&ids, ziel) {
                     return Err(Nein::Gesperrt);

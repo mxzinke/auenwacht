@@ -1,0 +1,430 @@
+//! A raid of ours. The lord says where, who, when and for what; the way there goes by itself. In sight of the goal they ask once,
+//! and once more when somebody is at their heels.
+use super::beute::wert;
+use super::rotte::{Auftrag, Stand};
+use super::zug::{Ausgang, Beutewunsch, Rat, Raubplan, Tageszeit, Zug, Zugart, Zugstand, Zugwort};
+use super::{Kunde, Seite, Tat};
+use crate::bauen::{Art::*, Nein};
+use crate::kasse::Posten;
+use crate::leute::{Haltung, Mensch, Rolle};
+use crate::welt::{Was, stunde_um, verschoben};
+use crate::{Land, Ort, TAG, Welt, abstand};
+
+/// Metres before the goal where they lie down in the grass and look.
+const IN_SICHT: f32 = 58.;
+/// Seconds they wait for a word there, and with somebody at their heels.
+const FRAGT: f64 = 30.;
+const HETZT: f32 = 12.;
+/// Seconds before setting out in which they come together.
+const SAMMELT: f64 = 40.;
+/// Metres a second on the way, over meadows and with something on the back.
+const HIN: f32 = 1.4;
+const HEIM: f32 = 1.1;
+/// Thalers one of them earns for us in a day at home.
+const TAGWERK: i32 = 3;
+/// So far the pursuers go before they turn round, seen from their own castle.
+pub(super) const VERFOLGEN: f32 = 120.;
+/// How far a guard sees by day, and somebody at work, and how near a dog lets one come at any hour.
+const WACHE: f32 = 56.;
+const LEUTE: f32 = 34.;
+const HUND: f32 = 15.;
+
+impl Tageszeit {
+    /// The hours in which they come: from, to.
+    fn fenster(self) -> [f32; 2] {
+        match self {
+            Tageszeit::Morgen => [5., 9.],
+            Tageszeit::Mittag => [10., 16.],
+            Tageszeit::Abend => [17., 20.],
+            Tageszeit::Nacht => [22., 3.],
+        }
+    }
+    fn jetzt(self, h: f32) -> bool {
+        let [a, b] = self.fenster();
+        if a < b { (a..b).contains(&h) } else { h >= a || h < b }
+    }
+}
+fn laenge(weg: &[Ort]) -> f32 {
+    weg.windows(2).map(|w| abstand(w[0], w[1])).sum()
+}
+impl Welt {
+    /// The raid this Rotte is on.
+    pub fn im_raub(&self, rotte: u32) -> Option<&Zug> {
+        self.herrschaften.zuege.iter().find(|z| z.stand != Zugstand::Daheim && z.rotten.contains(&rotte))
+    }
+    /// On its way and not seen by anybody yet.
+    pub(super) fn heimlich(&self, rotte: u32) -> bool {
+        self.im_raub(rotte).is_some_and(|z| !z.bemerkt)
+    }
+    fn raubziel(&self, p: &Raubplan) -> Result<(u8, Ort, Vec<Ort>), Nein> {
+        let gut = |&r: &u32| self.rotte(r).is_some_and(|r| r.seite == Seite::Wir && r.stand != Stand::Sammelt && r.stand != Stand::Flieht) && self.im_raub(r).is_none();
+        if p.rotten.is_empty() || !p.rotten.iter().all(gut) {
+            return Err(Nein::Gesperrt);
+        }
+        let (nr, b) = self.fremder_bau(p.ziel).filter(|(_, b)| b.wehr.is_none() && b.fertig()).ok_or(Nein::Gesperrt)?;
+        let von = self.rotte(p.rotten[0]).unwrap().sammelplatz;
+        let hin = self.karte.nah(b.tuer()).map(Land::ort).ok_or(Nein::KeinWeg)?;
+        let mut weg = self.karte.suche(von, hin).ok_or(Nein::KeinWeg)?;
+        weg.insert(0, von);
+        Ok((nr, hin, weg))
+    }
+    /// What can be said before anybody has put on a shoe.
+    pub fn raubrat(&self, p: &Raubplan) -> Result<Rat, Nein> {
+        let (nr, _, weg) = self.raubziel(p)?;
+        let koepfe = p.rotten.iter().filter_map(|&r| self.rotte(r)).map(|r| self.rottenleute(r).count()).sum::<usize>();
+        let h = self.herrschaft(nr).unwrap();
+        let (beute, taler, tiere) = h.beute_fuer(self.fremder_bau(p.ziel).unwrap().1.art, p.wunsch, koepfe);
+        let hin = laenge(&weg) / HIN;
+        let ab = self.aufbruch(p.tageszeit, hin);
+        let licht = match p.tageszeit {
+            Tageszeit::Morgen => 0.8,
+            Tageszeit::Mittag => 0.95,
+            Tageszeit::Abend => 0.8,
+            Tageszeit::Nacht => 0.4,
+        };
+        let bemerkt = (licht + 0.015 * (koepfe as f32 - 6.) - if self.himmel().faellt(ab) { 0.1 } else { 0. }).clamp(0.05, 0.98);
+        let nacht = p.tageszeit == Tageszeit::Nacht;
+        let aussicht = bemerkt * self.aussicht_bei(&p.rotten, nr, false, false) + (1. - bemerkt) * self.aussicht_bei(&p.rotten, nr, nacht, true);
+        Ok(Rat { ab: stunde_um(ab), hin, heim: laenge(&weg) / HEIM, aussicht, bemerkt, beute, taler, tiere, wert: wert(&beute, taler, tiere), tagwerk: koepfe as i32 * TAGWERK })
+    }
+    /// When to go so as to be there in those hours: at once, if that fits.
+    fn aufbruch(&self, t: Tageszeit, hin: f32) -> f64 {
+        if t.jetzt(stunde_um(verschoben(self.zeit, hin as f64))) {
+            return self.zeit;
+        }
+        let tag = TAG as f64;
+        let stunde = (t.fenster()[0] as f64 + 0.4) / 24. * tag;
+        let mut an = (self.zeit / tag).floor() * tag + stunde;
+        while verschoben(an, -hin as f64) < self.zeit {
+            an += tag;
+        }
+        verschoben(an, -hin as f64)
+    }
+    pub(crate) fn raubzug_schicken(&mut self, p: &Raubplan) -> Result<(), Nein> {
+        let rat = self.raubrat(p)?;
+        let (nr, ziel, weg) = self.raubziel(p)?;
+        // The last bend of the way from which one sees the house, or the place they start from.
+        let k = weg.iter().position(|&o| abstand(o, ziel) < IN_SICHT).unwrap_or(0);
+        let sicht = if k == 0 {
+            weg[0]
+        } else {
+            let (a, b) = (weg[k - 1], weg[k]);
+            let t = (0..=20).map(|i| i as f32 / 20.).find(|t| abstand([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], ziel) < IN_SICHT).unwrap_or(1.);
+            [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+        };
+        let ab = self.aufbruch(p.tageszeit, rat.hin);
+        let id = self.herrschaften.nummer();
+        self.herrschaften.zuege.push(Zug {
+            id,
+            von: Seite::Wir,
+            gegen: Seite::Herr(nr),
+            art: Zugart::Raub,
+            stand: Zugstand::Ruestet,
+            seit: self.zeit,
+            rotten: p.rotten.clone(),
+            tageszeit: p.tageszeit,
+            wunsch: p.wunsch,
+            ziel: Some(p.ziel),
+            ort: ziel,
+            aussicht: rat.aussicht,
+            bemerkt: false,
+            beute: Default::default(),
+            taler: 0,
+            ausgang: Ausgang::Offen,
+            ab: ab.max(verschoben(self.zeit, 5.)),
+            weg: rat.hin,
+            sicht,
+            wort: None,
+            koepfe: 0,
+            tiere: vec![],
+            brand: p.brand.then_some(false),
+            truhe: None,
+            verfolgt: 0.,
+        });
+        Ok(())
+    }
+    pub(crate) fn zugwort(&mut self, id: u32, w: Zugwort) -> Result<(), Nein> {
+        let z = self.herrschaften.zuege.iter_mut().find(|z| z.id == id && z.von == Seite::Wir).ok_or(Nein::Gesperrt)?;
+        let passt = match w {
+            Zugwort::Weiter | Zugwort::NurVieh => z.stand == Zugstand::InSicht,
+            // One can always call them back, as long as there is something to call back from.
+            Zugwort::Umkehren => !matches!(z.stand, Zugstand::Rueckweg | Zugstand::Daheim),
+            Zugwort::Fallenlassen | Zugwort::Festhalten => z.stand == Zugstand::Rueckweg,
+        };
+        if !passt {
+            return Err(Nein::Gesperrt);
+        }
+        z.wort = Some(w);
+        Ok(())
+    }
+    /// The lord has other plans with this one: the raid goes on without it, and if it was the only one the raid is over.
+    pub(super) fn aus_dem_zug(&mut self, rotte: u32) {
+        let mut zuege = std::mem::take(&mut self.herrschaften.zuege);
+        for z in zuege.iter_mut().filter(|z| z.stand != Zugstand::Daheim && z.rotten.contains(&rotte)) {
+            if z.rotten.len() == 1 {
+                self.zug_daheim(z);
+            }
+            z.rotten.retain(|r| *r != rotte);
+        }
+        self.herrschaften.zuege = zuege;
+    }
+    pub(crate) fn zuege_sekunde(&mut self) {
+        if self.herrschaften.zuege.is_empty() {
+            return;
+        }
+        let mut zuege = std::mem::take(&mut self.herrschaften.zuege);
+        for z in zuege.iter_mut().filter(|z| z.von == Seite::Wir && z.stand != Zugstand::Daheim) {
+            self.raub_sekunde(z);
+        }
+        // For half a day one can still read how it ended.
+        zuege.retain(|z| z.stand != Zugstand::Daheim || self.zeit - z.seit < TAG as f64 / 2.);
+        self.herrschaften.zuege = zuege;
+    }
+    fn zugleute<'a>(&'a self, z: &'a Zug) -> impl Iterator<Item = &'a Mensch> {
+        self.leute.iter().filter(|m| m.rotte.is_some_and(|r| z.rotten.contains(&r)) && m.tauglich() && m.drin.is_none())
+    }
+    fn zug_stand(&self, z: &mut Zug, s: Zugstand) {
+        (z.stand, z.seit, z.wort) = (s, self.zeit, None);
+    }
+    fn zug_schickt(&mut self, z: &Zug, a: impl Fn(usize, &Welt) -> Auftrag) {
+        for (k, &r) in z.rotten.iter().enumerate() {
+            let a = a(k, self);
+            self.beauftrage(r, a);
+        }
+    }
+    fn zug_meldet(&mut self, z: &Zug, k: Kunde) {
+        let Seite::Herr(nr) = z.gegen else { return };
+        let ort = self.zugleute(z).next().map_or(self.bauten[0].tuer(), |m| m.ort);
+        let name = self.herrschaft(nr).map_or(String::new(), |h| h.name.clone());
+        self.melde(Was::Herrschaft(nr, name, k), ort);
+    }
+    fn zug_kehrt(&mut self, z: &mut Zug, ausgang: Ausgang) {
+        z.ausgang = ausgang;
+        self.zug_schickt(z, |_, _| Auftrag::Zurueck);
+        self.zug_stand(z, Zugstand::Rueckweg);
+    }
+    fn raub_sekunde(&mut self, z: &mut Zug) {
+        let Seite::Herr(nr) = z.gegen else { return };
+        z.rotten.retain(|&r| self.rotte(r).is_some_and(|r| r.seite == Seite::Wir));
+        if z.rotten.is_empty() {
+            return self.zug_daheim(z);
+        }
+        let mitte = {
+            let v: Vec<Ort> = self.zugleute(z).map(|m| m.ort).collect();
+            v.iter().fold([0.; 2], |s, o| [s[0] + o[0] / v.len() as f32, s[1] + o[1] / v.len() as f32])
+        };
+        let da = self.zugleute(z).count();
+        // Nobody left who stands: the others lie in the grass or in bed.
+        if da == 0 && z.stand != Zugstand::Ruestet {
+            z.ausgang = Ausgang::Geschlagen;
+            return self.zug_daheim(z);
+        }
+        if !matches!(z.stand, Zugstand::Ruestet | Zugstand::Rueckweg) {
+            if z.wort == Some(Zugwort::Umkehren) {
+                return self.zug_kehrt(z, Ausgang::Umgekehrt);
+            }
+            if !z.bemerkt && self.zug_entdeckt(z, nr) {
+                z.bemerkt = true;
+                self.zug_meldet(z, Kunde::Bemerkt);
+                if !(6. ..19.).contains(&self.stunde()) {
+                    // It takes a while to find a boot in the dark.
+                    let ruhe = self.spaeter(12.);
+                    let h = &mut self.herrschaften.liste[nr as usize];
+                    h.dorf.ruhe_bis = h.dorf.ruhe_bis.max(ruhe);
+                }
+                self.werde_feind(nr, mitte);
+            }
+        }
+        let lange = self.her(z.seit);
+        match z.stand {
+            Zugstand::Ruestet => {
+                if z.wort == Some(Zugwort::Umkehren) {
+                    z.ausgang = Ausgang::Umgekehrt;
+                    self.zug_schickt(z, |_, _| Auftrag::Zurueck);
+                    return self.zug_daheim(z);
+                }
+                // Nobody goes anywhere while the horn blows at home.
+                if self.alarm() || self.verfolgung() || self.zeit < verschoben(z.ab, -SAMMELT) {
+                    return;
+                }
+                let steht = |w: &Welt, r: u32| w.rotte(r).is_some_and(|r| matches!(r.auftrag, Auftrag::Halten(_)));
+                if !z.rotten.iter().all(|&r| steht(self, r)) {
+                    self.zug_schickt(z, |k, w| Auftrag::Halten(w.rotte(z.rotten[k]).unwrap().sammelplatz));
+                    return;
+                }
+                let bereit = z.rotten.iter().all(|&r| self.rotte(r).is_some_and(|r| r.stand == Stand::Haelt));
+                if self.zeit >= z.ab && da > 0 && (bereit || self.her(z.ab) > 60.) {
+                    z.koepfe = da as u16;
+                    let quer = |k: usize| k as f32 * 5. - (z.rotten.len() as f32 - 1.) * 2.5;
+                    let w = (z.ort[0] - z.sicht[0]).atan2(z.ort[1] - z.sicht[1]);
+                    self.zug_schickt(z, |k, s| {
+                        let o = [z.sicht[0] + quer(k) * w.cos(), z.sicht[1] - quer(k) * w.sin()];
+                        Auftrag::Halten(s.karte.nah(o).map_or(z.sicht, Land::ort))
+                    });
+                    self.zug_stand(z, Zugstand::Marsch);
+                }
+            }
+            Zugstand::Aufbruch | Zugstand::Marsch => {
+                let dort = self.zugleute(z).filter(|m| abstand(m.ort, z.sicht) < 11.).count();
+                if dort * 10 >= da * 7 || z.bemerkt || lange > z.weg as f64 * 2. + 60. {
+                    let nacht = !(5.5..20.).contains(&self.stunde());
+                    z.aussicht = self.aussicht_bei(&z.rotten, nr, nacht && !z.bemerkt, !z.bemerkt);
+                    self.zug_stand(z, Zugstand::InSicht);
+                    self.zug_meldet(z, Kunde::InSicht);
+                }
+            }
+            Zugstand::InSicht => {
+                let wort = z.wort.or_else(|| (lange > FRAGT || z.bemerkt && lange > 10.).then_some(if z.aussicht > 0.45 { Zugwort::Weiter } else { Zugwort::Umkehren }));
+                match wort {
+                    Some(Zugwort::Umkehren) => self.zug_kehrt(z, Ausgang::Umgekehrt),
+                    Some(w) => {
+                        if w == Zugwort::NurVieh {
+                            z.wunsch = Beutewunsch::Vieh;
+                            let stall = self.herrschaft(nr).and_then(|h| {
+                                let hin = |b: &&crate::Bau| abstand(b.ort, z.sicht) + if b.art == Weide { 0. } else { 15. };
+                                h.dorf.bauten.iter().filter(|b| matches!(b.art, Weide | Bauernhof) && b.fertig()).min_by(|a, b| hin(a).total_cmp(&hin(b))).map(|b| (b.id, b.tuer()))
+                            });
+                            if let Some((id, tuer)) = stall {
+                                (z.ziel, z.ort) = (Some(id), self.karte.nah(tuer).map_or(tuer, Land::ort));
+                            }
+                        }
+                        let ziel = z.ziel.unwrap_or(0);
+                        self.zug_schickt(z, |_, _| Auftrag::Pluendern(ziel));
+                        self.zug_stand(z, Zugstand::Kampf);
+                    }
+                    None => {}
+                }
+            }
+            Zugstand::Lagert | Zugstand::Kampf => {
+                let staende: Vec<Stand> = z.rotten.iter().filter_map(|&r| self.rotte(r)).map(|r| if r.im_dienst() { r.stand } else { Stand::Flieht }).collect();
+                if staende.iter().all(|s| *s == Stand::Flieht) || lange > 400. {
+                    self.zug_kehrt(z, Ausgang::Geschlagen);
+                } else if staende.contains(&Stand::Fertig) {
+                    self.zug_stand(z, Zugstand::Beute);
+                }
+            }
+            Zugstand::Beute => {
+                let leer = self.zug_last(z).is_none();
+                let fertig = self.zugleute(z).all(|m| self.beladen(z, m));
+                let kampf = self.zugleute(z).any(|m| m.gegner.is_some());
+                let brennt = z.brand != Some(false) || self.himmel().nass(self.uhr()) > 0.3;
+                if (leer || fertig) && (brennt || lange > 30.) || lange > 45. || kampf && lange > 6. {
+                    let ausgang = if wert(&z.beute, z.taler, z.tiere.len() as u16) > 0 { Ausgang::Gelungen } else { Ausgang::Umgekehrt };
+                    self.zug_kehrt(z, ausgang);
+                }
+            }
+            Zugstand::Rueckweg => self.raub_heim(z, nr),
+            Zugstand::Daheim => {}
+        }
+    }
+    fn raub_heim(&mut self, z: &mut Zug, nr: u8) {
+        self.stricke_pruefen(z);
+        if z.rotten.iter().filter_map(|&r| self.rotte(r)).all(|r| !r.im_dienst()) || self.her(z.seit) > z.weg as f64 * 3. + 120. {
+            return self.zug_daheim(z);
+        }
+        let last = self.zugleute(z).any(|m| self.beladen(z, m));
+        let flieht = z.rotten.iter().filter_map(|&r| self.rotte(r)).any(|r| r.stand == Stand::Flieht);
+        // Whoever can think only of running has nothing in his hands any more.
+        if flieht && last {
+            self.alles_fallen(z);
+        }
+        let hetzer: Vec<Ort> = self
+            .leute
+            .iter()
+            .filter(|m| m.rolle == Rolle::Nachbar(nr) && self.feindlicher_nachbar(m) && self.zugleute(z).any(|x| abstand(x.ort, m.ort) < 42.))
+            .map(|m| m.ort)
+            .collect();
+        if hetzer.is_empty() {
+            z.verfolgt = 0.;
+        } else {
+            let ort = hetzer[0];
+            // As long as they are after us nobody can say it is over.
+            self.werde_feind(nr, ort);
+            if z.verfolgt == 0. && last {
+                z.wort = None;
+                z.aussicht = self.aussicht_bei(&z.rotten, nr, false, true);
+                self.zug_meldet(z, Kunde::Verfolgt);
+            }
+            z.verfolgt += 1.;
+            let wort = z.wort.or((z.verfolgt >= HETZT).then_some(if z.aussicht < 0.4 { Zugwort::Fallenlassen } else { Zugwort::Festhalten }));
+            if last && wort == Some(Zugwort::Fallenlassen) {
+                self.alles_fallen(z);
+                self.zug_schickt(z, |_, _| Auftrag::Zurueck);
+            }
+        }
+        // What lies there they take back as soon as one of them stands beside it.
+        if self.dinge.iter().any(|d| hetzer.iter().any(|&o| abstand(d.ort, o) < 5.)) {
+            self.liegengebliebenes(nr, &mut z.tiere);
+        }
+    }
+    /// They are back, or it is over in another way. What they still carry is ours now.
+    fn zug_daheim(&mut self, z: &mut Zug) {
+        let Seite::Herr(nr) = z.gegen else { return };
+        let mut v = crate::Vorrat::default();
+        let leute: Vec<u32> = self.leute.iter().filter(|m| m.rotte.is_some_and(|r| z.rotten.contains(&r)) && m.tot.is_none()).map(|m| m.id).collect();
+        for m in self.leute.iter_mut().filter(|m| leute.contains(&m.id)) {
+            m.treibt = false;
+            if let Some((w, n)) = m.traegt.filter(|(w, _)| z.beute[*w] > 0) {
+                v[w] += n;
+            }
+        }
+        z.beute = v;
+        let burg = self.bauten[0].ort;
+        for k in self.vieh.kaelber.iter_mut().filter(|k| z.tiere.contains(&k.id) && abstand(k.gang.ort, burg) < 60.) {
+            k.folgt = None;
+        }
+        let traegt = z.truhe.is_some_and(|t| leute.contains(&t));
+        if traegt && z.taler > 0 {
+            self.bucht(Posten::Dank, z.taler);
+        } else if let Some(h) = self.herrschaften.liste.get_mut(nr as usize) {
+            h.buch.taler += std::mem::take(&mut z.taler) as f32;
+        }
+        self.liegengebliebenes(nr, &mut z.tiere);
+        let gewinn = wert(&z.beute, z.taler, z.tiere.len() as u16);
+        if gewinn == 0 && z.ausgang == Ausgang::Gelungen {
+            z.ausgang = Ausgang::Geschlagen;
+        }
+        if gewinn > 0 {
+            // Who has not been seen is suspected all the same, only not as loudly.
+            self.tat_merken(nr, Seite::Wir, Tat::Ueberfall, gewinn as f32 / 60. + if z.bemerkt { 0.2 } else { 0.4 });
+        }
+        // Those who were there are proud or sore for a day or two. A burnt farm nobody here likes to hear of.
+        let haeuser: Vec<u32> = self.leute.iter().filter(|m| leute.contains(&m.id)).map(|m| m.haushalt).collect();
+        for h in &mut self.haushalte {
+            let dabei = haeuser.contains(&h.id) as u8 as f32;
+            let wie = match z.ausgang {
+                Ausgang::Gelungen => 0.12,
+                Ausgang::Geschlagen => -0.15,
+                _ => 0.,
+            };
+            h.laune = (h.laune + dabei * wie - 0.08 * (z.brand == Some(true)) as u8 as f32).clamp(-1., 1.);
+        }
+        if z.stand != Zugstand::Ruestet {
+            self.zug_meldet(z, Kunde::Heimgekehrt(gewinn));
+        }
+        self.zug_stand(z, Zugstand::Daheim);
+    }
+    /// Whether somebody over there lifts the head this second. By night the guards see little, but no dog sleeps that well.
+    fn zug_entdeckt(&mut self, z: &Zug, nr: u8) -> bool {
+        let wir: Vec<Ort> = self.zugleute(z).map(|m| m.ort).collect();
+        let h = self.stunde();
+        let (auf, ab) = self.sonne();
+        let hell = ((h - auf + 0.5).min(ab + 0.5 - h)).clamp(0., 1.);
+        let sicht = (0.24 + 0.76 * hell) * if self.himmel().faellt(self.uhr()) { 0.65 } else { 1. };
+        let mut p = 0.;
+        for m in self.leute.iter().filter(|m| m.rolle == Rolle::Nachbar(nr) && m.drin.is_none() && m.tauglich() && m.haltung != Haltung::Liegen) {
+            let weit = if m.waffe { WACHE } else { LEUTE } * sicht;
+            let Some((d, o)) = wir.iter().map(|&o| (abstand(o, m.ort), o)).min_by(|a, b| a.0.total_cmp(&b.0)) else { continue };
+            if d < weit && (d < 15. || self.sicht(m.ort, o)) {
+                p += 0.02 + 0.13 * (1. - d / weit);
+            }
+        }
+        let hoefe = self.herrschaft(nr).into_iter().flat_map(|h| &h.dorf.bauten).filter(|b| matches!(b.art, Wohnhaus | Bauernhof) && b.id % 2 == 0);
+        for b in hoefe {
+            if wir.iter().any(|&o| abstand(o, b.ort) < HUND) {
+                p += 0.035;
+            }
+        }
+        p > 0. && self.herrschaften.wuerfel().zahl() < p.min(0.6)
+    }
+}

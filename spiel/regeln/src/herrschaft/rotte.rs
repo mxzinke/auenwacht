@@ -163,7 +163,7 @@ impl Welt {
     fn zaehlt(art: Truppenart) -> (f32, f32) {
         match art {
             Truppenart::Landsturm => (0.5, 1.),
-            Truppenart::Bogen => (1., 1.2),
+            Truppenart::Bogen => (1., 1.5),
             _ => (1., 1.),
         }
     }
@@ -174,15 +174,19 @@ impl Welt {
     }
     /// How a fight of these of ours against the soldiers of a lordship would end, as far as one can count them.
     pub fn aussicht_gegen(&self, rotten: &[u32], nr: u8) -> f32 {
+        self.aussicht_bei(rotten, nr, false, false)
+    }
+    /// The same when most of them are asleep, or have not seen us coming.
+    pub(super) fn aussicht_bei(&self, rotten: &[u32], nr: u8, schlafen: bool, ahnungslos: bool) -> f32 {
         let wir = Macht::zusammen(rotten.iter().filter_map(|&id| self.rotte(id)).map(|r| self.rottenmacht(r)));
         let Some(h) = self.herrschaft(nr) else { return 0. };
         // At home, and behind stakes: that is worth something.
-        let lage = 1.15 + 0.35 * h.buch.mauer as f32;
+        let lage = (1.15 + 0.35 * h.buch.mauer as f32) * if schlafen { 0.6 } else { 1. } * if ahnungslos { 0.8 } else { 1. };
         let ihre = || self.herrschaften.rotten.iter().filter(|r| r.seite == Seite::Herr(nr));
         let heer = if h.dorf.da { Macht::zusammen(ihre().map(|r| self.rottenmacht(r))) } else { Macht { koepfe: h.buch.heer() as f32, kraft: 1.05, lage: 1. } };
         // If it looks bad for them, the forks come out as well.
         let gabeln = ((h.buch.erwachsene() - heer.koepfe) / 2.).clamp(0., LANDSTURM as f32).floor();
-        let ruft = aussicht(wir, heer) > 1. - RUFT && !ihre().any(|r| r.art == Truppenart::Landsturm);
+        let ruft = !schlafen && aussicht(wir, heer) > 1. - RUFT && !ihre().any(|r| r.art == Truppenart::Landsturm);
         let sie = Macht::zusammen([heer, Macht { koepfe: if ruft { gabeln * Self::zaehlt(Truppenart::Landsturm).0 } else { 0. }, kraft: 0.45, lage: 1. }].into_iter());
         aussicht(wir, Macht { lage, ..sie })
     }

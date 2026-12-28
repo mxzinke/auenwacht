@@ -514,6 +514,7 @@ impl Welt {
                     (m.traegt, m.waffe) = (None, true);
                 }
             }
+            Wirkung::Beute(z) => self.beute_nehmen(m, z),
             Wirkung::Rein(id) => {
                 m.drin = Some(id);
                 m.buendel = false;

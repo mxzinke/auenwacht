@@ -202,6 +202,7 @@ impl Welt {
     }
     /// Once a second: whoever comes near meets people, whoever leaves takes no notice of them any more.
     pub(crate) fn doerfer_sekunde(&mut self) {
+        self.fremde_braende();
         for nr in 0..self.herrschaften.liste.len() {
             let h = &self.herrschaften.liste[nr];
             let (mitte, da) = (h.platz.ort, h.dorf.da);

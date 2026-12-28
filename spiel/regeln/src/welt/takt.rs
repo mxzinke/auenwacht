@@ -263,6 +263,7 @@ impl Welt {
             self.fehde_sekunde();
             self.rotten_sekunde();
             self.doerfer_sekunde();
+            self.zuege_sekunde();
             self.mehl_im_freien();
             self.wehr_sekunde();
             self.folgen();

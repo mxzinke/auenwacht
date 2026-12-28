@@ -837,7 +837,7 @@ impl Welt {
         true
     }
     pub(crate) fn angezuendet(&mut self, m: &Mensch, id: u32) {
-        let Rolle::Raeuber(b) = m.rolle else { return };
+        let Rolle::Raeuber(b) = m.rolle else { return self.fremd_angezuendet(id) };
         let Some(b) = self.banden.iter_mut().find(|x| x.id == b && !x.gegenwehr) else { return };
         b.brand.push(id);
         if let Some(x) = self.bau_mut(id).filter(|x| x.fertig()) {
