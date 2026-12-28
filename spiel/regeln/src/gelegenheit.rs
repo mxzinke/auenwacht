@@ -133,6 +133,9 @@ pub struct Gelegenheit {
     /// both count from now.
     pub ab: f64,
     pub verfaellt: f64,
+    /// The occasion in anlass.rs behind it. Then the ways here are only signs, and the answer goes there.
+    #[serde(default)]
+    pub quelle: Option<u32>,
 }
 impl Gelegenheit {
     pub fn neu(was: Fall, mensch: u32) -> Self {
@@ -150,6 +153,7 @@ impl Gelegenheit {
             sonst: vec![],
             ab: 0.,
             verfaellt: f64::MAX,
+            quelle: None,
         }
     }
     /// Real seconds left, and all there were.
@@ -283,12 +287,18 @@ impl Welt {
     }
     /// Whether the purse and the stores are up to this way.
     pub fn weg_moeglich(&self, g: &Gelegenheit, k: u8) -> bool {
+        if let Some(q) = g.quelle {
+            return self.anlaesse().iter().any(|a| a.id == q && self.anlass_wege(a).get(k as usize).is_some_and(|w| w.geht));
+        }
         g.wege.get(k as usize).is_some_and(|w| w.taler <= self.taler.max(0) && w.ware.is_none_or(|(w, n)| self.bestand(w) >= n as u32))
     }
     pub(crate) fn richte(&mut self, id: u32, k: u8) -> bool {
         let Some(i) = self.regie.offen.iter().position(|g| g.id == id) else { return false };
         if !self.weg_moeglich(&self.regie.offen[i], k) {
             return false;
+        }
+        if let Some(q) = self.regie.offen[i].quelle {
+            return self.anlass_antwort(q, k);
         }
         let g = self.regie.offen.remove(i);
         let w = g.wege[k as usize].clone();

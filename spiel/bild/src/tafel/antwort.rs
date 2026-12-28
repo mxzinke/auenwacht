@@ -139,6 +139,36 @@ impl Werk {
             z.add_child(&self.bild(bild("knopf", "klatsch"), 30., &format!("Die Leute sagen dann: Unser Burgherr ist {}.", texte::ruf(r))));
         }
     }
+    /// What the market and the neighbours make of it.
+    pub(super) fn handelszeichen(&self, welt: &Welt, g: &regeln::gelegenheit::Gelegenheit, k: usize, z: &mut Gd<HBoxContainer>) {
+        use regeln::anlass::Folge;
+        let Some(a) = g.quelle.and_then(|q| welt.anlaesse().into_iter().find(|a| a.id == q)) else { return };
+        for f in welt.anlass_wege(&a).get(k).map_or(&[][..], |w| &w.folgen) {
+            match *f {
+                Folge::Gunst(wer, n) => {
+                    let Some(p) = welt.partner(wer) else { continue };
+                    let wappen = p.herr.map_or(bild("knopf", "leute"), |h| bild("grund", super::WAPPEN[h as usize]));
+                    let wort = if n > 0 { "mag uns danach lieber" } else { "ist danach schlechter auf uns zu sprechen" };
+                    let mut x = self.bild(wappen, 32., &format!("{} {wort}.", p.name));
+                    let mut h = self.bild(herz(Some(n > 0)), 20., "");
+                    h.set_size(Vector2::new(20., 20.));
+                    h.set_position(Vector2::new(17., 15.));
+                    x.add_child(&h);
+                    z.add_child(&x);
+                }
+                Folge::Preis(w, n, tage) => {
+                    z.add_child(&self.bild(ware(w), 28., &format!("{}: {tage} Tage lang bekommen wir mehr dafür.", w.name())));
+                    let mut l = self.text(&format!("+{n}"), 18, false);
+                    l.add_theme_color_override("font_color", GUT);
+                    z.add_child(&l);
+                    z.add_child(&self.bild(bild("ware", "taler"), 24., "Taler mehr für jede Ladung"));
+                }
+                Folge::Vorrat(_) => z.add_child(&self.bild(bild("bau", "lager"), 28., "Auch die Hälfte von unserem Vorrat wird verkauft.")),
+                Folge::Bleibt(w, tage) => z.add_child(&self.bild(bild("bau", "lager"), 28., &format!("{}: {tage} Tage lang bleibt alles bei uns im Lager.", w.name()))),
+                Folge::Laune(_) | Folge::Aufschub(_) => {}
+            }
+        }
+    }
     pub(super) fn nachhallzeichen(&self, welt: &Welt, v: &[Nachhall], k: u8, z: &mut Gd<HBoxContainer>) {
         for n in v {
             let klang = Nachklang::neu(welt, n);

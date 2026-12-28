@@ -122,6 +122,7 @@ impl Welt {
     /// Once a second.
     pub(crate) fn regie_sekunde(&mut self) {
         self.regie_abgang();
+        self.handel_fragt();
         // What others have asked counts like his own.
         let neu = [self.vorfall_fragt().map_or(self.regie.gesehen[0], |v| v.id), self.bitten.iter().rev().find(|b| !b.still).map_or(0, |b| b.id)];
         if neu != self.regie.gesehen {
@@ -290,7 +291,10 @@ impl Welt {
         for id in um {
             let Some(i) = self.regie.offen.iter().position(|g| g.id == id) else { continue };
             let g = self.regie.offen.remove(i);
-            self.folgen_tragen(&g, &g.sonst);
+            match g.quelle {
+                Some(q) => self.anlass_vorbei(q),
+                None => self.folgen_tragen(&g, &g.sonst),
+            }
             self.beschlossen(&g, None);
         }
     }

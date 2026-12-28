@@ -56,9 +56,6 @@ impl Welt {
     }
     /// Whether the winter has this question today: one every other day, each once a winter, the one about the ice every other winter, and only where there is a choice.
     pub(crate) fn frage_moeglich(&self, f: Frage) -> bool {
-        if f == Frage::Steuer {
-            return self.schuldner().is_some();
-        }
         let tag = self.tag();
         let ruht = |g: Frage| match f {
             _ if g != f => TAGE,
@@ -74,6 +71,7 @@ impl Welt {
             Frage::Holz => self.holz_uebrig(2),
             Frage::Quartier => self.nachtgast.is_none() && self.freies_bett().is_some() && self.essen() >= 2 * self.haushalte.len() as u32,
             Frage::Eis => self.feuer_bringt() > 0,
+            // They come with it as a question of the director now, see handelsfrage.rs. Only a save may still be in the middle of it.
             Frage::Steuer => false,
         }
     }

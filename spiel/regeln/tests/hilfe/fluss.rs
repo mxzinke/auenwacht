@@ -36,6 +36,19 @@ pub struct Ereignis {
     /// What it is about, whoever has it: the same twice within the hour is a repetition.
     pub was: String,
     pub wieder: bool,
+    pub gross: bool,
+}
+/// What one minute has to offer.
+#[derive(Clone, Copy, Default, Debug)]
+pub struct Minute {
+    /// A question among the people, a big decision that is news, and something to plan.
+    pub klein: bool,
+    pub gross: bool,
+    pub plan: bool,
+    /// A lesson of the first hour.
+    pub lehre: bool,
+    /// Wants an answer right now.
+    pub fragen: usize,
 }
 #[derive(Clone, Debug)]
 pub struct Luecke {
@@ -69,6 +82,7 @@ struct Offen {
     was: String,
     klasse: Klasse,
     lohnt: bool,
+    gross: bool,
     /// Stands there until somebody takes it.
     dauerhaft: bool,
 }
@@ -86,6 +100,8 @@ pub struct Fluss {
     leer: f64,
     warum: HashMap<String, f64>,
     minute: [bool; 4],
+    jetzt: Minute,
+    pub minuten: Vec<Minute>,
     /// Since when nothing can be planned, and what stands in the way.
     planlos: f64,
     sperren: HashMap<String, f64>,
@@ -106,6 +122,8 @@ impl Fluss {
             leer: echt(w),
             warum: HashMap::new(),
             minute: [false; 4],
+            jetzt: Minute::default(),
+            minuten: vec![],
             planlos: echt(w),
             sperren: HashMap::new(),
             sperre: String::new(),
@@ -117,7 +135,7 @@ impl Fluss {
     }
     fn offen(&mut self, w: &Welt) -> Vec<Offen> {
         let mut v = vec![];
-        let mut da = |name: String, was: String, klasse, lohnt, dauerhaft| v.push(Offen { folge: lohnt, name, was, klasse, lohnt, dauerhaft });
+        let mut da = |name: String, was: String, klasse, lohnt, dauerhaft| v.push(Offen { folge: lohnt, name, was, klasse, lohnt, dauerhaft, gross: klasse == Klasse::Kampf });
         if let Some(x) = w.vorfall_fragt() {
             let g = wert::geschichte(x.was);
             da(format!("Geschichte {}", x.id), format!("{:?}", x.was), g.klasse, g.lohnt(), false);
@@ -183,6 +201,15 @@ impl Fluss {
         }
         if let Some(x) = w.vorfall_fragt() {
             v[0].folge = wert::geschichte(x.was).folge;
+            v[0].gross = wert::grosse_geschichte(x.was);
+        }
+        for o in &mut v {
+            let frage = |g: &&gelegenheit::Gelegenheit| wert::grosse_frage(g.was) && o.name == format!("Frage {}", g.id);
+            let plan = |k: &str| o.klasse == Klasse::Plan && o.name.starts_with(k);
+            o.gross |= w.gelegenheiten().iter().any(|g| frage(&g))
+                || o.name == "Fehdebrief"
+                || ["Land", "Vorhaben", "Kirche", "Kirchweih"].iter().any(|k| plan(k))
+                || self.bauten.iter().any(|b| wert::grosser_bau(b.0) && o.name == format!("Bau {:?} {}", b.0, b.1));
         }
         v
     }
@@ -221,13 +248,25 @@ impl Fluss {
             if x.is_none() {
                 let wieder = o.klasse != Klasse::Plan && o.klasse != Klasse::Kampf && self.zuletzt.get(&o.was).is_some_and(|t| jetzt - t < STUNDE);
                 self.zuletzt.insert(o.was.clone(), jetzt);
-                self.ereignisse.push(Ereignis { zeit: seit, klasse: o.klasse, lohnt: o.lohnt, folge: o.folge, geschichte: o.name.starts_with("Geschichte"), was: o.was, wieder });
+                self.ereignisse.push(Ereignis {
+                    zeit: seit,
+                    klasse: o.klasse,
+                    lohnt: o.lohnt,
+                    folge: o.folge,
+                    geschichte: o.name.starts_with("Geschichte"),
+                    gross: o.gross,
+                    was: o.was,
+                    wieder,
+                });
             }
             let ab = x.map_or(jetzt, |x| x.0);
             self.gesehen.insert(o.name, (ab, jetzt));
+            self.jetzt.plan |= o.klasse == Klasse::Plan;
             if !o.dauerhaft || jetzt - ab < FRISCH {
                 irgendwas = true;
                 lohnt |= o.lohnt;
+                self.jetzt.gross |= o.lohnt && o.gross;
+                self.jetzt.klein |= o.lohnt && !o.gross && o.klasse != Klasse::Plan;
             }
         }
         let n = Self::dringend(w);
@@ -252,7 +291,10 @@ impl Fluss {
             *self.warum.entry(grund).or_default() += 1.;
         }
         self.minute = [self.minute[0] | lohnt, self.minute[1] | irgendwas, self.minute[2] | planbar, self.minute[3] | !w.handgriffe().is_empty()];
+        self.jetzt.lehre |= w.lehre().is_some();
+        self.jetzt.fragen = self.jetzt.fragen.max(w.offene_fragen());
         if seit.round() as u64 % 60 == 59 {
+            self.minuten.push(std::mem::take(&mut self.jetzt));
             let v = &mut self.viertel[i];
             v.minuten += 1;
             v.lohnend += self.minute[0] as u32;

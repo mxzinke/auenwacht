@@ -70,6 +70,18 @@ Tafel, Zettel am Rand, Zeichen über dem Kopf, Töne, Preis- und Folgenzeichen e
 | `Spaeter(fall, tage)` | Kommt später mit denselben Leuten wieder. **Nur für `Fall::Dorf`**; andere Module nehmen `Eigen` und melden selbst mit `von_bis` an |
 | `Eigen(n)` | Geht an `Welt::eigene_folge` |
 
+## Handel und Steuern
+
+`regeln/src/anlass.rs` rechnet weiter selbst aus, was es im Handel und bei den Steuern zu entscheiden gibt, was es kostet und was daraus wird. `regeln/src/handelsfrage.rs` macht aus jedem Eintrag von `Welt::anlaesse()` eine Frage und sucht jemanden, der sie stellt: den Händler, jemanden am Markt oder die Familie, die nicht zahlen kann. Die Frage trägt in `quelle` die Nummer des Anlasses. Ihre Wege sind dann nur noch Zeichen für die Tafel, gebucht wird allein in `anlass_antwort`. `Befehl::Urteil` und `Befehl::Anlass` führen beide dorthin, und danach ist die Frage in beiden Fällen weg.
+
+| Nummer | Was |
+|---|---|
+| `Fall::Markt(0)` | Ein Händler will einen ganzen Posten loswerden |
+| `Fall::Markt(1)` | Zwei Nachbarn haben Krieg, einer zahlt mehr |
+| `Fall::Markt(2)` | Eine Familie kann die Steuer nicht bezahlen |
+
+Ein neues Geschäft braucht einen Eintrag in `Geschaeft`, einen Arm in `handelsfrage` und eine Zeile Worte. Dort gibt es außer `{n}` und `{a}` auch `{w}` (Ware), `{m}` (Menge mit Ware), `{t}` (Taler) und `{f}` (der andere Nachbar).
+
 ## Nachfragen und zurücknehmen
 
 - `urteil(fall)` gibt die letzte Entscheidung: welcher Weg (`None`, wenn niemand geantwortet hat) und wann, gemessen in `spielzeit()`.

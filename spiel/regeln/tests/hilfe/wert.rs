@@ -1,7 +1,8 @@
 //! Is a question worth asking? At least two ways somebody would go, a price one can see, and something that comes of it later.
 //! The little stories are judged by their numbers alone, the older ones by hand.
 use regeln::{
-    gelegenheit::{Folge, Gelegenheit, Seite, Weg},
+    Art,
+    gelegenheit::{Fall, Folge, Gelegenheit, Seite, Weg},
     klein::KLEIN,
     vorfall::{Fremd, Sache},
     wunsch::Anliegen,
@@ -83,6 +84,16 @@ pub fn bitte(a: Anliegen) -> Wert {
         _ => Wert { wege: false, preis: true, folge: true, klasse: Klasse::Botengang },
     }
 }
+/// Winter, neighbours, castle and land carry on for a long time. All else is over by the evening.
+pub fn grosse_frage(f: Fall) -> bool {
+    matches!(f, Fall::Winter(_) | Fall::Land(_) | Fall::Herrschaft(_))
+}
+pub fn grosse_geschichte(s: Sache) -> bool {
+    s == Sache::Herold || matches!(s, Sache::Klein(k) if KLEIN[k as usize].frage.is_some())
+}
+pub fn grosser_bau(a: Art) -> bool {
+    a.burgteil() || a.vorhaben() || a == Art::Burg
+}
 /// Every story there is.
 pub fn alle() -> impl Iterator<Item = Sache> {
     use Sache::*;
@@ -132,8 +143,10 @@ fn wegbilanz(w: &Weg) -> [f32; 6] {
 pub fn frage(g: &Gelegenheit) -> Wert {
     let b: Vec<_> = g.wege.iter().map(wegbilanz).collect();
     let schlaegt = |a: &[f32; 6], x: &[f32; 6]| a != x && a.iter().zip(x).all(|(a, x)| a >= x);
-    let wege = b.iter().filter(|x| !b.iter().any(|a| schlaegt(a, x))).count() > 1;
-    let preis = b.iter().any(|b| b[0] < 0. || b[1] < 0. || b[2..].iter().any(|x| *x < -MERKLICH));
-    let folge = g.wege.iter().flat_map(|w| &w.folgen).any(|f| matches!(f, Folge::Bund(_) | Folge::Ruf(_) | Folge::Spaeter(..) | Folge::Eigen(_)));
+    // Two neighbours remember it, and no thaler shows that.
+    let gunst = g.was == regeln::handelsfrage::NACHFRAGE;
+    let wege = gunst || b.iter().filter(|x| !b.iter().any(|a| schlaegt(a, x))).count() > 1;
+    let preis = gunst || b.iter().any(|b| b[0] < 0. || b[1] < 0. || b[2..].iter().any(|x| *x < -MERKLICH));
+    let folge = g.wege.iter().flat_map(|w| &w.folgen).any(|f| matches!(f, Folge::Bund(_) | Folge::Ruf(_) | Folge::Spaeter(..) | Folge::Eigen(_))) || gunst;
     Wert { wege, preis, folge, klasse: if g.zweiter.is_some() { Klasse::Konflikt } else { Klasse::Abwaegen } }
 }

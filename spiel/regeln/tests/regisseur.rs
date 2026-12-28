@@ -14,7 +14,7 @@ use regeln::{
 };
 use std::collections::HashSet;
 
-/// Three days in three valleys, the lord answers now and then, and another one never does.
+/// Three days in three valleys, the lord answers now and then, and another one never does. What the market brings is another wagon every time.
 #[test]
 fn nie_zu_viel_auf_einmal_und_nichts_zweimal() {
     for (saat, stumm) in [(2, false), (5001, false), (5017, true)] {
@@ -32,7 +32,7 @@ fn nie_zu_viel_auf_einmal_und_nichts_zweimal() {
             }
             let neu = (w.gemeldet - gelesen) as usize;
             gelesen = w.gemeldet;
-            gefragt.extend(w.meldungen.iter().rev().take(neu).filter_map(|m| if let Was::Frage(f, _) = &m.was { Some(*f) } else { None }));
+            gefragt.extend(w.meldungen.iter().rev().take(neu).filter_map(|m| if let Was::Frage(f, _) = &m.was { Some(*f) } else { None }).filter(|f| !matches!(f, Fall::Markt(_))));
             assert!(w.gelegenheiten().len() <= OFFEN && w.gelegenheiten().iter().filter(|g| g.frist.is_some()).count() <= MIT_FRIST);
             for g in w.gelegenheiten() {
                 assert!(w.wer(g.mensch).is_some_and(|m| m.tot.is_none()), "{:?} ohne Fragenden", g.was);
