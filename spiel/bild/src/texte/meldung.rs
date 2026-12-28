@@ -224,6 +224,11 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 K::Feindlich => schlecht("knopf", "wache", format!("Vor {name} wird gekämpft.")),
                 K::Geschlagen => gut("knopf", "wache", format!("Die Leute von {name} fliehen in ihre Burg.")),
                 K::Gewichen => schlecht("knopf", "wache", "Eine deiner Rotten flieht.".into()),
+                K::InSicht => gut("knopf", "wache", format!("Deine Leute liegen vor {name} im Gras.")),
+                K::Bemerkt => schlecht("knopf", "wache", format!("{name} hat deine Leute gesehen.")),
+                K::Verfolgt => schlecht("knopf", "wache", format!("Die Leute von {name} setzen deinen nach.")),
+                K::Heimgekehrt(0) => schlecht("knopf", "wache", format!("Deine Leute sind ohne Beute aus {name} zurück.")),
+                K::Heimgekehrt(n) => gut("knopf", "taler", format!("Deine Leute sind aus {name} zurück. Die Beute ist {n} Taler wert.")),
                 K::Ziel(z) => gut("knopf", "fest", format!("Du hast ein großes Ziel erreicht: {}.", z.name())),
             }
         }

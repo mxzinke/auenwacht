@@ -61,6 +61,7 @@ impl Welt {
             Rottenbefehl::Aufloesen(id) => {
                 let r = self.rotte(id).filter(|r| r.seite == Seite::Wir && r.art != Truppenart::Wache).ok_or(Nein::Gesperrt)?;
                 let ids: Vec<u32> = r.leute.clone();
+                self.aus_dem_zug(id);
                 self.entlasse(&ids);
                 Ok(())
             }
@@ -94,11 +95,17 @@ impl Welt {
             }
             Rottenbefehl::Ziel(id, k) => {
                 let a = self.rottenziel(id, k)?;
+                self.aus_dem_zug(id);
                 self.beauftrage(id, a);
                 Ok(())
             }
             Rottenbefehl::Zurueck(id) => {
                 self.rotte(id).filter(|r| r.seite == Seite::Wir && r.im_dienst()).ok_or(Nein::Gesperrt)?;
+                if let Some(z) = self.im_raub(id).map(|z| z.id) {
+                    // Called back is called back; on the way home already there is nothing more to say.
+                    let _ = self.zugwort(z, super::zug::Zugwort::Umkehren);
+                    return Ok(());
+                }
                 self.beauftrage(id, Auftrag::Zurueck);
                 Ok(())
             }

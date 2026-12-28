@@ -340,6 +340,8 @@ pub enum Wirkung {
     Zuschuetten(u32),
     /// The spear on the shoulder becomes his own, until he is sent home.
     Ruesten,
+    /// Takes his share of what this raid is after.
+    Beute(u32),
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.
@@ -542,6 +544,9 @@ pub struct Mensch {
     pub rotte: Option<u32>,
     #[serde(default)]
     pub waffe: bool,
+    /// Leads a beast on a rope.
+    #[serde(default)]
+    pub treibt: bool,
     /// 0 on the ground, 1 on top of the wall, in between on a ladder.
     #[serde(default)]
     pub hoch: f32,

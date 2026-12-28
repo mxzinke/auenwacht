@@ -43,6 +43,7 @@ mod not;
 mod plaetze;
 mod raten;
 mod raub;
+mod raubzug;
 mod regeljagd;
 mod springt;
 mod stand;
