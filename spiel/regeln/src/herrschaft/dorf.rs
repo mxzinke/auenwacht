@@ -154,6 +154,10 @@ impl Welt {
         let mut fertig = false;
         for x in self.herrschaften.liste[nr].dorf.bauten.iter_mut().filter(|x| x.wehr.is_none()) {
             wohnt += (x.art == Wohnhaus) as usize;
+            if x.brand <= 0. && x.schaden > 0. {
+                // New boards every day until nothing is to be seen any more.
+                x.schaden = (x.schaden - 0.2).max(0.);
+            }
             let war = x.fortschritt;
             x.fortschritt = if x.art == Wohnhaus && wohnt > steht { im_bau.unwrap_or(0.02).clamp(0.02, 0.99) } else { (war + if x.art == Wohnhaus { 1. } else { 0.15 }).min(1.) };
             if x.fortschritt >= 1. && war < 1. {

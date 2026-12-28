@@ -48,6 +48,11 @@ pub struct Kontobuch {
     pub haende: [f32; 4],
     /// Lying wounded.
     pub wunde: f32,
+    /// Young cattle that can be led away, and bundles of what they have too much of.
+    #[serde(default)]
+    pub vieh: f32,
+    #[serde(default)]
+    pub waren: f32,
 }
 /// What a day is like out there.
 #[derive(Clone, Copy, Debug)]
@@ -69,6 +74,8 @@ impl Kontobuch {
             holz: koepfe * 1.2,
             taler: 40. + 60. * (wesen.ziel == Trachten::Taler) as u8 as f32,
             waffen,
+            vieh: koepfe / 11.,
+            waren: 8.,
             ..Self::default()
         }
     }
@@ -85,7 +92,11 @@ impl Kontobuch {
     }
     /// What all of it would be worth to us, in thalers.
     pub fn wert(&self) -> f32 {
-        self.taler + self.essen * Ware::Korn.wert() as f32 + self.holz * Ware::Brennholz.wert() as f32 + self.waffen as f32 * Ware::Waffen.wert() as f32
+        self.taler
+            + self.essen * Ware::Korn.wert() as f32
+            + self.holz * Ware::Brennholz.wert() as f32
+            + self.waffen as f32 * Ware::Waffen.wert() as f32
+            + self.vieh * crate::bulle::KALB as f32
     }
     pub fn ein_tag(&mut self, w: &Wesen, t: Tag) {
         let [korn, wald] = t.strich.boden();
@@ -129,6 +140,8 @@ impl Kontobuch {
         } else if self.einwohner < self.haeuser as f32 * JE_HAUS && self.vorrat_tage() > 5. {
             self.einwohner = (self.einwohner * 1.006 + 0.05).min(self.haeuser as f32 * JE_HAUS);
         }
+        self.vieh += ((self.einwohner / 11. - self.vieh) * 0.04).clamp(-0.1, 0.25);
+        self.waren = (self.waren + rest * 0.12).min(24.);
         self.bauen(w, t.sorge);
         // What rots and what is drunk: nobody keeps a barn for ten years.
         self.essen = self.essen.min(isst * 40.);

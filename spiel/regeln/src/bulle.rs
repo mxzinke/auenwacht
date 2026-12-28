@@ -82,7 +82,7 @@ pub struct Vieh {
     traechtig: f32,
 }
 impl Gang {
-    fn neu(ort: Ort, blick: f32) -> Self {
+    pub(crate) fn neu(ort: Ort, blick: f32) -> Self {
         Self { ort, blick, ..Default::default() }
     }
     /// One tenth of a second along its way, turning on its feet. True when there is nothing left of the way.
@@ -527,7 +527,9 @@ impl Welt {
             g.schritt(if d > nah + 2. { 1.7 } else { 1.1 }, false);
             return true;
         }
-        let Some(w) = self.vieh.bulle.as_ref().and_then(|b| self.bau(b.weide)).filter(|w| w.fertig()).cloned() else {
+        // Without a bull any pasture will do.
+        let weide = self.vieh.bulle.as_ref().and_then(|b| self.bau(b.weide)).or_else(|| self.bauten.iter().find(|b| b.art == Weide && b.fertig()));
+        let Some(w) = weide.filter(|w| w.fertig()).cloned() else {
             g.tempo = 0.;
             return true;
         };
