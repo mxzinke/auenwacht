@@ -231,9 +231,6 @@ impl Werk {
                 t.add_child(&k);
                 return Some(t);
             }
-            if let Some(f) = welt.hausfrage().filter(|f| f.haus == id) {
-                t.add_child(&self.vergabe(welt, &f.paar));
-            }
             if let Some((ort, _)) = welt.burgturm().filter(|x| b.art == Art::Burg && x.1 >= 1.) {
                 let nach = welt.fremder_rauch().unwrap_or(ort);
                 t.add_child(&self.satz("Der hölzerne Turm steht schon. Von oben sieht man über das ganze Tal hinaus.", 17, 290.));
@@ -264,9 +261,12 @@ impl Werk {
         let mut familien = welt.haushalte.iter().filter(|h| if b.art == Art::Burg { h.haus.is_none() } else { h.haus == Some(id) }).peekable();
         let mut anbau = self.anbaureihe(welt, b, s);
         if b.art == Art::Wohnhaus {
-            match familien.next() {
-                Some(h) => r.add_child(&self.haushalt(welt, h)),
-                None => r.add_child(&self.ankommen(&warum::Ankunft::neu(welt))),
+            if let Some(f) = welt.hausfrage().filter(|f| f.haus == id) {
+                r.add_child(&self.vergabe(welt, &f.paar));
+            } else if let Some(h) = familien.next() {
+                r.add_child(&self.haushalt(welt, h));
+            } else {
+                r.add_child(&self.ankommen(&warum::Ankunft::neu(welt)));
             }
         }
         if b.art.plan().haende > 0 {

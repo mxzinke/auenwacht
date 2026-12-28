@@ -9,6 +9,7 @@ thread_local! {
     pub(super) static KARTE_HIER: RefCell<Option<(u64, u64, Gd<Texture2D>)>> = RefCell::default();
 }
 pub fn vergiss() {
+    super::leiste::GRAU.with_borrow_mut(|b| b.clear());
     BILDER.with(|b| b.borrow_mut().clear());
     KARTE_HIER.with(|b| b.borrow_mut().take());
     KAESTEN.with(|b| b.borrow_mut().clear());

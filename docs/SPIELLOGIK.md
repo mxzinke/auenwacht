@@ -192,7 +192,7 @@ Danach soll man wissen: **Ich kann bauen, ich kann entscheiden, man mag mich daf
 
 **So geht es weiter:** In der ersten Viertelstunde kommt etwa jede Minute ein Erfolg, danach alle paar Minuten. Immer laufen drei Dinge zugleich: eines ist in Sekunden fertig, eines in Minuten, eines erst morgen. So gibt es stets einen Grund, noch kurz zu bleiben.
 
-*Heute im Spiel:* Das erste Haus steht nach etwa drei Minuten, der erste Händler kommt nach gut einer halben Stunde, der Bote noch später.
+*Heute im Spiel:* Am Karren liegen die Balken für ein Haus zugeschnitten bereit. Beim Bau zeigt Wendelin einmal die Zeitknöpfe oben rechts, sofern du noch nicht selbst beschleunigt hast. Sobald es steht, kannst du am Haus oder bei den Leuten entscheiden, wer einzieht. Der Krämer kauft dir etwas vom Vorrat ab und kommt am nächsten Tag zum Tauschen wieder. Der Gruß an den Reiter verändert das Ansehen beim Nachbarn. Danach kommt eine Familie mit vier Leuten, wenn Platz und Essen reichen. Die Entscheidung über das Haus und die beiden Besucher warten auch über das Speichern hinaus.
 
 ## 8. Alles sehen, nach und nach bauen
 
@@ -214,6 +214,8 @@ Einwohner bekommst du durch Häuser, Essen und Beliebtheit. Damit hängt auch da
 **Die Bewohner steigen auf.** Eine Familie, die lange zufrieden ist und ein gutes Haus hat, wird vom Knecht zum Handwerker und dann zum Bürger. Ihr Haus wird sichtbar schöner. Sie zahlt mehr, will aber auch mehr: erst Bier und Tuch, später Wein und Glas. Geht es ihr lange schlecht, zieht sie eher weg, zurückgestuft wird niemand.
 
 *Heute im Spiel:* Bei Forsthütte, Uferhaus, Bauernhof, Berghütte und Handwerkerhaus zeigen kleine Bilder, welcher Anbau welche Ware liefert. Beim Setzen siehst du, was daneben passt. Danach markieren Pflöcke und Schnur bis zu zwei Plätze. Ein Klick baut dort oder merkt den Platz vor, bis das Haus steht. Das Kreuz blendet den Vorschlag für dieses Haus dauerhaft aus. Holzfäller, Säge, Fischer und Steinbruch kommen beim ersten Mal weiterhin von allein. In der Haustafel zeigt „Gehört daneben“, was schon steht.
+
+Bei einer Gründung zeigt die Bauleiste die Häuser und ihre Anbauten von Anfang an. Die grauen Zeichen tragen die nötige Einwohnerzahl. Neue Möglichkeiten leuchten kurz auf und bleiben auch nach einem Wegzug oder Todesfall erhalten. Die Burg hat ihren festen Platz, ihre Ausbauten findest du bei der Burg. Alte Spielstände behalten ihre bisherigen Baurechte.
 
 ## 9. Die Welt
 

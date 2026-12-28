@@ -2,7 +2,7 @@
 //! camp until the lord has his castle built on the spot, see `burg_ausbauen`.
 use crate::bauen::{Art::*, Bau};
 use crate::lagerstapel::{HERRENZELT, Kasten, ZELT, auf_dem_karren, drin, getrennt, ladeplatz, von};
-use crate::leute::{Mensch, Tun};
+use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::{Ort, Ware, Ware::*, Welt, Zufall, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -109,6 +109,8 @@ pub struct Gruendung {
     /// Household and place.
     pub(crate) belegt: Vec<(u32, u8)>,
     pub angezuendet: bool,
+    #[serde(default)]
+    pub(crate) ausbau: Option<crate::freischalten::Ausbau>,
     #[serde(default)]
     pub lehren: crate::einleitung::Lehren,
     #[serde(default)]
@@ -219,9 +221,26 @@ impl Welt {
             self.hof_geaendert();
         }
     }
-    /// Lights the fire. If nobody does, somebody is cold soon enough and does it himself.
+    /// Gather at separate spots around the fire. Whoever is already at work can finish their load.
     pub(crate) fn anzuenden(&mut self) -> bool {
-        self.gruendung.as_mut().is_some_and(|g| !std::mem::replace(&mut g.angezuendet, true))
+        let Some(g) = self.gruendung.as_mut().filter(|g| !g.angezuendet) else { return false };
+        g.angezuendet = true;
+        let feuer = g.feuer;
+        if !self.lagerplatz() || self.alarm() || self.bauten.iter().any(|b| b.brand > 0.) {
+            return true;
+        }
+        for h in &mut self.haushalte {
+            h.entscheidung(|h| h.dank = (h.dank + 0.32).min(1.));
+        }
+        self.launen();
+        let mut leute: Vec<_> = self.dorf().filter(|m| !m.buendel && !m.krank && !Self::beauftragt(m)).map(|m| (m.id, m.ort)).collect();
+        let mut frei: Vec<_> = (0..WARTENDE).filter_map(|k| self.wartet_am_feuer(k).map(|p| p.0)).collect();
+        for (id, von) in leute.drain(..) {
+            let Some(k) = (0..frei.len()).min_by(|&a, &b| abstand(frei[a], von).total_cmp(&abstand(frei[b], von))) else { break };
+            let ort = frei.swap_remove(k);
+            self.rufe(id, vec![Tun::Geh(ort), Tun::Schau(feuer), Tun::Tu(Haltung::Jubeln, 2.5, Wirkung::Nichts), Tun::Tu(Haltung::Stehen, 7., Wirkung::Nichts)]);
+        }
+        true
     }
     /// The castle stands: tents and cart are gone, and what lay on the cart lies in its cellar.
     pub(crate) fn burg_steht(&mut self) {
@@ -296,7 +315,7 @@ impl Welt {
         let plaene: Vec<_> = (0..3).map(|k| bauplan((zuerst + k) % 3)).collect();
         let bester = plaene.iter().position(|p| p.0 && p.4.len() >= AM_FEUER).or_else(|| (0..3).rev().max_by_key(|&k| (plaene[k].0, plaene[k].4.len()))).unwrap_or(0);
         let (_, feuer, karren, schlaf, plaetze) = plaene.into_iter().nth(bester).unwrap();
-        Gruendung { feuer, karren, schlaf, plaetze, ..Default::default() }
+        Gruendung { feuer, karren, schlaf, plaetze, ausbau: Some(crate::freischalten::Ausbau::neu()), stunde: crate::stunde::Stunde::neu(), ..Default::default() }
     }
     /// A village that begins with nothing but what a cart holds. The valley is the same as in `neu`.
     pub fn gegruendet(saat: u64, wie: &Aufbruch) -> Self {

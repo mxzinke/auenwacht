@@ -286,6 +286,12 @@ fn spiele(w: &mut Welt, suche: &mut Suche) {
 }
 /// Everything a player does besides building.
 pub fn regiere(w: &mut Welt, suche: &mut Suche) {
+    if w.lehre() == Some(regeln::einleitung::Lehre::Feuer) {
+        w.befehl(Befehl::Anzuenden).unwrap();
+    }
+    if let Some(f) = w.hausfrage() {
+        w.befehl(Befehl::Vergib(f.paar[0])).unwrap();
+    }
     // Stone goes into the street first, then into walls and castle.
     let strasse = suche.tuechtig && w.rang < wunsch::Rang::Marktflecken && w.hauptstrasse_fest() < 0.8;
     if let Some(b) = bitte::einloesen(w) {

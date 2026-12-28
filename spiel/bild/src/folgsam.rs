@@ -72,7 +72,10 @@ pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<St
             let b = match welt.lehre()? {
                 Lehre::Vergabe => Befehl::Vergib(welt.hausfrage()?.paar[stur as usize]),
                 Lehre::Dach => Befehl::Versprich(welt.bitten.iter().find(|b| b.stand == Stand::Offen && b.was == Anliegen::Dach)?.id),
-                Lehre::Tausch | Lehre::Bote => Befehl::Entscheide((0..3).find(|&k| welt.wahl_moeglich(k))?),
+                Lehre::Tausch | Lehre::Bote => match welt.gelegenheiten().iter().find(|g| matches!(g.was, regeln::stunde::KRAEMER | regeln::stunde::GRUSS)) {
+                    Some(g) => Befehl::Urteil { frage: g.id, weg: (0..3).find(|&k| welt.weg_moeglich(g, k))? },
+                    None => Befehl::Entscheide((0..3).find(|&k| welt.wahl_moeglich(k))?),
+                },
                 Lehre::Turm => Befehl::Lehre { alle: false },
                 _ => return None,
             };

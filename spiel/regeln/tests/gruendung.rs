@@ -78,6 +78,9 @@ fn aus_dem_lagerplatz_wird_die_burg() {
     w.ohne_vorfaelle = true;
     assert_eq!(w.befehl(Befehl::Burg), Err(bauen::Nein::Gesperrt), "Ohne ein einziges Haus baut niemand eine Burg");
     w.rang = Rang::Hofdorf;
+    assert_eq!(w.befehl(Befehl::Burg), Err(bauen::Nein::Gesperrt));
+    w.familie_kommt(4);
+    w.familie_kommt(4);
     let mut turm = false;
     let (ort, id) = (w.bauten[0].ort, w.bauten[0].id);
     assert_eq!(w.burg_naechstes(), Some(Art::Burg));
@@ -129,18 +132,46 @@ fn ein_stand_mit_lagerplatz_laedt_wieder() {
 
 #[test]
 fn ein_kleiner_anfang_waechst_und_ueberlebt_den_winter() {
-    for saat in 0..2 {
+    let lang = std::env::var_os("ANFANG_LANG").is_some();
+    for saat in 0..if lang { 8 } else { 2 } {
         let mut w = dorf(saat);
         w.kenner = true;
         let mut s = spieler::Suche::default();
-        while w.tag() < kalender::im_jahre(0, kalender::WINTER) + 1 {
+        let mut vorher = w.baustufe();
+        let winter = kalender::im_jahre(0, kalender::WINTER) + 1;
+        let mut tote = 0;
+        while w.tag() < winter || lang && w.baustufe() != Some(80) && w.tag() < kalender::im_jahre(2, 0) {
             w.schritt();
+            if tote != w.geschichte.tote {
+                tote = w.geschichte.tote;
+                println!("Saat {saat}, Tag {}, Todesfall {:?}", w.tag(), w.meldungen.iter().rev().find(|m| matches!(m.was, Was::Tot(..))).map(|m| &m.was));
+                if w.tag() < winter {
+                    assert_eq!(tote, 0, "Saat {saat}");
+                }
+            }
+            if w.baustufe() != vorher {
+                vorher = w.baustufe();
+                println!("Saat {saat}: Tag {}, {} Einwohner, Stufe {:?}", w.tag(), w.einwohner(), vorher);
+                if vorher == Some(22)
+                    && w.einwohner() == 22
+                    && let Ok(dir) = std::env::var("ANFANG_FOTOS")
+                {
+                    std::fs::write(format!("{dir}/7-leiste.json"), w.speichern()).unwrap();
+                }
+            }
             if w.takt % 100 == 0 {
+                if lang && w.tag() >= winter {
+                    s.tuechtig = true;
+                }
                 spieler::regiere(&mut w, &mut s);
             }
         }
         println!("Saat {saat}: {} Leute, {:?}, {:?}, {} Tote", w.einwohner(), w.rang, w.burgstand(), w.geschichte.tote);
-        assert_eq!(w.geschichte.tote, 0, "Saat {saat}");
+        if lang {
+            assert_eq!(w.baustufe(), Some(80), "Saat {saat}");
+        } else {
+            assert_eq!(w.geschichte.tote, 0, "Saat {saat}");
+        }
         assert!(w.einwohner() >= 16, "Saat {saat}: nur {} Leute", w.einwohner());
         w.bilanz().unwrap();
     }

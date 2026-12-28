@@ -11,6 +11,104 @@ pub(super) fn leuchte(b: &mut Gd<Button>) {
         t.tween_property(&k, "self_modulate", &Color::from_rgb(1., 1., 1.).to_variant(), 0.9);
     });
 }
+// Keep each house in the same position, including the ones that only appear
+// as proposals in the castle book. The castle button follows its upgrades.
+const BAUTEN: [Art; 37] = {
+    use Art::*;
+    [
+        Wohnhaus,
+        Forsthuette,
+        Holzfaeller,
+        Saege,
+        Uferhaus,
+        Fischer,
+        Bauernhof,
+        Acker,
+        Berghuette,
+        Steinbruch,
+        Lager,
+        Weg,
+        Burg,
+        Wachturm,
+        Muehle,
+        Backstube,
+        Foerster,
+        Marktplatz,
+        Handwerkerhaus,
+        Schmiede,
+        Taverne,
+        Mauer,
+        Tor,
+        Braukeller,
+        Salzerei,
+        Karrenschuppen,
+        Vorposten,
+        Keller,
+        Weide,
+        Ochsenstall,
+        Stollen,
+        Gaestekammer,
+        Brunnenhaus,
+        Glockenturm,
+        Gaestehaus,
+        Marktkreuz,
+        Stadtkirche,
+    ]
+};
+
+thread_local! {
+    pub(super) static GRAU: RefCell<std::collections::HashMap<Art,Gd<Texture2D>>> = RefCell::new(Default::default());
+}
+
+fn bau_grau(a: Art) -> Option<Gd<Texture2D>> {
+    GRAU.with(|cache| {
+        if let Some(t) = cache.borrow().get(&a) {
+            return Some(t.clone());
+        }
+        let mut i = baubild(a)?.get_image()?;
+        i.adjust_bcs(1.05, 0.9, 0.);
+        let t = ImageTexture::create_from_image(&i)?.upcast::<Texture2D>();
+        cache.borrow_mut().insert(a, t.clone());
+        Some(t)
+    })
+}
+
+impl Werk {
+    fn bauplatz_knopf(&self, welt: &Welt, art: Art, px: f32, an: bool) -> Gd<Button> {
+        let burg = art == Art::Burg;
+        let a = if burg { welt.burg_naechstes().unwrap_or(art) } else { art };
+        let frei = welt.bau_frei(art);
+        let tu = if burg { Wunsch::Wahl(Wahl::Bau(welt.burgbaustelle().map_or(welt.bauten[0].id, |b| b.id))) } else { Wunsch::Modus(werkzeug(a)) };
+        if !frei {
+            let n = art.ab_einwohnern();
+            let text = format!("{} · ab {n} Einwohnern\n{}", art.name(), texte::wozu(art));
+            let mut b = self.knopf(bau_grau(art), px, false, &text, tu);
+            b.set_disabled(true);
+            b.set_default_cursor_shape(control::CursorShape::ARROW);
+            b.add_theme_color_override("icon_disabled_color", Color::from_rgba(0.85, 0.85, 0.85, 0.84));
+            let mut z = self.zeile(1);
+            let mut zahl = self.titel(&n.to_string(), 15, true);
+            zahl.add_theme_constant_override("outline_size", 4);
+            zahl.add_theme_color_override("font_outline_color", Color::from_rgb(0.12, 0.07, 0.03));
+            z.add_child(&self.bild(bild("knopf", "leute"), 18., ""));
+            z.add_child(&zahl);
+            stumm(&z.clone().upcast());
+            b.add_child(&z);
+            let g = z.get_combined_minimum_size();
+            z.set_position(Vector2::new((px - g.x) * 0.5, px - g.y));
+            return b;
+        }
+        let mut b = self.bauknopf(welt, a, px, an, tu);
+        if (!burg && !welt.erlaubt(a)) || welt.haupthaus_fehlt(a).is_some() {
+            self.matt(&mut b);
+            b.set_disabled(true);
+        }
+        if welt.eben_frei(art) {
+            leuchte(&mut b);
+        }
+        b
+    }
+}
 impl Tafel {
     /// The bar while a wall is drawn: the steward's ring, one step back, done.
     pub fn zugleiste(&mut self, s: Option<&Zugstand>) {
@@ -332,7 +430,9 @@ impl Tafel {
     }
     pub(super) fn uhr(&mut self, welt: &Welt, s: Stand2) {
         let jz = welt.jahreszeit() as usize;
+        let tempo_zeigen = welt.wendelin_bemerkt() == Some(regeln::einleitung::Lehre::Tempo);
         let st = stempel(|h| {
+            tempo_zeigen.hash(h);
             (welt.tag(), welt.termine(), welt.rang as u8, (s.tempo * 10.) as i32, welt.strenger_winter(), welt.jahrbuch.gelesen.is_some()).hash(h);
             if winter::sorgt(welt) {
                 let a = welt.winteraussicht();
@@ -405,7 +505,11 @@ impl Tafel {
             }
             let mut t = w.zeile(4);
             for (v, n, wort) in [(0., "pause", "Pause"), (1., "tempo1", "Normal"), (2., "tempo15", "Zügig"), (4., "tempo2", "Schnell")] {
-                t.add_child(&w.knopf(bild("knopf", n), if eng { 33. } else { 38. }, s.tempo == v, wort, Wunsch::Tempo(v)));
+                let mut knopf = w.knopf(bild("knopf", n), if eng { 33. } else { 38. }, s.tempo == v, wort, Wunsch::Tempo(v));
+                if tempo_zeigen {
+                    leuchte(&mut knopf);
+                }
+                t.add_child(&knopf);
             }
             match &mut rechts {
                 Some(r) => {
@@ -428,7 +532,15 @@ impl Tafel {
         let wache = welt.bauten.iter().any(|b| b.art == Art::Wachturm && b.fertig());
         // Whoever has troops, could have them, or has made an enemy.
         let heer = wache || welt.unsere_rotten().next().is_some() || welt.herrschaften.liste.iter().any(|h| welt.feindlich(h.nr));
+        // The map and its column of buttons keep the bottom right corner.
+        let platz = self.wurzel.get_size().x - KARTE - 82.;
+        let spalten = if platz >= 944. { 19 } else { 13 };
+        let kachel = ((platz - (spalten as f32 * 3. + 59.)) / (spalten + 2) as f32).floor().clamp(35., 57.);
         let st = stempel(|h| {
+            (welt.baustufe(), welt.burg_naechstes(), welt.burgbaustelle().map(|b| b.id), spalten, kachel as i32).hash(h);
+            for a in BAUTEN {
+                (welt.erlaubt(a), welt.eben_frei(a)).hash(h);
+            }
             (welt.offen, welt.rang as u8, wein, wache, heer, format!("{:?}{:?}", s.modus, s.gruppe)).hash(h);
             let neu = REIHE[welt.offen.min(REIHE.len() - 1)];
             (welt.bauten.iter().any(|b| b.art == neu), welt.zeit - welt.geschichte.gewerk_seit < LEUCHTET).hash(h);
@@ -440,7 +552,8 @@ impl Tafel {
         });
         let w = self.werk.clone();
         self.leiste.setze(st, || {
-            let px = 64.;
+            let alles = welt.baustufe().is_some();
+            let px = if alles { kachel } else { 64. };
             // Room for everything that is still to come, so that no button ever moves.
             let platz = |n: usize| Vector2::new(n as f32 * (px + 5.) - 5. + 18., 0.);
             let mut oben: Option<Gd<MarginContainer>> = None;
@@ -458,7 +571,7 @@ impl Tafel {
                 b
             };
             // One button for each kind, its houses in a row above.
-            for (i, g) in GRUPPEN.iter().enumerate() {
+            for (i, g) in GRUPPEN.iter().enumerate().filter(|_| !alles) {
                 let meine: Vec<Art> = g.iter().copied().filter(|a| da.contains(a)).collect();
                 let Some(&kopf) = meine.first() else {
                     // An empty place in the shelf: here something is still to come.
@@ -569,6 +682,33 @@ impl Tafel {
             if wein {
                 werkzeug.add_child(&w.knopf(bild("knopf", "fest"), px, false, "Ein Fass Wein für alle", Wunsch::Tu(Befehl::Fest)));
             }
+            if alles {
+                z.queue_free();
+                let mut reihen = w.stapel(3);
+                for teil in BAUTEN.chunks(spalten) {
+                    let mut zeile = w.zeile(3);
+                    for &a in teil {
+                        zeile.add_child(&w.bauplatz_knopf(welt, a, px, an(a)));
+                    }
+                    reihen.add_child(&zeile);
+                }
+                let mut r = w.rahmen("leiste", 8.);
+                r.add_child(&reihen);
+                let mut e = w.zeile(6);
+                e.add_child(&r);
+                let mut extra = GridContainer::new_alloc();
+                extra.set_columns(2);
+                extra.set_custom_minimum_size(Vector2::new(2. * px + 4., 0.));
+                for mut k in werkzeug.get_children().iter_shared() {
+                    k.reparent(&extra);
+                }
+                werkzeug.queue_free();
+                let mut rechts = w.rahmen("leiste", 8.);
+                rechts.add_child(&extra);
+                rechts.set_v_size_flags(SizeFlags::SHRINK_END);
+                e.add_child(&rechts);
+                return Some(e.upcast());
+            }
             let mut unten = w.zeile(8);
             for (inhalt, n) in [(z, GRUPPEN.len()), (werkzeug, 4)] {
                 let mut r = w.rahmen("leiste", 9.);
@@ -586,5 +726,12 @@ impl Tafel {
             beide.add_child(&unten);
             Some(beide.upcast())
         });
+        let mitte = if welt.baustufe().is_some() { platz } else { self.wurzel.get_size().x };
+        let k = &mut self.leiste.knoten;
+        let x = (mitte - k.get_combined_minimum_size().x) * 0.5;
+        if (k.get_position().x - x).abs() > 0.1 {
+            let y = k.get_position().y;
+            k.set_position(Vector2::new(x, y));
+        }
     }
 }

@@ -119,6 +119,9 @@ impl Welt {
     }
     /// Work on this site goes so much faster just now.
     pub fn meister_treibt(&self, bau: u32) -> f32 {
+        if self.zugeschnitten(bau) && self.zimmern() {
+            return 4.;
+        }
         let da = self.baumeister.da.as_ref().filter(|g| g.phase == Phase::Baut && g.bau == bau);
         let steht = da.and_then(|g| self.wer(g.mensch)).is_some_and(|m| {
             m.drin.is_none()

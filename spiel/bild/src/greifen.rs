@@ -55,7 +55,7 @@ impl ISkeletonModifier3D for Greifer {
     }
 }
 /// Puts the wrist there. Upper arm and forearm keep their length, the elbow hangs down and out, the palm looks at `dort`.
-fn lege(g: &mut Gd<Skeleton3D>, [ober, unter, hand]: [i32; 3], ziel: Vector3, dort: Vector3) {
+pub(crate) fn lege(g: &mut Gd<Skeleton3D>, [ober, unter, hand]: [i32; 3], ziel: Vector3, dort: Vector3) {
     let [mut o, mut u, mut h] = [ober, unter, hand].map(|i| g.get_bone_global_pose(i));
     let (s, e, a) = (o.origin, u.origin, h.origin);
     let (l1, l2) = ((e - s).length(), (a - e).length());

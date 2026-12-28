@@ -187,6 +187,9 @@ impl Haushalt {
 }
 impl Welt {
     pub fn erlaubt(&self, art: Art) -> bool {
+        if self.baustufe().is_some() {
+            return self.eingefuehrt(art);
+        }
         let voraus = |a: Art| a != Burg && REIHE[..self.rang.reicht()].contains(&a);
         let frueh = self.gruendung.is_some() && matches!(art, Lager | Weg);
         frueh || self.eingefuehrt(art) || self.kenner && voraus(if art.wehr() { Mauer } else { art })
@@ -200,6 +203,9 @@ impl Welt {
     pub fn eingefuehrt(&self, art: Art) -> bool {
         if matches!(art, Pranger | Garten | Festplatz) {
             return true;
+        }
+        if self.baustufe().is_some() {
+            return art != Burg && !art.burgteil() && self.bau_frei(art) && (!art.vorhaben() || !self.bauten.iter().any(|b| b.art == art));
         }
         if art.vorhaben() {
             return self.vorhaben().contains(&crate::vorhaben::Vorhaben::Bau(art));
@@ -290,7 +296,7 @@ impl Welt {
         }
         // A farm without a field is a dead end: what leans on the house just finished is asked for the same evening.
         let anbau = self.naechste_lehre().is_some_and(|k| REIHE[k].plan().an.contains(&REIHE[self.offen]));
-        if (7..19).contains(&h) || (19..22).contains(&h) && (self.rang == Rang::Weiler || anbau) {
+        if self.baustufe().is_none() && ((7..19).contains(&h) || (19..22).contains(&h) && (self.rang == Rang::Weiler || anbau)) {
             self.wehr_einfuehren();
             self.naechstes_gewerk();
         }
@@ -382,7 +388,7 @@ impl Welt {
     /// A house that is useless alone calls for its other half the moment it stands: a hut for an axe, a bank for a fisher.
     pub(crate) fn andere_haelfte(&mut self, art: Art) {
         let folgt = REIHE[self.offen] == art && self.naechste_lehre().is_some_and(|k| REIHE[k].plan().an.contains(&art));
-        if self.gefuehrt && folgt {
+        if self.baustufe().is_none() && self.gefuehrt && folgt {
             self.oeffne();
         }
     }

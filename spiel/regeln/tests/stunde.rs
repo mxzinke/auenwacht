@@ -78,6 +78,12 @@ fn blick(w: &mut Welt, wie: Wie, sieht: bool, antwortet: bool) {
     if w.vorfall_offen().is_some() && antwortet {
         let _ = (0..3).find(|&k| w.wahl_moeglich(k)).map(|k| w.befehl(Befehl::Entscheide(k)));
     }
+    if antwortet && let Some(g) = w.gelegenheiten().first() {
+        let frage = g.id;
+        if let Some(weg) = (0..g.wege.len() as u8).find(|&k| w.weg_moeglich(g, k)) {
+            w.befehl(Befehl::Urteil { frage, weg }).unwrap();
+        }
+    }
     if !sieht {
         return;
     }
@@ -173,6 +179,8 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
                 Was::Umzug(_) => &mut a.rauch,
                 Was::Turm => &mut a.turm,
                 Was::Schleicher => &mut a.dieb,
+                Was::Frage(stunde::KRAEMER, _) => &mut a.haendler,
+                Was::Frage(stunde::GRUSS, _) => &mut a.bote,
                 Was::Vorfall(s, _) => {
                     a.geschichten += 1;
                     match s {
@@ -218,7 +226,7 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
                     orte.join("; ")
                 );
             }
-            let fragt = w.hausfrage().is_some() || w.vorfall_offen().is_some() || w.bitten.iter().any(|b| b.stand == Stand::Offen);
+            let fragt = !w.gelegenheiten().is_empty() || w.hausfrage().is_some() || w.vorfall_offen().is_some() || w.bitten.iter().any(|b| b.stand == Stand::Offen);
             gefragt = if fragt { gefragt.or(Some(jetzt)) } else { None };
             let seit = l.and_then(|l| a.kam.iter().find(|k| k.0 == l)).map_or(gebaut, |k| k.1.max(gebaut));
             let sieht = l == Some(Lehre::Feuer) || jetzt - seit >= SCHAUT;
@@ -275,7 +283,7 @@ fn taeler(n: u64) -> std::ops::Range<u64> {
     let von = zahl("VON", 0);
     von..von + zahl("ZAHL", n)
 }
-/// Smoke from the first house of one's own at minute eight or so, and everything else in its order.
+/// Even with forty-five seconds to consider each action, nobody misses a visit.
 #[test]
 fn die_erste_stunde_kommt_wie_im_drehbuch() {
     for wie in [Wie::Fisch, Wie::Acker] {
@@ -286,11 +294,11 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             let um = |was: &str, x: Option<f64>, von: f64, bis: f64| {
                 assert!(x.is_some_and(|x| (von..bis).contains(&x)), "{wie:?} {k}: {was} um {x:?} statt {von} bis {bis}");
             };
-            um("Rauch", a.rauch, 4., 11.);
+            um("Rauch", a.rauch, 1., 6.);
             um("Burgplatz", a.burg, 14., 24.);
             um("Dieb", a.dieb, 26., 36.);
-            um("Händler", a.haendler, 34., 46.);
-            um("Bote", a.bote, 52., 64.);
+            um("Händler", a.haendler, a.rauch.unwrap(), 8.);
+            um("Bote", a.bote, a.haendler.unwrap(), 10.);
             // Where hands are short it comes a little later, but not in every valley.
             steinlos += a.stein.is_none_or(|t| t > 42.) as usize;
             spaet += a.turm.is_none_or(|t| t > 61.) as usize;
@@ -350,7 +358,7 @@ fn wer_das_haus_bekommt_zieht_ein_und_die_anderen_ziehen_daneben() {
                 w.schritt();
             }
             assert!(w.hausfrage().is_none() && baue(&mut w, Art::Forsthuette, tor) && baue(&mut w, Art::Wohnhaus, tor), "Saat {saat}");
-            for _ in 0..200 {
+            while w.hausfrage().is_none() && minuten(&w) < 10. {
                 w.schritt();
             }
             let f = w.hausfrage().unwrap();
@@ -460,6 +468,7 @@ fn ein_lager_von_frueher_laedt() {
     for _ in 0..600 {
         w.schritt();
     }
+    w.befehl(Befehl::Anzuenden).unwrap();
     let frueher = |lehren: serde_json::Value| {
         let mut v: serde_json::Value = serde_json::from_str(&w.speichern()).unwrap();
         let alt = &mut v["gruendung"]["lehren"];
@@ -472,7 +481,419 @@ fn ein_lager_von_frueher_laedt() {
         w
     };
     let mitten = frueher(serde_json::json!({ "fertig": 1, "dran": ["Forst", w.zeit] }));
-    assert!(mitten.lehre() == Some(Lehre::Holz) && mitten.wird_gelehrt(), "{:?}", mitten.lehre());
+    assert!(mitten.lehre() == Some(Lehre::Haus) && mitten.wird_gelehrt(), "{:?}", mitten.lehre());
     let aus = frueher(serde_json::json!({ "fertig": u16::MAX, "dran": null }));
     assert!(aus.lehre().is_none() && !aus.wird_gelehrt());
+}
+
+fn foto(w: &Welt, name: &str) {
+    if w.saat == 1
+        && let Ok(dir) = std::env::var("ANFANG_FOTOS")
+    {
+        std::fs::write(format!("{dir}/{name}.json"), w.speichern()).unwrap();
+        println!(
+            "{name}: Feuer {:?} Karren {:?} Haus {:?} Gäste {:?} Familie {:?}",
+            w.beim_herrn(),
+            w.karren().map(|k| k.ort),
+            w.bauten.get(1).map(|b| b.ort),
+            w.gelegenheiten().iter().map(|g| (g.mensch, g.ort)).collect::<Vec<_>>(),
+            w.dorf().filter(|m| m.buendel).map(|m| m.ort).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn sechs_erfolge() {
+    use regeln::stunde::{GRUSS, KRAEMER};
+    let (mut groesste, mut danach) = (0, 0);
+    let mut verpasst = vec![];
+    for saat in [1, 0, 2, 3, 4, 5, 6, 7, 5001] {
+        let wie = Aufbruch::vorschlag(saat);
+        let mut w = if saat == 5001 {
+            let mut land = Welt::gross_gegruendet(saat, &wie);
+            land.sitze_beziehen(false);
+            assert!(land.echte_nachbarn());
+            land
+        } else {
+            Welt::gegruendet(saat, &wie)
+        };
+        let mut erfolge = vec![];
+        let mut seit = 0;
+        let mut letzte = 0;
+        let mut vergabe = None;
+        let mut erreicht = vec![];
+        let mut produziert = [0; WAREN];
+        let mut gebaut = false;
+        let mut fertig = false;
+        let mut frei = false;
+        for sek in 1..=900 {
+            for _ in 0..10 {
+                w.schritt();
+            }
+            if sek == 2 {
+                foto(&w, "0-leiste");
+            }
+            if sek == 4 {
+                let alt = w.beliebtheit();
+                w.befehl(Befehl::Anzuenden).unwrap();
+                assert!(w.beliebtheit() > alt);
+                erfolge.push(sek);
+            }
+            if sek == 14 {
+                foto(&w, "1-feuer");
+            }
+            if sek == 20 {
+                let ort = w.gemeint().into_iter().find(|g| g.art == Some(Art::Wohnhaus)).unwrap().ort;
+                assert!(baue(&mut w, Art::Wohnhaus, ort));
+            }
+            if std::env::var("ANFANG_FOTOS").is_ok() && !fertig && sek >= 20 && sek % 10 == 0 {
+                let b = &w.bauten[1];
+                println!(
+                    "{saat} nach {sek} s: {:.0}% {}/{} Holz/Bretter, {:?}",
+                    b.fortschritt * 100.,
+                    b.fehlt(Ware::Stamm),
+                    b.fehlt(Ware::Bretter),
+                    w.dorf().filter(|m| m.tauglich()).map(|m| m.haltung).collect::<Vec<_>>()
+                );
+            }
+            if !fertig && w.hat(Art::Wohnhaus) {
+                fertig = true;
+                vergabe = Some(sek + 9);
+                erfolge.push(sek);
+            }
+            if let Some(f) = w.hausfrage().filter(|_| vergabe == Some(sek)) {
+                foto(&w, "2-haus");
+                let [a, b] = f.paar.map(|h| w.haushalt(h).unwrap().laune);
+                let k = saat as usize % 2;
+                w.befehl(Befehl::Vergib(f.paar[k])).unwrap();
+                assert!(w.haushalt(f.paar[k]).unwrap().laune > [a, b][k]);
+                assert!(w.haushalt(f.paar[1 - k]).unwrap().laune < [a, b][1 - k]);
+                assert_eq!(w.haushalt(f.paar[k]).unwrap().haus, Some(f.haus));
+                for (i, h) in f.paar.into_iter().enumerate() {
+                    let person = w.wer(w.sprecher(h).unwrap()).unwrap();
+                    assert_eq!(w.einzug_freut(person), Some(i == k));
+                }
+                erfolge.push(sek);
+            }
+            if erfolge.get(2) == Some(&(sek - 1)) {
+                foto(&w, "3-vergabe");
+            }
+            if let Some(g) = w.gelegenheiten().first().cloned() {
+                if g.id != letzte {
+                    letzte = g.id;
+                    seit = sek;
+                }
+                if sek == seit + 6 {
+                    let gruss = g.was == GRUSS;
+                    if g.was == KRAEMER {
+                        foto(&w, "4-handel");
+                        let (ware, _) = g.wege[0].ware.unwrap();
+                        let da = w.bauten[0].lager[ware];
+                        w.bauten[0].lager[ware] = 0;
+                        assert!(!w.weg_moeglich(&g, 0), "kein Verkauf aus einem leeren Lager");
+                        w.bauten[0].lager[ware] = da;
+                    }
+                    if gruss {
+                        foto(&w, "5-reiter");
+                        assert!(w.reitet(g.mensch));
+                        assert_eq!(g.wege.len(), 3);
+                    }
+                    let (taler, ansehen) = (w.taler, w.ansehen());
+                    let weg = if gruss { (saat % 3) as u8 } else { (0..g.wege.len() as u8).find(|&k| w.weg_moeglich(&g, k)).unwrap() };
+                    w.befehl(Befehl::Urteil { frage: g.id, weg }).unwrap();
+                    if g.was == KRAEMER {
+                        assert!(w.taler > taler);
+                    }
+                    if gruss {
+                        assert_eq!(w.ansehen() - ansehen, [2, 1, -1][weg as usize]);
+                    }
+                    if g.was == KRAEMER || gruss || frei {
+                        erfolge.push(sek);
+                    }
+                }
+            }
+            if !frei && w.einwohner() >= 12 {
+                assert_eq!(erfolge.len(), 5, "Saat {saat} {erfolge:?}");
+                frei = true;
+                erfolge.push(sek);
+                foto(&w, "6-familie");
+                assert_eq!(w.dorf().filter(|m| m.buendel).count(), 4);
+                for m in w.dorf().filter(|m| m.buendel) {
+                    assert!(w.leute.iter().filter(|x| w.reitet(x.id)).all(|r| abstand(m.ort, r.ort) > 1.65));
+                }
+                println!("Saat {saat}: {erfolge:?}");
+            }
+            if sek == 195 && (!frei || erfolge[5] >= 195) {
+                println!(
+                    "Verspätet {saat}: {erfolge:?}, {:?}, {:?}, {:?}",
+                    w.lehre(),
+                    w.vorfall.as_ref().map(|v| v.was),
+                    w.leute.iter().filter(|m| m.haushalt == 0).map(|m| (&m.name, m.ort, m.plan.front())).collect::<Vec<_>>()
+                );
+                verpasst.push(saat);
+            }
+            if frei && sek % 35 == 0 && !gebaut {
+                let tor = w.bauten[0].welt([0., 22.]);
+                let arten = [Art::Forsthuette, Art::Uferhaus, Art::Wohnhaus, Art::Berghuette, Art::Bauernhof, Art::Acker, Art::Wohnhaus];
+                if let Some(a) = arten.into_iter().enumerate().find_map(|(i, a)| {
+                    (w.bauten.iter().filter(|b| b.art == a).count() <= arten[..i].iter().filter(|&&b| b == a).count() + (a == Art::Wohnhaus) as usize).then_some(a)
+                }) {
+                    let ziel = w.gemeint().iter().find(|g| g.art == Some(a)).map_or(tor, |g| g.ort);
+                    baue(&mut w, a, ziel);
+                } else {
+                    gebaut = true;
+                }
+            }
+            if frei {
+                if let Some(b) = w.bitten.iter().find(|b| b.stand == Stand::Offen).map(|b| b.id) {
+                    let _ = w.befehl(Befehl::Versprich(b));
+                }
+                if w.vorfall_offen().is_some() {
+                    let _ = (0..3).find(|&k| w.wahl_moeglich(k)).map(|k| w.befehl(Befehl::Entscheide(k)));
+                }
+                for b in &w.bauten[2..] {
+                    // Walls, roof and completion are visible independently of opening the site.
+                    for (i, schwelle) in [0.35, 0.75, 1.].into_iter().enumerate() {
+                        if b.fortschritt >= schwelle && !erreicht.contains(&(b.id, i)) {
+                            erreicht.push((b.id, i));
+                            erfolge.push(sek);
+                        }
+                    }
+                }
+                // Only the first fish, first boards, and so on. Another load
+                // of a familiar good should not hide a dull stretch.
+                if w.geschichte.gemacht.iter().zip(produziert).any(|(&n, alt)| n > 0 && alt == 0) {
+                    produziert = w.geschichte.gemacht;
+                    erfolge.push(sek);
+                }
+            }
+        }
+        w.bilanz().unwrap();
+        erfolge.push(900);
+        let pause = |ab| erfolge[ab..].windows(2).map(|p| p[1] - p[0]).max().unwrap_or(0);
+        groesste = groesste.max(pause(0));
+        if frei {
+            danach = danach.max(pause(5));
+            println!("Saat {saat}, längster Abstand {} s, ab Zuzug {} s", pause(0), pause(5));
+        }
+    }
+    assert!(verpasst.is_empty(), "Zu spät auf {verpasst:?}");
+    assert!(groesste <= 95 && danach <= 70, "Längste Pause {groesste} s, nach dem Zuzug {danach} s");
+}
+
+#[test]
+fn baustufen_ohne_sackgassen() {
+    use Art::*;
+    for saat in 0..8 {
+        let mut w = Welt::gegruendet(saat, &Aufbruch::vorschlag(saat));
+        let tor = w.bauten[0].welt([0., 22.]);
+        // The camp must provide fuel, food, a roof and a defence without stone, a castle or a new arrival.
+        for a in [Wohnhaus, Forsthuette, Uferhaus, Bauernhof] {
+            let um = w.gemeint().into_iter().find(|g| g.art == Some(a)).map_or(tor, |g| g.ort);
+            assert!(platz(&w, a, um).is_some(), "Saat {saat}, kein Platz für {a:?}");
+        }
+        for stufe in [8, 12, 16, 22, 30, 40, 55, 80] {
+            while w.einwohner() < stufe {
+                let fehlt = stufe - w.einwohner();
+                w.familie_kommt(if fehlt == 6 { 3 } else { fehlt.min(5) });
+            }
+            assert_eq!(w.baustufe(), Some(stufe));
+            for a in Art::ALLE.into_iter().filter(|a| !a.burgteil()) {
+                assert_eq!(w.bau_frei(a), a.ab_einwohnern() <= stufe, "{stufe}, {a:?}");
+                assert_eq!(w.eben_frei(a), stufe > 8 && stufe == a.ab_einwohnern());
+                if a != Burg {
+                    assert_eq!(w.erlaubt(a), w.bau_frei(a), "{stufe}, {a:?}");
+                }
+                if !a.plan().an.is_empty() && w.erlaubt(a) {
+                    assert!(a.plan().an.iter().any(|&eltern| w.bau_frei(eltern)), "Kein Stammhaus für {a:?}");
+                }
+            }
+            if stufe == 12 {
+                assert!(platz(&w, Berghuette, tor).is_some(), "Saat {saat}, Stein fehlt");
+            }
+        }
+        for m in w.leute.iter_mut().skip(8) {
+            m.tot = Some(0.);
+        }
+        assert_eq!(w.einwohner(), 8);
+        let mut v = Welt::laden(&w.speichern()).unwrap();
+        for _ in 0..125 {
+            v.schritt();
+        }
+        assert_eq!(v.baustufe(), Some(80));
+        assert!(v.erlaubt(Stollen) && !v.eben_frei(Stollen));
+    }
+}
+
+#[test]
+fn baustufen_behalten_alte_rechte() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    w.stelle_hin(Art::Stollen, [34., 35.], 0.);
+    w.offen = regeln::wunsch::REIHE.iter().position(|&a| a == Art::Muehle).unwrap();
+    let mut alt: serde_json::Value = serde_json::from_str(&w.speichern()).unwrap();
+    alt["gruendung"].as_object_mut().unwrap().remove("ausbau");
+    alt["gruendung"]["stunde"].as_object_mut().unwrap().remove("anfang");
+    let v = Welt::laden(&alt.to_string()).unwrap();
+    let v = Welt::laden(&v.speichern()).unwrap();
+    assert_eq!(v.baustufe(), Some(8));
+    for a in [Art::Stollen, Art::Berghuette, Art::Lager, Art::Weg, Art::Muehle] {
+        assert!(v.erlaubt(a) && !v.eben_frei(a), "{a:?}");
+    }
+    assert!(!v.bau_frei(Art::Stadtkirche));
+}
+
+#[test]
+fn baustufen_keine_zweiten_balken() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    let alt = w.beliebtheit();
+    w.befehl(Befehl::Lehre { alle: true }).unwrap();
+    assert_eq!(w.beliebtheit(), alt);
+    assert!(w.befehl(Befehl::Anzuenden).is_err());
+    let um = w.bauten[0].welt([0., 22.]);
+    assert!(baue(&mut w, Art::Wohnhaus, um));
+    let id = w.bauten[1].id;
+    assert!(w.meister_treibt(id) > 1.);
+    w.befehl(Befehl::Abriss(id)).unwrap();
+    for _ in 0..120 {
+        w.schritt();
+    }
+    let mut v = Welt::laden(&w.speichern()).unwrap();
+    assert!(baue(&mut v, Art::Wohnhaus, um));
+    let neu = v.bauten.last().unwrap().id;
+    assert_ne!(neu, id);
+    assert_eq!(v.meister_treibt(neu), 1.);
+    v.bilanz().unwrap();
+}
+
+#[test]
+fn baustufen_geduld_auch_nach_dem_laden() {
+    use regeln::stunde::{GRUSS, KRAEMER};
+    let mut w = Welt::gegruendet(2, &Aufbruch::vorschlag(2));
+    for _ in 0..950 {
+        w.schritt();
+    }
+    assert!(!w.feuerstelle().unwrap().brennt);
+    w.befehl(Befehl::Anzuenden).unwrap();
+    let um = w.karren().unwrap().ort;
+    assert!(baue(&mut w, Art::Wohnhaus, um));
+    for _ in 0..2100 {
+        w.schritt();
+    }
+    let f = w.hausfrage().unwrap();
+    assert!(w.gelegenheiten().iter().all(|g| g.was != KRAEMER));
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(w.hausfrage(), Some(f));
+    w.befehl(Befehl::Vergib(f.paar[0])).unwrap();
+    w.baut = true;
+    for _ in 0..400 {
+        w.schritt();
+    }
+    assert!(w.gelegenheiten().iter().all(|g| g.was != KRAEMER));
+    w.baut = false;
+    for fall in [KRAEMER, GRUSS] {
+        // After eight minutes reading, the next visitor may need to
+        // travel by daylight the following morning.
+        for _ in 0..(TAG as usize * 10) {
+            w.schritt();
+            if w.gelegenheiten().iter().any(|g| g.was == fall) {
+                break;
+            }
+            if let Some(b) = w.bitten.iter().find(|b| b.stand == Stand::Offen).map(|b| b.id) {
+                let _ = w.befehl(Befehl::Versprich(b));
+            }
+            if w.vorfall_offen().is_some() {
+                let _ = (0..3).find(|&k| w.wahl_moeglich(k)).map(|k| w.befehl(Befehl::Entscheide(k)));
+            }
+            if let Some(g) = w.gelegenheiten().first() {
+                let id = g.id;
+                let _ = (0..3).find(|&weg| w.befehl(Befehl::Urteil { frage: id, weg }).is_ok());
+            }
+        }
+        let g = w.gelegenheiten().iter().find(|g| g.was == fall).unwrap_or_else(|| panic!("{fall:?} fehlt an Tag {} um {} Uhr, {:?}", w.tag(), w.stunde(), w.lehre())).clone();
+        for _ in 0..4900 {
+            w.schritt();
+        }
+        w = Welt::laden(&w.speichern()).unwrap();
+        assert_eq!(w.gelegenheit_von(g.mensch).unwrap().id, g.id);
+        let b = Befehl::Urteil { frage: g.id, weg: 0 };
+        w.befehl(b.clone()).unwrap();
+        assert!(w.befehl(b).is_err());
+    }
+    w.bilanz().unwrap();
+}
+
+#[test]
+fn baustufen_bei_hunger_frost_und_raeubern() {
+    for saat in 0..8 {
+        let mut w = Welt::gegruendet(saat, &Aufbruch::vorschlag(saat));
+        w.ohne_vorfaelle = true;
+        // A winter evening after a missed meal, with two ordinary houses
+        // and no new craft. Only food and fuel from the cart are used.
+        let winter = kalender::im_jahre(0, kalender::WINTER);
+        w.zeit = (winter as f64 + 19.99 / 24.) * TAG as f64;
+        w.befehl(Befehl::Anzuenden).unwrap();
+        let tor = w.bauten[0].welt([0., 22.]);
+        for i in 0..2 {
+            let (o, d) = platz(&w, Art::Wohnhaus, tor).unwrap();
+            let id = w.stelle_hin(Art::Wohnhaus, o, d);
+            let tuer = w.bau(id).unwrap().tuer();
+            for ware in [Ware::Brennholz, Ware::Salzfisch] {
+                w.bauten[0].lager[ware] -= 2;
+                w.bauten.last_mut().unwrap().lager[ware] += 2;
+            }
+            let h = &mut w.haushalte[i];
+            (h.haus, h.hunger, h.kalt, h.glut) = (Some(id), 1., 1., 0.);
+            let m = w.leute.iter_mut().find(|m| m.haushalt == h.id).unwrap();
+            m.ort = tuer;
+        }
+        while w.tag() == winter {
+            w.schritt();
+        }
+        assert_eq!(w.baustufe(), Some(8));
+        for h in &w.haushalte {
+            assert!(h.hunger < 1. && h.kalt < 1., "Saat {saat}, Hunger {}, Kälte {}", h.hunger, h.kalt);
+        }
+        let start = [44., 60.];
+        w.vorhaben = Some(nacht::Vorhaben { start, koepfe: 3, frueh: false });
+        w.geruecht = Some(nacht::Geruecht { mensch: w.leute[0].id, name: w.leute[0].name.clone(), was: nacht::Klatsch::Raeuber(start, 3), gehoert: true, tag: w.tag() });
+        let wehr = truppe::Vorsorge::Mistgabeln;
+        assert!(w.aussicht_heute(wehr).is_some_and(|p| p > 0.));
+        w.befehl(Befehl::Vorsorge(wehr)).unwrap();
+        assert!(w.dorf().filter(|m| m.miliz == w.tag() + 1).count() >= 2);
+        w.bilanz().unwrap();
+    }
+}
+
+#[test]
+fn tempo_zeigt_wendelin_beim_ersten_haus_nur_einmal() {
+    for schnell in [0., 1., 2., 4.] {
+        let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+        w.tempo_gewaehlt(schnell);
+        w.befehl(Befehl::Anzuenden).unwrap();
+        for _ in 0..180 {
+            w.schritt();
+        }
+        assert_eq!(w.lehre(), Some(Lehre::Haus));
+        let ort = w.gemeint()[0].ort;
+        assert!(baue(&mut w, Art::Wohnhaus, ort));
+        for _ in 0..20 {
+            w.schritt();
+        }
+        if schnell <= 1. {
+            assert_eq!(w.wendelin_bemerkt(), Some(Lehre::Tempo));
+            foto(&w, "8-tempo");
+            if schnell == 0. {
+                w.befehl(Befehl::Lehre { alle: false }).unwrap();
+            } else {
+                w.tempo_gewaehlt(2.);
+            }
+        }
+        assert_ne!(w.lehre(), Some(Lehre::Tempo));
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        for _ in 0..1200 {
+            w.schritt();
+            assert_ne!(w.lehre(), Some(Lehre::Tempo));
+        }
+        assert_eq!(w.lehre(), Some(Lehre::Vergabe));
+    }
 }

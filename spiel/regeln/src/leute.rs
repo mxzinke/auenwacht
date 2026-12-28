@@ -618,7 +618,7 @@ fn an_seite(a: &Mensch) -> Ort {
     [a.ort[0] + 0.585 * c, a.ort[1] - 0.585 * s]
 }
 /// What goes up on the shoulder takes longer than what the arms lift, and stone does too.
-fn zeit_fuer(w: Ware) -> f32 {
+pub(crate) fn zeit_fuer(w: Ware) -> f32 {
     if matches!(w, Stamm | Stein | Bier | Wein | Korn | Mehl) { 1.8 } else { 1.2 }
 }
 /// Where the hands take a thing from the ground and put it down: to the right of the feet, and ahead of them.

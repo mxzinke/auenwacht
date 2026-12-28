@@ -99,6 +99,8 @@ impl Leute {
         for m in &welt.leute {
             let Some(f) = self.figuren.get_mut(&m.id) else { continue };
             let soll = match m.rolle {
+                // His ring surrounds the horse. An outline through the saddle would show the far boot.
+                _ if f.pferd.is_some() => None,
                 _ if m.tot.is_none() && gewaehlt(m) => Some(Rand::Gewaehlt),
                 _ if !horn || m.tot.is_some() || m.drin.is_some() => None,
                 Rolle::Raeuber(_) if !welt.ist_dieb(m) => Some(Rand::Feind),
