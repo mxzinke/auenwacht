@@ -65,3 +65,46 @@ fn taler_brauchen_weniger_ansehen_als_land() {
     w.befehl(Befehl::Hochzeit(0, Mitgift::Taler)).unwrap();
     assert_eq!(w.taler, taler + 30);
 }
+
+fn mit_weiler() -> Welt {
+    let mut w = nachbarn();
+    let g = (1..w.land.gebiete.len()).find(|&g| w.land.besitzer(g) == orte::NIEMAND).unwrap();
+    let platz = orte::Bauplatz { ort: w.land.gebiete[g].mitte, dreh: 0., weit: 9. };
+    w.land.orte.weiler.push(orte::Weiler { name: "Linden".into(), gebiet: g, platz, hoefe: vec![] });
+    w.taler = 100;
+    for h in &mut w.haushalte {
+        h.laune = 0.8;
+    }
+    w.geschichte.feste = 1;
+    w.geschichte.letztes_fest = w.tag();
+    w
+}
+#[test]
+fn weiler_schliesst_sich_nach_vier_guten_tagen_an() {
+    let mut w = mit_weiler();
+    let g = w.land.orte.weiler[0].gebiet;
+    w.herren_allein(3);
+    assert_eq!(w.weiler_aussicht(0).unwrap().tage, 3);
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    w.herren_allein(1);
+    assert_eq!(w.land.besitzer(g), orte::SPIELER);
+    assert!(!w.weiler_frei(0));
+}
+#[test]
+fn ein_festtag_reicht_nicht_und_der_balken_faellt() {
+    let mut w = mit_weiler();
+    w.herren_allein(1);
+    assert_eq!(w.weiler_aussicht(0).unwrap().tage, 1);
+    w.taler = 0;
+    w.herren_allein(1);
+    assert_eq!(w.weiler_aussicht(0).unwrap().tage, 0);
+    w.taler = 100;
+    w.geschichte.feste = 0;
+    w.herren_allein(5);
+    assert_eq!(w.weiler_aussicht(0).unwrap().tage, 0);
+    w.geschichte.feste = 1;
+    w.geschichte.letztes_fest = w.tag();
+    w.haushalte.iter_mut().for_each(|h| h.laune = 0.);
+    w.herren_allein(1);
+    assert_eq!(w.weiler_aussicht(0).unwrap().tage, 0);
+}

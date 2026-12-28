@@ -67,6 +67,7 @@ pub(super) fn nachbarstempel(welt: &Welt, id: u32, h: &mut impl Hasher) {
         welt.land.gebiete.iter().filter(|g| g.eigen).count(),
     )
         .hash(h);
+    welt.herrschaften.anschluss.tage.hash(h);
     botentafel::stempel(welt, h);
     welt.siegwahlen(nr).iter().for_each(|w| format!("{w:?}").hash(h));
     (x.besiegt, x.vogtei.as_ref().map(|v| (v.gaerung * 20.) as u8), welt.besatzung(nr)).hash(h);
@@ -176,6 +177,35 @@ impl Werk {
             z.add_child(&s);
         }
         (!wahlen.is_empty()).then_some(z)
+    }
+    pub(super) fn weilerzeile(&self, welt: &Welt, k: usize) -> Option<Gd<HBoxContainer>> {
+        let a = welt.weiler_aussicht(k)?;
+        let w = &welt.land.orte.weiler[k];
+        let mut z = self.zeile(5);
+        let mut fehlt = vec![];
+        if !a.beliebt {
+            fehlt.push("70 Beliebtheit".into());
+        }
+        if !a.wohlhabend {
+            fehlt.push(format!("{} Taler in der Truhe", a.taler));
+        }
+        if !a.gefeiert {
+            fehlt.push("ein Fest in den letzten sieben Tagen".into());
+        }
+        if !a.sicher {
+            fehlt.push("Ruhe im Weiler".into());
+        }
+        let grund = if a.waechst() {
+            format!("Halte 70 Beliebtheit und {} Taler. Das letzte Fest darf höchstens sieben Tage her sein.", a.taler)
+        } else {
+            format!("Noch fehlt für den Anschluss von {}: {}.", w.name, fehlt.join(", "))
+        };
+        z.add_child(&self.knopf(baubild(Art::Wohnhaus), 32., false, &format!("Zum Weiler {}", w.name), Wunsch::Zeig(w.platz.ort)));
+        z.add_child(&self.zahl(&w.name, 15, false, &grund));
+        z.add_child(&self.luft());
+        z.add_child(&self.messer(a.tage as f32 / a.ziel as f32, 72., 10., if a.waechst() { WEISS } else { KNAPP }, &grund));
+        z.add_child(&self.zahl(&format!("{}/{}", a.tage, a.ziel), 15, false, &grund));
+        Some(z)
     }
     fn hochzeitszeile(&self, welt: &Welt, nr: u8) -> Gd<VBoxContainer> {
         let mut t = self.stapel(4);
@@ -347,6 +377,11 @@ impl Werk {
             z.add_child(&k);
         }
         t.add_child(&z);
+        for k in 0..welt.land.orte.weiler.len() {
+            if let Some(z) = self.weilerzeile(welt, k) {
+                t.add_child(&z);
+            }
+        }
         Some(t)
     }
 }

@@ -1,5 +1,6 @@
 //! The other lordships of the land. They keep the same books as we do, remember what one did to them, and have people one can meet.
 //! Far away a village is a page of numbers, written once a day. Near us it is made of the same houses and people as ours.
+pub mod anschluss;
 mod aufgebot;
 mod beistand;
 mod besetzen;
@@ -146,6 +147,8 @@ pub struct Herrschaften {
     pub boten: Vec<boten::Bote>,
     pub forderung: Option<eroberung::Forderung>,
     pub weiler: Vec<schutz::Weilerstand>,
+    #[serde(default)]
+    pub anschluss: anschluss::Anschluss,
     /// The way from our gate to each of them, see `heerweg`.
     #[serde(skip)]
     pub(crate) wege: Vec<Vec<Ort>>,
@@ -174,6 +177,7 @@ impl Default for Herrschaften {
             boten: vec![],
             forderung: None,
             weiler: vec![],
+            anschluss: Default::default(),
             wege: vec![],
             querwege: vec![],
             schaut: None,
@@ -292,6 +296,7 @@ impl Welt {
     }
     /// At five in the morning, before anybody is up.
     pub(crate) fn herrschaften_tag(&mut self) {
+        self.anschluss_tag();
         if self.herrschaften.liste.is_empty() {
             return;
         }

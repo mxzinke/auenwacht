@@ -153,7 +153,7 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 
 **Turnier:** Ein Fest, zu dem auch die Nachbarn kommen. Es kostet viel, bringt Ansehen, und hinterher redet man über Sieger und Verlierer.
 
-*Heute im Spiel:* Auf dem Nachbarblatt wählst du bei der Hochzeit 30 Taler, vier Spießleute oder ein Gebiet. Dafür brauchst du 1, 2 oder 4 Ansehen. Du hast zwei Hochzeiten und je Burgstufe eine weitere. Vier Jahre lang bitten Verwandte bei Angriffen um Hilfe. Wer ausbleibt, verliert Ansehen. Handel, Landkauf, Kampf, Tribut und Eroberung gibt es. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
+*Heute im Spiel:* Auf dem Nachbarblatt wählst du bei der Hochzeit 30 Taler, vier Spießleute oder ein Gebiet. Dafür brauchst du 1, 2 oder 4 Ansehen. Du hast zwei Hochzeiten und je Burgstufe eine weitere. Vier Jahre lang bitten Verwandte bei Angriffen um Hilfe. Wer ausbleibt, verliert Ansehen. Freie Weiler schließen sich nach vier bis sieben guten Tagen an. Dafür brauchst du mindestens 70 Beliebtheit, je nach Weiler mindestens 60 Taler und ein Fest in den letzten sieben Tagen. An schlechten Tagen sinkt der Balken. Handel, Landkauf, Kampf, Tribut und Eroberung gibt es. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
 
 ### Truppen führen
 

@@ -18,6 +18,7 @@ pub(super) struct Nachzug {
 /// Everything the sheets about territories show.
 pub(super) fn landstempel(welt: &Welt) -> u64 {
     stempel(|h| {
+        welt.herrschaften.anschluss.tage.hash(h);
         // On the sheet of a wide land nothing but what one can afford depends on the purse.
         let beutel = if karte::weit(&welt.land) { welt.land.gebiete.iter().filter(|g| g.preis <= welt.taler).count() as i32 } else { welt.taler };
         (beutel, welt.bauten.len(), welt.erlaubt(Art::Vorposten), karte::gefordert(welt)).hash(h);
@@ -225,6 +226,11 @@ impl Werk {
         let mut r = self.stapel(8);
         r.add_child(&self.ertrag(welt, i, 36.));
         t.add_child(&self.kopf(bild("knopf", "karte"), &r));
+        if let Some(k) = welt.land.orte.weiler.iter().position(|w| w.gebiet == i)
+            && let Some(z) = self.weilerzeile(welt, k)
+        {
+            t.add_child(&z);
+        }
         // Nothing to be bought where nobody has been, or where a lord sits.
         if welt.land.besitzer(i) > regeln::orte::SPIELER || welt.land.gebiete[i].kenntnis == Kenntnis::Unbekannt {
             t.add_child(&self.erwerb(welt, i));
