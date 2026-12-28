@@ -17,6 +17,12 @@ fn sicht(halb: f32) -> f32 {
 /// How quickly the eye reaches the place it is sent to, and how quickly it goes along with a hand. Per second.
 const GELASSEN: f32 = 14.;
 const FEST: f32 = 60.;
+/// To the other end of the land one travels instead of leaping, or nobody would know afterwards where he came from.
+/// At most so quickly that the eye can follow, per second like the two above.
+fn reise(ist: &Blick, soll: &Blick) -> f32 {
+    let fern = (soll.x - ist.x).hypot(soll.z - ist.z);
+    (240. + 7. * ist.weit) / fern.max(1.)
+}
 /// Metres on the ground for one of 900 parts of the picture's height, for each metre of distance: what one has taken hold of stays under the hand.
 const GRIFF: f32 = 0.00072;
 #[derive(Clone, Copy)]
@@ -285,7 +291,7 @@ impl Kamera {
         self.flug = (self.flug - dt).max(0.);
         self.gefuehrt -= dt;
         self.folgt += (if self.gefuehrt > 0. { FEST } else { GELASSEN } - self.folgt) * (1. - (-12. * dt).exp());
-        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { self.folgt } * dt).exp();
+        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { self.folgt.min(reise(&self.ist, &self.soll)) } * dt).exp();
         let m = |a: f32, b: f32| a + (b - a) * t;
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };

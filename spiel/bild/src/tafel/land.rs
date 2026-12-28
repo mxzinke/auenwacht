@@ -209,7 +209,8 @@ impl Werk {
         let mut r = self.bild(Some(landkarte(welt)), px, "");
         r.set_mouse_filter(MouseFilter::STOP);
         r.set_v_size_flags(SizeFlags::SHRINK_BEGIN);
-        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
+        let gegend = Gegend::von(&welt.land);
+        let zu = move |p: Ort| Vector2::from_array(gegend.auf_der_karte(p)) * px;
         let adern: Vec<_> = welt.adern.iter().enumerate().filter(|(_, a)| a.menge > 0).collect();
         for (i, a) in adern {
             let wie = a.wissen as usize;
@@ -245,8 +246,8 @@ impl Werk {
         r.signals().gui_input().connect(move |e| {
             if let Ok(e) = e.try_cast::<InputEventMouseButton>() {
                 if e.is_pressed() && e.get_button_index() == godot::global::MouseButton::LEFT {
-                    let p = e.get_position() / px - Vector2::new(0.5, 0.5);
-                    post.borrow_mut().push(Wunsch::Hin([p.x * 256., p.y * 256.]));
+                    let p = e.get_position() / px;
+                    post.borrow_mut().push(Wunsch::Hin(gegend.im_land([p.x, p.y])));
                 }
             }
         });
@@ -264,7 +265,8 @@ impl Werk {
     pub(super) fn landzeile(&self, welt: &Welt, n: &mut Nachzug, i: usize) {
         let g = &welt.land.gebiete[i];
         let (px, r) = (n.px, &mut n.karte);
-        let zu = move |p: [f32; 2]| Vector2::new((p[0] / 256. + 0.5) * px, (p[1] / 256. + 0.5) * px);
+        let gegend = Gegend::von(&welt.land);
+        let zu = move |p: Ort| Vector2::from_array(gegend.auf_der_karte(p)) * px;
         let orte: Vec<Rect2> = welt.adern.iter().filter(|a| a.menge > 0).map(|a| Rect2::new(zu(a.ort) - Vector2::new(18., 18.), Vector2::new(36., 36.))).collect();
         let mut b = self.wortknopf(&g.name, 0., Wunsch::Wahl(Wahl::Gebiet(i)));
         b.add_theme_font_size_override("font_size", gross(17));
