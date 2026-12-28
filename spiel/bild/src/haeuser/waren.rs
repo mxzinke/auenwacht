@@ -323,6 +323,11 @@ impl Waren {
                     orte[d.ware as usize].push((boden * Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI), Vector3::new(0.18, 0.115, 0.)), true));
                     continue;
                 }
+                if d.ware == Ware::Korn && d.menge == 1 {
+                    // A sheaf stands where it was tied.
+                    orte[d.ware as usize].push((boden * Transform3D::new(Basis::from_axis_angle(Vector3::UP, std::f32::consts::PI), Vector3::UP * 0.02), true));
+                    continue;
+                }
                 if d.holz > 0 {
                     // It lies where the tree lay, on the slope of the ground.
                     let (s, c) = d.dreh.sin_cos();

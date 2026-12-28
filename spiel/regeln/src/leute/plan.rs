@@ -25,9 +25,9 @@ impl Welt {
             plan.push_back(Tun::Geh(o));
             plan.push_back(Tun::Schau([o[0] + 2. * w.sin(), o[1] + 2. * w.cos()]));
         } else if let Stelle::Ding(id) = von
-            && let Some(d) = self.dinge.iter().find(|d| d.id == id && d.ware == Fisch)
+            && let Some(d) = self.dinge.iter().find(|d| d.id == id && (d.ware == Fisch || d.ware == Korn && d.menge == 1))
         {
-            // A basket is lifted from before the feet.
+            // A basket and a sheaf are lifted from before the feet.
             let vor = |a: f32| [d.ort[0] + 0.48 * a.sin(), d.ort[1] + 0.48 * a.cos()];
             let w = (0..8).map(|k| d.dreh + k as f32 * std::f32::consts::FRAC_PI_4).find(|&a| self.karte.frei(vor(a))).unwrap_or(d.dreh);
             plan.push_back(Tun::Geh(vor(w)));

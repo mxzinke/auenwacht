@@ -797,7 +797,8 @@ impl Welt {
         let vor = [m.ort[0] + 0.5 * s, m.ort[1] + 0.5 * c];
         let ort = if b.drin(vor, -0.4) { vor } else { m.ort };
         self.lege_hin(ort, Korn, 1);
-        self.dinge.last_mut().unwrap().dreh = m.blick;
+        // It turns to where he stands, and from there it is lifted again.
+        self.dinge.last_mut().unwrap().dreh = m.blick + std::f32::consts::PI;
         let b = self.bau(id).unwrap();
         let mut da: Vec<_> = self.dinge.iter().filter(|d| d.ware == Korn && d.menge > d.verplant && b.drin(d.ort, 0.)).map(|d| (d.id, d.ort)).collect();
         if !feierabend && da.len() < 5 {
