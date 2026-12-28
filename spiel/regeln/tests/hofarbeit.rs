@@ -154,7 +154,8 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         (m.arbeit, m.fest, m.ort) = (None, true, [HOF[0], HOF[1] + 9.]);
     }
     // Dry, no market day, and nothing else to do in the village.
-    let tag = (12..90).find(|&t| t % 16 >= 12 && !w.ist_markttag(t) && (0..60).all(|k| !w.himmel().faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
+    let tag =
+        (12..90).find(|&t| t / JAHRESZEIT % 4 == 3 && !w.ist_markttag(t) && (0..60).all(|k| !w.himmel().faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
     w.zeit = ((tag as f32 + 7.5 / 24.) * TAG) as f64;
     let vorher = w.alles();
     let b = w.bau(id).unwrap().clone();

@@ -242,7 +242,7 @@ mod tests {
         for s in DOERFER {
             let v = faellt(s, 6);
             assert!(!v[..48].contains(&true), "Dorf {s} beginnt im Regen");
-            v.iter().enumerate().filter(|x| *x.1).for_each(|(i, _)| nass[i / 384 % 4] += 0.25 / (6. * DOERFER.end as f32));
+            v.iter().enumerate().filter(|x| *x.1).for_each(|(i, _)| nass[i / (JAHRESZEIT as usize * 24 * 4) % 4] += 0.25 / (6. * DOERFER.end as f32));
         }
         assert!(nass[1] < nass[0] && nass[1] * 1.4 < nass[2] && nass[1] > 4., "{nass:?}");
     }

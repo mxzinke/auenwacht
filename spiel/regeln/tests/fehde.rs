@@ -135,7 +135,7 @@ fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
         w.fehden.stadt = 1;
         let mut briefe = vec![];
         // Robbers in the valley keep the herald at home, and here nobody guards it: a second summer, in case they fill the first.
-        while w.tag() < 48 {
+        while w.tag() < 3 * 4 * JAHRESZEIT {
             w.schritt();
             // Whoever leaves every question open has no quiet hour in which a letter could come.
             if w.vorfall_offen().is_some() {
@@ -148,8 +148,8 @@ fn erst_eine_stadt_bekommt_briefe_und_hoechstens_einen_im_jahr() {
             }
         }
         assert!((soll..=2 * soll).contains(&briefe.len()), "{rang:?}: {briefe:?}");
-        assert!(briefe.windows(2).all(|t| t[0] / 16 < t[1] / 16), "zwei in einem Jahr: {briefe:?}");
-        assert!(briefe.iter().all(|t| t % 16 < 8), "nicht im Schnee: {briefe:?}");
+        assert!(briefe.windows(2).all(|t| t[0] / (4 * JAHRESZEIT) < t[1] / (4 * JAHRESZEIT)), "zwei in einem Jahr: {briefe:?}");
+        assert!(briefe.iter().all(|t| t / JAHRESZEIT % 4 < 2), "nicht im Schnee: {briefe:?}");
     }
 }
 /// `SPAET=stand.json`: where would they camp in this town?

@@ -241,7 +241,7 @@ mod tests {
     use super::*;
     /// Hours of three years in which there is any of it, as days of the year.
     fn tage(n: Natur) -> std::collections::BTreeSet<u32> {
-        (0..3 * 16 * 24).map(|h| (h as f64 + 0.5) / 24.).filter(|t| n.da(Himmel(7), t * TAG as f64)).map(|t| t.rem_euclid(16.) as u32).collect()
+        (0..3 * 4 * JAHRESZEIT * 24).map(|h| (h as f64 + 0.5) / 24.).filter(|t| n.da(Himmel(7), t * TAG as f64)).map(|t| t.rem_euclid(JAHR as f64) as u32).collect()
     }
     /// The calendar on the wall: what may be seen on which day.
     #[test]
