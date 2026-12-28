@@ -20,12 +20,12 @@ Umfasst: `Art::Acker`, `Haltung::{Saeen, Sicheln, Jaeten}`, `korn.gdshader`, `ae
 ```
 brache     | hof | uhr 0 11 0; trocken; acker 288 0; warte 12; am 288 0 0 20 22 .5
 umbruch    | hof | uhr 0 11 0; trocken; acker 288 .05; warte 12; am 288 -3 0 20 5 .4
-nah-stoppel| hof | uhr 2 11 2; trocken; acker 288 .02 0 25; warte 12; am 288 0 0 20 5 .4
+nah-stoppel| hof | uhr 1 11 5; trocken; acker 288 .02 0 25; warte 12; am 288 0 0 20 5 .4
 nah-keimt  | hof | uhr 0 11 1; trocken; acker 288 .27; warte 12; am 288 0 0 20 5 .4
 nah-halb   | hof | uhr 1 11 0; trocken; acker 288 .6; warte 12; am 288 0 0 20 5 .4
-nah-hoch   | hof | uhr 1 11 1; trocken; acker 288 1; warte 12; am 288 0 0 20 5 .4
-schnitt    | hof | uhr 2 11 0; trocken; acker 288 .6 12 25; warte 12; am 288 0 0 20 22 .5
-fern       | hof | uhr 2 11 0; trocken; acker alle 1 25 25; warte 12; am 288 0 0 20 48 .7
+nah-hoch   | hof | uhr 1 11 3; trocken; acker 288 1 25 25; warte 12; am 288 0 0 20 5 .4
+schnitt    | hof | uhr 1 11 4; trocken; acker 288 .6 12 25; warte 12; am 288 0 0 20 22 .5
+fern       | hof | uhr 1 11 4; trocken; acker alle 1 25 25; warte 12; am 288 0 0 20 48 .7
 frost      | hof | uhr 3 11 1; trocken; schnee .45 0; acker 288 .3; warte 30; am 288 0 0 20 22 .5
 winter     | hof | uhr 3 11 1; trocken; schnee 1 0; acker 288 .3; warte 30; am 288 0 0 20 22 .5
 sturm      | hof | uhr 1 9 1; gewitter; wind 2.2 110; acker 288 1; warte 40; am 288 0 0 20 14 .4
@@ -33,7 +33,7 @@ beet       | hof | uhr 1 11 2; trocken; acker 5 1; warte 12; am 5 -6 0 -60 9 .55
 beet-ernte | hof | uhr 2 11 0; trocken; acker 5 1 5; warte 12; am 5 -6 0 -60 9 .55
 beet-winter| hof | uhr 3 11 1; schnee 1 0; acker 5 0; warte 12; am 5 -6 0 -60 9 .55
 ```
-Eine Ernte von Anfang an: Stand `b1-tag26`, Acker 191, `uhr 1 9 1; acker 191 1 25 25`, dann mehrmals `warte 20; foto …`.
+Eine Ernte von Anfang an: Stand `b1-tag26`, Acker 191, `uhr 1 9 4; acker 191 1 25 25`, dann mehrmals `warte 20; foto …`.
 
 ## Bewegung
 - Das Korn wogt mit dem Wind (`wogt`), je höher, desto weiter, und weicht aus, wo jemand geht. Der Kohl zittert nur an den Rändern. Schollen, Stoppeln und Stangen stehen still.
