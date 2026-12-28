@@ -210,7 +210,7 @@ impl Welt {
     /// Puddles are what rain is for, says one child in four, until it thunders. The others run home and stay there.
     fn pfuetzen(&mut self, m: &Mensch, p: &mut Plan) -> bool {
         let heim = self.heim(m.haushalt);
-        if !self.regnet() || (m.id * 7 + self.tag()) % 4 == 0 && crate::wetter::gewitter(self.zeit) < 0.3 || self.bau(heim).is_none() {
+        if !self.regnet() || (m.id * 7 + self.tag()) % 4 == 0 && self.himmel().gewitter(self.uhr()) < 0.3 || self.bau(heim).is_none() {
             return false;
         }
         self.heimwaerts(m, p);

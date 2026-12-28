@@ -39,7 +39,7 @@ fn bei_gewitter_sind_die_kinder_daheim() {
     let i = w.leute.iter().position(|x| x.wer == Wer::Kind && x.id != 0).unwrap();
     w.leute[i].drin = None;
     let (mut nass, mut draussen) = (0, 0);
-    for k in 0..16 * 48 {
+    for k in 0..4 * crate::JAHRESZEIT * 48 {
         w.zeit = k as f64 * crate::TAG as f64 / 48.;
         if !w.regnet() || !(8. ..18.).contains(&w.stunde()) {
             continue;
@@ -49,7 +49,7 @@ fn bei_gewitter_sind_die_kinder_daheim() {
         let heim = p.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Rein(_))));
         nass += 1;
         draussen += !heim as u32;
-        assert!(heim || crate::wetter::gewitter(w.zeit) < 0.3, "{p:?}");
+        assert!(heim || w.himmel().gewitter(w.uhr()) < 0.3, "{p:?}");
     }
     assert!(nass > 20 && draussen < nass / 2, "{draussen} von {nass}");
 }
