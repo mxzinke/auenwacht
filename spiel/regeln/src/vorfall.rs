@@ -87,7 +87,7 @@ impl Sache {
             | Sache::Morgenplan
             | Sache::Nachtwache
             | Sache::Einkauf => true,
-            Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Hochzeit | Sache::Herold | Sache::Lagerfeuer | Sache::Fruehauf | Sache::Hahn => false,
+            Sache::Fund | Sache::Wette | Sache::Nachbar | Sache::Hochzeit | Sache::Herold | Sache::Lagerfeuer | Sache::Fruehauf | Sache::Hahn | Sache::Tausch => false,
         }
     }
     /// Something the lord ought to know all the same: a child was lost.

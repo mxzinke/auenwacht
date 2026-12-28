@@ -73,7 +73,7 @@ pub fn geschichte(s: Sache) -> Wert {
         Sache::Zecher => w(true, true, false, Anekdote),
         Sache::Fruehauf => w(true, true, true, Abwaegen),
         Sache::Hahn => w(true, true, true, Konflikt),
-        Sache::Einkauf => w(true, true, true, Markt),
+        Sache::Einkauf | Sache::Tausch => w(true, true, true, Markt),
     }
 }
 /// What somebody asks for at the gate. A no pleases nobody and costs only the asker: that is no second way.
@@ -86,8 +86,26 @@ pub fn bitte(a: Anliegen) -> Wert {
 /// Every story there is.
 pub fn alle() -> impl Iterator<Item = Sache> {
     use Sache::*;
-    let gross =
-        [Verlaufen, Fund, Wette, Nachbar, Hochzeit, Nickerchen, Schlafwandler, Nachtsuche, Herold, Einkauf, Lagerfeuer, Morgenplan, Nachtwache, Zecher, Raschelt, Fruehauf, Hahn];
+    let gross = [
+        Verlaufen,
+        Fund,
+        Wette,
+        Nachbar,
+        Hochzeit,
+        Nickerchen,
+        Schlafwandler,
+        Nachtsuche,
+        Herold,
+        Einkauf,
+        Lagerfeuer,
+        Morgenplan,
+        Nachtwache,
+        Zecher,
+        Raschelt,
+        Fruehauf,
+        Hahn,
+        Tausch,
+    ];
     let fremd = [Fremd::Spielmann, Fremd::Bader, Fremd::Soldat, Fremd::Pilger, Fremd::Gauner].map(Fremder);
     gross.into_iter().chain(fremd).chain((0..KLEIN.len() as u8).map(Klein))
 }
