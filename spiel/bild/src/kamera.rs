@@ -5,10 +5,24 @@ use godot::prelude::*;
 use regeln::{Ort, Welt};
 
 /// From here a whole town fits into the picture with its wall.
-pub const WEIT: f32 = 195.;
+pub const STADT: f32 = 195.;
+/// In a wide land one rises until a good part of it lies below.
+fn weitest(halb: f32) -> f32 {
+    halb.max(STADT)
+}
+/// How far the eye sees. A valley and the hills around it end before that.
+fn sicht(halb: f32) -> f32 {
+    560. + (halb - 128.) * 1.8
+}
 /// How quickly the eye reaches the place it is sent to, and how quickly it goes along with a hand. Per second.
 const GELASSEN: f32 = 14.;
 const FEST: f32 = 60.;
+/// To the other end of the land one travels instead of leaping, or nobody would know afterwards where he came from.
+/// At most so quickly that the eye can follow, per second like the two above.
+fn reise(ist: &Blick, soll: &Blick) -> f32 {
+    let fern = (soll.x - ist.x).hypot(soll.z - ist.z);
+    (240. + 7. * ist.weit) / fern.max(1.)
+}
 /// Metres on the ground for one of 900 parts of the picture's height, for each metre of distance: what one has taken hold of stays under the hand.
 const GRIFF: f32 = 0.00072;
 #[derive(Clone, Copy)]
@@ -49,6 +63,8 @@ pub struct Kamera {
     pub hoch: Option<f32>,
     /// One's own tilt, and the steeper one a jump to somebody has borrowed.
     gekippt: Option<(f32, f32)>,
+    /// From the middle of the land to its edge.
+    halb: f32,
     /// Heavy things that happen close by go through the picture once: nod and roll, each with its speed.
     beben: [[f32; 2]; 2],
     /// Not everybody bears that.
@@ -82,6 +98,7 @@ impl Kamera {
             fuesse: None,
             hoch: None,
             gekippt: None,
+            halb: 128.,
             beben: [[0.; 2]; 2],
             bebt: true,
         }
@@ -145,7 +162,8 @@ impl Kamera {
     pub fn erinnere(&mut self, zeile: &str) {
         let z: Vec<f32> = zeile.split(' ').filter_map(|x| x.parse().ok()).filter(|x: &f32| x.is_finite()).collect();
         if let [x, y, weit, dreh, neig] = z[..] {
-            self.soll = Blick { x: x.clamp(-112., 112.), z: y.clamp(-112., 112.), weit: weit.clamp(5., WEIT), dreh, neig: neig.clamp(0.2, 1.35) };
+            // How far one may go is up to the land, see `zeige`.
+            self.soll = Blick { x, z: y, weit: weit.max(5.), dreh, neig: neig.clamp(0.2, 1.35) };
         }
     }
     /// The whole castle, seen from before its gate.
@@ -161,7 +179,7 @@ impl Kamera {
     }
     pub fn zoomen(&mut self, f: f32, unter: Option<Vector3>) {
         let alt = self.soll.weit;
-        self.soll.weit = (alt * f).clamp(5., WEIT);
+        self.soll.weit = (alt * f).clamp(5., weitest(self.halb));
         // Towards the place under the mouse.
         if let Some(p) = unter {
             let k = 1. - self.soll.weit / alt;
@@ -262,12 +280,17 @@ impl Kamera {
                 self.schiebe(dx * 775. * dt, dy * 775. * dt);
             }
         }
-        self.soll.x = self.soll.x.clamp(-112., 112.);
-        self.soll.z = self.soll.z.clamp(-112., 112.);
+        let halb = welt.land.n() as f32 / 2.;
+        if halb != self.halb {
+            self.halb = halb;
+            self.knoten.set_far(sicht(halb));
+        }
+        self.soll.weit = self.soll.weit.min(weitest(halb));
+        [self.soll.x, self.soll.z] = welt.land.raster.klemme([self.soll.x, self.soll.z], 16.);
         self.flug = (self.flug - dt).max(0.);
         self.gefuehrt -= dt;
         self.folgt += (if self.gefuehrt > 0. { FEST } else { GELASSEN } - self.folgt) * (1. - (-12. * dt).exp());
-        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { self.folgt } * dt).exp();
+        let t = 1. - (-if self.flug > 0. { 1.1 + (4. - self.flug) * 0.5 } else { self.folgt.min(reise(&self.ist, &self.soll)) } * dt).exp();
         let m = |a: f32, b: f32| a + (b - a) * t;
         let (i, s) = (self.ist, self.soll);
         self.ist = Blick { x: m(i.x, s.x), z: m(i.z, s.z), weit: m(i.weit, s.weit), dreh: m(i.dreh, s.dreh), neig: m(i.neig, s.neig) };
@@ -291,7 +314,7 @@ impl Kamera {
         }
         self.vorher = ort;
         // Beyond the map the hills rise steeply: the eye stays above them too.
-        let berg = |p: Vector3| if p.x.abs().max(p.z.abs()) > 126. { landschaft::draussen(&welt.land, p.x, p.z) + 3. } else { 0. };
+        let berg = |p: Vector3| if welt.land.raster.zum_rand([p.x, p.z]) < 2. { landschaft::draussen(&welt.land, p.x, p.z) + 3. } else { 0. };
         let hoch_ueber = |ort: Vector3| {
             (0..9)
                 .map(|k| if k == 0 { ort } else { ort + Vector3::new((k as f32 * 0.785).sin(), 0., (k as f32 * 0.785).cos()) * rand })
@@ -371,19 +394,41 @@ impl Kamera {
             let p = a + r * t;
             p.y - welt.land.y([p.x, p.z]).max(0.)
         };
-        let mut t = 0.;
-        while t < 400. {
+        let (mut t, mut vorher) = (0., 0.);
+        while t < self.knoten.get_far() {
             let h = ueber(t);
             if h <= 0. {
-                let (mut u, mut o) = (t - 2., t);
+                let (mut u, mut o) = (vorher, t);
                 for _ in 0..14 {
                     let m = (u + o) / 2.;
                     if ueber(m) > 0. { u = m } else { o = m }
                 }
                 return Some(a + r * o);
             }
-            t += (h * 0.6).clamp(0.4, 2.);
+            vorher = t;
+            // High above it no hill rises that fast.
+            t += (h * 0.6).clamp(0.4, (h * 0.25).max(2.));
         }
         None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// From end to end of a wide land takes a breath, in one's own village nobody waits.
+    #[test]
+    fn eine_reise_dauert_und_ein_schritt_nicht() {
+        let dauer = |fern: f32, weit: f32| {
+            let soll = Blick { x: fern, z: 0., weit, dreh: 0., neig: 0.7 };
+            let (mut ist, mut t) = (Blick { x: 0., ..soll }, 0f32);
+            while soll.x - ist.x > 2. {
+                ist.x += (soll.x - ist.x) * (1. - (-GELASSEN.min(reise(&ist, &soll)) / 60.).exp());
+                t += 1. / 60.;
+            }
+            t
+        };
+        assert!((1.2..3.).contains(&dauer(1000., 40.)), "{}", dauer(1000., 40.));
+        assert!(dauer(60., 40.) < 0.4);
     }
 }

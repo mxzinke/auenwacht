@@ -3,13 +3,14 @@
 use crate::{
     boden::{Aenderung, Boden},
     form::{busch, feld, karte, radial},
+    karte::{Gegend, Kacheln},
     korn::{naeher, waechst},
     netz::Netz,
     stoff,
     wald::ort,
 };
 use godot::{
-    classes::{ArrayMesh, ImageTexture, MultiMesh, MultiMeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
+    classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
     prelude::*,
 };
 use regeln::{Bau, Land, Welt, Zufall};
@@ -29,7 +30,7 @@ struct Beet {
     sorten: Vec<Gd<MultiMesh>>,
     /// Growth, how much of it is cut, how much is dug.
     ist: Vector3,
-    kacheln: u64,
+    kacheln: Kacheln,
 }
 pub struct Beete {
     wurzel: Gd<Node3D>,
@@ -224,9 +225,6 @@ impl Beete {
         eltern.add_child(&wurzel);
         let mut r = stoff("ranke", &["blatt"]);
         boden.binde(&mut r);
-        for x in [&mut m, &mut r] {
-            x.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
-        }
         Self { wurzel, formen: [kohl().fertig(&m), kohl_fern().fertig(&m), bohne().fertig(&r), flor().fertig(&r)], alle: vec![], offen: 0. }
     }
     fn neues(&mut self, b: &Bau, land: &Land, ist: Vector3) -> Beet {
@@ -251,7 +249,7 @@ impl Beete {
             knoten.push(k);
             sorten.push(m);
         }
-        let kacheln = pflanzen(b).iter().fold(0, |bits, p| bits | Aenderung::kachel(*p));
+        let kacheln = pflanzen(b).iter().filter_map(|p| Gegend::von(land).kachel(*p)).collect();
         Beet { id: b.id, ort: b.ort, knoten, sorten, ist, kacheln }
     }
     pub fn sofort(&mut self) {
@@ -274,7 +272,7 @@ impl Beete {
         }
         self.alle.retain_mut(|x| {
             let b = w.bau(x.id).filter(|b| b.ort == x.ort);
-            if let Some(b) = b.filter(|_| ebnen.is_some_and(|a| a.kacheln & x.kacheln != 0)) {
+            if let Some(b) = b.filter(|_| ebnen.is_some_and(|a| !a.kacheln.is_disjoint(&x.kacheln))) {
                 let mitte = x.knoten[0].get_position();
                 x.sorten.iter_mut().zip(STUFEN).for_each(|(m, s)| m.set_buffer(&puffer(b, &w.land, mitte, s.2)));
             }

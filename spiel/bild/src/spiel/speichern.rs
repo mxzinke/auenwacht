@@ -112,9 +112,10 @@ impl Spiel {
         }
         self.merkzettel.clear();
         (self.netz, self.netzbote, self.vermesser) = (Default::default(), None, None);
-        (self.vor_der_nacht, self.nachtwort) = (None, None);
+        self.nachtwort = None;
         (self.plaetze, self.plaetze_fuer) = (vec![], (None, 0));
         self.handmerk.set(None);
+        *self.auskunft.borrow_mut() = None;
         tafel::neues_dorf();
         platzsuche::neues_dorf();
     }

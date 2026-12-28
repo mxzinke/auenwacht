@@ -1,4 +1,5 @@
 #include "stand.gdshaderinc"
+#include "weite.gdshaderinc"
 // Haze and skylight, reckoned instead of looked up: the same values Godot takes from its environment, see licht.rs.
 global uniform mat4 himmel_r;
 global uniform mat4 himmel_g;
@@ -29,8 +30,8 @@ global uniform float lampenzahl;
 #endif
 vec3 lampenlicht(vec3 p,vec3 n) {
     vec3 s=vec3(0.);
-    ivec2 k=ivec2(floor(p.xz*.25))+32;
-    if (lampenzahl<.5 || any(lessThan(k,ivec2(0))) || any(greaterThan(k,ivec2(63)))) return s;
+    ivec2 k=ivec2(floor((p.xz-landecke)*.25));
+    if (lampenzahl<.5 || any(lessThan(k,ivec2(0))) || any(greaterThanEqual(k,ivec2(int(landweite*.25))))) return s;
     vec4 reihe=texelFetch(lampenkarte,k*ivec2(2,1),0)*255.;
     // Ends after eight by itself. Said aloud, the compiler would write the same lines eight times over.
     for (int i=0; reihe.x>.5; i++) {

@@ -1,5 +1,6 @@
 //! How high somebody stands: on floors, steps and stages, on ladders, roofs and scaffolds.
 use super::*;
+use regeln::bauen::Geruest;
 
 /// Somebody between the foot of a ladder and the ridge.
 pub(super) struct Dachgang {
@@ -27,7 +28,7 @@ pub(super) fn im_rad(m: &Mensch, welt: &Welt) -> Option<f32> {
     Some(k.haken.is_some() as u8 as f32 * 0.7)
 }
 pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
-    let boden = welt.boden_hoehe(m.ort);
+    let boden = welt.tritt_hoehe(m.ort);
     if m.hoch > 0. {
         return boden + (welt.gang_y(m.ort) - boden) * m.hoch + welt.ueber_die_krone(m).map_or(0., |k| k.1);
     }
@@ -88,23 +89,34 @@ pub(super) fn hoehe(welt: &Welt, haeuser: &Haeuser, m: &Mensch) -> f32 {
     }
     boden
 }
-/// Up the ladder at the church and onto the boards. Whoever is up there stays on his lift when the wall grows past it.
-pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schritt: f32) -> Option<Oben> {
-    let b = welt.kirche()?;
-    let lage = haeuser.alle.get(&b.id)?.lage;
-    let teil = regeln::kirche::leitern(b.abschnitt()?);
-    let (fuss, platz, wand) = *teil.iter().find(|l| regeln::abstand(b.welt(l.0), m.ort) < 0.6)?;
-    let hier = m.haltung == Haltung::Decken;
-    let boden = match &f.dach {
-        Some(g) => g.boden,
-        None => b.kirchenboden()?,
+/// The way up at the church or at any other site: the frame it is told in, foot and head of the ladder, the place on the boards, and the wall.
+/// Then the floor, and whether one carries up what one needs.
+fn aufstieg(f: &Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser) -> Option<(Transform3D, [Vector3; 4], f32, bool)> {
+    let v = |p: [f32; 2], y: f32| Vector3::new(p[0], y, p[1]);
+    let kirche = || {
+        let b = welt.kirche()?;
+        let teil = regeln::kirche::leitern(b.abschnitt()?);
+        let (fuss, platz, wand) = *teil.iter().find(|l| regeln::abstand(b.welt(l.0), m.ort) < 0.6)?;
+        let boden = f.dach.as_ref().map(|g| g.boden).or_else(|| b.kirchenboden())?;
+        let (u, o) = crate::kirche::leiter(fuss, platz, boden);
+        Some((haeuser.alle.get(&b.id)?.lage, [u, o, v(platz, boden), v(wand, 0.)], boden, b.abschnitt() == Some(regeln::kirche::Abschnitt::Dach)))
     };
-    let (mut u, o) = crate::kirche::leiter(fuss, platz, boden);
+    kirche().or_else(|| {
+        let g =
+            welt.bauten.iter().filter(|b| b.wehr.is_none() && b.kirche.is_none() && !b.fertig()).filter_map(|b| b.geruest()).find(|g| regeln::abstand(g.fuss(), m.ort) < 0.4)?;
+        let g = f.dach.as_ref().map_or_else(|| g.sein(m), |d| Geruest { boden: d.boden, ..g });
+        let [fuss, kopf, platz] = g.leiter();
+        Some((crate::aufbau::geruest(welt, &g), [v(fuss, 0.), v(kopf, g.boden), v(platz, g.boden), v([platz[0], -5.], 0.)], g.boden, true))
+    })
+}
+/// Up the ladder and onto the boards of a scaffold. Whoever is up there stays on his lift when the wall grows past it.
+pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Haeuser, schritt: f32) -> Option<Oben> {
+    let (lage, [mut u, o, oben, wand], boden, traegt) = aufstieg(f, m, welt, haeuser)?;
+    let hier = m.haltung == Haltung::Decken;
     u.y = welt.land.y(m.ort) - lage.origin.y;
-    let oben = Vector3::new(platz[0], boden, platz[1]);
     let dreh = lage.basis.col_c().x.atan2(lage.basis.col_c().z);
     let richtung = |a: Vector3, z: Vector3| (z.x - a.x).atan2(z.z - a.z) + dreh;
-    let (hin, zur) = (richtung(u, o), richtung(oben, Vector3::new(wand[0], 0., wand[1])));
+    let (hin, zur) = (richtung(u, o), richtung(oben, wand));
     let g = f.dach.get_or_insert_with(|| if hier { Dachgang { ort: lage * oben, platz: 0, blick: zur, boden } } else { Dachgang { ort: lage * u, platz: -2, blick: hin, boden } });
     let soll = match m.haltung {
         Haltung::Steigen | Haltung::Decken => 0,
@@ -125,7 +137,7 @@ pub(super) fn aufs_geruest(f: &mut Figur, m: &Mensch, welt: &Welt, haeuser: &Hae
     f.neigt += (neigt - f.neigt).clamp(-1.8 * schritt / 0.45, 1.8 * schritt / 0.45);
     Some(if da && naechster == soll && soll == 0 {
         Oben::Mauert
-    } else if b.abschnitt() == Some(regeln::kirche::Abschnitt::Dach) {
+    } else if traegt {
         Oben::Klettert
     } else {
         Oben::Leiter

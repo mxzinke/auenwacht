@@ -1,6 +1,26 @@
 //! Before and after a village: the first screen, the saves, the three valleys, the year and the end.
 use super::*;
+use regeln::gruendung::{Aufbruch, Kiste};
 
+thread_local! {
+    /// What somebody has written on the cards of the valleys.
+    static TAUFE: std::cell::RefCell<std::collections::HashMap<u64, String>> = Default::default();
+    /// Which two crates go on the cart.
+    static KISTEN: std::cell::Cell<[Kiste; 2]> = const { std::cell::Cell::new([Kiste::Essen, Kiste::Bretter]) };
+    /// On which card somebody is writing.
+    static SCHREIBT: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
+}
+/// How the village in this valley will be called.
+pub fn taufname(saat: u64) -> String {
+    TAUFE.with_borrow(|n| n.get(&saat).map(|t| t.trim().to_string())).filter(|t| !t.is_empty()).unwrap_or_else(|| texte::ortsname(saat).into())
+}
+pub(super) fn kisten() -> [Kiste; 2] {
+    KISTEN.get()
+}
+/// Who sets out for this valley, and with what.
+pub fn aufbruch(saat: u64) -> Aufbruch {
+    Aufbruch { kisten: kisten(), ..Aufbruch::vorschlag(saat) }
+}
 impl Werk {
     /// A place to save to, written like the rows one loads from.
     pub(super) fn speicherplatz(&self, i: u32, breit: f32, gefragt: bool) -> Gd<Button> {
@@ -239,6 +259,63 @@ impl Werk {
         v.add_child(&z);
         v
     }
+    /// The name the village will have: thrown already, to be written over, or thrown again.
+    fn taufzeile(&self, saat: u64) -> Gd<HBoxContainer> {
+        let mut o = self.zeile(6);
+        let feld = self.schreibfeld(&taufname(saat), 21, "So heißt dein Dorf. Klick hinein und schreib, was du willst.");
+        // The cards are laid out anew when a map is painted: whoever is writing goes on writing.
+        let hier = SCHREIBT.get().filter(|&s| s == saat);
+        feld.signals().text_changed().connect(move |t| {
+            TAUFE.with_borrow_mut(|n| n.insert(saat, t.to_string()));
+        });
+        feld.signals().focus_entered().connect(move || SCHREIBT.set(Some(saat)));
+        feld.signals().text_submitted().connect(move |_| SCHREIBT.set(None));
+        if hier.is_some() {
+            let mut f = feld.clone();
+            feld.signals().ready().connect(move || {
+                f.grab_focus();
+                f.deselect();
+                let ende = f.get_text().len() as i32;
+                f.set_caret_column(ende);
+            });
+        }
+        let w = self.knopf(bild("knopf", "wuerfel"), 42., false, "Einen anderen Namen würfeln", Wunsch::Sag(String::new()));
+        let mut f = feld.clone();
+        w.signals().pressed().connect(move || {
+            let jetzt = f.get_text().to_string();
+            let i = texte::ORTE.iter().position(|o| *o == jetzt).unwrap_or(saat as usize % texte::ORTE.len());
+            let t = texte::ORTE[(i + 7) % texte::ORTE.len()];
+            f.set_text(t);
+            TAUFE.with_borrow_mut(|n| n.insert(saat, t.into()));
+        });
+        o.add_child(&feld);
+        o.add_child(&w);
+        o
+    }
+    /// The cart is loaded: two crates of four go along, and a click changes one for another.
+    fn kistenwahl(&self) -> Gd<HBoxContainer> {
+        let mut z = self.zeile(12);
+        z.set_h_size_flags(SizeFlags::SHRINK_CENTER);
+        z.add_child(&self.bild(bild("knopf", "karre"), 44., ""));
+        z.add_child(&self.titel(&format!("Aufbruch am {}. Zwei Kisten kommen mit:", texte::GRUENDUNGSTAG), 20, false));
+        for k in Kiste::ALLE {
+            let (zeichen, wort) = match k {
+                Kiste::Essen => (Ware::Salzfisch, "Essen"),
+                Kiste::Bretter => (Ware::Bretter, "Bretter"),
+                Kiste::Werkzeug => (Ware::Werkzeug, "Werkzeug"),
+                Kiste::Saatkorn => (Ware::Korn, "Korn"),
+            };
+            let drin = k.inhalt().iter().map(|(w, n)| format!("{n} {}", w.name())).collect::<Vec<_>>().join(", ");
+            let b = self.knopf(ware(zeichen), 54., kisten().contains(&k), &format!("{wort}: {drin}"), Wunsch::Sag(String::new()));
+            b.signals().pressed().connect(move || {
+                let mut a = Aufbruch { kisten: kisten(), gruppe: 0 };
+                a.lade(k);
+                KISTEN.set(a.kisten);
+            });
+            z.add_child(&b);
+        }
+        z
+    }
     /// Three valleys side by side: a look from above, and what is plenty there or scarce.
     pub(super) fn taeler(&self, saat: u64) -> Gd<VBoxContainer> {
         let mut v = self.stapel(16);
@@ -253,12 +330,7 @@ impl Werk {
             k.set_h_size_flags(SizeFlags::SHRINK_CENTER);
             s.add_child(&k);
             s.add_child(&self.wortknopf(&name, 290., Wunsch::Neu(saat)));
-            let mut o = self.zeile(8);
-            o.set_h_size_flags(SizeFlags::SHRINK_CENTER);
-            o.add_child(&self.bild(bild("bau", "burg"), 30., ""));
-            o.add_child(&self.titel(texte::ortsname(saat), 21, false));
-            self.sag(&o.clone().upcast(), "So heißt dein Dorf. Im Menü kannst du es umtaufen.");
-            s.add_child(&o);
+            s.add_child(&self.taufzeile(saat));
             let mut g = self.raster(2, 14);
             for (w, n) in gaben {
                 let mut p = self.zeile(8);
@@ -273,6 +345,7 @@ impl Werk {
             z.add_child(&r);
         }
         v.add_child(&z);
+        v.add_child(&self.kistenwahl());
         let mut b = self.wortknopf("Andere Täler zeigen", 300., Wunsch::Wuerfeln);
         b.set_h_size_flags(SizeFlags::SHRINK_CENTER);
         v.add_child(&b);

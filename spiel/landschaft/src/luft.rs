@@ -4,11 +4,9 @@ use crate::{
     stoff,
     wald::{ort, satz},
 };
-use godot::{
-    classes::{ImageTexture, MultiMesh},
-    prelude::*,
-};
+use godot::{classes::MultiMesh, prelude::*};
 use regeln::{Welt, Zufall, natur::Natur};
+use std::collections::BTreeSet;
 
 /// Falling leaves at most, eight to a tree.
 const LAUB: i32 = 1024;
@@ -28,10 +26,10 @@ pub struct Luft {
 fn teilchen(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize) -> Gd<MultiMesh> {
     schwebend(eltern, art, anzahl, None)
 }
-fn schwebend(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize, daecher: Option<&Gd<ImageTexture>>) -> Gd<MultiMesh> {
+fn schwebend(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize, daecher: Option<&Variant>) -> Gd<MultiMesh> {
     let mut m = stoff("luft", &["windbild"]);
     if let Some(d) = daecher {
-        m.set_shader_parameter("ufer", &d.to_variant());
+        m.set_shader_parameter("ufer", d);
     }
     m.set_shader_parameter("art", &art.to_variant());
     // After the leaves, which are painted late and would cover rain, mist and whatever else drifts before them.
@@ -42,12 +40,13 @@ fn schwebend(eltern: &mut Gd<Node3D>, art: i32, anzahl: usize, daecher: Option<&
     }
     n.viereck(0, 1, 2, 3);
     let mut mm = satz(eltern, &n.fertig(&m), Vector3::ZERO, anzahl, false, 0.);
-    mm.set_custom_aabb(Aabb::new(Vector3::splat(-200.), Vector3::splat(400.)));
+    // Some hang around the eye, some lie all over the land.
+    mm.set_custom_aabb(Aabb::new(Vector3::splat(-900.), Vector3::splat(1800.)));
     mm.set_visible_instance_count(0);
     mm
 }
 impl Luft {
-    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt, daecher: &Gd<ImageTexture>) -> Self {
+    pub fn neu(eltern: &mut Gd<Node3D>, welt: &Welt, daecher: &Variant) -> Self {
         let mut schauer = schwebend(eltern, 0, 8300, Some(daecher));
         let mut z = Zufall(0xb614e1d53);
         for i in 0..8300 {
@@ -62,8 +61,10 @@ impl Luft {
         }
         let mut ufer = Vec::new();
         let mut tal = Vec::new();
-        for i in 0..welt.land.fels.len() {
-            let [x, z] = regeln::Land::ort(i);
+        let gegend = crate::karte::Gegend::von(&welt.land);
+        let n = gegend.n;
+        for i in 0..n * n {
+            let [x, z] = gegend.ort(i);
             let h = welt.land.y([x, z]);
             if (-0.68..0.42).contains(&h) {
                 ufer.push(Vector3::new(x, h.max(0.), z));
@@ -72,8 +73,10 @@ impl Luft {
                 tal.push(Vector3::new(x, h.max(0.), z));
             }
         }
+        // As many as there have always been in a valley, and more in a wider land.
+        let mal = (n * n).div_ceil(256 * 256);
         let mut schwarm = |art, n, liste: &[Vector3]| {
-            let n = if liste.is_empty() { 0 } else { n };
+            let n = if liste.is_empty() { 0 } else { n * mal };
             let mut s = teilchen(eltern, art, n);
             for i in 0..n {
                 let p = liste[z.unter(liste.len())] + Vector3::UP * z.zwischen(0.35, 1.3);
@@ -96,7 +99,7 @@ impl Luft {
             mitte: Vector3::splat(1000.),
         }
     }
-    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32, wind: [f32; 2]) {
+    pub fn zeige(&mut self, welt: &Welt, auge: Vector3, niederschlag: f32, wind: [f32; 2], gefaellt: &BTreeSet<usize>) {
         self.schauer.set_visible_instance_count((8300. * niederschlag) as i32);
         let tag = welt.stunde();
         let (auf, ab) = welt.sonne();
@@ -119,29 +122,30 @@ impl Luft {
         let neu = herbst && (self.mitte.distance_squared_to(auge) > 9. || self.laub.get_visible_instance_count() == 0);
         let mut laub = 0;
         let mut staub = 0;
-        for (i, b) in welt.land.baeume.iter().enumerate() {
-            if let Some(t) = b.gefaellt {
-                if !(1.9..3.3).contains(&t) || staub >= 256 {
-                    continue;
-                }
-                let mut z = Zufall(i as u64 + 3712046);
-                for _ in 0..32 {
-                    let p = ort(&welt.land, b.ort) + radial(b.sturz) * z.zwischen(1.3, 6.2) * b.wuchs + radial(z.zahl() * std::f32::consts::TAU) * z.zahl();
-                    let boden = ort(&welt.land, [p.x, p.z]);
-                    self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.89)), boden));
-                    self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.9)), boden));
-                    staub += 1;
-                }
-            } else if neu && b.form < 3 && laub < LAUB {
-                let p = ort(&welt.land, b.ort);
-                if auge.distance_squared_to(p) > 48. * 48. {
-                    continue;
-                }
-                for j in 0..8 {
-                    let f = p + radial(j as f32 * 2.4 + b.dreh) * b.wuchs * 1.7;
-                    self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), f));
-                    laub += 1;
-                }
+        for (i, b) in gefaellt.iter().filter_map(|&i| Some((i, welt.land.baeume.get(i)?))) {
+            let Some(t) = b.gefaellt.filter(|t| (1.9..3.3).contains(t)) else { continue };
+            if staub >= 256 {
+                break;
+            }
+            let mut z = Zufall(i as u64 + 3712046);
+            for _ in 0..32 {
+                let p = ort(&welt.land, b.ort) + radial(b.sturz) * z.zwischen(1.3, 6.2) * b.wuchs + radial(z.zahl() * std::f32::consts::TAU) * z.zahl();
+                let boden = ort(&welt.land, [p.x, p.z]);
+                self.staub.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.89)), boden));
+                self.splitter.set_instance_transform(staub, Transform3D::new(Basis::from_scale(Vector3::splat(t - 1.9)), boden));
+                staub += 1;
+            }
+        }
+        let nah = |b: &&regeln::Baum| b.gefaellt.is_none() && b.form < 3 && (b.ort[0] - auge.x).abs() < 48. && (b.ort[1] - auge.z).abs() < 48.;
+        for b in welt.land.baeume.iter().filter(|b| neu && nah(b)) {
+            let p = ort(&welt.land, b.ort);
+            if laub >= LAUB || auge.distance_squared_to(p) > 48. * 48. {
+                continue;
+            }
+            for j in 0..8 {
+                let f = p + radial(j as f32 * 2.4 + b.dreh) * b.wuchs * 1.7;
+                self.laub.set_instance_transform(laub, Transform3D::new(Basis::from_scale(Vector3::splat(b.wuchs)), f));
+                laub += 1;
             }
         }
         if neu {

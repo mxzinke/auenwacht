@@ -24,7 +24,7 @@ void vertex(){
     VERTEX=fuss+p;
     ort=VERTEX;
     lang=normalize(MODEL_MATRIX[2].xz)*1.4;
-    fenster=tageslicht<1. ? textureLod(lichtkarte,VERTEX.xz/256.+.5,0.).r : 0.;
+    fenster=tageslicht<1. ? textureLod(lichtkarte,FEINORT(VERTEX.xz,seite_bei(VERTEX.xz)),0.).r : 0.;
     COLOR.rgb*=wolkenschatten(fuss.xz)*(1.-.22*nass);
     SONNENWAERTS_WELT
 }

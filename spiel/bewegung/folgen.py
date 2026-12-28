@@ -8,7 +8,7 @@ from alltag import ALLTAG, leben
 from anliegen import ANLIEGEN, anliegen
 from arbeit import ARBEIT, TISCH, arbeit
 from bau import DACH, LEITER, bauen
-from dieb import DIEB, dieb
+from dieb import DIEB, DIEB_EINMAL, dieb
 from gelenke import E, kurve, rx, ry, rz, weich
 from helfen import HELFEN, HELFEN_EINMAL, helfen
 from kampf import KAMPF, aufrappeln, gefecht, sturz
@@ -86,13 +86,18 @@ AUCH_KIND = {
     "tanzen_2",
     "reigen",
     "reigen_steht",
+    "reden",
     "reden_2",
+    "lachen",
+    "zeigen",
+    "suchen",
+    "frieren",
     "stehen_2",
     "huepfen",
     "fangen",
     "abschlagen",
 }
-EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | RAMME_EINMAL | {
+EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | DIEB_EINMAL | RAMME_EINMAL | {
     "verbeugen",
     "neigen",
     "knicks",
@@ -103,7 +108,6 @@ EINMAL = KAMPF - {"kampf_stehen"} | HELFEN_EINMAL | RAMME_EINMAL | {
     "kippen",
     "umarmen",
     "fang",
-    "erwischt",
     "lachen",
     "heben",
     "ablegen",

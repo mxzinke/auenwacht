@@ -365,7 +365,8 @@ fn das_dorf_lebt_im_ring_weiter() {
         let mut spaet = 0;
         while w.tag() < 3 {
             w.schritt();
-            if w.stunde() > 2. && w.stunde() < 2.01 {
+            // The night is short: whoever talked till eleven is only on his way to bed at two.
+            if w.stunde() > 3. && w.stunde() < 3.01 {
                 spaet = spaet.max(w.dorf().filter(|m| m.drin.is_none() && m.tot.is_none()).count());
             }
         }
@@ -665,8 +666,8 @@ fn die_ramme_wird_zu_brennholz_und_balken() {
             let da = w.wracks.iter().any(|x| x.ramme);
             w.schritt();
             if da && !w.wracks.iter().any(|x| x.ramme) {
-                let d = w.dinge.last().unwrap();
-                assert!(d.ware == Ware::Stamm && abstand(d.ort, lag) < 0.1);
+                // Somebody else may put something down in the same moment.
+                let d = w.dinge.iter().rfind(|d| d.ware == Ware::Stamm && abstand(d.ort, lag) < 0.1).unwrap();
                 assert!((6. ..19.).contains(&w.stunde()));
                 balken = Some(d.id);
             }

@@ -100,7 +100,7 @@ fn der_vorschlag_reicht_von_kreuzung_zu_kreuzung() {
     let mut w = Welt::neu(1);
     w.land.pfad.iter_mut().for_each(|p| *p = 0.);
     let mut spur = |p: Ort| {
-        let f = Land::feld(p).unwrap();
+        let f = w.land.feld(p).unwrap();
         for g in [f, f + 1] {
             w.land.pfad[g] = 0.9;
         }
@@ -213,7 +213,7 @@ fn an_der_strasse_steht_etwas_und_nichts_im_weg() {
 #[test]
 fn ueber_den_bach_fuehrt_eine_bruecke() {
     let mut w = (0..12).map(reich).find(|w| w.land.tal == 2).expect("kein Tal mit Bach");
-    let nah = (0..w.land.bach.len()).map(Land::ort).filter(|p| w.land.im_bach(*p) && w.strasse_frei(*p).is_ok());
+    let nah = (0..w.land.bach.len()).map(|f| w.land.ort(f)).filter(|p| w.land.im_bach(*p) && w.strasse_frei(*p).is_ok());
     let tor = w.bauten[0].tuer();
     let mut orte: Vec<Ort> = nah.collect();
     orte.sort_by(|a, b| abstand(*a, tor).total_cmp(&abstand(*b, tor)));
@@ -235,4 +235,32 @@ fn ueber_den_bach_fuehrt_eine_bruecke() {
     let mitte = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
     assert!(w.boden_hoehe(mitte) > w.land.y(mitte) + 0.25);
     assert!((w.boden_hoehe(b.von) - w.land.y(b.von)).abs() < 0.1, "Stufe an der Auffahrt");
+    // Across the slope, too, the deck meets the ground on both sides.
+    let quer = [(b.nach[1] - b.von[1]) / b.lang(), (b.von[0] - b.nach[0]) / b.lang()];
+    for p in [b.von, b.nach] {
+        for q in [-0.6, 0.6] {
+            let p = [p[0] + q * quer[0], p[1] + q * quer[1]];
+            assert!((w.boden_hoehe(p) - w.land.y(p)).abs() < 0.2, "{:.2} statt {:.2}", w.boden_hoehe(p), w.land.y(p));
+        }
+    }
+}
+#[test]
+fn durch_die_furt_geht_man_trocken() {
+    let mut w = (0..12).map(reich).find(|w| w.land.tal == 2).expect("kein Tal mit Bach");
+    while !w.bruecken().iter().any(|b| b.decke.is_none()) && w.zeit < 6. * TAG as f64 {
+        w.schritt();
+    }
+    let b = *w.bruecken().iter().find(|b| b.decke.is_none()).expect("keine Furt");
+    let ort = |t: f32, q: f32| {
+        let quer = [(b.nach[1] - b.von[1]) / b.lang(), (b.von[0] - b.nach[0]) / b.lang()];
+        [0, 1].map(|k| b.von[k] + (b.nach[k] - b.von[k]) * t + q * quer[k])
+    };
+    for i in 1..20 {
+        let p = ort(i as f32 / 20., 0.);
+        let Some(wasser) = w.land.bachspiegel(p) else { continue };
+        assert!(w.tritt_hoehe(p) > wasser, "nasse Füße bei {i}");
+        // Whoever drives goes beside the stones, and there it is the bed again.
+        let p = ort(i as f32 / 20., 0.8);
+        assert_eq!(w.tritt_hoehe(p), w.boden_hoehe(p));
+    }
 }

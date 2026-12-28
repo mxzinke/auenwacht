@@ -126,7 +126,7 @@ fn rund(k: &Kante, alle: &[Kante]) -> Option<(V, f32)> {
 }
 
 pub fn saum(netze: &[Netz]) -> Option<Netz> {
-    let mut w = Werk { netze: vec![], nah: false, los: Los(361), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+    let mut w = Werk::neu(false, Los(361));
     let weiss = V(2.16, 2.30, 2.46);
     let eis = V(1.34, 2.09, 2.73);
     // Where each corner goes when the snow there has melted: under the tiles. And which way that side of the roof looks.
@@ -246,7 +246,7 @@ mod tests {
     fn um_runde_daecher_liegt_ein_ring() {
         for (r, h) in [(0.66, 1.35), (1.1, 2.7), (1.92, 2.), (2.78, 3.), (3.12, 3.2)] {
             let baue = |nah| {
-                let mut w = Werk { netze: vec![], nah, los: Los(7), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+                let mut w = Werk::neu(nah, Los(7));
                 turm::kegel(&mut w, Y * 4., r, h, Ziegel, X);
                 w.netze
             };
@@ -270,7 +270,7 @@ mod tests {
     }
     #[test]
     fn stufen_und_diagonalen_bleiben_frei() {
-        let mut w = Werk { netze: vec![], nah: false, los: Los(0), ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+        let mut w = Werk::neu(false, Los(0));
         let e = X - Y * 0.65;
         for i in 0..2 {
             let p = Y * (4. + 0.04 * i as f32) + e * i as f32;

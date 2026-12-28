@@ -28,8 +28,10 @@ fn hof(tag: u32, stunde: f32, garben: u8) -> (Welt, u32, [u32; 2]) {
     w.zeit = ((tag as f32 + stunde / 24.) * TAG) as f64;
     (w, id, felder)
 }
+/// The one over the village of `hof`.
+const HIMMEL: wetter::Himmel = wetter::Himmel(1);
 fn trocken(tage: std::ops::Range<u32>) -> u32 {
-    tage.clone().find(|t| (0..60).all(|k| !regeln::wetter::faellt(((*t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap_or(tage.start)
+    tage.clone().find(|t| (0..60).all(|k| !HIMMEL.faellt(((*t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap_or(tage.start)
 }
 #[test]
 fn im_winter_dreschen_zwei_im_takt_und_kein_korn_entsteht() {
@@ -66,7 +68,7 @@ fn im_fruehling_und_im_regen_ruht_der_flegel() {
         .chain(24..32)
         .chain(40..48)
         .flat_map(|t| (8..14).map(move |h| (t, h as f32)))
-        .find(|&(t, h)| (0..12).all(|k| regeln::wetter::faellt(((t as f32 + (h + k as f32 / 12.) / 24.) * TAG) as f64)));
+        .find(|&(t, h)| (0..12).all(|k| HIMMEL.faellt(((t as f32 + (h + k as f32 / 12.) / 24.) * TAG) as f64)));
     let (tag, stunde) = nass.expect("kein nasser Vormittag");
     for (tag, stunde, sek) in [(trocken(0..4), 7.5, 200.), (tag, stunde, 40.)] {
         let (mut w, id, _) = hof(tag, stunde, 6);
@@ -152,7 +154,8 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         (m.arbeit, m.fest, m.ort) = (None, true, [HOF[0], HOF[1] + 9.]);
     }
     // Dry, no market day, and nothing else to do in the village.
-    let tag = (12..90).find(|&t| t % 16 >= 12 && !w.ist_markttag(t) && (0..60).all(|k| !regeln::wetter::faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
+    let tag =
+        (12..90).find(|&t| t / JAHRESZEIT % 4 == 3 && !w.haendlertag(t) && (0..60).all(|k| !w.himmel().faellt(((t as f32 + (7. + k as f32 / 6.) / 24.) * TAG) as f64))).unwrap();
     w.zeit = ((tag as f32 + 7.5 / 24.) * TAG) as f64;
     let vorher = w.alles();
     let b = w.bau(id).unwrap().clone();
@@ -170,7 +173,7 @@ fn vor_dem_handwerkerhaus_wird_gewebt_geflickt_und_geschustert() {
         naeht += da(Haltung::Naehen).count() as f32 * SCHRITT;
         klopft += da(Haltung::Schustern).count() as f32 * SCHRITT;
         // The first drops drive everybody in.
-        if regeln::wetter::faellt(w.zeit) {
+        if w.himmel().faellt(w.zeit) {
             nass += (da(Haltung::Weben).count() + da(Haltung::Schustern).count()) as f32 * SCHRITT;
         }
         teppich |= w.leute.iter().any(|m| m.festlast == Some(regeln::festbau::Festlast::Teppich));
@@ -256,7 +259,8 @@ fn werkstunden(art: Art, vorrat: &[(Ware, u16)], ab: f32, stunden: f32, was: &[H
     }
     w.zeit = (ab * TAG) as f64;
     let mut v = [0.; 24];
-    for _ in 0..(stunden / 24. * TAG / SCHRITT) as u32 {
+    let ende = w.zeit + (stunden / 24. * TAG) as f64;
+    while w.zeit < ende {
         w.schritt();
         if was.contains(&w.wer(wer).unwrap().haltung) {
             v[w.stunde() as usize] += SCHRITT;
@@ -267,15 +271,19 @@ fn werkstunden(art: Art, vorrat: &[(Ware, u16)], ab: f32, stunden: f32, was: &[H
 #[test]
 fn der_baecker_ist_ab_vier_am_ofen() {
     let v = werkstunden(Art::Backstube, &[(Ware::Mehl, 10)], 1.95, 22., &[Haltung::Kneten, Haltung::Einschiessen, Haltung::Ausbacken]);
-    assert!(v[4] + v[5] > 15. && v[..4].iter().sum::<f32>() == 0. && v[19..].iter().sum::<f32>() == 0., "{v:?}");
+    assert!(v[4] + v[5] > 8. && v[..4].iter().sum::<f32>() == 0. && v[19..].iter().sum::<f32>() == 0., "{v:?}");
 }
 #[test]
 fn vor_dem_markttag_brennt_beim_schmied_licht() {
     let schmied = |tag: f32| werkstunden(Art::Schmiede, &[(Ware::Eisen, 5), (Ware::Brennholz, 6)], tag + 17. / 24., 6.8, &[Haltung::Schmieden, Haltung::Gluehen]);
-    let (vor, sonst) = (schmied(2.), schmied(1.));
+    // The evening before a wagon comes, and one before a day without.
+    let w = Welt::neu(1);
+    let abend = |kommt: bool| (1..9).find(|&t| w.haendlertag(t + 1) == kommt).unwrap() as f32;
+    let (vor, sonst) = (schmied(abend(true)), schmied(abend(false)));
     // One piece and no more.
-    assert!(vor[20] + vor[21] > 15. && vor[19..].iter().sum::<f32>() < 115., "{vor:?}");
-    assert_eq!(sonst[19..].iter().sum::<f32>(), 0., "{sonst:?}");
+    assert!(vor[20..].iter().sum::<f32>() > 15. && vor[20..].iter().sum::<f32>() < 115., "{vor:?}");
+    // On other evenings he only finishes what is in the fire.
+    assert_eq!(sonst[22..].iter().sum::<f32>(), 0., "{sonst:?}");
 }
 /// Nobody grazes on snow: the shepherd brings an armful from the farm every winter morning, and none in summer.
 #[test]

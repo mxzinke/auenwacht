@@ -18,8 +18,8 @@ fn dorf() -> (Welt, u32, u32) {
     (w, haus, hof)
 }
 fn lauf(w: &mut Welt, sekunden: f64) {
-    let bis = w.zeit + sekunden;
-    while w.zeit < bis {
+    let ab = w.zeit;
+    while w.her(ab) < sekunden {
         w.schritt();
     }
 }

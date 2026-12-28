@@ -8,7 +8,7 @@ fn main() {
         };
         if std::env::var_os("UFER").is_some() {
             let nah = |p: &Ort| abstand(*p, hof::PLATZ);
-            let mut v: Vec<Ort> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0. && nah(p) < 95.).collect();
+            let mut v: Vec<Ort> = (0..w.land.felder()).map(|f| w.land.ort(f)).filter(|p| w.land.y(*p) < 0. && nah(p) < 95.).collect();
             v.sort_by(|a, b| nah(a).total_cmp(&nah(b)));
             for p in v.iter().step_by(40).take(12) {
                 println!(
@@ -24,7 +24,7 @@ fn main() {
         let (mut h, mut kinder, mut gross, mut hackt, mut seh) = (99, 0, 0, 0, 0);
         while w.jahresgang() > 0.5 || w.jahresgang() < 0.08 {
             w.schritt();
-            if (w.zeit * 10.).round() as u64 % 10 == 0 {
+            if w.takt % 10 == 0 {
                 if std::env::var_os("WARUM").is_some()
                     && (w.zeit as u64).is_multiple_of(90)
                     && let Some(b) = &w.bahn

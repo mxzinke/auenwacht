@@ -2,10 +2,27 @@
 use crate::zeichen::ton::*;
 use crate::*;
 
-/// So many buildings every village starts with.
+/// So many buildings the oldest villages started with.
 pub(crate) fn anfangsbauten() -> usize {
     static ZAHL: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
     *ZAHL.get_or_init(|| Welt::neu(1).bauten.len())
+}
+/// The yards and fields of the others, and the way from their castle down among the houses.
+fn nachbarflaechen(welt: &Welt) -> impl Iterator<Item = Flaeche> + '_ {
+    let hof = |b: &regeln::bauen::Bau| {
+        let mass = b.art.plan().mass;
+        let eine = |mass, art| Flaeche { ort: b.ort, dreh: b.dreh, mass, art };
+        match b.art {
+            Art::Acker | Art::Weide if b.fortschritt < 1. => vec![],
+            Art::Acker => vec![eine(mass, Belag::Acker)],
+            Art::Weide => vec![eine(mass, Belag::Weide)],
+            Art::Burg => vec![eine([24.4; 2], Belag::Burghof)],
+            Art::Mauer | Art::Tor | Art::Eckturm => vec![],
+            _ => vec![eine(mass, Belag::Hof), eine([mass[0] + 3.2, mass[1] + 3.2], Belag::Saum), Flaeche { ort: b.tuer(), dreh: b.dreh, mass: [2.4, 2.6], art: Belag::Hof }],
+        }
+    };
+    let weg = |h: &regeln::herrschaft::Herrschaft| Flaeche { ort: h.platz.welt([0., 21.]), dreh: h.platz.dreh, mass: [3.4, 17.], art: Belag::Gasse };
+    welt.herrschaften.liste.iter().map(weg).chain(welt.fremde_bauten().flat_map(hof))
 }
 /// What lies on the ground: yards, fields, gardens, lanes.
 pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
@@ -54,6 +71,7 @@ pub(crate) fn flaechen(welt: &Welt) -> Vec<Flaeche> {
             f.push(Flaeche { ort: b.ort, dreh: b.dreh, mass: [l + 1.5, 9.], art: Belag::Grab });
         }
     }
+    f.extend(nachbarflaechen(welt));
     // Nothing blooms in the well.
     f.push(Flaeche { ort: regeln::hof::PLATZ, dreh: 0.4, mass: [1.7, 1.7], art: Belag::Hof });
     // Whoever tends the graves pulls out what grows and rolls away what lies on them.
@@ -108,12 +126,6 @@ impl Spiel {
     }
     /// What cannot wait he says once by himself, not only when asked.
     pub(crate) fn mahnen(&mut self, t: &mut Teile, dt: f32) {
-        // The cock crows, or somebody asks something new: as fast as before.
-        let fragt = self.welt.vorfall_offen().map(|v| v.id);
-        if self.vor_der_nacht.is_some() && (self.welt.arbeitszeit() || fragt.is_some() && fragt != self.nachtfrage) {
-            self.tempo = if self.tempo == 2. { self.vor_der_nacht.unwrap() } else { self.tempo };
-            self.vor_der_nacht = None;
-        }
         self.mahnuhr -= dt;
         if self.mahnuhr > 0. || !self.vogt || self.blatt.is_some() || self.bilder.is_some() {
             return;
@@ -128,11 +140,18 @@ impl Spiel {
         if t.tafel.vogt_sagt.is_some() && (r.warum.1 != "raeuber" || self.gemahnt == "raeuber") {
             return;
         }
-        // One evening, one word about the place and one about the clock. That he only offers to whoever waits.
+        // Every lesson he begins by himself.
+        let lehre = self.welt.lehre();
+        if lehre != self.gelehrt {
+            self.gelehrt = lehre;
+            if lehre.is_some() && !r.eilt {
+                t.tafel.vogt_sagt = Some((Spruch::Rat, 60.));
+            }
+        }
+        // One evening, one word about the place.
         let abend = self.welt.tag() + (self.welt.stunde() > 12.) as u32;
-        let wartet = r.art.is_some() || matches!(r.tu, Wunsch::Nachttempo) && self.tempo < 2.;
-        if !r.eilt && rat::nachts(&self.welt) && wartet && self.nachtwort.is_none_or(|n| n < (abend, r.art.is_none())) && self.welt.vorfall_offen().is_none() {
-            self.nachtwort = Some((abend, r.art.is_none()));
+        if !r.eilt && rat::nachts(&self.welt) && r.art.is_some() && self.nachtwort.is_none_or(|n| n < abend) && self.welt.vorfall_offen().is_none() {
+            self.nachtwort = Some(abend);
             t.tafel.vogt_sagt = Some((Spruch::Rat, 30.));
         }
         let anlass = if r.eilt { r.warum.1.clone() } else { String::new() };
@@ -229,7 +248,7 @@ impl Spiel {
                 Was::Jahr(_) => self.neues_jahr = true,
                 Was::Haendler(_) => t.ton.bei("rider", p, 0.38),
                 Was::Auftrag(_, 1) => t.ton.klick("seal", 0.35),
-                Was::Verkauf(..) | Was::Standgeld(_) => t.ton.bei("taler", p, 0.33),
+                Was::Verkauf(..) | Was::Standgeld(_) | Was::Abgabe(_) => t.ton.bei("taler", p, 0.33),
                 Was::Tot(..) => t.ton.klick("bell", 0.6),
                 Was::Ring(_) => t.ton.klick("cheer", 0.6),
                 Was::Bruch(_) => t.ton.bei("thud", p, 1.),
@@ -279,18 +298,20 @@ impl Spiel {
             _ if !frei || zieht => tafel::Hand::Leer,
             Modus::Bau(a) => {
                 let ort = self.gedrueckt.or(self.unter.map(|u| [u.x, u.z]));
-                let nein = ort.map(|o| self.hand(a, o)).filter(|h| !h.2).map(|(o, d, _)| {
-                    if a.anbau() && self.plaetze.is_empty() && self.plaetze_fuer.1 != 0 {
-                        texte::kein_platz(&self.welt, a)
-                    } else {
-                        self.welt
-                            .pruefe(a, o, d)
-                            .err()
-                            .map_or("Hier passt es nicht".into(), |n| texte::zu_weit(a).filter(|_| n == regeln::bauen::Nein::ZuWeit).unwrap_or_else(|| texte::nein(n).into()))
-                    }
+                let hand = ort.map(|o| self.hand(a, o));
+                let sagt = hand.map(|h| self.auskunft(a, h));
+                let art = |id: Option<u32>| id.and_then(|id| self.welt.bau(id)).map(|b| b.art);
+                let nein = hand.zip(sagt.as_ref()).filter(|(h, _)| !h.2).map(|(_, s)| {
+                    let (n, schuld) = s.nein.as_ref().map_or((regeln::bauen::Nein::Belegt, None), |h| (h.nein, h.bau));
+                    (texte::grundzeichen(n, a, art(schuld)), texte::kurz(n).to_string())
                 });
-                let ernte = ort.filter(|_| a == Art::Acker && nein.is_none()).map(|o| self.welt.garben(self.hand(a, o).0).round() as u16);
-                tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)
+                let ernte = hand.filter(|h| a == Art::Acker && h.2).map(|h| self.welt.garben(h.0).round() as u16);
+                let haus = sagt.as_ref().and_then(|s| s.weg.as_ref()).and_then(|(id, z)| Some((art(Some(*id))?, regeln::strasse::laenge(z).round() as u32)));
+                if let Some((haus, weit)) = haus {
+                    tafel::Hand::Anbau(a.name(), self.preis(a, 1), haus, weit, ernte)
+                } else {
+                    tafel::Hand::Preis(a.name(), self.preis(a, 1), nein, ernte)
+                }
             }
             _ if self.pinsel.len() > 1 => strecke::hand(&self.welt, &self.welt.freihand(&self.pinsel)),
             Modus::Reihe(Art::Weg) => match self.vorschau() {
@@ -311,7 +332,7 @@ impl Spiel {
                     for p in self.welt.reihe(a, &[l, [u.x, u.z]]) {
                         match self.welt.pruefe(a, p.0, p.1) {
                             Ok(_) => n += 1,
-                            Err(e) => nein = Some(texte::nein(e).to_string()),
+                            Err(e) => nein = Some((texte::grundzeichen(e, a, None), texte::kurz(e).to_string())),
                         }
                     }
                 }
@@ -414,11 +435,32 @@ impl Spiel {
                 if let Some(o) = self.gedrueckt.or(unter.filter(|_| frei)) {
                     let p = profil::teil("Zeichen Hand");
                     let (o, d, gut) = self.hand(a, o);
+                    let sagt = self.auskunft(a, (o, d, gut));
                     drop(p);
                     if gut {
                         t.zeichen.viereck(welt, o, d, mass, GRUEN);
                     } else {
-                        t.zeichen.sperre(welt, o, d, mass, ROT);
+                        // The plot in pale red, and strong only where it hurts.
+                        t.zeichen.sperre(welt, o, d, mass, Color { a: 0.4, ..ROT });
+                    }
+                    if let Some(h) = &sagt.nein {
+                        for p in &h.stellen {
+                            t.zeichen.matte(welt, &[[p[0] - 0.5, p[1]], [p[0] + 0.5, p[1]]], 1., ROT);
+                        }
+                        // One spot alone gets a ring, or nobody finds it.
+                        if let [p] = h.stellen[..] {
+                            t.zeichen.ring(welt, p, 1.1, 0.25, hell(ROT));
+                        }
+                        if let Some(b) = h.bau.and_then(|id| welt.bau(id)) {
+                            t.zeichen.umriss(welt, b, 0.4, ROT);
+                        }
+                    }
+                    // Whom it belongs to, and the way somebody would walk.
+                    if let Some((id, z)) = &sagt.weg {
+                        t.zeichen.band(welt, z, 0.3, hell(GOLD), false);
+                        if let Some(b) = welt.bau(*id) {
+                            t.zeichen.umriss(welt, b, 0.6, GOLD);
+                        }
                     }
                     if matches!(a, Art::Holzfaeller | Art::Foerster) {
                         t.zeichen.ring(welt, o, WEITE, 0.2, REVIER);
@@ -678,9 +720,11 @@ impl Spiel {
         }
         let abend = self.welt.stunde() > 18.;
         let gezeigt = self.welt.gezeigt();
+        let griffe = rat::griffe(&self.welt);
         for m in &self.welt.leute {
             let meister = self.welt.meister_wartet().find(|x| x.mensch == m.id);
             let gewerk = meister.map(|x| tafel::schluessel(x.art.name()));
+            let griff;
             let zeichen = if let Some(g) = &gewerk {
                 ("bau", g.as_str(), 46.)
             } else if abend && self.welt.bitten.iter().any(|b| b.mensch == m.id && b.stand == Bittstand::Offen) {
@@ -700,6 +744,10 @@ impl Spiel {
             } else if self.welt.gehoerter_dieb(m) {
                 // The dogs know where he is, so does the lord. Pointed at he is plain to see.
                 ("knopf", "dieb", if gezeigt { 44. } else { 34. })
+            } else if let Some(h) = griffe.iter().find(|h| h.wer == m.id) {
+                // Quieter than a question: it will also do without an answer.
+                griff = rat::griffzeichen(&self.welt, h)[1].clone();
+                (griff.0, griff.1.as_str(), 32.)
             } else if self.wahl == Wahl::Mensch(m.id) || self.unter.is_some_and(|u| abstand([u.x, u.z], m.ort) < 1.6) {
                 // Under the mouse one sees what weighs on somebody.
                 let lernt = m.arbeit.and_then(|a| self.welt.bau(a)).and_then(|b| b.lehre).is_some_and(|l| l.0 == m.id && self.welt.tag() < l.1 + 2);

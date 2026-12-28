@@ -4,7 +4,7 @@ use crate::kasse::Posten;
 use crate::leute::{Fuhre, Haltung, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{Art::*, Bau, Land, Mensch, Ort, SCHRITT, Welt, abstand};
+use crate::{Art::*, Bau, Mensch, Ort, SCHRITT, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -82,7 +82,7 @@ pub struct Vieh {
     traechtig: f32,
 }
 impl Gang {
-    fn neu(ort: Ort, blick: f32) -> Self {
+    pub(crate) fn neu(ort: Ort, blick: f32) -> Self {
         Self { ort, blick, ..Default::default() }
     }
     /// One tenth of a second along its way, turning on its feet. True when there is nothing left of the way.
@@ -135,7 +135,7 @@ const GRAS: [Ort; 6] = [[4.3, -4.3], [3.9, 0.2], [0.2, 4.6], [-4.2, 3.9], [-4.4,
 impl Welt {
     /// Spots on this grass that one can walk to. None if the gate leads nowhere.
     fn grasplaetze(&self, b: &Bau) -> Vec<Ort> {
-        GRAS.map(|g| b.welt(g)).into_iter().filter(|&o| self.karte.nah(o).map(Land::ort).is_some_and(|p| abstand(p, o) < 2. && b.drin(p, -0.4))).collect()
+        GRAS.map(|g| b.welt(g)).into_iter().filter(|&o| self.karte.nah_ort(o).is_some_and(|p| abstand(p, o) < 2. && b.drin(p, -0.4))).collect()
     }
     /// The pasture for him: one with a shepherd, near a farm.
     fn bullenweide(&self) -> Option<&Bau> {
@@ -235,7 +235,7 @@ impl Welt {
         let u = [m.ort[0] - ziel[0], m.ort[1] - ziel[1]];
         let l = u[0].hypot(u[1]).max(0.1);
         let vor = [ziel[0] + u[0] / l * 2.6, ziel[1] + u[1] / l * 2.6];
-        let vor = self.karte.nah(vor).map_or(ziel, Land::ort);
+        let vor = self.karte.nah_ort(vor).unwrap_or(ziel);
         if abstand(vor, m.ort) < 0.8 {
             p.extend([Tun::Schau(da), tu(Haltung::Winken, 1.5)]);
         } else if l > 5. {
@@ -356,7 +356,7 @@ impl Welt {
             5 => Some(self.bauten[0].tuer()),
             _ => None,
         }?;
-        self.karte.nah(ziel).map(Land::ort)
+        self.karte.nah_ort(ziel)
     }
     pub(crate) fn vieh_schritt(&mut self) {
         if let Some(mut b) = self.vieh.bulle.take() {
@@ -371,6 +371,13 @@ impl Welt {
             self.vieh.kaelber[i] = k;
         }
         self.vieh.kaelber.retain(|k| k.tag != u32::MAX);
+    }
+    /// One that has come from elsewhere on the rope of this person. It is grown, a dealer takes it as soon as he comes by.
+    pub(crate) fn tier_am_strick(&mut self, ort: Ort, wer: u32) -> u32 {
+        self.vieh.naechste += 1;
+        let (id, tag) = (self.vieh.naechste, self.tag().saturating_sub(REIF));
+        self.vieh.kaelber.push(Kalb { id, gang: Gang::neu(ort, 0.), tag, folgt: Some(wer) });
+        id
     }
     /// Somebody before his nose, or so close that he makes room.
     fn am_tier(&self, g: &mut Gang, halb: f32, breit: f32, frei: impl Fn(Ort) -> bool) -> bool {
@@ -464,7 +471,7 @@ impl Welt {
                     b.lage = Lage::Weide;
                     b.faenger.clear();
                 }
-                if (self.zeit * 10.).round() as u64 % 10 == 0 {
+                if self.takt % 10 == 0 {
                     self.faenger_suchen(b);
                 }
             }
@@ -527,7 +534,9 @@ impl Welt {
             g.schritt(if d > nah + 2. { 1.7 } else { 1.1 }, false);
             return true;
         }
-        let Some(w) = self.vieh.bulle.as_ref().and_then(|b| self.bau(b.weide)).filter(|w| w.fertig()).cloned() else {
+        // Without a bull any pasture will do.
+        let weide = self.vieh.bulle.as_ref().and_then(|b| self.bau(b.weide)).or_else(|| self.bauten.iter().find(|b| b.art == Weide && b.fertig()));
+        let Some(w) = weide.filter(|w| w.fertig()).cloned() else {
             g.tempo = 0.;
             return true;
         };

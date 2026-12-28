@@ -199,7 +199,7 @@ impl Welt {
         let platz = wirt.unwrap_or(b.welt([-1.2, 7.4]));
         let w = self.zufall.zwischen(0., 6.28);
         let o = [platz[0] + 2.6 * w.sin(), platz[1] + 2.6 * w.cos()];
-        p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
+        p.push_back(Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)));
         p.push_back(if essen { Tun::Tu(Haltung::Essen, 15., Wirkung::Abendbrot) } else { tu([Haltung::Reden, Haltung::Staunen, Haltung::Stehen][self.zufall.unter(3)], 12.) });
         Some(p)
     }
@@ -270,7 +270,7 @@ impl Welt {
             return;
         }
         // The dealers come first.
-        let voll = self.herberge.zimmer.len() + if self.markttag() { self.haendler.iter().filter(|h| !h.geschlafen).count() } else { 0 };
+        let voll = self.herberge.zimmer.len() + self.haendler.iter().filter(|h| !h.geschlafen).count();
         if voll >= 4 || self.zufall.zahl() > self.reisende_am_tag() / 4. {
             return;
         }
@@ -321,7 +321,7 @@ impl Welt {
     /// and when it rains.
     pub fn bettzeug(&self) -> usize {
         let Some(b) = self.gasthaus() else { return 0 };
-        if self.herberge.gefegt != self.tag() + 1 || self.stunde() > 15.5 || self.jahreszeit() == 3 || crate::wetter::faellt(self.zeit) {
+        if self.herberge.gefegt != self.tag() + 1 || self.stunde() > 15.5 || self.jahreszeit() == 3 || self.himmel().faellt(self.zeit) {
             return 0;
         }
         let fegt = |m: &Mensch| m.plan.iter().filter(|t| matches!(t, Tun::Tu(Haltung::Fegen, ..))).count();

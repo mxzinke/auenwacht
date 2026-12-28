@@ -449,12 +449,14 @@ fn wimpel() -> Gd<Node3D> {
 fn sackform() -> Option<Gd<ArrayMesh>> {
     const RUND: usize = 28;
     // Height over the neck and radius.
-    const RINGE: [(f32, f32); 12] = [
-        (-0.34, 0.33),
-        (-0.26, 0.325),
-        (-0.15, 0.29),
-        (-0.04, 0.215),
-        (0.05, 0.168),
+    const RINGE: [(f32, f32); 14] = [
+        (-0.56, 0.5),
+        (-0.45, 0.49),
+        (-0.34, 0.51),
+        (-0.24, 0.51),
+        (-0.13, 0.48),
+        (-0.03, 0.35),
+        (0.05, 0.19),
         (0.14, 0.166),
         (0.22, 0.15),
         (0.275, 0.11),
@@ -466,8 +468,12 @@ fn sackform() -> Option<Gd<ArrayMesh>> {
     let p = |i: usize, k: usize| {
         let (y, r) = RINGE[i];
         let w = k as f32 / RUND as f32 * std::f32::consts::TAU;
-        let falte = 1. + (0.05 + 0.05 * (i as f32 / 11.)) * (w * 7. + y * 9.).sin() + 0.025 * (w * 3. - y * 14.).cos();
-        Vector3::new(r * falte * w.sin(), y + 0.012 * (w * 5.).sin(), r * falte * w.cos())
+        let falte = 1. + (0.05 + 0.05 * (i as f32 / 13.)) * (w * 7. + y * 9.).sin() + 0.025 * (w * 3. - y * 14.).cos();
+        // Whoever cowers under it has his back behind his head.
+        let hinten = 0.34 * ((0.05 - y) / 0.17).clamp(0., 1.);
+        // Bent like that, his back is higher than his neck.
+        let buckel = 0.2 * (-w.cos()).max(0.) * (1. - ((y + 0.05) / 0.25).powi(2)).max(0.);
+        Vector3::new((1. + 0.4 * hinten) * r * falte * w.sin(), y + buckel + 0.012 * (w * 5.).sin(), r * falte * w.cos() * (1. + 0.4 * hinten) - hinten)
     };
     let mut form = SurfaceTool::new_gd();
     form.begin(mesh::PrimitiveType::TRIANGLES);
@@ -477,7 +483,7 @@ fn sackform() -> Option<Gd<ArrayMesh>> {
                 // Rough linen, darker in the folds and with a cord round the neck of it.
                 let w = b as f32 / RUND as f32 * std::f32::consts::TAU;
                 let h = 0.82 + 0.18 * (w * 7. + RINGE[a].0 * 9.).sin() * 0.5;
-                let c = if (8..=9).contains(&a) { Color::from_rgb(0.2, 0.13, 0.07) } else { Color::from_rgb(0.56 * h, 0.44 * h, 0.28 * h) };
+                let c = if (10..=11).contains(&a) { Color::from_rgb(0.2, 0.13, 0.07) } else { Color::from_rgb(0.56 * h, 0.44 * h, 0.28 * h) };
                 form.set_color(c);
                 form.set_smooth_group(0);
                 form.add_vertex(p(a, b % RUND));

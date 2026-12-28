@@ -1,6 +1,6 @@
 //! The village chapel: a small house of its own, which nobody builds and nobody tears down.
 use crate::hof::{Stueck, Zeug};
-use crate::{Land, Ort, Welt, abstand};
+use crate::{Ort, Welt, abstand};
 
 impl Welt {
     pub(crate) fn kapelle(&self) -> Option<Stueck> {
@@ -13,7 +13,8 @@ impl Welt {
     /// Looks for its place once, at the foot of the castle hill towards the village: dry, level and out of everybody's way.
     /// In a village that has its wall already it stands inside.
     pub(crate) fn kapelle_setzen(&mut self) {
-        if self.kapelle.is_some() {
+        // It comes with the castle.
+        if self.kapelle.is_some() || self.lagerplatz() {
             return;
         }
         let b = &self.bauten[0];
@@ -47,7 +48,7 @@ impl Welt {
                 let p = k.welt([w * x as f32 / 3., t * z as f32 / 3.]);
                 let y = self.land.y(p);
                 hoehen = (hoehen.0.min(y), hoehen.1.max(y));
-                Land::feld(p).is_some_and(|f| im_wald || self.land.pfad[f] < 0.3 && self.karte.frei(p))
+                self.land.feld(p).is_some_and(|f| im_wald || self.land.pfad[f] < 0.3 && self.karte.frei(p))
                     && y > 0.6
                     && self.land.fest(p) == 0
                     && !self.land.ist_fels(p)

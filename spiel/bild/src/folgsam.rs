@@ -22,7 +22,7 @@ fn irgendwo(welt: &Welt, a: Art) -> Option<(Ort, f32)> {
     let wald = |o: Ort| welt.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 14.).count();
     let orte = (0..3000).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 1.4)).map(|(w, l)| [burg[0] + l * w.sin(), burg[1] + l * w.cos()]);
     orte.filter(|&o| a != Art::Forsthuette || wald(o) > 8)
-        .map(|o| setze_hin(welt, a, o))
+        .map(|o| setze_hin(welt, a, o, &[]))
         .find(|h| h.2)
         .map(|h| (h.0, h.1))
         .or_else(|| platzsuche::orte(welt, Frage::Haus(a)).and_then(|l| l.first().copied()))
@@ -59,8 +59,10 @@ pub(crate) fn gehorche(welt: &mut Welt, r: &Rat, stur: bool) -> Option<Result<St
             if welt.bauten.iter().any(|b| b.art == art && !b.fertig()) {
                 return None;
             }
-            let (ort, dreh, _) =
-                (0..900).map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 0.9)).map(|(w, l)| setze_hin(welt, art, [ader[0] + l * w.sin(), ader[1] + l * w.cos()])).find(|h| h.2)?;
+            let (ort, dreh, _) = (0..900)
+                .map(|k| (k as f32 * 2.399, (k as f32).sqrt() * 0.9))
+                .map(|(w, l)| setze_hin(welt, art, [ader[0] + l * w.sin(), ader[1] + l * w.cos()], &[]))
+                .find(|h| h.2)?;
             tat(format!("neue Ader, baut {}", art.name()), welt.befehl(Befehl::Bau { art, ort, dreh }))
         }
         // Somebody at the gate: yes to what is there or will be, no to the rest.
@@ -185,6 +187,34 @@ mod probe {
             mager += m.ernte.is_none_or(|e| e.1 < 12) as u32;
             assert!(mager < 2 && m.ernte.is_some_and(|e| e.1 >= 8), "Saat {saat}: Ernte {:?}", m.ernte);
             assert_eq!(m.tote.iter().sum::<u32>() + m.weg, 0, "Saat {saat}: Tote {:?}, weggezogen {}", m.tote, m.weg);
+        }
+    }
+    /// The same from the camp on: whoever only listens has a roof for everybody and a castle, and nobody dies of it.
+    #[test]
+    fn wer_dem_vogt_folgt_baut_aus_dem_lager_eine_burg() {
+        let von = std::env::var("VON").map_or(0, |v| v.parse().unwrap());
+        let laut = std::env::var_os("LAUT").is_some();
+        let lauf = |saat: u64| {
+            platzsuche::sofort(true);
+            let mut w = Welt::gegruendet(saat, &regeln::gruendung::Aufbruch::vorschlag(saat));
+            w.kenner = true;
+            let (start, mut buch, mut wann) = (w.zeit, vec![], [None::<f64>; 4]);
+            tage(&mut w, 16, false, 15., &mut |z| buch.push(z), &mut |w| {
+                let min = w.her(start) / 60.;
+                let da = [w.haushalte.iter().any(|h| h.haus.is_some()), w.rang >= regeln::wunsch::Rang::Hofdorf, w.burgbaustelle().is_some(), !w.lagerplatz()];
+                wann.iter_mut().zip(da).filter(|x| x.1).for_each(|(t, _)| *t = t.or(Some(min)));
+            });
+            (buch, wann, w.einwohner(), w.geschichte.tote, w.gelernt())
+        };
+        let alle: Vec<_> = std::thread::scope(|s| {
+            let faeden: Vec<_> = (von..von + 6).map(|saat| s.spawn(move || lauf(saat))).collect();
+            faeden.into_iter().map(|f| f.join().unwrap()).collect()
+        });
+        for (saat, (buch, wann, leute, tote, gelernt)) in (von..).zip(&alle) {
+            println!("{saat}: Einzug, Hofdorf, Baustelle, Burg nach {wann:.0?} min, {leute} Leute, {tote} Tote");
+            buch.iter().filter(|z| laut || z.contains("GEHT NICHT")).for_each(|z| println!("{saat}: {z}"));
+            assert_eq!((*tote, *gelernt), (0, 8), "Saat {saat}");
+            assert!(wann.iter().all(|t| t.is_some()), "Saat {saat}: {wann:?}");
         }
     }
     /// VON, TAGE and LAUT for a closer look, STAND to go on from a saved village.

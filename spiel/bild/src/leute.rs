@@ -158,6 +158,8 @@ struct Figur {
     /// The next clothes, half put on.
     neu: Option<Umkleide>,
     clip: String,
+    /// Has a mug on the go: it stays in the hand between two gulps.
+    krug: bool,
     /// Counts the postures, so that a blow keeps its kind until it is over.
     folge: (Haltung, u32),
     /// Children sit higher than their legs are long.
@@ -287,6 +289,8 @@ pub struct Leute {
     ramme: [Option<(regeln::Ort, f32, f32)>; 2],
     anteil: f32,
     raender: [Option<Gd<ShaderMaterial>>; 3],
+    /// For looking at them: everybody in the colour of this lord.
+    pub probe_rock: Option<u8>,
     /// Nobody sits down in wet grass.
     pub nass: bool,
     /// How hard it rains.
@@ -335,7 +339,7 @@ impl Leute {
         for art in ["mann", "frau"] {
             for (name, leib, rechts, links) in MIT_WAFFE {
                 let hol = |n: &str| buch.clips.get(&format!("{art}_{n}")).cloned();
-                let Some(lauf) = hol(leib) else { continue };
+                let Some(lauf) = hol(leib.trim_start_matches('~')) else { continue };
                 let (g, l) = (hol(rechts).unwrap_or(lauf.clone()), hol(links));
                 let c = Clip { geraet: g.geraet, knochen: g.knochen, ort: g.ort, drehung: g.drehung, zusatz: l.and_then(|l| l.zusatz), ..lauf };
                 buch.clips.insert(format!("{art}_{name}"), c);
@@ -363,6 +367,7 @@ impl Leute {
             stellt: [None, None],
             ramme: [None; 2],
             anteil: 0.,
+            probe_rock: None,
             nass: false,
             regen: 0.,
             staemme: HashMap::new(),
@@ -450,6 +455,7 @@ impl Leute {
             laterne_mit: None,
             neu: None,
             clip: String::new(),
+            krug: false,
             folge: (Haltung::Stehen, m.id),
             hub: 0.,
             vor: 0.,
@@ -493,8 +499,8 @@ impl Leute {
     /// After each step of the rules: remember where everybody was.
     pub fn schritt(&mut self, welt: &Welt, haeuser: &Haeuser) {
         self.betten(welt, haeuser);
-        // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the step of a well.
-        let brunnen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, 1.87)).chain([(regeln::hof::PLATZ, 1.5)]).collect();
+        // The rules think in squares of a metre and cut the corners of round things. Nobody's feet end up in the shaft of a well.
+        let brunnen: Vec<_> = welt.bauten.iter().filter(|b| b.art == Art::Marktplatz && b.fertig()).map(|b| (b.ort, 1.75)).chain([(regeln::hof::PLATZ, 1.5)]).collect();
         for m in &welt.leute {
             if let Some(f) = self.figuren.get_mut(&m.id) {
                 f.vorher = f.jetzt;
@@ -570,7 +576,7 @@ impl Leute {
         (self.traegt, self.anteil) = ([None; 2], anteil);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
-        let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
+        let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.wer != Wer::Kind && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
         let mut tueren: Vec<_> = self.figuren.iter().filter_map(|(id, f)| f.gang.as_ref().map(|g| g.stand(*id))).collect();
         for m in &welt.leute {
             landschaft::atem::atme();
@@ -682,6 +688,7 @@ impl Leute {
                 beladen: beladen.is_some(),
                 ..Umstand::neu(m, welt, oben, nacht, &sitzen, (&mut f.stockt, &mut f.laterne_mit), dt * tempo)
             };
+            f.krug = hat_krug(f.krug, m, &u);
             let zuletzt = f.haelt.clone();
             let (clip, mut haelt) = waehle(f, m, &u, &self.buch, &zuletzt);
             // Over the parapet nobody keeps an arrow on the string, it would go through the wood.
@@ -726,7 +733,9 @@ impl Leute {
                 f.seit = 0.;
                 f.spieler.seek(0.);
             }
-            let wartet = m.haltung == Haltung::Stehen && m.eimer || am_karren;
+            // Also while turning round before the first step: the buckets do not go down once more.
+            let haelt_eimer = m.eimer && !matches!(m.haltung, Haltung::Ablegen | Haltung::Giessen) && ["_eimer_ab", "_giessen"].iter().any(|x| f.clip.ends_with(x));
+            let wartet = haelt_eimer || am_karren;
             // On the ice the run goes on to its longest stride and stays in it.
             let gleitet = m.haltung == Haltung::Schlittern && c.dauer > 0. && ((f.seit / c.dauer).fract() - GLEITEN).abs() < 0.05;
             // Down in a hurry, and hands and feet still find every rung.

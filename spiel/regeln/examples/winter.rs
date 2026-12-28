@@ -15,7 +15,7 @@ fn winter(saat: u64, hacker: Option<(usize, bool)>) -> (Option<f32>, usize, usiz
     let (mut warnung, mut frost, mut stunden, mut tot, mut weg, mut h, mut gelesen) = (None, 0, 0, 0, 0, 99, 0);
     while w.tag() < 17 {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         let neu = (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize;

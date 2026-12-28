@@ -46,6 +46,8 @@ pub enum Zier {
     Geruest,
     /// The same with a way through the middle.
     Torgeruest,
+    /// Narrow and twice as high.
+    Turmgeruest,
     Kran,
     Bretterstapel,
     Kalkgrube,
@@ -106,7 +108,7 @@ pub enum Zier {
     Sitzklotz,
 }
 impl Zier {
-    pub const ALLE: [Self; 84] = [
+    pub const ALLE: [Self; 85] = [
         Reisewagen,
         Feuerholz,
         Sitzklotz,
@@ -174,6 +176,7 @@ impl Zier {
         Fasstisch,
         Geruest,
         Torgeruest,
+        Turmgeruest,
         Kran,
         Bretterstapel,
         Kalkgrube,
@@ -236,6 +239,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Kettenkorb => [0.5, 0.5],
         Fasstisch => [1.53, 1.53],
         Geruest | Torgeruest => [6.1, 2.54],
+        Turmgeruest => [3.1, 2.54],
         Kran => [4.88, 2.16],
         Bretterstapel => [3.42, 1.36],
         Kalkgrube => [2.34, 1.76],
@@ -331,8 +335,9 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Kettenkorb if saat % 2 == 1 => festzeit::sternkorb(w),
             Kettenkorb => fest::kettenkorb(w),
             Fasstisch => fest::fasstisch(w),
-            Geruest => baustelle::geruest(w, bau, false),
-            Torgeruest => baustelle::geruest(w, bau, true),
+            Geruest => baustelle::geruest(w, bau, false, false),
+            Torgeruest => baustelle::geruest(w, bau, true, false),
+            Turmgeruest => baustelle::geruest(w, bau, false, true),
             Kran => baustelle::kran(w, bau),
             Bretterstapel => baustelle::bretter(w),
             Kalkgrube => baustelle::kalk(w, bau),
@@ -350,17 +355,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                 for r in [-1., 1.] {
                     w.pfahl(0.158, X * r * 0.992, 1.062, 0.119);
                 }
-                if w.nah {
-                    for j in 0..5 {
-                        for i in 0..9 - j % 2 {
-                            let p = V((i as f32 - 4. + (j % 2) as f32 * 0.5) * 0.202, 0.104 + j as f32 * 0.176, 0.);
-                            let l = w.los.zw(0.317, 0.414);
-                            w.rund(0.247 + j as f32 * 0.159, Balken, EICHE, p - Z * l, p + Z * l, 0.099);
-                        }
-                    }
-                } else {
-                    w.block(0.53, Brett, HOLZ, Y * 0.459, V(1.817, 0.917, 0.798));
-                }
+                scheite::stapel(w, Y * 0.01, 1.83, 5, 0.247);
             }
             Bank => {
                 for r in [-1., 1.] {
@@ -379,7 +374,7 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
                     w.block(0.673, Brett, HOLZ, Y * 0.47, V(1.956, 0.097, 0.519));
                 }
             }
-            Waescheleine => waesche(w, farbe),
+            Waescheleine => waesche::voll(w, saat as usize),
             Bienenkorb => {
                 w.rund(0.13, Balken, EICHE, o, Y * 0.147, 0.45);
                 let n = if w.nah { 15 } else { 4 };
@@ -639,40 +634,6 @@ fn pfosten(w: &mut Werk, bau: &mut Bau, art: Zier) {
                     let q = p + V(a.cos() * 0.271, 0.535 + a.sin() * 0.271, 0.244);
                     w.rund(0.803, Tuch, STROH, q, q + Z * 0.027, 0.036);
                 }
-            }
-        }
-    }
-}
-pub fn waesche(w: &mut Werk, farbe: V) {
-    for r in [-1., 1.] {
-        w.pfahl(0.246, X * (2.248 * r), 2.406, 0.117);
-    }
-    let leine = |x: f32| V(x, 2.069 + 0.051 * x * x, 0.);
-    let n = if w.nah { 24 } else { 4 };
-    for j in 0..n {
-        let x = 4.5 * j as f32 / n as f32 - 2.25;
-        w.brett(0.35, HOLZ, leine(x), leine(x + 4.5 / n as f32), 0.02);
-    }
-    for j in 0..5 {
-        let x = (j as f32 - 2.) * 0.831;
-        let h = w.los.zw(0.66, 1.293);
-        let c = if j % 2 == 0 { LEINEN } else { farbe };
-        let n = if w.nah { 12 } else { 1 };
-        for i in 0..n {
-            let punkt = |i: i32| {
-                let a = i as f32 / n as f32;
-                let p = leine(x + 0.697 * (a - 0.5));
-                ([a, 0.], p, [a, h], p + V(0.087, -h, 0.155 + 0.057 * (a * 16.).cos()))
-            };
-            let (oa, a, ob, b) = punkt(i);
-            let (od, d, oe, e) = punkt(i + 1);
-            for (q, wo) in [([a, b, e], [oa, ob, oe]), ([a, e, d], [oa, oe, od]), ([a, e, b], [oa, oe, ob]), ([a, d, e], [oa, od, oe])] {
-                w.haengt(j, wo, |w| w.flaeche(0.503 + j as f32 * 0.103, Tuch, c, &q));
-            }
-        }
-        if w.nah {
-            for r in [-1., 1.] {
-                w.block(0.944, Balken, HOLZ, leine(x + 0.267 * r), V(0.042, 0.144, 0.056));
             }
         }
     }

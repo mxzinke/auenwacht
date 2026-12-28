@@ -103,7 +103,7 @@ fn mittags_ist_die_bank_besser_als_das_gras() {
     let bank = w.hof(w.bau(id).unwrap()).into_iter().find(|s| s.was == hof::Zeug::Bank).unwrap().ort;
     w.schritt();
     // A dry noon.
-    w.zeit = (0..8).map(|t| (t as f64 + 13.5 / 24.) * TAG as f64).find(|&t| regeln::wetter::nass(t) < 0.05).unwrap();
+    w.zeit = (0..8).map(|t| (t as f64 + 13.5 / 24.) * TAG as f64).find(|&t| w.himmel().nass(t) < 0.05).unwrap();
     let tag = w.tag() + 1;
     let m = &mut w.leute[0];
     // One of those who would sit down.

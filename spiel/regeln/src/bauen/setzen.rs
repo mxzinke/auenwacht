@@ -1,10 +1,13 @@
 //! A site is marked out, the ground levelled.
 use super::Art::*;
-use super::{ALLES, Art, Bau, Betrieb, Nein, REVIER, wand};
-use crate::land::{Land, N};
+use super::{ALLES, Art, Bau, Betrieb, Nein, REVIER};
 use crate::strasse::Decke;
 use crate::{Ort, Vorrat, Welt, abstand};
 
+/// Steeper than this under a house and its lowest corner would hang in the air (the plinth reaches 0.8 m down): then the ground is dug level.
+const KRUMM: f32 = 1.2;
+/// What the spades leave of it.
+const SANFT: f32 = 0.7;
 impl Welt {
     pub(crate) fn leer(&self, art: Art) -> Bau {
         Bau {
@@ -51,10 +54,18 @@ impl Welt {
             gespann: None,
             pflege: 0,
             kirche: None,
+            selbst: false,
+            zeltlager: false,
+            gartenlos: false,
+            am_hang: false,
         }
     }
     /// The next part of the castle, if the rank allows it and nobody builds one.
     pub fn burg_naechstes(&self) -> Option<Art> {
+        // First of all the castle itself, in place of the camp.
+        if self.lagerplatz() {
+            return (self.rang >= crate::wunsch::Rang::Hofdorf && self.burgbaustelle().is_none()).then_some(Burg);
+        }
         let stufe = self.bauten[0].stufe as usize;
         let art = *Art::BURG.get(stufe)?;
         (self.rang as usize > stufe && !self.bauten.iter().any(|b| b.art.burgteil())).then_some(art)
@@ -62,6 +73,11 @@ impl Welt {
     /// Opens the masons' yard beside the gate.
     pub(crate) fn burg_ausbauen(&mut self) -> Result<(), Nein> {
         let art = self.burg_naechstes().ok_or(Nein::Gesperrt)?;
+        if art == Burg {
+            let (ort, dreh) = (self.bauten[0].ort, self.bauten[0].dreh);
+            self.setze(Burg, ort, dreh, None, false);
+            return Ok(());
+        }
         let ort = self.burg_platz().ok_or(Nein::Belegt)?;
         let (id, dreh) = (self.bauten[0].id, self.bauten[0].dreh);
         self.setze(art, ort, dreh, Some(id), false);
@@ -110,54 +126,78 @@ impl Welt {
             b.hof_steht = ALLES;
         }
         let eben = fertig && (art.planiert() || art == Stadtkirche);
+        let hang = fertig && art.am_hang();
         if matches!(art, Holzfaeller | Foerster) {
             b.revier = self.waldrand(ort).unwrap_or(ort);
         }
         if art == Wohnhaus && !self.garten_passt(&b) {
             b.saat ^= 1;
+            b.gartenlos = !self.garten_passt(&b);
+            b.saat ^= b.gartenlos as u64;
         }
+        b.am_hang = art.am_hang() && self.gefaelle(&b) > KRUMM;
         b.dach = b.dachplan();
         self.bauten.push(b);
         if eben {
             self.ebne(id, 1.);
+        } else if hang && self.bauten.last().is_some_and(|b| b.am_hang) {
+            self.ebne_hang(id, 1.);
         }
         self.gelaende_neu = true;
         self.hof_geaendert();
         id
     }
+    /// From the lowest to the highest point under a house, corners and edges.
+    pub fn gefaelle(&self, b: &Bau) -> f32 {
+        let [x, z] = b.mass().map(|m| m / 2.);
+        let h = (0..25).map(|k| self.land.y(b.welt([x * ((k % 5) as f32 / 2. - 1.), z * ((k / 5) as f32 / 2. - 1.)])));
+        let (tief, hoch) = h.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+        hoch - tief
+    }
+    /// A house on a slope gets a terrace, not a square: so much of the slope stays that its plinth hides it.
+    pub(crate) fn ebne_hang(&mut self, id: u32, teil: f32) {
+        let Some(g) = self.bau(id).map(|b| self.gefaelle(b)) else { return };
+        if g > SANFT {
+            self.ebne(id, teil * (1. - SANFT / g));
+        }
+    }
     /// Spades level the ground of a square or a store: what is too high goes where it is too low.
     pub(crate) fn ebne(&mut self, id: u32, teil: f32) {
-        use crate::land::N;
         let Some(b) = self.bau(id) else { return };
         let (mitte, m) = (b.ort, b.mass());
-        let halb = N as f32 / 2.;
-        let ecke = |k: usize| [(k % (N + 1)) as f32 - halb, (k / (N + 1)) as f32 - halb];
-        let platz: Vec<usize> = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).collect();
+        let raster = self.land.raster;
+        let ecke = |k: usize| raster.eckpunkt(k);
+        // What a neighbour's walls stand on stays as it is. A terrace takes the height from there.
+        let saum = if b.am_hang { 1.2 } else { 0.8 };
+        let steht = |k: usize| self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), saum));
+        let (fest, platz): (Vec<usize>, Vec<usize>) = (0..self.land.hoehe.len()).filter(|&k| b.drin(ecke(k), 0.6)).partition(|&k| b.am_hang && steht(k));
         let h = platz.iter().map(|&k| self.land.hoehe[k]);
         let (tief, hoch, summe) = h.fold((f32::MAX, f32::MIN, 0.), |(t, o, s), y| (t.min(y), o.max(y), s + y));
         if platz.is_empty() || hoch - tief < 0.05 {
             return;
         }
-        let soll = (summe / platz.len() as f32).max(0.65);
+        let soll = if fest.is_empty() { summe / platz.len() as f32 } else { fest.iter().map(|&k| self.land.hoehe[k]).sum::<f32>() / fest.len() as f32 }.max(0.65);
         // A bank of four metres around it, but never under a neighbour's house.
         let rand: Vec<(usize, f32)> = (0..self.land.hoehe.len())
             .filter(|&k| b.drin(ecke(k), 4.6) && !b.drin(ecke(k), 0.6))
             // The brook beside it keeps its bed.
             .filter(|&k| !self.land.am_bach(ecke(k), 1.2))
-            .filter(|&k| !self.bauten.iter().any(|x| x.id != id && !matches!(x.art, Acker | Weide | Weg) && x.drin(ecke(k), 0.8)))
+            .filter(|&k| !steht(k))
             .map(|k| {
                 let weg = (0..5).position(|i| b.drin(ecke(k), 0.6 + (i + 1) as f32 * 0.8)).unwrap_or(5) as f32;
                 (k, 1. - (weg + 0.5) / 5.5)
             })
             .collect();
         let mut ufer = false;
+        let mut bewegt = vec![];
         for (k, g) in platz.into_iter().map(|k| (k, 1.)).chain(rand) {
+            bewegt.push(k);
             let y = &mut self.land.hoehe[k];
             // A corner on dry land has a say in the wet field beside it.
             ufer |= *y < 0.6;
             *y += (soll - *y) * g * teil;
         }
-        self.land.gestalt += 1;
+        self.land.erde_neu(bewegt.into_iter());
         if ufer {
             self.land.eis_neu();
         }
@@ -180,15 +220,15 @@ impl Welt {
     }
     /// Fields that walls take away.
     pub(crate) fn waende(&self) -> Vec<bool> {
-        let mut w = vec![false; N * N];
+        let mut w = vec![false; self.land.felder()];
         self.waende_haeuser(&mut w);
         self.wehr_waende(&mut w);
         w
     }
     pub(crate) fn waende_haeuser(&self, w: &mut [bool]) {
-        for b in self.bauten.iter().filter(|b| !b.art.offen() && !b.art.wehr()) {
+        for b in self.bauten.iter().filter(|b| !b.art.offen() && !b.art.wehr() && !b.zeltlager) {
             for (ort, dreh, mass) in b.kaesten() {
-                wand(w, ort, dreh, mass, 0.15);
+                self.land.raster.wand(w, ort, dreh, mass, 0.15);
             }
         }
         // On a slope the yard of an open workshop ends in a dry stone wall. The way in at the front stays level.
@@ -210,7 +250,7 @@ impl Welt {
                 let o = b.welt(p);
                 if (p[1] < z || p[0].abs() > 1.6)
                     && self.land.y(o) < hof - 0.32
-                    && let Some(f) = Land::feld(o)
+                    && let Some(f) = self.land.feld(o)
                 {
                     w[f] = true;
                 }
@@ -220,21 +260,21 @@ impl Welt {
         for b in self.bauten.iter().filter(|b| b.art == Marktplatz && b.fertig()) {
             for k in 0..25 {
                 let p = [b.ort[0].floor() + (k % 5) as f32 - 1.5, b.ort[1].floor() + (k / 5) as f32 - 1.5];
-                if let Some(f) = Land::feld(p).filter(|&f| abstand(Land::ort(f), b.ort) < 2.05) {
+                if let Some(f) = self.land.feld(p).filter(|&f| abstand(self.land.ort(f), b.ort) < 2.05) {
                     w[f] = true;
                 }
             }
         }
         // Where a seller stands was free when he came: his own trestle does not push him out from behind the counter.
         let buden = self.haendler.iter().filter(|h| h.da).map(|h| h.platz).chain(self.staende.iter().filter(|s| s.da).map(|s| s.platz));
-        let hinter: Vec<usize> = buden.filter_map(Land::feld).filter(|&f| !w[f]).collect();
+        let hinter: Vec<usize> = buden.filter_map(|p| self.land.feld(p)).filter(|&f| !w[f]).collect();
         for &(ort, dreh, mass) in &self.gestelle {
-            wand(w, ort, dreh, mass, 0.4);
+            self.land.raster.wand(w, ort, dreh, mass, 0.4);
         }
         for f in hinter {
             // Closed in on all sides it would be a trap.
-            let [x, z] = [f % N, f / N];
-            let nachbarn = [(x > 0).then(|| f - 1), (x + 1 < N).then_some(f + 1), (z > 0).then(|| f - N), (z + 1 < N).then_some(f + N)];
+            let (n, [x, z]) = (self.land.n(), self.land.raster.xz(f));
+            let nachbarn = [(x > 0).then(|| f - 1), (x + 1 < n).then_some(f + 1), (z > 0).then(|| f - n), (z + 1 < n).then_some(f + n)];
             if nachbarn.into_iter().flatten().any(|g| !w[g]) {
                 w[f] = false;
             }

@@ -16,7 +16,7 @@ fn ueber_die_staemme_vor_der_huette_fuehrt_kein_weg() {
         for x in [1.4, 2., 2.6] {
             assert!(!w.karte.sieht(p(x, 5.5), p(x, 2.2)), "turned {k}: across the trunks at {x}");
         }
-        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(Land::ort(f), b.tuer()) < 0.8), "turned {k}: the door is blocked");
+        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(w.land.ort(f), b.tuer()) < 0.8), "turned {k}: the door is blocked");
         assert!(w.karte.sieht(p(-1., 6.), p(-0.4, 3.2)), "turned {k}: no way to the door");
     }
 }
@@ -39,7 +39,7 @@ fn quer_ueber_die_lange_haustreppe_fuehrt_kein_weg() {
         let b = w.bau(id).unwrap();
         let vorn = b.mass()[1] / 2.;
         lang += !w.karte.sieht(b.welt([-3.2, vorn + 0.9]), b.welt([0.8, vorn + 0.9])) as u32;
-        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(Land::ort(f), b.tuer()) < 1.), "turned {k}: the door is blocked");
+        assert!(w.karte.nah(b.tuer()).is_some_and(|f| crate::abstand(w.land.ort(f), b.tuer()) < 1.), "turned {k}: the door is blocked");
         assert!(w.karte.sieht(b.welt([-1.25, vorn + 4.5]), b.welt([-1.25, vorn + 2.4])), "turned {k}: no way to the steps");
     }
     assert_eq!(lang, 24);
@@ -113,4 +113,25 @@ fn auf_der_verstellten_bank_sitzt_niemand() {
         assert!(!p.windows(2).any(|q| crate::weg::kreuzt(q[0], q[1], &stuhl)), "turned {k}, alley {gasse}: {p:?}");
     }
     assert!(frei > 5 && zu > 0, "{frei} open, {zu} shut");
+}
+/// One board is missing, and the one on the roof has stopped a hair before it: it is brought, and the house gets done.
+#[test]
+fn das_letzte_brett_kommt_aufs_dach() {
+    let mut w = crate::Welt::neu(3);
+    w.ohne_vorfaelle = true;
+    // Trees on the plot would call for the rest of the wood in another way.
+    w.land.baeume.retain(|b| crate::abstand(b.ort, [40.2, 3.3]) > 14.);
+    let id = w.stelle_hin(Wohnhaus, [40.2, 3.3], -1.8);
+    let b = w.bau_mut(id).unwrap();
+    b.verbaut = b.preis();
+    b.verbaut[Bretter] -= 1;
+    b.lager = Default::default();
+    b.fortschritt = b.deckel() - 5e-5;
+    assert!(b.dach.as_ref().is_some_and(|d| d.offen(b.fortschritt)), "{} ist nicht am Dach", b.fortschritt);
+    w.bauten[0].lager[Bretter] += 5;
+    for _ in 0..(0.4 * crate::TAG / crate::SCHRITT) as usize {
+        w.schritt();
+    }
+    let b = w.bau(id).unwrap();
+    assert!(b.fertig(), "steht bei {}, es fehlen {} Bretter", b.fortschritt, b.fehlt(Bretter));
 }

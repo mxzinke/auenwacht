@@ -41,7 +41,7 @@ pub(super) fn clip(m: &Mensch, blut: bool, buch: &Buch, welt: &Welt) -> Option<S
             (_, Some((_, false))) => "umbetten_r",
             _ => "bahre_heben",
         },
-        Haltung::Frieren if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) => "jaeten",
+        Haltung::Frieren if matches!(m.plan.front(), Some(Tun::Tu(_, _, Wirkung::Ducken(..)))) => "kauern",
         Haltung::Abwehr if m.stich => "abwehr_stoss",
         _ => return None,
     };

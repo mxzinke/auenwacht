@@ -10,8 +10,9 @@ Fork: <https://github.com/unclutter-pro/godot>, Zweig `auenwacht-4.8-zwischen`. 
 |---|---|---|
 | A | `rendering/anti_aliasing/quality/msaa_3d_resolve_in_pass` | Die Kanten werden am Ende des letzten Durchgangs geglättet statt in einem eigenen danach |
 | B | `rendering/renderer/merge_transparent_pass` | Festes, Himmel und Durchsichtiges in einem Durchgang |
+| C | `rendering/scaling_3d/calm_before_upscaling` | Vor dem Vergrößern nimmt jeder Punkt etwas von seinen vier Nachbarn, damit Kanten und Glanz bei Kamerafahrt nicht flimmern |
 
-Beide sind an. Im laufenden Spiel schaltet sie der Spurbefehl `durchgang A B`, etwa `durchgang 0 0` für den Weg von der Stange.
+Alle drei sind an. Fehlt C, übernimmt `ruhe.rs` im Spiel dieselbe Arbeit. Im laufenden Spiel schaltet A und B der Spurbefehl `durchgang A B`, etwa `durchgang 0 0` für den Weg von der Stange.
 
 **Wann B aussetzt.** Sobald jemand das Bild zwischendurch braucht: ein Haken nach dem Festen oder vor dem Durchsichtigen, ein Stoff mit `hint_screen_texture` oder `hint_depth_texture`, durchscheinende Haut. Bei uns ist das nur das Wasser. `vorab.rs` hält den Haken davor nur an, solange Wasser im Blick ist, und legt dafür die Textur `render_buffers/color_opaque` an, die Godot dann füllt. Beide Schalter setzen aus bei VR, Bewegungsvektoren (TAA, FSR 2) und getrenntem Glanz.
 

@@ -2,11 +2,11 @@
 //! Godot asks at every point of the picture for lamps of every kind; ours look up one cell, and by day not even that.
 use godot::classes::{Image, ImageTexture, MeshInstance3D, OmniLight3D, RenderingServer, image, light_3d::Param};
 use godot::prelude::*;
+use landschaft::karte::Gegend;
 use std::cell::RefCell;
 
 /// As many as one point of the map can name.
 const HOECHSTENS: usize = 255;
-const ZELLEN: usize = 64;
 const ZELLE: f32 = 4.;
 /// Each cell names its eight brightest, in two points.
 const JE_ZELLE: usize = 8;
@@ -75,33 +75,34 @@ struct Schein {
 }
 impl Schein {
     /// How bright it is in the middle of a cell. None: it does not get there.
-    fn in_zelle(&self, x: usize, z: usize) -> Option<f32> {
-        let mitte = |k: usize| (k as f32 + 0.5 - ZELLEN as f32 / 2.) * ZELLE;
-        let (dx, dz) = ((self.ort.x - mitte(x)).abs(), (self.ort.z - mitte(z)).abs());
+    fn in_zelle(&self, g: Gegend, x: usize, z: usize) -> Option<f32> {
+        let mitte = |k: usize, a: usize| (k as f32 + 0.5) * ZELLE + g.ecke[a];
+        let (dx, dz) = ((self.ort.x - mitte(x, 0)).abs(), (self.ort.z - mitte(z, 1)).abs());
         let rand = (dx - ZELLE / 2.).max(0.).hypot((dz - ZELLE / 2.).max(0.));
         (rand < self.weit).then(|| (self.farbe.x + self.farbe.y + self.farbe.z) * (1. - rand / self.weit) / dx.hypot(dz).max(1.).powf(self.fall))
     }
 }
 /// The map: for each cell the numbers of its lamps from 1 on, the brightest first.
-fn karte(alle: &[Schein]) -> Vec<u8> {
-    let mut zellen: Vec<Vec<(f32, u8)>> = vec![vec![]; ZELLEN * ZELLEN];
+fn karte(g: Gegend, alle: &[Schein]) -> Vec<u8> {
+    let zellen = g.n / ZELLE as usize;
+    let mut faelle: Vec<(usize, f32, u8)> = vec![];
     for (nr, s) in alle.iter().enumerate() {
-        let von_bis = |o: f32| {
-            let k = |x: f32| ((x / ZELLE).floor() + ZELLEN as f32 / 2.).clamp(0., ZELLEN as f32 - 1.) as usize;
+        let von_bis = |o: f32, a: usize| {
+            let k = |x: f32| ((x - g.ecke[a]) / ZELLE).floor().clamp(0., zellen as f32 - 1.) as usize;
             k(o - s.weit)..=k(o + s.weit)
         };
-        for z in von_bis(s.ort.z) {
-            for x in von_bis(s.ort.x) {
-                if let Some(hell) = s.in_zelle(x, z) {
-                    zellen[z * ZELLEN + x].push((hell, nr as u8 + 1));
+        for z in von_bis(s.ort.z, 1) {
+            for x in von_bis(s.ort.x, 0) {
+                if let Some(hell) = s.in_zelle(g, x, z) {
+                    faelle.push((z * zellen + x, hell, nr as u8 + 1));
                 }
             }
         }
     }
-    let mut aus = vec![0; ZELLEN * ZELLEN * JE_ZELLE];
-    for (z, aus) in zellen.iter_mut().zip(aus.chunks_exact_mut(JE_ZELLE)) {
-        z.sort_by(|a, b| b.0.total_cmp(&a.0));
-        z.iter().zip(aus).for_each(|((_, nr), a)| *a = *nr);
+    faelle.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)));
+    let mut aus = vec![0; zellen * zellen * JE_ZELLE];
+    for zelle in faelle.chunk_by(|a, b| a.0 == b.0) {
+        zelle.iter().zip(&mut aus[zelle[0].0 * JE_ZELLE..][..JE_ZELLE]).for_each(|(f, a)| *a = f.2);
     }
     aus
 }
@@ -109,13 +110,19 @@ fn karte(alle: &[Schein]) -> Vec<u8> {
 pub struct Lampen {
     daten: Gd<ImageTexture>,
     karte: Gd<ImageTexture>,
+    /// What lies on it. Most evenings it is the same picture after picture.
+    gemalt: Vec<u8>,
+    gegend: Gegend,
     brennt: bool,
     zeit: f32,
 }
 impl Lampen {
-    pub fn neu() -> Self {
+    pub fn neu(land: &regeln::Land) -> Self {
+        let gegend = Gegend::von(land);
+        let zellen = gegend.n / ZELLE as usize;
         let bild = |b: usize, h: usize, wie| ImageTexture::create_from_image(&Image::create_empty(b as i32, h as i32, false, wie).unwrap()).unwrap();
-        let s = Self { daten: bild(2, HOECHSTENS + 1, image::Format::RGBAF), karte: bild(ZELLEN * 2, ZELLEN, image::Format::RGBA8), brennt: false, zeit: 0. };
+        let s =
+            Self { daten: bild(2, HOECHSTENS + 1, image::Format::RGBAF), karte: bild(zellen * 2, zellen, image::Format::RGBA8), gemalt: vec![], gegend, brennt: false, zeit: 0. };
         let mut rs = RenderingServer::singleton();
         rs.global_shader_parameter_set("lampen", &s.daten.to_variant());
         rs.global_shader_parameter_set("lampenkarte", &s.karte.to_variant());
@@ -159,8 +166,13 @@ impl Lampen {
         if let Some(b) = Image::create_from_data(2, HOECHSTENS as i32 + 1, false, image::Format::RGBAF, &bytes) {
             self.daten.update(&b);
         }
-        if let Some(b) = Image::create_from_data(ZELLEN as i32 * 2, ZELLEN as i32, false, image::Format::RGBA8, &PackedByteArray::from(karte(&alle))) {
+        let neu = karte(self.gegend, &alle);
+        let zellen = self.gegend.n as i32 / ZELLE as i32;
+        if neu != self.gemalt
+            && let Some(b) = Image::create_from_data(zellen * 2, zellen, false, image::Format::RGBA8, &PackedByteArray::from(neu.as_slice()))
+        {
             self.karte.update(&b);
+            self.gemalt = neu;
         }
     }
 }
@@ -204,7 +216,8 @@ mod proben {
         let s = |x: f32, z: f32, hell: f32| Schein { ort: Vector3::new(x, 1., z), weit: 6., farbe: Vector3::ONE * hell, fall: 1. };
         let mut alle: Vec<Schein> = (0..9).map(|k| s(1., 1., 1. + k as f32)).collect();
         alle.push(s(-100., 50., 1.));
-        let k = karte(&alle);
+        const ZELLEN: usize = 64;
+        let k = karte(Gegend::TAL, &alle);
         let zelle = |x: f32, z: f32| {
             let i = ((z / ZELLE).floor() as usize + 32) * ZELLEN + ((x / ZELLE).floor() + 32.) as usize;
             &k[i * JE_ZELLE..][..JE_ZELLE]

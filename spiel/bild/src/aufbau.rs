@@ -23,8 +23,12 @@ enum Was {
     /// Cloth and carpentry, and what lies on it.
     Stand(u8, Auslage),
     Zier(Zier),
-    /// Length in decimetres, and how many centimetres the far bank lies higher.
-    Bruecke(Uebergang, u16, i16),
+    /// Length in decimetres, and a number for its place: no two banks are alike.
+    Bruecke(Uebergang, u16, u32),
+    /// The trench of a house with this seed.
+    Grube(Art, u8),
+    /// Its rubble when it comes down.
+    Schutt(Art, u8),
 }
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 enum Auslage {
@@ -44,8 +48,8 @@ enum Auslage {
 /// Shape, place on the counter, turn, tilt and size.
 type Lage = (&'static str, [f32; 3], f32, f32, f32);
 const TISCH: f32 = 0.916;
-/// Beside the crates of the robbers.
-const BEUTE: [Lage; 3] = [("mehl", [-0.86, 0., 0.42], 0.4, 0., 1.42), ("salz", [-0.37, 0., 0.47], 2.3, 0., 1.35), ("mehl", [0.1, 0., 0.42], 3.6, 0.06, 1.34)];
+/// Beside the crates of the robbers: tied up, it may rain on them.
+const BEUTE: [Lage; 3] = [("sack", [-0.86, 0.77, 0.44], 0.4, -1.52, 1.1), ("sack", [-0.37, 0.69, 0.5], 2.3, -1.62, 0.98), ("sack", [0.12, 0.73, 0.44], 3.6, -1.5, 1.04)];
 /// What is given for thanks beside the pumpkins of `zimmerei::erntegaben`, in the order in which it is laid down. Every other
 /// one is mirrored with it.
 const GABEN: [&[Lage]; 2] = [
@@ -198,6 +202,7 @@ struct Soll {
     bis: f32,
     /// Where the ground does not say it.
     hoch: Option<f32>,
+    bruecke: Option<Bruecke>,
 }
 struct Stueck {
     was: Was,
@@ -250,6 +255,7 @@ pub struct Aufbauten {
     zierde_takt: f32,
     /// When the world was last looked at.
     uhr: f64,
+    takte: u64,
     /// How far the pictures are ahead of it.
     voraus: f32,
     /// Fire, logs and wood of the first camp, and how strong it burns, see lagerplatz.rs.
@@ -260,6 +266,17 @@ pub struct Aufbauten {
 const FEST: u64 = 11 << 40;
 const QUER: f32 = std::f32::consts::FRAC_PI_2;
 
+/// How high something so large stands on this ground: level, so that no post hangs in the air.
+fn eben(welt: &Welt, ort: Ort, dreh: f32, mass: [f32; 2]) -> f32 {
+    let [a, b] = mass.map(|m| m * 0.45);
+    let (si, c) = dreh.sin_cos();
+    let ecken = [[0., 0.], [a, b], [-a, b], [a, -b], [-a, -b]];
+    ecken.iter().map(|[x, z]| welt.land.y([ort[0] + x * c + z * si, ort[1] - x * si + z * c]) / 5.).sum::<f32>() + 0.02
+}
+/// The scaffold at a site, as it stands in the valley.
+pub fn geruest(welt: &Welt, g: &regeln::bauen::Geruest) -> Transform3D {
+    lage(g.ort, eben(welt, g.ort, g.dreh, [if g.turm { 3.1 } else { 6.1 }, 2.54]), g.dreh)
+}
 fn sorte(g: Gast, herbst: bool) -> Was {
     match g {
         Gast::Kraemer => Was::Stand(5, Auslage::Kram),
@@ -268,21 +285,32 @@ fn sorte(g: Gast, herbst: bool) -> Was {
         Gast::Kornhaendler => Was::Stand(2, if herbst { Auslage::Korn } else { Auslage::Saecke }),
     }
 }
+fn gleiche_stelle(t: &Stueck, s: &Soll) -> bool {
+    matches!((t.was, s.was), (Was::Bruecke(a, ..), Was::Bruecke(b, ..)) if a == b) && abstand(t.ort, s.ort) < 1.6
+}
 fn uebergang(b: &Bruecke) -> Was {
     let art = match b.decke {
         None => Uebergang::Furt,
         Some(Decke::Kies) => Uebergang::Steg,
         Some(Decke::Pflaster) => Uebergang::Bogen,
     };
-    Was::Bruecke(art, (b.lang() * 10.).round() as u16, ((b.hoch[1] - b.hoch[0]) * 100.).round() as i16)
+    let wo = [b.von[0], b.von[1], b.nach[0], b.nach[1]].map(|v| (v * 20.).round() as i32 as u32);
+    Was::Bruecke(art, (b.lang() * 10.).round() as u16, wo.into_iter().fold(0, |h, v| h.wrapping_mul(0x9e37_79b1) ^ v))
 }
 fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, Soll)> {
     let mut v = vec![];
-    for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau()) {
-        let ort = [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
+    let mitte = |b: &Bruecke| [(b.von[0] + b.nach[0]) / 2., (b.von[1] + b.nach[1]) / 2.];
+    // As long as the old one carries everybody the masons keep what they have ready beside it.
+    let alt = |b: &Bruecke| welt.bruecken().iter().any(|a| a.decke.is_some() && abstand(mitte(a), mitte(b)) < 3.);
+    let von_je = welt.land.orte.engen.iter().filter_map(|e| Some((e.bruecke(&welt.land)?, 1.)));
+    for (b, bis) in welt.bruecken().iter().map(|b| (*b, 1.)).chain(welt.bruecken_im_bau().into_iter().filter(|(b, _)| !alt(b))).chain(von_je) {
+        let ort = mitte(&b);
         let dreh = (b.nach[0] - b.von[0]).atan2(b.nach[1] - b.von[1]);
-        let id = 9 << 40 | (ort[0] * 2.) as u64 * 4096 | (ort[1] * 2.) as u64;
-        v.push((id << 2 | b.decke.map_or(0, |d| d.stufe()) as u64, Soll { was: uebergang(&b), saat: 0, ort, dreh, zeit: 14., bis, hoch: Some((b.hoch[0] + b.hoch[1]) / 2.) }));
+        let id = 9 << 40 | ort.iter().fold(0, |h, v| h << 16 | (v * 2.) as i16 as u16 as u64);
+        v.push((
+            id << 2 | b.decke.map_or(0, |d| d.stufe()) as u64,
+            Soll { was: uebergang(&b), saat: 0, ort, dreh, zeit: 14., bis, hoch: Some((b.hoch[0] + b.hoch[1]) / 2.), bruecke: Some(b) },
+        ));
     }
     let zuber = if !Natur::Blumen.zeit_im_jahr(welt.uhr()) && welt.jahreszeit() != 2 {
         Zier::Tannenzuber
@@ -301,10 +329,10 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
             let hoch = (y > 0.).then(|| crate::haeuser::boden(welt, b.art, b.ort, b.dreh) + y);
             // Whoever plants asters takes the tulips out: another season is another tub.
             let id = 18 << 40 | (b.id as u64) << 8 | (k as u64) << 4 | zuber as u64 % 16;
-            v.push((id, Soll { was: Was::Zier(zuber), saat: k as u64, ort: b.welt([x, z]), dreh: b.dreh + k as f32, zeit: 2., bis: 1., hoch }));
+            v.push((id, Soll { was: Was::Zier(zuber), saat: k as u64, ort: b.welt([x, z]), dreh: b.dreh + k as f32, zeit: 2., bis: 1., hoch, bruecke: None }));
         }
     }
-    let mut her = |id: u64, was: Was, saat: u64, ort: Ort, dreh: f32, zeit: f32, bis: f32| v.push((id, Soll { was, saat, ort, dreh, zeit, bis, hoch: None }));
+    let mut her = |id: u64, was: Was, saat: u64, ort: Ort, dreh: f32, zeit: f32, bis: f32| v.push((id, Soll { was, saat, ort, dreh, zeit, bis, hoch: None, bruecke: None }));
     for z in zierde {
         let was = match z.was {
             Zierde::Laterne => Zier::Laterne,
@@ -321,12 +349,16 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         let n = b.fehlt(Ware::Stein) as f32 / b.preis()[Ware::Stein].max(1) as f32;
         let da = 1. - n;
         for (k, z, s, bis) in [(0, Zier::Sandhaufen, 0.36, 1.), (1, Zier::Steinstapel, 0.62, if da > 0. { (da - b.fortschritt * 0.8).clamp(0.12, 1.) } else { 0. })] {
-            let (m, dreh) = punkt(&b.zug, l * s);
-            let platz = [1., -1.].map(|r| {
-                let (q, w) = (dreh + r * QUER, b.decke.breite() / 2. + 1.);
-                ([m[0] + q.sin() * w, m[1] + q.cos() * w], q)
+            // Where the road goes over a brook they lie on the bank before it.
+            let platz = [0., 0.12, -0.12, 0.24, -0.24].into_iter().flat_map(|d| {
+                let (m, dreh) = punkt(&b.zug, l * (s + d));
+                [1., -1.].map(|r| {
+                    let (q, w) = (dreh + r * QUER, b.decke.breite() / 2. + 1.);
+                    ([m[0] + q.sin() * w, m[1] + q.cos() * w], q)
+                })
             });
-            if let Some((o, q)) = platz.into_iter().find(|(o, _)| welt.strasse_frei(*o).is_ok() && welt.karte_frei(*o) && welt.land.fest(*o) == 0) {
+            let frei = |o: Ort| welt.strasse_frei(o).is_ok() && welt.karte_frei(o) && welt.land.fest(o) == 0 && !welt.land.im_bach(o) && !welt.land.am_bach(o, 0.5);
+            if let Some((o, q)) = platz.into_iter().find(|(o, _)| frei(*o)) {
                 her(3 << 40 | (b.id as u64) << 4 | (8 + k), Was::Zier(z), k, o, q, 7., bis);
             }
         }
@@ -385,21 +417,29 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
     for (b, (ort, dreh)) in welt.bauten.iter().filter_map(|b| b.kalkgrube().map(|k| (b, k))) {
         her(3 << 40 | (b.id as u64) << 4 | 1, Was::Zier(Zier::Kalkgrube), 1, ort, dreh, 20., 1.);
     }
-    // A scaffold along the back wall of whatever is big enough.
-    for b in welt.bauten.iter().filter(|b| b.fortschritt > 0.16 && b.fortschritt < 0.94 && !b.abriss && !b.art.offen() && b.kirche.is_none()) {
-        let m = b.art.plan().mass;
-        if m[0] * m[1] >= 60. {
-            her(4 << 40 | b.id as u64, Was::Zier(Zier::Geruest), b.saat, b.welt([0., -m[1] / 2. - 0.9]), b.dreh + std::f32::consts::PI, 14., 1.);
-        }
-    }
-    // Masons climb along the outside, the older stage keeps the inside.
-    for b in welt.bauten.iter().filter(|b| b.wehr.is_some() && b.stufe > 0 && b.fortschritt > 0.04 && b.fortschritt < 0.93 && !b.abriss) {
-        let (z, vor) = match b.art {
-            Art::Mauer => (Zier::Geruest, 1.75),
-            Art::Tor => (Zier::Torgeruest, 2.6),
-            _ => (Zier::Geruest, 2.6),
+    // A scaffold along the wall of whatever is big enough. At a wall masons climb along the outside, the older stage keeps the inside.
+    for b in &welt.bauten {
+        let Some(g) = welt.geruest(b) else { continue };
+        let z = match b.art {
+            Art::Tor => Zier::Torgeruest,
+            _ if g.turm => Zier::Turmgeruest,
+            _ => Zier::Geruest,
         };
-        her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, b.welt([0., vor]), b.dreh, 10., 1.);
+        // At a tower it grows with the wall.
+        let bis = if g.turm { (g.boden / regeln::bauen::LAGEN[3] + 0.02).min(1.) } else { 1. };
+        her(4 << 40 | b.id as u64, Was::Zier(z), b.saat, g.ort, g.dreh, if b.wehr.is_some() { 10. } else { 14. }, bis);
+    }
+    for b in welt.bauten.iter().filter(|b| b.stufe == 0 && b.wehr.is_none() && b.kirche.is_none() && b.fortschritt > 0. && b.fortschritt < 0.8) {
+        let Some(form) = crate::haeuser::zart(b.art).filter(|_| !b.art.offen()) else { continue };
+        let (hier, n) = ((b.ort[0].to_bits() as u64) << 32 | b.ort[1].to_bits() as u64, (b.saat % 8) as u8);
+        if b.abriss {
+            // What comes down lies inside its walls until the last of it is shovelled away.
+            let bis = ((0.8 - b.fortschritt) / 0.5).min(b.fortschritt / 0.12).min(1.);
+            her(20 << 40 | b.id as u64, Was::Schutt(b.art, n), hier, b.ort, b.dreh, 8., bis);
+        } else if b.fortschritt < 0.12 && zimmerei::abgesteckt(form) {
+            // The trench is dug along the line, and the wall fills it.
+            her(19 << 40 | b.id as u64, Was::Grube(b.art, n), hier, b.ort, b.dreh, 12., (b.fortschritt / 0.07).min(1.));
+        }
     }
     let staemme =
         |o: Ort| welt.lagerstaemme(o).into_iter().map(|w| (w, [o[0] + regeln::kampf::STAMMKREIS * w.sin(), o[1] + regeln::kampf::STAMMKREIS * w.cos()])).collect::<Vec<_>>();
@@ -417,17 +457,17 @@ fn soll(welt: &Welt, zierde: &[AmWeg], bande: Option<(Ort, u16)>) -> Vec<(u64, S
         for (k, w) in regeln::kampf::ZELTE.into_iter().enumerate().take(zelte) {
             um(4 + k as u64, Was::Zier(Zier::Zelt), w, regeln::kampf::ZELTKREIS);
         }
+        um(8, Was::Zier(Zier::Beutehaufen), regeln::kampf::BEUTEPLATZ.0, regeln::kampf::BEUTEPLATZ.1);
         for (k, (o, w)) in welt.pfahlring(start).into_iter().enumerate() {
             her(13 << 40 | (id as u64) << 4 | k as u64, Was::Zier(Zier::Pfahlwerk), k as u64, o, w, 8., 1.);
         }
-        her(5 << 40 | (id as u64) << 4 | 8, Was::Zier(Zier::Beutehaufen), 8, [start[0] + 4.4 * 4.7f32.sin(), start[1] + 4.4 * 4.7f32.cos()], 4.7 + std::f32::consts::PI, 8., 1.);
         let (o, w) = welt.pfahltor(start);
         her(13 << 40 | (id as u64) << 4 | 14 + wach as u64, Was::Zier(if wach { Zier::Feuerkorb } else { Zier::Kaltkorb }), 0, o, w, 6., 1.);
     }
     // Those who mean to come tonight have only a fire and two logs, and that is where they sit with the loot.
     let unterwegs = welt.banden.iter().filter(|b| b.lager.is_none() && !b.dieb && welt.rastbar(b.start)).map(|b| (b.start, true));
     for (o, brennt) in bande.map(|b| (b.0, true)).into_iter().chain(unterwegs).chain(welt.reste.iter().filter(|r| r.zelte == 0).map(|r| (r.ort, false))) {
-        let id = 12 << 40 | ((o[0] + 128.) * 8.) as u64 * 16384 | (((o[1] + 128.) * 8.) as u64) << 2;
+        let id = 12 << 40 | o.iter().fold(0, |n, v| n << 14 | ((v + 1024.) * 8.) as u64) << 2;
         her(id | if brennt { 0 } else { 3 }, Was::Zier(if brennt { Zier::Lagerfeuer } else { Zier::Asche }), 0, o, 0., 6., 1.);
         for (k, (w, p)) in staemme(o).into_iter().enumerate() {
             her(id | (1 + k as u64), Was::Zier(Zier::Sitzstamm), k as u64, p, w + std::f32::consts::PI, 5., 1.);
@@ -562,6 +602,7 @@ impl Aufbauten {
             zierde: vec![],
             zierde_takt: 0.,
             uhr: f64::MAX,
+            takte: u64::MAX,
             voraus: 0.,
             lager: vec![],
             lagerglut: 0.,
@@ -576,28 +617,34 @@ impl Aufbauten {
         self.alle.get(&(FEST | k as u64)).map(|s| s.knoten.get_transform())
     }
     fn stelle(&mut self, welt: &Welt, s: &Soll, haeuser: &Haeuser, stoffe: &Stoffe, sofort: bool) -> Stueck {
-        let saat = s.saat % 3;
+        // A trench follows the ground, so no two are the same.
+        let saat = if let Was::Grube(..) | Was::Schutt(..) = s.was { s.saat } else { s.saat % 3 };
         let (bau, [nah, fern]) = self.formen.entry((s.was, saat)).or_insert_with(|| {
-            let bau = match s.was {
+            let mut bau = match s.was {
                 Was::Stand(n, _) => zimmerei::stand(n, saat),
                 Was::Zier(z) => zimmerei::ziere(z, saat),
-                Was::Bruecke(art, dm, cm) => {
-                    let decke = [None, Some(Decke::Kies), Some(Decke::Pflaster)][art as usize];
-                    let lang = dm as f32 / 10.;
-                    let bahn = Bruecke { von: [0.; 2], nach: [0., lang], decke, hoch: [0.; 2] };
-                    zimmerei::uebergang(art, lang, decke.map_or(2., Decke::breite), cm as f32 / 100., saat, |t| bahn.bahn(t))
+                Was::Grube(art, n) => zimmerei::baugrube(crate::haeuser::zart(art).unwrap(), n as u64 * 7919 + art as u64),
+                Was::Schutt(art, n) => zimmerei::schutt(crate::haeuser::zart(art).unwrap(), n as u64 * 7919 + art as u64),
+                Was::Bruecke(art, _, wo) => {
+                    let b = s.bruecke.unwrap();
+                    let mitte = (b.hoch[0] + b.hoch[1]) / 2.;
+                    // Those from before our time are as wide as an army wants them.
+                    let breit = welt.land.enge(s.ort).map_or(b.decke.map_or(2., Decke::breite), |e| e.breite);
+                    let bahn = |t: f32, q: f32| if b.decke.is_some() { b.bahn(t, q) } else { welt.land.trittstein(&b, t * b.lang()) } - mitte;
+                    zimmerei::uebergang(art, b.lang(), breit, wo as u64, bahn)
                 }
             };
+            if let Was::Grube(..) | Was::Schutt(..) = s.was {
+                let ([si, c], null) = ([s.dreh.sin(), s.dreh.cos()], eben(welt, s.ort, s.dreh, bau.mass));
+                for p in bau.nah.iter_mut().chain(&mut bau.fern).flat_map(|n| &mut n.ort) {
+                    p[1] += welt.land.y([s.ort[0] + p[0] * c + p[2] * si, s.ort[1] - p[0] * si + p[2] * c]) + 0.02 - null;
+                }
+            }
             let netze = [netz(&bau.nah, stoffe), netz(&bau.fern, stoffe)];
             (bau, netze)
         });
         let mut k = Node3D::new_alloc();
-        let [a, b] = bau.mass.map(|m| m * 0.45);
-        let (si, c) = s.dreh.sin_cos();
-        let ecke = |x: f32, z: f32| welt.land.y([s.ort[0] + x * c + z * si, s.ort[1] - x * si + z * c]);
-        // Stands level, so that no post hangs in the air.
-        let y = [ecke(0., 0.), ecke(a, b), ecke(-a, b), ecke(a, -b), ecke(-a, -b)].into_iter().fold(0., |t, y| t + y / 5.);
-        let wo = lage(s.ort, s.hoch.unwrap_or(y + 0.02), s.dreh);
+        let wo = lage(s.ort, s.hoch.unwrap_or_else(|| eben(welt, s.ort, s.dreh, bau.mass)), s.dreh);
         k.set_transform(wo);
         let brennt = was_brennt(s.was).filter(|_| !matches!(s.was, Was::Zier(Zier::Asche | Zier::Kaltkorb))).is_some();
         let mut teile = vec![];
@@ -793,7 +840,7 @@ impl Aufbauten {
             feuer,
             glut: if sofort && brennt && (!gross || johannis(welt).is_some_and(|h| h <= 0.)) { 1. } else { 0. },
             brennt,
-            steht: if sofort { 1. } else { 0. },
+            steht: if sofort { s.bis } else { 0. },
             ziel: 0.,
             zeit: s.zeit,
             holz: 1.,
@@ -807,10 +854,13 @@ impl Aufbauten {
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, wetter: &landschaft::Wetter, tempo: f32, dt: f32) {
         // As much as there is time in the valley, also when the picture leaps an hour.
-        self.voraus += dt * tempo - (welt.zeit - self.uhr).clamp(0., 60.) as f32;
+        // By the steps, for the calendar has its own pace; by the calendar only where somebody has put it forward.
+        let schritte = welt.takt.saturating_sub(self.takte).min(600) as f32 * regeln::SCHRITT;
+        let sprung = (welt.zeit - self.uhr) as f32;
+        self.voraus += dt * tempo - if sprung > schritte * 5. + 1. { sprung.min(60.) } else { schritte };
         let spanne = dt * tempo + (-self.voraus - 0.3).max(0.);
         self.voraus = self.voraus.clamp(-0.3, 0.3);
-        self.uhr = welt.zeit;
+        (self.uhr, self.takte) = (welt.zeit, welt.takt);
         self.takt -= dt;
         self.zeit += dt;
         if self.takt <= 0. {
@@ -824,17 +874,14 @@ impl Aufbauten {
                 self.zierde_takt = 12.;
                 self.zierde = welt.zierde();
             }
-            let lager = self.lager.iter().map(|&(id, z, saat, ort, dreh, zeit, bis)| (id, Soll { was: Was::Zier(z), saat, ort, dreh, zeit, bis, hoch: None }));
+            let lager = self.lager.iter().map(|&(id, z, saat, ort, dreh, zeit, bis)| (id, Soll { was: Was::Zier(z), saat, ort, dreh, zeit, bis, hoch: None, bruecke: None }));
             for (id, s) in soll(welt, &self.zierde, bande).into_iter().chain(lager).collect::<Vec<_>>() {
-                let id = match s.was {
-                    // The trail over a ford shifts a little from day to day, the stones do not.
-                    Was::Bruecke(art, dm, _) => {
-                        self.alle.iter().find(|(_, t)| matches!(t.was, Was::Bruecke(a, d, _) if a == art && d.abs_diff(dm) < 8) && abstand(t.ort, s.ort) < 1.6).map_or(id, |t| *t.0)
-                    }
-                    _ => id,
-                };
+                // The road it belongs to is a little longer now, or the bank was levelled: the new one is there at once, as far as the old one was.
+                let alt = matches!(s.was, Was::Bruecke(..)).then(|| self.alle.iter().find(|(_, t)| gleiche_stelle(t, &s) && t.was != s.was).map(|(i, t)| (*i, t.steht))).flatten();
+                let da = alt.and_then(|(i, steht)| self.alle.remove(&i).map(|mut t| (t.knoten.queue_free(), steht).1));
                 if !self.alle.contains_key(&id) {
                     let mut neu = self.stelle(welt, &s, haeuser, &haeuser.stoffe, anfang);
+                    neu.steht = da.unwrap_or(neu.steht);
                     zeige_bis(&mut neu);
                     self.alle.insert(id, neu);
                 }

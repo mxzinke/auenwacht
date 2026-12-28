@@ -13,21 +13,22 @@ varying float ueber;
 #include "res://natur/sonne.gdshaderinc"
 void vertex(){
     vec3 fuss=MODEL_MATRIX[3].xyz;
-    vec2 p=fuss.xz/256.+.5;
+    vec2 p=LANDORT(fuss.xz), q=FEINORT(fuss.xz,seite_bei(fuss.xz));
     vec4 weg=textureLod(wege,p,0.);
-    vec4 hof=textureLod(grund,p,0.);
-    vec4 bau=textureLod(strassen,p,0.);
+    vec4 hof=textureLod(grund,q,0.);
+    vec4 bau=textureLod(strassen,q,0.);
     // Metres inside of a road; under a bridge nothing big grows either.
     float strasse=(max(bau.r,max(bau.g,bau.b))-.5)*5.;
     vec2 ader=textureLod(erze,p,0.).ga;
     float wurf=fract(dot(fuss.xz,vec2(.736,.367)));
-    float k=1.-smoothstep(.10+wurf*.2,.22+wurf*.2,max(weg.r,weg.g));
+    float k=1.-smoothstep(.10+wurf*.2,.22+wurf*.2,weg.r);
     // A boulder keeps its whole width away from walls and fences.
     float dick=length(MODEL_MATRIX[0].xyz);
     float eng=0.;
     if (dick>.6) for (int i=0;i<8;i++) {
         float a=float(i)*.785;
-        vec4 h=textureLod(grund,p+vec2(sin(a),cos(a))*dick*1.05/256.,0.);
+        vec2 o=fuss.xz+vec2(sin(a),cos(a))*dick*1.05;
+        vec4 h=textureLod(grund,FEINORT(o,seite_bei(o)),0.);
         eng=max(eng,max(h.r,step(.008,h.b)));
     }
     if(eng>.5) k=0.;

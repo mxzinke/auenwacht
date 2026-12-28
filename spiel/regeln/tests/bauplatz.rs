@@ -146,7 +146,7 @@ fn vorrat_steht_an_der_wand() {
     w.land.strassen.push(strasse::Strasse { punkte: vec![[ort[0] - 4., ort[1]], [ort[0] + 4., ort[1]]], decke: Decke::Pflaster });
     let mut w = Welt::laden(&w.speichern()).unwrap();
     for f in 0..w.land.belag.len() {
-        if abstand(Land::ort(f), ort) < 1.2 {
+        if abstand(w.land.ort(f), ort) < 1.2 {
             w.land.belag[f] = 2;
         }
     }
@@ -453,4 +453,208 @@ fn ohne_bild_wird_das_dach_auch_gedeckt() {
     }
     assert!(w.bau(id).unwrap().fertig(), "es steht bei {}", w.bau(id).unwrap().fortschritt);
     assert!(oben > 100 && boden < oben / 10, "auf dem Dach {oben}, am Boden {boden} Zehntelsekunden");
+}
+/// How far the lowest ground at the walls lies under the floor, and the highest over it.
+fn unter_und_ueber(w: &Welt, b: &Bau) -> (f32, f32) {
+    let boden = w.land.boden_unter(b.art, b.ort, b.dreh);
+    let [x, z] = b.mass().map(|m| m / 2.);
+    let h = (0..64).map(|k| k as f32 / 16.).map(|t| {
+        let u = t.fract() * 2. - 1.;
+        w.land.y(b.welt([[u * x, -z], [x, u * z], [-u * x, z], [-x, -u * z]][t as usize]))
+    });
+    let (tief, hoch) = h.fold((f32::MAX, f32::MIN), |(t, h), y| (t.min(y), h.max(y)));
+    (boden - tief, hoch - boden)
+}
+/// A slope of up to three metres is dug into a terrace: no house hangs in the air, none is stuck in the hill, and the neighbours stand as they stood.
+#[test]
+fn am_hang_schwebt_kein_haus_und_keins_steckt_im_berg() {
+    use Art::*;
+    let (mut n, mut frei, mut drin, mut stufe) = (0, 0f32, 0f32, 0f32);
+    let mut fehler = vec![];
+    for saat in 0..8 {
+        let mut w = reif(saat);
+        let von = w.bauten[0].ort;
+        for (k, o) in rund(von, 3000).enumerate().step_by(5) {
+            let (art, d) = ([Wohnhaus, Bauernhof, Forsthuette, Taverne, Handwerkerhaus, Lager, Wachturm][k % 7], k as f32 * 0.7);
+            let mut plan = w.bauten[1].clone();
+            (plan.art, plan.ort, plan.dreh) = (art, o, d);
+            if w.pruefe(art, o, d).is_err() || w.gefaelle(&plan) < 1.2 {
+                continue;
+            }
+            let vorher: Vec<(u32, (f32, f32))> = w.bauten.iter().filter(|b| b.art != Burg).map(|b| (b.id, unter_und_ueber(&w, b))).collect();
+            let id = w.stelle_hin(art, o, d);
+            let b = w.bau(id).unwrap();
+            let (unter, ueber) = unter_und_ueber(&w, b);
+            let boden = w.land.boden_unter(art, o, b.dreh);
+            (n, frei, drin) = (n + 1, frei.max(unter), drin.max(ueber));
+            stufe = stufe.max((w.land.y(b.tuer()) - boden).abs());
+            if unter > 0.9 || ueber > 0.6 {
+                fehler.push(format!("{saat}: {art:?} bei {o:?} steht {unter:.2} über und {ueber:.2} unter dem Hang"));
+            }
+            for (id, alt) in vorher {
+                let neu = unter_und_ueber(&w, w.bau(id).unwrap());
+                if neu.0 > alt.0.max(0.8) + 0.06 || neu.1 > alt.1.max(0.3) + 0.12 {
+                    fehler.push(format!("{saat}: {art:?} bei {o:?} gräbt dem Nachbarn {:?} den Boden ab: {alt:?} {neu:?}", w.bau(id).unwrap().art));
+                }
+            }
+        }
+    }
+    println!("{n} Häuser am Hang, höchstens {frei:.2} m unter und {drin:.2} m über dem Boden, vor der Tür {stufe:.2} m");
+    assert!(n > 40 && fehler.is_empty(), "{n} Häuser am Hang, {} Fehler: {fehler:#?}", fehler.len());
+}
+/// Every refusal has a reason of its own, and the spot it is about.
+#[test]
+fn jedes_nein_zeigt_seine_stelle() {
+    let mut w = reif(1);
+    let haus = w.bauten.iter().find(|b| b.art == Art::Wohnhaus && b.hat_garten()).unwrap().clone();
+    let bei = |w: &Welt, art, o, d| w.hindernis_bei(art, o, d).unwrap_or_else(|| panic!("{art:?} darf bei {o:?} stehen"));
+    let h = bei(&w, Art::Wohnhaus, haus.ort, haus.dreh);
+    assert_eq!((h.nein, h.bau), (Nein::Haus, Some(haus.id)));
+    assert_eq!(bei(&w, Art::Acker, haus.garten([0., 0.]), 0.).stellen.len(), 1);
+    assert_eq!(bei(&w, Art::Wohnhaus, [-1., -5.], 0.).nein, Nein::Brunnen);
+    assert_eq!(bei(&w, Art::Saege, rund([0., 0.], 3000).find(|&o| w.pruefe(Art::Wohnhaus, o, 0.).is_ok()).unwrap(), 0.).nein, Nein::OhneHaus);
+    let mut da = std::collections::BTreeSet::new();
+    for (k, o) in rund([0., 0.], 6000).enumerate() {
+        for art in [Art::Wohnhaus, Art::Muehle, Art::Uferhaus, Art::Berghuette] {
+            let d = k as f32 * 0.7;
+            let Some(h) = w.hindernis_bei(art, o, d) else {
+                assert!(w.pruefe(art, o, d).is_ok());
+                continue;
+            };
+            assert_eq!(w.pruefe(art, o, d), Err(h.nein));
+            assert!(!h.stellen.is_empty() && h.stellen.iter().all(|p| abstand(*p, o) < 16.), "{:?}: {:?}", h.nein, h.stellen);
+            assert_ne!(h.nein, Nein::Belegt, "{art:?} bei {o:?}: kein Grund");
+            da.insert(format!("{:?}", h.nein));
+        }
+    }
+    println!("{da:?}");
+    assert!(da.len() >= 9, "{da:?}");
+    // One house right before the door of another.
+    let t = haus.tuer();
+    let vorn = haus.welt([0., haus.mass()[1] / 2. + 1. + 2.5]);
+    w.bauten.retain(|b| b.id == haus.id || abstand(b.ort, t) > 16.);
+    assert!(matches!(bei(&w, Art::Wachturm, vorn, haus.dreh).nein, Nein::Tuer | Nein::Dach | Nein::Brunnen));
+}
+/// Squeezed in between others a house goes without its cabbages, and nobody looks for them.
+#[test]
+fn ein_haus_ohne_garten_bleibt_ohne() {
+    let mut w = reif(3);
+    let mut n = 0;
+    for (k, o) in rund(w.bauten[0].ort, 3000).enumerate() {
+        let d = k as f32 * 0.4;
+        if w.pruefe(Art::Wohnhaus, o, d).is_err() {
+            continue;
+        }
+        let id = w.stelle_hin(Art::Wohnhaus, o, d);
+        let b = w.bau(id).unwrap();
+        let m = b.garten([0., 0.]);
+        if b.gartenlos {
+            n += 1;
+            assert!(!b.im_garten(m, 1.) && w.beet(b) == 0. && w.hof_stand(b).1 == w.hof_soll(b).len());
+        } else {
+            assert!(w.bauten.iter().all(|h| h.id == id || !h.drin(m, 0.)));
+        }
+    }
+    let v = Welt::laden(&w.speichern()).unwrap();
+    assert_eq!(v.bauten.iter().filter(|b| b.gartenlos).count(), n);
+    assert!(n > 3, "nur {n} ohne Garten");
+}
+/// A saw at the other end of our land saws as well, with the boards carried home, and goes on when the hut is gone.
+#[test]
+fn die_ferne_saege_arbeitet_auch_ohne_forsthuette() {
+    use Art::*;
+    let mut w = reif(1);
+    w.ohne_vorfaelle = true;
+    let burg = w.bauten[0].ort;
+    let huette = rund(burg, 3000).find(|&o| w.pruefe(Forsthuette, o, 0.).is_ok()).unwrap();
+    let huette = w.stelle_hin(Forsthuette, huette, 0.);
+    let hier = w.bau(huette).unwrap().ort;
+    let fern = rund(burg, 6000).filter(|&o| abstand(o, hier) > 45.).find(|&o| w.pruefe(Saege, o, 0.).is_ok()).expect("kein ferner Platz");
+    assert_eq!(w.pruefe(Saege, fern, 0.), Ok(Some(huette)));
+    let (_, weg) = w.verbindung(Saege, fern, 0.).unwrap();
+    assert!(strasse::laenge(&weg) >= abstand(fern, hier) - 12.);
+    w.befehl(Befehl::Bau { art: Saege, ort: fern, dreh: 0. }).unwrap();
+    let saege = w.bauten.last().unwrap().id;
+    let gib = |w: &mut Welt| {
+        w.bauten[0].lager[Ware::Stamm] += 20;
+        w.buch.rein[Ware::Stamm as usize] += 20;
+        // Boards enough and it would rest.
+        let n: u16 = w.bauten.iter_mut().map(|b| b.lager.nimm(Ware::Bretter, 99)).sum();
+        w.buch.raus[Ware::Bretter as usize] += n as i64;
+    };
+    let tag = |w: &mut Welt, n: f32| (0..(n * TAG / SCHRITT) as usize).for_each(|_| w.schritt());
+    gib(&mut w);
+    tag(&mut w, 2.);
+    assert!(w.bau(saege).unwrap().fertig(), "nach zwei Tagen noch nicht fertig: {}", w.bau(saege).unwrap().fortschritt);
+    let gesaegt = |w: &Welt| w.buch.rein[Ware::Bretter as usize];
+    gib(&mut w);
+    let vorher = gesaegt(&w);
+    tag(&mut w, 1.);
+    let mit = gesaegt(&w) - vorher;
+    w.befehl(Befehl::Abriss(huette)).unwrap();
+    tag(&mut w, 1.);
+    assert!(w.bau(huette).is_none(), "die Hütte steht noch");
+    assert_eq!(w.bau(saege).map(|b| (b.abriss, b.an)), Some((false, None)));
+    gib(&mut w);
+    let vorher = gesaegt(&w);
+    tag(&mut w, 1.);
+    let ohne = gesaegt(&w) - vorher;
+    println!("Bretter am Tag: {mit} mit Hütte, {ohne} ohne, Weg {:.0} m", strasse::laenge(&weg));
+    assert!(mit > 0 && ohne > 0);
+    // A new hut takes it on.
+    let o = rund(burg, 3000).find(|&o| w.pruefe(Forsthuette, o, 0.).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art: Forsthuette, ort: o, dreh: 0. }).unwrap();
+    let neu = w.bauten.last().unwrap().id;
+    gib(&mut w);
+    tag(&mut w, 1.5);
+    assert!(w.bau(neu).unwrap().fertig());
+    assert_eq!(w.bau(saege).unwrap().an, Some(neu));
+}
+/// Trees and slopes hold a house up for a moment, never for half a day: together a tenth of its time at most.
+#[test]
+fn roden_und_ebnen_halten_kaum_auf() {
+    use Ware::*;
+    let dauer = |w: &Welt, art, o, d| {
+        let mut w = w.clone();
+        w.befehl(Befehl::Bau { art, ort: o, dreh: d }).unwrap();
+        let (id, seit) = (w.bauten.last().unwrap().id, w.zeit);
+        while !w.bau(id).unwrap().fertig() && w.zeit < seit + TAG as f64 {
+            w.schritt();
+        }
+        (w.zeit - seit) as f32
+    };
+    let (mut mit, mut ohne, mut n) = (0., 0., 0);
+    for saat in 0..12 {
+        let mut w = reif(saat);
+        w.ohne_vorfaelle = true;
+        for x in [Stamm, Bretter, Stein] {
+            w.bauten[0].lager[x] += 40;
+            w.buch.rein[x as usize] += 40;
+        }
+        for art in [Art::Wohnhaus, Art::Bauernhof] {
+            let mut plan = w.bauten[1].clone();
+            let Some((o, d, baeume)) = rund(w.bauten[0].ort, 3000).enumerate().map(|(k, o)| (o, k as f32 * 0.7)).find_map(|(o, d)| {
+                (plan.art, plan.ort, plan.dreh) = (art, o, d);
+                let t = w.land.baeume.iter().filter(|t| t.gefaellt.is_none() && plan.baum_stoert(t)).count();
+                ((1..4).contains(&t) && w.gefaelle(&plan) > 1.2 && w.pruefe(art, o, d).is_ok()).then_some((o, d, t))
+            }) else {
+                continue;
+            };
+            let mut kahl = w.clone();
+            kahl.land.baeume.retain(|t| abstand(t.ort, o) > 14.);
+            let h = kahl.land.y(o);
+            let halb = land::N as f32 / 2.;
+            for k in 0..kahl.land.hoehe.len() {
+                let p = [(k % (land::N + 1)) as f32 - halb, (k / (land::N + 1)) as f32 - halb];
+                if plan.drin(p, 1.) {
+                    kahl.land.hoehe[k] = h;
+                }
+            }
+            let (a, b) = (dauer(&w, art, o, d), dauer(&kahl, art, o, d));
+            println!("{saat} {art:?}: {baeume} Bäume, {:.1} m Hang: {a:.0} s statt {b:.0} s", w.gefaelle(&plan));
+            (mit, ohne, n) = (mit + a, ohne + b, n + 1);
+        }
+    }
+    println!("{n} Bauten: {:.0} s statt {:.0} s", mit / n as f32, ohne / n as f32);
+    assert!(n > 8 && mit < 1.1 * ohne, "{n} Bauten, {mit} statt {ohne}");
 }

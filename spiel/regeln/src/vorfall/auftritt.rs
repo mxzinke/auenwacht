@@ -105,13 +105,13 @@ impl Welt {
                 m.schlaf = true;
                 let w = self.zufall.zwischen(0., 6.28);
                 let mitte = if abstand(m.ort, v.ort) > 6. { v.ort } else { [v.ort[0] + 5. * w.sin(), v.ort[1] + 5. * w.cos()] };
-                p.push_back(Tun::Geh(self.karte.nah(mitte).map_or(mitte, crate::Land::ort)));
+                p.push_back(Tun::Geh(self.karte.nah_ort(mitte).unwrap_or(mitte)));
                 p.push_back(tu(Haltung::Stehen, 3.));
             }
             (Sache::Nachtsuche, _) => {
                 let w = self.zufall.zwischen(0., 6.28);
                 let o = [v.ort[0] + 3. * w.sin(), v.ort[1] + 3. * w.cos()];
-                p.push_back(Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)));
+                p.push_back(Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)));
                 p.push_back(tu([Haltung::Suchen, Haltung::Staunen][self.zufall.unter(2)], 4.5));
             }
             (Sache::Klein(_), _) => return self.klein_plan(&v, m, p),
@@ -218,7 +218,7 @@ impl Welt {
             }
             let w = self.zufall.zwischen(0., 6.28);
             let o = [platz[0] + 3.4 * w.sin(), platz[1] + 3.4 * w.cos()];
-            p.extend([Tun::Geh(self.karte.nah(o).map_or(o, crate::Land::ort)), tu([Haltung::Stehen, Haltung::Reden][self.zufall.unter(2)], 14.)]);
+            p.extend([Tun::Geh(self.karte.nah_ort(o).unwrap_or(o)), tu([Haltung::Stehen, Haltung::Reden][self.zufall.unter(2)], 14.)]);
             return p;
         }
         if m.drin.is_none() && (h > 20. || h < 1.) {

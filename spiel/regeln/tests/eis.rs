@@ -5,7 +5,7 @@ mod spieler;
 use regeln::{eis::TRAEGT, leute::Tun, *};
 
 fn eis(zeit: f64) -> wetter::Eis {
-    wetter::eis(zeit, 1.)
+    wetter::Himmel(1).eis(zeit, 1.)
 }
 /// Second year, so many days after the first day of spring.
 fn am(tag: f64) -> f64 {
@@ -27,7 +27,7 @@ fn es_friert_vom_ufer_her_und_taut_wieder() {
     }
     for saat in 0..3 {
         let w = Welt::neu(saat);
-        let see: Vec<_> = (0..N * N).map(Land::ort).filter(|p| w.land.y(*p) < 0. && !w.land.am_bach(*p, 0.5)).collect();
+        let see: Vec<_> = (0..w.land.felder()).map(|f| w.land.ort(f)).filter(|p| w.land.y(*p) < 0. && !w.land.am_bach(*p, 0.5)).collect();
         let offen = |d: f32| see.iter().filter(|p| d <= w.land.eisverzug(**p)).count() as f32 / see.len() as f32;
         println!("Tal {saat}: offen {:?}", [12.4, 12.9, 13.4, 14.4, 15.].map(|t| (offen(dick(t)) * 100.) as u32));
         assert!(offen(dick(12.4)) > 0.25 && offen(dick(13.4)) > offen(dick(14.4)), "Tal {saat}");
@@ -40,7 +40,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
     let mut s = spieler::Suche::default();
     while w.tag() < 8 && !w.bauten.iter().any(|b| b.art == Art::Fischer && b.fertig()) {
         w.schritt();
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
     }
@@ -54,7 +54,7 @@ fn winter(saat: u64) -> (usize, usize, usize, bool) {
         if let Some(z) = &mut zwilling {
             z.schritt();
         }
-        let takt = (w.zeit * 10.).round() as u64;
+        let takt = w.takt;
         if takt % 10 != 0 {
             continue;
         }

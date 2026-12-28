@@ -79,7 +79,7 @@ fn lauf(saat: u64, tage: u32, handel: bool) -> Dorf {
         if w.tag() == tage / 2 && halb[2] == [0.; WAREN] {
             halb = jetzt(&w, &ein, &aus)
         }
-        if (w.zeit * 10.).round() as u64 % 100 == 0 {
+        if w.takt % 100 == 0 {
             spieler::regiere(&mut w, &mut s);
         }
         // What leaves the wagons came into the village.
@@ -114,7 +114,7 @@ fn lauf(saat: u64, tage: u32, handel: bool) -> Dorf {
             );
         }
         d.kalt += w.haushalte.iter().filter(|h| h.kalt >= 1.).count();
-        if w.markttag() && w.bauten.iter().any(|b| b.art == Marktplatz && b.fertig()) {
+        if w.bauten.iter().any(|b| b.art == Marktplatz && b.fertig()) {
             if h == 7 {
                 kauf = w.geschichte.marktkauf
             }

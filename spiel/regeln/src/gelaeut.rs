@@ -18,7 +18,7 @@ impl Welt {
     /// Opens the market and closes it, else noon and the end of the day. Those belong to the church once it has bells.
     fn gelaeut(&self) -> &'static [f32] {
         let kirche = self.kirche().is_some_and(|b| b.fertig());
-        match (self.markttag() && self.hat(Marktplatz), kirche) {
+        match (self.hat(Marktplatz), kirche) {
             (true, false) => &[8., 12., 17.],
             (true, true) => &[8., 17.],
             (false, false) => &[12., 18.],
@@ -27,8 +27,9 @@ impl Welt {
     }
     /// The hour is near, but has not struck yet.
     fn gleich_laeutets(&self) -> bool {
-        let h = self.stunde();
-        self.gelaeut().iter().any(|g| (0. ..VORLAUF).contains(&((g - h) * TAG as f32 / 24.)))
+        // In seconds of steps: by day the calendar goes slower than the legs.
+        let (h, sekunden) = (self.stunde(), TAG as f32 / 24. / self.uhrgang() as f32);
+        self.gelaeut().iter().any(|g| (0. ..VORLAUF).contains(&((g - h) * sekunden)))
     }
     pub(crate) fn gelaeut_sekunde(&mut self) {
         if !self.gleich_laeutets() || self.alarm() || self.glockenlaeuter().is_some() {

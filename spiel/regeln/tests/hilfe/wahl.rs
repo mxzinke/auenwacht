@@ -28,9 +28,13 @@ pub struct Wahl {
     stand: (usize, usize, u32, usize),
     plaetze: Vec<(Art, bool)>,
 }
+/// Seconds in front of the screen: at night the clock goes faster than those.
+fn echt(w: &Welt) -> f64 {
+    w.takt as f64 * SCHRITT as f64
+}
 impl Wahl {
     pub fn neu(w: &Welt) -> Self {
-        Self { start: w.zeit, ..Self::default() }
+        Self { start: echt(w), ..Self::default() }
     }
     fn platz(&mut self, w: &Welt, art: Art) -> bool {
         let stand = (w.bauten.len(), w.bauten.iter().filter(|b| b.fertig()).count(), w.land.gestalt, w.land.gebiete.iter().filter(|g| g.eigen).count());
@@ -72,33 +76,44 @@ impl Wahl {
         {
             return true;
         }
-        // Deduct outstanding construction costs before offering a second site.
-        let frei = |x: Ware| w.bestand(x).saturating_sub(w.bauten.iter().filter(|b| !b.fertig()).map(|b| b.fehlt(x) as u32).sum());
-        let kann = |a: Art| a.plan().preis.iter().all(|&(x, n)| frei(x) >= n as u32);
-        if w.burg_naechstes().is_some_and(kann) {
+        if w.burg_naechstes().is_some_and(|a| kann(w, a)) {
             return true;
         }
-        for &a in &REIHE[1..=w.offen] {
-            let n = w.bauten.iter().filter(|b| b.art == a).count();
-            // The first shop, shelter for arriving families, or more capacity for a shortage.
-            let fehlt = match a {
-                Wohnhaus => n < w.haushalte.len() + 2,
-                Holzfaeller => n == 0 || n < 2 && frei(Stamm) < w.ziel(Stamm),
-                Acker => n == 0 || n < 3 && frei(Korn) < w.ziel(Korn),
-                Fischer => n == 0 || n < 2 && frei(Fisch) < w.ziel(Fisch),
-                Weg | Mauer | Tor | Vorposten => false,
-                _ => n == 0,
-            };
-            if fehlt && kann(a) && self.platz(w, a) {
-                return true;
+        REIHE[1..=w.offen].iter().any(|&a| self.fehlt(w, a))
+    }
+    /// Everything that is missing, can be paid for and finds a place. The castle too.
+    #[allow(dead_code)]
+    pub fn baubar(&mut self, w: &Welt) -> Vec<Art> {
+        let burg = w.burg_naechstes().filter(|&a| kann(w, a));
+        burg.into_iter().chain(REIHE[1..=w.offen].iter().copied().filter(|&a| self.fehlt(w, a))).collect()
+    }
+    fn fehlt(&mut self, w: &Welt, a: Art) -> bool {
+        gebraucht(w, a) && kann(w, a) && self.platz(w, a)
+    }
+    /// Why nothing at all can be built right now.
+    #[allow(dead_code)]
+    pub fn sperre(&mut self, w: &Welt) -> String {
+        let fehlt: Vec<Art> = w.burg_naechstes().into_iter().chain(REIHE[1..=w.offen].iter().copied().filter(|&a| gebraucht(w, a))).collect();
+        let Some(&erstes) = fehlt.first() else {
+            return if w.offen + 1 == REIHE.len() {
+                "alles steht"
+            } else if w.offen + 1 >= w.rang.reicht() {
+                "alles Erlaubte steht, das Nächste wartet auf den Rang"
+            } else {
+                "alles Erlaubte steht, das Nächste wartet auf den Meister"
             }
+            .into();
+        };
+        if fehlt.iter().any(|&a| kann(w, a)) {
+            return "kein Platz".into();
         }
-        false
+        let x = erstes.plan().preis.iter().find(|&&(x, n)| frei(w, x) < n as u32);
+        format!("es fehlt an {:?}", x.unwrap().0)
     }
     pub fn schau(&mut self, w: &Welt) {
-        let grenze = w.zeit.min(self.start + 7200.);
+        let grenze = echt(w).min(self.start + 7200.);
         if let Some(ab) = self.seit {
-            if grenze - ab > 180.001 && w.zeit < self.start + 7206. {
+            if grenze - ab > 180.001 && echt(w) < self.start + 7206. {
                 if self.luecken.last().is_none_or(|l| l.ab != ab) {
                     self.luecken.push(Luecke { ab, ..Luecke::default() });
                 }
@@ -116,14 +131,14 @@ impl Wahl {
             self.ohne_erkunden.merke(ab, grenze, &self.warum);
         }
         if let Some(ab) = self.ab {
-            if w.zeit - ab > 180. {
+            if echt(w) - ab > 180. {
                 match self.lang.last_mut() {
-                    Some(l) if l.0 == ab => l.1 = w.zeit - ab,
-                    _ => self.lang.push((ab, w.zeit - ab)),
+                    Some(l) if l.0 == ab => l.1 = echt(w) - ab,
+                    _ => self.lang.push((ab, echt(w) - ab)),
                 }
             }
             self.anfang.merke(ab, grenze, &self.warum);
-            self.ganz.merke(ab, w.zeit, &self.warum);
+            self.ganz.merke(ab, echt(w), &self.warum);
         }
         if self.offen(w) {
             self.ab = None;
@@ -131,7 +146,7 @@ impl Wahl {
             return;
         }
         if self.seit.is_none() {
-            self.seit = Some(w.zeit);
+            self.seit = Some(echt(w));
             let baut: Vec<_> = w.bauten.iter().filter(|b| !b.fertig()).map(|b| (b.art, w.lage(b.id))).collect();
             let wartet = if w.offen + 1 == REIHE.len() {
                 "alle Gewerke"
@@ -158,7 +173,26 @@ impl Wahl {
             self.ab = None;
             return;
         }
-        self.ab.get_or_insert(w.zeit);
+        self.ab.get_or_insert(echt(w));
+    }
+}
+/// Deduct outstanding construction costs before offering a second site.
+fn frei(w: &Welt, x: Ware) -> u32 {
+    w.bestand(x).saturating_sub(w.bauten.iter().filter(|b| !b.fertig()).map(|b| b.fehlt(x) as u32).sum())
+}
+fn kann(w: &Welt, a: Art) -> bool {
+    a.plan().preis.iter().all(|&(x, n)| frei(w, x) >= n as u32)
+}
+/// The first shop, shelter for arriving families, or more capacity for a shortage.
+fn gebraucht(w: &Welt, a: Art) -> bool {
+    let n = w.bauten.iter().filter(|b| b.art == a).count();
+    match a {
+        Wohnhaus => n < w.haushalte.len() + 2,
+        Holzfaeller => n == 0 || n < 2 && frei(w, Stamm) < w.ziel(Stamm),
+        Acker => n == 0 || n < 3 && frei(w, Korn) < w.ziel(Korn),
+        Fischer => n == 0 || n < 2 && frei(w, Fisch) < w.ziel(Fisch),
+        Weg | Mauer | Tor | Vorposten => false,
+        _ => n == 0,
     }
 }
 impl Luecke {
@@ -171,7 +205,6 @@ impl Luecke {
         if self.dauer == 0. {
             return "durchgehend eine Wahl".into();
         }
-        let minute = (self.ab * 1440. / TAG as f64).round() as u32;
-        format!("{:.1} min ab Tag {} {:02}:{:02}, {}", self.dauer / 60., minute / 1440 + 1, minute / 60 % 24, minute % 60, self.warum)
+        format!("{:.1} min ab Minute {:.1}, {}", self.dauer / 60., self.ab / 60., self.warum)
     }
 }

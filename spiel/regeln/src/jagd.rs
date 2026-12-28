@@ -30,7 +30,7 @@ impl Welt {
         let nah = |o: Ort| self.bauten.iter().filter(|b| !b.art.reihe()).map(|b| abstand(b.ort, o)).fold(f32::MAX, f32::min);
         if let Some((_, _, _, tuer, _)) = self.diebesgut(&|_| true) {
             let hin = self.karte.von_hier(von);
-            let da = |o: Ort| crate::Land::feld(o).is_some_and(|f| hin[f]) && self.karte.frei(o) && !self.drinnen(o) && (27. ..31.).contains(&nah(o));
+            let da = |o: Ort| self.land.feld(o).is_some_and(|f| hin[f]) && self.karte.frei(o) && !self.drinnen(o) && (27. ..31.).contains(&nah(o));
             // Out of the trees if there are any, not out of a meadow.
             let gebuesch = |o: Ort| self.land.baeume.iter().filter(|b| b.gefaellt.is_none() && b.wuchs > 0.4 && abstand(b.ort, o) < 8.).count() >= 3;
             let ring = || {
@@ -160,7 +160,7 @@ impl Welt {
                         continue;
                     }
                     // He does not come out right in front of them.
-                    if sitzt && d < 8. && b.seit + GEDULD > self.zeit {
+                    if sitzt && d < 8. && self.her(b.seit) < GEDULD {
                         self.leute[i].seit = self.leute[i].seit.min(8.);
                     }
                 }
@@ -171,7 +171,7 @@ impl Welt {
             let greift = m.traegt.is_some() || m.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(..)))) && (m.haltung == Haltung::Heben || m.plan.iter().any(nah));
             // Nobody about with a lantern: he has all night.
             let eile = self.dorf().any(|x| self.ist_wache(x) && x.drin.is_none() && abstand(x.ort, ort) < 60.);
-            if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.zeit > b.seit + if eile { GEDULD } else { 4. * GEDULD } {
+            if !b.flieht && !sitzt && !greift && b.gehoert && b.seit > 0. && self.her(b.seit) > if eile { GEDULD } else { 4. * GEDULD } {
                 self.auf_und_davon(id, false);
             }
         }
@@ -190,6 +190,8 @@ impl Welt {
                 && x.fuhre == crate::leute::Fuhre::Hand
                 && matches!(x.haltung, Haltung::Gehen | Haltung::Stehen | Haltung::Reden)
                 && !self.ist_wache(x)
+                // Somebody is waiting for this one.
+                && !Self::beauftragt(x)
                 && abstand(x.ort, dieb) < 8.
                 && self.sicht(x.ort, dieb)
         };

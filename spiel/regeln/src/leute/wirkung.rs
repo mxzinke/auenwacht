@@ -14,7 +14,13 @@ impl Welt {
             Wirkung::Stube(id, k) => self.an_der_arbeit(m, id, k, dt),
             Wirkung::Gelaeut(_) => self.wartet_auf_die_stunde(m),
             Wirkung::Bauen(id) => {
-                let dt = dt * self.meister_treibt(id);
+                // The way up and down the ladder is not lost: from the boards the work goes quicker.
+                let oben = if m.haltung == Haltung::Decken && self.bau(id).is_some_and(|b| b.kirche.is_none()) { 1.4 } else { 1. };
+                let dt = dt * oben * self.meister_treibt(id);
+                use crate::bauen::UNTER_BAEUMEN;
+                if self.bau(id).is_some_and(|b| b.fortschritt < UNTER_BAEUMEN && b.fortschritt + dt / b.muehe() >= UNTER_BAEUMEN && self.zu_roden(b).next().is_some()) {
+                    return true;
+                }
                 let Some(b) = self.bau_mut(id) else { return true };
                 if b.fortschritt >= 1. {
                     return true;
@@ -27,9 +33,9 @@ impl Welt {
                 let alt = b.fortschritt;
                 b.fortschritt = (alt + dt / b.muehe()).min(deckel);
                 // A square is dug level in a few goes, before the first stone lies.
-                if (b.art.planiert() || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
+                if (b.art.planiert() || b.am_hang || b.kirche.is_some() && b.stufe == 0) && alt < 0.13 && (alt * 40.) as u32 != (b.fortschritt * 40.) as u32 {
                     let teil = if b.fortschritt >= 0.125 { 1. } else { 0.35 };
-                    self.ebne(id, teil);
+                    if b.am_hang { self.ebne_hang(id, teil) } else { self.ebne(id, teil) }
                 }
                 let Some(b) = self.bau_mut(id) else { return true };
                 b.ruhe = 0.;
@@ -61,9 +67,14 @@ impl Welt {
                 } else if fertig {
                     self.melde(crate::welt::Was::Fertig(art), tuer);
                     self.andere_haelfte(art);
+                    self.anhaengen();
                     self.meister_einsetzen(m, id, art);
                     self.hof_geaendert();
                     self.stuempfe_weg();
+                    if art == Burg {
+                        self.bauten_fort(&[id]);
+                        self.burg_steht();
+                    }
                     if art.burgteil() {
                         // The yard is cleared, its stones stand in the castle.
                         self.bauten_fort(&[id]);
@@ -264,6 +275,9 @@ impl Welt {
             Wirkung::Lohn(id) => self.lohn(id),
             Wirkung::Sold => self.auszahlen(m),
             Wirkung::Unterhalt => self.unterhalten(),
+            Wirkung::Steuer(h) => self.einfordern(m.id, h),
+            Wirkung::Marktkasse => self.marktkasse(m.id),
+            Wirkung::Steuerbeutel => self.steuerbeutel(m.id, m.ort),
             Wirkung::Wiege(k) => self.wiege_steht(m, k),
             Wirkung::Fehde(a) => self.fehde_akt(m, a),
             Wirkung::Zahltisch => self.kasse.tisch = true,
@@ -339,7 +353,7 @@ impl Welt {
                 let Some(i) = self.leute.iter().position(|x| x.id == id) else { return false };
                 let z = &self.leute[i];
                 let d = abstand(z.ort, m.ort);
-                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3;
+                let frei = z.tot.is_none() && z.drin.is_none() && z.gegner.is_none() && z.pfad.is_empty() && z.plan.len() < 3 && !z.auf_bank();
                 if !frei || !(0.7..1.8).contains(&d) || z.plan.iter().any(|t| !matches!(t, Tun::Tu(_, _, Wirkung::Nichts) | Tun::Schau(_))) {
                     return false;
                 }
@@ -492,14 +506,20 @@ impl Welt {
                     return false;
                 }
                 let jung = crate::Baum::setzling_fuer(ort);
-                match self.land.baeume.iter_mut().find(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
-                    Some(b) => b.beerben(jung),
+                match self.land.baeume.iter().position(|b| b.gefaellt.is_some() && !b.liegt() && abstand(b.ort, ort) < b.daneben() + 0.1) {
+                    Some(i) => self.land.baeume[i].beerben(jung),
                     None => self.land.baeume.push(jung),
                 }
             }
             Wirkung::Feld(id) => self.feldarbeit(m, id),
             Wirkung::Schuerfen(a) => self.schuerfen(a),
             Wirkung::Marke(g, k) => self.marke_steht(g, k),
+            Wirkung::Ruesten => {
+                if matches!(m.traegt, Some((Waffen, 1))) && m.rotte.is_some() {
+                    (m.traegt, m.waffe) = (None, true);
+                }
+            }
+            Wirkung::Beute(z) => self.beute_nehmen(m, z),
             Wirkung::Rein(id) => {
                 m.drin = Some(id);
                 m.buendel = false;

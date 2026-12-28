@@ -69,7 +69,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `gehen_matt`, `stehen_matt` | Hungrige und Frierende: hängende Schultern, runder Rücken | 25.12.2026 |
 | `hinsetzen`, `sitzen`, `aufstehen` | Bank, Fest, Feierabend | 25.12.2026 |
 | `liegen` | im Haus, nur bei offenem Dach zu sehen | 25.12.2026 |
-| `strecken`, `frieren` | Morgen, Winter | 25.12.2026 |
+| `strecken`, `frieren` | Morgen, Winter | 25.12.2026, `frieren` auch bei Kindern 27.12.2026 |
 
 ### Tragen
 
@@ -100,6 +100,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `brechen` | Steinbruch, Halde vor dem Stollen | 25.12.2026 |
 | `eishacken` | Steg im Winter, aufs Eis hinunter, von zwei Seiten | 27.12.2026 |
 | `haspeln` | Rad am Kran im Steinbruch, Rad und Haken im Takt der Hände | 27.12.2026 |
+| `kurbeln` | Kurbel am Dorfbrunnen und am Marktbrunnen, Eimer und Welle im Takt der Fäuste | 27.12.2026 |
 | `laeuten` | Seil am Glockenturm, Fäuste im Takt von Seil und Glocke | 27.12.2026 |
 | `setzen` | Förster beim Pflanzen | 25.12.2026 |
 | `schoepfen`, `giessen`, `lachen_eimer` | Brunnen, Garten, Brand | 25.12.2026 |
@@ -119,7 +120,7 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 
 | Bewegung | Wo | Bestanden |
 |---|---|---|
-| `reden`, `reden_2`, `sitzen_reden`, `lachen`, `zeigen`, `winken` | Schwatz, Gruß | 25.12.2026 |
+| `reden`, `reden_2`, `sitzen_reden`, `lachen`, `zeigen`, `winken` | Schwatz, Gruß | 25.12.2026, `reden` und `lachen` auch bei Kindern 27.12.2026 |
 | `essen`, `essen_boden`, `essen_stehen` | Mittag, Fest | 25.12.2026 |
 | `trinken`, `sitzen_trinken`, `anstossen` | Schenke, Fest | 25.12.2026 |
 | `tanzen`, `tanzen_2`, `paartanz`, `paartanz_2` | Fest, Hochzeit | 25.12.2026 |
@@ -148,6 +149,8 @@ Jede Bewegung im Spiel steht hier mit dem Tag, an dem sie zuletzt bestanden hat.
 | `ramme_heben`, `ramme_heben_2`, `ramme_tragen`, `ramme_tragen_2` | mit der Ramme zum Tor | 27.12.2026 |
 | `leiter_stellen`, `mauersprung` | mit der Leiter an der Mauer | 27.12.2026 |
 | `schleichen`, `schleichen_last`, `erwischt` | Dieb | 25.12.2026 |
+| `einsacken`, `erschrecken_last`, `rennen_last`, `hochstemmen`, `kauern` | Dieb: am Lager, auf der Flucht, gestolpert, unterm Tarnsack | 27.12.2026 |
+| `hinlegen`, `hochkommen` | Rast der Bande am Feuer | 27.12.2026 |
 
 ### Tiere
 

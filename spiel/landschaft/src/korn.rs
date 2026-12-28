@@ -4,12 +4,13 @@ use crate::{
     beet::ERDE,
     boden::{Aenderung, Boden},
     form::{feld, karte, radial},
+    karte::{Gegend, Kacheln},
     netz::Netz,
     stoff,
     wald::ort,
 };
 use godot::{
-    classes::{ArrayMesh, ImageTexture, MultiMesh, MultiMeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
+    classes::{ArrayMesh, MultiMesh, MultiMeshInstance3D, geometry_instance_3d::ShadowCastingSetting as Wurf, multi_mesh::TransformFormat},
     prelude::*,
 };
 use regeln::{
@@ -44,7 +45,7 @@ struct Feld {
     ort: [f32; 2],
     teile: Vec<Teil>,
     ist: Stand,
-    kacheln: u64,
+    kacheln: Kacheln,
     /// Alive in the picture before this one.
     da: bool,
 }
@@ -282,6 +283,9 @@ fn umbruch(w: &Welt, b: &Bau, ist: Option<&Stand>) -> f32 {
     if hier < MAHD { hier.max(ist.map_or(0., |i| i.grube.min(MAHD - 0.1))) } else { MAHD }
 }
 fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
+    if w.bau(b.id).is_none() {
+        return nebenan(w.jahresgang());
+    }
     let voll = |wuchs: f32| ((wuchs - 0.24) / 0.76).clamp(0., 1.);
     let jahr = w.jahresgang();
     let stoppeln = b.reif == 0 && b.garben > 0;
@@ -312,6 +316,16 @@ fn soll(w: &Welt, b: &Bau, ist: Option<&Stand>) -> Stand {
     }
     Stand { hoch, gold, schnitt, grube: -4. }
 }
+/// On the fields of the others it stands as it does everywhere at this time of the year: up in spring, cut in autumn.
+fn nebenan(jahr: f32) -> Stand {
+    let hoch = if jahr < 0.5 { (jahr / 0.24).clamp(0.05, 1.) } else { 1. };
+    let gold = ((jahr - 0.24) / 0.2).clamp(0., 1.);
+    match jahr {
+        _ if jahr < 0.52 => Stand { hoch, gold, schnitt: -2., grube: MAHD * 1.1 },
+        _ if jahr < 0.74 => Stand { hoch, gold, schnitt: MAHD + 4., grube: 0. },
+        _ => Stand { hoch: 0., gold: 0., schnitt: -2., grube: MAHD * 1.1 },
+    }
+}
 /// Never faster than the eye can follow, and never late by more than a few seconds. `eile`: what share of the way it makes in one.
 pub fn naeher(ist: f32, soll: f32, rate: f32, eile: f32, dt: f32) -> f32 {
     let d = soll - ist;
@@ -340,7 +354,6 @@ impl Korn {
         bunt.set_shader_parameter("bunt", &1f32.to_variant());
         let mut erde = stoff("scholle", &["erde", "wiese"]);
         boden.binde(&mut erde);
-        erde.set_shader_parameter("lichtkarte", &load::<ImageTexture>("res://natur/lichtkarte.tres").to_variant());
         let mut wurzel = Node3D::new_alloc();
         wurzel.set_name("Korn");
         eltern.add_child(&wurzel);
@@ -372,7 +385,7 @@ impl Korn {
                 teile.push(Teil { form, knoten: k, satz: m, wer });
             }
         }
-        let kacheln = bueschel(b).iter().fold(0, |bits, t| bits | Aenderung::kachel(t.0));
+        let kacheln = bueschel(b).iter().filter_map(|t| Gegend::von(land).kachel(t.0)).collect();
         Feld { id: b.id, ort: b.ort, teile, ist: Stand { hoch: 0., gold: 0., schnitt: 0., grube: 0. }, kacheln, da: false }
     }
     pub fn sofort(&mut self) {
@@ -380,20 +393,20 @@ impl Korn {
     }
     pub fn zeige(&mut self, w: &Welt, ebnen: Option<&Aenderung>, dt: f32) {
         self.felder.retain_mut(|f| {
-            let da = w.bauten.iter().any(|b| b.id == f.id && b.ort == f.ort && b.fertig());
+            let da = w.bauten.iter().chain(w.fremde_bauten()).any(|b| b.id == f.id && b.ort == f.ort && b.fertig());
             if !da {
                 f.teile.iter_mut().for_each(|t| t.knoten.queue_free());
             }
             da
         });
-        for b in w.bauten.iter().filter(|b| b.art == Art::Acker && b.fertig()) {
+        for b in w.bauten.iter().chain(w.fremde_bauten()).filter(|b| b.art == Art::Acker && b.fertig()) {
             let i = self.felder.iter().position(|f| f.id == b.id).unwrap_or_else(|| {
                 let f = self.saeen(b, &w.land);
                 self.felder.push(f);
                 self.felder.len() - 1
             });
             let f = &mut self.felder[i];
-            if ebnen.is_some_and(|a| a.kacheln & f.kacheln != 0) {
+            if ebnen.is_some_and(|a| !a.kacheln.is_disjoint(&f.kacheln)) {
                 let daten = puffer(b, &w.land, f.teile[0].knoten.get_position());
                 f.teile.iter_mut().for_each(|t| t.satz.set_buffer(&auswahl(&daten, &t.wer)));
             }

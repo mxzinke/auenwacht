@@ -253,7 +253,7 @@ impl Spiel {
                     self.linie = vec![o];
                 }
                 Wunsch::BauHier(a, o) => {
-                    let (o, d, gut) = setze_hin(&self.welt, a, o);
+                    let (o, d, gut) = setze_hin(&self.welt, a, o, &[]);
                     if gut && self.welt.befehl(Befehl::Bau { art: a, ort: o, dreh: d }).is_ok() {
                         laut = "bauplatz";
                     } else {
@@ -346,15 +346,7 @@ impl Spiel {
                     self.wahl = Wahl::Nichts;
                     self.modus = Modus::Schau;
                 }
-                Wunsch::Tempo(v) => (self.tempo, self.vor_der_nacht) = (v, None),
-                Wunsch::Nachttempo => {
-                    self.vor_der_nacht = Some(self.tempo).filter(|v| (1. ..2.).contains(v)).or(Some(1.));
-                    self.tempo = 2.;
-                    self.nachtfrage = self.welt.vorfall_offen().map(|v| v.id);
-                    if let Some(t) = &mut self.teile {
-                        t.tafel.vogt_sagt = None;
-                    }
-                }
+                Wunsch::Tempo(v) => self.tempo = v,
                 Wunsch::Luecke => {
                     if let (Some(o), Some(t)) = (self.welt.luecke(), &mut self.teile) {
                         t.kamera.springe(o[0], o[1]);
@@ -440,8 +432,8 @@ impl Spiel {
                     let mut welt = self.hole_neues(saat);
                     drop(p);
                     welt.kennung = (Time::singleton().get_unix_time_from_system() * 1000.) as u64;
-                    // The menu changes it.
-                    welt.name = texte::ortsname(saat).into();
+                    // As it stood on the card, written or thrown.
+                    welt.name = tafel::taufname(saat);
                     self.beginne(welt, Partie::Eigene, |_| ());
                 }
                 Wunsch::Wuerfeln => {
@@ -617,9 +609,12 @@ impl Spiel {
                 Wunsch::Sag(t) if t.is_empty() => {}
                 Wunsch::Sag(t) => self.rufe(&t),
                 Wunsch::Name(n) => {
-                    let _ = self.welt.befehl(Befehl::Name(n));
-                    continue;
+                    if self.welt.befehl(Befehl::Name(n)).is_ok() {
+                        continue;
+                    }
+                    laut = "fehler";
                 }
+                Wunsch::Klang(t) => laut = t,
                 Wunsch::Einstellen(id) => {
                     self.einstellen(id);
                     continue;
@@ -650,6 +645,11 @@ impl Spiel {
                     }
                 }
                 Wunsch::Gelesen => {
+                    // Whoever has read a lesson has learned it. What there is to do stays until it is done.
+                    use regeln::einleitung::Lehre;
+                    if self.welt.lehre().is_some_and(|l| !matches!(l, Lehre::Feuer | Lehre::Forst | Lehre::Haus)) {
+                        let _ = self.welt.befehl(Befehl::Lehre { alle: false });
+                    }
                     if let Some(t) = &mut self.teile {
                         t.tafel.vogt_sagt = None;
                     }

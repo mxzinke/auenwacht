@@ -1,7 +1,6 @@
 //! From the drawn line to towers, gates and pieces of wall, and what the ground says to it.
-use super::{Grund, Rast, STUECK, Stueck, TORWEIT, TURMWEIT, Wehr, Zug, kosten, mitte, nahe, richtung, verbaut, zur_strecke, zwischen};
+use super::{Grund, Rast, STUECK, Stueck, TORWEIT, TURMWEIT, Wehr, Zug, kosten, mitte, richtung, zur_strecke, zwischen};
 use crate::bauen::{Art, Art::*, Bau, Nein};
-use crate::land::{Land, N};
 use crate::{Ort, TAG, Vorrat, Ware, Welt, abstand};
 use std::f32::consts::TAU;
 
@@ -127,7 +126,7 @@ impl Welt {
         // Would it keep anybody out?
         let mut w = self.waende_mit(true);
         for s in z.stuecke.iter().filter(|s| s.nein.is_none()) {
-            verbaut(&mut w, s.art, s.a, s.b, s.dreh, true);
+            self.land.raster.verbaut(&mut w, s.art, s.a, s.b, s.dreh, true);
         }
         z.zu = !z.stuecke.is_empty() && self.haelt_dicht(&w).1.is_ok();
         z
@@ -185,7 +184,7 @@ impl Welt {
         let ganz = bahn.ganz();
         z.laenge = ganz;
         let anschluss = |p: Ort| self.bauten.iter().any(|b| b.ende(p));
-        let natur = |p: Ort| Land::feld(p).is_none_or(|f| self.land.sperrt(p, f));
+        let natur = |p: Ort| self.land.feld(p).is_none_or(|f| self.land.sperrt(p, f));
         // Where people walk, they shall go on walking.
         let mut tore: Vec<(f32, f32)> = vec![];
         for (k, weg) in wege.iter().enumerate() {
@@ -200,7 +199,7 @@ impl Welt {
             let (p, q) = (bahn.bei(s), bahn.bei(s + 0.5));
             let l = abstand(p, q).max(1e-3);
             let quer = [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
-            let spur = |t: f32| Land::feld([p[0] + quer[0] * t, p[1] + quer[1] * t]).map_or(0., |f| if self.land.belag[f] > 0 { 1. } else { self.land.pfad[f] });
+            let spur = |t: f32| self.land.feld([p[0] + quer[0] * t, p[1] + quer[1] * t]).map_or(0., |f| if self.land.belag[f] > 0 { 1. } else { self.land.pfad[f] });
             // It has to cross, not to run along.
             let w = spur(0.) + spur(-2.5).min(spur(2.5));
             if spur(0.) > 0.22 && w > 0.42 {
@@ -221,7 +220,7 @@ impl Welt {
         let mut gesetzt: Vec<f32> = vec![];
         let halb = TORWEIT / 2.;
         // A gate with a brook running through it looks silly and wets the feet.
-        let bach = |p: Ort| Land::feld(p).is_some_and(|f| self.land.bach.get(f).is_some_and(|b| *b > 40));
+        let bach = |p: Ort| self.land.feld(p).is_some_and(|f| self.land.bach.get(f).is_some_and(|b| *b > 40));
         // The road through it stays open on both sides: no brook, no rock, no fence.
         let am_wasser = |s: f32, rand: f32| {
             [-halb, -halb / 2., 0., halb / 2., halb].iter().any(|d| {
@@ -238,7 +237,7 @@ impl Welt {
             let m = bahn.bei(s);
             let offen = [-7., -5., -3., 3., 5., 7.].iter().all(|t| {
                 let o = [m[0] + quer[0] * t, m[1] + quer[1] * t];
-                !bach(o) && !natur(o) && Land::feld(o).is_some_and(|f| grund[f] != Grund::Voll)
+                !bach(o) && !natur(o) && self.land.feld(o).is_some_and(|f| grund[f] != Grund::Voll)
             });
             offen && [-halb, -0.8, 0.8, halb].iter().map(|d| bahn.bei(s + d)).all(|p| [-1.6, 1.6].iter().all(|x| !bach([p[0] + x, p[1]]) && !bach([p[0], p[1] + x])))
         };
@@ -440,13 +439,13 @@ impl Welt {
         z
     }
     /// Days for a handful of builders who also have other things to do. Whatever is not in store yet
-    /// has to be felled and broken first, some three a day for each pair of hands.
+    /// has to be felled and broken first, some four or five a day for each pair of hands.
     pub(super) fn bautage(&self, muehe: f32, preis: &Vorrat) -> f32 {
-        let bau = (muehe / 2.6 + preis.summe() as f32 * 9.) / (0.42 * TAG);
+        let bau = (muehe / 2.6 + preis.summe() as f32 * 9.) / (0.62 * TAG);
         let nachschub = |w: Ware, art: Art| {
             let fehlt = (preis[w] as f32 - self.bestand(w) as f32).max(0.);
             let haende: usize = self.bauten.iter().filter(|b| b.art == art).map(|b| self.haende(b.id)).sum();
-            fehlt / (3. * haende.max(2) as f32)
+            fehlt / (4.5 * haende.max(2) as f32)
         };
         bau.max(nachschub(Ware::Stamm, Holzfaeller)).max(nachschub(Ware::Stein, Steinbruch))
     }
@@ -467,7 +466,7 @@ impl Welt {
     }
     /// Why no wall can stand on this spot, for the picture.
     pub fn wehrgrund(&self, p: Ort) -> Option<Nein> {
-        match self.baugrund()[Land::feld(p)?] {
+        match self.baugrund()[self.land.feld(p)?] {
             Grund::Fremd => Some(Nein::Fremd),
             Grund::Voll => Some(Nein::Belegt),
             _ => None,
@@ -477,18 +476,18 @@ impl Welt {
         // A wall may stand a few steps over the border: no neighbour minds a wall that faces him.
         let eigen = |p: Ort| self.land.gebiete[self.land.gebiet(p)].eigen;
         // Asking for a territory is dear: only within reach of the border does it take nine questions.
-        let feld: Vec<bool> = (0..N * N).map(|f| eigen(Land::ort(f))).collect();
-        let fern = nahe(&feld, 11);
+        let feld: Vec<bool> = (0..self.land.felder()).map(|f| eigen(self.land.ort(f))).collect();
+        let fern = self.land.raster.nahe(&feld, 11);
         let unser = |f: usize| {
             feld[f]
                 || fern[f] && {
-                    let p = Land::ort(f);
+                    let p = self.land.ort(f);
                     (0..8).any(|k| eigen([p[0] + 8. * (k as f32 * TAU / 8.).sin(), p[1] + 8. * (k as f32 * TAU / 8.).cos()]))
                 }
         };
-        let mut g: Vec<Grund> = (0..N * N)
+        let mut g: Vec<Grund> = (0..self.land.felder())
             .map(|f| {
-                let p = Land::ort(f);
+                let p = self.land.ort(f);
                 if !unser(f) {
                     Grund::Fremd
                 } else if self.land.sperrt(p, f) {
@@ -505,8 +504,8 @@ impl Welt {
             for i in -n..=n {
                 for j in -n..=n {
                     let p = [b.ort[0] + i as f32, b.ort[1] + j as f32];
-                    let Some(f) = Land::feld(p) else { continue };
-                    let p = Land::ort(f);
+                    let Some(f) = self.land.feld(p) else { continue };
+                    let p = self.land.ort(f);
                     // Nobody walls up a door.
                     if b.drin(p, 0.55) || b.im_fluegel(p, 1.) || self.geweiht(p, 0.8) || !matches!(b.art, Acker | Weide) && abstand(p, tuer) < 1.3 || b.im_garten(p, 0.4) {
                         g[f] = Grund::Voll;
@@ -518,7 +517,7 @@ impl Welt {
         for i in -n..=n {
             for j in -n..=n {
                 let p = [crate::hof::PLATZ[0] + i as f32, crate::hof::PLATZ[1] + j as f32];
-                if let Some(f) = Land::feld(p).filter(|_| i * i + j * j < 22) {
+                if let Some(f) = self.land.feld(p).filter(|_| i * i + j * j < 22) {
                     g[f] = Grund::Voll;
                 }
             }
@@ -558,7 +557,7 @@ impl Welt {
             for q in [-quer, 0., quer] {
                 for l in if turm { &[-1.4, 0., 1.4][..] } else { &[0.][..] } {
                     let p = [o[0] - u[1] * q + u[0] * l, o[1] + u[0] * q + u[1] * l];
-                    match Land::feld(p).map(|f| grund[f]) {
+                    match self.land.feld(p).map(|f| grund[f]) {
                         None | Some(Grund::Fremd) => return Err(Nein::Fremd),
                         Some(Grund::Voll) => return Err(Nein::Belegt),
                         Some(Grund::Wild) => wild += 1,
@@ -593,8 +592,8 @@ impl Welt {
         {
             return (q, Rast::Wehr);
         }
-        let Some(f) = Land::feld(p) else { return (p, Rast::Frei) };
-        let wild = |p: Ort| Land::feld(p).is_some_and(|f| self.land.sperrt(p, f));
+        let Some(f) = self.land.feld(p) else { return (p, Rast::Frei) };
+        let wild = |p: Ort| self.land.feld(p).is_some_and(|f| self.land.sperrt(p, f));
         if wild(p) {
             // Not far out into the lake: the wall ends at the bank.
             for r in 1..=8 {

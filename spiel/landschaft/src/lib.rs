@@ -8,6 +8,8 @@ mod beet;
 mod boden;
 mod form;
 pub mod fugen;
+mod gelaende;
+pub mod karte;
 mod korn;
 mod kraut;
 pub mod licht;
@@ -19,11 +21,12 @@ mod pfade;
 pub mod profil;
 pub mod ruhe;
 mod strasse;
+mod strich;
 pub mod vorab;
 mod wald;
 pub use wald::GRENZEN;
 pub mod wind;
-pub use boden::draussen;
+pub use gelaende::draussen;
 pub use licht::Wetter;
 pub use wald::{festtanne, holzdicke};
 
@@ -59,6 +62,8 @@ impl Flaeche {
 }
 
 pub struct Landschaft {
+    /// How far off lies what the camera looks at.
+    pub blickweite: f32,
     licht: licht::Licht,
     windweg: wind::Weg,
     luft: luft::Luft,
@@ -70,6 +75,7 @@ pub struct Landschaft {
     flaechen: Vec<Flaeche>,
     stege: Vec<Flaeche>,
     tennen: Vec<Flaeche>,
+    ladehof: Option<Flaeche>,
     neu: bool,
     belegung: bool,
 }
@@ -95,9 +101,9 @@ impl Landschaft {
         let korn = lade("Korn", || korn::Korn::neu(eltern, &boden));
         let beete = lade("Beete", || beet::Beete::neu(eltern, &boden));
         // Last of all: until then it is sown.
-        let kraut = lade("Kraut", || kraut::Kraut::neu(&mut wiese, &mut boden, saat));
+        let kraut = lade("Kraut", || kraut::Kraut::neu(&mut wiese, &welt.land, &mut boden, saat));
         Self {
-            luft: luft::Luft::neu(eltern, welt, boden.daecher()),
+            luft: luft::Luft::neu(eltern, welt, &boden.daecher()),
             licht,
             windweg: Default::default(),
             boden,
@@ -107,13 +113,19 @@ impl Landschaft {
             beete,
             flaechen: vec![],
             stege: vec![],
+            blickweite: 0.,
             tennen: vec![],
+            ladehof: None,
             neu: false,
             belegung: false,
         }
     }
     /// `zeit`: where this picture stands between the last two steps of the rules.
     pub fn zeige(&mut self, welt: &Welt, zeit: f64, kamera: &Gd<Camera3D>, dt: f32) {
+        if karte::Gegend::von(&welt.land) != self.boden.gegend() {
+            // Another game has been opened, and its land is still being built.
+            return;
+        }
         let p = profil::teil("Land ebnen");
         let ebnen = self.boden.ebnen(&welt.land);
         if let Some(a) = &ebnen {
@@ -123,10 +135,10 @@ impl Landschaft {
         let auge = kamera.get_global_position();
         let boden = welt.land.y([auge.x, auge.z]);
         self.licht.ankere(kamera, boden);
-        self.licht.zeige(welt, zeit, auge.y - boden);
-        self.licht.himmel(kamera);
+        self.licht.zeige(welt, zeit, auge.y - boden, self.blickweite);
+        self.licht.himmel(kamera, self.boden.gegend());
         self.windweg.weiter(self.licht.wetter.wind, dt);
-        self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind);
+        self.luft.zeige(welt, auge, self.licht.niederschlag, self.licht.wetter.wind, self.wald.gefaellt());
         self.boden.licht(&self.licht);
         let stege = welt.bauten.iter().filter(|b| b.art == regeln::Art::Fischer).map(|b| Flaeche { ort: b.ort, mass: b.art.plan().mass, dreh: b.dreh, art: Belag::Hof });
         if !self.stege.iter().copied().eq(stege.clone()) {
@@ -141,6 +153,11 @@ impl Landschaft {
             self.tennen.extend(tennen);
             self.kraut.an_der_tenne(&self.tennen);
         }
+        let ladehof = welt.ladehof().map(|(ort, dreh, mass)| Flaeche { ort, dreh, mass, art: Belag::Hof });
+        if self.ladehof != ladehof {
+            self.ladehof = ladehof;
+            self.kraut.am_ladeplatz(self.ladehof.as_slice());
+        }
         if self.belegung {
             self.boden.flaechen(&self.flaechen, &self.stege);
             self.belegung = false;
@@ -150,6 +167,7 @@ impl Landschaft {
             self.neu = false;
         }
         let p = profil::teil("Land Felder");
+        self.kraut.zeige(&welt.land, &self.boden, auge);
         self.kraut.weiter(&welt.land);
         self.kraut.frost(welt.eis.dick);
         self.kraut.verschneit(self.licht.wetter.schnee);
@@ -160,7 +178,7 @@ impl Landschaft {
         let gerodet = self.wald.zeige(welt, kamera, dt, welt.jahresgang(), &self.licht, ebnen.as_ref());
         drop(p);
         let _p = profil::teil("Land Boden");
-        self.boden.zeige(welt, gerodet, self.licht.wetter.schnee, self.licht.schnitt());
+        self.boden.zeige(welt, auge, &gerodet, self.licht.wetter.schnee, self.licht.schnitt());
     }
     /// Where a boat lies nothing else does.
     pub fn boot(&mut self, ort: [f32; 2], dreh: f32, mass: [f32; 2]) {

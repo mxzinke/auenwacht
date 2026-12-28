@@ -15,7 +15,7 @@ impl Werk {
         let mut z = self.zeile(9);
         let taler = |s: &Self| s.bild(bild("ware", "taler"), 28., "Kostet Taler");
         let wirkt = |s: &Self, z: &mut Gd<HBoxContainer>, wer: u8| {
-            z.add_child(&s.bild(bild("knopf", "tempo2"), 34., "Mit dem Baumeister geht die Arbeit an dieser Baustelle doppelt so schnell."));
+            z.add_child(&s.bild(bild("knopf", "tempo15"), 34., "Mit dem Baumeister geht die Arbeit an dieser Baustelle doppelt so schnell."));
             z.add_child(&s.bild(
                 bild("bau", &format!("zierde{wer}")),
                 38.,
