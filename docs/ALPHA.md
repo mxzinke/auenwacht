@@ -13,9 +13,8 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, vormit
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
 - [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Ab dem fertigen Dorf ist das weitgehend erreicht, im frischen Lager gibt es noch Lücken. *In Arbeit*
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Das Dorf lehrt eine Sache nach der anderen. Zu prüfen ist, ob man immer sieht, was als Nächstes geht. *In Arbeit*
-- [ ] **Straßen im großen Land.** Keine hört im Gras auf, jede Brücke hat eine. *In Arbeit*
-- [ ] **Andere Herren im Bild geprüft.** Raubzüge, Kriege untereinander, Frieden, Bund und Heirat laufen als Regeln und haben ihre Blätter. Offen: einmal alles gesehen, Wahl beim Gründen zwischen Gegnern und friedlich.
-- [ ] **Ein Angriff ohne Bruch.** Vom Abmarsch über das Tor bis zur eigenen Fahne auf der fremden Burg. *In Arbeit*
+- [ ] **Andere Herren im Bild geprüft.** Raubzüge, Kriege, Boten, Frieden, Bund, Heirat und Forderungen nach dem Sieg sind gebaut. Offen: jedes Blatt einmal im Spiel gesehen, Wahl beim Gründen zwischen Gegnern und friedlich.
+- [ ] **Ein Angriff ohne Bruch.** Abmarsch, Sieg und eigene Fahne auf der fremden Burg stehen, es fehlt der Kampf durch das Tor. *In Arbeit*
 - [ ] **Markt und Steuern angesehen.** Alles ist gebaut, das Blatt „Markt und Truhe“ und der Steuerbeutel sind noch im Spiel zu prüfen.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Alle Sätze passen.** Neue Texte sind eingebaut, es fehlen noch die Anmerkungen aus der Tabelle.
@@ -23,7 +22,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, vormit
 
 ## Aussehen
 
-- [ ] **Alle 3D-Elemente einzeln geprüft.** 55 von 70 sind eingefügt, drei folgen heute. Der Rest kommt in einem kurzen Durchgang, nur sichtbare Fehler.
+- [ ] **Alle 3D-Elemente einzeln geprüft.** 58 von 70 sind eingefügt. Der Rest kommt in einem kurzen Durchgang, nur sichtbare Fehler.
 - [ ] **Durchgang durch das Jahr.** Alles passt zu Jahreszeit, Tag und Wetter, auch Waren und Sprüche.
 - [ ] **Durchgang für Lücken.** Aus den rund 400 Notizen der Prüfungen sind die echten Mängel behoben, zum Beispiel Ochsenwagen an Hausecken und Tote mit offenen Augen.
 - [ ] **Ruhiges Bild auf dem Mac bestätigt.** Eingebaut ist es, ob die Schärfe so passt, zeigt der nächste Build.

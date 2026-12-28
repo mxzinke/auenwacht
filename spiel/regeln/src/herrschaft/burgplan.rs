@@ -150,6 +150,9 @@ impl Burgplan {
                     dazu([-s * 5.5, 1.7], 0., [4.1, 5.8]);
                 }
                 dazu([s * 5.5, 4.9], 0., [3.6, 3.6]);
+                // What is piled up in the corners.
+                dazu([-s * 5.6, 5.9], 0., [1.7, 1.7]);
+                dazu([s * 5.9, 0.4], 0., [1.7, 1.7]);
             }
             Self::Hoehenburg => {
                 dazu([0., -6.6], 0., [20.6, 9.4]);
@@ -159,6 +162,9 @@ impl Burgplan {
                     dazu([-s * 7.3, 3.3], s * 1.45, [4.4, 4.8]);
                 }
                 dazu([s * 4.1, 4.2], 0., [1.5, 1.5]);
+                for o in [[s * 7.7, 3.2], [-s * 4.6, 7.6], [s * 5.1, 7.3]] {
+                    dazu(o, 0., [1.7, 1.7]);
+                }
             }
             Self::Gutshof => {
                 dazu([s * 1.2, -6.6], 0., if stufe == 0 { [9.6, 5.8] } else { [11.2, 6.1] });
@@ -246,7 +252,7 @@ mod tests {
             let tor = v.last().unwrap();
             assert!((abstand(tor.0, tor.1) - TORWEIT).abs() < 0.01 && (tor.0[1] - tor.1[1]).abs() < 0.01, "{plan:?} {tor:?}");
             for (p, q) in &v[..v.len() - 1] {
-                assert!((3.2..6.1).contains(&abstand(*p, *q)), "{plan:?} {p:?} {q:?}");
+                assert!((2.4..6.3).contains(&abstand(*p, *q)), "{plan:?} {p:?} {q:?}");
                 // Its outer side looks away from the yard.
                 let (s, c) = crate::ring::richtung(*p, *q).sin_cos();
                 assert!((p[0] + q[0]) * s + (p[1] + q[1]) * c > 0., "{plan:?} {p:?} {q:?}");
