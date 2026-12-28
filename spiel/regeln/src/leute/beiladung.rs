@@ -92,8 +92,11 @@ impl Welt {
         bester
     }
     /// Far to go, and somebody idle stands nearly beside it: then it is his. True if he has it.
+    /// In a Rotte everybody fetches the own spear.
     pub(super) fn gibt_weiter(&mut self, m: &Mensch, p: &mut Plan) -> bool {
-        let (Some(&Tun::Geh(ziel)), true) = (p.front(), m.arbeit.is_none() && m.fuhre == Fuhre::Hand && m.rolle == Rolle::Dorf && m.traegt.is_none()) else { return false };
+        let (Some(&Tun::Geh(ziel)), true) = (p.front(), m.arbeit.is_none() && m.rotte.is_none() && m.fuhre == Fuhre::Hand && m.rolle == Rolle::Dorf && m.traegt.is_none()) else {
+            return false;
+        };
         let traegt = p.iter().find_map(|t| match t {
             Tun::Tu(_, _, w) if *w != Wirkung::Nichts => Some(matches!(w, Wirkung::Nimm(..))),
             _ => None,
@@ -110,6 +113,7 @@ impl Welt {
                 && x.id != 0
                 && x.rolle == Rolle::Dorf
                 && x.arbeit.is_none()
+                && x.rotte.is_none()
                 && x.fuhre == Fuhre::Hand
                 && x.tauglich()
                 && Self::rufbar(x)
@@ -195,6 +199,14 @@ mod tests {
         assert!(p.is_empty());
         assert!(w.leute[k].plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Nimm(Stelle::Ding(d), ..)) if *d == ding)), "{:?}", w.leute[k].plan);
         assert_eq!(w.dinge.last().unwrap().verplant, 1);
+        // A soldier's errand is nobody else's, and he takes none.
+        for (a, b) in [(Some(9), None), (None, Some(9))] {
+            let mut q = Plan::from([Tun::Geh(ort), Tun::Tu(Haltung::Heben, 1., Wirkung::Nimm(Stelle::Ding(ding), Waffen, 1))]);
+            let alt = std::mem::replace(&mut w.leute[k].plan, [Tun::Tu(Haltung::Stehen, 20., Wirkung::Nichts)].into());
+            w.leute[k].rotte = b;
+            assert!(!w.gibt_weiter(&Mensch { rotte: a, ..m.clone() }, &mut q));
+            (w.leute[k].plan, w.leute[k].rotte) = (alt, None);
+        }
         // Whoever is busy is left in peace.
         let mut p = Plan::new();
         w.hole(&mut p, Stelle::Ding(ding), ort, Brennholz, 1);

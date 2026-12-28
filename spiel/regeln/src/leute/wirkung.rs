@@ -525,7 +525,7 @@ impl Welt {
             Wirkung::Schuerfen(a) => self.schuerfen(a),
             Wirkung::Marke(g, k) => self.marke_steht(g, k),
             Wirkung::Ruesten => {
-                if matches!(m.traegt, Some((Waffen, 1))) && m.rotte.is_some() {
+                if matches!(m.traegt, Some((Waffen, 1))) && m.rotte.is_some() && !m.waffe {
                     (m.traegt, m.waffe) = (None, true);
                 }
             }
