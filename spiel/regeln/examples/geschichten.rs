@@ -32,7 +32,7 @@ fn lauf(mut w: Welt, stunden: f64, stumm: bool) -> String {
     let mut wie_oft = std::collections::BTreeMap::new();
     while w.zeit < start + stunden * 3600. {
         w.schritt();
-        if (w.zeit * 10.) as u64 % 100 == 0 && !stumm {
+        if w.takt % 100 == 0 && !stumm {
             spieler::regiere(&mut w, &mut s);
         }
         for m in w.meldungen.iter().skip(w.meldungen.len() - (w.gemeldet - gelesen).min(w.meldungen.len() as u64) as usize) {

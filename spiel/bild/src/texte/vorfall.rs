@@ -140,7 +140,7 @@ pub fn herrenwunsch(welt: &Welt, a: &regeln::herren::Auftrag) -> String {
     let g = a.grund as usize % 3;
     // As it was on the day he sent for it.
     let jetzt = |x: [&'static str; 3], g: usize| {
-        let x = regeln::natur::passende(&x, a.seit as f64 * regeln::TAG as f64);
+        let x = regeln::natur::passende(&x, welt.himmel(), a.seit as f64 * regeln::TAG as f64);
         x[g % x.len()]
     };
     let tage = a.bis.saturating_sub(a.seit);

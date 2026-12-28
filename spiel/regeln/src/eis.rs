@@ -173,7 +173,7 @@ impl Welt {
             if self.bahn.is_none() && takt.is_multiple_of(120) {
                 self.bahn = self.bahn_suchen();
             }
-            let schnee = wetter::front((self.uhr() / TAG as f64 * 24.) as f32);
+            let schnee = self.himmel().front(self.uhr() / TAG as f64 * 24.);
             if let Some(b) = &mut self.bahn {
                 b.glatt = (b.glatt - 0.0004 - 0.004 * schnee).max(0.);
             }

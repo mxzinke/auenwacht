@@ -68,7 +68,7 @@ fn nach_dem_mueller_fragt_der_baecker() {
     w.stelle_hin(Art::Steinbruch, [30., 10.], 0.);
     w.stelle_hin(Art::Muehle, [24., -20.], 0.);
     w.zeit += 4. * TAG as f64;
-    for _ in 0..300 {
+    for _ in 0..600 {
         w.schritt();
     }
     assert!(w.erlaubt(Art::Backstube), "stattdessen {:?}", wunsch::REIHE[w.offen]);

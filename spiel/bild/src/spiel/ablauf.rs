@@ -5,7 +5,7 @@ use crate::*;
 const TITELTAG: std::ops::Range<f32> = 8.5..17.6;
 /// The time of day this picture shows, between the last step of the rules and the one before, as the people walk.
 fn zwischen(welt: &Welt, rest: f32) -> f64 {
-    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64)
+    welt.steht.unwrap_or(welt.zeit + ((rest.clamp(-1., 1.) - 1.) * SCHRITT) as f64 * welt.uhrgang())
 }
 
 impl Spiel {
@@ -140,7 +140,8 @@ impl Spiel {
         while (self.rest >= 1. || voraus) && self.vermesser.is_none() {
             self.rest -= 1.;
             n += 1;
-            if n <= 4 {
+            // At four times the speed a slow picture owes four steps and what was left over.
+            if n <= 5 {
                 if !std::mem::take(&mut voraus) {
                     self.welt.weiter();
                 }
@@ -242,7 +243,7 @@ impl Spiel {
             self.schlaege(t, n, tempo, dt);
         });
         heil::teil("Gewitter", || {
-            if t.gewitter.zeige(t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
+            if t.gewitter.zeige(self.welt.himmel(), t.natur.wetterzeit(&self.welt), &mut t.kamera, tempo, dt) {
                 let b = t.kamera.ist;
                 t.leute.schlaege.push(leute::Schlag { was: "hund", ort: Vector3::new(b.x + 9., self.welt.land.y([b.x + 9., b.z]) + 0.5, b.z - 6.), blick: 0. });
             }

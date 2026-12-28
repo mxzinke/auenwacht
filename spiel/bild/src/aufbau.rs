@@ -251,6 +251,7 @@ pub struct Aufbauten {
     zierde_takt: f32,
     /// When the world was last looked at.
     uhr: f64,
+    takte: u64,
     /// How far the pictures are ahead of it.
     voraus: f32,
     /// Fire, logs and wood of the first camp, and how strong it burns, see lagerplatz.rs.
@@ -577,6 +578,7 @@ impl Aufbauten {
             zierde: vec![],
             zierde_takt: 0.,
             uhr: f64::MAX,
+            takte: u64::MAX,
             voraus: 0.,
             lager: vec![],
             lagerglut: 0.,
@@ -823,10 +825,13 @@ impl Aufbauten {
     }
     pub fn zeige(&mut self, welt: &Welt, haeuser: &Haeuser, bande: Option<(Ort, u16)>, abend: f32, wetter: &landschaft::Wetter, tempo: f32, dt: f32) {
         // As much as there is time in the valley, also when the picture leaps an hour.
-        self.voraus += dt * tempo - (welt.zeit - self.uhr).clamp(0., 60.) as f32;
+        // By the steps, for the calendar has its own pace; by the calendar only where somebody has put it forward.
+        let schritte = welt.takt.saturating_sub(self.takte).min(600) as f32 * regeln::SCHRITT;
+        let sprung = (welt.zeit - self.uhr) as f32;
+        self.voraus += dt * tempo - if sprung > schritte * 5. + 1. { sprung.min(60.) } else { schritte };
         let spanne = dt * tempo + (-self.voraus - 0.3).max(0.);
         self.voraus = self.voraus.clamp(-0.3, 0.3);
-        self.uhr = welt.zeit;
+        (self.uhr, self.takte) = (welt.zeit, welt.takt);
         self.takt -= dt;
         self.zeit += dt;
         if self.takt <= 0. {

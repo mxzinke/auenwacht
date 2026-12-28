@@ -22,10 +22,10 @@ fn main() {
         if let Some(start) = start {
             zeiten.push(start.elapsed().as_secs_f32() * 1000.);
         }
-        if (w.zeit * 10.).round() as u64 % 200 == 0 {
+        if w.takt % 200 == 0 {
             spieler::regiere(&mut w, &mut suche);
         }
-        if (w.zeit * 10.).round() as u64 % 50 == 0 && w.arbeitszeit() {
+        if w.takt % 50 == 0 && w.arbeitszeit() {
             for m in w.dorf().filter(|m| m.tauglich()) {
                 alle += 1.;
                 mus += matches!(m.haltung, Haltung::Stehen | Haltung::Reden | Haltung::Sitzen) as u8 as f32;
