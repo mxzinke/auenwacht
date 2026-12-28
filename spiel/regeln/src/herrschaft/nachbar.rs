@@ -52,13 +52,16 @@ impl Welt {
     }
     /// What he can pay for a favour: real lords have a real chest.
     pub(crate) fn herr_kann_zahlen(&self, h: Herr, taler: i32) -> bool {
-        self.herrschaft(h as u8).is_none_or(|x| x.buch.taler >= taler as f32 && !self.feindlich(h as u8) && !x.besiegt)
+        self.herrschaft(h as u8).is_none_or(|x| !self.bindung_an_uns(h as u8).gesperrt && x.buch.taler >= taler as f32 && !self.feindlich(h as u8) && !x.besiegt)
     }
     /// It comes out of his chest, and what we have brought lies in his store.
     pub(crate) fn herr_zahlt(&mut self, h: Herr, taler: i32, ware: Option<(Ware, u16)>) {
         if let Some(x) = self.herrschaften.liste.get_mut(h as usize) {
             x.buch.taler = (x.buch.taler - taler as f32).max(0.);
             x.buch.einlagern(&Vorrat::von(ware.as_slice()));
+            if let Some((w, n)) = ware {
+                self.geliefert(h as u8, w, n);
+            }
         }
     }
 }

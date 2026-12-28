@@ -77,7 +77,7 @@ impl Welt {
         self.herrschaften.vertraege.push(Vertrag { a, b, was, bis });
         self.zinspflicht();
     }
-    fn zinspflicht(&mut self) {
+    pub(super) fn zinspflicht(&mut self) {
         let h = &mut self.herrschaften;
         h.zahlt_an = h.vertraege.iter().find_map(|v| match (v.was, v.a, v.b) {
             (Vertragsart::Tribut(_), Seite::Wir, Seite::Herr(n)) => Some(n),
@@ -162,6 +162,16 @@ impl Welt {
             }
         }
     }
+    /// Also used for letters which were already on their way when an older game was saved.
+    pub fn angebot_gesperrt(&self, nr: u8, was: Angebot) -> Option<&'static str> {
+        match was {
+            Angebot::Handel(..) if self.bindung_an_uns(nr).gesperrt => Some("Du hast den Handel mit diesem Haus gesperrt."),
+            Angebot::Heirat(_) if self.herrschaften.ehen.contains(&nr) => Some("Eure Häuser sind schon verwandt."),
+            Angebot::Heirat(_) if self.hochzeiten_frei() == 0 => Some("Du hast keine Hochzeit mehr frei."),
+            Angebot::Heirat(_) | Angebot::Handel(..) if self.herrschaft(nr).is_none_or(|h| h.vogtei.is_some()) => Some("Dieses Haus ist nicht mehr frei."),
+            _ => None,
+        }
+    }
     /// What comes of it as soon as somebody has said yes or no.
     pub(super) fn gilt(&mut self, von: Seite, an: Seite, was: Angebot, ja: bool) {
         let merkt = |w: &mut Welt, wer: Seite, ueber: Seite, t: Tat, mass: f32| {
@@ -186,7 +196,12 @@ impl Welt {
                 merkt(self, an, von, Tat::Geschenk, (t as f32 / 25.).min(2.));
             }
             Angebot::Handel(w, n, t) => {
-                zahlt(self, an, von, t);
+                if von == Seite::Wir {
+                    self.kasse_von(an, -t);
+                    self.bucht(Posten::Herren, t);
+                } else {
+                    zahlt(self, an, von, t);
+                }
                 for (s, k) in [(von, -1.), (an, 1.)] {
                     if let Seite::Herr(h) = s {
                         let h = &mut self.herrschaften.liste[h as usize];
@@ -196,6 +211,9 @@ impl Welt {
                             h.buch.waren = (h.buch.waren - n as f32).max(0.);
                         }
                     }
+                }
+                if let (Seite::Wir, Seite::Herr(nr)) = (von, an) {
+                    self.geliefert(nr, w, n);
                 }
                 merkt(self, an, von, Tat::Handel, 1.);
                 merkt(self, von, an, Tat::Handel, 1.);
@@ -212,7 +230,12 @@ impl Welt {
             Angebot::Tribut(t) => {
                 self.schreiben(an, von, Vertragsart::Tribut(t), JAHR);
                 merkt(self, an, von, Tat::Drohung, 1.5);
-                zahlt(self, an, von, t);
+                if von == Seite::Wir {
+                    self.kasse_von(an, -t);
+                    self.bucht(Posten::Herren, t);
+                } else {
+                    zahlt(self, an, von, t);
+                }
             }
             Angebot::Heirat(t) => self.heiraten(von, an, t),
             Angebot::Abgabe(_, _, t) => self.kasse_von(an, t),
@@ -229,7 +252,7 @@ impl Welt {
         }
     }
     /// A child of theirs moves in with the other house. From then on both are family, and if nobody else is left they inherit.
-    fn heiraten(&mut self, von: Seite, an: Seite, mitgift: i32) {
+    pub(super) fn heiraten(&mut self, von: Seite, an: Seite, mitgift: i32) {
         // Whose child it is: that of the lord who offers it, or of the one we have asked.
         let (kind, wohin) = if let Seite::Herr(n) = von {
             (n, an)
@@ -238,11 +261,18 @@ impl Welt {
         } else {
             return;
         };
-        let Some(k) = self.herrschaft(kind).and_then(|h| h.heiratsfaehig()) else { return };
-        self.herrschaften.liste[kind as usize].haus.kinder[k].vergeben = Some(wohin);
+        if wohin == Seite::Wir && self.angebot_gesperrt(kind, Angebot::Heirat(mitgift)).is_some() {
+            return;
+        }
+        if let Some(k) = self.herrschaft(kind).and_then(|h| h.heiratsfaehig()) {
+            self.herrschaften.liste[kind as usize].haus.kinder[k].vergeben = Some(wohin);
+        } else if wohin != Seite::Wir {
+            return;
+        }
         self.kasse_von(von, -mitgift);
         self.kasse_von(an, mitgift);
-        if wohin == Seite::Wir && !self.herrschaften.ehen.contains(&kind) {
+        if wohin == Seite::Wir {
+            self.feste_feiern(crate::fest::Anlass::Hochzeit);
             self.herrschaften.ehen.push(kind);
         }
         self.tat_merken(kind, wohin, Tat::Heirat, 1.);

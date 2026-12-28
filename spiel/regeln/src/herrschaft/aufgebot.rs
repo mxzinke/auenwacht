@@ -211,6 +211,11 @@ impl Welt {
             return Err(Nein::Leute);
         }
         let (gezwungen, nothelfer) = self.anwerben(&ids, zwang, bis)?;
+        self.rotte_bilden(art, ids, gezwungen, nothelfer);
+        Ok(())
+    }
+    pub(super) fn rotte_bilden(&mut self, art: Truppenart, ids: Vec<u32>, gezwungen: Vec<u32>, nothelfer: Vec<u32>) {
+        let zahl = ids.len();
         let platz = self.sammelplatz();
         let id = self.herrschaften.nummer();
         self.herrschaften.rotten.push(Rotte {
@@ -231,7 +236,6 @@ impl Welt {
             ..Default::default()
         });
         self.einreihen(id, &ids);
-        Ok(())
     }
     /// Before the castle, beside those who stand there already.
     fn sammelplatz(&self) -> Ort {

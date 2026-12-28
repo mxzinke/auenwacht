@@ -153,7 +153,7 @@ Jeder Weg funktioniert allein, bringt Land und lässt sich mit den anderen misch
 
 **Turnier:** Ein Fest, zu dem auch die Nachbarn kommen. Es kostet viel, bringt Ansehen, und hinterher redet man über Sieger und Verlierer.
 
-*Heute im Spiel:* Handel, Landkauf, Kampf, Tribut und Eroberung gibt es, dazu Heiraten mit Kindern der Nachbarn. Im eigenen Dorf und bei den Nachbarn tragen Mädchen auf dem Bild und in der Welt zwei Zöpfe. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz.
+*Heute im Spiel:* Auf dem Nachbarblatt wählst du bei der Hochzeit 30 Taler, vier Spießleute oder ein Gebiet. Dafür brauchst du 1, 2 oder 4 Ansehen. Du hast zwei Hochzeiten und je Burgstufe eine weitere. Vier Jahre lang bitten Verwandte bei Angriffen um Hilfe. Wer ausbleibt, verliert Ansehen. Freie Weiler schließen sich nach vier bis sieben guten Tagen an. Dafür brauchst du mindestens 70 Beliebtheit, je nach Weiler mindestens 60 Taler und ein Fest in den letzten sieben Tagen. An schlechten Tagen sinkt der Balken. Verkaufst oder schenkst du einem Nachbarn an fünf Tagen je vier Stück seiner Mangelware, kannst du ihm den Anschluss anbieten. Er zahlt Abgaben und braucht keine Besatzung. Ab dem dritten Tag ohne Lieferung sinkt die Abhängigkeit. Eine Handelssperre kostet dich Ansehen und ihn Taler für Ersatz. Landkauf, Kampf, Tribut und Eroberung gibt es. Kirche und Pilger gibt es, aber ohne Land. List fehlt ganz. Mädchen tragen auf dem Bild und in der Welt zwei Zöpfe.
 
 ### Truppen führen
 

@@ -207,7 +207,7 @@ impl Welt {
             self.tat_merken(ziel, Seite::Wir, Tat::Hilfe, 1.);
             self.tat_merken(nr, Seite::Wir, Tat::Drohung, 1.);
         } else if self.herrschaften.verbuendet(Seite::Wir, Seite::Herr(ziel)) {
-            self.tat_merken(ziel, Seite::Wir, Tat::Wortbruch, 0.4);
+            self.tat_merken(ziel, Seite::Wir, Tat::Wortbruch, if self.herrschaften.ehen.contains(&ziel) { 1.5 } else { 0.4 });
         }
     }
 }

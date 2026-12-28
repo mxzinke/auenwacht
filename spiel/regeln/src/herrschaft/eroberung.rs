@@ -168,11 +168,23 @@ impl Welt {
         }
     }
     fn einnehmen(&mut self, nr: u8, anspruch: bool) {
+        self.vogtei_gruenden(nr);
+        self.tat_merken(nr, Seite::Wir, Tat::Eroberung, 1.5);
+        self.uebel_nehmen(nr, anspruch, 1.5);
+    }
+    pub(super) fn vogtei_gruenden(&mut self, nr: u8) {
         let tag = self.tag();
         let gebiete = self.herrschaften.liste[nr as usize].gebiete.clone();
-        gebiete.iter().for_each(|&g| self.gebiet_geht(g, Seite::Wir));
+        for &g in &gebiete {
+            if self.bindung_an_uns(nr).freiwillig {
+                self.friedlicher_erwerb(g);
+            } else {
+                self.gebiet_geht(g, Seite::Wir);
+            }
+        }
         let er = Seite::Herr(nr);
         self.herrschaften.vertraege.retain(|v| v.a != er && v.b != er);
+        self.zinspflicht();
         self.herrschaften.zuege.retain(|z| z.von != er);
         // Spears and bows are taken from them. Not all of them are found.
         self.leute.iter_mut().filter(|m| m.rolle == crate::leute::Rolle::Nachbar(nr) && m.waffe).for_each(|m| {
@@ -182,14 +194,19 @@ impl Welt {
         let h = &mut self.herrschaften.liste[nr as usize];
         h.vogtei = Some(Vogtei { seit: tag, gaerung: 0., gebiete, vergraben: h.buch.waffen, naechster_karren: tag + KARREN });
         (h.buch.waffen, h.buch.fort) = (0, 0);
-        self.tat_merken(nr, Seite::Wir, Tat::Eroberung, 1.5);
-        self.uebel_nehmen(nr, anspruch, 1.5);
         let (name, ort) = (self.herrschaften.liste[nr as usize].name.clone(), self.herrschaften.liste[nr as usize].platz.mitte());
-        self.melde(Was::Herrschaft(nr, name, Kunde::Eingenommen), ort);
+        if self.bindung_an_uns(nr).freiwillig {
+            self.melde(Was::Weiler(name, true), ort);
+        } else {
+            self.melde(Was::Herrschaft(nr, name, Kunde::Eingenommen), ort);
+        }
     }
     /// How many of ours keep watch over there, and how many it takes.
     pub fn besatzung(&self, nr: u8) -> (u16, u16) {
         let Some(h) = self.herrschaft(nr) else { return (0, 0) };
+        if self.bindung_an_uns(nr).freiwillig {
+            return (0, 0);
+        }
         let da: usize = self
             .unsere_rotten()
             .filter(|r| r.im_dienst() && r.art != Truppenart::Landsturm && h.platz.fern(self.rottenmitte(r)) < POSTEN)
