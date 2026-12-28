@@ -201,11 +201,11 @@ impl Welt {
     }
     /// Whether somebody has asked for it by now. The steward and the people at the gate talk about nothing else, also to one who may build ahead.
     pub fn eingefuehrt(&self, art: Art) -> bool {
-        if matches!(art, Pranger | Garten | Festplatz) {
-            return true;
-        }
         if self.baustufe().is_some() {
             return art != Burg && !art.burgteil() && self.bau_frei(art) && (!art.vorhaben() || !self.bauten.iter().any(|b| b.art == art));
+        }
+        if matches!(art, Pranger | Garten | Festplatz) {
+            return true;
         }
         if art.vorhaben() {
             return self.vorhaben().contains(&crate::vorhaben::Vorhaben::Bau(art));

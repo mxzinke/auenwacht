@@ -38,7 +38,7 @@ impl Welt {
         }
         &mut v[nr as usize]
     }
-    pub(super) fn geliefert(&mut self, nr: u8, w: Ware, n: u16) {
+    pub(super) fn handelsgut_geliefert(&mut self, nr: u8, w: Ware, n: u16) {
         let Some(h) = self.herrschaft(nr) else { return };
         let b = self.bindung_an_uns(nr);
         if h.vogtei.is_some() || w == h.wesen.ueberfluss || n < LAST || b.gesperrt || b.zuletzt == Some(self.tag()) {

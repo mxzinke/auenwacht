@@ -60,7 +60,7 @@ impl Welt {
             x.buch.taler = (x.buch.taler - taler as f32).max(0.);
             x.buch.einlagern(&Vorrat::von(ware.as_slice()));
             if let Some((w, n)) = ware {
-                self.geliefert(h as u8, w, n);
+                self.handelsgut_geliefert(h as u8, w, n);
             }
         }
     }

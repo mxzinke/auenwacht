@@ -213,7 +213,7 @@ impl Welt {
                     }
                 }
                 if let (Seite::Wir, Seite::Herr(nr)) = (von, an) {
-                    self.geliefert(nr, w, n);
+                    self.handelsgut_geliefert(nr, w, n);
                 }
                 merkt(self, an, von, Tat::Handel, 1.);
                 merkt(self, von, an, Tat::Handel, 1.);
