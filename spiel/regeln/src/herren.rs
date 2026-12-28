@@ -81,7 +81,7 @@ impl Welt {
     pub(crate) fn beschuetzt(&self) -> u16 {
         self.herren.gunst.iter().filter(|g| **g >= SCHUETZT).count() as u16
     }
-    fn gunst(&mut self, h: Herr, wie: i32) {
+    pub(crate) fn gunst(&mut self, h: Herr, wie: i32) {
         let (i, tag) = (h as usize, self.tag());
         let alt = self.herren.gunst[i];
         self.herren.gunst[i] = (alt + wie).clamp(-3, 5);

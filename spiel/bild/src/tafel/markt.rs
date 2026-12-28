@@ -348,6 +348,7 @@ impl Werk {
                 P::Zehnt => ("bau", "wohnhaus", "Steuer von den Häusern"),
                 P::Markt => ("knopf", "markt", "Dein Anteil am Handel und Standgeld"),
                 P::Hilfe => ("ware", "brot", "Essen und Holz für das Dorf"),
+                P::Abgaben => ("rang", "burg", "Abgaben anderer Dörfer"),
                 P::Verkauf => ("knopf", "markt", "Zeche aus dem Gästehaus"),
                 P::Herren => ("rang", "burg", "Lohn der Nachbarn"),
                 P::Dank => ("grund", "dank", "Dank und Funde"),

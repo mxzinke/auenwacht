@@ -93,6 +93,7 @@ pub struct Steuer {
     buch: Option<[i64; 2]>,
     /// This family cannot pay and will stand before the castle, and when the last one did.
     pub fall: Option<u32>,
+    pub fall_seit: f64,
     pub letzter_fall: u32,
     /// For probes: nobody buys, sells or puts by anything of his own accord.
     pub von_hand: bool,
@@ -116,6 +117,7 @@ impl Default for Steuer {
             tag: 0,
             buch: None,
             fall: None,
+            fall_seit: 0.,
             letzter_fall: 0,
             von_hand: false,
         }
@@ -499,7 +501,7 @@ impl Welt {
         }
         if h.saeumig >= GEDULD && self.steuer.fall.is_none() {
             if tag >= self.steuer.letzter_fall + FALLRUHE {
-                self.steuer.fall = Some(haushalt);
+                (self.steuer.fall, self.steuer.fall_seit) = (Some(haushalt), self.zeit);
             } else {
                 // Said quietly at the door: half of it is let go.
                 h.schuldet /= 2;
@@ -545,8 +547,7 @@ impl Welt {
         self.haushalt(haushalt).map_or(0, |h| h.schuldet.min(h.beutel) / PFENNIG)
     }
     /// Let go, given time, or taken from them.
-    pub(crate) fn schuldspruch(&mut self, mensch: u32, k: u8) {
-        let Some(haushalt) = self.wer(mensch).map(|m| m.haushalt) else { return };
+    pub(crate) fn schuldspruch(&mut self, haushalt: u32, k: u8) {
         self.regie.leumund.zieh([Ruf::Mild, Ruf::Gerecht, Ruf::Streng][k.min(2) as usize]);
         let tag = self.tag() + 1;
         (self.steuer.fall, self.steuer.letzter_fall) = (None, tag);

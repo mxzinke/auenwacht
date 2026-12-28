@@ -26,6 +26,8 @@ pub enum Preisgrund {
     Weg,
     /// Three valleys have enough of it for now.
     Satt,
+    /// Two of the neighbours are at war.
+    Krieg,
 }
 impl Gast {
     pub fn name(self) -> &'static str {
@@ -77,6 +79,9 @@ pub struct Haendler {
     /// The village has seen him come.
     #[serde(default = "ja")]
     pub gesehen: bool,
+    /// He has thought about what he would rather not take home again.
+    #[serde(default)]
+    pub gefragt: bool,
 }
 fn ja() -> bool {
     true
@@ -235,17 +240,18 @@ impl Welt {
     }
     /// One load of it, ordered today.
     pub fn bestellpreis(&self, w: Ware) -> i32 {
-        w.wert() + 1 + self.saison(w)
+        w.wert() + 1 + self.saison(w) + self.teuerung(w)
     }
     /// What moves a price today, the strongest first.
     pub fn preisgruende(&self, h: &Haendler, w: Ware, kauf: bool) -> Vec<(Preisgrund, i32)> {
         let satt = if kauf { 0 } else { -self.uebersaettigt(w) };
+        let krieg = self.teuerung(w);
         // The pedlar at the gate has one price all year.
         if h.gast == Kraemer {
-            return if satt < 0 { vec![(Preisgrund::Satt, satt)] } else { vec![] };
+            return [(Preisgrund::Satt, satt), (Preisgrund::Krieg, krieg)].into_iter().filter(|x| x.1 != 0).collect();
         }
         let n = h.gehandelt[w as usize];
-        let mut v = vec![(Preisgrund::Jahreszeit, self.saison(w))];
+        let mut v = vec![(Preisgrund::Jahreszeit, self.saison(w)), (Preisgrund::Krieg, krieg)];
         if kauf {
             v.push((Preisgrund::Handel, -n.min(0) / self.stufe(h.gast, w)));
             // From far away: snow on the long road makes it dear, a firm main street for the ox makes it cheaper.
@@ -272,7 +278,7 @@ impl Welt {
     }
     /// What a load will probably bring on the next market day, as full as they are then.
     pub fn marktpreis(&self, w: Ware) -> i32 {
-        (w.wert() + self.saison(w) - self.druck(w)[1] as i32).max(0)
+        (w.wert() + self.saison(w) + self.teuerung(w) - self.druck(w)[1] as i32).max(0)
     }
     /// Loads of one good until nobody around us wants to pay the full price for it.
     pub fn satt_ab(&self) -> f32 {
@@ -335,7 +341,7 @@ impl Welt {
         n
     }
     /// Dice that fall the same way whenever one asks about these days in this valley.
-    fn tageslos(&self, spanne: u32, k: u32) -> usize {
+    pub(crate) fn tageslos(&self, spanne: u32, k: u32) -> usize {
         let mut z = crate::Zufall(self.saat ^ (spanne as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ (k as u64 + 1) << 40);
         (0..3).for_each(|_| _ = z.zahl());
         z.unter(1 << 16)
@@ -737,6 +743,7 @@ impl Welt {
             umsatz: 0,
             auftrag,
             gesehen: false,
+            gefragt: false,
         });
         let wer = if gast == Tuchhaendlerin { Wer::Frau } else { Wer::Mann };
         let m = self.mensch(gast.name(), wer, 0, Rolle::Haendler(id), ort, 200 + gast as u8);
@@ -960,6 +967,12 @@ impl Welt {
         self.haendler[i].gehandelt[w as usize] -= menge as i32;
         self.uebergib(i, w, menge, preis);
         Ok(())
+    }
+    /// A whole lot has been paid for.
+    pub(crate) fn posten_abladen(&mut self, id: u32, w: Ware, menge: u16, preis: i32) {
+        if let Some(i) = self.haendler.iter().position(|h| h.id == id) {
+            self.uebergib(i, w, menge, preis);
+        }
     }
     fn uebergib(&mut self, i: usize, w: Ware, menge: u16, preis: i32) {
         let h = &mut self.haendler[i];

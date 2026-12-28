@@ -130,9 +130,14 @@ fn die_laune_folgt_ueber_tage() {
     assert!(laune.windows(2).all(|p| p[1] <= p[0]) && laune[10] == 0.);
 }
 /// What the slider promises: nothing for nothing, more for more, and above a third less again.
+/// Nobody is at war here: then the dealers pay more than anybody could have foreseen.
 #[test]
 fn die_vorschau_hat_einen_gipfel() {
-    let mut w = dorf(1, 8, 12.);
+    let (mut w, mut s) = (Welt::neu(1), spieler::Suche::default());
+    while w.tag() < 8 || w.stunde() < 12. {
+        schritt(&mut w, &mut s);
+        w.handel.teuerung = None;
+    }
     let taler: Vec<f32> = (0..=HOECHSTSATZ).map(|s| w.steuer_vorschau(s).taler).collect();
     let gipfel = (0..taler.len()).max_by(|a, b| taler[*a].total_cmp(&taler[*b])).unwrap();
     assert_eq!(taler[0], 0.);
@@ -141,9 +146,13 @@ fn die_vorschau_hat_einen_gipfel() {
     let da = |w: &Welt| w.taler * PFENNIG + w.steuer.krume + w.steuer.stand + w.steuer.sammler.iter().map(|s| s.geld).sum::<i32>();
     let (vorher, erwartet) = (da(&w), taler[10] * 4.);
     w.ohne_vorfaelle = true;
-    bis(&mut w, 4., |_| false);
+    let ende = w.zeit + (4. * TAG) as f64;
+    while w.zeit < ende {
+        w.schritt();
+        w.handel.teuerung = None;
+    }
     let kam = (da(&w) - vorher) as f32 / 100. - (w.woche()[Posten::Hilfe as usize] + w.woche()[Posten::Einkauf as usize]) as f32;
-    assert!(kam > 0.4 * erwartet && kam < 2.2 * erwartet, "{kam:.1} statt {erwartet:.1}");
+    assert!(kam > 0.4 * erwartet && kam < 2.2 * erwartet, "{kam:.1} statt {erwartet:.1}: {:?}", w.woche());
     w.befehl(Befehl::Steuersatz(255)).unwrap();
     assert_eq!(w.steuer.satz, HOECHSTSATZ);
 }

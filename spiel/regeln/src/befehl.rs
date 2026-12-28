@@ -52,6 +52,8 @@ pub enum Befehl {
     Steuersatz(u8),
     Ruecklage(i32),
     Sperre(Ware, bool),
+    /// Which way to go on one of `Welt::anlaesse`.
+    Anlass(u32, u8),
     /// May this go to a dealer below its value?
     Billig(Ware, bool),
     /// Players, guests and dancing for thalers.
@@ -278,6 +280,11 @@ impl Welt {
                 self.steuer.gesperrt[w as usize] = ja;
                 if ja {
                     self.kerben[w as usize] = None;
+                }
+            }
+            Befehl::Anlass(id, k) => {
+                if !self.anlass_antwort(id, k) {
+                    return Err(Nein::Gesperrt);
                 }
             }
             Befehl::Kerbe(w, n) => {

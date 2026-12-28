@@ -27,11 +27,13 @@ pub enum Posten {
     Markt,
     /// Bread and wood the village could not pay for itself.
     Hilfe,
+    /// What others owe us every day, as whoever has been conquered does.
+    Abgaben,
 }
-pub const POSTEN: usize = 10;
+pub const POSTEN: usize = 11;
 impl Posten {
     pub const ALLE: [Posten; POSTEN] =
-        [Posten::Zehnt, Posten::Markt, Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg, Posten::Hilfe];
+        [Posten::Zehnt, Posten::Markt, Posten::Verkauf, Posten::Herren, Posten::Dank, Posten::Einkauf, Posten::Bauen, Posten::Sold, Posten::Burg, Posten::Hilfe, Posten::Abgaben];
 }
 /// Thalers a guard gets on each pay day, for the four days since the last. In the first year guards and masons do it for half, among friends.
 pub const SOLD: i32 = 14;

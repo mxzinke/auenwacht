@@ -65,6 +65,12 @@ impl Welt {
             Wolle => 0,
             _ => return None,
         };
+        // Somebody at war pays well for it: all we can do without goes, or nothing at all, as the player has said.
+        let n = match self.teuer_wie(w) {
+            0 => n / 2,
+            1 => n,
+            _ => return None,
+        };
         // What a lord has been promised is as good as gone.
         let versprochen =
             self.herren.auftrag.as_ref().map_or(0, |a| if let Ziel::Waren(x, _) = a.ziel { if x == w { a.menge().saturating_sub(a.gebracht) } else { 0 } } else { 0 });

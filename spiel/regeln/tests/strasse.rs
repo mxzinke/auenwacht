@@ -142,6 +142,7 @@ fn die_hauptstrasse_verbindet() {
         geschlafen: false,
         ausgeruht: false,
         umsatz: 0,
+        gefragt: false,
         auftrag: [0; WAREN],
         gesehen: true,
     };

@@ -62,6 +62,7 @@ pub fn preisgrund(g: regeln::markt::Preisgrund, n: i32) -> &'static str {
         (Handel, true) => "Der Händler hat kaum noch Vorrat. Der Preis steigt.",
         (Handel, false) => "Der Wagen ist schon gut gefüllt. Der Preis sinkt.",
         (Satt, _) => "Die Händler haben genug davon. Biete eine andere Ware an.",
+        (Krieg, _) => "Zwei Nachbarn führen Krieg. Deshalb zahlt man jetzt mehr dafür.",
         (Gesucht, _) => "Diese Ware ist gerade besonders gefragt.",
         (Weg, true) => "Im Winter kostet der Transport mehr.",
         (Weg, false) => "Die feste Straße macht den Transport günstiger.",

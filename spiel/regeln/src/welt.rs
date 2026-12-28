@@ -423,6 +423,8 @@ pub struct Welt {
     pub kasse: crate::kasse::Kasse,
     #[serde(default)]
     pub steuer: crate::steuer::Steuer,
+    #[serde(default)]
+    pub handel: crate::anlass::Handel,
     /// What the next dealer who has it shall leave here.
     #[serde(default)]
     #[serde(deserialize_with = "crate::reihe")]
