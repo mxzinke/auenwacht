@@ -297,7 +297,12 @@ impl Tafel {
                 }
                 Hand::Rotte(was, gegen, ernst) => {
                     use zimmerei::heraldik::Rottenzeichen as Z;
+                    let plaetze;
                     let (zeichen, wort) = match was {
+                        Vorhaben::Wehr(oben, unten) => {
+                            plaetze = format!("{oben} oben, {unten} dahinter");
+                            (wappen::zeichen(Z::Stellung, 34.), plaetze.as_str())
+                        }
                         Vorhaben::Halten => (wappen::zeichen(Z::Haelt, 34.), "Hier aufstellen"),
                         Vorhaben::Angreifen => (wappen::zeichen(Z::Kaempft, 34.), "Angreifen"),
                         Vorhaben::Belagern => (wappen::zeichen(Z::Stellung, 34.), "Belagern"),

@@ -3,7 +3,7 @@ use crate::zeichen::ton::*;
 use crate::*;
 use regeln::bauen::Nein;
 use regeln::herrschaft::Seite;
-use regeln::herrschaft::rotte::{Auftrag, GROESSTE, KLEINSTE, Klick, Rotte, Rottenbefehl, Truppenart};
+use regeln::herrschaft::rotte::{Auftrag, GROESSTE, KLEINSTE, Klick, Rotte, Rottenbefehl, Truppenart, Wehrposten};
 use tafel::{Raubentwurf, Raubwunsch, Rottenhand, Rottenwunsch, Vorhaben};
 use zimmerei::heraldik::Rottenzeichen;
 
@@ -30,6 +30,7 @@ pub(crate) struct Fuehrung {
     pub zahl: u8,
     werbung: Option<Truppenart>,
     pub ziel: Option<Ziel>,
+    wehr: Vec<Wehrposten>,
     /// Where on the screen the frame began.
     pub rahmen: Option<Vector2>,
     pub hand: Rottenhand,
@@ -282,11 +283,17 @@ impl Spiel {
             klicks = plaetze.into_iter().map(Klick::Boden).collect();
         }
         let mut geht = Ok(());
-        for (&(id, _), k) in wer.iter().zip(klicks) {
-            let tu = |s: &mut Self, k| s.welt.befehl(Befehl::Rotte(Rottenbefehl::Ziel(id, k)));
-            // Beside it there may be water: then all of them where one clicked.
-            if tu(self, k).is_err() {
-                geht = tu(self, z.klick);
+        if let Klick::Bau(id) = z.klick
+            && self.welt.bau(id).is_some_and(|b| b.art.wehr())
+        {
+            geht = self.welt.befehl(Befehl::Rotte(Rottenbefehl::Besetzen(self.fuehrung.wahl.clone(), id)));
+        } else {
+            for (&(id, _), k) in wer.iter().zip(klicks) {
+                let tu = |s: &mut Self, k| s.welt.befehl(Befehl::Rotte(Rottenbefehl::Ziel(id, k)));
+                // Beside it there may be water: then all of them where one clicked.
+                if tu(self, k).is_err() {
+                    geht = tu(self, z.klick);
+                }
             }
         }
         match geht {
@@ -441,6 +448,16 @@ impl Spiel {
             } else if self.bildzahl.is_multiple_of(4) || self.fuehrung.ziel.is_none() {
                 // Whether one gets there is asked of the whole map: a few times a second is enough, the ring follows the mouse anyway.
                 self.fuehrung.ziel = self.ziele(t);
+                self.fuehrung.wehr.clear();
+                if let Some(z) = &mut self.fuehrung.ziel
+                    && let Klick::Bau(id) = z.klick
+                    && welt.bau(id).is_some_and(|b| b.art.wehr())
+                {
+                    match welt.wehrplaetze(&self.fuehrung.wahl, id) {
+                        Ok(plaetze) => self.fuehrung.wehr = plaetze,
+                        Err(n) => z.was = Err(n),
+                    }
+                }
             }
             if self.bildzahl.is_multiple_of(20) || self.fuehrung.vorrat == (0, 0, 0, false) {
                 let (da, gern) = self.welt.aufgebotszahlen();
@@ -490,7 +507,16 @@ impl Spiel {
         match z.was {
             Ok(a) => {
                 let ernst = z.gegen.is_some_and(|g| self.fuehrung.ernst.is_some_and(|e| e.0 == g.0 && self.uhr - e.1 < BEDENKZEIT));
-                tafel::Hand::Rotte(vorhaben(a), z.gegen, ernst)
+                let vor = if let Klick::Bau(id) = z.klick
+                    && self.fuehrung.wehr.first().is_some_and(|p| p.bau == id)
+                {
+                    let oben = self.fuehrung.wehr.iter().map(|p| p.oben.len()).sum();
+                    let unten = self.fuehrung.wehr.iter().map(|p| p.unten.len()).sum();
+                    Vorhaben::Wehr(oben, unten)
+                } else {
+                    vorhaben(a)
+                };
+                tafel::Hand::Rotte(vor, z.gegen, ernst)
             }
             Err(n) => tafel::Hand::Verwehrt(texte::kurz(n)),
         }
@@ -516,6 +542,14 @@ impl Spiel {
         let welt = &self.welt;
         let hell = |c: Color| Color { a: c.a * puls, ..c };
         let mut mitten = vec![];
+        let wehr = |t: &mut Teile, post: &Wehrposten, farbe: Color| {
+            for &(_, o) in &post.oben {
+                t.zeichen.platzring(welt, o, Some(welt.gang_y(o) + 0.06), 0.4, 0.2, farbe);
+            }
+            for &(_, o) in &post.unten {
+                t.zeichen.platzring(welt, o, None, 0.38, 0.15, farbe);
+            }
+        };
         let zieht = self.fuehrung.hand == Rottenhand::Linie;
         let legt = self.fuehrung.hand == Rottenhand::Patrouille;
         let weg = |t: &mut Teile, punkte: &[Ort], fertig: bool| {
@@ -532,12 +566,18 @@ impl Spiel {
             if zieht || legt {
                 continue;
             }
+            let mitte = welt.rottenmitte(r);
+            mitten.push(mitte);
+            if let Some(post) = &r.wehr {
+                if frisch && self.fuehrung.wehr.is_empty() {
+                    wehr(t, post, GOLD);
+                }
+                continue;
+            }
             if !r.runde.is_empty() {
                 weg(t, &r.runde, true);
                 continue;
             }
-            let mitte = welt.rottenmitte(r);
-            mitten.push(mitte);
             let feind = !matches!(r.auftrag, Auftrag::Halten(_) | Auftrag::Zurueck | Auftrag::Bereit);
             let ziel = match r.auftrag {
                 // They have looked for the highest spot nearby themselves.
@@ -607,6 +647,11 @@ impl Spiel {
             Klick::Bau(id) => match welt.fremder_bau(id) {
                 Some((_, b)) if b.art == Art::Burg => t.zeichen.ring(welt, b.ort, 24.5, 0.3, hell(ROT)),
                 Some((_, b)) => t.zeichen.viereck(welt, b.ort, b.dreh, b.art.plan().mass.map(|x| x + 1.2), hell(ROT)),
+                None if welt.bau(id).is_some_and(|b| b.art.wehr()) => {
+                    for post in self.fuehrung.wehr.iter().filter(|p| p.bau == id) {
+                        wehr(t, post, hell(GOLD));
+                    }
+                }
                 None => {
                     if let Ok(Auftrag::Halten(o)) = z.was {
                         t.zeichen.ring(welt, o, 2.4, 0.2, hell(GOLD));

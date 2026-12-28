@@ -861,3 +861,144 @@ fn wer_dem_hof_die_felder_nimmt_erfaehrt_es() {
     println!("{knapp} von {alle} knapp");
     assert!(knapp >= 3 && knapp < alle, "{knapp} von {alle}");
 }
+
+fn mauerrotte(w: &mut Welt) -> u32 {
+    use regeln::herrschaft::rotte::{Rottenbefehl, Truppenart};
+    w.bauten[0].lager[Ware::Waffen] += 6;
+    w.buch.rein[Ware::Waffen as usize] += 6;
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Bogen, zahl: 6, zwang: 6 })).unwrap();
+    w.unsere_rotten().last().unwrap().id
+}
+fn besetze(w: &mut Welt, r: u32, id: u32) {
+    use regeln::herrschaft::rotte::{Klick, Rottenbefehl};
+    let platz = w.wehrplaetze(&[r], id).unwrap().pop().unwrap();
+    assert!(!platz.oben.is_empty() && !platz.unten.is_empty());
+    w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Bau(id)))).unwrap();
+    assert_eq!(w.rotte(r).unwrap().wehr.as_ref(), Some(&platz));
+    let da = |w: &Welt| {
+        platz.oben.iter().all(|&(i, o)| w.wer(i).is_some_and(|m| m.hoch == 1. && abstand(m.ort, o) < 0.1))
+            && platz.unten.iter().all(|&(i, o)| w.wer(i).is_some_and(|m| m.hoch == 0. && abstand(m.ort, o) < 0.65))
+    };
+    let mut aufgang = false;
+    for _ in 0..1800 {
+        w.schritt();
+        aufgang |= w.rottenleute(w.rotte(r).unwrap()).any(|m| m.hoch > 0. && m.hoch < 1.);
+        if da(w) {
+            break;
+        }
+    }
+    assert!(da(w), "{platz:?} {:?}", w.rottenleute(w.rotte(r).unwrap()).map(|m| (m.id, m.ort, m.hoch, &m.plan)).collect::<Vec<_>>());
+    assert!(aufgang);
+    for &(id, o) in &platz.oben {
+        assert!(!w.verborgen(w.wer(id).unwrap()));
+        assert!(w.gang_y(o) > w.land.y(o) + 1.);
+    }
+}
+#[test]
+fn wehrposten_auf_mauer_tor_und_turm_und_geordnet_wieder_hinunter() {
+    use regeln::herrschaft::rotte::{Auftrag, Rottenbefehl};
+    for art in [Art::Mauer, Art::Tor, Art::Eckturm] {
+        let mut w = umringt(3, 1);
+        let r = mauerrotte(&mut w);
+        let a = &w.ring.aufgaenge[0];
+        let id = match art {
+            Art::Tor => a.tor,
+            Art::Mauer => a.mauer,
+            _ => w.bauten.iter().filter(|b| b.art == art && w.wehrplaetze(&[r], b.id).is_ok()).min_by(|x, y| abstand(x.ort, a.fuss).total_cmp(&abstand(y.ort, a.fuss))).unwrap().id,
+        };
+        besetze(&mut w, r, id);
+        let platz = w.rotte(r).unwrap().wehr.clone();
+        let mut w = Welt::laden(&w.speichern()).unwrap();
+        schritte(&mut w, 3.);
+        assert_eq!(w.rotte(r).unwrap().wehr, platz);
+        assert!(platz.unwrap().oben.iter().all(|&(i, o)| w.wer(i).is_some_and(|m| m.hoch == 1. && abstand(m.ort, o) < 0.1)));
+        w.befehl(Befehl::Rotte(Rottenbefehl::Zurueck(r))).unwrap();
+        let mut steigt = false;
+        for _ in 0..1400 {
+            w.schritt();
+            let r = w.rotte(r).unwrap();
+            steigt |= w.rottenleute(r).any(|m| m.hoch > 0. && m.hoch < 1.);
+            if r.auftrag == Auftrag::Bereit {
+                break;
+            }
+        }
+        let r = w.rotte(r).unwrap();
+        assert!(
+            steigt && r.wehr.is_none() && w.rottenleute(r).all(|m| m.hoch == 0.) && r.auftrag == Auftrag::Bereit,
+            "{art:?} {:?}",
+            w.rottenleute(r).map(|m| (m.id, m.ort, m.hoch, &m.plan)).collect::<Vec<_>>()
+        );
+    }
+}
+
+#[test]
+fn wehrposten_schiessen_weiter_und_stehen_nicht_auf_dem_bruch() {
+    use regeln::leute::{Tun, Wirkung};
+    let mut w = umringt(3, 1);
+    let r = mauerrotte(&mut w);
+    let id = w.ring.aufgaenge[0].mauer;
+    besetze(&mut w, r, id);
+    let o = w.bau(id).unwrap().welt([0., 21.]);
+    w.geschichte.ueberfaelle = 3;
+    w.ueberfall(o, 1);
+    let f = w.leute.last_mut().unwrap();
+    f.ort = o;
+    f.plan = [Tun::Tu(Haltung::Stehen, 60., Wirkung::Nichts)].into();
+    let mut schuss = false;
+    for _ in 0..50 {
+        w.schritt();
+        schuss |= w.pfeile.iter().any(|p| p.hoch > 1. && abstand(p.von, p.nach) > 19.);
+    }
+    assert!(schuss);
+    w.bau_mut(id).unwrap().wehr.as_mut().unwrap().bruch = true;
+    let mut w = Welt::laden(&w.speichern()).unwrap();
+    w.schritt();
+    assert!(w.rottenleute(w.rotte(r).unwrap()).all(|m| m.hoch == 0.));
+}
+
+#[test]
+fn wehrposten_wechseln_mitten_auf_der_leiter_den_auftrag() {
+    use regeln::herrschaft::rotte::{Klick, Rottenbefehl};
+    let mut w = umringt(3, 1);
+    let r = mauerrotte(&mut w);
+    let a = w.ring.aufgaenge[0].mauer;
+    w.befehl(Befehl::Rotte(Rottenbefehl::Besetzen(vec![r], a))).unwrap();
+    let steigt = |w: &Welt| w.rottenleute(w.rotte(r).unwrap()).any(|m| (0.25..0.75).contains(&m.hoch));
+    for _ in 0..1200 {
+        w.schritt();
+        if steigt(&w) {
+            break;
+        }
+    }
+    assert!(steigt(&w));
+    let mut bruch = w.clone();
+    bruch.bau_mut(a).unwrap().wehr.as_mut().unwrap().bruch = true;
+    let mut bruch = Welt::laden(&bruch.speichern()).unwrap();
+    bruch.schritt();
+    assert!(bruch.rottenleute(bruch.rotte(r).unwrap()).all(|m| m.hoch == 0.));
+    let platz = w.rotte(r).unwrap().sammelplatz;
+    w.befehl(Befehl::Rotte(Rottenbefehl::Ziel(r, Klick::Boden(platz)))).unwrap();
+    assert!(w.rotte(r).unwrap().wehr.is_none());
+    schritte(&mut w, 130.);
+    let r = w.rotte(r).unwrap();
+    // A ground order uses the nearby hilltop as its centre.
+    assert!(w.rottenleute(r).all(|m| m.hoch == 0. && abstand(m.ort, r.platz) < 2.3));
+}
+
+#[test]
+fn wehrposten_werden_nur_einmal_vergeben() {
+    use regeln::herrschaft::rotte::{Rottenbefehl, Truppenart};
+    let mut w = umringt(3, 1);
+    let r = mauerrotte(&mut w);
+    w.befehl(Befehl::Rotte(Rottenbefehl::Aufstellen { art: Truppenart::Landsturm, zahl: 4, zwang: 4 })).unwrap();
+    let s = w.unsere_rotten().last().unwrap().id;
+    let a = w.ring.aufgaenge[0].mauer;
+    let p = w.wehrplaetze(&[r, s], a).unwrap();
+    assert!(!p[0].oben.is_empty() && p[1].oben.is_empty());
+    let orte: Vec<_> = p.iter().flat_map(|x| x.oben.iter().chain(&x.unten)).collect();
+    for (i, o) in orte.iter().enumerate() {
+        assert!(orte[..i].iter().all(|q| abstand(o.1, q.1) > 0.88));
+    }
+    w.befehl(Befehl::Rotte(Rottenbefehl::Besetzen(vec![r, s], a))).unwrap();
+    assert_eq!(w.wehrplaetze(&[s], a).unwrap(), p[1..]);
+}

@@ -32,6 +32,7 @@ pub enum Rottenwunsch {
 /// What a click would tell them.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Vorhaben {
+    Wehr(usize, usize),
     Halten,
     Angreifen,
     Belagern,
@@ -62,6 +63,9 @@ fn standwort(r: &Rotte) -> &'static str {
     use regeln::herrschaft::rotte::Stand as S;
     if r.auftrag == regeln::herrschaft::rotte::Auftrag::Zurueck {
         return "zieht sich zurück";
+    }
+    if r.wehr.is_some() && r.stand == S::Haelt {
+        return "hält die Mauer";
     }
     if !r.runde.is_empty() && r.stand == S::Marschiert {
         return "geht auf Streife";
@@ -156,8 +160,9 @@ impl Tafel {
             if !s.gefahr && s.freiwillig < s.zahl as usize {
                 (welt.handgeld(), welt.taler).hash(h);
             }
-            welt.unsere_rotten()
-                .for_each(|r| (r.id, r.leute.len(), r.start, standzeichen(r) as u8, (r.herz * 14.) as i32, r.haltung as u8, r.formation as u8, r.runde.is_empty()).hash(h));
+            welt.unsere_rotten().for_each(|r| {
+                (r.id, r.leute.len(), r.start, standzeichen(r) as u8, (r.herz * 14.) as i32, r.haltung as u8, r.formation as u8, r.runde.is_empty(), r.wehr.is_some()).hash(h)
+            });
         });
         if self.trupp.stempel == st | 1 {
             return;

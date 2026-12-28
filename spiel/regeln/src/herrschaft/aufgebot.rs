@@ -36,6 +36,10 @@ impl Welt {
                     });
                 }
                 let b = self.bau(b).ok_or(Nein::Gesperrt)?;
+                if b.art.wehr() {
+                    self.wehrzugang(b)?;
+                    return Ok(Auftrag::Halten(b.ort));
+                }
                 self.postenplatz(b.tuer()).map(Auftrag::Halten)
             }
             Klick::Boden(o) => self.postenplatz(o).map(Auftrag::Halten),
@@ -108,6 +112,21 @@ impl Welt {
                 self.entlasse(&ids);
                 Ok(())
             }
+            Rottenbefehl::Besetzen(ids, bau) => {
+                let plaetze = self.wehrplaetze(&ids, bau)?;
+                let b = self.bau(bau).unwrap();
+                let (ort, blick) = (b.ort, b.dreh);
+                for (id, posten) in ids.into_iter().zip(plaetze) {
+                    self.aus_dem_zug(id);
+                    self.dienst(id, Auftrag::Halten(ort), ort);
+                    let r = self.rotte_mut(id).unwrap();
+                    r.wehr = Some(posten);
+                    r.blick = blick;
+                    self.rottenruf(id, true);
+                }
+                Ok(())
+            }
+            Rottenbefehl::Ziel(id, Klick::Bau(bau)) if self.bau(bau).is_some_and(|b| b.art.wehr()) => self.rottenbefehl(Rottenbefehl::Besetzen(vec![id], bau)),
             Rottenbefehl::Ziel(id, k) => {
                 let a = self.rottenziel(id, k)?;
                 self.aus_dem_zug(id);
@@ -368,10 +387,17 @@ impl Welt {
                     self.leute[i].loest = self.leute[i].loest.min(ZIELWECHSEL);
                 }
             }
+            let m = &self.leute[i];
+            let oben = wir && abloesen && m.hoch > 0. && self.laube(m.ort).is_none() && self.festleiter(m.ort).is_none();
             let m = &mut self.leute[i];
             (m.ziel, m.posten, m.marsch, m.marschiert) = (None, None, false, false);
             if m.gegner.is_none() {
-                self.neu_planen(i);
+                if oben {
+                    // Finish the rung underfoot. From there the new order chooses the way.
+                    m.plan.truncate(usize::from(matches!(m.plan.front(), Some(Tun::Steig(..)))));
+                } else {
+                    self.neu_planen(i);
+                }
             }
         }
     }
@@ -382,6 +408,7 @@ impl Welt {
         if let Some(r) = self.rotte_mut(id) {
             (r.auftrag, r.platz, r.anlauf, r.seit, r.weg) = (a, platz, None, 0., weg);
             r.runde.clear();
+            r.wehr = None;
             r.angriffsort = None;
             r.verfolgt = None;
             if r.seite != Seite::Wir {

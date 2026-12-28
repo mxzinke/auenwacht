@@ -14,7 +14,7 @@ pub(crate) const KLEIN: u16 = 3;
 /// The night watch: up while it is still light, for the hours of the dark are short and robbers come at eight.
 pub(crate) const NACHTWACHE: [f32; 2] = [18., 5.5];
 /// How far an arrow carries from up there.
-const SCHUSSWEITE: f32 = 24.;
+pub(crate) const SCHUSSWEITE: f32 = 24.;
 
 fn tu(h: Haltung, t: f32) -> Tun {
     Tun::Tu(h, t, Wirkung::Nichts)
@@ -158,6 +158,16 @@ impl Welt {
         if matches!(m.rolle, Rolle::Raeuber(_)) {
             p.push_back(Tun::Steig(self.innenfuss(m.ort), false));
             return;
+        }
+        if let Some(r) = m.rotte.and_then(|id| self.rotte(id)).filter(|r| r.im_dienst()) {
+            if let Some(post) = &r.wehr
+                && r.stand != crate::herrschaft::rotte::Stand::Flieht
+                && m.hoch == 1.
+                && self.auf_dem_wehrgang(m, post, p)
+            {
+                return;
+            }
+            return hinab(self, p);
         }
         let h = self.stunde();
         let dienst = !(NACHTWACHE[1]..NACHTWACHE[0]).contains(&h) || (14. ..17.).contains(&h);

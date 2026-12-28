@@ -43,6 +43,7 @@ impl Welt {
                 self.karte.ummauert(&self.bauten.iter().filter(steht).map(|b| (b.ort, b.dreh, [b.mass()[0] + 0.2, 0.2])).collect::<Vec<_>>());
                 self.wege_neu(&vorher);
                 self.ring_pruefen(&haeuser);
+                self.wehrposten_pruefen();
                 // What lay on a stage that is gone now lies ashore, and what a wall or a house was built over lies beside
                 // it: whoever came for it walked into the masonry.
                 for i in 0..self.dinge.len() {

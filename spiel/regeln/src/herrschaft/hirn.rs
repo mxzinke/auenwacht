@@ -351,6 +351,17 @@ impl Welt {
                     }
                 }
                 if r.seite == Seite::Wir && self.im_raub(r.id).is_none() {
+                    if let Some(p) = &r.wehr {
+                        let steht = p.oben.iter().all(|&(i, o)| self.wer(i).is_none_or(|m| !m.tauglich() || m.hoch == 1. && abstand(m.ort, o) < 0.4));
+                        r.stand(if kampf {
+                            Stand::Kaempft
+                        } else if steht {
+                            Stand::Haelt
+                        } else {
+                            Stand::Marschiert
+                        });
+                        return;
+                    }
                     if r.runde.len() >= 2 {
                         return self.runde_gehen(r, mitte, sie, kampf);
                     }
@@ -613,7 +624,7 @@ impl Welt {
     /// Whoever walks where nobody is any more, or past somebody who has come near, thinks again.
     fn wecke(&mut self, id: u32, da: &[(usize, Ort)], sie: &[Feind], gedreht: bool) {
         let Some(r) = self.rotte(id).cloned() else { return };
-        if r.auftrag == Auftrag::Zurueck {
+        if r.auftrag == Auftrag::Zurueck || r.wehr.is_some() {
             return;
         }
         let weit = Self::greifweite(&r);
@@ -744,6 +755,14 @@ impl Welt {
                 }
             }
             return true;
+        }
+        if let Some(post) = &r.wehr {
+            if let Some(&(_, ort)) = post.unten.iter().find(|x| x.0 == m.id) {
+                return self.einruecken(&r, m, p, ort, true);
+            }
+            if self.zum_wehrgang(m, post, p) {
+                return true;
+            }
         }
         if let Some(z) = self.angriffsziel(&r) {
             if abstand(m.ort, r.platz) < 35. {
