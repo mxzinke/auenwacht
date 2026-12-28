@@ -39,6 +39,7 @@ mod leiste;
 mod markt;
 mod mensch;
 mod nachbartafel;
+mod raubtafel;
 mod rottenleiste;
 mod schweben;
 mod seite;
@@ -48,7 +49,14 @@ mod werk;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
 pub use self::titel::{aufbruch, taufname};
-pub use self::{bilder::*, karte::*, rottenleiste::*, schweben::*, werk::*};
+pub use self::{
+    bilder::*,
+    karte::*,
+    raubtafel::{Raubentwurf, Raubwunsch},
+    rottenleiste::*,
+    schweben::*,
+    werk::*,
+};
 use self::{burg::*, land::*, leiste::*, mensch::*};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -138,6 +146,7 @@ pub enum Wunsch {
     Tu(Befehl),
     Modus(Modus),
     Rotte(Rottenwunsch),
+    Raub(Raubwunsch),
     BauHier(Art, Ort),
     /// The ring the steward has drawn.
     RingVorschlag,
@@ -502,6 +511,11 @@ pub struct Tafel {
     /// A lord wants something of us, and the days are running.
     fehde: Ecke,
     zug: Ecke,
+    /// Raids on their way, and the bars that run out with a question.
+    zuege: Ecke,
+    zuguhren: Vec<(u32, Gd<ProgressBar>)>,
+    /// The raid one is planning beside the house it is meant for.
+    pub raub: Option<Raubentwurf>,
     /// Our troops, while one leads them, and the frame that catches several.
     trupp: Ecke,
     zieht: Option<Gd<Panel>>,
@@ -655,6 +669,7 @@ impl Tafel {
         let vogt = Ecke::neu(&mut wurzel, L::TOP_RIGHT, -12., 146.);
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let fehde = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
+        let zuege = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
         let trupp = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let rueck = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
@@ -685,6 +700,9 @@ impl Tafel {
             widerruf,
             fehde,
             zug,
+            zuege,
+            zuguhren: vec![],
+            raub: None,
             trupp,
             zieht: None,
             karte,
@@ -755,6 +773,7 @@ impl Tafel {
             &mut self.fehde,
             &mut self.widerruf,
             &mut self.zug,
+            &mut self.zuege,
             &mut self.trupp,
             &mut self.karte,
         ] {
@@ -810,12 +829,18 @@ impl Tafel {
             e.knoten.set_offset(Side::TOP, y);
             e.knoten.set_offset(Side::BOTTOM, y);
         }
+        // The raids hang below the feud, and the panel at the side leaves them room while there is any.
+        let hoch = |e: &Ecke| if e.knoten.get_child_count() > 0 && e.knoten.is_visible() { e.knoten.get_combined_minimum_size().y + LUFT } else { 0. };
+        let (z, karten) = (y + hoch(&self.fehde), hoch(&self.zuege));
+        self.zuege.knoten.set_offset(Side::TOP, z);
+        self.zuege.knoten.set_offset(Side::BOTTOM, z);
         // Larger letters make the plate above taller too.
         if let Some(r) = &mut self.rolle {
             // From the bar at the bottom up to the plate of the village, whatever hangs around the list.
             let schild = self.rang.knoten.get_position().y + self.rang.knoten.get_combined_minimum_size().y + LUFT;
             let rest = self.seite.knoten.get_combined_minimum_size().y - r.0.get_combined_minimum_size().y;
-            strecke(r, bild.y - 112. - reihe - schild - rest, false);
+            let frei = bild.y - 112. - reihe - schild - rest;
+            strecke(r, (frei - karten).max(frei.min(220.)), false);
         }
         // The sheets that lie ready too, so that they fit the moment they are asked for.
         let frei = blattraum(bild, y);
@@ -910,6 +935,7 @@ impl Tafel {
             &mut self.seite,
             &mut self.vogt,
             &mut self.fehde,
+            &mut self.zuege,
             &mut self.widerruf,
             &mut self.karte,
         ] {
@@ -949,6 +975,7 @@ impl Tafel {
                     self.widerruf(welt);
                     self.rueckweg(welt, s);
                     self.fehde(welt, s.blatt.is_some());
+                    self.zuege(welt);
                 }
                 6 => self.vorrat(welt, s),
                 7 => self.uhr(welt, s),

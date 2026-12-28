@@ -4,6 +4,7 @@ use super::*;
 impl Tafel {
     pub(super) fn seite(&mut self, welt: &Welt, s: Stand2) {
         let w = self.werk.clone();
+        self.raub_pflegen(welt, s.wahl);
         let st = match s.wahl {
             Wahl::Bau(id) => stempel(|h| {
                 let Some(b) = welt.bau(id) else { return };
@@ -75,10 +76,14 @@ impl Tafel {
             }),
             Wahl::Ader(i) => stempel(|h| (3, i, welt.adern[i].auftrag, welt.adern[i].wissen as u8, welt.adern[i].menge / 10).hash(h)),
             Wahl::Gebiet(i) => stempel(|h| (4, i, landstempel(welt)).hash(h)),
-            Wahl::Nachbar(id) => stempel(|h| nachbartafel::nachbarstempel(welt, id, h)),
+            Wahl::Nachbar(id) => stempel(|h| {
+                nachbartafel::nachbarstempel(welt, id, h);
+                self.raubstempel(welt, h);
+            }),
             _ => 1,
         };
-        let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}", s.wahl));
+        let raub = &self.raub;
+        let (rolle, gelesen, wen) = (&mut self.rolle, &mut self.lesestand[0], format!("{:?}{}", s.wahl, raub.is_some()));
         if self.seite.stempel != st {
             *rolle = None;
         }
@@ -88,7 +93,13 @@ impl Tafel {
                 Wahl::Mensch(id) => (welt.wer(id)?.name.clone(), w.menschentafel(welt, id, s)?.upcast()),
                 Wahl::Ader(i) => (welt.adern[i].was.name().into(), w.adertafel(welt, i).upcast()),
                 Wahl::Gebiet(i) => (landtafel::gebietsname(welt, i).into(), w.gebietstafel(welt, i).upcast()),
-                Wahl::Nachbar(id) => (welt.herrschaft(welt.fremder_bau(id)?.0)?.name.clone(), w.nachbartafel(welt, id)?.upcast()),
+                Wahl::Nachbar(id) => {
+                    let name = &welt.herrschaft(welt.fremder_bau(id)?.0)?.name;
+                    match raub {
+                        Some(e) => (format!("Überfall auf {name}"), w.raubtafel(welt, e)?.upcast()),
+                        None => (name.clone(), w.nachbartafel(welt, id)?.upcast()),
+                    }
+                }
                 _ => return None,
             };
             let (kopf, _) = w.kopfbrett(&name, false, Some(Wunsch::Wahl(Wahl::Nichts)));

@@ -9,6 +9,7 @@ mod hirn;
 pub mod platz;
 mod raubzug;
 pub mod rotte;
+mod tritte;
 pub mod wesen;
 pub mod ziele;
 pub mod zug;

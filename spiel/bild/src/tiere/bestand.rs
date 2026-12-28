@@ -6,9 +6,12 @@ pub(super) fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
     let mut v = vec![];
     // Young ones are born in spring and grown by autumn.
     let jung = |n: Natur, zahl: u32| if n.zeit_im_jahr(welt.uhr()) { zahl } else { 0 };
-    for b in welt.bauten.iter().filter(|b| b.fertig()) {
+    for b in mit_vieh(welt).filter(|b| b.fertig()) {
+        let fremd = welt.bau(b.id).is_none();
         let mut her = |s: Sorte, n: u32| (0..n).for_each(|i| v.push((b.id, s, i)));
         match b.art {
+            // A hen or two show that somebody lives there.
+            Art::Wohnhaus if fremd => her(Sorte::Huhn, 1 + b.id % 2),
             Art::Wohnhaus if welt.haushalte.iter().any(|h| h.haus == Some(b.id)) => {
                 her(Sorte::Huhn, 2 + (b.id % 3));
                 match b.id % 5 {
@@ -17,12 +20,18 @@ pub(super) fn soll(welt: &Welt) -> Vec<(u32, Sorte, u32)> {
                     _ => {}
                 }
             }
+            Art::Bauernhof if fremd => {
+                her(Sorte::Huhn, 3);
+                her(Sorte::Schwein, 1);
+                her(Sorte::Hund, 1);
+            }
             Art::Bauernhof => {
                 her(Sorte::Huhn, KUEKEN + jung(Natur::Kueken, 3));
                 her(Sorte::Schwein, FERKEL + jung(Natur::Ferkel, 3));
                 her(Sorte::Hund, 1);
             }
             Art::Weide => her(Sorte::Schaf, LAMM + jung(Natur::Lamm, 2)),
+            Art::Ochsenstall if fremd => {}
             Art::Ochsenstall if welt.haende(b.id) == 0 || !welt.leute.iter().any(|m| m.arbeit == Some(b.id) && m.fuhre == Fuhre::Ochse) => {
                 her(Sorte::Huhn, 2);
                 her(Sorte::Ochse, 1)
@@ -39,7 +48,7 @@ fn gehoert_her(welt: &Welt, v: &[(u32, Sorte, u32)], sorte: Sorte, heim: u32, nr
 }
 /// The yard a new beast is led from: the nearest farm, else the castle.
 fn herkunft(welt: &Welt, b: &regeln::Bau) -> Option<Ort> {
-    let hof = welt.bauten.iter().filter(|h| h.art == Art::Bauernhof && h.fertig()).min_by(|p, q| abstand(p.ort, b.ort).total_cmp(&abstand(q.ort, b.ort)));
+    let hof = mit_vieh(welt).filter(|h| h.art == Art::Bauernhof && h.fertig()).min_by(|p, q| abstand(p.ort, b.ort).total_cmp(&abstand(q.ort, b.ort)));
     hof.or(welt.bauten.first()).map(|h| h.tuer()).filter(|o| welt.karte_frei(*o))
 }
 /// The middle of the side that looks towards where they come from, a step before it.
@@ -55,7 +64,7 @@ impl Tiere {
         self.herde.retain_mut(|t| {
             t.scheidet = !gehoert_her(welt, &v, t.sorte, t.heim, t.nr);
             // Nobody vanishes while somebody looks. The ox does not go, it stands before the cart.
-            let bleibt = !t.scheidet || t.zeigt && t.sichtbar && (t.sorte != Sorte::Ochse || welt.bau(t.heim).is_none());
+            let bleibt = !t.scheidet || t.zeigt && t.sichtbar && (t.sorte != Sorte::Ochse || haus(welt, t.heim).is_none());
             if !bleibt {
                 if let Some(mut ding) = t.napf.clone() {
                     ding.queue_free();
@@ -69,7 +78,7 @@ impl Tiere {
                 continue;
             }
             landschaft::atem::atme();
-            let Some(b) = welt.bau(heim) else { continue };
+            let Some(b) = haus(welt, heim) else { continue };
             let p = if s == Sorte::Schaf {
                 // Each on its own spot of the pasture.
                 let (m, (sin, cos), r) = (b.art.plan().mass, (n as f32 * 2.399 + 0.6).sin_cos(), ((n % 7) as f32 / 7. + 0.1).sqrt() * 0.42);
@@ -80,7 +89,7 @@ impl Tiere {
                 let vorn = b.art.plan().mass[1] * 0.5;
                 let (trog, dinge) = (b.welt([-2.9, vorn + 1.75]), welt.hof(b));
                 let andere: Vec<Ort> = self.herde.iter().map(|t| t.ort).filter(|o| abstand(*o, b.ort) < 20.).collect();
-                let leer = |p: &Ort| abstand(*p, trog) > 1.6 && !dinge.iter().any(|d| d.drin(*p, 0.5)) && !welt.bauten.iter().any(|n| n.id != b.id && n.drin(*p, 0.5));
+                let leer = |p: &Ort| abstand(*p, trog) > 1.6 && !dinge.iter().any(|d| d.drin(*p, 0.5)) && !mit_vieh(welt).any(|n| n.id != b.id && n.drin(*p, 0.5));
                 let platz = |p: &Ort| andere.iter().map(|o| abstand(*o, *p)).fold(1.5, f32::min);
                 // The roomiest of the free spots. A yard shut in by houses has none on the map of ways, there an empty one will do.
                 let v: Vec<Ort> =
@@ -99,7 +108,8 @@ impl Tiere {
                 let von = herkunft(welt, b);
                 if s == Sorte::Hund {
                     p = b.tuer();
-                } else if sieht(p) {
+                // At the neighbours' they have been all along, only too far off to be seen.
+                } else if sieht(p) && welt.bau(heim).is_some() {
                     let Some(von) = von else { continue };
                     let frei = |q: Ort| welt.karte_frei(q);
                     anreise = futterweg(von, eingang(b, von), frei);
