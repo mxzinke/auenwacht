@@ -18,6 +18,7 @@ mod setzling;
 mod standort;
 pub(crate) mod umriss;
 mod vorlagen;
+mod wehrzeug;
 use crate::blickfeld::Blickfeld;
 use crate::formen::{dazwischen, lade, sicht};
 use crate::haeuser::{Haeuser, geraet, warenbild};
@@ -115,6 +116,7 @@ struct Figur {
     ablegen: Vec<Ablegen>,
     /// The axe or the hammer on the back, between one job and the next.
     am_guertel: Option<(String, Gd<BoneAttachment3D>)>,
+    wehrzeug: Vec<wehrzeug::Stueck>,
     nebenzeit: f32,
     kerbe: Option<Gd<MeshInstance3D>>,
     tanz: Vector3,
@@ -279,7 +281,11 @@ pub struct Leute {
     pub ruhe: Vec<Ruhe>,
     pub schlaege: Vec<Schlag>,
     /// Trunk and ladder on the shoulders of robbers.
-    traegt: [Option<Transform3D>; 3],
+    traegt: [Option<Transform3D>; 2],
+    stellt: [Option<(regeln::sturmleiter::Sturmleiter, f32, f32)>; 2],
+    /// The ram one step ago and now, and how much of the step is over.
+    ramme: [Option<(regeln::Ort, f32, f32)>; 2],
+    anteil: f32,
     raender: [Option<Gd<ShaderMaterial>>; 3],
     /// Nobody sits down in wet grass.
     pub nass: bool,
@@ -353,7 +359,10 @@ impl Leute {
             figuren: HashMap::new(),
             ruhe: vec![],
             schlaege: vec![],
-            traegt: [None; 3],
+            traegt: [None; 2],
+            stellt: [None, None],
+            ramme: [None; 2],
+            anteil: 0.,
             nass: false,
             regen: 0.,
             staemme: HashMap::new(),
@@ -413,6 +422,7 @@ impl Leute {
             ding2,
             ablegen: vec![],
             am_guertel: None,
+            wehrzeug: vec![],
             nebenzeit: 1.,
             kerbe: None,
             tanz: Vector3::ZERO,
@@ -557,7 +567,7 @@ impl Leute {
             welt.requisiten.iter().filter_map(|r| if let Bei::Hand(id) = r.bei { Some((id, (r.was, trage(r.was)))) } else { None }).collect();
         let schlaefer = welt.vorfall.iter().filter(|v| v.was == Sache::Schlafwandler).map(|v| v.mensch);
         let im_hemd: Vec<u32> = schlaefer.chain(welt.szene.iter().filter(|s| s.nr == 12).map(|s| s.mensch)).collect();
-        self.traegt = [None; 3];
+        (self.traegt, self.anteil) = ([None; 2], anteil);
         // On the first day of winter the whole village wants its cape: one after the other.
         let mut umgezogen = false;
         let sitzen: Vec<_> = welt.leute.iter().filter(|m| m.haltung == Haltung::Sitzen && m.drin.is_none()).map(|m| (m.id, m.ort)).collect();
@@ -600,6 +610,7 @@ impl Leute {
                 && paarplatz.is_none()
                 && f.ausguck.is_none()
                 && f.versatz.ort == Vector3::ZERO
+                && !regeln::rammzug::an_der_ramme(m)
                 && !Welt::oben(m)
                 && !matches!(m.plan.front(), Some(Tun::Steig(..)));
             f.folge_nach(
@@ -643,6 +654,9 @@ impl Leute {
                 f.nach = Some((p, blick));
             }
             f.lage = Some((p, blick, f.neigt));
+            if let Some(k) = traeger.iter().position(|t| *t == Some(m.id)) {
+                self.stellt[k] = welt.leiter_steigt(m, [p.x, p.z], m.seit - (1. - anteil) * regeln::SCHRITT);
+            }
             let laedt = traeger.iter().position(|t| *t == Some(m.id)).filter(|_| m.gegner.is_none() && matches!(m.haltung, Haltung::Gehen | Haltung::Rennen | Haltung::Stehen));
             // A lantern reaches further than the one who carries it.
             let zeigt = f.frisch || laedt.is_some() || feld.sieht(p, if f.laterne.is_some() || f.gurtlampe.is_some() { 9. } else { 2. }, 260.) || feld.reihum(m.id);
@@ -707,7 +721,7 @@ impl Leute {
             let frei = paarplatz.is_some() || wand || oben != Oben::Nein;
             let lauf = f.lauf(m, welt, c, handel.get(&m.id), frei, u.tritt, eigen);
             let takt = gefecht::zeit(m, c, anteil, blut, &f.clip).or_else(|| gefecht::griff(m, c, anteil, &f.clip, welt));
-            let am_karren = m.haltung == Haltung::Stehen && (f.clip.ends_with("_kippen") || uebt(m) && f.clip.ends_with("_stoss"));
+            let am_karren = m.haltung == Haltung::Stehen && f.clip.ends_with("_kippen");
             if am_karren && f.seit > 0. {
                 f.seit = 0.;
                 f.spieler.seek(0.);
@@ -746,6 +760,9 @@ impl Leute {
                 f.seit += dt * lauf * tempo;
             }
             f.treffer(m, welt, c, alt, (p, blick), self.staemme.get(&m.id), traegt_licht.is_some(), &mut self.schlaege);
+            if u.dienst || !f.wehrzeug.is_empty() {
+                f.wehrzeug(m, &u, c, haelt, dt * tempo);
+            }
             f.zweite_hand(m, welt, c, clip_neu, haelt, u.bauernwehr);
             let am_gurt = f.leuchte(m, &u, c, (p, blick), nacht, self.alarm, traegt_licht, &mut self.fackeln, &mut self.feuer, dt * tempo);
             f.ballen(m);

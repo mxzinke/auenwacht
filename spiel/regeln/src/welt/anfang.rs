@@ -177,6 +177,7 @@ impl Welt {
             wracks: vec![],
             reste: vec![],
             graeber: vec![],
+            fremde_graeber: vec![],
             haendler: vec![],
             staende: vec![],
             weihnacht: 0,

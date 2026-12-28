@@ -328,6 +328,9 @@ pub enum Wirkung {
     Ausguck(u32),
     /// At the rope of this bell tower, see gelaeut.rs.
     Gelaeut(u32),
+    /// Digs the grave of this one, and shovels it shut.
+    Grab(u32),
+    Zuschuetten(u32),
     /// Takes this ram apart, or this ladder.
     Zerlegen(u32, bool),
     /// What is left of a camp.
@@ -350,12 +353,15 @@ impl Wirkung {
         use Wirkung::*;
         match *self {
             Bahre(_)
+            | Grab(_)
+            | Zuschuetten(_)
             | Ducken(..)
             | Bauen(_)
             | Treten(_)
             | Decken(_)
             | Abtragen(_)
             | Ramme(_)
+            | Leiter(_)
             | Hauen(_)
             | Flicken(_)
             | Pfeil(_)
