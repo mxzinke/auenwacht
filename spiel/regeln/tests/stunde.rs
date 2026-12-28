@@ -925,3 +925,24 @@ fn erledigte_schritte_verschwinden_auch_in_der_pause() {
     w.befehl(Befehl::Vergib(w.hausfrage().unwrap().paar[0])).unwrap();
     assert_ne!(w.lehre(), Some(Lehre::Vergabe));
 }
+
+#[test]
+fn der_bauhinweis_weicht_einer_anderen_baustelle() {
+    let mut w = Welt::gegruendet(1, &Aufbruch::vorschlag(1));
+    w.befehl(Befehl::Anzuenden).unwrap();
+    for _ in 0..20 {
+        w.schritt();
+    }
+    assert_eq!(w.lehre(), Some(Lehre::Haus));
+    let ort = w.gemeint()[0].ort;
+    let art = Art::Forsthuette;
+    let dreh = (0..4).map(|k| k as f32 * std::f32::consts::FRAC_PI_4).find(|&d| w.pruefe(art, ort, d).is_ok()).unwrap();
+    w.befehl(Befehl::Bau { art, ort, dreh }).unwrap();
+    for _ in 0..20 {
+        w.schritt();
+    }
+    let geht = |o| (0..4).any(|k| w.pruefe(Art::Wohnhaus, o, k as f32 * std::f32::consts::FRAC_PI_4).is_ok());
+    assert!(!geht(ort));
+    assert_eq!(w.lehre(), Some(Lehre::Haus));
+    assert!(geht(w.gemeint()[0].ort));
+}

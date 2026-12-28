@@ -145,9 +145,10 @@ impl Welt {
         if self.tag() == 0 { 0 } else { UMTAUFEN }
     }
     pub fn befehl(&mut self, b: Befehl) -> Result<(), Nein> {
+        let vorher = self.bauten.len();
         let r = self.ausfuehren(b);
         if r.is_ok() {
-            self.lehre_pruefen();
+            self.lehre_pruefen(self.bauten.len() != vorher);
             self.anlass();
             self.geschichte.befohlen = self.tag() + 1;
         }
