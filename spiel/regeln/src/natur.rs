@@ -1,13 +1,11 @@
 //! What the time of the year, the hour and the sky allow. Rules, picture, sound and words all ask here,
 //! so that no frog sits in the snow and nobody eats raspberries in January.
-//! A year has sixteen days and begins on the first of March: one day stands for three weeks and two days.
+use crate::kalender::{gang, um};
 use crate::requisit::Zutat;
 use crate::vorfall::Sache;
-use crate::welt::sonne_am;
+use crate::welt::{sonne_am, stunde_um};
 use crate::wetter::{Himmel, winter};
-use crate::{JAHRESZEIT, TAG, Welt};
-
-pub const JAHR: f32 = (JAHRESZEIT * 4) as f32;
+use crate::{TAG, Welt};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Natur {
@@ -72,69 +70,65 @@ pub enum Natur {
 }
 use Natur::*;
 
-/// How much there is of something that comes and goes by and by: one value for the middle of every day of the year.
-pub fn kurve(tage: &[f32; 16], zeit: f64) -> f32 {
-    let t = (jahrestag(zeit) - 0.5).rem_euclid(JAHR);
-    let (i, q) = (t as usize % 16, t.fract());
-    tage[i] + (tage[(i + 1) % 16] - tage[i]) * q
-}
-/// Day of the year, 0 to 16.
-pub fn jahrestag(zeit: f64) -> f32 {
-    (zeit / TAG as f64).rem_euclid(JAHR as f64) as f32
+/// How much there is of something that comes and goes by and by: one value for the middle of every part of the year, however
+/// many there are, the first from the first of March on.
+pub fn kurve<const N: usize>(werte: &[f32; N], zeit: f64) -> f32 {
+    let t = (gang(zeit) * N as f32 - 0.5).rem_euclid(N as f32);
+    let (i, q) = (t as usize % N, t.fract());
+    werte[i] + (werte[(i + 1) % N] - werte[i]) * q
 }
 fn dunkel(zeit: f64) -> bool {
-    let tag = jahrestag(zeit);
-    let (auf, ab) = sonne_am(tag / JAHR);
-    let h = tag.fract() * 24.;
+    let (auf, ab) = sonne_am(gang(zeit));
+    let h = stunde_um(zeit);
     h < auf - 0.7 || h > ab + 0.7
 }
 impl Natur {
-    /// From when to when, in days of the year. Beyond 16 it goes on into the next one.
+    /// From when to when as points of the year. Beyond 1 it goes on into the next one.
     fn jahr(self) -> (f32, f32) {
         match self {
-            Frosch => (1., 10.6),
+            Frosch => (um(3, 24), um(10, 30)),
             // Asleep under the leaves from the middle of November.
-            Igel => (1.2, 11.2),
-            Schnecke => (1., 11.),
-            Biene => (0.7, 10.),
-            Schmetterling => (1., 10.),
-            Libelle => (3.4, 9.6),
-            Muecke => (2.2, 10.),
-            Gluehwurm => (3.5, 6.6),
-            Grille => (3.2, 9.6),
-            Zugvogel => (1.2, 9.4),
-            Vogelchor => (0.3, 5.8),
+            Igel => (um(3, 29), um(11, 13)),
+            Schnecke => (um(3, 24), um(11, 9)),
+            Biene => (um(3, 17), um(10, 17)),
+            Schmetterling => (um(3, 24), um(10, 17)),
+            Libelle => (um(5, 18), um(10, 7)),
+            Muecke => (um(4, 21), um(10, 17)),
+            Gluehwurm => (um(5, 20), um(7, 30)),
+            Grille => (um(5, 13), um(10, 7)),
+            Zugvogel => (um(3, 29), um(10, 3)),
+            Vogelchor => (um(3, 8), um(7, 12)),
             // Born at the end of winter, grown up by autumn.
-            Lamm => (0., 8.),
-            Kueken => (1., 7.),
-            Ferkel => (1., 9.),
-            Laub => (1., 11.6),
-            Laubfall => (8.8, 12.05),
-            Baumbluete => (1.4, 2.7),
-            Pollen => (0.8, 5.),
-            Blumen => (0.9, 10.8),
-            Beeren => (4.8, 8.4),
-            Apfel => (7.6, 14.6),
-            ApfelAmBaum => (7., 10.2),
-            KohlImBeet => (3.4, 12.),
-            Weidegras => (0.9, 12.),
-            WeicherBoden | OffenesWasser | Schnee | Sterne | Trocken => (0., JAHR),
-            Bootswetter => (1., 11.7),
-            Frost => (10., 17.6),
-            Winterkleid => (11., 16.8),
-            Hitze => (3.6, 8.2),
-            Lauwarm => (3., 9.),
-            NichtFruehling => (4., JAHR),
-            NichtWinter => (0., 12.),
-            VorDemWinter => (4., 12.),
+            Lamm => (0., um(9, 1)),
+            Kueken => (um(3, 24), um(8, 9)),
+            Ferkel => (um(3, 24), um(9, 24)),
+            Laub => (um(3, 24), um(11, 23)),
+            Laubfall => (um(9, 20), um(12, 2)),
+            Baumbluete => (um(4, 3), um(5, 2)),
+            Pollen => (um(3, 20), um(6, 24)),
+            Blumen => (um(3, 22), um(11, 4)),
+            Beeren => (um(6, 20), um(9, 10)),
+            Apfel => (um(8, 23), um(1, 30)),
+            ApfelAmBaum => (um(8, 9), um(10, 21)),
+            KohlImBeet => (um(5, 18), um(9, 30)),
+            Weidegras => (um(3, 22), um(12, 1)),
+            WeicherBoden | OffenesWasser | Schnee | Sterne | Trocken => (0., 1.),
+            Bootswetter => (um(3, 24), um(11, 25)),
+            Frost => (um(10, 17), um(4, 7) + 1.),
+            Winterkleid => (um(11, 9), um(3, 20) + 1.),
+            Hitze => (um(5, 23), um(9, 6)),
+            Lauwarm => (um(5, 9), um(9, 24)),
+            NichtFruehling => (um(6, 1), 1.),
+            NichtWinter => (0., um(12, 1)),
+            VorDemWinter => (um(6, 1), um(12, 1)),
         }
     }
     /// The season alone, whatever the hour and the weather.
     pub fn zeit_im_jahr(self, zeit: f64) -> bool {
         let (von, bis) = self.jahr();
-        let tag = jahrestag(zeit);
-        let schnee = winter(tag / JAHR);
-        (tag >= von && tag < bis || tag + JAHR < bis)
+        let jahr = gang(zeit);
+        let schnee = winter(jahr);
+        (jahr >= von && jahr < bis || jahr + 1. < bis)
             && match self {
                 Schnee => schnee > 0.6,
                 // Snow lies on it: hay from the stack.
@@ -150,7 +144,7 @@ impl Natur {
                 Biene | Schmetterling | Libelle => !nass() && !dunkel(zeit),
                 Gluehwurm => dunkel(zeit) && !nass(),
                 Grille | Muecke | Trocken => !nass(),
-                Hitze => !nass() && (11. ..18.5).contains(&(jahrestag(zeit).fract() * 24.)),
+                Hitze => !nass() && (11. ..18.5).contains(&stunde_um(zeit)),
                 Sterne => dunkel(zeit) && himmel.front(zeit / TAG as f64 * 24.) < 0.08,
                 OffenesWasser => himmel.eis(zeit, 1.).dick <= 0.,
                 _ => true,
@@ -239,9 +233,10 @@ pub fn passt(text: &str, himmel: Himmel, zeit: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// Hours of three years in which there is any of it, as days of the year.
+    use crate::kalender::{JAHR, WINTER, am, im_jahr, im_jahre};
+    /// The days of the year on which there is any of it, over three years.
     fn tage(n: Natur) -> std::collections::BTreeSet<u32> {
-        (0..3 * 4 * JAHRESZEIT * 24).map(|h| (h as f64 + 0.5) / 24.).filter(|t| n.da(Himmel(7), t * TAG as f64)).map(|t| t.rem_euclid(JAHR as f64) as u32).collect()
+        (0..3 * JAHR * 24).map(|h| (h as f64 + 0.5) / 24.).filter(|t| n.da(Himmel(7), t * TAG as f64)).map(|t| im_jahr(t as u32)).collect()
     }
     /// The calendar on the wall: what may be seen on which day.
     #[test]
@@ -252,24 +247,25 @@ mod tests {
             assert!(!t.is_empty(), "{n:?} gibt es nie");
         };
         for n in [Frosch, Igel, Schnecke, Biene, Schmetterling, Libelle, Muecke, Gluehwurm, Grille, Laub, Blumen, Lamm, Kueken, Ferkel] {
-            nur(n, 0, 11);
+            nur(n, 0, WINTER - 1);
         }
-        nur(Gluehwurm, 3, 6);
-        nur(Beeren, 4, 8);
-        nur(ApfelAmBaum, 7, 10);
-        nur(Apfel, 7, 14);
-        nur(Schnee, 12, 15);
-        nur(Hitze, 3, 8);
-        nur(Baumbluete, 1, 2);
-        assert!((0..12).all(|t| tage(OffenesWasser).contains(&t) || t < 2), "Der See ist im Sommer offen");
-        assert!(!tage(OffenesWasser).contains(&14));
-        assert_eq!(tage(Sterne).len(), 16, "Jede Jahreszeit hat klare Nächte");
-        assert!(tage(Frost).is_superset(&(12..16).collect()) && !tage(Frost).contains(&6));
+        nur(Gluehwurm, am(5, 16), am(7, 31));
+        nur(Beeren, am(6, 1), am(9, 30));
+        nur(ApfelAmBaum, am(8, 1), am(10, 31));
+        nur(Apfel, am(8, 1), am(1, 31));
+        nur(Schnee, WINTER, JAHR - 1);
+        nur(Hitze, am(5, 16), am(9, 30));
+        nur(Baumbluete, am(4, 1), am(5, 31));
+        assert!((am(4, 1)..WINTER).all(|t| tage(OffenesWasser).contains(&t)), "Der See ist im Sommer offen");
+        assert!(!tage(OffenesWasser).contains(&am(1, 20)));
+        assert_eq!(tage(Sterne).len(), JAHR as usize, "Jede Jahreszeit hat klare Nächte");
+        assert!(tage(Frost).is_superset(&(WINTER..JAHR).collect()) && !tage(Frost).contains(&am(6, 24)));
     }
     #[test]
     fn worte_kennen_die_jahreszeit() {
-        let passt = |t: &str, tag: f64| passt(t, Himmel(7), (tag + 0.5) * TAG as f64);
-        assert!(!passt("Halt, wer da? Ach, ein Igel.", 13.) && passt("Halt, wer da? Ach, ein Igel.", 5.));
-        assert!(!passt("Bei Himbeeren weiß ich den Weg.", 1.) && passt("Eins noch.", 13.));
+        let passt = |t: &str, im: u32| passt(t, Himmel(7), (im_jahre(0, im) as f64 + 0.5) * TAG as f64);
+        let igel = "Halt, wer da? Ach, ein Igel.";
+        assert!(!passt(igel, am(12, 24)) && passt(igel, am(6, 24)));
+        assert!(!passt("Bei Himbeeren weiß ich den Weg.", am(4, 16)) && passt("Eins noch.", am(12, 24)));
     }
 }

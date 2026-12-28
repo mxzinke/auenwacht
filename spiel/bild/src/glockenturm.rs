@@ -53,7 +53,7 @@ impl Glockenturm {
         self.schwung = zu(self.schwung, zieht.is_some() as u8 as f32, if zieht.is_some() { AUF } else { AB });
         self.griff = zu(self.griff, zieht.is_some() as u8 as f32, 5.);
         self.seit_schlag += echt;
-        self.tauben.zeige(welt, self.schwung > 0.3 && zieht.is_some(), dt);
+        self.tauben.zeige(welt, self.schwung > 0.3 && zieht.is_some() || crate::tiere::unruhe(welt, b.ort), dt);
         if self.schwung < 0.004 && zieht.is_none() {
             return None;
         }

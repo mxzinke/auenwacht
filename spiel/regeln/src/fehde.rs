@@ -4,12 +4,13 @@ use crate::bauen::Art::*;
 use crate::fest::Anlass;
 use crate::festbau::Festlast;
 use crate::herren::{Herr, SCHICKT};
+use crate::kalender::{self, RUNDE};
 use crate::kampf::Bande;
 use crate::kasse::Posten;
 use crate::leute::{Fuhre, Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{JAHRESZEIT, Ort, Ware, Welt, abstand};
+use crate::{Ort, Ware, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -17,7 +18,7 @@ type Plan = VecDeque<Tun>;
 /// Days between the letter and the drums.
 pub const FRIST: u32 = 4;
 /// A young town is left in peace for so long.
-const SCHONZEIT: u32 = 2 * JAHRESZEIT;
+const SCHONZEIT: u32 = 2 * RUNDE;
 /// So many come when a friend is asked, and what they eat at one meal.
 pub const HELFER: usize = 5;
 /// They make their camp in the afternoon, for everybody to see, and come when it is dark.
@@ -310,7 +311,7 @@ impl Welt {
         let tag = self.tag();
         let Some(f) = self.fehden.laeuft.clone() else {
             // Not in the snow, not in one of the bad years, and not while something else is on.
-            let warm = tag % (4 * JAHRESZEIT) + FRIST + 1 < 3 * JAHRESZEIT;
+            let warm = self.im_jahr() + FRIST + 1 < kalender::WINTER;
             let ruhig = self.vorfall.is_none() && self.fest <= 0. && self.banden.iter().all(|b| b.lager.is_some()) && self.vorhaben.is_none();
             if (9..13).contains(&h)
                 && warm

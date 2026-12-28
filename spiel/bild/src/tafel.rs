@@ -4,6 +4,7 @@ use crate::formen::lade;
 use crate::rat;
 use crate::strecke::Angebot;
 use crate::texte;
+use crate::wappen;
 use crate::wendelin::{self, Spruch};
 use crate::zettel::{self, Hinweis, Zettel};
 use crate::zug::Zugstand;
@@ -28,12 +29,17 @@ mod burg;
 mod einstellungen;
 mod haus;
 mod heer;
+mod jahresband;
 mod karte;
 mod kirche;
 mod land;
+mod landbild;
+mod landtafel;
 mod leiste;
 mod markt;
 mod mensch;
+mod nachbartafel;
+mod rottenleiste;
 mod schweben;
 mod seite;
 mod titel;
@@ -42,7 +48,7 @@ mod werk;
 pub use self::hausbuch::seite_zu;
 pub use self::heer::musterbogen;
 pub use self::titel::{aufbruch, taufname};
-pub use self::{bilder::*, karte::*, schweben::*, werk::*};
+pub use self::{bilder::*, karte::*, rottenleiste::*, schweben::*, werk::*};
 use self::{burg::*, land::*, leiste::*, mensch::*};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
@@ -55,6 +61,8 @@ pub enum Wahl {
     Gebiet(usize),
     /// The little build menu at a spot of free ground.
     Platz(Ort),
+    /// A house of another lord.
+    Nachbar(u32),
 }
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub enum Modus {
@@ -70,11 +78,13 @@ pub enum Modus {
     Wache,
     /// Only the guards of this tower.
     Posten(u32),
+    /// Troops are led: the left button chooses, the right one sends.
+    Heer,
 }
 impl Modus {
     /// Something is being put on the ground: what lies above it makes room.
     pub fn baut(self) -> bool {
-        !matches!(self, Modus::Schau | Modus::Wache | Modus::Posten(_) | Modus::Versetzen(_))
+        !matches!(self, Modus::Schau | Modus::Wache | Modus::Posten(_) | Modus::Versetzen(_) | Modus::Heer)
     }
 }
 /// Something large that asks once before it begins.
@@ -127,6 +137,7 @@ pub enum Wunsch {
     Rueckweg,
     Tu(Befehl),
     Modus(Modus),
+    Rotte(Rottenwunsch),
     BauHier(Art, Ort),
     /// The ring the steward has drawn.
     RingVorschlag,
@@ -489,6 +500,9 @@ pub struct Tafel {
     /// A lord wants something of us, and the days are running.
     fehde: Ecke,
     zug: Ecke,
+    /// Our troops, while one leads them, and the frame that catches several.
+    trupp: Ecke,
+    zieht: Option<Gd<Panel>>,
     karte: Ecke,
     kampf: Ecke,
     rahmen: Option<Gd<Panel>>,
@@ -501,6 +515,9 @@ pub struct Tafel {
     passend: Passend,
     schleier: Gd<ColorRect>,
     zeiger: Option<Gd<TextureRect>>,
+    /// Points at today on the ribbon of the year, and the day that stood there last.
+    nadel: Option<Gd<Control>>,
+    datum: u32,
     takt: f32,
     /// The part that had to wait last time: it does not wait twice, or a slow machine never sees it.
     dran: usize,
@@ -637,6 +654,7 @@ impl Tafel {
         let widerruf = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let fehde = Ecke::neu(&mut wurzel, L::TOP_LEFT, 12., 146.);
         let zug = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -184.);
+        let trupp = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let rueck = Ecke::neu(&mut wurzel, L::CENTER_BOTTOM, 0., -112.);
         let karte = Ecke::neu(&mut wurzel, L::BOTTOM_RIGHT, -12., -10.);
         let kampf = Ecke::neu(&mut wurzel, L::CENTER_TOP, 0., 84.);
@@ -665,6 +683,8 @@ impl Tafel {
             widerruf,
             fehde,
             zug,
+            trupp,
+            zieht: None,
             karte,
             kampf,
             rahmen: None,
@@ -675,6 +695,8 @@ impl Tafel {
             passend: Passend::default(),
             schleier,
             zeiger: None,
+            nadel: None,
+            datum: u32::MAX - 1,
             takt: 0.,
             dran: 0,
             schwebe,
@@ -731,6 +753,7 @@ impl Tafel {
             &mut self.fehde,
             &mut self.widerruf,
             &mut self.zug,
+            &mut self.trupp,
             &mut self.karte,
         ] {
             e.stempel = 0;
@@ -757,6 +780,7 @@ impl Tafel {
         for (e, y) in [
             (&mut self.seite, -112. - if eng { reihe } else { 0. }),
             (&mut self.widerruf, -112. - reihe - zug),
+            (&mut self.trupp, -112. - reihe),
             (&mut self.rueck, -112. - reihe - weg),
             (&mut self.zug, if reihe > 0. { -112. - reihe } else { -184. }),
         ] {
@@ -849,15 +873,22 @@ impl Tafel {
             // Noon stands above, midnight below with the moon.
             z.set_rotation((welt.stunde() / 24. + 0.5) * std::f32::consts::TAU);
         }
+        if let Some(n) = &mut self.nadel {
+            jahresband::stecke(n, welt);
+        }
         if s.blatt.is_none() {
             self.boegen_fuellen(welt);
         }
         if let Some(n) = &mut self.nachzug {
-            if !n.liste.is_instance_valid() || s.blatt != Some(Blatt::Karte) || n.naechstes >= welt.land.gebiete.len() {
+            if !n.liste.is_instance_valid() || s.blatt != Some(Blatt::Karte) || n.naechstes >= n.schritte {
                 self.nachzug = None;
             } else {
                 n.naechstes += 1;
-                self.werk.landzeile(welt, n, n.naechstes - 1);
+                if karte::weit(&welt.land) {
+                    self.werk.landschritt(welt, n, n.naechstes - 1);
+                } else {
+                    self.werk.landzeile(welt, n, n.naechstes - 1);
+                }
             }
         }
         if self.takt > 0. {
@@ -950,7 +981,7 @@ impl Tafel {
         let st = stempel(|h| {
             format!("{:?}", s.blatt).hash(h);
             match s.blatt {
-                Some(Blatt::Karte) => (landstempel(welt), kartenstand(), welt.stunde() as i32).hash(h),
+                Some(Blatt::Karte) => (landstempel(welt), kartenstand(), if karte::weit(&welt.land) { 0 } else { welt.stunde() as i32 }).hash(h),
                 Some(Blatt::Jahr) => (welt.jahrbuch.gelesen.as_ref().map(|j| j.jahr), s.jahr).hash(h),
                 Some(Blatt::Beutel) => (welt.woche(), welt.taler, welt.zahltag_in(), welt.sold_gesamt(), welt.unterhalt(), welt.kassentage()).hash(h),
                 Some(Blatt::Laden) => crate::ablage().stempel().hash(h),
@@ -985,7 +1016,7 @@ impl Tafel {
             merke(gelesen, stempel(|h| format!("{blatt:?}").hash(h)));
             let innen: Gd<Control> = match blatt {
                 Blatt::Karte => {
-                    let (k, l, n) = w.karte(welt, kartenbreite);
+                    let (k, l, n) = if karte::weit(&welt.land) { w.landtafel(welt, kartenbreite) } else { w.karte(welt, kartenbreite) };
                     *rolle = Some((l, n.liste.clone().upcast()));
                     *nachzug = Some(n);
                     k.upcast()

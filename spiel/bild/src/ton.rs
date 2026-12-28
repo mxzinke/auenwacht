@@ -5,6 +5,7 @@ use crate::leute::Schlag;
 
 use godot::classes::*;
 use godot::prelude::*;
+use regeln::kalender::um;
 use regeln::natur::kurve;
 use regeln::{Art, Welt};
 use serde::Deserialize;
@@ -506,7 +507,7 @@ impl Ton {
         let frueh = (1. - ((h - auf - 0.7) / 1.6).abs()).clamp(0., 1.);
         let hoch = ((b.weit - 12.) / 90.).clamp(0., 1.);
         let j = welt.jahreszeit() as usize;
-        let tag = regeln::natur::jahrestag(welt.uhr());
+        let gang = welt.jahresgang();
         let wald = (welt.land.baeume.iter().filter(|x| regeln::abstand(x.ort, [b.x, b.z]) < 26.).count() as f32 / 40.).min(1.);
         let wasser = (0..16).filter(|k| welt.land.nass([b.x + 18. * (*k as f32 * 0.39).sin(), b.z + 18. * (*k as f32 * 0.39).cos()])).count() as f32 / 16.;
         // A brook is heard before it is seen, but only close by.
@@ -558,7 +559,7 @@ impl Ton {
             let (w, r) = (self.zufall() * 6.28, 22. + 20. * self.zufall());
             let ort = Vector3::new(b.x + r * w.sin(), 9., b.z + r * w.cos());
             let ruf = if nacht > 0.7 {
-                if (2. ..5.).contains(&tag) && z < 0.4 {
+                if (um(4, 16)..um(6, 10)).contains(&gang) && z < 0.4 {
                     "nightingale"
                 } else if j == 3 && z < if heult { 0.75 } else { 0.2 } {
                     "howl"
@@ -573,7 +574,7 @@ impl Ton {
                     (_, 3) => "woodpecker",
                     // Nobody sings in the rain.
                     _ if wetter.regen > 0.4 => "crow",
-                    (_, 0 | 1) if tag < 6. => "blackbird",
+                    (_, 0 | 1) if gang < um(7, 16) => "blackbird",
                     _ => "songbird",
                 }
             };

@@ -59,6 +59,7 @@ pub struct Kraut {
     beete: Vec<Beet>,
     /// Plots that still wait to be planted, a few in every picture.
     offen: Vec<Flaeche>,
+    tuempel: crate::strich::Tuempel,
     feld: Gd<Node3D>,
     buendel: Vec<Gd<ArrayMesh>>,
 }
@@ -318,7 +319,7 @@ impl Kraut {
         gruppen.extend(saat.adern.iter().map(|p| p.gruppe(STEIN, 105.)));
         crate::atem::atme();
         boden.flaechen(&[], &[]);
-        Self { eltern: eltern.clone(), feld, buendel, beete: vec![], offen: vec![], gruppen, frost: false, weiss: false }
+        Self { eltern: eltern.clone(), feld, buendel, beete: vec![], offen: vec![], tuempel: crate::strich::Tuempel::neu(land), gruppen, frost: false, weiss: false }
     }
     /// Lays out what the eye comes near to and puts away what it leaves behind.
     pub fn zeige(&mut self, land: &Land, boden: &Boden, auge: Vector3) {
@@ -350,7 +351,7 @@ impl Kraut {
                         frei -= 1;
                     }
                     if let (Some((ecke, z)), false) = (g.samen, g.gesaet) {
-                        let neu = saee(land, g.mitte, &[(0, &saat::halme(ecke, &mut Zufall(z), land, boden.daten()))]);
+                        let neu = saee(land, g.mitte, &[(0, &saat::halme(ecke, &mut Zufall(z), land, boden.daten(), &self.tuempel))]);
                         (g.gesaet, g.kacheln) = (true, neu.kacheln);
                         g.daten = PackedFloat32Array::from(neu.daten.as_slice());
                         // Bare rock or water.

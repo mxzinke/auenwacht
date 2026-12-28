@@ -83,11 +83,15 @@ impl Tiere {
             // He never stands about long: grass is grass, also in somebody's garden.
             t.noch -= zeit;
             let geht = weg > 0.00001 && (g.tempo > 0.05 || weit > 0.05);
-            let muss = weit > 0.05 && t.clip == "liegen";
+            // Nobody lies while something burns or fights near by.
+            let wach = was_schreckt(&self.gefahren, Sorte::Ochse, t.ort, false).is_some();
+            let muss = (weit > 0.05 || wach) && t.clip == "liegen";
             if geht || dreh.abs() > 0.12 {
                 self.stelle(&mut t, "gehen");
                 t.noch = 1.5;
             } else if muss || lage.is_some_and(|l| matches!(l, Lage::Strick(_))) {
+                self.stelle(&mut t, "stehen");
+            } else if wach {
                 self.stelle(&mut t, "stehen");
             } else if welt.nacht() {
                 // They lie down one after the other, on grass and not on the road.

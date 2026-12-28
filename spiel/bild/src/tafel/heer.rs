@@ -1,6 +1,5 @@
 //! Troops and other lords on the sheets.
 use super::*;
-use crate::wappen;
 use zimmerei::heraldik::{Rottenzeichen, Wappen};
 
 /// All shields and signs on one sheet, in the sizes in which the game shows them.

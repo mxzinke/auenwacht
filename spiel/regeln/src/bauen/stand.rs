@@ -93,6 +93,34 @@ impl Welt {
     pub(crate) fn saege_wartet(&self, b: &Bau) -> bool {
         b.art == Saege && self.am_bau_fehlt(Stamm) > 0 && self.bestand(Bretter) >= self.am_bau_fehlt(Bretter) as u32
     }
+    /// From sunrise to sunset there is light enough to build, longer than the working day lasts.
+    pub fn bauhell(&self) -> bool {
+        !self.nacht()
+    }
+    /// Some house is not finished yet. Walls and roads have time, and the church has its own people.
+    pub(crate) fn baustelle(&self) -> bool {
+        self.bauten.iter().any(|b| !b.fertig() && !b.abriss && !b.art.reihe() && b.kirche.is_none())
+    }
+    /// What a site waits for on which nothing moves.
+    pub fn wartet_auf(&self, b: &Bau) -> Option<Warten> {
+        if b.fertig() || b.abriss || b.art.reihe() || b.kirche.is_some() {
+            return None;
+        }
+        if let Lage::WartetBau(w) = self.lage(b.id) {
+            return Some(Warten::Ware(w));
+        }
+        let dran = |t: &Tun| match t {
+            Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i)) => *i == b.id,
+            Tun::Tu(_, _, Wirkung::Gib(Stelle::Bau(i), ..)) => *i == b.id,
+            Tun::Tu(_, _, Wirkung::Baum(i) | Wirkung::Entasten(i, _)) => self.land.baeume.get(*i as usize).is_some_and(|t| b.baum_stoert(t)),
+            _ => false,
+        };
+        // A moment between two strokes is no waiting.
+        if b.ruhe < 8. || self.leute.iter().any(|m| m.haltung != crate::leute::Haltung::Tot && m.plan.iter().any(dran)) {
+            return None;
+        }
+        Some(if self.bauhell() { Warten::Haende } else { Warten::Nacht })
+    }
     pub fn lage(&self, id: u32) -> Lage {
         let Some(b) = self.bau(id) else { return Lage::Ruht };
         if !b.fertig() {
@@ -175,6 +203,13 @@ impl Welt {
             _ => None,
         }
     }
+}
+/// What an unfinished house waits for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Warten {
+    Ware(Ware),
+    Haende,
+    Nacht,
 }
 pub type Rezept = (f32, &'static [(Ware, u16)], &'static [(Ware, u16)]);
 /// What the smith makes when the guards need it.

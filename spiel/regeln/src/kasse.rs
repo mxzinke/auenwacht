@@ -1,10 +1,11 @@
 //! The purse: every thaler in and out under its own sign, pay for the guards and masons for the castle.
 //! None of it before the place holds a market, and never without a warning.
 use crate::festbau::Festlast;
+use crate::kalender::{JAHR, RUNDE};
 use crate::leute::{Haltung, Mensch, Tun, Wirkung};
 use crate::welt::Was;
 use crate::wunsch::Rang;
-use crate::{Art::*, JAHRESZEIT, Ort, Ware::*, Welt, abstand};
+use crate::{Art::*, Ort, Ware::*, Welt, abstand};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
@@ -34,7 +35,7 @@ impl Posten {
 }
 /// Thalers a guard gets on each pay day, for the four days since the last. In the first year guards and masons do it for half, among friends.
 pub const SOLD: i32 = 14;
-pub const FREUNDSCHAFT: u32 = 4 * JAHRESZEIT;
+pub const FREUNDSCHAFT: u32 = JAHR;
 /// Mortar and tiles: for the castle as it stands, for each step of it, and so many pieces of wall for a thaler.
 pub const UNTERHALT: [i32; 3] = [12, 11, 4];
 /// Nobody remembers more than so many weeks that he is still owed: a debt that only grows is never paid.
@@ -122,7 +123,7 @@ impl Welt {
     pub fn woche(&self) -> [i32; POSTEN] {
         let mut s = [0; POSTEN];
         let alt = (self.tag() - self.kasse.tag.min(self.tag())) as usize;
-        for t in self.kasse.tage.iter().rev().take((JAHRESZEIT as usize).saturating_sub(alt)) {
+        for t in self.kasse.tage.iter().rev().take((RUNDE as usize).saturating_sub(alt)) {
             s.iter_mut().zip(t).for_each(|(s, t)| *s += t);
         }
         s
@@ -165,7 +166,7 @@ impl Welt {
         let fertig = self.kasse.maurer == t + 1 && self.heute_zahltag() && self.dorf().all(|m| m.sold == t + 1 || !self.im_sold(m));
         let vorbei = self.stunde() >= ZU as f32 || fertig;
         let ab = (t + vorbei as u32).max(self.kasse.ab.saturating_sub(1));
-        (ab.div_ceil(JAHRESZEIT) * JAHRESZEIT) - t
+        (ab.div_ceil(RUNDE) * RUNDE) - t
     }
     /// What a careful lord leaves in the purse before he begins something big: all of the pay when it is due tomorrow,
     /// half of it as long as a market comes first.
@@ -178,7 +179,7 @@ impl Welt {
         if self.zahlt_sold() { (self.sold_gesamt() + self.unterhalt() - self.taler).max(0) } else { 0 }
     }
     fn heute_zahltag(&self) -> bool {
-        self.kasse.ab > 0 && self.tag() + 1 >= self.kasse.ab && self.tag() % JAHRESZEIT == 0
+        self.kasse.ab > 0 && self.tag() + 1 >= self.kasse.ab && self.tag() % RUNDE == 0
     }
     pub(crate) fn im_sold(&self, m: &Mensch) -> bool {
         m.tot.is_none() && !m.fort && m.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.art == Wachturm)
@@ -193,7 +194,7 @@ impl Welt {
     }
     /// How many days the book goes back, four at most.
     pub fn kassentage(&self) -> i32 {
-        (self.kasse.tage.len() as u32).clamp(1, JAHRESZEIT) as i32
+        (self.kasse.tage.len() as u32).clamp(1, RUNDE) as i32
     }
     /// Where the pay lies out, and which way whoever counts it looks.
     pub fn zahltisch(&self) -> (Ort, f32) {
@@ -213,7 +214,7 @@ impl Welt {
         if self.kasse.ab == 0 {
             // The first guard under market rights: from the pay day after the next one on.
             if h == 9 && wachen {
-                self.kasse.ab = (tag / JAHRESZEIT + 1) * JAHRESZEIT + 1;
+                self.kasse.ab = (tag / RUNDE + 1) * RUNDE + 1;
                 self.kasse.maurer = tag + 1;
                 let ort = self.bauten[0].tuer();
                 self.melde(Was::Soldbeginn(SOLD / 2), ort);
@@ -221,7 +222,7 @@ impl Welt {
             return;
         }
         // The year among friends is over, and that is said four days before.
-        if h == 9 && wachen && tag + 1 + JAHRESZEIT == self.kasse.ab + FREUNDSCHAFT {
+        if h == 9 && wachen && tag + 1 + RUNDE == self.kasse.ab + FREUNDSCHAFT {
             let ort = self.bauten[0].tuer();
             self.melde(Was::Soldbeginn(SOLD), ort);
         }
