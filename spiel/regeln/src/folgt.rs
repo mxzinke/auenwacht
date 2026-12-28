@@ -27,10 +27,18 @@ impl Welt {
     pub fn kommt_von_allein(&self, art: Art) -> bool {
         eltern(art).is_some_and(|h| self.hat(h)) && !self.gefolgt.contains(&art) && !self.bauten.iter().any(|b| b.art == art)
     }
+    /// There has never been a stone here, and something waits for one.
+    pub(crate) fn erster_stein_fehlt(&self) -> bool {
+        self.geschichte.gemacht[Stein as usize] == 0 && self.bestand(Stein) == 0 && self.am_bau_fehlt(Stein) > 0
+    }
     /// The wood is spoken for: what the lord has ordered lacks some of it.
     pub fn holz_vergeben(&self, art: Art) -> bool {
         // As long as nobody saws, the boards the others wait for come from here and from nowhere else.
         if self.erste_stunde() && matches!(art, Holzfaeller | Saege) {
+            return false;
+        }
+        // And without stone the castle does not get out of the ground.
+        if art == Steinbruch && self.erster_stein_fehlt() {
             return false;
         }
         art.plan().preis.iter().filter(|x| matches!(x.0, Stamm | Bretter)).any(|&(w, n)| {

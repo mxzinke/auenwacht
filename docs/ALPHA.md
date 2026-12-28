@@ -8,7 +8,6 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 
 ## Spielspaß
 
-- [ ] **Stein in der ersten Stunde.** Er kommt oft erst nach 45 bis 60 Minuten. *Beim Durchspielen prüfen*
 - [ ] **Vierfaches Tempo sieht und klingt gut.** Gebaut sind kurze Nacht, eigenes Wetter und 2×/4×, Bild und Ton bei 4× sind noch zu prüfen.
 - [ ] **Immer etwas zu tun.** In keiner Minute sitzt man nur da. Ab dem fertigen Dorf ist das weitgehend erreicht, im frischen Lager gibt es noch Lücken. *In Arbeit*
 - [ ] **Erste Stunde als Anfänger durchgespielt.** Zwei Runden mit Prüfern sind eingearbeitet, jetzt zählt das Urteil von echten Spielern.
@@ -16,6 +15,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 - [ ] **Steuerbeutel auf der Straße angesehen.** Das Blatt „Markt und Truhe“ ist geprüft.
 - [ ] **Geld behält ein Ziel.** Spätere große Häuser kosten mehr, auch im Sommer gibt es etwas zu sparen.
 - [ ] **Die Leute reden dezent altdeutsch.** Eine Tonprobe mit 99 Sätzen liegt beim Auftraggeber. Nach seinem Ja folgen alle gesprochenen Sätze und eine zweite Tabelle. Elf Zeilen von Wendelin müssen dann neu gesprochen werden.
+- [ ] **Auch die Dorfleute haben Stimmen.** Neun Probestimmen aus einem freien Modell liegen vor, nach dem Anhören entscheidet der Auftraggeber.
 - [ ] **Hunger, Winter und Angriffe neu abgestimmt,** wenn alles oben zusammen ist. Ein Jahr mit Winter und Verteidigung ist von einem Fremden durchgespielt.
 
 ## Aussehen
@@ -32,7 +32,7 @@ Hier steht nur, was offen ist. Erledigtes fliegt raus. Stand: 28.12.2026, mittag
 - [ ] **60 Bilder auf dem MacBook Air bleiben 60,** auch mit allen neuen Elementen, im Winter, in der großen Stadt und im Kampf.
 - [ ] **„Strom sparen“ auf dem Mac geprüft** (ab Build.6).
 - [ ] **Unter Windows gestartet und gespielt.** Bisher gibt es dazu keine Rückmeldung.
-- [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Die Lösung ist gebaut, das Paket fehlt noch.
+- [ ] **Erster Start auf dem Mac ohne minutenlanges Vorbereiten.** Ab Build.9 liegen die fertigen Shader für den Mac bei, zu prüfen ist der erste Start.
 - [ ] **Alte Spielstände laden** auch nach den großen Änderungen am Anfang.
 - [ ] **Kein bekannter Fehler, der stört.** Alle Proben sind grün.
 - [ ] **Code und Dokumente aufgeräumt,** danach einmal von außen geprüft.

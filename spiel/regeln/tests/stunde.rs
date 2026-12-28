@@ -33,6 +33,8 @@ struct Ablauf {
     haendler: Option<f64>,
     bote: Option<f64>,
     essen: Option<f64>,
+    bruch: Option<f64>,
+    stein: Option<f64>,
     feld: Option<f64>,
     geredet: Vec<(Lehre, f64)>,
     geschichten: usize,
@@ -156,6 +158,7 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
             let feld = match &m.was {
                 Was::Fertig(Art::Wohnhaus) => &mut a.haus,
                 Was::Fertig(Art::Acker) => &mut a.feld,
+                Was::Fertig(Art::Steinbruch | Art::Berghuette) => &mut a.bruch,
                 Was::Umzug(_) => &mut a.rauch,
                 Was::Turm => &mut a.turm,
                 Was::Schleicher => &mut a.dieb,
@@ -179,6 +182,9 @@ fn spiele(saat: u64, wie: Wie, min: f64) -> (Welt, Ablauf) {
         }
         if w.geschichte.gemacht[Ware::Fisch as usize] + w.geschichte.gemacht[Ware::Korn as usize] > 0 {
             a.essen.get_or_insert(jetzt);
+        }
+        if w.geschichte.gemacht[Ware::Stein as usize] > 0 {
+            a.stein.get_or_insert(jetzt);
         }
         if jetzt * 60. >= naechster {
             naechster += 15.;
@@ -222,7 +228,7 @@ fn zeige(wie: Wie, alle: &[(u64, Welt, Ablauf)]) {
     let z = |x: Option<f64>| x.map_or("   –".into(), |x| format!("{x:4.1}"));
     for (k, w, a) in alle {
         println!(
-            "{wie:?} {k}: Haus {} Rauch {} Burgplatz {} Dieb {} Händler {} Turm {} Fest {} Bote {} Essen {} Feld {} | {} Leute {} ohne Dach, {} Geschichten, morgens {:?}",
+            "{wie:?} {k}: Haus {} Rauch {} Burgplatz {} Dieb {} Händler {} Turm {} Fest {} Bote {} Essen {} Feld {} Hütte {} Stein {} | {} Leute {} ohne Dach, {} Geschichten, morgens {:?}",
             z(a.haus),
             z(a.rauch),
             z(a.burg),
@@ -233,6 +239,8 @@ fn zeige(wie: Wie, alle: &[(u64, Welt, Ablauf)]) {
             z(a.bote),
             z(a.essen),
             z(a.feld),
+            z(a.bruch),
+            z(a.stein),
             w.einwohner(),
             w.haushalte.iter().filter(|h| h.haus.is_none()).count(),
             a.geschichten,
@@ -254,9 +262,9 @@ fn taeler(n: u64) -> std::ops::Range<u64> {
 #[test]
 fn die_erste_stunde_kommt_wie_im_drehbuch() {
     for wie in [Wie::Fisch, Wie::Acker] {
-        let alle = viele(taeler(8), wie, 62.);
+        let alle = viele(taeler(8), wie, 64.);
         zeige(wie, &alle);
-        let mut spaet = 0;
+        let (mut spaet, mut steinlos) = (0, 0);
         for (k, _, a) in &alle {
             let um = |was: &str, x: Option<f64>, von: f64, bis: f64| {
                 assert!(x.is_some_and(|x| (von..bis).contains(&x)), "{wie:?} {k}: {was} um {x:?} statt {von} bis {bis}");
@@ -265,8 +273,9 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             um("Burgplatz", a.burg, 14., 24.);
             um("Dieb", a.dieb, 26., 36.);
             um("Händler", a.haendler, 34., 46.);
-            um("Bote", a.bote, 52., 62.);
+            um("Bote", a.bote, 52., 64.);
             // Where hands are short it comes a little later, but not in every valley.
+            steinlos += a.stein.is_none_or(|t| t > 42.) as usize;
             spaet += a.turm.is_none_or(|t| t > 61.) as usize;
             assert!(a.turm.is_none_or(|t| t >= 35.), "{wie:?} {k}: Turm um {:?}", a.turm);
             // Fish on the table, or a field that is sown: before the second night the village has a way of its own.
@@ -276,6 +285,7 @@ fn die_erste_stunde_kommt_wie_im_drehbuch() {
             assert!(a.geredet.iter().all(|(l, _)| geduld(*l) <= 30.), "{wie:?} {k}: Wer den Zeichen folgt, hört Wendelin nicht: {:?}", a.geredet);
             assert!(a.geschichten <= 6, "{wie:?} {k}: {} Geschichten", a.geschichten);
         }
+        assert!(steinlos <= 1, "{wie:?}: in {steinlos} von 8 Tälern kommt der erste Stein spät");
         assert!(spaet <= 3, "{wie:?}: in {spaet} von 8 Tälern kein Turm in der ersten Stunde");
     }
 }

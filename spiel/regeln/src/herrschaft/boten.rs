@@ -71,6 +71,10 @@ impl Welt {
         }
         Ok(self.bedenkt(nr, Seite::Wir, was))
     }
+    /// Whether anybody at all could go just now.
+    pub fn bote_frei(&self) -> bool {
+        self.bote_waehlen().is_some()
+    }
     /// Somebody with good legs who is not needed elsewhere just now.
     fn bote_waehlen(&self) -> Option<u32> {
         let frei = |m: &&Mensch| {

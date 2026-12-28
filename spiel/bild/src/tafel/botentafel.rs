@@ -45,6 +45,20 @@ fn reicht(welt: &Welt, nr: u8, summen: &[i32], was: impl Fn(i32) -> Angebot) -> 
     let v: Vec<_> = summen.iter().filter_map(|&t| welt.botenrat(nr, was(t)).ok().map(|r| (was(t), r))).collect();
     v.iter().find(|x| x.1 > 3.).or(v.last()).copied()
 }
+/// Why our messenger cannot carry this over to them just now.
+fn warum_nicht(welt: &Welt, nr: u8, a: Angebot) -> Option<String> {
+    let heiratet = || welt.herrschaft(nr).is_some_and(|h| h.heiratsfaehig().is_some());
+    let wort = match a {
+        // A threat nobody would take seriously is not worth a sign.
+        Angebot::Tribut(_) => return None,
+        Angebot::Bund if welt.herrschaften.verbuendet(Seite::Wir, Seite::Herr(nr)) => "Mit ihnen bist du schon verbündet.".into(),
+        Angebot::Heirat(_) if !heiratet() => "Dort ist gerade niemand alt genug zum Heiraten und noch zu haben.".into(),
+        _ if !welt.bote_frei() => "Gerade hat bei uns niemand Zeit für den weiten Weg.".into(),
+        Angebot::Geschenk(t) if welt.taler < t => format!("Ein Geschenk kostet {t} Taler, dir fehlen noch {}.", t - welt.taler),
+        _ => return None,
+    };
+    Some(wort)
+}
 /// Nobody knows, but one has a feeling.
 fn ahnung(r: f32) -> &'static str {
     if r > 3. {
@@ -120,8 +134,18 @@ impl Werk {
             z.add_child(&self.satz(wort, 16, 230.));
             return Some(z);
         }
-        let mut dazu = |ordner, name, wort: &str, w: Option<(Angebot, f32)>| {
-            let Some((a, r)) = w else { return };
+        let mut dazu = |ordner, name, wort: &str, sonst: Angebot, w: Option<(Angebot, f32)>| {
+            let Some((a, r)) = w else {
+                // It stays where one looks for it and says what is in the way.
+                if let Some(grund) = warum_nicht(welt, nr, sonst) {
+                    let zusatz = vec![Zusatz::neu("grund", "fehlt", grund).wie(false)];
+                    let mut k = self.knopf_mit(bild(ordner, name), 52., false, wort, self.wahlzettel(wort, zusatz), Wunsch::Tu(Befehl::Bote(nr, sonst)));
+                    k.set_disabled(true);
+                    k.add_theme_color_override("icon_disabled_color", Color::from_rgba(1., 1., 1., 0.4));
+                    z.add_child(&k);
+                }
+                return;
+            };
             let fragt = !matches!(a, Angebot::Geschenk(_));
             let mut s = self.stapel(3);
             s.add_child(&self.knopf_mit(bild(ordner, name), 52., false, wort, self.wahlzettel(wort, preis_und_bedingung(welt, nr, a, r)), Wunsch::Tu(Befehl::Bote(nr, a))));
@@ -131,16 +155,16 @@ impl Werk {
             }
             z.add_child(&s);
         };
-        dazu("grund", "dank", "Einen Boten mit einem Geschenk schicken.", reicht(welt, nr, &[10], Angebot::Geschenk));
+        dazu("grund", "dank", "Einen Boten mit einem Geschenk schicken.", Angebot::Geschenk(10), reicht(welt, nr, &[10], Angebot::Geschenk));
         // Peace is for those who have a quarrel.
         if welt.gunst_von(nr, Seite::Wir) < -0.5 || welt.feindlich(nr) {
-            dazu("grund", "sicher", "Frieden anbieten.", reicht(welt, nr, &[0, 10, 20, 40], Angebot::Frieden));
+            dazu("grund", "sicher", "Frieden anbieten.", Angebot::Frieden(0), reicht(welt, nr, &[0, 10, 20, 40], Angebot::Frieden));
         }
-        dazu("grund", "wort", "Ein Bündnis anbieten. Dann helfen wir einander, wenn jemand angreift.", reicht(welt, nr, &[0], |_| Angebot::Bund));
+        dazu("grund", "wort", "Ein Bündnis anbieten. Dann helfen wir einander, wenn jemand angreift.", Angebot::Bund, reicht(welt, nr, &[0], |_| Angebot::Bund));
         let wort = "Um eine Hochzeit bitten. Unsere Häuser werden eine Familie, und ohne andere Erben bekommen wir einmal ihr Land.";
-        dazu("grund", "fest", wort, reicht(welt, nr, &[0, 20, 40, 80], Angebot::Heirat));
+        dazu("grund", "fest", wort, Angebot::Heirat(0), reicht(welt, nr, &[0, 20, 40, 80], Angebot::Heirat));
         // One threatens only whom it might impress.
-        dazu("grund", "angst", "Abgaben fordern, ein Jahr lang.", reicht(welt, nr, &[10], Angebot::Tribut).filter(|x| x.1 > -6.));
+        dazu("grund", "angst", "Abgaben fordern, ein Jahr lang.", Angebot::Tribut(10), reicht(welt, nr, &[10], Angebot::Tribut).filter(|x| x.1 > -6.));
         (z.get_child_count() > 0).then_some(z)
     }
     /// He has beaten us and wants thalers or land.

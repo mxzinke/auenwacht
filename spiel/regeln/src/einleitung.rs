@@ -351,11 +351,18 @@ impl Welt {
         let tor = self.bauten[0].welt([0., 22.]);
         let baum = |o: Ort| self.land.baeume.iter().filter(|b| b.reif() && abstand(b.ort, o) < 14.).count();
         let weit = if matches!(art, Berghuette | Uferhaus) { 2600 } else { 1400 };
-        (0..weit)
-            .map(|k| (k as f32 * 2.399, 8. + (k as f32).sqrt() * 2.1))
-            .map(|(w, r)| [tor[0] + r * w.sin(), tor[1] + r * w.cos()])
-            .filter(|&o| art != Forsthuette || baum(o) > 8)
-            .find(|&o| (0..4).any(|k| self.grund_passt(art, o, k as f32 * std::f32::consts::FRAC_PI_4).is_ok()))
+        let sucht = |streng: bool| {
+            (0..weit)
+                .map(|k| (k as f32 * 2.399, 8. + (k as f32).sqrt() * 2.1))
+                .map(|(w, r)| [tor[0] + r * w.sin(), tor[1] + r * w.cos()])
+                .filter(|&o| art != Forsthuette || baum(o) > 8)
+                .find(|&o| {
+                    let dreht = |k: i32| k as f32 * std::f32::consts::FRAC_PI_4;
+                    // A hut in the hills is there for the quarry beside it.
+                    (0..4).map(dreht).any(|d| self.grund_passt(art, o, d).is_ok() && (!streng || self.taugt(art, o, d, Steinbruch)))
+                })
+        };
+        if art == Berghuette { sucht(true).or_else(|| sucht(false)) } else { sucht(false) }
     }
     /// Who waves for it: one with free hands, at the place itself. For the house one of each family stands before it.
     fn winker(&self, l: Lehre, orte: &[(Art, Ort)]) -> Vec<(u32, Ort, Ort)> {

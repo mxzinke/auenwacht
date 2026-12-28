@@ -344,12 +344,16 @@ impl Welt {
             let dran = |t: &Tun, id: u32| matches!(t, Tun::Tu(_, _, Wirkung::Bauen(i) | Wirkung::Decken(i) | Wirkung::Gib(Stelle::Bau(i), ..)) if *i == id);
             haus.sort_by_cached_key(|b| self.leute.iter().filter(|x| x.plan.iter().any(|t| dran(t, b.id))).count() >= GENUG_AM_BAU);
         }
+        // A few trunks for the first quarry, or the castle waits for its walls all evening.
+        let (bruch, selbst): (Vec<_>, Vec<_>) = selbst.into_iter().partition(|b| b.art == Steinbruch && self.erster_stein_fehlt());
         let wehr = self.bauten.iter().filter(|b| b.wehr.is_some() && !b.fertig() && Some(b.id) != eins).take(crate::ring::ZUGLEICH);
         // One site nobody gets to must not hold up all the others.
         // The church has its own people; the others only carry for it, and last of all. Taking one down is everybody's work.
         let kirche = self.kirche().filter(|b| b.kirche_baut() && Some(b.id) != eins);
         let abends = self.haus_am_abend();
-        for b in zuerst.into_iter().chain(haus).chain(wehr).chain(selbst).chain(burg).chain(kirche).filter(|b| abends.is_none_or(|id| id == b.id) && self.erreichbar(b)) {
+        for b in
+            zuerst.into_iter().chain(bruch).chain(haus).chain(wehr).chain(selbst).chain(burg).chain(kirche).filter(|b| abends.is_none_or(|id| id == b.id) && self.erreichbar(b))
+        {
             if b.abriss {
                 if b.fortschritt > 0. {
                     if self.baue(m, b, p, Wirkung::Abtragen(b.id)) {
@@ -789,7 +793,8 @@ impl Welt {
             if self.tag() < b.kalt_bis || b.art == Wachturm && self.sold_offen() {
                 continue;
             }
-            let soll = b.stellen();
+            // In the camp one man breaks stone, the other is wanted at the building sites.
+            let soll = if b.art == Steinbruch && self.lagerplatz() { 1 } else { b.stellen() };
             if soll == 0 {
                 continue;
             }
