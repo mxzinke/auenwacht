@@ -64,6 +64,11 @@ pub enum Wenn {
     /// Both live in houses; the one who comes lives in a tent.
     Haeuser,
     Zelt,
+    /// The other one lives in a tent.
+    Zelt2,
+    /// Tents around a cart, before there is a castle; or that is behind us, and there is a well and a gate.
+    ImLager,
+    ImDorf,
     /// There is a child in the first house, or in the other one.
     Kind,
     Kind2,
@@ -194,7 +199,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wasser,
         wo: Wo::Brunnen,
-        wenn: &[Uhr(6., 12.)],
+        wenn: &[ImDorf, Uhr(6., 12.)],
         wege: &[w(&[er(0.2), sie(-0.2), Bund(-0.15), R(Streng)]), w(&[er(-0.15), sie(0.15), R(Gerecht)]), gibt(Bretter, 2, w(&[er(0.15), sie(0.15), Alle(0.05), Bund(0.2)]))],
         sonst: &[Bund(-0.2)],
         ..K
@@ -313,7 +318,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Schuld,
         wo: Wo::Drueben,
-        wenn: &[Ab(1)],
+        wenn: &[Haeuser, Ab(1)],
         wege: &[
             w(&[er(0.3), sie(-0.35), Bund(-0.3), R(Streng)]),
             w(&[er(-0.2), sie(0.25), R(Mild), dann(STUNDUNG, 2.)]),
@@ -404,7 +409,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Glaube,
         wo: Wo::Burg,
-        wenn: &[Da(Bretter, 4)],
+        wenn: &[ImDorf, Da(Bretter, 4)],
         wege: &[gibt(Bretter, 2, w(&[er(0.4), sie(-0.15), Alle(0.04)])), gibt(Bretter, 2, w(&[er(-0.2), sie(0.35), Alle(0.04)])), w(&[er(-0.15), sie(-0.1), R(Geizig)])],
         sonst: &[Bund(-0.1)],
         ..K
@@ -491,7 +496,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wetter,
         wo: Wo::Hier,
-        wenn: &[Jahr(0), Uhr(14., 21.), Da(Brennholz, 6)],
+        wenn: &[Haeuser, Jahr(0), Uhr(14., 21.), Da(Brennholz, 6)],
         frist: 170.,
         wege: &[gibt(Brennholz, 4, w(&[er(0.3), sie(-0.15), G(Kohl, 3)])), w(&[er(-0.25), sie(0.2), R(Geizig)])],
         sonst: &[G(Kohl, -2)],
@@ -825,7 +830,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Ehre,
         mit: Mit::Nachbar,
         wo: Wo::Burg,
-        wenn: &[Ruf(Freigebig), Ab(1), Taler(6)],
+        wenn: &[Haeuser, Ruf(Freigebig), Ab(1), Taler(6)],
         wege: &[kostet(4, w(&[er(0.35), sie(-0.2), R(Freigebig)])), kostet(4, w(&[er(-0.2), sie(0.35), R(Freigebig)])), w(&[er(-0.2), sie(-0.2), Alle(0.04), R(Geizig)])],
         ..K
     },
@@ -911,7 +916,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wasser,
         wo: Wo::Brunnen,
-        wenn: &[Nass],
+        wenn: &[ImDorf, Nass],
         wege: &[gibt(Stein, 3, w(&[er(0.3), sie(0.05), Alle(0.05)])), gibt(Brennholz, 2, w(&[er(0.1), sie(0.15)])), w(&[er(-0.2), sie(0.05), R(Geizig)])],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1033,6 +1038,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Vieh,
         wo: Wo::Drueben,
+        wenn: &[Haeuser],
         wege: &[w(&[er(0.25), sie(-0.2), Bund(-0.05)]), w(&[er(-0.2), sie(0.25), Bund(-0.05)]), w(&[er(0.05), sie(0.05), Bund(0.15), R(Gerecht)])],
         sonst: &[Bund(-0.1)],
         ..K
@@ -1146,6 +1152,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Schuld,
         wo: Wo::Drueben,
+        wenn: &[Haeuser],
         wege: &[
             w(&[er(0.25), sie(-0.2), Bund(-0.1), R(Streng)]),
             w(&[er(-0.2), sie(0.25), Bund(-0.05), R(Mild)]),
@@ -1158,7 +1165,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Vieh,
         wo: Wo::Drueben,
-        wenn: &[NichtWinter],
+        wenn: &[Haeuser, NichtWinter],
         wege: &[w(&[er(0.3), sie(-0.25), Bund(-0.1), R(Streng)]), w(&[er(-0.25), sie(0.2), R(Mild)]), kostet(2, w(&[er(0.2), sie(0.1), Bund(0.1), R(Freigebig)]))],
         sonst: &[Bund(-0.15)],
         ..K
@@ -1176,6 +1183,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Vieh,
         wo: Wo::Hier,
+        wenn: &[Haeuser],
         wege: &[w(&[er(0.3), sie(-0.2), Bund(-0.05), R(Mild)]), w(&[er(-0.3), sie(0.2), R(Streng)]), gibt(Bretter, 1, w(&[er(0.2), sie(0.05), Bund(0.05), R(Gerecht)]))],
         sonst: &[Bund(-0.1)],
         ..K
@@ -1184,7 +1192,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Grenze,
         wo: Wo::Beet2,
-        wenn: &[NichtWinter],
+        wenn: &[Haeuser, NichtWinter],
         wege: &[w(&[er(0.25), sie(-0.25), Bund(-0.15), R(Parteiisch)]), w(&[er(-0.2), sie(0.2), R(Gerecht)]), w(&[er(0.05), sie(-0.05), Bund(0.2)])],
         sonst: &[Bund(-0.1)],
         ..K
@@ -1246,7 +1254,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Fest,
         wo: Wo::Brunnen,
-        wenn: &[Uhr(12., 22.4)],
+        wenn: &[ImDorf, Uhr(12., 22.4)],
         wege: &[w(&[er(0.25), sie(-0.15), Alle(0.05)]), w(&[er(-0.25), sie(0.2), Alle(-0.03), R(Streng)]), w(&[er(0.1), sie(0.05), Alle(-0.02), Bund(0.15)])],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1264,7 +1272,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Kinder,
         wo: Wo::Drueben,
-        wenn: &[Kind],
+        wenn: &[Haeuser, Kind],
         wege: &[gibt(Bretter, 1, w(&[er(0.25), sie(-0.2), Alle(0.05)])), w(&[er(-0.2), sie(0.2), R(Streng)]), gibt(Bretter, 2, w(&[er(0.15), sie(0.1), Alle(0.03), Bund(0.05)]))],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1289,6 +1297,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Laerm,
         wo: Wo::Burg,
+        wenn: &[Haeuser],
         wege: &[w(&[er(0.2), sie(-0.25), G(Stamm, 2), R(Streng)]), w(&[er(-0.2), sie(0.2), R(Mild)]), w(&[er(0.05), sie(-0.05), Alle(0.03), Bund(0.05)])],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1315,6 +1324,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Diebstahl,
         wo: Wo::Lager,
+        wenn: &[Haeuser],
         wege: &[
             w(&[er(0.25), sie(-0.3), Bund(-0.15), R(Streng)]),
             w(&[er(-0.1), sie(0.3), G(Bretter, -1), R(Mild)]),
@@ -1344,7 +1354,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Arbeit,
         wo: Wo::Brunnen,
-        wenn: &[Uhr(7., 18.)],
+        wenn: &[ImDorf, Uhr(7., 18.)],
         wege: &[w(&[er(0.2), sie(-0.25), G(Stamm, 1), R(Streng)]), w(&[er(-0.2), sie(0.25), Alle(0.05), G(Stamm, -1), R(Mild)]), w(&[er(0.05), sie(0.05), Alle(0.02), Bund(0.05)])],
         sonst: &[Bund(-0.05)],
         ..K
@@ -1367,7 +1377,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Wasser,
         wo: Wo::Brunnen,
-        wenn: &[NichtWinter],
+        wenn: &[Haeuser, NichtWinter],
         wege: &[w(&[er(0.2), sie(-0.2), G(Kohl, 2), Bund(-0.05)]), w(&[er(-0.2), sie(0.25), Alle(0.03), Bund(-0.05)]), w(&[er(-0.1), sie(-0.05), Bund(0.2), R(Gerecht)])],
         sonst: &[Bund(-0.1)],
         ..K
@@ -1429,7 +1439,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Laerm,
         wer: Wer::In(Fischer),
         wo: Wo::Drueben,
-        wenn: &[Hat(Fischer)],
+        wenn: &[Haeuser, Hat(Fischer)],
         wege: &[w(&[er(0.25), sie(-0.25), G(Fisch, 2), R(Parteiisch)]), w(&[er(-0.25), sie(0.2), G(Fisch, -1), R(Streng)]), gibt(Bretter, 2, w(&[er(0.2), sie(0.1), Bund(0.1)]))],
         sonst: &[Bund(-0.1)],
         ..K
@@ -1465,7 +1475,7 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Haus,
         wo: Wo::Drueben,
-        wenn: &[NACHTS],
+        wenn: &[Haeuser, NACHTS],
         wege: &[
             w(&[er(0.25), sie(-0.25), Alle(0.03), G(Brennholz, 1), R(Streng)]),
             w(&[er(-0.25), sie(0.2), R(Mild)]),
@@ -1479,7 +1489,7 @@ pub const FAELLE: &[Klage] = &[
         thema: Thema::Fremde,
         mit: Mit::Keiner,
         wo: Wo::Burg,
-        wenn: &[NACHTS],
+        wenn: &[ImDorf, NACHTS],
         frist: 120.,
         wege: &[w(&[er(-0.1), Alle(-0.03), T(2), R(Mild)]), gibt(Kohl, 1, w(&[er(0.15), Alle(0.02), R(Freigebig)])), w(&[er(0.1), Alle(0.03), R(Streng)])],
         ..K
@@ -1497,8 +1507,59 @@ pub const FAELLE: &[Klage] = &[
     Klage {
         thema: Thema::Vieh,
         wo: Wo::Brunnen,
-        wenn: &[NACHTS, NichtWinter],
+        wenn: &[ImDorf, NACHTS, NichtWinter],
         wege: &[w(&[er(0.2), sie(-0.25), R(Streng)]), w(&[er(-0.25), sie(0.2), G(Kohl, 1), R(Mild)]), w(&[er(-0.05), sie(-0.05), Bund(0.25)])],
+        sonst: &[Bund(-0.05)],
+        ..K
+    },
+    // 137 It drips into the tent.
+    Klage {
+        thema: Thema::Wetter,
+        wo: Wo::Burg,
+        wenn: &[ImLager, Zelt, Da(Kohl, 3)],
+        wege: &[w(&[er(0.3), sie(-0.15), G(Kohl, -1), R(Mild)]), w(&[er(-0.25), sie(0.2), R(Streng)]), gibt(Brennholz, 2, w(&[er(0.25), sie(0.05), R(Freigebig)]))],
+        ..K
+    },
+    // 138 The cart is of no use any more, or is it?
+    Klage {
+        thema: Thema::Arbeit,
+        wo: Wo::Burg,
+        wenn: &[ImLager],
+        wege: &[w(&[er(0.2), sie(-0.25), G(Bretter, 2)]), w(&[er(-0.15), sie(0.25)]), w(&[er(-0.05), sie(-0.05), Alle(0.04), Bund(0.15)])],
+        ..K
+    },
+    // 139 Who watches the fire tonight?
+    Klage {
+        thema: Thema::Schuld,
+        wo: Wo::Burg,
+        wenn: &[ImLager, Ab(1), Uhr(15., 22.4)],
+        wege: &[w(&[er(0.2), sie(-0.25)]), w(&[er(-0.25), sie(0.2)]), w(&[er(0.05), sie(0.05), G(Brennholz, 2), Alle(-0.06), R(Geizig)])],
+        sonst: &[Bund(0.05)],
+        ..K
+    },
+    // 140 The first house stands: a feast, or the next house?
+    Klage {
+        thema: Thema::Fest,
+        wo: Wo::Burg,
+        wenn: &[ImLager, Hat(Wohnhaus), Zelt2, Da(Kohl, 3), Uhr(8., 20.)],
+        wege: &[gibt(Kohl, 2, w(&[er(0.25), sie(-0.2), Alle(0.06), R(Freigebig)])), w(&[er(-0.2), sie(0.25), R(Gerecht)]), gibt(Kohl, 1, w(&[er(0.05), sie(0.1), Bund(0.2)]))],
+        ..K
+    },
+    // 141 Somebody from the next village looks in.
+    Klage {
+        thema: Thema::Fremde,
+        mit: Mit::Keiner,
+        wo: Wo::Burg,
+        wenn: &[ImLager, Uhr(7., 20.)],
+        wege: &[gibt(Kohl, 1, w(&[er(0.15), Alle(0.04), R(Freigebig)])), w(&[er(-0.1), Alle(0.05), R(Streng)]), w(&[er(-0.15), G(Fisch, 2), R(Geizig)])],
+        ..K
+    },
+    // 142 Where does the privy go?
+    Klage {
+        thema: Thema::Grenze,
+        wo: Wo::Hier,
+        wenn: &[ImLager, Zelt],
+        wege: &[w(&[er(0.25), sie(-0.2)]), w(&[er(-0.25), sie(0.2), Alle(0.02)]), kostet(2, w(&[er(0.05), sie(0.1), Bund(0.15)]))],
         sonst: &[Bund(-0.05)],
         ..K
     },
@@ -1518,7 +1579,9 @@ impl Welt {
             Uhr(a, b) => crate::schritte::zwischen(self.stunde(), (a, b)),
             Rang(r) => self.rang >= r,
             Ruf(r) => self.regie.leumund.gilt(r),
-            Haeuser | Zelt | Kind | Kind2 | Feinde | Freunde => true,
+            ImLager => self.lagerplatz(),
+            ImDorf => !self.lagerplatz(),
+            Haeuser | Zelt | Zelt2 | Kind | Kind2 | Feinde | Freunde => true,
         })
     }
     fn paar_passt(&self, f: &Klage, a: &Mensch, b: Option<&Mensch>) -> bool {
@@ -1528,6 +1591,7 @@ impl Welt {
         f.wenn.iter().all(|w| match *w {
             Haeuser => haus(a) && b.is_none_or(haus),
             Zelt => !haus(a),
+            Zelt2 => b.is_some_and(|b| !haus(b)),
             Kind => kind(a),
             Kind2 => b.is_some_and(kind),
             Feinde => bund <= -crate::gelegenheit::FREUNDE,

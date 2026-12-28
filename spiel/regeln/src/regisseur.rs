@@ -26,8 +26,8 @@ const MITTEN_IN_DER_NACHT: f32 = 90.;
 const TAGS: std::ops::Range<f32> = 5.6..22.4;
 /// Even what hurries leaves time to look up.
 const LUFT: f32 = 15.;
-/// Nobody asks the lord anything before he has seen his valley.
-const ANKUNFT: f32 = 150.;
+/// Nobody asks the lord anything before he has seen his valley. The steps are counted from midnight, and he comes in the morning.
+const ANKUNFT: f64 = 150.;
 /// Until the same may come up again among other people: longer than anybody plays in one go.
 const WIEDER: f64 = 4. * 3600.;
 /// Registered but never shown: longer nobody waits for his turn.
@@ -133,7 +133,7 @@ impl Welt {
         }
         self.regie_fristen();
         self.regie_winken();
-        if self.ohne_vorfaelle || self.nur_kinder_da() || (self.takt as f32) * SCHRITT < ANKUNFT || self.takt < self.regie.versuch {
+        if self.ohne_vorfaelle || self.nur_kinder_da() || self.spielzeit() < crate::welt::BEGINN + ANKUNFT || self.takt < self.regie.versuch {
             return;
         }
         let seit = self.regie_seit();
@@ -237,7 +237,9 @@ impl Welt {
                 continue;
             }
             // What depends on more fits better just now.
-            v.push((f.wenn.len().min(3) as f32, k as u8));
+            // What there is only in a camp goes first: that is over soon.
+            let lager = f.wenn.contains(&crate::faelle::Wenn::ImLager) as u8 as f32;
+            v.push((f.wenn.len().min(3) as f32 + 2. * lager, k as u8));
         }
         for x in &mut v {
             x.0 += self.zufall.zwischen(0., 2.5);

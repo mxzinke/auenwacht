@@ -222,3 +222,18 @@ fn anekdoten_und_wuensche_laufen_von_allein() {
     println!("{gespielt} Szenen, {} Wünsche", wuensche.len());
     assert!(gespielt >= 4 && !wuensche.is_empty(), "{gespielt} Szenen, {} Wünsche", wuensche.len());
 }
+/// Between tents and a cart nobody complains about a stove, a gate or what grows in the garden.
+#[test]
+fn im_lager_fragt_keiner_nach_dem_ofen() {
+    use faelle::Wenn::*;
+    for (k, (f, w)) in FAELLE.iter().zip(worte::FAELLE).enumerate() {
+        if f.danach || f.wenn.iter().any(|x| matches!(x, Haeuser | ImDorf | Jahr(1..) | Hat(_) | Feinde | Freunde)) {
+            continue;
+        }
+        for t in [w.0, w.1, w.2] {
+            for x in ["Brunnen", "Ofen", "Tor ", "Stube", "Beet", "Fenster", "Hühner", "Ziege", "Dach ", "Haustür"] {
+                assert!(!t.contains(x), "Fall {k} im Zeltlager: {t}");
+            }
+        }
+    }
+}

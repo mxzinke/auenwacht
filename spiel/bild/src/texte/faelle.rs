@@ -554,4 +554,28 @@ pub const FAELLE: &[Wort] = &[
     ("Nachts steht eine Kuh am Brunnen", "Mitten am Brunnen steht eine Kuh und muht das ganze Dorf wach! {a} hat bestimmt wieder das Gatter offen gelassen. Wer bringt sie heim?", "Ich hab das Gatter zugemacht, ganz sicher! Und meine Schuhe find ich im Dunkeln jetzt auch nicht.",
         &[("{a} bringt sie heim", "{a} hat die Kuh barfuß heimgebracht und dabei genau eine Brennnessel gefunden."), ("{n} bringt sie heim", "{n} hat die Kuh heimgebracht und unterwegs noch einen verlorenen Kohlkopf aufgehoben."), ("Geht zu zweit", "{n} zog vorne, {a} schob hinten, und am Ende haben alle drei im Stroh geschlafen.")],
         "Die Kuh hat bis zum Morgen gemuht und ist dann von selbst heimgegangen."),
+    // 137
+    ("Bei {n} tropft es ins Zelt", "Bei uns tropft es ins Zelt, und die Decken sind schon ganz klamm. Dürfen wir die große Plane vom Karren haben?", "Aber dann wird doch der Kohl auf dem Karren nass! Davon wollen wir alle noch lange essen.",
+        &[("Nehmt die Plane", "{n} hat endlich trocken geschlafen. Dafür ist ein Korb Kohl auf dem Karren faul geworden."), ("Die Plane bleibt am Karren", "Der Kohl ist trocken geblieben. {n} hat die halbe Nacht einen Topf unter das Loch gehalten."), ("Macht ein Feuer vors Zelt", "Vor dem Zelt von {n} brennt jetzt ein eigenes Feuer, und die Decken sind wieder warm und trocken.")],
+        "{n} hat die Decken ans Feuer gehängt. Jetzt riechen sie nach Rauch, aber sie sind trocken."),
+    // 138
+    ("{n} möchte den Karren zerlegen", "Der Karren steht doch jetzt bloß noch herum. Darf ich die Seitenwände abnehmen? Das gibt gute Bretter für ein Haus!", "Der Karren hat uns den ganzen Weg hierhergebracht! Und was machen wir, wenn wir ihn noch einmal brauchen?",
+        &[("Nimm die Bretter", "{n} hat zwei gute Bretter herausbekommen. {a} geht seitdem jeden Abend einmal traurig um den Karren herum."), ("Der Karren bleibt ganz", "Der Karren bleibt, wie er ist. {a} sitzt abends gern darauf und erzählt vom langen Weg hierher."), ("Baut eine Bank daraus", "Aus einer Seitenwand ist eine Bank am Feuer geworden, und {n} und {a} sitzen abends oft nebeneinander darauf.")],
+        "{n} hat einmal kräftig am Karren gezogen, sich einen Splitter geholt und es dann gelassen."),
+    // 139
+    ("Wer passt heute Nacht aufs Feuer auf?", "Jemand muss heute Nacht beim Feuer wach bleiben, sonst ist es morgen aus. Ich war gestern schon dran. Kann {a} das heute machen?", "Ich hab den ganzen Tag Holz geschleppt und kann kaum noch stehen! Geht es nicht noch einmal anders?",
+        &[("{a} passt auf", "{a} hat die ganze Nacht Holz nachgelegt und ist beim Frühstück im Sitzen eingeschlafen."), ("{n} passt noch mal auf", "{n} hat noch eine Nacht durchgehalten, und {a} hat bis in den Morgen geschnarcht."), ("Lasst es ausgehen", "Wir haben Brennholz gespart, aber am Morgen haben alle gefroren und auf einen warmen Becher gewartet.")],
+        "{n} und {a} sind beide am Feuer eingeschlafen. Zum Glück war am Morgen noch Glut da."),
+    // 140
+    ("{n} möchte das erste Haus feiern", "Unser erstes Haus steht, ist das nicht schön? Wollen wir heute Abend alle zusammen am Feuer feiern?", "Wir schlafen immer noch im Zelt! Könnten wir nicht erst unser Haus bauen und danach feiern?",
+        &[("Heute wird gefeiert", "Am Feuer wurde gesungen, bis der Mond hoch am Himmel stand. {a} ist früh ins Zelt gegangen."), ("Erst baut ihr weiter", "Es wird weitergebaut, und {a} ist froh darüber. {n} singt jetzt eben beim Hämmern."), ("Feiert bei {a} am Zelt", "{n} hat den großen Topf zum Zelt von {a} getragen, und am Ende haben alle dort zusammen gegessen.")],
+        "Aus dem Fest ist nichts geworden. {n} hat abends allein auf der neuen Türschwelle gesungen."),
+    // 141
+    ("Jemand aus dem Nachbardorf schaut vorbei", "Da steht jemand aus dem nächsten Dorf und möchte wissen, ob wir jetzt für immer hierbleiben. Was soll ich sagen?", "",
+        &[("Ladet zum Essen ein", "Es wurde ein langer Abend am Feuer. Jetzt wissen wir, wo es die besten Beeren gibt und wo man besser nicht badet."), ("Sag, das ist jetzt unser Tal", "{n} hat es laut und deutlich gesagt. Der Besuch hat genickt und hatte es dann ziemlich eilig."), ("Bitte um etwas zu essen", "Am nächsten Morgen standen zwei Körbe Fisch am Weg. {n} war das Bitten trotzdem peinlich.")],
+        "Der Besuch hat eine Weile zugeschaut, freundlich gewinkt und ist wieder heimgegangen."),
+    // 142
+    ("Wohin kommt das stille Örtchen?", "{a} will das stille Örtchen genau neben unser Zelt bauen! Kann das nicht weiter weg, am besten hinter die Bäume?", "Soll ich nachts im Stockdunkeln bis hinter die Bäume laufen? Da trau ich mich doch nie hin!",
+        &[("Hinter die Bäume damit", "Es steht jetzt hinter den Bäumen. {a} geht nur noch zu zweit hin und singt dabei laut."), ("Gleich neben die Zelte", "Es steht gleich neben den Zelten. {n} schläft seitdem mit dem Kopf am anderen Ende."), ("Auf halbem Weg, mit Licht", "Es steht auf halbem Weg, und daneben hängt eine Laterne. Damit können {n} und {a} gut leben.")],
+        "{n} und {a} haben beide heimlich gegraben, und jetzt gibt es eben zwei."),
 ];
