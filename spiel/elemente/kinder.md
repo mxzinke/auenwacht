@@ -6,7 +6,7 @@ Umfasst: `Wer::Kind`, `Haltung::{Spielen, Abschlagen, Schlittern, Hinfallen, Auf
 
 ## Wo im Code
 - Körper: `Figur` in `bewegung/glb.py` rechnet das Kind aus demselben Grundnetz wie den Mann, mit kürzeren Beinen und größerem Kopf (`mass`).
-- Alles, was ein Kind vom kleinen Erwachsenen unterscheidet: `bewegung/kinder.py`. Gesicht `gesicht()`, Haar `straehnen()` und `zoepfe()`, Gugel `gugel()`, Umhang `kragen()`, Haar aus der Ferne `kappe()`, gerade Nähte `schneiden()`.
+- Alles, was ein Kind vom kleinen Erwachsenen unterscheidet: `bewegung/kinder.py`. Gesicht `gesicht()`, Haar `straehnen()` und `zoepfe()`, Gugel `gugel()`, Umhang `kragen()`, Haar aus der Ferne `kappe()`. Ärmel, Nähte und Gürtel: [kleidung.md](kleidung.md).
 - Kleider: Zeile `kind` in `LEUTE` und `ankleiden()` in `bewegung/tracht.py`. Gemalte Gesichter: `gesicht()` in `bewegung/stoff.py`, `jung` sind Kinder.
 - Was ein Kind gerade trägt: `stuecke()` in `bild/src/leute/kleidung.rs`. Teile: `kind0` Leib, `kind_k0` Kopf, `kind_b0` ohne Hut, `kind_o0` unter der Kapuze, `kind_hut_winter0`, `kind_umhang0`. Endung `_0` bis 15 m, `_1` bis 46 m, `_2` dahinter.
 - Bewegung: `AUCH_KIND` in `bewegung/folgen.py` nennt die Clips, die es auch für Kinder gibt. Haltung zu Clip: `bewegung()` in `bild/src/leute/haltung.rs`. Reifen: `bild/src/reif.rs` (jedes dritte Kind).

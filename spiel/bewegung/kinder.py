@@ -118,7 +118,10 @@ class Kind:
         if tracht["nur"] == "umhang":
             # A cape cut out of the sleeves of the grown-ups hangs in rags on a child.
             index = index[:0]
-            dazu.append(kragen(self, stufe, farbe(tracht["schnitt"][1]), 0.70, [0.027, 0.044][stufe]))
+            cape, tri = kragen(self, stufe, farbe(tracht["schnitt"][1]), 0.70, [0.027, 0.044, 0.056][stufe])
+            # Below the shoulders the wind may take it, see kleiden.
+            cape["COLOR_0"][:, 3] = 1 - 0.14 * 0.9 * np.clip((0.89 - cape["POSITION"][:, 1]) / 0.19, 0, 1)
+            dazu.append((cape, tri))
         return zusammen(index, stoff, dazu)
 
 
@@ -182,54 +185,6 @@ def einziehen(p, teil, q, tief, wie, frei=0.0):
     hell = np.array([np.interp(-b, -q[:, c, 1], np.hypot(q[:, c, 0], q[:, c, 2] - mz)) for b, c in zip(y, k)]) * wie
     f = np.minimum(1, hell / np.maximum(np.hypot(p[skalp, 0], p[skalp, 2] - mz), 1e-6))
     p[skalp] = np.column_stack([p[skalp, 0] * f, y, mz + (p[skalp, 2] - mz) * f])
-
-
-def schneiden(index, s, wert, felder):
-    """Cuts every triangle where s passes wert, so that a seam runs straight and not from corner to corner.
-
-    `felder`: everything the vertices carry; joints and weights are blended, whole numbers come from the nearer corner."""
-    tri = index.reshape(-1, 3)
-    neu, aus, a_, b_, t_ = {}, [], [], [], []
-    n = len(s)
-
-    def ecke(a, b):
-        k = (min(a, b), max(a, b))
-        if k not in neu:
-            neu[k] = n + len(a_)
-            a_.append(k[0]), b_.append(k[1]), t_.append((wert - s[k[0]]) / (s[k[1]] - s[k[0]]))
-        return neu[k]
-
-    drauf = s[tri] > wert
-    quer = drauf.any(1) & ~drauf.all(1)
-    for t, d in zip(tri[quer], drauf[quer]):
-        k = int(np.flatnonzero(d)[0] if d.sum() == 1 else np.flatnonzero(~d)[0])
-        a, b, c = t[k], t[(k + 1) % 3], t[(k + 2) % 3]
-        ab, ac = ecke(a, b), ecke(a, c)
-        aus += [(a, ab, ac), (ab, b, c), (ab, c, ac)]
-    if not aus:
-        return index, felder
-    a_, b_, t_ = np.array(a_), np.array(b_), np.array(t_)[:, None]
-    fertig = {}
-    for k, v in felder.items():
-        v = np.asarray(v)
-        if k == "JOINTS_0":
-            w = np.concatenate([felder["WEIGHTS_0"][a_] * (1 - t_), felder["WEIGHTS_0"][b_] * t_], 1)
-            ganz = np.zeros((len(a_), 40))
-            np.add.at(ganz, (np.arange(len(a_))[:, None], np.concatenate([v[a_], v[b_]], 1)), w)
-            j = np.argsort(-ganz, axis=1)[:, :4].astype(v.dtype)
-            g = np.take_along_axis(ganz, j.astype(int), 1)
-            fertig[k], fertig["WEIGHTS_0"] = np.concatenate([v, j]), np.concatenate([felder["WEIGHTS_0"], g / g.sum(1, keepdims=True)])
-        elif k == "WEIGHTS_0":
-            continue
-        elif v.dtype.kind in "iu":
-            fertig[k] = np.concatenate([v, v[np.where(t_[:, 0] < 0.5, a_, b_)]])
-        else:
-            t = t_ if v.ndim > 1 else t_[:, 0]
-            m = v[a_] * (1 - t) + v[b_] * t
-            if k == "NORMAL":
-                m /= np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
-            fertig[k] = np.concatenate([v, m])
-    return np.concatenate([tri[~quer], np.array(aus)]).ravel(), fertig
 
 
 def weg(index, welche):

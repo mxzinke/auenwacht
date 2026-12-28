@@ -6,8 +6,9 @@ render_mode world_vertex_coords,cull_disabled,vertex_lighting,ambient_light_disa
 // Light from the windows, as it falls on the ground.
 uniform sampler2D lichtkarte : filter_linear,repeat_disable;
 uniform sampler2D blatt : source_color,filter_linear_mipmap;
-// Growth, how much is cut, how much is dug.
-instance uniform vec3 stand=vec3(1.,0.,1.);
+// Growth, how much is cut, how much is dug. The last is for the plants of ranke.gdshader.
+instance uniform vec4 stand=vec4(1.,0.,1.,1.);
+varying float welk;
 varying float fenster;
 varying vec3 ort;
 
@@ -18,21 +19,22 @@ void vertex(){
     vec3 p=VERTEX-fuss;
     float grab=smoothstep(.0,.10,stand.z-INSTANCE_CUSTOM.x*.9);
     if (COLOR.a<.5) {
-        p*=vec3(.4+.6*grab,grab,.4+.6*grab);
+        // Snow fills the furrows, no mound shows through it.
+        grab*=1.-smoothstep(.45,.80,schnee);
+        p*=vec3(.3+.4*grab,grab,.3+.4*grab);
         p.y-=(1.-grab)*.08;
     } else {
         // One head after the other, but not in a row.
-        float da=1.-smoothstep(.0,.08,stand.y*1.08-INSTANCE_CUSTOM.z);
+        welk=smoothstep(.0,.08,stand.y*1.08-INSTANCE_CUSTOM.z);
         float k=stand.x*grab*(.82+.34*wurf);
-        // The head swells late, and the knife takes it. The wreath of leaves stays, falls flat and fades.
-        if (UV2.x>.5) k*=mix(.45,1.,smoothstep(.40,.95,stand.x))*da;
+        // The head swells late, and the knife takes it. The wreath of leaves stays, falls flat, goes yellow and rots.
+        if (COLOR.a>.9) k*=mix(.45,1.,smoothstep(.40,.95,stand.x))*(1.-welk);
         else {
-            p.y*=mix(.35,1.,da);
-            p.xz*=mix(.86,1.,da);
-            COLOR.rgb*=mix(vec3(.80,.66,.42),vec3(1.),da);
+            p.y*=mix(1.,.35,welk);
+            p.xz*=mix(1.,.86,welk);
         }
         p*=k;
-        p.y+=.06;
+        p.y+=k>0. ? .04 : -.2;
         p.xz+=brise(fuss.xz)*.012*sin(TIME*2.3+wurf*6.3)*p.y*8.*k;
         COLOR.rgb*=.86+.26*wurf;
     }
@@ -55,7 +57,8 @@ void fragment(){
         vec3 f=b.rgb;
         ALPHA=b.a;
         // Cabbage is blue green with pale ribs, not mint.
-        c*=f*f*vec3(1.1,1.15,1.35)+f*vec3(.30,.40,.32);
+        c*=f*f*vec3(.85,.72,1.05)+f*vec3(.20,.22,.24);
+        c=mix(c,vec3(.33,.26,.075)*(.3+1.5*f.g),welk*.75);
     } else {
         vec3 k=krumig(ort,vec2(1.1,.8));
         c*=k.x;

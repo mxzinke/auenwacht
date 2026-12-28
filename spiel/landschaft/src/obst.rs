@@ -21,6 +21,7 @@ pub struct Obst {
     baeume: Vec<Hausbaum>,
     kennung: Option<u64>,
     zeit: f64,
+    grosse: Vec<(u32, Ort)>,
 }
 
 fn zahl(b: &Bau) -> usize {
@@ -89,6 +90,10 @@ impl Obst {
     pub fn baeume(&self) -> impl Iterator<Item = &Baum> {
         self.baeume.iter().map(|b| &b.baum)
     }
+    /// The fruit trees that bear, and whose they are.
+    pub fn grosse(&self) -> &[(u32, Ort)] {
+        &self.grosse
+    }
     pub fn zeige(&mut self, welt: &Welt, dt: f32) {
         let kennung = welt.bauten.iter().fold((welt.bauten.len() + (welt.graeber.len() + welt.fremde_graeber.len() << 20)) as u64, |k, b| {
             k.wrapping_mul(1099511628211) ^ (b.id as u64 * 2 + b.fertig() as u64)
@@ -113,6 +118,8 @@ impl Obst {
             }
         }
         self.baeume.retain(|b| b.baum.gefaellt.is_none_or(|t| t < 48.));
+        self.grosse.clear();
+        self.grosse.extend(self.baeume.iter().filter(|b| b.baum.form == OBST as u8 && b.baum.gefaellt.is_none() && b.baum.wuchs > 0.7).map(|b| (b.haus, b.baum.ort)));
     }
     fn pflanze(&mut self, welt: &Welt, gross: bool) {
         let um = Umfeld::neu(welt);

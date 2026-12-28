@@ -127,6 +127,8 @@ pub struct Hoefe {
     alle: HashMap<u32, Hof>,
     pub wagen: crate::karren::Wagen,
     stand: (usize, usize, u32),
+    /// The fruit trees that bear, and whose they are.
+    obst: Vec<(u32, regeln::Ort)>,
     /// Seconds until the paved fields are counted again: in a wide land there are a million to ask.
     zaehlt: f32,
 }
@@ -198,6 +200,7 @@ impl Hoefe {
             takt: 0.,
             alle: HashMap::new(),
             stand: (0, 0, 0),
+            obst: vec![],
             zaehlt: 0.,
         }
     }
@@ -217,7 +220,10 @@ impl Hoefe {
         crate::schein::dazu(&v[0], 150f32.max(4. * grenze));
         v
     }
-    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, abend: f32, tempo: f32, dt: f32) {
+    pub fn zeige(&mut self, welt: &Welt, haeuser: &mut Haeuser, tiere: &Tiere, leute: &crate::leute::Leute, obst: &[(u32, regeln::Ort)], abend: f32, tempo: f32, dt: f32) {
+        if self.obst != obst {
+            self.obst = obst.to_vec();
+        }
         // Which ones, not how many: the next village may have just as many houses.
         let (alle, fertig) = haeuser.mit_hof(welt).fold((0usize, 0), |n, b| (n.0.wrapping_add((b.id as usize + 1).wrapping_mul(0x9E37_79B9)), n.1 + b.fertig() as usize));
         let um = Umstand::neu(welt);
@@ -256,7 +262,7 @@ impl Hoefe {
             }
             let Some(id) = self.schau.pop() else { break };
             let (Some(b), Some(h)) = (haus(welt, id), haeuser.alle.get(&id)) else { continue };
-            if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um), b)) {
+            if !self.kommt.contains_key(&id) && self.alle.get(&id).is_some_and(|x| x.spur != abdruck(&spuren(welt, b, h, um, &self.obst), b)) {
                 self.baue(welt, haeuser, um, Some(id));
                 break;
             }
@@ -428,7 +434,7 @@ impl Hoefe {
             b.zeltlager.hash(&mut h);
             v.iter().for_each(|s| (s.was, s.ort[0].to_bits(), s.ort[1].to_bits()).hash(&mut h));
             let neu = h.finish();
-            let reste = haeuser.alle.get(&b.id).filter(|_| b.fertig()).map_or(vec![], |h| spuren(welt, b, h, um));
+            let reste = haeuser.alle.get(&b.id).filter(|_| b.fertig()).map_or(vec![], |h| spuren(welt, b, h, um, &self.obst));
             let abdruck = abdruck(&reste, b);
             let schon = self.kommt.get(&b.id).map(|k| (k.stand, k.spur)).or_else(|| self.alle.get(&b.id).map(|h| (h.stand, h.spur)));
             if schon == Some((neu, abdruck)) || v.is_empty() && reste.is_empty() && !self.alle.contains_key(&b.id) {

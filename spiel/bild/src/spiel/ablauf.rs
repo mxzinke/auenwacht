@@ -221,8 +221,9 @@ impl Spiel {
         heil::regt(ruht, "Leute", || {
             let mut uhr = profil::strecke();
             t.leute.regen = t.natur.wetter().regen;
+            t.leute.schnee = (t.natur.fallend() - t.leute.regen).max(0.);
             t.leute.nass = t.leute.regen > 0.3;
-            t.leute.schnee = t.natur.wetter().schnee > 0.3;
+            t.leute.schneedecke = t.natur.wetter().schnee > 0.3;
             t.leute.staemme.clear();
             for m in &self.welt.leute {
                 if let Some(regeln::leute::Tun::Tu(regeln::Haltung::Faellen, _, regeln::leute::Wirkung::Baum(i))) = m.plan.front()
@@ -289,7 +290,7 @@ impl Spiel {
         heil::teil("Höfe", || {
             t.eisloecher.zeige(&self.welt);
             t.boote.zeige(&self.welt, &t.haeuser, t.kamera.knoten.get_position(), &mut t.natur, dt * tempo.min(1.));
-            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, abend, tempo, dt);
+            t.hoefe.zeige(&self.welt, &mut t.haeuser, &t.tiere, &t.leute, t.natur.obst(), abend, tempo, dt);
             t.haeuser.schein.zeige();
             t.wirkung.spuren(&self.welt, &t.haeuser, &mut t.leute, &mut t.tiere, &t.hoefe, t.natur.wetter(), t.natur.fallend(), if ruht { 0. } else { dt * tempo });
             t.lampen.zeige(t.kamera.knoten.get_position(), t.natur.wetter().wind, dt * tempo.min(1.));

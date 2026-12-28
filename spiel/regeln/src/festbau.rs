@@ -210,12 +210,12 @@ impl Aufbau {
     /// Foot of a ladder, where one stands on it, and what is done up there.
     pub fn leiterplatz(&self, k: u8) -> [Ort; 3] {
         if self.was == Festding::Buehne {
-            return [[1.2, -2.75], [1.2, -1.95], [1.2, -1.3]].map(|p| self.welt(p));
+            return [[1.2, -2.88], [1.2, -1.9], [1.2, -1.3]].map(|p| self.welt(p));
         }
         let x: f32 = if k == 0 { -3.758 } else { 3.758 };
         // From the outside, so that the chain hangs free.
         let r = x.signum();
-        [[x + 1.45 * r, 0.], [x + 0.65 * r, 0.], [x, 0.]].map(|p| self.welt(p))
+        [[x + 1.58 * r, 0.], [x + 0.6 * r, 0.], [x, 0.]].map(|p| self.welt(p))
     }
 }
 fn tu(h: Haltung, t: f32, w: Wirkung) -> Tun {

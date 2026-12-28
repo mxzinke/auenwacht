@@ -26,7 +26,6 @@ use crate::naht::Naht;
 use crate::requisiten::{Trage, trage};
 use crate::standfuss::Standfuss;
 use crate::tuer::{Durchgang, Gang};
-use ablauf::*;
 use ausguck::Hoch;
 use geraete::*;
 pub use geraete::{Ruhe, seil};
@@ -202,7 +201,7 @@ struct Figur {
     gang: Option<Gang>,
     ausguck: Option<ausguck::Ausguck>,
 }
-/// How wet the clothes are. Under the open sky they soak in half a minute, at home they dry.
+/// How wet the clothes are, or below zero how white with snow. Under the open sky it takes half a minute, at home they dry.
 #[derive(Default)]
 struct Trieft {
     /// None as long as nobody has looked.
@@ -214,23 +213,24 @@ struct Trieft {
 /// 25 seconds of heavy rain and they are soaked, 70 without and they are dry. Who is out when the game opens has been for a while.
 fn durchnaesst(vorher: Option<f32>, wird: bool, regen: f32, seit: f32) -> f32 {
     match vorher {
-        Some(n) if wird => (n + seit * regen / 25.).min(1.),
-        Some(n) => (n - seit / 70.).max(0.),
-        None => wird as u8 as f32,
+        Some(n) if wird => (n + seit * regen / 25.).clamp(-1., 1.),
+        Some(n) => n - n.clamp(-seit / 70., seit / 70.),
+        None if wird => regen.signum(),
+        None => 0.,
     }
 }
 impl Trieft {
     fn zeige(&mut self, stufen: &mut kleidung::Stufen, regen: f32, dt: f32, draussen: impl FnOnce() -> bool) {
         self.seit += dt;
-        if self.nass.is_some_and(|n| n == 0. && regen < 0.1 || self.seit < 0.7) {
+        if self.nass.is_some_and(|n| n == 0. && regen.abs() < 0.1 || self.seit < 0.7) {
             return;
         }
         let seit = std::mem::take(&mut self.seit);
-        let wird = regen > 0.1 && draussen();
+        let wird = regen.abs() > 0.1 && draussen();
         let n = durchnaesst(self.nass, wird, regen, seit);
         self.nass = Some(n);
         let wer = stufen.netze.iter().flatten().next().map(|x| x.instance_id());
-        if (n - self.gezeigt.0).abs() > 0.04 || n == 0. && self.gezeigt.0 != 0. || wer != self.gezeigt.1 && n > 0. {
+        if (n - self.gezeigt.0).abs() > 0.04 || n == 0. && self.gezeigt.0 != 0. || wer != self.gezeigt.1 && n != 0. {
             self.gezeigt = (n, wer);
             stufen.netze.iter_mut().flatten().for_each(|x| x.set_instance_shader_parameter("trieft", &n.to_variant()));
         }
@@ -296,12 +296,16 @@ pub struct Leute {
     kronen: Kronen,
     /// For looking at them: everybody in the colour of this lord.
     pub probe_rock: Option<u8>,
+    /// The same for a dress: by person its name in tracht.py and what the weather asks for, see `trachten` in heerbefehle.rs.
+    pub probe_kleid: HashMap<u32, (&'static str, Vec<String>)>,
     /// Nobody sits down in wet grass.
     pub nass: bool,
     /// How hard it rains.
     pub regen: f32,
+    /// Snow coming down, 0 to 1.
+    pub schnee: f32,
     /// Enough snow lies for the shovel.
-    pub schnee: bool,
+    pub schneedecke: bool,
     /// For whoever fells: the middle of the trunk where the axe goes in, and half its thickness.
     pub staemme: HashMap<u32, (Vector3, f32)>,
     /// Four at the trunk swing as one.
@@ -375,9 +379,11 @@ impl Leute {
             ramme: [None; 2],
             anteil: 0.,
             probe_rock: None,
+            probe_kleid: HashMap::new(),
             nass: false,
             regen: 0.,
-            schnee: false,
+            schnee: 0.,
+            schneedecke: false,
             staemme: HashMap::new(),
             raender: raender(),
             kronen: Default::default(),
@@ -696,7 +702,7 @@ impl Leute {
             let dt = dt + std::mem::take(&mut f.versaeumt);
             f.stelle(m, (p, blick), dt * tempo);
             uhr.bis("L Knoten stellen");
-            f.trieft.zeige(&mut f.stufen, self.regen, dt * tempo, || m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.);
+            f.trieft.zeige(&mut f.stufen, self.regen - self.schnee, dt * tempo, || m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.);
             f.blutig.zeige(&mut f.stufen, m, blut, self.regen, dt * tempo);
             if f.folge.0 != m.haltung {
                 f.folge = (m.haltung, f.folge.1 + 1);
@@ -706,7 +712,7 @@ impl Leute {
             let u = Umstand {
                 blut,
                 nass: self.nass,
-                schippt: self.schnee && m.haltung == Haltung::Fegen && m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.,
+                schippt: self.schneedecke && m.haltung == Haltung::Fegen && m.drin.is_none() && haeuser.dach(welt, m.ort) == 0.,
                 paarplatz,
                 laedt: laedt.is_some(),
                 fackel: traegt_licht.is_some(),
@@ -856,5 +862,7 @@ mod tests {
         assert!((0.3..0.5).contains(&lang(0., true, 10)));
         assert!(lang(0., true, 26) == 1. && lang(1., false, 35) > 0.4 && lang(1., false, 72) == 0.);
         assert!(durchnaesst(None, true, 1., 0.) == 1. && durchnaesst(None, false, 1., 0.) == 0.);
+        // Snow counts below zero and melts away the same.
+        assert!(durchnaesst(None, true, -1., 0.) == -1. && durchnaesst(Some(-0.5), false, 0., 20.) > -0.3 && lang(-1., false, 72) == 0.);
     }
 }

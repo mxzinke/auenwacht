@@ -1026,9 +1026,10 @@ impl Welt {
         if !(b.reif > 0 && b.frei() > 1 || pflege) || self.leute.iter().any(|x| x.plan.iter().any(|t| matches!(t, Tun::Tu(_, _, Wirkung::Feld(i)) if *i == b.id))) {
             return false;
         }
-        let ort = b.garten([self.zufall.zwischen(-0.4, 0.4), self.zufall.zwischen(-0.4, 0.4)]);
-        p.push_back(Tun::Geh(ort));
-        p.push_back(Tun::Schau(b.garten([0., 0.])));
+        // On one of the four paths between the rows, bent over the row towards the middle.
+        let (pfad, da) = ([-0.3, -0.1, 0.1, 0.3][self.zufall.zwischen(0., 3.99) as usize], self.zufall.zwischen(-0.4, 0.4));
+        p.push_back(Tun::Geh(b.garten([pfad, da])));
+        p.push_back(Tun::Schau(b.garten([pfad - 0.1_f32.copysign(pfad), da])));
         p.push_back(Tun::Tu(Haltung::Jaeten, 24., Wirkung::Feld(b.id)));
         true
     }

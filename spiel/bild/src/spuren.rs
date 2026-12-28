@@ -5,7 +5,7 @@ use godot::prelude::*;
 use regeln::bauen::Bau;
 use regeln::leute::Wer;
 use regeln::natur::{Natur, kurve};
-use regeln::{Art, Ware, Welt};
+use regeln::{Art, Ort, Ware, Welt};
 use std::f32::consts::{FRAC_PI_2, PI};
 use zimmerei::Spur;
 
@@ -17,11 +17,18 @@ pub struct Umstand {
     pub zwiebeln: bool,
     /// Whether anything flowers in the open.
     pub blueht: bool,
+    /// The apples are ripe and still on the tree.
+    pub apfelernte: bool,
 }
 impl Umstand {
     pub fn neu(welt: &Welt) -> Self {
         let jahreszeit = welt.jahreszeit();
-        Self { jahreszeit, zwiebeln: welt.strenger_winter(), blueht: Natur::Blumen.zeit_im_jahr(welt.uhr()) }
+        Self {
+            jahreszeit,
+            zwiebeln: welt.strenger_winter(),
+            blueht: Natur::Blumen.zeit_im_jahr(welt.uhr()),
+            apfelernte: jahreszeit == 2 && Natur::ApfelAmBaum.zeit_im_jahr(welt.uhr()),
+        }
     }
 }
 /// How many of the plants in the flower boxes are out, 0 to 1. Below zero: nobody looks after them, not even in winter.
@@ -96,8 +103,30 @@ fn kram(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3
     }
     v
 }
-pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand) -> Vec<(Spur, Transform3D)> {
+/// A ladder in one of the trees of the house, and baskets at its foot, on the most level side where nothing is in the way.
+fn apfelernte(welt: &Welt, b: &Bau, haus: &Haus, obst: &[(u32, Ort)]) -> Option<(Spur, Transform3D)> {
+    let nah: Vec<&Bau> = welt.bauten.iter().filter(|h| regeln::abstand(h.ort, b.ort) < 32.).collect();
+    let y = |o: Ort| welt.land.y(o);
+    let (_, baum, a) = obst
+        .iter()
+        .filter(|(h, _)| *h == b.id)
+        .flat_map(|&(_, o)| (0..12).map(move |k| (o, k as f32 * PI / 6.)))
+        .filter_map(|(o, a)| {
+            let [vor, quer] = [[a.sin(), a.cos()], [a.cos(), -a.sin()]];
+            let am = |t: f32, q: f32| [o[0] + vor[0] * t + quer[0] * q, o[1] + vor[1] * t + quer[1] * q];
+            let fuss = [am(2.65, 0.), am(2.65, 0.8), am(2.65, -0.8)];
+            let frei = fuss.iter().all(|&p| !nah.iter().any(|h| h.drin(p, 0.7) || h.im_garten(p, 0.4)) && !welt.land.trampelpfad(p) && welt.land.fest(p) == 0);
+            frei.then(|| (fuss.iter().map(|&p| (y(p) - y(o)).abs()).fold(0., f32::max), o, a))
+        })
+        .min_by(|x, y| x.0.total_cmp(&y.0))?;
+    let t = Transform3D::new(Basis::from_axis_angle(Vector3::UP, a), Vector3::new(baum[0], y([baum[0] + 2.65 * a.sin(), baum[1] + 2.65 * a.cos()]) - 0.02, baum[1]));
+    Some((Spur::Apfelernte, haus.lage.affine_inverse() * t))
+}
+pub fn spuren(welt: &Welt, b: &Bau, haus: &Haus, um: Umstand, obst: &[(u32, Ort)]) -> Vec<(Spur, Transform3D)> {
     let mut v = kram(welt, b, haus, um);
+    if um.apfelernte && (b.art == Art::Bauernhof || b.saat % 2 == 0) {
+        v.extend(apfelernte(welt, b, haus, obst));
+    }
     let plan = &haus.plan.bau;
     let [w, t] = [plan.mass[0] / 2., plan.mass[1] / 2.];
     let y0 = -haus.lage.origin.y;

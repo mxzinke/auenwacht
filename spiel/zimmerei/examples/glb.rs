@@ -152,6 +152,7 @@ fn main() -> io::Result<()> {
         Kranz(1),
         Kranz(2),
         Trauerflor,
+        Apfelernte,
         Kraeuter,
         Vernagelt,
         Kuebel(0),

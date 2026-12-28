@@ -11,6 +11,8 @@ pub enum Spur {
     /// 0 spring, 1 summer, 2 asters of autumn.
     Kuebel(u8),
     Kuerbisse,
+    /// A ladder against an apple tree, whose trunk is the origin, and two baskets, one full.
+    Apfelernte,
     Kraeuter,
     /// A braid of onions with many skins.
     Zwiebeln,
@@ -56,7 +58,7 @@ pub enum Spur {
 use Spur::*;
 impl Spur {
     /// One of each kind and season: for the tests, and for `leg` in bild::live.
-    pub const ALLE: [Self; 44] = [
+    pub const ALLE: [Self; 45] = [
         Kranz(0),
         Kranz(1),
         Kranz(2),
@@ -65,6 +67,7 @@ impl Spur {
         Kuebel(1),
         Kuebel(2),
         Kuerbisse,
+        Apfelernte,
         Kraeuter,
         Zwiebeln,
         Besen,
@@ -463,6 +466,33 @@ fn baue(w: &mut Werk, was: Spur) {
             kuerbis(w, 0.8, V(-0.18, -0.01, 0.), 0.23, ORANGE);
             kuerbis(w, 0.8, V(0.24, -0.01, 0.09), 0.17, ORANGE * 1.2);
             kuerbis(w, 0.8, V(0.06, -0.01, 0.31), 0.115, V(1.7, 1.25, 0.2));
+        }
+        Apfelernte => {
+            let p = |x: f32, t: f32| V(x * (1. - 0.25 * t), 3.3 * t, 2.65 - 1.35 * t);
+            for x in [-0.25, 0.25] {
+                stab(w, HOLZ * 0.75, p(x, -0.02), p(x, 1.), 0.032);
+            }
+            for i in 0..9 {
+                let t = 0.08 + i as f32 * 0.105;
+                stab(w, HOLZ * los.zw(0.85, 1.2), p(-0.28, t), p(0.28, t), 0.018);
+            }
+            for (x, z, voll) in [(0.72, 2.55, 1.), (-0.66, 2.7, 0.62)] {
+                let (m, n) = (V(x, 0., z), if w.nah { 12 } else { 6 });
+                let rutenton = V(0.80, 0.42, 0.17);
+                w.kranz(0.7, Brett, rutenton * 0.8, m, &[(0.2, 0.), (0.27, 0.15)], n);
+                w.kranz(0.7, Brett, rutenton, m, &[(0.27, 0.15), (0.29, 0.30), (0.255, 0.30), (0.24, 0.08), (0., 0.06)], n);
+                for i in 0..if w.nah { 15 } else { 5 } {
+                    let (r, hoch) = (0.2 * (i as f32 / 15.).sqrt(), if i < 4 { 0.055 } else { 0. });
+                    let o = m + werk::kreis(i as f32 * 2.4) * r + Y * (0.30 * voll + hoch - 0.02);
+                    let c = [V(0.95, 0.10, 0.045), V(1.05, 0.22, 0.05), V(0.92, 0.62, 0.10)][[0, 0, 1, 0, 2][i % 5]];
+                    if w.nah {
+                        let r = 0.047;
+                        w.kranz(0.9, Tuch, c, o, &[(0., -r), (r * 0.9, -r * 0.45), (r, r * 0.2), (r * 0.6, r * 0.85), (0., r * 0.75)], 7);
+                    } else {
+                        w.kranz(0.9, Tuch, c, o, &[(0.08, 0.), (0., 0.06)], 4);
+                    }
+                }
+            }
         }
         Kraeuter => {
             w.brett(0.6, EICHE, V(-0.62, 0., 0.13), V(0.62, 0., 0.13), 0.045);

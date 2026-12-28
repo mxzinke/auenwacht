@@ -547,8 +547,8 @@ def pruefen(pfad, infos, figuren, griff=None):
 
 
 def trefferprobe(figur, art, d, lesen, treffer):
-    # Ray/triangle intersection on the skinned defending character.
-    modell = ("mann_raeuber_0", "mann_k_raeuber_0") if art == "mann" else ("frau0_0", "frau_k0_0")
+    # Ray/triangle intersection on the skinned defending character. Bareheaded: the collar of a hood hangs loose in front of the chest.
+    modell = ("mann_raeuber_0", "mann_k_raufbold_0") if art == "mann" else ("frau0_0", "frau_k0_0")
     netze = [x["primitives"][0] for x in d["meshes"] if x["name"] in modell]
     teile = [[lesen(m["attributes"][k]) for m in netze] for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")]
     start = np.cumsum([0] + [len(a) for a in teile[0]])
@@ -591,13 +591,13 @@ def trefferprobe(figur, art, d, lesen, treffer):
         rumpf = schnitt(koerper, griff, richtung)
         abstand = np.array([rumpf, *(schnitt(schild, griff, richtung) for schild in schilde)])
         print(art, n, "Differenz Klinge zu Rumpf/Schild/Holzschild [mm]", np.round(abstand * 1000, 2))
-        # Villagers come stout and thin. Only the shields are measured to the millimetre for women.
-        assert np.max(np.abs(abstand[1:])) < 0.005 and abs(rumpf) < (0.005 if art == "mann" else 0.03)
+        # Villagers come stout and thin. Only the shields are measured to the millimetre.
+        assert np.max(np.abs(abstand[1:])) < 0.005 and abs(rumpf) < 0.03
     if art + "_stoss" in treffer:
         griff, richtung = treffer[art + "_stoss"]
         abstand = schnitt(koerper, griff, richtung) + 0.59 - 1.478
         print(art, "Abstand Spieß zum Rumpf [mm]", round(1000 * abstand, 2))
-        assert abs(abstand) < (0.005 if art == "mann" else 0.03)
+        assert abs(abstand) < 0.03
 
         punkt, basis = treffer[art + "_abwehr_stoss"]
         for name in ("schild", "schild_alt"):

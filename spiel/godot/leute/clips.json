@@ -1387,6 +1387,26 @@
         1.0
       ]
     },
+    "mann_schlittern": {
+      "dauer": 1.9,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "mann_umarmen_paar": {
       "dauer": 3,
       "schleife": false,
@@ -5045,6 +5065,46 @@
         1
       ]
     },
+    "mann_gehen_schwer": {
+      "dauer": 1.1,
+      "schleife": true,
+      "tempo": 0.95,
+      "treffer": [],
+      "geraet": "korb",
+      "hand": "arme",
+      "knochen": "mann_ladung",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "mann_halten_schwer": {
+      "dauer": 2.94,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "korb",
+      "hand": "arme",
+      "knochen": "mann_ladung",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "mann_heben": {
       "dauer": 1.2,
       "schleife": false,
@@ -6281,6 +6341,26 @@
     },
     "frau_ohren_zu": {
       "dauer": 3.1,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "frau_schlittern": {
+      "dauer": 1.9,
       "schleife": true,
       "tempo": 0,
       "treffer": [],
@@ -9607,6 +9687,46 @@
         1
       ]
     },
+    "frau_gehen_schwer": {
+      "dauer": 1.056,
+      "schleife": true,
+      "tempo": 0.836,
+      "treffer": [],
+      "geraet": "korb",
+      "hand": "arme",
+      "knochen": "frau_ladung",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
+    "frau_halten_schwer": {
+      "dauer": 2.94,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "korb",
+      "hand": "arme",
+      "knochen": "frau_ladung",
+      "ort": [
+        0,
+        0,
+        0
+      ],
+      "drehung": [
+        0,
+        0,
+        0,
+        1
+      ]
+    },
     "frau_heben": {
       "dauer": 1.2,
       "schleife": false,
@@ -9791,6 +9911,26 @@
       "dauer": 2.8,
       "schleife": true,
       "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_krank": {
+      "dauer": 1.328,
+      "schleife": true,
+      "tempo": 0.4332,
       "treffer": [],
       "geraet": "",
       "hand": "",
@@ -10027,6 +10167,26 @@
         1.0
       ]
     },
+    "kind_neigen": {
+      "dauer": 2.4,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
     "kind_suchen": {
       "dauer": 4.38,
       "schleife": true,
@@ -10069,6 +10229,26 @@
     },
     "kind_umarmen": {
       "dauer": 3,
+      "schleife": false,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_aufschrecken": {
+      "dauer": 1.2,
       "schleife": false,
       "tempo": 0,
       "treffer": [],
@@ -10130,6 +10310,46 @@
     "kind_ohren_zu": {
       "dauer": 3.1,
       "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_schlittern": {
+      "dauer": 1.9,
+      "schleife": true,
+      "tempo": 0,
+      "treffer": [],
+      "geraet": "",
+      "hand": "",
+      "knochen": "",
+      "ort": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "drehung": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "kind_aufheben": {
+      "dauer": 1.2,
+      "schleife": false,
       "tempo": 0,
       "treffer": [],
       "geraet": "",

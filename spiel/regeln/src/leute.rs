@@ -617,8 +617,17 @@ fn an_seite(a: &Mensch) -> Ort {
     let (s, c) = a.blick.sin_cos();
     [a.ort[0] + 0.585 * c, a.ort[1] - 0.585 * s]
 }
+/// What goes up on the shoulder takes longer than what the arms lift, and stone does too.
 fn zeit_fuer(w: Ware) -> f32 {
-    if matches!(w, Stamm | Stein | Bier | Wein) { 1.8 } else { 1.2 }
+    if matches!(w, Stamm | Stein | Bier | Wein | Korn | Mehl) { 1.8 } else { 1.2 }
+}
+/// Where the hands take a thing from the ground and put it down: to the right of the feet, and ahead of them.
+fn griffweite(w: Ware) -> [f32; 2] {
+    match w {
+        Stamm | Bretter => [0.4, 0.],
+        Korn | Mehl | Bier => [0.4, 0.27],
+        _ => [0., 0.5],
+    }
 }
 impl Mensch {
     fn frei(&self) -> bool {

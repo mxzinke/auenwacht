@@ -43,9 +43,9 @@ vec4 trieb(vec2 uv,vec3 farbe) {
     // Far off a card is mostly air. It thins out instead of closing to a solid fan.
     return vec4(mix(g*farbe,vec3(.86,.92,1.),reif*.92),daten.r*mix(1.55,2.29,smoothstep(.25,.7,daten.r)));
 }
-// What the leaves turn to: beech, oak, birch, fruit, two colours each, in between lie the single trees.
-const vec3 HERBSTFARBEN[8]=vec3[8](vec3(.74,.43,.040),vec3(.74,.17,.036), vec3(.60,.34,.055),vec3(.52,.21,.045),
-    vec3(.76,.54,.045),vec3(.74,.43,.035), vec3(.72,.46,.045),vec3(.74,.25,.038));
+// What the leaves turn to: beech, oak, birch, two colours each, in between lie the single trees.
+const vec3 HERBSTFARBEN[6]=vec3[6](vec3(.74,.43,.040),vec3(.74,.17,.036), vec3(.60,.34,.055),vec3(.52,.21,.045),
+    vec3(.76,.54,.045),vec3(.74,.43,.035));
 void vertex() {
     vec3 fuss = MODEL_MATRIX[3].xyz;
     vec3 oben = MODEL_MATRIX[1].xyz;
@@ -120,8 +120,15 @@ void vertex() {
         COLOR.rgb*=mix(vec3(.66,.86,.98),vec3(1.14,1.04,.84),t);
         // One tree begins as summer ends, the next two weeks later, and each with single tufts.
         float herbst = smoothstep(.505,.585,jahresgang+.055*(fract(t*5.3)-.5)+.03*(los-.5));
-        int wer=art<.25 ? 6 : 2*int((art-.26)*25.);
-        vec3 bunt = mix(mix(HERBSTFARBEN[wer],HERBSTFARBEN[wer+1],smoothstep(.2,.8,fract(t*3.7))),vec3(.70,.13,.035),kirsche);
+        vec3 bunt;
+        if (art<.25) {
+            // A fruit tree is still green when its apples are red. It turns late, and yellow rather than red.
+            herbst=smoothstep(.545,.64,jahresgang+.03*(t-.5)+.03*los);
+            bunt=t<.36 ? vec3(.44,.34,.052) : t<.70 ? vec3(.62,.38,.044) : vec3(.56,.25,.042);
+        } else {
+            int wer=2*int((art-.26)*25.);
+            bunt=mix(mix(HERBSTFARBEN[wer],HERBSTFARBEN[wer+1],smoothstep(.2,.8,fract(t*3.7))),vec3(.70,.13,.035),kirsche);
+        }
         float hell=COLOR.g/.23;
         COLOR.rgb = mix(COLOR.rgb,bunt*hell*(.80+.4*los),herbst*.94);
         // Leaves unfold in spring, small at first and one after the other, and drop the same way.

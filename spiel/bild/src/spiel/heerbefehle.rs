@@ -14,6 +14,8 @@ impl Spiel {
     /// roecke CLOTH|aus: everybody wears this colour, 0 red to 5 white. musterbogen [N]: all shields and signs. ablegen: all of it goes away.
     /// fremdburg PLAN STAGE X Z TURN [LANDSCAPE] [SEED] [LORD] [TEMPER]: PLAN is turmhuegel, rundling, wasserburg, hoehenburg or gutshof.
     /// dorfhaus KIND LANDSCAPE X Z TURN [SEED]. fremddorf PLAN STAGE LANDSCAPE X Z [SEED] [LORD]: such a castle with its village around.
+    /// trachten LIST X Z TURN [WORD …]: lines people up in these clothes, facing TURN. LIST is mann3,frau:wirt,mann2:schmied: whose face, and
+    /// after the colon the dress from bewegung/tracht.py. WORD: winter, regen, arm, barhaupt, rang, verband, buendel, kind, or a posture.
     /// nachbar [NR] [WALL] [SHARE]: where the real lords live and what they are drawn with; WALL 0 to 3 for the castle of NR, SHARE 0 to 1 for his last home.
     /// rotte KIND NUMBER [X Z]: calls one up with its weapons in store, chooses it, sends it there. feind NR: this lord is at war with us for four days.
     /// gunst NR DEED [MASS]: we did this to that lord today, by the name of the deed in the rules (handel, geschenk, brand …).
@@ -24,7 +26,21 @@ impl Spiel {
         let zahl = |i: usize| z(i).max(0.) as u8;
         if !matches!(
             l[0].as_str(),
-            "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf" | "nachbar" | "rotte" | "feind" | "gunst" | "raub"
+            "wappen"
+                | "mast"
+                | "rottenfahne"
+                | "roecke"
+                | "trachten"
+                | "musterbogen"
+                | "ablegen"
+                | "fremdburg"
+                | "dorfhaus"
+                | "fremddorf"
+                | "nachbar"
+                | "rotte"
+                | "feind"
+                | "gunst"
+                | "raub"
         ) {
             return false;
         }
@@ -209,6 +225,37 @@ impl Spiel {
                 t.leute.probe_rock = l.get(1).and_then(|w| w.parse().ok());
                 t.leute.neu_ankleiden();
             }
+            "trachten" => {
+                let wie: Vec<String> = l.iter().skip(5).cloned().collect();
+                let haltung = wie.iter().find_map(|w| serde_json::from_value(serde_json::Value::String(w.clone())).ok()).unwrap_or(regeln::leute::Haltung::Stehen);
+                let alle: Vec<&str> = l.get(1).map_or(vec![], |w| w.split(',').collect());
+                let (s, c) = z(4).to_radians().sin_cos();
+                // Whoever stood there before makes room.
+                let vorher = std::mem::take(&mut t.leute.probe_kleid);
+                for m in self.welt.leute.iter_mut().filter(|m| vorher.contains_key(&m.id)) {
+                    (m.ort, m.plan) = ([0., 0.], Default::default());
+                }
+                for (i, was) in alle.iter().enumerate() {
+                    let (wer, kleid) = was.split_once(':').unwrap_or((was, ""));
+                    let kopf = wer.trim_start_matches(char::is_alphabetic);
+                    let art = match wer.trim_end_matches(kopf) {
+                        "frau" => regeln::Wer::Frau,
+                        "kind" => regeln::Wer::Kind,
+                        _ => regeln::Wer::Mann,
+                    };
+                    let Some(m) = self.welt.leute.iter_mut().find(|m| m.wer == art && m.rolle == regeln::leute::Rolle::Dorf && !t.leute.probe_kleid.contains_key(&m.id)) else {
+                        continue;
+                    };
+                    m.gesicht = kopf.parse().unwrap_or(i as u8 % 6);
+                    let q = (i as f32 - (alle.len() - 1) as f32 / 2.) * 0.95;
+                    (m.ort, m.blick) = ([z(2) + q * c, z(3) - q * s], z(4).to_radians());
+                    m.plan = [regeln::leute::Tun::Tu(haltung, 6000., regeln::leute::Wirkung::Nichts)].into();
+                    m.pfad.clear();
+                    (m.drin, m.traegt) = (None, None);
+                    t.leute.probe_kleid.insert(m.id, (kleid.to_string().leak(), wie.clone()));
+                }
+                t.leute.neu_ankleiden();
+            }
             "musterbogen" => {
                 let b = tafel::musterbogen(&t.tafel.werk, zahl(1));
                 t.tafel.wurzel.add_child(&b);
@@ -217,7 +264,8 @@ impl Spiel {
             _ => {
                 PROBE.take().into_iter().filter(|k| k.is_instance_valid()).for_each(|mut k| k.queue_free());
                 BOGEN.take().into_iter().filter(|b| b.is_instance_valid()).for_each(|mut b| b.queue_free());
-                if t.leute.probe_rock.take().is_some() {
+                let kleider = !std::mem::take(&mut t.leute.probe_kleid).is_empty();
+                if t.leute.probe_rock.take().is_some() || kleider {
                     t.leute.neu_ankleiden();
                 }
             }
