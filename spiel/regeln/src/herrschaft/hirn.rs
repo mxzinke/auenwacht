@@ -390,7 +390,8 @@ impl Welt {
             r.weg.clear();
             return;
         }
-        let dort = abstand(mitte, r.runde[0]) < 1.8;
+        // Even a short beat must go to both ends rather than change direction on the spot.
+        let dort = abstand(mitte, r.runde[0]) < (abstand(r.runde[0], r.runde[1]) * 0.42).clamp(0.35, 1.8);
         if dort {
             r.runde.rotate_left(1);
         }

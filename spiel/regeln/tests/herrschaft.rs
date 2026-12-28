@@ -536,3 +536,13 @@ fn patrouille_wehrt_ab_und_geht_danach_weiter() {
     assert!(bis(&mut w, 35., |w| abstand(mitte(w), a) < 3.));
     assert!(mitte(&w)[0] > -27.);
 }
+
+#[test]
+fn patrouille_erreicht_auch_zwei_nahe_wendepunkte() {
+    let (mut w, id) = angetreten(Truppenart::Spiess);
+    let [a, b] = [[-24., 45.], [-24., 46.6]];
+    w.befehl(Befehl::Rotte(Rottenbefehl::Patrouille(vec![id], vec![a, b]))).unwrap();
+    for o in [b, a, b, a] {
+        assert!(bis(&mut w, 15., |w| abstand(w.rottenmitte(w.rotte(id).unwrap()), o) < 0.72), "{o:?} {:?}", w.rottenmitte(w.rotte(id).unwrap()));
+    }
+}
