@@ -16,6 +16,7 @@ mod fahne;
 mod fest;
 mod festzeit;
 pub mod fischerei;
+pub mod fremdburg;
 pub mod gasthof;
 mod gewerbe;
 pub mod glockenturm;
@@ -33,6 +34,7 @@ mod land;
 mod markt;
 mod mauer;
 mod muehle;
+pub mod mundart;
 mod platz;
 mod reet;
 mod scheite;
@@ -62,6 +64,7 @@ pub use dachdecker::{Dachdecker, Dachplatz, leiter};
 pub use fachwerk::tuerfluegel;
 pub use fest::{MAIGRUEN, MAIKRANZ, MAIRUND, SEIDE, maibuehne, maistrauss, maststueck};
 pub use festzeit::{KRONENHUB, KRONENROLLE, KRONENSCHLAUFE, TANNENBREIT, TANNENHOCH, korbasche};
+pub use fremdburg::{Burgplan, Fremdburg, Gemuet};
 pub use gewerbe::{BUCHT, DIELE, EINGESTELLT, auffahrt};
 pub use grab::{aushub, grabgabe, grabhuegel, grabspaten, grube};
 pub use heu::DAMPF as MISTDAMPF;
@@ -253,6 +256,13 @@ pub fn baue(art: Art, saat: u64) -> Bau {
 /// A field or a meadow without the stretches of fence that are set in `ohne`, counted front, back, left, right.
 /// Where two of them touch one fence is enough.
 pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
+    baue_so(art, saat, ohne, None)
+}
+/// A house as they build it in another landscape, by its number in the rules.
+pub fn baue_dort(art: Art, saat: u64, strich: u8) -> Bau {
+    baue_so(art, saat, 0, Some(strich))
+}
+fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
     let mut zufall = Los(saat);
     let (b, t) = match art {
         Gaestehaus => gasthof::MASS.into(),
@@ -294,6 +304,7 @@ pub fn baue_ohne(art: Art, saat: u64, ohne: u32) -> Bau {
     };
     modell([b, t], zufall, |w, bau| {
         bau.ohne = ohne;
+        w.sprich(strich);
         if matches!(art, Muehle | Steinbruch | Saege | Holzfaeller | Schmiede | Wachturm | Vorposten | Braukeller | Salzerei | Karrenschuppen | Backstube | Ochsenstall | Foerster)
         {
             platz::sockel(w, art, b, t);
@@ -364,7 +375,7 @@ fn modell([b, t]: [f32; 2], zufall: Los, bauen: impl Fn(&mut Werk, &mut Bau)) ->
                 (0.93, "Ausbau"),
             ],
         };
-        let mut w = Werk { netze: vec![], nah, los: zufall, ursprung: X * 0., achse: X, blaetter: vec![], loecher: vec![], steht: vec![] };
+        let mut w = Werk::neu(nah, zufall);
         bauen(&mut w, &mut bau);
         w.oeffnen();
         bau.blatt = w.blaetter.first().copied();

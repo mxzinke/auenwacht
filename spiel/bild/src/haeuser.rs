@@ -11,6 +11,7 @@ use std::collections::HashMap;
 
 mod form;
 mod muehle;
+pub mod nachbarn;
 mod planen;
 mod rauch;
 mod waren;
@@ -515,28 +516,14 @@ impl Haeuser {
                 let l = lage(wo.ort, if b.wehr.is_some() { crate::wehr::fuss(welt, b) } else { boden(welt, wo.art, wo.ort, wo.dreh) }, wo.dreh);
                 let mut k = Node3D::new_alloc();
                 k.set_transform(l);
-                let mut teile = vec![];
-                for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
-                    let mut m = MeshInstance3D::new_alloc();
-                    m.set_mesh(mesh);
-                    m.set_cast_shadows_setting(wurf);
-                    sicht(&m, von, bis);
-                    // What the masons add comes from the same kiln as the castle it belongs to,
-                    // and the long roof over all the pieces of a wall from one of its own.
-                    let ofen = match b.art {
-                        Art::Mauer => brand(0),
-                        a if a == Art::Burg || a == Art::Stadtkirche || a.burgteil() => BURGBRAND,
-                        _ => brand(b.an.unwrap_or(b.id)),
-                    };
-                    m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
-                    if let Some(s) = f.bau.schild() {
-                        m.set_instance_shader_parameter("schild", &Vector4::from_array(s).to_variant());
-                    }
-                    k.add_child(&m);
-                    teile.push(m);
-                }
-                crate::formen::eine_mitte(&mut teile[..2]);
-                crate::schein::dazu(&teile[0], 0.);
+                // What the masons add comes from the same kiln as the castle it belongs to,
+                // and the long roof over all the pieces of a wall from one of its own.
+                let ofen = match b.art {
+                    Art::Mauer => brand(0),
+                    a if a == Art::Burg || a == Art::Stadtkirche || a.burgteil() => BURGBRAND,
+                    _ => brand(b.an.unwrap_or(b.id)),
+                };
+                let mut teile = huelle(&mut k, &f, ofen);
                 let raeder: Vec<_> = f
                     .dreht
                     .iter()
@@ -1058,6 +1045,25 @@ impl Haeuser {
             m.set_shader_parameter("mass", &Vector2::new(mass[0], mass[1]).to_variant());
         }
     }
+}
+/// Near, far and shade of a house under `k`.
+fn huelle(k: &mut Gd<Node3D>, f: &Form, ofen: Vector3) -> Vec<Gd<MeshInstance3D>> {
+    let mut teile = vec![];
+    for (mesh, von, bis, wurf) in [(&f.nah, 0., FERN, Wurf::OFF), (&f.fern, FERN, 0., Wurf::OFF), (&f.schatten, 0., 0., Wurf::SHADOWS_ONLY)] {
+        let mut m = MeshInstance3D::new_alloc();
+        m.set_mesh(mesh);
+        m.set_cast_shadows_setting(wurf);
+        sicht(&m, von, bis);
+        m.set_instance_shader_parameter("brand_eigen", &ofen.to_variant());
+        if let Some(s) = f.bau.schild() {
+            m.set_instance_shader_parameter("schild", &Vector4::from_array(s).to_variant());
+        }
+        k.add_child(&m);
+        teile.push(m);
+    }
+    crate::formen::eine_mitte(&mut teile[..2]);
+    crate::schein::dazu(&teile[0], 0.);
+    teile
 }
 /// Which of its shapes a house has in the hand: the church the finished one.
 fn vorbild(art: Art) -> u64 {

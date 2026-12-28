@@ -119,6 +119,10 @@ impl Boden {
         };
         Self { farbe: BODEN * 1.5, wege, flecken }
     }
+    /// The yard of another lord: worn from the gate to the middle and from there to all sides.
+    pub fn fremd() -> Self {
+        Self { farbe: BODEN * 1.5, wege: &[&[[0., 12.], [0., 1.]], &[[-6., 1.5], [0., 3.4], [6., 1.5]]], flecken: &[] }
+    }
     /// What the floor looks like at a point.
     pub fn ton(&self, p: V) -> V {
         let strecke = |q: &[[f32; 2]]| {

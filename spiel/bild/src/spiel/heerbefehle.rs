@@ -1,6 +1,7 @@
 //! The orders of a trace about other lords and troops: they put into the picture what would take long to play for.
 use crate::*;
 use zimmerei::heraldik::{Rottenzeichen, Wappen};
+use zimmerei::{Burgplan, Fremdburg, Gemuet};
 
 thread_local!(static PROBE: std::cell::RefCell<Vec<Gd<Node3D>>> = const { std::cell::RefCell::new(vec![]) });
 
@@ -8,14 +9,16 @@ impl Spiel {
     /// wappen FIGURE DIVISION CLOTH CLOTH [the next lord …]: these arms are on the cloths of lord 0, 1 …
     /// mast LORD X Z TURN [HEIGHT]: his flag on a mast, his long cloth on a board below. rottenfahne WHO X Z [LORD]: WHO is wache, spiess, bogen, landsturm or herr.
     /// roecke CLOTH|aus: everybody wears this colour, 0 red to 5 white. musterbogen [N]: all shields and signs. ablegen: all of it goes away.
+    /// fremdburg PLAN STAGE X Z TURN [LANDSCAPE] [SEED] [LORD] [TEMPER]: PLAN is turmhuegel, rundling, wasserburg, hoehenburg or gutshof.
+    /// dorfhaus KIND LANDSCAPE X Z TURN [SEED]. fremddorf PLAN STAGE LANDSCAPE X Z [SEED] [LORD]: such a castle with its village around.
     pub(crate) fn heerbefehl(&mut self, l: &[String]) -> bool {
         let z = |i: usize| l.get(i).and_then(|v| v.parse::<f32>().ok()).unwrap_or(0.);
         let zahl = |i: usize| z(i).max(0.) as u8;
-        if !matches!(l[0].as_str(), "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen") {
+        if !matches!(l[0].as_str(), "wappen" | "mast" | "rottenfahne" | "roecke" | "musterbogen" | "ablegen" | "fremdburg" | "dorfhaus" | "fremddorf") {
             return false;
         }
         let ort = [z(2), z(3)];
-        let boden = self.welt.boden_hoehe(ort);
+        let (boden, licht) = (self.welt.boden_hoehe(ort), abend(&self.welt));
         let mut wurzel = self.base_mut().clone();
         let Some(t) = &mut self.teile else { return true };
         let stelle = |k: &Gd<Node3D>| PROBE.with_borrow_mut(|p| p.push(k.clone()));
@@ -42,6 +45,48 @@ impl Spiel {
                 k.set_position(Vector3::new(ort[0], boden, ort[1]));
                 wurzel.add_child(&k);
                 stelle(&k);
+            }
+            was @ ("fremdburg" | "dorfhaus" | "fremddorf") => {
+                wappen::aufziehen_wenn_leer(&t.haeuser.stoffe);
+                let burg = |strich: u8, saat: u64, nr: u8, gemuet: usize| {
+                    let plan = Burgplan::ALLE.iter().find(|p| p.0 == l.get(1).map_or("", |w| w)).map_or(Burgplan::Rundling, |p| p.1);
+                    let gemuet = [Gemuet::Ruhig, Gemuet::Wehrhaft, Gemuet::Prunk][gemuet % 3];
+                    let b =
+                        Fremdburg { plan, gemuet, stufe: zahl(2).min(3), saat, strich: strich % 10, tuch: wappen::farbe(nr), fahne: wappen::fahne(nr), behang: wappen::behang(nr) };
+                    (Art::Burg, haeuser::nachbarn::burgschluessel(&b))
+                };
+                // What, where and how it is turned.
+                let mut alle: Vec<((Art, u64), [f32; 2], f32)> = vec![];
+                match was {
+                    "fremdburg" => alle.push((burg(zahl(6), z(7) as u64, zahl(8), z(9) as usize), [z(3), z(4)], z(5).to_radians())),
+                    "dorfhaus" => {
+                        let art = Art::ALLE.into_iter().find(|a| format!("{a:?}").eq_ignore_ascii_case(l.get(1).map_or("", |w| w))).unwrap_or(Art::Wohnhaus);
+                        alle.push(((art, z(6) as u64 % 8 + haeuser::nachbarn::dort(zahl(2))), [z(3), z(4)], z(5).to_radians()));
+                    }
+                    _ => {
+                        let (strich, mitte, saat) = (zahl(3), [z(4), z(5)], z(6) as u64);
+                        alle.push((burg(strich, saat, zahl(7), saat as usize), mitte, 0.));
+                        use Art::*;
+                        let haeuser = [Wohnhaus, Bauernhof, Wohnhaus, Lager, Wohnhaus, Handwerkerhaus, Wohnhaus, Uferhaus, Wohnhaus, Taverne, Wohnhaus, Wachturm];
+                        for (i, art) in haeuser.into_iter().enumerate() {
+                            // The first gap is the way to the gate.
+                            let a = (i as f32 + 1.) / (haeuser.len() as f32 + 1.) * std::f32::consts::TAU;
+                            let r = 31. + (i * 5 % 3) as f32 * 2.5;
+                            let ort = [mitte[0] + a.sin() * r, mitte[1] + a.cos() * r];
+                            alle.push(((art, (i as u64 + saat) % 8 + haeuser::nachbarn::dort(strich)), ort, a + std::f32::consts::PI));
+                        }
+                    }
+                }
+                let mut flaechen = [0; 2];
+                for ((art, schluessel), ort, dreh) in alle {
+                    let hoch = self.welt.land.boden_unter(art, ort, dreh);
+                    let Some((mut k, n)) = t.haeuser.muster(art, schluessel, licht) else { continue };
+                    flaechen = [flaechen[0] + n[0], flaechen[1] + n[1]];
+                    k.set_transform(formen::lage(ort, hoch, dreh));
+                    wurzel.add_child(&k);
+                    stelle(&k);
+                }
+                godot_print!("SPUR {was}: {} Flächen nah, {} fern", flaechen[0], flaechen[1]);
             }
             "roecke" => {
                 t.leute.probe_rock = l.get(1).and_then(|w| w.parse().ok());
