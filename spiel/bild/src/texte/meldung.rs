@@ -62,6 +62,8 @@ pub fn grund(g: Grund) -> &'static str {
         Grund::Strasse => "Trockene Füße",
         Grund::Schoen => "Unser Dorf kann sich sehen lassen",
         Grund::Allein => "Vom Herrn hört man nichts",
+        Grund::Steuer => "Die Steuer ist zu hoch",
+        Grund::Milde => "Die Steuer ist niedrig",
     }
 }
 /// What a guest whispers over the mug.
@@ -251,6 +253,8 @@ pub fn meldung(m: &regeln::welt::Meldung, ort: &str) -> Option<(&'static str, St
                 _ => gut("gesicht", "kalb", format!("Ein Kalb ist geboren. Der Vater ist {n}.")),
             }
         }
+        Was::Abgabe(t) => gut("ware", "taler", format!("Die Steuer ist eingesammelt. In deiner Truhe {} {t} Taler mehr.", if *t == 1 { "ist" } else { "sind" })),
+        Was::Beutelraub(n, t) => schlecht("knopf", "dieb", format!("Räuber haben {n} beim Einsammeln überfallen und {t} Taler Steuer mitgenommen.")),
         Was::Standgeld(t) => gut("knopf", "markt", format!("Der Markt bringt dir {t} Taler Standgeld ein.")),
         Was::Zeche(n, t) => gut("bau", "gaestehaus", format!("{n} zahlt {t} Taler für die Übernachtung.")),
         Was::Vorhaben(a) => gut("bau", &s(a.name()), haus(&format!("{{Der}} kostet {} Taler. Mindestens die Hälfte hast du schon.", a.taler()), *a)),

@@ -178,6 +178,10 @@ fn zum_markt_stehen_die_haendler_da() {
     for saat in [2, 5] {
         let mut w = Welt::neu(saat);
         bis(&mut w, 7, 0., true);
+        while !w.haendlertag(w.tag()) {
+            let morgen = w.tag() + 1;
+            bis(&mut w, morgen, 0., true);
+        }
         let mut gemeldet: Vec<(u32, f64)> = vec![];
         while w.stunde() < 9.7 {
             let vorher = w.gemeldet;
@@ -308,7 +312,8 @@ fn neue_familien_kommen_mit_dem_markt() {
                     gross += 1;
                     heute = if tag == w.tag() { heute + 1 } else { 1 };
                     tag = w.tag();
-                    assert!(w.markttag() || heute == 1, "Saat {saat}: {heute} Familien an Tag {}", w.tag() + 1);
+                    // The crowd comes along with a wagon, or at the end of a span in which there was none.
+                    assert!(heute == 1 || w.fremder_markt() || w.tag() % markt::SPANNE == markt::SPANNE - 1, "Saat {saat}: {heute} Familien an Tag {}", w.tag() + 1);
                 } else {
                     klein += 1;
                 }

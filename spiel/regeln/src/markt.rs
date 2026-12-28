@@ -1,6 +1,6 @@
-//! Every fourth day somebody comes with a wagon.
+//! A market every day, with our own stalls. Strangers with wagons come as the seed of the valley has it.
 use crate::bauen::{Art::*, Nein};
-use crate::festzeit::{Festzeit, JAHR, festzeit};
+use crate::festzeit::{Festzeit, JAHR, festzeit, jahrmarkt_am};
 use crate::leute::{Haltung, Mensch, Rolle, Tun, Wer, Wirkung};
 use crate::welt::{Stelle, Was};
 use crate::{Ort, Vorrat, WAREN, Ware, Ware::*, Welt};
@@ -139,17 +139,23 @@ pub const MEHR: i32 = 2;
 pub fn je_taler(w: Ware, jahrmarkt: bool) -> i32 {
     (UMSATZ[jahrmarkt as usize] / w.wert()).max(JE_TALER[jahrmarkt as usize])
 }
-/// How many dealers come on an ordinary market day.
+/// Within so many days everybody can count on somebody with iron and salt. It has nothing to do with the calendar.
+pub const SPANNE: u32 = 4;
+/// Dealers a day: before and after there is a right to a market.
+pub const HAENDLER_JE_TAG: [f32; 2] = [0.5, 0.75];
+/// How many of them that makes in such a span.
 pub fn kommen(rang: crate::wunsch::Rang) -> usize {
-    if rang >= crate::wunsch::Rang::Marktflecken { 3 } else { 2 }
+    (HAENDLER_JE_TAG[(rang >= crate::wunsch::Rang::Marktflecken) as usize] * SPANNE as f32).round() as usize
 }
-/// So many loads of one good the valleys around take before everybody has some at home, and what they have used up by the next market.
+/// Not more than so many on one day, except at the fair.
+const ZUGLEICH: usize = 2;
+/// So many loads of one good the valleys around take before everybody has some at home, and what they use up in a day.
 pub const SATT: f32 = 28.;
 /// So many more for each rank beyond the market town: people come from further away.
 pub const RUF: f32 = 12.;
 /// And where the bell reaches them.
 pub const GELAEUT: f32 = 16.;
-pub const VERBRAUCHT: f32 = 0.5;
+pub const VERBRAUCHT: f32 = 0.16;
 /// Thalers each dealer pays for his place on the square, for every rank of the village once more: where more people come by it is worth more.
 /// At the annual fair twice as much. Before the gate nobody asks for any.
 pub const STANDGELD: i32 = 3;
@@ -175,7 +181,7 @@ impl Welt {
     }
     pub fn jahrmarkt(&self) -> bool {
         // Whoever has the right to it holds one in spring as well.
-        self.tag() % 16 == 11 || self.tag() % 16 == 3 && self.hat(crate::Art::Marktkreuz)
+        jahrmarkt_am(self.tag(), self.hat(crate::Art::Marktkreuz))
     }
     /// What everybody has costs less, what is short costs more.
     fn saison(&self, w: Ware) -> i32 {
@@ -205,10 +211,10 @@ impl Welt {
     pub fn bleibt_hier(&self, w: Ware) -> Option<(Bleibt, u32)> {
         const ALLES: u32 = 9999;
         if w.essbar() || matches!(w, Korn | Mehl) {
-            return self.haushalte.iter().any(|h| h.hunger > 0.3).then_some((Bleibt::Hunger, ALLES));
+            return (self.steuer.knapp[0] || self.haushalte.iter().any(|h| h.hunger > 0.3)).then_some((Bleibt::Hunger, ALLES));
         }
         if w == Brennholz {
-            let friert = self.haushalte.iter().any(|h| h.kalt > 0.3);
+            let friert = self.steuer.knapp[1] || self.haushalte.iter().any(|h| h.kalt > 0.3);
             return if friert { Some((Bleibt::Frost, ALLES)) } else { self.holz_bleibt.then_some((Bleibt::Winter, ALLES)) };
         }
         let n = self.am_bau_fehlt(w) as u32;
@@ -327,38 +333,83 @@ impl Welt {
         }
         n
     }
-    /// Who comes on this market day, as things stand now.
+    /// Dice that fall the same way whenever one asks about these days in this valley.
+    fn tageslos(&self, spanne: u32, k: u32) -> usize {
+        let mut z = crate::Zufall(self.saat ^ (spanne as u64 + 1).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ (k as u64 + 1) << 40);
+        (0..3).for_each(|_| _ = z.zahl());
+        z.unter(1 << 16)
+    }
+    /// Who comes on this day, as things stand now. By chance, but never so seldom that iron or salt runs out through no fault of ours:
+    /// in every span of days there is one with iron and salt among them.
     pub fn gaeste(&self, tag: u32) -> Vec<Gast> {
-        if !self.bauten.iter().any(|b| b.art == Marktplatz && b.fertig()) {
-            return vec![Kraemer];
-        }
-        if tag % 16 == 11 {
-            return vec![Salzfuhrmann, Tuchhaendlerin, Kornhaendler];
-        }
-        let alle = [Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin];
-        let n = kommen(self.rang);
-        let mut v: Vec<Gast> = (0..n).map(|k| alle[((tag / 4) as usize + k) % 4]).collect();
-        // In winter corn is what he does best business with.
-        if tag / crate::JAHRESZEIT % 4 == 3 && !v.contains(&Kornhaendler) {
-            v[0] = Kornhaendler;
-        }
-        // For a proper order he comes out of turn, in place of the one we want least from.
-        let will = |g: Gast| g.bringt().iter().map(|b| self.bestellt[b.0 as usize] as u32).sum::<u32>();
-        let fehlt = |g: &Gast| g.bringt().iter().filter(|b| !v.iter().any(|x| x.bringt().iter().any(|y| y.0 == b.0))).map(|b| self.bestellt[b.0 as usize] as u32).sum::<u32>();
-        let sagte_zu = |g: Gast| self.gesucht.is_some_and(|s| s.0 == g && s.2 == tag);
-        if tag < self.tag() + 4
-            && let Some(g) = alle.into_iter().filter(|g| !v.contains(g) && fehlt(g) >= LOHNT_DEN_WEG as u32).max_by_key(fehlt)
-            && let Some(k) = (0..v.len()).filter(|&k| !sagte_zu(v[k])).min_by_key(|&k| (will(v[k]), k))
-        {
-            v[k] = g;
+        let mut v = self.zufallsgaeste(tag);
+        // For a proper order somebody comes out of turn, on the next day.
+        let auf = self.tag() + (self.stunde() > LOS as f32 + 0.1) as u32;
+        if self.hat(Marktplatz) && v.len() < ZUGLEICH && tag == auf {
+            let bald: Vec<Gast> = (tag..tag + SPANNE).flat_map(|t| self.zufallsgaeste(t)).collect();
+            let fehlt = |g: &Gast| g.bringt().iter().filter(|b| !bald.iter().any(|x| x.bringt().iter().any(|y| y.0 == b.0))).map(|b| self.bestellt[b.0 as usize]).sum::<u16>();
+            v.extend([Kornhaendler, Kraemer, Salzfuhrmann, Tuchhaendlerin].into_iter().filter(|g| fehlt(g) >= LOHNT_DEN_WEG).max_by_key(fehlt));
         }
         v
     }
+    fn zufallsgaeste(&self, tag: u32) -> Vec<Gast> {
+        // Nobody knows of us on the first morning.
+        if tag == 0 {
+            return vec![];
+        }
+        let spanne = tag / SPANNE;
+        let tage: Vec<u32> = (spanne * SPANNE..(spanne + 1) * SPANNE).filter(|t| *t > 0).collect();
+        let am = |k: u32| self.tageslos(spanne, k) % tage.len();
+        if !self.hat(Marktplatz) {
+            // Before the gate only the pedlar stops.
+            return if tage[am(0)] == tag { vec![Kraemer] } else { vec![] };
+        }
+        let fruehling = self.hat(crate::Art::Marktkreuz);
+        let markt = tage.iter().copied().find(|t| jahrmarkt_am(*t, fruehling));
+        if markt.is_some_and(|t| jahrmarkt_am(t, false)) {
+            // To the great one everybody comes who has a stall there, and the pedlar on a day when he has the village for himself.
+            let allein = tage[am(0)];
+            return match markt {
+                Some(m) if m == tag => vec![Salzfuhrmann, Tuchhaendlerin, Kornhaendler],
+                Some(m) if allein == tag && m != tag => vec![Kraemer],
+                _ => vec![],
+            };
+        }
+        let n = kommen(self.rang) as u32;
+        // Each of the four has his turn before the first comes again, and one of the two with iron comes in each half.
+        let reihe = |i: u32| {
+            let los = self.tageslos(i / 4, 90);
+            let (a, b) = if los & 1 == 0 { (Kraemer, Salzfuhrmann) } else { (Salzfuhrmann, Kraemer) };
+            let (c, d) = if los & 2 == 0 { (Kornhaendler, Tuchhaendlerin) } else { (Tuchhaendlerin, Kornhaendler) };
+            [a, c, b, d][i as usize % 4]
+        };
+        let mut wer: Vec<Gast> = (spanne * n..(spanne + 1) * n).map(reihe).collect();
+        // In winter corn is what he does best business with.
+        if tag % JAHR / crate::JAHRESZEIT == 3
+            && !wer.contains(&Kornhaendler)
+            && let Some(g) = wer.iter_mut().find(|g| **g == Tuchhaendlerin)
+        {
+            *g = Kornhaendler;
+        }
+        let mut plan: Vec<Vec<Gast>> = vec![vec![]; tage.len()];
+        for (k, g) in wer.into_iter().enumerate() {
+            let i = match markt {
+                // In spring all of them come to the fair.
+                Some(m) => tage.iter().position(|t| *t == m).unwrap_or(0),
+                None => {
+                    let i = am(k as u32);
+                    (0..tage.len()).map(|j| (i + j) % tage.len()).find(|&j| plan[j].len() < ZUGLEICH && !plan[j].contains(&g)).unwrap_or(i)
+                }
+            };
+            plan[i].push(g);
+        }
+        tage.iter().position(|t| *t == tag).map_or(vec![], |i| plan.swap_remove(i))
+    }
     pub(crate) fn markt_stunde(&mut self, h: u32) {
-        if h == 5 && self.markttag() {
+        if h == 5 {
             self.absatz.iter_mut().for_each(|a| *a *= 1. - VERBRAUCHT);
         }
-        if h == 7 && self.markttag() {
+        if h == 7 {
             // A save from before anybody thought of setting out in time.
             if self.anreise.is_empty() && self.haendler.iter().all(|h| h.geschlafen) {
                 self.anreise = self.gaeste(self.tag()).into_iter().map(|g| (g, self.zeit)).collect();
@@ -368,7 +419,7 @@ impl Welt {
             let vorher = self.griffe();
             match h {
                 18 => self.staende.retain(|s| s.da),
-                _ if self.markttag() => self.staende_vergeben(),
+                _ if self.haendlertag(self.tag()) => self.staende_vergeben(),
                 _ => self.buden_vergeben(),
             }
             self.umlenken(vorher);
@@ -414,11 +465,11 @@ impl Welt {
     fn staende_vergeben(&mut self) {
         self.staende_fuer(1 + (self.rang as usize).saturating_sub(1).min(3) + self.jahrmarkt() as usize, 6);
     }
-    /// On the days between two markets one stall stays by the well, from a hundred people on two, as long as there is plenty
+    /// On days without a stranger's wagon we have the square for ourselves: one stall more for every fifty people, as long as there is plenty
     /// of something and somebody without a trade to stand behind it.
     fn buden_vergeben(&mut self) {
         let frei = self.dorf().filter(|m| m.tauglich() && m.arbeit.is_none()).count();
-        let n = (1 + (self.einwohner() >= 100) as usize).min(frei / 5);
+        let n = (1 + self.einwohner() / 50).min(4).min(frei / 4);
         self.staende_fuer(n, 4 + self.haushalte.len() as u32 / 2);
     }
     /// The best `n` goods of which there are at least so many.
@@ -563,13 +614,13 @@ impl Welt {
     }
     /// Whoever wants to sell at nine sets out in time: before daybreak each looks how long the way is, one per tick.
     pub(crate) fn markt_vorbereiten(&mut self, takt: u64) {
-        let gaeste = if self.markttag() { self.gaeste(self.tag()) } else { vec![] };
         let frueh = self.stunde() as u64 == LOS;
+        let gaeste = if frueh { self.gaeste(self.tag()) } else { vec![] };
         if frueh && crate::welt::stunde_um(self.zeit - crate::SCHRITT as f64 * self.uhrgang()) < LOS as f32 {
             self.anreise.clear();
         }
         let k = self.anreise.len();
-        if let Some(g) = gaeste.get(k).filter(|_| frueh) {
+        if let Some(g) = gaeste.get(k) {
             let (platz, blick) = self.standort(k);
             let mut o = self.eingang();
             let mut weit = 0.;
@@ -594,7 +645,7 @@ impl Welt {
         }
         if takt % 10 == 0 && self.anreise.iter().any(|a| a.1 <= self.zeit) {
             for (k, (g, wann)) in self.anreise.clone().into_iter().enumerate() {
-                if wann <= self.zeit && k < gaeste.len() {
+                if wann <= self.zeit && k < self.budenzahl() {
                     // One wagon after the other: who finds the road taken waits outside, but not for ever.
                     let Some(ort) = self.ankunft(k, self.her(wann) > 240.) else { continue };
                     self.kommen(g, k, ort);
@@ -627,6 +678,10 @@ impl Welt {
         p.push_back(Tun::Geh(o));
         p.push_back(Tun::Schau(c));
         p
+    }
+    /// So many wagons find a place at all.
+    fn budenzahl(&self) -> usize {
+        if self.bau(self.marktort()).is_some_and(|b| b.art == Marktplatz) { 5 } else { 1 }
     }
     fn standort(&self, k: usize) -> (Ort, Ort) {
         let b = self.bau(self.marktort()).unwrap();
@@ -802,7 +857,7 @@ impl Welt {
         let Some(h) = self.haendler.iter_mut().find(|h| h.id == id && h.da) else { return };
         let n = soll.min(h.taler).max(0);
         h.taler -= n;
-        self.bucht(crate::kasse::Posten::Verkauf, n);
+        self.standgeld_in_die_kasse(n);
         if n > 0 {
             self.melde(Was::Standgeld(n), ort);
         }
@@ -821,7 +876,7 @@ impl Welt {
                 h.gehandelt[w as usize] += 1;
                 h.taler -= preis;
                 h.umsatz += preis;
-                self.bucht(crate::kasse::Posten::Verkauf, preis);
+                self.verkauft_fuer(preis);
                 // A village is a drop in the bucket, a market town is not.
                 if self.rang >= crate::wunsch::Rang::Marktflecken {
                     self.absatz[w as usize] += 1.;
@@ -872,7 +927,7 @@ impl Welt {
     }
     fn knapp_im_winter(&self) -> bool {
         let essen: u32 = Ware::ESSEN.iter().map(|&w| self.bestand(w)).sum::<u32>() + self.bestand(Korn);
-        self.jahreszeit() == 3 && self.schuld == 0 && self.geliehen != Some(self.tag() / 16) && essen < 4 * self.haushalte.len() as u32
+        self.jahreszeit() == 3 && self.schuld == 0 && self.geliehen != Some(self.tag() / JAHR) && essen < 4 * self.haushalte.len() as u32
     }
     /// Cabbage, which goes straight into the pot: what he lends now, and what he wants back.
     pub fn leihe(&self, h: &Haendler) -> (u16, u16) {
@@ -888,7 +943,7 @@ impl Welt {
         self.haendler[i].wagen[Kohl] -= n;
         self.abladen(i, Kohl, n);
         (self.schuld, self.schuldware) = (schuld, Kohl);
-        self.geliehen = Some(self.tag() / 16);
+        self.geliehen = Some(self.tag() / JAHR);
         true
     }
     pub(crate) fn kaufe(&mut self, id: u32, w: Ware, menge: u16) -> Result<(), Nein> {
@@ -900,6 +955,7 @@ impl Welt {
         if self.taler < preis {
             return Err(Nein::Taler);
         }
+        self.bucht(crate::kasse::Posten::Einkauf, -preis);
         self.haendler[i].gehandelt[w as usize] -= menge as i32;
         self.uebergib(i, w, menge, preis);
         Ok(())
@@ -909,7 +965,6 @@ impl Welt {
         h.wagen[w] -= menge;
         h.taler += preis;
         h.umsatz += preis;
-        self.bucht(crate::kasse::Posten::Einkauf, -preis);
         self.abladen(i, w, menge);
     }
     /// Who is here and has it for sale. What we have just sold him he does not sell back.
@@ -923,12 +978,12 @@ impl Welt {
         }
         // Whoever has set out has set out, an order this morning changes nothing.
         let heute = self.tag() + (self.stunde() >= if self.anreise.is_empty() { 9. } else { LOS as f32 }) as u32;
-        if heute > self.tag() && self.stunde() < 9. && self.markttag() {
+        if heute > self.tag() && self.stunde() < 9. {
             if let Some(g) = self.anreise.iter().map(|a| a.0).find(|g| g.bringt().iter().any(|x| x.0 == w)) {
                 return Some((self.tag(), g));
             }
         }
-        (heute..heute + 16).filter(|&t| self.ist_markttag(t)).find_map(|t| self.gaeste(t).into_iter().find(|g| g.bringt().iter().any(|x| x.0 == w)).map(|g| (t, g)))
+        (heute..heute + JAHR).find_map(|t| self.gaeste(t).into_iter().find(|g| g.bringt().iter().any(|x| x.0 == w)).map(|g| (t, g)))
     }
     /// Orders are paid load by load, as far as the purse goes.
     /// What is eaten and what is burnt comes first, and of the two whatever runs out sooner: with a thin purse nobody goes hungry or cold over a load of iron.
@@ -941,7 +996,7 @@ impl Welt {
             while self.bestellt[w as usize] > 0 {
                 let kostet = |h: &Haendler| if h.auftrag[w as usize] > 0 { self.festpreis(h, w) } else { self.kaufpreis(h, w) };
                 let Some((i, preis)) = self.haendler.iter().enumerate().filter(|(_, h)| h.da && h.wagen[w] > 0).map(|(i, h)| (i, kostet(h))).min_by_key(|x| x.1) else { break };
-                if self.taler < preis {
+                if !self.zahlt_einer(w, preis) {
                     // The next pennies belong to it, not to something cheaper.
                     spart = w.essbar() || w == Brennholz;
                     break;
@@ -964,6 +1019,31 @@ impl Welt {
                 break;
             }
         }
+    }
+    /// Whoever wants it pays for it: the chest for walls and spears down to its reserve, the village for everything else.
+    /// What nobody can live without the chest pays when the purses are empty, and where people hunger or freeze down to the last thaler.
+    fn zahlt_einer(&mut self, w: Ware, preis: i32) -> bool {
+        use crate::kasse::Posten;
+        let i = w as usize;
+        let uebrig = self.taler - preis;
+        if self.steuer.von_hand || self.steuer.amt[i] > 0 {
+            if uebrig < if self.steuer.von_hand || self.steuer.zusatz[i] > 0 { 0 } else { self.steuer.ruecklage } {
+                return false;
+            }
+            self.steuer.amt[i] = self.steuer.amt[i].saturating_sub(1);
+            self.steuer.zusatz[i] = self.steuer.zusatz[i].saturating_sub(1);
+            self.bucht(Posten::Einkauf, -preis);
+            return true;
+        }
+        if self.dorf_zahlt(preis) {
+            return true;
+        }
+        let not = self.haushalte.iter().any(|h| if w == Brennholz { h.kalt > 0.3 } else { h.hunger > 0.3 });
+        if !(w.essbar() || matches!(w, Brennholz | Korn)) || uebrig < if not { 0 } else { self.steuer.ruecklage } {
+            return false;
+        }
+        self.bucht(Posten::Hilfe, -preis);
+        true
     }
     /// How many more he buys at a price worth the way once those on the road are with him.
     fn nimmt_noch(&self, h: &Haendler, w: Ware, kommt: u16, last: u16) -> u16 {

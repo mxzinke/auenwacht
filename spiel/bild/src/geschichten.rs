@@ -401,6 +401,9 @@ pub const KLEINE: &[(&str, &str, &str, &str, &str, &str)] = &[
     // 75 The ice holds.
     ("{n} fragt, ob wir lieber angeln oder übers Eis rutschen wollen.", "Mit Feuer am Ufer beißen sie schneller. Oder soll das Dorf zwei Tage lang auf dem Eis rutschen?", "",
         "Feuer zum Eisangeln anzünden|Auf dem Eis rutschen", "Zwei Tage lang hilft uns das Feuer am Ufer beim Eisangeln.|{n} zeigt dem ganzen Dorf, wie man übers Eis rutscht, und zwei Tage lang machen alle mit.", "Ohne Feuer am Ufer hüpft {n} vor Kälte von einem Fuß auf den anderen."),
+    // 76 The purse is empty, and the tax is due.
+    ("{n} kann die Steuer nicht bezahlen.", "Ihr wart jetzt schon zweimal wegen der Steuer bei uns, und unser Beutel ist immer noch leer. Was machen wir denn jetzt?", "",
+        "Die Schuld erlassen|Mehr Zeit geben|Trotzdem eintreiben", "{n} schuldet Euch nichts mehr und erzählt es schon im ganzen Dorf.|{n} hat acht Tage mehr Zeit und will bis dahin alles zusammenhaben.|{n} hat das letzte Geld hergegeben und ist weinend nach Hause gegangen.", "{n} hat vergeblich auf Eure Antwort gewartet und bleibt die Steuer weiter schuldig."),
 ];
 
 /// Scenes of the night, in the order of szene.rs: the slip, what is on the mind of the first, and of the second; and again.

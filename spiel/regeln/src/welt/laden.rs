@@ -134,6 +134,7 @@ impl Welt {
             w.kapelle_setzen();
             w.nach_dem_laden();
         }
+        w.alte_beutel();
         Ok(w)
     }
     /// A piece begun before there were three heats, at a place where the anvil stands by now: the smith steps to where he works today and turns to the anvil.

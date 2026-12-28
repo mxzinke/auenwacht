@@ -110,6 +110,8 @@ pub enum Frage {
     Quartier,
     /// Fish or fun.
     Eis,
+    /// The tax is not there: let go, given time, or taken. Asked at any time of the year, see steuer.rs.
+    Steuer,
 }
 /// Only after this story ended with one of these answers.
 #[derive(Clone, Copy, Debug)]
@@ -1273,6 +1275,18 @@ pub const KLEIN: &[Klein] = &[
         antworten: &[
             gibt(Brennholz, crate::winterfrage::EISFEUER, a(&[Tu(Heben, 1.2), Tu(Ablegen, 1.2), Tu(Jubeln, 2.4), Aus], &[], &[GUT])),
             a(&[Tu(Rufen, 1.6), Alle(Jubeln, 2.4), Tu(Lachen, 1.84), Aus, Tu(Tanzen, 5.)], &[], &[Folge { dorf: 0.15, ..N }]),
+        ],
+        ..K
+    },
+    // 76 The purse is empty, and the tax is due.
+    Klein {
+        wo: Burg,
+        tun: [Verbeugen, Reden],
+        frage: Some(Frage::Steuer),
+        antworten: &[
+            a(&[Tu(Jubeln, 2.4), Tu(Verbeugen, 2.4), Aus], &[], &[Folge { er: 0.6, dorf: 0.06, ..N }]),
+            a(&[Tu(Verbeugen, 2.4), Tu(Winken, 2.45), Aus], &[], &[Folge { er: 0.15, ..N }]),
+            a(&[Tu(Weinen, 4.), Aus, Geh(Tuer)], &[], &[Folge { er: -0.9, dorf: -0.12, ..N }]),
         ],
         ..K
     },

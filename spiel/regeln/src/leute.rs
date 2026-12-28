@@ -194,6 +194,10 @@ pub enum Wirkung {
     /// The pay table is nailed together; the chest comes on it or off again.
     Zahltisch,
     Zahltruhe(bool),
+    /// Asks for the tax at this door, takes the till from the market, brings the purse to the castle.
+    Steuer(u32),
+    Marktkasse,
+    Steuerbeutel,
     /// So far is the cradle; 0 takes it up and carries it in.
     Wiege(f32),
     /// A step in a feud.

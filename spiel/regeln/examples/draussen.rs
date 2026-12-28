@@ -36,7 +36,7 @@ fn main() {
                     v.sort_by_key(|x| std::cmp::Reverse(x.1));
                     v.iter().take(7).map(|(k, z)| format!("{k} {}", z / p)).collect::<Vec<_>>().join(", ")
                 };
-                println!("Tag {tag} {h:2} Uhr{}: draußen {:3} | {} || drin: {}", if w.markttag() { " Markt" } else { "" }, frei / p, zeig(n), zeig(drin));
+                println!("Tag {tag} {h:2} Uhr{}: draußen {:3} | {} || drin: {}", if w.fremder_markt() { " Markt" } else { "" }, frei / p, zeig(n), zeig(drin));
             }
         }
     }

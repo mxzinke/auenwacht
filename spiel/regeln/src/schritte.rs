@@ -139,7 +139,8 @@ impl Welt {
         if x.wer == Rolle::Wanderer {
             return self.wanderer(leer);
         }
-        let (a, z) = self.rollen(x.wer, x.mit, x.nach.map(|n| n.0), los)?;
+        let schuldner = if x.frage == Some(crate::klein::Frage::Steuer) { Some((self.schuldner()?.id, None)) } else { None };
+        let (a, z) = schuldner.or_else(|| self.rollen(x.wer, x.mit, x.nach.map(|n| n.0), los))?;
         let (ort, _) = self.wohin(a, z, self.wer(z.unwrap_or(a))?.ort, x.wo)?;
         // Nobody walks half an hour to say one sentence.
         if abstand(ort, self.wer(a)?.ort) > 90. {

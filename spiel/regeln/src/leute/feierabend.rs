@@ -35,7 +35,7 @@ impl Welt {
                             .any(|x| x.haushalt == m.haushalt && x.arbeit.and_then(|a| self.bau(a)).is_some_and(|b| b.geschirr <= 0. && b.art != Schmiede))
                 }
                 // Food for the days until the next market, and what nobody has at home smells best. On other days a fresh loaf or two.
-                _ if !self.markttag() => w.essbar() && essen < 3 * viele,
+                _ if !self.fremder_markt() => w.essbar() && essen < 3 * viele,
                 _ => w.essbar() && essen < if heim.lager[w] == 0 { 2 * KORB } else { KORB } * viele,
             }
         };
@@ -50,7 +50,7 @@ impl Welt {
             .collect();
         if buden.iter().any(|b| b.2.is_some()) {
             buden.retain(|b| b.2.is_some())
-        } else if !self.markttag() && !self.am_markt_daheim(m) {
+        } else if !self.fremder_markt() && !self.am_markt_daheim(m) {
             // Just to look, nobody crosses the village on a day like any other.
             return false;
         } else {
@@ -150,7 +150,7 @@ impl Welt {
             }
         }
         // Where a stall is up one looks what there is.
-        if self.zufall.zahl() < if self.markttag() { 0.5 } else { 0.28 } && self.marktgang(m, p) {
+        if self.zufall.zahl() < if self.fremder_markt() { 0.5 } else { 0.28 } && self.marktgang(m, p) {
             return;
         }
         if self.zufall.zahl() < 0.9 && self.zeitvertreib(m, p) {
@@ -182,7 +182,7 @@ impl Welt {
     }
     /// The middle of the market square, for whoever lives within a short walk, on a day without strangers and by daylight.
     pub(crate) fn marktleben(&self, von: Ort) -> Option<Ort> {
-        let frei = !self.markttag() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.haendler.iter().any(|h| h.da);
+        let frei = !self.fremder_markt() && (7. ..20.).contains(&self.stunde()) && self.feier.is_none() && !self.haendler.iter().any(|h| h.da);
         self.bauten.iter().find(|b| b.art == Marktplatz && b.fertig() && frei && abstand(b.ort, von) < 70.).map(|b| b.ort)
     }
     pub fn regnet(&self) -> bool {
@@ -375,7 +375,7 @@ impl Welt {
         };
         // Nothing is as good as market day.
         let mitte = match self.haendler.iter().find(|h| h.da).map(|h| h.blick).or_else(|| self.staende.iter().find(|s| s.da).map(|s| s.blick)) {
-            Some(o) if (self.markttag() || self.am_markt_daheim(m)) && self.zufall.zahl() < 0.6 => o,
+            Some(o) if (self.fremder_markt() || self.am_markt_daheim(m)) && self.zufall.zahl() < 0.6 => o,
             _ => mitte,
         };
         let (w, l) = (self.zufall.zwischen(0., 6.28), self.zufall.zwischen(0.8, 7.));

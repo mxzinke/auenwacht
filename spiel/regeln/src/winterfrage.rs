@@ -55,6 +55,9 @@ impl Welt {
     }
     /// Whether the winter has this question today: one every other day, each once a winter, the one about the ice every other winter, and only where there is a choice.
     pub(crate) fn frage_moeglich(&self, f: Frage) -> bool {
+        if f == Frage::Steuer {
+            return self.schuldner().is_some();
+        }
         let tag = self.tag();
         let ruht = |g: Frage| match f {
             _ if g != f => TAGE,
@@ -70,6 +73,7 @@ impl Welt {
             Frage::Holz => self.holz_uebrig(2),
             Frage::Quartier => self.nachtgast.is_none() && self.freies_bett().is_some() && self.essen() >= 2 * self.haushalte.len() as u32,
             Frage::Eis => self.feuer_bringt() > 0,
+            Frage::Steuer => false,
         }
     }
     /// Fish that comes in more in these days beside a fire. Only where the ice carries: at open water they fish as in summer, and a fire draws nothing.
@@ -126,6 +130,9 @@ impl Welt {
                 (n > 0).then_some((Last(Fisch, n), false)).into_iter().collect()
             }
             Frage::Eis => vec![],
+            // What they have at home is known only at the door.
+            Frage::Steuer if k == 2 => vec![(crate::dank::Zug::Taler(self.steuer.fall.map_or(0, |h| self.pfaendbar(h))), true)],
+            Frage::Steuer => vec![],
         }
     }
     /// The one who comes up the road through the snow.
@@ -161,6 +168,7 @@ impl Welt {
                 self.winter.feuer = (stege.into_iter().map(|o| self.im_freien([o[0] + 1.6, o[1] + 1.6], 2.2)).collect(), bis);
             }
             (Frage::Eis, _) => self.winter.rutsch = bis,
+            (Frage::Steuer, k) => self.schuldspruch(v.mensch, k),
         }
     }
     /// The question behind a story, if the winter asks it.

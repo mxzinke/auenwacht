@@ -128,7 +128,7 @@ Ohne Bild und genauer sucht `cargo run --release -p regeln --example beobachte -
 
 ## Regeltests
 
-Alle Tests sind ein Programm. Eine neue Datei in `regeln/tests` muss in `tests/alle.rs` stehen, sonst wird `keine_datei_fehlt` rot. Einzeln: `proben strasse::` oder `proben am_markttag`. Was `proben` weglässt, steht in `werkzeug/langsam.txt`. Vor dem Zusammenführen `proben voll`.
+Alle Tests sind ein Programm. Eine neue Datei in `regeln/tests` muss in `tests/alle.rs` stehen, sonst wird `keine_datei_fehlt` rot. Einzeln: `proben strasse::` oder `proben auf_dem_markt`. Was `proben` weglässt, steht in `werkzeug/langsam.txt`. Vor dem Zusammenführen `proben voll`.
 
 ## Figuren
 
