@@ -265,6 +265,9 @@ impl Welt {
         if self.fruehschicht(m, &mut p) {
             return p;
         }
+        if self.zur_kapelle(m, h, &mut p) {
+            return p;
+        }
         let laune = (m.id % 7) as f32 * 0.09;
         // Spread the same half hour over individual ticks instead of seven groups.
         let aufbruch = (m.id.wrapping_mul(37) % 244) as f32 * crate::SCHRITT * 24. / crate::TAG;

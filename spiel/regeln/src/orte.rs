@@ -172,7 +172,7 @@ pub enum Fundart {
 impl Fundart {
     pub const ALLE: [Self; 7] = [Self::Ruine, Self::Einsiedler, Self::Stollen, Self::Huegelgrab, Self::Kapelle, Self::AlteBruecke, Self::Baerenhoehle];
     pub fn name(self) -> &'static str {
-        ["Ruine", "Einsiedler", "Verlassener Stollen", "Hügelgrab", "Kapelle", "Alte Brücke", "Bärenhöhle"][self as usize]
+        ["Ruine", "Einsiedler", "Verlassener Stollen", "Hügelgrab", "Alte Kapelle", "Alte Brücke", "Bärenhöhle"][self as usize]
     }
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]

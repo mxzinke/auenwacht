@@ -6,7 +6,7 @@ use std::f32::consts::PI;
 
 /// Which sites get one, and how far its middle stands from theirs: behind the house, or before a wall that grows to stone.
 /// So far that the beams of the upper floor pass its poles. With `true` it is the narrow, high one for a tower.
-const GERUESTE: [(Art, f32, bool); 13] = [
+const GERUESTE: [(Art, f32, bool); 14] = [
     (Wohnhaus, -5.4, false),
     (Handwerkerhaus, -6.3, false),
     (Bauernhof, -7.75, false),
@@ -17,6 +17,7 @@ const GERUESTE: [(Art, f32, bool); 13] = [
     (Wachturm, -3.4, true),
     (Vorposten, -3.5, true),
     (Glockenturm, -2.85, true),
+    (Kapelle, -3.1, true),
     (Mauer, 1.75, false),
     (Tor, 2.6, false),
     (Eckturm, 2.6, false),

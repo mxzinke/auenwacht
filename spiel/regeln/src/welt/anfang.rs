@@ -324,7 +324,7 @@ impl Welt {
         }
         w.roden_ringsum();
         w.nach_dem_laden();
-        w.kapelle_setzen();
+        w.stuempfe_weg();
         w.hof_geaendert();
         w.karte_pruefen();
         w.adern_erreichbar();
@@ -372,7 +372,7 @@ impl Welt {
             .map(|(o, s)| (o, s.iter().map(|s| abstand(o, s.ort) + s.was.mass()[0].hypot(s.was.mass()[1]) / 2. + 0.6).fold(0., f32::max), s))
             .collect();
         let im_hof = |b: &crate::Baum| hof.iter().any(|(o, r, s)| crate::platz::nah(*o, b.ort, *r) && s.iter().any(|s| s.drin(b.ort, 0.4)));
-        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (im_haus(b) || im_hof(b) || self.land.am_bach(b.ort, 0.6) || self.an_der_kapelle(b.ort, 1.8))).collect();
+        let weg: Vec<bool> = self.land.baeume.iter().map(|b| !b.liegt() && (im_haus(b) || im_hof(b) || self.land.am_bach(b.ort, 0.6))).collect();
         if !weg.contains(&true) {
             return;
         }

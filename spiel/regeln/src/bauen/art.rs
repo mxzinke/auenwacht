@@ -56,6 +56,7 @@ pub enum Art {
     Pranger,
     Garten,
     Festplatz,
+    Kapelle,
 }
 /// Metres around the middle of a wood in which axe and spade work.
 pub const REVIER: f32 = 32.;
@@ -99,7 +100,7 @@ pub struct Plan {
     pub weit: f32,
 }
 impl Art {
-    pub const ALLE: [Art; 45] = [
+    pub const ALLE: [Art; 46] = [
         Burg,
         Lager,
         Wohnhaus,
@@ -145,6 +146,7 @@ impl Art {
         Pranger,
         Garten,
         Festplatz,
+        Kapelle,
     ];
     /// What the castle gains with each rank.
     pub const BURG: [Art; 4] = [Bergfried, Palas, Rundtuerme, Stadtburg];
@@ -192,6 +194,7 @@ impl Art {
             Eckturm => p("Eckturm", [3.4, 3.4], &[(Stamm, 2), (Bretter, 1)], 70., 0, W::Keine, &[], 0.),
             Pranger => p("Pranger", [3.2, 2.8], &[(Stamm, 2), (Bretter, 2)], 85., 0, W::Keine, &[], 0.),
             Garten => p("Garten", [6., 5.], &[(Stamm, 2), (Bretter, 4)], 120., 0, W::Keine, &[], 0.),
+            Kapelle => p("Kapelle", [3.5, 4.9], &[(Stein, 8), (Stamm, 4), (Bretter, 4)], 210., 0, W::Keine, &[], 0.),
             Festplatz => p("Festplatz", [7., 7.], &[(Stamm, 4), (Bretter, 8)], 165., 0, W::Keine, &[], 0.),
             Gaestehaus => p("Gästehaus", [11., 9.], &[(Stein, 10), (Stamm, 8), (Bretter, 16)], 900., 1, W::Herberge, &[], 0.),
             Brunnenhaus => p("Brunnenhaus", [5.2, 5.2], &[(Stein, 12), (Stamm, 4), (Bretter, 8)], 520., 0, W::Keine, &[], 0.),
@@ -241,6 +244,7 @@ impl Art {
             Brunnenhaus => [0.35; 4],
             Gaestehaus => [0.8, 0.84, 0.89, 1.42],
             Glockenturm => [0.2; 4],
+            Kapelle => [0.; 4],
             _ => return None,
         })
     }

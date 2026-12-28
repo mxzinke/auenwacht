@@ -142,12 +142,14 @@ pub enum Art {
     Pranger,
     Garten,
     Festplatz,
+    Kapelle,
 }
 impl Art {
-    pub const ALLE: [Art; 39] = [
+    pub const ALLE: [Art; 40] = [
         Pranger,
         Garten,
         Festplatz,
+        Kapelle,
         Gaestehaus,
         Glockenturm,
         Brunnenhaus,
@@ -285,6 +287,8 @@ fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
         {
             platz::sockel(w, art, b, t);
         } else if abgesteckt(art) {
+            // The chapel’s footprint includes the eaves. Stake out the stone foot inside it.
+            let (b, t) = if art == Kapelle { (2.9, 4.15) } else { (b, t) };
             // Under the flags of the store too, that lie lower than the floor of a house.
             schnur(w, b, tiefe(art, t), if art == Lager { 0.13 } else { 0.27 });
         }
@@ -295,6 +299,7 @@ fn baue_so(art: Art, saat: u64, ohne: u32, strich: Option<u8>) -> Bau {
             Wachturm | Foerster | Salzerei | Acker | Weide | Ochsenstall => land::baue(w, bau, art),
             Steinbruch => bruch::bruch(w, bau),
             Stollen | Backstube | Schmiede | Braukeller | Karrenschuppen => gewerbe::baue(w, bau, art),
+            Kapelle => zier::kapelle(w, bau),
             Pranger | Garten | Festplatz => dorfplatz::baue(w, bau, art),
             Gaestehaus => gasthof::gasthof(w, bau),
             Glockenturm | Brunnenhaus | Marktkreuz => vorhaben::baue(w, bau, art),
@@ -312,6 +317,7 @@ fn mass(art: Art, zufall: &mut Los) -> (f32, f32) {
         Pranger => (3.2, 2.8),
         Garten => (6., 5.),
         Festplatz => (7., 7.),
+        Kapelle => (3.5, 4.9),
         Gaestehaus => gasthof::MASS.into(),
         Glockenturm => (4.6f32, 4.6f32),
         Brunnenhaus => (5.2f32, 5.2f32),
@@ -352,7 +358,7 @@ fn mass(art: Art, zufall: &mut Los) -> (f32, f32) {
 }
 /// Whether its walls are marked with a line and get a trench for their footing.
 pub fn abgesteckt(art: Art) -> bool {
-    matches!(art, Wohnhaus | Handwerkerhaus | Taverne | Bauernhof | Forsthuette | Uferhaus | Gaestehaus | Gaestekammer | Berghuette | Lager)
+    matches!(art, Wohnhaus | Handwerkerhaus | Taverne | Bauernhof | Forsthuette | Uferhaus | Gaestehaus | Gaestekammer | Berghuette | Lager | Kapelle)
 }
 fn tiefe(art: Art, t: f32) -> [f32; 2] {
     [-t / 2., if art == Gaestehaus { gasthof::WAND - 0.12 } else { t / 2. }]

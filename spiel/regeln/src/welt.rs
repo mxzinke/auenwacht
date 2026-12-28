@@ -624,8 +624,8 @@ pub struct Welt {
     /// Counts the changes of old saves.
     #[serde(default)]
     pub(crate) fassung: u8,
-    /// Where the chapel stands and which way its door looks.
-    #[serde(default)]
+    /// Only older saves kept the village chapel apart from the buildings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) kapelle: Option<(Ort, f32)>,
     /// Where strangers come from, if an old wall runs round the end of the road.
     #[serde(default)]

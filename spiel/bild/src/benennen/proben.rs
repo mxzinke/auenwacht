@@ -42,7 +42,6 @@ hof! {
     heu:Heuhaufen=>"Heuhaufen",
     laterne:Laterne=>"Laterne",
     weg:Wegweiser=>"Wegweiser",
-    kapelle:Kapellchen=>"Kapelle",
     stroh:Strohmann=>"Strohmann",
     tenne:Tenne=>"Tenne",
     mist:Misthaufen=>"Misthaufen",
@@ -188,7 +187,7 @@ fn jede_reihe_im_beet() {
 }
 #[test]
 fn fundorte() {
-    for (art, was) in regeln::orte::Fundart::ALLE.into_iter().zip(["Ruine", "Einsiedler", "Verlassener Stollen", "Hügelgrab", "Kapelle", "Alte Brücke", "Bärenhöhle"]) {
+    for (art, was) in regeln::orte::Fundart::ALLE.into_iter().zip(["Ruine", "Einsiedler", "Verlassener Stollen", "Hügelgrab", "Alte Kapelle", "Alte Brücke", "Bärenhöhle"]) {
         let t = formen::lage([12., -4.], 3., 0.);
         let mut r = strahl(t.origin + Vector3::UP);
         r.ding(t, [3., 2., 3.], || wort(art.name(), "suche"));

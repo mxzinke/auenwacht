@@ -30,7 +30,6 @@ pub enum Zier {
     Grabkreuz,
     Laterne,
     Wegweiser,
-    Kapellchen,
     Bildstock,
     Hundehuette,
     Huehnerstall,
@@ -110,7 +109,7 @@ pub enum Zier {
     Sitzklotz,
 }
 impl Zier {
-    pub const ALLE: [Self; 86] = [
+    pub const ALLE: [Self; 85] = [
         Reisewagen,
         Feuerholz,
         Sitzklotz,
@@ -162,7 +161,6 @@ impl Zier {
         Grabkreuz,
         Laterne,
         Wegweiser,
-        Kapellchen,
         Bildstock,
         Hundehuette,
         Huehnerstall,
@@ -270,7 +268,6 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
         Grabkreuz => [0.842, 0.392],
         Laterne => [0.486, 0.876],
         Wegweiser => [1.63, 0.592],
-        Kapellchen => [3.5, 4.9],
         Bildstock => [0.869, 0.74],
         Hundehuette => [1.197, 1.52],
         Huehnerstall => [2.456, 2.329],
@@ -384,7 +381,6 @@ pub fn ziere(art: Zier, saat: u64) -> Bau {
             Ruderboot => fischerei::boot(w, fischerei::ANSTRICH[saat as usize % fischerei::ANSTRICH.len()]),
             Grabkreuz => grab::zeichen(w, saat),
             Bildstock | Wegweiser | Laterne => pfosten(w, bau, art),
-            Kapellchen => kapelle(w, bau),
             Hundehuette | Huehnerstall => huette(w, bau, art),
             Marktstand => dorf::stand(w, farbe),
         }
@@ -918,7 +914,7 @@ pub fn wagen(w: &mut Werk, mut bau: Option<&mut Bau>, art: Zier, sorte: u64) {
     plane(w, m, x, t, sorte);
 }
 /// The village chapel: rubble foot, plaster with dressed corners, arched windows, slate, and a bell in a turret on the ridge.
-fn kapelle(w: &mut Werk, bau: &mut Bau) {
+pub(super) fn kapelle(w: &mut Werk, bau: &mut Bau) {
     let (b, t, h, k) = (2.8, 4.05, 2.95, 1.3);
     let stein = STEIN * 1.42;
     // Deep enough to reach the ground on the side where it falls away.

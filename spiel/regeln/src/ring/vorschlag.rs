@@ -49,7 +49,7 @@ impl Welt {
         let dorn = self.dornen();
         let grund = self.baugrund();
         // A close ring round the middle or a wide one round everything: whatever is worth its length.
-        let mut wahl: Vec<(f32, Vec<Ort>, bool, Vec<u32>)> = vec![];
+        let mut wahl: Vec<(f32, Vec<Ort>)> = vec![];
         let mut geschlossen = false;
         // Gates where people walk shift the pieces between them: only with them in place one sees whether it closes.
         let wege = self.wege_hinaus();
@@ -59,23 +59,23 @@ impl Welt {
                 break;
             }
             let mut zahl = 0;
-            for (nah, kapelle) in [15.5, 18., 21., 25.].into_iter().flat_map(|n| [(n, true), (n, false)]) {
+            for nah in [15.5, 18., 21., 25.] {
                 let mut kern = self.kern(nah);
-                if kern.len() < zahl || kapelle && kern.len() == zahl || !kapelle && self.kapelle.is_none() {
+                if kern.len() <= zahl {
                     continue;
                 }
                 zahl = kern.len();
                 // Whoever lives right on the border or among the fields stays outside, if that saves the ring.
                 let (mut dorn, mut versucht) = (dorn.clone(), 0);
                 for _ in 0..9 {
-                    let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund, kapelle, wohin) else { break };
+                    let Some((w, p, neins)) = self.ring_um(&kern, &dorn, grund, wohin) else { break };
                     // A ring with a hole is no ring, nor is one round the end of the road: only if there is no other.
                     let zu = neins.is_empty() && {
                         let z = self.zug_mit(&p, true, &wege, false);
                         z.zu && z.stuecke.iter().all(|s| s.nein.is_none())
                     };
                     geschlossen |= zu;
-                    wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 1500. }, p, kapelle, kern.iter().map(|b| b.id).collect()));
+                    wahl.push((w - kern.len() as f32 * 13. + if zu { 0. } else { 1500. }, p));
                     let vorher = kern.len();
                     kern.retain(|b| b.art == Burg || neins.iter().all(|n| abstand(*n, b.ort) > rund));
                     if neins.is_empty() {
@@ -98,11 +98,7 @@ impl Welt {
                 }
             }
         }
-        // The chapel belongs to the village, but no ring stays open, leaves a house outside or goes a long way round for its sake.
-        let beste = |v: &mut dyn Iterator<Item = &(f32, Vec<Ort>, bool, Vec<u32>)>| v.min_by(|a, b| a.0.total_cmp(&b.0)).cloned();
-        let ohne = beste(&mut wahl.iter().filter(|x| !x.2 || self.kapelle.is_none()))?;
-        let mit = beste(&mut wahl.iter().filter(|x| x.2 && x.0 < ohne.0 + 60. && ohne.3.iter().all(|b| x.3.contains(b))));
-        Some(mit.unwrap_or(ohne).1)
+        wahl.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).map(|x| x.1)
     }
     /// What a wall on each field would cost us.
     fn dornen(&self) -> Vec<f32> {
@@ -139,7 +135,7 @@ impl Welt {
         }
         dorn
     }
-    fn ring_um(&self, kern: &[&Bau], dorn: &[f32], grund: &[Grund], kapelle: bool, wege: &[Vec<Ort>]) -> Option<(f32, Vec<Ort>, Vec<Ort>)> {
+    fn ring_um(&self, kern: &[&Bau], dorn: &[f32], grund: &[Grund], wege: &[Vec<Ort>]) -> Option<(f32, Vec<Ort>, Vec<Ort>)> {
         let mut ecken: Vec<Ort> = vec![];
         for b in kern {
             let [x, z] = b.mass().map(|m| m / 2. + if b.art == Burg { 3.5 } else { 5. });
@@ -149,9 +145,6 @@ impl Welt {
                 }
             }
             ecken.push(b.welt([0., z + 3.]));
-        }
-        if let Some((o, _)) = self.kapelle.filter(|_| kapelle) {
-            ecken.extend([[5., 0.], [-5., 0.], [0., 5.], [0., -5.]].map(|d| [o[0] + d[0], o[1] + d[1]]));
         }
         let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
         for e in &ecken {

@@ -400,6 +400,7 @@ pub(crate) fn zart(a: Art) -> Option<zimmerei::Art> {
         Art::Gaestehaus => Z::Gaestehaus,
         Art::Pranger => Z::Pranger,
         Art::Garten => Z::Garten,
+        Art::Kapelle => Z::Kapelle,
         Art::Festplatz => Z::Festplatz,
         Art::Glockenturm => Z::Glockenturm,
         Art::Marktkreuz => Z::Marktkreuz,

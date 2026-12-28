@@ -405,9 +405,10 @@ impl Welt {
     }
     /// What fades from one evening to the next.
     fn abend_vorbei(&mut self, i: usize) {
+        let trost = if self.haushalte[i].trauer > 0. && self.hat(Kapelle) { 0.4 } else { 0.25 };
         let h = &mut self.haushalte[i];
         h.bier = (h.bier - 0.3).max(-1.);
-        h.trauer = (h.trauer - 0.25).max(0.);
+        h.trauer = (h.trauer - trost).max(0.);
         h.versprechen *= crate::wunsch::WORT.0;
         h.abgewiesen *= crate::wunsch::ABSAGE.0;
         h.dank *= crate::wirkt::VERBLASST;

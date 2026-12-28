@@ -128,7 +128,7 @@ impl Welt {
         }
         Ok(())
     }
-    fn grube_raeumen(&mut self, id: u32) {
+    pub(crate) fn grube_raeumen(&mut self, id: u32) {
         if let Some(b) = self.bau_mut(id) {
             let heil = b.heraus(0);
             heil.into_iter().for_each(|w| self.buch.rein[w as usize] += 1);

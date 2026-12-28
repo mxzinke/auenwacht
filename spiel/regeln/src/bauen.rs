@@ -524,7 +524,7 @@ pub enum Nein {
     Strasse,
     Burgtor,
     Brunnen,
-    Kapelle,
+    Grab,
     /// Tents, fire and cart of the first days.
     Lager,
     /// Nobody would get in at this door, or at that of a neighbour any more.

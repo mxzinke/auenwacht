@@ -233,7 +233,7 @@ impl Kapitel {
             Kapitel::Alles => Self::ALLE[1..].iter().map(|k| (k.name(), k.inhalt().into_iter().flat_map(|g| g.1).collect())).collect(),
             Kapitel::Bauten => vec![
                 ("Wie es geht", thema(&[T::Bauen, T::Betrieb, T::Lagern, T::Tragen, T::Abreissen])),
-                ("Dorf", bau(&[Burg, Wohnhaus, Lager, Keller, Karrenschuppen, Garten, Festplatz, Pranger])),
+                ("Dorf", bau(&[Burg, Wohnhaus, Lager, Keller, Karrenschuppen, Garten, Festplatz, Pranger, Kapelle])),
                 ("Wald", bau(&[Forsthuette, Holzfaeller, Saege, Foerster])),
                 ("Wasser", bau(&[Uferhaus, Fischer, Salzerei])),
                 ("Hof", bau(&[Bauernhof, Acker, Weide, Ochsenstall, Muehle])),

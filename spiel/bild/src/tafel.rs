@@ -319,7 +319,7 @@ pub const GRUPPEN: [&[Art]; 8] = [
     &[Art::Bauernhof, Art::Acker, Art::Muehle, Art::Weide, Art::Ochsenstall],
     &[Art::Berghuette, Art::Steinbruch, Art::Stollen],
     &[Art::Handwerkerhaus, Art::Backstube, Art::Schmiede, Art::Braukeller],
-    &[Art::Marktplatz, Art::Taverne, Art::Gaestekammer, Art::Garten, Art::Festplatz],
+    &[Art::Marktplatz, Art::Taverne, Art::Gaestekammer, Art::Garten, Art::Festplatz, Art::Kapelle],
     &[Art::Vorposten, Art::Wachturm, Art::Mauer, Art::Tor, Art::Pranger],
 ];
 /// What a kind is about, not its first house: at this size one little roof looks like the next.

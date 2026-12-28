@@ -11,7 +11,7 @@ impl Art {
             Wohnhaus | Forsthuette | Holzfaeller | Saege | Uferhaus | Fischer | Bauernhof | Acker => 8,
             Berghuette | Steinbruch | Lager | Weg => 12,
             Burg | Wachturm | Bergfried | Palas | Rundtuerme | Stadtburg => 16,
-            Muehle | Backstube | Foerster | Marktplatz | Pranger | Garten | Festplatz => 22,
+            Muehle | Backstube | Foerster | Marktplatz | Pranger | Garten | Festplatz | Kapelle => 22,
             Schmiede | Taverne | Handwerkerhaus => 30,
             Mauer | Tor | Eckturm | Braukeller | Salzerei | Karrenschuppen => 40,
             Vorposten | Keller | Weide | Ochsenstall => 55,

@@ -37,6 +37,7 @@ pub enum Befehl {
     /// The castle gets its next part.
     Burg,
     Abriss(u32),
+    KapelleVersetzen(Ort, f32),
     /// Lets a site or a demolition rest or goes back on it.
     Betrieb(u32, Betrieb),
     Revier(u32, Ort),
@@ -157,7 +158,7 @@ impl Welt {
         let wer = |id: &u32| self.wer(*id).is_some();
         let bau = |id: &u32| self.bau(*id).is_some();
         match b {
-            Befehl::Bau { ort: o, dreh, .. } => ort(o) && dreh.is_finite(),
+            Befehl::Bau { ort: o, dreh, .. } | Befehl::KapelleVersetzen(o, dreh) => ort(o) && dreh.is_finite(),
             Befehl::Reihe { punkte, .. } | Befehl::Zug { punkte, .. } | Befehl::Rueckbau(punkte) => punkte.iter().all(ort),
             Befehl::Strasse { zuege, .. } => zuege.iter().flatten().all(ort),
             Befehl::Abriss(id) | Befehl::Betrieb(id, _) | Befehl::Waffen(id, _) | Befehl::Zuerst(id) => bau(id),
@@ -182,6 +183,7 @@ impl Welt {
             Befehl::Ausbau => return self.ausbauen(),
             Befehl::AusbauHalt => return self.ausbau_halten(),
             Befehl::MauerWeg => return self.mauer_weg(),
+            Befehl::KapelleVersetzen(ort, dreh) => return self.kapelle_versetzen(ort, dreh),
             Befehl::Bau { art, ort, dreh } => {
                 if self.erlaubt(art) && art.taler() > self.taler {
                     return Err(Nein::Taler);

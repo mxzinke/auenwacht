@@ -29,9 +29,9 @@ impl Welt {
             (d[0] * c - d[1] * s).abs() < 0.45 + rand && (-0.3 - rand..2.1 + rand).contains(&(d[0] * s + d[1] * c))
         })
     }
-    /// The chapel and the graves: nobody builds, fences, plants or paves there.
+    /// The graves: nobody builds, fences, plants or paves there.
     pub(crate) fn geweiht(&self, p: Ort, rand: f32) -> bool {
-        self.an_der_kapelle(p, rand) || self.am_grab(p, rand.min(0.5))
+        self.am_grab(p, rand.min(0.5))
     }
     /// Rows behind the castle, ours on one side and strangers on the other.
     pub(crate) fn reihengrab(&self, k: u32, fremd: bool) -> Ort {
@@ -40,7 +40,7 @@ impl Welt {
     }
     /// Nobody is buried in a rock, under a trunk, in a bed of cabbage, under a road or on top of somebody else.
     pub(crate) fn grabplatz(&self, fremd: bool) -> Option<Ort> {
-        let grund = |p: Ort| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p) && self.land.fest(p) == 0 && !self.an_der_kapelle(p, 0.5);
+        let grund = |p: Ort| !self.land.ist_fels(p) && !self.land.nass(p) && !self.land.im_bach(p) && self.land.fest(p) == 0;
         let gut = |o: &Ort| {
             let p = |x: f32, z: f32| self.am_kopf(*o, [x, z]);
             [[0., 0.], [0.6, 0.], [-0.6, 0.], [0., -1.], [0.6, 1.], [-0.6, 1.], [0., 2.], [0., 2.5]].iter().all(|q| {

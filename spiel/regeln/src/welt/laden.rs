@@ -104,6 +104,11 @@ impl Welt {
             w.land.wesen = crate::tal::Wesen::grundtal(w.land.tal);
         }
         w.bauten.sort_by_key(|b| b.id);
+        if let Some((ort, dreh)) = w.kapelle.take()
+            && !w.bauten.iter().any(|b| b.art == Kapelle)
+        {
+            w.setze(Kapelle, ort, dreh, None, true);
+        }
         // From before the nights were short: every step was a tenth of a second by the calendar too.
         if w.takt == 0 {
             w.takt = (w.zeit * 10.).round() as u64;
@@ -147,7 +152,6 @@ impl Welt {
                 w.bruecken_neu();
                 w.hauptweg_neu();
             }
-            w.kapelle_setzen();
             w.nach_dem_laden();
         }
         w.alte_beutel();
